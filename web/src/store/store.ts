@@ -57,6 +57,7 @@ import {
   stopPlacing,
   zoomTo,
 } from "../core/stage"
+import { NO_UNFINISHED, type UnfinishedOn, unfinishedKey } from "../core/unfinished"
 import { NO_WIDE_SEARCH_HITS } from "../core/wide-search"
 import {
   closeScreen,
@@ -183,6 +184,8 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // 設定の言語の項目が選んでいないときの言語
   let fallback = startLang(catalog, options.lang)
   const booksAndTrashOf = booksAndTrashMaker()
+  // 書きかけ置き場（鍵 → 書きかけ）。打つたびに描き直さないよう、store の値の外に持つ
+  const unfinished = new Map((options.unfinished ?? []).map(u => [unfinishedKey(u), u]))
   // 最後に読んだ行（作ったときは残した行と books の行。知らせを受けたら、その行）。機能台帳を組み直したら読み直す
   let rows = startRows(options)
   // 行 rows を今の機能台帳で読んだ書庫（窓の書庫の表は、起動・知らせ・組み直しのどれも、常駐のエンジンと同じ readLibrary で読む）と、読めない物のフォルダの直下の物
@@ -1366,6 +1369,23 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       return await options.updateHost.ask(workroom)
     },
     reloadWindow: () => options.reloadWindow?.(),
+    unfinished: key => unfinished.get(key) ?? NO_UNFINISHED,
+    holdUnfinished: u => {
+      unfinished.set(unfinishedKey(u), u)
+    },
+    dropUnfinished: key => {
+      unfinished.delete(key)
+    },
+    unfinishedToCarry: () => {
+      const { pages, books, trash, records } = getState()
+      const there = (on: UnfinishedOn | undefined) =>
+        on === undefined ||
+        ("page" in on && pages[on.page] !== undefined) ||
+        ("book" in on && (books[on.book] !== undefined || trash[on.book] !== undefined)) ||
+        ("record" in on && records[on.record.kind]?.[on.record.id] !== undefined)
+      const owners = new Set(instance.plugins.map(p => p.id))
+      return [...unfinished.values()].filter(u => owners.has(u.plugin) && there(u.on))
+    },
     setOffline: offline => {
       if (getState().offline !== offline) setState({ offline })
     },

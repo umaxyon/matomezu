@@ -768,6 +768,17 @@ func (e *Engine) AICatalogForTest() json.RawMessage {
 	return e.aiCatalog
 }
 
+// 走った時間は、刻みの遅れを上限までしか足さない（プロセスが丸ごと止まった間は、時間切れに数えない）
+func TestRunStepSkipsAStall(t *testing.T) {
+	t.Parallel()
+	if got := runStep(runTick); got != runTick {
+		t.Fatalf("runStep(%v) = %v", runTick, got)
+	}
+	if got := runStep(45 * time.Second); got != runTickMax {
+		t.Fatalf("runStep(45s) = %v", got)
+	}
+}
+
 // 止まらない追加プラグインのアクションは、待つ秒数（TimeoutSec）で打ち切って断り、そのあともエンジンは使える。秒数が範囲の外なら bad-args
 func TestStopsAnActionThatDoesNotEnd(t *testing.T) {
 	t.Parallel()
@@ -787,13 +798,9 @@ module.exports.default = {
 		t.Fatal(err)
 	}
 	spin := onBook(Input{Actions: []BulkAction{{Action: "stuck:spin", Args: json.RawMessage(`{}`), On: &On{Book: "b1"}, Lang: "en"}}, TimeoutSec: 1}, book)
-	start := time.Now()
 	out, err := e.Perform(spin)
 	if err != nil || out.OK || out.Reason != "refused" || !strings.Contains(out.Detail, "timed out after 1 seconds") {
 		t.Fatalf("Perform = %+v, %v", out, err)
-	}
-	if took := time.Since(start); took > 4*time.Second {
-		t.Fatalf("took %v", took)
 	}
 	if out, err := e.Perform(place("p9")); err != nil || !out.OK {
 		t.Fatalf("Perform after a timeout = %+v, %v", out, err)

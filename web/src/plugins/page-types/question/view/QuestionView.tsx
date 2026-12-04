@@ -7,7 +7,7 @@
 // 問うた AI の鳥と作業の名前（チケットなら M-0324。QuestionAsker）は、広ければ問いの並びの上、狭ければ問いの上の行の左に出す。
 // 問いの上の行には、作業の名前のあとにチケットの題も続ける（広いときは、鳥は問いの並びの上にあるので、この行には出さない）。
 // 右クリックで、メニュー（question-context。画面の分割・スクリーンを閉じるなど）を開く（書く所のほか）
-import { type MouseEvent, useEffect, useState } from "react"
+import { type MouseEvent, useState } from "react"
 import { findPage, type ItemPage, NO_BINDER, NO_BOOK, NO_PAGE, pagesIn } from "../../../../plugin-api"
 import {
   useActions,
@@ -18,6 +18,7 @@ import {
   useRecords,
   useShownBook,
   useShownPage,
+  useUnfinishedText,
 } from "../../../../plugin-api/ui"
 import { ANSWER_SHEET, type AnswerSheet, latestAnswerSheet, NO_ANSWER_SHEET, type Scrap } from "../../../base"
 import { ActionButton, EmojiText, OneLineText, TextArea, useBookOpenChoice, WorkRecordLink } from "../../../base/ui"
@@ -221,13 +222,27 @@ function Asked({
   const scrap = scrapOf(page)
   const at = binder.pages.findIndex(p => p.id === page.id)
   const last = at === binder.pages.length - 1
-  const [text, setText] = useState(answer.text ?? "")
-  useEffect(() => setText(answer.text ?? ""), [answer.text])
+  // 書いた文は書きかけ置き場にも預ける（読み直しても戻る。戻った文は、焦点を外すか次へ進むと答えに入る）
+  const [text, setText, settleText] = useUnfinishedText(
+    kit,
+    {
+      on: sheet === NO_ANSWER_SHEET ? { page: page.id } : { record: { kind: ANSWER_SHEET.id, id: sheet.id } },
+      form: page.id,
+    },
+    answer.text ?? "",
+  )
   const put = (next: Answer | undefined) => {
     if (open === NO_ANSWER_SHEET) return
-    actions.perform(ANSWER, { book, page: page.id, answer: next }, { record: open.id })
+    if (actions.perform(ANSWER, { book, page: page.id, answer: next }, { record: open.id }).ok) settleText()
+  }
+  // 答えに入れていない文があれば入れた答え（入れていなければ、答えのまま）
+  const unsaved = text !== (answer.text ?? "")
+  const withText = unsaved ? (written(answer, text) ?? {}) : answer
+  const keepText = () => {
+    if (unsaved) put(written(answer, text))
   }
   const go = (to: number) => {
+    keepText()
     const next = binder.pages[to]
     if (next) openPage.run(next.id)
   }
@@ -258,7 +273,7 @@ function Asked({
                     className={styles.choice}
                     aria-pressed={chosen}
                     disabled={open === NO_ANSWER_SHEET}
-                    onClick={() => put(pressed(answer, o.id, choices.pick))}
+                    onClick={() => put(pressed(withText, o.id, choices.pick))}
                   >
                     <span className={styles.mark} data-pick={choices.pick} aria-hidden="true" />
                     <span className={styles.label}>
@@ -283,9 +298,7 @@ function Asked({
           value={text}
           readOnly={open === NO_ANSWER_SHEET}
           onChange={e => setText(e.target.value)}
-          onBlur={() => {
-            if (text !== (answer.text ?? "")) put(written(answer, text))
-          }}
+          onBlur={keepText}
         />
         {open !== NO_ANSWER_SHEET && <p className={styles.hint}>{t("Answers are kept as you go")}</p>}
       </div>
@@ -299,7 +312,14 @@ function Asked({
           </ActionButton>
           <span className={styles.gap} />
           {at > 0 && <ActionButton onClick={() => go(at - 1)}>{t("Back")}</ActionButton>}
-          <ActionButton primary onClick={() => (last ? review() : go(at + 1))}>
+          <ActionButton
+            primary
+            onClick={() => {
+              if (!last) return go(at + 1)
+              keepText()
+              review()
+            }}
+          >
             {t("Next")}
           </ActionButton>
         </footer>

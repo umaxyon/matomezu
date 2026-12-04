@@ -278,6 +278,18 @@ export const NETWORK_MESSAGES = defineMessages({
   },
   "From {min} to {max}": { en: "From {min} to {max}", ja: "{min} から {max} までです" },
   "Firewall setting": { en: "Firewall setting", ja: "ファイアウォール設定" },
+  "The macOS firewall stops connections to matomezu. Other hosts cannot reach it": {
+    en: "The macOS firewall stops connections to matomezu. Other hosts cannot reach it",
+    ja: "macOS のファイアウォールが matomezu への接続を止めています。ほかのホストから届きません",
+  },
+  "In System Settings > Network > Firewall > Options, set matomezu to Allow incoming connections": {
+    en: "In System Settings > Network > Firewall > Options, set matomezu to Allow incoming connections",
+    ja: "システム設定 → ネットワーク → ファイアウォール → オプション で、matomezu を「受け入れる接続を許可」にしてください",
+  },
+  "In System Settings > Network > Firewall > Options, turn off Block all incoming connections": {
+    en: "In System Settings > Network > Firewall > Options, turn off Block all incoming connections",
+    ja: "システム設定 → ネットワーク → ファイアウォール → オプション で、「外部からの接続をすべてブロック」を切にしてください",
+  },
   "To talk with matomezu in the LAN, allow it": {
     en: "To talk with matomezu in the LAN, allow it",
     ja: "LAN内のmatomezuと通信するには許可が必要です。",

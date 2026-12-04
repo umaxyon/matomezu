@@ -4,6 +4,7 @@
 import type { AssetPut } from "../core/assets"
 import type { IfOff, IfUninstalled, Purged, UnreadableNotice } from "../core/library-settle"
 import type { PageUsers } from "../core/page-users"
+import type { Unfinished } from "../core/unfinished"
 import type { Warning } from "../core/warnings"
 import type { WideSearchAnswer, WideSearchQuery } from "../core/wide-search"
 import type { BrowserCode, BrowserListed, HostRequest, Uninstalled } from "../store/host-state"
@@ -20,12 +21,16 @@ export interface Loaded {
   closures: Readonly<Record<string, readonly string[]>>
   // 読み直す前の窓に知らされた、読めない物のフォルダへ移った・戻った物（その窓が自分で無効にして移した物は除く）。無ければ持たない
   unreadableNotice?: UnreadableNotice
+  // 読み直す前の窓の書きかけ置き場にあった書きかけ（core/unfinished.ts）。無ければ持たない
+  unfinished?: readonly Unfinished[]
 }
 
 export interface HostClient {
   load(): Promise<Loaded>
   log(text: string, ...more: unknown[]): void // 調べるための記録を、画面のコンソールに出し、常駐のログにも残す（createMatomezu の log に渡す）
   observe(bulk: DoneBulk): Promise<HostAnswer> // 画面で行ったアクションバルクを渡し、ホストが確かめた答えを待つ（createMatomezu の observe に渡す）
+  // 窓を読み直す（つないだインスタンスの書きかけ置き場の書きかけを運ぶ。つなぐ前なら、読み直す前の窓が運んだ書きかけを運び直す。createMatomezu の reloadWindow に渡す）
+  reload(): void
   connect(instance: MatomezuInstance): () => void // load で読んだもので作ったインスタンスとつなぐ（外の変化を入れ、残す）。切る関数を返す
   // 画面が見つけた warning（UI マッピングの W010・置かなかったウィジェットの W016 など）をホストに知らせる。前に知らせたものと入れ替え、
   // つなぎ直すたびに知らせ直す（ホストは窓ごとに持ち、ほかの warning と集めてログと AI に出す）

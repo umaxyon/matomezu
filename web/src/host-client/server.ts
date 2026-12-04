@@ -26,6 +26,7 @@ import {
 } from "../core/record-annotation"
 import { restoreCounters, restoreRecords, withCounters, withRecords } from "../core/records"
 import type { LiveWake } from "../core/settings"
+import { type Unfinished, unfinishedOf } from "../core/unfinished"
 import type { Warning } from "../core/warnings"
 import type {
   BrowserCode,
@@ -94,6 +95,8 @@ export interface Net {
   // 画面を読み直す。carry を渡すと、読み直したあとの窓の carried が 1 回だけそれを返す（そのタブの sessionStorage に置く）
   reload(carry?: string): void
   carried(): string | undefined // 読み直す前の窓が reload に渡した物（読んだら消す。無ければ undefined）
+  // 利用者が窓を離れる（ブラウザで読み直す・ほかのページへ移る）ときに carry を呼び、返した物を reload に渡した物と同じに運ぶ（undefined なら運ばない）
+  onLeave(carry: () => string | undefined): void
   later(run: () => void, ms: number): () => void // ms 後に run を呼ぶ。取り消す関数を返す
   newKey(): string // アクションの一意の番号
   now(): number // 壁時計の時刻（ミリ秒。スリープの間も進む）
@@ -117,8 +120,8 @@ const HOSTS_PATHS: Record<HostRequest["kind"], string> = {
   "drop-held": "api/hosts/held/drop",
 }
 
-// 読み直しをまたいで運ぶ物（読み直す前に知らされた、読めない物のフォルダへ移った・戻った物の知らせ）の、sessionStorage の鍵
-const CARRY_KEY = "matomezu:unreadable-notice"
+// 読み直しをまたいで運ぶ物（Carried）の、sessionStorage の鍵
+const CARRY_KEY = "matomezu:carried"
 
 const browserNet: Net = {
   fetch: (url, init) => fetch(url, init),
@@ -154,6 +157,16 @@ const browserNet: Net = {
     if (carry !== undefined) sessionStorage.setItem(CARRY_KEY, carry)
     window.location.reload()
   },
+  onLeave: carry => {
+    window.addEventListener("pagehide", () => {
+      const kept = carry()
+      if (kept !== undefined) sessionStorage.setItem(CARRY_KEY, kept)
+    })
+    // 戻る・進むで離れる前の窓がそのまま戻ったら、運ぶはずだった物は要らない
+    window.addEventListener("pageshow", e => {
+      if (e.persisted) sessionStorage.removeItem(CARRY_KEY)
+    })
+  },
   carried: () => {
     const kept = sessionStorage.getItem(CARRY_KEY)
     sessionStorage.removeItem(CARRY_KEY)
@@ -166,6 +179,9 @@ const browserNet: Net = {
   newKey: () => crypto.randomUUID(),
   now: () => Date.now(),
 }
+
+// 常駐につながる前に止めた窓（開き方の案内・起動エラーの画面）を読み直す。運ぶ物は無い
+export const reloadStoppedWindow = (): void => browserNet.reload()
 
 // 参加者の様子のうち、空でない物（モデルもブランチもコンテキストの量も無く、起こす知らせを渡せる matomezu watch もつながっておらず、
 // 会話を空にできるとも名乗っておらず、起動し直さないと AI ごとの部品の更新が入らないのでもなければ undefined）
@@ -188,14 +204,32 @@ const liveOf = (v: {
       }
     : undefined
 
-// 読み直す前の窓が運んだ知らせ carried（形に合わなければ無い）
-function noticeOf(carried: string | undefined): UnreadableNotice | undefined {
-  if (carried === undefined) return undefined
+// 読み直しをまたいで運ぶ物: 読み直す前に知らされた、読めない物のフォルダへ移った・戻った物の知らせ（notice）と、書きかけ置き場の書きかけ（unfinished）
+interface Carried {
+  notice?: UnreadableNotice
+  unfinished: readonly Unfinished[]
+}
+
+// 読み直す前の窓が運んだ物 carried（形に合わない所は無い）
+function carriedOf(carried: string | undefined): Carried {
+  if (carried === undefined) return { unfinished: [] }
+  let read: { notice?: unknown; unfinished?: unknown }
   try {
-    const read = NoticeSchema.parse(JSON.parse(carried))
-    return { ...read, moved: read.moved.map(({ type, ...m }) => (type === undefined ? m : { ...m, type })) }
+    read = JSON.parse(carried)
   } catch {
-    return undefined
+    return { unfinished: [] }
+  }
+  const notice = NoticeSchema.safeParse(read?.notice)
+  return {
+    ...(notice.success
+      ? {
+          notice: {
+            ...notice.data,
+            moved: notice.data.moved.map(({ type, ...m }) => (type === undefined ? m : { ...m, type })),
+          },
+        }
+      : {}),
+    unfinished: unfinishedOf(read?.unfinished),
   }
 }
 
@@ -430,6 +464,21 @@ export function serverClient(net: Net = browserNet): HostClient {
       if (l) participantLive[id] = l
     }
   }
+  // 読み直す前の窓が運んだ書きかけ（インスタンスとつなぐ前に読み直す窓（起動エラーの画面）は、これを運び直す）
+  let carriedIn: readonly Unfinished[] = []
+  let reloading = false
+  const carry = (notice?: UnreadableNotice) => {
+    const unfinished = instance?.unfinishedToCarry() ?? carriedIn
+    const carried: Partial<Carried> = { ...(notice ? { notice } : {}), ...(unfinished.length ? { unfinished } : {}) }
+    return Object.keys(carried).length > 0 ? JSON.stringify(carried) : undefined
+  }
+  // 窓を読み直す（書きかけ置き場の書きかけと、知らせ notice を運ぶ）
+  const reloadWindow = (notice?: UnreadableNotice) => {
+    reloading = true
+    net.reload(carry(notice))
+  }
+  // 利用者が窓を離れるときも書きかけを運ぶ（matomezu が読み直すときは、もう運んだので運ばない）
+  net.onLeave(() => (reloading ? undefined : carry()))
   // つなぎ直したときに読み直し、読み直した世界の上に、まだ確かめられていないアクションを出して送り直す。
   // 読めなければ送り直しは先に済ませ、同じつながりのうちは少し待って読み直す（読めるまで、知らせで変わった物のほかは古いまま）
   const reread = (at: number) => {
@@ -487,7 +536,7 @@ export function serverClient(net: Net = browserNet): HostClient {
         .then(async res => {
           if (res.status === 403 && (await res.text()).trim() === "cookie-required") {
             logLine("this browser's screen cookie was revoked; reloading")
-            net.reload()
+            reloadWindow()
           }
         })
         .catch(() => {})
@@ -674,7 +723,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       const told = PluginsSchema.parse(JSON.parse(data))
       const moved = told.by === client ? [] : (told.moved ?? [])
       const returned = told.returned ?? 0
-      net.reload(moved.length > 0 || returned > 0 ? JSON.stringify({ moved, returned }) : undefined)
+      reloadWindow(moved.length > 0 || returned > 0 ? { moved, returned } : undefined)
     })
     on("ack", data => {
       const ack = AckSchema.parse(JSON.parse(data))
@@ -713,7 +762,8 @@ export function serverClient(net: Net = browserNet): HostClient {
 
   return {
     load: async (): Promise<Loaded> => {
-      const notice = noticeOf(net.carried())
+      const { notice, unfinished } = carriedOf(net.carried())
+      carriedIn = unfinished
       await listen()
       // 知らせにはつながったが読めなかったら、つながりを閉じる（読み直すときは新しく作る）
       await read().catch(e => {
@@ -753,6 +803,7 @@ export function serverClient(net: Net = browserNet): HostClient {
         disabled: plugins.filter(p => p.disabled).map(p => p.id),
         closures,
         ...(notice ? { unreadableNotice: notice } : {}),
+        ...(unfinished.length ? { unfinished } : {}),
       }
     },
     observe: done => queue.add(done),
@@ -768,7 +819,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       if (!res.ok) fail("E405", { status: `${res.status}` })
       const answer = SCREEN_PLUGINS_DISABLED.parse(await res.json())
       if (!answer.ok) return { state: "refused", id: answer.id, reason: answer.reason }
-      net.reload()
+      reloadWindow()
       return { state: "disabled" }
     },
     checkUpdate: async () => {
@@ -907,6 +958,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       return WIDE_SEARCH_ANSWER.parse(await res.json())
     },
     reportAIEditTicket: change => queue.reportAIEditTicket(change),
+    reload: () => reloadWindow(),
     connect: next => {
       instance = next
       show()
