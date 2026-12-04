@@ -1,10 +1,40 @@
+// 署名を作る所（Size・sign）は、Go の cmd/internal/codesign（go1.27.4）を元に書いた。その許諾文:
+//
+// Copyright 2020 The Go Authors. All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions are
+// met:
+//
+//    * Redistributions of source code must retain the above copyright
+// notice, this list of conditions and the following disclaimer.
+//    * Redistributions in binary form must reproduce the above
+// copyright notice, this list of conditions and the following disclaimer
+// in the documentation and/or other materials provided with the
+// distribution.
+//    * Neither the name of Google LLC nor the names of its
+// contributors may be used to endorse or promote products derived from
+// this software without specific prior written permission.
+//
+// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+// "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+// LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+// A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+// OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+// SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+// LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+// DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+// THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+// (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+// OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
 // macsign は、ビルドの時だけ使う道具: Go のリンカが作った Mac の実行ファイルを、別の識別子で ad-hoc 署名し直す。
 //
 //	go run ./cmd/macsign -id <識別子> <実行ファイル>...
 //
 // Go のリンカは識別子を "a.out" に固める（Intel の Mac 向けには署名しない）。macOS のアプリケーションファイアウォールは、ad-hoc 署名の実行ファイルも
 // 署名の識別子ごとに 1 行で扱うので、そのままだとほかの Go の道具と同じ行に巻き込まれる。Mac の codesign はほかの OS に無いので、クロスビルドでも付け直せるよう自前で持つ。
-// 署名の作りは Go の cmd/internal/codesign（Copyright 2020 The Go Authors. BSD-style license）と同じ（ld64 と同じ ad-hoc 署名）。
+// 署名の作りは Go の cmd/internal/codesign と同じ（ld64 と同じ ad-hoc 署名。元にしたことと許諾文はこのファイルの頭）。
 // 署名はファイルの末尾にあるので、識別子が変わって大きさが変わっても、LC_CODE_SIGNATURE と __LINKEDIT の大きさを直して末尾を書き直すだけで済む。
 // 署名の無い物（Intel の Mac 向け）は、ロードコマンドの後ろの空きに LC_CODE_SIGNATURE を足し、__LINKEDIT の末尾に署名を置く
 package main
