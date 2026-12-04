@@ -44,6 +44,7 @@ import {
   useInPlaceInput,
   usePaperDrag,
   useSearchLit,
+  useSearchOpen,
 } from "../../../base/ui"
 import { NODE_MOVE, NODE_UPDATE } from "../actions"
 import { FILE_ADD, FOLDER_ADD, FOLDER_TOGGLE, fitRefusal, KIND_PICK, NAME_EDIT } from "../commands"
@@ -143,6 +144,7 @@ const Rows = memo(function Rows({
   useStageArea(growing !== NO_GROW && laid ? laidArea(paper, growing, laid, true).size : NO_AREA)
   // 検索の当たりのある行を光らせる（今の当たりは濃く。検索ダイアログを閉じたら、今の当たりの行を選ぶ）
   const litOf = useSearchLit(page?.id ?? NO_PAGE)
+  const searching = useSearchOpen() // 検索ダイアログを開いている間は、選びの枠を出さない
   if (!page || !root || !shown || !laid || selected === undefined) return null
   const dir = root
   const { rows, lines, notes, divider } = laid
@@ -185,7 +187,7 @@ const Rows = memo(function Rows({
           key={r.id}
           row={r}
           toggle={toggle}
-          selected={usingPencil && r.id === selected}
+          selected={!searching && usingPencil && r.id === selected}
           dragged={moving?.has(r.id) === true}
           dropInto={drop?.mark.kind === "into" && drop.mark.node === r.id}
           found={litOf(r.id)}
@@ -261,7 +263,7 @@ const Rows = memo(function Rows({
               key={`note-${r.id}`}
               className={styles.note}
               data-note={r.id}
-              data-selected={usingPencil && r.id === selected}
+              data-selected={!searching && usingPencil && r.id === selected}
               style={{ left: notes.x, top: r.y, maxWidth: notes.w, height: r.h }}
             >
               <RichText line={r.note} />

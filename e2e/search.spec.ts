@@ -146,6 +146,8 @@ test("図面では当たりのある形を光らせ（今の当たりは濃く�
   await expect(first).toHaveAttribute("data-search", "current")
   await expect(second).toHaveAttribute("data-search", "none")
   await expect(third).toHaveAttribute("data-search", "hit")
+  // 置いたまま選んでいる箱も、開いている間は選びの枠を出さない
+  await expect(third).toHaveAttribute("data-selected", "false")
   await page.keyboard.press("Enter")
   await expect(count(page)).toHaveText("2/3")
   await expect(first).toHaveAttribute("data-search", "hit")

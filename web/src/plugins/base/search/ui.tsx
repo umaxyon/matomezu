@@ -12,6 +12,7 @@ export {
   SEARCH_HIGHLIGHT,
   useSearchHits,
   useSearchLit,
+  useSearchOpen,
   useSearchPick,
 } from "./highlights"
 export type { PieceHit } from "./search"

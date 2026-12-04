@@ -18,7 +18,7 @@ import {
   useStage,
 } from "../../../plugin-api/ui"
 import { type PortArea, portAreasOf, toggledSelection } from "../../base"
-import { KEEP_DRAWN, modPressed, useDrawnMinimap, useSearchLit } from "../../base/ui"
+import { KEEP_DRAWN, modPressed, useDrawnMinimap, useSearchLit, useSearchOpen } from "../../base/ui"
 import { LINE_EDIT } from "./commands"
 import { PORT_OUT, portAt, SIDES, targetsFrom } from "./connect"
 import { DrawnLinesView } from "./DrawnLinesView"
@@ -50,6 +50,7 @@ export function LineView({ scene, children }: { scene: ShapeScene; children: Rea
   const stage = useStage()
   const selection = stage === NO_STAGE ? NO_SELECTION : stage.selection
   const litOf = useSearchLit(page.id) // 検索の当たりのある線の光り方
+  const searching = useSearchOpen() // 検索ダイアログを開いている間は、選んだ線を強調しない
   const placing = stage === NO_STAGE ? NO_PLACING : stage.placing
   // 線は形のつながる範囲（つなぎ口で縮めた四角）につなぐ
   const rects = portAreasOf(catalog, page, scene.rects)
@@ -130,7 +131,7 @@ export function LineView({ scene, children }: { scene: ShapeScene; children: Rea
         {children}
         <DrawnLinesView
           lines={lines}
-          selection={selection}
+          selection={searching ? NO_SELECTION : selection}
           litOf={litOf}
           selectable={selectable}
           onPointerDown={(e, id) => {

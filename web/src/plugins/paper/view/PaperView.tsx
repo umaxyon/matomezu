@@ -70,6 +70,7 @@ import {
   useFilePasteAt,
   usePlacesOnRelease,
   useSearchLit,
+  useSearchOpen,
 } from "../../base/ui"
 import { kit } from "../kit"
 import { ITEM_CONTEXT, PAPER_CONTEXT } from "../paper"
@@ -309,6 +310,7 @@ function PageItems({
   const { select } = useActions()
   // 検索の当たりのある形を光らせる（今の当たりは濃く。線のキャプションは線のビューが光らせる）
   const litOf = useSearchLit(page.id)
+  const searching = useSearchOpen() // 検索ダイアログを開いている間は、選びの枠と大きさを変える印を出さない
   const pans = stage.pans
   const [hover, setHover] = useState<string | typeof NO_HOVER>(NO_HOVER) // ポインタを乗せている形
   const area = areaOf(stage)
@@ -361,7 +363,11 @@ function PageItems({
         return render(shape, shiftOf(shape))
       })}
       stretchable={
-        selectable && onlySelected(stage.selection, item.id) && minSize(catalog, item) !== NO_SIZE && resizable
+        !searching &&
+        selectable &&
+        onlySelected(stage.selection, item.id) &&
+        minSize(catalog, item) !== NO_SIZE &&
+        resizable
       }
       onStretch={{
         down: (e, edges) => startStretch(e, item.id, edges),
@@ -369,7 +375,7 @@ function PageItems({
         up: e => endStretch(e, true),
         cancel: e => endStretch(e, false),
       }}
-      selected={stage.selection.includes(item.id)}
+      selected={!searching && stage.selection.includes(item.id)}
       found={litOf(item.id)}
       dropTarget={target === item.id || into === item.id}
       holdsDropTarget={holding.has(item.id)}
