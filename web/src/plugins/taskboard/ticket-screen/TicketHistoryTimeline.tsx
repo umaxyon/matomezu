@@ -10,10 +10,10 @@ import { kit } from "../kit"
 import { LinkedText } from "./LinkedText"
 import { SHEET_STATES, type SheetBubble, type TimelineEntry } from "./sheets"
 import styles from "./TicketHistoryTimeline.module.css"
-import { QuestionBadge, TopicBadge, useTopicData, useTopicName } from "./TopicBadge"
+import { QuestionBadge, TopicBadge, useTopicName } from "./TopicBadge"
 import { useClipped } from "./useClipped"
 import { useTicketRefs } from "./useTicketRefs"
-import { dayHeading, groupByDay, type HistoryRow, namesLine, rowTextSource, timeOf } from "./view"
+import { dayHeading, groupByDay, type HistoryRow, rowText, timeOf } from "./view"
 import { WriterBird } from "./WriterBird"
 
 export function TicketHistoryTimeline({
@@ -22,11 +22,13 @@ export function TicketHistoryTimeline({
   openSheet,
   onOpenSheet,
   workroomNames,
+  laneNames,
   birdOf,
 }: {
   ticket: string // 開いているチケットの id（文中の自分の番号は、押しても何もしない）
   entries: readonly TimelineEntry[]
-  workroomNames: Readonly<Record<string, string>> // ワークルームの id → 名前（完了の行の、外した担当を名前で見せる）
+  workroomNames: Readonly<Record<string, string>> // ワークルームの id → 名前（行が名指すワークルームを名前で見せる）
+  laneNames: Readonly<Record<string, string>> // レーンの id → 名前（起票・移動の行のレーン）
   openSheet: string | undefined // 右に開いているアンサーシートの id
   onOpenSheet: (sheet: string) => void
   birdOf: (workroom: string) => By | undefined // 問うたワークルームの鳥（ワークルームが無ければ undefined）
@@ -41,7 +43,7 @@ export function TicketHistoryTimeline({
           <ol className={styles.items}>
             {d.items.map(entry =>
               entry.kind === "row" ? (
-                <Row key={entry.id} row={entry.row} workroomNames={workroomNames} refs={refs} />
+                <Row key={entry.id} row={entry.row} workroomNames={workroomNames} laneNames={laneNames} refs={refs} />
               ) : (
                 <SheetRow
                   key={entry.id}
@@ -88,29 +90,25 @@ function SheetRow({
 function Row({
   row,
   workroomNames,
+  laneNames,
   refs,
 }: {
   row: HistoryRow
   workroomNames: Readonly<Record<string, string>>
+  laneNames: Readonly<Record<string, string>>
   refs: ReturnType<typeof useTicketRefs>
 }) {
   const t = useMessages(kit)
   const { lang } = useSettings()
   const [expanded, setExpanded] = useState(false)
-  const data = useTopicData(row.topic)
   const topicName = useTopicName(row.topic)
-  const source = rowTextSource(row, data?.textless === true)
-  const releasedNames = (row.released ?? []).flatMap(id => workroomNames[id] ?? [])
-  const text =
-    source === "filed"
-      ? t("Filed this ticket")
-      : source === "body"
-        ? t("Updated the body")
-        : source === "topic"
-          ? releasedNames.length > 0
-            ? t("{topic}: {names}", { topic: topicName, names: namesLine(releasedNames, lang) })
-            : topicName
-          : row.text
+  const { text, linked } = rowText(row, {
+    t,
+    lang,
+    workroom: id => workroomNames[id] ?? t("Removed workroom"),
+    lane: id => laneNames[id] ?? t("Unsorted"),
+    topicName,
+  })
   return (
     <li className={styles.item} data-expanded={expanded || undefined}>
       <span className={styles.time}>{timeOf(row.at)}</span>
@@ -119,7 +117,7 @@ function Row({
         text={text}
         expanded={expanded}
         onToggle={() => setExpanded(e => !e)}
-        linked={source === "text" ? refs : undefined}
+        linked={linked ? refs : undefined}
       />
       <WriterBird by={row.by} />
     </li>

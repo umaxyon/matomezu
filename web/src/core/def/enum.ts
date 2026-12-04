@@ -6,7 +6,7 @@ import type { EnumExtras, EnumTable, EnumValueExtras } from "../catalog"
 import type { MessageKey } from "../i18n/i18n"
 
 export interface EnumDef<V extends z.ZodObject = z.ZodObject, Tt extends string = MessageKey> extends EnumExtras {
-  id: string // 本当の id（例: @matomezu/taskboard:history-topic）
+  id: string // 本当の id（例: @matomezu/dir:node-icon）
   title: Tt
   aiDescription: string // AI 向けの説明（英語。この列挙が何の値の組で、値をどこで選ぶか）
   value: V // 値が持つフィールドの形（id・title・aiDescription のほか）

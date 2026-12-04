@@ -1,4 +1,4 @@
-// チケットスクリーンが見せる物の整え方: チケット履歴の行（起票の行・新しい順）・日ごとのまとめ・担当（ticket/assignees.ts）
+// チケットスクリーンが見せる物の整え方: チケット履歴の行（新しい順）・行の起きた事の文・日ごとのまとめ・担当（ticket/assignees.ts）
 
 import { expect, test } from "bun:test"
 import { NO_STATE } from "../../../web/src/core/def/plugin-state"
@@ -6,10 +6,9 @@ import { assigneesOf } from "../../../web/src/plugins/taskboard/ticket/assignees
 import { knowledgePatch, viewOf } from "../../../web/src/plugins/taskboard/ticket-screen"
 import {
   dayHeading,
-  FILED,
   groupByDay,
   historyRows,
-  rowTextSource,
+  rowText,
   timeOf,
   topicColor,
   topicTail,
@@ -33,25 +32,21 @@ const ticket = {
 const line = (id: string, at: string, ticket = "t1") =>
   ({ id, ticket, topic: "x", text: id, at, by: { kind: "user" } }) as never
 
-test("チケット履歴の行は、そのチケットの物に起票の行を足し、新しい順に並べる（同じ時点は id の降順）", () => {
+test("チケット履歴の行は、そのチケットの物を、新しい順に並べる（同じ時点は id の降順）", () => {
   const rows = historyRows(ticket, [
     line("b", "2026-11-12T01:00:00.000Z"),
     line("a", "2026-11-12T01:00:00.000Z"),
     line("c", "2026-11-11T10:00:00.000Z"),
     line("other", "2026-11-13T00:00:00.000Z", "t2"),
   ])
-  expect(rows.map(r => r.id)).toEqual(["b", "a", "c", `${FILED}:t1`])
-  expect(rows[3]).toMatchObject({ topic: FILED, by: { kind: "user" }, at: "2026-11-11T09:05:00.000Z" })
+  expect(rows.map(r => r.id)).toEqual(["b", "a", "c"])
 })
 
 test("日ごとにまとめる。日の区切りは時間帯で変わる", () => {
   const rows = historyRows(ticket, [line("a", "2026-11-11T20:00:00.000Z")])
-  expect(groupByDay(rows, "UTC").map(d => [d.day, d.items.length])).toEqual([["2026-11-11", 2]])
+  expect(groupByDay(rows, "UTC").map(d => [d.day, d.items.length])).toEqual([["2026-11-11", 1]])
   // 東京では 20:00Z は翌日の朝 5 時
-  expect(groupByDay(rows, "Asia/Tokyo").map(d => [d.day, d.items.length])).toEqual([
-    ["2026-11-12", 1],
-    ["2026-11-11", 1],
-  ])
+  expect(groupByDay(rows, "Asia/Tokyo").map(d => [d.day, d.items.length])).toEqual([["2026-11-12", 1]])
   expect(timeOf("2026-11-11T20:00:00.000Z", "Asia/Tokyo")).toBe("05:00")
   expect(whenOf("2026-11-11T20:00:00.000Z", "Asia/Tokyo")).toBe("2026/11/12 05:00")
   expect(dayHeading("2026-11-12", "ja")).toContain("11")
@@ -62,10 +57,10 @@ test("担当は、チケットの並びのまま、もう無いワークルー�
   expect(assigneesOf(ticket, rooms).map(w => w.id)).toEqual(["b", "a"])
 })
 
-test("題の色は、起票の行が success、そのほかは列挙の値の data。列挙から無くなった題は色を付けず、id の終わりを名前にする", () => {
-  expect(topicColor(FILED, undefined)).toBe("success")
-  expect(topicColor("a:b", { color: "warn" })).toBe("warn")
-  expect(topicColor("a:gone", undefined)).toBeUndefined()
+test("題の色は題の表から。表に無い題は色を付けず、id の終わりを名前にする", () => {
+  expect(topicColor("@matomezu/taskboard:topic-create")).toBe("success")
+  expect(topicColor("@matomezu/taskboard:topic-move")).toBe("primary")
+  expect(topicColor("a:gone")).toBeUndefined()
   expect(topicTail("@x/y:topic-review")).toBe("topic-review")
 })
 
@@ -77,13 +72,40 @@ test("チケットスクリーンの画面の状態は、開いているチケ�
   expect(viewOf(changed, "t2")).toEqual({ ticket: "t2", mode: "rendered-only", side: "body", maximized: false })
 })
 
-test("履歴の行の文の出どころ: 起票・本文更新の行は題から、文を持たない題の文の無い行は題の名前、そのほかは行の文", () => {
-  const row = (topic: string, text: string) => ({ id: "r", topic, text, at: "t", by: { kind: "user" } }) as never
-  expect(rowTextSource(row(FILED, ""), false)).toBe("filed")
-  expect(rowTextSource(row("@matomezu/taskboard:topic-body", ""), true)).toBe("body")
-  expect(rowTextSource(row("@x/y:topic-review", ""), true)).toBe("topic")
-  expect(rowTextSource(row("@x/y:topic-review", "文"), true)).toBe("text")
-  expect(rowTextSource(row("@x/y:topic-review", ""), false)).toBe("text")
+test("行の起きた事の文: 操作の中で書いた行は題と名指す物から組み、人の書いた文の行だけ番号をリンクにする", () => {
+  const T = (k: string, v: Record<string, string> = {}) =>
+    Object.entries(v).reduce((s, [n, x]) => s.replace(`{${n}}`, x), k)
+  const look = {
+    t: T,
+    lang: "en",
+    workroom: (id: string) => ({ a: "sub1", b: "sub2" })[id] ?? "?",
+    lane: (id: string) => ({ l1: "Todo", l2: "Doing" })[id] ?? "Unsorted",
+    topicName: "TOPIC",
+  }
+  const row = (topic: string, more: Record<string, unknown> = {}) =>
+    ({
+      id: "r",
+      ticket: "t1",
+      topic: `@matomezu/taskboard:${topic}`,
+      text: "",
+      at: "t",
+      by: { kind: "user" },
+      ...more,
+    }) as never
+  expect(rowText(row("topic-create"), look).text).toBe("Filed this ticket")
+  expect(rowText(row("topic-create", { lane: "l1" }), look).text).toBe("Todo, no assignees")
+  expect(rowText(row("topic-create", { lane: "l1", assignees: ["a", "b"] }), look).text).toBe(
+    "Todo, assignees sub1 sub2",
+  )
+  expect(rowText(row("topic-start", { workroom: "a", lanes: { from: "l1", to: "l2" } }), look).text).toBe(
+    "sub1 started, Todo → Doing",
+  )
+  expect(rowText(row("topic-leave", { workroom: "b", unassigned: true }), look).text).toBe(
+    "sub2 left and was unassigned",
+  )
+  expect(rowText(row("topic-move", { added: ["b"], removed: ["a"] }), look).text).toBe("assigned sub2, unassigned sub1")
+  expect(rowText(row("topic-complete", { released: ["a"] }), look).text).toBe("TOPIC: sub1")
+  expect(rowText(row("topic-status", { text: "T-0001 を見た" }), look)).toEqual({ text: "T-0001 を見た", linked: true })
 })
 
 test("ナレッジのボタンを押すと、重ねて開いていたクエスチョンを引っ込める。右が替わるときは最大化も解き、何も替わらなければ変えない", () => {

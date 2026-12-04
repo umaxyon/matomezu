@@ -29,7 +29,14 @@ test("取り下げたシートと、ブックに無いクエスチョンのシ�
 })
 
 test("シートは、新しい順の行の間に、開いた時点の位置で入る（同じ時点なら行が先）", () => {
-  const row = (id: string, at: string): HistoryRow => ({ id, topic: "t", text: "", at, by: { kind: "user" } })
+  const row = (id: string, at: string): HistoryRow => ({
+    id,
+    ticket: "t1",
+    topic: "t",
+    text: "",
+    at,
+    by: { kind: "user" },
+  })
   const rows = [row("r3", "2026-11-30T03:00:00.000Z"), row("r1", "2026-11-30T01:00:00.000Z")]
   const bubbles = sheetBubbles(
     [
