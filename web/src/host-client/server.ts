@@ -323,7 +323,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     return Array.isArray(list) && list.length === 0 ? rest : { ...rest, [page]: list }
   }
   // 読んでいる間に届いた知らせ（読むごとに 1 つ）: ids は知らせで変わった・消えたページとフォルダの id、
-  // replays は版を比べずに当てる物（設定・アノテーション・レコード・番号）を当てる処理で、読んだ世界の上に届いた順に当て直す
+  // replays は版を比べずに当てる物（設定・アノテーション・レコード・番号・ホストとほかのホストの様子）を当てる処理で、読んだ世界の上に届いた順に当て直す
   interface During {
     ids: Set<string>
     replays: (() => void)[]
@@ -389,6 +389,14 @@ export function serverClient(net: Net = browserNet): HostClient {
     recordAnnotations = withRecordAnnotations({}, restoreRecordAnnotationsChanges(data.recordAnnotations))
     records = data.records ?? {}
     counters = data.counters ?? {}
+    if (data.host) {
+      hostStatus = data.host
+      instance?.setHostStatus(data.host)
+    }
+    if (data.hostPeers) {
+      hostPeers = data.hostPeers
+      instance?.setHostPeers(data.hostPeers)
+    }
     for (const replay of replays) replay()
     plugins = data.plugins ?? []
     closures = data.pluginClosures ?? {}
@@ -414,14 +422,6 @@ export function serverClient(net: Net = browserNet): HostClient {
     if (data.update) {
       updateStatus = data.update
       instance?.setUpdateStatus(data.update)
-    }
-    if (data.host) {
-      hostStatus = data.host
-      instance?.setHostStatus(data.host)
-    }
-    if (data.hostPeers) {
-      hostPeers = data.hostPeers
-      instance?.setHostPeers(data.hostPeers)
     }
     // 参加者の様子は、読んだ物で全部を入れ替える
     participantLive = {}
@@ -606,16 +606,22 @@ export function serverClient(net: Net = browserNet): HostClient {
       instance?.setUpdateStatus(updateStatus)
     })
     on("host-status", data => {
-      hostStatus = HostStatusSchema.parse(JSON.parse(data))
-      instance?.setHostStatus(hostStatus)
+      const status = HostStatusSchema.parse(JSON.parse(data))
+      noticed(() => {
+        hostStatus = status
+        instance?.setHostStatus(status)
+      })
     })
     on("pending-messages", data => {
       pendingMessages = PENDING_MESSAGES.parse(JSON.parse(data))
       instance?.setPendingMessages(pendingMessages)
     })
     on("host-peers", data => {
-      hostPeers = HostPeersSchema.parse(JSON.parse(data))
-      instance?.setHostPeers(hostPeers)
+      const peers = HostPeersSchema.parse(JSON.parse(data))
+      noticed(() => {
+        hostPeers = peers
+        instance?.setHostPeers(peers)
+      })
     })
     on("annotations", data => {
       const e = AnnotationsSchema.parse(JSON.parse(data))
