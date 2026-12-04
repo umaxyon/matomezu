@@ -43,10 +43,11 @@ export interface PageWhere {
 }
 
 // 在る所 at のページ body の、ビューが描く物（base の aiDrawnOfPage。答えなければ NO_AI_DRAWN）。レコードは常駐の読み口から読む
-function drawnAt(of: Assembled, body: { type?: unknown }, at: PageWhere): AiDrawn | typeof NO_AI_DRAWN {
-  if (at.book === "" || typeof body.type !== "string") return NO_AI_DRAWN
+function drawnAt(of: Assembled, body: { id?: unknown; type?: unknown }, at: PageWhere): AiDrawn | typeof NO_AI_DRAWN {
+  if (at.book === "" || typeof body.type !== "string" || typeof body.id !== "string") return NO_AI_DRAWN
   const { folders } = rowsLibraryOf(JSON.parse(at.backyards) as unknown[], {})
-  return aiDrawnOfPage(of.catalog.core, hostSourceOrEmpty(), folders, at.book, { type: body.type })
+  const page = { ...(body as Record<string, unknown>), id: body.id, type: body.type }
+  return aiDrawnOfPage(of.catalog.core, hostSourceOrEmpty(), folders, at.book, page)
 }
 
 // engine.ts の matomezuAiPage の中身: 背景を名前だけにし、ビューが描く物があれば drawn に置いたページ

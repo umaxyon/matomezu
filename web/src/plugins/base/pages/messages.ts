@@ -11,6 +11,7 @@ export const PAGE_MESSAGES = defineMessages({
   "Paper size": { en: "Paper size", ja: "紙のサイズ" },
   Create: { en: "Create", ja: "作成" },
   "Update page": { en: "Update page", ja: "ページを変える" },
+  "The page stays": { en: "The page stays", ja: "ページは消せない" },
   "Only an AI writes the page": { en: "Only an AI writes the page", ja: "AI だけが書くページ" },
   "Page settings": { en: "Page settings", ja: "ページの設定" },
   "{page}: {problem}": { en: "{page}: {problem}", ja: "{page}：{problem}" },

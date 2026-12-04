@@ -12,6 +12,7 @@ import type {} from "../plugins"
 export type {
   AiDrawn,
   AiDrawnDef,
+  AiDrawnPage,
   AnswerSheet,
   Axis,
   BackyardBookEdit,
@@ -66,6 +67,7 @@ export type {
   WordMatch,
   WordPiece,
   WorkerBookEdit,
+  WorkroomPage,
   WorkroomRow,
   WorkroomState,
 } from "../plugins/base"
@@ -153,6 +155,7 @@ export {
   inPaper,
   isAdminActor,
   isChosenAdminWorkroomIn,
+  isWorkroomPage,
   itemAiPlaced,
   itemMinimapMarks,
   itemSize,
@@ -274,6 +277,7 @@ export {
   widenForCaption,
   withBackyardBook,
   withWorkerBook,
+  withWorkroomBook,
   wordLinksOf,
   workerBookReadsOf,
   wrap,

@@ -97,7 +97,8 @@ func TestTheAIReadsItsWorkdesk(t *testing.T) {
 		hub.mu.Lock()
 		text := hub.joinedTextHeld(r, nil)
 		hub.mu.Unlock()
-		if !strings.Contains(text, "Your worker book (the book of your current work) is "+added.Result.Book+", with 1 page: read it with read_book.") {
+		// ワークルーム自身のワーカーブックには、足したページのほかにノートのページ 2 枚（workroom-note の workroomPages）が在る
+		if !strings.Contains(text, "Your worker book (the book of your current work) is "+added.Result.Book+", with 3 pages: read it with read_book.") {
 			t.Fatalf("joined text = %q", text)
 		}
 	}
