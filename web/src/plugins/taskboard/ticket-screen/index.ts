@@ -37,6 +37,12 @@ export const TICKET_SCREEN_STATE = kit.definePluginStateOf<TicketScreenState>()(
   scope: "screen",
 })
 
+// 開くチケットスクリーンの右に出してほしいクエスチョン（ワークルームの枠の吹き出しから）。そのチケットのスクリーンが受けて、右に出し、消す
+export const SHEET_TO_OPEN = kit.definePluginStateOf<{ ticket: string; sheet: string }>()({
+  id: "ticket-sheet-to-open",
+  scope: "window",
+})
+
 // チケット ticket の画面の状態: 今の値がそのチケットの物でなければ、初めの形（本文はプレビューだけで出している）
 export const viewOf = (now: TicketScreenState | typeof NO_STATE, ticket: string): TicketScreenState =>
   now !== NO_STATE && now.ticket === ticket ? now : { ticket, mode: "rendered-only", side: "body", maximized: false }

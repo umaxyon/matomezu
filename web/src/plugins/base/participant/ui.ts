@@ -42,6 +42,7 @@ export {
   useAliveNow,
   useAskRefresh,
   useContextGauge,
+  useSheetPlaces,
   useWorkerBook,
   useWorkroomActions,
   useWorkroomRows,
