@@ -82,6 +82,13 @@ describe("認可ステップを直に問う", () => {
     ])
   })
 
+  test("作業中のワークルームの AI も、ワークルーム自身のブックを書ける。ほかのワークルーム自身のブックは止まる", () => {
+    const working = { kind: "ai", workroom: { id: "room" } } as const
+    const own = entry(WORKROOM.id, "room")
+    expect([denies(working, own), keeps(working, own, own)]).toEqual([false, true])
+    expect(denies(working, entry(WORKROOM.id, "other"))).toBe(true)
+  })
+
   test("空きのワークルームの AI は、ワークルーム自身のブックを書ける。バックヤードに無いブックと、ほかのバックヤードのブックは止めない", () => {
     const idle = { kind: "ai", workroom: { id: "idle" } } as const
     expect([denies(idle, entry(WORKROOM.id, "idle")), denies(idle, entry("t", "t1"))]).toEqual([false, true])

@@ -36,6 +36,8 @@ test("参加者がいるワークルームの作業机の下に、AI が足し�
   await page.screenshot({ path: "test-results/workdesk-library.png" })
   await desk.getByRole("button").dblclick()
   await expect(page.getByText("作業のメモ").first()).toBeVisible()
+  // ワークルーム自身のワーカーブックは、ノートのページ 2 枚から始まる。足したページを開く
+  await page.getByRole("tab", { name: "作業のメモ" }).click()
 
   // ワーカーブックの設定には、ロックの鍵が無い
   const empty = await onPaper(page, 900, 600)

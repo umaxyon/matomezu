@@ -17,6 +17,9 @@ import { charsOf, linesOfPage, NOTE_LINE, type NoteLine, noteCharsOf } from "./l
 import { NOTE_KIND, type NoteKind, noteKindOf, WORKROOM_NOTE } from "./note"
 import { LIMIT_SETTINGS, limitOf } from "./settings"
 
+// 上限で断るときの断りの種類
+const OVER_LIMIT = kit.name("over-limit")
+
 // 上限で断るときに id を添える、古い行の数
 const OLDEST_SHOWN = 5
 
@@ -68,7 +71,7 @@ function overLimit(
     declined:
       `the ${kind} note would have ${after} characters, over its limit of ${limit} (it has ${before} now): remove or move lines first` +
       (oldest.length > 0 ? `; the oldest lines (characters): ${oldest.join(", ")}` : ""),
-    kind: "over-limit",
+    kind: OVER_LIMIT,
   }
 }
 
