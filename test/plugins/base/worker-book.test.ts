@@ -143,7 +143,7 @@ describe("アノテーションは止めない", () => {
     id: "n1",
     annotation: "@matomezu/base:note",
     anchors: ["a"],
-    props: { workroom: "r2", text: "見て", bubble: true, addedAt: "2026-11-21T00:00:00.000Z" },
+    props: { workroom: "r2", text: "見て", bubble: true, addedAt: "2026-11-21T00:00:00.000Z", removeOnRead: false },
   }
   const world = yardWorld()
   const box = { id: "a", item: "@matomezu/box:shape-nest-box", x: 0, y: 0, props: { caption: "a", body: "" } }

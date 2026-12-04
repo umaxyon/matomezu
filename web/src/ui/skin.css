@@ -17,7 +17,10 @@ body {
   color: var(--skin-text);
   font-family: var(--skin-font);
 }
+/* 押す物の字は、ドラッグで選ばせない（文の一部として押せる字は、その部品が選べるように戻す） */
 button {
   font: inherit;
   color: inherit;
+  -webkit-user-select: none;
+  user-select: none;
 }

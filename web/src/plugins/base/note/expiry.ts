@@ -1,4 +1,4 @@
-// 伝言期限: 読まれたあと、利用者トリガートークから伝言が消えるまでの時間（利用者の設定の項目）と、消える時点の計算
+// 伝言期限: 読まれたあと、利用者トリガートークから伝言が消えるまでの時間（利用者の設定の項目）と、消える時点の計算（読んだら消す伝言は、読まれた時点で消える）
 import { z } from "zod"
 import { kit } from "../kit"
 
@@ -21,7 +21,7 @@ export const NOTE_EXPIRY = kit.defineSetting({
 })
 
 // 会話の時点 talkedAt から、伝言期限 choice（設定の値。形に合わなければ既定）が過ぎる時点（消さないなら null）
-export function expiryFrom(talkedAt: string, choice: unknown): string | null {
+function expiryFrom(talkedAt: string, choice: unknown): string | null {
   const parsed = NOTE_EXPIRY.schema.safeParse(choice)
   const value = parsed.success ? parsed.data : NOTE_EXPIRY.default
   if (value === "never") return null
@@ -29,27 +29,31 @@ export function expiryFrom(talkedAt: string, choice: unknown): string | null {
   return Number.isNaN(ms) ? null : new Date(ms).toISOString()
 }
 
-// 読まれた伝言 props が消えるまでの、右サイドパネルに出す見込み: まだ利用者トリガートークが無い（利用者トリガートークから minutes 分で消える）・数え始めた（時点 now から
-// あと minutes 分。1 分未満は切り上げ、過ぎていれば 0）。読まれていない・消さない設定なら null
+type ExpiryProps = { readAt?: string; talkedAt?: string; removeOnRead: boolean }
+
+// 伝言 props が消える時点（まだ決まらないか、消さないなら null）: 読んだら消す伝言は読まれた時点、ほかは利用者トリガートークから伝言期限 choice が過ぎた時点
+export function noteExpiresAt(props: ExpiryProps, choice: unknown): string | null {
+  if (props.removeOnRead) return props.readAt ?? null
+  return props.talkedAt ? expiryFrom(props.talkedAt, choice) : null
+}
+
 // 分の数を、時間と分に分ける（画面に「2 時間 10 分」と出すため）
 export const hoursAndMinutes = (minutes: number): { h: number; m: number } => ({
   h: Math.floor(minutes / 60),
   m: minutes % 60,
 })
 
+// 読まれた伝言 props が消えるまでの、スタンドに出す見込み: まだ利用者トリガートークが無い（利用者トリガートークから minutes 分で消える）・数え始めた（時点 now から
+// あと minutes 分。1 分未満は切り上げ、過ぎていれば 0）。読まれていない・消さない設定なら null
 export type ExpiryOutlook = { kind: "after-talk"; minutes: number } | { kind: "left"; minutes: number }
 
-export function expiryOutlook(
-  props: { readAt?: string; talkedAt?: string },
-  choice: unknown,
-  now: Date,
-): ExpiryOutlook | null {
+export function expiryOutlook(props: ExpiryProps, choice: unknown, now: Date): ExpiryOutlook | null {
   if (props.readAt === undefined) return null
   const parsed = NOTE_EXPIRY.schema.safeParse(choice)
   const value = parsed.success ? parsed.data : NOTE_EXPIRY.default
-  if (value === "never") return null
-  if (props.talkedAt === undefined) return { kind: "after-talk", minutes: Number(value) }
-  const at = expiryFrom(props.talkedAt, value)
+  if (!props.removeOnRead && value !== "never" && props.talkedAt === undefined)
+    return { kind: "after-talk", minutes: Number(value) }
+  const at = noteExpiresAt(props, value)
   if (at === null) return null
   return { kind: "left", minutes: Math.max(0, Math.ceil((Date.parse(at) - now.getTime()) / 60_000)) }
 }

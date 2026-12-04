@@ -190,6 +190,7 @@ export {
   TextField,
   TextSettingControl,
   type TextTarget,
+  ToolSwitch,
   tabEntry,
   UserSettings,
   useAligns,

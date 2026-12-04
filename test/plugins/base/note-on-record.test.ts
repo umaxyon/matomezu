@@ -42,11 +42,12 @@ test("スクリーンで、レコードを名指した物に付けるスタン�
     texts: {},
     workroom: "",
     text: "",
+    removeOnRead: true,
   })
   store.setPluginState(NOTE_STAND.id, screen, { ...(stand() as object), workroom: room, text: "見て" } as never)
   expect(command(screen, "@matomezu/base:note-send")).toBe(true)
   expect(notes()).toHaveLength(1)
-  expect(notes()[0]?.props).toMatchObject({ workroom: room, text: "見て" })
+  expect(notes()[0]?.props).toMatchObject({ workroom: room, text: "見て", removeOnRead: true })
   expect(stand() ?? NO_STATE).toBe(NO_STATE)
 })
 

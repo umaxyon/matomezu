@@ -40,7 +40,7 @@ func TestAnnotationsAreKeptApartFromTheBook(t *testing.T) {
 		_, got := postPerform(t, s.URL, `{"action":"@matomezu/base:`+action+`","args":`+args+on+`,"lang":"ja","ids":["c1"],"now":"2026-11-01T00:00:00.000Z"}`)
 		return got
 	}
-	if got := perform("note-add", `{"workroom":"`+aiRoom+`","anchors":["a"],"text":"x"}`, `,"on":{"page":"p1"}`); got != `{"ok":true,"result":{"note":"c1"}}` {
+	if got := perform("note-add", `{"workroom":"`+aiRoom+`","anchors":["a"],"text":"x","removeOnRead":false}`, `,"on":{"page":"p1"}`); got != `{"ok":true,"result":{"note":"c1"}}` {
 		t.Fatalf("note-add = %s", got)
 	}
 	if got := next(t, a); !strings.HasPrefix(got, `changed {`) || !strings.Contains(got, `"annotations":{"p1":[{"id":"c1","annotation":"@matomezu/base:note","anchors":["a"]`) {
@@ -111,8 +111,8 @@ func TestAIReadsAnnotations(t *testing.T) {
 	send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+boxed+`,"base":0}`, nil)
 	ai := writerAI(t, s.URL)
 	hook := map[string]string{"Authorization": "Bearer secret"} // 待つ物の一覧はフックが聞く。会話のセッションで AI を決める
-	postPerform(t, s.URL, `{"action":"@matomezu/base:note-add","args":{"workroom":"`+aiRoom+`","anchors":["a"],"text":"x"},"on":{"page":"p1"},"lang":"ja","ids":["c1"],"now":"2026-11-02T00:00:00.000Z"}`)
-	waiting := `{"id":"c1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"` + aiRoom + `","text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z"},"page":"p1","awaits":true,"workroom":"` + aiRoom + `"}`
+	postPerform(t, s.URL, `{"action":"@matomezu/base:note-add","args":{"workroom":"`+aiRoom+`","anchors":["a"],"text":"x","removeOnRead":false},"on":{"page":"p1"},"lang":"ja","ids":["c1"],"now":"2026-11-02T00:00:00.000Z"}`)
+	waiting := `{"id":"c1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"` + aiRoom + `","text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z","removeOnRead":false},"page":"p1","awaits":true,"workroom":"` + aiRoom + `"}`
 	if _, got := send(t, "GET", s.URL+"/api/ai/books/b1", "", ai); !strings.Contains(got, `"annotations":[`+waiting+`]`) {
 		t.Fatalf("read_book = %s", got)
 	}
@@ -153,7 +153,7 @@ func TestAICannotReadANoteTheUserIsEditing(t *testing.T) {
 	ai := writerAI(t, s.URL)
 	a := listen(t, s.URL)
 	next(t, a)
-	postPerform(t, s.URL, `{"action":"@matomezu/base:note-add","args":{"workroom":"`+aiRoom+`","anchors":["a"],"text":"x"},"on":{"page":"p1"},"lang":"ja","ids":["c1"],"now":"2026-11-02T00:00:00.000Z"}`)
+	postPerform(t, s.URL, `{"action":"@matomezu/base:note-add","args":{"workroom":"`+aiRoom+`","anchors":["a"],"text":"x","removeOnRead":false},"on":{"page":"p1"},"lang":"ja","ids":["c1"],"now":"2026-11-02T00:00:00.000Z"}`)
 	send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":`+window+`,"editLocks":{"p1":["c1"]},"seq":1}`, nil)
 	read := `{"action":"@matomezu/base:note-read","args":{"note":"c1"},"on":{"page":"p1"}}`
 	if _, got := send(t, "POST", s.URL+"/api/ai/perform", read, ai); got != `{"ok":false,"reason":"being-edited"}` {
@@ -215,8 +215,8 @@ func TestTalkStartsNoteExpiry(t *testing.T) {
 	cleanup(t, func() { store.Close() })
 	putBook(t, store, boxed)
 	putRoom(t, store, "r1")
-	const list = `[{"id":"c1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"r1","text":"x","bubble":true,"addedAt":"2026-11-05T00:00:00.000Z","readAt":"2026-11-05T00:01:00.000Z"}},` +
-		`{"id":"c2","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"r1","text":"y","bubble":true,"addedAt":"2026-11-05T00:00:00.000Z"}}]`
+	const list = `[{"id":"c1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"r1","text":"x","bubble":true,"addedAt":"2026-11-05T00:00:00.000Z","removeOnRead":false,"readAt":"2026-11-05T00:01:00.000Z"}},` +
+		`{"id":"c2","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"r1","text":"y","bubble":true,"addedAt":"2026-11-05T00:00:00.000Z","removeOnRead":false}}]`
 	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(list)}}}); err != nil {
 		t.Fatal(err)
 	}
@@ -513,7 +513,7 @@ func TestRemovingAWorkroomRemovesTheAnnotationsSentToIt(t *testing.T) {
 	putRoom(t, store, "r1")
 	putRoom(t, store, "r2")
 	note := func(id, room string) string {
-		return `{"id":"` + id + `","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"` + room + `","text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z"}}`
+		return `{"id":"` + id + `","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"` + room + `","text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z","removeOnRead":false}}`
 	}
 	mark := `{"id":"m1","annotation":"@matomezu/base:mark","anchors":["a"],"props":{"workroom":"r1","addedAt":"2026-11-02T00:00:00.000Z"}}`
 	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{
@@ -555,7 +555,7 @@ func TestRemovingAWorkroomRemovesTheNoteTheUserIsEditing(t *testing.T) {
 	store := joinStore(t)
 	putBook(t, store, boxed)
 	putRoom(t, store, "r1")
-	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(`[{"id":"c1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"r1","text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z"}}]`)}}}); err != nil {
+	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(`[{"id":"c1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"r1","text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z","removeOnRead":false}}]`)}}}); err != nil {
 		t.Fatal(err)
 	}
 	s, hub := joinWorld(t, store)
@@ -580,8 +580,8 @@ func TestAIAwaitsOnlyWhatIsSentToItsWorkroom(t *testing.T) {
 	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
 	ra, rb := workroomOf(hub, a), workroomOf(hub, b)
 	for _, step := range []string{
-		`{"action":"@matomezu/base:note-add","args":{"workroom":"` + ra + `","anchors":["a"],"text":"x"},"on":{"page":"p1"},"lang":"ja","ids":["c1"],"client":"c1"}`,
-		`{"action":"@matomezu/base:note-add","args":{"workroom":"` + rb + `","anchors":["a"],"text":"y"},"on":{"page":"p1"},"lang":"ja","ids":["c2"],"client":"c1"}`,
+		`{"action":"@matomezu/base:note-add","args":{"workroom":"` + ra + `","anchors":["a"],"text":"x","removeOnRead":false},"on":{"page":"p1"},"lang":"ja","ids":["c1"],"client":"c1"}`,
+		`{"action":"@matomezu/base:note-add","args":{"workroom":"` + rb + `","anchors":["a"],"text":"y","removeOnRead":false},"on":{"page":"p1"},"lang":"ja","ids":["c2"],"client":"c1"}`,
 		`{"action":"@matomezu/base:mark-add","args":{"workroom":"` + rb + `","anchors":["a"]},"on":{"page":"p1"},"lang":"ja","ids":["m1"],"client":"c1"}`,
 	} {
 		if _, got := postPerform(t, s.URL, step); !strings.Contains(got, `"ok":true`) {
@@ -603,7 +603,7 @@ func TestTalkStartsTheExpiryOfNotesSentToTheTalkedWorkroom(t *testing.T) {
 	putRoom(t, store, "r1")
 	putRoom(t, store, "r2")
 	read := func(id, room string) string {
-		return `{"id":"` + id + `","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"` + room + `","text":"x","bubble":true,"addedAt":"2026-11-05T00:00:00.000Z","readAt":"2026-11-05T00:01:00.000Z"}}`
+		return `{"id":"` + id + `","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"` + room + `","text":"x","bubble":true,"addedAt":"2026-11-05T00:00:00.000Z","removeOnRead":false,"readAt":"2026-11-05T00:01:00.000Z"}}`
 	}
 	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(`[` + read("c1", "r1") + `,` + read("c2", "r2") + `]`)}}}); err != nil {
 		t.Fatal(err)
