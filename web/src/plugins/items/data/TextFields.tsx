@@ -2,10 +2,8 @@
 // 文字の領域の置き場所（上・下・出さない）。箱のダイアログと同じ並び
 import { useMessages } from "../../../plugin-api/ui"
 import { BodyField, CaptionField, controlClass, DividerField, Field } from "../../base/ui"
-import { type DataProps, TEXT_ATS } from "./data"
+import { type DataTextDraft, TEXT_ATS } from "./data"
 import { kit } from "./kit"
-
-export type DataTextDraft = Pick<DataProps, "caption" | "rule" | "body" | "captionAlign" | "bodyAlign" | "textAt">
 
 const TEXT_AT_TITLES = { top: "Top", bottom: "Bottom", none: "Hidden" } as const
 

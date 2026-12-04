@@ -10,6 +10,8 @@ const ColumnSchema = z.strictObject({
   id: z.string().min(1),
   name: z.string(), // 見出しに出す列の名前
   type: z.enum(COLUMN_TYPES),
+  // 数の列で、編集のダイアログが空のセルを 0 として決めるか（無ければ 0 にする。false なら空のセルは誤り）。表のセルは空にならない
+  emptyAsZero: z.literal(false).optional(),
 })
 export type Column = z.infer<typeof ColumnSchema>
 
