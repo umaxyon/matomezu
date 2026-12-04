@@ -104,6 +104,9 @@ export interface ActionContext {
   permittedPages?: readonly string[]
   // エントリの名前を引く決まり（利用者の設定の言語。performIn が世界の設定から、どの対象のアクションにも入れる）。名前は core/entry-titles.ts の titleOf などに渡して引く
   naming: Naming
+  // アクションが readsSettings に書いた利用者の設定の項目の値（値が無いか形に合わなければ既定）。readsSettings を書かないアクションには無い。
+  // 書いていない項目を引けば undefined（AI に見せない項目に、アクションの結果を通して触れさせないため）
+  setting?(id: string): unknown
   actor: Actor // 行った者（利用者か AI か。AI には userOnly のアクションとロックを外すことを断る）
   // レコードが対象のアクションが読むだけのブック（アクションの readsBooks が引数から答えた id のブックだけ。ほかのアクションには無い。郵便に乗せる変更を確かめるのに使う）
   books?: Readonly<Books>
@@ -133,10 +136,15 @@ export interface ActionContext {
 export type RunContext = ActionContext & { delegate: ActionDelegate }
 
 // アクションデリゲートに渡す手元の値: ブックかその並び（ブックが対象のアクション。並びだけを受けるアクションは並びだけを変える）、
-// ブックかその並びと、その中のページの id（ページが対象のアクション）。書庫は手元の値にならない
-export type DelegatedSubject = StageLineup | { book: StageLineup; page: string }
-// 手元の値 S にアクションを行った後の値（ページが対象なら、ページを書き戻したブックかその並び）
-type DelegatedNext<S extends DelegatedSubject> = S extends { book: infer B; page: string } ? B : S
+// ブックかその並びと、その中のページの id（ページが対象のアクション）、ページが対象のアクションの run が受けたページそのもの held（ページが対象のアクション。ブックの外のページも）。
+// 書庫は手元の値にならない
+export type DelegatedSubject = StageLineup | { book: StageLineup; page: string } | { held: ItemPage }
+// 手元の値 S にアクションを行った後の値（ブックの中のページが対象なら、ページを書き戻したブックかその並び。ページそのものなら、行った後のページ）
+type DelegatedNext<S extends DelegatedSubject> = S extends { held: ItemPage }
+  ? ItemPage
+  : S extends { book: infer B; page: string }
+    ? B
+    : S
 
 // アクションデリゲートが行った答え: 行えば、行った後の値 next と run の結果 result と、run が振った id の数 newIds。
 // 断れば、そのわけ: unknown（無いアクションか、ブック・ページが対象でない）・no-page（ブックに無いページ）・bad-args（引数が形に合わない）・
@@ -329,6 +337,8 @@ export interface ActionDef<
   writes?: T extends SubjectId | "library" ? readonly SubjectId[] : never
   // 書庫が対象のアクションが読むレコードの種類を、機能台帳から答える（読む id が読んだ中身で決まるので、種類ごと宣言する）。その種類だけを ctx.record と ctx.find で読める
   readsSubjects?: T extends "library" ? (catalog: CoreCatalog) => readonly string[] : never
+  // アクションが読む利用者の設定の項目の id（その項目だけを ctx.setting で読める）
+  readsSettings?: readonly string[]
   // レコードが対象のアクションが読むだけのブックの id を、引数から答える（そのブックだけが ctx.books に入る。無ければブックを読まない）
   readsBooks?: T extends SubjectId ? BooksOfArgs<A> : never
   args: z.ZodType<A, I> // 引数の形（AI にもこの形で見せる）

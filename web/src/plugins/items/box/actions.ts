@@ -111,6 +111,8 @@ export const BLOCK_UPDATE = kit.defineAction({
     props: BlockPatchSchema,
   }),
   permissionScope: { item: "box" },
+  // 検索の置換は、当たりのブロック（検索単位の名前はブロックの id）の文字を替える（base の検索）
+  searchReplace: (box, { piece, after }) => ({ box: box.id, block: piece, props: { text: after } }),
   run: (page, args, ctx) => {
     const box = findBox(page, args.box)
     const now = box && blocksOf(box).find(b => b.id === args.block)

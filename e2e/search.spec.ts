@@ -1,8 +1,10 @@
-// 検索（base の検索ダイアログ。探せるのはマークダウンのページ）: Mod+F で開き、打つと当たりを数えて光らせ、次・前へ移り、置き換え、閉じると今の当たりを選ぶ。
+// 検索（base の検索ダイアログ。探せるのはマークダウン・図面などのページ）: Mod+F で開き、打つと当たりを数えて光らせ、次・前へ移り、置き換え、閉じると今の当たりを選ぶ。
 // ブック全体の検索は、当たりのある次のページを開いて移る。ダイアログは見出しを掴んで動かせる
 import { expect, type Page, test } from "./fixtures"
 import { TO_TEXT_START } from "./helpers/keys"
 import { addFromTabs, newMarkdownBook } from "./helpers/new-book"
+import { addBox, drawLine, items, onPaper } from "./helpers/paper"
+import { openFirstBook } from "./helpers/url"
 
 // ブックスクリーンでマークダウンのページを作り、ページの原文を text にする
 async function markdownBook(page: Page, text: string) {
@@ -126,4 +128,64 @@ test("ブック全体では、当たりのある次のページを開いて移�
   await page.keyboard.press("ControlOrMeta+f")
   const again = (await dialog(page).boundingBox())!
   expect([Math.round(again.x), Math.round(again.y)]).toEqual([Math.round(moved.x), Math.round(moved.y)])
+})
+
+test("図面では当たりのある形を光らせ（今の当たりは濃く）、次へ移ると光りも移り、閉じると今の当たりの形を選ぶ。全部置換は形の字を替える", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  await addBox(page, 100, 150, "猫")
+  await addBox(page, 400, 150, "犬")
+  await addBox(page, 100, 400, "猫と猫")
+  await expect(items(page)).toHaveCount(3)
+  const [first, second, third] = [items(page).nth(0), items(page).nth(1), items(page).nth(2)]
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("ControlOrMeta+f")
+  await dialog(page).getByLabel("探す").fill("猫")
+  await expect(count(page)).toHaveText("1/3")
+  await expect(first).toHaveAttribute("data-search", "current")
+  await expect(second).toHaveAttribute("data-search", "none")
+  await expect(third).toHaveAttribute("data-search", "hit")
+  // 置いたまま選んでいる箱も、開いている間は選びの枠を出さない
+  await expect(third).toHaveAttribute("data-selected", "false")
+  await page.keyboard.press("Enter")
+  await expect(count(page)).toHaveText("2/3")
+  await expect(first).toHaveAttribute("data-search", "hit")
+  await expect(third).toHaveAttribute("data-search", "current")
+  await page.keyboard.press("Escape")
+  await expect(dialog(page)).toBeHidden()
+  await expect(third).toHaveAttribute("data-selected", "true")
+  await expect(first).toHaveAttribute("data-search", "none")
+  await page.keyboard.press("ControlOrMeta+Alt+f")
+  await dialog(page).getByLabel("置換").fill("狐")
+  await dialog(page).getByLabel("探す").fill("猫")
+  await expect(count(page)).toHaveText(/\/3$/)
+  await dialog(page).getByRole("button", { name: "全部置換" }).click()
+  await expect(count(page)).toHaveText("0/0")
+  await expect(first).toContainText("狐")
+  await expect(third).toContainText("狐と狐")
+  await expect(second).toContainText("犬")
+})
+
+test("図面では線のキャプションの当たりに枠を付け、閉じると今の当たりの線を選ぶ", async ({ page }) => {
+  await openFirstBook(page)
+  await addBox(page, 150, 150, "始")
+  await addBox(page, 550, 150, "終")
+  const empty = await onPaper(page, 900, 650)
+  await page.mouse.click(empty.x, empty.y)
+  await drawLine(page, "始", "終")
+  const line = page.locator("[data-item]:not([data-shape])")
+  await line.locator("polyline").last().dispatchEvent("dblclick")
+  const edit = page.getByRole("dialog", { name: "線の編集" })
+  await edit.getByLabel("キャプション", { exact: true }).fill("猫の線")
+  await edit.getByRole("button", { name: "確定" }).click()
+  await page.mouse.click(empty.x, empty.y)
+  await expect(line).not.toHaveAttribute("data-selected", "true")
+  await page.keyboard.press("ControlOrMeta+f")
+  await dialog(page).getByLabel("探す").fill("猫")
+  await expect(count(page)).toHaveText("1/1")
+  await expect(line.locator("[data-search]")).toHaveAttribute("data-search", "current")
+  await page.keyboard.press("Escape")
+  await expect(dialog(page)).toBeHidden()
+  await expect(line).toHaveAttribute("data-selected", "true")
 })

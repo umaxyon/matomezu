@@ -10,6 +10,7 @@ import { dirMinimap } from "./minimap"
 import { DirFolderSchema, dirRootOf } from "./node"
 import { pageFieldsInput } from "./page-fields"
 import { dirPrintSheets } from "./print"
+import { DIR_SEARCH } from "./search"
 import { DIR_TOOLS } from "./tools"
 
 // 背景に置く形（ページの slide。背景編集モードで置く。ケイパビリティ on-slide を持つ形: 描画シェイプとスクラップボックス）
@@ -31,6 +32,7 @@ export const DIR_PRESENTATION = kit.definePresentation({
   keyScope: DIR_KEY_SCOPE.id,
   minimap: dirMinimap, // ミニマップには、行を四角で、罫線を線で描く
   printSheets: dirPrintSheets, // 印刷区画は、行と説明が入るだけ
+  search: DIR_SEARCH, // 節の文字を探して替える（search.ts）
 })
 
 // ディレクトリ構成図のページを作るダイアログ（ページ名・根のフォルダの名前）

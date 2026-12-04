@@ -33,4 +33,5 @@ export { NOT_PRESSED, type PaperDrag, type PaperDragWays, usePaperDrag } from ".
 export { type DragEdge, NO_DRAG_EDGE, NOT_DRAGGING, type PointerDrag, usePointerDrag } from "./usePointerDrag"
 export { useResize } from "./useResize"
 export { useRowSlide } from "./useRowSlide"
+export { useStableHandlers } from "./useStableHandlers"
 export { NO_MOTION, useZoomMotion } from "./useZoomMotion"

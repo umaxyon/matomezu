@@ -2,6 +2,8 @@
 // 自分の置かれた所でないステージを扱う物）だけが使う。プラグイン API には出さない（プラグインのビューは、描いている場所から引く ui/view-hooks.ts・ui/plugin-state-hooks.ts などのフックを使う）
 import { useCallback, useMemo } from "react"
 import { useShallow } from "zustand/react/shallow"
+import type { Actor } from "../core/actor"
+import type { CoreCatalog } from "../core/core-catalog"
 import {
   type PluginStateDef,
   type StateChange,
@@ -15,11 +17,33 @@ import { stageIn, stageToolOf } from "../core/window"
 import { type StageView, stageView } from "../core/workspace"
 import type { PluginKit } from "../store/kit"
 import { ownedPluginState, type PluginPlace, placeAt, pluginValueOf } from "../store/plugin-state"
+import type { MatomezuState } from "../store/state"
 import { useActor, useCatalog, useInstance, useMatomezuState, useReadState } from "./store-context"
 
 // プラグイン状態の持ち主（プラグインの kit。kit の id が頭の宣言だけを読み書きする。id だけの物は受けない）
 // biome-ignore lint/suspicious/noExplicitAny: どのプラグインの kit も受ける（文言の表の型は見ない）
 export type Owner = PluginKit<string, any>
+
+// 状態 s のステージ stage の StageView（無ければ NO_STAGE）。同じ状態の同じステージは 1 回だけ作る（たくさんのビューが同じ状態から選んで読むため）
+const viewsOf = new WeakMap<MatomezuState, Map<string, StageView | typeof NO_STAGE>>()
+export function stageViewIn(
+  catalog: CoreCatalog,
+  s: MatomezuState,
+  stage: string,
+  actor: Actor,
+): StageView | typeof NO_STAGE {
+  if (stage === NO_STAGE) return NO_STAGE
+  const views = viewsOf.get(s) ?? new Map<string, StageView | typeof NO_STAGE>()
+  viewsOf.set(s, views)
+  const known = views.get(stage)
+  if (known !== undefined) return known
+  const st = stageIn(s.window, stage)
+  const view = st
+    ? stageView(catalog, { ...st, editing: editingOf(st) }, stageToolOf(catalog, s.window, st.id, s, actor))
+    : NO_STAGE
+  views.set(stage, view)
+  return view
+}
 
 // ステージ stage（読むだけ。NO_STAGE か、無いステージなら NO_STAGE）。紙をずらしただけでは描き直さない
 export function useStageAt(stage: string): StageView | typeof NO_STAGE {

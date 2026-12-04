@@ -171,6 +171,13 @@
   pointer-events: none;
 }
 /* 節のドラッグ: 動かしている節と子孫は薄く、ポインタに付く写しは影を付けて上に、子として入る節には点線の枠、兄弟の間に入る所には濃い線に紙の色の縁 */
+/* 検索の当たりのある節（今の当たりは濃く。色は base の --search-hit・--search-current） */
+.node[data-search="hit"] {
+  box-shadow: 0 0 0 4px var(--search-hit);
+}
+.node[data-search="current"] {
+  box-shadow: 0 0 0 4px var(--search-current);
+}
 .node[data-dragging="true"] {
   opacity: 0.35;
 }

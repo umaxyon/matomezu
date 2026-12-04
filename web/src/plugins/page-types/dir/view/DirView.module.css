@@ -219,6 +219,15 @@
 .row[data-dragging="true"] {
   opacity: 0.35;
 }
+/* 検索の当たりのある行（今の当たりは濃く。色は base の --search-hit・--search-current） */
+.row[data-search="hit"] {
+  border-radius: 4px;
+  outline: 3px solid var(--search-hit);
+}
+.row[data-search="current"] {
+  border-radius: 4px;
+  outline: 3px solid var(--search-current);
+}
 .row[data-drop="true"] {
   border-radius: 4px;
   outline: 2px dashed var(--theme-accent);
