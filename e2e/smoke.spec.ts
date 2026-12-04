@@ -1,3 +1,4 @@
+import { drawingPage, testBook } from "../test/lineup"
 import { expect, test } from "./fixtures"
 import { expectHeadAligned } from "./helpers/book-name"
 import { browserMenuStopped } from "./helpers/browser-menu"
@@ -129,29 +130,39 @@ test("＋で開くダイアログでページを作るとタブが増え、そ�
   await expect(page.getByRole("tab", { name: "ページ 2" })).toHaveAttribute("aria-selected", "true")
 })
 
-test("ページが多くてタブが横にあふれているとき、開いたページのタブが見える所まで送られ、タブの上でホイールを回すと横にスクロールする", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 700, height: 600 })
-  await openFirstBook(page)
-  // タブは縮んで「…」になってから、横にあふれる
-  for (let i = 0; i < 24; i++) {
+test.describe("ページの多いブック", () => {
+  // タブは縮んで「…」になってから、横にあふれる。あふれるだけのページは用意の口で置き（画面で 24 回足すと、重いときに時間が切れる）、最後の 1 つを画面で足す
+  test.use({
+    books: [
+      testBook(
+        "many",
+        "多い",
+        Array.from({ length: 24 }, (_, i) => drawingPage(`many-${i + 1}`, { title: `ページ ${i + 1}` })),
+      ),
+    ],
+  })
+
+  test("ページが多くてタブが横にあふれているとき、開いたページのタブが見える所まで送られ、タブの上でホイールを回すと横にスクロールする", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 700, height: 600 })
+    await openFirstBook(page)
     await addFromTabs(page)
     await page.keyboard.press("Enter")
     await expect(page.getByRole("dialog", { name: /^新しい/ })).toBeHidden()
-  }
-  const tabs = page.getByRole("tablist").first()
-  expect(await tabs.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true)
-  // 足したページはタブを押さずに開くが、そのタブが見える所まで並びが送られている
-  const box = (await tabs.boundingBox())!
-  const last = (await tabs.getByRole("tab", { name: "ページ 25" }).boundingBox())!
-  expect(last.x).toBeGreaterThanOrEqual(box.x)
-  expect(last.x + last.width).toBeLessThanOrEqual(box.x + box.width + 1)
-  await tabs.getByRole("tab", { name: "ページ 1", exact: true }).click()
-  await expect.poll(() => tabs.evaluate(el => el.scrollLeft)).toBe(0)
-  await tabs.hover()
-  await page.mouse.wheel(0, 200)
-  await expect.poll(() => tabs.evaluate(el => el.scrollLeft)).toBeGreaterThan(0)
+    const tabs = page.getByRole("tablist").first()
+    expect(await tabs.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true)
+    // 足したページはタブを押さずに開くが、そのタブが見える所まで並びが送られている
+    const box = (await tabs.boundingBox())!
+    const last = (await tabs.getByRole("tab", { name: "ページ 25" }).boundingBox())!
+    expect(last.x).toBeGreaterThanOrEqual(box.x)
+    expect(last.x + last.width).toBeLessThanOrEqual(box.x + box.width + 1)
+    await tabs.getByRole("tab", { name: "ページ 1", exact: true }).click()
+    await expect.poll(() => tabs.evaluate(el => el.scrollLeft)).toBe(0)
+    await tabs.hover()
+    await page.mouse.wheel(0, 200)
+    await expect.poll(() => tabs.evaluate(el => el.scrollLeft)).toBeGreaterThan(0)
+  })
 })
 
 test("分割して右で同じブックを開くと右にもタブがあり、右で足したページは右だけで開く", async ({ page }) => {
@@ -303,9 +314,15 @@ test("右クリックのメニューは、窓の右下で開いても窓の中�
   await openFirstBook(page)
   await expect(page.getByRole("img", { name: "紙" })).toHaveCount(1)
   const size = page.viewportSize()!
-  const stage = (await page.getByRole("region", { name: "ステージ" }).boundingBox())!
-  await page.mouse.click(stage.x + stage.width - 4, stage.y + stage.height - 4, { button: "right" })
-  const at = (await page.getByRole("menu").boundingBox())!
+  // 開いたすぐ後はステージの大きさが決まるまで動くので、止まってから測る。重いと押した所がまだ動いていて出ないことがあるので、出るまで押し直す
+  const stage = await stillBox(page.getByRole("region", { name: "ステージ" }))
+  const menu = page.getByRole("menu")
+  await expect(async () => {
+    if (!(await menu.isVisible()))
+      await page.mouse.click(stage.x + stage.width - 4, stage.y + stage.height - 4, { button: "right" })
+    await expect(menu).toBeVisible({ timeout: 1_000 })
+  }).toPass()
+  const at = (await menu.boundingBox())!
   expect(at.x + at.width).toBeLessThanOrEqual(size.width)
   expect(at.y + at.height).toBeLessThanOrEqual(size.height)
 })
