@@ -3,12 +3,12 @@
 // （動いている間に折り返すと、高さが変わるたびにチケットカードが別の列へ移り直して、ちらつくため）
 import { useEffect, useRef, useState } from "react"
 import { useMessages, usePluginState, useUpdatePluginState } from "../../../plugin-api/ui"
+import type { GripProps, useGripDrag } from "../../base/ui"
 import { useAnchorRef } from "../../base/ui"
 import { MaximizeIcon, RestoreIcon, SortIcon } from "../icons"
 import { kit } from "../kit"
 import { LANE_SETTLE_MS } from "../motion"
 import { PROJECT, type Project, UNSORTED } from "../project"
-import type { GripProps, useGripDrag } from "../reorder/useGripDrag"
 import type { Story } from "../story"
 import type { Ticket } from "../ticket"
 import { assigneesOf } from "../ticket/assignees"

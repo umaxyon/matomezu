@@ -1,9 +1,9 @@
 // タスクボード 1 枚のレーンの横並び。レーンのタイトル帯をドラッグすると、レーンを左右に入れ替える（プロジェクトのレーンの並びを書き換える。直せないプロジェクトと、レーンを最大化している間は動かせない）
 import { Slot, useActions, useAllowedOn, useMessages } from "../../../plugin-api/ui"
+import { useGripDrag } from "../../base/ui"
 import { kit } from "../kit"
 import type { Project } from "../project"
 import { PROJECT_UPDATE } from "../project/actions"
-import { useGripDrag } from "../reorder/useGripDrag"
 import type { Story } from "../story"
 import type { Ticket } from "../ticket"
 import { LaneView } from "./LaneView"

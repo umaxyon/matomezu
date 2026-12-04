@@ -13,7 +13,7 @@ import { useStageId } from "../../../ui/scope"
 import { NO_SCREEN, useScreenContext } from "../../../ui/screen-context"
 import { useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
 import { kit } from "../kit"
-import { applySplitFrom, showBookSplit } from "./apply-split"
+import { applySplitFrom, otherStageOf, showBookSplit } from "./apply-split"
 import { recentPlainScreen } from "./recent-plain"
 import {
   planAt,
@@ -63,7 +63,7 @@ export interface ScreenSplit {
   openAt<P>(opening: Opening<P>, index: number): void
   // ブック book（page を名指せばそのページ）を窓に出し、出したブックスクリーンを、分けられるなら起点を基に並びに入れる（max 枚まで。入れ方は showBookSplit・bookSplitWay）。
   // 窓が低ければ、分けずに窓いっぱいに出す。呼んだステージがもうそのブックを開いていれば（同じブックのほかのページを開くとき）、スクリーンを分けず、
-  // ステージを分けて右のステージに開く（画面を分割と同じ）
+  // ステージを分けて右のステージに開く（画面を分割と同じ。もう分けていれば、隣のステージを替える）
   showBook(book: string, page: string | undefined, keepHere: boolean, max: number): void
   count: number // 分けて並べている枚数（分けていなければ 0）
   defs: readonly string[] // 分けて並べているスクリーンの定義の id（上から。分けていなければ空）
@@ -134,7 +134,8 @@ export function useScreenSplit(): ScreenSplit {
     showBook: (book, page, keepHere, max) => {
       const stage = stageHere === NO_STAGE ? undefined : stageIn(read().window, stageHere)
       if (stage !== undefined && stage.opened !== NOTHING_OPENED && stage.opened.outermost.id === book) {
-        const beside = actions.splitStage(stageHere)
+        const added = actions.splitStage(stageHere)
+        const beside = added !== NO_STAGE ? added : (otherStageOf(read().window, stageHere) ?? NO_STAGE)
         if (beside !== NO_STAGE)
           actions.openToStage({ to: "book", book, ...(page === undefined ? {} : { page }) }, beside)
         return

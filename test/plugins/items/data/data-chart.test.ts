@@ -14,13 +14,7 @@ import {
   rowOrder,
 } from "../../../../web/src/plugins/items/data/cartesian"
 import { type DataProps, DataPropsSchema } from "../../../../web/src/plugins/items/data/data"
-import {
-  axesProps,
-  axesWithout,
-  toAxesDraft,
-  toggleValue,
-  withView,
-} from "../../../../web/src/plugins/items/data/draft"
+import { axesProps, toAxesDraft, toggleValue, withView } from "../../../../web/src/plugins/items/data/draft"
 import { chartMotions, cssPx, motionOf, motionState } from "../../../../web/src/plugins/items/data/motion"
 import { MAX_SLICES, pieLayout } from "../../../../web/src/plugins/items/data/pie"
 import { formatNumber, niceTicks } from "../../../../web/src/plugins/items/data/scale"
@@ -157,7 +151,6 @@ test("ダイアログの軸の下書き: 見た目を変えると合わない軸
   a = withView(a, draft, "bar")
   a = toggleValue(a, 2)
   expect(a.values).toEqual([1, 2])
-  expect(axesWithout(a, 1)).toMatchObject({ x: 1, values: [1] })
   expect(axesProps({ ...a, sortBy: 2 })).toMatchObject({
     view: "bar",
     x: 2,
