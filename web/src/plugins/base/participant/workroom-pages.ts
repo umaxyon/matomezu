@@ -17,6 +17,8 @@ declare module "../../../core/catalog" {
   interface PageTypeExtras {
     // ワークルーム自身のワーカーブックにいつも置くページ（1 つにつき 1 枚）
     workroomPages?: readonly WorkroomPage[]
+    // そのページに結び付くレコード（ノートの行など）を、まとめて呼ぶ名前（ワークルーム自身のワーカーブックが消えるときに、消える数に添える）
+    workroomPageLines?: MessageKey
   }
 }
 
@@ -24,18 +26,25 @@ declare module "../../../core/catalog" {
 export const isWorkroomPage = (page: Readonly<Record<string, unknown>>, type: string, fields: WorkroomPage["fields"]) =>
   page.type === type && Object.entries(fields).every(([k, v]) => page[k] === v)
 
-// ブック book に、機能台帳のタイプが名乗ったページのうち欠けている物を最後に足したブック（足せなければ、page-add の断りのわけ）
+// ブック book に、機能台帳のタイプが名乗ったページのうち欠けている物を先頭に（名乗った順に）足したブック（足せなければ、page-add の断りのわけ）
 export function withWorkroomPages(
   book: Book,
   ctx: Pick<ActionContext, "catalog" | "lang" | "naming" | "newId">,
 ): Book | NotWritten {
   let next = book
+  let index = 0
   for (const type of ctx.catalog.pageTypes.values())
     for (const wanted of type.workroomPages ?? []) {
       const pages = pagesOf(next) as readonly Readonly<Record<string, unknown>>[]
       if (pages.some(p => isWorkroomPage(p, type.id, wanted.fields))) continue
       const title = translate(ctx.catalog.messages, ctx.naming.lang, wanted.title)
-      const made = pageAddedTo(ctx.catalog, next, { type: type.id, title, fields: { ...wanted.fields } }, ctx)
+      const at = Math.min(index++, next.lineup.length)
+      const made = pageAddedTo(
+        ctx.catalog,
+        next,
+        { type: type.id, title, fields: { ...wanted.fields }, index: at },
+        ctx,
+      )
       if ("declined" in made) return made
       next = made.book
     }

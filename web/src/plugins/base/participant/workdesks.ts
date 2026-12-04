@@ -1,7 +1,9 @@
 // 作業机: 書庫の画面が、ワークルームのフォルダの下に映す、今参加者がいるワークルームごとの行。その下にワーカーブック（workerBookOf が引く、tickets-history の中の実のブック）を映し、
 // 作業中なら、その下にワークルーム自身のブック（在れば）も映す。
 // データには書かない（書庫の画面が、ワークルームと参加者のレコードと書庫の表から出す）
+import type { MessageKey } from "../../../core/catalog"
 import type { CoreCatalog } from "../../../core/core-catalog"
+import type { PageTypeDef } from "../../../core/def/page-type"
 import { backyardEntryOf } from "../../../core/entries"
 import type { Folders, Pages } from "../../../core/folders"
 import type { RecordReader } from "../../../core/record-source"
@@ -65,10 +67,10 @@ export function workdesksOf(catalog: CoreCatalog, read: RecordReader, folders: F
 }
 
 // ワークルーム room 自身のワーカーブック（tickets-history の中の、workKey がそのワークルームのブック）の中の消える物: タイプが名乗ってブックにいつも置くページ
-// （workroomPages）に結び付くレコード（対象の定義の boundEntry。ノートの行など）の数 lines と、ほかのページの数 pages（ブックが無ければどちらも 0）。
-// ワークルームを消す・引き継がずに入り直すと、このブックは完全に消える
+// （workroomPages）に結び付くレコード（対象の定義の boundEntry。ノートの行など）の、そのタイプが名乗った名前（workroomPageLines。無ければレコードの種類の名前）
+// ごとの数 lines（名前を名乗ったタイプのページが在れば、0 でも出す。名前の初めて出た順）と、ほかのページの数 pages（ブックが無ければ、どちらも無い）。ワークルームを消す・引き継がずに入り直すと、このブックは完全に消える
 export interface OwnBookContents {
-  lines: number
+  lines: readonly { name: MessageKey; count: number }[]
   pages: number
 }
 
@@ -78,22 +80,29 @@ export function ownBookContentsOf(
   room: string,
 ): OwnBookContents {
   const found = foundWorkerBookOf(s.folders, { subject: WORKROOM.id, id: room })
-  if (found === NO_WORKER_BOOK) return { lines: 0, pages: 0 }
-  const kept = new Set(
-    found.pages.filter(id => {
-      const page = s.pages[id] as Readonly<Record<string, unknown>> | undefined
-      const type = page && catalog.pageTypes.get(page.type as string)
-      return !!page && !!type?.workroomPages?.some(w => isWorkroomPage(page, type.id, w.fields))
-    }),
-  )
-  let lines = 0
+  if (found === NO_WORKER_BOOK) return { lines: [], pages: 0 }
+  // いつも置くページの id と、そのページのタイプ
+  const kept = new Map<string, PageTypeDef>()
+  const counts = new Map<MessageKey, number>()
+  for (const id of found.pages) {
+    const page = s.pages[id] as Readonly<Record<string, unknown>> | undefined
+    const type = page && catalog.pageTypes.get(page.type as string)
+    if (!page || !type?.workroomPages?.some(w => isWorkroomPage(page, type.id, w.fields))) continue
+    kept.set(id, type)
+    if (type.workroomPageLines !== undefined && !counts.has(type.workroomPageLines))
+      counts.set(type.workroomPageLines, 0)
+  }
   for (const subject of catalog.subjects.values()) {
     const key = subject.boundEntry
     if (key === undefined) continue
-    for (const r of Object.values(s.records[subject.id] ?? {}))
-      if (kept.has((r as Readonly<Record<string, unknown>>)[key] as string)) lines++
+    for (const r of Object.values(s.records[subject.id] ?? {})) {
+      const type = kept.get((r as Readonly<Record<string, unknown>>)[key] as string)
+      if (type === undefined) continue
+      const name = type.workroomPageLines ?? subject.title
+      counts.set(name, (counts.get(name) ?? 0) + 1)
+    }
   }
-  return { lines, pages: found.pages.length - kept.size }
+  return { lines: [...counts].map(([name, count]) => ({ name, count })), pages: found.pages.length - kept.size }
 }
 
 // ブック book を今の作業にしているワークルームの鳥（ブックスクリーンの下の行のタイトルの頭に出す）: ワークルーム自身のワーカーブックなら、そのワークルーム

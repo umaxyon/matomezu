@@ -75,10 +75,9 @@ export const PARTICIPANT_MESSAGES = defineMessages({
     en: "Taking over keeps its name, bird and palette. Discarding removes it and starts a new one.",
     ja: "引き継ぐと、名前・鳥・配色が前のままになります。破棄すると、前の参加者を外して新しく始めます。",
   },
-  "Lines and pages to be removed: {lines} {pages}": {
-    en: "Lines of the workroom's notes to be removed: {lines}  Pages to be removed: {pages}",
-    ja: "消えるノートの行: {lines}　消えるページ: {pages}",
-  },
+  "{name} to be removed: {n}": { en: "{name} to be removed: {n}", ja: "消える{name}: {n}" },
+  "Pages to be removed: {n}": { en: "Pages to be removed: {n}", ja: "消えるページ: {n}" },
+  "Removed counts separator": { en: "  ", ja: "　" },
   "Taking over keeps its name, bird and palette.": {
     en: "Taking over keeps its name, bird and palette.",
     ja: "引き継ぐと、名前・鳥・配色が前のままになります。",
