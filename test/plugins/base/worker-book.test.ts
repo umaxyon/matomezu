@@ -19,7 +19,6 @@ import { drawingPage, testBook } from "../../lineup"
 import { CORE_CATALOG } from "../../support"
 
 // ワークルーム自身のワーカーブックを書くと、欠けていたノートのページ 2 枚（workroomPages）が、同じ書き込みでブックの先頭に足される
-// ワークルーム自身のワーカーブックを書くと、欠けていたノートのページ 2 枚（workroomPages）が、書いた物より先に足される
 const NOTE_PAGES = [expect.any(String), expect.any(String)]
 
 describe("認可ステップを直に問う", () => {

@@ -131,7 +131,7 @@ export {
   Notice,
   ON_THIS_MACHINE,
   OneLineText,
-  OwnBookRemoved,
+  OwnBookContentsView,
   opensOf,
   PageProblemsView,
   PageSettingsDialogView,

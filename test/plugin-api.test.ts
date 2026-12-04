@@ -522,7 +522,7 @@ test("matomezu/ui が出す名前", () => {
     "Notice",
     "ON_THIS_MACHINE",
     "OneLineText",
-    "OwnBookRemoved",
+    "OwnBookContentsView",
     "PAN_NOT_WATCHED",
     "PEER_UNKNOWN",
     "PageProblemsView",

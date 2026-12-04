@@ -13,6 +13,8 @@ import { WORKROOMS } from "../../../web/src/plugins/base/library/system-folders"
 import { deskBookRowId, deskRowId, workdesksIn } from "../../../web/src/plugins/base/library/workdesk-rows"
 import { ADMIN_MARK, PARTICIPANT } from "../../../web/src/plugins/base/participant"
 import {
+  ownBookContentsFlatOf,
+  ownBookContentsFrom,
   ownBookContentsOf,
   type Workdesk,
   workdesksOf,
@@ -161,6 +163,12 @@ test("ワークルーム自身のワーカーブックの消える物: ノート
     pages: 2,
   })
   expect(ownBookContentsOf(CORE_CATALOG, { folders, pages, records }, "r2")).toEqual({ lines: [], pages: 0 })
+  // 画面が比べる平らな並びから戻すと同じ物になり、どの数も 0 なら消える物は無い
+  const flat = ownBookContentsFlatOf(CORE_CATALOG, { folders, pages, records }, "r1")
+  expect(ownBookContentsFrom(flat)).toEqual({ lines: [{ name, count: 2 }], pages: 2 })
+  expect(ownBookContentsFrom([name, 0, 0])).toBeUndefined()
+  expect(ownBookContentsFrom([0])).toBeUndefined()
+  expect(ownBookContentsFrom([name, 0, 1])).toEqual({ lines: [{ name, count: 0 }], pages: 1 })
 })
 
 test("ワーカーブックの鳥: ワークルーム自身のブックはそのワークルーム（参加者がいなくても）、作業のブックはそれを映している作業机のワークルーム、ほかのブックは無し", () => {

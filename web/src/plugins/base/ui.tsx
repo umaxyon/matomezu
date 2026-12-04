@@ -243,7 +243,7 @@ export {
   AdminCrown,
   BirdFaceView,
   CrownIcon,
-  OwnBookRemoved,
+  OwnBookContentsView,
   PendingBalloon,
   useAliveNow,
   useAskRefresh,
