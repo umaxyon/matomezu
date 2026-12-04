@@ -3,16 +3,19 @@
 import { z } from "zod"
 
 // 列の型: 数（number）か文字（text）
-export const COLUMN_TYPES = ["number", "text"] as const
+const COLUMN_TYPES = ["number", "text"] as const
 export type ColumnType = (typeof COLUMN_TYPES)[number]
 
-const ColumnSchema = z.strictObject({
-  id: z.string().min(1),
-  name: z.string(), // 見出しに出す列の名前
-  type: z.enum(COLUMN_TYPES),
-  // 数の列で、編集のダイアログが空のセルを 0 として決めるか（無ければ 0 にする。false なら空のセルは誤り）。表のセルは空にならない
-  emptyAsZero: z.literal(false).optional(),
-})
+const ColumnSchema = z.discriminatedUnion("type", [
+  z.strictObject({
+    id: z.string().min(1),
+    name: z.string(), // 見出しに出す列の名前
+    type: z.literal("number"),
+    // 空のセルを許さない（編集のダイアログで、空のセルは誤り）。無ければ、空のセルは 0 として決める。表のセルは空にならない
+    required: z.literal(true).optional(),
+  }),
+  z.strictObject({ id: z.string().min(1), name: z.string(), type: z.literal("text") }),
+])
 export type Column = z.infer<typeof ColumnSchema>
 
 // 表の大きさの上限: 列・行の数と、文字のセルの字数（動くたびに表全体を調べるので、無限に大きな表は持たない）

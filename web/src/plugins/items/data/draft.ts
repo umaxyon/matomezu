@@ -8,7 +8,7 @@ export interface DraftColumn {
   id?: string
   name: string
   type: ColumnType
-  emptyAsZero?: false // 数の列で、空のセルを 0 にしない（無ければ 0 にする）
+  required?: true // 数の列で、空のセルを許さない（無ければ空は 0）
 }
 interface DraftRow {
   id?: string
@@ -40,10 +40,10 @@ export function toDraft(table: Table | undefined): Draft {
 }
 
 // 足した列・行のセルの初め: 空を 0 にする数の列は 0、ほかは空の文字
-const blank = (c: DraftColumn | undefined): string => (c?.type === "number" && c.emptyAsZero !== false ? "0" : "")
+const blank = (c: DraftColumn | undefined): string => (c?.type === "number" && c.required !== true ? "0" : "")
 
 // 空のセルを 0 として決める列か（空を 0 にしない数の列でなければ）
-const zeroWhenEmpty = (c: DraftColumn | undefined): boolean => c?.emptyAsZero !== false
+const zeroWhenEmpty = (c: DraftColumn | undefined): boolean => c?.required !== true
 
 // 列 c のセルとして確定できる文字か（文字の列はどれも。数の列は数として読める文字か、空を 0 にする列の空）
 export const cellOk = (c: DraftColumn | undefined, text: string): boolean =>
@@ -209,7 +209,7 @@ export interface ColumnPlan {
   from: number | null
   name: string
   type: ColumnType
-  emptyAsZero?: false
+  required?: true
 }
 
 // 下書きの列を、列の設定の並び plan にする（並べ替え・足す・消す・名前・型・空を 0 にするか）。軸は列の位置を付け直し、消した列の軸と文字の列にした値の列を外す。
@@ -233,7 +233,7 @@ export function applyColumns(
       ...(id ? { id } : {}),
       name: p.name,
       type: p.type,
-      ...(p.type === "number" && p.emptyAsZero === false ? { emptyAsZero: false as const } : {}),
+      ...(p.type === "number" && p.required === true ? { required: true as const } : {}),
     }
   })
   // 列が無くなれば、行も無くす（列の無い表は持たない）
@@ -268,6 +268,13 @@ export function applyColumns(
       picked: columns.length === 0 ? [] : a.picked,
     },
   }
+}
+
+// 入っているセルに貼る文字: 文字 text の from から to までを貼った文字 pasted に替え、タブと改行は空白にする（セルにタブを入れると、表の文字のタブ区切りが崩れる）。
+// 貼ったあとの文字と、貼った物の後ろの位置
+export function pasteInCell(text: string, from: number, to: number, pasted: string): { text: string; caret: number } {
+  const plain = pasted.replace(/\r\n|[\t\r\n]/g, " ")
+  return { text: text.slice(0, from) + plain + text.slice(to), caret: from + plain.length }
 }
 
 // タブ区切りの文字（表計算からコピーした物）を、行ごとのセルの並びに読む。ダブルクオートで囲んだセルは、中の改行・タブと "" （" 1 つ）をそのまま読む。

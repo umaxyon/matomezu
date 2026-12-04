@@ -14,6 +14,7 @@ import {
   parseNumber,
   parseTsv,
   pasteCells,
+  pasteInCell,
 } from "../../../../web/src/plugins/items/data/draft"
 import { MAX_ROWS } from "../../../../web/src/plugins/items/data/table"
 
@@ -36,7 +37,7 @@ const draft = (): Draft => ({
   columns: [
     { id: "c0", name: "name", type: "text" },
     { id: "c1", name: "n", type: "number" },
-    { id: "c2", name: "m", type: "number", emptyAsZero: false },
+    { id: "c2", name: "m", type: "number", required: true },
   ],
   rows: [
     { id: "r0", cells: ["a", "1", "2"] },
@@ -62,7 +63,7 @@ test("空のセルは、空を 0 にする数の列では決められて 0 に�
   const zero: Draft = { ...d, rows: [{ cells: ["a", "", "1"] }] }
   expect(draftArgs(zero)?.rows[0]?.cells).toEqual(["a", 0, 1])
   expect(draftArgs({ ...d, rows: [{ cells: ["a", "1", ""] }] })).toBeNull()
-  expect(draftArgs(d)?.columns[2]).toEqual({ id: "c2", name: "m", type: "number", emptyAsZero: false })
+  expect(draftArgs(d)?.columns[2]).toEqual({ id: "c2", name: "m", type: "number", required: true })
 })
 
 test("行を挿すと、空を 0 にする列は 0、しない列は空で始まり、後ろの行の印が 1 つ下がる", () => {
@@ -79,13 +80,13 @@ test("行を挿すと、空を 0 にする列は 0、しない列は空で始ま
 test("列の設定を当てはめると、並べ替えた列にセルと id と軸が付いていき、消した列の軸は外れる", () => {
   const done = applyColumns(draft(), axes({ x: 0, values: [1, 2], charts: [undefined, "line"], sortBy: 2 }), [
     { from: 2, name: "M", type: "number" },
-    { from: null, name: "new", type: "number", emptyAsZero: false },
+    { from: null, name: "new", type: "number", required: true },
     { from: 0, name: "name", type: "text" },
   ])
   if (typeof done === "number") throw new Error("refused")
   expect(done.draft.columns).toEqual([
     { id: "c2", name: "M", type: "number" },
-    { name: "new", type: "number", emptyAsZero: false },
+    { name: "new", type: "number", required: true },
     { id: "c0", name: "name", type: "text" },
   ])
   expect(done.draft.rows.map(r => [r.id, r.cells])).toEqual([
@@ -175,4 +176,9 @@ test("貼り付けは選んだセルから右下へ: 列より右は捨て、下
   )
   expect(many.draft.rows.length).toBe(MAX_ROWS)
   expect(many.rows).toBe(MAX_ROWS - 1)
+})
+
+test("入っているセルに貼ると、選んだ所を替え、タブと改行は空白になる", () => {
+  expect(pasteInCell("abcd", 1, 3, "x\ty\r\nz")).toEqual({ text: "ax y zd", caret: 6 })
+  expect(pasteInCell("ab", 2, 2, "c")).toEqual({ text: "abc", caret: 3 })
 })

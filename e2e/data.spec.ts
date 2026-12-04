@@ -161,11 +161,16 @@ test("列の設定で、つまみを上下にドラッグして列の順を入�
   await typeCells(page, dialog, [["1月", "12", "15"]])
   await dialog.locator("thead th").nth(3).dblclick()
   const modal = page.getByRole("dialog", { name: "列の設定" })
-  const grip = modal.getByRole("button", { name: "列を動かす" }).nth(2)
-  const at = (await grip.boundingBox())!
+  // 目標の行のつまみを、売上の行の上へ。掴んだ行の写しがポインタに付き、ダイアログの上に見える
+  const rows = modal.locator("li")
+  const at = (await rows.nth(2).locator("[aria-hidden]").first().boundingBox())!
+  const to = (await rows.nth(1).boundingBox())!
   await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2)
   await page.mouse.down()
-  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2 - 40, { steps: 6 })
+  await page.mouse.move(at.x + at.width / 2, to.y + to.height / 3, { steps: 8 })
+  await expect(page.locator("[data-drag-ghost]")).toHaveText("目標")
+  await expect(page.locator("[data-drag-ghost]")).toBeVisible()
+  await expect(rows.nth(1)).toHaveAttribute("data-drop", "before")
   await page.mouse.up()
   const names = modal.getByLabel("列の名前")
   for (const [i, name] of ["月", "目標", "売上"].entries()) await expect(names.nth(i)).toHaveValue(name)

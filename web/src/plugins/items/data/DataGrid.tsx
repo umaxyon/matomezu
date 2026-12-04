@@ -2,7 +2,7 @@
 // セルは文字だけで描き、選んだセルには見た目の無い入力Form 1 つを重ねる（青い枠。入ると、白地にセルの文字を出して書ける）。入力Form はセルを動いても同じ要素のまま動かし（焦点と変換を切らない）、
 // キーの範囲 DATA_GRID_KEY_SCOPE を名乗る（キーは grid.ts のコマンド）。入っていないときに打った字は、上書きで入る（grid.ts の typed）。
 // セルを押すと選び、ダブルクリックか F2 で入る。行番号を右クリックすると行の足し消しのメニュー（DATA_ROW_CONTEXT）。列の名前をダブルクリックすると列の設定を開く。
-// 入っていないときの Ctrl+V は、タブ区切りの文字を選んだセルから右下へ貼る（draft.ts の parseTsv・pasteCells。入っている間はふつうの貼り付け）。
+// 入っていないときの Ctrl+V は、タブ区切りの文字を選んだセルから右下へ貼る（draft.ts の parseTsv・pasteCells）。入っている間はそのセルに貼り、タブと改行は空白にする（pasteInCell）。
 // 数の列で決められないセルは赤
 import {
   type ClipboardEvent,
@@ -18,7 +18,7 @@ import {
 import { useContextMenu, useMessages } from "../../../plugin-api/ui"
 import { OneLineText, TextField } from "../../base/ui"
 import styles from "./DataDialog.module.css"
-import { cellOk, type DraftColumn, parseTsv, pasteCells } from "./draft"
+import { cellOk, type DraftColumn, parseTsv, pasteCells, pasteInCell } from "./draft"
 import {
   DATA_GRID_KEY_SCOPE,
   DATA_ROW_CONTEXT,
@@ -86,8 +86,15 @@ export function DataGrid({
     input.current?.focus()
   }
   const paste = (e: ClipboardEvent<HTMLInputElement>) => {
-    if (entered !== "none") return
     e.preventDefault()
+    const el = e.currentTarget
+    if (entered !== "none") {
+      const at = el.selectionStart ?? el.value.length
+      const done = pasteInCell(el.value, at, el.selectionEnd ?? at, e.clipboardData.getData("text/plain"))
+      set(typed(grid, done.text.slice(0, MAX_CELL_CHARS)))
+      requestAnimationFrame(() => el.setSelectionRange(done.caret, done.caret))
+      return
+    }
     const done = pasteCells(draft, cell, parseTsv(e.clipboardData.getData("text/plain")))
     if (done.rows > 0) set(edited(grid, { draft: done.draft }))
   }

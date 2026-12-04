@@ -18,9 +18,10 @@ const DATA_ICON = (
 export const DATA_UI = definePluginUi(DATA_PLUGIN, {
   // 利用者がパーツポジションで項目を隠せる右クリックのメニュー
   contextMenus: [{ id: kit.name("row-context"), title: kit.message("Right-click: data row") }],
-  // 行番号の右クリックのメニューは、データの編集のダイアログ（このアイテムのダイアログ）が開く
-  items: { [DATA.id]: { view: DataItemView, icon: DATA_ICON, contextMenus: [DATA_ROW_CONTEXT] } },
+  items: { [DATA.id]: { view: DataItemView, icon: DATA_ICON } },
   dialogViews: { [DATA_EDIT_DIALOG.id]: EditDataDialog },
+  // データの編集の行番号が開く
+  dialogContextMenus: { [DATA_EDIT_DIALOG.id]: [DATA_ROW_CONTEXT] },
 })
 
 declare module "../../../core/catalog" {
