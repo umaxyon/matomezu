@@ -13,6 +13,7 @@ import {
   candidateOf,
   collect,
   describePlan,
+  e2eStep,
   errorLines,
   type Failure,
   FULL_RUN,
@@ -853,4 +854,8 @@ test("e2e の落ちに、はじめの回で止まった所を添える。表に�
   const stopped = { "shape-panel.spec.ts:15": "Click @ e2e/helpers/stage-menu.ts:50" }
   expect(stoppedNote("shape-panel.spec.ts:15", stopped)).toBe("（止まった所 Click @ e2e/helpers/stage-menu.ts:50）")
   expect(stoppedNote("smoke.spec.ts:300", stopped)).toBe("")
+})
+
+test("キューの e2e は --reporter を付けず、playwright.config.ts のレポーター（止まった所を書く物）で流す", () => {
+  for (const net of [true, false]) expect(e2eStep({ net }).cmd.some(a => a.startsWith("--reporter"))).toBe(false)
 })

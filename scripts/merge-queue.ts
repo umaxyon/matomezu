@@ -634,8 +634,8 @@ const goStep = (plan: Pick<Plan, "net">): Step => ({
   },
 })
 
-const e2eStep = (plan: Pick<Plan, "net">): Step => {
-  // レポーター（list・止まった所・json）は playwright.config.ts が決める。json は PLAYWRIGHT_JSON_OUTPUT_FILE を置いたときに足る
+export const e2eStep = (plan: Pick<Plan, "net">): Step => {
+  // レポーター（list・止まった所・json）は playwright.config.ts が決める。json は PLAYWRIGHT_JSON_OUTPUT_FILE を置いたときに足す
   const cmd = ["bunx", "playwright", "test", ...(plan.net ? [] : ["--grep-invert", NET_TAG])]
   return {
     step: "e2e",
