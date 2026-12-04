@@ -26,7 +26,7 @@ export const NOTE_WRITERS = kit.definePermission({
   id: "note-writers",
   title: "Workroom note writers",
   aiDescription:
-    "only the workroom's own AI and the user write the lines of a workroom's notes (you can read them), and a book has one note page of each kind",
+    "only the workroom's own AI and the user write the lines of a workroom's workroom note and operations note (you can read them), and a book has one page of each",
   denies: () => false,
   keeps: (c, _input) => {
     if (c.kind === "record" && c.subject === NOTE_LINE.id) return writes(c.actor, c.before) && writes(c.actor, c.after)

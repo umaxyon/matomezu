@@ -20,7 +20,11 @@ export const WORKROOM_NOTE = kit.definePageType({
   grouping: "none",
   grow: { always: { up: false, down: true, left: false, right: false } },
   paper: { allowed: PAPER_IDS, default: "@matomezu/base:a4", orientation: "portrait" },
-  fields: { note: NOTE_KIND.describe("Which note the page is") },
+  fields: {
+    which: NOTE_KIND.describe(
+      "Which of the two workroom notebooks the page is: the workroom note or the operations note",
+    ),
+  },
   // 作るときは base の受け方（kind を確かめる）。直すときは何も受けない（区分を変えさせない）
   pageFieldsInput: { update: pageFieldsWay({ args: z.strictObject({}), write: () => ({ fields: {} }) }) },
   items: { allowed: [] },
@@ -32,15 +36,15 @@ export const WORKROOM_NOTE = kit.definePageType({
   tokens: [],
   stays: true,
   workroomPages: [
-    { title: kit.message("Workroom note"), fields: { note: "workroom" } },
-    { title: kit.message("Operations note"), fields: { note: "operations" } },
+    { title: kit.message("Workroom note"), fields: { which: "workroom" } },
+    { title: kit.message("Operations note"), fields: { which: "operations" } },
   ],
   aiDrawn: NOTE_AI_DRAWN, // AI の read_page に、ビューと同じ行を drawn で見せる
 })
 
 // ページ page（ページの JSON）のノートの区分（このタイプのページでなければ undefined）
-export function noteKindOf(page: { type?: unknown; note?: unknown }): NoteKind | undefined {
+export function noteKindOf(page: { type?: unknown; which?: unknown }): NoteKind | undefined {
   if (page.type !== WORKROOM_NOTE.id) return undefined
-  const kind = NOTE_KIND.safeParse(page.note)
+  const kind = NOTE_KIND.safeParse(page.which)
   return kind.success ? kind.data : undefined
 }

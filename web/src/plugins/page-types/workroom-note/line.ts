@@ -15,9 +15,9 @@ export type NoteLine = z.output<typeof NoteLineSchema>
 
 export const NOTE_LINE = kit.defineSubject({
   id: "note-line",
-  title: "Note line",
+  title: "Workroom note line",
   aiDescription:
-    "A line of a workroom note page. Read the lines on the page itself (read_page shows them as drawn) and change them with note-line-add, note-line-update and note-line-remove.",
+    "A line of a workroom note or operations note. Read the lines on the page itself (read_page shows them as drawn) and change them with note-line-add, note-line-update and note-line-remove.",
   record: NoteLineSchema,
   keys: {
     page: { type: "text", of: l => l.page },
@@ -35,6 +35,18 @@ export const charsOf = (text: string): number => [...text].length
 // 行 lines の字数の合計
 export const noteCharsOf = (lines: readonly Pick<NoteLine, "text">[]): number =>
   lines.reduce((n, l) => n + charsOf(l.text), 0)
+
+// 行 lines の 1 行を changed に置き換えた（無ければ足した）ときの、前と後の字数と、上限 limit で断るか（後が上限を超えて、前より増えるときだけ断る。
+// 消すこと・超えたノートから移すこと・縮める直しは通す）。アクションと画面が同じ決まりで数える
+export function overLimitOf(
+  lines: readonly Pick<NoteLine, "id" | "text">[],
+  changed: Pick<NoteLine, "id" | "text">,
+  limit: number,
+) {
+  const before = noteCharsOf(lines)
+  const after = noteCharsOf([...lines.filter(l => l.id !== changed.id), changed])
+  return { before, after, refused: after > limit && after > before }
+}
 
 // 読み口 read から、ページ page の行（書いた時点の新しい順）
 export function linesOfPage(read: Pick<RecordReader, "find">, page: string): NoteLine[] {

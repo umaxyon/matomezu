@@ -1,10 +1,10 @@
 // ノートのページのビュー: 頭に名前と「字数 / 上限」、続けて行を新しい順に縦に並べ、行の右に書いた（直した）日からの日数を出す。
-// 書ける者には、行に乗ると直す・消すのボタンを出し、末尾に「行を足す」を出す（どちらも行を書くダイアログを開く）
+// 行に乗ると、直せる・消せる者には直す・消すのボタンを出し、足せる者には末尾に「行を足す」を出す（足す・直すは行を書くダイアログを開く）。出すかは、行うときの引数でアクションに問う
 import { NO_BOOK } from "../../../../plugin-api"
 import {
   NO_BACKYARD_ENTRY,
   useActions,
-  useAllowed,
+  useAllowedOn,
   useBackyardEntry,
   useMessages,
   useShownBook,
@@ -12,7 +12,7 @@ import {
 } from "../../../../plugin-api/ui"
 import { READS_WORKROOM_KEYS } from "../../../base"
 import { EmojiText } from "../../../base/ui"
-import { NOTE_LINE_ADD, NOTE_LINE_REMOVE } from "../actions"
+import { NOTE_LINE_ADD, NOTE_LINE_REMOVE, NOTE_LINE_UPDATE } from "../actions"
 import { NOTE_LINE_DIALOG } from "../dialogs"
 import { kit } from "../kit"
 import { daysAgo, type NoteLine, noteCharsOf } from "../line"
@@ -22,7 +22,7 @@ import { useNoteLimit, useNoteLines } from "./useNoteLines"
 
 export function NoteView() {
   const page = useShownPage()
-  const kind = typeof page === "object" ? noteKindOf(page as { type?: unknown; note?: unknown }) : undefined
+  const kind = typeof page === "object" ? noteKindOf(page as { type?: unknown; which?: unknown }) : undefined
   if (typeof page !== "object" || kind === undefined) return null
   return <Note page={page.id} title={page.title} kind={kind} />
 }
@@ -37,7 +37,8 @@ function Note({ page, title, kind }: { page: string; title: string; kind: NoteKi
   // ノートを書くワークルーム（ワークルーム自身のワーカーブックのページのときだけ）
   const room =
     entry !== NO_BACKYARD_ENTRY && entry.workKey.subject === READS_WORKROOM_KEYS.subject ? entry.workKey.id : undefined
-  const writable = useAllowed(NOTE_LINE_ADD.id).ok && room !== undefined
+  // 足せるか（文はまだ決まらないので「-」で問う）
+  const addable = useAllowedOn(NOTE_LINE_ADD.id, { kind, text: "-", workroom: room ?? "-" }).ok && room !== undefined
   const { openDialog } = useActions()
   const now = new Date()
   const count = noteCharsOf(lines)
@@ -60,14 +61,14 @@ function Note({ page, title, kind }: { page: string; title: string; kind: NoteKi
               line={line}
               now={now}
               onEdit={
-                writable && room && bookId
+                room && bookId
                   ? () => openDialog(NOTE_LINE_DIALOG.id, { workroom: room, book: bookId, kind, line: line.id })
                   : undefined
               }
             />
           ))}
         </ul>
-        {writable && room && bookId ? (
+        {addable && room && bookId ? (
           <button
             type="button"
             className={styles.add}
@@ -85,6 +86,9 @@ function Line({ line, now, onEdit }: { line: NoteLine; now: Date; onEdit: (() =>
   const t = useMessages(kit)
   const { perform } = useActions()
   const days = daysAgo(line.at, now)
+  // 直せるか（文はまだ決まらないので「-」で問う）・消せるか
+  const editable = useAllowedOn(NOTE_LINE_UPDATE.id, { line: line.id, text: "-" }).ok && onEdit !== undefined
+  const removable = useAllowedOn(NOTE_LINE_REMOVE.id, { line: line.id }).ok
   return (
     <li className={styles.line}>
       <span className={styles.text}>
@@ -93,19 +97,23 @@ function Line({ line, now, onEdit }: { line: NoteLine; now: Date; onEdit: (() =>
       <span className={styles.ago}>
         {days === 0 ? t("Today") : days === 1 ? t("1 day ago") : t("{days} days ago", { days })}
       </span>
-      {onEdit ? (
+      {editable || removable ? (
         <span className={styles.buttons}>
-          <button type="button" title={t("Edit line")} aria-label={t("Edit line")} onClick={onEdit}>
-            ✎
-          </button>
-          <button
-            type="button"
-            title={t("Remove line")}
-            aria-label={t("Remove line")}
-            onClick={() => perform(NOTE_LINE_REMOVE.id, { line: line.id })}
-          >
-            🗑
-          </button>
+          {editable ? (
+            <button type="button" title={t("Edit line")} aria-label={t("Edit line")} onClick={onEdit}>
+              ✎
+            </button>
+          ) : null}
+          {removable ? (
+            <button
+              type="button"
+              title={t("Remove line")}
+              aria-label={t("Remove line")}
+              onClick={() => perform(NOTE_LINE_REMOVE.id, { line: line.id })}
+            >
+              🗑
+            </button>
+          ) : null}
         </span>
       ) : null}
     </li>
