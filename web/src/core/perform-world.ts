@@ -55,7 +55,7 @@ import { type Counters, NO_RECORD, REMOVED, type RecordChange, type Records } fr
 import { deadReferences, newReferencesHold, unreadTargets } from "./references"
 import { sameData } from "./same"
 import type { Book, BookMeta } from "./schema/book"
-import { langChosen, type Settings } from "./settings"
+import { langChosen, type Settings, userSetting } from "./settings"
 
 // アクションが変えるもの全部: ページの表とフォルダの表（ゴミ箱のブックの分も。ブックは、ここから組む。core/folders.ts）と、利用者の設定と、ページごとのアノテーションと、対象の定義が足した種類のレコードと番号の表
 export interface World extends Library {
@@ -306,7 +306,7 @@ function performed(
 ): PerformedIn {
   // 名前を引く決まりは、どの対象のアクションにも、世界の利用者の設定から入れる
   const naming = namingOf(given.catalog, world.settings)
-  const ctx: ActionContext = { ...given, naming, ...inputsOf(world) }
+  const ctx: ActionContext = { ...given, naming, ...settingIn(given.catalog, world.settings, id), ...inputsOf(world) }
   const target: ActionTarget | undefined = ctx.catalog.actions.get(id)?.target
   // on の subject は、アノテーションが対象のアクションを、レコードのアノテーションに行うときだけ
   if (on && "subject" in on && on.subject !== undefined && target !== "annotations")
@@ -716,6 +716,15 @@ const inputsOf = (world: World): WithSource & WithFolders => ({
   [SOURCE]: world.source ?? sourceOf(world.records),
   [FOLDERS]: world.folders,
 })
+
+// アクション id が readsSettings に書いた利用者の設定の項目を、世界の利用者の設定 settings から読む口（書いていなければ無し）
+function settingIn(catalog: CoreCatalog, settings: Settings, id: string): Pick<ActionContext, "setting"> {
+  const reads = catalog.actions.get(id)?.readsSettings
+  if (!reads) return {}
+  return {
+    setting: (setting: string) => (reads.includes(setting) ? userSetting(catalog, settings, setting) : undefined),
+  }
+}
 
 // ブックが対象のアクション action（id）の宛先（on の book）: ブックか、ブックの外のバインダ（そのバインダの id と、それを持っている書庫）。
 // 無いか、ゴミ箱の中の物か、ブックの中のバインダか、ブックにだけ行えるアクション（takesBook）にバインダを名指したなら null。performIn と permittedIn で同じ決まりを使う

@@ -37,6 +37,7 @@ interface Styled {
   chars: string[]
   bold: boolean[]
   color: (string | null)[]
+  at?: number[] // 字ごとの、段落の中の字（書記素）の番号（richEdits だけが読む）
 }
 
 interface Mark {
@@ -81,7 +82,7 @@ function parseParagraph(text: string): Styled {
       open = null
     }
   }
-  const out: Styled = { chars: [], bold: [], color: [] }
+  const out: Styled = { chars: [], bold: [], color: [], at: [] }
   const byAt = new Map([...kept].map(m => [m.at, m]))
   let bold = false
   let color: string | null = null
@@ -97,6 +98,7 @@ function parseParagraph(text: string): Styled {
     out.chars.push(src[i] as string)
     out.bold.push(bold)
     out.color.push(color)
+    out.at?.push(i)
   }
   return out
 }
@@ -245,4 +247,47 @@ function escaped(text: string, colored: boolean): string {
       return marked ? `\\${ch}` : ch
     })
     .join("")
+}
+
+// 本文 text の装飾を外した字（plainText）の中の替え方 edits（[start, end) を text に。重ならず頭の順。位置は UTF-16）を、本文の中の替え方にする。
+// 当たりの字の間に記号があれば（装飾の記号をまたげば）none。替える字の記号の字（* { } と \）は、前に \ を置いてただの字にする
+export function richEdits(
+  text: string,
+  edits: readonly { start: number; end: number; text: string }[],
+): { start: number; end: number; text: string }[] | "none" {
+  // 外した字の書記素ごとの、外した字の中の頭（UTF-16）と、本文の中の頭と終わり（UTF-16）
+  const plainStarts: number[] = []
+  const srcStarts: number[] = []
+  const srcEnds: number[] = []
+  let plain = 0
+  let base = 0
+  for (const paragraph of text.split("\n")) {
+    const src = graphemes(paragraph)
+    const offsets = [0]
+    for (const g of src) offsets.push((offsets.at(-1) as number) + g.length)
+    const s = parseParagraph(paragraph)
+    s.chars.forEach((ch, k) => {
+      const i = s.at?.[k] as number
+      plainStarts.push(plain)
+      srcStarts.push(base + (offsets[i] as number))
+      srcEnds.push(base + (offsets[i + 1] as number))
+      plain += ch.length
+    })
+    // 改行は、外した字にも本文にも 1 字
+    plainStarts.push(plain)
+    srcStarts.push(base + paragraph.length)
+    srcEnds.push(base + paragraph.length + 1)
+    plain += 1
+    base += paragraph.length + 1
+  }
+  const escaped = (t: string) => t.replace(/[*{}\\]/g, "\\$&")
+  const out: { start: number; end: number; text: string }[] = []
+  for (const e of edits) {
+    const first = plainStarts.indexOf(e.start)
+    const last = plainStarts.indexOf(e.end) - 1
+    if (first === -1 || last < first) return "none"
+    for (let g = first; g < last; g++) if (srcEnds[g] !== srcStarts[g + 1]) return "none"
+    out.push({ start: srcStarts[first] as number, end: srcEnds[last] as number, text: escaped(e.text) })
+  }
+  return out
 }

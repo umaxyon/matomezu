@@ -2,12 +2,14 @@
 // 線は描いている形の四角（下書き・ドラッグでずらした所も）から道筋を決めて描く（drawn.ts の drawLines）。自由な端は前に描いた辺に留まる（sticky.ts）。
 // 選択の道具で線を押すと線を選び（Mod を押していれば選択に足す・外す）、ダブルクリックで線の編集のダイアログ（line-edit）、右クリックで線を選んで線のメニュー（line-context）を開く。
 // 1 本だけ選んだ線は、端・途中の区間・キャプションの札をドラッグしてじかに直せる（useLineEdit.ts）。
-// 形にポインタを乗せると四辺に〇を出し（PortOverlay）、〇から引くドラッグ（useLinkDrag.ts）の間は、引ける相手と引き始めた形のほかを薄くする
-import { createContext, type ReactNode, useContext, useLayoutEffect, useRef } from "react"
+// 形にポインタを乗せると四辺に〇を出し（PortOverlay）、〇から引くドラッグ（useLinkDrag.ts）の間は、引ける相手と引き始めた形のほかを薄くする。
+// 〇は形ごとに、自分の形の〇の出し方が変わったときだけ描き直す（ラインビューが描き直しても、ほかの形の〇は描き直さない）
+import { createContext, type ReactNode, useContext, useLayoutEffect, useRef, useState } from "react"
 import { NO_PLACING, NO_STAGE } from "../../../plugin-api"
 import {
   KEEP_ALL,
   NO_TARGET,
+  PickStore,
   type ShapeMarks,
   ShapeMarksProvider,
   type ShapeScene,
@@ -15,10 +17,11 @@ import {
   useCommand,
   useContextMenu,
   useCoreCatalog,
+  usePick,
   useStage,
 } from "../../../plugin-api/ui"
 import { type PortArea, portAreasOf, toggledSelection } from "../../base"
-import { KEEP_DRAWN, modPressed, useDrawnMinimap } from "../../base/ui"
+import { KEEP_DRAWN, modPressed, useDrawnMinimap, useSearchLit, useSearchOpen } from "../../base/ui"
 import { LINE_EDIT } from "./commands"
 import { PORT_OUT, portAt, SIDES, targetsFrom } from "./connect"
 import { DrawnLinesView } from "./DrawnLinesView"
@@ -40,8 +43,25 @@ interface Linking {
   link: ReturnType<typeof useLinkDrag>
   portsOf(id: string): readonly Side[]
 }
-const LinkingContext = createContext<Linking | null>(null)
+// まだ描いていないラインビューの Linking・〇を出さない形の〇の出し方
+const NOT_DRAWN: unique symbol = Symbol("not drawn")
+const NO_PORTS: unique symbol = Symbol("no ports")
+// 〇が読む、最後に描いたラインビューの Linking（描く前は NOT_DRAWN）。〇は自分の形の分（portsLook）が変わったときだけ描き直し、押した・動かしたときは最後の Linking で受ける
+// ラインビューの外の〇は、まだ描いていない Linking を読む（何も出さない）
+const LinkingContext = createContext(new PickStore<Linking | typeof NOT_DRAWN>(NOT_DRAWN))
 const NO_SELECTION: readonly string[] = []
+const NONE_RELEASED: ReadonlySet<string> = new Set()
+
+// 形 id の〇の出し方（出す辺・内側へ寄せる量・引いているか）。〇を出さないなら NO_PORTS（引いているかが変わっても描き直さない）
+function portsLook(linking: Linking | typeof NOT_DRAWN, id: string) {
+  if (linking === NOT_DRAWN) return NO_PORTS
+  const sides = linking.portsOf(id)
+  if (sides.length === 0) return NO_PORTS
+  const area = linking.areas.get(id)
+  const shape = linking.scene.rects.get(id)
+  const inset = area && shape ? { x: area.x - shape.x, y: area.y - shape.y } : { x: 0, y: 0 }
+  return { sides, inset, active: linking.link.link !== null }
+}
 
 export function LineView({ scene, children }: { scene: ShapeScene; children: ReactNode }) {
   const { page, localOf } = scene
@@ -49,6 +69,8 @@ export function LineView({ scene, children }: { scene: ShapeScene; children: Rea
   // 選んでいる物と、置こうとしている物は、向け先のステージから読む（ステージの外で描くときは、どちらも無い）
   const stage = useStage()
   const selection = stage === NO_STAGE ? NO_SELECTION : stage.selection
+  const litOf = useSearchLit(page.id) // 検索の当たりのある線の光り方
+  const searching = useSearchOpen() // 検索ダイアログを開いている間は、選んだ線を強調しない
   const placing = stage === NO_STAGE ? NO_PLACING : stage.placing
   // 線は形のつながる範囲（つなぎ口で縮めた四角）につなぐ
   const rects = portAreasOf(catalog, page, scene.rects)
@@ -64,9 +86,10 @@ export function LineView({ scene, children }: { scene: ShapeScene; children: Rea
   const cache = useRef<LineCache>(newLineCache())
   const drawnRects = useRef<ReadonlyMap<string, Rect>>(new Map())
   // 離したあとに付け替えを見る線: 離したばかりの形につながる線
+  const released = useReleasedOnce(scene.released)
   const settle = new Set(
     linesOf(scene.page)
-      .filter(l => scene.released.has(l.from) || scene.released.has(l.to))
+      .filter(l => released.has(l.from) || released.has(l.to))
       .map(l => l.id),
   )
   // ダイアログの下書きは、プレゼンテーションが渡すページ（下書きを重ねたページ）にもう入っている。じかに直しているドラッグの線は、その途中の項目で描く
@@ -123,13 +146,20 @@ export function LineView({ scene, children }: { scene: ShapeScene; children: Rea
   const from = l && rects.get(l.from)
   const zoom = scene.zoom
 
+  // 描き終えたら、〇に最後の Linking を知らせる（自分の形の分が変わった〇だけが描き直す）
+  const [store] = useState(() => new PickStore<Linking | typeof NOT_DRAWN>(NOT_DRAWN))
+  useLayoutEffect(() => {
+    store.publish({ scene, areas: rects, link: linkDrag, portsOf })
+  })
+
   return (
     <ShapeMarksProvider value={marks}>
-      <LinkingContext.Provider value={{ scene, areas: rects, link: linkDrag, portsOf }}>
+      <LinkingContext.Provider value={store}>
         {children}
         <DrawnLinesView
           lines={lines}
-          selection={selection}
+          selection={searching ? NO_SELECTION : selection}
+          litOf={litOf}
           selectable={selectable}
           onPointerDown={(e, id) => {
             if (e.button !== 0 || !selectable) return
@@ -174,24 +204,36 @@ export function LineView({ scene, children }: { scene: ShapeScene; children: Rea
   )
 }
 
+// 離したばかりの形 released を、1 回の描画だけ見る（前に描いたときと同じ物なら、もう見た物として空にする。
+// ラインビューだけが描き直すときは、形を並べるビューが前に渡した物がそのまま来るため）
+export function useReleasedOnce(released: ReadonlySet<string>): ReadonlySet<string> {
+  const seen = useRef<ReadonlySet<string> | null>(null)
+  useLayoutEffect(() => {
+    seen.current = released
+  })
+  return released === seen.current ? NONE_RELEASED : released
+}
+
 // 形 1 つの上の、線を引く〇
-export function PortOverlay({ id }: { scene: ShapeScene; id: string }) {
-  const linking = useContext(LinkingContext)
-  if (!linking) return null
-  const { scene, areas, link, portsOf } = linking
-  const area = areas.get(id)
-  const shape = scene.rects.get(id)
+export function PortOverlay({ id }: { id: string }) {
+  const store = useContext(LinkingContext)
+  const look = usePick(store, linking => portsLook(linking, id))
+  if (look === NO_PORTS) return null
+  // 押す・動かす・離すは、そのときの最後の Linking で受ける（〇を出しているなら、もう描いている）
+  const now = () => store.latest as Linking
   return (
     <Ports
-      sides={portsOf(id)}
-      inset={area && shape ? { x: area.x - shape.x, y: area.y - shape.y } : { x: 0, y: 0 }}
-      active={link.link !== null}
+      sides={look.sides}
+      inset={look.inset}
+      active={look.active}
       onStart={(e, side) => {
+        const { scene, areas, link } = now()
+        const area = areas.get(id)
         if (area) link.start(e, scene.page, area, id, side)
       }}
-      onPointerMove={link.move}
-      onPointerUp={e => link.end(e, true)}
-      onPointerCancel={e => link.end(e, false)}
+      onPointerMove={e => now().link.move(e)}
+      onPointerUp={e => now().link.end(e, true)}
+      onPointerCancel={e => now().link.end(e, false)}
     />
   )
 }

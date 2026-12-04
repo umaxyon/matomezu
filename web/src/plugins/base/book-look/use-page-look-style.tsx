@@ -11,6 +11,12 @@ import { textColorVars } from "../text"
 import { useTextColors } from "../text/use-text-colors"
 import { usePageThemeVars } from "./use-page-theme-vars"
 
+// 検索の当たりの色（当たりと今の当たり）: ページのテーマの強調の色を薄くした物。当たりを光らせる CSS はこれを読み、定義し直さない
+const SEARCH_LOOK = {
+  "--search-hit": "color-mix(in srgb, var(--theme-accent) 32%, transparent)",
+  "--search-current": "color-mix(in srgb, var(--theme-accent) 70%, transparent)",
+}
+
 // 描いているページの見た目の CSS 変数（ページを描いていなければ空）
 export function usePageLookStyle(): CSSProperties {
   const theme = usePageThemeVars()
@@ -21,7 +27,7 @@ export function usePageLookStyle(): CSSProperties {
   return useMemo(
     () =>
       ({
-        ...(colors ? { ...theme, ...textColorVars(colors) } : {}),
+        ...(colors ? { ...theme, ...textColorVars(colors), ...SEARCH_LOOK } : {}),
         ...(type === undefined ? {} : tokenScopeOf(catalog, type)),
       }) as CSSProperties,
     [theme, colors, catalog, type],
