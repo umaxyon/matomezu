@@ -74,6 +74,8 @@ import {
   useFileDrop,
   useFilePasteAt,
   usePlacesOnRelease,
+  useSearchLit,
+  useSearchOpen,
   useStableHandlers,
 } from "../../base/ui"
 import { kit } from "../kit"
@@ -319,6 +321,9 @@ function PageItems({
   const edit = useCommand(PAPER_EDIT.id)
   const openMenu = useContextMenu(ITEM_CONTEXT)
   const { select } = useActions()
+  // 検索の当たりのある形を光らせる（今の当たりは濃く。線のキャプションは線のビューが光らせる）
+  const litOf = useSearchLit(page.id)
+  const searching = useSearchOpen() // 検索ダイアログを開いている間は、選びの枠と大きさを変える印を出さない
   const pans = stage.pans
   const [hover, setHover] = useState<string | typeof NO_HOVER>(NO_HOVER) // ポインタを乗せている形
   const area = areaOf(stage)
@@ -353,12 +358,17 @@ function PageItems({
   const stateOf = (item: PlacedShape, shift: Point | null): ItemState => ({
     item,
     shift,
-    selected: stage.selection.includes(item.id),
+    selected: !searching && stage.selection.includes(item.id),
+    found: litOf(item.id),
     dropTarget: target === item.id || into === item.id,
     holdsDropTarget: holding.has(item.id),
     holdsDragged: lifting.has(item.id),
     stretchable:
-      selectable && onlySelected(stage.selection, item.id) && minSize(catalog, item) !== NO_SIZE && resizable,
+      !searching &&
+      selectable &&
+      onlySelected(stage.selection, item.id) &&
+      minSize(catalog, item) !== NO_SIZE &&
+      resizable,
     children: (item.shapes ?? []).map(c => {
       const shape = shown(c as PlacedShape)
       return stateOf(shape, shiftOf(shape))

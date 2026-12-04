@@ -35,8 +35,9 @@ function markdownStore(texts: readonly string[]) {
   return { store, book, pages, search, setQuery }
 }
 
-test("探せないブック（図面）では検索のコマンドを出さず、マークダウンでは出す", () => {
+test("探せるページの無いブック（ページが無い）では検索のコマンドを出さず、マークダウンでは出す", () => {
   const plain = newStore()
+  createBookIn(plain, "s1", { into: HOME_ID, title: "空" })
   expect(isShown(plain, plain.state.getState(), "s1", "@matomezu/base:search-open")).toBe(false)
   const { store } = markdownStore(["a"])
   expect(isShown(store, store.state.getState(), "s1", "@matomezu/base:search-open")).toBe(true)
@@ -50,7 +51,7 @@ test("開いたページの中で次・前へ回り、端で止めることも�
   expect(search()).toMatchObject({ scope: "page", focus: "find", current: "none" })
   setQuery("cat")
   actions.command("s1", "@matomezu/base:search-next")
-  expect(search()!.current).toEqual({ page: pages()[0]!, start: 0, end: 3 })
+  expect(search()!.current).toEqual({ page: pages()[0]!, piece: "text", start: 0, end: 3 })
   actions.command("s1", "@matomezu/base:search-next")
   expect(search()!.current).toMatchObject({ start: 8 })
   actions.command("s1", "@matomezu/base:search-next")
@@ -77,9 +78,9 @@ test("ブック全体では、当たりのある次のページを開いて移�
   setQuery("x")
   const opened = () => shownPageId(screenOf(state.getState().window).stages[0]!.opened)
   actions.command("s1", "@matomezu/base:search-next")
-  expect([opened(), search()!.current]).toEqual([pages()[0]!, { page: pages()[0]!, start: 0, end: 1 }])
+  expect([opened(), search()!.current]).toEqual([pages()[0]!, { page: pages()[0]!, piece: "text", start: 0, end: 1 }])
   actions.command("s1", "@matomezu/base:search-next")
-  expect([opened(), search()!.current]).toEqual([pages()[1]!, { page: pages()[1]!, start: 2, end: 3 }])
+  expect([opened(), search()!.current]).toEqual([pages()[1]!, { page: pages()[1]!, piece: "text", start: 2, end: 3 }])
   actions.command("s1", "@matomezu/base:search-next")
   actions.command("s1", "@matomezu/base:search-next")
   expect(opened()).toBe(pages()[0]!)
