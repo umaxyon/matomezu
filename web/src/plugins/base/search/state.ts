@@ -6,9 +6,10 @@ import { type CommandContext, NO_BOOK } from "../../../store/commands/def"
 import { kit } from "../kit"
 import type { SearchQuery } from "./find"
 
-// 今の当たり: ページ page の、原文の [start, end)
+// 今の当たり: ページ page の、切れ端 piece の文字の [start, end)
 export interface SearchSpot {
   page: string
+  piece: string
   start: number
   end: number
 }
