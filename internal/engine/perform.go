@@ -217,11 +217,11 @@ type AIEditTicketChange struct {
 	Cause   string   `json:"cause,omitempty"`
 }
 
-// DefaultTimeoutSec と MaxTimeoutSec は、アクションを待つ秒数の標準と上限。待つ間は Engine（と、その上の Hub）の鍵を持ったままなので、止まらない処理に全員が巻き込まれないよう上限を持つ
-const (
-	DefaultTimeoutSec = 5
-	MaxTimeoutSec     = 60
-)
+// MaxTimeoutSec は、アクションを待つ秒数の上限。待つ間は Engine（と、その上の Hub）の鍵を持ったままなので、止まらない処理に全員が巻き込まれないよう上限を持つ
+const MaxTimeoutSec = 60
+
+// DefaultTimeoutSec は、アクションを待つ秒数の標準（in.TimeoutSec が 0 のとき）。実時間で数えるので、internal/server のテストは TestMain で長くし、マシン全体が止まった間の時間切れで揺れないようにする
+var DefaultTimeoutSec = 5
 
 // Perform はアクションを行う。in.TimeoutSec の間に終わらなければ、打ち切って断る（変更は反映しない）
 func (e *Engine) Perform(in Input) (out Output, err error) { return e.PerformWith(in, nil) }
