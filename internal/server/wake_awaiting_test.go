@@ -20,7 +20,7 @@ func TestANoteFromTheWindowWakesOnlyTheAIItIsSentTo(t *testing.T) {
 	const told = "note(s) or mark(s) for you"
 	add := func(id string) {
 		t.Helper()
-		if _, got := postPerform(t, s.URL, `{"action":"@matomezu/base:note-add","args":{"workroom":"`+room+`","anchors":["a"],"text":"x"},"on":{"page":"p1"},"lang":"ja","ids":["`+id+`"],"client":"c1"}`); !strings.Contains(got, `"ok":true`) {
+		if _, got := postPerform(t, s.URL, `{"action":"@matomezu/base:note-add","args":{"workroom":"`+room+`","anchors":["a"],"text":"x","removeOnRead":false},"on":{"page":"p1"},"lang":"ja","ids":["`+id+`"],"client":"c1"}`); !strings.Contains(got, `"ok":true`) {
 			t.Fatalf("note-add %s = %s", id, got)
 		}
 	}

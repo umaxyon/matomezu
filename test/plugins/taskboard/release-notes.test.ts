@@ -295,7 +295,7 @@ test("リリースノートの行に付けた伝言は、行が在る間（文�
   const line = `${b.t}:release-note`
   const on = { record: b.t, subject: TICKET.id }
   const add = (anchor: string) =>
-    b.user("@matomezu/base:note-add", { workroom: b.admin, anchors: [anchor], text: "x" }, on).ok
+    b.user("@matomezu/base:note-add", { workroom: b.admin, anchors: [anchor], text: "x", removeOnRead: false }, on).ok
   expect(add(line)).toBe(false)
   expect(b.user("release-note-write", { ticket: b.t, releaseNote: written("できる") }).ok).toBe(true)
   expect(add(line)).toBe(true)

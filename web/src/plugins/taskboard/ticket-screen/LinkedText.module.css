@@ -4,6 +4,9 @@
   cursor: pointer;
   color: var(--skin-accent);
   text-decoration: underline;
+  /* 文の一部なので、文をなぞって写すときに番号が抜けないよう選べるままにする */
+  -webkit-user-select: text;
+  user-select: text;
 }
 .ref:focus-visible {
   outline: 2px solid var(--skin-accent);

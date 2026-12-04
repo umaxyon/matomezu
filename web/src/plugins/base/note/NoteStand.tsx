@@ -2,11 +2,11 @@
 // ページの伝言は、そのページを出しているカレントのステージにだけ出す（ほかのページでは隠し、書きかけは残す）。
 // レコードの伝言は、そのレコードを名指したアンカーのある所（道具を使うスクリーンか、カレントのステージ）に出す。
 // 新しく書く伝言は、上に送り先（空室でないワークルームの鳥と名前の縦の並び。SHOWN_ROWS 行より多ければ並びの中で送り、選んだ行が見えるように開く）、
-// 文のテキストForm、「示す」（文が空の間だけ押せ、マークを付ける）と「伝言」（文を書くと押せ、伝言を付ける。Mod+Enter と同じコマンド note-send）を並べる。
+// 文のテキストForm、「読んだら消す」（開いたときはオン。文を書くと押せる）、「示す」（文が空の間だけ押せ、マークを付ける）と「伝言」（文を書くと押せ、伝言を付ける。Mod+Enter と同じコマンド note-send）を並べる。
 // 空室でないワークルームが無ければ、送り先の代わりに知らせを出し、どちらも押せない。
 // 選んでいる送り先の鳥が、付ける先の最後の 1 つへ飛んできて上の辺を歩く（選び直すと前の鳥は消えて新しい鳥が飛んでくる。降りた送り先は landed に覚え、ほかのページから戻っても飛ばない）。
 // 「示す」で付けたマークは、その鳥が降りた所から歩く。「伝言」で付けたときと閉じたときは消える。
-// 付けた伝言は、送り先を読むだけの 1 行（替えるなら消して付け直す）、文のテキストForm、消えるまでの見込み、「再送」（文を変えたら押せる）・「隠す」か「表示」（読まれていない間）・「消す」を並べる。
+// 付けた伝言は、送り先を読むだけの 1 行（替えるなら消して付け直す）、文のテキストForm、消えるまでの見込み、「読んだら消す」（押すとすぐ変える）、「再送」（文を変えたら押せる）・「隠す」か「表示」（読まれていない間）・「消す」を並べる。
 // Esc で書きかけを捨てて閉じる。スタンドの外を押すと、書きかけが無ければ閉じ、あれば閉じない。
 // 書いている間は、新しく書く伝言なら付ける先（スパンならそのページ。レコードの伝言なら掛けない）に、付けた伝言なら文を変えてからその伝言に、編集ロックを掛ける。付けた伝言が無くなったら黙って閉じる
 import { type KeyboardEvent, useEffect, useRef, useState } from "react"
@@ -222,18 +222,30 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
           />
         )}
         <GrowingText value={text} onChange={setText} placeholder={t("Note…")} label={t("Note")} autoFocus />
-        <div className={form.buttons}>
-          <button
-            type="button"
-            className={form.primary}
-            disabled={written || !markable || rows.length === 0 || now === GONE}
-            onClick={point}
-          >
-            {t("Point out")}
-          </button>
-          <button type="button" className={form.primary} disabled={!ready || !send.enabled} onClick={() => send.run()}>
-            {t("Send note")}
-          </button>
+        <div className={styles.foot}>
+          <RemoveOnRead
+            checked={stand.removeOnRead}
+            disabled={!written}
+            onChange={removeOnRead => set({ ...stand, removeOnRead })}
+          />
+          <div className={form.buttons}>
+            <button
+              type="button"
+              className={form.primary}
+              disabled={written || !markable || rows.length === 0 || now === GONE}
+              onClick={point}
+            >
+              {t("Point out")}
+            </button>
+            <button
+              type="button"
+              className={form.primary}
+              disabled={!ready || !send.enabled}
+              onClick={() => send.run()}
+            >
+              {t("Send note")}
+            </button>
+          </div>
         </div>
       </StandBox>
     </>
@@ -335,23 +347,30 @@ function NoteEditor({
               readOnly={!updatable}
             />
             <ExpiryNote props={props} />
-            <div className={form.buttons}>
-              <button type="button" className={form.primary} disabled={!changed} onClick={() => send.run()}>
-                {t("Resend")}
-              </button>
-              {props.readAt === undefined && (
-                <button
-                  type="button"
-                  className={form.button}
-                  disabled={!updatable}
-                  onClick={() => run(NOTE_UPDATE.id, { note: id, bubble: !props.bubble }, to)}
-                >
-                  {t(props.bubble ? "Hide" : "Show")}
+            <div className={styles.foot}>
+              <RemoveOnRead
+                checked={props.removeOnRead}
+                disabled={!updatable}
+                onChange={removeOnRead => run(NOTE_UPDATE.id, { note: id, removeOnRead }, to)}
+              />
+              <div className={form.buttons}>
+                <button type="button" className={form.primary} disabled={!changed} onClick={() => send.run()}>
+                  {t("Resend")}
                 </button>
-              )}
-              <button type="button" className={form.danger} disabled={!removable} onClick={remove}>
-                {t("Remove")}
-              </button>
+                {props.readAt === undefined && (
+                  <button
+                    type="button"
+                    className={form.button}
+                    disabled={!updatable}
+                    onClick={() => run(NOTE_UPDATE.id, { note: id, bubble: !props.bubble }, to)}
+                  >
+                    {t(props.bubble ? "Hide" : "Show")}
+                  </button>
+                )}
+                <button type="button" className={form.danger} disabled={!removable} onClick={remove}>
+                  {t("Remove")}
+                </button>
+              </div>
             </div>
           </>
         )}
@@ -360,7 +379,26 @@ function NoteEditor({
   )
 }
 
-// 読まれた伝言が消えるまでの見込み（まだ利用者トリガートークが無ければ、利用者トリガートークからの時間。数え始めたら残りで、30 秒ごとに見直す。消さない設定なら出さない）
+// 「読んだら消す」のチェックボックス
+function RemoveOnRead({
+  checked,
+  disabled,
+  onChange,
+}: {
+  checked: boolean
+  disabled: boolean
+  onChange: (checked: boolean) => void
+}) {
+  const t = useMessages(kit)
+  return (
+    <label className={styles.removeOnRead}>
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={e => onChange(e.target.checked)} />
+      {t("Remove when read")}
+    </label>
+  )
+}
+
+// 読まれた伝言が消えるまでの見込み（読んだら消す伝言なら、まもなく消える。ほかは、まだ利用者トリガートークが無ければ利用者トリガートークからの時間。数え始めたら残りで、30 秒ごとに見直す。消さない設定なら出さない）
 function ExpiryNote({ props }: { props: NoteProps }) {
   const t = useMessages(kit)
   const choice = useUserSetting(NOTE_EXPIRY.id)
