@@ -48,6 +48,7 @@ import {
 import { homedir, tmpdir } from "node:os"
 import { dirname, join, posix, relative, resolve, sep } from "node:path"
 import { e2eReads } from "./e2e-reads"
+import { goBuild } from "./go-build"
 import { stampPlugin } from "./plugin-stamp"
 
 export type Candidate = { name: string; sha: string }
@@ -819,7 +820,8 @@ async function replaceResident(main: string, addr: string): Promise<{ said: stri
   const old = pid === undefined ? undefined : residentOf(pid)
   if (!old) return { said: `常駐の入れ替えが要る（${addr} に MATOMEZU_HOME の分かる常駐が無い）`, placed }
   const bin = resolve(old.cwd, old.argv[0] ?? "")
-  execFileSync("go", ["build", "-o", `${bin}.new`, "./cmd/matomezu"], { cwd: main, stdio: "ignore" })
+  if ((await goBuild({ out: `${bin}.new`, cwd: main, stdio: "ignore" })) !== 0)
+    throw new Error("常駐の go build に失敗した")
   const log = join(old.home, "server.log")
   for (let start = 0; start < MAX_STARTS; start++) {
     const current = listener(addr)
