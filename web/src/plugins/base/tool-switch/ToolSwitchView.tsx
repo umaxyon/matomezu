@@ -1,21 +1,20 @@
-// 道具の切り替えのボタン（ウィジェット tool-switch）: ステージの道具の組の道具を輪に並べ、今の道具を手前に大きく、残りを奥に小さく薄く、少し下げて控えさせる
-// （3 つなら左右の奥に）。
-// 右が次（押すと来る）、左が前。道具が変わると、輪を近い向きへ 1 つ分回して入れ替える。押すとコマンド tool-next を呼ぶ
+// 道具の切り替えのボタン: 描いた所（ステージか、道具を使うスクリーン。ui/scope.tsx の useAt）の道具の組の道具を並べ、押すとコマンド tool-next を呼ぶ。
+// 道具が 3 つ以上なら輪に並べ、今の道具を手前に大きく、残りを奥に小さく薄く、少し下げて控えさせる（3 つなら左右の奥に）。
+// 右が次（押すと来る）、左が前。道具が変わると、輪を近い向きへ 1 つ分回して入れ替える。
+// 道具が 2 つなら横に並べ、今の道具の下に丸を敷く。道具が変わると、丸が横へ動き、絵は大きさと濃さを入れ替える。道具を使わない所では描かない。
+// fill なら、置いたフレックスボックスいっぱいに広がる（枠や地は置く側が描く）
 
 import { useEffect, useRef } from "react"
 import type { ToolId } from "../../../core/catalog"
-import { NO_STAGE } from "../../../core/stage"
-import { NO_TOOL, toolDef, toolSetOf, toolsIn } from "../../../core/tools"
-import { workspaceOf } from "../../../core/window"
+import { toolDef, toolsIn } from "../../../core/tools"
+import { toolAt, toolSetAt, toolUsableAt } from "../../../store/tools-at"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
-import { useStageHere } from "../../../ui/scope"
-import { useActor, useCatalog, useUiCatalog } from "../../../ui/store-context"
-import { useStage } from "../../../ui/view-hooks"
+import { useAt } from "../../../ui/scope"
+import { useActor, useCatalog, useControlCenter, useMatomezuState, useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { TOOL_NEXT } from "."
 import styles from "./ToolSwitchView.module.css"
-import { unusableTools } from "./tools"
 
 // 左右の控え（手前から 120 度）が、真ん中から 20px 横・4px 下になる輪の半径と、真後ろで下げる量（px）
 const R = 20 / Math.sin(Math.PI / 3)
@@ -37,21 +36,28 @@ function look(deg: number) {
 const angle = (icon: number, front: number, count: number) =>
   (((((icon - front) * (360 / count) + 180) % 360) + 360) % 360) - 180
 
-export function ToolSwitchView() {
+export function ToolSwitch({ fill = false }: { fill?: boolean }) {
   const t = useMessages(kit)
   const next = useCommand(TOOL_NEXT.id)
   const catalog = useCatalog().core
   const actor = useActor()
+  const controlCenter = useControlCenter()
   const toolIcons = useUiCatalog().toolIcons
-  const set = useStageHere(st => (st ? toolSetOf(catalog, st) : null))
+  const at = useAt()
+  const set = useMatomezuState(s => (at === null ? null : toolSetAt(catalog, s, at)))
   const order: readonly ToolId[] = set ? toolsIn(catalog, set) : []
-  const stage = useStage()
-  const now = stage === NO_STAGE ? NO_TOOL : stage.tool
-  const tool = now !== NO_TOOL ? now : (order[0] ?? null)
+  // 使える道具が無ければ、組の最初の道具を見せる
+  const now = useMatomezuState(s => (at === null ? null : toolAt(catalog, controlCenter, s, at, actor)))
+  const tool = now ?? order[0] ?? null
   // 使えない道具（斜めの線を引く）。並びを文字で比べて、変わったときだけ描き直す
-  const unusable = useStageHere((st, s) =>
-    st ? unusableTools(catalog, workspaceOf(s.window, st.id), st.id, s, actor).join("\n") : "",
-  ).split("\n")
+  const unusable = useMatomezuState(s => {
+    if (at === null || !set) return ""
+    const usable = toolUsableAt(catalog, controlCenter, s, at, actor)
+    return toolsIn(catalog, set)
+      .filter(id => !usable(id))
+      .join("\n")
+  }).split("\n")
+  const ring = order.length > 2
   const icons = useRef<(HTMLSpanElement | null)[]>([])
   const shown = useRef<ToolId | null>(tool)
 
@@ -59,7 +65,7 @@ export function ToolSwitchView() {
     const from = shown.current === null ? -1 : order.indexOf(shown.current)
     const to = tool === null ? -1 : order.indexOf(tool)
     shown.current = tool
-    if (from === to) return
+    if (!ring || from === to) return
     const step = to === (from + 1) % order.length ? 1 : -1 // 次なら右から、前なら左から
     icons.current.forEach((el, i) => {
       if (!el || typeof el.animate !== "function") return
@@ -70,14 +76,17 @@ export function ToolSwitchView() {
       })
       el.animate(frames, { duration: TURN_MS, easing: "cubic-bezier(0.3, 0.7, 0.3, 1)" })
     })
-  }, [tool, order])
+  }, [tool, order, ring])
 
   if (!next.shown || !tool) return null
   const name = t(toolDef(catalog, tool).title)
   return (
     <button
       type="button"
-      className={styles.wheel}
+      className={styles.switch}
+      data-ring={ring}
+      data-front-at={ring ? undefined : order.indexOf(tool)}
+      data-fill={fill}
       aria-label={name}
       title={name}
       data-tool={tool}
@@ -93,11 +102,16 @@ export function ToolSwitchView() {
           className={styles.icon}
           data-unusable={unusable.includes(id)}
           data-front={id === tool}
-          style={look(angle(i, order.indexOf(tool), order.length))}
+          style={ring ? look(angle(i, order.indexOf(tool), order.length)) : undefined}
         >
           {toolIcons.get(id)}
         </span>
       ))}
     </button>
   )
+}
+
+// ウィジェット tool-switch のビュー（ステージの左下）
+export function ToolSwitchView() {
+  return <ToolSwitch />
 }

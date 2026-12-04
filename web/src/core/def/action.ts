@@ -104,6 +104,9 @@ export interface ActionContext {
   permittedPages?: readonly string[]
   // エントリの名前を引く決まり（利用者の設定の言語。performIn が世界の設定から、どの対象のアクションにも入れる）。名前は core/entry-titles.ts の titleOf などに渡して引く
   naming: Naming
+  // アクションが readsSettings に書いた利用者の設定の項目の値（値が無いか形に合わなければ既定）。readsSettings を書かないアクションには無い。
+  // 書いていない項目を引けば undefined（AI に見せない項目に、アクションの結果を通して触れさせないため）
+  setting?(id: string): unknown
   actor: Actor // 行った者（利用者か AI か。AI には userOnly のアクションとロックを外すことを断る）
   // レコードが対象のアクションが読むだけのブック（アクションの readsBooks が引数から答えた id のブックだけ。ほかのアクションには無い。郵便に乗せる変更を確かめるのに使う）
   books?: Readonly<Books>
@@ -334,6 +337,8 @@ export interface ActionDef<
   writes?: T extends SubjectId | "library" ? readonly SubjectId[] : never
   // 書庫が対象のアクションが読むレコードの種類を、機能台帳から答える（読む id が読んだ中身で決まるので、種類ごと宣言する）。その種類だけを ctx.record と ctx.find で読める
   readsSubjects?: T extends "library" ? (catalog: CoreCatalog) => readonly string[] : never
+  // アクションが読む利用者の設定の項目の id（その項目だけを ctx.setting で読める）
+  readsSettings?: readonly string[]
   // レコードが対象のアクションが読むだけのブックの id を、引数から答える（そのブックだけが ctx.books に入る。無ければブックを読まない）
   readsBooks?: T extends SubjectId ? BooksOfArgs<A> : never
   args: z.ZodType<A, I> // 引数の形（AI にもこの形で見せる）

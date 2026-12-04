@@ -5,23 +5,14 @@
 //   2. main からの差分がテストの結果を変えない物（UNREAD_BY_TESTS の中身の直し）だけなら、並ばずに main を ff して push し、
 //      HISTORY に 1 行を足して終わる（direct）。キューに並んでいる候補と衝突するなら、入れずに 3 へ進む
 //   3. 並んでいる印（requestsDir の下の <pid>.json）を置く。restart-subs は印のある worktree のサブを起動し直さない
-//   4. main の worktree の scripts/merge-queue.ts を --push で流す。このスクリプトとは切り離すので、待つ間にこれが止められても、
-//      キューは終わりまで流れ、履歴（merge-queue.ts の HISTORY）に残る。キューのロックで 1 本ずつ並ぶ
-//      前の回がロックを取った時に並んでいれば、その回に一緒に重ねて流され、結果はその回が書く
+//   4. main の worktree の scripts/merge-queue.ts を --push で流す。このスクリプトの子にせず切り離す（spawnDetached）ので、
+//      待つ間にこれが止められても、キューは終わりまで流れ、履歴（merge-queue.ts の HISTORY）に残り、印もキューが終わるまで残る。
+//      キューのロックで 1 本ずつ並ぶ。前の回がロックを取った時に並んでいれば、その回に一緒に重ねて流され、結果はその回が書く
 //   5. キューの結果を出し、外されたら次にする事を添える。印を消す。
 //      入った物（2 でも 4 でも）が指摘改善事例を変えていたら、main_manager に知らせるよう添える
 // 入れば 0、外されれば 1、並べなければ 2 で終わる
 import { execFileSync, spawn, spawnSync } from "node:child_process"
-import {
-  appendFileSync,
-  closeSync,
-  existsSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs"
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import {
   type Candidate,
@@ -34,9 +25,11 @@ import {
   pushMain,
   queueDir,
   queuedRequests,
+  queueRunning,
   type Report,
   type Request,
   requestsDir,
+  succeeded,
   unreadByTestsBetween,
   withMainLock,
 } from "./merge-queue"
@@ -120,6 +113,26 @@ export const casesStep = (changed: string[]) =>
     ? "次: 指摘改善事例が main に入ったので、main_manager に send_message で知らせる（判断の基準を直すため）"
     : undefined
 
+// cmd を、このプロセスの子にせずに起こし、その pid を返す。出力は log に書く。
+// Claude Code は止めたタスクのプロセスを親子の筋（ppid）で辿って止めるので、子なら detached でも一緒に止められる。
+// すぐ終わる sh を挟み、その sh が起こした孫にする（親の sh が終われば、孫は辿られない）
+export async function spawnDetached(cmd: string, args: string[], cwd: string, log: string): Promise<number> {
+  const sh = spawn("sh", ["-c", '"$@" >"$LOG" 2>&1 </dev/null & echo $!', "sh", cmd, ...args], {
+    cwd,
+    detached: true,
+    env: { ...process.env, LOG: log },
+    stdio: ["ignore", "pipe", "inherit"],
+  })
+  let out = ""
+  sh.stdout.on("data", d => {
+    out += d
+  })
+  const code = await new Promise<number>(res => sh.on("close", c => res(c ?? 1)))
+  const pid = Number(out.trim())
+  if (code !== 0 || !Number.isInteger(pid) || pid <= 0) throw new Error(`${cmd} を起こせなかった（${out.trim()}）`)
+  return pid
+}
+
 function mainWorktree(dir: string): string | undefined {
   const blocks = git(dir, "worktree", "list", "--porcelain").split("\n\n")
   const main = blocks.find(b => b.split("\n").includes("branch refs/heads/main"))
@@ -196,19 +209,18 @@ async function request(): Promise<number> {
   writeFileSync(mark, JSON.stringify(me))
   try {
     console.log(`並んだ: ${branch} ${sha.slice(0, 8)}`)
-    const fd = openSync(out, "w")
-    const code = await new Promise<number>(res => {
-      const child = spawn(
-        process.execPath,
-        [join(main, "scripts", "merge-queue.ts"), "--main", main, "--push", "--result", result, `${branch}:${sha}`],
-        { cwd: main, detached: true, stdio: ["ignore", fd, fd] },
-      )
-      child.on("close", c => res(c ?? 1))
-    })
-    closeSync(fd)
+    const queuePid = await spawnDetached(
+      process.execPath,
+      [join(main, "scripts", "merge-queue.ts"), "--main", main, "--push", "--result", result, `${branch}:${sha}`],
+      main,
+      out,
+    )
+    const queued = { ...me, queuePid }
+    writeFileSync(mark, JSON.stringify(queued))
+    while (queueRunning(common, queued)) await Bun.sleep(1000)
     console.log(readFileSync(out, "utf8").trimEnd())
     if (!existsSync(result)) {
-      console.log(`キューが結果を書かずに終わった（終了コード ${code}。ログ ${out}）。main_manager に知らせる`)
+      console.log(`キューが結果を書かずに終わった（ログ ${out}）。main_manager に知らせる`)
       return 1
     }
     const report = JSON.parse(readFileSync(result, "utf8")) as Report
@@ -220,7 +232,7 @@ async function request(): Promise<number> {
     if (report.pushed && !report.pushed.ok)
       console.log("次: main に入ったが push に失敗したので、main_manager に知らせる")
     rmSync(out, { force: true })
-    return code === 0 ? 0 : 1
+    return succeeded(report) ? 0 : 1
   } finally {
     rmSync(mark, { force: true })
     rmSync(result, { force: true })

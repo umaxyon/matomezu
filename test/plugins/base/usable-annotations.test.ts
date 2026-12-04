@@ -21,7 +21,7 @@ const note = (id: string, props: object): Annotation => ({
   id,
   annotation: "@matomezu/base:note",
   anchors: ["a"],
-  props: { workroom: "w", ...props },
+  props: { workroom: "w", removeOnRead: false, ...props },
 })
 const GOOD = note("c1", { text: "x", bubble: true, addedAt: "t" })
 const BAD = note("c2", { ask: "later" })

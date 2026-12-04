@@ -236,7 +236,7 @@ func TestAISettings(t *testing.T) {
 	t.Parallel()
 	e := newEngine(t)
 	got, err := e.AISettings(json.RawMessage(`{"@matomezu/base:lang":"matomezu:ja","@gone/x:y":1,"@matomezu/base:skin":"nothing"}`))
-	if err != nil || string(got) != `{"@matomezu/base:lang":"matomezu:ja","@matomezu/base:skin":"auto","@matomezu/base:keys":{"added":[],"removed":[]},"@matomezu/base:text-colors":{},"@matomezu/base:emoji-set":"@matomezu/base:emoji-set-noto","@matomezu/base:tool-picker-hold":"250","@matomezu/base:note-expiry":"60","@matomezu/base:mailbox-unread":"all","@matomezu/base:participant-alive":"60","@matomezu/base:context-scale":"auto","@matomezu/base:soft-break":"line-break","@matomezu/markdown:tab-key":{"writes":"tab","spaces":4},"@matomezu/markdown:line-numbers":true,"@matomezu/markdown:current-line":false,"@matomezu/markdown:show-whitespace":false}` {
+	if err != nil || string(got) != `{"@matomezu/base:lang":"matomezu:ja","@matomezu/base:skin":"auto","@matomezu/base:keys":{"added":[],"removed":[]},"@matomezu/base:text-colors":{},"@matomezu/base:emoji-set":"@matomezu/base:emoji-set-noto","@matomezu/base:tool-picker-hold":"250","@matomezu/base:note-expiry":"60","@matomezu/base:mailbox-unread":"all","@matomezu/base:participant-alive":"60","@matomezu/base:context-scale":"auto","@matomezu/base:soft-break":"line-break","@matomezu/markdown:tab-key":{"writes":"tab","spaces":4},"@matomezu/markdown:line-numbers":true,"@matomezu/markdown:current-line":false,"@matomezu/markdown:show-whitespace":false,"@matomezu/workroom-note:workroom-note-limit":3000,"@matomezu/workroom-note:operations-note-limit":2000}` {
 		t.Fatalf("ai settings = %s, %v", got, err)
 	}
 	if got, err := e.AISettings(nil); err != nil || !strings.Contains(string(got), `"@matomezu/base:skin":"auto"`) {
@@ -696,7 +696,7 @@ func TestAICatalogIndexListsEverythingAndEntriesGiveTheFullText(t *testing.T) {
 	if _, has := idx.Index.Mails[0]["props"]; !has {
 		t.Fatalf("a mail kind in the index is not whole: %v", idx.Index.Mails[0])
 	}
-	if len(raw) > 25000 || len(raw)*3 > len(e.AICatalogForTest()) {
+	if len(raw) > 26000 || len(raw)*3 > len(e.AICatalogForTest()) {
 		t.Fatalf("the index is %d characters of %d", len(raw), len(e.AICatalogForTest()))
 	}
 	if len(idx.Version) != 12 || idx.Version != strings.TrimSpace(idx.Version) {

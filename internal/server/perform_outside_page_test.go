@@ -53,9 +53,9 @@ func nextChanged(t *testing.T, lines <-chan string) string {
 const (
 	outsideH1 = `{"kind":"page","id":"h1","type":"@matomezu/drawing:drawing","title":"H1","paper":"@matomezu/base:a4","orientation":"landscape","items":[` +
 		`{"id":"a","x":40,"y":40,"item":"@matomezu/box:shape-nest-box","w":64,"h":64,"props":{},"blocks":[{"id":"a-b0","text":"A"}]}]}`
-	outsideH1Note  = `{"id":"c-h1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"` + aiRoom + `","text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z"}}`
+	outsideH1Note  = `{"id":"c-h1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"` + aiRoom + `","text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z","removeOnRead":false}}`
 	outsideN1b     = `{"kind":"page","id":"n1b","type":"@matomezu/slide-page:slide","title":"B","paper":"@matomezu/base:a4","orientation":"landscape","slide":[{"id":"s","item":"@matomezu/slide:slide-rectangle","x":30,"y":40,"w":60,"h":20,"props":{}}]}`
-	outsideN1bNote = `{"id":"c-n1b","annotation":"@matomezu/base:note","anchors":["s"],"props":{"workroom":"` + aiRoom + `","text":"y","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z"}}`
+	outsideN1bNote = `{"id":"c-n1b","annotation":"@matomezu/base:note","anchors":["s"],"props":{"workroom":"` + aiRoom + `","text":"y","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z","removeOnRead":false}}`
 )
 
 // outsidePageStore は、entriesStore の h1 を outsideH1 に、n1b を outsideN1b にし、伝言 outsideH1Note を h1 に、outsideN1bNote を n1b に付け、伝言の送り先のワークルーム aiRoom を置いた置き場所
@@ -82,9 +82,9 @@ func TestTheAIReadsAPageOutsideBooks(t *testing.T) {
 	t.Parallel()
 	s, _ := newServerOn(t, Options{}, outsidePageStore(t))
 	reader := writerAI(t, s.URL) // 伝言の送り先のワークルームの AI
-	const waiting = `{"id":"c-h1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"` + aiRoom + `","text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z"},"page":"h1","awaits":true,"workroom":"` + aiRoom + `"}`
+	const waiting = `{"id":"c-h1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"` + aiRoom + `","text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z","removeOnRead":false},"page":"h1","awaits":true,"workroom":"` + aiRoom + `"}`
 	const head = `{"annotations":[` + waiting + `],"entry":{"kind":"page","id":"h1"},"folder":"library-home",`
-	const inBinder = `{"id":"c-n1b","annotation":"@matomezu/base:note","anchors":["s"],"props":{"workroom":"` + aiRoom + `","text":"y","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z"},"page":"n1b","awaits":true,"workroom":"` + aiRoom + `"}`
+	const inBinder = `{"id":"c-n1b","annotation":"@matomezu/base:note","anchors":["s"],"props":{"workroom":"` + aiRoom + `","text":"y","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z","removeOnRead":false},"page":"n1b","awaits":true,"workroom":"` + aiRoom + `"}`
 	for path, want := range map[string]string{
 		"/api/ai/pages/h1":           head + `"page":` + outsideH1 + `,"placed":[{"id":"a","x":40,"y":40,"w":64,"h":64}],"version":2}`,
 		"/api/ai/pages/h1?outline=1": head + `"page":{`,

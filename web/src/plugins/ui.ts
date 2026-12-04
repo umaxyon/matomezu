@@ -22,6 +22,7 @@ import { QUESTION_UI } from "./page-types/question/ui"
 import { RELEASE_NOTES_UI } from "./page-types/release-notes/ui"
 import { SLIDE_PAGE_UI } from "./page-types/slide-page/ui"
 import { TREE_UI } from "./page-types/tree/ui"
+import { WORKROOM_NOTE_UI } from "./page-types/workroom-note/ui"
 import { PAPER_UI } from "./paper/ui"
 import { TASKBOARD_UI } from "./taskboard/ui"
 
@@ -47,6 +48,7 @@ export const BUILTIN_UI = [
   SLIDE_PAGE_UI,
   IMAGE_UI,
   RELEASE_NOTES_UI,
+  WORKROOM_NOTE_UI,
   TASKBOARD_UI,
   NETWORK_UI,
   EMOJI_UI,

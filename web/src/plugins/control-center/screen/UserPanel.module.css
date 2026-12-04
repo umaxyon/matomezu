@@ -42,15 +42,47 @@
   stroke-linejoin: round;
   stroke-linecap: round;
 }
+/* あなたの枠と、その横の道具の切り替え（高さはあなたの枠に揃う） */
+.meRow {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 4px;
+}
 .me {
   display: flex;
+  flex: 1;
+  min-width: 0;
   align-items: center;
   gap: 8px;
-  margin-bottom: 4px;
   padding: 6px 8px;
   border: 1px solid var(--skin-border);
   border-radius: 8px;
   background: var(--skin-surface-raised);
+}
+/* 道具の切り替えの枠（幅は、横に並べた 2 つの道具の絵と枠の内側の余白が収まる大きさ）。
+   道具を使わない間は切り替えが描かれないので、枠を幅 0 に縮め、あなたの枠がその分を伸び縮みで埋める */
+.tools {
+  display: flex;
+  flex: none;
+  width: 52px;
+  overflow: hidden;
+  border: 1px solid var(--skin-border);
+  border-radius: 8px;
+  background: var(--skin-surface-raised);
+  transition:
+    width 200ms ease,
+    margin-left 200ms ease,
+    border-width 200ms ease;
+}
+.tools:not(:has(button)) {
+  width: 0;
+  margin-left: -4px;
+  border-width: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tools {
+    transition: none;
+  }
 }
 .meName {
   font-size: 14px;
