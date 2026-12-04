@@ -18,7 +18,12 @@ export default defineConfig<TestOptions, HostOptions>({
     {
       name: "plugins",
       testMatch: "plugins/**",
-      use: { hostArgs: ["--plugin", "test/added-plugins/ex2"], enabledPlugins: ["ex2"] },
+      // 追加プラグインの見た目の JS を読む間に、窓の navigator.languages が en-US に変わることがある（Chromium）。窓が初めに書く言語や起動エラーの画面の言語がそれに頼らないよう、言語を選んで始める
+      use: {
+        hostArgs: ["--plugin", "test/added-plugins/ex2"],
+        enabledPlugins: ["ex2"],
+        settings: { "@matomezu/base:lang": "matomezu:ja" },
+      },
     },
   ],
 })

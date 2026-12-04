@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { expect, test } from "../fixtures"
+import { untilReloaded } from "../helpers/reload"
 import { openSettings, settingsDialog } from "../helpers/settings"
 import { openFirstBook } from "../helpers/url"
 
@@ -60,14 +61,14 @@ test("依存先が入っていない追加プラグインは、スイッチを�
   const row = dialog.locator(PLUGIN_ROW, { hasText: "ex14" })
   await expect(row).not.toContainText("⚠")
   // 有効の設定が変わると、ホストがエンジンを組み直し、窓は読み直す（設定のダイアログは閉じる）ので、読み直しが済むまで待ってから開き直して見る
-  await window.evaluate(() => Object.assign(globalThis, { notReloaded: true }))
-  await row.getByRole("checkbox").click()
-  await window
-    .getByRole("dialog")
-    .filter({ hasText: "を有効にしますか" })
-    .getByRole("button", { name: "有効にする" })
-    .click()
-  await window.waitForFunction(() => !("notReloaded" in globalThis))
+  await untilReloaded(window, async () => {
+    await row.getByRole("checkbox").click()
+    await window
+      .getByRole("dialog")
+      .filter({ hasText: "を有効にしますか" })
+      .getByRole("button", { name: "有効にする" })
+      .click()
+  })
   await expect(dialog).toBeHidden()
   await openSettings(window)
   await settingsDialog(window).getByRole("tab", { name: "プラグイン" }).click()
