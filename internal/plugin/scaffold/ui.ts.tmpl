@@ -1,0 +1,5 @@
+// 見た目を結ぶ入口（画面で読む）。ビューを足すときはここに書く（JSX を書いたら ui.tsx に名前を替え、matomezu.json の ui も直す）
+import { definePluginUi } from "matomezu/ui"
+import PLUGIN from "."
+
+export default definePluginUi(PLUGIN, {})

@@ -1,4 +1,4 @@
-// 送信トレイの行の絵のスロットの名前と、渡す物（base の ui.tsx で、core/catalog.ts の表に書き足す）
+// 送信トレイの行の絵のスロットの名前と、渡す物（base の ui で、core/catalog.ts の表に書き足す）
 import type { Annotation } from "../../../core/annotation"
 import { kit } from "../kit"
 
