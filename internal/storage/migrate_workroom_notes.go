@@ -148,6 +148,7 @@ func addWorkroomNotes(tx *sql.Tx) error {
 		}
 		yard.Lineup = append(yard.Lineup, json.RawMessage(fmt.Sprintf(`{"kind":"book","id":%s,"workKey":{"subject":%s,"id":%s}}`,
 			jsonString(book), jsonString(workroomKind), jsonString(r.id))))
+		books[r.id] = book
 		yardChanged = true
 	}
 	if !yardChanged {

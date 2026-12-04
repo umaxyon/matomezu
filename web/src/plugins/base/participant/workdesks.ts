@@ -16,7 +16,6 @@ import { workerBookIn } from "./my-workdesk"
 import { adminRoomOf } from "./rows"
 import { foundWorkerBookOf, NO_WORKER_BOOK, workerBookReadsOf } from "./worker-book"
 import { WORKROOM, workroomIn } from "./workroom"
-import { isWorkroomPage } from "./workroom-pages"
 
 // 作業机 1 つ: ワークルーム room の id・名前 title・鳥 bird と配色 palette、ワーカーブックの名前 bookTitle と、実のブックの id book（まだ無ければ undefined）、
 // 作業中なら、ワークルーム自身のブックの id own（作業中でないか、まだ無ければ undefined。そのときワーカーブックがワークルーム自身のブック）
@@ -81,13 +80,13 @@ export function ownBookContentsOf(
 ): OwnBookContents {
   const found = foundWorkerBookOf(s.folders, { subject: WORKROOM.id, id: room })
   if (found === NO_WORKER_BOOK) return { lines: [], pages: 0 }
-  // いつも置くページの id と、そのページのタイプ
+  // いつも置くページの id と、そのページのタイプ。画面が中身を持たないページはページメタだけで、見分けるフィールドを読めないので、タイプで見分ける
+  // （名乗ったタイプのページは base だけが足すので、ワークルーム自身のワーカーブックの中の物は、名乗ったページ）
   const kept = new Map<string, PageTypeDef>()
   const counts = new Map<MessageKey, number>()
   for (const id of found.pages) {
-    const page = s.pages[id] as Readonly<Record<string, unknown>> | undefined
-    const type = page && catalog.pageTypes.get(page.type as string)
-    if (!page || !type?.workroomPages?.some(w => isWorkroomPage(page, type.id, w.fields))) continue
+    const type = catalog.pageTypes.get(s.pages[id]?.type as string)
+    if (!type?.workroomPages?.length) continue
     kept.set(id, type)
     if (type.workroomPageLines !== undefined && !counts.has(type.workroomPageLines))
       counts.set(type.workroomPageLines, 0)
