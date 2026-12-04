@@ -6,7 +6,7 @@ import type { Annotation } from "../../../web/src/core/annotation"
 import { backyardIdOf } from "../../../web/src/core/folders"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
 import { recordAnnotationsIn } from "../../../web/src/core/record-annotation"
-import { sourceOf } from "../../../web/src/core/record-source"
+import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import { REMOVED, withCounters, withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { aiDrawnOfPage, NO_AI_DRAWN } from "../../../web/src/plugins/base"
@@ -15,6 +15,7 @@ import { localDateOf, localTimeOf } from "../../../web/src/plugins/page-types/re
 import { PROJECT, type Project } from "../../../web/src/plugins/taskboard/project"
 import { FOLLOW_PROJECT_INFO } from "../../../web/src/plugins/taskboard/release-notes"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket/ticket"
+import { HISTORY } from "../../../web/src/plugins/taskboard/ticket-history"
 import { CORE_CATALOG, libraryWith } from "../../support"
 
 const A = (id: string) => `@matomezu/taskboard:${id}`
@@ -307,4 +308,27 @@ test("リリースノートの行に付けた伝言は、行が在る間（文�
   expect(anchors()).toEqual([[line], [b.t]])
   expect(b.user("release-note-write", { ticket: b.t, releaseNote: { state: "skipped" } }).ok).toBe(true)
   expect(anchors()).toEqual([[b.t]])
+})
+
+// 参加した AI に添える、そのワークルームが片付けたチケット（チケット履歴の aiJoinedWorkroom）
+test("担当から外れて完了したチケットを、新しい順に 5 件まで、リリースノートの行を添えて言う。ほかのワークルームの物は言わない", () => {
+  const b = board()
+  const mine = b.room("mine")
+  const other = b.room("other")
+  const tickets = Array.from({ length: 6 }, (_, i) => b.ticket({ name: `t${i}`, assignees: [mine] }))
+  const theirs = b.ticket({ name: "theirs", assignees: [other] })
+  for (const t of [...tickets, theirs]) expect(b.user("ticket-complete", {}, { record: t }).ok).toBe(true)
+  expect(
+    b.user("release-note-write", { ticket: tickets[5], releaseNote: { state: "written", text: "できた" } }).ok,
+  ).toBe(true)
+  const w = b.world()
+  const say = (room: string) =>
+    HISTORY.aiJoinedWorkroom?.(room, readerOf(CORE_CATALOG, sourceOf(w.records), HISTORY.aiJoinedWorkroomReads ?? []))
+  const text = say(mine) ?? ""
+  expect(text).toContain("Tickets your workroom completed lately")
+  const lines = text.split("\n").slice(1)
+  expect(lines).toHaveLength(5)
+  expect(text).not.toContain('"theirs"')
+  expect(text).toContain('"t5" (2026-12-03): できた')
+  expect(say("nobody")).toBeUndefined()
 })

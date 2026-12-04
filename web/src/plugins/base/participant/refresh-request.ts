@@ -28,9 +28,19 @@ const withoutHandoff = <T extends { handoffTarget?: unknown; afterSwitch?: unkno
   ...kept
 }: T) => kept
 
+// 空にしたあとの会話に、引継ぎページの文をそのまま渡す字数の上限（超えれば read_page で読ませる）
+const HANDOFF_SHOWN_MAX = 4000
+
+// 引継ぎページに書いたフィールド fields の文（文字列の値を、書いた順に空行でつないだ物。無いか上限を超えれば undefined）
+function handoffBodyOf(fields: Readonly<Record<string, unknown>> | undefined): string | undefined {
+  const texts = Object.values(fields ?? {}).filter((v): v is string => typeof v === "string" && v.trim() !== "")
+  const body = texts.join("\n\n")
+  return body !== "" && [...body].length <= HANDOFF_SHOWN_MAX ? body : undefined
+}
+
 export const REFRESH_REQUEST = kit.defineAction({
   id: "refresh-request",
-  aiDescription: `Write the handoff page and have your conversation cleared at the end of this turn. The page (the same arguments as worker-page-add, without workroom; a markdown page fits) is added at the end of the worker book of your handoff target (handoffTarget in your workroom's record: the work your workroom had before its current work), or of your worker book (the one read_folder with folder ${MY_WORKDESK} shows: of your current work, or your workroom's own while you have none) when there is no handoff target: write the state so far (what you were asked, what you found, what is left). After the conversation is cleared, the new conversation is told to read that page and your workdesk; when the page went to your handoff target, it is also told to start your current work, or, when your current work is to wait for the user's instructions (or you have none), to ask the user to give again any instructions given together with the change of work. While your workroom has a handoff target, you are asked for this at the end of each turn. When the page goes to your handoff target, your workroom's handoff target is cleared, so it is written once. Returns what worker-page-add returns. Refused when your AI program cannot have its conversation cleared from matomezu; then your conversation is not cleared: tell the user, and go on with the rest of what you were asked without waiting for it to be cleared.`,
+  aiDescription: `Write the handoff page and have your conversation cleared at the end of this turn. The page (the same arguments as worker-page-add, without workroom; a markdown page fits) is added at the end of the worker book of your handoff target (handoffTarget in your workroom's record: the work your workroom had before its current work), or of your worker book (the one read_folder with folder ${MY_WORKDESK} shows: of your current work, or your workroom's own while you have none) when there is no handoff target: write the state so far (what you were asked, what you found, what is left). After the conversation is cleared, the new conversation is given what you wrote on that page (or told to read it, when it is long) and told to read your workdesk; when the page went to your handoff target, it is also told to start your current work, or, when your current work is to wait for the user's instructions (or you have none), to ask the user to give again any instructions given together with the change of work. While your workroom has a handoff target, you are asked for this at the end of each turn. When the page goes to your handoff target, your workroom's handoff target is cleared, so it is written once. Returns what worker-page-add returns. Refused when your AI program cannot have its conversation cleared from matomezu; then your conversation is not cleared: tell the user, and go on with the rest of what you were asked without waiting for it to be cleared.`,
   title: "Write the handoff page and refresh the conversation",
   target: "library",
   permissionScope: "unknown",
@@ -61,7 +71,11 @@ export const REFRESH_REQUEST = kit.defineAction({
       !target && workKey.subject === WORKROOM.id
         ? `your workroom ${own.title}`
         : workTitleOf(ctx.catalog, read, workKey)
-    const readIt = `Your conversation was refreshed. The handoff page of ${title} is page "${done.result.page}" in book "${done.result.book}": read it with read_page. Then read your workdesk (read_folder with folder "${MY_WORKDESK}") for your current work.`
+    const body = handoffBodyOf(page.fields)
+    const where = `The handoff page of ${title} is page "${done.result.page}" in book "${done.result.book}"`
+    const readIt = body
+      ? `Your conversation was refreshed. ${where}; what you wrote on it follows, so do not read it again:\n${body}\nThen read your workdesk (read_folder with folder "${MY_WORKDESK}") for your current work.`
+      : `Your conversation was refreshed. ${where}: read it with read_page. Then read your workdesk (read_folder with folder "${MY_WORKDESK}") for your current work.`
     const text = !target
       ? readIt
       : record?.afterSwitch === "start"

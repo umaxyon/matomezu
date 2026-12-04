@@ -99,9 +99,16 @@ func TestTheAIReadsItsWorkdesk(t *testing.T) {
 		hub.mu.Lock()
 		text := hub.joinedTextHeld(r, nil)
 		hub.mu.Unlock()
-		// ワークルーム自身のワーカーブックには、足したページのほかにノートのページ 2 枚（workroom-note の workroomPages）が在る
-		if !strings.Contains(text, "Your worker book (the book of your current work) is "+added.Result.Book+", with 3 pages: read it with read_book.") {
-			t.Fatalf("joined text = %q", text)
+		// 作業が無い間のワーカーブックはワークルーム自身のブックで、その中身（ノートのページ 2 枚と、足したページの名前と id）が続く
+		for _, want := range []string{
+			"Your worker book (the book of your current work) is your workroom's own book " + added.Result.Book + ".",
+			"Your workroom's own book is " + added.Result.Book + " (always on your workdesk",
+			"(kind workroom, page ", "(kind operations, page ",
+			`Its other pages: "memo" (` + added.Result.Page + `).`,
+		} {
+			if !strings.Contains(text, want) {
+				t.Fatalf("joined text = %q, want %q", text, want)
+			}
 		}
 	}
 }
@@ -176,8 +183,11 @@ func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 		if want := "Your current work is " + work.Work.Title + `. Read it: read_records with kind "@matomezu/taskboard:ticket" and id "` + work.Work.ID + `".`; !strings.Contains(text, want) {
 			t.Fatalf("joined text = %q, want %q", text, want)
 		}
-		if want := "Your workroom's own book " + own + " stays below it on your workdesk."; !strings.Contains(text, want) {
-			t.Fatalf("joined text = %q, want %q", text, want)
+		// 参加の文には、ワークルーム自身のブックのノートの中身と、ほかのページの名前と id も続く（作業中でも）
+		for _, want := range []string{"Your workroom's own book is " + own + " (always on your workdesk", "(kind workroom, page ", "(kind operations, page ", "Its other pages: ", "do not repeat it to the user"} {
+			if !strings.Contains(text, want) {
+				t.Fatalf("joined text = %q, want %q", text, want)
+			}
 		}
 	}
 	if !found {

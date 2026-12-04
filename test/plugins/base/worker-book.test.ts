@@ -312,6 +312,25 @@ describe("引継ぎページを書いて会話をリフレッシュする（refr
     expect(done.refreshRequest?.text).toContain("given again")
   })
 
+  test("引継ぎページに書いた文は、空にしたあとの文にそのまま入れ（読み直させない）、長すぎれば read_page で読ませる", () => {
+    const done = (text: string) =>
+      performIn(
+        { ...yardWorld(), records: { [WORKROOM.id]: { r1: room("r1") } } as never },
+        "@matomezu/base:refresh-request",
+        { type: "@matomezu/markdown:markdown", title: "Handoff", fields: { text } },
+        undefined,
+        yardCtx({ kind: "ai", workroom: { id: "r1" } }),
+      )
+    const short = done("# 引継ぎ\n残りは X")
+    if (!short.ok) throw new Error("refused")
+    expect(short.refreshRequest?.text).toContain("so do not read it again:\n# 引継ぎ\n残りは X\n")
+    expect(short.refreshRequest?.text).not.toContain("read it with read_page")
+    const long = done("x".repeat(5000))
+    if (!long.ok) throw new Error("refused")
+    expect(long.refreshRequest?.text).toContain("read it with read_page")
+    expect(long.refreshRequest?.text).not.toContain("x".repeat(5000))
+  })
+
   test("作業を替えた者が始めると決めていたら（afterSwitch が start）、空にしたあとは待たずに今の作業を始めろと言い、afterSwitch も外す。wait なら利用者の指示を待たせる", () => {
     const start = ask({ afterSwitch: "start" })
     if (!start.ok) throw new Error("refused")
