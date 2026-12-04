@@ -17,7 +17,7 @@ const MOVE_TO_DETAIL =
 
 const LABEL = z.string().trim().min(1)
 
-// 問いの名前（問いの見出し）を受ける形
+// 問いの名前（問いの見出し）を受ける形（question-ask と、ページのタイプの pageTitleInput）
 export const QUESTION_TITLE_INPUT = upTo(
   z.string().trim().min(1),
   MAX_QUESTION_TITLE_LENGTH,
