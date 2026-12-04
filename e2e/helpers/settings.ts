@@ -38,8 +38,8 @@ export async function enablePlugins(page: Page, ...ids: string[]) {
   // 有効にすると、ホストがエンジンを組み直し、画面は読み直される（読み直しが済むまで待つ）
   await page.evaluate(() => Object.assign(window, { notReloaded: true }))
   for (const id of ids) {
-    // チェックを入れると確かめるので、［有効にする］で有効にする（チェックは有効にしてから入る）
-    await dialog.getByRole("checkbox", { name: id }).click()
+    // スイッチを入れると確かめるので、［有効にする］で有効にする（スイッチは有効にしてから入る）
+    await dialog.getByRole("switch", { name: id }).click()
     await page
       .getByRole("dialog")
       .filter({ hasText: "を有効にしますか" })

@@ -59,9 +59,10 @@ const (
 
 // SessionEndsWith は、mcp --session-ends-with の値: セッションと同じだけ生きるプロセス。matomezu が親をたどって当たったプロセス（名前 name は小文字、.exe を除いた物）が
 // Claude Code の本体なら、その会話 1 つだけを受け持つので program。確かめられるのはネイティブの版（claude）だけで、npm で入れた版（node）は node で動くほかのプログラムと
-// 見分けられないので名乗らない（空）
-func SessionEndsWith(name string) string {
-	if name == "claude" {
+// 見分けられないので名乗らない（空）。起動のされ方 entrypoint が Desktop なら名乗らない: Desktop は手の空いた会話の本体を止め、話しかけられると同じ会話を立て直す（--resume）ので、
+// 本体の終わりは会話の終わりでない
+func SessionEndsWith(name, entrypoint string) string {
+	if name == "claude" && entrypoint != desktopEntrypoint {
 		return "program"
 	}
 	return ""

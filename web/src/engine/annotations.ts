@@ -8,6 +8,7 @@ import type { CoreCatalog } from "../core/core-catalog"
 import { workroomRemovals } from "../core/mediator"
 import { splitId } from "../core/names"
 import type { ItemPage } from "../core/placed"
+import { recordAnnotationsForAi } from "../core/record-annotation"
 import { restoreSettings } from "../core/settings"
 import { warningText } from "../core/warnings"
 import type { Assembled } from "../store/plugin"
@@ -98,4 +99,13 @@ export function unexpiredOf(of: Assembled, list: string, settings: string, now: 
     new Set(JSON.parse(kept) as string[]),
   )
   return JSON.stringify({ annotations: live, changed: live !== all })
+}
+
+// engine.ts の matomezuAiRecordAnnotations の中身: レコードとそのアノテーションの組ごとに、AI に見せる並びと 1 行（recordAnnotationsForAi）
+export function aiRecordAnnotationsOf(of: Assembled, items: string): string {
+  const catalog = of.catalog.core
+  const out = (JSON.parse(items) as { subject: string; id: string; record: unknown; annotations: unknown }[]).map(i =>
+    recordAnnotationsForAi(catalog, { subject: i.subject, id: i.id }, i.record, restoreAnnotations(i.annotations)),
+  )
+  return JSON.stringify(out)
 }

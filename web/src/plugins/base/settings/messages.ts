@@ -59,7 +59,8 @@ export const SETTINGS_MESSAGES = defineMessages({
     ja: "⚠ 起動のときに読めなかったので外しました。ほかの版にして起動し直すか、作り手に知らせてください。理由は AI に聞くと分かります",
   },
   "{name} ({folder})": { en: "{name} ({folder})", ja: "{name}（{folder}）" },
-  "Disable the plugin?": { en: "Disable the plugin?", ja: "プラグインを無効にしますか？" },
+  "Disable {plugin}?": { en: "Disable {plugin}?", ja: "{plugin} を無効にしますか？" },
+  "Disabling it reloads the screen": { en: "Disabling it reloads the screen", ja: "無効にすると画面を読み直します" },
   "Plugins that use {plugin} stop working too: {plugins}": {
     en: "Plugins that use {plugin} stop working too: {plugins}",
     ja: "{plugin} を使う次のプラグインも動かなくなります: {plugins}",
@@ -90,6 +91,17 @@ export const SETTINGS_MESSAGES = defineMessages({
   },
   "Enabling it reloads the screen": { en: "Enabling it reloads the screen", ja: "有効にすると画面を読み直します" },
   Enable: { en: "Enable", ja: "有効にする" },
+  "Enabling {plugin}…": { en: "Enabling {plugin}…", ja: "{plugin} を有効にしています…" },
+  "Disabling {plugin}…": { en: "Disabling {plugin}…", ja: "{plugin} を無効にしています…" },
+  "Uninstalling {plugin}…": { en: "Uninstalling {plugin}…", ja: "{plugin} をアンインストールしています…" },
+  "The screen reloads when it is done": { en: "The screen reloads when it is done", ja: "終わると画面を読み直します" },
+  "It is taking longer than usual": { en: "It is taking longer than usual", ja: "いつもより時間がかかっています" },
+  "Close this and check the plugin row": {
+    en: "Close this and check the plugin row",
+    ja: "閉じて、プラグインの行を確かめてください",
+  },
+
+  "Close the wait": { en: "Close", ja: "閉じる" },
   "Do not enable": { en: "Cancel", ja: "やめる" },
   "Could not check what will move": { en: "Could not check what will move", ja: "移る物を確かめられませんでした" },
   "Uninstall from a plugin row": { en: "Uninstall", ja: "アンインストール" },

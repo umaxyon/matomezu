@@ -19,6 +19,7 @@ func (h *Hub) hostsHandler(proto int) http.Handler {
 	mux.Handle("POST "+peer.ReversePath, peer.Pinned(proto, h.pairedHostOrWait, h.peerReverse))
 	mux.Handle("POST "+peer.UnpairPath, peer.Pinned(proto, h.pairedHostOrWait, h.peerUnpair))
 	mux.Handle("POST "+peer.MessagePath, peer.Pinned(proto, h.pairedHostOrWait, h.peerMessage))
+	mux.Handle("POST "+peer.DroppedPath, peer.Pinned(proto, h.pairedHostOrWait, h.peerDropped))
 	mux.Handle("POST "+peer.WorkroomsPath, peer.Pinned(proto, h.pairedHostOrWait, h.peerRoomsPost))
 	mux.Handle("GET "+peer.WorkroomsPath, peer.Pinned(proto, h.pairedHostOrWait, h.peerRoomsGet))
 	mux.Handle("POST "+peer.PluginsPath, peer.Pinned(proto, h.pairedHostOrWait, h.peerPluginsPost))

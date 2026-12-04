@@ -67,6 +67,8 @@ type Input struct {
 	Watched map[string][]string `json:"watched,omitempty"`
 	// WatchedRecords は、利用者が直しているレコード（対象の種類の id → レコードの id）。レコードが対象のアクションにも同じ決まりで効く
 	WatchedRecords map[string][]string `json:"watchedRecords,omitempty"`
+	// WatchedRecordNotes は、利用者が直しているレコードのアノテーション（対象の種類の id → レコードの id → アノテーションの id）。ページのアノテーションと同じ決まりで効く
+	WatchedRecordNotes map[string]map[string][]string `json:"watchedRecordNotes,omitempty"`
 }
 
 // Actor は頼んだ者。Kind は "user" か "ai"、Workroom は AI が入っているワークルームの id（空なら確定していない）
@@ -81,6 +83,8 @@ type On struct {
 	Book   string `json:"book,omitempty"`
 	Page   string `json:"page,omitempty"`
 	Record string `json:"record,omitempty"`
+	// Subject は、アノテーションが対象のアクションを、レコードのアノテーションに行うときのレコードの種類（Record と一緒に。エンジンが確かめる）
+	Subject string `json:"subject,omitempty"`
 }
 
 // RecordChange は、アクションが変えたレコード 1 件。Record は新しいレコードか、消したなら "removed"（JSON の文字）
@@ -125,13 +129,14 @@ type Output struct {
 	FollowOnly    []string                    `json:"followOnly,omitempty"`   // そのうち、アクションが自分では変えなかった物の id（AI 編集チケットの見られていない物に入れない）
 	Settings      json.RawMessage             `json:"settings,omitempty"`
 	Annotations   map[string]json.RawMessage  `json:"annotations,omitempty"`
-	Records       []RecordChange              `json:"records,omitempty"`       // 変わったレコードの全部（宛先が先）。1 つのトランザクションで書く
-	Counters      map[string]map[string]int64 `json:"counters,omitempty"`      // 番号を進めた種類の id → 区切り → 次の番号（進めた区切りだけ）
-	Notice        string                      `json:"notice,omitempty"`        // AI への知らせ（可変ページの中身をずらして位置が変わったなど）
-	AIEditTickets []AIEditTicketChange        `json:"aiEditTickets,omitempty"` // レコードが対象のアクションが返した、AI 編集チケットの変え方の並び（レコードと同じ 1 回の書き込みで、順に当てる）
-	Payloads      []Payload                   `json:"payloads,omitempty"`      // レコードが対象のアクションが返した、送る matomezu ペイロード（行ったのは利用者か参加の確定した AI。常駐が書き込みと一緒に送る）
-	HostMessages  []HostMessage               `json:"hostMessages,omitempty"`  // フォローステップが返した、送る常駐メッセージ（常駐が書き込みと一緒に送る）
-	Awaited       []Awaited                   `json:"awaited,omitempty"`       // 送り先の AI の応えを新しく待つようになったアノテーション（窓のアクションなら、常駐が送り先の AI を起こす）
+	RecordNotes   []RecordAnnotations         `json:"recordAnnotations,omitempty"` // アノテーションが変わったレコードの新しい並び（空の並びなら全部無くなった。レコードと同じ 1 回の書き込みで）
+	Records       []RecordChange              `json:"records,omitempty"`           // 変わったレコードの全部（宛先が先）。1 つのトランザクションで書く
+	Counters      map[string]map[string]int64 `json:"counters,omitempty"`          // 番号を進めた種類の id → 区切り → 次の番号（進めた区切りだけ）
+	Notice        string                      `json:"notice,omitempty"`            // AI への知らせ（可変ページの中身をずらして位置が変わったなど）
+	AIEditTickets []AIEditTicketChange        `json:"aiEditTickets,omitempty"`     // レコードが対象のアクションが返した、AI 編集チケットの変え方の並び（レコードと同じ 1 回の書き込みで、順に当てる）
+	Payloads      []Payload                   `json:"payloads,omitempty"`          // レコードが対象のアクションが返した、送る matomezu ペイロード（行ったのは利用者か参加の確定した AI。常駐が書き込みと一緒に送る）
+	HostMessages  []HostMessage               `json:"hostMessages,omitempty"`      // フォローステップが返した、送る常駐メッセージ（常駐が書き込みと一緒に送る）
+	Awaited       []Awaited                   `json:"awaited,omitempty"`           // 送り先の AI の応えを新しく待つようになったアノテーション（窓のアクションなら、常駐が送り先の AI を起こす）
 	// RefreshRequest は、書庫かレコードが対象のアクションが返したリフレッシュリクエスト（行ったのはワークルームに入っている AI。バルクに 1 つまで。常駐が、書き込めたら行った参加者に覚える）
 	RefreshRequest *RefreshRequest `json:"refreshRequest,omitempty"`
 	Needs          []string        `json:"needs,omitempty"` // 断りが needs-rows のとき、行を足して行い直すブックの id（フォローステップがバックヤードの中に行う事の先）
@@ -212,11 +217,11 @@ type AIEditTicketChange struct {
 	Cause   string   `json:"cause,omitempty"`
 }
 
-// DefaultTimeoutSec と MaxTimeoutSec は、アクションを待つ秒数の標準と上限。待つ間は Engine（と、その上の Hub）の鍵を持ったままなので、止まらない処理に全員が巻き込まれないよう上限を持つ
-const (
-	DefaultTimeoutSec = 5
-	MaxTimeoutSec     = 60
-)
+// MaxTimeoutSec は、アクションを待つ秒数の上限。待つ間は Engine（と、その上の Hub）の鍵を持ったままなので、止まらない処理に全員が巻き込まれないよう上限を持つ
+const MaxTimeoutSec = 60
+
+// DefaultTimeoutSec は、アクションを待つ秒数の標準（in.TimeoutSec が 0 のとき）。実時間で数えるので、internal/server のテストは TestMain で長くし、マシン全体が止まった間の時間切れで揺れないようにする
+var DefaultTimeoutSec = 5
 
 // Perform はアクションを行う。in.TimeoutSec の間に終わらなければ、打ち切って断る（変更は反映しない）
 func (e *Engine) Perform(in Input) (out Output, err error) { return e.PerformWith(in, nil) }
@@ -229,6 +234,17 @@ type Source interface {
 	Find(subject string, where json.RawMessage, keysOnly bool) map[string]SourceFound
 	// 全部のページのアノテーション（ページの id → 並び。読めない物のフォルダの中のページも）。ワークルームが消えた書き込みでだけ引く
 	Annotations() map[string]json.RawMessage
+	// RecordAnnotations は、種類 subject の id のレコードのアノテーションの並び（無ければ nil）
+	RecordAnnotations(subject, id string) json.RawMessage
+	// AllRecordAnnotations は、アノテーションの有るレコードの全部の並び。ワークルームが消えた書き込みでだけ引く
+	AllRecordAnnotations() []RecordAnnotations
+}
+
+// RecordAnnotations は Output の、レコード 1 件のアノテーションの並びの置き換え
+type RecordAnnotations struct {
+	Subject     string          `json:"subject"`
+	ID          string          `json:"id"`
+	Annotations json.RawMessage `json:"annotations"`
 }
 
 // SourceFound は Source が探して見つけたレコード 1 件: 中身（keysOnly なら無い）と、置き場所が持っている索引キーの値
@@ -304,6 +320,13 @@ func (e *Engine) ActionNeeds(action string, args json.RawMessage) (needs ActionN
 // Awaited は、送り先の AI の応えを新しく待つようになったアノテーション 1 つ: 送り先のワークルームの id、付いているページ、アノテーション
 type Awaited struct {
 	Workroom   string          `json:"workroom"`
-	Page       string          `json:"page"`
+	Page       string          `json:"page"`             // 付いているページ（レコードに付いた物は空）
+	Record     *RecordRef      `json:"record,omitempty"` // 付いているレコード（ページに付いた物は無い）
 	Annotation json.RawMessage `json:"annotation"`
+}
+
+// RecordRef は、レコード 1 件の種類と id
+type RecordRef struct {
+	Subject string `json:"subject"`
+	ID      string `json:"id"`
 }

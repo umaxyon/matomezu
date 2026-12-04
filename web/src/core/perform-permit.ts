@@ -31,11 +31,11 @@ import {
   type Query,
   withoutPermissions,
 } from "./inspect"
-import type { BinderOutsideBook, NotAllowed, PageAt, Refused } from "./perform"
+import type { BinderOutsideBook, NotAllowed, PageAt, RecordAnnotationsAt, Refused } from "./perform"
 import { isRecordTarget } from "./perform-checks"
 import { binderAsksOf, libraryAsksOf, NEW_BOOK } from "./perform-library"
 import { sourceIn, type WithSource } from "./record-source"
-import { referredRecordsOf } from "./refs"
+import { annotationHolderAsked, referredRecordsOf } from "./refs"
 import type { Book, BookMeta, StageLineup } from "./schema/book"
 
 // 宛先のページが、どのブックにも入っていない印
@@ -62,7 +62,7 @@ export function permits(
   const asking = (
     book: BookMeta | undefined,
     where: Where | undefined,
-    record?: { record: unknown; refs: readonly ReferredRecord[] },
+    record?: { record: unknown; refs: readonly ReferredRecord[]; subject?: string },
     page?: AskedPage,
     place?: AskedPlace,
   ) =>
@@ -82,6 +82,13 @@ export function permits(
       ctx,
     )
   const asked = (...at: Parameters<typeof asking>) => answerOf(asking(...at))
+  // レコードのアノテーションは、そのレコードの種類のレコードとして問う（行う前の問いだけ。レコードは変わらない）
+  if (action.target === "annotations" && typeof subject === "object" && subject !== null && "holder" in subject) {
+    const { holder } = subject as RecordAnnotationsAt
+    const at = annotationHolderAsked(ctx.catalog, holder.subject, holder.record, ctx.records ?? {}, sourceIn(ctx))
+    if (at === "unreadable") return { ok: false, reason: "not-allowed" }
+    return asked(undefined, undefined, at)
+  }
   if (isRecordTarget(ctx.catalog, action.target)) {
     const refs = referredRecordsOf(ctx.catalog, action.target, subject, ctx.records ?? {}, sourceIn(ctx))
     if (refs === "unreadable") return { ok: false, reason: "not-allowed" }

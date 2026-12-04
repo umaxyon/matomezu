@@ -142,14 +142,25 @@ test.describe("バインダを指す参照", () => {
   })
 })
 
+// 書庫のツリーでブック name の行を押し、中身の一覧にその中身が出るまで押し直す（中へ入ったら押し直さない。押し直してもダブルクリックにはならない）。
+// 重いと、書庫が降りてくる途中や、行が動いている間に押して、押したのが行に届かないことがある
+async function enterInTree(page: Page, name: string) {
+  const inside = page.getByRole("list", { name: `${name} の中身` })
+  await expect(async () => {
+    if (await inside.isVisible()) return
+    await page
+      .getByRole("navigation", { name: "フォルダ" })
+      .getByRole("button", { name, exact: true })
+      .click({ timeout: 1_000 })
+    await expect(inside).toBeVisible({ timeout: 1_000 })
+  }).toPass()
+}
+
 // 書庫を開き、ツリーで置いたブックを押して、中身の一覧にその中身を出す（ツリーの行の「開く／分割で開く」の吹き出しは閉じる）
 async function showPlacedBook(page: Page) {
   await page.goto("/")
   await openLibraryScreen(page)
-  await page
-    .getByRole("navigation", { name: "フォルダ" })
-    .getByRole("button", { name: "置いたブック", exact: true })
-    .click()
+  await enterInTree(page, "置いたブック")
   await expect(page.getByRole("menuitem", { name: "分割で開く" })).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(page.getByRole("menuitem", { name: "分割で開く" })).toHaveCount(0)
@@ -231,7 +242,7 @@ test.describe("書庫で選んで参照を置く", () => {
   }) => {
     await page.goto("/")
     await openLibraryScreen(page)
-    await tree(page).getByRole("button", { name: "元のブック", exact: true }).click()
+    await enterInTree(page, "元のブック")
     await expect(page.getByRole("menuitem", { name: "分割で開く" })).toBeVisible()
     await page.keyboard.press("Escape")
     await expect(page.getByRole("menuitem", { name: "分割で開く" })).toHaveCount(0)

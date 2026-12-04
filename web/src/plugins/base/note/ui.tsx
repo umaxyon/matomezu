@@ -1,9 +1,10 @@
-// 伝言の見た目のウィジェット: ブックのレイヤーに置き、開いているブックの伝言と、AI に伝えるスタンドを出す
+// 伝言の見た目のウィジェット: ブックのレイヤーと道具を使うスクリーンのレイヤーに置き、開いているブックの伝言と、AI に伝えるスタンドを出す
 import { defineWidget } from "../../../ui/layout"
 import { defineCornerStatus } from "../corner-status/corner"
 import { kit } from "../kit"
 import { defineAnnotationIcon } from "../outbox/ui"
 import { BOOK_LAYERS } from "../stage/slots"
+import { SCREEN_LAYERS } from "../window/slots"
 import { NOTE } from "."
 import { BirdToolLayer } from "./BirdToolLayer"
 import { FOLDED_NOTE_STATUS_ID, READ_NOTE_STATUS_ID } from "./ids"
@@ -17,11 +18,15 @@ export const NOTE_READ_NOTICE = defineWidget({ id: kit.name("note-read-notice"),
 // 鳥の道具の間、ブックの中身の上で押すのを受ける（スタンドのレイヤーの下に並べる）
 export const BIRD_TOOL_LAYER = defineWidget({
   id: kit.name("bird-tool-layer"),
-  slots: [BOOK_LAYERS],
+  slots: [BOOK_LAYERS, SCREEN_LAYERS],
   view: BirdToolLayer,
 })
 
-export const NOTE_LAYER = defineWidget({ id: kit.name("note-layer"), slots: [BOOK_LAYERS], view: NoteLayer })
+export const NOTE_LAYER = defineWidget({
+  id: kit.name("note-layer"),
+  slots: [BOOK_LAYERS, SCREEN_LAYERS],
+  view: NoteLayer,
+})
 
 // 送信トレイの行の絵（伝言の絵）
 export const NOTE_ICON = defineAnnotationIcon({

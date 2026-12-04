@@ -11,7 +11,7 @@ export const RECIPIENT_PRESENT = kit.definePermission({
   aiDescription: "notes and marks are sent to an AI in a workroom: while no AI is in a workroom, they cannot be added",
   readsSubjects: () => [PARTICIPANT.id],
   denies: (q, input) =>
-    q.kind === "page" &&
+    (q.kind === "page" || q.kind === "record") &&
     TELLS.has(q.action.id) &&
     input.read.find(PARTICIPANT.id, [{ key: "state", eq: "joined" }]).length === 0,
 })

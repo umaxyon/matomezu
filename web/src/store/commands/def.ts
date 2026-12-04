@@ -2,7 +2,15 @@
 // データを変えるのはアクションで、コマンドは store の操作（ステージ・ダイアログ・アクション）を呼ぶだけ
 
 import type { Annotation } from "../../core/annotation"
-import type { ActionId, ActionTable, CommandExtras, ContextMenuId, ContextMenuTable, MenuId } from "../../core/catalog"
+import type {
+  ActionId,
+  ActionTable,
+  CommandExtras,
+  ContextMenuId,
+  ContextMenuTable,
+  MenuId,
+  ToolId,
+} from "../../core/catalog"
 import type { Clipboard, ClipboardUse } from "../../core/clipboard"
 import type { CoreCatalog } from "../../core/core-catalog"
 import { ANY_PAGE_TYPE, type NO_CONTROL_CENTER } from "../../core/def/action"
@@ -20,10 +28,12 @@ import type { AskedOutermost } from "../../core/inspect"
 import type { Books } from "../../core/library"
 import type { ArgsOf } from "../../core/perform"
 import type { ItemPage } from "../../core/placed"
+import type { RecordAnnotationsOf, RecordOn } from "../../core/record-annotation"
 import type { RecordReader } from "../../core/record-source"
 import type { BinderEntry, Book } from "../../core/schema/book"
 import type { Settings } from "../../core/settings"
 import { NO_PAGE, NO_PAPER, NOTHING_OPENED, type Stage, shownPageId, toPaper } from "../../core/stage"
+import type { NO_TOOL, NO_TOOL_SET } from "../../core/tools"
 import type { StageListed, WindowState } from "../../core/window"
 import type { StageView, Workspace } from "../../core/workspace"
 import type { Actions, BoundPlaceActions, ProbeActions, WindowActions } from "../actions"
@@ -94,6 +104,11 @@ export interface ScreenCommandContext {
   settings: Settings
   dialog: OpenedDialog | typeof NO_DIALOG // 開いているダイアログ（無ければ NO_DIALOG）
   contextMenuOpen: boolean // 右クリックのメニューを開いているか（右クリックされた物は、メニューの行が呼ぶ引数で受け取る: accepts と run）
+  readonly [PICKER_OPEN]: boolean // 道具のアイコンを開いているか（窓に 1 つ。プラグイン API の文脈には出さない。base のコマンドが pickerOpenOf で読む）
+  // 呼ばれた所（ステージか、ステージを並べないスクリーン）で使う道具の組と今の道具（道具を使わない所は NO_TOOL_SET と NO_TOOL。今の道具は、使える道具が無ければ NO_TOOL）
+  toolSet: string | typeof NO_TOOL_SET
+  tool: ToolId | typeof NO_TOOL
+  toolUsable(tool: string): boolean // この窓が、呼ばれた所で道具 tool を使えるか（ステージなら開いている物のページで）
   libraryHistory: History // 書庫の履歴
   folders: Folders // 書庫のフォルダの表（書庫ホーム・ゴミ箱・フォルダ・ブック・バインダの行と並び。読むだけ。ページの中身は pageOf で読む）
   pageTitle(page: string): string | typeof NO_NAME // ページ page の名前（名前の無いページ・表に無い物は NO_NAME）
@@ -102,8 +117,10 @@ export interface ScreenCommandContext {
   // コマンドを持つプラグインが宣言したプラグイン状態 def の今の値（スクリーンごとの宣言は呼ばれた場所のスクリーンの値、ステージごとの宣言は呼ばれた場所のステージの値。
   // 無ければ、既定を持つ宣言は既定、持たない宣言は NO_STATE。ほかのプラグインの宣言は E125。変えるのは run が受け取る updatePluginState と resetPluginState）
   pluginState: PluginStateRead
-  // コマンドの定義の readsSubjects に書いた種類のレコードを読む（ほかの種類は none と空。ステージから呼ぶコマンドは、どの種類も読まない）
+  // コマンドの定義の readsSubjects に書いた種類のレコードを読む（ほかの種類は none と空）
   read: RecordReader
+  // readsSubjects に書いた種類のレコード id のアノテーション（ほかの種類は空）
+  recordAnnotations: RecordAnnotationsOf
 }
 
 // CommandContext の book の、開いている物がブックでないとき（何も開いていないか、ブックの外のページ）の値
@@ -116,7 +133,6 @@ export { NO_PAGE }
 // ステージから呼ぶコマンド（defineCommand）が受け取る、呼ばれた場所の様子
 export interface CommandContext extends ScreenCommandContext {
   stage: StageView // 呼ばれた場所のステージ（読むだけ。見た目の useStage と同じ）
-  toolUsable(tool: string): boolean // この窓が、そのステージで開いている物のページで、道具 tool を使えるか
   book: Book | typeof NO_BOOK // そのステージで開いているブック（開いている物がブックでなければ NO_BOOK）
   outsideBinder: BinderEntry | typeof NO_OUTSIDE_BINDER // そのステージで開いているブックの外のバインダ（中のページごと。開いている物がブックの外のバインダでなければ NO_OUTSIDE_BINDER）
   page: ItemPage | typeof NO_PAGE // そのステージで開いているページ（ブックの中でも外でも。ページを開いていなければ NO_PAGE）
@@ -212,6 +228,12 @@ export function askedIn(ctx: CommandContext): AskedOutermost | undefined {
 // コマンドの文脈 ctx の、開けるブックの一覧（プラグイン API の文脈には出さない。base のコマンドが、開いていないブックの名前を読む）
 export const booksOf = (ctx: CommandContext): Books => workspaces.get(ctx)?.books ?? {}
 
+// 文脈が持つ、道具のアイコンを開いているか（土台が書く。読むのは pickerOpenOf）
+export const PICKER_OPEN = Symbol("picker-open")
+
+// コマンドの文脈 ctx で、道具のアイコンを開いているか（窓に 1 つ。プラグイン API の文脈には出さない。base のコマンドが読む）
+export const pickerOpenOf = (ctx: ScreenCommandContext): boolean => ctx[PICKER_OPEN]
+
 // コマンドの文脈 ctx の、呼ばれたステージの中の状態（表示領域の大きさ・ずらす量など。プラグイン API の文脈には出さない。base のコマンドが読む）
 export function calledStageOf(ctx: CommandContext): Stage | undefined {
   const held = workspaces.get(ctx)
@@ -286,6 +308,8 @@ interface CommandDefBase<A, Tt extends string> extends CommandExtras {
   place?: { menus?: readonly MenuId[]; contextMenus?: readonly ContextMenuId[]; anchorMenu?: boolean }
   // いつも出す物: パーツポジション（利用者の UI マッピングの差分）で隠させない（ビルトインプラグインだけが書ける。ui/arrangement.ts）
   alwaysShown?: true
+  // 文脈の read と recordAnnotations で読むレコードの種類（書かなければ、どの種類も読まない。スクリーンで呼ばれたときの定義 onScreen も同じ種類を読む）
+  readsSubjects?(catalog: CoreCatalog): readonly string[]
 }
 
 // ステージから呼ぶコマンド（defineCommand）。呼ばれた場所のステージとブックを受け取る
@@ -304,13 +328,17 @@ export interface StageCommandDef<A = undefined, Tt extends string = MessageKey> 
   // 呼ぶ引数 args で出すか。押す前に呼ぶ引数が分かっている所（右クリックのメニューの行・キーなど）と押したときだけ土台が呼び、
   // when と両方が真なら出す（押したときに偽なら、押しても行わない）。押す前に引数が分からなければ呼ばない。無ければ、どの引数も受け付ける
   accepts?(ctx: CommandContext, args: A): boolean
+  // スクリーンで呼ばれたときの定義（ステージでない所から呼ばれたら、土台は when・run などをこちらで問う。持てば、スクリーンから呼ぶコマンドとしても数え、
+  // スクリーンから呼ぶコマンドの範囲のキーにも置ける）。行えるのは、ブック・ページ・ページの物のアノテーションが対象でないアクションと、レコードのアノテーションだけ
+  onScreen?: OnScreen<A>
 }
+
+// ステージから呼ぶコマンドの、スクリーンで呼ばれたときの定義（id・題・行うアクション・読むレコードの種類などは、ステージの定義と同じ）
+export type OnScreen<A> = Pick<ScreenCommandDef<A>, "when" | "enabled" | "active" | "run" | "accepts" | "performsWith">
 
 // スクリーンから呼ぶコマンド（defineScreenCommand）。ステージを持たないスクリーンからも呼べる（ステージ・ブックは受け取らない。ブック・ページ・アノテーションが対象のアクションは行わない）
 export interface ScreenCommandDef<A = undefined, Tt extends string = MessageKey> extends CommandDefBase<A, Tt> {
   from: "screen"
-  // 文脈の read で読むレコードの種類（書かなければ、どの種類も読まない）
-  readsSubjects?(catalog: CoreCatalog): readonly string[]
   when(ctx: ScreenCommandContext): boolean
   enabled?(ctx: ScreenCommandContext): boolean
   active?(ctx: ScreenCommandContext): boolean
@@ -322,14 +350,22 @@ export interface ScreenCommandDef<A = undefined, Tt extends string = MessageKey>
   performsWith?(ctx: ScreenCommandContext, args: A): readonly PerformedWith[] | typeof UNKNOWN_PERFORMED
 }
 
-// スクリーンから呼ぶコマンドが名乗れるアクション: 書庫か利用者の設定が対象のもの（Id の中の。ほかは、引数だけでは問う所が決まらない）
+// スクリーンから呼ぶコマンドが名乗れるアクション: 書庫か利用者の設定が対象のもの（Id の中の。ほかは、引数だけでは問う所が決まらない。レコードのアノテーションは on を添えて名乗る）
 type NamedTarget<Id extends ActionId> = {
   [K in Id]: ActionTable[K] extends { target: "library" | "settings" } ? K : never
 }[Id]
-// スクリーンから呼ぶコマンドが名乗る、行うアクション 1 つとその引数
-type PerformedWith<Id extends ActionId = ActionId> = {
-  [K in NamedTarget<Id>]: { action: K; args: ArgsOf<K> }
-}[NamedTarget<Id>]
+// アノテーションが対象のアクション（Id の中の）
+type AnnotationTarget<Id extends ActionId> = {
+  [K in Id]: ActionTable[K] extends { target: "annotations" } ? K : never
+}[Id]
+// スクリーンから呼ぶコマンドが名乗る、行うアクション 1 つとその引数（アノテーションが対象のアクションは、行うレコードのアノテーション on も）
+type PerformedWith<Id extends ActionId = ActionId> =
+  | {
+      [K in NamedTarget<Id>]: { action: K; args: ArgsOf<K> }
+    }[NamedTarget<Id>]
+  | {
+      [K in AnnotationTarget<Id>]: { action: K; args: ArgsOf<K>; on: RecordOn }
+    }[AnnotationTarget<Id>]
 // performsWith の、引数がまだ分からないときの答え
 export const UNKNOWN_PERFORMED = "unknown"
 
@@ -360,7 +396,7 @@ type Performs<P extends readonly ActionId[] | undefined, T extends string> = tru
 
 // 行うアクション P にブックかページが対象のものがあれば、許可スコープを必ず書く（defineCommand の型が求める）。
 // ページが対象のものがあれば、"book"（ページもアイテムも変えない）は書けない（どのページかを言わないので）
-export type CommandScopeRequired<P extends readonly ActionId[] | undefined, A = unknown> =
+type CommandScopeRequired<P extends readonly ActionId[] | undefined, A = unknown> =
   Performs<P, "page"> extends true
     ? { permissionScope: Exclude<CommandScope<A>, "book"> }
     : Performs<P, "book"> extends true
@@ -376,7 +412,8 @@ export type ScreenPerforms<P extends readonly ActionId[] | undefined> = {
     : P[I]
 }
 
-// スクリーンから呼ぶコマンドの performsWith が名乗れるのは、performs に書いたアクションのうち、書庫か利用者の設定が対象のものだけ（defineScreenCommand の型が求める）
+// スクリーンから呼ぶコマンドの performsWith が名乗れるのは、performs に書いたアクションのうち、書庫か利用者の設定が対象のものと、アノテーションが対象のもの（レコードを添えて）だけ
+// （defineScreenCommand と、defineCommand の onScreen の型が求める。defineScreenCommand の performs には、アノテーションが対象のものは書けない）
 export type ScreenPerformsWith<P extends readonly ActionId[] | undefined, A> = {
   performsWith?(
     ctx: ScreenCommandContext,
@@ -385,20 +422,41 @@ export type ScreenPerformsWith<P extends readonly ActionId[] | undefined, A> = {
 }
 
 // run の 3 つ目の引数の型から A を決め、id は書いた文字のまま残す（引数が無ければ A は undefined）。
-// 型は書いた順に決まるので、run は when より前に書く（後ろに書くと、引数のあるコマンドが型の誤りになる）
+// 型は書いた順に決まるので、run は when より前に書く（後ろに書くと、引数のあるコマンドが型の誤りになる）。
+// 2 つ目の引数 onScreen は、スクリーンで呼ばれたときの定義（定義の onScreen に入れて返す。渡せば返す型が onScreen を持つので、スクリーンから呼ぶコマンドの範囲のキーにも置ける。
+// performsWith が名乗れるのは、performs に書いたアクションだけ）。引数の数で呼び方を分ける（Parameters で読むのは onScreen の無い方なので後に書く）
 export function defineCommand<
   const Id extends string,
   A = undefined,
   const P extends readonly ActionId[] | undefined = undefined,
 >(
-  def: Omit<StageCommandDef<A>, "permissionScope"> & {
-    id: Id
-    performs?: P
-    place?: CommandPlace<NoInfer<A>>
-  } & CommandScopeRequired<P, A>,
-): StageCommandDef<A> & { id: Id } {
-  return def
+  def: StageCommandInput<Id, A, P>,
+  onScreen: OnScreenInput<A, P>,
+): StageCommandDef<A> & { id: Id; onScreen: OnScreen<A> }
+export function defineCommand<
+  const Id extends string,
+  A = undefined,
+  const P extends readonly ActionId[] | undefined = undefined,
+>(def: StageCommandInput<Id, A, P>): StageCommandDef<A> & { id: Id; onScreen?: undefined }
+export function defineCommand(def: object, onScreen?: object): object {
+  return onScreen === undefined ? def : { ...def, onScreen }
 }
+
+// defineCommand に書く定義（Tt は題の型）
+export type StageCommandInput<
+  Id extends string,
+  A,
+  P extends readonly ActionId[] | undefined,
+  Tt extends string = MessageKey,
+> = Omit<StageCommandDef<A, Tt>, "permissionScope" | "onScreen"> & {
+  id: Id
+  performs?: P
+  place?: CommandPlace<NoInfer<A>>
+} & CommandScopeRequired<P, A>
+
+// defineCommand に書く、スクリーンで呼ばれたときの定義
+export type OnScreenInput<A, P extends readonly ActionId[] | undefined> = Omit<OnScreen<NoInfer<A>>, "performsWith"> &
+  ScreenPerformsWith<P, NoInfer<A>>
 
 // スクリーンから呼ぶコマンドを書く（from は付けて返す）。行えるのは、ブック・ページ・アノテーションが対象でないアクションだけ（許可スコープは書かない）
 export function defineScreenCommand<

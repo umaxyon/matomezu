@@ -5,8 +5,7 @@ import type { ShapeAddArgs } from "../../../web/src/core/def/item"
 import type { Point } from "../../../web/src/core/geom"
 import type { Book } from "../../../web/src/core/schema/book"
 import { NO_PAPER, NO_PLACING } from "../../../web/src/core/stage"
-import { screenOf } from "../../../web/src/core/window"
-import { toolOf } from "../../../web/src/core/workspace"
+import { screenOf, stageToolOf } from "../../../web/src/core/window"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { addPageIn, PLACE_OFFSET } from "../../../web/src/plugins/base"
 import { NEST_BOX } from "../../../web/src/plugins/items/box/box"
@@ -27,7 +26,7 @@ const page = (store: ReturnType<typeof newStore>, book = "b1", i = 0) =>
 
 // そのステージの今の道具
 const toolAt = (store: ReturnType<typeof newStore>, stage = "s1") =>
-  toolOf(store.catalog.core, screenOf(store.state.getState().window), stage, store.state.getState(), USER)
+  stageToolOf(store.catalog.core, store.state.getState().window, stage, store.state.getState(), USER)
 
 const ready = () => sizedStore()
 

@@ -69,7 +69,19 @@ export const editLocksOf = (state: MatomezuState): Record<string, string[]> =>
 
 // 利用者が直しているレコード（useRecordEditLock）を、対象の種類の id → レコードの id の並びにまとめたもの（常駐はこれを変える AI のアクションを断る）
 export const recordLocksOf = (state: MatomezuState): Record<string, string[]> =>
-  groupLocks(state, l => ("subject" in l ? l.subject : undefined))
+  groupLocks(state, l => ("subject" in l && !("record" in l) ? l.subject : undefined))
+
+// 利用者が直しているレコードのアノテーション（useAnnotationEditLock にレコードを渡した物）を、対象の種類の id → レコードの id → アノテーションの id の並びにまとめたもの（常駐はこれを変える AI のアクションを断り、期限でも消さない）
+export function recordNoteLocksOf(state: MatomezuState): Record<string, Record<string, string[]>> {
+  const locks: Record<string, Record<string, string[]>> = {}
+  for (const l of Object.values(state.editLocks)) {
+    if (!("record" in l)) continue
+    const of = locks[l.subject] ?? {}
+    const now = of[l.record] ?? []
+    locks[l.subject] = { ...of, [l.record]: [...now, ...l.ids.filter(id => !now.includes(id))] }
+  }
+  return locks
+}
 
 // 利用者が直している物を、keyOf が答えた id ごとに、直している物の id の並び（重なりを除く）にまとめる（答えない物は入れない）
 function groupLocks(

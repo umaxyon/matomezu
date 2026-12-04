@@ -120,6 +120,19 @@ type PageBody struct {
 	Body json.RawMessage
 }
 
+// RecordBody は Batch の、レコードごとの並び（アノテーション）の置き換え（空の並びなら消す）
+type RecordBody struct {
+	Subject string
+	Record  string
+	Body    json.RawMessage
+}
+
+// RecordKey は、レコードを種類と id の組で指す鍵
+type RecordKey struct {
+	Subject string
+	Record  string
+}
+
 // UserBody は Batch の、利用者ごとの物（設定）の置き換え
 type UserBody struct {
 	User string
@@ -143,6 +156,7 @@ type Batch struct {
 	RemovedBooks  []string   // 消したブックの id（そのブックを開いた時刻を消す。ページとフォルダは Pages・Folders に Removed で並べる）
 	Settings      *UserBody
 	Annotations   []PageBody
+	RecordNotes   []RecordBody    // レコードごとのアノテーションの並びの置き換え
 	AIEditTickets json.RawMessage // AI 編集チケットの並びの全部（置き換える。空の並びなら消す。変えないなら nil）
 	Records       []RecordWrite   // 変えるレコード（1 回の Perform が変えた全部）
 	SearchTexts   []SearchText    // 変える探す文字（レコードと同じ 1 回の書き込みで）
@@ -184,6 +198,8 @@ type Storage interface {
 	PutDepartures(user string, body json.RawMessage) error
 	// Annotations はページの id ごとのアノテーションの並び（JSON のまま。1 つも無いページは無い）
 	Annotations() (map[string]json.RawMessage, error)
+	// RecordAnnotations はレコードごとのアノテーションの並び（JSON のまま。1 つも無いレコードは無い）
+	RecordAnnotations() (map[RecordKey]json.RawMessage, error)
 	// AIEditTickets は、AI 編集チケットの並びの全部（JSON のまま。1 つも無ければ nil）
 	AIEditTickets() (json.RawMessage, error)
 	// PutAIEditTickets は、AI 編集チケットの並びの全部を body にする（空の並びなら消す）

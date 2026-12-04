@@ -16,7 +16,15 @@ import {
   useUpdatePluginState,
 } from "../../../plugin-api/ui"
 import { ANSWER_SHEET, NO_WORKER_BOOK } from "../../base"
-import { BookIcon, LockToggle, useRecordEditLock, useShowBook, useWorkerBook, WorkerBookPages } from "../../base/ui"
+import {
+  BookIcon,
+  LockToggle,
+  useAnchorRef,
+  useRecordEditLock,
+  useShowBook,
+  useWorkerBook,
+  WorkerBookPages,
+} from "../../base/ui"
 import { type By, byRoom, WORKROOM_SUBJECT } from "../by"
 import { useWorkingOn } from "../current-ticket/useCurrentTickets"
 import { BodyIcon } from "../icons"
@@ -85,6 +93,8 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   const set = (patch: Partial<TicketScreenState>) => update(cur => ({ ...viewOf(cur, id), ...patch }))
   const [editing, setEditing] = useState(false) // 名前の入力か本文の編集にフォーカスがある間
   useRecordEditLock(TICKET.id, editing ? [id] : [])
+  // 頭の行（番号とタグ）は、チケットそれ自身のアンカー（鳥の道具で押すと、伝言はチケットに付く）
+  const anchor = useAnchorRef()
   const allowed = useAllowedOn(TICKET_UPDATE.id, {}, { record: id })
   const locked = ticket.locked === true
   const canEdit = allowed.ok && !locked
@@ -145,7 +155,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
             )}
           </div>
           <div className={styles.content} inert={view.maximized}>
-            <div className={styles.head}>
+            <div className={styles.head} ref={anchor(id, { subject: TICKET.id, id })}>
               <span className={styles.id}>
                 {ticketLabelWithStory(ticket, project !== NO_RECORD ? project : undefined, stories)}
               </span>

@@ -45,7 +45,6 @@ import {
 import {
   hasTool,
   NO_TOOL,
-  nextTool,
   placingTool,
   type Tools,
   type ToolWorld,
@@ -53,6 +52,7 @@ import {
   toolIn,
   toolSetOf,
   toolUsable,
+  usableToolIn,
 } from "./tools"
 
 // 横に並べる。share は分割したときの左のステージの幅の割合（分割をやめても覚えていて、次に分割したときもその割合で分ける）
@@ -68,8 +68,16 @@ export interface Workspace {
   stages: Stage[]
   current: string // カレントのステージの id
   arrangement: Arrangement
-  tools: Tools // 道具の組ごとの今の道具（core/tools.ts）
 }
+
+// ステージの並びと、道具の組ごとの今の道具（core/tools.ts。無ければ、どの組もまだ替えていない）を持つ物（ステージを並べるスクリーン。core/window.ts の BookScreen）
+export interface WithTools {
+  stages: Workspace
+  tools?: Tools
+}
+
+const NO_TOOLS: Tools = {}
+export const toolsOf = (s: { tools?: Tools }): Tools => s.tools ?? NO_TOOLS
 
 export const MAX_STAGES = 2
 
@@ -79,7 +87,6 @@ export function newWorkspace(catalog: CoreCatalog, book: Book | null, stage = "s
     stages: [book ? openBook(catalog, newStage(stage), book) : newStage(stage)],
     current: stage,
     arrangement: { direction: "row", share: EVEN_SHARE },
-    tools: {},
   }
 }
 
@@ -143,17 +150,11 @@ export function focus(ws: Workspace, id: string): Workspace {
   return { ...ws, current: id }
 }
 
-// ステージの今の道具（無いステージや、道具を使わないステージは null）。覚えている道具を、開いている物（from のブックか、ブックの外のページ）のページで行う者 actor が使えなければ、
+// ステージ stage の今の道具（道具を使わないステージは null）。tools は道具の組ごとの今の道具。覚えている道具を、開いている物（from のブックか、ブックの外のページ）のページで行う者 actor が使えなければ、
 // 組の回す順で次の使える道具（どれも使えなければ null）
-export function toolOf(catalog: CoreCatalog, ws: Workspace, id: string, from: ToolWorld, actor: Actor): ToolId | null {
-  const stage = ws.stages.find(s => s.id === id)
-  const set = stage ? toolSetOf(catalog, stage) : null
-  if (!stage || !set) return null
-  const usable = usableIn(catalog, stage, from, actor)
-  const tool = toolIn(catalog, ws.tools, set)
-  if (usable(tool)) return tool
-  const next = nextTool(catalog, set, tool, usable)
-  return usable(next) ? next : null
+export function toolOf(catalog: CoreCatalog, tools: Tools, stage: Stage, from: ToolWorld, actor: Actor): ToolId | null {
+  const set = toolSetOf(catalog, stage)
+  return set ? usableToolIn(catalog, tools, set, usableIn(catalog, stage, from, actor)) : null
 }
 
 // ステージで行う者 actor が道具を使えるか（開いているブックかブックの外のページのページで、行うアクションのどれかを認可ステップが止めない）
@@ -166,34 +167,37 @@ export function usableIn(catalog: CoreCatalog, stage: Stage, from: ToolWorld, ac
 
 // ステージが使う道具の組の道具を替える。同じ組を使うステージは、全部その道具になる。組に無い道具には替えない。
 // 道具を替えたら置くのはやめるので、その組を使うステージの置こうとしていたアイテムは、全部取り消す。道具が替わったときは、その場の編集も終える
-export function setTool(catalog: CoreCatalog, ws: Workspace, id: string, tool: string): Workspace {
+export function setTool<S extends WithTools>(catalog: CoreCatalog, screen: S, id: string, tool: string): S {
+  const ws = screen.stages
   const stage = ws.stages.find(s => s.id === id)
   const set = stage ? toolSetOf(catalog, stage) : null
-  if (!set || !hasTool(catalog, set, tool)) return ws
-  const same = toolIn(catalog, ws.tools, set) === tool
+  if (!set || !hasTool(catalog, set, tool)) return screen
+  const tools = toolsOf(screen)
+  const same = toolIn(catalog, tools, set) === tool
   const stages = ws.stages.map(s =>
     toolSetOf(catalog, s) !== set ? s : same ? stopPlacing(s) : setEditing(stopPlacing(s), "none"),
   )
-  if (same && stages.every((s, i) => s === ws.stages[i])) return ws
-  return { ...ws, stages, tools: { ...ws.tools, [set]: tool } }
+  if (same && stages.every((s, i) => s === ws.stages[i])) return screen
+  return { ...screen, stages: { ...ws, stages }, tools: { ...tools, [set]: tool } }
 }
 
 // ステージでアイテムを置こうとする（同じアイテムと値なら取り消す）。props は置くときに渡す項目の値。置くのは置く道具（places）の仕事なので、そのステージの組の道具を置く道具にする。
 // ほかのステージの置こうとしているアイテムはそのまま
-export function togglePlacing(
+export function togglePlacing<S extends WithTools>(
   catalog: CoreCatalog,
-  ws: Workspace,
+  screen: S,
   id: string,
   item: ItemId,
   props?: Placing["props"],
-): Workspace {
-  const next = mapStage(ws, id, s => togglePlacingOn(s, item, props))
-  const stage = next.stages.find(s => s.id === id)
+): S {
+  const ws = mapStage(screen.stages, id, s => togglePlacingOn(s, item, props))
+  const next = ws === screen.stages ? screen : { ...screen, stages: ws }
+  const stage = ws.stages.find(s => s.id === id)
   const set = stage ? toolSetOf(catalog, stage) : null
   const places = set ? placingTool(catalog, set) : null
-  if (!stage || stage.placing === NO_PLACING || !set || !places || toolIn(catalog, next.tools, set) === places)
-    return next
-  return { ...next, tools: { ...next.tools, [set]: places } }
+  const tools = toolsOf(next)
+  if (!stage || stage.placing === NO_PLACING || !set || !places || toolIn(catalog, tools, set) === places) return next
+  return { ...next, tools: { ...tools, [set]: places } }
 }
 
 // ステージに、開いているブックのページを開く
@@ -227,7 +231,7 @@ export function showReference(
 // 今の道具が替わった（認可ステップが今の道具を止め、組の次の使える道具になったときも）なら、その場の編集を終える。records は今のレコード
 function followIn(
   catalog: CoreCatalog,
-  ws: Workspace,
+  tools: Tools,
   stage: Stage,
   book: Book,
   records: Records,
@@ -235,7 +239,7 @@ function followIn(
 ): Stage {
   const next = followStage(catalog, stage, book, before)
   if (next.editing === "none" || !before || openedEntry(next.opened)?.id !== book.id) return next
-  return editEndedOnToolChange(catalog, ws, stage, next, onlyBook(before, records), onlyBook(book, records))
+  return editEndedOnToolChange(catalog, tools, stage, next, onlyBook(before, records), onlyBook(book, records))
 }
 
 // ブック book だけの、道具を比べるときの物（レコードは前と後で同じ今の物を読ませる）
@@ -250,34 +254,35 @@ const onlyBook = (book: Book, records: Records): ToolWorld => ({
 // その場の編集は利用者の窓だけが始める（ビジターの窓では行えるかの問いが止める）ので、道具は利用者として問う
 function editEndedOnToolChange(
   catalog: CoreCatalog,
-  ws: Workspace,
+  tools: Tools,
   stage: Stage,
   next: Stage,
   before: ToolWorld,
   now: ToolWorld,
 ): Stage {
   if (next.editing === "none") return next
-  const was = toolOf(catalog, { ...ws, stages: [stage] }, stage.id, before, USER)
-  const is = toolOf(catalog, { ...ws, stages: [next] }, next.id, now, USER)
+  const was = toolOf(catalog, tools, stage, before, USER)
+  const is = toolOf(catalog, tools, next, now, USER)
   return was === is ? next : setEditing(next, "none")
 }
 
-// ブックが変わったとき、そのブックを開いている全部のステージを合わせる（followIn。before は変わる前のブック、records は今のレコード）
+// ブックが変わったとき、そのブックを開いている全部のステージを合わせる（followIn。tools はスクリーンの今の道具、before は変わる前のブック、records は今のレコード）
 export function followBook(
   catalog: CoreCatalog,
   ws: Workspace,
+  tools: Tools,
   book: Book,
   records: Records,
   before?: Book,
 ): Workspace {
-  const stages = ws.stages.map(s => followIn(catalog, ws, s, book, records, before))
+  const stages = ws.stages.map(s => followIn(catalog, tools, s, book, records, before))
   return stages.every((s, i) => s === ws.stages[i]) ? ws : { ...ws, stages }
 }
 
 // followLibrary の答え: 開いていたブックが全部無くなり、ステージが 1 つも残らない
 export const NO_STAGES_LEFT = "no-stages-left"
 
-// 書庫が変わったとき（now は今の、ブックの一覧とページとフォルダの表。before は変わる前のそれら。records は今のレコード）: 開いていた物が無くなったステージは閉じ（1 つも残らなければ NO_STAGES_LEFT）、
+// 書庫が変わったとき（tools はスクリーンの今の道具。now は今の、ブックの一覧とページとフォルダの表。before は変わる前のそれら。records は今のレコード）: 開いていた物が無くなったステージは閉じ（1 つも残らなければ NO_STAGES_LEFT）、
 // 残った物には合わせる。無くなったとするのは、ブックが一覧に無い・ブックの外のページやバインダが開ける物でなくなった（core/folders-tree.ts の outsidePageIn・outsideBinderIn）とき。
 // 中身をまだ持っていないページがあるだけの物（ゴミ箱の外）は、無くなったとせず、中身が届くまでそのままにする。
 // ただし、開いているページが一覧のブックの中か、ブックの外のバインダの中へ移されたなら、閉じずに、移った先のページとして開いた形にする。
@@ -285,6 +290,7 @@ export const NO_STAGES_LEFT = "no-stages-left"
 export function followLibrary(
   catalog: CoreCatalog,
   ws: Workspace,
+  tools: Tools,
   now: LibraryAndBooks,
   records: Records,
   before?: LibraryAndBooks,
@@ -321,11 +327,11 @@ export function followLibrary(
           : at?.id === has.id
             ? followOutsideBinder(catalog, s, has, before && outsideBinderIn(before, has.id))
             : followInto(catalog, s, has)
-      return before ? editEndedOnToolChange(catalog, left, s, next, { ...before, records }, { ...now, records }) : next
+      return before ? editEndedOnToolChange(catalog, tools, s, next, { ...before, records }, { ...now, records }) : next
     }
     if (at?.kind !== "book") return followInto(catalog, s, has)
     // 参照エントリを開いていれば、指す先の変わりにも合わせる
-    return followReference(followIn(catalog, left, s, has, records, before?.books[has.id]), has, now, before)
+    return followReference(followIn(catalog, tools, s, has, records, before?.books[has.id]), has, now, before)
   })
   return stages.every((s, i) => s === left.stages[i]) ? left : { ...left, stages }
 }
