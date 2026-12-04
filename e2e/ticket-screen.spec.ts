@@ -172,19 +172,20 @@ test("名前を直している間は、AI がそのチケットを変えると�
   await page.goto(open(ticket))
   const screen = page.getByRole("region", { name: "チケット" }).first()
   const ai = await joinedAiAuth()
-  // 呼ぶたびに優先度を大と小で替える（同じ値を送り直すと何も変えないので、ロックが届く前に一度通ると、そのあとは断られない）
-  let flip = 0
-  const rename = async () =>
+  const prioritize = async (priority: string) =>
     (
       await page.request.post("/api/ai/perform", {
         headers: ai,
-        data: {
-          action: "@matomezu/taskboard:ticket-update",
-          args: { priority: flip++ % 2 === 0 ? "high" : "low" },
-          on: { record: ticket },
-        },
+        data: { action: "@matomezu/taskboard:ticket-update", args: { priority }, on: { record: ticket } },
       })
     ).json()
+  // 呼ぶたびに優先度を大と小で替える（同じ値を送り直すと何も変えないので、ロックが届く前に一度通ると、そのあとは断られない）
+  let flip = 0
+  const rename = () => prioritize(flip++ % 2 === 0 ? "high" : "low")
+  // AI の変更が画面に届くのを見てから直し始める（常駐とつながる前に直し始めると、直していることが常駐に届かない）。
+  // ここで小にしておくと、下の初めの呼び（大）も値を変える
+  expect((await prioritize("low")).ok).toBe(true)
+  await expect(screen.getByRole("slider", { name: "優先度" })).toHaveAttribute("aria-valuetext", "小")
   await screen.getByRole("button", { name: "名前を編集" }).click()
   await expect.poll(async () => (await rename()).reason).toBe("being-edited")
   await screen.getByRole("textbox", { name: "チケットの名前" }).press("Escape")

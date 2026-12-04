@@ -139,7 +139,7 @@ func TestMailLimitDropsTheOldestInOneAction(t *testing.T) {
 	}
 	c := h.Join("")
 	<-c.ch // hello
-	h.SetView(c.id, json.RawMessage(window), nil, nil, true, 1)
+	h.SetView(c.id, json.RawMessage(window), Locks{}, true, 1)
 	done, err := h.Perform(Perform{Actions: []engine.BulkAction{{Action: "@matomezu/base:mail-send", Args: json.RawMessage(`{"from":"x","title":"new"}`)}}, Client: c.id, Seq: 1})
 	var sent struct{ Mail string }
 	if err != nil || !done.OK || json.Unmarshal(done.Result, &sent) != nil || sent.Mail == "" {

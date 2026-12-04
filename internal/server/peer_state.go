@@ -444,7 +444,11 @@ func (h *Hub) HostPeers() HostPeers {
 	return out
 }
 
+// tellPeers は、ほかのホストの様子の写しを窓に知らせる。写しを取ってから送り終えるまで tellPeersMu を持ち、
+// 並んで呼ばれても、先に取った古い写しが後の写しのあとに届かないようにする（写しは ps.mu を取るので、h.mu の外で取る）
 func (h *Hub) tellPeers() {
+	h.tellPeersMu.Lock()
+	defer h.tellPeersMu.Unlock()
 	p := h.HostPeers()
 	h.mu.Lock()
 	h.broadcast("host-peers", p)

@@ -5,7 +5,7 @@ import { screenOf } from "../../web/src/core/window"
 import { drawingPage, SLIDE, testBinder, testPage } from "../lineup"
 import { SAMPLE_BOOKS } from "../sample-books"
 import { worldRows } from "../support"
-import { connected, fakeServer } from "./fake-server"
+import { connected, fakeServer, flush } from "./fake-server"
 
 test("窓が見ているものと、窓がフォーカスされたことを、増やす番号を付けて知らせる。変わらなければ知らせない", async () => {
   const s = await connected()
@@ -21,14 +21,41 @@ test("窓が見ているものと、窓がフォーカスされたことを、�
   })
   const views = () => s.sent.filter(x => x.url === "api/view")
   expect(views()).toEqual([
-    { url: "api/view", client: "c1", view: view([]), editLocks: {}, recordLocks: {}, focused: true, seq: 1 },
+    {
+      url: "api/view",
+      client: "c1",
+      view: view([]),
+      editLocks: {},
+      recordLocks: {},
+      recordNoteLocks: {},
+      focused: true,
+      seq: 1,
+    },
   ])
   s.store.actions.select("s1", ["x"])
   s.store.actions.resizeStage("s1", { w: 100, h: 100 })
   s.focus()
   expect(views().slice(1)).toEqual([
-    { url: "api/view", client: "c1", view: view(["x"]), editLocks: {}, recordLocks: {}, focused: false, seq: 2 },
-    { url: "api/view", client: "c1", view: view(["x"]), editLocks: {}, recordLocks: {}, focused: true, seq: 3 },
+    {
+      url: "api/view",
+      client: "c1",
+      view: view(["x"]),
+      editLocks: {},
+      recordLocks: {},
+      recordNoteLocks: {},
+      focused: false,
+      seq: 2,
+    },
+    {
+      url: "api/view",
+      client: "c1",
+      view: view(["x"]),
+      editLocks: {},
+      recordLocks: {},
+      recordNoteLocks: {},
+      focused: true,
+      seq: 3,
+    },
   ])
 })
 
@@ -45,6 +72,26 @@ test("利用者が直している物（useEditLock）を、その物のあるペ
   expect(views()).toHaveLength(3)
   s.store.setEditLock("b", null)
   expect(views().at(-1)).toMatchObject({ editLocks: {}, seq: 4 })
+})
+
+test("見ているものと直している物を送れなかったら（常駐が知らないつながり・つながらない）、次に窓の様子が変わったときに送り直す。送れたら送り直さない", async () => {
+  const s = await connected()
+  const views = () => s.sent.filter(x => x.url === "api/view")
+  for (const fail of [() => 404, () => null]) {
+    s.answer.view = fail
+    s.store.setEditLock("a", { within: "p1", ids: ["n1"] })
+    await flush()
+    s.answer.view = () => 200
+    const sent = views().length
+    s.store.actions.resizeStage("s1", { w: 100 + sent, h: 100 })
+    expect(views()).toHaveLength(sent + 1)
+    expect(views().at(-1)).toMatchObject({ editLocks: { p1: ["n1"] } })
+    await flush()
+    s.store.actions.resizeStage("s1", { w: 300 + sent, h: 100 })
+    expect(views()).toHaveLength(sent + 1)
+    s.store.setEditLock("a", null)
+    await flush()
+  }
 })
 
 test("分けた窓は、ステージごとに見ているものを知らせ、もう分けられない", async () => {

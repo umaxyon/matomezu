@@ -17,7 +17,7 @@ writeFileSync(
 )
 
 // 設定の「プラグイン」の 1 行（スイッチと、名前の label・ボタン・問題の行を並べる箱）
-const PLUGIN_ROW = "div:has(> input[type=checkbox])"
+const PLUGIN_ROW = "div:has(> button[role=switch])"
 
 const page = (id: string, type: string) => ({
   kind: "page",
@@ -42,7 +42,7 @@ test("立つときに外した追加プラグインは、押せないスイッ�
   const dialog = settingsDialog(window)
   await dialog.getByRole("tab", { name: "プラグイン" }).click()
   const row = dialog.locator(PLUGIN_ROW, { has: window.getByText("ex17", { exact: true }) })
-  await expect(row.getByRole("checkbox")).toBeDisabled()
+  await expect(row.getByRole("switch")).toBeDisabled()
   await expect(row).toContainText("⚠ 起動のときに読めなかったので外しました")
   await expect(row).toContainText("⚠ このプラグインのページ 1 枚が読めない物のフォルダにあります")
   // 動いている ex2 の行には問題が出ない
@@ -61,7 +61,7 @@ test("依存先が入っていない追加プラグインは、スイッチを�
   await expect(row).not.toContainText("⚠")
   // 有効の設定が変わると、ホストがエンジンを組み直し、窓は読み直す（設定のダイアログは閉じる）ので、読み直しが済むまで待ってから開き直して見る
   await window.evaluate(() => Object.assign(globalThis, { notReloaded: true }))
-  await row.getByRole("checkbox").click()
+  await row.getByRole("switch").click()
   await window
     .getByRole("dialog")
     .filter({ hasText: "を有効にしますか" })

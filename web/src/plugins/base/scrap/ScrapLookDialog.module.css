@@ -1,11 +1,16 @@
-/* スクラップルックのダイアログ: 真ん中の絵（置けるときは掴める）と、その下の手引きの 1 行 */
+/* スクラップルックのダイアログ: 真ん中の絵（置けるときは掴め、四隅のつまみで大きさを変えられる）と、その下の手引きの行 */
 .stage {
   display: flex;
   justify-content: center;
   padding: 8px 0;
 }
-.picture {
+.frame {
   position: relative;
+  display: block;
+}
+.picture {
+  position: absolute;
+  inset: 0;
   display: block;
   overflow: hidden;
   outline: 1px solid var(--skin-border);
@@ -14,6 +19,23 @@
 .picture[data-grabs="true"] {
   cursor: grab;
   touch-action: none;
+}
+.grip {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -6px 0 0 -6px;
+  border: 1px solid var(--skin-accent);
+  background: var(--skin-surface);
+  touch-action: none;
+}
+.grip[data-scrap-look-grip="-1,-1"],
+.grip[data-scrap-look-grip="1,1"] {
+  cursor: nwse-resize;
+}
+.grip[data-scrap-look-grip="1,-1"],
+.grip[data-scrap-look-grip="-1,1"] {
+  cursor: nesw-resize;
 }
 .scaled {
   position: absolute;

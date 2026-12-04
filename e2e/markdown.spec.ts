@@ -182,9 +182,12 @@ test("プレビューのペインの右クリックで、ページの設定を�
 test("ソースのペインに書くと描いた文書が変わる（読むのは Web Worker）。Tab キーは Tab 文字を書き、続けて書いた物を Mod+Z で元に戻し、Mod+Shift+Z でやり直す", async ({
   page,
 }) => {
+  await page.clock.install()
   await newMarkdownBook(page)
   const field = () => pane(page, "ソース").getByRole("textbox")
   await field().click()
+  // 続けて書いた物は書く間の長さで画面の履歴の段が切れるので、時計を止めて書く（流れたままだと、負荷の重い間に段が分かれる）
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
   await page.keyboard.type("# 見出し")
   await expect(pane(page, "プレビュー").getByRole("heading", { name: "見出し" })).toBeVisible()
   // 書いたあとの原文は、画面とは別の処理の流れ（Web Worker）で読む

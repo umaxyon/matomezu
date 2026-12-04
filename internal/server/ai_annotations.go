@@ -290,7 +290,7 @@ func (o Options) aiPage(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"entry": entry, "folder": folder, "page": shown, "version": o.Hub.PageVersion(want), "annotations": onPage, "placed": placed})
 }
 
-// aiAwaiting は、AI の応えを待っているアノテーションの全部（{"awaiting": [{"entry", "title", "annotation", "brief"}]}。entry はステージエントリ（ブックか、ブックの外のページ・バインダ）、title はその名前。ブックを置いた順、続けてブックの外のステージエントリ、
+// aiAwaiting は、AI の応えを待っているアノテーションの全部（{"awaiting": [{"entry", "title", "annotation", "brief"}]}。entry はステージエントリ（ブックか、ブックの外のページ・バインダ）、レコードに付いた物は entry の代わりに record（{"kind": レコードの種類, "id"}）、title はその名前（レコードなら一覧の題）。ブックを置いた順、続けてブックの外のステージエントリ、続けてレコード、
 // 続けて、?session= の会話のセッションに結んだ参加者のワーカーブック（フックが聞く。参加者が呼んだことにはしない）。待っている物は、その参加者のワークルームを送り先に持つ物と、どの AI にもの物だけ。
 // brief は種類の aiBrief が答える、見分けに要る 1 行で、種類が答えなければ無い。ターンの始まりの AI のフックはこれを短い行にして貼る）と、
 // 見られる前に利用者が戻した AI の変更の全部（"undone"。ai_edit_tickets.go の TellUndone）と、失敗にした AI 編集チケットの全部（"failed"。TellFailed）と、
@@ -307,8 +307,14 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	// 待つ物の付いた所: ステージエントリ（entry）か、レコード（record。view の records と同じく、kind はレコードの種類）のどちらか
+	type record struct {
+		Kind string `json:"kind"`
+		ID   string `json:"id"`
+	}
 	type item struct {
-		Entry      stageEntry      `json:"entry"`
+		Entry      *stageEntry     `json:"entry,omitempty"`
+		Record     *record         `json:"record,omitempty"`
 		Title      string          `json:"title"`
 		Annotation json.RawMessage `json:"annotation"`
 		Brief      string          `json:"brief,omitempty"`
@@ -321,7 +327,7 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 				Page string `json:"page"`
 			}
 			_ = json.Unmarshal(a, &id)
-			out = append(out, item{Entry: entry, Title: title, Annotation: a, Brief: briefs[entry.ID][id.Page][id.ID]})
+			out = append(out, item{Entry: &entry, Title: title, Annotation: a, Brief: briefs[entry.ID][id.Page][id.ID]})
 		}
 	}
 	for _, b := range o.Hub.AIBooks() {
@@ -339,6 +345,30 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 	entries, titles := o.Hub.StageEntriesNotInBooks()
 	for i, e := range entries {
 		add(e, titles[i])
+	}
+	// アノテーションの付いたレコード（AI に見せる種類の物。題は一覧の題）
+	notes, err := o.Hub.recordNotesForAI(o.Hub.annotatedRecords())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	for _, k := range o.Hub.annotatedRecords() {
+		n, ok := notes[k]
+		if !ok {
+			continue
+		}
+		waiting := pick(n.Annotations, awaitAs)
+		if len(waiting) == 0 {
+			continue
+		}
+		on, title := &record{Kind: k.Subject, ID: k.Record}, o.Hub.recordTitle(k)
+		for _, a := range waiting {
+			var id struct {
+				ID string `json:"id"`
+			}
+			_ = json.Unmarshal(a, &id)
+			out = append(out, item{Record: on, Title: title, Annotation: a, Brief: n.Briefs[id.ID]})
+		}
 	}
 	undone, err := o.Hub.TellUndone()
 	if err != nil {

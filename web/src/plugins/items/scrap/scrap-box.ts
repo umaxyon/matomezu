@@ -7,12 +7,10 @@ import type { ShapeEditArgs } from "../../../plugin-api"
 import {
   ColorSchema,
   SCRAP_AREA_AI,
-  SCRAP_SCALE_MAX,
   SCRAP_SCALE_TOO_SMALL,
-  type Scrap,
   ScrapSchema,
   scrapScaleFits,
-  scrapScaleMin,
+  scrapScaleForWidth,
   scrapSize,
 } from "../../base"
 import { kit } from "./kit"
@@ -20,14 +18,6 @@ import { kit } from "./kit"
 const DEFAULT = { w: 240, h: 160 }
 // つまみで縮められる一番小さい大きさ（つかめて、見分けられる大きさ）
 const MIN = { w: 24, h: 24 }
-
-// 見る範囲 area で幅 w になる倍率（スクラップの倍率の取れる範囲に寄せる。見る範囲 × 倍率を切り上げた幅が w を超えないよう、小数 6 桁で切り捨てる。
-// 下限は見る範囲で決まる）
-const scaleForWidth = (area: Scrap["area"], w: number): number =>
-  Math.min(
-    Math.max(Math.floor((Math.floor(w) * 1e6) / area.w) / 1e6, Math.ceil(scrapScaleMin(area) * 1e6) / 1e6),
-    SCRAP_SCALE_MAX,
-  )
 
 // 枠線の色のテーマキー（テーマが決めなければ、紙の線の色）
 export const SCRAP_LINE = { id: kit.name("scrap-line"), fallback: "paper-line" } as const
@@ -58,7 +48,7 @@ export const SCRAP_BOX = kit.defineShape({
   size: DEFAULT,
   min: MIN,
   sizeOf: s => scrapSize(s.props),
-  resizedTo: (s, size) => ({ ...s, props: { ...s.props, scale: scaleForWidth(s.props.area, size.w) } }),
+  resizedTo: (s, size) => ({ ...s, props: { ...s.props, scale: scrapScaleForWidth(s.props.area, size.w) } }),
   stretch: "ratio",
   tokens: [SCRAP_LINE],
 })

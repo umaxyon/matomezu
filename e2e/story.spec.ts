@@ -8,6 +8,7 @@ import { expect, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { stillBox } from "./helpers/motion"
 import { storedRecords } from "./helpers/stored"
+import { boardEntered } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
 type Project = { id: string; name: string; storyPrefix: string; lanes: { kind: string; id: string }[] }
@@ -50,7 +51,9 @@ async function ready(page: Page) {
   if ((await storedRecords<Project>(page.request, "@matomezu/taskboard:project")).length === 0)
     expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
-  return { project, board: page.locator(`[data-board="${project.id}"]`) }
+  const board = page.locator(`[data-board="${project.id}"]`)
+  await boardEntered(board) // 入る間に測る・押すと、狭い窓のときの位置で決まる
+  return { project, board }
 }
 const addStory = async (page: Page, project: string, name: string) =>
   expect((await aiPerform(page, { action: "@matomezu/taskboard:story-add", args: { project, name } })).ok).toBe(true)
@@ -262,10 +265,20 @@ test("ストーリーの地図の下の帯の［全体を見せる］で、全�
   const map = board.locator(`[data-story-map="${project.id}"]`)
   await expect(map.getByRole("button", { name: "プロジェクトボード" })).toHaveCount(0)
   const viewport = map.getByRole("application", { name: "ストーリーの地図" })
+  // 右下を動かしたのが画面に届いてから押す（届く前に押すと、動かす前の目で合わせる）。倍率 100% のカードの左上どうしの差は、
+  // 目の差に目の大きさ（180 × 100）を掛けた物
+  const card = (name: string) => board.locator("[data-story-card]", { hasText: name })
+  const near = (await storyNamed(page, "左上"))!.pos
+  await expect
+    .poll(async () => {
+      const [a, b] = [await card("左上").boundingBox(), await card("右下").boundingBox()]
+      return a && b ? [b.x - a.x, b.y - a.y] : null
+    })
+    .toEqual([(4 - near.x) * 180, (3 - near.y) * 100])
   await map.getByRole("button", { name: "全体を見せる" }).click()
   const v = (await viewport.boundingBox())!
   for (const name of ["左上", "右下"]) {
-    const c = (await board.locator("[data-story-card]", { hasText: name }).boundingBox())!
+    const c = (await card(name).boundingBox())!
     expect(c.x).toBeGreaterThanOrEqual(v.x - 1)
     expect(c.y).toBeGreaterThanOrEqual(v.y - 1)
     expect(c.x + c.width).toBeLessThanOrEqual(v.x + v.width + 1)

@@ -3,7 +3,6 @@
 
 import { describe, expect, test } from "bun:test"
 import type { Point, Rect } from "../../../web/src/core/geom"
-import { closePicker, newStage, openBook, openPicker } from "../../../web/src/core/stage"
 import {
   ICON,
   leftBox,
@@ -12,8 +11,6 @@ import {
   type PickerLayout,
   pickerSlots,
 } from "../../../web/src/plugins/base/tool-picker/layout"
-import { drawingPage, testBook } from "../../lineup"
-import { CORE_CATALOG } from "../../support"
 
 const view = { w: 1200, h: 800 }
 const map = { w: 170, h: 150 }
@@ -30,13 +27,6 @@ const clear = (l: PickerLayout, at: Point, size = view) => {
   for (const b of icons(l)) expect(overlaps(m, b)).toBe(false)
   expect(overlaps(m, { x: at.x - 1, y: at.y - 1, w: 2, h: 2 })).toBe(false)
 }
-
-test("開くと出す所だけを持ち、閉じれば消える", () => {
-  const paged = testBook("b1", "見本", [drawingPage("p1", { title: "1" })])
-  const picked = openPicker(openBook(CORE_CATALOG, newStage("s1"), paged), { x: 10, y: 20 })
-  expect(picked.picker).toEqual({ at: { x: 10, y: 20 } })
-  expect(closePicker(picked).picker).toBeNull()
-})
 
 describe("ミニマップの置き場所", () => {
   test("横並びはポインタの上に並べ、ミニマップはその上の真ん中", () => {

@@ -1,6 +1,6 @@
 // 世界（World）から対象を選んでアクションを行い、変わった物だけの形にする。行う前の問い（permittedIn）も同じ対象の選び方で
 
-import { type Annotation, type Annotations, type PageAnnotations, prune } from "./annotation"
+import { type Annotation, type Annotations, type PageAnnotations, prune, type RecordAnnotations } from "./annotation"
 import { pagesOf } from "./book"
 import type { CoreCatalog } from "./core-catalog"
 import {
@@ -48,6 +48,7 @@ import { brokenIn } from "./perform-library"
 import { NOT_IN_BOOK, type PermitContext, type Permitted, permitted } from "./perform-permit"
 import { FOLDERS, type WithFolders } from "./permission-input"
 import type { ItemPage } from "./placed"
+import { type RecordAnnotationsChange, type RecordAnnotationsOf, recordAnchorsGone } from "./record-annotation"
 import { otherChanges } from "./record-changes"
 import { type RecordSource, readerOf, readFrom, SOURCE, sourceIn, sourceOf, type WithSource } from "./record-source"
 import { type Counters, NO_RECORD, REMOVED, type RecordChange, type Records } from "./records"
@@ -67,6 +68,10 @@ export interface World extends Library {
   // 全部のページのアノテーションの読み口（読めない物のフォルダの中のページも。無ければ annotations。ホストのエンジンは、要るページだけを annotations に持ち、
   // ほかは常駐から引く読み口を渡す）。ワークルームが消えた書き込みでだけ引く
   allAnnotations?: () => Annotations
+  // レコードのアノテーションの読み口（無ければ、どのレコードにも無い）
+  recordAnnotations?: RecordAnnotationsOf
+  // アノテーションの有るレコードの全部の読み口（無ければ、どのレコードにも無い）。ワークルームが消えた書き込みでだけ引く
+  allRecordAnnotations?: () => readonly RecordAnnotationsChange[]
 }
 
 // performIn の結果。変わったものだけを持つ（changes は変わった・足した・無くなったページとフォルダ。ブック・ページ・書庫が対象のアクションで、何も変わらなければ無い。
@@ -78,6 +83,7 @@ export type PerformedIn =
       changes?: TableChanges
       settings?: Settings
       annotations?: Annotations
+      recordAnnotations?: readonly RecordAnnotationsChange[] // アノテーションが変わったレコードの、新しい並び（レコードが変わって結び付く物が無くなったときも）
       records?: readonly RecordChange[] // レコードか書庫が対象のアクションで変わったレコード（レコードが対象なら宛先の 1 件が先で、ほかは run が返した順。1 つのトランザクションで当てる）
       counters?: Counters // レコードか書庫が対象のアクションが進めた番号（種類の id → 区切り → 次の番号。進めた区切りだけ）
       aiEditTickets?: readonly AIEditTicketChange[] // レコードが対象のアクションが返した、AI 編集チケットの変え方の並び（レコードと同じ 1 回の書き込みで当てる）
@@ -132,6 +138,7 @@ function unheldFor(
 ): readonly string[] {
   if (target === "library") return Object.values(world.pages).flatMap(p => (isHeld(p) ? [] : [p.id]))
   if (target === "book") return unheldIn(world, (on && "book" in on ? on.book : undefined) ?? "")
+  if (target === "annotations" && on && "record" in on) return []
   if (target === "page" || target === "annotations") {
     const page = (on && "page" in on ? on.page : undefined) ?? ""
     return unheldIn(world, bookIdOf(world.folders, page) ?? page)
@@ -177,18 +184,44 @@ export function performIn(
 ): PerformedIn {
   const done = performed(world, id, args, on, given)
   if (!done.ok) return done
-  const bound = withBoundGone(given.catalog, world, done)
+  const bound = withRecordAnchorsGone(given.catalog, world, withBoundGone(given.catalog, world, done))
   return withWorkroomGone(given.catalog, world, withRecipientsThere(given.catalog, world, bound))
 }
 
-// 行った結果 done のうち、無いワークルームを送り先にして足す・変えるアノテーション（種類の定義の recipient）があれば断る
-function withRecipientsThere(catalog: CoreCatalog, world: World, done: PerformedIn): PerformedIn {
-  if (!done.ok || !done.annotations) return done
-  const source = world.source ?? sourceOf(world.records)
-  return strayRecipients(catalog, source, world.annotations, done.annotations).length > 0
-    ? { ok: false, reason: "refused", detail: "the workroom it is sent to is not there" }
-    : done
+// 行った結果 done に、変わった・消えたレコードで結び付く物が無くなったアノテーションを外す変わりを足した物（同じ書き込みで外し、認可ステップにも編集ロックにも止められない）
+function withRecordAnchorsGone(catalog: CoreCatalog, world: World, done: PerformedIn): PerformedIn {
+  if (!done.ok || !done.records || !world.recordAnnotations) return done
+  const changed = new Map((done.recordAnnotations ?? []).map(c => [`${c.subject}\n${c.id}`, c.annotations]))
+  const of: RecordAnnotationsOf = (subject, id) =>
+    changed.get(`${subject}\n${id}`) ?? world.recordAnnotations?.(subject, id) ?? []
+  const gone = recordAnchorsGone(catalog, of, done.records)
+  if (gone.length === 0) return done
+  const keys = new Set(gone.map(c => `${c.subject}\n${c.id}`))
+  const kept = (done.recordAnnotations ?? []).filter(c => !keys.has(`${c.subject}\n${c.id}`))
+  return { ...done, recordAnnotations: [...kept, ...gone] }
 }
+
+// 行った結果 done のうち、無いワークルームを送り先にして足す・変えるアノテーション（種類の定義の recipient。ページの物もレコードの物も）があれば断る
+function withRecipientsThere(catalog: CoreCatalog, world: World, done: PerformedIn): PerformedIn {
+  if (!done.ok || (!done.annotations && !done.recordAnnotations)) return done
+  const source = world.source ?? sourceOf(world.records)
+  // レコードの物は、レコードの種類と id を 1 つの鍵にして、ページの物と同じに比べる
+  const changed = recordKeyed(done.recordAnnotations ?? [])
+  const before = Object.fromEntries(
+    (done.recordAnnotations ?? []).map(c => [recordKey(c), world.recordAnnotations?.(c.subject, c.id) ?? []]),
+  )
+  const stray =
+    strayRecipients(catalog, source, world.annotations, done.annotations ?? {}).length > 0 ||
+    strayRecipients(catalog, source, before, changed).length > 0
+  return stray ? { ok: false, reason: "refused", detail: "the workroom it is sent to is not there" } : done
+}
+
+// レコードの種類と id の鍵
+const recordKey = (c: { subject: string; id: string }) => `${c.subject}\n${c.id}`
+
+// レコードの並びの変わりを、鍵 → 並びにした物
+const recordKeyed = (list: readonly RecordAnnotationsChange[]): Annotations =>
+  Object.fromEntries(list.map(c => [recordKey(c), c.annotations]))
 
 // 行った結果 done に、消えたワークルームを送り先に持つアノテーション（種類の定義の recipient）を、どのページからも消す変わりを足した物。
 // 同じ書き込みで消し、認可ステップにも編集ロックにも止められない。done が同じ書き込みで変えたページのアノテーションは、その後の並びから消す
@@ -198,7 +231,25 @@ function withWorkroomGone(catalog: CoreCatalog, world: World, done: PerformedIn)
   if (gone.size === 0) return done
   const all = { ...(world.allAnnotations?.() ?? world.annotations), ...world.annotations, ...done.annotations }
   const removed = workroomRemovals(catalog, all, room => gone.has(room))
-  return Object.keys(removed).length === 0 ? done : { ...done, annotations: { ...done.annotations, ...removed } }
+  // レコードの物も（done が同じ書き込みで変えたレコードの物は、その後の並びから）
+  const allRecords = [...(world.allRecordAnnotations?.() ?? []), ...(done.recordAnnotations ?? [])]
+  const keyed = new Map(allRecords.map(c => [recordKey(c), c]))
+  const removedOnRecords = Object.entries(
+    workroomRemovals(catalog, recordKeyed([...keyed.values()]), room => gone.has(room)),
+  ).flatMap(([key, annotations]) => {
+    const c = keyed.get(key)
+    return c ? [{ subject: c.subject, id: c.id, annotations }] : []
+  })
+  if (Object.keys(removed).length === 0 && removedOnRecords.length === 0) return done
+  const recordAnnotations = [
+    ...(done.recordAnnotations ?? []).filter(c => !removedOnRecords.some(r => recordKey(r) === recordKey(c))),
+    ...removedOnRecords,
+  ]
+  return {
+    ...done,
+    ...(Object.keys(removed).length > 0 ? { annotations: { ...done.annotations, ...removed } } : {}),
+    ...(recordAnnotations.length > 0 ? { recordAnnotations } : {}),
+  }
 }
 
 // 行った結果 done に、完全に消えたページ・フォルダ（バインダ・ブックも）に結び付くレコード（対象の定義の boundEntry）を消す変わりを足した物。
@@ -221,6 +272,30 @@ function withBoundGone(catalog: CoreCatalog, world: World, done: Extract<Perform
   return { ...done, records: [...records, ...removed.values()] }
 }
 
+// アノテーションが対象のアクション id を、on の種類 subject の record のレコードのアノテーションに行う（種類が受けなければ断る）
+function performOnRecord(
+  world: World,
+  on: { record: string; subject?: string },
+  id: string,
+  args: unknown,
+  ctx: ActionContext,
+): PerformedIn {
+  const { record: recordId, subject } = on
+  if (subject === undefined)
+    return { ok: false, reason: "refused", detail: "on.subject (the kind of the record) goes with on.record" }
+  if (!ctx.catalog.subjects.get(subject)?.annotations)
+    return { ok: false, reason: "refused", detail: `the records of ${subject} take no annotations` }
+  const record = (world.source ?? sourceOf(world.records)).byId(subject, recordId)
+  if (record === undefined) return noRecord(ctx.catalog, subject, recordId)
+  const annotations = world.recordAnnotations?.(subject, recordId) ?? []
+  const done = performById({ holder: { subject, id: recordId, record }, annotations }, id, args, ctx)
+  if (!done.ok) return done
+  const next = (done.next as RecordAnnotations).annotations
+  return next === annotations
+    ? { ok: true, result: done.result }
+    : { ok: true, result: done.result, recordAnnotations: [{ subject, id: recordId, annotations: next }] }
+}
+
 // performIn の本体（結び付くレコードを足す前）
 function performed(
   world: World,
@@ -233,6 +308,10 @@ function performed(
   const naming = namingOf(given.catalog, world.settings)
   const ctx: ActionContext = { ...given, naming, ...inputsOf(world) }
   const target: ActionTarget | undefined = ctx.catalog.actions.get(id)?.target
+  // on の subject は、アノテーションが対象のアクションを、レコードのアノテーションに行うときだけ
+  if (on && "subject" in on && on.subject !== undefined && target !== "annotations")
+    return { ok: false, reason: "refused", detail: "on.subject is only for an annotation action on a record" }
+  if (target === "annotations" && on && "record" in on) return performOnRecord(world, on, id, args, ctx)
   const unheld = unheldFor(ctx.catalog, world, target, id, args, on)
   if (unheld.length > 0) return { ok: false, reason: "needs-rows", books: unheld }
   if (target !== undefined && isRecordTarget(ctx.catalog, target))
@@ -671,6 +750,21 @@ export function permittedIn(
   if (target === "book") {
     const at = targetLineupIn(ctx.catalog, world, id, on, bookMetaOf)
     return at ? permitted(at, id, args, ctx) : { ok: false, reason: "no-book" }
+  }
+  // レコードのアノテーションは、行うときと同じく、そのレコードのアノテーションに行う物として問う
+  if (target === "annotations" && on && "record" in on) {
+    const subject = "subject" in on ? on.subject : undefined
+    if (subject === undefined || !ctx.catalog.subjects.get(subject)?.annotations)
+      return { ok: false, reason: "refused", detail: "on.subject (the kind of the record) goes with on.record" }
+    const source = world.source ?? sourceOf(world.records)
+    const record = source.byId(subject, on.record)
+    if (record === undefined) return noRecord(ctx.catalog, subject, on.record)
+    const annotations = world.recordAnnotations?.(subject, on.record) ?? []
+    return permitted({ holder: { subject, id: on.record, record }, annotations }, id, args, {
+      ...ctx,
+      [SOURCE]: source,
+      records: {},
+    })
   }
   if (target === "page" || target === "annotations") {
     const at = targetPageIn(world, on, bookMetaOf)

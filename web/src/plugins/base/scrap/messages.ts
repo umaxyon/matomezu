@@ -27,6 +27,10 @@ export const SCRAP_MESSAGES = defineMessages({
   },
   "Back to the screen": { en: "Back to the screen", ja: "スクリーンに戻る" },
   "Drag it onto the page": { en: "Drag it onto the page", ja: "ページへドラッグして置きます" },
+  "Shown at {percent}% of its size on the page": {
+    en: "Shown at {percent}% of its size on the page",
+    ja: "ページに置く大きさの {percent}% で見せています",
+  },
   Close: { en: "Close", ja: "閉じる" },
   "Does not fit on the paper at this size": { en: "Too large for the paper", ja: "紙に収まりません" },
 })

@@ -51,6 +51,16 @@ export const scrapToPlace = (scrap: Scrap, paper: Size): Scrap => ({
   ),
 })
 
+// 見る範囲 area で幅 w になる倍率（スクラップの倍率の取れる範囲に寄せる。見る範囲 × 倍率を切り上げた幅が w を超えないよう、小数 6 桁で切り捨てる。
+// 下限は見る範囲で決まる。紙 paper を渡せば、紙に収まる倍率より上げない（下限は割らない））
+export const scrapScaleForWidth = (area: Pick<Rect, "w" | "h">, w: number, paper?: Size): number => {
+  const max = paper ? Math.min(SCRAP_SCALE_MAX, paper.w / area.w, paper.h / area.h) : SCRAP_SCALE_MAX
+  return Math.min(
+    Math.max(Math.floor((Math.floor(w) * 1e6) / area.w) / 1e6, Math.ceil(scrapScaleMin(area) * 1e6) / 1e6),
+    Math.max(Math.floor(max * 1e6) / 1e6, Math.ceil(scrapScaleMin(area) * 1e6) / 1e6),
+  )
+}
+
 // スクラップを置いたときの大きさ（見る範囲 × 倍率。小数は切り上げる）
 export const scrapSize = (scrap: Pick<Scrap, "area" | "scale">): Size => ({
   w: Math.ceil(scrap.area.w * scrap.scale),

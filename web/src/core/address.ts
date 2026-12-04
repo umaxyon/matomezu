@@ -267,7 +267,7 @@ export function placeAt(catalog: CoreCatalog, library: Library, win: WindowState
     const share = Math.min(1 - MIN_SHARE, Math.max(MIN_SHARE, place.stages?.share ?? 0.5))
     const ws: Workspace = base
       ? { ...base, stages, current: current.id, arrangement: { ...base.arrangement, share } }
-      : { stages, current: current.id, arrangement: { direction: "row", share }, tools: {} }
+      : { stages, current: current.id, arrangement: { direction: "row", share } }
     screens.push({ id: place.id, def: place.def, props: props.data, stages: ws })
   }
   // 場所に無くても残すスクリーン: 最初から開いているスクリーンの定義の物が場所に 1 枚も無ければ今の物を、ステージを並べるスクリーンが場所に 1 枚も無ければ今の 1 枚を（開いていたブックを後ろに残す）

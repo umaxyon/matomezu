@@ -97,6 +97,7 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	}
 	in.Watched = h.watched()
 	in.WatchedRecords = h.watchedRecords()
+	in.WatchedRecordNotes = h.watchedRecordNotes()
 	out, err := h.engine.PerformWith(in, recordSource{h})
 	// フォローステップがバックヤードの中に行う事の先のブックか、ブックが新しく置いた参照エントリの指す先を渡していなければ、その行を足して行い直す
 	// （どちらもアクションのあとに決まるので、先には渡せない。1 回ごとに足りない物が減るので、ブックの数で止まる）。足せる行が無ければ断る
@@ -183,8 +184,6 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	leaving, leavingRooms := h.leavingParticipants(out.Records)
 	h.applyWrites(plan, out, p, by, act)
 	h.noteDepartures(leaving, leavingRooms, p) // 消えた参加者を、その会話に伝えるまで覚える（departure.go。知らせの行列の stale より先）
-	h.dropGonePendingHeld()                    // 送り先の参加者が退室した承認待ちは、知らせずに消す（pending_message.go）
-	h.dropGoneRepliesHeld()                    // 受けた参加者が退室した、返事を待つ 1 通も消す（receiver.go）
 	var toHosts []delivery
 	for _, e := range envelopes {
 		if e.toHost != "" {
@@ -198,6 +197,10 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 		h.deliverHost(e)
 	}
 	h.wakeOnParticipants(requested, cancelled)
+	// 外れた参加者の行列は、引き継いだ参加者へ移すか捨てる（leavers.go。参加の知らせの後ろに並べる）。移さなかった承認待ちと返事を待つ 1 通は、知らせずに消す
+	h.settleLeaversHeld(leaving)
+	h.dropGonePendingHeld() // pending_message.go
+	h.dropGoneRepliesHeld() // receiver.go
 	if by == "window" {
 		h.wakeOnAwaited(out.Awaited)
 	}
@@ -247,6 +250,8 @@ func (h *Hub) performInputs(in *engine.Input) error {
 			yards = true
 		case step.On == nil:
 			all = true
+		case step.On.Subject != "":
+			// レコードのアノテーション: ブックは要らない（レコードとアノテーションは、エンジンが読み口から引く）
 		default:
 			// 宛先がページなら、そのページを持っているブック。ブックに入っていないページなら、そのページか、それを持つバインダ（entryNotInBook）。
 			// 置き場所にあるが、ゴミ箱の中に在るページ（ゴミ箱の中のブックのページも）は、何も足さない。

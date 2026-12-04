@@ -14,11 +14,12 @@
 - 作業中は、直したものに関係するテストだけを流す（`bun test test/<置き場>/xxx.test.ts`・`go test ./internal/xxx -run Xxx`・`bunx playwright test e2e/xxx.spec.ts`）
 - 全部を流すのは、取り込みのキュー（差分で外す物は「コミット」）と、ユーザーに画面の確認を頼む前と、main に直接積むときのコミットの前だけ
   - 単体: `bun test`
-  - Go: `go test ./...`（リポジトリの根から動かす）
+  - Go: `bun run test:go`（`go test ./...`）
   - 型: `bun run typecheck`
   - lint: `bun run lint`（取り込みのキューだけ。ほかでは「コミット」のフックに任せる）
   - e2e: `bun run e2e`
 - 速さは `bun run e2e:perf` で測る。全部のテストには入れない
+- Go と e2e の全部（`bun run test:go`・`bun run e2e`・`bun run e2e:perf`）は、取り込みのキューの外では、これらのコマンドで流す。キューが流れている間は終わるまで待ち、流している間はキューを待たせる。重なると、キューの e2e が遅れて揺れる。作業中に `-run` やファイルを選んで流す物（上の作業中の例）は、待たずに流す
 - Safari は、Playwright の WebKit で代わりに確かめる（`bun run e2e:webkit`）。Mac で、ユーザーが指示したときだけ流し、全部のテストと取り込みのキューには入れない。落ちたテストは Mac で仕分け、WSL で確かめられないかもしれない直しは、main に入れる前に Mac でユーザーに伝える
 - Chromium にしか無い道具を使う e2e のテストと、スクリーンショットを比べる e2e のテストには、tag の `@chromium` を付ける。WebKit では流さない（テストが見張る）
 - ループバックの外に出る Go のテスト（本物の mDNS のマルチキャストなど）は、`MATOMEZU_TEST_LAN=1` のときだけ流す。全部のテストには入れない。関わる所を直したときは付けて流す
