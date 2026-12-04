@@ -426,7 +426,7 @@ test("説明のページ（detail）は、同じワーカーブックのペー�
   expect(detailOf(page())).toBe(made.page)
   expect(act(ai, ASK, { title: "無い", questions: [{ ...NAME, detail: "nowhere" }] })).toMatchObject({
     ok: false,
-    detail: expect.stringContaining("is not a page of your worker book"),
+    detail: expect.stringContaining("is not a page of that worker book"),
   })
   const update = (detail: unknown) =>
     act(ai, "@matomezu/base:page-update", { fields: { detail } }, { page: asked.pages[0] })
@@ -437,4 +437,33 @@ test("説明のページ（detail）は、同じワーカーブックのペー�
   expect(detailOf(page())).toBe(otherPage)
   expect(update(null).ok).toBe(true)
   expect(detailOf(page())).toBeUndefined()
+})
+
+test("owner を省けば今の作業のブックに、workroom ならワークルーム自身のブックに問う。説明のページはそのブックのページを指す", () => {
+  const { act, ai, room, records } = world()
+  act(USER, "@matomezu/taskboard:project-add", {})
+  const project = Object.values(records()["@matomezu/taskboard:project"] ?? {})[0] as {
+    id: string
+    lanes: { kind: string; id: string; working?: boolean }[]
+  }
+  const doing = project.lanes.find(l => l.kind === "lane" && l.working === true)?.id
+  act(USER, "@matomezu/taskboard:ticket-add", { project: project.id, name: "t", lane: doing, assignees: [room] })
+  const work = act(ai, ASK, { title: "作業の相談", questions: [NAME] })
+  const own = act(ai, ASK, { title: "管理の相談", questions: [NAME], owner: "workroom" })
+  expect(work.ok && own.ok).toBe(true)
+  const workBook = work.result?.book as string
+  const ownBook = own.result?.book as string
+  expect(workBook).not.toBe(ownBook)
+  // owner work は今の作業のブック
+  expect(act(ai, ASK, { title: "続き", questions: [NAME], owner: "work" }).result?.book).toBe(workBook)
+  // 説明のページは、選んだブックのページでなければ断る
+  const page = act(ai, "@matomezu/base:worker-page-add", {
+    type: "@matomezu/markdown:markdown",
+    title: "説明",
+    owner: "workroom",
+  })
+  expect(page.result?.book).toBe(ownBook)
+  const detail = page.result?.page as string
+  expect(act(ai, ASK, { title: "説明つき", questions: [{ ...NAME, detail }], owner: "workroom" }).ok).toBe(true)
+  expect(act(ai, ASK, { title: "説明つき", questions: [{ ...NAME, detail }] })).toMatchObject({ ok: false })
 })

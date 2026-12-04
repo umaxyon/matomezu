@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "./fixtures"
+import { cellAt, dataDialog, setColumns, typeCells } from "./helpers/data-grid"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { items } from "./helpers/paper"
 import { openFirstBook } from "./helpers/url"
@@ -16,7 +17,7 @@ async function addData(page: Page) {
   return page.locator(`[data-item="${await placed.getAttribute("data-item")}"]`)
 }
 
-test("データを置くと点線の枠に No Data と出る。編集のダイアログで列と行を足して確定すると表になり、表が全部見える大きさに広がる", async ({
+test("データを置くと点線の枠に No Data と出る。編集のダイアログで列を決めて打ち、確定すると表になり、表が全部見える大きさに広がる", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -24,34 +25,38 @@ test("データを置くと点線の枠に No Data と出る。編集のダイ�
   await expect(data).toHaveText("No Data")
   const before = (await data.boundingBox())!
   await data.dblclick()
-  const dialog = page.getByRole("dialog", { name: "データの編集" })
+  const dialog = dataDialog(page)
   // 列が無い間は行を足せない
   await expect(dialog.getByRole("button", { name: "＋ 行を足す" })).toHaveCount(0)
-  await dialog.getByRole("button", { name: "＋ 列を足す" }).click()
-  await dialog.getByRole("button", { name: "＋ 列を足す" }).click()
-  const names = dialog.getByLabel("列の名前")
-  await names.nth(0).fill("月")
-  await dialog.getByLabel("列の型").nth(0).selectOption("text")
-  await names.nth(1).fill("売上")
-  await dialog.getByRole("button", { name: "＋ 行を足す" }).click()
-  await dialog.getByRole("button", { name: "＋ 行を足す" }).click()
-  const cells = dialog.locator("tbody input")
-  await cells.nth(0).fill("1月")
-  await cells.nth(1).fill("12")
-  await cells.nth(2).fill("2月")
+  await setColumns(page, dialog, [
+    ["月", "text"],
+    ["売上", "number"],
+  ])
+  // 型は列の名前の上に出る
+  await expect(dialog.locator("thead th")).toHaveText(["", "文字月", "数売上"])
+  await typeCells(page, dialog, [
+    ["1月", "12"],
+    ["2月", "たくさん"],
+  ])
   // 数の列に数でない文字を書くと、そのセルが赤くなり確定を押せない
-  await cells.nth(3).fill("たくさん")
-  await expect(cells.nth(3)).toHaveAttribute("aria-invalid", "true")
+  await expect(cellAt(dialog, 1, 1)).toHaveAttribute("aria-invalid", "true")
   await expect(dialog.getByRole("button", { name: "確定" })).toBeDisabled()
   // 数として読めないセルがあるので、月の列は数にできない
-  await dialog.getByLabel("列の型").nth(0).selectOption("number")
-  await expect(dialog.getByRole("alert")).toHaveText("数でないセルがあります")
-  await expect(dialog.getByLabel("列の型").nth(0)).toHaveValue("text")
-  await cells.nth(3).fill("30")
+  await dialog.getByRole("button", { name: "列の設定…" }).click()
+  const modal = page.getByRole("dialog", { name: "列の設定" })
+  await modal.getByLabel("列の型").nth(0).selectOption("number")
+  await modal.getByRole("button", { name: "確定" }).click()
+  await expect(modal.getByRole("alert")).toHaveText("数でないセルがあります")
+  await modal.getByRole("button", { name: "キャンセル" }).click()
+  // 選んだセルで打つと上書きで入る。桁区切りのカンマは数と読む
+  await cellAt(dialog, 1, 1).click()
+  await page.keyboard.type("1,030")
+  await page.keyboard.press("ArrowUp")
+  await expect(cellAt(dialog, 1, 1)).toHaveAttribute("aria-invalid", "false")
   await dialog.getByRole("button", { name: "確定" }).click()
   await expect(dialog).toBeHidden()
   await expect(data.locator("th")).toHaveText(["月", "売上"])
-  await expect(data.locator("td")).toHaveText(["1月", "12", "2月", "30"])
+  await expect(data.locator("td")).toHaveText(["1月", "12", "2月", "1030"])
   const after = (await data.boundingBox())!
   expect(after.height).toBeGreaterThan(0)
   expect(after.width).not.toBe(before.width)
@@ -60,32 +65,143 @@ test("データを置くと点線の枠に No Data と出る。編集のダイ�
   expect(await frame.evaluate(e => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight)).toBe(true)
   // もう一度開くと今の表が出て、列を全部消して確定すると No Data に戻る
   await data.dblclick()
-  await expect(dialog.getByLabel("列の名前").nth(1)).toHaveValue("売上")
-  await dialog.getByRole("button", { name: "列を消す" }).nth(1).click()
-  await dialog.getByRole("button", { name: "列を消す" }).nth(0).click()
+  await expect(cellAt(dialog, 1, 1)).toHaveText("1030")
+  await setColumns(page, dialog, [])
   await expect(dialog.locator("tbody tr")).toHaveCount(0)
   await dialog.getByRole("button", { name: "確定" }).click()
   await expect(data).toHaveText("No Data")
 })
 
+test("格子は表計算のように打てる: 矢印・Enter・Tab で動き、F2 で入って Escape で戻し、Delete で消し、タブ区切りの文字を貼れる。行番号の右クリックで行を足し消しでき、書き換えたあとの Escape は閉じる前に確かめる", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const data = await addData(page)
+  await data.dblclick()
+  const dialog = dataDialog(page)
+  await setColumns(page, dialog, [
+    ["名前", "text"],
+    ["数", "number"],
+    ["点", "number"],
+  ])
+  // 足した行の数のセルは、空を 0 にする列では 0 で始まる
+  await expect(dialog.locator("tbody td")).toHaveText(["", "0", "0"])
+  // 貼り付け: 選んだセルから右下へ、下にはみ出す行は足す（読み方の細かな場合は draft-grid.test.ts）
+  await cellAt(dialog, 0, 1).click()
+  const input = dialog.getByLabel("データのセル")
+  await input.evaluate(el => {
+    const clip = new DataTransfer()
+    clip.setData("text/plain", "1\t2\n3\t4")
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: clip, bubbles: true, cancelable: true }))
+  })
+  await expect(dialog.locator("tbody tr")).toHaveCount(2)
+  await expect(dialog.locator("tbody td")).toHaveText(["", "1", "2", "", "3", "4"])
+  // 矢印で動き、選んだセルで打つと上書き。Enter で決めて下へ、最後の行では行を足す
+  await page.keyboard.press("ArrowLeft")
+  await page.keyboard.type("a")
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("b")
+  await page.keyboard.press("Enter")
+  await expect(dialog.locator("tbody tr")).toHaveCount(3)
+  await expect(cellAt(dialog, 0, 0)).toHaveText("a")
+  await expect(cellAt(dialog, 1, 0)).toHaveText("b")
+  // F2 で入ると今の文字の末尾に書け、矢印は文字の中を動く。Escape で入る前に戻す（ダイアログは閉じない）
+  await page.keyboard.press("ArrowUp")
+  await page.keyboard.press("F2")
+  await page.keyboard.press("ArrowLeft")
+  await page.keyboard.type("z")
+  await expect(input).toHaveValue("zb")
+  await page.keyboard.press("Escape")
+  await expect(cellAt(dialog, 1, 0)).toHaveText("b")
+  await expect(dialog).toBeVisible()
+  // Delete で中を消す。空を 0 にしない列にすると、空のセルは赤くなる
+  await page.keyboard.press("Tab")
+  await page.keyboard.press("Delete")
+  await expect(cellAt(dialog, 1, 1)).toHaveText("")
+  await expect(cellAt(dialog, 1, 1)).toHaveAttribute("aria-invalid", "false")
+  await dialog.getByRole("button", { name: "列の設定…" }).click()
+  const modal = page.getByRole("dialog", { name: "列の設定" })
+  await modal.getByRole("checkbox", { name: "空を 0 にする" }).first().uncheck()
+  await modal.getByRole("button", { name: "確定" }).click()
+  await expect(cellAt(dialog, 1, 1)).toHaveAttribute("aria-invalid", "true")
+  await expect(dialog.getByRole("button", { name: "確定" })).toBeDisabled()
+  // 行番号の右クリックのメニューで、上に行を足す・行を消す（ダイアログは閉じない）
+  await dialog.locator('th[data-row="0"]').click({ button: "right" })
+  await page.getByRole("menuitem", { name: "上に行を足す" }).click()
+  await expect(dialog.locator("tbody tr")).toHaveCount(4)
+  await expect(cellAt(dialog, 1, 0)).toHaveText("a")
+  await dialog.locator('th[data-row="2"]').click({ button: "right" })
+  await page.getByRole("menuitem", { name: "行を消す" }).click()
+  await expect(dialog.locator("tbody tr")).toHaveCount(3)
+  await expect(dialog.locator("tbody td")).toHaveText(["", "", "0", "a", "1", "2", "", "0", "0"])
+  // 書き換えたあとに、選んだセルで Escape を押すと、捨てて閉じるかを確かめる
+  await cellAt(dialog, 0, 0).click()
+  await page.keyboard.press("Escape")
+  await page.getByRole("button", { name: "続ける" }).click()
+  await expect(dialog).toBeVisible()
+  await cellAt(dialog, 0, 0).click()
+  await page.keyboard.press("Escape")
+  await page.getByRole("button", { name: "捨てる" }).click()
+  await expect(dialog).toBeHidden()
+  await expect(data).toHaveText("No Data")
+})
+
+test("列の設定で、つまみを上下にドラッグして列の順を入れ替えられ、列の名前のダブルクリックでも開く。空を 0 にしない列はブックに残る", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const data = await addData(page)
+  await data.dblclick()
+  const dialog = dataDialog(page)
+  await setColumns(page, dialog, [
+    ["月", "text"],
+    ["売上", "number"],
+    ["目標", "number"],
+  ])
+  await typeCells(page, dialog, [["1月", "12", "15"]])
+  await dialog.locator("thead th").nth(3).dblclick()
+  const modal = page.getByRole("dialog", { name: "列の設定" })
+  // 目標の行のつまみを、売上の行の上へ。掴んだ行の写しがポインタに付き、ダイアログの上に見える
+  const rows = modal.locator("li")
+  const at = (await rows.nth(2).locator("[aria-hidden]").first().boundingBox())!
+  const to = (await rows.nth(1).boundingBox())!
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(at.x + at.width / 2, to.y + to.height / 3, { steps: 8 })
+  await expect(page.locator("[data-drag-ghost]")).toHaveText("目標")
+  await expect(page.locator("[data-drag-ghost]")).toBeVisible()
+  await expect(rows.nth(1)).toHaveAttribute("data-drop", "before")
+  await page.mouse.up()
+  const names = modal.getByLabel("列の名前")
+  for (const [i, name] of ["月", "目標", "売上"].entries()) await expect(names.nth(i)).toHaveValue(name)
+  // 文字の列の印は出ない（並びは 目標・売上）
+  await modal.getByRole("checkbox", { name: "空を 0 にする" }).nth(0).uncheck()
+  await modal.getByRole("button", { name: "確定" }).click()
+  await expect(dialog.locator("tbody td")).toHaveText(["1月", "15", "12"])
+  await dialog.getByRole("button", { name: "確定" }).click()
+  await expect(data.locator("th")).toHaveText(["月", "目標", "売上"])
+  // 開き直すと、空を 0 にしない列のまま
+  await data.dblclick()
+  await dialog.getByRole("button", { name: "列の設定…" }).click()
+  const zero = modal.getByRole("checkbox", { name: "空を 0 にする" })
+  await expect(zero.nth(0)).not.toBeChecked()
+  await expect(zero.nth(1)).toBeChecked()
+})
+
 // 編集のダイアログで、月（文字）と売上・目標（数）の表を入れる
 async function fillMonths(page: Page, data: ReturnType<Page["locator"]>) {
   await data.dblclick()
-  const dialog = page.getByRole("dialog", { name: "データの編集" })
-  for (let i = 0; i < 3; i++) await dialog.getByRole("button", { name: "＋ 列を足す" }).click()
-  const names = dialog.getByLabel("列の名前")
-  await names.nth(0).fill("月")
-  await dialog.getByLabel("列の型").nth(0).selectOption("text")
-  await names.nth(1).fill("売上")
-  await names.nth(2).fill("目標")
-  const rows = [
+  const dialog = dataDialog(page)
+  await setColumns(page, dialog, [
+    ["月", "text"],
+    ["売上", "number"],
+    ["目標", "number"],
+  ])
+  await typeCells(page, dialog, [
     ["1月", "12", "15"],
     ["2月", "30", "20"],
     ["3月", "22", "25"],
-  ]
-  for (const _ of rows) await dialog.getByRole("button", { name: "＋ 行を足す" }).click()
-  const cells = dialog.locator("tbody input")
-  for (const [r, row] of rows.entries()) for (const [c, v] of row.entries()) await cells.nth(r * 3 + c).fill(v)
+  ])
   return dialog
 }
 
@@ -142,8 +258,11 @@ test("表の列を消したり文字の列にしたりすると、その列の�
   await expect(data.getByRole("img", { name: "折れ線グラフ" }).locator("[data-line]")).toHaveCount(1)
   // 値の列（売上）を消して、目標を文字の列にする
   await data.dblclick()
-  await dialog.getByRole("button", { name: "列を消す" }).nth(1).click()
-  await dialog.getByLabel("列の型").nth(1).selectOption("text")
+  await dialog.getByRole("button", { name: "列の設定…" }).click()
+  const modal = page.getByRole("dialog", { name: "列の設定" })
+  await modal.getByRole("button", { name: "列を消す" }).nth(1).click()
+  await modal.getByLabel("列の型").nth(1).selectOption("text")
+  await modal.getByRole("button", { name: "確定" }).click()
   // 値が無いので確定を押せない
   await expect(dialog.getByRole("button", { name: "確定" })).toBeDisabled()
   await dialog.getByLabel("見た目").selectOption("table")

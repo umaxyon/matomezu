@@ -1,12 +1,13 @@
-// つまみ（か、つまむ所）でドラッグして並べ替える（base の usePointerDrag）。
+// つまみ（か、つまむ所）でドラッグして並べ替える（usePointerDrag）。
 // 行の枠に dragRowProps と markClass、つまむ所（Grip など）に gripProps を付け、ghost をどこかに描く。つまんで動かすと、行の名前（label）の写しがポインタに付いてくる。
 // ほかの行の上で離すと onMove(ドラッグした行, 離した行) を呼ぶ。行の並びの外（OUTSIDE px より外）で離すと取り消す。並びがスクロールする枠の中なら、端へ寄せている間スクロールする。
-// ドラッグ中は、離したときに入るすき間（order は今の並び）の側の辺に、行が data-drop（before・after）を持ち、markClass の線が出る。axis は並びの向き（y は縦に並ぶ行、x は横に並ぶ列）
+// ドラッグ中は、離したときに入るすき間（order は今の並び）の側の辺に、行が data-drop（before・after。ほかは none）を持ち、markClass の線が出る。axis は並びの向き（y は縦に並ぶ行、x は横に並ぶ列）
 import { type ReactNode, useId } from "react"
-import { NO_VIEW_AREA } from "../../base"
-import { DragGhost, NOT_DRAGGING, type PointerDrag, usePointerDrag } from "../../base/ui"
+import { DragGhost } from "./DragGhost"
 import marks from "./DropMark.module.css"
+import { NO_VIEW_AREA } from "./edge-pan"
 import { overRow } from "./over-row"
+import { NOT_DRAGGING, type PointerDrag, usePointerDrag } from "./usePointerDrag"
 
 const OUTSIDE = 24 // 行の並びの外へ出たと見る px
 
@@ -58,9 +59,10 @@ export function useGripDrag(
   )
   const drag = pointer.drag === NOT_DRAGGING ? null : pointer.drag
   const over = drag && overOf(drag)
-  const dropAt = (id: string) =>
+  // 離したときに入るすき間の側（入らない行は none）
+  const dropAt = (id: string): "before" | "after" | "none" =>
     drag === null || over !== id || drag.key === id
-      ? undefined
+      ? "none"
       : order.indexOf(drag.key) < order.indexOf(id)
         ? "after"
         : "before"
@@ -71,11 +73,16 @@ export function useGripDrag(
     "data-dragging": id === drag?.key,
     "data-drop": dropAt(id),
   })
-  const ghost = drag ? (
-    <DragGhost x={drag.x} y={drag.y} grab={drag.grab.x}>
-      {label(drag.key)}
-    </DragGhost>
-  ) : null
+  // 写し（ドラッグしていなければ何も描かない）
+  const ghost = (
+    <>
+      {drag && (
+        <DragGhost x={drag.x} y={drag.y} grab={drag.grab.x}>
+          {label(drag.key)}
+        </DragGhost>
+      )}
+    </>
+  )
 
   return { dragRowProps, gripProps: pointer.handlers, ghost, markClass: (axis === "x" ? marks.x : marks.y) ?? "" }
 }

@@ -5,11 +5,9 @@
 // 名前の入力Formを離れたとき、空か、ほかのレーンと重なっていれば片付ける（settings-rows）
 import { useId, useState } from "react"
 import { useMessages } from "../../../plugin-api/ui"
-import { Confirm, Switch, useRowSlide } from "../../base/ui"
+import { Confirm, Grip, Switch, useGripDrag, useRowSlide } from "../../base/ui"
 import { kit } from "../kit"
 import { INHERIT_CARD_SIZE, LANE_NAME_MAX, NO_DONE_LANE } from "../project"
-import { Grip } from "../reorder/Grip"
-import { useGripDrag } from "../reorder/useGripDrag"
 import { LaneCardSizeChoices } from "./CardSizeChoices"
 import settings from "./ProjectSettingsDialog.module.css"
 import { NameField, PromptSplit, rowProps } from "./PromptSplit"

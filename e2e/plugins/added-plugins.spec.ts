@@ -139,7 +139,7 @@ test("見た目の台帳アセンブルで食い違う追加プラグインが�
   const dir = mkdtempSync(join(tmpdir(), "matomezu-e2e-"))
   temps.push(dir)
   cpSync(resolve("test/added-plugins/ex3"), dir, { recursive: true })
-  const ui = join(dir, "ui.tsx")
+  const ui = join(dir, "ui.ts")
   writeFileSync(ui, readFileSync(ui, "utf8").replace(`items: { [STAR.id]: { view: StarView, icon: STAR_ICON } },`, ""))
   const errors: string[] = []
   page.on("console", m => {
@@ -174,7 +174,7 @@ test("起動エラーの画面で止めた窓が 2 枚あり、片方で無効�
   const dir = mkdtempSync(join(tmpdir(), "matomezu-e2e-"))
   temps.push(dir)
   cpSync(resolve("test/added-plugins/ex3"), dir, { recursive: true })
-  const ui = join(dir, "ui.tsx")
+  const ui = join(dir, "ui.ts")
   writeFileSync(ui, readFileSync(ui, "utf8").replace(`items: { [STAR.id]: { view: StarView, icon: STAR_ICON } },`, ""))
   await openFirstBook(page)
   await link(page, dir)
@@ -196,7 +196,7 @@ test("起動エラーの画面で無効にしたプラグインのページを�
   const dir = mkdtempSync(join(tmpdir(), "matomezu-e2e-"))
   temps.push(dir)
   cpSync(resolve("test/added-plugins/ex3"), dir, { recursive: true })
-  const ui = join(dir, "ui.tsx")
+  const ui = join(dir, "ui.ts")
   writeFileSync(ui, readFileSync(ui, "utf8").replace(`items: { [STAR.id]: { view: StarView, icon: STAR_ICON } },`, ""))
   await openFirstBook(page)
   expect(await link(page, dir)).toEqual(["ex3"])

@@ -8,15 +8,7 @@ import { paperSize } from "../../../../web/src/plugins/base"
 import { shapesText } from "../../../../web/src/plugins/base/text/shape-text"
 import { toolboxOf } from "../../../../web/src/plugins/base/toolbox/toolbox"
 import { DATA, DATA_MIN, DATA_SIZE } from "../../../../web/src/plugins/items/data/data"
-import {
-  addColumn,
-  addRow,
-  draftArgs,
-  removeColumn,
-  retypeColumn,
-  setCell,
-  toDraft,
-} from "../../../../web/src/plugins/items/data/draft"
+import { addRow, type Draft, draftArgs, setCell } from "../../../../web/src/plugins/items/data/draft"
 import { ROW_HEIGHT, TABLE_LOOK, tableSize } from "../../../../web/src/plugins/items/data/size"
 import type { Table } from "../../../../web/src/plugins/items/data/table"
 import { CORE_CATALOG, sizedStore, CORE_CATALOG as TEXT_CATALOG } from "../../../support"
@@ -58,6 +50,16 @@ test("置いたデータは表を持たず、見た目は表で、置いたと�
   const data = at(store, "n1")
   expect(data).toMatchObject({ item: DATA.id, w: DATA_SIZE.w, h: DATA_SIZE.h, props: { view: "table" } })
   expect(data.table).toBeUndefined()
+})
+
+test("data-set: 空を許さない（required）は数の列で残り、文字の列や true でない値は断る", () => {
+  const store = ready()
+  place(store)
+  const required = { name: "売上", type: "number", required: true }
+  expect(set(store, { ...MONTHS, columns: [MONTHS.columns[0], required] }).ok).toBe(true)
+  expect((at(store, "n1").table as { columns: unknown[] }).columns[1]).toMatchObject(required)
+  expect(set(store, { ...MONTHS, columns: [{ ...MONTHS.columns[0], required: true }, required] }).ok).toBe(false)
+  expect(set(store, { ...MONTHS, columns: [MONTHS.columns[0], { ...required, required: false }] }).ok).toBe(false)
 })
 
 test("data-set は表を丸ごと入れ替え、列と行に id を振って返す。id を書いた列と行は、その id を保つ", () => {
@@ -245,12 +247,15 @@ test("編集のダイアログの確定（表と見た目と軸の data-set 1 �
   expect(at(store, "n1")).toEqual(before)
 })
 
-test("下書き: 足した数の列のセルは 0、数でない文字のセルがあれば確定できず、文字の列を数の列にできるのはどのセルも数のときだけ", () => {
-  let d = toDraft(undefined)
-  d = addColumn(d, "月")
-  d = retypeColumn(d, 0, "text")!
+test("下書き: 足した行の数の列のセルは 0、数でない文字のセルがあれば確定できない", () => {
+  let d: Draft = {
+    columns: [
+      { name: "月", type: "text" },
+      { name: "売上", type: "number" },
+    ],
+    rows: [],
+  }
   d = addRow(d)
-  d = addColumn(d, "売上")
   expect(d.rows[0]!.cells).toEqual(["", "0"])
   expect(draftArgs(d)).toEqual({
     columns: [
@@ -263,9 +268,6 @@ test("下書き: 足した数の列のセルは 0、数でない文字のセル�
   expect(draftArgs(d)).toBeNull()
   d = setCell(d, 0, 1, " 12.5 ")
   expect(draftArgs(d)!.rows[0]!.cells).toEqual(["", 12.5])
-  expect(retypeColumn(d, 0, "number")).toBeNull() // 空の文字は数でない
-  expect(retypeColumn(setCell(d, 0, 0, "3"), 0, "number")).not.toBeNull()
-  expect(removeColumn(removeColumn(d, 1), 0)).toEqual({ columns: [], rows: [] })
 })
 
 test("データの文字は、キャプションと本文と、列の名前の行と行ごとのセルをタブで区切った表", () => {

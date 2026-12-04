@@ -262,8 +262,9 @@ export function StoryMap({
                     viewBox="0 0 10 10"
                     refX="9"
                     refY="5"
-                    markerWidth="8"
-                    markerHeight="8"
+                    markerUnits="userSpaceOnUse"
+                    markerWidth="7"
+                    markerHeight="7"
                     orient="auto-start-reverse"
                   >
                     <path d="M0 0L10 5L0 10z" className={styles.head} />

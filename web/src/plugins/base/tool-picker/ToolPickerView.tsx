@@ -32,6 +32,7 @@ import { useUserSetting } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { MINIMAP_SIZE } from "../minimap/geometry"
 import { MinimapView } from "../minimap/MinimapView"
+import { BIRD_TOOL } from "../note"
 import { stageElement } from "../utils/stage-element"
 import { ZoomBar } from "../zoom/ZoomBar"
 import { TOOL_SET } from "."
@@ -305,6 +306,7 @@ function Picker({ last }: { last: { current: Point | null } }) {
                 faces.current[i] = el
               }}
               className={styles.face}
+              data-bird={tool === BIRD_TOOL.id || undefined}
             >
               {toolIcons.get(tool)}
             </span>

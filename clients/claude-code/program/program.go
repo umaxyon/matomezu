@@ -22,6 +22,10 @@ const (
 	Gap       = time.Second
 )
 
+// JoinedMax は、参加を伝える文の字数の上限（常駐に名乗り、常駐が収める）。Claude Code のフックの additionalContext は 1 つの値に 10,000 字までで、
+// 超えると先頭の 2,000 字しか AI に届かない。フックが同じ値に足す文（待つアノテーションなど）の分を空けて、9,000 字にする。MCP の呼び出しの返事に添える知らせも同じ値で収める
+const JoinedMax = 9000
+
 // Claude Desktop の Code タブは CLI を非対話で立て、プラグインの monitor を起動しない。そこではプラグインの mod（hooks/register.ts）が
 // matomezu claude-code watch --via mod を立て、出た 1 行ごとに $.prompt.submit でターンを始める。EntrypointEnv は Claude Code の起動のされ方の環境変数
 const (

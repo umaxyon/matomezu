@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
@@ -97,11 +98,39 @@ func TestTheAIReadsItsWorkdesk(t *testing.T) {
 			continue
 		}
 		hub.mu.Lock()
-		text := hub.joinedTextHeld(r, nil)
+		text := hub.joinedTextHeld(r, nil, 0)
 		hub.mu.Unlock()
-		// ワークルーム自身のワーカーブックには、足したページのほかにノートのページ 2 枚（workroom-note の workroomPages）が在る
-		if !strings.Contains(text, "Your worker book (the book of your current work) is "+added.Result.Book+", with 3 pages: read it with read_book.") {
-			t.Fatalf("joined text = %q", text)
+		// 作業が無い間のワーカーブックはワークルーム自身のブックで、その中身（ノートのページ 2 枚と、足したページの名前と id）が続く
+		for _, want := range []string{
+			"Your worker book (the book of your current work) is your workroom's own book " + added.Result.Book + ".",
+			"Your workroom's own book is " + added.Result.Book + " (always on your workdesk",
+			"(kind workroom, page ", "(kind operations, page ",
+			`Its other pages: "memo" (` + added.Result.Page + `).`,
+		} {
+			if !strings.Contains(text, want) {
+				t.Fatalf("joined text = %q, want %q", text, want)
+			}
+		}
+	}
+
+	// 参加の文の全体は、AI のプログラムが名乗った上限に収める: 字数が足りなければ、ノートは中身を落として id と字数と read_page だけにする
+	long := strings.Repeat("あ", 2000)
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/workroom-note:note-line-add","args":{"kind":"workroom","text":"`+long+`"}}`, as); !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("note-line-add = %s", got)
+	}
+	for _, r := range records {
+		if r.ID != a {
+			continue
+		}
+		hub.mu.Lock()
+		full := hub.joinedTextHeld(r, nil, 0)
+		short := hub.joinedTextHeld(r, nil, 2500)
+		hub.mu.Unlock()
+		if !strings.Contains(full, long) {
+			t.Fatalf("joined text without a limit = %q", full)
+		}
+		if strings.Contains(short, long) || !strings.Contains(short, "has 2000 characters: read it with read_page.") || utf8.RuneCountInString(carriedText+"\n"+short) > 2500 {
+			t.Fatalf("joined text within 2500 characters = %q", short)
 		}
 	}
 }
@@ -171,13 +200,16 @@ func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 		}
 		found = true
 		hub.mu.Lock()
-		text := hub.joinedTextHeld(r, nil)
+		text := hub.joinedTextHeld(r, nil, 0)
 		hub.mu.Unlock()
 		if want := "Your current work is " + work.Work.Title + `. Read it: read_records with kind "@matomezu/taskboard:ticket" and id "` + work.Work.ID + `".`; !strings.Contains(text, want) {
 			t.Fatalf("joined text = %q, want %q", text, want)
 		}
-		if want := "Your workroom's own book " + own + " stays below it on your workdesk."; !strings.Contains(text, want) {
-			t.Fatalf("joined text = %q, want %q", text, want)
+		// 参加の文には、ワークルーム自身のブックのノートの中身と、ほかのページの名前と id も続く（作業中でも）
+		for _, want := range []string{"Your workroom's own book is " + own + " (always on your workdesk", "(kind workroom, page ", "(kind operations, page ", "Its other pages: ", "do not repeat it to the user"} {
+			if !strings.Contains(text, want) {
+				t.Fatalf("joined text = %q, want %q", text, want)
+			}
 		}
 	}
 	if !found {
@@ -187,9 +219,32 @@ func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 	if ids := lineup(); ticket == own || len(ids) != 2 || ids[0] != ticket || ids[1] != own {
 		t.Fatalf("workdesk = %v, want the ticket's book %s and then the own book %s", ids, ticket, own)
 	}
-	// 答え待ちの数え方などが引くワーカーブックは、チケットのブック
-	if id, _ := hub.MyWorkerBook(a); id != ticket {
-		t.Fatalf("MyWorkerBook = %s, want %s", id, ticket)
+	// 答え待ちの数え方が引くワーカーブックは、チケットのブックとワークルーム自身のブック
+	if books := hub.MyWorkerBooks(a); len(books) != 2 || books[0].ID != ticket || books[1].ID != own {
+		t.Fatalf("MyWorkerBooks = %v, want %s and %s", books, ticket, own)
+	}
+	// 作業中も、owner workroom で書いたワークルーム自身のブックの伝言は、その AI の答え待ちに数える
+	got, _ = call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:worker-page-add","args":{"type":"@matomezu/tree:tree","title":"manage","fields":{"root":{"caption":"r"}},"owner":"workroom"}}`, as)
+	var added struct {
+		OK     bool
+		Result struct {
+			Book, Page string
+			Fields     struct{ Root struct{ ID string } }
+		}
+	}
+	if json.Unmarshal([]byte(got), &added) != nil || !added.OK || added.Result.Book != own {
+		t.Fatalf("worker-page-add with owner workroom = %s", got)
+	}
+	hub.mu.Lock()
+	room := hub.actorOfParticipantHeld(a).Workroom
+	hub.mu.Unlock()
+	postPerform(t, s.URL, `{"action":"@matomezu/base:note-add","args":{"workroom":"`+room+`","anchors":["`+added.Result.Fields.Root.ID+`"],"text":"x","removeOnRead":false},"on":{"page":"`+added.Result.Page+`"},"lang":"ja","ids":["c1"],"now":"2026-11-02T00:00:00.000Z"}`)
+	got, _ = call(t, "GET", s.URL+"/api/ai/awaiting?session=SA", "", nil)
+	var awaiting struct {
+		Awaiting []struct{ Entry stageEntry }
+	}
+	if json.Unmarshal([]byte(got), &awaiting) != nil || len(awaiting.Awaiting) != 1 || awaiting.Awaiting[0].Entry.ID != own {
+		t.Fatalf("awaiting on the own book while working = %s", got)
 	}
 }
 

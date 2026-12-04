@@ -1,8 +1,8 @@
-// つまみのドラッグで並べ替える行（taskboard/reorder/useGripDrag.tsx と over-row.ts）: ポインタのイベントで、離した所の行へ動かすこと
+// つまみのドラッグで並べ替える行（base/utils/useGripDrag.tsx と over-row.ts）: ポインタのイベントで、離した所の行へ動かすこと
 import { afterEach, expect, test } from "bun:test"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { overRow } from "../../../web/src/plugins/taskboard/reorder/over-row"
-import { useGripDrag } from "../../../web/src/plugins/taskboard/reorder/useGripDrag"
+import { overRow } from "../../../web/src/plugins/base/utils/over-row"
+import { useGripDrag } from "../../../web/src/plugins/base/utils/useGripDrag"
 
 afterEach(cleanup)
 

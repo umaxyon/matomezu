@@ -199,6 +199,23 @@ test("付けた伝言は、吹き出しの頭に送り先の鳥の顔（乗せ�
   ).toBeChecked()
 })
 
+test("吹き出しの文が折り返しても、2 行目は鳥の顔の下に回らず 1 行目の文字の頭にそろう", async ({ page }) => {
+  await openFirstBook(page)
+  await joinedAiIn(page, "東の部屋")
+  await addBox(page, 200, 150, "一")
+  await writeNote(page, items(page).filter({ hasText: "一" }), "ふさわしいチケットをここに入れて下さい", "東の部屋")
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  const face = (await bubble.getByTitle("東の部屋への伝言").boundingBox())!
+  // 文の各行の箱（折り返した行も）
+  const rects = await bubble.evaluate(el => {
+    const range = document.createRange()
+    range.selectNodeContents(el.querySelector("[data-note-bubble-text]")!)
+    return [...range.getClientRects()].map(r => ({ x: r.x, y: r.y }))
+  })
+  expect(new Set(rects.map(r => Math.round(r.y))).size).toBeGreaterThanOrEqual(2) // 折り返している
+  for (const r of rects) expect(r.x).toBeGreaterThanOrEqual(face.x + face.width)
+})
+
 test("スタンドで選んでいる送り先の鳥が付ける先の上の辺に乗り、選び直すと鳥が替わる。「示す」で付けるとその送り先のマークの鳥だけが残り、「伝言」で付けたときと閉じたときは鳥が消える", async ({
   page,
 }) => {

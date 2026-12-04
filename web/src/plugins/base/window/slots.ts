@@ -1,4 +1,4 @@
-// 窓のスロットの名前（base の ui.tsx で、core/catalog.ts の SlotTable に書き足す。ブックスクリーンのスロットは、定義の id がそのままスロットなので書き足さない）
+// 窓のスロットの名前（base の ui で、core/catalog.ts の SlotTable に書き足す。ブックスクリーンのスロットは、定義の id がそのままスロットなので書き足さない）
 import { kit } from "../kit"
 import { BOOK_SCREEN_DEF } from "."
 

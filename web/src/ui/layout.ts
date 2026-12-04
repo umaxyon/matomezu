@@ -273,7 +273,7 @@ export const ROOT_SLOT = "root" satisfies SlotId
 export const STOPPED_SLOT = "stopped" satisfies SlotId
 
 // UI マッピングの食い違い: 知らないウィジェット・置けないスロットに置いたウィジェット・インスタンスに無いコマンド・
-// 中身を書いたのに、置いたウィジェットのどれも開けないスロットとメニュー、置いたウィジェットとプレゼンテーション・アイテムのビューのどれも開かない右クリックのメニュー（無ければ空）
+// 中身を書いたのに、置いたウィジェットのどれも開けないスロットとメニュー、置いたウィジェットとプレゼンテーション・アイテム・ダイアログのビューのどれも開かない右クリックのメニュー（無ければ空）
 export function checkLayout(
   layout: LayoutDef,
   views: {
@@ -281,6 +281,7 @@ export function checkLayout(
     presentationViews: ReadonlyMap<string, { contextMenus?: readonly string[] }>
     connectors: ReadonlyMap<string, { contextMenus?: readonly string[] }>
     items: ReadonlyMap<string, { contextMenus?: readonly string[] }>
+    dialogContextMenus: ReadonlyMap<string, readonly string[]>
   },
   commands: ReadonlySet<string>,
   // 定義の id と同じ名前のスロットを持つ定義: スクリーンの定義と、スクリーンアレンジメントの定義の id
@@ -308,6 +309,7 @@ export function checkLayout(
   const { slots, menus, contextMenus: openedMenus } = opened(layout, widgets, named)
   for (const view of [...views.presentationViews.values(), ...views.connectors.values(), ...views.items.values()])
     for (const m of view.contextMenus ?? []) openedMenus.add(m)
+  for (const menus of views.dialogContextMenus.values()) for (const m of menus) openedMenus.add(m)
   for (const [slot, ids] of Object.entries(layout.slots) as [string, readonly string[]][])
     if (ids.length > 0 && !slots.has(slot)) problems.push(problem("E211", { layout: layout.id, slot }))
   for (const [menu, items] of Object.entries(layout.menus) as [string, readonly MenuItem[]][])

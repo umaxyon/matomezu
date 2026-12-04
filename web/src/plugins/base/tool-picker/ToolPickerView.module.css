@@ -96,6 +96,11 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.face[data-bird] svg {
+  width: 28px;
+  height: 28px;
+  transform: translate(0.29px, -1.46px);
+}
 /* 乗ったアイコンの名前（アイコンから見てポインタの側に出す） */
 .tip {
   position: fixed;
