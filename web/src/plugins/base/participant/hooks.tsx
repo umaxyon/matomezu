@@ -2,7 +2,6 @@
 import { useCallback, useMemo } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { isVisitor } from "../../../core/actor"
-import { backyardEntryOf } from "../../../core/entries"
 import type { WorkKey } from "../../../core/folders"
 import { readerOf, sourceOf } from "../../../core/record-source"
 import type { Records } from "../../../core/records"
@@ -12,7 +11,6 @@ import type { ContextUse, ParticipantLive } from "../../../store/state"
 import { useActor, useInstance, useMatomezuState } from "../../../ui/store-context"
 import { useActions, useCoreCatalog, useUserSetting } from "../../../ui/view-hooks"
 import { kit } from "../kit"
-import { TICKETS_HISTORY } from "../library/backyards"
 import { refusalMessage } from "../utils/refusal"
 import { useNow } from "../utils/useNow"
 import {
@@ -29,7 +27,14 @@ import { workroomActivityOf } from "./activity"
 import { CONTEXT_SCALE, type ContextGauge, contextGauge, contextScaleOf, type NO_CONTEXT_USE } from "./context-gauge"
 import { REFRESH_ASK } from "./refresh-ask"
 import { adminRoomOf, type WorkroomRow, workroomRows } from "./rows"
-import { type FoundWorkerBook, foundWorkerBookOf, NO_WORKER_BOOK, workerBookOf, workerBookReadsOf } from "./worker-book"
+import {
+  type FoundWorkerBook,
+  foundWorkerBookOf,
+  NO_WORKER_BOOK,
+  workerBookOf,
+  workerBookReadsOf,
+  workerBookWorkOf,
+} from "./worker-book"
 import { NOT_CALLED, type Presence } from "./workroom"
 
 // 参加者のレコード（種類 PARTICIPANT。要求が届いた順）と、ワークルームのレコード（作った順）
@@ -213,35 +218,33 @@ export function useContextGauge(use: ContextUse | typeof NO_CONTEXT_USE): Contex
   return useMemo(() => contextGauge(use, scale), [use, scale])
 }
 
-// アンサーシートの置き場: ワーカーブックに在るシートの、そのブックの作業のレコード（work）と、クエスチョン（バインダ）の名前（title）。
+// アンサーシートのクエスチョン: ワーカーブックに在るシートの、そのブックの作業のレコード（work）と、クエスチョン（バインダ）の名前（title）。
 // ワーカーブックに無いシート・クエスチョンが無くなったシートは入れない。ブックの中身を持たずに引ける（フォルダの表から）
-interface SheetPlace {
+interface SheetQuestion {
   work: WorkKey
   title: string
 }
-export function useSheetPlaces(
+// 1 件を区切りの字でつないだ文字列にして選ぶ（文字だけの並びなので、浅く比べて描き直しを決められる）
+const SEP = "\u0000"
+export function useSheetQuestions(
   sheets: readonly { id: string; book: string; binder: string }[],
-): ReadonlyMap<string, SheetPlace> {
-  // シートごとに [シートの id, 作業の種類, 作業の id, 名前] を平たく並べる（文字だけなので、浅く比べて描き直しを決められる）
-  const flat = useMatomezuState(
+): ReadonlyMap<string, SheetQuestion> {
+  const lines = useMatomezuState(
     useShallow(s =>
       sheets.flatMap(sheet => {
         const binder = s.folders[sheet.binder]
         if (binder?.folderRole !== "binder") return []
-        const entry = backyardEntryOf(s.folders, sheet.book)
-        return entry?.backyard === TICKETS_HISTORY.id
-          ? [sheet.id, entry.workKey.subject, entry.workKey.id, binder.title]
-          : []
+        const work = workerBookWorkOf(s.folders, sheet.book)
+        return work ? [[sheet.id, work.subject, work.id, binder.title].join(SEP)] : []
       }),
     ),
   )
   return useMemo(() => {
-    const out = new Map<string, SheetPlace>()
-    for (let i = 0; i + 3 < flat.length; i += 4)
-      out.set(flat[i] as string, {
-        work: { subject: flat[i + 1] as string, id: flat[i + 2] as string },
-        title: flat[i + 3] as string,
-      })
+    const out = new Map<string, SheetQuestion>()
+    for (const line of lines) {
+      const [sheet = "", subject = "", id = "", title = ""] = line.split(SEP)
+      out.set(sheet, { work: { subject, id }, title })
+    }
     return out
-  }, [flat])
+  }, [lines])
 }

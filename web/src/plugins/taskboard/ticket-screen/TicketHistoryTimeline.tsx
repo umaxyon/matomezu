@@ -27,7 +27,7 @@ export function TicketHistoryTimeline({
   birdOf,
   tickets,
 }: {
-  ticket: string // 開いているチケットの id（文中の自分の番号は、押しても何もしない。枠ではどれでもない値）
+  ticket?: string // 開いているチケットの id（文中の自分の番号は、押しても何もしない。枠では無い）
   entries: readonly TimelineEntry[]
   workroomNames: Readonly<Record<string, string>> // ワークルームの id → 名前（行が名指すワークルームを名前で見せる）
   laneNames: Readonly<Record<string, string>> // レーンの id → 名前（起票・移動の行のレーン）
@@ -61,9 +61,7 @@ export function TicketHistoryTimeline({
                   open={openSheet === entry.id}
                   onOpen={() => onOpenSheet(entry.id)}
                   by={birdOf(entry.bubble.sheet.workroom)}
-                  label={
-                    tickets && entry.bubble.ticket && <TicketLabel tickets={tickets} ticket={entry.bubble.ticket} />
-                  }
+                  label={tickets && <TicketLabel tickets={tickets} ticket={entry.bubble.ticket} />}
                 />
               ),
             )}

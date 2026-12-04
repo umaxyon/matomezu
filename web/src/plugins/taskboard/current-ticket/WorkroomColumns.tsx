@@ -3,9 +3,8 @@
 import { useMemo } from "react"
 import { useMessages, useRecords, useSetPluginState } from "../../../plugin-api/ui"
 import { ANSWER_SHEET } from "../../base"
-import { EmojiText, OneLineText, useSheetPlaces } from "../../base/ui"
+import { EmojiText, OneLineText, useSheetQuestions } from "../../base/ui"
 import { useBoardVisit } from "../board/useBoardVisit"
-import { type By, byRoom, WORKROOM_SUBJECT } from "../by"
 import { TargetIcon } from "../icons"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
@@ -13,9 +12,10 @@ import { TICKET } from "../ticket"
 import { ticketLabel } from "../ticket/label"
 import { HISTORY, newestFirst } from "../ticket-history"
 import { SHEET_TO_OPEN } from "../ticket-screen"
-import { placedSheetBubbles } from "../ticket-screen/sheets"
+import { sheetBubbles } from "../ticket-screen/sheets"
 import { HistoryLine, TicketHistoryTimeline } from "../ticket-screen/TicketHistoryTimeline"
 import { useOpenTicket } from "../ticket-screen/useOpenTicket"
+import { useWorkroomNames } from "../ticket-screen/useWorkroomNames"
 import { laneNamesOf } from "../ticket-screen/view"
 import { workroomTimeline } from "./frame-history"
 import { useCurrentTickets } from "./useCurrentTickets"
@@ -84,19 +84,10 @@ export function WorkroomColumns({ workroom }: { workroom: string }) {
 
 // ワークルームとレーンの名前（行が名指す物を名前で見せる）と、ワークルームの鳥
 function useNames() {
-  const workrooms = useRecords(WORKROOM_SUBJECT, { where: [] })
+  const rooms = useWorkroomNames()
   const projects = useRecords(PROJECT.id, { where: [] })
-  return useMemo(
-    () => ({
-      workroomNames: Object.fromEntries(workrooms.map(w => [w.id, w.name])),
-      laneNames: laneNamesOf(projects),
-      birdOf: (room: string): By | undefined => {
-        const w = workrooms.find(r => r.id === room)
-        return w ? byRoom(w) : undefined
-      },
-    }),
-    [workrooms, projects],
-  )
+  const laneNames = useMemo(() => laneNamesOf(projects), [projects])
+  return { ...rooms, laneNames }
 }
 
 // チケット ticket の、いちばん新しい履歴の行
@@ -112,7 +103,7 @@ function WorkroomHistory({ workroom, names }: { workroom: string; names: ReturnT
   const tickets = useRecords(TICKET.id, { where: [] })
   const projects = useRecords(PROJECT.id, { where: [] })
   const sheets = useRecords(ANSWER_SHEET.id, { where: [{ key: "workroom", eq: workroom }] })
-  const places = useSheetPlaces(sheets)
+  const questions = useSheetQuestions(sheets)
   const opener = useOpenTicket()
   const askSheet = useSetPluginState(kit, SHEET_TO_OPEN)
   const labelOf = useMemo(() => {
@@ -122,7 +113,7 @@ function WorkroomHistory({ workroom, names }: { workroom: string; names: ReturnT
     )
     return (ticket: string) => labels.get(ticket)
   }, [tickets, projects])
-  const bubbles = useMemo(() => placedSheetBubbles(sheets, places), [sheets, places])
+  const bubbles = useMemo(() => sheetBubbles(sheets, questions), [sheets, questions])
   const entries = workroomTimeline(workroom, lines, bubbles, ticket => labelOf(ticket) !== undefined)
   const open = (ticket: string) => {
     const way = opener.hit(ticket)
@@ -131,7 +122,6 @@ function WorkroomHistory({ workroom, names }: { workroom: string; names: ReturnT
   if (entries.length === 0) return <p className={styles.note}>{t("None")}</p>
   return (
     <TicketHistoryTimeline
-      ticket=""
       entries={entries}
       openSheet={undefined}
       onOpenSheet={sheet => {

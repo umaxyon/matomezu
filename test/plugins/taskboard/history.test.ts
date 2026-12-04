@@ -6,7 +6,7 @@ import { type PerformedIn, performIn, type World } from "../../../web/src/core/p
 import { withCounters, withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket"
-import { HISTORY } from "../../../web/src/plugins/taskboard/ticket-history"
+import { HISTORY, type HistoryRecord, rowWorkrooms } from "../../../web/src/plugins/taskboard/ticket-history"
 import { CORE_CATALOG, newStore } from "../../support"
 
 const LOG = "ticket-history-add"
@@ -321,4 +321,23 @@ test("閉じる頼みは、チケットの履歴に頼んだ AI の行を書く�
   expect(ask().ok).toBe(true)
   expect(table("@matomezu/base:close-request")).toHaveLength(1)
   expect(asked()).toHaveLength(2)
+})
+
+const byAi = (id: string) => ({ kind: "ai" as const, workroom: { id, name: id, bird: "inko" } })
+const line = (more: Partial<HistoryRecord> = {}): HistoryRecord => ({
+  id: "r",
+  ticket: "t1",
+  topic: "@matomezu/taskboard:topic-move",
+  text: "",
+  at: "t",
+  by: { kind: "user" },
+  ...more,
+})
+
+test("行が関わるワークルームは、書いた AI と、行が名指すワークルーム（取りかかり・担当の付け外し・起票の担当・完了で外した担当）", () => {
+  expect(rowWorkrooms(line({ by: byAi("m"), added: ["a"], removed: ["b"] }))).toEqual(["m", "a", "b"])
+  expect(rowWorkrooms(line({ workroom: "a", by: byAi("a") }))).toEqual(["a"])
+  expect(rowWorkrooms(line({ assignees: ["a", "b"] }))).toEqual(["a", "b"])
+  expect(rowWorkrooms(line({ released: ["c"] }))).toEqual(["c"])
+  expect(rowWorkrooms(line())).toEqual([])
 })
