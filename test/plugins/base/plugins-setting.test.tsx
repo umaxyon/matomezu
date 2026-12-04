@@ -1,5 +1,5 @@
 // 設定の「プラグイン」: 足した追加プラグインがスイッチ付きで並び（ビルトインプラグインは並べない）、入れると有効の設定に残り、切ると外れる
-import { afterEach, expect, test } from "bun:test"
+import { afterEach, expect, jest, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { defineMessages } from "../../../web/src/core/i18n/messages"
 import { type MovedIfOff, PURGED } from "../../../web/src/core/library-settle"
@@ -21,8 +21,8 @@ afterEach(cleanup)
 const kit = pluginKit("@ex/frame", defineMessages({}))
 const EX = definePluginUi(kit.plugin({}), {})
 
-// 追加プラグインのチェックを入れ、確かめのダイアログで有効にする
-function enable(box: HTMLInputElement) {
+// 追加プラグインのスイッチを入れ、確かめのダイアログで有効にする
+function enable(box: HTMLElement) {
   fireEvent.click(box)
   fireEvent.click(screen.getByRole("button", { name: "有効にする", hidden: true }))
 }
@@ -49,7 +49,7 @@ function openPlugins(
   fireEvent.click(screen.getByRole("button", { name: "全体設定", hidden: true }))
   fireEvent.click(screen.getByRole("tab", { name: "プラグイン" }))
   const panel = screen.getByRole("tabpanel", { name: "プラグイン" })
-  const boxes = within(panel).getAllByRole("checkbox") as HTMLInputElement[]
+  const boxes = within(panel).getAllByRole("switch") as HTMLElement[]
   const enabled = () => userSetting(store.catalog.core, store.state.getState().settings, ENABLED_PLUGINS.id)
   return { store, boxes, enabled }
 }
@@ -57,21 +57,50 @@ function openPlugins(
 test("設定の「プラグイン」に、足した追加プラグインがスイッチ付きで並び、入れると確かめてから有効の設定に残る", async () => {
   const { boxes, enabled } = openPlugins()
   expect(boxes.map(b => b.parentElement?.textContent)).toEqual(["@ex/frame"])
-  expect(boxes[0]?.checked).toBe(false) // 足したときは無効
+  expect(boxes[0]?.getAttribute("aria-checked")).toBe("false") // 足したときは無効
   expect(enabled()).toEqual([])
   // 有効にする前に、画面と同じ力で動くことを出して確かめる。やめれば無効のまま
-  fireEvent.click(boxes[0] as HTMLInputElement)
+  fireEvent.click(boxes[0] as HTMLElement)
   const ask = screen.getByText("@ex/frame を有効にしますか").closest("dialog") as HTMLElement
   expect(ask.textContent).toContain(
     "このプラグインは matomezu の画面と同じ力で動きます。信頼できる物だけ有効にしてください",
   )
   fireEvent.click(within(ask).getByRole("button", { name: "やめる", hidden: true }))
   expect(enabled()).toEqual([])
-  enable(boxes[0] as HTMLInputElement)
+  enable(boxes[0] as HTMLElement)
   expect(enabled()).toEqual(["@ex/frame"])
-  fireEvent.click(boxes[0] as HTMLInputElement)
-  await waitFor(() => expect(enabled()).toEqual([])) // 移る物が無ければ、確かめずに無効にする
-  expect(screen.queryByText("プラグインを無効にしますか？")).toBeNull()
+  // 変えたあとは、画面が読み直されるまで待つモーダルで待たせる
+  const wait = screen.getByText("@ex/frame を有効にしています…").closest("dialog") as HTMLElement
+  expect(within(wait).getByRole("status", { hidden: true })).toBeTruthy()
+  expect(within(wait).queryByRole("button", { hidden: true })).toBeNull() // 閉じさせない
+  // 移る物も止まる物も無くても、無効にするときは確かめる
+  fireEvent.click(boxes[0] as HTMLElement)
+  const off = (await screen.findByText("@ex/frame を無効にしますか？")).closest("dialog") as HTMLElement
+  expect(within(off).getByText("無効にすると画面を読み直します")).toBeTruthy()
+  fireEvent.click(within(off).getByRole("button", { name: "無効にする", hidden: true }))
+  expect(enabled()).toEqual([])
+  expect(screen.getByText("@ex/frame を無効にしています…")).toBeTruthy()
+})
+
+test("変えてから長く画面が読み直されなければ、待つモーダルに閉じるボタンを出し、押すと戻れる", () => {
+  jest.useFakeTimers()
+  try {
+    const { boxes } = openPlugins()
+    enable(boxes[0] as HTMLElement)
+    const wait = () => screen.queryByText("@ex/frame を有効にしています…")?.closest("dialog") ?? null
+    act(() => jest.advanceTimersByTime(19_000))
+    expect(within(wait() as HTMLElement).queryByRole("button", { hidden: true })).toBeNull()
+    act(() => jest.advanceTimersByTime(1_000))
+    expect(
+      within(wait() as HTMLElement).getByText(
+        "いつもより時間がかかっています。閉じて、プラグインの行を確かめてください",
+      ),
+    ).toBeTruthy()
+    fireEvent.click(within(wait() as HTMLElement).getByRole("button", { name: "閉じる", hidden: true }))
+    expect(wait()).toBeNull()
+  } finally {
+    jest.useRealTimers()
+  }
 })
 
 test("常駐が知らせた版を、id のあとに v を付けて出す（知らせる前は出さない）", () => {
@@ -88,9 +117,9 @@ test("無効にすると読めなくなる物が在れば、件数と在る所�
     { id: "p2", kind: "page", holder: "b1", code: "W027", type: "@ex/frame:flow" },
   ]
   const { boxes, enabled } = openPlugins(moved)
-  enable(boxes[0] as HTMLInputElement)
-  fireEvent.click(boxes[0] as HTMLInputElement)
-  const ask = (await screen.findByText("プラグインを無効にしますか？")).closest("dialog") as HTMLElement
+  enable(boxes[0] as HTMLElement)
+  fireEvent.click(boxes[0] as HTMLElement)
+  const ask = (await screen.findByText("@ex/frame を無効にしますか？")).closest("dialog") as HTMLElement
   expect(
     within(ask).getByText("@ex/frame を無効にすると、次の物が読めなくなり、読めない物のフォルダへ移ります"),
   ).toBeTruthy()
@@ -98,8 +127,8 @@ test("無効にすると読めなくなる物が在れば、件数と在る所�
   expect(within(ask).getByText(/^・フォルダ「.+」のページ 2 枚$/)).toBeTruthy() // 書庫に無い所は、ブックでない所として出る
   fireEvent.click(within(ask).getByRole("button", { name: "キャンセル", hidden: true }))
   expect(enabled()).toEqual(["@ex/frame"])
-  fireEvent.click(boxes[0] as HTMLInputElement)
-  await screen.findByText("プラグインを無効にしますか？")
+  fireEvent.click(boxes[0] as HTMLElement)
+  await screen.findByText("@ex/frame を無効にしますか？")
   fireEvent.click(screen.getByRole("button", { name: "無効にする", hidden: true }))
   expect(enabled()).toEqual([])
 })
@@ -109,7 +138,7 @@ test("常駐が数えた問題を行の下に出し（無効の行には出さ�
   const panel = () => screen.getByRole("tabpanel", { name: "プラグイン" })
   const rows = () =>
     within(panel())
-      .getAllByRole("checkbox")
+      .getAllByRole("switch")
       .map(b => b.parentElement?.textContent)
   const problems = {
     dropped: [{ id: "@ex/frame", folder: "frame-old" }, { folder: "broken" }],
@@ -120,17 +149,17 @@ test("常駐が数えた問題を行の下に出し（無効の行には出さ�
   const removed =
     "⚠ 起動のときに読めなかったので外しました。ほかの版にして起動し直すか、作り手に知らせてください。理由は AI に聞くと分かります"
   expect(rows()).toEqual(["@ex/frame", `@ex/frame（frame-old）${removed}`, `broken${removed}`])
-  const boxes = within(panel()).getAllByRole("checkbox") as HTMLInputElement[]
-  expect(boxes.map(b => b.disabled)).toEqual([false, true, true])
-  enable(boxes[0] as HTMLInputElement)
+  const boxes = within(panel()).getAllByRole("switch") as HTMLElement[]
+  expect(boxes.map(b => (b as HTMLButtonElement).disabled)).toEqual([false, true, true])
+  enable(boxes[0] as HTMLElement)
   expect(rows()[0]).toEqual("@ex/frame⚠ 定義の一部が効いていません。詳しくは AI に聞いてください")
 })
 
 test("無効にすると止まる依存元が在れば、移る物が無くても確かめ、止まる物を並べる", async () => {
   const { boxes, enabled } = openPlugins([], ["@ex/lane"])
-  enable(boxes[0] as HTMLInputElement)
-  fireEvent.click(boxes[0] as HTMLInputElement)
-  const ask = (await screen.findByText("プラグインを無効にしますか？")).closest("dialog") as HTMLElement
+  enable(boxes[0] as HTMLElement)
+  fireEvent.click(boxes[0] as HTMLElement)
+  const ask = (await screen.findByText("@ex/frame を無効にしますか？")).closest("dialog") as HTMLElement
   expect(within(ask).getByText("@ex/frame を使う次のプラグインも動かなくなります: @ex/lane")).toBeTruthy()
   expect(within(ask).queryByText(/読めない物のフォルダへ移ります/)).toBeNull()
   fireEvent.click(screen.getByRole("button", { name: "無効にする", hidden: true }))
@@ -153,7 +182,7 @@ test("足りない依存先の訳を、オンの行だけに出す", () => {
   }
   act(() => store.setHostPlugins({ enabled: [], versions: {}, names: {}, installed: [], problems }))
   expect(row()).toEqual("@ex/frame")
-  enable(boxes[0] as HTMLInputElement)
+  enable(boxes[0] as HTMLElement)
   expect(row()).toEqual(
     "@ex/frame⚠ 動いていません: 依存先の @ex/glue が入っていません⚠ 動いていません: 依存先の @ex/parts の版 v1.2.0 が ^2.0.0 に合いません",
   )
@@ -192,7 +221,7 @@ test("入れた物の行には状態に関わらず［アンインストール�
   )
   // 無効の入れた物と、立つときに外した入れた物に出す（外したリンクした物には出さない）
   expect(within(panel()).getAllByRole("button", { name: "アンインストール", hidden: true })).toHaveLength(2)
-  enable(boxes[0] as HTMLInputElement)
+  enable(boxes[0] as HTMLElement)
   fireEvent.click(within(panel()).getAllByRole("button", { name: "アンインストール", hidden: true })[0] as HTMLElement)
   const ask = (await screen.findByText("@ex/frame をアンインストールしますか")).closest("dialog") as HTMLElement
   for (const line of [
@@ -204,7 +233,7 @@ test("入れた物の行には状態に関わらず［アンインストール�
     "画面を読み直します",
   ])
     expect(within(ask).getByText(line)).toBeTruthy()
-  expect(boxes[0]?.checked).toBe(true) // ボタンは label の外なので、押してもスイッチは変わらない
+  expect(boxes[0]?.getAttribute("aria-checked")).toBe("true") // ボタンは label の外なので、押してもスイッチは変わらない
   fireEvent.click(within(ask).getByRole("button", { name: "やめる", hidden: true }))
   expect(asked).toEqual([])
   // 立つときに外した入れた物は、アンインストールに渡す id で頼む。断られたらトースト
@@ -216,4 +245,5 @@ test("入れた物の行には状態に関わらず［アンインストール�
   fireEvent.click(screen.getByRole("button", { name: "アンインストールする", hidden: true }))
   await waitFor(() => expect(asked).toEqual(["broken"]))
   expect(await screen.findByText("アンインストールできませんでした。理由は AI に聞いてください")).toBeTruthy()
+  expect(screen.queryByText("broken をアンインストールしています…")).toBeNull() // 断られたら待たせない
 })

@@ -502,7 +502,7 @@ test("Plugins の行: 有効でパーツポジションに出る物を持つ物�
   const dialog = settingsDialog(page)
   await dialog.getByRole("tab", { name: "プラグイン" }).click()
   const panel = dialog.getByRole("tabpanel", { name: "プラグイン" })
-  const box = panel.getByRole("checkbox", { name: "Example 3" })
+  const box = panel.getByRole("switch", { name: /Example 3/ })
   await expect(box).toBeChecked()
   // ex3 はステージの下にウィジェットを置くので、その区画だけに絞り、ex3 の行に印を付ける。リンクした ex2 はパーツポジションに出る物を持たない
   await expect(panel.getByRole("button", { name: "パーツポジションで見る" })).toHaveCount(1)

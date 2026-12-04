@@ -1,5 +1,6 @@
-// 追加プラグインの有効・無効（利用者の設定の項目 enabled-plugins）のビュー: 入れた追加プラグインごとの行に、有効のスイッチと、プラグインが名乗った名前（無ければ id）・id と版（v を付ける。常駐がまだ知らせていなければ出さない）・概要。
-// 無効にするとき、そのプラグインが無いと読めなくなる物が在れば、件数と在る所（ブック・フォルダごと。多ければ先頭の 5 か所と、ほかの数）を出して確かめる。
+// 追加プラグインの有効・無効（利用者の設定の項目 enabled-plugins）のビュー: 入れた追加プラグインごとの行に、有効のスイッチ（トグルボタン）と、プラグインが名乗った名前（無ければ id）・id と版（v を付ける。常駐がまだ知らせていなければ出さない）・概要。
+// 無効にするときはいつも確かめ、そのプラグインが無いと読めなくなる物が在れば、件数と在る所（ブック・フォルダごと。多ければ先頭の 5 か所と、ほかの数）も出す。
+// 有効・無効を変えたあとと、アンインストールしたあとは、ホストが組み直して画面が読み直されるまで、待つモーダルで待たせる（長引いたら閉じて戻れる）。
 // 行の概要の下に、そのプラグインの問題を 1 行ずつ出す（描く所が止まった・読めない物のフォルダにある物［開く］・定義の一部が効いていない。無効の行には常駐の数えた問題を出さない）。
 // 立つときに読めずに外した追加プラグインは、押せないスイッチの行にする（enabled-plugins.ts の droppedRowsOf）。
 // 有効にするときは、名前・id と版・概要と、画面と同じ力で動くことを出して確かめる（リンクした追加プラグインも。開発中を装って確かめを飛ばさせない）
@@ -7,7 +8,7 @@
 // 保管庫フォルダに入れた物の行には、状態（有効・無効・立つときに読めずに外した）に関わらず［アンインストール］を出す（リンクした物は CLI で外すので出さない）。
 // 押したら、止まる物・移る物・消える印の数をホストに数えてもらって確かめる
 
-import { useId, useState } from "react"
+import { useEffect, useId, useState } from "react"
 import { BROKEN } from "../../../core/folders"
 import { currentScreen } from "../../../core/window"
 import type { UnmetDependency } from "../../../store/host-state"
@@ -18,8 +19,8 @@ import type { UserSettingControlProps } from "../../../ui/plugin"
 import { useInstance, useLayoutWarnings, useMatomezuState, useReadState } from "../../../ui/store-context"
 import { useActions } from "../../../ui/view-hooks"
 import { DIALOG_CLOSE } from "../dialog-host"
-import { Confirm, shownPlaces } from "../dialog-host/Confirm"
-import { rowClass, Section } from "../dialog-host/FormParts"
+import { Confirm, shownPlaces, Waiting } from "../dialog-host/Confirm"
+import { rowClass, Section, Switch } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { useMovedIfOff, useNameOf, useReadNaming } from "../library/hooks"
 import { type MovedPlace, movedPlacesOf } from "../library/library-rows"
@@ -38,6 +39,9 @@ interface Problem {
   text: string
   open?: true
 }
+
+// 変えてから画面が読み直されるまでを待つ長さ（超えたら、待つモーダルに閉じるボタンを出す）
+const WAIT_MS = 20_000
 
 // 値が無いときの有効なプラグイン（無し）
 const NO_PLUGINS: readonly string[] = []
@@ -94,6 +98,19 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
   const [asking, setAsking] = useState<Asking | null>(null)
   // 有効にするのを確かめている追加プラグインの id
   const [enabling, setEnabling] = useState<string | null>(null)
+  // 画面が読み直されるのを待っている事（待つモーダルの文 message と、待ちが長引いたか late）
+  const [waiting, setWaiting] = useState<{ message: string; late: boolean } | null>(null)
+  const waitingNow = waiting !== null && !waiting.late
+  useEffect(() => {
+    if (!waitingNow) return
+    const timer = setTimeout(() => setWaiting(w => (w ? { ...w, late: true } : w)), WAIT_MS)
+    return () => clearTimeout(timer)
+  }, [waitingNow])
+  // 有効の設定を next に変えて、画面が読み直されるのを待つ（message は待つモーダルの文）
+  const apply = (next: readonly string[], message: string) => {
+    setWaiting({ message, late: false })
+    onChange(next)
+  }
   // プラグインの問題（行の概要の下に 1 つずつ並べる）: この窓で描く所が止まった
   const stopped = useMatomezuState(s => s.stoppedPlugins)
   const hostProblems = useMatomezuState(s => s.hostPlugins?.problems)
@@ -177,7 +194,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
         ) : null}
       </small>
     ))
-  // プラグイン id の有効を on にする。無効にするときは、移る物と止まる物（それを依存先にする、動いているプラグイン）を数えてもらい、どちらかが在れば確かめる
+  // プラグイン id の有効を on にする。無効にするときは、移る物と止まる物（それを依存先にする、動いているプラグイン）を数えてもらって確かめる
   // （形に合わない読めない物のフォルダなら何も移らないので、0 件と同じ）
   const change = async (id: string, on: boolean) => {
     const next = withPluginEnabled(enabled, id, on)
@@ -190,7 +207,6 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
       return
     }
     const moving = movingOf(ifOff.moved)
-    if (moving.count === 0 && ifOff.stops.length === 0) return onChange(next)
     setAsking({ plugin: labelOf(id), next, ...moving, stops: ifOff.stops.map(labelOf) })
   }
   // 移る物 moved の、在る所ごとの数
@@ -220,10 +236,13 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
       annotations: ifUninstalled.annotations,
     })
   }
-  const uninstall = async (id: string) => {
+  const uninstall = async (id: string, plugin: string) => {
     setUninstalling(null)
-    const refused = () =>
+    setWaiting({ message: t("Uninstalling {plugin}…", { plugin }), late: false })
+    const refused = () => {
+      setWaiting(null)
       showToast({ kind: "warn", message: kit.message("Could not uninstall. Ask the AI for the reason") })
+    }
     try {
       if ((await uninstallPlugin(id)).state === "refused") refused()
     } catch {
@@ -310,11 +329,11 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
       {added.length === 0 && dropped.length === 0 ? <p>{t("No added plugins")}</p> : null}
       {added.map((p, i) => (
         <div key={p.id} className={`${rowClass} ${styles.row}`}>
-          <input
+          <Switch
             id={`${rowId}-${i}`}
-            type="checkbox"
+            label={[names?.[p.id]?.title, versionOf(p.id, versions?.[p.id])].filter(Boolean).join(" ")}
             checked={enabled.includes(p.id)}
-            onChange={e => void change(p.id, e.target.checked)}
+            onChange={on => void change(p.id, on)}
           />
           <div className={styles.body}>
             <label htmlFor={`${rowId}-${i}`}>
@@ -336,7 +355,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
         // 外した物は id が無いか重なりうるので、並びの順で見分ける
         // biome-ignore lint/suspicious/noArrayIndexKey: 外した物の並びは、窓を開いている間は変わらない
         <div key={i} className={`${rowClass} ${styles.row}`}>
-          <input id={`${rowId}-dropped-${i}`} type="checkbox" checked={false} disabled />
+          <Switch id={`${rowId}-dropped-${i}`} label={d.name} checked={false} disabled onChange={() => {}} />
           <div className={styles.body}>
             <label htmlFor={`${rowId}-dropped-${i}`}>
               <small>{d.folder === null ? d.name : t("{name} ({folder})", { name: d.name, folder: d.folder })}</small>
@@ -367,7 +386,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
           onOk={() => {
             const id = enabling
             setEnabling(null)
-            onChange(withPluginEnabled(enabled, id, true))
+            apply(withPluginEnabled(enabled, id, true), t("Enabling {plugin}…", { plugin: labelOf(id) }))
           }}
           onCancel={() => setEnabling(null)}
         />
@@ -378,13 +397,13 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
           detail={uninstallLines(uninstalling)}
           ok={t("Uninstall")}
           cancel={t("Do not uninstall")}
-          onOk={() => void uninstall(uninstalling.id)}
+          onOk={() => void uninstall(uninstalling.id, uninstalling.plugin)}
           onCancel={() => setUninstalling(null)}
         />
       )}
       {asking && (
         <Confirm
-          message={t("Disable the plugin?")}
+          message={t("Disable {plugin}?", { plugin: asking.plugin })}
           detail={[
             ...(asking.stops.length > 0
               ? [
@@ -395,15 +414,31 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
                 ]
               : []),
             ...(asking.count > 0 ? movedLines(asking) : []),
+            t("Disabling it reloads the screen"),
           ]}
           ok={t("Disable")}
           cancel={t("Cancel")}
           onOk={() => {
-            const { next } = asking
+            const { next, plugin } = asking
             setAsking(null)
-            onChange(next)
+            apply(next, t("Disabling {plugin}…", { plugin }))
           }}
           onCancel={() => setAsking(null)}
+        />
+      )}
+      {waiting && (
+        <Waiting
+          message={waiting.message}
+          detail={[t("The screen reloads when it is done")]}
+          late={
+            waiting.late
+              ? {
+                  message: t("It is taking longer than usual. Close this and check the plugin row"),
+                  action: t("Close the wait"),
+                  onAction: () => setWaiting(null),
+                }
+              : undefined
+          }
         />
       )}
     </Section>
