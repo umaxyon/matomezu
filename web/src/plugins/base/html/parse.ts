@@ -138,7 +138,7 @@ function referenceAt(source: string, i: number, end: number): { end: number; rea
   return undefined
 }
 
-// 原文の検索単位 piece を、文の中の字として読んだ字
+// 原文の切れ端 piece を、文の中の字として読んだ字
 function textOfFragment(piece: string): string {
   const read = parseFragment(piece).childNodes
   return read.length === 1 && read[0]?.nodeName === "#text" ? (read[0] as P.TextNode).value : ""

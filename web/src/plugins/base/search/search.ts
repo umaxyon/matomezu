@@ -29,7 +29,7 @@ export interface PieceEdits {
   after: string
 }
 
-// 置き換えでページに行う、ページが対象のアクションとその引数（base の page-text-replace が、アクションデリゲートで行う）
+// 置き換えでページに行う、ページが対象のアクションとその引数（base の text-replace が、アクションデリゲートで行う）
 export interface SearchChange {
   action: string
   args: unknown
@@ -301,7 +301,7 @@ export function changedSearch(
 }
 
 // 今の当たりの、置き換えたあとの次の当たり（置き換えた字の後ろから先。置き換えた字の中は探さない）と、置き換えるか（replace）。
-// 今の当たりが無いか、もう当たりでないか、置き換えられない当たりなら、置き換えずに次の当たりへ移る（replace が false）
+// 今の当たりが無いか、もう当たりでないか、置き換えられない当たりなら、置き換えずに次の当たりへ移る（replace が none）
 export function replaceOneStep(
   catalog: CoreCatalog,
   within: readonly Page[],
