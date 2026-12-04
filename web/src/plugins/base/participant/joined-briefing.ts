@@ -74,27 +74,70 @@ function joinedPageOf(catalog: CoreCatalog, inputs: JoinedInputs, page: PageJson
 
 const titleOf = (e: { title?: unknown }) => (typeof e.title === "string" ? e.title : "")
 
-// ワークルーム room の AI に、参加を伝える文に続けて渡す英語の文（ワークルーム自身のワーカーブックが無く、添える文も無ければ空）
-export function joinedBriefingIn(catalog: CoreCatalog, inputs: JoinedInputs, room: string, admin: boolean): string {
-  const parts: string[] = []
+// 参加の文の 1 区切り: 全部の文 full と、字数が足りないときに代わりに渡す短い文 short（無ければ落とせない）
+interface Unit {
+  full: string
+  short?: string
+}
+
+const lengthOf = (text: string) => [...text].length
+
+// 区切り units を、改行でつないで字数 budget に収まるように、長い物から短い文に替えた文（どれを替えても収まらなければ、替えられる物を全部替えた文）
+function fitted(units: readonly Unit[], budget: number): string {
+  const chosen = units.map(u => u.full)
+  const total = () => lengthOf(chosen.join("\n"))
+  while (total() > budget) {
+    let at = -1
+    units.forEach((u, i) => {
+      if (u.short !== undefined && chosen[i] === u.full && (at < 0 || lengthOf(u.full) > lengthOf(chosen[at] ?? "")))
+        at = i
+    })
+    if (at < 0) break
+    chosen[at] = units[at]?.short ?? ""
+  }
+  return chosen.filter(t => t !== "").join("\n")
+}
+
+// 落とした区切りの代わりに置く文（what は何を落としたか、size はその字数）
+const leftOut = (what: string, size: number) => `(${what}: ${size} characters, left out here for length.)`
+
+// ワークルーム room の AI に、参加を伝える文に続けて渡す英語の文（ワークルーム自身のワーカーブックが無く、添える文も無ければ空）。
+// 字数 budget に収まるよう、長い区切りから中身を落とし、ページなら id と字数と「read_page で読む」だけにする
+export function joinedBriefingIn(
+  catalog: CoreCatalog,
+  inputs: JoinedInputs,
+  room: string,
+  admin: boolean,
+  budget: number = Number.POSITIVE_INFINITY,
+): string {
+  const units: Unit[] = []
   const own = ownBookOf(inputs, room)
-  if (own) parts.push(ownBookText(catalog, inputs, own))
+  if (own) units.push(...ownBookUnits(catalog, inputs, own))
   for (const s of catalog.subjects.values()) {
     const text = s.aiJoinedWorkroom?.(room, readerOf(catalog, inputs.source, s.aiJoinedWorkroomReads ?? []))
-    if (text) parts.push(text)
+    if (text) units.push({ full: text, short: leftOut(`What ${s.title} tells`, lengthOf(text)) })
   }
   if (admin) {
     const rooms = workroomsText(catalog, inputs)
-    if (rooms) parts.push(rooms)
+    if (rooms)
+      units.push({
+        full: rooms,
+        short: leftOut("The list of the workrooms for you as the administrator", lengthOf(rooms)),
+      })
   }
-  if (parts.length === 0) return ""
-  return `${parts.join("\n")}\nAll of this is already in your context: do not read it again, and do not repeat it to the user.`
+  if (units.length === 0) return ""
+  units.push({
+    full: "All of this is already in your context: do not read it again, and do not repeat it to the user.",
+  })
+  return fitted(units, budget)
 }
 
-// ワークルーム自身のワーカーブック own の文: 中身ごと渡すページと、ほかのページ・バインダの名前と id
-function ownBookText(catalog: CoreCatalog, inputs: JoinedInputs, own: { id: string; book: Book }): string {
-  const lines = [
-    `Your workroom's own book is ${own.id} (always on your workdesk, below the book of your current work when you have one).`,
+// ワークルーム自身のワーカーブック own の区切り: 中身ごと渡すページと、ほかのページ・バインダの名前と id
+function ownBookUnits(catalog: CoreCatalog, inputs: JoinedInputs, own: { id: string; book: Book }): Unit[] {
+  const units: Unit[] = [
+    {
+      full: `Your workroom's own book is ${own.id} (always on your workdesk, below the book of your current work when you have one).`,
+    },
   ]
   const hinted = new Set<AiJoinedPage>()
   const others: string[] = []
@@ -111,16 +154,22 @@ function ownBookText(catalog: CoreCatalog, inputs: JoinedInputs, own: { id: stri
     }
     if (joined.def.hint && !hinted.has(joined.def)) {
       hinted.add(joined.def)
-      lines.push(joined.def.hint)
+      units.push({ full: joined.def.hint })
     }
-    lines.push(
+    const bySize = (why: string) =>
+      `${titleOf(entry)} (page ${entry.id}) has ${joined.characters} characters${why}: read it with read_page.`
+    units.push(
       joined.characters > joined.limit
-        ? `${titleOf(entry)} (page ${entry.id}) has ${joined.characters} characters, over its limit of ${joined.limit}: read it with read_page.`
-        : joined.text,
+        ? { full: bySize(`, over its limit of ${joined.limit}`) }
+        : { full: joined.text, short: bySize("") },
     )
   }
-  if (others.length > 0) lines.push(`Its other pages: ${others.join(", ")}.`)
-  return lines.join("\n")
+  if (others.length > 0)
+    units.push({
+      full: `Its other pages: ${others.join(", ")}.`,
+      short: `It has ${others.length} other pages and binders: read the book with read_book.`,
+    })
+  return units
 }
 
 // 管理者のワークルームに添える、各ワークルームの作業と、aiJoinedPage を書いたページの id と字数の一覧（ワークルームが無ければ空）

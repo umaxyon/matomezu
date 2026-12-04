@@ -244,7 +244,7 @@ describe("ノートのページ", () => {
 })
 
 describe("参加した AI に渡す文（joinedBriefingIn）", () => {
-  const brief = (w: World, room: string, admin = false, settings: Record<string, unknown> = {}) =>
+  const brief = (w: World, room: string, admin = false, settings: Record<string, unknown> = {}, budget?: number) =>
     joinedBriefingIn(
       CORE_CATALOG,
       {
@@ -256,6 +256,7 @@ describe("参加した AI に渡す文（joinedBriefingIn）", () => {
       },
       room,
       admin,
+      budget,
     )
 
   test("ノート 2 枚は行の id と日数を添えて中身ごと、ほかのページは名前と id で渡し、言い直さないよう添える", () => {
@@ -301,6 +302,27 @@ describe("参加した AI に渡す文（joinedBriefingIn）", () => {
     expect(text).toContain(`- sub1: `)
     expect(text).toContain(`${ids.workroom} (3 characters)`)
     expect(text).toContain(`${ids.operations} (0 characters)`)
+  })
+
+  test("字数が上限に収まらなければ、長いノートから中身を落として id と字数と read_page だけにする", () => {
+    const n = notes()
+    n.act(ai("r1"), "note-line-add", { kind: "workroom", text: "w".repeat(1000) })
+    n.act(ai("r1"), "note-line-add", { kind: "operations", text: "o".repeat(600) })
+    const w = n.world()
+    const ids = n.pagesIn("b1")
+    const full = brief(w, "r1")
+    expect(full).toContain("w".repeat(1000))
+    // 作業のノートを落とせば収まる
+    const one = brief(w, "r1", false, {}, full.length - 500)
+    expect([...one].length).toBeLessThanOrEqual(full.length - 500)
+    expect(one).toContain(`(page ${ids.workroom}) has 1000 characters: read it with read_page.`)
+    expect(one).not.toContain("w".repeat(1000))
+    expect(one).toContain("o".repeat(600))
+    // 両方を落とす
+    const both = brief(w, "r1", false, {}, full.length - 1200)
+    expect(both).not.toContain("o".repeat(600))
+    expect(both).toContain(`(page ${ids.operations}) has 600 characters: read it with read_page.`)
+    expect(both).toContain("do not repeat it to the user")
   })
 
   test("ワークルーム自身のブックが無く、添える物も無ければ空", () => {

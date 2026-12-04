@@ -106,7 +106,7 @@ type Engine struct {
 	leftTitle     func(string, string) string
 	isChosenAdmin func(string) bool
 	myWorkdesk    func(string, string) string
-	briefing      func(string, string, string) string
+	briefing      func(string, string, string, int) string
 	handoffDue    func(string) string
 	activities    func(string) string
 	live          func(string, string, string, string) string

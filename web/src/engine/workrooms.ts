@@ -51,8 +51,14 @@ export function workroomActivities(of: Assembled, workrooms: string): string {
 const hostBookOf = globalThis as { matomezuHostBook?: (id: string) => string }
 
 // engine.ts の matomezuJoinedBriefing の中身: ワークルーム workroom の AI に、参加を伝える文に続けて渡す文（joinedBriefingIn。無ければ空）。
-// folders は書庫のフォルダの行の全部。ブックは常駐が置いた口から引く
-export function joinedBriefing(of: Assembled, settings: string, workroom: string, folders: string): string {
+// folders は書庫のフォルダの行の全部、budget はこの文に使える字数。ブックは常駐が置いた口から引く
+export function joinedBriefing(
+  of: Assembled,
+  settings: string,
+  workroom: string,
+  folders: string,
+  budget: number,
+): string {
   const catalog = of.catalog.core
   const source = hostSourceOrEmpty()
   const { folders: table } = rowsLibraryOf(JSON.parse(folders) as unknown[], {})
@@ -71,5 +77,6 @@ export function joinedBriefing(of: Assembled, settings: string, workroom: string
     },
     workroom,
     admin,
+    budget,
   )
 }
