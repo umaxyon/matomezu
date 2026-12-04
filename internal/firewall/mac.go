@@ -2,7 +2,7 @@ package firewall
 
 // Mac のアプリケーションファイアウォールが matomezu を止めているかを読む（読むだけ。書き換えは OS がコマンドから受け付けない）。
 //
-// 根拠（macOS 27 で確かめた物）:
+// 根拠（macOS 27 の動き）:
 //   - ファイアウォールは、実行ファイルを場所でなく署名の識別子で見分け、識別子ごとに 1 行で扱う（ad-hoc 署名でも）。
 //     一覧（socketfilterfw --listapps）に出る場所は、その識別子で初めに許可か拒否をした実行ファイルの場所のまま（もう無いこともある）
 //   - 止められると、TCP は受けるが、データを流すと切られる。前からある接続とこちらから張った接続は生き、mDNS も止まらない
@@ -10,7 +10,6 @@ package firewall
 
 import (
 	"bufio"
-	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -97,10 +96,8 @@ func DecideMac(r MacReading, isSelf func(path string) bool) MacState {
 }
 
 // SameMacApp は、一覧の行の場所が matomezu と同じ識別子の物かを答える。
-// その場所の識別子が読めれば自分の識別子（self。読めなければ ""）と比べ、読めなければ（もう無いなど）ファイル名が matomezu かで見る
+// その場所の識別子と自分の識別子（self。読めなければ ""）を比べる。どちらかが読めなければ（場所がもう無いなど）、分からないので同じとしない
 func SameMacApp(path, self string, identOf func(path string) (string, bool)) bool {
-	if id, ok := identOf(path); ok && self != "" {
-		return id == self
-	}
-	return filepath.Base(path) == "matomezu"
+	id, ok := identOf(path)
+	return ok && self != "" && id == self
 }

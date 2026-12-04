@@ -239,7 +239,13 @@ describe("テストの用意の手段", () => {
       ...readdirSync(ROOT).filter(f => /^playwright.*\.ts$/.test(f)),
     ]
     expect(
-      places.filter(p => /-tags[\s"',=]+[\w,\s"']*\be2e\b/.test(readFileSync(join(ROOT, p), "utf8"))).sort(),
+      places
+        .filter(p => {
+          const text = readFileSync(join(ROOT, p), "utf8")
+          // go build の引数（-tags e2e）と、scripts/go-build.ts に渡す形（tags: ["e2e"]）
+          return /-tags[\s"',=]+[\w,\s"']*\be2e\b/.test(text) || /\btags:\s*\[[^\]]*["']e2e["']/.test(text)
+        })
+        .sort(),
     ).toEqual(["scripts/e2e-build.ts"])
   })
 
