@@ -78,7 +78,7 @@ export function board() {
   user("project-add", {})
   const project = () => Object.values(w.records[PROJECT.id] ?? {})[0] as Project
   const ticket = (args: Record<string, unknown> = {}) =>
-    user("ticket-add", { project: project().id, name: "t", ...args }).result?.ticket as string
+    user("ticket-add", { project: project().id, name: "t", lane: "unsorted", ...args }).result?.ticket as string
   const record = (id: string) =>
     w.records[TICKET.id]?.[id] as { releaseNote?: unknown; completedAt?: string; lane: string }
   const laneNamed = (name: string) =>

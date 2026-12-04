@@ -16,7 +16,7 @@ test("足した題でチケットの履歴に書ける。足さなければ、�
     const { actions, state } = instance
     actions.perform("@matomezu/taskboard:project-add", { prefix: "R-" })
     const project = Object.keys(state.getState().records["@matomezu/taskboard:project"] ?? {})[0] ?? ""
-    const added = actions.perform("@matomezu/taskboard:ticket-add", { project, name: "t" })
+    const added = actions.perform("@matomezu/taskboard:ticket-add", { project, name: "t", lane: "unsorted" })
     const ticket = added.ok ? (added.result as { ticket: string }).ticket : ""
     const line = actions.perform("@matomezu/taskboard:ticket-history-add", {
       ticket,

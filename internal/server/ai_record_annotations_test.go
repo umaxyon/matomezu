@@ -28,7 +28,7 @@ func TestTheAIAnswersANoteOnARecord(t *testing.T) {
 		t.Fatalf("project = %+v, %v", done, err)
 	}
 	if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
-		step("@matomezu/taskboard:ticket-add", `{"project":"p1","name":"widget"}`, nil, "t1"),
+		step("@matomezu/taskboard:ticket-add", `{"project":"p1","name":"widget","lane":"unsorted"}`, nil, "t1"),
 	}, Client: c.id, Seq: 2}); err != nil || !done.OK {
 		t.Fatalf("ticket = %+v, %v", done, err)
 	}

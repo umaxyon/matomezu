@@ -60,7 +60,8 @@ function board() {
   const doing = lane(true)
   const todo = lane(false)
   const add = (args: Record<string, unknown> = {}) =>
-    (user("ticket-add", { project, name: "t", ...args }) as Done & { result: { ticket: string } }).result.ticket
+    (user("ticket-add", { project, name: "t", lane: "unsorted", ...args }) as Done & { result: { ticket: string } })
+      .result.ticket
   // ワークルーム room のカレントワークが指すチケット（レコードが無ければ none）
   const work = (room: string) =>
     (w.records[CURRENT_WORK.id]?.[room] as { ticket: string } | undefined)?.ticket ?? "none"
@@ -92,12 +93,11 @@ test("カレントワークのあるワークルームを、ほかのチケッ�
   expect(work(a)).toBe(t1)
 })
 
-test("レーンを指さずに担当を新しく付けると、作業中のレーン（並びで最初）へ移り、カレントワークが none の担当のカレントチケットになる。カレントワークのある担当は入れ替わらない", () => {
+test("ticket-update でレーンを指さずに担当を新しく付けると、作業中のレーン（並びで最初）へ移り、カレントワークが none の担当のカレントチケットになる。カレントワークのある担当は入れ替わらない", () => {
   const { user, room, doing, todo, add, work, ticketRecord } = board()
   const a = room("あ")
   const b = room("い")
-  const t1 = add({ assignees: [a] })
-  expect(ticketRecord(t1).lane).toBe(doing)
+  const t1 = add({ lane: doing, assignees: [a] })
   expect(work(a)).toBe(t1)
   const t2 = add({ lane: todo })
   user("ticket-update", { assignees: [b, a] }, { record: t2 })
@@ -673,7 +673,7 @@ test("ワークルームの作業を答えるとき、空きのワークルー�
 })
 
 test("makeCurrent: 管理者の AI と利用者は、担当に新しく入れたワークルームの今の作業をこのチケットに替えられる（前のチケットは担当のまま）。ほかの AI は断る", () => {
-  const { act, user, room, doing, todo, add, work, ticketRecord } = board()
+  const { act, user, room, project, doing, todo, add, work, ticketRecord } = board()
   const admin = room("管理")
   const a = room("あ")
   const b = room("い")
@@ -694,7 +694,9 @@ test("makeCurrent: 管理者の AI と利用者は、担当に新しく入れた
   // 作業が替わった知らせが言うので、担当に入った知らせは送らない
   expect(done.payloads).toBeUndefined()
   // 利用者も替えられる（ticket-add でも）
-  const t3 = add({ assignees: [a], makeCurrent: true })
+  // ticket-add の makeCurrent は作業中のレーンを指さないと断る
+  expect(user("ticket-add", { project, name: "u", lane: "unsorted", assignees: [a], makeCurrent: true }).ok).toBe(false)
+  const t3 = add({ lane: doing, assignees: [a], makeCurrent: true })
   expect(work(a)).toBe(t3)
 })
 

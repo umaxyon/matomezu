@@ -23,7 +23,7 @@ func TestAIReadsRecords(t *testing.T) {
 	}
 	p := list.Records[0].ID
 	for i, name := range []string{"first", "second"} {
-		body := fmt.Sprintf(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":%q,"name":%q},"lang":"ja","ids":["t%d"],"now":"2026-11-12T00:00:00.000Z"}`, p, name, i+1)
+		body := fmt.Sprintf(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":%q,"name":%q,"lane":"unsorted"},"lang":"ja","ids":["t%d"],"now":"2026-11-12T00:00:00.000Z"}`, p, name, i+1)
 		if _, got := postPerform(t, s.URL, body); !strings.Contains(got, `"ok":true`) {
 			t.Fatalf("ticket-add = %s", got)
 		}
@@ -94,7 +94,7 @@ func TestAIListLeavesOutCompletedTickets(t *testing.T) {
 	}
 	p := list.Records[0].ID
 	for i, name := range []string{"first", "second", "third", "fourth"} {
-		body := fmt.Sprintf(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":%q,"name":%q},"lang":"ja","ids":["t%d"],"now":"2026-11-12T00:00:00.000Z"}`, p, name, i+1)
+		body := fmt.Sprintf(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":%q,"name":%q,"lane":"unsorted"},"lang":"ja","ids":["t%d"],"now":"2026-11-12T00:00:00.000Z"}`, p, name, i+1)
 		if _, got := postPerform(t, s.URL, body); !strings.Contains(got, `"ok":true`) {
 			t.Fatalf("ticket-add = %s", got)
 		}
