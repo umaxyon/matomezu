@@ -61,8 +61,8 @@ export const CONTROL_CENTER_MESSAGES = defineMessages({
     ja: "コンテキストをクリアする指示を送りますか？",
   },
   "What the instruction to clear the context sends": {
-    en: "Sends the AI: write the handoff at a good point, then ask for the conversation to be cleared. Whether and when it does depends on the model. Claude Code only for now",
-    ja: "AI に「切りのよい所で引き継ぎを書き、クリアの頼みを出して」と送ります。従うか・いつかはモデル次第です。今は Claude Code のみ。",
+    en: "Sends the AI: bring the notes up to date at a good point, then ask for the conversation to be cleared. Whether and when it does depends on the model. Claude Code only for now",
+    ja: "AI に「切りのよい所でノートを直し、クリアの頼みを出して」と送ります。従うか・いつかはモデル次第です。今は Claude Code のみ。",
   },
   Send: { en: "Send", ja: "送る" },
   "Don't send": { en: "Don't send", ja: "やめる" },

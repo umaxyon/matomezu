@@ -9,7 +9,7 @@ import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { WORKROOM } from "../../web/src/plugins/base/participant/workroom"
 import { CURRENT_WORK } from "../../web/src/plugins/taskboard/current-work"
 import type { Project } from "../../web/src/plugins/taskboard/project"
-import { CORE_CATALOG } from "../support"
+import { CORE_CATALOG, unmarked } from "../support"
 
 const engine = globalThis as unknown as { matomezuPerform(input: string): string }
 const T = (id: string) => `@matomezu/taskboard:${id}`
@@ -77,13 +77,25 @@ test("通れば、応じて変えたレコードが records に載り、notice �
   const { out, room, ticket } = move()
   expect(out).toMatchObject({
     ok: true,
-    records: [
-      { subject: T("ticket"), id: ticket },
-      { subject: CURRENT_WORK.id, id: room, record: { id: room, ticket } },
-      { subject: WORKROOM.id, id: room, record: { work: { subject: T("ticket"), id: ticket } } },
-    ],
   })
-  expect(out.notice).toContain(`${CURRENT_WORK.id} ${room}`)
+  // 移したチケット・ワークルームのカレントワークとワークルームの作業（チケット履歴の移動の行もある）
+  expect(out.records).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ subject: T("ticket"), id: ticket }),
+      expect.objectContaining({
+        subject: CURRENT_WORK.id,
+        id: room,
+        record: expect.objectContaining({ id: room, ticket }),
+      }),
+      expect.objectContaining({
+        subject: WORKROOM.id,
+        id: room,
+        record: expect.objectContaining({ work: { subject: T("ticket"), id: ticket } }),
+      }),
+      expect.objectContaining({ subject: T("ticket-history") }),
+    ]),
+  )
+  expect(unmarked(out.notice ?? "")).toContain(`${CURRENT_WORK.id} ${room}`)
 })
 
 test("行った AI のワークルームに宛てた常駐メッセージ（常駐は送らない）は、notice に書く。利用者が行ったなら書かない", () => {

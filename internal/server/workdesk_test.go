@@ -30,6 +30,7 @@ func TestTheAIReadsItsWorkdesk(t *testing.T) {
 	read := func(id string, header map[string]string) folder {
 		t.Helper()
 		got, _ := call(t, "GET", s.URL+"/api/ai/folder?folder="+id, "", header)
+		got = fullIDs(hub, got)
 		var f folder
 		if err := json.Unmarshal([]byte(got), &f); err != nil {
 			t.Fatalf("folder %s = %s", id, got)
@@ -63,6 +64,7 @@ func TestTheAIReadsItsWorkdesk(t *testing.T) {
 	}
 
 	got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:worker-page-add","args":{"type":"@matomezu/tree:tree","title":"memo","fields":{"root":{"caption":"r"}}}}`, as)
+	got = fullIDs(hub, got)
 	var added struct {
 		OK     bool
 		Result struct {
@@ -84,6 +86,7 @@ func TestTheAIReadsItsWorkdesk(t *testing.T) {
 	}
 	for session, want := range map[string]int{"SA": 1, "": 0} {
 		got, _ := call(t, "GET", s.URL+"/api/ai/awaiting?session="+session, "", nil)
+		got = fullIDs(hub, got)
 		if json.Unmarshal([]byte(got), &awaiting) != nil || len(awaiting.Awaiting) != want || (want == 1 && awaiting.Awaiting[0].Entry.ID != added.Result.Book) {
 			t.Fatalf("awaiting for the session %q = %s", session, got)
 		}
@@ -98,7 +101,7 @@ func TestTheAIReadsItsWorkdesk(t *testing.T) {
 			continue
 		}
 		hub.mu.Lock()
-		text := hub.joinedTextHeld(r, nil, 0)
+		text := fullMarked(hub.joinedTextHeld(r, nil, 0)) // 文に埋めた id の印は AI に出るときに外す
 		hub.mu.Unlock()
 		// 作業が無い間のワーカーブックはワークルーム自身のブックで、その中身（ノートのページ 2 枚と、足したページの名前と id）が続く
 		for _, want := range []string{
@@ -145,6 +148,7 @@ func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 	add := func() string {
 		t.Helper()
 		got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:worker-page-add","args":{"type":"@matomezu/markdown:markdown","title":"memo"}}`, as)
+		got = fullIDs(hub, got)
 		var added struct {
 			OK     bool
 			Result struct{ Book string }
@@ -157,6 +161,7 @@ func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 	lineup := func() []string {
 		t.Helper()
 		got, _ := call(t, "GET", s.URL+"/api/ai/folder?folder="+myWorkdeskFolder, "", as)
+		got = fullIDs(hub, got)
 		var f struct{ Lineup []struct{ ID string } }
 		if json.Unmarshal([]byte(got), &f) != nil {
 			t.Fatalf("workdesk = %s", got)
@@ -186,6 +191,7 @@ func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 		Work struct{ Kind, ID, Title string }
 	}
 	got, _ := call(t, "GET", s.URL+"/api/ai/folder?folder="+myWorkdeskFolder, "", as)
+	got = fullIDs(hub, got)
 	if json.Unmarshal([]byte(got), &work) != nil || work.Work.Kind != "@matomezu/taskboard:ticket" || work.Work.ID == "" || !strings.HasSuffix(work.Work.Title, " y") {
 		t.Fatalf("workdesk's work = %s", got)
 	}
@@ -200,7 +206,7 @@ func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 		}
 		found = true
 		hub.mu.Lock()
-		text := hub.joinedTextHeld(r, nil, 0)
+		text := fullMarked(hub.joinedTextHeld(r, nil, 0)) // 文に埋めた id の印は AI に出るときに外す
 		hub.mu.Unlock()
 		if want := "Your current work is " + work.Work.Title + `. Read it: read_records with kind "@matomezu/taskboard:ticket" and id "` + work.Work.ID + `".`; !strings.Contains(text, want) {
 			t.Fatalf("joined text = %q, want %q", text, want)
@@ -225,6 +231,7 @@ func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 	}
 	// 作業中も、owner workroom で書いたワークルーム自身のブックの伝言は、その AI の答え待ちに数える
 	got, _ = call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:worker-page-add","args":{"type":"@matomezu/tree:tree","title":"manage","fields":{"root":{"caption":"r"}},"owner":"workroom"}}`, as)
+	got = fullIDs(hub, got)
 	var added struct {
 		OK     bool
 		Result struct {
@@ -240,6 +247,7 @@ func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 	hub.mu.Unlock()
 	postPerform(t, s.URL, `{"action":"@matomezu/base:note-add","args":{"workroom":"`+room+`","anchors":["`+added.Result.Fields.Root.ID+`"],"text":"x","removeOnRead":false},"on":{"page":"`+added.Result.Page+`"},"lang":"ja","ids":["c1"],"now":"2026-11-02T00:00:00.000Z"}`)
 	got, _ = call(t, "GET", s.URL+"/api/ai/awaiting?session=SA", "", nil)
+	got = fullIDs(hub, got)
 	var awaiting struct {
 		Awaiting []struct{ Entry stageEntry }
 	}
@@ -252,7 +260,7 @@ func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 // ほかのワークルームの AI も読め、ブックの無いチケットには添えない
 func TestTicketRecordsAnswerTheirWorkerBooks(t *testing.T) {
 	t.Parallel()
-	s, _ := joinWorld(t, joinStore(t))
+	s, hub := joinWorld(t, joinStore(t))
 	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
 	noticeOf(t, s.URL, a)
 	as := map[string]string{aiwire.ParticipantHeader: a}
@@ -267,6 +275,7 @@ func TestTicketRecordsAnswerTheirWorkerBooks(t *testing.T) {
 	var book string
 	for _, title := range []string{"memo", "plan"} {
 		got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:worker-page-add","args":{"type":"@matomezu/markdown:markdown","title":"`+title+`"}}`, as)
+		got = fullIDs(hub, got)
 		var added struct {
 			OK     bool
 			Result struct{ Book string }
@@ -289,13 +298,13 @@ func TestTicketRecordsAnswerTheirWorkerBooks(t *testing.T) {
 	noticeOf(t, s.URL, b)
 	bs := map[string]string{aiwire.ParticipantHeader: b}
 	want := `[{"backyard":"@matomezu/base:tickets-history","book":"` + book + `","pages":2}]`
-	if got, _ := call(t, "GET", s.URL+"/api/ai/records?kind="+ticket+"&id="+worked, "", bs); !strings.Contains(got, `"books":`+want) {
+	if got, _ := call(t, "GET", s.URL+"/api/ai/records?kind="+ticket+"&id="+worked, "", bs); !strings.Contains(fullIDs(hub, got), `"books":`+want) {
 		t.Fatalf("the worked ticket in full = %s", got)
 	}
-	if got, _ := call(t, "GET", s.URL+"/api/ai/records?kind="+ticket+"&id=bare", "", bs); strings.Contains(got, `"books"`) {
+	if got, _ := call(t, "GET", s.URL+"/api/ai/records?kind="+ticket+"&id=bare", "", bs); strings.Contains(fullIDs(hub, got), `"books"`) {
 		t.Fatalf("a ticket without a worker book = %s", got)
 	}
-	if got, _ := call(t, "GET", s.URL+"/api/ai/records?kind="+ticket+"&ids="+worked+"&ids=bare", "", bs); !strings.Contains(got, `"books":{"`+worked+`":`+want+`}`) {
+	if got, _ := call(t, "GET", s.URL+"/api/ai/records?kind="+ticket+"&ids="+worked+"&ids=bare", "", bs); !strings.Contains(fullIDs(hub, got), `"books":{"`+worked+`":`+want+`}`) {
 		t.Fatalf("the tickets in full = %s", got)
 	}
 }

@@ -6,7 +6,7 @@ import { HOME_ID } from "../../../web/src/core/folders"
 import type { StageLineup } from "../../../web/src/core/schema/book"
 import { type NewPageArgs, pageAddedTo, withNewPage } from "../../../web/src/plugins/base/pages/page-add"
 import { delegatedDeclined } from "../../../web/src/plugins/base/utils/refusal"
-import { CORE_CATALOG, newStore } from "../../support"
+import { CORE_CATALOG, newStore, unmarked } from "../../support"
 
 const DRAWING = "@matomezu/drawing:drawing"
 const SLIDE = "@matomezu/slide-page:slide"
@@ -21,7 +21,7 @@ const ctx = () => {
 const empty: StageLineup = { id: "b", lineup: [] }
 const declinedOf = (args: NewPageArgs, book: StageLineup = empty): string => {
   const done = withNewPage(CORE_CATALOG, book, args, ctx())
-  return "declined" in done ? done.declined : "added"
+  return "declined" in done ? unmarked(done.declined) : "added"
 }
 
 test("withNewPage は、断るわけを 1 文で返す", () => {

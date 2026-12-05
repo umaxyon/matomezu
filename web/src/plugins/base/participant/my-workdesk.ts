@@ -2,6 +2,7 @@
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Folders } from "../../../core/folders"
 import { systemFolderOf } from "../../../core/folders-tree"
+import { idInText } from "../../../core/id-in-text"
 import { type RecordReader, type RecordSource, readerOf } from "../../../core/record-source"
 import { MY_WORKDESK, WORKROOMS } from "../library/system-folders"
 import { aiWorkroomIdleIn, aiWorkroomIdleReadsOf, readWorkRecordText, workroomWorkIn, workTitleOf } from "./activity"
@@ -59,9 +60,9 @@ export function myWorkdeskIn(catalog: CoreCatalog, source: RecordSource, folders
     book === undefined
       ? `${working ? "The worker book of your current work" : "Your worker book"} has no pages yet: add one with ${WORKER_PAGE_ADD.id}.`
       : working
-        ? `Your worker book (the book of your current work) is ${book}, with ${pages} page${pages === 1 ? "" : "s"}: read it with read_book.`
+        ? `Your worker book (the book of your current work) is ${idInText(book)}, with ${pages} page${pages === 1 ? "" : "s"}: read it with read_book.`
         : // 作業が無い間は、ワーカーブックはワークルーム自身のブック（中身は joinedBriefingIn が続けて言う）
-          `Your worker book (the book of your current work) is your workroom's own book ${book}.`
+          `Your worker book (the book of your current work) is your workroom's own book ${idInText(book)}.`
   const myWork: MyWork | undefined = working && {
     kind: working.subject,
     id: working.id,

@@ -1,6 +1,6 @@
 import { drawingPage, testBook } from "../test/lineup"
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
-import { aiPerform, joinedAiIn, userPerform } from "./helpers/ai"
+import { aiPerform, fullIds, joinedAiIn, userPerform } from "./helpers/ai"
 import { browserMenuStopped } from "./helpers/browser-menu"
 import { addList, addRow } from "./helpers/list"
 import {
@@ -162,8 +162,9 @@ test("送り先の並びは参加中の AI のワークルームの名前で、�
     entry: { id: string }
     page: string
   }
-  const notes = (await (await page.request.get(`/api/ai/books/${view.entry.id}`, { headers: west })).json())
-    .annotations as { id: string; props: { workroom: string; text: string } }[]
+  const notes = (
+    await fullIds(page, await (await page.request.get(`/api/ai/books/${view.entry.id}`, { headers: west })).json())
+  ).annotations as { id: string; props: { workroom: string; text: string } }[]
   const rooms = await storedRecordTable<{ name: string }>(page.request, "@matomezu/base:workroom")
   expect(notes).toHaveLength(1)
   expect(rooms[notes[0]!.props.workroom]?.name).toBe("西の部屋")

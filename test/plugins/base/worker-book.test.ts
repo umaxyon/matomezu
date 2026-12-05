@@ -269,98 +269,65 @@ describe("ワーカーブックを持てる作業のレコードの種類", () =
   })
 })
 
-describe("引継ぎページを書いて会話をリフレッシュする（refresh-request）", () => {
+describe("会話をリフレッシュする（refresh-request）", () => {
   const room = (id: string, extra: object = {}) => ({
     id,
-    name: id,
+    name: `${id}の部屋`,
     bird: "suzume",
     createdAt: "2026-11-01T00:00:00Z",
     ...extra,
   })
-  // r2 の引継ぎ対象チケットは r1 の作業（r1 のワーカーブック b1 が在る）
-  const ask = (opts: { target?: boolean; gone?: boolean; action?: string; afterSwitch?: string } = {}) => {
-    const rooms = {
-      ...(opts.gone ? {} : { r1: room("r1") }),
-      r2: room("r2", {
-        ...(opts.target === false ? {} : { handoffTarget: roomKey("r1") }),
-        ...(opts.afterSwitch ? { afterSwitch: opts.afterSwitch } : {}),
-      }),
-    }
-    return performIn(
-      { ...yardWorld(), records: { [WORKROOM.id]: rooms } as never },
-      opts.action ?? "@matomezu/base:refresh-request",
-      { type: "@matomezu/drawing:drawing", title: "Handoff" },
-      undefined,
-      yardCtx({ kind: "ai", workroom: { id: "r2" } }),
-    )
-  }
-  const lineupOf = (done: ReturnType<typeof ask>) =>
-    done.ok
-      ? (
-          done.changes?.folders as unknown as Record<string, { lineup: { id: string }[] } | undefined> | undefined
-        )?.b1?.lineup.map(e => e.id)
-      : undefined
-
-  test("引継ぎ対象チケットのワーカーブックの最後に引継ぎページを足し、そのページを読めと言う文のリフレッシュリクエストを返す", () => {
-    const done = ask()
-    expect(done.ok).toBe(true)
-    const added = lineupOf(done)
-    expect(added).toEqual([...NOTE_PAGES, "p1", expect.any(String)])
-    if (!done.ok) return
-    expect(done.refreshRequest?.text).toContain(`page "${added?.at(-1)}" in book "b1"`)
-    expect(done.refreshRequest?.text).toContain('read_folder with folder "my-workdesk"')
-    expect(done.refreshRequest?.text).toContain("given again")
-  })
-
-  test("引継ぎページに書いた文は、空にしたあとの文にそのまま入れ（読み直させない）、長すぎれば read_page で読ませる", () => {
-    const done = (text: string) =>
-      performIn(
-        { ...yardWorld(), records: { [WORKROOM.id]: { r1: room("r1") } } as never },
-        "@matomezu/base:refresh-request",
-        { type: "@matomezu/markdown:markdown", title: "Handoff", fields: { text } },
-        undefined,
-        yardCtx({ kind: "ai", workroom: { id: "r1" } }),
-      )
-    const short = done("# 引継ぎ\n残りは X")
-    if (!short.ok) throw new Error("refused")
-    expect(short.refreshRequest?.text).toContain("so do not read it again:\n# 引継ぎ\n残りは X\n")
-    expect(short.refreshRequest?.text).not.toContain("read it with read_page")
-    const long = done("x".repeat(5000))
-    if (!long.ok) throw new Error("refused")
-    expect(long.refreshRequest?.text).toContain("read it with read_page")
-    expect(long.refreshRequest?.text).not.toContain("x".repeat(5000))
-    // 本文を答えないタイプ（ツリー）の引継ぎページは、フィールドの文字列を並べずに read_page で読ませる
-    const tree = performIn(
-      { ...yardWorld(), records: { [WORKROOM.id]: { r1: room("r1") } } as never },
+  // r2 の AI が行う。r2 の引継ぎ対象チケットは r1 の作業（gone なら r1 のレコードが無い）
+  const ask = (r2: object, opts: { gone?: boolean; actor?: Actor } = {}) =>
+    performIn(
+      {
+        ...yardWorld(),
+        records: { [WORKROOM.id]: { ...(opts.gone ? {} : { r1: room("r1") }), r2: room("r2", r2) } } as never,
+      },
       "@matomezu/base:refresh-request",
-      { type: "@matomezu/tree:tree", title: "Handoff", fields: { root: { caption: "節の名前" } } },
+      {},
       undefined,
-      yardCtx({ kind: "ai", workroom: { id: "r1" } }),
+      yardCtx(opts.actor ?? { kind: "ai", workroom: { id: "r2" } }),
     )
-    if (!tree.ok) throw new Error("refused")
-    expect(tree.refreshRequest?.text).toContain("read it with read_page")
-    expect(tree.refreshRequest?.text).not.toContain("節の名前")
+
+  test("ページを書かず、ワークルームの名前を持つ文のリフレッシュリクエストを返す。引継ぎ対象チケットがあれば（afterSwitch も）外し、文が始めるか待つかで分かれる", () => {
+    const target = { handoffTarget: roomKey("r1") }
+    const cases = [
+      { r2: {}, records: [], start: false, wait: false },
+      { r2: { work: roomKey("r2") }, records: [], start: false, wait: false },
+      { r2: target, records: [room("r2")], start: false, wait: true },
+      { r2: { ...target, afterSwitch: "wait" }, records: [room("r2")], start: false, wait: true },
+      { r2: { ...target, afterSwitch: "start" }, records: [room("r2")], start: true, wait: false },
+      {
+        r2: { ...target, work: roomKey("r2") },
+        records: [room("r2", { work: roomKey("r2") })],
+        start: false,
+        wait: true,
+      },
+    ]
+    for (const c of cases) {
+      const done = ask(c.r2)
+      if (!done.ok) throw new Error("refused")
+      // 引継ぎ対象チケット（r1）のワーカーブック b1 にページを書かない
+      expect((done.changes?.folders as Record<string, unknown> | undefined)?.b1).toBeUndefined()
+      expect(done.result).toEqual({})
+      expect((done.records ?? []).map(r => r.record)).toEqual(c.records)
+      const text = done.refreshRequest?.text ?? ""
+      expect(text).toContain("(workroom r2の部屋)")
+      expect(text).toContain('read_folder with folder "my-workdesk"')
+      expect([text.includes("and start your current work:"), text.includes("given again")]).toEqual([c.start, c.wait])
+    }
   })
 
-  test("作業を替えた者が始めると決めていたら（afterSwitch が start）、空にしたあとは待たずに今の作業を始めろと言い、afterSwitch も外す。wait なら利用者の指示を待たせる", () => {
-    const start = ask({ afterSwitch: "start" })
-    if (!start.ok) throw new Error("refused")
-    expect(start.refreshRequest?.text).toContain("start your current work")
-    expect(start.refreshRequest?.text).not.toContain("given again")
-    expect(start.records).toEqual([{ subject: WORKROOM.id, id: "r2", record: room("r2") }])
-    const wait = ask({ afterSwitch: "wait" })
-    if (!wait.ok) throw new Error("refused")
-    expect(wait.refreshRequest?.text).toContain("given again")
-  })
-
-  test("書けたら、同じ書き込みでワークルームの引継ぎ対象チケットを外す（ほかの物は残す）", () => {
-    const done = ask()
+  test("引継ぎ対象チケットのレコードが消えたなら、無いのと同じ文で、引継ぎ対象チケットは外す。利用者には行えない", () => {
+    const done = ask({ handoffTarget: roomKey("r1") }, { gone: true })
     if (!done.ok) throw new Error("refused")
     expect(done.records).toEqual([{ subject: WORKROOM.id, id: "r2", record: room("r2") }])
+    expect(done.refreshRequest?.text).not.toContain("given again")
+    expect(ask({ handoffTarget: roomKey("r1") }, { actor: USER }).ok).toBe(false)
   })
 
-  test("ほかのアクションでは、引継ぎ対象チケットのワーカーブックに書けない（worker-page-add は自分のワークルームのブックに書く）", () => {
-    expect(lineupOf(ask({ action: "@matomezu/base:worker-page-add" }))).toBeUndefined()
+  test("引継ぎ対象チケットがあっても、そのワーカーブックには書けない", () => {
     const direct = performIn(
       {
         ...yardWorld(),
@@ -372,71 +339,5 @@ describe("引継ぎページを書いて会話をリフレッシュする（refr
       yardCtx({ kind: "ai", workroom: { id: "r2" } }),
     )
     expect(direct).toMatchObject({ ok: false })
-  })
-
-  // r1 の AI が、引継ぎ対象チケットを持たず、今の作業（work）が r1 自身の作業のとき
-  const askOnWork = (work: boolean) =>
-    performIn(
-      { ...yardWorld(), records: { [WORKROOM.id]: { r1: room("r1", work ? { work: roomKey("r1") } : {}) } } as never },
-      "@matomezu/base:refresh-request",
-      { type: "@matomezu/drawing:drawing", title: "Handoff" },
-      undefined,
-      yardCtx({ kind: "ai", workroom: { id: "r1" } }),
-    )
-
-  test("引継ぎ対象チケットが無ければ、今の作業のワーカーブックに引継ぎページを足し、ワークルームのレコードは変えない", () => {
-    const done = askOnWork(true)
-    expect(done.ok).toBe(true)
-    expect(lineupOf(done)).toEqual([...NOTE_PAGES, "p1", expect.any(String)])
-    if (!done.ok) return
-    expect(done.records ?? []).toEqual([])
-    expect(done.refreshRequest?.text).toContain('in book "b1"')
-    expect(done.refreshRequest?.text).not.toContain("given again")
-  })
-
-  test("引継ぎ対象チケットと今の作業の両方があれば、引継ぎ対象チケットに書く", () => {
-    const done = performIn(
-      {
-        ...yardWorld(),
-        records: {
-          [WORKROOM.id]: { r1: room("r1"), r2: room("r2", { handoffTarget: roomKey("r1"), work: roomKey("r2") }) },
-        } as never,
-      },
-      "@matomezu/base:refresh-request",
-      { type: "@matomezu/drawing:drawing", title: "Handoff" },
-      undefined,
-      yardCtx({ kind: "ai", workroom: { id: "r2" } }),
-    )
-    expect(lineupOf(done)).toEqual([...NOTE_PAGES, "p1", expect.any(String)])
-    if (!done.ok) throw new Error("refused")
-    expect(done.records).toEqual([{ subject: WORKROOM.id, id: "r2", record: room("r2", { work: roomKey("r2") }) }])
-  })
-
-  test("引継ぎ対象チケットも今の作業も無ければ、ワークルーム自身のワーカーブックに書き、文はワークルームの名前で呼ぶ", () => {
-    const done = askOnWork(false)
-    expect(lineupOf(done)).toEqual([...NOTE_PAGES, "p1", expect.any(String)])
-    if (!done.ok) throw new Error("refused")
-    expect(done.records ?? []).toEqual([])
-    expect(done.refreshRequest?.text).toContain("The handoff page of your workroom r1 is page")
-  })
-
-  test("引継ぎ対象チケットのレコードが消えたなら、無いのと同じに今のワーカーブックに書き、引継ぎ対象チケットを外す。利用者には行えない", () => {
-    const done = ask({ gone: true })
-    if (!done.ok) throw new Error("refused")
-    expect(lineupOf(done)).toBeUndefined()
-    expect(done.records).toEqual([{ subject: WORKROOM.id, id: "r2", record: room("r2") }])
-    expect(done.refreshRequest?.text).toContain("The handoff page of your workroom r2 is page")
-    expect(done.refreshRequest?.text).not.toContain("given again")
-    const byUser = performIn(
-      {
-        ...yardWorld(),
-        records: { [WORKROOM.id]: { r1: room("r1"), r2: room("r2", { handoffTarget: roomKey("r1") }) } } as never,
-      },
-      "@matomezu/base:refresh-request",
-      { type: "@matomezu/drawing:drawing", title: "x" },
-      undefined,
-      yardCtx(USER),
-    )
-    expect(byUser.ok).toBe(false)
   })
 })

@@ -1,6 +1,6 @@
 // タスクボード: コントロールセンターの左の一覧でプロジェクトのタスクボードを出す・隠す、レーンにチケットのチケットカードが並ぶ、レーンの最大化と並べ方の一覧
 import { expect, joinedAiAuth, test } from "./fixtures"
-import { aiPerform, userPerform } from "./helpers/ai"
+import { aiPerform, fullIds, userPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { storedRecords } from "./helpers/stored"
 import { boardEntered, showProjectBoard } from "./helpers/taskboard"
@@ -115,7 +115,7 @@ test("担当の 2 人目のチケットでも、作業中のレーンへ入れ�
     action: "@matomezu/taskboard:ticket-add",
     args: { project: first.id, name: "立ち寄り先", lane: "unsorted" },
   })
-  const ticket = added.result!.ticket!
+  const ticket = (await fullIds(page, added.result!)).ticket!
   // タスクボードを隠してから、ワークルームを選ぶ（現在のタスクはまだなし）
   const own = (await storedRecords<Row>(page.request, "@matomezu/taskboard:ticket")).find(t => t.id === ticket)!
     .createdBy!.workroom!.id
@@ -167,7 +167,7 @@ test("書庫の画面で、参加者の行の照準を押すと、プロジェ�
     action: "@matomezu/taskboard:ticket-add",
     args: { project: first.id, name: "照準の行き先", lane: "unsorted" },
   })
-  const ticket = added.result!.ticket!
+  const ticket = (await fullIds(page, added.result!)).ticket!
   // 利用者が足した空のワークルームを担当にして、作業中のレーンへ入れる（そのワークルームのカレントチケットになる）
   const roomAdded = await userPerform(page, "@matomezu/base:workroom-add", {
     name: "照準",
@@ -321,4 +321,34 @@ test("完了のアクションで、チケットカードが完了のレーン�
   await expect(
     board.locator(`[data-lane="${first.doneLane}"]`).locator("[data-card]", { hasText: "完了させるチケット" }),
   ).toBeVisible()
+})
+
+test("ワークルームの枠の履歴に、そのワークルームが関わったチケット履歴の行が、チケットの番号と題のバッヂを添えて出て、番号を押すとボードでそのチケットカードに鳥が立ち寄る（カードの無いチケットの番号は押せない）", async ({
+  page,
+}) => {
+  await page.goto(CONTROL_CENTER_URL)
+  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
+  const lane = first.lanes!.find(l => l.kind === "lane")!.id
+  const added = await aiPerform(page, {
+    action: "@matomezu/taskboard:ticket-add",
+    args: { project: first.id, name: "枠の行", lane },
+  })
+  const ticket = ((await fullIds(page, added.result)) as { ticket: string }).ticket
+  const own = (await storedRecords<Row>(page.request, "@matomezu/taskboard:ticket")).find(t => t.id === ticket)!
+    .createdBy!.workroom!.id
+  await page.locator(`[data-workroom="${own}"]`).getByRole("button").first().click()
+  const history = page.locator('[data-column="history"]')
+  await expect(history).toContainText("起票")
+  await expect(history).toContainText("担当なし")
+  // 未分類のチケット（未分類は出ていない）は、カードがボードに無いので、番号を押せない
+  await aiPerform(page, {
+    action: "@matomezu/taskboard:ticket-add",
+    args: { project: first.id, name: "未分類の行", lane: "unsorted" },
+  })
+  await expect(history.getByRole("button", { name: /0002$/ })).toBeDisabled()
+  // 番号を押すと［ボードで見る］と同じく、タスクボードが出て、鳥がチケットカードに立ち寄る
+  await history.getByRole("button", { name: /0001$/ }).first().click()
+  await expect(page.locator(`[data-card="${ticket}"]`)).toBeVisible()
+  await expect(page.locator("[data-card-visit]")).toBeVisible({ timeout: 10_000 })
 })

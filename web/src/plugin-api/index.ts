@@ -123,6 +123,8 @@ export { foldersOver, NO_OUTERMOST } from "../core/folders-tree"
 export type { Point, Rect, Size } from "../core/geom"
 export { translate } from "../core/i18n/i18n"
 export { defineMessages } from "../core/i18n/messages"
+export { idInText } from "../core/id-in-text"
+export { idRef } from "../core/id-ref"
 export type { Owned } from "../core/names"
 export type { ItemPage, PlacedConnector, PlacedOf, PlacedShape, ShapeOnPage, ShapeParent } from "../core/placed"
 export {

@@ -72,6 +72,10 @@
   "disableClaudeAiConnectors": true,
   "disableWorkflows": true,
   "permissions": {
+    "allow": [
+      "Bash(bun scripts/merge-request.ts)",
+      "Bash(bun scripts/merge-request.ts *)"
+    ],
     "deny": [
       "SendFeedback"
     ]

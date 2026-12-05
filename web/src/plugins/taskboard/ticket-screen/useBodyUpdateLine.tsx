@@ -3,8 +3,7 @@
 // 書いた者は行ったアクターの利用者（行う側が決める）。本文を直さずに離れたときは足さない
 import { useCallback, useEffect, useRef } from "react"
 import { useActions } from "../../../plugin-api/ui"
-import { TOPIC_BODY } from "../ticket-history"
-import { TICKET_HISTORY_ADD } from "../ticket-history/actions"
+import { TICKET_BODY_UPDATED } from "../ticket-history/actions"
 
 // 開いているチケット ticket の、離れたときに足す関数 markEdited（本文を直したと知らせる）を返す
 export function useBodyUpdateLine(ticket: string): () => void {
@@ -15,7 +14,7 @@ export function useBodyUpdateLine(ticket: string): () => void {
   useEffect(() => {
     edited.current = false
     return () => {
-      if (edited.current) act.current(TICKET_HISTORY_ADD.id, { ticket, topic: TOPIC_BODY.id, text: "" })
+      if (edited.current) act.current(TICKET_BODY_UPDATED.id, { ticket })
       edited.current = false
     }
   }, [ticket])

@@ -2,7 +2,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { aiAuth, expect, joinedAiAuth, type Page, test } from "../fixtures"
-import { aiPerform } from "../helpers/ai"
+import { aiPerform, fullIds } from "../helpers/ai"
 import { pagesIn } from "../helpers/books"
 import { pickFooterMenuTool } from "../helpers/footer-menu"
 import { openLibraryScreen } from "../helpers/library"
@@ -384,13 +384,14 @@ test("ex9 と ex14 を読ませると、ex14 のアクションが、ex9 が許�
   const shelf = await perform({ action: "ex9:shelf-add", args: { name: "本棚" } })
   expect(shelf.ok).toBe(true)
   const id = shelf.result.shelf as string
+  const stored = (await fullIds(page, shelf.result)).shelf as string
   expect(await perform({ action: "ex14:stamp-add", args: { shelf: id, mark: "★" } })).toMatchObject({ ok: true })
   expect(await perform({ action: "ex14:stamp-add", args: { shelf: id, mark: "◎" } })).toMatchObject({ ok: true })
   expect(await perform({ action: "ex14:stamp-add", args: { shelf: "nothing", mark: "★" } })).toMatchObject({
     ok: false,
   })
   const records = (await data(page)).records
-  expect(records["ex9:shelf"][id].stamps).toBe(2)
+  expect(records["ex9:shelf"][stored].stamps).toBe(2)
   expect(
     Object.values(records["ex14:stamp"])
       .map(r => (r as { mark: string }).mark)
@@ -398,7 +399,7 @@ test("ex9 と ex14 を読ませると、ex14 のアクションが、ex9 が許�
   ).toEqual(["★", "◎"].sort())
   // 読み直しても同じ（常駐が 1 回の書き込みで残している）
   await page.reload()
-  expect((await data(page)).records["ex9:shelf"][id].stamps).toBe(2)
+  expect((await data(page)).records["ex9:shelf"][stored].stamps).toBe(2)
 })
 
 test("ex8 を読ませると、自分のプレゼンテーションのビューが開いたページのカードを描き、印刷プレビューは印刷区画 1 つのビュー（printSheet）でページごとに紙を描く", async ({

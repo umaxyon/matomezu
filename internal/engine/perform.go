@@ -154,10 +154,11 @@ type HostMessage struct {
 	Plugin   string `json:"plugin"` // 返したフォローステップのプラグイン（土台が付ける）
 }
 
-// Destination は、matomezu ペイロードの送り先: ホスト HostID（空ならこのホスト）の、名前が Workroom のワークルーム（Participant を書けば、その参加者が今そこに入っているときだけ）か、
+// Destination は、matomezu ペイロードの送り先: ホスト HostID か、ホストエイリアスが Host のホスト（どちらも空ならこのホスト。Host は常駐が書き込みのときに HostID に引く）の、名前が Workroom のワークルーム（Participant を書けば、その参加者が今そこに入っているときだけ）か、
 // レシーバー Receiver（アクションの id）をレコード On に行う物（On が空なら、レコードを作る形で行う）
 type Destination struct {
 	HostID      string `json:"hostId,omitempty"`
+	Host        string `json:"host,omitempty"`
 	Workroom    string `json:"workroom,omitempty"`
 	Participant string `json:"participant,omitempty"`
 	Receiver    string `json:"receiver,omitempty"`
@@ -174,7 +175,7 @@ type ReceiverDestination struct {
 type Payload struct {
 	To            Destination          `json:"to"`
 	Text          string               `json:"text,omitempty"`
-	NoRecipient   string               `json:"noRecipient,omitempty"` // 届けられないとき: refuse（空のとき）はバルクを断る、skip はその 1 通を送らない
+	NoRecipient   string               `json:"noRecipient,omitempty"` // 届けられないとき: refuse（空のとき）はバルクを断る、skip はその 1 通を送らない、report は送らずに行った AI に結果の知らせで伝える
 	ReplyReceiver *ReceiverDestination `json:"replyReceiver,omitempty"`
 	ID            string               `json:"id,omitempty"`
 	Args          json.RawMessage      `json:"args,omitempty"`
@@ -354,6 +355,14 @@ func (e *Engine) ActionNeeds(action string, args json.RawMessage) (needs ActionN
 	defer e.lock(&err)()
 	err = json.Unmarshal([]byte(e.needs(action, string(args))), &needs)
 	return needs, err
+}
+
+// ActionIDPaths は、アクション action の引数 args の中の、id の入る所の道（キーか、並びの中の番号。idRef の印の所と、許可スコープが名乗る引数）。
+// 常駐が、AI の送った id の先頭 8 文字を完全な id に直す所と、断る所を分けるのに引く（web/src/engine/id-refs.ts）
+func (e *Engine) ActionIDPaths(action string, args json.RawMessage) (paths [][]any, err error) {
+	defer e.lock(&err)()
+	err = json.Unmarshal([]byte(e.idPaths(action, string(args))), &paths)
+	return paths, err
 }
 
 // Awaited は、送り先の AI の応えを新しく待つようになったアノテーション 1 つ: 送り先のワークルームの id、付いているページ、アノテーション
