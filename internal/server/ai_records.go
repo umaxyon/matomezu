@@ -89,7 +89,11 @@ func (h *Hub) AIRecords(q RecordsQuery) (out json.RawMessage, refusal string, ok
 		if err != nil || r == nil {
 			return nil, "", false, err
 		}
-		answer := map[string]any{"kind": q.Kind, "record": r.Body}
+		fulls, err := h.engine.AIFulls(q.Kind, []json.RawMessage{r.Body}, recordSource{h})
+		if err != nil {
+			return nil, "", false, err
+		}
+		answer := map[string]any{"kind": q.Kind, "record": fulls[0]}
 		books, err := h.recordBooks(q.Kind, []string{q.ID})
 		if err != nil {
 			return nil, "", false, err
@@ -130,6 +134,10 @@ func (h *Hub) AIRecords(q RecordsQuery) (out json.RawMessage, refusal string, ok
 				records = append(records, r.Body)
 				found = append(found, id)
 			}
+		}
+		records, err = h.engine.AIFulls(q.Kind, records, recordSource{h})
+		if err != nil {
+			return nil, "", false, err
 		}
 		answer := map[string]any{"kind": q.Kind, "records": records}
 		books, err := h.recordBooks(q.Kind, found)

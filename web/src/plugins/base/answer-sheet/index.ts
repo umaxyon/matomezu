@@ -218,7 +218,7 @@ const sentAnswers = (catalog: CoreCatalog, sheet: AnswerSheet, pages: readonly I
 
 // 問うた AI へ送る、サブミットした答えの文（英語。アンサー控え receipt から）
 const submittedText = (receipt: AnswerReceipt): string =>
-  `The user submitted answer sheet ${receipt.id} (the question "${receipt.title}" in book ${receipt.book}, which is gone from the book now: the answer receipt keeps a copy of its pages). ` +
+  `The user submitted answer sheet ${receipt.id} (the question "${receipt.title}" in book ${receipt.book}, which is gone from the book now: the answer receipt keeps a copy of its pages, shown as read_page shows a page). ` +
   `The answers, one for each question page in order: ${JSON.stringify(receipt.sent)}`
 
 // 問うた AI へ送る、利用者がシートを取り消した文（英語）
