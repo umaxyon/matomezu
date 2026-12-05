@@ -2,7 +2,7 @@
 // 名前が問いの見出し、フィールドが質問文（マークダウン）と選択肢とスニペットと説明のページ（fields.ts）。図は、同じワーカーブックのバインダの外のページを、スクラップボックス 1 つで映す（位置はビューが決まった並びで決めるので、x・y は使わない）。
 // 答えの形（base の answer。アンサーシートに貯まる）は、選んだ選択肢の id と書いた文。AI には選択肢の文を添えて送る
 import { z } from "zod"
-import type { ItemPage } from "../../../plugin-api"
+import { type ItemPage, idInText } from "../../../plugin-api"
 import {
   DOCUMENT_THEME_TYPE,
   MARKDOWN_DOCUMENT_TOKENS,
@@ -92,11 +92,11 @@ function answerProblem(page: ItemPage, answer: unknown): string | null {
   const { chosen } = answer as Answer
   if (!chosen) return null
   const choices = choicesOf(page)
-  if (!choices) return `page ${page.id} has no choices to pick`
-  if (choices.pick === "one" && chosen.length > 1) return `page ${page.id} takes one choice`
-  if (new Set(chosen).size !== chosen.length) return `a choice of page ${page.id} is picked twice`
+  if (!choices) return `page ${idInText(page.id)} has no choices to pick`
+  if (choices.pick === "one" && chosen.length > 1) return `page ${idInText(page.id)} takes one choice`
+  if (new Set(chosen).size !== chosen.length) return `a choice of page ${idInText(page.id)} is picked twice`
   const gone = chosen.find(id => !choices.options.some(o => o.id === id))
-  return gone === undefined ? null : `choice ${gone} is not on page ${page.id} any more`
+  return gone === undefined ? null : `choice ${gone} is not on page ${idInText(page.id)} any more`
 }
 
 // AI に送る答え: 選んだ選択肢に、その文を添える

@@ -8,7 +8,7 @@ package server
 // 1 つの頼みから広がって行うレシーバーの数の合計も receivesMax までで、超える 1 通は送らない（段数と同じ hop-limit）。
 // レシーバーの run が返した AI 宛ては、行った AI 自身へなら AI ラリーに数えず、ほかの AI へなら、行った AI からの向きで数える。
 //
-// 返事: replyReceiver を書いた AI 宛ての 1 通を届けたら、その封筒の id と返事を受けるレシーバーを、受けた参加者の物として覚える（replies。メモリだけで、起動し直すと消える）。
+// 返事: replyReceiver を書いた AI 宛ての 1 通を届けたら、その封筒の id と返事を受けるレシーバーを、受けた参加者の物として覚える（replies。置き場所に残し、起動し直しても残る。resident_kept.go）。
 // 受けた AI は send_message の replyTo と args で 1 回だけ返せ、常駐はその AI を行う者にレシーバーを行う（レシーバーが断ったら、覚えを残して断りを返す）
 
 import (
@@ -170,7 +170,7 @@ func (h *Hub) keepReplyHeld(id string, w replyWait) { h.replies.keep(id, w, repl
 
 // dropGoneRepliesHeld は、受けた参加者が退室した、返事を待つ 1 通を忘れる（行き場が無いので。ほかのホストの参加者が受けた物は、ペアリングを解いたときに忘れる。h.mu を持って呼ぶ）
 func (h *Hub) dropGoneRepliesHeld() {
-	if len(h.replies.byKey) == 0 {
+	if h.replies.len() == 0 {
 		return
 	}
 	records, err := h.participantsHeld()

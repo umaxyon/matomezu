@@ -228,12 +228,7 @@ test("答えは選んだ選択肢の id と書いた文。消えた選択肢・�
   expect(answer(asked.pages[0], { chosen: ["gone"] }).ok).toBe(false)
   expect(answer(asked.pages[1], { chosen: [left.id] }).ok).toBe(false)
   expect(answer(asked.pages[0], { chosen: [right.id], text: "右がよい" }).ok).toBe(true)
-  const sent = act(
-    USER,
-    "@matomezu/base:answer-sheet-settle",
-    { book: asked.book, outcome: "submitted" },
-    { record: id },
-  )
+  const sent = act(USER, "@matomezu/base:answer-sheet-settle", { sheet: id, book: asked.book, outcome: "submitted" })
   expect(sent.ok).toBe(true)
   expect(JSON.stringify(sent.payloads)).toContain(
     JSON.stringify(JSON.stringify({ chosen: [{ id: right.id, label: "右" }], text: "右がよい" })).slice(1, -1),
@@ -320,12 +315,7 @@ test("答えている途中のクエスチョンが在るワーカーブック�
   const removed = act(USER, "@matomezu/base:workroom-remove", {}, { record: room })
   expect(removed).toMatchObject({ ok: false, reason: "denied", permission: "@matomezu/base:answering-binder" })
   expect(book(asked.book).id).toBe(asked.book)
-  const settled = act(
-    USER,
-    "@matomezu/base:answer-sheet-settle",
-    { book: asked.book, outcome: "cancelled" },
-    { record: id },
-  )
+  const settled = act(USER, "@matomezu/base:answer-sheet-settle", { sheet: id, book: asked.book, outcome: "cancelled" })
   expect(settled.ok).toBe(true)
   const again = act(USER, "@matomezu/base:workroom-remove", {}, { record: room })
   expect(again.ok).toBe(true)
@@ -336,9 +326,47 @@ test("決着したシートのクエスチョンが在るワーカーブック�
   const asked = act(ai, ASK, { title: "相談", questions: [ONE] }).result as { book: string; binder: string }
   const id = act(ai, "@matomezu/base:answer-sheet-open", { book: asked.book, binder: asked.binder }).result
     ?.sheet as string
-  act(USER, "@matomezu/base:answer-sheet-settle", { book: asked.book, outcome: "cancelled" }, { record: id })
+  act(USER, "@matomezu/base:answer-sheet-settle", { sheet: id, book: asked.book, outcome: "cancelled" })
   expect(act(USER, "@matomezu/base:workroom-remove", {}, { record: room }).ok).toBe(true)
   expect(sheet(id)).toBeUndefined()
+})
+
+test("同じワークルームが次に問うと、キャンセルされた・取り下げたクエスチョンを同じ書き込みで消す。答えているシートのあるクエスチョン（取り下げて開き直した物）は残す", () => {
+  const { act, ai, book, sheet } = world()
+  const ask = (title: string) => act(ai, ASK, { title, questions: [ONE] }).result as { book: string; binder: string }
+  const open = (asked: { book: string; binder: string }) =>
+    act(ai, "@matomezu/base:answer-sheet-open", { book: asked.book, binder: asked.binder }).result?.sheet as string
+  const binders = (id: string) => book(id).lineup.flatMap(e => (e.kind === "binder" ? [e.id] : []))
+  const cancelled = ask("キャンセルされる")
+  const cancelledSheet = open(cancelled)
+  act(USER, "@matomezu/base:answer-sheet-settle", { sheet: cancelledSheet, book: cancelled.book, outcome: "cancelled" })
+  const reopened = ask("開き直す")
+  expect(binders(cancelled.book)).toEqual([reopened.binder])
+  act(ai, "@matomezu/base:answer-sheet-withdraw", {}, { record: open(reopened) })
+  const answering = open(reopened)
+  const next = ask("次の問い")
+  expect(binders(cancelled.book)).toEqual([reopened.binder, next.binder])
+  expect(sheet(cancelledSheet)).toBeUndefined()
+  expect(sheet(answering)).toMatchObject({ state: "answering" })
+})
+
+test("サブミットで消えるのは、そのシートのクエスチョンだけ。同じブックのほかの答えているクエスチョンは残る", () => {
+  const { act, ai, book, sheet } = world()
+  const ask = (title: string) => act(ai, ASK, { title, questions: [NAME] }).result as { book: string; binder: string }
+  const open = (asked: { book: string; binder: string }) =>
+    act(ai, "@matomezu/base:answer-sheet-open", { book: asked.book, binder: asked.binder }).result?.sheet as string
+  const first = ask("先の問い")
+  const firstSheet = open(first)
+  const second = ask("あとの問い")
+  const secondSheet = open(second)
+  const submitted = act(USER, "@matomezu/base:answer-sheet-settle", {
+    sheet: firstSheet,
+    book: first.book,
+    outcome: "submitted",
+  })
+  expect(submitted.ok).toBe(true)
+  expect(book(first.book).lineup.flatMap(e => (e.kind === "binder" ? [e.id] : []))).toEqual([second.binder])
+  expect(sheet(secondSheet)).toMatchObject({ state: "answering" })
 })
 
 test("参加した AI に、参加の文（作業机の forAi）で、利用者に問うときはいつも question-ask とアンサーシートで問うと伝える", () => {

@@ -1,4 +1,4 @@
-// クエスチョンのページ 1 枚と答えを縮めて描くビュー（taskboard の拡張ポイント answer-view）: 選んだ選択肢に印、今は無い選択肢を選んでいればその印、書いた文。答えていなければ「答えていない」
+// クエスチョンのページ 1 枚と答えを縮めて描くビュー（base の拡張ポイント answerView）: 選んだ選択肢に印、今は無い選択肢を選んでいればその印、書いた文。答えていなければ「答えていない」
 import { afterEach, expect, test } from "bun:test"
 import { cleanup, render, screen } from "@testing-library/react"
 import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
@@ -25,7 +25,7 @@ const page = testPage(QUESTION.id, "p1", {
 } as never)
 
 function show(answer: unknown) {
-  const View = QUESTION_VIEW["@matomezu/taskboard:answer-view"]
+  const View = QUESTION_VIEW.answerView
   const store = createMatomezu({ controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja", plugins: BUILTIN_UI })
   render(
     <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>

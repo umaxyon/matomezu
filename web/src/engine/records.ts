@@ -194,6 +194,27 @@ export function aiRowsOf(of: Assembled, kind: string, records: string): string {
   )
 }
 
+// engine.ts の matomezuAiFulls の中身: 種類 kind のレコード records（JSON の並び）の、AI に返す全文（aiFull）の並び（受けた順のまま）。
+// 種類が aiFull を書いていなければ null（常駐はレコードそのままを返す）。形に合わない・aiFull が投げたレコードは、そのまま
+export function aiFullsOf(of: Assembled, kind: string, records: string): string {
+  const catalog = of.catalog.core
+  const source = hostSource({})
+  const def = catalog.subjects.get(kind)
+  const full = def?.aiFull
+  if (def === undefined || full === undefined) return "null"
+  return JSON.stringify(
+    (JSON.parse(records) as unknown[]).map(
+      r =>
+        onRecord(def, r, (data: { id: string }) =>
+          full(
+            data,
+            recordContext(catalog, def, data, (s, i) => source?.byId(s, i)),
+          ),
+        ) ?? r,
+    ),
+  )
+}
+
 // engine.ts の matomezuKeysOf の中身
 export function keysOf(of: Assembled, subject: string, records: string): string {
   const def = of.catalog.core.subjects.get(subject)

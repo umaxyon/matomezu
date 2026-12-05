@@ -15,13 +15,13 @@ import { ANSWER_SHEET } from "./sheet"
 const pageIds = (binder: BinderEntry): string => binder.lineup.map(p => p.id).join("\n")
 
 // 確かめ c が、利用者が答えているシートのクエスチョンを、そのブックから無くして（ゴミ箱に入れる・消す・ほかへ動かす）いないか。
-// AI なら、そのページ（並びと中身）も変えていないか
+// AI なら、そのページ（並びと中身）も変えていないか。答えているのは、行った後もそのシートが答えている物（同じ書き込みでシートを閉じたクエスチョンは、無くしてよい）
 function keepsAnswering(c: PermissionCheck, input: PermissionInput): boolean {
   if (c.kind !== "folder" || !c.before) return true
   const after = c.after && c.changes.place !== "trashed" ? c.after : undefined
   const changed = new Set(c.changes.pages.map(p => p.id))
   return bindersOf(c.before).every(before => {
-    const open = input.read.find(ANSWER_SHEET.id, [
+    const open = input.readAfter.find(ANSWER_SHEET.id, [
       { key: "binder", eq: before.id },
       { key: "state", eq: "answering" },
     ])

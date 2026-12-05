@@ -62,6 +62,7 @@ type Engine struct {
 	bookOf        func(id string) (json.RawMessage, bool) // 参加の文を組む間だけある、書庫のブック（組んだ物）を引く口（JoinedBriefing）
 	kinds         func() string
 	aiRows        func(string, string) string
+	aiFulls       func(string, string) string
 	keysOf        func(string, string) string
 	searchOf      func(string, string) string
 	parentsOf     func(string, string) string
@@ -231,6 +232,7 @@ func New() (*Engine, error) {
 	}{
 		{"matomezuKinds", &e.kinds},
 		{"matomezuAiRows", &e.aiRows},
+		{"matomezuAiFulls", &e.aiFulls},
 		{"matomezuKeysOf", &e.keysOf},
 		{"matomezuSearchTextsOf", &e.searchOf},
 		{"matomezuParentsOf", &e.parentsOf},

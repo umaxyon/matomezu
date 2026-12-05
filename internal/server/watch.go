@@ -3,7 +3,7 @@ package server
 // AI を起こす知らせ: 利用者トリガートークを待たずに AI に届ける知らせ。参加の要求が受け入れられた・断られた（窓のアクションで）知らせと、
 // ほかの AI から届いた AI 間メッセージ（message.go）がある。常駐は AI の種類を知らない。
 //
-// 知らせは送り先の参加者ごとの行列に入れ、受け取られるまで持つ（メモリだけ。常駐を起動し直すと消える）。行列は 1 人 wakeQueueMax 件までで、超えたら古い物から捨てる。
+// 知らせは送り先の参加者ごとの行列に入れ、受け取られるまで持つ（置き場所に残し、常駐を起動し直しても残る。wake_kept.go）。行列は 1 人 wakeQueueMax 件までで、超えたら古い物から捨てる。
 // 受け取る道は 2 つ:
 //   - 起こす知らせの通り道（wakeLine。この中では「通り道」と略す）: AI の側が matomezu watch でこの口につなぐ。watch は届いた知らせを AI に渡し（標準出力に書くか、渡すコマンドを呼ぶ）、
 //     結果を POST /api/ai/watch/ack で返す。常駐は知らせを通り道に貸し、結果が返るまで、ほかの道（ほかの通り道・呼び出しの返事）では渡さない:
@@ -116,6 +116,8 @@ type wakeItem struct {
 	pinned   bool   // 送り先の参加者を名指した 1 通（その参加者が入っているときだけ届く。引き継いだ参加者へ移さない）
 	// undelivered は、送り手のホストが届かなかった結果の先を行う 1 通か（捨てた事は承認待ちの片付けが知らせる。pending_message.go）
 	undelivered bool
+	// cancelEnvelope は、ほかのホストから運ばれた、キャンセルを運ぶ封筒の id（送り手へのキャンセルの知らせ。起動し直したあと、同じ封筒を二度入れないよう覚え直す。wake_kept.go）
+	cancelEnvelope string
 
 	// handoff は、会話を空にする頼み（wakeHandoff）の前の作業（refresh.go）
 	handoff engine.WorkKey
@@ -418,6 +420,7 @@ func (h *Hub) programSessionsLocked(p startedProgram) map[string]bool {
 	}
 	got := programSessions{sessions: map[string]bool{}, at: time.Now()}
 	h.programSessions[p] = got
+	h.saveProgramSessionsLocked()
 	return got.sessions
 }
 
@@ -446,6 +449,7 @@ func (h *Hub) NoteLaterSession(sessionID string, from aiProgram) {
 	if !added {
 		return
 	}
+	h.saveProgramSessionsLocked()
 	h.noteWakesLocked()
 	for id, n := range h.participantNotes {
 		if n.WakeSession == sessionID {
@@ -469,11 +473,10 @@ func (h *Hub) signalWakes(participant string) {
 
 // enqueueWake は、参加者 it.participant の行列に知らせ it を入れ、届く通り道に合図する（h.mu を持って呼ぶ）
 func (h *Hub) enqueueWake(it wakeItem) {
-	if h.wakeQueue == nil {
-		h.wakeQueue = map[string][]wakeItem{}
-	}
 	h.wakeSeq++
 	it.seq = h.wakeSeq
+	// 文に埋めた印の id は入れるときに AI に見せる形にする（1 回の知らせに入るかと、貸した文との突き合わせは、縮めたあとの文で決まる）
+	it.line, it.head, it.body = h.shortMarkedHeld(it.line), h.shortMarkedHeld(it.head), h.shortMarkedHeld(it.body)
 	q := append(h.wakeQueue[it.participant], it)
 	if over := len(q) - wakeQueueMax; over > 0 {
 		for _, gone := range q[:over] {
@@ -483,7 +486,7 @@ func (h *Hub) enqueueWake(it wakeItem) {
 		}
 		q = q[over:]
 	}
-	h.wakeQueue[it.participant] = q
+	h.putWakesLocked(it.participant, q)
 	n := h.participantNotes[it.participant]
 	var lines []int64
 	for l := range h.wakeLines {
@@ -549,11 +552,12 @@ func (h *Hub) nextWake(l *wakeLine, now time.Time) (WakeOut, bool) {
 				kept = append(kept, it)
 			}
 		}
+		if len(kept) != len(q) {
+			h.putWakesLocked(id, kept)
+		}
 		if len(kept) == 0 {
-			delete(h.wakeQueue, id)
 			continue
 		}
-		h.wakeQueue[id] = kept
 		for i := range kept {
 			it := &kept[i]
 			if it.replyOnly || (it.pointed && !l.limits.fits(it.line)) {
@@ -635,11 +639,7 @@ func (h *Hub) AckWake(line int64, id, result string, now time.Time) {
 					h.signalWakes(participant)
 				})
 			}
-			if len(q) == 0 {
-				delete(h.wakeQueue, participant)
-			} else {
-				h.wakeQueue[participant] = q
-			}
+			h.putWakesLocked(participant, q)
 			h.dropReturnedHeld(participant)
 			h.signalWakes(participant)
 			return
@@ -725,11 +725,7 @@ func (h *Hub) takeCallLines(id string) []string {
 			lines = append(lines, it.line)
 		}
 	}
-	if len(kept) == 0 {
-		delete(h.wakeQueue, id)
-	} else {
-		h.wakeQueue[id] = kept
-	}
+	h.putWakesLocked(id, kept)
 	return lines
 }
 

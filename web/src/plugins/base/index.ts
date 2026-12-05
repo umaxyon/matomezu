@@ -13,6 +13,8 @@ import {
   QUESTION_BY_AI,
   QUESTION_MAIL,
   QUESTION_TYPES,
+  RECEIPT_DIALOG,
+  SUBMITTED_SHOWN,
 } from "./answer-sheet"
 import {
   BOOK_SETTINGS,
@@ -307,6 +309,7 @@ import {
   SCRAP_REMOVE,
   SCRAP_TRAY,
 } from "./scrap"
+import { SCROLL_SURFACE_STATES, type SURFACE_ASK, type SURFACE_SEEN } from "./scroll-surface"
 import {
   type SEARCH_AT_STATE,
   type SEARCH_CLOSE,
@@ -394,11 +397,13 @@ export {
   type AnswerReceipt,
   type AnswerSheet,
   type AskedState,
+  askedPages,
   askedStateOf,
   isAnswerReceipt,
-  latestSheetOrReceipt,
+  latestSheet,
   NO_ANSWER,
   NO_ANSWER_SHEET,
+  NO_ASKED_PAGES,
   type SheetOrReceipt,
 } from "./answer-sheet"
 export { ASSET_ID, ASSET_MIME_TYPES, type PageFromFile, type PutAsset } from "./assets"
@@ -989,10 +994,12 @@ export const BASE = defineBuiltin(
       PARTICIPANT_JOIN_DIALOG,
       PARTICIPANT_WELCOME_DIALOG,
       PENDING_MESSAGE_DIALOG,
+      RECEIPT_DIALOG,
     ],
     libraryAppearances: [LIBRARY_APPEARANCE],
     pluginStates: [
       TOOL_BEFORE_BIRD,
+      SUBMITTED_SHOWN,
       ...SEARCH_STATES,
       ...RIGHT_SIDE_PANEL_STATES,
       ...LEFT_SIDE_PANEL_STATES,
@@ -1014,6 +1021,7 @@ export const BASE = defineBuiltin(
       ...MEASURES_STATES,
       ...STAGE_STATES,
       ...MINIMAP_STATES,
+      ...SCROLL_SURFACE_STATES,
       ...SCRAP_LOOK_STATES,
       PLACES_ON_RELEASE,
       ...MAIL_STATES,
@@ -1402,6 +1410,9 @@ declare module "../../core/catalog" {
     "@matomezu/base:tool-before-bird": typeof TOOL_BEFORE_BIRD
     "@matomezu/base:print-areas-hidden": typeof PRINT_AREAS_HIDDEN
     "@matomezu/base:minimap-drawn": typeof MINIMAP_DRAWN
+    "@matomezu/base:submitted-shown": typeof SUBMITTED_SHOWN
+    "@matomezu/base:scroll-surface-seen": typeof SURFACE_SEEN
+    "@matomezu/base:scroll-surface-ask": typeof SURFACE_ASK
     "@matomezu/base:scrap-look": typeof SCRAP_LOOK
     "@matomezu/base:places-on-release": typeof PLACES_ON_RELEASE
     "@matomezu/base:mail-bird-visit": typeof MAIL_BIRD_VISIT
@@ -1429,6 +1440,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:participant-join": typeof PARTICIPANT_JOIN_DIALOG
     "@matomezu/base:participant-welcome": typeof PARTICIPANT_WELCOME_DIALOG
     "@matomezu/base:pending-message": typeof PENDING_MESSAGE_DIALOG
+    "@matomezu/base:answer-receipt": typeof RECEIPT_DIALOG
     "@matomezu/base:book-new": typeof NEW_BOOK_DIALOG
     "@matomezu/base:library-book-new": typeof LIBRARY_NEW_BOOK_DIALOG
     "@matomezu/base:library-folder-new": typeof LIBRARY_NEW_FOLDER_DIALOG

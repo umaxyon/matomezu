@@ -89,7 +89,11 @@ func (h *Hub) AIRecords(q RecordsQuery) (out json.RawMessage, refusal string, ok
 		if err != nil || r == nil {
 			return nil, "", false, err
 		}
-		answer := map[string]any{"kind": q.Kind, "record": r.Body}
+		fulls, err := h.engine.AIFulls(q.Kind, []json.RawMessage{r.Body}, recordSource{h})
+		if err != nil {
+			return nil, "", false, err
+		}
+		answer := map[string]any{"kind": q.Kind, "record": fulls[0]}
 		books, err := h.recordBooks(q.Kind, []string{q.ID})
 		if err != nil {
 			return nil, "", false, err
@@ -130,6 +134,10 @@ func (h *Hub) AIRecords(q RecordsQuery) (out json.RawMessage, refusal string, ok
 				records = append(records, r.Body)
 				found = append(found, id)
 			}
+		}
+		records, err = h.engine.AIFulls(q.Kind, records, recordSource{h})
+		if err != nil {
+			return nil, "", false, err
 		}
 		answer := map[string]any{"kind": q.Kind, "records": records}
 		books, err := h.recordBooks(q.Kind, found)
@@ -247,7 +255,7 @@ func (h *Hub) AIRecords(q RecordsQuery) (out json.RawMessage, refusal string, ok
 		}
 		at := slices.IndexFunc(all, func(f storage.Found) bool { return f.ID == q.Before })
 		if at < 0 {
-			return nil, fmt.Sprintf("no such record to go on from: %s (before takes the id of a record of this kind)", q.Before), true, nil
+			return nil, fmt.Sprintf("no such record to go on from: %s (before takes the id of a record of this kind)", idInText(q.Before)), true, nil
 		}
 		after := map[string]bool{}
 		for _, f := range all[at+1:] {

@@ -7,10 +7,11 @@ package server
 // （リバース接続を張らない相手が黙って戻ったときのため）。matomezu ペイロードは持たない（届かなかった結果の先を行う。peer_payload.go）。
 // 上限・期限（heldMessageTTL）・送り直して断られた・ペアリングを解いた・ほかのホストとつながない設定にした、のどれかで捨て、
 // 送り手の AI がまだ参加者なら知らせる（キャンセルの知らせは常駐のログだけ）。利用者も画面で捨てられる（コントロールセンターの「ほかのホスト」）。
-// 常駐だけが持つ記録で、起動し直すと消える。変わったら窓に知らせる（PeerLive.HeldMessages。キャンセルの知らせは見せない）
+// 常駐だけが持つ記録で、置き場所に残す（起動し直しても残り、起動したら送り直してみる。期限は持ち始めた時刻から数える）。変わったら窓に知らせる（PeerLive.HeldMessages。キャンセルの知らせは見せない）
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 	"time"
@@ -107,6 +108,7 @@ func (h *Hub) addHeldMessage(d delivery, now time.Time, behind bool) (sent Messa
 		return MessageSent{Reason: reasonUnreachable, Detail: fmt.Sprintf("host %s cannot be reached now, and more than %d messages to it wait to be sent again; the message was not sent", d.host, heldMessagesMax)}, true
 	}
 	hq.items = append(hq.items, heldMessage{d: d, heldAt: now})
+	h.saveHeldMessagesLocked()
 	if !hq.sending && hq.timer == nil {
 		h.scheduleResendLocked(d.toHost, hq)
 	}
@@ -189,6 +191,7 @@ func (h *Hub) settleResent(hostID string, hq *heldQueue, m heldMessage, sent Mes
 	}
 	if len(hq.items) > 0 && hq.items[0].d.envelope.ID == m.d.envelope.ID {
 		hq.items = hq.items[1:]
+		h.saveHeldMessagesLocked()
 	}
 	more := q.held[hostID] == hq
 	if !more {
@@ -281,6 +284,7 @@ func (h *Hub) dropHeldMessagesIf(drop func(hostID string) bool, detail string) {
 		}
 		delete(q.held, id)
 	}
+	h.saveHeldMessagesLocked()
 	q.mu.Unlock()
 	if len(dropped) == 0 {
 		return
@@ -338,9 +342,73 @@ func (h *Hub) DropHeldMessage(hostID, id string) {
 			break
 		}
 	}
+	h.saveHeldMessagesLocked()
 	q.mu.Unlock()
 	h.tellPeers()
 	if dropped != nil {
 		h.dropHeldMessage(dropped.d, reason, detail)
+	}
+}
+
+// heldMessagesRecord は、置き場所の常駐だけが持つ記録のうち、未配達のメッセージの名前
+const heldMessagesRecord = "held-messages"
+
+// keptHeldMessage は、置き場所に残す未配達のメッセージ 1 通（送り直すのに要る、封筒・送り手の参加者・送り先のホストとそのホストエイリアス・持ち始めた時刻）
+type keptHeldMessage struct {
+	ToHost   string    `json:"toHost"`
+	Host     string    `json:"host,omitempty"`
+	From     string    `json:"from,omitempty"`
+	Envelope Envelope  `json:"envelope"`
+	HeldAt   time.Time `json:"heldAt"`
+}
+
+// saveHeldMessagesLocked は、未配達のメッセージを、ホスト id の順・持った順に、前に書いた物と違えば置き場所に書く（q.mu を持って呼ぶ）
+func (h *Hub) saveHeldMessagesLocked() {
+	q := &h.hostQueues
+	kept := []keptHeldMessage{}
+	for _, id := range slices.Sorted(maps.Keys(q.held)) {
+		for _, m := range q.held[id].items {
+			kept = append(kept, keptHeldMessage{ToHost: m.d.toHost, Host: m.d.host, From: m.d.from, Envelope: m.d.envelope, HeldAt: m.heldAt})
+		}
+	}
+	putResident(h.store, heldMessagesRecord, kept, &q.heldKept)
+}
+
+// loadHeldMessages は、置き場所に残した未配達のメッセージを読み込む（送り直してみる間は armHeldMessages が立てる）
+// （ペアリングを解いたホストの物は、ホストどうしの入口を立てたときの片付けが捨てて知らせる。h を作るときに呼ぶ）
+func (h *Hub) loadHeldMessages() error {
+	var kept []keptHeldMessage
+	body, err := loadResident(h.store, heldMessagesRecord, &kept)
+	if err != nil || body == nil {
+		return err
+	}
+	q := &h.hostQueues
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.held = map[string]*heldQueue{}
+	for _, k := range kept {
+		if k.ToHost == "" || k.Envelope.ID == "" {
+			continue
+		}
+		hq := q.held[k.ToHost]
+		if hq == nil {
+			hq = &heldQueue{wait: q.retry(true)}
+			q.held[k.ToHost] = hq
+		}
+		hq.items = append(hq.items, heldMessage{d: delivery{envelope: k.Envelope, from: k.From, host: k.Host, toHost: k.ToHost}, heldAt: k.HeldAt})
+	}
+	q.heldKept = body
+	return nil
+}
+
+// armHeldMessages は、読み込んだ未配達のメッセージを、ホストごとに間を置いて送り直してみる（h を作り終えたところで呼ぶ）
+func (h *Hub) armHeldMessages() {
+	q := &h.hostQueues
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	for id, hq := range q.held {
+		if !hq.sending && hq.timer == nil {
+			h.scheduleResendLocked(id, hq)
+		}
 	}
 }

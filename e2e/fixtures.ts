@@ -113,7 +113,8 @@ export const test = base.extend<
       }
       serve.kill()
     },
-    { scope: "worker" },
+    // 常駐を立てる時間は、ワーカーの最初のテストの持ち時間（30 秒）に数えず、別に持つ（重いときは、立つだけで 30 秒を超えることがある）
+    { scope: "worker", timeout: 60_000 },
   ],
   baseURL: async ({ host }, use) => use(host.url),
   // テストが始まるときに常駐に置くブック

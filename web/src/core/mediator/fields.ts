@@ -207,6 +207,7 @@ const DEF_FIELDS = {
   subjects: {
     aiBrief: p,
     aiDescription: p,
+    aiFull: p,
     aiList: p,
     aiListed: p,
     aiOrder: p,

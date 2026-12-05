@@ -28,6 +28,7 @@ import { defineWidget } from "../../../ui/layout"
 import { useLayout, useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { NOT_AWAY, StandAt, useStandAway } from "../stand/anchors"
+import { onPressAnywhere } from "../utils/iframes"
 import { KEEP_INSIDE } from "../utils/keep-inside"
 import { type PlaceInSlot, placeIn } from "../utils/place-in"
 import styles from "./corner.module.css"
@@ -261,10 +262,10 @@ function Corner({ corners, group }: { corners: Corners; group: readonly PlacedCo
       e.preventDefault()
       hide()
     }
-    document.addEventListener("pointerdown", onPointerDown, true)
+    const stopPress = onPressAnywhere(onPointerDown)
     document.addEventListener("keydown", onKeyDown, true)
     return () => {
-      document.removeEventListener("pointerdown", onPointerDown, true)
+      stopPress()
       document.removeEventListener("keydown", onKeyDown, true)
     }
   }, [open, hide])

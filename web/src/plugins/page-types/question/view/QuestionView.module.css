@@ -477,10 +477,6 @@
   color: var(--theme-hint);
   font-size: 26px;
 }
-.settled[data-state="submitted"] .settledMark {
-  background: var(--question-soft);
-  color: var(--theme-accent);
-}
 .settledText {
   margin: 0;
   font-size: 18px;

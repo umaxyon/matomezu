@@ -7,7 +7,7 @@ import { WORKROOM_CURRENT_LINE, WORKROOM_TASK_COLUMNS } from "./current-ticket/u
 import { PROJECT_LIST } from "./project-list/ui"
 import { PROJECT_SETTINGS_DIALOG } from "./project-settings"
 import { ProjectSettingsDialog } from "./project-settings/ui"
-import { TICKET_SCREEN_VIEW } from "./ticket-screen/ui"
+import { TICKET_QUESTION_OPENER, TICKET_SCREEN_VIEW } from "./ticket-screen/ui"
 import { HISTORY_OPENER, TICKET_MODE, TICKET_OPENER } from "./wide-search/ui"
 
 export const TASKBOARD_UI = definePluginUi(TASKBOARD_PLUGIN, {
@@ -20,6 +20,7 @@ export const TASKBOARD_UI = definePluginUi(TASKBOARD_PLUGIN, {
     TICKET_MODE,
     TICKET_OPENER,
     HISTORY_OPENER,
+    TICKET_QUESTION_OPENER,
   ],
   dialogViews: { [PROJECT_SETTINGS_DIALOG.id]: ProjectSettingsDialog },
 })
@@ -39,6 +40,7 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:ticket-screen-view": typeof TICKET_SCREEN_VIEW
     "@matomezu/taskboard:wide-search-ticket": typeof TICKET_MODE
     "@matomezu/taskboard:wide-search-open-ticket": typeof TICKET_OPENER
+    "@matomezu/taskboard:ticket-question-opener": typeof TICKET_QUESTION_OPENER
     "@matomezu/taskboard:wide-search-open-history": typeof HISTORY_OPENER
   }
 }

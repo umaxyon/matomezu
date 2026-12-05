@@ -28,7 +28,9 @@ import {
   takesBook,
 } from "./def/action"
 import {
+  isOtherHostPayload,
   isReceiverPayload,
+  NO_RECIPIENTS,
   PAYLOAD_ASSETS_MAX,
   type Payload,
   type ReceiverDestination,
@@ -51,6 +53,7 @@ import { backyardEntryIn } from "./permission-input"
 import type { ItemPage } from "./placed"
 import { recordAnnotationsSettle } from "./record-annotation"
 import { recordChanges } from "./record-changes"
+import { withAfterSource } from "./record-source"
 import type { Book, StageLineup } from "./schema/book"
 
 type ActionOf<Id extends ActionId> = ActionTable[Id]
@@ -335,7 +338,9 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
   // アノテーションのアクションはページを変えない（変えたら runAction が断る）。認可ステップの keeps は、変わらないブックで見る
   const pair = subject as unknown as AnnotationsAt & PageInBook
   if (wasBooks) {
-    const refusal = libraryRefusal(ctx, action, subject as Library, next as Library)
+    // 認可ステップの確かめは、同じ書き込みで変えるレコードも重ねて読む
+    const after = withAfterSource(ctx.catalog, ctx, (ran.others ?? []) as readonly OtherRecord<never>[])
+    const refusal = libraryRefusal(after, action, subject as Library, next as Library)
     if (refusal) return refusal
   }
   // ブックが対象・ページが対象のアクションは、ブックの置き場所を変えないので、前と後のバックヤードは同じ
@@ -362,8 +367,16 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
     if (!annotationsSettle(ctx.catalog, page, pair.annotations, next)) return { ok: false, reason: "refused" }
   }
   const others = (ran.others ?? []) as readonly OtherRecord<never>[]
-  // 送る matomezu ペイロードは、レコードが対象のアクションで、行う者が利用者か、ワークルームに入っている AI のときだけ（送り手は行った者）
-  const payloads = isRecordTarget(ctx.catalog, action.target) ? (ran.payloads ?? []) : []
+  // 送る matomezu ペイロードと AI 編集チケットは、レコードか書庫が対象のアクションだけ。ペイロードは、行う者が利用者か、ワークルームに入っている AI のときだけ（送り手は行った者）
+  const sends = action.target === "library" || isRecordTarget(ctx.catalog, action.target)
+  const payloads = sends ? (ran.payloads ?? []) : []
+  const tickets = sends ? (ran.aiEditTickets ?? []) : []
+  // 書庫が対象のアクションのチケットは、writes に書いた種類だけ
+  if (
+    action.target === "library" &&
+    tickets.some(t => !("subject" in t) || !(action.writes ?? []).includes(t.subject as never))
+  )
+    return { ok: false, reason: "refused", detail: `${id} returns an AI edit ticket of a kind it does not write` }
   if (payloads.length > 0 && isAI(ctx.actor) && workroomOfActor(ctx.actor) === NO_WORKROOM)
     return { ok: false, reason: "refused", detail: "only the user or an AI in a workroom sends payloads" }
   if (payloads.length > 0 && action.unattended)
@@ -380,10 +393,16 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
   if (recordTarget || (action.target === "library" && others.length > 0)) {
     const changes = recordChanges(ctx, action, recordTarget ? { subject, next: done.next } : undefined, others)
     if (!changes) return { ok: false, reason: "refused" }
+    // 認可ステップの確かめは、同じ書き込みで変える全部のレコードを重ねて読む
+    const after = withAfterSource(
+      ctx.catalog,
+      ctx,
+      changes.map(c => ({ subject: c.subject, id: c.id, record: c.next })),
+    )
     // 変える全部に、形・郵便の種類・認可ステップの守らせることをかける（どれか 1 つでも合わなければ、全部を断る）
     for (const c of changes) {
       if (!recordSettles(ctx.catalog, c.subject, c.now, c.next)) return { ok: false, reason: "refused" }
-      const kept = brokenRecord(ctx, action, c.subject, c.now, c.next)
+      const kept = brokenRecord(after, action, c.subject, c.now, c.next)
       if (kept === "unreadable") return { ok: false, reason: "refused" }
       if (kept) return { ok: false, reason: "denied", permission: kept }
     }
@@ -393,9 +412,7 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
     next: done.next,
     result: done.result,
     ...(others.length > 0 ? { others } : {}),
-    ...(isRecordTarget(ctx.catalog, action.target) && ran.aiEditTickets && ran.aiEditTickets.length > 0
-      ? { aiEditTickets: ran.aiEditTickets }
-      : {}),
+    ...(tickets.length > 0 ? { aiEditTickets: tickets } : {}),
     ...(payloads.length > 0 ? { payloads: payloads.map(p => ({ ...p, plugin: pluginOf(action.id) })) } : {}),
     ...(refresh ? { refreshRequest: refresh } : {}),
   } as Performed<ActionId>
@@ -413,7 +430,12 @@ function payloadRefusal(catalog: CoreCatalog, p: Payload): string | null {
   const where = isReceiverPayload(p) ? p.to.receiver : p.to.workroom
   // 型で防ぐが、動的に取り込むプラグインは型を通らない
   if (p.to.hostId === "") return `the payload to ${where} has an empty hostId (leave it out for this host)`
-  if (p.noRecipient !== undefined && (p.to.hostId !== undefined || p.undelivered !== undefined))
+  if (p.to.host === "") return `the payload to ${where} has an empty host (leave it out for this host)`
+  if (p.to.hostId !== undefined && p.to.host !== undefined)
+    return `the payload to ${where} has both hostId and host: give one`
+  if (p.noRecipient !== undefined && !NO_RECIPIENTS.includes(p.noRecipient))
+    return `the payload to ${where} has noRecipient ${JSON.stringify(p.noRecipient)}: give one of ${NO_RECIPIENTS.join(", ")}`
+  if (p.noRecipient !== undefined && (isOtherHostPayload(p) || p.undelivered !== undefined))
     return `the payload to ${where} has noRecipient, which is only for this host and not with undelivered`
   if ((isReceiverPayload(p) || p.undelivered !== undefined) && !p.id) return `the payload to ${where} has no id`
   const undelivered = not(p.undelivered, "undelivered")
@@ -421,7 +443,7 @@ function payloadRefusal(catalog: CoreCatalog, p: Payload): string | null {
     return `the payload to ${where} names more than ${PAYLOAD_ASSETS_MAX} assets, the same asset twice, or a string that is not an asset id`
   if (!isReceiverPayload(p)) return not(p.replyReceiver, "messages") ?? undelivered
   // ほかのホストのレシーバーは、そのホストが確かめる
-  return (p.to.hostId === undefined ? not(p.to, "messages") : null) ?? undelivered
+  return (isOtherHostPayload(p) ? null : not(p.to, "messages")) ?? undelivered
 }
 
 // レシーバーへの 1 通が添えるアセットの id が形に合うか（数が上限まで・どれもアセットの id の形・重ならない）

@@ -1,4 +1,5 @@
-// クエスチョン郵便: アンサーシートを開くと、同じ書き込みで利用者に届く郵便の種類（answer-sheet-open が送る）。行き先はクエスチョンの最初のページ。
+// クエスチョン郵便: アンサーシートを開くと、同じ書き込みで利用者に届く郵便の種類（answer-sheet-open が送る）。行き先はクエスチョンの最初のページ
+// （サブミットすると、クエスチョンと一緒に行き先を外す。開くのは、控えから決める種類ごとのボタン）。
 // 答えている途中の間は、利用者の答えを待つ（awaitsUser）。状態（まだ見ていない・答えている・サブミットした など）は郵便に持たず、郵便箱の行の印がシートか、サブミットしたあとのアンサー控えを読んで決める（questionMailState）
 import { z } from "zod"
 import { kit } from "../kit"
@@ -26,7 +27,7 @@ export const QUESTION_MAIL = kit.defineMail({
   id: "question-mail",
   title: "Mail question",
   aiDescription:
-    "A question mail: it comes to the user by itself when an answer sheet is opened (answer-sheet-open), pointing at the first page of the question. You do not send it.",
+    "A question mail: it comes to the user by itself when an answer sheet is opened (answer-sheet-open), pointing at the first page of the question (when the user submits the answers, the question goes and the mail points nowhere). You do not send it.",
   props: QuestionMailSchema,
   inboxSection: INBOX_QUESTION.id,
   aiBrief: (p: QuestionMailProps) => p.title,

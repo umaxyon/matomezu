@@ -2,8 +2,8 @@
 // 台帳アセンブルの結果（Assembled）は、呼ぶたびに引数で受ける
 
 import { readablePage, restoreBooks } from "../core/book-read"
-import { slideIsBackground } from "../core/def/page-type"
 import { rowsLibraryOf } from "../core/folders-tree"
+import { pageShownToAi } from "../core/page-for-ai"
 import { findShape, type ItemPage, NO_ITEM, pageItemsOf, walkShapes } from "../core/placed"
 import {
   type AiDrawn,
@@ -58,20 +58,11 @@ export function pageForAi(of: Assembled, page: string, at: PageWhere): string {
   return drawn === NO_AI_DRAWN ? shown : JSON.stringify({ ...body, drawn: drawn.all })
 }
 
-// 背景を持つタイプのページの slide を、背景の形の名前だけにしたページ
-function withoutSlide(of: Assembled, page: string): string {
-  const catalog = of.catalog.core
-  const body = JSON.parse(page) as { type?: string; slide?: { id: string; item: string }[] }
-  const type = typeof body.type === "string" ? catalog.pageTypes.get(body.type) : undefined
-  if (!type || !Array.isArray(body.slide) || body.slide.length === 0 || !slideIsBackground(type)) return page
-  if (!readablePage(catalog, body, true)) return page
-  const { slide, ...rest } = body
-  const texts = slide.flatMap(s => {
-    const def = catalog.items.get(s.item)
-    const text = def?.kind === "shape" ? def.labelOf?.(s as never, s.id) : undefined
-    return text ? [text] : []
-  })
-  return JSON.stringify({ ...rest, background: { texts } })
+// 背景を持つタイプのページの slide を、背景の形の名前だけにしたページ（core の pageShownToAi）
+const withoutSlide = (of: Assembled, page: string): string => {
+  const body: unknown = JSON.parse(page)
+  const shown = pageShownToAi(of.catalog.core, body)
+  return shown === body ? page : JSON.stringify(shown)
 }
 
 // engine.ts の matomezuAiPageOutline の中身: AI に見せるページ（pageForAi。背景は名前だけ）の items を、物ごとの id・item・size（JSON にしたときの文字数）にし、ビューが描く物があれば drawn にその目次を置いた物。ほかの項目はそのまま

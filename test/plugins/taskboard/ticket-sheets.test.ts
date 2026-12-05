@@ -20,11 +20,11 @@ const sheet = (id: string, state: AnswerSheet["state"], openedAt: string, binder
 const receipt = (id: string, openedAt: string): AnswerReceipt => ({
   id,
   book: "b1",
-  binder: "q1",
   title: "配置の相談",
   workroom: "r1",
   answers: {},
   sent: [],
+  pages: [],
   openedAt,
   submittedAt: openedAt,
 })

@@ -469,6 +469,26 @@ func (s *sqliteStorage) PutDepartures(user string, body json.RawMessage) error {
 	return s.apply(func(tx *sql.Tx) error { return txPutUser(tx, "departures", user, body) })
 }
 
+func (s *sqliteStorage) ResidentRecord(user, name string) (json.RawMessage, error) {
+	var body string
+	err := s.db.QueryRow(`SELECT body FROM resident_records WHERE user = ? AND name = ?`, user, name).Scan(&body)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return json.RawMessage(body), nil
+}
+
+func (s *sqliteStorage) PutResidentRecord(user, name string, body json.RawMessage) error {
+	return s.apply(func(tx *sql.Tx) error {
+		_, err := tx.Exec(`INSERT INTO resident_records (user, name, body, updated_at) VALUES (?, ?, ?, ?)
+			ON CONFLICT(user, name) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at`, user, name, string(body), now())
+		return err
+	})
+}
+
 func (s *sqliteStorage) Close() error { return s.db.Close() }
 
 func (s *sqliteStorage) RanOnce() (map[string]bool, error) {

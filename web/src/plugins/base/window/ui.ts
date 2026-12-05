@@ -1,6 +1,7 @@
 // 窓の見た目: 根に置いて、ブックスクリーンとコントロールセンターのスロットを開けるウィジェット window
 import { defineWidget } from "../../../ui/layout"
 import { kit } from "../kit"
+import { QUESTION_OPENERS } from "../question-open/ui"
 import { RECORD_OPENERS } from "../record-open/slots"
 import { RICH_BAR, TEXT_ASSISTS, TEXT_SUGGESTERS } from "../text/assist-slots"
 import { ONE_SCREEN } from "."
@@ -13,7 +14,7 @@ export const WINDOW = defineWidget({
   id: kit.name("window"),
   slots: ["root"],
   screenArrangements: true,
-  opens: [RECORD_OPENERS, TEXT_ASSISTS, TEXT_SUGGESTERS, RICH_BAR],
+  opens: [RECORD_OPENERS, QUESTION_OPENERS, TEXT_ASSISTS, TEXT_SUGGESTERS, RICH_BAR],
   view: WindowView,
 })
 
