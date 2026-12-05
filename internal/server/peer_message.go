@@ -55,6 +55,7 @@ func (h *Hub) sendToHost(from, fromID string, req MessageRequest, now time.Time)
 	if utf8.RuneCountInString(req.To) > workroomNameMax {
 		return MessageSent{Reason: "unknown-recipient", Detail: fmt.Sprintf("no workroom has a name longer than %d characters; the message was not sent", workroomNameMax)}
 	}
+	req.Text = fullMarked(req.Text) // 文に埋めた印の id は、相手のホストの知っている id でないので完全な id のまま渡す
 	self := e.config.Identity.HostID
 	h.mu.Lock()
 	rally := h.rallyCountSent(fromID, target.HostID, req.To)
@@ -226,8 +227,11 @@ func fitsBody(env Envelope) bool {
 	if env.Cancel != "" {
 		return utf8.RuneCountInString(env.Text) <= gistMax+1 && len(env.Cancel) <= envelopeIDMax
 	}
-	return env.Text != "" && utf8.RuneCountInString(env.Text) <= messageTextMax
+	return env.Text != "" && fitsMessageText(env.Text)
 }
+
+// fitsMessageText は、ほかのホストへ運ぶワークルーム宛ての文 text が、本文の上限（messageTextMax）までか
+func fitsMessageText(text string) bool { return utf8.RuneCountInString(text) <= messageTextMax }
 
 // fitsSender は、封筒の送り手が形に合うか: AI（ai）ならそのワークルームの名前があり、利用者（user。matomezu ペイロードだけ）なら無い
 func fitsSender(env Envelope) bool {
@@ -317,12 +321,15 @@ func (h *Hub) receiveHeld(records []participantRecord, rooms []workroomRecord, d
 }
 
 // followPeerLines は、行列に残っている、ほかのホストから届いた行を、ペアリングしたホストの今の様子に合わせる: ペアリングを解いたホスト（known に無い）から届いた物は
-// 捨て（返事の送り先をもう引けない）、もう as-user でないホスト（asUser に無い）から届いた物の印を外す。起こす知らせの通り道に貸している行も同じにする
+// 捨て（返事の送り先をもう引けない。そのホストから届いた承認待ちも消す）、もう as-user でないホスト（asUser に無い）から届いた物の印を外す。起こす知らせの通り道に貸している行も同じにする
 // （渡せなければ行列に戻り、「届いた」だけを渡した行は本文を呼び出しの返事で渡すので、そのときは印が無い）（h.mu を持って呼ぶ）
 func (h *Hub) followPeerLines(known, asUser map[string]bool) {
-	// ペアリングを解いたホストとの間の、返事と承認を待つ 1 通も忘れる（receiver.go・peer_payload.go）
+	// ペアリングを解いたホストとの間の、返事と承認を待つ 1 通も忘れ、そのホストから届いた承認待ちも知らせずに消す（receiver.go・peer_payload.go・pending_message.go）
 	h.replies.forgetIf(func(_ string, w replyWait) bool { return w.peer != "" && !known[w.peer] })
 	h.approvalWaits.forgetIf(func(k string, _ pendingReceive) bool { return !known[approvalWaitHost(k)] })
+	if len(h.pending) > 0 && len(h.takePendingHeld(func(p pendingMessage) bool { return !known[p.SenderHost] })) > 0 {
+		h.pendingChangedHeld()
+	}
 	for id, q := range h.wakeQueue {
 		kept := q[:0]
 		for _, it := range q {
@@ -338,11 +345,7 @@ func (h *Hub) followPeerLines(known, asUser map[string]bool) {
 			}
 			kept = append(kept, it)
 		}
-		if len(kept) == 0 {
-			delete(h.wakeQueue, id)
-		} else {
-			h.wakeQueue[id] = kept
-		}
+		h.putWakesLocked(id, kept)
 	}
 }
 

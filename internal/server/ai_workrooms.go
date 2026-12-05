@@ -322,15 +322,17 @@ func (h *Hub) pairedByLabel(label string) (*hostEntrance, *pairedHostRecord, Mes
 	}
 	target, labels := e.peers.byLabel(label)
 	if target == nil {
-		detail := "no paired host is named " + label
-		if len(labels) > 0 {
-			detail += "; the paired hosts are: " + strings.Join(labels, ", ")
-		} else {
-			detail += "; this host is paired with no host"
-		}
-		return e, nil, MessageSent{Reason: "unknown-host", Detail: detail}
+		return e, nil, MessageSent{Reason: "unknown-host", Detail: unknownHostDetail(label, labels)}
 	}
 	return e, target, MessageSent{}
+}
+
+// unknownHostDetail は、ホストエイリアス label のペアリングしたホストが無いときの、AI への断り（ペアリングしたホストのエイリアス labels を添える）
+func unknownHostDetail(label string, labels []string) string {
+	if len(labels) == 0 {
+		return "no paired host is named " + label + "; this host is paired with no host"
+	}
+	return "no paired host is named " + label + "; the paired hosts are: " + strings.Join(labels, ", ")
 }
 
 func (o Options) aiWorkrooms(w http.ResponseWriter, r *http.Request) {

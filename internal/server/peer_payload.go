@@ -6,12 +6,14 @@ package server
 // 届かなかった結果の理由は、決めた物（undeliveredReasons）だけにする
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"slices"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
@@ -26,7 +28,9 @@ type hostQueues struct {
 	waiting map[string][]delivery // ホスト id → 運ぶのを待つ 1 通（入れた順）
 	running map[string]bool       // ホスト id → 運ぶ者が動いているか
 	held    map[string]*heldQueue // ホスト id → 未配達のメッセージ（held_message.go）
-	lent    map[string]lentAssets // 封筒の id → 運んで答えを待つ間、受けるホストに配るアセット（peer_asset.go）
+	// heldKept は、置き場所に書いた、未配達のメッセージの残す形（held_message.go）
+	heldKept json.RawMessage
+	lent     map[string]lentAssets // 封筒の id → 運んで答えを待つ間、受けるホストに配るアセット（peer_asset.go）
 	// 封筒の id → ほかのホストから届いたレシーバー宛ての封筒を行った答えと、覚えた順（peer_asset.go の receiveOnce）
 	received      map[string]*receivedOnce
 	receivedOrder []string
@@ -112,6 +116,20 @@ func (h *Hub) pairedFromHeld(hostID string, sc sendChain) (*pairedFrom, *Perform
 	return &pairedFrom{hostID: hostID, label: label, sender: *sc.from, asUser: r.Requests == requestsAsUser, limit: rallyLimitOf(r)}, nil
 }
 
+// hostIDByLabelHeld は、matomezu ペイロードの送り先に書いたホストエイリアス label の、ペアリングしたホストの id。引けなければ（ほかのホストとのやり取りを止めている・
+// そのエイリアスのホストが無い）、届かなかった結果の先を書いていても、バルクを断る答えを返す（書き方の誤りなので。h.mu を持って呼ぶ）
+func (h *Hub) hostIDByLabelHeld(label string) (string, *Performed) {
+	e := h.entrance.Load()
+	if e == nil {
+		return "", &Performed{OK: false, Reason: reasonRefused, Detail: settingOff + ", so the payload to host " + label + " cannot be sent; nothing was changed"}
+	}
+	target, labels := e.peers.byLabel(label)
+	if target == nil {
+		return "", &Performed{OK: false, Reason: reasonRefused, Detail: unknownHostDetail(label, labels) + "; nothing was changed"}
+	}
+	return target.HostID, nil
+}
+
 // toHostHeld は、ほかのホスト m.To.HostID のワークルームへ運ぶ 1 通（封筒の id は id）を作る。送り手は sender（AI なら参加者 from で、ワークルームの名前 fromRoom）、
 // 運べなかったときに行う届かなかった結果の先は failed（無ければ nil）。今運べないと分かれば、その理由を返す（h.mu を持って呼ぶ）
 func (h *Hub) toHostHeld(m engine.Payload, id string, sender engine.PayloadSender, from, fromRoom string, byPairedHost bool, failed *pendingReceive, now time.Time) (delivery, *Performed) {
@@ -129,11 +147,14 @@ func (h *Hub) toHostHeld(m engine.Payload, id string, sender engine.PayloadSende
 	if m.To.Receiver == "" && !fitsName(m.To.Workroom) {
 		return delivery{}, &Performed{OK: false, Reason: reasonNoRecipient, Detail: fmt.Sprintf("no workroom has a name longer than %d characters, so the payload to host %s cannot be sent", workroomNameMax, label)}
 	}
+	if m.To.Receiver == "" && !fitsMessageText(m.Text) {
+		return delivery{}, &Performed{OK: false, Reason: reasonRefused, Detail: fmt.Sprintf("the text of the payload to the workroom %s on host %s has %d characters, more than the %d another host takes", m.To.Workroom, label, utf8.RuneCountInString(m.Text), messageTextMax)}
+	}
 	env := Envelope{
 		ID:          id,
 		From:        WorkroomAddress{Host: e.config.Identity.HostID, Workroom: fromRoom},
 		To:          WorkroomAddress{Host: m.To.HostID, Workroom: m.To.Workroom},
-		Text:        m.Text,
+		Text:        fullMarked(m.Text), // 文に埋めた印の id は、相手のホストの知っている id でないので完全な id のまま渡す
 		SentAt:      storage.Stamp(now),
 		Sender:      sender.Kind,
 		Plugin:      m.Plugin,
@@ -383,7 +404,7 @@ func replySent(done Performed) MessageSent {
 
 // 承認を待つかもしれない 1 通: ほかのホストのワークルームへ運んだ、届かなかった結果の先を書いた 1 通は、送り先のホストで承認待ちのまま終わったら
 // （キャンセル・上限で捨てる・送り先の参加者が抜ける）、キャンセルの知らせの封筒が届くので、届かなかった結果の先を理由 cancelled で行う。
-// 何を行うかは、こちらが覚えた物だけから決める（封筒の値は使わない）。覚えはメモリだけで、起動し直すと消え、approvalWaitsMax 件を超えたら古い物から忘れる
+// 何を行うかは、こちらが覚えた物だけから決める（封筒の値は使わない）。覚えは置き場所に残し（起動し直しても残る。resident_kept.go）、approvalWaitsMax 件を超えたら古い物から忘れる
 
 // approvalWaitsMax は、承認を待つかもしれない 1 通を覚えておく数
 const approvalWaitsMax = 1000

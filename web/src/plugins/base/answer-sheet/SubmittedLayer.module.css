@@ -1,0 +1,41 @@
+/* ステージいっぱいの覆い: 左右はクエスチョンの画面と同じ外の色。ステージに開いたページが無いとテーマの値が無いので、スキンの色にする */
+.cover {
+  position: absolute;
+  inset: 0;
+  background: var(--theme-surface, var(--skin-stage));
+  color: var(--theme-text, var(--skin-text));
+  text-align: center;
+  z-index: 1;
+}
+/* クエスチョンの画面の列と同じ幅の、紙の色の列（外との境に線を引く）。真ん中に印・様子・リンク・ボタン */
+.column {
+  box-sizing: border-box;
+  max-width: 880px;
+  height: 100%;
+  margin: 0 auto;
+  border-inline: 1px solid color-mix(in srgb, var(--theme-text, var(--skin-text)) 20%, transparent);
+  background: var(--theme-paper, var(--skin-surface));
+  display: grid;
+  place-items: center;
+}
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.mark {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--theme-text, var(--skin-text)) 8%, transparent);
+  color: var(--theme-accent, var(--skin-accent));
+  font-size: 26px;
+}
+.text {
+  margin: 0;
+  font-size: 18px;
+  font-weight: bold;
+}

@@ -10,6 +10,7 @@ import type { PendingMessage } from "../../../store/host-state"
 import type { ContextUse, ParticipantLive } from "../../../store/state"
 import { useActor, useInstance, useMatomezuState } from "../../../ui/store-context"
 import { useActions, useCoreCatalog, useUserSetting } from "../../../ui/view-hooks"
+import { isAnswerReceipt, type SheetOrReceipt } from "../answer-sheet/receipt"
 import { kit } from "../kit"
 import { refusalMessage } from "../utils/refusal"
 import { useNow } from "../utils/useNow"
@@ -226,24 +227,26 @@ export function useContextGauge(use: ContextUse | typeof NO_CONTEXT_USE): Contex
   return useMemo(() => contextGauge(use, scale), [use, scale])
 }
 
-// アンサーシートのクエスチョン: ワーカーブックに在るシートの、そのブックの作業のレコード（work）と、クエスチョン（バインダ）の名前（title）。
-// ワーカーブックに無いシート・クエスチョンが無くなったシートは入れない。ブックの中身を持たずに引ける（フォルダの表から）
+// アンサーシートかアンサー控えのクエスチョン: ワーカーブックに在るシート・控えの、そのブックの作業のレコード（work）と、クエスチョンの名前（title）。
+// 名前は、シートならクエスチョン（バインダ）の今の名前、控えならサブミットの時の名前（クエスチョンはもう無い）。
+// ワーカーブックに無い物・クエスチョンが無くなったシートは入れない。ブックの中身を持たずに引ける（フォルダの表から）
 interface SheetQuestion {
   work: WorkKey
   title: string
 }
+// フォルダの表の 1 行 folder がバインダなら、その名前
+const binderTitle = (folder: { folderRole: string; title?: string } | undefined): string | undefined =>
+  folder?.folderRole === "binder" ? (folder.title ?? "") : undefined
 // 1 件を区切りの字でつないだ文字列にして選ぶ（文字だけの並びなので、浅く比べて描き直しを決められる）
 const SEP = "\u0000"
-export function useSheetQuestions(
-  sheets: readonly { id: string; book: string; binder: string }[],
-): ReadonlyMap<string, SheetQuestion> {
+export function useSheetQuestions(sheets: readonly SheetOrReceipt[]): ReadonlyMap<string, SheetQuestion> {
   const lines = useMatomezuState(
     useShallow(s =>
       sheets.flatMap(sheet => {
-        const binder = s.folders[sheet.binder]
-        if (binder?.folderRole !== "binder") return []
+        const title = isAnswerReceipt(sheet) ? sheet.title : binderTitle(s.folders[sheet.binder])
+        if (title === undefined) return []
         const work = workerBookWorkOf(s.folders, sheet.book)
-        return work ? [[sheet.id, work.subject, work.id, binder.title].join(SEP)] : []
+        return work ? [[sheet.id, work.subject, work.id, title].join(SEP)] : []
       }),
     ),
   )

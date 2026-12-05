@@ -1,16 +1,18 @@
 // フッタメニューの地図（ウィジェット footer-menu-minimap）: 拡大縮小の帯（base/zoom の ZoomBar）を左に寄せて置き、その真上に、ミニマップ（base/minimap の MinimapView）の台を
-// 帯の左端にそろえて、行にぴったり付けて載せる（台は帯より広く、右隣のスロットの上にかかってよい）。紙の無いステージでは描かない
+// 帯の左端にそろえて、行にぴったり付けて載せる（台は帯より広く、右隣のスロットの上にかかってよい）。ミニマップを出さないステージ（base/minimap の minimapShown）では描かない
 import type { CSSProperties } from "react"
-import { NO_PAPER, paperOf } from "../../../core/stage"
 import { useStageHere } from "../../../ui/scope"
+import { useCatalog } from "../../../ui/store-context"
 import { MINIMAP_SIZE as MAP } from "../minimap/geometry"
 import { MinimapView } from "../minimap/MinimapView"
+import { minimapShown } from "../minimap/shown"
 import { ZoomBar } from "../zoom/ZoomBar"
 import styles from "./FooterMenuMinimap.module.css"
 
 export function FooterMenuMinimap() {
-  const hasPaper = useStageHere(st => st !== null && paperOf(st) !== NO_PAPER)
-  if (!hasPaper) return null
+  const catalog = useCatalog().core
+  const shown = useStageHere(st => st !== null && minimapShown(catalog, st))
+  if (!shown) return null
   const size = { ["--map-w" as string]: `${MAP.w}px`, ["--map-h" as string]: `${MAP.h}px` } as CSSProperties
   return (
     <div className={styles.cell} style={size}>

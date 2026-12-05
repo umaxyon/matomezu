@@ -9,6 +9,7 @@ import {
   type ActionOn,
   type ActionTarget,
   type AIEditTicketChange,
+  type LibraryAIEditTicketChange,
   type OtherRecord,
   type RefreshRequest,
   takesBook,
@@ -22,6 +23,7 @@ import { isHeld, type Library, type PageRow, type TableChanges } from "./folders
 import { bookMetaOf, bookOf, unheldIn } from "./folders-books"
 import { changesBetween, createdIn, noChanges, placedChanges, rowChanges, withChanges } from "./folders-changes"
 import { bookIdOf, inTrash, outsideBinderIn, outsideBinderMetaIn, permissionFoldersOf, treeHolds } from "./folders-tree"
+import { idInText } from "./id-in-text"
 import type { Books } from "./library"
 import {
   boundRemovals,
@@ -86,8 +88,9 @@ export type PerformedIn =
       recordAnnotations?: readonly RecordAnnotationsChange[] // アノテーションが変わったレコードの、新しい並び（レコードが変わって結び付く物が無くなったときも）
       records?: readonly RecordChange[] // レコードか書庫が対象のアクションで変わったレコード（レコードが対象なら宛先の 1 件が先で、ほかは run が返した順。1 つのトランザクションで当てる）
       counters?: Counters // レコードか書庫が対象のアクションが進めた番号（種類の id → 区切り → 次の番号。進めた区切りだけ）
-      aiEditTickets?: readonly AIEditTicketChange[] // レコードが対象のアクションが返した、AI 編集チケットの変え方の並び（レコードと同じ 1 回の書き込みで当てる）
-      payloads?: readonly SentPayload[] // レコードが対象のアクションが返した、送る matomezu ペイロードの並び（常駐がバルクの書き込みと一緒に送る）
+      // レコードか書庫が対象のアクションが返した、AI 編集チケットの変え方の並び（レコードと同じ 1 回の書き込みで当てる。書庫が対象なら変え方ごとに種類を持つ）
+      aiEditTickets?: readonly (AIEditTicketChange | LibraryAIEditTicketChange)[]
+      payloads?: readonly SentPayload[] // レコードか書庫が対象のアクションが返した、送る matomezu ペイロードの並び（常駐がバルクの書き込みと一緒に送る）
       refreshRequest?: RefreshRequest // 書庫かレコードが対象のアクションが返したリフレッシュリクエスト（常駐が、バルクが通ったら行った参加者に覚える）
       // records のうち、フォローステップが応じて変えたレコード（core/mediator/follow.ts。常駐は、行う者に関わらず、これが編集ロックに当たれば断る）
       followed?: readonly { subject: string; id: string }[]
@@ -164,7 +167,7 @@ function noRecord(
   return {
     ok: false,
     reason: "no-record",
-    detail: `there is no ${target} record with the id ${wanted} (on.record is the id of a record of the action's subject${list}).${about}`,
+    detail: `there is no ${target} record with the id ${idInText(wanted)} (on.record is the id of a record of the action's subject${list}).${about}`,
   }
 }
 
@@ -411,6 +414,8 @@ function changedLibrary(naming: Naming, world: World, done: ReturnType<typeof pe
     result: done.result,
     ...(noChanges(changes) ? {} : { changes }),
     ...(Object.keys(changed).length === 0 ? {} : { annotations: changed }),
+    ...(done.aiEditTickets ? { aiEditTickets: done.aiEditTickets } : {}),
+    ...(done.payloads ? { payloads: done.payloads } : {}),
     ...(done.refreshRequest ? { refreshRequest: done.refreshRequest } : {}),
   }
 }
@@ -562,7 +567,7 @@ function performRecord(
       return {
         ok: false,
         reason: "refused",
-        detail: `the ${target} record ${made} is already there: change it with on.record set to ${made}; leaving on out makes a new record`,
+        detail: `the ${target} record ${idInText(made)} is already there: change it with on.record set to ${idInText(made)}; leaving on out makes a new record`,
       }
     changes.push({ subject: target, id: made, record: next })
   }

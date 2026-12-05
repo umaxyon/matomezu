@@ -61,6 +61,7 @@ import {
 } from "./library"
 import {
   actionNeedsOf,
+  aiFullsOf,
   aiRecordsOf,
   aiRowsOf,
   keysOf,
@@ -292,6 +293,10 @@ const UI_EXPORTS = uiExports()
 // 並びは受けた順のまま。形に合わない・種類の関数が投げたレコードは id だけの行にする（数と続きが食い違わないように）
 ;(globalThis as { matomezuAiRows?: (kind: string, records: string) => string }).matomezuAiRows = (kind, records) =>
   aiRowsOf(assembled, kind, records)
+
+// 種類 kind のレコード records（JSON の並び）の、read_records の全文（id・ids）で AI に返す中身（aiFull。受けた順のまま）。aiFull を書かない種類は null
+;(globalThis as { matomezuAiFulls?: (kind: string, records: string) => string }).matomezuAiFulls = (kind, records) =>
+  aiFullsOf(assembled, kind, records)
 
 // 種類 subject のレコード records（JSON。id → レコード）の、索引キーの値（id → 名前 → 値）。常駐が、宣言が変わったあとに置き場所へ入れ直すのに引く
 ;(globalThis as { matomezuKeysOf?: (subject: string, records: string) => string }).matomezuKeysOf = (

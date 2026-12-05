@@ -2,6 +2,7 @@
 // 一覧は外を押すか Esc で閉じる
 import { useEffect, useRef, useState } from "react"
 import { useMessages } from "../../../plugin-api/ui"
+import { onPressAnywhere } from "../../base/ui"
 import type { TagRecord } from "../board/shown"
 import { TagBadge } from "../board/TagBadge"
 import { PlusIcon } from "../icons"
@@ -35,10 +36,10 @@ export function TagPicker({
       e.stopPropagation()
       setOpen(false)
     }
-    document.addEventListener("pointerdown", down, true)
+    const stopPress = onPressAnywhere(down)
     document.addEventListener("keydown", key, true)
     return () => {
-      document.removeEventListener("pointerdown", down, true)
+      stopPress()
       document.removeEventListener("keydown", key, true)
     }
   }, [open])

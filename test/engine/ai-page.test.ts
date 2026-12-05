@@ -117,3 +117,23 @@ test("items とビューが描く物（aiDrawn）を両方持つタイプの目�
   // バックヤードに無いブックのページには置かない
   expect(JSON.parse(pageOutlineForAi(of, page, { book: "b2", backyards: "[]" })).drawn).toBeUndefined()
 })
+
+test("アンサー控えの全文（aiFull）は、写したページを read_page と同じ形にする（背景は名前だけ）。aiFull を書かない種類は null", () => {
+  const fulls = globalThis as unknown as { matomezuAiFulls(kind: string, records: string): string }
+  const receipt = {
+    id: "s1",
+    book: "b1",
+    title: "配置の相談",
+    workroom: "r1",
+    answers: {},
+    sent: [],
+    pages: [withSlide(drawingPage("p2", { title: "p2" }), [text("t1")])],
+    openedAt: "2026-12-05T00:00:00.000Z",
+    submittedAt: "2026-12-05T00:01:00.000Z",
+  }
+  const [full] = JSON.parse(fulls.matomezuAiFulls("@matomezu/base:answer-receipt", JSON.stringify([receipt])))
+  expect(full.pages[0].slide).toBeUndefined()
+  expect(full.pages[0].background).toEqual({ texts: ["社外秘"] })
+  expect(full.answers).toEqual({})
+  expect(fulls.matomezuAiFulls("@matomezu/base:mail", JSON.stringify([receipt]))).toBe("null")
+})

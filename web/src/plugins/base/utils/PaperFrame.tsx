@@ -2,7 +2,7 @@
 // レイヤー（スロット book-layers）のうち紙の座標で描くレイヤーは、どれもこの枠の中に描くので、パンと倍率が同じに効く。
 // 倍率と、開いたページのプレゼンテーションのビューが決める移り変わりの値（PresentationViewDef の motion）が変わったときだけ、なめらかに移す（どのレイヤーの枠も同じ値で動く）。
 // 中には、紙の倍率を --paper-zoom で渡す（画面の上で同じ大きさに出す物が打ち消すのに使う）。紙が無ければ何も描かない
-import type { CSSProperties, HTMLAttributes, ReactNode } from "react"
+import type { CSSProperties, HTMLAttributes, ReactNode, Ref } from "react"
 import { pageType } from "../../../core/core-catalog"
 import { NO_PAGE_TYPE, NO_PAPER, NO_STAGE, placement, shownType } from "../../../core/stage"
 import type { StageView } from "../../../core/workspace"
@@ -14,6 +14,7 @@ type Props = Omit<HTMLAttributes<HTMLDivElement>, "style" | "children"> & {
   stage: StageView
   style?: CSSProperties
   children?: ReactNode
+  ref?: Ref<HTMLDivElement>
 }
 
 export function PaperFrame({ stage, style, children, ...rest }: Props) {

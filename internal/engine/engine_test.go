@@ -843,6 +843,36 @@ func TestAIPageShowsOnlyTheTextsOfABackground(t *testing.T) {
 	}
 }
 
+// read_records の全文は、種類の aiFull を通す: アンサー控えの写したページは、read_page と同じく背景を名前だけにする。aiFull を書かない種類は、渡したまま
+func TestAIFullsShowTheReceiptPagesAsReadPageDoes(t *testing.T) {
+	t.Parallel()
+	e := newEngine(t)
+	page := `{"kind":"page","id":"p1","type":"@matomezu/drawing:drawing","title":"P","paper":"@matomezu/base:a4","orientation":"landscape","slide":[` +
+		`{"id":"s1","item":"@matomezu/slide:slide-text","x":1,"y":2,"w":300,"h":40,"props":{"text":"社外秘"}}]}`
+	receipt := json.RawMessage(`{"id":"s1","book":"b1","title":"相談","workroom":"r1","answers":{},"sent":[],"pages":[` + page +
+		`],"openedAt":"2026-12-05T00:00:00.000Z","submittedAt":"2026-12-05T00:01:00.000Z"}`)
+	fulls, err := e.AIFulls("@matomezu/base:answer-receipt", []json.RawMessage{receipt}, nil)
+	if err != nil || len(fulls) != 1 {
+		t.Fatalf("AIFulls = %s, %v", fulls, err)
+	}
+	var got struct {
+		Pages []struct {
+			Slide      json.RawMessage `json:"slide"`
+			Background struct {
+				Texts []string `json:"texts"`
+			} `json:"background"`
+		} `json:"pages"`
+	}
+	if err := json.Unmarshal(fulls[0], &got); err != nil || len(got.Pages) != 1 || got.Pages[0].Slide != nil || len(got.Pages[0].Background.Texts) != 1 {
+		t.Fatalf("receipt = %s, %v", fulls[0], err)
+	}
+	ticket := json.RawMessage(`{"id":"t1"}`)
+	same, err := e.AIFulls("@matomezu/taskboard:ticket", []json.RawMessage{ticket}, nil)
+	if err != nil || len(same) != 1 || string(same[0]) != string(ticket) {
+		t.Fatalf("AIFulls of a kind without aiFull = %s, %v", same, err)
+	}
+}
+
 func TestAIPageOutlineListsTheTopItemsWithTheirSizes(t *testing.T) {
 	t.Parallel()
 	e := newEngine(t)
