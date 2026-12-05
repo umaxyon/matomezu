@@ -38,8 +38,9 @@ type writePlan struct {
 // planWrites は out の変えた物を、置き場所に書く形（batch）と、当てる物にする。何も変えない（h.mu を持って呼ぶ）。
 // out に同じページ・フォルダ・レコードが 2 つあれば error（版は置いてある版から決めるので、書く前に止める。repeatedChanges）。
 // 新しく足すページ・フォルダの id が、世界にもう在れば nil を返す（エンジンが受けたのは要るブックだけなので、ほかのブックと重なっていないかは、ここで確かめる。
-// ページもフォルダも id は世界の中で重ならず、エントリはちょうど 1 つのフォルダに入る）
-func (h *Hub) planWrites(out engine.Output, by, act, at string) (*writePlan, error) {
+// ページもフォルダも id は世界の中で重ならず、エントリはちょうど 1 つのフォルダに入る）。
+// workroom は、開く AI 編集チケットに持たせる、行った者のワークルーム（openerWorkroom）
+func (h *Hub) planWrites(out engine.Output, by, act, at, workroom string) (*writePlan, error) {
 	if err := repeatedChanges(out); err != nil {
 		return nil, err
 	}
@@ -127,7 +128,7 @@ func (h *Hub) planWrites(out engine.Output, by, act, at string) (*writePlan, err
 			}
 		}
 		if len(unseen) > 0 {
-			tickets, ticketsChanged = recordedTickets(tickets, act, at, unseen), true
+			tickets, ticketsChanged = recordedTickets(tickets, act, at, workroom, unseen), true
 		}
 	}
 	if len(out.Settings) > 0 {
@@ -145,7 +146,13 @@ func (h *Hub) planWrites(out engine.Output, by, act, at string) (*writePlan, err
 		if !has[c.Book] {
 			continue
 		}
-		if list, changed := changedTickets(tickets, c.Subject, c, at); changed {
+		if list, changed := changedTickets(tickets, c.Subject, c, at, workroom); changed {
+			tickets, ticketsChanged = list, true
+		}
+	}
+	// 消したワークルーム（役 workrooms の種類のレコード）の AI が行った物は、渡す先が無いので消す
+	if rooms := h.workroomsGone(out.Records); len(rooms) > 0 {
+		if list, changed := ticketsOutside(tickets, rooms); changed {
 			tickets, ticketsChanged = list, true
 		}
 	}

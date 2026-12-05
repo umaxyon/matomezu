@@ -1846,7 +1846,7 @@ func TestChangeProposal(t *testing.T) {
 		t.Fatalf("proposal-settle = %s", got)
 	}
 	want := `"failed":[{"book":"b1","title":"T","key":"` + sent.Result.Mail + `","changed":["` + k1 + `"]}]`
-	if _, got := send(t, "GET", s.URL+"/api/ai/awaiting", "", ai); !strings.Contains(got, want) {
+	if _, got := send(t, "GET", s.URL+"/api/ai/awaiting?session=e2e-ai", "", ai); !strings.Contains(got, want) {
 		t.Fatalf("awaiting = %s", got)
 	}
 }

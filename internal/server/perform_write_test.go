@@ -193,7 +193,7 @@ func TestAIEditTicketChangesMatchTheirOwnSubject(t *testing.T) {
 	plan, err := hub.planWrites(engine.Output{OK: true, AIEditTickets: []engine.AIEditTicketChange{
 		{Subject: "ex:b", Book: "b1", Key: "k", Outcome: "failed", Changed: []string{"x"}},
 		{Subject: "ex:a", Book: "b1", Key: "k", Outcome: "closed"},
-	}}, "window", "", "t1")
+	}}, "window", "", "t1", "")
 	if err != nil || plan == nil || plan.tickets == nil {
 		t.Fatalf("plan = %+v, %v", plan, err)
 	}
@@ -216,7 +216,7 @@ func TestAIEditTicketDoesNotWaitForFollowOnlyRows(t *testing.T) {
 		}
 	}
 	unseenOf := func(out engine.Output) []string {
-		plan, err := hub.planWrites(out, "ai", "a1", "t1")
+		plan, err := hub.planWrites(out, "ai", "a1", "t1", "w")
 		if err != nil || plan == nil {
 			t.Fatalf("plan = %+v, %v", plan, err)
 		}
@@ -519,13 +519,13 @@ func TestPlanWritesStopsOnARepeatedChange(t *testing.T) {
 		"record ex:a r1": {OK: true, Records: []engine.RecordChange{{Subject: "ex:a", ID: "r1", Record: row}, {Subject: "ex:a", ID: "r1", Record: row}}},
 	}
 	for want, out := range cases {
-		if plan, err := hub.planWrites(out, "window", "", "t"); err == nil || plan != nil || !strings.Contains(err.Error(), want) {
+		if plan, err := hub.planWrites(out, "window", "", "t", ""); err == nil || plan != nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: plan = %v, %v", want, plan, err)
 		}
 	}
 	// 種類の違う同じ id は別のレコード
 	other := engine.Output{OK: true, Records: []engine.RecordChange{{Subject: "ex:a", ID: "r1", Record: row}, {Subject: "ex:b", ID: "r1", Record: row}}}
-	if _, err := hub.planWrites(other, "window", "", "t"); err != nil {
+	if _, err := hub.planWrites(other, "window", "", "t", ""); err != nil {
 		t.Fatalf("two subjects = %v", err)
 	}
 }
