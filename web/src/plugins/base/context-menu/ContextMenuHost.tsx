@@ -1,6 +1,6 @@
 // 右クリックのメニューの置き場（ウィジェット menu-host）: store の開いているメニュー（contextMenu）を、押した位置に、
 // UI マッピングに書いたそのメニューのコマンドの並びで描く（区切り線も）。出ていないコマンドは並べず、押せないものは押せない見た目にする。出るコマンドが無ければ閉じる。
-// 外を押す・閉じるキー（キーバインドの menu-close。既定は Escape と Space）・窓の大きさが変わると閉じ（窓から離れただけでは閉じない）、
+// 外を押す（HTML のページの iframe の中も）・閉じるキー（キーバインドの menu-close。既定は Escape と Space）・窓の大きさが変わると閉じ（窓から離れただけでは閉じない）、
 // 項目を押すと閉じてから、右クリックされた物を渡してコマンドを呼ぶ。項目の横には、そのコマンドのキーを添える。
 // 中の項目は、メニューを開いた場所の中で描く（ui/opened-place.tsx）。
 // 押した物にアンカーが付いていれば、どのメニューにも、区切り線のあとに UI マッピングの anchorMenu のコマンドを足し、押した物のアンカーの id を渡す。
@@ -25,6 +25,7 @@ import { OnStopped, PluginViewBoundary } from "../../../ui/plugin-view-boundary"
 import { useMatomezuState, useStoreActions, useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { fitInside } from "../utils/fit"
+import { onPressAnywhere } from "../utils/iframes"
 import { topModal, useLayerOrigin } from "../utils/layer"
 import { useAnchorContextMenu } from "./anchor-context"
 import styles from "./ContextMenuHost.module.css"
@@ -109,10 +110,10 @@ function ContextMenu({
     const onPointerDown = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) closeContextMenu()
     }
-    document.addEventListener("pointerdown", onPointerDown, true)
+    const stopPress = onPressAnywhere(onPointerDown) // HTML のページ（iframe）の中の押しでも閉じる
     window.addEventListener("resize", closeContextMenu)
     return () => {
-      document.removeEventListener("pointerdown", onPointerDown, true)
+      stopPress()
       window.removeEventListener("resize", closeContextMenu)
     }
   }, [closeContextMenu])

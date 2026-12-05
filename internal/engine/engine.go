@@ -91,6 +91,7 @@ type Engine struct {
 	assetPages    func(string, string) string
 	pageUsers     func(string, string, string) string
 	needs         func(string, string) string
+	idPaths       func(string, string) string
 	roles         func() string
 	aiRecords     func(string, string, string, string) string
 	recordBooks   func(string, string, string) string
@@ -275,6 +276,7 @@ func New() (*Engine, error) {
 		{"matomezuAiRecords", &e.aiRecords},
 		{"matomezuRecordBooks", &e.recordBooks},
 		{"matomezuActionNeeds", &e.needs},
+		{"matomezuActionIdPaths", &e.idPaths},
 		{"matomezuJoinedText", &e.joinedMsg},
 		{"matomezuWorkTitle", &e.workTitle},
 		{"matomezuLeftTitle", &e.leftTitle},

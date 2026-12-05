@@ -6,6 +6,7 @@ import { z } from "zod"
 import {
   type Book,
   findPage,
+  idRef,
   NO_PAGE,
   NO_WORKROOM,
   type Point,
@@ -39,7 +40,9 @@ const FIGURE_MAX = { w: FIGURE_WIDTH * 2, h: FIGURE_WIDTH * 1.5 }
 
 const SCRAP = z
   .strictObject({
-    page: z.string().min(1).describe("The id of the page to show a part of (draw it first, in the same worker book)"),
+    page: idRef(z.string().min(1)).describe(
+      "The id of the page to show a part of (draw it first, in the same worker book)",
+    ),
     area: z
       .strictObject({ x: z.number(), y: z.number(), w: z.number().positive(), h: z.number().positive() })
       .describe(SCRAP_AREA_AI),

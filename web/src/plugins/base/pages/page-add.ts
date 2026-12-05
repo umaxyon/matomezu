@@ -21,6 +21,7 @@ import type { Declined } from "../../../core/def/action"
 import { GROW_CHOICES, ORIENTATIONS } from "../../../core/def/paper"
 import { freeTitle } from "../../../core/entry-titles"
 import { translate } from "../../../core/i18n/i18n"
+import { idRef } from "../../../core/id-ref"
 import type { ItemPage } from "../../../core/placed"
 import type { StageLineup } from "../../../core/schema/book"
 import { parsedPageSettings, settingsArgs, settingsFromArgs, settleBook } from "../book-settings"
@@ -45,7 +46,10 @@ export const NEW_PAGE_ARGS = z.strictObject({
   fields: z.record(z.string(), z.unknown()).optional(), // タイプがページに足したフィールド（形はタイプが決める）
   // まとまるタイプのページを入れる所: 今あるバインダ（binder はその id）か、新しく作るバインダ（newBinder はその名前）。まとまらないタイプは書かない
   into: z
-    .union([z.strictObject({ binder: z.string().min(1) }), z.strictObject({ newBinder: z.string().trim().min(1) })])
+    .union([
+      z.strictObject({ binder: idRef(z.string().min(1)) }),
+      z.strictObject({ newBinder: z.string().trim().min(1) }),
+    ])
     .optional(),
   // 入れる所（足す前の並びで、その番号の前。無ければ最後）。バインダに入れるページはバインダの中の番号、新しいバインダと、まとまらないタイプのページはブックの並びの番号
   index: z.number().int().min(0).optional(),

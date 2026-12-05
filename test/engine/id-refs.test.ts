@@ -1,0 +1,66 @@
+// 引数の中の id の入る所（engine/id-refs.ts）: 形が値で変わる引数（選んだアイテムの項目・乗せた変更の引数・貼る写し）も、値に合う形の idRef の印で辿ること
+
+import { expect, test } from "bun:test"
+import { actionIdPathsOf } from "../../web/src/engine/id-refs"
+import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
+import { assemble } from "../../web/src/store/plugin"
+
+const ASSEMBLED = assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER)
+const pathsOf = (action: string, args: unknown) => JSON.parse(actionIdPathsOf(ASSEMBLED, action, JSON.stringify(args)))
+
+const SCRAP_BOX = "@matomezu/scrap:shape-scrap-box"
+const SCRAP = { page: "aaaa1111", area: { x: 0, y: 0, w: 10, h: 10 }, scale: 1 }
+
+test("item-place・slide-place は、置くアイテムの項目の形で props を辿る", () => {
+  expect(pathsOf("@matomezu/paper:item-place", { item: SCRAP_BOX, props: SCRAP })).toEqual([["props", "page"]])
+  expect(pathsOf("@matomezu/slide:slide-place", { item: SCRAP_BOX, props: SCRAP })).toEqual([["props", "page"]])
+  expect(
+    pathsOf("@matomezu/paper:item-place", { item: "@matomezu/box:shape-box", props: { title: "aaaa1111" } }),
+  ).toEqual([])
+  expect(pathsOf("@matomezu/paper:item-place", { item: "no-such-item", props: SCRAP })).toEqual([])
+})
+
+// item は許可スコープが名乗る引数
+test("item-update・slide-update は、渡した項目を全部持つ形のアイテムの全部が印を付けた所を辿る", () => {
+  const update = (action: string, props: object) => pathsOf(action, { item: "s1", props }).sort()
+  expect(update("@matomezu/paper:item-update", { page: "aaaa1111" })).toEqual([["item"], ["props", "page"]].sort())
+  expect(update("@matomezu/paper:item-update", { page: "aaaa1111", line: null })).toEqual(
+    [["item"], ["props", "page"]].sort(),
+  )
+  expect(update("@matomezu/slide:slide-update", { page: "aaaa1111", scale: 2 })).toEqual(
+    [["item"], ["props", "page"]].sort(),
+  )
+  expect(update("@matomezu/paper:item-update", { title: "aaaa1111" })).toEqual([["item"]])
+})
+
+test("item-paste は、写しのアイテムごとのデータの形で辿る（子の形も）", () => {
+  const scrap = { id: "s1", x: 0, y: 0, item: SCRAP_BOX, props: SCRAP }
+  const box = { id: "b1", x: 0, y: 0, item: "@matomezu/box:shape-nest-box", props: {}, shapes: [scrap] }
+  expect(pathsOf("@matomezu/paper:item-paste", { shapes: [scrap, box] })).toEqual([
+    ["shapes", 0, "props", "page"],
+    ["shapes", 1, "shapes", 0, "props", "page"],
+  ])
+})
+
+test("proposal-send は、乗せた変更ごとに、そのアクションの引数の id の入る所（許可スコープが名乗る引数も）と on.page を辿る", () => {
+  const changes = [
+    {
+      action: "@matomezu/paper:item-update",
+      args: { item: "s1", props: { page: "aaaa1111" } },
+      on: { page: "bbbb2222" },
+    },
+    { action: "@matomezu/base:page-update", args: { title: "cccc3333" }, on: { page: "bbbb2222" } },
+    { action: "@matomezu/base:entry-trash", args: { entry: "dddd4444" } },
+    { action: "no-such-action", args: { page: "eeee5555" } },
+  ]
+  expect(pathsOf("@matomezu/base:proposal-send", { from: "ai", title: "t", book: "ffff6666", changes }).sort()).toEqual(
+    [
+      ["book"],
+      ["changes", 0, "args", "item"],
+      ["changes", 0, "args", "props", "page"],
+      ["changes", 0, "on", "page"],
+      ["changes", 1, "on", "page"],
+      ["changes", 2, "args", "entry"],
+    ].sort(),
+  )
+})

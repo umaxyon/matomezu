@@ -1,7 +1,7 @@
 // 横断検索: コントロールセンターの虫メガネか Ctrl+Shift+F で左サイドパネルに開く。全文で打つと横断検索の当たりが並び、押すとチケットスクリーンが開く（パネルは開いたまま）。
 // チケットモードは、パネルを開いたままボードを絞り（書庫が前なら引っ込めてボードを出し）、閉じても絞ったままにして、ボードの上の印の × で戻す
 import { expect, type Page, test } from "./fixtures"
-import { aiPerform } from "./helpers/ai"
+import { aiPerform, fullIds } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { leftSidePanel } from "./helpers/side-panel"
 import { storedRecords } from "./helpers/stored"
@@ -28,7 +28,12 @@ async function setup(page: Page, word: string) {
     action: "@matomezu/taskboard:ticket-add",
     args: { project: first.id, name: "ほかのチケット", lane },
   })
-  return { project: first.id, hit: hit.result!.ticket!, label: hit.result!.label!, other: other.result!.ticket! }
+  return fullIds(page, {
+    project: first.id,
+    hit: hit.result!.ticket!,
+    label: hit.result!.label!,
+    other: other.result!.ticket!,
+  })
 }
 // setup のあと、プロジェクトボードを見せる（絞る前からチケットカードを見る物）
 async function setupOnBoard(page: Page, word: string) {
@@ -207,7 +212,7 @@ test("隠している未分類のチケットも、絞りに合えば未分類�
     action: "@matomezu/taskboard:ticket-add",
     args: { project, name: `${word}のチケット`, lane: "unsorted" },
   })
-  const card = page.locator(`[data-card="${hidden.result!.ticket!}"]`)
+  const card = page.locator(`[data-card="${(await fullIds(page, hidden.result!)).ticket!}"]`)
   const board = page.locator(`[data-board="${project}"]`)
   const unsorted = board.locator('[data-lane="unsorted"]')
   // 未分類は隠している（プロジェクトの既定）

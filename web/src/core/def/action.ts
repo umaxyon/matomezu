@@ -1,7 +1,7 @@
 // アクションの定義: できること（動詞）。データを変える入口はアクションだけで、画面の操作も AI の操作も同じものを通る。
 // run は新しい値と結果（作ったものの id など）を返す純粋な関数。対象に合わなければ null を返して断る
 
-import type { z } from "zod"
+import { z } from "zod"
 import { type Actor, isUser } from "../actor"
 import type { AnnotationsOn } from "../annotation"
 import type { ActionExtras, SubjectId, SubjectTable } from "../catalog"
@@ -18,15 +18,16 @@ import type { Book, StageLineup } from "../schema/book"
 import type { Settings } from "../settings"
 import { type PageTypeDef, placeableOf } from "./page-type"
 import type { Payload, Received, Receives, ReceivesFrom } from "./payload"
-import type {
-  AnyLibraryScope,
-  AnyPagePermissionScope,
-  AnyPermissionScope,
-  AnySettingsScope,
-  LibraryScope,
-  PagePermissionScope,
-  PermissionScope,
-  SettingsScope,
+import {
+  type AnyLibraryScope,
+  type AnyPagePermissionScope,
+  type AnyPermissionScope,
+  type AnySettingsScope,
+  type LibraryScope,
+  type PagePermissionScope,
+  type PermissionScope,
+  type SettingsScope,
+  scopeIdArgsShape,
 } from "./permission-scope"
 
 // 対象ごとの、アクションが受け取って返すデータ。library は書庫（ページの行と、フォルダの行。core/folders.ts）、settings は利用者の設定で、
@@ -351,6 +352,9 @@ export interface ActionDef<
   args: z.ZodType<A, I> // 引数の形（AI にもこの形で見せる）
   // AI に見せる引数の形を、機能台帳から組み立てる（ページのタイプが足す項目など。無ければ args）。受け付けるかは run が確かめる
   describeArgs?(catalog: CoreCatalog): z.ZodType
+  // 引数の形が値で変わる所（選んだアイテムの項目・乗せたアクションの引数など）の形を、引数の値 args（確かめる前の値）と機能台帳から組み立てる。
+  // 常駐が引数の中の id の入る所（idRef の印）を探すときだけ、args（describeArgs があればその形）に重ねて辿る。確かめにも AI に見せるのにも使わない
+  argsShapeFor?(args: unknown, catalog: CoreCatalog): z.ZodType
   // 許可スコープ（ブックが対象・ページが対象・書庫が対象・利用者の設定が対象のアクションは必ず書く。どの形かは target で決まる）。
   // ブックとページと書庫では、守るのは認可ステップが行った後に見る実際の変化（PermissionDef の keeps）
   permissionScope?: AnyPermissionScope | AnyPagePermissionScope | AnyLibraryScope | AnySettingsScope
@@ -367,6 +371,17 @@ export const changesBookOnly = (def: Pick<ActionDef, "target" | "permissionScope
 // run がブックそのものを受けるアクションか（ブック自身だけを変えるか、takesBook を書いた、ブックが対象のアクション）。ブックにだけ行え、ブックの外のバインダには行えない
 export const takesBook = (def: Pick<ActionDef, "target" | "permissionScope" | "takesBook">): boolean =>
   changesBookOnly(def) || (def.target === "book" && def.takesBook === true)
+
+// アクション def の引数の値 args の、id の入る所（idRef の印）を辿る形: 引数の形（describeArgs があればその形）と、値で決まる形（argsShapeFor）と、
+// 許可スコープが名乗る引数の印を重ねた物。常駐が AI の送った id の先頭 8 文字を完全な id に直す所を決める（engine/id-refs.ts。乗せたアクションの引数の中も）
+export function actionIdShape(
+  def: Pick<ActionDef, "args" | "describeArgs" | "argsShapeFor" | "permissionScope">,
+  args: unknown,
+  catalog: CoreCatalog,
+): z.ZodType {
+  const more = [def.argsShapeFor?.(args, catalog), scopeIdArgsShape(def.permissionScope)]
+  return more.reduce<z.ZodType>((all, s) => (s ? z.intersection(all, s) : all), def.describeArgs?.(catalog) ?? def.args)
+}
 
 // タイプに依らない付く先の書き方は、対象で決まる: ページが対象のアクションは pages、ほかは books（もう一方は型の誤り）
 export type AttachFor<T extends ActionTarget> = T extends "page"
