@@ -78,6 +78,8 @@ export type TesterState = {
   // integrated を書き出し終えた先頭
   reported?: string
   red: Red[]
+  // integration が赤くなった時刻（main を進めた回に HISTORY の green を足して消す）
+  redSince?: string
   // 揺れたテスト（keyOf）ごとの、まだ回していない数
   flaky: Record<string, number>
 }
@@ -314,14 +316,22 @@ export function countFlaky(s: TesterState, flaky: Failure[]): Failure[] {
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
 // 1 回の区切りを流して書き出しを返す
-export async function once(o: TesterOptions, now: () => Date = () => new Date()): Promise<TesterReport> {
+// test と probe はテストが作り物を渡す（既定は全部のテストと、テストを流す worktree の probeIn）
+export async function once(
+  o: TesterOptions,
+  now: () => Date = () => new Date(),
+  test: (queue: string, logs: string, plan: Plan) => Promise<StepResult[]> = testAll,
+  probeOf: (queue: string, logs: string, failures: Map<string, Failure>) => Probe = probeIn,
+): Promise<TesterReport> {
   const common = commonDir(o.main)
   const state = loadState(common)
   const mainSha = () => git(o.main, "rev-parse", "refs/heads/main")
   const tipOf = () => refOf(o.main, INTEGRATION_REF)
+  // integrated の始まり。main はこの回で進むので、始めの main で決める
+  const startMain = mainSha()
   const report = (kind: TesterKind, rest: Partial<TesterReport> = {}): TesterReport => {
     const tip = tipOf() ?? ""
-    const from = state.reported && isAncestor(o.main, state.reported, tip) ? state.reported : mainSha()
+    const from = state.reported && isAncestor(o.main, state.reported, tip) ? state.reported : startMain
     const integrated = tip ? entriesBetween(o.main, from, tip).filter(isRequest).map(sentOf) : []
     state.reported = tip || state.reported
     saveState(common, state)
@@ -360,7 +370,7 @@ export async function once(o: TesterOptions, now: () => Date = () => new Date())
   const logs = join(o.logs, short(tip))
   const tested = await withLock(queueLock(common), async () => {
     git(o.queue, "checkout", "-q", "-f", "--detach", tip)
-    const results = await testAll(o.queue, logs, FULL)
+    const results = await test(o.queue, logs, FULL)
     const { real, flaky } = sortFailures(results)
     const fresh = new Map([...real].filter(([k]) => !state.red.some(r => r.failures.some(f => known(f) === k))))
     const bisected =
@@ -369,7 +379,7 @@ export async function once(o: TesterOptions, now: () => Date = () => new Date())
             base,
             entriesBetween(o.main, base, tip).map(e => e.sha),
             [...fresh.keys()],
-            probeIn(o.queue, logs, fresh),
+            probeOf(o.queue, logs, fresh),
           )
         : undefined
     return { real, flaky, fresh, bisected }
@@ -384,11 +394,11 @@ export async function once(o: TesterOptions, now: () => Date = () => new Date())
   for (const f of tested.flaky) history(common, at, "-", tip, "flaky", describe(f))
 
   // 直った red を外す
-  const wasRed = state.red.length > 0
   state.red = state.red.filter(r => r.failures.some(f => tested.real.has(known(f))))
 
-  if (tested.real.size === 0) return await pass(o, state, base, tip, wasRed, report, flakyPart, at)
+  if (tested.real.size === 0) return await pass(o, state, base, tip, report, flakyPart, at)
 
+  state.redSince ??= at.toISOString()
   const entries = entriesBetween(o.main, base, tip)
   const culprits: Culprit[] = []
   for (const [merge, keys] of tested.bisected?.culprits ?? []) {
@@ -435,7 +445,6 @@ async function pass(
   state: TesterState,
   base: string,
   tip: string,
-  wasRed: boolean,
   report: (kind: TesterKind, rest?: Partial<TesterReport>) => TesterReport,
   flakyPart: Partial<TesterReport>,
   at: Date,
@@ -459,7 +468,8 @@ async function pass(
       ...flakyPart,
     })
   state.red = []
-  if (wasRed) history(common, at, "-", tip, "green")
+  if (state.redSince) history(common, at, "-", tip, "green", `${state.redSince} から`)
+  delete state.redSince
   history(common, at, "-", tip, "main", `${entered.length} 件`)
   const cases = git(o.main, "diff", "--name-only", base, tip).split("\n").includes(CASES)
   return report("passed", {
