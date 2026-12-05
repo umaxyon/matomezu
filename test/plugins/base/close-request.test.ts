@@ -66,7 +66,13 @@ function board() {
       mails().map(m => ({ ...m, sender: { participant: "p", workroom, bird: "inko" as const } })),
       workroom,
     )
-  return { act, user, room, add, ask, request, mails, awaiting, doing: lane(true), todo: lane(false) }
+  // 参加した AI に添える文（CLOSE_REQUEST の aiJoinedWorkroom）
+  const joined = (workroom: string) =>
+    CLOSE_REQUEST.aiJoinedWorkroom?.(
+      workroom,
+      readerOf(CORE_CATALOG, sourceOf(w.records), CLOSE_REQUEST.aiJoinedWorkroomReads ?? []),
+    )
+  return { act, user, room, add, ask, request, mails, awaiting, joined, doing: lane(true), todo: lane(false) }
 }
 
 test("今の作業を閉じてよいか尋ねると、尋ねているクローズリクエストとクローズリクエスト郵便ができ、郵便は答えを待つ。尋ねている間はもう尋ねられない", () => {
@@ -198,4 +204,16 @@ test("closeWorkAction を名乗る種類は、その種類を宛先にする機�
   expect(codes({ workClosed: undefined })).toEqual(["E138"])
   expect(codes({ closeWorkAction: "@matomezu/taskboard:nothing" })).toEqual(["E138"])
   expect(codes({ closeWorkAction: "@matomezu/base:mail-remove" })).toEqual(["E138"])
+})
+
+test("参加した AI に、そのワークルームが尋ねているクローズリクエストを添える。ほかのワークルームの物と、取り下げた物は添えない", () => {
+  const { act, room, add, ask, joined, doing } = board()
+  const a = room("あ")
+  const b = room("い")
+  add({ lane: doing, assignees: [a] })
+  const id = (ask(a).result as { request: string }).request
+  expect(joined(a)).toContain(id)
+  expect(joined(b)).toBeUndefined()
+  act(ai(a), "@matomezu/base:close-request-withdraw", {}, { record: id })
+  expect(joined(a)).toBeUndefined()
 })

@@ -89,7 +89,7 @@ const BOOK = z.string().min(1)
 export const ANSWER_SHEET_OPEN = kit.defineAction({
   id: "answer-sheet-open",
   aiDescription:
-    "Open an answer sheet on a question, a binder of question pages (a binder whose page type takes answers) in book, for your workroom: the user answers the questions there and submits them, and the answers come to you as a message then (you cannot read the sheet before). The user gets a question mail pointing at the first question page with it (you do not send a mail). While the sheet is open, the question cannot leave its book and you cannot change its pages. To change the questions, withdraw the sheet first (answer-sheet-withdraw, only until the user starts answering): you can withdraw it, change the pages and open a new sheet in one call. Returns the sheet's id. Refused while the binder has a sheet the user has not submitted or cancelled, and when you are not in a workroom.",
+    "Open an answer sheet on a question, a binder of question pages (a binder whose page type takes answers) in book, for your workroom: the user answers the questions there and submits them, and the answers come to you as a message then (you cannot read the sheet before); when the user cancels it instead, a message tells you so (do not ask it again unless the user asks you to). The user gets a question mail pointing at the first question page with it (you do not send a mail). While the sheet is open, the question cannot leave its book and you cannot change its pages. To change the questions, withdraw the sheet first (answer-sheet-withdraw, only until the user starts answering): you can withdraw it, change the pages and open a new sheet in one call. Returns the sheet's id. Refused while the binder has a sheet the user has not submitted or cancelled, and when you are not in a workroom.",
   title: "Open an answer sheet",
   target: ANSWER_SHEET.id,
   // 同じバインダのシートの、索引キーだけ（答えている物があれば断る）と、クエスチョン郵便を足すのに読む物（郵便箱の索引キーと、送り手のワークルーム）
@@ -210,10 +210,14 @@ const submittedText = (catalog: CoreCatalog, sheet: AnswerSheet, pages: readonly
     })),
   )}`
 
+// 問うた AI へ送る、利用者がシートを取り消した文（英語）
+const cancelledText = (sheet: AnswerSheet): string =>
+  `The user cancelled answer sheet ${sheet.id} (the question is binder ${sheet.binder} in book ${sheet.book}): no answers come.`
+
 export const ANSWER_SHEET_SETTLE = kit.defineAction({
   id: "answer-sheet-settle",
   aiDescription:
-    "Done by the user's screen when the user settles the answer sheet named by on.record (only the user): submitted sends the answers to the workroom that asked (refused when an answer does not fit the questions as they are now, and when the workroom is gone: the answers stay, and the user can submit later or cancel), cancelled closes it without sending.",
+    "Done by the user's screen when the user settles the answer sheet named by on.record (only the user): submitted sends the answers to the workroom that asked (refused when an answer does not fit the questions as they are now, and when the workroom is gone: the answers stay, and the user can submit later or cancel), cancelled closes it and tells the workroom that asked that it was cancelled.",
   title: "Settle an answer sheet",
   target: ANSWER_SHEET.id,
   userOnly: true,
@@ -224,13 +228,15 @@ export const ANSWER_SHEET_SETTLE = kit.defineAction({
     const sheet = answering(now)
     if (!sheet) return null
     const closed: AnswerSheet = { ...sheet, state: args.outcome, settledAt: ctx.now }
+    const name = workroomName(ctx, sheet.workroom)
     if (args.outcome === "cancelled")
       return {
         next: closed,
         result: {},
-        aiEditTickets: [{ book: sheet.book, key: sheet.id, outcome: "failed" as const }],
+        aiEditTickets: [{ book: sheet.book, key: sheet.id, outcome: "closed" as const }],
+        // 問うたワークルームが消えていれば、送らずに閉じる
+        ...(name ? { payloads: [{ to: { workroom: name }, text: cancelledText(sheet) }] } : {}),
       }
-    const name = workroomName(ctx, sheet.workroom)
     if (!name) return { declined: "the workroom that asked is gone: the sheet can only be cancelled" }
     const found = sheetPages(ctx, sheet, args.book)
     if (!found || "declined" in found) return found
@@ -250,7 +256,7 @@ export const ANSWER_SHEET_SETTLE = kit.defineAction({
 export const ANSWER_SHEET_WITHDRAW = kit.defineAction({
   id: "answer-sheet-withdraw",
   aiDescription:
-    "Withdraw an answer sheet you opened (on.record, the id answer-sheet-open returned), such as to change the questions and ask again: you can withdraw it, change the question's pages and open a new sheet in one call. Refused once the user has started answering it (wait for the answers then; when the user cancels it, no message comes), and when it is already submitted, cancelled or withdrawn.",
+    "Withdraw an answer sheet you opened (on.record, the id answer-sheet-open returned), such as to change the questions and ask again: you can withdraw it, change the question's pages and open a new sheet in one call. Refused once the user has started answering it (wait for the answers then; when the user cancels it, you are told so), and when it is already submitted, cancelled or withdrawn.",
   title: "Withdraw an answer sheet",
   target: ANSWER_SHEET.id,
   args: z.strictObject({}),

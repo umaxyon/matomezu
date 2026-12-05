@@ -6,10 +6,12 @@ import { AI, USER } from "../../../web/src/core/actor"
 import { pagesOf } from "../../../web/src/core/book"
 import { NO_CONTROL_CENTER } from "../../../web/src/core/def/action"
 import { performIn } from "../../../web/src/core/perform-world"
+import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { MAIL, mailboxOf } from "../../../web/src/plugins/base/mail"
 import type { Mail } from "../../../web/src/plugins/base/mail/mail"
-import { type ProposalProps, proposalChanged } from "../../../web/src/plugins/base/mail/proposal"
+import { proposalChanged } from "../../../web/src/plugins/base/mail/proposal"
+import type { ProposalProps } from "../../../web/src/plugins/base/mail/proposal-props"
 import { worldOf } from "../../../web/src/store/world"
 import { boxLabel, placeBox, renameArgs } from "../../boxes"
 import { CORE_CATALOG, newStore } from "../../support"
@@ -304,4 +306,22 @@ test("利用者が消すと、反映していない提案だけが removed（cau
     ok: true,
     aiEditTickets: [{ book: "b1", key: "open", outcome: "removed", cause: "user" }],
   })
+})
+
+test("参加した AI に、そのワークルームが送り、反映も失敗もしていない変更提案郵便を添える。ほかのワークルームの物・反映した物・手紙は添えない", () => {
+  const sender = (workroom: string) => ({ sender: { participant: "p", workroom, bird: "inko" as const } })
+  const records = {
+    [MAIL.id]: {
+      m1: { ...mailRecord("m1", 1, PROPOSAL, proposalProps("b1")), ...sender("w1") },
+      m2: { ...mailRecord("m2", 2, PROPOSAL, proposalProps("b2")), ...sender("w2") },
+      m3: { ...mailRecord("m3", 3, PROPOSAL, proposalProps("b3", { appliedAt: "t" })), ...sender("w1") },
+      m4: { ...mailRecord("m4", 4, LETTER, { title: "手紙", body: "" }), ...sender("w1") },
+    },
+  }
+  const joined = (workroom: string) =>
+    MAIL.aiJoinedWorkroom?.(workroom, readerOf(CORE_CATALOG, sourceOf(records), MAIL.aiJoinedWorkroomReads ?? []))
+  expect(joined("w1")).toContain(`mail m1 "提案" on book b1`)
+  expect(joined("w1")).not.toContain("m3")
+  expect(joined("w1")).not.toContain("m4")
+  expect(joined("w3")).toBeUndefined()
 })
