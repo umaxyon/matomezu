@@ -208,7 +208,7 @@ var tools = []tool{
 	},
 	{
 		"search",
-		"Find records by words in their text (such as the tickets and ticket history of the task board). It answers total, how many records match, and one line per match (best first; a match in a title comes before one in a body): the kind, the id, the record's one-line brief and the part around the words found (→ kind id follows when the record belongs to another record, such as a history line to its ticket). " +
+		"Find records by words in their text (such as the tickets of the task board). It answers total, how many records match, and one line per match (best first; a match in a title comes before one in a body): the kind, the id, the record's one-line brief and the part around the words found (→ kind id follows when the record belongs to another record). " +
 			"Some kinds leave some of their records out (each says what in the subjects of actions, as unlisted): they are not found by default, and the answer says how many it left out (unlisted); unlisted: include finds them too, only finds just them. " +
 			"It finds words only. For questions about the whole (a list, a state, everything except the done ones), read the list with read_records, do not search. " +
 			"terms are OR: a record matching any of them is found; think of the other ways to say it (synonyms, other spellings, shorter stems) and give them all in one call. " +

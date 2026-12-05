@@ -1,4 +1,4 @@
-// チケットのロック・担当・担当に入ったときの知らせ・履歴（タスクボード）。書いた者はアクターから写し、履歴の題は列挙 history-topic の値
+// チケットのロック・担当・担当に入ったときの知らせ・履歴（タスクボード）。書いた者はアクターから写し、履歴の題は taskboard の題の表の id
 
 import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
@@ -6,10 +6,10 @@ import { type PerformedIn, performIn, type World } from "../../../web/src/core/p
 import { withCounters, withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket"
-import { HISTORY, HISTORY_TOPIC } from "../../../web/src/plugins/taskboard/ticket-history"
+import { HISTORY, type HistoryRecord, rowWorkrooms } from "../../../web/src/plugins/taskboard/ticket-history"
 import { CORE_CATALOG, newStore } from "../../support"
 
-const LOG = "ticket-history-add"
+const LOG = "ticket-body-updated"
 const A = (id: string) => `@matomezu/taskboard:${id}`
 const PROJECT = "@matomezu/taskboard:project"
 type Done = {
@@ -57,29 +57,22 @@ function ready() {
 }
 const ai = (workroom: string): Actor => ({ kind: "ai", workroom: { id: workroom } })
 
-test("履歴の行を足すと、書いた者（アクターの写し）と時点が付く。題は列挙の値だけ。履歴を書いても、チケットの最終更新は動かない", () => {
-  const { as, table, room, ticket, user } = ready()
-  const id = room("ひよこ")
+test("利用者が足せる履歴の行は本文の更新だけで、文を持たず、書いた者と時点が付く。題と文は受けない。履歴を書いても、チケットの最終更新は動かない", () => {
+  const { table, ticket, user } = ready()
   const before = (table(TICKET.id)[0] as { updatedAt: string }).updatedAt
-  expect(as(ai(id), LOG, { ticket, topic: A("topic-status"), text: "進んでいます" }).ok).toBe(true)
-  expect(as(ai(id), LOG, { ticket, topic: "nothing", text: "x" }).ok).toBe(false)
-  expect(as(ai(id), LOG, { ticket: "nothing", topic: A("topic-plan"), text: "x" }).ok).toBe(false)
-  expect(user(A(LOG), { ticket, topic: A("topic-plan"), text: "こう進めます" }).ok).toBe(true)
-  const lines = table(HISTORY.id)
-  expect(lines).toHaveLength(1) // as() は store に写さないので、利用者の 1 行だけが入る
-  expect(lines[0]).toMatchObject({ ticket, topic: A("topic-plan"), by: { kind: "user" } })
+  expect(user(A(LOG), { ticket: "nothing" }).ok).toBe(false)
+  expect(user(A(LOG), { ticket, topic: A("topic-plan"), text: "x" }).ok).toBe(false)
+  expect(user(A(LOG), { ticket }).ok).toBe(true)
+  const lines = table(HISTORY.id).filter(r => r.topic === A("topic-body"))
+  expect(lines).toHaveLength(1)
+  expect(lines[0]).toMatchObject({ ticket, text: "", by: { kind: "user" } })
   expect((table(TICKET.id)[0] as { updatedAt: string }).updatedAt).toBe(before)
 })
 
-test("AI の行の by は、入っているワークルームの名前・鳥の写し。ワークルームが無い AI は断る", () => {
+test("AI は履歴の行を足せない（チケット履歴は人が見るための物）", () => {
   const { as, room, ticket } = ready()
   const id = room("ひよこ")
-  const done = as(ai(id), LOG, { ticket, topic: A("topic-plan"), text: "計画" })
-  expect(done.records?.[0]?.record).toMatchObject({
-    by: { kind: "ai", workroom: { id, name: "ひよこ", bird: "inko" } },
-    at: "2026-11-12T00:00:00.000Z",
-  })
-  expect(as(ai("nothing"), LOG, { ticket, topic: A("topic-plan"), text: "計画" }).ok).toBe(false)
+  expect(as(ai(id), LOG, { ticket })).toMatchObject({ ok: false })
 })
 
 test("起票した者はチケットに残る。担当は、あるワークルームだけを重ねずに付けられ、同じ並びなら最終更新は動かない", () => {
@@ -101,8 +94,8 @@ test("ロック中のチケットは直せず消せない。AI は掛けられ�
   expect(user(A("ticket-update"), { name: "z" }, { record: ticket }).ok).toBe(false)
   expect(user(A("ticket-remove"), {}, { record: ticket }).ok).toBe(false)
   expect(as(ai(id), "ticket-unlock", {}, { record: ticket })).toMatchObject({ ok: false, reason: "not-allowed" })
-  expect(user(A(LOG), { ticket, topic: A("topic-status"), text: "x" }).ok).toBe(true)
-  expect(table(HISTORY.id)).toHaveLength(1)
+  expect(user(A(LOG), { ticket }).ok).toBe(true)
+  expect(table(HISTORY.id).filter(r => r.topic === A("topic-body"))).toHaveLength(1)
   expect(user(A("ticket-unlock"), {}, { record: ticket }).ok).toBe(true)
   expect(user(A("ticket-update"), { name: "z" }, { record: ticket }).ok).toBe(true)
 })
@@ -148,24 +141,6 @@ test("AI がほかのワークルームを担当に入れると、そのワー�
   }
   expect(byUser.ok).toBe(true)
   expect(byUser.payloads).toBeUndefined()
-})
-
-test("履歴の題は列挙 history-topic の値（状況・プラン・本文更新・完了。利用者への質問は題でなくクエスチョン）。値の data は色の役割で、本文更新と完了だけ文を持たない（textless）", () => {
-  const values = [...CORE_CATALOG.enumValues.values()].filter(v => v.enum === HISTORY_TOPIC.id)
-  expect(values.map(v => v.id)).toEqual([A("topic-status"), A("topic-plan"), A("topic-body"), A("topic-complete")])
-  expect(values.map(v => v.data)).toEqual([
-    { color: "primary" },
-    { color: "secondary" },
-    { color: "muted", textless: true },
-    { color: "success", textless: true },
-  ])
-})
-
-test("本文更新の題は文を持たなくてよい。ほかの題は文が空だと断る", () => {
-  const { user, table, ticket } = ready()
-  expect(user(A(LOG), { ticket, topic: A("topic-body"), text: "" }).ok).toBe(true)
-  expect(table(HISTORY.id)[0]).toMatchObject({ topic: A("topic-body"), text: "", by: { kind: "user" } })
-  expect(user(A(LOG), { ticket, topic: A("topic-status"), text: "  " }).ok).toBe(false)
 })
 
 // チケットの完了（ticket-complete）: レーン・担当・チケット履歴が 1 回で、全部そろって変わる。
@@ -218,7 +193,7 @@ test("完了にすると、チケットは完了のレーンへ移り、担当�
   const done = user("ticket-complete", {}, { record: ticket })
   expect(done).toMatchObject({ ok: true, result: { lane: projectRecord().doneLane, released: [a, b] } })
   expect(table(TICKET.id)[0]).toMatchObject({ lane: projectRecord().doneLane, assignees: [] })
-  expect(table(HISTORY.id)).toEqual([
+  expect(table(HISTORY.id).filter(r => r.topic === A("topic-complete"))).toEqual([
     expect.objectContaining({ ticket, topic: A("topic-complete"), text: "", by: { kind: "user" }, released: [a, b] }),
   ])
 })
@@ -282,6 +257,75 @@ test("完了のレーンは、前と後のレーンにチケットがいない�
 
 test("完了の行は、チケット履歴に直に書けない（ticket-complete だけが書く）", () => {
   const { user, ticket, table } = completing()
-  expect(user("ticket-history-add", { ticket, topic: A("topic-complete"), text: "" }).ok).toBe(false)
-  expect(table(HISTORY.id)).toEqual([])
+  expect(user("ticket-body-updated", { ticket, topic: A("topic-complete"), text: "" }).ok).toBe(false)
+  expect(table(HISTORY.id).filter(r => r.topic === A("topic-complete"))).toEqual([])
+})
+
+// 操作の中で自動で書く行: 1 回の操作で 1 行、変わりの無い操作は書かない
+test("起票・取りかかり・移動・抜けたは、操作の中で 1 行ずつ自動で書く。変わりの無い操作は書かない", () => {
+  const { act, user, table, room, ticket, laneNamed } = completing()
+  const rows = (topic: string) => table(HISTORY.id).filter(r => r.topic === A(topic))
+  expect(rows("topic-create")).toEqual([
+    expect.objectContaining({ ticket, lane: "unsorted", text: "", by: { kind: "user" } }),
+  ])
+  const a = room("あ")
+  const b = room("い")
+  // 利用者が a に取りかからせる: レーンと担当の変わりも同じ 1 行に
+  expect(user("ticket-start", { workroom: a }, { record: ticket }).ok).toBe(true)
+  expect(rows("topic-start")).toEqual([
+    expect.objectContaining({ workroom: a, lanes: { from: "unsorted", to: laneNamed("作業中") }, added: [a] }),
+  ])
+  // もう a のカレントチケットで、レーンも担当も変わらない取りかかりは書かない
+  expect(act(ai(a), "ticket-start", {}, { record: ticket }).ok).toBe(true)
+  expect(rows("topic-start")).toHaveLength(1)
+  // 名前だけの直しは書かない。担当の付け外しは移動の 1 行
+  expect(user("ticket-update", { name: "z" }, { record: ticket }).ok).toBe(true)
+  expect(rows("topic-move")).toHaveLength(0)
+  expect(act(ai(a), "ticket-update", { assignees: [b] }, { record: ticket }).ok).toBe(true)
+  expect(rows("topic-move")).toEqual([
+    expect.objectContaining({ added: [b], removed: [a], by: expect.objectContaining({ kind: "ai" }) }),
+  ])
+  // 抜けた（担当からも外れた）は 1 行
+  expect(act(ai(b), "ticket-leave", { unassign: true }, { record: ticket }).ok).toBe(true)
+  expect(rows("topic-leave")).toEqual([expect.objectContaining({ workroom: b, unassigned: true })])
+})
+
+test("閉じる頼みは、チケットの履歴に頼んだ AI の行を書く。郵便を消して頼みが消えても、行は残る", () => {
+  const { act, user, table, room, ticket } = completing()
+  const a = room("あ")
+  user("ticket-start", { workroom: a }, { record: ticket })
+  const ask = () => act(ai(a), "@matomezu/base:close-request-open", { title: "済み", body: "済みました" })
+  expect(ask().ok).toBe(true)
+  const asked = () => table(HISTORY.id).filter(r => r.topic === A("topic-close-ask"))
+  expect(asked()).toEqual([
+    expect.objectContaining({
+      ticket,
+      workroom: a,
+      by: expect.objectContaining({ kind: "ai", workroom: expect.objectContaining({ id: a }) }),
+    }),
+  ])
+  const mail = table("@matomezu/base:mail")[0] as { id: string }
+  expect(user("@matomezu/base:mail-remove", {}, { record: mail.id }).ok).toBe(true)
+  expect(ask().ok).toBe(true)
+  expect(table("@matomezu/base:close-request")).toHaveLength(1)
+  expect(asked()).toHaveLength(2)
+})
+
+const byAi = (id: string) => ({ kind: "ai" as const, workroom: { id, name: id, bird: "inko" } })
+const line = (more: Partial<HistoryRecord> = {}): HistoryRecord => ({
+  id: "r",
+  ticket: "t1",
+  topic: "@matomezu/taskboard:topic-move",
+  text: "",
+  at: "t",
+  by: { kind: "user" },
+  ...more,
+})
+
+test("行が関わるワークルームは、書いた AI と、行が名指すワークルーム（取りかかり・担当の付け外し・起票の担当・完了で外した担当）", () => {
+  expect(rowWorkrooms(line({ by: byAi("m"), added: ["a"], removed: ["b"] }))).toEqual(["m", "a", "b"])
+  expect(rowWorkrooms(line({ workroom: "a", by: byAi("a") }))).toEqual(["a"])
+  expect(rowWorkrooms(line({ assignees: ["a", "b"] }))).toEqual(["a", "b"])
+  expect(rowWorkrooms(line({ released: ["c"] }))).toEqual(["c"])
+  expect(rowWorkrooms(line())).toEqual([])
 })
