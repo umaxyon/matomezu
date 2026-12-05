@@ -1,10 +1,14 @@
-// Markdown の原文を読む（CommonMark と GFM: 表・打ち消し線・タスクのリスト・脚注・URL のリンク）。外のライブラリ（mdast-util-from-markdown・mdast-util-gfm・micromark-extension-gfm）を読むのはこのファイルだけで、
+// Markdown の原文を読む（CommonMark と GFM: 表・打ち消し線・タスクのリスト・脚注・URL のリンク）。外のライブラリ（mdast-util-from-markdown・mdast-util-gfm・micromark-extension-gfm・
+// micromark-extension-cjk-friendly・micromark-extension-cjk-friendly-gfm-strikethrough）を読むのはこのファイルだけで、
 // 読んだ木（mdast）は外に出さず、ページの原文を読んだ形（MarkdownDocument）に移して返す。
+// 日本語は空白を置かないので、「**書庫か、**対象」のように句読点の後で閉じる太字・斜体・打ち消し線も、cjk-friendly の拡張で閉じとみなす（英語の読み方は CommonMark のまま）
 // 参照の形のリンクと画像は、ここで定義を引いて、ふつうのリンクと画像にする（定義は返さない）。生の HTML は、ブロックは html、文中は文字にする。
 // 脚注は、最初に参照した順に 1 から番号を振る。同じ脚注の参照は同じ番号で、参照の無い定義は落とす
 import type * as Mdast from "mdast"
 import { fromMarkdown } from "mdast-util-from-markdown"
 import { gfmFromMarkdown } from "mdast-util-gfm"
+import { cjkFriendlyExtension } from "micromark-extension-cjk-friendly"
+import { gfmStrikethroughCjkFriendly } from "micromark-extension-cjk-friendly-gfm-strikethrough"
 import { gfm } from "micromark-extension-gfm"
 
 // 原文の中の位置（文字列の添え字。end は含まない）
@@ -79,7 +83,11 @@ interface Reading {
 }
 
 export function parseMarkdown(text: string): MarkdownDocument {
-  const root = fromMarkdown(text, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] })
+  // 打ち消し線の拡張は gfm() の後に置かないと効かない
+  const root = fromMarkdown(text, {
+    extensions: [gfm(), cjkFriendlyExtension(), gfmStrikethroughCjkFriendly()],
+    mdastExtensions: [gfmFromMarkdown()],
+  })
   const definitions = new Map<string, Mdast.Definition>()
   const notes = new Map<string, Mdast.FootnoteDefinition>()
   collect(root, definitions, notes)

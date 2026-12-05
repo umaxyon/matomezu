@@ -26,6 +26,29 @@ test("ブロックは原文の順で、見出しの深さと段落の文中の�
   expect(at(text, inlines(p!)[1]!.range)).toBe("**bold**")
 })
 
+// 段落の文中の要素の種類
+const kinds = (text: string) => inlines(only(text)).map(i => i.kind)
+
+test("日本語の句読点の後で閉じる太字・斜体・打ち消し線も、閉じとみなす", () => {
+  const text = "「**書庫か、**対象の…」"
+  expect(kinds(text)).toEqual(["text", "strong", "text"])
+  expect(at(text, inlines(only(text))[1]!.range)).toBe("**書庫か、**")
+  expect(kinds("**太字。**次")).toEqual(["strong", "text"])
+  expect(kinds("これは*斜体、*です")).toEqual(["text", "emphasis", "text"])
+  expect(kinds("*「かぎ」*の後")).toEqual(["emphasis", "text"])
+  expect(kinds("~~消す、~~次")).toEqual(["delete", "text"])
+})
+
+test("英語の太字・斜体・打ち消し線は CommonMark のまま（句読点の後で閉じて文字が続くと閉じない）", () => {
+  expect(kinds("a **b** c")).toEqual(["text", "strong", "text"])
+  expect(kinds("a**b**c")).toEqual(["text", "strong", "text"])
+  expect(kinds("foo*bar*")).toEqual(["text", "emphasis"])
+  expect(kinds("a ~~b~~ c")).toEqual(["text", "delete", "text"])
+  expect(kinds("**foo,**bar")).toEqual(["text"])
+  expect(kinds("*foo.*bar")).toEqual(["text"])
+  expect(kinds("~~foo,~~bar")).toEqual(["text"])
+})
+
 test("文中の要素の位置は、文字列の添え字で数える（サロゲートペアは 2、CRLF は 2）", () => {
   const text = "😀 a\r\n\r\n**b**"
   const [p1, p2] = blocks(text)

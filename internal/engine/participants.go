@@ -163,13 +163,33 @@ func (e *Engine) JoinedBriefing(settings json.RawMessage, workroom string, folde
 	return e.briefing(string(settings), workroom, string(f), budget), nil
 }
 
-// HandoffDue は、ワークルーム workroom の AI が、ターンを終える前にする、前の作業の事とノートを書いて会話を空にする頼み（AI に渡す英語の文。引継ぎ対象チケットが無い・そのレコードが無ければ空）。
+// Handoff は、ワークルームの AI が、前の作業の事とノートを書いて会話を空にする頼み（base の handoffDueIn）
+type Handoff struct {
+	Text   string  `json:"text"`   // AI に渡す英語の文
+	Plugin string  `json:"plugin"` // 文を書いたプラグイン（AI に届く行に出どころとして出す）
+	Target WorkKey `json:"target"` // 前の作業のレコード（同じ作業への頼みかを見分ける）
+}
+
+// WorkKey は、作業のレコード（種類と id）
+type WorkKey struct {
+	Subject string `json:"subject"`
+	ID      string `json:"id"`
+}
+
+// HandoffDue は、ワークルーム workroom の AI が、前の作業の事とノートを書いて会話を空にする頼み（引継ぎ対象チケットが無い・そのレコードが無ければ false）。
 // 引継ぎ対象チケットはレコードから決まるので、レコードを引く口 src を渡す
-func (e *Engine) HandoffDue(workroom string, src Source) (text string, err error) {
+func (e *Engine) HandoffDue(workroom string, src Source) (due Handoff, ok bool, err error) {
 	defer e.lock(&err)()
 	e.source = src
 	defer func() { e.source = nil }()
-	return e.handoffDue(workroom), nil
+	out := e.handoffDue(workroom)
+	if out == "" {
+		return Handoff{}, false, nil
+	}
+	if err := json.Unmarshal([]byte(out), &due); err != nil {
+		return Handoff{}, false, err
+	}
+	return due, true, nil
 }
 
 // IsChosenAdminWorkroom は、ワークルーム（id）が、このホストの利用者が選んだ管理者のワークルームか（管理者の印が指し、利用者が王冠で選んだ物。受け入れで自動に付いた印は数えない）。同じホストの管理者の AI 間メッセージに、利用者の頼みの印を付けるかを決める。

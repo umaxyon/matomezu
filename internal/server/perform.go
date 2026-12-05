@@ -214,6 +214,7 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 		h.wakeOnAwaited(out.Awaited)
 	}
 	h.keepRefresh(out.RefreshRequest, p.Participant)
+	done.Notice = h.askHandoffAheadHeld(hostEnvelopes, out.HostMessages, in.Actor, p.Participant, done.Notice)
 	h.remember(p.Key, done)
 	h.ack(p, done)
 	return done, receives, nil
