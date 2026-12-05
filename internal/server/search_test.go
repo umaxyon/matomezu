@@ -116,7 +116,7 @@ func TestResetForTestEmptiesTheSearchTexts(t *testing.T) {
 	}
 }
 
-// 起動のたびに、置いてあるレコードの探す文字を入れ直す（探す文字の無い状態から、横断検索で当たるようになる）。チケット履歴の行は本文で横断検索の当たり、親のチケットを of で指す
+// 起動のたびに、置いてあるレコードの探す文字を入れ直す（探す文字の無い状態から、横断検索で当たるようになる）。チケット履歴の行は本文で画面の横断検索の当たり、親のチケットを of で指す
 func TestStartingRebuildsTheSearchTexts(t *testing.T) {
 	t.Parallel()
 	store, err := storage.OpenSQLite(filepath.Join(t.TempDir(), "data.db"))
@@ -140,37 +140,31 @@ func TestStartingRebuildsTheSearchTexts(t *testing.T) {
 		t.Fatal(err)
 	}
 	cleanup(t, hub.CloseAll)
+	// AI の口はチケット履歴を探さない（AI に見せない種類）。何に当たったかの名前は付けない
 	a, refusal, err := hub.Search(SearchQuery{Terms: []string{"cartridge", "toner"}})
-	if err != nil || refusal != "" || a.Total != 2 {
+	if err != nil || refusal != "" || a.Total != 1 || a.Hits[0].Kind != ticket || a.Hits[0].Of != nil || a.Hits[0].Label != "" {
 		t.Fatalf("search = %+v, %q, %v", a, refusal, err)
 	}
-	byKind := map[string]string{}
-	for _, h := range a.Hits {
-		byKind[h.Kind] = h.ID
-		if h.Kind == ticket && h.Of != nil { // 親のプロジェクトは探せる種類でないので付けない
-			t.Fatalf("ticket hit has of: %+v", h)
-		}
-		if h.Kind == history && (h.Part != "body" || h.Of == nil || h.Of.Kind != ticket || h.Of.ID != "t1" || !strings.Contains(h.Brief, "topic-status")) {
-			t.Fatalf("history hit = %+v", h)
-		}
-	}
-	if byKind[ticket] != "t1" || byKind[history] != "h1" {
-		t.Fatalf("hits = %+v", a.Hits)
-	}
-	for _, h := range a.Hits {
-		if h.Label != "" {
-			t.Fatalf("the AI side has a label: %+v", h)
-		}
-	}
-	// 画面の口は、何に当たったかの名前を付ける（チケットは題、チケット履歴の横断検索の当たりは親のチケットの題）
+	// 画面の口は、チケット履歴も探し、何に当たったかの名前を付ける（チケットは題、チケット履歴の横断検索の当たりは親のチケットの題）
 	screen, _, err := hub.Search(SearchQuery{Terms: []string{"cartridge", "toner"}, Screen: true})
 	if err != nil || screen.Total != 2 {
 		t.Fatalf("screen = %+v, %v", screen, err)
 	}
+	byKind := map[string]string{}
 	for _, h := range screen.Hits {
+		byKind[h.Kind] = h.ID
 		if h.Label != "3 Printer" {
 			t.Fatalf("label = %+v", h)
 		}
+		if h.Kind == ticket && h.Of != nil { // 親のプロジェクトは探せる種類でないので付けない
+			t.Fatalf("ticket hit has of: %+v", h)
+		}
+		if h.Kind == history && (h.Part != "body" || h.Of == nil || h.Of.Kind != ticket || h.Of.ID != "t1" || h.Brief != "") { // brief は aiBrief の無い種類では空
+			t.Fatalf("history hit = %+v", h)
+		}
+	}
+	if byKind[ticket] != "t1" || byKind[history] != "h1" {
+		t.Fatalf("hits = %+v", screen.Hits)
 	}
 	// 3 字までの数字は題の一部（番号）に当たる
 	if a, _, _ := hub.Search(SearchQuery{Terms: []string{"3"}}); a.Total != 1 || a.Hits[0].Part != "title" {
@@ -182,7 +176,20 @@ func TestStartingRebuildsTheSearchTexts(t *testing.T) {
 // チケット履歴の行は、自分は載せる載せないを決めないので、親のチケットが完了しても除かれない。画面の口は既定で含め、件数の上限が大きい
 func TestSearchLeavesOutCompletedTicketsAndTheirHistory(t *testing.T) {
 	t.Parallel()
-	s := newServer(t, nil)
+	store, err := storage.OpenSQLite(filepath.Join(t.TempDir(), "data.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanup(t, func() { store.Close() })
+	// 文の付いた行（状況）はアクションでは書けないので、置き場所に直に置く
+	var notes []storage.RecordWrite
+	for i := 1; i <= 2; i++ {
+		notes = append(notes, storage.RecordWrite{Subject: "@matomezu/taskboard:ticket-history", ID: fmt.Sprintf("h%d", i), Body: json.RawMessage(fmt.Sprintf(`{"id":"h%d","ticket":"t%d","topic":"@matomezu/taskboard:topic-status","text":"widget note %d","at":"2026-11-12T00:00:00.000Z","by":{"kind":"user"}}`, i, i, i))})
+	}
+	if err := store.Apply(storage.Batch{Records: notes}); err != nil {
+		t.Fatal(err)
+	}
+	s, _ := newServerOn(t, Options{}, store)
 	ai := map[string]string{"Authorization": "Bearer secret"}
 	_, got := send(t, "GET", s.URL+"/api/ai/records?kind=@matomezu/taskboard:project", "", ai)
 	got = fullIDs(hubOf(s), got)
@@ -199,7 +206,6 @@ func TestSearchLeavesOutCompletedTicketsAndTheirHistory(t *testing.T) {
 	}
 	for i, name := range []string{"first widget", "second widget"} {
 		perform(fmt.Sprintf(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":%q,"name":%q,"lane":"unsorted"},"lang":"ja","ids":["t%d"],"now":"2026-11-12T00:00:00.000Z"}`, p, name, i+1))
-		perform(fmt.Sprintf(`{"action":"@matomezu/taskboard:ticket-history-add","args":{"ticket":"t%d","topic":"@matomezu/taskboard:topic-status","text":"widget note %d"},"lang":"ja","ids":["h%d"],"now":"2026-11-12T00:00:00.000Z"}`, i+1, i+1, i+1))
 	}
 	perform(`{"action":"@matomezu/taskboard:ticket-complete","args":{},"on":{"record":"t1"},"lang":"ja","ids":["h9"],"now":"2026-11-12T00:00:00.000Z"}`)
 	find := func(path, query string) searchAnswer {
@@ -219,12 +225,13 @@ func TestSearchLeavesOutCompletedTicketsAndTheirHistory(t *testing.T) {
 		slices.Sort(out)
 		return strings.Join(out, ",")
 	}
+	// AI の口はチケット履歴を探さない（AI に見せない種類）
 	a := find("/api/ai/search", "")
-	if a.Total != 3 || a.Unlisted != 1 || ids(a) != "h1,h2,t2" {
+	if a.Total != 1 || a.Unlisted != 1 || ids(a) != "t2" {
 		t.Fatalf("default = %+v", a)
 	}
 	a = find("/api/ai/search", "unlisted=include")
-	if a.Total != 4 || a.Unlisted != 0 {
+	if a.Total != 2 || a.Unlisted != 0 {
 		t.Fatalf("include = %+v", a)
 	}
 	a = find("/api/ai/search", "unlisted=only")

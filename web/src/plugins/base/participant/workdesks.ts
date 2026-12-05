@@ -4,17 +4,15 @@
 import type { MessageKey } from "../../../core/catalog"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { PageTypeDef } from "../../../core/def/page-type"
-import { backyardEntryOf } from "../../../core/entries"
 import type { Folders, Pages } from "../../../core/folders"
 import type { RecordReader } from "../../../core/record-source"
 import type { Records } from "../../../core/records"
 import type { Bird } from "../birds"
 import { originalPalette } from "../birds/colors"
-import { TICKETS_HISTORY } from "../library/backyards"
 import { ADMIN_MARK, PARTICIPANT, type Workroom } from "."
 import { workerBookIn } from "./my-workdesk"
 import { adminRoomOf } from "./rows"
-import { foundWorkerBookOf, NO_WORKER_BOOK, workerBookReadsOf } from "./worker-book"
+import { foundWorkerBookOf, NO_WORKER_BOOK, workerBookReadsOf, workerBookWorkOf } from "./worker-book"
 import { WORKROOM, workroomIn } from "./workroom"
 
 // 作業机 1 つ: ワークルーム room の id・名前 title・鳥 bird と配色 palette、ワーカーブックの名前 bookTitle と、実のブックの id book（まだ無ければ undefined）、
@@ -133,10 +131,10 @@ export function workerBirdsOf(
   desks: readonly Workdesk[],
   rooms: readonly Workroom[],
 ): readonly WorkerBird[] {
-  const key = backyardEntryOf(folders, book)
-  if (key?.backyard !== TICKETS_HISTORY.id || key.workKey === undefined) return []
-  if (key.workKey.subject !== WORKROOM.id) return desks.filter(d => d.book === book)
-  const room = rooms.find(r => r.id === key.workKey?.id)
+  const work = workerBookWorkOf(folders, book)
+  if (work === undefined) return []
+  if (work.subject !== WORKROOM.id) return desks.filter(d => d.book === book)
+  const room = rooms.find(r => r.id === work.id)
   return room === undefined
     ? []
     : [{ room: room.id, title: room.name, bird: room.bird, palette: room.palette ?? originalPalette(room.bird) }]
