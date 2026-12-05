@@ -11,6 +11,7 @@ import type { AnyRecordRead, RecordRead } from "../../../core/def/action"
 import type { FollowStepDef } from "../../../core/def/follow-step"
 import { problem } from "../../../core/errors"
 import { sameWorkKey, type WorkKey } from "../../../core/folders"
+import { idInText } from "../../../core/id-in-text"
 import type { RecordReader } from "../../../core/record-source"
 import { readerOf, sourceOf } from "../../../core/record-source"
 import { kit } from "../kit"
@@ -68,7 +69,7 @@ export const CLOSE_REQUEST = kit.defineSubject({
         return request ? [request.id] : []
       })
     return asking.length > 0
-      ? `Your workroom's close request ${asking.join(", ")} is asking the user whether your current work may be closed.`
+      ? `Your workroom's close request ${asking.map(idInText).join(", ")} is asking the user whether your current work may be closed.`
       : undefined
   },
 })
@@ -164,7 +165,7 @@ export const CLOSE_REQUEST_OPEN = kit.defineAction({
     const asking = requests.find(r => r.state === "asking" && mails.has(r.mail))
     if (asking)
       return {
-        declined: `your workroom has close request ${asking.id} asking: withdraw it first (close-request-withdraw) to ask again`,
+        declined: `your workroom has close request ${idInText(asking.id)} asking: withdraw it first (close-request-withdraw) to ask again`,
       }
     const id = ctx.newId()
     // 郵便の行き先は、閉じてよいかを尋ねる作業のレコード（スクリーンが見せる種類のときだけ。見せない種類は、利用者が開けない）
