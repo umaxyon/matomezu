@@ -174,7 +174,20 @@ func TestStartingRebuildsTheSearchTexts(t *testing.T) {
 // チケット履歴の行は、自分は載せる載せないを決めないので、親のチケットが完了しても除かれない。画面の口は既定で含め、件数の上限が大きい
 func TestSearchLeavesOutCompletedTicketsAndTheirHistory(t *testing.T) {
 	t.Parallel()
-	s := newServer(t, nil)
+	store, err := storage.OpenSQLite(filepath.Join(t.TempDir(), "data.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanup(t, func() { store.Close() })
+	// 文の付いた履歴の行は、アクションでは書けなくなった古い行（状況）。置き場所に直に置く
+	var notes []storage.RecordWrite
+	for i := 1; i <= 2; i++ {
+		notes = append(notes, storage.RecordWrite{Subject: "@matomezu/taskboard:ticket-history", ID: fmt.Sprintf("h%d", i), Body: json.RawMessage(fmt.Sprintf(`{"id":"h%d","ticket":"t%d","topic":"@matomezu/taskboard:topic-status","text":"widget note %d","at":"2026-11-12T00:00:00.000Z","by":{"kind":"user"}}`, i, i, i))})
+	}
+	if err := store.Apply(storage.Batch{Records: notes}); err != nil {
+		t.Fatal(err)
+	}
+	s, _ := newServerOn(t, Options{}, store)
 	ai := map[string]string{"Authorization": "Bearer secret"}
 	_, got := send(t, "GET", s.URL+"/api/ai/records?kind=@matomezu/taskboard:project", "", ai)
 	var list struct{ Records []struct{ ID string } }
@@ -190,7 +203,6 @@ func TestSearchLeavesOutCompletedTicketsAndTheirHistory(t *testing.T) {
 	}
 	for i, name := range []string{"first widget", "second widget"} {
 		perform(fmt.Sprintf(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":%q,"name":%q},"lang":"ja","ids":["t%d"],"now":"2026-11-12T00:00:00.000Z"}`, p, name, i+1))
-		perform(fmt.Sprintf(`{"action":"@matomezu/taskboard:ticket-history-add","args":{"ticket":"t%d","topic":"@matomezu/taskboard:topic-status","text":"widget note %d"},"lang":"ja","ids":["h%d"],"now":"2026-11-12T00:00:00.000Z"}`, i+1, i+1, i+1))
 	}
 	perform(`{"action":"@matomezu/taskboard:ticket-complete","args":{},"on":{"record":"t1"},"lang":"ja","ids":["h9"],"now":"2026-11-12T00:00:00.000Z"}`)
 	find := func(path, query string) searchAnswer {
