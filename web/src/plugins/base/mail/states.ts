@@ -7,7 +7,7 @@ export interface BirdVisit {
   seq: number // 開いた回ごとに増える番号（同じ郵便をもう一度開いたら、鳥を連れてき直す）
   book: string
   page: string | null
-  ids: readonly string[]
+  ids: readonly string[] // 空なら、物でなくページ（鳥は紙に来る）
 }
 
 export const MAIL_BIRD_VISIT = kit.definePluginStateOf<BirdVisit>()({ id: "mail-bird-visit", scope: "stage" })
