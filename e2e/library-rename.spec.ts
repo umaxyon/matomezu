@@ -2,7 +2,7 @@
 
 import type { Locator } from "@playwright/test"
 import { expect, test } from "./fixtures"
-import { aiPerform } from "./helpers/ai"
+import { aiPerform, fullIds } from "./helpers/ai"
 import { keyLabel } from "./helpers/keys"
 import { openLibraryScreen } from "./helpers/library"
 import { storedBook, storedBooks } from "./helpers/stored"
@@ -16,7 +16,7 @@ test("AI が書庫で変えた名前は、その入れ物のフォルダを見�
   const made = async (action: string, args: object) => {
     const done = await aiPerform(page, { action: action, args: args })
     expect(done).toMatchObject({ ok: true })
-    return done.result as { folder: string; book: string }
+    return (await fullIds(page, done.result)) as { folder: string; book: string }
   }
   const shown = (await made("@matomezu/base:folder-create", { title: "見せる所", into: "library-home" })).folder
   const hidden = (await made("@matomezu/base:folder-create", { title: "見せない所", into: "library-home" })).folder
@@ -133,7 +133,7 @@ test("書庫のツリーで、ブックの中のページの名前を F2 で変�
   const made = async (action: string, args: object) => {
     const done = await aiPerform(page, { action: action, args: args })
     expect(done).toMatchObject({ ok: true })
-    return done.result as { folder: string; book: string; page: { page: string } }
+    return (await fullIds(page, done.result)) as { folder: string; book: string; page: { page: string } }
   }
   const drawing = { type: "@matomezu/drawing:drawing" }
   const folder = (await made("@matomezu/base:folder-create", { title: "中のページの所", into: "library-home" })).folder

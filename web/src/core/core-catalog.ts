@@ -28,6 +28,7 @@ import type { ToolDef, ToolSetDef } from "./def/tool"
 import { fail, matomezuError, type Problem, problem } from "./errors"
 import type { Messages } from "./i18n/i18n"
 import type { Lang, LanguagePackDef, MessageSetDef } from "./i18n/messages"
+import { idRef } from "./id-ref"
 import { type MediatedCatalog, type MediatedParts, mediatedCatalogOf } from "./mediator/assemble"
 import { splitId } from "./names"
 import { placedSchema } from "./placed"
@@ -193,6 +194,9 @@ function buildPageSchema(parts: CoreCatalogParts, t: PageTypeDef): z.ZodObject {
   })
 }
 
+// 参照エントリが指す物: ページかバインダと、その id（ブックのデータと、参照エントリを置くアクションの引数）
+export const REFERENCE_OF = z.strictObject({ kind: z.enum(["page", "binder"]), id: idRef(z.string().min(1)) })
+
 // ブックのデータの形: 名前 title（1 字以上）・ロック locked・並び lineup・ステージエントリが持つ設定の項目（holder が "outermost" の項目）。
 // エントリ 1 つは、ページ（kind が "page"。タイプごとの形のどれか）か、1 つのタイプのページだけを入れるバインダ（中身も同じ並びで、入るのはページだけ。
 // ブックの中のバインダは、機能台帳に在る設定の項目の値を持てない）か、ほかの所のページかバインダを id で指す参照エントリ（kind が "reference"）
@@ -211,7 +215,7 @@ function buildBookSchema(parts: CoreCatalogParts, pageSchemas: ReadonlyMap<strin
   const referenceEntry = z.strictObject({
     kind: z.literal("reference"),
     id: z.string().min(1),
-    of: z.strictObject({ kind: z.enum(["page", "binder"]), id: z.string().min(1) }),
+    of: REFERENCE_OF,
   })
   return z.strictObject({
     id: z.string().min(1),

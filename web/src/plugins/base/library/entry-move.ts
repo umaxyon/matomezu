@@ -6,6 +6,7 @@ import { z } from "zod"
 import { CREATES_NOTHING, type LibraryTargets } from "../../../core/def/permission-scope"
 import { placeOf } from "../../../core/entries"
 import { retitled, titleOf } from "../../../core/entry-titles"
+import { idRef } from "../../../core/id-ref"
 import { kit } from "../kit"
 import { titleDeclined } from "../pages/page-title"
 import { isMoveRefusal } from "../utils/placed-entry"
@@ -33,7 +34,7 @@ export const FOLDER_CREATE = kit.defineAction({
     // 入れるフォルダを言わなければ、置き場所では問わない（日付フォルダに入る）
     creates: [{ kind: "folder", ...(args.into === undefined ? {} : { into: args.into }) }],
   }),
-  args: z.strictObject({ title: z.string().trim().min(1), into: z.string().min(1).optional() }),
+  args: z.strictObject({ title: z.string().trim().min(1), into: idRef(z.string().min(1)).optional() }),
   run: (library, args, ctx) => {
     const id = ctx.newId()
     // 日付フォルダの id は、作るフォルダの id の後に、いつも引く（日付フォルダがもう在っても、振る id の順が変わらない）
@@ -99,10 +100,10 @@ export const ENTRY_MOVE_OVER = kit.defineAction({
     creates: CREATES_NOTHING,
   }),
   args: z.strictObject({
-    entry: z.string().min(1),
-    into: z.string().min(1),
+    entry: idRef(z.string().min(1)),
+    into: idRef(z.string().min(1)),
     index: z.number().int().min(0).optional(), // 同じ名前の物を消したあとの並びで数える
-    replaces: z.string().min(1).optional(), // 消えると利用者が確かめた物の id（今 同じ名前で在る物がそれと違えば断る）
+    replaces: idRef(z.string().min(1)).optional(), // 消えると利用者が確かめた物の id（今 同じ名前で在る物がそれと違えば断る）
   }),
   run: (library, args, ctx) => {
     const { catalog, naming } = ctx

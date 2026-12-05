@@ -1,6 +1,14 @@
 // チケットのアクション。チケットを足す・直すは AI も行え、チケットを消す・ロックを外すは利用者だけ
 import { z as zod } from "zod"
-import { type ActionContext, type Actor, isUser, NO_WORKROOM, type Payload, workroomOfActor } from "../../../plugin-api"
+import {
+  type ActionContext,
+  type Actor,
+  idRef,
+  isUser,
+  NO_WORKROOM,
+  type Payload,
+  workroomOfActor,
+} from "../../../plugin-api"
 import { isAdminActor, READS_ADMIN, READS_WORKROOM_KEYS } from "../../base"
 import { byOf, type Records, readsBy, recordIn, workroomsOf } from "../by"
 import {
@@ -150,7 +158,7 @@ function assignedMessages(
 // 担当に新しく入れたワークルームのカレントワークを、このチケットにする指定（makeCurrent）
 const MAKE_CURRENT_ARG = zod.literal(true).optional()
 // 待機指定するワークルーム（担当のうち、このチケットがカレントワークになったら AI が利用者の指示を待つ物。id か名前）
-const WAITING_ARG = zod.array(zod.string().min(1)).optional()
+const WAITING_ARG = zod.array(idRef(zod.string().min(1))).optional()
 const MAKE_CURRENT_TEXT =
   "To hand work to a workroom, assign it and write what you ask of it in the body: its AI is told (do not also send it a message). When the ticket becomes a workroom's current work (now or later, in whatever way), its AI starts it without waiting, unless the workroom is in waitingAssignees: then its AI waits for the user's instructions (also after its conversation is cleared), once. waitingAssignees are workrooms among the assignees, by their ids or names (use it when the user asked to wait, or when you assign your own workroom to a ticket to be done later); an AI other than the administrator's sets it only for its own workroom. Refused for a workroom whose current work is already the ticket. makeCurrent: true (only the administrator's AI and the user) also makes the ticket the current work of the workrooms newly added to its assignees now, even when they have current work (that work stays assigned to them, as with ticket-start). With makeCurrent and lane left out (ticket-update), the ticket is moved to the first working lane when it is not in one; refused when the lane given is not a working lane, the project has no working lane, the ticket is completed, or no workroom is newly added to the assignees."
 
@@ -244,13 +252,13 @@ export const TICKET_ADD = kit.defineAction({
     ...readsBy(actor),
   ],
   args: zod.strictObject({
-    project: zod.string().min(1),
+    project: idRef(zod.string().min(1)),
     name: zod.string().trim().min(1).max(TICKET_NAME_MAX),
     body: zod.string().optional(),
     lane: zod.string().min(1),
     tags: zod.array(zod.string().min(1)).optional(),
-    story: zod.string().min(1).optional(),
-    assignees: zod.array(zod.string().min(1)).optional(),
+    story: idRef(zod.string().min(1)).optional(),
+    assignees: zod.array(idRef(zod.string().min(1))).optional(),
     priority: zod.enum(PRIORITIES).optional(),
     volume: zod.enum(VOLUMES).optional(),
     makeCurrent: MAKE_CURRENT_ARG,
@@ -366,8 +374,8 @@ export const TICKET_UPDATE = kit.defineAction({
     volume: zod.enum(VOLUMES).optional(),
     lane: zod.string().min(1).optional(),
     tags: zod.array(zod.string().min(1)).optional(),
-    story: zod.string().min(1).optional(),
-    assignees: zod.array(zod.string().min(1)).optional(),
+    story: idRef(zod.string().min(1)).optional(),
+    assignees: zod.array(idRef(zod.string().min(1))).optional(),
     makeCurrent: MAKE_CURRENT_ARG,
     waitingAssignees: WAITING_ARG,
   }),
