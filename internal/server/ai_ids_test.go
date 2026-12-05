@@ -251,3 +251,60 @@ func fullIDs(h *Hub, s string) string {
 	}
 	return b.String()
 }
+
+// 文に埋めた印の id は、知っている id で先頭 8 文字がほかと重ならない物だけ先頭 8 文字にし、ほかは完全な id で、どれも印を外す。fullMarked は印だけ外す
+func TestMarkedIDsInText(t *testing.T) {
+	t.Parallel()
+	heads := idHeads{
+		"aaaa1111": {{id: "aaaa1111-0000-4000-8000-000000000001", kind: "page"}},
+		"bbbb2222": {{id: "bbbb2222-0000-4000-8000-000000000002", kind: "page"}, {id: "bbbb2222-0000-4000-8000-000000000003", kind: "book"}},
+	}
+	text := "page " + idInText("aaaa1111-0000-4000-8000-000000000001") + " in book " + idInText("bbbb2222-0000-4000-8000-000000000003") +
+		", ticket " + idInText("cccc3333-0000-4000-8000-000000000004") + ", and aaaa1111-0000-4000-8000-000000000001 as written"
+	want := "page aaaa1111 in book bbbb2222-0000-4000-8000-000000000003, ticket cccc3333-0000-4000-8000-000000000004, and aaaa1111-0000-4000-8000-000000000001 as written"
+	if got := heads.short(text); got != want {
+		t.Errorf("short = %q, want %q", got, want)
+	}
+	full := "page aaaa1111-0000-4000-8000-000000000001 in book bbbb2222-0000-4000-8000-000000000003, ticket cccc3333-0000-4000-8000-000000000004, and aaaa1111-0000-4000-8000-000000000001 as written"
+	if got := fullMarked(text); got != full {
+		t.Errorf("fullMarked = %q, want %q", got, full)
+	}
+}
+
+// 答えをためずに流す AI の口は、AI の口だけ（ほかの口の答えは、文に埋めた印の id を shortWriter が縮める）
+func TestStreamedPatternsAreAIRoutes(t *testing.T) {
+	t.Parallel()
+	for pattern := range streamedPatterns {
+		if _, ok := shortenedPatterns[pattern]; !ok {
+			t.Errorf("%s is in streamedPatterns but is not an AI route", pattern)
+		}
+	}
+}
+
+// matomezu が組む文（断った理由の文）に埋めた id も、AI の口の答えでは先頭 8 文字に縮み、印は残らない
+func TestAIAnswerShortensIDsInComposedText(t *testing.T) {
+	t.Parallel()
+	s, h := joinWorld(t, joinStore(t))
+	page := firstPageOfNewBook(t, h)
+	req, _ := json.Marshal(map[string]any{"action": "@matomezu/taskboard:ticket-update", "args": map[string]any{"name": "x"}, "on": engine.On{Record: page[:8]}})
+	code, body := send(t, "POST", s.URL+"/api/ai/perform", string(req), joinedAI(t, s))
+	if code != 200 || !strings.Contains(body, "with the id "+page[:8]+" (") || strings.Contains(body, idMarkOpen) || strings.Contains(body, page) {
+		t.Fatalf("perform = %d %s; want the refusal naming the record by %s", code, body, page[:8])
+	}
+}
+
+// 起こす知らせは、行列に入れるときに、文に埋めた印の id を AI に見せる形にする（1 回の知らせに入るかと貸した文の突き合わせは縮めた文で）
+func TestWakeShortensIDsInComposedText(t *testing.T) {
+	t.Parallel()
+	_, h := joinWorld(t, joinStore(t))
+	page := firstPageOfNewBook(t, h)
+	other := "dddd4444-0000-4000-8000-000000000005"
+	h.mu.Lock()
+	h.enqueueWake(wakeItem{participant: "p-marked", kind: wakeHost, line: "page " + idInText(page) + " and " + idInText(other)})
+	got := h.wakeQueue["p-marked"][0].line
+	delete(h.wakeQueue, "p-marked")
+	h.mu.Unlock()
+	if want := "page " + page[:8] + " and " + other; got != want {
+		t.Fatalf("queued line = %q, want %q", got, want)
+	}
+}

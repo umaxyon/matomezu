@@ -151,7 +151,7 @@ func (h *Hub) toHostHeld(m engine.Payload, id string, sender engine.PayloadSende
 		ID:          id,
 		From:        WorkroomAddress{Host: e.config.Identity.HostID, Workroom: fromRoom},
 		To:          WorkroomAddress{Host: m.To.HostID, Workroom: m.To.Workroom},
-		Text:        m.Text,
+		Text:        fullMarked(m.Text), // 文に埋めた印の id は、相手のホストの知っている id でないので完全な id のまま渡す
 		SentAt:      storage.Stamp(now),
 		Sender:      sender.Kind,
 		Plugin:      m.Plugin,

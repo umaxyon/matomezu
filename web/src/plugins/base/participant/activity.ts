@@ -6,6 +6,7 @@
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { backyardEntryOf } from "../../../core/entries"
 import type { Folders, WorkKey } from "../../../core/folders"
+import { idInText } from "../../../core/id-in-text"
 import { type RecordReader, type RecordSource, readerOf, sourceOf } from "../../../core/record-source"
 import type { Records } from "../../../core/records"
 import { NO_RECORD } from "../../../core/records"
@@ -81,7 +82,7 @@ export const workTitleOf = (catalog: CoreCatalog, read: RecordReader, key: WorkK
 
 // 作業のレコード key の読み方を AI に言う文（作業が替わった知らせと、参加の文の作業机に添える）
 export const readWorkRecordText = (key: WorkKey): string =>
-  `Read it: read_records with kind "${key.subject}" and id "${key.id}".`
+  `Read it: read_records with kind "${key.subject}" and id "${idInText(key.id)}".`
 
 // 機能台帳 catalog で、作業のレコードの名前を引くのに読む種類（workRecordName を持つ種類と、その workRecordNameReads）
 export const workRecordNameReadsOf = (catalog: CoreCatalog): readonly string[] => [
