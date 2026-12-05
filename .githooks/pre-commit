@@ -1,7 +1,14 @@
 #!/bin/sh
-# コミットの前に、ステージした物へ format（bun run format と同じ biome check --write）を当てて入れ直し、そのあと lint（bun run lint と同じ biome check）で止める。
+# main へのコミットを断る。コミットの前に、ステージした物へ format（bun run format と同じ biome check --write）を当てて入れ直し、そのあと lint（bun run lint と同じ biome check）で止める。
 # 入れ直しはファイルごとなので、ステージした物にステージしていない変更もあれば、それも一緒に入る。
 # 入れ方: git config core.hooksPath .githooks（リポジトリの設定なので、全部の worktree に効く）
+# main にはコミットしない（テスター（scripts/tester.ts）が integration の通った地点まで fast-forward する。fast-forward はコミットでないのでここを通らない）
+if [ "$(git symbolic-ref -q --short HEAD)" = "main" ]; then
+  echo "main にはコミットしない。専用の worktree のブランチにコミットし、merge-request.ts で integration へ入れる:" >&2
+  echo "  git worktree add -b <ブランチ> <置き場> integration" >&2
+  echo "  bun scripts/merge-request.ts --ticket <M-0464|none>" >&2
+  exit 1
+fi
 staged=$(git diff --cached --name-only --diff-filter=ACMR)
 [ -z "$staged" ] && exit 0
 bunx biome check --write --staged --no-errors-on-unmatched >/dev/null || exit 1
