@@ -83,8 +83,7 @@ export function queuedRequests(common: string, isAlive = requesting): Request[] 
         const r = JSON.parse(readFileSync(path, "utf8")) as Request
         if (isAlive(r)) return [r]
       } catch {}
-      for (const leftover of [path, path.replace(/\.json$/, ".result"), path.replace(/\.json$/, ".log")])
-        rmSync(leftover, { force: true })
+      rmSync(path, { force: true })
       return []
     })
 }
