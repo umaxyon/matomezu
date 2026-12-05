@@ -1,7 +1,7 @@
 // AI が指す物（レーン・タグ・ワークルーム）を id か名前から 1 つに決める: 予約語 → id → 名前（前後の空白を除いた完全一致。大文字小文字は分ける）
 
 import { expect, test } from "bun:test"
-import { resolve } from "../../../web/src/plugins/taskboard/ticket/resolve"
+import { namesAndIds, resolve } from "../../../web/src/plugins/taskboard/ticket/resolve"
 
 const lanes = [
   { id: "l1", name: "未着手" },
@@ -41,12 +41,12 @@ test("名前が 2 つ以上に当たるときは断り、id で指すよう添�
   expect(resolve("a", rooms, "workroom")).toEqual({ id: "a" })
 })
 
-test("見つからない断りに並べる候補は、shown で絞れる（有効なタグだけなど）", () => {
+test("見つからない断りに添える選べる物の文は、choices で替えられる（有効なタグだけなど）", () => {
   const tags = [
     { id: "t1", name: "タスク" },
     { id: "t2", name: "古い" },
   ]
-  const got = resolve("x", tags, "tag", "none", [{ id: "t1", name: "タスク" }])
+  const got = resolve("x", tags, "tag", "none", namesAndIds([{ id: "t1", name: "タスク" }]))
   expect(got).toEqual({ declined: expect.stringContaining("choose タスク (t1)") })
   expect((got as { declined: string }).declined).not.toContain("古い")
 })

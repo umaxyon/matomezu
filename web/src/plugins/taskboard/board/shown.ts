@@ -1,9 +1,13 @@
 // タスクボードの見せ方の決め事（見た目でない。レコードから、画面に出す物を決める）: 一覧の並びと出すタスクボード・タスクボードのレーン・レーンのチケット・タグ。
 // 消した物を指しているチケットは書き換えず、ここで読み替える（無いレーンは未分類、無いタグは外す）。閉じたプロジェクトは出さない
-import type { RecordOf } from "../../../plugin-api"
+import { NO_STATE, type RecordOf } from "../../../plugin-api"
 import type { WORKROOM_SUBJECT } from "../by"
 import { type CardSize, INHERIT_CARD_SIZE, type Project, UNSORTED } from "../project"
+import type { Story } from "../story"
+import { type ShownBoard, shownBoardOf, storiesOf, ticketsOfBoard } from "../story/shown"
 import { PRIORITIES, PRIORITY_DEFAULT, type Ticket, VOLUMES } from "../ticket"
+import { isFiltering, type TicketFilter } from "../wide-search/filter"
+import type { Maximized } from "./maximize"
 
 export { PRIORITIES, PRIORITY_DEFAULT, VOLUMES }
 export type WorkroomRecord = RecordOf<typeof WORKROOM_SUBJECT>
@@ -23,19 +27,22 @@ export function shownProjects(ordered: readonly Project[], shown: readonly strin
   return ordered.filter(p => shown.includes(p.id))
 }
 
-// タスクボードに出すレーン（設定の並びのとおり。未分類は「未分類を表示する」がオンのときだけ）
+// タスクボードに出すレーン（設定の並びのとおり。未分類は「未分類を表示する」がオンのときと、絞りに合うチケットが未分類にあるとき）
 export interface LaneInfo {
   id: string // レーンの id（未分類は UNSORTED）
   name: string | null // レーンの名前（未分類は null で、画面が文言を出す）
 }
 
-export function lanesOf(project: Project): LaneInfo[] {
+// matched は絞りに合うチケットをレーンごとに分けた物（ticketsByLane。絞っていないときは渡さない）。
+// 「未分類を表示する」はプロジェクトのデータなので書き換えず、絞りの間だけ未分類を出す
+export function lanesOf(project: Project, matched?: Readonly<Record<string, readonly Ticket[]>>): LaneInfo[] {
+  const unsorted = (matched?.[UNSORTED]?.length ?? 0) > 0
   return project.lanes.flatMap((l): LaneInfo[] =>
-    l.kind === "lane" ? [{ id: l.id, name: l.name }] : l.shown ? [{ id: UNSORTED, name: null }] : [],
+    l.kind === "lane" ? [{ id: l.id, name: l.name }] : l.shown || unsorted ? [{ id: UNSORTED, name: null }] : [],
   )
 }
 
-// プロジェクトのチケットを、レーンの id ごとに分ける（レーンの並びに無いレーンのチケットは未分類。未分類が出ていなければ、その分は出ない）
+// プロジェクトのチケットを、レーンの id ごとに分ける（レーンの並びに無いレーンのチケットは未分類。未分類のレーンを出すかは lanesOf が決める）
 export function ticketsByLane(tickets: readonly Ticket[], project: Project): Readonly<Record<string, Ticket[]>> {
   const laneIds = new Set(project.lanes.flatMap(l => (l.kind === "lane" ? [l.id] : [])))
   const out: Record<string, Ticket[]> = {}
@@ -45,6 +52,35 @@ export function ticketsByLane(tickets: readonly Ticket[], project: Project): Rea
     out[lane] = [...(out[lane] ?? []), t]
   }
   return out
+}
+
+// ボード board（プロジェクトボードかストーリーのボード）のレーンごとのチケットと、出すレーン（絞りの間は、絞りに合うチケットのある未分類も出す）。
+// tickets は絞りに合うチケット（絞っていなければ全部）
+export function laneViewOf(
+  project: Project,
+  board: ShownBoard,
+  tickets: readonly Ticket[],
+  filter: TicketFilter | typeof NO_STATE,
+): { byLane: Readonly<Record<string, Ticket[]>>; lanes: LaneInfo[] } {
+  const byLane = ticketsByLane(ticketsOfBoard(tickets, board), project)
+  return { byLane, lanes: lanesOf(project, isFiltering(filter) ? byLane : undefined) }
+}
+
+// 最大化しているタスクボードの、見せているボードに出すレーンの id（最大化していない・ストーリーの地図を見せている・出ていないタスクボードなら undefined）。
+// shownBoards は覚えている見せているボード（board の SHOWN_BOARD）
+export function lanesOfMaxBoard(
+  maximized: Maximized | typeof NO_STATE,
+  projects: readonly Project[],
+  shownBoards: Readonly<Record<string, ShownBoard>>,
+  stories: readonly Story[],
+  tickets: readonly Ticket[],
+  filter: TicketFilter | typeof NO_STATE,
+): string[] | undefined {
+  if (maximized === NO_STATE) return undefined
+  const project = projects.find(p => p.id === maximized.board)
+  if (!project) return undefined
+  const board = shownBoardOf(shownBoards[project.id], storiesOf(stories, project.id))
+  return board.kind === "map" ? undefined : laneViewOf(project, board, tickets, filter).lanes.map(l => l.id)
 }
 
 // レーン lane（レーンの id か未分類）のチケットカードの大きさ: レーンの cardSize が inherit か、未分類・無いレーンなら、プロジェクトの cardSize
