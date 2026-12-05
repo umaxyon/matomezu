@@ -167,12 +167,13 @@ function forwardEvents(frame: HTMLIFrameElement): () => void {
         : new MouseEvent(e.type, init)
     if (!frame.dispatchEvent(again)) e.preventDefault()
   }
-  // 右ボタンの押し続け（長押しの道具のアイコン・右クリックのメニューを離したときに開く）: 押す・押している間の動き・離すも渡す
+  // 右ボタンの押し続け（長押しの道具のアイコン・右クリックのメニューを離したときに開く）: 押す・離すも渡す。
+  // マウスの動きはいつも渡す（押し続けの間の動きと、Space で開く道具のアイコンの位置が、外の窓の最後のポインタの位置で決まるため）
   const onRightDown = (e: PointerEvent) => {
     if (e.button === 2 && e.pointerType === "mouse") forwardMouse(e)
   }
-  const onRightMove = (e: PointerEvent) => {
-    if ((e.buttons & 2) !== 0 && e.pointerType === "mouse") forwardMouse(e)
+  const onMouseMove = (e: PointerEvent) => {
+    if (e.pointerType === "mouse") forwardMouse(e)
   }
   const onRightUp = (e: MouseEvent) => {
     if (e.button === 2) forwardMouse(e)
@@ -204,7 +205,7 @@ function forwardEvents(frame: HTMLIFrameElement): () => void {
   doc.addEventListener("keyup", onKey)
   doc.addEventListener("contextmenu", forwardMouse)
   doc.addEventListener("pointerdown", onRightDown)
-  doc.addEventListener("pointermove", onRightMove)
+  doc.addEventListener("pointermove", onMouseMove)
   doc.addEventListener("mouseup", onRightUp)
   doc.addEventListener("wheel", onWheel, { passive: false })
   return () => {
@@ -213,7 +214,7 @@ function forwardEvents(frame: HTMLIFrameElement): () => void {
     doc.removeEventListener("keyup", onKey)
     doc.removeEventListener("contextmenu", forwardMouse)
     doc.removeEventListener("pointerdown", onRightDown)
-    doc.removeEventListener("pointermove", onRightMove)
+    doc.removeEventListener("pointermove", onMouseMove)
     doc.removeEventListener("mouseup", onRightUp)
   }
 }
