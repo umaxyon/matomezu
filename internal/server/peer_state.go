@@ -501,6 +501,8 @@ type peerHeard struct {
 // レコードの最後につながった時刻が connectedStampEvery より古ければ、レコードを書き直す（ps.mu を持たずに呼ぶ）
 func (h *Hub) noteConnected(id string, heard *peerHeard) {
 	go h.resendHeldMessages(id, true) // そのホストへの未配達のメッセージを送り直す（held_message.go）
+	h.connectedMu.Lock()
+	defer h.connectedMu.Unlock()
 	for _, r := range h.pairedHostRecords() {
 		if r.HostID != id {
 			continue

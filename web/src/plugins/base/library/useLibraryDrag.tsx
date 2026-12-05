@@ -1,6 +1,6 @@
 // 書庫の画面のドラッグ（フック）: 行（ツリーの行・中身の一覧のアイコン。data-library-row と、それを持つフォルダ data-holder を名乗る）を掴んで、
 // 行の間（その位置へ）・フォルダの行の上（中へ）・ゴミ箱の行（ゴミ箱へ）に落とす。4px 動かしてから始め、落とせる先でだけ aim を持つ。
-// 中をしまっているツリーの行の上で少し待つと、中を出す。Escape で取り消す。先に同じ名前の物が在れば、離したときに確かめる（asking）
+// 中をしまっているツリーの行の上で少し待つと、中を出す。ツリーや中身の一覧の上か下の端へ寄せると、その向きへスクロールする（edge-scroll.ts）。Escape で取り消す。先に同じ名前の物が在れば、離したときに確かめる（asking）
 import { type PointerEvent, type RefObject, useEffect, useRef, useState } from "react"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { HOME_ID, type Library, TRASH_ID } from "../../../core/folders"
@@ -19,6 +19,7 @@ import {
   type MoveClash,
   moveClashOf,
 } from "./drop"
+import { libraryEdgeScroller } from "./edge-scroll"
 import { ENTRY_MOVE } from "./entry-move"
 import { ENTRY_TRASH } from "./entry-trash"
 import { useReadNaming } from "./hooks"
@@ -140,20 +141,27 @@ export function useLibraryDrag(root: RefObject<HTMLElement | null>, unfold: (id:
     const from = { x: e.clientX, y: e.clientY }
     let dragging = false
     let aim: Aim | null = null
+    const edge = libraryEdgeScroller(el)
     let waiting: { row: string; timer: ReturnType<typeof setTimeout> } | null = null
     const wait = (row: string | null) => {
       if (waiting?.row === row) return
       if (waiting) clearTimeout(waiting.timer)
       waiting = row === null ? null : { row, timer: setTimeout(() => live.current.unfold(row), UNFOLD_AFTER) }
     }
-    const onMove = (m: globalThis.PointerEvent) => {
-      if (!dragging && Math.hypot(m.clientX - from.x, m.clientY - from.y) < DRAG_START) return
-      const at = aimAt(el, catalog, read(), id, m.clientX, m.clientY)
+    // ポインタの所 x, y で、落とす所を決め直す（スクロールして下の行が変わったときも）
+    const follow = (x: number, y: number) => {
+      const at = aimAt(el, catalog, read(), id, x, y)
       wait(at.over?.zone === LIBRARY_TREE_SCOPE && at.over.row !== id ? at.over.row : null)
       if (dragging && sameAim(aim, at.aim)) return
       dragging = true
       aim = at.aim
       setDrag({ id, aim })
+    }
+    const onMove = (m: globalThis.PointerEvent) => {
+      if (!dragging && Math.hypot(m.clientX - from.x, m.clientY - from.y) < DRAG_START) return
+      const { clientX: x, clientY: y } = m
+      follow(x, y)
+      edge.follow(x, y, () => follow(x, y))
     }
     // ドラッグのあとの click は、選ぶ・開く操作にしない
     const swallow = (c: MouseEvent) => {
@@ -162,6 +170,7 @@ export function useLibraryDrag(root: RefObject<HTMLElement | null>, unfold: (id:
     }
     const end = () => {
       wait(null)
+      edge.stop()
       window.removeEventListener("pointermove", onMove)
       window.removeEventListener("pointerup", onUp)
       window.removeEventListener("pointercancel", end)
