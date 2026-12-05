@@ -3,7 +3,7 @@ package server
 // AI を起こす知らせ: 利用者トリガートークを待たずに AI に届ける知らせ。参加の要求が受け入れられた・断られた（窓のアクションで）知らせと、
 // ほかの AI から届いた AI 間メッセージ（message.go）がある。常駐は AI の種類を知らない。
 //
-// 知らせは送り先の参加者ごとの行列に入れ、受け取られるまで持つ（メモリだけ。常駐を起動し直すと消える）。行列は 1 人 wakeQueueMax 件までで、超えたら古い物から捨てる。
+// 知らせは送り先の参加者ごとの行列に入れ、受け取られるまで持つ（置き場所に残し、常駐を起動し直しても残る。wake_kept.go）。行列は 1 人 wakeQueueMax 件までで、超えたら古い物から捨てる。
 // 受け取る道は 2 つ:
 //   - 起こす知らせの通り道（wakeLine。この中では「通り道」と略す）: AI の側が matomezu watch でこの口につなぐ。watch は届いた知らせを AI に渡し（標準出力に書くか、渡すコマンドを呼ぶ）、
 //     結果を POST /api/ai/watch/ack で返す。常駐は知らせを通り道に貸し、結果が返るまで、ほかの道（ほかの通り道・呼び出しの返事）では渡さない:
@@ -116,6 +116,8 @@ type wakeItem struct {
 	pinned   bool   // 送り先の参加者を名指した 1 通（その参加者が入っているときだけ届く。引き継いだ参加者へ移さない）
 	// undelivered は、送り手のホストが届かなかった結果の先を行う 1 通か（捨てた事は承認待ちの片付けが知らせる。pending_message.go）
 	undelivered bool
+	// cancelEnvelope は、ほかのホストから運ばれた、キャンセルを運ぶ封筒の id（送り手へのキャンセルの知らせ。起動し直したあと、同じ封筒を二度入れないよう覚え直す。wake_kept.go）
+	cancelEnvelope string
 
 	// handoff は、会話を空にする頼み（wakeHandoff）の前の作業（refresh.go）
 	handoff engine.WorkKey

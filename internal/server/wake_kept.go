@@ -10,8 +10,6 @@ package server
 import (
 	"cmp"
 	"encoding/json"
-	"fmt"
-	"os"
 	"slices"
 	"time"
 
@@ -27,25 +25,26 @@ const (
 
 // keptWake は、置き場所に残す知らせ 1 つ（wakeItem のうち、起動し直しても意味のある所）
 type keptWake struct {
-	Seq         int64          `json:"seq"`
-	Participant string         `json:"participant"`
-	Kind        string         `json:"kind"`
-	Line        string         `json:"line"`
-	Head        string         `json:"head,omitempty"`
-	Peer        string         `json:"peer,omitempty"`
-	AsUser      bool           `json:"asUser,omitempty"`
-	Body        string         `json:"body,omitempty"`
-	Pointed     bool           `json:"pointed,omitempty"`
-	ReplyOnly   bool           `json:"replyOnly,omitempty"`
-	Awaited     []keptAwaited  `json:"awaited,omitempty"`
-	Envelope    string         `json:"envelope,omitempty"`
-	From        string         `json:"from,omitempty"`
-	FromRoom    string         `json:"fromRoom,omitempty"`
-	ToRoom      string         `json:"toRoom,omitempty"`
-	Gist        string         `json:"gist,omitempty"`
-	Pinned      bool           `json:"pinned,omitempty"`
-	Undelivered bool           `json:"undelivered,omitempty"`
-	Handoff     engine.WorkKey `json:"handoff,omitzero"`
+	Seq            int64          `json:"seq"`
+	Participant    string         `json:"participant"`
+	Kind           string         `json:"kind"`
+	Line           string         `json:"line"`
+	Head           string         `json:"head,omitempty"`
+	Peer           string         `json:"peer,omitempty"`
+	AsUser         bool           `json:"asUser,omitempty"`
+	Body           string         `json:"body,omitempty"`
+	Pointed        bool           `json:"pointed,omitempty"`
+	ReplyOnly      bool           `json:"replyOnly,omitempty"`
+	Awaited        []keptAwaited  `json:"awaited,omitempty"`
+	Envelope       string         `json:"envelope,omitempty"`
+	From           string         `json:"from,omitempty"`
+	FromRoom       string         `json:"fromRoom,omitempty"`
+	ToRoom         string         `json:"toRoom,omitempty"`
+	Gist           string         `json:"gist,omitempty"`
+	Pinned         bool           `json:"pinned,omitempty"`
+	Undelivered    bool           `json:"undelivered,omitempty"`
+	CancelEnvelope string         `json:"cancelEnvelope,omitempty"`
+	Handoff        engine.WorkKey `json:"handoff,omitzero"`
 }
 
 // keptAwaited は、残す知らせの、知らせた時のアノテーション 1 つ（awaitedRef）
@@ -59,7 +58,7 @@ type keptAwaited struct {
 func keepWake(it wakeItem) keptWake {
 	k := keptWake{Seq: it.seq, Participant: it.participant, Kind: it.kind, Line: it.line, Head: it.head, Peer: it.peer, AsUser: it.asUser, Body: it.body,
 		Pointed: it.pointed, ReplyOnly: it.replyOnly, Envelope: it.envelope, From: it.from, FromRoom: it.fromRoom, ToRoom: it.toRoom, Gist: it.gist,
-		Pinned: it.pinned, Undelivered: it.undelivered, Handoff: it.handoff}
+		Pinned: it.pinned, Undelivered: it.undelivered, CancelEnvelope: it.cancelEnvelope, Handoff: it.handoff}
 	for _, a := range it.awaited {
 		ka := keptAwaited{Page: a.page, Body: a.body}
 		if a.record != nil {
@@ -73,7 +72,7 @@ func keepWake(it wakeItem) keptWake {
 func (k keptWake) item() wakeItem {
 	it := wakeItem{seq: k.Seq, participant: k.Participant, kind: k.Kind, line: k.Line, head: k.Head, peer: k.Peer, asUser: k.AsUser, body: k.Body,
 		pointed: k.Pointed, replyOnly: k.ReplyOnly, envelope: k.Envelope, from: k.From, fromRoom: k.FromRoom, toRoom: k.ToRoom, gist: k.Gist,
-		pinned: k.Pinned, undelivered: k.Undelivered, handoff: k.Handoff}
+		pinned: k.Pinned, undelivered: k.Undelivered, cancelEnvelope: k.CancelEnvelope, handoff: k.Handoff}
 	for _, a := range k.Awaited {
 		ref := awaitedRef{page: a.Page, body: a.Body}
 		if a.Record != "" {
@@ -84,16 +83,12 @@ func (k keptWake) item() wakeItem {
 	return it
 }
 
-// loadWakes は、置き場所に残した起こす知らせの行列を読み込み、知らせの番号を残した物の続きにする（読めない記録は捨てて、ログに残す。h を作るときに呼ぶ）
+// loadWakes は、置き場所に残した起こす知らせの行列を読み込み、知らせの番号を残した物の続きにする（h を作るときに呼ぶ）
 func (h *Hub) loadWakes() error {
-	body, err := h.store.ResidentRecord(user, wakeQueueRecord)
+	var kept []keptWake
+	body, err := loadResident(h.store, wakeQueueRecord, &kept)
 	if err != nil || body == nil {
 		return err
-	}
-	var kept []keptWake
-	if err := json.Unmarshal(body, &kept); err != nil {
-		fmt.Fprintln(os.Stderr, "could not read the kept wakes (dropped them):", err)
-		return nil
 	}
 	h.wakeQueue = map[string][]wakeItem{}
 	for _, k := range kept {
@@ -107,6 +102,26 @@ func (h *Hub) loadWakes() error {
 	return nil
 }
 
+// putWakesLocked は、参加者 id の行列を q にし（空なら外す）、残す形が変わったら置き場所に書く（h.mu を持って呼ぶ）
+func (h *Hub) putWakesLocked(id string, q []wakeItem) {
+	if len(q) == 0 {
+		delete(h.wakeQueue, id)
+	} else {
+		if h.wakeQueue == nil {
+			h.wakeQueue = map[string][]wakeItem{}
+		}
+		h.wakeQueue[id] = q
+	}
+	kept := []keptWake{}
+	for _, q := range h.wakeQueue {
+		for _, it := range q {
+			kept = append(kept, keepWake(it))
+		}
+	}
+	slices.SortFunc(kept, func(a, b keptWake) int { return cmp.Compare(a.Seq, b.Seq) })
+	putResident(h.store, wakeQueueRecord, kept, &h.wakesKept)
+}
+
 // keptProgram は、置き場所に残す AI のプログラム 1 つの後の会話（programSessions）
 type keptProgram struct {
 	Host     string    `json:"host"`
@@ -116,16 +131,12 @@ type keptProgram struct {
 	Sessions []string  `json:"sessions"`
 }
 
-// loadProgramSessions は、置き場所に残した AI のプログラムの後の会話を読み込む（読めない記録は捨てて、ログに残す。h を作るときに呼ぶ）
+// loadProgramSessions は、置き場所に残した AI のプログラムの後の会話を読み込む（h を作るときに呼ぶ）
 func (h *Hub) loadProgramSessions() error {
-	body, err := h.store.ResidentRecord(user, programSessionsRecord)
+	var kept []keptProgram
+	body, err := loadResident(h.store, programSessionsRecord, &kept)
 	if err != nil || body == nil {
 		return err
-	}
-	var kept []keptProgram
-	if err := json.Unmarshal(body, &kept); err != nil {
-		fmt.Fprintln(os.Stderr, "could not read the kept later sessions (dropped them):", err)
-		return nil
 	}
 	h.programSessions = map[startedProgram]programSessions{}
 	for _, k := range kept {
@@ -139,7 +150,7 @@ func (h *Hub) loadProgramSessions() error {
 	return nil
 }
 
-// saveProgramSessionsLocked は、AI のプログラムの後の会話を、前に書いた物と違えば置き場所に書く（書けなければログに残す。h.mu を持って呼ぶ）
+// saveProgramSessionsLocked は、AI のプログラムの後の会話を、前に書いた物と違えば置き場所に書く（h.mu を持って呼ぶ）
 func (h *Hub) saveProgramSessionsLocked() {
 	kept := []keptProgram{}
 	for p, got := range h.programSessions {
@@ -153,54 +164,23 @@ func (h *Hub) saveProgramSessionsLocked() {
 	slices.SortFunc(kept, func(a, b keptProgram) int {
 		return cmp.Or(a.At.Compare(b.At), cmp.Compare(a.Host, b.Host), cmp.Compare(a.Space, b.Space), cmp.Compare(a.Session, b.Session))
 	})
-	body, err := json.Marshal(kept)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "could not save the later sessions:", err)
-		return
-	}
-	if string(body) == string(h.programsKept) {
-		return
-	}
-	if err := h.store.PutResidentRecord(user, programSessionsRecord, body); err != nil {
-		fmt.Fprintln(os.Stderr, "could not save the later sessions:", err)
-		return
-	}
-	h.programsKept = body
+	putResident(h.store, programSessionsRecord, kept, &h.programsKept)
 }
 
-// putWakesLocked は、参加者 id の行列を q にし（空なら外す）、残す形が変わったら置き場所に書く（h.mu を持って呼ぶ）
-func (h *Hub) putWakesLocked(id string, q []wakeItem) {
-	if len(q) == 0 {
-		delete(h.wakeQueue, id)
-	} else {
-		if h.wakeQueue == nil {
-			h.wakeQueue = map[string][]wakeItem{}
-		}
-		h.wakeQueue[id] = q
-	}
-	h.saveWakesLocked()
-}
-
-// saveWakesLocked は、行列の残す形を番号の順に並べ、前に書いた物と違えば置き場所に書く（書けなければログに残す。メモリの行列はそのまま使う。h.mu を持って呼ぶ）
-func (h *Hub) saveWakesLocked() {
-	kept := []keptWake{}
+// markKeptEnvelopesSeen は、読み込んだ行列と承認待ちが運んだ封筒の id を、入れた封筒として覚え直す（封筒の id の覚えは残さないので、
+// ほかのホストが未配達を送り直したときに、残した物と二重に入らないようにする。h を作るとき、読み込んだあとに呼ぶ）
+func (h *Hub) markKeptEnvelopesSeen() {
 	for _, q := range h.wakeQueue {
 		for _, it := range q {
-			kept = append(kept, keepWake(it))
+			switch {
+			case it.kind == wakeMessage && it.envelope != "":
+				h.markSeenHeld(it.envelope)
+			case it.cancelEnvelope != "":
+				h.markSeenHeld(it.cancelEnvelope)
+			}
 		}
 	}
-	slices.SortFunc(kept, func(a, b keptWake) int { return cmp.Compare(a.Seq, b.Seq) })
-	body, err := json.Marshal(kept)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "could not save the wakes:", err)
-		return
+	for _, p := range h.pending {
+		h.markSeenHeld(p.ID)
 	}
-	if string(body) == string(h.wakesKept) {
-		return
-	}
-	if err := h.store.PutResidentRecord(user, wakeQueueRecord, body); err != nil {
-		fmt.Fprintln(os.Stderr, "could not save the wakes:", err)
-		return
-	}
-	h.wakesKept = body
 }
