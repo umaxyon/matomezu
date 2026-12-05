@@ -169,7 +169,7 @@ function gitOk(dir: string, ...args: string[]): boolean {
 const short = (sha: string) => sha.slice(0, 8)
 
 // base の上に候補を順に重ねる。queue は取り込み専用の worktree（中の変更は捨てる）。
-// 重ねるたびに GENERATED を作り直し、ソースと食い違えば作り直した物を重ねる（作り直しは、落ちて流し直すよりずっと安い）
+// 重ねるたびに GENERATED を作り直し、ソースと食い違えば作り直した物を重ねる
 export function stack(queue: string, base: string, candidates: Candidate[], regenerate: Regenerate): Stacked {
   let tip = base
   const onTip: Candidate[] = []
