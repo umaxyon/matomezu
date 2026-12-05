@@ -1,4 +1,4 @@
-// 常駐がワークルームについて引く物: 管理者のワークルームか・作業名・作業机・引継ぎページの頼み・作業の様子。
+// 常駐がワークルームについて引く物: 管理者のワークルームか・作業名・作業机・会話を空にする頼み・作業の様子。
 // レコードはホストの読み口から引く（口が無ければ、レコードが無い物として答える）。台帳アセンブルの結果（Assembled）は、呼ぶたびに引数で受ける
 
 import { rowsLibraryOf } from "../core/folders-tree"
@@ -37,7 +37,7 @@ export function myWorkdesk(of: Assembled, workroom: string, folders: string): st
   return JSON.stringify(myWorkdeskIn(of.catalog.core, source, table, workroom))
 }
 
-// engine.ts の matomezuHandoffDue の中身: ワークルーム workroom の AI が、ターンを終える前に書く引継ぎページの頼み（無ければ空）
+// engine.ts の matomezuHandoffDue の中身: ワークルーム workroom の AI が、ターンを終える前にする、前の作業の事とノートを書いて会話を空にする頼み（無ければ空）
 export function handoffDue(of: Assembled, workroom: string): string {
   return handoffDueIn(of.catalog.core, hostSourceOrEmpty(), workroom)
 }
