@@ -23,7 +23,7 @@ import { workerBookOf, workerBookReadsOf, workerBookTitleOf } from "./worker-boo
 import { WORKROOM } from "./workroom"
 import { withWorkroomPages } from "./workroom-pages"
 
-export const PAGE_ARGS = NEW_PAGE_ARGS.omit({ index: true })
+const PAGE_ARGS = NEW_PAGE_ARGS.omit({ index: true })
 
 // ワーカーブックに書くアクションの、どのワーカーブックに書くかの引数（省くと今の作業のブック。workroom はワークルーム自身のブック）
 export const WORKER_BOOK_OWNER = z
@@ -61,7 +61,7 @@ export const WORKER_PAGE_ADD = kit.defineAction({
 
 // 書庫 library の、workKey が workKey のワーカーブック（無ければ名前 title で同じ書き込みで作る）の最後に、ページ page を足す（page-add をアクションデリゲートで行う。
 // 足せなければ、page-add が断ったわけか CANNOT_WRITE）
-export function withWorkerPage(
+function withWorkerPage(
   library: Library,
   workKey: WorkKey,
   title: string,
