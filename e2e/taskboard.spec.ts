@@ -113,7 +113,7 @@ test("担当の 2 人目のチケットでも、作業中のレーンへ入れ�
   expect(updated.ok).toBe(true)
   const added = await aiPerform(page, {
     action: "@matomezu/taskboard:ticket-add",
-    args: { project: first.id, name: "立ち寄り先" },
+    args: { project: first.id, name: "立ち寄り先", lane: "unsorted" },
   })
   const ticket = added.result!.ticket!
   // タスクボードを隠してから、ワークルームを選ぶ（現在のタスクはまだなし）
@@ -165,7 +165,7 @@ test("書庫の画面で、参加者の行の照準を押すと、プロジェ�
   expect(updated.ok).toBe(true)
   const added = await aiPerform(page, {
     action: "@matomezu/taskboard:ticket-add",
-    args: { project: first.id, name: "照準の行き先" },
+    args: { project: first.id, name: "照準の行き先", lane: "unsorted" },
   })
   const ticket = added.result!.ticket!
   // 利用者が足した空のワークルームを担当にして、作業中のレーンへ入れる（そのワークルームのカレントチケットになる）
@@ -342,7 +342,10 @@ test("ワークルームの枠の履歴に、そのワークルームが関わ�
   await expect(history).toContainText("起票")
   await expect(history).toContainText("担当なし")
   // 未分類のチケット（未分類は出ていない）は、カードがボードに無いので、番号を押せない
-  await aiPerform(page, { action: "@matomezu/taskboard:ticket-add", args: { project: first.id, name: "未分類の行" } })
+  await aiPerform(page, {
+    action: "@matomezu/taskboard:ticket-add",
+    args: { project: first.id, name: "未分類の行", lane: "unsorted" },
+  })
   await expect(history.getByRole("button", { name: /0002$/ })).toBeDisabled()
   // 番号を押すと［ボードで見る］と同じく、タスクボードが出て、鳥がチケットカードに立ち寄る
   await history.getByRole("button", { name: /0001$/ }).first().click()

@@ -8,7 +8,7 @@ import (
 // 起票の行を持たないチケットにだけ、createdAt・createdBy から起票の行を足す。持つ物・書いた者の無い物は足さない
 func TestCreateRowsAreAdded(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "data.db")
-	beforeMigration(t, path, 63,
+	beforeMigration(t, path, 64,
 		`INSERT INTO kinds (n, subject, spec) VALUES (2, '@matomezu/taskboard:ticket-history', '[]')`,
 		`CREATE TABLE rec_2 (id TEXT PRIMARY KEY, body TEXT NOT NULL, version INTEGER NOT NULL, updated_at TEXT NOT NULL)`,
 		`INSERT INTO rec_2 VALUES

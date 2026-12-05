@@ -340,7 +340,7 @@ func TestActionSendsPayload(t *testing.T) {
 	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
 		project = id
 	}
-	got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"x","assignees":["からす","すずめ"]}}`, map[string]string{aiwire.ParticipantHeader: a})
+	got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"x","lane":"Doing","assignees":["からす","すずめ"]}}`, map[string]string{aiwire.ParticipantHeader: a})
 	if !strings.HasPrefix(got, `{"ok":true`) {
 		t.Fatalf("ticket-add = %s", got)
 	}

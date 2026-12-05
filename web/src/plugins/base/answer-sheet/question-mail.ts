@@ -1,10 +1,11 @@
 // クエスチョン郵便: アンサーシートを開くと、同じ書き込みで利用者に届く郵便の種類（answer-sheet-open が送る）。行き先はクエスチョンの最初のページ。
-// 答えている途中の間は、利用者の答えを待つ（awaitsUser）。状態（まだ見ていない・答えている・サブミットした など）は郵便に持たず、郵便箱の行の印がシートを読んで決める（questionMailState）
+// 答えている途中の間は、利用者の答えを待つ（awaitsUser）。状態（まだ見ていない・答えている・サブミットした など）は郵便に持たず、郵便箱の行の印がシートか、サブミットしたあとのアンサー控えを読んで決める（questionMailState）
 import { z } from "zod"
 import { kit } from "../kit"
 import { INBOX_SECTION } from "../mail/inbox-section"
 import type { Mail } from "../mail/mail"
-import { ANSWER_SHEET, type AnswerSheet } from "./sheet"
+import { askedStateOf, type SheetOrReceipt } from "./receipt"
+import { ANSWER_SHEET, sheetAwaits } from "./sheet"
 
 const QuestionMailSchema = z.strictObject({
   sheet: z.string().min(1), // 開いたアンサーシートの id
@@ -12,13 +13,13 @@ const QuestionMailSchema = z.strictObject({
 })
 export type QuestionMailProps = z.output<typeof QuestionMailSchema>
 
-// 受信トレイの区分「質問」: クエスチョン郵便だけが入る
+// 受信トレイの区分「質問」: クエスチョン郵便だけが入る。答えている途中のシートの郵便（未開封・回答中）を上に並べる
 export const INBOX_QUESTION = kit.defineEnumValue({
   id: "inbox-question",
   enum: INBOX_SECTION.id,
   title: "Questions",
   aiDescription: "Question mail: the questions an AI asked the user with an answer sheet.",
-  data: {},
+  data: { awaitsUserFirst: true },
 })
 
 export const QUESTION_MAIL = kit.defineMail({
@@ -37,7 +38,7 @@ export const QUESTION_MAIL = kit.defineMail({
     const p = questionMailOf(mail.props)
     if (!p) return false
     const sheet = ANSWER_SHEET.record.safeParse(read.record(ANSWER_SHEET.id, p.sheet))
-    return sheet.success && sheet.data.state === "answering"
+    return sheet.success && sheetAwaits(sheet.data)
   },
 })
 
@@ -46,11 +47,11 @@ export const questionMailOf = (props: unknown): QuestionMailProps | undefined =>
   QuestionMailSchema.safeParse(props).data
 
 // クエスチョン郵便の行の印の状態: まだ見ていない（シートが答えている途中で、利用者が郵便の行き先を見ていない）・答えている・サブミットした・キャンセルした・取り下げた・シートが無い（クエスチョンが消えた）
-export type QuestionMailState = "not-opened" | AnswerSheet["state"] | "gone"
+export type QuestionMailState = "not-opened" | "answering" | "submitted" | "cancelled" | "withdrawn" | "gone"
 
-// 郵便 mail のシート sheet（無ければ undefined）から決めた、行の印の状態
-export function questionMailState(sheet: AnswerSheet | undefined, mail: Pick<Mail, "visitedAt">): QuestionMailState {
-  if (!sheet) return "gone"
-  if (sheet.state === "answering" && !mail.visitedAt) return "not-opened"
-  return sheet.state
+// 郵便 mail のシートかアンサー控え asked（どちらも無ければ undefined）から決めた、行の印の状態
+export function questionMailState(asked: SheetOrReceipt | undefined, mail: Pick<Mail, "visitedAt">): QuestionMailState {
+  if (!asked) return "gone"
+  const state = askedStateOf(asked)
+  return state === "answering" && !mail.visitedAt ? "not-opened" : state
 }

@@ -4,13 +4,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { NO_STATE } from "../../../plugin-api"
-import {
-  useMessages,
-  usePluginState,
-  useRecords,
-  useResetPluginState,
-  useUpdatePluginState,
-} from "../../../plugin-api/ui"
+import { useMessages, useRecords, useResetPluginState, useUpdatePluginState } from "../../../plugin-api/ui"
 import {
   ChoiceText,
   EmojiText,
@@ -20,7 +14,14 @@ import {
   type WideSearchModeProps,
 } from "../../base/ui"
 import { SHOWN_BOARD } from "../board"
-import { orderedProjects, PRIORITIES, shownProjects, VOLUMES } from "../board/shown"
+import {
+  orderedProjects,
+  PRIORITIES,
+  shownProjects,
+  ticketsOfProjects,
+  VOLUMES,
+  withoutClosedChoices,
+} from "../board/shown"
 import { useBoardSettings } from "../board/useBoardSettings"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
@@ -46,13 +47,14 @@ import {
   toggled,
 } from "./filter"
 import styles from "./TicketMode.module.css"
+import { useTicketFilter } from "./useTicketFilter"
 
 const WAIT_MS = 250
 
 export function TicketMode({ term, setTerm }: WideSearchModeProps) {
   const t = useMessages(kit)
   const search = useWideSearch()
-  const filter = usePluginState(kit, TICKET_FILTER)
+  const filter = useTicketFilter()
   const update = useUpdatePluginState(kit, TICKET_FILTER)
   const updateShownBoards = useUpdatePluginState(kit, SHOWN_BOARD)
   const reset = useResetPluginState(kit, TICKET_FILTER)
@@ -64,9 +66,11 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
   const stories = useRecords(STORY.id, { where: [] })
   const [failed, setFailed] = useState(false)
   // 出しているタスクボードのプロジェクト（絞りの状態が無い間、選びの初めの状態になる）
-  const shownIds = shownProjects(orderedProjects(allProjects, settings.order), settings.shown).map(p => p.id)
+  const shown = shownProjects(orderedProjects(allProjects, settings.order), settings.shown)
+  const shownIds = shown.map(p => p.id)
+  // 絞りを変える（選んだあとで閉じられたプロジェクトの選びは、外してから変える）
   const change = (f: (now: TicketFilter) => TicketFilter) =>
-    update(now => f(now === NO_STATE ? { ...NO_FILTER, projects: shownIds } : now))
+    update(now => f(now === NO_STATE ? { ...NO_FILTER, projects: shownIds } : withoutClosedChoices(now, allProjects)))
   const latest = useRef(0) // 最後に頼んだ問い合わせの番号（それ以外の返りは捨てる）
   const first = useRef(true)
   const restored = useRef<string | null>(null) // 開き直したときに、絞りから入力に戻した言葉（それで問い合わせ直すまで）
@@ -91,7 +95,7 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
       // 言葉を消して、選びが初めの状態（出しているプロジェクトだけ）のままなら、絞りごと解く
       update(now => {
         if (now === NO_STATE || (now.term === "" && now.hits === null)) return now
-        const rest = { ...now, term: "", hits: null }
+        const rest = { ...withoutClosedChoices(now, allProjects), term: "", hits: null }
         return isInitialChoice(rest, shownIds) ? NO_STATE : rest
       })
       return
@@ -124,8 +128,10 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
   }, [keptTerm])
   const f = filter === NO_STATE ? { ...NO_FILTER, projects: shownIds } : filter
   const active = isFiltering(filter)
-  const matched = active ? filterTickets(tickets, f, stories) : []
-  const count = isFiltering(f) ? filterTickets(tickets, f, stories).length : tickets.length
+  // 件数はボードに出るカードの数: 絞りが効いていれば開いているプロジェクト全部（合うチケットのボードは下で足す）、効いていなければ出しているボードのチケット
+  const countable = ticketsOfProjects(tickets, isFiltering(f) ? projects : shown)
+  const matched = active ? filterTickets(countable, f, stories) : []
+  const count = filterTickets(countable, f, stories).length
   // 絞りが有効になったら、コントロールセンターのコンテンツエリアをプロジェクトの表示（タスクボード）にする（書庫の表示なら引っ込む）。
   // コントロールセンターのコードは読まず、画面の場所に入れる宣言 content-area の id と値で土台に頼む。同じ値なら何も起きない。開き直しただけでは頼まない。
   // ストーリーの地図を見せているタスクボードは、絞ったチケットが見えるよう、プロジェクトボードにする（ストーリーのボードは、下の絞りの条件が変わったときに見る）
@@ -154,7 +160,7 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
   }, [condition])
   // 絞りに合うチケットのプロジェクトと、選びで指したプロジェクトは、出すタスクボードに足す（利用者の設定。絞りを外しても戻さない）
   const missing = [...new Set([...f.projects, ...matched.map(tk => tk.project)])].filter(
-    id => allProjects.some(p => p.id === id && !p.closed) && !shownIds.includes(id),
+    id => projects.some(p => p.id === id) && !shownIds.includes(id),
   )
   // biome-ignore lint/correctness/useExhaustiveDependencies: 足りない物が変わったときだけ書く
   useEffect(() => {

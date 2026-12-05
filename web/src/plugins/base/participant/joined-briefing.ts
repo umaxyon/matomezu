@@ -1,6 +1,6 @@
 // 参加した AI に、参加を伝える文に続けて渡す、ワークルーム自身のワーカーブックの中身（参加のときと、前の会話から移したときだけ常駐が引く。read_folder では引かない）:
 // タイプの定義の aiJoinedPage を書いたページはその文を（上限を超えていれば id と字数だけ）、ほかのページとバインダは名前と id を。
-// 対象の定義の aiJoinedWorkroom の文（そのワークルームが片付けた作業など）も続ける。管理者のワークルームには、各ワークルームの作業と、
+// 対象の定義の aiJoinedWorkroom の文（そのワークルームが片付けた作業や、答えを待つ物など）も続ける。管理者のワークルームには、各ワークルームの作業と、
 // aiJoinedPage を書いたページの id と字数の一覧も添える
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Folders } from "../../../core/folders"
@@ -35,7 +35,7 @@ declare module "../../../core/catalog" {
     aiJoinedPage?: AiJoinedPage
   }
   interface SubjectExtras {
-    // 参加した AI に、ワークルーム workroom について添える英語の文（そのワークルームが片付けた作業など。無ければ undefined）。
+    // 参加した AI に、ワークルーム workroom について添える英語の文（そのワークルームが片付けた作業や、出して利用者の答えを待つ物など。無ければ undefined）。
     // read は aiJoinedWorkroomReads の種類だけを読める読み口
     aiJoinedWorkroom?(workroom: string, read: RecordReader): string | undefined
     aiJoinedWorkroomReads?: readonly string[]
