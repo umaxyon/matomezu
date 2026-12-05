@@ -55,22 +55,22 @@ function ready() {
 }
 const ai = (workroom: string): Actor => ({ kind: "ai", workroom: { id: workroom } })
 
-test("利用者が履歴の行を足すと、書いた者と時点が付く。題は列挙の値だけ。履歴を書いても、チケットの最終更新は動かない", () => {
+test("利用者が足せる履歴の行は本文の更新だけで、文を持たず、書いた者と時点が付く。題と文は受けない。履歴を書いても、チケットの最終更新は動かない", () => {
   const { table, ticket, user } = ready()
   const before = (table(TICKET.id)[0] as { updatedAt: string }).updatedAt
-  expect(user(A(LOG), { ticket, topic: "nothing", text: "x" }).ok).toBe(false)
-  expect(user(A(LOG), { ticket: "nothing", topic: A("topic-plan"), text: "x" }).ok).toBe(false)
-  expect(user(A(LOG), { ticket, topic: A("topic-plan"), text: "こう進めます" }).ok).toBe(true)
-  const lines = table(HISTORY.id).filter(r => r.topic === A("topic-plan"))
+  expect(user(A(LOG), { ticket: "nothing" }).ok).toBe(false)
+  expect(user(A(LOG), { ticket, topic: A("topic-plan"), text: "x" }).ok).toBe(false)
+  expect(user(A(LOG), { ticket }).ok).toBe(true)
+  const lines = table(HISTORY.id).filter(r => r.topic === A("topic-body"))
   expect(lines).toHaveLength(1)
-  expect(lines[0]).toMatchObject({ ticket, topic: A("topic-plan"), by: { kind: "user" } })
+  expect(lines[0]).toMatchObject({ ticket, text: "", by: { kind: "user" } })
   expect((table(TICKET.id)[0] as { updatedAt: string }).updatedAt).toBe(before)
 })
 
 test("AI は履歴の行を足せない（チケット履歴は人が見るための物）", () => {
   const { as, room, ticket } = ready()
   const id = room("ひよこ")
-  expect(as(ai(id), LOG, { ticket, topic: A("topic-status"), text: "進んでいます" })).toMatchObject({ ok: false })
+  expect(as(ai(id), LOG, { ticket })).toMatchObject({ ok: false })
 })
 
 test("起票した者はチケットに残る。担当は、あるワークルームだけを重ねずに付けられ、同じ並びなら最終更新は動かない", () => {
@@ -92,8 +92,8 @@ test("ロック中のチケットは直せず消せない。AI は掛けられ�
   expect(user(A("ticket-update"), { name: "z" }, { record: ticket }).ok).toBe(false)
   expect(user(A("ticket-remove"), {}, { record: ticket }).ok).toBe(false)
   expect(as(ai(id), "ticket-unlock", {}, { record: ticket })).toMatchObject({ ok: false, reason: "not-allowed" })
-  expect(user(A(LOG), { ticket, topic: A("topic-status"), text: "x" }).ok).toBe(true)
-  expect(table(HISTORY.id).filter(r => r.topic === A("topic-status"))).toHaveLength(1)
+  expect(user(A(LOG), { ticket }).ok).toBe(true)
+  expect(table(HISTORY.id).filter(r => r.topic === A("topic-body"))).toHaveLength(1)
   expect(user(A("ticket-unlock"), {}, { record: ticket }).ok).toBe(true)
   expect(user(A("ticket-update"), { name: "z" }, { record: ticket }).ok).toBe(true)
 })
@@ -137,23 +137,6 @@ test("AI がほかのワークルームを担当に入れると、そのワー�
   }
   expect(byUser.ok).toBe(true)
   expect(byUser.payloads).toBeUndefined()
-})
-
-test("利用者が書ける題は本文更新・状況・プランだけ。操作の中で書く題（起票・完了など）は書けない", () => {
-  const { user, ticket } = ready()
-  for (const topic of ["topic-create", "topic-start", "topic-move", "topic-complete", "topic-close-ask"])
-    expect(user(A(LOG), { ticket, topic: A(topic), text: "x" }).ok).toBe(false)
-})
-
-test("本文更新の題は文を持たなくてよい。ほかの題は文が空だと断る", () => {
-  const { user, table, ticket } = ready()
-  expect(user(A(LOG), { ticket, topic: A("topic-body"), text: "" }).ok).toBe(true)
-  expect(table(HISTORY.id).find(r => r.topic === A("topic-body"))).toMatchObject({
-    topic: A("topic-body"),
-    text: "",
-    by: { kind: "user" },
-  })
-  expect(user(A(LOG), { ticket, topic: A("topic-status"), text: "  " }).ok).toBe(false)
 })
 
 // チケットの完了（ticket-complete）: レーン・担当・チケット履歴が 1 回で、全部そろって変わる。
