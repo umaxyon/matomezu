@@ -473,7 +473,8 @@ export type Step = {
 }
 
 // go と e2e は同時に流れるので、足してもテストの枠（scripts/mem-cap.ts の SLICES.tests）に収まるようにする
-export const GO_MEM_GB = 8
+// go は ./... を 24 並びで流した山が 6.9〜8.1GB（2026-12-06、M-0459 のあと）。その 1.5 倍ほど
+export const GO_MEM_GB = 12
 export const E2E_MEM_GB = 10
 
 const pwJson = (logs: string, step: string) => join(logs, `${step}.json`)
