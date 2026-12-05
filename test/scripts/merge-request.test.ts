@@ -71,7 +71,7 @@ test("宛先は、渡したワークルームか会話から割り出したワ�
   expect(addresseeFor(a, "feat/x", undefined)).toBe("ワークルームが分からない（--workroom で渡す）")
   expect(addresseeFor({ sync: false }, "feat/x", "sub1_work")).toStartWith("--ticket が無い")
   expect(addresseeFor({ sync: false, ticket: "464" }, "feat/x", "sub1_work")).toBe(
-    "--ticket 464 は M-0464 の形でも none でもない",
+    "--ticket 464 は M-xxxx の形でも none でもない",
   )
   expect(addresseeFor({ ...a, done: true }, "feat/x", "sub1_work")).toEqual({
     ticket: "M-0464",

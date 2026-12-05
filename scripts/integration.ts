@@ -7,7 +7,7 @@ import { git, type Pushed, short } from "./merge-queue"
 export const INTEGRATION = "integration"
 export const INTEGRATION_REF = `refs/heads/${INTEGRATION}`
 
-// 頼みの宛先。ticket は M-0464 の形か、チケットの無い頼みの none。host は、ほかのホストのブランチを入れたときだけ。
+// 頼みの宛先。ticket は M-xxxx の形か、チケットの無い頼みの none。host は、ほかのホストのブランチを入れたときだけ。
 // done はそのチケットの最後の頼み（テスターは done の頼みだけチケットをテスト中・完了へ移す）
 export type Addressee = { ticket: string; workroom: string; host?: string; branch: string; done?: true }
 
@@ -19,9 +19,9 @@ const TICKET = /^M-\d{4}$/
 
 // 宛先を書けない理由。書けるなら undefined
 export function addresseeRefusal(a: Partial<Addressee>): string | undefined {
-  if (!a.ticket) return `--ticket が無い（M-0464 の形。チケットの無い頼みは --ticket ${NO_TICKET}）`
+  if (!a.ticket) return `--ticket が無い（M-xxxx の形。チケットの無い頼みは --ticket ${NO_TICKET}）`
   if (a.ticket !== NO_TICKET && !TICKET.test(a.ticket))
-    return `--ticket ${a.ticket} は M-0464 の形でも ${NO_TICKET} でもない`
+    return `--ticket ${a.ticket} は M-xxxx の形でも ${NO_TICKET} でもない`
   if (!a.workroom) return "ワークルームが分からない（--workroom で渡す）"
   if (/\s/.test(a.workroom) || (a.host !== undefined && /\s/.test(a.host)))
     return "ワークルームとホストに空白は使えない"
