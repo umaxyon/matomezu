@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fastForward, git, pushMain, withMainLock } from "../../scripts/git-main"
 
-// 一時のリポジトリで git を何度も呼ぶ。機械全体が詰まると git の立ち上がりが遅れ、5 秒の既定で落ちる（M-0334）ので延ばす
+// 一時のリポジトリで git を何度も呼ぶ。機械全体が詰まると git の立ち上がりが遅れ、5 秒の既定で落ちるので延ばす
 setDefaultTimeout(20_000)
 
 // main を進めるロックは flock で取る。flock の無い所ではロックを使うテストを飛ばす
