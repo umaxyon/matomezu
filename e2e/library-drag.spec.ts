@@ -124,3 +124,61 @@ test("書庫の行をドラッグして、行の間（その位置へ）・フ�
   await page.mouse.up()
   await expect(icon("ドラッグの箱")).toHaveCount(0)
 })
+
+test("書庫のツリーで行をドラッグして上か下の端へ寄せると、ツリーがその向きへスクロールし、見えていなかった行へも落とせる", async ({
+  page,
+}) => {
+  await page.goto("/")
+  await page.bringToFront()
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const names = Array.from({ length: 40 }, (_, i) => `スクロール ${String(i + 1).padStart(2, "0")}`)
+  for (const title of names) {
+    const done = await aiPerform(page, {
+      action: "@matomezu/base:folder-create",
+      args: { title, into: "library-home" },
+    })
+    expect(done).toMatchObject({ ok: true })
+  }
+  await openLibraryScreen(page)
+  const tree = page.getByRole("navigation", { name: "フォルダ" })
+  const row = (name: string) => tree.getByRole("button", { name, exact: true })
+  const top = () => tree.evaluate(el => el.scrollTop)
+  await expect(row(names[names.length - 1]!)).toBeAttached()
+  expect(await tree.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
+  const frame = (await tree.boundingBox())!
+  // ツリーの見えている下の端（窓の外へはみ出していれば、窓の下の端）
+  const bottom = Math.min(frame.y + frame.height, 720)
+
+  // 一番上の行を掴んで、ツリーの下の端へ寄せたまま待つ。ポインタを動かさなくてもスクロールし続け、一番下の行が見えてくる
+  const first = row(names[0]!)
+  await first.hover()
+  const a = (await first.boundingBox())!
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(a.x + a.width / 2 + 10, a.y + a.height / 2 + 10, { steps: 2 })
+  await page.mouse.move(a.x + a.width / 2, bottom - 4, { steps: 4 })
+  await expect.poll(top).toBeGreaterThan(0)
+  await expect(row(names[names.length - 1]!)).toBeInViewport()
+  // 見えてきた一番下の行の上（中へ）に落とす
+  const last = (await row(names[names.length - 1]!).boundingBox())!
+  await page.mouse.move(last.x + last.width / 2, last.y + last.height / 2, { steps: 4 })
+  await expect(row(names[names.length - 1]!)).toHaveAttribute("data-drop", "into")
+  await page.mouse.up()
+  await expect(row(names[0]!)).toHaveCount(0)
+
+  // ツリーの上の端を越えて（検索の欄の上へ）寄せても、上へスクロールする
+  const second = row(names[1]!)
+  await tree.evaluate(el => {
+    el.scrollTop = el.scrollHeight
+  })
+  const scrolled = await top()
+  const b = (await row(names[names.length - 2]!).boundingBox())!
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(b.x + b.width / 2 + 10, b.y + b.height / 2 + 10, { steps: 2 })
+  await page.mouse.move(b.x + b.width / 2, frame.y - 10, { steps: 4 })
+  await expect.poll(top).toBeLessThan(scrolled)
+  await expect(second).toBeInViewport()
+  await page.keyboard.press("Escape")
+  await page.mouse.up()
+})
