@@ -1,11 +1,11 @@
 // スクロールする所（base/scroll-surface）: 中身の座標と見える所の行き来（geometry.ts）・紙を置かないページの倍率（core の zoomTo）・
-// 拡大縮小のコマンドが使えるか・ミニマップを出すステージか（base/minimap/shown.ts）
+// 拡大縮小のコマンドが使えるか・ミニマップを出すステージか（base/minimap/shown.ts）。どちらも、ビューがスクロールする所を知らせている間だけ
 
 import { describe, expect, test } from "bun:test"
 import { NO_PAPER, paperOf } from "../../../web/src/core/stage"
 import { screenOf } from "../../../web/src/core/window"
 import { minimapOnSurface, minimapShown } from "../../../web/src/plugins/base/minimap/shown"
-import { scrollSurfaceOf } from "../../../web/src/plugins/base/scroll-surface"
+import { SURFACE_SEEN, scrollSurfaceOf } from "../../../web/src/plugins/base/scroll-surface"
 import {
   fitZoomOf,
   keepPoint,
@@ -58,21 +58,25 @@ describe("紙を置かないページ", () => {
     testPage(MARKDOWN, "m1", { title: "m1", orientation: "portrait" }),
     drawingPage("p1", { title: "p1" }),
   ])
-  const open = (page: string) => {
+  // ページを開き、told ならビューがスクロールする所を知らせた形にする
+  const open = (page: string, told = true) => {
     const store = newStore({ books: [book] })
     store.actions.openPage("s1", page)
     store.actions.resizeStage("s1", { w: 800, h: 600 })
+    if (told) store.setPluginState(SURFACE_SEEN.id, "s1", SEEN)
     return store
   }
+  const SEEN = { size: { w: 794, h: 2000 }, layout: { at: { x: 0, y: 0 }, scale: 1, view: { w: 800, h: 600 } } }
   const stageOf = (store: ReturnType<typeof newStore>) => screenOf(store.state.getState().window).stages[0]!
 
-  test("スクロールする所で描くのは、紙を置かず scrollSurface を書いたプレゼンテーションのページだけ", () => {
+  test("スクロールする所で描くのは、紙を置かず scrollSurface を書いたプレゼンテーションのページで、ビューが知らせている間だけ", () => {
     const html = open("h1")
     const catalog = html.catalog.core
     expect(paperOf(stageOf(html))).toBe(NO_PAPER)
-    expect(scrollSurfaceOf(catalog, stageOf(html).opened)).toBe(true)
-    expect(scrollSurfaceOf(catalog, stageOf(open("m1")).opened)).toBe(false)
-    expect(scrollSurfaceOf(catalog, stageOf(open("p1")).opened)).toBe(false)
+    expect(scrollSurfaceOf(catalog, stageOf(html).opened, true)).toBe(true)
+    expect(scrollSurfaceOf(catalog, stageOf(html).opened, false)).toBe(false)
+    expect(scrollSurfaceOf(catalog, stageOf(open("m1")).opened, true)).toBe(true)
+    expect(scrollSurfaceOf(catalog, stageOf(open("p1")).opened, true)).toBe(false)
   })
 
   test("倍率は変わり、ずらす量は変えない", () => {
@@ -81,8 +85,8 @@ describe("紙を置かないページ", () => {
     store.actions.command("s1", "@matomezu/base:zoom-in", null)
     expect(stageOf(store).zoom).toBe(1.1)
     expect(stageOf(store).pan).toEqual(before.pan)
-    // スクロールする所で描かないページ（マークダウン）は変わらない
-    const md = open("m1")
+    // ビューがスクロールする所を知らせていない間（マークダウンのソースだけのときなど）は変わらない
+    const md = open("m1", false)
     md.actions.command("s1", "@matomezu/base:zoom-in", null)
     expect(stageOf(md).zoom).toBe(1)
   })
@@ -94,19 +98,19 @@ describe("紙を置かないページ", () => {
       expect(isShown(store, state, "s1", id)).toBe(true)
       expect(isEnabled(store, state, "s1", id)).toBe(true)
     }
-    const md = open("m1")
+    const md = open("m1", false)
     expect(isShown(md, md.state.getState(), "s1", "@matomezu/base:zoom-in")).toBe(false)
   })
 
-  test("ミニマップを出すのは、紙を置くページと、スクロールする所で描くページ（印刷プレビューの間は出さない）", () => {
+  test("ミニマップを出すのは、紙を置くページと、スクロールする所で描いているページ（印刷プレビューの間は出さない）", () => {
     const catalog = open("h1").catalog.core
     const html = stageOf(open("h1"))
-    expect([minimapShown(catalog, html), minimapOnSurface(catalog, html)]).toEqual([true, true])
+    expect([minimapShown(catalog, html, true), minimapOnSurface(catalog, html, true)]).toEqual([true, true])
+    expect(minimapShown(catalog, html, false)).toBe(false)
     const paper = stageOf(open("p1"))
-    expect([minimapShown(catalog, paper), minimapOnSurface(catalog, paper)]).toEqual([true, false])
-    expect(minimapShown(catalog, stageOf(open("m1")))).toBe(false)
-    expect(minimapShown(catalog, { opened: html.opened, mode: { ...html.mode, kind: "print-preview" } as never })).toBe(
-      false,
-    )
+    expect([minimapShown(catalog, paper, false), minimapOnSurface(catalog, paper, false)]).toEqual([true, false])
+    expect(minimapShown(catalog, stageOf(open("m1")), true)).toBe(true)
+    const preview = { opened: html.opened, mode: { ...html.mode, kind: "print-preview" } as never }
+    expect(minimapShown(catalog, preview, true)).toBe(false)
   })
 })

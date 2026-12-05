@@ -1,2 +1,2 @@
 // スクロールする所の見た目を結ぶ所
-export { type ScrollSurfaceRefs, useScrollSurface } from "./surface"
+export { roomOf, type ScrollSurfaceRefs, useScrollSurface } from "./surface"

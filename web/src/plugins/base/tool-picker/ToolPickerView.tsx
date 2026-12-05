@@ -34,6 +34,7 @@ import { MINIMAP_SIZE } from "../minimap/geometry"
 import { MinimapView } from "../minimap/MinimapView"
 import { minimapShown } from "../minimap/shown"
 import { BIRD_TOOL } from "../note"
+import { useSurfaceTold } from "../scroll-surface/surface"
 import { stageElement } from "../utils/stage-element"
 import { ZoomBar } from "../zoom/ZoomBar"
 import { TOOL_SET } from "."
@@ -186,6 +187,7 @@ function Picker({ last }: { last: { current: Point | null } }) {
     s.picker && s.picker.stage !== NO_STAGE ? stageIn(s.window, s.picker.stage) : undefined,
   )
   const catalog = useCatalog().core
+  const told = useSurfaceTold()
   const actor = useActor()
   const controlCenter = useControlCenter()
   const toolIcons = useUiCatalog().toolIcons
@@ -215,7 +217,7 @@ function Picker({ last }: { last: { current: Point | null } }) {
       at = inside ? p : r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: 0, y: 0 }
     }
     if (!at) at = last.current ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 }
-    const card = opened && minimapShown(catalog, opened) ? MAP_CARD : NO_MAP
+    const card = opened && minimapShown(catalog, opened, told) ? MAP_CARD : NO_MAP
     return { at, layout: pickerSlots(at, picks.length, card, { w: window.innerWidth, h: window.innerHeight }) }
   }, [place])
 
