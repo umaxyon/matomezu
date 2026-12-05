@@ -21,7 +21,8 @@ type stallNote struct {
 	talkedOn      *engine.WorkKey // 最後の利用者トリガートークのときの作業のレコード（作業中でなければ nil）
 	turnStartedAt string          // 最後にターンが始まった時刻（RFC 3339。無ければ空）
 	// askingPermission は、AI のプログラムが道具の使用の許可を利用者に求めていて、まだ答えが出ていない（許可を求めたフックで立て、
-	// 道具を使い終えた・ターンが終わった・ターンが始まったフックで下ろす。permissionAnsweredLocked）
+	// 道具を使い終えた・ターンが終わった・ターンが始まったフックで下ろす。permissionAnsweredLocked）。
+	// ほかの覚えと同じく起動し直すと消えるので、許可を待つ間に常駐を起動し直すと、利用者が答えるまでに停滞になることがある
 	askingPermission bool
 }
 
@@ -109,7 +110,8 @@ func (h *Hub) permissionAskedLocked(p string) {
 	h.stallMovedLocked(p, false)
 }
 
-// permissionAnsweredLocked は、参加者 p が許可を求めている印を下ろす（道具を使い終えた・ターンが終わった。断られて道具を使わずにターンが終わることもある。h.mu を持って呼ぶ）
+// permissionAnsweredLocked は、参加者 p が許可を求めている印を下ろす（道具を使い終えた・ターンが終わった。断られて道具を使わずにターンが終わることもある。h.mu を持って呼ぶ）。
+// 断って中断したときは、ターンの終わりのフックが来ないことがあり、次のターンが始まるまで印が残る（利用者が自分で止めた場面）
 func (h *Hub) permissionAnsweredLocked(p string) {
 	st, ok := h.stalls[p]
 	if !ok || !st.askingPermission {
