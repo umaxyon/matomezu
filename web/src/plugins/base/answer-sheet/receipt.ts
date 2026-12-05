@@ -4,6 +4,7 @@
 import { z } from "zod"
 import { findBinder, NO_BINDER, pagesIn } from "../../../core/book"
 import { fail } from "../../../core/errors"
+import { pageShownToAi } from "../../../core/page-for-ai"
 import type { ItemPage } from "../../../core/placed"
 import type { RecordReader } from "../../../core/record-source"
 import type { StageLineup } from "../../../core/schema/book"
@@ -60,7 +61,7 @@ export const ANSWER_RECEIPT = kit.defineSubject({
   id: "answer-receipt",
   title: "Answer receipt",
   aiDescription:
-    "The answers the user submitted on an answer sheet, as they were sent to the workroom that asked (sent: one for each question page in order, with the page's title then), kept with the sheet's id, with a copy of the question's pages for the user's screen (the question itself goes from its book when submitted). It does not change. Read it to see answers again, such as when you did not keep the message they came in.",
+    "The answers the user submitted on an answer sheet, as they were sent to the workroom that asked (sent: one for each question page in order, with the page's title then), kept with the sheet's id, with a copy of the question's pages (pages, shown as read_page shows a page; the question itself goes from its book when submitted). It does not change. Read it to see answers again, such as when you did not keep the message they came in.",
   record: AnswerReceiptSchema,
   // 問うたワークルーム
   refers: r => [{ subject: WORKROOM.id, id: r.workroom }],
@@ -70,6 +71,8 @@ export const ANSWER_RECEIPT = kit.defineSubject({
     submittedAt: { type: "text", of: r => r.submittedAt },
   },
   aiBrief: r => `"${r.title}" submitted ${r.submittedAt}`,
+  // 写したページは、read_page と同じ形で見せる（背景のタイプのページの背景は名前だけ）
+  aiFull: ({ pages, ...rest }, ctx) => ({ pages: pages.map(p => pageShownToAi(ctx.catalog, p)), ...rest }),
   aiList: { order: { key: "submittedAt", dir: "desc" }, limit: 20 },
   // ビジターの窓にも渡す（チケットスクリーンと控えのダイアログで、サブミットした答えを、写した問いと一緒に読むだけで見せる）
   shownToVisitors: true,

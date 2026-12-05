@@ -64,6 +64,27 @@ func (e *Engine) AIRows(kind string, records []json.RawMessage, src Source) (row
 	return rows, err == nil, err
 }
 
+// AIFulls は、種類 kind のレコード records の、read_records の全文（id・ids）で AI に返す中身（対象の定義の aiFull。受けた順のまま）。
+// aiFull を書かない種類なら records をそのまま返す。src は aiFull が指す先を読む読み口
+func (e *Engine) AIFulls(kind string, records []json.RawMessage, src Source) (fulls []json.RawMessage, err error) {
+	if len(records) == 0 {
+		return records, nil
+	}
+	b, err := json.Marshal(records)
+	if err != nil {
+		return nil, err
+	}
+	defer e.lock(&err)()
+	e.source = src
+	defer func() { e.source = nil }()
+	out := e.aiFulls(kind, string(b))
+	if out == "null" {
+		return records, nil
+	}
+	err = json.Unmarshal([]byte(out), &fulls)
+	return fulls, err
+}
+
 // KeysOf は、種類 subject のレコード records（id → レコード）の索引キーの値（id → 名前 → 値）
 func (e *Engine) KeysOf(subject string, records map[string]json.RawMessage) (keys map[string]map[string]any, err error) {
 	b, err := json.Marshal(records)
