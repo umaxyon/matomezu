@@ -3,6 +3,7 @@ import { z as zod } from "zod"
 import {
   type ActionContext,
   type Actor,
+  idInText,
   idRef,
   isUser,
   NO_WORKROOM,
@@ -170,7 +171,7 @@ const ticketTitle = (ticket: Ticket, project: Project) =>
   `${ticketLabel(project.prefix, ticket.number)} "${ticket.name}"`
 
 // 知らせの文でチケットを指す形: 番号 "名前" (id)
-const ticketRef = (ticket: Ticket, project: Project) => `${ticketTitle(ticket, project)} (${ticket.id})`
+const ticketRef = (ticket: Ticket, project: Project) => `${ticketTitle(ticket, project)} (${idInText(ticket.id)})`
 
 // 本文に足した文 appended を、名指したワークルーム notify の AI へ知らせる 1 通ずつ。このホストの送り先に AI がいなければ、その 1 通だけ送らずに、書いた AI への結果の知らせに載せる（report）。
 // 同じ書き込みで担当に入れた知らせ assigned と同じ送り先は、その文を頭に付けて 1 通にまとめる（同じ AI を 2 度起こさない）。

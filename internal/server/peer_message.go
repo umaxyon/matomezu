@@ -55,6 +55,7 @@ func (h *Hub) sendToHost(from, fromID string, req MessageRequest, now time.Time)
 	if utf8.RuneCountInString(req.To) > workroomNameMax {
 		return MessageSent{Reason: "unknown-recipient", Detail: fmt.Sprintf("no workroom has a name longer than %d characters; the message was not sent", workroomNameMax)}
 	}
+	req.Text = fullMarked(req.Text) // 文に埋めた印の id は、相手のホストの知っている id でないので完全な id のまま渡す
 	self := e.config.Identity.HostID
 	h.mu.Lock()
 	rally := h.rallyCountSent(fromID, target.HostID, req.To)

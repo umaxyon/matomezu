@@ -5,6 +5,7 @@ import { z } from "zod"
 import {
   type ActionContext,
   type Declined,
+  idInText,
   idRef,
   isUser,
   NO_WORKROOM,
@@ -71,7 +72,7 @@ function overLimit(
   const oldest = [...lines]
     .reverse()
     .slice(0, OLDEST_SHOWN)
-    .map(l => `${l.id} (${charsOf(l.text)})`)
+    .map(l => `${idInText(l.id)} (${charsOf(l.text)})`)
   return {
     declined:
       `the ${kind === "workroom" ? "workroom note" : "operations note"} would have ${after} characters, over its limit of ${limit} (it has ${before} now): remove or move lines first` +
