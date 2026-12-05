@@ -1,6 +1,6 @@
 // チケットスクリーンが見せるアンサーシート: チケットのワーカーブックに今在るクエスチョンの、取り下げていないシートとアンサー控え（サブミットした物）を、チケット履歴の行と同じ時間の並びに入れる
 import { type Book, findBinder, NO_BINDER, NO_BOOK } from "../../../plugin-api"
-import { askedStateOf, type SheetOrReceipt } from "../../base"
+import { type AnswerReceipt, type AnswerSheet, askedStateOf, type SheetOrReceipt } from "../../base"
 import type { HistoryRow } from "./view"
 
 // 履歴に出すシート 1 件: シートかアンサー控え（取り下げていない物）と、その様子と、そのクエスチョン（バインダ）の名前
@@ -10,10 +10,14 @@ export interface SheetBubble {
   title: string
 }
 
-// シートとアンサー控え asked のうち、ブック book（チケットのワーカーブック）に今在るクエスチョンの、取り下げていない物
-export function sheetBubbles(asked: readonly SheetOrReceipt[], book: Book | typeof NO_BOOK): SheetBubble[] {
+// シート sheets とアンサー控え receipts のうち、ブック book（チケットのワーカーブック）に今在るクエスチョンの、取り下げていない物
+export function sheetBubbles(
+  sheets: readonly AnswerSheet[],
+  receipts: readonly AnswerReceipt[],
+  book: Book | typeof NO_BOOK,
+): SheetBubble[] {
   if (book === NO_BOOK) return []
-  return asked.flatMap((sheet): SheetBubble[] => {
+  return [...sheets, ...receipts].flatMap((sheet): SheetBubble[] => {
     const state = askedStateOf(sheet)
     if (state === "withdrawn" || sheet.book !== book.id) return []
     const binder = findBinder(book, sheet.binder)
