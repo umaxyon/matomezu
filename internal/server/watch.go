@@ -418,6 +418,7 @@ func (h *Hub) programSessionsLocked(p startedProgram) map[string]bool {
 	}
 	got := programSessions{sessions: map[string]bool{}, at: time.Now()}
 	h.programSessions[p] = got
+	h.saveProgramSessionsLocked()
 	return got.sessions
 }
 
@@ -446,6 +447,7 @@ func (h *Hub) NoteLaterSession(sessionID string, from aiProgram) {
 	if !added {
 		return
 	}
+	h.saveProgramSessionsLocked()
 	h.noteWakesLocked()
 	for id, n := range h.participantNotes {
 		if n.WakeSession == sessionID {
@@ -469,9 +471,6 @@ func (h *Hub) signalWakes(participant string) {
 
 // enqueueWake は、参加者 it.participant の行列に知らせ it を入れ、届く通り道に合図する（h.mu を持って呼ぶ）
 func (h *Hub) enqueueWake(it wakeItem) {
-	if h.wakeQueue == nil {
-		h.wakeQueue = map[string][]wakeItem{}
-	}
 	h.wakeSeq++
 	it.seq = h.wakeSeq
 	q := append(h.wakeQueue[it.participant], it)
@@ -483,7 +482,7 @@ func (h *Hub) enqueueWake(it wakeItem) {
 		}
 		q = q[over:]
 	}
-	h.wakeQueue[it.participant] = q
+	h.putWakesLocked(it.participant, q)
 	n := h.participantNotes[it.participant]
 	var lines []int64
 	for l := range h.wakeLines {
@@ -549,11 +548,12 @@ func (h *Hub) nextWake(l *wakeLine, now time.Time) (WakeOut, bool) {
 				kept = append(kept, it)
 			}
 		}
+		if len(kept) != len(q) {
+			h.putWakesLocked(id, kept)
+		}
 		if len(kept) == 0 {
-			delete(h.wakeQueue, id)
 			continue
 		}
-		h.wakeQueue[id] = kept
 		for i := range kept {
 			it := &kept[i]
 			if it.replyOnly || (it.pointed && !l.limits.fits(it.line)) {
@@ -635,11 +635,7 @@ func (h *Hub) AckWake(line int64, id, result string, now time.Time) {
 					h.signalWakes(participant)
 				})
 			}
-			if len(q) == 0 {
-				delete(h.wakeQueue, participant)
-			} else {
-				h.wakeQueue[participant] = q
-			}
+			h.putWakesLocked(participant, q)
 			h.dropReturnedHeld(participant)
 			h.signalWakes(participant)
 			return
@@ -725,11 +721,7 @@ func (h *Hub) takeCallLines(id string) []string {
 			lines = append(lines, it.line)
 		}
 	}
-	if len(kept) == 0 {
-		delete(h.wakeQueue, id)
-	} else {
-		h.wakeQueue[id] = kept
-	}
+	h.putWakesLocked(id, kept)
 	return lines
 }
 

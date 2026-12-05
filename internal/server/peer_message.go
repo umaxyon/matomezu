@@ -338,11 +338,7 @@ func (h *Hub) followPeerLines(known, asUser map[string]bool) {
 			}
 			kept = append(kept, it)
 		}
-		if len(kept) == 0 {
-			delete(h.wakeQueue, id)
-		} else {
-			h.wakeQueue[id] = kept
-		}
+		h.putWakesLocked(id, kept)
 	}
 }
 

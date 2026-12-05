@@ -132,13 +132,15 @@ type Hub struct {
 	windowsGoneAt    time.Time                             // つながっている窓が 0 になった時刻（初めは起動した時刻。window.go の noWindow）
 	refusedNoWindow  bool                                  // 窓が無いのでほかのホストからの封筒を断ったか（窓が開いたら、ペアリングしたホストみなとつながりを確かめ直す。window.go の Join）
 	wakeLines        map[*wakeLine]struct{}                // AI を起こす知らせの通り道（watch.go）
-	programSessions  map[startedProgram]programSessions    // 起こす知らせの通り道を開いた AI のプログラム → 立てたあとに動かした会話（watch.go。残さない）
+	programSessions  map[startedProgram]programSessions    // 起こす知らせの通り道を開いた AI のプログラム → 立てたあとに動かした会話（watch.go。置き場所に残す。wake_kept.go）
 	wakeQueue        map[string][]wakeItem                 // 参加者の id → 受け取られるまで持つ、起こす知らせの行列（watch.go）
 	wakeSeq          int64                                 // 起こす知らせの番号の最後（watch.go）
 	wakeLineSeq      int64                                 // 起こす知らせの通り道の番号の最後（watch.go）
 	wakeAbsent       map[string]map[int64]bool             // 参加者の id → その会話が無い（absent）と答えた起こす知らせの通り道の番号の集まり（watch.go。その通り道で次に渡せたら・切れたら・届かなくなったら消す）
 	wakeShown        map[string]string                     // 参加者の id → 窓に知らせた、起こす知らせの通り道の様子（none は持たない。watch.go の wakeStateLocked）
 	wakeLostAt       map[string]time.Time                  // 参加者の id → つながっていた通り道が切れた時点（つながるか、呼ばれたら消す。watch.go）
+	programsKept     json.RawMessage                       // 置き場所に書いた、AI のプログラムの後の会話の残す形（wake_kept.go）
+	wakesKept        json.RawMessage                       // 置き場所に書いた、起こす知らせの行列の残す形（変わったときだけ書く。wake_kept.go）
 	lentWakes        []string                              // 起こす知らせの通り道に貸した知らせの文の、新しい物（watch.go の WokenBy が照らす）
 	seenEnvelopes    recent[struct{}]                      // 行列に入れた AI 間メッセージの封筒の id（seenEnvelopesMax 件まで。message.go。二度入れない）
 	sentAway         recent[sentAway]                      // ほかのホストへ運べた、AI が送り手の AI 間メッセージの控え（送り先のホストと封筒の id から。seenEnvelopesMax 件まで。leavers.go）
@@ -269,6 +271,12 @@ func NewHub(store storage.Storage, eng *engine.Engine, added ...*plugin.Bundle) 
 	}
 	h := &Hub{store: store, engine: eng, books: map[string]entry{}, pageWarnings: map[string]string{}, settings: settings, annotations: annotations, recordNotes: recordNotes, participantNotes: notes, departures: departures, clients: map[string]*client{}, conns: map[string]*conn{}, visitorHanded: map[string]bool{}, windowsGoneAt: time.Now(), viewed: make(chan struct{}), bookWarnings: map[string]engine.BookWarning{}, windowWarnings: map[string][]string{}, windowWarned: map[string][]string{}, touched: touched, aiEditTickets: aiEditTickets, actPrefix: strconv.FormatInt(time.Now().UnixNano(), 36)}
 	if err := h.loadTables(); err != nil {
+		return nil, err
+	}
+	if err := h.loadWakes(); err != nil {
+		return nil, err
+	}
+	if err := h.loadProgramSessions(); err != nil {
 		return nil, err
 	}
 	if err := h.loadRecords(); err != nil {
