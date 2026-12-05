@@ -2,7 +2,7 @@
 // しおりか郵便箱のボタンで、ブックスクリーンの下の段に郵便箱のスクリーンが開く。受信トレイの行を選ぶと右に本文が見え（見たことになる）、「開く」などで行き先へ移る（行き先を見たことになる）。
 // 行き先の物には鳥が来て枠が光る。開いても郵便箱は閉じない。行き先が無ければ「行き先がありません」と出て、行き先のボタンは出ない
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
-import { aiPerform, joinInNewWorkroom, userPerform } from "./helpers/ai"
+import { aiPerform, fullIds, joinInNewWorkroom, userPerform } from "./helpers/ai"
 import { letter, mailboxPane } from "./helpers/mail"
 import { stillBox } from "./helpers/motion"
 import { addPage } from "./helpers/new-book"
@@ -636,7 +636,8 @@ test("問いをサブミットすると、そのステージを覆って ✓「�
     args: { title: "配置の相談", questions: [{ title: "配置", question: "一覧の列はどちらに？" }] },
   })
   expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
-  const { book, binder, pages } = asked.result as { book: string; binder: string; pages: string[] }
+  // AI の答えの id は頭 8 文字なので、画面の URL には完全な id に戻して渡す
+  const { book, binder, pages } = await fullIds(page, asked.result as { book: string; binder: string; pages: string[] })
   const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } })
   expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
   await page.goto(stagesUrl([{ book, page: pages[0] }]))
