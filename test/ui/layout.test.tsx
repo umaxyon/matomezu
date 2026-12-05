@@ -434,6 +434,7 @@ describe("取り込んだプラグインの置き場所", () => {
       "@matomezu/base:note-layer",
       "@matomezu/base:mark-layer",
       "@matomezu/base:mail-layer",
+      "@matomezu/base:submitted-layer",
       "@matomezu/base:background-band",
       "q:top",
     ])

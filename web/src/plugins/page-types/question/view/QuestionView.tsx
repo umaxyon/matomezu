@@ -22,7 +22,15 @@ import {
   useUnfinishedText,
 } from "../../../../plugin-api/ui"
 import { ANSWER_SHEET, type AnswerSheet, latestSheet, NO_ANSWER_SHEET, type Scrap } from "../../../base"
-import { ActionButton, EmojiText, OneLineText, pageTypeIconOf, TextArea, useBookOpenChoice } from "../../../base/ui"
+import {
+  ActionButton,
+  EmojiText,
+  OneLineText,
+  pageTypeIconOf,
+  TextArea,
+  useBookOpenChoice,
+  useSubmitAnswers,
+} from "../../../base/ui"
 import { pressed, written } from "../answering"
 import { kit } from "../kit"
 import {
@@ -348,7 +356,7 @@ function Review({
   const t = useMessages(kit)
   const actions = useActions()
   const openPage = useCommand(PAGE_OPEN)
-  const settle = (outcome: "submitted" | "cancelled") => actions.perform(SETTLE, { sheet: sheet.id, book, outcome })
+  const submit = useSubmitAnswers()
   const canSettle = useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "submitted" }).ok
   return (
     <>
@@ -392,12 +400,26 @@ function Review({
         </ul>
       </div>
       <footer className={styles.buttons}>
-        <ActionButton danger disabled={!canSettle} onClick={() => settle("cancelled")}>
+        <ActionButton
+          danger
+          disabled={!canSettle}
+          onClick={() => actions.perform(SETTLE, { sheet: sheet.id, book, outcome: "cancelled" })}
+        >
           {t("Close without answering")}
         </ActionButton>
         <span className={styles.gap} />
         <ActionButton onClick={back}>{t("Back")}</ActionButton>
-        <ActionButton primary disabled={!canSettle} onClick={() => settle("submitted")}>
+        <ActionButton
+          primary
+          disabled={!canSettle}
+          onClick={() =>
+            submit(
+              sheet.id,
+              book,
+              binder.pages.map(p => p.id),
+            )
+          }
+        >
           {t("Submit")}
         </ActionButton>
       </footer>

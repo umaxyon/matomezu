@@ -13,6 +13,7 @@ import {
   QUESTION_BY_AI,
   QUESTION_MAIL,
   QUESTION_TYPES,
+  SUBMITTED_SHOWN,
 } from "./answer-sheet"
 import {
   BOOK_SETTINGS,
@@ -987,6 +988,7 @@ export const BASE = defineBuiltin(
     libraryAppearances: [LIBRARY_APPEARANCE],
     pluginStates: [
       TOOL_BEFORE_BIRD,
+      SUBMITTED_SHOWN,
       ...SEARCH_STATES,
       ...RIGHT_SIDE_PANEL_STATES,
       ...LEFT_SIDE_PANEL_STATES,
@@ -1395,6 +1397,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:tool-before-bird": typeof TOOL_BEFORE_BIRD
     "@matomezu/base:print-areas-hidden": typeof PRINT_AREAS_HIDDEN
     "@matomezu/base:minimap-drawn": typeof MINIMAP_DRAWN
+    "@matomezu/base:submitted-shown": typeof SUBMITTED_SHOWN
     "@matomezu/base:scrap-look": typeof SCRAP_LOOK
     "@matomezu/base:places-on-release": typeof PLACES_ON_RELEASE
     "@matomezu/base:mail-bird-visit": typeof MAIL_BIRD_VISIT

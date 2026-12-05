@@ -18,6 +18,8 @@ export const ANSWER_SHEET_MESSAGES = defineMessages({
   "Question not opened": { en: "Not opened", ja: "未開封" },
   "Question answering": { en: "Answering", ja: "回答中" },
   "Question submitted": { en: "Done", ja: "完了" },
+  Answered: { en: "Answered", ja: "回答済み" },
+  Close: { en: "Close", ja: "閉じる" },
   "Question cancelled": { en: "Closed without answering", ja: "答えずに閉じた" },
   "Question withdrawn": { en: "Withdrawn", ja: "取り下げ" },
   "Question gone": { en: "Question gone", ja: "問いが消えた" },

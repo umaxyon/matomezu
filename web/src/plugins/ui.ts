@@ -108,6 +108,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:note-layer",
       "@matomezu/base:mark-layer",
       "@matomezu/base:mail-layer",
+      "@matomezu/base:submitted-layer",
       "@matomezu/base:background-band",
     ],
     "@matomezu/base:screen-layers": [

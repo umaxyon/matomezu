@@ -5,9 +5,9 @@ import "./scrollbar/ui" // 窓の中の全部のスクロールバーを細く�
 import type { Point } from "../../core/geom"
 import { definePluginUi } from "../../ui/plugin"
 import { BASE } from "."
-import { QUESTION_MAIL_MARK } from "./answer-sheet/ui"
+import { QUESTION_MAIL_MARK, SUBMITTED_LAYER } from "./answer-sheet/ui"
 
-export { AskedAnswers } from "./answer-sheet/ui"
+export { AskedAnswers, useSubmitAnswers } from "./answer-sheet/ui"
 
 import { ARRANGED_CONTEXT_MENUS, ARRANGED_MENUS, ARRANGED_SLOTS } from "./arranged/ui"
 import { BOOK_LOOK_DIALOG_VIEWS, BOOK_LOOK_ICONS, BOOK_LOOK_SETTING_VIEWS } from "./book-look/ui"
@@ -470,6 +470,7 @@ export const BASE_UI = definePluginUi(BASE, {
     PRINT_AREA_LAYER,
     BOOK_CONTENT,
     REFERENCE_LAYER,
+    SUBMITTED_LAYER,
     STAND_LAYER,
     BIRD_TOOL_LAYER,
     NOTE_LAYER,
@@ -622,6 +623,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:print-area-layer": typeof PRINT_AREA_LAYER
     "@matomezu/base:book-content": typeof BOOK_CONTENT
     "@matomezu/base:reference-layer": typeof REFERENCE_LAYER
+    "@matomezu/base:submitted-layer": typeof SUBMITTED_LAYER
     "@matomezu/base:stand-layer": typeof STAND_LAYER
     "@matomezu/base:bird-tool-layer": typeof BIRD_TOOL_LAYER
     "@matomezu/base:note-layer": typeof NOTE_LAYER
