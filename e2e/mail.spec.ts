@@ -603,3 +603,33 @@ test("プロジェクトの一覧を開いたまま、コントロールセン�
   }, shot)
   expect(colors).toBe(1)
 })
+
+test("問いをサブミットすると、そのステージを覆って ✓「回答済み」が出て、読み直すと消える。郵便箱の質問の郵便の［控えを見る］で、控えのダイアログに答えが出る", async ({
+  page,
+}) => {
+  await ready(page)
+  const asked = await aiPerform(page, {
+    action: "@matomezu/question:question-ask",
+    args: { title: "配置の相談", questions: [{ title: "配置", question: "一覧の列はどちらに？" }] },
+  })
+  expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
+  const { book, binder, pages } = asked.result as { book: string; binder: string; pages: string[] }
+  const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } })
+  expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
+  await page.goto(stagesUrl([{ book, page: pages[0] }]))
+  await page.getByRole("textbox", { name: "ほかの答え・補足" }).fill("左の上")
+  await page.getByRole("button", { name: "次へ" }).click()
+  await page.getByRole("button", { name: "サブミット" }).click()
+  await expect(page.getByText("回答済み", { exact: true })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole("button", { name: "閉じる", exact: true })).toHaveCount(0)
+  await expect(page.getByText("回答済み", { exact: true })).toHaveCount(0)
+
+  await (await fromMenu(page, "郵便箱")).click()
+  await mailboxPane(page).getByRole("tab").first().click()
+  await rows(page).first().getByRole("button").click()
+  await letter(page).getByRole("button", { name: "控えを見る" }).click()
+  const dialog = page.getByRole("dialog", { name: "「配置の相談」" })
+  await expect(dialog.getByText("一覧の列はどちらに？")).toBeVisible()
+  await expect(dialog.getByText("左の上")).toBeVisible()
+})
