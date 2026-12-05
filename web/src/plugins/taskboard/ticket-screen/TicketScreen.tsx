@@ -3,7 +3,7 @@
 // 履歴のアンサーシート（ワーカーブックのクエスチョン）の吹き出しを押すと、そのクエスチョンの枠が右の領域の上に重なる。名前・本文・優先度は直したそばから反映する（本文は打つたびに送り、変換中は送らない）。
 // ロック中のチケットは薄くして直せなくし、帯のロックで掛け外しする。直している間（名前の入力か本文の編集にフォーカスがある間）は、チケットに編集ロックを掛ける。画面の状態は、開いているチケットが替われば初めに戻る
 import { useEffect, useMemo, useState } from "react"
-import { findBinder, NO_BINDER, NO_BOOK, NO_RECORD, NO_STATE, pagesIn } from "../../../plugin-api"
+import { NO_BOOK, NO_RECORD, NO_STATE } from "../../../plugin-api"
 import {
   useActions,
   useAllowedOn,
@@ -16,7 +16,7 @@ import {
   useScreen,
   useUpdatePluginState,
 } from "../../../plugin-api/ui"
-import { ANSWER_RECEIPT, ANSWER_SHEET, NO_WORKER_BOOK } from "../../base"
+import { ANSWER_RECEIPT, ANSWER_SHEET, askedPages, NO_ASKED_PAGES, NO_WORKER_BOOK } from "../../base"
 import {
   BookIcon,
   LockToggle,
@@ -117,8 +117,8 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   const workBook = useBookById(workBookId)
   const sheets = useRecords(ANSWER_SHEET.id, { where: [{ key: "book", eq: workBookId }] })
   const receipts = useRecords(ANSWER_RECEIPT.id, { where: [{ key: "book", eq: workBookId }] })
-  // シートかアンサー控えが在れば、描いている間はワーカーブックの中身を持つ（吹き出しのクエスチョンの名前と、右の枠の問いを描くのに使う）
-  const asked = sheets.length > 0 || receipts.length > 0
+  // シートが在れば、描いている間はワーカーブックの中身を持つ（右の枠にシートの問いを描くのに使う。アンサー控えの問いは控えの写しから描く）
+  const asked = sheets.length > 0
   useEffect(() => (asked ? holdContents([workBookId]) : undefined), [asked, workBookId, holdContents])
   const shower = useShowBook()
 
@@ -143,8 +143,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
     [sheets, receipts, questions, id],
   )
   const shown = bubbles.find(b => b.sheet.id === view.sheet)
-  const shownBinder = shown && workBook !== NO_BOOK ? findBinder(workBook, shown.sheet.binder) : NO_BINDER
-  const shownPages = shown && workBook !== NO_BOOK ? pagesIn(workBook, shown.sheet.binder) : []
+  const shownPages = shown ? askedPages(shown.sheet, workBook === NO_BOOK ? undefined : workBook) : NO_ASKED_PAGES
   // ナレッジのボタン: 右を本文か作業ブックにし、重ねて開いていたクエスチョンは引っ込める（右が替わるときは最大化も解く）
   const toSide = (side: TicketScreenState["side"]) => {
     const patch = knowledgePatch(view, side)
@@ -281,7 +280,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
             {found !== NO_WORKER_BOOK ? <WorkerBookPages found={found} keepHere /> : null}
           </Side>
           <Side open={shown !== undefined} title={t("Question")} className={styles.question}>
-            {shown && shownBinder !== NO_BINDER ? (
+            {shown && shownPages !== NO_ASKED_PAGES ? (
               <AnswerSheetSide
                 bubble={shown}
                 pages={shownPages}

@@ -14,10 +14,13 @@ import { ANSWER_SHEET } from "./sheet"
 // バインダ binder のページの id の並び
 const pageIds = (binder: BinderEntry): string => binder.lineup.map(p => p.id).join("\n")
 
+// サブミット（answer-sheet-settle）: 答えているシートを閉じ、同じ書き込みでそのクエスチョンを消す（ほかのバインダは変えない）
+const SETTLE = kit.name("answer-sheet-settle")
+
 // 確かめ c が、利用者が答えているシートのクエスチョンを、そのブックから無くして（ゴミ箱に入れる・消す・ほかへ動かす）いないか。
 // AI なら、そのページ（並びと中身）も変えていないか
 function keepsAnswering(c: PermissionCheck, input: PermissionInput): boolean {
-  if (c.kind !== "folder" || !c.before) return true
+  if (c.kind !== "folder" || !c.before || c.action.id === SETTLE) return true
   const after = c.after && c.changes.place !== "trashed" ? c.after : undefined
   const changed = new Set(c.changes.pages.map(p => p.id))
   return bindersOf(c.before).every(before => {

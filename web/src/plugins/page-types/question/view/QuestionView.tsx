@@ -1,8 +1,8 @@
 // クエスチョンのビュー（プレゼンテーション question）: ステージに紙を置かず、クエスチョンのページを上から順に、何問目かと名前・質問文（マークダウン）・説明のページを開くリンク（ページのタイプのアイコンと題の札）・スニペット（写させる文と［コピー］）・選択肢（推しには ★）・図（スクラップボックス）・補足を書くテキストForm・ボタンで描く。
 // 答えは、このクエスチョンの一番あとに開いたアンサーシート（base）に貯める。選択肢は押すたびに、補足のテキストFormは離れたときに answer-sheet-answer で書く。
 // 最後の問いで［次へ］を押すと、問いごとの答えを 1 行ずつ並べた確かめの画面にし、［サブミット］で送る（answer-sheet-settle）。［答えずに閉じる］はこのクエスチョン全部をやめる。
-// まだ問われていなければ、問いを読むだけで見せる。決着したら（送った・キャンセルした・取り下げた）、問いは出さず、真ん中に様子だけを出す
-// （送ったら、クエスチョンの在るワーカーブックの作業のレコードへのリンク（base の WorkRecordLink）も。答えはチケットスクリーンで見る）。
+// まだ問われていなければ、問いを読むだけで見せる。決着したら（キャンセルした・取り下げた）、問いは出さず、真ん中に様子だけを出す
+// （サブミットすると、クエスチョンは同じ書き込みで消える。答えはアンサー控えの写しから、チケットスクリーンか控えのダイアログで見る）。
 // 中身は読む幅の列（最大の幅で真ん中に寄せる）に描く。ビューが広ければ列の左に問いの並び、狭ければ上に進み具合の線を出す（CSS のコンテナクエリ）。
 // 問うた AI の鳥と作業の名前（チケットなら M-0324。QuestionAsker）は、広ければ問いの並びの上、狭ければ問いの上の行の左に出す。
 // 問いの上の行には、作業の名前のあとにチケットの題も続ける（広いときは、鳥は問いの並びの上にあるので、この行には出さない）。
@@ -21,26 +21,8 @@ import {
   useUiCatalog,
   useUnfinishedText,
 } from "../../../../plugin-api/ui"
-import {
-  ANSWER_RECEIPT,
-  ANSWER_SHEET,
-  type AnswerSheet,
-  askedStateOf,
-  isAnswerReceipt,
-  latestSheetOrReceipt,
-  NO_ANSWER_SHEET,
-  type Scrap,
-  type SheetOrReceipt,
-} from "../../../base"
-import {
-  ActionButton,
-  EmojiText,
-  OneLineText,
-  pageTypeIconOf,
-  TextArea,
-  useBookOpenChoice,
-  WorkRecordLink,
-} from "../../../base/ui"
+import { ANSWER_SHEET, type AnswerSheet, latestSheet, NO_ANSWER_SHEET, type Scrap } from "../../../base"
+import { ActionButton, EmojiText, OneLineText, pageTypeIconOf, TextArea, useBookOpenChoice } from "../../../base/ui"
 import { pressed, written } from "../answering"
 import { kit } from "../kit"
 import {
@@ -84,18 +66,17 @@ export function QuestionView() {
 
 function Question({ book, binder, page }: { book: string; binder: BinderEntry; page: ItemPage }) {
   const sheets = useRecords(ANSWER_SHEET.id, { where: [{ key: "binder", eq: binder.id }] })
-  const receipts = useRecords(ANSWER_RECEIPT.id, { where: [{ key: "binder", eq: binder.id }] })
-  const sheet = latestSheetOrReceipt(sheets, receipts)
+  // 一番あとに開いたシート（サブミットしたシートはクエスチョンと一緒に消えるので、ここには無い）
+  const sheet = latestSheet(sheets)
   const [reviewing, setReviewing] = useState(false)
-  const open =
-    sheet !== NO_ANSWER_SHEET && !isAnswerReceipt(sheet) && sheet.state === "answering" ? sheet : NO_ANSWER_SHEET
+  const open = sheet !== NO_ANSWER_SHEET && sheet.state === "answering" ? sheet : NO_ANSWER_SHEET
   const openMenu = useContextMenu(QUESTION_CONTEXT)
   // 書く所の右クリックは、文字の右クリックのまま
   const menu = (e: MouseEvent) => {
     if (e.target instanceof HTMLTextAreaElement) return
     openMenu(e, {})
   }
-  const settled = sheet !== NO_ANSWER_SHEET && askedStateOf(sheet) !== "answering"
+  const settled = sheet !== NO_ANSWER_SHEET && sheet.state !== "answering"
   const checking = reviewing && open !== NO_ANSWER_SHEET
   // 問うたワークルーム（一番あとに開いたシートの。まだ問われていなければ無い）
   const asker = sheet === NO_ANSWER_SHEET ? undefined : sheet.workroom
@@ -103,7 +84,7 @@ function Question({ book, binder, page }: { book: string; binder: BinderEntry; p
     // biome-ignore lint/a11y/noStaticElementInteractions: 右クリックのメニューはポインタの操作で、キーの操作はメニューとコマンドが受ける
     <div className={styles.question} onContextMenu={menu}>
       {settled ? (
-        <Settled book={book} sheet={sheet} />
+        <Settled sheet={sheet} />
       ) : (
         <div className={styles.column}>
           <Outline
@@ -133,24 +114,18 @@ function Question({ book, binder, page }: { book: string; binder: BinderEntry; p
   )
 }
 
-// 決着したシートの様子（真ん中に）。送ったら、ブック book の作業のレコード（チケットなど）へのリンクも
-function Settled({ book, sheet }: { book: string; sheet: SheetOrReceipt }) {
+// 決着した（キャンセルした・取り下げた）シートの様子（真ん中に）
+function Settled({ sheet }: { sheet: AnswerSheet }) {
   const t = useMessages(kit)
-  const state = askedStateOf(sheet)
-  const text =
-    state === "submitted"
-      ? t("Submitted")
-      : state === "cancelled"
-        ? t("Closed without answering")
-        : t("Withdrawn by the AI")
   return (
-    <div className={styles.settled} data-state={state}>
+    <div className={styles.settled} data-state={sheet.state}>
       <div className={styles.settledBody}>
         <span className={styles.settledMark} aria-hidden="true">
-          {state === "submitted" ? "✓" : "–"}
+          –
         </span>
-        <p className={styles.settledText}>{text}</p>
-        {state === "submitted" ? <WorkRecordLink book={book} /> : null}
+        <p className={styles.settledText}>
+          {sheet.state === "cancelled" ? t("Closed without answering") : t("Withdrawn by the AI")}
+        </p>
       </div>
     </div>
   )
@@ -337,10 +312,7 @@ function Asked({
       </div>
       {open !== NO_ANSWER_SHEET && (
         <footer className={styles.buttons}>
-          <ActionButton
-            danger
-            onClick={() => actions.perform(SETTLE, { book, outcome: "cancelled" }, { record: open.id })}
-          >
+          <ActionButton danger onClick={() => actions.perform(SETTLE, { sheet: open.id, book, outcome: "cancelled" })}>
             {t("Close without answering")}
           </ActionButton>
           <span className={styles.gap} />
@@ -376,9 +348,8 @@ function Review({
   const t = useMessages(kit)
   const actions = useActions()
   const openPage = useCommand(PAGE_OPEN)
-  const settle = (outcome: "submitted" | "cancelled") =>
-    actions.perform(SETTLE, { book, outcome }, { record: sheet.id })
-  const canSettle = useAllowedOn(SETTLE, { book, outcome: "submitted" }, { record: sheet.id }).ok
+  const settle = (outcome: "submitted" | "cancelled") => actions.perform(SETTLE, { sheet: sheet.id, book, outcome })
+  const canSettle = useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "submitted" }).ok
   return (
     <>
       <div className={styles.main}>

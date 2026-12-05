@@ -117,22 +117,6 @@ test("シートが無ければ「まだ問われていません」と出し、�
   expect((screen.getByRole("button", { name: /左/ }) as HTMLButtonElement).disabled).toBe(true)
 })
 
-test("サブミットしたアンサー控えは、問いを出さず「回答済み」だけを出す（ワーカーブックでなければ、作業のレコードへのリンクも出さない）", () => {
-  const { state: _, ...rest } = answering.s1
-  const sent = {
-    ...rest,
-    title: "クエスチョン",
-    answers: { p1: { chosen: ["o2"], text: "右がよい" } },
-    sent: [],
-    submittedAt: AT,
-  }
-  setup({}, BOOK, undefined, undefined, { s1: sent })
-  expect(screen.getByText("回答済み")).toBeTruthy()
-  expect(screen.queryByText("一覧の列はどちらに？")).toBeNull()
-  expect(screen.queryByRole("textbox")).toBeNull()
-  expect(screen.queryByRole("button", { name: /」へ/ })).toBeNull()
-})
-
 test("問いの並びは、答えた問いに ✓ を付け、答えている間は最後に「確かめる」を出す。押すと確かめの画面", () => {
   setup(answering)
   const outline = screen.getByRole("navigation", { name: "問い" })

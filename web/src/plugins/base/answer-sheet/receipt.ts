@@ -1,7 +1,12 @@
-// アンサー控えの対象の定義（レコードの形）: サブミットすると、同じ書き込みでアンサーシートが消え、同じ id でできる。問うたワークルームへ送った答えを残し、作ったあとは変えない。
+// アンサー控えの対象の定義（レコードの形）: サブミットすると、同じ書き込みでアンサーシートとクエスチョンが消え、同じ id でできる。問うたワークルームへ送った答えと、
+// クエスチョンの各ページの写しを残し、作ったあとは変えない。サブミットしたクエスチョンを画面が見せるのは、この写しから（クエスチョンはもう無い）。
 // アンサーシートは途中の答えを持つので AI に見せず、サブミットした答えはこちらで見せる（出直した AI が読み直す）
 import { z } from "zod"
+import { findBinder, NO_BINDER, pagesIn } from "../../../core/book"
+import type { ItemPage } from "../../../core/placed"
 import type { RecordReader } from "../../../core/record-source"
+import type { StageLineup } from "../../../core/schema/book"
+import { PageSchema } from "../../../core/schema/page"
 import { kit } from "../kit"
 import { WORKROOM } from "../participant"
 import type { AnswerSheet } from "./sheet"
@@ -16,16 +21,20 @@ export type SentAnswer = z.output<typeof SentAnswerSchema>
 
 const AnswerReceiptSchema = z.strictObject({
   id: z.string().min(1), // サブミットしたアンサーシートの id
-  book: z.string().min(1), // クエスチョンが入っているブック
-  binder: z.string().min(1), // クエスチョン
+  book: z.string().min(1), // クエスチョンが入っていたブック（ワーカーブック）
   title: z.string(), // サブミットの時のクエスチョンの名前
   workroom: z.string().min(1), // 問うたワークルームの id
   answers: z.record(z.string(), z.unknown()), // ページの id → 答え（画面が見せる、答えたままの形）
   sent: z.array(SentAnswerSchema), // 問うたワークルームへ送った答え（ページの順）
+  // サブミットの時のクエスチョンの各ページの写し（ページの順。タイプのフィールドとアイテムも、そのまま持つ）
+  pages: z.array(PageSchema.loose()),
   openedAt: z.string(), // アンサーシートを開いた時点
   submittedAt: z.string(),
 })
 export type AnswerReceipt = z.output<typeof AnswerReceiptSchema>
+
+// 控え receipt が写したクエスチョンのページ（画面がタイプのビューで描く形）
+export const receiptPages = (receipt: AnswerReceipt): readonly ItemPage[] => receipt.pages as readonly ItemPage[]
 
 // 参加した AI に添える件数
 const RECEIPTS_SHOWN = 3
@@ -37,9 +46,7 @@ function recentReceiptsText(workroom: string, read: RecordReader): string | unde
     .flatMap(r => AnswerReceiptSchema.safeParse(r).data ?? [])
     .sort((a, b) => (a.submittedAt < b.submittedAt ? 1 : a.submittedAt > b.submittedAt ? -1 : 0))
   if (receipts.length === 0) return undefined
-  const lines = receipts
-    .slice(0, RECEIPTS_SHOWN)
-    .map(r => `- ${r.id}: "${r.title}" (question binder ${r.binder} in book ${r.book}), submitted ${r.submittedAt}`)
+  const lines = receipts.slice(0, RECEIPTS_SHOWN).map(r => `- ${r.id}: "${r.title}", submitted ${r.submittedAt}`)
   const rest = receipts.length - RECEIPTS_SHOWN
   return (
     `Answers the user submitted to your workroom lately, newest first (read one with read_records, kind ${kit.name("answer-receipt")} and its id, to see the answers again):\n${lines.join("\n")}` +
@@ -51,22 +58,28 @@ export const ANSWER_RECEIPT = kit.defineSubject({
   id: "answer-receipt",
   title: "Answer receipt",
   aiDescription:
-    "The answers the user submitted on an answer sheet, as they were sent to the workroom that asked (sent: one for each question page in order, with the page's title then), kept with the sheet's id. It does not change. Read it to see answers again, such as when you did not keep the message they came in.",
+    "The answers the user submitted on an answer sheet, as they were sent to the workroom that asked (sent: one for each question page in order, with the page's title then), kept with the sheet's id, with a copy of the question's pages for the user's screen (the question itself goes from its book when submitted). It does not change. Read it to see answers again, such as when you did not keep the message they came in.",
   record: AnswerReceiptSchema,
   // 問うたワークルーム
   refers: r => [{ subject: WORKROOM.id, id: r.workroom }],
   keys: {
-    binder: { type: "text", of: r => r.binder },
     book: { type: "text", of: r => r.book },
     workroom: { type: "text", of: r => r.workroom },
     submittedAt: { type: "text", of: r => r.submittedAt },
   },
   aiBrief: r => `"${r.title}" submitted ${r.submittedAt}`,
   aiList: { order: { key: "submittedAt", dir: "desc" }, limit: 20 },
-  // ビジターの窓にも渡す（問いのページとチケットスクリーンで、サブミットした答えを読むだけで見せる）
+  // ビジターの窓にも渡す（チケットスクリーンと控えのダイアログで、サブミットした答えを、写した問いと一緒に読むだけで見せる）
   shownToVisitors: true,
-  // クエスチョン（バインダ）が完全に消えたら、その控えも core が同じ書き込みで消す
-  boundEntry: "binder",
+  // ワーカーブックが完全に消えたら、その控えも core が同じ書き込みで消す
+  boundEntry: "book",
+  // 写したページが指すアセット（ページのタイプが答える。機能台帳に無いタイプのページは数えられないので投げる）
+  assetsOf: (record, catalog) =>
+    AnswerReceiptSchema.parse(record).pages.flatMap(page => {
+      const def = catalog.pageTypes.get(page.type)
+      if (!def) throw new Error(`page type ${page.type} is not in the catalog`)
+      return def.assetsOf ? [...def.assetsOf(page)] : []
+    }),
   aiJoinedWorkroomReads: [kit.name("answer-receipt")],
   aiJoinedWorkroom: recentReceiptsText,
 })
@@ -86,12 +99,19 @@ export const askedStateOf = (x: SheetOrReceipt): AskedState => (isAnswerReceipt(
 // 一番あとに開いた物が無いとき（クエスチョンがまだ問われていない）
 export const NO_ANSWER_SHEET = "no-answer-sheet"
 
-// クエスチョンのシート sheets と控え receipts のうち、一番あとに開いた物（決着した物も残すので、問い直すたびに増える。画面はこれを見せる）
-export function latestSheetOrReceipt(
-  sheets: readonly AnswerSheet[],
-  receipts: readonly AnswerReceipt[],
-): SheetOrReceipt | typeof NO_ANSWER_SHEET {
-  let latest: SheetOrReceipt | typeof NO_ANSWER_SHEET = NO_ANSWER_SHEET
-  for (const x of [...sheets, ...receipts]) if (latest === NO_ANSWER_SHEET || x.openedAt >= latest.openedAt) latest = x
+// クエスチョンのシート sheets のうち、一番あとに開いた物（決着した物も残すので、問い直すたびに増える。問いのページはこれを見せる）
+export function latestSheet(sheets: readonly AnswerSheet[]): AnswerSheet | typeof NO_ANSWER_SHEET {
+  let latest: AnswerSheet | typeof NO_ANSWER_SHEET = NO_ANSWER_SHEET
+  for (const x of sheets) if (latest === NO_ANSWER_SHEET || x.openedAt >= latest.openedAt) latest = x
   return latest
+}
+
+// 問うた 1 回の問いのページが無いとき（シートのクエスチョンが無いか、ブックの中身を持っていない）
+export const NO_ASKED_PAGES: readonly ItemPage[] = []
+
+// 問うた 1 回 asked の、画面が見せる問いのページ: 控えならサブミットの時の写し、シートならブック book（中身を持っていなければ undefined）の中のクエスチョンの今のページ
+export function askedPages(asked: SheetOrReceipt, book: StageLineup | undefined): readonly ItemPage[] {
+  if (isAnswerReceipt(asked)) return receiptPages(asked)
+  if (book === undefined || findBinder(book, asked.binder) === NO_BINDER) return NO_ASKED_PAGES
+  return pagesIn(book, asked.binder)
 }

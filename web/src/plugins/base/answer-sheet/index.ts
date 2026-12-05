@@ -8,14 +8,19 @@ import { NO_WORKROOM, workroomOfActor } from "../../../core/actor"
 import { findBinder, NO_BINDER, pagesIn } from "../../../core/book"
 import type { CoreCatalog, IrreversibleTypeDef } from "../../../core/core-catalog"
 import type { ActionContext } from "../../../core/def/action"
+import type { Library } from "../../../core/folders"
+import { bookOf } from "../../../core/folders-books"
 import type { ItemPage } from "../../../core/placed"
-import type { StageLineup } from "../../../core/schema/book"
+import type { Book, StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
+import type { Mail } from "../mail/mail"
 import { MAIL, mailAdded, mailNumbered, readsMailSender } from "../mail/subject"
+import { WORKROOM } from "../participant"
 import { readerIn } from "../participant/activity"
 import { workroomIn } from "../participant/workroom"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
-import { QUESTION_MAIL, type QuestionMailProps } from "./question-mail"
+import { withBook } from "../utils/with-book"
+import { QUESTION_MAIL, type QuestionMailProps, questionMailOf } from "./question-mail"
 import { ANSWER_RECEIPT, type AnswerReceipt, type SentAnswer } from "./receipt"
 import { ANSWER_SHEET, type AnswerSheet } from "./sheet"
 
@@ -25,10 +30,12 @@ export {
   ANSWER_RECEIPT,
   type AnswerReceipt,
   type AskedState,
+  askedPages,
   askedStateOf,
   isAnswerReceipt,
-  latestSheetOrReceipt,
+  latestSheet,
   NO_ANSWER_SHEET,
+  NO_ASKED_PAGES,
   type SheetOrReceipt,
 } from "./receipt"
 export { ANSWER_SHEET, type AnswerSheet } from "./sheet"
@@ -210,7 +217,7 @@ const sentAnswers = (catalog: CoreCatalog, sheet: AnswerSheet, pages: readonly I
 
 // 問うた AI へ送る、サブミットした答えの文（英語。アンサー控え receipt から）
 const submittedText = (receipt: AnswerReceipt): string =>
-  `The user submitted answer sheet ${receipt.id} (the question is binder ${receipt.binder} in book ${receipt.book}). ` +
+  `The user submitted answer sheet ${receipt.id} (the question "${receipt.title}" in book ${receipt.book}, which is gone from the book now: the answer receipt keeps a copy of its pages). ` +
   `The answers, one for each question page in order: ${JSON.stringify(receipt.sent)}`
 
 // 問うた AI へ送る、利用者がシートを取り消した文（英語）
@@ -220,57 +227,84 @@ const cancelledText = (sheet: AnswerSheet): string =>
 export const ANSWER_SHEET_SETTLE = kit.defineAction({
   id: "answer-sheet-settle",
   aiDescription:
-    "Done by the user's screen when the user settles the answer sheet named by on.record (only the user): submitted sends the answers to the workroom that asked, and the sheet goes, leaving an answer receipt with the same id (refused when an answer does not fit the questions as they are now, and when the workroom is gone: the answers stay, and the user can submit later or cancel), cancelled closes it and tells the workroom that asked that it was cancelled.",
+    "Done by the user's screen when the user settles answer sheet sheet (only the user): submitted sends the answers to the workroom that asked, and the sheet and its question (the binder in book) go, leaving an answer receipt with the sheet's id that keeps the answers and a copy of the question pages (refused when an answer does not fit the questions as they are now, and when the workroom is gone: the answers stay, and the user can submit later or cancel), cancelled closes it and tells the workroom that asked that it was cancelled.",
   title: "Settle an answer sheet",
-  target: ANSWER_SHEET.id,
+  target: "library",
   userOnly: true,
-  // クエスチョンが入っているブック（画面が渡す。シートのブックと違えば断る）
-  readsBooks: args => [args.book],
-  writes: [ANSWER_RECEIPT.id],
-  args: z.strictObject({ book: BOOK, outcome: z.enum(["submitted", "cancelled"]) }),
-  run: (now, args, ctx) => {
-    const sheet = answering(now)
-    if (!sheet) return null
+  // サブミットで変えるのは、クエスチョンが入っているブック
+  permissionScope: { book: "book" },
+  readsSubjects: () => [ANSWER_SHEET.id, WORKROOM.id, MAIL.id],
+  writes: [ANSWER_SHEET.id, ANSWER_RECEIPT.id, MAIL.id],
+  // book はクエスチョンが入っているブック（画面が渡す。シートのブックと違えば断る）
+  args: z.strictObject({ sheet: z.string().min(1), book: BOOK, outcome: z.enum(["submitted", "cancelled"]) }),
+  run: (library, args, ctx) => {
+    const sheet = answering((ctx.record?.(ANSWER_SHEET.id, args.sheet) ?? "none") as AnswerSheet | "none")
+    if (!sheet || sheet.book !== args.book) return null
     const name = workroomName(ctx, sheet.workroom)
+    const closed = { subject: ANSWER_SHEET.id, book: sheet.book, key: sheet.id, outcome: "closed" as const }
     if (args.outcome === "cancelled")
       return {
-        next: { ...sheet, state: "cancelled" as const, settledAt: ctx.now },
+        next: library,
+        others: [
+          {
+            subject: ANSWER_SHEET.id,
+            id: sheet.id,
+            record: { ...sheet, state: "cancelled" as const, settledAt: ctx.now },
+          },
+        ],
         result: {},
-        aiEditTickets: [{ book: sheet.book, key: sheet.id, outcome: "closed" as const }],
+        aiEditTickets: [closed],
         // 問うたワークルームが消えているか、AI が入っていなければ、送らずに閉じる（出直した AI は、参加の文の答え待ちにこのシートが無いことで分かる）
         ...(name
           ? { payloads: [{ to: { workroom: name }, text: cancelledText(sheet), noRecipient: "skip" as const }] }
           : {}),
       }
     if (!name) return { declined: "the workroom that asked is gone: the sheet can only be cancelled" }
-    const found = sheetPages(ctx, sheet, args.book)
-    if (!found || "declined" in found) return found
-    for (const page of found.pages) {
+    const book = bookOf(library, sheet.book)
+    if (!book) return { declined: `there is no book ${sheet.book}` }
+    const pages = questionPages(ctx.catalog, book, sheet.binder)
+    if (typeof pages === "string") return { declined: pages }
+    for (const page of pages) {
       const problem = answerProblem(ctx.catalog, page, sheet.answers[page.id])
       if (problem) return { declined: problem }
     }
-    const binder = findBinder(found.book, sheet.binder)
-    // シートは消え、同じ書き込みで、同じ id のアンサー控えに答えを残す
+    const binder = findBinder(book, sheet.binder)
+    // シートとクエスチョンは消え、同じ書き込みで、同じ id のアンサー控えに答えとクエスチョンのページの写しを残す
+    // （同じクエスチョンのほかのシート（取り下げた物など）は、クエスチョンと一緒に core が消す）
     const receipt: AnswerReceipt = {
       id: sheet.id,
       book: sheet.book,
-      binder: sheet.binder,
       title: binder === NO_BINDER ? "" : binder.title,
       workroom: sheet.workroom,
       answers: sheet.answers,
-      sent: sentAnswers(ctx.catalog, sheet, found.pages),
+      sent: sentAnswers(ctx.catalog, sheet, pages),
       openedAt: sheet.openedAt,
       submittedAt: ctx.now,
+      pages: [...pages],
     }
     return {
-      next: "removed" as const,
-      others: [{ subject: ANSWER_RECEIPT.id, id: receipt.id, record: receipt }],
+      next: withoutBinder(library, book, sheet.binder),
+      others: [
+        { subject: ANSWER_SHEET.id, id: sheet.id, record: "removed" as const },
+        { subject: ANSWER_RECEIPT.id, id: receipt.id, record: receipt },
+        ...questionMailsOf(ctx, sheet).map(({ to: _, ...mail }) => ({ subject: MAIL.id, id: mail.id, record: mail })),
+      ],
       result: {},
-      aiEditTickets: [{ book: sheet.book, key: sheet.id, outcome: "closed" as const }],
+      aiEditTickets: [closed],
       payloads: [{ to: { workroom: name }, text: submittedText(receipt) }],
     }
   },
 })
+
+// シート sheet のクエスチョン郵便（行き先がそのクエスチョンの物。サブミットで、行き先を外す）
+const questionMailsOf = (ctx: ActionContext, sheet: AnswerSheet): readonly Mail[] =>
+  ((ctx.find?.(MAIL.id, [{ key: "to", eq: sheet.book }]) ?? []) as readonly Mail[]).filter(
+    m => m.mail === QUESTION_MAIL.id && m.to !== undefined && questionMailOf(m.props)?.sheet === sheet.id,
+  )
+
+// 書庫 library の、ブック book からバインダ binder（と中のページ）を外した書庫
+const withoutBinder = (library: Library, book: Book, binder: string): Library =>
+  withBook(library, { ...book, lineup: book.lineup.filter(e => !(e.kind === "binder" && e.id === binder)) })
 
 export const ANSWER_SHEET_WITHDRAW = kit.defineAction({
   id: "answer-sheet-withdraw",
