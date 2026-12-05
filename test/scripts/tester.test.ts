@@ -83,14 +83,17 @@ test("決めた所で流し直すと通る物と、メモリの上限で止め�
   expect(stopped.undecided).toEqual([{ keys: ["x"], why: "メモリの上限で止められた" }])
 })
 
-test("期限は、決めてから決まった時間か、上に決まった数の頼みが積まれたら", () => {
+test("期限は、決めてから決まった時間か、上に決まった数の、別のチケットの頼みが積まれたら", () => {
   const red = { merge: "m", failures: [], decidedAt: "2026-12-06T00:00:00.000Z", logs: "/l" }
-  const req = (sha: string) => ({
+  const req = (sha: string, ticket = "M-0002") => ({
     sha,
     parents: ["a", "b"],
-    addressee: { ticket: "M-0001", workroom: "w", branch: "b" },
+    addressee: { ticket, workroom: "w", branch: "b" },
   })
-  const d = deadlineOf(red, [req("1"), { sha: "r", parents: ["a"], reverts: "x" }])
+  const mine: Addressee = { ticket: "M-0001", workroom: "w", branch: "a" }
+  // 同じチケットの直しと revert は数えない。チケットの無い頼みは、どれとも同じでない
+  const d = deadlineOf(red, [req("1"), req("2", "M-0001"), { sha: "r", parents: ["a"], reverts: "x" }], mine)
+  expect(deadlineOf(red, [req("3", "none")], { ...mine, ticket: "none" }).stacked).toBe(1)
   expect(d).toEqual({ at: "2026-12-06T02:00:00.000Z", stacked: 1, k: DEADLINE_STACK })
   expect(DEADLINE_HOURS).toBe(2)
   expect(overdue(d, new Date("2026-12-06T01:59:59Z"))).toBe(false)
@@ -143,7 +146,8 @@ function testerRepo() {
   git(main, "commit", "-q", "-m", "a")
   ensureIntegration(main)
   let n = 0
-  const request = (name: string, file: string, ticket = "M-0001") => {
+  // ticket を渡さなければ、頼みごとに別のチケット
+  const request = (name: string, file: string, ticket = `M-${String(n + 1).padStart(4, "0")}`) => {
     const tip = refOf(main, INTEGRATION_REF) ?? ""
     git(main, "checkout", "-q", "-b", name, tip)
     writeFileSync(join(main, file), `${n++}\n`)
@@ -365,5 +369,32 @@ test.skipIf(noFlock)(
     await r.integrated()
     expect((await once(r.o, r.deps())).kind).toBe("passed")
     expect(knownFailures(join(r.main, ".git"))).toEqual([])
+  },
+)
+
+test.skipIf(noFlock)(
+  "期限で戻すときは、落としたマージのあとに同じチケットで入った頼みも新しい方から一緒に戻し、その頼みは期限の数に入れない",
+  async () => {
+    const r = testerRepo()
+    const m1 = r.request("b1", "bad-x", "M-0100")
+    const fix = r.request("b1-fix", "fix.txt", "M-0100")
+    const m3 = r.request("b3", "b3.txt", "M-0200")
+    const t0 = new Date("2026-12-06T00:00:00Z")
+    await r.integrated(t0)
+    const failed = await once(r.o, r.deps(t0))
+    expect(failed.culprits?.map(c => [c.merge, c.deadline.stacked])).toEqual([[m1, 1]])
+
+    const later = new Date(t0.getTime() + DEADLINE_HOURS * 3600_000)
+    const reverted = await once(r.o, r.deps(later))
+    expect(reverted.kind).toBe("reverted")
+    expect(reverted.reverted?.map(x => [x.merge, x.also])).toEqual([[m1, [fix]]])
+    const tip = refOf(r.main, INTEGRATION_REF) ?? ""
+    const files = git(r.main, "ls-tree", "--name-only", tip).split("\n")
+    expect(files).toContain("b3.txt")
+    expect(files).not.toContain("bad-x")
+    expect(files).not.toContain("fix.txt")
+    // 新しい方から戻した（fix の revert が先、m1 の revert が先頭）
+    const reverts = git(r.main, "log", "--first-parent", "--format=%s", `${m3}..${tip}`).split("\n")
+    expect(reverts).toEqual(["Revert b1 (M-0100)", "Revert b1-fix (M-0100)"])
   },
 )

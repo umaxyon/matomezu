@@ -96,7 +96,8 @@ export type TesterState = {
 // 送る先の付いた頼み。to は送るワークルーム（チケットの無い頼みは main_manager）
 export type Sent = { merge: string; to: string; addressee?: Addressee }
 export type Culprit = Sent & { failures: Failure[]; logs: string; deadline: { at: string; stacked: number; k: number } }
-export type Reverted = Sent & { revert: string; failures: Failure[] }
+// revert は戻したコミット（also があれば、その最後）。also は一緒に戻した、同じチケットのあとの頼み（新しい順）
+export type Reverted = Sent & { revert: string; also?: string[]; failures: Failure[] }
 export type Undecided = { why: string; failures: Failure[]; logs: string }
 export type Stuck = Culprit & { why: string }
 
@@ -210,11 +211,16 @@ export async function bisect(base: string, points: string[], keys: string[], pro
 
 // ---- 期限 ----
 
-// red の期限の時刻と、上に積まれた頼みの数
-export function deadlineOf(r: Red, above: Entry[]): { at: string; stacked: number; k: number } {
+// 同じチケットの頼みか（チケットの無い頼みは、どれとも同じでない）
+const sameTicket = (a: Addressee | undefined, b: Addressee | undefined) =>
+  a !== undefined && b !== undefined && a.ticket !== NO_TICKET && a.ticket === b.ticket
+
+// red の期限の時刻と、上に積まれた頼みの数。数えるのは別のチケットの頼みだけ（同じチケットの直しで期限を早めない）。
+// ticket は落としたマージの宛先
+export function deadlineOf(r: Red, above: Entry[], ticket?: Addressee): { at: string; stacked: number; k: number } {
   return {
     at: new Date(Date.parse(r.decidedAt) + DEADLINE_HOURS * 3600_000).toISOString(),
-    stacked: above.filter(isRequest).length,
+    stacked: above.filter(e => isRequest(e) && !sameTicket(ticket, e.addressee)).length,
     k: DEADLINE_STACK,
   }
 }
@@ -353,7 +359,7 @@ function culpritOf(r: Red, entries: Entry[]): Culprit {
     ...(e ? sentOf(e) : { merge: r.merge, to: MANAGER }),
     failures: r.failures,
     logs: r.logs,
-    deadline: deadlineOf(r, at < 0 ? [] : entries.slice(at + 1)),
+    deadline: deadlineOf(r, at < 0 ? [] : entries.slice(at + 1), e?.addressee),
   }
 }
 
@@ -543,7 +549,8 @@ async function revertDue(o: TesterOptions, d: TesterDeps, state: TesterState, du
     if (typeof why !== "string") {
       reverted.push(why)
       appendHistory(common, d.now(), c.addressee?.branch ?? "-", c.merge, "reverted", short(why.revert))
-      state.red = state.red.filter(r => r.merge !== c.merge)
+      const gone = new Set([c.merge, ...(why.also ?? [])])
+      state.red = state.red.filter(r => !gone.has(r.merge))
     } else {
       stuck.push({ ...c, to: MANAGER, why })
       appendHistory(common, d.now(), c.addressee?.branch ?? "-", c.merge, "stuck", why)
@@ -561,20 +568,33 @@ async function revertDue(o: TesterOptions, d: TesterDeps, state: TesterState, du
 }
 
 // c を integration の先頭で戻す。戻せなければその理由
+// c を integration の先頭で戻す。そのあとに同じチケットで入った頼み（直し）も、新しい方から一緒に戻す（土台の無い直しを残さない）。
+// 戻せなければその理由
 function revertOne(o: TesterOptions, c: Culprit): Reverted | string {
   for (let tries = 0; tries < 4; tries++) {
     const tip = refOf(o.main, INTEGRATION_REF) ?? ""
     const main = git(o.main, "rev-parse", "refs/heads/main")
-    const entry = entriesBetween(o.main, main, tip).find(e => e.sha === c.merge)
+    const entries = entriesBetween(o.main, main, tip)
+    const at = entries.findIndex(e => e.sha === c.merge)
+    const entry = entries[at]
     if (!entry) return "main と integration の先頭の間に無い"
-    const r = revertOnto(o.main, tip, entry)
-    if (r.kind === "conflict") return `戻すと衝突する（${r.files.join("、")}）`
-    if (advance(o.main, r.sha, tip))
+    const undone = new Set(entries.map(e => e.reverts).filter((s): s is string => s !== undefined))
+    const later = entries
+      .slice(at + 1)
+      .filter(e => isRequest(e) && !undone.has(e.sha) && sameTicket(entry.addressee, e.addressee))
+    let head = tip
+    for (const e of [...later.reverse(), entry]) {
+      const r = revertOnto(o.main, head, e)
+      if (r.kind === "conflict") return `戻すと衝突する（${short(e.sha)}: ${r.files.join("、")}）`
+      head = r.sha
+    }
+    if (advance(o.main, head, tip))
       return {
         merge: c.merge,
         to: c.to,
         ...(c.addressee ? { addressee: c.addressee } : {}),
-        revert: r.sha,
+        revert: head,
+        ...(later.length > 0 ? { also: later.map(e => e.sha) } : {}),
         failures: c.failures,
       }
   }
