@@ -307,7 +307,7 @@ func knownList(hits []idKnown) string {
 }
 
 // shortenedPatterns は、答えの id を頭 8 文字に縮める AI の口（MCP 公開ツールが AI に渡す答え）。
-// 参加（参加の id を MCP が覚えて送り返す）・起こす知らせ（watch）・フックの口・答えを待つ物の一覧（CLI も読む）・画像は縮めない
+// 参加（参加の id を MCP が覚えて送り返す）・起こす知らせ（watch）・フックの口・AI の応えを待つ物の一覧（CLI も読む）・画像は縮めない
 var shortenedPatterns = map[string]bool{
 	"GET /api/ai/view":         true,
 	"GET /api/ai/books":        true,
