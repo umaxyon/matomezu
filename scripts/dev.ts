@@ -25,6 +25,14 @@ const copyFonts = async () => {
   return fonts !== 0 ? fonts : Bun.spawn(["bun", "scripts/emoji.ts", "copy", "web/dist"], inherit).exited
 }
 
+const gitHead = () => {
+  const r = Bun.spawnSync(["git", "rev-parse", "HEAD"])
+  return r.exitCode === 0 ? r.stdout.toString().trim() : ""
+}
+
+// 立ち上げのビルドより前に HEAD と印を取る（ビルド中に HEAD が動けば、次の回で作り直す）
+let head = gitHead()
+let prints = printsOf(".")
 const built = await goBuild(exe)
 if (built !== 0) process.exit(built)
 await Bun.spawn(build, inherit).exited
@@ -65,11 +73,6 @@ serve = startServe()
 // 止められたら子も止める（子を残すと、ポートを持ったままの常駐が残る）
 process.on("SIGINT", () => end(130))
 process.on("SIGTERM", () => end(143))
-
-const gitHead = () => {
-  const r = Bun.spawnSync(["git", "rev-parse", "HEAD"])
-  return r.exitCode === 0 ? r.stdout.toString().trim() : ""
-}
 
 const writeHead = (head: string) => writeFileSync(`.dev-home/${DEV_HEAD}`, `${head}\n`)
 
@@ -115,9 +118,7 @@ async function follow(
   return { prints: now, built }
 }
 
-let head = gitHead()
 writeHead(head)
-let prints = printsOf(".")
 let following = false
 setInterval(async () => {
   if (following) return
