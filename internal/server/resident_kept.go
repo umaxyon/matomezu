@@ -1,0 +1,131 @@
+package server
+
+// 常駐だけが持つ記録のうち、常駐を起動し直しても残す物を、置き場所の resident_records に記録の名前ごとに書く・読む。
+// 記録を変えるたびに残す形を作り、前に書いた形と違うときだけ書く（書けなければログに残し、メモリの記録はそのまま使う）。
+// 読めない記録は捨てて、ログに残す（開発中の形の変わりも、読めなければ捨てる）
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+
+	"github.com/umaxyon/matomezu/internal/engine"
+	"github.com/umaxyon/matomezu/internal/storage"
+)
+
+// putResident は、記録 name の残す形 v を、前に書いた形 last と違えば書き、last を書いた形にする（守る鍵は呼ぶ側が持つ）
+func putResident(store storage.Storage, name string, v any, last *json.RawMessage) {
+	body, err := json.Marshal(v)
+	if err == nil && string(body) == string(*last) {
+		return
+	}
+	if err == nil {
+		err = store.PutResidentRecord(user, name, body)
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "could not save the %s: %v\n", name, err)
+		return
+	}
+	*last = body
+}
+
+// loadResident は、記録 name を v に読み、読めたら書いた形を返す（無い・読めないなら nil。読めない記録はログに残す）
+func loadResident(store storage.Storage, name string, v any) (json.RawMessage, error) {
+	body, err := store.ResidentRecord(user, name)
+	if err != nil || body == nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(body, v); err != nil {
+		fmt.Fprintf(os.Stderr, "could not read the kept %s (dropped it): %v\n", name, err)
+		return nil, nil
+	}
+	return body, nil
+}
+
+// 置き場所の常駐だけが持つ記録のうち、返事を待つ 1 通と、承認を待つかもしれない 1 通の名前
+const (
+	repliesRecord       = "reply-waits"
+	approvalWaitsRecord = "approval-waits"
+)
+
+// keptReply は、置き場所に残す返事を待つ 1 通（封筒の id と replyWait）
+type keptReply struct {
+	ID        string                     `json:"id"`
+	To        engine.ReceiverDestination `json:"to"`
+	Recipient string                     `json:"recipient,omitempty"`
+	Plugin    string                     `json:"plugin,omitempty"`
+	Peer      string                     `json:"peer,omitempty"`
+}
+
+// loadReplies は、置き場所に残した返事を待つ 1 通を、入れた順に読み込み、変えたら書くようにする（h を作るときに呼ぶ）
+func (h *Hub) loadReplies() error {
+	h.replies.changed = h.saveRepliesLocked
+	var kept []keptReply
+	body, err := loadResident(h.store, repliesRecord, &kept)
+	if err != nil || body == nil {
+		return err
+	}
+	for _, k := range kept {
+		h.replies.load(k.ID, replyWait{to: k.To, recipient: k.Recipient, plugin: k.Plugin, peer: k.Peer})
+	}
+	h.repliesKept = body
+	return nil
+}
+
+// saveRepliesLocked は、返事を待つ 1 通を、前に書いた物と違えば置き場所に書く（h.mu を持って呼ぶ）
+func (h *Hub) saveRepliesLocked() {
+	kept := []keptReply{}
+	h.replies.each(func(id string, w replyWait) {
+		kept = append(kept, keptReply{ID: id, To: w.to, Recipient: w.recipient, Plugin: w.plugin, Peer: w.peer})
+	})
+	putResident(h.store, repliesRecord, kept, &h.repliesKept)
+}
+
+// keptReceive は、置き場所に残す、承認を待つかもしれない 1 通（覚えの鍵と、届かなかった結果の先 pendingReceive）。
+// 1 つの頼みから広がる数（spent）は覚えた時点の数で残し、行う前に決まった断り（failed）は残さない（行うときに理由を書く）
+type keptReceive struct {
+	Key         string                      `json:"key"`
+	Envelope    string                      `json:"envelope,omitempty"`
+	To          engine.ReceiverDestination  `json:"to"`
+	Args        json.RawMessage             `json:"args,omitempty"`
+	Participant string                      `json:"participant,omitempty"`
+	PairedHost  string                      `json:"pairedHost,omitempty"`
+	From        engine.PayloadSender        `json:"from"`
+	InReplyTo   string                      `json:"inReplyTo,omitempty"`
+	Hops        int                         `json:"hops,omitempty"`
+	FromWindow  bool                        `json:"fromWindow,omitempty"`
+	Spent       int                         `json:"spent,omitempty"`
+	Undelivered *engine.ReceiverDestination `json:"undelivered,omitempty"`
+	Plugin      string                      `json:"plugin,omitempty"`
+}
+
+// loadApprovalWaits は、置き場所に残した承認を待つかもしれない 1 通を、入れた順に読み込み、変えたら書くようにする（h を作るときに呼ぶ）
+func (h *Hub) loadApprovalWaits() error {
+	h.approvalWaits.changed = h.saveApprovalWaitsLocked
+	var kept []keptReceive
+	body, err := loadResident(h.store, approvalWaitsRecord, &kept)
+	if err != nil || body == nil {
+		return err
+	}
+	for _, k := range kept {
+		spent := k.Spent
+		h.approvalWaits.load(k.Key, pendingReceive{envelope: k.Envelope, to: k.To, args: k.Args, participant: k.Participant, pairedHost: k.PairedHost, from: k.From,
+			inReplyTo: k.InReplyTo, hops: k.Hops, fromWindow: k.FromWindow, spent: &spent, undelivered: k.Undelivered, plugin: k.Plugin})
+	}
+	h.approvalWaitsKept = body
+	return nil
+}
+
+// saveApprovalWaitsLocked は、承認を待つかもしれない 1 通を、前に書いた物と違えば置き場所に書く（h.mu を持って呼ぶ）
+func (h *Hub) saveApprovalWaitsLocked() {
+	kept := []keptReceive{}
+	h.approvalWaits.each(func(key string, r pendingReceive) {
+		k := keptReceive{Key: key, Envelope: r.envelope, To: r.to, Args: r.args, Participant: r.participant, PairedHost: r.pairedHost, From: r.from,
+			InReplyTo: r.inReplyTo, Hops: r.hops, FromWindow: r.fromWindow, Undelivered: r.undelivered, Plugin: r.plugin}
+		if r.spent != nil {
+			k.Spent = *r.spent
+		}
+		kept = append(kept, k)
+	})
+	putResident(h.store, approvalWaitsRecord, kept, &h.approvalWaitsKept)
+}

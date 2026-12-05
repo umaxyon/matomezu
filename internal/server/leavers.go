@@ -125,15 +125,20 @@ func (h *Hub) settleLeaversHeld(leaving map[string]participantRecord) {
 				pendingMoved = true
 			}
 		}
-		for k, w := range h.replies.byKey {
+		var repliesMoved []string
+		h.replies.each(func(k string, w replyWait) {
 			if w.recipient == id && moved[k] {
-				w.recipient = successor
-				h.replies.byKey[k] = w
+				repliesMoved = append(repliesMoved, k)
 			}
+		})
+		for _, k := range repliesMoved {
+			w, _ := h.replies.get(k)
+			w.recipient = successor
+			h.replies.replace(k, w)
 		}
 	}
 	if pendingMoved {
-		h.tellPendingHeld()
+		h.pendingChangedHeld()
 	}
 }
 

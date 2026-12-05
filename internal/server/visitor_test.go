@@ -81,7 +81,7 @@ func TestAVisitorWindowIsNotAWindow(t *testing.T) {
 		t.Error("a visitor window is counted as a window")
 	}
 	h.mu.Lock()
-	h.tellPendingHeld()
+	h.pendingChangedHeld()
 	h.broadcastAll("touched", map[string]any{})
 	h.mu.Unlock()
 	if e := <-v.ch; e.name != "touched" {
