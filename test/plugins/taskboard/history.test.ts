@@ -50,7 +50,9 @@ function ready() {
   const table = (kind: string) => Object.values(store.state.getState().records[kind] ?? {}) as Record<string, unknown>[]
   user(A("project-add"), {})
   const project = (table(PROJECT)[0] as { id: string }).id
-  const ticket = (user(A("ticket-add"), { project, name: "t" }) as Done & { result: { ticket: string } }).result.ticket
+  const ticket = (
+    user(A("ticket-add"), { project, name: "t", lane: "unsorted" }) as Done & { result: { ticket: string } }
+  ).result.ticket
   return { store, user, room, as, table, project, ticket }
 }
 const ai = (workroom: string): Actor => ({ kind: "ai", workroom: { id: workroom } })
@@ -103,7 +105,7 @@ test("AI がほかのワークルームを担当に入れると、そのワー�
   const me = room("あ")
   const other = room("い")
   const third = room("う")
-  const added = act(ai(me), "ticket-add", { project, name: "x", assignees: [other, me] }) as Done & {
+  const added = act(ai(me), "ticket-add", { project, name: "x", lane: "作業中", assignees: [other, me] }) as Done & {
     payloads?: unknown
     result: { ticket: string }
   }
@@ -127,7 +129,9 @@ test("AI がほかのワークルームを担当に入れると、そのワー�
   expect(
     (act(ai(me), "ticket-update", { name: "y" }, { record: ticket }) as { payloads?: unknown }).payloads,
   ).toBeUndefined()
-  const mine = act(ai(me), "ticket-add", { project, name: "z", assignees: [me] }) as { payloads?: unknown }
+  const mine = act(ai(me), "ticket-add", { project, name: "z", lane: "作業中", assignees: [me] }) as {
+    payloads?: unknown
+  }
   expect(mine.payloads).toBeUndefined()
   // 利用者が担当を付けても送らない（AI 間メッセージは AI が行うときだけ）
   expect(user("ticket-update", { assignees: [] }, { record: ticket }).ok).toBe(true)
@@ -175,7 +179,8 @@ function completing() {
       lanes: { kind: string; id?: string; name?: string; prompt?: string }[]
     }
   const project = projectRecord().id
-  const ticket = (user("ticket-add", { project, name: "t" }) as Done & { result: { ticket: string } }).result.ticket
+  const ticket = (user("ticket-add", { project, name: "t", lane: "unsorted" }) as Done & { result: { ticket: string } })
+    .result.ticket
   const laneNamed = (name: string) => projectRecord().lanes.find(l => l.name === name)?.id as string
   return { act, user, table, room, project, ticket, projectRecord, laneNamed }
 }

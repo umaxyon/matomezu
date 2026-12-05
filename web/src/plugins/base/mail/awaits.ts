@@ -3,6 +3,7 @@
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { RecordReader } from "../../../core/record-source"
 import { narrowed } from "../participant/activity"
+import { inboxOf } from "./inbox"
 import type { Mail } from "./mail"
 
 declare module "../../../core/catalog" {
@@ -20,19 +21,27 @@ export const awaitsUserReadsOf = (catalog: CoreCatalog): readonly string[] => [
   ...new Set([...catalog.mails.values()].flatMap(m => (m.awaitsUser ? (m.awaitsUserReads ?? []) : []))),
 ]
 
-// 郵便 mails のうち、ワークルーム workroom から送られ、利用者の答えを待つ物（並びの順のまま）。種類には、その awaitsUserReads の種類だけを読ませる
-export function awaitingMailsFrom(
+// 郵便 m が利用者の答えを待つか。種類には、その awaitsUserReads の種類だけを読ませる
+function mailAwaitsUser(catalog: CoreCatalog, read: RecordReader, m: Mail): boolean {
+  const def = catalog.mails.get(m.mail)
+  return def?.awaitsUser?.(m, narrowed(read, def.awaitsUserReads ?? [])) ?? false
+}
+
+// 郵便 mails のうち、ワークルーム workroom から送られ、利用者の答えを待つ物（並びの順のまま）
+export const awaitingMailsFrom = (
   catalog: CoreCatalog,
   read: RecordReader,
   mails: readonly Mail[],
   workroom: string,
-): readonly Mail[] {
-  return mails.filter(m => {
-    if (m.sender?.workroom !== workroom) return false
-    const def = catalog.mails.get(m.mail)
-    return def?.awaitsUser?.(m, narrowed(read, def.awaitsUserReads ?? [])) ?? false
-  })
-}
+): readonly Mail[] => mails.filter(m => m.sender?.workroom === workroom && mailAwaitsUser(catalog, read, m))
+
+// 受信トレイの区分 section の行（inboxOf）: 郵便箱 mailbox（届いた順）の、答えを待つかは読み口 read で決める
+export const inboxRowsOf = (
+  catalog: CoreCatalog,
+  read: RecordReader,
+  mailbox: readonly Mail[],
+  section: string,
+): readonly Mail[] => inboxOf(catalog, mailbox, section, m => mailAwaitsUser(catalog, read, m))
 
 // 知らせに出す、答えを待つ郵便 mail か: 知らせの吹き出しで答えるボタンのある種類（answersInNotice）は答えるまで出し、
 // ほかの種類（クエスチョン郵便のように行き先で答える物）は、行き先を見るまで出す

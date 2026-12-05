@@ -1,11 +1,11 @@
-// クエスチョン郵便の、受信トレイの行の印: 郵便が指すアンサーシートを読み、未開封・回答中・完了・答えずに閉じた・取り下げ・問いが消えた、のどれかを出す
+// クエスチョン郵便の、受信トレイの行の印: 郵便が指すアンサーシート（サブミットしたあとは同じ id のアンサー控え）を読み、未開封・回答中・完了・答えずに閉じた・取り下げ・問いが消えた、のどれかを出す
 import { useMessages } from "../../../ui/i18n"
 import { useMatomezuState } from "../../../ui/store-context"
 import { kit } from "../kit"
 import type { MailMarkTone } from "../mail/MailMark"
 import { MailMarkLabel } from "../mail/MailMark"
 import type { MailMarkProps } from "../mail/slots"
-import { ANSWER_SHEET } from "."
+import { ANSWER_RECEIPT, ANSWER_SHEET } from "."
 import { type QuestionMailState, questionMailOf, questionMailState } from "./question-mail"
 
 const SHOWN = {
@@ -33,9 +33,10 @@ export function QuestionMailMark({ mail }: MailMarkProps) {
   const t = useMessages(kit)
   const sheetId = questionMailOf(mail.props)?.sheet
   const record = useMatomezuState(s => (sheetId === undefined ? undefined : s.records[ANSWER_SHEET.id]?.[sheetId]))
+  const receipt = useMatomezuState(s => (sheetId === undefined ? undefined : s.records[ANSWER_RECEIPT.id]?.[sheetId]))
   if (sheetId === undefined) return null
-  const sheet = ANSWER_SHEET.record.safeParse(record).data
+  const asked = ANSWER_SHEET.record.safeParse(record).data ?? ANSWER_RECEIPT.record.safeParse(receipt).data
   const shown: { text: (typeof SHOWN)[QuestionMailState]["text"]; tone?: MailMarkTone } =
-    SHOWN[questionMailState(sheet, mail)]
+    SHOWN[questionMailState(asked, mail)]
   return <MailMarkLabel text={t(shown.text)} tone={shown.tone} />
 }

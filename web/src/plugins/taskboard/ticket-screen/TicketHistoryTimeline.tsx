@@ -87,14 +87,14 @@ function SheetRow({
   label?: ReactNode
 }) {
   const t = useMessages(kit)
-  const { sheet, title } = bubble
+  const { sheet, state, title } = bubble
   return (
     <li className={styles.item}>
       <span className={styles.time}>{timeOf(sheet.openedAt)}</span>
       {label}
       <QuestionBadge />
       <button type="button" className={styles.bubble} aria-pressed={open} onClick={onOpen}>
-        <OneLineText text={t("「{title}」 {state}", { title, state: t(SHEET_STATES[sheet.state]) })} />
+        <OneLineText text={t("「{title}」 {state}", { title, state: t(SHEET_STATES[state]) })} />
       </button>
       {by && <WriterBird by={by} />}
     </li>

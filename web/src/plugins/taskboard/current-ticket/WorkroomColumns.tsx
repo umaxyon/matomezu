@@ -2,7 +2,7 @@
 // そのワークルームの履歴（チケットをまたいで、関わった行と問うたクエスチョンを新しい順に 30 件まで。チケット画面と同じ見せ方に、行ごとのチケットの番号を添える）。中身が無ければ「なし」
 import { useMemo } from "react"
 import { useMessages, useRecords, useSetPluginState } from "../../../plugin-api/ui"
-import { ANSWER_SHEET } from "../../base"
+import { ANSWER_RECEIPT, ANSWER_SHEET } from "../../base"
 import { EmojiText, OneLineText, useSheetQuestions } from "../../base/ui"
 import { useBoardVisit } from "../board/useBoardVisit"
 import { TargetIcon } from "../icons"
@@ -104,7 +104,9 @@ function WorkroomHistory({ workroom, names }: { workroom: string; names: ReturnT
   const tickets = useRecords(TICKET.id, { where: [] })
   const projects = useRecords(PROJECT.id, { where: [] })
   const sheets = useRecords(ANSWER_SHEET.id, { where: [{ key: "workroom", eq: workroom }] })
-  const questions = useSheetQuestions(sheets)
+  const receipts = useRecords(ANSWER_RECEIPT.id, { where: [{ key: "workroom", eq: workroom }] })
+  const asks = useMemo(() => [...sheets, ...receipts], [sheets, receipts])
+  const questions = useSheetQuestions(asks)
   const opener = useOpenTicket()
   const askSheet = useSetPluginState(kit, SHEET_TO_OPEN)
   const found = useMemo(() => {
@@ -116,7 +118,7 @@ function WorkroomHistory({ workroom, names }: { workroom: string; names: ReturnT
       ]),
     )
   }, [tickets, projects])
-  const bubbles = useMemo(() => sheetBubbles(sheets, questions), [sheets, questions])
+  const bubbles = useMemo(() => sheetBubbles(sheets, receipts, questions), [sheets, receipts, questions])
   const entries = workroomTimeline(workroom, lines, bubbles, ticket => found.has(ticket))
   if (entries.length === 0) return <p className={styles.note}>{t("None")}</p>
   return (

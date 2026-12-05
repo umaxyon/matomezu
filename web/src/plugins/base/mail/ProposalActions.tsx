@@ -7,14 +7,8 @@ import { useActions, useAllowedOn } from "../../../ui/view-hooks"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import own from "./Mail.module.css"
-import {
-  PROPOSAL_APPLY,
-  PROPOSAL_SETTLE,
-  type ProposalProps,
-  proposalChanged,
-  proposalOf,
-  snapshotIds,
-} from "./proposal"
+import { PROPOSAL_APPLY, PROPOSAL_SETTLE, proposalChanged, snapshotIds } from "./proposal"
+import { type ProposalProps, proposalOf } from "./proposal-props"
 import type { MailActionsProps } from "./slots"
 
 // 形の合わない郵便（郵便箱には残る）には、ボタンを出さない

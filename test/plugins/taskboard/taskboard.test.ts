@@ -85,7 +85,7 @@ test("AI はプロジェクトを作る・閉じる・開け直す・チケッ�
   expect(run(AI, "project-add", { prefix: "X-" }).ok).toBe(true)
   user("project-add", { prefix: "Y-" })
   const p = projects().find(x => x.prefix === "Y-") as Project
-  const added = user("ticket-add", { project: p.id, name: "a" })
+  const added = user("ticket-add", { project: p.id, name: "a", lane: "unsorted" })
   expect(added.ok).toBe(true)
   const t = tickets()[0]?.id as string
   expect(run(AI, "ticket-update", { name: "b" }, { record: t }).ok).toBe(true)
@@ -99,14 +99,14 @@ test("AI はプロジェクトを作る・閉じる・開け直す・チケッ�
   expect(run(AI, "project-reopen", {}, { record: p.id }).ok).toBe(true)
 })
 
-test("チケットの番号はプロジェクトごとに続き、消しても使い回さない。レーンを省くと未分類、優先度は中、チケットボリュームは見積もっていない", () => {
+test("チケットの番号はプロジェクトごとに続き、消しても使い回さない。レーンに unsorted を指すと未分類、優先度は中、チケットボリュームは見積もっていない", () => {
   const { user, projects, tickets } = ready()
   user("project-add", {})
   const p = projects()[0] as Project
-  user("ticket-add", { project: p.id, name: "a" })
-  user("ticket-add", { project: p.id, name: "b" })
+  user("ticket-add", { project: p.id, name: "a", lane: "unsorted" })
+  user("ticket-add", { project: p.id, name: "b", lane: "unsorted" })
   user("ticket-remove", {}, { record: tickets()[1]?.id as string })
-  user("ticket-add", { project: p.id, name: "c" })
+  user("ticket-add", { project: p.id, name: "c", lane: "unsorted" })
   expect(tickets().map(t => t.number)).toEqual([1, 3])
   expect(tickets()[0]).toMatchObject({ lane: "unsorted", tags: [], priority: "medium", volume: "none" })
 })
@@ -115,7 +115,7 @@ test("チケットボリュームは ticket-add で選べ、ticket-update で変
   const { user, projects, tickets } = ready()
   user("project-add", {})
   const p = projects()[0] as Project
-  expect(user("ticket-add", { project: p.id, name: "a", volume: "l" }).ok).toBe(true)
+  expect(user("ticket-add", { project: p.id, name: "a", lane: "unsorted", volume: "l" }).ok).toBe(true)
   const t = tickets()[0]?.id as string
   expect(tickets()[0]?.volume).toBe("l")
   const at = tickets()[0]?.updatedAt
@@ -124,7 +124,7 @@ test("チケットボリュームは ticket-add で選べ、ticket-update で変
   expect(user("ticket-update", { volume: "xs" }, { record: t }).ok).toBe(true)
   expect(tickets()[0]?.volume).toBe("xs")
   expect(user("ticket-update", { volume: "huge" }, { record: t }).ok).toBe(false)
-  expect(user("ticket-add", { project: p.id, name: "b", volume: "5" }).ok).toBe(false)
+  expect(user("ticket-add", { project: p.id, name: "b", lane: "unsorted", volume: "5" }).ok).toBe(false)
 })
 
 test("チケットを足すとき、無いレーン・無いタグ・使わないタグは断る", () => {
@@ -132,19 +132,21 @@ test("チケットを足すとき、無いレーン・無いタグ・使わな�
   user("project-add", {})
   const p = projects()[0] as Project
   expect(user("ticket-add", { project: p.id, name: "a", lane: "nothing" }).ok).toBe(false)
-  expect(user("ticket-add", { project: p.id, name: "a", tags: ["nothing"] }).ok).toBe(false)
+  expect(user("ticket-add", { project: p.id, name: "a", lane: "unsorted", tags: ["nothing"] }).ok).toBe(false)
   const lane = p.lanes[0]?.id as string
   const tag = p.tags[0]?.id as string
   const bug = p.tags[1]?.id as string
   // 同じタグを 2 回（id と名前でも）は断る
-  expect(user("ticket-add", { project: p.id, name: "a", tags: [tag, p.tags[0]?.name as string] }).ok).toBe(false)
+  expect(
+    user("ticket-add", { project: p.id, name: "a", lane: "unsorted", tags: [tag, p.tags[0]?.name as string] }).ok,
+  ).toBe(false)
   expect(user("ticket-add", { project: p.id, name: "a", lane, tags: [bug, tag] }).ok).toBe(true)
   expect(tickets()[0]?.tags).toEqual([bug, tag])
   const tags = p.tags.map((t, i) => ({ ...t, enabled: i !== 0 }))
   expect(
     user("project-update", { tags: tags.map(t => ({ ...t, color: "primary", prompt: "" })) }, { record: p.id }).ok,
   ).toBe(true)
-  expect(user("ticket-add", { project: p.id, name: "b", tags: [tag] }).ok).toBe(false)
+  expect(user("ticket-add", { project: p.id, name: "b", lane: "unsorted", tags: [tag] }).ok).toBe(false)
   expect(tickets()).toHaveLength(1)
 })
 
@@ -152,12 +154,12 @@ test("閉じたプロジェクトにはチケットを足せないが、ある�
   const { user, projects, tickets } = ready()
   user("project-add", {})
   const p = projects()[0] as Project
-  user("ticket-add", { project: p.id, name: "a" })
+  user("ticket-add", { project: p.id, name: "a", lane: "unsorted" })
   user("project-close", {}, { record: p.id })
-  expect(user("ticket-add", { project: p.id, name: "b" }).ok).toBe(false)
+  expect(user("ticket-add", { project: p.id, name: "b", lane: "unsorted" }).ok).toBe(false)
   expect(user("ticket-update", { name: "c" }, { record: tickets()[0]?.id as string }).ok).toBe(true)
   user("project-reopen", {}, { record: p.id })
-  expect(user("ticket-add", { project: p.id, name: "b" }).ok).toBe(true)
+  expect(user("ticket-add", { project: p.id, name: "b", lane: "unsorted" }).ok).toBe(true)
 })
 
 test("プロジェクトを直すと、id の無いレーン・タグは新しく入り、id のある物は残り、省いた物は消える", () => {
@@ -333,8 +335,25 @@ test("ticket-add は、レーン・タグ・担当を名前でも指せ、担当
     assignees: [room],
   })
   expect(tickets()[0]).toMatchObject({ lane: made.result.lanes[1]?.id, assignees: [room] })
-  const refused = user("ticket-add", { project: made.result.project, name: "b", lane: "nothing" })
+  const refused = user("ticket-add", { project: made.result.project, name: "b", lane: "nothing" }) as {
+    ok: false
+    detail: string
+  }
   expect(refused.ok).toBe(false)
+  // 選べるレーンは 1 レーン 1 行に名前・id・prompt。完了のレーンは並べず、unsorted も並べる
+  const [todo, doing, done] = made.result.lanes
+  expect(refused.detail).toContain(`- 未着手 (${todo?.id}): `)
+  expect(refused.detail).toContain(`- 作業中 (${doing?.id}): `)
+  expect(refused.detail).not.toContain(`${done?.id}`)
+  expect(refused.detail).toContain("\n- unsorted")
+  // prompt の改行は空白にして 1 レーン 1 行に保つ
+  const p = projects()[0] as Project
+  const lanes = p.lanes.map(l => (l.kind === "lane" && l.id === todo?.id ? { ...l, prompt: "一行目\n  二行目" } : l))
+  expect(user("project-update", { lanes }, { record: p.id }).ok).toBe(true)
+  const again = user("ticket-add", { project: p.id, name: "b", lane: "nothing" }) as unknown as { detail: string }
+  expect(again.detail).toContain(`- 未着手 (${todo?.id}): 一行目 二行目\n`)
+  // lane を省くと断る
+  expect(user("ticket-add", { project: made.result.project, name: "c" }).ok).toBe(false)
   expect(projects()).toHaveLength(1)
 })
 
@@ -350,7 +369,9 @@ test("ticket-update は、レーン・タグ・担当を名前でも指せ、同
   user("project-add", {})
   const p = projects()[0] as Project
   const room = addRoom("ひよこ")
-  const t = (user("ticket-add", { project: p.id, name: "a" }) as Done & { result: { ticket: string } }).result.ticket
+  const t = (
+    user("ticket-add", { project: p.id, name: "a", lane: "unsorted" }) as Done & { result: { ticket: string } }
+  ).result.ticket
   expect(user("ticket-update", { lane: "作業中", tags: ["タスク"], assignees: ["ひよこ"] }, { record: t }).ok).toBe(
     true,
   )
@@ -385,7 +406,7 @@ test("ticket-update は、今の値をそのまま送れば通る（消したレ
   expect(user("ticket-update", { lane, tags: [tag], assignees: [room], name: "b" }, { record: t }).ok).toBe(true)
   expect(user("ticket-update", { tags: ["タスク"] }, { record: t }).ok).toBe(true)
   expect(tickets()[0]).toMatchObject({ name: "b", lane, tags: [tag], assignees: [room] })
-  expect(user("ticket-add", { project: p.id, name: "c", tags: ["タスク"] }).ok).toBe(false)
+  expect(user("ticket-add", { project: p.id, name: "c", lane: "unsorted", tags: ["タスク"] }).ok).toBe(false)
   // 外すと、使わないタグは付け直せない
   expect(user("ticket-update", { tags: [] }, { record: t }).ok).toBe(true)
   expect(user("ticket-update", { tags: [tag] }, { record: t }).ok).toBe(false)
@@ -395,7 +416,9 @@ test("ticket-update の bodyEdits は本文に 1 回だけある所を順に置�
   const { user, projects, tickets } = ready()
   user("project-add", {})
   const p = projects()[0] as Project
-  expect(user("ticket-add", { project: p.id, name: "a", body: "## やる事\n- 一つ\n- 二つ" }).ok).toBe(true)
+  expect(user("ticket-add", { project: p.id, name: "a", lane: "unsorted", body: "## やる事\n- 一つ\n- 二つ" }).ok).toBe(
+    true,
+  )
   const t = tickets()[0]?.id as string
   const body = () => (tickets()[0] as unknown as { body: string }).body
   expect(

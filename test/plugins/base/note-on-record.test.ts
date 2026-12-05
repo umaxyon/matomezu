@@ -18,7 +18,8 @@ function ready() {
     args: unknown,
   ) => { ok: boolean; result: Record<string, string> }
   const project = perform("@matomezu/taskboard:project-add", { name: "P", prefix: "P-" }).result.project as string
-  const ticket = perform("@matomezu/taskboard:ticket-add", { project, name: "widget" }).result.ticket as string
+  const ticket = perform("@matomezu/taskboard:ticket-add", { project, name: "widget", lane: "unsorted" }).result
+    .ticket as string
   store.actions.openScreen("@matomezu/taskboard:ticket-screen" as never, { ticket } as never)
   const screen =
     store.state.getState().window.screens.find(s => s.def === "@matomezu/taskboard:ticket-screen")?.id ?? ""

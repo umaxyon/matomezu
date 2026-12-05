@@ -286,6 +286,8 @@ var migrations = []string{
 	`SELECT 1;`,
 	// ワークルーム自身のワーカーブックの先頭に、無いノートのページ（ワークルームノート・運用ノート）を足す（Go の移し替え。migrate_workroom_notes.go）
 	`SELECT 1;`,
+	// サブミットしたアンサーシートを、同じ id のアンサー控えに替える（Go の移し替え。migrate_answer_receipts.go）
+	`SELECT 1;`,
 	// 起票の行を持たないチケットに、チケット履歴の起票の行を足す（Go の移し替え。migrate_create_rows.go）
 	`SELECT 1;`,
 }
@@ -330,7 +332,8 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 	59: addCompletedAt,
 	61: addNoteRemoveOnRead,
 	62: addWorkroomNotes,
-	63: addCreateRows,
+	63: submittedSheetsToReceipts,
+	64: addCreateRows,
 }
 
 // DataVersion は、この matomezu が書くデータの形の番号（移し替えの数）

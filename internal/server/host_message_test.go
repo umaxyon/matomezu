@@ -20,14 +20,14 @@ func TestHostMessageWakesTheAssignedAI(t *testing.T) {
 	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
 		project = id
 	}
-	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"x","assignees":["すずめ"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"x","lane":"Doing","assignees":["すずめ"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("ticket-add = %d %s", code, got)
 	}
 	woke := wakes(hub, hub.OpenWakesWith("200", "", "", WakeLimits{}))
 	if len(woke) != 1 || !strings.HasPrefix(woke[0], `matomezu (from plugin @matomezu/base): "Your current work is now`) {
 		t.Fatalf("wakes of すずめ = %q", woke)
 	}
-	got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"y","assignees":["ひよこ"]}}`, map[string]string{aiwire.ParticipantHeader: a})
+	got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"y","lane":"Doing","assignees":["ひよこ"]}}`, map[string]string{aiwire.ParticipantHeader: a})
 	if !strings.HasPrefix(got, `{"ok":true`) {
 		t.Fatalf("ticket-add by AI = %s", got)
 	}
