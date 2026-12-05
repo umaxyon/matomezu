@@ -294,7 +294,7 @@ export {
   useFileDrop,
   useFilePasteAt,
 } from "./scrap/ui"
-export { roomOf, type ScrollSurfaceRefs, useScrollSurface } from "./scroll-surface/ui"
+export { type ScrollSurfaceRefs, useScrollSurface } from "./scroll-surface/ui"
 export { ChoiceSetting } from "./settings/ui"
 export {
   type AnchorText,

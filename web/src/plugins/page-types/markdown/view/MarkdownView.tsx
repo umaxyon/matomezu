@@ -31,13 +31,12 @@ import {
   useUiCatalog,
   useUserSetting,
 } from "../../../../plugin-api/ui"
-import { type MarkdownDocument, type MinimapMark, paperSize, SOFT_BREAK, shrinkTo, softBreakOf } from "../../../base"
+import { type MarkdownDocument, type MinimapMark, paperSize, SOFT_BREAK, softBreakOf } from "../../../base"
 import {
   blockMinimapMarks,
   DragGhost,
   MarkdownDocumentView,
   NO_SPAN,
-  roomOf,
   SEARCH_CURRENT_HIGHLIGHT,
   SEARCH_HIGHLIGHT,
   SplitHandle,
@@ -82,12 +81,11 @@ export function MarkdownView() {
   const stage = useStage()
   const opened = stage === NO_STAGE ? NOTHING_OPENED : stage.opened
   return page !== NO_PAGE && opened !== NOTHING_OPENED ? (
-    <MarkdownPage page={page} outermost={opened.outermost.id} zoom={stage === NO_STAGE ? 1 : stage.zoom} />
+    <MarkdownPage page={page} outermost={opened.outermost.id} />
   ) : null
 }
 
-// zoom はステージの倍率
-function MarkdownPage({ page, outermost, zoom }: { page: ItemPage; outermost: string; zoom: number }) {
+function MarkdownPage({ page, outermost }: { page: ItemPage; outermost: string }) {
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
   const shownPage = paneInputOf(page)
@@ -117,9 +115,16 @@ function MarkdownPage({ page, outermost, zoom }: { page: ItemPage; outermost: st
   const scrolls = usePluginState(kit, SCROLL_STATE)
   const setScrolls = useSetPluginState(kit, SCROLL_STATE)
   const width = paperSize(catalog, page).w
-  // 描いた文書のペインの今の倍率（紙の幅で縮めて収める倍率と、ステージの倍率をかけた物。base の useScrollSurface と同じ）
-  const renderedZoom = (el: HTMLElement) => shrinkTo(roomOf(el), width) * zoom
-  const memory = useScrollMemory(page.id, scrolls, next => setScrolls(next), source, rendered, renderedZoom)
+  // 描いた文書のペインの今の倍率（そのペインのスクロールする所が測る。base の useScrollSurface の zoomNow）
+  const renderedZoom = useRef<() => number>(() => 1)
+  const memory = useScrollMemory(
+    page.id,
+    scrolls,
+    next => setScrolls(next),
+    source,
+    rendered,
+    () => renderedZoom.current(),
+  )
   // ソースのペインのスクロールに、描いた文書のペインを付いて行かせる（片方だけ見せている間は、描いた文書のペインが無い）
   const follow = () => {
     const [from, to] = [source.current, rendered.current]
@@ -179,6 +184,7 @@ function MarkdownPage({ page, outermost, zoom }: { page: ItemPage; outermost: st
                   drawn={read.text}
                   width={width}
                   scrollRef={rendered}
+                  zoomNow={renderedZoom}
                   onScroll={() => memory.moved("rendered")}
                   followHit={!shown.includes("source")}
                   onContextMenu={menu}
@@ -216,6 +222,7 @@ function Rendered({
   drawn,
   width,
   scrollRef: ref,
+  zoomNow,
   onScroll,
   followHit,
   onContextMenu,
@@ -225,6 +232,7 @@ function Rendered({
   drawn: string
   width: number
   scrollRef: RefObject<HTMLDivElement | null>
+  zoomNow: RefObject<() => number>
   onScroll: () => void
   followHit: boolean
   onContextMenu: (e: MouseEvent) => void
@@ -260,6 +268,7 @@ function Rendered({
   }, [currentAt, lit.current.length > 0, followHit])
   const [height, setHeight] = useState(0)
   const surface = useScrollSurface({ w: width, h: height })
+  zoomNow.current = surface.zoomNow
   const toScroll = surface.scroll
   const scrollRef = useCallback(
     (el: HTMLDivElement | null) => {
@@ -325,12 +334,12 @@ function useScrollMemory(
   save: (next: Scrolls) => void,
   source: RefObject<HTMLDivElement | null>,
   rendered: RefObject<HTMLDivElement | null>,
-  renderedZoom: (el: HTMLElement) => number,
+  renderedZoom: () => number,
 ) {
   const latest = useRef({ scrolls, save, renderedZoom })
   latest.current = { scrolls, save, renderedZoom }
   const pane = { source, rendered }
-  const zoomOf = (name: Pane, el: HTMLElement) => (name === "rendered" ? latest.current.renderedZoom(el) : 1)
+  const zoomOf = (name: Pane) => (name === "rendered" ? latest.current.renderedZoom() : 1)
   const moving = useRef<{ page: string; tops: PageScroll } | null>(null) // まだ覚えていない動き
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const restoredByScroll = useRef(false) // 戻したことで起きるスクロールの知らせを待っている
@@ -346,7 +355,7 @@ function useScrollMemory(
     for (const name of PANES) {
       const el = pane[name].current
       if (!el) continue
-      const to = positionOf(latest.current.scrolls, page, name) * zoomOf(name, el)
+      const to = positionOf(latest.current.scrolls, page, name) * zoomOf(name)
       const before = el.scrollTop
       el.scrollTop = to
       if (name === "source" && el.scrollTop !== before) restoredByScroll.current = true
@@ -361,7 +370,7 @@ function useScrollMemory(
         page,
         tops: {
           ...(moving.current?.page === page ? moving.current.tops : {}),
-          [name]: el.scrollTop / zoomOf(name, el),
+          [name]: el.scrollTop / zoomOf(name),
         },
       }
       if (timer.current) clearTimeout(timer.current)
