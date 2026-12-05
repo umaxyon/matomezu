@@ -122,11 +122,11 @@ func (h *Hub) occupants(records []participantRecord) map[string]string {
 // payloadDeliveries は、アクションバルクが返した matomezu ペイロード payloads を、行った者（AI なら参加者 participant）から送る封筒と、あとで行うレシーバー宛ての 1 通にする（h.mu を持って呼ぶ）。
 // 行ったのが、画面の利用者（sc.byWindow）でも、参加の確定した AI でもなければ、バルクを断る答えを返す（常駐が利用者として行うアクションは送れない）。
 // ワークルーム宛てで、参加の確定したほかの参加者がいない（レシーバーの run が返した物は、行った AI 自身でもよい。Participant を書いたなら、その参加者でない）とき、AI ラリーの上限を超えるとき、
-// レシーバー宛てで段数の上限か、1 つの頼みから広がるレシーバーの数の上限（receivesMax）を超えるとき、NoRecipient が skip のその 1 通は送らず、ほかはバルクを断る答えを返す（AI ラリーなら送り先には止めた事を知らせる。rally.go）。
+// レシーバー宛てで段数の上限か、1 つの頼みから広がるレシーバーの数の上限（receivesMax）を超えるとき、NoRecipient が skip・report のその 1 通は送らず（report なら、行った者への知らせの行を返す）、ほかはバルクを断る答えを返す（AI ラリーなら送り先には止めた事を知らせる。rally.go）。
 // 利用者が送り手の物は、利用者の頼みの印を付け、AI ラリーに数えない。レシーバーの run が、行った AI 自身に返した物も、AI ラリーに数えない
-func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, participant string, sc sendChain, now time.Time) ([]delivery, []pendingReceive, *Performed) {
+func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, participant string, sc sendChain, now time.Time) ([]delivery, []pendingReceive, []string, *Performed) {
 	if len(payloads) == 0 {
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	}
 	if sc.spent == nil {
 		sc.spent = new(int)
@@ -137,23 +137,23 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 	if actor != nil && actor.Kind == "paired-host" {
 		var refused *Performed
 		if fromHost, refused = h.pairedFromHeld(actor.HostID, sc); refused != nil {
-			return nil, nil, refused
+			return nil, nil, nil, refused
 		}
 	}
 	fromUser := fromHost == nil && (actor == nil || actor.Kind != "ai")
 	if fromUser && !sc.byWindow {
-		return nil, nil, &Performed{OK: false, Reason: reasonRefused, Detail: "only the user on a screen or an AI whose request to join was accepted sends payloads"}
+		return nil, nil, nil, &Performed{OK: false, Reason: reasonRefused, Detail: "only the user on a screen or an AI whose request to join was accepted sends payloads"}
 	}
 	if fromHost == nil && !fromUser && actor.Workroom == "" {
-		return nil, nil, &Performed{OK: false, Reason: "not-joined", Detail: "only an AI whose request to join was accepted sends AI messages"}
+		return nil, nil, nil, &Performed{OK: false, Reason: "not-joined", Detail: "only an AI whose request to join was accepted sends AI messages"}
 	}
 	records, err := h.participantsHeld()
 	if err != nil {
-		return nil, nil, &Performed{OK: false, Reason: reasonRefused, Detail: err.Error()}
+		return nil, nil, nil, &Performed{OK: false, Reason: reasonRefused, Detail: err.Error()}
 	}
 	rooms, err := h.workroomsHeld()
 	if err != nil {
-		return nil, nil, &Performed{OK: false, Reason: reasonRefused, Detail: err.Error()}
+		return nil, nil, nil, &Performed{OK: false, Reason: reasonRefused, Detail: err.Error()}
 	}
 	occupant := h.occupants(records)
 	from, fromRoom, asUser := "", "", true
@@ -163,7 +163,7 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 	} else if !fromUser {
 		from = occupant[actor.Workroom]
 		if from == "" {
-			return nil, nil, &Performed{OK: false, Reason: "not-joined", Detail: "only an AI whose request to join was accepted sends AI messages"}
+			return nil, nil, nil, &Performed{OK: false, Reason: "not-joined", Detail: "only an AI whose request to join was accepted sends AI messages"}
 		}
 		fromRoom = actor.Workroom
 		asUser = h.chosenAdminWorkroomHeld(actor.Workroom)
@@ -172,15 +172,24 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 	self := h.selfHostID()
 	envelopes := make([]delivery, 0, len(payloads))
 	var receives []pendingReceive
+	var unsentLines []string  // noRecipient が report で送らなかった 1 通ごとの、行った者への知らせ
 	ahead := map[string]int{} // 送り先の参加者ごとの、このバルクで先に送る数
 	for _, m := range payloads {
+		// ホストエイリアスは、どの断りより先に引く（引けないのは書き方の誤りなので、届かなかった結果の先を書いていてもバルクを断る）
+		if m.To.Host != "" {
+			id, refused := h.hostIDByLabelHeld(m.To.Host)
+			if refused != nil {
+				return nil, nil, nil, refused
+			}
+			m.To.HostID = id
+		}
 		hops := 0
 		if sc.inReceiver {
 			hops = sc.hops + 1
 		}
 		r := pendingReceive{envelope: m.ID, participant: participant, pairedHost: fromHost.id(), from: sender, hops: hops, fromWindow: fromUser, spent: sc.spent,
 			undelivered: m.Undelivered, plugin: m.Plugin}
-		// 届けられないとき: undelivered を書いた 1 通は、バルクを止めずに、あとで届かなかった結果の先を行う。skip は送らない。ほかはバルクを断る
+		// 届けられないとき: undelivered を書いた 1 通は、バルクを止めずに、あとで届かなかった結果の先を行う。skip は送らない。report は送らずに知らせの行を返す。ほかはバルクを断る
 		unsent := func(why Performed) *Performed {
 			switch {
 			case m.Undelivered != nil:
@@ -189,6 +198,8 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 				f.failed = &why
 				receives = append(receives, f)
 			case m.NoRecipient == "skip":
+			case m.NoRecipient == "report":
+				unsentLines = append(unsentLines, unsentText(m, why))
 			default:
 				return &why
 			}
@@ -204,7 +215,7 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 			}
 			if over != "" {
 				if refused := unsent(Performed{OK: false, Reason: reasonHopLimit, Detail: over}); refused != nil {
-					return nil, nil, refused
+					return nil, nil, nil, refused
 				}
 				continue
 			}
@@ -222,7 +233,7 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 			if why != nil {
 				why.Detail += "; nothing was changed"
 				if refused := unsent(*why); refused != nil {
-					return nil, nil, refused
+					return nil, nil, nil, refused
 				}
 				continue
 			}
@@ -243,7 +254,7 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 		to := occupant[room]
 		if room == "" || (room == fromRoom && !sc.inReceiver) || to == "" || (m.To.Participant != "" && m.To.Participant != to) {
 			if refused := unsent(Performed{OK: false, Reason: reasonNoRecipient, Detail: "no other AI has joined the workroom " + m.To.Workroom + " now, so the payload to it cannot be sent; nothing was changed"}); refused != nil {
-				return nil, nil, refused
+				return nil, nil, nil, refused
 			}
 			continue
 		}
@@ -268,7 +279,7 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 			h.rallyStop(d)
 			_, limit := rallyOf(d)
 			if refused := unsent(Performed{OK: false, Reason: reasonRallyLimit, Detail: rallyStoppedDetail(m.To.Workroom, limit) + "; nothing was changed"}); refused != nil {
-				return nil, nil, refused
+				return nil, nil, nil, refused
 			}
 			continue
 		}
@@ -276,7 +287,20 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 		envelopes = append(envelopes, d)
 	}
 	*sc.spent += len(receives)
-	return envelopes, receives, nil
+	return envelopes, receives, unsentLines, nil
+}
+
+// unsentText は、noRecipient が report の 1 通 m を送らなかった（理由 why）ことを、行った者に知らせる文
+func unsentText(m engine.Payload, why Performed) string {
+	to := "the workroom " + m.To.Workroom
+	if m.To.Receiver != "" {
+		to = "the receiver " + m.To.Receiver
+	}
+	text := "the payload to " + to + " was not sent (" + why.Reason
+	if d := strings.TrimSuffix(why.Detail, "; nothing was changed"); d != "" {
+		text += ": " + d
+	}
+	return text + ")"
 }
 
 // roomIDByName は、名前が name のワークルームの id（無ければ空）

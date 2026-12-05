@@ -78,6 +78,7 @@ const gistMax = 60
 
 // gistOf は、本文 body の頭（gistMax 字まで。長ければ … で切る）
 func gistOf(body string) string {
+	body = fullMarked(body) // 切ったときに印が片方だけ残らないよう、文に埋めた印は先に外す
 	if r := []rune(body); len(r) > gistMax {
 		return string(r[:gistMax]) + "…"
 	}

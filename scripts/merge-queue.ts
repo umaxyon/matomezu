@@ -13,7 +13,7 @@
 //      衝突したブランチは外して残りで続ける。サブのブランチの ref は動かさない。
 //      --result と --push で頼まれた回（merge-request.ts）は、ロックを取った時に並んでいるほかの頼みも、自分の後ろに並んだ順に重ね、
 //      結果をそれぞれの --result に書く。一緒に流された頼みの回は、ロックを取ると結果が書いてあるので、それを出して終わる
-//      ソースから作る engine.js は、衝突したのがそれだけのときと、両側が変えてきれいにマージできたときに作り直して重ねる
+//      ソースから作る engine.js は、重ねるたびに作り直し、ソースと食い違えば作り直した物を重ねる（衝突したのがそれだけなら解く）
 //   3. lint → typecheck → bun test を流し、どれも通れば go test と e2e を同時に流す（go が落ちたら e2e は止める）。落ちたテストがあれば外す。
 //      e2e は、差分が e2e の読まない物だけなら流さない。ホストをまたぐテスト（Go の crossesHosts(t)・e2e の @net）は、
 //      それに関わるファイルが変わった回だけ流す。前に全部を流して通ってから 5 時間がたったあとの回は、全部を流す（stepsFor・planFor）。
@@ -64,7 +64,7 @@ export type Stacked = {
   regenerated: Candidate[]
 }
 
-// ソースから作る物。両側が変えていれば、マージした中身はどちらのソースから作った物とも違うので作り直す
+// ソースから作る物。ブランチが作り直し忘れたときと、両側が変えたとき（マージした中身はどちらのソースから作った物とも違う）、重ねた物がソースと食い違うので作り直す
 export const GENERATED = { path: "internal/engine/engine.js", script: "build:engine" }
 
 // 取り込み専用の worktree で GENERATED を作り直す。log はその出力
@@ -148,7 +148,7 @@ export function gather(common: string, own: string, mine: Candidate[], queued = 
   return out
 }
 
-// 1 つの頼みに返す結果。行き先と作り直して解いた物はその頼みのブランチの物だけ（push・作り直し・揺れは回の物）。
+// 1 つの頼みに返す結果。行き先と作り直して重ねた物はその頼みのブランチの物だけ（push・作り直し・揺れは回の物）。
 // 行き先の付かなかったブランチ（回が途中で止まった）は main-side にする
 export function reportFor(r: Report, mine: Candidate[]): Report {
   const same = (a: Candidate) => (b: Candidate) => a.name === b.name && a.sha === b.sha
@@ -168,61 +168,49 @@ function gitOk(dir: string, ...args: string[]): boolean {
 
 const short = (sha: string) => sha.slice(0, 8)
 
-// base から見て、ours と theirs の両方で path が変わっているか
-function bothChanged(queue: string, ours: string, theirs: string, path: string): boolean {
-  const base = git(queue, "merge-base", ours, theirs)
-  const changed = (side: string) => !gitOk(queue, "diff", "--quiet", base, side, "--", path)
-  return changed(ours) && changed(theirs)
-}
-
-// base の上に候補を順に重ねる。queue は取り込み専用の worktree（中の変更は捨てる）
+// base の上に候補を順に重ねる。queue は取り込み専用の worktree（中の変更は捨てる）。
+// 重ねるたびに GENERATED を作り直し、ソースと食い違えば作り直した物を重ねる
 export function stack(queue: string, base: string, candidates: Candidate[], regenerate: Regenerate): Stacked {
   let tip = base
   const onTip: Candidate[] = []
   const already: Candidate[] = []
   const conflicts: Conflict[] = []
   const regenerated: Candidate[] = []
-  const put = (c: Candidate) => {
-    tip = git(queue, "rev-parse", "HEAD")
-    onTip.push(c)
-  }
   for (const c of candidates) {
     if (gitOk(queue, "merge-base", "--is-ancestor", c.sha, tip)) {
       already.push(c)
       continue
     }
-    if (gitOk(queue, "merge-base", "--is-ancestor", tip, c.sha)) {
-      tip = c.sha
-      onTip.push(c)
-      continue
-    }
+    const forward = gitOk(queue, "merge-base", "--is-ancestor", tip, c.sha)
     git(queue, "checkout", "-q", "-f", "--detach", c.sha)
-    const message = `Merge ${tip === base ? "main" : "the queue"} (${short(tip)}) into ${c.name}`
-    const clean = gitOk(queue, "merge", "--no-ff", "--no-edit", "-m", message, tip)
+    const message = forward
+      ? `Regenerate ${GENERATED.path} on ${c.name}`
+      : `Merge ${tip === base ? "main" : "the queue"} (${short(tip)}) into ${c.name}`
+    const clean = forward || gitOk(queue, "merge", "--no-ff", "--no-edit", "-m", message, tip)
     const files = clean ? [] : git(queue, "diff", "--name-only", "--diff-filter=U").split("\n").filter(Boolean)
-    const toRegenerate = clean
-      ? bothChanged(queue, tip, c.sha, GENERATED.path)
-      : files.length === 1 && files[0] === GENERATED.path
-    if (!toRegenerate) {
-      if (clean) put(c)
-      else {
-        git(queue, "merge", "--abort")
-        conflicts.push({ ...c, files })
-      }
+    if (!clean && !(files.length === 1 && files[0] === GENERATED.path)) {
+      git(queue, "merge", "--abort")
+      conflicts.push({ ...c, files })
       continue
     }
     const r = regenerate(queue)
-    if (!r.ok) {
+    if (!r.ok && !clean) {
       git(queue, "reset", "-q", "--hard")
       conflicts.push({ ...c, files: [GENERATED.path], why: r.log })
       continue
     }
-    git(queue, "add", GENERATED.path)
-    // 衝突したマージを --no-edit で閉じると「# Conflicts:」が残るので、いつものメッセージを渡す
-    if (!clean) git(queue, "commit", "-q", "-m", message)
-    else if (!gitOk(queue, "diff", "--cached", "--quiet")) git(queue, "commit", "-q", "--amend", "-m", message)
-    regenerated.push(c)
-    put(c)
+    // 衝突が無く作り直せなければ、重ねた物のまま進む（ソースとの食い違いはテストが見る）
+    if (!r.ok) git(queue, "reset", "-q", "--hard")
+    else {
+      const differs = git(queue, "status", "--porcelain", "--", GENERATED.path) !== ""
+      if (differs) git(queue, "add", GENERATED.path)
+      // 衝突したマージを --no-edit で閉じると「# Conflicts:」が残るので、いつものメッセージを渡す
+      if (!clean || (differs && forward)) git(queue, "commit", "-q", "-m", message)
+      else if (differs) git(queue, "commit", "-q", "--amend", "-m", message)
+      if (!clean || differs) regenerated.push(c)
+    }
+    tip = git(queue, "rev-parse", "HEAD")
+    onTip.push(c)
   }
   git(queue, "checkout", "-q", "-f", "--detach", tip)
   return { tip, onTip, already, conflicts, regenerated }
@@ -1090,7 +1078,7 @@ export function summary(r: Report): string[] {
   const merged = r.outcomes.filter(o => o.kind === "merged")
   if (merged.length > 0) lines.push(`入った: ${merged.map(c => `${c.name} ${short(c.sha)}`).join("、")}`)
   for (const o of r.outcomes) if (o.kind === "already") lines.push(`入っていた: ${o.name} ${short(o.sha)}`)
-  for (const c of r.regenerated) lines.push(`作り直して解いた: ${c.name}（${GENERATED.path}）`)
+  for (const c of r.regenerated) lines.push(`作り直して重ねた: ${c.name}（${GENERATED.path}）`)
   for (const o of r.outcomes) {
     if (o.kind === "conflict")
       lines.push(`衝突: ${o.name}（${o.files.join("、")}）`, ...(o.why ? [`  作り直せなかった: ${o.why}`] : []))

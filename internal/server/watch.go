@@ -475,6 +475,8 @@ func (h *Hub) signalWakes(participant string) {
 func (h *Hub) enqueueWake(it wakeItem) {
 	h.wakeSeq++
 	it.seq = h.wakeSeq
+	// 文に埋めた印の id は入れるときに AI に見せる形にする（1 回の知らせに入るかと、貸した文との突き合わせは、縮めたあとの文で決まる）
+	it.line, it.head, it.body = h.shortMarkedHeld(it.line), h.shortMarkedHeld(it.head), h.shortMarkedHeld(it.body)
 	q := append(h.wakeQueue[it.participant], it)
 	if over := len(q) - wakeQueueMax; over > 0 {
 		for _, gone := range q[:over] {

@@ -15,22 +15,27 @@ export interface ReceiverDestination {
   on?: string
 }
 
-// 送り先のホスト: hostId はペアリングしたホストの id（画面の usePairedHosts で選ぶ。ペアリングしたホストが行うレシーバーは書けず、届いた 1 通の送り手のホストへは ctx.received.from.hostId を残して、このホストの利用者か AI のアクションで送る）。省けばこのホスト
-interface AtHost {
-  hostId?: string
-}
+// 送り先のホスト: hostId はペアリングしたホストの id（画面の usePairedHosts で選ぶ。ペアリングしたホストが行うレシーバーは書けず、届いた 1 通の送り手のホストへは ctx.received.from.hostId を残して、このホストの利用者か AI のアクションで送る）。
+// hostId の代わりに、host にそのホストエイリアス（AI が send_message の host に書く物）も書ける（常駐が書き込みのときに id に引き、引けなければ、届かなかった結果の先を書いていてもアクションバルクを断る）。
+// どちらも省けばこのホスト
+type AtHost = { hostId?: string; host?: never } | { host?: string; hostId?: never }
+
+// このホストの送り先（ほかのホストを書かない）
+type AtThisHost = { hostId?: undefined; host?: undefined }
 
 // matomezu ペイロードの送り先: どこかのホストの、ワークルームか、レシーバー
 export type Destination = (WorkroomDestination | ReceiverDestination) & AtHost
 
 // 送り先に届けられないときの扱い: refuse はアクションバルクごと断り、skip はその 1 通を送らないだけにする（送らなかったことは返さない）。
+// report は、送らずに、送らなかった事を、行った AI へのアクションの結果の知らせ（notice）に載せる（AI でない者が行ったときは skip と同じ）。
 // このホストの中の送り先にだけ書ける（ほかのホストに届いたかは、バルクを書いたあとに分かるので）
-export type NoRecipient = "refuse" | "skip"
+export const NO_RECIPIENTS = ["refuse", "skip", "report"] as const
+export type NoRecipient = (typeof NO_RECIPIENTS)[number]
 
 // 届けられないときに、バルクを止めるか（noRecipient）、送ったあとで届かなかった結果の先に知らせるか（undelivered。id が要る）。どちらか一方だけ書ける。
-// ほかのホストの送り先には noRecipient を書けず、undelivered を書かなければ、届かなくても知らせない
+// ほかのホストの送り先には noRecipient を書けず、undelivered を書かなければ、届かなくても届かなかった結果の先を行わない（送り手が AI なら、その AI に知らせる）
 type WhenUndelivered<To> =
-  | { to: To & { hostId?: undefined }; noRecipient?: NoRecipient; undelivered?: never }
+  | { to: To & AtThisHost; noRecipient?: NoRecipient; undelivered?: never }
   | { to: To & AtHost; noRecipient?: never; undelivered?: never }
   | { to: To & AtHost; noRecipient?: never; undelivered: ReceiverDestination }
 
@@ -38,7 +43,7 @@ type WhenUndelivered<To> =
 // 返せるのは、行う者が利用者か、ワークルームに入っている AI か、レシーバーを行うペアリングしたホストのときだけ（ペアリングしたホストの送り手は受けた 1 通の送り手）。常駐は、アクションバルクが通ったときだけ送る。
 // 利用者が画面で行ったアクションが送った物には、利用者の頼みの印が付く（常駐が利用者として行うアクションは送れない）。
 // 届けられないとき（ワークルーム宛てなら、参加の確定したほかの参加者がいない・AI ラリーの上限を超える。レシーバー宛てなら、段数の上限を超える）、
-// noRecipient が refuse（省いたとき）ならバルクごと断り（no-recipient・rally-limit・hop-limit）、skip ならその 1 通を送らないだけにする。
+// noRecipient が refuse（省いたとき）ならバルクごと断り（no-recipient・rally-limit・hop-limit）、skip ならその 1 通を送らないだけにし、report なら送らずに結果の知らせに載せる。
 // undelivered を書いた 1 通は、バルクを止めずに送り、届かなかったら（このホストで届けられない・ほかのホストが受けない・つながらない・答えが無い・
 // ワークルーム宛てなら承認待ちのまま終わった）、そのレシーバー（receives が "undelivered"）に届かなかった結果（Undelivered）を送り手と同じ者で行う
 export type Payload = WorkroomPayload | ReceiverPayload
@@ -65,6 +70,9 @@ export type ReceiverPayload = WhenUndelivered<ReceiverDestination> & {
 export const PAYLOAD_ASSETS_MAX = 10
 
 export const isReceiverPayload = (p: Payload): p is ReceiverPayload => "receiver" in p.to
+
+// ほかのホストの送り先か（hostId か host を書いた物）
+export const isOtherHostPayload = (p: Payload): boolean => p.to.hostId !== undefined || p.to.host !== undefined
 
 // レシーバーが受けた 1 通の、送り手（利用者か、ワークルームの AI〈ワークルームの名前〉か、常駐〈届かなかった結果。いつもこのホストの常駐〉）。
 // hostId は、ほかのホストから届いた物だけが持つ、そのペアリングしたホストの id（そのホストへ返すには、レシーバーが hostId をレコードに残し、このホストの利用者か AI のアクションで送る）

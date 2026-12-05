@@ -1,6 +1,7 @@
 // アンサー控えの対象の定義（レコードの形）: サブミットすると、同じ書き込みでアンサーシートが消え、同じ id でできる。問うたワークルームへ送った答えを残し、作ったあとは変えない。
 // アンサーシートは途中の答えを持つので AI に見せず、サブミットした答えはこちらで見せる（出直した AI が読み直す）
 import { z } from "zod"
+import { idInText } from "../../../core/id-in-text"
 import type { RecordReader } from "../../../core/record-source"
 import { kit } from "../kit"
 import { WORKROOM } from "../participant"
@@ -39,7 +40,10 @@ function recentReceiptsText(workroom: string, read: RecordReader): string | unde
   if (receipts.length === 0) return undefined
   const lines = receipts
     .slice(0, RECEIPTS_SHOWN)
-    .map(r => `- ${r.id}: "${r.title}" (question binder ${r.binder} in book ${r.book}), submitted ${r.submittedAt}`)
+    .map(
+      r =>
+        `- ${idInText(r.id)}: "${r.title}" (question binder ${idInText(r.binder)} in book ${idInText(r.book)}), submitted ${r.submittedAt}`,
+    )
   const rest = receipts.length - RECEIPTS_SHOWN
   return (
     `Answers the user submitted to your workroom lately, newest first (read one with read_records, kind ${kit.name("answer-receipt")} and its id, to see the answers again):\n${lines.join("\n")}` +

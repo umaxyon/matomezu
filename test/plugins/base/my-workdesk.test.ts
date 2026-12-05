@@ -10,7 +10,7 @@ import { MY_WORKDESK, WORKROOMS } from "../../../web/src/plugins/base/library/sy
 import { myWorkdeskIn } from "../../../web/src/plugins/base/participant/my-workdesk"
 import { WRITE_IN_WORKER_BOOK } from "../../../web/src/plugins/base/participant/worker-page-add"
 import { WORKROOM } from "../../../web/src/plugins/base/participant/workroom"
-import { CORE_CATALOG } from "../../support"
+import { CORE_CATALOG, unmarked } from "../../support"
 
 const YARD = backyardIdOf(TICKETS_HISTORY.id)
 const room = (id: string) => ({ id, name: id, bird: "suzume", createdAt: "2026-11-01T00:00:00Z" })
@@ -54,16 +54,16 @@ const deskOf = (room: string) => myWorkdeskIn(CORE_CATALOG, sourceOf(records), f
 
 test("ワーカーブックのページの数は、バインダの中のページも数える", () => {
   expect(deskOf("r1")).toMatchObject({ workrooms: "wf", book: "b1", pages: 3 })
-  expect(deskOf("r1").forAi).toContain("is your workroom's own book b1.")
+  expect(unmarked(deskOf("r1").forAi)).toContain("is your workroom's own book b1.")
 })
 
 test("参加の文は、ブックが無ければページを足すアクションを伝える", () => {
-  expect(deskOf("r2").forAi).toContain("is your workroom's own book b2.")
+  expect(unmarked(deskOf("r2").forAi)).toContain("is your workroom's own book b2.")
   expect(deskOf("r3")).toMatchObject({ workrooms: "wf", book: undefined, pages: 0 })
-  expect(deskOf("r3").forAi).toContain("has no pages yet: add one with @matomezu/base:worker-page-add.")
-  expect(deskOf("r3").forAi).toContain(`read_folder with folder "${MY_WORKDESK}"`)
+  expect(unmarked(deskOf("r3").forAi)).toContain("has no pages yet: add one with @matomezu/base:worker-page-add.")
+  expect(unmarked(deskOf("r3").forAi)).toContain(`read_folder with folder "${MY_WORKDESK}"`)
   // 今の作業の相談はワーカーブックへ、と伝える
-  expect(deskOf("r3").forAi).toContain(WRITE_IN_WORKER_BOOK)
+  expect(unmarked(deskOf("r3").forAi)).toContain(WRITE_IN_WORKER_BOOK)
 })
 
 test("作業のレコードが無いワークルームには、aiWorkroomIdle の文を添える（その aiWorkroomIdleReads の種類を読める。作業を答える種類が読まない種類でも）。作業中なら添えない", () => {
