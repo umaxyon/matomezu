@@ -391,10 +391,16 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
   if (recordTarget || (action.target === "library" && others.length > 0)) {
     const changes = recordChanges(ctx, action, recordTarget ? { subject, next: done.next } : undefined, others)
     if (!changes) return { ok: false, reason: "refused" }
+    // 認可ステップの確かめは、同じ書き込みで変える全部のレコードを重ねて読む
+    const after = withAfterSource(
+      ctx.catalog,
+      ctx,
+      changes.map(c => ({ subject: c.subject, id: c.id, record: c.next })),
+    )
     // 変える全部に、形・郵便の種類・認可ステップの守らせることをかける（どれか 1 つでも合わなければ、全部を断る）
     for (const c of changes) {
       if (!recordSettles(ctx.catalog, c.subject, c.now, c.next)) return { ok: false, reason: "refused" }
-      const kept = brokenRecord(ctx, action, c.subject, c.now, c.next)
+      const kept = brokenRecord(after, action, c.subject, c.now, c.next)
       if (kept === "unreadable") return { ok: false, reason: "refused" }
       if (kept) return { ok: false, reason: "denied", permission: kept }
     }
