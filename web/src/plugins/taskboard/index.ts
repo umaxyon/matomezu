@@ -43,7 +43,7 @@ import {
   STORY_UPDATE,
 } from "./story"
 import { CLOSED_PROJECT, TICKET, TICKET_ADD, TICKET_LOCK, TICKET_REMOVE, TICKET_UNLOCK, TICKET_UPDATE } from "./ticket"
-import { FOLLOW_CLOSE_ASK, HISTORY, TICKET_HISTORY_ADD } from "./ticket-history"
+import { FOLLOW_CLOSE_ASK, HISTORY, TICKET_BODY_UPDATED } from "./ticket-history"
 import { SHEET_TO_OPEN, TICKET_SCREEN, TICKET_SCREEN_STATE } from "./ticket-screen"
 import { TICKET_FILTER } from "./wide-search"
 
@@ -67,7 +67,7 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       TICKET_REMOVE,
       TICKET_LOCK,
       TICKET_UNLOCK,
-      TICKET_HISTORY_ADD,
+      TICKET_BODY_UPDATED,
       TICKET_COMPLETE,
       TICKET_START,
       TICKET_LEAVE,
@@ -126,7 +126,7 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:ticket-remove": typeof TICKET_REMOVE
     "@matomezu/taskboard:ticket-lock": typeof TICKET_LOCK
     "@matomezu/taskboard:ticket-unlock": typeof TICKET_UNLOCK
-    "@matomezu/taskboard:ticket-history-add": typeof TICKET_HISTORY_ADD
+    "@matomezu/taskboard:ticket-body-updated": typeof TICKET_BODY_UPDATED
     "@matomezu/taskboard:ticket-complete": typeof TICKET_COMPLETE
     "@matomezu/taskboard:ticket-start": typeof TICKET_START
     "@matomezu/taskboard:ticket-leave": typeof TICKET_LEAVE

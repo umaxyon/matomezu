@@ -323,14 +323,16 @@ test("完了のアクションで、チケットカードが完了のレーン�
   ).toBeVisible()
 })
 
-test("ワークルームの枠の履歴に、そのワークルームが関わったチケット履歴の行が、チケットの番号と題のバッヂを添えて出て、番号を押すとそのチケットが開く", async ({
+test("ワークルームの枠の履歴に、そのワークルームが関わったチケット履歴の行が、チケットの番号と題のバッヂを添えて出て、番号を押すとボードでそのチケットカードに鳥が立ち寄る", async ({
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
   expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
+  const lane = first.lanes!.find(l => l.kind === "lane")!.id
   const added = await aiPerform(page, {
     action: "@matomezu/taskboard:ticket-add",
-    args: { project: (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!.id, name: "枠の行" },
+    args: { project: first.id, name: "枠の行", lane },
   })
   const ticket = added.result!.ticket!
   const own = (await storedRecords<Row>(page.request, "@matomezu/taskboard:ticket")).find(t => t.id === ticket)!
@@ -338,10 +340,12 @@ test("ワークルームの枠の履歴に、そのワークルームが関わ�
   await page.locator(`[data-workroom="${own}"]`).getByRole("button").first().click()
   const history = page.locator('[data-column="history"]')
   await expect(history).toContainText("起票")
-  await expect(history).toContainText("未分類、担当なし")
+  await expect(history).toContainText("担当なし")
+  // 番号を押すと［ボードで見る］と同じく、タスクボードが出て、鳥がチケットカードに立ち寄る
   await history
     .getByRole("button", { name: /\d{4}$/ })
     .first()
     .click()
-  await expect(page.getByRole("heading", { name: "枠の行" })).toBeVisible()
+  await expect(page.locator(`[data-card="${ticket}"]`)).toBeVisible()
+  await expect(page.locator("[data-card-visit]")).toBeVisible({ timeout: 10_000 })
 })
