@@ -1,18 +1,18 @@
 # ホストをまたぐ取り込みの決め
 
-ほかのホストの AI と組んで作業するときの、main へ入れる決め（規約 `conventions/workflow.md` の「コミット」）。各ホストの管理者が send_message で決め、変えたらここを直す。
+ほかのホストの AI と組んで作業するときの、integration へ入れる決め（規約 `conventions/workflow.md` の「コミット」）。各ホストの管理者が send_message で決め、変えたらここを直す。
 
-## キューを持つホスト
+## integration を持つホスト
 
 - WSL の開発のホスト（管理者は main_manager）
 
-## キューを持たないホスト
+## integration を持たないホスト
 
 - Mac のホスト（mac_uma@…MacBook-Air.local。ワークルーム mac_work など）
 
-## キューを持たないホストからの渡し方
+## integration を持たないホストからの渡し方
 
-1. worktree のブランチにコミットし、main の最新（origin/main）を取り込んでから、ブランチを origin に push する（決まりは workflow.md の「コミット」）
-2. キューを持つホストの管理者（main_manager）に send_message で、ブランチ名・先頭のコミット・流したテストを知らせる
-3. main_manager がブランチをキューを持つホストの worktree に出して merge-request.ts で並べ、結果を返す
-4. 入ったら、渡した側は origin/main を取り込む
+1. worktree のブランチにコミットし、`git fetch origin integration:integration` のあと `bun scripts/merge-request.ts --sync` で integration の最新を取り込んでから、ブランチを origin に push する（決まりは workflow.md の「コミット」）
+2. integration を持つホストの管理者（main_manager）に send_message で、ブランチ名・先頭のコミット・チケット・最後の取り込みの頼みか・流したテストを知らせる
+3. main_manager がブランチを integration を持つホストの worktree に出して、`merge-request.ts --ticket <チケット> [--done] --host <ホスト> --workroom <ワークルーム>` で入れ、結果を返す。テスターが落ちたと知らせる先は、渡した側のワークルーム
+4. 入ったら、渡した側は手順 1 と同じに integration を取り込む
