@@ -11,7 +11,15 @@ import {
   shapeSchema,
   slideOf,
 } from "../../../plugin-api"
-import { NO_SIZE, nextItemId, placedSize, sizedTo, writesSize } from "../../base"
+import {
+  itemPropsArgsShape,
+  NO_SIZE,
+  nextItemId,
+  placedSize,
+  shapePropsArgsShape,
+  sizedTo,
+  writesSize,
+} from "../../base"
 import { kit } from "./kit"
 import { ORDERS } from "./order"
 import { scaledFontSize } from "./rect"
@@ -66,6 +74,8 @@ export const SLIDE_PLACE = kit.defineAction({
     w: z.number().positive().optional(),
     h: z.number().positive().optional(),
   }),
+  // props の中の id の入る所は、置くアイテムの項目の形で辿る
+  argsShapeFor: (args, catalog) => itemPropsArgsShape(catalog, args),
   permissionScope: "page",
   run: (page, args, ctx) => {
     const def = ctx.catalog.items.get(args.item)
@@ -159,6 +169,8 @@ export const SLIDE_UPDATE = kit.defineAction({
     item: z.string().min(1),
     props: z.record(z.string().min(1), z.unknown()),
   }),
+  // props の中の id の入る所は、引数からはアイテムが決まらないので、どの形のアイテムの項目の形でも辿る
+  argsShapeFor: (_, catalog) => shapePropsArgsShape(catalog),
   permissionScope: { item: "item" },
   run: (page, args, ctx) => {
     const next = change(ctx.catalog, page, args.item, s => {

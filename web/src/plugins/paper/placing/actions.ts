@@ -17,15 +17,18 @@ import {
   allowedItems,
   allRectsOf,
   CANNOT_PLACE,
+  itemPropsArgsShape,
   NO_SHAPE_DEF,
   NO_SIZE,
   nextItemId,
   placeChild,
+  placedItemsShapes,
   placedSize,
   placeItem,
   removeItems,
   replaceAnywhere,
   shapeDefOf,
+  shapePropsArgsShape,
   shapeThemeFits,
   sizedTo,
   stretchOf,
@@ -79,6 +82,8 @@ export const ITEM_PLACE = kit.defineAction({
     h: z.number().optional(),
     props: z.record(z.string(), z.unknown()).optional(),
   }),
+  // props の中の id の入る所は、置くアイテムの項目の形で辿る
+  argsShapeFor: (args, catalog) => itemPropsArgsShape(catalog, args),
   permissionScope: "page",
   run: (page, args, ctx) => {
     if (!allowedItems(ctx.catalog, page).includes(args.item)) return null
@@ -147,6 +152,11 @@ export const ITEM_PASTE = kit.defineAction({
     shapes: z.array(z.record(z.string(), z.unknown())).min(1),
     connectors: z.array(z.record(z.string(), z.unknown())).optional(),
   }),
+  // 写しの中の id の入る所は、アイテムごとのデータの形で辿る
+  argsShapeFor: (_, catalog) => {
+    const placed = placedItemsShapes(catalog)
+    return z.looseObject({ shapes: z.array(placed.shape), connectors: z.array(placed.connector) })
+  },
   permissionScope: "page",
   run: (page, args, ctx) => {
     const done = pasted(ctx.catalog, page, ctx.newId, args)
@@ -259,6 +269,8 @@ export const ITEM_UPDATE = kit.defineAction({
     item: z.string().min(1),
     props: z.record(z.string(), z.unknown()),
   }),
+  // props の中の id の入る所は、引数からはアイテムが決まらないので、どの形のアイテムの項目の形でも辿る
+  argsShapeFor: (_, catalog) => shapePropsArgsShape(catalog),
   permissionScope: { item: "item" },
   run: (page, args, ctx) => {
     const found = findShape(page, args.item)

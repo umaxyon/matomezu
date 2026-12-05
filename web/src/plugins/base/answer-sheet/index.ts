@@ -10,6 +10,7 @@ import type { CoreCatalog, IrreversibleTypeDef } from "../../../core/core-catalo
 import type { ActionContext } from "../../../core/def/action"
 import type { Library } from "../../../core/folders"
 import { bookOf } from "../../../core/folders-books"
+import { idRef } from "../../../core/id-ref"
 import type { ItemPage } from "../../../core/placed"
 import type { Book, StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
@@ -92,7 +93,7 @@ const answering = (now: AnswerSheet | "none"): AnswerSheet | undefined =>
 // 問うたワークルームの今の名前（無ければ undefined）
 const workroomName = (ctx: ActionContext, id: string): string | undefined => workroomIn(readerIn(ctx), id)?.name
 
-const BOOK = z.string().min(1)
+const BOOK = idRef(z.string().min(1))
 
 export const ANSWER_SHEET_OPEN = kit.defineAction({
   id: "answer-sheet-open",
@@ -107,7 +108,7 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
   ],
   readsBooks: args => [args.book],
   writes: [MAIL.id],
-  args: z.strictObject({ book: BOOK, binder: z.string().min(1) }),
+  args: z.strictObject({ book: BOOK, binder: idRef(z.string().min(1)) }),
   run: (now, args, ctx) => {
     if (now !== "none") return null
     const room = workroomOfActor(ctx.actor)
@@ -183,7 +184,7 @@ export const ANSWER_SHEET_ANSWER = kit.defineAction({
   userOnly: true,
   // クエスチョンが入っているブック（画面が渡す。シートのブックと違えば断る）
   readsBooks: args => [args.book],
-  args: z.strictObject({ book: BOOK, page: z.string().min(1), answer: z.unknown().optional() }),
+  args: z.strictObject({ book: BOOK, page: idRef(z.string().min(1)), answer: z.unknown().optional() }),
   run: (now, args, ctx) => {
     const sheet = answering(now)
     if (!sheet) return null

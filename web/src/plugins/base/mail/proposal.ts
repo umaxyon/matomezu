@@ -8,7 +8,9 @@
 
 import { z } from "zod"
 import { USER } from "../../../core/actor"
-import type { ActionContext, RunContext } from "../../../core/def/action"
+import type { CoreCatalog } from "../../../core/core-catalog"
+import { type ActionContext, actionIdShape, type RunContext } from "../../../core/def/action"
+import { idRef } from "../../../core/id-ref"
 import { performById } from "../../../core/perform"
 import { sameData } from "../../../core/same"
 import type { Book } from "../../../core/schema/book"
@@ -119,6 +121,19 @@ export function proposalChanged(book: Book, snapshot: Snapshot): string[] {
 // 送った時の値 snapshot が持つ、物の id の全部
 export const snapshotIds = (snapshot: Snapshot): string[] => Object.values(snapshot).flatMap(v => Object.keys(v))
 
+// 引数の値 args の、乗せた変更の並び changes を辿る形: 変更ごとに、その args を、乗せたアクションの引数の id の入る所で辿る（無いアクションなら辿らない）
+function changesIdShape(args: unknown, catalog: CoreCatalog): z.ZodType {
+  const changes = typeof args === "object" && args !== null ? (args as { changes?: unknown }).changes : undefined
+  if (!Array.isArray(changes)) return z.unknown()
+  const one = (c: unknown): z.ZodType => {
+    const action = typeof c === "object" && c !== null ? (c as { action?: unknown }).action : undefined
+    const def = typeof action === "string" ? catalog.actions.get(action) : undefined
+    return z.looseObject({ args: def ? actionIdShape(def, (c as { args?: unknown }).args, catalog) : z.unknown() })
+  }
+  const [first, ...rest] = changes.map(one)
+  return first ? z.tuple([first, ...rest]) : z.unknown()
+}
+
 export const PROPOSAL_SEND = kit.defineAction({
   id: "proposal-send",
   aiDescription:
@@ -132,10 +147,11 @@ export const PROPOSAL_SEND = kit.defineAction({
     from: z.string().trim().min(1).max(40),
     title: ProposalSchema.shape.title,
     body: z.string().max(SENT_BODY_MAX).optional(),
-    book: z.string().min(1),
-    page: z.string().min(1).optional(),
+    book: idRef(z.string().min(1)),
+    page: idRef(z.string().min(1)).optional(),
     changes: ChangesSchema,
   }),
+  argsShapeFor: (args, catalog) => z.looseObject({ changes: changesIdShape(args, catalog) }),
   run: (now, args, ctx) => {
     if (now !== "none") return null
     const book = ctx.books?.[args.book]
@@ -182,7 +198,7 @@ const PROPOSAL_CHANGED = kit.name("proposal-changed")
 const PROPOSAL_REFUSED = kit.name("proposal-refused")
 
 const ApplyArgs = z.strictObject({
-  page: z.string().min(1).optional(),
+  page: idRef(z.string().min(1)).optional(),
   changes: ChangesSchema,
   snapshot: SnapshotSchema,
 })

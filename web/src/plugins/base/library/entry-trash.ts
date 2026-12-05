@@ -5,6 +5,7 @@ import { z } from "zod"
 import { CREATES_NOTHING, type LibraryTargets } from "../../../core/def/permission-scope"
 import { removedEntry } from "../../../core/entries"
 import type { Library } from "../../../core/folders"
+import { idRef } from "../../../core/id-ref"
 import { kit } from "../kit"
 import { isMoveRefusal } from "../utils/placed-entry"
 import {
@@ -63,9 +64,9 @@ export const ENTRY_RESTORE = kit.defineAction({
   // onConflict: 戻す先に同じ名前の物が在るとき、断る（refuse）か、番号を付けた名前で戻す（number）か、在った物を中身ごと消して戻す（replace。ゴミ箱には入らない）。
   // replaces: replace のとき、消えると利用者が確かめた物の id（今 同じ名前で在る物がそれと違えば断る）
   args: z.strictObject({
-    entry: z.string().min(1),
+    entry: idRef(z.string().min(1)),
     onConflict: z.enum(["refuse", "number", "replace"]).default("refuse"),
-    replaces: z.string().min(1).optional(),
+    replaces: idRef(z.string().min(1)).optional(),
   }),
   run: (library, args, ctx) => {
     const naming = ctx.naming
