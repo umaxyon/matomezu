@@ -14,7 +14,7 @@ import { proposalChanged } from "../../../web/src/plugins/base/mail/proposal"
 import type { ProposalProps } from "../../../web/src/plugins/base/mail/proposal-props"
 import { worldOf } from "../../../web/src/store/world"
 import { boxLabel, placeBox, renameArgs } from "../../boxes"
-import { CORE_CATALOG, newStore } from "../../support"
+import { CORE_CATALOG, newStore, unmarked } from "../../support"
 
 const SEND = "@matomezu/base:proposal-send"
 const APPLY = "@matomezu/base:proposal-apply"
@@ -320,7 +320,7 @@ test("参加した AI に、そのワークルームが送り、反映も失敗�
   }
   const joined = (workroom: string) =>
     MAIL.aiJoinedWorkroom?.(workroom, readerOf(CORE_CATALOG, sourceOf(records), MAIL.aiJoinedWorkroomReads ?? []))
-  expect(joined("w1")).toContain(`mail m1 "提案" on book b1`)
+  expect(unmarked(joined("w1") ?? "")).toContain(`mail m1 "提案" on book b1`)
   expect(joined("w1")).not.toContain("m3")
   expect(joined("w1")).not.toContain("m4")
   expect(joined("w3")).toBeUndefined()

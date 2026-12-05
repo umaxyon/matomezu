@@ -308,6 +308,7 @@ import {
   SCRAP_REMOVE,
   SCRAP_TRAY,
 } from "./scrap"
+import { SCROLL_SURFACE_STATES, type SURFACE_ASK, type SURFACE_SEEN } from "./scroll-surface"
 import {
   type SEARCH_AT_STATE,
   type SEARCH_CLOSE,
@@ -1015,6 +1016,7 @@ export const BASE = defineBuiltin(
       ...MEASURES_STATES,
       ...STAGE_STATES,
       ...MINIMAP_STATES,
+      ...SCROLL_SURFACE_STATES,
       ...SCRAP_LOOK_STATES,
       PLACES_ON_RELEASE,
       ...MAIL_STATES,
@@ -1403,6 +1405,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:print-areas-hidden": typeof PRINT_AREAS_HIDDEN
     "@matomezu/base:minimap-drawn": typeof MINIMAP_DRAWN
     "@matomezu/base:submitted-shown": typeof SUBMITTED_SHOWN
+    "@matomezu/base:scroll-surface-seen": typeof SURFACE_SEEN
+    "@matomezu/base:scroll-surface-ask": typeof SURFACE_ASK
     "@matomezu/base:scrap-look": typeof SCRAP_LOOK
     "@matomezu/base:places-on-release": typeof PLACES_ON_RELEASE
     "@matomezu/base:mail-bird-visit": typeof MAIL_BIRD_VISIT

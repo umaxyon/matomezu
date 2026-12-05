@@ -63,7 +63,7 @@ func awaitedWhere(refs []awaitedRef) string {
 	for _, ref := range refs {
 		onPages = onPages || ref.record == nil
 		if ref.record != nil {
-			r := ref.record.Subject + " " + ref.record.Record
+			r := ref.record.Subject + " " + idInText(ref.record.Record)
 			if !slices.Contains(onRecords, r) {
 				onRecords = append(onRecords, r)
 			}

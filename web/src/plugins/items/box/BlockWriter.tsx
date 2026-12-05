@@ -7,7 +7,14 @@ import { type Ref, useEffect, useRef } from "react"
 import { findShape, NO_ITEM, NO_PAGE } from "../../../plugin-api"
 import { useActions, useCoreCatalog, useMessages, usePage, usePluginState } from "../../../plugin-api/ui"
 import { type Block, NO_DRAFT } from "../../base"
-import { inTextAssist, RichInput, type RichInputHandle, useEditLock, useInPlaceInput } from "../../base/ui"
+import {
+  inTextAssist,
+  onPressAnywhere,
+  RichInput,
+  type RichInputHandle,
+  useEditLock,
+  useInPlaceInput,
+} from "../../base/ui"
 import { writingDraft } from "./actions"
 import { BOX_BAR_ATTR } from "./BoxBars"
 import styles from "./BoxView.module.css"
@@ -92,8 +99,7 @@ export function BlockWriter({
       if (at && (field.current?.contains(at) || at.closest(`[${BOX_BAR_ATTR}]`) || inTextAssist(at))) return
       settle.current()
     }
-    document.addEventListener("pointerdown", down, true)
-    return () => document.removeEventListener("pointerdown", down, true)
+    return onPressAnywhere(down)
   }, [])
 
   return (

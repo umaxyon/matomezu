@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react"
 import { useMessages } from "../../../plugin-api/ui"
 import { moved } from "../../base"
-import { Grip, useGripDrag } from "../../base/ui"
+import { Grip, onPressAnywhere, useGripDrag } from "../../base/ui"
 import { kit } from "../kit"
 import styles from "./SortTray.module.css"
 import type { SortKey, SortRule, SortRules } from "./sort"
@@ -54,10 +54,10 @@ export function SortTray({
       e.stopPropagation()
       onClose()
     }
-    document.addEventListener("pointerdown", down, true)
+    const stopPress = onPressAnywhere(down)
     document.addEventListener("keydown", key, true)
     return () => {
-      document.removeEventListener("pointerdown", down, true)
+      stopPress()
       document.removeEventListener("keydown", key, true)
     }
   }, [opener, onClose])

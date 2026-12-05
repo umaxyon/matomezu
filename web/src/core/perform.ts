@@ -28,7 +28,9 @@ import {
   takesBook,
 } from "./def/action"
 import {
+  isOtherHostPayload,
   isReceiverPayload,
+  NO_RECIPIENTS,
   PAYLOAD_ASSETS_MAX,
   type Payload,
   type ReceiverDestination,
@@ -428,7 +430,12 @@ function payloadRefusal(catalog: CoreCatalog, p: Payload): string | null {
   const where = isReceiverPayload(p) ? p.to.receiver : p.to.workroom
   // 型で防ぐが、動的に取り込むプラグインは型を通らない
   if (p.to.hostId === "") return `the payload to ${where} has an empty hostId (leave it out for this host)`
-  if (p.noRecipient !== undefined && (p.to.hostId !== undefined || p.undelivered !== undefined))
+  if (p.to.host === "") return `the payload to ${where} has an empty host (leave it out for this host)`
+  if (p.to.hostId !== undefined && p.to.host !== undefined)
+    return `the payload to ${where} has both hostId and host: give one`
+  if (p.noRecipient !== undefined && !NO_RECIPIENTS.includes(p.noRecipient))
+    return `the payload to ${where} has noRecipient ${JSON.stringify(p.noRecipient)}: give one of ${NO_RECIPIENTS.join(", ")}`
+  if (p.noRecipient !== undefined && (isOtherHostPayload(p) || p.undelivered !== undefined))
     return `the payload to ${where} has noRecipient, which is only for this host and not with undelivered`
   if ((isReceiverPayload(p) || p.undelivered !== undefined) && !p.id) return `the payload to ${where} has no id`
   const undelivered = not(p.undelivered, "undelivered")
@@ -436,7 +443,7 @@ function payloadRefusal(catalog: CoreCatalog, p: Payload): string | null {
     return `the payload to ${where} names more than ${PAYLOAD_ASSETS_MAX} assets, the same asset twice, or a string that is not an asset id`
   if (!isReceiverPayload(p)) return not(p.replyReceiver, "messages") ?? undelivered
   // ほかのホストのレシーバーは、そのホストが確かめる
-  return (p.to.hostId === undefined ? not(p.to, "messages") : null) ?? undelivered
+  return (isOtherHostPayload(p) ? null : not(p.to, "messages")) ?? undelivered
 }
 
 // レシーバーへの 1 通が添えるアセットの id が形に合うか（数が上限まで・どれもアセットの id の形・重ならない）

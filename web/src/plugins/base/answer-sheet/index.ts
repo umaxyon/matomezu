@@ -10,6 +10,7 @@ import type { CoreCatalog, IrreversibleTypeDef } from "../../../core/core-catalo
 import type { ActionContext } from "../../../core/def/action"
 import type { Library } from "../../../core/folders"
 import { bookOf } from "../../../core/folders-books"
+import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import type { ItemPage } from "../../../core/placed"
 import type { Book, StageLineup } from "../../../core/schema/book"
@@ -72,17 +73,17 @@ const answerOf = (catalog: CoreCatalog, page: ItemPage) => catalog.pageTypes.get
 // 答え answer が、ページ page の今の問いに合わない理由（合えば null。答えの形を書いていないタイプのページなら、その旨）
 function answerProblem(catalog: CoreCatalog, page: ItemPage, answer: unknown): string | null {
   const def = answerOf(catalog, page)
-  if (!def) return `page ${page.id} takes no answer`
+  if (!def) return `page ${idInText(page.id)} takes no answer`
   if (answer !== undefined && !def.schema.safeParse(answer).success)
-    return `the answer to page ${page.id} is not in the shape its page type takes`
+    return `the answer to page ${idInText(page.id)} is not in the shape its page type takes`
   return def.problem?.(catalog, page, answer === undefined ? NO_ANSWER : answer) ?? null
 }
 
 // ブック book の中の、クエスチョン binder のページ（そのバインダが無いか、答えの形を書いたタイプのバインダでなければ理由）
 function questionPages(catalog: CoreCatalog, book: StageLineup, binder: string): readonly ItemPage[] | string {
   const found = findBinder(book, binder)
-  if (found === NO_BINDER) return `there is no binder ${binder} in book ${book.id}`
-  if (!catalog.pageTypes.get(found.pageType)?.answer) return `the pages of binder ${binder} take no answers`
+  if (found === NO_BINDER) return `there is no binder ${idInText(binder)} in book ${idInText(book.id)}`
+  if (!catalog.pageTypes.get(found.pageType)?.answer) return `the pages of binder ${idInText(binder)} take no answers`
   return pagesIn(book, binder)
 }
 
@@ -114,7 +115,7 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
     const room = workroomOfActor(ctx.actor)
     if (room === NO_WORKROOM) return null
     const book = ctx.books?.[args.book]
-    if (!book) return { declined: `there is no book ${args.book}` }
+    if (!book) return { declined: `there is no book ${idInText(args.book)}` }
     const pages = questionPages(ctx.catalog, book, args.binder)
     if (typeof pages === "string") return { declined: pages }
     const open = indexKeyRowsIn(ctx, ANSWER_SHEET.id).find(
@@ -124,8 +125,8 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
       return {
         declined:
           open.keys.workroom === room
-            ? `the binder has answer sheet ${open.id} you opened, which the user has not submitted or cancelled: withdraw it (answer-sheet-withdraw on that record) to ask again`
-            : `the binder has answer sheet ${open.id} another workroom opened, which the user has not submitted or cancelled: wait until the user does`,
+            ? `the binder has answer sheet ${idInText(open.id)} you opened, which the user has not submitted or cancelled: withdraw it (answer-sheet-withdraw on that record) to ask again`
+            : `the binder has answer sheet ${idInText(open.id)} another workroom opened, which the user has not submitted or cancelled: wait until the user does`,
       }
     const id = ctx.newId()
     const next: AnswerSheet = {
@@ -170,7 +171,7 @@ function sheetPages(
 ): { book: StageLineup; pages: readonly ItemPage[] } | { declined: string } | null {
   if (book !== sheet.book) return null
   const lineup = ctx.books?.[book]
-  if (!lineup) return { declined: `there is no book ${book}` }
+  if (!lineup) return { declined: `there is no book ${idInText(book)}` }
   const pages = questionPages(ctx.catalog, lineup, sheet.binder)
   return typeof pages === "string" ? { declined: pages } : { book: lineup, pages }
 }
@@ -191,7 +192,7 @@ export const ANSWER_SHEET_ANSWER = kit.defineAction({
     const found = sheetPages(ctx, sheet, args.book)
     if (!found || "declined" in found) return found
     const page = found.pages.find(p => p.id === args.page)
-    if (!page) return { declined: `page ${args.page} is not a question page of the sheet` }
+    if (!page) return { declined: `page ${idInText(args.page)} is not a question page of the sheet` }
     if (args.answer === undefined) {
       const { [args.page]: _gone, ...answers } = sheet.answers
       return { next: { ...sheet, answers }, result: {} }
@@ -218,12 +219,12 @@ const sentAnswers = (catalog: CoreCatalog, sheet: AnswerSheet, pages: readonly I
 
 // 問うた AI へ送る、サブミットした答えの文（英語。アンサー控え receipt から）
 const submittedText = (receipt: AnswerReceipt): string =>
-  `The user submitted answer sheet ${receipt.id} (the question "${receipt.title}" in book ${receipt.book}, which is gone from the book now: the answer receipt keeps a copy of its pages, shown as read_page shows a page). ` +
-  `The answers, one for each question page in order: ${JSON.stringify(receipt.sent)}`
+  `The user submitted answer sheet ${idInText(receipt.id)} (the question "${receipt.title}" in book ${idInText(receipt.book)}, which is gone from the book now: the answer receipt keeps a copy of its pages, shown as read_page shows a page). ` +
+  `The answers, one for each question page in order: ${JSON.stringify(receipt.sent.map(a => ({ ...a, page: idInText(a.page) })))}`
 
 // 問うた AI へ送る、利用者がシートを取り消した文（英語）
 const cancelledText = (sheet: AnswerSheet): string =>
-  `The user cancelled answer sheet ${sheet.id} (the question is binder ${sheet.binder} in book ${sheet.book}): no answers come.`
+  `The user cancelled answer sheet ${idInText(sheet.id)} (the question is binder ${idInText(sheet.binder)} in book ${idInText(sheet.book)}): no answers come.`
 
 export const ANSWER_SHEET_SETTLE = kit.defineAction({
   id: "answer-sheet-settle",

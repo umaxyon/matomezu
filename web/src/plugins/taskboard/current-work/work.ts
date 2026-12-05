@@ -4,6 +4,7 @@
 // チケットとプロジェクトが変わったら、フォローステップ（follow.ts）が、それを指すカレントワークを同じトランザクションで直す
 import { z } from "zod"
 import type { ActionContext, RecordRead } from "../../../plugin-api"
+import { idInText } from "../../../plugin-api"
 import { AFTER_SWITCH, type AfterSwitch } from "../../base"
 import { kit } from "../kit"
 import { PROJECT, type Project } from "../project"
@@ -52,7 +53,7 @@ export function nextWorkOf(
 
 // チケット ticket の番号の見せ方（プロジェクトが読めなければプレフィクス無し）と名前（AI に見せる文の中）
 export const ticketText = (ticket: TicketLike & { id: string; name: string }, project: Project | undefined) =>
-  `${ticketLabel(project?.prefix ?? "", ticket.number)} "${ticket.name}" (${ticket.id})`
+  `${ticketLabel(project?.prefix ?? "", ticket.number)} "${ticket.name}" (${idInText(ticket.id)})`
 
 // カレントチケットの無いワークルーム workroom の AI に、担当で作業中のレーンにあるチケット（except を除く）を並べ、どれにするかを利用者に聞くように言う文（無ければ空）。
 // 常駐メッセージ（notices.ts）と、参加の文・作業机（aiWorkroomIdle）に出す

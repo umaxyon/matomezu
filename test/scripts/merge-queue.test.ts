@@ -107,16 +107,14 @@ function fakeRegenerate(ok: boolean) {
   }
   return { calls, regenerate }
 }
-// GENERATED に触れない重ねでは呼ばれない
-const never: Regenerate = () => {
-  throw new Error("作り直しは呼ばれないはず")
-}
+// 作り直しても GENERATED が変わらない手（重ねた物がソースと合っている）
+const unchanged: Regenerate = () => ({ ok: true, log: "/logs/regenerate.log" })
 
 test("ブランチに main を取り込み、マージのコミットのはじめの親はブランチ。ブランチの ref は動かない", () => {
   const r = repo()
   const b1 = r.branch("b1", "b1.txt", "1\n")
   const advanced = r.commit("m.txt", "m\n", "main moves")
-  const s = stack(r.queue, advanced, [b1], never)
+  const s = stack(r.queue, advanced, [b1], unchanged)
   expect(s.onTip).toEqual([b1])
   expect(git(r.queue, "rev-parse", `${s.tip}^1`)).toBe(b1.sha)
   expect(git(r.queue, "rev-parse", `${s.tip}^2`)).toBe(advanced)
@@ -127,7 +125,7 @@ test("main を含むブランチはそのまま重ね、main に入っている�
   const r = repo()
   const base = git(r.main, "rev-parse", "HEAD")
   const b1 = r.branch("b1", "b1.txt", "1\n")
-  const s = stack(r.queue, base, [b1, { name: "main", sha: base }], never)
+  const s = stack(r.queue, base, [b1, { name: "main", sha: base }], unchanged)
   expect(s.tip).toBe(b1.sha)
   expect(s.already).toEqual([{ name: "main", sha: base }])
 })
@@ -138,7 +136,7 @@ test("衝突したブランチは外し、ファイルを返し、取り込み�
   const b2 = r.branch("b2", "a.txt", "two\n")
   const b3 = r.branch("b3", "c.txt", "3\n")
   const base = git(r.main, "rev-parse", "HEAD")
-  const s = stack(r.queue, base, [b1, b2, b3], never)
+  const s = stack(r.queue, base, [b1, b2, b3], unchanged)
   expect(s.conflicts).toEqual([{ ...b2, files: ["a.txt"] }])
   expect(s.onTip.map(c => c.name)).toEqual(["b1", "b3"])
   expect(git(r.queue, "status", "--porcelain")).toBe("")
@@ -194,7 +192,7 @@ test("作り直せなければ外してログを返し、取り込み専用の w
   expect(git(r.queue, "rev-parse", "HEAD")).toBe(base)
 })
 
-test("両側が GENERATED を変えてきれいにマージできても作り直し、片側だけなら作り直さない", () => {
+test("きれいにマージできても、GENERATED がソースと食い違えば作り直してマージのコミットに含め、合っていれば重ねない", () => {
   const { r, b1, base } = generatedOnBoth(["m", "1", "2", "3", "z"], ["x", "1", "2", "3", "b"])
   const f = fakeRegenerate(true)
   const s = stack(r.queue, base, [b1], f.regenerate)
@@ -206,21 +204,59 @@ test("両側が GENERATED を変えてきれいにマージできても作り直
   expect(git(r.queue, "log", "-1", "--format=%B", s.tip)).toBe(`Merge main (${base.slice(0, 8)}) into b1`)
 
   const b2 = r.branch("b2", "b2.txt", "2\n")
-  const only = fakeRegenerate(true)
-  expect(stack(r.queue, base, [b2], only.regenerate).regenerated).toEqual([])
-  expect(only.calls).toEqual([])
+  const fresh = stack(r.queue, base, [b2], unchanged)
+  expect(fresh.regenerated).toEqual([])
+  expect(fresh.tip).toBe(b2.sha)
+})
+
+test("GENERATED に触れないブランチでも、重ねた物がソースと食い違えば作り直す", () => {
+  const r = repo()
+  r.commit(GENERATED.path, "old\n", "generated")
+  const b1 = r.branch("b1", "src.txt", "1\n")
+  const base = r.commit("m.txt", "m\n", "main moves")
+  const s = stack(r.queue, base, [b1], fakeRegenerate(true).regenerate)
+  expect(s.regenerated).toEqual([b1])
+  expect(git(r.queue, "show", `${s.tip}:${GENERATED.path}`)).toBe("rebuilt")
+  expect(git(r.queue, "rev-parse", `${s.tip}^1`)).toBe(b1.sha)
+  expect(git(r.queue, "rev-parse", `${s.tip}^2`)).toBe(base)
+  expect(git(r.queue, "status", "--porcelain")).toBe("")
+})
+
+test("main を含むブランチの GENERATED が食い違えば、ブランチの上に作り直しのコミットを重ね、ブランチの ref は動かない", () => {
+  const r = repo()
+  const base = r.commit(GENERATED.path, "old\n", "generated")
+  const b1 = r.branch("b1", "src.txt", "1\n")
+  const s = stack(r.queue, base, [b1], fakeRegenerate(true).regenerate)
+  expect(s.onTip).toEqual([b1])
+  expect(s.regenerated).toEqual([b1])
+  expect(git(r.queue, "rev-parse", `${s.tip}^`)).toBe(b1.sha)
+  expect(git(r.queue, "log", "-1", "--format=%B", s.tip)).toBe(`Regenerate ${GENERATED.path} on b1`)
+  expect(git(r.queue, "show", `${s.tip}:${GENERATED.path}`)).toBe("rebuilt")
+  expect(git(r.main, "rev-parse", "b1")).toBe(b1.sha)
+})
+
+test("衝突が無く作り直せなければ、重ねた物のまま進む", () => {
+  const r = repo()
+  const b1 = r.branch("b1", "b1.txt", "1\n")
+  const base = r.commit("m.txt", "m\n", "main moves")
+  const s = stack(r.queue, base, [b1], fakeRegenerate(false).regenerate)
+  expect(s.onTip).toEqual([b1])
+  expect(s.conflicts).toEqual([])
+  expect(s.regenerated).toEqual([])
+  expect(git(r.queue, "rev-parse", `${s.tip}^1`)).toBe(b1.sha)
+  expect(git(r.queue, "status", "--porcelain")).toBe("")
 })
 
 test("main が重ねたあとに進んでいれば ff せず moved、追跡するファイルに未コミットがあれば dirty", () => {
   const r = repo()
   const b1 = r.branch("b1", "b1.txt", "1\n")
   const base = git(r.main, "rev-parse", "HEAD")
-  const s = stack(r.queue, base, [b1], never)
+  const s = stack(r.queue, base, [b1], unchanged)
   r.commit("m.txt", "m\n", "main moves")
   expect(fastForward(r.main, base, s.tip)).toBe("moved")
 
   const now = git(r.main, "rev-parse", "HEAD")
-  const again = stack(r.queue, now, [b1], never)
+  const again = stack(r.queue, now, [b1], unchanged)
   writeFileSync(join(r.main, "a.txt"), "edited\n")
   expect(fastForward(r.main, now, again.tip)).toBe("dirty")
   git(r.main, "checkout", "-q", "--", "a.txt")
@@ -830,7 +866,7 @@ test("ロックを取った回は、並んでいるほかの頼みを、並ん�
   expect(got.map(g => g.result)).toEqual([resultOf(common, 6), resultOf(common, 5)])
 })
 
-test("一緒に流した頼みには、そのブランチの行き先と作り直して解いた物だけを返し、行き先の無いブランチは main-side にする", () => {
+test("一緒に流した頼みには、そのブランチの行き先と作り直して重ねた物だけを返し、行き先の無いブランチは main-side にする", () => {
   const report: Report = {
     outcomes: [
       { name: "feat/a", sha: "1", kind: "merged" },

@@ -8,12 +8,16 @@ import { HOME_ID, type Library, TRASH_ID, UNREADABLE_ID } from "../../../core/fo
 import type { IfOff, Purged, UnreadableNotice } from "../../../core/library-settle"
 import type { PageUsers } from "../../../core/page-users"
 import { sameData } from "../../../core/same"
+import { NO_STAGE, type NOTHING_OPENED, type Opened } from "../../../core/stage"
+import { recentBookScreen, stageIn } from "../../../core/window"
 import type { MatomezuState } from "../../../store/state"
 import { useMessages } from "../../../ui/i18n"
 import { usePluginState } from "../../../ui/plugin-state-hooks"
+import { useScreenIdHere } from "../../../ui/screen-context"
 import { useCatalog, useInstance, useMatomezuState, useReadState } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { inTextAssist } from "../text/text-target"
+import { stageAboveLower } from "../window/lower-row"
 import { type Choosing, chooseLookOf, choosingNow } from "./choosing"
 import { type LibraryRow, NO_TITLE, rowsIn } from "./library-rows"
 import { type LibraryShown, libraryShownOf, NOTHING_SHOWN } from "./shown-rows"
@@ -212,3 +216,23 @@ export function usePurgeUnreadable(): (id: string) => Promise<Purged> {
 
 // 窓を開く前に知らされた、読めない物のフォルダへ移った・戻った物（画面の入口がインスタンスに渡したもの。無ければ undefined）
 export const useUnreadableNotice = (): UnreadableNotice | undefined => useInstance().unreadableNotice
+
+// 書庫の画面が「開いている所をツリーで示す」ときに合わせる、ブックスクリーンの今のステージで開いている物: 描いている書庫のスクリーンと上下に並んだブックスクリーンが
+// あればその物、無ければ（窓いっぱいの書庫・コントロールセンターの中に描く書庫の画面）いちばん最近カレントにしたブックスクリーンの物。ブックスクリーンが 1 枚も無ければ NO_BOOK_SCREEN
+export const NO_BOOK_SCREEN = "no-book-screen"
+export function useOpenedToReveal(): Opened | typeof NOTHING_OPENED | typeof NO_BOOK_SCREEN {
+  const here = useScreenIdHere()
+  return useMatomezuState(s => {
+    const below =
+      here === undefined
+        ? NO_STAGE
+        : stageAboveLower(
+            s.window.screens.map(sc => ({ id: sc.id, currentStage: sc.stages?.current ?? NO_STAGE })),
+            s.window.arrangementValue,
+            here,
+          )
+    const stage = below !== NO_STAGE ? below : (recentBookScreen(s.window)?.stages.current ?? NO_STAGE)
+    if (stage === NO_STAGE) return NO_BOOK_SCREEN
+    return stageIn(s.window, stage)?.opened ?? NO_BOOK_SCREEN
+  })
+}

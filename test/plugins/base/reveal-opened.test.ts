@@ -1,0 +1,64 @@
+// 開いている所をツリーで示す（plugins/base/library/reveal-opened.ts）: 開いている物の行と、その行まで開き直したときの書庫の画面の値
+
+import { expect, test } from "bun:test"
+import { HOME_ID } from "../../../web/src/core/folders"
+import { NOTHING_OPENED, type Opened } from "../../../web/src/core/stage"
+import { FOLDER_CREATE } from "../../../web/src/plugins/base/library/entry-move"
+import { openedRowOf, revealedOf } from "../../../web/src/plugins/base/library/reveal-opened"
+import { NOTHING_SHOWN } from "../../../web/src/plugins/base/library/shown-rows"
+import { DRAWING, drawingPage, testBinder } from "../../lineup"
+import { libraryWith, newStore } from "../../support"
+
+// 開いている物（ツリーの行を決めるのに使うところだけ）
+const pageIn = (outermost: Opened["outermost"], page: string) => ({ kind: "page", outermost, page }) as Opened
+const bookOnly = (book: string) => ({ kind: "none", outermost: { kind: "book", id: book } }) as Opened
+
+// 書庫ホームの下にフォルダ「仕事」を作り、ブック b2 をそこへ移した書庫
+function inFolder() {
+  const store = newStore()
+  const perform = store.actions.perform as (id: string, args: unknown) => { ok: boolean; result?: unknown }
+  const folder = (perform(FOLDER_CREATE.id, { title: "仕事", into: HOME_ID }).result as { folder: string }).folder
+  expect(perform("@matomezu/base:entry-move", { entry: "b2", into: folder }).ok).toBe(true)
+  return { folders: store.state.getState().folders, folder }
+}
+
+test("ブックの中のページを開いていれば、そのページの行。ツリーはそこまでの道だけを開き、中身の一覧はブックの中身で、ページを選ぶ", () => {
+  const { folders, folder } = inFolder()
+  const opened = pageIn({ kind: "book", id: "b2" }, "b2-p1")
+  expect(openedRowOf(folders, opened, NOTHING_SHOWN)).toEqual({ id: "b2-p1", holder: "b2", holds: false })
+  expect(revealedOf(folders, opened, NOTHING_SHOWN)).toEqual({
+    folder: "b2",
+    picked: "b2-p1",
+    unfolded: [HOME_ID, folder, "b2"],
+  })
+})
+
+test("ページの無いブックだけを開いていれば、ブックの行。ブックは中へ入れる行なので、中身の一覧にその中身を出し、ツリーはブックの上までを開く", () => {
+  const { folders, folder } = inFolder()
+  expect(openedRowOf(folders, bookOnly("b2"), NOTHING_SHOWN)).toEqual({ id: "b2", holder: folder, holds: true })
+  expect(revealedOf(folders, bookOnly("b2"), NOTHING_SHOWN)).toEqual({
+    folder: "b2",
+    picked: undefined,
+    unfolded: [HOME_ID, folder],
+  })
+})
+
+test("ブックの外のバインダの中のページは、そのバインダの下の行。ブックの外のページは、それを入れているフォルダの下の行", () => {
+  const { folders } = libraryWith([], [drawingPage("o1"), testBinder("n1", "束", DRAWING, drawingPage("n1p"))])
+  expect(revealedOf(folders, pageIn({ kind: "binder", id: "n1" }, "n1p"), NOTHING_SHOWN)).toEqual({
+    folder: "n1",
+    picked: "n1p",
+    unfolded: [HOME_ID, "n1"],
+  })
+  expect(revealedOf(folders, pageIn({ kind: "page", id: "o1" }, "o1"), NOTHING_SHOWN)).toEqual({
+    folder: HOME_ID,
+    picked: "o1",
+    unfolded: [HOME_ID],
+  })
+})
+
+test("何も開いていない・書庫に置き場所の無い物を開いていれば、行は無い", () => {
+  const { folders } = inFolder()
+  expect(revealedOf(folders, NOTHING_OPENED, NOTHING_SHOWN)).toBeUndefined()
+  expect(revealedOf(folders, bookOnly("no-such-book"), NOTHING_SHOWN)).toBeUndefined()
+})
