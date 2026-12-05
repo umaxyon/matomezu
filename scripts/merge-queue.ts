@@ -373,12 +373,34 @@ export function playwrightComplete(json: string, failures: Failure[]): boolean {
 }
 
 // lint と typecheck の出力から、誤りの行を少し
-export function errorLines(step: string, out: string, max = 5): Failure[] {
-  return out
-    .split("\n")
-    .filter(l => /error/i.test(l))
-    .slice(0, max)
-    .map(l => ({ step, where: "", title: l.trim() }))
+// biome の github の報告（--reporter=github）の誤り。見分けはファイル（root からの相対）と、規則と誤りの文（行は持たない。ほかの変更でずれる）
+export function lintFailures(out: string, root: string): Failure[] {
+  const found = new Map<string, Failure>()
+  for (const l of out.split("\n")) {
+    const m = /^::error title=([^,]*),file=([^,]*),.*?::(.*)$/.exec(l.trim())
+    if (!m) continue
+    const f = {
+      step: "lint",
+      where: relative(root, m[2] ?? "")
+        .split(sep)
+        .join("/"),
+      title: `${m[1]} ${m[3]}`,
+    }
+    found.set(describe(f), f)
+  }
+  return [...found.values()]
+}
+
+// tsc の誤り（file(行,列): error TSxxxx: 文 か file:行:列 - error TSxxxx: 文）。見分けはファイルと誤りの文（行は持たない）
+export function typecheckFailures(out: string): Failure[] {
+  const found = new Map<string, Failure>()
+  for (const l of out.split("\n")) {
+    const m = /^(\S.*?)(?:\(\d+,\d+\):|:\d+:\d+ -) error (TS\d+: .*)$/.exec(l.trim())
+    if (!m) continue
+    const f = { step: "typecheck", where: m[1] ?? "", title: m[2] ?? "" }
+    found.set(describe(f), f)
+  }
+  return [...found.values()]
 }
 
 // ---- 作り直しの見分け ----
@@ -459,7 +481,8 @@ export async function run(
 export type Step = {
   step: string
   cmd: string[]
-  failures: (out: string, logs: string) => Failure[]
+  // root はテストを流した worktree
+  failures: (out: string, logs: string, root: string) => Failure[]
   // 読み取った落ちが全部か（集計と合うか）。合わなければ流し直さない
   complete?: (out: string, logs: string, failures: Failure[]) => boolean
   // 落ちたテストだけを流し直すコマンド。無ければ流し直さない
@@ -482,9 +505,13 @@ const stoppedJson = (logs: string, step: string) => join(logs, `${step}.stopped-
 const readPwJson = (logs: string) => (existsSync(pwJson(logs, "e2e")) ? readFileSync(pwJson(logs, "e2e"), "utf8") : "")
 
 // 軽い順。どれも通ったときだけ go と同時に E2E を流す
+// lint と typecheck のコマンド。merge-request.ts の確かめも同じ物を流す
+export const LINT = ["bun", "run", "lint", "--reporter=github"]
+export const TYPECHECK = ["bun", "run", "typecheck"]
+
 const LIGHT_STEPS: Step[] = [
-  { step: "lint", cmd: ["bun", "run", "lint"], failures: out => errorLines("lint", out) },
-  { step: "typecheck", cmd: ["bun", "run", "typecheck"], failures: out => errorLines("typecheck", out) },
+  { step: "lint", cmd: LINT, failures: (out, _logs, root) => lintFailures(out, root) },
+  { step: "typecheck", cmd: TYPECHECK, failures: typecheckFailures },
   {
     step: "unit",
     cmd: ["bun", "test"],
@@ -564,7 +591,7 @@ export async function runStep(s: Step, queue: string, logs: string, stop?: Abort
       log,
       rerun: "none",
     })
-  const failures = s.failures(out, logs)
+  const failures = s.failures(out, logs, queue)
   const whole = failures.length > 0 && (s.complete?.(out, logs, failures) ?? true)
   const reruns = whole ? s.rerun?.(failures) : undefined
   s.keep?.(queue, logs)
@@ -572,7 +599,7 @@ export async function runStep(s: Step, queue: string, logs: string, stop?: Abort
   for (const [i, cmd] of reruns.entries()) {
     const again = join(logs, `${s.step}.rerun${i}.log`)
     if ((await run(cmdOf(cmd), queue, again, env)) !== 0) {
-      const still = s.failures(readFileSync(again, "utf8"), logs)
+      const still = s.failures(readFileSync(again, "utf8"), logs, queue)
       return result({ ok: false, failures: still.length > 0 ? still : failures, log: again, rerun: "failed" })
     }
   }

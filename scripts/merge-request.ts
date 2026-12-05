@@ -10,7 +10,8 @@
 //   2. 確かめのロック（precheckLock）を持ち、確かめの worktree（main の worktree の隣の matomezu-precheck）で、integration の先頭に
 //      ブランチをマージする（第 1 の親が integration。メッセージの trailer に宛先）。ソースから作る engine.js は作り直して入れる
 //   3. 差分がテストの読まない md だけでなければ、lint・typecheck と、差分に届く単体テスト（unit-select.ts）と、差分の Go のパッケージのテストを流す。
-//      テスターが落としたと決めたテスト（tester.ts の knownFailures）の落ちは数えず、「数えなかった物」に出す
+//      テスターが落としたと決めたテスト（tester.ts の knownFailures）の落ちと、integration の先頭にもある lint と typecheck の誤り
+//      （ファイルと誤りの文で見分け、先頭の sha ごとに覚える）は数えず、「数えなかった物」に出す
 //   4. 通れば integration を進め（その間に動いていれば 2 からやり直す）、origin へ push し、HISTORY に 1 行を足す。待たずに終わる
 // 確かめの間は並んでいる印（requestsDir の下の <pid>.json）を置く。restart-subs は印のある worktree のサブを起動し直さない
 // 入れば 0、確かめで落ちた・衝突したら 1、頼めなければ 2 で終わる
@@ -41,6 +42,8 @@ import {
   GO_MEM_GB,
   git,
   goFailures,
+  LINT,
+  lintFailures,
   queueDir,
   queuedRequests,
   type Request,
@@ -48,6 +51,8 @@ import {
   requestsDir,
   run,
   short,
+  TYPECHECK,
+  typecheckFailures,
   unreadByTests,
   withLock,
 } from "./merge-queue"
@@ -164,7 +169,37 @@ export function goPackages(root: string, changed: string[]): string[] {
     .sort()
 }
 
-async function checks(tree: string, changed: string[], logs: string, known: Failure[]): Promise<Check[]> {
+// integration の先頭（base）の lint と typecheck の誤り。先頭の sha ごとに覚えて使い回す（覚えるのは今の先頭の分だけ）。
+// 確かめの worktree を base に切り替えて流し、head に戻す
+async function tipErrors(common: string, tree: string, base: string, head: string): Promise<Failure[]> {
+  const dir = join(queueDir(common), "precheck", "tip")
+  const file = join(dir, `${base}.json`)
+  if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8")) as Failure[]
+  const logs = join(dir, short(base))
+  mkdirSync(logs, { recursive: true })
+  git(tree, "checkout", "-q", "-f", "--detach", base)
+  const found: Failure[] = []
+  try {
+    if ((await run(LINT, tree, join(logs, "lint.log"))) !== 0)
+      found.push(...lintFailures(readFileSync(join(logs, "lint.log"), "utf8"), tree))
+    if ((await run(TYPECHECK, tree, join(logs, "typecheck.log"))) !== 0)
+      found.push(...typecheckFailures(readFileSync(join(logs, "typecheck.log"), "utf8")))
+  } finally {
+    git(tree, "checkout", "-q", "-f", "--detach", head)
+  }
+  for (const f of readdirSync(dir)) if (f.endsWith(".json")) rmSync(join(dir, f), { force: true })
+  writeFileSync(file, JSON.stringify(found))
+  return found
+}
+
+// known はテスターが落としたと決めた物。atTip は integration の先頭の lint と typecheck の誤り（落ちたときだけ読む）
+async function checks(
+  tree: string,
+  changed: string[],
+  logs: string,
+  known: Failure[],
+  atTip: () => Promise<Failure[]>,
+): Promise<Check[]> {
   const out: Check[] = []
   const step = async (name: string, cmd: string[], parse?: (log: string) => Failure[]): Promise<boolean> => {
     const log = join(logs, `${name}.log`)
@@ -175,7 +210,10 @@ async function checks(tree: string, changed: string[], logs: string, known: Fail
     }
     const text = readFileSync(log, "utf8")
     const found = parse?.(text) ?? []
-    const { counted, skipped } = withoutKnown(found, known)
+    const light = name === "lint" || name === "typecheck"
+    const first = withoutKnown(found, known)
+    const { counted, skipped } =
+      light && first.counted.length > 0 ? withoutKnown(found, [...known, ...(await atTip())]) : first
     // 読めた落ちが全部知っている物なら通す。読めなければ落ち
     const passed = found.length > 0 && counted.length === 0
     out.push({
@@ -187,8 +225,8 @@ async function checks(tree: string, changed: string[], logs: string, known: Fail
     return passed
   }
   mkdirSync(logs, { recursive: true })
-  if (!(await step("lint", ["bun", "run", "lint"]))) return out
-  if (!(await step("typecheck", ["bun", "run", "typecheck"]))) return out
+  if (!(await step("lint", LINT, text => lintFailures(text, tree)))) return out
+  if (!(await step("typecheck", TYPECHECK, typecheckFailures))) return out
   const unit = selectUnitTests(tree, changed)
   if (unit.kind === "all" || unit.tests.length > 0)
     await step("unit", ["bun", "test", ...(unit.kind === "all" ? [] : unit.tests.map(t => `./${t}`))], bunFailures)
@@ -258,10 +296,14 @@ async function integrate(dir: string, main: string, branch: string, sha: string,
       }
       const changed = git(tree, "diff", "--name-only", base, m.head).split("\n").filter(Boolean)
       if (!unreadByTests(git(tree, "diff", "--name-status", base, m.head))) {
-        const results = await checks(tree, changed, logs, knownFailures(common))
+        const results = await checks(tree, changed, logs, knownFailures(common), () =>
+          tipErrors(common, tree, base, m.head),
+        )
         const skipped = results.flatMap(r => r.skipped)
         if (skipped.length > 0)
-          console.log(`数えなかった物（テスターが落としたと決めた物）: ${skipped.map(describe).join("、")}`)
+          console.log(
+            `数えなかった物（テスターが落としたと決めた物・integration の先頭にもある lint と typecheck の誤り）: ${skipped.map(describe).join("、")}`,
+          )
         const failed = results.filter(r => !r.ok)
         if (failed.length > 0) {
           console.log("確かめで落ちた:")

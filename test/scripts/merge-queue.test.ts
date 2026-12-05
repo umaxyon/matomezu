@@ -9,7 +9,6 @@ import {
   bunComplete,
   bunFailures,
   e2eStep,
-  errorLines,
   type Failure,
   FULL_RUN,
   FULL_RUN_EVERY_MS,
@@ -18,6 +17,7 @@ import {
   GENERATED,
   git,
   goFailures,
+  lintFailures,
   NET_SCREEN,
   type NetTests,
   type NetTouch,
@@ -32,6 +32,7 @@ import {
   stepsFor,
   stoppedNote,
   testAll,
+  typecheckFailures,
   UNREAD_BY_TESTS,
   unreadByTests,
   withMainLock,
@@ -158,9 +159,26 @@ test("playwright の json の報告から、落ちたテストをファイルと
   expect(playwrightFailures("")).toEqual([{ step: "e2e", where: "", title: "no report" }])
 })
 
-test("lint と typecheck は誤りの行を少しだけ返す", () => {
-  const out = Array.from({ length: 9 }, (_, i) => `web/src/x.ts(${i},1): error TS2322: bad`).join("\n")
-  expect(errorLines("typecheck", out)).toHaveLength(5)
+test("lint と typecheck の誤りは、ファイルと誤りの文で読み、行は持たない（同じ物は 1 つ）", () => {
+  const root = "/w/tree"
+  const lint = [
+    "::warning title=lint/style/useConst,file=/w/tree/scripts/a.ts,line=1,endLine=1,col=1,endColumn=4::unused",
+    "::error title=format,file=/w/tree/scripts/a.ts,line=3,endLine=3,col=2,endColumn=2::Formatter would have printed the following content:",
+    "::error title=format,file=/w/tree/scripts/a.ts,line=9,endLine=9,col=2,endColumn=2::Formatter would have printed the following content:",
+    "  × Some errors were emitted while running checks.",
+  ].join("\n")
+  expect(lintFailures(lint, root)).toEqual([
+    { step: "lint", where: "scripts/a.ts", title: "format Formatter would have printed the following content:" },
+  ])
+  const tsc = [
+    "web/src/x.ts(3,1): error TS2322: Type 'string' is not assignable to type 'number'.",
+    "web/src/x.ts(8,5): error TS2322: Type 'string' is not assignable to type 'number'.",
+    "  test/a.ts:2:7 - error TS6133: 'z' is declared but its value is never read.",
+  ].join("\n")
+  expect(typecheckFailures(tsc)).toEqual([
+    { step: "typecheck", where: "web/src/x.ts", title: "TS2322: Type 'string' is not assignable to type 'number'." },
+    { step: "typecheck", where: "test/a.ts", title: "TS6133: 'z' is declared but its value is never read." },
+  ])
 })
 
 test("変わったファイルから作り直す物を決める", () => {
