@@ -1,7 +1,7 @@
 // 受信トレイ（郵便箱の画面で、届いた郵便を並べる一覧）の純粋な計算: 区分（inbox-section.ts）の行の並び、未読の数、↑↓で移した先の行、全選択
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { NO_STATE } from "../../../core/def/plugin-state"
-import { INBOX_AI, inboxSectionOf, inboxSectionsOf } from "./inbox-section"
+import { awaitsUserFirstIn, INBOX_AI, inboxSectionOf, inboxSectionsOf } from "./inbox-section"
 import type { Mail, MailSenderKind } from "./mail"
 
 // 未読の数を数える送り手: AI と人の合計（all）か、どちらかだけ
@@ -19,9 +19,19 @@ export const FIRST_TAB: MailboxTab = { section: INBOX_AI.id } // 値が無いと
 export const shownSection = (catalog: Pick<CoreCatalog, "enums" | "enumValues">, section: string): string =>
   inboxSectionsOf(catalog).includes(section) ? section : INBOX_AI.id
 
-// 郵便箱 mailbox（届いた順）のうち、区分 section に入る郵便を新しい順に
-export const inboxOf = (catalog: SectionCatalog, mailbox: readonly Mail[], section: string): readonly Mail[] =>
-  mailbox.filter(m => inboxSectionOf(catalog, m) === section).reverse()
+// 郵便箱 mailbox（届いた順）のうち、区分 section に入る郵便を新しい順に。答えを待つ郵便を上に並べる区分（awaitsUserFirst）では、
+// 答えを待つ郵便（awaits）を上、ほかを下に分け、それぞれの中を新しい順に
+export function inboxOf(
+  catalog: SectionCatalog,
+  mailbox: readonly Mail[],
+  section: string,
+  awaits: (m: Mail) => boolean,
+): readonly Mail[] {
+  const rows = mailbox.filter(m => inboxSectionOf(catalog, m) === section).reverse()
+  if (!awaitsUserFirstIn(catalog, section)) return rows
+  const waiting = new Set(rows.filter(awaits))
+  return [...waiting, ...rows.filter(m => !waiting.has(m))]
+}
 
 // 郵便箱 mailbox の、まだ見ていない郵便のうち、区分 section に入る物の数
 export const unreadInSection = (catalog: SectionCatalog, mailbox: readonly Mail[], section: string): number =>

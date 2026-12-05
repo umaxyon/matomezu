@@ -2,6 +2,7 @@
 
 import { useCallback } from "react"
 import { useShallow } from "zustand/react/shallow"
+import { readerOf, sourceOf } from "../../../core/record-source"
 import { openedEntry } from "../../../core/stage"
 import { currentScreen, recentBookScreen, shownScreens, stageIn } from "../../../core/window"
 import { NO_STAGE } from "../../../store/dialogs"
@@ -13,7 +14,9 @@ import { viewInsideOf } from "../window/views-inside"
 import { usePutViewAway, usePutViewInside } from "../window/views-inside-hooks"
 import { mailboxOf } from "."
 import { MAIL_VISITED } from "./actions"
+import { awaitsUserReadsOf, inboxRowsOf } from "./awaits"
 import { useSetBirdVisitAt } from "./bird-visit"
+import { isOutboxTab, type MailboxTab, shownSection } from "./inbox"
 import { isRecordPlace, type Mail } from "./mail"
 import { OUTBOX_LETTER_KEEP } from "./outbox-letter"
 import { placeNow } from "./place"
@@ -21,6 +24,23 @@ import { MAILBOX_OPEN, MAILBOX_SCREEN, MAILBOX_SCREEN_CLOSE } from "./screen"
 
 // 利用者の郵便箱（郵便のレコードを届いた順に並べた物）
 export const useMailbox = (): readonly Mail[] => useMatomezuState(useShallow(s => mailboxOf(s.records)))
+
+// 郵便箱の画面のタブ tab の受信トレイの行（inboxRowsOf。送信箱のタブなら無い）。答えを待つかが変われば（シートの状態など）並びも替わる
+export function useInboxRows(tab: MailboxTab): readonly Mail[] {
+  const catalog = useCoreCatalog()
+  return useMatomezuState(
+    useShallow(s =>
+      isOutboxTab(tab)
+        ? []
+        : inboxRowsOf(
+            catalog,
+            readerOf(catalog, sourceOf(s.records), awaitsUserReadsOf(catalog)),
+            mailboxOf(s.records),
+            shownSection(catalog, tab.section),
+          ),
+    ),
+  )
+}
 
 let visits = 0 // 行き先を開いた回の番号（bird-visit.tsx の seq）
 

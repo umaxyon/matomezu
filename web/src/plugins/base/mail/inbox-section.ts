@@ -21,8 +21,9 @@ export const INBOX_SECTION = kit.defineEnum({
   title: "Inbox section",
   aiDescription:
     "The sections of the user's inbox (shown as tabs of the mailbox): a kind of mail names the section its mail goes in; mail of the other kinds goes in the section of its sender (AI or people).",
-  value: z.strictObject({}),
+  value: z.strictObject({ awaitsUserFirst: z.boolean().optional() }), // 答えを待つ郵便を、待たない郵便より上に並べるか
 })
+type InboxSectionData = z.output<typeof INBOX_SECTION.value>
 
 export const INBOX_AI = kit.defineEnumValue({
   id: "inbox-ai",
@@ -46,6 +47,12 @@ const SENDER_SECTIONS: Readonly<Record<MailSenderKind, string>> = { ai: INBOX_AI
 // 受信トレイの区分の値の id（機能台帳に入った順）
 export const inboxSectionsOf = (catalog: Pick<CoreCatalog, "enums" | "enumValues">): readonly string[] =>
   enumValuesOf(catalog, INBOX_SECTION.id).map(v => v.id)
+
+// 区分 section が、答えを待つ郵便を上に並べるか（値の data.awaitsUserFirst。値が機能台帳に無ければ並べない）
+export const awaitsUserFirstIn = (catalog: Pick<CoreCatalog, "enums" | "enumValues">, section: string): boolean =>
+  enumValuesOf(catalog, INBOX_SECTION.id).some(
+    v => v.id === section && (v.data as InboxSectionData).awaitsUserFirst === true,
+  )
 
 // 郵便 m が入る区分: 種類が名乗った区分が機能台帳にあればそれ、ほかは送り手の区分
 export function inboxSectionOf(
