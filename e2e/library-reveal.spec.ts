@@ -1,9 +1,10 @@
-// 書庫の「開いている所をツリーで示す」: 上のブックスクリーンで開いているページの行まで、ツリーの道だけを開いてほかは閉じ、その行を選んで焦点を移す
+// 書庫の「開いている所をツリーで示す」: ブックスクリーン（上下に並んだ物、無ければいちばん最近カレントにした物）で開いているページの行まで、ツリーの道だけを開いてほかは閉じ、その行を選んで焦点を移す
 
 import { expect, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
+import { openLibraryScreen } from "./helpers/library"
 import { stillBox } from "./helpers/motion"
-import { openFirstBook } from "./helpers/url"
+import { bookScreen, CONTROL_CENTER_URL, controlCenterScreen, openFirstBook, placeUrl } from "./helpers/url"
 
 test("開いている所を示すと、開いているページの行までツリーを開き、ほかのフォルダは閉じ、その行を選んで焦点を移す", async ({
   page,
@@ -41,4 +42,29 @@ test("開いている所を示すと、開いているページの行までツ�
     "示しの所",
     /まとめ図の構想/,
   ])
+})
+
+test("窓いっぱいの書庫でも示すボタンを出し、いちばん最近カレントにしたブックスクリーンで開いているページの行を示す", async ({
+  page,
+}) => {
+  // ブック b1 を開いたブックスクリーン c2 のあとでコントロールセンター c1 をカレントにし、「書庫」のボタンで書庫の画面を窓いっぱいに出す（ブックスクリーンは並べない）
+  await page.goto(placeUrl([controlCenterScreen, bookScreen([{ book: "b1" }])], ["c2", "c1"]))
+  await page.bringToFront()
+  await openLibraryScreen(page)
+  const tree = page.getByRole("navigation", { name: "フォルダ" })
+  const row = (id: string) => tree.locator(`[data-library-row="${id}"]`)
+  await expect(row("p1")).toHaveCount(0)
+
+  await page.getByRole("button", { name: "開いている所をツリーで示す" }).click()
+  await expect(row("p1")).toHaveAttribute("aria-pressed", "true")
+  await expect(row("p1")).toBeFocused()
+})
+
+test("ブックスクリーンが 1 枚も無ければ、示すボタンは出すが押せない", async ({ page }) => {
+  await page.goto(CONTROL_CENTER_URL)
+  await openLibraryScreen(page)
+  await expect(page.getByRole("button", { name: "開いている所をツリーで示す" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  )
 })
