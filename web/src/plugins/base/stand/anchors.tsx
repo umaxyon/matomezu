@@ -240,7 +240,7 @@ interface Place {
   hover: boolean // 乗せている間だけ立てる字のアンカーの上か
 }
 
-// アンカーの表 anchors の、結び付く物 anchor を描いた所（描いていなければ undefined）
+// アンカーの表 anchors の、立てる先 anchor（アンカーの物か紙）を描いた所（描いていなければ undefined）
 function placeOf(anchors: Anchors, anchor: StandOn): Place | undefined {
   if (isPaper(anchor)) {
     const el = anchors.paper()
@@ -358,7 +358,7 @@ export function useAnchorShapeRef(): (id: string) => (el: Element | null) => voi
 }
 
 // 紙の面の要素を付ける ref（スタンドと枠を PAPER に立てる。アンカーの表の外では何もしない）
-export function usePaperAnchorRef(): (el: Element | null) => void {
+export function usePaperRef(): (el: Element | null) => void {
   return useDrawnAnchors()?.paperRef ?? NO_REF
 }
 
@@ -401,7 +401,7 @@ export function StandLayer() {
   return <div ref={setLayer} className={styles.layer} data-stand-layer />
 }
 
-// アンカー anchor の物に重ねる枠（スタンドのレイヤーに描き、ポインタは通す）。物が動けば付いて動く。見た目は className が決める。アンカーが描かれていなければ出さない
+// 立てる先 anchor（アンカーの物か紙）に重ねる枠（スタンドのレイヤーに描き、ポインタは通す）。物が動けば付いて動く。見た目は className が決める。描かれていなければ出さない
 export function AnchorFrame({ anchor, className }: { anchor: StandOn; className: string | undefined }) {
   const ctx = useContext(Context)
   const anchors = useAnchorList(anchor)
@@ -471,7 +471,7 @@ export const Stand: (props: StandProps & { side?: StandSide; through?: boolean }
 )
 
 interface StandProps {
-  anchor: StandOn | readonly StandOn[]
+  anchor: StandOn | readonly StandOn[] // 立てる先（アンカーの物か紙）
   span?: boolean
   edgePinned?: boolean
   label?: string
@@ -635,7 +635,7 @@ function useSpanTint(ctx: StandContext | null, anchors: readonly StandOn[]): voi
   useHighlightRanges(SPAN_HIGHLIGHT, ranges)
 }
 
-// 結び付く物 anchor（いくつも）の並び（同じ物を指す間は同じ並び）
+// 立てる先 anchor（いくつも）の並び（同じ物を指す間は同じ並び）
 function useAnchorList(anchor: StandOn | readonly StandOn[]): readonly StandOn[] {
   const list = Array.isArray(anchor) ? (anchor as readonly StandOn[]) : [anchor as StandOn]
   const key = list.map(onKey).join(" ")
@@ -643,7 +643,7 @@ function useAnchorList(anchor: StandOn | readonly StandOn[]): readonly StandOn[]
   return useMemo(() => list, [key])
 }
 
-// ステージのアンカーの表 ctx で、アンカー ids の物を見せる: 物を囲む Revealable に頼んでから、紙をなめらかにずらして物を表示領域の真ん中へ動かす
+// ステージのアンカーの表 ctx で、立てる先 ids（アンカーの物か紙）を見せる: 物を囲む Revealable に頼んでから、紙をなめらかにずらして物を表示領域の真ん中へ動かす
 // （倍率は変えない。紙の端で、ずらせる所まで）。どれも描かれていなければ何もせず false
 function showAnchors(
   ctx: StandContext,
@@ -688,7 +688,7 @@ function revealedRect(base: Element, view: Element, found: readonly { place: Pla
   )
 }
 
-// アンカーの要素の四角と、clipped なら囲む Revealable の見える所（どちらもスタンドのレイヤーの左上から）と、レイヤー（置ける範囲）の大きさ。
+// 立てる先（アンカーの物か紙）の要素の四角と、clipped なら囲む Revealable の見える所（どちらもスタンドのレイヤーの左上から）と、レイヤー（置ける範囲）の大きさ。
 // パン・倍率・大きさ・スクロールと、レイヤーの大きさ（ステージの幅が動くなど）が変われば測り直す
 function useAnchorRect(ctx: StandContext | null, ids: readonly StandOn[], clipped: boolean): Measured | null {
   const stage = useStage()

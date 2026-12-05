@@ -31,14 +31,14 @@ function Visit({ visit, onDone }: { visit: BirdVisit; onDone: () => void }) {
   const t = useMessages(kit)
   const [bird] = useState<Bird>(() => pickBird(BIRD_IDS, Math.random))
   const [arrived, setArrived] = useState(false)
-  const anchors: readonly StandOn[] = visit.ids.length > 0 ? visit.ids : [PAPER]
+  const places: readonly StandOn[] = visit.ids.length > 0 ? visit.ids : [PAPER]
   return (
     <>
       {arrived &&
-        anchors.map((on, i) => (
+        places.map((on, i) => (
           <AnchorFrame key={typeof on === "string" ? on : i} anchor={on} className={styles.place} />
         ))}
-      <StandAt anchor={anchors} side="edge" span through>
+      <StandAt anchor={places} side="edge" span through>
         <BirdWalk bird={bird} visit onArrived={() => setArrived(true)} onGone={onDone} awayLabel={t("Mail")}>
           {style => <span className={birdClass} style={style} data-mail-bird />}
         </BirdWalk>
