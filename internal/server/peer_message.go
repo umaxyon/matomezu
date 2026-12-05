@@ -226,8 +226,11 @@ func fitsBody(env Envelope) bool {
 	if env.Cancel != "" {
 		return utf8.RuneCountInString(env.Text) <= gistMax+1 && len(env.Cancel) <= envelopeIDMax
 	}
-	return env.Text != "" && utf8.RuneCountInString(env.Text) <= messageTextMax
+	return env.Text != "" && fitsMessageText(env.Text)
 }
+
+// fitsMessageText は、ほかのホストへ運ぶワークルーム宛ての文 text が、本文の上限（messageTextMax）までか
+func fitsMessageText(text string) bool { return utf8.RuneCountInString(text) <= messageTextMax }
 
 // fitsSender は、封筒の送り手が形に合うか: AI（ai）ならそのワークルームの名前があり、利用者（user。matomezu ペイロードだけ）なら無い
 func fitsSender(env Envelope) bool {

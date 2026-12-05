@@ -67,12 +67,29 @@ const ASSETS_SENT = [
   sending([ASSET(1), ASSET(1)]),
   sending(["not-an-asset"]),
 ]
+// payloads をそのまま返すアクション（名前 name）
+const returning = (name: string, payloads: readonly unknown[]) => ({
+  ...SEND,
+  id: `@ex/pay:return-${name}`,
+  run: (_now: unknown, _args: unknown, ctx: { newId(): string }) => ({
+    next: { id: ctx.newId() },
+    result: {},
+    payloads,
+  }),
+})
+const HOST_SENT = [
+  returning("alias", [{ to: { workroom: "すずめ", host: "LB" }, text: "t" }]),
+  returning("alias-receiver", [{ id: "p1", to: { receiver: "@ex/elsewhere:receive", host: "LB" }, args: {} }]),
+  returning("both", [{ to: { workroom: "すずめ", host: "LB", hostId: "h1" }, text: "t" }]),
+  returning("empty-alias", [{ to: { workroom: "すずめ", host: "" }, text: "t" }]),
+  returning("alias-no-recipient", [{ to: { workroom: "すずめ", host: "LB" }, text: "t", noRecipient: "skip" }]),
+]
 const NAMED = receiver("named", ["@ex/other"])
 const ANY = receiver("any", "any")
 const EX = {
   id: "@ex/pay",
   subjects: [SUBJECT],
-  actions: [SEND, OWN, NAMED, ANY, QUIET, ...ASSETS_SENT],
+  actions: [SEND, OWN, NAMED, ANY, QUIET, ...ASSETS_SENT, ...HOST_SENT],
   controlCenters: [{ id: CENTER, actions: [], subjects: [CARD] }],
 } as unknown as Plugin
 const catalog = assemble([...BUILTIN, defineBuiltin(EX as never)], [], CENTER).catalog.core
@@ -146,6 +163,22 @@ test("レシーバー宛ての 1 通が添えるアセットは 10 個まで、�
       }).ok,
   )
   expect(sent).toEqual([true, false, false, false])
+})
+
+test("ほかのホストは hostId の代わりに host（ホストエイリアス）でも書け、そのホストのレシーバーは確かめない。両方・空・noRecipient を添えた物は断る", () => {
+  const sent = HOST_SENT.map(
+    a =>
+      performIn(empty, a.id as never, {}, undefined, {
+        catalog,
+        controlCenter: CENTER,
+        lang: "en",
+        newId: () => "c1",
+        now: "2026-11-28T00:00:00.000Z",
+        today: "2026-11-28",
+        actor: USER,
+      }).ok,
+  )
+  expect(sent).toEqual([true, true, false, false, false])
 })
 
 test("留守受けレシーバーは、ビルトインプラグインだけが持てる（追加プラグインが書けば E328）", () => {

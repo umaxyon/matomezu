@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
@@ -112,6 +113,20 @@ func (h *Hub) pairedFromHeld(hostID string, sc sendChain) (*pairedFrom, *Perform
 	return &pairedFrom{hostID: hostID, label: label, sender: *sc.from, asUser: r.Requests == requestsAsUser, limit: rallyLimitOf(r)}, nil
 }
 
+// hostIDByLabelHeld は、matomezu ペイロードの送り先に書いたホストエイリアス label の、ペアリングしたホストの id。引けなければ（ほかのホストとのやり取りを止めている・
+// そのエイリアスのホストが無い）、届かなかった結果の先を書いていても、バルクを断る答えを返す（書き方の誤りなので。h.mu を持って呼ぶ）
+func (h *Hub) hostIDByLabelHeld(label string) (string, *Performed) {
+	e := h.entrance.Load()
+	if e == nil {
+		return "", &Performed{OK: false, Reason: reasonRefused, Detail: settingOff + ", so the payload to host " + label + " cannot be sent; nothing was changed"}
+	}
+	target, labels := e.peers.byLabel(label)
+	if target == nil {
+		return "", &Performed{OK: false, Reason: reasonRefused, Detail: unknownHostDetail(label, labels) + "; nothing was changed"}
+	}
+	return target.HostID, nil
+}
+
 // toHostHeld は、ほかのホスト m.To.HostID のワークルームへ運ぶ 1 通（封筒の id は id）を作る。送り手は sender（AI なら参加者 from で、ワークルームの名前 fromRoom）、
 // 運べなかったときに行う届かなかった結果の先は failed（無ければ nil）。今運べないと分かれば、その理由を返す（h.mu を持って呼ぶ）
 func (h *Hub) toHostHeld(m engine.Payload, id string, sender engine.PayloadSender, from, fromRoom string, byPairedHost bool, failed *pendingReceive, now time.Time) (delivery, *Performed) {
@@ -128,6 +143,9 @@ func (h *Hub) toHostHeld(m engine.Payload, id string, sender engine.PayloadSende
 	}
 	if m.To.Receiver == "" && !fitsName(m.To.Workroom) {
 		return delivery{}, &Performed{OK: false, Reason: reasonNoRecipient, Detail: fmt.Sprintf("no workroom has a name longer than %d characters, so the payload to host %s cannot be sent", workroomNameMax, label)}
+	}
+	if m.To.Receiver == "" && !fitsMessageText(m.Text) {
+		return delivery{}, &Performed{OK: false, Reason: reasonRefused, Detail: fmt.Sprintf("the text of the payload to the workroom %s on host %s has %d characters, more than the %d another host takes", m.To.Workroom, label, utf8.RuneCountInString(m.Text), messageTextMax)}
 	}
 	env := Envelope{
 		ID:          id,

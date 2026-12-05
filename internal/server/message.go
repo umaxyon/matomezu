@@ -209,6 +209,13 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 				continue
 			}
 		}
+		if m.To.Host != "" {
+			id, refused := h.hostIDByLabelHeld(m.To.Host)
+			if refused != nil {
+				return nil, nil, refused
+			}
+			m.To.HostID = id
+		}
 		if m.To.HostID != "" {
 			if r.envelope == "" {
 				r.envelope = newEnvelopeID()
