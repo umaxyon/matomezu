@@ -98,6 +98,24 @@ func recordedTickets(list []AIEditTicket, act, at, workroom string, unseen []str
 	return list
 }
 
+// ticketsOutside は、AI 編集チケットの並び list から、ワークルーム rooms の AI が行った物を外す。変えなければ false
+func ticketsOutside(list []AIEditTicket, rooms map[string]bool) ([]AIEditTicket, bool) {
+	out := slices.DeleteFunc(slices.Clone(list), func(t AIEditTicket) bool { return rooms[t.Workroom] })
+	return out, len(out) != len(list)
+}
+
+// workroomsGone は、レコードの変わり records が消すワークルーム（役 workrooms の種類のレコード）の id（h.mu を持って呼ぶ）
+func (h *Hub) workroomsGone(records []engine.RecordChange) map[string]bool {
+	subject := h.roles["workrooms"]
+	gone := map[string]bool{}
+	for _, c := range records {
+		if subject != "" && c.Subject == subject && string(c.Record) == removedRecord {
+			gone[c.ID] = true
+		}
+	}
+	return gone
+}
+
 // prunedTickets は、消すブック books（その中のページとフォルダの id と、消すブックの外のページ・バインダの id は gone）の分を AI 編集チケットの並び list から外す:
 // Key で見分ける物はそのブックの物を消し、Act の物は、まだ見られていない物の id と、見られる前に消えた分から、消す物の分を外す（何も残らない物は消す）。変えなければ false
 func prunedTickets(list []AIEditTicket, books, gone map[string]bool) ([]AIEditTicket, bool) {

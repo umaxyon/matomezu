@@ -158,6 +158,30 @@ func TestTicketsAreToldToTheWorkroomThatOpenedThem(t *testing.T) {
 	}
 }
 
+// ワークルームを消すと、そのワークルームの AI が行った AI 編集チケットも同じ書き込みで消える
+func TestTicketsGoWithTheirWorkroom(t *testing.T) {
+	t.Parallel()
+	hub, s := hubAt(t, filepath.Join(t.TempDir(), "data.db"))
+	_, made := postPerform(t, s.URL, `{"action":"@matomezu/base:workroom-add","args":{"name":"r","bird":"inko"},"lang":"ja"}`)
+	var room struct{ Result struct{ Workroom string } }
+	if json.Unmarshal([]byte(made), &room) != nil || room.Result.Workroom == "" {
+		t.Fatalf("workroom-add = %s", made)
+	}
+	hub.mu.Lock()
+	hub.aiEditTickets = []AIEditTicket{{Key: "m1", Book: "b1", At: "t", Failed: true, Workroom: room.Result.Workroom}, {Key: "m2", Book: "b1", At: "t", Failed: true, Workroom: "other"}, {Key: "m3", Book: "b1", At: "t", Failed: true}}
+	hub.mu.Unlock()
+	if _, got := postPerform(t, s.URL, `{"action":"@matomezu/base:workroom-remove","args":{},"on":{"record":"`+room.Result.Workroom+`"},"lang":"ja"}`); !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("workroom-remove = %s", got)
+	}
+	keys := []string{}
+	for _, c := range tickets(hub) {
+		keys = append(keys, c.Key)
+	}
+	if !slices.Equal(keys, []string{"m2", "m3"}) {
+		t.Fatalf("tickets after the workroom was removed = %v", keys)
+	}
+}
+
 // 1 回のアクションが 2 冊を変えた AI 編集チケットは、1 冊が見えても残り、もう 1 冊が見られる前に消えたら AI に渡る。
 // 1 枚のページを変えたアクションは、そのページだけを持つ
 func TestATicketStaysUntilAllItChangedIsSettled(t *testing.T) {

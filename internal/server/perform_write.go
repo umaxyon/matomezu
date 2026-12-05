@@ -150,6 +150,12 @@ func (h *Hub) planWrites(out engine.Output, by, act, at, workroom string) (*writ
 			tickets, ticketsChanged = list, true
 		}
 	}
+	// 消したワークルーム（役 workrooms の種類のレコード）の AI が行った物は、渡す先が無いので消す
+	if rooms := h.workroomsGone(out.Records); len(rooms) > 0 {
+		if list, changed := ticketsOutside(tickets, rooms); changed {
+			tickets, ticketsChanged = list, true
+		}
+	}
 	if ticketsChanged {
 		body, err := ticketsBody(tickets)
 		if err != nil {
