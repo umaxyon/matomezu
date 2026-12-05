@@ -472,13 +472,13 @@ test("作業が替わった知らせは、前のチケットの今を言う: 消
   const t3 = add({ name: "三", lane: doing, assignees: [a] })
   const removed = user("ticket-remove", {}, { record: t3 })
   expect(toAdmin(removed)).toContain(`(it was ${t3}). ${t3} was removed.`)
-  // 消した作業は引継ぎ対象チケットにならないので、AI には止まって引継ぎページを書けと言わない
+  // 消した作業は引継ぎ対象チケットにならないので、AI には止まって会話を空にしろと言わない
   expect(toA(removed)).toContain(`${t3} was removed.`)
   expect(toA(removed)).not.toContain("@matomezu/base:refresh-request")
   expect(world().records[WORKROOM.id]?.[a]).not.toHaveProperty("handoffTarget")
 })
 
-test("引継ぎページの頼み: 引継ぎ対象チケットがあれば refresh-request を頼む文。無い・そのチケットを消したなら空", () => {
+test("ターンの終わりの頼み: 引継ぎ対象チケットがあれば refresh-request を頼む文。無い・そのチケットを消したなら空", () => {
   const { act, user, room, doing, add, world } = board()
   const a = room("ひよこ")
   const due = () => handoffDueIn(CORE_CATALOG, sourceOf(world().records as Records), a)

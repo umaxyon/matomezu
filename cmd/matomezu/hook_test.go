@@ -401,12 +401,12 @@ func TestBlockForHandoffKeepsTheTurnGoingOnce(t *testing.T) {
 	var asked map[string]any
 	api := func(body []byte) ([]byte, error) {
 		_ = json.Unmarshal(body, &asked)
-		return []byte(`{"text":"write the handoff page"}`), nil
+		return []byte(`{"text":"perform refresh-request"}`), nil
 	}
 	var out bytes.Buffer
 	blockForHandoff(&out, hookInput{SessionID: "S1"}, api)
 	var got struct{ Decision, Reason string }
-	if asked["sessionId"] != "S1" || json.Unmarshal(out.Bytes(), &got) != nil || got.Decision != "block" || got.Reason != "write the handoff page" {
+	if asked["sessionId"] != "S1" || json.Unmarshal(out.Bytes(), &got) != nil || got.Decision != "block" || got.Reason != "perform refresh-request" {
 		t.Fatalf("asked %v, printed %q", asked, out.String())
 	}
 	for _, in := range []hookInput{{SessionID: "S1", StopHookActive: true}, {SessionID: "S1", AgentID: "sub"}, {}} {
