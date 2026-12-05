@@ -11,7 +11,14 @@ const JOINED = "ワークルームに入れます"
 const REQUEST = "AI エージェントから参加要求が届きました"
 
 // sessionId を渡すと、MCP がセッション id を運ぶ AI（フックの無い AI）の join になる。渡さなければ、UserPromptSubmit のフックが参加を伝えるまで準備中
-async function join(page: Page, link: string, sessionName = "", workroom = "", sessionId = "") {
+async function join(
+  page: Page,
+  link: string,
+  sessionName = "",
+  workroom = "",
+  sessionId = "",
+  extra: Record<string, string> = {},
+) {
   const res = await page.request.post("/api/ai/join", {
     headers: aiAuth(),
     data: {
@@ -22,6 +29,7 @@ async function join(page: Page, link: string, sessionName = "", workroom = "", s
       link,
       sessionId,
       ...(workroom ? { workroom } : {}),
+      ...extra,
     },
   })
   return (await res.json()) as { ok: boolean; participant: string; reason?: string }
@@ -72,6 +80,23 @@ async function openRequest(page: Page) {
   await expect(dialog).toContainText("opus-5")
   return dialog
 }
+
+test("参加要求のダイアログは題と値を列にそろえ、ワークスペースの値は題の次の行に書く", async ({ page }) => {
+  await openFirstBook(page)
+  await join(page, "e2e-link-cols", "sub4_work", "", "", {
+    adeWorkspace: "M-0434 matomezu が組む文の中の id も頭 8 文字に寄せる sub3_work",
+  })
+  const dialog = await openRequest(page)
+  const ddOf = (label: string) => dialog.locator("dt", { hasText: label }).locator("xpath=following-sibling::dd")
+  const left = async (label: string) => (await ddOf(label).boundingBox())?.x
+  const ai = await left("AI")
+  expect(ai).toBeDefined()
+  for (const label of ["モデル", "環境", "セッション"]) expect(await left(label)).toBe(ai)
+  const title = await dialog.locator("dt", { hasText: "ワークスペース" }).boundingBox()
+  const value = await ddOf("ワークスペース").boundingBox()
+  expect(value?.y).toBeGreaterThanOrEqual((title?.y ?? 0) + (title?.height ?? 0))
+  expect(value?.x).toBe(title?.x)
+})
 
 test("参加要求のしおりで受け入れるを押すと、名前・鳥・配色を決めるダイアログが開き、決めるとセンターの参加者リストに鳥と名前が出る", async ({
   page,

@@ -277,6 +277,7 @@ export {
   useShowBook,
   useShowBookmarks,
   useShowControlCenter,
+  useStalledMinutes,
   useStandAway,
   useSubmitAnswers,
   useSwatches,
