@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // 作業中のまま 12 分動かない AI は停滞し、窓に様子を知らせ、その AI に 1 度だけ知らせる。道具を使って動いたら停滞が解け、また止まればまた知らせる
@@ -47,7 +49,7 @@ func TestStalledAIIsToldOnceUntilItUsesATool(t *testing.T) {
 		t.Fatalf("told twice: %s", got)
 	}
 	// 道具を使い終えた知らせで動いたとし、停滞が解ける。また 12 分止まれば、また知らせる
-	if err := hub.HeardContextUse("SA", aiProgram{}, &contextUse{Used: 1, AIScale: 2}, eventToolUsed, t0.Add(15*time.Minute)); err != nil {
+	if err := hub.HeardHookEvent("SA", aiProgram{}, aiwire.EventToolUsed, t0.Add(15*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	if stalled() {
@@ -62,7 +64,7 @@ func TestStalledAIIsToldOnceUntilItUsesATool(t *testing.T) {
 		t.Fatalf("not told again after it moved: %s", got)
 	}
 	// 道具を使った知らせでないコンテキストの量の知らせ（ターンの終わりなど）では、動いたとしない
-	if err := hub.HeardContextUse("SA", aiProgram{}, &contextUse{Used: 2, AIScale: 2}, eventTurnEnded, t0.Add(29*time.Minute)); err != nil {
+	if err := hub.HeardHookEvent("SA", aiProgram{}, aiwire.EventTurnEnded, t0.Add(29*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	if !stalled() {
@@ -130,7 +132,7 @@ func TestStallIsNotToldAgainAfterOnlyATurnAndWaitsForTheUser(t *testing.T) {
 }
 
 // 利用者に道具の許可を求めている間は停滞しない。許可を求めたあと、道具を使わずにターンが終わったら（断られたなど）、また停滞になる。
-// サブエージェントの中のフックの、量を添えない知らせ（道具を使い終えた・許可を求めた）でも動いたとし、コンテキストの量は変えない
+// 許可を求めている印は、道具を使い終えた・ターンが始まったときにも下りる。量を添えない知らせ（POST /api/ai/context-use の event だけ）は、コンテキストの量を変えない
 func TestAskingPermissionKeepsTheAIFromStalling(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -150,21 +152,28 @@ func TestAskingPermissionKeepsTheAIFromStalling(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	heard := func(use *contextUse, event string, at time.Time) {
+	heard := func(event string, at time.Time) {
 		t.Helper()
-		if err := hub.HeardContextUse("SA", aiProgram{}, use, event, at); err != nil {
+		if err := hub.HeardHookEvent("SA", aiProgram{}, event, at); err != nil {
 			t.Fatal(err)
 		}
 	}
+	post := func(body string) {
+		t.Helper()
+		call(t, "POST", s.URL+"/api/ai/context-use", body, nil)
+	}
 	use := contextUse{Used: 5, AIScale: 10}
 	t0 := time.Now()
-	heard(&use, eventToolUsed, t0)
+	if err := hub.HeardContextUse("SA", aiProgram{}, use, t0); err != nil {
+		t.Fatal(err)
+	}
+	heard(aiwire.EventToolUsed, t0)
 	check(t0.Add(13 * time.Minute))
 	if !stalled() {
 		t.Fatal("not stalled after 13 minutes")
 	}
-	// サブエージェントの中で許可を求めた: 停滞が解け、許可を求めている間は停滞しない
-	heard(nil, eventPermissionAsked, t0.Add(14*time.Minute))
+	// 許可を求めた: 停滞が解け、許可を求めている間は停滞しない
+	heard(aiwire.EventPermissionAsked, t0.Add(14*time.Minute))
 	if stalled() {
 		t.Fatal("still stalled after it asked for permission")
 	}
@@ -173,21 +182,29 @@ func TestAskingPermissionKeepsTheAIFromStalling(t *testing.T) {
 		t.Fatal("stalled while asking the user for permission")
 	}
 	// 断られ、道具を使わずにターンが終わった: また停滞になる
-	heard(&use, eventTurnEnded, t0.Add(41*time.Minute))
+	heard(aiwire.EventTurnEnded, t0.Add(41*time.Minute))
 	check(t0.Add(42 * time.Minute))
 	if !stalled() {
 		t.Fatal("not stalled after the turn ended without a tool")
 	}
-	// サブエージェントの中で道具を使い終えた: 動いたとし、コンテキストの量は変えない
-	heard(nil, eventToolUsed, t0.Add(43*time.Minute))
+	// 量を添えずに道具を使い終えたと知らせる口（サブエージェントの中のフック）: 動いたとし、コンテキストの量は変えない
+	post(`{"sessionId":"SA","event":"tool-used"}`)
 	if stalled() || hub.ParticipantLive()[a].ContextUse != use {
-		t.Fatalf("after a subagent's tool: stalled %v, context %v", stalled(), hub.ParticipantLive()[a].ContextUse)
+		t.Fatalf("after a tool without the context use: stalled %v, context %v", stalled(), hub.ParticipantLive()[a].ContextUse)
 	}
 	// 許可を求めたあと、許されて道具を使い終えたら、許可を求めている印は下りる
-	heard(nil, eventPermissionAsked, t0.Add(44*time.Minute))
-	heard(nil, eventToolUsed, t0.Add(45*time.Minute))
-	check(t0.Add(58 * time.Minute))
+	t1 := time.Now()
+	heard(aiwire.EventPermissionAsked, t1)
+	heard(aiwire.EventToolUsed, t1)
+	check(t1.Add(13 * time.Minute))
 	if !stalled() {
 		t.Fatal("not stalled 13 minutes after the permitted tool")
+	}
+	// 許可を求めたあと、ターンが始まったら（中断して利用者が話しかけたなど）、許可を求めている印は下りる
+	heard(aiwire.EventPermissionAsked, t1.Add(14*time.Minute))
+	call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"SA"}`, nil)
+	check(t1.Add(40 * time.Minute))
+	if !stalled() {
+		t.Fatal("not stalled after a turn started while it asked for permission")
 	}
 }

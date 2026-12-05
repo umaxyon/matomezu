@@ -336,9 +336,6 @@ func sendModel(hook hookInput, api hookAPI) {
 	_, _ = api(body)
 }
 
-// contextUnknown は、POST /api/ai/context-use の contextUse の、量か物差しが読めないときの値
-const contextUnknown = "unknown"
-
 // contextUse は、POST /api/ai/context-use の contextUse の、読めたときの値（server の contextUse と同じ形）
 type contextUse struct {
 	Used    int64 `json:"used"`
@@ -361,12 +358,12 @@ func sendContextUse(hook hookInput, read contextReader, api hookAPI) {
 	if event != "" {
 		body["event"] = event
 	}
-	if hook.AgentID != "" && event != eventToolUsed && event != eventPermissionAsked {
+	if hook.AgentID != "" && event != aiwire.EventToolUsed && event != aiwire.EventPermissionAsked {
 		return
 	}
 	// 許可を求めたフックは、利用者に聞くのを遅らせないよう量を読まない
-	if hook.AgentID == "" && event != eventPermissionAsked {
-		var value any = contextUnknown
+	if hook.AgentID == "" && event != aiwire.EventPermissionAsked {
+		var value any = aiwire.ContextUnknown
 		if use, ok := read(hook); ok {
 			value = use
 		}
@@ -376,22 +373,16 @@ func sendContextUse(hook hookInput, read contextReader, api hookAPI) {
 	_, _ = api(b)
 }
 
-// POST /api/ai/context-use の event: 道具を使い終えた・ターンが終わった・利用者に道具の許可を求めたフックの知らせ
-const (
-	eventToolUsed        = "tool-used"
-	eventTurnEnded       = "turn-ended"
-	eventPermissionAsked = "permission-asked"
-)
-
-// hookEvent は、フックのイベント名 name の、POST /api/ai/context-use の event（どれでもなければ空。名前は Claude Code と Codex で同じ）
+// hookEvent は、フックのイベント名 name の、POST /api/ai/context-use の event（どれでもなければ空）。
+// 名前は Claude Code と Codex で同じ（Codex は 0.174 の本体のフックの名前の表で PermissionRequest を確かめた）
 func hookEvent(name string) string {
 	switch name {
 	case "PostToolUse":
-		return eventToolUsed
+		return aiwire.EventToolUsed
 	case "Stop":
-		return eventTurnEnded
+		return aiwire.EventTurnEnded
 	case "PermissionRequest":
-		return eventPermissionAsked
+		return aiwire.EventPermissionAsked
 	}
 	return ""
 }

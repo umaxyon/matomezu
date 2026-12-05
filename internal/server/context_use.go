@@ -14,6 +14,7 @@ package server
 
 import (
 	"encoding/json"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"net/http"
 	"time"
 )
@@ -26,9 +27,6 @@ type contextUse struct {
 
 // noContextUse は、量か物差しが分からない（知らされていない・読めないと知らされた）ときの値
 var noContextUse = contextUse{}
-
-// contextUnknown は、フックが量か物差しを読めなかったときに contextUse に書く値
-const contextUnknown = "unknown"
 
 // heardContext は、誰にも結ばれていないセッションについて、フックが知らせたコンテキストの量と、知らせた時点
 type heardContext struct {
@@ -79,11 +77,45 @@ func (h *Hub) calledByToolLocked(records []participantRecord, id string, now tim
 	return announced
 }
 
-// HeardContextUse は、セッション sessionID の今のコンテキストの量が use（分からなければ noContextUse。nil なら量は知らされていない）だと、時点 now にフックが知らせたことを受ける。
-// そのセッションが結ばれた参加者の記録を書き換え（値が変わったときだけ窓に知らせて置き場所に書く）、フックの知らせ event に応じて停滞の様子を変え（heardEventLocked）、
-// 誰にも結ばれていなければ量を覚えておく。
+// HeardContextUse は、セッション sessionID の今のコンテキストの量が use（分からなければ noContextUse）だと、時点 now にフックが知らせたことを受ける。
+// そのセッションが結ばれた参加者の記録を書き換え（値が変わったときだけ窓に知らせて置き場所に書く）、誰にも結ばれていなければ覚えておく。
 // sessionID が空なら何もしない
-func (h *Hub) HeardContextUse(sessionID string, p aiProgram, use *contextUse, event string, now time.Time) error {
+func (h *Hub) HeardContextUse(sessionID string, p aiProgram, use contextUse, now time.Time) error {
+	return h.heardHook(sessionID, p, func(records []participantRecord, ids []string) bool {
+		changed := false
+		for _, id := range ids {
+			n := h.participantNotes[id]
+			if n.ContextUse != use {
+				n.ContextUse = use
+				h.participantNotes[id] = n
+				h.announceLive(id)
+				changed = true
+			}
+		}
+		if len(ids) == 0 {
+			h.rememberContext(sessionID, use, now)
+		}
+		return changed
+	})
+}
+
+// HeardHookEvent は、セッション sessionID のフックが時点 now に知らせた event（aiwire.EventToolUsed など）を受け、結ばれた参加者の停滞の様子を変える（heardEventLocked）。
+// sessionID が空・誰にも結ばれていなければ何もしない
+func (h *Hub) HeardHookEvent(sessionID string, p aiProgram, event string, now time.Time) error {
+	return h.heardHook(sessionID, p, func(records []participantRecord, ids []string) bool {
+		changed := false
+		for _, id := range ids {
+			if h.heardEventLocked(records, id, event, now) {
+				changed = true
+			}
+		}
+		return changed
+	})
+}
+
+// heardHook は、セッション sessionID のフックの知らせを受ける共通の所: 同じ AI のプログラムの参加者にセッションを結び直し、
+// h.mu を持って、そのセッションが結ばれた参加者 ids に apply を当てる。結び直したか apply が true なら参加者の記録を置き場所に書く（sessionID が空なら何もしない）
+func (h *Hub) heardHook(sessionID string, p aiProgram, apply func(records []participantRecord, ids []string) bool) error {
 	if sessionID == "" {
 		return nil
 	}
@@ -95,25 +127,14 @@ func (h *Hub) HeardContextUse(sessionID string, p aiProgram, use *contextUse, ev
 	defer h.mu.Unlock()
 	changed := h.rebindByHost(records, sessionID, p)
 	changed = h.followHosts(records, sessionID, p) || changed
-	bound := false
+	var ids []string
 	for id, n := range h.participantNotes {
-		if n.SessionID != sessionID {
-			continue
-		}
-		bound = true
-		if h.heardEventLocked(records, id, event, now) {
-			changed = true
-		}
-		n = h.participantNotes[id]
-		if use != nil && n.ContextUse != *use {
-			n.ContextUse = *use
-			h.participantNotes[id] = n
-			h.announceLive(id)
-			changed = true
+		if n.SessionID == sessionID {
+			ids = append(ids, id)
 		}
 	}
-	if !bound && use != nil {
-		h.rememberContext(sessionID, *use, now)
+	if apply(records, ids) {
+		changed = true
 	}
 	if !changed {
 		return nil
@@ -136,7 +157,7 @@ func (h *Hub) rememberContext(sessionID string, use contextUse, now time.Time) {
 func readContextUse(raw json.RawMessage) (contextUse, bool) {
 	var word string
 	if json.Unmarshal(raw, &word) == nil {
-		return noContextUse, word == contextUnknown
+		return noContextUse, word == aiwire.ContextUnknown
 	}
 	var use contextUse
 	if json.Unmarshal(raw, &use) != nil {
@@ -148,22 +169,15 @@ func readContextUse(raw json.RawMessage) (contextUse, bool) {
 	return use, true
 }
 
-// POST /api/ai/context-use の event: 道具を使い終えた・ターンが終わった・利用者に道具の許可を求めたフックの知らせ
-const (
-	eventToolUsed        = "tool-used"
-	eventTurnEnded       = "turn-ended"
-	eventPermissionAsked = "permission-asked"
-)
-
 // heardEventLocked は、参加者 id のセッションのフックが知らせた event に応じて、停滞の様子を変える（呼ばれたとして数え、最後に呼ばれた時刻を窓に知らせ直したら true。h.mu を持って呼ぶ）
 func (h *Hub) heardEventLocked(records []participantRecord, id, event string, now time.Time) bool {
 	switch event {
-	case eventToolUsed:
+	case aiwire.EventToolUsed:
 		h.permissionAnsweredLocked(id)
 		return h.calledByToolLocked(records, id, now)
-	case eventTurnEnded:
+	case aiwire.EventTurnEnded:
 		h.permissionAnsweredLocked(id)
-	case eventPermissionAsked:
+	case aiwire.EventPermissionAsked:
 		h.permissionAskedLocked(id)
 	}
 	return false
@@ -176,7 +190,7 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 		Host       string          `json:"host"`
 		HostSpace  string          `json:"hostSpace"` // host が通じるプロセス id の範囲の印
 		ContextUse json.RawMessage `json:"contextUse"`
-		Event      string          `json:"event"` // 道具を使い終えた・ターンが終わった・利用者に道具の許可を求めたフックの知らせ（eventToolUsed など）
+		Event      string          `json:"event"` // 道具を使い終えた・ターンが終わった・利用者に道具の許可を求めたフックの知らせ（aiwire.EventToolUsed など）
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -184,21 +198,27 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 	p := aiProgram{req.Host, req.HostSpace}
 	o.Hub.NoteLaterSession(req.SessionID, p)
 	switch req.Event {
-	case "", eventToolUsed, eventTurnEnded, eventPermissionAsked:
+	case "", aiwire.EventToolUsed, aiwire.EventTurnEnded, aiwire.EventPermissionAsked:
 	default:
 		http.Error(w, "event is not one of \"tool-used\", \"turn-ended\" and \"permission-asked\"", http.StatusBadRequest)
 		return
 	}
-	var use *contextUse
+	var use contextUse
 	if len(req.ContextUse) > 0 {
-		u, ok := readContextUse(req.ContextUse)
-		if !ok {
+		var ok bool
+		if use, ok = readContextUse(req.ContextUse); !ok {
 			http.Error(w, "contextUse is neither {used, aiScale} nor \"unknown\"", http.StatusBadRequest)
 			return
 		}
-		use = &u
 	}
-	if err := o.Hub.HeardContextUse(req.SessionID, p, use, req.Event, time.Now()); err != nil {
+	now := time.Now()
+	if len(req.ContextUse) > 0 {
+		if err := o.Hub.HeardContextUse(req.SessionID, p, use, now); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+	}
+	if err := o.Hub.HeardHookEvent(req.SessionID, p, req.Event, now); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
