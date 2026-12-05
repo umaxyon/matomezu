@@ -21,6 +21,7 @@ import {
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { ActionOn } from "../../../core/def/action"
 import { NO_STATE } from "../../../core/def/plugin-state"
+import { idRef } from "../../../core/id-ref"
 import type { ItemPage } from "../../../core/placed"
 import { type AnnotatedRecord, type RecordOn, recordAnnotationAllowed } from "../../../core/record-annotation"
 import { GONE } from "../../../core/text-span"
@@ -117,7 +118,7 @@ export const NOTE_ADD = kit.defineAction({
   target: "annotations",
   userOnly: true,
   args: z.strictObject({
-    workroom: z.string().min(1),
+    workroom: idRef(z.string().min(1)),
     anchors: AnchorsArg,
     text: TEXT,
     bubble: z.boolean().optional(),

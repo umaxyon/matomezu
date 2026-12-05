@@ -356,6 +356,14 @@ func (e *Engine) ActionNeeds(action string, args json.RawMessage) (needs ActionN
 	return needs, err
 }
 
+// ActionIDPaths は、アクション action の引数 args の中の、id の入る所の道（キーか、並びの中の番号。idRef の印の所と、許可スコープが名乗る引数）。
+// 常駐が、AI の送った id の先頭 8 文字を完全な id に直す所と、断る所を分けるのに引く（web/src/engine/id-refs.ts）
+func (e *Engine) ActionIDPaths(action string, args json.RawMessage) (paths [][]any, err error) {
+	defer e.lock(&err)()
+	err = json.Unmarshal([]byte(e.idPaths(action, string(args))), &paths)
+	return paths, err
+}
+
 // Awaited は、送り先の AI の応えを新しく待つようになったアノテーション 1 つ: 送り先のワークルームの id、付いているページ、アノテーション
 type Awaited struct {
 	Workroom   string          `json:"workroom"`

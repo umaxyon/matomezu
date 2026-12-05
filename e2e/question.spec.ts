@@ -1,6 +1,6 @@
 // クエスチョンの問いの画面: 問いの文はマークダウンで描き、題と文はなぞって選べる。説明のページは、問いの文の下の札から開く
 import { expect, test } from "./fixtures"
-import { aiPerform } from "./helpers/ai"
+import { aiPerform, fullIds } from "./helpers/ai"
 import { dragSelect } from "./helpers/text-drag"
 import { openFirstBook, stagesUrl } from "./helpers/url"
 
@@ -22,7 +22,7 @@ test("問いの文の **太字** は太字で出て、題と文はなぞって�
     },
   })
   expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
-  const { book, pages } = asked.result as { book: string; pages: string[] }
+  const { book, pages } = (await fullIds(page, asked.result)) as { book: string; pages: string[] }
   await page.goto(stagesUrl([{ book, page: pages[0] }]))
   const bold = page.locator("strong", { hasText: "どちら" })
   await expect(bold).toBeVisible()

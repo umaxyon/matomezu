@@ -1,7 +1,7 @@
 // チケットを上下に分けて開く（M-0120）: 窓が高ければ、カードを押すとコントロールセンターの下にチケットが入り、2 枚目は上に入る。
 // 広げると押した 1 枚だけを全画面にし、もう 1 枚は閉じる。窓が低くなれば、カレントの 1 枚を残して全画面に戻す
 import { expect, type Page, test } from "./fixtures"
-import { aiPerform } from "./helpers/ai"
+import { aiPerform, fullIds } from "./helpers/ai"
 import { leftSidePanel } from "./helpers/side-panel"
 import { storedRecords } from "./helpers/stored"
 import { showProjectBoard } from "./helpers/taskboard"
@@ -31,7 +31,7 @@ async function twoTickets(page: Page, tag = "") {
     },
   })
   await showProjectBoard(page.locator(`[data-board="${first.id}"]`))
-  return { a: a.result?.ticket ?? "", b: b.result?.ticket ?? "" }
+  return fullIds(page, { a: a.result?.ticket ?? "", b: b.result?.ticket ?? "" })
 }
 
 const tickets = (page: Page) => page.getByRole("region", { name: "チケット" })

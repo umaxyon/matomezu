@@ -187,8 +187,18 @@ func (o Options) ai(h http.HandlerFunc) http.Handler {
 		if notice != "" {
 			w.Header().Set(aiwire.NoticeHeader, url.QueryEscape(notice))
 		}
+		if refusal := o.Hub.fullRequest(r); refusal != "" {
+			http.Error(w, "ambiguous-id: "+refusal, http.StatusBadRequest)
+			return
+		}
 		if id != "" {
 			w = &titledWriter{ResponseWriter: w, title: func() string { return o.Hub.ParticipantWorkTitle(id) }}
+		}
+		if shortenedPatterns[r.Pattern] {
+			short := &shortWriter{ResponseWriter: w, hub: o.Hub}
+			h(short, r)
+			short.finish()
+			return
 		}
 		h(w, r)
 	})

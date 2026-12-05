@@ -1,5 +1,6 @@
 // 変更提案郵便の中身の形と、それを読む小さな口（proposal.ts と、郵便の対象の定義 subject.ts の両方が読む。subject.ts を読まない）
 import { z } from "zod"
+import { idRef } from "../../../core/id-ref"
 import { kit } from "../kit"
 import type { Mail } from "./mail"
 
@@ -10,7 +11,7 @@ export const PROPOSAL_KIND = "proposal"
 const ChangeSchema = z.strictObject({
   action: z.string().min(1),
   args: z.unknown(),
-  on: z.strictObject({ page: z.string().min(1) }).optional(),
+  on: z.strictObject({ page: idRef(z.string().min(1)) }).optional(),
 })
 export const ChangesSchema = z.array(ChangeSchema).min(1).max(50)
 export type Change = z.output<typeof ChangeSchema>

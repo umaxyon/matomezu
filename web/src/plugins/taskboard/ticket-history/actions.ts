@@ -1,5 +1,6 @@
 // チケット履歴のアクション
 import { type z, z as zod } from "zod"
+import { idRef } from "../../../plugin-api"
 import { byOf, readsBy } from "../by"
 import { kit } from "../kit"
 import { TICKET } from "../ticket"
@@ -17,7 +18,7 @@ export const TICKET_BODY_UPDATED = kit.defineAction({
   userOnly: true,
   target: HISTORY.id,
   reads: (args, actor) => [{ subject: TICKET.id, id: args.ticket }, ...readsBy(actor)],
-  args: zod.strictObject({ ticket: zod.string().min(1) }),
+  args: zod.strictObject({ ticket: idRef(zod.string().min(1)) }),
   run: (now, args, ctx) => {
     if (now !== "none") return null
     if (!ticketOf(ctx, args.ticket)) return { declined: "the ticket is not there" }

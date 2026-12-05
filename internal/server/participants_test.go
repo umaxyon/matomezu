@@ -16,6 +16,7 @@ func TestParticipantsAreKeptAndTold(t *testing.T) {
 	next(t, screen)
 	request := `{"action":"@matomezu/base:participant-request","args":{"ai":"claude","model":"opus","env":"wsl","link":"L1"}}`
 	_, got := send(t, "POST", s.URL+"/api/ai/perform", request, ai)
+	got = fullIDs(hubOf(s), got)
 	const head = `{"ok":true,"result":{"participant":"`
 	if !strings.HasPrefix(got, head) {
 		t.Fatalf("participant-request = %s", got)

@@ -5,6 +5,7 @@ import { z } from "zod"
 import { NO_WORKROOM, workroomOfActor } from "../../../core/actor"
 import type { ActionContext, RunContext } from "../../../core/def/action"
 import type { Library, WorkKey } from "../../../core/folders"
+import { idRef } from "../../../core/id-ref"
 import { kit } from "../kit"
 import { type BackyardBookEdit, withBackyardBook } from "../library/backyard-book"
 import { TICKETS_HISTORY } from "../library/backyards"
@@ -34,7 +35,7 @@ export const WORKER_BOOK_OWNER = z
   )
 type WorkerBookOwner = z.output<typeof WORKER_BOOK_OWNER>
 
-const ARGS = PAGE_ARGS.extend({ workroom: z.string().min(1).optional(), owner: WORKER_BOOK_OWNER })
+const ARGS = PAGE_ARGS.extend({ workroom: idRef(z.string().min(1)).optional(), owner: WORKER_BOOK_OWNER })
 
 // 今の作業について利用者に書く（相談）ならワーカーブックへ、と AI に伝える文（問うときの事は question-ask の aiJoinedHint が言う）
 export const WRITE_IN_WORKER_BOOK =

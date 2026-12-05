@@ -23,6 +23,34 @@ func (o Options) aiPerform(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &p) {
 		return
 	}
+	ons := []*string{}
+	for _, on := range append([]*engine.On{p.On}, onsOf(p.Actions)...) {
+		if on != nil {
+			ons = append(ons, &on.Book, &on.Page, &on.Record)
+		}
+	}
+	if refusal := o.Hub.fullStrings(ons...); refusal != "" {
+		writeJSON(w, Performed{OK: false, Reason: "ambiguous-id", Detail: refusal})
+		return
+	}
+	var heads idHeads
+	if len(p.Actions) == 0 {
+		var reason, detail string
+		if p.Args, reason, detail = o.Hub.fullArgs(&heads, p.Action, p.Args); reason != "" {
+			writeJSON(w, Performed{OK: false, Reason: reason, Detail: detail})
+			return
+		}
+	}
+	for i := range p.Actions {
+		var reason, detail string
+		if p.Actions[i].Args, reason, detail = o.Hub.fullArgs(&heads, p.Actions[i].Action, p.Actions[i].Args); reason != "" {
+			writeJSON(w, struct {
+				Performed
+				At int `json:"at"`
+			}{Performed{OK: false, Reason: reason, Detail: detail}, i})
+			return
+		}
+	}
 	bulk := performOne(p.Action, p.Args, p.On)
 	if len(p.Actions) > 0 {
 		if p.Action != "" || len(p.Actions) > aiwire.BulkMax {
@@ -54,6 +82,17 @@ func aiBulkActions(given []engine.BulkAction) []engine.BulkAction {
 	out := make([]engine.BulkAction, len(given))
 	for i, a := range given {
 		out[i] = engine.BulkAction{Action: a.Action, Args: a.Args, On: a.On, Fill: a.Fill}
+	}
+	return out
+}
+
+// onsOf は、AI が並べたアクションの宛先（無い物は除く）
+func onsOf(actions []engine.BulkAction) []*engine.On {
+	var out []*engine.On
+	for i := range actions {
+		if actions[i].On != nil {
+			out = append(out, actions[i].On)
+		}
 	}
 	return out
 }

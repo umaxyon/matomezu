@@ -1,4 +1,6 @@
 // 許可スコープ: アクションが変える所（Where）の宣言の形と、宣言と引数から所を出す関数。認可ステップとページのタイプは、行う前にこの所で問う
+import { z } from "zod"
+import { idRef } from "../id-ref"
 
 // 変える所。中身を変える所: page はページの id、ids はそのページの中の id を持つ物（アイテム・形の中身・ページのフィールドの中の物）の id、allPages はどのページも変える。
 // 並びを変える所（ページの中身は変えない）: entries は動かす・複製する・消す・名前を変えるエントリ（ページかバインダ）の id、creates は作るページのタイプの id（まだ分からなければ ANY_PAGE_TYPE）。
@@ -183,4 +185,16 @@ export function settingsScopeOf(scope: AnySettingsScope | undefined, args: unkno
   if (typeof scope === "function") return (scope as (args: unknown) => readonly string[])(args)
   const values = (args as Record<string, unknown>)[scope.settings]
   return typeof values === "object" && values !== null ? Object.keys(values) : undefined
+}
+
+// 許可スコープ（ブック・ページ・書庫のどれの形も）の、id の入る引数の名前を名乗る項目（creates は作る物の名前なので数えない）
+const SCOPE_ID_KEYS = ["page", "pages", "item", "items", "entry", "entries", "book", "books", "into"] as const
+
+// 許可スコープ scope が名乗る、id の入る引数に印（idRef）を付けた形（名乗る引数が無ければ undefined）。値の文字と、並びの中の文字が id の入る所になる
+export function scopeIdArgsShape(scope: unknown): z.ZodType | undefined {
+  if (typeof scope !== "object" || scope === null) return undefined
+  const names = SCOPE_ID_KEYS.map(key => (scope as Record<string, unknown>)[key]).filter(
+    (name): name is string => typeof name === "string",
+  )
+  return names.length > 0 ? z.looseObject(Object.fromEntries(names.map(n => [n, idRef(z.unknown())]))) : undefined
 }

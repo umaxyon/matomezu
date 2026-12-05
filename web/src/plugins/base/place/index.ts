@@ -32,6 +32,7 @@ export {
   roomOf,
   slideOffsetOf,
 } from "./grow"
+export { itemPropsArgsShape, placedItemsShapes, shapePropsArgsShape } from "./id-shapes"
 export type { GrowFrom } from "./items"
 export {
   adaptPage,
