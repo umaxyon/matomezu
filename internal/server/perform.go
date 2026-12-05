@@ -165,7 +165,7 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	act := h.actPrefix + "-" + strconv.FormatInt(h.acts+1, 10)
 	shared := h.sharedWithUnreadable()
 	out = withoutSharedRemovals(out, shared)
-	plan, err := h.planWrites(out, by, act, stamp())
+	plan, err := h.planWrites(out, by, act, stamp(), openerWorkroom(in.Actor))
 	if err != nil {
 		return Performed{}, nil, err
 	}
@@ -372,6 +372,17 @@ func (h *Hub) remember(key string, done Performed) {
 		return
 	}
 	h.performed.keep(key, done, performedKeys)
+}
+
+// openerWorkroom は、行う者 actor が開く AI 編集チケットに持たせるワークルーム（AIEditTicket.Workroom）: AI なら入っているワークルームの id（入っていなければ noWorkroom）、AI でなければ空
+func openerWorkroom(actor *engine.Actor) string {
+	if actor == nil || actor.Kind != "ai" {
+		return ""
+	}
+	if actor.Workroom == "" {
+		return noWorkroom
+	}
+	return actor.Workroom
 }
 
 // actorOfHeld は、行う者を決める。AI のワークルームはアクションと同じロックの中で引く。引いてからアクションを行うまでに参加者が入れ替わらない

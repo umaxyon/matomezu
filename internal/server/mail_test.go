@@ -200,18 +200,18 @@ func TestMailLimitDropsTheOldestInOneAction(t *testing.T) {
 // 種類と key で引くので、別の種類の同じ key の AI 編集チケットは閉じない。種類を持たないチケットは key だけで合う
 func TestAIEditTicketsAreFoundBySubjectAndKey(t *testing.T) {
 	t.Parallel()
-	list, _ := changedTickets(nil, mailKind, engine.AIEditTicketChange{Book: "b1", Key: "k", Outcome: "open"}, "t")
-	if len(list) != 1 || list[0].Subject != mailKind {
+	list, _ := changedTickets(nil, mailKind, engine.AIEditTicketChange{Book: "b1", Key: "k", Outcome: "open"}, "t", "w")
+	if len(list) != 1 || list[0].Subject != mailKind || list[0].Workroom != "w" {
 		t.Fatalf("opened = %+v", list)
 	}
-	if _, changed := changedTickets(list, "ex:other", engine.AIEditTicketChange{Book: "b1", Key: "k", Outcome: "closed"}, "t"); changed {
+	if _, changed := changedTickets(list, "ex:other", engine.AIEditTicketChange{Book: "b1", Key: "k", Outcome: "closed"}, "t", ""); changed {
 		t.Fatal("a ticket of another subject was closed")
 	}
-	if left, changed := changedTickets(list, mailKind, engine.AIEditTicketChange{Book: "b1", Key: "k", Outcome: "closed"}, "t"); !changed || len(left) != 0 {
+	if left, changed := changedTickets(list, mailKind, engine.AIEditTicketChange{Book: "b1", Key: "k", Outcome: "closed"}, "t", ""); !changed || len(left) != 0 {
 		t.Fatalf("closed = %+v, %v", left, changed)
 	}
 	old := []AIEditTicket{{Key: "k", Book: "b1", At: "t"}}
-	if left, changed := changedTickets(old, mailKind, engine.AIEditTicketChange{Book: "b1", Key: "k", Outcome: "closed"}, "t"); !changed || len(left) != 0 {
+	if left, changed := changedTickets(old, mailKind, engine.AIEditTicketChange{Book: "b1", Key: "k", Outcome: "closed"}, "t", ""); !changed || len(left) != 0 {
 		t.Fatalf("closed without a subject = %+v, %v", left, changed)
 	}
 }
