@@ -186,6 +186,24 @@ test("枠の中で右ボタンを長押しすると、道具のアイコンと�
   await expect(page.getByRole("menuitem", { name: "ページの設定" })).toBeVisible()
 })
 
+test("枠の中で動かしたあとに Space を押すと、道具のアイコンは今のポインタの所に出る（枠に入る前の位置でない）", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  await expect(frameOf(page).getByText("午後")).toBeVisible()
+  const box = (await iframeOf(page).boundingBox())!
+  // 枠の外（左の余白）から枠の中へ入り、中で大きく動かす
+  await page.mouse.move(box.x - 100, 300)
+  await frameOf(page).getByText("午後").click()
+  const at = { x: box.x + 600, y: 500 }
+  await page.mouse.move(at.x, at.y, { steps: 5 })
+  await page.keyboard.press("Space")
+  await expect(picker(page)).toBeVisible()
+  const select = (await picker(page).getByRole("button", { name: "選択ツール" }).boundingBox())!
+  expect(Math.abs(select.y + select.height - at.y)).toBeLessThan(60)
+  expect(Math.abs(select.x + select.width / 2 - at.x)).toBeLessThan(150)
+})
+
 test("枠の中で押したキーも効く: Mod+F で検索を開き、当たりは枠の中で光り、1 つ置換は押せない。枠の上のホイールで紙がスクロールする", async ({
   page,
 }) => {
