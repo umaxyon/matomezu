@@ -180,8 +180,8 @@ export type PermissionCheck = FolderPermissionCheck | PagePermissionCheck | Reco
 export interface PermissionInput {
   catalog: CoreCatalog
   read: RecordReader
-  // 確かめ（keeps）で、行った後のレコードを読む読み口: read に、そのアクションが同じ書き込みで変えるレコード（書庫が対象のアクションの others）を重ねた物。
-  // 問い（denies）と、ほかのレコードを変えないアクションでは read と同じ。読める種類は read と同じ
+  // 確かめ（keeps）で、行った後のレコードを読む読み口: read に、そのアクションが同じ書き込みで変えるレコード（レコードが対象のアクションの宛先と others、書庫が対象のアクションの others）を重ねた物。
+  // 問い（denies）と、レコードを変えないアクションでは read と同じ。読める種類は read と同じ
   readAfter: RecordReader
 }
 
