@@ -2,7 +2,8 @@
 // iframe の中の要素・Range の画面の位置は、iframe の要素の位置と倍率で、いちばん外の窓の位置にする（screenRect）。要素を囲む物は、iframe の文書の外（iframe の要素の側）まで探す（closestOut）。
 // iframe の中の物は別の窓の物なので、instanceof では見分けない（nodeType で見る）。
 // iframe を描くビューは、文書を組んだら知らせる（addStageIframe）。知らせた iframe の中で押したキー・右クリックは、iframe の要素で起きたことにしてステージへ渡す
-// （キーバインド・右クリックのメニューが効く）。ステージの中で押したのを受ける物（鳥の道具など）は、知らせた iframe の文書でも受ける（onStageIframes）
+// （キーバインド・右クリックのメニューが効く）。ステージの中で押したのを受ける物（鳥の道具など）は、知らせた iframe の文書でも受ける（onStageIframes）。
+// 外を押したら閉じる物は、外の文書と知らせた iframe の文書の両方で押しを受ける（onPressAnywhere。iframe の中の押しは外の文書へ届かないため）
 
 // node が要素か（どの窓の物でも）
 const isElementNode = (node: unknown): node is Element =>
@@ -83,10 +84,30 @@ export function addStageIframe(frame: HTMLIFrameElement): () => void {
 
 // ステージのビュー view の中の、知らせた iframe の文書ごとに attach を行う（あとから知らせた iframe にも。同じ文書には 1 回）。attach が返した関数は、外すときに呼ぶ
 export function onStageIframes(view: Element, attach: (doc: Document) => () => void): () => void {
+  return eachIframeDoc(frame => view.contains(frame), attach)
+}
+
+// 外の文書と、知らせたどの iframe の文書（あとから知らせた物にも）でも、押し始め（pointerdown）を捕まえる段で受ける。
+// 外を押したら閉じる物（右クリックのメニューなど）が、HTML のページの中の押しでも閉じるため。返した関数で外す
+export function onPressAnywhere(listener: (e: PointerEvent) => void): () => void {
+  const listen = (doc: Document) => {
+    doc.addEventListener("pointerdown", listener, true)
+    return () => doc.removeEventListener("pointerdown", listener, true)
+  }
+  const stopOuter = listen(document)
+  const stopFrames = eachIframeDoc(() => true, listen)
+  return () => {
+    stopOuter()
+    stopFrames()
+  }
+}
+
+// 知らせた iframe のうち take が選んだ物の文書ごとに attach を行う（あとから知らせた iframe にも。同じ文書には 1 回）。attach が返した関数は、外すときに呼ぶ
+function eachIframeDoc(take: (frame: HTMLIFrameElement) => boolean, attach: (doc: Document) => () => void): () => void {
   const attached = new Map<Document, () => void>()
   const add = (frame: HTMLIFrameElement) => {
     const doc = frame.contentDocument
-    if (!doc || attached.has(doc) || !view.contains(frame)) return
+    if (!doc || attached.has(doc) || !take(frame)) return
     attached.set(doc, attach(doc))
   }
   for (const f of iframes) add(f)
