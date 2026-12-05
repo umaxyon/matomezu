@@ -3,7 +3,7 @@
 // iframe の中の物は別の窓の物なので、instanceof では見分けない（nodeType で見る）。
 // iframe を描くビューは、文書を組んだら知らせる（addStageIframe）。知らせた iframe の中で押したキー・右クリックは、iframe の要素で起きたことにしてステージへ渡す
 // （キーバインド・右クリックのメニューが効く）。ステージの中で押したのを受ける物（鳥の道具など）は、知らせた iframe の文書でも受ける（onStageIframes）。
-// 外を押したら閉じる物は、外の文書と知らせた iframe の文書の両方で押しを受ける（onPressAnywhere。iframe の中の押しは外の文書へ届かないため）
+// 外を押したら閉じる物が、知らせた iframe の中の押しでも閉じるには onPressAnywhere で受ける（iframe の中の押しは外の文書へ届かないため）
 
 // node が要素か（どの窓の物でも）
 const isElementNode = (node: unknown): node is Element =>
