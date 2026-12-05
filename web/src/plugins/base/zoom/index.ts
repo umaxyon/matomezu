@@ -5,13 +5,15 @@
 // 開いたときの見え方（倍率 100%・初めの位置。中身の載った印刷区画の左上が表示領域の左上）に戻すコマンド（キーの既定は Home）と、ページの紙全体を表示領域に収めるコマンド（ZOOM_MIN より小さくはしない）。
 // スクロールする所で描くページ（base/scroll-surface）では、ずらす量を使わず倍率だけを変え、当て所を保つのはビューがする（見せる所はプラグイン状態でビューに頼む）。戻すは倍率 1 で中身の左上を出し、
 // 収めるは中身の全体が入る倍率（ZOOM_MIN より小さくはしない）で中身の左上を出す（入らなければ上の端から見せる）
+
+import { NO_STATE } from "../../../core/def/plugin-state"
 import type { Point, Size } from "../../../core/geom"
 import { extentOf, NO_PAPER, panBy, paperOf, resetView, type Stage, zoomTo } from "../../../core/stage"
 import { MARGIN, ZOOM_MAX, ZOOM_MIN, zoomInRange } from "../../../core/viewport"
 import type { BoundPlaceActions } from "../../../store/actions"
 import { type CommandContext, calledStageOf } from "../../../store/commands/def"
 import { kit } from "../kit"
-import { fitSurface, resetSurface, scrollSurfaceOf } from "../scroll-surface"
+import { fitSurface, resetSurface, SURFACE_SEEN, scrollSurfaceOf } from "../scroll-surface"
 
 export { ZOOM_MAX, ZOOM_MIN }
 
@@ -40,7 +42,8 @@ const fitZoom = (size: Size, view: Size, pad: number, max = ZOOM_MAX): number =>
 
 // スクロールする所で描いているか（印刷プレビューの間は、並べた印刷区画を描くので違う）
 const onSurface = (ctx: CommandContext): boolean =>
-  ctx.stage.mode !== "print-preview" && scrollSurfaceOf(ctx.catalog, ctx.stage.opened)
+  ctx.stage.mode !== "print-preview" &&
+  scrollSurfaceOf(ctx.catalog, ctx.stage.opened, ctx.pluginState(SURFACE_SEEN) !== NO_STATE)
 
 // 倍率を変えられるステージか: 紙を置いているか、印刷プレビューの間（紙を置かないプレゼンテーションのページでも、並べた印刷区画をずらし、倍率を変える）か、
 // スクロールする所で描いているか
