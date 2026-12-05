@@ -185,7 +185,7 @@ func (o Options) ai(h http.HandlerFunc) http.Handler {
 			notice = o.Hub.DepartedSession(r.Header.Get(aiwire.HostSessionHeader))
 		}
 		if notice != "" {
-			w.Header().Set(aiwire.NoticeHeader, url.QueryEscape(notice))
+			w.Header().Set(aiwire.NoticeHeader, url.QueryEscape(o.Hub.shortMarked(notice)))
 		}
 		if refusal := o.Hub.fullRequest(r); refusal != "" {
 			http.Error(w, "ambiguous-id: "+refusal, http.StatusBadRequest)
@@ -194,8 +194,8 @@ func (o Options) ai(h http.HandlerFunc) http.Handler {
 		if id != "" {
 			w = &titledWriter{ResponseWriter: w, title: func() string { return o.Hub.ParticipantWorkTitle(id) }}
 		}
-		if shortenedPatterns[r.Pattern] {
-			short := &shortWriter{ResponseWriter: w, hub: o.Hub}
+		if !streamedPatterns[r.Pattern] {
+			short := &shortWriter{ResponseWriter: w, hub: o.Hub, values: shortenedPatterns[r.Pattern]}
 			h(short, r)
 			short.finish()
 			return

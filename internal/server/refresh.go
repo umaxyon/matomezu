@@ -28,6 +28,7 @@ func (h *Hub) keepRefresh(req *engine.RefreshRequest, participant string) {
 	n := was
 	n.RefreshDue = noticeHead + req.Text // AI のプログラムが空にしたあとの新しい会話に打つ（利用者の話には数えない）
 	n.RefreshLent = ""
+	n.HandoffAsked = nil
 	h.participantNotes[participant] = n
 	if err := h.putParticipantNotes(); err != nil {
 		h.participantNotes[participant] = was
@@ -69,7 +70,7 @@ func (h *Hub) TakeRefresh(session string) (string, error) {
 	if n.RefreshDue == "" {
 		return "", nil
 	}
-	text := n.RefreshDue
+	text := h.shortMarkedHeld(n.RefreshDue) // 貸した文と新しい会話の最初の話を突き合わせるので、縮めてから覚える
 	n.RefreshDue = ""
 	n.RefreshLent = text
 	h.participantNotes[id] = n
@@ -123,7 +124,8 @@ const refreshFailedText = "Your conversation could not be cleared after you aske
 
 // HandoffDue は、会話のセッション session に結んだ参加者が、ターンを終える前にする事（AI に渡す英語の文。無ければ空）。
 // 会話を空にできると名乗った参加者だけ: 部品に渡したのに空にならなかった頼みがあれば、それを伝える文（1 度だけ。渡したら消す）。
-// 空にする頼みをまだ部品が受け取っていなければ空（このターンの終わりに空になる）。でなければ、ワークルームの引継ぎ対象チケットの事とノートを書いて会話を空にする頼み（エンジンの HandoffDue）
+// 空にする頼みをまだ部品が受け取っていなければ空（このターンの終わりに空になる）。でなければ、ワークルームの引継ぎ対象チケットの事とノートを書いて会話を空にする頼み
+// （エンジンの HandoffDue。作業が替わった常駐メッセージのあとに先に渡していても、AI が頼みを出すまで毎ターン）
 func (h *Hub) HandoffDue(session string) (string, error) {
 	id := h.joinedOfSession(session)
 	if id == "" {
@@ -147,7 +149,82 @@ func (h *Hub) HandoffDue(session string) (string, error) {
 	if room == "" {
 		return "", nil
 	}
-	return h.engine.HandoffDue(room, recordSource{h})
+	due, _, err := h.engine.HandoffDue(room, recordSource{h})
+	return due.Text, err
+}
+
+// handoffAheadHeld は、参加者 id に、前の作業の事とノートを書いて会話を空にする頼みを今渡すなら、その頼み（h.mu を持って呼ぶ）。
+// 会話を空にできると名乗った参加者で、リフレッシュリクエストを受けていない（部品に渡していない）間の、ワークルームの引継ぎ対象チケットへの頼み
+func (h *Hub) handoffAheadHeld(id string) (engine.Handoff, bool) {
+	n := h.participantNotes[id]
+	if !n.Refreshable || n.RefreshDue != "" || n.RefreshLent != "" {
+		return engine.Handoff{}, false
+	}
+	room := h.actorOfParticipantHeld(id).Workroom
+	if room == "" {
+		return engine.Handoff{}, false
+	}
+	due, ok, err := h.engine.HandoffDue(room, recordSource{h})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "%s could not read the handoff of %s: %v\n", stamp(), id, err)
+		return engine.Handoff{}, false
+	}
+	return due, ok
+}
+
+// handoffGone は、行列の会話を空にする頼み it が、もう要らないか（空にする頼みを受けた・前の作業が替わった・無くなった。h.mu を持って呼ぶ）。
+// 要らない頼みを渡すと、空にしたあとの会話がもう一度空にしてしまう
+func (h *Hub) handoffGone(it wakeItem) bool {
+	due, ok := h.handoffAheadHeld(it.participant)
+	return !ok || due.Target != it.handoff
+}
+
+// askHandoffAheadHeld は、このバルクで常駐メッセージを受けた参加者に、前の作業の事とノートを書いて会話を空にする頼みを先に渡す（同じ前の作業には 1 度。h.mu を持って呼ぶ）。
+// ターンの終わりのフックが止めて頼む（AI のプログラムが黄色の差し止めを出す）前に、作業が替わった常駐メッセージのすぐ後ろで頼む。
+// 行った参加者 self（常駐メッセージは結果の notice で受ける）には notice に足して返し、ほかの参加者には行列に積む
+func (h *Hub) askHandoffAheadHeld(envelopes []hostEnvelope, messages []engine.HostMessage, actor *engine.Actor, self, notice string) string {
+	ask := func(id string) (string, bool) {
+		due, ok := h.handoffAheadHeld(id)
+		n := h.participantNotes[id]
+		if !ok || (n.HandoffAsked != nil && *n.HandoffAsked == due.Target) {
+			return "", false
+		}
+		was := n
+		n.HandoffAsked = &due.Target
+		h.participantNotes[id] = n
+		if err := h.putParticipantNotes(); err != nil {
+			h.participantNotes[id] = was
+			fmt.Fprintf(os.Stderr, "%s the handoff asked of %s is not kept: %v\n", stamp(), id, err)
+			return "", false
+		}
+		return pluginHostLine(due.Plugin, due.Text), true
+	}
+	asked := map[string]bool{}
+	for _, e := range envelopes {
+		if asked[e.participant] {
+			continue
+		}
+		asked[e.participant] = true
+		if line, ok := ask(e.participant); ok {
+			h.enqueueWake(wakeItem{participant: e.participant, kind: wakeHandoff, line: line, handoff: *h.participantNotes[e.participant].HandoffAsked})
+		}
+	}
+	if self == "" || actor == nil || actor.Kind != "ai" {
+		return notice
+	}
+	for _, m := range messages {
+		if m.Workroom != actor.Workroom {
+			continue
+		}
+		if line, ok := ask(self); ok {
+			if notice == "" {
+				return line
+			}
+			return notice + " " + line
+		}
+		break
+	}
+	return notice
 }
 
 // aiHandoffDue は、ターンの終わりのフックが訊く、そのセッションの AI がターンを終える前にする事（{"text"}。無ければ空。HandoffDue）

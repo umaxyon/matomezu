@@ -58,11 +58,16 @@ func (n participantNote) wakeTarget() aiProgram {
 }
 
 // bindSession は、参加者 id にセッション id sessionID を、結んだ所 by で結ぶ。AI のプログラム p のプロセス id が分かれば、それも書く。
-// そのセッションについてフックが先に知らせたモデルを覚えていれば、参加者の記録に移す。覚えていなくても、同じセッションのほかの参加者がモデルを持っていれば、それを写す。
+// そのセッションについてフックが先に知らせたモデルとコンテキストの量を覚えていれば、参加者の記録に移す。覚えていなくても、同じセッションのほかの参加者が持っていれば、それを写す
+// （コンテキストの量は、結ぶセッションが替わったときだけ。どちらにも無ければ前のセッションの量を消す）。
 // 窓に知らせる様子（モデルと、結ばれたセッションのコンテキストの量）が変わったら窓に知らせる。置き場所には書かない（h.mu を持って呼ぶ）
 func (h *Hub) bindSession(id, sessionID, by string, p aiProgram) {
 	before := h.liveLocked(id)
 	n := h.participantNotes[id]
+	if n.SessionID != sessionID {
+		n.ContextUse = h.contextOfLocked(sessionID)
+	}
+	h.heardContexts.forget(sessionID)
 	n.SessionID = sessionID
 	n.BoundBy = by
 	if p.Host != "" {

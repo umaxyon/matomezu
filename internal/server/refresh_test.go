@@ -172,6 +172,74 @@ func TestHandoffDueAsksForARefreshUntilTheConversationIsCleared(t *testing.T) {
 	}
 }
 
+// 前の作業が引継ぎ対象チケットになったら、会話を空にできると名乗った参加者にだけ、作業が替わった常駐メッセージのすぐ後ろで会話を空にする頼みを 1 度渡す
+// （自分で替えたら結果の notice、利用者が替えたら行列）。行列の頼みは、渡す前に空にする頼みを受けていれば捨てる（空にしたあとの会話に届いて二度空にしない）
+func TestHandoffIsAskedRightAfterTheWorkChanges(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	noticeOf(t, s.URL, a)
+	noticeOf(t, s.URL, b)
+	call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"SA","refreshable":true}`, nil)
+	var project string
+	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
+		project = id
+	}
+	for _, name := range []string{"a1", "a2", "a3", "a4", "b1", "b2"} {
+		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"`+name+`","lane":"Doing"}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("ticket-add %s = %d %s", name, code, got)
+		}
+	}
+	ids := map[string]string{}
+	for id, r := range recordsOf(t, s.URL, "@matomezu/taskboard:ticket") {
+		ids[r["name"].(string)] = id
+	}
+	start := func(who, name string) string {
+		t.Helper()
+		got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-start","args":{},"on":{"record":"`+ids[name]+`"}}`, map[string]string{aiwire.ParticipantHeader: who})
+		if !strings.HasPrefix(got, `{"ok":true`) {
+			t.Fatalf("ticket-start %s = %s", name, got)
+		}
+		return got
+	}
+	userStarts := func(room, name string) {
+		t.Helper()
+		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-update","args":{"assignees":["`+room+`"],"makeCurrent":true},"on":{"record":"`+ids[name]+`"}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("makeCurrent %s = %d %s", name, code, got)
+		}
+	}
+	asked := `matomezu (from plugin @matomezu/base): \"You left`
+	start(a, "a1")
+	if got := start(a, "a2"); strings.Count(got, asked) != 1 || !strings.Contains(got, "refresh-request") {
+		t.Fatalf("the notice of the AI that changed its work = %s", got)
+	}
+	// 会話を空にできると名乗っていない参加者には渡さない（ターンの終わりのフックも頼まない）
+	start(b, "b1")
+	if got := start(b, "b2"); strings.Contains(got, asked) {
+		t.Fatalf("asked an AI that cannot have its conversation cleared = %s", got)
+	}
+	// 利用者が替えると行列に積む。同じ前の作業には 1 度だけ
+	userStarts("ひよこ", "a3")
+	lines := func() []string {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		return hub.takeCallLines(a)
+	}
+	got := strings.Join(lines(), "\n")
+	if strings.Count(got, `matomezu (from plugin @matomezu/base): "You left`) != 1 || !strings.Contains(got, "You left T-0002 a2") {
+		t.Fatalf("the queue after the user changed the work = %s", got)
+	}
+	// 空にする頼みを受けたあとは、行列に残った頼みを捨てる
+	userStarts("ひよこ", "a4")
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:refresh-request","args":{}}`, map[string]string{aiwire.ParticipantHeader: a}); !strings.HasPrefix(got, `{"ok":true`) {
+		t.Fatalf("refresh-request = %s", got)
+	}
+	if got := strings.Join(lines(), "\n"); strings.Contains(got, "You left") {
+		t.Fatalf("a stale handoff was given = %s", got)
+	}
+}
+
 // AI の perform に actions を並べると、順に行い、結果を並べた順に返す。断られたら何番目かを添えて何も変えない。action と actions を両方渡すと断る
 func TestAIPerformsActionsInABulk(t *testing.T) {
 	t.Parallel()

@@ -27,7 +27,7 @@ import { mailsInOrder } from "../../../web/src/plugins/base/mail/mail"
 import { MAIL } from "../../../web/src/plugins/base/mail/subject"
 import { AI_WRITTEN } from "../../../web/src/plugins/base/pages"
 import { DRAWING, drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
-import { CORE_CATALOG, libraryWith } from "../../support"
+import { CORE_CATALOG, libraryWith, unmarked } from "../../support"
 
 // スライドのページのタイプに、答えの形（文字。"gone" は消えた選択肢、答えが無ければ答えていない。AI には頭にページの id を付けて送る）を書いた機能台帳
 const slide = CORE_CATALOG.pageTypes.get(SLIDE)
@@ -147,7 +147,12 @@ test("AI が開くと、答えているシートができ、AI 編集チケッ�
   act(USER, "workroom-update", { name: "椿" }, { record: room })
   const sent = settle(id, "submitted")
   expect(sent).toMatchObject({ ok: true, aiEditTickets: [{ key: id, outcome: "closed" }] })
-  expect(sent.payloads).toEqual([
+  expect(
+    (sent.payloads as { text: string }[] | undefined)?.map((p): object => ({
+      ...p,
+      text: unmarked(p.text),
+    })),
+  ).toEqual([
     {
       plugin: "@matomezu/base",
       to: { workroom: "椿" },
@@ -167,7 +172,7 @@ test("AI が開くと、答えているシートができ、AI 編集チケッ�
     openedAt: expect.any(String),
     submittedAt: expect.any(String),
   })
-  expect((sent.payloads as { text: string }[])[0]?.text).toContain(JSON.stringify(kept?.sent))
+  expect(unmarked((sent.payloads as { text: string }[])[0]?.text ?? "")).toContain(JSON.stringify(kept?.sent))
   // サブミットしたシートは、もう答えも送りも取り下げもできない
   expect(answer(id, "q1", "C").ok).toBe(false)
   expect(act(ai, "answer-sheet-withdraw", {}, { record: id })).toMatchObject({ ok: false, reason: "no-record" })
@@ -232,7 +237,9 @@ test("開くのを断る: ワークルームに入っていない者・答えの
     detail: expect.stringContaining("take no answers"),
   })
   const id = open().result?.sheet as string
-  expect(open()).toMatchObject({ ok: false, detail: expect.stringContaining(`${id} you opened`) })
+  const again = open()
+  expect(again).toMatchObject({ ok: false })
+  expect(unmarked((again as { detail: string }).detail)).toContain(`${id} you opened`)
   // ほかのワークルームの AI には、待つよう言う
   const other = act(USER, "workroom-add", { name: "椿", bird: "inko" }).result?.workroom as string
   expect(act({ kind: "ai", workroom: { id: other } }, "answer-sheet-open", { book: "b1", binder: "q" })).toMatchObject({
@@ -276,7 +283,12 @@ test("キャンセルすると、問うたワークルームの今の名前へ�
   act(USER, "workroom-update", { name: "椿" }, { record: room })
   const cancelled = settle(id, "cancelled")
   expect(cancelled).toMatchObject({ ok: true, aiEditTickets: [{ key: id, outcome: "closed" }] })
-  expect(cancelled.payloads).toEqual([
+  expect(
+    (cancelled.payloads as { text: string }[] | undefined)?.map((p): object => ({
+      ...p,
+      text: unmarked(p.text),
+    })),
+  ).toEqual([
     {
       plugin: "@matomezu/base",
       to: { workroom: "椿" },
@@ -290,7 +302,7 @@ test("参加した AI に、そのワークルームが開いて答えを待つ�
   const { act, room, open, settle, joined } = world()
   const id = open().result?.sheet as string
   const other = act(USER, "workroom-add", { name: "椿", bird: "inko" }).result?.workroom as string
-  expect(joined(room)).toContain(`sheet ${id}: question binder q in book b1`)
+  expect(unmarked(joined(room) ?? "")).toContain(`sheet ${id}: question binder q in book b1`)
   expect(joined(other)).toBeUndefined()
   settle(id, "cancelled")
   expect(joined(room)).toBeUndefined()
@@ -405,7 +417,7 @@ test("参加した AI に、そのワークルームがサブミットを受け�
     settle(id, "submitted")
     return id
   })
-  const text = joinedReceipts(room) ?? ""
+  const text = unmarked(joinedReceipts(room) ?? "")
   // 同じ時刻で開いたので、並びは id の並びに依らず 3 件と残り 1 件
   expect(text).toContain(`kind ${ANSWER_RECEIPT.id}`)
   expect(ids.filter(id => text.includes(`- ${id}: "Q"`)).length).toBe(3)
