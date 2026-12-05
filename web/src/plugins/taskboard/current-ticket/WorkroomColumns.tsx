@@ -17,7 +17,7 @@ import { HistoryLine, TicketHistoryTimeline } from "../ticket-screen/TicketHisto
 import { useOpenTicket } from "../ticket-screen/useOpenTicket"
 import { useWorkroomNames } from "../ticket-screen/useWorkroomNames"
 import { laneNamesOf } from "../ticket-screen/view"
-import { workroomTimeline } from "./frame-history"
+import { frameTickets, workroomTimeline } from "./frame-history"
 import { useCurrentTickets } from "./useCurrentTickets"
 import styles from "./WorkroomColumns.module.css"
 
@@ -109,15 +109,7 @@ function WorkroomHistory({ workroom, names }: { workroom: string; names: ReturnT
   const questions = useSheetQuestions(asks)
   const opener = useOpenTicket()
   const askSheet = useSetPluginState(kit, SHEET_TO_OPEN)
-  const found = useMemo(() => {
-    const prefixes = new Map(projects.map(p => [p.id, p.prefix]))
-    return new Map(
-      tickets.map(ticket => [
-        ticket.id,
-        { label: ticketLabel(prefixes.get(ticket.project) ?? "", ticket.number), project: ticket.project },
-      ]),
-    )
-  }, [tickets, projects])
+  const found = useMemo(() => frameTickets(tickets, projects), [tickets, projects])
   const bubbles = useMemo(() => sheetBubbles(sheets, receipts, questions), [sheets, receipts, questions])
   const entries = workroomTimeline(workroom, lines, bubbles, ticket => found.has(ticket))
   if (entries.length === 0) return <p className={styles.note}>{t("None")}</p>

@@ -9,7 +9,7 @@ import (
 
 const topicCreate = "@matomezu/taskboard:topic-create"
 
-// addCreateRows は、起票の行を持たないチケットに、チケット履歴の起票の行を足す（それまで画面はチケットの createdAt・createdBy から起票を見せていた）。
+// addCreateRows は、起票の行を持たないチケットに、チケット履歴の起票の行を足す。
 // 行の id は create-<チケットの id>、時点と書いた者はチケットの createdAt・createdBy。起票したときのレーンと担当は分からないので書かない。
 // 種類の表（rec_<n>）があればそこへ、無ければ伝えられる前の records の行に入れる（索引キーは起動のときに入る）
 func addCreateRows(tx *sql.Tx) error {

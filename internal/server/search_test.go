@@ -179,7 +179,7 @@ func TestSearchLeavesOutCompletedTicketsAndTheirHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	cleanup(t, func() { store.Close() })
-	// 文の付いた履歴の行は、アクションでは書けなくなった古い行（状況）。置き場所に直に置く
+	// 文の付いた行（状況）はアクションでは書けないので、置き場所に直に置く
 	var notes []storage.RecordWrite
 	for i := 1; i <= 2; i++ {
 		notes = append(notes, storage.RecordWrite{Subject: "@matomezu/taskboard:ticket-history", ID: fmt.Sprintf("h%d", i), Body: json.RawMessage(fmt.Sprintf(`{"id":"h%d","ticket":"t%d","topic":"@matomezu/taskboard:topic-status","text":"widget note %d","at":"2026-11-12T00:00:00.000Z","by":{"kind":"user"}}`, i, i, i))})
