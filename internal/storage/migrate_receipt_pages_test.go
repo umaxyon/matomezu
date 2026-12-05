@@ -11,7 +11,7 @@ import (
 // 答え中のシートの在るバインダは残り、その郵便も行き先のまま。ほかの種類の郵便は変えない
 func TestReceiptsHoldQuestionPages(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "data.db")
-	beforeMigration(t, path, 65,
+	beforeMigration(t, path, 66,
 		`INSERT INTO kinds (n, subject, spec) VALUES (2, '@matomezu/base:answer-sheet', '[]')`,
 		`CREATE TABLE rec_2 (id TEXT PRIMARY KEY, body TEXT NOT NULL, version INTEGER NOT NULL, updated_at TEXT NOT NULL)`,
 		`INSERT INTO rec_2 VALUES

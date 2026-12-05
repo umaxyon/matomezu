@@ -140,8 +140,12 @@ func TestUnpairingDropsTheHeldMessages(t *testing.T) {
 	if out, err := a.Perform(performOne("@matomezu/network:paired-host-remove", json.RawMessage(`{}`), &engine.On{Record: rec.ID})); err != nil || !out.OK {
 		t.Fatalf("remove = %+v, %v", out, err)
 	}
-	waitFor(t, "A drops it", func() bool { return heldCount(a) == 0 })
-	if got := wakes(a, a.OpenWakesWith("100", "", "", WakeLimits{})); len(got) != 1 || !strings.Contains(got[0], "was not delivered (unreachable: this host is not paired with that host any more)") {
+	var got []string
+	waitFor(t, "A drops it and tells s1", func() bool {
+		got = append(got, wakes(a, a.OpenWakesWith("100", "", "", WakeLimits{}))...)
+		return heldCount(a) == 0 && len(got) > 0
+	})
+	if len(got) != 1 || !strings.Contains(got[0], "was not delivered (unreachable: this host is not paired with that host any more)") {
 		t.Fatalf("wakes = %q", got)
 	}
 }

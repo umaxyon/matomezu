@@ -196,6 +196,9 @@ type Storage interface {
 	// Departures は利用者の常駐だけが持つ、外れた参加者の記録（その会話にまだ伝えていない物。JSON のまま。無ければ nil）。アクションを通さない記録
 	Departures(user string) (json.RawMessage, error)
 	PutDepartures(user string, body json.RawMessage) error
+	// ResidentRecord は利用者の常駐だけが持つ記録のうち、起動し直しても残す物の 1 つ（記録の名前 name ごと。JSON のまま。無ければ nil）。アクションを通さない記録
+	ResidentRecord(user, name string) (json.RawMessage, error)
+	PutResidentRecord(user, name string, body json.RawMessage) error
 	// Annotations はページの id ごとのアノテーションの並び（JSON のまま。1 つも無いページは無い）
 	Annotations() (map[string]json.RawMessage, error)
 	// RecordAnnotations はレコードごとのアノテーションの並び（JSON のまま。1 つも無いレコードは無い）
