@@ -9,6 +9,7 @@ export {
   type AnchorText,
   type AnnotationIconProps,
   AreaModal,
+  AskedAnswers,
   AtCorner,
   AvatarView,
   BirdFaceView,

@@ -3,7 +3,7 @@
 // 履歴のアンサーシート（ワーカーブックのクエスチョン）の吹き出しを押すと、そのクエスチョンの枠が右の領域の上に重なる。名前・本文・優先度は直したそばから反映する（本文は打つたびに送り、変換中は送らない）。
 // ロック中のチケットは薄くして直せなくし、帯のロックで掛け外しする。直している間（名前の入力か本文の編集にフォーカスがある間）は、チケットに編集ロックを掛ける。画面の状態は、開いているチケットが替われば初めに戻る
 import { useEffect, useMemo, useState } from "react"
-import { NO_BOOK, NO_RECORD, NO_STATE } from "../../../plugin-api"
+import { NO_RECORD, NO_STATE } from "../../../plugin-api"
 import {
   useActions,
   useAllowedOn,
@@ -143,7 +143,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
     [sheets, receipts, questions, id],
   )
   const shown = bubbles.find(b => b.sheet.id === view.sheet)
-  const shownPages = shown ? askedPages(shown.sheet, workBook === NO_BOOK ? undefined : workBook) : NO_ASKED_PAGES
+  const shownPages = shown ? askedPages(shown.sheet, workBook) : NO_ASKED_PAGES
   // ナレッジのボタン: 右を本文か作業ブックにし、重ねて開いていたクエスチョンは引っ込める（右が替わるときは最大化も解く）
   const toSide = (side: TicketScreenState["side"]) => {
     const patch = knowledgePatch(view, side)

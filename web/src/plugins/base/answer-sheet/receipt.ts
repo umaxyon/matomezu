@@ -3,10 +3,12 @@
 // アンサーシートは途中の答えを持つので AI に見せず、サブミットした答えはこちらで見せる（出直した AI が読み直す）
 import { z } from "zod"
 import { findBinder, NO_BINDER, pagesIn } from "../../../core/book"
+import { fail } from "../../../core/errors"
 import type { ItemPage } from "../../../core/placed"
 import type { RecordReader } from "../../../core/record-source"
 import type { StageLineup } from "../../../core/schema/book"
 import { PageSchema } from "../../../core/schema/page"
+import { NO_BOOK } from "../../../store/commands/def"
 import { kit } from "../kit"
 import { WORKROOM } from "../participant"
 import type { AnswerSheet } from "./sheet"
@@ -34,7 +36,7 @@ const AnswerReceiptSchema = z.strictObject({
 export type AnswerReceipt = z.output<typeof AnswerReceiptSchema>
 
 // 控え receipt が写したクエスチョンのページ（画面がタイプのビューで描く形）
-export const receiptPages = (receipt: AnswerReceipt): readonly ItemPage[] => receipt.pages as readonly ItemPage[]
+const receiptPages = (receipt: AnswerReceipt): readonly ItemPage[] => receipt.pages as readonly ItemPage[]
 
 // 参加した AI に添える件数
 const RECEIPTS_SHOWN = 3
@@ -76,8 +78,7 @@ export const ANSWER_RECEIPT = kit.defineSubject({
   // 写したページが指すアセット（ページのタイプが答える。機能台帳に無いタイプのページは数えられないので投げる）
   assetsOf: (record, catalog) =>
     AnswerReceiptSchema.parse(record).pages.flatMap(page => {
-      const def = catalog.pageTypes.get(page.type)
-      if (!def) throw new Error(`page type ${page.type} is not in the catalog`)
+      const def = catalog.pageTypes.get(page.type) ?? fail("E101", { id: page.type })
       return def.assetsOf ? [...def.assetsOf(page)] : []
     }),
   aiJoinedWorkroomReads: [kit.name("answer-receipt")],
@@ -109,9 +110,9 @@ export function latestSheet(sheets: readonly AnswerSheet[]): AnswerSheet | typeo
 // 問うた 1 回の問いのページが無いとき（シートのクエスチョンが無いか、ブックの中身を持っていない）
 export const NO_ASKED_PAGES: readonly ItemPage[] = []
 
-// 問うた 1 回 asked の、画面が見せる問いのページ: 控えならサブミットの時の写し、シートならブック book（中身を持っていなければ undefined）の中のクエスチョンの今のページ
-export function askedPages(asked: SheetOrReceipt, book: StageLineup | undefined): readonly ItemPage[] {
+// 問うた 1 回 asked の、画面が見せる問いのページ: 控えならサブミットの時の写し、シートならブック book（中身を持っていなければ NO_BOOK）の中のクエスチョンの今のページ
+export function askedPages(asked: SheetOrReceipt, book: StageLineup | typeof NO_BOOK): readonly ItemPage[] {
   if (isAnswerReceipt(asked)) return receiptPages(asked)
-  if (book === undefined || findBinder(book, asked.binder) === NO_BINDER) return NO_ASKED_PAGES
+  if (book === NO_BOOK || findBinder(book, asked.binder) === NO_BINDER) return NO_ASKED_PAGES
   return pagesIn(book, asked.binder)
 }
