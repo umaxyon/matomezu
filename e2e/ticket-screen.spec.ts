@@ -1,7 +1,7 @@
 // チケットスクリーン: URL で開く（開いているチケットの id が画面の場所に入る）。番号・名前・タグ・担当・履歴（起票の行つき・ワーカーブックのクエスチョンの吹き出し）を見せ、名前・本文・優先度を直すと反映し、
 // 読み直しても残り、巣箱で閉じる。ロック中は直せず、AI の上書きは直している間だけ断られる
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
-import { aiPerform, joinParticipant, userPerform } from "./helpers/ai"
+import { aiPerform, fullIds, joinParticipant, userPerform } from "./helpers/ai"
 import { storedRecords } from "./helpers/stored"
 import { showProjectBoard } from "./helpers/taskboard"
 import { bookScreen, CONTROL_CENTER_URL, controlCenterScreen, placeUrl, ticketScreen } from "./helpers/url"
@@ -675,9 +675,9 @@ test("ブックの中で決着したクエスチョンを消すと、そのア�
     },
     ai,
   )
-  const { book, binder } = asked.result as { book: string; binder: string }
+  const { book, binder } = (await fullIds(page, asked.result)) as { book: string; binder: string }
   const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
-  const sheet = (opened.result as { sheet: string }).sheet
+  const sheet = ((await fullIds(page, opened.result)) as { sheet: string }).sheet
   await userPerform(
     page,
     "@matomezu/base:answer-sheet-settle",

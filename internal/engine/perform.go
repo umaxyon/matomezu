@@ -356,7 +356,7 @@ func (e *Engine) ActionNeeds(action string, args json.RawMessage) (needs ActionN
 	return needs, err
 }
 
-// ActionIDPaths は、アクション action の引数 args の中の、id の入る所の道（キーか、並びの中の番号。idRef の印の所と、認可の範囲が名乗る引数）。
+// ActionIDPaths は、アクション action の引数 args の中の、id の入る所の道（キーか、並びの中の番号。idRef の印の所と、許可スコープが名乗る引数）。
 // 常駐が、AI の送った id の頭を完全な id に直す所と、断る所を分けるのに引く（web/src/engine/id-refs.ts）
 func (e *Engine) ActionIDPaths(action string, args json.RawMessage) (paths [][]any, err error) {
 	defer e.lock(&err)()

@@ -1,9 +1,9 @@
-// 常駐が AI の頼みの引数の id の頭を完全な id に直すのに引く、引数の中の id の入る所（idRef の印の所と、認可の範囲が名乗る引数）
+// 常駐が AI の頼みの引数の id の頭を完全な id に直すのに引く、引数の中の id の入る所（idRef の印の所と、許可スコープが名乗る引数）
 import { idRefPaths } from "../core/id-ref"
 import type { Assembled } from "../store/plugin"
 import { parseOr } from "./wire"
 
-// 認可の範囲（permissionScope）の、id の入る引数の名前を名乗る項目（creates は作る物の名前なので数えない）
+// 許可スコープ（permissionScope）の、id の入る引数の名前を名乗る項目（creates は作る物の名前なので数えない）
 const SCOPE_ID_KEYS = ["page", "pages", "item", "items", "entry", "entries", "book", "books", "into"] as const
 
 // engine.ts の matomezuActionIdPaths の中身: アクション action の引数 args（JSON）の中の、id の入る所の道（並びの中は番号）の並び（JSON）。無いアクションなら空

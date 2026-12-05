@@ -65,7 +65,7 @@ func TestAITakesIDHeads(t *testing.T) {
 	}
 }
 
-// perform の引数: id の入る所（認可の範囲が名乗る引数と idRef の印の所）の頭は完全な id に直し、ほかの所に知っている id の頭が来たら断る
+// perform の引数: id の入る所（許可スコープが名乗る引数と idRef の印の所）の頭は完全な id に直し、ほかの所に知っている id の頭が来たら断る
 func TestAIArgsTakeIDHeadsOnlyWhereDeclared(t *testing.T) {
 	t.Parallel()
 	s, h := joinWorld(t, joinStore(t))
