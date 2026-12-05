@@ -21,7 +21,17 @@ import {
   useUiCatalog,
   useUnfinishedText,
 } from "../../../../plugin-api/ui"
-import { ANSWER_SHEET, type AnswerSheet, latestAnswerSheet, NO_ANSWER_SHEET, type Scrap } from "../../../base"
+import {
+  ANSWER_RECEIPT,
+  ANSWER_SHEET,
+  type AnswerSheet,
+  askedStateOf,
+  isAnswerReceipt,
+  latestSheetOrReceipt,
+  NO_ANSWER_SHEET,
+  type Scrap,
+  type SheetOrReceipt,
+} from "../../../base"
 import {
   ActionButton,
   EmojiText,
@@ -74,16 +84,18 @@ export function QuestionView() {
 
 function Question({ book, binder, page }: { book: string; binder: BinderEntry; page: ItemPage }) {
   const sheets = useRecords(ANSWER_SHEET.id, { where: [{ key: "binder", eq: binder.id }] })
-  const sheet = latestAnswerSheet(sheets)
+  const receipts = useRecords(ANSWER_RECEIPT.id, { where: [{ key: "binder", eq: binder.id }] })
+  const sheet = latestSheetOrReceipt(sheets, receipts)
   const [reviewing, setReviewing] = useState(false)
-  const open = sheet !== NO_ANSWER_SHEET && sheet.state === "answering" ? sheet : NO_ANSWER_SHEET
+  const open =
+    sheet !== NO_ANSWER_SHEET && !isAnswerReceipt(sheet) && sheet.state === "answering" ? sheet : NO_ANSWER_SHEET
   const openMenu = useContextMenu(QUESTION_CONTEXT)
   // 書く所の右クリックは、文字の右クリックのまま
   const menu = (e: MouseEvent) => {
     if (e.target instanceof HTMLTextAreaElement) return
     openMenu(e, {})
   }
-  const settled = sheet !== NO_ANSWER_SHEET && sheet.state !== "answering"
+  const settled = sheet !== NO_ANSWER_SHEET && askedStateOf(sheet) !== "answering"
   const checking = reviewing && open !== NO_ANSWER_SHEET
   // 問うたワークルーム（一番あとに開いたシートの。まだ問われていなければ無い）
   const asker = sheet === NO_ANSWER_SHEET ? undefined : sheet.workroom
@@ -122,22 +134,23 @@ function Question({ book, binder, page }: { book: string; binder: BinderEntry; p
 }
 
 // 決着したシートの様子（真ん中に）。送ったら、ブック book の作業のレコード（チケットなど）へのリンクも
-function Settled({ book, sheet }: { book: string; sheet: AnswerSheet }) {
+function Settled({ book, sheet }: { book: string; sheet: SheetOrReceipt }) {
   const t = useMessages(kit)
+  const state = askedStateOf(sheet)
   const text =
-    sheet.state === "submitted"
+    state === "submitted"
       ? t("Submitted")
-      : sheet.state === "cancelled"
+      : state === "cancelled"
         ? t("Closed without answering")
         : t("Withdrawn by the AI")
   return (
-    <div className={styles.settled} data-state={sheet.state}>
+    <div className={styles.settled} data-state={state}>
       <div className={styles.settledBody}>
         <span className={styles.settledMark} aria-hidden="true">
-          {sheet.state === "submitted" ? "✓" : "–"}
+          {state === "submitted" ? "✓" : "–"}
         </span>
         <p className={styles.settledText}>{text}</p>
-        {sheet.state === "submitted" ? <WorkRecordLink book={book} /> : null}
+        {state === "submitted" ? <WorkRecordLink book={book} /> : null}
       </div>
     </div>
   )

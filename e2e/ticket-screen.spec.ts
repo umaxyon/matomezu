@@ -27,6 +27,7 @@ async function setup(page: Page) {
     {
       project,
       name: "ログイン画面を直す",
+      lane: "unsorted",
       body: "# 本文\n\nはじめの文",
     },
     undefined,
@@ -352,7 +353,13 @@ test("本文・履歴の文の、今あるチケットの番号がリンクに�
   const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "L-" }, undefined, AT_NOW)
   const project = made.result?.project ?? ""
   const first = (
-    await userPerform(page, "@matomezu/taskboard:ticket-add", { project, name: "行き先のチケット" }, undefined, AT_NOW)
+    await userPerform(
+      page,
+      "@matomezu/taskboard:ticket-add",
+      { project, name: "行き先のチケット", lane: "unsorted" },
+      undefined,
+      AT_NOW,
+    )
   ).result?.ticket as string
   const from = (
     await userPerform(
@@ -361,6 +368,7 @@ test("本文・履歴の文の、今あるチケットの番号がリンクに�
       {
         project,
         name: "元のチケット",
+        lane: "unsorted",
         body: "続きは L-0001 を見る。`L-0001` はコード。L-0099 は無い。",
       },
       undefined,
@@ -401,13 +409,19 @@ test("番号のリンクで別のチケットへ移ると履歴に積まれ、�
   const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "B-" }, undefined, AT_NOW)
   const project = made.result?.project ?? ""
   const target = (
-    await userPerform(page, "@matomezu/taskboard:ticket-add", { project, name: "リンク先" }, undefined, AT_NOW)
+    await userPerform(
+      page,
+      "@matomezu/taskboard:ticket-add",
+      { project, name: "リンク先", lane: "unsorted" },
+      undefined,
+      AT_NOW,
+    )
   ).result?.ticket as string
   const from = (
     await userPerform(
       page,
       "@matomezu/taskboard:ticket-add",
-      { project, name: "リンク元", body: "先は B-0001 です" },
+      { project, name: "リンク元", lane: "unsorted", body: "先は B-0001 です" },
       undefined,
       AT_NOW,
     )
@@ -445,7 +459,7 @@ test("チケット履歴の行は 1 行で切り、切れている行だけ文�
     await userPerform(
       page,
       "@matomezu/taskboard:ticket-add",
-      { project, name: "長い履歴のチケット" },
+      { project, name: "長い履歴のチケット", lane: "unsorted" },
       undefined,
       AT_NOW,
     )
@@ -678,13 +692,8 @@ test("ブックの中で決着したクエスチョンを消すと、そのア�
   const { book, binder } = (await fullIds(page, asked.result)) as { book: string; binder: string }
   const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
   const sheet = ((await fullIds(page, opened.result)) as { sheet: string }).sheet
-  await userPerform(
-    page,
-    "@matomezu/base:answer-sheet-settle",
-    { book, outcome: "cancelled" },
-    { record: sheet },
-    AT_NOW,
-  )
+  // 決着させるのは問うた AI の取り下げ（利用者のキャンセルは問うた AI に知らせを送るので、窓から行わないと常駐が断る）
+  await aiPerform(page, { action: "@matomezu/base:answer-sheet-withdraw", args: {}, on: { record: sheet } }, ai)
   expect((await storedRecords(page.request, "@matomezu/base:answer-sheet")).map(s => s.id)).toContain(sheet)
   expect((await userPerform(page, "@matomezu/base:binder-remove", { binder }, { book }, AT_NOW)).ok).toBe(true)
   expect((await storedRecords(page.request, "@matomezu/base:answer-sheet")).map(s => s.id)).not.toContain(sheet)

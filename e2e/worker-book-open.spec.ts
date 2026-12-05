@@ -24,6 +24,7 @@ test("チケットのワーカーブックは、ページが足されると参�
     {
       project: made.result?.project ?? "",
       name: "資料を見る口",
+      lane: "unsorted",
       body: "",
     },
     undefined,
@@ -141,6 +142,7 @@ test("書庫の検索は、チケットの番号と名前・ページの名前�
     {
       project: made.result?.project ?? "",
       name: "検索で見つける",
+      lane: "unsorted",
       body: "",
     },
     undefined,
@@ -223,6 +225,7 @@ test("チケットのワーカーブックのページの名前を、チケッ�
     {
       project: made.result?.project ?? "",
       name: "名前の写し",
+      lane: "unsorted",
       body: "",
     },
     undefined,

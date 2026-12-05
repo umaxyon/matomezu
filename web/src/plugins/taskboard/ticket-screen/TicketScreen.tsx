@@ -15,7 +15,7 @@ import {
   useScreen,
   useUpdatePluginState,
 } from "../../../plugin-api/ui"
-import { ANSWER_SHEET, NO_WORKER_BOOK } from "../../base"
+import { ANSWER_RECEIPT, ANSWER_SHEET, NO_WORKER_BOOK } from "../../base"
 import {
   BookIcon,
   LockToggle,
@@ -110,8 +110,9 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   const workBookId = found === NO_WORKER_BOOK ? NO_WORK_BOOK_ID : found.book
   const workBook = useBookById(workBookId)
   const sheets = useRecords(ANSWER_SHEET.id, { where: [{ key: "book", eq: workBookId }] })
-  // シートが在れば、描いている間はワーカーブックの中身を持つ（吹き出しのクエスチョンの名前と、右の枠の問いを描くのに使う）
-  const asked = sheets.length > 0
+  const receipts = useRecords(ANSWER_RECEIPT.id, { where: [{ key: "book", eq: workBookId }] })
+  // シートかアンサー控えが在れば、描いている間はワーカーブックの中身を持つ（吹き出しのクエスチョンの名前と、右の枠の問いを描くのに使う）
+  const asked = sheets.length > 0 || receipts.length > 0
   useEffect(() => (asked ? holdContents([workBookId]) : undefined), [asked, workBookId, holdContents])
   const shower = useShowBook()
 
@@ -128,7 +129,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   const tagChoices =
     project !== NO_RECORD ? project.tags.filter(tag => tag.enabled && !ticket.tags.includes(tag.id)) : []
   const rows = historyRows(ticket, lines)
-  const bubbles = sheetBubbles(sheets, workBook)
+  const bubbles = sheetBubbles(sheets, receipts, workBook)
   const shown = bubbles.find(b => b.sheet.id === view.sheet)
   const shownBinder = shown && workBook !== NO_BOOK ? findBinder(workBook, shown.sheet.binder) : NO_BINDER
   const shownPages = shown && workBook !== NO_BOOK ? pagesIn(workBook, shown.sheet.binder) : []

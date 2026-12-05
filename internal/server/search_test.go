@@ -35,7 +35,7 @@ func TestAISearchesTickets(t *testing.T) {
 	}
 	p := list.Records[0].ID
 	for i, name := range []string{"login page", "logout button", "other"} {
-		body := fmt.Sprintf(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":%q,"name":%q,"body":"the user taps %s"},"lang":"ja","ids":["t%d"],"now":"2026-11-12T00:00:00.000Z"}`, p, name, strings.ToUpper(name[:3]), i+1)
+		body := fmt.Sprintf(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":%q,"name":%q,"lane":"unsorted","body":"the user taps %s"},"lang":"ja","ids":["t%d"],"now":"2026-11-12T00:00:00.000Z"}`, p, name, strings.ToUpper(name[:3]), i+1)
 		if _, got := postPerform(t, s.URL, body); !strings.Contains(got, `"ok":true`) {
 			t.Fatalf("ticket-add = %s", got)
 		}
@@ -92,7 +92,7 @@ func TestResetForTestEmptiesTheSearchTexts(t *testing.T) {
 	if err := json.Unmarshal([]byte(got), &list); err != nil {
 		t.Fatal(err)
 	}
-	body := fmt.Sprintf(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":%q,"name":"login page"},"lang":"ja","ids":["t1"],"now":"2026-11-12T00:00:00.000Z"}`, list.Records[0].ID)
+	body := fmt.Sprintf(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":%q,"name":"login page","lane":"unsorted"},"lang":"ja","ids":["t1"],"now":"2026-11-12T00:00:00.000Z"}`, list.Records[0].ID)
 	if _, got := postPerform(t, s.URL, body); !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("ticket-add = %s", got)
 	}
@@ -198,7 +198,7 @@ func TestSearchLeavesOutCompletedTicketsAndTheirHistory(t *testing.T) {
 		}
 	}
 	for i, name := range []string{"first widget", "second widget"} {
-		perform(fmt.Sprintf(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":%q,"name":%q},"lang":"ja","ids":["t%d"],"now":"2026-11-12T00:00:00.000Z"}`, p, name, i+1))
+		perform(fmt.Sprintf(`{"action":"@matomezu/taskboard:ticket-add","args":{"project":%q,"name":%q,"lane":"unsorted"},"lang":"ja","ids":["t%d"],"now":"2026-11-12T00:00:00.000Z"}`, p, name, i+1))
 		perform(fmt.Sprintf(`{"action":"@matomezu/taskboard:ticket-history-add","args":{"ticket":"t%d","topic":"@matomezu/taskboard:topic-status","text":"widget note %d"},"lang":"ja","ids":["h%d"],"now":"2026-11-12T00:00:00.000Z"}`, i+1, i+1, i+1))
 	}
 	perform(`{"action":"@matomezu/taskboard:ticket-complete","args":{},"on":{"record":"t1"},"lang":"ja","ids":["h9"],"now":"2026-11-12T00:00:00.000Z"}`)

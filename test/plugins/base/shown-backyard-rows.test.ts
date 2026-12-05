@@ -52,7 +52,8 @@ function setup() {
   }
   const T = (id: string) => `@matomezu/taskboard:${id}`
   const project = (perform(T("project-add"), { name: "鳥の図鑑" }).result as { project: string }).project
-  const ticket = (perform(T("ticket-add"), { project, name: "t" }).result as { ticket: string }).ticket
+  const ticket = (perform(T("ticket-add"), { project, name: "t", lane: "unsorted" }).result as { ticket: string })
+    .ticket
   expect(perform(T("ticket-complete"), {}, { record: ticket }).ok).toBe(true)
   const written = perform(T("release-note-write"), {
     ticket,

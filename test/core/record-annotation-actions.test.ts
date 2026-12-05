@@ -24,7 +24,8 @@ function ready() {
     on?: unknown,
   ) => { ok: boolean; result: Record<string, string> }
   const project = perform("@matomezu/taskboard:project-add", { name: "P", prefix: "P-" }).result.project as string
-  const ticket = perform("@matomezu/taskboard:ticket-add", { project, name: "widget" }).result.ticket as string
+  const ticket = perform("@matomezu/taskboard:ticket-add", { project, name: "widget", lane: "unsorted" }).result
+    .ticket as string
   const worldWith = (notes: Readonly<Record<string, Readonly<Record<string, readonly Annotation[]>>>> = {}): World => {
     const s = store.state.getState()
     return {
@@ -103,7 +104,8 @@ test("参加中の AI がいなければ、レコードにも付けられない"
   const store = newStore()
   const perform = store.actions.perform as unknown as (id: string, args: unknown) => { result: Record<string, string> }
   const project = perform("@matomezu/taskboard:project-add", { name: "P", prefix: "P-" }).result.project as string
-  const ticket = perform("@matomezu/taskboard:ticket-add", { project, name: "w" }).result.ticket as string
+  const ticket = perform("@matomezu/taskboard:ticket-add", { project, name: "w", lane: "unsorted" }).result
+    .ticket as string
   const room = perform("@matomezu/base:workroom-add", { name: "A", bird: "inko" }).result.workroom as string
   const s = store.state.getState()
   const world: World = {

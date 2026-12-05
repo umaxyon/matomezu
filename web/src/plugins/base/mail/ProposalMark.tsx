@@ -2,7 +2,7 @@
 import { useMessages } from "../../../ui/i18n"
 import { kit } from "../kit"
 import { MailMarkLabel } from "./MailMark"
-import { proposalOf } from "./proposal"
+import { proposalOf } from "./proposal-props"
 import type { MailMarkProps } from "./slots"
 
 export function ProposalMark({ mail }: MailMarkProps) {
