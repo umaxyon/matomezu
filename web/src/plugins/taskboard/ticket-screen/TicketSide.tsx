@@ -152,7 +152,7 @@ export function AnswerSheetSide({
   onClose: () => void
 }) {
   const t = useMessages(kit)
-  const { sheet, title } = bubble
+  const { sheet, state, title } = bubble
   // ［答える］: 作業ブックのページ一覧と同じく、「開く／分割で開く」でクエスチョンの最初のページを開く（チケットスクリーンを残す）
   const choice = useBookOpenChoice({ book: sheet.book, ...(pages[0] ? { page: pages[0].id } : {}), keepHere: true })
   return (
@@ -163,7 +163,7 @@ export function AnswerSheetSide({
         </span>
         {by && <WriterBird by={by} />}
         <span className={styles.questionMeta}>
-          {whenOf(sheet.openedAt)} {t(SHEET_STATES[sheet.state])}
+          {whenOf(sheet.openedAt)} {t(SHEET_STATES[state])}
         </span>
         <span className={styles.bandEnd}>
           <button type="button" className={styles.close} onClick={onClose}>
@@ -179,7 +179,7 @@ export function AnswerSheetSide({
           </li>
         ))}
       </ol>
-      {sheet.state === "answering" && (
+      {state === "answering" && (
         <div className={styles.answerButtons}>
           <ActionButton primary onClick={choice.onClick}>
             {t("Answer")}

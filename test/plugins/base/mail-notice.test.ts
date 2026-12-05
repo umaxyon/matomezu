@@ -45,8 +45,9 @@ const mail = (kind: string, props: unknown, visited: boolean): Mail => ({
 const question = (visited: boolean) => mail(QUESTION_MAIL.id, { sheet: "s1", title: "問い" }, visited)
 const seen = (m: Mail): Mail => ({ ...m, seenAt: "2026-12-01T00:02:00.000Z" })
 
-const noticed = (m: Mail, s: AnswerSheet["state"]) => {
-  const records = { [ANSWER_SHEET.id]: { s1: sheet(s) }, [CLOSE_REQUEST.id]: { r1: request } }
+// s はシートの状態（gone はシートが無い: サブミットしてアンサー控えになった）
+const noticed = (m: Mail, s: AnswerSheet["state"] | "gone") => {
+  const records = { [ANSWER_SHEET.id]: s === "gone" ? {} : { s1: sheet(s) }, [CLOSE_REQUEST.id]: { r1: request } }
   return awaitingMailsFrom(
     CORE_CATALOG,
     readerOf(CORE_CATALOG, sourceOf(records), awaitsUserReadsOf(CORE_CATALOG)),
@@ -59,7 +60,7 @@ test.each([
   ["クエスチョン郵便: 答えている途中で、行き先を見ていない", question(false), "answering", 1],
   ["クエスチョン郵便: 答えている途中で、行き先を見た", question(true), "answering", 0],
   ["クエスチョン郵便: 郵便箱で見たが、行き先を見ていない", seen(question(false)), "answering", 1],
-  ["クエスチョン郵便: サブミットした", question(false), "submitted", 0],
+  ["クエスチョン郵便: サブミットした（シートが無い）", question(false), "gone", 0],
   [
     "クローズリクエスト郵便: 尋ねている途中で、行き先を見た",
     mail(CLOSE_REQUEST_MAIL.id, { request: "r1", title: "t", body: "" }, true),
