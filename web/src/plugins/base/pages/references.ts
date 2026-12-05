@@ -2,8 +2,13 @@
 // 指す先が書庫に在り、ゴミ箱に無く、このブックの中に無く、同じ先を指す参照エントリがこのブックに無いかは、土台が書庫を読んで確かめる（core/references.ts）
 import { z } from "zod"
 import { findReference, lineupOf } from "../../../core/book"
+import { REFERENCE_OF } from "../../../core/core-catalog"
+import { idRef } from "../../../core/id-ref"
 import { kit } from "../kit"
 import { addReference, moveEntry, removeReference } from "../utils/lineup"
+
+// 参照エントリの id を受ける引数
+export const REFERENCE = idRef(z.string().min(1))
 
 export const REFERENCE_ADD = kit.defineAction({
   id: "reference-add",
@@ -13,7 +18,7 @@ export const REFERENCE_ADD = kit.defineAction({
   title: "Add reference",
   target: "book",
   args: z.strictObject({
-    of: z.strictObject({ kind: z.enum(["page", "binder"]), id: z.string().min(1) }),
+    of: REFERENCE_OF,
     index: z.number().int().min(0).optional(),
   }),
   permissionScope: "book",
@@ -31,7 +36,7 @@ export const REFERENCE_REMOVE = kit.defineAction({
     "Remove a reference from the book's lineup: reference is its id. What it points to does not change. Returns nothing. Refused for a reference not in the book.",
   title: "Remove reference",
   target: "book",
-  args: z.strictObject({ reference: z.string().min(1) }),
+  args: z.strictObject({ reference: REFERENCE }),
   permissionScope: "book",
   run: (book, args) => {
     if (!findReference(book, args.reference)) return null
@@ -46,7 +51,7 @@ export const REFERENCE_MOVE = kit.defineAction({
     "Move a reference to index among the entries of the book's lineup counted without it (the end without index), which reorders the page tabs. Returns nothing. Refused for a reference not in the book, an index past the end, or when the reference would stay where it is.",
   title: "Move reference",
   target: "book",
-  args: z.strictObject({ reference: z.string().min(1), index: z.number().int().min(0).optional() }),
+  args: z.strictObject({ reference: REFERENCE, index: z.number().int().min(0).optional() }),
   permissionScope: "book",
   run: (book, args) => {
     const ids = lineupOf(book).map(e => e.id)

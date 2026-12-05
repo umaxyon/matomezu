@@ -10,6 +10,7 @@ import { titlesIn } from "../../../core/entry-titles"
 import { HOME_ID, type HomeOrFolder, type Library } from "../../../core/folders"
 import { bookOf, withBinderEntry } from "../../../core/folders-books"
 import { outsideBinderIn, pinnedCount } from "../../../core/folders-tree"
+import { idRef } from "../../../core/id-ref"
 import { inspect } from "../../../core/inspect"
 import type { StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
@@ -31,12 +32,12 @@ import { placedMade } from "./moves"
 // 入れるフォルダを言わないときは、位置 index も言えない（日付フォルダが、まだ無いかもしれない）
 const withFolder = <T extends typeof NEW_PAGE_ARGS>(args: T) =>
   args
-    .extend({ folder: z.string().min(1).optional() })
+    .extend({ folder: idRef(z.string().min(1)).optional() })
     .refine(a => a.folder !== undefined || a.index === undefined, { path: ["index"], message: "index needs folder" })
 const PAGE_CREATE_ARGS = withFolder(NEW_PAGE_ARGS)
 // 上書きして作るときは、入れるフォルダ（書庫ホーム・フォルダ）と、消えると利用者が確かめた物の id replaces（今 同じ名前で在る物がそれと違えば断る）を言う
 const withReplaced = <T extends typeof NEW_PAGE_ARGS>(args: T) =>
-  args.extend({ folder: z.string().min(1), replaces: z.string().min(1) })
+  args.extend({ folder: idRef(z.string().min(1)), replaces: idRef(z.string().min(1)) })
 const PAGE_CREATE_OVER_ARGS = withReplaced(NEW_PAGE_ARGS)
 
 export const PAGE_CREATE = kit.defineAction({

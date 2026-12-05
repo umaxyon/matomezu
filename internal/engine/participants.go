@@ -163,7 +163,7 @@ func (e *Engine) JoinedBriefing(settings json.RawMessage, workroom string, folde
 	return e.briefing(string(settings), workroom, string(f), budget), nil
 }
 
-// HandoffDue は、ワークルーム workroom の AI が、ターンを終える前に書く引継ぎページの頼み（AI に渡す英語の文。引継ぎ対象チケットが無い・書けなければ空）。
+// HandoffDue は、ワークルーム workroom の AI が、ターンを終える前にする、前の作業の事とノートを書いて会話を空にする頼み（AI に渡す英語の文。引継ぎ対象チケットが無い・そのレコードが無ければ空）。
 // 引継ぎ対象チケットはレコードから決まるので、レコードを引く口 src を渡す
 func (e *Engine) HandoffDue(workroom string, src Source) (text string, err error) {
 	defer e.lock(&err)()

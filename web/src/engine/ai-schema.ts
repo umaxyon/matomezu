@@ -1,6 +1,7 @@
 // AI に見せる形（zod の形を書き出した JSON Schema）と、引数が形に合わないときの AI への文
 
 import { z } from "zod"
+import { ID_REF } from "../core/id-ref"
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
 type Obj = { [key: string]: Json }
@@ -10,7 +11,18 @@ const isObj = (v: Json | undefined): v is Obj => typeof v === "object" && v !== 
 // zod の形 schema を、AI に見せる JSON Schema にする: $schema の行は外し、何度も出る部分は、そのほうが短くなるなら $defs に 1 回だけ書いて $ref で指す
 export function aiSchema(schema: z.ZodType): Obj {
   const { $schema: _, ...out } = z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as Obj
-  return shared(out)
+  return shared(withoutIdRefs(out) as Obj)
+}
+
+// id の入る所の印（core/id-ref.ts。meta なので JSON Schema に出る）を外した形（AI に見せる形は、印の有る無しで変えない）
+function withoutIdRefs(v: Json): Json {
+  if (Array.isArray(v)) return v.map(withoutIdRefs)
+  if (!isObj(v)) return v
+  return Object.fromEntries(
+    Object.entries(v)
+      .filter(([k, x]) => !(k === ID_REF && x === true))
+      .map(([k, x]) => [k, withoutIdRefs(x)]),
+  )
 }
 
 // 同じ部分（大きい物から）を $defs に移す。名前は、その部分が出るプロパティの名前（id ならその名前の部分）から付ける

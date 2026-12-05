@@ -89,3 +89,38 @@ export async function joinParticipant(
   expect(accepted, JSON.stringify(accepted)).toMatchObject({ ok: true })
   return { participant, room, headers: { ...aiAuth(), "X-Matomezu-Participant": participant } }
 }
+
+const longId = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{64})$/
+const idHead = /^[0-9a-f]{8}$/
+
+// AI の口の答え answer の中の id の頭（8 文字の値とキー）を、画面の口（/api/data・/api/books-for-test）で読める完全な id に戻した物。
+// AI の答えの id を、画面の口や画面のデータと比べるテストのため。頭が 1 つの id に決まらない物は、そのまま
+export async function fullIds<T>(page: Page, answer: T): Promise<T> {
+  const known: string[] = []
+  const collect = (v: unknown) => {
+    if (typeof v === "string") {
+      if (longId.test(v)) known.push(v)
+    } else if (Array.isArray(v)) {
+      v.forEach(collect)
+    } else if (v && typeof v === "object") {
+      for (const [k, x] of Object.entries(v)) {
+        collect(k)
+        collect(x)
+      }
+    }
+  }
+  collect(await (await page.request.get("/api/data")).json())
+  collect(await (await page.request.get("/api/books-for-test")).json())
+  const full = (s: string) => {
+    if (!idHead.test(s)) return s
+    const hits = new Set(known.filter(id => id.startsWith(s)))
+    return hits.size === 1 ? [...hits][0] : s
+  }
+  const walk = (v: unknown): unknown => {
+    if (typeof v === "string") return full(v)
+    if (Array.isArray(v)) return v.map(walk)
+    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [full(k), walk(x)]))
+    return v
+  }
+  return walk(answer) as T
+}

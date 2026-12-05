@@ -2,7 +2,7 @@
 // どちらもチケットが対象で、カレントワークは others で書く。
 // AI は自分のワークルームだけを動かす（workroom を受けない）。利用者は workroom でワークルームを選ぶ
 import { z as zod } from "zod"
-import { type Actor, isAI, NO_WORKROOM, workroomOfActor } from "../../../plugin-api"
+import { type Actor, idRef, isAI, NO_WORKROOM, workroomOfActor } from "../../../plugin-api"
 import { READS_WORKROOM_KEYS } from "../../base"
 import { byOf, type Records, readsBy, workroomsOf } from "../by"
 import { kit } from "../kit"
@@ -24,7 +24,7 @@ import {
   workingTicketsOf,
 } from "./work"
 
-const WORKROOM_ARG = zod.string().min(1).optional()
+const WORKROOM_ARG = idRef(zod.string().min(1)).optional()
 
 // 動かすワークルーム: AI は自分のワークルーム（workroom を渡せば断る）、利用者は workroom（id か名前）
 function workroomFor(actor: Actor, ref: string | undefined, ctx: Records): { id: string } | { declined: string } {

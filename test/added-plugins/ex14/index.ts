@@ -2,7 +2,7 @@
 // ex9 の棚は writableBy に ex14 を書いて許している。棚のレコードのうち、書き換える stamps と、閉じたかの closed だけを知っている。
 // 棚が閉じられたら、その棚のスタンプに封をする（フォローステップ。ex9 のアクションと同じ 1 回で、ex9 は ex14 を知らない）。
 // 図面のページの名前を、ページごとのレコードに写して持つ（ブック・ページを見るフォローステップ。どのアクションで変わっても同じ 1 回で写す）
-import { definePlugin, type EntryFollowStepDef, type FollowStepDef, z } from "matomezu"
+import { definePlugin, type EntryFollowStepDef, type FollowStepDef, idRef, z } from "matomezu"
 import { kit } from "./kit"
 
 // ex9 の棚の種類（ほかのプラグインの種類は、型でなく id で指す）
@@ -30,7 +30,7 @@ export const STAMP_ADD = kit.defineAction({
   target: STAMP.id,
   writes: [SHELF],
   reads: args => [{ subject: SHELF, id: args.shelf }],
-  args: z.strictObject({ shelf: z.string().min(1), mark: z.string().trim().min(1).max(20) }),
+  args: z.strictObject({ shelf: idRef(z.string().min(1)), mark: z.string().trim().min(1).max(20) }), // shelf は id の入る所（AI が頭 8 文字で送ってよい）
   run: (now, args, ctx) => {
     if (now !== "none") return null
     const shelf = ctx.records?.[SHELF]?.[args.shelf] as { id: string; stamps?: number } | undefined
