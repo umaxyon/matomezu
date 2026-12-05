@@ -6,6 +6,7 @@ import { useActions, useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { EmojiText } from "../text/EmojiText"
 import { refusalMessage } from "../utils/refusal"
 import { PARTICIPANT_ACCEPT, PARTICIPANT_DECLINE } from "."
 import { PARTICIPANT_JOIN_DIALOG } from "./dialogs"
@@ -41,7 +42,9 @@ export function JoinRequestDialog({ args, onClose }: DialogProps<{ participant: 
             {requestRows(requested, tt).map(row => (
               <div key={row.label} className={row.long ? styles.requestLong : styles.requestRow}>
                 <dt>{tt(row.label)}</dt>
-                <dd>{row.value}</dd>
+                <dd>
+                  <EmojiText text={row.value} />
+                </dd>
               </div>
             ))}
           </dl>
