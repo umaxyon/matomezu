@@ -322,3 +322,33 @@ test("完了のアクションで、チケットカードが完了のレーン�
     board.locator(`[data-lane="${first.doneLane}"]`).locator("[data-card]", { hasText: "完了させるチケット" }),
   ).toBeVisible()
 })
+
+test("ワークルームの枠の履歴に、そのワークルームが関わったチケット履歴の行が、チケットの番号と題のバッヂを添えて出て、番号を押すとボードでそのチケットカードに鳥が立ち寄る（カードの無いチケットの番号は押せない）", async ({
+  page,
+}) => {
+  await page.goto(CONTROL_CENTER_URL)
+  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
+  const lane = first.lanes!.find(l => l.kind === "lane")!.id
+  const added = await aiPerform(page, {
+    action: "@matomezu/taskboard:ticket-add",
+    args: { project: first.id, name: "枠の行", lane },
+  })
+  const ticket = added.result!.ticket!
+  const own = (await storedRecords<Row>(page.request, "@matomezu/taskboard:ticket")).find(t => t.id === ticket)!
+    .createdBy!.workroom!.id
+  await page.locator(`[data-workroom="${own}"]`).getByRole("button").first().click()
+  const history = page.locator('[data-column="history"]')
+  await expect(history).toContainText("起票")
+  await expect(history).toContainText("担当なし")
+  // 未分類のチケット（未分類は出ていない）は、カードがボードに無いので、番号を押せない
+  await aiPerform(page, {
+    action: "@matomezu/taskboard:ticket-add",
+    args: { project: first.id, name: "未分類の行", lane: "unsorted" },
+  })
+  await expect(history.getByRole("button", { name: /0002$/ })).toBeDisabled()
+  // 番号を押すと［ボードで見る］と同じく、タスクボードが出て、鳥がチケットカードに立ち寄る
+  await history.getByRole("button", { name: /0001$/ }).first().click()
+  await expect(page.locator(`[data-card="${ticket}"]`)).toBeVisible()
+  await expect(page.locator("[data-card-visit]")).toBeVisible({ timeout: 10_000 })
+})

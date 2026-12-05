@@ -748,6 +748,7 @@ test("matomezu/ui が出す名前", () => {
     "useSettings",
     "useShapeMarks",
     "useShapeScene",
+    "useSheetQuestions",
     "useShowBook",
     "useShowBookmarks",
     "useShowControlCenter",
