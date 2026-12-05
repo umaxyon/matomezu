@@ -1,7 +1,7 @@
 // e2e が読む物（リポジトリからの相対のパス）を、e2e/ と playwright の設定から辿って集める。
 // 辿るのは、相対の import（import・export … from・副作用の import・import()）と、リポジトリからのパスの文字列（"test/…"・"scripts/…"）。
 // 文字列がフォルダを指せば、その下を全部読むとする。辿った先が TS なら、その先も同じに辿る
-// 取り込みのキュー（merge-queue.ts）が e2e を外してよいかを決めるのと、規約を見張るテスト（test/rules/workflow.test.ts）が使う
+// 規約を見張るテスト（test/rules/workflow.test.ts）が使う。辿る部品は unit-select.ts も使う
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { dirname, join, relative, resolve, sep } from "node:path"
 
@@ -25,14 +25,14 @@ export const repoPathsIn = (text: string): string[] =>
 
 const slashed = (p: string) => p.split(sep).join("/")
 
-function filesBelow(dir: string): string[] {
+export function filesBelow(dir: string): string[] {
   if (!existsSync(dir)) return []
   return readdirSync(dir, { withFileTypes: true }).flatMap(e =>
     e.isDirectory() ? filesBelow(join(dir, e.name)) : [join(dir, e.name)],
   )
 }
 
-const withTs = (p: string) => (existsSync(p) ? p : ([".ts", ".tsx"].map(e => p + e).find(existsSync) ?? p))
+export const withTs = (p: string) => (existsSync(p) ? p : ([".ts", ".tsx"].map(e => p + e).find(existsSync) ?? p))
 
 // 辿り始める所: e2e/ の下の TS と、根の playwright の設定
 export function e2eEntries(root: string): string[] {

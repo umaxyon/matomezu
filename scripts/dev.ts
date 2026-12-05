@@ -40,7 +40,7 @@ const fonts = await copyFonts()
 if (fonts !== 0) process.exit(fonts)
 
 // 自分で止めた子（立て直すため）。これ以外の子が止まったら、もう片方も止めて終わる（止まった常駐を自分で立て直さない。
-// WSL の取り込みのキューは常駐を止めてから立て直すので、ここで立て直すと取り合いになる）
+// WSL のテスター（tester.ts）は常駐を止めてから立て直すので、ここで立て直すと取り合いになる）
 const stopped = new WeakSet<Bun.Subprocess>()
 let watch: Bun.Subprocess
 let serve: Bun.Subprocess
@@ -91,7 +91,7 @@ async function follow(
     }
   }
   let built = true
-  // 取り込みのキューが常駐を入れ替えるときの置き場（.new）と別の名前にする
+  // テスターが常駐を入れ替えるときの置き場（.new）と別の名前にする
   const fresh = `${exe}.dev-follow`
   if ((await goBuild(fresh)) !== 0) {
     say("常駐の go build に失敗した。今の常駐のまま続ける")
