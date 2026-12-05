@@ -5,7 +5,7 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from "rea
 import type { MessageKey } from "../../../plugin-api"
 import { useCommand, useMessages } from "../../../plugin-api/ui"
 import type { Block, Decoration } from "../../base"
-import { RichBar, type RichInputHandle, Stand } from "../../base/ui"
+import { onPressAnywhere, RichBar, type RichInputHandle, Stand } from "../../base/ui"
 import styles from "./BoxBars.module.css"
 import { BOX_DECORATE_BLOCK, BOX_OPEN_SETTINGS, BOX_SET_BLOCK, BOX_SET_VALIGN } from "./commands"
 import { type BlockBarLook, BOX_ADD_WRITE } from "./in-place"
@@ -62,8 +62,7 @@ function Choice<V extends string>({
     const down = (e: PointerEvent) => {
       if (!(e.target instanceof Node && ref.current?.contains(e.target))) setOpen(false)
     }
-    document.addEventListener("pointerdown", down, true)
-    return () => document.removeEventListener("pointerdown", down, true)
+    return onPressAnywhere(down)
   }, [open])
   return (
     <div ref={ref} className={styles.choice}>

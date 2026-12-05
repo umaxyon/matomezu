@@ -14,6 +14,7 @@ import { useCatalog, useInstance, useUiCatalog } from "../../../ui/store-context
 import { useActions, useStage } from "../../../ui/view-hooks"
 import { useCloseFooterMenu } from "../footer-menu/footer-menu-context"
 import { kit } from "../kit"
+import { onPressAnywhere } from "../utils/iframes"
 import styles from "./ToolboxView.module.css"
 import { panelOf, placesHere, toolboxOf } from "./toolbox"
 import { useCanPlace } from "./use-can-place"
@@ -117,10 +118,10 @@ function ShapePanel({
       e.stopPropagation()
       setOpen(false)
     }
-    window.addEventListener("pointerdown", outside, true)
+    const stopPress = onPressAnywhere(outside)
     window.addEventListener("keydown", onEscape, true)
     return () => {
-      window.removeEventListener("pointerdown", outside, true)
+      stopPress()
       window.removeEventListener("keydown", onEscape, true)
     }
   }, [open])

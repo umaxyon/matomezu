@@ -155,6 +155,21 @@ test("鳥の道具で字を選ぶと、その字のそばにスタンドが出�
     .toBe(1)
 })
 
+test("鳥の道具で字を選んで出たスタンドは、書きかけが無ければ枠の中を押すと閉じる", { tag: "@chromium" }, async ({
+  page,
+}) => {
+  await joinedAiAuth() // 鳥の道具は、参加した AI がいるときに選べる
+  await openFirstBook(page)
+  await expect(frameOf(page).getByText("午後")).toBeVisible()
+  await switchTool(page, "@matomezu/base:bird")
+  const { from, to } = await wordEnds(page, "会議を")
+  await dragSelect(page, from, to)
+  await expect(tellStand(page)).toBeVisible()
+  // 枠の中の押しは外の文書へ届かないので、枠の文書でも受けて閉じる
+  await frameOf(page).getByRole("heading", { name: "報告 & 予定" }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+})
+
 test("右クリックで HTML のページのメニューが出る。枠の中を押すと閉じる", async ({ page }) => {
   await openFirstBook(page)
   await frameOf(page).getByText("午後").click({ button: "right" })
