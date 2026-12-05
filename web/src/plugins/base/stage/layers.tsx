@@ -1,5 +1,5 @@
 // ステージのレイヤー（スロット book-layers に置くウィジェット）: 紙の白い面を描くレイヤーと、印刷区画の区切りの線を描くレイヤーと、開いたページをそのタイプが選んだプレゼンテーションのビューで描くレイヤー。
-// 紙の面は、アンカーの表に紙として知らせる（stand/anchors の PAPER_ANCHOR）。紙の面と区切りの線は紙の座標の枠（PaperFrame）に描き、ポインタは受けない（上のレイヤーとステージが受ける）。ページが無い・紙を出せないときは描かない（紙の知らせは BookContentLayer が出す）
+// 紙の面は、スタンドと枠を立てる紙として知らせる（stand/anchors の PAPER）。紙の面と区切りの線は紙の座標の枠（PaperFrame）に描き、ポインタは受けない（上のレイヤーとステージが受ける）。ページが無い・紙を出せないときは描かない（紙の知らせは BookContentLayer が出す）
 
 import { type ReactNode, useLayoutEffect, useMemo } from "react"
 import { pageType } from "../../../core/core-catalog"
