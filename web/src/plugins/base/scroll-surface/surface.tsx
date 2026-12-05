@@ -16,6 +16,8 @@ export interface ScrollSurfaceRefs {
   scroll(el: HTMLElement | null): void
   content(el: HTMLElement | null): void
   zoom: number
+  // 今の見える所の幅で測った、中身に当てる倍率（zoom を描き直す前に、親のレイアウトの効果などから読む。スクロールする要素がまだ無ければ zoom）
+  zoomNow(): number
 }
 
 // スクロールする要素 scroll の中の、中身の要素 content（広さ size）の今の並び（測る）
@@ -30,7 +32,7 @@ function layoutOf(scroll: HTMLElement, content: HTMLElement, size: Size): Surfac
 }
 
 // スクロールする要素 scroll の見える所の幅（スクロールバーを除く。小数まで測って切り捨てる）
-export const roomOf = (scroll: HTMLElement): number =>
+const roomOf = (scroll: HTMLElement): number =>
   Math.floor(scroll.getBoundingClientRect().width - (scroll.offsetWidth - scroll.clientWidth))
 
 // 向け先のステージで、ビューがスクロールする所を知らせているか（index.ts の scrollSurfaceOf に渡す）
@@ -53,6 +55,7 @@ export function useScrollSurface(size: Size): ScrollSurfaceRefs {
   const setSeen = useSetPluginState(kit, SURFACE_SEEN)
   const resetSeen = useResetPluginState(kit, SURFACE_SEEN)
   const [scroll, setScroll] = useState<HTMLElement | null>(null)
+  const scrollNow = useRef<HTMLElement | null>(null) // 付けたばかりの要素も読めるように（state は次に描くまで変わらない）
   const [content, setContent] = useState<HTMLElement | null>(null)
   const [room, setRoom] = useState(0) // 見える所の幅（スクロールバーを除く）
   const sizeNow = useRef(size)
@@ -134,9 +137,17 @@ export function useScrollSurface(size: Size): ScrollSurfaceRefs {
     at.current = null
     tell()
   }, [zoom, ask])
+  const zoomNow = useCallback(() => {
+    const el = scrollNow.current
+    return shrinkTo(el ? roomOf(el) : room, sizeNow.current.w) * zoom
+  }, [room, zoom])
   return {
-    scroll: useCallback((el: HTMLElement | null) => setScroll(el), []),
+    scroll: useCallback((el: HTMLElement | null) => {
+      scrollNow.current = el
+      setScroll(el)
+    }, []),
     content: useCallback((el: HTMLElement | null) => setContent(el), []),
     zoom: shrinkTo(room, size.w) * zoom,
+    zoomNow,
   }
 }
