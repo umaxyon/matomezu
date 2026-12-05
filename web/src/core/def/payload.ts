@@ -69,9 +69,6 @@ export type ReceiverPayload = WhenUndelivered<ReceiverDestination> & {
 // レシーバーへの 1 通が添えられるアセットの数の上限（常駐の封筒の上限と同じ）
 export const PAYLOAD_ASSETS_MAX = 10
 
-// ほかのホストへ運ぶワークルーム宛ての 1 通の文の字数の上限（受けるホストが受ける上限。超える 1 通は常駐がバルクを書く前に断る。このホストの中の送り先には無い）
-export const PAYLOAD_HOST_TEXT_MAX = 4000
-
 export const isReceiverPayload = (p: Payload): p is ReceiverPayload => "receiver" in p.to
 
 // ほかのホストの送り先か（hostId か host を書いた物）
