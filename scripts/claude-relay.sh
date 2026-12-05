@@ -11,5 +11,6 @@ cd "$(dirname "$0")/.."
 . scripts/relay-log/relay.sh
 
 relay_prepare claude "$@"
+relay_sessions_scope
 if [ "$RELAY_OK" = 1 ]; then ANTHROPIC_BASE_URL="$RELAY_BASE$(relay_name_path)" exec ${SESSIONS_SCOPE[@]+"${SESSIONS_SCOPE[@]}"} claude "$@"; fi
 exec ${SESSIONS_SCOPE[@]+"${SESSIONS_SCOPE[@]}"} claude "$@"
