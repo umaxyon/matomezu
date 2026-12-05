@@ -215,6 +215,10 @@ test("名乗れなかったら、同じつながりでは送り直さず、つ�
   })
   await flush()
   expect(s.holds().length).toBe(2)
+  // 名乗れなかった訳を常駐のログに書く。答えのあった名乗りは、答えが遅いとは書かない
+  s.tick()
+  await flush()
+  expect(s.logged()).toEqual([["c1", "could not hold 2 entries as c1: status 404; waiting for the next connection"]])
   // 窓が変わっても、同じつながりでは送らない
   s.store.actions.showBook("b1")
   await flush()
