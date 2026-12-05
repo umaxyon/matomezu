@@ -17,9 +17,9 @@ import { STORY } from "../story"
 import { type ShownBoard, shownBoardOf, storiesOf, storyChoiceLabel, withShownBoard } from "../story/shown"
 import { StoryMap } from "../story/ui"
 import { TICKET } from "../ticket"
-import { TICKET_FILTER } from "../wide-search"
 import { FilterIndicator } from "../wide-search/FilterIndicator"
 import { filterTickets } from "../wide-search/filter"
+import { useTicketFilter } from "../wide-search/useTicketFilter"
 import { MAXIMIZED, SHOWN_BOARD } from "."
 import { BoardLanes } from "./BoardLanes"
 import { BoardSlide } from "./BoardSlide"
@@ -38,7 +38,7 @@ export function TaskboardView() {
   const stories = useRecords(STORY.id, { where: [] })
   const shownBoards = usePluginState(kit, SHOWN_BOARD)
   const updateShownBoards = useUpdatePluginState(kit, SHOWN_BOARD)
-  const filter = usePluginState(kit, TICKET_FILTER)
+  const filter = useTicketFilter()
   const tickets = filterTickets(allTickets, filter, stories)
   const workrooms = useRecords(WORKROOM_SUBJECT, { where: [] })
   const settings = useBoardSettings()
