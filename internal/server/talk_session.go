@@ -183,14 +183,10 @@ func (h *Hub) TalkedBy(sessionID string, p aiProgram, candidates []string, joine
 			if n.SessionID != sessionID || !s.accepted() || !n.ready() {
 				continue
 			}
-			before, _ := time.Parse(time.RFC3339Nano, n.Called)
-			n.Called = calledAt(n.Called, now)
-			h.participantNotes[s.ID] = n
-			if now.Sub(before) >= callsAnnounceGap {
+			if h.noteCalledLocked(s.ID, now) {
 				changed = true
-				h.broadcast("participant-calls", map[string]any{"participant": s.ID, "at": n.Called})
-				h.kickRooms() // 有効時間を過ぎていた参加者が、また生きている
 			}
+			h.turnStartedLocked(s.ID, now) // stall.go
 		}
 	}
 	// 誰にも結ばれていない会話の参加者が外れていれば、ターンの始まりに 1 度だけ AI に伝え、外れたと分かるセッション名を渡す（departure.go）

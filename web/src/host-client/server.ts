@@ -25,7 +25,6 @@ import {
   withRecordAnnotations,
 } from "../core/record-annotation"
 import { restoreCounters, restoreRecords, withCounters, withRecords } from "../core/records"
-import type { LiveWake } from "../core/settings"
 import { type Unfinished, unfinishedOf } from "../core/unfinished"
 import type { Warning } from "../core/warnings"
 import type {
@@ -38,7 +37,7 @@ import type {
   PendingMessage,
   UpdateStatus,
 } from "../store/host-state"
-import type { Build, ContextUse, ForeignChange, MatomezuInstance, ParticipantLive } from "../store/state"
+import type { Build, ForeignChange, MatomezuInstance, ParticipantLive } from "../store/state"
 import type { HostClient, Loaded } from "./client"
 import { createLinkWatch } from "./link-watch"
 import { builtinFileUrl, pluginFileReader } from "./plugin-files"
@@ -65,6 +64,7 @@ import {
   OkSchema,
   PAGE_USERS_ANSWER,
   ParticipantCallSchema,
+  ParticipantLiveFieldsSchema,
   ParticipantLiveSchema,
   ParticipantReadySchema,
   PENDING_MESSAGES,
@@ -183,26 +183,16 @@ const browserNet: Net = {
 // 常駐につながる前に止めた窓（開き方の案内・起動エラーの画面）を読み直す。運ぶ物は無い
 export const reloadStoppedWindow = (): void => browserNet.reload()
 
-// 参加者の様子のうち、空でない物（モデルもブランチもコンテキストの量も無く、起こす知らせを渡せる matomezu watch もつながっておらず、
-// 会話を空にできるとも名乗っておらず、起動し直さないと AI ごとの部品の更新が入らないのでもなければ undefined）
-const liveOf = (v: {
-  model?: string | undefined
-  branch?: string | undefined
-  wake?: LiveWake | undefined
-  contextUse?: ContextUse | undefined
-  refreshable?: true | undefined
-  pendingUpdate?: "restart" | undefined
-}): ParticipantLive | undefined =>
-  v.model || v.branch || v.wake || v.contextUse || v.refreshable || v.pendingUpdate
-    ? {
-        ...(v.model ? { model: v.model } : {}),
-        ...(v.branch ? { branch: v.branch } : {}),
-        ...(v.wake ? { wake: v.wake } : {}),
-        ...(v.contextUse ? { contextUse: v.contextUse } : {}),
-        ...(v.refreshable ? { refreshable: v.refreshable } : {}),
-        ...(v.pendingUpdate ? { pendingUpdate: v.pendingUpdate } : {}),
-      }
-    : undefined
+// 参加者の様子のうち、空でない項目だけの物（どの項目も空なら undefined。participant-live の知らせの participant などの、様子でない物は落とす）
+const liveOf = (v: z.output<typeof ParticipantLiveFieldsSchema>): ParticipantLive | undefined => {
+  const kept = Object.fromEntries(
+    Object.keys(ParticipantLiveFieldsSchema.shape).flatMap(k => {
+      const value = v[k as keyof typeof v]
+      return value ? [[k, value]] : []
+    }),
+  )
+  return Object.keys(kept).length > 0 ? (kept as ParticipantLive) : undefined
+}
 
 // 読み直しをまたいで運ぶ物: 読み直す前に知らされた、読めない物のフォルダへ移った・戻った物の知らせ（notice）と、書きかけ置き場の書きかけ（unfinished）
 interface Carried {

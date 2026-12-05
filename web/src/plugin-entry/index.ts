@@ -208,6 +208,7 @@ export {
   NOT_CALLED,
   NOT_DRAWN,
   NOT_REQUESTED,
+  NOT_STALLED,
   newClash,
   nextItemId,
   OUTBOX_LETTER_WRITE_DIALOG,

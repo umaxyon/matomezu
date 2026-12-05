@@ -148,6 +148,7 @@ type Hub struct {
 	ralliesSent      map[rallySentKey]int                  // ほかのホストへ送った向き → 送り手の利用者トリガートークの後に送った数（rally.go）
 	approvalWaits    recent[pendingReceive]                // ほかのホストで承認を待つかもしれない、届かなかった結果の先を書いた 1 通（approvalWaitKey → その先。peer_payload.go）
 	hostQueues       hostQueues                            // ほかのホストへ運ぶのを待つ matomezu ペイロード（ホストごと。peer_payload.go）
+	stalls           map[string]stallNote                  // 参加者の id → 停滞の様子と、決めるのに要る常駐だけが知る様子（stall.go）
 	pending          []pendingMessage                      // 承認待ちの AI 間メッセージ（届いた順。メモリだけ。pending_message.go）
 	next             int
 	actionNow        time.Time                 // 前に、時点の無いアクションに入れた時点（Perform。時計が後ろへ戻っても、これより後にする）

@@ -186,8 +186,8 @@ func TestContextUseHookSendsTheUse(t *testing.T) {
 	sendContextUse(hookInput{SessionID: "S1"}, read, nil)
 	space, _ := json.Marshal(process.Space())
 	want := []string{
-		`{"contextUse":{"used":120000,"aiScale":300000},"host":"100","hostSpace":` + string(space) + `,"sessionId":"S1"}`,
-		`{"contextUse":"unknown","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1"}`,
+		`{"afterTool":true,"contextUse":{"used":120000,"aiScale":300000},"host":"100","hostSpace":` + string(space) + `,"sessionId":"S1"}`,
+		`{"afterTool":false,"contextUse":"unknown","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1"}`,
 	}
 	if strings.Join(sent, "\n") != strings.Join(want, "\n") || reads != 2 {
 		t.Fatalf("sent = %v, reads = %d", sent, reads)
