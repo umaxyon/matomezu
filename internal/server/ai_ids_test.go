@@ -8,6 +8,30 @@ import (
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
+// AI の口（/api/ai/ の口）の全部が、答えの id を縮めるかの表 shortenedPatterns に載っている（表には足した口だけが載っている）
+func TestShortenedPatternsCoverEveryAIRoute(t *testing.T) {
+	t.Parallel()
+	routes := Handler(Options{Token: "secret"}).(*lanRoutes)
+	registered := map[string]bool{}
+	for _, pattern := range routes.all {
+		path := pattern
+		if _, p, ok := strings.Cut(pattern, " "); ok {
+			path = p
+		}
+		if strings.HasPrefix(path, "/api/ai/") {
+			registered[pattern] = true
+			if _, ok := shortenedPatterns[pattern]; !ok {
+				t.Errorf("%s is not in shortenedPatterns; write whether its answers are shortened", pattern)
+			}
+		}
+	}
+	for pattern := range shortenedPatterns {
+		if !registered[pattern] {
+			t.Errorf("%s is in shortenedPatterns but is not an AI route", pattern)
+		}
+	}
+}
+
 // 受けた値は、ちょうど 8 文字の小文字の 16 進で、知っている id の 1 つにだけ当たるときだけ完全な id に直す。2 つ以上なら候補を添えて断る
 func TestIDHeadsFull(t *testing.T) {
 	t.Parallel()
@@ -102,6 +126,33 @@ func TestAIArgsTakeIDHeadsOnlyWhereDeclared(t *testing.T) {
 	h.mu.Unlock()
 	if !strings.Contains(stored, `"detail":`+detail) {
 		t.Fatalf("the question page = %s; want detail %s", stored, detail)
+	}
+}
+
+// 形が値で変わる引数（置くアイテムの項目）も、そのアイテムの idRef の印の所（スクラップボックスの page）の先頭 8 文字を完全な id にして書く
+func TestAIItemPropsTakeIDHeads(t *testing.T) {
+	t.Parallel()
+	s, h := joinWorld(t, joinStore(t))
+	page := firstPageOfNewBook(t, h)
+	h.mu.Lock()
+	book := h.bookOfPage(page)
+	h.mu.Unlock()
+	out, err := h.Perform(performOne("@matomezu/base:page-add", json.RawMessage(`{"type":"@matomezu/drawing:drawing","title":"Shown"}`), &engine.On{Book: book}))
+	var added struct{ Page string }
+	if err != nil || !out.OK || json.Unmarshal(out.Result, &added) != nil || len(added.Page) <= idHeadLen {
+		t.Fatalf("page-add: %v %+v", err, out)
+	}
+	shown := added.Page
+	props := map[string]any{"page": shown[:idHeadLen], "area": map[string]any{"x": 0, "y": 0, "w": 100, "h": 100}, "scale": 1}
+	req, _ := json.Marshal(map[string]any{"action": "@matomezu/paper:item-place", "args": map[string]any{"item": "@matomezu/scrap:shape-scrap-box", "props": props}, "on": engine.On{Page: page[:idHeadLen]}})
+	if code, body := send(t, "POST", s.URL+"/api/ai/perform", string(req), joinedAI(t, s)); code != 200 || !strings.Contains(body, `"ok":true`) {
+		t.Fatalf("item-place with the page's first 8 characters = %d %s", code, body)
+	}
+	h.mu.Lock()
+	stored := string(h.pages[page].body)
+	h.mu.Unlock()
+	if !strings.Contains(stored, `"page":"`+shown+`"`) {
+		t.Fatalf("the page = %s; want the scrap box's page %s", stored, shown)
 	}
 }
 
