@@ -58,13 +58,12 @@ export function useShowMailPlaceAt(): (target: string, mail: Mail) => void {
       actions.showStage(target)
       if (openedEntry(stageIn(read().window, target)?.opened)?.id !== to.book) actions.openBook(target, to.book)
       if (to.page) actions.openPage(target, to.page)
-      const ids = to.ids
-      // 見せるのは、物の在りかを読むので、そのページの中身が届いてから
-      if (ids && ids.length > 0)
-        actions.whenContentsHeld(target, () => {
-          reveal(target, ids)
-          bringBird(target, { mail: mail.id, seq: ++visits, book: to.book, page: to.page ?? null, ids })
-        })
+      const ids = to.ids ?? []
+      // 見せるのは、物の在りかを読むので、そのページの中身が届いてから。物を指さない郵便は、鳥を紙に連れてくる（行き先がもう出ていても、開いたと分かる）
+      actions.whenContentsHeld(target, () => {
+        if (ids.length > 0) reveal(target, ids)
+        bringBird(target, { mail: mail.id, seq: ++visits, book: to.book, page: to.page ?? null, ids })
+      })
     },
     [actions, read, reveal, bringBird],
   )

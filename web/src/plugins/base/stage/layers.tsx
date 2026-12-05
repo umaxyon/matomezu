@@ -1,5 +1,5 @@
 // ステージのレイヤー（スロット book-layers に置くウィジェット）: 紙の白い面を描くレイヤーと、印刷区画の区切りの線を描くレイヤーと、開いたページをそのタイプが選んだプレゼンテーションのビューで描くレイヤー。
-// 紙の面と区切りの線は紙の座標の枠（PaperFrame）に描き、ポインタは受けない（上のレイヤーとステージが受ける）。ページが無い・紙を出せないときは描かない（紙の知らせは BookContentLayer が出す）
+// 紙の面は、アンカーの表に紙として知らせる（stand/anchors の PAPER_ANCHOR）。紙の面と区切りの線は紙の座標の枠（PaperFrame）に描き、ポインタは受けない（上のレイヤーとステージが受ける）。ページが無い・紙を出せないときは描かない（紙の知らせは BookContentLayer が出す）
 
 import { type ReactNode, useLayoutEffect, useMemo } from "react"
 import { pageType } from "../../../core/core-catalog"
@@ -15,6 +15,7 @@ import { kit } from "../kit"
 import { printAreaLines } from "../place/grow"
 import { startOf, unprintedSheets } from "../print-preview/entry-sheets"
 import { sheetKey } from "../print-preview/filled"
+import { usePaperAnchorRef } from "../stand/anchors"
 import { PaperFrame } from "../utils/PaperFrame"
 import { useContentHidden } from "./background-state"
 import styles from "./layers.module.css"
@@ -22,8 +23,9 @@ import { usePrintAreasHidden } from "./print-areas"
 
 export function PaperLayer() {
   const stage = useStage()
+  const paperRef = usePaperAnchorRef()
   if (stage === NO_STAGE || openedPage(stage.opened) === NO_PAGE) return null
-  return <PaperFrame stage={stage} className={styles.paper} aria-hidden="true" data-paper-surface />
+  return <PaperFrame ref={paperRef} stage={stage} className={styles.paper} aria-hidden="true" data-paper-surface />
 }
 
 // 可変ページの、印刷区画の境目の破線と、印刷しない印刷区画（何も載っていない印刷区画。印刷プレビューに並べない物と同じ）の薄い影
