@@ -69,6 +69,12 @@ export function ticketsByLane(tickets: readonly Ticket[], project: Project): Rea
   return out
 }
 
+// チケット ticket のチケットカードがプロジェクト project のタスクボードに出るか: レーンの並びにあるレーンか、未分類が出ているとき
+export function hasCard(project: Project, ticket: Pick<Ticket, "lane">): boolean {
+  const inLane = project.lanes.some(l => l.kind === "lane" && l.id === ticket.lane)
+  return inLane || project.lanes.some(l => l.kind === "unsorted" && l.shown)
+}
+
 // ボード board（プロジェクトボードかストーリーのボード）のレーンごとのチケットと、出すレーン（絞りの間は、絞りに合うチケットのある未分類も出す）。
 // tickets は絞りに合うチケット（絞っていなければ全部）
 export function laneViewOf(

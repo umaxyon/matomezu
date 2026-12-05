@@ -130,3 +130,22 @@
   color: var(--skin-text-muted);
   opacity: 0.45;
 }
+/* 履歴の行に添えるチケットの番号: 押すとボードでそのチケットカードに鳥が立ち寄る（ボードに出せないときは押せない） */
+.ticket {
+  all: unset;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--skin-accent);
+  cursor: pointer;
+}
+.ticket:hover {
+  text-decoration: underline;
+}
+.ticket:focus-visible {
+  outline: 2px solid var(--skin-accent);
+  outline-offset: 1px;
+}
+.ticket:disabled {
+  color: inherit;
+  cursor: default;
+}

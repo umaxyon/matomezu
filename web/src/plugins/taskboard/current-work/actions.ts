@@ -4,12 +4,13 @@
 import { z as zod } from "zod"
 import { type Actor, isAI, NO_WORKROOM, workroomOfActor } from "../../../plugin-api"
 import { READS_WORKROOM_KEYS } from "../../base"
-import { type Records, workroomsOf } from "../by"
+import { byOf, type Records, readsBy, workroomsOf } from "../by"
 import { kit } from "../kit"
 import { laneToWorkOn } from "../project"
 import { projectOf } from "../project/actions"
 import { TICKET, type Ticket } from "../ticket"
 import { resolve } from "../ticket/resolve"
+import { HISTORY_SUBJECT, leaveRow, startRow } from "../ticket-history/rows"
 import {
   CURRENT_WORK,
   currentWorkSet,
@@ -37,7 +38,11 @@ function workroomFor(actor: Actor, ref: string | undefined, ctx: Records): { id:
 }
 
 // 利用者が workroom を名前で指せるように、ワークルームの索引キーも読む
-const readsFor = (actor: Actor) => [READS_CURRENT_WORK, ...(isAI(actor) ? [] : [READS_WORKROOM_KEYS])]
+const readsFor = (actor: Actor) => [
+  READS_CURRENT_WORK,
+  ...(isAI(actor) ? [] : [READS_WORKROOM_KEYS]),
+  ...readsBy(actor),
+]
 
 export const TICKET_START = kit.defineAction({
   id: "ticket-start",
@@ -45,7 +50,7 @@ export const TICKET_START = kit.defineAction({
   aiDescription:
     "Make the ticket named by on.record your workroom's current ticket (the user names the workroom with workroom; an AI leaves it out). The ticket is moved to the first working lane of its project when it is not in a working lane, and your workroom is added to its assignees when it is not one of them. The ticket your workroom was working on before stays assigned to it, but is not its current ticket any more (it can become current again when this one ends, as current work tells). You do not need this when your workroom gets its first current ticket: a workroom with no current ticket gets one by itself when it is assigned to a ticket in a working lane, or a ticket it is assigned to comes into one. Refused when the project has no working lane or the ticket is completed. Returns the workroom's id, the ticket it was working on before (or none) and the ticket's lane.",
   target: TICKET.id,
-  writes: [CURRENT_WORK.id],
+  writes: [CURRENT_WORK.id, HISTORY_SUBJECT],
   reads: (_args, actor) => readsFor(actor),
   args: zod.strictObject({ workroom: WORKROOM_ARG }),
   run: (now, args, ctx) => {
@@ -72,9 +77,13 @@ export const TICKET_START = kit.defineAction({
               works.find(w => w.id === room.id),
             ),
           ]
+    const by = byOf(ctx.actor, ctx)
+    if (!by) return { declined: "the workroom of the AI is not there" }
+    const row = startRow({ id: ctx.newId(), ticket: now.id, at: ctx.now, by }, room.id, before !== now.id, now, next)
+    const writes = row ? [...others, row] : others
     return {
       next,
-      ...(others.length > 0 ? { others } : {}),
+      ...(writes.length > 0 ? { others: writes } : {}),
       result: { workroom: room.id, previous: before, lane },
     }
   },
@@ -86,7 +95,7 @@ export const TICKET_LEAVE = kit.defineAction({
   aiDescription:
     "Stop working on the ticket named by on.record (the user names the workroom with workroom; an AI leaves it out): when it is your workroom's current ticket, it is not your current ticket any more. Then, of the other tickets assigned to your workroom in working lanes, the only one becomes your current ticket; when there are none or several, your workroom has no current ticket (with several, ask the user which one to work on and start it with ticket-start). With unassign: true, your workroom is also taken off its assignees (do this when you helped on the ticket and your part is done; the lead leaves the ticket to be completed with ticket-complete instead). The ticket stays in its lane. Refused when the ticket is neither your workroom's current ticket nor assigned to it. Returns the workroom's id, whether it was the current ticket (left), whether the workroom was taken off the assignees (unassigned), and when it left: the workroom's current ticket now (current, or none) and, when it is none, the ids of the other tickets assigned to it in working lanes (waiting, newest first).",
   target: TICKET.id,
-  writes: [CURRENT_WORK.id],
+  writes: [CURRENT_WORK.id, HISTORY_SUBJECT],
   // 抜けたあとの次を選ぶのに、担当のいるチケットと全部のプロジェクトも読む
   reads: (_args, actor) => [...readsFor(actor), READS_ASSIGNED_TICKETS, READS_PROJECTS],
   args: zod.strictObject({ workroom: WORKROOM_ARG, unassign: zod.boolean().optional() }),
@@ -118,9 +127,13 @@ export const TICKET_LEAVE = kit.defineAction({
               works.find(w => w.id === room.id),
             ),
           ]
+    const by = byOf(ctx.actor, ctx)
+    if (!by) return { declined: "the workroom of the AI is not there" }
+    const row = leaveRow({ id: ctx.newId(), ticket: now.id, at: ctx.now, by }, room.id, left, unassigned)
+    const writes = row ? [...others, row] : others
     return {
       next,
-      ...(others.length > 0 ? { others } : {}),
+      ...(writes.length > 0 ? { others: writes } : {}),
       result: {
         workroom: room.id,
         left,

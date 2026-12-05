@@ -1,27 +1,28 @@
-// チケットスクリーンが見せるアンサーシート: チケットのワーカーブックに今在るクエスチョンの、取り下げていないシートとアンサー控え（サブミットした物）を、チケット履歴の行と同じ時間の並びに入れる
-import { type Book, findBinder, NO_BINDER, NO_BOOK } from "../../../plugin-api"
+// チケットスクリーンとワークルームの枠が見せるアンサーシート: チケットのワーカーブックに今在るクエスチョンの、取り下げていないシートとアンサー控え（サブミットした物）を、
+// チケット履歴の行と同じ時間の並びに入れる
 import { type AnswerReceipt, type AnswerSheet, askedStateOf, type SheetOrReceipt } from "../../base"
+import { TICKET } from "../ticket/ticket"
 import type { HistoryRow } from "./view"
 
-// 履歴に出すシート 1 件: シートかアンサー控え（取り下げていない物）と、その様子と、そのクエスチョン（バインダ）の名前
+// 履歴に出すシート 1 件: シートかアンサー控え（取り下げていない物）と、その様子と、そのクエスチョン（バインダ）の名前と、シートのあるワーカーブックのチケット
 export interface SheetBubble {
   sheet: SheetOrReceipt
   state: keyof typeof SHEET_STATES
   title: string
+  ticket: string
 }
 
-// シート sheets とアンサー控え receipts のうち、ブック book（チケットのワーカーブック）に今在るクエスチョンの、取り下げていない物
+// シート sheets とアンサー控え receipts のうち、チケットのワーカーブックに今在るクエスチョンの、取り下げていない物（クエスチョン questions は base の useSheetQuestions）
 export function sheetBubbles(
   sheets: readonly AnswerSheet[],
   receipts: readonly AnswerReceipt[],
-  book: Book | typeof NO_BOOK,
+  questions: ReadonlyMap<string, { work: { subject: string; id: string }; title: string }>,
 ): SheetBubble[] {
-  if (book === NO_BOOK) return []
   return [...sheets, ...receipts].flatMap((sheet): SheetBubble[] => {
     const state = askedStateOf(sheet)
-    if (state === "withdrawn" || sheet.book !== book.id) return []
-    const binder = findBinder(book, sheet.binder)
-    return binder === NO_BINDER ? [] : [{ sheet, state, title: binder.title }]
+    const question = questions.get(sheet.id)
+    if (state === "withdrawn" || !question || question.work.subject !== TICKET.id) return []
+    return [{ sheet, state, title: question.title, ticket: question.work.id }]
   })
 }
 

@@ -27,7 +27,14 @@ import { workroomActivityOf } from "./activity"
 import { CONTEXT_SCALE, type ContextGauge, contextGauge, contextScaleOf, type NO_CONTEXT_USE } from "./context-gauge"
 import { REFRESH_ASK } from "./refresh-ask"
 import { adminRoomOf, type WorkroomRow, workroomRows } from "./rows"
-import { type FoundWorkerBook, foundWorkerBookOf, NO_WORKER_BOOK, workerBookOf, workerBookReadsOf } from "./worker-book"
+import {
+  type FoundWorkerBook,
+  foundWorkerBookOf,
+  NO_WORKER_BOOK,
+  workerBookOf,
+  workerBookReadsOf,
+  workerBookWorkOf,
+} from "./worker-book"
 import { NOT_CALLED, type Presence } from "./workroom"
 
 // 参加者のレコード（種類 PARTICIPANT。要求が届いた順）と、ワークルームのレコード（作った順）
@@ -209,4 +216,35 @@ export function useWorkroomWorkerBook(room: string): FoundWorkerBook | typeof NO
 export function useContextGauge(use: ContextUse | typeof NO_CONTEXT_USE): ContextGauge | typeof NO_CONTEXT_USE {
   const scale = contextScaleOf(useUserSetting(CONTEXT_SCALE.id))
   return useMemo(() => contextGauge(use, scale), [use, scale])
+}
+
+// アンサーシートのクエスチョン: ワーカーブックに在るシートの、そのブックの作業のレコード（work）と、クエスチョン（バインダ）の名前（title）。
+// ワーカーブックに無いシート・クエスチョンが無くなったシートは入れない。ブックの中身を持たずに引ける（フォルダの表から）
+interface SheetQuestion {
+  work: WorkKey
+  title: string
+}
+// 1 件を区切りの字でつないだ文字列にして選ぶ（文字だけの並びなので、浅く比べて描き直しを決められる）
+const SEP = "\u0000"
+export function useSheetQuestions(
+  sheets: readonly { id: string; book: string; binder: string }[],
+): ReadonlyMap<string, SheetQuestion> {
+  const lines = useMatomezuState(
+    useShallow(s =>
+      sheets.flatMap(sheet => {
+        const binder = s.folders[sheet.binder]
+        if (binder?.folderRole !== "binder") return []
+        const work = workerBookWorkOf(s.folders, sheet.book)
+        return work ? [[sheet.id, work.subject, work.id, binder.title].join(SEP)] : []
+      }),
+    ),
+  )
+  return useMemo(() => {
+    const out = new Map<string, SheetQuestion>()
+    for (const line of lines) {
+      const [sheet = "", subject = "", id = "", title = ""] = line.split(SEP)
+      out.set(sheet, { work: { subject, id }, title })
+    }
+    return out
+  }, [lines])
 }
