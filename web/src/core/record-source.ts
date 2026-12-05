@@ -50,6 +50,12 @@ export const SOURCE: unique symbol = Symbol("record source")
 export type WithSource = { [SOURCE]?: RecordSource }
 export const sourceIn = (ctx: object): RecordSource | undefined => (ctx as WithSource)[SOURCE]
 
+// 認可ステップの確かめに、行った後のレコードの読み口を持たせる鍵（無ければ SOURCE の読み口）
+const AFTER_SOURCE: unique symbol = Symbol("record source after")
+type WithAfterSource = { [AFTER_SOURCE]?: RecordSource }
+export const afterSourceIn = (ctx: object): RecordSource | undefined =>
+  (ctx as WithAfterSource)[AFTER_SOURCE] ?? sourceIn(ctx)
+
 // アクションが読む索引キーだけの行（種類の id → id → 索引キーの値）
 export type RecordKeys = Readonly<Record<string, Readonly<Record<string, KeyValues>>>>
 
@@ -169,4 +175,22 @@ export function overlaid(
         }
       : {}),
   }
+}
+
+// 文脈 ctx に、確かめで読む行った後の読み口（ctx の読み口に、同じ書き込みで変えるレコード others を重ねた物）を持たせた文脈。読み口が無いか、others が空なら ctx のまま
+export function withAfterSource<C extends object>(
+  catalog: CoreCatalog,
+  ctx: C,
+  others: readonly { subject?: string; id: string; record: unknown }[],
+): C {
+  const source = sourceIn(ctx)
+  if (!source || others.length === 0) return ctx
+  const written: Record<string, Record<string, unknown>> = {}
+  for (const o of others) {
+    if (o.subject === undefined) continue
+    const rows = written[o.subject] ?? {}
+    rows[o.id] = o.record === "removed" ? REMOVED : o.record
+    written[o.subject] = rows
+  }
+  return { ...ctx, [AFTER_SOURCE]: overlaid(catalog, source, written) }
 }

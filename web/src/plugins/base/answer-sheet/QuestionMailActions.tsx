@@ -8,14 +8,8 @@ import { useActions, useCoreCatalog, useUiCatalog } from "../../../ui/view-hooks
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import type { MailActionsProps } from "../mail/slots"
-import {
-  type AskedRef,
-  QUESTION_OPENERS,
-  type QuestionOpener,
-  questionMailWay,
-  questionOpenerOf,
-} from "../question-open/ui"
-import { useBookWork } from "../record-open/ui"
+import { type AskedRef, QUESTION_OPENERS, type QuestionOpener, questionMailWay } from "../question-open/ui"
+import { openerOf, useBookWork } from "../record-open/ui"
 import { EmojiText } from "../text/EmojiText"
 import { belowOf, type Choice, ChoiceBubble } from "../utils/ChoiceBubble"
 import { RECEIPT_DIALOG } from "./dialogs"
@@ -30,7 +24,7 @@ export function QuestionMailActions({ mail }: MailActionsProps) {
   )
   const work = useBookWork(book ?? "")
   const placed: readonly string[] = useLayout().slots[QUESTION_OPENERS] ?? []
-  const opener = questionOpenerOf(placed, useUiCatalog().widgets, work.subject)
+  const opener = openerOf(placed, useUiCatalog().widgets, work.subject, "questionOpener")
   const { openDialog } = useActions()
   const way = questionMailWay(sheet !== undefined && book !== undefined, work.subject !== "" && opener !== undefined)
   if (way === "none" || sheet === undefined) return null

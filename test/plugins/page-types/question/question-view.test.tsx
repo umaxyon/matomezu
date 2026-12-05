@@ -207,7 +207,7 @@ test("説明のページ（detail）があれば、問いの文の下に「詳�
   expect(screen.getByText("説明のページは在りません")).toBeTruthy()
 })
 
-test("サブミットすると、クエスチョンが消えて隣のページへ移っても、ステージを覆って ✓「回答済み」を出す。ページを替えると消え、［閉じる］でも消える", () => {
+test("サブミットすると、クエスチョンが消えて隣のページへ移っても、ステージを覆って ✓「回答済み」を出す。ページを替えると消える", () => {
   const other = testPage(QUESTION, "p3", { title: "次", orientation: "portrait", question: "次の問い" } as never)
   const more = testPage(QUESTION, "p4", { title: "その次", orientation: "portrait", question: "その次の問い" } as never)
   const book = testBook("b1", "相談", [

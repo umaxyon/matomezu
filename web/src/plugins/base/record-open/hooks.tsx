@@ -26,7 +26,7 @@ export interface RecordOpener {
 export function useRecordOpener(kind: string): RecordOpener | undefined {
   const placed: readonly string[] = useLayout().slots[RECORD_OPENERS] ?? []
   const widgets = useUiCatalog().widgets
-  return openerOf(placed, widgets, kind)
+  return openerOf(placed, widgets, kind, "recordOpener")
 }
 
 // 種類 kind の開き方のフック（useOpen・useLabel）を呼ぶ所を包むときの、止めた物（開き方は、その種類を持つプラグインが置く）

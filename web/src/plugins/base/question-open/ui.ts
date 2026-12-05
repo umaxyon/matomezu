@@ -36,19 +36,6 @@ export const defineQuestionOpener = <const Id extends string>(def: {
     view: () => null,
   })
 
-// 置いた開き方のうち、種類 kind を forKind に持つ最初の物（並びの先）
-export function questionOpenerOf(
-  placed: readonly string[],
-  widgets: ReadonlyMap<string, { forKind?: string; questionOpener?: QuestionOpener }>,
-  kind: string,
-): QuestionOpener | undefined {
-  for (const id of placed) {
-    const w = widgets.get(id)
-    if (w?.forKind === kind && w.questionOpener) return w.questionOpener
-  }
-  return undefined
-}
-
 // クエスチョン郵便のサブミットしたあとのボタン: 控えがまだ無ければ出さない（答えている間は、郵便の行き先のボタンで問いを開く）。
 // 問うた作業の種類が開き方を名乗っていれば、その作業へ。ほかは控えのダイアログ
 export type QuestionMailWay = "none" | "work" | "receipt"

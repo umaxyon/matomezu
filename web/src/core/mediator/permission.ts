@@ -14,15 +14,19 @@ import type {
 } from "../def/permission"
 import type { SubjectDef } from "../def/subject"
 import type { Step } from "../inspect"
-import { readerOf, sourceIn } from "../record-source"
+import { afterSourceIn, readerOf, sourceIn } from "../record-source"
 import { referredRecordsOf } from "../refs"
 import type { Book } from "../schema/book"
 
 // 認可ステップ p に渡す物: 機能台帳と、文脈 ctx の読み口から p が宣言した種類だけを読む読み口
-const inputFor = (catalog: CoreCatalog, ctx: object, p: PermissionDef): PermissionInput => ({
-  catalog,
-  read: readerOf(catalog, sourceIn(ctx), p.readsSubjects?.(catalog) ?? []),
-})
+const inputFor = (catalog: CoreCatalog, ctx: object, p: PermissionDef): PermissionInput => {
+  const subjects = p.readsSubjects?.(catalog) ?? []
+  return {
+    catalog,
+    read: readerOf(catalog, sourceIn(ctx), subjects),
+    readAfter: readerOf(catalog, afterSourceIn(ctx), subjects),
+  }
+}
 
 // ページの変化（PagePermissionCheck の、アクションと行う者を除いた物）
 export type PageCheck = Omit<PagePermissionCheck, "kind" | "action" | "actor">

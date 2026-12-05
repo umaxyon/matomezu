@@ -51,6 +51,7 @@ import { backyardEntryIn } from "./permission-input"
 import type { ItemPage } from "./placed"
 import { recordAnnotationsSettle } from "./record-annotation"
 import { recordChanges } from "./record-changes"
+import { withAfterSource } from "./record-source"
 import type { Book, StageLineup } from "./schema/book"
 
 type ActionOf<Id extends ActionId> = ActionTable[Id]
@@ -335,7 +336,9 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
   // アノテーションのアクションはページを変えない（変えたら runAction が断る）。認可ステップの keeps は、変わらないブックで見る
   const pair = subject as unknown as AnnotationsAt & PageInBook
   if (wasBooks) {
-    const refusal = libraryRefusal(ctx, action, subject as Library, next as Library)
+    // 認可ステップの確かめは、同じ書き込みで変えるレコードも重ねて読む
+    const after = withAfterSource(ctx.catalog, ctx, (ran.others ?? []) as readonly OtherRecord<never>[])
+    const refusal = libraryRefusal(after, action, subject as Library, next as Library)
     if (refusal) return refusal
   }
   // ブックが対象・ページが対象のアクションは、ブックの置き場所を変えないので、前と後のバックヤードは同じ
