@@ -330,7 +330,7 @@ test("行が関わるワークルームは、書いた AI と、行が名指す�
   expect(rowWorkrooms(line())).toEqual([])
 })
 
-test("本文に足すとき notify で名指したワークルームの AI に、足した文を知らせる（いなければ書き込みごと断る 1 通。担当に入れた知らせと同じ送り先は 1 通にまとめる）", () => {
+test("本文に足すとき notify で名指したワークルームの AI に、足した文を知らせる（いなければ、その 1 通だけ送らずに結果の知らせに載せる。担当に入れた知らせと同じ送り先は 1 通にまとめる）", () => {
   const { user, act, room, project } = completing()
   const me = room("あ")
   const other = room("い")
@@ -342,13 +342,13 @@ test("本文に足すとき notify で名指したワークルームの AI に�
   const ref = `T-0002 "x" (${ticket})`
   const told = (head: string) =>
     `${head}This was appended to the body of the ticket ${ref}, naming your workroom:\n約束`
-  // 名前でも id でも名指せる。送り手は行った AI（payloads）で、送り先に AI がいなければ断る
+  // 名前でも id でも名指せる。送り手は行った AI（payloads）で、送り先に AI がいなければ、その 1 通だけ送らずに知らせる
   expect(act(ai(me), "ticket-update", { bodyAppend: "約束", notify: ["い", third] }, { record: ticket })).toMatchObject(
     {
       ok: true,
       payloads: [
-        { to: { workroom: "い" }, text: told(""), noRecipient: "refuse" },
-        { to: { workroom: "う" }, text: told(""), noRecipient: "refuse" },
+        { to: { workroom: "い" }, text: told(""), noRecipient: "report" },
+        { to: { workroom: "う" }, text: told(""), noRecipient: "report" },
       ],
     },
   )
@@ -367,10 +367,25 @@ test("本文に足すとき notify で名指したワークルームの AI に�
       {
         to: { workroom: "い" },
         text: told(`Your workroom was assigned to the ticket ${ref}.\n`),
-        noRecipient: "refuse",
+        noRecipient: "report",
       },
     ],
   })
+  // ほかのホストのワークルームは名前とホストエイリアスの組で名指し、文にチケットの id を載せない（届かなければ matomezu が書いた AI に知らせるので、noRecipient は無い）
+  const mixed = act(
+    ai(me),
+    "ticket-update",
+    { bodyAppend: "約束", notify: ["い", { workroom: "つばめ", host: "LB" }] },
+    { record: ticket },
+  ) as Done & { payloads: Record<string, unknown>[] }
+  expect(mixed.payloads).toEqual([
+    { to: { workroom: "い" }, text: told(""), noRecipient: "report", plugin: expect.any(String) },
+    {
+      to: { workroom: "つばめ", host: "LB" },
+      text: `This was appended to the body of the ticket T-0002 "x", naming your workroom:\n約束`,
+      plugin: expect.any(String),
+    },
+  ])
   // 断る: bodyAppend が無い・自分・同じ物を 2 度・無いワークルーム・利用者
   const refused = (args: Record<string, unknown>, by = ai(me)) =>
     (act(by, "ticket-update", args, { record: ticket }) as { ok: boolean }).ok
@@ -378,5 +393,8 @@ test("本文に足すとき notify で名指したワークルームの AI に�
   expect(refused({ bodyAppend: "a", notify: [me] })).toBe(false)
   expect(refused({ bodyAppend: "a", notify: [other, "い"] })).toBe(false)
   expect(refused({ bodyAppend: "a", notify: ["え"] })).toBe(false)
+  const swallow = { workroom: "つばめ", host: "LB" }
+  expect(refused({ bodyAppend: "a", notify: [swallow, { ...swallow }] })).toBe(false)
+  expect(refused({ bodyAppend: "a", notify: [swallow, { workroom: "つばめ", host: "LC" }] })).toBe(true)
   expect(user("ticket-update", { bodyAppend: "a", notify: [other] }, { record: ticket }).ok).toBe(false)
 })

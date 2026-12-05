@@ -123,18 +123,40 @@ function pickStory(ctx: Records, project: Project, ref: string, current?: string
 const pickAssignees = (ctx: Records, refs: readonly string[], current: readonly string[]) =>
   pickAll(refs, current, ref => resolve(ref, workroomsOf(ctx), "workroom"), "an assignee is there twice")
 
-// 本文に足すときに知らせるワークルーム refs（id か名前の並び）を id の並びに決める。行う者がワークルームの AI で、本文に足すとき（bodyAppend）だけ受ける。自分のワークルームは断る
+// 本文に足すときに知らせる、ほかのホストのワークルーム（名前とホストエイリアス）
+interface OtherHostRoom {
+  workroom: string
+  host: string
+}
+
+// 本文に足すときに知らせる先: このホストのワークルームの id の並びと、ほかのホストのワークルームの並び
+interface NotifyTargets {
+  ids: string[]
+  others: OtherHostRoom[]
+}
+
+// 本文に足すときに知らせるワークルーム refs（このホストは id か名前、ほかのホストはワークルームの名前とホストエイリアスの組）を決める。
+// 行う者がワークルームの AI で、本文に足すとき（bodyAppend）だけ受ける。自分のワークルームと、同じ先を 2 度は断る（ほかのホストのワークルームは、そのホストが確かめる）
 function pickNotify(
   ctx: Records & Pick<ActionContext, "actor">,
-  refs: readonly string[],
+  refs: readonly (string | OtherHostRoom)[],
   bodyAppend: string | undefined,
-): { ids: string[] } | { declined: string } {
+): NotifyTargets | { declined: string } {
   if (bodyAppend === undefined) return { declined: "notify is given only with bodyAppend" }
   const own = workroomOfActor(ctx.actor)
   if (own === NO_WORKROOM) return { declined: "notify is given only by the AI of a workroom" }
-  const picked = pickAll(refs, [], ref => resolve(ref, workroomsOf(ctx), "workroom"), "a workroom is in notify twice")
+  const twice = "a workroom is in notify twice"
+  const picked = pickAll(
+    refs.filter(r => typeof r === "string"),
+    [],
+    ref => resolve(ref, workroomsOf(ctx), "workroom"),
+    twice,
+  )
   if ("declined" in picked) return picked
-  return picked.ids.includes(own) ? { declined: "notify names your own workroom: leave it out" } : picked
+  if (picked.ids.includes(own)) return { declined: "notify names your own workroom: leave it out" }
+  const others = refs.filter(r => typeof r !== "string")
+  const keys = new Set(others.map(o => JSON.stringify([o.host, o.workroom])))
+  return keys.size === others.length ? { ids: picked.ids, others } : { declined: twice }
 }
 
 // 完了のレーンへは、ticket-complete だけが入れる（担当を外す・チケット履歴を足すを一緒に行うため）
@@ -144,28 +166,34 @@ const DONE_LANE_REFUSAL = "the done lane is entered only with ticket-complete: c
 const ticketRef = (ticket: Ticket, project: Project) =>
   `${ticketLabel(project.prefix, ticket.number)} "${ticket.name}" (${ticket.id})`
 
-// 本文に足した文 appended を、名指したワークルーム notify（id の並び）の AI へ知らせる 1 通ずつ。同じ書き込みで担当に入れた知らせ assigned と同じ送り先は、
-// その文を頭に付けて 1 通にまとめる（同じ AI を 2 度起こさない）。送り先に AI がいなければ書き込みごと断る（送り忘れを黙って落とさない）
+// 本文に足した文 appended を、名指したワークルーム notify の AI へ知らせる 1 通ずつ。このホストの送り先に AI がいなければ、その 1 通だけ送らずに、書いた AI への結果の知らせに載せる（report）。
+// 同じ書き込みで担当に入れた知らせ assigned と同じ送り先は、その文を頭に付けて 1 通にまとめる（同じ AI を 2 度起こさない）。
+// ほかのホストへの文には、チケットの id を載せない（そのホストでは引けないので、番号と名前だけ）
 function notifyMessages(
-  notify: readonly string[],
+  notify: NotifyTargets,
   appended: string,
   assigned: readonly WorkroomPayload[],
   ticket: Ticket,
   project: Project,
   rooms: readonly { id: string; name: string }[],
 ): WorkroomPayload[] {
-  const names = notify.flatMap(w => rooms.find(r => r.id === w)?.name ?? [])
+  const names = notify.ids.flatMap(w => rooms.find(r => r.id === w)?.name ?? [])
   const told = (name: string) => assigned.find(p => p.to.workroom === name)
+  const text = (ref: string) => `This was appended to the body of the ticket ${ref}, naming your workroom:\n${appended}`
   return [
     ...assigned.filter(p => !names.some(name => told(name) === p)),
     ...names.map(name => {
       const head = told(name)?.text
       return {
         to: { workroom: name },
-        text: `${head === undefined ? "" : `${head}\n`}This was appended to the body of the ticket ${ticketRef(ticket, project)}, naming your workroom:\n${appended}`,
-        noRecipient: "refuse" as const,
+        text: `${head === undefined ? "" : `${head}\n`}${text(ticketRef(ticket, project))}`,
+        noRecipient: "report" as const,
       }
     }),
+    ...notify.others.map(o => ({
+      to: { workroom: o.workroom, host: o.host },
+      text: text(`${ticketLabel(project.prefix, ticket.number)} "${ticket.name}"`),
+    })),
   ]
 }
 
@@ -394,7 +422,7 @@ function nextBody(
 export const TICKET_UPDATE = kit.defineAction({
   id: "ticket-update",
   title: "update ticket",
-  aiDescription: `Change the ticket named by on.record. Only what is given changes. name, body, priority, volume, lane, tags, story, assignees, waitingAssignees and makeCurrent are as in ticket-add, with its rules (read ticket-add: handing work to a workroom, waiting and makeCurrent are told there), and these differences. tags and assignees are the whole new lists (empty tags: no tag). story none takes the ticket out of its story (a story named none is pointed at by its id or label). waitingAssignees is the whole new list of the waiting marks of this ticket (left out: they do not change; the marks are waitTickets in current-work). A story that was closed or removed, a tag that is not enabled any more or was removed, and a workroom that was removed can stay on the ticket until the story or that list is changed. The done lane cannot be chosen (use ticket-complete), moving the ticket out of the done lane removes its line of the release notes (releaseNote), and a ticket in the done lane takes no assignees until it is moved out. Adding assignees without lane moves the ticket into the first working lane, if any, unless it is in one. The project of a ticket does not change. The time of the last change moves only when something changed. To change only a part of the body, give bodyEdits instead of body: each find is a piece of text that is in the body exactly once and is replaced by its replace, in order (a find that is not there, or is there more than once, is refused and nothing changes; give more of the text around it). bodyAppend adds text at the end of the body, on a new line: an AI writes there what belongs to the ticket (what was decided and why, what was promised, what it found), when it happens and when it leaves the ticket. notify (only with bodyAppend, only by the AI of a workroom) names workrooms of this host (ids or names, not your own) whose AIs are told what you appended, in the same write, as a message from you (they can answer with send_message): the change is refused, and nothing is written, when one of them has no AI in it now or the messages between you and it are over the rally limit (then write without notify). When most of the body changes, send the whole body instead: it is shorter than the pieces. body is not given together with bodyEdits or bodyAppend.`,
+  aiDescription: `Change the ticket named by on.record. Only what is given changes. name, body, priority, volume, lane, tags, story, assignees, waitingAssignees and makeCurrent are as in ticket-add, with its rules (read ticket-add: handing work to a workroom, waiting and makeCurrent are told there), and these differences. tags and assignees are the whole new lists (empty tags: no tag). story none takes the ticket out of its story (a story named none is pointed at by its id or label). waitingAssignees is the whole new list of the waiting marks of this ticket (left out: they do not change; the marks are waitTickets in current-work). A story that was closed or removed, a tag that is not enabled any more or was removed, and a workroom that was removed can stay on the ticket until the story or that list is changed. The done lane cannot be chosen (use ticket-complete), moving the ticket out of the done lane removes its line of the release notes (releaseNote), and a ticket in the done lane takes no assignees until it is moved out. Adding assignees without lane moves the ticket into the first working lane, if any, unless it is in one. The project of a ticket does not change. The time of the last change moves only when something changed. To change only a part of the body, give bodyEdits instead of body: each find is a piece of text that is in the body exactly once and is replaced by its replace, in order (a find that is not there, or is there more than once, is refused and nothing changes; give more of the text around it). bodyAppend adds text at the end of the body, on a new line: an AI writes there what belongs to the ticket (what was decided and why, what was promised, what it found), when it happens and when it leaves the ticket. notify (only with bodyAppend, only by the AI of a workroom) names workrooms whose AIs are told what you appended, in the same write, as a message from you (they can answer with send_message): a workroom of this host by its id or name (not your own), or a workroom of a paired host as { workroom: its name, host: the host's alias, as in send_message }. One that has no AI in it now, or with which your messages are over the rally limit, is not told, and the answer's notice says so; the others are told. To another host, the message carries the ticket's number and name but not its id, and it is carried after the write: when it is not delivered, matomezu tells you. The change is refused, and nothing is written, when the host's alias names no paired host, or the message to another host is longer than it takes (4000 characters, with the line before what you appended). When most of the body changes, send the whole body instead: it is shorter than the pieces. body is not given together with bodyEdits or bodyAppend.`,
   target: TICKET.id,
   // プロジェクトは、チケットが指す先なので書かない
   writes: [CURRENT_WORK.id, HISTORY_SUBJECT],
@@ -423,7 +451,12 @@ export const TICKET_UPDATE = kit.defineAction({
     makeCurrent: MAKE_CURRENT_ARG,
     waitingAssignees: WAITING_ARG,
     notify: zod
-      .array(idRef(zod.string().min(1)))
+      .array(
+        zod.union([
+          idRef(zod.string().min(1)),
+          zod.strictObject({ workroom: zod.string().min(1), host: zod.string().min(1) }),
+        ]),
+      )
       .min(1)
       .optional(),
   }),
@@ -500,7 +533,7 @@ export const TICKET_UPDATE = kit.defineAction({
     )
     const messages =
       notify && args.bodyAppend !== undefined
-        ? notifyMessages(notify.ids, args.bodyAppend, assigned, next, project, workroomsOf(ctx))
+        ? notifyMessages(notify, args.bodyAppend, assigned, next, project, workroomsOf(ctx))
         : assigned
     // レーンか担当が変わったら、移動の行を 1 行（書いた者を写せないときは、行を書く変更だけを断る）
     const by = byOf(ctx.actor, ctx)
