@@ -1,6 +1,6 @@
 // 重いテストと参加する AI のセッションを、メモリの上限の中で動かす。上限を超えると、その中のプロセスだけが止められ、WSL などの機械の全体は落ちない。
 // systemd のユーザーのスコープ（systemd-run --user --scope）を、上限を付けた枠（slice）に入れる。枠は 2 つで、どちらも matomezu.slice の下にあり、
-// matomezu.slice が全体の合計を縛る。テストの枠（テスターと、テスターの外で流す全部のテスト）と、セッションの枠（AI のセッションと、そこから流す物）。
+// matomezu.slice が全体の合計を縛る。テストの枠（テスターと、テスターの外で流す全部のテストと、integration の常駐 scripts/integration-dev.ts）と、セッションの枠（AI のセッションと、そこから流す物）。
 // 枠の上限は、使う前に毎回 systemctl --user set-property --runtime で置く（/run に置かれ、機械を起動し直すと消える）。
 // 段ごとの上限（capped の gb）は、枠の中で、その段だけが使い切らないように付ける。
 // 使えない所（macOS・Windows・systemd の無い Linux）では上限を付けずに流す。
