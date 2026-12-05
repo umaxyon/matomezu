@@ -269,6 +269,7 @@ export {
   useShowBook,
   useShowBookmarks,
   useShowControlCenter,
+  useStalledMinutes,
   useStandAway,
   useSwatches,
   useThemeVars,

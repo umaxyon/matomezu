@@ -27,6 +27,7 @@ export const CONTROL_CENTER = kit.defineControlCenter({
     "@matomezu/workroom-note:note-line-update",
     "@matomezu/workroom-note:note-line-remove",
     "@matomezu/base:refresh-request",
+    "@matomezu/base:wait-allow",
     "@matomezu/base:entry-trash",
     "@matomezu/base:entry-restore",
     "@matomezu/base:entry-purge",

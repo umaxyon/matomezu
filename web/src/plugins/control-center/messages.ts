@@ -29,6 +29,10 @@ export const CONTROL_CENTER_MESSAGES = defineMessages({
   "Model:": { en: "Model:", ja: "model:" },
   "Environment:": { en: "Environment:", ja: "os:" },
   "Interface:": { en: "Interface:", ja: "インターフェース:" },
+  "No movement for {minutes} min with current work": {
+    en: "No movement for {minutes} min\nwhile holding current work\nmatomezu told this AI once",
+    ja: "カレントワークを持ったまま\n{minutes} 分、動きがありません\nmatomezu からこの AI に 1 度知らせました",
+  },
   "matomezu update, AI session restart needed": {
     en: "matomezu update\nAI session restart needed",
     ja: "matomezu更新\n要AIセッション再起動",

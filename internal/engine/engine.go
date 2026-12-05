@@ -110,6 +110,8 @@ type Engine struct {
 	briefing      func(string, string, string, int) string
 	handoffDue    func(string) string
 	activities    func(string) string
+	stall         func(string, string, float64) string
+	workKey       func(string) string
 	live          func(string, string, string, string) string
 	sentTo        func(string, string) string
 	forAI         func(string) string
@@ -285,6 +287,8 @@ func New() (*Engine, error) {
 		{"matomezuJoinedBriefing", &e.briefing},
 		{"matomezuHandoffDue", &e.handoffDue},
 		{"matomezuWorkroomActivities", &e.activities},
+		{"matomezuWorkroomStall", &e.stall},
+		{"matomezuWorkroomWorkKey", &e.workKey},
 		{"matomezuUnexpired", &e.live},
 		{"matomezuSentToRooms", &e.sentTo},
 	} {

@@ -7,7 +7,8 @@ package server
 // 読めないと知らされたら消す（棒を出さない）。値が変わったときと、参加者にそのセッションが結ばれた・結び直されたときに窓に知らせ、同じ値なら知らせない。
 // host が添えてあれば、先に、同じ AI のプログラムのプロセス id の参加者にそのセッション id を結び直す（model.go と同じ）。
 //
-//	POST /api/ai/context-use  {"sessionId", "host", "contextUse": {"used", "aiScale"} か "unknown"}  {} を返す
+//	POST /api/ai/context-use  {"sessionId", "host", "contextUse": {"used", "aiScale"} か "unknown", "afterTool"}  {} を返す。
+//	afterTool は道具を使い終えたフック（PostToolUse）の知らせで、結ばれた参加者を呼ばれたとして数える（道具を使う AI は動いている。stall.go）
 
 import (
 	"encoding/json"
@@ -57,10 +58,30 @@ func (h *Hub) contextOfLocked(sessionID string) contextUse {
 	return noContextUse
 }
 
+// calledByToolLocked は、道具を使い終えたフックが知らせた参加者 id（受け入れ済みで準備中でない物だけ）を、時点 now に呼ばれたとして数え、
+// 停滞を知らせた覚えを消す（stall.go）。最後に呼ばれた時刻を窓に知らせ直したら true（h.mu を持って呼ぶ）。
+// 道具を使う AI は動いているので、matomezu の道具を呼ばない作業の間も、生きていて停滞していないとする
+func (h *Hub) calledByToolLocked(records []participantRecord, id string, now time.Time) bool {
+	n := h.participantNotes[id]
+	accepted := false
+	for _, r := range records {
+		if r.ID == id {
+			accepted = r.accepted()
+		}
+	}
+	if !accepted || !n.ready() {
+		return false
+	}
+	announced := h.noteCalledLocked(id, now)
+	h.stallMovedLocked(id, true)
+	return announced
+}
+
 // HeardContextUse は、セッション sessionID の今のコンテキストの量が use（分からなければ noContextUse）だと、時点 now にフックが知らせたことを受ける。
-// そのセッションが結ばれた参加者の記録を書き換え（値が変わったときだけ窓に知らせて置き場所に書く）、誰にも結ばれていなければ覚えておく。
+// そのセッションが結ばれた参加者の記録を書き換え（値が変わったときだけ窓に知らせて置き場所に書く）、道具を使い終えた知らせ（afterTool）なら呼ばれたとして数え（calledByToolLocked）、
+// 誰にも結ばれていなければ覚えておく。
 // sessionID が空なら何もしない
-func (h *Hub) HeardContextUse(sessionID string, p aiProgram, use contextUse, now time.Time) error {
+func (h *Hub) HeardContextUse(sessionID string, p aiProgram, use contextUse, afterTool bool, now time.Time) error {
 	if sessionID == "" {
 		return nil
 	}
@@ -78,6 +99,10 @@ func (h *Hub) HeardContextUse(sessionID string, p aiProgram, use contextUse, now
 			continue
 		}
 		bound = true
+		if afterTool && h.calledByToolLocked(records, id, now) {
+			changed = true
+		}
+		n = h.participantNotes[id]
 		if n.ContextUse != use {
 			n.ContextUse = use
 			h.participantNotes[id] = n
@@ -128,6 +153,7 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 		Host       string          `json:"host"`
 		HostSpace  string          `json:"hostSpace"` // host が通じるプロセス id の範囲の印
 		ContextUse json.RawMessage `json:"contextUse"`
+		AfterTool  bool            `json:"afterTool"` // 道具を使い終えたフックの知らせ（PostToolUse）
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -139,7 +165,7 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "contextUse is neither {used, aiScale} nor \"unknown\"", http.StatusBadRequest)
 		return
 	}
-	if err := o.Hub.HeardContextUse(req.SessionID, p, use, time.Now()); err != nil {
+	if err := o.Hub.HeardContextUse(req.SessionID, p, use, req.AfterTool, time.Now()); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}

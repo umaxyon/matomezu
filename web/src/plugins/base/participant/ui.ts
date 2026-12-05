@@ -43,6 +43,7 @@ export {
   useAskRefresh,
   useContextGauge,
   useSheetQuestions,
+  useStalledMinutes,
   useWorkerBook,
   useWorkroomActions,
   useWorkroomRows,

@@ -348,7 +348,7 @@ type contextUse struct {
 // contextReader は、フックの入力から、そのセッションの今のコンテキストの量と AI の側の物差しを読む物（その AI の事情。読めなければ ok が偽）
 type contextReader func(hook hookInput) (use contextUse, ok bool)
 
-// sendContextUse は、セッションの今のコンテキストの量と物差しを常駐に送る（読めなければ読めないと送る）。何も書かない（AI のコンテキストを使わない）。
+// sendContextUse は、セッションの今のコンテキストの量と物差しを常駐に送る（読めなければ読めないと送る。道具を使い終えたフックなら、その印も）。何も書かない（AI のコンテキストを使わない）。
 // 常駐が立っていない・セッション id が無い・サブエージェントの中のフックなら、読まずに何もしない（答えは読まない）
 func sendContextUse(hook hookInput, read contextReader, api hookAPI) {
 	if api == nil || hook.SessionID == "" || hook.AgentID != "" {
@@ -358,7 +358,7 @@ func sendContextUse(hook hookInput, read contextReader, api hookAPI) {
 	if use, ok := read(hook); ok {
 		value = use
 	}
-	body, _ := json.Marshal(map[string]any{"sessionId": hook.SessionID, "host": hook.Host, "hostSpace": hostSpace(hook.Host), "contextUse": value})
+	body, _ := json.Marshal(map[string]any{"sessionId": hook.SessionID, "host": hook.Host, "hostSpace": hostSpace(hook.Host), "contextUse": value, "afterTool": hook.HookEventName == "PostToolUse"})
 	_, _ = api(body)
 }
 
