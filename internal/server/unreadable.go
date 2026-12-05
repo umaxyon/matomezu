@@ -264,7 +264,7 @@ func (h *Hub) writeUnreadable(pages, folders []engine.RowChange, records []engin
 			out.Annotations[c.ID] = json.RawMessage("[]")
 		}
 	}
-	plan, err := h.planWrites(out, "", "", stamp())
+	plan, err := h.planWrites(out, "", "", stamp(), "")
 	if err != nil {
 		return err
 	}
