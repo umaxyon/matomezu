@@ -188,4 +188,9 @@ func TestPayloadsStopAtTheRallyLimit(t *testing.T) {
 	if envelopes, _, _, refused := hub.payloadDeliveries([]engine.Payload{to, skip}, actor, "", sendChain{byWindow: false}, time.Now()); refused != nil || len(envelopes) != 1 {
 		t.Fatalf("skip = %+v %+v", envelopes, refused)
 	}
+	report := to
+	report.NoRecipient = "report"
+	if envelopes, _, unsent, refused := hub.payloadDeliveries([]engine.Payload{to, report}, actor, "", sendChain{byWindow: false}, time.Now()); refused != nil || len(envelopes) != 1 || len(unsent) != 1 || !strings.HasPrefix(unsent[0], "the payload to the workroom すずめ was not sent (rally-limit: ") {
+		t.Fatalf("report = %+v %q %+v", envelopes, unsent, refused)
+	}
 }

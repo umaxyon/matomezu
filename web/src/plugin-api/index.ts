@@ -88,7 +88,7 @@ export type {
   WorkroomDestination,
   WorkroomPayload,
 } from "../core/def/payload"
-export { isReceiverPayload, PAYLOAD_ASSETS_MAX, UNDELIVERED_ARGS } from "../core/def/payload"
+export { isReceiverPayload, PAYLOAD_ASSETS_MAX, PAYLOAD_HOST_TEXT_MAX, UNDELIVERED_ARGS } from "../core/def/payload"
 export type { PermissionDef, PermissionInput } from "../core/def/permission"
 export {
   NO_STATE,

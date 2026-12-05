@@ -175,7 +175,7 @@ type ReceiverDestination struct {
 type Payload struct {
 	To            Destination          `json:"to"`
 	Text          string               `json:"text,omitempty"`
-	NoRecipient   string               `json:"noRecipient,omitempty"` // 届けられないとき: refuse（空のとき）はバルクを断る、skip はその 1 通を送らない
+	NoRecipient   string               `json:"noRecipient,omitempty"` // 届けられないとき: refuse（空のとき）はバルクを断る、skip はその 1 通を送らない、report は送らずに行った AI に結果の知らせで伝える
 	ReplyReceiver *ReceiverDestination `json:"replyReceiver,omitempty"`
 	ID            string               `json:"id,omitempty"`
 	Args          json.RawMessage      `json:"args,omitempty"`

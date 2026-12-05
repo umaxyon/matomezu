@@ -29,7 +29,8 @@ export type Destination = (WorkroomDestination | ReceiverDestination) & AtHost
 // 送り先に届けられないときの扱い: refuse はアクションバルクごと断り、skip はその 1 通を送らないだけにする（送らなかったことは返さない）。
 // report は、送らずに、送らなかった事を、行った AI へのアクションの結果の知らせ（notice）に載せる（AI でない者が行ったときは skip と同じ）。
 // このホストの中の送り先にだけ書ける（ほかのホストに届いたかは、バルクを書いたあとに分かるので）
-export type NoRecipient = "refuse" | "skip" | "report"
+export const NO_RECIPIENTS = ["refuse", "skip", "report"] as const
+export type NoRecipient = (typeof NO_RECIPIENTS)[number]
 
 // 届けられないときに、バルクを止めるか（noRecipient）、送ったあとで届かなかった結果の先に知らせるか（undelivered。id が要る）。どちらか一方だけ書ける。
 // ほかのホストの送り先には noRecipient を書けず、undelivered を書かなければ、届かなくても届かなかった結果の先を行わない（送り手が AI なら、その AI に知らせる）
@@ -67,6 +68,9 @@ export type ReceiverPayload = WhenUndelivered<ReceiverDestination> & {
 
 // レシーバーへの 1 通が添えられるアセットの数の上限（常駐の封筒の上限と同じ）
 export const PAYLOAD_ASSETS_MAX = 10
+
+// ほかのホストへ運ぶワークルーム宛ての 1 通の文の字数の上限（受けるホストが受ける上限。超える 1 通は常駐がバルクを書く前に断る。このホストの中の送り先には無い）
+export const PAYLOAD_HOST_TEXT_MAX = 4000
 
 export const isReceiverPayload = (p: Payload): p is ReceiverPayload => "receiver" in p.to
 

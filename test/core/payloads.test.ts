@@ -83,6 +83,8 @@ const HOST_SENT = [
   returning("both", [{ to: { workroom: "すずめ", host: "LB", hostId: "h1" }, text: "t" }]),
   returning("empty-alias", [{ to: { workroom: "すずめ", host: "" }, text: "t" }]),
   returning("alias-no-recipient", [{ to: { workroom: "すずめ", host: "LB" }, text: "t", noRecipient: "skip" }]),
+  returning("report", [{ to: { workroom: "すずめ" }, text: "t", noRecipient: "report" }]),
+  returning("unknown-no-recipient", [{ to: { workroom: "すずめ" }, text: "t", noRecipient: "drop" }]),
 ]
 const NAMED = receiver("named", ["@ex/other"])
 const ANY = receiver("any", "any")
@@ -165,7 +167,7 @@ test("レシーバー宛ての 1 通が添えるアセットは 10 個まで、�
   expect(sent).toEqual([true, false, false, false])
 })
 
-test("ほかのホストは hostId の代わりに host（ホストエイリアス）でも書け、そのホストのレシーバーは確かめない。両方・空・noRecipient を添えた物は断る", () => {
+test("ほかのホストは hostId の代わりに host（ホストエイリアス）でも書け、そのホストのレシーバーは確かめない。両方・空・noRecipient を添えた物と、noRecipient の知らない値は断る", () => {
   const sent = HOST_SENT.map(
     a =>
       performIn(empty, a.id as never, {}, undefined, {
@@ -178,7 +180,7 @@ test("ほかのホストは hostId の代わりに host（ホストエイリア�
         actor: USER,
       }).ok,
   )
-  expect(sent).toEqual([true, true, false, false, false])
+  expect(sent).toEqual([true, true, false, false, false, true, false])
 })
 
 test("留守受けレシーバーは、ビルトインプラグインだけが持てる（追加プラグインが書けば E328）", () => {
