@@ -34,7 +34,7 @@ func TestIDHeadsFull(t *testing.T) {
 	}
 }
 
-// AI の口は、パスの値・クエリの値・perform の宛先に、id の頭 8 文字を受ける
+// AI の口は、パスの値・クエリの値・perform の宛先に、id の先頭 8 文字を受ける
 func TestAITakesIDHeads(t *testing.T) {
 	t.Parallel()
 	s, h := joinWorld(t, joinStore(t))
@@ -65,7 +65,7 @@ func TestAITakesIDHeads(t *testing.T) {
 	}
 }
 
-// perform の引数: id の入る所（許可スコープが名乗る引数と idRef の印の所）の頭は完全な id に直し、ほかの所に知っている id の頭が来たら断る
+// perform の引数: id の入る所（許可スコープが名乗る引数と idRef の印の所）の先頭 8 文字は完全な id に直し、ほかの所に知っている id の先頭 8 文字が来たら断る
 func TestAIArgsTakeIDHeadsOnlyWhereDeclared(t *testing.T) {
 	t.Parallel()
 	s, h := joinWorld(t, joinStore(t))
@@ -82,7 +82,7 @@ func TestAIArgsTakeIDHeadsOnlyWhereDeclared(t *testing.T) {
 	if code, body := send(t, "POST", s.URL+"/api/ai/perform", string(req), ai); code != 200 || !strings.Contains(body, `"ok":true`) {
 		t.Fatalf("a head in the entry the scope names = %d %s", code, body)
 	}
-	// idRef の印の所（クエスチョンの説明のページ detail）の頭は、完全な id にして書く
+	// idRef の印の所（クエスチョンの説明のページ detail）の先頭 8 文字は、完全な id にして書く
 	req, _ = json.Marshal(map[string]any{"action": "@matomezu/base:worker-page-add", "args": map[string]any{"type": "@matomezu/markdown:markdown", "title": "detail"}})
 	_, body := send(t, "POST", s.URL+"/api/ai/perform", string(req), ai)
 	var added struct{ Result struct{ Page string } }
@@ -105,7 +105,86 @@ func TestAIArgsTakeIDHeadsOnlyWhereDeclared(t *testing.T) {
 	}
 }
 
-// fullIDs は、AI の口の答え s の中の id の頭（"" で囲まれた 8 文字）を、完全な id に戻した文（AI の答えの id を、常駐の中や画面の口で使うテストのため）
+// 参照エントリ自身の id も知っている id: 答えでは先頭 8 文字に縮め、idRef の印の所（reference-remove の reference）では先頭 8 文字を戻す
+func TestAIReferenceIDHeads(t *testing.T) {
+	t.Parallel()
+	s, h := joinWorld(t, joinStore(t))
+	page := firstPageOfNewBook(t, h)
+	out, err := h.Perform(performOne("@matomezu/base:book-create", json.RawMessage(`{"title":"R"}`), nil))
+	var made struct{ Book string }
+	if err != nil || !out.OK || json.Unmarshal(out.Result, &made) != nil {
+		t.Fatalf("book-create: %v %+v", err, out)
+	}
+	out, err = h.Perform(performOne("@matomezu/base:reference-add", json.RawMessage(`{"of":{"kind":"page","id":"`+page+`"}}`), &engine.On{Book: made.Book}))
+	var ref struct{ Reference string }
+	if err != nil || !out.OK || json.Unmarshal(out.Result, &ref) != nil || len(ref.Reference) <= idHeadLen {
+		t.Fatalf("reference-add: %v %+v", err, out)
+	}
+	ai := joinedAI(t, s)
+	if code, body := send(t, "GET", s.URL+"/api/ai/books/"+made.Book, "", ai); code != 200 || !strings.Contains(body, `"`+ref.Reference[:idHeadLen]+`"`) || strings.Contains(body, ref.Reference) {
+		t.Fatalf("read_book = %d %s; want the reference as %s", code, body, ref.Reference[:idHeadLen])
+	}
+	req, _ := json.Marshal(map[string]any{"action": "@matomezu/base:reference-remove", "args": map[string]any{"reference": ref.Reference[:idHeadLen]}, "on": engine.On{Book: made.Book}})
+	if code, body := send(t, "POST", s.URL+"/api/ai/perform", string(req), ai); code != 200 || !strings.Contains(body, `"ok":true`) {
+		t.Fatalf("reference-remove by the first 8 characters = %d %s", code, body)
+	}
+	if b := h.Book(made.Book); b == nil || strings.Contains(string(b.Body), ref.Reference) {
+		t.Fatalf("the reference is still in the book")
+	}
+}
+
+// 先頭 8 文字がほかの知っている id と重なる id は、答えでも縮めずに完全な id で見せる
+func TestAIAnswerGivesACollidingIDInFull(t *testing.T) {
+	t.Parallel()
+	s, h := joinWorld(t, joinStore(t))
+	page := firstPageOfNewBook(t, h)
+	h.mu.Lock()
+	book := h.bookOfPage(page)
+	h.places[book[:idHeadLen]+"-ffff-4fff-8fff-ffffffffffff"] = h.places[book]
+	h.mu.Unlock()
+	auth := map[string]string{"Authorization": "Bearer secret", "Cookie": ""}
+	if code, body := send(t, "GET", s.URL+"/api/ai/books/"+book, "", auth); code != 200 || !strings.Contains(body, `"id":"`+book+`"`) {
+		t.Fatalf("read_book = %d %s; want the full id %s", code, body, book)
+	}
+}
+
+// アセットの 64 文字の 16 進の id も、答えでは先頭 8 文字に縮め、idRef の印の所（画像のページの asset）では先頭 8 文字を戻す
+func TestAIAssetIDHeads(t *testing.T) {
+	t.Parallel()
+	s, h := joinWorld(t, joinStore(t))
+	ai := joinedAI(t, s)
+	octet := map[string]string{"Content-Type": "application/octet-stream"}
+	for k, v := range ai {
+		octet[k] = v
+	}
+	_, body := send(t, "POST", s.URL+"/api/ai/assets", `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="4"/>`, octet)
+	var imported struct{ Asset string }
+	if json.Unmarshal([]byte(body), &imported) != nil || len(imported.Asset) != idHeadLen {
+		t.Fatalf("import_image = %s; want the asset as its first 8 characters", body)
+	}
+	ids, err := h.store.AssetIDs()
+	if err != nil || len(ids) != 1 || ids[0][:idHeadLen] != imported.Asset {
+		t.Fatalf("assets = %v, %v", ids, err)
+	}
+	h.mu.Lock()
+	folder := imagesFolder(t, h)
+	h.mu.Unlock()
+	args := map[string]any{"folder": folder, "type": "@matomezu/image:image", "fields": map[string]any{"asset": imported.Asset, "width": 8, "height": 4}}
+	req, _ := json.Marshal(map[string]any{"action": "@matomezu/base:page-create", "args": args})
+	_, body = send(t, "POST", s.URL+"/api/ai/perform", string(req), ai)
+	var made struct{ Result struct{ Page string } }
+	if json.Unmarshal([]byte(fullIDs(h, body)), &made) != nil || made.Result.Page == "" {
+		t.Fatalf("page-create = %s", body)
+	}
+	h.mu.Lock()
+	stored := string(h.pages[made.Result.Page].body)
+	h.mu.Unlock()
+	if !strings.Contains(stored, `"asset":"`+ids[0]+`"`) {
+		t.Fatalf("the image page = %s; want asset %s", stored, ids[0])
+	}
+}
+
+// fullIDs は、AI の口の答え s の中の id の先頭 8 文字（"" で囲まれた物）を、完全な id に戻した文（AI の答えの id を、常駐の中や画面の口で使うテストのため）
 func fullIDs(h *Hub, s string) string {
 	heads := h.idHeads()
 	var b strings.Builder

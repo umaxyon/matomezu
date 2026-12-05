@@ -468,7 +468,7 @@ const UI_EXPORTS = uiExports()
 ;(globalThis as { matomezuHandoffDue?: (workroom: string) => string }).matomezuHandoffDue = workroom =>
   handoffDue(assembled, workroom)
 
-// AI の頼みの引数の中の、id の入る所の道（idRef の印の所と、許可スコープが名乗る引数）。常駐が、id の頭を完全な id に直す所と、断る所を分けるのに引く
+// AI の頼みの引数の中の、id の入る所の道（idRef の印の所と、許可スコープが名乗る引数）。常駐が、id の先頭 8 文字を完全な id に直す所と、断る所を分けるのに引く
 ;(globalThis as { matomezuActionIdPaths?: (action: string, args: string) => string }).matomezuActionIdPaths = (
   action,
   args,

@@ -32,6 +32,7 @@ type folderRow struct {
 	role    string
 	entries []string
 	refs    []string // ブックの並びの参照エントリが指す物の id（並びの順）
+	refIDs  []string // ブックの並びの参照エントリ自身の id（並びの順）
 }
 
 // isBook は、フォルダの行がブックか（storage.IsBookRole）
@@ -70,25 +71,27 @@ func newFolderRow(body json.RawMessage, version int64) folderRow {
 	for _, e := range lineupOf(body) {
 		if _, id, ok := entryRef(f.role, e); ok {
 			f.entries = append(f.entries, id)
-		} else if target := referenceTarget(e); target != "" && f.isBook() {
+		} else if id, target := reference(e); target != "" && f.isBook() {
 			f.refs = append(f.refs, target)
+			f.refIDs = append(f.refIDs, id)
 		}
 	}
 	return f
 }
 
-// referenceTarget は、並びの要素 entry が参照エントリなら、その指す物の id（でなければ空）
-func referenceTarget(entry json.RawMessage) string {
+// reference は、並びの要素 entry が参照エントリなら、その自身の id と指す物の id（でなければ空）
+func reference(entry json.RawMessage) (id, target string) {
 	var ref struct {
 		Kind string `json:"kind"`
+		ID   string `json:"id"`
 		Of   struct {
 			ID string `json:"id"`
 		} `json:"of"`
 	}
 	if json.Unmarshal(entry, &ref) != nil || ref.Kind != storage.KindReference {
-		return ""
+		return "", ""
 	}
-	return ref.Of.ID
+	return ref.ID, ref.Of.ID
 }
 
 // referredEntry は、参照エントリが指す物 id の行をエンジンへ渡すときの、渡すブックかエントリ（ブックの中ならそのブック、ブックの外のページならそのページかそれを持つバインダ、
