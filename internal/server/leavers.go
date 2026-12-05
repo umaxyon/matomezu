@@ -111,11 +111,7 @@ func (h *Hub) settleLeaversHeld(leaving map[string]participantRecord) {
 				h.tellDroppedHeld(it, dropLeft)
 			}
 		}
-		if len(kept) == 0 {
-			delete(h.wakeQueue, id)
-		} else {
-			h.wakeQueue[id] = kept
-		}
+		h.putWakesLocked(id, kept)
 		if successor == "" {
 			continue
 		}
@@ -129,15 +125,20 @@ func (h *Hub) settleLeaversHeld(leaving map[string]participantRecord) {
 				pendingMoved = true
 			}
 		}
-		for k, w := range h.replies.byKey {
+		var repliesMoved []string
+		h.replies.each(func(k string, w replyWait) {
 			if w.recipient == id && moved[k] {
-				w.recipient = successor
-				h.replies.byKey[k] = w
+				repliesMoved = append(repliesMoved, k)
 			}
+		})
+		for _, k := range repliesMoved {
+			w, _ := h.replies.get(k)
+			w.recipient = successor
+			h.replies.replace(k, w)
 		}
 	}
 	if pendingMoved {
-		h.tellPendingHeld()
+		h.pendingChangedHeld()
 	}
 }
 
@@ -156,11 +157,7 @@ func (h *Hub) dropReturnedHeld(id string) {
 		}
 		h.tellDroppedHeld(it, dropLeft)
 	}
-	if len(kept) == 0 {
-		delete(h.wakeQueue, id)
-	} else {
-		h.wakeQueue[id] = kept
-	}
+	h.putWakesLocked(id, kept)
 }
 
 // tellDroppedHeld は、受け取られる前に捨てた知らせ it が、AI が送り手の AI 間メッセージなら、捨てた訳 why を送り手に知らせる（h.mu を持って呼ぶ）
