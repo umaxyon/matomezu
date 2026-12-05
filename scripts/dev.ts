@@ -5,8 +5,9 @@
 // 常駐の matomezu 保管庫フォルダは .dev-home（利用者が使っている matomezu 保管庫フォルダに触らない）。
 // HEAD が動いたら（pull・コミット・切り替え）作り直す: Go は作り直した実行ファイルが今の物と違うときだけ常駐を立て直し、package.json・bun.lock が変われば bun install、
 // 画面のビルドのスクリプトが変われば画面の watch を立て直す（scripts/dev-follow.ts）。作り直せなければ今の常駐のまま続ける。コミットする前の Go の直しは、起動し直して試す
-import { renameSync, rmSync } from "node:fs"
-import { followFor, printsOf, sameBytes } from "./dev-follow"
+// 常駐を作れた HEAD を .dev-home/dev-head に書く（integration の常駐の --has が読む。scripts/integration-dev.ts）
+import { renameSync, rmSync, writeFileSync } from "node:fs"
+import { DEV_HEAD, followFor, printsOf, sameBytes } from "./dev-follow"
 import { goBuild as goBuildWith } from "./go-build"
 import { webBuild } from "./web-build"
 
@@ -67,21 +68,28 @@ const gitHead = () => {
   return r.exitCode === 0 ? r.stdout.toString().trim() : ""
 }
 
-// HEAD が動いたときの作り直し。失敗しても HEAD は進めたことにする（同じ失敗を繰り返さない。古いままの常駐は、開発の版の MCP が AI に知らせる）
-async function follow(prints: ReturnType<typeof printsOf>): Promise<ReturnType<typeof printsOf>> {
+const writeHead = (head: string) => writeFileSync(`.dev-home/${DEV_HEAD}`, `${head}\n`)
+
+// HEAD が動いたときの作り直し。失敗しても HEAD は進めたことにする（同じ失敗を繰り返さない。古いままの常駐は、開発の版の MCP が AI に知らせる）。
+// built は、常駐を作れたか（作れなければ dev-head を書かない）
+async function follow(
+  prints: ReturnType<typeof printsOf>,
+): Promise<{ prints: ReturnType<typeof printsOf>; built: boolean }> {
   const now = printsOf(".")
   const todo = followFor(prints, now)
   if (todo.install) {
     say("package.json か bun.lock が変わったので bun install")
     if ((await Bun.spawn(["bun", "install", "--frozen-lockfile"], inherit).exited) !== 0) {
       say("bun install に失敗した。作り直しをやめ、今の常駐のまま続ける")
-      return now
+      return { prints: now, built: false }
     }
   }
+  let built = true
   // 取り込みのキューが常駐を入れ替えるときの置き場（.new）と別の名前にする
   const fresh = `${exe}.dev-follow`
   if ((await goBuild(fresh)) !== 0) {
     say("常駐の go build に失敗した。今の常駐のまま続ける")
+    built = false
   } else if (sameBytes(fresh, exe)) {
     rmSync(fresh, { force: true })
   } else {
@@ -101,10 +109,11 @@ async function follow(prints: ReturnType<typeof printsOf>): Promise<ReturnType<t
     await copyFonts()
     watch = startWatch()
   }
-  return now
+  return { prints: now, built }
 }
 
 let head = gitHead()
+writeHead(head)
 let prints = printsOf(".")
 let following = false
 setInterval(async () => {
@@ -114,7 +123,9 @@ setInterval(async () => {
   following = true
   try {
     say(`HEAD が ${head.slice(0, 9)} から ${now.slice(0, 9)} に動いた`)
-    prints = await follow(prints)
+    const r = await follow(prints)
+    prints = r.prints
+    if (r.built) writeHead(now)
   } finally {
     head = now
     following = false
