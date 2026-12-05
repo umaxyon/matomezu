@@ -1,6 +1,7 @@
 // HTML のページ: AI の HTML を紙の幅の枠に描き、中身に合わせて下へ伸びる。スクリプトは動かず、外から物を読み込まない。
 // リンクは親が扱う（外のリンクは新しいタブ、#… は文書の中へスクロール）。鳥の道具で字を選ぶと、そのそばにスタンドが出て、伝言は原文の字の所に付く。
-// 検索の当たりは枠の中で光る。右クリックで HTML のページのメニューが出て、枠の中を押すと閉じる。右ボタンの長押しで道具のアイコンが出る
+// 検索の当たりは枠の中で光る。右クリックで HTML のページのメニューが出て、枠の中を押すと閉じる。右ボタンの長押しで道具のアイコンが出る。
+// 紙は置かないが、スクロールする所（base/scroll-surface）で、ミニマップと拡大縮小が使える
 import { testBook, testPage } from "../test/lineup"
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { afterFrames } from "./helpers/frames"
@@ -29,6 +30,28 @@ test.use({
 })
 
 const frameOf = (page: Page) => page.frameLocator("iframe[title='説明']")
+const iframeOf = (page: Page) => page.locator("iframe[title='説明']")
+// 右ボタンの長押しで出すミニマップの台（拡大縮小の帯も入る）と、見えている範囲の四角
+const map = (page: Page) => page.locator("[data-minimap=picker]")
+const seen = (page: Page) => map(page).locator("[data-minimap-seen]")
+
+// 枠の上で右ボタンを長押しして、道具のアイコンとミニマップを出す
+async function openPicker(page: Page) {
+  const box = (await iframeOf(page).boundingBox())!
+  await page.mouse.move(box.x + 300, Math.max(box.y, 0) + 200)
+  await page.mouse.down({ button: "right" })
+  await expect(picker(page)).toBeVisible()
+  await page.mouse.up({ button: "right" })
+  await expect(map(page)).toBeVisible()
+}
+
+// 文書をスクロールする所の、スクロールした量
+const scrolled = (page: Page) =>
+  iframeOf(page).evaluate((frame: HTMLIFrameElement) => {
+    let el = frame.parentElement
+    while (el && el.scrollHeight <= el.clientHeight) el = el.parentElement
+    return el?.scrollTop ?? 0
+  })
 
 // 枠の中の字 word の、頭と終わりの画面の位置（外の窓の位置）
 async function wordEnds(page: Page, word: string) {
@@ -141,7 +164,7 @@ test("右クリックで HTML のページのメニューが出る。枠の中�
   await expect(page.getByRole("menu")).toHaveCount(0)
 })
 
-test("枠の中で右ボタンを長押しすると、道具のアイコンが出て、右クリックのメニューは出ない。そのあとの短い右クリックはメニューを出す", async ({
+test("枠の中で右ボタンを長押しすると、道具のアイコンとミニマップと拡大縮小の帯が出て、右クリックのメニューは出ない。そのあとの短い右クリックはメニューを出す", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -151,6 +174,9 @@ test("枠の中で右ボタンを長押しすると、道具のアイコンが�
   await expect(picker(page)).toBeVisible()
   await expect(picker(page).getByRole("button", { name: "選択ツール" })).toHaveAttribute("aria-pressed", "true")
   await page.mouse.up({ button: "right" })
+  await expect(map(page).getByRole("img", { name: "ミニマップ" })).toBeVisible()
+  await expect(map(page).getByTitle("倍率")).toHaveText("100%")
+  await expect(seen(page)).toBeVisible()
   await expect(page.getByRole("menu")).toHaveCount(0)
   await expect(picker(page)).toBeVisible()
   await page.keyboard.press("Escape")
@@ -219,4 +245,97 @@ test("枠の中で選んだ字を引いても、HTML のドラッグを始めず
   await afterFrames(page)
   expect(await dragged()).toBe(0)
   await expect.poll(selected).toBe("議を")
+})
+
+test("拡大縮小の帯で、文書が倍率どおりに大きく・小さくなる。初めの位置に戻すと 100% で上の端、収めると文書の全体が入る倍率（30% より小さくしない）で上の端を見せる", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  await expect(frameOf(page).getByText("午後")).toBeVisible()
+  const width = async () => (await iframeOf(page).boundingBox())!.width
+  const w = await width()
+  await openPicker(page)
+  const level = map(page).getByTitle("倍率")
+  await map(page).getByRole("button", { name: "拡大" }).click()
+  await expect(level).toHaveText("110%")
+  await expect.poll(width).toBeCloseTo(w * 1.1, 0)
+  await map(page).getByRole("button", { name: "縮小" }).click()
+  await map(page).getByRole("button", { name: "縮小" }).click()
+  await expect(level).toHaveText("90%")
+  await expect.poll(width).toBeCloseTo(w * 0.9, 0)
+  // 戻す: 倍率 1 で、文書の上の端
+  await map(page).getByRole("button", { name: "初めの位置に戻す" }).click()
+  await expect(level).toHaveText("100%")
+  await expect.poll(width).toBeCloseTo(w, 0)
+  await expect.poll(() => scrolled(page)).toBe(0)
+  // 収める: 文書は表示領域より長いので小さくなり、上の端から見せる
+  await map(page).getByRole("button", { name: "ページ全体を収める" }).click()
+  await expect.poll(width).toBeLessThan(w * 0.9)
+  const z = Number((await level.textContent())!.replace("%", "")) / 100
+  expect(z).toBeGreaterThanOrEqual(0.3)
+  await expect.poll(() => scrolled(page)).toBe(0)
+})
+
+test("ミニマップの見えている範囲の四角をドラッグすると、文書がスクロールする", async ({ page }) => {
+  await openFirstBook(page)
+  await expect(frameOf(page).getByText("午後")).toBeVisible()
+  await openPicker(page)
+  const before = (await iframeOf(page).boundingBox())!.y
+  const box = (await seen(page).boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 40, { steps: 8 })
+  await page.mouse.up()
+  await expect.poll(async () => (await iframeOf(page).boundingBox())!.y).toBeLessThan(before - 100)
+})
+
+test("枠の中で Ctrl+ホイールを回すと倍率が変わり、ポインタの下の文書の点は上下に動かない", async ({ page }) => {
+  await openFirstBook(page)
+  await expect(frameOf(page).getByText("午後")).toBeVisible()
+  const box = (await iframeOf(page).boundingBox())!
+  const at = { x: box.x + 300, y: Math.max(box.y, 0) + 250 }
+  // ポインタの下の文書の点の高さ（倍率を当てる前の座標）
+  const under = async () => {
+    const b = (await iframeOf(page).boundingBox())!
+    return (at.y - b.y) / (b.width / box.width)
+  }
+  const was = await under()
+  await page.mouse.move(at.x, at.y)
+  await page.keyboard.down("ControlOrMeta")
+  await page.mouse.wheel(0, -100)
+  await page.keyboard.up("ControlOrMeta")
+  await expect.poll(async () => (await iframeOf(page).boundingBox())!.width).toBeGreaterThan(box.width * 1.1)
+  // 縦は保つ。横は、文書の幅が見える所に入る間は真ん中に置くので見ない
+  await expect.poll(under).toBeCloseTo(was, -1)
+})
+
+test("倍率を変えても、#… のリンクと検索の当たりは、その所を見せる", async ({ page }) => {
+  await openFirstBook(page)
+  await expect(frameOf(page).getByText("午後")).toBeVisible()
+  await openPicker(page)
+  for (const _ of Array(3)) await map(page).getByRole("button", { name: "拡大" }).click()
+  await expect(map(page).getByTitle("倍率")).toHaveText("130%")
+  await page.keyboard.press("Escape")
+  await expect(map(page)).toHaveCount(0)
+  // 枠の中の要素 selector が、文書をスクロールする所に見えているか（倍率を当てた枠の中の物は、Playwright の位置が CSS の zoom を数えないので、自分で測る）
+  const shown = (selector: string) =>
+    iframeOf(page).evaluate((frame: HTMLIFrameElement, selector) => {
+      let pane = frame.parentElement
+      while (pane && pane.scrollHeight <= pane.clientHeight) pane = pane.parentElement
+      const view = pane!.getBoundingClientRect()
+      const at = frame.getBoundingClientRect()
+      const scale = at.width / frame.contentWindow!.innerWidth
+      const r = frame.contentDocument!.querySelector(selector)!.getBoundingClientRect()
+      const top = at.top + r.top * scale
+      return top >= view.top && top + r.height * scale <= view.bottom
+    }, selector)
+  await expect.poll(() => shown("#end")).toBe(false)
+  await frameOf(page).getByRole("link", { name: "終わりへ" }).click()
+  await expect.poll(() => shown("#end")).toBe(true)
+  await expect.poll(() => shown("b")).toBe(false)
+  // 検索の当たり（上の段落の字）を見せる（キーは枠の中で押したまま）
+  await page.keyboard.press("ControlOrMeta+f")
+  const dialog = page.getByRole("dialog", { name: "検索ダイアログ" })
+  await dialog.getByRole("textbox").first().fill("明日")
+  await expect.poll(() => shown("b")).toBe(true)
 })
