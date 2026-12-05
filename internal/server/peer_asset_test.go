@@ -52,19 +52,6 @@ func TestEnvelopeAssetsFitOnlyReceiverEnvelopes(t *testing.T) {
 	}
 }
 
-// ほかのホストへ運ぶワークルーム宛ての文の上限は、プラグインが読む上限（web/src/core/def/payload.ts の PAYLOAD_HOST_TEXT_MAX）と同じ
-func TestMessageTextMaxIsThePluginsLimit(t *testing.T) {
-	t.Parallel()
-	b, err := os.ReadFile("../../web/src/core/def/payload.ts")
-	if err != nil {
-		t.Fatal(err)
-	}
-	m := regexp.MustCompile(`PAYLOAD_HOST_TEXT_MAX = (\d+)`).FindStringSubmatch(string(b))
-	if m == nil || m[1] != fmt.Sprint(messageTextMax) {
-		t.Fatalf("PAYLOAD_HOST_TEXT_MAX = %v, messageTextMax = %d", m, messageTextMax)
-	}
-}
-
 func TestEnvelopeAssetsMaxIsTheScreensLimit(t *testing.T) {
 	t.Parallel()
 	b, err := os.ReadFile("../../web/src/core/def/payload.ts")
