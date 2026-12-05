@@ -15,7 +15,7 @@ import { kit } from "../kit"
 import { printAreaLines } from "../place/grow"
 import { startOf, unprintedSheets } from "../print-preview/entry-sheets"
 import { sheetKey } from "../print-preview/filled"
-import { usePaperAnchorRef } from "../stand/anchors"
+import { usePaperRef } from "../stand/anchors"
 import { PaperFrame } from "../utils/PaperFrame"
 import { useContentHidden } from "./background-state"
 import styles from "./layers.module.css"
@@ -23,7 +23,7 @@ import { usePrintAreasHidden } from "./print-areas"
 
 export function PaperLayer() {
   const stage = useStage()
-  const paperRef = usePaperAnchorRef()
+  const paperRef = usePaperRef()
   if (stage === NO_STAGE || openedPage(stage.opened) === NO_PAGE) return null
   return <PaperFrame ref={paperRef} stage={stage} className={styles.paper} aria-hidden="true" data-paper-surface />
 }
