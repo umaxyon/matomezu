@@ -11,7 +11,7 @@
 ## テスト
 
 - 単体のテストは `test/` の下に、確かめる物の置き場で分けて置く。クレートの物は `test/<クレート>/`、プラグインの物は `test/plugins/<プラグインの置き場>/`（`web/src/plugins` と同じ並び。`base`・`items/line` など）、`scripts/` のスクリプトの物は `test/scripts/`。AI ごとの部品（`clients/<AI の名前>/`）の TS の物は `test/clients/<AI の名前>/`。`test/` の直下には全体を見張るテストだけを置き、規約を見張るテストは `test/rules/<規約の md の名前>.test.ts` に置く（テストが見張る）。単体のテストの手伝いのファイルは、使うテストの置き場に置く（いくつもの置き場で使う物は `test/` の直下。テストが見張る）
-- 作業中と、integration に入れる前は、直したものに関係するテストだけを流す（`bun test test/<置き場>/xxx.test.ts`・`go test ./internal/xxx -run Xxx`・`bunx playwright test e2e/xxx.spec.ts`）。全部のテストは流さない（引数なしの `bun test`・`bun run test:go`・`bun run e2e` など）
+- 作業中と、integration（「コミット」）に入れる前は、直したものに関係するテストだけを流す（`bun test test/<置き場>/xxx.test.ts`・`go test ./internal/xxx -run Xxx`・`bunx playwright test e2e/xxx.spec.ts`）。全部のテストは流さない（引数なしの `bun test`・`bun run test:go`・`bun run e2e` など）
 - 全部のテストは、テスター（integration に入った物の全部のテストを見るワークルーム。手順は `.claude/tester.md`）が `scripts/tester.ts` で流す（「コミット」）
   - 単体: `bun test`
   - Go: `bun run test:go`（`go test ./...`）
@@ -19,7 +19,7 @@
   - lint: `bun run lint`
   - e2e: `bun run e2e`
 - 速さは `bun run e2e:perf` で測る。ユーザーが指示したときだけ流し、全部のテストには入れない
-- 全部のテストに入れない物（`bun run e2e:perf`・`MATOMEZU_TEST_LAN=1` の Go のテスト）を流すときは、package.json の命令（`bun run e2e:perf`・`MATOMEZU_TEST_LAN=1 bun run test:go -run Xxx` など）で流す（テスターの e2e と重ならないよう、終わるまで待ち合わせる）。素の `bunx playwright test` や `go test ./...` で流さない
+- 全部のテストに入れない物（`bun run e2e:perf`・`MATOMEZU_TEST_LAN=1` の Go のテスト）は、package.json の命令（`bun run e2e:perf`・`MATOMEZU_TEST_LAN=1 bun run test:go -run Xxx` など）で流す。この命令は、テスターが全部のテストを流し終えるまで待ってから流れる（重なると e2e が揺れる）
 - Safari は、Playwright の WebKit で代わりに確かめる（`bun run e2e:webkit`）。Mac で、ユーザーが指示したときだけ流し、全部のテストには入れない。落ちたテストは Mac で仕分け、WSL で確かめられないかもしれない直しは、main に入れる前に Mac でユーザーに伝える
 - Chromium にしか無い道具を使う e2e のテストと、スクリーンショットを比べる e2e のテストには、tag の `@chromium` を付ける。WebKit では流さない（テストが見張る）
 - ループバックの外に出る Go のテスト（本物の mDNS のマルチキャストなど）は、`MATOMEZU_TEST_LAN=1` のときだけ流す。全部のテストには入れない。関わる所を直したときは付けて流す
@@ -44,20 +44,20 @@
 - フォントの版を変えたら `bun scripts/fonts.ts widths` で字の幅の表を作り直す（テストが見張る）
 - アクションを足したら、常駐を作り直すまで（integration に入れば 5301、main に入れば 5300 が作り直す。手元の常駐は起動し直す）、画面からも AI からも使えない
 - 常駐を止めるコマンドと立て直すコマンドは、別々に動かす
-- integration（「コミット」）の常駐は、ポート 5301 で `bun scripts/integration-dev.ts` が立てる（立てる・立て直すのは main_manager）。integration の先頭に付いていき、ブックは 5300 の写し（5300 は触らない。写し直すのは `--refresh`）。ホストの入口を開かないので、ホストとペアリングの設定は 5301 では確かめられない
+- integration（「コミット」）の常駐は、ポート 5301 で `bun scripts/integration-dev.ts` が立てる（立てる・立て直すのは main_manager）。ブックは 5300（main に付いていく開発の常駐）の写しで、5300 は触らない。ホストとペアリングの設定は 5301 では確かめられない
 - ユーザーに見た目の確認を頼むときは、`bun scripts/integration-dev.ts --has <コミット>` で 5301 に入ったのを確かめてから、5301 を示す。見た目の確認は、main へ進める条件にしない
 - 開発でも `clients/claude-code` を Claude Code のプラグインとして入れ、PATH から `.dev-home/matomezu`（Windows は `.dev-home/matomezu.exe`）を呼べるようにする（リンクを置くなど。プラグインは PATH の matomezu を呼ぶ。入れないか PATH に無いと、AI は参加を受け入れられても準備中のままになる）
 
 ## コミット
 
-- main に入る道は 1 本で、どのコミットも integration（main から生やした、取り込み用のブランチ。テスターが全部のテストを通した地点まで main を進める）を通る。規約や md だけの直しも同じ。main のブランチにはコミットしない（フックが断る）。main_manager も、自分の worktree のブランチから merge-request.ts で入れる
-- 作業は平行作業の worktree のブランチに積み、`bun scripts/merge-request.ts --ticket <チケット> [--done]` をバックグラウンドで流して integration へ入れる（1 回流して入れる物を頼みと呼ぶ）。チケットは 1 つの頼みに 1 つで、無ければ `none`。そのチケットの最後の頼みには `--done` を付ける（テスターがチケットをテスト中のレーンへ移し、main に入ったら完了にするので、クローズリクエストは出さない）
-- merge-request.ts は、lint・typecheck・差分の届く単体のテスト・差分の Go のパッケージだけを確かめ、ぶつからなければ待たずに入れる（md だけの差分は確かめを省く）。テスターが知っている落ちと、integration の先頭にもある誤りは数えない。入ったら次の作業へ進む。確かめで落ちたか衝突したら（終わりのコード 1）、`--sync` で integration を取り込み、直して流し直す。落ちたテストが自分の変更に関わらない揺れでも、テスターが知っている落ちでなければ、原因を調べて直す。integration へ入れるのは merge-request.ts だけで、手で fast-forward・マージ・push をしない。main を進める・push・常駐の作り直しはテスターのスクリプトが行う
-- テスターが、自分の頼みで全部のテストが落ちたと知らせてきたら、直し方を答える。直すのはテスターで、難しければ直し役（テスターから受けて直すワークルーム）が直す。それでも無理なら担当が直す。そのとき頼みは integration に入ったままで、期限も続くので、`--sync` で取り込み、直して同じチケットで頼む。落ちてから 2 時間か、上にほかのチケットの頼みが 6 件積まれるまでに直らなければ、テスターが integration でそのチケットの頼みを revert する。revert されたら、`--sync` で取り込む（戻された変更は、`--sync` が自分のブランチに戻し直す）。直してから頼み直す
+- main に入る道は 1 本で、どのコミットも integration（main から生やした、取り込み用のブランチ。テスターが全部のテストを通した地点まで main を進める）を通る。規約や md だけの直しも同じ。main のブランチにはコミットしない（フック `.githooks/pre-commit` が断る）。main_manager も、自分の worktree のブランチから merge-request.ts で入れる
+- 作業は平行作業の worktree のブランチに積み、`bun scripts/merge-request.ts --ticket <チケット> [--done]` をバックグラウンドで流して integration へ入れる（1 回流して入れる物を取り込みの頼みと呼ぶ）。チケットは 1 つの取り込みの頼みに 1 つで、無ければ `none`。そのチケットの最後の取り込みの頼みには `--done` を付ける（テスターがチケットをテスト中のレーンへ移し、main に入ったら完了にするので、クローズリクエストは出さない）
+- merge-request.ts は、lint・typecheck・差分の届く単体のテスト・差分の Go のパッケージだけを確かめ、ぶつからなければ待たずに入れる（テストの読まない md だけの差分は確かめを省く）。入ったら次の作業へ進む。確かめで落ちたか衝突したら、`--sync` で integration を取り込み、直して流し直す。merge-request.ts が数えなかった落ち（テスターが受け持つ）は直さなくてよい。ほかの落ちは、自分の変更に関わらない揺れでも、原因を調べて直す。integration へ入れるのは merge-request.ts だけで、手で fast-forward・マージ・push をしない。main を進める・push・常駐の作り直しはテスターのスクリプトが行う
+- テスターが、自分の取り込みの頼みで全部のテストが落ちたと知らせてきたら、直し方を答える。直すのはテスターで、難しければ直し役（テスターから受けて直すワークルーム）が直す。それでも無理なら担当が直す。そのとき取り込みの頼みは integration に入ったままで、期限も続くので、`--sync` で取り込み、直して同じチケットで頼む。落ちてから 2 時間か、上にほかのチケットの取り込みの頼みが 6 件積まれるまでに直らなければ、テスターが integration でそのチケットの取り込みの頼みを revert する。revert されたら、`--sync` で取り込む（戻された変更は、`--sync` が自分のブランチに戻し直す）。直してから頼み直す
 - ほかのホストの AI と組んで作業するとき、integration へ入れるのは integration を持つホストだけで、そのホストの中は上の項目のとおりにする。どのホストが integration を持つか・ブランチの渡し方・push を誰がするかは、各ホストの管理者が send_message で決め、`.claude/cross-host-merge.md` に書く。integration を持たないホストの AI は、integration へ入れる merge-request.ts を流さず（`git fetch origin integration:integration` のあとの `--sync` は流す）、worktree のブランチにコミットしてそこに書かれたとおりに渡す（渡す前は、次の項目の流す前の確かめと同じ順に確かめる）。どのホストの AI も、merge-request.ts を流す前にこの md を読み、自分のホストが integration を持つかを確かめる。md に自分のホストが無いときは流さず、自分のホストの管理者に聞く
 - merge-request.ts を流す前は、次の順に確かめる。1 変更を全部コミットする 2 `bun scripts/merge-request.ts --sync` で integration の最新を取り込む 3 テストを流す（「テスト」の作業中の決まり。差分がテストの読まない md だけなら省く） 4 conventions-review に見せる。3・4 のあとに直したら、直した分を流し直し、見せ直す
 - 区切りのコミットは頼まれなくてよい。push は頼まれたときだけ（merge-request.ts とテスターが入れた物は除く。ほかのホストの AI と組んでいるときは `.claude/cross-host-merge.md` に従う）。捨てるかもしれない試みの戻る目印はタグ
-- コミットのたびに、フック（`.githooks/pre-commit`）が、ステージした物に format を当ててから lint を流し、誤りがあればコミットを止める。main の worktree でのコミットも止める。format と lint は自分では流さず、止められたら lint の誤りだけを直す。フックは `git config core.hooksPath .githooks` で入れる（リポジトリに 1 回。全部の worktree に効く）
+- コミットのたびに、フック（`.githooks/pre-commit`）が、ステージした物に format を当ててから lint を流し、誤りがあればコミットを止める。format と lint は自分では流さず、止められたら lint の誤りだけを直す。フックは `git config core.hooksPath .githooks` で入れる（リポジトリに 1 回。全部の worktree に効く）
 - サブエージェント conventions-review（`.claude/agents/conventions-review.md`）で、変更が規約に違反していないかを確かめる。違反があれば直す。見せる物は、merge-request.ts を流す前の integration との差分
 - 見せる差分が md だけで、規約の md・AGENT.md・CLAUDE.md・`.claude/agents/` の定義のどれも含まないときは、conventions-review を省く
 - AGENT.md の「利用者向けマニュアル」のとおりサブエージェント manual-creator（`.claude/agents/manual-creator.md`）が書き足した下書きは、書き足しを終えたらコミットする。返ってきた問いには答えるかユーザーに聞き、使い方の不備はユーザーに伝える

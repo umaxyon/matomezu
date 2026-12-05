@@ -13,6 +13,6 @@
 ## integration を持たないホストからの渡し方
 
 1. worktree のブランチにコミットし、`git fetch origin integration:integration` のあと `bun scripts/merge-request.ts --sync` で integration の最新を取り込んでから、ブランチを origin に push する（決まりは workflow.md の「コミット」）
-2. integration を持つホストの管理者（main_manager）に send_message で、ブランチ名・先頭のコミット・チケット・最後の頼みか・流したテストを知らせる
+2. integration を持つホストの管理者（main_manager）に send_message で、ブランチ名・先頭のコミット・チケット・最後の取り込みの頼みか・流したテストを知らせる
 3. main_manager がブランチを integration を持つホストの worktree に出して、`merge-request.ts --ticket <チケット> [--done] --host <ホスト> --workroom <ワークルーム>` で入れ、結果を返す。テスターが落ちたと知らせる先は、渡した側のワークルーム
 4. 入ったら、渡した側は手順 1 と同じに integration を取り込む
