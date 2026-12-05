@@ -334,7 +334,7 @@ test("ワークルームの枠の履歴に、そのワークルームが関わ�
     action: "@matomezu/taskboard:ticket-add",
     args: { project: first.id, name: "枠の行", lane },
   })
-  const ticket = added.result!.ticket!
+  const ticket = ((await fullIds(page, added.result)) as { ticket: string }).ticket
   const own = (await storedRecords<Row>(page.request, "@matomezu/taskboard:ticket")).find(t => t.id === ticket)!
     .createdBy!.workroom!.id
   await page.locator(`[data-workroom="${own}"]`).getByRole("button").first().click()
