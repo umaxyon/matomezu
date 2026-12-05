@@ -3,7 +3,8 @@
 // 引継ぎ対象チケットは、レコードが在る作業だけを指す（消えた作業は写さず、指していた物も外す。FOLLOW_HANDOFF_GONE）。
 // 誰が替えても（その AI 自身・利用者・ほかの AI）ここが動く。行った AI には、常駐がアクションの答えの notice で渡す。
 // 管理者のワークルームの AI にも、替わったワークルーム（管理者のでない物）の全部を 1 通にまとめて知らせる（管理者が自分で替えたとき・管理者がいないときは常駐が送らない）。
-// 引継ぎ対象チケットがある間は、ターンの終わりに AI のプログラムの部品が止めて、その作業の事とノートを書いて会話を空にする（refresh-request）よう頼ませる（handoffDueIn）
+// 引継ぎ対象チケットができたら、会話を空にできる AI には、常駐がこの常駐メッセージのすぐ後ろで、その作業の事とノートを書いて会話を空にする（refresh-request）よう頼む。
+// 頼むまでは、ターンの終わりに AI のプログラムの部品も止めて頼ませる（どちらも handoffDueIn）
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { AnyRecordRead, RecordRead } from "../../../core/def/action"
 import type { FollowStepDef, HostMessage } from "../../../core/def/follow-step"
@@ -127,7 +128,7 @@ function adminLine(name: string, from: string, to: string, former: string): stri
 // 作業が now に替わったときの AI への文。from は替わる前の作業の名前（空きから替わったなら空）、to は今の作業の名前（空きなら空）、
 // idle は空きになったワークルームの AI に添える文（aiWorkroomIdle。無ければ空）、former は前の作業の今を言う文（頭に空白。無ければ空）。
 // handoff は、前の作業が引継ぎ対象チケットになったか。なったなら、このターンでは次の作業を始めないよう添える
-// （会話を空にできる AI のプログラムは、ターンの終わりに前の作業の事とノートを書かせて空にする。handoffDueIn）。
+// （会話を空にできる AI には、常駐がこの文のすぐ後ろで、前の作業の事とノートを書いて空にするよう頼む。handoffDueIn）。
 // 作業中なら、始めるか待つか（afterSwitch）を添える（空にしたあとは refresh-request の文が言う）。
 // 始めるとき、空にしたあとの会話は指示の出し直しを待たないので、作業を替えるのと一緒に出された指示は、出し直してもらうよう今の会話が伝える
 function workChangeText(
@@ -145,7 +146,7 @@ function workChangeText(
       : `${from ? `Your current work changed from ${from} to ${to}.${former}` : `Your current work is now ${to}.`} ${readWorkRecordText(now.key)} Then read your worker book (the book of your current work): ${desk}. To write to the user about this work (to consult), add a page to that worker book with worker-page-add instead of making a book with book-create; to ask the user something, ask as you were told when you joined.`
   const afterSwitch = now.kind === "working" ? now.afterSwitch : undefined
   if (!handoff) return afterSwitch ? `${head} ${AFTER_SWITCH_TEXT[afterSwitch]}` : head
-  const wait = `Do not start ${now.kind === "idle" ? "other" : "your new"} work in this turn: if your AI program can have its conversation cleared, at the end of this turn you are asked to write what belongs to ${from} in its record and to bring your workroom's notes up to date, then ${REFRESH_REQUEST.id} clears your conversation.`
+  const wait = `Do not start ${now.kind === "idle" ? "other" : "your new"} work in this turn: if your AI program can have its conversation cleared, matomezu asks you right after this to write what belongs to ${from} in its record, to bring your workroom's notes up to date and to perform ${REFRESH_REQUEST.id}, which clears your conversation: do it in this turn.`
   if (afterSwitch === "start")
     return `${head} ${wait} After it is cleared, your current work is started without waiting: if the user gave instructions for it together with the change of work, tell the user to give them again after your conversation is cleared. If it cannot be cleared, write what belongs to ${from} in its record and start your current work now.`
   return `${head} ${wait}`

@@ -478,17 +478,18 @@ test("作業が替わった知らせは、前のチケットの今を言う: 消
   expect(world().records[WORKROOM.id]?.[a]).not.toHaveProperty("handoffTarget")
 })
 
-test("ターンの終わりの頼み: 引継ぎ対象チケットがあれば refresh-request を頼む文。無い・そのチケットを消したなら空", () => {
+test("会話を空にする頼み: 引継ぎ対象チケットがあれば refresh-request を頼む文とそのチケット。無い・そのチケットを消したなら無し", () => {
   const { act, user, room, doing, add, world } = board()
   const a = room("ひよこ")
   const due = () => handoffDueIn(CORE_CATALOG, sourceOf(world().records as Records), a)
   const t1 = add({ name: "一", lane: doing, assignees: [a] })
-  expect(due()).toBe("")
+  expect(due()).toBeUndefined()
   act(ai(a), "ticket-start", {}, { record: add({ name: "二" }) })
-  expect(due()).toContain("You left T-0001 一")
-  expect(due()).toContain("@matomezu/base:refresh-request")
+  expect(due()?.text).toContain("You left T-0001 一")
+  expect(due()?.text).toContain("@matomezu/base:refresh-request")
+  expect(due()?.target).toEqual({ subject: TICKET.id, id: t1 })
   user("ticket-remove", {}, { record: t1 })
-  expect(due()).toBe("")
+  expect(due()).toBeUndefined()
 })
 
 test("ワークルームの作業は、答える種類のうち機能台帳の並びで最初に作業中と答えた物。どれも作業中でなければ空き", () => {
