@@ -3,7 +3,7 @@ import { expect, test } from "bun:test"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { copyBook, hasLine, hasOf } from "../../scripts/integration-dev"
+import { copyBook, hasOf } from "../../scripts/integration-dev"
 
 const vault = () => mkdtempSync(join(tmpdir(), "integration-dev-"))
 
@@ -47,5 +47,4 @@ test("hasOf answers whether the commit is in the integration server", () => {
   expect(hasOf(true, "", () => true)).toBe("not-yet")
   expect(hasOf(true, "abc", () => false)).toBe("not-yet")
   expect(hasOf(true, "abc", b => b === "abc")).toBe("in")
-  expect(hasLine("in", "http://127.0.0.1:5301/", "/h")).toContain("http://127.0.0.1:5301/")
 })

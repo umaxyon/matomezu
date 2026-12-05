@@ -209,7 +209,7 @@ func TestServeExeIsTheInstalledOneForReleasedBuilds(t *testing.T) {
 	}
 }
 
-// MATOMEZU_LOOPBACK_ONLY が 1 のときだけ、ホストの入口と LAN の画面を用意しない
+// loopbackOnly は、MATOMEZU_LOOPBACK_ONLY が 1 のときだけ真
 func TestLoopbackOnly(t *testing.T) {
 	for v, want := range map[string]bool{"1": true, "": false, "0": false} {
 		t.Setenv(loopbackOnlyEnv, v)

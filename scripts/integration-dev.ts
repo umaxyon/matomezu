@@ -17,10 +17,10 @@ import { DEV_HEAD } from "./dev-follow"
 import { inSlice } from "./mem-cap"
 import { commonDir, git } from "./merge-queue"
 
-export const PORT = 5301
-export const BRANCH = "integration"
+const PORT = 5301
+const BRANCH = "integration"
 // main の worktree の隣に置く、integration の常駐の worktree の名前
-export const WORKTREE = "matomezu-integration"
+const WORKTREE = "matomezu-integration"
 const DATA = "data.db"
 const PLUGINS = "plugins"
 
@@ -49,7 +49,7 @@ export function copyBook(from: string, to: string): void {
 }
 
 // Has は、頼まれたコミットが 5301 に入ったかの答え: in は入った、not-yet はまだ（integration に着いていないか、作り直し中）、down は 5301 が立っていない
-export type Has = "in" | "not-yet" | "down"
+type Has = "in" | "not-yet" | "down"
 
 // hasOf は、5301 が立っているか up と、作り直しが通った HEAD built（無ければ空）と、頼まれたコミットがその祖先か contains（built が空なら呼ばない）から、答えを決める
 export function hasOf(up: boolean, built: string, contains: (built: string) => boolean): Has {
@@ -58,7 +58,7 @@ export function hasOf(up: boolean, built: string, contains: (built: string) => b
 }
 
 // hasLine は、答えの文
-export function hasLine(has: Has, url: string, home: string): string {
+function hasLine(has: Has, url: string, home: string): string {
   if (has === "down") return `5301 が立っていない。bun scripts/integration-dev.ts で立てる`
   if (has === "not-yet") return `まだ 5301 に入っていない（integration に着いていないか、作り直し中）`
   return `5301 に入っている: ${url}（画面は数秒遅れて作り直されるので、読み直して見る。初めてのブラウザは MATOMEZU_HOME=${home} ${join(home, "matomezu")} open で開く）`
