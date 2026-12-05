@@ -2,6 +2,7 @@
 // 機能ごとのフォルダの定義を集めて 1 つのプラグインにする。base の画面の物（base の ui）がここのコマンドを呼ぶ
 import { defineBuiltin } from "../../store/plugin"
 import {
+  ANSWER_RECEIPT,
   ANSWER_SHEET,
   ANSWER_SHEET_ANSWER,
   ANSWER_SHEET_OPEN,
@@ -386,7 +387,19 @@ import {
 } from "./window"
 import { ZOOM_FIT, ZOOM_IN, ZOOM_KEYS, ZOOM_OUT, ZOOM_RESET, ZOOM_WHEEL } from "./zoom"
 
-export { ANSWER_SHEET, type AnswerSheet, latestAnswerSheet, NO_ANSWER, NO_ANSWER_SHEET } from "./answer-sheet"
+export {
+  ANSWER_RECEIPT,
+  ANSWER_SHEET,
+  type AnswerReceipt,
+  type AnswerSheet,
+  type AskedState,
+  askedStateOf,
+  isAnswerReceipt,
+  latestSheetOrReceipt,
+  NO_ANSWER,
+  NO_ANSWER_SHEET,
+  type SheetOrReceipt,
+} from "./answer-sheet"
 export { ASSET_ID, ASSET_MIME_TYPES, type PageFromFile, type PutAsset } from "./assets"
 export {
   DIAGRAM_THEME_TYPE,
@@ -819,7 +832,17 @@ export const BASE = defineBuiltin(
       FOLLOW_CLOSE_REQUEST_SETTLED,
     ],
     mails: [MAIL_LETTER, MAIL_PROPOSAL, QUESTION_MAIL, CLOSE_REQUEST_MAIL],
-    subjects: [WORKROOM, PARTICIPANT, ADMIN_MARK, MAIL, OUTBOX_LETTER, SCRAP, ANSWER_SHEET, CLOSE_REQUEST],
+    subjects: [
+      WORKROOM,
+      PARTICIPANT,
+      ADMIN_MARK,
+      MAIL,
+      OUTBOX_LETTER,
+      SCRAP,
+      ANSWER_SHEET,
+      ANSWER_RECEIPT,
+      CLOSE_REQUEST,
+    ],
     screens: [BOOK_SCREEN_DEF, LIBRARY_SCREEN, MAILBOX_SCREEN],
     screenArrangements: [ONE_SCREEN, SPLIT_ROWS],
     checks: [
@@ -1196,6 +1219,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:outbox-letter": typeof OUTBOX_LETTER
     "@matomezu/base:scrap": typeof SCRAP
     "@matomezu/base:answer-sheet": typeof ANSWER_SHEET
+    "@matomezu/base:answer-receipt": typeof ANSWER_RECEIPT
     "@matomezu/base:close-request": typeof CLOSE_REQUEST
   }
   interface MailTable {
