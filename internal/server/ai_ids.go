@@ -309,22 +309,37 @@ func knownList(hits []idKnown) string {
 	return strings.Join(list, ", ")
 }
 
-// shortenedPatterns は、答えの id を先頭 8 文字に縮める AI の口（MCP 公開ツールが AI に渡す答え）。
-// 参加（参加の id を MCP が覚えて送り返す）・起こす知らせ（watch）・フックの口・AI の応えを待つ物の一覧（CLI も読む）・画像は縮めない
+// shortenedPatterns は、AI の口（/api/ai/ の口）の全部と、答えの id を先頭 8 文字に縮めるか（縮めるのは MCP 公開ツールが AI に渡す答え）。
+// 参加（参加の id を MCP が覚えて送り返す）・起こす知らせ（watch）・フックの口・AI の応えを待つ物の一覧（CLI も読む）・画像・機能台帳は縮めない。
+// AI の口を足したら、ここに縮めるかを書く（無ければテストが落ちる）
 var shortenedPatterns = map[string]bool{
-	"GET /api/ai/view":         true,
-	"GET /api/ai/books":        true,
-	"GET /api/ai/books/{id}":   true,
-	"GET /api/ai/pages/{page}": true,
-	"GET /api/ai/folder":       true,
-	"GET /api/ai/records":      true,
-	"GET /api/ai/search":       true,
-	"GET /api/ai/settings":     true,
-	"POST /api/ai/perform":     true,
-	"POST /api/ai/show":        true,
-	"POST /api/ai/message":     true,
-	"GET /api/ai/workrooms":    true,
-	"POST /api/ai/assets":      true,
+	"GET /api/ai/view":               true,
+	"GET /api/ai/books":              true,
+	"GET /api/ai/books/{id}":         true,
+	"GET /api/ai/pages/{page}":       true,
+	"GET /api/ai/pages/{page}/image": false,
+	"GET /api/ai/folder":             true,
+	"GET /api/ai/awaiting":           false,
+	"GET /api/ai/watch":              false,
+	"POST /api/ai/watch/ack":         false,
+	"GET /api/ai/records":            true,
+	"GET /api/ai/search":             true,
+	"POST /api/ai/talked":            false,
+	"POST /api/ai/work-title":        false,
+	"POST /api/ai/refresh-due":       false,
+	"POST /api/ai/reload-due":        false,
+	"POST /api/ai/handoff-due":       false,
+	"POST /api/ai/model":             false,
+	"POST /api/ai/context-use":       false,
+	"POST /api/ai/assets":            true,
+	"GET /api/ai/settings":           true,
+	"GET /api/ai/catalog":            false,
+	"POST /api/ai/perform":           true,
+	"POST /api/ai/show":              true,
+	"GET /api/ai/join-rules":         false,
+	"POST /api/ai/join":              false,
+	"POST /api/ai/message":           true,
+	"GET /api/ai/workrooms":          true,
 }
 
 // shortWriter は、AI の口の答え（JSON）をためておき、書き終えたら、知っている id で先頭 8 文字がほかと重ならない文字の値とキーを先頭 8 文字に縮めて書く ResponseWriter
