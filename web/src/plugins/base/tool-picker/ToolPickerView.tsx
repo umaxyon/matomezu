@@ -115,16 +115,20 @@ export function ToolPickerView() {
     const onUp = (e: MouseEvent) => {
       if (e.button === 2) end()
     }
+    // 窓から焦点が外れたら取り消す（HTML のページの iframe の中を押して、焦点が窓の中の iframe へ移っただけなら続ける）
+    const onBlur = () => {
+      if (!document.hasFocus()) end()
+    }
     window.addEventListener("pointerdown", onDown, true)
     window.addEventListener("pointermove", onMove, { passive: true })
     window.addEventListener("mouseup", onUp)
-    window.addEventListener("blur", end)
+    window.addEventListener("blur", onBlur)
     return () => {
       end()
       window.removeEventListener("pointerdown", onDown, true)
       window.removeEventListener("pointermove", onMove)
       window.removeEventListener("mouseup", onUp)
-      window.removeEventListener("blur", end)
+      window.removeEventListener("blur", onBlur)
     }
   }, [openPicker, closeContextMenu])
 
