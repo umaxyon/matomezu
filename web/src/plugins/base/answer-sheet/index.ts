@@ -263,7 +263,7 @@ export const ANSWER_SHEET_SETTLE = kit.defineAction({
       }
     if (!name) return { declined: "the workroom that asked is gone: the sheet can only be cancelled" }
     const book = bookOf(library, sheet.book)
-    if (!book) return { declined: `there is no book ${sheet.book}` }
+    if (!book) return { declined: `there is no book ${idInText(sheet.book)}` }
     const pages = questionPages(ctx.catalog, book, sheet.binder)
     if (typeof pages === "string") return { declined: pages }
     for (const page of pages) {
