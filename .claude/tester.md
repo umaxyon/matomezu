@@ -1,6 +1,6 @@
 # テスターと直し役の手順
 
-integration（main から生やした、取り込み用のブランチ）に入った物の全部のテストを見て、通った地点まで main を進める。決まりの元は `conventions/workflow.md` の「テスト」と「コミット」。頼みは、サブが `merge-request.ts` を 1 回流して integration に入れた物。
+integration（main から生やした、取り込み用のブランチ）に入った物の全部のテストを見て、通った地点まで main を進める。決まりの元は `conventions/workflow.md` の「テスト」と「コミット」。取り込みの頼み（ここでは頼みと書く）は、サブが `merge-request.ts` を 1 回流して integration に入れた物。
 
 - テスター（qa1_haiku）: `scripts/tester.ts` を流し、書き出しのとおりに知らせ・チケットを動かし、落ちたら直す
 - 直し役（qa2_sonnet）: テスターが直しきれなかった落ちを受けて直す
@@ -31,7 +31,7 @@ integration（main から生やした、取り込み用のブランチ）に入�
 
 チケットとレーンの引き方:
 - チケット: `addressee.ticket`（M-0470 のような形）の数の所を、read_records の `@matomezu/taskboard:ticket` の where の number に数で渡して id を引く
-- レーン: read_records の `@matomezu/taskboard:project` で id 7bd45fc6 を読み、`lanes` の name が「テスト中」「作業中」の物の id を使う。移すのは `@matomezu/taskboard:ticket-update` の lane
+- レーン: read_records の `@matomezu/taskboard:project` で、チケットの project の id を読み、`lanes` の name が「テスト中」「作業中」の物の id を使う。移すのは `@matomezu/taskboard:ticket-update` の lane
 
 ## 落ちたとき（テスター）
 
@@ -40,7 +40,7 @@ integration（main から生やした、取り込み用のブランチ）に入�
 3. 答えが来たら直す
    - 自分の worktree で、ローカルの integration からブランチを切る（`git switch -c fix/<チケット>-<短い名前> integration`）
    - 答えのとおり直し、落ちたテストだけを流して通るのを確かめる
-   - 変更をコミットし、conventions-review に見せる（差分が md だけなら省く）
+   - 変更をコミットし、conventions-review に見せる（省いてよいときは workflow.md の「コミット」のとおり）
    - `bun scripts/merge-request.ts --ticket <同じチケット>` で入れる（元の頼みが `done` なら `--done` も付ける）
 4. 次のときは直し役（qa2_sonnet）に回す。落ちたテスト・ログ・担当の答え・試した事を付けて送る
    - 答えのとおり直しても通らない
