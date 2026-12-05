@@ -47,6 +47,12 @@ export function ticketsByLane(tickets: readonly Ticket[], project: Project): Rea
   return out
 }
 
+// チケット ticket のチケットカードがプロジェクト project のタスクボードに出るか: レーンの並びにあるレーンか、未分類が出ているとき
+export function hasCard(project: Project, ticket: Pick<Ticket, "lane">): boolean {
+  const inLane = project.lanes.some(l => l.kind === "lane" && l.id === ticket.lane)
+  return inLane || project.lanes.some(l => l.kind === "unsorted" && l.shown)
+}
+
 // レーン lane（レーンの id か未分類）のチケットカードの大きさ: レーンの cardSize が inherit か、未分類・無いレーンなら、プロジェクトの cardSize
 export function cardSizeOf(project: Project, lane: string): CardSize {
   const row = project.lanes.find(l => l.kind === "lane" && l.id === lane)
