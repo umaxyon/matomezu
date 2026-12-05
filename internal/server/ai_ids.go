@@ -1,8 +1,8 @@
 package server
 
-// AI とやり取りする id の頭 8 文字（AI に見せる id を短くし、AI が送ってきた頭 8 文字を完全な id に戻す）。
-// 知っている id は、書庫の物（ページ・フォルダ・ブック・バインダ・エントリ。ゴミ箱と読めない物のフォルダの中も）・レコード・アセット。
-// 頭 8 文字がほかの知っている id と重なる物は、短くせず、受けても戻さずに候補を添えて断る
+// AI とやり取りする id の先頭 8 文字（AI に見せる id を先頭 8 文字に縮め、AI が送ってきた先頭 8 文字を完全な id に戻す）。
+// 知っている id は、書庫の物（ページ・フォルダ・ブック・バインダ・エントリ・参照エントリ。ゴミ箱と読めない物のフォルダの中も）・レコード・アセット。
+// 先頭 8 文字がほかの知っている id と重なる物は、縮めず、先頭 8 文字で受けても戻さずに候補を添えて断る
 
 import (
 	"bytes"
@@ -15,10 +15,10 @@ import (
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
-// idHeadLen は、AI に見せる id の頭の文字数
+// idHeadLen は、AI に見せる id の先頭の文字数
 const idHeadLen = 8
 
-// isIDHead は、s が id の頭の形（ちょうど 8 文字の小文字の 16 進）か
+// isIDHead は、s が id の先頭 8 文字の形（ちょうど 8 文字の小文字の 16 進）か
 func isIDHead(s string) bool {
 	if len(s) != idHeadLen {
 		return false
@@ -31,17 +31,17 @@ func isIDHead(s string) bool {
 	return true
 }
 
-// idKnown は、知っている id 1 つ: 種類（page・folder・book・binder・entry・レコードの種類の id・asset）と、題名を読む本文（無ければ nil。断りで候補を並べるときだけ読む）
+// idKnown は、知っている id 1 つ: 種類（page・folder・book・binder・entry・reference・レコードの種類の id・asset）と、題名を読む本文（無ければ nil。断りで候補を並べるときだけ読む）
 type idKnown struct {
 	id   string
 	kind string
 	body json.RawMessage
 }
 
-// idHeads は、知っている id の、頭 8 文字 → その頭を持つ id の並び（呼ぶたびに今の表から作る）
+// idHeads は、知っている id の、先頭 8 文字 → その先頭 8 文字を持つ id の並び（呼ぶたびに今の表から作る）
 type idHeads map[string][]idKnown
 
-// idHeads は、今の知っている id の頭の表（h.mu を持たずに呼ぶ）
+// idHeads は、今の知っている id の先頭 8 文字の表（h.mu を持たずに呼ぶ）
 func (h *Hub) idHeads() idHeads {
 	heads := idHeads{}
 	seen := map[string]bool{}
@@ -65,6 +65,9 @@ func (h *Hub) idHeads() idHeads {
 			kind = "binder"
 		}
 		add(id, kind, f.body)
+		for _, r := range f.refIDs {
+			add(r, "reference", nil)
+		}
 	}
 	for id := range h.places {
 		add(id, "entry", nil)
@@ -92,8 +95,8 @@ func bodyTitle(body json.RawMessage) string {
 	return b.Title
 }
 
-// full は、AI が送ってきた値 s の完全な id。s が id の頭で、知っている id の 1 つにだけ当たればその id。
-// 2 つ以上に当たれば、断る文（ambiguous-id）を返す。頭の形でないか、どれにも当たらなければ s のまま
+// full は、AI が送ってきた値 s の完全な id。s が id の先頭 8 文字の形で、知っている id の 1 つにだけ当たればその id。
+// 2 つ以上に当たれば、断る文（ambiguous-id）を返す。先頭 8 文字の形でないか、どれにも当たらなければ s のまま
 func (heads idHeads) full(s string) (string, string) {
 	if !isIDHead(s) {
 		return s, ""
@@ -108,13 +111,13 @@ func (heads idHeads) full(s string) (string, string) {
 	}
 }
 
-// ambiguousID は、頭 head が id の並び hits に当たったときの断り ambiguous-id の説明（AI に返す英語の文）
+// ambiguousID は、先頭 8 文字 head が id の並び hits に当たったときの断り ambiguous-id の説明（AI に返す英語の文）
 func ambiguousID(head string, hits []idKnown) string {
 	return fmt.Sprintf("%q is the head of more than one id; give the full id of the one you mean: %s", head, knownList(hits))
 }
 
-// fullRequest は、AI の頼み r のパスの値とクエリの値のうち、id の頭の物を完全な id に直す（頭の形の値が無ければ表を作らない）。
-// 2 つ以上に当たる頭があれば、直さずに断る文を返す
+// fullRequest は、AI の頼み r のパスの値とクエリの値のうち、id の先頭 8 文字の物を完全な id に直す（その形の値が無ければ表を作らない）。
+// 2 つ以上に当たる物があれば、直さずに断る文を返す
 func (h *Hub) fullRequest(r *http.Request) string {
 	var heads idHeads
 	full := func(v string) (string, string) {
@@ -172,8 +175,8 @@ func patternNames(pattern string) []string {
 	}
 }
 
-// fullStrings は、AI が送ってきた値の並び（宛先の book・page・record など）のうち、id の頭の物を完全な id に直す（頭の形の値が無ければ表を作らない）。
-// 2 つ以上に当たる頭があれば、断る文を返す
+// fullStrings は、AI が送ってきた値の並び（宛先の book・page・record など）のうち、id の先頭 8 文字の物を完全な id に直す（その形の値が無ければ表を作らない）。
+// 2 つ以上に当たる物があれば、断る文を返す
 func (h *Hub) fullStrings(values ...*string) string {
 	var heads idHeads
 	for _, v := range values {
@@ -192,8 +195,8 @@ func (h *Hub) fullStrings(values ...*string) string {
 	return ""
 }
 
-// fullArgs は、アクション action の引数 args の中の id の頭を直した引数。id の入る所（engine.ActionIDPaths）の頭は完全な id に直し、
-// ほかの所に知っている id の頭が丸ごと来たら、直さずに断る（full-id-needed: 黙って頭のまま残さない）。
+// fullArgs は、アクション action の引数 args の中の id の先頭 8 文字を直した引数。id の入る所（engine.ActionIDPaths）の先頭 8 文字は完全な id に直し、
+// ほかの所に知っている id の先頭 8 文字が丸ごと来たら、直さずに断る（full-id-needed: 黙って先頭 8 文字のまま残さない）。
 // 断るときは理由（ambiguous-id か full-id-needed）と説明を返す。直す物が無ければ args のまま
 func (h *Hub) fullArgs(heads *idHeads, action string, args json.RawMessage) (json.RawMessage, string, string) {
 	if len(args) == 0 || !bytesHaveIDHead(args) {
@@ -267,7 +270,7 @@ func (h *Hub) fullArgs(heads *idHeads, action string, args json.RawMessage) (jso
 	return out, "", ""
 }
 
-// bytesHaveIDHead は、JSON の文 b の中に、id の頭の形の文字の値かキー（"" で囲まれた 8 文字の小文字の 16 進）があるか（無ければ表も道も引かない）
+// bytesHaveIDHead は、JSON の文 b の中に、id の先頭 8 文字の形の文字の値かキー（"" で囲まれた 8 文字の小文字の 16 進）があるか（無ければ表も道も引かない）
 func bytesHaveIDHead(b []byte) bool {
 	for i := 0; i+idHeadLen+1 < len(b); i++ {
 		if b[i] == '"' && b[i+idHeadLen+1] == '"' && isIDHead(string(b[i+1:i+idHeadLen+1])) {
@@ -306,7 +309,7 @@ func knownList(hits []idKnown) string {
 	return strings.Join(list, ", ")
 }
 
-// shortenedPatterns は、答えの id を頭 8 文字に縮める AI の口（MCP 公開ツールが AI に渡す答え）。
+// shortenedPatterns は、答えの id を先頭 8 文字に縮める AI の口（MCP 公開ツールが AI に渡す答え）。
 // 参加（参加の id を MCP が覚えて送り返す）・起こす知らせ（watch）・フックの口・AI の応えを待つ物の一覧（CLI も読む）・画像は縮めない
 var shortenedPatterns = map[string]bool{
 	"GET /api/ai/view":         true,
@@ -324,7 +327,7 @@ var shortenedPatterns = map[string]bool{
 	"POST /api/ai/assets":      true,
 }
 
-// shortWriter は、AI の口の答え（JSON）をためておき、書き終えたら、知っている id で頭がほかと重ならない文字の値とキーを頭 8 文字に縮めて書く ResponseWriter
+// shortWriter は、AI の口の答え（JSON）をためておき、書き終えたら、知っている id で先頭 8 文字がほかと重ならない文字の値とキーを先頭 8 文字に縮めて書く ResponseWriter
 type shortWriter struct {
 	http.ResponseWriter
 	hub  *Hub
@@ -348,7 +351,7 @@ func (s *shortWriter) finish() {
 	_, _ = s.ResponseWriter.Write(out)
 }
 
-// shortened は、JSON の文 b の、丸ごと知っている id の文字の値とキーのうち、頭 8 文字がほかの知っている id と重ならない物を頭に縮めた文（ほかは変えない）
+// shortened は、JSON の文 b の、丸ごと知っている id の文字の値とキーのうち、先頭 8 文字がほかの知っている id と重ならない物を先頭 8 文字に縮めた文（ほかは変えない）
 func (h *Hub) shortened(b []byte) []byte {
 	var heads idHeads
 	var out []byte

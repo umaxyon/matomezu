@@ -184,3 +184,24 @@ export function settingsScopeOf(scope: AnySettingsScope | undefined, args: unkno
   const values = (args as Record<string, unknown>)[scope.settings]
   return typeof values === "object" && values !== null ? Object.keys(values) : undefined
 }
+
+// 許可スコープ（ブック・ページ・書庫のどれの形も）の、id の入る引数の名前を名乗る項目（creates は作る物の名前なので数えない）
+const SCOPE_ID_KEYS = ["page", "pages", "item", "items", "entry", "entries", "book", "books", "into"] as const
+
+// 許可スコープ scope が名乗る引数のうち、引数 args で id が入っている所の道（並びの中は番号）
+export function scopeIdArgPaths(scope: unknown, args: unknown): (string | number)[][] {
+  if (typeof scope !== "object" || scope === null || typeof args !== "object" || args === null) return []
+  const a = args as Record<string, unknown>
+  const paths: (string | number)[][] = []
+  for (const key of SCOPE_ID_KEYS) {
+    const name = (scope as Record<string, unknown>)[key]
+    if (typeof name !== "string") continue
+    const v = a[name]
+    if (typeof v === "string") paths.push([name])
+    else if (Array.isArray(v))
+      v.forEach((x, i) => {
+        if (typeof x === "string") paths.push([name, i])
+      })
+  }
+  return paths
+}
