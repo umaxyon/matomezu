@@ -271,6 +271,7 @@ export {
   useShowBookmarks,
   useShowControlCenter,
   useStandAway,
+  useSubmitAnswers,
   useSwatches,
   useThemeVars,
   useUpdateStatus,

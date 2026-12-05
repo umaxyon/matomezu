@@ -764,6 +764,7 @@ test("matomezu/ui が出す名前", () => {
     "useStagePan",
     "useStagePick",
     "useStandAway",
+    "useSubmitAnswers",
     "useSwatches",
     "useT",
     "useThemeVars",
