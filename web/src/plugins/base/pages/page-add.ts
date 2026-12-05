@@ -21,6 +21,7 @@ import type { Declined } from "../../../core/def/action"
 import { GROW_CHOICES, ORIENTATIONS } from "../../../core/def/paper"
 import { freeTitle } from "../../../core/entry-titles"
 import { translate } from "../../../core/i18n/i18n"
+import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import type { ItemPage } from "../../../core/placed"
 import type { StageLineup } from "../../../core/schema/book"
@@ -87,9 +88,11 @@ export function withNewPage<B extends StageLineup>(
     return { declined: `into: ${type.id} pages do not go in a binder, so into is not taken` }
   const binder = args.into && "binder" in args.into ? findBinder(book, args.into.binder) : NO_BINDER
   if (args.into && "binder" in args.into && binder === NO_BINDER)
-    return { declined: `into.binder: there is no binder ${args.into.binder} here` }
+    return { declined: `into.binder: there is no binder ${idInText(args.into.binder)} here` }
   if (binder !== NO_BINDER && binder.pageType !== type.id)
-    return { declined: `into.binder: binder ${binder.id} holds ${binder.pageType} pages, not ${type.id} pages` }
+    return {
+      declined: `into.binder: binder ${idInText(binder.id)} holds ${binder.pageType} pages, not ${type.id} pages`,
+    }
   const size = binder !== NO_BINDER ? pagesIn(book, binder.id).length : args.into ? 0 : lineupOf(book).length
   const at = args.into && "newBinder" in args.into ? undefined : args.index
   if (at !== undefined && at > size) return { declined: `index: past the end (at most ${size})` }

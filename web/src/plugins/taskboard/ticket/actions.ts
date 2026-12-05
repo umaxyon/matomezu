@@ -3,6 +3,7 @@ import { z as zod } from "zod"
 import {
   type ActionContext,
   type Actor,
+  idInText,
   idRef,
   isUser,
   NO_WORKROOM,
@@ -148,7 +149,7 @@ function assignedMessages(
     })
     .map(({ w, name }) => ({
       to: { workroom: name },
-      text: `Your workroom was assigned to the ticket ${label} "${ticket.name}" (${ticket.id})${
+      text: `Your workroom was assigned to the ticket ${label} "${ticket.name}" (${idInText(ticket.id)})${
         after[0] === w ? " as its lead" : ""
       }.`,
       noRecipient: "skip" as const,

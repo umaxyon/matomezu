@@ -18,7 +18,7 @@ import { CURRENT_WORK, currentTicketOf } from "../../../web/src/plugins/taskboar
 import { nextWorkOf, workingTicketsOf } from "../../../web/src/plugins/taskboard/current-work/work"
 import type { Project } from "../../../web/src/plugins/taskboard/project"
 import { TICKET, type Ticket } from "../../../web/src/plugins/taskboard/ticket"
-import { CORE_CATALOG } from "../../support"
+import { CORE_CATALOG, unmarked } from "../../support"
 
 const A = (id: string) => `@matomezu/taskboard:${id}`
 type Done = { ok: boolean; reason?: string; detail?: string; result?: Record<string, unknown> }
@@ -378,7 +378,7 @@ test("今の作業が替わると、同じ書き込みでワークルームの�
   const texts = (d: Done) =>
     ((d as Done & { hostMessages?: { workroom: string; text: string }[] }).hostMessages ?? [])
       .filter(m => m.workroom === a)
-      .map(m => m.text)
+      .map(m => unmarked(m.text))
   // 利用者が振った: 空きから作業へ。離れた作業は無いので、会話を空にする頼み方は添えない
   const t1 = add({ name: "一", lane: doing, assignees: [a] })
   expect(roomRecord().work).toEqual({ subject: TICKET.id, id: t1 })
