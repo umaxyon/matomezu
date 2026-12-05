@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test"
 import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, posix } from "node:path"
-import { e2eEntries, e2eReads, e2eTrace } from "../../scripts/e2e-reads"
+import { e2eImports } from "../../scripts/e2e-imports"
 import { STOPPED_VIEW_LOG } from "../../web/src/ui/plugin-view-boundary"
 import { ADDED, CRATES, filesUnder, ROOT, relative, SRC, slashed, sources } from "./sources"
 
@@ -96,7 +96,7 @@ test("いくつもの置き場の単体のテストが読む手伝いのファ�
 // e2e は web/src の値を読まない（画面とホストの外から確かめる）。型は読んでよい（import type はビルドで消える）。
 // e2e が相対で読む test/ のファイルも、その先まで同じに見る
 test("e2e は web/src の値を読まない（型は読んでよい。e2e が読む test/ のファイルが読む物も見る）", () => {
-  const { imports } = e2eTrace(ROOT)
+  const imports = e2eImports(ROOT)
   const src = `${relative(ROOT, SRC)}/`
   // e2e/ から、test/ の中への import だけで辿れるファイル
   const reached = new Set(imports.filter(i => i.from.startsWith("e2e/")).map(i => i.from))
@@ -119,21 +119,6 @@ test("e2e は web/src の値を読まない（型は読んでよい。e2e が読
 test("e2e が写して持つ web/src の値は、元と同じ", () => {
   const watch = readFileSync(join(ROOT, "e2e/helpers/watch.ts"), "utf8")
   expect(watch).toContain(`const STOPPED_VIEW_LOG = ${JSON.stringify(STOPPED_VIEW_LOG)}`)
-})
-
-// 取り込みのキューは、差分が e2e の読まない物だけなら e2e を流さない。e2e が読む物は、相対の import とリポジトリからのパスの文字列を辿って決める（scripts/e2e-reads.ts）。
-// パスを切れ切れに組む（join("test", …)）と辿れず、その物を直した回に e2e が黙って外れる
-test("e2e が test/・scripts/ の物を読むときは、辿れる形（相対の import か、リポジトリからのパスの文字列）で読む", () => {
-  const split = e2eEntries(ROOT).flatMap(path =>
-    [...readFileSync(path, "utf8").matchAll(/["'`](?:\.\.\/)*(?:test|scripts)["'`]\s*[,)+]/g)].map(
-      m => `${relative(ROOT, path)}: ${m[0]}`,
-    ),
-  )
-  expect(split).toEqual([])
-  // 辿りが空振りしていない（e2e の常駐を作るスクリプトと、追加プラグインの見本を拾う）
-  const reads = e2eReads(ROOT)
-  expect(reads.has("scripts/e2e-build.ts")).toBe(true)
-  expect([...reads].some(p => p.startsWith("test/added-plugins/ex2/"))).toBe(true)
 })
 
 // 決まった時間だけ待つ代わりに: 画面の様子が変わるのを待つ（expect・expect.poll）。起きないはずの事は、e2e/helpers/frames.ts の afterFrames の後で確かめる。
@@ -291,25 +276,6 @@ describe("テストの用意の手段", () => {
     )
     // 落ちたら: 最初の文に t.Parallel() を足す。並べられない（time.Local・os.Stderr を書き換える、空けたポートを当てにするなど）なら serial(t, "訳") を足す
     expect(loose).toEqual([])
-  })
-
-  // 取り込みのキューは、行がそのまま crossesHosts(t) のテストを印と見る（scripts/merge-queue.ts の netTouchOf・netTestsOf）。形がずれると黙って印でなくなる
-  test("ホストをまたぐテストの印 crossesHosts(t) は、Test 関数の 2 つ目の文に、その形のまま 1 つだけ置く", () => {
-    const tests = goAll.filter(f => f.rel.endsWith("_test.go"))
-    const bad = tests.flatMap(f =>
-      [...f.text.matchAll(/^func (Test\w+)\(t \*testing\.T\) \{\n([\s\S]*?)^\}$/gm)].flatMap(([, name, body]) => {
-        const lines = (body ?? "").split("\n")
-        const marks = lines.filter(l => l.includes("crossesHosts"))
-        if (marks.length === 0) return []
-        const statements = lines.map(l => l.trim()).filter(l => l !== "" && !l.startsWith("//"))
-        return marks.length === 1 && marks[0] === "\tcrossesHosts(t)" && statements[1] === "crossesHosts(t)"
-          ? []
-          : [`${f.rel}: ${name}`]
-      }),
-    )
-    // 落ちたら: crossesHosts(t) を、最初の文（t.Parallel() か serial）のすぐ次の行に、その形のまま置く
-    expect(bad).toEqual([])
-    expect(tests.some(f => /^\tcrossesHosts\(t\)$/m.test(f.text))).toBe(true)
   })
 
   test("テストを並べるパッケージでは t.Cleanup を使わず、cleanup(t, f) を使う（testing が並べるテストの Cleanup の関数を全部済むまで放さず、常駐が残る）", () => {

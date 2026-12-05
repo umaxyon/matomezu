@@ -2,7 +2,7 @@
 // integration は main から生やし、頼み（merge-request.ts）ごとに、第 1 の親が integration・第 2 の親が頼んだブランチのマージのコミットを積む。
 // integration の first-parent の並びが頼みの並びになり、テスター（tester.ts）は全部のテストが通った地点まで main を fast-forward する
 import { spawnSync } from "node:child_process"
-import { git, type Pushed, short } from "./merge-queue"
+import { git, type Pushed, short } from "./git-main"
 
 export const INTEGRATION = "integration"
 export const INTEGRATION_REF = `refs/heads/${INTEGRATION}`

@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process"
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { fastForward, git } from "../../scripts/merge-queue"
+import { fastForward, git } from "../../scripts/git-main"
 
 const hooks = join(import.meta.dir, "../../.githooks")
 const dirs: string[] = []

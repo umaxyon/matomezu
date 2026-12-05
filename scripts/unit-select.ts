@@ -4,10 +4,8 @@
 //   test/rules の下は fs でリポジトリを読むので、辿れなくてもいつも流す。
 //   bun test のどのテストも読む物（preload とそこから辿れる物・設定と依存）が変われば、全部を流す
 import { existsSync, readFileSync, statSync } from "node:fs"
-import { dirname, join, relative, resolve, sep } from "node:path"
-import { filesBelow, importsIn, repoPathsIn, withTs } from "./e2e-reads"
-
-const slashed = (p: string) => p.split(sep).join("/")
+import { dirname, join, relative, resolve } from "node:path"
+import { filesBelow, importsIn, moduleOf, repoPathsIn, slashed } from "./import-graph"
 
 // 変われば全部を流す物（リポジトリからの相対）
 export const ALL_TESTS_ON = [
@@ -33,14 +31,6 @@ function aliasesOf(root: string): Map<string, string> {
   for (const [name, [to] = []] of Object.entries(paths ?? {}))
     if (to) out.set(name, slashed(relative(root, resolve(dirname(file), to))))
   return out
-}
-
-// import の行き先のファイル。フォルダなら、その index（無ければフォルダの下の全部）
-function moduleOf(p: string): string {
-  if (existsSync(p) && statSync(p).isFile()) return p
-  const named = [".ts", ".tsx"].map(e => p + e).find(existsSync)
-  if (named) return named
-  return ["index.ts", "index.tsx"].map(i => join(p, i)).find(existsSync) ?? withTs(p)
 }
 
 // entries から辿れるファイルと、それぞれが読むファイル（どれもリポジトリからの相対、区切りは /）

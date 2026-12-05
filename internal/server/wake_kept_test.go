@@ -170,7 +170,6 @@ func TestHeldMessagesOutliveARestart(t *testing.T) {
 // ペアリングを解いたら、そのホストから届いた承認待ちは知らせずに消える
 func TestUnpairingDropsThePending(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	as, bs, a, b := pairedWorlds(t)
 	lb := aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
