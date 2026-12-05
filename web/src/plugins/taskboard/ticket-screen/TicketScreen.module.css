@@ -73,7 +73,7 @@
 .bandEnd {
   margin-left: auto;
 }
-/* アンサーシートの枠: クエスチョンのページを番号つきで縦に並べる */
+/* アンサーシートの枠のボタンの行 */
 .answerButtons {
   display: flex;
   justify-content: flex-end;
