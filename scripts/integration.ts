@@ -7,8 +7,9 @@ import { git, type Pushed, short } from "./merge-queue"
 export const INTEGRATION = "integration"
 export const INTEGRATION_REF = `refs/heads/${INTEGRATION}`
 
-// 頼みの宛先。ticket は M-0464 の形か、チケットの無い頼みの none。host は、ほかのホストのブランチを入れたときだけ
-export type Addressee = { ticket: string; workroom: string; host?: string; branch: string }
+// 頼みの宛先。ticket は M-0464 の形か、チケットの無い頼みの none。host は、ほかのホストのブランチを入れたときだけ。
+// done はそのチケットの最後の頼み（テスターは done の頼みだけチケットをテスト中・完了へ移す）
+export type Addressee = { ticket: string; workroom: string; host?: string; branch: string; done?: true }
 
 export const NO_TICKET = "none"
 
@@ -25,6 +26,7 @@ export function addresseeRefusal(a: Partial<Addressee>): string | undefined {
   if (/\s/.test(a.workroom) || (a.host !== undefined && /\s/.test(a.host)))
     return "ワークルームとホストに空白は使えない"
   if (!a.branch) return "ブランチが分からない"
+  if (a.done && a.ticket === NO_TICKET) return `--done は --ticket ${NO_TICKET} と一緒に使えない`
   return undefined
 }
 
@@ -37,7 +39,12 @@ const KEYS = [
 // revert のコミットが、どのマージを戻したか
 const REVERTS = "Reverts"
 
-const trailers = (a: Addressee) => KEYS.flatMap(([k, name]) => (a[k] === undefined ? [] : [`${name}: ${a[k]}`]))
+const DONE = "Done"
+
+const trailers = (a: Addressee) => [
+  ...KEYS.flatMap(([k, name]) => (a[k] === undefined ? [] : [`${name}: ${a[k]}`])),
+  ...(a.done ? [`${DONE}: true`] : []),
+]
 
 // 頼みのマージのコミットのメッセージ
 export const integrateMessage = (a: Addressee, sha: string) =>
@@ -75,7 +82,7 @@ export function addresseeOf(message: string): Addressee | undefined {
   const branch = t.get("Branch")
   if (!ticket || !workroom || !branch) return undefined
   const host = t.get("Host")
-  return { ticket, workroom, branch, ...(host ? { host } : {}) }
+  return { ticket, workroom, branch, ...(host ? { host } : {}), ...(t.get(DONE) === "true" ? { done: true } : {}) }
 }
 
 export const revertedBy = (message: string) => trailerOf(message).get(REVERTS)
