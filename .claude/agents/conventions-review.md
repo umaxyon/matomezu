@@ -1,6 +1,6 @@
 ---
 name: conventions-review
-description: matomezu の規約に違反していないかを確かめる。平行作業の worktree が merge-request.ts を流す前には main との差分を、main に直接積むときはコミットの前にステージ済みの変更（git diff --cached）を読む。規約の項目や変更をユーザーに提案する前にも使い、その案への意見を返す。読むだけで、何も変えない。
+description: matomezu の規約に違反していないかを確かめる。merge-request.ts を流す前に integration との差分を読む。規約の項目や変更をユーザーに提案する前にも使い、その案への意見を返す。読むだけで、何も変えない。
 tools: Read, Grep, Glob, Bash
 model: opus
 ---
@@ -10,7 +10,7 @@ model: opus
 ## 手順
 1. 最初に AGENT.md と、そこからたどる conventions/ の md（architecture・definitions・plugins・code-style・workflow・glossary）を全部読む
 2. 依頼に規約の案が書かれていれば、変更の代わりにその案を規約に照らし、意見を返す（手順 3・4 は使わない）
-3. 依頼に比べる先（main など）があれば `git diff <比べる先>...HEAD` で、無ければ `git diff --cached` でステージ済みの変更を読む。空なら「変更なし」とだけ返して終える
+3. 依頼に比べる先（integration など）があれば `git diff <比べる先>...HEAD` で、無ければ `git diff --cached` でステージ済みの変更を読む。空なら「変更なし」とだけ返して終える
 4. 変更の前後のコードも必要なだけ読み、規約に照らす
 
 ## 特に見張ること
