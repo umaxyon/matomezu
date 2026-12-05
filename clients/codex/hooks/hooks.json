@@ -36,6 +36,18 @@
         ]
       }
     ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "statusMessage": "matomezu: Report that the session asks for permission",
+            "command": "if command -v matomezu >/dev/null 2>&1; then exec matomezu codex hook permission-asked; else echo '{\"systemMessage\":\"matomezu was not found. Install it again (npm i -g matomezu) or remove this plugin (codex plugin remove matomezu@matomezu).\"}'; fi",
+            "commandWindows": "$m = Get-Command matomezu -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if ($m) { & $m.Source codex hook permission-asked } else { '{\"systemMessage\":\"matomezu was not found. Install it again (npm i -g matomezu) or remove this plugin (codex plugin remove matomezu@matomezu).\"}' }"
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [

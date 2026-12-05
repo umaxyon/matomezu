@@ -105,7 +105,7 @@ test("停滞している生きた鳥は、眠っている鳥と同じに描き�
     </MatomezuProvider>,
   )
   expect(container.querySelector("[data-asleep]")?.getAttribute("data-asleep")).toBe("true")
-  expect(container.textContent).toContain("13 分、動きがありません")
+  expect(container.textContent).toContain("13分動きなし")
   cleanup()
   expect(asleep(row({ stalled: true }))).toEqual({ marked: "true", zzz: true })
   expect(asleep(row({ calledAt: "2026-11-25T11:50:00.000Z", wake: "ended", stalled: true }))).toEqual({

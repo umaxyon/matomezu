@@ -81,11 +81,12 @@ func claudeMCP(endsWith string) mcpCmd {
 }
 
 type claudeHookCmd struct {
-	Prompt     claudePromptCmd     `cmd:"" help:"UserPromptSubmit: tell matomezu the user talked, and add the notes that wait for AI."`
-	Model      claudeModelCmd      `cmd:"" help:"SessionStart and PostModelSwitch: tell matomezu the session's model."`
-	Permission claudePermissionCmd `cmd:"" help:"PreToolUse: let the matomezu tools that only read be used without asking."`
-	Stop       claudeStopCmd       `cmd:"" help:"Stop: write the work title to the display name of the ADE workspace this session runs in, if any, tell matomezu how much context the session uses, and keep the turn going once when the session's AI must write what belongs to the work it left and have its conversation cleared first (refresh-request) or be told its conversation could not be cleared."`
-	ContextUse claudeContextUseCmd `cmd:"" name:"context-use" help:"PostToolUse: tell matomezu how much context the session uses, read from its transcript (prints nothing)."`
+	Prompt          claudePromptCmd          `cmd:"" help:"UserPromptSubmit: tell matomezu the user talked, and add the notes that wait for AI."`
+	Model           claudeModelCmd           `cmd:"" help:"SessionStart and PostModelSwitch: tell matomezu the session's model."`
+	Permission      claudePermissionCmd      `cmd:"" help:"PreToolUse: let the matomezu tools that only read be used without asking."`
+	Stop            claudeStopCmd            `cmd:"" help:"Stop: write the work title to the display name of the ADE workspace this session runs in, if any, tell matomezu how much context the session uses, and keep the turn going once when the session's AI must write what belongs to the work it left and have its conversation cleared first (refresh-request) or be told its conversation could not be cleared."`
+	ContextUse      claudeContextUseCmd      `cmd:"" name:"context-use" help:"PostToolUse: tell matomezu how much context the session uses, read from its transcript (prints nothing)."`
+	PermissionAsked claudePermissionAskedCmd `cmd:"" name:"permission-asked" help:"PermissionRequest: tell matomezu the session asks the user for leave to use a tool, so that it is not taken as stalled while it waits (prints nothing: the user is asked as usual)."`
 }
 
 type claudeStopCmd struct{}
@@ -105,6 +106,17 @@ type claudeContextUseCmd struct{}
 
 // Run は、ツールを使ったあとに、コンテキストの量を知らせる
 func (claudeContextUseCmd) Run() error {
+	claudeDev()
+	hook := stdinHook()
+	hook.Host = hookHost(claudeprogram.HooksSendHost)
+	sendContextUse(hook, claudeContextUse, runningAPI("api/ai/context-use"))
+	return nil
+}
+
+type claudePermissionAskedCmd struct{}
+
+// Run は、道具の使用の許可を利用者に求めたことを知らせる（何も書かない。利用者にはいつもどおり聞く）
+func (claudePermissionAskedCmd) Run() error {
 	claudeDev()
 	hook := stdinHook()
 	hook.Host = hookHost(claudeprogram.HooksSendHost)

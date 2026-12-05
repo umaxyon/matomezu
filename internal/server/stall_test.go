@@ -47,7 +47,7 @@ func TestStalledAIIsToldOnceUntilItUsesATool(t *testing.T) {
 		t.Fatalf("told twice: %s", got)
 	}
 	// 道具を使い終えた知らせで動いたとし、停滞が解ける。また 12 分止まれば、また知らせる
-	if err := hub.HeardContextUse("SA", aiProgram{}, contextUse{Used: 1, AIScale: 2}, true, t0.Add(15*time.Minute)); err != nil {
+	if err := hub.HeardContextUse("SA", aiProgram{}, &contextUse{Used: 1, AIScale: 2}, eventToolUsed, t0.Add(15*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	if stalled() {
@@ -62,7 +62,7 @@ func TestStalledAIIsToldOnceUntilItUsesATool(t *testing.T) {
 		t.Fatalf("not told again after it moved: %s", got)
 	}
 	// 道具を使った知らせでないコンテキストの量の知らせ（ターンの終わりなど）では、動いたとしない
-	if err := hub.HeardContextUse("SA", aiProgram{}, contextUse{Used: 2, AIScale: 2}, false, t0.Add(29*time.Minute)); err != nil {
+	if err := hub.HeardContextUse("SA", aiProgram{}, &contextUse{Used: 2, AIScale: 2}, eventTurnEnded, t0.Add(29*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	if !stalled() {
@@ -126,5 +126,68 @@ func TestStallIsNotToldAgainAfterOnlyATurnAndWaitsForTheUser(t *testing.T) {
 	check(t1.Add(14 * time.Minute))
 	if stalled() {
 		t.Fatal("stalled while a message waits for approval")
+	}
+}
+
+// 利用者に道具の許可を求めている間は停滞しない。許可を求めたあと、道具を使わずにターンが終わったら（断られたなど）、また停滞になる。
+// サブエージェントの中のフックの、量を添えない知らせ（道具を使い終えた・許可を求めた）でも動いたとし、コンテキストの量は変えない
+func TestAskingPermissionKeepsTheAIFromStalling(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	var project string
+	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
+		project = id
+	}
+	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"鳥","lane":"Doing","assignees":["ひよこ"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("ticket-add = %d %s", code, got)
+	}
+	stalled := func() bool { return hub.ParticipantLive()[a].Stalled }
+	check := func(at time.Time) {
+		t.Helper()
+		if err := hub.CheckStalls(at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	heard := func(use *contextUse, event string, at time.Time) {
+		t.Helper()
+		if err := hub.HeardContextUse("SA", aiProgram{}, use, event, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	use := contextUse{Used: 5, AIScale: 10}
+	t0 := time.Now()
+	heard(&use, eventToolUsed, t0)
+	check(t0.Add(13 * time.Minute))
+	if !stalled() {
+		t.Fatal("not stalled after 13 minutes")
+	}
+	// サブエージェントの中で許可を求めた: 停滞が解け、許可を求めている間は停滞しない
+	heard(nil, eventPermissionAsked, t0.Add(14*time.Minute))
+	if stalled() {
+		t.Fatal("still stalled after it asked for permission")
+	}
+	check(t0.Add(40 * time.Minute))
+	if stalled() {
+		t.Fatal("stalled while asking the user for permission")
+	}
+	// 断られ、道具を使わずにターンが終わった: また停滞になる
+	heard(&use, eventTurnEnded, t0.Add(41*time.Minute))
+	check(t0.Add(42 * time.Minute))
+	if !stalled() {
+		t.Fatal("not stalled after the turn ended without a tool")
+	}
+	// サブエージェントの中で道具を使い終えた: 動いたとし、コンテキストの量は変えない
+	heard(nil, eventToolUsed, t0.Add(43*time.Minute))
+	if stalled() || hub.ParticipantLive()[a].ContextUse != use {
+		t.Fatalf("after a subagent's tool: stalled %v, context %v", stalled(), hub.ParticipantLive()[a].ContextUse)
+	}
+	// 許可を求めたあと、許されて道具を使い終えたら、許可を求めている印は下りる
+	heard(nil, eventPermissionAsked, t0.Add(44*time.Minute))
+	heard(nil, eventToolUsed, t0.Add(45*time.Minute))
+	check(t0.Add(58 * time.Minute))
+	if !stalled() {
+		t.Fatal("not stalled 13 minutes after the permitted tool")
 	}
 }

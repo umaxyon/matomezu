@@ -7,8 +7,10 @@ package server
 // 読めないと知らされたら消す（棒を出さない）。値が変わったときと、参加者にそのセッションが結ばれた・結び直されたときに窓に知らせ、同じ値なら知らせない。
 // host が添えてあれば、先に、同じ AI のプログラムのプロセス id の参加者にそのセッション id を結び直す（model.go と同じ）。
 //
-//	POST /api/ai/context-use  {"sessionId", "host", "contextUse": {"used", "aiScale"} か "unknown", "afterTool"}  {} を返す。
-//	afterTool は道具を使い終えたフック（PostToolUse）の知らせで、結ばれた参加者を呼ばれたとして数える（道具を使う AI は動いている。stall.go）
+//	POST /api/ai/context-use  {"sessionId", "host", "contextUse": {"used", "aiScale"} か "unknown"（無ければ量は知らせていない）, "event"}  {} を返す。
+//	event は、道具を使い終えた（"tool-used"）・ターンが終わった（"turn-ended"）・利用者に道具の許可を求めた（"permission-asked"）フックの知らせ（停滞を決めるのに使う。stall.go）。
+//	"tool-used" なら結ばれた参加者を呼ばれたとして数え（道具を使う AI は動いている）、"permission-asked" なら許可を求めている印を立て、ほかの 2 つはその印を下ろす。
+//	サブエージェントの中のフックは、量を添えずに "tool-used" か "permission-asked" だけを知らせる
 
 import (
 	"encoding/json"
@@ -77,11 +79,11 @@ func (h *Hub) calledByToolLocked(records []participantRecord, id string, now tim
 	return announced
 }
 
-// HeardContextUse は、セッション sessionID の今のコンテキストの量が use（分からなければ noContextUse）だと、時点 now にフックが知らせたことを受ける。
-// そのセッションが結ばれた参加者の記録を書き換え（値が変わったときだけ窓に知らせて置き場所に書く）、道具を使い終えた知らせ（afterTool）なら呼ばれたとして数え（calledByToolLocked）、
-// 誰にも結ばれていなければ覚えておく。
+// HeardContextUse は、セッション sessionID の今のコンテキストの量が use（分からなければ noContextUse。nil なら量は知らされていない）だと、時点 now にフックが知らせたことを受ける。
+// そのセッションが結ばれた参加者の記録を書き換え（値が変わったときだけ窓に知らせて置き場所に書く）、フックの知らせ event に応じて停滞の様子を変え（heardEventLocked）、
+// 誰にも結ばれていなければ量を覚えておく。
 // sessionID が空なら何もしない
-func (h *Hub) HeardContextUse(sessionID string, p aiProgram, use contextUse, afterTool bool, now time.Time) error {
+func (h *Hub) HeardContextUse(sessionID string, p aiProgram, use *contextUse, event string, now time.Time) error {
 	if sessionID == "" {
 		return nil
 	}
@@ -99,19 +101,19 @@ func (h *Hub) HeardContextUse(sessionID string, p aiProgram, use contextUse, aft
 			continue
 		}
 		bound = true
-		if afterTool && h.calledByToolLocked(records, id, now) {
+		if h.heardEventLocked(records, id, event, now) {
 			changed = true
 		}
 		n = h.participantNotes[id]
-		if n.ContextUse != use {
-			n.ContextUse = use
+		if use != nil && n.ContextUse != *use {
+			n.ContextUse = *use
 			h.participantNotes[id] = n
 			h.announceLive(id)
 			changed = true
 		}
 	}
-	if !bound {
-		h.rememberContext(sessionID, use, now)
+	if !bound && use != nil {
+		h.rememberContext(sessionID, *use, now)
 	}
 	if !changed {
 		return nil
@@ -146,26 +148,57 @@ func readContextUse(raw json.RawMessage) (contextUse, bool) {
 	return use, true
 }
 
-// aiContextUse は、AI のフックが知らせたセッションのコンテキストの量を受ける（{"sessionId", "host", "hostSpace", "contextUse"}）
+// POST /api/ai/context-use の event: 道具を使い終えた・ターンが終わった・利用者に道具の許可を求めたフックの知らせ
+const (
+	eventToolUsed        = "tool-used"
+	eventTurnEnded       = "turn-ended"
+	eventPermissionAsked = "permission-asked"
+)
+
+// heardEventLocked は、参加者 id のセッションのフックが知らせた event に応じて、停滞の様子を変える（呼ばれたとして数え、最後に呼ばれた時刻を窓に知らせ直したら true。h.mu を持って呼ぶ）
+func (h *Hub) heardEventLocked(records []participantRecord, id, event string, now time.Time) bool {
+	switch event {
+	case eventToolUsed:
+		h.permissionAnsweredLocked(id)
+		return h.calledByToolLocked(records, id, now)
+	case eventTurnEnded:
+		h.permissionAnsweredLocked(id)
+	case eventPermissionAsked:
+		h.permissionAskedLocked(id)
+	}
+	return false
+}
+
+// aiContextUse は、AI のフックが知らせたセッションのコンテキストの量を受ける（{"sessionId", "host", "hostSpace", "contextUse", "event"}）
 func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		SessionID  string          `json:"sessionId"`
 		Host       string          `json:"host"`
 		HostSpace  string          `json:"hostSpace"` // host が通じるプロセス id の範囲の印
 		ContextUse json.RawMessage `json:"contextUse"`
-		AfterTool  bool            `json:"afterTool"` // 道具を使い終えたフックの知らせ（PostToolUse）
+		Event      string          `json:"event"` // 道具を使い終えた・ターンが終わった・利用者に道具の許可を求めたフックの知らせ（eventToolUsed など）
 	}
 	if !readJSON(w, r, &req) {
 		return
 	}
 	p := aiProgram{req.Host, req.HostSpace}
 	o.Hub.NoteLaterSession(req.SessionID, p)
-	use, ok := readContextUse(req.ContextUse)
-	if !ok {
-		http.Error(w, "contextUse is neither {used, aiScale} nor \"unknown\"", http.StatusBadRequest)
+	switch req.Event {
+	case "", eventToolUsed, eventTurnEnded, eventPermissionAsked:
+	default:
+		http.Error(w, "event is not one of \"tool-used\", \"turn-ended\" and \"permission-asked\"", http.StatusBadRequest)
 		return
 	}
-	if err := o.Hub.HeardContextUse(req.SessionID, p, use, req.AfterTool, time.Now()); err != nil {
+	var use *contextUse
+	if len(req.ContextUse) > 0 {
+		u, ok := readContextUse(req.ContextUse)
+		if !ok {
+			http.Error(w, "contextUse is neither {used, aiScale} nor \"unknown\"", http.StatusBadRequest)
+			return
+		}
+		use = &u
+	}
+	if err := o.Hub.HeardContextUse(req.SessionID, p, use, req.Event, time.Now()); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}

@@ -46,7 +46,7 @@ func TestHeardContextUseReachesTheSessionsParticipant(t *testing.T) {
 	if got := hub.ParticipantLive()[p1].ContextUse; got != noContextUse {
 		t.Fatalf("live after unknown = %+v", got)
 	}
-	for _, bad := range []string{`{"sessionId":"S1"}`, `{"sessionId":"S1","contextUse":"x"}`, `{"sessionId":"S1","contextUse":[1]}`} {
+	for _, bad := range []string{`{"sessionId":"S1","event":"x"}`, `{"sessionId":"S1","contextUse":"x"}`, `{"sessionId":"S1","contextUse":[1]}`} {
 		req, _ := http.NewRequest("POST", s.URL+"/api/ai/context-use", strings.NewReader(bad))
 		req.Header.Set("Authorization", "Bearer secret")
 		res, err := http.DefaultClient.Do(req)
@@ -118,14 +118,14 @@ func TestHeardContextsAreDroppedWhenOldOrTooMany(t *testing.T) {
 	t0 := time.Date(2026, 11, 12, 0, 0, 0, 0, time.UTC)
 	use := contextUse{Used: 1, AIScale: 2}
 	bound := joinedID(t, s.URL, joinBody("L1", ""))
-	_ = hub.HeardContextUse("S1", aiProgram{}, use, false, t0.Add(-time.Hour))
-	_ = hub.HeardContextUse("old", aiProgram{}, use, false, t0)
-	_ = hub.HeardContextUse("S0", aiProgram{}, use, false, t0.Add(heardContextKeep+time.Minute))
+	_ = hub.HeardContextUse("S1", aiProgram{}, &use, "", t0.Add(-time.Hour))
+	_ = hub.HeardContextUse("old", aiProgram{}, &use, "", t0)
+	_ = hub.HeardContextUse("S0", aiProgram{}, &use, "", t0.Add(heardContextKeep+time.Minute))
 	if _, ok := hub.heardContexts.get("old"); ok {
 		t.Fatal("an old one was kept")
 	}
 	for i := 1; i <= heardContextsMax; i++ {
-		_ = hub.HeardContextUse("N"+strconv.Itoa(i), aiProgram{}, use, false, t0.Add(heardContextKeep+time.Duration(i+1)*time.Minute))
+		_ = hub.HeardContextUse("N"+strconv.Itoa(i), aiProgram{}, &use, "", t0.Add(heardContextKeep+time.Duration(i+1)*time.Minute))
 	}
 	if _, ok := hub.heardContexts.get("S0"); ok || len(hub.heardContexts.byKey) != heardContextsMax {
 		t.Fatalf("kept %d, S0 kept: %v", len(hub.heardContexts.byKey), ok)

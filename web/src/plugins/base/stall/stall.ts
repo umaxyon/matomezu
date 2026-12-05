@@ -22,6 +22,8 @@ export interface StallFacts {
   readonly alive: boolean
   // その参加者へ届いた、承認待ちの AI 間メッセージがあるか
   readonly pendingApproval: boolean
+  // AI のプログラムが道具の使用の許可を利用者に求めていて、まだ答えが出ていないか（利用者を待っている）
+  readonly askingPermission: boolean
   // 最後の利用者トリガートークのときの作業のレコード（無ければ無い）
   readonly talkedOn?: WorkKey
   // 最後にターンが始まった時刻（無ければ無い）
@@ -57,7 +59,7 @@ function workroomStallIn(
   facts: StallFacts,
   nowMs: number,
 ): StallAnswer {
-  if (!facts.alive || facts.pendingApproval) return NO_STALL
+  if (!facts.alive || facts.pendingApproval || facts.askingPermission) return NO_STALL
   const called = msOf(facts.calledAt)
   if (Number.isNaN(called) || nowMs - called < STALL_AFTER_MS) return NO_STALL
   const work = workroomWorkIn(catalog, read, workroom)
