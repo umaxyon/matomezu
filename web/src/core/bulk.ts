@@ -2,7 +2,13 @@
 // 画面の行い直し（store の receive）と常駐のエンジンが、ここの performBulk で行う（画面がその場で行うのは、アクション 1 つずつの performIn）
 
 import { type Annotations, withAnnotations } from "./annotation"
-import type { ActionContext, ActionOn, AIEditTicketChange, RefreshRequest } from "./def/action"
+import type {
+  ActionContext,
+  ActionOn,
+  AIEditTicketChange,
+  LibraryAIEditTicketChange,
+  RefreshRequest,
+} from "./def/action"
 import type { OwnedHostMessage } from "./def/follow-step"
 import type { SentPayload } from "./def/payload"
 import type { Folder, PageRow, TableChanges } from "./folders"
@@ -157,6 +163,13 @@ type NotDone = Exclude<PerformedIn, { ok: true }>
 interface BulkTicketChange {
   subject: string
   change: AIEditTicketChange
+}
+
+// アクションの宛先の種類 target のアクションが返した変え方 change の、チケットの種類と変え方（書庫が対象のアクションは、変え方に書いた種類）
+function ticketOf(target: string, change: AIEditTicketChange | LibraryAIEditTicketChange): BulkTicketChange {
+  if (!("subject" in change)) return { subject: target, change }
+  const { subject, ...rest } = change
+  return { subject, change: rest }
 }
 
 // 書庫の履歴に入るアクションか（書庫が対象で、画面の履歴に入れない印 history: false の無いアクション。ほかのアクションの変更は、ステージエントリの画面の履歴に入る）
@@ -314,7 +327,7 @@ export function performBulk<R extends { ok: false } = never>(
     }
     if (done.counters) counters = withCounters(counters ?? {}, done.counters)
     const subject = ctx.catalog.actions.get(step.action)?.target ?? ""
-    for (const change of done.aiEditTickets ?? []) tickets.push({ subject, change })
+    for (const change of done.aiEditTickets ?? []) tickets.push(ticketOf(subject, change))
     payloads.push(...(done.payloads ?? []))
     if (done.refreshRequest) {
       if (refresh) return { ok: false, reason: "refused", detail: "one refresh request in a bulk", at: i }

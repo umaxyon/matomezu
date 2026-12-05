@@ -393,11 +393,13 @@ export {
   type AnswerReceipt,
   type AnswerSheet,
   type AskedState,
+  askedPages,
   askedStateOf,
   isAnswerReceipt,
-  latestSheetOrReceipt,
+  latestSheet,
   NO_ANSWER,
   NO_ANSWER_SHEET,
+  NO_ASKED_PAGES,
   type SheetOrReceipt,
 } from "./answer-sheet"
 export { ASSET_ID, ASSET_MIME_TYPES, type PageFromFile, type PutAsset } from "./assets"

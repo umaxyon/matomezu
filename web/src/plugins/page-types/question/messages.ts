@@ -5,7 +5,6 @@ export const QUESTION_MESSAGES = defineMessages({
   Question: { en: "Question", ja: "クエスチョン" },
   "Ask the user": { en: "Ask the user", ja: "利用者に問う" },
   "Not asked yet": { en: "Not asked yet", ja: "まだ問われていません" },
-  Submitted: { en: "Answered", ja: "回答済み" },
   "Closed without answering": { en: "Closed without answering", ja: "答えずに閉じました" },
   "Withdrawn by the AI": { en: "Withdrawn by the AI", ja: "AI が取り下げました" },
   "Pick one": { en: "Pick one", ja: "1 つ選ぶ" },

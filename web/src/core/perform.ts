@@ -362,8 +362,16 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
     if (!annotationsSettle(ctx.catalog, page, pair.annotations, next)) return { ok: false, reason: "refused" }
   }
   const others = (ran.others ?? []) as readonly OtherRecord<never>[]
-  // 送る matomezu ペイロードは、レコードが対象のアクションで、行う者が利用者か、ワークルームに入っている AI のときだけ（送り手は行った者）
-  const payloads = isRecordTarget(ctx.catalog, action.target) ? (ran.payloads ?? []) : []
+  // 送る matomezu ペイロードと AI 編集チケットは、レコードか書庫が対象のアクションだけ。ペイロードは、行う者が利用者か、ワークルームに入っている AI のときだけ（送り手は行った者）
+  const sends = action.target === "library" || isRecordTarget(ctx.catalog, action.target)
+  const payloads = sends ? (ran.payloads ?? []) : []
+  const tickets = sends ? (ran.aiEditTickets ?? []) : []
+  // 書庫が対象のアクションのチケットは、writes に書いた種類だけ
+  if (
+    action.target === "library" &&
+    tickets.some(t => !("subject" in t) || !(action.writes ?? []).includes(t.subject as never))
+  )
+    return { ok: false, reason: "refused", detail: `${id} returns an AI edit ticket of a kind it does not write` }
   if (payloads.length > 0 && isAI(ctx.actor) && workroomOfActor(ctx.actor) === NO_WORKROOM)
     return { ok: false, reason: "refused", detail: "only the user or an AI in a workroom sends payloads" }
   if (payloads.length > 0 && action.unattended)
@@ -393,9 +401,7 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
     next: done.next,
     result: done.result,
     ...(others.length > 0 ? { others } : {}),
-    ...(isRecordTarget(ctx.catalog, action.target) && ran.aiEditTickets && ran.aiEditTickets.length > 0
-      ? { aiEditTickets: ran.aiEditTickets }
-      : {}),
+    ...(tickets.length > 0 ? { aiEditTickets: tickets } : {}),
     ...(payloads.length > 0 ? { payloads: payloads.map(p => ({ ...p, plugin: pluginOf(action.id) })) } : {}),
     ...(refresh ? { refreshRequest: refresh } : {}),
   } as Performed<ActionId>
