@@ -620,6 +620,7 @@ test("matomezu/ui が出す名前", () => {
     "inlineClass",
     "markdownDocumentOnSkin",
     "modPressed",
+    "onPressAnywhere",
     "opensOf",
     "pageTypeIconOf",
     "pairClass",

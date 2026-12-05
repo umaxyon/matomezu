@@ -97,6 +97,7 @@ type Hub struct {
 	mu               sync.Mutex
 	updateMu         sync.Mutex                   // 新しい版の確かめ（update・latest）の鍵。聞いている間は持たない
 	tellPeersMu      sync.Mutex                   // ほかのホストの様子を窓に知らせる鍵（写しを取ってから送り終えるまで持つ。tellPeers）
+	connectedMu      sync.Mutex                   // ペアリングしたホストとつながったと書き直すかを確かめてから書き終えるまで持つ鍵（同時に古いと見て二度書かない。noteConnected）
 	update           UpdateStatus                 // 新しい版の確かめの結果（update.go）
 	latest           LatestFunc                   // 新しい版を聞く口（無ければ確かめない）
 	entrance         atomic.Pointer[hostEntrance] // ホストどうしの入口（hosts.go。SetHostEntrance の前は nil）
@@ -121,7 +122,7 @@ type Hub struct {
 	rejoin           rejoinPasses                          // 開発用の、前もって承認した再参加（rejoin_pass.go。リリースの実行ファイルには無い）
 	departures       []departure                           // 外れた・断られた・キャンセルされた参加者の、その会話にまだ伝えていない記録（古い順。departure.go。置き場所に残す）
 	heardModels      recent[heardModel]                    // セッション id → 誰にも結ばれていないうちにフックが知らせたモデル（heardModelsMax 件まで。model.go。残さない）
-	heardContexts    recent[heardContext]                  // セッション id → フックが知らせた今のコンテキストの量（結ばれていない物は heardContextsMax 件まで。context_use.go。残さない）
+	heardContexts    recent[heardContext]                  // セッション id → 誰にも結ばれていないうちにフックが知らせたコンテキストの量（heardContextsMax 件まで。context_use.go。残さない）
 	clients          map[string]*client                    // 窓（window.go）
 	conns            map[string]*conn                      // 画面とのつながりの全部（窓のつながりも）。知らせと中身を持つ物はこちらで見る
 	visitorAssets    map[string]bool                       // ビジターに見せてよいと分かったアセットの id（visitor.go。増えるだけ）

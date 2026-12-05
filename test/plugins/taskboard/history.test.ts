@@ -337,3 +337,54 @@ test("行が関わるワークルームは、書いた AI と、行が名指す�
   expect(rowWorkrooms(line({ released: ["c"] }))).toEqual(["c"])
   expect(rowWorkrooms(line())).toEqual([])
 })
+
+test("本文に足すとき notify で名指したワークルームの AI に、足した文を知らせる（いなければ書き込みごと断る 1 通。担当に入れた知らせと同じ送り先は 1 通にまとめる）", () => {
+  const { user, act, room, project } = completing()
+  const me = room("あ")
+  const other = room("い")
+  const third = room("う")
+  const added = act(ai(me), "ticket-add", { project, name: "x", lane: "作業中", assignees: [me] }) as Done & {
+    result: { ticket: string }
+  }
+  const ticket = added.result.ticket
+  const ref = `T-0002 "x" (${ticket})`
+  const told = (head: string) =>
+    `${head}This was appended to the body of the ticket ${ref}, naming your workroom:\n約束`
+  // 名前でも id でも名指せる。送り手は行った AI（payloads）で、送り先に AI がいなければ断る
+  expect(act(ai(me), "ticket-update", { bodyAppend: "約束", notify: ["い", third] }, { record: ticket })).toMatchObject(
+    {
+      ok: true,
+      payloads: [
+        { to: { workroom: "い" }, text: told(""), noRecipient: "refuse" },
+        { to: { workroom: "う" }, text: told(""), noRecipient: "refuse" },
+      ],
+    },
+  )
+  // 同じ書き込みで担当に入れたワークルームは、担当の知らせを頭に付けて 1 通に
+  const both = act(
+    ai(me),
+    "ticket-update",
+    { bodyAppend: "約束", notify: [other], assignees: [me, other, third] },
+    { record: ticket },
+  )
+  expect(both).toMatchObject({ ok: true })
+  expect((both as Done & { payloads: unknown[] }).payloads).toHaveLength(2)
+  expect(both).toMatchObject({
+    payloads: [
+      { to: { workroom: "う" }, text: `Your workroom was assigned to the ticket ${ref}.`, noRecipient: "skip" },
+      {
+        to: { workroom: "い" },
+        text: told(`Your workroom was assigned to the ticket ${ref}.\n`),
+        noRecipient: "refuse",
+      },
+    ],
+  })
+  // 断る: bodyAppend が無い・自分・同じ物を 2 度・無いワークルーム・利用者
+  const refused = (args: Record<string, unknown>, by = ai(me)) =>
+    (act(by, "ticket-update", args, { record: ticket }) as { ok: boolean }).ok
+  expect(refused({ name: "y", notify: [other] })).toBe(false)
+  expect(refused({ bodyAppend: "a", notify: [me] })).toBe(false)
+  expect(refused({ bodyAppend: "a", notify: [other, "い"] })).toBe(false)
+  expect(refused({ bodyAppend: "a", notify: ["え"] })).toBe(false)
+  expect(user("ticket-update", { bodyAppend: "a", notify: [other] }, { record: ticket }).ok).toBe(false)
+})
