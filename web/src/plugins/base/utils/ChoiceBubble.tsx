@@ -6,6 +6,7 @@ import { type KeyboardEvent, type ReactNode, useEffect, useRef } from "react"
 import { createPortal } from "react-dom"
 import styles from "./ChoiceBubble.module.css"
 import type { BubbleAt } from "./fit"
+import { onPressAnywhere } from "./iframes"
 import { usePlacedBubble } from "./use-placed-bubble"
 
 export interface Choice {
@@ -72,9 +73,9 @@ export function Bubble({
     const outside = (e: PointerEvent) => {
       if (!box.current?.contains(e.target as Node)) onClose()
     }
-    document.addEventListener("pointerdown", outside, true)
+    const stopPress = onPressAnywhere(outside)
     return () => {
-      document.removeEventListener("pointerdown", outside, true)
+      stopPress()
       // 焦点が吹き出しの中に残っていれば、開く前の所（押した行など）へ戻す
       const now = document.activeElement
       if (before instanceof HTMLElement && (now === null || now === document.body || here?.contains(now)))

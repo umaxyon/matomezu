@@ -9,6 +9,7 @@ import { useMessages } from "../../../ui/i18n"
 import { kit } from "../kit"
 import { inTextAssist } from "../text/text-target"
 import { IconButton } from "../utils/IconButton"
+import { elementOf, onPressAnywhere } from "../utils/iframes"
 import { POPUP_KEEPS } from "../utils/popup-keeps"
 import { BOOK_SCREEN_DEF } from "../window"
 import { useScreenSplit } from "../window/useScreenSplit"
@@ -39,9 +40,12 @@ export function LibraryScreen() {
   useEffect(() => {
     const el = root.current
     if (!below || !el) return
-    const outside = (at: EventTarget | null) =>
-      at instanceof Element && !el.contains(at) && !at.closest(POPUP_KEEPS) && !inTextAssist(at)
-    // 閉じる押しは、そこで止める（下の物には届けない。続く click も止める）
+    // HTML のページ（iframe）の中の要素は別の窓の物なので、instanceof でなく elementOf で見る
+    const outside = (target: EventTarget | null) => {
+      const at = elementOf(target)
+      return at !== null && !el.contains(at) && !at.closest(POPUP_KEEPS) && !inTextAssist(at)
+    }
+    // 閉じる押しは、そこで止める（下の物には届けない。続く click も、押した文書の窓で止める）
     const swallow = (e: MouseEvent) => {
       e.stopPropagation()
       e.preventDefault()
@@ -49,17 +53,18 @@ export function LibraryScreen() {
     const pressed = (e: PointerEvent) => {
       if (!outside(e.target)) return
       swallow(e)
-      window.addEventListener("click", swallow, { capture: true, once: true })
-      window.addEventListener("pointerdown", () => window.removeEventListener("click", swallow, true), { once: true })
+      const win = elementOf(e.target)?.ownerDocument.defaultView ?? window
+      win.addEventListener("click", swallow, { capture: true, once: true })
+      win.addEventListener("pointerdown", () => win.removeEventListener("click", swallow, true), { once: true })
       closeRef.current()
     }
     const left = (e: FocusEvent) => {
       if (outside(e.relatedTarget)) closeRef.current()
     }
-    document.addEventListener("pointerdown", pressed, true)
+    const stopPress = onPressAnywhere(pressed)
     el.addEventListener("focusout", left)
     return () => {
-      document.removeEventListener("pointerdown", pressed, true)
+      stopPress()
       el.removeEventListener("focusout", left)
     }
   }, [below])

@@ -2,6 +2,7 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useMessages } from "../../../ui/i18n"
 import { kit } from "../kit"
+import { onPressAnywhere } from "../utils/iframes"
 import styles from "./Ask.module.css"
 import { STAND_MARGIN } from "./stand-place"
 
@@ -63,10 +64,10 @@ export function Ask({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setAsking(false)
     }
-    document.addEventListener("pointerdown", onPointerDown, true)
+    const stopPress = onPressAnywhere(onPointerDown)
     window.addEventListener("keydown", onKeyDown)
     return () => {
-      document.removeEventListener("pointerdown", onPointerDown, true)
+      stopPress()
       window.removeEventListener("keydown", onKeyDown)
     }
   }, [asking])
