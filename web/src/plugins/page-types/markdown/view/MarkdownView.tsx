@@ -5,8 +5,19 @@
 // 入れ替えても要素の並びは変えず、CSS の order で見せる順を変える（ソースのペインのテキストFormのフォーカス・入力の途中・スクロールの位置を保つ）。
 // 上の行・見出し・プレビューのペインの右クリックで、メニュー（pane-context。ページの設定・ブックの設定など）を開く。ソースのペインでは、文字の右クリックのままにする。
 // ソースのペインでは原文を書ける（SourcePane.tsx）。描いた文書は、ページの原文を読んで（base の parseMarkdown）、段落の中の改行 1 つを利用者の設定の項目のとおりに見せ（soft-break.ts）、ページの紙の幅で、枠を付けずに紙の色の面に描き、下へいくらでも伸びる。
-// 原文を読み直すのは、書くのを待たせないよう、画面とは別の処理の流れで読む（base の useMarkdownDocument）。ペインが紙より狭いときだけ、紙の幅のまま縮めて収める。両方のペインを並べている間は、ソースのペインをスクロールすると、描いた文書のペインがブロックごとに付いて行く（scroll-sync.ts）。
-import { type MouseEvent, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+// 原文を読み直すのは、書くのを待たせないよう、画面とは別の処理の流れで読む（base の useMarkdownDocument）。両方のペインを並べている間は、ソースのペインをスクロールすると、描いた文書のペインがブロックごとに付いて行く（scroll-sync.ts。逆へは付いて行かない）。
+// 描いた文書のペインは、スクロールする所（base の useScrollSurface）を知らせ、文書をその倍率で描く（ペインが紙より狭いときに縮めて収めた見え方を倍率 1 とする）。
+// ミニマップと拡大縮小は、描いた文書のペインを見せている間だけ出て、描いた文書にだけ効く（ソースのペインには倍率を当てない）。ミニマップの絵は、描いた文書のブロックを測って置く（base の useDrawnMinimap）
+import {
+  type MouseEvent,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { type ItemPage, NO_PAGE, NO_STAGE, NOTHING_OPENED } from "../../../../plugin-api"
 import {
   useCommand,
@@ -20,8 +31,9 @@ import {
   useUiCatalog,
   useUserSetting,
 } from "../../../../plugin-api/ui"
-import { type MarkdownDocument, paperSize, SOFT_BREAK, shrinkTo, softBreakOf } from "../../../base"
+import { type MarkdownDocument, type MinimapMark, paperSize, SOFT_BREAK, softBreakOf } from "../../../base"
 import {
+  blockMinimapMarks,
   DragGhost,
   MarkdownDocumentView,
   NO_SPAN,
@@ -29,14 +41,15 @@ import {
   SEARCH_HIGHLIGHT,
   SplitHandle,
   useAnchorTextRef,
+  useDrawnMinimap,
   useHighlightRanges,
   useMarkdownRead,
-  useResize,
+  useScrollSurface,
   useSearchHits,
 } from "../../../base/ui"
 import { PANE_LAYOUT_COMMANDS } from "../commands"
 import { kit } from "../kit"
-import { PANE_CONTEXT } from "../markdown"
+import { MARKDOWN_DRAWN, PANE_CONTEXT } from "../markdown"
 import {
   chosenWith,
   EVEN_PANE_SHARE,
@@ -101,8 +114,17 @@ function MarkdownPage({ page, outermost }: { page: ItemPage; outermost: string }
   }, [openedId])
   const scrolls = usePluginState(kit, SCROLL_STATE)
   const setScrolls = useSetPluginState(kit, SCROLL_STATE)
-  const memory = useScrollMemory(page.id, scrolls, next => setScrolls(next), source, rendered)
   const width = paperSize(catalog, page).w
+  // 描いた文書のペインの今の倍率（そのペインのスクロールする所が測る。base の useScrollSurface の zoomNow）
+  const renderedZoom = useRef<() => number>(() => 1)
+  const memory = useScrollMemory(
+    page.id,
+    scrolls,
+    next => setScrolls(next),
+    source,
+    rendered,
+    () => renderedZoom.current(),
+  )
   // ソースのペインのスクロールに、描いた文書のペインを付いて行かせる（片方だけ見せている間は、描いた文書のペインが無い）
   const follow = () => {
     const [from, to] = [source.current, rendered.current]
@@ -162,6 +184,7 @@ function MarkdownPage({ page, outermost }: { page: ItemPage; outermost: string }
                   drawn={read.text}
                   width={width}
                   scrollRef={rendered}
+                  zoomNow={renderedZoom}
                   onScroll={() => memory.moved("rendered")}
                   followHit={!shown.includes("source")}
                   onContextMenu={menu}
@@ -190,9 +213,8 @@ function MarkdownPage({ page, outermost }: { page: ItemPage; outermost: string }
   )
 }
 
-// 描いた文書のペインの中身: 紙の幅で描き、ペインが紙より狭いときだけ縮めて収める。
-// 幅は小数まで測って切り捨てる（clientWidth の四捨五入で 1px 未満はみ出し、横のスクロールバーが出ないように）。
-// 縮めても紙の色がペインの下まで届くよう、縮める前の高さを倍率で割って伸ばす
+// 描いた文書のペインの中身: 紙の幅で、スクロールする所の倍率で描く。
+// 縮めても紙の色がペインの下まで届くよう、縮める前の高さを倍率で割って伸ばす。スクロールする所に知らせる中身の高さは、伸ばす前の文書の高さ
 // 検索の当たりを光らせる（今の当たりは濃く）。ソースのペインを見せていなければ、今の当たりが見えるようにスクロールする（見せていれば、ソースのペインに付いて行く）
 function Rendered({
   page,
@@ -200,6 +222,7 @@ function Rendered({
   drawn,
   width,
   scrollRef: ref,
+  zoomNow,
   onScroll,
   followHit,
   onContextMenu,
@@ -207,8 +230,9 @@ function Rendered({
   page: string
   document: MarkdownDocument
   drawn: string
-  width: number | undefined
+  width: number
   scrollRef: RefObject<HTMLDivElement | null>
+  zoomNow: RefObject<() => number>
   onScroll: () => void
   followHit: boolean
   onContextMenu: (e: MouseEvent) => void
@@ -242,25 +266,58 @@ function Rendered({
   useEffect(() => {
     if (followHit) scrollToRange(ref.current, lit.current[0])
   }, [currentAt, lit.current.length > 0, followHit])
-  const [room, setRoom] = useState(0)
-  useResize(ref, () => {
-    const el = ref.current
-    if (el) setRoom(Math.floor(el.getBoundingClientRect().width - (el.offsetWidth - el.clientWidth)))
-  })
-  const zoom = width === undefined ? 1 : shrinkTo(room, width)
+  const [height, setHeight] = useState(0)
+  const surface = useScrollSurface({ w: width, h: height })
+  zoomNow.current = surface.zoomNow
+  const toScroll = surface.scroll
+  const scrollRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      ref.current = el
+      anchorRef(el)
+      toScroll(el)
+    },
+    [ref, anchorRef, toScroll],
+  )
+  // 描いた文書の高さを測り、ミニマップの絵（描いた文書のブロック。倍率を当てる前の中身の座標）を置く
+  const article = useRef<HTMLElement | null>(null)
+  const toContent = surface.content
+  const contentRef = useCallback(
+    (el: HTMLElement | null) => {
+      article.current = el
+      toContent(el)
+    },
+    [toContent],
+  )
+  const [marks, setMarks] = useState<readonly MinimapMark[]>([])
+  const zoom = surface.zoom
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 文書・紙の幅・倍率が変わったら測り直す（文書の中の大きさの変わりは ResizeObserver が知らせる）
+  useLayoutEffect(() => {
+    const el = article.current
+    const body = el?.firstElementChild
+    if (!el || !body) return
+    const measure = () => {
+      const box = el.getBoundingClientRect()
+      const scale = box.width > 0 ? box.width / width : 1
+      const pad = Number.parseFloat(getComputedStyle(el).paddingBottom) || 0
+      setHeight(Math.ceil((body.getBoundingClientRect().bottom - box.top) / scale + pad))
+      setMarks(blockMinimapMarks(el, el, scale))
+    }
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(body)
+    return () => watch.disconnect()
+  }, [document, width, zoom])
+  useDrawnMinimap(MARKDOWN_DRAWN, page, marks)
   const softBreak = softBreakOf(useUserSetting(SOFT_BREAK.id))
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: 右クリックのメニューはポインタの操作で、キーの操作はメニューとコマンドが受ける
     <div
-      ref={el => {
-        ref.current = el
-        anchorRef(el)
-      }}
+      ref={scrollRef}
       className={`${styles.scroll} ${styles.rendered}`}
       onScroll={onScroll}
       onContextMenu={onContextMenu}
     >
-      <article className={styles.document} style={width ? { width, zoom, minHeight: `${100 / zoom}%` } : undefined}>
+      <article ref={contentRef} className={styles.document} style={{ width, zoom, minHeight: `${100 / zoom}%` }}>
         <MarkdownDocumentView document={document} softBreak={softBreak} />
       </article>
     </div>
@@ -268,6 +325,7 @@ function Rendered({
 }
 
 // ページごとのスクロール位置の記憶（scroll-memory.ts）: ページを開いたとき（替えたとき）に覚えた位置へ戻し（覚えていなければ先頭）、スクロールしたら止まってから覚える。
+// 描いた文書のペインの位置は、倍率を当てる前の中身の座標で覚える（renderedZoom はそのペインの今の倍率。倍率を変えてページを替えても、戻ったときにずれない）。
 // 戻したことで起きるソースのスクロールには、描いた文書のペインを付いて行かせない（restoring。別々に覚えた位置を戻すため）。ページを替えるときは、前のページの位置を先に覚える
 const SAVE_AFTER_MS = 300
 function useScrollMemory(
@@ -276,10 +334,12 @@ function useScrollMemory(
   save: (next: Scrolls) => void,
   source: RefObject<HTMLDivElement | null>,
   rendered: RefObject<HTMLDivElement | null>,
+  renderedZoom: () => number,
 ) {
-  const latest = useRef({ scrolls, save })
-  latest.current = { scrolls, save }
+  const latest = useRef({ scrolls, save, renderedZoom })
+  latest.current = { scrolls, save, renderedZoom }
   const pane = { source, rendered }
+  const zoomOf = (name: Pane) => (name === "rendered" ? latest.current.renderedZoom() : 1)
   const moving = useRef<{ page: string; tops: PageScroll } | null>(null) // まだ覚えていない動き
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const restoredByScroll = useRef(false) // 戻したことで起きるスクロールの知らせを待っている
@@ -295,7 +355,7 @@ function useScrollMemory(
     for (const name of PANES) {
       const el = pane[name].current
       if (!el) continue
-      const to = positionOf(latest.current.scrolls, page, name)
+      const to = positionOf(latest.current.scrolls, page, name) * zoomOf(name)
       const before = el.scrollTop
       el.scrollTop = to
       if (name === "source" && el.scrollTop !== before) restoredByScroll.current = true
@@ -308,7 +368,10 @@ function useScrollMemory(
       if (!el) return
       moving.current = {
         page,
-        tops: { ...(moving.current?.page === page ? moving.current.tops : {}), [name]: el.scrollTop },
+        tops: {
+          ...(moving.current?.page === page ? moving.current.tops : {}),
+          [name]: el.scrollTop / zoomOf(name),
+        },
       }
       if (timer.current) clearTimeout(timer.current)
       timer.current = setTimeout(flush, SAVE_AFTER_MS)
