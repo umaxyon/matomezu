@@ -22,6 +22,7 @@ import { isHeld, type Library, type PageRow, type TableChanges } from "./folders
 import { bookMetaOf, bookOf, unheldIn } from "./folders-books"
 import { changesBetween, createdIn, noChanges, placedChanges, rowChanges, withChanges } from "./folders-changes"
 import { bookIdOf, inTrash, outsideBinderIn, outsideBinderMetaIn, permissionFoldersOf, treeHolds } from "./folders-tree"
+import { idInText } from "./id-in-text"
 import type { Books } from "./library"
 import {
   boundRemovals,
@@ -164,7 +165,7 @@ function noRecord(
   return {
     ok: false,
     reason: "no-record",
-    detail: `there is no ${target} record with the id ${wanted} (on.record is the id of a record of the action's subject${list}).${about}`,
+    detail: `there is no ${target} record with the id ${idInText(wanted)} (on.record is the id of a record of the action's subject${list}).${about}`,
   }
 }
 
@@ -562,7 +563,7 @@ function performRecord(
       return {
         ok: false,
         reason: "refused",
-        detail: `the ${target} record ${made} is already there: change it with on.record set to ${made}; leaving on out makes a new record`,
+        detail: `the ${target} record ${idInText(made)} is already there: change it with on.record set to ${idInText(made)}; leaving on out makes a new record`,
       }
     changes.push({ subject: target, id: made, record: next })
   }

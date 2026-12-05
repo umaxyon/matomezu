@@ -1,5 +1,6 @@
 // アンサーシートの対象の定義（レコードの形）。アクションと認可ステップは index.ts
 import { z } from "zod"
+import { idInText } from "../../../core/id-in-text"
 import type { RecordReader } from "../../../core/record-source"
 import { kit } from "../kit"
 import { WORKROOM } from "../participant"
@@ -27,7 +28,7 @@ function awaitingSheetsText(workroom: string, read: RecordReader): string | unde
   const lines = read.find(kit.name("answer-sheet"), [{ key: "workroom", eq: workroom }]).flatMap(r => {
     const sheet = AnswerSheetSchema.safeParse(r).data
     return sheet && sheetAwaits(sheet)
-      ? [`- sheet ${sheet.id}: question binder ${sheet.binder} in book ${sheet.book}`]
+      ? [`- sheet ${idInText(sheet.id)}: question binder ${idInText(sheet.binder)} in book ${idInText(sheet.book)}`]
       : []
   })
   return lines.length > 0

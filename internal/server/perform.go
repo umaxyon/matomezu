@@ -10,6 +10,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/engine"
@@ -146,12 +147,17 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	}
 	// アクションが返した matomezu ペイロードは、送り手が画面の利用者か参加の確定した AI で、全部の送り先に届けられるときだけ送る（でなければ、何も変えずにバルクごと断る）。
 	// 窓から始まり、AI を挟まずに利用者のままの鎖のレシーバーが返した物も、窓から送った物とみなす
-	envelopes, receives, envelopesRefused := h.payloadDeliveries(out.Payloads, in.Actor, p.Participant, p.chain.next(by == "window"), time.Now())
+	envelopes, receives, unsent, envelopesRefused := h.payloadDeliveries(out.Payloads, in.Actor, p.Participant, p.chain.next(by == "window"), time.Now())
 	if envelopesRefused != nil {
 		h.remember(p.Key, *envelopesRefused)
 		h.ack(p, *envelopesRefused)
 		return *envelopesRefused, nil, nil
 	}
+	// noRecipient が report で送らなかった 1 通は、アクションの結果の知らせに足す（同じ頼みがまた届いたときの答えにも載る）
+	if by != "ai" {
+		unsent = nil // 結果の知らせを読むのは AI だけ（ほかが行ったときは skip と同じ）
+	}
+	done.Notice = strings.Join(slices.DeleteFunc(append([]string{done.Notice}, unsent...), func(l string) bool { return l == "" }), "\n")
 	// リフレッシュリクエストは、会話を空にできると名乗った参加者のときだけ受ける（でなければ、何も変えずにバルクごと断る。refresh.go）
 	if refused := h.refreshRefused(out.RefreshRequest, p.Participant); refused != nil {
 		h.remember(p.Key, *refused)
@@ -208,6 +214,7 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 		h.wakeOnAwaited(out.Awaited)
 	}
 	h.keepRefresh(out.RefreshRequest, p.Participant)
+	done.Notice = h.askHandoffAheadHeld(hostEnvelopes, out.HostMessages, in.Actor, p.Participant, done.Notice)
 	h.remember(p.Key, done)
 	h.ack(p, done)
 	return done, receives, nil

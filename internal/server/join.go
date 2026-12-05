@@ -12,6 +12,7 @@ package server
 //   - 前の会話（/clear などで置き換えた会話）から移したことを、新しい会話の AI にまだ伝えていない印（置き場所に残す。伝えるのはターンの始まりの AI のフック。join_session.go の CarrySession）
 //   - チャットスレッドの id（フックが talked に添える。置き場所に残す。AI のプログラムごと替わった新しい会話へ参加者を移すのに使う。join_session.go の rebindByThread）
 //   - モデル（AI のフックが知らせる〈model.go〉か、MCP が X-Matomezu-Model ヘッダで添える〈Codex など、呼び出しがモデルを運ぶ AI〉。あとに届いた方を使う。置き場所に残し、変わったら窓に知らせる）
+//   - 結んだセッションのコンテキストの量（AI のフックが知らせる〈context_use.go〉。置き場所に残し、変わったら窓に知らせる）
 //   - git のブランチ（MCP が呼び出しのたびに X-Matomezu-Branch ヘッダで添える。変わったら置き場所に書いて窓に知らせる）
 //   - AI のプログラム（Claude Code など）のプロセス id と、それが通じる範囲の印（MCP が X-Matomezu-Host・X-Matomezu-Host-Space ヘッダで、フックが host・hostSpace で添える。置き場所に残す。
 //     セッション id が変わったとき（Claude Code の /clear など）に、同じプログラム（プロセス id が等しく、範囲の印が食い違わない。aiProgram.is）の参加者へ新しいセッション id を結び直すのに使う。
@@ -56,6 +57,7 @@ type participantNote struct {
 	ChatThread      string        `json:"chatThread,omitempty"`      // 結んだ会話を動かすチャットスレッドの id（フックが添える。中身は AI の事情で、常駐は照らすだけ）
 	Called          string        `json:"called,omitempty"`          // 最後に呼ばれた時点（置き場所に残す。生きているかも、この時刻で決める。書くのは窓に知らせ直すときだけ）
 	Model           string        `json:"model,omitempty"`           // AI のフックが知らせたか、MCP が添えたモデル（あとに届いた方）
+	ContextUse      contextUse    `json:"contextUse,omitzero"`       // 結んだセッションの今のコンテキストの量（AI のフックが知らせた。分からなければ noContextUse で省く。context_use.go）
 	Branch          string        `json:"branch,omitempty"`          // MCP が添えた git のブランチ
 	Host            string        `json:"host,omitempty"`            // AI のプログラム（Claude Code など）のプロセス id（MCP とフックが添える）
 	HostSpace       string        `json:"hostSpace,omitempty"`       // Host が通じる範囲の印（Host と一緒に書く。分からなければ空）
@@ -69,11 +71,14 @@ type participantNote struct {
 	RefreshLent     string        `json:"refreshLent,omitempty"`     // 部品に渡した RefreshDue（空にしたあとの会話がその文で始まったら消す。始まらないままターンが終われば、空にならなかったと AI に 1 度伝えて消す。refresh.go）
 	ClientUpdate    *clientUpdate `json:"clientUpdate,omitempty"`    // 結んだ会話の AI ごとの部品が古いときの様子（古くなければ無い。話しかけのフックが届くたびに置き換える。client_update.go）
 	Ended           bool          `json:"ended,omitempty"`           // SessionPid が終わったと見た（覚えて、新しいプロセスを名乗るまで戻さない。watch.go の wakeStateLocked）
+
+	// HandoffAsked は、会話を空にする頼みを、作業が替わった常駐メッセージのあとに先に渡した前の作業（同じ作業には 1 度。リフレッシュリクエストを受けたら消す。refresh.go）
+	HandoffAsked *engine.WorkKey `json:"handoffAsked,omitempty"`
 }
 
-// live は、窓に知らせる参加者の様子（モデルとブランチと、会話を空にできると名乗ったかと、起動し直さないと部品の更新が入らないか。空は省く）
+// live は、窓に知らせる参加者の様子（モデルとブランチと、結んだセッションのコンテキストの量と、会話を空にできると名乗ったかと、起動し直さないと部品の更新が入らないか。空は省く）
 func (n participantNote) live() participantLive {
-	l := participantLive{Model: n.Model, Branch: n.Branch, Refreshable: n.Refreshable}
+	l := participantLive{Model: n.Model, Branch: n.Branch, ContextUse: n.ContextUse, Refreshable: n.Refreshable}
 	if n.ClientUpdate.pendingRestart() {
 		l.PendingUpdate = updateByRestart
 	}
@@ -93,11 +98,10 @@ type participantLive struct {
 	PendingUpdate string     `json:"pendingUpdate,omitempty"`
 }
 
-// liveLocked は、参加者 id の窓に知らせる様子（コンテキストの量は、結ばれたセッションの物。h.mu を持って呼ぶ）
+// liveLocked は、参加者 id の窓に知らせる様子（h.mu を持って呼ぶ）
 func (h *Hub) liveLocked(id string) participantLive {
 	n := h.participantNotes[id]
 	l := n.live()
-	l.ContextUse = h.contextOfLocked(n.SessionID)
 	if w := h.wakeStateLocked(id, time.Now()); w != engine.WakeNone {
 		l.Wake = w
 	}
