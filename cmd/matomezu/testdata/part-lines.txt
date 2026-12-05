@@ -13,8 +13,10 @@ claude-code hook prompt --refreshable --reloadable
 claude-code hook prompt --refreshable --reloadable --reload-stamp=<stamp> --restart-stamp=<stamp>
 claude-code hook model
 claude-code hook stop
+claude-code hook permission-asked
 codex mcp
 codex hook prompt
 codex hook model
 codex hook context-use
 codex hook stop
+codex hook permission-asked

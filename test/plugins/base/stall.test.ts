@@ -59,7 +59,7 @@ function board() {
       CORE_CATALOG,
       sourceOf(w.records as Records),
       room,
-      { alive: true, pendingApproval: false, calledAt: NOW, ...facts },
+      { alive: true, pendingApproval: false, askingPermission: false, calledAt: NOW, ...facts },
       Date.parse(at(minutes)),
     ).stalled
   return { act, room, ticket, stall, world: () => w }
@@ -73,6 +73,7 @@ test("作業中のまま、最後に呼ばれてから 12 分を過ぎると停�
   expect(stall({}, 12)).toBe(true)
   expect(stall({ alive: false }, 30)).toBe(false)
   expect(stall({ pendingApproval: true }, 30)).toBe(false)
+  expect(stall({ askingPermission: true }, 30)).toBe(false)
   expect(stall({ calledAt: undefined }, 30)).toBe(false)
 })
 
@@ -83,7 +84,7 @@ test("停滞の知らせの文は、動いていない分と作業の名前を�
     CORE_CATALOG,
     sourceOf(world().records as Records),
     room,
-    { alive: true, pendingApproval: false, calledAt: NOW },
+    { alive: true, pendingApproval: false, askingPermission: false, calledAt: NOW },
     Date.parse(at(13)),
   )
   expect(answer.stalled).toBe(true)
@@ -146,7 +147,7 @@ test("ワークルームからの、利用者の答えを待つ郵便（答え�
       CORE_CATALOG,
       sourceOf(records),
       room,
-      { alive: true, pendingApproval: false, calledAt: NOW },
+      { alive: true, pendingApproval: false, askingPermission: false, calledAt: NOW },
       Date.parse(at(30)),
     ).stalled
   const records = world().records as Records
@@ -163,7 +164,7 @@ test("作業を答える種類が無い（ほかのホストのワークルー�
       none,
       sourceOf(world().records as Records),
       room,
-      { alive: true, pendingApproval: false, calledAt: NOW },
+      { alive: true, pendingApproval: false, askingPermission: false, calledAt: NOW },
       Date.parse(at(30)),
     ).stalled,
   ).toBe(false)

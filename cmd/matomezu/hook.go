@@ -348,18 +348,52 @@ type contextUse struct {
 // contextReader は、フックの入力から、そのセッションの今のコンテキストの量と AI の側の物差しを読む物（その AI の事情。読めなければ ok が偽）
 type contextReader func(hook hookInput) (use contextUse, ok bool)
 
-// sendContextUse は、セッションの今のコンテキストの量と物差しを常駐に送る（読めなければ読めないと送る。道具を使い終えたフックなら、その印も）。何も書かない（AI のコンテキストを使わない）。
-// 常駐が立っていない・セッション id が無い・サブエージェントの中のフックなら、読まずに何もしない（答えは読まない）
+// sendContextUse は、セッションの今のコンテキストの量と物差しを常駐に送る（読めなければ読めないと送る）。道具を使い終えた・ターンが終わった・利用者に道具の許可を求めたフックなら、
+// その印（event）も添える。サブエージェントの中のフックは、量を読まずに、道具を使い終えた・許可を求めた印だけを送る（量は親の会話の物ではない。サブエージェントを待つ間も AI は動いている）。
+// 許可を求めたフックも量を読まない。
+// 何も書かない（AI のコンテキストを使わない。許可を求めたフックでは、何も書かなければ AI のプログラムがいつもどおり利用者に聞く）。常駐が立っていない・セッション id が無いなら何もしない（答えは読まない）
 func sendContextUse(hook hookInput, read contextReader, api hookAPI) {
-	if api == nil || hook.SessionID == "" || hook.AgentID != "" {
+	if api == nil || hook.SessionID == "" {
 		return
 	}
-	var value any = contextUnknown
-	if use, ok := read(hook); ok {
-		value = use
+	body := map[string]any{"sessionId": hook.SessionID, "host": hook.Host, "hostSpace": hostSpace(hook.Host)}
+	event := hookEvent(hook.HookEventName)
+	if event != "" {
+		body["event"] = event
 	}
-	body, _ := json.Marshal(map[string]any{"sessionId": hook.SessionID, "host": hook.Host, "hostSpace": hostSpace(hook.Host), "contextUse": value, "afterTool": hook.HookEventName == "PostToolUse"})
-	_, _ = api(body)
+	if hook.AgentID != "" && event != eventToolUsed && event != eventPermissionAsked {
+		return
+	}
+	// 許可を求めたフックは、利用者に聞くのを遅らせないよう量を読まない
+	if hook.AgentID == "" && event != eventPermissionAsked {
+		var value any = contextUnknown
+		if use, ok := read(hook); ok {
+			value = use
+		}
+		body["contextUse"] = value
+	}
+	b, _ := json.Marshal(body)
+	_, _ = api(b)
+}
+
+// POST /api/ai/context-use の event: 道具を使い終えた・ターンが終わった・利用者に道具の許可を求めたフックの知らせ
+const (
+	eventToolUsed        = "tool-used"
+	eventTurnEnded       = "turn-ended"
+	eventPermissionAsked = "permission-asked"
+)
+
+// hookEvent は、フックのイベント名 name の、POST /api/ai/context-use の event（どれでもなければ空。名前は Claude Code と Codex で同じ）
+func hookEvent(name string) string {
+	switch name {
+	case "PostToolUse":
+		return eventToolUsed
+	case "Stop":
+		return eventTurnEnded
+	case "PermissionRequest":
+		return eventPermissionAsked
+	}
+	return ""
 }
 
 // permission は、ツールを使う前のフックの出力。読むだけの matomezu の MCP 公開ツール（MCP 公開ツールの表の印）なら、聞かずに使ってよいと答える。ほかのツールには何も言わず、利用者に聞く。

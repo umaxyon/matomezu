@@ -43,7 +43,7 @@ export function Bird({ row, size = BIRD_SIZE }: { row: WorkroomRow; size?: numbe
     </span>
   )
   return stalled ? (
-    <Tip text={t("No movement for {minutes} min with current work", { minutes: stalledMinutes })} align="start">
+    <Tip text={t("No movement for {minutes} min", { minutes: stalledMinutes })} align="start">
       {bird}
     </Tip>
   ) : (
