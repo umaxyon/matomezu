@@ -22,7 +22,14 @@ const useOpenAsked = () => {
     const ticket = asked.work.id
     const ask = () => askSheet({ ticket, sheet: asked.sheet })
     const opened = opener.hit(ticket)
-    if (opened !== "opened") return opened.map(c => ({ ...c, onPick: () => (ask(), c.onPick()) }))
+    if (opened !== "opened")
+      return opened.map(c => ({
+        ...c,
+        onPick: () => {
+          ask()
+          c.onPick()
+        },
+      }))
     ask()
     return opened
   }
