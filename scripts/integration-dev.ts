@@ -1,6 +1,6 @@
 // integration の常駐: マージ用ブランチ integration の先頭を、開発の常駐（scripts/dev.ts）で 5301 に立てる。ユーザーが見た目を確かめる所（main へ進める条件ではない）。
 // main の隣の専用の worktree（matomezu-integration、detached）を作り、refs/heads/integration が動けば checkout --detach で付いていく（作り直しは dev.ts が HEAD の動きで行う）。
-// 取り込みのキューとテスターは、この worktree に触らない。
+// テスターと merge-request.ts の確かめは、この worktree に触らない。
 // ブックは main の .dev-home（5300 の実ブック）の写し。data.db を読み取りだけで開いて写し、追加プラグイン（plugins/）も写す。5300 には書かない。
 // ホストの鍵・ポート・証明書・画面 cookie の鍵は写さない（鍵を写すと、ペアのホストから同じホストが 2 つに見える）。写すのは、data.db が無いときと --refresh のときだけ
 // （5301 で確かめのために触った物を消さない。画面 cookie の鍵は残るので、ブラウザは開き直さなくてよい）。

@@ -1,8 +1,8 @@
-// 重いテスト（全部の e2e・go test ./...）を、取り込みのキューのロック（merge-queue.lock）を取ってから流す。
-// キューが流れている間は終わるまで待ち、流している間はキューを待たせる（重なると、キューの e2e が遅れて揺れる）。
+// 重いテスト（全部の e2e・go test ./...）を、テスターのテストのロック（merge-queue.lock）を取ってから流す。
+// テスターが流している間は終わるまで待ち、流している間はテスターを待たせる（重なると、テスターの e2e が遅れて揺れる）。
 //   bun scripts/queue-lock.ts <コマンド>...
-// flock の無い所（macOS・Windows）と、キューの中（MERGE_QUEUE_LOCKED）では、ロックを取らずに流す。
-// キューの外では、キューの go と同じメモリの上限を付けて流す（scripts/mem-cap.ts）
+// flock の無い所（macOS・Windows）と、テスターの中（MERGE_QUEUE_LOCKED）では、ロックを取らずに流す。
+// テスターの外では、テスターの go と同じメモリの上限を付けて流す（scripts/mem-cap.ts）
 import { spawnSync } from "node:child_process"
 import { capped } from "./mem-cap"
 import { commonDir, GO_MEM_GB, queueLock } from "./merge-queue"
@@ -20,5 +20,5 @@ if (!hasFlock || process.env.MERGE_QUEUE_LOCKED === "1") process.exit(run(cmd))
 
 const lock = queueLock(commonDir(process.cwd()))
 if (spawnSync("flock", ["-n", lock, "true"]).status !== 0)
-  console.error("取り込みのキューが流れているので、終わるまで待ってから流す")
+  console.error("テスターがテストを流しているので、終わるまで待ってから流す")
 process.exit(run(["flock", lock, ...capped(cmd, GO_MEM_GB)]))
