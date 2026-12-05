@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useActions, useCoreCatalog, useMessages } from "../../../../plugin-api/ui"
 import { refusalMessage } from "../../../base"
-import { ColorPicker, NO_COLOR, Stand, type Swatch } from "../../../base/ui"
+import { ColorPicker, NO_COLOR, onPressAnywhere, Stand, type Swatch } from "../../../base/ui"
 import { kit } from "../kit"
 import styles from "./NodeColorStand.module.css"
 import { useNodeWrite } from "./useNodeWrite"
@@ -56,10 +56,10 @@ export function NodeColorStand({
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") setEditing("none")
     }
-    document.addEventListener("pointerdown", down, true)
+    const stopPress = onPressAnywhere(down)
     window.addEventListener("keydown", key)
     return () => {
-      document.removeEventListener("pointerdown", down, true)
+      stopPress()
       window.removeEventListener("keydown", key)
     }
   }, [])
