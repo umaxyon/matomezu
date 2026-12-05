@@ -296,6 +296,7 @@ test("matomezu が出す名前", () => {
     "pageContext",
     "pageFieldsWay",
     "pageItemsOf",
+    "pageShownToAi",
     "pageType",
     "pagesIn",
     "pagesOf",
