@@ -43,7 +43,8 @@ describe("認可ステップを直に問う", () => {
     ]),
   } as unknown as CoreCatalog
   const records = { w: { room: { ticket: "t1" } } } as unknown as Records
-  const input = { catalog, read: readerOf(catalog, sourceOf(records), WORKER_BOOK.readsSubjects?.(catalog) ?? []) }
+  const read = readerOf(catalog, sourceOf(records), WORKER_BOOK.readsSubjects?.(catalog) ?? [])
+  const input = { catalog, read, readAfter: read }
   const action = CORE_CATALOG.actions.get("@matomezu/base:page-add") as ActionDef
   const book = testBook("b1", "T1", [drawingPage("p1")])
   const entry = (subject: string, id: string, backyard: string = TICKETS_HISTORY.id): BackyardEntry => ({
@@ -168,7 +169,8 @@ describe("アノテーションは止めない", () => {
     const action = CORE_CATALOG.actions.get("@matomezu/base:note-read") as ActionDef
     const book = testBook("b1", "T1", [drawingPage("p1")])
     const other: Actor = { kind: "ai", workroom: { id: "other" } }
-    const input = { catalog: CORE_CATALOG, read: readerOf(CORE_CATALOG, sourceOf({} as Records), []) }
+    const read = readerOf(CORE_CATALOG, sourceOf({} as Records), [])
+    const input = { catalog: CORE_CATALOG, read, readAfter: read }
     const backyardEntry: BackyardEntry = { backyard: TICKETS_HISTORY.id, workKey: { subject: "t", id: "t1" } }
     expect(WORKER_BOOK.denies({ kind: "folder", action, folder: book, actor: other, backyardEntry }, input)).toBe(false)
     expect(
