@@ -105,7 +105,7 @@ func TestTrashLineupPlacesItsEntries(t *testing.T) {
 			{ID: storage.HomeID, Row: json.RawMessage(`{"folderRole":"home","id":"library-home","lineup":[` + home + `]}`)},
 			{ID: storage.TrashID, Row: json.RawMessage(`{"folderRole":"trash","id":"library-trash","lineup":[` + trash + `]}`)},
 		}}
-		plan, err := hub.planWrites(out, "ai", "a1", stamp())
+		plan, err := hub.planWrites(out, "ai", "a1", stamp(), "w")
 		if err != nil || plan == nil {
 			t.Fatalf("plan = %v, %v", plan, err)
 		}
