@@ -1,7 +1,8 @@
 // スクロールする所（scroll surface）: 紙を置かないプレゼンテーション（paper: false）のうち、定義に scrollSurface: true も書いた物は、
 // 紙の代わりにビューのスクロールする所で、ミニマップと拡大縮小を使う。そのビューは、スクロールする所と、倍率を当てる中身の要素を
 // useScrollSurface（surface.tsx）で知らせ、中身をステージの倍率で描く（ステージのずらす量は使わず、スクロールは自分で持つ）。
-// ビューは測った広さと並びをステージのプラグイン状態に置き、コマンドとミニマップはそれを読んで、見せる所をプラグイン状態でビューに頼む（states.ts）
+// ビューは測った広さと並びをステージのプラグイン状態に置き、コマンドとミニマップはそれを読んで、見せる所をプラグイン状態でビューに頼む（states.ts）。
+// ビューがスクロールする所を見せない間（ペインを切り替えて隠したときなど）は知らせず、その間はミニマップと拡大縮小が出ない
 
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { NO_STATE } from "../../../core/def/plugin-state"
@@ -19,9 +20,10 @@ declare module "../../../core/catalog" {
 
 export { SCROLL_SURFACE_STATES, SURFACE_ASK, SURFACE_SEEN } from "./states"
 
-// 開いている物 opened が、スクロールする所で描くページか（ページを開き、紙を置かず、そのプレゼンテーションに scrollSurface の印がある）
-export function scrollSurfaceOf(catalog: CoreCatalog, opened: Opened | typeof NOTHING_OPENED): boolean {
-  if (opened === NOTHING_OPENED) return false
+// 開いている物 opened を、スクロールする所で描いているか（ページを開き、紙を置かず、そのプレゼンテーションに scrollSurface の印があり、
+// ビューがスクロールする所を知らせている（told。ステージに SURFACE_SEEN が置いてある））
+export function scrollSurfaceOf(catalog: CoreCatalog, opened: Opened | typeof NOTHING_OPENED, told: boolean): boolean {
+  if (!told || opened === NOTHING_OPENED) return false
   const o = openedPage(opened)
   if (o === NO_PAGE || o.paper !== NO_PAPER) return false
   const presentation = catalog.presentations.get(catalog.pageTypes.get(o.type)?.presentation ?? "")

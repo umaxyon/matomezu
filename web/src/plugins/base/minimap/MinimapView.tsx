@@ -19,6 +19,7 @@ import { usePageThemeVars } from "../book-look/use-page-theme-vars"
 import { kit } from "../kit"
 import { seenOf } from "../scroll-surface/geometry"
 import { SURFACE_ASK, SURFACE_SEEN } from "../scroll-surface/states"
+import { useSurfaceTold } from "../scroll-surface/surface"
 import { TOOL_SET } from "../tool-picker"
 import { keepsPan, panningTool } from "../tool-switch/tools"
 import { useZoomWheel } from "../zoom/useZoomWheel"
@@ -36,7 +37,8 @@ interface MapProps {
 
 export function MinimapView(props: MapProps) {
   const catalog = useCatalog().core
-  const onSurface = useStageHere(st => st !== null && minimapOnSurface(catalog, st))
+  const told = useSurfaceTold()
+  const onSurface = useStageHere(st => st !== null && minimapOnSurface(catalog, st, told))
   return onSurface ? <SurfaceMinimap {...props} /> : <PaperMinimap {...props} />
 }
 
