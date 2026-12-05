@@ -244,7 +244,12 @@ test("キャンセルすると、問うたワークルームの今の名前へ�
   const cancelled = settle(id, "cancelled")
   expect(cancelled).toMatchObject({ ok: true, aiEditTickets: [{ key: id, outcome: "closed" }] })
   expect(cancelled.payloads).toEqual([
-    { plugin: "@matomezu/base", to: { workroom: "椿" }, text: expect.stringContaining(`cancelled answer sheet ${id}`) },
+    {
+      plugin: "@matomezu/base",
+      to: { workroom: "椿" },
+      text: expect.stringContaining(`cancelled answer sheet ${id}`),
+      noRecipient: "skip",
+    },
   ])
 })
 

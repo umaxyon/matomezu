@@ -234,8 +234,10 @@ export const ANSWER_SHEET_SETTLE = kit.defineAction({
         next: closed,
         result: {},
         aiEditTickets: [{ book: sheet.book, key: sheet.id, outcome: "closed" as const }],
-        // 問うたワークルームが消えていれば、送らずに閉じる
-        ...(name ? { payloads: [{ to: { workroom: name }, text: cancelledText(sheet) }] } : {}),
+        // 問うたワークルームが消えているか、AI が入っていなければ、送らずに閉じる（出直した AI は、参加の文の答え待ちにこのシートが無いことで分かる）
+        ...(name
+          ? { payloads: [{ to: { workroom: name }, text: cancelledText(sheet), noRecipient: "skip" as const }] }
+          : {}),
       }
     if (!name) return { declined: "the workroom that asked is gone: the sheet can only be cancelled" }
     const found = sheetPages(ctx, sheet, args.book)

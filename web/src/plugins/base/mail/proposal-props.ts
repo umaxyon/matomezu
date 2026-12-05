@@ -7,7 +7,7 @@ import type { Mail } from "./mail"
 export const PROPOSAL_KIND = "proposal"
 
 // 乗せた変更 1 つ: アクションと引数と、ページが対象のアクションなら宛先のページ（perform の on と同じ形。ブックが対象のアクションには書かない）
-export const ChangeSchema = z.strictObject({
+const ChangeSchema = z.strictObject({
   action: z.string().min(1),
   args: z.unknown(),
   on: z.strictObject({ page: z.string().min(1) }).optional(),
