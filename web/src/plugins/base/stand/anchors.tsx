@@ -65,7 +65,14 @@ import {
 // 字のアンカーを知らせた要素は、そのフィールドを属性に持つ（選んだ字から、字のアンカーを探すため）
 const TEXT_ANCHOR_ATTR = "data-anchor-text"
 
-// ステージのアンカーの表: id → 要素、フィールド → 字のアンカーの並びと、変わったときに知らせる先
+// スタンドと枠を立てる先: アンカーの物か、開いているページの紙 PAPER（行き先がページそのものの郵便の鳥と枠など）。
+// 紙はアンカーではない（押した物・四角で囲んだ物としては拾わず、アノテーションも付かない）
+export const PAPER = { paper: true } as const
+export type StandOn = Anchor | typeof PAPER
+const isPaper = (on: StandOn): on is typeof PAPER => on === PAPER
+const onKey = (on: StandOn): string => (isPaper(on) ? "paper" : anchorKey(on))
+
+// ステージのアンカーの表: id → 要素、フィールド → 字のアンカーの並び、紙の要素（PAPER）と、変わったときに知らせる先
 interface Anchors {
   addText(field: string, held: HeldText): () => void // 外す関数を返す
   texts(field: string): readonly HeldText[]
@@ -75,6 +82,8 @@ interface Anchors {
   record(id: string): AnnotatedRecord | undefined // id のアンカーを付けたときに名指したレコード（無ければ、ページの物）
   records(): readonly AnnotatedRecord[] // アンカーが名指しているレコード（同じ物は 1 つ）
   shape(id: string): Element | undefined
+  paperRef(el: Element | null): void // 紙の面の要素を付ける ref
+  paper(): Element | undefined
   subscribe(listener: () => void): () => void
   snapshot(): number // 変わるたびに増える数
 }
@@ -86,6 +95,7 @@ function newAnchors(): Anchors {
   const refs = new Map<string, (el: Element | null) => void>()
   const shapeRefs = new Map<string, (el: Element | null) => void>()
   const texts = new Map<string, readonly HeldText[]>()
+  let paper: Element | undefined
   const listeners = new Set<() => void>()
   let version = 0
   const changed = () => {
@@ -153,6 +163,11 @@ function newAnchors(): Anchors {
       return [...seen.values()]
     },
     shape: id => shapes.get(id),
+    paperRef: el => {
+      paper = el ?? undefined
+      changed()
+    },
+    paper: () => paper,
     subscribe: listener => {
       listeners.add(listener)
       return () => listeners.delete(listener)
@@ -225,8 +240,12 @@ interface Place {
   hover: boolean // 乗せている間だけ立てる字のアンカーの上か
 }
 
-// アンカーの表 anchors の、結び付く物 anchor を描いた所（描いていなければ undefined）
-function placeOf(anchors: Anchors, anchor: Anchor): Place | undefined {
+// アンカーの表 anchors の、立てる先 anchor（アンカーの物か紙）を描いた所（描いていなければ undefined）
+function placeOf(anchors: Anchors, anchor: StandOn): Place | undefined {
+  if (isPaper(anchor)) {
+    const el = anchors.paper()
+    return el && { el, boxes: [el], hover: false }
+  }
   if (isIdAnchor(anchor)) {
     const el = anchors.element(anchor)
     return el && { el, boxes: [el], hover: false }
@@ -338,6 +357,11 @@ export function useAnchorShapeRef(): (id: string) => (el: Element | null) => voi
   return useCallback((id: string) => (anchors ? anchors.shapeRef(id) : NO_REF), [anchors])
 }
 
+// 紙の面の要素を付ける ref（スタンドと枠を PAPER に立てる。アンカーの表の外では何もしない）
+export function usePaperRef(): (el: Element | null) => void {
+  return useDrawnAnchors()?.paperRef ?? NO_REF
+}
+
 // 描いているページのフィールド field の字を描くビューが、字のアンカー drawn を知らせる。返した ref を字を描く要素に付ける
 // （描いている間。drawn かページの字が替われば知らせ直し、スタンドは測り直す）
 export function useAnchorTextRef(field: string, drawn: AnchorText): (el: Element | null) => void {
@@ -377,8 +401,8 @@ export function StandLayer() {
   return <div ref={setLayer} className={styles.layer} data-stand-layer />
 }
 
-// アンカー anchor の物に重ねる枠（スタンドのレイヤーに描き、ポインタは通す）。物が動けば付いて動く。見た目は className が決める。アンカーが描かれていなければ出さない
-export function AnchorFrame({ anchor, className }: { anchor: Anchor; className: string | undefined }) {
+// 立てる先 anchor（アンカーの物か紙）に重ねる枠（スタンドのレイヤーに描き、ポインタは通す）。物が動けば付いて動く。見た目は className が決める。描かれていなければ出さない
+export function AnchorFrame({ anchor, className }: { anchor: StandOn; className: string | undefined }) {
   const ctx = useContext(Context)
   const anchors = useAnchorList(anchor)
   const measured = useAnchorRect(ctx, anchors, false)
@@ -447,7 +471,7 @@ export const Stand: (props: StandProps & { side?: StandSide; through?: boolean }
 )
 
 interface StandProps {
-  anchor: Anchor | readonly Anchor[]
+  anchor: StandOn | readonly StandOn[] // 立てる先（アンカーの物か紙）
   span?: boolean
   edgePinned?: boolean
   label?: string
@@ -547,7 +571,7 @@ export function StandAt({
 // 乗せている間だけ立てる字のアンカー（hover）にだけ描いた物のスタンドで、ポインタがその字の上にもスタンドの上にも無く、書く所もその字の中に無いか（ほかの物は、いつも false）
 function usePointerAway(
   ctx: StandContext | null,
-  anchors: readonly Anchor[],
+  anchors: readonly StandOn[],
   stand: RefObject<HTMLDivElement | null>,
 ): boolean {
   const version = useSyncExternalStore(ctx?.anchors.subscribe ?? noSubscribe, ctx?.anchors.snapshot ?? zero)
@@ -562,6 +586,7 @@ function usePointerAway(
       ctx !== null &&
       anchors.some(
         a =>
+          !isPaper(a) &&
           !isIdAnchor(a) &&
           ctx.anchors.texts(a.field).some(held => {
             if (held.stands !== "hover" || held.caret === NO_CARET) return false
@@ -595,36 +620,42 @@ function usePointerAway(
 const SPAN_HIGHLIGHT = "matomezu-span"
 
 // スタンドが指すスパンの字を、そのフィールドの字のアンカーの全部（立て方を問わない）で薄く塗る（スタンドを立てていない間も）
-function useSpanTint(ctx: StandContext | null, anchors: readonly Anchor[]): void {
+function useSpanTint(ctx: StandContext | null, anchors: readonly StandOn[]): void {
   const version = useSyncExternalStore(ctx?.anchors.subscribe ?? noSubscribe, ctx?.anchors.snapshot ?? zero)
   // biome-ignore lint/correctness/useExhaustiveDependencies: 字のアンカーが知らせ直すたび（version）に引き直す
   const ranges = useMemo(
     () =>
       ctx
-        ? anchors.flatMap(a => (isIdAnchor(a) ? [] : ctx.anchors.texts(a.field).flatMap(held => rangesIn(held, a))))
+        ? anchors.flatMap(a =>
+            isPaper(a) || isIdAnchor(a) ? [] : ctx.anchors.texts(a.field).flatMap(held => rangesIn(held, a)),
+          )
         : [],
     [ctx, anchors, version],
   )
   useHighlightRanges(SPAN_HIGHLIGHT, ranges)
 }
 
-// 結び付く物 anchor（いくつも）の並び（同じ物を指す間は同じ並び）
-function useAnchorList(anchor: Anchor | readonly Anchor[]): readonly Anchor[] {
-  const list = Array.isArray(anchor) ? (anchor as readonly Anchor[]) : [anchor as Anchor]
-  const key = list.map(anchorKey).join(" ")
+// 立てる先 anchor（いくつも）の並び（同じ物を指す間は同じ並び）
+function useAnchorList(anchor: StandOn | readonly StandOn[]): readonly StandOn[] {
+  const list = Array.isArray(anchor) ? (anchor as readonly StandOn[]) : [anchor as StandOn]
+  const key = list.map(onKey).join(" ")
   // biome-ignore lint/correctness/useExhaustiveDependencies: 指す物は key で比べる
   return useMemo(() => list, [key])
 }
 
-// ステージのアンカーの表 ctx で、アンカー ids の物を見せる: 物を囲む Revealable に頼んでから、紙をなめらかにずらして物を表示領域の真ん中へ動かす
+// ステージのアンカーの表 ctx で、立てる先 ids（アンカーの物か紙）を見せる: 物を囲む Revealable に頼んでから、紙をなめらかにずらして物を表示領域の真ん中へ動かす
 // （倍率は変えない。紙の端で、ずらせる所まで）。どれも描かれていなければ何もせず false
-function showAnchors(ctx: StandContext, ids: readonly Anchor[], panStageBy: (dx: number, dy: number) => void): boolean {
+function showAnchors(
+  ctx: StandContext,
+  ids: readonly StandOn[],
+  panStageBy: (dx: number, dy: number) => void,
+): boolean {
   const layer = ctx.layer
   const view = viewOf(ctx)
   if (!layer || !view) return false
   const found = ids.flatMap(anchor => {
     const place = placeOf(ctx.anchors, anchor)
-    return place ? [{ place, id: anchorKey(anchor) }] : []
+    return place ? [{ place, id: onKey(anchor) }] : []
   })
   const now = revealedRect(layer, view, found)
   if (!now) return false
@@ -657,9 +688,9 @@ function revealedRect(base: Element, view: Element, found: readonly { place: Pla
   )
 }
 
-// アンカーの要素の四角と、clipped なら囲む Revealable の見える所（どちらもスタンドのレイヤーの左上から）と、レイヤー（置ける範囲）の大きさ。
+// 立てる先（アンカーの物か紙）の要素の四角と、clipped なら囲む Revealable の見える所（どちらもスタンドのレイヤーの左上から）と、レイヤー（置ける範囲）の大きさ。
 // パン・倍率・大きさ・スクロールと、レイヤーの大きさ（ステージの幅が動くなど）が変われば測り直す
-function useAnchorRect(ctx: StandContext | null, ids: readonly Anchor[], clipped: boolean): Measured | null {
+function useAnchorRect(ctx: StandContext | null, ids: readonly StandOn[], clipped: boolean): Measured | null {
   const stage = useStage()
   const zoom = stage === NO_STAGE ? undefined : stage.zoom
   const pan = useStagePan()
@@ -671,7 +702,7 @@ function useAnchorRect(ctx: StandContext | null, ids: readonly Anchor[], clipped
       ctx.layer,
       ids.map(id => placeOf(ctx.anchors, id)),
       clipped ? (viewOf(ctx) ?? undefined) : undefined,
-      ids.length === 1 && isIdAnchor(ids[0] as Anchor) ? ctx.anchors.shape(ids[0] as string) : undefined,
+      ids.length === 1 && typeof ids[0] === "string" ? ctx.anchors.shape(ids[0]) : undefined,
     )
   }, [ctx, ids, clipped])
   const [measured, setMeasured] = useState<Measured | null>(null)
