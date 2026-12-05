@@ -25,6 +25,7 @@
 // HISTORY には、red（赤くなった）・green（戻った）・main（main を進めた）・reverted・stuck・undecided・flaky を足す（赤い時間を測るため）
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
+import { commonDir, fastForward, git, type Pushed, pushMain, short, withLock, withMainLock } from "./git-main"
 import {
   type Addressee,
   advance,
@@ -42,17 +43,11 @@ import {
 import { capped, capResult } from "./mem-cap"
 import {
   appendHistory,
-  commonDir,
   describe,
   devPort,
   ensureQueue,
   type Failure,
-  fastForward,
-  git,
   type Options,
-  type Plan,
-  type Pushed,
-  pushMain,
   queueDir,
   queueLock,
   rebuild,
@@ -60,10 +55,7 @@ import {
   STEPS,
   type Step,
   type StepResult,
-  short,
   testAll,
-  withLock,
-  withMainLock,
 } from "./merge-queue"
 
 // 落としたと決めてから、直しが入らずに revert するまでの時間と、上に積まれる件数
@@ -73,8 +65,6 @@ export const DEADLINE_STACK = 6
 export const FLAKY_AGAIN = 2
 // 宛先の無い落ち（チケットの無い頼み・頼みでないコミット）を送る先
 export const MANAGER = "main_manager"
-// テスターはいつも全部を流す
-export const FULL: Plan = { e2e: true, net: true, full: true }
 
 // 落としたと決めたマージ。keys は落ちたテスト（keyOf）
 // stuck は期限を過ぎたが戻せなかった物（main_manager の手当てを待ち、戻し直さない）
@@ -257,7 +247,7 @@ type StepOf = { step: Step; rerunnable: boolean }
 // 段の名前から、流す段
 function stepOf(name: string): StepOf | undefined {
   const light = STEPS.light.find(s => s.step === name)
-  const step = light ?? (name === "go" ? STEPS.go(FULL) : name === "e2e" ? STEPS.e2e(FULL) : undefined)
+  const step = light ?? (name === "go" ? STEPS.go : name === "e2e" ? STEPS.e2e : undefined)
   return step ? { step, rerunnable: step.rerun !== undefined } : undefined
 }
 
@@ -339,7 +329,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 export type TesterDeps = {
   now: () => Date
   sleep: (ms: number) => Promise<void>
-  test: (queue: string, logs: string, plan: Plan) => Promise<StepResult[]>
+  test: (queue: string, logs: string) => Promise<StepResult[]>
   probeOf: (queue: string, logs: string, failures: Map<string, Failure>) => Probe
 }
 const DEPS: TesterDeps = {
@@ -426,7 +416,7 @@ async function decide(o: TesterOptions, d: TesterDeps, state: TesterState, w: Wa
   ensureQueue(o.main, o.queue)
   const tested = await withLock(queueLock(common), async () => {
     git(o.queue, "checkout", "-q", "-f", "--detach", tip)
-    const results = await d.test(o.queue, logs, FULL)
+    const results = await d.test(o.queue, logs)
     const { real, flaky } = sortFailures(results)
     const known = new Set([...state.red.flatMap(r => r.failures), ...state.mainSide].map(knownKey))
     const fresh = new Map([...real].filter(([k]) => !known.has(k)))

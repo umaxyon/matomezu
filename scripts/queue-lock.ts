@@ -4,8 +4,9 @@
 // flock の無い所（macOS・Windows）と、テスターの中（MERGE_QUEUE_LOCKED）では、ロックを取らずに流す。
 // テスターの外では、テスターの go と同じメモリの上限を付けて流す（scripts/mem-cap.ts）
 import { spawnSync } from "node:child_process"
+import { commonDir } from "./git-main"
 import { capped } from "./mem-cap"
-import { commonDir, GO_MEM_GB, queueLock } from "./merge-queue"
+import { GO_MEM_GB, queueLock } from "./merge-queue"
 
 const cmd = process.argv.slice(2)
 if (cmd.length === 0) {

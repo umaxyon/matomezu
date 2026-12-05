@@ -22,11 +22,10 @@ import {
   renameSync,
   rmSync,
   statSync,
-  writeFileSync,
 } from "node:fs"
 import { homedir, tmpdir } from "node:os"
-import { dirname, join, posix, relative, resolve, sep } from "node:path"
-import { e2eReads } from "./e2e-reads"
+import { dirname, join, relative, resolve, sep } from "node:path"
+import { git, short } from "./git-main"
 import { goBuild } from "./go-build"
 import { capped, capResult } from "./mem-cap"
 import { stampPlugin } from "./plugin-stamp"
@@ -40,12 +39,6 @@ export type Regenerate = (queue: string) => { ok: boolean; log: string }
 
 const MAX_STARTS = 3
 
-export function git(dir: string, ...args: string[]): string {
-  return execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim()
-}
-
-// リポジトリの共通の git の置き場（どの worktree から見ても同じ）
-export const commonDir = (dir: string) => resolve(dir, git(dir, "rev-parse", "--git-common-dir"))
 // テストのログ・HISTORY・テスターの状態・merge-request.ts の印の置き場
 export const queueDir = (common: string) => join(common, "merge-queue")
 // merge-request.ts が確かめている印（requestsDir の下の <pid>.json）。pid は merge-request.ts のプロセス
@@ -92,12 +85,6 @@ export function queuedRequests(common: string, isAlive = requesting): Request[] 
 // 全部のテストを 1 本ずつにするロック。テスターがテストを流す間と、queue-lock.ts が手で流す重いテストが取る
 export const queueLock = (common: string) => join(common, "merge-queue.lock")
 
-function gitOk(dir: string, ...args: string[]): boolean {
-  return spawnSync("git", args, { cwd: dir, stdio: "ignore" }).status === 0
-}
-
-export const short = (sha: string) => sha.slice(0, 8)
-
 // GENERATED を package.json のスクリプトで作り直す。NODE_ENV は test/rules/workflow.test.ts の engine.js の見張りと同じ production で組む
 export function regenerateWith(logs: string): Regenerate {
   return queue => {
@@ -134,150 +121,6 @@ export function unreadByTests(nameStatus: string): boolean {
       const [status, path, ...rest] = row.split("\t")
       return status === "M" && rest.length === 0 && UNREAD_BY_TESTS.some(p => p.test(path ?? ""))
     })
-}
-
-// from から to への差分が、テストの結果を変えない物だけか
-
-// ---- 流す物を選ぶ ----
-
-// 前に全部を流して通ってから、この時間がたったあとの回は、全部を流す
-export const FULL_RUN_EVERY_MS = 5 * 60 * 60 * 1000
-// 全部を流して通った回の始まりの時刻（ISO）を書くファイル（キューのログの置き場の中）
-export const FULL_RUN = "full-run"
-
-// 流す物。lint・typecheck・unit・go はいつも流す（go の中は Go のテストのキャッシュが選ぶ）。
-// e2e: e2e を流すか。net: ホストをまたぐテスト（Go の crossesHosts(t) と e2e の @net）を流すか。full: 全部を流す回か。
-// normal: 全部を流す回で、ふだんの回なら流した物（ふだんは外すテストだけが落ちたかを見分ける）
-export type Plan = { e2e: boolean; net: boolean; full: boolean; normal?: Selected }
-export type Selected = { e2e: boolean; net: boolean }
-
-// ホストをまたぐテストに関わるファイルか（リポジトリからの相対）
-export type NetTouch = (path: string) => boolean
-
-// 差分（git diff --name-status）から、流す物を決める。
-// e2e は、どの行も中身の直し（M）で、テストの読まない md か e2e の読まない scripts/・test/ の物なら流さない（足す・消す・名前を変えるのは流す）。
-// net は、ホストをまたぐテストに関わるファイルが変わったら（足す・消す・名前を変えるも）流す
-export function stepsFor(nameStatus: string, readByE2e: ReadonlySet<string>, netTouch: NetTouch): Selected {
-  const rows = nameStatus
-    .split("\n")
-    .filter(Boolean)
-    .map(r => r.split("\t"))
-  const unreadByE2e = (p: string) =>
-    UNREAD_BY_TESTS.some(r => r.test(p)) || (/^(scripts|test)\//.test(p) && !readByE2e.has(p))
-  return {
-    e2e: !rows.every(([status, path, ...rest]) => status === "M" && rest.length === 0 && unreadByE2e(path ?? "")),
-    net: rows.some(([, ...paths]) => paths.some(netTouch)),
-  }
-}
-
-// dir（リポジトリからの相対）の下で、名前が name に合い中身が mark に合うファイル
-function marked(root: string, dir: string, name: RegExp, mark: RegExp): string[] {
-  if (!existsSync(join(root, dir))) return []
-  return (readdirSync(join(root, dir), { recursive: true }) as string[])
-    .map(n => `${dir}/${n.split(sep).join("/")}`)
-    .filter(rel => name.test(rel) && mark.test(readFileSync(join(root, rel), "utf8")))
-}
-
-// e2e の @net のテストが確かめる画面
-export const NET_SCREEN = "web/src/plugins/network/"
-
-// ホストをまたぐテストに関わるファイル: 印の付いたテストのファイル（Go の crossesHosts(t) と e2e の @net）と、
-// 印の付いた Go のテストのあるパッケージと、それが import するモジュールの中のパッケージの Go のソース（テストでない物）と、NET_SCREEN の下
-export function netTouchOf(root: string): NetTouch {
-  const goTests = marked(root, "internal", /_test\.go$/, /^\s*crossesHosts\(t\)$/m)
-  const tests = new Set([...goTests, ...marked(root, "e2e", /\.spec\.ts$/, /tag: "@net"/)])
-  const goMod = join(root, "go.mod")
-  const module = existsSync(goMod) ? /^module (\S+)$/m.exec(readFileSync(goMod, "utf8"))?.[1] : undefined
-  const packages = new Set(goTests.map(p => posix.dirname(p)))
-  if (module)
-    for (const p of goTests)
-      for (const m of readFileSync(join(root, p), "utf8").matchAll(/"([^"\s]+)"/g)) {
-        const path = m[1] ?? ""
-        if (path.startsWith(`${module}/`)) packages.add(path.slice(module.length + 1))
-      }
-  const source = (p: string) => p.endsWith(".go") && !p.endsWith("_test.go") && packages.has(posix.dirname(p))
-  return p => tests.has(p) || source(p) || p.startsWith(NET_SCREEN)
-}
-
-// 前に全部を流して通った回（logs の FULL_RUN）から FULL_RUN_EVERY_MS がたったか（一度も無ければ、たったとする）
-export function fullRunDue(logs: string, now: Date): boolean {
-  const file = join(logs, FULL_RUN)
-  if (!existsSync(file)) return true
-  const at = Date.parse(readFileSync(file, "utf8").trim())
-  return !(now.getTime() - at < FULL_RUN_EVERY_MS)
-}
-
-// base に tip を重ねた回に流す物
-export function planFor(queue: string, logs: string, base: string, tip: string, now: Date): Plan {
-  const normal = stepsFor(git(queue, "diff", "--name-status", base, tip), e2eReads(queue), netTouchOf(queue))
-  return fullRunDue(logs, now) ? { e2e: true, net: true, full: true, normal } : { ...normal, full: false }
-}
-
-// 印の付いたテスト: Go は crossesHosts(t) のある Test 関数の名前、e2e は @net のある spec（e2e/ からの相対）
-export type NetTests = { go: ReadonlySet<string>; e2e: ReadonlySet<string> }
-
-export function netTestsOf(root: string): NetTests {
-  const go = marked(root, "internal", /_test\.go$/, /^\s*crossesHosts\(t\)$/m).flatMap(p =>
-    [...readFileSync(join(root, p), "utf8").matchAll(/^func (Test\w+)\(t \*testing\.T\) \{\n[\s\S]*?^\}$/gm)]
-      .filter(m => /^\s*crossesHosts\(t\)$/m.test(m[0]))
-      .map(m => m[1] ?? ""),
-  )
-  const e2e = marked(root, "e2e", /\.spec\.ts$/, /tag: "@net"/).map(p => p.slice("e2e/".length))
-  return { go: new Set(go), e2e: new Set(e2e) }
-}
-
-// 落ちたテストが、どれもふだんの回なら流さなかった物なら、その落ちを返す（ほかの落ちや、読み取れない落ちがあれば undefined）
-export function beyondNormal(results: StepResult[], normal: Selected, net: NetTests): Failure[] | undefined {
-  const beyond = (f: Failure) => {
-    if (f.step === "e2e")
-      return !normal.e2e || (!normal.net && f.where !== "" && net.e2e.has(f.where.replace(/:\d+$/, "")))
-    if (f.step === "go") return !normal.net && f.title !== "" && net.go.has(f.title)
-    return false
-  }
-  const failed = results.filter(r => !r.ok)
-  if (failed.length === 0 || failed.some(r => r.failures.length === 0)) return undefined
-  const failures = failed.flatMap(r => r.failures)
-  return failures.every(beyond) ? failures : undefined
-}
-
-// main を進める所（ff・push・作り直し）を 1 本ずつにするロック。テストのロック（queueLock）とは別。
-// restart-subs.ts も取り、作り直しの間にサブを出直させない
-export const mainLock = (common: string) => join(common, "merge-queue-main.lock")
-
-// mainLock を持って fn を流す
-export const withMainLock = <T>(common: string, fn: () => T | Promise<T>): Promise<T> => withLock(mainLock(common), fn)
-
-// ロックのファイル lock を持って fn を流す。flock の子がこちらの標準入力が閉じるまで持つので、このプロセスが落ちてもロックは外れる
-export async function withLock<T>(lock: string, fn: () => T | Promise<T>): Promise<T> {
-  const holder = spawn("flock", [lock, "-c", "echo; cat"], { stdio: ["pipe", "pipe", "ignore"] })
-  const exited = new Promise<void>(res => holder.once("close", () => res()))
-  await new Promise<void>((res, rej) => {
-    holder.stdout.once("data", () => res())
-    holder.once("error", rej)
-    holder.once("close", code => rej(new Error(`flock がロックを取れなかった（終了コード ${code}）`)))
-  })
-  try {
-    return await fn()
-  } finally {
-    holder.stdin.end()
-    await exited
-  }
-}
-
-// main を checkout している worktree で main を tip まで進める。main が base から動いていれば moved、
-// 追跡するファイルに未コミットがあれば dirty、ほかの理由で進められなければ failed
-export function fastForward(main: string, base: string, tip: string): "done" | "moved" | "dirty" | "failed" {
-  if (git(main, "rev-parse", "refs/heads/main") !== base) return "moved"
-  if (git(main, "status", "--porcelain", "--untracked-files=no") !== "") return "dirty"
-  if (gitOk(main, "merge", "-q", "--ff-only", tip)) return "done"
-  return git(main, "rev-parse", "refs/heads/main") === base ? "failed" : "moved"
-}
-
-// main を origin へ push する。失敗したら理由の 1 行
-export function pushMain(main: string): { ok: true } | { ok: false; why: string } {
-  const r = spawnSync("git", ["push", "-q", "origin", "main"], { cwd: main, encoding: "utf8" })
-  if (r.status === 0) return { ok: true }
-  return { ok: false, why: (r.stderr || r.stdout || `終了コード ${r.status}`).trim().split("\n")[0] ?? "" }
 }
 
 // ---- テストの結果を読む ----
@@ -522,17 +365,11 @@ const LIGHT_STEPS: Step[] = [
   },
 ]
 
-// ホストをまたぐテストを外す回に、Go のテストへ渡す環境変数（internal/server の crossesHosts(t) が読む）
-export const SKIP_NET_ENV = "MATOMEZU_TEST_SKIP_NET"
-// e2e の、ホストをまたぐテストの印（test の tag）
-export const NET_TAG = "@net"
-
-const goStep = (plan: Pick<Plan, "net">): Step => ({
+const goStep: Step = {
   step: "go",
   cmd: ["go", "test", "-json", "./..."],
   memGB: GO_MEM_GB,
   failures: goFailures,
-  env: (): Record<string, string> => (plan.net ? {} : { [SKIP_NET_ENV]: "1" }),
   rerun: fs => {
     if (fs.some(f => f.title === "")) return undefined
     const byPkg = new Map<string, Failure[]>()
@@ -546,30 +383,29 @@ const goStep = (plan: Pick<Plan, "net">): Step => ({
       `^(${list.map(f => f.title).join("|")})$`,
     ])
   },
-})
+}
 
-export const e2eStep = (plan: Pick<Plan, "net">): Step => {
-  // レポーター（list・止まった所・json）は playwright.config.ts が決める。json は PLAYWRIGHT_JSON_OUTPUT_FILE を置いたときに足す
-  const cmd = ["bunx", "playwright", "test", ...(plan.net ? [] : ["--grep-invert", NET_TAG])]
-  return {
-    step: "e2e",
-    cmd,
-    memGB: E2E_MEM_GB,
-    failures: (_out, logs) => playwrightFailures(readPwJson(logs)),
-    complete: (_out, logs, failures) => playwrightComplete(readPwJson(logs), failures),
-    rerun: fs => (fs.every(f => f.where !== "") ? [[...cmd, ...fs.map(f => f.where)]] : undefined),
-    keep: (queue, logs) => {
-      const results = join(queue, "e2e", ".results")
-      if (existsSync(results)) cpSync(results, join(logs, "e2e.results"), { recursive: true })
-      if (existsSync(pwJson(logs, "e2e"))) copyFileSync(pwJson(logs, "e2e"), pwJson(logs, "e2e.first"))
-      if (existsSync(stoppedJson(logs, "e2e"))) copyFileSync(stoppedJson(logs, "e2e"), stoppedJson(logs, "e2e.first"))
-    },
-    env: logs => ({
-      PLAYWRIGHT_JSON_OUTPUT_FILE: pwJson(logs, "e2e"),
-      PLAYWRIGHT_JSON_OUTPUT_NAME: pwJson(logs, "e2e"),
-      MATOMEZU_E2E_STOPPED_AT: stoppedJson(logs, "e2e"),
-    }),
-  }
+// レポーター（list・止まった所・json）は playwright.config.ts が決める。json は PLAYWRIGHT_JSON_OUTPUT_FILE を置いたときに足す
+const E2E = ["bunx", "playwright", "test"]
+
+export const e2eStep: Step = {
+  step: "e2e",
+  cmd: E2E,
+  memGB: E2E_MEM_GB,
+  failures: (_out, logs) => playwrightFailures(readPwJson(logs)),
+  complete: (_out, logs, failures) => playwrightComplete(readPwJson(logs), failures),
+  rerun: fs => (fs.every(f => f.where !== "") ? [[...E2E, ...fs.map(f => f.where)]] : undefined),
+  keep: (queue, logs) => {
+    const results = join(queue, "e2e", ".results")
+    if (existsSync(results)) cpSync(results, join(logs, "e2e.results"), { recursive: true })
+    if (existsSync(pwJson(logs, "e2e"))) copyFileSync(pwJson(logs, "e2e"), pwJson(logs, "e2e.first"))
+    if (existsSync(stoppedJson(logs, "e2e"))) copyFileSync(stoppedJson(logs, "e2e"), stoppedJson(logs, "e2e.first"))
+  },
+  env: logs => ({
+    PLAYWRIGHT_JSON_OUTPUT_FILE: pwJson(logs, "e2e"),
+    PLAYWRIGHT_JSON_OUTPUT_NAME: pwJson(logs, "e2e"),
+    MATOMEZU_E2E_STOPPED_AT: stoppedJson(logs, "e2e"),
+  }),
 }
 
 // 落ちたテストは 1 回だけ流し直す。流し直して通っても落ちとし、rerun に流し直した結果を返す。
@@ -606,14 +442,14 @@ export async function runStep(s: Step, queue: string, logs: string, stop?: Abort
   return result({ ok: false, failures, log, rerun: "passed" })
 }
 
-// 軽い物は全部流して落ちた所をまとめて返す。go はいつも流し、軽い物がどれも通って plan が e2e を流すときは、go と同時に e2e を流す。
+// 軽い物は全部流して落ちた所をまとめて返す。go はいつも流し、軽い物がどれも通れば、go と同時に e2e を流す。
 // go が落ちたら e2e を止めて、e2e の結果は返さない
 // testAll が流す段（テストが作り物を渡す）
 export type Steps = {
   install: string[]
   light: Step[]
-  go: (plan: Plan) => Step
-  e2e: (plan: Plan) => Step
+  go: Step
+  e2e: Step
 }
 
 export const STEPS: Steps = {
@@ -623,10 +459,9 @@ export const STEPS: Steps = {
   e2e: e2eStep,
 }
 
-export async function testAll(queue: string, logs: string, plan: Plan, steps: Steps = STEPS): Promise<StepResult[]> {
+export async function testAll(queue: string, logs: string, steps: Steps = STEPS): Promise<StepResult[]> {
   keepEarlier(logs)
   mkdirSync(logs, { recursive: true })
-  writeFileSync(join(logs, "plan.json"), JSON.stringify(plan))
   if ((await run(steps.install, queue, join(logs, "install.log"))) !== 0)
     return [
       {
@@ -641,10 +476,10 @@ export async function testAll(queue: string, logs: string, plan: Plan, steps: St
   for (const s of steps.light) results.push(await runStep(s, queue, logs))
   const stopRecord = startLoadRecord(join(logs, LOAD_LOG), worktreesOf(queue))
   try {
-    if (!(plan.e2e && results.every(r => r.ok))) return [...results, await runStep(steps.go(plan), queue, logs)]
+    if (!results.every(r => r.ok)) return [...results, await runStep(steps.go, queue, logs)]
     const stop = new AbortController()
-    const e2e = runStep(steps.e2e(plan), queue, logs, stop.signal)
-    const go = await runStep(steps.go(plan), queue, logs)
+    const e2e = runStep(steps.e2e, queue, logs, stop.signal)
+    const go = await runStep(steps.go, queue, logs)
     if (!go.ok) {
       stop.abort()
       await e2e
@@ -903,8 +738,6 @@ export function ensureQueue(main: string, queue: string): void {
 }
 
 export const describe = (f: Failure) => `${f.step}: ${[f.where, f.title].filter(Boolean).join(" ")}`
-
-export type Pushed = { ok: true } | { ok: false; why: string }
 
 // 頼み・main を進めた事・赤くなった事などの履歴（queueDir の中。1 行はタブで区切った 時刻・ブランチ・sha・行き先・理由）
 export const HISTORY = "history.tsv"

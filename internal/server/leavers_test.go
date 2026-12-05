@@ -97,7 +97,6 @@ func TestDroppingAWaitingMessageTellsItsSender(t *testing.T) {
 // ほかのホストの AI が送った 1 通を捨てたら、送り手のホストへ運び、そのホストが送り手のワークルームの AI に、こちらのホストエイリアスつきで知らせる
 func TestDroppingAMessageFromAnotherHostTellsThatHost(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	as, bs, a, b := pairedWorlds(t)
 	lb := aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")

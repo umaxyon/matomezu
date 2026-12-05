@@ -72,7 +72,6 @@ type letterSeen struct {
 
 func TestALetterArrivesWithoutAWindowAndWithoutAcceptingPayloads(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	_, _, a, b := pairedWorlds(t)
 	b.mu.Lock()
 	b.windowsGoneAt = time.Now().Add(-2 * windowGrace)
@@ -110,7 +109,6 @@ func TestALetterArrivesWithoutAWindowAndWithoutAcceptingPayloads(t *testing.T) {
 // 運ぶ側が答えを待ちきれずに同じ封筒を送り直しても（行っている最中でも、受けたあとでも）、郵便は 1 通だけ出来て、どちらにも受けたと答える
 func TestTheSameLetterEnvelopeIsReceivedOnce(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	_, _, a, b := pairedWorlds(t)
 	env := Envelope{
 		ID: "e1", From: WorkroomAddress{Host: a.selfHostID()}, To: WorkroomAddress{Host: b.selfHostID()}, Sender: "user", Plugin: "@matomezu/base",
@@ -136,7 +134,6 @@ func TestTheSameLetterEnvelopeIsReceivedOnce(t *testing.T) {
 // 留守受けレシーバーでなければ、窓が無い間は no-window で断る。印のレシーバーが返事の封筒を受けることも無い
 func TestOnlyUnattendedReceiversSkipTheWindowCheck(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	_, _, a, b := pairedWorlds(t)
 	b.mu.Lock()
 	b.windowsGoneAt = time.Now().Add(-2 * windowGrace)
@@ -159,7 +156,6 @@ func TestOnlyUnattendedReceiversSkipTheWindowCheck(t *testing.T) {
 // 送ったホストは、運んで答えを待つ封筒が名乗った画像だけを、その封筒を受けるホストに配る
 func TestPeerAssetsAreLentOnlyForTheEnvelope(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	as, _, a, b := pairedWorlds(t)
 	info, err := a.ImportAsset(rasterBytes(t, "png", 3, 3))
 	if err != nil {

@@ -30,7 +30,8 @@ import { existsSync, readdirSync, readFileSync, readlinkSync, statSync } from "n
 import { homedir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { promisify } from "node:util"
-import { commonDir, mainLock, queuedRequests } from "./merge-queue"
+import { commonDir, mainLock } from "./git-main"
+import { queuedRequests } from "./merge-queue"
 
 export const READY_MARK = "再起動の準備OK"
 export const NG_MARK = "再起動の準備NG"

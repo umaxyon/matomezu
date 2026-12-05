@@ -338,7 +338,6 @@ func forwardAs(t *testing.T, l proxyListen, from string) string {
 // 許可すると、WSL の入口と同じポートで WSL のホストの中身を名乗って待つよう頼む。取り消すとやめるよう頼み、つなぐを切ると WSLプロキシも終わる
 func TestTheWSLProxyListensOnlyWhileAllowed(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	f := newFakeWSLProxy()
 	h := connectWSLHost(t, f)
 	if start := f.started(t); start.V != peer.WSLProxyVersion || !start.Loopback {
@@ -388,7 +387,6 @@ func TestTheWSLProxyListensOnlyWhileAllowed(t *testing.T) {
 // ［立て直す］で立て直す間も、入口は開いたまま
 func TestTheWSLProxyTellsWhenItCannotStart(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	f := newFakeWSLProxy()
 	f.first = func(int) (string, bool) {
 		return `'matomezu' is not recognized as an internal or external command`, true
@@ -413,7 +411,6 @@ func TestTheWSLProxyTellsWhenItCannotStart(t *testing.T) {
 // 許可していない間に WSLプロキシが止まって立て直しを使い切っても、入口は開かず、ほかのホストへも頼みに行かない
 func TestAStoppedWSLProxyKeepsTheEntranceClosedUntilAllowed(t *testing.T) {
 	serial(t, "WSLプロキシの立て直しの間（パッケージの変数）を替える")
-	crossesHosts(t)
 	quickRestarts(t)
 	f := newFakeWSLProxy()
 	h := connectWSLHost(t, f)
@@ -431,7 +428,6 @@ func TestAStoppedWSLProxyKeepsTheEntranceClosedUntilAllowed(t *testing.T) {
 // 許可を頼んだ UAC の途中で WSLプロキシが終わっても、許可が効かない様子にしない。立て直したら読み直し、規則ができていれば開く
 func TestTheWSLProxyEndingWhileAllowingDoesNotFail(t *testing.T) {
 	serial(t, "WSLプロキシの立て直しの間（パッケージの変数）を替える")
-	crossesHosts(t)
 	quickRestarts(t, 20*time.Millisecond)
 	f := newFakeWSLProxy()
 	f.dropAllow.Store(true)
@@ -452,7 +448,6 @@ func TestTheWSLProxyEndingWhileAllowingDoesNotFail(t *testing.T) {
 // ほかのホストが WSLプロキシごしに頼むと、WSL は頭の行の番地を頼みの来た番地にする（ペアリングの頼みに載る番地）。ペアリングしたあとの hello もそのまま通る
 func TestARequestThroughTheWSLProxyComesFromTheHeaderAddress(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	f := newFakeWSLProxy()
 	w, ws, listen := openWSLHost(t, f)
 	m, ms := openHost(t, "mac")
@@ -477,7 +472,6 @@ func TestARequestThroughTheWSLProxyComesFromTheHeaderAddress(t *testing.T) {
 // running のあとで WSLプロキシが終わると、WSLプロキシの見つけたホストは消えて窓に知らせる
 func TestTheWSLProxyEndingDropsItsSightings(t *testing.T) {
 	serial(t, "WSLプロキシの立て直しの間（パッケージの変数）を替える")
-	crossesHosts(t)
 	seen, _ := json.Marshal(map[string]any{"sighting": map[string]any{"HostID": "mac", "Protocol": peer.Protocol, "Name": "mac", "Addr": "192.0.2.9", "Port": 7300, "life": 120}})
 	quickRestarts(t)
 	f := newFakeWSLProxy()
@@ -506,7 +500,6 @@ func TestTheWSLProxyEndingDropsItsSightings(t *testing.T) {
 // 止まる前に頼んだ開け閉めは止まったあとで開き直すので、窓に知らせた止まった様子を見る
 func TestTheWSLProxyStopsListeningWhenTheEntranceStops(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	f := newFakeWSLProxy()
 	h, _, _ := openWSLHost(t, f)
 	waitHost(t, h, func(s HostStatus) bool { return s.WSLProxy == peer.WSLProxyRunning })
@@ -540,7 +533,6 @@ func TestTheWSLProxyStopsListeningWhenTheEntranceStops(t *testing.T) {
 // 使い切ったら stopped で止まり、［立て直す］でまた立つ。［立て直す］のあとと、つなぐを入れ直したあとは、立て直しの数を数え直す
 func TestTheWSLProxyIsStartedAgainAfterItEnds(t *testing.T) {
 	serial(t, "WSLプロキシの立て直しの間（パッケージの変数）を替える")
-	crossesHosts(t)
 	quickRestarts(t, 20*time.Millisecond, 20*time.Millisecond)
 	f := newFakeWSLProxy()
 	f.first = func(n int) (string, bool) { return `{"v":5}`, n != 1 && n != 8 }
@@ -577,7 +569,6 @@ func TestTheWSLProxyIsStartedAgainAfterItEnds(t *testing.T) {
 // 版を確かめ合ったあとで WSLプロキシが答えなくなり、終わりも来なければ、規則を読む頼みの時限で終わらせて立て直し、入口を開く
 func TestAWSLProxyThatDoesNotAnswerIsStartedAgain(t *testing.T) {
 	serial(t, "WSLプロキシの立て直しの間と答えの時限（パッケージの変数）を替える")
-	crossesHosts(t)
 	quickRestarts(t, 20*time.Millisecond)
 	was := peer.WSLProxyAnswerWait
 	peer.WSLProxyAnswerWait = 200 * time.Millisecond
@@ -612,7 +603,6 @@ func TestARefusalWhileTheEntranceIsNotOpenSaysTheSettingIsOn(t *testing.T) {
 // WSLプロキシにもその番号で待ち直すよう頼む。WSL では空いていても Windows で使われている番号は選ばない
 func TestRepickingThePortForTheWSLProxy(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	f := newFakeWSLProxy()
 	f.listened = func(k int) string {
 		if k == 1 {
@@ -646,7 +636,6 @@ func TestRepickingThePortForTheWSLProxy(t *testing.T) {
 // しばらく動いてから終わった WSLプロキシは、立て直しの数を数え直す（まれに終わる物は、いつまでも立て直す）
 func TestASteadyWSLProxyIsAlwaysStartedAgain(t *testing.T) {
 	serial(t, "WSLプロキシの立て直しの間（パッケージの変数）を替える")
-	crossesHosts(t)
 	quickRestarts(t, 20*time.Millisecond)
 	old := wslSteady
 	wslSteady = 100 * time.Millisecond
@@ -664,7 +653,6 @@ func TestASteadyWSLProxyIsAlwaysStartedAgain(t *testing.T) {
 // Windows の matomezu が古い・無いあいだは間を置いて確かめ直し、入れたり更新したりしたら［立て直す］を待たずに立つ（確かめ直しの間、窓に starting を見せない）
 func TestTheWSLProxyIsCheckedAgainUntilWindowsIsUpdated(t *testing.T) {
 	serial(t, "WSLプロキシを確かめ直すまでの間（パッケージの変数）を替える")
-	crossesHosts(t)
 	quickRecheck(t, 50*time.Millisecond)
 	for _, c := range []struct {
 		first string
@@ -699,7 +687,6 @@ func TestTheWSLProxyIsCheckedAgainUntilWindowsIsUpdated(t *testing.T) {
 // この WSL の matomezu が古いときは確かめ直さない（更新すると常駐が起動し直す）
 func TestTheWSLProxyIsNotCheckedAgainWhenThisIsOld(t *testing.T) {
 	serial(t, "WSLプロキシを確かめ直すまでの間（パッケージの変数）を替える")
-	crossesHosts(t)
 	quickRecheck(t, 20*time.Millisecond)
 	f := newFakeWSLProxy()
 	f.first = func(int) (string, bool) { return `{"v":6}`, false }
