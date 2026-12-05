@@ -97,6 +97,7 @@ type Hub struct {
 	mu               sync.Mutex
 	updateMu         sync.Mutex                   // 新しい版の確かめ（update・latest）の鍵。聞いている間は持たない
 	tellPeersMu      sync.Mutex                   // ほかのホストの様子を窓に知らせる鍵（写しを取ってから送り終えるまで持つ。tellPeers）
+	connectedMu      sync.Mutex                   // ペアリングしたホストとつながったと書き直すかを確かめてから書き終えるまで持つ鍵（同時に古いと見て二度書かない。noteConnected）
 	update           UpdateStatus                 // 新しい版の確かめの結果（update.go）
 	latest           LatestFunc                   // 新しい版を聞く口（無ければ確かめない）
 	entrance         atomic.Pointer[hostEntrance] // ホストどうしの入口（hosts.go。SetHostEntrance の前は nil）
