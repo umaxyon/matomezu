@@ -133,6 +133,7 @@ func newServerOn(t *testing.T, o Options, store storage.Storage) (*httptest.Serv
 	s.Config.RegisterOnShutdown(hub.CloseAll)
 	s.Start()
 	testHubs.Store(s.URL, hub)
+	cleanup(t, func() { testHubs.Delete(s.URL) })
 	cookieTestBrowser(t, s, o.Cookies)
 	cleanup(t, hub.CloseAll)
 	cleanup(t, s.Close)
