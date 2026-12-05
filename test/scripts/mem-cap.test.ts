@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { spawnSync } from "node:child_process"
-import { capped, capResult, capUsable, MEM_CAP_MARK } from "../../scripts/mem-cap"
+import { ALL, capped, capResult, capUsable, inSlice, MEM_CAP_MARK, SLICES } from "../../scripts/mem-cap"
 
 test("上限を付けられない所では、コマンドをそのまま流す", () => {
   expect(capped(["go", "test"], 4, false)).toEqual(["go", "test"])
@@ -11,7 +11,26 @@ test("上限を付ける形は、systemd のユーザーのスコープで Memor
   expect(c.slice(0, 3)).toEqual(["systemd-run", "--user", "--scope"])
   expect(c).toContain("MemoryMax=4G")
   expect(c).toContain("MemorySwapMax=0")
+  expect(c).toContain(`--slice=${SLICES.tests.slice}`)
   expect(c.slice(-2)).toEqual(["go", "test"])
+})
+
+test("枠の中で動かす形は、段ごとの上限を付けずに枠だけ選ぶ。使えない所ではそのまま", () => {
+  expect(inSlice(["claude"], "sessions", true)).toEqual([
+    "systemd-run",
+    "--user",
+    "--scope",
+    "--quiet",
+    `--slice=${SLICES.sessions.slice}`,
+    "claude",
+  ])
+  expect(inSlice(["claude"], "sessions", false)).toEqual(["claude"])
+})
+
+test("枠どうしの上限の和は、上の matomezu.slice に収まり、テストの枠は go と e2e の段の上限の和を収める", async () => {
+  const { E2E_MEM_GB, GO_MEM_GB } = await import("../../scripts/merge-queue")
+  expect(SLICES.tests.gb + SLICES.sessions.gb).toBeLessThanOrEqual(ALL.gb)
+  expect(GO_MEM_GB + E2E_MEM_GB).toBeLessThanOrEqual(SLICES.tests.gb)
 })
 
 test("記録の行から、使ったメモリの最大と上限で止められた数を読む", () => {

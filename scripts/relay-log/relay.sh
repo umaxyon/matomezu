@@ -13,6 +13,11 @@ RELAY_PIDFILE=$RELAY_STATE/server.pid
 RELAY_LOG=$RELAY_STATE/server.log
 RELAY_BASE="http://127.0.0.1:$RELAY_PORT"
 RELAY_OK=0
+# AI のセッションを、メモリの上限の付いたセッションの枠（scripts/mem-cap.ts）の中で起こす。呼んだ側が exec の頭に付ける。枠を使えない所では空
+SESSIONS_SCOPE=()
+if command -v systemd-run >/dev/null 2>&1 && sessions_slice=$(bun scripts/mem-cap.ts --prepare sessions 2>/dev/null); then
+  SESSIONS_SCOPE=(systemd-run --user --scope --quiet "--slice=$sessions_slice")
+fi
 
 relay_health() { curl -fsS -m 1 "$RELAY_BASE/__relay/health" >/dev/null 2>&1; }
 

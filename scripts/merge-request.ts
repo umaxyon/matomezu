@@ -14,6 +14,7 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process"
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { inSlice } from "./mem-cap"
 import {
   type Candidate,
   commonDir,
@@ -209,12 +210,21 @@ async function request(): Promise<number> {
   writeFileSync(mark, JSON.stringify(me))
   try {
     console.log(`並んだ: ${branch} ${sha.slice(0, 8)}`)
-    const queuePid = await spawnDetached(
-      process.execPath,
-      [join(main, "scripts", "merge-queue.ts"), "--main", main, "--push", "--result", result, `${branch}:${sha}`],
-      main,
-      out,
+    // キューは、頼んだセッションの枠でなく、テストの枠で流す（scripts/mem-cap.ts）
+    const [bin = "", ...args] = inSlice(
+      [
+        process.execPath,
+        join(main, "scripts", "merge-queue.ts"),
+        "--main",
+        main,
+        "--push",
+        "--result",
+        result,
+        `${branch}:${sha}`,
+      ],
+      "tests",
     )
+    const queuePid = await spawnDetached(bin, args, main, out)
     const queued = { ...me, queuePid }
     writeFileSync(mark, JSON.stringify(queued))
     while (queueRunning(common, queued)) await Bun.sleep(1000)
