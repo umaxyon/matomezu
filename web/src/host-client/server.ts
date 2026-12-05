@@ -12,7 +12,7 @@
 // 常駐から「ブックを出して」（show）と届いたら、言われたステージ（分けるなら、分けてできたステージ）でそのブックを開く。
 // 常駐が足した追加プラグインは、読むときに見た目の JS を import() して、default で出したものを渡す（CSS も読む）。
 // 追加プラグインが変わったと届いたら（plugins）、画面を読み直す（台帳アセンブルし直すため）。
-// つながりが切れた・読み直せなかった・古い版を捨てたなどは、常駐のログにも書き残す（POST /api/log。切れている間の分は、つながってから送る）
+// つながりが切れた・読み直せなかった・古い版を捨てた・中身を持つ物を名乗れなかった（答えが遅いときも）などは、常駐のログにも書き残す（POST /api/log。切れている間の分は、つながってから送る）
 
 import type { z } from "zod"
 import { fail, matomezuError, problem } from "../core/errors"
@@ -122,6 +122,9 @@ const HOSTS_PATHS: Record<HostRequest["kind"], string> = {
 
 // 読み直しをまたいで運ぶ物（Carried）の、sessionStorage の鍵
 const CARRY_KEY = "matomezu:carried"
+
+// 中身を持つ物の名乗り（POST /api/hold）の答えがこれより長く来なければ、常駐のログに書く
+const HOLD_SLOW_MS = 5_000
 
 const browserNet: Net = {
   fetch: (url, init) => fetch(url, init),
@@ -1012,11 +1015,22 @@ export function serverClient(net: Net = browserNet): HostClient {
         holding = true
         heldWhileAsking = new Set()
         const as = client
+        // 答えが HOLD_SLOW_MS 来なければ、常駐のログに書く（答えないまま残ると、つなぎ直しても名乗り直さず、開いた物の中身が出ない）
+        const stopWaiting = net.later(
+          () => logLine(`no answer in ${HOLD_SLOW_MS}ms to holding ${entries.length} entries as ${as}`),
+          HOLD_SLOW_MS,
+        )
         const settled = (ok: boolean) => {
+          stopWaiting()
           holding = false
           heldWhileAsking = null
           if (!ok) stuckAs = as
           tellHeld()
+        }
+        // 名乗れなかった訳を常駐のログに書いて、このつながりでは名乗りを止める
+        const refused = (why: string) => {
+          logLine(`could not hold ${entries.length} entries as ${as}: ${why}; waiting for the next connection`)
+          settled(false)
         }
         void net
           .fetch("api/hold", {
@@ -1025,7 +1039,7 @@ export function serverClient(net: Net = browserNet): HostClient {
             body: JSON.stringify({ client: as, entries }),
           })
           .then(async res => {
-            if (!res.ok) return settled(false)
+            if (!res.ok) return refused(`status ${res.status}`)
             const answer = HOLD_ANSWER.parse(await res.json())
             // 答えの前につなぎ直した: 新しいつながりで名乗り直す
             if (as !== client) return settled(true)
@@ -1047,7 +1061,7 @@ export function serverClient(net: Net = browserNet): HostClient {
             show()
             settled(true)
           })
-          .catch(() => settled(false))
+          .catch(e => refused(e instanceof Error ? e.message : String(e)))
       }
       tellHeld()
       retell = () => {
