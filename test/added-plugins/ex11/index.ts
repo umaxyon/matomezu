@@ -1,4 +1,4 @@
-// ex11: 自分の列挙を宣言し、ほかのプラグイン（タスクボード）が宣言した列挙にも値を足す追加プラグイン。タスクボードのチケット履歴の題に「レビュー」を足し、チケットの履歴にその題で書けるようにする
+// ex11: 自分の列挙を宣言し、ほかのプラグイン（ディレクトリ構成図）が宣言した列挙にも値を足す追加プラグイン。中身のアイコンに「レビュー」を足し、フォルダとファイルに付けられるようにする（絵は ui で結ぶ）
 import { definePlugin, z } from "matomezu"
 import { kit } from "./kit"
 
@@ -18,15 +18,15 @@ export const LEVEL_LOW = kit.defineEnumValue({
 })
 
 // ほかのプラグインの列挙に値を足す
-export const TOPIC_REVIEW = kit.defineEnumValue({
-  id: "topic-review",
-  enum: "@matomezu/taskboard:history-topic",
+export const ICON_REVIEW = kit.defineEnumValue({
+  id: "icon-review",
+  enum: "@matomezu/dir:node-icon",
   title: "review",
-  aiDescription: "The result of reviewing the work of a ticket.",
-  data: { color: "secondary" },
+  aiDescription: "Something waiting for a review.",
+  data: { kinds: ["folder", "file"] },
 })
 
-export const EX11 = definePlugin(kit.plugin({ enums: [LEVEL], enumValues: [LEVEL_LOW, TOPIC_REVIEW] }))
+export const EX11 = definePlugin(kit.plugin({ enums: [LEVEL], enumValues: [LEVEL_LOW, ICON_REVIEW] }))
 
 export default EX11
 
@@ -36,7 +36,7 @@ declare module "matomezu/catalog" {
   }
   interface EnumValueTable {
     "ex11:level-low": typeof LEVEL_LOW
-    "ex11:topic-review": typeof TOPIC_REVIEW
+    "ex11:icon-review": typeof ICON_REVIEW
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
 }

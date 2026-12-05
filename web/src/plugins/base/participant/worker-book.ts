@@ -2,7 +2,7 @@
 // 作業中なら、取り組んでいる物（workroomWork が答えるレコード。チケットなど）の物。空きか、答える種類が無ければ、ワークルーム自身の物
 
 import type { CoreCatalog } from "../../../core/core-catalog"
-import { backyardBookOf, rowsWithin } from "../../../core/entries"
+import { backyardBookOf, backyardEntryOf, rowsWithin } from "../../../core/entries"
 import type { Folders, WorkKey } from "../../../core/folders"
 import type { RecordReader } from "../../../core/record-source"
 import { TICKETS_HISTORY } from "../library/backyards"
@@ -18,6 +18,12 @@ export const workerBookReadsOf = (catalog: CoreCatalog): readonly string[] => [
 const ownsWorkerBook = (catalog: CoreCatalog, subject: string): boolean =>
   !!catalog.subjects.get(subject)?.workClosed &&
   [...catalog.subjects.values()].some(s => s.workroomWork && s.workroomWorkSubjects?.includes(subject))
+
+// ブック book がワーカーブック（tickets-history に直に在る）なら、その作業のレコードの workKey（ワーカーブックでなければ undefined）
+export function workerBookWorkOf(folders: Folders, book: string): WorkKey | undefined {
+  const entry = backyardEntryOf(folders, book)
+  return entry?.backyard === TICKETS_HISTORY.id ? entry.workKey : undefined
+}
 
 // ワークルーム workroom のワーカーブックの workKey と名前 title（作業のレコードの短く呼ぶ名前。引けなければレコードの id。ワークルーム自身の物はワークルームの名前で、レコードが無ければ id）。
 // read は workerBookReadsOf の種類を読める読み口

@@ -8,7 +8,7 @@ import { TICKET } from "../ticket"
 import { ticketRefFinder } from "../ticket/refs"
 import { useAskOpen } from "./OpenChoice"
 
-export function useTicketRefs(current: string): { find: WordFinder; open: (ticket: string, from: Element) => void } {
+export function useTicketRefs(current?: string): { find: WordFinder; open: (ticket: string, from: Element) => void } {
   const tickets = useRecords(TICKET.id, { where: [] })
   const projects = useRecords(PROJECT.id, { where: [] })
   const find = useMemo(() => ticketRefFinder(projects, tickets), [projects, tickets])

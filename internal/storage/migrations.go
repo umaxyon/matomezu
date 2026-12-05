@@ -288,6 +288,8 @@ var migrations = []string{
 	`SELECT 1;`,
 	// サブミットしたアンサーシートを、同じ id のアンサー控えに替える（Go の移し替え。migrate_answer_receipts.go）
 	`SELECT 1;`,
+	// 起票の行を持たないチケットに、チケット履歴の起票の行を足す（Go の移し替え。migrate_create_rows.go）
+	`SELECT 1;`,
 }
 
 // goMigrations は、SQL だけでは書けない移し替え（JSON の中をたどる物）。鍵は migrations の番号（0 から）で、その SQL を行ったあと、同じトランザクションの中で行う
@@ -331,6 +333,7 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 	61: addNoteRemoveOnRead,
 	62: addWorkroomNotes,
 	63: submittedSheetsToReceipts,
+	64: addCreateRows,
 }
 
 // DataVersion は、この matomezu が書くデータの形の番号（移し替えの数）
