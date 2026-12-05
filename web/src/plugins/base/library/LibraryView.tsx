@@ -43,13 +43,13 @@ import { type LibraryFileDrop, useLibraryFileDrop } from "./file-drop"
 import { SYSTEM_FOLDER_VIEW } from "./folder-view"
 import { HistoryButtons } from "./HistoryButtons"
 import {
-  NOT_BELOW_STAGE,
+  NO_BOOK_SCREEN,
   useChoosing,
   useKeepFocusIn,
   useLibraryRows,
   useLibraryShown,
   useNameOf,
-  useOpenedAbove,
+  useOpenedToReveal,
 } from "./hooks"
 import { CHEVRON, REVEAL, RowIcon, TRASH } from "./icons"
 import {
@@ -198,16 +198,17 @@ export function LibraryView({ className }: { className?: string } = {}) {
     arrive({ id: row.id, holder: row.holder, holds: holdsRows(row) })
     setReveals(n => n + 1)
   }
-  // 開いている所をツリーで示す（検索の入力の横のボタン。上下に並んだブックスクリーンの今のステージで開いている物の行まで、その道だけを開いてほかは閉じ、
-  // その行を選んで焦点を移す。検索していればやめる）。ブックスクリーンと並んでいない間はボタンを出さず、行が書庫に無い物（ゴミ箱の中など）を開いている間は押せない
-  const openedAbove = useOpenedAbove()
+  // 開いている所をツリーで示す（検索の入力の横のボタン。ブックスクリーンの今のステージで開いている物の行まで、その道だけを開いてほかは閉じ、
+  // その行を選んで焦点を移す。検索していればやめる）。合わせるのは、上下に並んだブックスクリーンがあればその物、無ければいちばん最近カレントにしたブックスクリーンの物。
+  // ボタンはいつも出し、ブックスクリーンが 1 枚も無い・何も開いていない・行が書庫に無い物（ゴミ箱の中など）を開いている間は押せない
+  const openedToReveal = useOpenedToReveal()
   const revealable = useMatomezuState(
-    s => openedAbove !== NOT_BELOW_STAGE && revealedOf(s.folders, openedAbove, libraryShown) !== undefined,
+    s => openedToReveal !== NO_BOOK_SCREEN && revealedOf(s.folders, openedToReveal, libraryShown) !== undefined,
   )
   const focusRevealed = useRef(false)
   const revealOpened = () => {
-    if (openedAbove === NOT_BELOW_STAGE) return
-    const next = revealedOf(read().folders, openedAbove, libraryShown)
+    if (openedToReveal === NO_BOOK_SCREEN) return
+    const next = revealedOf(read().folders, openedToReveal, libraryShown)
     if (next === undefined) return
     if (query !== undefined) resetQuery()
     if (next.folder !== opened) setFolder(next.folder)
@@ -334,18 +335,16 @@ export function LibraryView({ className }: { className?: string } = {}) {
               <ActionButton form={searchForm} raised>
                 {t("Search")}
               </ActionButton>
-              {openedAbove !== NOT_BELOW_STAGE && (
-                <IconButton
-                  label={t("Show the open one in the tree")}
-                  aria-disabled={!revealable}
-                  data-library-reveal
-                  onClick={() => {
-                    if (revealable) revealOpened()
-                  }}
-                >
-                  {REVEAL}
-                </IconButton>
-              )}
+              <IconButton
+                label={t("Show the open one in the tree")}
+                aria-disabled={!revealable}
+                data-library-reveal
+                onClick={() => {
+                  if (revealable) revealOpened()
+                }}
+              >
+                {REVEAL}
+              </IconButton>
             </form>
           </search>
           {/* 行の外（余白）を押したら、ここが焦点を受ける（矢印だけが効く） */}
