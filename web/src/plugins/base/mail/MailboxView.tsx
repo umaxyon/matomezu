@@ -37,7 +37,7 @@ import { MAIL_REMOVE, MAIL_SEEN, MAIL_VISITED } from "./actions"
 import { usePersonSender } from "./addressees"
 import { mailSenderBird } from "./bookmark-display"
 import { OUTBOX_LETTER_WRITE_DIALOG } from "./dialogs"
-import { useMailbox, useOutboxLetterWritable, useShowMailPlaceAt } from "./hooks"
+import { useInboxRows, useMailbox, useOutboxLetterWritable, useShowMailPlaceAt } from "./hooks"
 import { ImageThumbs } from "./ImageThumbs"
 import {
   checkAllState,
@@ -46,7 +46,6 @@ import {
   INBOX_ROWS,
   type InboxShown,
   inboxFrom,
-  inboxOf,
   isOutboxTab,
   type MailboxTab,
   OUTBOX_LETTER_TAB,
@@ -117,7 +116,7 @@ export function MailboxView({ className }: { className?: string }) {
   const participants = useParticipants()
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
   const [shown, setShown] = useState<InboxShown>(FIRST_SHOWN)
-  const rows = outbox ? [] : inboxOf(catalog, mailbox, shownSection(catalog, tab.section))
+  const rows = useInboxRows(tab)
   const from = inboxFrom(rows, pickedState, shown)
   // 今のタブに無い・消えた郵便は、選んでいないのと同じ
   const picked = pickedState === NO_STATE ? undefined : rows.find(m => m.id === pickedState)

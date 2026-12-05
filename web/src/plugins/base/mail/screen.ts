@@ -18,7 +18,8 @@ import {
 import { kit } from "../kit"
 import { closeInLowerRow, expandLowerRow, openInLowerRow } from "../window/lower-row"
 import { MAIL_SEEN } from "./actions"
-import { inboxOf, isOutboxTab, pickMoved, shownSection } from "./inbox"
+import { awaitsUserReadsOf, inboxRowsOf } from "./awaits"
+import { isOutboxTab, pickMoved, shownSection } from "./inbox"
 import { inboxSectionOf } from "./inbox-section"
 import { type Mail, mailsInOrder } from "./mail"
 import { OUTBOX_LETTER, type OutboxLetter, outboxInOrder } from "./outbox-letter"
@@ -71,7 +72,7 @@ export const MAILBOX_OPEN = kit.defineScreenCommand({
 export const MAILBOX_PICK_MOVE = kit.defineScreenCommand({
   id: "mailbox-pick-move",
   title: "Pick the neighbour",
-  readsSubjects: () => [MAIL.id, OUTBOX_LETTER.id],
+  readsSubjects: catalog => [MAIL.id, OUTBOX_LETTER.id, ...awaitsUserReadsOf(catalog)],
   performs: [MAIL_SEEN.id],
   run: (ctx, a, { to }: { to: "up" | "down" }) => {
     const tab = ctx.pluginState(MAILBOX_TAB)
@@ -83,7 +84,7 @@ export const MAILBOX_PICK_MOVE = kit.defineScreenCommand({
       return
     }
     const mailbox = mailsInOrder(ctx.read.find(MAIL.id, []))
-    const rows = inboxOf(ctx.catalog, mailbox, shownSection(ctx.catalog, tab.section))
+    const rows = inboxRowsOf(ctx.catalog, ctx.read, mailbox, shownSection(ctx.catalog, tab.section))
     const next = pickMoved(rows, ctx.pluginState(MAILBOX_PICKED), to)
     if (next === NO_STATE) return
     a.updatePluginState(MAILBOX_PICKED, () => next)
