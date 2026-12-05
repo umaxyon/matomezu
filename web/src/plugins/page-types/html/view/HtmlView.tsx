@@ -5,12 +5,12 @@
 // 枠の中の字は、原文 html の字のアンカー（鳥の道具で字を選び、スタンドはその字のそばに立つ）。検索の当たり（見える字の位置）を光らせ、今の当たりが見えるようにスクロールする。
 // リンクを押したら、親が扱う（base の linkTarget: http・https・mailto は新しいタブ、#… は文書の中のその所へスクロール、ほかは開かない）。
 // 枠の中のキーと右クリック・Ctrl+ホイールは、ステージへ渡す（キーバインドと、右クリックのメニュー page-context・拡大縮小が効く）。
-// スクロールする所（base の useScrollSurface）を知らせ、文書をステージの倍率で描く（狭いときに縮めて収めた見え方を倍率 1 とする。倍率を上げて広くなれば横にもスクロールする）。
+// スクロールする所（base の useScrollSurface）を知らせ、文書をその倍率で描く（狭いときに縮めて収めた見え方を倍率 1 とする。倍率を上げて広くなれば横にもスクロールする）。
 // ミニマップの絵は、描いた文書のブロックを測って置く（base の useDrawnMinimap。文書と高さが変わったら測り直す）
 import { type MouseEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { type ItemPage, NO_PAGE } from "../../../../plugin-api"
 import { useContextMenu, useCoreCatalog, useShownPage } from "../../../../plugin-api/ui"
-import { linkTarget, type MinimapMark, paperSize, parseHtml, shrinkTo } from "../../../base"
+import { linkTarget, type MinimapMark, paperSize, parseHtml } from "../../../base"
 import {
   addStageIframe,
   blockMinimapMarks,
@@ -21,7 +21,6 @@ import {
   useAnchorTextRef,
   useDrawnMinimap,
   useHighlightRanges,
-  useResize,
   useScrollSurface,
   useSearchHits,
 } from "../../../base/ui"
@@ -112,16 +111,10 @@ function HtmlPage({ page }: { page: ItemPage }) {
     const f = frame.current
     if (hit && f) scrollToBox(scroll.current, outerRect(f, hit))
   }, [currentAt, lit.current.length > 0])
-  const [room, setRoom] = useState(0)
-  useResize(scroll, () => {
-    const el = scroll.current
-    if (el) setRoom(Math.floor(el.getBoundingClientRect().width - (el.offsetWidth - el.clientWidth)))
-  })
-  const zoom = shrinkTo(room, paper.w) * surface.zoom
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: 右クリックのメニューはポインタの操作で、キーの操作はメニューとコマンドが受ける
     <div ref={scrollRef} className={styles.scroll} onContextMenu={(e: MouseEvent) => openMenu(e, {})}>
-      <article ref={surface.content} className={styles.paper} style={{ width: paper.w, height, zoom }}>
+      <article ref={surface.content} className={styles.paper} style={{ width: paper.w, height, zoom: surface.zoom }}>
         <HtmlFrame
           tree={tree}
           title={page.title}
