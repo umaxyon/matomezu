@@ -19,6 +19,8 @@ import {
   orderedProjects,
   shownProjects,
   ticketsByLane,
+  ticketsOfProjects,
+  withoutClosedChoices,
 } from "../../../web/src/plugins/taskboard/board/shown"
 import { DEFAULT_SORT, type SortRules, sortTickets } from "../../../web/src/plugins/taskboard/board/sort"
 import { PROJECT_ORDER, SHOWN_PROJECTS } from "../../../web/src/plugins/taskboard/board/user-settings"
@@ -29,6 +31,7 @@ import { assigneesOf } from "../../../web/src/plugins/taskboard/ticket/assignees
 import { ticketLabel } from "../../../web/src/plugins/taskboard/ticket/label"
 import { tagsOf } from "../../../web/src/plugins/taskboard/ticket/tags"
 import { type HistoryRecord, newestFirst } from "../../../web/src/plugins/taskboard/ticket-history"
+import { NO_FILTER } from "../../../web/src/plugins/taskboard/wide-search/filter"
 import { CORE_CATALOG } from "../../support"
 
 const project = (id: string, over: Partial<Project> = {}): Project => ({
@@ -292,4 +295,19 @@ test("ワークルームの作業の様子は、カレントワークが指す�
 
 test("作業の様子を答える種類が無ければ unknown", () => {
   expect(workroomActivityOf({ ...CORE_CATALOG, subjects: new Map() }, {}, "w")).toBe("unknown")
+})
+
+test("プロジェクトの並びにあるプロジェクトのチケットだけを残す（閉じたプロジェクト・出していないプロジェクトのチケットは数えない）", () => {
+  const list = [ticket("a", { project: "p1" }), ticket("b", { project: "p2" }), ticket("c", { project: "gone" })]
+  const open = orderedProjects([project("p1"), project("p2", { closed: true })], [])
+  expect(ticketsOfProjects(list, open).map(t => t.id)).toEqual(["a"])
+  expect(ticketsOfProjects(list, []).map(t => t.id)).toEqual([])
+})
+
+test("絞りのプロジェクトの選びから、閉じたプロジェクトだけを外す（外す物が無ければ同じ絞り）", () => {
+  const projects = [project("p1"), project("p2", { closed: true })]
+  const chosen = { ...NO_FILTER, projects: ["p1", "p2", "unknown"], tags: ["bug"] }
+  expect(withoutClosedChoices(chosen, projects)).toEqual({ ...chosen, projects: ["p1", "unknown"] })
+  const open = { ...NO_FILTER, projects: ["p1"] }
+  expect(withoutClosedChoices(open, projects)).toBe(open)
 })

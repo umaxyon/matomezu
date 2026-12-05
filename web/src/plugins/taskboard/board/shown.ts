@@ -21,6 +21,21 @@ export function orderedProjects(projects: readonly Project[], order: readonly st
   return [...listed, ...rest]
 }
 
+// プロジェクトの並び projects（orderedProjects・shownProjects の答え）にあるプロジェクトのチケットだけ
+export function ticketsOfProjects(
+  tickets: readonly Ticket[],
+  projects: readonly Pick<Project, "id">[],
+): readonly Ticket[] {
+  const ids = new Set(projects.map(p => p.id))
+  return tickets.filter(t => ids.has(t.project))
+}
+
+// 絞りのプロジェクトの選びから、閉じたプロジェクトを外した絞り（選んだあとで閉じられた物は、選んでいない物として読む）。外す物が無ければ filter のまま
+export function withoutClosedChoices(filter: TicketFilter, projects: readonly Project[]): TicketFilter {
+  const closed = filter.projects.filter(id => projects.some(p => p.id === id && p.closed))
+  return closed.length === 0 ? filter : { ...filter, projects: filter.projects.filter(id => !closed.includes(id)) }
+}
+
 // 出しているタスクボード: 利用者の設定の値 shown（無ければ、まだ選んでいないので並びの最初の 1 枚。空の並びは何も出さない）の中の、並び ordered にある物を、並びの順に
 export function shownProjects(ordered: readonly Project[], shown: readonly string[] | undefined): Project[] {
   if (shown === undefined) return ordered.slice(0, 1)
