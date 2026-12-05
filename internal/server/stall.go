@@ -20,10 +20,12 @@ type stallNote struct {
 	noticed       bool            // 停滞を AI に知らせ、そのあと AI がまだ道具を使っていない
 	talkedOn      *engine.WorkKey // 最後の利用者トリガートークのときの作業のレコード（作業中でなければ nil）
 	turnStartedAt string          // 最後にターンが始まった時刻（RFC 3339。無ければ空）
-	// askingPermission は、AI のプログラムが道具の使用の許可を利用者に求めていて、まだ答えが出ていない（許可を求めたフックで立て、
-	// 道具を使い終えた・ターンが終わった・ターンが始まったフックで下ろす。permissionAnsweredLocked）。
+	// askingTools は、AI のプログラムが使用の許可を利用者に求めていて、まだ使い終えていない道具の鍵（フックの tool。許可を求めたフックで足し、
+	// その道具を使い終えたフックで外し、ターンが終わった・始まったときに全部外す。permissionAskedLocked・permissionAnsweredLocked）。1 つでもあれば利用者を待っている。
+	// 道具ごとに持つのは、並んで動くサブエージェントのほかの道具が終わっても、許可を待つ道具の印を下ろさないため。
+	// 許されても道具が失敗したとき（使い終えたフックが来ない）は、ターンが終わるまで残る。
 	// ほかの覚えと同じく起動し直すと消えるので、許可を待つ間に常駐を起動し直すと、利用者が答えるまでに停滞になることがある
-	askingPermission bool
+	askingTools map[string]bool
 }
 
 // CheckStalls は、時点 now の参加者それぞれの停滞を確かめ、変わった様子を窓に知らせ、停滞した AI にまだ知らせていなければ知らせる
@@ -43,7 +45,7 @@ func (h *Hub) CheckStalls(now time.Time) error {
 			return err
 		}
 		st := h.stalls[p]
-		facts := engine.StallFacts{CalledAt: h.participantNotes[p].Called, Alive: alive, PendingApproval: h.hasPendingForLocked(p), AskingPermission: st.askingPermission, TalkedOn: st.talkedOn, TurnStartedAt: st.turnStartedAt}
+		facts := engine.StallFacts{CalledAt: h.participantNotes[p].Called, Alive: alive, PendingApproval: h.hasPendingForLocked(p), AskingPermission: len(st.askingTools) > 0, TalkedOn: st.talkedOn, TurnStartedAt: st.turnStartedAt}
 		stalled, notice, plugin, err := h.engine.WorkroomStall(room, facts, now, recordSource{h})
 		if err != nil {
 			return err
@@ -97,27 +99,40 @@ func (h *Hub) stallMovedLocked(p string, usedTool bool) {
 func (h *Hub) turnStartedLocked(p string, now time.Time) {
 	st := h.stalls[p]
 	st.turnStartedAt = now.UTC().Format(time.RFC3339Nano)
-	st.askingPermission = false
+	st.askingTools = nil
 	h.setStallLocked(p, st)
 	h.stallMovedLocked(p, false)
 }
 
-// permissionAskedLocked は、参加者 p の AI のプログラムが道具の使用の許可を利用者に求めたことを覚え、停滞を解く（利用者を待っている。h.mu を持って呼ぶ）
-func (h *Hub) permissionAskedLocked(p string) {
+// permissionAskedLocked は、参加者 p の AI のプログラムが、鍵 tool の道具の使用の許可を利用者に求めたことを覚え、停滞を解く（利用者を待っている。h.mu を持って呼ぶ）
+func (h *Hub) permissionAskedLocked(p, tool string) {
 	st := h.stalls[p]
-	st.askingPermission = true
+	asking := map[string]bool{tool: true}
+	for k := range st.askingTools {
+		asking[k] = true
+	}
+	st.askingTools = asking
 	h.setStallLocked(p, st)
 	h.stallMovedLocked(p, false)
 }
 
-// permissionAnsweredLocked は、参加者 p が許可を求めている印を下ろす（道具を使い終えた・ターンが終わった。断られて道具を使わずにターンが終わることもある。h.mu を持って呼ぶ）。
+// permissionAnsweredLocked は、参加者 p が許可を求めている印を下ろす（h.mu を持って呼ぶ）: 鍵 tool の道具を使い終えたならその道具の印を、
+// tool が空なら（ターンが終わった）全部を。断られて道具を使わずにターンが終わることもある。
 // 断って中断したときは、ターンの終わりのフックが来ないことがあり、次のターンが始まるまで印が残る（利用者が自分で止めた場面）
-func (h *Hub) permissionAnsweredLocked(p string) {
+func (h *Hub) permissionAnsweredLocked(p, tool string) {
 	st, ok := h.stalls[p]
-	if !ok || !st.askingPermission {
+	if !ok || len(st.askingTools) == 0 {
 		return
 	}
-	st.askingPermission = false
+	asking := map[string]bool{}
+	if tool != "" {
+		for k := range st.askingTools {
+			if k != tool {
+				asking[k] = true
+			}
+		}
+	}
+	st.askingTools = asking
 	h.stalls[p] = st
 }
 

@@ -7,9 +7,10 @@ package server
 // 読めないと知らされたら消す（棒を出さない）。値が変わったときと、参加者にそのセッションが結ばれた・結び直されたときに窓に知らせ、同じ値なら知らせない。
 // host が添えてあれば、先に、同じ AI のプログラムのプロセス id の参加者にそのセッション id を結び直す（model.go と同じ）。
 //
-//	POST /api/ai/context-use  {"sessionId", "host", "contextUse": {"used", "aiScale"} か "unknown"（無ければ量は知らせていない）, "event"}  {} を返す。
+//	POST /api/ai/context-use  {"sessionId", "host", "contextUse": {"used", "aiScale"} か "unknown"（無ければ量は知らせていない）, "event", "tool"}  {} を返す。
 //	event は、道具を使い終えた（"tool-used"）・ターンが終わった（"turn-ended"）・利用者に道具の許可を求めた（"permission-asked"）フックの知らせ（停滞を決めるのに使う。stall.go）。
-//	"tool-used" なら結ばれた参加者を呼ばれたとして数え（道具を使う AI は動いている）、"permission-asked" なら許可を求めている印を立て、ほかの 2 つはその印を下ろす。
+//	"tool-used" なら結ばれた参加者を呼ばれたとして数え（道具を使う AI は動いている）、"permission-asked" なら許可を求めている印を道具ごとに立て、
+//	"tool-used" はその道具の印を、"turn-ended" は全部を下ろす。tool は、道具を使い終えた・許可を求めたフックの、道具の鍵（同じ道具なら同じ）
 //	サブエージェントの中のフックは、量を添えずに "tool-used" か "permission-asked" だけを知らせる
 
 import (
@@ -101,11 +102,11 @@ func (h *Hub) HeardContextUse(sessionID string, p aiProgram, use contextUse, now
 
 // HeardHookEvent は、セッション sessionID のフックが時点 now に知らせた event（aiwire.EventToolUsed など）を受け、結ばれた参加者の停滞の様子を変える（heardEventLocked）。
 // sessionID が空・誰にも結ばれていなければ何もしない
-func (h *Hub) HeardHookEvent(sessionID string, p aiProgram, event string, now time.Time) error {
+func (h *Hub) HeardHookEvent(sessionID string, p aiProgram, event, tool string, now time.Time) error {
 	return h.heardHook(sessionID, p, func(records []participantRecord, ids []string) bool {
 		changed := false
 		for _, id := range ids {
-			if h.heardEventLocked(records, id, event, now) {
+			if h.heardEventLocked(records, id, event, tool, now) {
 				changed = true
 			}
 		}
@@ -169,16 +170,19 @@ func readContextUse(raw json.RawMessage) (contextUse, bool) {
 	return use, true
 }
 
-// heardEventLocked は、参加者 id のセッションのフックが知らせた event に応じて、停滞の様子を変える（呼ばれたとして数え、最後に呼ばれた時刻を窓に知らせ直したら true。h.mu を持って呼ぶ）
-func (h *Hub) heardEventLocked(records []participantRecord, id, event string, now time.Time) bool {
+// heardEventLocked は、参加者 id のセッションのフックが知らせた event（道具の知らせなら、その道具の鍵 tool）に応じて、停滞の様子を変える
+// （呼ばれたとして数え、最後に呼ばれた時刻を窓に知らせ直したら true。h.mu を持って呼ぶ）
+func (h *Hub) heardEventLocked(records []participantRecord, id, event, tool string, now time.Time) bool {
 	switch event {
 	case aiwire.EventToolUsed:
-		h.permissionAnsweredLocked(id)
+		if tool != "" {
+			h.permissionAnsweredLocked(id, tool)
+		}
 		return h.calledByToolLocked(records, id, now)
 	case aiwire.EventTurnEnded:
-		h.permissionAnsweredLocked(id)
+		h.permissionAnsweredLocked(id, "")
 	case aiwire.EventPermissionAsked:
-		h.permissionAskedLocked(id)
+		h.permissionAskedLocked(id, tool)
 	}
 	return false
 }
@@ -190,6 +194,7 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 		Host       string          `json:"host"`
 		HostSpace  string          `json:"hostSpace"` // host が通じるプロセス id の範囲の印
 		ContextUse json.RawMessage `json:"contextUse"`
+		Tool       string          `json:"tool"`  // 道具を使い終えた・許可を求めたフックの、道具の鍵（許可を求めた道具と使い終えた道具を突き合わせる）
 		Event      string          `json:"event"` // 道具を使い終えた・ターンが終わった・利用者に道具の許可を求めたフックの知らせ（aiwire.EventToolUsed など）
 	}
 	if !readJSON(w, r, &req) {
@@ -218,7 +223,7 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := o.Hub.HeardHookEvent(req.SessionID, p, req.Event, now); err != nil {
+	if err := o.Hub.HeardHookEvent(req.SessionID, p, req.Event, req.Tool, now); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}

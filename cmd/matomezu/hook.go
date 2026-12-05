@@ -13,6 +13,8 @@ package main
 // 同じプロセス id の参加者に新しいセッション id を結び直す
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -83,19 +85,20 @@ func runningAPI(path string) hookAPI {
 
 // hookInput はフックの標準入力の JSON のうち、使う所
 type hookInput struct {
-	SessionID      string `json:"session_id"`
-	TranscriptPath string `json:"transcript_path"`
-	HookEventName  string `json:"hook_event_name"`  // 話しかけのフックのイベント名（Claude Code は UserPromptSubmit、Gemini CLI は BeforeAgent。無ければ UserPromptSubmit）
-	Model          string `json:"model"`            // SessionStart のモデル
-	ToModel        string `json:"to_model"`         // PostModelSwitch の、切り替えた先のモデル
-	Prompt         string `json:"prompt"`           // 話しかけのフックの、ターンを始めた入力
-	ToolName       string `json:"tool_name"`        // ツールを使う前のフックの、使うツールの名前
-	Host           string `json:"-"`                // AI のプログラムのプロセス id（フックが --host で渡す）
-	Woken          bool   `json:"-"`                // 起こす知らせで始まったターン（フックが --woken で渡す。渡せない AI のプログラムは、その AI の事情で入力から見分ける。hookPrompt。知らせをそのまま入力の道で受ける AI のプログラムは、talked に添える入力を常駐が照らす）
-	Titled         bool   `json:"-"`                // formatHook の答えに sessionTitle を書くか（それを読む AI のプログラムだけ。知らない項目のある JSON を断る AI がある）
-	Cwd            string `json:"cwd"`              // AI のセッションのフォルダ
-	AgentID        string `json:"agent_id"`         // サブエージェントの中のフックなら、そのサブエージェントの id（Claude Code）
-	StopHookActive bool   `json:"stop_hook_active"` // ターンの終わりのフックが止めて続けさせた続きのターンの終わり（Claude Code）
+	SessionID      string          `json:"session_id"`
+	TranscriptPath string          `json:"transcript_path"`
+	HookEventName  string          `json:"hook_event_name"`  // 話しかけのフックのイベント名（Claude Code は UserPromptSubmit、Gemini CLI は BeforeAgent。無ければ UserPromptSubmit）
+	Model          string          `json:"model"`            // SessionStart のモデル
+	ToModel        string          `json:"to_model"`         // PostModelSwitch の、切り替えた先のモデル
+	Prompt         string          `json:"prompt"`           // 話しかけのフックの、ターンを始めた入力
+	ToolName       string          `json:"tool_name"`        // ツールを使う前・使い終えた・許可を求めたフックの、ツールの名前
+	ToolInput      json.RawMessage `json:"tool_input"`       // ツールを使い終えた・許可を求めたフックの、ツールに渡した入力
+	Host           string          `json:"-"`                // AI のプログラムのプロセス id（フックが --host で渡す）
+	Woken          bool            `json:"-"`                // 起こす知らせで始まったターン（フックが --woken で渡す。渡せない AI のプログラムは、その AI の事情で入力から見分ける。hookPrompt。知らせをそのまま入力の道で受ける AI のプログラムは、talked に添える入力を常駐が照らす）
+	Titled         bool            `json:"-"`                // formatHook の答えに sessionTitle を書くか（それを読む AI のプログラムだけ。知らない項目のある JSON を断る AI がある）
+	Cwd            string          `json:"cwd"`              // AI のセッションのフォルダ
+	AgentID        string          `json:"agent_id"`         // サブエージェントの中のフックなら、そのサブエージェントの id（Claude Code）
+	StopHookActive bool            `json:"stop_hook_active"` // ターンの終わりのフックが止めて続けさせた続きのターンの終わり（Claude Code）
 	// Rename は、作業名を ADE のワークスペースの表示名にも書く（dir は AI のセッションのフォルダ。答えを書いたあとに呼ぶ。nil なら書かない）
 	Rename func(dir, name string) `json:"-"`
 	// Thread は、プロセス id host の AI のプログラムがセッション session で動いているときの、チャットスレッドの id（その AI の事情で読む。nil か空なら送らない）
@@ -346,7 +349,7 @@ type contextUse struct {
 type contextReader func(hook hookInput) (use contextUse, ok bool)
 
 // sendContextUse は、セッションの今のコンテキストの量と物差しを常駐に送る（読めなければ読めないと送る）。道具を使い終えた・ターンが終わった・利用者に道具の許可を求めたフックなら、
-// その印（event）も添える。サブエージェントの中のフックは、量を読まずに、道具を使い終えた・許可を求めた印だけを送る（量は親の会話の物ではない。サブエージェントを待つ間も AI は動いている）。
+// その印（event）と、道具を使い終えた・許可を求めたフックなら道具の鍵（tool。toolKey）も添える。サブエージェントの中のフックは、量を読まずに、道具を使い終えた・許可を求めた印だけを送る（量は親の会話の物ではない。サブエージェントを待つ間も AI は動いている）。
 // 許可を求めたフックも量を読まない。
 // 何も書かない（AI のコンテキストを使わない。許可を求めたフックでは、何も書かなければ AI のプログラムがいつもどおり利用者に聞く）。常駐が立っていない・セッション id が無いなら何もしない（答えは読まない）
 func sendContextUse(hook hookInput, read contextReader, api hookAPI) {
@@ -357,6 +360,9 @@ func sendContextUse(hook hookInput, read contextReader, api hookAPI) {
 	event := hookEvent(hook.HookEventName)
 	if event != "" {
 		body["event"] = event
+	}
+	if key := toolKey(hook); key != "" && (event == aiwire.EventToolUsed || event == aiwire.EventPermissionAsked) {
+		body["tool"] = key
 	}
 	if hook.AgentID != "" && event != aiwire.EventToolUsed && event != aiwire.EventPermissionAsked {
 		return
@@ -371,6 +377,21 @@ func sendContextUse(hook hookInput, read contextReader, api hookAPI) {
 	}
 	b, _ := json.Marshal(body)
 	_, _ = api(b)
+}
+
+// toolKey は、許可を求めた道具と、それを使い終えた道具を突き合わせる鍵（サブエージェントの id・ツールの名前・入力から作る。ツールの名前が無ければ空）。
+// 許可を求めたフックの入力には道具の呼び出しの id が無いので、入力で見分ける（入力は、キーを並べ直して同じ物を同じ鍵にする）
+func toolKey(hook hookInput) string {
+	if hook.ToolName == "" {
+		return ""
+	}
+	input := []byte(hook.ToolInput)
+	var v any
+	if json.Unmarshal(input, &v) == nil {
+		input, _ = json.Marshal(v)
+	}
+	sum := sha256.Sum256([]byte(hook.AgentID + "\x00" + hook.ToolName + "\x00" + string(input)))
+	return hex.EncodeToString(sum[:12])
 }
 
 // hookEvent は、フックのイベント名 name の、POST /api/ai/context-use の event（どれでもなければ空）。

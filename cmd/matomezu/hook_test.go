@@ -187,11 +187,13 @@ func TestContextUseHookSendsTheUse(t *testing.T) {
 	}
 	sendContextUse(hookInput{SessionID: "S1"}, read, nil)
 	space, _ := json.Marshal(process.Space())
+	bash := toolKey(hookInput{ToolName: "Bash"})
+	sub := toolKey(hookInput{ToolName: "Bash", AgentID: "a1"})
 	want := []string{
-		`{"contextUse":{"used":120000,"aiScale":300000},"event":"tool-used","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1"}`,
+		`{"contextUse":{"used":120000,"aiScale":300000},"event":"tool-used","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1","tool":"` + bash + `"}`,
 		`{"contextUse":"unknown","event":"turn-ended","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1"}`,
 		`{"event":"tool-used","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1"}`,
-		`{"event":"permission-asked","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1"}`,
+		`{"event":"permission-asked","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1","tool":"` + sub + `"}`,
 	}
 	if strings.Join(sent, "\n") != strings.Join(want, "\n") || reads != 2 {
 		t.Fatalf("sent = %v, reads = %d", sent, reads)
@@ -473,5 +475,26 @@ func TestTalkedTellsThePartMismatchWhenTheServerDoesNot(t *testing.T) {
 	talked(&out, hookInput{SessionID: "S1", PartMismatch: m}, "", formatHook, old)
 	if !strings.Contains(out.String(), "/old/matomezu update") {
 		t.Fatalf("an old server: %q", out.String())
+	}
+}
+
+// 道具の鍵は、許可を求めたフックと使い終えたフックで、同じサブエージェントの同じ道具・同じ入力なら（キーの並びが違っても）同じになり、ほかは違う
+func TestToolKeyMatchesTheAskedToolWithTheUsedOne(t *testing.T) {
+	asked := readHookInput(strings.NewReader(`{"hook_event_name":"PermissionRequest","agent_id":"a1","tool_name":"Bash","tool_input":{"command":"ls","timeout":5}}`))
+	used := readHookInput(strings.NewReader(`{"hook_event_name":"PostToolUse","agent_id":"a1","tool_name":"Bash","tool_use_id":"x","tool_input":{"timeout":5, "command":"ls"}}`))
+	if toolKey(asked) == "" || toolKey(asked) != toolKey(used) {
+		t.Fatalf("asked %q, used %q", toolKey(asked), toolKey(used))
+	}
+	for _, other := range []string{
+		`{"agent_id":"a2","tool_name":"Bash","tool_input":{"command":"ls","timeout":5}}`,
+		`{"agent_id":"a1","tool_name":"Bash","tool_input":{"command":"pwd","timeout":5}}`,
+		`{"agent_id":"a1","tool_name":"Read","tool_input":{"command":"ls","timeout":5}}`,
+	} {
+		if toolKey(readHookInput(strings.NewReader(other))) == toolKey(asked) {
+			t.Fatalf("%s has the same key", other)
+		}
+	}
+	if toolKey(hookInput{}) != "" {
+		t.Fatal("a key without a tool name")
 	}
 }
