@@ -43,11 +43,10 @@ func (codexMCPCmd) Run() error {
 }
 
 type codexHookCmd struct {
-	Prompt          codexPromptCmd          `cmd:"" help:"UserPromptSubmit: tell matomezu the user talked, and add the notes that wait for AI."`
-	Model           codexModelCmd           `cmd:"" help:"SessionStart: tell matomezu the session's model and how much context it uses."`
-	Stop            codexStopCmd            `cmd:"" help:"Stop: write the work title to the display name of the ADE workspace this session runs in, if any, and tell matomezu how much context the session uses (prints nothing)."`
-	ContextUse      codexContextUseCmd      `cmd:"" name:"context-use" help:"PostToolUse and PostCompact: tell matomezu how much context the session uses, read from its rollout (prints nothing)."`
-	PermissionAsked codexPermissionAskedCmd `cmd:"" name:"permission-asked" help:"PermissionRequest: tell matomezu the session asks the user for leave to use a tool, so that it is not taken as stalled while it waits (prints nothing: the user is asked as usual)."`
+	Prompt     codexPromptCmd     `cmd:"" help:"UserPromptSubmit: tell matomezu the user talked, and add the notes that wait for AI."`
+	Model      codexModelCmd      `cmd:"" help:"SessionStart: tell matomezu the session's model and how much context it uses."`
+	Stop       codexStopCmd       `cmd:"" help:"Stop: write the work title to the display name of the ADE workspace this session runs in, if any, and tell matomezu how much context the session uses (prints nothing)."`
+	ContextUse codexContextUseCmd `cmd:"" name:"context-use" help:"PostToolUse, PostCompact and PermissionRequest: tell matomezu how much context the session uses, read from its rollout, and that a tool was used or the user is asked for leave to use one (prints nothing: the user is asked as usual)."`
 }
 
 type codexStopCmd struct{}
@@ -66,17 +65,6 @@ type codexContextUseCmd struct{}
 
 // Run は、ツールを使ったあとと圧縮のあとに、コンテキストの量を知らせる
 func (codexContextUseCmd) Run() error {
-	codexDev()
-	hook := stdinHook()
-	hook.Host = hookHost(codexprogram.HooksSendHost)
-	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
-	return nil
-}
-
-type codexPermissionAskedCmd struct{}
-
-// Run は、道具の使用の許可を利用者に求めたことを知らせる（何も書かない。利用者にはいつもどおり聞く）
-func (codexPermissionAskedCmd) Run() error {
 	codexDev()
 	hook := stdinHook()
 	hook.Host = hookHost(codexprogram.HooksSendHost)
