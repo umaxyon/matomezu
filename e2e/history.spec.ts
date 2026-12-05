@@ -130,8 +130,14 @@ async function aiReady(page: Page) {
       },
     })
   }
+  // 渡るのは行った AI のワークルームの物だけなので、その AI のセッション（テストの用意は参加の id と同じ）で読む
+  const session = ai["X-Matomezu-Participant"]
   const undone = async () =>
-    ((await (await page.request.get("/api/ai/awaiting", { headers: ai })).json()) as { undone: unknown[] }).undone
+    (
+      (await (await page.request.get(`/api/ai/awaiting?session=${session}`, { headers: ai })).json()) as {
+        undone: unknown[]
+      }
+    ).undone
   return { rename, undone }
 }
 

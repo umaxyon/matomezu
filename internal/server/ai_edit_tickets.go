@@ -43,15 +43,22 @@ type AIEditTicket struct {
 	Failed  bool     `json:"failed,omitempty"`  // アクションが返した変え方で失敗にした
 	Changed []string `json:"changed,omitempty"` // 失敗にしたときの、変わった・無くなった物の id
 	Removed string   `json:"removed,omitempty"` // アクションが返した変え方で、郵便が消えたと記したときの消えたわけ（limit か user。空ならそうしていない）
+	// Workroom は、開いた AI の入っているワークルームの id（入っていなければ noWorkroom。AI でない者が開いた物は空で、どの AI にも渡す）
+	Workroom string `json:"workroom,omitempty"`
+}
+
+// toldTo は、AI 編集チケット t を、ワークルーム workroom（入っていなければ noWorkroom）の AI に渡すか
+func (t AIEditTicket) toldTo(workroom string) bool {
+	return t.Workroom == "" || t.Workroom == workroom
 }
 
 // changedTickets は、対象の種類 subject のアクションが返した変え方 c のとおりに AI 編集チケットの並び list を作り直す（作る・閉じる・失敗にする・消えたと記す。
-// 閉じる・失敗にする・消えたと記すのは、まだ待っている物だけ）。
+// 閉じる・失敗にする・消えたと記すのは、まだ待っている物だけ）。作る物は、行った者のワークルーム workroom（AIEditTicket.Workroom）を持つ。
 // 変えなければ false
-func changedTickets(list []AIEditTicket, subject string, c engine.AIEditTicketChange, at string) ([]AIEditTicket, bool) {
+func changedTickets(list []AIEditTicket, subject string, c engine.AIEditTicketChange, at, workroom string) ([]AIEditTicket, bool) {
 	list = slices.Clone(list)
 	if c.Outcome == "open" {
-		return append(list, AIEditTicket{Key: c.Key, Subject: subject, Book: c.Book, At: at}), true
+		return append(list, AIEditTicket{Key: c.Key, Subject: subject, Book: c.Book, At: at, Workroom: workroom}), true
 	}
 	i := slices.IndexFunc(list, func(t AIEditTicket) bool {
 		return t.Key == c.Key && t.Book == c.Book && (t.Subject == "" || t.Subject == subject) && !t.Failed && t.Removed == ""
@@ -73,9 +80,9 @@ func changedTickets(list []AIEditTicket, subject string, c engine.AIEditTicketCh
 	return list, true
 }
 
-// recordedTickets は、AI のアクション act がページとフォルダ unseen を変えたことを AI 編集チケットの並び list に足す
-func recordedTickets(list []AIEditTicket, act string, at string, unseen []string) []AIEditTicket {
-	list = append(slices.Clone(list), AIEditTicket{Act: act, Unseen: unseen, At: at})
+// recordedTickets は、ワークルーム workroom（AIEditTicket.Workroom）の AI のアクション act がページとフォルダ unseen を変えたことを AI 編集チケットの並び list に足す
+func recordedTickets(list []AIEditTicket, act, at, workroom string, unseen []string) []AIEditTicket {
+	list = append(slices.Clone(list), AIEditTicket{Act: act, Unseen: unseen, At: at, Workroom: workroom})
 	// 多すぎたら、見られていない物の古い方から捨てる（消えた物は AI に渡すまで残す）。それも無ければ、消えた物の古い方から捨てる。
 	// Key で見分ける物は捨てない（アクションが閉じる・失敗にする・消えたと記すまで残す）
 	for len(list) > aiEditTicketsMax {
@@ -89,6 +96,24 @@ func recordedTickets(list []AIEditTicket, act string, at string, unseen []string
 		list = slices.Delete(list, i, i+1)
 	}
 	return list
+}
+
+// ticketsOutside は、AI 編集チケットの並び list から、ワークルーム rooms の AI が行った物を外す。変えなければ false
+func ticketsOutside(list []AIEditTicket, rooms map[string]bool) ([]AIEditTicket, bool) {
+	out := slices.DeleteFunc(slices.Clone(list), func(t AIEditTicket) bool { return rooms[t.Workroom] })
+	return out, len(out) != len(list)
+}
+
+// workroomsGone は、レコードの変わり records が消すワークルーム（役 workrooms の種類のレコード）の id（h.mu を持って呼ぶ）
+func (h *Hub) workroomsGone(records []engine.RecordChange) map[string]bool {
+	subject := h.roles["workrooms"]
+	gone := map[string]bool{}
+	for _, c := range records {
+		if subject != "" && c.Subject == subject && string(c.Record) == removedRecord {
+			gone[c.ID] = true
+		}
+	}
+	return gone
 }
 
 // prunedTickets は、消すブック books（その中のページとフォルダの id と、消すブックの外のページ・バインダの id は gone）の分を AI 編集チケットの並び list から外す:
@@ -203,12 +228,12 @@ func (h *Hub) titleOfStageEntry(id string) (string, bool) {
 	return "", false
 }
 
-// tell は、AI 編集チケットの並びの古い順に each を呼び、渡した（true を返した）物に、AI に渡した印を付けて書く（h.mu を持って呼ぶ）
-func (h *Hub) tell(each func(t AIEditTicket) bool) error {
+// tell は、AI 編集チケットの並びのうち、ワークルーム workroom の AI に渡す物（toldTo）の古い順に each を呼び、渡した（true を返した）物に、AI に渡した印を付けて書く（h.mu を持って呼ぶ）
+func (h *Hub) tell(workroom string, each func(t AIEditTicket) bool) error {
 	list := slices.Clone(h.aiEditTickets)
 	told := false
 	for i, t := range list {
-		if each(t) && !t.Told {
+		if t.toldTo(workroom) && each(t) && !t.Told {
 			list[i].Told = true
 			told = true
 		}
@@ -227,12 +252,12 @@ type UndoneAIEditTicket struct {
 	Lost  json.RawMessage `json:"lost"`
 }
 
-// TellUndone は、見られる前に消えた AI の変更の全部（ゴミ箱の中の物は除く。変えた順）を返し、AI に渡した印を付ける
-func (h *Hub) TellUndone() ([]UndoneAIEditTicket, error) {
+// TellUndone は、見られる前に消えた AI の変更の全部（ゴミ箱の中の物は除く。変えた順）のうち、ワークルーム workroom の AI に渡す物を返し、渡した印を付ける
+func (h *Hub) TellUndone(workroom string) ([]UndoneAIEditTicket, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	out := []UndoneAIEditTicket{}
-	err := h.tell(func(t AIEditTicket) bool {
+	err := h.tell(workroom, func(t AIEditTicket) bool {
 		given := false
 		if t.Key != "" {
 			return false
@@ -259,12 +284,12 @@ type FailedAIEditTicket struct {
 	Changed []string `json:"changed"`
 }
 
-// TellFailed は、アクションが返した変え方で失敗にした AI 編集チケットの全部（ゴミ箱の中のブックの物は除く。変えた順）を返し、AI に渡した印を付ける
-func (h *Hub) TellFailed() ([]FailedAIEditTicket, error) {
+// TellFailed は、アクションが返した変え方で失敗にした AI 編集チケットの全部（ゴミ箱の中のブックの物は除く。変えた順）のうち、ワークルーム workroom の AI に渡す物を返し、渡した印を付ける
+func (h *Hub) TellFailed(workroom string) ([]FailedAIEditTicket, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	out := []FailedAIEditTicket{}
-	err := h.tell(func(t AIEditTicket) bool {
+	err := h.tell(workroom, func(t AIEditTicket) bool {
 		title, ok := h.titleOfToldBook(t.Book)
 		if !t.Failed || !ok {
 			return false
@@ -286,12 +311,12 @@ type RemovedAIEditTicket struct {
 	Cause string `json:"cause"`
 }
 
-// TellRemoved は、アクションが返した変え方で消えたと記した AI 編集チケットの全部（ゴミ箱の中のブックの物は除く。変えた順）を返し、AI に渡した印を付ける
-func (h *Hub) TellRemoved() ([]RemovedAIEditTicket, error) {
+// TellRemoved は、アクションが返した変え方で消えたと記した AI 編集チケットの全部（ゴミ箱の中のブックの物は除く。変えた順）のうち、ワークルーム workroom の AI に渡す物を返し、渡した印を付ける
+func (h *Hub) TellRemoved(workroom string) ([]RemovedAIEditTicket, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	out := []RemovedAIEditTicket{}
-	err := h.tell(func(t AIEditTicket) bool {
+	err := h.tell(workroom, func(t AIEditTicket) bool {
 		title, ok := h.titleOfToldBook(t.Book)
 		if t.Removed == "" || !ok {
 			return false
@@ -305,15 +330,16 @@ func (h *Hub) TellRemoved() ([]RemovedAIEditTicket, error) {
 	return out, nil
 }
 
-// forgetToldAIEditTickets は、AI に渡した、見られる前に消えた AI の変更と、失敗にした・消えたと記した AI 編集チケットを消す（利用者トリガートークのとき。h.mu を持って呼ぶ）。
+// forgetToldAIEditTickets は、ワークルーム workroom の AI に渡した、見られる前に消えた AI の変更と、失敗にした・消えたと記した AI 編集チケットを消す（その AI への利用者トリガートークのとき。h.mu を持って呼ぶ）。
 // Act の物に、まだ見られていない物が残っていれば、消えた分（AI に見せない所に在って渡せなかった分も）を外して残す（残りが見えるか消えるまで待つ）
-func (h *Hub) forgetToldAIEditTickets() error {
-	if !slices.ContainsFunc(h.aiEditTickets, func(t AIEditTicket) bool { return t.Told }) {
+func (h *Hub) forgetToldAIEditTickets(workroom string) error {
+	forgotten := func(t AIEditTicket) bool { return t.Told && t.toldTo(workroom) }
+	if !slices.ContainsFunc(h.aiEditTickets, forgotten) {
 		return nil
 	}
 	kept := make([]AIEditTicket, 0, len(h.aiEditTickets))
 	for _, t := range h.aiEditTickets {
-		if !t.Told {
+		if !forgotten(t) {
 			kept = append(kept, t)
 		} else if t.Key == "" && len(t.Unseen) > 0 {
 			t.Lost, t.Told = nil, false

@@ -195,7 +195,7 @@ func (h *Hub) putOutsidePagesForTest(pages []json.RawMessage) error {
 		return err
 	}
 	out.Folders = append(out.Folders, engine.RowChange{ID: storage.HomeID, Row: home})
-	plan, err := h.planWrites(out, "host", "", stamp())
+	plan, err := h.planWrites(out, "host", "", stamp(), "")
 	if err != nil {
 		return err
 	}
@@ -392,7 +392,7 @@ func (h *Hub) putWholeBookForTest(id string, body json.RawMessage, base int64, q
 			out.Folders = append(out.Folders, engine.RowChange{ID: gone, Removed: true})
 		}
 	}
-	plan, err := h.planWrites(out, "host", "", stamp())
+	plan, err := h.planWrites(out, "host", "", stamp(), "")
 	if err != nil {
 		return 0, false, err
 	}
