@@ -29,7 +29,7 @@ test("ブロックは原文の順で、見出しの深さと段落の文中の�
 // 段落の文中の要素の種類
 const kinds = (text: string) => inlines(only(text)).map(i => i.kind)
 
-test("日本語の句読点の後で閉じる太字・斜体・打ち消し線も、閉じとみなす（M-0445）", () => {
+test("日本語の句読点の後で閉じる太字・斜体・打ち消し線も、閉じとみなす", () => {
   const text = "「**書庫か、**対象の…」"
   expect(kinds(text)).toEqual(["text", "strong", "text"])
   expect(at(text, inlines(only(text))[1]!.range)).toBe("**書庫か、**")
