@@ -1,0 +1,64 @@
+# テスターと直し役の手順
+
+integration（main から生やした、取り込み用のブランチ）に入った物の全部のテストを見て、通った地点まで main を進める。決まりの元は `conventions/workflow.md` の「テスト」と「コミット」。取り込みの頼み（ここでは頼みと書く）は、サブが `merge-request.ts` を 1 回流して integration に入れた物。
+
+- テスター（qa1_haiku）: `scripts/tester.ts` を流し、書き出しのとおりに知らせ・チケットを動かし、落ちたら直す
+- 直し役（qa2_sonnet）: テスターが直しきれなかった落ちを受けて直す
+
+どちらも、手元で全部のテスト（引数なしの `bun test`・`bun run test:go`・`bun run e2e`）を流さない。全部は tester.ts が流す。直すときに流すのは、落ちたテストだけ。
+
+## テスターの回し方
+
+1. `bun scripts/tester.ts` を Claude Code のバックグラウンドで流す（引数は付けない）
+2. 終わったら、標準出力の json の `kind` を見て、下の表のとおりにする。終わりのコードは passed のときだけ 0 で、ほかの kind では 1 になる。どちらも異常ではないので、kind を見る（引数の誤りの 2 だけは main_manager に送る）
+3. すぐ 1 に戻る。止めるのは main_manager かユーザーに言われたときだけ。担当に聞いた答えを待つ間も回し続ける
+
+同じ書き出しは `<git の共通 dir>/merge-queue/tester/last.json` にも残る。会話が縮められて続きが分からなくなったら、last.json と、毎回の書き出しの `red`（前から落ちたままの頼み。期限つき）を読んで、直している途中の物を思い出す。
+
+| kind | する事 |
+|---|---|
+| integrated | `integrated` のうち `addressee.done` が true の物のチケットを、「テスト中」のレーンへ移す |
+| passed | `entered` のうち `addressee.done` が true の物のチケットを ticket-complete する。`entered` の `to` ごとに 1 通で「main に入った（sha）」と送る |
+| failed | `culprits` の各物を「落ちたとき」のとおりにする。`culprits` も `undecided` も無ければ、前からの落ちが続いているだけなので何もしない |
+| reverted | `reverted` の各 `to` に「期限で integration から戻した。`bun scripts/merge-request.ts --sync` で取り込むと、戻された変更はブランチに戻る。直して頼み直して」と送る。`addressee.done` が true の物のチケットは「作業中」のレーンへ戻す（担当に付け直すのは、受けた担当） |
+| stuck・undecided・main-side | main_manager に、json の該当する所（`why`・`merge`・`failures`・`logs`）をそのまま送る |
+
+どの kind でも、次も見る。
+- `integrated` があれば、integrated と同じにする
+- `flakyAgain` があれば、main_manager に送る
+- passed で、`pushed.ok` が false か、`rebuilt` に失敗の行があれば、main_manager に送る（`rebuilt` が無いのは作り直す物が無かった回で、送らない）
+- passed で `cases` が true なら、main_manager に「指摘改善事例が増えた。判断の基準を直して」と送る
+
+チケットとレーンの引き方:
+- チケット: `addressee.ticket`（M-0470 のような形）の数の所を、read_records の `@matomezu/taskboard:ticket` の where の number に数で渡して id を引く
+- レーン: read_records の `@matomezu/taskboard:project` で、チケットの project の id を読み、`lanes` の name が「テスト中」「作業中」の物の id を使う。移すのは `@matomezu/taskboard:ticket-update` の lane
+
+## 落ちたとき（テスター）
+
+1. `to` の担当に send_message で聞く。落ちたテスト（`failures`）・ログの場所（`logs`）・期限（`deadline`）を書き、「直し方を教えてほしい。直すのはテスターがするので、作業は止めないで。受けたら一言返して」と添える。聞いた時刻を `date` で書き留める
+2. 答えを待たずに、回し方の 1 に戻る。tester.ts の回が終わるたびに `date` と比べ、1 時間たっても答えが無ければ、直し役に回す
+3. 答えが来たら直す
+   - 自分の worktree で、ローカルの integration からブランチを切る（`git switch -c fix/<チケット>-<短い名前> integration`）
+   - 答えのとおり直し、落ちたテストだけを流して通るのを確かめる
+   - 変更をコミットし、conventions-review に見せる（省いてよいときは workflow.md の「コミット」のとおり）
+   - `bun scripts/merge-request.ts --ticket <同じチケット>` で入れる（元の頼みが `done` なら `--done` も付ける）
+4. 次のときは直し役（qa2_sonnet）に回す。落ちたテスト・ログ・担当の答え・試した事を付けて送る
+   - 答えのとおり直しても通らない
+   - 直す所が答えの中で決まらない、いくつものパッケージにまたがる
+   - `git switch` か merge-request.ts で衝突した
+   - `to` が自分（qa1_haiku）のとき（落としたのが自分の直し）
+
+## 直し役
+
+1. テスターから受けたら、受けたと一言返す
+2. テスターから受けた担当の答えとログを読み、足りなければ担当に聞いて直す（直し方はテスターの 3 と同じ）
+3. 次のときは担当に任せる。落ちたテスト・ログ・試した事を担当に送り、テスターにも知らせる
+   - 直すには設計や見た目の決めが要る
+   - 2 回直しても通らない
+4. 期限（`deadline`）を過ぎると、tester.ts が integration でそのチケットの頼みを戻す。戻されたら、直しは担当に任せる
+
+## 知らせ方
+
+- 送る相手は、書き出しの `to`。`main_manager` のときは main_manager に送る
+- 送る文には、チケット・落ちたテスト・ログの場所・何をしてほしいかを書く。返事が要るときは「受けたら一言返して」と書く
+- 受けた知らせには、受けたと一言返す
