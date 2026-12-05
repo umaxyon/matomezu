@@ -1,4 +1,4 @@
-// 取り込みのキューがテストを流す間の、機械の重さの記録と、e2e の落ちに添える一言。
+// テスターがテストを流す間の、機械の重さの記録と、e2e の落ちに添える一言。
 // 記録（startLoadRecord）は 5 秒ごとに load.log へ 1 行の json を足す: 1 分の loadavg・CPU の待ち（/proc/pressure/cpu の some avg10）・
 // steal（WSL などで外に取られた CPU の割合）・CPU を使った上位のプロセスと、それを worktree ごとに足した物。
 // メモリは、機械の空き（/proc/meminfo の MemAvailable）と、プロセスの RSS（/proc/<pid>/statm）を worktree ごとに足した物（多い順の上位）。
