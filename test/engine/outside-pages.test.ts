@@ -6,7 +6,7 @@ import { HOME_ID } from "../../web/src/core/folders"
 import "../../web/src/engine/engine"
 import type { AnyPage } from "../../web/src/core/schema/book"
 import { drawingPage, testBook } from "../lineup"
-import { worldRows } from "../support"
+import { unmarked, worldRows } from "../support"
 
 const engine = globalThis as unknown as { matomezuPerform(input: string): string }
 const NOW = "2026-11-20T00:00:00.000Z"
@@ -79,7 +79,7 @@ test("利用者が直しているブックの外のページを、編集ロッ�
 test("ブックの外の可変ページの中身をずらしたら、ブックを添えずにページだけを知らせる", () => {
   const out = performOn([{ action: UPDATE, args: { grows: "all" }, on: { page: "x1" } }])
   expect(out).toMatchObject({ ok: true })
-  expect(out.notice).toBe(
+  expect(unmarked(out.notice ?? "")).toBe(
     "The contents of a variable page were shifted by whole papers, so every position there changed (page x1 by 1 paper(s) right and 1 down); read_page before using positions.",
   )
 })

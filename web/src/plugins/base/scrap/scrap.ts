@@ -4,6 +4,7 @@
 import { z } from "zod"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
 import type { Point, Rect, Size } from "../../../core/geom"
+import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import type { ItemPage } from "../../../core/placed"
 import { kit } from "../kit"
@@ -82,7 +83,7 @@ export const SCRAP = kit.defineSubject({
     page: { type: "text", of: s => s.page },
   },
   aiList: { order: { key: "cutAt", dir: "desc" }, limit: 20 },
-  aiBrief: s => `${s.page} ${s.area.w}x${s.area.h} at ${s.area.x},${s.area.y} x${s.scale}`,
+  aiBrief: s => `${idInText(s.page)} ${s.area.w}x${s.area.h} at ${s.area.x},${s.area.y} x${s.scale}`,
 })
 
 // スクラップトレイ: 書庫ホームのシステムフォルダ。中には物を置かず、書庫の画面で開くと、中身の代わりにスクラップ（SCRAP）のサムネイルを並べる

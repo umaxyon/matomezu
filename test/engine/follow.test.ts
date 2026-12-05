@@ -9,7 +9,7 @@ import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { WORKROOM } from "../../web/src/plugins/base/participant/workroom"
 import { CURRENT_WORK } from "../../web/src/plugins/taskboard/current-work"
 import type { Project } from "../../web/src/plugins/taskboard/project"
-import { CORE_CATALOG } from "../support"
+import { CORE_CATALOG, unmarked } from "../support"
 
 const engine = globalThis as unknown as { matomezuPerform(input: string): string }
 const T = (id: string) => `@matomezu/taskboard:${id}`
@@ -95,7 +95,7 @@ test("通れば、応じて変えたレコードが records に載り、notice �
       expect.objectContaining({ subject: T("ticket-history") }),
     ]),
   )
-  expect(out.notice).toContain(`${CURRENT_WORK.id} ${room}`)
+  expect(unmarked(out.notice ?? "")).toContain(`${CURRENT_WORK.id} ${room}`)
 })
 
 test("行った AI のワークルームに宛てた常駐メッセージ（常駐は送らない）は、notice に書く。利用者が行ったなら書かない", () => {

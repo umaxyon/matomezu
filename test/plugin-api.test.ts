@@ -252,6 +252,7 @@ test("matomezu が出す名前", () => {
     "growOf",
     "grownArea",
     "hasOpenedPage",
+    "idInText",
     "idRef",
     "inPaper",
     "inPlaceText",

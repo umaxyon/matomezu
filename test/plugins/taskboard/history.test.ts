@@ -7,7 +7,7 @@ import { withCounters, withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket"
 import { HISTORY, type HistoryRecord, rowWorkrooms } from "../../../web/src/plugins/taskboard/ticket-history"
-import { CORE_CATALOG, newStore } from "../../support"
+import { CORE_CATALOG, newStore, unmarked } from "../../support"
 
 const LOG = "ticket-body-updated"
 const A = (id: string) => `@matomezu/taskboard:${id}`
@@ -100,6 +100,12 @@ test("ロック中のチケットは直せず消せない。AI は掛けられ�
   expect(user(A("ticket-update"), { name: "z" }, { record: ticket }).ok).toBe(true)
 })
 
+// 知らせの文から id の印を外す
+const unmarkedPayloads = (done: object) => ({
+  ...done,
+  payloads: (done as { payloads?: { text: string }[] }).payloads?.map(p => ({ ...p, text: unmarked(p.text) })),
+})
+
 test("AI がほかのワークルームを担当に入れると、そのワークルームの AI に知らせる（いなければ送らないだけ）。自分・もういた担当・利用者が行ったときは知らせない", () => {
   const { user, act, room, project } = completing()
   const me = room("あ")
@@ -109,7 +115,7 @@ test("AI がほかのワークルームを担当に入れると、そのワー�
     payloads?: unknown
     result: { ticket: string }
   }
-  expect(added).toMatchObject({
+  expect(unmarkedPayloads(added)).toMatchObject({
     ok: true,
     payloads: [
       {
@@ -121,7 +127,9 @@ test("AI がほかのワークルームを担当に入れると、そのワー�
   })
   const ticket = added.result.ticket
   // もういる担当には送らず、新しく入った分だけ（主担当でなければ as its lead は付かない）
-  expect(act(ai(me), "ticket-update", { assignees: [other, me, third] }, { record: ticket })).toMatchObject({
+  expect(
+    unmarkedPayloads(act(ai(me), "ticket-update", { assignees: [other, me, third] }, { record: ticket })),
+  ).toMatchObject({
     ok: true,
     payloads: [{ to: { workroom: "う" }, text: `Your workroom was assigned to the ticket T-0002 "x" (${ticket}).` }],
   })

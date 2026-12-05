@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -43,6 +44,14 @@ type idHeads map[string][]idKnown
 
 // idHeads は、今の知っている id の先頭 8 文字の表（h.mu を持たずに呼ぶ）
 func (h *Hub) idHeads() idHeads {
+	h.mu.Lock()
+	heads := h.idHeadsHeld()
+	h.mu.Unlock()
+	return heads
+}
+
+// idHeadsHeld は、今の知っている id の先頭 8 文字の表（h.mu を持って呼ぶ）
+func (h *Hub) idHeadsHeld() idHeads {
 	heads := idHeads{}
 	seen := map[string]bool{}
 	add := func(id, kind string, body json.RawMessage) {
@@ -52,7 +61,6 @@ func (h *Hub) idHeads() idHeads {
 		seen[id] = true
 		heads[id[:idHeadLen]] = append(heads[id[:idHeadLen]], idKnown{id: id, kind: kind, body: body})
 	}
-	h.mu.Lock()
 	for id, b := range h.books {
 		add(id, "book", b.body)
 	}
@@ -77,13 +85,61 @@ func (h *Hub) idHeads() idHeads {
 			add(id, kind, nil)
 		}
 	}
-	h.mu.Unlock()
 	if ids, err := h.store.AssetIDs(); err == nil {
 		for _, id := range ids {
 			add(id, "asset", nil)
 		}
 	}
 	return heads
+}
+
+// idMarkOpen・idMarkClose は、matomezu が組む文に埋めた id を囲む印（エンジンの idInText。私用領域の文字で、JSON の文字列にしても変わらない）
+const (
+	idMarkOpen  = "\uE000"
+	idMarkClose = "\uE001"
+)
+
+// idMarked は、文の中の印で囲んだ id 1 つ
+var idMarked = regexp.MustCompile(idMarkOpen + "([^" + idMarkOpen + idMarkClose + "]*)" + idMarkClose)
+
+// idInText は、id を、常駐が組む AI に見せる文に埋める形にした物（エンジンの idInText と同じ印）
+func idInText(id string) string { return idMarkOpen + id + idMarkClose }
+
+// short は、文 s の印で囲んだ id を AI に見せる形にして印を外した文: 知っている id で先頭 8 文字がほかと重ならない物は先頭 8 文字に、ほかは完全な id に
+func (heads idHeads) short(s string) string {
+	return idMarked.ReplaceAllStringFunc(s, func(m string) string {
+		id := m[len(idMarkOpen) : len(m)-len(idMarkClose)]
+		if len(id) > idHeadLen {
+			if hits := heads[id[:idHeadLen]]; len(hits) == 1 && hits[0].id == id {
+				return id[:idHeadLen]
+			}
+		}
+		return id
+	})
+}
+
+// shortMarked は、文 s の印で囲んだ id を AI に見せる形にして印を外した文（印が無ければ表を作らない。h.mu を持たずに呼ぶ）
+func (h *Hub) shortMarked(s string) string {
+	if !strings.Contains(s, idMarkOpen) {
+		return s
+	}
+	return h.idHeads().short(s)
+}
+
+// shortMarkedHeld は、shortMarked の、h.mu を持って呼ぶ物
+func (h *Hub) shortMarkedHeld(s string) string {
+	if !strings.Contains(s, idMarkOpen) {
+		return s
+	}
+	return h.idHeadsHeld().short(s)
+}
+
+// fullMarked は、文 s の印を外し、印で囲んだ id を完全な id のまま残した文（AI の口で縮めない所・ほかのホストへ渡す所）
+func fullMarked(s string) string {
+	if !strings.Contains(s, idMarkOpen) {
+		return s
+	}
+	return idMarked.ReplaceAllString(s, "$1")
 }
 
 // bodyTitle は、本文の title（無ければ空）
@@ -342,22 +398,33 @@ var shortenedPatterns = map[string]bool{
 	"GET /api/ai/workrooms":          true,
 }
 
-// shortWriter は、AI の口の答え（JSON）をためておき、書き終えたら、知っている id で先頭 8 文字がほかと重ならない文字の値とキーを先頭 8 文字に縮めて書く ResponseWriter
+// streamedPatterns は、答えをためずに流す AI の口（起こす知らせは行列に入れるときに縮める・画像は文でない）。ほかの口の答えは shortWriter が通す
+var streamedPatterns = map[string]bool{
+	"GET /api/ai/watch":              true,
+	"GET /api/ai/pages/{page}/image": true,
+}
+
+// shortWriter は、AI の口の答えをためておき、書き終えたら、文に埋めた印の id を AI に見せる形にし（shortMarked）、
+// values のときは JSON の文字の値とキーで丸ごと知っている id の物も、先頭 8 文字がほかと重ならなければ先頭 8 文字に縮めて書く ResponseWriter
 type shortWriter struct {
 	http.ResponseWriter
-	hub  *Hub
-	code int
-	body bytes.Buffer
+	hub    *Hub
+	values bool
+	code   int
+	body   bytes.Buffer
 }
 
 func (s *shortWriter) WriteHeader(code int)        { s.code = code }
 func (s *shortWriter) Write(b []byte) (int, error) { return s.body.Write(b) }
 func (s *shortWriter) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
-// finish は、ためた答えを、縮めて書く（JSON の 200 の答えだけ縮める）
+// finish は、ためた答えを、縮めて書く（印はどの答えでも。値は JSON の 200 の答えだけ）
 func (s *shortWriter) finish() {
 	out := s.body.Bytes()
-	if (s.code == 0 || s.code == http.StatusOK) && strings.HasPrefix(s.Header().Get("Content-Type"), "application/json") {
+	if bytes.Contains(out, []byte(idMarkOpen)) {
+		out = []byte(s.hub.shortMarked(string(out)))
+	}
+	if s.values && (s.code == 0 || s.code == http.StatusOK) && strings.HasPrefix(s.Header().Get("Content-Type"), "application/json") {
 		out = s.hub.shortened(out)
 	}
 	if s.code != 0 {
