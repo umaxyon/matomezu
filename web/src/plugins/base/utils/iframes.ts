@@ -1,8 +1,8 @@
 // ステージの中の iframe（HTML のページの文書など、同じオリジンの別の文書を描く所）: iframe の中の物を、ステージの物と同じに扱うための所。
 // iframe の中の要素・Range の画面の位置は、iframe の要素の位置と倍率で、いちばん外の窓の位置にする（screenRect）。要素を囲む物は、iframe の文書の外（iframe の要素の側）まで探す（closestOut）。
 // iframe の中の物は別の窓の物なので、instanceof では見分けない（nodeType で見る）。
-// iframe を描くビューは、文書を組んだら知らせる（addStageIframe）。知らせた iframe の中で押したキー・右クリックは、iframe の要素で起きたことにしてステージへ渡す
-// （キーバインド・右クリックのメニューが効く）。ステージの中で押したのを受ける物（鳥の道具など）は、知らせた iframe の文書でも受ける（onStageIframes）。
+// iframe を描くビューは、文書を組んだら知らせる（addStageIframe）。知らせた iframe の中で押したキー・右クリック・右ボタンの押し続け
+// （押す・押している間の動き・離す）は、iframe の要素で起きたことにしてステージへ渡す（キーバインド・右クリックのメニュー・長押しの道具のアイコンが効く）。ステージの中で押したのを受ける物（鳥の道具など）は、知らせた iframe の文書でも受ける（onStageIframes）。
 // 外を押したら閉じる物が、知らせた iframe の中の押しでも閉じるには onPressAnywhere で受ける（iframe の中の押しは外の文書へ届かないため）
 
 // node が要素か（どの窓の物でも）
@@ -137,10 +137,11 @@ function forwardEvents(frame: HTMLIFrameElement): () => void {
     })
     if (!frame.dispatchEvent(again)) e.preventDefault()
   }
-  const onMenu = (e: MouseEvent) => {
+  // マウスの e を、iframe の要素で起きたことにして渡す（位置は、いちばん外の窓の位置にする）
+  const forwardMouse = (e: MouseEvent) => {
     const frameRect = frame.getBoundingClientRect()
     const scale = iframeScale(frame)
-    const again = new MouseEvent("contextmenu", {
+    const init: PointerEventInit = {
       clientX: frameRect.left + e.clientX * scale,
       clientY: frameRect.top + e.clientY * scale,
       screenX: e.screenX,
@@ -153,15 +154,41 @@ function forwardEvents(frame: HTMLIFrameElement): () => void {
       metaKey: e.metaKey,
       bubbles: true,
       cancelable: true,
-    })
+    }
+    const pointer = e as PointerEvent
+    const again =
+      typeof pointer.pointerType === "string"
+        ? new PointerEvent(e.type, {
+            ...init,
+            pointerId: pointer.pointerId,
+            pointerType: pointer.pointerType,
+            isPrimary: pointer.isPrimary,
+          })
+        : new MouseEvent(e.type, init)
     if (!frame.dispatchEvent(again)) e.preventDefault()
+  }
+  // 右ボタンの押し続け（長押しの道具のアイコン・右クリックのメニューを離したときに開く）: 押す・押している間の動き・離すも渡す
+  const onRightDown = (e: PointerEvent) => {
+    if (e.button === 2 && e.pointerType === "mouse") forwardMouse(e)
+  }
+  const onRightMove = (e: PointerEvent) => {
+    if ((e.buttons & 2) !== 0 && e.pointerType === "mouse") forwardMouse(e)
+  }
+  const onRightUp = (e: MouseEvent) => {
+    if (e.button === 2) forwardMouse(e)
   }
   doc.addEventListener("keydown", onKey)
   doc.addEventListener("keyup", onKey)
-  doc.addEventListener("contextmenu", onMenu)
+  doc.addEventListener("contextmenu", forwardMouse)
+  doc.addEventListener("pointerdown", onRightDown)
+  doc.addEventListener("pointermove", onRightMove)
+  doc.addEventListener("mouseup", onRightUp)
   return () => {
     doc.removeEventListener("keydown", onKey)
     doc.removeEventListener("keyup", onKey)
-    doc.removeEventListener("contextmenu", onMenu)
+    doc.removeEventListener("contextmenu", forwardMouse)
+    doc.removeEventListener("pointerdown", onRightDown)
+    doc.removeEventListener("pointermove", onRightMove)
+    doc.removeEventListener("mouseup", onRightUp)
   }
 }
