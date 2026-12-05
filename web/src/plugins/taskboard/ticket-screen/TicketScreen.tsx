@@ -15,7 +15,7 @@ import {
   useScreen,
   useUpdatePluginState,
 } from "../../../plugin-api/ui"
-import { ANSWER_SHEET, NO_WORKER_BOOK } from "../../base"
+import { ANSWER_RECEIPT, ANSWER_SHEET, NO_WORKER_BOOK } from "../../base"
 import {
   BookIcon,
   LockToggle,
@@ -109,8 +109,10 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   // ワーカーブックのクエスチョンのアンサーシート
   const workBookId = found === NO_WORKER_BOOK ? NO_WORK_BOOK_ID : found.book
   const workBook = useBookById(workBookId)
-  const sheets = useRecords(ANSWER_SHEET.id, { where: [{ key: "book", eq: workBookId }] })
-  // シートが在れば、描いている間はワーカーブックの中身を持つ（吹き出しのクエスチョンの名前と、右の枠の問いを描くのに使う）
+  const openSheets = useRecords(ANSWER_SHEET.id, { where: [{ key: "book", eq: workBookId }] })
+  const receipts = useRecords(ANSWER_RECEIPT.id, { where: [{ key: "book", eq: workBookId }] })
+  const sheets = useMemo(() => [...openSheets, ...receipts], [openSheets, receipts])
+  // シートかアンサー控えが在れば、描いている間はワーカーブックの中身を持つ（吹き出しのクエスチョンの名前と、右の枠の問いを描くのに使う）
   const asked = sheets.length > 0
   useEffect(() => (asked ? holdContents([workBookId]) : undefined), [asked, workBookId, holdContents])
   const shower = useShowBook()
