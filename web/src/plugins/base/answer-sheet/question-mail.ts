@@ -4,7 +4,7 @@ import { z } from "zod"
 import { kit } from "../kit"
 import { INBOX_SECTION } from "../mail/inbox-section"
 import type { Mail } from "../mail/mail"
-import { ANSWER_SHEET, type AnswerSheet } from "./sheet"
+import { ANSWER_SHEET, type AnswerSheet, sheetAwaits } from "./sheet"
 
 const QuestionMailSchema = z.strictObject({
   sheet: z.string().min(1), // 開いたアンサーシートの id
@@ -37,7 +37,7 @@ export const QUESTION_MAIL = kit.defineMail({
     const p = questionMailOf(mail.props)
     if (!p) return false
     const sheet = ANSWER_SHEET.record.safeParse(read.record(ANSWER_SHEET.id, p.sheet))
-    return sheet.success && sheet.data.state === "answering"
+    return sheet.success && sheetAwaits(sheet.data)
   },
 })
 

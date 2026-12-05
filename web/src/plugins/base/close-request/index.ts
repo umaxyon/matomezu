@@ -55,6 +55,22 @@ export const CLOSE_REQUEST = kit.defineSubject({
     state: { type: "text", of: r => r.state },
     mail: { type: "text", of: r => r.mail },
   },
+  // 参加した AI に、そのワークルームが尋ねているクローズリクエストを添える
+  aiJoinedWorkroomReads: [kit.name("close-request")],
+  aiJoinedWorkroom: (workroom, read) => {
+    const asking = read
+      .find(kit.name("close-request"), [
+        { key: "workroom", eq: workroom },
+        { key: "state", eq: "asking" },
+      ])
+      .flatMap(r => {
+        const request = CloseRequestSchema.safeParse(r).data
+        return request ? [request.id] : []
+      })
+    return asking.length > 0
+      ? `Your workroom's close request ${asking.join(", ")} is asking the user whether your current work may be closed.`
+      : undefined
+  },
 })
 
 const CloseRequestMailSchema = z.strictObject({

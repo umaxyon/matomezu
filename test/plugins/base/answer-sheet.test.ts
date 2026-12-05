@@ -8,6 +8,7 @@ import type { CoreCatalog } from "../../../web/src/core/core-catalog"
 import { TRASH_ID } from "../../../web/src/core/folders"
 import { withChanges } from "../../../web/src/core/folders-changes"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
+import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import { withCounters, withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import {
@@ -117,7 +118,13 @@ function world() {
   }
   const count = () => Object.keys(w.records[ANSWER_SHEET.id] ?? {}).length
   const mails = () => mailsInOrder(Object.values(w.records[MAIL.id] ?? {}))
-  return { act, ai, room, sheet, open, answer, settle, settled, count, mails }
+  // 参加した AI に添える文（ANSWER_SHEET の aiJoinedWorkroom）
+  const joined = (workroom: string) =>
+    ANSWER_SHEET.aiJoinedWorkroom?.(
+      workroom,
+      readerOf(CATALOG, sourceOf(w.records), ANSWER_SHEET.aiJoinedWorkroomReads ?? []),
+    )
+  return { act, ai, room, sheet, open, answer, settle, settled, count, mails, joined }
 }
 
 test("AI が開くと、答えているシートができ、AI 編集チケットが開く。答えると貯まり、サブミットすると問うたワークルームの今の名前へ答えが届いてチケットが閉じる", () => {
@@ -216,7 +223,7 @@ test("答えを断る: シートのでないブック・バインダの外のペ
   expect(sheet(id).answers).toEqual({})
 })
 
-test("サブミットを断る: 答えていないクエスチョンのページがある・問うたワークルームが無い（キャンセルはでき、チケットは失敗になる）", () => {
+test("サブミットを断る: 答えていないクエスチョンのページがある・問うたワークルームが無い（キャンセルはでき、送らずにチケットが閉じる）", () => {
   const { act, room, open, answer, settle, sheet } = world()
   const id = open().result?.sheet as string
   answer(id, "q1", "A")
@@ -224,8 +231,31 @@ test("サブミットを断る: 答えていないクエスチョンのページ
   answer(id, "q2", "B")
   act(USER, "workroom-remove", {}, { record: room })
   expect(settle(id, "submitted")).toMatchObject({ ok: false, detail: expect.stringContaining("only be cancelled") })
-  expect(settle(id, "cancelled")).toMatchObject({ ok: true, aiEditTickets: [{ key: id, outcome: "failed" }] })
+  const cancelled = settle(id, "cancelled")
+  expect(cancelled).toMatchObject({ ok: true, aiEditTickets: [{ key: id, outcome: "closed" }] })
+  expect(cancelled.payloads).toBeUndefined()
   expect(sheet(id).state).toBe("cancelled")
+})
+
+test("キャンセルすると、問うたワークルームの今の名前へ取り消したと届き、チケットが閉じる", () => {
+  const { act, room, open, settle } = world()
+  const id = open().result?.sheet as string
+  act(USER, "workroom-update", { name: "椿" }, { record: room })
+  const cancelled = settle(id, "cancelled")
+  expect(cancelled).toMatchObject({ ok: true, aiEditTickets: [{ key: id, outcome: "closed" }] })
+  expect(cancelled.payloads).toEqual([
+    { plugin: "@matomezu/base", to: { workroom: "椿" }, text: expect.stringContaining(`cancelled answer sheet ${id}`) },
+  ])
+})
+
+test("参加した AI に、そのワークルームが開いて答えを待つシートを添える。ほかのワークルームの物と、閉じた物は添えない", () => {
+  const { act, room, open, settle, joined } = world()
+  const id = open().result?.sheet as string
+  const other = act(USER, "workroom-add", { name: "椿", bird: "inko" }).result?.workroom as string
+  expect(joined(room)).toContain(`sheet ${id}: question binder q in book b1`)
+  expect(joined(other)).toBeUndefined()
+  settle(id, "cancelled")
+  expect(joined(room)).toBeUndefined()
 })
 
 test("取り下げ: 答え始める前なら取り下がり、開き直せる。答え始めていれば・閉じていれば断る。問うた AI のほかは取り下げられない", () => {
