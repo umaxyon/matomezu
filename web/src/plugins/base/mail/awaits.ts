@@ -22,7 +22,7 @@ export const awaitsUserReadsOf = (catalog: CoreCatalog): readonly string[] => [
 ]
 
 // 郵便 m が利用者の答えを待つか。種類には、その awaitsUserReads の種類だけを読ませる
-export function mailAwaitsUser(catalog: CoreCatalog, read: RecordReader, m: Mail): boolean {
+function mailAwaitsUser(catalog: CoreCatalog, read: RecordReader, m: Mail): boolean {
   const def = catalog.mails.get(m.mail)
   return def?.awaitsUser?.(m, narrowed(read, def.awaitsUserReads ?? [])) ?? false
 }
