@@ -4,6 +4,7 @@
 import { z } from "zod"
 import { findBinder, NO_BINDER, pagesIn } from "../../../core/book"
 import { fail } from "../../../core/errors"
+import { idInText } from "../../../core/id-in-text"
 import { pageShownToAi } from "../../../core/page-for-ai"
 import type { ItemPage } from "../../../core/placed"
 import type { RecordReader } from "../../../core/record-source"
@@ -49,7 +50,9 @@ function recentReceiptsText(workroom: string, read: RecordReader): string | unde
     .flatMap(r => AnswerReceiptSchema.safeParse(r).data ?? [])
     .sort((a, b) => (a.submittedAt < b.submittedAt ? 1 : a.submittedAt > b.submittedAt ? -1 : 0))
   if (receipts.length === 0) return undefined
-  const lines = receipts.slice(0, RECEIPTS_SHOWN).map(r => `- ${r.id}: "${r.title}", submitted ${r.submittedAt}`)
+  const lines = receipts
+    .slice(0, RECEIPTS_SHOWN)
+    .map(r => `- ${idInText(r.id)}: "${r.title}", submitted ${r.submittedAt}`)
   const rest = receipts.length - RECEIPTS_SHOWN
   return (
     `Answers the user submitted to your workroom lately, newest first (read one with read_records, kind ${kit.name("answer-receipt")} and its id, to see the answers again):\n${lines.join("\n")}` +

@@ -255,7 +255,7 @@ func (h *Hub) AIRecords(q RecordsQuery) (out json.RawMessage, refusal string, ok
 		}
 		at := slices.IndexFunc(all, func(f storage.Found) bool { return f.ID == q.Before })
 		if at < 0 {
-			return nil, fmt.Sprintf("no such record to go on from: %s (before takes the id of a record of this kind)", q.Before), true, nil
+			return nil, fmt.Sprintf("no such record to go on from: %s (before takes the id of a record of this kind)", idInText(q.Before)), true, nil
 		}
 		after := map[string]bool{}
 		for _, f := range all[at+1:] {

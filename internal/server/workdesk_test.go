@@ -101,7 +101,7 @@ func TestTheAIReadsItsWorkdesk(t *testing.T) {
 			continue
 		}
 		hub.mu.Lock()
-		text := hub.joinedTextHeld(r, nil, 0)
+		text := fullMarked(hub.joinedTextHeld(r, nil, 0)) // 文に埋めた id の印は AI に出るときに外す
 		hub.mu.Unlock()
 		// 作業が無い間のワーカーブックはワークルーム自身のブックで、その中身（ノートのページ 2 枚と、足したページの名前と id）が続く
 		for _, want := range []string{
@@ -206,7 +206,7 @@ func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 		}
 		found = true
 		hub.mu.Lock()
-		text := hub.joinedTextHeld(r, nil, 0)
+		text := fullMarked(hub.joinedTextHeld(r, nil, 0)) // 文に埋めた id の印は AI に出るときに外す
 		hub.mu.Unlock()
 		if want := "Your current work is " + work.Work.Title + `. Read it: read_records with kind "@matomezu/taskboard:ticket" and id "` + work.Work.ID + `".`; !strings.Contains(text, want) {
 			t.Fatalf("joined text = %q, want %q", text, want)

@@ -4,13 +4,13 @@
 // 出ている間は画面に薄い幕を掛けてほかの操作を止める。アイコンを押すとその道具にして閉じる。
 // アイコンの外を押す・閉じるキー（tool-picker-close。既定は Escape と Space）・並びから離れる・窓の大きさが変わる・窓から焦点が外れると、何もせずに閉じる。
 // アイコンはポインタの位置から回りながら広がり、乗るとポインタの側に名前を出す。並びの外側（ポインタと反対の側）には、ミニマップ（base/minimap の MinimapView）と、
-// その下に拡大縮小の帯（base/zoom の ZoomBar）を一緒に出し、少し遅れて浮かび上がらせる（紙が収まっていても出す。紙の無いステージと、入らないときは出さない。置き方は layout.ts）。
+// その下に拡大縮小の帯（base/zoom の ZoomBar）を一緒に出し、少し遅れて浮かび上がらせる（紙が収まっていても出す。ミニマップを出さないステージ（base/minimap の minimapShown）と、入らないときは出さない。置き方は layout.ts）。
 // 離れたかはアイコンとミニマップを合わせた枠から測る（ボタンを押している間は、離れても閉じない。四角をドラッグするため）。押し続けの途中の様子と最後のポインタの位置だけはビューに持つ
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useShallow } from "zustand/react/shallow"
 import type { ToolId } from "../../../core/catalog"
 import type { Point } from "../../../core/geom"
-import { NO_PAPER, NO_STAGE, paperOf } from "../../../core/stage"
+import { NO_STAGE } from "../../../core/stage"
 import { NO_TOOL, toolDef, toolsIn } from "../../../core/tools"
 import { bookScreenCurrent, screenOf, shownScreens, stageIn } from "../../../core/window"
 import { openedAt } from "../../../store/dialogs"
@@ -32,6 +32,7 @@ import { useUserSetting } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { MINIMAP_SIZE } from "../minimap/geometry"
 import { MinimapView } from "../minimap/MinimapView"
+import { minimapShown } from "../minimap/shown"
 import { BIRD_TOOL } from "../note"
 import { stageElement } from "../utils/stage-element"
 import { ZoomBar } from "../zoom/ZoomBar"
@@ -115,16 +116,20 @@ export function ToolPickerView() {
     const onUp = (e: MouseEvent) => {
       if (e.button === 2) end()
     }
+    // 窓から焦点が外れたら取り消す（HTML のページの iframe の中を押して、焦点が窓の中の iframe へ移っただけなら続ける）
+    const onBlur = () => {
+      if (!document.hasFocus()) end()
+    }
     window.addEventListener("pointerdown", onDown, true)
     window.addEventListener("pointermove", onMove, { passive: true })
     window.addEventListener("mouseup", onUp)
-    window.addEventListener("blur", end)
+    window.addEventListener("blur", onBlur)
     return () => {
       end()
       window.removeEventListener("pointerdown", onDown, true)
       window.removeEventListener("pointermove", onMove)
       window.removeEventListener("mouseup", onUp)
-      window.removeEventListener("blur", end)
+      window.removeEventListener("blur", onBlur)
     }
   }, [openPicker, closeContextMenu])
 
@@ -210,7 +215,7 @@ function Picker({ last }: { last: { current: Point | null } }) {
       at = inside ? p : r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: 0, y: 0 }
     }
     if (!at) at = last.current ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 }
-    const card = opened && paperOf(opened) !== NO_PAPER ? MAP_CARD : NO_MAP
+    const card = opened && minimapShown(catalog, opened) ? MAP_CARD : NO_MAP
     return { at, layout: pickerSlots(at, picks.length, card, { w: window.innerWidth, h: window.innerHeight }) }
   }, [place])
 

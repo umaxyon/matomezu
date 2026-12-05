@@ -238,7 +238,7 @@ export {
   useMarkdownDocument,
   useMarkdownRead,
 } from "./markdown/ui"
-export { KEEP_DRAWN, useDrawnMinimap } from "./minimap/ui"
+export { blockMinimapMarks, KEEP_DRAWN, useDrawnMinimap } from "./minimap/ui"
 export { ANNOTATION_ICON, type AnnotationIconProps, defineAnnotationIcon } from "./outbox/ui"
 export {
   NO_LINEUP,
@@ -294,6 +294,7 @@ export {
   useFileDrop,
   useFilePasteAt,
 } from "./scrap/ui"
+export { type ScrollSurfaceRefs, useScrollSurface } from "./scroll-surface/ui"
 export { ChoiceSetting } from "./settings/ui"
 export {
   type AnchorText,
