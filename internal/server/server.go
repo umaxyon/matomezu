@@ -73,7 +73,7 @@
 //	                         （undone と failed と removed は、渡したら、次の利用者トリガートークのときに消える）
 //	GET  /api/ai/watch?host=<プロセス id>&session=<立てたときのセッション id>（どちらか一方は要る）[&hostSpace&maxLine&maxNotice&gap&breaks]  SSE。そのプロセス id かセッション id の AI を起こす知らせ（event: wake、data: {"line", "id", "session", "text"}。参加の要求が受け入れられた・断られた、AI 間メッセージ。watch.go）
 //	POST /api/ai/refresh-due {"sessionId"} そのセッションが受けたリフレッシュリクエストの、空にしたあとの新しい会話に打つ文 {"text"}（無ければ空。空にしたあとの会話が始まるまで残す。AI のプログラムの部品がターンの終わりに訊く。refresh.go）
-//	POST /api/ai/handoff-due {"sessionId"} そのセッションの AI がターンを終える前にする事 {"text"}（引継ぎページの頼みか、会話を空にできなかった知らせ。無ければ空。会話を空にできると名乗った AI だけ。ターンの終わりのフックが訊いて止める。refresh.go）
+//	POST /api/ai/handoff-due {"sessionId"} そのセッションの AI がターンを終える前にする事 {"text"}（前の作業の事とノートを書いて会話を空にする頼みか、会話を空にできなかった知らせ。無ければ空。会話を空にできると名乗った AI だけ。ターンの終わりのフックが訊いて止める。refresh.go）
 //	POST /api/ai/work-title {"sessionId"} そのセッションの作業名 {"workTitle"}（読むだけ。ターンの終わりのフックが読む。書かないなら空。talk_session.go の WorkTitle）
 //	POST /api/ai/watch/ack   {"line", "id", "result"} 起こす知らせの通り道に流した知らせを渡せたか（delivered・absent・failed）。{} を返す（watch.go）
 //	POST /api/ai/reload-due  {"sessionId"} そのセッションの AI ごとの部品が今自分で読み直すか {"reload"}（AI のプログラムの部品がターンの終わりに訊く。client_update.go）
