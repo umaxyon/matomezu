@@ -14,6 +14,7 @@ cd "$(dirname "$0")/.."
 . scripts/relay-log/relay.sh
 
 relay_prepare codex "$@"
+relay_sessions_scope
 if [ "$RELAY_OK" != 1 ]; then exec ${SESSIONS_SCOPE[@]+"${SESSIONS_SCOPE[@]}"} codex "$@"; fi
 no_daemon=(--no-daemon)
 for arg in "$@"; do if [ "$arg" = --no-daemon ]; then no_daemon=(); fi; done
