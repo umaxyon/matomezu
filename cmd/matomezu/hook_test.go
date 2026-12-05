@@ -160,8 +160,8 @@ func TestModelHookSendsTheModel(t *testing.T) {
 	}
 }
 
-// コンテキストの量のフックは、読めた量と物差しを、読めなければ読めないと、セッション id と AI のプログラムのプロセス id と、道具を使い終えた・ターンが終わった印を添えて送る。
-// サブエージェントの中のフックは量を読まずに道具を使い終えた・許可を求めた印だけを送り、セッション id の無い入力は送らない。常駐が立っていなければ何もしない
+// コンテキストの量のフックは、読めた量と物差しを、読めなければ読めないと、セッション id と AI のプログラムのプロセス id と、ツールを使い終えた・ターンが終わった印を添えて送る。
+// サブエージェントの中のフックは量を読まずにツールを使い終えた・許可を求めた印だけを送り、セッション id の無い入力は送らない。常駐が立っていなければ何もしない
 func TestContextUseHookSendsTheUse(t *testing.T) {
 	var sent []string
 	api := func(body []byte) ([]byte, error) { sent = append(sent, string(body)); return []byte("{}"), nil }
@@ -478,7 +478,7 @@ func TestTalkedTellsThePartMismatchWhenTheServerDoesNot(t *testing.T) {
 	}
 }
 
-// 道具の鍵は、許可を求めたフックと使い終えたフックで、同じサブエージェントの同じ道具・同じ入力なら（キーの並びが違っても）同じになり、ほかは違う
+// ツールの鍵は、許可を求めたフックと使い終えたフックで、同じサブエージェントの同じツール・同じ入力なら（キーの並びが違っても）同じになり、ほかは違う
 func TestToolKeyMatchesTheAskedToolWithTheUsedOne(t *testing.T) {
 	asked := readHookInput(strings.NewReader(`{"hook_event_name":"PermissionRequest","agent_id":"a1","tool_name":"Bash","tool_input":{"command":"ls","timeout":5}}`))
 	used := readHookInput(strings.NewReader(`{"hook_event_name":"PostToolUse","agent_id":"a1","tool_name":"Bash","tool_use_id":"x","tool_input":{"timeout":5, "command":"ls"}}`))

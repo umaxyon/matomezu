@@ -8,7 +8,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
-// 作業中のまま 12 分動かない AI は停滞し、窓に様子を知らせ、その AI に 1 度だけ知らせる。道具を使って動いたら停滞が解け、また止まればまた知らせる
+// 作業中のまま 12 分動かない AI は停滞し、窓に様子を知らせ、その AI に 1 度だけ知らせる。ツールを使って動いたら停滞が解け、また止まればまた知らせる
 func TestStalledAIIsToldOnceUntilItUsesATool(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -48,7 +48,7 @@ func TestStalledAIIsToldOnceUntilItUsesATool(t *testing.T) {
 	if got := lines(); !stalled() || strings.Contains(got, notice) {
 		t.Fatalf("told twice: %s", got)
 	}
-	// 道具を使い終えた知らせで動いたとし、停滞が解ける。また 12 分止まれば、また知らせる
+	// ツールを使い終えた知らせで動いたとし、停滞が解ける。また 12 分止まれば、また知らせる
 	if err := hub.HeardHookEvent("SA", aiProgram{}, aiwire.EventToolUsed, "", t0.Add(15*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func TestStalledAIIsToldOnceUntilItUsesATool(t *testing.T) {
 	if got := lines(); !stalled() || strings.Count(got, notice) != 1 {
 		t.Fatalf("not told again after it moved: %s", got)
 	}
-	// 道具を使った知らせでないコンテキストの量の知らせ（ターンの終わりなど）では、動いたとしない
+	// ツールを使った知らせでないコンテキストの量の知らせ（ターンの終わりなど）では、動いたとしない
 	if err := hub.HeardHookEvent("SA", aiProgram{}, aiwire.EventTurnEnded, "", t0.Add(29*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestStalledAIIsToldOnceUntilItUsesATool(t *testing.T) {
 	}
 }
 
-// 停滞を知らせたあと、ターンが始まっただけ（道具を使わない）では知らせた覚えは消えず、また止まっても 2 度は知らせない。
+// 停滞を知らせたあと、ターンが始まっただけ（ツールを使わない）では知らせた覚えは消えず、また止まっても 2 度は知らせない。
 // 承認待ちの AI 間メッセージがある間と、待つと答えた作業で利用者がまだ話していない間は停滞しない
 func TestStallIsNotToldAgainAfterOnlyATurnAndWaitsForTheUser(t *testing.T) {
 	t.Parallel()
@@ -131,8 +131,8 @@ func TestStallIsNotToldAgainAfterOnlyATurnAndWaitsForTheUser(t *testing.T) {
 	}
 }
 
-// 利用者に道具の許可を求めている間は停滞しない。許可を求めたあと、道具を使わずにターンが終わったら（断られたなど）、また停滞になる。
-// 許可を求めている印は道具ごとに持ち、ほかの道具を使い終えても下りず、その道具を使い終えた・ターンが始まったときに下りる。
+// 利用者にツールの許可を求めている間は停滞しない。許可を求めたあと、ツールを使わずにターンが終わったら（断られたなど）、また停滞になる。
+// 許可を求めている印はツールごとに持ち、ほかのツールを使い終えても下りず、そのツールを使い終えた・ターンが始まったときに下りる。
 // 量を添えない知らせ（POST /api/ai/context-use の event だけ）は、コンテキストの量を変えない
 func TestAskingPermissionKeepsTheAIFromStalling(t *testing.T) {
 	t.Parallel()
@@ -178,18 +178,18 @@ func TestAskingPermissionKeepsTheAIFromStalling(t *testing.T) {
 	if stalled() {
 		t.Fatal("stalled while asking the user for permission")
 	}
-	// 断られ、道具を使わずにターンが終わった: また停滞になる
+	// 断られ、ツールを使わずにターンが終わった: また停滞になる
 	heard(aiwire.EventTurnEnded, "", t0.Add(41*time.Minute))
 	check(t0.Add(42 * time.Minute))
 	if !stalled() {
 		t.Fatal("not stalled after the turn ended without a tool")
 	}
-	// 量を添えずに道具を使い終えたと知らせる口（サブエージェントの中のフック）: 動いたとし、コンテキストの量は変えない
+	// 量を添えずにツールを使い終えたと知らせる口（サブエージェントの中のフック）: 動いたとし、コンテキストの量は変えない
 	call(t, "POST", s.URL+"/api/ai/context-use", `{"sessionId":"SA","event":"tool-used","tool":"X"}`, nil)
 	if stalled() || hub.ParticipantLive()[a].ContextUse != use {
 		t.Fatalf("after a tool without the context use: stalled %v, context %v", stalled(), hub.ParticipantLive()[a].ContextUse)
 	}
-	// 道具 A の許可を待つ間に、並んだ道具 B を使い終えても、A の印は下りない。A を使い終えたら下りる
+	// ツール A の許可を待つ間に、並んだツール B を使い終えても、A の印は下りない。A を使い終えたら下りる
 	t1 := time.Now()
 	heard(aiwire.EventPermissionAsked, "A", t1)
 	heard(aiwire.EventToolUsed, "B", t1)

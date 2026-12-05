@@ -8,9 +8,9 @@ package server
 // host が添えてあれば、先に、同じ AI のプログラムのプロセス id の参加者にそのセッション id を結び直す（model.go と同じ）。
 //
 //	POST /api/ai/context-use  {"sessionId", "host", "contextUse": {"used", "aiScale"} か "unknown"（無ければ量は知らせていない）, "event", "tool"}  {} を返す。
-//	event は、道具を使い終えた（"tool-used"）・ターンが終わった（"turn-ended"）・利用者に道具の許可を求めた（"permission-asked"）フックの知らせ（停滞を決めるのに使う。stall.go）。
-//	"tool-used" なら結ばれた参加者を呼ばれたとして数え（道具を使う AI は動いている）、"permission-asked" なら許可を求めている印を道具ごとに立て、
-//	"tool-used" はその道具の印を、"turn-ended" は全部を下ろす。tool は、道具を使い終えた・許可を求めたフックの、道具の鍵（同じ道具なら同じ）
+//	event は、ツールを使い終えた（"tool-used"）・ターンが終わった（"turn-ended"）・利用者にツールの許可を求めた（"permission-asked"）フックの知らせ（停滞を決めるのに使う。stall.go）。
+//	"tool-used" なら結ばれた参加者を呼ばれたとして数え（ツールを使う AI は動いている）、"permission-asked" なら許可を求めている印をツールごとに立て、
+//	"tool-used" はそのツールの印を、"turn-ended" は全部を下ろす。tool は、ツールを使い終えた・許可を求めたフックの、ツールの鍵（同じツールなら同じ）
 //	サブエージェントの中のフックは、量を添えずに "tool-used" か "permission-asked" だけを知らせる
 
 import (
@@ -59,9 +59,9 @@ func (h *Hub) contextOfLocked(sessionID string) contextUse {
 	return noContextUse
 }
 
-// calledByToolLocked は、道具を使い終えたフックが知らせた参加者 id（受け入れ済みで準備中でない物だけ）を、時点 now に呼ばれたとして数え、
+// calledByToolLocked は、ツールを使い終えたフックが知らせた参加者 id（受け入れ済みで準備中でない物だけ）を、時点 now に呼ばれたとして数え、
 // 停滞を知らせた覚えを消す（stall.go）。最後に呼ばれた時刻を窓に知らせ直したら true（h.mu を持って呼ぶ）。
-// 道具を使う AI は動いているので、matomezu の道具を呼ばない作業の間も、生きていて停滞していないとする
+// ツールを使う AI は動いているので、matomezu の MCP 公開ツールを呼ばない作業の間も、生きていて停滞していないとする
 func (h *Hub) calledByToolLocked(records []participantRecord, id string, now time.Time) bool {
 	n := h.participantNotes[id]
 	accepted := false
@@ -170,7 +170,7 @@ func readContextUse(raw json.RawMessage) (contextUse, bool) {
 	return use, true
 }
 
-// heardEventLocked は、参加者 id のセッションのフックが知らせた event（道具の知らせなら、その道具の鍵 tool）に応じて、停滞の様子を変える
+// heardEventLocked は、参加者 id のセッションのフックが知らせた event（ツールの知らせなら、そのツールの鍵 tool）に応じて、停滞の様子を変える
 // （呼ばれたとして数え、最後に呼ばれた時刻を窓に知らせ直したら true。h.mu を持って呼ぶ）
 func (h *Hub) heardEventLocked(records []participantRecord, id, event, tool string, now time.Time) bool {
 	switch event {
@@ -194,8 +194,8 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 		Host       string          `json:"host"`
 		HostSpace  string          `json:"hostSpace"` // host が通じるプロセス id の範囲の印
 		ContextUse json.RawMessage `json:"contextUse"`
-		Tool       string          `json:"tool"`  // 道具を使い終えた・許可を求めたフックの、道具の鍵（許可を求めた道具と使い終えた道具を突き合わせる）
-		Event      string          `json:"event"` // 道具を使い終えた・ターンが終わった・利用者に道具の許可を求めたフックの知らせ（aiwire.EventToolUsed など）
+		Tool       string          `json:"tool"`  // ツールを使い終えた・許可を求めたフックの、ツールの鍵（許可を求めたツールと使い終えたツールを突き合わせる）
+		Event      string          `json:"event"` // ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めたフックの知らせ（aiwire.EventToolUsed など）
 	}
 	if !readJSON(w, r, &req) {
 		return

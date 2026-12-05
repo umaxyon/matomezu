@@ -143,7 +143,7 @@ func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 			n.SessionPid, n.SessionPidSpace = says.SessionPid, says.SessionPidSpace
 		}
 		h.participantNotes[id] = n
-		h.stallMovedLocked(id, true) // MCP が常駐を呼ぶのは道具を使ったときだけ（stall.go）
+		h.stallMovedLocked(id, true) // MCP が常駐を呼ぶのはMCP 公開ツールを使ったときだけ（stall.go）
 		// 呼ばれたので、切れた通り道で生きていないとはしない（時刻で決める）
 		if _, lost := h.wakeLostAt[id]; lost {
 			delete(h.wakeLostAt, id)

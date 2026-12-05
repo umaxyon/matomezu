@@ -68,10 +68,10 @@ const (
 const (
 	// ContextUnknown は、フックが量か物差しを読めなかったときに contextUse に書く値
 	ContextUnknown = "unknown"
-	// EventToolUsed は、event の、AI が道具を使い終えた（PostToolUse）知らせ
+	// EventToolUsed は、event の、AI がツールを使い終えた（PostToolUse）知らせ
 	EventToolUsed = "tool-used"
 	// EventTurnEnded は、event の、AI のターンが終わった（Stop）知らせ
 	EventTurnEnded = "turn-ended"
-	// EventPermissionAsked は、event の、AI のプログラムが道具の使用の許可を利用者に求めた（PermissionRequest）知らせ
+	// EventPermissionAsked は、event の、AI のプログラムがツールの使用の許可を利用者に求めた（PermissionRequest）知らせ
 	EventPermissionAsked = "permission-asked"
 )
