@@ -1,6 +1,6 @@
 // 控えのダイアログ: サブミットした問い（アンサー控え）を、写したページと答えで、読むだけに見せる（チケットスクリーンの右の枠と同じ並び。AskedAnswers）。
 // クエスチョン郵便の、作業の開き方の無い問いのボタンが開く。控えが無くなっていれば閉じる
-import { useEffect } from "react"
+import { useEffect, useMemo } from "react"
 import { NO_BOOK } from "../../../store/commands/def"
 import { useMessages } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
@@ -13,9 +13,8 @@ import { ANSWER_RECEIPT, askedPages } from "./receipt"
 
 export function ReceiptDialog({ args, onClose }: DialogProps<{ receipt: string }>) {
   const t = useMessages(kit)
-  const receipt = useMatomezuState(
-    s => ANSWER_RECEIPT.record.safeParse(s.records[ANSWER_RECEIPT.id]?.[args.receipt]).data,
-  )
+  const record = useMatomezuState(s => s.records[ANSWER_RECEIPT.id]?.[args.receipt])
+  const receipt = useMemo(() => ANSWER_RECEIPT.record.safeParse(record).data, [record])
   const gone = receipt === undefined
   useEffect(() => {
     if (gone) onClose()
