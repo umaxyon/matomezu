@@ -355,3 +355,23 @@ func TestWorkroomPayloadUndelivered(t *testing.T) {
 		}
 	}
 }
+
+// noRecipient が report の 1 通は、送り先に AI がいなければ送らずに、アクションバルクを通し、送らなかった事を行った AI へのアクションの結果の知らせに載せる
+func TestPayloadReportedToTheAI(t *testing.T) {
+	t.Parallel()
+	hub, b, url := receiverWorldOn(t)
+	makeRoom(t, url, "からす")
+	if out, err := hub.Perform(fromWindow(`[]`, "")); err != nil || !out.OK {
+		t.Fatalf("make a tally = %+v, %v", out, err)
+	}
+	p := fromWindow(`[{"to":{"workroom":"からす"},"text":"x","noRecipient":"report"}]`, tallies(hub)[0])
+	p.Client, p.By, p.Participant = "", "ai", b
+	out, err := hub.Perform(p)
+	if err != nil || !out.OK || !strings.Contains(out.Notice, "the payload to the workroom からす was not sent (no-recipient: ") {
+		t.Fatalf("performed = %+v, %v", out, err)
+	}
+	// 窓の利用者が行ったときは、結果の知らせに載せない（skip と同じ）
+	if out, err := hub.Perform(fromWindow(`[{"to":{"workroom":"からす"},"text":"x","noRecipient":"report"}]`, tallies(hub)[0])); err != nil || !out.OK || out.Notice != "" {
+		t.Fatalf("from the window = %+v, %v", out, err)
+	}
+}
