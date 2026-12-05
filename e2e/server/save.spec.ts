@@ -1,7 +1,7 @@
 import { drawingPage, testBook } from "../../test/lineup"
 import { SAMPLE_BOOKS } from "../../test/sample-books"
 import { expect, joinedAiAuth, type Page, test } from "../fixtures"
-import { aiPerform } from "../helpers/ai"
+import { aiPerform, fullIds } from "../helpers/ai"
 import { pagesIn } from "../helpers/books"
 import { TO_TEXT_END } from "../helpers/keys"
 import { stillBox } from "../helpers/motion"
@@ -310,10 +310,13 @@ test("AI がマークダウンのページの原文を page-update で変える�
   await expect
     .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
     .toHaveProperty("stage")
-  const { result } = await perform({
-    action: "@matomezu/base:book-create",
-    args: { title: "AI のメモ" },
-  })
+  const { result } = await fullIds(
+    page,
+    await perform({
+      action: "@matomezu/base:book-create",
+      args: { title: "AI のメモ" },
+    }),
+  )
   const on = { book: result.book }
   const added = await perform({
     action: "@matomezu/base:page-add",
@@ -363,11 +366,14 @@ test("伝言を書いている間は、付ける先の物に編集ロックが�
     args: { title: "伝言の付ける先" },
   })
   const on = { book: result.book }
-  const added = await perform({
-    action: "@matomezu/base:page-add",
-    args: { type: "@matomezu/drawing:drawing", title: "1" },
-    on,
-  })
+  const added = await fullIds(
+    page,
+    await perform({
+      action: "@matomezu/base:page-add",
+      args: { type: "@matomezu/drawing:drawing", title: "1" },
+      on,
+    }),
+  )
   const one = await placeBox(perform, added.result.page as string, 100, "一")
   await page.request.post("/api/ai/show", { headers: ai, data: { book: result.book } })
   // 付ける先の編集ロックが常駐に届くのを待つ
@@ -402,11 +408,14 @@ test("付けた伝言をスタンドで開いて文を直している間は、AI
     args: { title: "直している伝言" },
   })
   const on = { book: result.book }
-  const added = await perform({
-    action: "@matomezu/base:page-add",
-    args: { type: "@matomezu/drawing:drawing", title: "1" },
-    on,
-  })
+  const added = await fullIds(
+    page,
+    await perform({
+      action: "@matomezu/base:page-add",
+      args: { type: "@matomezu/drawing:drawing", title: "1" },
+      on,
+    }),
+  )
   const box = await placeBox(perform, added.result.page as string, 100, "一")
   await page.request.post("/api/ai/show", { headers: ai, data: { book: result.book } })
   await writeNote(page, page.locator(`[data-item="${box}"]`), "見てほしい", undefined, true)
@@ -452,11 +461,14 @@ test("箱の編集のダイアログを開いている間は、AI がその箱�
     args: { title: "直している箱" },
   })
   const on = { book: result.book }
-  const added = await perform({
-    action: "@matomezu/base:page-add",
-    args: { type: "@matomezu/drawing:drawing", title: "1" },
-    on,
-  })
+  const added = await fullIds(
+    page,
+    await perform({
+      action: "@matomezu/base:page-add",
+      args: { type: "@matomezu/drawing:drawing", title: "1" },
+      on,
+    }),
+  )
   const pageId = added.result.page as string
   const place = (x: number, text: string) => placeBox(perform, pageId, x, text)
   const one = await place(100, "一")

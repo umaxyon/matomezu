@@ -19,7 +19,7 @@ func (h *Hub) refreshRefused(req *engine.RefreshRequest, participant string) *Pe
 }
 
 // keepRefresh は、受けたリフレッシュリクエスト req を参加者 participant に覚える（前の頼みは置き換える。h.mu を持って呼ぶ）。
-// バルクはもう書いたので、覚えを置き場所に書けなくても断らず、覚えを前に戻して stderr に出す（引継ぎページは書けている。会話は空にならない）
+// バルクはもう書いたので、覚えを置き場所に書けなくても断らず、覚えを前に戻して stderr に出す（書き込みは済んでいる。会話は空にならない）
 func (h *Hub) keepRefresh(req *engine.RefreshRequest, participant string) {
 	if req == nil || participant == "" {
 		return
@@ -99,7 +99,7 @@ func (o Options) aiRefreshDue(w http.ResponseWriter, r *http.Request) {
 }
 
 // RefreshStarted は、ターンの入力 prompt が、部品に渡したリフレッシュリクエストの文（RefreshLent）なら、その参加者の会話は空になったと見て消す
-// （空にしたあとの会話は新しいセッションなので、文で参加者を引く。文は引継ぎページの id を持つので、ほかの参加者の物と重ならない）
+// （空にしたあとの会話は新しいセッションなので、文で参加者を引く。文はワークルームの名前を持つので、ほかの参加者の物と重ならない（1 つのワークルームに参加者は 1 人））
 func (h *Hub) RefreshStarted(prompt string) error {
 	prompt = strings.TrimSpace(prompt)
 	if prompt == "" {
@@ -119,11 +119,11 @@ func (h *Hub) RefreshStarted(prompt string) error {
 }
 
 // refreshFailedText は、部品に渡したのに空にしたあとの会話が始まらなかったとき、ターンの終わりに AI に 1 度だけ渡す文
-const refreshFailedText = "Your conversation could not be cleared after the handoff page was written. Tell the user, in the user's language: the conversation could not be cleared; if the amount of context matters, run /clear."
+const refreshFailedText = "Your conversation could not be cleared after you asked for it. Tell the user, in the user's language: the conversation could not be cleared; if the amount of context matters, run /clear."
 
 // HandoffDue は、会話のセッション session に結んだ参加者が、ターンを終える前にする事（AI に渡す英語の文。無ければ空）。
 // 会話を空にできると名乗った参加者だけ: 部品に渡したのに空にならなかった頼みがあれば、それを伝える文（1 度だけ。渡したら消す）。
-// 空にする頼みをまだ部品が受け取っていなければ空（このターンの終わりに空になる）。でなければ、ワークルームの引継ぎ対象チケットの引継ぎページの頼み（エンジンの HandoffDue）
+// 空にする頼みをまだ部品が受け取っていなければ空（このターンの終わりに空になる）。でなければ、ワークルームの引継ぎ対象チケットの事とノートを書いて会話を空にする頼み（エンジンの HandoffDue）
 func (h *Hub) HandoffDue(session string) (string, error) {
 	id := h.joinedOfSession(session)
 	if id == "" {

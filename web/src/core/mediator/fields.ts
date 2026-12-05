@@ -128,6 +128,7 @@ const DEF_FIELDS = {
   actions: {
     aiDescription: p,
     args: p,
+    argsShapeFor: p,
     attach: p,
     bulk: p,
     cancelsJoinRequest: p,

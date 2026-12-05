@@ -2,6 +2,7 @@
 // 閉じたプロジェクトにストーリーを足せないのは、認可ステップ closed-project が守る。
 // ストーリーの地図の位置（格子の目）は同じプロジェクトのストーリーと重ねず、足すときに位置が無ければ空いた目に置く（位置の計算は AI に任せない）
 import { z as zod } from "zod"
+import { idRef } from "../../../plugin-api"
 import { byOf, readsBy } from "../by"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
@@ -64,7 +65,7 @@ export const STORY_ADD = kit.defineAction({
     ...readsBy(actor),
   ],
   args: zod.strictObject({
-    project: zod.string().min(1),
+    project: idRef(zod.string().min(1)),
     name: zod.string().trim().min(1).max(STORY_NAME_MAX),
     body: zod.string().optional(),
     due: DUE.optional(),
@@ -215,7 +216,7 @@ export const STORY_LINK = kit.defineAction({
     { subject: STORY.id, id: args.target },
     { subject: STORY.id, where: [], keysOnly: true },
   ],
-  args: zod.strictObject({ target: zod.string().min(1) }),
+  args: zod.strictObject({ target: idRef(zod.string().min(1)) }),
   run: (now, args, ctx) => {
     if (now === "none") return null
     if (args.target === now.id) return { declined: "an arrow cannot point to its own story" }
@@ -233,7 +234,7 @@ export const STORY_UNLINK = kit.defineAction({
   title: "unlink story",
   aiDescription: "Take off the arrow on the story map from the story named by on.record to the story target.",
   target: STORY.id,
-  args: zod.strictObject({ target: zod.string().min(1) }),
+  args: zod.strictObject({ target: idRef(zod.string().min(1)) }),
   run: (now, args, ctx) =>
     now === "none" || !now.links.includes(args.target)
       ? null

@@ -5,6 +5,7 @@ import { z } from "zod"
 import { NO_WORKROOM, workroomOfActor } from "../../../core/actor"
 import type { ActionContext, RunContext } from "../../../core/def/action"
 import type { Library, WorkKey } from "../../../core/folders"
+import { idRef } from "../../../core/id-ref"
 import { kit } from "../kit"
 import { type BackyardBookEdit, withBackyardBook } from "../library/backyard-book"
 import { TICKETS_HISTORY } from "../library/backyards"
@@ -23,7 +24,7 @@ import { workerBookOf, workerBookReadsOf, workerBookTitleOf } from "./worker-boo
 import { WORKROOM } from "./workroom"
 import { withWorkroomPages } from "./workroom-pages"
 
-export const PAGE_ARGS = NEW_PAGE_ARGS.omit({ index: true })
+const PAGE_ARGS = NEW_PAGE_ARGS.omit({ index: true })
 
 // ワーカーブックに書くアクションの、どのワーカーブックに書くかの引数（省くと今の作業のブック。workroom はワークルーム自身のブック）
 export const WORKER_BOOK_OWNER = z
@@ -34,7 +35,7 @@ export const WORKER_BOOK_OWNER = z
   )
 type WorkerBookOwner = z.output<typeof WORKER_BOOK_OWNER>
 
-const ARGS = PAGE_ARGS.extend({ workroom: z.string().min(1).optional(), owner: WORKER_BOOK_OWNER })
+const ARGS = PAGE_ARGS.extend({ workroom: idRef(z.string().min(1)).optional(), owner: WORKER_BOOK_OWNER })
 
 // 今の作業について利用者に書く（相談）ならワーカーブックへ、と AI に伝える文（問うときの事は question-ask の aiJoinedHint が言う）
 export const WRITE_IN_WORKER_BOOK =
@@ -61,7 +62,7 @@ export const WORKER_PAGE_ADD = kit.defineAction({
 
 // 書庫 library の、workKey が workKey のワーカーブック（無ければ名前 title で同じ書き込みで作る）の最後に、ページ page を足す（page-add をアクションデリゲートで行う。
 // 足せなければ、page-add が断ったわけか CANNOT_WRITE）
-export function withWorkerPage(
+function withWorkerPage(
   library: Library,
   workKey: WorkKey,
   title: string,
