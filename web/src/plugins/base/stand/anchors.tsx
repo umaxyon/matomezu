@@ -34,6 +34,7 @@ import { NO_PAGE, NO_STAGE } from "../../../core/stage"
 import { GONE, type TextSpan } from "../../../core/text-span"
 import type { OpenedPlace } from "../../../store/dialogs"
 import { useActions, usePage, useStage, useStagePan } from "../../../ui/view-hooks"
+import { kit } from "../kit"
 import { anchorKey } from "../utils/anchors"
 import { useHighlightRanges } from "../utils/highlight-ranges"
 import { closestOut, type ScreenRect, screenRect } from "../utils/iframes"
@@ -65,7 +66,11 @@ import {
 // 字のアンカーを知らせた要素は、そのフィールドを属性に持つ（選んだ字から、字のアンカーを探すため）
 const TEXT_ANCHOR_ATTR = "data-anchor-text"
 
-// ステージのアンカーの表: id → 要素、フィールド → 字のアンカーの並びと、変わったときに知らせる先
+// 開いているページの紙を指すアンカー（行き先がページそのものの郵便の鳥と枠など）。物の id とは重ならない。
+// 紙は押した物・四角で囲んだ物としては拾わない（アンカーの属性を付けない）
+export const PAPER_ANCHOR = kit.name("paper")
+
+// ステージのアンカーの表: id → 要素、フィールド → 字のアンカーの並び、紙の要素と、変わったときに知らせる先
 interface Anchors {
   addText(field: string, held: HeldText): () => void // 外す関数を返す
   texts(field: string): readonly HeldText[]
@@ -75,6 +80,8 @@ interface Anchors {
   record(id: string): AnnotatedRecord | undefined // id のアンカーを付けたときに名指したレコード（無ければ、ページの物）
   records(): readonly AnnotatedRecord[] // アンカーが名指しているレコード（同じ物は 1 つ）
   shape(id: string): Element | undefined
+  paperRef(el: Element | null): void // 紙の面の要素を付ける ref
+  paper(): Element | undefined
   subscribe(listener: () => void): () => void
   snapshot(): number // 変わるたびに増える数
 }
@@ -86,6 +93,7 @@ function newAnchors(): Anchors {
   const refs = new Map<string, (el: Element | null) => void>()
   const shapeRefs = new Map<string, (el: Element | null) => void>()
   const texts = new Map<string, readonly HeldText[]>()
+  let paper: Element | undefined
   const listeners = new Set<() => void>()
   let version = 0
   const changed = () => {
@@ -153,6 +161,11 @@ function newAnchors(): Anchors {
       return [...seen.values()]
     },
     shape: id => shapes.get(id),
+    paperRef: el => {
+      paper = el ?? undefined
+      changed()
+    },
+    paper: () => paper,
     subscribe: listener => {
       listeners.add(listener)
       return () => listeners.delete(listener)
@@ -228,7 +241,7 @@ interface Place {
 // アンカーの表 anchors の、結び付く物 anchor を描いた所（描いていなければ undefined）
 function placeOf(anchors: Anchors, anchor: Anchor): Place | undefined {
   if (isIdAnchor(anchor)) {
-    const el = anchors.element(anchor)
+    const el = anchor === PAPER_ANCHOR ? anchors.paper() : anchors.element(anchor)
     return el && { el, boxes: [el], hover: false }
   }
   const all = anchors.texts(anchor.field)
@@ -336,6 +349,11 @@ export function useAnchoredRecords(): readonly AnnotatedRecord[] {
 export function useAnchorShapeRef(): (id: string) => (el: Element | null) => void {
   const anchors = useDrawnAnchors()
   return useCallback((id: string) => (anchors ? anchors.shapeRef(id) : NO_REF), [anchors])
+}
+
+// 紙の面の要素を付ける ref（PAPER_ANCHOR のアンカーの物。アンカーの表の外では何もしない）
+export function usePaperAnchorRef(): (el: Element | null) => void {
+  return useDrawnAnchors()?.paperRef ?? NO_REF
 }
 
 // 描いているページのフィールド field の字を描くビューが、字のアンカー drawn を知らせる。返した ref を字を描く要素に付ける
