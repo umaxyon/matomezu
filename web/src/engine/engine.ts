@@ -462,7 +462,7 @@ const UI_EXPORTS = uiExports()
 ).matomezuJoinedBriefing = (settings, workroom, folders, budget) =>
   joinedBriefing(assembled, settings, workroom, folders, budget)
 
-// ワークルームの AI が、ターンを終える前に書く引継ぎページの頼み（引継ぎ対象チケットが無ければ空。常駐が、ターンの終わりのフックに答える）。
+// ワークルームの AI が、ターンを終える前にする、前の作業の事とノートを書いて会話を空にする頼み（引継ぎ対象チケットが無ければ空。常駐が、ターンの終わりのフックに答える）。
 // 引継ぎ対象チケットはレコードから決まるので、常駐が読み口を置いている間に呼ぶ
 ;(globalThis as { matomezuHandoffDue?: (workroom: string) => string }).matomezuHandoffDue = workroom =>
   handoffDue(assembled, workroom)

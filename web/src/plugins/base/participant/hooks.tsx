@@ -164,7 +164,7 @@ export function useWorkroomActions(): WorkroomActions {
   }, [perform, showToast, catalog, marked])
 }
 
-// ワークルーム room に入っている参加者 participant の AI に、切りのよい所で引継ぎページを書いて会話を空にするよう頼む（リフレッシュを頼むアクション）。
+// ワークルーム room に入っている参加者 participant の AI に、切りのよい所でノートを直して会話を空にするよう頼む（リフレッシュを頼むアクション）。
 // 常駐の答えを待ち、頼めたかを返す（画面の手元で断られても、常駐が届けられずに断っても false）
 export function useAskRefresh(): (room: string, participant: string) => Promise<boolean> {
   const { performConfirmed } = useActions()
