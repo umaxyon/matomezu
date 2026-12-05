@@ -102,6 +102,7 @@ export const PARTICIPANT_MESSAGES = defineMessages({
     en: "Refresh the conversation",
     ja: "会話をリフレッシュする",
   },
+  "Wait with the user's leave": { en: "Wait with the user's leave", ja: "利用者の許しで待つ" },
   "Another workroom's worker book": { en: "Another workroom's worker book", ja: "ほかのワークルームのワーカーブック" },
   "A page's name cannot start with the book's name": {
     en: "A page's name cannot start with the book's name",

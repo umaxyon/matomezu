@@ -1,0 +1,95 @@
+// 停滞: 生きている参加者のワークルームが作業中のまま、最後に呼ばれてから決まった長さが過ぎ、利用者を待っていない様子。
+// 決めるのは常駐だけで（常駐だけが知る事を使うため）、画面は常駐から受ける。常駐は、停滞した AI に 1 度だけ知らせる（stallNoticeOf の文）
+import type { CoreCatalog } from "../../../core/core-catalog"
+import { sameWorkKey, type WorkKey } from "../../../core/folders"
+import { type RecordReader, type RecordSource, readerOf } from "../../../core/record-source"
+import { kit } from "../kit"
+import { awaitingMailsFrom, awaitsUserReadsOf } from "../mail/awaits"
+import { mailsInOrder } from "../mail/mail"
+import { MAIL } from "../mail/subject"
+import { workRecordNameReadsOf, workroomWorkIn, workroomWorkReadsOf, workTitleOf } from "../participant/activity"
+import { WAIT_ALLOW } from "../participant/wait-allow"
+import { WORKROOM, workroomIn } from "../participant/workroom"
+
+// 最後に呼ばれてから停滞とするまでの長さ（ミリ秒）
+const STALL_AFTER_MS = 12 * 60_000
+
+// 常駐だけが知る、参加者 1 人の様子
+export interface StallFacts {
+  // 最後に呼ばれた時刻（呼ばれていなければ無い）
+  readonly calledAt?: string
+  // 生きているか（生きていない参加者は寝顔なので、停滞にしない）
+  readonly alive: boolean
+  // その参加者へ届いた、承認待ちの AI 間メッセージがあるか
+  readonly pendingApproval: boolean
+  // AI のプログラムがツールの使用の許可を利用者に求めていて、まだ答えが出ていないか（利用者を待っている）
+  readonly askingPermission: boolean
+  // 最後の利用者トリガートークのときの作業のレコード（無ければ無い）
+  readonly talkedOn?: WorkKey
+  // 最後にターンが始まった時刻（無ければ無い）
+  readonly turnStartedAt?: string
+}
+
+// ワークルーム workroom の停滞の答え: 停滞なら、知らせの文 notice と、文を書いたプラグイン plugin（常駐が AI に届く行の出どころに出す）
+export type StallAnswer =
+  | { readonly stalled: false }
+  | { readonly stalled: true; readonly notice: string; readonly plugin: string }
+
+const NO_STALL: StallAnswer = { stalled: false }
+
+// 機能台帳 catalog で、停滞を決めるのに読む種類
+const stallReadsOf = (catalog: CoreCatalog): readonly string[] => [
+  ...new Set([
+    WORKROOM.id,
+    MAIL.id,
+    ...workroomWorkReadsOf(catalog),
+    ...awaitsUserReadsOf(catalog),
+    ...workRecordNameReadsOf(catalog),
+  ]),
+]
+
+// 時刻の文字 at（読めなければ NaN）
+const msOf = (at: string | undefined): number => (at ? Date.parse(at) : Number.NaN)
+
+// 読み口 read から、ワークルーム workroom の参加者が、時点 nowMs に停滞しているか（facts は常駐だけが知る様子）
+function workroomStallIn(
+  catalog: CoreCatalog,
+  read: RecordReader,
+  workroom: string,
+  facts: StallFacts,
+  nowMs: number,
+): StallAnswer {
+  if (!facts.alive || facts.pendingApproval || facts.askingPermission) return NO_STALL
+  const called = msOf(facts.calledAt)
+  if (Number.isNaN(called) || nowMs - called < STALL_AFTER_MS) return NO_STALL
+  const work = workroomWorkIn(catalog, read, workroom)
+  if (work === "unknown" || work.kind !== "working") return NO_STALL
+  // 待つと答えた作業になってから、利用者がまだ話しかけていなければ、利用者の指示を待っている
+  if (work.afterSwitch === "wait" && !sameWorkKey(facts.talkedOn, work.key)) return NO_STALL
+  if (awaitingMailsFrom(catalog, read, mailsInOrder(read.find(MAIL.id, [])), workroom).length > 0) return NO_STALL
+  // 利用者の許しで待っていると名乗ってから、まだ次のターンが始まっていない
+  const allowed = msOf(workroomIn(read, workroom)?.waitAllowedAt)
+  const turn = msOf(facts.turnStartedAt)
+  if (!Number.isNaN(allowed) && (Number.isNaN(turn) || turn < allowed)) return NO_STALL
+  return {
+    stalled: true,
+    notice: stallNoticeOf(workTitleOf(catalog, read, work.key), nowMs - called),
+    plugin: kit.id,
+  }
+}
+
+// 読み口 source から、ワークルーム workroom の停滞の答え（workroomStallIn。読むのは stallReadsOf の種類だけ）
+export const workroomStallFrom = (
+  catalog: CoreCatalog,
+  source: RecordSource | undefined,
+  workroom: string,
+  facts: StallFacts,
+  nowMs: number,
+): StallAnswer => workroomStallIn(catalog, readerOf(catalog, source, stallReadsOf(catalog)), workroom, facts, nowMs)
+
+// 停滞した AI に 1 度だけ送る文（title は作業の名前、ms は最後に呼ばれてからの長さ）
+const stallNoticeOf = (title: string, ms: number): string =>
+  `You have had no movement for ${Math.floor(ms / 60_000)} minutes while holding your current work ${title}, and you are not waiting for the user's answer. ` +
+  "Go on with it. If you are waiting for something matomezu does not know, such as a background task, keep waiting. " +
+  "If you are waiting for another AI's reply, ask the user once with @matomezu/question:question-ask whether to keep waiting for it (to wait, or to write what to do instead): " +
+  `when the user tells you to wait (or already did for this wait), perform ${WAIT_ALLOW.id} and keep waiting; otherwise do as the user writes.`

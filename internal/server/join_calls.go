@@ -17,6 +17,21 @@ import (
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
+// noteCalledLocked は、参加者 id が時点 now に呼ばれたとして最後に呼ばれた時刻を進め、前に知らせてから callsAnnounceGap 以上たっていれば窓に知らせ直す
+// （有効時間を過ぎていた参加者が、また生きているので、ワークルームの一覧も知らせ直す。有効時間は callsAnnounceGap より長い）。知らせ直したら true（h.mu を持って呼ぶ）
+func (h *Hub) noteCalledLocked(id string, now time.Time) bool {
+	n := h.participantNotes[id]
+	before, _ := time.Parse(time.RFC3339Nano, n.Called)
+	n.Called = calledAt(n.Called, now)
+	h.participantNotes[id] = n
+	if now.Sub(before) < callsAnnounceGap {
+		return false
+	}
+	h.broadcast("participant-calls", map[string]any{"participant": id, "at": n.Called})
+	h.kickRooms()
+	return true
+}
+
 // callsAnnounceGap は、同じ参加者の最後に呼ばれた時刻を窓に知らせ直す、いちばん短い間（毎回の呼び出しで知らせが走らないように）
 const callsAnnounceGap = 30 * time.Second
 
@@ -107,8 +122,8 @@ func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 		if !s.accepted() || !n.ready() {
 			return ""
 		}
-		before, _ := time.Parse(time.RFC3339Nano, n.Called)
-		n.Called = calledAt(n.Called, now)
+		announceCall := h.noteCalledLocked(id, now)
+		n = h.participantNotes[id]
 		moved := says.BranchSent && n.Branch != says.Branch // ブランチかモデルが変わった
 		if moved {
 			n.Branch = says.Branch
@@ -128,15 +143,11 @@ func (h *Hub) Called(id string, says CallerSays, now time.Time) string {
 			n.SessionPid, n.SessionPidSpace = says.SessionPid, says.SessionPidSpace
 		}
 		h.participantNotes[id] = n
+		h.stallMovedLocked(id, true) // MCP が常駐を呼ぶのはMCP 公開ツールを使ったときだけ（stall.go）
 		// 呼ばれたので、切れた通り道で生きていないとはしない（時刻で決める）
 		if _, lost := h.wakeLostAt[id]; lost {
 			delete(h.wakeLostAt, id)
 			h.noteWakesLocked()
-		}
-		announceCall := now.Sub(before) >= callsAnnounceGap
-		if announceCall {
-			h.broadcast("participant-calls", map[string]any{"participant": id, "at": n.Called})
-			h.kickRooms() // 有効時間を過ぎていた参加者が、また生きている（有効時間は callsAnnounceGap より長い）
 		}
 		if moved {
 			h.announceLive(id)

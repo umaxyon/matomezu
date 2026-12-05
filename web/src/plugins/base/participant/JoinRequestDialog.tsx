@@ -6,12 +6,13 @@ import { useActions, useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { EmojiText } from "../text/EmojiText"
 import { refusalMessage } from "../utils/refusal"
 import { PARTICIPANT_ACCEPT, PARTICIPANT_DECLINE } from "."
 import { PARTICIPANT_JOIN_DIALOG } from "./dialogs"
 import { useParticipants } from "./hooks"
 import styles from "./Participant.module.css"
-import { requestLines } from "./request"
+import { requestRows } from "./request"
 
 export function JoinRequestDialog({ args, onClose }: DialogProps<{ participant: string }>) {
   const t = useMessages(kit)
@@ -37,7 +38,16 @@ export function JoinRequestDialog({ args, onClose }: DialogProps<{ participant: 
     <Dialog title={t("A join request arrived from an AI agent")} width={420} onClose={onClose}>
       {requested ? (
         <>
-          <p className={styles.request}>{requestLines(requested, tt)}</p>
+          <dl className={styles.request}>
+            {requestRows(requested, tt).map(row => (
+              <div key={row.label} className={row.long ? styles.requestLong : styles.requestRow}>
+                <dt>{tt(row.label)}</dt>
+                <dd>
+                  <EmojiText text={row.value} />
+                </dd>
+              </div>
+            ))}
+          </dl>
           <div className={styles.buttons}>
             <ActionButton onClick={decline} disabled={!canDecline} danger>
               {t("Decline")}
