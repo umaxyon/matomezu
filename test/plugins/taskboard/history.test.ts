@@ -351,15 +351,15 @@ test("本文に足すとき notify で名指したワークルームの AI に�
   const told = (head: string) =>
     `${head}This was appended to the body of the ticket ${ref}, naming your workroom:\n約束`
   // 名前でも id でも名指せる。送り手は行った AI（payloads）で、送り先に AI がいなければ断る
-  expect(act(ai(me), "ticket-update", { bodyAppend: "約束", notify: ["い", third] }, { record: ticket })).toMatchObject(
-    {
-      ok: true,
-      payloads: [
-        { to: { workroom: "い" }, text: told(""), noRecipient: "refuse" },
-        { to: { workroom: "う" }, text: told(""), noRecipient: "refuse" },
-      ],
-    },
-  )
+  expect(
+    unmarkedPayloads(act(ai(me), "ticket-update", { bodyAppend: "約束", notify: ["い", third] }, { record: ticket })),
+  ).toMatchObject({
+    ok: true,
+    payloads: [
+      { to: { workroom: "い" }, text: told(""), noRecipient: "refuse" },
+      { to: { workroom: "う" }, text: told(""), noRecipient: "refuse" },
+    ],
+  })
   // 同じ書き込みで担当に入れたワークルームは、担当の知らせを頭に付けて 1 通に
   const both = act(
     ai(me),
@@ -369,7 +369,7 @@ test("本文に足すとき notify で名指したワークルームの AI に�
   )
   expect(both).toMatchObject({ ok: true })
   expect((both as Done & { payloads: unknown[] }).payloads).toHaveLength(2)
-  expect(both).toMatchObject({
+  expect(unmarkedPayloads(both)).toMatchObject({
     payloads: [
       { to: { workroom: "う" }, text: `Your workroom was assigned to the ticket ${ref}.`, noRecipient: "skip" },
       {
