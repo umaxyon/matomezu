@@ -2,7 +2,7 @@
 // 起きた事は 1 行で … で切り、切れている行だけ文末に「開く」を出す（押すと折り返して全文にし、文末の「閉じる」で 1 行に戻す。開け閉めは見ている間だけ覚える）。
 // ワーカーブックのクエスチョンのアンサーシートは、開いた時点の位置に、右端の問うた AI の鳥から出る吹き出しにして押せる（名前と様子。押すと onOpenSheet で右にクエスチョンが開く。
 // 開いているシートの吹き出しは色を当てる）。左の縦の線と点で時間の流れを見せる。
-// ワークルームの枠では、チケットをまたいで並べるので、行ごとに時刻のあとへチケットの番号（tickets。押すとそのチケットを開く）を添える
+// ワークルームの枠では、チケットをまたいで並べるので、行ごとに時刻のあとへチケットの番号（labelOf が描く）を添える
 import { type ReactNode, useRef, useState } from "react"
 import { useMessages, useSettings } from "../../../plugin-api/ui"
 import { EmojiText, OneLineText } from "../../base/ui"
@@ -25,7 +25,7 @@ export function TicketHistoryTimeline({
   workroomNames,
   laneNames,
   birdOf,
-  tickets,
+  labelOf,
 }: {
   ticket?: string // 開いているチケットの id（文中の自分の番号は、押しても何もしない。枠では無い）
   entries: readonly TimelineEntry[]
@@ -34,7 +34,7 @@ export function TicketHistoryTimeline({
   openSheet: string | undefined // 右に開いているアンサーシートの id
   onOpenSheet: (sheet: string) => void
   birdOf: (workroom: string) => By | undefined // 問うたワークルームの鳥（ワークルームが無ければ undefined）
-  tickets?: TicketLabels // 行ごとにチケットの番号を添えるとき
+  labelOf?: (ticket: string) => ReactNode // 行ごとにチケットの番号を添えるとき、チケットの id から添える物
 }) {
   const { lang } = useSettings()
   const refs = useTicketRefs(ticket)
@@ -52,7 +52,7 @@ export function TicketHistoryTimeline({
                   workroomNames={workroomNames}
                   laneNames={laneNames}
                   refs={refs}
-                  label={tickets && <TicketLabel tickets={tickets} ticket={entry.row.ticket} />}
+                  label={labelOf?.(entry.row.ticket)}
                 />
               ) : (
                 <SheetRow
@@ -61,7 +61,7 @@ export function TicketHistoryTimeline({
                   open={openSheet === entry.id}
                   onOpen={() => onOpenSheet(entry.id)}
                   by={birdOf(entry.bubble.sheet.workroom)}
-                  label={tickets && <TicketLabel tickets={tickets} ticket={entry.bubble.ticket} />}
+                  label={labelOf?.(entry.bubble.ticket)}
                 />
               ),
             )}
@@ -161,21 +161,6 @@ function RowText({
       {!expanded && toggle}
     </>
   )
-}
-
-// 行に添えるチケットの番号: チケットの id → 番号（無いチケットは undefined）と、押したときに開く関数
-export interface TicketLabels {
-  labelOf: (ticket: string) => string | undefined
-  open: (ticket: string) => void
-}
-
-function TicketLabel({ tickets, ticket }: { tickets: TicketLabels; ticket: string }) {
-  const label = tickets.labelOf(ticket)
-  return label ? (
-    <button type="button" className={styles.ticket} onClick={() => tickets.open(ticket)}>
-      {label}
-    </button>
-  ) : null
 }
 
 // 行の起きた事の文（ワークルームとレーンは名前で。消したワークルーム・名前の無いレーンは決まった言い方）

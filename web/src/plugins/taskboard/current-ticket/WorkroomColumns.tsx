@@ -96,7 +96,8 @@ function useLatest(ticket: string | undefined) {
   return ticket === undefined ? undefined : newestFirst(lines)[0]
 }
 
-// そのワークルームの履歴: 番号を押すとそのチケットを、クエスチョンを押すとそのチケットを開いて右にクエスチョンを出す
+// そのワークルームの履歴: 番号を押すと［ボードで見る］と同じく、ボードでそのチケットカードにこのワークルームの鳥が立ち寄る。
+// クエスチョンを押すとそのチケットを開いて右にクエスチョンを出す
 function WorkroomHistory({ workroom, names }: { workroom: string; names: ReturnType<typeof useNames> }) {
   const t = useMessages(kit)
   const lines = useRecords(HISTORY.id, { where: [] })
@@ -106,19 +107,17 @@ function WorkroomHistory({ workroom, names }: { workroom: string; names: ReturnT
   const questions = useSheetQuestions(sheets)
   const opener = useOpenTicket()
   const askSheet = useSetPluginState(kit, SHEET_TO_OPEN)
-  const labelOf = useMemo(() => {
+  const found = useMemo(() => {
     const prefixes = new Map(projects.map(p => [p.id, p.prefix]))
-    const labels = new Map(
-      tickets.map(ticket => [ticket.id, ticketLabel(prefixes.get(ticket.project) ?? "", ticket.number)]),
+    return new Map(
+      tickets.map(ticket => [
+        ticket.id,
+        { label: ticketLabel(prefixes.get(ticket.project) ?? "", ticket.number), project: ticket.project },
+      ]),
     )
-    return (ticket: string) => labels.get(ticket)
   }, [tickets, projects])
   const bubbles = useMemo(() => sheetBubbles(sheets, questions), [sheets, questions])
-  const entries = workroomTimeline(workroom, lines, bubbles, ticket => labelOf(ticket) !== undefined)
-  const open = (ticket: string) => {
-    const way = opener.hit(ticket)
-    if (way !== "opened") opener.here(ticket)
-  }
+  const entries = workroomTimeline(workroom, lines, bubbles, ticket => found.has(ticket))
   if (entries.length === 0) return <p className={styles.note}>{t("None")}</p>
   return (
     <TicketHistoryTimeline
@@ -128,13 +127,36 @@ function WorkroomHistory({ workroom, names }: { workroom: string; names: ReturnT
         const ticket = bubbles.find(b => b.sheet.id === sheet)?.ticket
         if (ticket === undefined) return
         askSheet({ ticket, sheet })
-        open(ticket)
+        if (opener.hit(ticket) !== "opened") opener.here(ticket)
       }}
       workroomNames={names.workroomNames}
       laneNames={names.laneNames}
       birdOf={names.birdOf}
-      tickets={{ labelOf, open }}
+      labelOf={ticket => {
+        const it = found.get(ticket)
+        return it ? <VisitLabel workroom={workroom} ticket={ticket} project={it.project} label={it.label} /> : null
+      }}
     />
+  )
+}
+
+// 履歴の行のチケットの番号: 押すと［ボードで見る］と同じ
+function VisitLabel({
+  workroom,
+  ticket,
+  project,
+  label,
+}: {
+  workroom: string
+  ticket: string
+  project: string
+  label: string
+}) {
+  const board = useBoardVisit(workroom, ticket, project)
+  return (
+    <button type="button" className={styles.ticket} disabled={!board.can} onClick={board.visit}>
+      {label}
+    </button>
   )
 }
 

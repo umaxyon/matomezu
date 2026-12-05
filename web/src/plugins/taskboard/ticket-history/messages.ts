@@ -2,7 +2,7 @@
 import { defineMessages } from "../../../plugin-api"
 
 export const TICKET_HISTORY_MESSAGES = defineMessages({
-  "add ticket history": { en: "Write to a ticket's history", ja: "チケットの履歴に書く" },
+  "record a ticket body update": { en: "Record a ticket body update", ja: "チケットの本文の更新を履歴に残す" },
   "ticket history": { en: "Ticket history", ja: "チケット履歴" },
   History: { en: "History", ja: "履歴" },
   "topic status": { en: "Status", ja: "状況" },

@@ -9,7 +9,7 @@ import { TICKET } from "../../../web/src/plugins/taskboard/ticket"
 import { HISTORY, type HistoryRecord, rowWorkrooms } from "../../../web/src/plugins/taskboard/ticket-history"
 import { CORE_CATALOG, newStore } from "../../support"
 
-const LOG = "ticket-history-add"
+const LOG = "ticket-body-updated"
 const A = (id: string) => `@matomezu/taskboard:${id}`
 const PROJECT = "@matomezu/taskboard:project"
 type Done = {
@@ -252,7 +252,7 @@ test("完了のレーンは、前と後のレーンにチケットがいない�
 
 test("完了の行は、チケット履歴に直に書けない（ticket-complete だけが書く）", () => {
   const { user, ticket, table } = completing()
-  expect(user("ticket-history-add", { ticket, topic: A("topic-complete"), text: "" }).ok).toBe(false)
+  expect(user("ticket-body-updated", { ticket, topic: A("topic-complete"), text: "" }).ok).toBe(false)
   expect(table(HISTORY.id).filter(r => r.topic === A("topic-complete"))).toEqual([])
 })
 
