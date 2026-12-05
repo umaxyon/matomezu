@@ -12,10 +12,12 @@ import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import { withCounters, withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import {
+  ANSWER_RECEIPT,
   ANSWER_SHEET,
   ANSWERING_BINDER,
+  type AnswerReceipt,
   type AnswerSheet,
-  latestAnswerSheet,
+  latestSheetOrReceipt,
   NO_ANSWER,
   NO_ANSWER_SHEET,
   QUESTION_BY_AI,
@@ -87,6 +89,7 @@ function world() {
   const room = act(USER, "workroom-add", { name: "桜", bird: "inko" }).result?.workroom as string
   const ai: Actor = { kind: "ai", workroom: { id: room } }
   const sheet = (id: string) => w.records[ANSWER_SHEET.id]?.[id] as AnswerSheet
+  const receipt = (id: string) => w.records[ANSWER_RECEIPT.id]?.[id] as AnswerReceipt | undefined
   const open = () => act(ai, "answer-sheet-open", { book: "b1", binder: "q" })
   const answer = (id: string, page: string, value?: string) =>
     act(
@@ -118,17 +121,22 @@ function world() {
   }
   const count = () => Object.keys(w.records[ANSWER_SHEET.id] ?? {}).length
   const mails = () => mailsInOrder(Object.values(w.records[MAIL.id] ?? {}))
-  // 参加した AI に添える文（ANSWER_SHEET の aiJoinedWorkroom）
+  // 参加した AI に添える文（ANSWER_SHEET と ANSWER_RECEIPT の aiJoinedWorkroom）
   const joined = (workroom: string) =>
     ANSWER_SHEET.aiJoinedWorkroom?.(
       workroom,
       readerOf(CATALOG, sourceOf(w.records), ANSWER_SHEET.aiJoinedWorkroomReads ?? []),
     )
-  return { act, ai, room, sheet, open, answer, settle, settled, count, mails, joined }
+  const joinedReceipts = (workroom: string) =>
+    ANSWER_RECEIPT.aiJoinedWorkroom?.(
+      workroom,
+      readerOf(CATALOG, sourceOf(w.records), ANSWER_RECEIPT.aiJoinedWorkroomReads ?? []),
+    )
+  return { act, ai, room, sheet, receipt, open, answer, settle, settled, count, mails, joined, joinedReceipts }
 }
 
-test("AI が開くと、答えているシートができ、AI 編集チケットが開く。答えると貯まり、サブミットすると問うたワークルームの今の名前へ答えが届いてチケットが閉じる", () => {
-  const { act, room, sheet, open, answer, settle } = world()
+test("AI が開くと、答えているシートができ、AI 編集チケットが開く。答えると貯まり、サブミットすると問うたワークルームの今の名前へ答えが届いてチケットが閉じ、シートは同じ id のアンサー控えになる", () => {
+  const { act, ai, room, sheet, receipt, open, answer, settle } = world()
   const opened = open()
   expect(opened).toMatchObject({ ok: true, aiEditTickets: [{ book: "b1", outcome: "open" }] })
   const id = opened.result?.sheet as string
@@ -146,9 +154,23 @@ test("AI が開くと、答えているシートができ、AI 編集チケッ�
       text: expect.stringContaining(`"page":"q2","title":"Q2","answer":"q2:B"`),
     },
   ])
-  expect(sheet(id)).toMatchObject({ state: "submitted", settledAt: expect.any(String) })
-  // 閉じたシートは、もう答えも送りもできない
+  // シートは消え、送った答え（届いた文と同じ並び）と答えたままの答えをアンサー控えに残す
+  expect(sheet(id)).toBeUndefined()
+  const kept = receipt(id)
+  expect(kept).toMatchObject({
+    id,
+    book: "b1",
+    binder: "q",
+    title: "Q",
+    workroom: room,
+    answers: { q1: "A", q2: "B" },
+    openedAt: expect.any(String),
+    submittedAt: expect.any(String),
+  })
+  expect((sent.payloads as { text: string }[])[0]?.text).toContain(JSON.stringify(kept?.sent))
+  // サブミットしたシートは、もう答えも送りも取り下げもできない
   expect(answer(id, "q1", "C").ok).toBe(false)
+  expect(act(ai, "answer-sheet-withdraw", {}, { record: id })).toMatchObject({ ok: false, reason: "no-record" })
 })
 
 test("開くと、同じ書き込みでクエスチョンの最初のページを指すクエスチョン郵便が届く。取り下げて開き直すと、新しいシートの郵便がもう 1 通届く", () => {
@@ -185,7 +207,18 @@ test("クエスチョン郵便の行の印: 答えている間は行き先を見
   const seen = { visitedAt: "2026-11-29T00:00:00.000Z" }
   expect(questionMailState(sheet("answering"), {})).toBe("not-opened")
   expect(questionMailState(sheet("answering"), seen)).toBe("answering")
-  expect(questionMailState(sheet("submitted"), {})).toBe("submitted")
+  const kept: AnswerReceipt = {
+    id: "s",
+    book: "b",
+    binder: "q",
+    title: "Q",
+    workroom: "r",
+    answers: {},
+    sent: [],
+    openedAt: "2026-11-29T00:00:00.000Z",
+    submittedAt: "2026-11-29T01:00:00.000Z",
+  }
+  expect(questionMailState(kept, {})).toBe("submitted")
   expect(questionMailState(sheet("cancelled"), seen)).toBe("cancelled")
   expect(questionMailState(sheet("withdrawn"), {})).toBe("withdrawn")
   expect(questionMailState(undefined, seen)).toBe("gone")
@@ -333,19 +366,51 @@ test("答えの形を書いたタイプのページは、利用者が作れず�
   expect(act(ai, "binder-update", { binder: "q", title: "改名" }, { book: "b1" }).ok).toBe(true)
 })
 
-test("クエスチョンのシートのうち画面に見せるのは、一番あとに開いた物（決着した物も残る）。無ければ NO_ANSWER_SHEET", () => {
-  const at = (id: string, openedAt: string): AnswerSheet => ({
+test("クエスチョンのシートとアンサー控えのうち画面に見せるのは、一番あとに開いた物（決着した物も残る）。無ければ NO_ANSWER_SHEET", () => {
+  const sheetAt = (id: string, openedAt: string): AnswerSheet => ({
     id,
     book: "b",
     binder: "q",
     workroom: "r",
-    state: "submitted",
+    state: "cancelled",
     answers: {},
     openedAt,
   })
-  expect(latestAnswerSheet([])).toBe(NO_ANSWER_SHEET)
-  const later = at("s2", "2026-11-30T01:00:00.000Z")
-  expect(latestAnswerSheet([later, at("s1", "2026-11-30T00:00:00.000Z")])).toBe(later)
+  const receiptAt = (id: string, openedAt: string): AnswerReceipt => ({
+    id,
+    book: "b",
+    binder: "q",
+    title: "Q",
+    workroom: "r",
+    answers: {},
+    sent: [],
+    openedAt,
+    submittedAt: openedAt,
+  })
+  expect(latestSheetOrReceipt([], [])).toBe(NO_ANSWER_SHEET)
+  const later = receiptAt("s2", "2026-11-30T01:00:00.000Z")
+  expect(latestSheetOrReceipt([sheetAt("s1", "2026-11-30T00:00:00.000Z")], [later])).toBe(later)
+  const last = sheetAt("s3", "2026-11-30T02:00:00.000Z")
+  expect(latestSheetOrReceipt([last], [later])).toBe(last)
+})
+
+test("参加した AI に、そのワークルームがサブミットを受けたアンサー控えを新しい順に 3 件と、残りの件数を添える。ほかのワークルームの物は添えない", () => {
+  const { act, room, open, answer, settle, joinedReceipts } = world()
+  const other = act(USER, "workroom-add", { name: "椿", bird: "inko" }).result?.workroom as string
+  expect(joinedReceipts(room)).toBeUndefined()
+  const ids = Array.from({ length: 4 }, () => {
+    const id = open().result?.sheet as string
+    answer(id, "q1", "A")
+    answer(id, "q2", "B")
+    settle(id, "submitted")
+    return id
+  })
+  const text = joinedReceipts(room) ?? ""
+  // 同じ時刻で開いたので、並びは id の並びに依らず 3 件と残り 1 件
+  expect(text).toContain(`kind ${ANSWER_RECEIPT.id}`)
+  expect(ids.filter(id => text.includes(`- ${id}: "Q"`)).length).toBe(3)
+  expect(text).toContain("(1 older)")
+  expect(joinedReceipts(other)).toBeUndefined()
 })
 
 test("ゴミ箱から完全に消すと、消えたクエスチョンのシートも同じ書き込みで消える（ゴミ箱に入れただけなら残る）", () => {
@@ -367,13 +432,19 @@ test("ゴミ箱を空にしても、消えたクエスチョンのシートが�
   expect(sheet(id)).toBeUndefined()
 })
 
-test("ブックの中でクエスチョンを消すと、決着したシートも同じ書き込みで消える（core が boundEntry で消す）", () => {
-  const { act, sheet, open, settle } = world()
+test("ブックの中でクエスチョンを消すと、決着したシートもアンサー控えも同じ書き込みで消える（core が boundEntry で消す）", () => {
+  const { act, sheet, receipt, open, answer, settle } = world()
   const id = open().result?.sheet as string
   settle(id, "cancelled")
+  const sent = open().result?.sheet as string
+  answer(sent, "q1", "A")
+  answer(sent, "q2", "B")
+  expect(settle(sent, "submitted").ok).toBe(true)
+  expect(receipt(sent)).toBeDefined()
   const removed = act(USER, "binder-remove", { binder: "q" }, { book: "b1" })
   expect(removed, JSON.stringify(removed)).toMatchObject({ ok: true })
   expect(sheet(id)).toBeUndefined()
+  expect(receipt(sent)).toBeUndefined()
 })
 
 test("結び付くシートは、RECORDS_MAX を超えても 1 回の書き込みで全部消える", () => {

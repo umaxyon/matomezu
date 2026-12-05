@@ -4,7 +4,7 @@ import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import type { Unfinished } from "../../../../web/src/core/unfinished"
 import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
-import { ANSWER_SHEET } from "../../../../web/src/plugins/base"
+import { ANSWER_RECEIPT, ANSWER_SHEET } from "../../../../web/src/plugins/base"
 import { QUESTION as QUESTION_TYPE } from "../../../../web/src/plugins/page-types/question/question"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../../web/src/store/create"
@@ -43,6 +43,7 @@ function setup(
   book = BOOK,
   copyText?: (text: string) => Promise<void>,
   unfinished?: readonly Unfinished[],
+  receipts: Record<string, object> = {},
 ) {
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
@@ -51,7 +52,12 @@ function setup(
     ...(copyText ? { copyText } : {}),
     ...(unfinished ? { unfinished } : {}),
   })
-  act(() => store.receive({ ...worldRows([book]), settings: {}, records: { [SHEET]: sheets } }, []))
+  act(() =>
+    store.receive(
+      { ...worldRows([book]), settings: {}, records: { [SHEET]: sheets, [ANSWER_RECEIPT.id]: receipts } },
+      [],
+    ),
+  )
   showFirstBook(store)
   render(
     <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
@@ -111,14 +117,16 @@ test("シートが無ければ「まだ問われていません」と出し、�
   expect((screen.getByRole("button", { name: /左/ }) as HTMLButtonElement).disabled).toBe(true)
 })
 
-test("サブミットしたシートは、問いを出さず「回答済み」だけを出す（ワーカーブックでなければ、作業のレコードへのリンクも出さない）", () => {
+test("サブミットしたアンサー控えは、問いを出さず「回答済み」だけを出す（ワーカーブックでなければ、作業のレコードへのリンクも出さない）", () => {
+  const { state: _, ...rest } = answering.s1
   const sent = {
-    ...answering.s1,
-    state: "submitted",
+    ...rest,
+    title: "クエスチョン",
     answers: { p1: { chosen: ["o2"], text: "右がよい" } },
-    settledAt: AT,
+    sent: [],
+    submittedAt: AT,
   }
-  setup({ s1: sent })
+  setup({}, BOOK, undefined, undefined, { s1: sent })
   expect(screen.getByText("回答済み")).toBeTruthy()
   expect(screen.queryByText("一覧の列はどちらに？")).toBeNull()
   expect(screen.queryByRole("textbox")).toBeNull()

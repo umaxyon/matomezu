@@ -190,7 +190,7 @@ test("答えを待つか: 変更提案郵便は反映も失敗もしていない
   })
   const question = { sheet: "s1", title: "問い" }
   expect(awaits("@matomezu/base:question-mail", question, sheet("answering"))).toBe(true)
-  expect(awaits("@matomezu/base:question-mail", question, sheet("submitted"))).toBe(false)
+  expect(awaits("@matomezu/base:question-mail", question, sheet("cancelled"))).toBe(false)
   expect(awaits("@matomezu/base:question-mail", question)).toBe(false)
 })
 

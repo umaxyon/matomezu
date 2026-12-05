@@ -4,8 +4,8 @@ import type { RecordReader } from "../../../core/record-source"
 import { kit } from "../kit"
 import { WORKROOM } from "../participant"
 
-// 答えている・サブミットした・キャンセルした・取り下げた
-const STATES = ["answering", "submitted", "cancelled", "withdrawn"] as const
+// 答えている・キャンセルした・取り下げた（サブミットすると消え、アンサー控えになる）
+const STATES = ["answering", "cancelled", "withdrawn"] as const
 
 const AnswerSheetSchema = z.strictObject({
   id: z.string().min(1),
@@ -39,7 +39,7 @@ export const ANSWER_SHEET = kit.defineSubject({
   id: "answer-sheet",
   title: "Answer sheet",
   aiDescription:
-    "The user's answers to a question (a binder of question pages), one for each time it is asked (open one with answer-sheet-open). You cannot read it: the answers come to you as a message when the user submits them, and a message tells you when the user cancels it.",
+    "The user's answers to a question (a binder of question pages) while the user answers it, one for each time it is asked (open one with answer-sheet-open). You cannot read it: the answers come to you as a message when the user submits them (the sheet then goes, and the answers stay in an answer receipt with the same id, which you can read with read_records), and a message tells you when the user cancels it.",
   record: AnswerSheetSchema,
   // 問うたワークルーム（サブミットするときに今の名前を引く）
   refers: s => [{ subject: WORKROOM.id, id: s.workroom }],
