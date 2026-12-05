@@ -166,7 +166,7 @@ test("書庫のツリーで行をドラッグして上か下の端へ寄せる�
   await page.mouse.up()
   await expect(row(names[0]!)).toHaveCount(0)
 
-  // ツリーの上の端を越えて（検索の欄の上へ）寄せても、上へスクロールする
+  // ツリーの上の端を越えて（検索の入力の上へ）寄せても、上へスクロールする
   const second = row(names[1]!)
   await tree.evaluate(el => {
     el.scrollTop = el.scrollHeight
