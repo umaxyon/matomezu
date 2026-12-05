@@ -589,9 +589,9 @@ export type Step = {
   memGB?: number
 }
 
-// go と e2e は同時に流れるので、上限を足しても機械のメモリに、ほかの作業の分を残す
-export const GO_MEM_GB = 24
-const E2E_MEM_GB = 10
+// go と e2e は同時に流れるので、足してもテストの枠（scripts/mem-cap.ts の SLICES.tests）に収まるようにする
+export const GO_MEM_GB = 8
+export const E2E_MEM_GB = 10
 
 const pwJson = (logs: string, step: string) => join(logs, `${step}.json`)
 // e2e の止まった所（scripts/e2e-stopped-at.ts が、落ちたテストの「ファイル:行」から止まった所の 1 行を引く形で書く）
