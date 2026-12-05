@@ -3,7 +3,7 @@ import type { MessageKey } from "../../../core/i18n/i18n"
 import { kit } from "../kit"
 import { aiUiText, type Participant } from "."
 
-export type RequestRow = { label: MessageKey; value: string; long?: true }
+type RequestRow = { label: MessageKey; value: string; long?: true }
 
 export function requestRows(p: Participant, t: (key: MessageKey) => string): RequestRow[] {
   return [
