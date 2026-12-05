@@ -8,8 +8,8 @@ export async function pickTool(page: Page, name: string) {
   await picker(page).getByRole("button", { name }).click()
 }
 
-// 左下の道具の輪（押すと組の次の道具）
-const wheel = (page: Page) => page.locator("button[data-tool]").first()
+// 左下の道具の輪（押すと組の次の道具）。ブックスクリーンの後ろに隠れたスクリーン（コントロールセンターなど）の輪も DOM に在り、そちらが先に並ぶことがあるので、見えている物から選ぶ
+const wheel = (page: Page) => page.locator("button[data-tool]").filter({ visible: true }).first()
 
 // 今の道具の id
 export const toolNow = (page: Page) => wheel(page).getAttribute("data-tool")
