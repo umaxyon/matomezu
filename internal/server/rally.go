@@ -144,9 +144,15 @@ func (h *Hub) UserTalkedIn(session string) {
 		return
 	}
 	joined := h.joinedParticipants()
+	records, _ := h.records()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.rallyReset(id, joined)
+	for _, r := range records {
+		if r.ID == id && r.Workroom != "" {
+			h.userTalkedOnLocked(id, r.Workroom) // stall.go
+		}
+	}
 }
 
 // rallyStoppedDetail は、上限を超えて届けなかった AI 間メッセージの、送り手への断りの句（to は送り先のワークルーム名）

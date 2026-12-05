@@ -131,6 +131,13 @@ test("起動し直さないと更新が入らないと知らされた参加者�
   expect(rows.find(r => r.room.id === "c")?.pendingUpdate).toBe("none")
 })
 
+test("停滞していると知らされた参加者の行だけが stalled を持ち、ほかと空室は持たない", () => {
+  const rows = workroomRows(input({ live: { pa: { stalled: true } } }))
+  expect(rows.find(r => r.room.id === "a")?.stalled).toBe(true)
+  expect(rows.find(r => r.room.id === "b")?.stalled).toBe(false)
+  expect(rows.find(r => r.room.id === "c")?.stalled).toBe(false)
+})
+
 test("参加者のレコードがこの窓に届かない（ビジターの窓）なら、どの行も様子が分からない（unknown）", () => {
   const rows = workroomRows(input({ participants: [], ready: [], unreached: true }))
   expect(rows.map(r => [r.room.id, r.state])).toEqual([
