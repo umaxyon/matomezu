@@ -17,6 +17,7 @@ import {
 import { useMessages } from "../../../ui/i18n"
 import { kit } from "../kit"
 import { TextField } from "../text/TextField"
+import { onPressAnywhere } from "../utils/iframes"
 import styles from "./ColorPicker.module.css"
 import { type Hsv, hexToHsv, hsvToHex, parseHex } from "./hsv"
 
@@ -135,8 +136,7 @@ function Popup({
       if (e.target instanceof Node && (ref.current?.contains(e.target) || opener.contains(e.target))) return
       onClose()
     }
-    document.addEventListener("pointerdown", down, true)
-    return () => document.removeEventListener("pointerdown", down, true)
+    return onPressAnywhere(down)
   }, [opener, onClose])
 
   const pick = (next: Hsv) => {
