@@ -1080,6 +1080,7 @@ func TestLostBundledByBookIsDropped(t *testing.T) {
 		`DROP TABLE assets`, // 版 31 より後に足した表
 		`DROP TABLE departures`,
 		`DROP TABLE record_annotations`,
+		`DROP TABLE resident_records`,
 		fmt.Sprintf(`PRAGMA user_version = %d`, 31),
 	} {
 		if _, err := first.(*sqliteStorage).db.Exec(q); err != nil {

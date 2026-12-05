@@ -6,6 +6,7 @@ package server
 // 届かなかった結果の理由は、決めた物（undeliveredReasons）だけにする
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"slices"
@@ -27,7 +28,9 @@ type hostQueues struct {
 	waiting map[string][]delivery // ホスト id → 運ぶのを待つ 1 通（入れた順）
 	running map[string]bool       // ホスト id → 運ぶ者が動いているか
 	held    map[string]*heldQueue // ホスト id → 未配達のメッセージ（held_message.go）
-	lent    map[string]lentAssets // 封筒の id → 運んで答えを待つ間、受けるホストに配るアセット（peer_asset.go）
+	// heldKept は、置き場所に書いた、未配達のメッセージの残す形（held_message.go）
+	heldKept json.RawMessage
+	lent     map[string]lentAssets // 封筒の id → 運んで答えを待つ間、受けるホストに配るアセット（peer_asset.go）
 	// 封筒の id → ほかのホストから届いたレシーバー宛ての封筒を行った答えと、覚えた順（peer_asset.go の receiveOnce）
 	received      map[string]*receivedOnce
 	receivedOrder []string
@@ -401,7 +404,7 @@ func replySent(done Performed) MessageSent {
 
 // 承認を待つかもしれない 1 通: ほかのホストのワークルームへ運んだ、届かなかった結果の先を書いた 1 通は、送り先のホストで承認待ちのまま終わったら
 // （キャンセル・上限で捨てる・送り先の参加者が抜ける）、キャンセルの知らせの封筒が届くので、届かなかった結果の先を理由 cancelled で行う。
-// 何を行うかは、こちらが覚えた物だけから決める（封筒の値は使わない）。覚えはメモリだけで、起動し直すと消え、approvalWaitsMax 件を超えたら古い物から忘れる
+// 何を行うかは、こちらが覚えた物だけから決める（封筒の値は使わない）。覚えは置き場所に残し（起動し直しても残る。resident_kept.go）、approvalWaitsMax 件を超えたら古い物から忘れる
 
 // approvalWaitsMax は、承認を待つかもしれない 1 通を覚えておく数
 const approvalWaitsMax = 1000

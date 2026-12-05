@@ -5,7 +5,7 @@ package server
 // 送り先の参加者リストに吹き出しを出し、利用者が承認すると送り先の参加者に「利用者の頼みとして扱う」知らせを、キャンセルすると送り手と送り先の参加者に知らせを送る。
 // メッセージ自体は届いた時点で送り先の参加者に届いている（承認待ちは、その上に乗る利用者の判断だけ）。
 // 送り先の参加者が送り手へ AI 間メッセージを送ったら（返事。peer_message.go）、知らせを送らずに消す。利用者が送り先の参加者の AI に話しかけても消さない（承認のつもりの話しかけもあるので）。
-// 送り先の参加者が参加者でなくなったら、知らせを送らずに消す。記録はメモリだけに持つ（常駐を起動し直すと消える）。
+// 送り先の参加者が参加者でなくなったとき・送り手のホストとのペアリングを解いたときは、知らせを送らずに消す。記録は置き場所に残す（常駐を起動し直しても残る。resident_kept.go）。
 // 送り先の参加者 1 人の承認待ちは wakeQueueMax 件までで、超えたら古い物から知らせずに捨てる。
 // 変わったら全部の窓に pending-messages（承認待ちの並び。PendingMessage の並び）で知らせる。
 //
@@ -109,9 +109,44 @@ func (h *Hub) pendingListHeld() []PendingMessage {
 	return out
 }
 
-// tellPendingHeld は、承認待ちの並びを全部の窓に知らせる（h.mu を持って呼ぶ）
-func (h *Hub) tellPendingHeld() {
+// pendingChangedHeld は、変わった承認待ちの並びを全部の窓に知らせ、置き場所に残す（h.mu を持って呼ぶ）
+func (h *Hub) pendingChangedHeld() {
 	h.broadcast("pending-messages", h.pendingListHeld())
+	kept := make([]keptPending, 0, len(h.pending))
+	for _, p := range h.pending {
+		kept = append(kept, keptPending{PendingMessage: p.PendingMessage, ToRoom: p.toRoom, Undelivered: p.undelivered,
+			RallyFrom: p.rally.from, RallyFromHost: p.rally.fromHost, RallyFromRoom: p.rally.fromRoom, RallyTo: p.rally.to})
+	}
+	putResident(h.store, pendingRecord, kept, &h.pendingKept)
+}
+
+// pendingRecord は、置き場所の常駐だけが持つ記録のうち、承認待ちの名前
+const pendingRecord = "pending-messages"
+
+// keptPending は、置き場所に残す承認待ち 1 件（pendingMessage の全部）
+type keptPending struct {
+	PendingMessage
+	ToRoom        string `json:"toRoom,omitempty"`
+	Undelivered   bool   `json:"undelivered,omitempty"`
+	RallyFrom     string `json:"rallyFrom,omitempty"`
+	RallyFromHost string `json:"rallyFromHost,omitempty"`
+	RallyFromRoom string `json:"rallyFromRoom,omitempty"`
+	RallyTo       string `json:"rallyTo,omitempty"`
+}
+
+// loadPending は、置き場所に残した承認待ちを読み込む（h を作るときに呼ぶ）
+func (h *Hub) loadPending() error {
+	var kept []keptPending
+	body, err := loadResident(h.store, pendingRecord, &kept)
+	if err != nil || body == nil {
+		return err
+	}
+	for _, k := range kept {
+		h.pending = append(h.pending, pendingMessage{PendingMessage: k.PendingMessage, toRoom: k.ToRoom, undelivered: k.Undelivered,
+			rally: rallyKey{from: k.RallyFrom, fromHost: k.RallyFromHost, fromRoom: k.RallyFromRoom, to: k.RallyTo}})
+	}
+	h.pendingKept = body
+	return nil
 }
 
 // takePendingHeld は、match に当たる承認待ちを外して返す（残りは順を守る。h.mu を持って呼ぶ）
@@ -151,7 +186,7 @@ func (h *Hub) addPendingHeld(d delivery) {
 			}
 		}
 	}
-	h.tellPendingHeld()
+	h.pendingChangedHeld()
 }
 
 // dropRepliedHeld は、送り先の参加者が送り手へ AI 間メッセージを送ったので、match に当たる承認待ちを知らせずに消す（h.mu を持って呼ぶ）
@@ -160,7 +195,7 @@ func (h *Hub) dropRepliedHeld(match func(pendingMessage) bool) {
 		return
 	}
 	if len(h.takePendingHeld(match)) > 0 {
-		h.tellPendingHeld()
+		h.pendingChangedHeld()
 	}
 }
 
@@ -184,7 +219,7 @@ func (h *Hub) dropGonePendingHeld() {
 		h.tellUndeliveredLater(p)
 	}
 	if len(gone) > 0 {
-		h.tellPendingHeld()
+		h.pendingChangedHeld()
 	}
 }
 
@@ -210,7 +245,7 @@ func (h *Hub) settlePendingHeld(gone []pendingMessage, approved bool) {
 		go h.sendCancelToHost(p)
 	}
 	if len(gone) > 0 {
-		h.tellPendingHeld()
+		h.pendingChangedHeld()
 	}
 }
 
@@ -268,7 +303,7 @@ func (h *Hub) receiveCancelHeld(to string, env Envelope, host string) {
 	if !h.markSeenHeld(env.ID) {
 		return
 	}
-	h.enqueueWake(wakeItem{participant: to, kind: wakeMessageCancelled, line: cancelledSenderLine(env.Cancel, gistOf(env.Text), env.From.Workroom, host), peer: env.From.Host})
+	h.enqueueWake(wakeItem{participant: to, kind: wakeMessageCancelled, line: cancelledSenderLine(env.Cancel, gistOf(env.Text), env.From.Workroom, host), peer: env.From.Host, cancelEnvelope: env.ID})
 }
 
 // approveMessage と cancelMessage は、画面の口（承認・キャンセル）。答えは ok か not-pending
