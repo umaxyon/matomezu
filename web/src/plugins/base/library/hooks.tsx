@@ -8,12 +8,16 @@ import { HOME_ID, type Library, TRASH_ID, UNREADABLE_ID } from "../../../core/fo
 import type { IfOff, Purged, UnreadableNotice } from "../../../core/library-settle"
 import type { PageUsers } from "../../../core/page-users"
 import { sameData } from "../../../core/same"
+import { NO_STAGE, type NOTHING_OPENED, type Opened } from "../../../core/stage"
+import { stageIn } from "../../../core/window"
 import type { MatomezuState } from "../../../store/state"
 import { useMessages } from "../../../ui/i18n"
 import { usePluginState } from "../../../ui/plugin-state-hooks"
+import { useScreenIdHere } from "../../../ui/screen-context"
 import { useCatalog, useInstance, useMatomezuState, useReadState } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { inTextAssist } from "../text/text-target"
+import { stageAboveLower } from "../window/lower-row"
 import { type Choosing, chooseLookOf, choosingNow } from "./choosing"
 import { type LibraryRow, NO_TITLE, rowsIn } from "./library-rows"
 import { type LibraryShown, libraryShownOf, NOTHING_SHOWN } from "./shown-rows"
@@ -212,3 +216,22 @@ export function usePurgeUnreadable(): (id: string) => Promise<Purged> {
 
 // 窓を開く前に知らされた、読めない物のフォルダへ移った・戻った物（画面の入口がインスタンスに渡したもの。無ければ undefined）
 export const useUnreadableNotice = (): UnreadableNotice | undefined => useInstance().unreadableNotice
+
+// 描いている書庫のスクリーンと上下に並んだブックスクリーンの、今のステージで開いている物（並んでいない・上の行がブックスクリーンでなければ NOT_BELOW_STAGE。
+// コントロールセンターの中に描く書庫の画面も NOT_BELOW_STAGE）
+export const NOT_BELOW_STAGE = "not-below-stage"
+export function useOpenedAbove(): Opened | typeof NOTHING_OPENED | typeof NOT_BELOW_STAGE {
+  const here = useScreenIdHere()
+  return useMatomezuState(s => {
+    const stage =
+      here === undefined
+        ? NO_STAGE
+        : stageAboveLower(
+            s.window.screens.map(sc => ({ id: sc.id, currentStage: sc.stages?.current ?? NO_STAGE })),
+            s.window.arrangementValue,
+            here,
+          )
+    if (stage === NO_STAGE) return NOT_BELOW_STAGE
+    return stageIn(s.window, stage)?.opened ?? NOT_BELOW_STAGE
+  })
+}

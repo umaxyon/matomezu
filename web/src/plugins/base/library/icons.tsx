@@ -35,6 +35,14 @@ export const CHEVRON = icon(<path d="M9 6l6 6-6 6" />)
 export const CLOSE = icon(<path d="M6 6l12 12M18 6L6 18" />)
 export const CLOSE_RIGHT = icon(<path d="M5 12h14M13 6l6 6-6 6" />)
 export const EXPAND = icon(<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" />)
+// ツリーの「開いている所を示す」（検索の入力の横）: 的
+export const REVEAL = icon(
+  <>
+    <circle cx="12" cy="12" r="7" />
+    <circle cx="12" cy="12" r="2.5" />
+    <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+  </>,
+)
 
 const ICONS = { folder: <FolderIcon />, book: <BookIcon />, binder: BINDER, page: PAGE } as const satisfies Record<
   EntryKind,

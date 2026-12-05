@@ -24,6 +24,7 @@ import { ActionButton, controlClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { OneLineText } from "../text/OneLineText"
 import { TextField } from "../text/TextField"
+import { IconButton } from "../utils/IconButton"
 import { SplitHandle } from "../utils/SplitHandle"
 import { ChooseBand } from "./ChooseBand"
 import {
@@ -41,8 +42,16 @@ import { FoundView } from "./FoundView"
 import { type LibraryFileDrop, useLibraryFileDrop } from "./file-drop"
 import { SYSTEM_FOLDER_VIEW } from "./folder-view"
 import { HistoryButtons } from "./HistoryButtons"
-import { useChoosing, useKeepFocusIn, useLibraryRows, useLibraryShown, useNameOf } from "./hooks"
-import { CHEVRON, RowIcon, TRASH } from "./icons"
+import {
+  NOT_BELOW_STAGE,
+  useChoosing,
+  useKeepFocusIn,
+  useLibraryRows,
+  useLibraryShown,
+  useNameOf,
+  useOpenedAbove,
+} from "./hooks"
+import { CHEVRON, REVEAL, RowIcon, TRASH } from "./icons"
 import {
   LIBRARY_CONTENTS_AROUND_SCOPE,
   LIBRARY_CONTENTS_SCOPE,
@@ -57,6 +66,7 @@ import { MoveClashConfirm } from "./MoveClashConfirm"
 import { folderTitleOf } from "./open-target"
 import { RowPressOf } from "./RowPress"
 import { usePickRows } from "./RowTable"
+import { revealedOf } from "./reveal-opened"
 import { SettingsClearConfirm } from "./SettingsClearConfirm"
 import { type FoundRow, NO_SEARCH, searchWord } from "./search"
 import { SHOW_UNREADABLE_FOLDER } from "./show-unreadable"
@@ -188,6 +198,24 @@ export function LibraryView({ className }: { className?: string } = {}) {
     arrive({ id: row.id, holder: row.holder, holds: holdsRows(row) })
     setReveals(n => n + 1)
   }
+  // 開いている所をツリーで示す（検索の入力の横のボタン。上下に並んだブックスクリーンの今のステージで開いている物の行まで、その道だけを開いてほかは閉じ、
+  // その行を選んで焦点を移す。検索していればやめる）。ブックスクリーンと並んでいない間はボタンを出さず、行が書庫に無い物（ゴミ箱の中など）を開いている間は押せない
+  const openedAbove = useOpenedAbove()
+  const revealable = useMatomezuState(
+    s => openedAbove !== NOT_BELOW_STAGE && revealedOf(s.folders, openedAbove, libraryShown) !== undefined,
+  )
+  const focusRevealed = useRef(false)
+  const revealOpened = () => {
+    if (openedAbove === NOT_BELOW_STAGE) return
+    const next = revealedOf(read().folders, openedAbove, libraryShown)
+    if (next === undefined) return
+    if (query !== undefined) resetQuery()
+    if (next.folder !== opened) setFolder(next.folder)
+    setPicked(next.picked)
+    setUnfolded([...next.unfolded])
+    focusRevealed.current = true
+    setReveals(n => n + 1)
+  }
   const openEntryMenu = useContextMenu(LIBRARY_ENTRY_CONTEXT)
   const openFolderMenu = useContextMenu(LIBRARY_FOLDER_CONTEXT)
   const openReferenceMenu = useContextMenu(LIBRARY_REFERENCE_CONTEXT)
@@ -253,6 +281,11 @@ export function LibraryView({ className }: { className?: string } = {}) {
       `[data-library-row="${CSS.escape(current)}"][data-key-scope="${LIBRARY_TREE_SCOPE}"]`,
     )
     row?.scrollIntoView({ block: "nearest" })
+    // 開いている所を示したときは、その行へ焦点も移す
+    if (focusRevealed.current) {
+      focusRevealed.current = false
+      row?.focus()
+    }
   }, [current, reveals])
   const here = nameOf({ id: opened, title: titles[titles.length - 1] ?? NO_TITLE })
   // 参照エントリを置くために選んでいる間は、上に選んでいる間の帯を出す（帯の中の焦点にも書庫のキーが効くよう、帯ごと書庫の範囲に入れる）
@@ -301,6 +334,18 @@ export function LibraryView({ className }: { className?: string } = {}) {
               <ActionButton form={searchForm} raised>
                 {t("Search")}
               </ActionButton>
+              {openedAbove !== NOT_BELOW_STAGE && (
+                <IconButton
+                  label={t("Show the open one in the tree")}
+                  aria-disabled={!revealable}
+                  data-library-reveal
+                  onClick={() => {
+                    if (revealable) revealOpened()
+                  }}
+                >
+                  {REVEAL}
+                </IconButton>
+              )}
             </form>
           </search>
           {/* 行の外（余白）を押したら、ここが焦点を受ける（矢印だけが効く） */}
