@@ -41,14 +41,14 @@ function board() {
   user("project-add", {})
   const project = () => Object.values(w.records[PROJECT.id] ?? {})[0] as Project
   const ticket = (args: Record<string, unknown> = {}) =>
-    user("ticket-add", { project: project().id, name: "t", ...args }).result.ticket as string
+    user("ticket-add", { project: project().id, name: "t", lane: "unsorted", ...args }).result.ticket as string
   return { act, user, room, ticket, project }
 }
 
 test("カレントチケットが変わるたびに、そのワークルームへ常駐メッセージを返す（担当に入れた・作業中のレーンへ動かした・抜けた）", () => {
   const b = board()
   const r = b.room("r")
-  const t = b.ticket({ assignees: [r] })
+  const t = b.ticket({ lane: "Doing", assignees: [r] })
   // 担当に入れて作業中のレーンに入ったので、カレントチケットになった
   const texts = (d: Done) => (d.hostMessages ?? []).filter(m => m.workroom === r).map(m => m.text)
   expect(texts(b.act(USER, "ticket-update", { name: "t2" }, { record: t }))).toEqual([])
@@ -64,7 +64,7 @@ test("担当に別のワークルームが入ったら、前からの担当へ�
   const b = board()
   const r = b.room("r")
   const s = b.room("s")
-  const t = b.ticket({ assignees: [r] })
+  const t = b.ticket({ lane: "Doing", assignees: [r] })
   const done = b.user("ticket-update", { assignees: [r, s] }, { record: t })
   const assigned = (done.hostMessages ?? []).filter(m => m.text.startsWith("Another workroom"))
   expect(assigned.map(m => m.workroom)).toEqual([r])
@@ -89,9 +89,9 @@ test("チケットの作業は、閉じた時点（completedAt）を持ったと
 test("カレントチケットが終わり、担当で作業中のレーンに 2 枚以上残れば、その並びを知らせ、どれにするかを利用者に聞くように言う", () => {
   const b = board()
   const r = b.room("r")
-  const t1 = b.ticket({ assignees: [r] })
-  const t2 = b.ticket({ assignees: [r] })
-  const t3 = b.ticket({ assignees: [r] })
+  const t1 = b.ticket({ lane: "Doing", assignees: [r] })
+  const t2 = b.ticket({ lane: "Doing", assignees: [r] })
+  const t3 = b.ticket({ lane: "Doing", assignees: [r] })
   const texts = (d: Done) => (d.hostMessages ?? []).filter(m => m.workroom === r).map(m => m.text)
   const [text] = texts(b.user("ticket-complete", {}, { record: t1 }))
   expect(text).toContain("no current work")

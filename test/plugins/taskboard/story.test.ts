@@ -102,14 +102,16 @@ test("チケットはストーリーを id・番号・名前で指せる。閉�
   user("story-add", { project: project.id, name: "ログイン" })
   user("story-add", { project: project.id, name: "検索" })
   const [login, search] = stories() as [Story, Story]
-  expect(user("ticket-add", { project: project.id, name: "a", story: "s01" }).result).toMatchObject({ story: login.id })
-  expect(user("ticket-add", { project: project.id, name: "b", story: "検索" }).result).toMatchObject({
+  expect(user("ticket-add", { project: project.id, name: "a", lane: "unsorted", story: "s01" }).result).toMatchObject({
+    story: login.id,
+  })
+  expect(user("ticket-add", { project: project.id, name: "b", lane: "unsorted", story: "検索" }).result).toMatchObject({
     story: search.id,
   })
-  expect(user("ticket-add", { project: project.id, name: "c", story: "無い" }).ok).toBe(false)
+  expect(user("ticket-add", { project: project.id, name: "c", lane: "unsorted", story: "無い" }).ok).toBe(false)
   const t = tickets()[0] as Ticket
   user("story-close", {}, { record: login.id })
-  expect(user("ticket-add", { project: project.id, name: "d", story: login.id }).ok).toBe(false)
+  expect(user("ticket-add", { project: project.id, name: "d", lane: "unsorted", story: login.id }).ok).toBe(false)
   expect(user("ticket-update", { name: "a2", story: login.id }, { record: t.id }).ok).toBe(true) // 今のストーリーのままはよい
   expect(user("ticket-update", { story: "S02" }, { record: t.id }).ok).toBe(true)
   expect(tickets()[0]?.story).toBe(search.id)
@@ -123,7 +125,7 @@ test("ほかのプロジェクトのストーリーには入れられない", ()
   const other = projects().find(p => p.prefix === "B-") as Project
   user("story-add", { project: other.id, name: "x" })
   const s = stories()[0] as Story
-  expect(user("ticket-add", { project: project.id, name: "a", story: s.id }).ok).toBe(false)
+  expect(user("ticket-add", { project: project.id, name: "a", lane: "unsorted", story: s.id }).ok).toBe(false)
 })
 
 test("閉じたプロジェクトにはストーリーを足せないが、今あるストーリーは直せる", () => {

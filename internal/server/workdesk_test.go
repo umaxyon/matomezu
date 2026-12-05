@@ -175,7 +175,7 @@ func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
 		project = id
 	}
-	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"y","assignees":["ひよこ"]}}`, as); !strings.HasPrefix(got, `{"ok":true`) {
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"y","lane":"Doing","assignees":["ひよこ"]}}`, as); !strings.HasPrefix(got, `{"ok":true`) {
 		t.Fatalf("ticket-add = %s", got)
 	}
 	if ids := lineup(); len(ids) != 1 || ids[0] != own {
@@ -261,7 +261,7 @@ func TestTicketRecordsAnswerTheirWorkerBooks(t *testing.T) {
 	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
 		project = id
 	}
-	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"y","assignees":["ひよこ"]}}`, as); !strings.HasPrefix(got, `{"ok":true`) {
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"y","lane":"Doing","assignees":["ひよこ"]}}`, as); !strings.HasPrefix(got, `{"ok":true`) {
 		t.Fatalf("ticket-add = %s", got)
 	}
 	var book string
@@ -276,7 +276,7 @@ func TestTicketRecordsAnswerTheirWorkerBooks(t *testing.T) {
 		}
 		book = added.Result.Book
 	}
-	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"z"},"lang":"ja","ids":["bare"],"now":"2026-11-12T00:00:00.000Z"}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"z","lane":"unsorted"},"lang":"ja","ids":["bare"],"now":"2026-11-12T00:00:00.000Z"}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("ticket-add = %s", got)
 	}
 	var worked string

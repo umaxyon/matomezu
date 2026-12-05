@@ -4,7 +4,7 @@
 // どちらのボードも、プロジェクトのレーンに並べる（どれを見せているかは画面の場所に入り、読み直しても残る）。
 // タスクボードの出入りは useBoardPhases の様子（phase）で動かす。タスクボードかレーンを最大化すると、ほかのタスクボードは畳み、枠にも最大化を知らせる（左と下を退かせる）
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { NO_STATE } from "../../../plugin-api"
 import { useAllowedOn, useMessages, usePluginState, useRecords, useUpdatePluginState } from "../../../plugin-api/ui"
 import { GearIcon, IconButton, TitledArea, useControlCenterMaximize } from "../../base/ui"
@@ -14,14 +14,7 @@ import { PROJECT } from "../project"
 import { PROJECT_UPDATE } from "../project/actions"
 import { useOpenProjectSettings } from "../project-settings/useOpenProjectSettings"
 import { STORY } from "../story"
-import {
-  type ShownBoard,
-  shownBoardOf,
-  storiesOf,
-  storyChoiceLabel,
-  ticketsOfBoard,
-  withShownBoard,
-} from "../story/shown"
+import { type ShownBoard, shownBoardOf, storiesOf, storyChoiceLabel, withShownBoard } from "../story/shown"
 import { StoryMap } from "../story/ui"
 import { TICKET } from "../ticket"
 import { TICKET_FILTER } from "../wide-search"
@@ -32,8 +25,8 @@ import { BoardLanes } from "./BoardLanes"
 import { BoardSlide } from "./BoardSlide"
 import { BoardSwitch } from "./BoardSwitch"
 import { CardVisitView } from "./CardVisitView"
-import { maximizedAmong, maximizedBoard, released, toggleBoard, toggleLane } from "./maximize"
-import { orderedProjects, shownProjects, ticketsByLane } from "./shown"
+import { maximizedAmong, maximizedBoard, released, toggleBoard, toggleLane, withoutGoneLane } from "./maximize"
+import { lanesOfMaxBoard, laneViewOf, orderedProjects, shownProjects } from "./shown"
 import styles from "./TaskboardView.module.css"
 import { useBoardPhases } from "./useBoardPhases"
 import { useBoardSettings } from "./useBoardSettings"
@@ -59,6 +52,13 @@ export function TaskboardView() {
   useControlCenterMaximize(maximized !== NO_STATE)
   const rendered = ordered.filter(p => p.id in phases)
   const openSettings = useOpenProjectSettings()
+  // 最大化しているレーンが、見せているボードに出なくなったら（絞りを外して未分類が消えた・設定でレーンを消したなど）、レーンの最大化を解く
+  const maxBoardLanes = lanesOfMaxBoard(maximized, rendered, shownBoards, stories, tickets, filter)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 出ているレーンが変わったときだけ見る
+  useEffect(() => {
+    if (maximized !== NO_STATE && maxBoardLanes)
+      updateMaximized(now => withoutGoneLane(now, maximized.board, maxBoardLanes))
+  }, [maximizedBoard(maximized), maxBoardLanes?.join("|")])
 
   if (ordered.length === 0) return <p className={styles.empty}>{t("No projects")}</p>
   return (
@@ -110,7 +110,7 @@ export function TaskboardView() {
                   ) : (
                     <BoardLanes
                       project={project}
-                      byLane={ticketsByLane(ticketsOfBoard(tickets, board), project)}
+                      {...laneViewOf(project, board, tickets, filter)}
                       workrooms={workrooms}
                       stories={projectStories}
                       laneMax={laneMax}

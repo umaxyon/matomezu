@@ -113,7 +113,7 @@ test("担当の 2 人目のチケットでも、作業中のレーンへ入れ�
   expect(updated.ok).toBe(true)
   const added = await aiPerform(page, {
     action: "@matomezu/taskboard:ticket-add",
-    args: { project: first.id, name: "立ち寄り先" },
+    args: { project: first.id, name: "立ち寄り先", lane: "unsorted" },
   })
   const ticket = added.result!.ticket!
   // タスクボードを隠してから、ワークルームを選ぶ（現在のタスクはまだなし）
@@ -165,7 +165,7 @@ test("書庫の画面で、参加者の行の照準を押すと、プロジェ�
   expect(updated.ok).toBe(true)
   const added = await aiPerform(page, {
     action: "@matomezu/taskboard:ticket-add",
-    args: { project: first.id, name: "照準の行き先" },
+    args: { project: first.id, name: "照準の行き先", lane: "unsorted" },
   })
   const ticket = added.result!.ticket!
   // 利用者が足した空のワークルームを担当にして、作業中のレーンへ入れる（そのワークルームのカレントチケットになる）
