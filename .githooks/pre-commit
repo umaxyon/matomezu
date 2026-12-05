@@ -6,7 +6,7 @@
 if [ "$(git symbolic-ref -q --short HEAD)" = "main" ]; then
   echo "main にはコミットしない。専用の worktree のブランチにコミットし、merge-request.ts で integration へ入れる:" >&2
   echo "  git worktree add -b <ブランチ> <置き場> integration" >&2
-  echo "  bun scripts/merge-request.ts --ticket <M-0464|none>" >&2
+  echo "  bun scripts/merge-request.ts --ticket <M-xxxx|none>" >&2
   exit 1
 fi
 staged=$(git diff --cached --name-only --diff-filter=ACMR)

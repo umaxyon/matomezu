@@ -18,7 +18,7 @@ test("スクリプトの直しには、それを読むテストと test/rules �
 })
 
 test("どのテストも読まない物の直しには、test/rules だけ", () => {
-  const s = selectUnitTests(root, ["docs/concept.md"])
+  const s = selectUnitTests(root, ["docs/x.md"])
   if (s.kind !== "some") throw new Error("all")
   expect(s.tests.length).toBeGreaterThan(0)
   expect(s.tests.every(t => t.startsWith(ALWAYS))).toBe(true)

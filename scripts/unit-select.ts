@@ -99,7 +99,7 @@ export function selectUnitTests(root: string, changed: string[]): Selection {
     .map(p => slashed(relative(root, p)))
     .filter(isTest)
   const graph = readGraph(root, [...tests, PRELOAD])
-  const preloadReads = reaching(graph, changed)
+  const affected = reaching(graph, changed)
   // preload から辿れる物が変われば、どのテストも読むので全部
   const fromPreload = new Set<string>()
   const queue = [PRELOAD]
@@ -109,5 +109,5 @@ export function selectUnitTests(root: string, changed: string[]): Selection {
     queue.push(...(graph.get(f) ?? []))
   }
   if (changed.some(f => fromPreload.has(f))) return { kind: "all" }
-  return { kind: "some", tests: tests.filter(t => t.startsWith(ALWAYS) || preloadReads.has(t)) }
+  return { kind: "some", tests: tests.filter(t => t.startsWith(ALWAYS) || affected.has(t)) }
 }

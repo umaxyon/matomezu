@@ -167,7 +167,10 @@ function testerRepo() {
     pollMs: 10,
   }
   const failing = (queue: string) => ["x", "y"].filter(name => existsSync(join(queue, `bad-${name}`)))
+  // bad-lint があれば、lint が落ちて unit は流れない（testAll が軽い段の落ちで止まるのと同じ）
   const fakeTest = async (queue: string): Promise<StepResult[]> => {
+    if (existsSync(join(queue, "bad-lint")))
+      return [{ step: "lint", ok: false, failures: [{ step: "lint", where: "", title: "" }], log: "", rerun: "none" }]
     const names = failing(queue)
     return [
       {
@@ -182,17 +185,19 @@ function testerRepo() {
   const fakeProbeOf = (queue: string) => async (point: string, keys: string[]) => {
     git(queue, "checkout", "-q", "-f", "--detach", point)
     const names = failing(queue)
-    return new Set(keys.filter(k => names.some(t => k === `unit: t.test.ts ${t}`)))
+    const lint = existsSync(join(queue, "bad-lint"))
+    return new Set(keys.filter(k => (k === "lint" && lint) || names.some(t => k === `unit: t.test.ts ${t}`)))
   }
   const history = () => readFileSync(join(o.logs, HISTORY), "utf8").trim().split("\n")
-  return { main, origin, o, request, fakeTest, fakeProbeOf, history }
+  const deps = (at?: Date) => ({ test: fakeTest, probeOf: fakeProbeOf, ...(at ? { now: () => at } : {}) })
+  return { main, origin, o, request, deps, history }
 }
 
 test.skipIf(noFlock)("通れば main を integration の先頭まで進めて push し、入った頼みを返す", async () => {
   const r = testerRepo()
   const m1 = r.request("b1", "b1.txt")
   const m2 = r.request("b2", "b2.txt")
-  const report = await once(r.o, undefined, r.fakeTest, r.fakeProbeOf)
+  const report = await once(r.o, r.deps())
   expect(report.kind).toBe("passed")
   expect(git(r.main, "rev-parse", "main")).toBe(m2)
   expect(git(r.origin, "rev-parse", "main")).toBe(m2)
@@ -212,7 +217,7 @@ test.skipIf(noFlock)(
     const m2 = r.request("b2", "bad-x")
     const m3 = r.request("b3", "b3.txt")
     const t0 = new Date("2026-12-06T00:00:00Z")
-    const failed = await once(r.o, () => t0, r.fakeTest, r.fakeProbeOf)
+    const failed = await once(r.o, r.deps(t0))
     expect(failed.kind).toBe("failed")
     expect(failed.culprits?.map(c => [c.merge, c.to, c.failures.map(f => f.title)])).toEqual([[m2, "b2_work", ["x"]]])
     expect(failed.culprits?.[0]?.deadline).toEqual({ at: "2026-12-06T02:00:00.000Z", stacked: 1, k: DEADLINE_STACK })
@@ -223,7 +228,7 @@ test.skipIf(noFlock)(
 
     // 期限を過ぎれば、integration で戻す
     const later = new Date(t0.getTime() + DEADLINE_HOURS * 3600_000)
-    const reverted = await once(r.o, () => later, r.fakeTest, r.fakeProbeOf)
+    const reverted = await once(r.o, r.deps(later))
     expect(reverted.kind).toBe("reverted")
     expect(reverted.reverted?.map(x => [x.merge, x.to])).toEqual([[m2, "b2_work"]])
     expect(reverted.integrated).toEqual([])
@@ -232,7 +237,7 @@ test.skipIf(noFlock)(
     expect(git(r.origin, "rev-parse", "integration")).toBe(revert)
 
     // 戻した先頭は通り、main が進む
-    const passed = await once(r.o, () => later, r.fakeTest, r.fakeProbeOf)
+    const passed = await once(r.o, r.deps(later))
     expect(passed.kind).toBe("passed")
     expect(git(r.main, "rev-parse", "main")).toBe(revert)
     const kinds = r.history().map(l => l.split("\t")[3])
@@ -246,7 +251,44 @@ test.skipIf(noFlock)("main が integration の外で動いたら止める", asyn
   writeFileSync(join(r.main, "m.txt"), "m\n")
   git(r.main, "add", "m.txt")
   git(r.main, "commit", "-q", "--no-verify", "-m", "outside")
-  const report = await once(r.o, undefined, r.fakeTest, r.fakeProbeOf)
+  const report = await once(r.o, r.deps())
   expect(report.kind).toBe("main-side")
   expect(report.why).toStartWith("main が integration の祖先でない")
+})
+
+test.skipIf(noFlock)("main を fast-forward できなければ、次の回に同じ先頭をまた流して進める", async () => {
+  const r = testerRepo()
+  const m1 = r.request("b1", "b1.txt")
+  writeFileSync(join(r.main, "a.txt"), "dirty\n")
+  const blocked = await once(r.o, r.deps())
+  expect(blocked.kind).toBe("main-side")
+  expect(blocked.why).toBe("main の worktree の追跡するファイルに未コミットがある")
+  git(r.main, "checkout", "-q", "--", "a.txt")
+  const passed = await once(r.o, r.deps())
+  expect(passed.kind).toBe("passed")
+  expect(git(r.main, "rev-parse", "main")).toBe(m1)
+})
+
+test.skipIf(noFlock)("落ちの段が流れなかった回（軽い段が落ちた）は、前からの red を直ったとしない", async () => {
+  const r = testerRepo()
+  r.request("b1", "b1.txt")
+  const m2 = r.request("b2", "bad-x")
+  const t0 = new Date("2026-12-06T00:00:00Z")
+  expect((await once(r.o, r.deps(t0))).kind).toBe("failed")
+  const m3 = r.request("b3", "bad-lint")
+  const report = await once(r.o, r.deps(t0))
+  expect(report.kind).toBe("failed")
+  expect(report.culprits?.map(c => [c.merge, c.failures.map(f => f.step)])).toEqual([[m3, ["lint"]]])
+  expect(report.red?.map(c => c.merge)).toEqual([m2])
+  expect(
+    knownFailures(join(r.main, ".git"))
+      .map(f => f.step)
+      .sort(),
+  ).toEqual(["lint", "unit"])
+})
+
+test("bisect で bun install が落ちた所は、決めずに返す", async () => {
+  const r = await bisect("base", ["p0", "p1", "p2"], ["x"], async () => "install")
+  expect(r.culprits.size).toBe(0)
+  expect(r.undecided).toEqual([{ keys: ["x"], why: "bun install が落ちた" }])
 })

@@ -1,5 +1,5 @@
 // 平行作業の worktree のブランチを、マージ用ブランチ integration へ入れる（main へ進めるのはテスター、scripts/tester.ts）。サブは Claude Code のバックグラウンドで流す
-//   bun scripts/merge-request.ts --ticket <M-0464|none> [--workroom <ワークルーム>] [--host <ホスト>]
+//   bun scripts/merge-request.ts --ticket <M-xxxx|none> [--workroom <ワークルーム>] [--host <ホスト>]
 //   bun scripts/merge-request.ts --sync
 //   --ticket: このブランチのチケット。チケットの無い頼みは none（落ちたら main_manager に宛てる）
 //   --workroom: 頼んだワークルーム。この worktree の Claude Code から流すなら割り出す（渡した値と食い違えば断る）
@@ -15,7 +15,7 @@
 // 確かめの間は並んでいる印（requestsDir の下の <pid>.json）を置く。restart-subs は印のある worktree のサブを起動し直さない
 // 入れば 0、確かめで落ちた・衝突したら 1、頼めなければ 2 で終わる
 import { execFileSync, spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import {
   type Addressee,
@@ -26,18 +26,21 @@ import {
   INTEGRATION_REF,
   integrateMessage,
   isAncestor,
+  pushIntegration,
   refOf,
   revertsToRestore,
 } from "./integration"
+import { capped } from "./mem-cap"
 import {
+  appendHistory,
   bunFailures,
   commonDir,
   describe,
   type Failure,
   GENERATED,
+  GO_MEM_GB,
   git,
   goFailures,
-  HISTORY,
   queueDir,
   queuedRequests,
   type Request,
@@ -49,7 +52,7 @@ import {
   withLock,
 } from "./merge-queue"
 import { transcriptOf, workroomOf } from "./restart-subs"
-import { knownFailures, pushIntegration } from "./tester"
+import { knownFailures, knownKey } from "./tester"
 import { selectUnitTests } from "./unit-select"
 
 export type Situation = {
@@ -115,7 +118,7 @@ export function parseArgs(argv: string[]): Args | string {
 }
 
 export const USAGE = [
-  "bun scripts/merge-request.ts --ticket <M-0464|none> [--workroom <ワークルーム>] [--host <ホスト>]",
+  "bun scripts/merge-request.ts --ticket <M-xxxx|none> [--workroom <ワークルーム>] [--host <ホスト>]",
   "bun scripts/merge-request.ts --sync",
 ].join("\n")
 
@@ -146,14 +149,19 @@ export type Check = { ok: boolean; failures: Failure[]; skipped: Failure[]; log:
 
 // 落ちのうち、テスターが落としたと決めた物（known）を数えない
 export function withoutKnown(failures: Failure[], known: Failure[]): { counted: Failure[]; skipped: Failure[] } {
-  const k = new Set(known.map(describe))
-  return { counted: failures.filter(f => !k.has(describe(f))), skipped: failures.filter(f => k.has(describe(f))) }
+  const k = new Set(known.map(knownKey))
+  return { counted: failures.filter(f => !k.has(knownKey(f))), skipped: failures.filter(f => k.has(knownKey(f))) }
 }
 
-// 変わった Go のパッケージ（go.mod・go.sum が変われば全部）
-export function goPackages(changed: string[]): string[] {
+// 変わった Go のパッケージ（go.mod・go.sum が変われば全部）。消えたパッケージ（Go のファイルが残っていないフォルダ）は流さない
+export function goPackages(root: string, changed: string[]): string[] {
   if (changed.some(f => f === "go.mod" || f === "go.sum")) return ["./..."]
-  return [...new Set(changed.filter(f => f.endsWith(".go")).map(f => `./${dirname(f)}`))].sort()
+  const hasGo = (dir: string) =>
+    existsSync(join(root, dir)) && readdirSync(join(root, dir)).some(f => f.endsWith(".go"))
+  return [...new Set(changed.filter(f => f.endsWith(".go")).map(f => dirname(f)))]
+    .filter(hasGo)
+    .map(d => `./${d}`)
+    .sort()
 }
 
 async function checks(tree: string, changed: string[], logs: string, known: Failure[]): Promise<Check[]> {
@@ -184,14 +192,17 @@ async function checks(tree: string, changed: string[], logs: string, known: Fail
   const unit = selectUnitTests(tree, changed)
   if (unit.kind === "all" || unit.tests.length > 0)
     await step("unit", ["bun", "test", ...(unit.kind === "all" ? [] : unit.tests.map(t => `./${t}`))], bunFailures)
-  const pkgs = goPackages(changed)
-  if (pkgs.length > 0) await step("go", ["go", "test", "-json", ...pkgs], goFailures)
+  const pkgs = goPackages(tree, changed)
+  if (pkgs.length > 0) await step("go", capped(["go", "test", "-json", ...pkgs], GO_MEM_GB), goFailures)
   return out
 }
 
 // ---- 入れる ----
 
-type Merge = { kind: "merged"; head: string } | { kind: "conflict"; files: string[]; why?: string }
+type Merge =
+  | { kind: "merged"; head: string }
+  | { kind: "conflict"; files: string[] }
+  | { kind: "unbuilt"; files: string[]; log: string }
 
 // 確かめの worktree で、base にブランチ sha をマージする。engine.js は作り直す（衝突がそれだけなら解く）
 function mergeIn(tree: string, base: string, sha: string, message: string, logs: string): Merge {
@@ -203,15 +214,16 @@ function mergeIn(tree: string, base: string, sha: string, message: string, logs:
     return { kind: "conflict", files }
   }
   const r = regenerateWith(logs)(tree)
-  if (!r.ok && !clean) {
-    git(tree, "reset", "-q", "--hard")
-    return { kind: "conflict", files, why: r.log }
+  if (!r.ok) {
+    if (clean) git(tree, "reset", "-q", "--hard", base)
+    else git(tree, "reset", "-q", "--hard")
+    return { kind: "unbuilt", files, log: r.log }
   }
   // 衝突したときは、作り直した物で解く
   if (!clean) {
     git(tree, "add", GENERATED.path)
     git(tree, "commit", "-q", "-m", message)
-  } else if (r.ok && git(tree, "status", "--porcelain", "--", GENERATED.path) !== "") {
+  } else if (git(tree, "status", "--porcelain", "--", GENERATED.path) !== "") {
     git(tree, "add", GENERATED.path)
     git(tree, "commit", "-q", "--amend", "--no-edit")
   }
@@ -235,8 +247,13 @@ async function integrate(dir: string, main: string, branch: string, sha: string,
       const logs = join(queueDir(common), "precheck", short(sha))
       const m = mergeIn(tree, base, sha, integrateMessage(a, sha), logs)
       if (m.kind === "conflict") {
-        console.log(`integration と衝突した: ${m.files.join("、")}${m.why ? `（作り直せなかった: ${m.why}）` : ""}`)
+        console.log(`integration と衝突した: ${m.files.join("、")}`)
         console.log(`次: ${SYNC} で integration を取り込み、衝突を解いて流し直す`)
+        return 1
+      }
+      if (m.kind === "unbuilt") {
+        console.log(`integration に重ねた所で ${GENERATED.path} を作り直せなかった（${m.log}）`)
+        console.log(`次: ${SYNC} で integration を取り込み、作り直しを直して流し直す`)
         return 1
       }
       const changed = git(tree, "diff", "--name-only", base, m.head).split("\n").filter(Boolean)
@@ -255,16 +272,10 @@ async function integrate(dir: string, main: string, branch: string, sha: string,
         }
       }
       if (!advance(dir, m.head, base)) continue
-      const pushed = pushIntegration({ main: dir, push: true })
-      mkdirSync(queueDir(common), { recursive: true })
-      writeFileSync(
-        join(queueDir(common), HISTORY),
-        `${[new Date().toISOString(), branch, short(sha), "integrated", short(m.head)].join("\t")}\n`,
-        { flag: "a" },
-      )
+      const pushed = pushIntegration(dir)
+      appendHistory(common, new Date(), branch, sha, "integrated", short(m.head))
       console.log(`integration に入った: ${branch} ${short(sha)}（${short(m.head)}）`)
-      if (pushed && !pushed.ok)
-        console.log(`integration の push に失敗（${pushed.why}）。次の頼みか revert の push で追いつく`)
+      if (!pushed.ok) console.log(`integration の push に失敗（${pushed.why}）。次の頼みか revert の push で追いつく`)
       console.log(`次: 次の作業は integration から切る（git switch -c <ブランチ> ${INTEGRATION}）`)
       return 0
     }

@@ -15,10 +15,10 @@
 //      流し直して通った物（揺れ）は数え、同じテストが FLAKY_AGAIN 回揺れたら flakyAgain に出す（main_manager に回す）
 //   6. 本物の落ちのうち、前から落ちている物（red）でない物は、main から先頭までの first-parent の並びを半分ずつで探し、
 //      テストごとに、はじめて落ちたマージを決める（bisect）。決めたマージの宛先とテストを failed に書き出し、red に足す。
-//      決められない物（main でも落ちる・決めた所で流し直すと通る・メモリの上限で止められた）は undecided に書き出す
+//      決められない物（main でも落ちる・決めた所で流し直すと通る・メモリの上限で止められた・bun install が落ちた）は undecided に書き出す
 // 状態（前に流した先頭・red・揺れた数）は queueDir の tester/state.json に持つ。書き出しは tester/last.json にも残す。
 // HISTORY には、red（赤くなった）・green（戻った）・main（main を進めた）・reverted を足す（赤い時間を測るため）
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import {
   type Addressee,
@@ -30,11 +30,13 @@ import {
   isAncestor,
   isRequest,
   NO_TICKET,
+  pushIntegration,
   refOf,
   revertOnto,
 } from "./integration"
 import { capped, capResult } from "./mem-cap"
 import {
+  appendHistory,
   commonDir,
   describe,
   devPort,
@@ -42,7 +44,6 @@ import {
   type Failure,
   fastForward,
   git,
-  HISTORY,
   type Options,
   type Plan,
   type Pushed,
@@ -60,7 +61,7 @@ import {
   withMainLock,
 } from "./merge-queue"
 
-// 落としたと決めてから、直しが入らずに revert するまでの時間と、上に積まれる件数（main_manager と決めた）
+// 落としたと決めてから、直しが入らずに revert するまでの時間と、上に積まれる件数
 export const DEADLINE_HOURS = 2
 export const DEADLINE_STACK = 6
 // 同じテストがこの回数揺れたら main_manager に回す
@@ -131,8 +132,10 @@ export const sentOf = (e: Entry): Sent => ({
 
 // ---- 半分ずつで探す ----
 
-// point でテスト keys を流し、落ちた物を返す。メモリの上限で止められたら stopped
-export type Probe = (point: string, keys: string[]) => Promise<Set<string> | "stopped">
+// point でテスト keys を流し、落ちた物を返す。メモリの上限で止められたら stopped、bun install が落ちたら install
+export type Probe = (point: string, keys: string[]) => Promise<Set<string> | "stopped" | "install">
+
+const unrun = { stopped: "メモリの上限で止められた", install: "bun install が落ちた" } as const
 
 export type Bisected = { culprits: Map<string, string[]>; undecided: { keys: string[]; why: string }[] }
 
@@ -150,8 +153,8 @@ export async function bisect(base: string, points: string[], keys: string[], pro
     }
     const mid = Math.floor((lo + hi) / 2)
     const r = await probe(points[mid] ?? "", ks)
-    if (r === "stopped") {
-      undecided.push({ keys: ks, why: "メモリの上限で止められた" })
+    if (typeof r === "string") {
+      undecided.push({ keys: ks, why: unrun[r] })
       return
     }
     await search(
@@ -170,8 +173,8 @@ export async function bisect(base: string, points: string[], keys: string[], pro
   for (const [i, ks] of [...found].sort((a, b) => a[0] - b[0])) {
     const point = points[i] ?? ""
     const again = await probe(point, ks)
-    if (again === "stopped") {
-      undecided.push({ keys: ks, why: "メモリの上限で止められた" })
+    if (typeof again === "string") {
+      undecided.push({ keys: ks, why: unrun[again] })
       continue
     }
     const passed = ks.filter(k => !again.has(k))
@@ -179,11 +182,11 @@ export async function bisect(base: string, points: string[], keys: string[], pro
     let still = ks.filter(k => again.has(k))
     if (i === 0 && still.length > 0) {
       const atBase = await probe(base, still)
-      const onMain = atBase === "stopped" ? still : still.filter(k => atBase.has(k))
+      const onMain = typeof atBase === "string" ? still : still.filter(k => atBase.has(k))
       if (onMain.length > 0)
         undecided.push({
           keys: onMain,
-          why: atBase === "stopped" ? "メモリの上限で止められた" : "main でも落ちる（main の側か環境）",
+          why: typeof atBase === "string" ? unrun[atBase] : "main でも落ちる（main の側か環境）",
         })
       still = still.filter(k => !onMain.includes(k))
     }
@@ -225,11 +228,6 @@ function saveState(common: string, s: TesterState): void {
 // 今わかっている落ちたテスト。merge-request.ts の確かめが数えない
 export const knownFailures = (common: string): Failure[] => loadState(common).red.flatMap(r => r.failures)
 
-function history(common: string, at: Date, name: string, sha: string, kind: string, why = ""): void {
-  mkdirSync(queueDir(common), { recursive: true })
-  appendFileSync(join(queueDir(common), HISTORY), `${[at.toISOString(), name, short(sha), kind, why].join("\t")}\n`)
-}
-
 // ---- 流す ----
 
 type StepOf = { step: Step; rerunnable: boolean }
@@ -248,7 +246,7 @@ export function probeIn(queue: string, logs: string, failures: Map<string, Failu
     mkdirSync(dir, { recursive: true })
     git(queue, "checkout", "-q", "-f", "--detach", point)
     const failed = new Set<string>()
-    if ((await run(STEPS.install, queue, join(dir, "install.log"))) !== 0) return new Set(keys)
+    if ((await run(STEPS.install, queue, join(dir, "install.log"))) !== 0) return "install"
     const byStep = new Map<string, string[]>()
     for (const k of keys) {
       const f = failures.get(k)
@@ -315,140 +313,156 @@ export function countFlaky(s: TesterState, flaky: Failure[]): Failure[] {
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
-// 1 回の区切りを流して書き出しを返す
-// test と probe はテストが作り物を渡す（既定は全部のテストと、テストを流す worktree の probeIn）
-export async function once(
-  o: TesterOptions,
-  now: () => Date = () => new Date(),
-  test: (queue: string, logs: string, plan: Plan) => Promise<StepResult[]> = testAll,
-  probeOf: (queue: string, logs: string, failures: Map<string, Failure>) => Probe = probeIn,
-): Promise<TesterReport> {
+// once に差し込む物。テストは作り物を渡す（既定は時計・全部のテスト・テストを流す worktree の probeIn）
+export type TesterDeps = {
+  now: () => Date
+  sleep: (ms: number) => Promise<void>
+  test: (queue: string, logs: string, plan: Plan) => Promise<StepResult[]>
+  probeOf: (queue: string, logs: string, failures: Map<string, Failure>) => Probe
+}
+const DEPS: TesterDeps = {
+  now: () => new Date(),
+  sleep: async ms => {
+    await sleep(ms)
+  },
+  test: testAll,
+  probeOf: probeIn,
+}
+
+// red の、先頭までの並びの中での宛先と期限
+function culpritOf(r: Red, entries: Entry[]): Culprit {
+  const at = entries.findIndex(e => e.sha === r.merge)
+  const e = entries[at]
+  return {
+    ...(e ? sentOf(e) : { merge: r.merge, to: MANAGER }),
+    failures: r.failures,
+    logs: r.logs,
+    deadline: deadlineOf(r, at < 0 ? [] : entries.slice(at + 1)),
+  }
+}
+
+// 1 回の区切りを流して書き出しを返す。待つ（期限か先頭の動き）→ 流す（テストと bisect）→ 決める（状態と書き出し）。状態は出口で 1 回だけ保存する
+export async function once(o: TesterOptions, deps: Partial<TesterDeps> = {}): Promise<TesterReport> {
+  const d = { ...DEPS, ...deps }
   const common = commonDir(o.main)
   const state = loadState(common)
-  const mainSha = () => git(o.main, "rev-parse", "refs/heads/main")
-  const tipOf = () => refOf(o.main, INTEGRATION_REF)
   // integrated の始まり。main はこの回で進むので、始めの main で決める
-  const startMain = mainSha()
-  const report = (kind: TesterKind, rest: Partial<TesterReport> = {}): TesterReport => {
-    const tip = tipOf() ?? ""
-    const from = state.reported && isAncestor(o.main, state.reported, tip) ? state.reported : startMain
-    const integrated = tip ? entriesBetween(o.main, from, tip).filter(isRequest).map(sentOf) : []
-    state.reported = tip || state.reported
-    saveState(common, state)
-    return { kind, at: now().toISOString(), integration: tip, main: mainSha(), integrated, ...rest }
+  const from = git(o.main, "rev-parse", "refs/heads/main")
+  const decided = await decide(o, d, state, await waitTip(o, d, state))
+  const tip = refOf(o.main, INTEGRATION_REF) ?? ""
+  const since = state.reported && isAncestor(o.main, state.reported, tip) ? state.reported : from
+  const integrated = tip ? entriesBetween(o.main, since, tip).filter(isRequest).map(sentOf) : []
+  state.reported = tip || state.reported
+  saveState(common, state)
+  return {
+    kind: decided.kind,
+    at: d.now().toISOString(),
+    integration: tip,
+    main: git(o.main, "rev-parse", "refs/heads/main"),
+    integrated,
+    ...decided.rest,
   }
-  const redView = (tip: string): Culprit[] =>
-    state.red.map(r => {
-      const entries = entriesBetween(o.main, mainSha(), tip)
-      const at = entries.findIndex(e => e.sha === r.merge)
-      const e = entries[at]
-      return {
-        ...(e ? sentOf(e) : { merge: r.merge, to: MANAGER }),
-        failures: r.failures,
-        logs: r.logs,
-        deadline: deadlineOf(r, entries.slice(at + 1)),
-      }
-    })
+}
 
+type Decided = { kind: TesterKind; rest: Partial<TesterReport> }
+type Waited = { kind: "stop"; why: string } | { kind: "due"; due: Culprit[] } | { kind: "moved"; tip: string }
+
+// 期限を過ぎた red が出るか、先頭が前に流した先頭から動くまで待つ
+async function waitTip(o: TesterOptions, d: TesterDeps, state: TesterState): Promise<Waited> {
   for (;;) {
-    const tip = tipOf()
-    if (!tip) return report("main-side", { why: "integration が無い（merge-request.ts が初めの頼みで作る）" })
-    if (!isAncestor(o.main, mainSha(), tip))
-      return report("main-side", { why: "main が integration の祖先でない（main が integration の外で動いた）" })
-
-    // 期限を過ぎた red を戻す
-    const due = redView(tip).filter(c => overdue(c.deadline, now()))
-    if (due.length > 0) return await revertDue(o, state, due, report, now)
-
-    if (tip !== state.tested) break
-    await sleep(o.pollMs)
+    const tip = refOf(o.main, INTEGRATION_REF)
+    if (!tip) return { kind: "stop", why: "integration が無い（merge-request.ts が初めの頼みで作る）" }
+    const main = git(o.main, "rev-parse", "refs/heads/main")
+    if (!isAncestor(o.main, main, tip))
+      return { kind: "stop", why: "main が integration の祖先でない（main が integration の外で動いた）" }
+    const entries = entriesBetween(o.main, main, tip)
+    const due = state.red.map(r => culpritOf(r, entries)).filter(c => overdue(c.deadline, d.now()))
+    if (due.length > 0) return { kind: "due", due }
+    if (tip !== state.tested) return { kind: "moved", tip }
+    await d.sleep(o.pollMs)
   }
+}
 
-  const tip = tipOf() ?? ""
-  const base = mainSha()
-  ensureQueue(o.main, o.queue)
+async function decide(o: TesterOptions, d: TesterDeps, state: TesterState, w: Waited): Promise<Decided> {
+  if (w.kind === "stop") return { kind: "main-side", rest: { why: w.why } }
+  if (w.kind === "due") return revertDue(o, d, state, w.due)
+  const common = commonDir(o.main)
+  const tip = w.tip
+  const base = git(o.main, "rev-parse", "refs/heads/main")
   const logs = join(o.logs, short(tip))
+  ensureQueue(o.main, o.queue)
   const tested = await withLock(queueLock(common), async () => {
     git(o.queue, "checkout", "-q", "-f", "--detach", tip)
-    const results = await test(o.queue, logs, FULL)
+    const results = await d.test(o.queue, logs, FULL)
     const { real, flaky } = sortFailures(results)
-    const fresh = new Map([...real].filter(([k]) => !state.red.some(r => r.failures.some(f => known(f) === k))))
+    const fresh = new Map([...real].filter(([k]) => !state.red.some(r => r.failures.some(f => knownKey(f) === k))))
     const bisected =
       fresh.size > 0
         ? await bisect(
             base,
             entriesBetween(o.main, base, tip).map(e => e.sha),
             [...fresh.keys()],
-            probeOf(o.queue, logs, fresh),
+            d.probeOf(o.queue, logs, fresh),
           )
         : undefined
-    return { real, flaky, fresh, bisected }
+    return { results, real, flaky, fresh, bisected }
   })
-  state.tested = tip
-  const at = now()
+  const at = d.now()
   const flakyAgain = countFlaky(state, tested.flaky)
   const flakyPart = {
     ...(tested.flaky.length > 0 ? { flaky: tested.flaky } : {}),
     ...(flakyAgain.length > 0 ? { flakyAgain } : {}),
   }
-  for (const f of tested.flaky) history(common, at, "-", tip, "flaky", describe(f))
+  for (const f of tested.flaky) appendHistory(common, at, "-", tip, "flaky", describe(f))
 
-  // 直った red を外す
-  state.red = state.red.filter(r => r.failures.some(f => tested.real.has(known(f))))
+  // 直った red を外す。落ちの段が今回流れて通ったときだけ（軽い段や go が落ちて流れなかった段の red は残す）
+  const ran = new Set(tested.results.map(r => r.step))
+  state.red = state.red.filter(r => r.failures.some(f => !ran.has(f.step) || tested.real.has(knownKey(f))))
 
-  if (tested.real.size === 0) return await pass(o, state, base, tip, report, flakyPart, at)
-
-  state.redSince ??= at.toISOString()
-  const entries = entriesBetween(o.main, base, tip)
-  const culprits: Culprit[] = []
-  for (const [merge, keys] of tested.bisected?.culprits ?? []) {
-    const r: Red = {
-      merge,
-      failures: keys.map(k => tested.fresh.get(k)).filter((f): f is Failure => f !== undefined),
-      decidedAt: at.toISOString(),
-      logs,
-    }
-    state.red.push(r)
-    const i = entries.findIndex(e => e.sha === merge)
-    const e = entries[i]
-    culprits.push({
-      ...(e ? sentOf(e) : { merge, to: MANAGER }),
-      failures: r.failures,
-      logs,
-      deadline: deadlineOf(r, entries.slice(i + 1)),
-    })
-    history(common, at, e?.addressee?.branch ?? "-", merge, "red", r.failures.map(describe).join("、"))
+  if (tested.real.size === 0) {
+    const passed = await pass(o, state, base, tip, at)
+    return { kind: passed.kind, rest: { ...passed.rest, ...flakyPart } }
   }
+  state.tested = tip
+  state.redSince ??= at.toISOString()
+  const fresh = (keys: string[]) => keys.map(k => tested.fresh.get(k)).filter((f): f is Failure => f !== undefined)
+  const added: Red[] = [...(tested.bisected?.culprits ?? [])].map(([merge, keys]) => ({
+    merge,
+    failures: fresh(keys),
+    decidedAt: at.toISOString(),
+    logs,
+  }))
+  state.red.push(...added)
+  const entries = entriesBetween(o.main, base, tip)
+  const culprits = added.map(r => culpritOf(r, entries))
+  for (const c of culprits)
+    appendHistory(common, at, c.addressee?.branch ?? "-", c.merge, "red", c.failures.map(describe).join("、"))
   const undecided: Undecided[] = (tested.bisected?.undecided ?? []).map(u => ({
     why: u.why,
-    failures: u.keys.map(k => tested.fresh.get(k)).filter((f): f is Failure => f !== undefined),
+    failures: fresh(u.keys),
     logs,
   }))
   for (const u of undecided)
-    history(common, at, "-", tip, "undecided", `${u.why} ${u.failures.map(describe).join("、")}`)
-  const red = redView(tip).filter(c => !culprits.some(n => n.merge === c.merge))
-  return report(culprits.length === 0 && undecided.length > 0 ? "undecided" : "failed", {
-    ...(culprits.length > 0 ? { culprits } : {}),
-    ...(red.length > 0 ? { red } : {}),
-    ...(undecided.length > 0 ? { undecided } : {}),
-    ...flakyPart,
-  })
+    appendHistory(common, at, "-", tip, "undecided", `${u.why} ${u.failures.map(describe).join("、")}`)
+  const red = state.red.filter(r => !added.includes(r)).map(r => culpritOf(r, entries))
+  return {
+    kind: culprits.length === 0 && undecided.length > 0 ? "undecided" : "failed",
+    rest: {
+      ...(culprits.length > 0 ? { culprits } : {}),
+      ...(red.length > 0 ? { red } : {}),
+      ...(undecided.length > 0 ? { undecided } : {}),
+      ...flakyPart,
+    },
+  }
 }
 
-// red の落ちを、先頭の結果（sortFailures の real）の見分けで引く
-function known(f: Failure): string {
+// red の落ちを、先頭の結果（sortFailures の real）の見分けで引く。merge-request.ts の確かめも同じ見分けで数えない物を決める
+export function knownKey(f: Failure): string {
   return keyOf(f, stepOf(f.step)?.rerunnable ?? false)
 }
 
-async function pass(
-  o: TesterOptions,
-  state: TesterState,
-  base: string,
-  tip: string,
-  report: (kind: TesterKind, rest?: Partial<TesterReport>) => TesterReport,
-  flakyPart: Partial<TesterReport>,
-  at: Date,
-): Promise<TesterReport> {
+// main を先頭まで ff し、push と作り直しをする。ff できなければ tested を進めず、次の回にまた流す
+async function pass(o: TesterOptions, state: TesterState, base: string, tip: string, at: Date): Promise<Decided> {
   const common = commonDir(o.main)
   const entered = entriesBetween(o.main, base, tip).filter(isRequest).map(sentOf)
   const done = await withMainLock(common, async () => {
@@ -459,35 +473,34 @@ async function pass(
     return { ff, pushed, rebuilt }
   })
   if (done.ff !== "done")
-    return report("main-side", {
-      why: {
-        moved: "main がテストの間に動いた",
-        dirty: "main の worktree の追跡するファイルに未コミットがある",
-        failed: "main を fast-forward できなかった",
-      }[done.ff],
-      ...flakyPart,
-    })
+    return {
+      kind: "main-side",
+      rest: {
+        why: {
+          moved: "main がテストの間に動いた",
+          dirty: "main の worktree の追跡するファイルに未コミットがある",
+          failed: "main を fast-forward できなかった",
+        }[done.ff],
+      },
+    }
+  state.tested = tip
   state.red = []
-  if (state.redSince) history(common, at, "-", tip, "green", `${state.redSince} から`)
+  if (state.redSince) appendHistory(common, at, "-", tip, "green", `${state.redSince} から`)
   delete state.redSince
-  history(common, at, "-", tip, "main", `${entered.length} 件`)
+  appendHistory(common, at, "-", tip, "main", `${entered.length} 件`)
   const cases = git(o.main, "diff", "--name-only", base, tip).split("\n").includes(CASES)
-  return report("passed", {
-    entered,
-    ...(cases ? { cases } : {}),
-    ...(done.pushed ? { pushed: done.pushed } : {}),
-    ...(done.rebuilt && done.rebuilt.length > 0 ? { rebuilt: done.rebuilt } : {}),
-    ...flakyPart,
-  })
+  return {
+    kind: "passed",
+    rest: {
+      entered,
+      ...(cases ? { cases } : {}),
+      ...(done.pushed ? { pushed: done.pushed } : {}),
+      ...(done.rebuilt && done.rebuilt.length > 0 ? { rebuilt: done.rebuilt } : {}),
+    },
+  }
 }
 
-async function revertDue(
-  o: TesterOptions,
-  state: TesterState,
-  due: Culprit[],
-  report: (kind: TesterKind, rest?: Partial<TesterReport>) => TesterReport,
-  now: () => Date,
-): Promise<TesterReport> {
+async function revertDue(o: TesterOptions, d: TesterDeps, state: TesterState, due: Culprit[]): Promise<Decided> {
   const common = commonDir(o.main)
   const reverted: Reverted[] = []
   const undecided: Undecided[] = []
@@ -511,7 +524,7 @@ async function revertDue(
           revert: r.sha,
           failures: c.failures,
         })
-        history(common, now(), c.addressee?.branch ?? "-", c.merge, "reverted", short(r.sha))
+        appendHistory(common, d.now(), c.addressee?.branch ?? "-", c.merge, "reverted", short(r.sha))
         break
       }
       if (tries >= 3) {
@@ -521,21 +534,13 @@ async function revertDue(
     }
     state.red = state.red.filter(r => r.merge !== c.merge)
   }
-  pushIntegration(o)
-  return report(reverted.length > 0 ? "reverted" : "undecided", {
-    ...(reverted.length > 0 ? { reverted } : {}),
-    ...(undecided.length > 0 ? { undecided } : {}),
-  })
-}
-
-// integration を origin へ push する（force はしない）。失敗は次に merge-request.ts か revert が push するときに追いつく
-export function pushIntegration(o: Pick<Options, "main" | "push">): Pushed | undefined {
-  if (!o.push) return undefined
-  try {
-    git(o.main, "push", "-q", "origin", INTEGRATION_REF)
-    return { ok: true }
-  } catch (e) {
-    return { ok: false, why: e instanceof Error ? (e.message.split("\n")[0] ?? "") : String(e) }
+  if (o.push) pushIntegration(o.main)
+  return {
+    kind: reverted.length > 0 ? "reverted" : "undecided",
+    rest: {
+      ...(reverted.length > 0 ? { reverted } : {}),
+      ...(undecided.length > 0 ? { undecided } : {}),
+    },
   }
 }
 

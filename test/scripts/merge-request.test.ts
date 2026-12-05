@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import { spawn } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { queuedRequests, type Request, requestsDir } from "../../scripts/merge-queue"
 import { addresseeFor, goPackages, parseArgs, refusal, type Situation, withoutKnown } from "../../scripts/merge-request"
 
@@ -85,12 +85,19 @@ test("確かめでは、テスターが落としたと決めたテストの落�
   expect(withoutKnown([mine], [])).toEqual({ counted: [mine], skipped: [] })
 })
 
-test("Go は変わったファイルのパッケージを流し、go.mod か go.sum が変われば全部", () => {
-  expect(goPackages(["internal/server/a.go", "internal/server/b_test.go", "cmd/matomezu/main.go", "web/x.ts"])).toEqual(
-    ["./cmd/matomezu", "./internal/server"],
-  )
-  expect(goPackages(["go.sum", "internal/a/a.go"])).toEqual(["./..."])
-  expect(goPackages(["docs/a.md"])).toEqual([])
+test("Go は変わったファイルのうち今あるパッケージを流し、go.mod か go.sum が変われば全部", () => {
+  const root = mkdtempSync(join(tmpdir(), "merge-request-"))
+  dirs.push(root)
+  for (const f of ["internal/server/a.go", "cmd/matomezu/main.go", "internal/gone/readme.md"]) {
+    mkdirSync(join(root, dirname(f)), { recursive: true })
+    writeFileSync(join(root, f), "")
+  }
+  const changed = ["internal/server/a.go", "internal/server/b_test.go", "cmd/matomezu/main.go", "web/x.ts"]
+  expect(goPackages(root, changed)).toEqual(["./cmd/matomezu", "./internal/server"])
+  // 消したパッケージ（Go のファイルが残っていない・フォルダごと無い）は流さない
+  expect(goPackages(root, ["internal/gone/a.go", "internal/deleted/b.go"])).toEqual([])
+  expect(goPackages(root, ["go.sum", "internal/a/a.go"])).toEqual(["./..."])
+  expect(goPackages(root, ["docs/a.md"])).toEqual([])
 })
 
 test("確かめている印を読み、プロセスの無い印と読めない印は消す", () => {
