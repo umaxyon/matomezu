@@ -75,7 +75,14 @@ export const pluginRoot = (rel: string) => {
 // base は土台を直に読む（プラグイン API の部品を作る側）。プラグイン API は読まない（plugin-api が base を読まないのと合わせて、輪を作らない）
 // 土台の表で読んでよい物のほかの外のライブラリは、ライブラリごとに決めた 1 つのファイルだけが読む（mdast・hast は型だけ。@types/mdast・@types/hast）
 export const LIBRARY_READERS: Record<string, readonly string[]> = {
-  "plugins/base/markdown/parse.ts": ["mdast", "mdast-util-from-markdown", "mdast-util-gfm", "micromark-extension-gfm"],
+  "plugins/base/markdown/parse.ts": [
+    "mdast",
+    "mdast-util-from-markdown",
+    "mdast-util-gfm",
+    "micromark-extension-gfm",
+    "micromark-extension-cjk-friendly",
+    "micromark-extension-cjk-friendly-gfm-strikethrough",
+  ],
   "plugins/base/code-highlight/highlight.ts": ["hast", "refractor", "refractor/zig"],
   "plugins/base/html/parse.ts": ["parse5"],
 }
