@@ -2,7 +2,7 @@
 // integration は main から生やし、頼み（merge-request.ts）ごとに、第 1 の親が integration・第 2 の親が頼んだブランチのマージのコミットを積む。
 // integration の first-parent の並びが頼みの並びになり、テスター（tester.ts）は全部のテストが通った地点まで main を fast-forward する
 import { spawnSync } from "node:child_process"
-import { git } from "./merge-queue"
+import { git, type Pushed, short } from "./merge-queue"
 
 export const INTEGRATION = "integration"
 export const INTEGRATION_REF = `refs/heads/${INTEGRATION}`
@@ -38,8 +38,6 @@ const KEYS = [
 const REVERTS = "Reverts"
 
 const trailers = (a: Addressee) => KEYS.flatMap(([k, name]) => (a[k] === undefined ? [] : [`${name}: ${a[k]}`]))
-
-const short = (sha: string) => sha.slice(0, 8)
 
 // 頼みのマージのコミットのメッセージ
 export const integrateMessage = (a: Addressee, sha: string) =>
@@ -82,22 +80,22 @@ export function addresseeOf(message: string): Addressee | undefined {
 
 export const revertedBy = (message: string) => trailerOf(message).get(REVERTS)
 
-const run = (repo: string, args: string[], input?: string) =>
+const gitRaw = (repo: string, args: string[], input?: string) =>
   spawnSync("git", args, { cwd: repo, encoding: "utf8", ...(input === undefined ? {} : { input }) })
 
 export const refOf = (repo: string, ref: string): string | undefined => {
-  const r = run(repo, ["rev-parse", "-q", "--verify", `${ref}^{commit}`])
+  const r = gitRaw(repo, ["rev-parse", "-q", "--verify", `${ref}^{commit}`])
   return r.status === 0 ? r.stdout.trim() : undefined
 }
 
 export const isAncestor = (repo: string, a: string, b: string) =>
-  run(repo, ["merge-base", "--is-ancestor", a, b]).status === 0
+  gitRaw(repo, ["merge-base", "--is-ancestor", a, b]).status === 0
 
 export type Merged = { kind: "clean"; tree: string } | { kind: "conflict"; files: string[] }
 
 // ours と theirs を worktree なしで合わせた木。base を渡せば、それを共通の祖先とする（revert に使う）
 export function mergeTree(repo: string, ours: string, theirs: string, base?: string): Merged {
-  const r = run(repo, [
+  const r = gitRaw(repo, [
     "merge-tree",
     "--write-tree",
     "--name-only",
@@ -113,21 +111,21 @@ export function mergeTree(repo: string, ours: string, theirs: string, base?: str
 }
 
 export function commitTree(repo: string, tree: string, parents: string[], message: string): string {
-  const r = run(repo, ["commit-tree", tree, ...parents.flatMap(p => ["-p", p]), "-F", "-"], message)
+  const r = gitRaw(repo, ["commit-tree", tree, ...parents.flatMap(p => ["-p", p]), "-F", "-"], message)
   if (r.status !== 0) throw new Error(`git commit-tree が失敗した: ${r.stderr.trim()}`)
   return r.stdout.trim()
 }
 
 // integration を from から to へ動かす。その間に動いていれば動かさず false
 export const advance = (repo: string, to: string, from: string) =>
-  run(repo, ["update-ref", INTEGRATION_REF, to, from]).status === 0
+  gitRaw(repo, ["update-ref", INTEGRATION_REF, to, from]).status === 0
 
 // integration が無ければ main から作る（初めの 1 回だけ）。作ったか
 export function ensureIntegration(repo: string): boolean {
   if (refOf(repo, INTEGRATION_REF)) return false
   const main = git(repo, "rev-parse", "refs/heads/main")
   // 古い値に空を渡すと、無いときだけ作る
-  return run(repo, ["update-ref", INTEGRATION_REF, main, ""]).status === 0
+  return gitRaw(repo, ["update-ref", INTEGRATION_REF, main, ""]).status === 0
 }
 
 // integration の first-parent の 1 つ。addressee は頼みのマージの宛先、reverts は戻したマージ（revert のコミットのとき）
@@ -174,3 +172,10 @@ export function revertOnto(
 // 戻されたマージを持つほかのブランチ（そのあと integration から切った物）は、名前が違うので戻し直さない
 export const revertsToRestore = (repo: string, head: string, integration: string, branch: string): Entry[] =>
   entriesBetween(repo, head, integration).filter(e => e.reverts !== undefined && e.addressee?.branch === branch)
+
+// integration を origin へ push する（force はしない）。失敗は次に merge-request.ts か revert が push するときに追いつく
+export function pushIntegration(repo: string): Pushed {
+  const r = spawnSync("git", ["push", "-q", "origin", INTEGRATION_REF], { cwd: repo, encoding: "utf8" })
+  if (r.status === 0) return { ok: true }
+  return { ok: false, why: (r.stderr || r.stdout || `終了コード ${r.status}`).trim().split("\n")[0] ?? "" }
+}

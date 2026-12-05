@@ -3,10 +3,11 @@
 // どれも通れば go test と e2e を同時に流す（go が落ちたら e2e は止める）。落ちたテストは 1 回だけ流し直し、その結果（通れば揺れの疑い）を添えて返す。
 // はじめの回の e2e の跡（e2e/.results の error-context などと json の報告）は、ログの置き場の e2e.results と e2e.first.json に残す。
 // main が進んだら、入った差分で、bun install・web/dist のビルド・Go の常駐の入れ替え・Claude Code のプラグインのキャッシュの入れ直しを決めて行う（rebuild）。
-// main を取り込む前のブランチの merge-request.ts は、これを取り込みのキューとして流しに来るので、入れずに頼み直しを促す
+// 直に流されたら、merge-request.ts で頼むよう促して終わる
 import { execFileSync, spawn, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import {
+  appendFileSync,
   closeSync,
   copyFileSync,
   cpSync,
@@ -136,8 +137,6 @@ export function unreadByTests(nameStatus: string): boolean {
 }
 
 // from から to への差分が、テストの結果を変えない物だけか
-export const unreadByTestsBetween = (dir: string, from: string, to: string) =>
-  unreadByTests(git(dir, "diff", "--name-status", from, to))
 
 // ---- 流す物を選ぶ ----
 
@@ -473,7 +472,7 @@ export type Step = {
 }
 
 // go と e2e は同時に流れるので、足してもテストの枠（scripts/mem-cap.ts の SLICES.tests）に収まるようにする
-// go は ./... を 24 並びで流した山が 6.9〜8.1GB（2026-12-06、M-0459 のあと）。その 1.5 倍ほど
+// go は ./... を流した山の 1.5 倍ほど
 export const GO_MEM_GB = 12
 export const E2E_MEM_GB = 10
 
@@ -883,6 +882,12 @@ export type Pushed = { ok: true } | { ok: false; why: string }
 // 頼み・main を進めた事・赤くなった事などの履歴（queueDir の中。1 行はタブで区切った 時刻・ブランチ・sha・行き先・理由）
 export const HISTORY = "history.tsv"
 
+// HISTORY に 1 行を足す（時刻・ブランチ・sha・起きた事・添える一言）
+export function appendHistory(common: string, at: Date, name: string, sha: string, kind: string, why = ""): void {
+  mkdirSync(queueDir(common), { recursive: true })
+  appendFileSync(join(queueDir(common), HISTORY), `${[at.toISOString(), name, short(sha), kind, why].join("\t")}\n`)
+}
+
 // main は main を checkout している worktree、queue はテストを流す worktree、addr は作り直す開発の常駐の待ち受け、logs はログの置き場
 export type Options = {
   main: string
@@ -896,7 +901,7 @@ export type Options = {
 // 出力は、流しに来た merge-request.ts が頼んだ側に出す
 if (import.meta.main) {
   console.log(
-    "取り込みのキューは無くなり、ブランチはマージ用ブランチ integration へ入れるようになった。\n次: main を取り込み、bun scripts/merge-request.ts --ticket <M-0464|none> で頼み直す",
+    "ブランチはマージ用ブランチ integration へ入れる。\n次: main を取り込み、bun scripts/merge-request.ts --ticket <M-xxxx|none> で頼む",
   )
   process.exit(2)
 }
