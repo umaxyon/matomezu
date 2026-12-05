@@ -1,6 +1,6 @@
 // HTML のページ: AI の HTML を紙の幅の枠に描き、中身に合わせて下へ伸びる。スクリプトは動かず、外から物を読み込まない。
 // リンクは親が扱う（外のリンクは新しいタブ、#… は文書の中へスクロール）。鳥の道具で字を選ぶと、そのそばにスタンドが出て、伝言は原文の字の所に付く。
-// 検索の当たりは枠の中で光る。右クリックで HTML のページのメニューが出る
+// 検索の当たりは枠の中で光る。右クリックで HTML のページのメニューが出て、枠の中を押すと閉じる
 import { testBook, testPage } from "../test/lineup"
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { afterFrames } from "./helpers/frames"
@@ -132,10 +132,13 @@ test("鳥の道具で字を選ぶと、その字のそばにスタンドが出�
     .toBe(1)
 })
 
-test("右クリックで HTML のページのメニューが出る", async ({ page }) => {
+test("右クリックで HTML のページのメニューが出る。枠の中を押すと閉じる", async ({ page }) => {
   await openFirstBook(page)
   await frameOf(page).getByText("午後").click({ button: "right" })
   await expect(page.getByRole("menuitem", { name: "ページの設定" })).toBeVisible()
+  // 枠の中の押しは外の文書へ届かないので、枠の文書でも受けて閉じる
+  await frameOf(page).getByRole("heading", { name: "報告 & 予定" }).click()
+  await expect(page.getByRole("menu")).toHaveCount(0)
 })
 
 test("枠の中で押したキーも効く: Mod+F で検索を開き、当たりは枠の中で光り、1 つ置換は押せない。枠の上のホイールで紙がスクロールする", async ({
