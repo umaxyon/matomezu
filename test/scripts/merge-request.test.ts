@@ -47,6 +47,8 @@ test("引数は --ticket・--workroom・--host か --sync だけで、--host に
   expect(parseArgs(["--sync", "--ticket", "M-0464"])).toBe("--sync はほかの引数と一緒に使えない")
   expect(parseArgs(["--ticket", "M-0464", "--host", "mac"])).toBe("--host には --workroom も渡す")
   expect(parseArgs(["--push"])).toBe("知らない引数 --push")
+  expect(parseArgs(["--ticket", "M-0464", "--done"])).toEqual({ sync: false, ticket: "M-0464", done: true })
+  expect(parseArgs(["--sync", "--done"])).toBe("--sync はほかの引数と一緒に使えない")
 })
 
 test("宛先は、渡したワークルームか会話から割り出したワークルームで、食い違えば断る。ほかのホストは渡した物だけ", () => {
@@ -70,6 +72,15 @@ test("宛先は、渡したワークルームか会話から割り出したワ�
   expect(addresseeFor({ sync: false }, "feat/x", "sub1_work")).toStartWith("--ticket が無い")
   expect(addresseeFor({ sync: false, ticket: "464" }, "feat/x", "sub1_work")).toBe(
     "--ticket 464 は M-0464 の形でも none でもない",
+  )
+  expect(addresseeFor({ ...a, done: true }, "feat/x", "sub1_work")).toEqual({
+    ticket: "M-0464",
+    workroom: "sub1_work",
+    branch: "feat/x",
+    done: true,
+  })
+  expect(addresseeFor({ sync: false, ticket: "none", done: true }, "feat/x", "sub1_work")).toBe(
+    "--done は --ticket none と一緒に使えない",
   )
   expect(addresseeFor({ sync: false, ticket: "none" }, "feat/x", "sub1_work")).toEqual({
     ticket: "none",

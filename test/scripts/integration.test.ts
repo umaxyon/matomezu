@@ -64,6 +64,9 @@ test("宛先は trailer に書いて読み戻せ、ほかのホストの名前�
   expect(message.split("\n")[0]).toBe("Integrate feat/x (ffffffff)")
   expect(addresseeOf(message)).toEqual(a)
   expect(addresseeOf("Merge something")).toBeUndefined()
+  const done: Addressee = { ticket: "M-0464", workroom: "sub1_work", branch: "feat/x", done: true }
+  expect(integrateMessage(done, "f".repeat(40))).toContain("\nDone: true")
+  expect(addresseeOf(integrateMessage(done, "f".repeat(40)))).toEqual(done)
 })
 
 test("integration は無いときだけ main から作り、頼みは第 1 の親が integration のマージで積む", () => {
