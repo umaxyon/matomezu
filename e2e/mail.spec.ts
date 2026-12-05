@@ -5,6 +5,7 @@ import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform, joinInNewWorkroom, userPerform } from "./helpers/ai"
 import { letter, mailboxPane } from "./helpers/mail"
 import { stillBox } from "./helpers/motion"
+import { addPage } from "./helpers/new-book"
 import { addBox, items } from "./helpers/paper"
 import { fromMenu, menuOf, menuTrigger, pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks } from "./helpers/stored"
@@ -121,6 +122,28 @@ test("2 画面なら「左に開く」「右に開く」", async ({ page }) => {
   await letter(page).getByRole("button", { name: "右に開く" }).click()
   await expect(items(stages.nth(1)).filter({ hasText: "二つの箱" })).toBeVisible()
   await expect(stages.nth(1).locator("[data-mail-bird]")).toBeVisible()
+})
+
+test("行き先のページをもう見せているステージで「左に開く」を押しても、紙の上に鳥が来て紙の枠が光る（ページを指す郵便）", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const book = await ready(page)
+  await addPage(page)
+  const shown = urlPlace(page)?.s.find(s => s.i === "c2")?.g?.l[0]?.p
+  expect(shown).toBeTruthy()
+  await page.goto(stagesUrl([{ book, page: shown }, { book }], 1))
+  const stages = page.locator("[data-stage]")
+  await expect(stages).toHaveCount(2)
+  await aiPerform(page, {
+    action: "@matomezu/base:mail-send",
+    args: { from: "a", title: "そのページ", to: { book, page: shown } },
+  })
+  await page.getByRole("button", { name: "そのページ", exact: true }).click()
+  await letter(page).getByRole("button", { name: "左に開く" }).click()
+  await expect(stages.nth(0).locator("[data-mail-bird]")).toBeVisible()
+  await expect(stages.nth(0).locator("[data-anchor-frame]")).toHaveCount(1)
+  expect(urlPlace(page)?.s.find(s => s.i === "c2")?.g?.l[0]?.p).toBe(shown)
 })
 
 test("しおりは古い順に 5 つまで並べ、残りは「ほか n 件」にまとめ、押すと郵便箱が開く。片づけば次が出る。受信トレイは新しい順で、チェックした郵便をゴミ箱から確かめてまとめて消す", async ({

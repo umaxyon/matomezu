@@ -1,9 +1,10 @@
 package server
 
 // AI のコンテキストの量の知らせ: AI のフック（Claude Code の PostToolUse など）が、会話のセッションの今のコンテキストの量と、
-// AI の側の物差し（自動で縮める所、無ければモデルの上限）を常駐に知らせる。セッション id ごとにメモリで持ち（置き場所に書かない）、
-// そのセッション id が結ばれた参加者の様子（participant-live と /api/data）に載せる。読めないと知らされたら消す（棒を出さない）。
-// 値が変わったときと、参加者にそのセッションが結ばれた・結び直されたときに窓に知らせ、同じ値なら知らせない。
+// AI の側の物差し（自動で縮める所、無ければモデルの上限）を常駐に知らせる。そのセッション id が結ばれた参加者の記録に書いて置き場所に残し
+// （常駐を起動し直しても、手の止まった AI の棒が消えない）、参加者の様子（participant-live と /api/data）に載せる。
+// まだ誰にも結ばれていなければ、セッション id ごとにメモリで覚えておき、結ばれたときに参加者の記録へ移す（model.go と同じ）。
+// 読めないと知らされたら消す（棒を出さない）。値が変わったときと、参加者にそのセッションが結ばれた・結び直されたときに窓に知らせ、同じ値なら知らせない。
 // host が添えてあれば、先に、同じ AI のプログラムのプロセス id の参加者にそのセッション id を結び直す（model.go と同じ）。
 //
 //	POST /api/ai/context-use  {"sessionId", "host", "contextUse": {"used", "aiScale"} か "unknown"}  {} を返す
@@ -26,20 +27,21 @@ var noContextUse = contextUse{}
 // contextUnknown は、フックが量か物差しを読めなかったときに contextUse に書く値
 const contextUnknown = "unknown"
 
-// heardContext は、フックが知らせたコンテキストの量と、知らせた時点
+// heardContext は、誰にも結ばれていないセッションについて、フックが知らせたコンテキストの量と、知らせた時点
 type heardContext struct {
 	use contextUse
 	at  time.Time
 }
 
 const (
-	// heardContextsMax は、覚えておく、参加者に結ばれていないセッションのコンテキストの量の数の上限（超えたら知らせた時点の古いものから捨てる）
+	// heardContextsMax は、覚えておく、誰にも結ばれていないセッションのコンテキストの量の数の上限（超えたら知らせた時点の古いものから捨てる）
 	heardContextsMax = 256
-	// heardContextKeep は、参加者に結ばれていないセッションのコンテキストの量を、知らされないまま覚えておく長さ
+	// heardContextKeep は、誰にも結ばれていないセッションのコンテキストの量を、知らされないまま覚えておく長さ
 	heardContextKeep = 24 * time.Hour
 )
 
-// contextOfLocked は、セッション sessionID の今のコンテキストの量（分からなければ noContextUse。h.mu を持って呼ぶ）
+// contextOfLocked は、セッション sessionID の今のコンテキストの量（誰にも結ばれていないうちに覚えた物か、結ばれた参加者の記録の物。
+// 分からなければ noContextUse。h.mu を持って呼ぶ）
 func (h *Hub) contextOfLocked(sessionID string) contextUse {
 	if sessionID == "" {
 		return noContextUse
@@ -47,10 +49,16 @@ func (h *Hub) contextOfLocked(sessionID string) contextUse {
 	if c, ok := h.heardContexts.get(sessionID); ok {
 		return c.use
 	}
+	for _, n := range h.participantNotes {
+		if n.SessionID == sessionID && n.ContextUse != noContextUse {
+			return n.ContextUse
+		}
+	}
 	return noContextUse
 }
 
 // HeardContextUse は、セッション sessionID の今のコンテキストの量が use（分からなければ noContextUse）だと、時点 now にフックが知らせたことを受ける。
+// そのセッションが結ばれた参加者の記録を書き換え（値が変わったときだけ窓に知らせて置き場所に書く）、誰にも結ばれていなければ覚えておく。
 // sessionID が空なら何もしない
 func (h *Hub) HeardContextUse(sessionID string, p aiProgram, use contextUse, now time.Time) error {
 	if sessionID == "" {
@@ -64,14 +72,20 @@ func (h *Hub) HeardContextUse(sessionID string, p aiProgram, use contextUse, now
 	defer h.mu.Unlock()
 	changed := h.rebindByHost(records, sessionID, p)
 	changed = h.followHosts(records, sessionID, p) || changed
-	if h.contextOfLocked(sessionID) != use {
-		h.rememberContext(sessionID, use, now)
-		for id, n := range h.participantNotes {
-			if n.SessionID == sessionID {
-				h.announceLive(id)
-			}
+	bound := false
+	for id, n := range h.participantNotes {
+		if n.SessionID != sessionID {
+			continue
 		}
-	} else if use != noContextUse {
+		bound = true
+		if n.ContextUse != use {
+			n.ContextUse = use
+			h.participantNotes[id] = n
+			h.announceLive(id)
+			changed = true
+		}
+	}
+	if !bound {
 		h.rememberContext(sessionID, use, now)
 	}
 	if !changed {
@@ -80,22 +94,15 @@ func (h *Hub) HeardContextUse(sessionID string, p aiProgram, use contextUse, now
 	return h.putParticipantNotes()
 }
 
-// rememberContext は、セッション sessionID のコンテキストの量を覚える（noContextUse なら忘れる）。参加者に結ばれていないセッションのうち、
-// 古くなったものを捨て、上限を超えたら知らせた時点の古いものから捨てる（結ばれたセッションの物は、窓に出ているので捨てない。h.mu を持って呼ぶ）
+// rememberContext は、誰にも結ばれていないセッション sessionID のコンテキストの量を覚える（noContextUse なら忘れる）。
+// 古くなったものを捨て、上限を超えたら知らせた時点の古いものから捨てる（h.mu を持って呼ぶ）
 func (h *Hub) rememberContext(sessionID string, use contextUse, now time.Time) {
 	if use == noContextUse {
 		h.heardContexts.forget(sessionID)
-	} else {
-		h.heardContexts.put(sessionID, heardContext{use: use, at: now})
+		return
 	}
-	bound := map[string]bool{}
-	for _, n := range h.participantNotes {
-		if n.SessionID != "" {
-			bound[n.SessionID] = true
-		}
-	}
-	h.heardContexts.forgetIf(func(id string, c heardContext) bool { return !bound[id] && now.Sub(c.at) > heardContextKeep })
-	h.heardContexts.trim(heardContextsMax, func(id string, _ heardContext) bool { return bound[id] })
+	h.heardContexts.forgetIf(func(_ string, c heardContext) bool { return now.Sub(c.at) > heardContextKeep })
+	h.heardContexts.keep(sessionID, heardContext{use: use, at: now}, heardContextsMax)
 }
 
 // readContextUse は、POST /api/ai/context-use の contextUse を読む（"unknown" か、量か物差しが正でない物は noContextUse。形に合わなければ ok が偽）

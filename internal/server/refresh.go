@@ -70,7 +70,7 @@ func (h *Hub) TakeRefresh(session string) (string, error) {
 	if n.RefreshDue == "" {
 		return "", nil
 	}
-	text := n.RefreshDue
+	text := h.shortMarkedHeld(n.RefreshDue) // 貸した文と新しい会話の最初の話を突き合わせるので、縮めてから覚える
 	n.RefreshDue = ""
 	n.RefreshLent = text
 	h.participantNotes[id] = n

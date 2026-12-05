@@ -1,10 +1,18 @@
 // HTML のページのタイプ: ページ 1 つが HTML の文書 1 つで、原文はページのフィールド html に文字列のまま持つ。紙に置けるアイテムは無い。
 // AI 書きのタイプ（base の aiWritten）: AI だけが作り、中身を書く。画面に書く部品は無く、読むだけ。原文は base の page-update で、丸ごとか 1 か所の置き換えで変える。
-// プレゼンテーション（html）はステージに紙を置かず、ビューがページの紙の幅で文書を描き、下へいくらでも伸びて、ふつうにスクロールする。どのページもいつも可変ページで、下へ増やす。
+// プレゼンテーション（html）はステージに紙を置かず、ビューがページの紙の幅で文書を描き、下へいくらでも伸びて、ふつうにスクロールする（ミニマップと拡大縮小は、スクロールする所で使う）。どのページもいつも可変ページで、下へ増やす。
 // 描くのはスクリプトを動かさない枠の中で、外から物を読み込まない（view/frame.ts）。道具は base の選択と鳥の組。見た目の設定は紙の色だけ
 
 import { z } from "zod"
-import { DOCUMENT_THEME_TYPE, PAGE_PAPER_COLOR, PAPER_IDS, parseHtml, visibleTextOf, wholeTextFields } from "../../base"
+import {
+  DOCUMENT_THEME_TYPE,
+  NOT_DRAWN,
+  PAGE_PAPER_COLOR,
+  PAPER_IDS,
+  parseHtml,
+  visibleTextOf,
+  wholeTextFields,
+} from "../../base"
 import { kit } from "./kit"
 
 // 原文の説明（AI 向け）
@@ -14,11 +22,20 @@ const HTML_FIELD =
   "Put the CSS in style elements or attributes, and pictures as inline SVG or data: images. Links to http, https and mailto open in a new tab, and #… links go to that place in the document. " +
   "When printed, it is cut into sheets between lines; CSS break-before / break-after: page starts a new sheet there, and break-inside: avoid keeps an element on one sheet when it fits"
 
-// HTML のプレゼンテーション: ステージに紙を置かない。
+// ビューが描いた文書のミニマップの絵を置く名前（base の useDrawnMinimap）
+export const HTML_DRAWN = kit.name("document")
+
+// HTML のプレゼンテーション: ステージに紙を置かず、スクロールする所（base の scrollSurface）でミニマップと拡大縮小を使う。
+// ミニマップの絵は、ビューが描いた文書のブロックを測って置いた物（描く前は何も描かない）。
 // 探せる（base の検索）: 探すのは描いた文書の見える字（head と style の中は除く。検索単位は 1 つ）。置き換えはしない（AI 書きのタイプ）
 export const HTML_PRESENTATION = kit.definePresentation({
   id: "html",
   paper: false,
+  scrollSurface: true,
+  minimap: (_catalog, _page, on) => {
+    const drawn = on.drawn(HTML_DRAWN)
+    return drawn === NOT_DRAWN ? [] : drawn
+  },
   search: { piecesOf: page => [{ piece: "html", text: visibleTextOf(parseHtml(htmlOf(page))).text, marks: "none" }] },
 })
 

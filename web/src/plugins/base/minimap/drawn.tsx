@@ -1,6 +1,7 @@
-// 紙に描いたつなぐもののミニマップの絵（base が持つステージのプラグイン状態 minimap-drawn。つなぐものの種類の id ごと）。
+// ビューが描いてから決まるミニマップの絵（base が持つステージのプラグイン状態 minimap-drawn）。置く名前は、つなぐものなら種類の id、プレゼンテーションならそのプラグインが決める名前。
 // つなぐもののビューは描くたびに、描いた形からミニマップの絵を作って useDrawnMinimap で置く。ミニマップは置いた絵があればそれを描き、
-// 無ければ（まだ描いていない・別のページを描いた絵）定義の minimap で作る
+// 無ければ（まだ描いていない・別のページを描いた絵）定義の minimap で作る。
+// 紙を置かないプレゼンテーションのビューは、描いた中身を測って置き、プレゼンテーションの minimap がそれを返す（スクロールする所の中身の座標）
 
 import { useLayoutEffect } from "react"
 import {
@@ -30,7 +31,7 @@ const sameMarks = (a: readonly MinimapMark[], b: readonly MinimapMark[]): boolea
 // 置いた絵を置き直さないときの、useDrawnMinimap の marks
 export const KEEP_DRAWN = "keep"
 
-// つなぐもの item のビューが、向け先のステージのページ page に描いた絵 marks を置く（KEEP_DRAWN なら置き直さない。形を動かしている間など。向け先がステージでなければ何も置かない）。
+// ビューが、名前 item で、向け先のステージのページ page に描いた絵 marks を置く（KEEP_DRAWN なら置き直さない。形を動かしている間など。向け先がステージでなければ何も置かない）。
 // 前と同じ絵なら置き直さない。ビューが消えたら絵も消す。置いた絵は購読しない（置くたびにビューが描き直されないように）。
 // 印刷区画の中で描いたビュー（印刷区画ごとに、寄せた位置で描く）は、置きも消しもしない（編集のミニマップの絵を上書きしないように）
 export function useDrawnMinimap(item: string, page: string, marks: readonly MinimapMark[] | typeof KEEP_DRAWN): void {
@@ -60,7 +61,7 @@ export function useDrawnMinimap(item: string, page: string, marks: readonly Mini
 // 描いている場所のステージに置いた絵の表。置き直すまで同じ表を返す
 export const useDrawnTable = (): DrawnTable => usePluginState(kit, MINIMAP_DRAWN)
 
-// 表 table の、つなぐもの item がページ page に描いた絵（無ければ NOT_DRAWN）
+// 表 table の、名前 item でページ page に置いた絵（無ければ NOT_DRAWN）
 export function drawnOn(table: DrawnTable, item: string, page: string): readonly MinimapMark[] | typeof NOT_DRAWN {
   const d = table[item]
   return d?.page === page ? d.marks : NOT_DRAWN

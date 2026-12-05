@@ -16,6 +16,7 @@ import { bookOf, libraryOf } from "../core/folders-books"
 import { createdOn, withChanges } from "../core/folders-changes"
 import { atOutsideBinderPlace, atOutsidePagePlace, bookIdOf, outsideBinderIn } from "../core/folders-tree"
 import { detectLang } from "../core/i18n/i18n"
+import { idInText } from "../core/id-in-text"
 import { changedIn } from "../core/ids"
 import { type Awaited, newlyAwaiting, newlyAwaitingOnRecords, refusalOf } from "../core/mediator"
 import type { PerformedIn, World } from "../core/perform-world"
@@ -353,12 +354,14 @@ function shiftNotice(
     return dx || dy ? [`${at} by ${dx} paper(s) right and ${dy} down`] : []
   }
   const inBooks = changed.flatMap(b =>
-    pagesOf(b).flatMap(p => line(shiftOf(before[b.id], p.id), shiftOf(b, p.id), `page ${p.id} of book ${b.id}`)),
+    pagesOf(b).flatMap(p =>
+      line(shiftOf(before[b.id], p.id), shiftOf(b, p.id), `page ${idInText(p.id)} of book ${idInText(b.id)}`),
+    ),
   )
   const outside = Object.keys(now.pages).flatMap(id => {
     const page = now.pages[id]
     if (page === was.pages[id] || page?.kind !== "page" || bookIdOf(now.folders, id) !== undefined) return []
-    return line(pageIn(was.pages, id)?.shift ?? NO_SHIFT, page.shift ?? NO_SHIFT, `page ${id}`)
+    return line(pageIn(was.pages, id)?.shift ?? NO_SHIFT, page.shift ?? NO_SHIFT, `page ${idInText(id)}`)
   })
   const moved = [...inBooks, ...outside]
   return moved.length
@@ -379,7 +382,7 @@ function ownHostNotice(messages: readonly OwnedHostMessage[], actor: Actor): str
 // フォローステップが応じて変えたレコードがあれば、AI への知らせ（アクションのほかに変わった物）
 function followedNotice(followed: readonly { subject: string; id: string }[]): string | null {
   return followed.length
-    ? `Follow steps changed these records along with it: ${followed.map(f => `${f.subject} ${f.id}`).join(", ")}.`
+    ? `Follow steps changed these records along with it: ${followed.map(f => `${f.subject} ${idInText(f.id)}`).join(", ")}.`
     : null
 }
 

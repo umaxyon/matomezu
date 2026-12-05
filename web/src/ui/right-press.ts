@@ -1,7 +1,7 @@
 // 右ボタンの押し続け: ブラウザが右クリックを知らせるのは、Windows では離したとき、Mac・Linux では押したとき。
 // 右ボタンを押している間に開こうとしたメニューは待たせ、離したときに開く（どの OS でも離したときに出る）。
 // 長押しでほかのもの（道具のアイコンなど）を出したら、待たせていたメニューと、離したあとに届く右クリックを捨てる。
-// 押し続けは窓に 1 つなので、読み込んだときに window で受ける
+// 押し続けは窓に 1 つなので、読み込んだときに window で受ける（ステージの中の iframe の中の押し続けは、base/utils/iframes.ts が iframe の要素で起きたことにして渡す）
 
 const press = { held: false, pending: null as (() => void) | null, suppressed: false }
 if (typeof window !== "undefined") {
@@ -19,7 +19,10 @@ if (typeof window !== "undefined") {
     Object.assign(press, { held: false, pending: null })
     open?.()
   })
-  window.addEventListener("blur", () => Object.assign(press, { held: false, pending: null }))
+  // 窓から焦点が外れたら止める（窓の中の iframe へ移っただけなら止めない。iframe の中を押すと焦点が移る）
+  window.addEventListener("blur", () => {
+    if (!document.hasFocus()) Object.assign(press, { held: false, pending: null })
+  })
 }
 
 // 今の右ボタンの押し続けで、開くのを捨てるか

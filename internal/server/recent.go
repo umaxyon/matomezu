@@ -1,6 +1,9 @@
 package server
 
-import "slices"
+import (
+	"math"
+	"slices"
+)
 
 // recent は、上限があり、入れた順に古い物から忘れる覚え（鍵 → 値。メモリだけ。置き場所に残す物は recentKept で包む）。鍵は文字列で、同じ鍵を入れ直したら新しい物にする
 type recent[V any] struct {
@@ -8,43 +11,17 @@ type recent[V any] struct {
 	order []string // 入れた順
 }
 
-// keep は、鍵 k の値 v を覚える（max 件を超えたら古い物から忘れる）
+// keep は、鍵 k の値 v を、いちばん新しい物として覚える（max 件を超えたら古い物から忘れる）
 func (r *recent[V]) keep(k string, v V, max int) {
-	r.put(k, v)
-	r.trim(max, nil)
-}
-
-// put は、鍵 k の値 v を、いちばん新しい物として覚える（数は絞らない。絞るのは trim）
-func (r *recent[V]) put(k string, v V) {
 	if r.byKey == nil {
 		r.byKey = map[string]V{}
 	}
 	r.forget(k)
 	r.byKey[k] = v
 	r.order = append(r.order, k)
-}
-
-// trim は、spare に当たらない覚えが max 件を超えていたら、それを古い物から忘れる（spare が nil なら全部を数える）
-func (r *recent[V]) trim(max int, spare func(k string, v V) bool) {
-	spared := func(k string) bool { return spare != nil && spare(k, r.byKey[k]) }
-	n := len(r.order)
-	if spare != nil {
-		n = 0
-		for _, k := range r.order {
-			if !spared(k) {
-				n++
-			}
-		}
-	}
-	for i := 0; n > max && i < len(r.order); {
-		k := r.order[i]
-		if spared(k) {
-			i++
-			continue
-		}
-		delete(r.byKey, k)
-		r.order = slices.Delete(r.order, i, i+1)
-		n--
+	for len(r.order) > max {
+		delete(r.byKey, r.order[0])
+		r.order = slices.Delete(r.order, 0, 1)
 	}
 }
 
@@ -125,7 +102,7 @@ func (k *recentKept[V]) each(f func(key string, v V)) {
 }
 
 // load は、置き場所から読んだ覚えを入れた順に入れる（changed は呼ばない）
-func (k *recentKept[V]) load(key string, v V) { k.r.put(key, v) }
+func (k *recentKept[V]) load(key string, v V) { k.r.keep(key, v, math.MaxInt) }
 
 func (k *recentKept[V]) tell() {
 	if k.changed != nil {

@@ -645,9 +645,15 @@ function neighbourOf(catalog: CoreCatalog, book: Book, was: Opened, before?: Boo
   return next ? openedAt(catalog, entryOf(book), next as Page) : openedFirst(catalog, book)
 }
 
-// 倍率を zoom にする。表示領域の中の点 at（無ければ真ん中）の下にある紙の点が動かないように、ずらす量を合わせる（紙が無ければ変えない）
+// 倍率を zoom にする。表示領域の中の点 at（無ければ真ん中）の下にある紙の点が動かないように、ずらす量を合わせる。
+// 紙を置かないページを開いていれば、倍率だけ変える（ずらす量も at も使わない。そのビューが倍率を使うなら、中身をその倍率で描き、スクロールを自分で合わせる）。
+// ほかに紙が無ければ変えない
 export function zoomTo(stage: Stage, zoom: number, at?: Point): Stage {
-  if (!extentOf(stage) || zoom === stage.zoom) return stage
+  if (zoom === stage.zoom) return stage
+  if (!extentOf(stage)) {
+    const o = openedPage(stage.opened)
+    return o !== NO_PAGE && o.paper === NO_PAPER && !previewing(stage) ? stopStart({ ...stage, zoom }) : stage
+  }
   const view = stage.view
   if (!view) return moveTo({ ...stage, zoom }, stage.pan)
   const p = at ?? { x: view.w / 2, y: view.h / 2 }

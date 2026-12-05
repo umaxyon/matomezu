@@ -122,7 +122,7 @@ type Hub struct {
 	rejoin            rejoinPasses                          // 開発用の、前もって承認した再参加（rejoin_pass.go。リリースの実行ファイルには無い）
 	departures        []departure                           // 外れた・断られた・キャンセルされた参加者の、その会話にまだ伝えていない記録（古い順。departure.go。置き場所に残す）
 	heardModels       recent[heardModel]                    // セッション id → 誰にも結ばれていないうちにフックが知らせたモデル（heardModelsMax 件まで。model.go。残さない）
-	heardContexts     recent[heardContext]                  // セッション id → フックが知らせた今のコンテキストの量（結ばれていない物は heardContextsMax 件まで。context_use.go。残さない）
+	heardContexts     recent[heardContext]                  // セッション id → 誰にも結ばれていないうちにフックが知らせたコンテキストの量（heardContextsMax 件まで。context_use.go。残さない）
 	clients           map[string]*client                    // 窓（window.go）
 	conns             map[string]*conn                      // 画面とのつながりの全部（窓のつながりも）。知らせと中身を持つ物はこちらで見る
 	visitorAssets     map[string]bool                       // ビジターに見せてよいと分かったアセットの id（visitor.go。増えるだけ）

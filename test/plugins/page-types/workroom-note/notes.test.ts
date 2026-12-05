@@ -12,7 +12,7 @@ import { NOTE_LINE, type NoteLine } from "../../../../web/src/plugins/page-types
 import { WORKROOM_NOTE } from "../../../../web/src/plugins/page-types/workroom-note/note"
 import { WORKROOM_NOTE_LIMIT } from "../../../../web/src/plugins/page-types/workroom-note/settings"
 import { YARD, yardCtx, yardWorld } from "../../../backyard"
-import { CORE_CATALOG, sequence } from "../../../support"
+import { CORE_CATALOG, sequence, unmarked } from "../../../support"
 
 const A = (id: string) => `@matomezu/workroom-note:${id}`
 const ai = (room: string): Actor => ({ kind: "ai", workroom: { id: room } })
@@ -159,8 +159,8 @@ describe("字数の上限（利用者の設定）", () => {
     expect(n.act(ai("r1"), "note-line-add", { kind: "workroom", text: "い".repeat(50) }).ok).toBe(true)
     const over = n.act(ai("r1"), "note-line-add", { kind: "workroom", text: "う" })
     expect(over).toMatchObject({ ok: false, kind: A("over-limit") })
-    expect(over.detail).toContain("201 characters, over its limit of 200 (it has 200 now)")
-    expect(over.detail).toContain(`${first.result?.line as string} (150)`)
+    expect(unmarked(over.detail ?? "")).toContain("201 characters, over its limit of 200 (it has 200 now)")
+    expect(unmarked(over.detail ?? "")).toContain(`${first.result?.line as string} (150)`)
     // 上限は区分ごと（運用ノートは既定の 2000）
     expect(n.act(ai("r1"), "note-line-add", { kind: "operations", text: "う".repeat(300) }).ok).toBe(true)
   })
@@ -264,7 +264,7 @@ describe("参加した AI に渡す文（joinedBriefingIn）", () => {
     n.act(ai("r1"), "note-line-add", { kind: "workroom", text: "答え待ち" }, "2026-12-01T09:00:00")
     n.act(ai("r1"), "note-line-add", { kind: "operations", text: "Mac は眠ると届かない" }, "2026-12-04T09:00:00")
     const w = n.world()
-    const text = brief(w, "r1")
+    const text = unmarked(brief(w, "r1"))
     const ids = n.pagesIn("b1")
     const [workLine] = n.lines().filter(l => l.text === "答え待ち")
     expect(text).toContain("Your workroom's own book is b1")
@@ -280,7 +280,7 @@ describe("参加した AI に渡す文（joinedBriefingIn）", () => {
   test("上限を超えたノートは、中身でなく id と字数だけを渡す", () => {
     const n = notes()
     n.act(ai("r1"), "note-line-add", { kind: "workroom", text: "x".repeat(300) })
-    const text = brief(n.world(), "r1", false, { [WORKROOM_NOTE_LIMIT.id]: 200 })
+    const text = unmarked(brief(n.world(), "r1", false, { [WORKROOM_NOTE_LIMIT.id]: 200 }))
     expect(text).toContain(
       `(page ${n.pagesIn("b1").workroom}) has 300 characters, over its limit of 200: read it with read_page.`,
     )
@@ -297,7 +297,7 @@ describe("参加した AI に渡す文（joinedBriefingIn）", () => {
     const withRooms: World = { ...w, records: { ...w.records, [WORKROOM.id]: rooms } }
     const ids = n.pagesIn("b1")
     expect(brief(withRooms, "r1", false)).not.toContain("as the administrator")
-    const text = brief(withRooms, "r1", true)
+    const text = unmarked(brief(withRooms, "r1", true))
     expect(text).toContain("for you as the administrator")
     expect(text).toContain(`- sub1: `)
     expect(text).toContain(`${ids.workroom} (3 characters)`)
@@ -315,13 +315,13 @@ describe("参加した AI に渡す文（joinedBriefingIn）", () => {
     // 作業のノートを落とせば収まる
     const one = brief(w, "r1", false, {}, full.length - 500)
     expect([...one].length).toBeLessThanOrEqual(full.length - 500)
-    expect(one).toContain(`(page ${ids.workroom}) has 1000 characters: read it with read_page.`)
+    expect(unmarked(one)).toContain(`(page ${ids.workroom}) has 1000 characters: read it with read_page.`)
     expect(one).not.toContain("w".repeat(1000))
     expect(one).toContain("o".repeat(600))
     // 両方を落とす
     const both = brief(w, "r1", false, {}, full.length - 1200)
     expect(both).not.toContain("o".repeat(600))
-    expect(both).toContain(`(page ${ids.operations}) has 600 characters: read it with read_page.`)
+    expect(unmarked(both)).toContain(`(page ${ids.operations}) has 600 characters: read it with read_page.`)
     expect(both).toContain("do not repeat it to the user")
   })
 

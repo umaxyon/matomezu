@@ -1,6 +1,7 @@
 // 郵便箱: 郵便のレコードの種類（対象の定義 mail）と、郵便を 1 通足すアクションが使う処理（上限を守って古い郵便を消す）
 import { type Actor, isAI, isPairedHost, NO_WORKROOM, workroomOfActor } from "../../../core/actor"
 import type { ActionContext, AIEditTicketChange, RecordRead } from "../../../core/def/action"
+import { idInText } from "../../../core/id-in-text"
 import { inOrder } from "../../../core/record-keys"
 import { NO_RECORD, RECORDS_MAX, type Records } from "../../../core/records"
 import { kit } from "../kit"
@@ -53,7 +54,7 @@ export const MAIL = kit.defineSubject({
     const lines = read.find(kit.name("mail"), []).flatMap(r => {
       const mail = MailSchema.safeParse(r).data
       const p = mail?.sender?.workroom === workroom ? proposalOf(mail) : undefined
-      return mail && p && unsettled(p) ? [`- mail ${mail.id} "${p.title}" on book ${p.book}`] : []
+      return mail && p && unsettled(p) ? [`- mail ${idInText(mail.id)} "${p.title}" on book ${idInText(p.book)}`] : []
     })
     return lines.length > 0
       ? `Change proposal mails your workroom sent that the user has not applied yet:\n${lines.join("\n")}`

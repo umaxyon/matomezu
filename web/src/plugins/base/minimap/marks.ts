@@ -1,7 +1,7 @@
 // ミニマップに描くページの絵（紙の座標）: ページのタイプのプレゼンテーションの minimap が決める（無ければ何も描かない）。
 // 置いたアイテムで描くプレゼンテーション（紙など）は itemMinimapMarks を使う: 形は定義の minimap（無ければ置いた四角）、つなぐものは種類ごとに定義の minimap（無ければ描かない）。
 // つなぐものを先に（下に）、形をあとに（上に）並べる。機能台帳に無い形は、置いた四角。
-// つなぐものは、紙が描いた絵（drawn.tsx）があればそれを使う
+// つなぐものは、紙が描いた絵（drawn.tsx）があればそれを使う。紙を置かないプレゼンテーションは、ビューが置いた絵（drawn.tsx）を返してよい
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
 import type { ConnectorData, ShapeData } from "../../../core/def/item"
 import { slideIsBackground } from "../../../core/def/page-type"
@@ -36,14 +36,14 @@ declare module "../../../core/catalog" {
 }
 
 // プレゼンテーションの minimap が受ける、ページの様子: page で効いている設定の値を読む setting、ページの増やす向き grow（可変ページでなければ NO_GROW）、
-// 紙が描いたつなぐものの絵 drawn（種類の id ごと。無ければ undefined）
+// ビューが置いた絵 drawn（つなぐものの種類の id か、プレゼンテーションが決めた名前ごと。無ければ NOT_DRAWN）
 interface MinimapOn {
   readonly setting: SettingReader
   readonly grow: GrowSides | typeof NO_GROW
-  readonly drawn: (item: string) => readonly MinimapMark[] | typeof NOT_DRAWN // 紙が描いたつなぐものの絵（描いていなければ NOT_DRAWN）
+  readonly drawn: (item: string) => readonly MinimapMark[] | typeof NOT_DRAWN // ビューが置いた絵（置いていなければ NOT_DRAWN）
 }
 
-// 紙がつなぐものの絵を描いていないときの値（MinimapOn の drawn）
+// ビューが絵を置いていないときの値（MinimapOn の drawn）
 export const NOT_DRAWN = "none"
 
 const rectMark = (r: Rect): MinimapMark => ({ kind: "rect", x: r.x, y: r.y, w: r.w, h: r.h })

@@ -5,6 +5,7 @@
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Folders } from "../../../core/folders"
 import { translate } from "../../../core/i18n/i18n"
+import { idInText } from "../../../core/id-in-text"
 import { type RecordReader, type RecordSource, readerOf } from "../../../core/record-source"
 import type { Book } from "../../../core/schema/book"
 import type { Workroom } from "."
@@ -141,20 +142,20 @@ export function joinedBriefingIn(
 function ownBookUnits(catalog: CoreCatalog, inputs: JoinedInputs, own: { id: string; book: Book }): Unit[] {
   const units: Unit[] = [
     {
-      full: `Your workroom's own book is ${own.id} (always on your workdesk, below the book of your current work when you have one).`,
+      full: `Your workroom's own book is ${idInText(own.id)} (always on your workdesk, below the book of your current work when you have one).`,
     },
   ]
   const hinted = new Set<AiJoinedPage>()
   const others: string[] = []
   for (const entry of own.book.lineup as readonly PageJson[]) {
     if (entry.kind === "binder") {
-      others.push(`binder "${titleOf(entry)}" (${entry.id})`)
+      others.push(`binder "${titleOf(entry)}" (${idInText(String(entry.id))})`)
       continue
     }
     if (entry.kind !== "page") continue
     const joined = joinedPageOf(catalog, inputs, entry)
     if (!joined) {
-      others.push(`"${titleOf(entry)}" (${entry.id})`)
+      others.push(`"${titleOf(entry)}" (${idInText(String(entry.id))})`)
       continue
     }
     if (joined.def.hint && !hinted.has(joined.def)) {
@@ -162,7 +163,7 @@ function ownBookUnits(catalog: CoreCatalog, inputs: JoinedInputs, own: { id: str
       units.push({ full: joined.def.hint })
     }
     const bySize = (why: string) =>
-      `${titleOf(entry)} (page ${entry.id}) has ${joined.characters} characters${why}: read it with read_page.`
+      `${titleOf(entry)} (page ${idInText(String(entry.id))}) has ${joined.characters} characters${why}: read it with read_page.`
     units.push(
       joined.characters > joined.limit
         ? { full: bySize(`, over its limit of ${joined.limit}`) }
@@ -209,7 +210,7 @@ function notesText(catalog: CoreCatalog, inputs: JoinedInputs, room: Workroom): 
   const pages = (own.book.lineup as readonly PageJson[]).flatMap(entry => {
     if (entry.kind !== "page") return []
     const joined = joinedPageOf(catalog, inputs, entry)
-    return joined ? [`${titleOf(entry)} ${entry.id} (${joined.characters} characters)`] : []
+    return joined ? [`${titleOf(entry)} ${idInText(String(entry.id))} (${joined.characters} characters)`] : []
   })
   return pages.length > 0 ? `; ${pages.join(", ")}` : ""
 }
