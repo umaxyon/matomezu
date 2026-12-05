@@ -154,10 +154,11 @@ type HostMessage struct {
 	Plugin   string `json:"plugin"` // 返したフォローステップのプラグイン（土台が付ける）
 }
 
-// Destination は、matomezu ペイロードの送り先: ホスト HostID（空ならこのホスト）の、名前が Workroom のワークルーム（Participant を書けば、その参加者が今そこに入っているときだけ）か、
+// Destination は、matomezu ペイロードの送り先: ホスト HostID か、ホストエイリアスが Host のホスト（どちらも空ならこのホスト。Host は常駐が書き込みのときに HostID に引く）の、名前が Workroom のワークルーム（Participant を書けば、その参加者が今そこに入っているときだけ）か、
 // レシーバー Receiver（アクションの id）をレコード On に行う物（On が空なら、レコードを作る形で行う）
 type Destination struct {
 	HostID      string `json:"hostId,omitempty"`
+	Host        string `json:"host,omitempty"`
 	Workroom    string `json:"workroom,omitempty"`
 	Participant string `json:"participant,omitempty"`
 	Receiver    string `json:"receiver,omitempty"`

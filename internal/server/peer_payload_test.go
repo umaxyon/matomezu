@@ -36,7 +36,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	t.Parallel()
 	crossesHosts(t)
 	a, b, aURL, bURL, id, s2 := pairedReceiverWorlds(t)
-	la := aliasIn(t, b)
+	la, lb := aliasIn(t, b), aliasIn(t, a)
 	bID := b.selfHostID()
 	// pendingOn は、b の承認待ちのうち本文が body の物
 	pendingOn := func(body string) (PendingMessage, bool) {
@@ -69,6 +69,18 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 			log: "undelivered:w2:refused"},
 		{name: "no paired host has the id, without undelivered",
 			payloads: `[{"to":{"workroom":"s2","hostId":"nohost"},"text":"t"}]`},
+		// host にホストエイリアスを書けば、常駐が書き込みのときにホスト id に引く。引けなければ、届かなかった結果の先を書いていても断る
+		{name: "the payload names the host by its alias",
+			payloads: fmt.Sprintf(`[{"to":{"workroom":"s2","host":%q},"text":"エイリアスで"}]`, lb), ok: true,
+			wakes: []string{`matomezu from the user on host "` + la + `": "エイリアスで"`}, pending: "エイリアスで"},
+		{name: "no paired host has the alias, with undelivered",
+			payloads: fmt.Sprintf(`[{"to":{"workroom":"s2","host":"nohost"},"id":"w3","text":"t",%s}]`, undelivered)},
+		// ほかのホストのワークルーム宛ての文が、そのホストの受ける上限を超えれば、書く前に断る（届かなかった結果の先を書いていれば、その先を行う）
+		{name: "the text is too long for the other host, without undelivered",
+			payloads: fmt.Sprintf(`[{"to":{"workroom":"s2","hostId":%q},"text":%q}]`, bID, strings.Repeat("あ", messageTextMax+1))},
+		{name: "the text is too long for the other host, with undelivered",
+			payloads: fmt.Sprintf(`[{"to":{"workroom":"s2","hostId":%q},"id":"w4","text":%q,%s}]`, bID, strings.Repeat("あ", messageTextMax+1), undelivered), ok: true,
+			log: "undelivered:w4:refused"},
 	}
 	for _, c := range cases {
 		out, err := a.Perform(fromWindow(c.payloads, id))

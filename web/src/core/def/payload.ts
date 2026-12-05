@@ -15,10 +15,13 @@ export interface ReceiverDestination {
   on?: string
 }
 
-// 送り先のホスト: hostId はペアリングしたホストの id（画面の usePairedHosts で選ぶ。ペアリングしたホストが行うレシーバーは書けず、届いた 1 通の送り手のホストへは ctx.received.from.hostId を残して、このホストの利用者か AI のアクションで送る）。省けばこのホスト
-interface AtHost {
-  hostId?: string
-}
+// 送り先のホスト: hostId はペアリングしたホストの id（画面の usePairedHosts で選ぶ。ペアリングしたホストが行うレシーバーは書けず、届いた 1 通の送り手のホストへは ctx.received.from.hostId を残して、このホストの利用者か AI のアクションで送る）。
+// hostId の代わりに、host にそのホストエイリアス（AI が send_message の host に書く物）も書ける（常駐が書き込みのときに id に引き、引けなければ、届かなかった結果の先を書いていてもアクションバルクを断る）。
+// どちらも省けばこのホスト
+type AtHost = { hostId?: string; host?: never } | { host?: string; hostId?: never }
+
+// このホストの送り先（ほかのホストを書かない）
+type AtThisHost = { hostId?: undefined; host?: undefined }
 
 // matomezu ペイロードの送り先: どこかのホストの、ワークルームか、レシーバー
 export type Destination = (WorkroomDestination | ReceiverDestination) & AtHost
@@ -28,9 +31,9 @@ export type Destination = (WorkroomDestination | ReceiverDestination) & AtHost
 export type NoRecipient = "refuse" | "skip"
 
 // 届けられないときに、バルクを止めるか（noRecipient）、送ったあとで届かなかった結果の先に知らせるか（undelivered。id が要る）。どちらか一方だけ書ける。
-// ほかのホストの送り先には noRecipient を書けず、undelivered を書かなければ、届かなくても知らせない
+// ほかのホストの送り先には noRecipient を書けず、undelivered を書かなければ、届かなくても届かなかった結果の先を行わない（送り手が AI なら、その AI に知らせる）
 type WhenUndelivered<To> =
-  | { to: To & { hostId?: undefined }; noRecipient?: NoRecipient; undelivered?: never }
+  | { to: To & AtThisHost; noRecipient?: NoRecipient; undelivered?: never }
   | { to: To & AtHost; noRecipient?: never; undelivered?: never }
   | { to: To & AtHost; noRecipient?: never; undelivered: ReceiverDestination }
 
@@ -65,6 +68,9 @@ export type ReceiverPayload = WhenUndelivered<ReceiverDestination> & {
 export const PAYLOAD_ASSETS_MAX = 10
 
 export const isReceiverPayload = (p: Payload): p is ReceiverPayload => "receiver" in p.to
+
+// ほかのホストの送り先か（hostId か host を書いた物）
+export const isOtherHostPayload = (p: Payload): boolean => p.to.hostId !== undefined || p.to.host !== undefined
 
 // レシーバーが受けた 1 通の、送り手（利用者か、ワークルームの AI〈ワークルームの名前〉か、常駐〈届かなかった結果。いつもこのホストの常駐〉）。
 // hostId は、ほかのホストから届いた物だけが持つ、そのペアリングしたホストの id（そのホストへ返すには、レシーバーが hostId をレコードに残し、このホストの利用者か AI のアクションで送る）
