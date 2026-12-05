@@ -96,6 +96,7 @@ type participantLive struct {
 	ContextUse    contextUse `json:"contextUse,omitzero"`
 	Refreshable   bool       `json:"refreshable,omitempty"`
 	PendingUpdate string     `json:"pendingUpdate,omitempty"`
+	Stalled       bool       `json:"stalled,omitempty"` // 停滞している（stall.go）
 }
 
 // liveLocked は、参加者 id の窓に知らせる様子（h.mu を持って呼ぶ）
@@ -105,6 +106,7 @@ func (h *Hub) liveLocked(id string) participantLive {
 	if w := h.wakeStateLocked(id, time.Now()); w != engine.WakeNone {
 		l.Wake = w
 	}
+	l.Stalled = h.stalledLocked(id)
 	return l
 }
 

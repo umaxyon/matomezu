@@ -27,7 +27,7 @@ import {
 import { workroomActivityOf } from "./activity"
 import { CONTEXT_SCALE, type ContextGauge, contextGauge, contextScaleOf, type NO_CONTEXT_USE } from "./context-gauge"
 import { REFRESH_ASK } from "./refresh-ask"
-import { adminRoomOf, type WorkroomRow, workroomRows } from "./rows"
+import { adminRoomOf, NOT_STALLED, type WorkroomRow, workroomRows } from "./rows"
 import {
   type FoundWorkerBook,
   foundWorkerBookOf,
@@ -91,6 +91,14 @@ export function useAliveNow(presence: Presence): boolean {
   const isAlive = useIsAlive()
   const nowMs = useNow(30_000)
   return isAlive(presence, nowMs)
+}
+
+// 停滞している参加者の、最後に呼ばれてからの分（停滞していない・呼ばれていなければ NOT_STALLED。30 秒ごとに数え直す）
+export function useStalledMinutes(row: { stalled: boolean; calledAt: string }): number | typeof NOT_STALLED {
+  const nowMs = useNow(30_000)
+  const called = Date.parse(row.calledAt)
+  if (!row.stalled || Number.isNaN(called)) return NOT_STALLED
+  return Math.max(0, Math.floor((nowMs - called) / 60_000))
 }
 
 // 参加者の id → 生きているかを決める様子

@@ -164,6 +164,14 @@ func (c *serveCmd) Run() error {
 			}
 		}
 	}()
+	// 作業中のまま動かない参加者（停滞）を確かめ、窓とその AI に知らせる
+	go func() {
+		for now := range time.Tick(server.StallCheckEvery) {
+			if err := hub.CheckStalls(now); err != nil {
+				fmt.Fprintln(os.Stderr, "stalls:", err)
+			}
+		}
+	}()
 	// セッションが終わった要求を消す
 	go func() {
 		for range time.Tick(server.ParticipantSweepEvery) {

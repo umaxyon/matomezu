@@ -63,3 +63,15 @@ const (
 	ImageTooLarge = "too-large"   // 開くには大きすぎる
 	ImageUnread   = "cannot-read" // 縮めるために開けない（動く WebP など）
 )
+
+// フックが POST /api/ai/context-use で知らせる値
+const (
+	// ContextUnknown は、フックが量か物差しを読めなかったときに contextUse に書く値
+	ContextUnknown = "unknown"
+	// EventToolUsed は、event の、AI がツールを使い終えた（PostToolUse）知らせ
+	EventToolUsed = "tool-used"
+	// EventTurnEnded は、event の、AI のターンが終わった（Stop）知らせ
+	EventTurnEnded = "turn-ended"
+	// EventPermissionAsked は、event の、AI のプログラムがツールの使用の許可を利用者に求めた（PermissionRequest）知らせ
+	EventPermissionAsked = "permission-asked"
+)

@@ -87,7 +87,7 @@ export const PARTICIPANT = kit.defineSubject({
 // 参加を利用者に伝える文の鍵（常駐がUserPromptSubmit のフックで使う）
 export const JOINED_MESSAGE = kit.message("Joined matomezu. Workroom name: {name}")
 
-export { AFTER_SWITCH, type AfterSwitch, workroomActivitiesFrom } from "./activity"
+export { AFTER_SWITCH, type AfterSwitch, workroomActivitiesFrom, workroomWorkFrom } from "./activity"
 export {
   ADMIN_MARK,
   adminWorkroom,
@@ -100,6 +100,7 @@ export { type AiJoinedPage, joinedBriefingIn } from "./joined-briefing"
 export { myWorkdeskIn } from "./my-workdesk"
 export { REFRESH_ASK } from "./refresh-ask"
 export { handoffDueIn, REFRESH_REQUEST } from "./refresh-request"
+export { WAIT_ALLOW } from "./wait-allow"
 export { FOLLOW_HANDOFF_GONE, FOLLOW_WORK_CHANGED } from "./work-change"
 export { leftTitleIn, SESSION_RENAME, workTitleIn } from "./work-title"
 export { type FoundWorkerBook, NO_WORKER_BOOK, workerBookReadsOf } from "./worker-book"
@@ -459,6 +460,7 @@ export {
   NO_OCCUPANT,
   NOT_CALLED,
   NOT_REQUESTED,
+  NOT_STALLED,
   type WorkroomRow,
   type WorkroomState,
 } from "./rows"

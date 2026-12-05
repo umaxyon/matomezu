@@ -91,6 +91,7 @@ test("matomezu が出す名前", () => {
     "NOT_DRAWN",
     "NOT_REQUESTED",
     "NOT_SET",
+    "NOT_STALLED",
     "NO_AI_DRAWN",
     "NO_AI_PLACED",
     "NO_AI_UI",
@@ -774,6 +775,7 @@ test("matomezu/ui が出す名前", () => {
     "useStageArea",
     "useStagePan",
     "useStagePick",
+    "useStalledMinutes",
     "useStandAway",
     "useSubmitAnswers",
     "useSwatches",
@@ -1255,6 +1257,8 @@ test("base の入口が出す名前は、どれもプラグイン API からも�
     "joinedBriefingIn",
     "handoffDueIn",
     "workroomActivitiesFrom",
+    "workroomStallFrom",
+    "workroomWorkFrom",
   ]
   expect([...names(plugin), ...names(pluginUi)].filter(n => !own.includes(n) && !shown.has(n))).toEqual([])
 })

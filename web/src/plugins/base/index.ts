@@ -259,6 +259,7 @@ import {
   REFRESH_ASK,
   REFRESH_REQUEST,
   SESSION_RENAME,
+  WAIT_ALLOW,
   WORK_SUBJECTS_CHECK,
   WORKER_BOOK,
   WORKER_PAGE_ADD,
@@ -509,6 +510,7 @@ export {
   NO_WORKER_BOOK,
   NOT_CALLED,
   NOT_REQUESTED,
+  NOT_STALLED,
   type Presence,
   READS_ADMIN,
   READS_WORKROOM_KEYS,
@@ -521,6 +523,7 @@ export {
   withWorkroomBook,
   workerBookReadsOf,
   workroomActivitiesFrom,
+  workroomWorkFrom,
   workTitleIn,
 } from "./participant"
 // 置く計算と文字（ほかのプラグインが使う。追加プラグインには matomezu から出す）
@@ -625,6 +628,7 @@ export {
 export type { PieceEdits, SearchableDef, SearchChange, SearchEdit, SearchPiece } from "./search"
 export { type ItemSearchDef, innerOfPiece, itemsSearch, ownedPiece, ownerOfPiece, type PropsChange } from "./search"
 export { NO_AVATAR } from "./settings"
+export { type StallFacts, workroomStallFrom } from "./stall"
 export type { Font, Weight } from "./text"
 export {
   AlignSchema,
@@ -720,6 +724,7 @@ export const BASE = defineBuiltin(
       BOOK_CREATE,
       WORKER_PAGE_ADD,
       REFRESH_REQUEST,
+      WAIT_ALLOW,
       FOLDER_CREATE,
       ENTRY_MOVE,
       ENTRY_MOVE_OVER,
@@ -1107,6 +1112,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:book-create": typeof BOOK_CREATE
     "@matomezu/base:worker-page-add": typeof WORKER_PAGE_ADD
     "@matomezu/base:refresh-request": typeof REFRESH_REQUEST
+    "@matomezu/base:wait-allow": typeof WAIT_ALLOW
     "@matomezu/base:page-add": typeof PAGE_ADD
     "@matomezu/base:book-update": typeof BOOK_UPDATE
     "@matomezu/base:page-update": typeof PAGE_UPDATE
