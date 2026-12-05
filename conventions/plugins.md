@@ -74,6 +74,7 @@
 - 郵便の種類ごとの、郵便に答えるボタンは、スロット `@matomezu/base:mail-actions` に置くウィジェット（`defineMailActions`）にする。郵便に行き先があれば、行き先のボタンは base が並べ、種類のウィジェットは行き先のボタンを描かない。受信トレイの行の印は、スロット `@matomezu/base:mail-mark` に置くウィジェット（`defineMailMark`。印は自分で描く）にする
 - 横断検索のモードは、スロット `@matomezu/base:wide-search-modes` に置くウィジェット（`defineWideSearchMode`）にする
 - 種類ごとのレコードの開き方は、スロット `@matomezu/base:record-openers` に置くウィジェット（`defineRecordOpener`）で名乗る
+- 作業のレコードの種類ごとの、その作業で問うてサブミットしたクエスチョンのアンサー控えの開き方は、スロット `@matomezu/base:question-openers` に置くウィジェット（`defineQuestionOpener`）で名乗る。名乗っていない種類の物は、base がアンサー控えをダイアログで見せる
 - 入力補助パネルは、スロット `@matomezu/base:text-assists` に置くウィジェット（`defineTextAssist`）にする。開くコマンドは、パネルを足すプラグインが自分のコマンドとして `textAssistCommand(パネルの id)` で作り、キーは範囲 `text` に置く
 - 入力サジェストは、スロット `@matomezu/base:text-suggesters` に置くウィジェット（`defineTextSuggester`）にする
 - 本文の装飾を付ける入力Form（`RichInput`）の装飾のボタン（太字・文字の色など）は、スロット `@matomezu/base:rich-bar` に置くウィジェットにする
