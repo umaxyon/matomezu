@@ -10,7 +10,7 @@ import { BIRD_IDS, type Bird } from "../birds"
 import { pickBird } from "../birds/assign"
 import { BirdWalk, birdClass } from "../birds/BirdWalk"
 import { kit } from "../kit"
-import { AnchorFrame, PAPER_ANCHOR, StandAt } from "../stand/anchors"
+import { AnchorFrame, PAPER, StandAt, type StandOn } from "../stand/anchors"
 import { type BirdVisit, useBirdVisit, useClearBirdVisit } from "./bird-visit"
 import styles from "./MailLayer.module.css"
 
@@ -31,10 +31,13 @@ function Visit({ visit, onDone }: { visit: BirdVisit; onDone: () => void }) {
   const t = useMessages(kit)
   const [bird] = useState<Bird>(() => pickBird(BIRD_IDS, Math.random))
   const [arrived, setArrived] = useState(false)
-  const anchors = visit.ids.length > 0 ? visit.ids : [PAPER_ANCHOR]
+  const anchors: readonly StandOn[] = visit.ids.length > 0 ? visit.ids : [PAPER]
   return (
     <>
-      {arrived && anchors.map(id => <AnchorFrame key={id} anchor={id} className={styles.place} />)}
+      {arrived &&
+        anchors.map((on, i) => (
+          <AnchorFrame key={typeof on === "string" ? on : i} anchor={on} className={styles.place} />
+        ))}
       <StandAt anchor={anchors} side="edge" span through>
         <BirdWalk bird={bird} visit onArrived={() => setArrived(true)} onGone={onDone} awayLabel={t("Mail")}>
           {style => <span className={birdClass} style={style} data-mail-bird />}
