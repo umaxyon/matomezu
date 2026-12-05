@@ -1,4 +1,4 @@
-// タスクボードのプラグイン: プロジェクト（タスクボード 1 枚）・ストーリー・チケット・チケット履歴・カレントワークの対象の定義と、履歴の題の列挙、そのアクションと認可ステップ（閉じたプロジェクトを守る）、プロジェクト設定のダイアログ。
+// タスクボードのプラグイン: プロジェクト（タスクボード 1 枚）・ストーリー・チケット・チケット履歴・カレントワークの対象の定義と、そのアクションと認可ステップ（閉じたプロジェクトを守る）、プロジェクト設定のダイアログ。
 import { defineBuiltin } from "../../plugin-api/builtin"
 import {
   CARD_VISIT,
@@ -43,23 +43,13 @@ import {
   STORY_UPDATE,
 } from "./story"
 import { CLOSED_PROJECT, TICKET, TICKET_ADD, TICKET_LOCK, TICKET_REMOVE, TICKET_UNLOCK, TICKET_UPDATE } from "./ticket"
-import {
-  HISTORY,
-  HISTORY_TOPIC,
-  TICKET_HISTORY_ADD,
-  TOPIC_BODY,
-  TOPIC_COMPLETE,
-  TOPIC_PLAN,
-  TOPIC_STATUS,
-} from "./ticket-history"
-import { TICKET_SCREEN, TICKET_SCREEN_STATE } from "./ticket-screen"
+import { FOLLOW_CLOSE_ASK, HISTORY, TICKET_BODY_UPDATED } from "./ticket-history"
+import { SHEET_TO_OPEN, TICKET_SCREEN, TICKET_SCREEN_STATE } from "./ticket-screen"
 import { TICKET_FILTER } from "./wide-search"
 
 export const TASKBOARD_PLUGIN = defineBuiltin(
   kit.plugin({
     subjects: [PROJECT, STORY, TICKET, HISTORY, CURRENT_WORK],
-    enums: [HISTORY_TOPIC],
-    enumValues: [TOPIC_STATUS, TOPIC_PLAN, TOPIC_BODY, TOPIC_COMPLETE],
     actions: [
       PROJECT_ADD,
       PROJECT_UPDATE,
@@ -77,7 +67,7 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       TICKET_REMOVE,
       TICKET_LOCK,
       TICKET_UNLOCK,
-      TICKET_HISTORY_ADD,
+      TICKET_BODY_UPDATED,
       TICKET_COMPLETE,
       TICKET_START,
       TICKET_LEAVE,
@@ -91,13 +81,23 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       NOTICE_OTHER_ASSIGNED,
       FOLLOW_PROJECT_INFO,
       NOTICE_RELEASE_NOTE,
+      FOLLOW_CLOSE_ASK,
     ],
     backyards: [PROJECT_INFO],
     systemFolders: [PROJECT_INFO_FOLDER],
     dialogs: [PROJECT_SETTINGS_DIALOG],
     screens: [TICKET_SCREEN],
     userSettings: [PROJECT_ORDER, SHOWN_PROJECTS],
-    pluginStates: [LIST_OPEN, LANE_SORTS, MAXIMIZED, CARD_VISIT, SHOWN_BOARD, TICKET_SCREEN_STATE, TICKET_FILTER],
+    pluginStates: [
+      LIST_OPEN,
+      LANE_SORTS,
+      MAXIMIZED,
+      CARD_VISIT,
+      SHOWN_BOARD,
+      TICKET_SCREEN_STATE,
+      SHEET_TO_OPEN,
+      TICKET_FILTER,
+    ],
   }),
 )
 
@@ -108,15 +108,6 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:ticket": typeof TICKET
     "@matomezu/taskboard:ticket-history": typeof HISTORY
     "@matomezu/taskboard:current-work": typeof CURRENT_WORK
-  }
-  interface EnumTable {
-    "@matomezu/taskboard:history-topic": typeof HISTORY_TOPIC
-  }
-  interface EnumValueTable {
-    "@matomezu/taskboard:topic-status": typeof TOPIC_STATUS
-    "@matomezu/taskboard:topic-plan": typeof TOPIC_PLAN
-    "@matomezu/taskboard:topic-body": typeof TOPIC_BODY
-    "@matomezu/taskboard:topic-complete": typeof TOPIC_COMPLETE
   }
   interface ActionTable {
     "@matomezu/taskboard:project-add": typeof PROJECT_ADD
@@ -135,7 +126,7 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:ticket-remove": typeof TICKET_REMOVE
     "@matomezu/taskboard:ticket-lock": typeof TICKET_LOCK
     "@matomezu/taskboard:ticket-unlock": typeof TICKET_UNLOCK
-    "@matomezu/taskboard:ticket-history-add": typeof TICKET_HISTORY_ADD
+    "@matomezu/taskboard:ticket-body-updated": typeof TICKET_BODY_UPDATED
     "@matomezu/taskboard:ticket-complete": typeof TICKET_COMPLETE
     "@matomezu/taskboard:ticket-start": typeof TICKET_START
     "@matomezu/taskboard:ticket-leave": typeof TICKET_LEAVE
@@ -157,6 +148,7 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:card-visit": typeof CARD_VISIT
     "@matomezu/taskboard:shown-board": typeof SHOWN_BOARD
     "@matomezu/taskboard:ticket-screen-state": typeof TICKET_SCREEN_STATE
+    "@matomezu/taskboard:ticket-sheet-to-open": typeof SHEET_TO_OPEN
     "@matomezu/taskboard:ticket-filter": typeof TICKET_FILTER
   }
   interface ScreenTable {

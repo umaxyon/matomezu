@@ -1,8 +1,9 @@
 // チケット履歴の一覧: 新しい順に、日ごとにまとめる。1 行は時刻・題のバッヂ・起きた事・書いた者の鳥。
 // 起きた事は 1 行で … で切り、切れている行だけ文末に「開く」を出す（押すと折り返して全文にし、文末の「閉じる」で 1 行に戻す。開け閉めは見ている間だけ覚える）。
 // ワーカーブックのクエスチョンのアンサーシートは、開いた時点の位置に、右端の問うた AI の鳥から出る吹き出しにして押せる（名前と様子。押すと onOpenSheet で右にクエスチョンが開く。
-// 開いているシートの吹き出しは色を当てる）。左の縦の線と点で時間の流れを見せる
-import { useRef, useState } from "react"
+// 開いているシートの吹き出しは色を当てる）。左の縦の線と点で時間の流れを見せる。
+// ワークルームの枠では、チケットをまたいで並べるので、行ごとに時刻のあとへチケットの番号（labelOf が描く）を添える
+import { type ReactNode, useRef, useState } from "react"
 import { useMessages, useSettings } from "../../../plugin-api/ui"
 import { EmojiText, OneLineText } from "../../base/ui"
 import type { By } from "../by"
@@ -10,10 +11,10 @@ import { kit } from "../kit"
 import { LinkedText } from "./LinkedText"
 import { SHEET_STATES, type SheetBubble, type TimelineEntry } from "./sheets"
 import styles from "./TicketHistoryTimeline.module.css"
-import { QuestionBadge, TopicBadge, useTopicData, useTopicName } from "./TopicBadge"
+import { QuestionBadge, TopicBadge, useTopicName } from "./TopicBadge"
 import { useClipped } from "./useClipped"
 import { useTicketRefs } from "./useTicketRefs"
-import { dayHeading, groupByDay, type HistoryRow, namesLine, rowTextSource, timeOf } from "./view"
+import { dayHeading, groupByDay, type HistoryRow, rowText, timeOf } from "./view"
 import { WriterBird } from "./WriterBird"
 
 export function TicketHistoryTimeline({
@@ -22,14 +23,18 @@ export function TicketHistoryTimeline({
   openSheet,
   onOpenSheet,
   workroomNames,
+  laneNames,
   birdOf,
+  labelOf,
 }: {
-  ticket: string // 開いているチケットの id（文中の自分の番号は、押しても何もしない）
+  ticket?: string // 開いているチケットの id（文中の自分の番号は、押しても何もしない。枠では無い）
   entries: readonly TimelineEntry[]
-  workroomNames: Readonly<Record<string, string>> // ワークルームの id → 名前（完了の行の、外した担当を名前で見せる）
+  workroomNames: Readonly<Record<string, string>> // ワークルームの id → 名前（行が名指すワークルームを名前で見せる）
+  laneNames: Readonly<Record<string, string>> // レーンの id → 名前（起票・移動の行のレーン）
   openSheet: string | undefined // 右に開いているアンサーシートの id
   onOpenSheet: (sheet: string) => void
   birdOf: (workroom: string) => By | undefined // 問うたワークルームの鳥（ワークルームが無ければ undefined）
+  labelOf?: (ticket: string) => ReactNode // 行ごとにチケットの番号を添えるとき、チケットの id から添える物
 }) {
   const { lang } = useSettings()
   const refs = useTicketRefs(ticket)
@@ -41,7 +46,14 @@ export function TicketHistoryTimeline({
           <ol className={styles.items}>
             {d.items.map(entry =>
               entry.kind === "row" ? (
-                <Row key={entry.id} row={entry.row} workroomNames={workroomNames} refs={refs} />
+                <Row
+                  key={entry.id}
+                  row={entry.row}
+                  workroomNames={workroomNames}
+                  laneNames={laneNames}
+                  refs={refs}
+                  label={labelOf?.(entry.row.ticket)}
+                />
               ) : (
                 <SheetRow
                   key={entry.id}
@@ -49,6 +61,7 @@ export function TicketHistoryTimeline({
                   open={openSheet === entry.id}
                   onOpen={() => onOpenSheet(entry.id)}
                   by={birdOf(entry.bubble.sheet.workroom)}
+                  label={labelOf?.(entry.bubble.ticket)}
                 />
               ),
             )}
@@ -65,17 +78,20 @@ function SheetRow({
   open,
   onOpen,
   by,
+  label,
 }: {
   bubble: SheetBubble
   open: boolean
   onOpen: () => void
   by: By | undefined
+  label?: ReactNode
 }) {
   const t = useMessages(kit)
   const { sheet, state, title } = bubble
   return (
     <li className={styles.item}>
       <span className={styles.time}>{timeOf(sheet.openedAt)}</span>
+      {label}
       <QuestionBadge />
       <button type="button" className={styles.bubble} aria-pressed={open} onClick={onOpen}>
         <OneLineText text={t("「{title}」 {state}", { title, state: t(SHEET_STATES[state]) })} />
@@ -88,38 +104,28 @@ function SheetRow({
 function Row({
   row,
   workroomNames,
+  laneNames,
   refs,
+  label,
 }: {
   row: HistoryRow
   workroomNames: Readonly<Record<string, string>>
+  laneNames: Readonly<Record<string, string>>
   refs: ReturnType<typeof useTicketRefs>
+  label?: ReactNode
 }) {
-  const t = useMessages(kit)
-  const { lang } = useSettings()
   const [expanded, setExpanded] = useState(false)
-  const data = useTopicData(row.topic)
-  const topicName = useTopicName(row.topic)
-  const source = rowTextSource(row, data?.textless === true)
-  const releasedNames = (row.released ?? []).flatMap(id => workroomNames[id] ?? [])
-  const text =
-    source === "filed"
-      ? t("Filed this ticket")
-      : source === "body"
-        ? t("Updated the body")
-        : source === "topic"
-          ? releasedNames.length > 0
-            ? t("{topic}: {names}", { topic: topicName, names: namesLine(releasedNames, lang) })
-            : topicName
-          : row.text
+  const { text, linked } = useRowText(row, workroomNames, laneNames)
   return (
     <li className={styles.item} data-expanded={expanded || undefined}>
       <span className={styles.time}>{timeOf(row.at)}</span>
+      {label}
       <TopicBadge topic={row.topic} />
       <RowText
         text={text}
         expanded={expanded}
         onToggle={() => setExpanded(e => !e)}
-        linked={source === "text" ? refs : undefined}
+        linked={linked ? refs : undefined}
       />
       <WriterBird by={row.by} />
     </li>
@@ -154,5 +160,45 @@ function RowText({
       </span>
       {!expanded && toggle}
     </>
+  )
+}
+
+// 行の起きた事の文（ワークルームとレーンは名前で。消したワークルーム・名前の無いレーンは決まった言い方）
+function useRowText(
+  row: HistoryRow,
+  workroomNames: Readonly<Record<string, string>>,
+  laneNames: Readonly<Record<string, string>>,
+) {
+  const t = useMessages(kit)
+  const { lang } = useSettings()
+  const topicName = useTopicName(row.topic)
+  return rowText(row, {
+    t,
+    lang,
+    workroom: id => workroomNames[id] ?? t("Removed workroom"),
+    lane: id => laneNames[id] ?? t("Unsorted"),
+    topicName,
+  })
+}
+
+// 1 行だけの見せ方（ワークルームの枠の「最新」）: 頭の字 lead・題のバッヂと、1 行で切った起きた事
+export function HistoryLine({
+  lead,
+  row,
+  workroomNames,
+  laneNames,
+}: {
+  lead: ReactNode
+  row: HistoryRow
+  workroomNames: Readonly<Record<string, string>>
+  laneNames: Readonly<Record<string, string>>
+}) {
+  const { text } = useRowText(row, workroomNames, laneNames)
+  return (
+    <span className={styles.line}>
+      <span className={styles.lead}>{lead}</span>
+      <TopicBadge topic={row.topic} />
+      <OneLineText text={text} />
+    </span>
   )
 }

@@ -87,7 +87,7 @@ func (h *Hub) Talked(now time.Time, workroom string) error {
 		return err
 	}
 	h.mu.Lock()
-	if err := h.forgetToldAIEditTickets(); err != nil {
+	if err := h.forgetToldAIEditTickets(workroom); err != nil {
 		h.mu.Unlock()
 		return err
 	}

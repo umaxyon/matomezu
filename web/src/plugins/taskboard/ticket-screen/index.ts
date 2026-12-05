@@ -12,7 +12,7 @@ export const TICKET_SCREEN = kit.defineScreen({
   id: "ticket-screen",
   title: "ticket screen",
   aiDescription:
-    "The screen of one ticket: its number, name, tag, assignees, priority, the lines of its history and its body. ticket is the ticket's id.",
+    "The screen of one ticket: its number, name, tag, assignees, priority and its body. ticket is the ticket's id.",
   props: TICKET_SCREEN_PROPS,
   // スクリーンが見せるレコード: 開いているチケット
   showsRecord: { kind: TICKET.id, idOf: props => props.ticket },
@@ -35,6 +35,12 @@ export type KnowledgeSide = "body" | "work-book"
 export const TICKET_SCREEN_STATE = kit.definePluginStateOf<TicketScreenState>()({
   id: "ticket-screen-state",
   scope: "screen",
+})
+
+// 開くチケットスクリーンの右に出してほしいクエスチョン（ワークルームの枠の吹き出しから）。そのチケットのスクリーンが受けて、右に出し、消す
+export const SHEET_TO_OPEN = kit.definePluginStateOf<{ ticket: string; sheet: string }>()({
+  id: "ticket-sheet-to-open",
+  scope: "window",
 })
 
 // チケット ticket の画面の状態: 今の値がそのチケットの物でなければ、初めの形（本文はプレビューだけで出している）
