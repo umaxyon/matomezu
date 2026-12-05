@@ -697,5 +697,4 @@ test("ブックの中で決着したクエスチョンを消すと、そのア�
   expect((await storedRecords(page.request, "@matomezu/base:answer-sheet")).map(s => s.id)).toContain(sheet)
   expect((await userPerform(page, "@matomezu/base:binder-remove", { binder }, { book }, AT_NOW)).ok).toBe(true)
   expect((await storedRecords(page.request, "@matomezu/base:answer-sheet")).map(s => s.id)).not.toContain(sheet)
-  expect(await storedRecords(page.request, "@matomezu/base:answer-receipt")).toEqual([])
 })

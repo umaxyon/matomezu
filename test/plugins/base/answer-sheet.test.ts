@@ -432,13 +432,19 @@ test("ゴミ箱を空にしても、消えたクエスチョンのシートが�
   expect(sheet(id)).toBeUndefined()
 })
 
-test("ブックの中でクエスチョンを消すと、決着したシートも同じ書き込みで消える（core が boundEntry で消す）", () => {
-  const { act, sheet, open, settle } = world()
+test("ブックの中でクエスチョンを消すと、決着したシートもアンサー控えも同じ書き込みで消える（core が boundEntry で消す）", () => {
+  const { act, sheet, receipt, open, answer, settle } = world()
   const id = open().result?.sheet as string
   settle(id, "cancelled")
+  const sent = open().result?.sheet as string
+  answer(sent, "q1", "A")
+  answer(sent, "q2", "B")
+  expect(settle(sent, "submitted").ok).toBe(true)
+  expect(receipt(sent)).toBeDefined()
   const removed = act(USER, "binder-remove", { binder: "q" }, { book: "b1" })
   expect(removed, JSON.stringify(removed)).toMatchObject({ ok: true })
   expect(sheet(id)).toBeUndefined()
+  expect(receipt(sent)).toBeUndefined()
 })
 
 test("結び付くシートは、RECORDS_MAX を超えても 1 回の書き込みで全部消える", () => {
