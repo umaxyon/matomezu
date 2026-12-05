@@ -160,5 +160,7 @@ if (import.meta.main) {
     stdout: "inherit",
     stderr: "inherit",
   })
+  // 止められたら dev.ts も止める（dev.ts が常駐と画面の watch を止める）
+  for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => dev.kill(sig))
   process.exit(await dev.exited)
 }
