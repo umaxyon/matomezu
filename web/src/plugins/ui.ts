@@ -150,7 +150,11 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:settings-update",
     ],
     "@matomezu/base:system-folder-view": ["@matomezu/base:scrap-tray-view"],
-    "@matomezu/base:mail-actions": ["@matomezu/base:proposal-actions", "@matomezu/base:close-request-actions"],
+    "@matomezu/base:mail-actions": [
+      "@matomezu/base:proposal-actions",
+      "@matomezu/base:close-request-actions",
+      "@matomezu/base:question-mail-actions",
+    ],
     "@matomezu/base:mail-mark": [
       "@matomezu/base:proposal-mark",
       "@matomezu/base:question-mail-mark",
@@ -172,6 +176,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/taskboard:wide-search-open-ticket",
       "@matomezu/taskboard:wide-search-open-history",
     ],
+    "@matomezu/base:question-openers": ["@matomezu/taskboard:ticket-question-opener"],
     "@matomezu/base:annotation-icon": ["@matomezu/base:note-icon", "@matomezu/base:mark-icon"],
     "@matomezu/base:corner-statuses": ["@matomezu/base:folded-note-status", "@matomezu/base:read-note-status"],
   },

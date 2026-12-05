@@ -127,6 +127,7 @@ describe("UI マッピング", () => {
       "E211 layout no-stages: slot @matomezu/base:text-assists is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:text-suggesters is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:record-openers is not opened by any placed widget",
+      "E211 layout no-stages: slot @matomezu/base:question-openers is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:annotation-icon is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:corner-statuses is not opened by any placed widget",
       "E212 layout no-stages: menu @matomezu/base:stage-menu is not shown by any placed widget",

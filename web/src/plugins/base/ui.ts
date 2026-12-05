@@ -5,9 +5,16 @@ import "./scrollbar/ui" // 窓の中の全部のスクロールバーを細く�
 import type { Point } from "../../core/geom"
 import { definePluginUi } from "../../ui/plugin"
 import { BASE } from "."
-import { QUESTION_MAIL_MARK, SUBMITTED_LAYER } from "./answer-sheet/ui"
+import {
+  ANSWER_SHEET_DIALOG_VIEWS,
+  QUESTION_MAIL_ACTIONS,
+  QUESTION_MAIL_MARK,
+  SUBMITTED_LAYER,
+} from "./answer-sheet/ui"
+import type { QuestionOpener } from "./question-open/ui"
 
 export { AskedAnswers, useSubmitAnswers } from "./answer-sheet/ui"
+export { type AskedRef, defineQuestionOpener, QUESTION_OPENERS, type QuestionOpener } from "./question-open/ui"
 
 import { ARRANGED_CONTEXT_MENUS, ARRANGED_MENUS, ARRANGED_SLOTS } from "./arranged/ui"
 import { BOOK_LOOK_DIALOG_VIEWS, BOOK_LOOK_ICONS, BOOK_LOOK_SETTING_VIEWS } from "./book-look/ui"
@@ -444,6 +451,7 @@ export const BASE_UI = definePluginUi(BASE, {
     [LIBRARY_REMOVE_DIALOG.id]: LibraryRemoveDialog,
     ...SETTINGS_DIALOG_VIEWS,
     ...PARTICIPANT_DIALOG_VIEWS,
+    ...ANSWER_SHEET_DIALOG_VIEWS,
     ...SCRAP_DIALOG_VIEWS,
     ...MAIL_DIALOG_VIEWS,
   },
@@ -508,6 +516,7 @@ export const BASE_UI = definePluginUi(BASE, {
     PROPOSAL_ACTIONS,
     PROPOSAL_MARK,
     QUESTION_MAIL_MARK,
+    QUESTION_MAIL_ACTIONS,
     CLOSE_REQUEST_ACTIONS,
     CLOSE_REQUEST_MARK,
     FULL_TEXT_MODE,
@@ -565,6 +574,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:mail-mark": MailMarkProps // 郵便箱の画面の受信トレイの行に添える、その種類の印
     "@matomezu/base:wide-search-modes": WideSearchModeProps // 横断検索のタブに並べるモード（入力の下のパネル）
     "@matomezu/base:record-openers": Record<string, never> // 種類ごとの、レコードの開き方（何も描かない。窓の根が開ける）
+    "@matomezu/base:question-openers": Record<string, never> // 作業のレコードの種類ごとの、サブミットした問いの開き方（何も描かない。窓の根が開ける）
     "@matomezu/base:text-assists": Record<string, never> // 入力Form に出す補助（何も描かない。窓の根が開ける）
     "@matomezu/base:text-suggesters": Record<string, never> // 書いている所の前の字から入力サジェストを出す物（何も描かない。窓の根が開ける）
     "@matomezu/base:rich-bar": RichBarProps // 装飾の帯に並べるボタン（窓の根が開ける）
@@ -600,6 +610,8 @@ declare module "../../core/catalog" {
     wideSearchMode?: { title: MessageKey }
     // レコードの開き方のスロットに置く物の、レコードを開く関数を返すフックと、その名前を画面の物から作る関数を返すフック（任意）。開く種類は、ウィジェットの forKind（種類の持ち主だけが書ける）で引く
     recordOpener?: RecordOpener
+    // サブミットした問いの開き方のスロットに置く物の、問いを開く関数を返すフック（question-open/ui.ts）。開く作業の種類は、ウィジェットの forKind（種類の持ち主だけが書ける）で引く
+    questionOpener?: QuestionOpener
     // 入力補助パネルのスロットに置く物の、ボタンの名前と絵とパネル（assist.tsx）
     textAssist?: TextAssist
     // 入力サジェストのスロットに置く物の、入力サジェストを返す関数を返すフック（assist.tsx）
@@ -658,6 +670,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:proposal-mark": typeof PROPOSAL_MARK
     "@matomezu/base:question-mail-mark": typeof QUESTION_MAIL_MARK
     "@matomezu/base:close-request-actions": typeof CLOSE_REQUEST_ACTIONS
+    "@matomezu/base:question-mail-actions": typeof QUESTION_MAIL_ACTIONS
     "@matomezu/base:close-request-mark": typeof CLOSE_REQUEST_MARK
     "@matomezu/base:wide-search-full-text": typeof FULL_TEXT_MODE
     "@matomezu/base:wide-search": typeof WIDE_SEARCH_TAB
