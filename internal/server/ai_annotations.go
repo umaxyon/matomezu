@@ -296,7 +296,8 @@ func (o Options) aiPage(w http.ResponseWriter, r *http.Request) {
 // 見られる前に利用者が戻した AI の変更の全部（"undone"。ai_edit_tickets.go の TellUndone）と、失敗にした AI 編集チケットの全部（"failed"。TellFailed）と、
 // 郵便が消えたと記した AI 編集チケットの全部（"removed"。TellRemoved）
 func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
-	awaitAs := awaitingFor(o.Hub.workroomOfSession(r.URL.Query().Get("session")))
+	workroom := o.Hub.workroomOfSession(r.URL.Query().Get("session"))
+	awaitAs := awaitingFor(workroom)
 	all, err := o.Hub.AIAnnotations(nil)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -370,17 +371,17 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 			out = append(out, item{Record: on, Title: title, Annotation: a, Brief: n.Briefs[id.ID]})
 		}
 	}
-	undone, err := o.Hub.TellUndone()
+	undone, err := o.Hub.TellUndone(workroom)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	failed, err := o.Hub.TellFailed()
+	failed, err := o.Hub.TellFailed(workroom)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	removed, err := o.Hub.TellRemoved()
+	removed, err := o.Hub.TellRemoved(workroom)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

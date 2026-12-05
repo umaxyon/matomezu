@@ -68,7 +68,7 @@ func TestAIEditTicketsUndoneBeforeSeen(t *testing.T) {
 	rename(s, "AI1")
 	rename(s, "AI2")
 	got := func(s *httptest.Server) string {
-		_, out := send(t, "GET", s.URL+"/api/ai/awaiting", "", ai)
+		_, out := send(t, "GET", s.URL+"/api/ai/awaiting?session=e2e-ai", "", ai)
 		return out
 	}
 	a := acts(hub)
@@ -97,11 +97,11 @@ func TestAIEditTicketsUndoneBeforeSeen(t *testing.T) {
 		t.Fatalf("acts after restart = %v (before %v)", b, a)
 	}
 	// 裏の知らせで始まったターン（woken）は利用者トリガートークではないので消えない。渡した物は、利用者トリガートークがあったら消える
-	send(t, "POST", s2.URL+"/api/ai/talked", `{"woken":true}`, ai)
+	send(t, "POST", s2.URL+"/api/ai/talked", `{"sessionId":"e2e-ai","woken":true}`, ai)
 	if g := got(s2); strings.Count(g, `"lost":`) != 1 {
 		t.Fatalf("awaiting after a woken turn = %s", g)
 	}
-	send(t, "POST", s2.URL+"/api/ai/talked", `{}`, ai)
+	send(t, "POST", s2.URL+"/api/ai/talked", `{"sessionId":"e2e-ai"}`, ai)
 	if g := got(s2); !strings.HasSuffix(g, `"undone":[]}`) {
 		t.Fatalf("awaiting after talked = %s", g)
 	}
@@ -115,6 +115,70 @@ func TestAIEditTicketsUndoneBeforeSeen(t *testing.T) {
 	// 消えた所と値が空でも受ける（消えたのがブックの外のフォルダだけで、その AI の変更を段ごと捨てたとき）
 	if code, body := send(t, "POST", s2.URL+"/api/ai-edit-tickets", `{"entry":"b1","act":"x","places":["b1"],"outcome":"lost","lost":[]}`, nil); code >= 300 {
 		t.Fatalf("lost with no values = %d %s", code, body)
+	}
+}
+
+// AI 編集チケットは開いた AI のワークルームを持ち、そのワークルームの AI にだけ渡り、そのワークルームでの利用者トリガートークでだけ消える（ワークルームを持たない物は、どの AI にも渡る）
+func TestTicketsAreToldToTheWorkroomThatOpenedThem(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "data.db")
+	store, err := storage.OpenSQLite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	putBook(t, store, boxed)
+	if err := store.Apply(storage.Batch{AIEditTickets: json.RawMessage(`[{"key":"m1","subject":"` + mailKind + `","book":"b1","at":"t","failed":true,"workroom":"e2e-room"},{"key":"m2","subject":"` + mailKind + `","book":"b1","at":"t","failed":true}]`)}); err != nil {
+		t.Fatal(err)
+	}
+	store.Close()
+	hub, s := hubAt(t, path)
+	other := joinedAI(t, s) // ワークルーム w、セッション JS
+	send(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:book-update","args":{"title":"AI"},"on":{"book":"b1"}}`, writerAI(t, s.URL))
+	list := tickets(hub)
+	if len(list) != 3 || list[2].Act == "" || list[2].Workroom != "e2e-room" {
+		t.Fatalf("tickets = %+v; want the AI's one with its workroom", list)
+	}
+	body, _ := json.Marshal(map[string]any{"entry": "b1", "act": list[2].Act, "places": []string{"b1"}, "outcome": "lost", "lost": []any{map[string]any{"at": "title", "value": "AI"}}})
+	send(t, "POST", s.URL+"/api/ai-edit-tickets", string(body), nil)
+	awaiting := func(session string) string {
+		_, out := send(t, "GET", s.URL+"/api/ai/awaiting?session="+session, "", other)
+		return out
+	}
+	// ほかのワークルームの AI には、ワークルームを持たない物だけが渡り、その AI への利用者トリガートークでは、開いた AI の物は消えない
+	if got := awaiting("JS"); !strings.Contains(got, `"failed":[{"book":"b1","title":"AI","key":"m2"`) || strings.Contains(got, `"m1"`) || !strings.Contains(got, `"undone":[]`) {
+		t.Fatalf("awaiting of another workroom = %s", got)
+	}
+	send(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"JS"}`, other)
+	if got := awaiting("e2e-ai"); !strings.Contains(got, `"key":"m1"`) || strings.Contains(got, `"m2"`) || !strings.Contains(got, `"undone":[{"entry":"b1","title":"AI"`) {
+		t.Fatalf("awaiting of the workroom that opened them = %s", got)
+	}
+	send(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"e2e-ai"}`, other)
+	if got := awaiting("e2e-ai"); !strings.Contains(got, `"failed":[]`) || !strings.Contains(got, `"undone":[]`) {
+		t.Fatalf("awaiting after talked = %s", got)
+	}
+}
+
+// ワークルームを消すと、そのワークルームの AI が行った AI 編集チケットも同じ書き込みで消える
+func TestTicketsGoWithTheirWorkroom(t *testing.T) {
+	t.Parallel()
+	hub, s := hubAt(t, filepath.Join(t.TempDir(), "data.db"))
+	_, made := postPerform(t, s.URL, `{"action":"@matomezu/base:workroom-add","args":{"name":"r","bird":"inko"},"lang":"ja"}`)
+	var room struct{ Result struct{ Workroom string } }
+	if json.Unmarshal([]byte(made), &room) != nil || room.Result.Workroom == "" {
+		t.Fatalf("workroom-add = %s", made)
+	}
+	hub.mu.Lock()
+	hub.aiEditTickets = []AIEditTicket{{Key: "m1", Book: "b1", At: "t", Failed: true, Workroom: room.Result.Workroom}, {Key: "m2", Book: "b1", At: "t", Failed: true, Workroom: "other"}, {Key: "m3", Book: "b1", At: "t", Failed: true}}
+	hub.mu.Unlock()
+	if _, got := postPerform(t, s.URL, `{"action":"@matomezu/base:workroom-remove","args":{},"on":{"record":"`+room.Result.Workroom+`"},"lang":"ja"}`); !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("workroom-remove = %s", got)
+	}
+	keys := []string{}
+	for _, c := range tickets(hub) {
+		keys = append(keys, c.Key)
+	}
+	if !slices.Equal(keys, []string{"m2", "m3"}) {
+		t.Fatalf("tickets after the workroom was removed = %v", keys)
 	}
 }
 
@@ -206,9 +270,9 @@ func TestTicketsWithAKeyAreNotDroppedAtTheLimit(t *testing.T) {
 	t.Parallel()
 	list := []AIEditTicket{{Key: "proposal", At: "t"}}
 	for i := range aiEditTicketsMax {
-		list = recordedTickets(list, fmt.Sprintf("a%d", i), "t", []string{"p"})
+		list = recordedTickets(list, fmt.Sprintf("a%d", i), "t", "w", []string{"p"})
 	}
-	if len(list) != aiEditTicketsMax || list[0].Key != "proposal" || list[1].Act != "a1" {
+	if len(list) != aiEditTicketsMax || list[0].Key != "proposal" || list[1].Act != "a1" || list[1].Workroom != "w" {
 		t.Fatalf("list = %d, first %+v, second %+v", len(list), list[0], list[1])
 	}
 	// key で見分ける物だけで上限を超えていれば、それは捨てず、足した key の無い物を捨てる
@@ -216,7 +280,7 @@ func TestTicketsWithAKeyAreNotDroppedAtTheLimit(t *testing.T) {
 	for i := range aiEditTicketsMax + 1 {
 		keyed = append(keyed, AIEditTicket{Key: fmt.Sprintf("k%d", i)})
 	}
-	if got := recordedTickets(keyed, "a", "t", []string{"p"}); len(got) != aiEditTicketsMax+1 || got[0].Key != "k0" || got[len(got)-1].Key != "k100" {
+	if got := recordedTickets(keyed, "a", "t", "w", []string{"p"}); len(got) != aiEditTicketsMax+1 || got[0].Key != "k0" || got[len(got)-1].Key != "k100" {
 		t.Fatalf("keyed = %d", len(got))
 	}
 }
