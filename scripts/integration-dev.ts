@@ -4,6 +4,8 @@
 // ブックは main の .dev-home（5300 の実ブック）の写し。data.db を読み取りだけで開いて写し、追加プラグイン（plugins/）も写す。5300 には書かない。
 // ホストの鍵・ポート・証明書・画面 cookie の鍵は写さない（鍵を写すと、ペアのホストから同じホストが 2 つに見える）。写すのは、data.db が無いときと --refresh のときだけ
 // （5301 で確かめのために触った物を消さない。画面 cookie の鍵は残るので、ブラウザは開き直さなくてよい）。
+// 常駐・画面の watch・作り直しの go build はみな、メモリのテストの枠（scripts/mem-cap.ts）の中で動く（作り直しを入れて 1GB ほど）。
+// ホストの入口と LAN の画面は開かない（MATOMEZU_LOOPBACK_ONLY）ので、ホストとペアリングの設定・ペアのホストのワークルームは 5301 では確かめられない。
 //   bun scripts/integration-dev.ts              5301 を立てる（止めるまで動く。止めるのは Ctrl-C）
 //   bun scripts/integration-dev.ts --refresh    ブックを 5300 から写し直してから立てる（5301 が立っていれば断る）
 //   bun scripts/integration-dev.ts --has <コミット>  そのコミットが 5301 に入ったか
@@ -12,6 +14,7 @@ import { Database } from "bun:sqlite"
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { DEV_HEAD } from "./dev-follow"
+import { inSlice } from "./mem-cap"
 import { commonDir, git } from "./merge-queue"
 
 export const PORT = 5301
@@ -151,7 +154,7 @@ if (import.meta.main) {
   follow()
   setInterval(follow, 3000)
 
-  const dev = Bun.spawn(["bun", "scripts/dev.ts", "--port", String(PORT)], {
+  const dev = Bun.spawn(inSlice(["bun", "scripts/dev.ts", "--port", String(PORT)], "tests"), {
     cwd: worktree,
     env: { ...process.env, MATOMEZU_LOOPBACK_ONLY: "1" },
     stdout: "inherit",
