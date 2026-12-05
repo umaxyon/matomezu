@@ -1,7 +1,7 @@
 // リリースノート: 完了したチケットの行を書くと、プロジェクトのブック（プロジェクト情報のバックヤード）ができ、
 // 書庫の画面のプロジェクト情報のフォルダの下に映り、開ける。ストーリーの地図の下の［リリースノート］は、ブックができるまで押せず、押すとそのブックを開く
 import { expect, test } from "./fixtures"
-import { aiPerform, userPerform } from "./helpers/ai"
+import { aiPerform, fullIds, userPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { storedRecords } from "./helpers/stored"
 import { CONTROL_CENTER_URL } from "./helpers/url"
@@ -26,7 +26,7 @@ test("行を書いたプロジェクトのブックを、ストーリーの地�
     args: { project: project.id, name: "書いたチケット", lane },
   })
   expect(added.ok, JSON.stringify(added)).toBe(true)
-  const ticket = added.result.ticket as string
+  const ticket = (await fullIds(page, added.result)).ticket as string
   expect(
     (await aiPerform(page, { action: "@matomezu/taskboard:ticket-complete", args: {}, on: { record: ticket } })).ok,
   ).toBe(true)

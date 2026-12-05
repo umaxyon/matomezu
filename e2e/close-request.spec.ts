@@ -2,7 +2,7 @@
 // 押すと開く吹き出しの［閉じてOK］でチケットが完了のレーンへ動く。閉じると封筒は消え、郵便は見たことになる（しおりも消える）。
 // 郵便の行き先はそのチケットで、吹き出しの行き先のボタンでチケットスクリーンが開く
 import { expect, test } from "./fixtures"
-import { aiPerform, joinParticipant } from "./helpers/ai"
+import { aiPerform, fullIds, joinParticipant } from "./helpers/ai"
 import { storedRecords } from "./helpers/stored"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
@@ -31,7 +31,7 @@ test("参加者リストの行の封筒の吹き出しで［閉じてOK］を押
     headers,
   )
   expect(added.ok).toBe(true)
-  const ticket = added.result.ticket as string
+  const ticket = (await fullIds(page, added.result)).ticket as string
   const asked = await aiPerform(
     page,
     { action: "@matomezu/base:close-request-open", args: { title: "閉じる確かめ 済み", body: "長い話は郵便に" } },
@@ -88,7 +88,10 @@ test("クローズリクエスト郵便の行き先はそのチケットで、�
   expect(asked.ok).toBe(true)
   const mailOf = async () =>
     (await storedRecords<Mail>(page.request, "@matomezu/base:mail")).find(m => m.from === "ゆき")
-  expect((await mailOf())?.to).toEqual({ kind: "@matomezu/taskboard:ticket", id: added.result.ticket })
+  expect((await mailOf())?.to).toEqual({
+    kind: "@matomezu/taskboard:ticket",
+    id: (await fullIds(page, added.result)).ticket,
+  })
 
   await page.getByRole("listitem").filter({ hasText: "ゆき" }).locator("[data-mail-notice]").click()
   const bubble = page.getByRole("dialog", { name: "答えを待つ郵便" })
