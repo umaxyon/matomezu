@@ -69,6 +69,9 @@ type participantNote struct {
 	RefreshLent     string        `json:"refreshLent,omitempty"`     // 部品に渡した RefreshDue（空にしたあとの会話がその文で始まったら消す。始まらないままターンが終われば、空にならなかったと AI に 1 度伝えて消す。refresh.go）
 	ClientUpdate    *clientUpdate `json:"clientUpdate,omitempty"`    // 結んだ会話の AI ごとの部品が古いときの様子（古くなければ無い。話しかけのフックが届くたびに置き換える。client_update.go）
 	Ended           bool          `json:"ended,omitempty"`           // SessionPid が終わったと見た（覚えて、新しいプロセスを名乗るまで戻さない。watch.go の wakeStateLocked）
+
+	// HandoffAsked は、会話を空にする頼みを、作業が替わった常駐メッセージのあとに先に渡した前の作業（同じ作業には 1 度。リフレッシュリクエストを受けたら消す。refresh.go）
+	HandoffAsked *engine.WorkKey `json:"handoffAsked,omitempty"`
 }
 
 // live は、窓に知らせる参加者の様子（モデルとブランチと、会話を空にできると名乗ったかと、起動し直さないと部品の更新が入らないか。空は省く）

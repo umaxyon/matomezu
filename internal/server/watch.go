@@ -95,7 +95,7 @@ func (lim WakeLimits) fits(line string) bool {
 type wakeItem struct {
 	seq         int64        // 行列の中で見分ける番号
 	participant string       // 送り先の参加者の id
-	kind        string       // wakeAccepted・wakeDeclined・wakeCancelled・wakeMessage・wakeUpdate・wakeHost・wakeRally・wakeMessageApproved・wakeMessageCancelled・wakeAwaiting
+	kind        string       // wakeAccepted・wakeDeclined・wakeCancelled・wakeMessage・wakeUpdate・wakeHost・wakeRally・wakeMessageApproved・wakeMessageCancelled・wakeAwaiting・wakeHandoff
 	line        string       // 流す 1 行
 	head        string       // AI 間メッセージの、送り手を名乗る頭（messageHead・remoteMessageHead）
 	peer        string       // ほかのホストから届いた AI 間メッセージの、送り手のホスト id
@@ -116,6 +116,9 @@ type wakeItem struct {
 	pinned   bool   // 送り先の参加者を名指した 1 通（その参加者が入っているときだけ届く。引き継いだ参加者へ移さない）
 	// undelivered は、送り手のホストが届かなかった結果の先を行う 1 通か（捨てた事は承認待ちの片付けが知らせる。pending_message.go）
 	undelivered bool
+
+	// handoff は、会話を空にする頼み（wakeHandoff）の前の作業（refresh.go）
+	handoff engine.WorkKey
 }
 
 // WakeOut は、通り道に流す知らせ 1 つ
@@ -139,6 +142,7 @@ const (
 	wakeMessageCancelled = "message-cancelled" // 承認待ちの AI 間メッセージを利用者がキャンセルした（送り手と送り先の参加者に。pending_message.go）
 	wakeAwaiting         = "awaiting"          // 利用者が窓で、送り先の AI の応えを待つ物（伝言・マーク）を付けた・再送した（wake_awaiting.go）
 	wakeDropped          = "dropped"           // 送り手の AI へ: 送った AI 間メッセージを、受け取られる前に捨てた（leavers.go）
+	wakeHandoff          = "handoff"           // 前の作業の事とノートを書いて会話を空にする頼みを、作業が替わった常駐メッセージのあとに先に渡す（refresh.go）
 )
 
 // asUserMark は、利用者の頼みと扱ってよい知らせの行の、頭に付ける印（requests が as-user のホストから届いた行と、利用者が画面で押した頼みの行）
@@ -501,6 +505,8 @@ func (h *Hub) stale(it wakeItem, joined map[string]bool) bool {
 		return i < 0 || h.departures[i].Told
 	case wakeAwaiting:
 		return !joined[it.participant] || h.awaitedGone(it.awaited)
+	case wakeHandoff:
+		return !joined[it.participant] || h.handoffGone(it)
 	default:
 		return !joined[it.participant]
 	}
@@ -705,7 +711,7 @@ func lentCover(prompt string, lent []string, used map[int]bool) map[int]bool {
 }
 
 // takeCallLines は、参加者 id の行列から、呼び出しの返事で渡す行（参加の知らせのほか全部: AI 間メッセージ・常駐メッセージ・更新の頼み・AI ラリーの知らせ・
-// 承認待ちの承認とキャンセルの知らせ）を取り出す。通り道に貸している物は残す（結果を待つ）。
+// 承認待ちの承認とキャンセルの知らせ・会話を空にする頼み）を取り出す。通り道に貸している物は残す（結果を待つ）。もう要らない会話を空にする頼みは捨てる。
 // 参加の知らせは、呼び出しの返事の「参加しました」が兼ねるので捨てる（h.mu を持って呼ぶ）
 func (h *Hub) takeCallLines(id string) []string {
 	var lines []string
@@ -714,6 +720,7 @@ func (h *Hub) takeCallLines(id string) []string {
 		switch {
 		case it.lentTo != 0:
 			kept = append(kept, it)
+		case it.kind == wakeHandoff && h.handoffGone(it):
 		case it.kind != wakeAccepted && it.kind != wakeDeclined && it.kind != wakeCancelled:
 			lines = append(lines, it.line)
 		}
