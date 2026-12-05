@@ -8,6 +8,7 @@ import { laneKeyOf, movedLanes } from "../../../web/src/plugins/taskboard/board/
 import { maximizedAmong, released, toggleBoard, toggleLane } from "../../../web/src/plugins/taskboard/board/maximize"
 import {
   cardSizeOf,
+  hasCard,
   lanesOf,
   orderedProjects,
   shownProjects,
@@ -95,6 +96,19 @@ test("タスクボードのレーンは設定の並びのとおりで、未分�
     { id: "todo", name: "未着手" },
     { id: "unsorted", name: null },
   ])
+})
+
+test("チケットカードがボードに出るのは、レーンの並びにあるレーンのチケットと、未分類が出ているときの未分類（無いレーンを含む）のチケット", () => {
+  const hidden = project("p1")
+  expect(hasCard(hidden, { lane: "todo" })).toBe(true)
+  expect(hasCard(hidden, { lane: "gone" })).toBe(false)
+  const shown = project("p1", {
+    lanes: [
+      { kind: "lane", id: "todo", name: "未着手", prompt: "", cardSize: "inherit" },
+      { kind: "unsorted", shown: true },
+    ],
+  })
+  expect(hasCard(shown, { lane: "gone" })).toBe(true)
 })
 
 test("チケットはレーンごとに分け、無いレーンのチケットは未分類に入る。ほかのプロジェクトのチケットは入らない", () => {
