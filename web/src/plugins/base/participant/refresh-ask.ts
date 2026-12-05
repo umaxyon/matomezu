@@ -2,6 +2,7 @@
 // 頼みは matomezu ペイロードで送り、AI がリフレッシュリクエストのアクションを使う。従うか・いつかは AI 次第で、頼みの行く末は追わない。
 // 送り先は参加者まで名指すので、画面を開いた後にワークルームの AI が入れ替わっていれば、届かずに断られる
 import { z } from "zod"
+import { idRef } from "../../../core/id-ref"
 import { kit } from "../kit"
 import { REFRESH_REQUEST } from "./refresh-request"
 import { WORKROOM } from "./workroom"
@@ -18,7 +19,7 @@ export const REFRESH_ASK = kit.defineAction({
   title: "Send the instruction to clear the context",
   target: WORKROOM.id,
   userOnly: true,
-  args: z.strictObject({ participant: z.string().min(1) }),
+  args: z.strictObject({ participant: idRef(z.string().min(1)) }),
   run: (now, args) =>
     now === "none"
       ? null

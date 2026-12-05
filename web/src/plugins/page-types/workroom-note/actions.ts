@@ -5,6 +5,7 @@ import { z } from "zod"
 import {
   type ActionContext,
   type Declined,
+  idRef,
   isUser,
   NO_WORKROOM,
   pagesOf,
@@ -106,7 +107,7 @@ export const NOTE_LINE_ADD = kit.defineAction({
   args: z.strictObject({
     kind: NOTE_KIND,
     text: z.string().trim().min(1),
-    workroom: z.string().min(1).optional().describe("Only the user names it; an AI writes its own workroom's"),
+    workroom: idRef(z.string().min(1)).optional().describe("Only the user names it; an AI writes its own workroom's"),
   }),
   run: (library, args, ctx) => {
     const room = roomOf(ctx, args.workroom)

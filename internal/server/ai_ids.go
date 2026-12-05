@@ -1,0 +1,410 @@
+package server
+
+// AI とやり取りする id の頭 8 文字（AI に見せる id を短くし、AI が送ってきた頭 8 文字を完全な id に戻す）。
+// 知っている id は、書庫の物（ページ・フォルダ・ブック・バインダ・エントリ。ゴミ箱と読めない物のフォルダの中も）・レコード・アセット。
+// 頭 8 文字がほかの知っている id と重なる物は、短くせず、受けても戻さずに候補を添えて断る
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"sort"
+	"strings"
+
+	"github.com/umaxyon/matomezu/internal/storage"
+)
+
+// idHeadLen は、AI に見せる id の頭の文字数
+const idHeadLen = 8
+
+// isIDHead は、s が id の頭の形（ちょうど 8 文字の小文字の 16 進）か
+func isIDHead(s string) bool {
+	if len(s) != idHeadLen {
+		return false
+	}
+	for _, c := range s {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+// idKnown は、知っている id 1 つ: 種類（page・folder・book・binder・entry・レコードの種類の id・asset）と、題名を読む本文（無ければ nil。断りで候補を並べるときだけ読む）
+type idKnown struct {
+	id   string
+	kind string
+	body json.RawMessage
+}
+
+// idHeads は、知っている id の、頭 8 文字 → その頭を持つ id の並び（呼ぶたびに今の表から作る）
+type idHeads map[string][]idKnown
+
+// idHeads は、今の知っている id の頭の表（h.mu を持たずに呼ぶ）
+func (h *Hub) idHeads() idHeads {
+	heads := idHeads{}
+	seen := map[string]bool{}
+	add := func(id, kind string, body json.RawMessage) {
+		if len(id) < idHeadLen || seen[id] {
+			return
+		}
+		seen[id] = true
+		heads[id[:idHeadLen]] = append(heads[id[:idHeadLen]], idKnown{id: id, kind: kind, body: body})
+	}
+	h.mu.Lock()
+	for id, b := range h.books {
+		add(id, "book", b.body)
+	}
+	for id, p := range h.pages {
+		add(id, "page", p.body)
+	}
+	for id, f := range h.folders {
+		kind := "folder"
+		if f.role == storage.RoleBinder {
+			kind = "binder"
+		}
+		add(id, kind, f.body)
+	}
+	for id := range h.places {
+		add(id, "entry", nil)
+	}
+	for kind, table := range h.recordTables {
+		for id := range table {
+			add(id, kind, nil)
+		}
+	}
+	h.mu.Unlock()
+	if ids, err := h.store.AssetIDs(); err == nil {
+		for _, id := range ids {
+			add(id, "asset", nil)
+		}
+	}
+	return heads
+}
+
+// bodyTitle は、本文の title（無ければ空）
+func bodyTitle(body json.RawMessage) string {
+	var b struct {
+		Title string `json:"title"`
+	}
+	_ = json.Unmarshal(body, &b)
+	return b.Title
+}
+
+// full は、AI が送ってきた値 s の完全な id。s が id の頭で、知っている id の 1 つにだけ当たればその id。
+// 2 つ以上に当たれば、断る文（ambiguous-id）を返す。頭の形でないか、どれにも当たらなければ s のまま
+func (heads idHeads) full(s string) (string, string) {
+	if !isIDHead(s) {
+		return s, ""
+	}
+	switch hits := heads[s]; len(hits) {
+	case 0:
+		return s, ""
+	case 1:
+		return hits[0].id, ""
+	default:
+		return s, ambiguousID(s, hits)
+	}
+}
+
+// ambiguousID は、頭 head が id の並び hits に当たったときの断り ambiguous-id の説明（AI に返す英語の文）
+func ambiguousID(head string, hits []idKnown) string {
+	return fmt.Sprintf("%q is the head of more than one id; give the full id of the one you mean: %s", head, knownList(hits))
+}
+
+// fullRequest は、AI の頼み r のパスの値とクエリの値のうち、id の頭の物を完全な id に直す（頭の形の値が無ければ表を作らない）。
+// 2 つ以上に当たる頭があれば、直さずに断る文を返す
+func (h *Hub) fullRequest(r *http.Request) string {
+	var heads idHeads
+	full := func(v string) (string, string) {
+		if !isIDHead(v) {
+			return v, ""
+		}
+		if heads == nil {
+			heads = h.idHeads()
+		}
+		return heads.full(v)
+	}
+	for _, name := range patternNames(r.Pattern) {
+		v, refusal := full(r.PathValue(name))
+		if refusal != "" {
+			return refusal
+		}
+		r.SetPathValue(name, v)
+	}
+	q := r.URL.Query()
+	changed := false
+	for _, vs := range q {
+		for i, v := range vs {
+			f, refusal := full(v)
+			if refusal != "" {
+				return refusal
+			}
+			if f != v {
+				vs[i], changed = f, true
+			}
+		}
+	}
+	if changed {
+		r.URL.RawQuery = q.Encode()
+	}
+	return ""
+}
+
+// patternNames は、ServeMux の型 pattern の中のパスの値の名前（{id} の id。{name...} の name も）
+func patternNames(pattern string) []string {
+	var names []string
+	for rest := pattern; ; {
+		open := strings.IndexByte(rest, '{')
+		if open < 0 {
+			return names
+		}
+		end := strings.IndexByte(rest[open:], '}')
+		if end < 0 {
+			return names
+		}
+		name := strings.TrimSuffix(rest[open+1:open+end], "...")
+		if name != "$" {
+			names = append(names, name)
+		}
+		rest = rest[open+end+1:]
+	}
+}
+
+// fullStrings は、AI が送ってきた値の並び（宛先の book・page・record など）のうち、id の頭の物を完全な id に直す（頭の形の値が無ければ表を作らない）。
+// 2 つ以上に当たる頭があれば、断る文を返す
+func (h *Hub) fullStrings(values ...*string) string {
+	var heads idHeads
+	for _, v := range values {
+		if v == nil || !isIDHead(*v) {
+			continue
+		}
+		if heads == nil {
+			heads = h.idHeads()
+		}
+		full, refusal := heads.full(*v)
+		if refusal != "" {
+			return refusal
+		}
+		*v = full
+	}
+	return ""
+}
+
+// fullArgs は、アクション action の引数 args の中の id の頭を直した引数。id の入る所（engine.ActionIDPaths）の頭は完全な id に直し、
+// ほかの所に知っている id の頭が丸ごと来たら、直さずに断る（full-id-needed: 黙って頭のまま残さない）。
+// 断るときは理由（ambiguous-id か full-id-needed）と説明を返す。直す物が無ければ args のまま
+func (h *Hub) fullArgs(heads *idHeads, action string, args json.RawMessage) (json.RawMessage, string, string) {
+	if len(args) == 0 || !bytesHaveIDHead(args) {
+		return args, "", ""
+	}
+	dec := json.NewDecoder(bytes.NewReader(args))
+	dec.UseNumber()
+	var value any
+	if dec.Decode(&value) != nil {
+		return args, "", ""
+	}
+	if *heads == nil {
+		*heads = h.idHeads()
+	}
+	paths, err := h.engine.ActionIDPaths(action, args)
+	if err != nil {
+		return args, "", ""
+	}
+	declared := map[string]bool{}
+	for _, p := range paths {
+		declared[pathKey(p)] = true
+	}
+	changed := false
+	var reason, detail string
+	var walk func(v any, at []any) any
+	walk = func(v any, at []any) any {
+		if reason != "" {
+			return v
+		}
+		switch x := v.(type) {
+		case string:
+			if !isIDHead(x) || len((*heads)[x]) == 0 {
+				return x
+			}
+			if !declared[pathKey(at)] {
+				reason, detail = "full-id-needed", fmt.Sprintf("args.%s %q is the head of an id, but this argument takes only full ids; give the full id: %s", pathText(at), x, knownList((*heads)[x]))
+				return x
+			}
+			full, refusal := heads.full(x)
+			if refusal != "" {
+				reason, detail = "ambiguous-id", refusal
+				return x
+			}
+			changed = true
+			return full
+		case []any:
+			for i, e := range x {
+				x[i] = walk(e, append(append([]any(nil), at...), i))
+			}
+			return x
+		case map[string]any:
+			for k, e := range x {
+				if isIDHead(k) && len((*heads)[k]) > 0 {
+					reason, detail = "full-id-needed", fmt.Sprintf("the key %q in args.%s is the head of an id, but keys take only full ids; give the full id: %s", k, pathText(at), knownList((*heads)[k]))
+					return x
+				}
+				x[k] = walk(e, append(append([]any(nil), at...), k))
+			}
+			return x
+		}
+		return v
+	}
+	value = walk(value, nil)
+	if reason != "" || !changed {
+		return args, reason, detail
+	}
+	out, err := json.Marshal(value)
+	if err != nil {
+		return args, "", ""
+	}
+	return out, "", ""
+}
+
+// bytesHaveIDHead は、JSON の文 b の中に、id の頭の形の文字の値かキー（"" で囲まれた 8 文字の小文字の 16 進）があるか（無ければ表も道も引かない）
+func bytesHaveIDHead(b []byte) bool {
+	for i := 0; i+idHeadLen+1 < len(b); i++ {
+		if b[i] == '"' && b[i+idHeadLen+1] == '"' && isIDHead(string(b[i+1:i+idHeadLen+1])) {
+			return true
+		}
+	}
+	return false
+}
+
+// pathKey は、引数の中の道 p（キーか番号の並び）を比べる形にした物
+func pathKey(p []any) string {
+	parts := make([]string, len(p))
+	for i, k := range p {
+		parts[i] = fmt.Sprint(k)
+	}
+	return strings.Join(parts, "\x00")
+}
+
+// pathText は、引数の中の道 p の、AI に見せる形（. でつなぐ）
+func pathText(p []any) string {
+	return strings.ReplaceAll(pathKey(p), "\x00", ".")
+}
+
+// knownList は、知っている id の並びの、AI に見せる形（完全な id と、種類と題名）
+func knownList(hits []idKnown) string {
+	sorted := append([]idKnown(nil), hits...)
+	sort.Slice(sorted, func(i, j int) bool { return sorted[i].id < sorted[j].id })
+	list := make([]string, len(sorted))
+	for i, k := range sorted {
+		list[i] = fmt.Sprintf("%s (%s", k.id, k.kind)
+		if title := bodyTitle(k.body); title != "" {
+			list[i] += fmt.Sprintf(" %q", title)
+		}
+		list[i] += ")"
+	}
+	return strings.Join(list, ", ")
+}
+
+// shortenedPatterns は、答えの id を頭 8 文字に縮める AI の口（MCP 公開ツールが AI に渡す答え）。
+// 参加（参加の id を MCP が覚えて送り返す）・起こす知らせ（watch）・フックの口・答えを待つ物の一覧（CLI も読む）・画像は縮めない
+var shortenedPatterns = map[string]bool{
+	"GET /api/ai/view":         true,
+	"GET /api/ai/books":        true,
+	"GET /api/ai/books/{id}":   true,
+	"GET /api/ai/pages/{page}": true,
+	"GET /api/ai/folder":       true,
+	"GET /api/ai/records":      true,
+	"GET /api/ai/search":       true,
+	"GET /api/ai/settings":     true,
+	"POST /api/ai/perform":     true,
+	"POST /api/ai/show":        true,
+	"POST /api/ai/message":     true,
+	"GET /api/ai/workrooms":    true,
+	"POST /api/ai/assets":      true,
+}
+
+// shortWriter は、AI の口の答え（JSON）をためておき、書き終えたら、知っている id で頭がほかと重ならない文字の値とキーを頭 8 文字に縮めて書く ResponseWriter
+type shortWriter struct {
+	http.ResponseWriter
+	hub  *Hub
+	code int
+	body bytes.Buffer
+}
+
+func (s *shortWriter) WriteHeader(code int)        { s.code = code }
+func (s *shortWriter) Write(b []byte) (int, error) { return s.body.Write(b) }
+func (s *shortWriter) Unwrap() http.ResponseWriter { return s.ResponseWriter }
+
+// finish は、ためた答えを、縮めて書く（JSON の 200 の答えだけ縮める）
+func (s *shortWriter) finish() {
+	out := s.body.Bytes()
+	if (s.code == 0 || s.code == http.StatusOK) && strings.HasPrefix(s.Header().Get("Content-Type"), "application/json") {
+		out = s.hub.shortened(out)
+	}
+	if s.code != 0 {
+		s.ResponseWriter.WriteHeader(s.code)
+	}
+	_, _ = s.ResponseWriter.Write(out)
+}
+
+// shortened は、JSON の文 b の、丸ごと知っている id の文字の値とキーのうち、頭 8 文字がほかの知っている id と重ならない物を頭に縮めた文（ほかは変えない）
+func (h *Hub) shortened(b []byte) []byte {
+	var heads idHeads
+	var out []byte
+	last := 0
+	for i := 0; i < len(b); i++ {
+		if b[i] != '"' {
+			continue
+		}
+		end := i + 1
+		for end < len(b) && b[end] != '"' {
+			if b[end] == '\\' {
+				end++
+			}
+			end++
+		}
+		if end >= len(b) {
+			break
+		}
+		if s := string(b[i+1 : end]); isLongID(s) {
+			if heads == nil {
+				heads = h.idHeads()
+			}
+			if hits := heads[s[:idHeadLen]]; len(hits) == 1 && hits[0].id == s {
+				out = append(append(out, b[last:i+1]...), s[:idHeadLen]...)
+				last = end
+			}
+		}
+		i = end
+	}
+	if out == nil {
+		return b
+	}
+	return append(out, b[last:]...)
+}
+
+// isLongID は、s が縮める形の id（uuid か、アセットの 64 文字の 16 進）か
+func isLongID(s string) bool {
+	switch len(s) {
+	case 36:
+		for i, c := range s {
+			if i == 8 || i == 13 || i == 18 || i == 23 {
+				if c != '-' {
+					return false
+				}
+			} else if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+				return false
+			}
+		}
+		return true
+	case 64:
+		for _, c := range s {
+			if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}

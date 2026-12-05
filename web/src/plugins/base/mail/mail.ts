@@ -5,6 +5,7 @@
 import { z } from "zod"
 import type { Actor } from "../../../core/actor"
 import { type CoreCatalog, ofDisabledPlugin } from "../../../core/core-catalog"
+import { idRef } from "../../../core/id-ref"
 import { splitId } from "../../../core/names"
 import { type Warning, warning } from "../../../core/warnings"
 import { BIRD_IDS } from "../birds"
@@ -15,11 +16,11 @@ const SENDER_KINDS = ["ai", "user"] as const satisfies readonly Actor["kind"][]
 
 // 行き先の 2 つの形: ブック・ページ・ページの中の物（見せる物）か、レコード（対象の定義の種類 kind と id）
 const BOOK_PLACE = {
-  book: z.string().min(1),
-  page: z.string().min(1).optional(),
+  book: idRef(z.string().min(1)),
+  page: idRef(z.string().min(1)).optional(),
   ids: z.array(z.string().min(1)).min(1).optional(),
 }
-const RECORD_PLACE = { kind: z.string().min(1), id: z.string().min(1) }
+const RECORD_PLACE = { kind: z.string().min(1), id: idRef(z.string().min(1)) }
 // 送るアクションの引数の行き先（知らない項目は断る）
 export const PlaceArgSchema = z.union([z.strictObject(BOOK_PLACE), z.strictObject(RECORD_PLACE)])
 

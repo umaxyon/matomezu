@@ -5,6 +5,7 @@
 import { z } from "zod"
 import { isAI, workroomOfActor } from "../../../core/actor"
 import { type Annotation, anchorsOf, NO_ANCHORS } from "../../../core/annotation"
+import { idRef } from "../../../core/id-ref"
 import { kit } from "../kit"
 import { AnchorsArg, hasAnchor } from "../utils/anchors"
 import { freshId } from "../utils/ids"
@@ -49,7 +50,7 @@ export const MARK_ADD = kit.defineAction({
   title: "Add mark",
   target: "annotations",
   userOnly: true,
-  args: z.strictObject({ workroom: z.string().min(1), anchors: AnchorsArg }),
+  args: z.strictObject({ workroom: idRef(z.string().min(1)), anchors: AnchorsArg }),
   run: ({ annotations, ...on }, args, ctx) => {
     const anchors = args.anchors
     // 付ける物から、ほかのマークを外す（付く物が無くなったマークは消す）

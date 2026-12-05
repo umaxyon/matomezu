@@ -197,7 +197,7 @@ func TestTheAIReadsAFolderOneLevelDeep(t *testing.T) {
 		"/api/ai/folder?folder=n1": `{"id":"n1","kind":"binder","title":"N1","pageType":"@matomezu/slide-page:slide","path":[{"id":"library-home"},{"id":"d1","title":"D1"},{"id":"n1","title":"N1"}],"lineup":[` +
 			`{"kind":"page","id":"n1a","title":"A","type":"@matomezu/slide-page:slide"},{"kind":"page","id":"n1b","title":"B","type":"@matomezu/slide-page:slide"}]}`,
 	} {
-		if code, body := send(t, "GET", s.URL+path, "", ai); code != 200 || body != want {
+		if code, body := send(t, "GET", s.URL+path, "", ai); code != 200 || fullIDs(hub, body) != want {
 			t.Fatalf("%s = %d %s; want %s", path, code, body, want)
 		}
 	}
@@ -272,6 +272,7 @@ func TestASlideMovedOutOfItsBinderMakesABinder(t *testing.T) {
 	move := func(entry, into string) map[string]any {
 		t.Helper()
 		_, got := send(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:entry-move","args":{"entry":"`+entry+`","into":"`+into+`"}}`, writer)
+		got = fullIDs(hub, got)
 		var done struct {
 			OK     bool           `json:"ok"`
 			Result map[string]any `json:"result"`
@@ -287,7 +288,7 @@ func TestASlideMovedOutOfItsBinderMakesABinder(t *testing.T) {
 		if code != 200 {
 			t.Fatalf("read_folder %s = %d %s", id, code, body)
 		}
-		return body
+		return fullIDs(hub, body)
 	}
 	made := move("n1a", storage.HomeID)
 	binder, _ := made["binder"].(string)

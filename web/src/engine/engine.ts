@@ -47,6 +47,7 @@ import {
   unexpiredOf,
 } from "./annotations"
 import { type Input, perform } from "./host-perform"
+import { actionIdPathsOf } from "./id-refs"
 import {
   checkBookLines,
   checkLibraryLine,
@@ -466,6 +467,12 @@ const UI_EXPORTS = uiExports()
 // 引継ぎ対象チケットはレコードから決まるので、常駐が読み口を置いている間に呼ぶ
 ;(globalThis as { matomezuHandoffDue?: (workroom: string) => string }).matomezuHandoffDue = workroom =>
   handoffDue(assembled, workroom)
+
+// AI の頼みの引数の中の、id の入る所の道（idRef の印の所と、認可の範囲が名乗る引数）。常駐が、id の頭を完全な id に直す所と、断る所を分けるのに引く
+;(globalThis as { matomezuActionIdPaths?: (action: string, args: string) => string }).matomezuActionIdPaths = (
+  action,
+  args,
+) => actionIdPathsOf(assembled, action, args)
 
 // アクションを行うのに常駐が渡す物: 対象の種類（レコードが対象でなければ null）と、読むだけのブックの id（アクションの readsBooks が引数 args〈JSON〉から答えた物。
 // 引数が形に合わなければ空）と、書庫からは名前だけを読むか（names。そうならページはページメタだけの行で渡せる）。常駐が、行う前にどのレコードとブックを渡すかを決めるのに引く

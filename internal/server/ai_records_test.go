@@ -14,6 +14,7 @@ func TestAIReadsRecords(t *testing.T) {
 	ai := map[string]string{"Authorization": "Bearer secret"}
 	const project, ticket = "@matomezu/taskboard:project", "@matomezu/taskboard:ticket"
 	_, got := send(t, "GET", s.URL+"/api/ai/records?kind="+project, "", ai)
+	got = fullIDs(hubOf(s), got)
 	var list struct {
 		Records []struct{ ID, Brief string }
 		Total   int
@@ -88,6 +89,7 @@ func TestAIListLeavesOutCompletedTickets(t *testing.T) {
 	ai := map[string]string{"Authorization": "Bearer secret"}
 	const project, ticket = "@matomezu/taskboard:project", "@matomezu/taskboard:ticket"
 	_, got := send(t, "GET", s.URL+"/api/ai/records?kind="+project, "", ai)
+	got = fullIDs(hubOf(s), got)
 	var list struct{ Records []struct{ ID string } }
 	if err := json.Unmarshal([]byte(got), &list); err != nil || len(list.Records) != 1 {
 		t.Fatalf("projects = %s", got)

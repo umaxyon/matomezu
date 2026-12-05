@@ -3,6 +3,7 @@
 // 長い説明は、ワーカーブックのほかのページに書かせ、そのページを説明のページ detail で指す（問いの文の下に、そのページを開くリンクを出す）。
 // 字数の上限（問いの文・問いの名前・選択肢の説明）は、AI が書くときに受ける形だけに付け、ページのデータの形には付けない（上限より長い問いの文を持つページも読める）。字数は字（コードポイント）で数える
 import { z } from "zod"
+import { idRef } from "../../../plugin-api"
 import { type PageFieldsWay, pageFieldsWay } from "../../base"
 
 export const MAX_QUESTION_LENGTH = 300
@@ -61,7 +62,7 @@ export const QUESTION_TEXT_INPUT = upTo(QUESTION_TEXT, MAX_QUESTION_LENGTH, `too
 )
 
 // 説明のページ: 同じワーカーブックのページの id
-export const DETAIL = z.string().min(1)
+export const DETAIL = idRef(z.string().min(1))
 export const DETAIL_INPUT = DETAIL.describe(
   "The id of a page of the same worker book with a longer explanation (such as a markdown page; write it first, in the same call too, filling detail): a link to it is shown under the question",
 )
