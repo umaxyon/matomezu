@@ -487,6 +487,43 @@ test("AI がアンサーシートを開くとクエスチョン郵便が質問�
   await expect(row).toContainText("回答中")
 })
 
+test("質問のタブは、答えている途中の問いの郵便を上に、決着した問いの郵便をその下に並べる。決着すると時間の位置へ下がる", async ({
+  page,
+}) => {
+  await ready(page)
+  const ask = async (title: string): Promise<string> => {
+    const asked = await aiPerform(page, {
+      action: "@matomezu/question:question-ask",
+      args: { title, questions: [{ title: "配置", question: "一覧の列はどちらに？" }] },
+    })
+    expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
+    const { book, binder } = asked.result as { book: string; binder: string }
+    const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } })
+    expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
+    return (opened.result as { sheet: string }).sheet
+  }
+  const withdraw = async (sheet: string) => {
+    const done = await aiPerform(page, {
+      action: "@matomezu/base:answer-sheet-withdraw",
+      args: {},
+      on: { record: sheet },
+    })
+    expect(done, JSON.stringify(done)).toMatchObject({ ok: true })
+  }
+  const older = await ask("古い相談")
+  const newer = await ask("新しい相談")
+  await (await fromMenu(page, "郵便箱")).click()
+  await mailboxPane(page).getByRole("tab").first().click()
+  await expect(rows(page)).toHaveCount(2)
+  await expect(rows(page).first()).toContainText("新しい相談")
+  await withdraw(newer)
+  await expect(rows(page).first()).toContainText("古い相談")
+  await expect(rows(page).last()).toContainText("新しい相談")
+  await withdraw(older)
+  await expect(rows(page).first()).toContainText("新しい相談")
+  await expect(rows(page).last()).toContainText("古い相談")
+})
+
 test("参加者リストの封筒の吹き出しの［開く］でクエスチョンを開くと、郵便も行き先も見たことになり、封筒としおりが両方消える", async ({
   page,
 }) => {

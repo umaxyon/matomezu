@@ -42,11 +42,13 @@ const mail = (id: string, senderKind: Mail["senderKind"], seen = false, kind = "
   ...(seen ? { seenAt: "t" } : {}),
 })
 
+const waitsNone = () => false
+
 const box = [mail("a1", "ai", true), mail("u1", "user"), mail("a2", "ai"), mail("a3", "ai")]
 
 test("区分を名乗らない種類の郵便は送り手の区分に入り、新しい順。未読の数は送り手ごとか合計", () => {
-  expect(inboxOf(CORE_CATALOG, box, AI).map(m => m.id)).toEqual(["a3", "a2", "a1"])
-  expect(inboxOf(CORE_CATALOG, box, USER).map(m => m.id)).toEqual(["u1"])
+  expect(inboxOf(CORE_CATALOG, box, AI, waitsNone).map(m => m.id)).toEqual(["a3", "a2", "a1"])
+  expect(inboxOf(CORE_CATALOG, box, USER, waitsNone).map(m => m.id)).toEqual(["u1"])
   expect([unreadOf(box, "all"), unreadOf(box, "ai"), unreadOf(box, "user")]).toEqual([3, 2, 1])
 })
 
@@ -54,10 +56,19 @@ test("区分は機能台帳に入った順（質問・AI・人）。クエスチ
   expect(inboxSectionsOf(CORE_CATALOG)).toEqual([INBOX_QUESTION.id, AI, USER])
   const q = (id: string, seen = false) => mail(id, "ai", seen, "@matomezu/base:question-mail")
   const withQuestions = [...box, q("q1", true), q("q2")]
-  expect(inboxOf(CORE_CATALOG, withQuestions, INBOX_QUESTION.id).map(m => m.id)).toEqual(["q2", "q1"])
-  expect(inboxOf(CORE_CATALOG, withQuestions, AI).map(m => m.id)).toEqual(["a3", "a2", "a1"])
+  expect(inboxOf(CORE_CATALOG, withQuestions, INBOX_QUESTION.id, waitsNone).map(m => m.id)).toEqual(["q2", "q1"])
+  expect(inboxOf(CORE_CATALOG, withQuestions, AI, waitsNone).map(m => m.id)).toEqual(["a3", "a2", "a1"])
   expect(inboxSectionsOf(CORE_CATALOG).map(t => unreadInSection(CORE_CATALOG, withQuestions, t))).toEqual([1, 2, 1])
   expect(unreadOf(withQuestions, "ai")).toBe(3)
+})
+
+test("答えを待つ郵便を上に並べる区分（質問）では、答えを待つ郵便を上、ほかを下に分け、それぞれの中は新しい順。名乗らない区分（AI）は新しい順のまま", () => {
+  const q = (id: string) => mail(id, "ai", false, "@matomezu/base:question-mail")
+  const mailbox = [q("q1"), mail("a1", "ai"), q("q2"), q("q3"), q("q4"), mail("a2", "ai")]
+  const waiting = new Set(["q1", "q3", "a1"])
+  const awaits = (m: Mail) => waiting.has(m.id)
+  expect(inboxOf(CORE_CATALOG, mailbox, INBOX_QUESTION.id, awaits).map(m => m.id)).toEqual(["q3", "q1", "q4", "q2"])
+  expect(inboxOf(CORE_CATALOG, mailbox, AI, awaits).map(m => m.id)).toEqual(["a2", "a1"])
 })
 
 // 組み込みの機能台帳に、ほかのプラグイン @x/z の区分 sections と郵便の種類 mails を足した物
@@ -75,8 +86,8 @@ test("ほかのプラグインが足した区分は、組み込みの区分の�
   const catalog = withParts([section("@x/z:alerts")], [kindNaming("@x/z:alert", "@x/z:alerts")])
   expect(inboxSectionsOf(catalog)).toEqual([INBOX_QUESTION.id, AI, USER, "@x/z:alerts"])
   const withAlerts = [...box, mail("x1", "ai", false, "@x/z:alert")]
-  expect(inboxOf(catalog, withAlerts, "@x/z:alerts").map(m => m.id)).toEqual(["x1"])
-  expect(inboxOf(catalog, withAlerts, AI).map(m => m.id)).toEqual(["a3", "a2", "a1"])
+  expect(inboxOf(catalog, withAlerts, "@x/z:alerts", waitsNone).map(m => m.id)).toEqual(["x1"])
+  expect(inboxOf(catalog, withAlerts, AI, waitsNone).map(m => m.id)).toEqual(["a3", "a2", "a1"])
   expect(INBOX_SECTION_CHECK(catalog)).toEqual([])
 })
 
@@ -86,8 +97,8 @@ test("種類が名乗った区分が機能台帳に無い（ほかの列挙の�
     [kindNaming("@x/z:gone", "@x/z:nothing"), kindNaming("@x/z:wrong", "@x/z:other")],
   )
   const odd = [mail("g1", "user", false, "@x/z:gone"), mail("w1", "ai", false, "@x/z:wrong")]
-  expect(inboxOf(catalog, odd, USER).map(m => m.id)).toEqual(["g1"])
-  expect(inboxOf(catalog, odd, AI).map(m => m.id)).toEqual(["w1"])
+  expect(inboxOf(catalog, odd, USER, waitsNone).map(m => m.id)).toEqual(["g1"])
+  expect(inboxOf(catalog, odd, AI, waitsNone).map(m => m.id)).toEqual(["w1"])
   expect(INBOX_SECTION_CHECK(catalog).map(w => ("plugin" in w ? warningText(w) : w))).toEqual([
     "W036 @x/z: mail @x/z:gone: inboxSection names @x/z:nothing, which is not an inbox section in the catalog (its mail goes in the section of its sender)",
     "W036 @x/z: mail @x/z:wrong: inboxSection names @x/z:other, which is not an inbox section in the catalog (its mail goes in the section of its sender)",
@@ -97,7 +108,7 @@ test("種類が名乗った区分が機能台帳に無い（ほかの列挙の�
 })
 
 test("↑↓: 選んでいなければ下で先頭・上で末尾、端では動かない、行が無ければ選ばない", () => {
-  const rows = inboxOf(CORE_CATALOG, box, AI)
+  const rows = inboxOf(CORE_CATALOG, box, AI, waitsNone)
   expect(pickMoved(rows, NO_STATE, "down")).toBe("a3")
   expect(pickMoved(rows, NO_STATE, "up")).toBe("a1")
   expect(pickMoved(rows, "a3", "down")).toBe("a2")
