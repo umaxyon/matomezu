@@ -22,7 +22,7 @@ func TestRefreshRequestIsKeptOnlyForARefreshableAI(t *testing.T) {
 		project = id
 	}
 	for _, name := range []string{"x", "y"} {
-		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"`+name+`","assignees":["ひよこ"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"`+name+`","lane":"Doing","assignees":["ひよこ"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 			t.Fatalf("ticket-add %s = %d %s", name, code, got)
 		}
 	}
@@ -112,7 +112,7 @@ func TestHandoffDueAsksForTheHandoffPageUntilTheConversationIsCleared(t *testing
 		project = id
 	}
 	for _, name := range []string{"x", "y", "z"} {
-		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"`+name+`","assignees":["ひよこ"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"`+name+`","lane":"Doing","assignees":["ひよこ"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 			t.Fatalf("ticket-add %s = %d %s", name, code, got)
 		}
 	}
@@ -227,7 +227,7 @@ func TestAICallsCarryTheWorkTitle(t *testing.T) {
 	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
 		project = id
 	}
-	_, h = call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"xyz","assignees":["ひよこ"]}}`, as)
+	_, h = call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"xyz","lane":"Doing","assignees":["ひよこ"]}}`, as)
 	if got := titleOf(h); !strings.Contains(got, "xyz") {
 		t.Fatalf("work title after ticket-add = %q", got)
 	}

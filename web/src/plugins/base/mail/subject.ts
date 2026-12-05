@@ -8,6 +8,7 @@ import { PARTICIPANT, readsParticipantsIn, WORKROOM } from "../participant"
 import { freshId } from "../utils/ids"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
 import { checkMail, isRecordPlace, MAIL_ORDER_SCOPE, type Mail, MailSchema, mailsInOrder } from "./mail"
+import { proposalOf, unsettled } from "./proposal-props"
 import { ticketsOnRemoved } from "./removed"
 import { shownImagesOf } from "./shown"
 
@@ -46,6 +47,18 @@ export const MAIL = kit.defineSubject({
     ...(m.seenAt ? { seenAt: m.seenAt } : {}),
     ...(m.visitedAt ? { visitedAt: m.visitedAt } : {}),
   }),
+  // 参加した AI に、そのワークルームが送り、利用者がまだ反映していない変更提案郵便を添える
+  aiJoinedWorkroomReads: [kit.name("mail")],
+  aiJoinedWorkroom: (workroom, read) => {
+    const lines = read.find(kit.name("mail"), []).flatMap(r => {
+      const mail = MailSchema.safeParse(r).data
+      const p = mail?.sender?.workroom === workroom ? proposalOf(mail) : undefined
+      return mail && p && unsettled(p) ? [`- mail ${mail.id} "${p.title}" on book ${p.book}`] : []
+    })
+    return lines.length > 0
+      ? `Change proposal mails your workroom sent that the user has not applied yet:\n${lines.join("\n")}`
+      : undefined
+  },
 })
 
 // 郵便を 1 通足すアクションが読む物: 今ある郵便全部の、索引キーだけ（上限で消す古い郵便と、重ならない id を決めるのに使う。本文は読まない）

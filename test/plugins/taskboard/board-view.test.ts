@@ -5,13 +5,22 @@ import { NO_STATE } from "../../../web/src/core/def/plugin-state"
 import { workroomActivityOf } from "../../../web/src/plugins/base/participant/activity"
 import { autoInputOf } from "../../../web/src/plugins/base/settings/user-settings"
 import { laneKeyOf, movedLanes } from "../../../web/src/plugins/taskboard/board/lane-order"
-import { maximizedAmong, released, toggleBoard, toggleLane } from "../../../web/src/plugins/taskboard/board/maximize"
+import {
+  maximizedAmong,
+  released,
+  shownLaneMax,
+  toggleBoard,
+  toggleLane,
+  withoutGoneLane,
+} from "../../../web/src/plugins/taskboard/board/maximize"
 import {
   cardSizeOf,
   lanesOf,
   orderedProjects,
   shownProjects,
   ticketsByLane,
+  ticketsOfProjects,
+  withoutClosedChoices,
 } from "../../../web/src/plugins/taskboard/board/shown"
 import { DEFAULT_SORT, type SortRules, sortTickets } from "../../../web/src/plugins/taskboard/board/sort"
 import { PROJECT_ORDER, SHOWN_PROJECTS } from "../../../web/src/plugins/taskboard/board/user-settings"
@@ -22,6 +31,7 @@ import { assigneesOf } from "../../../web/src/plugins/taskboard/ticket/assignees
 import { ticketLabel } from "../../../web/src/plugins/taskboard/ticket/label"
 import { tagsOf } from "../../../web/src/plugins/taskboard/ticket/tags"
 import { type HistoryRecord, newestFirst } from "../../../web/src/plugins/taskboard/ticket-history"
+import { NO_FILTER } from "../../../web/src/plugins/taskboard/wide-search/filter"
 import { CORE_CATALOG } from "../../support"
 
 const project = (id: string, over: Partial<Project> = {}): Project => ({
@@ -83,7 +93,7 @@ test("出しているタスクボードは、設定の値が無ければ並び�
   expect(shownProjects(ordered, ["a", "c", "gone"]).map(p => p.id)).toEqual(["c", "a"])
 })
 
-test("タスクボードのレーンは設定の並びのとおりで、未分類は「未分類を表示する」がオンのときだけ出る", () => {
+test("タスクボードのレーンは設定の並びのとおりで、未分類は「未分類を表示する」がオンのときと、絞りに合うチケットが未分類にあるときに出る", () => {
   expect(lanesOf(project("p1")).map(l => l.id)).toEqual(["todo", "done"])
   const withUnsorted = project("p1", {
     lanes: [
@@ -95,6 +105,19 @@ test("タスクボードのレーンは設定の並びのとおりで、未分�
     { id: "todo", name: "未着手" },
     { id: "unsorted", name: null },
   ])
+  // 絞りの間（絞りに合うチケットをレーンごとに分けた物を渡す）: 未分類に合うチケットがあれば、隠していても並びの位置に出す
+  const hidden = project("p1", {
+    lanes: [
+      { kind: "unsorted", shown: false },
+      { kind: "lane", id: "todo", name: "未着手", prompt: "", cardSize: "inherit" },
+    ],
+  })
+  expect(lanesOf(hidden, ticketsByLane([ticket("T1", { lane: "gone" })], hidden)).map(l => l.id)).toEqual([
+    "unsorted",
+    "todo",
+  ])
+  expect(lanesOf(hidden, ticketsByLane([ticket("T1")], hidden)).map(l => l.id)).toEqual(["todo"])
+  expect(lanesOf(hidden, {}).map(l => l.id)).toEqual(["todo"])
 })
 
 test("チケットはレーンごとに分け、無いレーンのチケットは未分類に入る。ほかのプロジェクトのチケットは入らない", () => {
@@ -150,7 +173,7 @@ test("番号の見せ方は、プレフィクスに 4 桁まで 0 で埋めた�
   expect(ticketLabel("T-", 10000)).toBe("T-10000")
 })
 
-test("タスクボードの最大化は 1 つだけ。レーンを最大化するとタスクボードも最大化し、元に戻すと前のタスクボードの最大化に戻る。出ていくタスクボードの最大化は解く", () => {
+test("タスクボードの最大化は 1 つだけ。レーンを最大化するとタスクボードも最大化し、元に戻すと前のタスクボードの最大化に戻る。出ていくタスクボードの最大化と、出なくなったレーンの最大化は解く", () => {
   expect(toggleBoard(NO_STATE, "a")).toEqual({ board: "a" })
   expect(toggleBoard({ board: "a" }, "a")).toBe(NO_STATE)
   expect(toggleBoard({ board: "a" }, "b")).toEqual({ board: "b" })
@@ -168,6 +191,17 @@ test("タスクボードの最大化は 1 つだけ。レーンを最大化す�
   expect(released({ board: "a" }, "b")).toEqual({ board: "a" })
   expect(maximizedAmong({ board: "a" }, ["a", "b"])).toEqual({ board: "a" })
   expect(maximizedAmong({ board: "a" }, ["b"])).toBe(NO_STATE)
+  // 最大化しているレーンが出なくなったら、レーンの最大化だけを解く（タスクボードの最大化は残す）
+  expect(withoutGoneLane({ board: "a", lane: "unsorted" }, "a", ["x"])).toEqual({ board: "a" })
+  const kept = { board: "a", lane: "x" }
+  expect(withoutGoneLane(kept, "a", ["x"])).toBe(kept)
+  expect(withoutGoneLane(kept, "b", [])).toBe(kept)
+  expect(withoutGoneLane(NO_STATE, "a", [])).toBe(NO_STATE)
+  // ふつうのレーンが 0 本でも解ける
+  expect(withoutGoneLane(kept, "a", [])).toEqual({ board: "a" })
+  expect(shownLaneMax("x", ["x"])).toBe("x")
+  expect(shownLaneMax("x", ["y"])).toBeUndefined()
+  expect(shownLaneMax(undefined, ["x"])).toBeUndefined()
 })
 
 test("チケット履歴は新しい順", () => {
@@ -261,4 +295,19 @@ test("ワークルームの作業の様子は、カレントワークが指す�
 
 test("作業の様子を答える種類が無ければ unknown", () => {
   expect(workroomActivityOf({ ...CORE_CATALOG, subjects: new Map() }, {}, "w")).toBe("unknown")
+})
+
+test("プロジェクトの並びにあるプロジェクトのチケットだけを残す（閉じたプロジェクト・出していないプロジェクトのチケットは数えない）", () => {
+  const list = [ticket("a", { project: "p1" }), ticket("b", { project: "p2" }), ticket("c", { project: "gone" })]
+  const open = orderedProjects([project("p1"), project("p2", { closed: true })], [])
+  expect(ticketsOfProjects(list, open).map(t => t.id)).toEqual(["a"])
+  expect(ticketsOfProjects(list, []).map(t => t.id)).toEqual([])
+})
+
+test("絞りのプロジェクトの選びから、閉じたプロジェクトだけを外す（外す物が無ければ同じ絞り）", () => {
+  const projects = [project("p1"), project("p2", { closed: true })]
+  const chosen = { ...NO_FILTER, projects: ["p1", "p2", "unknown"], tags: ["bug"] }
+  expect(withoutClosedChoices(chosen, projects)).toEqual({ ...chosen, projects: ["p1", "unknown"] })
+  const open = { ...NO_FILTER, projects: ["p1"] }
+  expect(withoutClosedChoices(open, projects)).toBe(open)
 })

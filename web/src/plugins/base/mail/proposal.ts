@@ -14,38 +14,23 @@ import { performById } from "../../../core/perform"
 import { sameData } from "../../../core/same"
 import type { Book } from "../../../core/schema/book"
 import { kit } from "../kit"
-import { type Mail, SENT_BODY_MAX } from "./mail"
+import { SENT_BODY_MAX } from "./mail"
 import { ownChangedIn, ownValuesIn } from "./own-values"
+import {
+  type Change,
+  ChangesSchema,
+  PROPOSAL_KIND,
+  type ProposalProps,
+  ProposalSchema,
+  proposalOf,
+  type Snapshot,
+  SnapshotSchema,
+  unsettled,
+} from "./proposal-props"
 import { MAIL, mailAdded, readsMailSender } from "./subject"
 
-// 乗せた変更 1 つ: アクションと引数と、ページが対象のアクションなら宛先のページ（perform の on と同じ形。ブックが対象のアクションには書かない）
-const ChangeSchema = z.strictObject({
-  action: z.string().min(1),
-  args: z.unknown(),
-  on: z.strictObject({ page: idRef(z.string().min(1)) }).optional(),
-})
-const ChangesSchema = z.array(ChangeSchema).min(1).max(50)
-type Change = z.output<typeof ChangeSchema>
-
-// 当たる物の自分の値: 物のある所（ページの id。バインダとブックそのものは、ブックの id）→ 物の id → 値
-const SnapshotSchema = z.record(z.string(), z.record(z.string(), z.unknown()))
-type Snapshot = z.output<typeof SnapshotSchema>
-
-const ProposalSchema = z.strictObject({
-  title: z.string().trim().min(1).max(80), // 題（一覧・しおり・郵便箱の画面の見出し）
-  body: z.string().max(4000), // 本文（AI が書いた変更の説明。空でもよい）
-  book: z.string().min(1), // 変えるブック
-  page: z.string().min(1).optional(), // 変えるページ（許可スコープ。ページを持たないブックや、いくつものページを変えるなら無い）
-  changes: ChangesSchema, // 乗せたアクション（順に行う）
-  snapshot: SnapshotSchema, // 当たる物の、送った時の自分の値（物のある所〈ページの id か、ブックの id〉→ 物の id → 値）
-  appliedAt: z.string().optional(), // 反映した時点
-  failedAt: z.string().optional(), // 反映が失敗した時点
-  changed: z.array(z.string()).optional(), // 失敗したときの、変わった・無くなった物の id
-})
-export type ProposalProps = z.output<typeof ProposalSchema>
-
 export const MAIL_PROPOSAL = kit.defineMail({
-  id: "proposal",
+  id: PROPOSAL_KIND,
   title: "Mail proposal",
   aiDescription:
     "A change proposal: actions you could not do because the user was editing what they change (being-edited), sent for the user to apply with one press. Send it with proposal-send.",
@@ -66,13 +51,6 @@ export const MAIL_PROPOSAL = kit.defineMail({
     return p !== undefined && unsettled(p)
   },
 })
-
-// 提案 p が、反映も失敗もしていないか
-const unsettled = (p: ProposalProps): boolean => !p.appliedAt && !p.failedAt
-
-// 郵便 mail の変更提案の中身（変更提案郵便でない・形が合わない郵便なら undefined。郵便箱には形の合わない郵便も残る）
-export const proposalOf = (mail: Mail | undefined): ProposalProps | undefined =>
-  mail?.mail === MAIL_PROPOSAL.id ? ProposalSchema.safeParse(mail.props).data : undefined
 
 // 乗せた変更 changes を、ブック book に順に行った結果（利用者のアクションとして。どれかが乗せられない・断られたら、その理由の英語の文）。
 // tried なら、1 つずつ perform で試す（送るとき。読むだけのブックに、ノーマライズと認可ステップもかける）。そうでなければ、アクションデリゲートで 1 つずつ行い
