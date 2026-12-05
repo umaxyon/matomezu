@@ -180,10 +180,14 @@ func (c *serveCmd) Run() error {
 			}
 		}
 	}()
-	if err := setHost(hub, h); err != nil {
-		return err
+	if loopbackOnly() {
+		fmt.Fprintln(os.Stderr, loopbackOnlyEnv+": the host entrance and the LAN screen are not opened")
+	} else {
+		if err := setHost(hub, h); err != nil {
+			return err
+		}
+		defer hub.CloseHostEntrance()
 	}
-	defer hub.CloseHostEntrance()
 	port, err := listenPort(h, c.Port)
 	if err != nil {
 		return err

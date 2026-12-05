@@ -63,3 +63,10 @@ func wslProxyFor(wsl bool) peer.WSLProxyLaunch {
 	}
 	return launchWSLProxy
 }
+
+// loopbackOnlyEnv は、常駐をこの機械の中だけで使う印の環境変数（integration の常駐 scripts/integration-dev.ts が付ける）。
+// 付いていれば、ホストの入口と LAN の画面を用意しない（ほかの保管庫から写したブックの、ペアのホストへつなぎに行かない）
+const loopbackOnlyEnv = "MATOMEZU_LOOPBACK_ONLY"
+
+// loopbackOnly は、loopbackOnlyEnv が 1 か
+func loopbackOnly() bool { return os.Getenv(loopbackOnlyEnv) == "1" }

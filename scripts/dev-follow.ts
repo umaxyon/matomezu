@@ -4,6 +4,9 @@ import { createHash } from "node:crypto"
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
+// DEV_HEAD は、開発の常駐が、常駐を作れた HEAD を書くファイル（.dev-home の中）
+export const DEV_HEAD = "dev-head"
+
 // INSTALL_FILES は、変われば bun install をし直すファイル
 export const INSTALL_FILES = ["package.json", "bun.lock"]
 
