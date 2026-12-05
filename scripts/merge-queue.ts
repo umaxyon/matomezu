@@ -49,6 +49,7 @@ import { homedir, tmpdir } from "node:os"
 import { dirname, join, posix, relative, resolve, sep } from "node:path"
 import { e2eReads } from "./e2e-reads"
 import { goBuild } from "./go-build"
+import { capped, capResult } from "./mem-cap"
 import { stampPlugin } from "./plugin-stamp"
 import { loadNote, medians, pastRuns, ranOf, readSamples, startLoadRecord } from "./queue-load"
 
@@ -584,7 +585,13 @@ export type Step = {
   // 落ちたら、流し直す前に、はじめの回の跡（次に流すと上書きされる物）を logs に写す。外されたブランチが原因を調べるのに使う
   keep?: (queue: string, logs: string) => void
   env?: (logs: string) => Record<string, string>
+  // メモリの上限（GB）。超えたら止めて落ちとし、流し直さない（scripts/mem-cap.ts）
+  memGB?: number
 }
+
+// go と e2e は同時に流れるので、上限を足しても機械のメモリに、ほかの作業の分を残す
+export const GO_MEM_GB = 24
+const E2E_MEM_GB = 10
 
 const pwJson = (logs: string, step: string) => join(logs, `${step}.json`)
 // e2e の止まった所（scripts/e2e-stopped-at.ts が、落ちたテストの「ファイル:行」から止まった所の 1 行を引く形で書く）
@@ -613,6 +620,7 @@ export const NET_TAG = "@net"
 const goStep = (plan: Pick<Plan, "net">): Step => ({
   step: "go",
   cmd: ["go", "test", "-json", "./..."],
+  memGB: GO_MEM_GB,
   failures: goFailures,
   env: (): Record<string, string> => (plan.net ? {} : { [SKIP_NET_ENV]: "1" }),
   rerun: fs => {
@@ -636,6 +644,7 @@ export const e2eStep = (plan: Pick<Plan, "net">): Step => {
   return {
     step: "e2e",
     cmd,
+    memGB: E2E_MEM_GB,
     failures: (_out, logs) => playwrightFailures(readPwJson(logs)),
     complete: (_out, logs, failures) => playwrightComplete(readPwJson(logs), failures),
     rerun: fs => (fs.every(f => f.where !== "") ? [[...cmd, ...fs.map(f => f.where)]] : undefined),
@@ -659,9 +668,19 @@ export async function runStep(s: Step, queue: string, logs: string, stop?: Abort
   const log = join(logs, `${s.step}.log`)
   const env = s.env?.(logs) ?? {}
   const result = (r: Omit<StepResult, "step">): StepResult => ({ step: s.step, ...r })
-  if ((await run(s.cmd, queue, log, env, stop)) === 0) return result({ ok: true, failures: [], log, rerun: "none" })
+  const cmdOf = (cmd: string[]) => (s.memGB === undefined ? cmd : capped(cmd, s.memGB))
+  if ((await run(cmdOf(s.cmd), queue, log, env, stop)) === 0)
+    return result({ ok: true, failures: [], log, rerun: "none" })
   if (stop?.aborted) return result({ ok: false, failures: [], log, rerun: "none" })
   const out = readFileSync(log, "utf8")
+  const cap = capResult(out)
+  if (cap && cap.oomKill > 0)
+    return result({
+      ok: false,
+      failures: [{ step: s.step, where: "", title: `メモリの上限（${cap.maxGB}GB）を超えたので止めた` }],
+      log,
+      rerun: "none",
+    })
   const failures = s.failures(out, logs)
   const whole = failures.length > 0 && (s.complete?.(out, logs, failures) ?? true)
   const reruns = whole ? s.rerun?.(failures) : undefined
@@ -669,7 +688,7 @@ export async function runStep(s: Step, queue: string, logs: string, stop?: Abort
   if (!reruns) return result({ ok: false, failures, log, rerun: "none" })
   for (const [i, cmd] of reruns.entries()) {
     const again = join(logs, `${s.step}.rerun${i}.log`)
-    if ((await run(cmd, queue, again, env)) !== 0) {
+    if ((await run(cmdOf(cmd), queue, again, env)) !== 0) {
       const still = s.failures(readFileSync(again, "utf8"), logs)
       return result({ ok: false, failures: still.length > 0 ? still : failures, log: again, rerun: "failed" })
     }
