@@ -73,6 +73,9 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 		{name: "the payload names the host by its alias",
 			payloads: fmt.Sprintf(`[{"to":{"workroom":"s2","host":%q},"text":"エイリアスで"}]`, lb), ok: true,
 			wakes: []string{`matomezu from the user on host "` + la + `": "エイリアスで"`}, pending: "エイリアスで"},
+		{name: "a receiver on the other host named by its alias",
+			payloads: fmt.Sprintf(`[{"to":{"receiver":"ex16:tally-receive","host":%q},"id":"w5","args":{"n":1,"next":[]},%s}]`, lb, undelivered), ok: true,
+			log: "undelivered:w5:not-accepted"},
 		{name: "no paired host has the alias, with undelivered",
 			payloads: fmt.Sprintf(`[{"to":{"workroom":"s2","host":"nohost"},"id":"w3","text":"t",%s}]`, undelivered)},
 		// ほかのホストのワークルーム宛ての文が、そのホストの受ける上限を超えれば、書く前に断る（届かなかった結果の先を書いていれば、その先を行う）

@@ -30,6 +30,7 @@ import {
 import {
   isOtherHostPayload,
   isReceiverPayload,
+  NO_RECIPIENTS,
   PAYLOAD_ASSETS_MAX,
   type Payload,
   type ReceiverDestination,
@@ -417,6 +418,8 @@ function payloadRefusal(catalog: CoreCatalog, p: Payload): string | null {
   if (p.to.host === "") return `the payload to ${where} has an empty host (leave it out for this host)`
   if (p.to.hostId !== undefined && p.to.host !== undefined)
     return `the payload to ${where} has both hostId and host: give one`
+  if (p.noRecipient !== undefined && !NO_RECIPIENTS.includes(p.noRecipient))
+    return `the payload to ${where} has noRecipient ${JSON.stringify(p.noRecipient)}: give one of ${NO_RECIPIENTS.join(", ")}`
   if (p.noRecipient !== undefined && (isOtherHostPayload(p) || p.undelivered !== undefined))
     return `the payload to ${where} has noRecipient, which is only for this host and not with undelivered`
   if ((isReceiverPayload(p) || p.undelivered !== undefined) && !p.id) return `the payload to ${where} has no id`

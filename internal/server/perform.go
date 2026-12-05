@@ -154,6 +154,9 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 		return *envelopesRefused, nil, nil
 	}
 	// noRecipient が report で送らなかった 1 通は、アクションの結果の知らせに足す（同じ頼みがまた届いたときの答えにも載る）
+	if by != "ai" {
+		unsent = nil // 結果の知らせを読むのは AI だけ（ほかが行ったときは skip と同じ）
+	}
 	done.Notice = strings.Join(slices.DeleteFunc(append([]string{done.Notice}, unsent...), func(l string) bool { return l == "" }), "\n")
 	// リフレッシュリクエストは、会話を空にできると名乗った参加者のときだけ受ける（でなければ、何も変えずにバルクごと断る。refresh.go）
 	if refused := h.refreshRefused(out.RefreshRequest, p.Participant); refused != nil {

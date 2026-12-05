@@ -387,14 +387,14 @@ test("本文に足すとき notify で名指したワークルームの AI に�
     },
   ])
   // 断る: bodyAppend が無い・自分・同じ物を 2 度・無いワークルーム・利用者
-  const refused = (args: Record<string, unknown>, by = ai(me)) =>
+  const accepted = (args: Record<string, unknown>, by = ai(me)) =>
     (act(by, "ticket-update", args, { record: ticket }) as { ok: boolean }).ok
-  expect(refused({ name: "y", notify: [other] })).toBe(false)
-  expect(refused({ bodyAppend: "a", notify: [me] })).toBe(false)
-  expect(refused({ bodyAppend: "a", notify: [other, "い"] })).toBe(false)
-  expect(refused({ bodyAppend: "a", notify: ["え"] })).toBe(false)
+  expect(accepted({ name: "y", notify: [other] })).toBe(false)
+  expect(accepted({ bodyAppend: "a", notify: [me] })).toBe(false)
+  expect(accepted({ bodyAppend: "a", notify: [other, "い"] })).toBe(false)
+  expect(accepted({ bodyAppend: "a", notify: ["え"] })).toBe(false)
   const swallow = { workroom: "つばめ", host: "LB" }
-  expect(refused({ bodyAppend: "a", notify: [swallow, { ...swallow }] })).toBe(false)
-  expect(refused({ bodyAppend: "a", notify: [swallow, { workroom: "つばめ", host: "LC" }] })).toBe(true)
+  expect(accepted({ bodyAppend: "a", notify: [swallow, { ...swallow }] })).toBe(false)
+  expect(accepted({ bodyAppend: "a", notify: [swallow, { workroom: "つばめ", host: "LC" }] })).toBe(true)
   expect(user("ticket-update", { bodyAppend: "a", notify: [other] }, { record: ticket }).ok).toBe(false)
 })

@@ -175,13 +175,21 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 	var unsentLines []string  // noRecipient が report で送らなかった 1 通ごとの、行った者への知らせ
 	ahead := map[string]int{} // 送り先の参加者ごとの、このバルクで先に送る数
 	for _, m := range payloads {
+		// ホストエイリアスは、どの断りより先に引く（引けないのは書き方の誤りなので、届かなかった結果の先を書いていてもバルクを断る）
+		if m.To.Host != "" {
+			id, refused := h.hostIDByLabelHeld(m.To.Host)
+			if refused != nil {
+				return nil, nil, nil, refused
+			}
+			m.To.HostID = id
+		}
 		hops := 0
 		if sc.inReceiver {
 			hops = sc.hops + 1
 		}
 		r := pendingReceive{envelope: m.ID, participant: participant, pairedHost: fromHost.id(), from: sender, hops: hops, fromWindow: fromUser, spent: sc.spent,
 			undelivered: m.Undelivered, plugin: m.Plugin}
-		// 届けられないとき: undelivered を書いた 1 通は、バルクを止めずに、あとで届かなかった結果の先を行う。skip は送らない。ほかはバルクを断る
+		// 届けられないとき: undelivered を書いた 1 通は、バルクを止めずに、あとで届かなかった結果の先を行う。skip は送らない。report は送らずに知らせの行を返す。ほかはバルクを断る
 		unsent := func(why Performed) *Performed {
 			switch {
 			case m.Undelivered != nil:
@@ -211,13 +219,6 @@ func (h *Hub) payloadDeliveries(payloads []engine.Payload, actor *engine.Actor, 
 				}
 				continue
 			}
-		}
-		if m.To.Host != "" {
-			id, refused := h.hostIDByLabelHeld(m.To.Host)
-			if refused != nil {
-				return nil, nil, nil, refused
-			}
-			m.To.HostID = id
 		}
 		if m.To.HostID != "" {
 			if r.envelope == "" {
