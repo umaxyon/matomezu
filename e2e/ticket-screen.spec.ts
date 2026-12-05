@@ -1,7 +1,7 @@
 // チケットスクリーン: URL で開く（開いているチケットの id が画面の場所に入る）。番号・名前・タグ・担当・履歴（起票の行つき・ワーカーブックのクエスチョンの吹き出し）を見せ、名前・本文・優先度を直すと反映し、
 // 読み直しても残り、巣箱で閉じる。ロック中は直せず、AI の上書きは直している間だけ断られる
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
-import { aiPerform, joinParticipant, userPerform } from "./helpers/ai"
+import { aiPerform, fullIds, joinParticipant, userPerform } from "./helpers/ai"
 import { storedRecords } from "./helpers/stored"
 import { showProjectBoard } from "./helpers/taskboard"
 import { bookScreen, CONTROL_CENTER_URL, controlCenterScreen, placeUrl, ticketScreen } from "./helpers/url"
@@ -17,7 +17,7 @@ const TICKET = "@matomezu/taskboard:ticket"
 const open = (ticket: string) =>
   placeUrl([controlCenterScreen, bookScreen([{ book: null }]), ticketScreen(ticket)], ["c2", "c1", "c3"])
 
-// プロジェクトを作ってチケットを足し、チケット履歴を書く
+// プロジェクトを作ってチケットを足す（チケット履歴に起票の行が付く）
 async function setup(page: Page) {
   const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "T-" }, undefined, AT_NOW)
   const project = made.result?.project ?? ""
@@ -34,17 +34,6 @@ async function setup(page: Page) {
     AT_NOW,
   )
   const ticket = added.result?.ticket ?? ""
-  await userPerform(
-    page,
-    "@matomezu/taskboard:ticket-history-add",
-    {
-      ticket,
-      topic: "@matomezu/taskboard:topic-status",
-      text: "調べています",
-    },
-    undefined,
-    AT_NOW,
-  )
   return { project, ticket }
 }
 
@@ -79,10 +68,9 @@ test("URL でチケットを開くと、チケットの枠と本文が右から�
       : -1
   })
   expect(gap).toBe(0)
-  // チケット履歴: 起票の行・状況（行は押せない）
-  await expect(screen.getByText("チケットを起票しました")).toBeVisible()
-  await expect(screen.getByText("調べています")).toBeVisible()
-  await expect(screen.getByRole("button", { name: "調べています" })).toHaveCount(0)
+  // チケット履歴: 起票の行（置いたレーンと担当。行は押せない）
+  await expect(screen.getByText("未分類、担当なし")).toBeVisible()
+  await expect(screen.getByRole("button", { name: "未分類、担当なし" })).toHaveCount(0)
   // 帯の巣箱（コントロールセンターへ）で閉じる
   // 閉じるときは右へ滑り出る（最初から右に描いて、動かずに消えない）: 押した直後に、見出しは画面の中にあり、右へ動いている
   const heading = screen.getByRole("heading", { name: "ログイン画面を直す" })
@@ -346,7 +334,7 @@ test("カードのタグは、M なら 1 行・L なら 3 行に入るだけ並�
   await expect.poll(() => shown.count()).toBeGreaterThan(inOne)
 })
 
-test("本文・履歴の文の、今あるチケットの番号がリンクになり、押すとそのチケットが開く。コードの中・今無い番号はそのまま", async ({
+test("本文の、今あるチケットの番号がリンクになり、押すとそのチケットが開く。コードの中・今無い番号はそのまま", async ({
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
@@ -375,17 +363,6 @@ test("本文・履歴の文の、今あるチケットの番号がリンクに�
       AT_NOW,
     )
   ).result?.ticket as string
-  await userPerform(
-    page,
-    "@matomezu/taskboard:ticket-history-add",
-    {
-      ticket: from,
-      topic: "@matomezu/taskboard:topic-status",
-      text: "L-0001 を調べた",
-    },
-    undefined,
-    AT_NOW,
-  )
   await page.goto(open(from))
   const screen = page.getByRole("region", { name: "チケット" }).first()
   await expect(screen.getByRole("heading", { name: "元のチケット" })).toBeVisible()
@@ -394,8 +371,6 @@ test("本文・履歴の文の、今あるチケットの番号がリンクに�
   await expect(links).toHaveCount(1)
   await expect(links.first()).toHaveText("L-0001")
   await expect(screen.getByText("L-0099")).toBeVisible()
-  // 履歴の行の L-0001 もリンク
-  await expect(screen.getByRole("button", { name: "L-0001" })).toHaveCount(1)
   // 本文のリンクを押すと、そのチケットが開く
   await links.first().click()
   await expect(screen.getByRole("heading", { name: "行き先のチケット" })).toBeVisible()
@@ -464,38 +439,36 @@ test("チケット履歴の行は 1 行で切り、切れている行だけ文�
       AT_NOW,
     )
   ).result?.ticket as string
-  const long = `${"長い文の続き。".repeat(40)}W-0001 で終わる`
-  for (const text of ["短い行", long]) {
-    await userPerform(
-      page,
-      "@matomezu/taskboard:ticket-history-add",
-      {
-        ticket,
-        topic: "@matomezu/taskboard:topic-status",
-        text,
-      },
-      undefined,
-      AT_NOW,
-    )
+  // 名前の長いワークルームを 8 つ担当に入れる（移動の行が長くなる）。起票の行は短い
+  const rooms: string[] = []
+  for (let i = 0; i < 8; i++) {
+    const made = await userPerform(page, "@matomezu/base:workroom-add", {
+      name: `長い名前のワークルーム${i}番目の部屋`,
+      bird: "inko",
+    })
+    rooms.push(made.result?.workroom ?? "")
   }
+  expect(
+    (await userPerform(page, "@matomezu/taskboard:ticket-update", { assignees: rooms }, { record: ticket }, AT_NOW)).ok,
+  ).toBe(true)
   await page.goto(open(ticket))
   const screen = page.getByRole("region", { name: "チケット" }).first()
-  await expect(screen.getByText("短い行")).toBeVisible()
+  await expect(screen.getByText("未分類、担当なし")).toBeVisible()
   // 切れているのは長い行だけなので、「開く」は 1 つ
   const opener = screen.getByRole("button", { name: "開く" })
   await expect(opener).toHaveCount(1)
   await expect(opener).toHaveAttribute("aria-expanded", "false")
   // 長い行（日の li の中の、件の li なので内側の last）。開け閉めで「開く」が替わっても、文で同じ行を指す
-  const row = screen.locator("li").filter({ hasText: "長い文の続き。" }).last()
+  const row = screen.locator("li").filter({ hasText: "長い名前のワークルーム0番目" }).last()
   await expect(row.getByRole("button", { name: "開く" })).toHaveCount(1)
   await expect(row.locator("[title]")).toHaveCount(0)
   const closedHeight = (await row.boundingBox())?.height ?? 0
-  // 開くと折り返して高くなり、文末の番号まで見え（リンクのまま）、「閉じる」に替わる
+  // 開くと折り返して高くなり、文末の名前まで見え、「閉じる」に替わる
   await opener.click()
   const closer = row.getByRole("button", { name: "閉じる" })
   await expect(closer).toHaveAttribute("aria-expanded", "true")
   await expect.poll(async () => (await row.boundingBox())?.height ?? 0).toBeGreaterThan(closedHeight * 2)
-  await expect(row.getByRole("button", { name: "W-0001" })).toBeVisible()
+  await expect(row.getByText("長い名前のワークルーム7番目の部屋", { exact: false })).toBeVisible()
   // 閉じると 1 行に戻り、また「開く」が出る
   await closer.click()
   await expect(row.getByRole("button", { name: "開く" })).toHaveAttribute("aria-expanded", "false")
@@ -689,12 +662,49 @@ test("ブックの中で決着したクエスチョンを消すと、そのア�
     },
     ai,
   )
-  const { book, binder } = asked.result as { book: string; binder: string }
+  const { book, binder } = (await fullIds(page, asked.result)) as { book: string; binder: string }
   const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
-  const sheet = (opened.result as { sheet: string }).sheet
+  const sheet = ((await fullIds(page, opened.result)) as { sheet: string }).sheet
   // 決着させるのは問うた AI の取り下げ（利用者のキャンセルは問うた AI に知らせを送るので、窓から行わないと常駐が断る）
   await aiPerform(page, { action: "@matomezu/base:answer-sheet-withdraw", args: {}, on: { record: sheet } }, ai)
   expect((await storedRecords(page.request, "@matomezu/base:answer-sheet")).map(s => s.id)).toContain(sheet)
   expect((await userPerform(page, "@matomezu/base:binder-remove", { binder }, { book }, AT_NOW)).ok).toBe(true)
   expect((await storedRecords(page.request, "@matomezu/base:answer-sheet")).map(s => s.id)).not.toContain(sheet)
+})
+
+test("ワークルームの枠の履歴に、そのワークルームが問うたクエスチョンの吹き出しが出て、押すとチケットスクリーンが開き、右にそのクエスチョンが出る", async ({
+  page,
+}) => {
+  await page.goto(CONTROL_CENTER_URL)
+  const { ticket } = await setup(page)
+  const { room, headers: ai } = await joinParticipant(page, "たずね", { now: NOW })
+  expect(
+    await aiPerform(page, { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: ticket } }, ai),
+  ).toMatchObject({ ok: true })
+  const asked = await aiPerform(
+    page,
+    {
+      action: "@matomezu/question:question-ask",
+      args: { title: "枠からの相談", questions: [{ title: "名前", question: "この物の名前は？" }] },
+    },
+    ai,
+  )
+  expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
+  const { book, binder } = asked.result as { book: string; binder: string }
+  expect(
+    await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai),
+  ).toMatchObject({ ok: true })
+
+  await page.setViewportSize({ width: 1280, height: 900 })
+  // 行の真ん中には郵便とチケットの番号のボタンがあるので、左上を押す
+  await page
+    .locator(`[data-workroom="${room}"]`)
+    .getByRole("button", { name: "たずね" })
+    .click({ position: { x: 4, y: 4 } })
+  await expect(page.locator("[data-workroom-panel]")).toBeVisible()
+  const history = page.locator('[data-column="history"]')
+  await expect(history).toContainText("取りかかり")
+  await history.getByRole("button", { name: "「枠からの相談」 答えています" }).click()
+  await expect(page.getByRole("region", { name: "チケット" }).first()).toBeVisible()
+  await expect(page.getByRole("region", { name: "クエスチョン" }).getByText("この物の名前は？")).toBeVisible()
 })

@@ -5,6 +5,8 @@ import { z } from "zod"
 import {
   type ActionContext,
   type Declined,
+  idInText,
+  idRef,
   isUser,
   NO_WORKROOM,
   pagesOf,
@@ -28,7 +30,7 @@ const NOTES_GUIDE =
   "Each workroom has two workroom notebooks on pages of its own worker book, kept across sessions so that the next AI in the workroom can go on: " +
   "the workroom note (kind workroom) is the state now: what is half done, what you wait for and from whom, what to do next; " +
   "the operations note (kind operations) is what stays true for a long time: how to work here, the environment and its traps. " +
-  "Do not write a ticket's matters here: write them in the ticket's history and worker book, so that they stay with the ticket. " +
+  "Do not write here what belongs to a work (such as a ticket): write it in that work's record, as the actions of its plugin tell, so that it stays with the work. " +
   "Do not copy what you wait for that matomezu tells you when you join (your open answer sheets, your close request and your change proposal mails): write only what you wait for that is kept nowhere else, such as a reply from another workroom. " +
   "Keep lines short, one fact each. Write a line when it happens (you start waiting for an answer, you leave something half done) and change or remove it when it is settled, rather than rewriting the notes at the end; several changes go in one perform with actions. When a line of the workroom note will matter for long, move it to the operations note (note-line-update with kind); remove lines that no longer hold. " +
   "Each line shows how many days ago it was written or changed. Each of the two has a limit of characters (the user's settings): a write that makes a workroom note or operations note longer than its limit is refused, with the oldest lines' ids; remove or move lines first."
@@ -70,7 +72,7 @@ function overLimit(
   const oldest = [...lines]
     .reverse()
     .slice(0, OLDEST_SHOWN)
-    .map(l => `${l.id} (${charsOf(l.text)})`)
+    .map(l => `${idInText(l.id)} (${charsOf(l.text)})`)
   return {
     declined:
       `the ${kind === "workroom" ? "workroom note" : "operations note"} would have ${after} characters, over its limit of ${limit} (it has ${before} now): remove or move lines first` +
@@ -107,7 +109,7 @@ export const NOTE_LINE_ADD = kit.defineAction({
   args: z.strictObject({
     kind: NOTE_KIND,
     text: z.string().trim().min(1),
-    workroom: z.string().min(1).optional().describe("Only the user names it; an AI writes its own workroom's"),
+    workroom: idRef(z.string().min(1)).optional().describe("Only the user names it; an AI writes its own workroom's"),
   }),
   run: (library, args, ctx) => {
     const room = roomOf(ctx, args.workroom)

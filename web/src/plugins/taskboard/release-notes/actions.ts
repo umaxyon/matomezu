@@ -2,7 +2,7 @@
 // 記入済みにするとき、そのプロジェクトのプロジェクト情報のブックと、その中のリリースノートのページが無ければ、同じ書き込みで作る（ほかの状態では作らない）。
 // 書けるのは利用者と管理者の AI（認可ステップ release-note-writers）
 import { z } from "zod"
-import { pagesOf } from "../../../plugin-api"
+import { idRef, pagesOf } from "../../../plugin-api"
 import { CANNOT_WRITE, pageAddedTo, withBackyardBook } from "../../base"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
@@ -22,7 +22,7 @@ export const RELEASE_NOTE_WRITE = kit.defineAction({
   readsSubjects: () => [TICKET.id, PROJECT.id],
   writes: [TICKET.id],
   args: z.strictObject({
-    ticket: z.string().min(1),
+    ticket: idRef(z.string().min(1)),
     releaseNote: RELEASE_NOTE,
   }),
   run: (library, args, ctx) => {

@@ -5,6 +5,7 @@ import { z } from "zod"
 import type { LibraryTargets } from "../../../core/def/permission-scope"
 import { TOP_FOLDERS } from "../../../core/folders"
 import { pinnedCount } from "../../../core/folders-tree"
+import { idRef } from "../../../core/id-ref"
 import type { Book } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { withDateFolder } from "../library/date-folder"
@@ -17,7 +18,7 @@ import { withBook } from "../utils/with-book"
 
 const ARGS = z.strictObject({
   title: z.string().trim().min(1),
-  into: z.string().min(1).optional(), // 置くフォルダ（書庫ホームかフォルダ。言わなければ、日付フォルダ）
+  into: idRef(z.string().min(1)).optional(), // 置くフォルダ（書庫ホームかフォルダ。言わなければ、日付フォルダ）
   page: NEW_PAGE_ARGS.optional(), // 最初のページ（page-add と同じ引数）
   at: z.enum(["first", "last"]).optional(), // フォルダの並びの先頭か末尾か（言わなければ先頭）
 })

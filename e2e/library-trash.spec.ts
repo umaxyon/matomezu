@@ -1,7 +1,7 @@
 // 書庫のゴミ箱と、書庫での元に戻す・やり直す: ゴミ箱から戻す・上書きで戻す・完全に消す
 
 import { expect, joinedAiAuth, test } from "./fixtures"
-import { aiPerform } from "./helpers/ai"
+import { aiPerform, fullIds } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { storedBook } from "./helpers/stored"
 
@@ -102,7 +102,7 @@ test("ゴミ箱から上書きで戻すと、前から在った物が消える�
   const made = async (action: string, args: object) => {
     const done = await aiPerform(page, { action: action, args: args })
     expect(done).toMatchObject({ ok: true })
-    return done.result as { folder: string; book: string }
+    return (await fullIds(page, done.result)) as { folder: string; book: string }
   }
   const plan = (await made("@matomezu/base:folder-create", { title: "上書きの試しの企画", into: "library-home" }))
     .folder
@@ -160,7 +160,7 @@ test("書庫の中身の一覧の上のボタンで、元に戻す・やり直�
   const made = async (action: string, args: object) => {
     const done = await aiPerform(page, { action: action, args: args })
     expect(done).toMatchObject({ ok: true })
-    return done.result as { folder: string; book: string }
+    return (await fullIds(page, done.result)) as { folder: string; book: string }
   }
   const folder = (await made("@matomezu/base:folder-create", { title: "ボタンの試しの所", into: "library-home" }))
     .folder

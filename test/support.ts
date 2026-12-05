@@ -10,6 +10,7 @@ import {
   type PageRow,
 } from "../web/src/core/folders"
 import { tablesOf } from "../web/src/core/folders-books"
+import { ID_MARK_CLOSE, ID_MARK_OPEN } from "../web/src/core/id-in-text"
 import { findShape, type ItemPage, NO_ITEM, type ShapeOnPage } from "../web/src/core/placed"
 import type { AnyPage, BinderEntry, Book, StageLineup } from "../web/src/core/schema/book"
 import { NO_SETTINGS } from "../web/src/core/settings"
@@ -240,3 +241,6 @@ export function joinedWorkroom(store: Pick<ReturnType<typeof newStore>, "actions
   }
   return room
 }
+
+// AI に見せる文の、埋めた id の印を外した文（常駐が AI に出す所で外す。テストは完全な id で比べる）
+export const unmarked = (text: string): string => text.replaceAll(ID_MARK_OPEN, "").replaceAll(ID_MARK_CLOSE, "")

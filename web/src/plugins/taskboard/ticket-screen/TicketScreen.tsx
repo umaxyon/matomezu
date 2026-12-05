@@ -3,7 +3,7 @@
 // 履歴のアンサーシート（ワーカーブックのクエスチョン）の吹き出しを押すと、そのクエスチョンの枠が右の領域の上に重なる。名前・本文・優先度は直したそばから反映する（本文は打つたびに送り、変換中は送らない）。
 // ロック中のチケットは薄くして直せなくし、帯のロックで掛け外しする。直している間（名前の入力か本文の編集にフォーカスがある間）は、チケットに編集ロックを掛ける。画面の状態は、開いているチケットが替われば初めに戻る
 import { useEffect, useMemo, useState } from "react"
-import { findBinder, NO_BINDER, NO_BOOK, NO_RECORD, pagesIn } from "../../../plugin-api"
+import { findBinder, NO_BINDER, NO_BOOK, NO_RECORD, NO_STATE, pagesIn } from "../../../plugin-api"
 import {
   useActions,
   useAllowedOn,
@@ -12,6 +12,7 @@ import {
   usePluginState,
   useRecord,
   useRecords,
+  useResetPluginState,
   useScreen,
   useUpdatePluginState,
 } from "../../../plugin-api/ui"
@@ -21,11 +22,11 @@ import {
   LockToggle,
   useAnchorRef,
   useRecordEditLock,
+  useSheetQuestions,
   useShowBook,
   useWorkerBook,
   WorkerBookPages,
 } from "../../base/ui"
-import { type By, byRoom, WORKROOM_SUBJECT } from "../by"
 import { useWorkingOn } from "../current-ticket/useCurrentTickets"
 import { BodyIcon } from "../icons"
 import { kit } from "../kit"
@@ -38,7 +39,7 @@ import { assigneesOf } from "../ticket/assignees"
 import { ticketLabelWithStory } from "../ticket/story-label"
 import { tagsOf } from "../ticket/tags"
 import { HISTORY } from "../ticket-history"
-import { knowledgePatch, TICKET_SCREEN, TICKET_SCREEN_STATE, type TicketScreenState, viewOf } from "."
+import { knowledgePatch, SHEET_TO_OPEN, TICKET_SCREEN, TICKET_SCREEN_STATE, type TicketScreenState, viewOf } from "."
 import { AssigneeBirds } from "./AssigneeBirds"
 import { BackBar } from "./BackBar"
 import { OpenChoiceHost } from "./OpenChoice"
@@ -50,7 +51,8 @@ import { TicketHistoryTimeline } from "./TicketHistoryTimeline"
 import styles from "./TicketScreen.module.css"
 import { AnswerSheetSide, BodyPanes, Side } from "./TicketSide"
 import { useBodyUpdateLine } from "./useBodyUpdateLine"
-import { historyRows, whenOf } from "./view"
+import { useWorkroomNames } from "./useWorkroomNames"
+import { historyRows, laneNamesOf, whenOf } from "./view"
 
 // ワーカーブックが無いときに、ブックとアンサーシートを読むフックへ渡す id（どのブックにも当たらない）
 const NO_WORK_BOOK_ID = ""
@@ -78,19 +80,23 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   const t = useMessages(kit)
   const id = ticket.id
   const project = useRecord(PROJECT.id, ticket.project)
-  const lines = useRecords(HISTORY.id, { where: [] })
-  const workrooms = useRecords(WORKROOM_SUBJECT, { where: [] })
-  const workroomNames = useMemo(() => Object.fromEntries(workrooms.map(w => [w.id, w.name])), [workrooms])
-  const birdOf = (room: string): By | undefined => {
-    const w = workrooms.find(r => r.id === room)
-    return w ? byRoom(w) : undefined
-  }
+  const lines = useRecords(HISTORY.id, { where: [{ key: "ticket", eq: ticket.id }] })
+  const { workrooms, workroomNames, birdOf } = useWorkroomNames()
   const { perform, holdContents } = useActions()
   // 画面の状態は、開いたスクリーン 1 枚ごと（閉じると消えるので、開くたびに初めに戻る）
   const now = usePluginState(kit, TICKET_SCREEN_STATE)
   const update = useUpdatePluginState(kit, TICKET_SCREEN_STATE)
   const view = viewOf(now, id)
   const set = (patch: Partial<TicketScreenState>) => update(cur => ({ ...viewOf(cur, id), ...patch }))
+  // ワークルームの枠の吹き出しから頼まれたクエスチョンが、このチケットの物なら、右に出して頼みを消す
+  const toOpen = usePluginState(kit, SHEET_TO_OPEN)
+  const clearToOpen = useResetPluginState(kit, SHEET_TO_OPEN)
+  const askedSheet = toOpen !== NO_STATE && toOpen.ticket === id ? toOpen.sheet : undefined
+  useEffect(() => {
+    if (askedSheet === undefined) return
+    update(cur => ({ ...viewOf(cur, id), sheet: askedSheet }))
+    clearToOpen()
+  }, [askedSheet, id, update, clearToOpen])
   const [editing, setEditing] = useState(false) // 名前の入力か本文の編集にフォーカスがある間
   useRecordEditLock(TICKET.id, editing ? [id] : [])
   // 頭の行（番号とタグ）は、チケットそれ自身のアンカー（鳥の道具で押すと、伝言はチケットに付く）
@@ -129,7 +135,13 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
   const tagChoices =
     project !== NO_RECORD ? project.tags.filter(tag => tag.enabled && !ticket.tags.includes(tag.id)) : []
   const rows = historyRows(ticket, lines)
-  const bubbles = sheetBubbles(sheets, receipts, workBook)
+  const laneNames = laneNamesOf(project !== NO_RECORD ? [project] : [])
+  const asks = useMemo(() => [...sheets, ...receipts], [sheets, receipts])
+  const questions = useSheetQuestions(asks)
+  const bubbles = useMemo(
+    () => sheetBubbles(sheets, receipts, questions).filter(b => b.ticket === id),
+    [sheets, receipts, questions, id],
+  )
   const shown = bubbles.find(b => b.sheet.id === view.sheet)
   const shownBinder = shown && workBook !== NO_BOOK ? findBinder(workBook, shown.sheet.binder) : NO_BINDER
   const shownPages = shown && workBook !== NO_BOOK ? pagesIn(workBook, shown.sheet.binder) : []
@@ -240,6 +252,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
                 openSheet={view.sheet}
                 onOpenSheet={sheet => set({ sheet })}
                 workroomNames={workroomNames}
+                laneNames={laneNames}
                 birdOf={birdOf}
               />
             </div>

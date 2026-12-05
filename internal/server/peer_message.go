@@ -55,6 +55,7 @@ func (h *Hub) sendToHost(from, fromID string, req MessageRequest, now time.Time)
 	if utf8.RuneCountInString(req.To) > workroomNameMax {
 		return MessageSent{Reason: "unknown-recipient", Detail: fmt.Sprintf("no workroom has a name longer than %d characters; the message was not sent", workroomNameMax)}
 	}
+	req.Text = fullMarked(req.Text) // 文に埋めた印の id は、相手のホストの知っている id でないので完全な id のまま渡す
 	self := e.config.Identity.HostID
 	h.mu.Lock()
 	rally := h.rallyCountSent(fromID, target.HostID, req.To)
@@ -226,8 +227,11 @@ func fitsBody(env Envelope) bool {
 	if env.Cancel != "" {
 		return utf8.RuneCountInString(env.Text) <= gistMax+1 && len(env.Cancel) <= envelopeIDMax
 	}
-	return env.Text != "" && utf8.RuneCountInString(env.Text) <= messageTextMax
+	return env.Text != "" && fitsMessageText(env.Text)
 }
+
+// fitsMessageText は、ほかのホストへ運ぶワークルーム宛ての文 text が、本文の上限（messageTextMax）までか
+func fitsMessageText(text string) bool { return utf8.RuneCountInString(text) <= messageTextMax }
 
 // fitsSender は、封筒の送り手が形に合うか: AI（ai）ならそのワークルームの名前があり、利用者（user。matomezu ペイロードだけ）なら無い
 func fitsSender(env Envelope) bool {

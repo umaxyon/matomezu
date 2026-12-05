@@ -4,6 +4,8 @@
 import { z } from "zod"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
 import type { Point, Rect, Size } from "../../../core/geom"
+import { idInText } from "../../../core/id-in-text"
+import { idRef } from "../../../core/id-ref"
 import type { ItemPage } from "../../../core/placed"
 import { kit } from "../kit"
 import { pageArea, paperSize } from "../place/grow"
@@ -31,7 +33,7 @@ export const SCRAP_AREA_AI =
 // スクラップのデータの形: 指すページの id、見る範囲（ページの中身の位置。可変ページの中身をずらす前の位置で持つ）、倍率。
 // 倍率の下限は見る範囲で決まる（scrapScaleFits。この形を広げて使う所が、広げたあとに確かめる）
 export const ScrapSchema = z.strictObject({
-  page: z.string().min(1),
+  page: idRef(z.string().min(1)),
   area: z.strictObject({
     x: z.number(),
     y: z.number(),
@@ -81,7 +83,7 @@ export const SCRAP = kit.defineSubject({
     page: { type: "text", of: s => s.page },
   },
   aiList: { order: { key: "cutAt", dir: "desc" }, limit: 20 },
-  aiBrief: s => `${s.page} ${s.area.w}x${s.area.h} at ${s.area.x},${s.area.y} x${s.scale}`,
+  aiBrief: s => `${idInText(s.page)} ${s.area.w}x${s.area.h} at ${s.area.x},${s.area.y} x${s.scale}`,
 })
 
 // スクラップトレイ: 書庫ホームのシステムフォルダ。中には物を置かず、書庫の画面で開くと、中身の代わりにスクラップ（SCRAP）のサムネイルを並べる

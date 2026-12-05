@@ -265,6 +265,7 @@ export {
   useSearchOpen,
   useSearchPick,
   useSettingControls,
+  useSheetQuestions,
   useShowBook,
   useShowBookmarks,
   useShowControlCenter,

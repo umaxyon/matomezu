@@ -2,7 +2,16 @@
 // 問いは 5 つまで。長い説明は、同じワーカーブックのほかのページに書かせ、問いごとに説明のページ（detail）で指す。図は、同じワーカーブックのほかのページ（図面など）の一部を、問いごとに 1 つのスクラップボックスで映す（映すだけなので、図を直すときは元のページを直す）。
 // 答えを受けるには、同じアクションバルクで answer-sheet-open を並べ、結果の book と binder を fill で入れる
 import { z } from "zod"
-import { findPage, NO_PAGE, NO_WORKROOM, type Point, putPage, type Rect, workroomOfActor } from "../../../plugin-api"
+import {
+  findPage,
+  idRef,
+  NO_PAGE,
+  NO_WORKROOM,
+  type Point,
+  putPage,
+  type Rect,
+  workroomOfActor,
+} from "../../../plugin-api"
 import {
   CANNOT_WRITE,
   pageAddedTo,
@@ -27,7 +36,9 @@ const FIGURE_MAX = { w: FIGURE_WIDTH * 2, h: FIGURE_WIDTH * 1.5 }
 
 const SCRAP = z
   .strictObject({
-    page: z.string().min(1).describe("The id of the page to show a part of (draw it first, in the same worker book)"),
+    page: idRef(z.string().min(1)).describe(
+      "The id of the page to show a part of (draw it first, in the same worker book)",
+    ),
     area: z
       .strictObject({ x: z.number(), y: z.number(), w: z.number().positive(), h: z.number().positive() })
       .describe(SCRAP_AREA_AI),
