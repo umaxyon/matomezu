@@ -4,7 +4,9 @@ import {
   cpuShares,
   loadNote,
   medians,
+  memShares,
   parseCpuLine,
+  parseMemAvailable,
   parseStat,
   placeOf,
   type Ran,
@@ -145,4 +147,25 @@ test("playwright の json の報告から、テストごとのはじめの回を
   })
   expect(ranOf(json)).toEqual([{ key: "screen|a.spec.ts|t", where: "a.spec.ts:3", start: t0, ms: 5, passed: false }])
   expect(ranOf("not json")).toEqual([])
+})
+
+test("メモリは、MemAvailable を MB で読み、RSS を worktree ごとに足して多い順に並べる", () => {
+  expect(parseMemAvailable("MemTotal: 100 kB\nMemAvailable:    2097152 kB\n")).toBe(2048)
+  expect(parseMemAvailable("nothing")).toBeUndefined()
+  const p = (cwd: string, rssMB?: number) => ({ pid: 1, comm: "x", ticks: 0, cwd, rssMB })
+  expect(
+    memShares([p("/w/main", 100), p("/t/feat-work6/web", 300), p("/t/feat-work6", 50), p("/w/main")], trees),
+  ).toEqual([
+    { name: "feat-work6", mb: 350 },
+    { name: "main", mb: 100 },
+  ])
+})
+
+test("落ちたテストの一言に、前後 20 秒の機械のメモリの空きの最小を添える", () => {
+  const run = [ran("x", 10_000, 1000, false)]
+  const samples = [
+    { ...sample(10_000, []), memAvailMB: 3072 },
+    { ...sample(11_000, []), memAvailMB: 1536 },
+  ]
+  expect(loadNote("x.spec.ts:1", run, new Map(), samples)).toBe("（メモリの空き 最小 1.5GB）")
 })
