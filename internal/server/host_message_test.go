@@ -47,6 +47,7 @@ func TestRemovingAWorkroomPurgesItsBook(t *testing.T) {
 	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
 	noticeOf(t, s.URL, a)
 	got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:worker-page-add","args":{"type":"@matomezu/markdown:markdown","title":"memo"}}`, map[string]string{aiwire.ParticipantHeader: a})
+	got = fullIDs(hub, got)
 	var added struct {
 		OK     bool
 		Result struct{ Book string }

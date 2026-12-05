@@ -9,6 +9,7 @@
 import { z } from "zod"
 import { USER } from "../../../core/actor"
 import type { ActionContext, RunContext } from "../../../core/def/action"
+import { idRef } from "../../../core/id-ref"
 import { performById } from "../../../core/perform"
 import { sameData } from "../../../core/same"
 import type { Book } from "../../../core/schema/book"
@@ -21,7 +22,7 @@ import { MAIL, mailAdded, readsMailSender } from "./subject"
 const ChangeSchema = z.strictObject({
   action: z.string().min(1),
   args: z.unknown(),
-  on: z.strictObject({ page: z.string().min(1) }).optional(),
+  on: z.strictObject({ page: idRef(z.string().min(1)) }).optional(),
 })
 const ChangesSchema = z.array(ChangeSchema).min(1).max(50)
 type Change = z.output<typeof ChangeSchema>
@@ -154,8 +155,8 @@ export const PROPOSAL_SEND = kit.defineAction({
     from: z.string().trim().min(1).max(40),
     title: ProposalSchema.shape.title,
     body: z.string().max(SENT_BODY_MAX).optional(),
-    book: z.string().min(1),
-    page: z.string().min(1).optional(),
+    book: idRef(z.string().min(1)),
+    page: idRef(z.string().min(1)).optional(),
     changes: ChangesSchema,
   }),
   run: (now, args, ctx) => {
@@ -204,7 +205,7 @@ const PROPOSAL_CHANGED = kit.name("proposal-changed")
 const PROPOSAL_REFUSED = kit.name("proposal-refused")
 
 const ApplyArgs = z.strictObject({
-  page: z.string().min(1).optional(),
+  page: idRef(z.string().min(1)).optional(),
   changes: ChangesSchema,
   snapshot: SnapshotSchema,
 })

@@ -330,6 +330,12 @@ var ai = map[string]string{"Authorization": "Bearer secret"}
 // testHubs は、テストが立てた常駐の URL → その Hub（link が有効にするため）
 var testHubs sync.Map
 
+// hubOf は、テストが立てた常駐 s の Hub
+func hubOf(s *httptest.Server) *Hub {
+	h, _ := testHubs.Load(s.URL)
+	return h.(*Hub)
+}
+
 // turnOn は、利用者が追加プラグイン id を有効にしたことにする（設定を書き、組み直す）
 func turnOn(t *testing.T, h *Hub, id string) {
 	t.Helper()
@@ -1908,7 +1914,7 @@ func TestRecordsOfAnAddedSubject(t *testing.T) {
 	next(t, screen) // plugins (turned on)
 	perform := func(body string) string {
 		_, got := send(t, "POST", s.URL+"/api/ai/perform", body, ai)
-		return got
+		return fullIDs(hubOf(s), got)
 	}
 	made := perform(`{"action":"ex9:card-add","args":{"name":"apple"}}`)
 	var created struct{ Result struct{ Card string } }
@@ -1958,7 +1964,7 @@ func TestRecordBeingEditedStopsAIActions(t *testing.T) {
 	next(t, screen) // plugins (turned on)
 	perform := func(body string) string {
 		_, got := send(t, "POST", s.URL+"/api/ai/perform", body, ai)
-		return got
+		return fullIDs(hubOf(s), got)
 	}
 	made := perform(`{"action":"ex9:card-add","args":{"name":"apple"}}`)
 	var created struct{ Result struct{ Card string } }

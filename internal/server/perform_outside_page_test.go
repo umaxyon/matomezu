@@ -394,9 +394,10 @@ func TestAICannotChangeABinderOutsideBooksTheUserIsEditing(t *testing.T) {
 func TestTheAICreatesAPageOutsideBooks(t *testing.T) {
 	t.Parallel()
 	store := outsidePageStore(t)
-	s, _ := newServerOn(t, Options{}, store)
+	s, hub := newServerOn(t, Options{}, store)
 	writer := writerAI(t, s.URL)
 	_, drawn := send(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:page-create","args":{"folder":"library-home","type":"@matomezu/drawing:drawing","title":"AI の図"}}`, writer)
+	drawn = fullIDs(hub, drawn)
 	var made struct {
 		OK     bool `json:"ok"`
 		Result struct {

@@ -250,6 +250,7 @@ test("matomezu が出す名前", () => {
     "growOf",
     "grownArea",
     "hasOpenedPage",
+    "idRef",
     "inPaper",
     "inPlaceText",
     "innerOfPiece",

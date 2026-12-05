@@ -11,6 +11,7 @@ import { z } from "zod"
 import type { ActionContext } from "../../../core/def/action"
 import { PARTICIPANT_STATES } from "../../../core/def/subject"
 import type { MessageKey } from "../../../core/i18n/i18n"
+import { idRef } from "../../../core/id-ref"
 import { BIRD_IDS } from "../birds"
 import { BIRD_PALETTE_IDS } from "../birds/colors"
 import { kit } from "../kit"
@@ -201,7 +202,7 @@ export const readsParticipantsIn = (room: string) => ({
 
 const NEW_WORKROOM = z.strictObject({ name: NAME, ...BIRD_ARGS })
 // 外す参加者の id（いる参加者を外して入れる・消すとき。渡した参加者がそのワークルームにいるときだけ外す）
-const OCCUPANT = z.string().min(1).optional()
+const OCCUPANT = idRef(z.string().min(1)).optional()
 
 // ワークルーム room に入っている参加者のうち、外す参加者 occupant だけなら、外す id の並びを返す（誰もいなければ空。別の参加者がいれば null）
 const leaving = (ctx: Pick<ActionContext, "keys">, room: string, occupant: string | undefined): string[] | null => {
@@ -245,10 +246,10 @@ export const PARTICIPANT_ACCEPT = kit.defineAction({
   },
   userOnly: true,
   args: z.union([
-    z.strictObject({ workroom: z.string().min(1), occupant: OCCUPANT }),
+    z.strictObject({ workroom: idRef(z.string().min(1)), occupant: OCCUPANT }),
     z.strictObject({
       newWorkroom: NEW_WORKROOM,
-      discarding: z.strictObject({ workroom: z.string().min(1), occupant: OCCUPANT }).optional(),
+      discarding: z.strictObject({ workroom: idRef(z.string().min(1)), occupant: OCCUPANT }).optional(),
     }),
   ]),
   run: (now, args, ctx) => {
@@ -430,7 +431,7 @@ export const ADMIN_SET = kit.defineAction({
   target: ADMIN_MARK.id,
   reads: args => (args.workroom === "none" ? [] : [{ subject: WORKROOM.id, id: args.workroom }]),
   userOnly: true,
-  args: z.strictObject({ workroom: z.string().min(1) }),
+  args: z.strictObject({ workroom: idRef(z.string().min(1)) }),
   run: (_now, args, ctx) => {
     if (args.workroom !== "none" && ctx.records?.[WORKROOM.id]?.[args.workroom] === undefined)
       return { declined: "the workroom is not there" }

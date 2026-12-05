@@ -582,6 +582,7 @@ func TestAIBulkKeepsItsFill(t *testing.T) {
 		`{"action":"@matomezu/base:page-add","args":{"type":"@matomezu/drawing:drawing"},"on":{"book":"b1"}},` +
 		`{"action":"@matomezu/base:page-update","args":{"title":"足した"},"fill":[{"into":"on.page","result":0,"path":"page"}]}]}`
 	_, got := send(t, "POST", s.URL+"/api/ai/perform", body, writerAI(t, s.URL))
+	got = fullIDs(hub, got)
 	var done struct {
 		OK      bool
 		Results []struct{ Page string }
