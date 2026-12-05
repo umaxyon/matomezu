@@ -692,13 +692,8 @@ test("ブックの中で決着したクエスチョンを消すと、そのア�
   const { book, binder } = asked.result as { book: string; binder: string }
   const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
   const sheet = (opened.result as { sheet: string }).sheet
-  await userPerform(
-    page,
-    "@matomezu/base:answer-sheet-settle",
-    { book, outcome: "cancelled" },
-    { record: sheet },
-    AT_NOW,
-  )
+  // 決着させるのは問うた AI の取り下げ（利用者のキャンセルは問うた AI に知らせを送るので、窓から行わないと常駐が断る）
+  await aiPerform(page, { action: "@matomezu/base:answer-sheet-withdraw", args: {}, on: { record: sheet } }, ai)
   expect((await storedRecords(page.request, "@matomezu/base:answer-sheet")).map(s => s.id)).toContain(sheet)
   expect((await userPerform(page, "@matomezu/base:binder-remove", { binder }, { book }, AT_NOW)).ok).toBe(true)
   expect((await storedRecords(page.request, "@matomezu/base:answer-sheet")).map(s => s.id)).not.toContain(sheet)
