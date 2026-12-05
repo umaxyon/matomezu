@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
+import { capUsable } from "../../scripts/mem-cap"
 import {
   type Attempt,
   attempt,
@@ -387,6 +388,14 @@ test("落ちたら、流し直す前に、はじめの回の跡を残す", async
   const passed: string[] = []
   await runStep(fakeStep(tmp(), 0, { kept: passed }), d, d)
   expect(passed).toEqual([])
+})
+
+test.skipIf(!capUsable())("メモリの上限を超えたステップは、流し直さずに上限で止めたと返す", async () => {
+  const d = tmp()
+  const r = await runStep({ ...fakeStep(d, 0), cmd: ["sh", "-c", "head -c 3G /dev/zero | tail -n 1"], memGB: 1 }, d, d)
+  expect(r.ok).toBe(false)
+  expect(r.rerun).toBe("none")
+  expect(r.failures).toEqual([{ step: "fake", where: "", title: "メモリの上限（1GB）を超えたので止めた" }])
 })
 
 test("流し直してもまた落ちれば、流し直しても落ちたと返す", async () => {

@@ -66,7 +66,13 @@ export const FOLLOW_WORK_CHANGED: FollowStepDef = {
       const target = was ? present(was) : present(room.data.handoffTarget)
       // 会話を空にしたあとに始めるか待つかは、引継ぎ対象チケットと同じ間だけ、直近の切り替えで決めた物を持つ
       const afterSwitch = target && now.kind === "working" ? now.afterSwitch : undefined
-      const { work: _work, handoffTarget: _handoffTarget, afterSwitch: _then, ...rest } = room.data
+      const {
+        work: _work,
+        handoffTarget: _handoffTarget,
+        afterSwitch: _then,
+        waitAllowedAt: _allowed,
+        ...rest
+      } = room.data
       records.push({
         subject: WORKROOM.id,
         id: room.data.id,

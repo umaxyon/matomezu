@@ -158,7 +158,20 @@
 
 /* 参加要求のダイアログ: 要求の中身 */
 .request {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
   margin: 0 0 12px;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.request dd {
+  margin: 0;
+}
+.requestRow {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+.requestLong {
+  grid-column: 1 / -1;
 }

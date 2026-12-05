@@ -119,6 +119,51 @@ func (e *Engine) WorkroomActivities(workrooms []string, src Source) (out map[str
 	return out, err
 }
 
+// StallFacts は、停滞を決めるのに常駐だけが知る、参加者 1 人の様子（base の stall.ts の StallFacts）。時刻は RFC 3339 の文字（無ければ空）
+type StallFacts struct {
+	CalledAt         string   `json:"calledAt,omitempty"`
+	Alive            bool     `json:"alive"`
+	PendingApproval  bool     `json:"pendingApproval"`
+	AskingPermission bool     `json:"askingPermission"`
+	TalkedOn         *WorkKey `json:"talkedOn,omitempty"`
+	TurnStartedAt    string   `json:"turnStartedAt,omitempty"`
+}
+
+// WorkroomStall は、ワークルーム workroom の参加者が時点 now に停滞しているか（停滞なら、その AI に送る文 notice と、文を書いたプラグイン plugin。AI に届く行の出どころに出す）。
+// 作業はレコードから決まるので、レコードを引く口 src を渡す
+func (e *Engine) WorkroomStall(workroom string, facts StallFacts, now time.Time, src Source) (stalled bool, notice, plugin string, err error) {
+	b, err := json.Marshal(facts)
+	if err != nil {
+		return false, "", "", err
+	}
+	defer e.lock(&err)()
+	e.source = src
+	defer func() { e.source = nil }()
+	var got struct {
+		Stalled bool   `json:"stalled"`
+		Notice  string `json:"notice"`
+		Plugin  string `json:"plugin"`
+	}
+	if err := json.Unmarshal([]byte(e.stall(workroom, string(b), float64(now.UnixMilli()))), &got); err != nil {
+		return false, "", "", err
+	}
+	return got.Stalled, got.Notice, got.Plugin, nil
+}
+
+// WorkroomWorkKey は、ワークルーム workroom の作業のレコード（作業中でなければ nil）。作業はレコードから決まるので、レコードを引く口 src を渡す
+func (e *Engine) WorkroomWorkKey(workroom string, src Source) (key *WorkKey, err error) {
+	defer e.lock(&err)()
+	e.source = src
+	defer func() { e.source = nil }()
+	raw := e.workKey(workroom)
+	if raw == "" {
+		return nil, nil
+	}
+	key = &WorkKey{}
+	err = json.Unmarshal([]byte(raw), key)
+	return key, err
+}
+
 // MyWorkdesk は、AI のワークルームの作業机（base の myWorkdeskIn）: ワークルームのフォルダの id（無ければ空）、ワーカーブックの id（まだ無ければ空）、
 // ワーカーブックが作業のブックなら、ワークルーム自身のブックの id（ほかは空）、作業中なら取り組んでいる作業のレコード（空きなら nil）、参加の文に足す英語の文
 type MyWorkdesk struct {
