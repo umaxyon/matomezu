@@ -5,6 +5,7 @@ import { createPortal } from "react-dom"
 import { belowOf } from "./ChoiceBubble"
 import type { BubbleAt } from "./fit"
 import styles from "./HelpButton.module.css"
+import { onPressAnywhere } from "./iframes"
 import { usePlacedBubble } from "./use-placed-bubble"
 
 // label はボタンの読み上げの名前（「？」だけでは何の説明か分からないので、説明する物の名前を添える）。
@@ -63,10 +64,10 @@ function HelpBubble({
       e.stopPropagation()
       onClose()
     }
-    document.addEventListener("pointerdown", outside, true)
+    const stopPress = onPressAnywhere(outside)
     document.addEventListener("keydown", onEscape, true)
     return () => {
-      document.removeEventListener("pointerdown", outside, true)
+      stopPress()
       document.removeEventListener("keydown", onEscape, true)
     }
   }, [anchor, onClose])

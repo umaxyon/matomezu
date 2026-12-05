@@ -47,6 +47,7 @@ import {
   usePerformOrToast,
   useRecordAnnotationsOf,
 } from "../utils/annotation-hooks"
+import { onPressAnywhere } from "../utils/iframes"
 import { useAnnotationEditLock } from "../utils/useEditLock"
 import { useNow } from "../utils/useNow"
 import {
@@ -142,8 +143,7 @@ function StandBox({
       if (at instanceof Element && inTextAssist(at)) return
       if (!writtenRef.current && ref.current && !ref.current.contains(at)) reset()
     }
-    document.addEventListener("pointerdown", onPointerDown, true)
-    return () => document.removeEventListener("pointerdown", onPointerDown, true)
+    return onPressAnywhere(onPointerDown)
   }, [reset])
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== "Escape") return

@@ -15,6 +15,7 @@ import { useActor, useLayout, useMatomezuState, useReadState } from "../../../ui
 import { useCoreCatalog, useUiCatalog } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { inTextAssist } from "../text/text-target"
+import { elementOf, onPressAnywhere } from "../utils/iframes"
 import { POPUP_KEEPS } from "../utils/popup-keeps"
 import {
   PressClosedContext,
@@ -56,7 +57,7 @@ export function RightSidePanel() {
   useEffect(() => {
     const onPointerDown = (e: PointerEvent) => {
       pressClosed.current = false
-      const target = e.target instanceof Element ? e.target : null
+      const target = elementOf(e.target) // HTML のページ（iframe）の中の要素は別の窓の物なので、instanceof では見ない
       if (!stage || !target) return
       const s = read()
       const tool = stageToolOf(catalog, s.window, stage, s, actor)
@@ -68,8 +69,7 @@ export function RightSidePanel() {
       pressClosed.current = true
       close(stage)
     }
-    document.addEventListener("pointerdown", onPointerDown, true)
-    return () => document.removeEventListener("pointerdown", onPointerDown, true)
+    return onPressAnywhere(onPointerDown)
   }, [stage, read, catalog, actor, close, pressClosed])
   return (
     <aside
