@@ -62,6 +62,9 @@ const stop = async (p: Bun.Subprocess) => {
 }
 watch = startWatch()
 serve = startServe()
+// 止められたら子も止める（子を残すと、ポートを持ったままの常駐が残る）
+process.on("SIGINT", () => end(130))
+process.on("SIGTERM", () => end(143))
 
 const gitHead = () => {
   const r = Bun.spawnSync(["git", "rev-parse", "HEAD"])
