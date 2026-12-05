@@ -180,10 +180,15 @@ func (c *serveCmd) Run() error {
 			}
 		}
 	}()
-	if err := setHost(hub, h); err != nil {
-		return err
+	loopback := loopbackOnly()
+	if loopback {
+		fmt.Fprintln(os.Stderr, loopbackOnlyEnv+": the host entrance and the LAN screen are not opened")
+	} else {
+		if err := setHost(hub, h); err != nil {
+			return err
+		}
+		defer hub.CloseHostEntrance()
 	}
-	defer hub.CloseHostEntrance()
 	port, err := listenPort(h, c.Port)
 	if err != nil {
 		return err
@@ -225,8 +230,10 @@ func (c *serveCmd) Run() error {
 		Web: webFS, Token: token, Version: version, Stop: stop, Hub: hub,
 		URL: url, Open: browser.Open, Cookies: server.NewScreenCookies(cookieKeys, saveCookieKeys),
 	})
-	if err := setLANScreen(hub, h, handler); err != nil {
-		return err
+	if !loopback {
+		if err := setLANScreen(hub, h, handler); err != nil {
+			return err
+		}
 	}
 	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	srv.RegisterOnShutdown(hub.CloseAll)
