@@ -3,11 +3,10 @@
 // その間にほかの変更が同じ所を変えていれば、ぶつかりとして断る（base/utils/restored-tables.ts の restoredTables）。置き直すと木の決まりや同じ名前の決まりを破るなら、
 // 土台が断る（元の名前がほかの物に使われた、など）。置き直しても何も変わらなければ、断りの種類 REVERT_UNCHANGED で断る。利用者だけ（userOnly）
 import { z } from "zod"
-import { declined } from "../../../core/def/action"
 import type { HistoryStep } from "../../../core/history"
 import { DECLINED_UNCHANGED, PatchSchema, patchesToward } from "../history/restore"
 import { kit } from "../kit"
-import { restoredTables } from "../utils/restored-tables"
+import { isNotRestored, notRestoredDeclined, restoredTables } from "../utils/restored-tables"
 
 export const LibraryRevertArgs = z.strictObject({
   pages: z.record(z.string(), PatchSchema),
@@ -34,8 +33,6 @@ export const LIBRARY_REVERT = kit.defineAction({
   run: (library, args) => {
     const next = restoredTables(library, args)
     if (next === library) return DECLINED_UNCHANGED
-    return next
-      ? { next, result: {} }
-      : declined("another change has changed what this step changed since, so it is not put back")
+    return isNotRestored(next) ? notRestoredDeclined(next) : { next, result: {} }
   },
 })

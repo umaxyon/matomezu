@@ -3,7 +3,7 @@
 // entry-rename は、その名前を変える。folder-create は、フォルダを作る。どれも、エントリの中身は変えない。
 // 同じフォルダの中に同じ名前は置けない（土台が title-taken で断る）。entry-move の onConflict が number なら、番号を付けた名前にして入れる
 import { z } from "zod"
-import { declined } from "../../../core/def/action"
+import { type Declined, declined } from "../../../core/def/action"
 import { CREATES_NOTHING, type LibraryTargets } from "../../../core/def/permission-scope"
 import { placeOf } from "../../../core/entries"
 import { retitled, titleOf } from "../../../core/entry-titles"
@@ -16,8 +16,11 @@ import { withDateFolder } from "./date-folder"
 import {
   holdsEntries,
   isNotOverwritten,
+  MOVES,
   moveDeclined,
-  movesInto,
+  moveIntoCheck,
+  type NotMovedInto,
+  notPlacedDeclined,
   numbered,
   overwriteDeclined,
   overwritten,
@@ -27,15 +30,31 @@ import {
 } from "./entries"
 import { carriedEntry, movedWithBinders, NEW_BINDER } from "./moves"
 
-// エントリ entry がゴミ箱の外のどこにも入っていない（placedOutsideTrash に無い）断り
-const notPlacedDeclined = (entry: string) => ({
-  declined: `entry: ${idInText(entry)} is not in the library home, a folder, a book or a binder outside the trash`,
-})
-
-// エントリ entry を into へ動かすのを、書庫が対象のアクションが扱わない（movesInto が false）断り（どの決まりかは movesInto が答えないので、決まりを並べる）
-const notMovedIntoDeclined = (entry: string, into: string) => ({
-  declined: `into: ${idInText(into)} does not take ${idInText(entry)}: it must be a folder, the library home, a book or a binder outside the trash; a book or a folder goes only into the library home or a folder; a page of a type kept in binders goes from its binder into a binder of its type with the same paper and orientation, or into a place that is not a binder; other pages do not go into a binder; an empty binder stays in its book`,
-})
+// エントリ entry を into へ動かすのを、書庫が対象のアクションが扱わない訳 why（moveIntoCheck の答え）の断り
+function notMovedIntoDeclined(why: NotMovedInto, entry: string, into: string): Declined {
+  const e = idInText(entry)
+  const to = idInText(into)
+  switch (why) {
+    case "not-placed":
+      return notPlacedDeclined(entry)
+    case "no-folder":
+      return { declined: `into: there is no folder ${to}` }
+    case "into-trash":
+      return { declined: `into: ${to} is the trash or in it` }
+    case "loose-page-into-binder":
+      return { declined: `into: ${to} is a binder, and ${e} is a page of a type not kept in binders` }
+    case "grouped-page-outside-binder":
+      return { declined: `entry: ${e} is a page of a type kept in binders, but it is not in a binder` }
+    case "binder-of-another-type":
+      return { declined: `into: binder ${to} is of another page type than ${e}` }
+    case "paper-differs":
+      return { declined: `into: the pages of binder ${to} differ from ${e} in paper or orientation` }
+    case "empty-binder-leaves-book":
+      return { declined: `entry: binder ${e} is empty, and an empty binder stays in its book` }
+    case "into-book-or-binder":
+      return { declined: `into: ${to} is a book or a binder, and ${e} goes only into the library home or a folder` }
+  }
+}
 
 export const FOLDER_CREATE = kit.defineAction({
   id: "folder-create",
@@ -85,10 +104,8 @@ export const ENTRY_MOVE = kit.defineAction({
   }),
   run: (library, args, ctx) => {
     const naming = ctx.naming
-    if (!placedOutsideTrash(library.folders, args.entry) || !movesInto(ctx.catalog, library, args.entry, args.into))
-      return !placedOutsideTrash(library.folders, args.entry)
-        ? notPlacedDeclined(args.entry)
-        : notMovedIntoDeclined(args.entry, args.into)
+    const why = moveIntoCheck(ctx.catalog, library, args.entry, args.into)
+    if (why !== MOVES) return notMovedIntoDeclined(why, args.entry, args.into)
     const done = movedWithBinders(ctx.catalog, library, args.entry, args.into, args.index, naming, () => ctx.newId())
     if (isMoveRefusal(done)) return moveDeclined(done, args.entry, args.into)
     const { next: moved, carried, made } = done
@@ -97,8 +114,7 @@ export const ENTRY_MOVE = kit.defineAction({
     if (args.onConflict !== "number" || placeOf(library.folders, carried.id)?.holder.id === args.into)
       return { next: moved, result: NO_RESULT }
     const next = numbered(moved, carried.kind, carried.id, args.into, naming)
-    if (!next)
-      return { declined: `${idInText(carried.id)} has no title to number, or ${idInText(args.into)} is not there` }
+    if ("declined" in next) return next
     const title = titleOf(next, carried.kind, carried.id, naming)
     return { next, result: next === moved || title === undefined ? NO_RESULT : { title } }
   },
@@ -131,10 +147,8 @@ export const ENTRY_MOVE_OVER = kit.defineAction({
     const { catalog, naming } = ctx
     const newId = () => ctx.newId()
     const replaces = args.replaces ?? REPLACES_NOTHING
-    if (!placedOutsideTrash(library.folders, args.entry) || !movesInto(catalog, library, args.entry, args.into))
-      return !placedOutsideTrash(library.folders, args.entry)
-        ? notPlacedDeclined(args.entry)
-        : notMovedIntoDeclined(args.entry, args.into)
+    const why = moveIntoCheck(catalog, library, args.entry, args.into)
+    if (why !== MOVES) return notMovedIntoDeclined(why, args.entry, args.into)
     const carried = carriedEntry(catalog, library, args.entry, args.into)
     if (!carried) return { declined: `entry: ${idInText(args.entry)} is not in any folder` }
     // 作るバインダの名前は重なりに番号を付けるので、消す物は無い（entry-move と同じ結果）

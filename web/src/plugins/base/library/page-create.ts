@@ -9,7 +9,7 @@ import { CREATES_NOTHING } from "../../../core/def/permission-scope"
 import { titlesIn } from "../../../core/entry-titles"
 import { HOME_ID, type HomeOrFolder, type Library } from "../../../core/folders"
 import { bookOf, withBinderEntry } from "../../../core/folders-books"
-import { outsideBinderIn, pinnedCount } from "../../../core/folders-tree"
+import { bookIdOf, inTrash, outsideBinderIn, pinnedCount } from "../../../core/folders-tree"
 import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import { inspect } from "../../../core/inspect"
@@ -101,26 +101,37 @@ const typeLetsAdd = (ctx: Ctx, type: string): boolean =>
 // ページのタイプが page-add を外しているときの断り（ブックの中で、アクションデリゲートが断るときと同じ文）
 const NOT_ADDABLE: Declined = delegatedDeclined({ ok: false, reason: "not-allowed" }, PAGE_ADD.id)
 
+// ブックの外のバインダとして開けない（outsideBinderIn に無い）バインダ binder の断り: ブックの中に在る・ゴミ箱の中に在る・読めないページが在る
+function unreadBinderDeclined(library: Library, binder: string): Declined {
+  const b = idInText(binder)
+  const book = bookIdOf(library.folders, binder)
+  if (book !== undefined)
+    return {
+      declined: `folder: binder ${b} is in book ${idInText(book)}: give the book as folder and the binder as into.binder`,
+    }
+  if (inTrash(library.folders, binder)) return { declined: `folder: binder ${b} is in the trash` }
+  return { declined: `folder: binder ${b} has a page that cannot be read` }
+}
+
 // フォルダ folder（ブック・ブックの外のバインダ・書庫ホーム・フォルダ）にページを作る。
 // replaces（REPLACES_NOTHING でなければ）は、書庫ホーム・フォルダの直下の同じ名前のその物を消して、その位置に作る（同じ名前の物がそれと違えば断る）
 function createdIn(library: Library, folder: string, args: Args, ctx: Ctx, replaces = REPLACES_NOTHING) {
   const holder = library.folders[folder]
   if (holder?.folderRole === "book") {
-    const book = placedOutsideTrash(library.folders, folder) === undefined ? undefined : bookOf(library, folder)
-    const done = book && ctx.delegate.perform(book, PAGE_ADD.id, args)
-    if (!done) return { declined: `folder: book ${idInText(folder)} is in the trash or cannot be read` }
+    if (placedOutsideTrash(library.folders, folder) === undefined)
+      return { declined: `folder: book ${idInText(folder)} is in the trash` }
+    const book = bookOf(library, folder)
+    if (!book) return { declined: `folder: book ${idInText(folder)} cannot be read` }
+    const done = ctx.delegate.perform(book, PAGE_ADD.id, args)
     if (!done.ok) return delegatedDeclined(done, PAGE_ADD.id)
     return { next: withBook(library, done.next), result: { ...(done.result as NewPageResult), folder } }
   }
   if (holder?.folderRole === "binder") {
     // ブックの外のバインダ: その中に足す（into は書かないか、そのバインダを名指す）
     const binder = outsideBinderIn(library, folder)
-    if (!binder || (args.into && !("binder" in args.into && args.into.binder === folder)))
-      return {
-        declined: !binder
-          ? `folder: binder ${idInText(folder)} is in a book, in the trash, or has a page that cannot be read (for a binder in a book, give the book as folder and the binder as into.binder)`
-          : `into: the page goes into binder ${idInText(folder)} itself, so leave into out`,
-      }
+    if (!binder) return unreadBinderDeclined(library, folder)
+    if (args.into && !("binder" in args.into && args.into.binder === folder))
+      return { declined: `into: the page goes into binder ${idInText(folder)} itself, so leave into out` }
     if (!typeLetsAdd(ctx, args.type)) return NOT_ADDABLE
     const done = withNewPage(
       ctx.catalog,
@@ -134,12 +145,13 @@ function createdIn(library: Library, folder: string, args: Args, ctx: Ctx, repla
       ? { declined: `binder ${idInText(binder.id)} did not stay after the page was added` }
       : { next: withBinderEntry(library, binder, now), result: { ...done.result, folder } }
   }
-  if (!holder || !holdsEntries(library.folders, folder))
-    return {
-      declined: !holder
-        ? `folder: there is no folder ${idInText(folder)}`
-        : `folder: ${idInText(folder)} is not a book, a binder outside a book, the library home or a folder outside the trash`,
-    }
+  if (!holder) return { declined: `folder: there is no folder ${idInText(folder)}` }
+  if (!holdsEntries(library.folders, folder))
+    return holder.folderRole === "trash" || inTrash(library.folders, folder)
+      ? { declined: `folder: ${idInText(folder)} is the trash or in it` }
+      : {
+          declined: `folder: ${idInText(folder)} is ${holder.folderRole === "backyard" ? "a backyard" : "the folder of unreadable entries"}, where pages are not made`,
+        }
   // 書庫ホームでは、先頭に並ぶシステムフォルダより前に置けない
   const { index, ...rest } = args
   if (index !== undefined && folder === HOME_ID && index < pinnedCount(library.folders))

@@ -18,7 +18,6 @@ import {
 import {
   ANSWER_SHEET,
   type AnswerSheet,
-  CANNOT_WRITE,
   pageAddedTo,
   SCRAP_AREA_AI,
   type Scrap,
@@ -113,17 +112,21 @@ export const QUESTION_ASK = kit.defineAction({
             figureTooLarge({ area: q.scrap.area, scale: q.scrap.scale ?? 1 })
           if (declined !== null) return { declined }
           const found = findPage(next, made.result.page)
-          if (found === NO_PAGE) return CANNOT_WRITE
+          if (found === NO_PAGE)
+            return {
+              declined: `the question page ${idInText(made.result.page)} was not in the worker book after it was added; this is a fault of the action, not of the request: tell the user`,
+            }
           const props = { page: q.scrap.page, area: q.scrap.area, scale: q.scrap.scale ?? 1 }
           next = putPage(next, { ...found.page, items: [{ id: ctx.newId(), item: SCRAP_BOX, x: 0, y: 0, props }] })
         }
       }
-      return binder === undefined ? CANNOT_WRITE : { book: next, result: { binder, pages } }
+      return binder === undefined
+        ? {
+            declined:
+              "no binder was made for the questions; this is a fault of the action, not of the request: tell the user",
+          }
+        : { book: next, result: { binder, pages } }
     })
-    if (done === CANNOT_WRITE)
-      return {
-        declined: `the worker book of the workroom ${idInText(room)} could not be read or made`,
-      }
     if ("declined" in done) return done
     return { next: done.next, result: { book: done.book, ...done.result } }
   },

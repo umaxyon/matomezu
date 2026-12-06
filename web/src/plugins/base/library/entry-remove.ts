@@ -14,14 +14,29 @@ import { PAGE_REMOVE } from "../pages/page-remove"
 import { removePage } from "../utils/lineup"
 import { delegatedDeclined } from "../utils/refusal"
 import { withBook } from "../utils/with-book"
-import { bookHolding, placedOutsideTrash, removesInside } from "./entries"
+import {
+  bookHolding,
+  inBackyardDeclined,
+  notPlacedDeclined,
+  placedOutsideTrash,
+  removeCheck,
+  unreadHolderDeclined,
+} from "./entries"
 
-// 書庫 library から entry を消した書庫（消す物（removesInside）でないか、ページのタイプが本体のアクションを外していれば、断り）。
+// 書庫 library から entry を消した書庫（消す物（removeCheck）でないか、ページのタイプが本体のアクションを外していれば、断り）。
 // ブックの中の物は、本体のアクションをアクションデリゲートで行う。ブックの外のバインダの中のページは、ページのタイプで page-remove を使えるかを問う
 function withoutEntry(library: Library, entry: string, ctx: RunContext): Library | Declined {
-  if (!removesInside(library.folders, entry))
+  const holder = placedOutsideTrash(library.folders, entry)?.holder
+  const why = removeCheck(library.folders, entry)
+  if (!holder || why === "not-placed") return notPlacedDeclined(entry)
+  if (why === "directly-in-folder")
     return {
-      declined: `entry: ${idInText(entry)} is not a page or a binder in a book, or a page in a binder outside a book other than its last page (for an entry directly in the library home or a folder, use entry-trash)`,
+      declined: `entry: ${idInText(entry)} is directly in the library home or a folder: move it to the trash with entry-trash`,
+    }
+  if (why === "in-backyard") return inBackyardDeclined(entry)
+  if (why === "last-in-binder")
+    return {
+      declined: `entry: ${idInText(entry)} is the last page of binder ${idInText(holder.id)}, which is not in a book: move the binder to the trash with entry-trash`,
     }
   const book = bookHolding(library, entry)
   if (book) {
@@ -32,14 +47,10 @@ function withoutEntry(library: Library, entry: string, ctx: RunContext): Library
         : ctx.delegate.perform(book, PAGE_REMOVE.id, { page: entry })
     return done.ok ? withBook(library, done.next) : delegatedDeclined(done, action)
   }
-  const holder = placedOutsideTrash(library.folders, entry)?.holder
-  const was = holder?.folderRole === "binder" ? outsideBinderIn(library, holder.id) : undefined
-  if (!was || inspect(ctx.catalog, { kind: "type", action: PAGE_REMOVE.id, type: was.pageType }).value !== true)
-    return !was
-      ? {
-          declined: `entry: the binder holding ${idInText(entry)} is in a book, in the trash, or has a page that cannot be read`,
-        }
-      : delegatedDeclined({ ok: false, reason: "not-allowed" }, PAGE_REMOVE.id)
+  const was = holder.folderRole === "binder" ? outsideBinderIn(library, holder.id) : undefined
+  if (!was) return unreadHolderDeclined(library.folders, entry, holder.id)
+  if (inspect(ctx.catalog, { kind: "type", action: PAGE_REMOVE.id, type: was.pageType }).value !== true)
+    return delegatedDeclined({ ok: false, reason: "not-allowed" }, PAGE_REMOVE.id)
   const now = findBinder(removePage({ id: was.id, lineup: [was] }, entry), was.id)
   return now === NO_BINDER
     ? { declined: `binder ${idInText(was.id)} does not stay after removing ${idInText(entry)}` }
