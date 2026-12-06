@@ -28,7 +28,7 @@ export interface Loaded {
 export interface HostClient {
   load(): Promise<Loaded>
   log(text: string, ...more: unknown[]): void // 調べるための記録を、画面のコンソールに出し、常駐のログにも残す（createMatomezu の log に渡す）
-  observe(bulk: DoneBulk): Promise<HostAnswer> // 画面で行ったアクションバルクを渡し、ホストが確かめた答えを待つ（createMatomezu の observe に渡す）
+  observe(bulk: DoneBulk, answered: boolean): Promise<HostAnswer> // 画面で行ったアクションバルクを渡し、ホストが確かめた答えを待つ（createMatomezu の observe に渡す。answered もそこと同じ）
   // 窓を読み直す（つないだインスタンスの書きかけ置き場の書きかけを運ぶ。つなぐ前なら、読み直す前の窓が運んだ書きかけを運び直す。createMatomezu の reloadWindow に渡す）
   reload(): void
   connect(instance: MatomezuInstance): () => void // load で読んだもので作ったインスタンスとつなぐ（外の変化を入れ、残す）。切る関数を返す
