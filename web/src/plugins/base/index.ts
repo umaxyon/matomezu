@@ -30,7 +30,7 @@ import {
 } from "./close-request"
 import { CONTEXT_MENU_STATES, MENU_CLOSE, MENU_KEYS, type PRESSED_ANCHOR } from "./context-menu"
 import { DIALOG_CLOSE, DIALOG_KEYS, DIALOG_SUBMIT } from "./dialog-host"
-import { EXAMPLES_CHECK } from "./examples"
+import { EXAMPLE_COPY, EXAMPLES_CHECK } from "./examples"
 import { HISTORY_KEYS, HISTORY_REVERT, REDO, UNDO } from "./history"
 import { IMAGE_VIEW_DIALOG } from "./image-attach"
 import { kit } from "./kit"
@@ -761,6 +761,7 @@ export const BASE = defineBuiltin(
       LIBRARY_REFERENCE_ADD,
       LIBRARY_REFERENCE_REMOVE,
       PAGE_CREATE,
+      EXAMPLE_COPY,
       PAGE_CREATE_OVER,
       ENTRY_TRASH,
       ENTRY_RESTORE,
@@ -1181,6 +1182,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-reference-add": typeof LIBRARY_REFERENCE_ADD
     "@matomezu/base:library-reference-remove": typeof LIBRARY_REFERENCE_REMOVE
     "@matomezu/base:page-create": typeof PAGE_CREATE
+    "@matomezu/base:example-copy": typeof EXAMPLE_COPY
     "@matomezu/base:page-create-over": typeof PAGE_CREATE_OVER
     "@matomezu/base:entry-trash": typeof ENTRY_TRASH
     "@matomezu/base:entry-restore": typeof ENTRY_RESTORE

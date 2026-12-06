@@ -71,7 +71,7 @@ const langsOf = (catalog: CoreCatalog): Lang[] => [
 
 const pluginOf = (id: string): string => id.slice(0, id.indexOf(":"))
 
-// 作例の決まり: id が同じでない（E001）・名乗ったタイプのプラグインの id で始まる（E147）・タイプがページを写せる（E148）・
+// 作例の決まり: id が同じでない（E001）・名乗ったタイプのプラグインの id で始まる（E147）・タイプがページを写せ、バインダにまとまらない（E148）・
 // どの言語でも、そのタイプのページとして読め（形・holds）、ページの問題が無い（E149）。アクションが名指す作例が在る（E150）
 export const EXAMPLES_CHECK: CatalogCheckDef = catalog => {
   const examples = examplesOf(catalog)
@@ -86,7 +86,9 @@ export const EXAMPLES_CHECK: CatalogCheckDef = catalog => {
       return readablePage(catalog, page, false) === undefined || pageProblem(catalog, page) !== null
     })
     if (lang !== undefined) return [problem("E149", { id: def.id, type, lang })]
-    return duplicateProblem(catalog, examplePage(catalog, example, "en")) === null
+    // バインダにまとまるタイプは、写しをブックの外に 1 ページで置けない
+    const copiable = catalog.pageTypes.get(type)?.grouping !== "binder"
+    return copiable && duplicateProblem(catalog, examplePage(catalog, example, "en")) === null
       ? []
       : [problem("E148", { id: def.id, type })]
   })

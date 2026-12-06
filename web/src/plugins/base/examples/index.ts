@@ -1,4 +1,5 @@
 // 作例（examples.ts）: ページのタイプが名乗る、そのタイプで書ける図の例と、その決まりの確かめ
+export { EXAMPLE_COPY } from "./example-copy"
 export {
   EXAMPLES_CHECK,
   type ExampleDef,
