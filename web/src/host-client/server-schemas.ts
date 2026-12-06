@@ -81,6 +81,11 @@ export const NoticeSchema = z.object({
   moved: z.array(z.object({ code: z.enum(MOVED_CODES), type: z.string().optional(), count: z.number().int() })),
   returned: z.number().int(),
 })
+// 読み直す前の窓が運んだ、まだ確かめられていなかったアクションバルク（送った順。中身は常駐が確かめる）と、それを書いた窓が開いたときの常駐のデータの形
+export const UnconfirmedSchema = z.object({
+  dataVersion: z.number().int(),
+  bulks: z.array(z.object({ key: z.string().min(1), done: z.array(z.looseObject({ action: z.string() })).min(1) })),
+})
 export const PluginsSchema = z.object({
   moved: NoticeSchema.shape.moved.optional(),
   returned: z.number().int().optional(),

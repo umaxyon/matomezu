@@ -26,11 +26,21 @@ export async function openTell(page: Page, target: Locator): Promise<string> {
 
 const BIRD = "@matomezu/base:bird"
 
-// スタンドの送り先の並びで、ワークルームの名前 name の行を押す
+// スタンドのタブ「個別指示」を押す（管理者がいると、スタンドは「管理者経由」で開く）
+export async function directTab(page: Page) {
+  const tab = tellStand(page).getByRole("tab", { name: "個別指示", exact: true })
+  await tab.click()
+  await expect(tab).toHaveAttribute("aria-selected", "true")
+}
+
+// スタンドの「個別指示」のタブの送り先の並びで、ワークルームの名前 name の行を押す
 export async function chooseRecipient(page: Page, name: string) {
+  await directTab(page)
   const recipients = tellStand(page).getByRole("group", { name: "送り先", exact: true })
-  await recipients.getByText(name, { exact: true }).click()
-  await expect(recipients.getByRole("radio", { name })).toBeChecked()
+  // 行の名前には（管理者）（空室）などが添わる
+  const shown = new RegExp(`^${name}(（.+）)*$`)
+  await recipients.getByText(shown).click()
+  await expect(recipients.getByRole("radio", { name: shown })).toBeChecked()
 }
 
 // スタンド stand の「読んだら消す」のチェックボックス

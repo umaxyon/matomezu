@@ -20,6 +20,7 @@ import { useMatomezuState, useReadState, useStoreActions } from "../../../ui/sto
 import { useActions, useAllowedOnRecords, useCoreCatalog } from "../../../ui/view-hooks"
 import { Confirm } from "../dialog-host/Confirm"
 import { ActionButton } from "../dialog-host/FormParts"
+import { ImageThumbs } from "../image-attach/ImageThumbs"
 import { kit } from "../kit"
 import { TRASH } from "../library/icons"
 import type { Participant } from "../participant"
@@ -38,7 +39,6 @@ import { usePersonSender } from "./addressees"
 import { mailSenderBird } from "./bookmark-display"
 import { OUTBOX_LETTER_WRITE_DIALOG } from "./dialogs"
 import { useInboxRows, useMailbox, useOutboxLetterWritable, useShowMailPlaceAt } from "./hooks"
-import { ImageThumbs } from "./ImageThumbs"
 import {
   checkAllState,
   checkAllToggled,

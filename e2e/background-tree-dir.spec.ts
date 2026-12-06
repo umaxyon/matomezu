@@ -77,7 +77,7 @@ test("ツリー: 背景編集モードで文字枠を置くと、そのまま文
   await page.mouse.down()
   await page.mouse.move(box.x + 300, box.y + 180, { steps: 6 })
   await page.mouse.up()
-  await expect(page.locator("textarea")).toBeFocused() // 節の書き換えに取られず、文字枠の入力Formが開く
+  await expect(page.getByRole("textbox", { name: "文字枠", includeHidden: true })).toBeFocused() // 節の書き換えに取られず、文字枠の入力Formが開く
   await page.keyboard.type("組織図")
   await page.mouse.click(box.x + 500, box.y + 400)
   await expect(page.getByText("組織図")).toBeVisible()
@@ -150,12 +150,12 @@ test("ツリーの背景編集モード: 確定した文字枠は、文字の上
   const at = (await item.boundingBox())!
   // 未選択のまま、文字の上
   await realDoubleClick(page, at.x + 10, at.y + at.height / 2)
-  await expect(page.locator("textarea")).toBeFocused()
+  await expect(page.getByRole("textbox", { name: "文字枠", includeHidden: true })).toBeFocused()
   await page.keyboard.press("Escape")
-  await expect(page.locator("textarea")).toHaveCount(0)
+  await expect(page.getByRole("textbox", { name: "文字枠", includeHidden: true })).toHaveCount(0)
   // 選択済みのまま、枠の余白（右の端）
   await realDoubleClick(page, at.x + at.width - 4, at.y + at.height - 4)
-  await expect(page.locator("textarea")).toBeFocused()
+  await expect(page.getByRole("textbox", { name: "文字枠", includeHidden: true })).toBeFocused()
 })
 
 test("ディレクトリ構成図の背景編集モード: 確定した文字枠を実際のマウスの 2 回押しで再編集できる", async ({ page }) => {
@@ -178,7 +178,7 @@ test("ディレクトリ構成図の背景編集モード: 確定した文字枠
   const item = items(page).filter({ hasText: "メモ" })
   const at = (await item.boundingBox())!
   await realDoubleClick(page, at.x + 8, at.y + at.height / 2)
-  await expect(page.locator("textarea")).toBeFocused()
+  await expect(page.getByRole("textbox", { name: "文字枠", includeHidden: true })).toBeFocused()
 })
 
 // ツリーは、選んでいる節を中央に置き、ほかを暗くする（節のフォーカス）。背景編集モードに入るときは外してページ全体を収め、出ても外れたまま・見え方も変えない

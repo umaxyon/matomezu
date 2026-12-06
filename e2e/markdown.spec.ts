@@ -198,7 +198,8 @@ test("ソースのペインに書くと描いた文書が変わる（読むの�
   await page.keyboard.type("本文")
   await expect(field()).toHaveValue("# 見出し\n\t本文")
   await page.keyboard.press("ControlOrMeta+z")
-  await expect(field()).toHaveValue("")
+  // 元に戻すは、送った書き込みの答えが全部来てから行う（書き込みは 1 字ごとに答えを待って 1 つずつ送る）。戻るのを長めに待つ
+  await expect(field()).toHaveValue("", { timeout: 20_000 })
   await page.keyboard.press("ControlOrMeta+Shift+z")
   await expect(field()).toHaveValue("# 見出し\n\t本文")
 })

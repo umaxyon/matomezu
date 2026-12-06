@@ -93,7 +93,8 @@ test("行の編集で書いた本文は、確定の前からリストの行に�
   const body = edit.getByLabel("本文", { exact: true })
   await body.fill("中止")
   await selectText(body, 0, 2)
-  await edit.getByRole("toolbar", { name: "本文の装飾" }).getByRole("button", { name: "エラー" }).click()
+  // 装飾のボックスはキャプションの入力Form にもあるので、本文の入力Form と同じ枠の中の物を押す
+  await body.locator("..").getByRole("toolbar", { name: "文字の装飾" }).getByRole("button", { name: "エラー" }).click()
   const span = list.getByRole("listitem").first().locator("span", { hasText: "中止" })
   await expect(span).toHaveCSS("color", "rgb(220, 38, 38)")
   await edit.getByRole("button", { name: "キャンセル" }).click()

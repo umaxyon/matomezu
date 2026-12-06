@@ -1,10 +1,11 @@
 // ディレクトリ構成図の中身のデータ: ページのフィールド root（根のフォルダ）に、中身（フォルダとファイル）を children の入れ子で持つ。位置は持たず、並べ方から決める（layout.ts）。
 // どの中身も id・種類（kind）・名前・説明（description。行の右に並べて見せる 1 行）・アイコン（icon。種類ごとに選べる絵の名前。無ければ種類の既定の絵）を持ち、
 // フォルダは閉じているか（closed）と中身を持てる。
-// 名前と説明は、base の本文の装飾（**太字**・{色:文字}）で書ける。同じフォルダに同じ名前があってもよい（id で見分ける）。
+// 名前と説明は、base の文字の装飾（**太字**・{色:文字}）で書ける。同じフォルダに同じ名前があってもよい（id で見分ける）。
 // id は呼び出す側が書かず、アクションが振る（足すときに受ける形は NewNodeSchema）
 import { z } from "zod"
 import { NO_PAGE } from "../../../plugin-api"
+import { richText } from "../../base"
 
 export const KINDS = ["folder", "file"] as const
 export type Kind = (typeof KINDS)[number]
@@ -34,21 +35,14 @@ export interface DirFolder {
 
 export type DirNode = DirFile | DirFolder
 
-// 名前の形（装飾の書き方を AI に見せる）
-const nameText = () =>
-  z
-    .string()
-    .describe(
-      "Name. **bold** makes it bold and {name:text} colors it with a text color (name from textColors); unpaired marks stay as they are, and a \\ before *, {, } or \\ keeps that character as it is",
-    )
+// 名前の形
+export const nameText = () => richText("Name.")
 
-// 説明の形（行の右に並べて見せる 1 行。装飾の書き方を AI に見せる）
+// 説明の形（行の右に並べて見せる 1 行）
 export const descriptionText = () =>
-  z
-    .string()
-    .describe(
-      "Description, one line drawn to the right of the rows (all descriptions start at the same x; cut with … when the paper is too narrow, hidden when the rows reach 80% of the paper's width). **bold** and {name:text} decorate it",
-    )
+  richText(
+    "Description, one line drawn to the right of the rows (all descriptions start at the same x; cut with … when the paper is too narrow, hidden when the rows reach 80% of the paper's width).",
+  )
 
 const FileSchema = z.strictObject({
   id: z.string().min(1),
