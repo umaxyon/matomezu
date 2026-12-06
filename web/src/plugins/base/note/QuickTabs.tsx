@@ -8,7 +8,7 @@ import type { MessageKey } from "../../../core/i18n/i18n"
 import { readerOf, sourceOf } from "../../../core/record-source"
 import { useMessages } from "../../../ui/i18n"
 import { useMatomezuState } from "../../../ui/store-context"
-import { useActions, useAllowedEach, useCoreCatalog, usePerform } from "../../../ui/view-hooks"
+import { useActions, useAllowedEach, useCoreCatalog } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { refusalMessage } from "../utils/refusal"
 import { isRecordOn, NOTE_TABS, type NoteOn, type NoteTab } from "."
@@ -90,9 +90,8 @@ export function AdminNoteButtons({
 // 個別指示のタブのボタン: 押すと、伝言を付けるレコード record にアクションを行う
 export function QuickPerformButtons({ buttons, record }: { buttons: readonly QuickPerform[]; record: string }) {
   const t = useMessages(kit)
-  const perform = usePerform()
   const catalog = useCoreCatalog()
-  const { showToast } = useActions()
+  const { perform, showToast } = useActions()
   const [choosing, setChoosing] = useState<string | null>(null)
   const on = { record }
   // 押せるかを、選ぶ物のあるボタンは選ぶ物ごとに問う（どれか 1 つでも行えれば押せる）
