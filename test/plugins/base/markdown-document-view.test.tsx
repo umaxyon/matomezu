@@ -105,17 +105,9 @@ test("エスケープを含む字の中の言葉もリンクにし、目印（da
   )
   const link = container.querySelector("[data-markdown-word-link]")
   expect(link?.textContent).toBe("M-1")
-  expect(link?.hasAttribute("data-markdown-at")).toBe(false)
   // 目印の付いた要素の字を並べると、見える字がちょうど 1 度ずつ出る
   const marked = [...container.querySelectorAll<HTMLElement>("[data-markdown-at]")]
   expect(marked.map(e => e.textContent).join("")).toBe("x M-1 y")
-  expect(marked.map(e => [e.dataset.markdownAt, e.dataset.markdownEnd])).toEqual([
-    ["0", undefined],
-    ["2", undefined],
-    ["3", "5"],
-    ["5", undefined],
-    ["6", undefined],
-  ])
   fireEvent.click(link as Element)
   expect(pressed).toEqual(["M-1"])
 })

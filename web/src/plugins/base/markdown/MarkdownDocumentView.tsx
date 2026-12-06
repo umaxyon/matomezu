@@ -30,7 +30,7 @@ import styles from "./MarkdownDocumentView.module.css"
 import type { MarkdownBlock, MarkdownDocument, MarkdownInline, MarkdownRun, MarkdownTableCell } from "./parse"
 import type { SoftBreak } from "./soft-break"
 import { isSameRun, splitByRuns } from "./source-runs"
-import { linkedPiecesOf, type RunPart, type WordLink } from "./word-links"
+import { splitWordsByRuns, type WordLink } from "./word-links"
 
 // 同じ文書なら描き直さない
 export const MarkdownDocumentView = memo(function MarkdownDocumentView({
@@ -247,30 +247,28 @@ function Inline({ inline }: { inline: MarkdownInline }): ReactNode {
   const words = useContext(WordLinkContext)
   switch (inline.kind) {
     // 字は、見える字と原文の対応ごとの要素に割り、原文の中の頭を data-markdown-at に付ける（置き換えなら終わりを data-markdown-end にも。検索の当たりを光らせる側が引く）。
-    // リンクにする所があれば、その所でも割る（リンクの字が対応 2 つ以上にまたがるときは、目印は中の要素にだけ付ける）
+    // リンクにする所があれば、その所でも割る（目印はリンクの中の要素にだけ付ける）
     case "text": {
       const own =
         words?.links
           .map(l => ({ ...l, at: l.at + words.start }))
           .filter(l => l.at >= inline.range.start && l.at + l.length <= inline.range.end) ?? NO_LINKS
       if (!words || own.length === 0) return <Runs value={inline.value} runs={inline.runs} />
-      return linkedPiecesOf(inline.value, inline.runs, own).map(piece => {
-        const key = piece.parts[0]?.at ?? inline.range.start
-        if (piece.kind === "text") return <Parts key={key} parts={piece.parts} />
-        const only = piece.parts.length === 1 ? piece.parts[0] : undefined
+      return splitWordsByRuns(inline.value, inline.runs, own).map(piece => {
+        const key = piece.runs[0]?.at ?? 0
+        if (piece.kind === "text") return <Runs key={key} value={inline.value} runs={piece.runs} />
         return (
           <a
             key={key}
             href={`#${piece.target}`}
             className={styles.wordLink}
-            {...(only ? partMarks(only) : {})}
             data-markdown-word-link={piece.target}
             onClick={e => {
               e.preventDefault()
               words.sink.current?.(piece.target, e.currentTarget)
             }}
           >
-            {only ? <EmojiText text={only.text} /> : <Parts parts={piece.parts} />}
+            <Runs value={inline.value} runs={piece.runs} />
           </a>
         )
       })
@@ -342,21 +340,6 @@ const runMarks = (run: MarkdownRun) => ({
   "data-markdown-at": run.range.start,
   ...(isSameRun(run) ? {} : { "data-markdown-end": run.range.end }),
 })
-
-// 字の切れ端の要素に付ける目印（runMarks と同じ物）
-const partMarks = (part: RunPart) => ({
-  "data-markdown-at": part.at,
-  ...(part.end === undefined ? {} : { "data-markdown-end": part.end }),
-})
-
-// 字の切れ端 parts を、切れ端ごとの要素にして描く
-function Parts({ parts }: { parts: readonly RunPart[] }) {
-  return parts.map(p => (
-    <span key={p.at} {...partMarks(p)}>
-      <EmojiText text={p.text} />
-    </span>
-  ))
-}
 
 // 見える字 value を、原文との対応 runs ごとの要素に割って描く
 function Runs({ value, runs }: { value: string; runs: readonly MarkdownRun[] }) {

@@ -1,7 +1,7 @@
 // 文中の言葉をリンクにする（base/markdown/word-links.ts）: 読んだ文書の普通の文字の見える字だけを探し、原文の位置で一覧にする。文字を割る
 import { expect, test } from "bun:test"
 import { parseMarkdown, splitWords, type WordFinder, wordLinksOf } from "../../../web/src/plugins/base/markdown"
-import { linkedPiecesOf } from "../../../web/src/plugins/base/markdown/word-links"
+import { splitWordsByRuns } from "../../../web/src/plugins/base/markdown/word-links"
 
 const find: WordFinder = text =>
   [...text.matchAll(/M-\d+/g)].map(m => ({ at: m.index, length: m[0].length, target: m[0] }))
@@ -51,18 +51,18 @@ test("字を、リンクにする所と、見える字と原文の対応ごと�
   const text = parseMarkdown(source).blocks[0]
   if (text?.kind !== "paragraph" || text.children[0]?.kind !== "text") throw new Error("段落の字でない")
   const { value, runs } = text.children[0]
-  expect(linkedPiecesOf(value, runs, wordLinksOf(parseMarkdown(source), find))).toEqual([
-    { kind: "text", parts: [{ text: "x ", at: 0 }] },
+  expect(splitWordsByRuns(value, runs, wordLinksOf(parseMarkdown(source), find))).toEqual([
+    { kind: "text", runs: [{ at: 0, length: 2, range: { start: 0, end: 2 } }] },
     {
       kind: "link",
       target: "M-1",
-      parts: [
-        { text: "M", at: 2 },
-        { text: "-", at: 3, end: 5 },
-        { text: "1", at: 5 },
+      runs: [
+        { at: 2, length: 1, range: { start: 2, end: 3 } },
+        { at: 3, length: 1, range: { start: 3, end: 5 } },
+        { at: 4, length: 1, range: { start: 5, end: 6 } },
       ],
     },
-    { kind: "text", parts: [{ text: " y", at: 6 }] },
+    { kind: "text", runs: [{ at: 5, length: 2, range: { start: 6, end: 8 } }] },
   ])
 })
 

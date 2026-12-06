@@ -117,17 +117,35 @@ export function sourceOffsetOf(run: MarkdownRun, offset: number, side: "start" |
   return side === "start" ? run.range.start : run.range.end
 }
 
+// 見える字の範囲の、原文の範囲が決まらないときの値
+export const NO_SOURCE_RANGE = "none"
+
 // 見える字の [from, to)（from < to）の、原文の範囲。対応の境では、頭は後ろの対応の頭、終わりは前の対応の終わり（間の原文の字は入れない）。
-// 頭か終わりが置き換えの中に入るときは、範囲が決まらないので NO_PART
-export function sourceRangeOf(runs: readonly MarkdownRun[], from: number, to: number): MarkdownRange | typeof NO_PART {
+// 頭か終わりが置き換えの中に入るときは、範囲が決まらないので NO_SOURCE_RANGE
+export function sourceRangeOf(
+  runs: readonly MarkdownRun[],
+  from: number,
+  to: number,
+): MarkdownRange | typeof NO_SOURCE_RANGE {
   const head = runs.find(r => r.at <= from && from < r.at + r.length)
   const tail = runs.find(r => r.at < to && to <= r.at + r.length)
-  if (!head || !tail || from >= to) return NO_PART
+  if (!head || !tail || from >= to) return NO_SOURCE_RANGE
   const start = isSameRun(head) ? head.range.start + from - head.at : from === head.at ? head.range.start : undefined
   const end = isSameRun(tail)
     ? tail.range.start + to - tail.at
     : to === tail.at + tail.length
       ? tail.range.end
       : undefined
-  return start === undefined || end === undefined ? NO_PART : { start, end }
+  return start === undefined || end === undefined ? NO_SOURCE_RANGE : { start, end }
+}
+
+// 対応 runs を、見える字の [from, to) にかかる所に切り詰める（字ごとの対応は原文の範囲も詰め、置き換えはまるごと残す）
+export function runsWithin(runs: readonly MarkdownRun[], from: number, to: number): MarkdownRun[] {
+  return runs.flatMap(r => {
+    const [head, tail] = [Math.max(from, r.at), Math.min(to, r.at + r.length)]
+    if (head >= tail) return []
+    if (!isSameRun(r)) return [r]
+    const start = r.range.start + head - r.at
+    return [{ at: head, length: tail - head, range: { start, end: start + tail - head } }]
+  })
 }
