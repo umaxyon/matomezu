@@ -414,6 +414,8 @@ function buildUi(plugins: readonly Plugin[], builtin: ReadonlySet<Plugin>): UiCa
       for (const d of defs ?? []) {
         if (!isOwnedBy(p.id, d.id)) fail("E301", { plugin: p.id, kind, id: d.id })
         if (arrangeable.has(d.id)) fail("E001", { kind, id: d.id })
+        // 右プレスボタンの並びを名乗れるのはビルトインプラグインだけで、インスタンスに 1 つだけ
+        if (kind === "pickerMenu" && !isBuiltin(p)) fail("E336", { plugin: p.id, id: d.id })
         const named = kind === "pickerMenu" ? [...arrangeable].find(([, e]) => e.kind === "pickerMenu") : undefined
         if (named) fail("E335", { plugin: p.id, id: d.id, other: named[0] })
         arrangeable.set(d.id, { kind, title: d.title, plugin: p.id, arrange: "arrange" in d ? d.arrange : "hide" })
