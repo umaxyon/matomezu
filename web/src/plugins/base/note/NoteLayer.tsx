@@ -189,7 +189,14 @@ function BubbleStand({ id, anchors, props }: NoteViewProps) {
     <StandAt anchor={anchor} side="right" turn="none" minRoom={BUBBLE_MIN_W} edgePinned label={t("Note")}>
       <Away pointer={<NotePointer anchor={anchor} center={{ x: POINTER / 2, y: POINTER / 2 }} onOpen={open} />}>
         <Ask items={asks} opens="hover" place="aboveRight">
-          {() => <BubbleButton text={props.text} workroom={props.workroom} onClick={open} />}
+          {() => (
+            <BubbleButton
+              text={props.text}
+              images={props.images?.length ?? 0}
+              workroom={props.workroom}
+              onClick={open}
+            />
+          )}
         </Ask>
       </Away>
     </StandAt>
@@ -309,13 +316,15 @@ function Away({ pointer, children }: { pointer: ReactNode; children: ReactNode }
   return useStandAway() !== NOT_AWAY ? pointer : children
 }
 
-// 伝言の吹き出し: 頭に送り先の鳥の顔（乗せるとワークルームの名前）。鳥の顔の列と文字の列を分け、折り返した行も文字の列の頭にそろえる。幅は BUBBLE_W で、物の右のいつもの位置から範囲の右の端までがそれより狭ければ、右の端に押されてそこまで縮める（BUBBLE_MIN_W まで。左の端は動かない）
+// 伝言の吹き出し: 頭に送り先の鳥の顔（乗せるとワークルームの名前）。添えた画像があれば、文の後ろに数 images だけを出す（絵は開いたスタンドで見る）。鳥の顔の列と文字の列を分け、折り返した行も文字の列の頭にそろえる。幅は BUBBLE_W で、物の右のいつもの位置から範囲の右の端までがそれより狭ければ、右の端に押されてそこまで縮める（BUBBLE_MIN_W まで。左の端は動かない）
 function BubbleButton({
   text,
+  images,
   workroom,
   onClick,
 }: {
   text: string
+  images: number
   workroom: string
   onClick: (e: MouseEvent<HTMLButtonElement>) => void
 }) {
@@ -335,6 +344,11 @@ function BubbleButton({
         </span>
         <span className={styles.textColumn} data-note-bubble-text>
           <EmojiText text={clampChars(text, BUBBLE_CHARS)} />
+          {images > 0 && (
+            <span className={styles.imageCount} title={t("{n} images", { n: images })}>
+              <EmojiText text={`🖼 ${images.toString()}`} />
+            </span>
+          )}
         </span>
       </span>
       <BubbleTail />
