@@ -24,7 +24,7 @@ export function InspectDialog({ args, onClose }: DialogProps<{ item: string }>) 
   )
 }
 
-// ビルトインのページの設定のダイアログの差し替え
+// ビルトインの設定のダイアログの差し替え
 export function PageSettingsInstead({ onClose }: DialogProps<{ tab: "page" | "book"; page?: string }>) {
   const t = useMessages(kit)
   return (

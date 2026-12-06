@@ -1,4 +1,4 @@
-// ブックを変える: ブックの設定のダイアログと、それを開くコマンド（ブックの名前と設定の項目を変えるアクション book-update は plugins/base/book-settings）と、
+// ブックを変える: 設定のダイアログをブックのタブで開くコマンド（ブックの名前と設定の項目を変えるアクション book-update は plugins/base/book-settings）と、
 // アクション pages-update（ブックのページの設定の項目を、まとめて変える）。テーマと紙の色はページの設定の項目（look.ts）で、選んだタイプのページだけが持つ
 
 import { z } from "zod"

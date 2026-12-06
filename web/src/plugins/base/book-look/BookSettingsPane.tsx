@@ -5,14 +5,13 @@
 import { inBackyard } from "../../../core/entries"
 import { NO_BOOK } from "../../../store/commands/def"
 import { useMessages } from "../../../ui/i18n"
-import { NO_REFUSAL } from "../../../ui/plugin"
 import { useMatomezuState } from "../../../ui/store-context"
 import { NO_PERMISSION, useAllowed, useBook, usePerform } from "../../../ui/view-hooks"
 import { BOOK_UPDATE } from "../book-settings"
 import { useSettingControls } from "../book-settings/SettingControls"
 import { CommitTextField } from "../dialog-host/CommitTextField"
 import { Fields, rowClass } from "../dialog-host/FormParts"
-import { useEmptyName, useRefusalText, useToastRefused } from "../dialog-host/refusal-hooks"
+import { useToastRefused } from "../dialog-host/refusal-hooks"
 import { kit } from "../kit"
 import { BOOK_LOCK, BOOK_UNLOCK, LOCK } from "../lock"
 import { LockToggle } from "../lock/LockToggle"
@@ -23,8 +22,6 @@ export function BookSettingsPane() {
   const book = useBook()
   const perform = usePerform()
   const toastRefused = useToastRefused()
-  const refusalText = useRefusalText()
-  const emptyName = useEmptyName()
   const update = useAllowed(BOOK_UPDATE.id)
   // 問いは開いているページも見るので、ロックが止めていても、ブックがロック中でなければ（ページのロック）押せる
   const bookLocked = book !== NO_BOOK && book.locked === true
@@ -36,11 +33,10 @@ export function BookSettingsPane() {
   if (book === NO_BOOK) return null
   const locked = book.locked === true
   const lock = (on: boolean) => toastRefused(perform(on ? BOOK_LOCK.id : BOOK_UNLOCK.id, {}))
+  // 同じ名前の物があって断られたら、そう知らせる
   const rename = (title: string) => {
-    const empty = emptyName(title)
-    if (empty !== NO_REFUSAL) return empty
     const done = perform(BOOK_UPDATE.id, { title })
-    return titleTaken(done) ? t("The name is taken") : refusalText(done)
+    return titleTaken(done) ? { ...done, message: kit.message("The name is taken") } : done
   }
   return (
     <Fields
@@ -59,7 +55,7 @@ export function BookSettingsPane() {
       }
       disabled={blocked}
     >
-      <CommitTextField label={t("Book name")} value={book.title} onCommit={rename} />
+      <CommitTextField label={t("Book name")} value={book.title} required onCommit={rename} />
       {settings}
     </Fields>
   )
