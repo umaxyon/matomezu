@@ -75,6 +75,9 @@ const Thumb = memo(function Thumb({
   const cell = useRef<HTMLLIElement>(null)
   const near = useCameNear(cell, list, NEAR_PX)
   const page = examplePage(catalog, example, lang)
+  // 紙を置かないタイプ（マークダウンなど、文書が上から流れる）は、幅に合わせて上の部分を切り出す（全体は大きく見る所で見せる）
+  const presentation = catalog.presentations.get(catalog.pageTypes.get(example.type)?.presentation ?? "")
+  const from = presentation?.paper === false ? "top" : "whole"
   return (
     <li ref={cell} className={styles.cell}>
       <button
@@ -84,7 +87,7 @@ const Thumb = memo(function Thumb({
         onClick={() => onOpen(example.def.id)}
       >
         <span className={styles.thumb} style={{ width: THUMB_W, height: THUMB_H }}>
-          {near && <Drawn page={page} width={THUMB_W} height={THUMB_H} />}
+          {near && <Drawn page={page} width={THUMB_W} height={THUMB_H} from={from} />}
         </span>
         <span className={styles.name}>{page.title}</span>
       </button>
@@ -140,13 +143,27 @@ function WhenToUse({ text }: { text: string }) {
   )
 }
 
-// ページ page を、幅 width・高さ height に収まる倍率で、見るだけに描く
-function Drawn({ page, width, height }: { page: ItemPage; width: number; height: number }) {
+// ページ page を、見るだけに描く。from が whole なら幅 width・高さ height に収まる倍率で全体を、top なら幅に合わせた倍率で上から高さ height までを
+function Drawn({
+  page,
+  width,
+  height,
+  from = "whole",
+}: {
+  page: ItemPage
+  width: number
+  height: number
+  from?: "whole" | "top"
+}) {
   const catalog = useCatalog().core
   const { size } = scrapSpaceOf(catalog, page)
-  const fit = Math.min(width / size.w, height / size.h)
+  const fit = from === "top" ? width / size.w : Math.min(width / size.w, height / size.h)
   return (
-    <span className={styles.fitted} data-example-drawn style={{ width: size.w * fit, height: size.h * fit }}>
+    <span
+      className={styles.fitted}
+      data-example-drawn
+      style={{ width: size.w * fit, height: Math.min(size.h * fit, height) }}
+    >
       <span className={styles.scaled} style={{ transform: `scale(${fit})` }}>
         <GivenPageScope page={page} zoom={fit}>
           <ScrapSheet page={page} size={size} />
