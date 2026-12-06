@@ -253,7 +253,8 @@ export interface UiCatalog {
   contextMenuRows: ReadonlyMap<string, (target: never) => readonly ContextMenuRow[]>
   dialogContextMenus: ReadonlyMap<string, readonly ContextMenuId[]> // ダイアログの id → そのビューが開く右クリックのメニュー
   arrangeable: ReadonlyMap<string, ArrangeableEntry> // 並べ替え・隠せるスロット・メニューと、隠せる右クリックのメニュー（id → 種類・名前・持ち主）
-  buttonMenus: ReadonlySet<string> // ボタンから開く右クリックのメニュー（ContextMenuDef の fromButton）
+  buttonMenus: ReadonlySet<string> // ボタンから開く右クリックのメニュー（ContextMenuDef の kind が button）
+  pageMenus: ReadonlySet<string> // ページのメニュー（ContextMenuDef の kind が page）
 }
 
 interface LooseUi {
@@ -353,6 +354,7 @@ function buildUi(plugins: readonly Plugin[], builtin: ReadonlySet<Plugin>): UiCa
   const enumValueIcons = new Map<string, EnumValueIcon>()
   const arrangeable = new Map<string, ArrangeableEntry>()
   const buttonMenus = new Set<string>()
+  const pageMenus = new Set<string>()
   const uis = plugins.map(p => {
     const ui = (p as Partial<AnyPluginUi>).ui as LooseUi | undefined
     if (!ui) return fail("E203", { plugin: p.id })
@@ -409,7 +411,8 @@ function buildUi(plugins: readonly Plugin[], builtin: ReadonlySet<Plugin>): UiCa
         if (!isOwnedBy(p.id, d.id)) fail("E301", { plugin: p.id, kind, id: d.id })
         if (arrangeable.has(d.id)) fail("E001", { kind, id: d.id })
         arrangeable.set(d.id, { kind, title: d.title, plugin: p.id, arrange: "arrange" in d ? d.arrange : "hide" })
-        if ("fromButton" in d && d.fromButton) buttonMenus.add(d.id)
+        if ("kind" in d && d.kind === "button") buttonMenus.add(d.id)
+        if ("kind" in d && d.kind === "page") pageMenus.add(d.id)
       }
     for (const c of p.commands ?? []) if (c.alwaysShown && !isBuiltin(p)) fail("E330", { plugin: p.id, id: c.id })
     for (const w of ui.widgets ?? []) {
@@ -506,6 +509,7 @@ function buildUi(plugins: readonly Plugin[], builtin: ReadonlySet<Plugin>): UiCa
     dialogContextMenus,
     arrangeable,
     buttonMenus,
+    pageMenus,
   }
   // ビルトインプラグインの見た目の台帳アセンブルのときの確かめ
   const problems = uis.flatMap(({ p, ui }) =>

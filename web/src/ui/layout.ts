@@ -107,6 +107,18 @@ export type AnchorMenuCommandId = {
 
 // ボタンから開くメニューを除く、どの右クリックのメニューにも先頭に置けるコマンド: 引数を取らないもの
 export type LeadMenuCommandId = { [K in CommandId]: CommandArgs<K> extends [] ? K : never }[CommandId]
+// ページのメニューの共通の行に置けるコマンド: 引数を取らないものと、何も入っていない物を引数に取れるもの（ページのメニューが受け取る物は、ページのタイプごとに違うので見ない）と区切り線
+type PageMenuEntry =
+  | {
+      [K in CommandId]: CommandArgs<K> extends []
+        ? K
+        : CommandArgs<K> extends [infer A]
+          ? Record<string, never> extends A
+            ? K
+            : never
+          : never
+    }[CommandId]
+  | typeof SEPARATOR
 
 // 右クリックのメニューの区切り線（種類の違う項目の間に引く）
 export const SEPARATOR = "-"
@@ -129,6 +141,8 @@ export interface LayoutDef extends LayoutExtras {
   anchorMenu?: readonly AnchorMenuCommandId[]
   // ボタンから開くメニューを除く、どの右クリックのメニューにも、先頭に区切り線を挟んで置くコマンド
   leadMenu?: readonly LeadMenuCommandId[]
+  // ページのメニュー（ContextMenuDef の kind が page）の共通の行: head をそのメニューの行の前に、tail を後ろに、区切り線を挟んで並べる（withPageMenus）
+  pageMenu?: { head: readonly PageMenuEntry[]; tail: readonly PageMenuEntry[] }
 }
 export const defineLayout = <const L extends LayoutDef>(def: L): L => def
 
@@ -211,7 +225,21 @@ function indexFor(ids: readonly string[], place: WidgetPlace): number | null {
   return ids.length
 }
 
-// UI マッピングから、持ち主のプラグイン（id の頭）が組み込まれていない物を除く（ウィジェット・コマンド・スロット・メニュー・右クリックのメニュー・anchorMenu・leadMenu）。
+// ページのメニュー pageMenus のそれぞれを、UI マッピングの pageMenu の head、区切り線、そのメニューの行（無ければ区切り線も置かない）、区切り線、tail の並びにする。
+// 利用者の UI マッピングの差分（パーツポジション）を重ねる前に通し、共通の行もメニューごとの普通の行として隠せるようにする
+export function withPageMenus(layout: LayoutDef, pageMenus: ReadonlySet<string>): LayoutDef {
+  const { pageMenu } = layout
+  if (pageMenu === undefined || pageMenus.size === 0) return layout
+  const contextMenus = { ...layout.contextMenus } as Record<string, readonly string[]>
+  for (const menu of pageMenus) {
+    const own = contextMenus[menu] ?? []
+    const middle = own.length > 0 ? [SEPARATOR, ...own] : []
+    contextMenus[menu] = tidySeparators([...pageMenu.head, ...middle, SEPARATOR, ...pageMenu.tail])
+  }
+  return { ...layout, contextMenus } as LayoutDef
+}
+
+// UI マッピングから、持ち主のプラグイン（id の頭）が組み込まれていない物を除く（ウィジェット・コマンド・スロット・メニュー・右クリックのメニュー・anchorMenu・leadMenu・pageMenu）。
 // 除いた物ごとに warning W010（plugin は無いプラグイン）。頭の無い名前（土台の言葉）と、持ち主がいる物は残す（無ければ checkLayout が error にする）
 export function skipAbsent(
   layout: LayoutDef,
@@ -245,6 +273,8 @@ export function skipAbsent(
   )
   const anchorMenu = (layout.anchorMenu ?? []).filter(id => keep("command", id))
   const leadMenu = (layout.leadMenu ?? []).filter(id => keep("command", id))
+  const pageRows = (ids: readonly string[]) => tidySeparators(ids.filter(id => id === SEPARATOR || keep("command", id)))
+  const pageMenu = layout.pageMenu && { head: pageRows(layout.pageMenu.head), tail: pageRows(layout.pageMenu.tail) }
   const skipped = {
     ...layout,
     slots: Object.fromEntries(slots),
@@ -252,6 +282,7 @@ export function skipAbsent(
     contextMenus: Object.fromEntries(contextMenus),
     anchorMenu,
     leadMenu,
+    ...(pageMenu && { pageMenu }),
   } as LayoutDef
   return { layout: warnings.length > 0 ? skipped : layout, warnings }
 }
@@ -317,6 +348,9 @@ export function checkLayout(
     if (!commands.has(id)) problems.push(problem("E209", { layout: layout.id, menu: "anchorMenu", command: id }))
   for (const id of layout.leadMenu ?? [])
     if (!commands.has(id)) problems.push(problem("E209", { layout: layout.id, menu: "leadMenu", command: id }))
+  for (const id of [...(layout.pageMenu?.head ?? []), ...(layout.pageMenu?.tail ?? [])])
+    if (id !== SEPARATOR && !commands.has(id))
+      problems.push(problem("E209", { layout: layout.id, menu: "pageMenu", command: id }))
   const { slots, menus, contextMenus: openedMenus } = opened(layout, widgets, named)
   for (const view of [...views.presentationViews.values(), ...views.connectors.values(), ...views.items.values()])
     for (const m of view.contextMenus ?? []) openedMenus.add(m)
