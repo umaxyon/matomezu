@@ -28,6 +28,10 @@
 .pick:hover {
   border-color: var(--skin-border);
 }
+.pick[aria-pressed="true"] {
+  background: var(--skin-btn);
+  outline: 1px solid var(--skin-accent);
+}
 .thumb {
   display: flex;
   align-items: center;

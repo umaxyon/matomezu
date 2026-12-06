@@ -1,15 +1,13 @@
 // スクラップの、base の側: スクラップフレームの印（アイテムの定義の拡張ポイント scrapFrame）、切り抜くダイアログとそれを開くコマンド。
 // 切り抜くのは、切り抜きたいページで（ページタブと紙の右クリック）。切り抜いたスクラップはスクラップトレイに入り、置くのはスクラップトレイから（base の ui）
 
-import { type CatalogCheckDef, type CoreCatalog, type ItemId, pageType } from "../../../core/core-catalog"
+import type { CatalogCheckDef } from "../../../core/core-catalog"
 import type { ShapeData } from "../../../core/def/item"
-import type { EditList } from "../../../core/def/page-type"
 import { problem } from "../../../core/errors"
 import { findShape, NO_ITEM } from "../../../core/placed"
 import { sameData } from "../../../core/same"
 import type { CommandContext } from "../../../store/commands/def"
 import { kit } from "../kit"
-import { placeableIn } from "../toolbox/toolbox"
 import { hasOpenedPage } from "../utils/opened-page"
 import { SCRAP_CUT, type Scrap } from "./scrap"
 
@@ -35,14 +33,6 @@ export const SCRAP_FRAME_CHECK: CatalogCheckDef = catalog =>
     const parsed = i.kind === "shape" ? i.props.safeParse(SAMPLE) : undefined
     return parsed?.success && sameData(parsed.data, SAMPLE) ? [] : [problem("E127", { id: i.id })]
   })
-
-// タイプ type のページの、直している並び edits に置ける、スクラップフレームのアイテム（いくつもあれば、置ける物の並びの先頭。無ければ null）
-export function scrapFrameIn(catalog: CoreCatalog, type: string, edits: EditList): ItemId | null {
-  const found = placeableIn(pageType(catalog, type), edits).find(
-    id => (catalog.items.get(id) as { scrapFrame?: true } | undefined)?.scrapFrame === true,
-  )
-  return (found as ItemId | undefined) ?? null
-}
 
 // 切り抜くダイアログ（切り抜くページ page。ページは変えない）
 export const SCRAP_CUT_DIALOG = kit.defineDialogWith<{ page: string }>()({ id: "scrap-cut" })
@@ -82,7 +72,9 @@ export const SCRAP_OPEN_ORIGINAL = kit.defineCommand({
   // スクラップフレームの形のときだけ出す
   accepts: (ctx, { item }) => scrapOf(ctx, item) !== null,
 })
-export { SCRAP_LOOK, SCRAP_LOOK_DIALOG, SCRAP_LOOK_STATES } from "./look"
+export { scrapFrameIn } from "./frame-of"
+export { SCRAP_LOOK, SCRAP_LOOK_DIALOG, SCRAP_LOOK_STATES, SCRAP_REMOVE_DIALOG } from "./look"
+export { SCRAP_LOOK_OPEN, SCRAP_REMOVE_ASK } from "./look-open"
 export {
   SCRAP,
   SCRAP_AREA_AI,
