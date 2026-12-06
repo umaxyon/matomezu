@@ -128,7 +128,7 @@ test("押したキーの宛先は、右クリックのメニューを開いた�
   const at = () => keyTargetOf(store.state.getState(), store.catalog.core)
   const none = { menu: false, picker: false, dialog: false, center: false }
   expect(at()).toEqual({ stage: "s1", open: none, shown: undefined })
-  store.actions.openDialog("s1", "@matomezu/base:book-settings")
+  store.actions.openDialog("s1", "@matomezu/base:settings-dialog", { tab: "book" })
   expect(at()).toEqual({ stage: "s1", open: { ...none, dialog: true }, shown: undefined })
   // ステージを持たないスクリーンで開いた右クリックのメニューは、ダイアログより先に、そのスクリーンに向ける
   store.actions.openContextMenu("c1", "@matomezu/base:library-entry-context", { entry: "n1" }, { x: 0, y: 0 })

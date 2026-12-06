@@ -1,7 +1,7 @@
 // ツリーのページのタイプ: ページごとに紙を置き、ページのフィールド root（根）から伸びる木を、自分のプレゼンテーション（tree）で紙に描く。紙に置けるアイテムは無い。
 // 伸びる向き・節の大きさの選び方・節の形・線の形は、ページの設定の項目（grow.ts・size.ts・shape.ts・line-shape.ts）。新しいページを作るダイアログと、ページの設定のダイアログ（根のダイアログを兼ねる）は自分の物を名指す。道具は自分の組（tools.ts。編集とハンド）。
 // 見た目（テーマと紙の色）は base の設定の項目で変えられる。根の本文は太字と文字の色で装飾できる
-import type { NewPageDialogArgs, PageSettingsArgs } from "../../../plugin-api"
+import type { NewPageDialogArgs } from "../../../plugin-api"
 import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
 import { nodeOf } from "./edit"
 import { treeFits } from "./fit"
@@ -35,12 +35,6 @@ export const TREE_PRESENTATION = kit.definePresentation({
   minimap: treeMinimap, // ミニマップには、節を四角で、線を両端を結ぶ線で描く
   printSheets: treePrintSheets, // 印刷区画は、木を並べて節が入るだけ
   search: TREE_SEARCH, // 節の文字を探して替える（search.ts）
-})
-
-// ツリーのページの設定のダイアログ（根のダイアログを兼ねる。ページ名・伸びる向き・節の大きさ・根のキャプションと本文と、本文を描くか）
-export const TREE_PAGE_SETTINGS_DIALOG = kit.defineDialogWith<PageSettingsArgs>()({
-  id: "page-settings",
-  edits: a => [a.page],
 })
 
 // ツリーのページを作るダイアログ（ページ名・伸びる向き・根のキャプション）
@@ -86,7 +80,7 @@ export const TREE = kit.definePageType({
     orientation: "landscape",
   },
   fields: { root: TreeRootSchema },
-  dialogs: { add: NEW_TREE_PAGE_DIALOG.id, settings: TREE_PAGE_SETTINGS_DIALOG.id },
+  dialogs: { add: NEW_TREE_PAGE_DIALOG.id },
   items: { allowed: [] },
   slide: { allowed: BACKGROUND_ITEMS, background: true },
   actions: {}, // 使うアクションは、プレゼンテーション・ページについて来る

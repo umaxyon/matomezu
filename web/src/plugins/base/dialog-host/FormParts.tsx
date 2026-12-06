@@ -42,6 +42,11 @@ export function Problem({ children }: { children: ReactNode }) {
   )
 }
 
+// 入力Formに添える薄い 1 行（選べない選択肢の理由など）
+export function Note({ children }: { children: ReactNode }) {
+  return <p className={styles.note}>{children}</p>
+}
+
 // children は入力Formの id を受け取って、入力のコンポーネントを返す。aside は名前の行の右に置くコンポーネント
 export function Field({
   label,
@@ -307,6 +312,26 @@ export function Form({
         </div>
       )}
     </form>
+  )
+}
+
+// 決めるボタンの無い入力Formの並び（変えたらすぐ書くダイアログ。並べ方は Form と同じ）。disabled なら中の項目を全部押せなくする（先頭に置く lead は押せる。鍵など）
+export function Fields({
+  lead,
+  disabled = false,
+  children,
+}: {
+  lead?: ReactNode
+  disabled?: boolean
+  children: ReactNode
+}) {
+  return (
+    <div className={styles.form}>
+      {lead}
+      <fieldset className={styles.fields} disabled={disabled}>
+        {children}
+      </fieldset>
+    </div>
   )
 }
 

@@ -485,3 +485,20 @@ export function usePerform(): PerformInStage {
     [perform, catalog, entry, outsidePage, mode, at, read],
   )
 }
+
+// アクションを行わずに、行ったらどうなるかを確かめる関数（usePerform と同じ向け先で。ページが対象なら宛先のページを on に渡す）。
+// 変えたらすぐ書く入力Formが、書けない選択肢を前もって押せなくするのに使う。プラグイン API には出さない（ProbeActions と同じ）
+export function useTryPerform() {
+  const at = useAt()
+  const { tryPerform } = useStoreActions()
+  const entry = useMatomezuState(s => (at === null ? undefined : openedEntry(stageIn(s.window, at)?.opened)?.id))
+  return useMemo(
+    () =>
+      <Id extends ActionId>(action: Id, args: ArgsOf<Id>, on?: { page: string }) => {
+        const loose = tryPerform as (id: string, args: unknown, on?: ActionOn) => ReturnType<typeof tryPerform<Id>>
+        if (at === null || entry === undefined) return { ok: false as const, reason: "no-book" as const }
+        return loose(action, args, on ?? { book: entry })
+      },
+    [tryPerform, entry, at],
+  )
+}

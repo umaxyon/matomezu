@@ -12,6 +12,7 @@ export function RichBody({
   rows,
   maxLength,
   onChange,
+  onBlur,
 }: {
   id: string
   label: string
@@ -19,6 +20,7 @@ export function RichBody({
   rows: number
   maxLength: number
   onChange: (text: string) => void
+  onBlur?: () => void // 焦点が外れたとき（書式のボタンへ移るときは呼ばない）
 }) {
   const ref = useRef<RichInputHandle>(null)
   return (
@@ -34,6 +36,7 @@ export function RichBody({
         maxLength={maxLength}
         value={value}
         onChange={onChange}
+        onBlur={onBlur}
       />
     </div>
   )

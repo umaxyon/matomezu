@@ -77,10 +77,20 @@ export interface UserSettingControlProps<V = unknown> {
 // 設定の項目（core/def/setting.ts）を変えるコンポーネントに渡す値。of は項目を持つ所（ステージエントリかページか。定義の holder と同じ言葉）、value はその所の値（無ければ NOT_SET）、
 // inherited は値が無いときに効く値（定義の既定。既定の無い項目なら NOT_SET）。onReset は値を消す（既定に戻す）。
 // page は、ページの項目なら変えている項目を重ねたそのページ（ステージエントリの項目なら NO_PAGE）。ほかの項目の値やページのタイプで見せ方が変わるコンポーネントが読む
+// refused は値 value を書けない理由（訳した文。書けるか、書く前に確かめられなければ NO_REFUSAL）。選択肢を並べるコンポーネントは、書けない選択肢を押せなくして理由を添える
 export interface SettingControlProps<V = unknown> extends UserSettingControlProps<V> {
   of: SettingHolder
   inherited: V | typeof NOT_SET
   page: Page | typeof NO_PAGE
+  refused(value: V): string | typeof NO_REFUSAL
+}
+// 設定の項目の値を書けること（SettingControlProps の refused）
+export const NO_REFUSAL: unique symbol = Symbol("no refusal")
+// ページのタイプが設定のダイアログのページのタブに足すコンポーネント（pageSettingsPanes）に渡す値: page は設定を変えるページ、
+// locked は押せなくするか（認可ステップが page-update を止めているとき。ロックなど。並べる側が決めるので、コンポーネントは自分で確かめない）
+export interface PageSettingsPaneProps {
+  page: Page
+  locked: boolean
 }
 // 設定の項目のビュー: 設定のダイアログに並べるコンポーネント
 interface SettingUi {
@@ -161,6 +171,7 @@ export type EnumValueIcon = ReactNode | { readonly closed: ReactNode; readonly o
 
 // widgets はこのプラグインのウィジェット、commandIcons はメニューなどに出すコマンドのアイコン（無ければ名前の文字だけを出す）、commandIconLooks はその見せ方（書かなければ line）、
 // pageTypeIcons はページのタイプのアイコン（ページタブの頭に出す。名乗らないタイプは、通常のファイルの絵）、
+// pageSettingsPanes は自分のページのタイプが設定のダイアログのページのタブに足すコンポーネント（ページの設定の項目の下に並ぶ。ページのフィールドなどを自分で page-update に書く）、
 // binderTypeIcons は自分のページのタイプを入れるバインダのアイコン、
 // systemFolderIcons は自分が定義したシステムフォルダのアイコン（無ければ通常のフォルダの絵）、
 // enumValueIcons は自分が足した列挙の値のアイコン（絵を使う列挙の宣言側が読む。無ければ宣言側が決めた絵）、
@@ -175,6 +186,7 @@ export type UiParts<P> = PluginViews<P> & {
   commandIcons?: { [id in IdsOf<P, "commands">]?: ReactNode }
   commandIconLooks?: { [id in IdsOf<P, "commands">]?: IconLook }
   pageTypeIcons?: { [id in IdsOf<P, "pageTypes">]?: ReactNode }
+  pageSettingsPanes?: { [id in IdsOf<P, "pageTypes">]?: ComponentType<PageSettingsPaneProps> }
   binderTypeIcons?: { [id in IdsOf<P, "pageTypes">]?: ReactNode }
   systemFolderIcons?: { [id in IdsOf<P, "systemFolders">]?: ReactNode }
   enumValueIcons?: { [id in IdsOf<P, "enumValues">]?: EnumValueIcon }
@@ -231,6 +243,7 @@ export interface UiCatalog {
   commandIconLooks: ReadonlyMap<string, IconLook>
   toolIcons: ReadonlyMap<string, ReactNode>
   pageTypeIcons: ReadonlyMap<string, ReactNode>
+  pageSettingsPanes: ReadonlyMap<string, ComponentType<PageSettingsPaneProps>>
   binderTypeIcons: ReadonlyMap<string, ReactNode>
   systemFolderIcons: ReadonlyMap<string, ReactNode>
   enumValueIcons: ReadonlyMap<string, EnumValueIcon>
@@ -254,6 +267,7 @@ interface LooseUi {
   commandIconLooks?: Record<string, IconLook>
   toolIcons?: Record<string, ReactNode>
   pageTypeIcons?: Record<string, ReactNode>
+  pageSettingsPanes?: Record<string, ComponentType<PageSettingsPaneProps>>
   binderTypeIcons?: Record<string, ReactNode>
   systemFolderIcons?: Record<string, ReactNode>
   enumValueIcons?: Record<string, EnumValueIcon>
@@ -329,6 +343,7 @@ function buildUi(plugins: readonly Plugin[], builtin: ReadonlySet<Plugin>): UiCa
   const dialogContextMenus = new Map<string, readonly ContextMenuId[]>()
   const toolIcons = new Map<string, ReactNode>()
   const pageTypeIcons = new Map<string, ReactNode>()
+  const pageSettingsPanes = new Map<string, ComponentType<PageSettingsPaneProps>>()
   const binderTypeIcons = new Map<string, ReactNode>()
   const systemFolderIcons = new Map<string, ReactNode>()
   const enumValueIcons = new Map<string, EnumValueIcon>()
@@ -418,6 +433,10 @@ function buildUi(plugins: readonly Plugin[], builtin: ReadonlySet<Plugin>): UiCa
       if (!ownTypes.has(id)) fail("E313", { plugin: p.id, id })
       pageTypeIcons.set(id, guardNode(at("pageTypeIcon", id), icon))
     }
+    for (const [id, pane] of Object.entries(ui.pageSettingsPanes ?? {})) {
+      if (!ownTypes.has(id)) fail("E334", { plugin: p.id, id })
+      pageSettingsPanes.set(id, guardMarked(at("pageSettingsPane", id), pane))
+    }
     for (const [id, icon] of Object.entries(ui.binderTypeIcons ?? {})) {
       if (!ownTypes.has(id)) fail("E322", { plugin: p.id, id })
       binderTypeIcons.set(id, guardNode(at("binderTypeIcon", id), icon))
@@ -473,6 +492,7 @@ function buildUi(plugins: readonly Plugin[], builtin: ReadonlySet<Plugin>): UiCa
     commandIconLooks,
     toolIcons,
     pageTypeIcons,
+    pageSettingsPanes,
     binderTypeIcons,
     systemFolderIcons,
     enumValueIcons,

@@ -17,6 +17,7 @@ export type ViewKind =
   | "widget"
   | "commandIcon"
   | "pageTypeIcon"
+  | "pageSettingsPane"
   | "binderTypeIcon"
   | "systemFolderIcon"
   | "enumValueIcon"

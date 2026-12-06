@@ -1,0 +1,91 @@
+// 設定のダイアログのページのタブ: ページの鍵と、ページの名前・紙と向き・可変ページか（PaperControls.tsx）・ページのタイプが選んだページの設定の項目・タイプが足すコンポーネント（pageSettingsPanes）・削除のボタン。
+// どれも変えたらすぐ書く（名前は Enter か焦点が外れたとき）。名前が空か断られたら、打った文字を残して理由を下に出す。ほかの断りはトーストで知らせる。
+// 鍵はすぐ page-lock・page-unlock を行う。認可ステップが page-update を止めていれば（ロックなど）鍵のほかを押せない。
+// ページを削除するボタンは、ページがブックに入っているときだけ出す（ブックの外のページを捨てるのは、書庫の画面）。認可ステップが page-remove を止めていれば押せない。
+// 上に重ねたモーダルで確かめてから page-remove を行う（中身ごと消え、戻せないため）。消せたらダイアログを閉じる
+
+import { useState } from "react"
+import { NO_PAGE } from "../../../core/stage"
+import { useMessages } from "../../../ui/i18n"
+import { NO_REFUSAL } from "../../../ui/plugin"
+import { useCatalog, useUiCatalog } from "../../../ui/store-context"
+import { NO_PERMISSION, useAllowed, useBook, useOutsideBinder, usePageById, usePerform } from "../../../ui/view-hooks"
+import { useSettingControls } from "../book-settings/SettingControls"
+import { CommitTextField } from "../dialog-host/CommitTextField"
+import { Confirm } from "../dialog-host/Confirm"
+import { ActionButton, Fields, rowClass } from "../dialog-host/FormParts"
+import { kit } from "../kit"
+import { PAGE_LOCK, PAGE_UNLOCK } from "../lock"
+import { LockToggle } from "../lock/LockToggle"
+import { refusalMessage } from "../utils/refusal"
+import { showsPageDelete } from "./opened-lineup"
+import { PagePaperFields } from "./PaperControls"
+import { PAGE_REMOVE } from "./page-remove"
+import { PAGE_UPDATE } from "./page-update"
+import { useToastDenied } from "./useToastDenied"
+
+export function PageSettingsPane({ page: id, onClose }: { page: string; onClose(): void }) {
+  const t = useMessages(kit)
+  const catalog = useCatalog().core
+  const ui = useUiCatalog()
+  const deletes = showsPageDelete(useBook(), useOutsideBinder())
+  const found = usePageById(id)
+  const perform = usePerform()
+  const denied = useToastDenied()
+  const update = useAllowed(PAGE_UPDATE.id, { page: id })
+  const blocked = !update.ok && update.permission !== NO_PERMISSION
+  const removable = useAllowed(PAGE_REMOVE.id, { page: id }).ok
+  const [confirming, setConfirming] = useState(false)
+  const settings = useSettingControls({ of: "page", page: found })
+  if (found === NO_PAGE) return null
+  const page = found
+  const locked = page.locked === true
+  const Pane = ui.pageSettingsPanes.get(page.type)
+  const lock = (on: boolean) => {
+    const done = perform(on ? PAGE_LOCK.id : PAGE_UNLOCK.id, {}, { page: page.id })
+    if (!done.ok) denied(done)
+  }
+  const rename = (title: string) => {
+    if (title.trim() === "") return t("Enter a name")
+    const done = perform(PAGE_UPDATE.id, { title }, { page: page.id })
+    return done.ok ? NO_REFUSAL : t(refusalMessage(catalog, done, kit.message("Could not be changed")))
+  }
+  const remove = () => {
+    if (perform(PAGE_REMOVE.id, { page: page.id }).ok) onClose()
+    else setConfirming(false)
+  }
+  return (
+    <>
+      <Fields
+        lead={
+          <div className={rowClass}>
+            <span>{t(locked ? "Unlock page" : "Lock page")}</span>
+            <LockToggle locked={locked} label={t(locked ? "Unlock page" : "Lock page")} onChange={lock} />
+          </div>
+        }
+        disabled={blocked}
+      >
+        <CommitTextField label={t("Page name")} value={page.title} onCommit={rename} />
+        <PagePaperFields page={page} />
+        {settings}
+        {Pane && <Pane page={page} locked={blocked} />}
+        {deletes && (
+          <div className={rowClass}>
+            <ActionButton danger disabled={!removable} onClick={() => setConfirming(true)}>
+              {t("Delete page")}
+            </ActionButton>
+          </div>
+        )}
+      </Fields>
+      {confirming && (
+        <Confirm
+          message={t("The page and its contents will be deleted")}
+          ok={t("Delete")}
+          cancel={t("Cancel")}
+          onOk={remove}
+          onCancel={() => setConfirming(false)}
+        />
+      )}
+    </>
+  )
+}

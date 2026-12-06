@@ -16,7 +16,7 @@ export const EX1_UI = definePluginUi(EX1, {
   dialogViews: { [HELLO_DIALOG.id]: HelloDialog, [INSPECT_DIALOG.id]: InspectDialog },
   widgets: [EX1_BUTTONS],
   commandIcons: { [HELLO.id]: HELLO_ICON },
-  overrides: { dialogViews: { "@matomezu/base:page-settings": PageSettingsInstead } },
+  overrides: { dialogViews: { "@matomezu/base:settings-dialog": PageSettingsInstead } },
 })
 
 export default EX1_UI

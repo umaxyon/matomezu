@@ -1,0 +1,44 @@
+/* 上にタブの並び、下に選んだタブの中身（下の中身だけがスクロールする） */
+.frame {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  font-size: 13px;
+}
+.tabs {
+  display: flex;
+  gap: 2px;
+  flex: none;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--skin-border);
+}
+.tab {
+  margin-bottom: -1px;
+  padding: 6px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--skin-text);
+  font: inherit;
+  cursor: pointer;
+}
+.tab:hover {
+  background: var(--skin-btn-hover);
+}
+.tab[aria-selected="true"] {
+  border-bottom-color: var(--skin-accent);
+  font-weight: 600;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  /* ダイアログの中では右の余白の分だけ右へ広げ、余白を内側に持つ（スクロールバーがダイアログの右の端に来る） */
+  margin-right: calc(-1 * var(--dialog-gutter, 0px));
+  padding-right: var(--dialog-gutter, 0px);
+  overflow-y: auto;
+}
