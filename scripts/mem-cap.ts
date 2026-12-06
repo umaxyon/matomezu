@@ -106,6 +106,19 @@ export function selfInMatomezu(): boolean {
   }
 }
 
+// 自分がテストの枠の中にいるか（cgroup は /proc/self/cgroup の中身）
+export function inTestsSlice(cgroup = selfCgroup()): boolean {
+  return cgroup.split("/").includes(SLICES.tests.slice)
+}
+
+function selfCgroup(): string {
+  try {
+    return readFileSync("/proc/self/cgroup", "utf8").trim()
+  } catch {
+    return ""
+  }
+}
+
 // ---- 動いているセッションを枠へ移す ----
 
 export type Proc = { pid: number; ppid: number; argv: string[]; cwd: string; cgroup: string }

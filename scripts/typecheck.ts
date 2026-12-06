@@ -34,7 +34,10 @@ function check(project: string): Promise<Checked> {
     child.stdout.on("data", d => (out += d))
     child.stderr.on("data", d => (out += d))
     child.on("error", err => res({ project, code: 1, out: String(err) }))
-    child.on("close", code => res({ project, code: code ?? 1, out }))
+    // シグナルで止められた tsc（メモリの枠で止められたなど）は出力が無いので、止められたことを書く
+    child.on("close", (code, signal) =>
+      res({ project, code: code ?? 1, out: signal ? `${out}tsc がシグナル ${signal} で止められた\n` : out }),
+    )
   })
 }
 

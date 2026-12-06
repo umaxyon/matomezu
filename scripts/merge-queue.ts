@@ -127,13 +127,15 @@ export function unreadByTests(nameStatus: string): boolean {
 
 // note は落ちに添える一言（e2e の落ちた時の遅れと重かった所）
 export type Failure = { step: string; where: string; title: string; note?: string }
-// rerun は落ちたテストを流し直した結果（流し直さなかったら none）
+// rerun は落ちたテストを流し直した結果（流し直さなかったら none）。
+// unrun は段を流しきれなかった理由（止められた・落ちたのに落ちたテストを読めない・bun install が落ちた）。そのとき failures は空
 export type StepResult = {
   step: string
   ok: boolean
   failures: Failure[]
   log: string
   rerun: "none" | "passed" | "failed"
+  unrun?: string
 }
 
 // bun test の出力から落ちたテスト（where はテストのファイル）
@@ -190,7 +192,7 @@ export function playwrightFailures(json: string): Failure[] {
   try {
     report = JSON.parse(json)
   } catch {
-    return [{ step: "e2e", where: "", title: "no report" }]
+    return []
   }
   const failures: Failure[] = []
   const walk = (suite: PwSuite, path: string[]) => {
@@ -287,6 +289,9 @@ function embedFiles(main: string): Set<string> {
 
 // ---- テストを流す ----
 
+// 流した終わり。signal は、シグナルで止められたときのシグナル（code は null）
+export type Ran = { code: number | null; signal: NodeJS.Signals | null }
+
 // stop が来たら、子とその下（playwright のワーカーや、それが立てた常駐）をまとめて止める
 export async function run(
   cmd: string[],
@@ -295,6 +300,18 @@ export async function run(
   env: Record<string, string> = {},
   stop?: AbortSignal,
 ): Promise<number> {
+  const r = await runFull(cmd, cwd, log, env, stop)
+  return r.code ?? 1
+}
+
+// run と同じく流し、シグナルで止められたかも返す
+export async function runFull(
+  cmd: string[],
+  cwd: string,
+  log: string,
+  env: Record<string, string> = {},
+  stop?: AbortSignal,
+): Promise<Ran> {
   const fd = openSync(log, "w")
   try {
     const [bin = "", ...args] = cmd
@@ -312,7 +329,7 @@ export async function run(
     stop?.addEventListener("abort", kill, { once: true })
     if (stop?.aborted) kill()
     try {
-      return await new Promise(res => child.on("close", code => res(code ?? 1)))
+      return await new Promise(res => child.on("close", (code, signal) => res({ code, signal })))
     } finally {
       stop?.removeEventListener("abort", kill)
     }
@@ -413,26 +430,30 @@ export const e2eStep: Step = {
   }),
 }
 
+// 落ちた段を流しきれなかった理由。落ちたテストを読めたなら undefined（seen は読めた落ちの数）
+export function unrunOf(ran: Ran, out: string, seen: number): string | undefined {
+  if (ran.signal) return `シグナル ${ran.signal} で止められた`
+  const cap = capResult(out)
+  if (cap && cap.oomKill > 0) return `メモリの上限（${cap.maxGB}GB）を超えたので止められた`
+  return seen === 0 ? "落ちたが、落ちたテストを読めない" : undefined
+}
+
 // 落ちたテストは 1 回だけ流し直す。流し直して通っても落ちとし、rerun に流し直した結果を返す。
+// 流しきれなければ（unrunOf）、落ちたテストを返さずに unrun に理由を返す。
 // stop で止められたら、流し直さずに落ちとして返す（呼んだ側が捨てる）
 export async function runStep(s: Step, queue: string, logs: string, stop?: AbortSignal): Promise<StepResult> {
   const log = join(logs, `${s.step}.log`)
   const env = s.env?.(logs) ?? {}
   const result = (r: Omit<StepResult, "step">): StepResult => ({ step: s.step, ...r })
   const cmdOf = (cmd: string[]) => stepCmd(s, cmd)
-  if ((await run(cmdOf(s.cmd), queue, log, env, stop)) === 0)
-    return result({ ok: true, failures: [], log, rerun: "none" })
+  const ran = await runFull(cmdOf(s.cmd), queue, log, env, stop)
+  if (ran.code === 0) return result({ ok: true, failures: [], log, rerun: "none" })
   if (stop?.aborted) return result({ ok: false, failures: [], log, rerun: "none" })
   const out = readFileSync(log, "utf8")
-  const cap = capResult(out)
-  if (cap && cap.oomKill > 0)
-    return result({
-      ok: false,
-      failures: [{ step: s.step, where: "", title: `メモリの上限（${cap.maxGB}GB）を超えたので止めた` }],
-      log,
-      rerun: "none",
-    })
-  const failures = s.failures(out, logs, queue)
+  const parsed = s.failures(out, logs, queue)
+  const unrun = unrunOf(ran, out, parsed.length)
+  if (unrun !== undefined) return result({ ok: false, failures: [], log, rerun: "none", unrun })
+  const failures = parsed
   const whole = failures.length > 0 && (s.complete?.(out, logs, failures) ?? true)
   const reruns = whole ? s.rerun?.(failures) : undefined
   s.keep?.(queue, logs)
@@ -472,9 +493,10 @@ export async function testAll(queue: string, logs: string, steps: Steps = STEPS)
       {
         step: "install",
         ok: false,
-        failures: [{ step: "install", where: "", title: "bun install" }],
+        failures: [],
         log: join(logs, "install.log"),
         rerun: "none",
+        unrun: "bun install が落ちた",
       },
     ]
   const results: StepResult[] = []
