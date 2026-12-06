@@ -360,7 +360,7 @@ func (o Options) aiTalked(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		lent = o.Hub.WokenBy(req.Prompt)
-		if err := o.Hub.RefreshStarted(req.Prompt); err != nil {
+		if err := o.Hub.RefreshStarted(req.SessionID, req.Prompt); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}

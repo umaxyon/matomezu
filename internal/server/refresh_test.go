@@ -98,7 +98,8 @@ func TestRefreshRequestIsKeptOnlyForARefreshableAI(t *testing.T) {
 }
 
 // ターンの終わりのフックが訊く、ターンを終える前にする事: 引継ぎ対象チケットがある間は会話を空にする頼み。頼みを部品が受け取るまでは無し。
-// 部品が受け取ったのに、空にしたあとの会話がその文で始まらなければ、空にならなかった事を 1 度だけ。始まれば無し。会話を空にできると名乗っていなければ、いつも無し
+// 部品が受け取ったのに、空にしたあとの会話がその文で始まらなければ（元の会話にその文が打たれても）、空にならなかった事を 1 度だけ。始まれば無し。
+// 会話を空にできると名乗っていなければ、いつも無し
 func TestHandoffDueAsksForARefreshUntilTheConversationIsCleared(t *testing.T) {
 	t.Parallel()
 	s, _ := joinWorld(t, joinStore(t))
@@ -108,7 +109,7 @@ func TestHandoffDueAsksForARefreshUntilTheConversationIsCleared(t *testing.T) {
 	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
 		project = id
 	}
-	for _, name := range []string{"x", "y", "z"} {
+	for _, name := range []string{"x", "y", "z", "w"} {
 		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"`+name+`","lane":"Doing","assignees":["ひよこ"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 			t.Fatalf("ticket-add %s = %d %s", name, code, got)
 		}
@@ -159,13 +160,26 @@ func TestHandoffDueAsksForARefreshUntilTheConversationIsCleared(t *testing.T) {
 	if got := text("/api/ai/handoff-due"); got != "" {
 		t.Fatalf("handoff-due told twice = %q", got)
 	}
-	// 空にしたあとの会話がその文で始まれば、伝えない
+	// 空にできずに元の会話にその文が打たれた: 1 度だけ伝える
 	start("z")
 	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", refresh, as); !strings.HasPrefix(got, `{"ok":true`) {
 		t.Fatalf("refresh-request 2 = %s", got)
 	}
+	body, _ := json.Marshal(map[string]any{"sessionId": "SA", "prompt": text("/api/ai/refresh-due")})
+	call(t, "POST", s.URL+"/api/ai/talked", string(body), nil)
+	if got := text("/api/ai/handoff-due"); !strings.Contains(got, "could not be cleared") {
+		t.Fatalf("handoff-due after the text went to the same conversation = %q", got)
+	}
+	if got := text("/api/ai/handoff-due"); strings.Contains(got, "could not be cleared") {
+		t.Fatalf("handoff-due told twice for the same conversation = %q", got)
+	}
+	// 空にしたあとの会話がその文で始まれば、伝えない
+	start("w")
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", refresh, as); !strings.HasPrefix(got, `{"ok":true`) {
+		t.Fatalf("refresh-request 3 = %s", got)
+	}
 	lent := text("/api/ai/refresh-due")
-	body, _ := json.Marshal(map[string]any{"sessionId": "SB", "prompt": lent})
+	body, _ = json.Marshal(map[string]any{"sessionId": "SB", "prompt": lent})
 	call(t, "POST", s.URL+"/api/ai/talked", string(body), nil)
 	if got := text("/api/ai/handoff-due"); got != "" {
 		t.Fatalf("handoff-due after the conversation was cleared = %q", got)
