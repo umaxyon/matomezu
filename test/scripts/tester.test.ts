@@ -1,6 +1,6 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
 import { execFileSync } from "node:child_process"
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { git } from "../../scripts/git-main"
@@ -14,8 +14,18 @@ import {
   mergeTree,
   refOf,
 } from "../../scripts/integration"
-import { type Failure, HISTORY, queueDir, type StepResult } from "../../scripts/merge-queue"
 import {
+  type Failure,
+  HISTORY,
+  queueDir,
+  type Step,
+  type StepResult,
+  typecheckFailures,
+  unreadFailure,
+} from "../../scripts/merge-queue"
+import {
+  ALIVE_MINUTES,
+  beatAlive,
   bisect,
   countFlaky,
   DEADLINE_HOURS,
@@ -25,13 +35,21 @@ import {
   MANAGER,
   mainOf,
   mainWorktree,
+  OWNERLESS_HOURS,
   once,
   overdue,
+  ownerlessDeadline,
   type Probe,
+  probeIn,
+  RETRY_MINUTES,
+  relaunchCmd,
   sentOf,
   sortFailures,
   type TesterOptions,
   type TesterState,
+  testerScripts,
+  testerStopped,
+  trackOwnerless,
   unplacedReport,
 } from "../../scripts/tester"
 
@@ -76,15 +94,22 @@ test("はじめのマージで落ち、main でも落ちる物は決めずに返
   expect([...ok.culprits]).toEqual([["p0", ["x"]]])
 })
 
-test("決めた所で流し直すと通る物と、メモリの上限で止められた物は決めずに返す", async () => {
+test("決めた所で流し直すと通る物は決めずに返し、流しきれなかった物は落ちとせず unrun に返す", async () => {
   let n = 0
   // p1 で 1 回目は落ち、2 回目（決めた所で流し直す）は通る
   const flaky: Probe = async (point, keys) => new Set(point === "p1" && n++ === 0 ? keys : point === "p2" ? keys : [])
   const r = await bisect("base", ["p0", "p1", "p2"], ["x"], flaky)
   expect(r.culprits.size).toBe(0)
   expect(r.undecided).toEqual([{ keys: ["x"], why: "p1 で流し直すと通った（揺れの疑い）" }])
-  const stopped = await bisect("base", ["p0", "p1", "p2"], ["x"], async () => "stopped")
-  expect(stopped.undecided).toEqual([{ keys: ["x"], why: "メモリの上限で止められた" }])
+  const stop = { unrun: "メモリの上限（12GB）を超えたので止められた", step: "go", log: "/l" }
+  const stopped = await bisect("base", ["p0", "p1", "p2"], ["x"], async () => stop)
+  expect(stopped.culprits.size).toBe(0)
+  expect(stopped.undecided).toEqual([])
+  expect(stopped.unrun).toEqual([{ keys: ["x"], step: "go", why: stop.unrun, log: "/l" }])
+  // main で流しきれなければ、main でも落ちるとは決めない
+  const atBase = await bisect("base", ["p0", "p1"], ["x"], async point => (point === "base" ? stop : new Set(["x"])))
+  expect(atBase.undecided).toEqual([])
+  expect(atBase.unrun.map(u => u.keys)).toEqual([["x"]])
 })
 
 test("期限は、決めてから決まった時間か、上に決まった数の、別のチケットの頼みが積まれたら", () => {
@@ -112,18 +137,24 @@ test("宛先は頼んだワークルームで、チケットの無い頼みと�
   expect(sentOf({ sha: "m", parents: ["a"] }).to).toBe(MANAGER)
 })
 
-test("流し直して通った物は揺れ、ほかは本物。流し直せない段は、ファイルの読めた誤りごと、読めなければ段ごとに見分ける", () => {
+test("流し直して通った物は揺れ、ほかは本物。流しきれなかった段は落ちとせず unrun に分ける", () => {
   const f = (step: string, title: string): Failure => ({ step, where: "w", title })
   const results: StepResult[] = [
     { step: "lint", ok: false, failures: [f("lint", "format x")], log: "", rerun: "none" },
-    { step: "typecheck", ok: false, failures: [{ step: "typecheck", where: "", title: "" }], log: "", rerun: "none" },
+    { step: "typecheck", ok: false, failures: [], log: "/t", rerun: "none", unrun: "落ちたが、落ちたテストを読めない" },
     { step: "unit", ok: false, failures: [f("unit", "t1")], log: "", rerun: "failed" },
     { step: "go", ok: false, failures: [f("go", "TestX")], log: "", rerun: "passed" },
     { step: "e2e", ok: true, failures: [], log: "", rerun: "none" },
+    // 落ちたのに落ちた物も理由も無い結果も、流しきれなかったとする
+    { step: "go", ok: false, failures: [], log: "/g", rerun: "none" },
   ]
-  const { real, flaky } = sortFailures(results)
-  expect([...real.keys()]).toEqual(["lint: w format x", "typecheck", "unit: w t1"])
+  const { real, flaky, unrun } = sortFailures(results)
+  expect([...real.keys()]).toEqual(["lint: w format x", "unit: w t1"])
   expect(flaky).toEqual([f("go", "TestX")])
+  expect(unrun).toEqual([
+    { step: "typecheck", why: "落ちたが、落ちたテストを読めない", log: "/t" },
+    { step: "go", why: "落ちたが、落ちたテストを読めない", log: "/g" },
+  ])
 })
 
 test("同じテストが 2 回揺れたら回し、数を 0 に戻す", () => {
@@ -176,10 +207,28 @@ function testerRepo() {
     pollMs: 10,
   }
   const failing = (queue: string) => ["x", "y"].filter(name => existsSync(join(queue, `bad-${name}`)))
-  // bad-lint があれば、lint が落ちて unit は流れない（testAll が軽い段の落ちで止まるのと同じ）
+  // bad-lint があれば、lint が落ちて unit は流れない（testAll が軽い段の落ちで止まるのと同じ）。
+  // stopped があれば、typecheck が止められて流しきれない（stopped の中身が流しきれない回の数。回ごとに 1 つ減らす）
   const fakeTest = async (queue: string): Promise<StepResult[]> => {
+    const stopFile = join(root, "stopped")
+    const stops = existsSync(stopFile) ? Number(readFileSync(stopFile, "utf8")) : 0
+    if (stops > 0) {
+      writeFileSync(stopFile, String(stops - 1))
+      return [
+        {
+          step: "typecheck",
+          ok: false,
+          failures: [],
+          log: "/t",
+          rerun: "none",
+          unrun: "シグナル SIGKILL で止められた",
+        },
+      ]
+    }
     if (existsSync(join(queue, "bad-lint")))
-      return [{ step: "lint", ok: false, failures: [{ step: "lint", where: "", title: "" }], log: "", rerun: "none" }]
+      return [
+        { step: "lint", ok: false, failures: [{ step: "lint", where: "l.ts", title: "bad" }], log: "", rerun: "none" },
+      ]
     const names = failing(queue)
     return [
       {
@@ -195,7 +244,7 @@ function testerRepo() {
     git(queue, "checkout", "-q", "-f", "--detach", point)
     const names = failing(queue)
     const lint = existsSync(join(queue, "bad-lint"))
-    return new Set(keys.filter(k => (k === "lint" && lint) || names.some(t => k === `unit: t.test.ts ${t}`)))
+    return new Set(keys.filter(k => (k === "lint: l.ts bad" && lint) || names.some(t => k === `unit: t.test.ts ${t}`)))
   }
   const history = () => readFileSync(join(o.logs, HISTORY), "utf8").trim().split("\n")
   const deps = (at?: Date) => ({ test: fakeTest, probeOf: fakeProbeOf, ...(at ? { now: () => at } : {}) })
@@ -205,7 +254,9 @@ function testerRepo() {
     expect(r.kind).toBe("integrated")
     return r.integrated.map(s => s.merge)
   }
-  return { main, origin, o, request, deps, integrated, history }
+  // 次の n 回の全部のテストを、流しきれなかった回にする
+  const stopNext = (n: number) => writeFileSync(join(root, "stopped"), String(n))
+  return { main, origin, o, request, deps, integrated, history, stopNext }
 }
 
 test.skipIf(noFlock)("通れば main を integration の先頭まで進めて push し、入った頼みを返す", async () => {
@@ -307,10 +358,166 @@ test.skipIf(noFlock)("落ちの段が流れなかった回（軽い段が落ち�
   ).toEqual(["lint", "unit"])
 })
 
-test("bisect で bun install が落ちた所は、決めずに返す", async () => {
-  const r = await bisect("base", ["p0", "p1", "p2"], ["x"], async () => "install")
+test("bisect で bun install が落ちた所は、決めずに unrun に返す", async () => {
+  const r = await bisect("base", ["p0", "p1", "p2"], ["x"], async () => ({
+    unrun: "bun install が落ちた",
+    step: "install",
+    log: "/i",
+  }))
   expect(r.culprits.size).toBe(0)
-  expect(r.undecided).toEqual([{ keys: ["x"], why: "bun install が落ちた" }])
+  expect(r.undecided).toEqual([])
+  expect(r.unrun).toEqual([{ keys: ["x"], step: "install", why: "bun install が落ちた", log: "/i" }])
+})
+
+test.skipIf(noFlock)(
+  "流しきれなかった回は覚えず main を進めず、時刻をおいて同じ先頭を流し直す。通れば main を進める",
+  async () => {
+    const r = testerRepo()
+    const m1 = r.request("b1", "b1.txt")
+    const t0 = new Date("2026-12-06T00:00:00Z")
+    await r.integrated(t0)
+    r.stopNext(1)
+    const first = await once(r.o, r.deps(t0))
+    expect(first.kind).toBe("unrun")
+    expect(first.unrun).toEqual([{ step: "typecheck", why: "シグナル SIGKILL で止められた", log: "/t" }])
+    expect(knownFailures(join(r.main, ".git"))).toEqual([])
+    expect(git(r.main, "rev-parse", "main")).not.toBe(m1)
+    // 流し直す時刻の前は待つ（作り物の時計は進まないので、sleep で時刻を進める）
+    let now = t0
+    const slept: number[] = []
+    const report = await once(r.o, {
+      ...r.deps(),
+      now: () => now,
+      sleep: async ms => {
+        slept.push(ms)
+        now = new Date(now.getTime() + 60_000)
+      },
+    })
+    expect(slept.length).toBeGreaterThan(0)
+    expect(now.getTime() - t0.getTime()).toBeGreaterThanOrEqual(RETRY_MINUTES * 60_000)
+    expect(report.kind).toBe("passed")
+    expect(git(r.main, "rev-parse", "main")).toBe(m1)
+  },
+)
+
+test.skipIf(noFlock)(
+  "持ち主の居ない落ちが期限を過ぎたら、待っている間でも overdue を 1 度だけ出し、変わったテスターのスクリプトを添える",
+  async () => {
+    const r = testerRepo()
+    r.request("b1", "b1.txt")
+    // テスターのスクリプトを直した頼み
+    mkdirSync(join(r.main, "scripts"))
+    r.request("b2", "scripts/tester.ts")
+    const t0 = new Date("2026-12-06T00:00:00Z")
+    await r.integrated(t0)
+    r.stopNext(100)
+    expect((await once(r.o, r.deps(t0))).kind).toBe("unrun")
+    const late = new Date(t0.getTime() + OWNERLESS_HOURS * 3600_000)
+    const due = await once(r.o, r.deps(late))
+    expect(due.kind).toBe("overdue")
+    expect(due.overdue?.since).toBe(t0.toISOString())
+    expect(due.overdue?.unrun.map(u => u.step)).toEqual(["typecheck"])
+    expect(due.overdue?.testerScripts).toEqual(["scripts/tester.ts"])
+    // 2 度目は出さず、流し直しに進む。流しきれなかった段と理由が前の回と同じなら、unrun も出さない
+    const again = await once(r.o, r.deps(late))
+    expect(again.kind).toBe("unrun")
+    expect(again.unrun).toBeUndefined()
+    expect(r.history().map(l => l.split("\t")[3])).toContain("overdue")
+  },
+)
+
+test("持ち主の居ない落ちの期限は、1 時間か、main の先に積まれた頼みが red と同じ数", () => {
+  const req = (sha: string) => ({
+    sha,
+    parents: ["a", "b"],
+    addressee: { ticket: "M-0001", workroom: "w", branch: "b" },
+  })
+  const d = ownerlessDeadline("2026-12-06T00:00:00.000Z", [req("1"), req("2"), { sha: "c", parents: ["a"] }])
+  expect(OWNERLESS_HOURS).toBe(1)
+  expect(d).toEqual({ at: "2026-12-06T01:00:00.000Z", stacked: 2, k: DEADLINE_STACK })
+  const s: TesterState = { red: [], mainSide: [], flaky: {} }
+  const t = new Date("2026-12-06T00:00:00Z")
+  trackOwnerless(s, [{ step: "go", why: "w", log: "l" }], t)
+  trackOwnerless(s, [], new Date("2026-12-06T01:00:00Z"))
+  expect(s.ownerless).toBeUndefined()
+  s.mainSide.push({ step: "unit", where: "w", title: "t" })
+  trackOwnerless(s, [], t)
+  s.ownerless = { ...(s.ownerless ?? { since: "", unrun: [] }), told: true }
+  trackOwnerless(s, [], new Date("2026-12-06T03:00:00Z"))
+  expect(s.ownerless).toEqual({ since: t.toISOString(), unrun: [], told: true })
+})
+
+test("bisect の地点で、止められた・読めない・bun install が落ちた段は流しきれなかったと返し、読めた誤りは見分けで引く", async () => {
+  const q = mkdtempSync(join(tmpdir(), "tester-probe-"))
+  dirs.push(q)
+  execFileSync("git", ["init", "-q", q])
+  // 地点ごとに、typecheck の段が流す c.sh を変える
+  const point = (name: string, script: string) => {
+    writeFileSync(join(q, "c.sh"), script)
+    git(q, "add", "c.sh")
+    git(q, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", name)
+    return git(q, "rev-parse", "HEAD")
+  }
+  const hit = point("hit", "echo 'a.ts(1,2): error TS2322: bad'; exit 1")
+  const other = point("other", "echo 'b.ts(1,2): error TS2322: bad'; exit 1")
+  const unread = point("unread", "exit 1")
+  const killed = point("killed", "kill -KILL $$")
+  const typecheck: Step = { step: "typecheck", cmd: ["sh", "c.sh"], failures: typecheckFailures }
+  const steps = { install: ["true"], light: [typecheck], go: typecheck, e2e: typecheck }
+  const f: Failure = { step: "typecheck", where: "a.ts", title: "TS2322: bad" }
+  const key = "typecheck: a.ts TS2322: bad"
+  const probe = probeIn(q, join(q, "logs"), new Map([[key, f]]), steps)
+  expect(await probe(hit, [key])).toEqual(new Set([key]))
+  // ほかの誤りだけが読めたら、key は通った
+  expect(await probe(other, [key])).toEqual(new Set())
+  // テストごとの鍵なのに読めなければ、流しきれなかったとする
+  expect(await probe(unread, [key])).toMatchObject({ unrun: "落ちたが、落ちたテストを読めない", step: "typecheck" })
+  expect(await probe(killed, [key])).toMatchObject({ unrun: "シグナル SIGKILL で止められた", step: "typecheck" })
+  // 段の落ち（読めない落ち）の鍵は、段が落ちれば落ち
+  const whole = probeIn(q, join(q, "logs"), new Map([["typecheck", unreadFailure("typecheck")]]), steps)
+  expect(await whole(unread, ["typecheck"])).toEqual(new Set(["typecheck"]))
+  expect(await whole(hit, ["typecheck"])).toEqual(new Set(["typecheck"]))
+  expect(await whole(killed, ["typecheck"])).toMatchObject({ unrun: "シグナル SIGKILL で止められた" })
+  const noInstall = probeIn(q, join(q, "logs"), new Map([[key, f]]), { ...steps, install: ["false"] })
+  expect(await noInstall(hit, [key])).toMatchObject({ unrun: "bun install が落ちた", step: "install" })
+})
+
+test("テスターは、印が無く、テストの枠の外にいて、枠を使えるときだけ、テストの枠で起こし直す", () => {
+  const self = ["/bun", "tester.ts", "--poll", "5"]
+  const o = { marked: false, inTests: false, ready: () => true }
+  const cmd = relaunchCmd(self, o)
+  expect(cmd?.slice(0, 5)).toEqual(["systemd-run", "--user", "--scope", "--quiet", "--slice=matomezu-tests.slice"])
+  expect(cmd?.slice(-self.length)).toEqual(self)
+  expect(relaunchCmd(self, { ...o, marked: true })).toBeUndefined()
+  expect(relaunchCmd(self, { ...o, inTests: true })).toBeUndefined()
+  expect(relaunchCmd(self, { ...o, ready: () => false })).toBeUndefined()
+})
+
+test("動いた時刻の印が無いか、15 分より古ければ、テスターが回っていないとする", () => {
+  const common = mkdtempSync(join(tmpdir(), "tester-alive-"))
+  dirs.push(common)
+  const t = new Date("2026-12-06T00:00:00Z")
+  expect(testerStopped(common, t)).toBe("無い")
+  beatAlive(common, t)
+  expect(testerStopped(common, new Date(t.getTime() + ALIVE_MINUTES * 60_000))).toBeUndefined()
+  expect(testerStopped(common, new Date(t.getTime() + ALIVE_MINUTES * 60_000 + 1))).toBe(t.toISOString())
+})
+
+test("テスターのスクリプトは、tester.ts から import で辿れる物", () => {
+  const root = join(import.meta.dir, "../..")
+  const read = (f: string) => (existsSync(join(root, f)) ? readFileSync(join(root, f), "utf8") : undefined)
+  const scripts = testerScripts(read)
+  expect(scripts).toContain("scripts/tester.ts")
+  expect(scripts).toContain("scripts/merge-queue.ts")
+  expect(scripts).toContain("scripts/mem-cap.ts")
+  // テストを流す worktree で動く物（typecheck.ts）は入らない
+  expect(scripts).not.toContain("scripts/typecheck.ts")
+  const fake: Record<string, string> = {
+    "scripts/tester.ts": 'import { a } from "./a"\nimport { b } from "../lib/b.ts"\nimport x from "node:fs"',
+    "scripts/a.ts": 'import { t } from "./tester"',
+    "lib/b.ts": "",
+  }
+  expect(testerScripts(f => fake[f])).toEqual(["lib/b.ts", "scripts/a.ts", "scripts/tester.ts"])
 })
 
 test.skipIf(noFlock)(

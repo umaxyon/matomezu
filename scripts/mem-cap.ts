@@ -80,6 +80,9 @@ export function capped(cmd: string[], gb: number, can = capUsable() && prepareSl
   ]
 }
 
+// 枠 name を使えるか（使える所で、上限を置けたか）
+export const sliceReady = (name: SliceName): boolean => capUsable() && prepareSlice(name)
+
 // 枠 name の中で起こすときに、コマンドの頭に付ける語
 const scopeHead = (name: SliceName): string[] => [
   "systemd-run",
@@ -103,6 +106,19 @@ export function selfInMatomezu(): boolean {
     return inMatomezu(readFileSync("/proc/self/cgroup", "utf8").trim())
   } catch {
     return false
+  }
+}
+
+// 自分がテストの枠の中にいるか（cgroup は /proc/self/cgroup の中身）
+export function inTestsSlice(cgroup = selfCgroup()): boolean {
+  return cgroup.split("/").includes(SLICES.tests.slice)
+}
+
+function selfCgroup(): string {
+  try {
+    return readFileSync("/proc/self/cgroup", "utf8").trim()
+  } catch {
+    return ""
   }
 }
 
