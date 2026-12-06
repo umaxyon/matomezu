@@ -377,6 +377,26 @@ test("図面の画面を右クリックすると押した位置にメニュー�
   expect(screen.queryByRole("dialog")).toBeNull()
 })
 
+test("ページのメニューの共通の行も、利用者がパーツポジションで隠した物は出さない", () => {
+  const store = renderScreen()
+  act(() => {
+    store.actions.perform("@matomezu/base:settings-set", {
+      values: {
+        "@matomezu/base:ui-mapping-changes": {
+          "@matomezu/paper:paper-context": { hidden: ["@matomezu/base:zoom-fit", "@matomezu/base:page-book-settings"] },
+        },
+      },
+    }).ok
+  })
+  fireEvent.contextMenu(screen.getByRole("img", { name: "紙" }), { clientX: 40, clientY: 50 })
+  const rows = within(screen.getByRole("menu"))
+    .getAllByRole("menuitem")
+    .map(b => b.textContent)
+  expect(rows).toContain("初めの位置に戻すHome")
+  expect(rows).not.toContain("ページ全体を収める")
+  expect(rows).not.toContain("設定…")
+})
+
 test("設定のダイアログのページの名前は、Enter か焦点が外れたときに書く。空なら書かず、打った文字を残して理由を出す", () => {
   const store = renderScreen()
   const title = () => pagesOf(store.state.getState().books.b1!)[0]!.title
@@ -488,11 +508,12 @@ test("右クリックのメニューに出るコマンドが無ければ、メ�
     plugins: BUILTIN_UI,
   })
   showFirstBook(store)
-  // 分割をやめるは、分割していないと出ない
+  // 分割をやめるは、分割していないと出ない（ページのメニューの共通の行も置かない）
   const layout = {
     ...DEFAULT_LAYOUT,
     id: "unsplit-only",
     contextMenus: { "@matomezu/paper:paper-context": ["@matomezu/base:stage-unsplit"] },
+    pageMenu: { head: [], tail: [] },
   } as const
   render(
     <MatomezuProvider instance={store} layout={layout}>

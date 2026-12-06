@@ -8,7 +8,7 @@ import { HTML_VIEW } from "./view/ui"
 
 export const HTML_UI = definePluginUi(HTML_PLUGIN, {
   // 利用者がパーツポジションで項目を隠せる右クリックのメニュー
-  contextMenus: [{ id: kit.name("page-context"), title: kit.message("Right-click: HTML") }],
+  contextMenus: [{ id: kit.name("page-context"), title: kit.message("Right-click: HTML"), kind: "page" }],
   pageTypeIcons: { [HTML.id]: <HtmlIcon /> },
   presentationViews: { [HTML_PRESENTATION.id]: HTML_VIEW },
 })

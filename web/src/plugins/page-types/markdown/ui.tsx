@@ -20,7 +20,7 @@ const MARKDOWN_SETTINGS_CATEGORY = defineSettingsCategory({
 
 export const MARKDOWN_UI = definePluginUi(MARKDOWN_PLUGIN, {
   // 利用者がパーツポジションで項目を隠せる右クリックのメニュー
-  contextMenus: [{ id: kit.name("pane-context"), title: kit.message("Right-click: Markdown") }],
+  contextMenus: [{ id: kit.name("pane-context"), title: kit.message("Right-click: Markdown"), kind: "page" }],
   pageTypeIcons: { [MARKDOWN.id]: <MarkdownIcon /> },
   enumValueIcons: { [MARKDOWN_NODE_ICON.id]: <MarkdownIcon /> },
   presentationViews: { [MARKDOWN_PRESENTATION.id]: MARKDOWN_VIEW },

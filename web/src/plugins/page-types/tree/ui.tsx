@@ -25,7 +25,7 @@ import { TREE_VIEW } from "./view/ui"
 export const TREE_UI = definePluginUi(TREE_PLUGIN, {
   // 利用者がパーツポジションで項目を隠せる右クリックのメニュー
   contextMenus: [
-    { id: kit.name("tree-context"), title: kit.message("Right-click: tree") },
+    { id: kit.name("tree-context"), title: kit.message("Right-click: tree"), kind: "page" },
     { id: kit.name("node-context"), title: kit.message("Right-click: tree node") },
   ],
   pageTypeIcons: { [TREE.id]: <TreeIcon /> },
