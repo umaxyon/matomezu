@@ -3,11 +3,14 @@ import type { OpenTo } from "../../../store/actions"
 import { kit } from "../kit"
 import type { TourSpot } from "./spot"
 
-// ツアーを始める前の場所: カレントスクリーン screen と、そのカレントのステージ stage（無ければ NO_STAGE）と、そこで開いていた物 to（無ければ null）
+// 始める前のステージが何も開いていなかった（ステージが無かった）
+export const NOTHING_TO_REOPEN = "nothing"
+
+// ツアーを始める前の場所: カレントスクリーン screen と、そのカレントのステージ stage（無ければ NO_STAGE）と、そこで開いていた物 to
 export interface StartPlace {
   screen: string
   stage: string
-  to: OpenTo | null
+  to: OpenTo | typeof NOTHING_TO_REOPEN
 }
 
 // 見せているツアー: 始めた物が決めた名 key、スポットの並び spots、見せているスポット at、見たスポットの数 seen、始める前の場所 from
@@ -26,3 +29,6 @@ export const TOUR_RUN = kit.definePluginStateOf<TourRun | typeof NO_TOUR>()({
   scope: "window",
   default: NO_TOUR,
 })
+
+// ツアー run で、スポット at を見せるようにした物（見たスポットの数は、見せたうちで一番先のスポットまで）
+export const movedTo = (run: TourRun, at: number): TourRun => ({ ...run, at, seen: Math.max(run.seen, at + 1) })

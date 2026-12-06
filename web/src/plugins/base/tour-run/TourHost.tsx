@@ -9,7 +9,8 @@ import { useMessages } from "../../../ui/i18n"
 import { usePluginState, useResetPluginState, useUpdatePluginState } from "../../../ui/plugin-state-hooks"
 import { useReadState, useStoreActions } from "../../../ui/store-context"
 import { Confirm } from "../dialog-host/Confirm"
-import { boxAround, CutoutModal, type WindowBox } from "../dialog-host/CutoutModal"
+import { boxAround, CutoutModal } from "../dialog-host/CutoutModal"
+import type { WindowBox } from "../dialog-host/cutout-place"
 import dialog from "../dialog-host/Dialog.module.css"
 import { kit } from "../kit"
 import { landmarkElement } from "../landmark/landmarks"
@@ -17,7 +18,7 @@ import { anchorElementIn } from "../stand/anchors"
 import { useShowSpotInWindow } from "../stand/show-place"
 import { EmojiText } from "../text/EmojiText"
 import { isBookSpot, isLandmarkSpot, type TourSpot } from "./spot"
-import { type StartPlace, TOUR_RUN, type TourRun } from "./state"
+import { movedTo, NOTHING_TO_REOPEN, type StartPlace, TOUR_RUN, type TourRun } from "./state"
 import styles from "./Tour.module.css"
 
 // 「ツアーを終えますか？」の枠の幅（3 つのボタンを 1 行に並べる）
@@ -58,8 +59,7 @@ function TourView({ run }: { run: TourRun }) {
   // 指す物が無いと出すのは、ブックの中の場所なら、そのページを開き終えてから（開いている途中は出さない）
   const pointing = isLandmarkSpot(spot) || (isBookSpot(spot) && spot.ids !== undefined && stage !== NO_STAGE)
 
-  const go = (at: number) =>
-    update(now => (now && now.key === run.key ? { ...now, at, seen: Math.max(now.seen, at + 1) } : now))
+  const go = (at: number) => update(now => (now && now.key === run.key ? movedTo(now, at) : now))
   const end = (back: boolean) => {
     reset()
     if (back) goBack(run.from)
@@ -126,11 +126,11 @@ function useGoBack(): (from: StartPlace) => void {
       const win = read().window
       const stageLeft = from.stage !== NO_STAGE && stageIn(win, from.stage) !== undefined
       if (stageLeft) {
-        if (from.to) actions.openToStage(from.to, from.stage)
+        if (from.to !== NOTHING_TO_REOPEN) actions.openToStage(from.to, from.stage)
         actions.showStage(from.stage)
         return
       }
-      if (from.to) {
+      if (from.to !== NOTHING_TO_REOPEN) {
         actions.openToStage(from.to, NO_STAGE)
         return
       }

@@ -1,6 +1,7 @@
 // 指す物を抜いて重ねるモーダルの吹き出しの置き方: 抜いた所の下、入らなければ上・右・左、どれも無理なら真ん中。窓の端からはみ出さない
 import { expect, test } from "bun:test"
-import { bubbleAt } from "../../../web/src/plugins/base/dialog-host/CutoutModal"
+import { bubbleAt } from "../../../web/src/plugins/base/dialog-host/cutout-place"
+import { movedTo } from "../../../web/src/plugins/base/tour-run/state"
 
 const VIEW = { width: 1000, height: 800 }
 const SIZE = { width: 300, height: 100 }
@@ -19,4 +20,17 @@ test("下に入らなければ上に、上にも入らなければ右か左に�
   expect(bubbleAt({ left: 100, top: 50, width: 100, height: 700 }, SIZE, VIEW)).toEqual({ left: 212, top: 350 })
   expect(bubbleAt({ left: 650, top: 50, width: 300, height: 700 }, SIZE, VIEW)).toEqual({ left: 338, top: 350 })
   expect(bubbleAt({ left: 0, top: 0, width: 1000, height: 800 }, SIZE, VIEW)).toEqual({ left: 350, top: 350 })
+})
+
+test("ツアーのスポットを移ると、見たスポットの数は見せたうちで一番先のスポットまで（戻っても減らない）", () => {
+  const run = {
+    key: "k",
+    spots: [{ text: "a" }, { text: "b" }, { text: "c" }],
+    at: 0,
+    seen: 1,
+    from: { screen: "s", stage: "none", to: "nothing" as const },
+  }
+  const forward = movedTo(movedTo(run, 1), 2)
+  expect(forward.seen).toBe(3)
+  expect(movedTo(forward, 0)).toMatchObject({ at: 0, seen: 3 })
 })
