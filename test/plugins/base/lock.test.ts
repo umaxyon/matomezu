@@ -78,15 +78,88 @@ test("AI とペアリングしたホストはロックを掛けられるが外�
     records: {},
     counters: {},
   }
-  const run = (id: string, actor?: Actor): PerformedIn => {
-    const done = performIn(world, id, {}, { book: "b1" }, ctx(actor))
-    if (done.ok && done.changes) world = { ...world, ...withChanges(world, done.changes) }
-    return done
+  // ステージの book-lock・book-unlock と、書庫の entry-lock・entry-unlock は、同じ結果になる
+  for (const [lock, unlock, args, on] of [
+    ["book-lock", "book-unlock", {}, { book: "b1" }],
+    ["entry-lock", "entry-unlock", { entry: "b1" }, undefined],
+  ] as const) {
+    const run = (id: string, actor?: Actor): PerformedIn => {
+      const done = performIn(world, `@matomezu/base:${id}`, args, on, ctx(actor))
+      if (done.ok && done.changes) world = { ...world, ...withChanges(world, done.changes) }
+      return done
+    }
+    expect(run(lock, AI).ok).toBe(true)
+    expect(run(unlock, AI)).toEqual({ ok: false, reason: "not-allowed" })
+    expect(run(unlock, PAIRED_HOST)).toEqual({ ok: false, reason: "not-allowed" })
+    expect(run(unlock).ok).toBe(true)
   }
-  expect(run("@matomezu/base:book-lock", AI).ok).toBe(true)
-  expect(run("@matomezu/base:book-unlock", AI)).toEqual({ ok: false, reason: "not-allowed" })
-  expect(run("@matomezu/base:book-unlock", PAIRED_HOST)).toEqual({ ok: false, reason: "not-allowed" })
-  expect(run("@matomezu/base:book-unlock").ok).toBe(true)
+})
+
+test("書庫の entry-lock・entry-unlock: ブックとページ（ブックの中・外）に掛け外しする。そうなっていれば断り、フォルダとバインダは断る", () => {
+  const { state, actions } = newStore()
+  const perform = actions.perform as (id: string, args: unknown, on?: unknown) => { ok: boolean }
+  const lock = (entry: string) => perform("@matomezu/base:entry-lock", { entry })
+  const unlock = (entry: string) => perform("@matomezu/base:entry-unlock", { entry })
+  const book = () => state.getState().books.b1 as Drawing
+  expect(lock("b1").ok).toBe(true)
+  expect(Object.keys(book()).slice(0, 4)).toEqual(["id", "title", "locked", "lineup"])
+  expect(lock("b1").ok).toBe(false)
+  expect(perform("@matomezu/base:book-update", { title: "x" }, { book: "b1" })).toMatchObject({
+    ok: false,
+    permission: "@matomezu/base:lock",
+  })
+  expect(unlock("b1").ok).toBe(true)
+  expect(unlock("b1").ok).toBe(false)
+  const first = pagesOf(book())[0]!.id
+  expect(lock(first).ok).toBe(true)
+  expect(pagesOf(book())[0]?.locked).toBe(true)
+  expect(perform("@matomezu/base:page-update", { title: "x" }, { page: first })).toMatchObject({
+    ok: false,
+    permission: "@matomezu/base:lock",
+  })
+  expect(unlock(first).ok).toBe(true)
+  expect(pagesOf(book())[0]?.locked).toBeUndefined()
+  // ブックの外のページ
+  const made = perform("@matomezu/base:page-create", { folder: "library-home", type: DRAWING }) as {
+    ok: boolean
+    result?: { page: string }
+  }
+  const outside = made.result!.page
+  expect(lock(outside).ok).toBe(true)
+  expect(state.getState().pages[outside]?.locked).toBe(true)
+  expect(unlock(outside).ok).toBe(true)
+  const folder = (
+    perform("@matomezu/base:folder-create", { title: "あ", into: "library-home" }) as {
+      ok: boolean
+      result?: { folder: string }
+    }
+  ).result!.folder
+  expect(lock(folder).ok).toBe(false)
+})
+
+test("ロック中のブックの中のページは、書庫の entry-lock・entry-unlock も行う前に止める（押せるのに断られる行を出さない）", () => {
+  const { actions } = newStore()
+  const perform = actions.perform as (id: string, args: unknown, on?: unknown) => unknown
+  expect(perform("@matomezu/base:book-lock", {}, { book: "b2" })).toMatchObject({ ok: true })
+  const book = testBook("b2", "b", [drawingPage("b2-p1")], { locked: true })
+  const asked = (action: string) =>
+    LOCK.denies({
+      kind: "folder",
+      action: CORE_CATALOG.actions.get(action)!,
+      folder: book,
+      where: { entries: ["b2-p1"], entriesChange: "lock" },
+      actor: USER,
+    })
+  expect(asked("@matomezu/base:entry-lock")).toBe(true)
+  expect(asked("@matomezu/base:entry-unlock")).toBe(true)
+  // ブック自身の掛け外しは止めない
+  const self = (action: string) =>
+    LOCK.denies({ kind: "folder", action: CORE_CATALOG.actions.get(action)!, folder: book, where: {}, actor: USER })
+  expect(self("@matomezu/base:entry-unlock")).toBe(false)
+  expect(perform("@matomezu/base:entry-lock", { entry: "b2-p1" })).toMatchObject({
+    ok: false,
+    permission: "@matomezu/base:lock",
+  })
 })
 
 test("変える所を言わないアクションは、行う前にはページのロックで止めず、行った後の変化で止める", () => {
@@ -223,6 +296,11 @@ test("バックヤードのブックとその中のページは、利用者も�
     performIn(yardWorld(), `@matomezu/base:${id}`, {}, on, yardCtx(USER))
   expect(lock("book-lock", { book: "b1" })).toMatchObject({ ok: false, permission: "@matomezu/base:lock" })
   expect(lock("page-lock", { page: "p1" })).toMatchObject({ ok: false, permission: "@matomezu/base:lock" })
+  for (const entry of ["b1", "p1"])
+    expect(performIn(yardWorld(), "@matomezu/base:entry-lock", { entry }, undefined, yardCtx(USER))).toMatchObject({
+      ok: false,
+      permission: "@matomezu/base:lock",
+    })
   const action = CORE_CATALOG.actions.get("@matomezu/base:page-add")!
   const before = testBook("b1", "r1", [drawingPage("p1")])
   const entry = { backyard: TICKETS_HISTORY.id, workKey: roomKey("r1") }
