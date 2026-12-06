@@ -9,15 +9,14 @@ import { refusalMessage } from "../../base"
 import {
   ActionButton,
   ColorPicker,
-  controlClass,
   Dialog,
   Field,
   Form,
   NO_COLOR,
   NO_SWATCHES,
   Problem,
+  RichLineInput,
   rowClass,
-  TextField,
   useDialogPreview,
   useOutermostOf,
   usePageTheme,
@@ -140,9 +139,7 @@ function ArtDialog({
         }}
       >
         <Field label={t("Caption")}>
-          {id => (
-            <TextField id={id} className={controlClass} value={caption} onChange={e => setCaption(e.target.value)} />
-          )}
+          {id => <RichLineInput id={id} label={t("Caption")} value={caption} onChange={setCaption} />}
         </Field>
         {swatches !== NO_SWATCHES && (
           <div className={rowClass}>

@@ -1,4 +1,4 @@
-// 本文の装飾を見たまま編集する入力Form（contenteditable）。記号は見せず、太字・文字の色の区切りを span で描き、書き換えるたびに本文の文字列（rich.ts の記号の形）に戻して onChange に渡す。
+// 文字の装飾を見たまま編集する入力Form（contenteditable）。記号は見せず、太字・文字の色の区切りを span で描き、書き換えるたびに本文の文字列（rich.ts の記号の形）に戻して onChange に渡す。
 // 字の並びと装飾は edit.ts で扱い、位置は平文の位置。value が外から変わったときだけ描き直す（打っている間の字の並びは入力Form のものを正とする）。
 // ブラウザに任せない所: 改行（multiline のときだけ「\n」を足し、1 行なら足さない）、貼り付け（文字だけ。1 行なら改行を空白に。keepsPastedNewlines なら改行のまま）、落とす、ブラウザの太字などの装飾、元に戻す・やり直し（自前の履歴）。
 // 日本語の変換中は描き直さず、変換を終えてから読む（onCompose には、変換中の字を、確定した本文と同じ形で知らせる。終えると NOT_COMPOSING。枠の幅を字に合わせて広げるのに使う）。maxLength は記号の形の字数で数え、超える書き換えは取り消す。accepts が断る書き換え（形に収まらないなど）も取り消す。
@@ -71,6 +71,7 @@ export function RichInput({
   onBlur,
   onPointerDown,
   data,
+  placeholder,
   assists = true,
 }: {
   ref?: Ref<RichInputHandle>
@@ -92,6 +93,7 @@ export function RichInput({
   onBlur?: () => void
   onPointerDown?: (e: PointerEvent<HTMLDivElement>) => void
   data?: Readonly<Record<`data-${string}`, string>> // 見た目を分ける data- の属性
+  placeholder?: string // 空のときに薄く出す字
   assists?: boolean // 入力補助パネルを受けるか
 }) {
   const el = useRef<HTMLDivElement>(null)
@@ -350,7 +352,8 @@ export function RichInput({
         contentEditable
         suppressContentEditableWarning
         spellCheck={false}
-        className={className}
+        className={className === undefined ? styles.input : `${styles.input} ${className}`}
+        data-placeholder={placeholder}
         style={{ whiteSpace: multiline ? "pre-wrap" : "pre", ...(colors ? textColorVars(colors) : {}), ...style }}
         onKeyDown={e => {
           // 元に戻す・やり直しは自前の履歴で、修飾キー Mod（Mac は Cmd、ほかは Ctrl）と Z・Y で（描き直した字の並びはブラウザの履歴に無い）。

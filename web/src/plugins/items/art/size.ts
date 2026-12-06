@@ -1,7 +1,7 @@
-// シェイプの大きさ: 絵は決まった大きさで上の真ん中に置き、キャプションは絵の足元に、形の幅で折り返して真ん中に置く。
+// シェイプの大きさ: 絵は決まった大きさで上の真ん中に置き、キャプション（文字の装飾を読む）は絵の足元に、形の幅で折り返して真ん中に置く。
 // 変えられるのは幅だけ（キャプションを折り返す幅）。高さは絵とキャプションの行数から決まる
 import type { Size } from "../../../plugin-api"
-import { captionTextWidth, TEXT_LOOK, wrap } from "../../base"
+import { captionTextWidth, type RichLine, TEXT_LOOK, wrapRich } from "../../base"
 import type { Picture } from "./pictures"
 
 // 寸法（px）。ArtView.module.css と同じ値にする
@@ -24,8 +24,8 @@ const placedWidth = (p: Picture, caption: string): number =>
   Math.min(L.maxW, Math.max(minWidth(p), captionTextWidth(caption) + 2 * L.padX))
 
 // 幅 w でのキャプションの行
-export const captionLines = (caption: string, w: number): string[] =>
-  caption === "" ? [] : wrap(caption, Math.max(w - 2 * L.padX, 1), L.font)
+export const captionLines = (caption: string, w: number): RichLine[] =>
+  caption === "" ? [] : wrapRich(caption, Math.max(w - 2 * L.padX, 1), L.font)
 
 // 幅 w の高さ
 export function artHeight(p: Picture, caption: string, w: number): number {

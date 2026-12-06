@@ -6,7 +6,7 @@
 // 線は 1 本ごとに、描く値（点の並び・端の形・キャプションなど）と選び方が変わったときだけ描き直す
 import { createContext, type MouseEvent, memo, type PointerEvent, useContext } from "react"
 import type { Point } from "../../../plugin-api"
-import { EmojiText, type SearchLit, useAnchorRef, useAnchorShapeRef, useStableHandlers } from "../../base/ui"
+import { RichString, type SearchLit, useAnchorRef, useAnchorShapeRef, useStableHandlers } from "../../base/ui"
 import styles from "./DrawnLinesView.module.css"
 import type { DrawnLine } from "./drawn"
 
@@ -149,7 +149,7 @@ const Line = memo(
           >
             <div className={styles.labelBox}>
               <span data-search={lit} onPointerDown={e => h.caption(e, l.id)} {...follow}>
-                <EmojiText text={l.caption.text} />
+                <RichString text={l.caption.text} />
               </span>
             </div>
           </foreignObject>

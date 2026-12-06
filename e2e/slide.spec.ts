@@ -4,6 +4,7 @@ import { expect, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { items, onPaper, paper } from "./helpers/paper"
+import { selectText } from "./helpers/rich"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { openFirstBook } from "./helpers/url"
 
@@ -338,7 +339,7 @@ test.describe("スライドの操作", () => {
   test("押しただけで置く文字枠は、高さが文字 1 行分、幅が 1 文字より狭い", async ({ page }) => {
     await openFirstBook(page)
     const z = await putTextAt(page, 200, 200)
-    await expect(page.locator("textarea")).toBeFocused()
+    await expect(page.getByRole("textbox", { name: "文字枠", includeHidden: true })).toBeFocused()
     const box = (await items(page).first().boundingBox())!
     expect(Math.abs(box.width / z - 12)).toBeLessThan(3)
     expect(Math.abs(box.height / z - 32)).toBeLessThan(3)
@@ -347,7 +348,7 @@ test.describe("スライドの操作", () => {
   test("何も書かずに終えた文字枠は、何も言わずに消え、元に戻す履歴に残らない", async ({ page }) => {
     await openFirstBook(page)
     await putTextAt(page, 200, 200)
-    await expect(page.locator("textarea")).toBeFocused()
+    await expect(page.getByRole("textbox", { name: "文字枠", includeHidden: true })).toBeFocused()
     await page.mouse.click(1, 1) // 何も書かずに外を押す
     await expect(items(page)).toHaveCount(0)
     await expect(page.locator("[role=status]")).toHaveCount(0)
@@ -364,18 +365,18 @@ test.describe("スライドの操作", () => {
     await expect(item).toHaveText("ab")
     const before = (await item.boundingBox())!
     await item.dblclick()
-    await expect(page.locator("textarea")).toBeFocused()
+    await expect(page.getByRole("textbox", { name: "文字枠", includeHidden: true })).toBeFocused()
     await page.keyboard.type("0123456789")
     await expect.poll(async () => (await item.boundingBox())!.width).toBeGreaterThan(before.width + 50)
     await page.keyboard.press("Escape")
-    await expect(page.locator("textarea")).toHaveCount(0)
+    await expect(page.getByRole("textbox", { name: "文字枠", includeHidden: true })).toHaveCount(0)
     await expect(item).toHaveText("ab")
     await expect.poll(async () => (await item.boundingBox())!.width).toBeCloseTo(before.width, 0)
     // 書き直しを始めて、何も書かずに外を押す
     await item.dblclick()
-    await expect(page.locator("textarea")).toBeFocused()
+    await expect(page.getByRole("textbox", { name: "文字枠", includeHidden: true })).toBeFocused()
     await page.mouse.click(1, 1)
-    await expect(page.locator("textarea")).toHaveCount(0)
+    await expect(page.getByRole("textbox", { name: "文字枠", includeHidden: true })).toHaveCount(0)
     await expect(item).toHaveText("ab")
     expect((await item.boundingBox())!.width).toBeCloseTo(before.width, 0)
     // 元に戻すと、置いて書いた 1 段が戻る（Escape も、書かずに終えたのも、履歴に残らない）
@@ -393,14 +394,14 @@ test.describe("スライドの操作", () => {
     const item = items(page).first()
     await expect(item).toHaveText("ab")
     await item.dblclick()
-    await expect(page.locator("textarea")).toBeFocused()
+    await expect(page.getByRole("textbox", { name: "文字枠", includeHidden: true })).toBeFocused()
     await page.keyboard.type("cd")
     expect(
       await aiPerform(page, { action: "@matomezu/base:book-lock", args: {}, on: { book: EMPTY.id } }),
     ).toMatchObject({
       ok: true,
     })
-    await expect(page.locator("textarea")).toHaveCount(0)
+    await expect(page.getByRole("textbox", { name: "文字枠", includeHidden: true })).toHaveCount(0)
     await expect(item).toHaveText("ab")
     await expect(page.getByRole("alert")).toHaveCount(1)
     await expect(page.getByRole("alert")).toContainText("書けなくなったので、書いた字を捨てました")
@@ -453,7 +454,7 @@ test.describe("スライドの操作", () => {
     await openFirstBook(page)
     await putTextAt(page, 100, 100)
     await page.keyboard.type("Hello World 日本語のテキスト")
-    const area = page.locator("textarea")
+    const area = page.getByRole("textbox", { name: "文字枠", includeHidden: true })
     const clipped = () => area.evaluate(el => el.scrollWidth > el.clientWidth + 1)
     await expect.poll(clipped).toBe(false) // 書き換え中、横にはみ出さない
     await page.mouse.click(1, 1)
@@ -466,6 +467,29 @@ test.describe("スライドの操作", () => {
     expect(await fits()).toEqual({ over: false, rows: 1 }) // 決めたあと、1 行のまま切れない
   })
 
+  test("文字枠を書いている間、上の文字の装飾のボックスで選んだ範囲を太字と注意の色にでき、書き終えた文字枠も太字・色で描く", async ({
+    page,
+  }) => {
+    await openFirstBook(page)
+    await putTextAt(page, 200, 200)
+    const editor = page.getByRole("textbox", { name: "文字枠", includeHidden: true })
+    await page.keyboard.type("目標は二倍")
+    await selectText(editor, 3, 5)
+    // 紙は読み上げに出さないので、隠れた物も含めて探す
+    const bar = page.getByRole("toolbar", { name: "文字の装飾", includeHidden: true })
+    await bar.getByRole("button", { name: "太字", includeHidden: true }).click()
+    await bar.getByRole("button", { name: "注意", includeHidden: true }).click()
+    await expect(editor).toHaveText("目標は二倍")
+    await expect(editor.locator("[data-bold]")).toHaveText("二倍")
+    await page.mouse.click(1, 1)
+    await expect(editor).toHaveCount(0)
+    const item = items(page).first()
+    await expect(item).toHaveText("目標は二倍")
+    const span = item.locator("span", { hasText: "二倍" }).last()
+    await expect(span).toHaveCSS("font-weight", "700")
+    await expect(span).toHaveCSS("color", "rgb(217, 119, 6)")
+  })
+
   test("書き終えた文字枠はダブルクリックで中にカーソルが入って書き直せ、全部消して終えると消える", async ({ page }) => {
     await openFirstBook(page)
     await putTextAt(page, 200, 200)
@@ -474,7 +498,7 @@ test.describe("スライドの操作", () => {
     const item = items(page).first()
     await expect(item).toHaveText("abcd")
     await item.dblclick()
-    await expect(page.locator("textarea")).toBeFocused()
+    await expect(page.getByRole("textbox", { name: "文字枠", includeHidden: true })).toBeFocused()
     await page.keyboard.type("ef")
     await page.mouse.click(1, 1)
     await expect(item).toHaveText("abcdef")
@@ -519,7 +543,7 @@ test.describe("スライドの操作", () => {
   test("回すつまみで回せる。文字枠は置いたらそのまま打て、Delete で消せ、元に戻せる", async ({ page }) => {
     await openFirstBook(page)
     await draw(page, "文字枠", [100, 100], [500, 180])
-    const editor = page.locator("textarea")
+    const editor = page.getByRole("textbox", { name: "文字枠", includeHidden: true })
     await expect(editor).toBeFocused()
     await page.keyboard.type("見出し")
     await page.mouse.click(1, 1) // 外を押して決める

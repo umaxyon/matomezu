@@ -124,7 +124,7 @@ test("キャプションは普通の太さ。＋で足した節は空から書�
   await expect(input).toHaveText("")
   await page.keyboard.type("大事")
   await selectText(input, 0, 2)
-  const bar = paperEl.getByRole("toolbar", { name: "本文の装飾" })
+  const bar = paperEl.getByRole("toolbar", { name: "文字の装飾" })
   await bar.getByRole("button", { name: "太字" }).click()
   // 記号は見せず、太字で描く
   await expect(input).toHaveText("大事")
