@@ -24,6 +24,8 @@ import {
   unreadFailure,
 } from "../../scripts/merge-queue"
 import {
+  ALIVE_MINUTES,
+  beatAlive,
   bisect,
   countFlaky,
   DEADLINE_HOURS,
@@ -33,6 +35,7 @@ import {
   MANAGER,
   mainOf,
   mainWorktree,
+  OWNERLESS_HOURS,
   once,
   overdue,
   ownerlessDeadline,
@@ -45,6 +48,7 @@ import {
   type TesterOptions,
   type TesterState,
   testerScripts,
+  testerStopped,
   trackOwnerless,
   unplacedReport,
 } from "../../scripts/tester"
@@ -408,7 +412,7 @@ test.skipIf(noFlock)(
     await r.integrated(t0)
     r.stopNext(100)
     expect((await once(r.o, r.deps(t0))).kind).toBe("unrun")
-    const late = new Date(t0.getTime() + DEADLINE_HOURS * 3600_000)
+    const late = new Date(t0.getTime() + OWNERLESS_HOURS * 3600_000)
     const due = await once(r.o, r.deps(late))
     expect(due.kind).toBe("overdue")
     expect(due.overdue?.since).toBe(t0.toISOString())
@@ -422,14 +426,15 @@ test.skipIf(noFlock)(
   },
 )
 
-test("持ち主の居ない落ちの期限は、red と同じ時間か、main の先に積まれた頼みの数", () => {
+test("持ち主の居ない落ちの期限は、1 時間か、main の先に積まれた頼みが red と同じ数", () => {
   const req = (sha: string) => ({
     sha,
     parents: ["a", "b"],
     addressee: { ticket: "M-0001", workroom: "w", branch: "b" },
   })
   const d = ownerlessDeadline("2026-12-06T00:00:00.000Z", [req("1"), req("2"), { sha: "c", parents: ["a"] }])
-  expect(d).toEqual({ at: "2026-12-06T02:00:00.000Z", stacked: 2, k: DEADLINE_STACK })
+  expect(OWNERLESS_HOURS).toBe(1)
+  expect(d).toEqual({ at: "2026-12-06T01:00:00.000Z", stacked: 2, k: DEADLINE_STACK })
   const s: TesterState = { red: [], mainSide: [], flaky: {} }
   const t = new Date("2026-12-06T00:00:00Z")
   trackOwnerless(s, [{ step: "go", why: "w", log: "l" }], t)
@@ -486,6 +491,16 @@ test("テスターは、印が無く、テストの枠の外にいて、枠を�
   expect(relaunchCmd(self, { ...o, marked: true })).toBeUndefined()
   expect(relaunchCmd(self, { ...o, inTests: true })).toBeUndefined()
   expect(relaunchCmd(self, { ...o, ready: () => false })).toBeUndefined()
+})
+
+test("生きている印が無いか、15 分より古ければ、テスターが回っていないとする", () => {
+  const common = mkdtempSync(join(tmpdir(), "tester-alive-"))
+  dirs.push(common)
+  const t = new Date("2026-12-06T00:00:00Z")
+  expect(testerStopped(common, t)).toBe("無い")
+  beatAlive(common, t)
+  expect(testerStopped(common, new Date(t.getTime() + ALIVE_MINUTES * 60_000))).toBeUndefined()
+  expect(testerStopped(common, new Date(t.getTime() + ALIVE_MINUTES * 60_000 + 1))).toBe(t.toISOString())
 })
 
 test("テスターのスクリプトは、tester.ts から import で辿れる物", () => {

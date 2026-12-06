@@ -72,6 +72,11 @@ export const DEADLINE_HOURS = 2
 export const DEADLINE_STACK = 6
 // 同じテストがこの回数揺れたら main_manager に回す
 export const FLAKY_AGAIN = 2
+// 持ち主の居ない落ちの期限の時間（数は red と同じ DEADLINE_STACK）
+export const OWNERLESS_HOURS = 1
+// テスターが生きている印を書く間（ミリ秒）と、印がこの分より古ければ、テスターが回っていないとする
+const ALIVE_EVERY_MS = 30_000
+export const ALIVE_MINUTES = 15
 // 流しきれなかった先頭を流し直すまでの分
 export const RETRY_MINUTES = 10
 // テスターが main の worktree で動かすスクリプト（entry から import で辿れる物。リポジトリの根からの相対）。read はファイルの中身（無ければ undefined）。
@@ -274,8 +279,9 @@ const sameTicket = (a: Addressee | undefined, b: Addressee | undefined) =>
 
 // red の期限の時刻と、上に積まれた頼みの数。数えるのは別のチケットの頼みだけ（同じチケットの直しで期限を早めない）。
 // ticket は落としたマージの宛先
-// since から DEADLINE_HOURS 時間たった時刻
-const deadlineAt = (since: string) => new Date(Date.parse(since) + DEADLINE_HOURS * 3600_000).toISOString()
+// since から hours 時間たった時刻
+const deadlineAt = (since: string, hours = DEADLINE_HOURS) =>
+  new Date(Date.parse(since) + hours * 3600_000).toISOString()
 
 export function deadlineOf(r: Red, above: Entry[], ticket?: Addressee): { at: string; stacked: number; k: number } {
   return {
@@ -288,9 +294,9 @@ export function deadlineOf(r: Red, above: Entry[], ticket?: Addressee): { at: st
 export const overdue = (d: { at: string; stacked: number; k: number }, now: Date) =>
   now.getTime() >= Date.parse(d.at) || d.stacked >= d.k
 
-// 持ち主の居ない落ちの期限。red と同じ時間と数で、数えるのは main の先に積まれた頼み（entries は main から先頭まで）
+// 持ち主の居ない落ちの期限。OWNERLESS_HOURS 時間か、main の先に積まれた頼みが red と同じ数（entries は main から先頭まで）
 export const ownerlessDeadline = (since: string, entries: Entry[]) => ({
-  at: deadlineAt(since),
+  at: deadlineAt(since, OWNERLESS_HOURS),
   stacked: entries.filter(isRequest).length,
   k: DEADLINE_STACK,
 })
@@ -299,6 +305,22 @@ export const ownerlessDeadline = (since: string, entries: Entry[]) => ({
 
 const testerDir = (common: string) => join(queueDir(common), "tester")
 const stateFile = (common: string) => join(testerDir(common), "state.json")
+// テスターが生きている印（書いた時刻）。tester.ts が動いている間、ALIVE_EVERY_MS ごとに書く
+const aliveFile = (common: string) => join(testerDir(common), "alive")
+
+export function beatAlive(common: string, now = new Date()): void {
+  mkdirSync(testerDir(common), { recursive: true })
+  writeFileSync(aliveFile(common), now.toISOString())
+}
+
+// テスターが回っていなければ、最後に動いた時刻（印が無ければ「無い」）。回っていれば undefined。merge-request.ts が入れたあとに見る
+export function testerStopped(common: string, now: Date): string | undefined {
+  const f = aliveFile(common)
+  if (!existsSync(f)) return "無い"
+  const at = readFileSync(f, "utf8").trim()
+  return now.getTime() - Date.parse(at) > ALIVE_MINUTES * 60_000 ? at : undefined
+}
+
 // 1 回を 1 本ずつにするロック（手で流す回と、テスターの AI の回が重ならないように）
 export const testerLock = (common: string) => join(common, "merge-queue-tester.lock")
 
@@ -873,6 +895,9 @@ if (import.meta.main) {
   }
   // codex にはセッションを枠へ移すフックが無いので、流している間 30 秒ごとに拾う（scripts/mem-cap.ts）
   adoptEvery(30_000)
+  const beat = () => beatAlive(commonDir(placed.main))
+  beat()
+  setInterval(beat, ALIVE_EVERY_MS)
   const r = await once(optionsOf(placed.main, a))
   writeReport(commonDir(placed.main), r)
   process.exit(r.kind === "passed" ? 0 : 1)

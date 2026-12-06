@@ -59,7 +59,7 @@ import {
   unreadFailure,
 } from "./merge-queue"
 import { transcriptOf, workroomOf } from "./restart-subs"
-import { knownFailures, knownKey } from "./tester"
+import { knownFailures, knownKey, testerStopped } from "./tester"
 import { selectUnitTests } from "./unit-select"
 
 export type Situation = {
@@ -340,6 +340,9 @@ async function integrate(dir: string, main: string, branch: string, sha: string,
       appendHistory(common, new Date(), branch, sha, "integrated", short(m.head))
       console.log(`integration に入った: ${branch} ${short(sha)}（${short(m.head)}）`)
       if (!pushed.ok) console.log(`integration の push に失敗（${pushed.why}）。次の頼みか revert の push で追いつく`)
+      const stopped = testerStopped(common, new Date())
+      if (stopped !== undefined)
+        console.log(`テスターが回っていない（最後に動いた時刻: ${stopped}）。main_manager に send_message で知らせる`)
       console.log(`次: 次の作業は integration から切る（git switch -c <ブランチ> ${INTEGRATION}）`)
       return 0
     }

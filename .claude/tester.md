@@ -64,7 +64,9 @@ tester.ts が json を出さずに終わったら（例外で落ちた・止め�
 
 ## main が止まったとき（main_manager）
 
-テスターから overdue を受けたら、`mainSide` と `unrun` の `log` を読んで手当てする。
+テスターから overdue を受けたら、ユーザーに郵便で知らせ、ユーザーの返事を待たずに手当てに着手する（`mainSide` と `unrun` の `log` を読む）。待つのは、深刻な判断（データを消す・規約を変えるなど）が要るときだけ。
+
+サブから「テスターが回っていない」（merge-request.ts が、テスターの生きている印が 15 分より古いと出す）と受けたら、テスターに回し直してもらう。テスターの AI が答えなければ、出直させる。
 
 `overdue.testerScripts` があれば、テスターのスクリプトの直しが integration にあり、main に入るまで効かない（tester.ts は main の worktree のコードで動く）。直しで抜けられるなら、テスターに回を止めてもらい、integration を checkout した worktree で次を 1 回流してから、テスターに回し直してもらう。
 
