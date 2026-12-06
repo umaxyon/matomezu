@@ -81,7 +81,7 @@ export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), sett
   let focus = () => {}
   let reloads = 0
   const carries: (string | undefined)[] = [] // 読み直すときに運んだ物（読み直すごと）
-  let carried: string | undefined // 読み直す前の窓が運んだ物（読んだら消える）
+  let carried: string | undefined // 読み直す前の窓が運んだ物（窓の中では何度読んでも同じ）
   let leave: () => string | undefined = () => undefined // 利用者が窓を離れるときに運ぶ物
   const events = (): Events => {
     const mine = new Map<string, (data: string) => void>()
@@ -107,7 +107,7 @@ export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), sett
         url === "api/ai-edit-tickets" ||
         url === "api/hold"
       )
-        sent.push({ url, ...JSON.parse(String(init?.body)) })
+        sent.push({ url, ...JSON.parse(String(init?.body)), ...(init?.keepalive ? { keepalive: true } : {}) })
       if (url.startsWith("api/data")) {
         reads++
         dataUrls.push(url)
@@ -160,11 +160,7 @@ export function fakeServer(data: unknown = { ...dataOf([SAMPLE_BOOKS[0]!]), sett
     onLeave: l => {
       leave = l
     },
-    carried: () => {
-      const kept = carried
-      carried = undefined
-      return kept
-    },
+    carried: () => carried,
     later: (run, ms) => {
       made.set(ms, (made.get(ms) ?? 0) + 1)
       const timer = { run, ms }
