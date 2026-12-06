@@ -7,7 +7,13 @@ import { findPage, foundPage, pageById, pagesOf } from "../core/book"
 import { readLibrary } from "../core/book-read"
 import { type BulkFill, bulkActionOf, type LibraryRows, performBulk } from "../core/bulk"
 import type { CoreCatalog } from "../core/core-catalog"
-import { type ActionOn, type AIEditTicketChange, type RefreshRequest, stopsOnEditLock } from "../core/def/action"
+import {
+  type ActionOn,
+  type AIEditTicketChange,
+  isOnPage,
+  type RefreshRequest,
+  stopsOnEditLock,
+} from "../core/def/action"
 import type { OwnedHostMessage } from "../core/def/follow-step"
 import type { Received, SentPayload } from "../core/def/payload"
 import { binnedBetween } from "../core/entries"
@@ -123,6 +129,10 @@ const AI_REFUSALS: Record<Exclude<PerformedIn, { ok: true }>["reason"], string> 
   "needs-rows": "matomezu could not read what the action changes; try again",
 }
 
+// ページとアノテーションのほかが対象のアクションの、規則の断りの説明
+const REFUSED_OFF_PAGE =
+  "the action's rules refuse it (for example something it names does not exist); read what it names to check"
+
 // 断りに、AI への説明を添える（action は断られたアクションの id）
 function refusal(
   catalog: CoreCatalog,
@@ -162,7 +172,10 @@ function refusal(
   const mark = "systemFolder" in done && done.systemFolder !== undefined ? { systemFolder: done.systemFolder } : {}
   if ("detail" in done && done.detail !== undefined)
     return { ok: false, reason: done.reason, ...kind, ...mark, detail: done.detail }
-  return { ok: false, reason: done.reason, ...kind, detail: AI_REFUSALS[done.reason] }
+  // 規則の断りに read_page を勧めるのは、ページとアノテーションが対象のアクションだけ（ほかの対象では、ページを読んでも分からない）
+  const onPage = def !== undefined && isOnPage(def.target)
+  const detail = done.reason === "refused" && !onPage ? REFUSED_OFF_PAGE : AI_REFUSALS[done.reason]
+  return { ok: false, reason: done.reason, ...kind, detail }
 }
 
 export function perform(of: Assembled, input: Input): Output {

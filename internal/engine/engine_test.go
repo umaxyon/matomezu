@@ -741,6 +741,28 @@ func TestAICatalogEntriesAcceptsANameWithoutThePlugin(t *testing.T) {
 	}
 }
 
+// perform が無いと断った id に近いアクション: id で終わる物。無ければ名前の部分（プラグインの部分を間違えた id）で終わる物。AI に見せないアクションは表に無いので出ない
+func TestActionsLike(t *testing.T) {
+	t.Parallel()
+	e := newEngine(t)
+	e.aiCatalog = json.RawMessage(`{"index":{},"actions":[{"id":"@a/one:go"},{"id":"@b/two:go"},{"id":"@a/one:solo"},{"id":"@a/one:xgo"}],"items":[{"id":"@a/one:item"}]}`)
+	for _, c := range []struct{ id, want string }{
+		{"solo", "@a/one:solo"},
+		{"one:solo", "@a/one:solo"},
+		{"@c/three:solo", "@a/one:solo"},
+		{"go", "@a/one:go,@b/two:go"},
+		{"two:go", "@b/two:go"},
+		{"@c/three:go", "@a/one:go,@b/two:go"},
+		{"o", ""},
+		{"item", ""},
+		{"nope", ""},
+	} {
+		if got := strings.Join(e.ActionsLike(c.id), ","); got != c.want {
+			t.Errorf("ActionsLike(%q) = %q, want %q", c.id, got, c.want)
+		}
+	}
+}
+
 func TestAICatalogVersionChangesWithTheAddedPlugins(t *testing.T) {
 	t.Parallel()
 	e := newEngine(t)
