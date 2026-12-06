@@ -141,21 +141,43 @@ describe("右プレスボタン", () => {
     expect(l.slots[0]!.y).toBeGreaterThan(150)
     expect(l.buttons[0]!.y).toBe(150 - 16 - ICON)
   })
-  test("右端で道具が縦の列になっても横 1 列で、道具の列とミニマップの下に、画面に収めて置く", () => {
-    const at = { x: 1190, y: 400 }
-    const l = withButtons(pickerSlots(at, 2, map, view), at, 3, view)
+  test("縦並びでは、ミニマップの外側に縦 1 列で、道具の列の真ん中にそろえる（左端ならミニマップの右、右端なら左）", () => {
+    for (const at of [
+      { x: 10, y: 400 },
+      { x: 1190, y: 400 },
+    ]) {
+      const l = withButtons(pickerSlots(at, 2, map, view), at, 3, view)
+      const m = l.map!
+      expect(l.outside).toBe(true)
+      expect(new Set(l.buttons.map(b => b.x)).size).toBe(1)
+      const x = l.buttons[0]!.x
+      if (l.lay === "right") expect(x).toBe(m.x + m.w + 6)
+      else expect(x + ICON + 6).toBe(m.x)
+      const span = 3 * ICON + 2 * 6
+      expect(l.buttons[0]!.y).toBe(m.y + m.h / 2 - span / 2)
+      expect(l.buttons.map(b => b.y)).toEqual([0, 1, 2].map(i => l.buttons[0]!.y + i * (ICON + 6)))
+    }
+  })
+  test("縦並びでミニマップの外側に入らなければ、道具の列とミニマップの下に横 1 列", () => {
+    const narrow = { w: 260, h: 800 }
+    const at = { x: 250, y: 400 }
+    const l = withButtons(pickerSlots(at, 2, map, narrow), at, 3, narrow)
     expect(l.lay).toBe("left")
-    const ys = new Set(l.buttons.map(b => b.y))
-    expect(ys.size).toBe(1)
+    expect(l.outside).toBe(false)
+    expect(new Set(l.buttons.map(b => b.y)).size).toBe(1)
     const bottom = Math.max(...icons(l).map(b => b.y + b.h), l.map ? l.map.y + l.map.h : 0)
     expect(l.buttons[0]!.y).toBeGreaterThan(bottom)
-    const last = l.buttons.at(-1)!
-    expect(last.x + ICON).toBeLessThanOrEqual(view.w - 6)
     for (const b of buttonBoxes(l)) {
       for (const t of icons(l)) expect(overlaps(b, t)).toBe(false)
       if (l.map) expect(overlaps(b, l.map)).toBe(false)
-      expect(overlaps(b, { x: at.x - 1, y: at.y - 1, w: 2, h: 2 })).toBe(false)
     }
+  })
+  test("縦並びの外側のボタンは道具と 1 つの枠で測る（ミニマップを越えてボタンへ動いても閉じない）", () => {
+    const at = { x: 10, y: 400 }
+    const l = withButtons(pickerSlots(at, 2, map, view), at, 3, view)
+    const b = l.buttons[2]!
+    expect(leftPicker(l, at, { x: b.x + 10, y: b.y + 10 })).toBe(false)
+    expect(leftPicker(l, at, { x: b.x + ICON + 41, y: b.y })).toBe(true)
   })
   test("離れたかは、道具とボタンの列を別々に測る（ボタンの上なら道具から通り過ぎても閉じない）", () => {
     const at = { x: 600, y: 400 }

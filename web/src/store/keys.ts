@@ -133,6 +133,18 @@ export function keysOf(table: KeyTable, command: string): KeyEntry[] {
   return table.active.filter(e => e.binding.command === command && findKey(table, e.binding.scope, e.binding.key) === e)
 }
 
+// メニューやヒントにそのコマンドのキーとして出す行: そのコマンドに効いている行の先頭。無ければ、keyLabelFrom に書いたコマンドに効いている行の先頭（表示だけ借りる）
+export function keyShownFor(
+  table: KeyTable,
+  commands: ReadonlyMap<string, { keyLabelFrom?: string }>,
+  command: string,
+): KeyEntry | undefined {
+  const own = keysOf(table, command)[0]
+  if (own) return own
+  const from = commands.get(command)?.keyLabelFrom
+  return from === undefined ? undefined : keysOf(table, from)[0]
+}
+
 // キーを引く範囲の広さ: 名乗った範囲から外へ土台の範囲まで（outward）か、名乗った範囲だけ（named。テキストFormの中で押したキーを、そのテキストFormが名乗った範囲だけで引く）
 export type KeyReach = "outward" | "named"
 
