@@ -493,7 +493,7 @@ test("テスターは、印が無く、テストの枠の外にいて、枠を�
   expect(relaunchCmd(self, { ...o, ready: () => false })).toBeUndefined()
 })
 
-test("生きている印が無いか、15 分より古ければ、テスターが回っていないとする", () => {
+test("動いた時刻の印が無いか、15 分より古ければ、テスターが回っていないとする", () => {
   const common = mkdtempSync(join(tmpdir(), "tester-alive-"))
   dirs.push(common)
   const t = new Date("2026-12-06T00:00:00Z")
