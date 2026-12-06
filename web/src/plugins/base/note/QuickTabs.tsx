@@ -1,14 +1,14 @@
 // 新しく書く伝言のスタンドのタブ（管理者経由・個別指示）と、ワンタッチ操作のボタン。
 // ワンタッチ操作は、伝言を付けるレコードの種類が名乗る物（quickActions）を並べる（ページの伝言・名乗らない種類なら無し）。
-// 個別指示のボタンは、押せるかを認可で問い（種類が添えた理由 refused があれば押せない）、押せない物はボタンを薄くして理由を下に添える。
-// 選ぶ物のあるボタンは、押すと下に選ぶ物を並べ、選ぶと行う
+// 個別指示のボタンは、押せるかを認可で問い（種類が添えた理由 refused があれば押せない）、押せない物はボタンを薄くして理由（refused か、止めた認可ステップの名前）を下に添える。
+// 選ぶ物のあるボタンは、押すと下に選ぶ物を並べ、選ぶと行う。行えたら onDone を呼ぶ
 import { useMemo, useState } from "react"
 import { useShallow } from "zustand/react/shallow"
 import type { MessageKey } from "../../../core/i18n/i18n"
 import { readerOf, sourceOf } from "../../../core/record-source"
 import { useMessages } from "../../../ui/i18n"
 import { useMatomezuState } from "../../../ui/store-context"
-import { useActions, useAllowedEach, useCoreCatalog } from "../../../ui/view-hooks"
+import { type Allowed, NO_PERMISSION, useActions, useAllowedEach, useCoreCatalog } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { EmojiText } from "../text/EmojiText"
 import { refusalMessage } from "../utils/refusal"
@@ -82,8 +82,16 @@ export function AdminNoteButtons({
   )
 }
 
-// 個別指示のタブのボタン: 押すと、伝言を付けるレコード record にアクションを行う
-export function QuickPerformButtons({ buttons, record }: { buttons: readonly QuickPerform[]; record: string }) {
+// 個別指示のタブのボタン: 押すと、伝言を付けるレコード record にアクションを行い、行えたら onDone を呼ぶ
+export function QuickPerformButtons({
+  buttons,
+  record,
+  onDone,
+}: {
+  buttons: readonly QuickPerform[]
+  record: string
+  onDone: () => void
+}) {
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
   const { perform, showToast } = useActions()
@@ -100,22 +108,36 @@ export function QuickPerformButtons({ buttons, record }: { buttons: readonly Qui
   const run = (action: string, args: unknown) => {
     const done = (perform as (id: string, a: unknown, o: unknown) => ReturnType<typeof perform>)(action, args, on)
     const refused = kit.message("The action was refused")
-    if (done.ok && "confirmed" in done)
+    setChoosing(null)
+    if (!done.ok) {
+      showToast({ kind: "warn", message: refusalMessage(catalog, done, refused) })
+      return
+    }
+    if ("confirmed" in done)
       void done.confirmed.then(d => {
         if (!d.ok) showToast({ kind: "warn", message: refusalMessage(catalog, d, refused) })
       })
-    else if (!done.ok) showToast({ kind: "warn", message: refusalMessage(catalog, done, refused) })
-    setChoosing(null)
+    onDone()
+  }
+  // 押せないわけ: 種類が添えた理由か、行えない物を止めた認可ステップの名前（無ければ「今は行えません」）。押せれば undefined
+  const whyNot = (b: QuickPerform, each: readonly Allowed[]): MessageKey | undefined => {
+    if (b.refused !== undefined) return b.refused
+    if (each.some(a => a.ok)) return undefined
+    const step = each.flatMap(a => (!a.ok && a.permission !== NO_PERMISSION ? [a.permission] : []))[0]
+    return (step === undefined ? undefined : catalog.permissions.get(step)?.title) ?? kit.message("Not allowed now")
   }
   let at = 0
+  const reasons = buttons.map(b => {
+    const n = "choose" in b ? b.choose.options.length : 1
+    const each = allowed.slice(at, at + n)
+    at += n
+    return whyNot(b, each)
+  })
   return (
     <div className={styles.quickGroup}>
       <div className={styles.quick}>
-        {buttons.map(b => {
-          const n = "choose" in b ? b.choose.options.length : 1
-          const each = allowed.slice(at, at + n)
-          at += n
-          const usable = b.refused === undefined && each.some(Boolean)
+        {buttons.map((b, i) => {
+          const usable = reasons[i] === undefined
           return (
             <button
               key={b.label}
@@ -123,7 +145,6 @@ export function QuickPerformButtons({ buttons, record }: { buttons: readonly Qui
               className={form.button}
               disabled={!usable}
               aria-expanded={"choose" in b ? choosing === b.label : undefined}
-              title={!usable ? t(b.refused ?? kit.message("Not allowed now")) : undefined}
               onClick={() =>
                 "choose" in b ? setChoosing(choosing === b.label ? null : b.label) : run(b.action, b.args)
               }
@@ -134,13 +155,14 @@ export function QuickPerformButtons({ buttons, record }: { buttons: readonly Qui
           )
         })}
       </div>
-      {buttons.map(b =>
-        b.refused === undefined ? null : (
+      {buttons.map((b, i) => {
+        const reason = reasons[i]
+        return reason === undefined ? null : (
           <p key={b.label} className={styles.reason}>
-            {t("{action}: {reason}", { action: { message: b.label }, reason: { message: b.refused } })}
+            {t("{action}: {reason}", { action: { message: b.label }, reason: { message: reason } })}
           </p>
-        ),
-      )}
+        )
+      })}
       {buttons.map(b =>
         "choose" in b && choosing === b.label ? (
           <fieldset key={b.label} className={styles.choose} aria-label={t(b.choose.title)}>
