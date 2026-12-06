@@ -36,6 +36,7 @@ import {
 } from "./mediator"
 import {
   type BinderOutsideBook,
+  brokenResult,
   languageTitleTaken,
   type NoPage,
   noPage,
@@ -43,6 +44,7 @@ import {
   type PageOutsideBook,
   performById,
   type Refused,
+  refusedWith,
   titleTaken,
 } from "./perform"
 import { isRecordTarget } from "./perform-checks"
@@ -362,7 +364,7 @@ function performed(
     const changed =
       "binder" in at
         ? changedLibrary(naming, world, performById(at, id, args, ctx))
-        : changedBook(ctx.naming, world, at, performById(at, id, args, ctx))
+        : changedBook(ctx.naming, world, at, id, performById(at, id, args, ctx))
     return changed.ok ? withOthersFollowed(world, ctx, id, changed, []) : changed
   }
   if (target === "annotations") {
@@ -382,7 +384,7 @@ function performed(
     const changed =
       at.book === NOT_IN_BOOK
         ? changedPage(ctx.naming, world, at, performById(at, id, args, ctx))
-        : changedBook(ctx.naming, world, at.book, performById(at, id, args, ctx))
+        : changedBook(ctx.naming, world, at.book, id, performById(at, id, args, ctx))
     return changed.ok ? withOthersFollowed(world, ctx, id, changed, []) : changed
   }
   if (target === "library") {
@@ -432,7 +434,10 @@ function changedLibrary(naming: Naming, world: World, done: ReturnType<typeof pe
   // 木の決まりを守っていた世界は、行った後も守る
   const changes = placedChanges(world, made)
   const after = withChanges(world, changes)
-  if (!treeHolds(after)) return { ok: false, reason: "refused" }
+  if (!treeHolds(after))
+    return refusedWith(
+      "it would break the library's tree (such as a folder put into itself or into a book, or a system folder moved out of the library home)",
+    )
   const clashes = titleClashes(after, naming)
   if (clashes.length > 0) return titleTaken(after, clashes, naming)
   const changed: Record<string, readonly Annotation[]> = {}
@@ -462,19 +467,29 @@ function changedLibrary(naming: Naming, world: World, done: ReturnType<typeof pe
 const collides = (world: Library, before: readonly Book[], changes: TableChanges): boolean =>
   createdIn(before, changes).some(id => id in world.pages || id in world.folders)
 
-// ブックを変えるアクションの結果 done を、変わった物だけの形にする（book は行う前のブック。残れなくなったほかのブックの参照エントリも外す）。
+// ブックを変えるアクション id の結果 done を、変わった物だけの形にする（book は行う前のブック。残れなくなったほかのブックの参照エントリも外す）。
 // ブックの id を変えていたら断り、変わったページでは無くなった物をアノテーションのアンカーから外し、無くなったページのアノテーションは消す（名前は naming で引く）
-function changedBook(naming: Naming, world: World, book: Book, done: ReturnType<typeof performById>): PerformedIn {
+function changedBook(
+  naming: Naming,
+  world: World,
+  book: Book,
+  id: string,
+  done: ReturnType<typeof performById>,
+): PerformedIn {
   if (!done.ok) return done
   const next = done.next as Book
-  if (next.id !== book.id) return { ok: false, reason: "refused" }
+  if (next.id !== book.id) return brokenResult(id, "the rule that a book keeps its id")
   if (next === book) return { ok: true, result: done.result }
   const own = changesBetween([book], [next])
-  if (collides(world, [book], own)) return { ok: false, reason: "refused" }
+  if (collides(world, [book], own))
+    return brokenResult(id, "the rule that a new page or binder takes an id not in the library")
   const after = withChanges(world, own)
   const unread = unreadTargets(after, book, next)
   if (unread.length > 0) return { ok: false, reason: "needs-rows", books: unread }
-  if (!newReferencesHold(after, book, next)) return { ok: false, reason: "refused" }
+  if (!newReferencesHold(after, book, next))
+    return refusedWith(
+      "a reference entry can point only at a book, binder or page in sight (not in the trash, not in this book, not in a backyard; a page not in a binder)",
+    )
   // ページやバインダを消して・入れ替えて、ほかのブックの参照エントリが残れなくなったら、同じ書き込みで外す
   // （残れなくなるのはフォルダの並びが変わったときだけなので、ページの中身だけの変わりでは確かめない）
   const dead = Object.keys(own.folders).length === 0 ? {} : deadReferences(after)
@@ -521,7 +536,7 @@ function changedPage(
     return row?.kind === "page" ? [row] : []
   })
   if (mates.some(p => p.paper !== next.paper || p.orientation !== next.orientation))
-    return { ok: false, reason: "refused" }
+    return refusedWith("the pages of a binder share one paper size and orientation; change them on the binder")
   if (next.title !== at.held.title) {
     const after = withChanges(world, changes)
     const clashes = titleClashes(after, naming)

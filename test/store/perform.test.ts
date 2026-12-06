@@ -136,7 +136,7 @@ describe("アクションの入口", () => {
     instance.use([notes])
     notesBook(instance)
     const before = instance.state.getState().books.n1
-    expect(untyped(instance.actions).perform("notes:break", { page: "n2" }, { book: "n1" })).toEqual({
+    expect(untyped(instance.actions).perform("notes:break", { page: "n2" }, { book: "n1" })).toMatchObject({
       ok: false,
       reason: "refused",
     })

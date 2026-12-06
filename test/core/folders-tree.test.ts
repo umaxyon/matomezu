@@ -351,7 +351,7 @@ describe("ブックを足す・消すときの置き場所", () => {
   test("書庫ホームの無い世界では、ブックを作れない", () => {
     const world = worldOf(worldTablesOf([b1, b2], []))
     const done = performIn(world, "@matomezu/base:book-create", { into: HOME_ID, title: "新" }, undefined, ctx as never)
-    expect(done).toEqual({ ok: false, reason: "refused" })
+    expect(done).toMatchObject({ ok: false, reason: "refused" })
   })
 })
 

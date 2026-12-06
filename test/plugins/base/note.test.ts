@@ -82,7 +82,7 @@ test("同じ物を重ねて渡しても、付ける先は 1 つにまとめる�
 test("ブックに無い物や、ページそのものには伝言を付けられない", () => {
   const { store, page, notes, room } = ready()
   for (const anchors of [["nothing"], [page]])
-    expect(store.actions.perform(ADD, { workroom: room, anchors, text: "x", removeOnRead: false }, ON)).toEqual({
+    expect(store.actions.perform(ADD, { workroom: room, anchors, text: "x", removeOnRead: false }, ON)).toMatchObject({
       ok: false,
       reason: "refused",
     })
