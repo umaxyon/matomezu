@@ -1,7 +1,7 @@
 // ブックを id ごとに持つ値（書庫から組んだブック）
 
 import { findPage, foundPage, NO_PAGE } from "./book"
-import type { Library, PageMeta } from "./folders"
+import { isHiddenPage, type Library, type PageMeta } from "./folders"
 import { libraryOf } from "./folders-books"
 import {
   inTrash,
@@ -9,7 +9,6 @@ import {
   type Outermost,
   openableBookMetaIn,
   outermostOf,
-  outOfSight,
   outsideBinderIn,
   outsideBinderMetaIn,
   outsidePageIn,
@@ -26,10 +25,10 @@ export interface LibraryAndBooks extends Library {
 }
 
 // id のページを、ステージで開ける所から引く: そのページと、それを開くステージエントリ（ブックの中ならそのブック、ブックの外のバインダの中ならそのバインダ、
-// ブックの外のページ 1 枚ならそのページ自身）。ゴミ箱の中・読めない物・無いページは undefined
+// ブックの外のページ 1 枚ならそのページ自身）。ゴミ箱の中・読めない物・無いページ・隠しページは undefined
 export function openablePage(from: LibraryAndBooks, id: string): { outermost: Outermost; page: ItemPage } | undefined {
   const outermost = outermostOf(from, id)
-  if (outermost === NO_OUTERMOST || outOfSight(from, id)) return undefined
+  if (outermost === NO_OUTERMOST || isHiddenPage(from.pages[id])) return undefined
   const book = outermost.kind === "book" ? from.books[outermost.id] : undefined
   const page =
     outermost.kind === "book"
@@ -43,7 +42,7 @@ export function openablePage(from: LibraryAndBooks, id: string): { outermost: Ou
 // openablePage と同じ決まりで、ページメタを引く（中身を持っていない物も。開くのは、これで足りる）
 export function openablePageMeta(from: Library, id: string): { outermost: Outermost; page: PageMeta } | undefined {
   const outermost = outermostOf(from, id)
-  if (outermost === NO_OUTERMOST || outOfSight(from, id)) return undefined
+  if (outermost === NO_OUTERMOST || isHiddenPage(from.pages[id])) return undefined
   const book = outermost.kind === "book" ? openableBookMetaIn(from, outermost.id) : undefined
   const found = book ? findPage(book, id) : NO_PAGE
   const page =

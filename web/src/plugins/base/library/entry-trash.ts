@@ -20,6 +20,7 @@ import {
   placedOutsideBooks,
   REPLACES_NOTHING,
   restoreTargetOf,
+  shownPlaceOf,
 } from "./entries"
 import { restoredEntry, trashedEntry, trashRefOf, trashRefsOf } from "./moves"
 
@@ -44,7 +45,7 @@ export const ENTRY_TRASH = kit.defineAction({
   permissionScope: { entry: "entry", where: "all-pages" },
   args: z.strictObject({ entry: z.string().min(1) }),
   run: (library, args, ctx) => {
-    if (!placedOutsideBooks(library.folders, args.entry))
+    if (!shownPlaceOf(library, args.entry) || !placedOutsideBooks(library.folders, args.entry))
       return declined(
         `entry: ${idInText(args.entry)} is not directly in the library home or a folder (for a page or a binder in a book or a binder, use entry-remove)`,
       )

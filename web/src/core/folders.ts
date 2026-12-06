@@ -283,11 +283,14 @@ export type PageMeta = Page
 // 中身を持っていないページの行（ページメタと、持っていない印 unheld）。在ること・名前・タイプ・ロック・紙は読めるが、中身は読めない
 export type PageMetaRow = PageMeta & { readonly unheld: true }
 
+// ページ row（ページの表の行か、ブックの並びのページ。無ければ undefined）が隠しページ（ページメタの hidden）か。隠しページかは、どこでもこれで見る
+export const isHiddenPage = (row: { readonly hidden?: true } | undefined): boolean => row?.hidden === true
+
 // 行 row の中身を持っているか
 export const isHeld = (row: PageRow): row is AnyPage => !("unheld" in row)
 
 // ページメタのフィールドの名前（常駐も、ページメタだけを窓に送るとき、ホストのエンジンからこれを読んで使う）
-const META_KEYS = Object.keys(PageSchema.shape) as (keyof PageMeta)[]
+export const META_KEYS = Object.keys(PageSchema.shape) as (keyof PageMeta)[]
 // ページ row のページメタ（中身と、持っていない印を落とした物。同じページには同じ値を返す）
 const metaKept = new WeakMap<object, PageMeta>()
 export function pageMetaOf(row: PageMeta): PageMeta {

@@ -25,8 +25,8 @@ import {
   numbered,
   overwriteDeclined,
   overwritten,
-  placedOutsideTrash,
   REPLACES_NOTHING,
+  shownPlaceOf,
   withNewFolder,
 } from "./entries"
 import { carriedEntry, movedWithBinders, NEW_BINDER } from "./moves"
@@ -185,7 +185,7 @@ export const ENTRY_RENAME = kit.defineAction({
   permissionScope: { entry: "entry", where: "title" },
   args: z.strictObject({ entry: z.string().min(1), title: z.string().trim().min(1) }),
   run: (library, args, ctx) => {
-    const place = placedOutsideTrash(library.folders, args.entry)
+    const place = shownPlaceOf(library, args.entry)
     if (!place) return notPlacedDeclined(args.entry)
     const page = library.pages[args.entry]
     const refused = page?.kind === "page" && titleDeclined(ctx.catalog, ctx.actor, page.type, args.title)

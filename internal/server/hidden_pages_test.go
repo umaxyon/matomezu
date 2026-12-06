@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -171,5 +172,53 @@ func TestAVisitorDoesNotSeeAHiddenPage(t *testing.T) {
 	_ = json.Unmarshal(h.visitorLineup(h.folders["b"].body), &book)
 	if len(book.Lineup) != 2 || book.Lineup[0].ID != "shown" || book.Lineup[1].ID != "bd" {
 		t.Errorf("lineup of book b for visitors = %+v, want [shown bd]", book.Lineup)
+	}
+}
+
+// 隠しページになった・隠しページでなくなったページは、ビジターの窓の知らせに、入れているフォルダの行を添えて並びを直させる（変わらないページには添えない）
+func TestAVisitorLineupFollowsPagesHiddenOrShownAgain(t *testing.T) {
+	t.Parallel()
+	h := hiddenPagesHub(t)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.visitorHanded["shown"] = true
+	h.visitorHanded["out"] = true
+	h.pages["shown"] = newPageRow(json.RawMessage(`{"kind":"page","id":"shown","type":"t","title":"shown","hidden":true}`), 2)
+	h.pages["outhidden"] = newPageRow(json.RawMessage(`{"kind":"page","id":"outhidden","type":"t","title":"outhidden"}`), 2)
+	notice := func(ids ...string) map[string]any {
+		pages := []map[string]any{}
+		for _, id := range ids {
+			pages = append(pages, map[string]any{"id": id, "version": int64(2)})
+		}
+		return map[string]any{"pages": pages, "folders": []map[string]any{}}
+	}
+	holders := func(event map[string]any) []string {
+		out := []string{}
+		for _, f := range event["folders"].([]map[string]any) {
+			out = append(out, f["id"].(string))
+		}
+		return out
+	}
+	if got := holders(h.withHoldersOfFlipped(notice("shown", "outhidden"))); !slices.Equal(got, []string{"b", storage.HomeID}) {
+		t.Errorf("folders added = %v, want [b %s]", got, storage.HomeID)
+	}
+	if got := holders(h.withHoldersOfFlipped(notice("out"))); len(got) != 0 {
+		t.Errorf("folders added for a page that did not flip = %v, want none", got)
+	}
+}
+
+// 隠しページでなくなったページ（ブックの中も）にアノテーションが在れば、書いたあとにアノテーションを確かめ直す
+func TestAnnotationsAreCheckedWhenAPageIsShownAgain(t *testing.T) {
+	t.Parallel()
+	h := hiddenPagesHub(t)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.annotations["hidden"] = json.RawMessage(`[{"id":"n"}]`)
+	stale := map[string][]string{"hidden": {"stale"}}
+	h.annotationWarnings = stale
+	plan := &writePlan{pages: []rowPut{{id: "hidden", body: json.RawMessage(`{"kind":"page","id":"hidden","type":"t","title":"hidden"}`), version: 2}}, quiet: true}
+	h.applyWrites(plan, engine.Output{}, Perform{}, "", "")
+	if slices.Contains(h.annotationWarnings["hidden"], "stale") {
+		t.Error("the annotations were not checked again after the page was shown again")
 	}
 }

@@ -7,7 +7,7 @@ import type { CoreCatalog } from "./core-catalog"
 import type { BackyardEntries, PlaceChange } from "./def/permission"
 import { backyardEntryOf, binnedBetween } from "./entries"
 import type { Folders, Library, PageMeta } from "./folders"
-import { bookIdOf, foldersOver, outOfSight, permissionFoldersOf } from "./folders-tree"
+import { bookIdOf, foldersOver, isAbsent, permissionFoldersOf } from "./folders-tree"
 import type { Books } from "./library"
 import type { PageCheck } from "./mediator"
 import type { ItemPage } from "./placed"
@@ -72,10 +72,10 @@ export const hidesUnclaimedIn = (
 // ページを隠しページにできるタイプの決まりの断りの文（AI への説明）
 export const UNHIDEABLE = "a page can be hidden only when its page type says it can (hideable)"
 
-// 書庫 library のページ id の、認可ステップに見せる値（無い物として扱うページ〈outOfSight〉は無い物）
+// 書庫 library のページ id の、認可ステップに見せる値（無い物として扱うページ〈isAbsent〉は無い物）
 function checkedPage(library: Library, id: string): ItemPage | undefined {
   const row = library.pages[id]
-  return row && !outOfSight(library, id) ? row : undefined
+  return row && !isAbsent(library, id) ? row : undefined
 }
 
 // 書庫が was から now に変わる間の、ブックの外で変わったページと、ブックとの間を出入りしたページの確かめ（ブックの中だけに在ったページは入れない）。

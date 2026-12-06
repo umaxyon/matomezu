@@ -4,7 +4,7 @@
 
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { canHold, inBackyard, isWithin, type MoveRefusal, placeOf, removedEntry } from "../../../core/entries"
-import { freeTitle, type Naming, titleOf, titlesIn } from "../../../core/entry-titles"
+import { countedTitle, freeTitle, type Naming, titleOf, titlesIn } from "../../../core/entry-titles"
 import {
   type AnyEntryRef,
   type BinderFolder,
@@ -12,6 +12,7 @@ import {
   type Folder,
   type Folders,
   HOME_ID,
+  isHiddenPage,
   type Library,
   libraryReferencesOf,
   type PageRow,
@@ -25,10 +26,10 @@ import type { LineupEntry } from "../../../core/schema/book"
 import { isMoveRefusal, placedEntry, withFolders } from "../utils/placed-entry"
 
 // エントリ entry を、フォルダ into の index 番目（動かす物を除いて数える。言わなければ末尾）へ動かした書庫。
-// 同じフォルダの中の並べ替えも。動かせなければ、その訳
+// 同じフォルダの中の並べ替えも。動かせなければ、その訳（隠しページは無い物なので no-entry）
 export function movedEntry(library: Library, entry: string, into: string, index?: number): Library | MoveRefusal {
   const { folders } = library
-  const place = placeOf(folders, entry)
+  const place = isHiddenPage(library.pages[entry]) ? undefined : placeOf(folders, entry)
   if (!place) return "no-entry"
   const to = folders[into]
   if (!to) return "no-folder"
@@ -83,10 +84,10 @@ export function backyardBooksOf(
 }
 
 // エントリ entry を、入れているフォルダから外して、ゴミ箱の末尾へ入れた書庫（入れた時刻 at と、元いたフォルダから上への id の列を、ゴミ箱の並びのエントリが持つ。
-// 入れた物の行は変えない。ゴミ箱の行が無ければ作る）。エントリが無い（no-entry）か、もうゴミ箱かその中に在る（in-trash）か、バックヤードかその中に在れば（in-backyard）、その訳
+// 入れた物の行は変えない。ゴミ箱の行が無ければ作る）。エントリが無い（no-entry。隠しページも）か、もうゴミ箱かその中に在る（in-trash）か、バックヤードかその中に在れば（in-backyard）、その訳
 export function trashedEntry(library: Library, entry: string, at: string): Library | MoveRefusal {
   const { folders } = library
-  const place = placeOf(folders, entry)
+  const place = isHiddenPage(library.pages[entry]) ? undefined : placeOf(folders, entry)
   if (!place) return "no-entry"
   if (place.holder.folderRole === "trash" || inTrash(folders, entry)) return "in-trash"
   if (inBackyard(folders, entry)) return "in-backyard"
@@ -137,14 +138,14 @@ export const NEW_BINDER = "new-binder"
 
 // エントリ entry をフォルダ into へ動かすときに、into へ入る物: まとまるタイプ（grouping が binder）のページを、バインダからバインダでない所へ動かすなら、
 // そのページだけの新しいバインダ（NEW_BINDER）。ただし、ブックの外の、中がそのページだけのバインダからなら、そのバインダ。ほかは entry そのもの。
-// entry がどこにも入っていなければ undefined
+// entry がどこにも入っていないか、隠しページなら undefined
 export function carriedEntry(
   catalog: CoreCatalog,
   { pages, folders }: Library,
   entry: string,
   into: string,
 ): AnyEntryRef | typeof NEW_BINDER | undefined {
-  const place = placeOf(folders, entry)
+  const place = isHiddenPage(pages[entry]) ? undefined : placeOf(folders, entry)
   if (!place) return undefined
   const { holder, ref } = place
   const to = folders[into]
@@ -238,6 +239,4 @@ export const titledIn = (
   naming: Naming,
   except?: string,
 ): AnyEntryRef | undefined =>
-  libraryReferencesOf(folder).find(
-    r => r.id !== except && library.pages[r.id]?.hidden !== true && titleOf(library, r.kind, r.id, naming) === title,
-  )
+  libraryReferencesOf(folder).find(r => r.id !== except && countedTitle(library, r.kind, r.id, naming) === title)
