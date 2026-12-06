@@ -4,6 +4,7 @@ import { expect, test } from "./fixtures"
 import { aiPerform, fullIds, userPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { storedRecords } from "./helpers/stored"
+import { showStoryMap } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
 type Project = { id: string; name: string; lanes: { kind: string; id: string }[] }
@@ -18,6 +19,7 @@ test("行を書いたプロジェクトのブックを、ストーリーの地�
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
   const lane = project.lanes.find(l => l.kind === "lane")!.id
   const board = page.locator(`[data-board="${project.id}"]`)
+  await showStoryMap(board)
   const notes = board.getByRole("button", { name: "リリースノート" })
   await expect(notes).toBeDisabled()
 

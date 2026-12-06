@@ -4,7 +4,6 @@ import { expect, type Page, test } from "./fixtures"
 import { aiPerform, fullIds } from "./helpers/ai"
 import { leftSidePanel } from "./helpers/side-panel"
 import { storedRecords } from "./helpers/stored"
-import { showProjectBoard } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
 type Row = { id: string; lanes?: { kind: string; id: string }[] }
@@ -30,7 +29,6 @@ async function twoTickets(page: Page, tag = "") {
       lane,
     },
   })
-  await showProjectBoard(page.locator(`[data-board="${first.id}"]`))
   return fullIds(page, { a: a.result?.ticket ?? "", b: b.result?.ticket ?? "" })
 }
 
