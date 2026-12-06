@@ -563,7 +563,7 @@ test("Delete（Backspace）と節の右クリックのメニューの「削除�
     "節の大きさ",
     "切り取りCtrl+X",
     "コピーCtrl+C",
-    "貼り付け",
+    "貼り付けCtrl+V",
     "削除Delete",
   ]) // キーを添える
   fireEvent.click(within(menu).getByRole("menuitem", { name: /^削除/ }))

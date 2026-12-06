@@ -69,12 +69,13 @@ export const NODE_CUT = kit.defineCommand({
   when: childSelected,
 })
 
-// matomezuクリップ置き場の物を貼る（節の右クリックのメニュー）。置き場が空なら押せない
+// matomezuクリップ置き場の物を貼る（節の右クリックのメニュー。キーの貼り付けのキーを添える）。置き場が空なら押せない
 export const NODE_PASTE = kit.defineCommand({
   id: "node-paste",
   performs: [NODE_ADD.id],
   permissionScope: "opened-page",
   title: "Paste",
+  keyLabelFrom: kit.name("node-paste-clipboard"),
   run: (ctx, a) => {
     const clip = clipIn(ctx)
     if (clip) pasteClip(ctx, a, clip)
