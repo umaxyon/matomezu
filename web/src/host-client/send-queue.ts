@@ -4,7 +4,7 @@
 import type { AIEditTicketOutcome, DoneBulk, HostAnswer, MatomezuInstance } from "../store/state"
 import type { Net } from "./server"
 
-export const RETRY_MS = 2000 // 届かなかったアクションを送り直すまで
+export const RETRY_MS = 2000 // 届かなかったアクションを送り直す・読めなかった世界を読み直す・名乗れなかった物を名乗り直すまで
 const MAX_TRIES = 3 // 常駐が 5xx を返したアクションを送る回数（超えたら外す）
 const MAX_LOG_LINES = 50 // 常駐に送れずに溜めておく、ログの行の数（超えたら古い方を捨てる。常駐が一度に受ける行の数と同じ）
 
