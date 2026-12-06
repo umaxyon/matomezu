@@ -214,7 +214,13 @@ export function ListView({
   return (
     <div className={styles.frame} style={vars} data-theme={theme} data-list-frame>
       <div className={styles.list} style={listPaintVars(props.color) as CSSProperties} data-zebra={props.zebra}>
-        <OneLineText as="div" className={styles.head} data-align={props.captionAlign} text={props.caption} />
+        <OneLineText
+          as="div"
+          className={styles.head}
+          data-align={props.captionAlign}
+          marks="rich"
+          text={props.caption}
+        />
         <div ref={rowsRef} className={styles.rows}>
           <ul
             className={styles.items}
