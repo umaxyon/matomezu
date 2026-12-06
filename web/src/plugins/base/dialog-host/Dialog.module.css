@@ -373,7 +373,7 @@ textarea.control {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  width: min(300px, calc(100vw - 32px));
+  width: min(var(--modal-width, 300px), calc(100vw - 32px));
   padding: 16px;
   font-size: 13px;
 }

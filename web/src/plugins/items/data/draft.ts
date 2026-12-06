@@ -10,6 +10,17 @@ export interface DraftColumn {
   type: ColumnType
   required?: true // 数の列で、空のセルを許さない（無ければ空は 0）
 }
+// 列の型と、（数の列だけ）空を 0 にするか
+export type ColumnKind = Pick<DraftColumn, "type" | "required">
+export const kindOf = (c: ColumnKind): ColumnKind => ({
+  type: c.type,
+  ...(c.required === true ? { required: true as const } : {}),
+})
+// 列 c の型と空を 0 にするかを kind にする（文字の列にしても空を 0 にするかは覚えておく。data-set に渡す前に外す）
+export function withKind<C extends ColumnKind>(c: C, kind: ColumnKind): C {
+  const { required: _, ...rest } = c
+  return { ...rest, ...kindOf(kind) } as C
+}
 interface DraftRow {
   id?: string
   cells: string[]
@@ -278,9 +289,12 @@ export function pasteInCell(text: string, from: number, to: number, pasted: stri
   return { text: done, caret: Math.min(from + plain.length, done.length) }
 }
 
-// タブ区切りの文字（表計算からコピーした物）を、行ごとのセルの並びに読む。ダブルクオートで囲んだセルは、中の改行・タブと "" （" 1 つ）をそのまま読む。
+// タブ区切りの文字（表計算からコピーした物）を、行ごとのセルの並びに読む
+export const parseTsv = (text: string): string[][] => parseSeparated(text, "\t")
+
+// 区切りの文字 sep（タブかカンマ）で区切った文字を、行ごとのセルの並びに読む。ダブルクオートで囲んだセルは、中の改行・区切りと "" （" 1 つ）をそのまま読む。
 // 末尾の改行 1 つは行の終わりとして読み、空の文字は行も無い
-export function parseTsv(text: string): string[][] {
+export function parseSeparated(text: string, sep: "\t" | ","): string[][] {
   const rows: string[][] = []
   let row: string[] = []
   let cell = ""
@@ -302,14 +316,14 @@ export function parseTsv(text: string): string[][] {
       }
       // 閉じた " のすぐ後がセルの終わりでなければ、囲みでなく、" から始まるただの文字として読む
       const next = src[j + 1]
-      if (j < src.length && (next === undefined || next === "\t" || next === "\n")) {
+      if (j < src.length && (next === undefined || next === sep || next === "\n")) {
         cell = quoted
         i = j + 1
         if (i >= src.length) break
         continue
       }
     }
-    if (ch === "\t") {
+    if (ch === sep) {
       row.push(cell)
       cell = ""
     } else if (ch === "\n") {

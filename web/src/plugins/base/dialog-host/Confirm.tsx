@@ -4,6 +4,7 @@
 // ModalForm は、文の代わりに題名と入力Formなどの中身を持ち、決める・やめるのボタンで答えを受ける。
 // 開くと「やめる」（Notice は「閉じる」）に焦点を当てる。Escape と外側を押すとやめる（閉じる）、Enter は焦点のあるボタン。出している間、どのキーも下のダイアログとスクリーンのキーバインドには渡さない
 import {
+  type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
@@ -127,6 +128,7 @@ export function ModalForm({
   ready,
   onOk,
   onCancel,
+  width,
   children,
 }: {
   title: string
@@ -135,6 +137,7 @@ export function ModalForm({
   ready: boolean
   onOk: () => void
   onCancel: () => void
+  width?: number // 枠の幅（無ければ小さな枠の幅。画面より広ければ画面に収める）
   children: ReactNode
 }) {
   const keep = useRef<HTMLButtonElement>(null)
@@ -154,6 +157,7 @@ export function ModalForm({
         </div>
       }
       role="dialog"
+      width={width}
       focus={keep}
       onEscape={onCancel}
       onPointerDown={e => {
@@ -230,6 +234,7 @@ function ModalFrame({
   detail,
   content,
   role = "alertdialog",
+  width,
   focus,
   onEscape,
   onPointerDown,
@@ -240,6 +245,7 @@ function ModalFrame({
   detail: readonly string[] | undefined
   content?: ReactNode
   role?: "alertdialog" | "dialog" // 入力Formを持つモーダルは dialog
+  width?: number
   focus: RefObject<HTMLButtonElement | null>
   onEscape?: () => void
   onPointerDown?: (e: PointerEvent<HTMLDialogElement>) => void
@@ -268,7 +274,7 @@ function ModalFrame({
         onClick?.(e)
       }}
     >
-      <ModalCard message={message} detail={detail} content={content}>
+      <ModalCard message={message} detail={detail} content={content} width={width}>
         {children}
       </ModalCard>
     </dialog>
@@ -280,15 +286,20 @@ export function ModalCard({
   message,
   detail,
   content,
+  width,
   children,
 }: {
   message: string
   detail: readonly string[] | undefined
   content?: ReactNode
+  width?: number // 枠の幅（無ければ小さな枠の幅）
   children: ReactNode
 }) {
   return (
-    <div className={styles.confirmBody}>
+    <div
+      className={styles.confirmBody}
+      style={width ? ({ "--modal-width": `${width}px` } as CSSProperties) : undefined}
+    >
       <p className={styles.confirmText}>
         <EmojiText text={message} />
       </p>

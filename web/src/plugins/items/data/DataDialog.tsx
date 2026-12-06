@@ -1,5 +1,6 @@
 // データの編集のダイアログ: 表を表計算のように書き換え（DataGrid）、確定で表を丸ごと入れ替える（アクション data-set）。書き換えている下書きと選んだセルは、スクリーンのプラグイン状態 DATA_GRID
 // （grid.ts。開くときに今の表から作り、閉じるときに消す）。列の名前・型・足し消し・並べ替えは、格子の上の「列の設定…」か列の名前のダブルクリックで開く列の設定（ColumnsModal）で変える。
+// 「インポート…」で、貼った表や CSV・TSV のファイルから列と行を丸ごと入れ替える（ImportModal）。
 // 上でキャプション・本文と文字の置き場所（TextFields）、見た目（表・棒・折れ線・円・散布図）と軸（AxesFields）を選ぶ。軸の列は下書きの列から選ぶ。
 // 数の列に数でない文字や空（空を 0 にしない列）のセルがあれば、確定を押せない。置けない（紙からはみ出すなど）ときは閉じずに理由を出す。
 // 書き換えたあとに格子で Escape を押すと、捨てて閉じるかを確かめる
@@ -24,6 +25,7 @@ import { DataGrid } from "./DataGrid"
 import { DATA, type DataTextDraft } from "./data"
 import { addRow, axesOk, axesProps, draftArgs, toAxesDraft, toDraft } from "./draft"
 import { DATA_GRID, edited, type GridState, startGrid } from "./grid"
+import { ImportModal } from "./ImportModal"
 import { kit } from "./kit"
 import { TextFields } from "./TextFields"
 import { MAX_ROWS } from "./table"
@@ -99,6 +101,7 @@ function DataDialog({
   const form = useId()
   const [problem, setProblem] = useState(false) // 紙に収まらず決められなかった
   const [columnsOpen, setColumnsOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
   const { draft, axes, text } = grid
   const change = (next: Parameters<typeof edited>[1]) => {
     set(edited(grid, next))
@@ -128,6 +131,9 @@ function DataDialog({
           <button type="button" className={styles.add} onClick={() => setColumnsOpen(true)}>
             {t("Column settings…")}
           </button>
+          <button type="button" className={styles.add} onClick={() => setImportOpen(true)}>
+            {t("Import…")}
+          </button>
         </div>
         <DataGrid grid={grid} set={set} onColumns={() => setColumnsOpen(true)} />
         {draft.columns.length > 0 && draft.rows.length === 0 && (
@@ -145,6 +151,7 @@ function DataDialog({
         {problem && <Problem>{t("Does not fit on the paper")}</Problem>}
       </Form>
       {columnsOpen && <ColumnsModal grid={grid} set={set} onClose={() => setColumnsOpen(false)} />}
+      {importOpen && <ImportModal grid={grid} set={set} onClose={() => setImportOpen(false)} />}
       {grid.closing && (
         <Confirm
           message={t("Discard changes and close?")}

@@ -78,4 +78,18 @@ export const DATA_MESSAGES = defineMessages({
   "Discard changes and close?": { en: "Discard changes and close?", ja: "書き換えを捨てて閉じますか？" },
   Discard: { en: "Discard", ja: "捨てる" },
   Keep: { en: "Keep editing", ja: "続ける" },
+  "Import…": { en: "Import…", ja: "インポート…" },
+  "Import table": { en: "Import table", ja: "表のインポート" },
+  Import: { en: "Import", ja: "取り込む" },
+  "Paste a table here (Ctrl+V)": { en: "Paste a table here (Ctrl+V)", ja: "ここに表を貼り付け（Ctrl+V）" },
+  "First row is column names": { en: "First row is column names", ja: "1 行目を列の名前にする" },
+  "Choose a file…": { en: "Choose a file…", ja: "ファイルを選ぶ…" },
+  "Cannot read the file": { en: "Cannot read the file", ja: "ファイルを読めません" },
+  "Over the limits, left out:": { en: "Over the limits, left out:", ja: "上限を超えるので捨てます:" },
+  "{n} rows at the bottom": { en: "{n} rows at the bottom", ja: "下の {n} 行" },
+  "{n} columns on the right": { en: "{n} columns on the right", ja: "右の {n} 列" },
+  "text after {max} characters in {n} cells": {
+    en: "text after {max} characters in {n} cells",
+    ja: "{n} セルの {max} 字より後",
+  },
 })
