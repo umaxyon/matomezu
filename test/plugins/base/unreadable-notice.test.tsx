@@ -47,7 +47,7 @@ test("移った物は、数と訳ごとの数（多い順に 3 行、残りは�
   const lines = [...document.querySelectorAll("dialog[role=alertdialog] p")].map(p => p.textContent)
   expect(lines).toEqual([
     "読めない物が 9 件移りました",
-    "プラグインがありません: @foo/board　4 件",
+    "プラグインが入っていません: @foo/board　4 件",
     "決まりに合いません　3 件",
     "形が合いません　1 件",
     "ほか 1 件",
