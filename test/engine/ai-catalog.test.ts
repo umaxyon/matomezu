@@ -27,3 +27,14 @@ test("索引キーで探さない種類には付かない", () => {
   expect(plain.length).toBeGreaterThan(0)
   for (const s of plain) expect(described(s.id)).toBe(s.aiDescription)
 })
+
+test("作例は目次に出さず、目次のページのタイプが自分の作例の id を並べ、全文が名前・いつ使うか・英語で組んだページを持つ", () => {
+  const catalog = aiCatalog(ASSEMBLED)
+  const branch = "@matomezu/flowchart:branch"
+  expect("examples" in catalog.index).toBe(false)
+  const whole = catalog.examples.find(e => e.id === branch)!
+  expect(whole.description).toContain("diamond")
+  expect(whole.page).toMatchObject({ id: branch, type: "@matomezu/flowchart:flowchart", title: "Branch" })
+  expect(JSON.stringify(whole.page)).toContain("Receive the request")
+  expect(catalog.index.pageTypes.find(t => t.id === "@matomezu/flowchart:flowchart")?.examples).toEqual([branch])
+})

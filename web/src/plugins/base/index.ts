@@ -430,7 +430,7 @@ export { createBookIn } from "./book-new"
 export type { PageContext, SettingReader } from "./book-settings"
 export { NO_HOLDER, pageContext, settingValue } from "./book-settings"
 // 作例の形（ページのタイプのプラグインが、定義の examples に書く）
-export type { ExampleDef } from "./examples"
+export { type ExampleDef, examplePage, examplesOf } from "./examples"
 // HTML の原文を読む（HTML のページが使う。追加プラグインには matomezu から出す）
 export {
   type HtmlDocument,
