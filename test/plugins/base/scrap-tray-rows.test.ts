@@ -1,15 +1,21 @@
 // スクラップトレイ（物を置かせないシステムフォルダ）が名乗る、書庫の下に映すレコードの行（shownRecords）: ツリーと書庫の検索に、スクラップを、指すページの名前で、
 // 切り抜いた新しい順に並べる。行を開くとスクラップルック（scrap-look-open）を、Delete で消す確かめ（scrap-remove-ask）を、呼んだ書庫のスクリーンに開く
 import { expect, test } from "bun:test"
+import type { CommandId } from "../../../web/src/core/catalog"
 import { withSystemFolders } from "../../../web/src/core/entries"
 import { type Folders, HOME_ID } from "../../../web/src/core/folders"
+import { BUILTIN } from "../../../web/src/plugins"
+import { SHOWN_RECORDS_COMMANDS_CHECK } from "../../../web/src/plugins/base/library/folder-view"
 import { rowsIn } from "../../../web/src/plugins/base/library/library-rows"
 import { foundRowsOf } from "../../../web/src/plugins/base/library/search"
 import { SHOWN_RECORDS_CHECK, shownRecordsIn } from "../../../web/src/plugins/base/library/shown-records"
 import { libraryShownOf } from "../../../web/src/plugins/base/library/shown-rows"
 import { NOT_UNFOLDABLE, treeRowsOf } from "../../../web/src/plugins/base/library/tree"
 import { SCRAP, SCRAP_TRAY } from "../../../web/src/plugins/base/scrap/scrap"
+import { BUILTIN_UI } from "../../../web/src/plugins/ui"
+import { isEnabled } from "../../../web/src/store/commands"
 import { worldOf } from "../../../web/src/store/world"
+import { assembleUi } from "../../../web/src/ui/plugin"
 import { CORE_CATALOG, NAMING, newStore, sequence } from "../../support"
 
 const CUT = "@matomezu/base:scrap-cut"
@@ -41,7 +47,7 @@ function setup() {
     const s = state.getState()
     return libraryShownOf(CORE_CATALOG, [], shownRecordsIn(CORE_CATALOG, s, NAMING))
   }
-  return { store, tray, run, shown }
+  return { store, tray, run, shown, center }
 }
 
 test("スクラップトレイの下に、スクラップを切り抜いた新しい順に、指すページの「ブック名 › ページ名」で並べる（中身の無い行で、開いても中へ入らない）", () => {
@@ -68,7 +74,7 @@ test("書庫の検索は、スクラップの行を名前で見つけ、スク�
 })
 
 test("スクラップの行を開くと、置く先のステージが無ければ書庫のスクリーンに見るだけのスクラップルックを開き、Delete で消す確かめを開く", () => {
-  const { store, tray, run, shown } = setup()
+  const { store, tray, run, shown, center } = setup()
   const [newest] = rowsIn(store.state.getState(), tray, NAMING, shown())
   const record = newest!.id
   run("library-entry-open", { entry: record })
@@ -76,6 +82,10 @@ test("スクラップの行を開くと、置く先のステージが無けれ�
     id: "@matomezu/base:scrap-look",
     args: { record, places: false },
   })
+  // Delete（ゴミ箱に入れる）は、名乗った消すコマンドを今押せるので受ける
+  const enabled = (id: string) =>
+    isEnabled(store, store.state.getState(), center, `@matomezu/base:${id}` as CommandId, { entry: record })
+  expect(enabled("library-entry-trash")).toBe(true)
   run("library-entry-trash", { entry: record })
   expect(store.state.getState().dialog).toMatchObject({ id: "@matomezu/base:scrap-remove", args: { record } })
 })
@@ -93,4 +103,30 @@ test("shownRecords を名乗れるのは、物を置かせないシステムフ�
     ["E099", { id: "t:holds" }],
     ["E144", { id: "t:unknown", subject: "t:none" }],
   ])
+})
+
+test("shownRecords が名指す開く・消すコマンドは、名乗ったプラグインのスクリーンから呼ぶコマンド（でなければ E145）で、開くコマンドはビジターに見せる物（でなければ E146）", () => {
+  expect(SHOWN_RECORDS_COMMANDS_CHECK(BUILTIN, assembleUi(BUILTIN_UI)).map(p => p.code)).toEqual([])
+  const named = (open: string, remove?: string) => ({
+    id: "t:f",
+    holdsNothing: true,
+    shownRecords: { subject: SCRAP.id, idsOf: () => [], titleOf: () => "", open, ...(remove ? { remove } : {}) },
+  })
+  const plugin = (folder: ReturnType<typeof named>) => ({
+    id: "t",
+    commands: [
+      { id: "t:look", from: "screen", shownToVisitors: true },
+      { id: "t:hidden", from: "screen" },
+      { id: "t:stage", from: "stage", shownToVisitors: true },
+    ],
+    systemFolders: [folder],
+  })
+  const check = (folder: ReturnType<typeof named>) =>
+    SHOWN_RECORDS_COMMANDS_CHECK([plugin(folder)] as never, assembleUi(BUILTIN_UI)).map(p => [p.code, p.params])
+  expect(check(named("t:look", "t:hidden"))).toEqual([])
+  expect(check(named("t:stage", "t:gone"))).toEqual([
+    ["E145", { id: "t:f", command: "t:stage" }],
+    ["E145", { id: "t:f", command: "t:gone" }],
+  ])
+  expect(check(named("t:hidden"))).toEqual([["E146", { id: "t:f", command: "t:hidden" }]])
 })

@@ -124,6 +124,8 @@ export const ERRORS = {
   E142: "subject {id}: {field} is {key}, which is not one of its keys",
   E143: "subject {id}: aiListed has list, which needs aiList (it orders the list of the records left out)",
   E144: "systemFolder {id}: shownRecords reads subject {subject}, which is not in the catalog",
+  E145: "systemFolder {id}: shownRecords names {command}, which is not a command called from a screen of the same plugin",
+  E146: "systemFolder {id}: shownRecords opens rows with {command}, which is not shown to visitors, so the rows could not be opened in a visitor's window",
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",
