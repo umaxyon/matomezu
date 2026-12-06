@@ -43,6 +43,7 @@ import { clashedSystemFolder, type Naming, TITLE_TAKEN, titleClashes } from "./e
 import { type Folder, homeOrFolderHolds, isOpenRole, type Library } from "./folders"
 import { bookMetaOf, libraryOf, withBinderEntry } from "./folders-books"
 import { outsideBinderIn } from "./folders-tree"
+import { idInText } from "./id-in-text"
 import { idsIn, skipping } from "./ids"
 import { broken, brokenPage, brokenRecord, normalized, normalizedPage, receivesFromPlugin } from "./mediator"
 import { splitId } from "./names"
@@ -407,7 +408,7 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
         return brokenResult(id, `the shape of a record of ${c.subject}`)
       const kept = brokenRecord(after, action, c.subject, c.now, c.next)
       if (kept === "unreadable")
-        return refusedWith(`a record that ${c.subject} ${c.id} points at could not be read; try again`)
+        return refusedWith(`a record that ${c.subject} ${idInText(c.id)} points at could not be read; try again`)
       if (kept) return { ok: false, reason: "denied", permission: kept }
     }
   } else if (others.length > 0) return othersRefused(id, action.target)
@@ -499,7 +500,7 @@ function performOutsideBinder(
   ctx: ActionContext,
 ): Performed<ActionId> {
   const was = outsideBinderIn(at.library, at.binder)
-  if (!was) return refusedWith(`there is no binder outside books with the id ${at.binder}`)
+  if (!was) return refusedWith(`there is no binder outside books with the id ${idInText(at.binder)}`)
   if (takesBook(action)) return refusedWith(`${action.id} is done on a book only, not on a binder outside books`)
   const parsed = action.args.safeParse(args)
   const permitted = permits(ctx, action, at, parsed)
