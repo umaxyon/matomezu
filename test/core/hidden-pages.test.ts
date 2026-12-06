@@ -178,6 +178,9 @@ test("隠しページは、入っているバインダに付いていき、バ�
   expect(idsOf(bookOf(moved, "b2"))).toEqual(["q1", ["n1", ["s1", "s2", "s3"]]])
   const removed = bookAfter(inside, "b2", base("page-remove"), { page: "s1" }) as Library
   expect(idsOf(bookOf(removed, "b2"))).toEqual([["n1", ["s2", "s3"]], "q1"])
+  // 入れ物ごと消えれば、隠しページも行ごと消える
+  const gone = bookAfter(inside, "b2", base("binder-remove"), { binder: "n1" }) as Library
+  expect([idsOf(bookOf(gone, "b2")), "s2" in gone.pages]).toEqual([["q1"], false])
   const copied = bookAfter(inside, "b2", base("binder-duplicate"), { binder: "n1" }) as Library
   const [, copy] = bookOf(copied, "b2")?.lineup ?? []
   expect(copy?.kind === "binder" && copy.lineup.map(p => p.title)).toEqual(["s1", "s3"])
@@ -218,8 +221,20 @@ test("書庫が対象のアクションも、隠しページを無い物とし�
 })
 
 test("新しい参照エントリは、ゴミ箱の中の物と同じく、隠しページを指せない", () => {
-  const two = libraryWith([book, testBook("b9", "別", [drawingPage("q9")])], [drawingPage("x1", { hidden: true })])
+  const libraryOf = (hidden: boolean) =>
+    libraryWith([book, testBook("b9", "別", [drawingPage("q9")])], [drawingPage("x1", hidden ? { hidden } : {})])
+  const two = libraryOf(true)
   expect(referenceCheck(two, "b9", { kind: "page", id: "x1" })).toBe("target-out-of-sight")
   expect(referenceCheck(two, "b9", { kind: "page", id: "p2" })).toBe("target-out-of-sight")
   expect(referenceCheck(two, "b9", { kind: "page", id: "p1" })).toBe(REFERABLE)
+  // ブックが対象の reference-add も、書庫の library-reference-add も断り、隠していなければ置ける
+  const of = { kind: "page", id: "x1" }
+  for (const hidden of [true, false]) {
+    const world = worldOf(libraryOf(hidden))
+    const added = [
+      performIn(world, base("reference-add"), { of }, { book: "b9" }, ctxOf()).ok,
+      performIn(world, base("library-reference-add"), { book: "b9", of }, undefined, ctxOf()).ok,
+    ]
+    expect([hidden, added]).toEqual([hidden, [!hidden, !hidden]])
+  }
 })

@@ -6,7 +6,7 @@
 import { z } from "zod"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Folder, Library, PageRow } from "../../../core/folders"
-import { inTrash, NO_OUTERMOST, type Outermost, outermostOf } from "../../../core/folders-tree"
+import { isAbsent, NO_OUTERMOST, type Outermost, outermostOf } from "../../../core/folders-tree"
 import { idInText } from "../../../core/id-in-text"
 import type { ItemPage } from "../../../core/placed"
 import { openedEntry } from "../../../core/stage"
@@ -87,7 +87,7 @@ export const PRINT_PREVIEW_UPDATE = kit.defineAction({
     }),
   run: (library, args, ctx) => {
     const entry = outermostOf(library, args.entry)
-    if (entry === NO_OUTERMOST || entry.id !== args.entry || inTrash(library.folders, args.entry))
+    if (entry === NO_OUTERMOST || entry.id !== args.entry || isAbsent(library, args.entry))
       return { declined: "entry is not a book, or a page or a binder that is not in a book" }
     const held = entry.kind === "page" ? library.pages[entry.id] : library.folders[entry.id]
     if (!held) return { declined: `the ${entry.kind} ${idInText(entry.id)} has no row in the library` }

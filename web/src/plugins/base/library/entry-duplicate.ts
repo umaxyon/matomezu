@@ -108,7 +108,8 @@ function copiedBook(
 ): Copied {
   const source = bookOf(library, entry)
   if (!source) return { declined: `entry: book ${idInText(entry)} holds something that cannot be read` }
-  for (const e of source.lineup) {
+  // 隠しページは写さないので、確かめもしない
+  for (const e of shownLineupOf(source).lineup) {
     if (e.kind === "reference") {
       if (!referableTarget(library.folders, e.of))
         return {

@@ -372,8 +372,7 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
   const before =
     action.target === "book" ? (subject as Book) : action.target === "page" ? (subject as PageInBook).book : undefined
   const parsed = action.args.safeParse(args)
-  // 認可ステップには、run と同じく隠しページを除いたブックを見せる（隠しページを名指す引数は、無いページを名指したのと同じに扱う）
-  const permitted = permits(ctx, action, action.target === "book" ? shownLineupOf(subject as Book) : subject, parsed)
+  const permitted = permits(ctx, action, subject, parsed)
   if (!permitted.ok) return permitted
   if (!parsed.success) return badArgs(parsed.error)
   const ran = runAction(
