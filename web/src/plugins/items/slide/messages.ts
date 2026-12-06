@@ -17,7 +17,7 @@ export const SLIDE_MESSAGES = defineMessages({
   Forward: { en: "Forward", ja: "1 つ前へ" },
   Backward: { en: "Backward", ja: "1 つ後ろへ" },
   "To back": { en: "To back", ja: "最背面へ" },
-  Delete: { en: "Delete", ja: "消す" },
+  Delete: { en: "Delete", ja: "削除" },
   Cut: { en: "Cut", ja: "切り取り" },
   Copy: { en: "Copy", ja: "コピー" },
   Paste: { en: "Paste", ja: "貼り付け" },

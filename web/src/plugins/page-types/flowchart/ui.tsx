@@ -2,7 +2,8 @@
 import { definePluginUi } from "../../../plugin-api/ui"
 import { FLOWCHART_PLUGIN } from "."
 import { AlignDialog } from "./AlignDialog"
-import { PAGE_ALIGN_DIALOG } from "./actions"
+import { PAGE_ALIGN_COMMAND, PAGE_ALIGN_DIALOG } from "./actions"
+import { ALIGN_ICON } from "./align-icon"
 import { FlowDirectionSetting } from "./FlowDirectionSetting"
 import { FLOW_DIRECTION, FLOWCHART } from "./flowchart"
 import { FLOWCHART_NODE_ICON } from "./node-icon"
@@ -13,4 +14,5 @@ export const FLOWCHART_UI = definePluginUi(FLOWCHART_PLUGIN, {
   enumValueIcons: { [FLOWCHART_NODE_ICON.id]: <FlowchartIcon /> },
   settingViews: { [FLOW_DIRECTION.id]: { control: FlowDirectionSetting } },
   dialogViews: { [PAGE_ALIGN_DIALOG.id]: AlignDialog },
+  commandIcons: { [PAGE_ALIGN_COMMAND.id]: ALIGN_ICON },
 })

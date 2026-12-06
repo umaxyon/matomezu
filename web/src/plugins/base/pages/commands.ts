@@ -165,7 +165,7 @@ export const PAGE_SETTINGS = kit.defineCommand({
   id: "page-settings",
   performs: [PAGE_UPDATE.id, PAGE_LOCK.id, PAGE_UNLOCK.id],
   permissionScope: "opened-page",
-  title: "Page settings",
+  title: "Page settings…",
   run: (ctx, a) => {
     if (hasOpenedPage(ctx)) a.openDialog(pageDialog(ctx.catalog, ctx.page.type, "settings"), { page: ctx.page.id })
   },
@@ -177,7 +177,7 @@ export const PAGE_SETTINGS_OF = kit.defineCommand({
   id: "page-settings-of",
   performs: [PAGE_UPDATE.id, PAGE_LOCK.id, PAGE_UNLOCK.id],
   permissionScope: { page: "page" },
-  title: "Page settings",
+  title: "Page settings…",
   run: (ctx, a, { page }: { page: string }) => {
     const lineup = lineupIn(ctx)
     const found = lineup !== NO_LINEUP ? findPage(lineup, page) : NO_PAGE
@@ -280,7 +280,7 @@ export const BINDER_SETTINGS_OPENED = kit.defineCommand({
     const binder = openedBinderIn(ctx)
     return binder ? { entries: [binder] } : {}
   },
-  title: "Settings",
+  title: "Settings...",
   run: (ctx, a) => {
     const binder = openedBinderIn(ctx)
     if (binder) a.openDialog(BINDER_SETTINGS_DIALOG.id, { binder })

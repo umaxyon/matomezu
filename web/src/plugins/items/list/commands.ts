@@ -23,7 +23,7 @@ export const LIST_EDIT_ROW = kit.defineCommand({
   id: "list-edit-row",
   performs: [ROW_UPDATE.id],
   permissionScope: "opened-page",
-  title: "Edit row",
+  title: "Edit row…",
   run: (ctx, a, { list, row }: { list: string; row: string }) => {
     if (hasOpenedPage(ctx)) a.openDialog(ROW_EDIT_DIALOG.id, { page: ctx.page.id, list, row })
   },

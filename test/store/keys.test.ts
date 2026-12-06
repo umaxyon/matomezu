@@ -83,11 +83,11 @@ test("キーを変えるのは、既定の行を外して新しい行を足す�
   expect(table.dropped).toMatchObject([{ reason: "removed", entry: { binding: { key: "Delete" } } }])
 })
 
-test("範囲は狭いものから引き、右クリックのメニュー・道具のアイコン・ダイアログが開いている間はほかを見ない", () => {
+test("範囲は狭いものから引き、右クリックのメニュー・右プレスメニュー・ダイアログが開いている間はほかを見ない", () => {
   expect(keyScopes({ menu: false, dialog: false }, ["a:panel"])).toEqual(["a:panel", "stage", "global"])
   expect(keyScopes({ menu: false, dialog: true })).toEqual(["dialog"])
   expect(keyScopes({ menu: true, dialog: true })).toEqual(["menu"])
-  // 道具のアイコンが開いている間は picker だけ（プレゼンテーションの範囲・stage・global は見ない）
+  // 右プレスメニューが開いている間は picker だけ（プレゼンテーションの範囲・stage・global は見ない）
   expect(keyScopes({ menu: false, picker: true, dialog: false }, ["a:panel"], "b:view")).toEqual(["a:panel", "picker"])
   // カレントのステージのプレゼンテーションが名乗った範囲は、押した所の範囲のあと、ステージの範囲の前（ダイアログ・メニューの間は探さない）
   expect(keyScopes({ menu: false, dialog: false }, ["a:panel"], "b:view")).toEqual([
@@ -104,7 +104,7 @@ test("範囲は狭いものから引き、右クリックのメニュー・道�
   expect(keyScopes({ menu: false, dialog: false }, ["a:field"], "b:view", "named")).toEqual(["a:field"])
 })
 
-test("押したキーの宛先は、右クリックのメニューを開いた場所 → 道具のアイコンを開いたステージ → ダイアログを開いたステージ → カレントのステージ（ステージを持たないスクリーンなら、そのスクリーン）の順", () => {
+test("押したキーの宛先は、右クリックのメニューを開いた場所 → 右プレスメニューを開いたステージ → ダイアログを開いたステージ → カレントのステージ（ステージを持たないスクリーンなら、そのスクリーン）の順", () => {
   const store = newStore()
   const at = () => keyTargetOf(store.state.getState(), store.catalog.core)
   const none = { menu: false, picker: false, dialog: false, center: false }

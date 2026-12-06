@@ -1,6 +1,6 @@
-// 道具のアイコンのビュー（ウィジェット tool-picker）: 道具の組のある所（ステージか、ステージを並べないスクリーン）で右ボタンを押し続けると、押している間はポインタの周りに輪が満ちていき、
-// 利用者の設定の長押しの時間（hold.ts）で、その所の道具の組の道具のアイコンをポインタのすぐ近くに並べて出す（store/picker.ts）。
-// 押し続けている間に MOVE_SLOP より動いたら取り消す。長押しで出したら、右クリックのメニューは出さない（右クリックのメニューと道具のアイコンは、片方を開くともう片方を閉じる）。Space（コマンド tool-picker）でも開く。
+// 右プレスメニューのビュー（ウィジェット tool-picker）: 道具の組のある所（ステージか、ステージを並べないスクリーン）で右ボタンを押し続けると、押している間はポインタの周りに輪が満ちていき、
+// 利用者の設定の長押しの時間（hold.ts）で、その所の道具の組の右プレスメニューをポインタのすぐ近くに並べて出す（store/picker.ts）。
+// 押し続けている間に MOVE_SLOP より動いたら取り消す。長押しで出したら、右クリックのメニューは出さない（右クリックのメニューと右プレスメニューは、片方を開くともう片方を閉じる）。Space（コマンド tool-picker）でも開く。
 // 出ている間は画面に薄い幕を掛けてほかの操作を止める。アイコンを押すとその道具にして閉じる。
 // アイコンの外を押す・閉じるキー（tool-picker-close。既定は Escape と Space）・並びから離れる・窓の大きさが変わる・窓から焦点が外れると、何もせずに閉じる。
 // アイコンはポインタの位置から回りながら広がり、乗るとポインタの側に名前を出す。並びの外側（ポインタと反対の側）には、ミニマップ（base/minimap の MinimapView）と、
@@ -61,7 +61,7 @@ export function ToolPickerView() {
   const last = useRef<Point | null>(null)
   const press = useRef<Press | null>(null)
   const [ring, setRing] = useState<Point | null>(null)
-  // 長押しで開ける所（ダイアログも道具のアイコンも開いていないときの、道具の組がある所）: ブックスクリーンがカレントスクリーンなら、そのステージ。
+  // 長押しで開ける所（ダイアログも右プレスメニューも開いていないときの、道具の組がある所）: ブックスクリーンがカレントスクリーンなら、そのステージ。
   // ほかに、見せているステージを並べないスクリーン。押したときに読むので ref に写す
   const catalog = useCatalog().core
   const pressable = useMatomezuState(
@@ -171,13 +171,13 @@ function Ring({ at, holdMs }: { at: Point; holdMs: number }) {
   )
 }
 
-// 道具のアイコンを開いた所（ステージか、ステージを並べないスクリーン）を、中の物の操作の向け先にする（開いていなければ、窓のまま）
+// 右プレスメニューを開いた所（ステージか、ステージを並べないスクリーン）を、中の物の操作の向け先にする（開いていなければ、窓のまま）
 function PickerScope({ children }: { children: ReactNode }) {
   const opened = useMatomezuState(s => (s.picker ? openedAt(s.picker) : undefined))
   return opened === undefined ? children : <ActsOnScope at={opened}>{children}</ActsOnScope>
 }
 
-// 開いている道具のアイコン。出す所は開いたときの値（無ければ最後のポインタの位置。ステージの外なら真ん中。ステージを並べないスクリーンなら最後のポインタの位置で、無ければ窓の真ん中）
+// 開いている右プレスメニュー。出す所は開いたときの値（無ければ最後のポインタの位置。ステージの外なら真ん中。ステージを並べないスクリーンなら最後のポインタの位置で、無ければ窓の真ん中）
 function Picker({ last }: { last: { current: Point | null } }) {
   const t = useMessages(kit)
   const asked = useMatomezuState(s => s.picker?.at ?? null)

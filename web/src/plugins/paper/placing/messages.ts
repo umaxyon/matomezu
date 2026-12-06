@@ -10,6 +10,7 @@ export const PLACING_MESSAGES = defineMessages({
   "Reparent item": { en: "Reparent item", ja: "アイテムを付け替える" },
   "Paste items": { en: "Paste items", ja: "アイテムを貼る" },
   Cut: { en: "Cut", ja: "切り取り" },
+  "Settings…": { en: "Settings…", ja: "設定…" },
   Copy: { en: "Copy", ja: "コピー" },
   Paste: { en: "Paste", ja: "貼り付け" },
   Duplicate: { en: "Duplicate", ja: "複製" },

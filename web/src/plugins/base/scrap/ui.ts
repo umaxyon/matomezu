@@ -40,5 +40,6 @@ export const SCRAP_TRAY_BUTTON = defineWidget({
 })
 
 export { type FileDrop, useFileDrop, useFilePasteAt } from "./file-drop"
+export { SCRAP_ICONS } from "./icons"
 export { ScrapForm } from "./ScrapForm"
 export { ScrapView, type ScrapViewProps } from "./ScrapView"

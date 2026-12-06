@@ -1,4 +1,4 @@
-// store の窓とステージの操作（知らせ・ずらす量・分割・右クリックのメニュー・道具のアイコン・トースト）と、インスタンスだけが持つ receive
+// store の窓とステージの操作（知らせ・ずらす量・分割・右クリックのメニュー・右プレスメニュー・トースト）と、インスタンスだけが持つ receive
 import { expect, test } from "bun:test"
 import type { CommandId } from "../../web/src/core/catalog"
 import { shownPageId } from "../../web/src/core/stage"
@@ -66,7 +66,7 @@ test("右クリックのメニューは 1 つだけ出し、開いたステー�
   expect(state.getState().contextMenu).toBeNull()
 })
 
-test("右クリックのメニューと道具のアイコンは同時に開かない。Escape と Space は、開いている方を閉じる", () => {
+test("右クリックのメニューと右プレスメニューは同時に開かない。Escape と Space は、開いている方を閉じる", () => {
   const { state, actions } = sizedStore()
   const picking = () => state.getState().picker
   actions.openPicker("s1", null)
@@ -77,7 +77,7 @@ test("右クリックのメニューと道具のアイコンは同時に開か�
   actions.openPicker("s1", null)
   expect(picking()).not.toBeNull()
   expect(state.getState().contextMenu).toBeNull()
-  // 道具のアイコンが開いている間は、範囲 picker の tool-picker-close が受ける
+  // 右プレスメニューが開いている間は、範囲 picker の tool-picker-close が受ける
   expect(actions.pressKey("Escape")).toBe(true)
   expect(picking()).toBeNull()
   actions.openPicker("s1", null)
@@ -129,7 +129,7 @@ test("トーストは出した順に積み、id で消す（もう無い id な�
   actions.showToast({ kind: "warn", form: "marquee", message: "@matomezu/flowchart:Auto align" })
 })
 
-test("道具のアイコンは窓に 1 つ。開いたステージのページが替わる・印刷プレビューにする・道具の組の無い所では閉じる・開かない", () => {
+test("右プレスメニューは窓に 1 つ。開いたステージのページが替わる・印刷プレビューにする・道具の組の無い所では閉じる・開かない", () => {
   const store = sizedStore()
   const { state, actions } = store
   actions.openPicker("s1", { x: 10, y: 20 })

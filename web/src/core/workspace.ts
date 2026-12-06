@@ -344,7 +344,7 @@ export function emptied(ws: Workspace): Workspace {
 // プラグインの見た目に見せるステージ（読むだけ）: 開いているもの・倍率・選んでいる物とその場の編集中か・置こうとしているアイテム・今の道具と、
 // それがドラッグで紙をずらす道具か（pans。そのあいだ、ビューはアイテムを選んだり動かしたりしない）。
 // 紙をずらす量（pan）は入れない（パンのたびに図を描き直さないため。読むのは matomezu/ui の useStagePan・useLatestPan）。
-// 表示領域の大きさ・道具のアイコンなど、中の状態は見せない（matomezu/ui の useStage）
+// 表示領域の大きさ・右プレスメニューなど、中の状態は見せない（matomezu/ui の useStage）
 export type StageView = Pick<Stage, "opened" | "zoom" | "selection" | "placing" | "edits"> & {
   editing: Editing // その場の編集の名前（下書きは見せない）
   mode: StageMode["kind"] // 編集の間か、印刷プレビューの間か

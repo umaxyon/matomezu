@@ -104,7 +104,7 @@ export interface ScreenCommandContext {
   settings: Settings
   dialog: OpenedDialog | typeof NO_DIALOG // 開いているダイアログ（無ければ NO_DIALOG）
   contextMenuOpen: boolean // 右クリックのメニューを開いているか（右クリックされた物は、メニューの行が呼ぶ引数で受け取る: accepts と run）
-  readonly [PICKER_OPEN]: boolean // 道具のアイコンを開いているか（窓に 1 つ。プラグイン API の文脈には出さない。base のコマンドが pickerOpenOf で読む）
+  readonly [PICKER_OPEN]: boolean // 右プレスメニューを開いているか（窓に 1 つ。プラグイン API の文脈には出さない。base のコマンドが pickerOpenOf で読む）
   // 呼ばれた所（ステージか、ステージを並べないスクリーン）で使う道具の組と今の道具（道具を使わない所は NO_TOOL_SET と NO_TOOL。今の道具は、使える道具が無ければ NO_TOOL）
   toolSet: string | typeof NO_TOOL_SET
   tool: ToolId | typeof NO_TOOL
@@ -188,7 +188,7 @@ export const unreadableItemsIn = (ctx: ScreenCommandContext): readonly Unreadabl
   unreadableItems.get(ctx) ?? NO_UNREADABLE_ITEMS
 const NO_UNREADABLE_ITEMS: readonly UnreadableItem[] = []
 
-// コマンドの文脈ごとの、ステージの並びと道具（表示領域の大きさ・道具のアイコンなども持つので、プラグイン API の文脈のフィールドにはしない。base のコマンドが workspaceOf で読む）と、
+// コマンドの文脈ごとの、ステージの並びと道具（表示領域の大きさ・右プレスメニューなども持つので、プラグイン API の文脈のフィールドにはしない。base のコマンドが workspaceOf で読む）と、
 // 開けるブックの一覧（base のコマンドが booksOf で読む）。
 // これを読む workspaceOf・booksOf・calledStageOf は、使うのが base だけでも土台に置く（store の外に出さない workspaces を読むので、base からは書けない）
 const workspaces = new WeakMap<CommandContext, { workspace: Workspace; stage: string; books: Books }>()
@@ -228,10 +228,10 @@ export function askedIn(ctx: CommandContext): AskedOutermost | undefined {
 // コマンドの文脈 ctx の、開けるブックの一覧（プラグイン API の文脈には出さない。base のコマンドが、開いていないブックの名前を読む）
 export const booksOf = (ctx: CommandContext): Books => workspaces.get(ctx)?.books ?? {}
 
-// 文脈が持つ、道具のアイコンを開いているか（土台が書く。読むのは pickerOpenOf）
+// 文脈が持つ、右プレスメニューを開いているか（土台が書く。読むのは pickerOpenOf）
 export const PICKER_OPEN = Symbol("picker-open")
 
-// コマンドの文脈 ctx で、道具のアイコンを開いているか（窓に 1 つ。プラグイン API の文脈には出さない。base のコマンドが読む）
+// コマンドの文脈 ctx で、右プレスメニューを開いているか（窓に 1 つ。プラグイン API の文脈には出さない。base のコマンドが読む）
 export const pickerOpenOf = (ctx: ScreenCommandContext): boolean => ctx[PICKER_OPEN]
 
 // コマンドの文脈 ctx の、呼ばれたステージの中の状態（表示領域の大きさ・ずらす量など。プラグイン API の文脈には出さない。base のコマンドが読む）

@@ -191,7 +191,7 @@ export interface PlaceActions {
   // そのステージのその場の編集の下書き（書いている字などを、データを変えずに重ねて描く物）を置く・消す（NO_EDITING_DRAFT）。
   // その場の編集をしていなければ置かない。編集を終える・名前を替えると消える
   previewEditing(stage: string, draft: ShownDraft | typeof NO_EDITING_DRAFT): void
-  // そのステージで道具のアイコンを、画面の座標 at（null なら画面が決める所）に開く（ほかのステージで開いていたものは閉じる）
+  // そのステージで右プレスメニューを、画面の座標 at（null なら画面が決める所）に開く（ほかのステージで開いていたものは閉じる）
   openPicker(stage: string, at: Point | null): void
   // at のスクリーン（スクリーンの id か、そのステージを並べるスクリーン）を閉じる（カレントスクリーンだったなら、1 つ前にカレントだった物がカレントになる）。
   // 最初から開いているスクリーンと、最後の 1 枚のブックスクリーンは閉じない

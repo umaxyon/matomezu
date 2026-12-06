@@ -551,6 +551,7 @@ test("matomezu/ui が出す名前", () => {
     "OneLineText",
     "OwnBookContentsView",
     "PAN_NOT_WATCHED",
+    "PASTE_ICON",
     "PEER_UNKNOWN",
     "PageProblemsView",
     "PageSettingsDialogView",

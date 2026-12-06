@@ -5,6 +5,7 @@ export const LIST_MESSAGES = defineMessages({
   List: { en: "List", ja: "リスト" },
   "Add list": { en: "Add list", ja: "リストの追加" },
   "Edit list": { en: "Edit list", ja: "リストの編集" },
+  "Edit row…": { en: "Edit row…", ja: "行の編集…" },
   Checklist: { en: "Checklist", ja: "チェックリスト" },
   "Alternating row colors": { en: "Alternating row colors", ja: "行を交互に色分け" },
   "Check marks will be removed": { en: "Check marks will be removed", ja: "チェックの状態が消えます" },
