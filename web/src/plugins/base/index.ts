@@ -62,12 +62,14 @@ import {
   LIBRARY_CONTENTS_AROUND_KEY_SCOPE,
   LIBRARY_CONTENTS_KEY_SCOPE,
   LIBRARY_ENTRY_DUPLICATE,
+  LIBRARY_ENTRY_LOCK,
   LIBRARY_ENTRY_MOVE,
   LIBRARY_ENTRY_OPEN,
   LIBRARY_ENTRY_OPEN_SPLIT,
   LIBRARY_ENTRY_REMOVE,
   LIBRARY_ENTRY_RENAME,
   LIBRARY_ENTRY_TRASH,
+  LIBRARY_ENTRY_UNLOCK,
   LIBRARY_FOLDER,
   LIBRARY_FOLDER_NEW,
   LIBRARY_FOLLOW_OFF,
@@ -118,7 +120,7 @@ import {
   UNREADABLE_NOTICE_CLOSED,
   WORKROOMS,
 } from "./library"
-import { BOOK_LOCK, BOOK_UNLOCK, LOCK, LOCKABLE_CHECK, PAGE_LOCK, PAGE_UNLOCK } from "./lock"
+import { BOOK_LOCK, BOOK_UNLOCK, ENTRY_LOCK, ENTRY_UNLOCK, LOCK, LOCKABLE_CHECK, PAGE_LOCK, PAGE_UNLOCK } from "./lock"
 import type { A3, A4, A5, LETTER, TABLOID, WIDE } from "./looks"
 import {
   DARK,
@@ -742,6 +744,8 @@ export const BASE = defineBuiltin(
       BOOK_UPDATE,
       BOOK_LOCK,
       BOOK_UNLOCK,
+      ENTRY_LOCK,
+      ENTRY_UNLOCK,
       BOOK_CREATE,
       WORKER_PAGE_ADD,
       REFRESH_REQUEST,
@@ -981,6 +985,8 @@ export const BASE = defineBuiltin(
       LIBRARY_PAGE_NEW,
       PAGE_NEW_IN_FOLDER,
       LIBRARY_ENTRY_RENAME,
+      LIBRARY_ENTRY_LOCK,
+      LIBRARY_ENTRY_UNLOCK,
       LIBRARY_ENTRY_TRASH,
       LIBRARY_ENTRY_REMOVE,
       LIBRARY_ENTRY_DUPLICATE,
@@ -1161,6 +1167,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:page-unlock": typeof PAGE_UNLOCK
     "@matomezu/base:book-lock": typeof BOOK_LOCK
     "@matomezu/base:book-unlock": typeof BOOK_UNLOCK
+    "@matomezu/base:entry-lock": typeof ENTRY_LOCK
+    "@matomezu/base:entry-unlock": typeof ENTRY_UNLOCK
     "@matomezu/base:folder-create": typeof FOLDER_CREATE
     "@matomezu/base:entry-move": typeof ENTRY_MOVE
     "@matomezu/base:entry-move-over": typeof ENTRY_MOVE_OVER
@@ -1338,6 +1346,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-page-new": typeof LIBRARY_PAGE_NEW
     "@matomezu/base:page-new-in-folder": typeof PAGE_NEW_IN_FOLDER
     "@matomezu/base:library-entry-rename": typeof LIBRARY_ENTRY_RENAME
+    "@matomezu/base:library-entry-lock": typeof LIBRARY_ENTRY_LOCK
+    "@matomezu/base:library-entry-unlock": typeof LIBRARY_ENTRY_UNLOCK
     "@matomezu/base:library-entry-move": typeof LIBRARY_ENTRY_MOVE
     "@matomezu/base:library-tree-move": typeof LIBRARY_TREE_MOVE
     "@matomezu/base:library-tree-fold-or-parent": typeof LIBRARY_TREE_FOLD_OR_PARENT

@@ -6,9 +6,13 @@
 // HEAD が動いたら（pull・コミット・切り替え）作り直す: Go は作り直した実行ファイルが今の物と違うときだけ常駐を立て直し、package.json・bun.lock が変われば bun install、
 // 画面のビルドのスクリプトが変われば画面の watch を立て直す（scripts/dev-follow.ts）。作り直せなければ今の常駐のまま続ける。コミットする前の Go の直しは、起動し直して試す
 // 常駐を作れた HEAD を .dev-home/dev-head に書く（integration の常駐の --has が読む。scripts/integration-dev.ts）
+// メモリの枠（scripts/mem-cap.ts）: 常駐はセッションの枠の中で起こす。起動した時と 30 秒ごとに、このリポジトリの worktree で枠の外に動く
+// AI のセッションを枠へ移す（claude は SessionStart のフックで移るが、codex にはフックが無い）。
+// 自分がすでに matomezu.slice の下にいる時（integration の常駐）は、どちらもしない
 import { renameSync, rmSync, writeFileSync } from "node:fs"
 import { DEV_HEAD, followFor, printsOf, sameBytes } from "./dev-follow"
 import { goBuild as goBuildWith } from "./go-build"
+import { capUsable, inSlice, selfInMatomezu } from "./mem-cap"
 import { webBuild } from "./web-build"
 
 const args = process.argv.slice(2)
@@ -56,12 +60,18 @@ const watched = (p: Bun.Subprocess) => {
   return p
 }
 const startWatch = () => watched(Bun.spawn([...build, "--watch", "--no-clear-screen"], inherit))
+const outside = !selfInMatomezu()
 const startServe = () =>
   watched(
-    Bun.spawn([exe, "serve", "--web", "web/dist", ...args], {
-      env: { ...process.env, MATOMEZU_HOME: ".dev-home" },
-      ...inherit,
-    }),
+    Bun.spawn(
+      outside
+        ? inSlice([exe, "serve", "--web", "web/dist", ...args], "sessions")
+        : [exe, "serve", "--web", "web/dist", ...args],
+      {
+        env: { ...process.env, MATOMEZU_HOME: ".dev-home" },
+        ...inherit,
+      },
+    ),
   )
 const stop = async (p: Bun.Subprocess) => {
   stopped.add(p)
@@ -70,6 +80,17 @@ const stop = async (p: Bun.Subprocess) => {
 }
 watch = startWatch()
 serve = startServe()
+if (outside && capUsable()) {
+  let adopting = false
+  const adopt = async () => {
+    if (adopting) return
+    adopting = true
+    await Bun.spawn(["bun", "scripts/mem-cap.ts", "--adopt"], inherit).exited
+    adopting = false
+  }
+  adopt()
+  setInterval(adopt, 30_000)
+}
 // 止められたら子も止める（子を残すと、ポートを持ったままの常駐が残る）
 process.on("SIGINT", () => end(130))
 process.on("SIGTERM", () => end(143))

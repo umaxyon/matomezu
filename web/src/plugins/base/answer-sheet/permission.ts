@@ -52,7 +52,7 @@ const takesAnswers = (catalog: CoreCatalog, type: string | undefined): boolean =
 // ページを 1 枚消すアクション（バインダの中のページも名指せる物）
 const REMOVES_ONE: ReadonlySet<string> = new Set([PAGE_REMOVE.id, ENTRY_REMOVE.id])
 
-// 行う前: AI でない者が、答えの形を書いたタイプのページの名前を変える・1 枚だけ消すか（置き場所を変える・バインダごと消すなら止めない）。
+// 行う前: AI でない者が、答えの形を書いたタイプのページの名前を変える・1 枚だけ消すか（置き場所を変える・ロックを掛け外しする・バインダごと消すなら止めない）。
 // ページが対象のアクション（page-update）は、名前と中身を 1 つで変えるので、行う前にはまとめて止める
 
 function deniesUserQuestion(q: PermissionQuery, input: PermissionInput): boolean {
@@ -60,7 +60,12 @@ function deniesUserQuestion(q: PermissionQuery, input: PermissionInput): boolean
   if (q.kind === "place") return false
   // アノテーション（伝言・マーク）は、クエスチョンのページにも付けられる
   if (q.kind === "page")
-    return q.action.target !== "annotations" && takesAnswers(input.catalog, q.page.type) && q.where?.entry !== "place"
+    return (
+      q.action.target !== "annotations" &&
+      takesAnswers(input.catalog, q.page.type) &&
+      q.where?.entry !== "place" &&
+      q.where?.entry !== "lock"
+    )
   const where = q.where
   if (!where) return false
   // クエスチョンのページを 1 枚だけ消す（ブックの page-remove と、書庫の entry-remove）は止める。バインダごとなら消せる

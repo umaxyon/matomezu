@@ -35,7 +35,7 @@ const added = definePluginUi(definePlugin({ id: "w", commands: [hello] }), {
   ],
   contextMenus: [
     { id: "w:menu" as never, title: "Menu" as never },
-    { id: "w:button" as never, title: "Button menu" as never, fromButton: true },
+    { id: "w:button" as never, title: "Button menu" as never, kind: "button" },
     { id: "w:empty" as never, title: "Empty menu" as never }, // コマンドを置かないメニュー
   ],
 })
@@ -70,7 +70,7 @@ test("追加プラグインが定義した右クリックのメニューにも�
   expect(open("w:menu")).toEqual({ rows: ["右プレスメニューSpace", "図面"], separators: 1 })
 })
 
-test("ボタンから開くメニュー（fromButton）には、右プレスメニューの行を置かない", () => {
+test("ボタンから開くメニュー（kind が button）には、右プレスメニューの行を置かない", () => {
   expect(open("w:button")).toEqual({ rows: ["図面"], separators: 0 })
 })
 

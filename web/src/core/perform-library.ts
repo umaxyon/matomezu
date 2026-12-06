@@ -73,8 +73,8 @@ function outsidePageAsk(library: Library, id: string, how: EntryWhere): EntryAsk
 }
 
 // 書庫が対象のアクションが名指したエントリ entry を where のとおりに変えるとき、行う前に問う相手:
-// ブックならそのブック、フォルダなら中のブックの全部と、中のブックの外のページの全部（名前だけ・複製だけなら、どれにも問わない）、ブックの中のページ・バインダなら、そのブックのそのエントリ
-// （動かす・名前を変えるなら、その印 entriesChange を添える）、ブックの外のページならそのページ、ブックの外のバインダなら中のページの全部（名前だけ・複製だけ・設定の項目の値だけなら問わない）。
+// ブックならそのブック、フォルダなら中のブックの全部と、中のブックの外のページの全部（名前だけ・複製だけ・ロックだけなら、どれにも問わない）、ブックの中のページ・バインダなら、そのブックのそのエントリ
+// （動かす・名前を変える・ロックを掛け外しするなら、その印 entriesChange を添える）、ブックの外のページならそのページ、ブックの外のバインダなら中のページの全部（名前だけ・複製だけ・設定の項目の値だけ・ロックだけなら問わない）。
 // フォルダは、設定の項目の値だけなら、どれにも問わない（フォルダは設定の項目の値を持たない）。
 // ブックの外のページには、エントリの変え方をそのまま where の entry に添える。into（動かす先のフォルダ）がほかのブックかその中なら、そのブックにも、入るエントリとして問う
 function asksOfEntry(library: Library, entry: string, how: EntryWhere, into?: string): EntryAsk[] {
@@ -93,12 +93,15 @@ function asksOfEntry(library: Library, entry: string, how: EntryWhere, into?: st
     book,
     where: whole
       ? ({ page: entry } as Where)
-      : ({ entries: [entry], ...(how === "place" || how === "title" ? { entriesChange: how } : {}) } as Where),
+      : ({
+          entries: [entry],
+          ...(how === "place" || how === "title" || how === "lock" ? { entriesChange: how } : {}),
+        } as Where),
   })
   const enters = to !== undefined && to !== from && row?.folderRole !== "book" ? [asked(to)] : []
   if (row?.folderRole === "book") return how === "copy" ? [] : [{ book: entry, where }]
   if (row && isOpenRole(row.folderRole)) {
-    if (how === "title" || how === "copy" || how === "settings") return []
+    if (how === "title" || how === "copy" || how === "settings" || how === "lock") return []
     const books = Object.values(library.folders).flatMap(f =>
       f.folderRole === "book" && isWithin(library.folders, f.id, entry) ? [{ book: f.id, where }] : [],
     )
@@ -111,7 +114,7 @@ function asksOfEntry(library: Library, entry: string, how: EntryWhere, into?: st
   }
   if (from !== undefined) return [asked(from), ...enters]
   if (row?.folderRole === "binder")
-    return how === "title" || how === "copy" || how === "settings"
+    return how === "title" || how === "copy" || how === "settings" || how === "lock"
       ? enters
       : [...row.lineup.flatMap(p => outsidePageAsk(library, p.id, how)), ...enters]
   return [...outsidePageAsk(library, entry, how), ...enters]
