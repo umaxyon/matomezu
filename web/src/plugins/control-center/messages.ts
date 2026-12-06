@@ -13,6 +13,12 @@ export const CONTROL_CENTER_MESSAGES = defineMessages({
   "Show mailbox": { en: "Show mailbox", ja: "郵便箱を出す" },
   "Show library": { en: "Show library", ja: "書庫を出す" },
   "Show projects": { en: "Show projects", ja: "プロジェクトを出す" },
+  "Open mailbox in control center": { en: "Open mailbox in control center", ja: "コントロールセンターの郵便箱を開く" },
+  "Open library in control center": { en: "Open library in control center", ja: "コントロールセンターの書庫を開く" },
+  "Open projects in control center": {
+    en: "Open projects in control center",
+    ja: "コントロールセンターのプロジェクトを開く",
+  },
   Workrooms: { en: "Workrooms / participants", ja: "ワークルーム/参加者" },
   "No workrooms": { en: "No workrooms", ja: "ワークルームはありません" },
   "(empty)": { en: "(empty)", ja: "（空室）" },
