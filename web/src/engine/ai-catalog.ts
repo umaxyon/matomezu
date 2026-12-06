@@ -5,17 +5,19 @@ import { PALETTE, PALETTE_MEANINGS } from "../core/color"
 import { slideIsBackground } from "../core/def/page-type"
 import { type SubjectDef, shownToAI } from "../core/def/subject"
 import { translate } from "../core/i18n/i18n"
+import { pageShownToAi } from "../core/page-for-ai"
 import { settingSchema } from "../core/settings"
-import { growKindOf, textColorRef, themesFor } from "../plugins/base"
+import { examplePage, examplesOf, growKindOf, textColorRef, themesFor } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
 import { aiSchema } from "./ai-schema"
 
 // MCP 公開ツールの actions の元になる物: 表ごとの全文（アクション・アイテム・設定などの args・props の JSON Schema まで）に、目次 index を添える。
 // 全文は、機能台帳から AI に見せる物（利用者だけのアクションと、利用者だけが変える設定の項目は除く）を書き出したもの。名前は英語。
-// 目次は、AI が最初に受け取る物: 大きい表（アクション・アイテム・設定）は id と題名だけにし、全文は id を渡して取る。小さい表は全文のまま入れる
+// 目次は、AI が最初に受け取る物: 大きい表（アクション・アイテム・設定）は id と題名だけにし、全文は id を渡して取る。小さい表は全文のまま入れる。
+// 作例は目次に出さず、ページのタイプが並べる id から全文を取る
 export function aiCatalog(of: Assembled) {
   const tables = aiTables(of)
-  const { actions, items, settings, subjects, ...whole } = tables
+  const { actions, items, settings, subjects, examples, ...whole } = tables
   return {
     ...tables,
     index: {
@@ -41,6 +43,7 @@ function aiTables(of: Assembled) {
         title: en(a.title),
         description: a.aiDescription,
         ...(a.receives ? { receives: a.receives } : {}),
+        ...(a.examples?.length ? { examples: a.examples } : {}), // 使い方の例として名指す作例（examples の表の id）
         args: aiSchema(a.describeArgs?.(catalog) ?? a.args),
       })),
     pageTypes: [...catalog.pageTypes.values()].map(t => ({
@@ -53,6 +56,15 @@ function aiTables(of: Assembled) {
       slide: t.slide ? { items: t.slide.allowed, role: slideIsBackground(t) ? "background" : "body" } : null,
       themes: themesFor(catalog, t.id).map(th => th.id), // そのタイプのページと中の形に当てられるテーマ（テーマタイプの重なりは、ここで計算して出す）
       ...(t.aiDrawn ? { drawn: t.aiDrawn.aiDescription } : {}), // read_page の drawn（ビューが描く物）の形と引き方
+      ...(t.examples?.length ? { examples: t.examples.map(e => e.id) } : {}), // そのタイプの作例（examples の表の id）
+    })),
+    // 作例（ページのタイプが名乗る、そのタイプで書ける図の例）: いつ使うか（英語）と、英語で組んだページ（read_page と同じ見せ方）
+    examples: examplesOf(catalog).map(e => ({
+      id: e.def.id,
+      type: e.type,
+      title: en(e.def.title),
+      description: e.def.aiDescription,
+      page: pageShownToAi(catalog, examplePage(catalog, e, "en")),
     })),
     items: [...catalog.items.values()].map(i => ({
       id: i.id,
