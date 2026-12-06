@@ -4,6 +4,7 @@
 import type { NewPageDialogArgs } from "../../../plugin-api"
 import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
 import { nodeOf } from "./edit"
+import { GOAL_EXAMPLE } from "./examples"
 import { treeFits } from "./fit"
 import { GROW, growSidesOf } from "./grow"
 import { kit } from "./kit"
@@ -59,6 +60,7 @@ export const TREE = kit.definePageType({
   id: "tree",
   version: 1,
   title: "Tree",
+  examples: [GOAL_EXAMPLE],
   duplicatesPages: true, // ページの中の物は id を指す項目を持たないので、ページを複製できる
   grouping: "none",
   pageFieldsInput, // 根は作るときに子ごと受けて id を振り、直すときは根のキャプション・本文・本文を描くか・色だけ

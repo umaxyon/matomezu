@@ -3,6 +3,7 @@
 
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { PlaceFolder } from "../../../core/def/permission"
+import type { Folders } from "../../../core/folders"
 import { systemFolderOf } from "../../../core/folders-tree"
 import { kit } from "../kit"
 
@@ -28,7 +29,7 @@ export const WORKROOMS = kit.defineSystemFolder({
   id: "workrooms",
   title: "Workrooms",
   holdsNothing: true,
-  aiDescription: `The workrooms folder: nothing can be put in it. Read your workdesk with read_folder with folder "${MY_WORKDESK}", and add pages to your worker book with worker-page-add.`,
+  aiDescription: `The workrooms folder. Read your workdesk with read_folder with folder "${MY_WORKDESK}", and add pages to your worker book with worker-page-add.`,
 })
 
 // システムフォルダの印 mark が、物を置かせない印を書いた定義か
@@ -47,3 +48,7 @@ export const HOLDS_NOTHING = kit.definePermission({
   denies: (q, { catalog }) => q.kind === "place" && underHoldsNothing(catalog, q.into),
   keeps: (c, { catalog }) => c.kind !== "place" || !underHoldsNothing(catalog, c.after),
 })
+
+// 印 mark のシステムフォルダの id（書庫の表に無ければ undefined）
+export const systemFolderIdOf = (folders: Folders, mark: string): string | undefined =>
+  Object.values(folders).find(f => systemFolderOf(f) === mark)?.id

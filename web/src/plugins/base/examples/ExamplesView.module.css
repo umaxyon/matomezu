@@ -1,0 +1,127 @@
+/* サンプルのフォルダの一覧: タイプの見出しの下に、縮図と名前といつ使うかを左から詰めて並べる。作例を開くと、大きく見るだけに出す */
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+  box-sizing: border-box;
+}
+.heading {
+  margin: 8px 0 6px;
+  font-size: 14px;
+}
+.grid {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 256px);
+  gap: 12px;
+}
+.cell {
+  min-width: 0;
+}
+.pick {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 5px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pick:hover {
+  border-color: var(--skin-border);
+}
+.thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--skin-text) 4%, transparent);
+}
+.fitted {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  outline: 1px solid var(--skin-border);
+  outline-offset: -1px;
+}
+.scaled {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.name {
+  font-weight: bold;
+  font-size: 13px;
+}
+.when {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 2px 5px;
+  font-size: 12px;
+  opacity: 0.8;
+}
+.help {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 10px;
+  cursor: help;
+}
+.look {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  padding: 12px;
+  box-sizing: border-box;
+  gap: 8px;
+}
+.lookHead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.lookName {
+  font-weight: bold;
+  font-size: 16px;
+}
+.lookType {
+  font-size: 12px;
+  opacity: 0.7;
+}
+.copy {
+  margin-left: auto;
+  padding: 4px 12px;
+  border: none;
+  border-radius: 4px;
+  background: var(--skin-accent);
+  color: #fff;
+  cursor: pointer;
+}
+.copy:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.lookPage {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  align-items: flex-start;
+  justify-content: center;
+  overflow: hidden;
+}

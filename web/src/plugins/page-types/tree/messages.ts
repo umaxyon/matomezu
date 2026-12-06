@@ -2,6 +2,20 @@
 import { defineMessages } from "../../../plugin-api"
 
 export const TREE_MESSAGES = defineMessages({
+  "Break down a goal": { en: "Break down a goal", ja: "目標を分解する" },
+  "To break a goal or a theme down into its parts, level by level": {
+    en: "To break a goal or a theme down into its parts, level by level",
+    ja: "目標やテーマを段ごとに細かく分けて見せるとき",
+  },
+  "Launch the new service": { en: "Launch the new service", ja: "新しいサービスを始める" },
+  Development: { en: "Development", ja: "開発" },
+  "Build the API": { en: "Build the API", ja: "API を作る" },
+  "Build the screens": { en: "Build the screens", ja: "画面を作る" },
+  Sales: { en: "Sales", ja: "営業" },
+  "Make the price list": { en: "Make the price list", ja: "料金表を作る" },
+  "Visit customers": { en: "Visit customers", ja: "お客様を訪ねる" },
+  Support: { en: "Support", ja: "サポート" },
+  "Write the manual": { en: "Write the manual", ja: "マニュアルを書く" },
   Tree: { en: "Tree", ja: "ツリー" },
   "Tree editing in place": { en: "Tree editing in place", ja: "ツリーのその場の編集" },
   "Edit tool": { en: "Edit tool", ja: "編集ツール" },
