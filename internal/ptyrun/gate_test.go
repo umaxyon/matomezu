@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// 利用者のキー入力から見た下書きの有無（Codex が有効にするマウス・フォーカス・kitty のキーボード・括弧付きの貼り付けを含む）
+// 利用者のキー入力から見た下書きの有無（AI のプログラムが有効にするマウス・フォーカス・kitty のキーボード・括弧付きの貼り付けを含む）
 func TestDraft(t *testing.T) {
 	cases := []struct {
 		name  string
