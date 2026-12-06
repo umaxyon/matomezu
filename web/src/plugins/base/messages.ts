@@ -14,6 +14,7 @@ import { DIALOG_MESSAGES } from "./dialog-host/messages"
 import { HISTORY_MESSAGES } from "./history/messages"
 import { IMAGE_ATTACH_MESSAGES } from "./image-attach/messages"
 import { ITEM_PARTS_MESSAGES } from "./item-parts/messages"
+import { LANDMARK_MESSAGES } from "./landmark/messages"
 import { LEFT_SIDE_PANEL_MESSAGES } from "./left-side-panel/messages"
 import { LIBRARY_MESSAGES } from "./library/messages"
 import { LOCK_MESSAGES } from "./lock/messages"
@@ -43,6 +44,7 @@ import { TEXT_MESSAGES } from "./text/messages"
 import { TOOL_PICKER_MESSAGES } from "./tool-picker/messages"
 import { TOOL_SWITCH_MESSAGES } from "./tool-switch/messages"
 import { TOOLBOX_MESSAGES } from "./toolbox/messages"
+import { TOUR_RUN_MESSAGES } from "./tour-run/messages"
 import { UPDATE_MESSAGES } from "./update/messages"
 import { joinMessages } from "./utils/join-messages"
 import { UTILS_MESSAGES } from "./utils/messages"
@@ -60,6 +62,8 @@ export const BASE_MESSAGES = joinMessages(
   TOOL_PICKER_MESSAGES,
   MINIMAP_MESSAGES,
   ZOOM_MESSAGES,
+  LANDMARK_MESSAGES,
+  TOUR_RUN_MESSAGES,
   SEARCH_MESSAGES,
   TOOLBOX_MESSAGES,
   DIALOG_MESSAGES,

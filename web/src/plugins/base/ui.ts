@@ -118,6 +118,7 @@ import { TOAST_HOST } from "./toast-host/ui"
 import { TOOL_PICKER_ICONS, TOOL_PICKER_WIDGET } from "./tool-picker/ui"
 import { TOOL_ICONS, TOOL_SWITCH } from "./tool-switch/ui"
 import { TOOLBOX } from "./toolbox/ui"
+import { TOUR_HOST } from "./tour-run/ui"
 import { STALE_BUILD, UPDATE_CATEGORY } from "./update/ui"
 import type { WideSearchModeProps } from "./wide-search/ui"
 import { FULL_TEXT_MODE, WIDE_SEARCH_TAB } from "./wide-search/ui"
@@ -321,6 +322,7 @@ export {
   useStandAway,
 } from "./stand/ui"
 export { usePlacesOnRelease } from "./toolbox/ui"
+export { useStartTour } from "./tour-run/ui"
 
 export {
   defineWideSearchMode,
@@ -482,6 +484,7 @@ export const BASE_UI = definePluginUi(BASE, {
     DIALOG_HOST,
     MENU_HOST,
     TOAST_HOST,
+    TOUR_HOST,
     STALE_BUILD,
     OFFLINE_MARK,
     UPDATE_CATEGORY,
@@ -642,6 +645,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:dialog-host": typeof DIALOG_HOST
     "@matomezu/base:menu-host": typeof MENU_HOST
     "@matomezu/base:toast-host": typeof TOAST_HOST
+    "@matomezu/base:tour-host": typeof TOUR_HOST
     "@matomezu/base:stale-build": typeof STALE_BUILD
     "@matomezu/base:offline-mark": typeof OFFLINE_MARK
     "@matomezu/base:settings-update": typeof UPDATE_CATEGORY

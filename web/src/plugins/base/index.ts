@@ -34,6 +34,7 @@ import { IMAGE_VIEW_DIALOG } from "./image-attach"
 import { kit } from "./kit"
 // 拡張ポイントに書き足したメソッド labelOf の型（label/index.ts の declare module）
 import type {} from "./label"
+import { LANDMARK, MAILBOX_LANDMARK } from "./landmark"
 import {
   LEFT_SIDE_PANEL_CLOSE,
   LEFT_SIDE_PANEL_KEY_SCOPE,
@@ -191,6 +192,7 @@ import {
   RECIPIENT_PRESENT,
   TELL_AI,
 } from "./note"
+import { TOUR_RUN } from "./tour-run"
 
 export type { QuickActions, QuickPerform } from "./note"
 
@@ -715,6 +717,12 @@ export {
   wrap,
   wrapRich,
 } from "./text"
+export {
+  SPOTS_AI_DESCRIPTION,
+  spotsRefused,
+  type TourSpot,
+  TourSpotsSchema,
+} from "./tour-run"
 
 // プラグインに公開する共通の処理（utils。ビルトインプラグインもここから使う）
 export * from "./utils"
@@ -838,9 +846,9 @@ export const BASE = defineBuiltin(
       UPDATE_CHECK,
     ],
     themes: [STANDARD, STICKY, SIMPLE, MATOMEZU_THEME],
-    enums: [EMOJI_SET, INBOX_SECTION],
+    enums: [EMOJI_SET, INBOX_SECTION, LANDMARK],
     // 受信トレイの区分は、この並びでタブに出る
-    enumValues: [EMOJI_SET_NOTO, INBOX_QUESTION, INBOX_AI, INBOX_USER],
+    enumValues: [EMOJI_SET_NOTO, INBOX_QUESTION, INBOX_AI, INBOX_USER, MAILBOX_LANDMARK],
     papers: PAPERS,
     textColors: TEXT_COLORS,
     skins: [DARK, LIGHT, MATOMEZU_LIGHT_SKIN, MATOMEZU_DARK_SKIN],
@@ -1038,6 +1046,7 @@ export const BASE = defineBuiltin(
       ...LEFT_SIDE_PANEL_STATES,
       MAXIMIZERS,
       COVERERS,
+      TOUR_RUN,
       SCREEN_FLASH,
       LIBRARY_FOLDER,
       LIBRARY_PICKED,
@@ -1135,11 +1144,13 @@ declare module "../../core/catalog" {
   interface EnumTable {
     "@matomezu/base:emoji-set": typeof EMOJI_SET
     "@matomezu/base:inbox-section": typeof INBOX_SECTION
+    "@matomezu/base:landmark": typeof LANDMARK
   }
   interface EnumValueTable {
     "@matomezu/base:emoji-set-noto": typeof EMOJI_SET_NOTO
     "@matomezu/base:inbox-question": typeof INBOX_QUESTION
     "@matomezu/base:inbox-ai": typeof INBOX_AI
+    "@matomezu/base:mailbox-button": typeof MAILBOX_LANDMARK
     "@matomezu/base:inbox-user": typeof INBOX_USER
   }
   interface ActionTable {
@@ -1434,6 +1445,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:left-side-panel": typeof LEFT_SIDE_PANEL_STATE
     "@matomezu/base:control-center-maximizers": typeof MAXIMIZERS
     "@matomezu/base:control-center-coverers": typeof COVERERS
+    "@matomezu/base:tour-run": typeof TOUR_RUN
     "@matomezu/base:screen-flash": typeof SCREEN_FLASH
     "@matomezu/base:library-folder": typeof LIBRARY_FOLDER
     "@matomezu/base:library-picked": typeof LIBRARY_PICKED

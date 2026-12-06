@@ -1,9 +1,11 @@
-// 郵便箱のボタン（ブックスクリーンのフッタの封筒）: 押すと郵便箱のスクリーンを下の段に開き、もう一度押すと閉じる。
+// 郵便箱のボタン（ブックスクリーンのフッタの封筒）: 押すと郵便箱のスクリーンを下の段に開き、もう一度押すと閉じる。ランドマーク mailbox-button を付ける。
 // 角の未読の数は、利用者の設定 mailbox-unread の送り手で数える（AI と人の合計・AI から・人から）。郵便箱を開くコマンドを出さない窓（ビジターの窓）では描かない
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { useUserSetting } from "../../../ui/view-hooks"
 import { kit } from "../kit"
+import { MAILBOX_LANDMARK } from "../landmark/landmark"
+import { useLandmarkRef } from "../landmark/landmarks"
 import { CornerCount } from "../left-side-panel/OpenButton"
 import styles from "../utils/FooterMenuButtons.module.css"
 import { useMailbox, useMailboxScreen } from "./hooks"
@@ -17,9 +19,11 @@ export function MailboxButton() {
   const screen = useMailboxScreen()
   const unread = unreadOf(useMailbox(), unreadChoiceOf(useUserSetting(MAILBOX_UNREAD.id)))
   const opener = useCommand(MAILBOX_OPEN.id)
+  const landmark = useLandmarkRef<HTMLButtonElement>(MAILBOX_LANDMARK.id)
   if (!opener.shown) return null
   return (
     <button
+      ref={landmark}
       type="button"
       className={`${styles.item} ${own.envelope}`}
       aria-label={t("Mailbox")}
