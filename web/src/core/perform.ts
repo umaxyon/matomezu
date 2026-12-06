@@ -266,8 +266,7 @@ function delegateOf(ctx: ActionContext): ActionDelegate {
       const at =
         "held" in subject ? { book: NOT_IN_BOOK, page: subject.held.id, held: subject.held, folders: [] } : subject
       const ran = runAction(c.action, at, c.args, { ...inner, newId: counted })
-      if (!ran) return { ok: false, reason: "refused", declined: { declined: noReason(id).detail } }
-      if ("declined" in ran) return { ok: false, reason: "refused", declined: ran }
+      if (!isDone(ran)) return { ok: false, reason: "refused", declined: ran ?? { declined: noReason(id).detail } }
       if ((ran.others ?? []).length > 0)
         return { ok: false, reason: "refused", declined: { declined: othersRefused(id, c.action.target).detail } }
       return { ok: true, next: ran.next, result: ran.result, newIds } as Delegated<never>
@@ -330,9 +329,7 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
     parsed.data,
     permitted.pages ? { ...ctx, permittedPages: permitted.pages } : ctx,
   )
-  if (!ran) return noReason(id)
-  if ("declined" in ran)
-    return { ok: false, reason: "refused", detail: ran.declined, ...(ran.kind === undefined ? {} : { kind: ran.kind }) }
+  if (!isDone(ran)) return ranRefused(id, ran)
   // 書庫が対象なら、行う前と後の書庫から組んだブック（確かめは、ブックの値で行う）
   const wasBooks = action.target === "library" ? libraryOf(subject as Library) : undefined
   const next = before
@@ -519,9 +516,7 @@ function performOutsideBinder(
     newId,
     ...(permitted.pages ? { permittedPages: permitted.pages } : {}),
   })
-  if (!ran) return noReason(action.id)
-  if ("declined" in ran)
-    return { ok: false, reason: "refused", detail: ran.declined, ...(ran.kind === undefined ? {} : { kind: ran.kind }) }
+  if (!isDone(ran)) return ranRefused(action.id, ran)
   if ((ran.others ?? []).length > 0) return othersRefused(action.id, "book")
   const [now, ...rest] = (ran.next as StageLineup).lineup
   if (now?.kind !== "binder" || rest.length > 0 || now.id !== was.id)
@@ -553,9 +548,7 @@ function performOnRecord(
   if (!permitted.ok) return permitted
   if (!parsed.success) return badArgs(parsed.error)
   const ran = runAction(action, at, parsed.data, ctx)
-  if (!ran) return noReason(action.id)
-  if ("declined" in ran)
-    return { ok: false, reason: "refused", detail: ran.declined, ...(ran.kind === undefined ? {} : { kind: ran.kind }) }
+  if (!isDone(ran)) return ranRefused(action.id, ran)
   if ((ran.others ?? []).length > 0) return othersRefused(action.id, "annotations")
   const { annotations } = ran.next as RecordAnnotations
   const { subject, record } = at.holder
@@ -578,9 +571,7 @@ function performOutsidePage(
   if (!permitted.ok) return permitted
   if (!parsed.success) return badArgs(parsed.error)
   const ran = runAction(action, at, parsed.data, ctx)
-  if (!ran) return noReason(action.id)
-  if ("declined" in ran)
-    return { ok: false, reason: "refused", detail: ran.declined, ...(ran.kind === undefined ? {} : { kind: ran.kind }) }
+  if (!isDone(ran)) return ranRefused(action.id, ran)
   if ((ran.others ?? []).length > 0) return othersRefused(action.id, action.target)
   const { held, folders } = at
   const broke = (after: ItemPage) =>
@@ -654,7 +645,16 @@ const refusedInBackyard = (detail: string): Refused => ({ ok: false, reason: "re
 type RefusedWith = { ok: false; reason: "refused"; detail: string }
 export const refusedWith = (detail: string): RefusedWith => ({ ok: false, reason: "refused", detail })
 
-// run が理由を言わずに断った（null を返した）
+// run が行った（断らなかった）か
+const isDone = <D>(ran: D | Declined | null): ran is D => ran !== null && !("declined" in (ran as object))
+
+// アクション id の run の断り ran を、perform の断りにする（添えた理由と種類を載せる）
+const ranRefused = (id: string, ran: Declined | null): Refused =>
+  ran === null
+    ? noReason(id)
+    : { ok: false, reason: "refused", detail: ran.declined, ...(ran.kind === undefined ? {} : { kind: ran.kind }) }
+
+// run が理由を言わずに断った（null を返した）。run の型は null を返せないので、型を通らない JS のプラグインのための守り
 const noReason = (id: string): RefusedWith =>
   refusedWith(
     `${id} refused it without saying why (most often, something its args name is not there, or not in the state it needs); read what it names to check`,
