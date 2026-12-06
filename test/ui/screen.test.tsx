@@ -368,9 +368,40 @@ test("図面の画面を右クリックすると押した位置にメニュー�
   expect(within(menu).getAllByRole("separator")).toHaveLength(2)
   fireEvent.click(within(menu).getByRole("menuitem", { name: "ブックの設定" }))
   expect(screen.queryByRole("menu")).toBeNull()
-  const dialog = screen.getByRole("dialog", { name: "ブックの設定" })
-  fireEvent.click(within(dialog).getByRole("button", { name: "キャンセル" }))
+  // ブックの設定は、設定のダイアログのブックのタブで開く（ページを開いていれば、ページのタブも出す）
+  const dialog = screen.getByRole("dialog", { name: "設定" })
+  expect(within(dialog).getByRole("tab", { name: "ブック" }).getAttribute("aria-selected")).toBe("true")
+  expect(within(dialog).getByRole("tab", { name: "ページ" })).toBeTruthy()
+  fireEvent.click(within(dialog).getByRole("button", { name: "閉じる" }))
   expect(screen.queryByRole("dialog")).toBeNull()
+})
+
+test("設定のダイアログのページの名前は、Enter か焦点が外れたときに書く。空なら書かず、打った文字を残して理由を出す", () => {
+  const store = renderScreen()
+  const title = () => pagesOf(store.state.getState().books.b1!)[0]!.title
+  const before = title()
+  fireEvent.contextMenu(screen.getByRole("img", { name: "紙" }))
+  fireEvent.click(screen.getByRole("menuitem", { name: "ページの設定" }))
+  const dialog = screen.getByRole("dialog", { name: "設定" })
+  const name = within(dialog).getByLabelText("ページの名前") as HTMLInputElement
+  fireEvent.change(name, { target: { value: " " } })
+  fireEvent.blur(name)
+  expect(title()).toBe(before)
+  expect(name.value).toBe(" ")
+  expect(within(dialog).getByText("名前を入れてください")).toBeTruthy()
+  fireEvent.change(name, { target: { value: "新しい名前" } })
+  expect(title()).toBe(before) // 打っている間は書かない
+  fireEvent.keyDown(name, { key: "Enter" })
+  expect(title()).toBe("新しい名前")
+  expect(within(dialog).queryByText("名前を入れてください")).toBeNull()
+})
+
+test("設定のダイアログは、タブが 1 つならタブの並びを出さない（ページを渡さなければブックのタブだけ）", () => {
+  const store = renderScreen()
+  act(() => store.actions.openDialog("s1", "@matomezu/base:settings-dialog", { tab: "book" }))
+  const dialog = screen.getByRole("dialog", { name: "設定" })
+  expect(within(dialog).queryByRole("tab")).toBeNull()
+  expect(within(dialog).getByLabelText("ブックの名前")).toBeTruthy()
 })
 
 test("ページの設定のダイアログの「ページを削除」は、確かめてからページを消す。やめれば消さない", () => {
@@ -386,9 +417,7 @@ test("ページの設定のダイアログの「ページを削除」は、確�
   fireEvent.click(within(open()).getByRole("button", { name: "キャンセル" }))
   expect(screen.queryByRole("alertdialog")).toBeNull()
   expect(pages()).toBe(before)
-  fireEvent.click(
-    within(screen.getByRole("dialog", { name: "ページの設定" })).getByRole("button", { name: "キャンセル" }),
-  )
+  fireEvent.click(within(screen.getByRole("dialog", { name: "設定" })).getByRole("button", { name: "閉じる" }))
   fireEvent.click(within(open()).getByRole("button", { name: "削除" }))
   expect(screen.queryByRole("dialog")).toBeNull()
   expect(pages()).toBe(before - 1)

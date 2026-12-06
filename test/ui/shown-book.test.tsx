@@ -26,7 +26,7 @@ test("ブックを指す下書きは重なり、アイテムやページを指�
     newId: sequence(),
   })
   showFirstBook(instance)
-  instance.actions.openDialog("s1", "@matomezu/base:book-settings" as never, undefined as never)
+  instance.actions.openDialog("s1", "@matomezu/base:settings-dialog", { tab: "book" })
   let shown: Book | typeof NO_BOOK = NO_BOOK
   function Probe() {
     shown = useShownBook()

@@ -10,6 +10,7 @@ import { NO_NAME } from "../../../core/entry-titles"
 import { previewing as isPreviewing, NO_PAGE } from "../../../core/stage"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
+import { NO_REFUSAL } from "../../../ui/plugin"
 import { useStageHere } from "../../../ui/scope"
 import { useCatalog, useUiCatalog } from "../../../ui/store-context"
 import { NO_PERMISSION, useActions, useAllowed, useAllowedOn, usePerform } from "../../../ui/view-hooks"
@@ -87,6 +88,7 @@ function PrintPreviewPanelBody({ previewed }: { previewed: PreviewedEntry }) {
               value={own[id] ?? NOT_SET}
               inherited={def.default ?? NOT_SET}
               page={NO_PAGE}
+              refused={() => NO_REFUSAL}
               onChange={(v: string) => change({ [id]: v })}
               onReset={() => change({ [id]: null })}
             />

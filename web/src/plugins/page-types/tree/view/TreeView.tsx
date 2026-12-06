@@ -28,6 +28,7 @@ import {
   NO_DRAFT,
   NO_GROW,
   NO_HOLDER,
+  PAGE_BOOK_SETTINGS_DIALOG,
   pageContext,
   refusalMessage,
   settingValue,
@@ -76,7 +77,7 @@ import { treeRootOf } from "../node"
 import { NODE_SHAPE } from "../shape"
 import { NODE_SIZE } from "../size"
 import { EDIT_TOOL } from "../tools"
-import { NODE_CONTEXT, NODE_FILL, TREE_CONTEXT, TREE_PAGE_SETTINGS_DIALOG } from "../tree"
+import { NODE_CONTEXT, NODE_FILL, TREE_CONTEXT } from "../tree"
 import { NodeColorStand } from "./NodeColorStand"
 import { nodePaint } from "./paint"
 import styles from "./TreeView.module.css"
@@ -272,7 +273,7 @@ const Tree = memo(function Tree({
           onDoubleClick={() => {
             if (!usingEdit) return
             select([n.id])
-            if (n.id === tree.id) openDialog(TREE_PAGE_SETTINGS_DIALOG.id, { page: pageId })
+            if (n.id === tree.id) openDialog(PAGE_BOOK_SETTINGS_DIALOG.id, { tab: "page", page: pageId })
             else if (editable) setEditing(CAPTION_EDIT)
           }}
         >

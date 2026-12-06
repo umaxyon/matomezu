@@ -3,6 +3,7 @@ import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Declined } from "../../../core/def/action"
 import { translate } from "../../../core/i18n/i18n"
 import type { PaperChoice } from "../../../core/paper"
+import { kit } from "../kit"
 import type { PageProblem } from "./page-problems"
 import type { PaperOptions } from "./pages"
 
@@ -16,9 +17,10 @@ export const growsDeclined = (type: string, grows: unknown): Declined => ({
   declined: `grows: ${String(grows)} cannot be chosen for ${type} pages (grows of the page type in actions)`,
 })
 
-// ページの問題 problem の断り（タイプが文を添えていれば、その英語の文）
+// ページの問題 problem の断り（タイプが文を添えていれば、その英語の文。画面には、その文か、問題が出るという文）
 export const problemDeclined = (catalog: CoreCatalog, problem: PageProblem): Declined => ({
   declined: problem.message
     ? `the page would have a problem: ${translate(catalog.messages, "en", problem.message)}`
     : "the page would have a problem its page type does not allow",
+  message: problem.message ?? kit.message("The page would have a problem"),
 })

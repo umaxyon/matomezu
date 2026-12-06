@@ -39,6 +39,7 @@ import type { ShapeScene } from "../web/src/ui/connector"
 import type {
   DialogProps,
   ItemViewProps,
+  PageSettingsPaneProps,
   PresentationViewProps,
   SettingControlProps,
   UserSettingControlProps,
@@ -145,6 +146,7 @@ test("matomezu が出す名前", () => {
     "NO_WORKROOM",
     "OTHER_HOST",
     "OUTBOX_LETTER_WRITE_DIALOG",
+    "PAGE_BOOK_SETTINGS_DIALOG",
     "PAGE_ITSELF",
     "PAGE_PAPER_COLOR",
     "PAGE_THEME",
@@ -457,6 +459,7 @@ test("matomezu/ui が出す名前", () => {
     "ChoiceText",
     "Choices",
     "ColorPicker",
+    "CommitTextField",
     "CompactMarkdown",
     "Confirm",
     "ControlCenterMaximizeScope",
@@ -538,6 +541,7 @@ test("matomezu/ui が出す名前", () => {
     "NO_POINT",
     "NO_PORT",
     "NO_RECORD_PARENT",
+    "NO_REFUSAL",
     "NO_RIGHT_SIDE_PANEL",
     "NO_SCENE",
     "NO_SCREEN",
@@ -556,7 +560,6 @@ test("matomezu/ui が出す名前", () => {
     "PAN_NOT_WATCHED",
     "PEER_UNKNOWN",
     "PageProblemsView",
-    "PageSettingsDialogView",
     "Panel",
     "PaperFrame",
     "PendingBalloon",
@@ -752,6 +755,8 @@ test("matomezu/ui が出す名前", () => {
     "useRecordEditLock",
     "useRecordReader",
     "useRecords",
+    "useRefusalMessage",
+    "useRefusedLabel",
     "useReplaceHistory",
     "useResetPluginState",
     "useResize",
@@ -1070,6 +1075,7 @@ const returnsNoneFree: readonly true[] = [
   true satisfies DeepFree<DialogProps<unknown>>,
   true satisfies DeepFree<ItemViewProps<unknown, unknown>>,
   true satisfies DeepFree<PresentationViewProps>,
+  true satisfies DeepFree<PageSettingsPaneProps>,
   true satisfies DeepFree<ShapeScene>,
   true satisfies DeepFree<PrintSheetProps>,
   true satisfies DeepFree<PrintMeasureProps>,
@@ -1084,7 +1090,7 @@ const COMPONENT_PROPS_FILES = [
   "web/src/plugins/base/print-preview/PrintPreviewView.tsx",
 ]
 test("プラグイン API の関数とフックが返す値と、プラグインのコンポーネントに渡る値は、null・undefined・任意のフィールドにしない", async () => {
-  expect(returnsNoneFree.length).toBe(12)
+  expect(returnsNoneFree.length).toBe(13)
   expect(argsNoneFree.length).toBe(2)
   const given = new Set<string>()
   for (const file of COMPONENT_PROPS_FILES)
@@ -1092,6 +1098,7 @@ test("プラグイン API の関数とフックが返す値と、プラグイン
   expect([...given].sort()).toEqual([
     "DialogProps",
     "ItemViewProps",
+    "PageSettingsPaneProps",
     "PresentationViewProps",
     "PrintMeasureProps",
     "PrintSheetProps",
