@@ -248,7 +248,7 @@ test("チケットのワーカーブックのページの名前を、チケッ�
   await animationsDone(page)
   const empty = await onPaper(page, 300, 300)
   await page.mouse.click(empty.x, empty.y, { button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "ページの設定" }).click()
+  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
   const dialog = page.getByRole("dialog", { name: "設定" })
   await dialog.getByLabel("名前").fill("N-0001 メモ")
   await dialog.getByLabel("名前").press("Enter")

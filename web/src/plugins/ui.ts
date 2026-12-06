@@ -62,8 +62,8 @@ const TOP_ROWS = ["@matomezu/base:scrap-cut", "@matomezu/base:book-screen-close"
 const VIEW_ROWS = ["@matomezu/base:zoom-fit", "@matomezu/base:zoom-reset"] as const
 // 画面の分割: 画面を分割（分割中は出さず、右クリックしたステージを閉じるを出す）
 const SPLIT_ROWS = ["@matomezu/base:stage-split", "@matomezu/base:stage-close"] as const
-// 設定: ページの設定・ブックの設定
-const SETTINGS_ROWS = ["@matomezu/base:page-settings", "@matomezu/base:book-settings"] as const
+// 設定: 設定のダイアログ（ページのタブで開き、ブックに入っていればブックのタブも出す）
+const SETTINGS_ROWS = ["@matomezu/base:page-book-settings"] as const
 
 // 既定の UI マッピング。インスタンスは MatomezuProvider にこれか、これを写して直したものを渡す
 export const DEFAULT_LAYOUT = defineLayout({
@@ -236,8 +236,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       ...VIEW_ROWS,
       ...SPLIT_ROWS,
       "-",
-      // 画像のページはブックに入らないので、ブックの設定を置かない
-      "@matomezu/base:page-settings",
+      ...SETTINGS_ROWS, // 画像のページはブックに入らないので、設定のダイアログはページのタブだけ
     ],
     "@matomezu/question:question-context": ["@matomezu/base:book-screen-close", "-", ...SPLIT_ROWS],
     "@matomezu/html:page-context": [...TOP_ROWS, "-", ...SPLIT_ROWS, "-", ...SETTINGS_ROWS],

@@ -345,7 +345,7 @@ test("StrictMode で描いても、開いたダイアログは閉じない", asy
   expect(screen.getByRole("dialog", { name: /^新しい/ })).toBeTruthy()
 })
 
-test("図面の画面を右クリックすると押した位置にメニュー（一番上に右プレスメニュー・スクラップを切り抜く・スクリーンを閉じる、区切り線の下にページ全体を収める・初めの位置に戻す・画面の分割、区切り線の下に貼り付け、区切り線の下にページの設定・ブックの設定）が出て、設定を押すと閉じて設定のダイアログが開く", () => {
+test("図面の画面を右クリックすると押した位置にメニュー（一番上に右プレスメニュー・スクラップを切り抜く・スクリーンを閉じる、区切り線の下にページ全体を収める・初めの位置に戻す・画面の分割、区切り線の下に貼り付け、区切り線の下に設定）が出て、設定を押すと閉じて設定のダイアログが開く", () => {
   renderScreen()
   const paper = screen.getByRole("img", { name: "紙" })
   const notCanceled = fireEvent.contextMenu(paper, { clientX: 40, clientY: 50 })
@@ -363,17 +363,16 @@ test("図面の画面を右クリックすると押した位置にメニュー�
     "初めの位置に戻すHome",
     "画面を分割",
     "貼り付けCtrl+V", // キーは貼り付けのキーのコマンドから借りる（keyLabelFrom）
-    "ページの設定…",
-    "ブックの設定…",
+    "設定…",
   ])
   // 右プレスメニューの下と、その下の 2 つの下と、画面の分割の下と、貼り付けの下に区切り線
   expect(within(menu).getAllByRole("separator")).toHaveLength(4)
-  fireEvent.click(within(menu).getByRole("menuitem", { name: "ブックの設定…" }))
+  fireEvent.click(within(menu).getByRole("menuitem", { name: "設定…" }))
   expect(screen.queryByRole("menu")).toBeNull()
-  // ブックの設定は、設定のダイアログのブックのタブで開く（ページを開いていれば、ページのタブも出す）
+  // 設定のダイアログのページのタブで開く（ブックに入ったページなので、ブックのタブも出す）
   const dialog = screen.getByRole("dialog", { name: "設定" })
-  expect(within(dialog).getByRole("tab", { name: "ブック" }).getAttribute("aria-selected")).toBe("true")
-  expect(within(dialog).getByRole("tab", { name: "ページ" })).toBeTruthy()
+  expect(within(dialog).getByRole("tab", { name: "ページ" }).getAttribute("aria-selected")).toBe("true")
+  expect(within(dialog).getByRole("tab", { name: "ブック" })).toBeTruthy()
   fireEvent.click(within(dialog).getByRole("button", { name: "閉じる" }))
   expect(screen.queryByRole("dialog")).toBeNull()
 })
@@ -383,7 +382,7 @@ test("設定のダイアログのページの名前は、Enter か焦点が外�
   const title = () => pagesOf(store.state.getState().books.b1!)[0]!.title
   const before = title()
   fireEvent.contextMenu(screen.getByRole("img", { name: "紙" }))
-  fireEvent.click(screen.getByRole("menuitem", { name: "ページの設定…" }))
+  fireEvent.click(screen.getByRole("menuitem", { name: "設定…" }))
   const dialog = screen.getByRole("dialog", { name: "設定" })
   const name = within(dialog).getByLabelText("ページの名前") as HTMLInputElement
   fireEvent.change(name, { target: { value: " " } })
@@ -401,7 +400,7 @@ test("設定のダイアログのページの名前は、Enter か焦点が外�
 test("設定のダイアログを Esc で閉じても、打ちかけの名前を書く", () => {
   const store = renderScreen()
   fireEvent.contextMenu(screen.getByRole("img", { name: "紙" }))
-  fireEvent.click(screen.getByRole("menuitem", { name: "ページの設定…" }))
+  fireEvent.click(screen.getByRole("menuitem", { name: "設定…" }))
   const name = within(screen.getByRole("dialog", { name: "設定" })).getByLabelText("ページの名前")
   fireEvent.change(name, { target: { value: "閉じて書く" } })
   fireEvent.keyDown(name, { key: "Escape" })
@@ -413,7 +412,7 @@ test("設定のダイアログを Esc で閉じたとき、打ちかけの名前
   const store = renderScreen()
   const before = pagesOf(store.state.getState().books.b1!)[0]!.title
   fireEvent.contextMenu(screen.getByRole("img", { name: "紙" }))
-  fireEvent.click(screen.getByRole("menuitem", { name: "ページの設定…" }))
+  fireEvent.click(screen.getByRole("menuitem", { name: "設定…" }))
   const name = within(screen.getByRole("dialog", { name: "設定" })).getByLabelText("ページの名前")
   fireEvent.change(name, { target: { value: " " } })
   fireEvent.keyDown(name, { key: "Escape" })
@@ -436,7 +435,7 @@ test("設定のダイアログのページのタブの「ページを削除」�
   const before = pages()
   const open = () => {
     fireEvent.contextMenu(screen.getByRole("img", { name: "紙" }))
-    fireEvent.click(screen.getByRole("menuitem", { name: "ページの設定…" }))
+    fireEvent.click(screen.getByRole("menuitem", { name: "設定…" }))
     fireEvent.click(screen.getByRole("button", { name: "ページを削除" }))
     return screen.getByRole("alertdialog", { name: "ページと中身が消えます" })
   }
@@ -466,7 +465,7 @@ test("認可ステップがページの削除を止めていれば、設定の�
   )
   renderScreen({ added: [keep] })
   fireEvent.contextMenu(screen.getByRole("img", { name: "紙" }))
-  fireEvent.click(screen.getByRole("menuitem", { name: "ページの設定…" }))
+  fireEvent.click(screen.getByRole("menuitem", { name: "設定…" }))
   expect((screen.getByRole("button", { name: "ページを削除" }) as HTMLButtonElement).disabled).toBe(true)
 })
 

@@ -866,7 +866,7 @@ test("節の色: 節のメニューの「節の色」で節のそばに色のス
   })
 })
 
-test("根は F2・ダブルクリック・紙の右クリックの「ページの設定」で設定のダイアログのページのタブを開き、キャプション・本文・本文を描くかを直せば、すぐ書く。本文を描けば根の中に出る", () => {
+test("根は F2・ダブルクリック・紙の右クリックの「設定…」で設定のダイアログのページのタブを開き、キャプション・本文・本文を描くかを直せば、すぐ書く。本文を描けば根の中に出る", () => {
   const { store, id, book } = setup()
   const done = addTree(store, id, { caption: "根", children: [{ caption: "子" }] })
   const paper = () => screen.getByRole("img", { name: "紙" })
@@ -895,7 +895,7 @@ test("根は F2・ダブルクリック・紙の右クリックの「ページ�
   expect(Number.parseFloat(rootEl().style.height)).toBeLessThan(before)
   expect(pagesOf(book())[0]).not.toHaveProperty("root.showBody")
   fireEvent.contextMenu(paper())
-  fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: /^ページの設定/ }))
+  fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "設定…" }))
   dialog = screen.getByRole("dialog", { name: "設定" })
   expect(within(dialog).getByRole("button", { name: "ページを削除" })).toBeTruthy()
 })

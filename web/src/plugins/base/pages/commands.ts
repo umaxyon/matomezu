@@ -179,6 +179,20 @@ export const PAGE_SETTINGS = kit.defineCommand({
   when: hasOpenedPage,
 })
 
+// 紙の右クリックのメニューの「設定…」: 開いているページ（ブックの外のページでも）を、設定のダイアログのページのタブで開く（ブックに入っていれば、ブックのタブも出す）。
+// ブックやページのロック中も開ける（ロックを外す鍵はダイアログにあり、ロック中の項目はダイアログが押せなくする）
+export const PAGE_BOOK_SETTINGS = kit.defineCommand({
+  id: "page-book-settings",
+  performs: [PAGE_UPDATE.id, PAGE_LOCK.id, PAGE_UNLOCK.id],
+  permissionScope: "opened-page",
+  denied: "runs",
+  title: "Settings…",
+  run: (ctx, a) => {
+    if (hasOpenedPage(ctx)) a.openDialog(PAGE_BOOK_SETTINGS_DIALOG.id, { tab: "page", page: ctx.page.id })
+  },
+  when: hasOpenedPage,
+})
+
 // ページ page（ページ一覧で右クリックしたページなど）の設定を、設定のダイアログのページのタブで開く
 export const PAGE_SETTINGS_OF = kit.defineCommand({
   id: "page-settings-of",
