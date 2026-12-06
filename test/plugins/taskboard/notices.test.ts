@@ -92,6 +92,8 @@ test("担当の変わりは、誰が変えても、入った・外れたワー�
   expect(to(byAi, free)).toEqual([expect.stringContaining("Your current work is now")])
   expect(to(byAi, admin)).toEqual([expect.stringContaining("The current work of workrooms changed")])
   expect(to(byAi, busy)).toEqual([expect.stringContaining("Another workroom (free)")])
+  // AI 間メッセージで二重に送らない
+  expect((byAi as { payloads?: unknown }).payloads).toBeUndefined()
   // 外す: 外れたワークルームと管理者へ
   const removed = b.user("ticket-update", { assignees: [free] }, { record: t })
   expect(to(removed, busy)).toEqual([expect.stringContaining("taken off the assignees")])
@@ -162,4 +164,14 @@ test("カレントチケットが終わり、担当で作業中のレーンに 2
   expect(text).toContain(t2)
   expect(text).toContain(t3)
   expect(text).not.toContain(t1)
+})
+
+test("今の作業がこのチケットだったワークルームを担当から外すと、担当の知らせは送らない（作業が替わった知らせが届く）", () => {
+  const b = board()
+  const r = b.room("r")
+  const t = b.ticket({ lane: "Doing", assignees: [r] })
+  const done = b.act(USER, "ticket-update", { assigneeRemove: r }, { record: t })
+  const texts = (done.hostMessages ?? []).filter(m => m.workroom === r).map(m => m.text)
+  expect(texts).toHaveLength(1)
+  expect(texts[0]).not.toContain("taken off the assignees")
 })

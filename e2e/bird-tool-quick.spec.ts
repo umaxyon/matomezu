@@ -58,7 +58,7 @@ test("管理者がいれば、スタンドは管理者経由で開き、宛先�
   await openOnTicket(page)
   const stand = tellStand(page)
   await expect(stand.getByRole("tab", { name: "管理者経由" })).toHaveAttribute("aria-selected", "true")
-  await expect(stand).toContainText("宛先: e2e（管理者）")
+  await expect(stand).toContainText(/宛先:\s*e2e（管理者）/)
   await expect(stand.getByRole("group", { name: "送り先", exact: true })).toHaveCount(0)
   // 担当がいないので、外す伝言のボタンは無い
   await expect(stand.getByRole("button", { name: "担当を外してください" })).toHaveCount(0)
