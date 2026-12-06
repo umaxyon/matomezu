@@ -333,3 +333,17 @@ test("知らせのつながりが切れてすぐ離れる窓は、まだ送り�
   soon.leave()
   expect(soon.performs().filter(p => p.keepalive)).toHaveLength(2)
 })
+
+test("まだ確かめられていないアクションバルクがあり、離れるときにも送らない（長く切れていた）窓だけ、離れる前に確かめる", async () => {
+  const s = await leftWithTwo()
+  expect(s.asksOnLeave()).toBe(false)
+  s.fail()
+  s.pass(999)
+  expect(s.asksOnLeave()).toBe(false)
+  s.pass(1)
+  expect(s.asksOnLeave()).toBe(true)
+  const none = await connected()
+  none.fail()
+  none.pass(1000)
+  expect(none.asksOnLeave()).toBe(false)
+})
