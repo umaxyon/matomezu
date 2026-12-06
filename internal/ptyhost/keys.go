@@ -1,0 +1,340 @@
+// Package ptyhost は、AI のプログラムを疑似端末の中で起動し、利用者の端末とのあいだで入出力を素通しする（matomezu run の中身）。
+// 素通しのかたわら、AI のプログラムのフックが知らせるターンの様子と、利用者のキー入力から見た下書きの有無を覚え、
+// AI のプログラムが入力を待っていて下書きが無いときだけ、頼まれた文を入力欄に貼り付けて送る。
+// どの AI のプログラムかは知らない（その事情は clients/<AI の名前> が持ち、cmd/matomezu が組み合わせる）
+package ptyhost
+
+import "unicode/utf8"
+
+// Draft は、利用者のキー入力から見た、AI のプログラムの入力欄の下書き。
+// 打った文字を数え、送った（Enter）・消した（Ctrl+C）で空に戻す。数えきれない操作（履歴を呼び出す・行を消すなど）のあとは、
+// 送るか消すまで下書きがあると見る（入力を守る側に倒す）。マウス・フォーカスの知らせと端末の返事は、キーとして数えない
+type Draft struct {
+	n       int    // 数えた文字の数
+	unknown bool   // 数えきれない操作のあと
+	pend    []byte // 前の Feed の終わりで切れた、エスケープの列の頭
+	paste   bool   // 括弧付きの貼り付けの中
+	keyed   bool   // 最後の Feed にキーがあった（マウスやフォーカスの知らせだけのときは false）
+}
+
+// Dirty は、下書きがあると見るか
+func (d *Draft) Dirty() bool { return d.unknown || d.n > 0 }
+
+// Keyed は、最後の Feed に利用者のキーがあったか（打ち終えてからの間を数えるのに使う）
+func (d *Draft) Keyed() bool { return d.keyed }
+
+// Feed は、利用者の端末から読んだバイト b を読み、下書きを進める
+func (d *Draft) Feed(b []byte) {
+	d.keyed = false
+	if len(d.pend) > 0 {
+		b = append(d.pend, b...)
+		d.pend = nil
+	}
+	for len(b) > 0 {
+		if d.paste {
+			end := indexOf(b, pasteEnd)
+			if end < 0 {
+				if cut := partialSuffix(b, pasteEnd); cut > 0 {
+					d.add(utf8.RuneCount(b[:len(b)-cut]))
+					d.pend = append([]byte(nil), b[len(b)-cut:]...)
+					return
+				}
+				d.add(utf8.RuneCount(b))
+				return
+			}
+			d.add(utf8.RuneCount(b[:end]))
+			d.paste = false
+			b = b[end+len(pasteEnd):]
+			continue
+		}
+		if b[0] == 0x1b {
+			n, complete := d.escape(b)
+			if !complete {
+				d.pend = append([]byte(nil), b...)
+				return
+			}
+			b = b[n:]
+			continue
+		}
+		r, size := utf8.DecodeRune(b)
+		if r == utf8.RuneError && size <= 1 && !utf8.FullRune(b) {
+			d.pend = append([]byte(nil), b...)
+			return
+		}
+		d.control(r)
+		b = b[size:]
+	}
+}
+
+var (
+	pasteStart = []byte("\x1b[200~")
+	pasteEnd   = []byte("\x1b[201~")
+)
+
+// control は、エスケープの列でない 1 文字を読む
+func (d *Draft) control(r rune) {
+	switch r {
+	case '\r':
+		d.submit()
+	case 0x03: // Ctrl+C: 入力欄を空にする
+		d.submit()
+	case 0x7f, 0x08:
+		d.back()
+	case '\n': // Ctrl+J: 改行を足す
+		d.add(1)
+	case 0x15, 0x0b, 0x17, 0x19: // Ctrl+U・K・W・Y: 消した・戻した量が分からない
+		d.keyed = true
+		d.unknown = true
+	default:
+		if r >= 0x20 || r == '\t' {
+			if r != '\t' {
+				d.add(1)
+			} else {
+				d.keyed = true
+			}
+			return
+		}
+		d.keyed = true // ほかの Ctrl のキー（画面を切り替えるなど）は下書きを変えない
+	}
+}
+
+func (d *Draft) add(n int) {
+	d.keyed = true
+	d.n += n
+}
+
+func (d *Draft) back() {
+	d.keyed = true
+	if d.n > 0 {
+		d.n--
+	}
+}
+
+func (d *Draft) submit() {
+	d.keyed = true
+	d.n = 0
+	d.unknown = false
+}
+
+// escape は、ESC で始まる b の頭の列を読み、読んだ長さを返す（列が途中で切れていれば complete が false）
+func (d *Draft) escape(b []byte) (n int, complete bool) {
+	if len(b) == 1 {
+		d.esc()
+		return 1, true
+	}
+	switch b[1] {
+	case '[':
+		return d.csi(b)
+	case ']', 'P', '_', '^': // OSC・DCS・APC・PM: 端末の返事
+		end := stringEnd(b[2:])
+		if end < 0 {
+			return 0, false
+		}
+		return 2 + end, true
+	case 'O': // SS3: 矢印などのキー
+		if len(b) < 3 {
+			return 0, false
+		}
+		d.cursor(b[2])
+		return 3, true
+	case 0x1b:
+		d.esc()
+		return 1, true
+	}
+	// Alt と一緒に押したキー
+	d.keyed = true
+	d.unknown = true
+	_, size := utf8.DecodeRune(b[1:])
+	return 1 + size, true
+}
+
+// esc は、Esc のキー。入力欄に文字があるとき・続けて押したとき（前の発言を直す）は、下書きを数えきれなくなる
+func (d *Draft) esc() {
+	d.keyed = true
+	if d.n > 0 {
+		d.unknown = true
+	}
+}
+
+// cursor は、矢印などのキー（最後の文字 final）。空の入力欄で上下を押すと、前に送った文が入力欄に出る
+func (d *Draft) cursor(final byte) {
+	d.keyed = true
+	if (final == 'A' || final == 'B') && d.n == 0 {
+		d.unknown = true
+	}
+}
+
+// csi は、ESC [ で始まる列を読む
+func (d *Draft) csi(b []byte) (int, bool) {
+	if hasPrefix(b, pasteStart) {
+		d.paste = true
+		d.keyed = true
+		return len(pasteStart), true
+	}
+	i := 2
+	if i < len(b) && b[i] == '<' { // SGR のマウス
+		for i < len(b) && (b[i] < 0x40 || b[i] > 0x7e) {
+			i++
+		}
+		if i >= len(b) {
+			return 0, false
+		}
+		return i + 1, true
+	}
+	if i < len(b) && b[i] == 'M' { // 古い形のマウス（3 バイトが続く）
+		if len(b) < 6 {
+			return 0, false
+		}
+		return 6, true
+	}
+	start := i
+	for i < len(b) && b[i] >= 0x20 && b[i] <= 0x3f {
+		i++
+	}
+	if i >= len(b) {
+		return 0, false
+	}
+	final := b[i]
+	params := string(b[start:i])
+	n := i + 1
+	if len(params) > 0 && (params[0] == '?' || params[0] == '>' || params[0] == '=') {
+		return n, true // 端末の返事（装置の属性・kitty のキーボードの問いの答えなど）
+	}
+	switch final {
+	case 'I', 'O': // フォーカスの知らせ
+	case 'R': // カーソルの位置の返事
+	case 'u':
+		d.kitty(params)
+	case '~':
+		d.keyed = true
+		if first(params) == 3 { // Delete
+			d.back()
+		}
+	default:
+		d.cursor(final)
+	}
+	return n, true
+}
+
+// kitty は、kitty のキーボードの形のキー（CSI code;mods:event u）
+func (d *Draft) kitty(params string) {
+	code, mods, event := kittyParams(params)
+	if event == 3 { // 離した
+		return
+	}
+	ctrl := mods > 0 && (mods-1)&4 != 0
+	alt := mods > 0 && (mods-1)&2 != 0
+	shift := mods > 0 && (mods-1)&1 != 0
+	switch {
+	case code == 13 && !ctrl && !alt && !shift:
+		d.submit()
+	case code == 13:
+		d.add(1) // Shift+Enter などは改行を足す
+	case code == 27:
+		d.esc()
+	case code == 127 || code == 8:
+		d.back()
+	case ctrl && (code == 'c' || code == 'C'):
+		d.submit()
+	case ctrl || alt:
+		d.keyed = true
+		d.unknown = true
+	case code == 9:
+		d.keyed = true
+	case code >= 0x20 && code < 57344: // 文字（57344 からは kitty の機能キー）
+		d.add(1)
+	default:
+		d.keyed = true
+	}
+}
+
+// kittyParams は、kitty の列の引数から、キーの番号・修飾・押したか離したかを読む（無い物は 0）
+func kittyParams(s string) (code, mods, event int) {
+	field := 0
+	sub := 0
+	num := 0
+	has := false
+	flush := func() {
+		if !has {
+			return
+		}
+		switch {
+		case field == 0 && sub == 0:
+			code = num
+		case field == 1 && sub == 0:
+			mods = num
+		case field == 1 && sub == 1:
+			event = num
+		}
+		num, has = 0, false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case c >= '0' && c <= '9':
+			num = num*10 + int(c-'0')
+			has = true
+		case c == ':':
+			flush()
+			sub++
+		case c == ';':
+			flush()
+			field++
+			sub = 0
+		}
+	}
+	flush()
+	return code, mods, event
+}
+
+func first(params string) int {
+	n := 0
+	for i := 0; i < len(params) && params[i] >= '0' && params[i] <= '9'; i++ {
+		n = n*10 + int(params[i]-'0')
+	}
+	return n
+}
+
+// stringEnd は、OSC などの終わり（BEL か ST）の次の位置（無ければ -1）
+func stringEnd(b []byte) int {
+	for i := 0; i < len(b); i++ {
+		if b[i] == 0x07 {
+			return i + 1
+		}
+		if b[i] == 0x1b && i+1 < len(b) && b[i+1] == '\\' {
+			return i + 2
+		}
+	}
+	return -1
+}
+
+func indexOf(b, sub []byte) int {
+	for i := 0; i+len(sub) <= len(b); i++ {
+		if hasPrefix(b[i:], sub) {
+			return i
+		}
+	}
+	return -1
+}
+
+func hasPrefix(b, p []byte) bool {
+	if len(b) < len(p) {
+		return false
+	}
+	for i := range p {
+		if b[i] != p[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// partialSuffix は、b の終わりが sub の頭の何バイトと重なるか（重ならなければ 0）
+func partialSuffix(b, sub []byte) int {
+	for n := min(len(sub)-1, len(b)); n > 0; n-- {
+		if hasPrefix(sub, b[len(b)-n:]) {
+			return n
+		}
+	}
+	return 0
+}

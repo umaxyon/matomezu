@@ -12,13 +12,19 @@ import (
 
 	codexdeliver "github.com/umaxyon/matomezu/clients/codex/deliver"
 	opencodedeliver "github.com/umaxyon/matomezu/clients/opencode/deliver"
+	"github.com/umaxyon/matomezu/internal/ptyhost"
 )
 
 type deliverCodexCmd struct{}
 
-// Run は、標準入力の本文を、MATOMEZU_SESSION の Codex の会話に渡す
+// Run は、標準入力の本文を、MATOMEZU_SESSION の Codex の会話に渡す。matomezu run の疑似端末の中なら、主に入力欄へ打たせる
+// （打てないあいだは失敗と答え、常駐が間を置いて渡し直す）。でなければ共有の常駐（app-server）に渡す
 func (deliverCodexCmd) Run() error {
 	return deliverWith("codex deliver", func(ctx context.Context, session, text string) (delivered, absent bool, err error) {
+		if socket := runHostSocket(); socket != "" {
+			got, err := ptyhost.Type(ctx, socket, session, text)
+			return got == ptyhost.Delivered, got == ptyhost.Absent, err
+		}
 		got, err := codexdeliver.Deliver(ctx, codexdeliver.SocketPath(os.Getenv("CODEX_HOME")), session, text, version)
 		return got == codexdeliver.Delivered, got == codexdeliver.Absent, err
 	})

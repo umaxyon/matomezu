@@ -1,0 +1,16 @@
+//go:build windows
+
+package ptyhost
+
+import (
+	"errors"
+	"os"
+)
+
+// Run は、Windows ではまだ使えない
+func Run(args []string) (int, error) {
+	return 1, errors.New("matomezu run is not available on Windows yet")
+}
+
+// ownedBySelf は、Windows では確かめない（Run が動かないので、ソケットは置かれない）
+func ownedBySelf(os.FileInfo) bool { return false }
