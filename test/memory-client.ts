@@ -7,7 +7,7 @@ import type { Book } from "../web/src/core/schema/book"
 import type { Settings } from "../web/src/core/settings"
 import type { WideSearchAnswer, WideSearchHit, WideSearchQuery } from "../web/src/core/wide-search"
 import type { HostClient } from "../web/src/host-client/client"
-import { builtinFileUrl, pluginFileReader } from "../web/src/host-client/plugin-files"
+import { pluginFileReader, pluginFileUrl } from "../web/src/host-client/plugin-files"
 import type { MatomezuInstance } from "../web/src/store/state"
 import { persist } from "./persist"
 import { worldRows } from "./support"
@@ -110,9 +110,9 @@ export function memoryClient(books: readonly Book[] = [], settings?: Settings): 
       return { ok: true, asset: assets.length.toString(16).padStart(64, "0"), mime: bytes.type, width: 1, height: 1 }
     },
     assetUrl: id => `memory:${id}`,
-    pluginFileUrl: builtinFileUrl,
+    pluginFileUrl,
     // ファイルを配らない（読むと E424）
-    readPluginFile: pluginFileReader(builtinFileUrl, async () => new Response(null, { status: 404 })),
+    readPluginFile: pluginFileReader(pluginFileUrl, async () => new Response(null, { status: 404 })),
     assetType: async id => assets[Number.parseInt(id, 16) - 1]?.type || undefined,
     reload: () => {},
     connect: instance => {
