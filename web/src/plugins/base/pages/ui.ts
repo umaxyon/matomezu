@@ -8,6 +8,7 @@ import {
   BINDER_SETTINGS_DIALOG,
   BINDER_SETTINGS_OPENED,
   NEW_PAGE_DIALOG,
+  PAGE_BOOK_SETTINGS,
   PAGE_BOOK_SETTINGS_DIALOG,
   PAGE_DELETE_DIALOG,
   PAGE_SETTINGS,
@@ -24,6 +25,7 @@ import { PageDeleteDialog } from "./PageDeleteDialog"
 export const PAGE_SETTINGS_ICONS = {
   [PAGE_SETTINGS.id]: GEAR_ICON,
   [PAGE_SETTINGS_OF.id]: GEAR_ICON,
+  [PAGE_BOOK_SETTINGS.id]: GEAR_ICON,
   [BINDER_SETTINGS_OPENED.id]: GEAR_ICON,
   // ページタブ・バインダのタブ・ページ一覧・参照の右クリックのメニューの行
   [kit.name("page-duplicate")]: MENU_ICONS.duplicate,

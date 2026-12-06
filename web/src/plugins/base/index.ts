@@ -210,6 +210,7 @@ import {
   NEW_PAGE_DIALOG,
   PAGE_ADD,
   PAGE_ADD_AFTER,
+  PAGE_BOOK_SETTINGS,
   PAGE_BOOK_SETTINGS_DIALOG,
   PAGE_DELETE,
   PAGE_DELETE_DIALOG,
@@ -941,6 +942,7 @@ export const BASE = defineBuiltin(
       PAGE_DELETE,
       PAGE_SETTINGS,
       PAGE_SETTINGS_OF,
+      PAGE_BOOK_SETTINGS,
       BOOK_SETTINGS,
       SETTINGS_SET_COMMAND,
       SETTINGS_OPEN,
@@ -1375,6 +1377,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:page-delete": typeof PAGE_DELETE
     "@matomezu/base:page-settings": typeof PAGE_SETTINGS
     "@matomezu/base:page-settings-of": typeof PAGE_SETTINGS_OF
+    "@matomezu/base:page-book-settings": typeof PAGE_BOOK_SETTINGS
     "@matomezu/base:book-settings": typeof BOOK_SETTINGS
     "@matomezu/base:print-preview-open": typeof PRINT_PREVIEW_OPEN
     "@matomezu/base:print-preview-fit": typeof PRINT_PREVIEW_FIT

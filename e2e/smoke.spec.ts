@@ -302,7 +302,7 @@ test("図面の画面を右クリックすると押した位置にメニュー�
   await page.mouse.click(at.x + at.width + 100, at.y + at.height + 100)
   await expect(menu).toHaveCount(0)
   await page.mouse.click(box.x + 30, box.y + 40, { button: "right" })
-  await menu.getByRole("menuitem", { name: "ブックの設定" }).click()
+  await menu.getByRole("menuitem", { name: "設定…" }).click()
   await expect(menu).toHaveCount(0)
   const dialog = page.getByRole("dialog", { name: "設定" })
   await expect(dialog).toBeVisible()
