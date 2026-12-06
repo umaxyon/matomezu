@@ -7,7 +7,7 @@ import { z } from "zod"
 import { findPage, NO_BINDER, NO_PAGE, ownTitlesOf } from "../../../core/book"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
 import type { Declined } from "../../../core/def/action"
-import { freeTitle } from "../../../core/entry-titles"
+import { freeTitle, TITLE_TAKEN } from "../../../core/entry-titles"
 import { idInText } from "../../../core/id-in-text"
 import type { ItemPage } from "../../../core/placed"
 import type { StageLineup } from "../../../core/schema/book"
@@ -37,7 +37,7 @@ export const PAGE_DUPLICATE = kit.defineAction({
   id: "page-duplicate",
   attach: { books: true },
   aiDescription:
-    "Duplicate a page: a copy with the same contents is added right after it, in the same place (the book's lineup or its binder). title is the copy's name and must differ from the other pages' there; without it the copy is named after the original with a number (such as \"Plan 2\"). Everything on the copy gets new ids. The lock and notes or marks on the page are not copied. Returns the new page's id. Refused for a page not in the book, for a page type whose pages cannot be duplicated, for a page holding an item that cannot be copied (such as a data item), or for a title already used there. Not allowed (not-allowed) for a page whose page type leaves this action out.",
+    "Duplicate a page: a copy with the same contents is added right after it, in the same place (the book's lineup or its binder). title is the copy's name and must differ from the other pages' there; without it the copy is named after the original with a number (such as \"Plan 2\"). Everything on the copy gets new ids. The lock and notes or marks on the page are not copied. Returns the new page's id. Refused for a page not in the book, for a page type whose pages cannot be duplicated, for a page holding an item that cannot be copied (such as a data item), or for a title already used there (title-taken). Not allowed (not-allowed) for a page whose page type leaves this action out.",
   title: "Duplicate page",
   target: "book",
   args: ARGS,
@@ -65,7 +65,7 @@ export function duplicatedPage<B extends StageLineup>(
   const siblings = siblingsOf(book, page)
   const titles = ownTitlesOf(siblings)
   if (title !== undefined && titles.includes(title))
-    return { declined: `title: another page there has the title ${title}` }
+    return { declined: `title: another page there has the title ${title}`, kind: TITLE_TAKEN }
   const { id: _id, locked: _locked, ...content } = at.page
   const copy = { ...renewedIds(at.page, content, newId), title: title ?? freeTitle(at.page.title, titles) }
   const index = siblings.findIndex(e => e.id === page) + 1

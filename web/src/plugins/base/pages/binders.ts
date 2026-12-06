@@ -6,7 +6,7 @@ import { findBinder, lineupOf, NO_BINDER, ownTitlesOf, pagesIn, putPage } from "
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Declined } from "../../../core/def/action"
 import { ORIENTATIONS } from "../../../core/def/paper"
-import { freeTitle } from "../../../core/entry-titles"
+import { freeTitle, TITLE_TAKEN } from "../../../core/entry-titles"
 import { idInText } from "../../../core/id-in-text"
 import type { ItemPage } from "../../../core/placed"
 import type { StageLineup } from "../../../core/schema/book"
@@ -29,7 +29,7 @@ export const BINDER_UPDATE = kit.defineAction({
   id: "binder-update",
   attach: { books: true },
   aiDescription:
-    "Change a binder of a book (a binder holds the pages of one page type whose grouping is binder, and shows as one page tab named after it): its title, and paper and orientation, which are set on every page in it at once (the pages in a binder share one paper and orientation; among the page type's papers). Only what is given changes. Returns nothing. Refused for a binder not in the book, a title another entry of the book's lineup (a page outside binders, or a binder) has, a paper or orientation the page type does not take, or when nothing is given. Not allowed (not-allowed) for a binder whose page type leaves this action out.",
+    "Change a binder of a book (a binder holds the pages of one page type whose grouping is binder, and shows as one page tab named after it): its title, and paper and orientation, which are set on every page in it at once (the pages in a binder share one paper and orientation; among the page type's papers). Only what is given changes. Returns nothing. Refused for a binder not in the book, a title another entry of the book's lineup (a page outside binders, or a binder) has (title-taken), a paper or orientation the page type does not take, or when nothing is given. Not allowed (not-allowed) for a binder whose page type leaves this action out.",
   title: "Change binder",
   target: "book",
   args: z.strictObject({
@@ -50,7 +50,7 @@ export const BINDER_UPDATE = kit.defineAction({
       title !== undefined &&
       lineupOf(book).some(e => e.id !== args.binder && e.kind !== "reference" && e.title === title)
     )
-      return { declined: `title: another entry of the lineup has the title ${title}` }
+      return { declined: `title: another entry of the lineup has the title ${title}`, kind: TITLE_TAKEN }
     const named = title === undefined ? book : putBinder(book, args.binder, f => ({ ...f, title }))
     if (paper === undefined && orientation === undefined) return { next: named, result: {} }
     const pages = pagesIn(book, args.binder)
@@ -104,7 +104,7 @@ export const BINDER_DUPLICATE = kit.defineAction({
   id: "binder-duplicate",
   attach: { books: true },
   aiDescription:
-    "Duplicate a binder with its pages: a copy is added right after it. title is the copy's name and must differ from the other entries' of the book's lineup; without it the copy is named after the original with a number. The pages and everything on them get new ids; locks, notes and marks are not copied. Returns the new binder's id and its pages' ids, in order. Refused for a binder not in the book, for a page that cannot be duplicated (see page-duplicate) or read, or for a title already used. Not allowed (not-allowed) for a binder whose page type leaves this action out.",
+    "Duplicate a binder with its pages: a copy is added right after it. title is the copy's name and must differ from the other entries' of the book's lineup; without it the copy is named after the original with a number. The pages and everything on them get new ids; locks, notes and marks are not copied. Returns the new binder's id and its pages' ids, in order. Refused for a binder not in the book, for a page that cannot be duplicated (see page-duplicate) or read, or for a title already used (title-taken). Not allowed (not-allowed) for a binder whose page type leaves this action out.",
   title: "Duplicate binder",
   target: "book",
   args: z.strictObject({ binder: BINDER, title: z.string().trim().min(1).optional() }),
@@ -129,7 +129,7 @@ export function duplicatedBinder<B extends StageLineup>(
   if (source === NO_BINDER) return noBinder(binder)
   const titles = ownTitlesOf(lineupOf(book))
   if (title !== undefined && titles.includes(title))
-    return { declined: `title: another entry of the lineup has the title ${title}` }
+    return { declined: `title: another entry of the lineup has the title ${title}`, kind: TITLE_TAKEN }
   // 中の物の id は、ページごとに振り直す（ブックのどの id とも、写しどうしでも重ならない。core が run の振る id を重ねない）
   const { id: _binder, kind: _kind, lineup: _lineup, ...rest } = source
   const made = addBinder(
