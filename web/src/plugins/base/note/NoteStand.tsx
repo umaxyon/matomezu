@@ -41,6 +41,7 @@ import { BirdFaceView } from "../participant/BirdFaceView"
 import { useAdminRoom, useWorkroomRows } from "../participant/hooks"
 import { NO_OCCUPANT } from "../participant/rows"
 import { AnchorFocus, Stand, StandAt, useAnchoredRecords } from "../stand/anchors"
+import { EmojiText } from "../text/EmojiText"
 import { inTextAssist } from "../text/text-target"
 import { lastAnchor } from "../utils/anchors"
 import {
@@ -51,6 +52,7 @@ import {
   useRecordAnnotationsOf,
 } from "../utils/annotation-hooks"
 import { onPressAnywhere } from "../utils/iframes"
+import { TextAround } from "../utils/TextAround"
 import { useAnnotationEditLock } from "../utils/useEditLock"
 import { useNow } from "../utils/useNow"
 import {
@@ -202,7 +204,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
           ? t("No AI is in the administrator's workroom")
           : undefined
       : vacant && recipient !== NO_RECIPIENT
-        ? t("No AI is in this workroom: a note cannot be sent")
+        ? t("Vacant room")
         : undefined
   const to = noteToOf(stand.on)
   const markable = useAnnotationAllowed(MARK_ADD.id, { workroom: recipient, anchors: [...stand.anchors] }, to).ok
@@ -265,7 +267,11 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
             {adminRow && (
               <p className={styles.line}>
                 <BirdFaceView bird={adminRow.room.bird} palette={adminRow.room.palette} size={FACE} />
-                {t("To: {name}", { name: nameOf(adminRow) })}
+                <span>
+                  <TextAround text={t("To: {name}")} part="name">
+                    <EmojiText text={nameOf(adminRow)} />
+                  </TextAround>
+                </span>
               </p>
             )}
             <AdminNoteButtons
@@ -303,6 +309,8 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
         {vacancy && (
           <p className={styles.none} role="status">
             {vacancy}
+            <br />
+            {t("A note cannot be sent")}
           </p>
         )}
         <GrowingText value={text} onChange={setText} placeholder={t("Note…")} label={t("Note")} autoFocus />

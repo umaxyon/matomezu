@@ -10,6 +10,7 @@ import { useMessages } from "../../../ui/i18n"
 import { useMatomezuState } from "../../../ui/store-context"
 import { useActions, useAllowedEach, useCoreCatalog } from "../../../ui/view-hooks"
 import { kit } from "../kit"
+import { EmojiText } from "../text/EmojiText"
 import { refusalMessage } from "../utils/refusal"
 import { isRecordOn, NOTE_TABS, type NoteOn, type NoteTab } from "."
 import form from "./NoteForm.module.css"
@@ -142,7 +143,7 @@ export function QuickPerformButtons({ buttons, record }: { buttons: readonly Qui
       {buttons.map(b =>
         b.refused === undefined ? null : (
           <p key={b.label} className={styles.reason}>
-            {t(b.label)}: {t(b.refused)}
+            {t("{action}: {reason}", { action: { message: b.label }, reason: { message: b.refused } })}
           </p>
         ),
       )}
@@ -157,7 +158,7 @@ export function QuickPerformButtons({ buttons, record }: { buttons: readonly Qui
                 className={form.button}
                 onClick={() => run(b.action, o.args)}
               >
-                {typeof o.label === "string" ? o.label : t(o.label.message)}
+                {typeof o.label === "string" ? <EmojiText text={o.label} /> : t(o.label.message)}
               </button>
             ))}
           </fieldset>

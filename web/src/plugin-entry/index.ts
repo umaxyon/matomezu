@@ -58,6 +58,8 @@ export type {
   PrintSheets,
   PropsChange,
   PutAsset,
+  QuickActions,
+  QuickPerform,
   RichLine,
   RightSidePanelOpen,
   Run,

@@ -81,7 +81,7 @@ test("個別指示では空室も送り先に並び、伝言は送れない。�
   const stand = tellStand(page)
   await directTab(page)
   await chooseRecipient(page, "空き部屋")
-  await expect(stand.getByRole("status")).toHaveText("空室なので伝言は送れません")
+  await expect(stand.getByRole("status")).toHaveText(/空室です\s*伝言は送れません/)
   await noteText(stand).fill("書いても")
   await expect(stand.getByRole("button", { name: "伝言", exact: true })).toBeDisabled()
   await expect(stand.getByRole("button", { name: "示す", exact: true })).toBeDisabled()
