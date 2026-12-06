@@ -46,6 +46,24 @@ export function placedOutsideTrash(folders: Folders, entry: string): { holder: F
   return place
 }
 
+// エントリ entry がゴミ箱の外のどこにも入っていない（placedOutsideTrash に無い）断り
+export const notPlacedDeclined = (entry: string): Declined => ({
+  declined: `entry: ${idInText(entry)} is not in the library home, a folder, a book or a binder outside the trash`,
+})
+
+// バックヤードの直下に在るエントリ entry の断り
+export const inBackyardDeclined = (entry: string): Declined => ({
+  declined: `entry: ${idInText(entry)} is in a backyard`,
+})
+
+// ゴミ箱の外のブックかバインダ holder に入っていて、読めないエントリ entry の断り: ブックの中なら、そのブックを読めない。ブックの外なら、バインダ holder に読めないページが在る
+export function unreadHolderDeclined(folders: Folders, entry: string, holder: string): Declined {
+  const book = bookIdOf(folders, entry)
+  return book !== undefined
+    ? { declined: `entry: book ${idInText(book)} holding ${idInText(entry)} cannot be read` }
+    : { declined: `entry: binder ${idInText(holder)} holding ${idInText(entry)} has a page that cannot be read` }
+}
+
 // ブックかバインダの中に在る（ゴミ箱の中でない）エントリ entry（ブックの中のページ・バインダ）か
 export const placedInBook = (folders: Folders, entry: string): boolean => {
   const role = placedOutsideTrash(folders, entry)?.holder.folderRole
@@ -60,10 +78,22 @@ export function bookHolding(library: Library, entry: string): Book | undefined {
 }
 
 // 書庫から消す（entry-remove）物: ブックの中のページ・バインダか、ブックの外のバインダの最後の 1 枚でないページ（ブックの外のバインダは空にならない。直下の物はゴミ箱に入れる）
-export function removesInside(folders: Folders, entry: string): boolean {
+export const removesInside = (folders: Folders, entry: string): boolean => removeCheck(folders, entry) === REMOVES
+
+// removesInside の答えの訳: 消す物（REMOVES）か、消さない訳。not-placed はゴミ箱の外のどこにも入っていない、directly-in-folder は書庫ホームかフォルダの直下に在る、
+// in-backyard はバックヤードの直下に在る、last-in-binder はブックの外のバインダの最後の 1 枚
+export const REMOVES = "removes"
+export type NotRemoved = "not-placed" | "directly-in-folder" | "in-backyard" | "last-in-binder"
+
+// removesInside と同じ決まりで、消す物なら REMOVES、消さなければ当たった訳
+export function removeCheck(folders: Folders, entry: string): typeof REMOVES | NotRemoved {
   const holder = placedOutsideTrash(folders, entry)?.holder
-  if (!holder || (holder.folderRole !== "book" && holder.folderRole !== "binder")) return false
+  if (!holder) return "not-placed"
+  if (holder.folderRole === "home" || holder.folderRole === "folder") return "directly-in-folder"
+  if (holder.folderRole !== "book" && holder.folderRole !== "binder") return "in-backyard"
   return bookIdOf(folders, entry) !== undefined || (holder.folderRole === "binder" && leavesOutsideBinder(holder))
+    ? REMOVES
+    : "last-in-binder"
 }
 
 // 書庫ホームかフォルダの直下に在る（ゴミ箱の中でない）エントリ entry の、入れているフォルダと並びのエントリ。
@@ -89,23 +119,51 @@ export const holdsEntries = (folders: Folders, id: string): boolean => {
 // moves.ts の movedWithBinders）。まとまらないタイプのページなら、バインダでない所へ（ブックと書庫ホーム・フォルダの間も）。
 // バインダなら、ブックと書庫ホーム・フォルダの間も（空のバインダはブックの外へ出さない）。ブック・フォルダなら、ブックの外へだけ。
 // 持てる種類か・自分の中へでないかは、moves.ts の movedWithBinders が core の決まり（canHold・isWithin）で見る
-export function movesInto(catalog: CoreCatalog, { pages, folders }: Library, entry: string, into: string): boolean {
+export const movesInto = (catalog: CoreCatalog, library: Library, entry: string, into: string): boolean =>
+  moveIntoCheck(catalog, library, entry, into) === MOVES
+
+// movesInto の答えの訳: 扱う（MOVES）か、扱わない決まり。not-placed は entry がゴミ箱の外のどこにも入っていない、no-folder は into がフォルダの表に無い、
+// into-trash は into がゴミ箱かその中、loose-page-into-binder はまとまらないタイプのページをバインダへ、grouped-page-outside-binder はまとまるタイプのページがバインダに入っていない、
+// binder-of-another-type は into が別のタイプのバインダ、paper-differs は into のバインダと紙か向きがそろわない、empty-binder-leaves-book は空のバインダをブックの外へ、
+// into-book-or-binder はブック・フォルダをブックかバインダへ
+export const MOVES = "moves"
+export type NotMovedInto =
+  | "not-placed"
+  | "no-folder"
+  | "into-trash"
+  | "loose-page-into-binder"
+  | "grouped-page-outside-binder"
+  | "binder-of-another-type"
+  | "paper-differs"
+  | "empty-binder-leaves-book"
+  | "into-book-or-binder"
+
+// movesInto と同じ決まりで、扱うなら MOVES、扱わなければ当たった決まり
+export function moveIntoCheck(
+  catalog: CoreCatalog,
+  { pages, folders }: Library,
+  entry: string,
+  into: string,
+): typeof MOVES | NotMovedInto {
   const place = placedOutsideTrash(folders, entry)
   const to = folders[into]
-  if (!place || !to || to.folderRole === "trash" || inTrash(folders, into)) return false
+  if (!place) return "not-placed"
+  if (!to) return "no-folder"
+  if (to.folderRole === "trash" || inTrash(folders, into)) return "into-trash"
   const from = place.holder.folderRole
   if (place.ref.kind === "page") {
     const page = pages[entry]
-    if (!page || catalog.pageTypes.get(page.type)?.grouping !== "binder") return to.folderRole !== "binder"
-    if (from !== "binder") return false
-    if (to.folderRole !== "binder") return true
+    if (!page || catalog.pageTypes.get(page.type)?.grouping !== "binder")
+      return to.folderRole !== "binder" ? MOVES : "loose-page-into-binder"
+    if (from !== "binder") return "grouped-page-outside-binder"
+    if (to.folderRole !== "binder") return MOVES
     return binderTakes(catalog, { pages, folders }, into, page)
   }
   if (place.ref.kind === "binder") {
     const leaves = from === "book" && to.folderRole !== "book"
-    return !leaves || !binderIsEmpty(folders, entry)
+    return !leaves || !binderIsEmpty(folders, entry) ? MOVES : "empty-binder-leaves-book"
   }
-  return to.folderRole !== "book" && to.folderRole !== "binder"
+  return to.folderRole !== "book" && to.folderRole !== "binder" ? MOVES : "into-book-or-binder"
 }
 
 // 新しいブック・フォルダを作る先: フォルダ opened がエントリを入れられれば、そこ。入れられなければ（ブック・バインダ）、それを入れている一番近い書庫ホームかフォルダ。
@@ -130,16 +188,19 @@ export const pageFolderFor = (folders: Folders, into: string, type: string): str
   return row?.folderRole === "binder" && row.pageType !== type ? holderForNew(folders, into) : into
 }
 
-// フォルダ into の直下に在るエントリ entry（種類 kind）の名前が、同じフォルダのほかの物と重なっていれば、番号を付けた名前（「名前 2」から）にした書庫。重ならなければ library のまま
+// フォルダ into の直下に在るエントリ entry（種類 kind）の名前が、同じフォルダのほかの物と重なっていれば、番号を付けた名前（「名前 2」から）にした書庫。重ならなければ library のまま。
+// フォルダ into が無い・entry が名前を持たなければ、その断り
 export function numbered(
   library: Library,
   kind: EntryKind,
   entry: string,
   into: string,
   naming: Naming,
-): Library | null {
+): Library | Declined {
+  if (!library.folders[into]) return { declined: `into: there is no folder ${idInText(into)}` }
   const title = freeTitleIn(library, kind, entry, into, naming)
-  return title === undefined ? null : retitled(library, kind, entry, title, naming)
+  const next = title === undefined ? null : retitled(library, kind, entry, title, naming)
+  return next ?? { declined: `${idInText(entry)} has no title to number` }
 }
 
 // ゴミ箱から戻す先のフォルダの id: 元いたフォルダから上への列 from（近い順）のうち、今も在ってゴミ箱でもその中でもない最初のフォルダ。どれも無ければ書庫ホーム
@@ -211,7 +272,7 @@ export function sameTitled(
 // 前から在った方が、定義が機能台帳に在るシステムフォルダ（system-folder）・同じ名前で在る物が、確かめた物と違う（changed）
 export type NotOverwritten = "kind" | "within" | "system-folder" | "changed" | MoveRefusal
 export const REPLACES_NOTHING = ""
-export const isNotOverwritten = (v: Library | NotOverwritten): v is NotOverwritten => typeof v === "string"
+export const isNotOverwritten = (v: object | NotOverwritten): v is NotOverwritten => typeof v === "string"
 
 // 上書き: フォルダ into の直下の、エントリ entry（種類 kind）と同じ名前の物を、中身ごと書庫から消した書庫（ゴミ箱には入れない。同じ名前の物が無ければ library のまま）。
 // 上書きできなければ、その訳（ロックした物は、認可ステップが行った後の確かめで止める）
@@ -249,12 +310,18 @@ export function withNewFolder(
 }
 
 // 書庫 library のバインダ binder が、ページ page を入れられるか（バインダの決まりのうち名前に依らない物 typesAndPaperHold を、
-// page を入れた並びが守るか。中に page が在れば、それを除いて比べる。名前の重なりは見ない）。binder がバインダでなければ false
-function binderTakes(catalog: CoreCatalog, { pages, folders }: Library, binder: string, page: PageMeta): boolean {
+// page を入れた並びが守るか。中に page が在れば、それを除いて比べる。名前の重なりは見ない）。入れられなければ、バインダのタイプが page のタイプと違う（binder-of-another-type）か、
+// 紙か向きがそろわない（paper-differs）か
+function binderTakes(
+  catalog: CoreCatalog,
+  { pages, folders }: Library,
+  binder: string,
+  page: PageMeta,
+): typeof MOVES | "binder-of-another-type" | "paper-differs" {
   const to = folders[binder]
-  if (to?.folderRole !== "binder") return false
+  if (to?.folderRole !== "binder" || to.pageType !== page.type) return "binder-of-another-type"
   const lineup = [...to.lineup.flatMap(r => (r.id === page.id ? [] : (pages[r.id] ?? []))), page]
-  return typesAndPaperHold(catalog, { pageType: to.pageType, lineup })
+  return typesAndPaperHold(catalog, { pageType: to.pageType, lineup }) ? MOVES : "paper-differs"
 }
 
 // 書庫のバインダ binder が空か（中に 1 枚も無い。バインダでなければ false）

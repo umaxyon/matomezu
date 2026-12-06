@@ -1,6 +1,6 @@
 // データのアクション: 中身の表を丸ごと入れ替える（data-set）。見た目・文字・軸も一緒に変えられる
 import { z } from "zod"
-import { findShape, type ItemPage, NO_ITEM, type PlacedShape } from "../../../plugin-api"
+import { type Declined, declined, findShape, type ItemPage, NO_ITEM, type PlacedShape } from "../../../plugin-api"
 import { CANNOT_PLACE, contentIdMaker, replaceShapePushing, roomOf, textPatch, widenForCaption } from "../../base"
 import { settleAxes } from "./axes"
 import {
@@ -55,26 +55,32 @@ const PropsSchema = z.strictObject({
 })
 type DataSetProps = z.infer<typeof PropsSchema>
 
-// 位置で書いた項目を、列と行の id で名指す項目に直す（無い位置を書いたなら null）
+// 位置で書いた項目を、列と行の id で名指す項目（patch）に直す（無い位置を書いたなら、その項目と位置を名指す断り）
 function propsByIds(
   props: DataSetProps,
   columns: readonly string[],
   rows: readonly string[],
-): Record<string, unknown> | null {
+): { patch: Record<string, unknown> } | Declined {
   const { x, series, label, sortBy, picked, ...rest } = props
-  const missing = (ids: readonly string[], at: readonly number[]) => at.some(i => ids[i] === undefined)
-  const refs = [x, label, sortBy, ...(series ?? []).map(s => s.column)].filter(
-    (i): i is number => typeof i === "number",
-  )
-  if (missing(columns, refs) || (picked && missing(rows, picked))) return null
-  const column = (i: number | null | undefined) => (typeof i === "number" ? columns[i] : i)
+  const refs: [string, number | null | undefined][] = [
+    ["x", x],
+    ["label", label],
+    ["sortBy", sortBy],
+    ...(series ?? []).map((s): [string, number] => ["series", s.column]),
+  ]
+  const column = refs.find(([, i]) => typeof i === "number" && columns[i] === undefined)
+  if (column)
+    return declined(`props ${column[0]} names column ${column[1]} (from 0), but there are ${columns.length} columns`)
+  const row = picked?.find(i => rows[i] === undefined)
+  if (row !== undefined) return declined(`props picked names row ${row} (from 0), but there are ${rows.length} rows`)
+  const columnAt = (i: number | null | undefined) => (typeof i === "number" ? columns[i] : i)
   const out: Record<string, unknown> = { ...rest }
-  if (x !== undefined) out.x = column(x)
-  if (label !== undefined) out.label = column(label)
-  if (sortBy !== undefined) out.sortBy = column(sortBy)
-  if (series !== undefined) out.series = series?.map(s => ({ ...s, column: column(s.column) })) ?? null
+  if (x !== undefined) out.x = columnAt(x)
+  if (label !== undefined) out.label = columnAt(label)
+  if (sortBy !== undefined) out.sortBy = columnAt(sortBy)
+  if (series !== undefined) out.series = series?.map(s => ({ ...s, column: columnAt(s.column) })) ?? null
   if (picked !== undefined) out.picked = picked?.map(i => rows[i]) ?? null
-  return out
+  return { patch: out }
 }
 
 // 今の項目 now に、書いた項目 patch を重ねる（null は消す。データの項目の形に合わなければ null）
@@ -84,11 +90,21 @@ function patchedProps(now: Record<string, unknown>, patch: Record<string, unknow
   return parsed.success ? parsed.data : null
 }
 
-// 書いた id が、今の表の id か（無い id や、重ねて書いた id なら false）
-function keepsIds(now: readonly { id: string }[] | undefined, given: readonly (string | undefined)[]): boolean {
+// 書いた id がどれも今の表の id で、重ならない
+const IDS_KEPT = "kept"
+
+// 書いた id（kind は列か行か）がどれも今の表の id で重ならなければ IDS_KEPT。そうでなければ、無い id か重ねて書いた id かを名指す断り
+function keptIds(
+  kind: "column" | "row",
+  now: readonly { id: string }[] | undefined,
+  given: readonly (string | undefined)[],
+): typeof IDS_KEPT | Declined {
   const known = new Set((now ?? []).map(x => x.id))
   const ids = given.filter((id): id is string => id !== undefined)
-  return ids.every(id => known.has(id)) && new Set(ids).size === ids.length
+  const unknown = ids.find(id => !known.has(id))
+  if (unknown !== undefined) return declined(`${kind} ${unknown} is not in the table now`)
+  const twice = ids.find((id, i) => ids.indexOf(id) !== i)
+  return twice !== undefined ? declined(`${kind} ${twice} is given twice`) : IDS_KEPT
 }
 
 // 形の候補 shapes を順に put で置き、最初に置けたページ（どれも置けなければ CANNOT_PLACE）
@@ -135,13 +151,10 @@ export const DATA_SET = kit.defineAction({
     if (args.columns.length === 0) {
       if (args.rows.length > 0)
         return { declined: "rows need columns (with no columns, give no rows to remove the table)" }
-      const patch = args.props ? propsByIds(args.props, [], []) : {}
-      const props = patch && patchedProps(now.props, patch)
-      if (!props)
-        return {
-          declined:
-            patch === null ? "props names a position that is not in columns or rows" : "props do not fit a data item",
-        }
+      const byIds = args.props ? propsByIds(args.props, [], []) : { patch: {} }
+      if ("declined" in byIds) return byIds
+      const props = patchedProps(now.props, byIds.patch)
+      if (!props) return declined("props do not fit a data item")
       const { table: _, ...rest } = now
       const emptied = { ...rest, props }
       const shown = widenForCaption(ctx.catalog, page, now, emptied as PlacedShape)
@@ -153,10 +166,10 @@ export const DATA_SET = kit.defineAction({
     }
     const columnIds = args.columns.map(c => c.id)
     const rowIds = args.rows.map(r => r.id)
-    if (!keepsIds(before?.columns, columnIds) || !keepsIds(before?.rows, rowIds))
-      return {
-        declined: `a ${keepsIds(before?.columns, columnIds) ? "row" : "column"} id is not in the table now, or is given twice`,
-      }
+    const columnsKept = keptIds("column", before?.columns, columnIds)
+    if (columnsKept !== IDS_KEPT) return columnsKept
+    const rowsKept = keptIds("row", before?.rows, rowIds)
+    if (rowsKept !== IDS_KEPT) return rowsKept
     if (!args.rows.every(r => cellsFit(args.columns, r.cells)))
       return {
         declined: `row ${args.rows.findIndex(r => !cellsFit(args.columns, r.cells))} (from 0) does not fit the columns: one cell per column, a number in a number column and a string in a text column`,
@@ -174,13 +187,10 @@ export const DATA_SET = kit.defineAction({
     if (!table.success) return { declined: "the table does not fit a data item's table" }
     const columns = table.data.columns.map(c => c.id)
     const rows = table.data.rows.map(r => r.id)
-    const patch = args.props ? propsByIds(args.props, columns, rows) : {}
-    const patched = patch && patchedProps(now.props, patch)
-    if (!patched)
-      return {
-        declined:
-          patch === null ? "props names a position that is not in columns or rows" : "props do not fit a data item",
-      }
+    const byIds = args.props ? propsByIds(args.props, columns, rows) : { patch: {} }
+    if ("declined" in byIds) return byIds
+    const patched = patchedProps(now.props, byIds.patch)
+    if (!patched) return declined("props do not fit a data item")
     // 軸は新しい表に合わせる（無くなった列の軸を外し、グラフで軸が無ければ既定の列を選ぶ）
     const props = settleAxes(patched, table.data)
     // 表の見た目なら、表と文字の領域が全部見える大きさ（紙の端で止める）に合わせる。合わせて置けなければ、大きさはそのまま

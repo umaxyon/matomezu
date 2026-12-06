@@ -5,20 +5,12 @@ import { z } from "zod"
 import { NO_WORKROOM, workroomOfActor } from "../../../core/actor"
 import type { ActionContext, RunContext } from "../../../core/def/action"
 import type { Library, WorkKey } from "../../../core/folders"
-import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import { kit } from "../kit"
 import { type BackyardBookEdit, withBackyardBook } from "../library/backyard-book"
 import { TICKETS_HISTORY } from "../library/backyards"
 import { MY_WORKDESK } from "../library/system-folders"
-import {
-  CANNOT_WRITE,
-  describeNewPage,
-  NEW_PAGE_ARGS,
-  type NewPageResult,
-  type NotWritten,
-  PAGE_ADD,
-} from "../pages/page-add"
+import { describeNewPage, NEW_PAGE_ARGS, type NewPageResult, type NotWritten, PAGE_ADD } from "../pages/page-add"
 import { delegatedDeclined } from "../utils/refusal"
 import { readerIn } from "./activity"
 import { workerBookOf, workerBookReadsOf, workerBookTitleOf } from "./worker-book"
@@ -56,44 +48,39 @@ export const WORKER_PAGE_ADD = kit.defineAction({
     const room = workroom ?? workroomOfActor(ctx.actor)
     if (room === NO_WORKROOM) return { declined: "you are not in a workroom: choose the workroom with workroom" }
     const { workKey, title } = ownersBookOf(ctx, room, owner)
-    const done = withWorkerPage(library, workKey, title, page, ctx)
-    return done === CANNOT_WRITE
-      ? {
-          declined: `the worker book of the workroom ${idInText(room)} could not be read, or made in the backyard ${TICKETS_HISTORY.id}`,
-        }
-      : done
+    return withWorkerPage(library, workKey, title, page, ctx)
   },
 })
 
 // 書庫 library の、workKey が workKey のワーカーブック（無ければ名前 title で同じ書き込みで作る）の最後に、ページ page を足す（page-add をアクションデリゲートで行う。
-// 足せなければ、page-add が断ったわけか CANNOT_WRITE）
+// 足せなければ、page-add が断ったわけか、ブックを読めない・作れないわけ）
 function withWorkerPage(
   library: Library,
   workKey: WorkKey,
   title: string,
   page: z.output<typeof PAGE_ARGS>,
   ctx: RunContext,
-): { next: Library; result: NewPageResult & { book: string } } | NotWritten | typeof CANNOT_WRITE {
+): { next: Library; result: NewPageResult & { book: string } } | NotWritten {
   const done = editWorkerBook<NewPageResult>(library, workKey, title, ctx, book => {
     const added = ctx.delegate.perform(book, PAGE_ADD.id, page)
     if (added.ok) return { book: added.next, result: added.result as NewPageResult }
     return { declined: delegatedDeclined(added, PAGE_ADD.id).declined }
   })
-  if (done === CANNOT_WRITE || "declined" in done) return done
+  if ("declined" in done) return done
   return { next: done.next, result: { book: done.book, ...done.result } }
 }
 
-// ワーカーブックを変える edit: ブック book を変えたブックと、アクションに返す結果（変えられなければ、わけか CANNOT_WRITE）
+// ワーカーブックを変える edit: ブック book を変えたブックと、アクションに返す結果（変えられなければ、わけ）
 export type WorkerBookEdit<R> = BackyardBookEdit<R>
 
 // 書庫 library の、ワークルーム room のワーカーブック（今の作業のブック。無ければ、そのブックの名前と workKey を付けて同じ書き込みで作る）を edit で変えた書庫と、
-// そのブックの id と edit の結果（edit が断ればそのわけか CANNOT_WRITE。作るブックが空なら CANNOT_WRITE）。読む物はアクションの readsSubjects に workerBookReadsOf を書く
+// そのブックの id と edit の結果（edit が断ればそのわけ。ブックを読めない・作れなければ、そのわけ。withBackyardBook）。読む物はアクションの readsSubjects に workerBookReadsOf を書く
 export function withWorkerBook<R>(
   library: Library,
   room: string,
   ctx: ActionContext,
   edit: WorkerBookEdit<R>,
-): { next: Library; book: string; result: R } | NotWritten | typeof CANNOT_WRITE {
+): { next: Library; book: string; result: R } | NotWritten {
   return withOwnersBook(library, room, "work", ctx, edit)
 }
 
@@ -104,7 +91,7 @@ export function withWorkroomBook<R>(
   room: string,
   ctx: ActionContext,
   edit: WorkerBookEdit<R>,
-): { next: Library; book: string; result: R } | NotWritten | typeof CANNOT_WRITE {
+): { next: Library; book: string; result: R } | NotWritten {
   return withOwnersBook(library, room, "workroom", ctx, edit)
 }
 
@@ -116,7 +103,7 @@ function withOwnersBook<R>(
   owner: WorkerBookOwner,
   ctx: ActionContext,
   edit: WorkerBookEdit<R>,
-): { next: Library; book: string; result: R } | NotWritten | typeof CANNOT_WRITE {
+): { next: Library; book: string; result: R } | NotWritten {
   const { workKey, title } = ownersBookOf(ctx, room, owner)
   return editWorkerBook(library, workKey, title, ctx, edit)
 }
@@ -135,7 +122,7 @@ const editWorkerBook = <R>(
   title: string,
   ctx: ActionContext,
   edit: WorkerBookEdit<R>,
-): { next: Library; book: string; result: R } | NotWritten | typeof CANNOT_WRITE =>
+): { next: Library; book: string; result: R } | NotWritten =>
   withBackyardBook(
     library,
     TICKETS_HISTORY.id,

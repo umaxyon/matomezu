@@ -44,7 +44,7 @@ export const pageFieldsInput: { add: PageFieldsWay; update: PageFieldsWay } = {
     write: (page, input) => {
       const patch = input.root
       const old = treeRootOf(page)
-      if (!old) return null
+      if (!old) return { declined: "fields.root: the page has no root to change" }
       if (!patch) return { fields: {} }
       const { body, color, showBody, ...rest } = old
       const nextShow = patch.showBody ?? showBody

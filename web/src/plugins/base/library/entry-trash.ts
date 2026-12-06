@@ -96,10 +96,8 @@ export const ENTRY_RESTORE = kit.defineAction({
         : args.onConflict === "replace"
           ? overwritten(back, ref.kind, args.entry, into, args.replaces ?? REPLACES_NOTHING, naming)
           : back
-    if (!next) return { declined: `${idInText(args.entry)} has no title to number, or ${idInText(into)} is not there` }
-    return isNotOverwritten(next)
-      ? overwriteDeclined(next, args.entry, into, args.replaces ?? REPLACES_NOTHING)
-      : { next, result: { into } }
+    if (isNotOverwritten(next)) return overwriteDeclined(next, args.entry, into, args.replaces ?? REPLACES_NOTHING)
+    return "declined" in next ? next : { next, result: { into } }
   },
 })
 

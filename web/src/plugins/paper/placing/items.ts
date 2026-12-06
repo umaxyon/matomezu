@@ -2,7 +2,11 @@
 // ページの形は紙の中で、子の形は親の子の領域の中で動かす（base の place/frame.ts の Frame。決まりは同じ）
 import {
   type CoreCatalog,
+  type Declined,
+  declined,
+  findShape,
   type ItemPage,
+  NO_ITEM,
   PAGE_ITSELF,
   type PlacedShape,
   type Point,
@@ -61,11 +65,33 @@ export function dragging(
   return toData(frame, dragRects(frame.rects, id, by, came, frame.paper, gapOf(catalog, page)))
 }
 
-// ページのアイテム ids を一緒に動かせるか: どれも形で、同じ Frame の形（ページの形どうしか、同じ親の子どうし）
-export function movableTogether(catalog: CoreCatalog, page: ItemPage, ids: readonly string[]): boolean {
-  const frame = ids[0] !== undefined ? frameAround(catalog, page, ids[0]) : NO_FRAME
-  return frame !== NO_FRAME && ids.every(id => frame.rects.has(id))
+// 一緒に動かせる
+export const MOVABLE_TOGETHER = "together"
+
+// ページのアイテム ids を一緒に動かせれば（どれも形で、同じ Frame の形。ページの形どうしか、同じ親の子どうし）MOVABLE_TOGETHER。
+// 動かせなければ、ページの形でないアイテムか、ほかと違う所にある形を名指す断り
+export function movableOrDeclined(
+  catalog: CoreCatalog,
+  page: ItemPage,
+  ids: readonly string[],
+): typeof MOVABLE_TOGETHER | Declined {
+  const first = ids[0]
+  if (first === undefined) return declined("there are no items to move")
+  const missing = ids.find(id => findShape(page, id) === NO_ITEM)
+  if (missing !== undefined) return declined(`there is no shape ${missing} on the page`)
+  const frame = frameAround(catalog, page, first)
+  if (frame === NO_FRAME) return declined(`there is no shape ${first} on the page`)
+  const apart = ids.find(id => !frame.rects.has(id))
+  return apart === undefined
+    ? MOVABLE_TOGETHER
+    : declined(
+        `${apart} is not in the same place as ${first}: move together only shapes of the page, or children of the same shape`,
+      )
 }
+
+// ページのアイテム ids を一緒に動かせるか（movableOrDeclined）
+export const movableTogether = (catalog: CoreCatalog, page: ItemPage, ids: readonly string[]): boolean =>
+  movableOrDeclined(catalog, page, ids) === MOVABLE_TOGETHER
 
 // ページのアイテム ids（どれも同じ Frame の形）を by だけ動かす（drag.ts。1 つなら入れ替え・向こう側へ寄せる・手前へ戻す、何個かならまとめて手前へ戻す）。
 // came はドラッグの通り道で覚えた、相手ごとの先端が来た向き（無ければ始めの位置から見た向き）。無いアイテム・収まらないなら CANNOT_PLACE

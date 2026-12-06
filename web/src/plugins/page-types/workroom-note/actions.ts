@@ -13,7 +13,7 @@ import {
   type RecordReader,
   workroomOfActor,
 } from "../../../plugin-api"
-import { CANNOT_WRITE, isWorkroomPage, withWorkroomBook, workerBookReadsOf } from "../../base"
+import { isWorkroomPage, withWorkroomBook, workerBookReadsOf } from "../../base"
 import { kit } from "./kit"
 import { charsOf, linesOfPage, NOTE_LINE, type NoteLine, overLimitOf } from "./line"
 import { NOTE_KIND, type NoteKind, noteKindOf, WORKROOM_NOTE } from "./note"
@@ -81,11 +81,6 @@ function overLimit(
   }
 }
 
-// ワークルーム room のワーカーブックを読めず作れないときの断り
-const noWorkerBook = (room: string): Declined => ({
-  declined: `the worker book of the workroom ${idInText(room)} could not be read or made`,
-})
-
 // 書庫（ページとフォルダ）
 type Library = Parameters<typeof withWorkroomBook>[0]
 
@@ -120,7 +115,6 @@ export const NOTE_LINE_ADD = kit.defineAction({
     const room = roomOf(ctx, args.workroom)
     if (typeof room !== "string") return room
     const made = notePageIn(library, room, args.kind, ctx)
-    if (made === CANNOT_WRITE) return noWorkerBook(room)
     if ("declined" in made) return made
     const line: NoteLine = { id: ctx.newId(), workroom: room, page: made.result, text: args.text, at: ctx.now }
     const over = overLimit(ctx, args.kind, linesOfPage(finderIn(ctx), made.result), line)
@@ -165,7 +159,6 @@ export const NOTE_LINE_UPDATE = kit.defineAction({
 // 区分 kind のノートへ移すときの、書いた書庫と移す先のページ（書けなければ断る）
 function moveTo(library: Library, room: string, kind: NoteKind, ctx: ActionContext) {
   const made = notePageIn(library, room, kind, ctx)
-  if (made === CANNOT_WRITE) return noWorkerBook(room)
   return "declined" in made ? made : { next: made.next, page: made.result }
 }
 
