@@ -1,7 +1,7 @@
 // 描いた文書（base の MarkdownDocumentView）と、リンク・画像の行き先・いちばん外のブロックの名前（base/markdown）
 import { afterEach, expect, test } from "bun:test"
 import { cleanup, fireEvent, render } from "@testing-library/react"
-import { parseMarkdown, type SoftBreak, softBreakOf } from "../../../web/src/plugins/base"
+import { parseMarkdown, type SoftBreak, softBreakOf, wordLinksOf } from "../../../web/src/plugins/base"
 import { blockKeys } from "../../../web/src/plugins/base/markdown/block-keys"
 import { MarkdownDocumentView } from "../../../web/src/plugins/base/ui"
 
@@ -91,4 +91,31 @@ test("段落の中の改行 1 つの設定の値は、形に合わない値な�
   expect(softBreakOf("space")).toBe("space")
   expect(softBreakOf("line-break")).toBe("line-break")
   expect(softBreakOf(true)).toBe("line-break")
+})
+
+test("エスケープを含む字の中の言葉もリンクにし、目印（data-markdown-at）は字の切れ端ごとに 1 度だけ付ける", () => {
+  const source = "x M\\-1 y"
+  const document = parseMarkdown(source)
+  const links = wordLinksOf(document, text =>
+    [...text.matchAll(/M-\d+/g)].map(m => ({ at: m.index, length: m[0].length, target: m[0] })),
+  )
+  const pressed: string[] = []
+  const { container } = render(
+    <MarkdownDocumentView document={document} softBreak="space" wordLinks={links} onWordLink={t => pressed.push(t)} />,
+  )
+  const link = container.querySelector("[data-markdown-word-link]")
+  expect(link?.textContent).toBe("M-1")
+  expect(link?.hasAttribute("data-markdown-at")).toBe(false)
+  // 目印の付いた要素の字を並べると、見える字がちょうど 1 度ずつ出る
+  const marked = [...container.querySelectorAll<HTMLElement>("[data-markdown-at]")]
+  expect(marked.map(e => e.textContent).join("")).toBe("x M-1 y")
+  expect(marked.map(e => [e.dataset.markdownAt, e.dataset.markdownEnd])).toEqual([
+    ["0", undefined],
+    ["2", undefined],
+    ["3", "5"],
+    ["5", undefined],
+    ["6", undefined],
+  ])
+  fireEvent.click(link as Element)
+  expect(pressed).toEqual(["M-1"])
 })

@@ -116,3 +116,18 @@ export function sourceOffsetOf(run: MarkdownRun, offset: number, side: "start" |
   if (at === run.length) return run.range.end
   return side === "start" ? run.range.start : run.range.end
 }
+
+// 見える字の [from, to)（from < to）の、原文の範囲。対応の境では、頭は後ろの対応の頭、終わりは前の対応の終わり（間の原文の字は入れない）。
+// 頭か終わりが置き換えの中に入るときは、範囲が決まらないので NO_PART
+export function sourceRangeOf(runs: readonly MarkdownRun[], from: number, to: number): MarkdownRange | typeof NO_PART {
+  const head = runs.find(r => r.at <= from && from < r.at + r.length)
+  const tail = runs.find(r => r.at < to && to <= r.at + r.length)
+  if (!head || !tail || from >= to) return NO_PART
+  const start = isSameRun(head) ? head.range.start + from - head.at : from === head.at ? head.range.start : undefined
+  const end = isSameRun(tail)
+    ? tail.range.start + to - tail.at
+    : to === tail.at + tail.length
+      ? tail.range.end
+      : undefined
+  return start === undefined || end === undefined ? NO_PART : { start, end }
+}
