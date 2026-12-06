@@ -6,9 +6,8 @@ import type { Annotation, Annotations } from "../../web/src/core/annotation"
 import { performBulk } from "../../web/src/core/bulk"
 import type { CoreCatalog } from "../../web/src/core/core-catalog"
 import { defineAnnotation } from "../../web/src/core/def/annotation"
-import { newlyAwaiting, newlyAwaitingOnRecords, strayRecipients } from "../../web/src/core/mediator"
+import { newlyAwaiting, newlyAwaitingOnRecords, sentAnnotations } from "../../web/src/core/mediator"
 import { performIn, type World } from "../../web/src/core/perform-world"
-import { sourceOf } from "../../web/src/core/record-source"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { CORE_CATALOG, newStore } from "../support"
 
@@ -111,15 +110,25 @@ test("バルクの中で前のアクションが変えたページは、読み�
   expect(done.annotations).toEqual({ p1: [free("n1")], p2: [], p3: [] })
 })
 
-test("無いワークルームを送り先にして足す・送り先を変える物は当たり、前から同じ送り先で在った物と送り先を持たない種類の物は当たらない", () => {
-  const { a, world } = ready()
-  const source = sourceOf(world.records)
-  const before: Annotations = { p1: [tag("old", "gone-room")] }
-  const changed: Annotations = {
-    p1: [tag("old", "gone-room"), tag("new", "nowhere"), tag("ok", a), free("any")],
-    p2: [tag("moved", "nowhere")],
-  }
-  expect(strayRecipients(catalog, source, before, changed)).toEqual(["new", "moved"])
+describe("keepsRecipient の確かめに渡す物（sentAnnotations）は、送り先を持ち、足した・送り先を変えた・AI の応えを新しく待つようになった物", () => {
+  const note = (props: object): Annotation => ({
+    id: "n",
+    annotation: "@matomezu/base:note",
+    anchors: ["x"],
+    props: { workroom: "w", text: "x", bubble: true, addedAt: "t", removeOnRead: false, ...props },
+  })
+  test.each([
+    ["足した物", undefined, tag("t", "w"), true],
+    ["送り先を変えた物", tag("t", "v"), tag("t", "w"), true],
+    ["文を変えて送り直した伝言（readAt が外れる）", note({ readAt: "t" }), note({ text: "y" }), true],
+    ["前から同じ送り先で在った物", tag("t", "w"), tag("t", "w"), false],
+    ["未読のまま文を変えた伝言", note({}), note({ text: "y" }), false],
+    ["既読のまま吹き出しだけ変えた伝言", note({ readAt: "t" }), note({ readAt: "t", bubble: false }), false],
+    ["送り先を持たない種類の物", undefined, free("f"), false],
+  ] as const)("%s", (_, was, now, sent) => {
+    const before: Annotations = was ? { p: [was] } : {}
+    expect(sentAnnotations(catalog, before, { p: [now] }).length > 0).toBe(sent)
+  })
 })
 
 describe("起こす物（newlyAwaiting）は、送り先を持ち、前の並びでは AI の応えを待っていなかった物", () => {

@@ -27,10 +27,11 @@ import { idInText } from "./id-in-text"
 import type { Books } from "./library"
 import {
   boundRemovals,
+  brokenRecipient,
   entryChangesOf,
   followChanges,
   followedInBackyard,
-  strayRecipients,
+  sentAnnotations,
   workroomRemovals,
   workroomsGone,
 } from "./mediator"
@@ -193,7 +194,7 @@ export function performIn(
   const done = performed(world, id, args, on, given)
   if (!done.ok) return done
   const bound = withRecordAnchorsGone(given.catalog, world, withBoundGone(given.catalog, world, done))
-  return withWorkroomGone(given.catalog, world, withRecipientsThere(given.catalog, world, bound))
+  return withWorkroomGone(given.catalog, world, withRecipientsKept(given, world, id, bound))
 }
 
 // 行った結果 done に、変わった・消えたレコードで結び付く物が無くなったアノテーションを外す変わりを足した物（同じ書き込みで外し、認可ステップにも編集ロックにも止められない）
@@ -209,19 +210,37 @@ function withRecordAnchorsGone(catalog: CoreCatalog, world: World, done: Perform
   return { ...done, recordAnnotations: [...kept, ...gone] }
 }
 
-// 行った結果 done のうち、無いワークルームを送り先にして足す・変えるアノテーション（種類の定義の recipient。ページの物もレコードの物も）があれば断る
-function withRecipientsThere(catalog: CoreCatalog, world: World, done: PerformedIn): PerformedIn {
+// 行った結果 done のうち、送り先を持つアノテーション（ページの物もレコードの物も）を足した・送り直した・送り先を変えた物ごとに、keepsRecipient の確かめをかける。
+// 守らないステップがあれば断る（送り先が在るか・届くかは、確かめる認可ステップが決める）
+function withRecipientsKept(
+  given: Omit<ActionContext, "naming">,
+  world: World,
+  id: string,
+  done: PerformedIn,
+): PerformedIn {
   if (!done.ok || (!done.annotations && !done.recordAnnotations)) return done
-  const source = world.source ?? sourceOf(world.records)
-  // レコードの物は、レコードの種類と id を 1 つの鍵にして、ページの物と同じに比べる
-  const changed = recordKeyed(done.recordAnnotations ?? [])
-  const before = Object.fromEntries(
-    (done.recordAnnotations ?? []).map(c => [recordKey(c), world.recordAnnotations?.(c.subject, c.id) ?? []]),
-  )
-  const stray =
-    strayRecipients(catalog, source, world.annotations, done.annotations ?? {}).length > 0 ||
-    strayRecipients(catalog, source, before, changed).length > 0
-  return stray ? { ok: false, reason: "refused", detail: "the workroom it is sent to is not there" } : done
+  const action = given.catalog.actions.get(id)
+  if (!action) return done
+  const ctx = { ...given, ...inputsOf(world) }
+  const sent = [
+    ...sentAnnotations(given.catalog, world.annotations, done.annotations ?? {}).map(s => ({
+      ...s,
+      on: { page: s.page },
+    })),
+    ...(done.recordAnnotations ?? []).flatMap(c => {
+      const key = recordKey(c)
+      const was = { [key]: world.recordAnnotations?.(c.subject, c.id) ?? [] }
+      return sentAnnotations(given.catalog, was, { [key]: c.annotations }).map(s => ({
+        ...s,
+        on: { subject: c.subject, record: c.id },
+      }))
+    }),
+  ]
+  for (const { workroom, annotation, on } of sent) {
+    const permission = brokenRecipient(ctx, action, { workroom, annotation, on })
+    if (permission) return { ok: false, reason: "denied", permission }
+  }
+  return done
 }
 
 // レコードの種類と id の鍵

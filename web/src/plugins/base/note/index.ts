@@ -358,7 +358,7 @@ function newRecordStand(ctx: ScreenCommandContext, arg: RecordAnchors): NoteStan
 }
 
 // 伝言のコマンド: 結び付く物（押した物・選んだ字のスパン・四角で囲んだ物の並び）の最後の 1 つのそばに、AI に伝えるスタンドを出す（伝言を書くか、マークで示す）。
-// 鳥の道具のレイヤーが呼ぶ。参加中の AI がいなければ押せない（認可ステップ recipient-present）。
+// 鳥の道具のレイヤーが呼ぶ。ワークルームが無ければ押せない（認可ステップ recipient-present）。
 // レコードを名指した物（RecordAnchors）なら、伝言はそのレコードに付く。ステージでない所（道具を使うスクリーン）では、レコードを名指した物にだけ付ける
 export const TELL_AI = kit.defineCommand(
   {
@@ -496,8 +496,9 @@ function sendIn(ctx: ScreenCommandContext, page: ItemPage | typeof NO_PAGE, page
   const note = notes.find(a => a.id === stand.note && a.annotation === NOTE.id)
   if (!note && !isNewNote(stand)) return null
   const send = noteSendOf(stand, note, page)
-  // 空室へは送らない（送り先のワークルームに参加中の AI がいなければ）
-  if (send?.action === NOTE_ADD.id && !occupied(ctx, send.args.workroom)) return null
+  // 空室へは付けも送り直しもしない（送り先のワークルームに参加中の AI がいなければ）
+  const room = send?.action === NOTE_ADD.id ? send.args.workroom : (note?.props as NoteProps | undefined)?.workroom
+  if (room !== undefined && !occupied(ctx, room)) return null
   return send ? { ...send, on: actionOnOf(on) } : null
 }
 // ワークルーム workroom に参加中の AI がいるか（送るコマンドが参加者を読む）
