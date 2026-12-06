@@ -68,6 +68,11 @@ func (g *Gate) Keys(b []byte, now time.Time) {
 	if g.Draft.Keyed() {
 		g.LastKey = now
 	}
+	if g.Draft.Sent() {
+		// 送った物が会話を新しくするコマンド（/new など）だと、フックは次の発言まで来ない。
+		// 次のフックが知らせるまで、どの会話かを分からないと見る（ふつうの発言なら、すぐ話しかけのフックが戻す）
+		g.Session = ""
+	}
 }
 
 // Check は、時刻 now に、セッション session の会話へ文を打ってよいか
