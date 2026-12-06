@@ -11,8 +11,8 @@ import (
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
-// StallCheckEvery は、停滞を確かめる間隔
-const StallCheckEvery = time.Minute
+// StallCheckEvery は、停滞を確かめる間隔（決めた長さを過ぎてから鳥が眠り知らせが届くまでの遅れになるので、短く）
+const StallCheckEvery = 10 * time.Second
 
 // stallNote は、参加者 1 人の停滞の様子と、決めるのに要る常駐だけが知る様子
 type stallNote struct {
