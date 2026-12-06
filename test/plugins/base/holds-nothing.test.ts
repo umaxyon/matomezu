@@ -98,7 +98,11 @@ test("行った後の確かめ: 直の入れ物の列のどれかがワークル
         after,
         actor: USER,
       },
-      { catalog: CORE_CATALOG, read: readerOf(CORE_CATALOG, undefined, []) },
+      {
+        catalog: CORE_CATALOG,
+        read: readerOf(CORE_CATALOG, undefined, []),
+        readAfter: readerOf(CORE_CATALOG, undefined, []),
+      },
     )
   expect(check([home], [rooms, home])).toBe(false)
   expect(check([home], [plain, rooms, home])).toBe(false)

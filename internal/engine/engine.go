@@ -62,6 +62,7 @@ type Engine struct {
 	bookOf        func(id string) (json.RawMessage, bool) // 参加の文を組む間だけある、書庫のブック（組んだ物）を引く口（JoinedBriefing）
 	kinds         func() string
 	aiRows        func(string, string) string
+	aiFulls       func(string, string) string
 	keysOf        func(string, string) string
 	searchOf      func(string, string) string
 	parentsOf     func(string, string) string
@@ -110,6 +111,8 @@ type Engine struct {
 	briefing      func(string, string, string, int) string
 	handoffDue    func(string) string
 	activities    func(string) string
+	stall         func(string, string, float64) string
+	workKey       func(string) string
 	live          func(string, string, string, string) string
 	sentTo        func(string, string) string
 	forAI         func(string) string
@@ -229,6 +232,7 @@ func New() (*Engine, error) {
 	}{
 		{"matomezuKinds", &e.kinds},
 		{"matomezuAiRows", &e.aiRows},
+		{"matomezuAiFulls", &e.aiFulls},
 		{"matomezuKeysOf", &e.keysOf},
 		{"matomezuSearchTextsOf", &e.searchOf},
 		{"matomezuParentsOf", &e.parentsOf},
@@ -285,6 +289,8 @@ func New() (*Engine, error) {
 		{"matomezuJoinedBriefing", &e.briefing},
 		{"matomezuHandoffDue", &e.handoffDue},
 		{"matomezuWorkroomActivities", &e.activities},
+		{"matomezuWorkroomStall", &e.stall},
+		{"matomezuWorkroomWorkKey", &e.workKey},
 		{"matomezuUnexpired", &e.live},
 		{"matomezuSentToRooms", &e.sentTo},
 	} {

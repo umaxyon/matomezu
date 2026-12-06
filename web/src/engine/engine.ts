@@ -61,6 +61,7 @@ import {
 } from "./library"
 import {
   actionNeedsOf,
+  aiFullsOf,
   aiRecordsOf,
   aiRowsOf,
   keysOf,
@@ -78,6 +79,8 @@ import {
   joinedBriefing,
   myWorkdesk,
   workroomActivities,
+  workroomStall,
+  workroomWorkKey,
   workTitle,
 } from "./workrooms"
 
@@ -291,6 +294,10 @@ const UI_EXPORTS = uiExports()
 ;(globalThis as { matomezuAiRows?: (kind: string, records: string) => string }).matomezuAiRows = (kind, records) =>
   aiRowsOf(assembled, kind, records)
 
+// 種類 kind のレコード records（JSON の並び）の、read_records の全文（id・ids）で AI に返す中身（aiFull。受けた順のまま）。aiFull を書かない種類は null
+;(globalThis as { matomezuAiFulls?: (kind: string, records: string) => string }).matomezuAiFulls = (kind, records) =>
+  aiFullsOf(assembled, kind, records)
+
 // 種類 subject のレコード records（JSON。id → レコード）の、索引キーの値（id → 名前 → 値）。常駐が、宣言が変わったあとに置き場所へ入れ直すのに引く
 ;(globalThis as { matomezuKeysOf?: (subject: string, records: string) => string }).matomezuKeysOf = (
   subject,
@@ -447,6 +454,15 @@ const UI_EXPORTS = uiExports()
 // ワークルームそれぞれの作業の様子（working・idle・unknown。常駐が、ほかのホストに見せるワークルームの一覧に使う）。作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
 ;(globalThis as { matomezuWorkroomActivities?: (workrooms: string) => string }).matomezuWorkroomActivities =
   workrooms => workroomActivities(assembled, workrooms)
+
+// ワークルームの参加者が停滞しているか（facts は常駐だけが知る様子の JSON、now はミリ秒。常駐が、停滞の知らせと参加者の様子に使う）。作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
+;(
+  globalThis as { matomezuWorkroomStall?: (workroom: string, facts: string, now: number) => string }
+).matomezuWorkroomStall = (workroom, facts, now) => workroomStall(assembled, workroom, facts, now)
+
+// ワークルームの作業のレコード（JSON。作業中でなければ空。常駐が、利用者トリガートークのときの作業を覚える）。常駐が読み口を置いている間に呼ぶ
+;(globalThis as { matomezuWorkroomWorkKey?: (workroom: string) => string }).matomezuWorkroomWorkKey = workroom =>
+  workroomWorkKey(assembled, workroom)
 
 // AI のワークルームの作業机（AI の read_folder と参加の文に出す。folders は書庫のフォルダの行の全部〈JSON の並び〉）。作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
 ;(globalThis as { matomezuMyWorkdesk?: (workroom: string, folders: string) => string }).matomezuMyWorkdesk = (

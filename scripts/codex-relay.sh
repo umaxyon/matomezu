@@ -14,8 +14,9 @@ cd "$(dirname "$0")/.."
 . scripts/relay-log/relay.sh
 
 relay_prepare codex "$@"
-if [ "$RELAY_OK" != 1 ]; then exec codex "$@"; fi
+relay_sessions_scope
+if [ "$RELAY_OK" != 1 ]; then exec ${SESSIONS_SCOPE[@]+"${SESSIONS_SCOPE[@]}"} codex "$@"; fi
 no_daemon=(--no-daemon)
 for arg in "$@"; do if [ "$arg" = --no-daemon ]; then no_daemon=(); fi; done
 provider="{name=\"matomezu_relay\",base_url=\"$RELAY_BASE/codex$(relay_name_path)\",requires_openai_auth=true,wire_api=\"responses\"}"
-exec codex ${no_daemon[@]+"${no_daemon[@]}"} -c model_provider=matomezu_relay -c "model_providers.matomezu_relay=$provider" "$@"
+exec ${SESSIONS_SCOPE[@]+"${SESSIONS_SCOPE[@]}"} codex ${no_daemon[@]+"${no_daemon[@]}"} -c model_provider=matomezu_relay -c "model_providers.matomezu_relay=$provider" "$@"

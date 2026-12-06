@@ -6,6 +6,7 @@ import { TO_TEXT_START } from "./helpers/keys"
 import { addPage, newMarkdownBook } from "./helpers/new-book"
 import { backToBook, openGeneral, openSettings, settingsDialog } from "./helpers/settings"
 import { pickFromMenu } from "./helpers/stage-menu"
+import { picker } from "./helpers/tool-picker"
 import { openFirstBook, urlStages } from "./helpers/url"
 
 const pane = (page: Page, name: string) => page.getByRole("region", { name })
@@ -363,6 +364,15 @@ test("ソースに書いている間（テキストFormにフォーカスがあ�
 // 本文を長くして、プレビューが縦にスクロールできるようにする
 const LONG = Array.from({ length: 120 }, (_, i) => `段落 ${i + 1}`).join("\n\n")
 
+// プレビューの見えている所の上の端の、倍率を当てる前の文書の位置（A4 の幅 794px で割り戻す。縮めて収めた倍率が変わっても同じ所なら同じ値）
+const previewTop = (page: Page) =>
+  pane(page, "プレビュー")
+    .locator("[class*=scroll]")
+    .evaluate(el => {
+      const a = el.querySelector("article")!.getBoundingClientRect()
+      return (el.getBoundingClientRect().top - a.top) / (a.width / 794)
+    })
+
 test("スクロール位置は、初めて開いたページは先頭から。スクロールしたら覚え、ほかのページに替えて戻したときと、読み直したときに前回の位置で開く", async ({
   page,
 }) => {
@@ -374,18 +384,119 @@ test("スクロール位置は、初めて開いたページは先頭から。�
   await scroller.evaluate(el => {
     el.scrollTop = 700
   })
-  const kept = await scroller.evaluate(el => el.scrollTop)
-  expect(kept).toBeGreaterThan(0)
+  expect(await scroller.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+  const kept = await previewTop(page)
   await expect.poll(() => urlStages(page)[0]?.s).toBeTruthy() // 覚えた位置は画面の場所に入る
   // 初めて開くページは先頭から
   await addPage(page, "マークダウン")
   await expect(page.getByRole("tab", { name: "ページ 2" })).toHaveAttribute("aria-selected", "true")
   expect(await scroller.evaluate(el => el.scrollTop)).toBe(0)
-  // 戻すと前回の位置
+  // 戻すと前回の位置（覚えるのは倍率を当てる前の位置。本文のあるページはプレビューだけで開き直し、縮める倍率が変わっても同じ所）
   await page.getByRole("tab", { name: "ページ 1" }).click()
-  await expect.poll(() => scroller.evaluate(el => el.scrollTop)).toBe(kept)
-  // 読み直しても前回の位置
+  await expect.poll(() => previewTop(page)).toBeCloseTo(kept, 0)
+  // 読み直しても前回の位置（読み直した直後に測るペインの幅は、あとの幅と数 px 違うことがある）
   await page.reload()
   await expect(pane(page, "プレビュー")).toBeVisible()
-  await expect.poll(() => scroller.evaluate(el => el.scrollTop)).toBe(kept)
+  await expect.poll(() => previewTop(page)).toBeCloseTo(kept, -1)
+})
+
+// 道具のアイコンの台のミニマップと、その見えている範囲の四角
+const map = (page: Page) => page.locator("[data-minimap=picker]")
+const mapSeen = (page: Page) => map(page).locator("[data-minimap-seen]")
+const previewScroller = (page: Page) => pane(page, "プレビュー").locator("[class*=scroll]")
+const sourceScroller = (page: Page) => pane(page, "ソース").locator("[class*=scroll]").first()
+
+// プレビューのペインの上（無ければ上の行の真ん中）で右ボタンを長押しして、道具のアイコンを出す（ソースのペインは字の右クリックのまま）
+async function openPicker(page: Page) {
+  const shown = (await pane(page, "プレビュー").count()) > 0
+  const box = (await (shown
+    ? pane(page, "プレビュー")
+    : page.getByRole("toolbar", { name: "ペイン" }).locator("..")
+  ).boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + (shown ? 200 : box.height / 2))
+  await page.mouse.down({ button: "right" })
+  await expect(picker(page)).toBeVisible()
+  await page.mouse.up({ button: "right" })
+}
+
+test("ミニマップと拡大縮小は、プレビューを見せている間だけ出て、プレビューにだけ効く。ソースだけにすると出ない", async ({
+  page,
+}) => {
+  await newMarkdownBook(page)
+  await pane(page, "ソース").getByRole("textbox").click()
+  await page.keyboard.insertText(LONG)
+  await page.mouse.click(1, 1)
+  const article = pane(page, "プレビュー").locator("article")
+  await expect(article.getByText("段落 120")).toBeAttached()
+  // 左右に並べている間: ミニマップに描いた文書のブロックが出て、拡大するとプレビューだけが大きくなる
+  await openPicker(page)
+  await expect(map(page)).toBeVisible()
+  await expect.poll(() => map(page).locator("rect").count()).toBeGreaterThan(10)
+  const width = async () => (await article.boundingBox())!.width
+  const w = await width()
+  const line = pane(page, "ソース").getByRole("textbox")
+  const fontSize = () => line.evaluate(el => el.getBoundingClientRect().height)
+  const sourceHeight = await fontSize()
+  await map(page).getByRole("button", { name: "拡大" }).click()
+  await expect(map(page).getByTitle("倍率")).toHaveText("110%")
+  await expect.poll(width).toBeCloseTo(w * 1.1, 0)
+  expect(await fontSize()).toBe(sourceHeight)
+  await page.keyboard.press("Escape")
+  // ソースだけ: ミニマップは出ない（道具のアイコンは出る）
+  await page.getByRole("toolbar", { name: "ペイン" }).getByRole("button", { name: "ソースだけ" }).click()
+  await openPicker(page)
+  await expect(map(page)).toHaveCount(0)
+  await page.keyboard.press("Escape")
+  // プレビューに戻すと、倍率は残っている
+  await page.getByRole("toolbar", { name: "ペイン" }).getByRole("button", { name: "左右に並べる" }).click()
+  await expect.poll(width).toBeCloseTo(w * 1.1, 0)
+})
+
+test("ソースの上で Ctrl+ホイールを回すと、プレビューが拡大縮小する。ミニマップで動かしてもソースは動かない", async ({
+  page,
+}) => {
+  await newMarkdownBook(page)
+  await pane(page, "ソース").getByRole("textbox").click()
+  await page.keyboard.insertText(LONG)
+  const article = pane(page, "プレビュー").locator("article")
+  await expect(article.getByText("段落 120")).toBeAttached()
+  const w = (await article.boundingBox())!.width
+  const box = (await pane(page, "ソース").boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + 200)
+  await page.keyboard.down("ControlOrMeta")
+  await page.mouse.wheel(0, -100)
+  await page.keyboard.up("ControlOrMeta")
+  await expect.poll(async () => (await article.boundingBox())!.width).toBeGreaterThan(w * 1.1)
+  // ミニマップの四角を下へ引くとプレビューがスクロールし、ソースはそのまま
+  const source = await sourceScroller(page).evaluate(el => el.scrollTop)
+  await openPicker(page)
+  const seen = (await mapSeen(page).boundingBox())!
+  await page.mouse.move(seen.x + seen.width / 2, seen.y + seen.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(seen.x + seen.width / 2, seen.y + seen.height / 2 + 40, { steps: 8 })
+  await page.mouse.up()
+  await expect.poll(() => previewScroller(page).evaluate(el => el.scrollTop)).toBeGreaterThan(100)
+  expect(await sourceScroller(page).evaluate(el => el.scrollTop)).toBe(source)
+})
+
+test("倍率を変えてからページを替えて戻しても、プレビューは前と同じ所を見せる", async ({ page }) => {
+  await newMarkdownBook(page)
+  await pane(page, "ソース").getByRole("textbox").click()
+  await page.keyboard.insertText(LONG)
+  const scroller = previewScroller(page)
+  await expect.poll(() => scroller.evaluate(el => el.scrollHeight > el.clientHeight + 500)).toBe(true)
+  await scroller.evaluate(el => {
+    el.scrollTop = 700
+  })
+  await expect.poll(() => urlStages(page)[0]?.s).toBeTruthy()
+  const was = await previewTop(page)
+  await addPage(page, "マークダウン")
+  await expect(page.getByRole("tab", { name: "ページ 2" })).toHaveAttribute("aria-selected", "true")
+  await openPicker(page)
+  await map(page).getByRole("button", { name: "拡大" }).click()
+  await map(page).getByRole("button", { name: "拡大" }).click()
+  await expect(map(page).getByTitle("倍率")).toHaveText("120%")
+  await page.keyboard.press("Escape")
+  await page.getByRole("tab", { name: "ページ 1" }).click()
+  await expect.poll(() => previewTop(page)).toBeCloseTo(was, 0)
 })

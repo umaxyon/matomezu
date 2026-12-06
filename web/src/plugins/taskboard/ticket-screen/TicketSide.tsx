@@ -1,10 +1,11 @@
 // チケットスクリーンの右の領域: 出し入れする枠と、その中の本文の枠（4 つの並べ方・最大化・編集とプレビュー）とアンサーシートの枠
-import { type ComponentType, useMemo, useState } from "react"
-import { type ItemPage, pageType } from "../../../plugin-api"
-import { PluginViewBoundary, useCoreCatalog, useMessages, useUiCatalog, useUserSetting } from "../../../plugin-api/ui"
-import { NO_ANSWER, wordLinksOf } from "../../base"
+import { useMemo, useState } from "react"
+import type { ItemPage } from "../../../plugin-api"
+import { useMessages, useUserSetting } from "../../../plugin-api/ui"
+import { wordLinksOf } from "../../base"
 import {
   ActionButton,
+  AskedAnswers,
   EmojiText,
   MARKDOWN_PANE_MODE_ICONS,
   MarkdownDocumentView,
@@ -171,14 +172,7 @@ export function AnswerSheetSide({
           </button>
         </span>
       </div>
-      <ol className={styles.answers}>
-        {pages.map((page, i) => (
-          <li key={page.id} className={styles.answerRow}>
-            <span className={styles.answerCount}>{i + 1}</span>
-            <PageAnswer page={page} answer={page.id in sheet.answers ? sheet.answers[page.id] : NO_ANSWER} />
-          </li>
-        ))}
-      </ol>
+      <AskedAnswers pages={pages} answers={sheet.answers} />
       {state === "answering" && (
         <div className={styles.answerButtons}>
           <ActionButton primary onClick={choice.onClick}>
@@ -189,37 +183,4 @@ export function AnswerSheetSide({
       )}
     </>
   )
-}
-
-// クエスチョンのページ 1 枚と答え: そのタイプのプレゼンテーションのビューの定義の ANSWER_VIEW で描く（無ければページの名前だけ）
-function PageAnswer({ page, answer }: { page: ItemPage; answer: unknown }) {
-  const catalog = useCoreCatalog()
-  const ui = useUiCatalog()
-  const presentation = pageType(catalog, page.type).presentation
-  const View = ui.presentationViews.get(presentation)?.[ANSWER_VIEW]
-  if (!View)
-    return (
-      <span className={styles.answerTitle}>
-        <EmojiText text={page.title} />
-      </span>
-    )
-  // 答えのビューが投げたら、その 1 枚にだけ止めた印を出す
-  return (
-    <PluginViewBoundary
-      origin={{ plugin: ui.presentationOwners.get(presentation) ?? presentation, kind: ANSWER_VIEW, id: presentation }}
-    >
-      <View page={page} answer={answer} />
-    </PluginViewBoundary>
-  )
-}
-
-// チケットスクリーンが、ワーカーブックのクエスチョンを右の枠に縮めて並べるための拡張ポイントの名前
-const ANSWER_VIEW = kit.name("answer-view")
-
-declare module "../../../core/catalog" {
-  interface PresentationViewExtras {
-    // クエスチョンのページ 1 枚と、アンサーシートのそのページの答え（答えていなければ base の NO_ANSWER）を、読むだけに縮めて描くビュー。
-    // 書いていないタイプのページは、右の枠に名前だけを出す
-    "@matomezu/taskboard:answer-view"?: ComponentType<{ page: ItemPage; answer: unknown }>
-  }
 }

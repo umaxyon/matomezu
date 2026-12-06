@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import type { Unfinished } from "../../../../web/src/core/unfinished"
 import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { ANSWER_RECEIPT, ANSWER_SHEET } from "../../../../web/src/plugins/base"
+import { WORKROOM } from "../../../../web/src/plugins/base/participant/workroom"
 import { QUESTION as QUESTION_TYPE } from "../../../../web/src/plugins/page-types/question/question"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../../web/src/store/create"
@@ -44,6 +45,7 @@ function setup(
   copyText?: (text: string) => Promise<void>,
   unfinished?: readonly Unfinished[],
   receipts: Record<string, object> = {},
+  rooms: Record<string, object> = {},
 ) {
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
@@ -54,7 +56,11 @@ function setup(
   })
   act(() =>
     store.receive(
-      { ...worldRows([book]), settings: {}, records: { [SHEET]: sheets, [ANSWER_RECEIPT.id]: receipts } },
+      {
+        ...worldRows([book]),
+        settings: {},
+        records: { [SHEET]: sheets, [ANSWER_RECEIPT.id]: receipts, [WORKROOM.id]: rooms },
+      },
       [],
     ),
   )
@@ -69,6 +75,8 @@ function setup(
   const openPage = (page: string) => act(() => store.actions.openDialog("s1", "@matomezu/base:page-delete", { page }))
   return { sheet, open, openPage, store }
 }
+
+const ROOMS = { r1: { id: "r1", name: "sub7_desk", bird: "inko", createdAt: AT } }
 
 const answering = {
   s1: { id: "s1", book: "b1", binder: "q1", workroom: "r1", state: "answering", answers: {}, openedAt: AT },
@@ -115,22 +123,6 @@ test("シートが無ければ「まだ問われていません」と出し、�
   setup({})
   expect(screen.getByText("まだ問われていません")).toBeTruthy()
   expect((screen.getByRole("button", { name: /左/ }) as HTMLButtonElement).disabled).toBe(true)
-})
-
-test("サブミットしたアンサー控えは、問いを出さず「回答済み」だけを出す（ワーカーブックでなければ、作業のレコードへのリンクも出さない）", () => {
-  const { state: _, ...rest } = answering.s1
-  const sent = {
-    ...rest,
-    title: "クエスチョン",
-    answers: { p1: { chosen: ["o2"], text: "右がよい" } },
-    sent: [],
-    submittedAt: AT,
-  }
-  setup({}, BOOK, undefined, undefined, { s1: sent })
-  expect(screen.getByText("回答済み")).toBeTruthy()
-  expect(screen.queryByText("一覧の列はどちらに？")).toBeNull()
-  expect(screen.queryByRole("textbox")).toBeNull()
-  expect(screen.queryByRole("button", { name: /」へ/ })).toBeNull()
 })
 
 test("問いの並びは、答えた問いに ✓ を付け、答えている間は最後に「確かめる」を出す。押すと確かめの画面", () => {
@@ -213,4 +205,41 @@ test("説明のページ（detail）があれば、問いの文の下に「詳�
   } as never)
   setup({}, testBook("b1", "相談", [testBinder("q1", "クエスチョン", QUESTION, gone)]))
   expect(screen.getByText("説明のページは在りません")).toBeTruthy()
+})
+
+test("サブミットすると、クエスチョンが消えて隣のページへ移っても、ステージを覆って ✓「回答済み」を出す。ページを替えると消える", () => {
+  const other = testPage(QUESTION, "p3", { title: "次", orientation: "portrait", question: "次の問い" } as never)
+  const more = testPage(QUESTION, "p4", { title: "その次", orientation: "portrait", question: "その次の問い" } as never)
+  const book = testBook("b1", "相談", [
+    testBinder("q1", "クエスチョン", QUESTION, first, second),
+    testBinder("q2", "ほか", QUESTION, other, more),
+  ])
+  const submit = () => {
+    fireEvent.click(screen.getByRole("button", { name: /右/ }))
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }))
+    fireEvent.click(screen.getByRole("button", { name: "次へ" }))
+    fireEvent.click(screen.getByRole("button", { name: "サブミット" }))
+  }
+  const { store } = setup(answering, book, undefined, undefined, {}, ROOMS)
+  submit()
+  expect(store.state.getState().records[SHEET]?.s1).toBeUndefined()
+  expect(screen.getByText("回答済み")).toBeTruthy()
+  act(() => store.actions.openPage("s1", "p4"))
+  expect(screen.queryByText("回答済み")).toBeNull()
+})
+
+test("サブミットした直後の ✓ は［閉じる］で消える", () => {
+  const other = testPage(QUESTION, "p3", { title: "次", orientation: "portrait", question: "次の問い" } as never)
+  const book = testBook("b1", "相談", [
+    testBinder("q1", "クエスチョン", QUESTION, first, second),
+    testBinder("q2", "ほか", QUESTION, other),
+  ])
+  setup(answering, book, undefined, undefined, {}, ROOMS)
+  fireEvent.click(screen.getByRole("button", { name: /右/ }))
+  fireEvent.click(screen.getByRole("button", { name: "次へ" }))
+  fireEvent.click(screen.getByRole("button", { name: "次へ" }))
+  fireEvent.click(screen.getByRole("button", { name: "サブミット" }))
+  expect(screen.getByText("回答済み")).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: "閉じる" }))
+  expect(screen.queryByText("回答済み")).toBeNull()
 })

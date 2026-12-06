@@ -338,7 +338,7 @@ test("codex-relay.sh は窓口 matomezu_relay を -c で足し、--no-daemon が
     "exec",
     "hi",
   ])
-  expect(named.read("bun.log")).toBeUndefined()
+  expect(named.read("bun.log") ?? "").not.toContain("relay-log.ts serve")
   const given = runSh("codex-relay.sh", ["--no-daemon", "exec", "hi"])
   expect(given.args("codex")).toEqual([
     "-c",

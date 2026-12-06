@@ -43,6 +43,7 @@ func serveStore(t *testing.T, path string) (*httptest.Server, *Hub) {
 	testHubs.Store(s.URL, hub)
 	cookieTestBrowser(t, s, o.Cookies)
 	cleanup(t, func() {
+		testHubs.Delete(s.URL)
 		s.Close()
 		hub.CloseAll()
 		store.Close()

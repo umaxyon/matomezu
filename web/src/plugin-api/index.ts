@@ -126,6 +126,7 @@ export { defineMessages } from "../core/i18n/messages"
 export { idInText } from "../core/id-in-text"
 export { idRef } from "../core/id-ref"
 export type { Owned } from "../core/names"
+export { pageShownToAi } from "../core/page-for-ai"
 export type { ItemPage, PlacedConnector, PlacedOf, PlacedShape, ShapeOnPage, ShapeParent } from "../core/placed"
 export {
   connectorSchema,

@@ -1,8 +1,10 @@
 // 利用者に問う question-ask（AI だけ）: 問うた AI のワーカーブック（引数 owner でワークルーム自身のブックも選べる）に、クエスチョン（クエスチョンのページのバインダ）を 1 回で作る（ワーカーブックが無ければ同じ書き込みで作る）。
 // 問いは 5 つまで。長い説明は、同じワーカーブックのほかのページに書かせ、問いごとに説明のページ（detail）で指す。図は、同じワーカーブックのほかのページ（図面など）の一部を、問いごとに 1 つのスクラップボックスで映す（映すだけなので、図を直すときは元のページを直す）。
-// 答えを受けるには、同じアクションバルクで answer-sheet-open を並べ、結果の book と binder を fill で入れる
+// 答えを受けるには、同じアクションバルクで answer-sheet-open を並べ、結果の book と binder を fill で入れる。
+// 同じ書き込みで、そのブックの、このワークルームがキャンセルされた・取り下げたクエスチョン（答えているシートの無い物）を消す（サブミットした物は、サブミットで消える）
 import { z } from "zod"
 import {
+  type Book,
   findPage,
   idRef,
   NO_PAGE,
@@ -13,6 +15,8 @@ import {
   workroomOfActor,
 } from "../../../plugin-api"
 import {
+  ANSWER_SHEET,
+  type AnswerSheet,
   CANNOT_WRITE,
   pageAddedTo,
   SCRAP_AREA_AI,
@@ -69,18 +73,19 @@ const JOINED_HINT = `Whenever you ask the user something (anything about your cu
 export const QUESTION_ASK = kit.defineAction({
   id: "question-ask",
   aiJoinedHint: JOINED_HINT,
-  aiDescription: `Ask the user (always ask the user with this, except whether your current work may be closed: @matomezu/base:close-request-open; not with your AI program's own tool for asking the user): make a question (a binder of question pages, one for each of questions, ${MAX_QUESTIONS} at most) at the end of your worker book (owner chooses which), made with it when it does not exist yet. To have the user answer, open an answer sheet on it in the same call: put question-ask first and then @matomezu/base:answer-sheet-open with fill [{"into": "args.book", "result": 0, "path": "book"}, {"into": "args.binder", "result": 0, "path": "binder"}]; the user gets a mail pointing at the first question page with it (do not send one). It is refused when a question's detail is not a page of that worker book. A figure (scrap) shows a part of another page of that worker book: draw it first (in the same call too, filling scrap.page). The figure is shrunk to fit about ${FIGURE_WIDTH} pixels wide (never enlarged): cut out only the part you ask about. It is refused when its area goes outside that page, or when area × scale is over ${FIGURE_MAX.w} pixels wide or ${FIGURE_MAX.h} high (split it into questions). To change a question later, withdraw its sheet first: page-update changes a question page's title and fields (question, choices, snippets, detail), and changing the page a scrap shows changes the figure. Returns book, binder and pages (the question pages' ids, in order).`,
+  aiDescription: `Ask the user (always ask the user with this, except whether your current work may be closed: @matomezu/base:close-request-open; not with your AI program's own tool for asking the user): make a question (a binder of question pages, one for each of questions, ${MAX_QUESTIONS} at most) at the end of your worker book (owner chooses which), made with it when it does not exist yet. To have the user answer, open an answer sheet on it in the same call: put question-ask first and then @matomezu/base:answer-sheet-open with fill [{"into": "args.book", "result": 0, "path": "book"}, {"into": "args.binder", "result": 0, "path": "binder"}]; the user gets a mail pointing at the first question page with it (do not send one). It is refused when a question's detail is not a page of that worker book. A figure (scrap) shows a part of another page of that worker book: draw it first (in the same call too, filling scrap.page). The figure is shrunk to fit about ${FIGURE_WIDTH} pixels wide (never enlarged): cut out only the part you ask about. It is refused when its area goes outside that page, or when area × scale is over ${FIGURE_MAX.w} pixels wide or ${FIGURE_MAX.h} high (split it into questions). To change a question later, withdraw its sheet first: page-update changes a question page's title and fields (question, choices, snippets, detail), and changing the page a scrap shows changes the figure. It also removes, in the same write, your questions in that book whose sheets were cancelled or withdrawn (unless a sheet on it is being answered): reopen a withdrawn question before you ask another. A submitted question goes from the book when it is submitted (its answer receipt keeps a copy of its pages). Returns book, binder and pages (the question pages' ids, in order).`,
   title: "Ask the user",
   target: "library",
   permissionScope: "unknown",
-  readsSubjects: workerBookReadsOf,
+  readsSubjects: catalog => [...workerBookReadsOf(catalog), ANSWER_SHEET.id],
   args: ARGS,
   run: (library, args, ctx) => {
     const room = workroomOfActor(ctx.actor)
     if (room === NO_WORKROOM) return null
     const withBook = args.owner === "workroom" ? withWorkroomBook : withWorkerBook
     const done = withBook<{ binder: string; pages: string[] }>(library, room, ctx, book => {
-      let next = book
+      const sheets = (ctx.find?.(ANSWER_SHEET.id, [{ key: "book", eq: book.id }]) ?? []) as readonly AnswerSheet[]
+      let next = withoutClosedQuestions(book, room, sheets)
       let binder: string | undefined
       const pages: string[] = []
       for (const q of args.questions) {
@@ -119,6 +124,17 @@ export const QUESTION_ASK = kit.defineAction({
     return { next: done.next, result: { book: done.book, ...done.result } }
   },
 })
+
+// ブック book から、ワークルーム room がキャンセルされたか取り下げたシートのクエスチョンを外したブック（sheets はそのブックのシートの全部）。
+// 同じクエスチョンに答えているシートが在れば外さない（取り下げて開き直したクエスチョンなど）
+function withoutClosedQuestions(book: Book, room: string, sheets: readonly AnswerSheet[]): Book {
+  const answering = new Set(sheets.filter(s => s.state === "answering").map(s => s.binder))
+  const closed = new Set(
+    sheets.filter(s => s.workroom === room && s.state !== "answering" && !answering.has(s.binder)).map(s => s.binder),
+  )
+  if (closed.size === 0) return book
+  return { ...book, lineup: book.lineup.filter(e => !(e.kind === "binder" && closed.has(e.id))) }
+}
 
 // 図の大きさ（範囲 × 倍率）が上限を超えていれば、AI への断りの文
 function figureTooLarge(scrap: Pick<Scrap, "area" | "scale">): string | null {
