@@ -1,7 +1,8 @@
 // 検索の当たり（原文の [start, end)）から、描いた要素の上の Range を作る（base の検索が光らせる。base/search/highlights.tsx）。
 // ソースのペインは、見えない写しの行（data-line-start に行の頭の位置）の中の字を数えて引く。
-// 描いた文書は、原文と同じ字の並びの文中の字（data-markdown-at に原文の頭の位置）を引き、引けない当たり（記号・エスケープ・コードの塊など）はいちばん外のブロックごと光らせる
-import type { MarkdownBlock } from "../../../base"
+// 描いた文書は、字を見える字と原文の対応ごとに割った要素（data-markdown-at に原文の頭、置き換えなら data-markdown-end に終わり）を引く。置き換え（エスケープ・文字参照など）は少しでもかかればまるごと光らせ、
+// どの字にも当たらない当たり（記号だけ・画像など）はいちばん外のブロックごと光らせる
+import { type MarkdownBlock, type MarkdownRun, NO_PART, sourceOffsetOf, visiblePartOf } from "../../../base"
 
 type Spot = { node: Node; offset: number }
 
@@ -63,9 +64,9 @@ export function renderedRanges(
   const texts = renderedTexts(root, blocks, tops)
   return hits.flatMap(hit => {
     const inText = texts.flatMap(t => {
-      const [from, to] = [Math.max(hit.start, t.start), Math.min(hit.end, t.start + t.length)]
-      if (from >= to) return []
-      const [head, tail] = [textSpot(t.el, from - t.start), textSpot(t.el, to - t.start)]
+      const part = visiblePartOf(t.run, hit.start, hit.end)
+      if (part === NO_PART || part.from >= part.to) return []
+      const [head, tail] = [textSpot(t.el, part.from), textSpot(t.el, part.to)]
       if (!head || !tail) return []
       const range = document.createRange()
       range.setStart(head.node, head.offset)
@@ -82,10 +83,10 @@ export function renderedRanges(
   })
 }
 
-// 描いた文書の、原文と同じ字の並びの文中の字（文書の順）: 要素と、原文の中の頭の位置と、字の数
-type RenderedText = { el: HTMLElement; start: number; length: number }
+// 描いた文書の、見える字と原文の対応ごとの要素（文書の順）: 要素と、その字の対応（at は 0）
+type RenderedText = { el: HTMLElement; run: MarkdownRun }
 
-// 描いた文書 root の、原文と同じ字の並びの文中の字（tops は data-markdown-block の要素の並び）
+// 描いた文書 root の、見える字と原文の対応ごとの要素（tops は data-markdown-block の要素の並び）
 function renderedTexts(
   root: HTMLElement,
   blocks: readonly MarkdownBlock[],
@@ -97,15 +98,15 @@ function renderedTexts(
     const top = tops[i]
     return top ? (blocks[i]?.range.start ?? 0) - Number(top.dataset.markdownBlock) : 0
   }
-  return [...root.querySelectorAll<HTMLElement>("[data-markdown-at]")].map(el => ({
-    el,
-    start: Number(el.dataset.markdownAt) + shiftOf(el),
-    length: el.textContent?.length ?? 0,
-  }))
+  return [...root.querySelectorAll<HTMLElement>("[data-markdown-at]")].map(el => {
+    const [start, length, shift] = [Number(el.dataset.markdownAt), el.textContent?.length ?? 0, shiftOf(el)]
+    const end = el.dataset.markdownEnd === undefined ? start + length : Number(el.dataset.markdownEnd)
+    return { el, run: { at: 0, length, range: { start: start + shift, end: end + shift } } }
+  })
 }
 
-// 描いた文書 root の上の Range range の字の、原文の [start, end)（原文と同じ字の並びの文中の字に当たらなければ null）。
-// 端が文中の字の外（記号・コードの塊など）にあれば、頭はその後ろの最初の文中の字の頭へ、終わりはその前の最後の文中の字の終わりへ寄せる
+// 描いた文書 root の上の Range range の字の、原文の [start, end)（字に当たらなければ null）。
+// 端が字の外（記号・画像など）にあれば、頭はその後ろの最初の字の頭へ、終わりはその前の最後の字の終わりへ寄せる。置き換え（エスケープ・文字参照など）の中の端は、頭は頭へ、終わりは終わりへ寄せる
 export function renderedSpan(
   root: HTMLElement,
   blocks: readonly MarkdownBlock[],
@@ -118,7 +119,7 @@ export function renderedSpan(
   return start !== null && end !== null && start < end ? { start, end } : null
 }
 
-// 描いた文書の点（node の offset）の、原文の位置。side は、範囲の頭か終わりか（文中の字の外なら、頭は後ろへ、終わりは前へ寄せる）
+// 描いた文書の点（node の offset）の、原文の位置。side は、範囲の頭か終わりか（字の外なら、頭は後ろへ、終わりは前へ寄せる）
 function sourceAt(texts: readonly RenderedText[], node: Node, offset: number, side: "start" | "end"): number | null {
   const point = document.createRange()
   point.setStart(node, offset)
@@ -127,7 +128,7 @@ function sourceAt(texts: readonly RenderedText[], node: Node, offset: number, si
       const head = document.createRange()
       head.selectNodeContents(t.el)
       head.setEnd(node, offset)
-      return t.start + Math.min(head.toString().length, t.length)
+      return sourceOffsetOf(t.run, head.toString().length, side)
     }
   }
   const whole = (t: RenderedText) => {
@@ -137,10 +138,10 @@ function sourceAt(texts: readonly RenderedText[], node: Node, offset: number, si
   }
   if (side === "start") {
     const next = texts.find(t => whole(t).compareBoundaryPoints(Range.START_TO_START, point) >= 0)
-    return next ? next.start : null
+    return next ? next.run.range.start : null
   }
   const before = [...texts].reverse().find(t => whole(t).compareBoundaryPoints(Range.END_TO_END, point) <= 0)
-  return before ? before.start + before.length : null
+  return before ? before.run.range.end : null
 }
 
 // スクロールするペイン pane の中で、range が見えるように縦にスクロールする（見えていれば動かさない。上下に少し余白を残す）
