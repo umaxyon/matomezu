@@ -521,3 +521,69 @@ func TestUserPayload(t *testing.T) {
 		t.Fatalf("wakes = %q", woke)
 	}
 }
+
+// 同じアクションバルクから同じ参加者へ出た知らせ（作業が替わった常駐メッセージと notify の AI 間メッセージ）は、改行を受ける通り道には送った順の 1 回の知らせで渡り、
+// 行ごとの送り手の頭は保つ。1 回の知らせに入りきらなければ分ける。会話が無いと返れば、一緒に貸した全部を呼び出しの返事で渡す
+func TestOneBulkWakesOnce(t *testing.T) {
+	t.Parallel()
+	bulk := func(t *testing.T) (*Hub, string) {
+		s, hub := joinWorld(t, joinStore(t))
+		a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+		b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+		noticeOf(t, s.URL, a)
+		var project string
+		for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
+			project = id
+		}
+		got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"x","lane":"unsorted"}}`, map[string]string{aiwire.ParticipantHeader: a})
+		var added struct {
+			Result struct {
+				Ticket string `json:"ticket"`
+			} `json:"result"`
+		}
+		if err := json.Unmarshal([]byte(got), &added); err != nil || added.Result.Ticket == "" {
+			t.Fatalf("ticket-add = %s", got)
+		}
+		wakes(hub, hub.OpenWakesWith("200", "", "", WakeLimits{})) // ここまでの知らせを渡しておく
+		got, _ = call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-update","args":{"assigneeAdd":"すずめ","bodyAppend":"約束","notify":["すずめ"]},"on":{"record":"`+added.Result.Ticket+`"}}`, map[string]string{aiwire.ParticipantHeader: a})
+		if !strings.HasPrefix(got, `{"ok":true`) {
+			t.Fatalf("ticket-update = %s", got)
+		}
+		return hub, b
+	}
+	t.Run("1 回にまとまる", func(t *testing.T) {
+		t.Parallel()
+		hub, _ := bulk(t)
+		woke := wakes(hub, hub.OpenWakesWith("200", "", "", WakeLimits{Breaks: true}))
+		if len(woke) != 1 || !strings.HasPrefix(woke[0], `matomezu from AI "ひよこ"`) || !strings.Contains(woke[0], "約束") || !strings.Contains(woke[0], "\nmatomezu (from plugin ") {
+			t.Fatalf("wakes = %q", woke)
+		}
+	})
+	t.Run("入りきらなければ分ける", func(t *testing.T) {
+		t.Parallel()
+		hub, _ := bulk(t)
+		woke := wakes(hub, hub.OpenWakesWith("200", "", "", WakeLimits{Breaks: true, MaxNotice: 400}))
+		if len(woke) < 2 || !strings.HasPrefix(woke[0], `matomezu from AI "ひよこ"`) {
+			t.Fatalf("wakes = %q", woke)
+		}
+	})
+	t.Run("会話が無ければ全部を呼び出しの返事で", func(t *testing.T) {
+		t.Parallel()
+		hub, b := bulk(t)
+		l := hub.OpenWakesWith("200", "", "", WakeLimits{Breaks: true})
+		it, ok := hub.nextWake(l, time.Now())
+		if !ok {
+			t.Fatal("no wake")
+		}
+		hub.AckWake(l.id, it.ID, WakeAbsent, time.Now())
+		if _, ok := hub.nextWake(l, time.Now()); ok {
+			t.Fatal("lent again on the line")
+		}
+		hub.mu.Lock()
+		lines := hub.takeCallLines(b)
+		hub.mu.Unlock()
+		if len(lines) != 2 || !strings.HasPrefix(lines[0], `matomezu from AI "ひよこ"`) || !strings.HasPrefix(lines[1], "matomezu (from plugin ") {
+			t.Fatalf("call lines = %q, lent %q", lines, it.Text)
+		}
+	})
+}
