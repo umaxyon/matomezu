@@ -150,13 +150,13 @@ func (e *Engine) WorkroomStall(workroom string, facts StallFacts, now time.Time,
 	return got.Stalled, got.Notice, got.Plugin, nil
 }
 
-// BranchFacts は、AI のフックがターンの終わりに読んだ、作業のフォルダの git のブランチ（base の stall.ts の BranchFacts）
+// BranchFacts は、AI のフックがターンの終わりに読んだ、AI のプログラムが動くディレクトリの git のブランチ（base の stall.ts の BranchFacts）
 type BranchFacts struct {
 	Branch string `json:"branch"` // ブランチの名前
 	Only   int    `json:"only"`   // ほかのローカルのブランチにもリモートの参照にも無い、そのブランチのコミットの数
 }
 
-// WorkroomMergeNudge は、ターンを終えたワークルーム workroom の参加者に取り込みを促すか（促すなら、その AI に送る文 notice と、文を書いたプラグイン plugin と、促した作業のレコード work）。
+// WorkroomMergeNudge は、ターンを終えたワークルーム workroom の参加者にマージを催促するか（催促するなら、その AI に送る文 notice と、文を書いたプラグイン plugin と、催促した作業のレコード work）。
 // 作業はレコードから決まるので、レコードを引く口 src を渡す
 func (e *Engine) WorkroomMergeNudge(workroom string, facts StallFacts, branch BranchFacts, src Source) (nudge bool, notice, plugin string, work *WorkKey, err error) {
 	f, err := json.Marshal(facts)

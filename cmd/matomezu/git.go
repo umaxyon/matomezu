@@ -32,7 +32,7 @@ type branchOnly struct {
 }
 
 // gitBranchOnly は、フォルダ dir の今のブランチと、ほかのローカルのブランチにもリモートの参照にも無いそのブランチのコミットの数。
-// git が無い・リポジトリでない・ブランチに居ない（detached）・待ちきれないなら false（0 個とは分ける。分からなければ促さない）
+// git が無い・リポジトリでない・ブランチに居ない（detached）・待ちきれないなら false（0 個とは分ける。分からなければ催促さない）
 func gitBranchOnly(dir string) (branchOnly, bool) {
 	if dir == "" {
 		return branchOnly{}, false

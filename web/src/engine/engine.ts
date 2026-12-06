@@ -465,7 +465,7 @@ const UI_EXPORTS = uiExports()
   globalThis as { matomezuWorkroomStall?: (workroom: string, facts: string, now: number) => string }
 ).matomezuWorkroomStall = (workroom, facts, now) => workroomStall(assembled, workroom, facts, now)
 
-// ターンを終えたワークルームの参加者に取り込みを促すか（facts は常駐だけが知る様子の JSON、branch はフックが読んだブランチの JSON。常駐が、ターンの終わりの知らせで使う）。
+// ターンを終えたワークルームの参加者にマージを催促するか（facts は常駐だけが知る様子の JSON、branch はフックが読んだブランチの JSON。常駐が、ターンの終わりの知らせで使う）。
 // 作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
 ;(
   globalThis as { matomezuWorkroomMergeNudge?: (workroom: string, facts: string, branch: string) => string }

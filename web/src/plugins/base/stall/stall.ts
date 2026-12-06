@@ -1,7 +1,7 @@
 // 停滞: 生きている参加者のワークルームが作業中のまま、最後に呼ばれてから決まった長さが過ぎ、利用者を待っていない様子。
 // 決めるのは常駐だけで（常駐だけが知る事を使うため）、画面は常駐から受ける。常駐は、停滞した AI に 1 度だけ知らせる（stallNoticeOf の文）。
-// 取り込みの促し: 作業中で利用者を待っていない AI がターンを終えたとき、作業のブランチにほかのブランチにもリモートにも無いコミットがあれば、
-// 取り込みを頼むか次に待つ物を書き留めるよう促す（mergeNudgeOf の文。常駐がブランチの先頭のコミットごとに 1 度送る）
+// マージ催促: 作業中で利用者を待っていない AI がターンを終えたとき、作業のブランチにほかのブランチにもリモートにも無いコミットがあれば、
+// マージを頼むか次に待つ物を書き留めるよう催促する（mergeNudgeOf の文。常駐は作業とブランチの先頭のコミットの組には続けて送らない）
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { sameWorkKey, type WorkKey } from "../../../core/folders"
 import { type RecordReader, type RecordSource, readerOf } from "../../../core/record-source"
@@ -54,7 +54,7 @@ const stallReadsOf = (catalog: CoreCatalog): readonly string[] => [
 const msOf = (at: string | undefined): number => (at ? Date.parse(at) : Number.NaN)
 
 // 読み口 read から、ワークルーム workroom が作業中で、その参加者が利用者を待っていないなら、作業のレコード（ほかは undefined。facts は常駐だけが知る様子）。
-// 停滞と取り込みの促しが共に使う
+// 停滞とマージ催促が共に使う
 function idleWorkIn(
   catalog: CoreCatalog,
   read: RecordReader,
@@ -94,7 +94,7 @@ function workroomStallIn(
   }
 }
 
-// AI のフックがターンの終わりに読んだ、作業のフォルダの git のブランチ
+// AI のフックがターンの終わりに読んだ、AI のプログラムが動くディレクトリの git のブランチ
 export interface BranchFacts {
   // ブランチの名前
   readonly branch: string
@@ -102,12 +102,12 @@ export interface BranchFacts {
   readonly only: number
 }
 
-// 取り込みの促しの答え: 促すなら、送る文 notice と、文を書いたプラグイン plugin と、促した作業のレコード work（常駐が 1 度の覚えに使う）
+// マージ催促の答え: 催促するなら、送る文 notice と、文を書いたプラグイン plugin と、催促した作業のレコード work（常駐が 1 度の覚えに使う）
 export type MergeNudgeAnswer =
   | { readonly nudge: false }
   | { readonly nudge: true; readonly notice: string; readonly plugin: string; readonly work: WorkKey }
 
-// 読み口 source から、ターンを終えたワークルーム workroom の参加者に取り込みを促すか（facts は常駐だけが知る様子、branch はフックが読んだブランチ）
+// 読み口 source から、ターンを終えたワークルーム workroom の参加者にマージを催促するか（facts は常駐だけが知る様子、branch はフックが読んだブランチ）
 export function workroomMergeNudgeFrom(
   catalog: CoreCatalog,
   source: RecordSource | undefined,
@@ -122,7 +122,7 @@ export function workroomMergeNudgeFrom(
   return { nudge: true, notice: mergeNudgeOf(workTitleOf(catalog, read, work), branch), plugin: kit.id, work }
 }
 
-// 取り込みの促しの文（title は作業の名前）
+// マージ催促の文（title は作業の名前）
 const mergeNudgeOf = (title: string, { branch, only }: BranchFacts): string =>
   `You ended your turn while holding your current work ${title}, not waiting for the user's answer, and your branch ${branch} has ` +
   `${only === 1 ? "1 commit" : `${only} commits`} that no other branch and no remote has. ` +

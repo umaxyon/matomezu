@@ -1,6 +1,6 @@
 // 停滞（base の stall.ts）を、タスクボードのカレントワークで確かめる: 作業中のまま、最後に呼ばれてから 12 分を過ぎ、利用者を待っていなければ停滞。
 // 待つ許し（wait-allow）は、次のターンが始まるまで停滞を外し、作業が替わったら消える。
-// 取り込みの促しは、停滞と同じ「作業中で利用者を待っていない」で、ブランチにだけあるコミットがあれば促す（利用者を待つ場合分けは停滞のテストが見る）
+// マージ催促は、停滞と同じ「作業中で利用者を待っていない」で、ブランチにだけあるコミットがあれば催促する（利用者を待つ場合分けは停滞のテストが見る）
 import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
 import type { CoreCatalog } from "../../../web/src/core/core-catalog"
@@ -172,7 +172,7 @@ test("作業を答える種類が無い（ほかのホストのワークルー�
   ).toBe(false)
 })
 
-test("取り込みの促しは、作業中で利用者を待たずにターンを終え、ブランチにだけあるコミットがあるときだけ。文はブランチと数と作業の名前を言う", () => {
+test("マージ催促は、作業中で利用者を待たずにターンを終え、ブランチにだけあるコミットがあるときだけ。文はブランチと数と作業の名前を言う", () => {
   const { act, room, ticket, world } = board()
   const nudge = (only: number, facts: Partial<StallFacts> = {}) =>
     workroomMergeNudgeFrom(

@@ -212,8 +212,8 @@ func TestAskingPermissionKeepsTheAIFromStalling(t *testing.T) {
 	}
 }
 
-// ターンを終えた AI のブランチにだけあるコミットがあり、作業中で利用者を待っていなければ、取り込みを促す。同じ作業と先頭のコミットには 1 度で、
-// 先頭が進むか作業が替われば促し直す。促したあとは、AI がツールを使うまで停滞の知らせを重ねない
+// ターンを終えた AI のブランチにだけあるコミットがあり、作業中で利用者を待っていなければ、マージを催促する。同じ作業と先頭のコミットの組には続けて催促せず、
+// 先頭が進むか作業が替われば催促し直す。催促したあとは、AI がツールを使うまで停滞の知らせを重ねない
 func TestMergeNudgeIsToldOncePerHeadAndWork(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -260,7 +260,7 @@ func TestMergeNudgeIsToldOncePerHeadAndWork(t *testing.T) {
 	if got := ended("h2", 3); strings.Count(got, nudge) != 1 {
 		t.Fatalf("not nudged for a new head: %s", got)
 	}
-	// 促したあとは、ツールを使うまで停滞の知らせを重ねない
+	// 催促したあとは、ツールを使うまで停滞の知らせを重ねない
 	if err := hub.CheckStalls(time.Now().Add(13 * time.Minute)); err != nil {
 		t.Fatal(err)
 	}

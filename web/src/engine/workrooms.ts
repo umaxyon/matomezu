@@ -63,7 +63,7 @@ export function workroomStall(of: Assembled, workroom: string, facts: string, no
   )
 }
 
-// engine.ts の matomezuWorkroomMergeNudge の中身: ターンを終えたワークルーム workroom の参加者に取り込みを促すか（MergeNudgeAnswer の JSON）。
+// engine.ts の matomezuWorkroomMergeNudge の中身: ターンを終えたワークルーム workroom の参加者にマージを催促するか（MergeNudgeAnswer の JSON）。
 // facts は常駐だけが知る様子（StallFacts の JSON）、branch はフックが読んだブランチ（BranchFacts の JSON）
 export function workroomMergeNudge(of: Assembled, workroom: string, facts: string, branch: string): string {
   return JSON.stringify(
