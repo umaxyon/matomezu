@@ -4,18 +4,16 @@
 import { isUser, type PermissionInput, pagesOf, workroomOfActor } from "../../../plugin-api"
 import { isAdminActorIn, READS_ADMIN, READS_WORKROOM_KEYS } from "../../base"
 import { kit } from "./kit"
-import { ADMIN_LINES, NOTE_LINE } from "./line"
+import { ADMIN_ROLE, NOTE_LINE, noteLineOf } from "./line"
 import { noteKindOf } from "./note"
 
 type Actor = Parameters<typeof isUser>[0]
 
 // 行 record（作る前・消した後なら行でない値）を、行う者 actor が書けるか
 function writes(actor: Actor, record: unknown, input: PermissionInput): boolean {
-  const line = NOTE_LINE.record.safeParse(record)
-  if (!line.success || isUser(actor)) return true
-  return line.data.workroom === ADMIN_LINES
-    ? isAdminActorIn(actor, input.read)
-    : workroomOfActor(actor) === line.data.workroom
+  const line = noteLineOf(record)
+  if (!line || isUser(actor)) return true
+  return line.role === ADMIN_ROLE ? isAdminActorIn(actor, input.read) : workroomOfActor(actor) === line.workroom
 }
 
 // ページ pages に、同じ区分のノートのページが 2 枚以上あるか

@@ -16,7 +16,7 @@ import {
 } from "../../../plugin-api"
 import { CANNOT_WRITE, isWorkroomPage, withWorkroomBook, workerBookReadsOf } from "../../base"
 import { kit } from "./kit"
-import { ADMIN_LINES, charsOf, linesOfPage, NOTE_LINE, type NoteLine, overLimitOf } from "./line"
+import { ADMIN_ROLE, charsOf, linesOfPage, NOTE_LINE, type NoteLine, noteLineOf, overLimitOf } from "./line"
 import { isAdminKind, NOTE_KIND, type NoteKind, noteKindOf, WORKROOM_NOTE } from "./note"
 import { LIMIT_SETTINGS, limitOf } from "./settings"
 
@@ -107,10 +107,7 @@ const finderIn = (ctx: ActionContext): Pick<RecordReader, "find"> => ({
   find: (subject, where) => ctx.find?.(subject, where) ?? [],
 })
 
-const lineOf = (ctx: ActionContext, id: string): NoteLine | undefined => {
-  const line = NOTE_LINE.record.safeParse(ctx.record?.(NOTE_LINE.id, id))
-  return line.success ? line.data : undefined
-}
+const lineOf = (ctx: ActionContext, id: string): NoteLine | undefined => noteLineOf(ctx.record?.(NOTE_LINE.id, id))
 
 const READS = (catalog: Parameters<typeof workerBookReadsOf>[0]) => [NOTE_LINE.id, ...workerBookReadsOf(catalog)]
 const READS_SETTINGS = Object.values(LIMIT_SETTINGS)
@@ -138,7 +135,7 @@ export const NOTE_LINE_ADD = kit.defineAction({
     if (isAdminKind(args.kind)) {
       const page = adminPageIn(library, args.kind, args.page)
       if (typeof page !== "string") return page
-      const line: NoteLine = { id: ctx.newId(), workroom: ADMIN_LINES, page, text: args.text, at: ctx.now }
+      const line: NoteLine = { id: ctx.newId(), role: ADMIN_ROLE, page, text: args.text, at: ctx.now }
       const over = overLimit(ctx, args.kind, linesOfPage(finderIn(ctx), page), line)
       if (over) return over
       return {
@@ -181,7 +178,7 @@ export const NOTE_LINE_UPDATE = kit.defineAction({
     const line = lineOf(ctx, args.line)
     if (!line) return { declined: `no such line of a note: ${args.line}` }
     const from = noteKindOf(library.pages[line.page] ?? {})
-    if (line.workroom === ADMIN_LINES) {
+    if (line.role === ADMIN_ROLE) {
       if (args.kind !== undefined && args.kind !== from)
         return {
           declined:
@@ -228,7 +225,7 @@ export const NOTE_LINE_REMOVE = kit.defineAction({
   run: (library, args, ctx) => {
     const line = lineOf(ctx, args.line)
     if (!line) return { declined: `no such line of a note: ${args.line}` }
-    if (line.workroom !== ADMIN_LINES) {
+    if (line.role !== ADMIN_ROLE) {
       const room = roomOf(ctx, line.workroom)
       if (typeof room !== "string") return room
     }

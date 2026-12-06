@@ -4,18 +4,23 @@ import { z } from "zod"
 import type { RecordReader } from "../../../plugin-api"
 import { kit } from "./kit"
 
-// 管理者ノートとプロジェクトの管理者ノートの行の workroom（書けるのは、そのときの管理者のワークルームの AI と利用者。ワークルームの id とは重ならない）
-export const ADMIN_LINES = "admin"
+// 管理者ノートとプロジェクトの管理者ノートの行の役 role（書けるのは、そのときの管理者のワークルームの AI と利用者）
+export const ADMIN_ROLE = "admin"
 
-const NoteLineSchema = z.strictObject({
-  id: z.string().min(1),
-  // 書ける AI を決める: ノートのページが在るワーカーブックのワークルームか、管理者の印で決まる物（ADMIN_LINES）
-  workroom: z.string().min(1),
-  page: z.string().min(1), // 結ぶノートのページ
-  text: z.string().min(1),
-  at: z.string(), // 書いた（直した）時点（ctx.now）
-})
-export type NoteLine = z.output<typeof NoteLineSchema>
+// 書ける AI は、workroom（ノートのページが在るワーカーブックのワークルーム）か role（管理者の印で決まる役）の、どちらか 1 つで決まる
+const NoteLineSchema = z
+  .strictObject({
+    id: z.string().min(1),
+    workroom: z.string().min(1).optional(),
+    role: z.literal(ADMIN_ROLE).optional(),
+    page: z.string().min(1), // 結ぶノートのページ
+    text: z.string().min(1),
+    at: z.string(), // 書いた（直した）時点（ctx.now）
+  })
+  .refine(l => (l.workroom === undefined) !== (l.role === undefined), "a line has either workroom or role")
+type LineFields = Omit<z.output<typeof NoteLineSchema>, "workroom" | "role">
+export type NoteLine = LineFields &
+  ({ workroom: string; role?: undefined } | { role: typeof ADMIN_ROLE; workroom?: undefined })
 
 export const NOTE_LINE = kit.defineSubject({
   id: "note-line",
@@ -52,13 +57,19 @@ export function overLimitOf(
   return { before, after, refused: after > limit && after > before }
 }
 
+// レコード record を行として読んだ物（行でなければ undefined）
+export function noteLineOf(record: unknown): NoteLine | undefined {
+  const line = NOTE_LINE.record.safeParse(record)
+  return line.success ? (line.data as NoteLine) : undefined
+}
+
 // 読み口 read から、ページ page の行（書いた時点の新しい順）
 export function linesOfPage(read: Pick<RecordReader, "find">, page: string): NoteLine[] {
   return read
     .find(NOTE_LINE.id, [{ key: "page", eq: page }])
     .flatMap(r => {
-      const line = NOTE_LINE.record.safeParse(r)
-      return line.success ? [line.data] : []
+      const line = noteLineOf(r)
+      return line ? [line] : []
     })
     .sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id))
 }
