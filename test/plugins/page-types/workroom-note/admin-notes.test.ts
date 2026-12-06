@@ -3,9 +3,13 @@
 import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../../web/src/core/actor"
 import { backyardIdOf } from "../../../../web/src/core/folders"
+import { bookOf } from "../../../../web/src/core/folders-books"
+import { idInText } from "../../../../web/src/core/id-in-text"
 import { type PerformedIn, performIn, type World } from "../../../../web/src/core/perform-world"
+import { sourceOf } from "../../../../web/src/core/record-source"
 import { REMOVED, withCounters, withRecords } from "../../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
+import { joinedBriefingIn, myWorkdeskIn } from "../../../../web/src/plugins/base"
 import { NOTE_LINE, type NoteLine } from "../../../../web/src/plugins/page-types/workroom-note/line"
 import { WORKROOM_NOTE } from "../../../../web/src/plugins/page-types/workroom-note/note"
 import { CORE_CATALOG, libraryWith } from "../../../support"
@@ -170,4 +174,58 @@ test("管理者のブックには、名乗ったページのほかは利用者�
     permission: "@matomezu/base:admin-book",
   })
   expect(x.act(ai(x.a), "@matomezu/base:entry-rename", { entry: page, title: "役の決まり" }).ok).toBe(true)
+})
+
+test("管理者の AI の参加の文には、管理者ノートを中身ごと、プロジェクトの管理者ノートを名前・id・字数で渡す。ほかの AI には渡さない。作業机には管理者のブックを出す", () => {
+  const x = world()
+  firstAdmin(x, x.a)
+  const admin = x.books(ADMIN_BOOK)[0]
+  const project = x.books(PROJECT_INFO)[0]
+  const note = (kind: string, page: string, text: string) =>
+    expect(x.act(ai(x.a), "@matomezu/workroom-note:note-line-add", { kind, text, page }).ok).toBe(true)
+  note("admin", admin?.notes[0]?.page as string, "起票はレーンを決めて")
+  note("project-admin", project?.notes[0]?.page as string, "このプロジェクトは英語で")
+  const w = x.world()
+  const brief = (room: string, isAdmin: boolean) =>
+    joinedBriefingIn(
+      CORE_CATALOG,
+      {
+        source: sourceOf(w.records),
+        folders: w.folders,
+        bookOf: id => bookOf({ pages: w.pages, folders: w.folders }, id),
+        setting: () => undefined,
+        now: new Date("2026-12-06T12:00:00"),
+      },
+      room,
+      isAdmin,
+    )
+  const text = brief(x.a, true)
+  expect(text).toContain("起票はレーンを決めて")
+  expect(text).not.toContain("このプロジェクトは英語で")
+  expect(text).toContain(`${project?.title} / `)
+  expect(text).toContain(idInText(project?.notes[0]?.page as string))
+  const other = brief(x.b, false)
+  expect(other).not.toContain("起票はレーンを決めて")
+  expect(other).not.toContain(idInText(project?.notes[0]?.page as string))
+  expect(myWorkdeskIn(CORE_CATALOG, sourceOf(w.records), w.folders, x.a).admin).toBe(admin?.id)
+  expect(myWorkdeskIn(CORE_CATALOG, sourceOf(w.records), w.folders, x.b).admin).toBeUndefined()
+})
+
+test("利用者が王冠を付け替えると、新しい管理者に管理者のブックの読み方を、前の管理者に外れた事を知らせる。置かないようにすると前だけに知らせる", () => {
+  const x = world()
+  const sent = (workroom: string) => {
+    const done = x.act(USER, "@matomezu/base:admin-set", { workroom }, { record: "admin" }) as Done & {
+      hostMessages?: readonly { workroom: string; text: string }[]
+    }
+    expect(done.ok).toBe(true)
+    return (done.hostMessages ?? []).map(m => [m.workroom, m.text.slice(0, 40)])
+  }
+  firstAdmin(x, x.a)
+  expect(sent(x.b)).toEqual([
+    [x.b, "The user made your workroom the administ"],
+    [x.a, "The user made your workroom no longer th"],
+  ])
+  expect(sent(x.b)).toEqual([])
+  expect(sent("none")).toEqual([[x.b, "The user made your workroom no longer th"]])
+  expect(sent(x.a)).toEqual([[x.a, "The user made your workroom the administ"]])
 })

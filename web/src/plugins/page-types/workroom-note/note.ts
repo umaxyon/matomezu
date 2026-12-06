@@ -11,8 +11,8 @@ import { kit } from "./kit"
 // ノートの区分: ワークルームノート（今の状況・やりかけ・待っている事）と運用ノート（長く効く進め方・環境の決まり）は、ワークルームのノート。
 // 管理者ノート（全プロジェクトに共通の、管理者の役の決まり）とプロジェクトの管理者ノート（そのプロジェクトだけの、管理者の役の決まり）は、管理者が替わっても渡るノート
 export const WORKROOM_KINDS = ["workroom", "operations"] as const
-export const ADMIN_KINDS = ["admin", "project-admin"] as const
-export const NOTE_KINDS = [...WORKROOM_KINDS, ...ADMIN_KINDS] as const
+const ADMIN_KINDS = ["admin", "project-admin"] as const
+const NOTE_KINDS = [...WORKROOM_KINDS, ...ADMIN_KINDS] as const
 export type NoteKind = (typeof NOTE_KINDS)[number]
 export type AdminKind = (typeof ADMIN_KINDS)[number]
 export const NOTE_KIND = z.enum(NOTE_KINDS)

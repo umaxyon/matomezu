@@ -28,7 +28,7 @@ declare module "../../../core/catalog" {
 }
 
 // バックヤードのブックに置く 1 枚: どのバックヤードのブックか（バックヤードの定義の id）と、ワークルーム自身のワーカーブックに置く物と同じ形
-export interface BackyardPage extends WorkroomPage {
+interface BackyardPage extends WorkroomPage {
   backyard: string
 }
 

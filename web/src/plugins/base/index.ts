@@ -249,6 +249,7 @@ import {
   FOLLOW_WORK_RENAMED,
   FOLLOW_WORKROOM_BOOK,
   JOIN_REQUEST_DIALOG,
+  NOTIFY_ADMIN_CHANGE,
   PARTICIPANT,
   PARTICIPANT_ACCEPT,
   PARTICIPANT_ALIVE,
@@ -494,7 +495,6 @@ export {
   adminWorkroom,
   adminWorkroomIn,
   aiUiText,
-  type BackyardPage,
   type ContextGauge,
   type ContextScale,
   contextGauge,
@@ -846,6 +846,7 @@ export const BASE = defineBuiltin(
     followSteps: [
       FOLLOW_WORKROOM_BOOK,
       FOLLOW_ADMIN_BOOK,
+      NOTIFY_ADMIN_CHANGE,
       FOLLOW_WORK_ENDED,
       FOLLOW_WORK_RENAMED,
       FOLLOW_HANDOFF_GONE,

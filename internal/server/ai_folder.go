@@ -232,10 +232,10 @@ func (h *Hub) myWorkdeskFolderHeld(room string) *AIFolder {
 	return out
 }
 
-// deskBooksHeld は、作業机 d に出すブックの行: ワーカーブックが上、作業中ならワークルーム自身のブックがその下（無い・AI に見せない物は除く。h.mu を持って呼ぶ）
+// deskBooksHeld は、作業机 d に出すブックの行: ワーカーブックが上、作業中ならワークルーム自身のブックがその下、管理者なら管理者のブックがその下（無い・AI に見せない物は除く。h.mu を持って呼ぶ）
 func (h *Hub) deskBooksHeld(d engine.MyWorkdesk) []folderEntry {
 	var out []folderEntry
-	for _, id := range []string{d.Book, d.Own} {
+	for _, id := range []string{d.Book, d.Own, d.Admin} {
 		if e, ok := h.deskBookHeld(id); ok {
 			out = append(out, e)
 		}
@@ -253,7 +253,7 @@ func (h *Hub) deskBookHeld(id string) (folderEntry, bool) {
 	return folderEntry{Kind: storage.KindBook, ID: id, Title: title}, true
 }
 
-// MyWorkerBooks は、参加者 participant のワークルームの作業机に出るワーカーブック（作業机の並び: 今の作業のブック、作業中ならワークルーム自身のブック）の行
+// MyWorkerBooks は、参加者 participant のワークルームの作業机に出るブック（作業机の並び: 今の作業のブック、作業中ならワークルーム自身のブック、管理者なら管理者のブック）の行
 // （ワークルームに入っていないか、まだ無い・AI に見せない物は除く）
 func (h *Hub) MyWorkerBooks(participant string) []folderEntry {
 	h.mu.Lock()

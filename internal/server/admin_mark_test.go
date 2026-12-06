@@ -40,7 +40,8 @@ func TestAdminMarkFollowsTheUserChoice(t *testing.T) {
 	if sent, _ := sendMessage(t, s.URL, b, "ひよこ", "頼み"); !sent.OK {
 		t.Fatalf("sent = %+v", sent)
 	}
-	if got := wakes(hub, hub.OpenWakesWith("100", "", "", WakeLimits{})); strings.Join(got, "|") != `matomezu from AI "すずめ" (as your user's request): "頼み"` {
+	// 前の管理者には、外れた事の知らせが先に届いている
+	if got := wakes(hub, hub.OpenWakesWith("100", "", "", WakeLimits{})); len(got) != 2 || !strings.Contains(got[0], "no longer the administrator") || got[1] != `matomezu from AI "すずめ" (as your user's request): "頼み"` {
 		t.Fatalf("after the choice, wakes = %q", got)
 	}
 }

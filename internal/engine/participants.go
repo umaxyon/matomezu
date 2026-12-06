@@ -165,11 +165,12 @@ func (e *Engine) WorkroomWorkKey(workroom string, src Source) (key *WorkKey, err
 }
 
 // MyWorkdesk は、AI のワークルームの作業机（base の myWorkdeskIn）: ワークルームのフォルダの id（無ければ空）、ワーカーブックの id（まだ無ければ空）、
-// ワーカーブックが作業のブックなら、ワークルーム自身のブックの id（ほかは空）、作業中なら取り組んでいる作業のレコード（空きなら nil）、参加の文に足す英語の文
+// ワーカーブックが作業のブックなら、ワークルーム自身のブックの id（ほかは空）、管理者のワークルームなら管理者のブックの id（ほかは空）、作業中なら取り組んでいる作業のレコード（空きなら nil）、参加の文に足す英語の文
 type MyWorkdesk struct {
 	Workrooms string  `json:"workrooms"`
 	Book      string  `json:"book"`
 	Own       string  `json:"own"`
+	Admin     string  `json:"admin"`
 	Work      *MyWork `json:"work"`
 	ForAI     string  `json:"forAi"`
 }
