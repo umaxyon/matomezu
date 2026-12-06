@@ -56,6 +56,8 @@ export const PARTICIPANT_MESSAGES = defineMessages({
   "Change a workroom": { en: "Change a workroom", ja: "ワークルームを変える" },
   "Remove a workroom": { en: "Remove a workroom", ja: "ワークルームを消す" },
   "Set the administrator": { en: "Set the administrator", ja: "管理者を決める" },
+  Administrator: { en: "Administrator", ja: "管理者" },
+  "Administrator's book": { en: "Administrator's book", ja: "管理者のブック" },
   "Empty room": { en: "Empty room", ja: "空室" },
   workroom: { en: "Workroom", ja: "ワークルーム" },
   participant: { en: "Participant", ja: "参加者" },

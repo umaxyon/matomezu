@@ -463,3 +463,22 @@ func refreshDue(out io.Writer, session string, api hookAPI) {
 	}
 	fmt.Fprintln(out, reply.Text)
 }
+
+// blockForHandoff は、セッションの AI がターンを終える前にする事（前の作業の事とノートを書いて会話を空にする頼みか、会話を空にできなかった知らせ）を常駐に訊き、
+// あれば止めて続けさせる答えを keep で出す（AI のプログラムごとの答えの形）。
+// 止めて続けさせたターンの終わり（stop_hook_active）は止めない（1 ターンに 1 度。利用者がそのワーカーブックを直している間は書けず、止め続けると抜けられない）。
+// サブエージェント・常駐に届かない・する事が無いなら何も出さない
+func blockForHandoff(out io.Writer, hook hookInput, api hookAPI, keep func(out io.Writer, reason string)) {
+	if api == nil || hook.SessionID == "" || hook.AgentID != "" || hook.StopHookActive {
+		return
+	}
+	body, _ := json.Marshal(map[string]any{"sessionId": hook.SessionID})
+	got, err := api(body)
+	var reply struct {
+		Text string `json:"text"`
+	}
+	if err != nil || json.Unmarshal(got, &reply) != nil || reply.Text == "" {
+		return
+	}
+	keep(out, reply.Text)
+}

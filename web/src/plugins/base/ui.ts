@@ -259,6 +259,7 @@ export {
   CrownIcon,
   OwnBookContentsView,
   PendingBalloon,
+  useAdminBook,
   useAliveNow,
   useAskRefresh,
   useContextGauge,
@@ -709,5 +710,6 @@ declare module "../../core/catalog" {
   }
   interface MenuTable {
     "@matomezu/base:stage-menu": true
+    "@matomezu/base:picker-menu": true
   }
 }

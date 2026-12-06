@@ -59,7 +59,7 @@ const library = (): Library => {
   } as Folder
   return { pages: t.pages, folders: { ...t.folders, [YARD]: yard } }
 }
-const desk = (room: string, book: string | undefined, title = room, own?: string): Workdesk => ({
+const desk = (room: string, book: string | undefined, title = room, own?: string, admin?: string): Workdesk => ({
   room,
   title,
   bird: "suzume",
@@ -67,6 +67,7 @@ const desk = (room: string, book: string | undefined, title = room, own?: string
   bookTitle: `${title} の机`,
   book,
   own,
+  admin,
 })
 // r1 と r2 は同じブック wb を今の作業にし、r3 はブックがまだ無い
 const shownWith = (desks: readonly Workdesk[]) => ({ ...NOTHING_SHOWN, desks })
@@ -126,6 +127,29 @@ test("作業中の作業机は、ワーカーブックの下にワークルー�
   expect(entryPlaceOf(f, "wc", () => shownWith(working))).toMatchObject({ picked: deskBookRowId("r1", "own") })
   // 作業が終わってワークルーム自身のブックがワーカーブックになれば、下の行は作業机に戻す
   expect(openedFolderOf(f, deskEntryRowId("r1", "p3", "own"), shownWith(DESKS))).toBe(deskRowId("r1"))
+})
+
+test("管理者の作業机は、ワーカーブック（作業中ならワークルーム自身のブック）の下に管理者のブックを出し、その中の物は別の id で出す。管理者でなくなれば作業机に戻す", () => {
+  const l = library()
+  const admin = [desk("r1", "wb", "r1", undefined, "wc")]
+  expect(rowsIn(l, deskRowId("r1"), NAMING, shownWith(admin))).toMatchObject([
+    { id: deskBookRowId("r1"), kind: "book", title: "M-0133" },
+    { id: deskBookRowId("r1", "admin"), kind: "book", title: "M-0126" },
+  ])
+  expect(rowsIn(l, deskRowId("r1"), NAMING, shownWith([desk("r1", "wb", "r1", "wb2", "wc")])).map(r => r.id)).toEqual([
+    deskBookRowId("r1"),
+    deskBookRowId("r1", "own"),
+    deskBookRowId("r1", "admin"),
+  ])
+  expect(rowsIn(l, deskBookRowId("r1", "admin"), NAMING, shownWith(admin)).map(r => r.id)).toEqual([
+    deskEntryRowId("r1", "p3", "admin"),
+  ])
+  const f = folders()
+  const open = (id: string, kind: "book" | "page") => openTargetOf(f, { id, kind, readable: true }, shownWith(admin))
+  expect(open(deskBookRowId("r1", "admin"), "book")).toEqual({ to: "book", book: "wc" })
+  expect(open(deskEntryRowId("r1", "p3", "admin"), "page")).toEqual({ to: "book", book: "wc", page: "p3" })
+  expect(entryPlaceOf(f, "wc", () => shownWith(admin))).toMatchObject({ picked: deskBookRowId("r1", "admin") })
+  expect(openedFolderOf(f, deskEntryRowId("r1", "p3", "admin"), shownWith(DESKS))).toBe(deskRowId("r1"))
 })
 
 test("パンくずと開く先は、実の物で決める（ブックがまだ無いワーカーブック・無くなった作業机は開かない）", () => {

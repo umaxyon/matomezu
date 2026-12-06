@@ -10,12 +10,16 @@ import "unicode/utf8"
 // 打った文字を数え、送った（Enter）・消した（Ctrl+C）で空に戻す。数えきれない操作（履歴を呼び出す・行を消すなど）のあとは、
 // 送るか消すまで下書きがあると見る（入力を守る側に倒す）。マウス・フォーカスの知らせと端末の返事は、キーとして数えない
 type Draft struct {
-	n       int    // 数えた文字の数
-	unknown bool   // 数えきれない操作のあと
-	pend    []byte // 前の Feed の終わりで切れた、エスケープの列の頭
-	paste   bool   // 括弧付きの貼り付けの中
-	keyed   bool   // 最後の Feed にキーがあった（マウスやフォーカスの知らせだけのときは false）
-	sent    bool   // 最後の Feed で、CLIプロンプトの物を Enter で送った
+	n        int    // 数えた文字の数
+	unknown  bool   // 数えきれない操作のあと
+	pend     []byte // 前の Feed の終わりで切れた、エスケープの列の頭
+	paste    bool   // 括弧付きの貼り付けの中
+	keyed    bool   // 最後の Feed にキーがあった（マウスやフォーカスの知らせだけのときは false）
+	sent     bool   // 最後の Feed で、CLIプロンプトの物を Enter で送った
+	typed    []rune // 打った文字（lost なら当てにならない）
+	lost     bool   // 打った文字の並びが分からない操作（カーソル・補完など）のあと
+	sentAs   string // 最後に送った文（分からなければ空）
+	answered bool   // 最後の Feed に、問いに答えるキー（文字・Enter・Ctrl+C・Esc）があった（矢印などで選んでいるだけのときは false）
 }
 
 // Dirty は、下書きがあると見るか
@@ -27,10 +31,29 @@ func (d *Draft) Keyed() bool { return d.keyed }
 // Sent は、最後の Feed で、利用者がCLIプロンプトの物を Enter で送ったか
 func (d *Draft) Sent() bool { return d.sent }
 
+// SentText は、最後の Feed で送った文（送っていない・文字の並びが分からなければ空）
+func (d *Draft) SentText() string {
+	if !d.sent {
+		return ""
+	}
+	return d.sentAs
+}
+
+// Aside は、利用者の端末から読んだバイト b を、CLIプロンプトでない所（許可の問いなど）へのキーとして読む: 下書きは変えず、
+// エスケープの列と括弧付きの貼り付けの続きだけを追う。問いに答えるキーがあったかを返す
+func (d *Draft) Aside(b []byte) (answered bool) {
+	other := Draft{pend: d.pend, paste: d.paste}
+	other.Feed(b)
+	d.pend, d.paste = other.pend, other.paste
+	d.keyed, d.sent = other.keyed, false
+	return other.answered
+}
+
 // Feed は、利用者の端末から読んだバイト b を読み、下書きを進める
 func (d *Draft) Feed(b []byte) {
 	d.keyed = false
 	d.sent = false
+	d.answered = false
 	if len(d.pend) > 0 {
 		b = append(d.pend, b...)
 		d.pend = nil
@@ -40,14 +63,14 @@ func (d *Draft) Feed(b []byte) {
 			end := indexOf(b, pasteEnd)
 			if end < 0 {
 				if cut := partialSuffix(b, pasteEnd); cut > 0 {
-					d.add(utf8.RuneCount(b[:len(b)-cut]))
+					d.add([]rune(string(b[:len(b)-cut]))...)
 					d.pend = append([]byte(nil), b[len(b)-cut:]...)
 					return
 				}
-				d.add(utf8.RuneCount(b))
+				d.add([]rune(string(b))...)
 				return
 			}
-			d.add(utf8.RuneCount(b[:end]))
+			d.add([]rune(string(b[:end]))...)
 			d.paste = false
 			b = b[end+len(pasteEnd):]
 			continue
@@ -86,16 +109,17 @@ func (d *Draft) control(r rune) {
 	case 0x7f, 0x08:
 		d.back()
 	case '\n': // Ctrl+J: 改行を足す
-		d.add(1)
+		d.add('\n')
 	case 0x15, 0x0b, 0x17, 0x19: // Ctrl+U・K・W・Y: 消した・戻した量が分からない
 		d.keyed = true
 		d.unknown = true
 	default:
 		if r >= 0x20 || r == '\t' {
 			if r != '\t' {
-				d.add(1)
+				d.add(r)
 			} else {
 				d.keyed = true
+				d.lost = true // 補完
 			}
 			return
 		}
@@ -103,9 +127,11 @@ func (d *Draft) control(r rune) {
 	}
 }
 
-func (d *Draft) add(n int) {
+func (d *Draft) add(r ...rune) {
 	d.keyed = true
-	d.n += n
+	d.answered = true
+	d.n += len(r)
+	d.typed = append(d.typed, r...)
 }
 
 func (d *Draft) back() {
@@ -113,18 +139,28 @@ func (d *Draft) back() {
 	if d.n > 0 {
 		d.n--
 	}
+	if len(d.typed) > 0 {
+		d.typed = d.typed[:len(d.typed)-1]
+	}
 }
 
 // send は、Enter。CLIプロンプトに何かあれば、それを送った
 func (d *Draft) send() {
 	d.sent = d.Dirty()
+	d.sentAs = ""
+	if d.sent && !d.unknown && !d.lost {
+		d.sentAs = string(d.typed)
+	}
 	d.submit()
 }
 
 func (d *Draft) submit() {
 	d.keyed = true
+	d.answered = true
 	d.n = 0
 	d.unknown = false
+	d.typed = d.typed[:0]
+	d.lost = false
 }
 
 // escape は、ESC で始まる b の頭の列を読み、読んだ長さを返す（列が途中で切れていれば complete が false）
@@ -162,6 +198,8 @@ func (d *Draft) escape(b []byte) (n int, complete bool) {
 // esc は、Esc のキー。CLIプロンプトに文字があるときは、何が起きるか（CLIプロンプトを消す・前の発言を直すなど）が画面ごとに違うので、下書きを数えきれなくなる
 func (d *Draft) esc() {
 	d.keyed = true
+	d.answered = true
+	d.lost = true
 	if d.n > 0 {
 		d.unknown = true
 	}
@@ -170,6 +208,7 @@ func (d *Draft) esc() {
 // cursor は、矢印などのキー（最後の文字 final）。空のCLIプロンプトで上下を押すと、前に送った文がCLIプロンプトに出ることがあるので、下書きを数えきれなくなる
 func (d *Draft) cursor(final byte) {
 	d.keyed = true
+	d.lost = true
 	if (final == 'A' || final == 'B') && d.n == 0 {
 		d.unknown = true
 	}
@@ -240,7 +279,7 @@ func (d *Draft) kitty(params string) {
 	case code == 13 && !ctrl && !alt && !shift:
 		d.send()
 	case code == 13:
-		d.add(1) // Shift+Enter などは改行を足す
+		d.add('\n') // Shift+Enter などは改行を足す
 	case code == 27:
 		d.esc()
 	case code == 127 || code == 8:
@@ -252,10 +291,12 @@ func (d *Draft) kitty(params string) {
 		d.unknown = true
 	case code == 9:
 		d.keyed = true
+		d.lost = true // 補完
 	case code >= 0x20 && code < 57344: // 文字（57344 からは kitty の機能キー）
-		d.add(1)
+		d.add(rune(code))
 	default:
 		d.keyed = true
+		d.lost = true
 	}
 }
 

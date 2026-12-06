@@ -460,7 +460,7 @@ func TestBulkInputsAreTheUnionOfTheActions(t *testing.T) {
 	}
 	added := step("@matomezu/base:page-add", `{"type":"@matomezu/drawing:drawing","title":"追加"}`, &engine.On{Book: "b1"}, "p3")
 	// システムフォルダの行は、並びの順を問わない。バックヤードは最後
-	if got := folders(added, update("p3")); len(got) < 4+len(builtinYards) || !slices.Equal(got[:4], []string{"b1", "b2", storage.HomeID, storage.TrashID}) ||
+	if got := withoutYardBooks(yardBooksHeld(hub), folders(added, update("p3"))); len(got) < 4+len(builtinYards) || !slices.Equal(got[:4], []string{"b1", "b2", storage.HomeID, storage.TrashID}) ||
 		!slices.Equal(slices.Sorted(slices.Values(got[4:len(got)-len(builtinYards)])), slices.Sorted(slices.Values(documentsOf(t, hub)))) ||
 		!endsWithYards(got) {
 		t.Fatalf("a page the bulk adds = %v", got)

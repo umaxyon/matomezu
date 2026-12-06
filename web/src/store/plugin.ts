@@ -94,6 +94,7 @@ export const PLAIN_STORE_FIELDS = {
     enabled: true,
     from: true,
     id: true,
+    keyLabelFrom: true,
     performs: true,
     permissionScope: true,
     place: true,
@@ -397,11 +398,12 @@ function keyScopeCommands(scopes: readonly KeyScopeDef[]): ReadonlyMap<string, K
 
 // プラグインの既定のキーバインドを集める。読めないキー・無いコマンド・追加プラグインがほかのコマンドに結んだ行・ビルトインプラグインどうしで同じ範囲の同じキー・
 // 自分の無い範囲か土台に無い名前（: の無い名前）に置いた行・スクリーンから呼ぶコマンドの範囲にステージで呼ぶコマンドを置いた行は error。
+// コマンドの keyLabelFrom も同じく、無いコマンド・追加プラグインがほかのコマンドを書いた物・借り先もさらに借りる物は error。
 // よそのプラグインの範囲が無ければ（そのプラグインがいないか、その範囲を持たない）、その行だけ使わず warning（W031）
 function defaultKeys(
   plugins: readonly Plugin[],
   isBuiltin: (p: Plugin) => boolean,
-  commands: ReadonlyMap<string, Pick<CommandDef, "from"> & { onScreen?: unknown }>,
+  commands: ReadonlyMap<string, Pick<CommandDef, "from" | "keyLabelFrom"> & { onScreen?: unknown }>,
   scopes: ReadonlyMap<string, KeyScopeCommandsFrom>,
 ): { keys: DefaultKey[]; warnings: Warning[] } {
   const keys: DefaultKey[] = []
@@ -409,6 +411,15 @@ function defaultKeys(
   const problems = []
   for (const p of plugins) {
     const own = new Set((p.commands ?? []).map(c => c.id))
+    for (const c of p.commands ?? []) {
+      const from = c.keyLabelFrom
+      if (from === undefined) continue
+      const lender = commands.get(from)
+      if (!lender) problems.push(problem("E097", { id: c.id, command: from }))
+      else if (!isBuiltin(p) && !own.has(from))
+        problems.push(problem("E333", { plugin: p.id, id: c.id, command: from }))
+      else if (lender.keyLabelFrom !== undefined) problems.push(problem("E098", { id: c.id, command: from }))
+    }
     for (const k of p.keys ?? []) {
       const key = normalizeKey(k.key)
       const command = commands.get(k.command)

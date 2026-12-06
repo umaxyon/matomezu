@@ -55,6 +55,7 @@ export const treeRootOf = (page: object | typeof NO_PAGE | null | undefined): Tr
 export interface NewNode {
   caption: string
   side?: Side
+  size?: NodeSize
   color?: string
   children?: NewNode[]
 }
@@ -62,6 +63,7 @@ export interface NewNode {
 export const NewNodeSchema: z.ZodType<NewNode> = z.strictObject({
   caption: captionText(),
   side: z.enum(SIDE_NAMES).optional(),
+  size: z.enum(NODE_SIZES).optional(),
   color: ColorSchema.optional(),
   get children() {
     return z.array(NewNodeSchema).optional()
@@ -89,6 +91,7 @@ export function giveIds(
         id,
         caption: n.caption,
         ...(n.side ? { side: n.side } : {}),
+        ...(n.size ? { size: n.size } : {}),
         ...(own ? { color: own } : {}),
         ...(kids.nodes.length > 0 ? { children: kids.nodes } : {}),
       },

@@ -27,6 +27,9 @@
 }
 .crownBox svg {
   display: block;
+}
+/* 王冠の金（base の王冠はどれもこの色） */
+.gold {
   color: #f2b705;
   stroke: #b8860b;
 }

@@ -63,6 +63,7 @@ import {
   closeScreen,
   followLibraryIn,
   issueStage,
+  latestScreenOf,
   makeCurrent,
   mapBookScreenOfStage,
   mapScreen,
@@ -683,8 +684,14 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         withPluginValue(working(), own.id, at, value) // 書く前に、範囲と形を確かめる
         pending.push([own.id, at, value])
       }
-      const updatePluginState: CommandActions["updatePluginState"] = (stateDef, change) =>
-        writeHere(stateDef, (own, at) => storedOf(change(stateRead(stateDef, pluginValueOf(working(), at, own)))))
+      const updatePluginState: CommandActions["updatePluginState"] = (stateDef, change, at) => {
+        if (at === undefined)
+          return writeHere(stateDef, (own, place) =>
+            storedOf(change(stateRead(stateDef, pluginValueOf(working(), place, own)))),
+          )
+        const screen = latestScreenOf(getState().window, at.screenDef)
+        if (screen !== null) updatePluginStateAt(screen, stateDef, change)
+      }
       const resetPluginState = (stateDef: PluginStateDef<unknown>) => writeHere(stateDef, () => undefined)
       // ほかのスクリーン screen の、スクリーンごとの宣言の値（base のコマンドだけが updatePluginStateAtOf で使う）
       const updatePluginStateAt: UpdatePluginStateAt = (screen, stateDef, change) => {
@@ -855,6 +862,12 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       return id
     },
     openScreen: (def, props) => actions.openScreenId(def, props) !== SCREEN_REFUSED,
+    showScreen: def => {
+      const id = latestScreenOf(getState().window, def)
+      if (id === null) return false
+      actions.makeScreenCurrent(id)
+      return true
+    },
     receivePastedFiles,
     receivePastedClip,
     showBookStage: (bookId, page) => {

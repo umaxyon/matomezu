@@ -12,6 +12,7 @@ import {
   inspectKey,
   type KeyDef,
   keyScopes,
+  keyShownFor,
   keysOf,
   keyTable,
   keyTargetOf,
@@ -81,6 +82,24 @@ test("キーを変えるのは、既定の行を外して新しい行を足す�
   })
   expect(keysOf(table, "@matomezu/paper:paper-delete").map(e => e.binding.key)).toEqual(["Mod+Backspace"])
   expect(table.dropped).toMatchObject([{ reason: "removed", entry: { binding: { key: "Delete" } } }])
+})
+
+test("キーの表示は、自分に効いている行が無ければ keyLabelFrom のコマンドの行を借り、利用者がそのキーを替えれば追う", () => {
+  const commands = new Map([["p:menu-paste", { keyLabelFrom: "p:key-paste" }]])
+  const defaults = [def("Mod+V", "p:key-paste", "p", true)]
+  const shown = (table: ReturnType<typeof keyTable>, command: string) =>
+    keyShownFor(table, commands, command)?.binding.key
+  expect(shown(keyTable(defaults, NO_KEY_CHANGES), "p:menu-paste")).toBe("Mod+V")
+  const changed = keyTable(defaults, {
+    added: [{ key: "Mod+Shift+V", command: "p:key-paste", scope: "stage" }],
+    removed: [{ key: "Mod+V", command: "p:key-paste", scope: "stage" }],
+  })
+  expect(shown(changed, "p:menu-paste")).toBe("Mod+Shift+V")
+  // 自分に効いている行があれば、そちらを出す
+  const own = keyTable([...defaults, def("Mod+B", "p:menu-paste", "p", true)], NO_KEY_CHANGES)
+  expect(shown(own, "p:menu-paste")).toBe("Mod+B")
+  // 借りるのは表示だけ（借り先のキーは、借りたコマンドの行にならない）
+  expect(keysOf(keyTable(defaults, NO_KEY_CHANGES), "p:menu-paste")).toEqual([])
 })
 
 test("範囲は狭いものから引き、右クリックのメニュー・道具のアイコン・ダイアログが開いている間はほかを見ない", () => {
@@ -216,6 +235,24 @@ test("台帳アセンブルは、読めないキー・無いコマンド・追�
   expect(warningsOf(elsewhere.catalog).map(warningText)).toContain(
     "W031 k: key K in @z/other:panel for k:own: the key scope is not in the catalog (not used)",
   )
+})
+
+test("台帳アセンブルは、keyLabelFrom に無いコマンド（E097）・借り先もさらに借りるか自分を書いた物（E098）・追加プラグインがほかのプラグインのコマンドを書いた物（E333）を error にする", () => {
+  const command = (id: string, keyLabelFrom?: string) =>
+    defineCommand({
+      id,
+      title: "@matomezu/drawing:Drawing",
+      run: () => {},
+      when: () => true,
+      ...(keyLabelFrom ? { keyLabelFrom: keyLabelFrom as never } : {}),
+    })
+  const make = (commands: ReturnType<typeof command>[]) => () =>
+    createMatomezu({ plugins: BUILTIN, added: [definePlugin({ id: "k", commands: commands as never })], partial: true })
+  expect(thrown(make([command("k:menu", "k:key"), command("k:key")]))).toBeNull()
+  expect(thrown(make([command("k:menu", "k:none")]))).toEqual(["E097"])
+  expect(thrown(make([command("k:menu", "k:mid"), command("k:mid", "k:key"), command("k:key")]))).toEqual(["E098"])
+  expect(thrown(make([command("k:menu", "k:menu")]))).toEqual(["E098"])
+  expect(thrown(make([command("k:menu", "@matomezu/paper:paper-paste-clipboard")]))).toEqual(["E333"])
 })
 
 test("スクリーンから呼ぶコマンドの範囲（dialog・menu・左サイドパネルなど）に置けるのはスクリーンから呼ぶコマンドだけ（型でも誤り）。プレゼンテーションはその範囲を名乗れない（E072）", () => {
