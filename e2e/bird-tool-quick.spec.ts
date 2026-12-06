@@ -1,0 +1,120 @@
+// 伝言のスタンドのタブとワンタッチ操作（チケット）: 管理者がいれば管理者経由で開き、ボタンで管理者へ伝言を付ける。
+// 個別指示では空室も送り先に並び（伝言は送れない）、担当にする・レーンを移す・担当から外す（作業中のレーンの最後の 1 人なら、移すレーンかこのままかを選ぶ）。
+// 行えたらスタンドを閉じる。覚えた送り先が空室なら、開いたときは空室でない先頭を選ぶ
+import { expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { aiPerform, userPerform } from "./helpers/ai"
+import { chooseRecipient, directTab, noteText, tellStand } from "./helpers/note"
+import { storedRecords } from "./helpers/stored"
+import { boardEntered, showProjectBoard } from "./helpers/taskboard"
+import { picker, pickTool } from "./helpers/tool-picker"
+import { CONTROL_CENTER_URL } from "./helpers/url"
+
+type Room = { id: string; name: string }
+type Project = { id: string; doneLane?: string; lanes: { kind: string; id: string; name: string; working?: true }[] }
+type Ticket = { id: string; name: string; lane: string; assignees: string[] }
+
+const NAME = "ワンタッチのチケット"
+
+// e2e のワークルームを管理者にし、プロジェクトとチケット 1 枚（作業中でないレーン）を足して、プロジェクトボードで鳥ツールにしてチケットカードを押す
+async function openOnTicket(page: Page) {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  await joinedAiAuth()
+  const rooms = await storedRecords<Room>(page.request, "@matomezu/base:workroom")
+  expect(
+    await userPerform(page, "@matomezu/base:admin-set", { workroom: rooms.find(r => r.name === "e2e")!.id }),
+  ).toMatchObject({ ok: true })
+  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
+  const lane = project.lanes.find(l => l.kind === "lane" && !l.working && l.id !== project.doneLane)!.id
+  expect(
+    (
+      await aiPerform(page, {
+        action: "@matomezu/taskboard:ticket-add",
+        args: { project: project.id, name: NAME, lane },
+      })
+    ).ok,
+  ).toBe(true)
+  const board = page.locator(`[data-board="${project.id}"]`)
+  await showProjectBoard(board)
+  const card = board.locator("[data-card]", { hasText: NAME })
+  await expect(card).toBeVisible()
+  const box = await boardEntered(board)
+  await page.mouse.move(box.x + box.width - 20, box.y + box.height - 20)
+  await page.mouse.down({ button: "right" })
+  await expect(picker(page)).toBeVisible()
+  await page.mouse.up({ button: "right" })
+  await pickTool(page, "鳥ツール")
+  await card.click()
+  await expect(tellStand(page)).toBeVisible()
+  const reopen = async () => {
+    await expect(tellStand(page)).toHaveCount(0)
+    await board.locator("[data-card]", { hasText: NAME }).click()
+    await expect(tellStand(page)).toBeVisible()
+    await directTab(page)
+  }
+  return { project, reopen }
+}
+
+const ticketNow = async (page: Page) =>
+  (await storedRecords<Ticket>(page.request, "@matomezu/taskboard:ticket")).find(t => t.name === NAME)!
+
+test("管理者がいれば、スタンドは管理者経由で開き、宛先は管理者。［振ってください］で、その文の伝言が管理者へ付く", async ({
+  page,
+}) => {
+  await openOnTicket(page)
+  const stand = tellStand(page)
+  await expect(stand.getByRole("tab", { name: "管理者経由" })).toHaveAttribute("aria-selected", "true")
+  await expect(stand).toContainText(/宛先:\s*e2e（管理者）/)
+  await expect(stand.getByRole("group", { name: "送り先", exact: true })).toHaveCount(0)
+  // 担当がいないので、外す伝言のボタンは無い
+  await expect(stand.getByRole("button", { name: "担当を外してください" })).toHaveCount(0)
+  await stand.getByRole("button", { name: "振ってください" }).click()
+  await expect(stand).toHaveCount(0)
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toContainText("振ってください")
+  await expect(bubble.getByTitle("e2eへの伝言")).toBeVisible()
+})
+
+test("個別指示では空室も送り先に並び、伝言は送れない。担当にする・最後の担当をこのままのレーンで外す・レーンを移す", async ({
+  page,
+}) => {
+  const { project, reopen } = await openOnTicket(page)
+  const room = await userPerform<{ workroom: string }>(page, "@matomezu/base:workroom-add", {
+    name: "空き部屋",
+    bird: "suzume",
+  })
+  expect(room).toMatchObject({ ok: true })
+  const stand = tellStand(page)
+  await directTab(page)
+  await chooseRecipient(page, "空き部屋")
+  await expect(stand.getByRole("status")).toHaveText(/空室です\s*伝言は送れません/)
+  await noteText(stand).fill("書いても")
+  await expect(stand.getByRole("button", { name: "伝言", exact: true })).toBeDisabled()
+  await expect(stand.getByRole("button", { name: "示す", exact: true })).toBeDisabled()
+  await noteText(stand).fill("")
+  // 担当にする: 担当に入り（作業中のレーンへ移り）、スタンドは閉じる。開き直すと、覚えた空室でなく空室でない先頭が選ばれ、
+  // 空室の行に（担当）が添わり、選べばボタンは「担当から外す」に替わる
+  const working = project.lanes.find(l => l.kind === "lane" && l.working)!
+  const todo = project.lanes.find(l => l.kind === "lane" && !l.working && l.id !== project.doneLane)!
+  await stand.getByRole("button", { name: "担当にする" }).click()
+  await expect.poll(async () => (await ticketNow(page)).assignees).toHaveLength(1)
+  expect((await ticketNow(page)).lane).toBe(working.id)
+  await reopen()
+  const recipients = stand.getByRole("group", { name: "送り先", exact: true })
+  await expect(recipients.getByRole("radio", { checked: true })).toHaveAccessibleName(/^e2e/)
+  await expect(recipients).toContainText("空き部屋（担当）（空室）")
+  await chooseRecipient(page, "空き部屋")
+  // 作業中のレーンで最後の 1 人を外すときは、移すレーンかこのままかを選ぶ
+  await stand.getByRole("button", { name: /担当から外す/ }).click()
+  await stand.getByRole("group", { name: "移すレーン", exact: true }).getByRole("button", { name: "このまま" }).click()
+  await expect.poll(async () => (await ticketNow(page)).assignees).toHaveLength(0)
+  expect((await ticketNow(page)).lane).toBe(working.id)
+  await reopen()
+  await chooseRecipient(page, "空き部屋")
+  await expect(stand.getByRole("button", { name: "担当にする" })).toBeVisible()
+  // レーンを移す: 送り先と関係なく、今のレーンと完了のレーンのほかから選ぶ
+  await stand.getByRole("button", { name: /レーンを移す/ }).click()
+  await stand.getByRole("group", { name: "レーンを移す", exact: true }).getByRole("button", { name: todo.name }).click()
+  await expect.poll(async () => (await ticketNow(page)).lane).toBe(todo.id)
+})
