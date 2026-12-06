@@ -280,7 +280,7 @@ const realSleep = Bun.which("sleep")!
 
 // 起動の sh は、PATH の頭に置いた偽の curl・bun・sleep・claude・codex で動かす（本物の中継には触れない）。
 // 偽の curl は up のファイルがあれば中継が動いているとし、偽の bun は FAKE_START があれば up を作る
-function fakeBin(state: string) {
+function fakeBin(state: string, matomezu = true) {
   const bin = join(state, "bin")
   mkdirSync(bin, { recursive: true })
   const put = (name: string, body: string) => {
@@ -292,17 +292,19 @@ function fakeBin(state: string) {
   put("sleep", `${realSleep} 0.02`)
   for (const ai of ["claude", "codex"])
     put(ai, `printf '%s\\n' "$@" >"${state}/${ai}.args"; echo "\${ANTHROPIC_BASE_URL:-}" >"${state}/${ai}.env"`)
+  if (matomezu) put("matomezu", `printf '%s\\n' "$@" >"${state}/matomezu.args"`)
   return bin
 }
 
-function runSh(script: string, args: string[], env: Record<string, string> = {}, up = true) {
+// matomezu が false なら、PATH に matomezu を置かない（偽の物のほかは /usr/bin と /bin だけ）
+function runSh(script: string, args: string[], env: Record<string, string> = {}, up = true, matomezu = true) {
   const state = mkdtempSync(join(dir, "sh-"))
-  const bin = fakeBin(state)
+  const bin = fakeBin(state, matomezu)
   if (up) writeFileSync(join(state, "up"), "")
   const r = Bun.spawnSync(["bash", join(import.meta.dir, "../../scripts", script), ...args], {
     env: {
       ...process.env,
-      PATH: `${bin}:${process.env.PATH}`,
+      PATH: matomezu ? `${bin}:${process.env.PATH}` : `${bin}:/usr/bin:/bin`,
       RELAY_PORT: "1",
       VIEW_PORT: "2",
       RELAY_DB: join(state, "db", "central.db"),
@@ -325,11 +327,15 @@ function runSh(script: string, args: string[], env: Record<string, string> = {},
   }
 }
 
-test("codex-relay.sh は窓口 matomezu_relay を -c で足し、--no-daemon が無ければ足して codex を起動する", () => {
-  const provider = (base: string) =>
-    `model_providers.matomezu_relay={name="matomezu_relay",base_url="${base}",requires_openai_auth=true,wire_api="responses"}`
+const codexProvider = (base: string) =>
+  `model_providers.matomezu_relay={name="matomezu_relay",base_url="${base}",requires_openai_auth=true,wire_api="responses"}`
+
+test("codex-relay.sh は窓口 matomezu_relay を -c で足し、--no-daemon が無ければ足して、matomezu run の中で codex を起動する", () => {
+  const provider = codexProvider
   const named = runSh("codex-relay.sh", ["exec", "hi"], { RELAY_NAME: "sub2_work" })
-  expect(named.args("codex")).toEqual([
+  expect(named.args("matomezu")).toEqual([
+    "run",
+    "codex",
     "--no-daemon",
     "-c",
     "model_provider=matomezu_relay",
@@ -340,7 +346,9 @@ test("codex-relay.sh は窓口 matomezu_relay を -c で足し、--no-daemon が
   ])
   expect(named.read("bun.log") ?? "").not.toContain("relay-log.ts serve")
   const given = runSh("codex-relay.sh", ["--no-daemon", "exec", "hi"])
-  expect(given.args("codex")).toEqual([
+  expect(given.args("matomezu")).toEqual([
+    "run",
+    "codex",
     "-c",
     "model_provider=matomezu_relay",
     "-c",
@@ -351,9 +359,22 @@ test("codex-relay.sh は窓口 matomezu_relay を -c で足し、--no-daemon が
   ])
 })
 
+test("codex-relay.sh は、matomezu が無ければ codex をそのまま起動する", () => {
+  const r = runSh("codex-relay.sh", ["exec", "hi"], {}, true, false)
+  expect(r.args("codex")).toEqual([
+    "--no-daemon",
+    "-c",
+    "model_provider=matomezu_relay",
+    "-c",
+    codexProvider("http://127.0.0.1:1/codex"),
+    "exec",
+    "hi",
+  ])
+})
+
 test("中継を立てられなければ、警告を出して中継なしで AI を起動する", () => {
   const r = runSh("codex-relay.sh", ["exec", "hi"], {}, false)
-  expect(r.args("codex")).toEqual(["exec", "hi"])
+  expect(r.args("matomezu")).toEqual(["run", "codex", "exec", "hi"])
   expect(r.err).toContain("中継なしで codex を起動する")
   expect(r.read("bun.log")).toContain("relay-log.ts serve --db")
 })
