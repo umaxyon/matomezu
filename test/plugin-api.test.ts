@@ -274,7 +274,6 @@ test("matomezu が出す名前", () => {
     "isPairedHost",
     "isPaletteName",
     "isReceiverPayload",
-    "isSourceText",
     "isUser",
     "isWorkroomPage",
     "itemAiPlaced",

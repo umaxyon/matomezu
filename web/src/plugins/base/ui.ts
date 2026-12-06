@@ -16,7 +16,7 @@ import type { QuestionOpener } from "./question-open/ui"
 export { AskedAnswers, useSubmitAnswers } from "./answer-sheet/ui"
 export { type AskedRef, defineQuestionOpener, QUESTION_OPENERS, type QuestionOpener } from "./question-open/ui"
 
-import { ARRANGED_CONTEXT_MENUS, ARRANGED_MENUS, ARRANGED_SLOTS } from "./arranged/ui"
+import { ARRANGED_CONTEXT_MENUS, ARRANGED_MENUS, ARRANGED_PICKER_MENU, ARRANGED_SLOTS } from "./arranged/ui"
 import { BOOK_LOOK_ICONS, BOOK_LOOK_SETTING_VIEWS } from "./book-look/ui"
 import { BOOK_NAME } from "./book-name/ui"
 import { BOOK_NEW_DIALOG_VIEWS } from "./book-new/ui"
@@ -470,6 +470,7 @@ export const BASE_UI = definePluginUi(BASE, {
   userSettingViews: USER_SETTING_VIEWS,
   slots: ARRANGED_SLOTS,
   menus: ARRANGED_MENUS,
+  pickerMenu: ARRANGED_PICKER_MENU,
   contextMenus: ARRANGED_CONTEXT_MENUS,
   widgets: [
     WINDOW,
@@ -715,6 +716,5 @@ declare module "../../core/catalog" {
   }
   interface MenuTable {
     "@matomezu/base:stage-menu": true
-    "@matomezu/base:picker-menu": true
   }
 }

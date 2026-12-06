@@ -3,7 +3,7 @@ import { expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform, fullIds, userPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { storedRecords } from "./helpers/stored"
-import { boardEntered, showProjectBoard } from "./helpers/taskboard"
+import { boardEntered } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
 type Row = {
@@ -39,8 +39,9 @@ test("一覧でタスクボードを出し入れし、レーンにチケット�
 
   // 何も選んでいなければ、最初のプロジェクトだけが出る
   const board = page.locator(`[data-board="${first.id}"]`)
-  await showProjectBoard(board)
   await expect(board).toBeVisible()
+  // はじめに見せるのはプロジェクトボード
+  await expect(board.locator("[data-board-switch] [aria-current]")).toHaveText("プロジェクトボード")
   const card = board.locator("[data-card]", { hasText: "最初のチケットカード" })
   await expect(card).toContainText("-0001")
   // レーンのタイトル帯は、名前の右に「/ 数」でチケットカードの数を出す
@@ -187,7 +188,7 @@ test("書庫の画面で、参加者の行の照準を押すと、プロジェ�
   await expect(row).toContainText("照準の行き先")
   await openLibraryScreen(page)
   // プロジェクトの画面は、書庫の画面の間は描いたまま隠れている（inert）
-  // タスクボードはストーリーの地図を見せていて、チケットカードは無い。照準を押すとプロジェクトボードに替わる
+  // 照準を押すと、プロジェクトの画面に移ってチケットカードを照らす
   const card = page.locator(`[data-card="${ticket}"]`)
   const pane = page.locator(`[data-board="${first.id}"]`).locator("xpath=ancestor::*[@data-shown][1]")
   await expect(pane).toHaveAttribute("data-shown", "false")
@@ -205,7 +206,6 @@ test("レーンのタイトル帯をドラッグすると、レーンが左右�
   expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
   const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
   const board = page.locator(`[data-board="${first.id}"]`)
-  await showProjectBoard(board)
   await boardEntered(board) // 動いている間の位置でつかむと、別の所を運ぶことになる
   const lanes = board.locator("[data-lane]")
   const ids = async () => lanes.evaluateAll(els => els.map(e => e.getAttribute("data-lane")))
@@ -302,7 +302,6 @@ test("完了のアクションで、チケットカードが完了のレーン�
   })
   const ticket = added.result?.ticket as string
   const board = page.locator(`[data-board="${first.id}"]`)
-  await showProjectBoard(board)
   await boardEntered(board)
   const card = board.locator("[data-card]", { hasText: "完了させるチケット" })
   await expect(card).toBeVisible()

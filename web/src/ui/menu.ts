@@ -2,8 +2,8 @@
 
 import { useShallow } from "zustand/react/shallow"
 import type { MenuId } from "../core/catalog"
-import { isShown } from "../store/commands"
-import { type MenuCommandId, type MenuItem, menuCommands } from "./layout"
+import { isShown, pickerButtonsAt } from "../store/commands"
+import { type MenuCommandId, type MenuItem, menuCommands, type PickerMenuCommandId } from "./layout"
 import { useAt } from "./scope"
 import { useInstance, useLayout, useMatomezuState } from "./store-context"
 
@@ -23,14 +23,10 @@ export function useMenuCommand(item: MenuItem): MenuCommandId | typeof NO_MENU_C
   return ids[found] ?? NO_MENU_COMMAND
 }
 
-// メニュー menu の項目ごとに今出すコマンドを、並びの順に（どれも出ていない項目は除く。向け先が無い所では空）。出すコマンドの数で置き方を決める所が使う
-export function useMenuCommands(menu: MenuId): readonly MenuCommandId[] {
-  const at = useAt()
+// 右プレスメニューを開いた所 at（開いていなければ undefined）で出す右プレスボタン（UI マッピングの pickerMenu のうち、今出すコマンド。決めるのは store）
+export function usePickerButtons(at: string | undefined): readonly PickerMenuCommandId[] {
   const defs = useInstance()
-  const items = useMenu(menu)
   return useMatomezuState(
-    useShallow(s =>
-      at === null ? [] : items.flatMap(item => menuCommands(item).find(id => isShown(defs, s, at, id)) ?? []),
-    ),
+    useShallow(s => (at === undefined ? [] : (pickerButtonsAt(defs, s, at) as PickerMenuCommandId[]))),
   )
 }

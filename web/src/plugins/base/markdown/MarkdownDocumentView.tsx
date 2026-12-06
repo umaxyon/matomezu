@@ -30,8 +30,7 @@ import styles from "./MarkdownDocumentView.module.css"
 import type { MarkdownBlock, MarkdownDocument, MarkdownInline, MarkdownRun, MarkdownTableCell } from "./parse"
 import type { SoftBreak } from "./soft-break"
 import { isSameRun, splitByRuns } from "./source-runs"
-import { isSourceText } from "./visible-text"
-import { splitWords, type WordLink } from "./word-links"
+import { splitWordsByRuns, type WordLink } from "./word-links"
 
 // 同じ文書なら描き直さない
 export const MarkdownDocumentView = memo(function MarkdownDocumentView({
@@ -247,42 +246,32 @@ function Inlines({ inlines }: { inlines: readonly MarkdownInline[] }) {
 function Inline({ inline }: { inline: MarkdownInline }): ReactNode {
   const words = useContext(WordLinkContext)
   switch (inline.kind) {
-    // 原文と同じ字の並びの字は、原文の中の頭の位置を data-markdown-at に付ける（検索の当たりを光らせる側が引く）。リンクにする所があれば、その所で割る。
-    // ほかの字（エスケープ・文字参照を含む字）は、見える字と原文の対応ごとに割る
+    // 字は、見える字と原文の対応ごとの要素に割り、原文の中の頭を data-markdown-at に付ける（置き換えなら終わりを data-markdown-end にも。検索の当たりを光らせる側が引く）。
+    // リンクにする所があれば、その所でも割る（目印はリンクの中の要素にだけ付ける）
     case "text": {
-      if (!isSourceText(inline)) return <Runs value={inline.value} runs={inline.runs} />
-      const head = inline.range.start - (words?.start ?? 0)
-      const own = words?.links.filter(l => l.at >= head && l.at + l.length <= head + inline.value.length) ?? []
-      if (!words || own.length === 0)
+      const own =
+        words?.links
+          .map(l => ({ ...l, at: l.at + words.start }))
+          .filter(l => l.at >= inline.range.start && l.at + l.length <= inline.range.end) ?? NO_LINKS
+      if (!words || own.length === 0) return <Runs value={inline.value} runs={inline.runs} />
+      return splitWordsByRuns(inline.value, inline.runs, own).map(piece => {
+        const key = piece.runs[0]?.at ?? 0
+        if (piece.kind === "text") return <Runs key={key} value={inline.value} runs={piece.runs} />
         return (
-          <span data-markdown-at={inline.range.start}>
-            <EmojiText text={inline.value} />
-          </span>
-        )
-      return splitWords(
-        inline.value,
-        own.map(l => ({ ...l, at: l.at - head })),
-      ).map(piece =>
-        piece.kind === "text" ? (
-          <span key={piece.at} data-markdown-at={inline.range.start + piece.at}>
-            <EmojiText text={piece.text} />
-          </span>
-        ) : (
           <a
-            key={piece.at}
+            key={key}
             href={`#${piece.target}`}
             className={styles.wordLink}
-            data-markdown-at={inline.range.start + piece.at}
             data-markdown-word-link={piece.target}
             onClick={e => {
               e.preventDefault()
               words.sink.current?.(piece.target, e.currentTarget)
             }}
           >
-            <EmojiText text={piece.text} />
+            <Runs value={inline.value} runs={piece.runs} />
           </a>
-        ),
-      )
+        )
+      })
     }
     case "strong":
       return (

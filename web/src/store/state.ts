@@ -5,7 +5,7 @@ import type { Actor } from "../core/actor"
 import type { Address } from "../core/address"
 import type { Annotations } from "../core/annotation"
 import type { AssetPut } from "../core/assets"
-import type { ControlCenterId, MessageKey, SkinId } from "../core/catalog"
+import type { CommandId, ControlCenterId, MessageKey, SkinId } from "../core/catalog"
 import { type ClipboardUse, type ClipTransfer, NO_WINDOW_CLIP, type WindowClip } from "../core/clipboard"
 import type { CoreCatalog } from "../core/core-catalog"
 import type { ActionOn } from "../core/def/action"
@@ -62,6 +62,7 @@ export interface MatomezuState {
   dialog: OpenedDialog | null
   contextMenu: OpenedContextMenu | null
   picker: OpenedPicker | null // 開いている右プレスメニュー（store/picker.ts）
+  pickerMenu: readonly CommandId[] // 右プレスボタンのコマンドの並び（ui が書く、パーツポジションを重ねたあとの UI マッピングの pickerMenu。右プレスメニューを開けるかに使う）
   toasts: readonly Toast[] // 出しているトースト（古い順）
   windowClip: WindowClip | typeof NO_WINDOW_CLIP // matomezuクリップ置き場（core/clipboard.ts。読み込み直すと消える）
   // ブックの id → 触れた（開いたか書いた）時刻（ISO 8601 の UTC）。ホストが知らせたもの（receive）で、無ければ空
@@ -310,6 +311,8 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   setHostPeers(peers: HostPeers): void
   // このホストのプラグインの版（hostPlugins）を入れる。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
   setHostPlugins(plugins: HostPlugins): void
+  // 右プレスボタンのコマンドの並びを commands にする（pickerMenu）。UI マッピングを渡す枠（ui/store-context.tsx）だけが使う（プラグインに渡す actions には入れない）
+  setPickerMenu(commands: readonly CommandId[]): void
   // 描く所が止まったプラグイン plugins を stoppedPlugins に足す。描く所を包む枠（ui/plugin-view-boundary.tsx）だけが使う（プラグインに渡す actions には入れない）
   addStoppedPlugins(plugins: readonly string[]): void
   // 承認待ちの AI 間メッセージを入れる（pendingMessages）。ホストクライアントだけが使う（プラグインに渡す actions には入れない）
@@ -416,6 +419,7 @@ export function initialState(
     dialog: null,
     contextMenu: null,
     picker: null,
+    pickerMenu: [],
     toasts: [],
     windowClip: NO_WINDOW_CLIP,
     touched: {},

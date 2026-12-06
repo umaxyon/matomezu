@@ -132,7 +132,6 @@ describe("UI マッピング", () => {
       "E211 layout no-stages: slot @matomezu/base:annotation-icon is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:corner-statuses is not opened by any placed widget",
       "E212 layout no-stages: menu @matomezu/base:stage-menu is not shown by any placed widget",
-      "E212 layout no-stages: menu @matomezu/base:picker-menu is not shown by any placed widget",
       "E213 layout no-stages: context menu @matomezu/base:library-entry-context is not opened by any placed widget or book view",
       "E213 layout no-stages: context menu @matomezu/base:library-reference-context is not opened by any placed widget or book view",
       "E213 layout no-stages: context menu @matomezu/base:library-folder-context is not opened by any placed widget or book view",
@@ -218,6 +217,11 @@ describe("UI マッピング", () => {
     const bad = { ...DEFAULT_LAYOUT, id: "bad", leadMenu: ["drawing.nope"] } as unknown as LayoutDef
     expect(checkLayout(bad, ui, commands, screens).map(problemText)).toEqual([
       "E209 layout bad: menu leadMenu has unknown command drawing.nope",
+    ])
+    // 右プレスボタンの並び（pickerMenu）も同じ
+    const badButtons = { ...DEFAULT_LAYOUT, id: "bad", pickerMenu: ["drawing.nope"] } as unknown as LayoutDef
+    expect(checkLayout(badButtons, ui, commands, screens).map(problemText)).toEqual([
+      "E209 layout bad: menu pickerMenu has unknown command drawing.nope",
     ])
     defineLayout({
       ...DEFAULT_LAYOUT,
@@ -368,7 +372,7 @@ describe("取り込んだプラグインの置き場所", () => {
     title: "Lead" as never,
     run: () => {},
     when: () => true,
-    place: { leadMenu: true },
+    place: { leadMenu: true, pickerMenu: true },
   })
   const added = definePluginUi(definePlugin({ id: "p", commands: [open, edit, note, lead] }), {
     widgets: [
@@ -409,6 +413,11 @@ describe("取り込んだプラグインの置き場所", () => {
     expect(layout.anchorMenu as readonly unknown[] | undefined).toEqual(["p:note"])
     // どのメニューにも先頭に置くコマンド（leadMenu）は、その並びの末尾に足す
     expect(layout.leadMenu as readonly unknown[] | undefined).toEqual([...(DEFAULT_LAYOUT.leadMenu ?? []), "p:lead"])
+    // 右プレスボタンの並び（pickerMenu）も、その並びの末尾に足す
+    expect(layout.pickerMenu as readonly unknown[] | undefined).toEqual([
+      ...(DEFAULT_LAYOUT.pickerMenu ?? []),
+      "p:lead",
+    ])
     expect(placeAdded(layout, [added])).toEqual(layout)
     const all = assembleUi([...BUILTIN_UI, added])
     const commandsWith = new Set([...commands, "p:open", "p:edit", "p:note", "p:lead"])
@@ -545,6 +554,12 @@ describe("組み込まれていないプラグインの物", () => {
       present,
     )
     expect(led.layout.leadMenu).toEqual([])
+    // 右プレスボタンの並び（pickerMenu）の持ち主のいないコマンドも除く
+    const buttons = skipAbsent(
+      { ...DEFAULT_LAYOUT, pickerMenu: ["@matomezu/line:line-note"] } as unknown as LayoutDef,
+      present,
+    )
+    expect(buttons.layout.pickerMenu).toEqual([])
     expect(noted.warnings.at(-1)?.params).toEqual({
       layout: DEFAULT_LAYOUT.id,
       kind: "command",

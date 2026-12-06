@@ -32,6 +32,7 @@ import {
 } from "../../core/window"
 import { stageView } from "../../core/workspace"
 import { NO_DIALOG } from "../dialogs"
+import { type PickerButtonShown, pickerOpenable } from "../picker"
 import type { Assembled } from "../plugin"
 import { ownedPluginState, placeOf, pluginValueOf } from "../plugin-state"
 import type { MatomezuState } from "../state"
@@ -55,6 +56,7 @@ import {
   type ScreenFrame,
   type StageCommandDef,
   UNKNOWN_PERFORMED,
+  withPickerOpenable,
   withScreenFrame,
   withUnreadableItems,
   withWorkspace,
@@ -246,11 +248,43 @@ export function callableHere(defs: Defs, id: CommandId | string): boolean {
   return !isVisitor(defs.actor) || commandDef(defs, id).shownToVisitors === true
 }
 
-// 呼ぶコマンドと文脈。文脈には、同じ場所でほかのコマンドを今押せるかを問う口を添える（givenEnabled）
+// 呼ぶコマンドと文脈。文脈には、同じ場所でほかのコマンドを今押せるかを問う口（givenEnabled）と、右プレスメニューを開けるかを求める物（withPickerOpenable）を添える
 function makeCalled(defs: Defs, state: MatomezuState, at: string, id: CommandId | string): Called | null {
   const c = calledWithoutAsk(defs, state, at, id)
-  if (c) givenEnabled.set(c.ctx, (other, arg) => isEnabled(defs, state, at, other as CommandId, arg))
+  if (!c) return c
+  givenEnabled.set(c.ctx, (other, arg) => isEnabled(defs, state, at, other as CommandId, arg))
+  withPickerOpenable(c.ctx, pickerOpenableAsked(defs, state, at))
   return c
+}
+
+// 呼ばれた所 at で右プレスメニューを開けるかを、読まれたときに 1 度だけ求める物。右プレスボタンの when を問う途中で、同じ物をまた読んだら（右プレスボタンに
+// 開くコマンド自身を並べたときなど）、開けないと答える
+function pickerOpenableAsked(defs: Defs, state: MatomezuState, at: string): () => boolean {
+  let answer: "asking" | boolean | null = null
+  return () => {
+    if (answer === "asking") return false
+    if (answer === null) {
+      answer = "asking"
+      answer = pickerOpenableAt(defs, state, at)
+    }
+    return answer
+  }
+}
+
+// 状態 state で、右プレスボタンのコマンドが開いた所で出ているか（コマンドの when）
+export const pickerButtonShown =
+  (defs: Defs, state: MatomezuState): PickerButtonShown =>
+  (at, command) =>
+    isShown(defs, state, at, command)
+
+// 開いた所 at で出ている右プレスボタン（UI マッピングの pickerMenu の並びのうち、今出すコマンド）
+export function pickerButtonsAt(defs: Defs, state: MatomezuState, at: string): CommandId[] {
+  return state.pickerMenu.filter(command => isShown(defs, state, at, command))
+}
+
+// 開いた所 at で、右プレスメニューを開けるか（store/picker.ts）
+export function pickerOpenableAt(defs: Defs, state: MatomezuState, at: string): boolean {
+  return pickerOpenable(defs.catalog.core, state, at, pickerButtonShown(defs, state))
 }
 
 function calledWithoutAsk(defs: Defs, state: MatomezuState, at: string, id: CommandId | string): Called | null {

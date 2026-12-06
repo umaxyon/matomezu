@@ -120,6 +120,9 @@ type PageMenuEntry =
     }[CommandId]
   | typeof SEPARATOR
 
+// 右プレスメニューに右プレスボタンとして並べられるコマンド: 引数を取らないもの
+export type PickerMenuCommandId = LeadMenuCommandId
+
 // 右クリックのメニューの区切り線（種類の違う項目の間に引く）
 export const SEPARATOR = "-"
 export type ContextMenuEntry<M extends ContextMenuId> = ContextMenuCommandId<M> | typeof SEPARATOR
@@ -141,6 +144,8 @@ export interface LayoutDef extends LayoutExtras {
   anchorMenu?: readonly AnchorMenuCommandId[]
   // ボタンから開くメニューを除く、どの右クリックのメニューにも、先頭に区切り線を挟んで置くコマンド
   leadMenu?: readonly LeadMenuCommandId[]
+  // 右プレスメニューに、ポインタを挟んで道具の並びの反対側に並べる右プレスボタンのコマンド。道具を並べない所でも、このどれかが出ていれば右プレスメニューを開く（store/picker.ts）
+  pickerMenu?: readonly PickerMenuCommandId[]
   // ページのメニュー（ContextMenuDef の kind が page）の共通の行: head をそのメニューの行の前に、tail を後ろに、区切り線を挟んで並べる（withPageMenus）
   pageMenu?: { head: readonly PageMenuEntry[]; tail: readonly PageMenuEntry[] }
 }
@@ -177,6 +182,7 @@ export function placeAddedWithWarnings(
   const contextMenus = { ...layout.contextMenus } as Record<string, readonly string[]>
   let anchorMenu = (layout.anchorMenu ?? []) as readonly string[]
   let leadMenu = (layout.leadMenu ?? []) as readonly string[]
+  let pickerMenu = (layout.pickerMenu ?? []) as readonly string[]
   for (const p of plugins) {
     const own = ownScreenSlots(p)
     const widgets = ((p as { ui?: { widgets?: readonly AnyWidgetDef[] } }).ui?.widgets ?? []).flatMap(w => {
@@ -213,9 +219,10 @@ export function placeAddedWithWarnings(
       }
       if (c.place?.anchorMenu && !anchorMenu.includes(c.id)) anchorMenu = [...anchorMenu, c.id]
       if (c.place?.leadMenu && !leadMenu.includes(c.id)) leadMenu = [...leadMenu, c.id]
+      if (c.place?.pickerMenu && !pickerMenu.includes(c.id)) pickerMenu = [...pickerMenu, c.id]
     }
   }
-  return { layout: { ...layout, slots, menus, contextMenus, anchorMenu, leadMenu } as LayoutDef, warnings }
+  return { layout: { ...layout, slots, menus, contextMenus, anchorMenu, leadMenu, pickerMenu } as LayoutDef, warnings }
 }
 
 // 並びの中の入れる位置: before のすぐ前・after のすぐ後ろ・どちらも書かなければ末尾。書いたウィジェットが並びに無ければ null
@@ -239,7 +246,7 @@ export function withPageMenus(layout: LayoutDef, pageMenus: ReadonlySet<string>)
   return { ...layout, contextMenus } as LayoutDef
 }
 
-// UI マッピングから、持ち主のプラグイン（id の頭）が組み込まれていない物を除く（ウィジェット・コマンド・スロット・メニュー・右クリックのメニュー・anchorMenu・leadMenu・pageMenu）。
+// UI マッピングから、持ち主のプラグイン（id の頭）が組み込まれていない物を除く（ウィジェット・コマンド・スロット・メニュー・右クリックのメニュー・anchorMenu・leadMenu・pageMenu・pickerMenu）。
 // 除いた物ごとに warning W010（plugin は無いプラグイン）。頭の無い名前（土台の言葉）と、持ち主がいる物は残す（無ければ checkLayout が error にする）
 export function skipAbsent(
   layout: LayoutDef,
@@ -273,6 +280,7 @@ export function skipAbsent(
   )
   const anchorMenu = (layout.anchorMenu ?? []).filter(id => keep("command", id))
   const leadMenu = (layout.leadMenu ?? []).filter(id => keep("command", id))
+  const pickerMenu = (layout.pickerMenu ?? []).filter(id => keep("command", id))
   const pageRows = (ids: readonly string[]) => tidySeparators(ids.filter(id => id === SEPARATOR || keep("command", id)))
   const pageMenu = layout.pageMenu && { head: pageRows(layout.pageMenu.head), tail: pageRows(layout.pageMenu.tail) }
   const skipped = {
@@ -282,6 +290,7 @@ export function skipAbsent(
     contextMenus: Object.fromEntries(contextMenus),
     anchorMenu,
     leadMenu,
+    pickerMenu,
     ...(pageMenu && { pageMenu }),
   } as LayoutDef
   return { layout: warnings.length > 0 ? skipped : layout, warnings }
@@ -348,6 +357,8 @@ export function checkLayout(
     if (!commands.has(id)) problems.push(problem("E209", { layout: layout.id, menu: "anchorMenu", command: id }))
   for (const id of layout.leadMenu ?? [])
     if (!commands.has(id)) problems.push(problem("E209", { layout: layout.id, menu: "leadMenu", command: id }))
+  for (const id of layout.pickerMenu ?? [])
+    if (!commands.has(id)) problems.push(problem("E209", { layout: layout.id, menu: "pickerMenu", command: id }))
   for (const id of [...(layout.pageMenu?.head ?? []), ...(layout.pageMenu?.tail ?? [])])
     if (id !== SEPARATOR && !commands.has(id))
       problems.push(problem("E209", { layout: layout.id, menu: "pageMenu", command: id }))

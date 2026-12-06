@@ -153,3 +153,19 @@ test("leadMenu の行（右プレスメニュー）は、パーツポジショ�
   expect(menuRows.length).toBeGreaterThan(0)
   for (const lead of DEFAULT_LAYOUT.leadMenu ?? []) expect(menuRows).not.toContain(lead)
 })
+
+test("右プレスボタンの並び（pickerMenu）は、ビルトインが名乗る id への差分で並べ替えて隠す。パーツポジションの区画にも出る", () => {
+  const ui = assembleUi(BUILTIN_UI)
+  const id = "@matomezu/base:picker-menu"
+  expect(ui.arrangeable.get(id)?.kind).toBe("pickerMenu")
+  const [mailbox, library, projects] = DEFAULT_LAYOUT.pickerMenu ?? []
+  const changes = { [id]: { order: [projects, mailbox, library] as string[], hidden: [library] as string[] } }
+  const arranged = withMappingChanges(DEFAULT_LAYOUT, changes, ui.arrangeable, new Set())
+  expect(arranged.pickerMenu).toEqual([projects, mailbox] as never)
+  const section = arrangementOf(DEFAULT_LAYOUT, changes, ui.arrangeable, ui.widgets, new Set()).find(s => s.id === id)
+  expect(section?.rows).toEqual([
+    { id: projects, hidden: false, guarded: false },
+    { id: mailbox, hidden: false, guarded: false },
+    { id: library, hidden: true, guarded: false },
+  ] as never)
+})

@@ -1,6 +1,6 @@
-// base の、利用者がパーツポジションで並べ替え・隠せるスロット・メニューと、項目を隠せる右クリックのメニュー（ui/arrangement.ts）。
+// base の、利用者がパーツポジションで並べ替え・隠せるスロット・メニュー・右プレスボタンの並びと、項目を隠せる右クリックのメニュー（ui/arrangement.ts）。
 // コーナーステータスは並べ替えだけ（隠すと、たたんだ伝言を開く道が無くなる）
-import type { ContextMenuDef, MenuDef, SlotDef } from "../../../ui/arrangement"
+import type { ContextMenuDef, MenuDef, PickerMenuDef, SlotDef } from "../../../ui/arrangement"
 import { kit } from "../kit"
 
 export const ARRANGED_SLOTS: readonly SlotDef[] = [
@@ -16,8 +16,14 @@ export const ARRANGED_SLOTS: readonly SlotDef[] = [
 
 export const ARRANGED_MENUS: readonly MenuDef[] = [
   { id: kit.name("stage-menu"), title: kit.message("Stage menu"), arrange: "both" },
-  { id: kit.name("picker-menu"), title: kit.message("Right-press buttons"), arrange: "both" },
 ]
+
+// UI マッピングの右プレスボタンの並び（pickerMenu）を、並べ替え・隠せる物として名乗る
+export const ARRANGED_PICKER_MENU: PickerMenuDef = {
+  id: kit.name("picker-menu"),
+  title: kit.message("Right-press buttons"),
+  arrange: "both",
+}
 
 export const ARRANGED_CONTEXT_MENUS: readonly ContextMenuDef[] = [
   { id: kit.name("library-entry-context"), title: kit.message("Right-click: library row") },
