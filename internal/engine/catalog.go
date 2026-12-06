@@ -25,7 +25,7 @@ const aiActionsTable = "actions"
 
 // AICatalogEntries は、MCP 公開ツールの actions が ids を受けたとき返す物: 一覧の表ごとに、id が ids にある物の全文（表の名前 → 並び）と、どの表にも無い id（unknown）。
 // 表が違えば同じ id があり得るので、表ごとに分けて返す。
-// どの表にも無い id がアクションの名前の終わりと一致するときは、1 つに決まるなら全文を返して正しい名前を添え（corrected: 渡した名前 → 正しい名前）、
+// どの表にも無い id がアクションの名前の終わりと一致するとき（actionsLike の決まり。プラグインの部分を間違えた id も）は、1 つに決まるなら全文を返して正しい名前を添え（corrected: 渡した名前 → 正しい名前）、
 // 2 つ以上なら選ばず候補の正しい名前だけを返す（ambiguous: 渡した名前 → 正しい名前の並び）
 func (e *Engine) AICatalogEntries(ids []string) json.RawMessage {
 	e.mu.Lock()
@@ -62,13 +62,17 @@ func (e *Engine) AICatalogEntries(ids []string) json.RawMessage {
 		if found[id] {
 			continue
 		}
-		hits, names := actionsEnding(tables[aiActionsTable], id)
+		hits, names := actionsLike(tables[aiActionsTable], id)
 		switch len(hits) {
 		case 0:
 			unknown = append(unknown, id)
 		case 1:
 			corrected[id] = names[0]
-			fixed = append(fixed, hits[0])
+			// 同じアクションの全文は 1 度だけ（ids で名指したか、ほかの id がもう正したなら足さない）
+			if !found[names[0]] {
+				found[names[0]] = true
+				fixed = append(fixed, hits[0])
+			}
 		default:
 			ambiguous[id] = names
 		}
@@ -108,18 +112,24 @@ func actionsEnding(list []json.RawMessage, name string) (hits []json.RawMessage,
 	return hits, names
 }
 
-// ActionsLike は、perform が無いと断ったアクション id に近い、AI に見せるアクションの id の並び（名前の順）: id で終わる物。
-// 無ければ、id の名前の部分（最後の : より後。プラグインの部分を間違えた id のため）で終わる物
+// ActionsLike は、perform が無いと断ったアクション id に近い、AI に見せるアクションの id の並び（名前の順。actionsLike の決まり）
 func (e *Engine) ActionsLike(id string) []string {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	var list []json.RawMessage
 	_ = json.Unmarshal(e.aiFields()[aiActionsTable], &list)
-	_, names := actionsEnding(list, id)
-	if i := strings.LastIndex(id, ":"); len(names) == 0 && i >= 0 {
-		_, names = actionsEnding(list, id[i+1:])
-	}
+	_, names := actionsLike(list, id)
 	return names
+}
+
+// actionsLike は、アクションの表 list のうち、id に近い物と、その id の並び（名前の順）: id で終わる物。
+// 無ければ、id の名前の部分（最後の : より後。プラグインの部分を間違えた id のため）で終わる物。actions の ids と perform の断りで同じ決まりを使う
+func actionsLike(list []json.RawMessage, id string) ([]json.RawMessage, []string) {
+	hits, names := actionsEnding(list, id)
+	if i := strings.LastIndex(id, ":"); len(hits) == 0 && i >= 0 {
+		return actionsEnding(list, id[i+1:])
+	}
+	return hits, names
 }
 
 // endsWithName は、full（@プラグイン:名前 の形）が、頭を省いた name で終わるか。区切りは : か /（名前の途中で切らない）
