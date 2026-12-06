@@ -28,6 +28,7 @@ import { drawsMarkdownImage, footnoteFragment, footnoteRefFragment } from "./lin
 import styles from "./MarkdownDocumentView.module.css"
 import type { MarkdownBlock, MarkdownDocument, MarkdownInline, MarkdownTableCell } from "./parse"
 import type { SoftBreak } from "./soft-break"
+import { isSourceText } from "./visible-text"
 import { splitWords, type WordLink } from "./word-links"
 
 // 同じ文書なら描き直さない
@@ -246,7 +247,7 @@ function Inline({ inline }: { inline: MarkdownInline }): ReactNode {
   switch (inline.kind) {
     // 原文と同じ字の並びの字は、原文の中の頭の位置を data-markdown-at に付ける（検索の当たりを光らせる側が引く）。リンクにする所があれば、その所で割る
     case "text": {
-      if (inline.range.end - inline.range.start !== inline.value.length) return <EmojiText text={inline.value} />
+      if (!isSourceText(inline)) return <EmojiText text={inline.value} />
       const head = inline.range.start - (words?.start ?? 0)
       const own = words?.links.filter(l => l.at >= head && l.at + l.length <= head + inline.value.length) ?? []
       if (!words || own.length === 0)
