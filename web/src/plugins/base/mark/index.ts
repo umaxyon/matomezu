@@ -79,7 +79,10 @@ export const MARK_READ = kit.defineAction({
   args: ID_ARGS,
   run: ({ annotations, ...on }, args, ctx) => {
     const found = annotations.find(a => a.id === args.mark && isMark(a))
-    if (!found || (found.props as MarkProps).readAt || !mayAnswer(found, ctx.actor)) return null
+    if (!found) return { declined: `no such mark: ${args.mark}` }
+    if ((found.props as MarkProps).readAt) return { declined: `the mark ${args.mark} is read already` }
+    if (!mayAnswer(found, ctx.actor))
+      return { declined: `the mark ${args.mark} is sent to another workroom, not yours` }
     const next = annotations.map(a =>
       a === found ? { ...a, props: { ...(a.props as MarkProps), readAt: ctx.now } } : a,
     )
@@ -97,7 +100,9 @@ export const MARK_REMOVE = kit.defineAction({
   args: ID_ARGS,
   run: ({ annotations, ...on }, args, ctx) => {
     const found = annotations.find(a => a.id === args.mark && isMark(a))
-    if (!found || !mayAnswer(found, ctx.actor)) return null
+    if (!found) return { declined: `no such mark: ${args.mark}` }
+    if (!mayAnswer(found, ctx.actor))
+      return { declined: `the mark ${args.mark} is sent to another workroom, not yours` }
     return { next: { ...on, annotations: annotations.filter(a => a !== found) }, result: {} }
   },
 })

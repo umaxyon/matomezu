@@ -103,7 +103,7 @@ export const SCRAP_CUT = kit.defineAction({
   userOnly: true,
   args: ScrapSchema.refine(scrapScaleFits, SCRAP_SCALE_TOO_SMALL),
   run: (now, args, ctx) => {
-    if (now !== "none") return null
+    if (now !== "none") return { declined: "this cuts out a new scrap: leave on out" }
     const next = { id: ctx.newId(), ...args, cutAt: ctx.now }
     return { next, result: { scrap: next.id } }
   },
@@ -117,7 +117,8 @@ export const SCRAP_REMOVE = kit.defineAction({
   target: SCRAP.id,
   userOnly: true,
   args: z.strictObject({}),
-  run: now => (now === "none" ? null : { next: "removed" as const, result: {} }),
+  run: now =>
+    now === "none" ? { declined: "name the scrap to remove with on.record" } : { next: "removed" as const, result: {} },
 })
 
 // 可変ページの中身をずらした量（px。ページのずらした印刷区画の数 × 紙の大きさ）

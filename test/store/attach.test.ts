@@ -145,5 +145,5 @@ test("線を置けないタイプが line-connect を足していても、線を
   const from = a.ok ? (a.result as { item: string }).item : ""
   const to = b.ok ? (b.result as { item: string }).item : ""
   const done = instance.actions.perform("@matomezu/line:line-connect", { from, to }, { page: p })
-  expect(done).toEqual({ ok: false, reason: "refused" })
+  expect(done).toMatchObject({ ok: false, reason: "refused" })
 })

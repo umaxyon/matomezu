@@ -7,6 +7,7 @@ import type { CatalogCheckDef } from "../../../core/core-catalog"
 import type { PermissionCheck } from "../../../core/def/permission"
 import type { Where } from "../../../core/def/permission-scope"
 import { problem } from "../../../core/errors"
+import { idInText } from "../../../core/id-in-text"
 import type { ItemPage } from "../../../core/placed"
 import { sameData } from "../../../core/same"
 import type { Book, BookMeta } from "../../../core/schema/book"
@@ -55,7 +56,7 @@ export const BOOK_LOCK = kit.defineAction({
   args: z.strictObject({}),
   run: book => {
     const next = lockBook(book, true)
-    return next ? { next, result: {} } : null
+    return next ? { next, result: {} } : { declined: "the book is locked already" }
   },
 })
 
@@ -72,7 +73,7 @@ export const BOOK_UNLOCK = kit.defineAction({
   args: z.strictObject({}),
   run: book => {
     const next = lockBook(book, false)
-    return next ? { next, result: {} } : null
+    return next ? { next, result: {} } : { declined: "the book is not locked" }
   },
 })
 
@@ -88,7 +89,7 @@ export const PAGE_LOCK = kit.defineAction({
   permissionScope: "page",
   run: page => {
     const next = lockPage(page, true)
-    return next ? { next, result: {} } : null
+    return next ? { next, result: {} } : { declined: `the page ${idInText(page.id)} is locked already` }
   },
 })
 
@@ -105,7 +106,7 @@ export const PAGE_UNLOCK = kit.defineAction({
   permissionScope: "page",
   run: page => {
     const next = lockPage(page, false)
-    return next ? { next, result: {} } : null
+    return next ? { next, result: {} } : { declined: `the page ${idInText(page.id)} is not locked` }
   },
 })
 

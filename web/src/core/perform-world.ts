@@ -36,6 +36,7 @@ import {
 } from "./mediator"
 import {
   type BinderOutsideBook,
+  brokenResult,
   languageTitleTaken,
   type NoPage,
   noPage,
@@ -43,6 +44,7 @@ import {
   type PageOutsideBook,
   performById,
   type Refused,
+  refusedWith,
   titleTaken,
 } from "./perform"
 import { isRecordTarget } from "./perform-checks"
@@ -106,8 +108,11 @@ export type PerformedIn =
   // 要る行が世界に無いか、中身を持っていない（常駐は、その行を足して行い直す）。books は、フォローステップがバックヤードの中に行う事の先のブックか、
   // ブックが新しく置いた参照エントリの指す先か、中身を持っていないページの id
   | { ok: false; reason: "needs-rows"; books: readonly string[] }
-  | { ok: false; reason: "no-book" }
+  | NoBook
   | { ok: false; reason: "no-record"; detail: string }
+
+// 宛先のブックが無い。detail は、on の形が取り違えだったときの AI への説明
+type NoBook = { ok: false; reason: "no-book"; detail?: string }
 
 // ページかアノテーションが対象のアクションの宛先（on のページ）と、そのページを持っているブック（どのブックにも入っていなければ、そのページと、認可ステップに見せるフォルダの列）。
 // performIn と permittedIn で同じ決まりを使う。ゴミ箱の中のページ（ゴミ箱のブックのページも）は、無いものとする
@@ -275,6 +280,45 @@ function withBoundGone(catalog: CoreCatalog, world: World, done: Extract<Perform
   return { ...done, records: [...records, ...removed.values()] }
 }
 
+// アクションの対象 target に、宛先 on の形が合わなければ、その断り（合えば undefined）。performIn と permittedIn の頭で、行の足りなさを見る前に同じ決まりで確かめる。
+// 書庫と利用者の設定は on を取らない。ブックは on.book、ページは on.page、アノテーションは on.page か、on.record と on.subject（アノテーションを受ける種類）を取る。
+// 対象の定義が足した種類（レコード）は on.record を取る（無ければ新しく作る）
+function onRefusal(
+  catalog: CoreCatalog,
+  target: ActionTarget | undefined,
+  on: ActionOn | undefined,
+): Refused | NoBook | undefined {
+  if (on === undefined || target === undefined) return undefined
+  const given = "record" in on ? "on.record" : "page" in on ? "on.page" : "on.book"
+  if (target === "library" || target === "settings")
+    return { ok: false, reason: "refused", detail: `this action takes no on (its target is ${target}): leave on out` }
+  if ("subject" in on && on.subject !== undefined && target !== "annotations")
+    return { ok: false, reason: "refused", detail: "on.subject is only for an annotation action on a record" }
+  if (isRecordTarget(catalog, target) && given !== "on.record")
+    return {
+      ok: false,
+      reason: "refused",
+      detail: `this action (target: ${target}) takes on.record, or no on to make a new record; not ${given}`,
+    }
+  if (target === "book" && given !== "on.book")
+    return { ok: false, reason: "no-book", detail: `this action (target: book) takes on.book, not ${given}` }
+  if (target === "page" && given !== "on.page")
+    return { ok: false, reason: "no-page", detail: `this action (target: page) takes on.page, not ${given}` }
+  if (target !== "annotations") return undefined
+  if ("book" in on)
+    return {
+      ok: false,
+      reason: "no-page",
+      detail: "this action (target: annotations) takes on.page, or on.record with on.subject, not on.book",
+    }
+  if (!("record" in on)) return undefined
+  if (on.subject === undefined)
+    return { ok: false, reason: "refused", detail: "on.subject (the kind of the record) goes with on.record" }
+  if (!catalog.subjects.get(on.subject)?.annotations)
+    return { ok: false, reason: "refused", detail: `the records of ${on.subject} take no annotations` }
+  return undefined
+}
+
 // アノテーションが対象のアクション id を、on の種類 subject の record のレコードのアノテーションに行う（種類が受けなければ断る）
 function performOnRecord(
   world: World,
@@ -283,11 +327,7 @@ function performOnRecord(
   args: unknown,
   ctx: ActionContext,
 ): PerformedIn {
-  const { record: recordId, subject } = on
-  if (subject === undefined)
-    return { ok: false, reason: "refused", detail: "on.subject (the kind of the record) goes with on.record" }
-  if (!ctx.catalog.subjects.get(subject)?.annotations)
-    return { ok: false, reason: "refused", detail: `the records of ${subject} take no annotations` }
+  const { record: recordId, subject = "" } = on // subject は onRefusal が確かめた
   const record = (world.source ?? sourceOf(world.records)).byId(subject, recordId)
   if (record === undefined) return noRecord(ctx.catalog, subject, recordId)
   const annotations = world.recordAnnotations?.(subject, recordId) ?? []
@@ -311,9 +351,8 @@ function performed(
   const naming = namingOf(given.catalog, world.settings)
   const ctx: ActionContext = { ...given, naming, ...settingIn(given.catalog, world.settings, id), ...inputsOf(world) }
   const target: ActionTarget | undefined = ctx.catalog.actions.get(id)?.target
-  // on の subject は、アノテーションが対象のアクションを、レコードのアノテーションに行うときだけ
-  if (on && "subject" in on && on.subject !== undefined && target !== "annotations")
-    return { ok: false, reason: "refused", detail: "on.subject is only for an annotation action on a record" }
+  const wrongOn = onRefusal(ctx.catalog, target, on)
+  if (wrongOn) return wrongOn
   if (target === "annotations" && on && "record" in on) return performOnRecord(world, on, id, args, ctx)
   const unheld = unheldFor(ctx.catalog, world, target, id, args, on)
   if (unheld.length > 0) return { ok: false, reason: "needs-rows", books: unheld }
@@ -325,7 +364,7 @@ function performed(
     const changed =
       "binder" in at
         ? changedLibrary(naming, world, performById(at, id, args, ctx))
-        : changedBook(ctx.naming, world, at, performById(at, id, args, ctx))
+        : changedBook(ctx.naming, world, at, id, performById(at, id, args, ctx))
     return changed.ok ? withOthersFollowed(world, ctx, id, changed, []) : changed
   }
   if (target === "annotations") {
@@ -345,7 +384,7 @@ function performed(
     const changed =
       at.book === NOT_IN_BOOK
         ? changedPage(ctx.naming, world, at, performById(at, id, args, ctx))
-        : changedBook(ctx.naming, world, at.book, performById(at, id, args, ctx))
+        : changedBook(ctx.naming, world, at.book, id, performById(at, id, args, ctx))
     return changed.ok ? withOthersFollowed(world, ctx, id, changed, []) : changed
   }
   if (target === "library") {
@@ -395,7 +434,10 @@ function changedLibrary(naming: Naming, world: World, done: ReturnType<typeof pe
   // 木の決まりを守っていた世界は、行った後も守る
   const changes = placedChanges(world, made)
   const after = withChanges(world, changes)
-  if (!treeHolds(after)) return { ok: false, reason: "refused" }
+  if (!treeHolds(after))
+    return refusedWith(
+      "it would break the library's tree (such as a folder put into itself or into a book, or a system folder moved out of the library home)",
+    )
   const clashes = titleClashes(after, naming)
   if (clashes.length > 0) return titleTaken(after, clashes, naming)
   const changed: Record<string, readonly Annotation[]> = {}
@@ -425,19 +467,29 @@ function changedLibrary(naming: Naming, world: World, done: ReturnType<typeof pe
 const collides = (world: Library, before: readonly Book[], changes: TableChanges): boolean =>
   createdIn(before, changes).some(id => id in world.pages || id in world.folders)
 
-// ブックを変えるアクションの結果 done を、変わった物だけの形にする（book は行う前のブック。残れなくなったほかのブックの参照エントリも外す）。
+// ブックを変えるアクション id の結果 done を、変わった物だけの形にする（book は行う前のブック。残れなくなったほかのブックの参照エントリも外す）。
 // ブックの id を変えていたら断り、変わったページでは無くなった物をアノテーションのアンカーから外し、無くなったページのアノテーションは消す（名前は naming で引く）
-function changedBook(naming: Naming, world: World, book: Book, done: ReturnType<typeof performById>): PerformedIn {
+function changedBook(
+  naming: Naming,
+  world: World,
+  book: Book,
+  id: string,
+  done: ReturnType<typeof performById>,
+): PerformedIn {
   if (!done.ok) return done
   const next = done.next as Book
-  if (next.id !== book.id) return { ok: false, reason: "refused" }
+  if (next.id !== book.id) return brokenResult(id, "the rule that a book keeps its id")
   if (next === book) return { ok: true, result: done.result }
   const own = changesBetween([book], [next])
-  if (collides(world, [book], own)) return { ok: false, reason: "refused" }
+  if (collides(world, [book], own))
+    return brokenResult(id, "the rule that a new page or binder takes an id not in the library")
   const after = withChanges(world, own)
   const unread = unreadTargets(after, book, next)
   if (unread.length > 0) return { ok: false, reason: "needs-rows", books: unread }
-  if (!newReferencesHold(after, book, next)) return { ok: false, reason: "refused" }
+  if (!newReferencesHold(after, book, next))
+    return refusedWith(
+      "a reference entry can point only at a book, binder or page in sight (not in the trash, not in this book, not in a backyard; a page not in a binder)",
+    )
   // ページやバインダを消して・入れ替えて、ほかのブックの参照エントリが残れなくなったら、同じ書き込みで外す
   // （残れなくなるのはフォルダの並びが変わったときだけなので、ページの中身だけの変わりでは確かめない）
   const dead = Object.keys(own.folders).length === 0 ? {} : deadReferences(after)
@@ -484,7 +536,7 @@ function changedPage(
     return row?.kind === "page" ? [row] : []
   })
   if (mates.some(p => p.paper !== next.paper || p.orientation !== next.orientation))
-    return { ok: false, reason: "refused" }
+    return refusedWith("the pages of a binder share one paper size and orientation; change them on the binder")
   if (next.title !== at.held.title) {
     const after = withChanges(world, changes)
     const clashes = titleClashes(after, naming)
@@ -758,18 +810,18 @@ export function permittedIn(
   args: unknown,
   on: ActionOn | undefined,
   given: PermitContext,
-): Permitted | Refused | { ok: false; reason: "no-book" } | ReturnType<typeof noRecord> {
+): Permitted | Refused | NoBook | ReturnType<typeof noRecord> {
   const ctx: PermitContext = { ...given, ...inputsOf(world) }
   const target: ActionTarget | undefined = ctx.catalog.actions.get(id)?.target
+  const wrongOn = onRefusal(ctx.catalog, target, on)
+  if (wrongOn) return wrongOn
   if (target === "book") {
     const at = targetLineupIn(ctx.catalog, world, id, on, bookMetaOf)
     return at ? permitted(at, id, args, ctx) : { ok: false, reason: "no-book" }
   }
   // レコードのアノテーションは、行うときと同じく、そのレコードのアノテーションに行う物として問う
   if (target === "annotations" && on && "record" in on) {
-    const subject = "subject" in on ? on.subject : undefined
-    if (subject === undefined || !ctx.catalog.subjects.get(subject)?.annotations)
-      return { ok: false, reason: "refused", detail: "on.subject (the kind of the record) goes with on.record" }
+    const subject = ("subject" in on ? on.subject : undefined) ?? "" // onRefusal が確かめた
     const source = world.source ?? sourceOf(world.records)
     const record = source.byId(subject, on.record)
     if (record === undefined) return noRecord(ctx.catalog, subject, on.record)

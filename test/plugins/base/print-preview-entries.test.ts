@@ -168,13 +168,13 @@ test("ブックが対象のアクションは、ブックの外のバインダ�
   } as unknown as typeof CORE_CATALOG
   const world = worldOf()
   const refused = { ok: false, reason: "refused" } as never
-  expect(performIn(world, SNEAK, { type: SLIDE, settings: { [FLOW]: "row" } }, { book: "n1" }, ctxOf(catalog))).toEqual(
-    refused,
-  )
+  expect(
+    performIn(world, SNEAK, { type: SLIDE, settings: { [FLOW]: "row" } }, { book: "n1" }, ctxOf(catalog)),
+  ).toMatchObject(refused)
   const withValue = { ...world, ...(after(world, { entry: "n1", settings: { [FLOW]: "row" } }) as Library) }
   expect(
     performIn(withValue, SNEAK, { type: SLIDE, settings: { [FLOW]: "column" } }, { book: "n1" }, ctxOf(catalog)),
-  ).toEqual(refused)
+  ).toMatchObject(refused)
   const rows: [string, unknown, typeof catalog][] = [
     [SNEAK, { type: SLIDE }, catalog],
     ["@matomezu/base:page-add", { type: SLIDE, into: { binder: "n1" } }, CORE_CATALOG],

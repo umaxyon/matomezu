@@ -113,9 +113,10 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
   writes: [MAIL.id],
   args: z.strictObject({ book: BOOK, binder: idRef(z.string().min(1)) }),
   run: (now, args, ctx) => {
-    if (now !== "none") return null
+    if (now !== "none") return { declined: "this opens a new answer sheet: leave on out" }
     const room = workroomOfActor(ctx.actor)
-    if (room === NO_WORKROOM) return null
+    if (room === NO_WORKROOM)
+      return { declined: "you are not in a workroom: only an AI in a workroom opens an answer sheet" }
     const book = ctx.books?.[args.book]
     if (!book) return { declined: `there is no book ${idInText(args.book)}` }
     const pages = questionPages(ctx.catalog, book, args.binder)
@@ -131,7 +132,7 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
             : `the binder has answer sheet ${idInText(open.id)} another workroom opened, which the user has not submitted or cancelled: wait until the user does`,
       }
     const binder = findBinder(book, args.binder)
-    if (binder === NO_BINDER) return null
+    if (binder === NO_BINDER) return { declined: `there is no binder ${idInText(args.binder)} in the book` }
     const id = ctx.newId()
     const next: AnswerSheet = {
       id,
@@ -146,7 +147,8 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
     // 同じ書き込みで、クエスチョンの最初のページを指すクエスチョン郵便を足す
     const first = pages[0]
     const from = workroomName(ctx, room)
-    if (!first || !from) return null
+    if (!first) return { declined: `the binder ${idInText(args.binder)} has no question pages` }
+    if (!from) return { declined: `your workroom ${idInText(room)} is not there` }
     const mail = mailAdded(mailNumbered(ctx), {
       mail: QUESTION_MAIL.id,
       from,
@@ -154,7 +156,7 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
       to: { book: args.book, page: first.id },
       props: { sheet: id, title: binder.title } satisfies QuestionMailProps,
     })
-    if (!mail) return null
+    if ("declined" in mail) return mail
     return {
       next,
       others: [
@@ -167,13 +169,14 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
   },
 })
 
-// シート sheet の、ブック book の中のクエスチョンのページ（book がシートのブックでなければ null、ブックかバインダが無ければ理由）
+// シート sheet の、ブック book の中のクエスチョンのページ（book がシートのブックでないか、ブックかバインダが無ければ理由）
 function sheetPages(
   ctx: ActionContext,
   sheet: AnswerSheet,
   book: string,
-): { book: StageLineup; pages: readonly ItemPage[] } | { declined: string } | null {
-  if (book !== sheet.book) return null
+): { book: StageLineup; pages: readonly ItemPage[] } | { declined: string } {
+  if (book !== sheet.book)
+    return { declined: `the question of the sheet is in book ${idInText(sheet.book)}, not ${idInText(book)}` }
   const lineup = ctx.books?.[book]
   if (!lineup) return { declined: `there is no book ${idInText(book)}` }
   const pages = questionPages(ctx.catalog, lineup, sheet.binder)
@@ -192,9 +195,15 @@ export const ANSWER_SHEET_ANSWER = kit.defineAction({
   args: z.strictObject({ book: BOOK, page: idRef(z.string().min(1)), answer: z.unknown().optional() }),
   run: (now, args, ctx) => {
     const sheet = answering(now)
-    if (!sheet) return null
+    if (!sheet)
+      return {
+        declined:
+          now === "none"
+            ? "name the answer sheet with on.record"
+            : `the sheet ${idInText(now.id)} is ${now.state}, not answering`,
+      }
     const found = sheetPages(ctx, sheet, args.book)
-    if (!found || "declined" in found) return found
+    if ("declined" in found) return found
     const page = found.pages.find(p => p.id === args.page)
     if (!page) return { declined: `page ${idInText(args.page)} is not a question page of the sheet` }
     if (args.answer === undefined) {
@@ -250,8 +259,17 @@ export const ANSWER_SHEET_SETTLE = kit.defineAction({
   // book はクエスチョンが入っているブック（画面が渡す。シートのブックと違えば断る）
   args: z.strictObject({ sheet: z.string().min(1), book: BOOK, outcome: z.enum(["submitted", "cancelled"]) }),
   run: (library, args, ctx) => {
-    const sheet = answering((ctx.record?.(ANSWER_SHEET.id, args.sheet) ?? "none") as AnswerSheet | "none")
-    if (!sheet || sheet.book !== args.book) return null
+    const read = (ctx.record?.(ANSWER_SHEET.id, args.sheet) ?? "none") as AnswerSheet | "none"
+    const sheet = answering(read)
+    if (!sheet)
+      return {
+        declined:
+          read === "none"
+            ? `no such answer sheet: ${idInText(args.sheet)}`
+            : `the sheet ${idInText(args.sheet)} is ${read.state}, not answering`,
+      }
+    if (sheet.book !== args.book)
+      return { declined: `the question of the sheet is in book ${idInText(sheet.book)}, not ${idInText(args.book)}` }
     const name = workroomName(ctx, sheet.workroom)
     const closed = { subject: ANSWER_SHEET.id, book: sheet.book, key: sheet.id, outcome: "closed" as const }
     if (args.outcome === "cancelled")
@@ -326,7 +344,7 @@ export const ANSWER_SHEET_WITHDRAW = kit.defineAction({
   target: ANSWER_SHEET.id,
   args: z.strictObject({}),
   run: (now, _args, ctx) => {
-    if (now === "none") return null
+    if (now === "none") return { declined: "name the answer sheet to withdraw with on.record" }
     if (workroomOfActor(ctx.actor) !== now.workroom) return { declined: "only the AI that asked can withdraw it" }
     const sheet = answering(now)
     if (!sheet) return { declined: `the sheet is already ${now.state}` }
