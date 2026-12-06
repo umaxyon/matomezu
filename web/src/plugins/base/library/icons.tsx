@@ -99,7 +99,7 @@ export function RowIcon({
   ) : undefined
   return (
     <span className={picture === undefined ? className : `${className} ${styles.typed}`}>
-      {picture ?? (row.kind === "reference" ? null : iconOf(row.kind))}
+      {picture ?? (row.kind === "reference" ? null : row.kind === "record" ? PAGE : iconOf(row.kind))}
       {row.adminBook && (
         <span className={styles.rowCrown}>
           <CrownIcon width={className === styles.bigIcon ? 18 : 9} gold />

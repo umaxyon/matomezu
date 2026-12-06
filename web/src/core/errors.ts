@@ -74,6 +74,7 @@ export const ERRORS = {
   E096: "action {id}: searchReplace for item {item}, which {first} already replaces (one action per item)",
   E097: "command {id}: keyLabelFrom names unknown command {command}",
   E098: "command {id}: keyLabelFrom names {command}, which borrows its key label too (a key label is borrowed only once)",
+  E099: "systemFolder {id}: it shows records (shownRecords), but it does not hold nothing (holdsNothing), so the shown rows would mix with what is put in it",
   E062: "pageType {id}: settings has {setting}, which is not a page setting (its holder is not page)",
   E063: 'action {id}: its permissionScope is "book" (no page named), so its attach cannot have {attach} (they depend on a page type)',
   E064: "setting {id}: a page or outermost setting needs holder (page or outermost)",
@@ -122,6 +123,7 @@ export const ERRORS = {
   E141: "widget {id}: it shows the system folder {folder} in place of its contents, but that system folder does not hold nothing (holdsNothing), so things put in it would not be seen",
   E142: "subject {id}: {field} is {key}, which is not one of its keys",
   E143: "subject {id}: aiListed has list, which needs aiList (it orders the list of the records left out)",
+  E144: "systemFolder {id}: shownRecords reads subject {subject}, which is not in the catalog",
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",
