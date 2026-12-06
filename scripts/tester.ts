@@ -1,7 +1,7 @@
 // テスターのスクリプト。マージ用ブランチ integration の先頭で全部のテストを流し、通れば main をそこまで fast-forward して push し、開発の常駐を作り直す。
 // テスターの AI がバックグラウンドで流し、1 回の区切りごとに書き出し（TesterReport の json）を標準出力に出して終わる。AI はそれで送り、また流す
 //   bun scripts/tester.ts [--main <dir>] [--queue <dir>] [--port <ポート>] [--no-rebuild] [--no-push] [--poll <秒>]
-//   --main: main を checkout している worktree（既定はこのスクリプトのあるリポジトリ）
+//   --main: main を checkout している worktree（既定は、このスクリプトのあるリポジトリの worktree から探す）
 //   --queue: テストを流す worktree（既定は main の worktree の隣の matomezu-merge-queue。無ければ作る）
 //   --port: 作り直す開発の常駐の待ち受け（既定は、main の .dev-home の常駐が server.json に書いたポート）
 //   --poll: integration の動きを見る間（秒。既定は 20）
@@ -23,6 +23,7 @@
 // lint と typecheck は誤りをファイルと誤りの文で見分け、ほかは落ちたテストで見分ける（keyOf）。
 // 状態（前に流した先頭・red・main の側の落ち・揺れた数）は queueDir の tester/state.json に持つ。書き出しは tester/last.json にも残す。
 // HISTORY には、red（赤くなった）・green（戻った）・main（main を進めた）・reverted・stuck・undecided・flaky を足す（赤い時間を測るため）
+import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import {
@@ -606,8 +607,10 @@ function revertOne(o: TesterOptions, c: Culprit): Reverted | string {
 export const TESTER_USAGE =
   "bun scripts/tester.ts [--main <dir>] [--queue <dir>] [--port <ポート>] [--no-rebuild] [--no-push] [--poll <秒>]"
 
-function parseArgs(argv: string[]): TesterOptions | undefined {
-  let main = dirname(import.meta.dir)
+type Args = { main?: string; queue?: string; port?: string; rebuild: boolean; push: boolean; pollMs: number }
+
+function parseArgs(argv: string[]): Args | undefined {
+  let main: string | undefined
   let queue: string | undefined
   let port: string | undefined
   let rebuildOn = true
@@ -624,33 +627,73 @@ function parseArgs(argv: string[]): TesterOptions | undefined {
     else return undefined
   }
   if (!Number.isFinite(poll) || poll <= 0) return undefined
-  return {
-    main,
-    queue: queue ?? join(dirname(main), "matomezu-merge-queue"),
-    addr: `127.0.0.1:${port ?? devPort(main)}`,
-    logs: queueDir(commonDir(main)),
-    rebuild: rebuildOn,
-    push,
-    pollMs: poll * 1000,
+  return { main, queue, port, rebuild: rebuildOn, push, pollMs: poll * 1000 }
+}
+
+const optionsOf = (main: string, a: Args): TesterOptions => ({
+  main,
+  queue: a.queue ?? join(dirname(main), "matomezu-merge-queue"),
+  addr: `127.0.0.1:${a.port ?? devPort(main)}`,
+  logs: queueDir(commonDir(main)),
+  rebuild: a.rebuild,
+  push: a.push,
+  pollMs: a.pollMs,
+})
+
+// repo の worktree のうち、main を checkout している物（git worktree list --porcelain から）
+export function mainWorktree(repo: string): string | undefined {
+  for (const block of git(repo, "worktree", "list", "--porcelain").split("\n\n")) {
+    const lines = block.split("\n")
+    if (lines.includes("branch refs/heads/main"))
+      return lines.find(l => l.startsWith("worktree "))?.slice("worktree ".length)
   }
+  return undefined
+}
+
+// テスターが進める main の worktree。given（--main）が無ければ repo の worktree から探す。決められなければ理由
+export function mainOf(repo: string, given?: string): { main: string } | { why: string } {
+  if (given === undefined) {
+    const found = mainWorktree(repo)
+    return found
+      ? { main: found }
+      : { why: "main を checkout している worktree が無い（--main で main の worktree を渡す）" }
+  }
+  const head = spawnSync("git", ["symbolic-ref", "-q", "HEAD"], { cwd: given, encoding: "utf8" })
+  if (head.status === 0 && head.stdout.trim() === "refs/heads/main") return { main: given }
+  return { why: `${given} は main を checkout していない（--main で main の worktree を渡す）` }
+}
+
+// main の worktree を決められなかった回の書き出し
+export const unplacedReport = (repo: string, why: string, at: Date): TesterReport => ({
+  kind: "main-side",
+  at: at.toISOString(),
+  integration: refOf(repo, INTEGRATION_REF) ?? "",
+  main: refOf(repo, "refs/heads/main") ?? "",
+  integrated: [],
+  why,
+})
+
+function writeReport(common: string, r: TesterReport): void {
+  mkdirSync(testerDir(common), { recursive: true })
+  writeFileSync(join(testerDir(common), "last.json"), JSON.stringify(r, null, 2))
+  console.log(JSON.stringify(r, null, 2))
 }
 
 if (import.meta.main) {
   // テストのロックを持って流すので、中で queue-lock.ts が流れてもロックを取らせない
   process.env.MERGE_QUEUE_LOCKED = "1"
-  const o = parseArgs(process.argv.slice(2))
-  if (!o) {
+  const a = parseArgs(process.argv.slice(2))
+  if (!a) {
     console.error(TESTER_USAGE)
     process.exit(2)
   }
-  if (git(o.main, "symbolic-ref", "-q", "HEAD") !== "refs/heads/main") {
-    console.error(`${o.main} は main を checkout していない（--main で main の worktree を渡す）`)
-    process.exit(2)
+  const repo = dirname(import.meta.dir)
+  const placed = mainOf(repo, a.main)
+  if ("why" in placed) {
+    writeReport(commonDir(repo), unplacedReport(repo, placed.why, new Date()))
+    process.exit(1)
   }
-  const r = await once(o)
-  const common = commonDir(o.main)
-  mkdirSync(testerDir(common), { recursive: true })
-  writeFileSync(join(testerDir(common), "last.json"), JSON.stringify(r, null, 2))
-  console.log(JSON.stringify(r, null, 2))
+  const r = await once(optionsOf(placed.main, a))
+  writeReport(commonDir(placed.main), r)
   process.exit(r.kind === "passed" ? 0 : 1)
 }
