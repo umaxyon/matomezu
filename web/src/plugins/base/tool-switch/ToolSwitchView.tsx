@@ -2,7 +2,8 @@
 // 道具が 3 つ以上なら輪に並べ、今の道具を手前に大きく、残りを奥に小さく薄く、少し下げて控えさせる（3 つなら左右の奥に）。
 // 右が次（押すと来る）、左が前。道具が変わると、輪を近い向きへ 1 つ分回して入れ替える。
 // 道具が 2 つなら横に並べ、今の道具の下に丸を敷く。道具が変わると、丸が横へ動き、絵は大きさと濃さを入れ替える。道具を使わない所では描かない。
-// fill なら、置いたフレックスボックスいっぱいに広がる（枠や地は置く側が描く）
+// fill なら、置いたフレックスボックスいっぱいに広がる（枠や地は置く側が描き、角は置く側の角に合わせて中を切る）
+// 乗せると、今の道具の名前に「(右プレス)」を添えた吹き出しを出す（右の長押しで道具のアイコンと右プレスボタンが出るのを知らせる）。tipSide・tipAlign は吹き出しを出す側とそろえる端（Tip）
 
 import { useEffect, useRef } from "react"
 import type { ToolId } from "../../../core/catalog"
@@ -13,6 +14,7 @@ import { useMessages } from "../../../ui/i18n"
 import { useAt } from "../../../ui/scope"
 import { useActor, useCatalog, useControlCenter, useMatomezuState, useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
+import { Tip } from "../utils/Tip"
 import { TOOL_NEXT } from "."
 import styles from "./ToolSwitchView.module.css"
 
@@ -36,7 +38,15 @@ function look(deg: number) {
 const angle = (icon: number, front: number, count: number) =>
   (((((icon - front) * (360 / count) + 180) % 360) + 360) % 360) - 180
 
-export function ToolSwitch({ fill = false }: { fill?: boolean }) {
+export function ToolSwitch({
+  fill = false,
+  tipSide,
+  tipAlign,
+}: {
+  fill?: boolean
+  tipSide?: "below" | "above"
+  tipAlign?: "end" | "start"
+}) {
   const t = useMessages(kit)
   const next = useCommand(TOOL_NEXT.id)
   const catalog = useCatalog().core
@@ -81,37 +91,38 @@ export function ToolSwitch({ fill = false }: { fill?: boolean }) {
   if (!next.shown || !tool) return null
   const name = t(toolDef(catalog, tool).title)
   return (
-    <button
-      type="button"
-      className={styles.switch}
-      data-ring={ring}
-      data-front-at={ring ? undefined : order.indexOf(tool)}
-      data-fill={fill}
-      aria-label={name}
-      title={name}
-      data-tool={tool}
-      disabled={!next.enabled}
-      onClick={() => next.run()}
-    >
-      {order.map((id, i) => (
-        <span
-          key={id}
-          ref={el => {
-            icons.current[i] = el
-          }}
-          className={styles.icon}
-          data-unusable={unusable.includes(id)}
-          data-front={id === tool}
-          style={ring ? look(angle(i, order.indexOf(tool), order.length)) : undefined}
-        >
-          {toolIcons.get(id)}
-        </span>
-      ))}
-    </button>
+    <Tip text={t("{tool} (right-press)", { tool: name })} side={tipSide} align={tipAlign}>
+      <button
+        type="button"
+        className={styles.switch}
+        data-ring={ring}
+        data-front-at={ring ? undefined : order.indexOf(tool)}
+        data-fill={fill}
+        aria-label={name}
+        data-tool={tool}
+        disabled={!next.enabled}
+        onClick={() => next.run()}
+      >
+        {order.map((id, i) => (
+          <span
+            key={id}
+            ref={el => {
+              icons.current[i] = el
+            }}
+            className={styles.icon}
+            data-unusable={unusable.includes(id)}
+            data-front={id === tool}
+            style={ring ? look(angle(i, order.indexOf(tool), order.length)) : undefined}
+          >
+            {toolIcons.get(id)}
+          </span>
+        ))}
+      </button>
+    </Tip>
   )
 }
 
-// ウィジェット tool-switch のビュー（ステージの左下）
+// ウィジェット tool-switch のビュー（ステージの左下。吹き出しは上に、左端をそろえて出す）
 export function ToolSwitchView() {
-  return <ToolSwitch />
+  return <ToolSwitch tipSide="above" tipAlign="start" />
 }

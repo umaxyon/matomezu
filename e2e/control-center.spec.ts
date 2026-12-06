@@ -283,11 +283,17 @@ test("プロジェクトの画面の間は、あなたの枠の横に選択と�
   const tools = page.locator("button[data-tool]")
   await expect(tools).toHaveAttribute("data-tool", "@matomezu/base:select")
   await expect(tools).toHaveAccessibleName("選択ツール")
-  const frame = tools.locator("xpath=..")
+  const frame = tools.locator("xpath=../..")
   const me = (await frame.locator("xpath=preceding-sibling::div[1]").boundingBox())!
   const box = (await frame.boundingBox())!
   expect(Math.abs(box.height - me.height)).toBeLessThan(1)
   expect(Math.abs(box.y - me.y)).toBeLessThan(1)
+  // 乗せると、道具の名前に「(右プレス)」を添えた吹き出しが、枠の下に枠で切られずに出る
+  await tools.hover()
+  const tip = tools.locator("xpath=..").getByText("選択ツール(右プレス)", { exact: true })
+  await expect(tip).toBeVisible()
+  const tipBox = (await tip.boundingBox())!
+  expect(tipBox.y).toBeGreaterThan(box.y + box.height)
   await tools.click()
   await expect(tools).toHaveAttribute("data-tool", "@matomezu/base:bird")
   await tools.click()

@@ -128,12 +128,13 @@
     transition: none;
   }
 }
-/* 置いたフレックスボックスいっぱいに広がる（枠や地は置く側が描く） */
+/* 置いたフレックスボックスいっぱいに広がる（枠や地は置く側が描く）。角は吹き出しの箱を置いた所の角に合わせ、はみ出す絵を切る */
 .switch[data-fill="true"] {
   flex: 1;
   align-self: stretch;
   width: auto;
   height: auto;
   padding: 0 4px;
-  border-radius: 0;
+  overflow: hidden;
+  border-radius: inherit;
 }
