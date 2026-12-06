@@ -41,7 +41,7 @@ import {
   refOf,
   revertOnto,
 } from "./integration"
-import { adoptEvery, capped, capResult } from "./mem-cap"
+import { adoptEvery, capResult } from "./mem-cap"
 import {
   appendHistory,
   describe,
@@ -56,6 +56,7 @@ import {
   STEPS,
   type Step,
   type StepResult,
+  stepCmd,
   testAll,
 } from "./merge-queue"
 
@@ -276,7 +277,7 @@ export function probeIn(queue: string, logs: string, failures: Map<string, Failu
       const env = s.step.env?.(dir) ?? {}
       for (const [i, cmd] of cmds.entries()) {
         const log = join(dir, `${name}.${i}.log`)
-        const code = await run(s.step.memGB === undefined ? cmd : capped(cmd, s.step.memGB), queue, log, env)
+        const code = await run(stepCmd(s.step, cmd), queue, log, env)
         if (code === 0) continue
         const out = readFileSync(log, "utf8")
         const cap = capResult(out)
