@@ -6,8 +6,9 @@ import type { Annotation, Annotations } from "../../web/src/core/annotation"
 import { performBulk } from "../../web/src/core/bulk"
 import type { CoreCatalog } from "../../web/src/core/core-catalog"
 import { defineAnnotation } from "../../web/src/core/def/annotation"
-import { newlyAwaiting, newlyAwaitingOnRecords, sentAnnotations } from "../../web/src/core/mediator"
+import { newlyAwaiting, newlyAwaitingOnRecords, sentAnnotations, workroomsGone } from "../../web/src/core/mediator"
 import { performIn, type World } from "../../web/src/core/perform-world"
+import { REMOVED } from "../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { CORE_CATALOG, newStore } from "../support"
 
@@ -73,6 +74,14 @@ test("ワークルームを消すと、同じ書き込みで、それを送り�
   expect(done.ok).toBe(true)
   if (!done.ok) return
   expect(done.annotations).toEqual({ p1: [tag("b1", b), free("n1")], p2: [], p3: [tag("b3", b)] })
+})
+
+test("消えたワークルームは role が workrooms の種類で見分け、role を名乗らない種類のレコードが同じ id で消えても数えない", () => {
+  const gone = workroomsGone(catalog, [
+    { subject: "@matomezu/base:workroom", id: "r1", record: REMOVED },
+    { subject: "@ex/other:thing", id: "r2", record: REMOVED },
+  ])
+  expect([...gone]).toEqual(["r1"])
 })
 
 test("ワークルームの消えない書き込みでは、全部のページの読み口を引かない", () => {
