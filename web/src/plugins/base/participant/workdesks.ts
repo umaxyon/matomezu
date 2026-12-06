@@ -4,14 +4,13 @@
 import type { MessageKey } from "../../../core/catalog"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { PageTypeDef } from "../../../core/def/page-type"
-import { backyardBookOf } from "../../../core/entries"
 import type { Folders, Pages } from "../../../core/folders"
 import type { RecordReader } from "../../../core/record-source"
 import type { Records } from "../../../core/records"
 import type { Bird } from "../birds"
 import { originalPalette } from "../birds/colors"
 import { ADMIN_MARK, PARTICIPANT, type Workroom } from "."
-import { ADMIN_BOOK, ADMIN_BOOK_KEY } from "./admin-book"
+import { adminBookIn } from "./admin-book"
 import { workerBookIn } from "./my-workdesk"
 import { adminRoomOf } from "./rows"
 import { foundWorkerBookOf, NO_WORKER_BOOK, workerBookReadsOf, workerBookWorkOf } from "./worker-book"
@@ -53,7 +52,7 @@ export function workdesksOf(catalog: CoreCatalog, read: RecordReader, folders: F
   })
   const admin = adminRoomOf(read.record(ADMIN_MARK.id, "admin") as { workroom: string } | undefined, rooms)
   const ordered = [...rooms.filter(r => r.id === admin), ...rooms.filter(r => r.id !== admin)]
-  const adminBook = admin === undefined ? undefined : backyardBookOf({ folders }, ADMIN_BOOK.id, ADMIN_BOOK_KEY)
+  const adminBook = admin === undefined ? undefined : adminBookIn(folders)
   return [...new Map(ordered.map(r => [r.id, r])).values()].map(room => {
     const { title, found, own } = workerBookIn(catalog, read, folders, room.id)
     return {

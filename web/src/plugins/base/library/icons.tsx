@@ -56,13 +56,15 @@ export const LIBRARY_SYSTEM_FOLDER_ICONS = {
 }
 
 // 作業机はそのワークルームの鳥の顔、システムフォルダ・ページ・バインダはプラグインが名乗った絵。
-// 本と通常のフォルダはツリーの開閉で絵を替える。ロック中のページ・ブックは右上に小さな鍵を、ワークルームのフォルダの直下の管理者のブックは左上に薄い王冠を重ねる
+// 本と通常のフォルダはツリーの開閉で絵を替える。ロック中のページ・ブックは右上に小さな鍵を、ワークルームのフォルダの直下に映した管理者のブックは左上に薄い王冠を重ねる
 export function RowIcon({
   row,
   className,
   open = false,
 }: {
-  row: Pick<LibraryRow, "kind" | "type" | "systemFolder" | "desk" | "referenceBinder" | "crown"> & { locked?: boolean }
+  row: Pick<LibraryRow, "kind" | "type" | "systemFolder" | "desk" | "referenceBinder" | "adminBook"> & {
+    locked?: boolean
+  }
   className: string | undefined
   open?: boolean
 }) {
@@ -91,9 +93,9 @@ export function RowIcon({
   return (
     <span className={picture === undefined ? className : `${className} ${styles.typed}`}>
       {picture ?? (row.kind === "reference" ? null : iconOf(row.kind))}
-      {row.crown && (
+      {row.adminBook && (
         <span className={styles.rowCrown}>
-          <CrownIcon width={className === styles.bigIcon ? 18 : 9} />
+          <CrownIcon width={className === styles.bigIcon ? 18 : 9} gold />
         </span>
       )}
       {row.locked && (

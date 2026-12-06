@@ -192,6 +192,7 @@ export {
   minSize,
   NEST_PADDING,
   NEWLINE_MARK,
+  NO_ADMIN_BOOK,
   NO_AI_DRAWN,
   NO_AI_PLACED,
   NO_AI_UI,

@@ -514,6 +514,7 @@ export {
   joinedBriefingIn,
   leftTitleIn,
   myWorkdeskIn,
+  NO_ADMIN_BOOK,
   NO_AI_UI,
   NO_BRANCH,
   NO_CONTEXT_USE,

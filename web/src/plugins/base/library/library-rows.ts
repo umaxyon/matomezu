@@ -43,7 +43,7 @@ export interface LibraryRow {
   systemFolder?: string // システムフォルダの定義の id
   referenceBinder?: true // バインダを指す参照エントリの行
   desk?: { bird: string; palette: string } // 作業机の行: そのワークルームの鳥と配色
-  crown?: true // ワークルームのフォルダの直下の管理者のブックの行（絵の左上に薄い王冠）
+  adminBook?: true // ワークルームのフォルダの直下に映した管理者のブックの行
   nothingIn?: true // 作業机の下の、中に出す物も開く物も無い行（実のブックがまだ無いワーカーブック）。薄くしない
 }
 export const NO_TITLE = ""
@@ -120,12 +120,11 @@ interface DeskChild {
 export function childrenOf(folders: Folders, folder: string, shown: LibraryShown): readonly DeskChild[] | undefined {
   const { desks } = shown
   const yard = shownBackyardUnder(shown, folders[folder])
+  const yardChildren = yard === undefined ? [] : entriesIn(folders, backyardIdOf(yard)).map(r => shownChild(folders, r))
+  // ワークルームのフォルダの直下に映すのは、管理者のブックだけ
   if (systemFolderOf(folders[folder]) === WORKROOMS.id)
-    return [
-      ...desks.map(deskChild),
-      ...(yard === undefined ? [] : entriesIn(folders, backyardIdOf(yard)).map(r => crowned(shownChild(folders, r)))),
-    ]
-  if (yard !== undefined) return entriesIn(folders, backyardIdOf(yard)).map(r => shownChild(folders, r))
+    return [...desks.map(deskChild), ...yardChildren.map(asAdminBook)]
+  if (yard !== undefined) return yardChildren
   const place = deskPlaceOf(desks, folders, folder)
   if (place === undefined) return undefined
   if (place === GONE) return []
@@ -148,10 +147,10 @@ export function childrenOf(folders: Folders, folder: string, shown: LibraryShown
   }))
 }
 
-// 行 child に薄い王冠を付けた物
-const crowned = (child: DeskChild): DeskChild => ({
+// 行 child を、ワークルームのフォルダの直下に映した管理者のブックの行にした物
+const asAdminBook = (child: DeskChild): DeskChild => ({
   ...child,
-  row: (library, naming) => ({ ...child.row(library, naming), crown: true }),
+  row: (library, naming) => ({ ...child.row(library, naming), adminBook: true }),
 })
 
 // 映したバックヤードの中の物 r の行（実の id のまま。表に行の無い物は中へ入れない）

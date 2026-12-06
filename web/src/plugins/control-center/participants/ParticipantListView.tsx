@@ -6,7 +6,7 @@
 import { useState } from "react"
 import { NO_STATE } from "../../../plugin-api"
 import { Slot, useMessages, usePluginState, useSetPluginState } from "../../../plugin-api/ui"
-import { NO_CONTEXT_USE, NO_OCCUPANT, type WorkroomRow } from "../../base"
+import { NO_ADMIN_BOOK, NO_CONTEXT_USE, NO_OCCUPANT, type WorkroomRow } from "../../base"
 import {
   Band,
   BookIcon,
@@ -108,7 +108,7 @@ export function ParticipantListView() {
 // 管理者のブックの本（まだ無ければ出さない）
 function AdminBookMark() {
   const book = useAdminBook()
-  return book === undefined ? null : <AdminBookButton book={book} />
+  return book === NO_ADMIN_BOOK ? null : <AdminBookButton book={book} />
 }
 
 function AdminBookButton({ book }: { book: string }) {
