@@ -14,7 +14,10 @@ test("形が合わない・決まりに合わない（原因の定義のプラ�
   expect(reasonOf("W006", NO_TYPE, [], INSTALLED, [])).toEqual({ word: "rules", owners: [] })
   expect(reasonOf("W029", NO_TYPE, ["@ex/stamps"], INSTALLED, [])).toEqual({ word: "rules", owners: ["@ex/stamps"] })
   // タイプが無い訳は、常駐の持ち主（利用者が無効にした物を除く）でなく、タイプから決める
-  expect(reasonOf("W027", "@ex/stamps:stamp", [], INSTALLED, [])).toEqual({ word: "disabled", plugin: "@ex/stamps" })
+  expect(reasonOf("W027", "@ex/stamps:stamp", ["@ex/other"], INSTALLED, [])).toEqual({
+    word: "disabled",
+    plugin: "@ex/stamps",
+  })
   expect(reasonOf("W027", NO_TYPE, [], INSTALLED, [])).toEqual({ word: "unowned" })
   expect(reasonOf("W027", "@ex/stamps:stamp", [], INSTALLED, [])).toEqual({ word: "disabled", plugin: "@ex/stamps" })
   expect(reasonOf("W027", "@ex/stamps:stamp", [], INSTALLED, ["@ex/stamps"])).toEqual({
