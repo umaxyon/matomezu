@@ -103,9 +103,83 @@ func TestGateCheck(t *testing.T) {
 		}, "s1", VerdictType},
 		{"enter on an empty input", func() *Gate { g := idle(); g.Keys([]byte("\r"), now.Add(-time.Minute)); return g }, "s1", VerdictType},
 		{"cleared with ctrl+c", func() *Gate { g := idle(); g.Keys([]byte("ab\x03"), now.Add(-time.Minute)); return g }, "s1", VerdictType},
+		// 許可を求めている間のキーは、その問いへの答え（CLIプロンプトの下書きでない）
+		{"answered a permission with a number", func() *Gate {
+			g := idle()
+			g.Note(EventTurn, "s1")
+			g.Note(EventAsk, "s1")
+			g.Keys([]byte("3"), now.Add(-time.Minute))
+			g.Note(EventTool, "s1")
+			g.Note(EventIdle, "s1")
+			return g
+		}, "s1", VerdictType},
+		{"a draft typed after answering a permission counts", func() *Gate {
+			g := idle()
+			g.Note(EventTurn, "s1")
+			g.Note(EventAsk, "s1")
+			g.Keys([]byte("\x1b[B"), now.Add(-time.Minute))
+			g.Keys([]byte("\r"), now.Add(-time.Minute))
+			g.Keys([]byte("ab"), now.Add(-time.Minute))
+			g.Note(EventIdle, "s1")
+			return g
+		}, "s1", VerdictWait},
+		{"a draft typed before the permission stays", func() *Gate {
+			g := idle()
+			g.Note(EventTurn, "s1")
+			g.Keys([]byte("ab"), now.Add(-time.Minute))
+			g.Note(EventAsk, "s1")
+			g.Keys([]byte("1"), now.Add(-time.Minute))
+			g.Note(EventTool, "s1")
+			g.Note(EventIdle, "s1")
+			return g
+		}, "s1", VerdictWait},
+		{"keys to a permission still wait for quiet", func() *Gate {
+			g := idle()
+			g.Note(EventAsk, "s1")
+			g.Keys([]byte("3"), now.Add(-Quiet/2))
+			g.Note(EventIdle, "s1")
+			return g
+		}, "s1", VerdictWait},
 	}
 	for _, c := range cases {
 		if got := c.gate().Check(c.session, now); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
+}
+
+// 会話を空にしたあとは、どの会話あてでも、入力を待っていて下書きが無く、キーが止んでいれば打ってよい。
+// 利用者が会話を空にするコマンドを送ったときも同じ（ほかのコマンド・文字の並びが分からないときは、次のフックまで待つ）
+func TestGateFresh(t *testing.T) {
+	now := time.Unix(1000, 0)
+	idle := func() *Gate {
+		g := &Gate{Clears: []string{"/clear"}}
+		g.Note(EventIdle, "s1")
+		return g
+	}
+	cleared := func() *Gate { g := idle(); g.Cleared(); return g }
+	sent := func(keys string) func() *Gate {
+		return func() *Gate { g := idle(); g.Keys([]byte(keys), now.Add(-time.Minute)); return g }
+	}
+	cases := []struct {
+		name string
+		gate func() *Gate
+		want Verdict
+	}{
+		{"cleared", cleared, VerdictType},
+		{"the user typed meanwhile", func() *Gate { g := cleared(); g.Keys([]byte("ab"), now.Add(-time.Minute)); return g }, VerdictWait},
+		{"just pressed a key", func() *Gate { g := cleared(); g.Keys([]byte("a\x7f"), now); return g }, VerdictWait},
+		{"busy", func() *Gate { g := cleared(); g.Phase = PhaseBusy; return g }, VerdictWait},
+		{"then the new conversation's hook", func() *Gate { g := cleared(); g.Note(EventIdle, "s2"); return g }, VerdictAbsent},
+		{"the user sent /clear", sent("/clear\r"), VerdictType},
+		{"the user sent /clear with a typo fixed", sent("/cleaf\x7fr\r"), VerdictType},
+		{"the user sent a pasted /clear", sent("\x1b[200~/clear\x1b[201~\r"), VerdictType},
+		{"the user sent another command", sent("/model\r"), VerdictWait},
+		{"the user completed a command", sent("/cl\t\r"), VerdictWait},
+		{"the user moved the cursor", sent("/clear\x1b[D\r"), VerdictWait},
+	}
+	for _, c := range cases {
+		if got := c.gate().Check("s1", now); got != c.want {
 			t.Errorf("%s: %s, want %s", c.name, got, c.want)
 		}
 	}

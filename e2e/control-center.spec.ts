@@ -180,7 +180,7 @@ test("枠の右下の、退室の左の丸い矢印はどの参加者にも出�
   await row(page, "sub_a").getByRole("button", { name: "sub_a", exact: true }).click()
   await roomPanel(page).getByRole("button", { name: "クリア" }).click()
   await dialog.getByRole("button", { name: question }).click()
-  await expect(dialog.getByRole("note")).toContainText("今は Claude Code のみ")
+  await expect(dialog.getByRole("note")).toContainText("Claude Code と Codex（matomezu run）で使えます")
   const note = await dialog.getByRole("note").boundingBox()
   const send = await dialog.getByRole("button", { name: "送る" }).boundingBox()
   expect(note && send && note.y + note.height <= send.y).toBe(true)
