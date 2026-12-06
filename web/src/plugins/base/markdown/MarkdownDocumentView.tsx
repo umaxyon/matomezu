@@ -29,7 +29,7 @@ import { drawsMarkdownImage, footnoteFragment, footnoteRefFragment } from "./lin
 import styles from "./MarkdownDocumentView.module.css"
 import type { MarkdownBlock, MarkdownDocument, MarkdownInline, MarkdownRun, MarkdownTableCell } from "./parse"
 import type { SoftBreak } from "./soft-break"
-import { isSameRun } from "./source-runs"
+import { isSameRun, splitByRuns } from "./source-runs"
 import { isSourceText } from "./visible-text"
 import { splitWords, type WordLink } from "./word-links"
 
@@ -372,28 +372,18 @@ function Highlighted({
   language: string | undefined
   runs: readonly MarkdownRun[]
 }) {
-  const spans = useMemo(() => highlightCode(code, language), [code, language])
-  return runs.map(run => {
-    const [from, to] = [run.at, run.at + run.length]
-    let at = 0
-    const pieces = spans.flatMap(s => {
-      const head = at
-      at += s.text.length
-      const text = s.text.slice(Math.max(from - head, 0), Math.max(to - head, 0))
-      return text ? [{ text, color: s.color, head }] : []
-    })
-    return (
-      <span key={run.at} {...runMarks(run)}>
-        {pieces.map(p =>
-          p.color === "plain" ? (
-            <EmojiText key={p.head} text={p.text} />
-          ) : (
-            <span key={p.head} data-code-color={p.color} style={{ color: `var(--markdown-code-color-${p.color})` }}>
-              <EmojiText text={p.text} />
-            </span>
-          ),
-        )}
-      </span>
-    )
-  })
+  const split = useMemo(() => splitByRuns(highlightCode(code, language), runs), [code, language, runs])
+  return split.map(({ run, pieces }) => (
+    <span key={run.at} {...runMarks(run)}>
+      {pieces.map(p =>
+        p.color === "plain" ? (
+          <EmojiText key={p.head} text={p.text} />
+        ) : (
+          <span key={p.head} data-code-color={p.color} style={{ color: `var(--markdown-code-color-${p.color})` }}>
+            <EmojiText text={p.text} />
+          </span>
+        ),
+      )}
+    </span>
+  ))
 }
