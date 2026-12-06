@@ -42,7 +42,7 @@ import type {
 import type { Build, DoneBulk, ForeignChange, MatomezuInstance, ParticipantLive } from "../store/state"
 import type { HostClient, Loaded } from "./client"
 import { createLinkWatch } from "./link-watch"
-import { builtinFileUrl, pluginFileReader } from "./plugin-files"
+import { pluginFileReader, pluginFileUrl } from "./plugin-files"
 import { WIDE_SEARCH_ANSWER, wideSearchParams } from "./search"
 import { createSendQueue, RETRY_MS } from "./send-queue"
 import {
@@ -102,6 +102,8 @@ export interface Net {
   // 利用者が窓を離れる（ブラウザで読み直す・ほかのページへ移る）ときに carry を呼び、返した物を reload に渡した物と同じに運ぶ（undefined なら運ばない）。
   // 呼ぶのは最後に渡した carry だけ
   onLeave(carry: () => string | undefined): void
+  // 利用者が窓を離れる（閉じる・読み直す・ほかのページへ移る）前に ask を呼び、true ならブラウザの離れる確かめを出す。呼ぶのは最後に渡した ask だけ
+  onBeforeLeave(ask: () => boolean): void
   later(run: () => void, ms: number): () => void // ms 後に run を呼ぶ。取り消す関数を返す
   newKey(): string // アクションの一意の番号
   now(): number // 壁時計の時刻（ミリ秒。スリープの間も進む）
@@ -135,6 +137,7 @@ const HOLD_SLOW_MS = 5_000
 let carriedHere: string | undefined | null = null
 // 窓を離れるときに運ぶ物を返す関数（最後に作ったホストクライアントの物。つながるまで作り直した、使わないホストクライアントの物は呼ばない）
 let leaveCarry: (() => string | undefined) | null = null
+let leaveAsk: (() => boolean) | null = null // 窓を離れる前に、離れる確かめを出すか
 
 // 運ぶ物 carry（Carried の JSON）を set で置く。置き場に入らなければ、まだ確かめられていなかったアクションバルクを外して数だけにし、
 // それでも入らなければ知らせだけを置く（それも入らなければ何も運ばない）
@@ -201,6 +204,13 @@ const browserNet: Net = {
       })
     }
     leaveCarry = carry
+  },
+  onBeforeLeave: ask => {
+    if (!leaveAsk)
+      window.addEventListener("beforeunload", e => {
+        if (leaveAsk?.()) e.preventDefault()
+      })
+    leaveAsk = ask
   },
   carried: () => {
     if (carriedHere === null) {
@@ -541,6 +551,8 @@ export function serverClient(net: Net = browserNet): HostClient {
     queue.sendOnLeave()
     return reloading ? undefined : carry()
   })
+  // 窓を閉じると失うアクションがあれば、離れる前に確かめる（matomezu が読み直すときは運ぶので確かめない。ブラウザで読み直すときは見分けられず確かめる）
+  net.onBeforeLeave(() => !reloading && queue.losesOnLeave())
   // つなぎ直したときに読み直し、読み直した世界の上に、まだ確かめられていないアクションを出して送り直す。
   // 読めなければ送り直しは先に済ませ、同じつながりのうちは少し待って読み直す（読めるまで、知らせで変わった物のほかは古いまま）
   const reread = (at: number) => {
@@ -632,6 +644,8 @@ export function serverClient(net: Net = browserNet): HostClient {
         )
         instance?.setStaleBuild({ from: build, to: now, dropped })
         if (formChanged) {
+          // 常駐とはつながったので、切れていると見せるのはやめる（読み込み直すよう促すダイアログだけを出す）
+          watch.recovered()
           formStale = true
           closeEvents()
           show()
@@ -882,7 +896,7 @@ export function serverClient(net: Net = browserNet): HostClient {
         ...(unfinished.length ? { unfinished } : {}),
       }
     },
-    observe: done => queue.add(done),
+    observe: (done, answered) => queue.add(done, answered),
     log: logLine,
     reportWarnings: list => {
       warnings = list
@@ -1022,8 +1036,8 @@ export function serverClient(net: Net = browserNet): HostClient {
       return ASSET_PUT.parse(await res.json())
     },
     assetUrl: id => `api/assets/${encodeURIComponent(id)}`,
-    pluginFileUrl: builtinFileUrl,
-    readPluginFile: pluginFileReader(builtinFileUrl, url => net.fetch(url)),
+    pluginFileUrl,
+    readPluginFile: pluginFileReader(pluginFileUrl, url => net.fetch(url)),
     assetType: async id => {
       const res = await net.fetch(`api/assets/${encodeURIComponent(id)}`, { method: "HEAD" }).catch(() => null)
       return res?.ok ? (res.headers.get("Content-Type") ?? undefined) : undefined

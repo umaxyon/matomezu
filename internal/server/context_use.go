@@ -11,7 +11,8 @@ package server
 //	event は、ツールを使い終えた（"tool-used"）・ターンが終わった（"turn-ended"）・利用者にツールの許可を求めた（"permission-asked"）フックの知らせ（停滞を決めるのに使う。stall.go）。
 //	"tool-used" なら結ばれた参加者を呼ばれたとして数え（ツールを使う AI は動いている）、"permission-asked" なら許可を求めている印をツールごとに立て、
 //	"tool-used" はそのツールの印を、"turn-ended" は全部を下ろす。tool は、ツールを使い終えた・許可を求めたフックの、ツールの鍵（同じツールなら同じ）
-//	サブエージェントの中のフックは、量を添えずに "tool-used" か "permission-asked" だけを知らせる
+//	サブエージェントの中のフックは、量を添えずに "tool-used" か "permission-asked" だけを知らせる。
+//	"turn-ended" には、フックがAI のプログラムが動くディレクトリの git から読んだ branch {"branch", "head", "only"} を添える（読めなければ添えない。マージ催促に使う。stall.go の mergeNudgeLocked）
 
 import (
 	"encoding/json"
@@ -194,8 +195,9 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 		Host       string          `json:"host"`
 		HostSpace  string          `json:"hostSpace"` // host が通じるプロセス id の範囲の印
 		ContextUse json.RawMessage `json:"contextUse"`
-		Tool       string          `json:"tool"`  // ツールを使い終えた・許可を求めたフックの、ツールの鍵（許可を求めたツールと使い終えたツールを突き合わせる）
-		Event      string          `json:"event"` // ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めたフックの知らせ（aiwire.EventToolUsed など）
+		Tool       string          `json:"tool"`   // ツールを使い終えた・許可を求めたフックの、ツールの鍵（許可を求めたツールと使い終えたツールを突き合わせる）
+		Event      string          `json:"event"`  // ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めたフックの知らせ（aiwire.EventToolUsed など）
+		Branch     *turnBranch     `json:"branch"` // ターンが終わったフックが読んだ、AI のプログラムが動くディレクトリの git のブランチ（読めなければ無い）
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -226,6 +228,12 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 	if err := o.Hub.HeardHookEvent(req.SessionID, p, req.Event, req.Tool, now); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
+	}
+	if req.Event == aiwire.EventTurnEnded && req.Branch != nil {
+		if err := o.Hub.HeardTurnBranch(req.SessionID, p, *req.Branch); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
 	}
 	writeJSON(w, map[string]any{})
 }

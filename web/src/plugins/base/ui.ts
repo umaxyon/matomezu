@@ -69,6 +69,7 @@ import {
   NOTE_READ_NOTICE,
   READ_NOTE_STATUS,
 } from "./note/ui"
+import { OFFLINE_MARK } from "./offline/ui"
 import { OPEN_GUIDE } from "./open-guide/ui"
 import type { AnnotationIconProps } from "./outbox/ui"
 import { OUTBOX, OUTBOX_BUTTON } from "./outbox/ui"
@@ -483,6 +484,7 @@ export const BASE_UI = definePluginUi(BASE, {
     MENU_HOST,
     TOAST_HOST,
     STALE_BUILD,
+    OFFLINE_MARK,
     UPDATE_CATEGORY,
     TOOL_PICKER_WIDGET,
     SEARCH_DIALOG,
@@ -643,6 +645,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:menu-host": typeof MENU_HOST
     "@matomezu/base:toast-host": typeof TOAST_HOST
     "@matomezu/base:stale-build": typeof STALE_BUILD
+    "@matomezu/base:offline-mark": typeof OFFLINE_MARK
     "@matomezu/base:settings-update": typeof UPDATE_CATEGORY
     "@matomezu/base:tool-picker": typeof TOOL_PICKER_WIDGET
     "@matomezu/base:search-dialog": typeof SEARCH_DIALOG

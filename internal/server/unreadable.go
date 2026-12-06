@@ -58,7 +58,7 @@ func (h *Hub) allRows() (pages, folders []json.RawMessage) {
 // 名前の重なりに番号を付ける（core/library-settle.ts の settleLibrary が決める。1 回の書き込みで。触れた時刻は残さない）。
 // quiet なら窓に知らせない（起動の途中・窓が読み直す所）。そうでなければ、変えた行を changed で知らせる。
 // 移した・戻した物、足したシステムフォルダ、名前に番号を付けた物と、読めない物の warning（W032）が変わったときは、常駐のログに書く。失敗は止めず、失敗している間は warning（W033）を持つ
-// 返すのは、移した物を訳（番号と無いタイプ）ごとに数えた物と、戻した物の数（窓が読み直したあとに知らせるため。失敗したときは何も移っていない）
+// 返すのは、移した物を訳（番号と無いタイプと原因の定義のプラグイン）ごとに数えた物と、戻した物の数（窓が読み直したあとに知らせるため。失敗したときは何も移っていない）
 // （h.mu を持って呼ぶか、起動の途中で呼ぶ）
 func (h *Hub) settleLibrary(quiet bool) (moved []MovedCount, returned int) {
 	pages, folders := h.allRows()
@@ -93,23 +93,27 @@ func (h *Hub) settleLibrary(quiet bool) (moved []MovedCount, returned int) {
 		fmt.Fprintf(os.Stderr, "the title of %s was taken in its folder; it is now %q\n", n.ID, n.Title)
 	}
 	holdLine(&h.unreadableWarning, done.Warning)
-	return movedCounts(done.Moved), len(done.Returned)
+	return movedCounts(done.Moved, done.Owners), len(done.Returned)
 }
 
-// MovedCount は、読めない物のフォルダへ移した物の、訳ごとの数（訳は番号 Code と、W027 なら無いタイプ Type）
+// MovedCount は、読めない物のフォルダへ移した物の、訳ごとの数（訳は番号 Code と、W027 なら無いタイプ Type と、原因の定義のプラグイン Owners）
 type MovedCount struct {
-	Code  string `json:"code"`
-	Type  string `json:"type,omitempty"`
-	Count int    `json:"count"`
+	Code   string   `json:"code"`
+	Type   string   `json:"type,omitempty"`
+	Owners []string `json:"owners,omitempty"`
+	Count  int      `json:"count"`
 }
 
-// movedCounts は、移した物 moved を訳ごとに数えた物（訳が初めて出た順）
-func movedCounts(moved []engine.Moved) []MovedCount {
+// movedCounts は、移した物 moved を訳ごとに数えた物（訳が初めて出た順）。owners は、読めない物のフォルダの直下の物の id → 原因の定義のプラグイン
+func movedCounts(moved []engine.Moved, owners map[string][]string) []MovedCount {
 	counts := []MovedCount{}
 	for _, m := range moved {
-		i := slices.IndexFunc(counts, func(c MovedCount) bool { return c.Code == m.Code && c.Type == m.Type })
+		own := owners[m.ID]
+		i := slices.IndexFunc(counts, func(c MovedCount) bool {
+			return c.Code == m.Code && c.Type == m.Type && slices.Equal(c.Owners, own)
+		})
 		if i < 0 {
-			counts = append(counts, MovedCount{Code: m.Code, Type: m.Type})
+			counts = append(counts, MovedCount{Code: m.Code, Type: m.Type, Owners: own})
 			i = len(counts) - 1
 		}
 		counts[i].Count++

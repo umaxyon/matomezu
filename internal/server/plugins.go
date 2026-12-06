@@ -422,13 +422,30 @@ func (h *Hub) Plugins() ([]PluginFiles, int64) {
 	files := make([]PluginFiles, len(h.plugins))
 	for i, b := range h.plugins {
 		files[i] = PluginFiles{ID: b.Manifest.ID, Version: b.Manifest.Version, Title: b.Manifest.Title, Description: b.Manifest.Description, Installed: b.Installed}
-		if slices.Contains(h.disabled, b.Manifest.ID) {
+		if !h.servesLocked(b) {
 			files[i].Disabled = true
 		} else {
 			files[i].UI, files[i].CSS = b.UI, b.CSS
 		}
 	}
 	return files, h.pluginsVersion
+}
+
+// servesLocked は、追加プラグイン b のコードとファイルを画面に配るか（無効の物は配らない）。h.mu を持って呼ぶ
+func (h *Hub) servesLocked(b *plugin.Bundle) bool {
+	return !slices.Contains(h.disabled, b.Manifest.ID)
+}
+
+// PluginDir は、画面にファイルを配る追加プラグイン id のフォルダ（無い・無効なら ok が偽）
+func (h *Hub) PluginDir(id string) (dir string, ok bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, b := range h.plugins {
+		if b.Manifest.ID == id && h.servesLocked(b) {
+			return b.Dir, true
+		}
+	}
+	return "", false
 }
 
 // PluginClosures は、画面が見た目を確かめる追加プラグインごとの依存先（plugin.Closures。常駐が組むときと同じ組）

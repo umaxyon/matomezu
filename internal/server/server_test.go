@@ -384,21 +384,21 @@ func TestServesTheAddedPluginsToTheScreen(t *testing.T) {
 			t.Fatalf("link %s = %s", dir, got)
 		}
 	}
-	want := `"plugins":[{"id":"a","version":"1.0.0","title":"a","ui":"api/plugins/0/ui.js?v=4","css":"api/plugins/0/ui.css?v=4"},{"id":"b","version":"1.0.0","title":"b","ui":"api/plugins/1/ui.js?v=4"}]`
+	want := `"plugins":[{"id":"a","version":"1.0.0","title":"a","ui":"api/plugins/a/ui.js?v=4","css":"api/plugins/a/ui.css?v=4"},{"id":"b","version":"1.0.0","title":"b","ui":"api/plugins/b/ui.js?v=4"}]`
 	if code, body := send(t, "GET", s.URL+"/api/data", "", nil); code != 200 || !strings.Contains(body, want) {
 		t.Fatalf("data = %d %s", code, body)
 	}
-	for path, body := range map[string]string{"0/ui.js": "ui_default = 1", "0/ui.css": "color: red", "1/ui.js": "ui_default = 2"} {
+	for path, body := range map[string]string{"a/ui.js": "ui_default = 1", "a/ui.css": "color: red", "b/ui.js": "ui_default = 2"} {
 		if code, got := send(t, "GET", s.URL+"/api/plugins/"+path, "", nil); code != 200 || !strings.Contains(got, body) {
 			t.Fatalf("%s = %d %s", path, code, got)
 		}
 	}
-	for _, path := range []string{"1/ui.css", "2/ui.js", "x/ui.js", "0/other.js"} {
+	for _, path := range []string{"b/ui.css", "c/ui.js", "0/ui.js", "a/other.js"} {
 		if code, _ := send(t, "GET", s.URL+"/api/plugins/"+path, "", nil); code != 404 {
 			t.Fatalf("%s = %d, want 404", path, code)
 		}
 	}
-	if code, _ := send(t, "GET", s.URL+"/api/plugins/0/ui.js", "", map[string]string{"Origin": "http://evil.example"}); code != 403 {
+	if code, _ := send(t, "GET", s.URL+"/api/plugins/a/ui.js", "", map[string]string{"Origin": "http://evil.example"}); code != 403 {
 		t.Fatalf("from another site = %d, want 403", code)
 	}
 	if code, _ := send(t, "POST", s.URL+"/api/plugins", `{"dir":"`+a+`"}`, nil); code != 401 {
@@ -508,7 +508,7 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 		t.Fatalf("remove = %s", got)
 	}
 	// 知らせには、読めない物のフォルダへ移した物の訳ごとの数を添える
-	if got := next(t, screen); got != `plugins {"moved":[{"code":"W027","type":"ex2:flow","count":1}],"version":9}` {
+	if got := next(t, screen); got != `plugins {"moved":[{"code":"W027","type":"ex2:flow","owners":["ex2"],"count":1}],"version":9}` {
 		t.Fatalf("event = %s", got)
 	}
 	// 定義から消える（読めなくなったページは読めない物のフォルダへ移り、warning は件数と理由の番号の W032 だけ）
@@ -2128,7 +2128,7 @@ func TestAddedPluginsAreOffUntilEnabled(t *testing.T) {
 		t.Fatalf("a plugin that was just added is not marked off: %s", body)
 	}
 	// 無効の物のコードは画面に配らない（画面と同じ権限で動くので、無効の間に動けば自分を有効にできる）
-	if code, _ := send(t, "GET", s.URL+"/api/plugins/0/ui.js", "", nil); code != http.StatusNotFound {
+	if code, _ := send(t, "GET", s.URL+"/api/plugins/ex2/ui.js", "", nil); code != http.StatusNotFound {
 		t.Fatalf("the ui of an off plugin = %d", code)
 	}
 	if c := catalog(); strings.Contains(c, `ex2:diamond`) {
@@ -2147,10 +2147,10 @@ func TestAddedPluginsAreOffUntilEnabled(t *testing.T) {
 	if c := catalog(); !strings.Contains(c, `ex2:diamond`) {
 		t.Fatalf("the enabled plugin is not in the AI catalog")
 	}
-	if _, body := send(t, "GET", s.URL+"/api/data", "", nil); strings.Contains(body, `"disabled":true`) || !strings.Contains(body, `"ui":"api/plugins/0/ui.js?v=2"`) {
+	if _, body := send(t, "GET", s.URL+"/api/data", "", nil); strings.Contains(body, `"disabled":true`) || !strings.Contains(body, `"ui":"api/plugins/ex2/ui.js?v=2"`) {
 		t.Fatalf("an enabled plugin is marked off: %s", body)
 	}
-	if code, _ := send(t, "GET", s.URL+"/api/plugins/0/ui.js", "", nil); code != http.StatusOK {
+	if code, _ := send(t, "GET", s.URL+"/api/plugins/ex2/ui.js", "", nil); code != http.StatusOK {
 		t.Fatalf("the ui of an enabled plugin = %d", code)
 	}
 	// 設定がほかの項目だけ変わっても、組み直さない

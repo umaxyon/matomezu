@@ -24,6 +24,7 @@ import { MARK_MESSAGES } from "./mark/messages"
 import { MARKDOWN_DOCUMENT_MESSAGES } from "./markdown/messages"
 import { MINIMAP_MESSAGES } from "./minimap/messages"
 import { NOTE_MESSAGES } from "./note/messages"
+import { OFFLINE_MESSAGES } from "./offline/messages"
 import { OPEN_GUIDE_MESSAGES } from "./open-guide/messages"
 import { OUTBOX_MESSAGES } from "./outbox/messages"
 import { PAGE_TABS_MESSAGES } from "./page-tabs/messages"
@@ -103,5 +104,6 @@ export const BASE_MESSAGES = joinMessages(
   STARTUP_ERROR_MESSAGES,
   STOPPED_MARK_MESSAGES,
   UPDATE_MESSAGES,
+  OFFLINE_MESSAGES,
   WINDOW_IO_MESSAGES,
 )

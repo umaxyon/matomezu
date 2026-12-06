@@ -69,6 +69,7 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
   // フォルダの行: 開く・中に作る・名前の変更・ゴミ箱
   await home.getByRole("button", { name: "メニューの試しの所" }).click({ button: "right" })
   await expect(menu.getByRole("menuitem")).toHaveText([
+    "右プレスメニューSpace",
     "開くEnter",
     "新しいブック…",
     "新しいフォルダ…",
@@ -90,6 +91,7 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
   // ブックの行: 開く・中にページを作る・名前の変更・複製・ゴミ箱。名前を変える
   await inside.getByRole("button", { name: "メニューの試しのブック" }).click({ button: "right" })
   await expect(menu.getByRole("menuitem")).toHaveText([
+    "右プレスメニューSpace",
     "開くEnter",
     "新しいページ…",
     "名前の変更…F2",
@@ -112,7 +114,12 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
   await expect.poll(async () => (await storedBook(page.request, book))?.locked).toBeUndefined()
   // 何も無い所: 作るだけ
   await inside.click({ button: "right", position: { x: 400, y: 300 } })
-  await expect(menu.getByRole("menuitem")).toHaveText(["新しいブック…", "新しいフォルダ…", "新しいページ…"])
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    "右プレスメニューSpace",
+    "新しいブック…",
+    "新しいフォルダ…",
+    "新しいページ…",
+  ])
   await page.keyboard.press("Escape")
   // ツリーの行からも同じメニュー。ゴミ箱に入れる
   const tree = page.getByRole("navigation", { name: "フォルダ" })
@@ -127,6 +134,7 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
   const pageRow = tree.getByRole("button", { name: "ページ 1", exact: true }).first()
   await pageRow.click({ button: "right" })
   await expect(menu.getByRole("menuitem")).toHaveText([
+    "右プレスメニューSpace",
     "開くEnter",
     `分割で開く${keyLabel("Mod+Enter")}`,
     "名前の変更…F2",

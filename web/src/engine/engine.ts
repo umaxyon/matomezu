@@ -79,6 +79,7 @@ import {
   joinedBriefing,
   myWorkdesk,
   workroomActivities,
+  workroomMergeNudge,
   workroomStall,
   workroomWorkKey,
   workTitle,
@@ -463,6 +464,12 @@ const UI_EXPORTS = uiExports()
 ;(
   globalThis as { matomezuWorkroomStall?: (workroom: string, facts: string, now: number) => string }
 ).matomezuWorkroomStall = (workroom, facts, now) => workroomStall(assembled, workroom, facts, now)
+
+// ターンを終えたワークルームの参加者にマージを催促するか（facts は常駐だけが知る様子の JSON、branch はフックが読んだブランチの JSON。常駐が、ターンの終わりの知らせで使う）。
+// 作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
+;(
+  globalThis as { matomezuWorkroomMergeNudge?: (workroom: string, facts: string, branch: string) => string }
+).matomezuWorkroomMergeNudge = (workroom, facts, branch) => workroomMergeNudge(assembled, workroom, facts, branch)
 
 // ワークルームの作業のレコード（JSON。作業中でなければ空。常駐が、利用者トリガートークのときの作業を覚える）。常駐が読み口を置いている間に呼ぶ
 ;(globalThis as { matomezuWorkroomWorkKey?: (workroom: string) => string }).matomezuWorkroomWorkKey = workroom =>

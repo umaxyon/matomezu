@@ -60,7 +60,12 @@ test.afterEach(async ({ context }) => {
 
 test("常駐が結んだ追加プラグインを画面に渡し、画面はその見た目の JS を読む", async ({ page }) => {
   expect((await data(page)).plugins).toEqual([
-    { id: "ex2", version: "1.0.0", title: "Example 2", ui: expect.stringMatching(/^api\/plugins\/0\/ui\.js\?v=\d+$/) },
+    {
+      id: "ex2",
+      version: "1.0.0",
+      title: "Example 2",
+      ui: expect.stringMatching(/^api\/plugins\/ex2\/ui\.js\?v=\d+$/),
+    },
   ])
   await openFirstBook(page)
   await expect(page.locator("[data-ex2-diamond]")).toHaveAccessibleName("判断")
@@ -104,7 +109,7 @@ const loaded = (page: Page) =>
     performance
       .getEntriesByType("resource")
       .map(e => new URL(e.name).pathname)
-      .filter(p => /^\/api\/plugins\/\d+\//.test(p)),
+      .filter(p => /^\/api\/plugins\/[^/]+\/ui\./.test(p)),
   )
 
 test("動いている常駐にプラグインを足すと、開いている画面が読み直して取り込む。外すと読み直して消える", async ({
@@ -122,7 +127,7 @@ test("動いている常駐にプラグインを足すと、開いている画�
   await expect(page.locator("[data-ex2-diamond]")).toBeVisible()
   expect((await data(page)).plugins.map((p: { id: string }) => p.id)).toEqual(["ex2", "ex3"])
   // 足した ex3 は無効なので、その見た目の JS は配られず、読まない
-  await expect.poll(async () => (await loaded(page)).sort()).toEqual(["/api/plugins/0/ui.js"])
+  await expect.poll(async () => (await loaded(page)).sort()).toEqual(["/api/plugins/ex2/ui.js"])
 
   await untilReloaded(page, async () => {
     const removed = await page.request.post("/api/plugins/remove", { headers: aiAuth(), data: { id: "ex3" } })

@@ -656,7 +656,7 @@ export {
 export type { PieceEdits, SearchableDef, SearchChange, SearchEdit, SearchPiece } from "./search"
 export { type ItemSearchDef, innerOfPiece, itemsSearch, ownedPiece, ownerOfPiece, type PropsChange } from "./search"
 export { NO_AVATAR } from "./settings"
-export { type StallFacts, workroomStallFrom } from "./stall"
+export { type BranchFacts, type StallFacts, workroomMergeNudgeFrom, workroomStallFrom } from "./stall"
 export type { Font, Weight } from "./text"
 export {
   AlignSchema,

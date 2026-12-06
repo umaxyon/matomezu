@@ -1,15 +1,12 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"runtime"
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/umaxyon/matomezu/internal/browser"
 	"github.com/umaxyon/matomezu/internal/home"
@@ -119,20 +116,12 @@ func envName() string {
 	return runtime.GOOS
 }
 
-// gitBranchWait は、git のブランチを読むのを待つ長さ
-const gitBranchWait = time.Second
-
 // gitBranch は、MCP が呼び出しのたびに常駐へ添える、作業フォルダの git のブランチ（git が無い・リポジトリでない・ブランチに居ない・待ちきれないなら空）
 func gitBranch() string {
 	dir, err := os.Getwd()
 	if err != nil {
 		return ""
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), gitBranchWait)
-	defer cancel()
-	out, err := exec.CommandContext(ctx, "git", "-C", dir, "branch", "--show-current").Output()
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(out))
+	branch, _ := gitOut(dir, "branch", "--show-current")
+	return branch
 }
