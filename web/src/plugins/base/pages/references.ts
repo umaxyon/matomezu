@@ -3,7 +3,7 @@
 import { z } from "zod"
 import { findReference, lineupOf } from "../../../core/book"
 import { REFERENCE_OF } from "../../../core/core-catalog"
-import type { Declined } from "../../../core/def/action"
+import { declined } from "../../../core/def/action"
 import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import { kit } from "../kit"
@@ -26,7 +26,7 @@ export const REFERENCE_ADD = kit.defineAction({
   permissionScope: "book",
   run: (book, args, ctx) => {
     if (args.index !== undefined && args.index > lineupOf(book).length)
-      return { declined: `index: past the end (at most ${lineupOf(book).length})` } as Declined
+      return declined(`index: past the end (at most ${lineupOf(book).length})`)
     const done = addReference(book, args.of, ctx.newId, args.index)
     return { next: done.book, result: { reference: done.reference } }
   },
@@ -43,7 +43,7 @@ export const REFERENCE_REMOVE = kit.defineAction({
   permissionScope: "book",
   run: (book, args) => {
     if (!findReference(book, args.reference))
-      return { declined: `reference: there is no reference ${idInText(args.reference)} in this book` } as Declined
+      return declined(`reference: there is no reference ${idInText(args.reference)} in this book`)
     return { next: removeReference(book, args.reference), result: {} }
   },
 })
@@ -62,13 +62,13 @@ export const REFERENCE_MOVE = kit.defineAction({
     const from = ids.indexOf(args.reference)
     const to = args.index ?? ids.length - 1
     if (!findReference(book, args.reference) || to > ids.length - 1 || to === from)
-      return {
-        declined: !findReference(book, args.reference)
+      return declined(
+        !findReference(book, args.reference)
           ? `reference: there is no reference ${idInText(args.reference)} in this book`
           : to > ids.length - 1
             ? `index: past the end (at most ${ids.length - 1})`
             : `index: reference ${idInText(args.reference)} is at ${to} already`,
-      } as Declined
+      )
     return { next: moveEntry(book, args.reference, to), result: {} }
   },
 })

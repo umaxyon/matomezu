@@ -3,7 +3,7 @@
 // 根のキャプションと本文は、ページのフィールドの受け方（page-fields.ts）で base の page-update が替える。
 // ページのフィールド root を書き換える。書き換えた木が紙に入らなければ断る。ツリーのプレゼンテーションについて来る
 import { z } from "zod"
-import type { CoreCatalog, Declined, ItemPage } from "../../../plugin-api"
+import { type CoreCatalog, type Declined, declined, type ItemPage } from "../../../plugin-api"
 import { ColorSchema, contentIdMaker, growOf, pageContext } from "../../base"
 import { addNodes, changeNode, moveNode, nodeOf, pathTo, removeNode } from "./edit"
 import { treeFits } from "./fit"
@@ -16,7 +16,7 @@ const ON_TREES = { presentations: [kit.name("tree")] }
 // ページ page の根と、根を替えたページを作る関数（ツリーのページでなければ断る。替えた木が紙に入らなければ断る）
 function treeOf(page: ItemPage, catalog: CoreCatalog) {
   const root = treeRootOf(page)
-  if (!root) return { declined: "the page is not a tree page" } as Declined
+  if (!root) return declined("the page is not a tree page")
   return {
     root,
     put: (next: TreeRoot): ItemPage | Declined => {

@@ -220,6 +220,9 @@ export interface Declined {
   kind?: string
 }
 
+// 何が合わないかの文 text を添えた断り。Done の値と並べて返す run は、これで作る（その場で書いた形どうしが混ざって、結果の型に undefined が入るのを防ぐ）
+export const declined = (text: string): { declined: string } => ({ declined: text })
+
 // A は引数の形を通した後の値、I は渡す値（ArgsOf はこちら。省いてよい項目は I で省ける）
 // 付く先: books はどのブックにも、pages はどのページにも（どちらもページのタイプに依らない。books はブックが対象のアクション、pages はページが対象のアクションが書く）。items はそのアイテムを置けるタイプのページ、presentations はそのプレゼンテーションのタイプのページ、
 // slides は形だけの並び（ページの slide）を持つタイプのページ、annotations はそのアノテーションの種類を使えるタイプのページ。ページのタイプで決まる付く先（items・presentations・slides・annotations）を持つ、ブックが対象のアクションは、

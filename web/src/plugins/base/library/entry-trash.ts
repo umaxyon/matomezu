@@ -2,7 +2,7 @@
 // 戻す entry-restore（元いたフォルダへ。無ければ、その上のフォルダをたどる）、消す entry-purge と、ゴミ箱を空にする trash-empty（書庫から消す。戻せない）。
 // 戻す・消す・空にするのは利用者だけ（userOnly）。ロック中のブック・ロック中のページを持つブックは（フォルダごとでも）、認可ステップ lock が止める
 import { z } from "zod"
-import type { Declined } from "../../../core/def/action"
+import { type Declined, declined } from "../../../core/def/action"
 import { CREATES_NOTHING, type LibraryTargets } from "../../../core/def/permission-scope"
 import { removedEntry } from "../../../core/entries"
 import type { Library } from "../../../core/folders"
@@ -44,19 +44,18 @@ export const ENTRY_TRASH = kit.defineAction({
   args: z.strictObject({ entry: z.string().min(1) }),
   run: (library, args, ctx) => {
     if (!placedOutsideBooks(library.folders, args.entry))
-      return {
-        declined: `entry: ${idInText(args.entry)} is not directly in the library home or a folder (for a page or a binder in a book or a binder, use entry-remove)`,
-      } as Declined
+      return declined(
+        `entry: ${idInText(args.entry)} is not directly in the library home or a folder (for a page or a binder in a book or a binder, use entry-remove)`,
+      )
     const next = trashedEntry(library, args.entry, ctx.now)
     if (isMoveRefusal(next))
-      return {
-        declined:
-          next === "in-backyard"
-            ? `entry: ${idInText(args.entry)} is in a backyard, which does not put entries in the trash`
-            : next === "in-trash"
-              ? `entry: ${idInText(args.entry)} is in the trash already`
-              : `entry: ${idInText(args.entry)} is not in any folder`,
-      } as Declined
+      return declined(
+        next === "in-backyard"
+          ? `entry: ${idInText(args.entry)} is in a backyard, which does not put entries in the trash`
+          : next === "in-trash"
+            ? `entry: ${idInText(args.entry)} is in the trash already`
+            : `entry: ${idInText(args.entry)} is not in any folder`,
+      )
     return { next, result: {} }
   },
 })

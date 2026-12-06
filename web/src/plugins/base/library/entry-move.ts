@@ -3,7 +3,7 @@
 // entry-rename は、その名前を変える。folder-create は、フォルダを作る。どれも、エントリの中身は変えない。
 // 同じフォルダの中に同じ名前は置けない（土台が title-taken で断る）。entry-move の onConflict が number なら、番号を付けた名前にして入れる
 import { z } from "zod"
-import type { Declined } from "../../../core/def/action"
+import { declined } from "../../../core/def/action"
 import { CREATES_NOTHING, type LibraryTargets } from "../../../core/def/permission-scope"
 import { placeOf } from "../../../core/entries"
 import { retitled, titleOf } from "../../../core/entry-titles"
@@ -55,17 +55,13 @@ export const FOLDER_CREATE = kit.defineAction({
     const placed =
       args.into === undefined ? withDateFolder(library, ctx.today, ctx.newId()) : { library, folder: args.into }
     if (!placed)
-      return {
-        declined: "into: not given, and there is no documents folder to make the folder of today's date in",
-      } as Declined
+      return declined("into: not given, and there is no documents folder to make the folder of today's date in")
     if (!holdsEntries(placed.library.folders, placed.folder))
-      return {
-        declined: `into: ${idInText(placed.folder)} is not the library home or a folder outside the trash`,
-      } as Declined
+      return declined(`into: ${idInText(placed.folder)} is not the library home or a folder outside the trash`)
     const next = withNewFolder(placed.library, id, args.title, placed.folder)
     return next
       ? { next, result: { folder: id, into: placed.folder } }
-      : ({ declined: `into: a folder cannot be put in ${idInText(placed.folder)}` } as Declined)
+      : declined(`into: a folder cannot be put in ${idInText(placed.folder)}`)
   },
 })
 

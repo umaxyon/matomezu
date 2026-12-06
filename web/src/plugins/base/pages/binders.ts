@@ -4,7 +4,7 @@
 import { z } from "zod"
 import { findBinder, lineupOf, NO_BINDER, ownTitlesOf, pagesIn, putPage } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
-import type { Declined } from "../../../core/def/action"
+import { type Declined, declined } from "../../../core/def/action"
 import { ORIENTATIONS } from "../../../core/def/paper"
 import { freeTitle } from "../../../core/entry-titles"
 import { idInText } from "../../../core/id-in-text"
@@ -43,7 +43,7 @@ export const BINDER_UPDATE = kit.defineAction({
     if (binder === NO_BINDER || (title === undefined && paper === undefined && orientation === undefined))
       return binder === NO_BINDER
         ? noBinder(args.binder)
-        : ({ declined: "give at least one of title, paper and orientation" } as Declined)
+        : declined("give at least one of title, paper and orientation")
     if (
       title !== undefined &&
       lineupOf(book).some(e => e.id !== args.binder && e.kind !== "reference" && e.title === title)
@@ -88,12 +88,11 @@ export const BINDER_MOVE = kit.defineAction({
     if (findBinder(book, args.binder) === NO_BINDER || to > ids.length - 1 || to === from)
       return findBinder(book, args.binder) === NO_BINDER
         ? noBinder(args.binder)
-        : ({
-            declined:
-              to > ids.length - 1
-                ? `index: past the end (at most ${ids.length - 1})`
-                : `index: binder ${idInText(args.binder)} is at ${to} already`,
-          } as Declined)
+        : declined(
+            to > ids.length - 1
+              ? `index: past the end (at most ${ids.length - 1})`
+              : `index: binder ${idInText(args.binder)} is at ${to} already`,
+          )
     return { next: moveEntry(book, args.binder, to), result: {} }
   },
 })
