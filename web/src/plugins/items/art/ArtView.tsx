@@ -3,7 +3,7 @@
 import type { CSSProperties } from "react"
 import type { ItemProps } from "../../../plugin-api"
 import type { ItemViewProps } from "../../../plugin-api/ui"
-import { EmojiText } from "../../base/ui"
+import { RichText } from "../../base/ui"
 import styles from "./ArtView.module.css"
 import type { PERSON } from "./art"
 import { paintVars } from "./paint"
@@ -37,7 +37,7 @@ export function artView(picture: Picture) {
             {lines.map((line, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: 行はキャプションの順の並びで、並べ替えない
               <div key={i}>
-                <EmojiText text={line} />
+                <RichText line={line} />
               </div>
             ))}
           </div>

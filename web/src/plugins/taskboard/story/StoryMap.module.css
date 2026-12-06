@@ -199,6 +199,17 @@
   min-height: 180px;
   resize: vertical;
 }
+/* 本文のラベル（Markdown として描く） */
+.sideBodyView {
+  --markdown-font-size: 13px;
+  color: var(--skin-text);
+  overflow-wrap: anywhere;
+}
+.sideBodyEmpty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--skin-text-muted);
+}
 /* 期限: 名前・カレンダーのボタン・選んだ日を 1 行に（日付の入力は、ボタンの下に見えない形で置き、選びを開くだけに使う） */
 .dueName {
   color: var(--skin-text-muted);
