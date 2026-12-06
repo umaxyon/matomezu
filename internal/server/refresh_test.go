@@ -311,3 +311,41 @@ func TestAICallsCarryTheWorkTitle(t *testing.T) {
 		t.Fatalf("work title after ticket-add = %q", got)
 	}
 }
+
+// リフレッシュリクエストの覚え（部品に渡す前の文と、渡した文）は、常駐を起動し直すと消える
+func TestRefreshRequestIsForgottenOnRestart(t *testing.T) {
+	t.Parallel()
+	store := joinStore(t)
+	s, hub := joinWorld(t, store)
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"SA","refreshable":true}`, nil)
+	as := map[string]string{aiwire.ParticipantHeader: a}
+	refresh := `{"action":"@matomezu/base:refresh-request","args":{}}`
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", refresh, as); !strings.HasPrefix(got, `{"ok":true`) {
+		t.Fatalf("refresh-request = %s", got)
+	}
+	if n := hub.participantNotes[a]; n.RefreshDue == "" {
+		t.Fatalf("before the restart = %+v", n)
+	}
+	s, hub = joinWorld(t, store)
+	if n := hub.participantNotes[a]; n.RefreshDue != "" {
+		t.Fatalf("due after the restart = %+v", n)
+	}
+	if due, _ := call(t, "POST", s.URL+"/api/ai/refresh-due", `{"sessionId":"SA"}`, nil); !strings.Contains(due, `"text":""`) {
+		t.Fatalf("refresh-due after the restart = %s", due)
+	}
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", refresh, as); !strings.HasPrefix(got, `{"ok":true`) {
+		t.Fatalf("refresh-request after the restart = %s", got)
+	}
+	if due, _ := call(t, "POST", s.URL+"/api/ai/refresh-due", `{"sessionId":"SA"}`, nil); !strings.Contains(due, "matomezu: Your conversation was refreshed") {
+		t.Fatalf("refresh-due = %s", due)
+	}
+	if n := hub.participantNotes[a]; n.RefreshLent == (refreshLent{}) {
+		t.Fatalf("lent before the restart = %+v", n)
+	}
+	_, hub = joinWorld(t, store)
+	if n := hub.participantNotes[a]; n.RefreshLent != (refreshLent{}) {
+		t.Fatalf("lent after the restart = %+v", n)
+	}
+}
