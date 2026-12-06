@@ -21,7 +21,7 @@ export const SLICES = {
 type SliceName = keyof typeof SLICES
 
 // テストの枠が使ってよいコアの割合。テスターは go test と e2e を同時に流すので、上限が無いと重なる間に全部のコアを使い切る
-export const TESTS_CPU_SHARE = 2 / 3
+const TESTS_CPU_SHARE = 2 / 3
 
 let usable: boolean | undefined
 export function capUsable(): boolean {
