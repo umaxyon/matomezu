@@ -1,6 +1,6 @@
 // クエスチョンのページのフィールド: 質問文 question と、選択肢 choices（無ければ自由入力だけ。pick は択一 one か複数 many）。選択肢は id で指し、推しの印は recommended。
 // 作るときも直すときも、選択肢は id なしで受けて振り直す（答えているクエスチョンは AI が変えられないので、id を保たなくてよい）。
-// 長い説明は、ワーカーブックのほかのページに書かせ、そのページを説明のページ detail で指す（問いの文の下に、そのページを開くリンクを出す）。
+// 目に見える物の話は図（scrap）で見せさせ、図で見せられない長い説明は、ワーカーブックのほかのページに書かせ、そのページを説明のページ detail で指す（問いの文の下に、そのページを開くリンクを出す）。
 // 字数の上限（問いの文・問いの名前・選択肢の説明）は、AI が書くときに受ける形だけに付け、ページのデータの形には付けない（上限より長い問いの文を持つページも読める）。字数は字（コードポイント）で数える
 import { z } from "zod"
 import { idRef } from "../../../plugin-api"
@@ -13,8 +13,11 @@ export const MAX_CHOICE_DESCRIPTION_LENGTH = 150
 // 字数 max までを受ける形（超えたら、AI への断りの文 message）
 const upTo = (schema: z.ZodString, max: number, message: string) =>
   schema.refine(t => [...t].length <= max, `${message} (at most ${max} characters)`)
-const MOVE_TO_DETAIL =
-  "put a long explanation in a page of the same worker book (@matomezu/base:worker-page-add, with the same owner) and point to it with detail"
+// 問いの文が長いとき: 目に見える物の話は図（scrap）で見せ、ほかの長い説明は説明のページへ
+const SHOW_OR_MOVE_TO_DETAIL =
+  "keep it short. When it is about something seen (a screen, a layout, a flow), draw it in a page of the same worker book and show it with scrap; put any other long explanation in a page of the same worker book (@matomezu/base:worker-page-add, with the same owner) and point to it with detail"
+// 選択肢の説明が長いとき
+const MOVE_TO_QUESTION = "keep a choice's description short and explain in the question (its figure or detail)"
 
 const LABEL = z.string().trim().min(1)
 
@@ -37,7 +40,7 @@ const OPTION_SHAPE = {
 
 const NEW_OPTION = z.strictObject({
   ...OPTION_SHAPE,
-  description: upTo(z.string().trim().min(1), MAX_CHOICE_DESCRIPTION_LENGTH, `too long: ${MOVE_TO_DETAIL}`)
+  description: upTo(z.string().trim().min(1), MAX_CHOICE_DESCRIPTION_LENGTH, `too long: ${MOVE_TO_QUESTION}`)
     .describe("What choosing it means")
     .optional(),
 })
@@ -57,14 +60,16 @@ export const NEW_CHOICES = z
 export const QUESTION_TEXT = z.string().trim().min(1)
 
 // 問いの文を受ける形
-export const QUESTION_TEXT_INPUT = upTo(QUESTION_TEXT, MAX_QUESTION_LENGTH, `too long: ${MOVE_TO_DETAIL}`).describe(
-  `The question, in Markdown, at most ${MAX_QUESTION_LENGTH} characters (${MOVE_TO_DETAIL})`,
-)
+export const QUESTION_TEXT_INPUT = upTo(
+  QUESTION_TEXT,
+  MAX_QUESTION_LENGTH,
+  `too long: ${SHOW_OR_MOVE_TO_DETAIL}`,
+).describe(`The question, in Markdown, at most ${MAX_QUESTION_LENGTH} characters: ${SHOW_OR_MOVE_TO_DETAIL}`)
 
 // 説明のページ: 同じワーカーブックのページの id
 export const DETAIL = idRef(z.string().min(1))
 export const DETAIL_INPUT = DETAIL.describe(
-  "The id of a page of the same worker book with a longer explanation (such as a markdown page; write it first, in the same call too, filling detail): a link to it is shown under the question",
+  "The id of a page of the same worker book with a longer explanation of what a figure cannot show (such as reasons or history), such as a markdown page: write it first (in the same call too, filling detail). A link to it is shown under the question",
 )
 
 export const MAX_SNIPPETS = 5
