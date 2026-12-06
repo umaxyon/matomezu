@@ -163,7 +163,8 @@ test("セッション id を join で運ぶ AI（フックの無い AI）は、�
   await closeWelcome(page)
   await pickFromMenu(page, "コントロールセンター")
   const row = page.getByRole("listitem").filter({ hasText: "codex" })
-  await expect(row).toContainText("（空き）")
+  // 1 人目のワーカーは受け入れで管理者になる。管理者の行は、作業が無ければ「（空き）」でなく「（管理中）」
+  await expect(row).toContainText("（管理中）")
   await row.getByRole("button", { name: "codex", exact: true }).click()
   const room = page.locator("[data-workroom-panel]")
   await expect(room).toContainText("最終アクセス:なし")
@@ -186,7 +187,7 @@ test("フックが知らせた会話のコンテキストの量は、参加者�
   await pickFromMenu(page, "コントロールセンター")
   const row = page.getByRole("listitem").filter({ hasText: "context" })
   const bar = row.locator("[data-context-use]")
-  await expect(row).toContainText("（空き）")
+  await expect(row).toContainText("（管理中）")
   await expect(bar).toHaveCount(0)
   const tell = (contextUse: unknown) =>
     page.request.post("/api/ai/context-use", { headers: aiAuth(), data: { sessionId: "S-e2e-30", contextUse } })
