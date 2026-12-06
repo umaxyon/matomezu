@@ -350,7 +350,7 @@ type contextReader func(hook hookInput) (use contextUse, ok bool)
 
 // sendContextUse は、セッションの今のコンテキストの量と物差しを常駐に送る（読めなければ読めないと送る）。ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めたフックなら、
 // その印（event）と、ツールを使い終えた・許可を求めたフックならツールの鍵（tool。toolKey）も添える。サブエージェントの中のフックは、量を読まずに、ツールを使い終えた・許可を求めた印だけを送る（量は親の会話の物ではない。サブエージェントを待つ間も AI は動いている）。
-// 許可を求めたフックも量を読まない。
+// 許可を求めたフックも量を読まない。ターンが終わったフックは、作業のフォルダの git のブランチにだけあるコミット（gitBranchOnly。読めなければ添えない）も添える（取り込みの促し）。
 // 何も書かない（AI のコンテキストを使わない。許可を求めたフックでは、何も書かなければ AI のプログラムがいつもどおり利用者に聞く）。常駐が立っていない・セッション id が無いなら何もしない（答えは読まない）
 func sendContextUse(hook hookInput, read contextReader, api hookAPI) {
 	if api == nil || hook.SessionID == "" {
@@ -374,6 +374,11 @@ func sendContextUse(hook hookInput, read contextReader, api hookAPI) {
 			value = use
 		}
 		body["contextUse"] = value
+	}
+	if hook.AgentID == "" && event == aiwire.EventTurnEnded {
+		if branch, ok := gitBranchOnly(hook.Cwd); ok {
+			body["branch"] = branch
+		}
 	}
 	b, _ := json.Marshal(body)
 	_, _ = api(b)

@@ -3,7 +3,8 @@ package server
 // 停滞: 生きている参加者のワークルームが作業中のまま、最後に呼ばれてから決まった長さが過ぎ、利用者を待っていない様子（決めるのは base の stall.ts）。
 // 常駐は StallCheckEvery ごとに確かめ、様子を窓に知らせ（participantLive の Stalled）、停滞した AI に 1 度だけ知らせる。
 // 知らせた覚えは、その AI がツールを使って動いたら消す（ターンが始まっただけでは消さない。知らせで起きて待つだけの AI に送り直さない）。
-// 停滞を決めるのに要る、常駐だけが知る様子（利用者トリガートークのときの作業・最後にターンが始まった時刻・利用者にツールの許可を求めているか）もここで持つ。どれも常駐だけが持つ記録で、起動し直すと消える
+// 停滞を決めるのに要る、常駐だけが知る様子（利用者トリガートークのときの作業・最後にターンが始まった時刻・利用者にツールの許可を求めているか）もここで持つ。
+// ターンの終わりの取り込みの促し（同じ判定で、作業中で利用者を待っていない AI のブランチにだけあるコミットがあれば 1 度促す）と、促した覚えもここで持つ。どれも常駐だけが持つ記録で、起動し直すと消える
 
 import (
 	"time"
@@ -26,6 +27,20 @@ type stallNote struct {
 	// 許されてもツールが失敗したとき（使い終えたフックが来ない）は、ターンが終わるまで残る。
 	// ほかの覚えと同じく起動し直すと消えるので、許可を待つ間に常駐を起動し直すと、利用者が答えるまでに停滞になることがある
 	askingTools map[string]bool
+	// mergeNudged は、取り込みを促した作業のレコードとブランチの先頭のコミット（同じ物には促し直さない。作業が替わるか先頭が進めば、また促す）
+	mergeNudged mergeNudge
+}
+
+// mergeNudge は、取り込みを促した先: 作業のレコードとブランチの先頭のコミット
+type mergeNudge struct {
+	work engine.WorkKey
+	head string
+}
+
+// turnBranch は、ターンが終わったフックが読んだ、作業のフォルダの git のブランチ（POST /api/ai/context-use の branch）
+type turnBranch struct {
+	engine.BranchFacts
+	Head string `json:"head"` // ブランチの先頭のコミット
 }
 
 // CheckStalls は、時点 now の参加者それぞれの停滞を確かめ、変わった様子を窓に知らせ、停滞した AI にまだ知らせていなければ知らせる
@@ -67,6 +82,47 @@ func (h *Hub) CheckStalls(now time.Time) error {
 			delete(h.stalls, p)
 		}
 	}
+	return nil
+}
+
+// HeardTurnBranch は、セッション sessionID のフックがターンの終わりに読んだブランチ b を受け、結ばれた参加者に取り込みを促す（mergeNudgeLocked）
+func (h *Hub) HeardTurnBranch(sessionID string, p aiProgram, b turnBranch) error {
+	var err error
+	herr := h.heardHook(sessionID, p, func(_ []participantRecord, ids []string) bool {
+		for _, id := range ids {
+			if e := h.mergeNudgeLocked(id, b); e != nil {
+				err = e
+			}
+		}
+		return false
+	})
+	if herr != nil {
+		return herr
+	}
+	return err
+}
+
+// mergeNudgeLocked は、ターンを終えた参加者 p のワークルームが作業中で、p が利用者を待っておらず、ブランチ b にほかのブランチにもリモートにも無いコミットがあれば、
+// 取り込みを促す（同じ作業と先頭のコミットには 1 度。h.mu を持って呼ぶ）。促したら停滞の知らせを重ねない（停滞を知らせた覚えを立て、AI がツールを使えば消える）
+func (h *Hub) mergeNudgeLocked(p string, b turnBranch) error {
+	room := h.actorOfParticipantHeld(p).Workroom
+	if room == "" || b.Only <= 0 || b.Head == "" {
+		return nil
+	}
+	st := h.stalls[p]
+	facts := engine.StallFacts{CalledAt: h.participantNotes[p].Called, Alive: true, PendingApproval: h.hasPendingForLocked(p), AskingPermission: len(st.askingTools) > 0, TalkedOn: st.talkedOn, TurnStartedAt: st.turnStartedAt}
+	nudge, notice, plugin, work, err := h.engine.WorkroomMergeNudge(room, facts, b.BranchFacts, recordSource{h})
+	if err != nil || !nudge || work == nil {
+		return err
+	}
+	to := mergeNudge{work: *work, head: b.Head}
+	if st.mergeNudged == to {
+		return nil
+	}
+	st.mergeNudged = to
+	st.noticed = true
+	h.setStallLocked(p, st)
+	h.deliverHost(hostEnvelope{participant: p, text: notice, plugin: plugin})
 	return nil
 }
 

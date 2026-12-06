@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/engine"
 )
 
 // 作業中のまま 12 分動かない AI は停滞し、窓に様子を知らせ、その AI に 1 度だけ知らせる。ツールを使って動いたら停滞が解け、また止まればまた知らせる
@@ -208,5 +209,66 @@ func TestAskingPermissionKeepsTheAIFromStalling(t *testing.T) {
 	check(t1.Add(40 * time.Minute))
 	if !stalled() {
 		t.Fatal("not stalled after a turn started while it asked for permission")
+	}
+}
+
+// ターンを終えた AI のブランチにだけあるコミットがあり、作業中で利用者を待っていなければ、取り込みを促す。同じ作業と先頭のコミットには 1 度で、
+// 先頭が進むか作業が替われば促し直す。促したあとは、AI がツールを使うまで停滞の知らせを重ねない
+func TestMergeNudgeIsToldOncePerHeadAndWork(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	var project string
+	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
+		project = id
+	}
+	lines := func() string {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		return strings.Join(hub.takeCallLines(a), "\n")
+	}
+	lines()
+	ended := func(head string, only int) string {
+		t.Helper()
+		if err := hub.HeardTurnBranch("SA", aiProgram{}, turnBranch{BranchFacts: engine.BranchFacts{Branch: "feat/x", Only: only}, Head: head}); err != nil {
+			t.Fatal(err)
+		}
+		return lines()
+	}
+	nudge := `matomezu (from plugin @matomezu/base): "You ended your turn while holding your current work`
+	if got := ended("h1", 2); strings.Contains(got, nudge) {
+		t.Fatalf("nudged without a work: %s", got)
+	}
+	add := func(name string) {
+		t.Helper()
+		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"`+name+`","lane":"Doing","assignees":["ひよこ"],"makeCurrent":true}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("ticket-add = %d %s", code, got)
+		}
+		lines()
+	}
+	add("鳥")
+	if got := ended("h1", 2); strings.Count(got, nudge) != 1 || !strings.Contains(got, "feat/x has 2 commits") {
+		t.Fatalf("first nudge: %s", got)
+	}
+	if got := ended("h1", 2); strings.Contains(got, nudge) {
+		t.Fatalf("nudged twice for the same head: %s", got)
+	}
+	if got := ended("h2", 0); strings.Contains(got, nudge) {
+		t.Fatalf("nudged with no commits only on the branch: %s", got)
+	}
+	if got := ended("h2", 3); strings.Count(got, nudge) != 1 {
+		t.Fatalf("not nudged for a new head: %s", got)
+	}
+	// 促したあとは、ツールを使うまで停滞の知らせを重ねない
+	if err := hub.CheckStalls(time.Now().Add(13 * time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if got := lines(); strings.Contains(got, "no movement for") {
+		t.Fatalf("stall notice after a nudge: %s", got)
+	}
+	add("次")
+	if got := ended("h2", 3); strings.Count(got, nudge) != 1 || !strings.Contains(got, "次") {
+		t.Fatalf("not nudged for a new work: %s", got)
 	}
 }
