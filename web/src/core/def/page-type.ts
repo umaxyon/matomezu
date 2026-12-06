@@ -23,11 +23,10 @@ interface ActionChoice {
   without?: readonly ActionId[]
 }
 
-// タイプのダイアログ: ページを作るダイアログ（add。NewPageDialogArgs を受ける）とページの設定のダイアログ（settings。PageSettingsArgs を受ける）の id で、タイプが自分のものにする。
+// タイプのダイアログ: ページを作るダイアログ（add。NewPageDialogArgs を受ける）の id で、タイプが自分のものにする。
 // 無ければ、ページを受け持つプラグインの既定のダイアログを使う。受ける値が合うかは definePlugin が型で、あるかは台帳アセンブルが確かめる
 interface PageDialogs {
   add?: string
-  settings?: string
 }
 
 // ページのまとまり方: none は 1 枚ずつ並びに入る。binder は、このタイプのページだけを入れるバインダにいつも入る（エントリ 1 つになるのはバインダ。スライド）

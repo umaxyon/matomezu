@@ -1,9 +1,9 @@
 // 節の大きさの選び方のコンポーネント（設定の項目 node-size のビュー）: 伸びる・N 字で折り返す・N 字で固定から選ぶ。
 // 既定を選べば値を消す
 
-import { type SettingControlProps, useMessages } from "../../../plugin-api/ui"
+import { NO_REFUSAL, type SettingControlProps, useMessages } from "../../../plugin-api/ui"
 import { settingOr } from "../../base"
-import { controlClass, rowClass } from "../../base/ui"
+import { controlClass, rowClass, useRefusedLabel } from "../../base/ui"
 import { kit } from "./kit"
 import { DEFAULT_NODE_SIZE, NODE_SIZES, type NodeSize, sizeRule } from "./size"
 
@@ -18,20 +18,23 @@ function useSizeName() {
 
 const INHERIT = ""
 
-// 選び方の選択（inherit を渡せば、先頭に「ページを継承（その選び方）」を置き、それを選ぶと undefined）
+// 選び方の選択（inherit を渡せば、先頭に「ページを継承（その選び方）」を置き、それを選ぶと undefined）。refused が理由を返す選び方は、押せなくして名前に理由を添える
 export function NodeSizeSelect({
   label,
   value,
   inherit,
+  refused = () => NO_REFUSAL,
   onChange,
 }: {
   label: string
   value: NodeSize | undefined
   inherit?: { size: NodeSize }
+  refused?: (size: NodeSize) => string | typeof NO_REFUSAL
   onChange: (value: NodeSize | undefined) => void
 }) {
   const t = useMessages(kit)
   const name = useSizeName()
+  const refusedLabel = useRefusedLabel()
   return (
     <select
       aria-label={label}
@@ -43,16 +46,26 @@ export function NodeSizeSelect({
       }}
     >
       {inherit && <option value={INHERIT}>{t("Inherit from page ({size})", { size: name(inherit.size) })}</option>}
-      {NODE_SIZES.map(s => (
-        <option key={s} value={s}>
-          {name(s)}
-        </option>
-      ))}
+      {NODE_SIZES.map(s => {
+        const why = s === value ? NO_REFUSAL : refused(s)
+        return (
+          <option key={s} value={s} disabled={why !== NO_REFUSAL}>
+            {refusedLabel(name(s), why)}
+          </option>
+        )
+      })}
     </select>
   )
 }
 
-export function NodeSizeSetting({ label, value, inherited: given, onChange, onReset }: SettingControlProps<NodeSize>) {
+export function NodeSizeSetting({
+  label,
+  value,
+  inherited: given,
+  refused,
+  onChange,
+  onReset,
+}: SettingControlProps<NodeSize>) {
   const inherited = settingOr(given, DEFAULT_NODE_SIZE)
   return (
     <div className={rowClass}>
@@ -60,6 +73,7 @@ export function NodeSizeSetting({ label, value, inherited: given, onChange, onRe
       <NodeSizeSelect
         label={label}
         value={settingOr(value, inherited)}
+        refused={refused}
         onChange={v => (v === undefined || v === inherited ? onReset() : onChange(v))}
       />
     </div>

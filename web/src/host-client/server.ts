@@ -801,6 +801,7 @@ export function serverClient(net: Net = browserNet): HostClient {
               ok: false,
               reason: ack.reason,
               ...(ack.kind ? { kind: ack.kind } : {}),
+              ...(ack.message ? { message: ack.message } : {}),
               ...(ack.permission ? { permission: ack.permission } : {}),
             },
       )

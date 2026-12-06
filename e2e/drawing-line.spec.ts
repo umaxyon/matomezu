@@ -134,12 +134,12 @@ test("ロック中のページでは、箱にポインタを乗せても線を�
   }
   await page.mouse.click(onLine.x, onLine.y)
   await expect(ends).toHaveCount(2)
-  // ページの設定の見出しの鍵でロックする
+  // ページの設定の鍵でロックする（押せばすぐ）
   await page.mouse.click(empty.x, empty.y, { button: "right" })
   await page.getByRole("menu").getByRole("menuitem", { name: "ページの設定" }).click()
-  const dialog = page.getByRole("dialog", { name: "ページの設定" })
+  const dialog = page.getByRole("dialog", { name: "設定" })
   await dialog.getByRole("button", { name: "ページをロックする" }).click()
-  await dialog.getByRole("button", { name: "確定" }).click()
+  await dialog.getByRole("button", { name: "閉じる" }).click()
   await expect(dialog).toHaveCount(0)
   await page.mouse.click(onLine.x, onLine.y)
   await expect(line).toHaveAttribute("data-selected", "true")
@@ -193,7 +193,7 @@ test("線をダブルクリックすると線の編集のダイアログが開�
   await expect(line).toHaveCount(0)
 })
 
-test("紙の右クリックの「ページの設定」で、線の既定の通り方を直線にすると、確定の前から、斜めに離れた箱どうしの線が 2 点の直線になる", async ({
+test("紙の右クリックの「ページの設定」で、線の既定の通り方を直線にすると、すぐ斜めに離れた箱どうしの線が 2 点の直線になる", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -210,12 +210,12 @@ test("紙の右クリックの「ページの設定」で、線の既定の通�
   await expect.poll(async () => (await points.getAttribute("points"))!.split(" ").length).toBeGreaterThan(2)
   await page.mouse.click(empty.x, empty.y, { button: "right" })
   await page.getByRole("menu").getByRole("menuitem", { name: "ページの設定" }).click()
-  const dialog = page.getByRole("dialog", { name: "ページの設定" })
+  const dialog = page.getByRole("dialog", { name: "設定" })
   // 既定は折れ線
   await expect(dialog.getByRole("radio", { name: "折れ線" })).toBeChecked()
   await dialog.getByRole("radio", { name: "直線" }).check({ force: true })
-  await expect.poll(async () => (await points.getAttribute("points"))!.split(" ").length).toBe(2) // ダイアログの下書き
-  await dialog.getByRole("button", { name: "確定" }).click()
+  await expect.poll(async () => (await points.getAttribute("points"))!.split(" ").length).toBe(2) // 選んだらすぐ書く
+  await dialog.getByRole("button", { name: "閉じる" }).click()
   await expect.poll(async () => (await points.getAttribute("points"))!.split(" ").length).toBe(2)
 })
 

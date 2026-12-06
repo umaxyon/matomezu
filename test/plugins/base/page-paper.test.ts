@@ -183,7 +183,7 @@ test("上下左右へ伸びる可変ページは、左・上に空きの印刷�
   expect(actions.perform("@matomezu/paper:item-remove", { items: [left] }, { page }).ok).toBe(true)
   expect(at().shift).toEqual({ x: 1, y: 1 })
   expect(at().items.find(i => i.id === first)).toMatchObject({ x: 1223, y: 894 })
-  // ページの設定のダイアログが確かめる下書き（normalizedPage）も、アクションのあとと同じく空きを詰めてから紙に入るかを見る
+  // normalizedPage も、アクションのあとと同じく空きを詰めてから紙に入るかを見る
   const book = state.getState().books.b1 as Drawing
   const off = withGrows(pageOf(book, page) as ItemPage, undefined)
   expect(normalizedPage(CORE_CATALOG, pageOf(book, page), off)).toMatchObject({

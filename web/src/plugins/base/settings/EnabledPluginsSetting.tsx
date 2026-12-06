@@ -168,12 +168,12 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
     hostProblems,
     added.map(p => p.id),
   )
-  // 読めない物のフォルダを開く（設定のダイアログを閉じ、コントロールセンターなど、書庫の画面を中に描くスクリーンの上なら、その画面を出す値を入れてから。UnreadableNotice と同じ）
+  // 読めない物のフォルダを開く（設定画面を閉じ、コントロールセンターなど、書庫の画面を中に描くスクリーンの上なら、その画面を出す値を入れてから。UnreadableNotice と同じ）
   const runOpen = useCommand(LIBRARY_UNREADABLE_OPEN.id).run
   const putInside = usePutViewInside(LIBRARY_SCREEN.id)
   const current = useMatomezuState(s => currentScreen(s.window).def)
   const closeDialog = useCommand(DIALOG_CLOSE.id).run
-  // 設定のダイアログは閉じてから開く（読めない物のフォルダが後ろに隠れない）
+  // 設定画面は閉じてから開く（読めない物のフォルダが後ろに隠れない）
   const openUnreadable = () => {
     closeDialog()
     putInside(current)
