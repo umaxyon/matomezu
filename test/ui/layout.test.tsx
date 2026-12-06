@@ -131,6 +131,7 @@ describe("UI マッピング", () => {
       "E211 layout no-stages: slot @matomezu/base:annotation-icon is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:corner-statuses is not opened by any placed widget",
       "E212 layout no-stages: menu @matomezu/base:stage-menu is not shown by any placed widget",
+      "E212 layout no-stages: menu @matomezu/base:picker-menu is not shown by any placed widget",
       "E213 layout no-stages: context menu @matomezu/base:library-entry-context is not opened by any placed widget or book view",
       "E213 layout no-stages: context menu @matomezu/base:library-reference-context is not opened by any placed widget or book view",
       "E213 layout no-stages: context menu @matomezu/base:library-folder-context is not opened by any placed widget or book view",
@@ -160,7 +161,12 @@ describe("UI マッピング", () => {
       slots: {
         ...DEFAULT_LAYOUT.slots,
         "@matomezu/base:book-screen": ["w:workspace"],
-        root: ["@matomezu/base:window", "@matomezu/base:dialog-host", "@matomezu/base:bookmark-host"],
+        root: [
+          "@matomezu/base:window",
+          "@matomezu/base:dialog-host",
+          "@matomezu/base:bookmark-host",
+          "@matomezu/base:tool-picker",
+        ],
       },
     }
     // 右サイドパネルを開けない骨組みなら、その中身を書いた UI マッピングは error

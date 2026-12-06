@@ -709,5 +709,6 @@ declare module "../../core/catalog" {
   }
   interface MenuTable {
     "@matomezu/base:stage-menu": true
+    "@matomezu/base:picker-menu": true
   }
 }

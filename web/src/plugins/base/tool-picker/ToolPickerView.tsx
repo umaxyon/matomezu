@@ -2,6 +2,7 @@
 // 利用者の設定の長押しの時間（hold.ts）で、その所の道具の組の道具のアイコンをポインタのすぐ近くに並べて出す（store/picker.ts）。
 // 押し続けている間に MOVE_SLOP より動いたら取り消す。長押しで出したら、右クリックのメニューは出さない（右クリックのメニューと道具のアイコンは、片方を開くともう片方を閉じる）。Space（コマンド tool-picker）でも開く。
 // 出ている間は画面に薄い幕を掛けてほかの操作を止める。アイコンを押すとその道具にして閉じる。
+// ポインタを挟んで道具の並びの反対側には、メニュー picker-menu の右プレスボタンを同じ丸で並べる（押すと閉じてからそのコマンドを行う。置き方は layout.ts）。
 // アイコンの外を押す・閉じるキー（tool-picker-close。既定は Escape と Space）・並びから離れる・窓の大きさが変わる・窓から焦点が外れると、何もせずに閉じる。
 // アイコンはポインタの位置から回りながら広がり、乗るとポインタの側に名前を出す。並びの外側（ポインタと反対の側）には、ミニマップ（base/minimap の MinimapView）と、
 // その下に拡大縮小の帯（base/zoom の ZoomBar）を一緒に出し、少し遅れて浮かび上がらせる（紙が収まっていても出す。ミニマップを出さないステージ（base/minimap の minimapShown）と、入らないときは出さない。置き方は layout.ts）。
@@ -13,17 +14,21 @@ import type { Point } from "../../../core/geom"
 import { NO_STAGE } from "../../../core/stage"
 import { NO_TOOL, toolDef, toolsIn } from "../../../core/tools"
 import { bookScreenCurrent, screenOf, shownScreens, stageIn } from "../../../core/window"
+import { commandDef } from "../../../store/commands"
 import { openedAt } from "../../../store/dialogs"
 import { toolAt, toolSetAt, toolUsableAt } from "../../../store/tools-at"
 import { useCommand } from "../../../ui/commands"
 import { suppressContextMenu } from "../../../ui/context-menu"
 import { editableOf } from "../../../ui/editable"
 import { useMessages } from "../../../ui/i18n"
+import type { MenuCommandId } from "../../../ui/layout"
+import { useMenuCommands } from "../../../ui/menu"
 import { ActsOnScope } from "../../../ui/scope"
 import {
   useActor,
   useCatalog,
   useControlCenter,
+  useInstance,
   useMatomezuState,
   useStoreActions,
   useUiCatalog,
@@ -39,7 +44,8 @@ import { stageElement } from "../utils/stage-element"
 import { ZoomBar } from "../zoom/ZoomBar"
 import { TOOL_SET } from "."
 import { holdMsOf, TOOL_PICKER_HOLD } from "./hold"
-import { ICON, type Lay, leftPicker, NO_MAP, pickerSlots } from "./layout"
+import { ICON, type Lay, leftPicker, NO_MAP, pickerSlots, withButtons } from "./layout"
+import { PICKER_MENU } from "./menu"
 import styles from "./ToolPickerView.module.css"
 
 const MOVE_SLOP = 5 // 長押しを取り消さない動きの遊び（px）
@@ -202,7 +208,11 @@ function Picker({ last }: { last: { current: Point | null } }) {
   }).split("\n")
   const { closePicker } = useStoreActions()
   const setTool = useCommand(TOOL_SET.id)
-  const [hover, setHover] = useState<number | null>(null)
+  // 右プレスボタン（メニュー picker-menu の、今出すコマンド）。並べる数は開いたときに決める
+  const buttons = useMenuCommands(PICKER_MENU)
+  const defs = useInstance()
+  // 名前を出す物（道具のアイコンの番号か、右プレスボタンのコマンド）
+  const [hover, setHover] = useState<number | MenuCommandId | null>(null)
   const faces = useRef<(HTMLSpanElement | null)[]>([])
   const mapRef = useRef<HTMLDivElement>(null)
   const stage = opened?.id
@@ -218,7 +228,8 @@ function Picker({ last }: { last: { current: Point | null } }) {
     }
     if (!at) at = last.current ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 }
     const card = opened && minimapShown(catalog, opened, told) ? MAP_CARD : NO_MAP
-    return { at, layout: pickerSlots(at, picks.length, card, { w: window.innerWidth, h: window.innerHeight }) }
+    const view = { w: window.innerWidth, h: window.innerHeight }
+    return { at, layout: withButtons(pickerSlots(at, picks.length, card, view), at, buttons.length, view) }
   }, [place])
 
   useEffect(() => {
@@ -244,8 +255,9 @@ function Picker({ last }: { last: { current: Point | null } }) {
   // （広がる前に押しても、ポインタの所なら外を押したことになる）。ミニマップは、アイコンが広がり終わる頃に浮かび上がる
   useLayoutEffect(() => {
     if (!placed) return
+    const slots = [...placed.layout.slots, ...placed.layout.buttons]
     faces.current.forEach((el, i) => {
-      const slot = placed.layout.slots[i]
+      const slot = slots[i]
       if (!el || !slot || typeof el.animate !== "function") return
       const dx = placed.at.x - (slot.x + ICON / 2)
       const dy = placed.at.y - (slot.y + ICON / 2)
@@ -279,8 +291,15 @@ function Picker({ last }: { last: { current: Point | null } }) {
     closePicker()
     if (tool !== current) setTool.run(tool)
   }
-  const tip = hover === null ? null : (layout.slots[hover] ?? null)
-  const hovered = hover === null ? undefined : picks[hover]
+  const buttonAt = (id: MenuCommandId) => layout.buttons[buttons.indexOf(id)]
+  const tip = hover === null ? null : ((typeof hover === "number" ? layout.slots[hover] : buttonAt(hover)) ?? null)
+  const hovered = hover === null ? undefined : typeof hover === "number" ? picks[hover] : hover
+  const hoveredTitle =
+    hovered === undefined
+      ? undefined
+      : typeof hover === "number"
+        ? toolDef(catalog, hovered as ToolId).title
+        : commandDef(defs, hovered as MenuCommandId).title
   return (
     <div
       className={styles.overlay}
@@ -338,16 +357,65 @@ function Picker({ last }: { last: { current: Point | null } }) {
           <ZoomBar />
         </div>
       )}
-      {tip && hovered && (
+      {buttons.map((id, i) => {
+        const slot = buttonAt(id)
+        if (!slot) return null
+        return (
+          <PickerButton
+            key={id}
+            id={id}
+            slot={slot}
+            face={el => {
+              faces.current[picks.length + i] = el
+            }}
+            onHover={over => setHover(over ? id : null)}
+          />
+        )
+      })}
+      {tip && hoveredTitle !== undefined && (
         <div
           className={styles.tip}
-          data-side={tipSide(layout.lay, tip, placed.at)}
-          style={tipPlace(layout.lay, tip, placed.at)}
+          data-side={tipSide(typeof hover === "number" ? layout.lay : "row", tip, placed.at)}
+          style={tipPlace(typeof hover === "number" ? layout.lay : "row", tip, placed.at)}
         >
-          {t(toolDef(catalog, hovered).title)}
+          {t(hoveredTitle)}
         </div>
       )}
     </div>
+  )
+}
+
+// 右プレスボタン 1 つ（道具のアイコンと同じ丸と色。押されている状態はコマンドの active、押せるかは enabled）。押すと道具のアイコンを閉じてからコマンドを行う
+function PickerButton(props: {
+  id: MenuCommandId
+  slot: Point
+  face: (el: HTMLSpanElement | null) => void
+  onHover: (over: boolean) => void
+}) {
+  const t = useMessages(kit)
+  const command = useCommand(props.id)
+  const icon = useUiCatalog().commandIcons.get(props.id)
+  const { closePicker } = useStoreActions()
+  return (
+    <button
+      type="button"
+      className={styles.button}
+      data-menu-command={props.id}
+      aria-label={t(command.title)}
+      aria-pressed={command.active}
+      disabled={!command.enabled}
+      style={{ left: props.slot.x, top: props.slot.y, width: ICON, height: ICON }}
+      onClick={() => {
+        closePicker()
+        command.run()
+      }}
+      onPointerMove={() => props.onHover(true)}
+      onPointerLeave={() => props.onHover(false)}
+    >
+      <span ref={props.face} className={styles.face}>
+        {icon ?? t(command.title)}
+      </span>
+    </button>
   )
 }
 

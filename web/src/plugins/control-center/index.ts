@@ -4,8 +4,11 @@ import { defineBuiltin } from "../../plugin-api/builtin"
 import {
   CONTENT_AREA_COMMANDS,
   CONTENT_AREA_KEYS,
+  type LIBRARY_AREA_GO,
   type LIBRARY_AREA_SHOW,
+  type MAILBOX_AREA_GO,
   type MAILBOX_AREA_SHOW,
+  type PROJECTS_AREA_GO,
   type PROJECTS_AREA_SHOW,
 } from "./content-areas"
 import {
@@ -54,6 +57,9 @@ declare module "../../core/catalog" {
     "@matomezu/control-center:mailbox-area-show": typeof MAILBOX_AREA_SHOW
     "@matomezu/control-center:library-area-show": typeof LIBRARY_AREA_SHOW
     "@matomezu/control-center:projects-area-show": typeof PROJECTS_AREA_SHOW
+    "@matomezu/control-center:mailbox-area-go": typeof MAILBOX_AREA_GO
+    "@matomezu/control-center:library-area-go": typeof LIBRARY_AREA_GO
+    "@matomezu/control-center:projects-area-go": typeof PROJECTS_AREA_GO
   }
   interface DialogTable {
     "@matomezu/control-center:workroom-leave": typeof WORKROOM_LEAVE_DIALOG

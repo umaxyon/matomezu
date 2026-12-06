@@ -196,6 +196,12 @@ export function mapScreens(win: WindowState, change: (ws: Workspace) => Workspac
   return screens.every((s, i) => s === win.screens[i]) ? win : { ...win, screens }
 }
 
+// 定義 def の開いているスクリーンのうち、最後にカレントにした 1 枚の id（開いていなければ null）
+export function latestScreenOf(win: WindowState, def: string): string | null {
+  const ids = new Set(win.screens.filter(s => s.def === def).map(s => s.id))
+  return [...win.order].reverse().find(o => ids.has(o)) ?? null
+}
+
 // スクリーン id をカレントスクリーンにする（無い id・もうカレントなら同じ窓を返す）。見せるかは、スクリーンアレンジメントが決める
 export function makeCurrent(win: WindowState, id: string): WindowState {
   if (win.order[win.order.length - 1] === id || !win.screens.some(s => s.id === id)) return win
