@@ -41,7 +41,7 @@ import {
   refOf,
   revertOnto,
 } from "./integration"
-import { capped, capResult } from "./mem-cap"
+import { adoptEvery, capped, capResult } from "./mem-cap"
 import {
   appendHistory,
   describe,
@@ -683,6 +683,8 @@ if (import.meta.main) {
     writeReport(commonDir(repo), unplacedReport(repo, placed.why, new Date()))
     process.exit(1)
   }
+  // codex にはセッションを枠へ移すフックが無いので、流している間 30 秒ごとに拾う（scripts/mem-cap.ts）
+  adoptEvery(30_000)
   const r = await once(optionsOf(placed.main, a))
   writeReport(commonDir(placed.main), r)
   process.exit(r.kind === "passed" ? 0 : 1)
