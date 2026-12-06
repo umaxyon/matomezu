@@ -7,7 +7,7 @@ const DEFAULT_HOLD_MS = 250
 
 export const TOOL_PICKER_HOLD = kit.defineSetting({
   id: "tool-picker-hold",
-  title: "Tool picker hold time (ms)",
+  title: "Right-press menu hold time (ms)",
   schema: z.enum(HOLD_MS_CHOICES),
   default: "250",
 })

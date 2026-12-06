@@ -316,7 +316,6 @@ export {
   useStandAway,
 } from "./stand/ui"
 export { usePlacesOnRelease } from "./toolbox/ui"
-export { PASTE_ICON } from "./utils/paste-icon"
 export {
   defineWideSearchMode,
   useWideSearch,
