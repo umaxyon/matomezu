@@ -23,7 +23,7 @@ test.use({
   ],
 })
 
-// ブック book に字 text が常駐に残るのを待つ（書いた窓から移る前に。移ると、まだ送っていない書き込みは届かない）
+// ブック book に字 text が常駐に残るのを待つ（書いた窓から移る前に。移った先の参照は、常駐から読んだ箱を描く）
 const untilStored = async (page: Page, book: string, text: string) =>
   expect.poll(async () => JSON.stringify(await storedBook(page.request, book))).toContain(text)
 
