@@ -2,7 +2,6 @@
 // アクションの書き込み（core/perform-world.ts）と、種類が機能台帳に戻ったときに消す書き込み（core の読む関数が決めて常駐が書く）で同じ決まりを使う
 import type { Annotation, Annotations } from "../annotation"
 import type { CoreCatalog } from "../core-catalog"
-import type { RecordSource } from "../record-source"
 import { REMOVED, type RecordChange } from "../records"
 
 // ワークルームの種類（役 workrooms）の id
@@ -41,22 +40,21 @@ export function workroomRemovals(
   return out
 }
 
-// 変わったページの並び changed のうち、送り先のワークルームが読み口 source に無い物の id（前の並び before に同じ id・同じ送り先で在った物は見ない）
-export function strayRecipients(
+// 変わったページの並び changed のうち、送り先を持ち、前の並び before に無かった（足した）・送り先が変わった・AI の応えを新しく待つようになった（送り直した）物
+// （keepsRecipient の確かめ RecipientCheck に渡す物）
+export function sentAnnotations(
   catalog: CoreCatalog,
-  source: RecordSource,
   before: Annotations,
   changed: Annotations,
-): string[] {
-  const rooms = workroomSubjects(catalog)
-  const there = (room: string) => rooms.some(s => source.byId(s, room) !== undefined)
+): { page: string; workroom: string; annotation: Annotation }[] {
   return Object.entries(changed).flatMap(([page, list]) =>
     list.flatMap(a => {
-      const room = recipientOf(catalog, a)
-      if (room === undefined) return []
+      const workroom = recipientOf(catalog, a)
+      if (workroom === undefined) return []
       const was = before[page]?.find(b => b.id === a.id && b.annotation === a.annotation)
-      if (was !== undefined && recipientOf(catalog, was) === room) return []
-      return there(room) ? [] : [a.id]
+      const same =
+        was !== undefined && recipientOf(catalog, was) === workroom && (awaits(catalog, was) || !awaits(catalog, a))
+      return same ? [] : [{ page, workroom, annotation: a }]
     }),
   )
 }
@@ -92,22 +90,24 @@ export function newlyAwaitingOnRecords(
   )
 }
 
+// アノテーション a が AI の応えを待っているか（種類の awaits）
+function awaits(catalog: CoreCatalog, a: Annotation): boolean {
+  const def = catalog.annotations.get(a.annotation)
+  const parsed = def?.awaits ? def.props.safeParse(a.props) : undefined
+  return parsed?.success === true && def?.awaits?.(parsed.data) === true
+}
+
 // 1 つの並び list のうち、送り先を持ち、AI の応えを待っていて、前の並び before では待っていなかった物
 function newlyAwaitingIn(
   catalog: CoreCatalog,
   before: readonly Annotation[] | undefined,
   list: readonly Annotation[],
 ): { workroom: string; annotation: Annotation }[] {
-  const waits = (a: Annotation) => {
-    const def = catalog.annotations.get(a.annotation)
-    const parsed = def?.awaits ? def.props.safeParse(a.props) : undefined
-    return parsed?.success === true && def?.awaits?.(parsed.data) === true
-  }
   return list.flatMap(a => {
     const workroom = recipientOf(catalog, a)
-    if (workroom === undefined || !waits(a)) return []
+    if (workroom === undefined || !awaits(catalog, a)) return []
     const was = before?.find(b => b.id === a.id && b.annotation === a.annotation)
-    return was !== undefined && waits(was) && recipientOf(catalog, was) === workroom
+    return was !== undefined && awaits(catalog, was) && recipientOf(catalog, was) === workroom
       ? []
       : [{ workroom, annotation: a }]
   })
