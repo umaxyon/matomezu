@@ -207,7 +207,7 @@ func (o Options) serveAsset(w http.ResponseWriter, r *http.Request) {
 }
 
 // dropUnusedAssets は、どのページ（ゴミ箱・読めない物のフォルダ・バックヤードの中も）からも、どの利用者の設定の値・レコード・アノテーションからも指されないアセットを消す（起動したときに 1 度。h.mu を持って呼ぶ）。
-// 数えきれないとき（読めない物のフォルダに物が在る・書庫を整えられていない・答えられないページか値かレコードが在る・エンジンが答えない）は消さない
+// 数えきれないとき（読めない物のフォルダに物が在る・書庫を整えられていない・答えられないページか値かレコードかアノテーションが在る・エンジンが答えない）は消さない
 func (h *Hub) dropUnusedAssets() {
 	if h.unreadableWarning != "" || h.settleWarning != "" {
 		return

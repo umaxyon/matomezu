@@ -62,7 +62,7 @@ const IMAGES = z
   .refine(ids => new Set(ids).size === ids.length, { message: "the same image twice" })
 
 // 画像の並び a と b が同じか（順も見る）
-export const sameImages = (a: readonly string[] = [], b: readonly string[] = []) =>
+const sameImages = (a: readonly string[] = [], b: readonly string[] = []) =>
   a.length === b.length && a.every((id, i) => id === b[i])
 
 // 書いている伝言の画像の並び images（無ければ無し）に、置き終えた画像 added を足した並び（もう在る物は重ねない）
@@ -465,13 +465,19 @@ export function noteSendOf(
     }
   }
   if (!note) return null
-  const props = note.props as NoteProps
+  const { text, images, changed } = noteEdit(stand, note.props as NoteProps)
+  if (!NoteTextSchema.safeParse(text).success || !changed) return null
+  return { action: NOTE_UPDATE.id, args: { note: note.id, text, images: [...images] } }
+}
+
+// 付けた伝言 props をスタンド stand で直している所: 出す文 text と画像 images（直していなければ伝言の物）と、伝言から変わったか changed
+export function noteEdit(
+  stand: { text?: string; images?: readonly string[] },
+  props: NoteProps,
+): { text: string; images: readonly string[]; changed: boolean } {
   const text = stand.text ?? props.text
   const images = stand.images ?? props.images ?? []
-  if (!NoteTextSchema.safeParse(text).success) return null
-  return text === props.text && sameImages(images, props.images)
-    ? null
-    : { action: NOTE_UPDATE.id, args: { note: note.id, text, images: [...images] } }
+  return { text, images, changed: text !== props.text || !sameImages(images, props.images) }
 }
 
 // 個別指示のタブで選んでいるものとする送り先: 選んだワークルームが在ればそれ（空室でも）、選んでいないか無くなったら、空室でない先頭のワークルーム、それも無ければ先頭のワークルーム（無ければ NO_RECIPIENT）。

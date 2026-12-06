@@ -210,7 +210,7 @@ func (e *Engine) PurgedRows(pages, folders []json.RawMessage, id string, src Sou
 	return got.Settled, !got.None, nil
 }
 
-// AssetsInUse は、ページの行の全部と利用者の設定とレコードとアノテーションが指すアセットの id（Ids）と、全部で答えられたか（Sure。答えられないページか値があれば false で、消してはいけない）
+// AssetsInUse は、ページの行の全部と利用者の設定とレコードとアノテーションが指すアセットの id（Ids）と、全部で答えられたか（Sure。答えられないページか値かレコードかアノテーションがあれば false で、消してはいけない）
 type AssetsInUse struct {
 	IDs  []string `json:"ids"`
 	Sure bool     `json:"sure"`
