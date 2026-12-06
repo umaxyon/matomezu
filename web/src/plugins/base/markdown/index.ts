@@ -23,6 +23,6 @@ export { SOFT_BREAK, type SoftBreak, softBreakOf } from "./soft-break"
 export { NO_PART, sourceOffsetOf, visiblePartOf } from "./source-runs"
 export { MARKDOWN_DOCUMENT_TOKENS } from "./tokens"
 // 画面に見える字（visible-text.ts）
-export { isSourceText, visibleTextIn } from "./visible-text"
+export { visibleTextIn } from "./visible-text"
 // 文中の言葉をリンクにする（word-links.ts）
 export { splitWords, type WordFinder, type WordLink, type WordMatch, type WordPiece, wordLinksOf } from "./word-links"

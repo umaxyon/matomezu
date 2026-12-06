@@ -334,7 +334,7 @@ test("カードのタグは、M なら 1 行・L なら 3 行に入るだけ並�
   await expect.poll(() => shown.count()).toBeGreaterThan(inOne)
 })
 
-test("本文の、今あるチケットの番号がリンクになり、押すとそのチケットが開く。コードの中・今無い番号はそのまま", async ({
+test("本文の、今あるチケットの番号がリンクになり、押すとそのチケットが開く。コードの中・今無い番号はそのまま。エスケープを含む字の中の番号もリンク", async ({
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
@@ -357,7 +357,7 @@ test("本文の、今あるチケットの番号がリンクになり、押す�
         project,
         name: "元のチケット",
         lane: "unsorted",
-        body: "続きは L-0001 を見る。`L-0001` はコード。L-0099 は無い。",
+        body: "続きは L-0001 を見る。`L-0001` はコード。L-0099 は無い。エスケープした L\\-0001 もリンク。",
       },
       undefined,
       AT_NOW,
@@ -366,10 +366,10 @@ test("本文の、今あるチケットの番号がリンクになり、押す�
   await page.goto(open(from))
   const screen = page.getByRole("region", { name: "チケット" }).first()
   await expect(screen.getByRole("heading", { name: "元のチケット" })).toBeVisible()
-  // 本文は、普通の文字の L-0001 だけがリンク（コードの中と、今無い L-0099 は違う）
+  // 本文は、普通の文字の L-0001 だけがリンク（コードの中と、今無い L-0099 は違う。エスケープを含む字の中の物もリンク）
   const links = screen.locator("[data-markdown-word-link]")
-  await expect(links).toHaveCount(1)
-  await expect(links.first()).toHaveText("L-0001")
+  await expect(links).toHaveCount(2)
+  await expect(links).toHaveText(["L-0001", "L-0001"])
   await expect(screen.getByText("L-0099")).toBeVisible()
   // 本文のリンクを押すと、そのチケットが開く
   await links.first().click()
