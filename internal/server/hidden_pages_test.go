@@ -1,0 +1,175 @@
+package server
+
+import (
+	"encoding/json"
+	"errors"
+	"slices"
+	"testing"
+
+	"github.com/umaxyon/matomezu/internal/storage"
+)
+
+// hiddenPagesHub は、隠しページを持つ書庫を置いた Hub: 書庫ホームの直下に、ブック b（ページ shown・隠しページ hidden・バインダ bd〈ページ slide・隠しページ hslide〉）と、
+// ブックの外のページ out・隠しページ outhidden。ゴミ箱の中のページ trashed と、読めない物のフォルダの中のページ lost
+func hiddenPagesHub(t *testing.T) *Hub {
+	t.Helper()
+	h := emptyHub(t)
+	page := func(id string, hidden bool) string {
+		body := `{"kind":"page","id":"` + id + `","type":"t","title":"` + id + `"`
+		if hidden {
+			body += `,"hidden":true`
+		}
+		return body + `}`
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	folder := func(id, body, at string) {
+		h.folders[id] = newFolderRow(json.RawMessage(body), 1)
+		if at != "" {
+			h.places[id] = at
+		}
+	}
+	folder(storage.HomeID, `{"folderRole":"home","id":"`+storage.HomeID+`","lineup":[{"kind":"book","id":"b"},{"kind":"page","id":"out"},{"kind":"page","id":"outhidden"}]}`, "")
+	folder(storage.UnreadableID, `{"folderRole":"unreadable","id":"`+storage.UnreadableID+`","lineup":[]}`, "")
+	folder("b", `{"folderRole":"book","id":"b","title":"b","lineup":[{"kind":"page","id":"shown"},{"kind":"page","id":"hidden"},{"kind":"binder","id":"bd"}]}`, storage.HomeID)
+	folder("bd", `{"folderRole":"binder","id":"bd","title":"bd","pageType":"t","lineup":[{"kind":"page","id":"slide"},{"kind":"page","id":"hslide"}]}`, "b")
+	for id, at := range map[string]string{
+		"shown": "b", "hidden": "b", "slide": "bd", "hslide": "bd", "out": storage.HomeID, "outhidden": storage.HomeID,
+		"trashed": storage.TrashID, "lost": storage.UnreadableID,
+	} {
+		h.pages[id] = newPageRow(json.RawMessage(page(id, id == "hidden" || id == "hslide" || id == "outhidden")), 1)
+		h.places[id] = at
+	}
+	h.books["b"] = newEntry(json.RawMessage(`{"id":"b","title":"b","lineup":[`+page("shown", false)+`,`+page("hidden", true)+
+		`,{"kind":"binder","id":"bd","title":"bd","pageType":"t","lineup":[`+page("slide", false)+`,`+page("hslide", true)+`]}]}`), 1)
+	return h
+}
+
+// AI と CLI に見せない物か（outOfSight）は、ゴミ箱の中・読めない物のフォルダの中の物と、隠しページ（バインダの中も。ブックの外も）。
+// 隠しページを持つブックとバインダは見せる
+func TestOutOfSightTellsWhatIsNotThere(t *testing.T) {
+	t.Parallel()
+	h := hiddenPagesHub(t)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for id, want := range map[string]bool{
+		"shown": false, "slide": false, "out": false, "b": false, "bd": false,
+		"hidden": true, "hslide": true, "outhidden": true, "trashed": true, "lost": true,
+	} {
+		if got := h.outOfSight(id); got != want {
+			t.Errorf("outOfSight(%s) = %v, want %v", id, got, want)
+		}
+	}
+}
+
+// show は、隠しページを出さない（no-page）
+func TestShowRefusesAHiddenPage(t *testing.T) {
+	t.Parallel()
+	h := hiddenPagesHub(t)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if _, err := h.shownOf(Show{Page: "hidden"}); !errors.Is(err, ErrNoPage) {
+		t.Errorf("show a hidden page: %v, want no-page", err)
+	}
+}
+
+// read_page は、隠しページを読ませない（無いページ）
+func TestReadPageDoesNotFindAHiddenPage(t *testing.T) {
+	t.Parallel()
+	h := hiddenPagesHub(t)
+	if _, page := h.AIPageOf("hidden"); page != nil {
+		t.Errorf("read_page of a hidden page = %s, want nothing", page)
+	}
+}
+
+// 画像（read_image）が読むページは、AI に見せるページだけで、隠しページは入らない
+func TestTheImagesOfAHiddenPageAreNotShownToAI(t *testing.T) {
+	t.Parallel()
+	h := hiddenPagesHub(t)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.aiSeesPage("outhidden") {
+		t.Error("AI sees the hidden page outside books")
+	}
+}
+
+// 参照エントリが指す隠しページは見えない物にし、指すバインダの中のページの一覧からも除く
+func TestAReferredHiddenPageIsNotVisible(t *testing.T) {
+	t.Parallel()
+	h := hiddenPagesHub(t)
+	if found, ok := h.Referred(storage.KindPage, "hidden"); !ok || found.Visible {
+		t.Errorf("referred hidden page = %+v (%v), want there but not visible", found, ok)
+	}
+	found, _ := h.Referred(storage.KindBinder, "bd")
+	if len(found.Pages) != 1 || found.Pages[0].ID != "slide" {
+		t.Errorf("pages of the referred binder = %+v, want slide only", found.Pages)
+	}
+}
+
+// read_book のブックの並びは、隠しページを除く（バインダの中も）
+func TestReadBookLeavesOutHiddenPages(t *testing.T) {
+	t.Parallel()
+	h := hiddenPagesHub(t)
+	b := h.Book("b")
+	if b == nil {
+		t.Fatal("no book b")
+	}
+	var ids []string
+	for _, p := range pagesOfBook(b.Body) {
+		var head struct {
+			ID string `json:"id"`
+		}
+		_ = json.Unmarshal(p, &head)
+		ids = append(ids, head.ID)
+	}
+	if !slices.Equal(ids, []string{"shown", "slide"}) {
+		t.Errorf("pages of book b for AI = %v, want [shown slide]", ids)
+	}
+}
+
+// read_folder の並びは、隠しページを除く
+func TestReadFolderLeavesOutHiddenPages(t *testing.T) {
+	t.Parallel()
+	h := hiddenPagesHub(t)
+	f := h.AIFolder("", "")
+	if f == nil {
+		t.Fatal("no library home")
+	}
+	for _, e := range f.Lineup {
+		if e.ID == "outhidden" {
+			t.Errorf("read_folder lists the hidden page: %+v", f.Lineup)
+		}
+	}
+}
+
+// 隠しページのアノテーションは残るが、AI の応えを待つ物には数えない
+func TestAnnotationsOfAHiddenPageDoNotAwait(t *testing.T) {
+	t.Parallel()
+	h := hiddenPagesHub(t)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.annotations["hidden"] = json.RawMessage(`[{"id":"n"}]`)
+	if _, kept := h.annotatedIn([]string{"b"}); len(kept) != 0 {
+		t.Errorf("annotated = %v, want nothing", kept)
+	}
+}
+
+// ビジターの窓には、隠しページの行を渡さず、ブックの並びからも除く
+func TestAVisitorDoesNotSeeAHiddenPage(t *testing.T) {
+	t.Parallel()
+	h := hiddenPagesHub(t)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.visitorSees("hidden") {
+		t.Error("a visitor sees the hidden page")
+	}
+	var book struct {
+		Lineup []struct {
+			ID string `json:"id"`
+		} `json:"lineup"`
+	}
+	_ = json.Unmarshal(h.visitorLineup(h.folders["b"].body), &book)
+	if len(book.Lineup) != 2 || book.Lineup[0].ID != "shown" || book.Lineup[1].ID != "bd" {
+		t.Errorf("lineup of book b for visitors = %+v, want [shown bd]", book.Lineup)
+	}
+}

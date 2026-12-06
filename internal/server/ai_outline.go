@@ -23,12 +23,12 @@ type outlinedPage struct {
 	Version int64  `json:"version"`
 }
 
-// Referred は、参照エントリの指す先の名前とタイプ（バインダは入れるページのタイプ）と、画面に見えるか（ゴミ箱・読めない物のフォルダの中なら見えない）。指す先が表に無ければ ok が偽
+// Referred は、参照エントリの指す先の名前とタイプ（バインダは入れるページのタイプ）と、画面に見えるか（ゴミ箱・読めない物のフォルダの中か、隠しページなら見えない）。指す先が表に無ければ ok が偽
 type Referred struct {
 	Title   string
 	Type    string
 	Visible bool
-	Pages   []ReferredPage // バインダなら、中のページ（並びの順）
+	Pages   []ReferredPage // バインダなら、中のページ（並びの順。隠しページは除く）
 }
 
 // ReferredPage は、参照エントリが指すバインダの中のページ 1 つ（read_page で読む id と名前）

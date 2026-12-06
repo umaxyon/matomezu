@@ -219,7 +219,7 @@ func (h *Hub) applyWrites(plan *writePlan, out engine.Output, p Perform, by, act
 		if put.removed {
 			delete(h.pages, put.id)
 		} else {
-			h.pages[put.id] = row{body: put.body, version: put.version}
+			h.pages[put.id] = newPageRow(put.body, put.version)
 		}
 		pages = append(pages, rowNotice("page", put))
 	}

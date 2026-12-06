@@ -77,6 +77,21 @@ func (h *Hub) bookOfPage(page string) string {
 	return book
 }
 
+// bookShowingPage は、ページ page を見せるブックの id（bookOfPage の決まりに、見せない物 outOfSight を除く。隠しページは空。h.mu を持って呼ぶ）
+func (h *Hub) bookShowingPage(page string) string {
+	if h.outOfSight(page) {
+		return ""
+	}
+	return h.bookOfPage(page)
+}
+
+// BookShowingPage は、ページ page を見せるブックの id（bookShowingPage と同じ決まり）
+func (h *Hub) BookShowingPage(page string) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.bookShowingPage(page)
+}
+
 // bookOn は、宛先 on のアクションを行うブックの id（宛先がページなら、そのページを持っているブック。bookOfPage の決まり。h.mu を持って呼ぶ）
 func (h *Hub) bookOn(on *engine.On) string {
 	if on.Page != "" {
@@ -428,7 +443,7 @@ func (h *Hub) hasBook(id string) bool {
 	return ok
 }
 
-// Book は 1 冊のブック（無いかゴミ箱の中のブックなら nil）
+// Book は 1 冊のブック（無いかゴミ箱の中のブックなら nil）。本文の並びは、見せない物 outOfSight（隠しページ）を除いた並び（shownLineup）
 func (h *Hub) Book(id string) *Book {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -436,7 +451,7 @@ func (h *Hub) Book(id string) *Book {
 	if !ok || h.outOfSight(id) {
 		return nil
 	}
-	return &Book{ID: id, Body: e.body, Version: e.version}
+	return &Book{ID: id, Body: shownBody(e.body, h.outOfSight), Version: e.version}
 }
 
 // AISettings は AI が読む設定（engine.AISettings）
