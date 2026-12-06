@@ -6,8 +6,11 @@
 // 使えない所（macOS・Windows・systemd の無い Linux）では上限を付けずに流す。
 // capped で流し終えたら、使ったメモリの最大と、上限で止められた数を、標準エラーに 1 行（MEM_CAP_MARK で始まる）書く。
 //   bun scripts/mem-cap.ts <GB> <コマンド>...       テストの枠の中で、gb の上限を付けて流す
-//   bun scripts/mem-cap.ts --prepare <枠>            枠の上限を置き、枠の名前を書く（scripts/relay-log/relay.sh がセッションを起こす前に使う）
+//   bun scripts/mem-cap.ts --prepare <枠>            枠の上限を置き、その枠で起こすときにコマンドの頭に付ける語を 1 行に 1 つ書く（scripts/relay-log/relay.sh がセッションを起こす前に使う）
+//   bun scripts/mem-cap.ts --adopt                   このリポジトリの worktree で枠の外に動く AI のセッションを、子ごとセッションの枠へ移す（.claude/settings.json の SessionStart のフック）
+// 上限に当たったときは、選ばれたプロセスだけを止める（OOMPolicy=continue）。既定の stop だと、同じ scope の全部が止まる（セッションから流したテストでセッションごと落ちる）
 import { spawnSync } from "node:child_process"
+import { readdirSync, readFileSync, readlinkSync } from "node:fs"
 
 export const MEM_CAP_MARK = "mem-cap:"
 
@@ -64,10 +67,136 @@ export function capped(cmd: string[], gb: number, can = capUsable() && prepareSl
   ]
 }
 
+// 枠 name の中で起こすときに、コマンドの頭に付ける語
+const scopeHead = (name: SliceName): string[] => [
+  "systemd-run",
+  "--user",
+  "--scope",
+  "--quiet",
+  `--slice=${SLICES[name].slice}`,
+  "-p",
+  "OOMPolicy=continue",
+]
+
 // cmd を、枠 name の中で動かす形にする（段ごとの上限は付けない。使えない所では cmd のまま）
 export function inSlice(cmd: string[], name: SliceName, can = capUsable() && prepareSlice(name)): string[] {
   if (!can) return cmd
-  return ["systemd-run", "--user", "--scope", "--quiet", `--slice=${SLICES[name].slice}`, ...cmd]
+  return [...scopeHead(name), ...cmd]
+}
+
+// 自分がすでに matomezu.slice の下にいるか（integration の常駐はテストの枠の中で起こされる。scripts/integration-dev.ts）
+export function selfInMatomezu(): boolean {
+  try {
+    return inMatomezu(readFileSync("/proc/self/cgroup", "utf8").trim())
+  } catch {
+    return false
+  }
+}
+
+// ---- 動いているセッションを枠へ移す ----
+
+export type Proc = { pid: number; ppid: number; argv: string[]; cwd: string; cgroup: string }
+type Move = { unit: string; pids: number[] }
+
+const AI = new Set(["claude", "codex"])
+const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1)
+// AI のセッションの頭になるプロセス（claude・codex と、codex を包む matomezu run）
+const isSession = (p: Proc) =>
+  AI.has(baseName(p.argv[0] ?? "")) || (baseName(p.argv[0] ?? "") === "matomezu" && p.argv[1] === "run")
+const inMatomezu = (cgroup: string) => cgroup.split("/").includes(ALL.slice)
+
+// procs から、移す物を決める。ours は cwd がこのリポジトリの worktree の中か。
+// 頭は、ours の cwd を持ち、matomezu.slice の外にいて、親がセッションでない物。移すのは頭と、頭と同じ cgroup にいる子孫
+// （子孫のうち、テストの枠などすでに別の所に入った物は動かさない）
+export function adoptPlan(procs: Proc[], ours: (cwd: string) => boolean): Move[] {
+  const byPid = new Map(procs.map(p => [p.pid, p]))
+  const children = new Map<number, Proc[]>()
+  for (const p of procs) children.set(p.ppid, [...(children.get(p.ppid) ?? []), p])
+  const moves: Move[] = []
+  for (const head of procs) {
+    if (!isSession(head) || inMatomezu(head.cgroup) || !ours(head.cwd)) continue
+    const parent = byPid.get(head.ppid)
+    if (parent && isSession(parent)) continue
+    const pids: number[] = []
+    const walk = (p: Proc) => {
+      if (p.cgroup === head.cgroup) pids.push(p.pid)
+      for (const c of children.get(p.pid) ?? []) walk(c)
+    }
+    walk(head)
+    moves.push({ unit: `matomezu-session-${head.pid}.scope`, pids })
+  }
+  return moves
+}
+
+// 移す物を、セッションの枠の下の新しい scope にする systemd の呼び出し
+export const adoptCall = (move: Move): string[] => [
+  "busctl",
+  "--user",
+  "call",
+  "org.freedesktop.systemd1",
+  "/org/freedesktop/systemd1",
+  "org.freedesktop.systemd1.Manager",
+  "StartTransientUnit",
+  "ssa(sv)a(sa(sv))",
+  move.unit,
+  "fail",
+  "3",
+  "PIDs",
+  "au",
+  String(move.pids.length),
+  ...move.pids.map(String),
+  "Slice",
+  "s",
+  SLICES.sessions.slice,
+  "OOMPolicy",
+  "s",
+  "continue",
+  "0",
+]
+
+// 読める自分のプロセスの表（読めない物と、読むうちに終えた物は入れない）
+function readProcs(): Proc[] {
+  const procs: Proc[] = []
+  for (const name of readdirSync("/proc")) {
+    if (!/^\d+$/.test(name)) continue
+    try {
+      const stat = readFileSync(`/proc/${name}/stat`, "utf8")
+      const ppid = Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1])
+      const argv = readFileSync(`/proc/${name}/cmdline`, "utf8").split("\0").filter(Boolean)
+      const cwd = readlinkSync(`/proc/${name}/cwd`)
+      const cgroup = readFileSync(`/proc/${name}/cgroup`, "utf8").trim().split(":").slice(2).join(":")
+      procs.push({ pid: Number(name), ppid, argv, cwd, cgroup })
+    } catch {}
+  }
+  return procs
+}
+
+// cwd の git の共通のフォルダ（worktree どうしで同じ。git の外なら空）
+const commonDir = (cwd: string) =>
+  spawnSync("git", ["-C", cwd, "rev-parse", "--path-format=absolute", "--git-common-dir"], {
+    encoding: "utf8",
+  }).stdout?.trim() ?? ""
+
+// このリポジトリの worktree で枠の外に動くセッションを、子ごとセッションの枠へ移す。移せなかった物を返す。
+// 渡した pid が 1 つでも終えていると、その scope は作れない（短い子が多い）。表を読み直して 3 回までやり直す
+function adopt(): string[] {
+  if (!capUsable() || !prepareSlice("sessions")) return []
+  const mine = commonDir(import.meta.dir)
+  const seen = new Map<string, boolean>()
+  const ours = (cwd: string) => {
+    if (!seen.has(cwd)) seen.set(cwd, mine !== "" && commonDir(cwd) === mine)
+    return seen.get(cwd) === true
+  }
+  let failed: string[] = []
+  for (let round = 0; round < 3; round++) {
+    failed = []
+    for (const move of adoptPlan(readProcs(), ours)) {
+      const [bin = "", ...args] = adoptCall(move)
+      if (spawnSync(bin, args, { stdio: "ignore" }).status !== 0) failed.push(move.unit)
+    }
+    if (failed.length === 0) break
+  }
+  return failed
 }
 
 // 流した出力から、上限で止められたか（oom_kill が 1 以上）と使ったメモリの最大
@@ -86,7 +215,13 @@ if (import.meta.main) {
       process.exit(2)
     }
     if (!capUsable() || !prepareSlice(name)) process.exit(1)
-    console.log(SLICES[name].slice)
+    console.log(scopeHead(name).join("\n"))
+    process.exit(0)
+  }
+  // SessionStart のフックの標準出力は AI の文脈に入るので、何も書かない。移せなかったときだけ標準エラーに書き、セッションの起動は止めない
+  if (first === "--adopt") {
+    const failed = adopt()
+    if (failed.length > 0) console.error(`メモリの枠へ移せなかった: ${failed.join(" ")}`)
     process.exit(0)
   }
   if (!first || !/^\d+$/.test(first) || rest.length === 0) {
