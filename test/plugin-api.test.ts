@@ -645,6 +645,7 @@ test("matomezu/ui が出す名前", () => {
     "tabEntry",
     "themeVars",
     "useActions",
+    "useAdminBook",
     "useAligns",
     "useAliveNow",
     "useAllowed",
