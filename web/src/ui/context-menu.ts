@@ -7,7 +7,13 @@ import type { Point } from "../core/geom"
 import { isShown } from "../store/commands"
 import type { MenuOpens } from "../store/context-menus"
 import { editableOf } from "./editable"
-import { type AnchorMenuCommandId, type ContextMenuEntry, SEPARATOR, tidySeparators } from "./layout"
+import {
+  type AnchorMenuCommandId,
+  type ContextMenuEntry,
+  type LeadMenuCommandId,
+  SEPARATOR,
+  tidySeparators,
+} from "./layout"
 import { openOnRightRelease, rightPressSuppressed, suppressRightPress } from "./right-press"
 import { useAt } from "./scope"
 import { useInstance, useLayout, useMatomezuState, useStoreActions } from "./store-context"
@@ -106,4 +112,11 @@ export function useAnchorMenuItems(stage: string, anchor: string | undefined): r
   const defs = useInstance()
   const given: [] | [string] = anchor === undefined ? [] : [anchor]
   return useMatomezuState(useShallow(s => items.filter(c => isShown(defs, s, stage, c, ...given))))
+}
+
+// UI マッピングの leadMenu（ボタンから開くメニューを除く、どの右クリックのメニューにも先頭に置くコマンド）のうち、そのステージから見て出ているもの
+export function useLeadMenuItems(stage: string): readonly LeadMenuCommandId[] {
+  const items = useLayout().leadMenu ?? []
+  const defs = useInstance()
+  return useMatomezuState(useShallow(s => items.filter(c => isShown(defs, s, stage, c))))
 }

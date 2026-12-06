@@ -1,15 +1,8 @@
-// スクラップのコマンドのアイコン: 切り抜くのはさみ
-import { icon } from "../utils/icon"
-import { SCRAP_CUT_COMMAND } from "."
-
-const SCISSORS = icon(
-  <>
-    <circle cx="6" cy="6" r="3" />
-    <circle cx="6" cy="18" r="3" />
-    <path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12" />
-  </>,
-)
+// スクラップのコマンドのアイコン: 切り抜く・元を開く
+import { MENU_ICONS } from "../utils/menu-icons"
+import { SCRAP_CUT_COMMAND, SCRAP_OPEN_ORIGINAL } from "."
 
 export const SCRAP_ICONS = {
-  [SCRAP_CUT_COMMAND.id]: SCISSORS,
+  [SCRAP_CUT_COMMAND.id]: MENU_ICONS.scrap,
+  [SCRAP_OPEN_ORIGINAL.id]: MENU_ICONS.source,
 }

@@ -1,7 +1,7 @@
 // ディレクトリ構成図のプラグインの見た目: ビュー・説明の見せ方の設定のスイッチ・ページを作るダイアログ・中身の設定のダイアログ・鉛筆の道具のアイコン。
 // 末尾で、ビューが開く右クリックのメニューを core/catalog.ts に書き足す
 import { definePluginUi } from "../../../plugin-api/ui"
-import { BookIcon, BookOpenIcon, FolderIcon, FolderOpenIcon } from "../../base/ui"
+import { BookIcon, BookOpenIcon, FolderIcon, FolderOpenIcon, MENU_ICONS } from "../../base/ui"
 import { DIR_PLUGIN } from "."
 import { DIR, DIR_PRESENTATION, NEW_DIR_PAGE_DIALOG, NODE_SETTINGS_DIALOG } from "./dir"
 import { DIR_TOOL_ICONS } from "./icons"
@@ -35,6 +35,12 @@ export const DIR_UI = definePluginUi(DIR_PLUGIN, {
   },
   dialogViews: { [NEW_DIR_PAGE_DIALOG.id]: NewDirPageDialog, [NODE_SETTINGS_DIALOG.id]: NodeSettingsDialog },
   toolIcons: DIR_TOOL_ICONS,
+  commandIcons: {
+    [kit.name("node-settings")]: MENU_ICONS.settings,
+    [kit.name("folder-sort-asc")]: MENU_ICONS.sortAsc,
+    [kit.name("folder-sort-desc")]: MENU_ICONS.sortDesc,
+    [kit.name("node-delete")]: MENU_ICONS.delete,
+  },
 })
 
 declare module "../../../core/catalog" {

@@ -1,6 +1,7 @@
 // リストの見た目: リストのビューとアイコン、リストの追加と設定のダイアログ、行の追加と編集のダイアログ。
 // 末尾で、リストのビューが開く行の右クリックのメニューを core/catalog.ts に書き足す
 import { definePluginUi } from "../../../plugin-api/ui"
+import { MENU_ICONS } from "../../base/ui"
 import { LIST_PLUGIN } from "."
 import { kit } from "./kit"
 import { AddListDialog, EditListDialog } from "./ListDialog"
@@ -29,6 +30,10 @@ export const LIST_UI = definePluginUi(LIST_PLUGIN, {
   contextMenus: [{ id: kit.name("row-context"), title: kit.message("Right-click: list row") }],
   items: { [LIST.id]: LIST_ITEM_UI },
   dialogViews: LIST_DIALOG_VIEWS,
+  commandIcons: {
+    [kit.name("list-edit-row")]: MENU_ICONS.edit,
+    [kit.name("list-delete-row")]: MENU_ICONS.delete,
+  },
 })
 
 declare module "../../../core/catalog" {

@@ -3,6 +3,7 @@
 // 外を押す（HTML のページの iframe の中も）・閉じるキー（キーバインドの menu-close。既定は Escape と Space）・窓の大きさが変わると閉じ（窓から離れただけでは閉じない）、
 // 項目を押すと閉じてから、右クリックされた物を渡してコマンドを呼ぶ。項目の横には、そのコマンドのキーを添える。
 // 中の項目は、メニューを開いた場所の中で描く（ui/opened-place.tsx）。
+// ボタンから開くメニューのほかは、先頭に、区切り線を挟んで UI マッピングの leadMenu のコマンドを置く。
 // 押した物にアンカーが付いていれば、どのメニューにも、区切り線のあとに UI マッピングの anchorMenu のコマンドを足し、押した物のアンカーの id を渡す。
 // 開いたときにモーダルのダイアログが開いていれば、メニューはいちばん上のその中に描き（外に描くとダイアログの下に隠れて押せない）、閉じたら焦点を開く前の所へ戻す
 
@@ -14,10 +15,15 @@ import type { Point } from "../../../core/geom"
 import type { OpenedContextMenu } from "../../../store/context-menus"
 import { openedAt } from "../../../store/dialogs"
 import { useCommand } from "../../../ui/commands"
-import { useAnchorMenuItems, useContextMenuItems } from "../../../ui/context-menu"
+import { useAnchorMenuItems, useContextMenuItems, useLeadMenuItems } from "../../../ui/context-menu"
 import { useMessages } from "../../../ui/i18n"
 import { useKeyLabel } from "../../../ui/keys"
-import { type AnchorMenuCommandId, type ContextMenuCommandId, SEPARATOR } from "../../../ui/layout"
+import {
+  type AnchorMenuCommandId,
+  type ContextMenuCommandId,
+  type LeadMenuCommandId,
+  SEPARATOR,
+} from "../../../ui/layout"
 import { InOpenedPlace } from "../../../ui/opened-place"
 import type { ContextMenuRow } from "../../../ui/plugin"
 import { useReadPluginState } from "../../../ui/plugin-state-hooks"
@@ -87,11 +93,15 @@ function ContextMenu({
   })
   const shown = useAnchorMenuItems(openedAt(menu), anchor)
   const anchored = anchor === undefined ? [] : shown
-  const own = useUiCatalog().contextMenuRows.get(menu.id) // メニューが自分で出す行（あれば、UI マッピングのコマンドの並びの前に出す）
+  const catalog = useUiCatalog()
+  const leadShown = useLeadMenuItems(openedAt(menu))
+  const lead = catalog.buttonMenus.has(menu.id) ? [] : leadShown
+  const own = catalog.contextMenuRows.get(menu.id) // メニューが自分で出す行（あれば、UI マッピングのコマンドの並びの前に出す）
   // 自分の行を出すフックが投げたら、その行も区切り線も出さない（ほかの行が無ければ閉じる）
   const [ownStopped, setOwnStopped] = useState(false)
   const stopOwn = useCallback(() => setOwnStopped(true), [])
   const ownShown = own !== undefined && !ownStopped
+  // leadMenu の行はどのメニューにも出るので、それだけではメニューを出さない
   const empty = !ownShown && items.every(i => i === SEPARATOR) && anchored.length === 0
   useEffect(() => {
     if (empty) closeContextMenu()
@@ -129,6 +139,10 @@ function ContextMenu({
       aria-label={t("Menu")}
       style={{ left: at.x - origin.x, top: at.y - origin.y }}
     >
+      {lead.map(id => (
+        <LeadMenuItem key={id} id={id} />
+      ))}
+      {lead.length > 0 && <hr className={styles.separator} />}
       {ownShown && (
         <PluginViewBoundary origin={{ kind: "contextMenuRows", id: menu.id }} fallback={<OnStopped run={stopOwn} />}>
           <OwnRows rows={own} menu={menu} />
@@ -201,6 +215,30 @@ function ContextMenuItem({ menu, id }: { menu: OpenedContextMenu; id: ContextMen
         closeContextMenu()
         // 引数を取らないコマンドは、渡した物を使わない
         ;(command.run as (target?: unknown) => void)(menu.target)
+      }}
+    />
+  )
+}
+
+// leadMenu の項目: 押すと閉じてから、引数を渡さずにコマンドを呼ぶ
+function LeadMenuItem({ id }: { id: LeadMenuCommandId }) {
+  const command = useCommand(id)
+  const catalog = useUiCatalog()
+  const icon = catalog.commandIcons.get(id)
+  const look = catalog.commandIconLooks.get(id)
+  const key = useKeyLabel(id)
+  const { closeContextMenu } = useStoreActions()
+  const t = useMessages(kit)
+  return (
+    <MenuRow
+      icon={icon}
+      {...(look ? { iconLook: look } : {})}
+      label={t(command.title)}
+      keyLabel={key}
+      disabled={!command.enabled}
+      onPick={() => {
+        closeContextMenu()
+        ;(command.run as () => void)()
       }}
     />
   )
