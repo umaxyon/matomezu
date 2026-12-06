@@ -1,20 +1,20 @@
-// 左の列のワークルーム/参加者の一覧。管理者の行は高く、頭に王冠。管理者の行（空室も）の名前の右に、管理者のブックの本（クリックで「開く／分割で開く」、ダブルクリックで全画面）。空室の行は空の丸と（空室）、準備中は鳥を薄くして（準備中）。
+// 左の列のワークルーム/参加者の一覧。管理者の行は高く、頭に王冠。管理者の行（空室も）の名前の右に、管理者のブックを開くボタン（絵は管理者ノートのページのタイプの物。クリックで「開く／分割で開く」、ダブルクリックで全画面）。空室の行は空の丸と（空室）、準備中は鳥を薄くして（準備中）。
 // 名前の横に、承認待ちの吹き出しと、そのワークルームから届いた答えを待つ郵便の封筒を並べる。名前の下は、参加済みと空室ではスロット workroom-row-line に置かれたウィジェットが出す（今のタスクなど。空室かも渡す）。行を選ぶボタンは行の全体に敷き、
 // その上に見た目を重ねる（スロットの物が自分のボタンを持てるように。見た目のうちボタンだけが押しを受け、ほかの所の押しは下の選ぶボタンへ通す）。
 // 行のいちばん下に、参加者の会話の今のコンテキストの量を、行幅の細い棒と数（120k。k は千）で出す（利用者の設定の物差しの 9 割以上で赤。量が分からなければ出さない）。
 // 選ぶのは、選んでいる物（PICKED）の 1 つ
 import { useState } from "react"
 import { NO_STATE } from "../../../plugin-api"
-import { Slot, useMessages, usePluginState, useSetPluginState } from "../../../plugin-api/ui"
+import { Slot, useMessages, usePluginState, useSetPluginState, useUiCatalog } from "../../../plugin-api/ui"
 import { NO_ADMIN_BOOK, NO_CONTEXT_USE, NO_OCCUPANT, type WorkroomRow } from "../../base"
 import {
   Band,
-  BookIcon,
   CrownIcon,
   MailNotice,
   OneLineText,
   Panel,
   PendingBalloon,
+  pageTypeIconOf,
   Tip,
   useAdminBook,
   useBookOpenChoice,
@@ -105,7 +105,10 @@ export function ParticipantListView() {
   )
 }
 
-// 管理者のブックの本（まだ無ければ出さない）
+// 管理者ノートのページのタイプ（管理者のブックを開くボタンの絵に、そのタイプのアイコンを使う）
+const ADMIN_NOTE_TYPE = "@matomezu/workroom-note:workroom-note"
+
+// 管理者のブックを開くボタン（まだ無ければ出さない）
 function AdminBookMark() {
   const book = useAdminBook()
   return book === NO_ADMIN_BOOK ? null : <AdminBookButton book={book} />
@@ -114,6 +117,7 @@ function AdminBookMark() {
 function AdminBookButton({ book }: { book: string }) {
   const t = useMessages(kit)
   const choice = useBookOpenChoice({ book })
+  const ui = useUiCatalog()
   return (
     <>
       <Tip text={t("Administrator's book")}>
@@ -124,7 +128,7 @@ function AdminBookButton({ book }: { book: string }) {
           data-admin-book
           onClick={choice.onClick}
         >
-          <BookIcon size={13} />
+          {pageTypeIconOf(ui, ADMIN_NOTE_TYPE)}
         </button>
       </Tip>
       {choice.bubble}
