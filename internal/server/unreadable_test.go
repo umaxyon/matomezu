@@ -661,7 +661,7 @@ func TestThePluginsNoticeTellsWhatMovedAndWhatCameBack(t *testing.T) {
 	}
 	set(`[]`, "1")
 	next(t, screen) // settings
-	if got := next(t, screen); got != `plugins {"by":"c1","moved":[{"code":"W027","type":"ex2:flow","count":2}],"version":3}` {
+	if got := next(t, screen); got != `plugins {"by":"c1","moved":[{"code":"W027","type":"ex2:flow","owners":["ex2"],"count":2}],"version":3}` {
 		t.Fatalf("event after turning it off = %s", got)
 	}
 }

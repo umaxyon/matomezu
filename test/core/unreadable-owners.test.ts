@@ -9,6 +9,8 @@ import { CORE_CATALOG } from "../support"
 const BOX = "@matomezu/box:shape-nest-box"
 const CAT = "@matomezu/art:shape-cat"
 const LINE = "@matomezu/line:connector-line"
+const ROUTE = "@matomezu/line:line-route"
+const FLOW = "@matomezu/base:print-preview-flow"
 const box = (id: string, rest: object = {}) => ({
   id,
   item: BOX,
@@ -46,13 +48,20 @@ describe("読めないページの持ち主", () => {
     expect(ownersOfPage({ ...drawingPage("p1"), items: "x" })).toEqual(["@matomezu/drawing"])
   })
 
+  test("設定の項目の値が形に合わない（W028）: その項目の持ち主。タイプが選ばなくなったページの項目は、タイプの持ち主", () => {
+    expect(ownersOfPage(drawingPage("p1", { settings: { [ROUTE]: 123 } } as never))).toEqual(["@matomezu/line"])
+    expect(ownersOfPage(drawingPage("p1", { settings: { "@matomezu/tree:grow": "up" } } as never))).toEqual([
+      "@matomezu/drawing",
+    ])
+  })
+
   test("つなぐものの決まりを破る（W029。線の端が無い）: つなぐものの持ち主", () => {
     const line = { id: "l", item: LINE, from: "a", to: "b", props: {} }
     expect(ownersOfPage(drawingPage("p1", { items: [line] }))).toEqual(["@matomezu/line"])
   })
 
-  test("まとまるタイプのページをバインダの外に置く（W029）: タイプの持ち主", () => {
-    // ブックの外に置けないのは、ブックの外のページを読む所（judgeOutsidePage）が足す決まりで、ページ 1 枚の訳には出ない
+  test("まとまるタイプのページをバインダの外（ブックの並びに直にか、ブックの外）に置く（W029）: タイプの持ち主", () => {
+    // バインダの外に置けないのは、バインダの外のページを読む所（judgeLoosePage）が足す決まりで、ページ 1 枚の訳には出ない
     const row = testPage(SLIDE, "s1")
     expect(unreadableCodeOf(CORE_CATALOG, row, true)).toBeNull()
     expect([...unreadableOwners(CORE_CATALOG, { kind: "page", code: "W029", row }, () => undefined)]).toEqual([
@@ -80,10 +89,25 @@ describe("読めないバインダの持ち主", () => {
     expect([...owners]).toEqual(["@matomezu/slide"])
   })
 
-  test("ブックは持ち主が無い", () => {
-    expect(
-      unreadableOwners(CORE_CATALOG, { kind: "book", code: "W005", row: { id: "b1" } }, () => undefined).size,
-    ).toBe(0)
+  test("ステージエントリの設定の項目の値が形に合わない（W028）: その項目の持ち主", () => {
+    const row = { folderRole: "binder", id: "f1", title: "F", pageType: SLIDE, lineup: [], settings: { [FLOW]: 5 } }
+    expect([...unreadableOwners(CORE_CATALOG, { kind: "binder", code: "W028", row }, () => undefined)]).toEqual([
+      "@matomezu/base",
+    ])
+  })
+})
+
+describe("ブックごと読めないブックの持ち主", () => {
+  test("設定の項目の値が形に合わない（W005）: その項目の持ち主", () => {
+    const row = { id: "b1", settings: { [FLOW]: 5 } }
+    expect([...unreadableOwners(CORE_CATALOG, { kind: "book", code: "W005", row }, () => undefined)]).toEqual([
+      "@matomezu/base",
+    ])
+  })
+
+  test("設定の項目に依らずに形に合わない（W005）・並びの決まりを守らない（W006）: 持ち主が無い", () => {
+    for (const code of ["W005", "W006"] as const)
+      expect(unreadableOwners(CORE_CATALOG, { kind: "book", code, row: { id: "b1" } }, () => undefined).size).toBe(0)
   })
 })
 

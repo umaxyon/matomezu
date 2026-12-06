@@ -9,21 +9,27 @@ import { ENABLED_PLUGINS } from "../settings/enabled-plugins"
 import { usePluginTitle } from "../settings/hooks"
 import { NO_TYPE } from "./library-rows"
 
-// 読めない訳: 形が合わない（W005・W028）・決まりに合わない（W006・W029）・持ち主の分からないタイプ（W027）・タイプのプラグイン plugin が
+// 読めない訳: 形が合わない（W005・W028）・決まりに合わない（W006・W029）。どちらも原因の定義のプラグイン owners（core/unreadable-owners.ts。分からなければ空）を持つ。
+// 持ち主の分からないタイプ（W027）・タイプのプラグイン plugin が
 // 無効（入れてあり、有効の設定が切ってある）・動いていない（入れてあり有効だが、依存先が足りない・立つときに読めずに外した・そのタイプを持たない）・入っていない（W027）
-export type Reason = { word: "shape" } | { word: "rules" } | { word: "unowned" } | { word: PluginWord; plugin: string }
+export type Reason =
+  | { word: "shape" | "rules"; owners: readonly string[] }
+  | { word: "unowned" }
+  | { word: PluginWord; plugin: string }
 type PluginWord = "disabled" | "stopped" | "absent"
 
-// 訳の番号 code と無いタイプ type（無ければ NO_TYPE）の読めない訳。added は入れた追加プラグインの id、dropped は立つときに読めずに外した追加プラグインの id
-// （有効の設定に関わらず有効にできないので、動いていない）、enabled は有効の設定の値
+// 訳の番号 code と無いタイプ type（無ければ NO_TYPE）と原因の定義のプラグイン owners の読めない訳。added は入れた追加プラグインの id、dropped は立つときに読めずに外した追加プラグインの id
+// （有効の設定に関わらず有効にできないので、動いていない）、enabled は有効の設定の値。W027 は owners でなく type で決める
+// （常駐の owners は、利用者が無効にしたプラグインを除くため）
 export function reasonOf(
   code: MovedCode,
   type: string,
+  owners: readonly string[],
   plugins: { added: readonly string[]; dropped: readonly string[] },
   enabled: readonly string[],
 ): Reason {
-  if (code === "W005" || code === "W028") return { word: "shape" }
-  if (code === "W006" || code === "W029") return { word: "rules" }
+  if (code === "W005" || code === "W028") return { word: "shape", owners }
+  if (code === "W006" || code === "W029") return { word: "rules", owners }
   if (type === NO_TYPE) return { word: "unowned" }
   const plugin = splitId(type).owner
   if (plugin === null) return { word: "unowned" }
@@ -56,7 +62,7 @@ export function pluginGuidesOf(items: readonly { reason: Reason; count: number }
 }
 
 // 読めない訳を引く関数（今の入れた追加プラグインと有効の設定で決める）
-export function useReasonOf(): (code: MovedCode, type: string) => Reason {
+export function useReasonOf(): (code: MovedCode, type: string, owners: readonly string[]) => Reason {
   const added = useInstance().added
   const dropped = useMatomezuState(s => s.hostPlugins?.problems?.dropped)
   const enabled = useUserSetting(ENABLED_PLUGINS.id) as readonly string[]
@@ -64,19 +70,31 @@ export function useReasonOf(): (code: MovedCode, type: string) => Reason {
     added: added.map(p => p.id),
     dropped: (dropped ?? []).flatMap(d => (d.id === undefined ? [] : [d.id])),
   }
-  return (code, type) => reasonOf(code, type, plugins, enabled)
+  return (code, type, owners) => reasonOf(code, type, owners, plugins, enabled)
 }
 
 // 読めない訳の短い言葉を返す関数
 export function useReasonText(): (reason: Reason) => string {
   const t = useMessages(kit)
   const title = usePluginTitle()
+  const added = useInstance().added
+  const names = useMatomezuState(s => s.hostPlugins?.names)
+  // 添えるのは追加プラグインの名前だけ（内蔵のプラグインは名前を持たず、利用者が入れ直す・戻す物でもない）
+  const titles = (owners: readonly string[]) =>
+    owners
+      .filter(id => names?.[id] !== undefined || added.some(p => p.id === id))
+      .map(title)
+      .join(t("List separator"))
   return reason => {
     switch (reason.word) {
-      case "shape":
-        return t("Its shape does not fit")
-      case "rules":
-        return t("It breaks the rules")
+      case "shape": {
+        const plugins = titles(reason.owners)
+        return plugins === "" ? t("Its shape does not fit") : t("Its shape does not fit: {plugins}", { plugins })
+      }
+      case "rules": {
+        const plugins = titles(reason.owners)
+        return plugins === "" ? t("It breaks the rules") : t("It breaks the rules: {plugins}", { plugins })
+      }
       case "unowned":
         return t("No plugin for it")
       case "disabled":
