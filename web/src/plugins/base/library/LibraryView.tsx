@@ -563,6 +563,8 @@ function ContentEntry({
   const t = useMessages(kit)
   const nameOf = useNameOf()
   const { onClick, ...marks } = pressProps
+  // システムフォルダの下に映すレコードの行は、選ぶ・開く・消す（Delete）だけ（動かす・ファイルを落とす・右クリックのメニューは無い）
+  const record = row.kind === "record"
   return (
     <RowPressOf row={row} click={onClick} open={onOpen}>
       {press => (
@@ -575,11 +577,12 @@ function ContentEntry({
             data-holder={holder}
             data-reference={row.kind === "reference" ? "" : undefined}
             data-unchoosable={press.faded || undefined}
-            {...dragMarks(drag, LIBRARY_CONTENTS_SCOPE, row.id)}
-            {...(row.kind === "folder" ? files(row.id) : files(holder, false))}
+            data-record={record || undefined}
+            {...(record ? {} : dragMarks(drag, LIBRARY_CONTENTS_SCOPE, row.id))}
+            {...(record ? {} : row.kind === "folder" ? files(row.id) : files(holder, false))}
             onClick={press.onClick}
             onDoubleClick={press.onDoubleClick}
-            onContextMenu={onMenu}
+            onContextMenu={record ? undefined : onMenu}
           >
             <RowIcon row={row} className={styles.bigIcon} />
             <span className={row.readable ? styles.caption : `${styles.caption} ${styles.unreadable}`}>
