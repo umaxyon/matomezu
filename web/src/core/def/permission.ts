@@ -3,6 +3,7 @@
 // 止めたステップは問い合わせの答えの decidedBy に出るので、画面の各機能はそれを見て、薄くするか消すかなどを自分で決める。AI には断ったステップの aiDescription を返す。
 // 行う前の denies は見せ方のための判断で、守るのは行った後の keeps（行う前に分からなかった所を変えていても、実際の変化で止める）
 import type { Actor } from "../actor"
+import type { Annotation } from "../annotation"
 import type { PermissionExtras } from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
 import type { AnyEntryRef, BackyardEntry, Folder, HomeFolder, PageMeta, PlainFolder } from "../folders"
@@ -176,6 +177,16 @@ export interface PlacePermissionCheck {
 
 export type PermissionCheck = FolderPermissionCheck | PagePermissionCheck | RecordPermissionCheck | PlacePermissionCheck
 
+// keepsRecipient の確かめ（行った後。kind は無く、keeps と別）: 送り先（種類の定義の recipient）を持つアノテーション annotation を、足した・送り直した（AI の応えを新しく待つ）・
+// 送り先を変えたアクション action の結果の 1 件ごと。workroom はその送り先のワークルームの id、on は付いているページか、レコード（種類 subject と id）
+export interface RecipientCheck {
+  action: ActionDef
+  workroom: string
+  annotation: Annotation
+  on: { page: string } | { subject: string; record: string }
+  actor: Actor
+}
+
 // 認可ステップが問いと確かめのほかに受ける物: 使う機能台帳と、readsSubjects で宣言した種類だけを読むレコードの読み口
 export interface PermissionInput {
   catalog: CoreCatalog
@@ -194,6 +205,8 @@ export interface PermissionDef<Tt extends string = MessageKey> extends Permissio
   readsSubjects?(catalog: CoreCatalog): readonly string[]
   denies(q: PermissionQuery, input: PermissionInput): boolean // 止めるか
   keeps?(c: PermissionCheck, input: PermissionInput): boolean // 結果が許しを守っているか（無ければ守っている）
+  // RecipientCheck で、結果が許しを守っているか。書いたステップにだけ渡す（無ければ守っている）。input の readAfter は read と同じ
+  keepsRecipient?(c: RecipientCheck, input: PermissionInput): boolean
   // フォローステップが応じた変わり（core/def/follow-step.ts。レコードと、バックヤードの中のブック・ページ）にも keeps（action はきっかけのアクション）をかける。
   // 無いステップは、応じた変わりを止めない
   followed?: true
