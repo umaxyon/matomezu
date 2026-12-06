@@ -187,6 +187,12 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:library-open",
       { either: ["@matomezu/base:binder-settings-opened", "@matomezu/base:page-settings"] },
     ],
+    // 道具のアイコンの右プレスボタン（ポインタを挟んで道具の並びの反対側に、横 1 列で並べる）
+    "@matomezu/base:picker-menu": [
+      "@matomezu/control-center:mailbox-area-go",
+      "@matomezu/control-center:library-area-go",
+      "@matomezu/control-center:projects-area-go",
+    ],
   },
   // 紙（何も無い所）の右クリックのメニューは、一番上にページ全体を収める・初めの位置に戻す・画面の分割（分割中は、右クリックしたステージを閉じる）・ブックスクリーンを閉じるを置き、区切り線で分ける
   contextMenus: {
@@ -271,6 +277,10 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/tree:node-edit",
       "@matomezu/tree:node-color-edit",
       "@matomezu/tree:node-size-edit",
+      "-",
+      "@matomezu/tree:node-cut",
+      "@matomezu/tree:node-copy",
+      "@matomezu/tree:node-paste",
       "-",
       "@matomezu/tree:node-delete",
     ],

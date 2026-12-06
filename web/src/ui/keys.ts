@@ -8,7 +8,7 @@
 import { useEffect } from "react"
 import type { CommandId } from "../core/catalog"
 import { keyLabel, pressedKey, seenInText } from "../core/keys"
-import { keysOf } from "../store/keys"
+import { keyShownFor } from "../store/keys"
 import { editableOf } from "./editable"
 import { useInstance, useMatomezuState, useStoreActions } from "./store-context"
 
@@ -68,11 +68,11 @@ export function KeyListener() {
   return null
 }
 
-// コマンドに効いているキーの、画面に出す名前（無ければ null。いくつもあれば勝つ順の最初）
+// コマンドに効いているキーの、画面に出す名前（無ければ null。いくつもあれば勝つ順の最初）。自分のキーが無ければ keyLabelFrom のコマンドのキー
 export function useKeyLabel(command: CommandId): string | null {
   const instance = useInstance()
   // 表はインスタンスが利用者の変更ごとに 1 つ持つ（使うコンポーネントごとに作らない。同じ変更の間は同じ表が返る）
   const table = useMatomezuState(() => instance.keys())
-  const first = keysOf(table, command)[0]
+  const first = keyShownFor(table, instance.catalog.store.commands, command)
   return first ? keyLabel(first.binding.key, isMac()) : null
 }

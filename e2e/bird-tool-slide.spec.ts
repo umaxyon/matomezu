@@ -38,7 +38,7 @@ test("スライドのページでも道具のアイコンに選択・ハンド�
   const t = (await text.boundingBox())!
   await page.mouse.move(t.x + t.width + 100, t.y + t.height + 100)
   await page.keyboard.press("Space")
-  await expect(picker(page).locator(":scope > button")).toHaveCount(3)
+  await expect(picker(page).locator(":scope > button:not([data-menu-command])")).toHaveCount(3)
   await pickTool(page, "鳥ツール")
   await expect(picker(page)).toHaveCount(0)
   await text.click()
