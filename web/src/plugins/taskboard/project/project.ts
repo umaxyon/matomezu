@@ -44,11 +44,11 @@ export type CardSize = (typeof CARD_SIZES)[number]
 export const INHERIT_CARD_SIZE = "inherit"
 export const DONE_LANE_CARD_SIZE: CardSize = "small"
 // レーン lane が、プロジェクト project の完了のレーンか（完了のレーンが無ければ、どのレーンも違う）
+export const inDoneLane = (project: { doneLane?: string | undefined }, lane: string): boolean =>
+  project.doneLane !== undefined && project.doneLane === lane
 // レーン lane にあるチケットが担当を持てるか（完了のレーンでは持てない）
 export const takesAssignees = (project: { doneLane?: string | undefined }, lane: string): boolean =>
   !inDoneLane(project, lane)
-export const inDoneLane = (project: { doneLane?: string | undefined }, lane: string): boolean =>
-  project.doneLane !== undefined && project.doneLane === lane
 // レーン lane が、プロジェクト project の作業中の印のあるレーンか
 export const inWorkingLane = (
   project: { lanes: readonly { kind: string; id?: string; working?: true }[] },
