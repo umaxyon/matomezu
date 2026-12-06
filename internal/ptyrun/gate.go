@@ -1,4 +1,4 @@
-package ptyhost
+package ptyrun
 
 import (
 	"strings"
@@ -30,7 +30,7 @@ const (
 // Quiet は、利用者が最後にキーを押してから、貼り付けるまでに置く間
 const Quiet = time.Second
 
-// Gate は、頼まれた文を入力欄に打ってよいかを決める覚え
+// Gate は、頼まれた文をCLIプロンプトに打ってよいかを決める覚え
 type Gate struct {
 	Phase   Phase
 	Session string    // フックが知らせた、今の会話のセッション id

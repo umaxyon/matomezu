@@ -14,3 +14,13 @@ func TestCodexRunCommand(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// 割り込みは、常駐にはターンの終わりとして伝える
+func TestTurnEndName(t *testing.T) {
+	if got := TurnEndName("Interrupt"); got != "Stop" {
+		t.Errorf("Interrupt: %q, want Stop", got)
+	}
+	if got := TurnEndName("Stop"); got != "Stop" {
+		t.Errorf("Stop: %q", got)
+	}
+}

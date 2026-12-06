@@ -1,7 +1,7 @@
 package main
 
-// matomezu run <AI の名前>: AI のプログラムを matomezu の疑似端末の中で起動する（中身は internal/ptyhost、AI ごとの事情は clients/<AI の名前>）。
-// 中のフックは、疑似端末の主にターンの様子を知らせ、渡すコマンドは、起こす知らせを主に頼んで入力欄に打たせる
+// matomezu run <AI の名前>: AI のプログラムを matomezu の疑似端末の中で起動する（中身は internal/ptyrun、AI ごとの事情は clients/<AI の名前>）。
+// 中のフックは、matomezu run にターンの様子を知らせ、渡すコマンドは、起こす知らせを matomezu run に頼んでCLIプロンプトに打たせる
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
 	"github.com/umaxyon/matomezu/internal/home"
-	"github.com/umaxyon/matomezu/internal/ptyhost"
+	"github.com/umaxyon/matomezu/internal/ptyrun"
 )
 
 type runCmd struct {
@@ -32,7 +32,7 @@ func (c runCmd) Run() error {
 	if err != nil {
 		return err
 	}
-	code, err := ptyhost.Run(args, dir)
+	code, err := ptyrun.Run(args, dir)
 	if err != nil {
 		return err
 	}
@@ -40,14 +40,14 @@ func (c runCmd) Run() error {
 	return nil
 }
 
-// runHostSocket は、このプロセスが matomezu run の疑似端末の中で動いているなら、その主のソケットのパス（でなければ空）。
-// 親をたどって、主のソケットがあるプロセスを探す（環境変数は使わない。internal/ptyhost の wire.go）。置き場が無ければ、たどらずに空
-func runHostSocket() string {
+// runSocket は、このプロセスが matomezu run の疑似端末の中で動いているなら、そのソケットのパス（でなければ空）。
+// 親をたどって、matomezu run のソケットがあるプロセスを探す（環境変数は使わない。internal/ptyrun の wire.go）。置き場が無ければ、たどらずに空
+func runSocket() string {
 	dir, err := home.RunDir()
 	if err != nil {
 		return ""
 	}
-	return ptyhost.FindSocket(dir, func() []int { return ancestorPIDs(os.Getpid(), osProcTable) })
+	return ptyrun.FindSocket(dir, func() []int { return ancestorPIDs(os.Getpid(), osProcTable) })
 }
 
 // ancestorPIDs は、プロセス self の親たち（近い順）。親が子より後に起動した（プロセス id が使い回された）所で止める
@@ -72,13 +72,13 @@ func ancestorPIDs(self int, table procTable) []int {
 	return pids
 }
 
-// runNotify は、疑似端末の中なら、フックの出来事 event（セッション id session）を主に知らせる（主に届かなくても黙って続ける）
+// runNotify は、疑似端末の中なら、フックの出来事 event（セッション id session）を matomezu run に知らせる（matomezu run に届かなくても黙って続ける）
 func runNotify(event, session string) {
-	socket := runHostSocket()
+	socket := runSocket()
 	if socket == "" {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	_ = ptyhost.Notify(ctx, socket, ptyhost.Event(event), session)
+	_ = ptyrun.Notify(ctx, socket, ptyrun.Event(event), session)
 }
