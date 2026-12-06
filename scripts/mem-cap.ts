@@ -84,6 +84,15 @@ export function inSlice(cmd: string[], name: SliceName, can = capUsable() && pre
   return [...scopeHead(name), ...cmd]
 }
 
+// 自分がすでに matomezu.slice の下にいるか（integration の常駐はテストの枠の中で起こされる。scripts/integration-dev.ts）
+export function selfInMatomezu(): boolean {
+  try {
+    return inMatomezu(readFileSync("/proc/self/cgroup", "utf8").trim())
+  } catch {
+    return false
+  }
+}
+
 // ---- 動いているセッションを枠へ移す ----
 
 export type Proc = { pid: number; ppid: number; argv: string[]; cwd: string; cgroup: string }

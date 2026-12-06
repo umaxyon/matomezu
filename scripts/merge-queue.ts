@@ -27,7 +27,7 @@ import { homedir, tmpdir } from "node:os"
 import { dirname, join, relative, resolve, sep } from "node:path"
 import { git, short } from "./git-main"
 import { goBuild } from "./go-build"
-import { capped, capResult } from "./mem-cap"
+import { capped, capResult, inSlice } from "./mem-cap"
 import { stampPlugin } from "./plugin-stamp"
 import { loadNote, medians, pastRuns, ranOf, readSamples, startLoadRecord } from "./queue-load"
 
@@ -618,7 +618,9 @@ async function replaceResident(main: string, addr: string): Promise<{ said: stri
     }
     const from = existsSync(log) ? statSync(log).size : 0
     const fd = openSync(log, "a")
-    spawn("setsid", ["nohup", ...old.argv], {
+    // 開発の常駐はセッションの枠の中で起こす（scripts/mem-cap.ts。呼んだ側の枠を継がないように）
+    const [bin0 = "", ...rest] = inSlice(["setsid", "nohup", ...old.argv], "sessions")
+    spawn(bin0, rest, {
       cwd: old.cwd,
       env: { ...process.env, MATOMEZU_HOME: old.home },
       detached: true,
