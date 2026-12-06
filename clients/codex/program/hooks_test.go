@@ -40,8 +40,8 @@ func TestHooksShowTheNotFoundMessage(t *testing.T) {
 			}
 		}
 	}
-	if n != 12 {
-		t.Errorf("checked %d commands, want 12", n)
+	if n != 14 {
+		t.Errorf("checked %d commands, want 14", n)
 	}
 }
 

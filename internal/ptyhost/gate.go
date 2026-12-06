@@ -1,0 +1,79 @@
+package ptyhost
+
+import "time"
+
+// Phase は、AI のプログラムのフックが知らせた、今のターンの様子
+type Phase string
+
+const (
+	PhaseUnknown Phase = ""       // まだフックの知らせが無い
+	PhaseIdle    Phase = "idle"   // 入力を待っている（ターンが終わった・割り込まれた）
+	PhaseBusy    Phase = "busy"   // ターンが動いている
+	PhaseAsking  Phase = "asking" // 利用者に許可を求めている
+)
+
+// Event は、フックが知らせる出来事（AI のプログラムのフックの名前から、clients/<AI の名前> が読み替える）
+type Event string
+
+const (
+	EventSession Event = "session" // セッションが始まった（ターンの様子は変えない）
+	EventTurn    Event = "turn"    // 入力を受けてターンが始まった
+	EventTool    Event = "tool"    // ツールを使った（許可の問いが済んだ）
+	EventAsk     Event = "ask"     // 利用者に許可を求めた
+	EventIdle    Event = "idle"    // ターンが終わった・割り込まれた
+	EventOther   Event = "other"   // ターンの様子を変えない（コンテキストの圧縮など）
+)
+
+// Quiet は、利用者が最後にキーを押してから、貼り付けるまでに置く間
+const Quiet = time.Second
+
+// Gate は、頼まれた文を入力欄に打ってよいかを決める覚え
+type Gate struct {
+	Phase   Phase
+	Session string    // フックが知らせた、今の会話のセッション id
+	Draft   Draft     // 利用者のキー入力から見た下書き
+	LastKey time.Time // 利用者が最後にキーを押した時
+}
+
+// Verdict は、打ってよいかの答え
+type Verdict string
+
+const (
+	VerdictType   Verdict = "type"   // 打ってよい
+	VerdictWait   Verdict = "wait"   // 今は打てない（あとで頼み直す）
+	VerdictAbsent Verdict = "absent" // その会話はここに無い
+)
+
+// Note は、フックの知らせ（出来事 event・セッション id session）を覚える
+func (g *Gate) Note(event Event, session string) {
+	if session != "" {
+		g.Session = session
+	}
+	switch event {
+	case EventTurn, EventTool:
+		g.Phase = PhaseBusy
+	case EventAsk:
+		g.Phase = PhaseAsking
+	case EventIdle:
+		g.Phase = PhaseIdle
+	}
+}
+
+// Keys は、利用者の端末から読んだバイト b を、時刻 now に受けたとして覚える
+func (g *Gate) Keys(b []byte, now time.Time) {
+	g.Draft.Feed(b)
+	if g.Draft.Keyed() {
+		g.LastKey = now
+	}
+}
+
+// Check は、時刻 now に、セッション session の会話へ文を打ってよいか
+func (g *Gate) Check(session string, now time.Time) Verdict {
+	if g.Session != "" && session != "" && g.Session != session {
+		return VerdictAbsent
+	}
+	if g.Phase != PhaseIdle || g.Session == "" || g.Draft.Dirty() || now.Sub(g.LastKey) < Quiet {
+		return VerdictWait
+	}
+	return VerdictType
+}

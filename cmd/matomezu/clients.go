@@ -62,11 +62,16 @@ type promptClient struct {
 	mismatch *aiwire.PartMismatch
 	// joinedMax は、フックが AI に渡せる、参加を伝える文の字数の上限（その AI の事情。0 は上限なし）
 	joinedMax int
+	// seen は、フックの入力を読んだすぐあとに呼ぶ物（matomezu run の主に知らせるなど。要らなければ nil）
+	seen func(hook hookInput)
 }
 
 // hookPrompt は、話しかけのフック: 待つアノテーションの文を添えて、ターンの始まりを常駐に知らせ、フックの答えを出す（c は AI のプログラムごとの事情）
 func hookPrompt(c promptClient) {
 	hook := stdinHook()
+	if c.seen != nil {
+		c.seen(hook)
+	}
 	var notes bytes.Buffer
 	writeAnnotations(&notes, hook.SessionID)
 	hook.Host = c.host

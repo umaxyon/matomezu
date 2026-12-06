@@ -1,0 +1,202 @@
+//go:build !windows
+
+package ptyhost
+
+import (
+	"bufio"
+	"encoding/json"
+	"errors"
+	"io"
+	"net"
+	"os"
+	"os/exec"
+	"os/signal"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/creack/pty"
+	"golang.org/x/term"
+)
+
+// submitDelay は、貼り付けてから Enter を送るまでの間（AI のプログラムが貼り付けを読み終えるのを待つ）
+const submitDelay = 100 * time.Millisecond
+
+// host は、疑似端末の主
+type host struct {
+	mu   sync.Mutex // gate と、疑似端末への書き込み
+	gate Gate
+	ptmx *os.File
+}
+
+// Run は、args（実行ファイルと引数）を疑似端末の中で起動し、終わるまで利用者の端末と素通しする。
+// 返すのは AI のプログラムの終わりの値
+func Run(args []string) (int, error) {
+	in := os.Stdin
+	if !term.IsTerminal(int(in.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
+		return 1, errors.New("matomezu run needs a terminal")
+	}
+	dir := SocketDir()
+	if dir == "" {
+		return 1, errors.New("no home folder for matomezu run")
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return 1, err
+	}
+	if err := ownDir(dir); err != nil {
+		return 1, err
+	}
+	socket := SocketPath(os.Getpid())
+	_ = os.Remove(socket) // 同じプロセス id で前に動いた主の残り
+	ln, err := net.Listen("unix", socket)
+	if err != nil {
+		return 1, err
+	}
+	defer os.Remove(socket)
+	defer ln.Close()
+
+	cmd := exec.Command(args[0], args[1:]...)
+	ptmx, err := pty.StartWithSize(cmd, size(in))
+	if err != nil {
+		return 1, err
+	}
+	defer ptmx.Close()
+	h := &host{ptmx: ptmx}
+
+	old, err := term.MakeRaw(int(in.Fd()))
+	if err != nil {
+		_ = cmd.Process.Kill()
+		return 1, err
+	}
+	defer term.Restore(int(in.Fd()), old)
+
+	winch := make(chan os.Signal, 1)
+	signal.Notify(winch, syscall.SIGWINCH)
+	defer signal.Stop(winch)
+	go func() {
+		for range winch {
+			_ = pty.InheritSize(in, ptmx)
+		}
+	}()
+	go h.serve(ln)
+	go func() { _, _ = io.Copy(os.Stdout, ptmx) }()
+	go h.keys(in)
+
+	err = cmd.Wait()
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		return exit.ExitCode(), nil
+	}
+	if err != nil {
+		return 1, err
+	}
+	return 0, nil
+}
+
+// ownedBySelf は、st がこのプロセスの利用者の物か
+func ownedBySelf(st os.FileInfo) bool {
+	sys, ok := st.Sys().(*syscall.Stat_t)
+	return ok && int(sys.Uid) == os.Getuid()
+}
+
+func size(f *os.File) *pty.Winsize {
+	s, err := pty.GetsizeFull(f)
+	if err != nil {
+		return nil
+	}
+	return s
+}
+
+// keys は、利用者の端末の入力を下書きの覚えに通してから、疑似端末に書く
+func (h *host) keys(in *os.File) {
+	buf := make([]byte, 4096)
+	for {
+		n, err := in.Read(buf)
+		if n > 0 {
+			h.mu.Lock()
+			h.gate.Keys(buf[:n], time.Now())
+			_, werr := h.ptmx.Write(buf[:n])
+			h.mu.Unlock()
+			if werr != nil {
+				return
+			}
+		}
+		if err != nil {
+			return
+		}
+	}
+}
+
+// serve は、ソケットの頼みを受ける
+func (h *host) serve(ln net.Listener) {
+	for {
+		conn, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		go h.handle(conn)
+	}
+}
+
+func (h *host) handle(conn net.Conn) {
+	defer conn.Close()
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	line, err := bufio.NewReader(conn).ReadBytes('\n')
+	if err != nil {
+		return
+	}
+	var req request
+	if json.Unmarshal(line, &req) != nil {
+		return
+	}
+	var got reply
+	if req.Text != "" {
+		got.Result = h.typeText(req.Session, req.Text)
+	} else if req.Event != "" {
+		h.mu.Lock()
+		h.gate.Note(req.Event, req.Session)
+		h.mu.Unlock()
+	}
+	b, _ := json.Marshal(got)
+	_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
+	_, _ = conn.Write(append(b, '\n'))
+}
+
+// typeText は、打てるようになるまで typeWait まで待ち、入力欄に text を貼り付けて送る
+func (h *host) typeText(session, text string) Result {
+	end := time.Now().Add(typeWait)
+	for {
+		h.mu.Lock()
+		switch h.gate.Check(session, time.Now()) {
+		case VerdictAbsent:
+			h.mu.Unlock()
+			return Absent
+		case VerdictType:
+			err := h.paste(text)
+			if err == nil {
+				// 送った文でターンが始まる（話しかけのフックが知らせる前に、次の頼みが重ねて打たないように）
+				h.gate.Phase = PhaseBusy
+			}
+			h.mu.Unlock()
+			if err != nil {
+				return Held
+			}
+			return Delivered
+		}
+		h.mu.Unlock()
+		if time.Now().After(end) {
+			return Held
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+}
+
+// paste は、text を括弧付きの貼り付けで書き、少し置いて Enter を送る（h.mu を持って呼ぶ）
+func (h *host) paste(text string) error {
+	if _, err := h.ptmx.Write([]byte(string(pasteStart) + text + string(pasteEnd))); err != nil {
+		return err
+	}
+	time.Sleep(submitDelay)
+	_, err := h.ptmx.Write([]byte("\r"))
+	return err
+}

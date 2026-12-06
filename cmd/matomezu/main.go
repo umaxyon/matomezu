@@ -25,6 +25,7 @@ type cli struct {
 	Watch           watchCmd           `cmd:"" help:"Print one line for each thing the user did on the screen that should wake AI (such as accepting AI's request to join), for an AI's background monitor. Waits for the server and reconnects; prints nothing else."`
 	Model           modelCmd           `cmd:"" help:"Tell the server the model of AI's session, for an AI's hook (SessionStart or PostModelSwitch) that passes the hook's JSON on stdin (model or to_model). Does nothing when the JSON has no model or the server is not running."`
 	ClaudeCode      claudeCodeCmd      `cmd:"" name:"claude-code" part:"" help:"Commands that matomezu's Claude Code plugin runs (its MCP, hooks and monitor)."`
+	Run             runCmd             `cmd:"" help:"Start an AI program (codex) in matomezu's terminal, so that matomezu can wake its conversation even without the shared background server. Pass the program's own options after its name. Not available on Windows yet."`
 	Codex           codexCmd           `cmd:"" part:"" help:"Commands that matomezu's Codex plugin runs (its MCP, hooks, and the command that hands wake notices to a Codex conversation)."`
 	Opencode        opencodeCmd        `cmd:"" part:"" help:"Commands that matomezu's opencode plugin runs (its MCP, hooks and watch, and the command that hands wake notices to an opencode conversation)."`
 	PluginPath      pluginPathCmd      `cmd:"" name:"plugin-path" help:"Print the folder of matomezu's plugin for an AI program, to add it from (such as claude plugin marketplace add)."`
