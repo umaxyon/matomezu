@@ -11,7 +11,7 @@ import { NO_STATE } from "../../../core/def/plugin-state"
 import { inBackyard, placeOf } from "../../../core/entries"
 import { NO_NAME, namingOf, rowTitle } from "../../../core/entry-titles"
 import type { Folders } from "../../../core/folders"
-import { isKeptSystemFolder, systemFolderIdOf, systemFolderOf } from "../../../core/folders-tree"
+import { isKeptSystemFolder, systemFolderOf } from "../../../core/folders-tree"
 import type { Point } from "../../../core/geom"
 import { LIBRARY_HISTORY } from "../../../core/history"
 import { inSight, referableTarget } from "../../../core/references"
@@ -71,6 +71,7 @@ import {
   LIBRARY_QUERY,
   LIBRARY_UNFOLDED,
 } from "./state"
+import { systemFolderIdOf } from "./system-folders"
 import { arrivedAt, openedFolderOf, type TreeRow, treeCurrentOf, treeRowsOf } from "./tree"
 import { createdIn, isDeskRow, realOf } from "./workdesk-rows"
 

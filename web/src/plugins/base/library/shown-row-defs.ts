@@ -18,14 +18,22 @@ declare module "../../../core/catalog" {
   }
 }
 
-// 映す行を組む元: 機能台帳と、名乗った種類のレコードの読み口 read と、名前を引くなら書庫の表と名前を引く決まり titled（無ければ名前を引かない）
+// 名前を引く元: 書庫の表と名前を引く決まり
+interface Titled {
+  library: Library
+  naming: Naming
+}
+// 名前を引かない（ShownRowsFrom の titled）
+export const NOT_TITLED = "not-titled"
+
+// 映す行を組む元: 機能台帳と、名乗った種類のレコードの読み口 read と、名前を引く元 titled（引かなければ NOT_TITLED）
 interface ShownRowsFrom {
   catalog: CoreCatalog
   read: RecordReader
-  titled?: { library: Library; naming: Naming }
+  titled: Titled | typeof NOT_TITLED
 }
 
-// 映す行の名乗り: reads は読むレコードの種類（読まなければ書かない）、rowsOf は並べる行（並べる順。titled が無ければ名前は NO_ROW_TITLE でよい）、
+// 映す行の名乗り: reads は読むレコードの種類（読まなければ書かない）、rowsOf は並べる行（並べる順。titled が NOT_TITLED なら名前は NO_ROW_TITLE でよい）、
 // open は行を開くスクリーンから呼ぶコマンド、remove は行を消すスクリーンから呼ぶコマンド（どちらも無ければ、その操作は無い）。どちらのコマンドも引数 { record: 行の id } を受ける
 export interface ShownRowsDef {
   reads?: string
@@ -68,12 +76,12 @@ export const shownRowsReadsOf = (catalog: Pick<CoreCatalog, "systemFolders">): r
 export function shownRowsOf(
   catalog: CoreCatalog,
   read: RecordReader,
-  titled?: { library: Library; naming: Naming },
+  titled: Titled | typeof NOT_TITLED = NOT_TITLED,
 ): ShownRows {
   const defs = shownRowsDefsOf(catalog)
   if (defs.size === 0) return NO_SHOWN_ROWS
   const made = new Map<string, readonly ShownRow[]>()
-  for (const [mark, def] of defs) made.set(mark, def.rowsOf({ catalog, read, ...(titled ? { titled } : {}) }))
+  for (const [mark, def] of defs) made.set(mark, def.rowsOf({ catalog, read, titled }))
   return made
 }
 

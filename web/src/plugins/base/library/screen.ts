@@ -5,7 +5,6 @@
 import { z } from "zod"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { UNREADABLE_ID } from "../../../core/folders"
-import { systemFolderIdOf } from "../../../core/folders-tree"
 import { holdsNewReference } from "../../../core/references"
 import { type Actions, SCREEN_REFUSED } from "../../../store/actions"
 import {
@@ -30,6 +29,7 @@ import { entryPlaceOf, type LibraryPlace, NO_LIBRARY_PLACE } from "./open-target
 import { shownRowsOf } from "./shown-row-defs"
 import { libraryShownOf, libraryShownReadsOf } from "./shown-rows"
 import { LIBRARY_APPEARANCE, LIBRARY_CHOOSING, LIBRARY_FOLDER, LIBRARY_PICKED, LIBRARY_QUERY } from "./state"
+import { systemFolderIdOf } from "./system-folders"
 
 export const LIBRARY_SCREEN = kit.defineScreen({
   shownToVisitors: true,

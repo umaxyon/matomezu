@@ -12,7 +12,7 @@ import { idRef } from "../../../core/id-ref"
 import type { ItemPage } from "../../../core/placed"
 import type { RecordReader } from "../../../core/record-source"
 import { kit } from "../kit"
-import { NO_ROW_TITLE } from "../library/shown-row-defs"
+import { NO_ROW_TITLE, NOT_TITLED } from "../library/shown-row-defs"
 import { pageArea, paperSize } from "../place/grow"
 import { LOOK_OPEN_ID, REMOVE_ASK_ID } from "./look"
 import { pageLabelOf } from "./page-place"
@@ -128,7 +128,7 @@ export const SCRAP_TRAY = kit.defineSystemFolder({
     rowsOf: ({ read, titled }) =>
       trayIdsOf(read).map(id => ({
         id,
-        title: titled ? trayTitleOf(read, id, titled.library, titled.naming) : NO_ROW_TITLE,
+        title: titled !== NOT_TITLED ? trayTitleOf(read, id, titled.library, titled.naming) : NO_ROW_TITLE,
       })),
     open: kit.name(LOOK_OPEN_ID),
     remove: kit.name(REMOVE_ASK_ID),

@@ -2,9 +2,8 @@
 // ふつうのフォルダで、名前で引く（印は持たない。名前を変えた・よそへ動かした・ゴミ箱へ入れたフォルダは、日付フォルダでなくなる）
 
 import type { Library } from "../../../core/folders"
-import { systemFolderIdOf } from "../../../core/folders-tree"
 import { withNewFolder } from "./entries"
-import { DOCUMENTS } from "./system-folders"
+import { DOCUMENTS, systemFolderIdOf } from "./system-folders"
 
 const documentsOf = ({ folders }: Library) => {
   const id = systemFolderIdOf(folders, DOCUMENTS.id)

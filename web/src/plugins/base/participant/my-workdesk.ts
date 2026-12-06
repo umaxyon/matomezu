@@ -1,10 +1,9 @@
 // 呼んだ AI の作業机（ホストのエンジンが読む。AI の read_folder と参加の文に出す）と、ワークルームのワーカーブックの実のブックを引く所（書庫の画面の作業机 workdesks.ts と同じ引き方）
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Folders } from "../../../core/folders"
-import { systemFolderIdOf } from "../../../core/folders-tree"
 import { idInText } from "../../../core/id-in-text"
 import { type RecordReader, type RecordSource, readerOf } from "../../../core/record-source"
-import { MY_WORKDESK, WORKROOMS } from "../library/system-folders"
+import { MY_WORKDESK, systemFolderIdOf, WORKROOMS } from "../library/system-folders"
 import { aiWorkroomIdleIn, aiWorkroomIdleReadsOf, readWorkRecordText, workroomWorkIn, workTitleOf } from "./activity"
 import { adminBookIn } from "./admin-book"
 import { ADMIN_MARK, adminWorkroomIn } from "./admin-mark"
