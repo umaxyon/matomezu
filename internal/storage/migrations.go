@@ -300,6 +300,8 @@ var migrations = []string{
 	);`,
 	// アンサー控えに、クエスチョンのページの写し（pages）を持たせ、答え中でないクエスチョンを消す（Go の移し替え。migrate_receipt_pages.go）
 	`SELECT 1;`,
+	// アンサーシートに、クエスチョンのページのタイプ（pageType）を持たせる（Go の移し替え。migrate_sheet_page_type.go）
+	`SELECT 1;`,
 }
 
 // goMigrations は、SQL だけでは書けない移し替え（JSON の中をたどる物）。鍵は migrations の番号（0 から）で、その SQL を行ったあと、同じトランザクションの中で行う
@@ -345,6 +347,7 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 	63: submittedSheetsToReceipts,
 	64: addCreateRows,
 	66: receiptsHoldQuestionPages,
+	67: sheetsHoldPageType,
 }
 
 // DataVersion は、この matomezu が書くデータの形の番号（移し替えの数）
