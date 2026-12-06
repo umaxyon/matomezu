@@ -331,11 +331,7 @@ async function integrate(dir: string, main: string, branch: string, sha: string,
             if (r.unrun) console.log(`  ${r.unrun.step}: 流しきれなかった（${r.unrun.why}）。${r.log}`)
             for (const f of r.failures) console.log(`  ${f.title || f.where ? describe(f) : `${f.step}: ${r.log}`}`)
           }
-          console.log(
-            failed.every(r => r.unrun)
-              ? "次: 少しおいて流し直す。続けば main_manager に、流しきれなかった段とログを送る"
-              : "次: 直して流し直す",
-          )
+          console.log("次: 直して流し直す")
           return 1
         }
       }
