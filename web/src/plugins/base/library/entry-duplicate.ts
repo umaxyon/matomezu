@@ -1,7 +1,7 @@
 // 書庫からページ・バインダ・ブックを写す: entry-duplicate は、ページ・バインダ（ブックの中でも外でも）とブックを、すぐ後ろに複製する（ページ・バインダの本体はページタブの page-duplicate・binder-duplicate と同じ）。
 // 書庫が対象。本体が同じなので、ページのタイプが本体のアクションを外していれば（without）、これもそのタイプで断る
 import { z } from "zod"
-import { findBinder, findPage, NO_BINDER, NO_PAGE } from "../../../core/book"
+import { findBinder, findPage, NO_BINDER, NO_PAGE, shownLineupOf } from "../../../core/book"
 import type { ActionContext, Declined } from "../../../core/def/action"
 import { freeTitle, titlesIn } from "../../../core/entry-titles"
 import type { Library } from "../../../core/folders"
@@ -24,7 +24,7 @@ import {
   notPlacedDeclined,
   placeDeclined,
   placedOutsideBooks,
-  placedOutsideTrash,
+  shownPlaceOf,
   unreadHolderDeclined,
 } from "./entries"
 import { placedMade } from "./moves"
@@ -53,13 +53,13 @@ function copiedInOutsideBinder(library: Library, binder: string, entry: string, 
 
 // 書庫ホームかフォルダの直下に在る、ブックの外のページ・バインダとブック entry を、同じフォルダのすぐ後ろに複製した書庫（バインダは中のページごと。名前は、そのフォルダのほかの物と重ならない番号付き）
 function copiedOutsideBooks(library: Library, entry: string, ctx: ActionContext): Copied {
-  const place = placedOutsideBooks(library.folders, entry)
+  const shown = shownPlaceOf(library, entry)
+  const place = shown && placedOutsideBooks(library.folders, entry)
   if (!place) {
-    const holder = placedOutsideTrash(library.folders, entry)?.holder
-    if (!holder) return notPlacedDeclined(entry)
-    return holder.folderRole === "backyard"
+    if (!shown) return notPlacedDeclined(entry)
+    return shown.holder.folderRole === "backyard"
       ? inBackyardDeclined(entry)
-      : unreadHolderDeclined(library.folders, entry, holder.id)
+      : unreadHolderDeclined(library.folders, entry, shown.holder.id)
   }
   const { holder } = place
   const titled = (title: string) => freeTitle(title, titlesIn(library, holder, ctx.naming))
@@ -90,7 +90,7 @@ function copiedOutsideBooks(library: Library, entry: string, ctx: ActionContext)
       ? { declined: `entry: ${place.ref.kind} ${idInText(entry)} cannot be read` }
       : { declined: `entry: ${idInText(entry)} is a ${place.ref.kind}, which is not duplicated` }
   if (!typeAllows(ctx, BINDER_DUPLICATE.id, binder.pageType)) return typeLeavesOut(BINDER_DUPLICATE.id)
-  const lone = { id: holder.id, lineup: [binder] }
+  const lone = { id: holder.id, lineup: [shownLineupOf(binder)] }
   const done = duplicatedBinder(ctx.catalog, lone, entry, titled(binder.title), ctx.newId)
   if ("declined" in done) return done
   const copy = findBinder(done.book, done.binder)
@@ -139,7 +139,7 @@ export const ENTRY_DUPLICATE = kit.defineAction({
   run: (library, args, ctx) => {
     const book = bookHolding(library, args.entry)
     if (!book) {
-      const holder = placedOutsideTrash(library.folders, args.entry)?.holder
+      const holder = shownPlaceOf(library, args.entry)?.holder
       return holder?.folderRole === "binder"
         ? copiedInOutsideBinder(library, holder.id, args.entry, ctx)
         : copiedOutsideBooks(library, args.entry, ctx)

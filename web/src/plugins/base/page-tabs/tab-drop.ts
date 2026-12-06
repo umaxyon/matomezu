@@ -5,11 +5,3 @@
 export function dropIndex(centers: readonly number[], x: number): number {
   return centers.filter(c => c < x).length
 }
-
-// 見せる並び shown（隠しページを除いた並びの id）で、moved を除いて数えた index 番目の位置を、元の並び whole（id）で moved を除いて数えた位置に直す
-// （見せる並びで次に在る物の前。見せる並びの終わりなら、元の並びの終わり）。アクションには元の並びの位置を渡す
-export function wholeIndexOf(whole: readonly string[], shown: readonly string[], moved: string, index: number): number {
-  const rest = whole.filter(id => id !== moved)
-  const before = shown.filter(id => id !== moved)[index]
-  return before === undefined ? rest.length : rest.indexOf(before)
-}

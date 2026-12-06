@@ -37,7 +37,7 @@ function notReferableDeclined(why: NotReferable, book: string, of: { kind: strin
     case "no-target":
       return declined(`of: there is no ${of.kind} ${o} in the library`)
     case "target-out-of-sight":
-      return declined(`of: ${o} is in the trash or in the folder of unreadable entries`)
+      return declined(`of: ${o} is in the trash, is hidden or is in the folder of unreadable entries`)
     case "target-in-backyard":
       return declined(`of: ${o} is in a backyard, which references do not point into`)
     case "page-in-binder":

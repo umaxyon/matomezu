@@ -212,14 +212,19 @@ func (h *Hub) applyWrites(plan *writePlan, out engine.Output, p Perform, by, act
 	// ビジターの窓に見せない物を決める行（バックヤード・ゴミ箱・読めない物のフォルダ）を書いたか
 	tops := false
 	was := h.inSight()
+	// 隠しページになったか、隠しページでなくなったページ
+	flipped := []string{}
 	pages := make([]map[string]any, 0, len(plan.pages))
 	for _, put := range plan.pages {
-		_, known := h.pages[put.id]
+		old, known := h.pages[put.id]
 		tree = tree || put.removed || !known
 		if put.removed {
 			delete(h.pages, put.id)
 		} else {
 			h.pages[put.id] = newPageRow(put.body, put.version)
+			if known && old.hidden != h.pages[put.id].hidden {
+				flipped = append(flipped, put.id)
+			}
 		}
 		pages = append(pages, rowNotice("page", put))
 	}
@@ -284,7 +289,7 @@ func (h *Hub) applyWrites(plan *writePlan, out engine.Output, p Perform, by, act
 			h.touch(id, stamp())
 		}
 	}
-	h.checkWritten(plan, was)
+	h.checkWritten(plan, was, flipped)
 	if plan.tickets != nil {
 		h.aiEditTickets = *plan.tickets
 	}
@@ -355,9 +360,9 @@ func (h *Hub) inSight() map[string]bool {
 }
 
 // checkWritten は、書いた物 plan のあとの warning を直す: 書いたブックの外のページと、行う前 was（inSight）に無く今はブックの外のページである物を確かめ直し、
-// ゴミ箱や読めない物のフォルダから出た物（was に無いブックとブックの外のページ）にアノテーションが在れば、アノテーションを確かめ直す
-// （確かめられなければ、ログに書いて一覧はそのまま。h.mu を持って呼ぶ）
-func (h *Hub) checkWritten(plan *writePlan, was map[string]bool) {
+// ゴミ箱や読めない物のフォルダから出た物（was に無いブックとブックの外のページ）か、この書き込みで隠しページになった・隠しページでなくなったページ flipped
+// （ブックの中も）にアノテーションが在れば、アノテーションを確かめ直す（確かめられなければ、ログに書いて一覧はそのまま。h.mu を持って呼ぶ）
+func (h *Hub) checkWritten(plan *writePlan, was map[string]bool, flipped []string) {
 	if len(plan.pages) == 0 && len(plan.folders) == 0 {
 		return
 	}
@@ -368,6 +373,10 @@ func (h *Hub) checkWritten(plan *writePlan, was map[string]bool) {
 		}
 	}
 	back := false
+	for _, id := range flipped {
+		_, noted := h.annotations[id]
+		back = back || noted
+	}
 	for id := range h.inSight() {
 		if was[id] {
 			continue

@@ -6,7 +6,18 @@ import type { z } from "zod"
 import { isAI, NO_WORKROOM, workroomOfActor } from "./actor"
 import { type Annotation, annotationsSettle, type PageAnnotations, type RecordAnnotations } from "./annotation"
 import { ASSET_ID_PATTERN } from "./assets"
-import { findPage, foundPage, keepsPageTypes, keepsTypesIn, NO_PAGE, outsideHolds, pagesOf, putPage } from "./book"
+import {
+  findPage,
+  foundPage,
+  keepsPageTypes,
+  keepsTypesIn,
+  NO_PAGE,
+  outsideHolds,
+  pagesOf,
+  putPage,
+  shownLineupOf,
+  withHiddenPagesBack,
+} from "./book"
 import { pageSettles } from "./book-read"
 import type { ActionId, ActionTable } from "./catalog"
 import { pageChangeOf } from "./changes"
@@ -40,7 +51,7 @@ import {
 import type { BackyardEntries } from "./def/permission"
 import { IN_BACKYARD } from "./entries"
 import { clashedSystemFolder, type Naming, TITLE_TAKEN, titleClashes } from "./entry-titles"
-import { type Folder, homeOrFolderHolds, isOpenRole, type Library } from "./folders"
+import { type Folder, homeOrFolderHolds, isOpenRole, type Library, type PageMeta } from "./folders"
 import { bookMetaOf, libraryOf, withBinderEntry } from "./folders-books"
 import { outsideBinderIn } from "./folders-tree"
 import type { MessageKey } from "./i18n/i18n"
@@ -180,10 +191,38 @@ const rowIdsIn = (library: Library): string[] => [
 // アクション action の run だけを行う（使えるか・整え・認可ステップ・形の確かめはしない。それは perform がする）。args は引数の形を通した後の値。
 // ページが対象なら、対象 subject（PageAt）のブックからページを探して run に渡し、返ったページを同じ所へ戻したブックを next にする（ブックの外のページなら、返ったページを next にする）
 // （ページが無い・run が id の違うページを返したら、その断り）。アノテーションが対象なら、ページとその並びを run に渡す（ページを替えて返したら、その断り）。
-// run が振る id は、ページが対象ならそのページの中のどの id とも、ブックが対象ならそのブックの並びの中のどの id とも、書庫が対象なら書庫のどのページ・フォルダの行の id ともブックの並びの参照エントリの id とも重ならず、同じ値を 2 度渡さない
-// （そのままでも短い id にしても重なる newId の値を飛ばす。中身の id がページの中で重ならないことに、アノテーションのアンカーなどが頼っている）
-
+// ブックが対象なら、run には隠しページを除いた並び（shownLineupOf）を渡し、返った並びに隠しページを戻し入れる（withHiddenPagesBack。隠しページは並びの index にも数えず、名指せない）。
+// run が振る id は、ページが対象ならそのページの中のどの id とも、ブックが対象ならそのブックの並びの中のどの id とも（隠しページの中も）、書庫が対象なら書庫のどのページ・フォルダの行の id ともブックの並びの参照エントリの id とも重ならず、同じ値を 2 度渡さない
+// （そのままでも短い id にしても重なる newId の値を飛ばす。中身の id がページの中で重ならないことに、アノテーションのアンカーなどが頼っている）。
+// 行った結果が、タイプが hideable を名乗っていないページを隠しページにしていれば断る（ページ・ブック・書庫が対象のどれも、ここで見る）
 export function runAction(
+  action: ActionDef,
+  subject: unknown,
+  args: unknown,
+  ctx: ActionContext,
+): Done<ActionTarget, unknown> | Declined | null {
+  const ran = runOwn(action, subject, args, ctx)
+  if (!isDone(ran)) return ran
+  const [was, now] = pagesBetween(action.target, subject, ran.next)
+  return hidesUnclaimedIn(ctx.catalog, was, now) ? { declined: UNHIDEABLE } : ran
+}
+
+// 対象 subject を run が next に変えたときの、前と後のページ（id ごと。ページ・ブック・書庫が対象のときだけで、ほかは空。
+// ページが対象なら、ブックの中のページは next がそのブック、ブックの外のページは next がそのページ）
+type PageTable = Readonly<Record<string, PageMeta>>
+const NO_PAGE_TABLE: PageTable = {}
+function pagesBetween(target: ActionTarget, subject: unknown, next: unknown): [PageTable, PageTable] {
+  const byId = (pages: readonly PageMeta[]): PageTable => Object.fromEntries(pages.map(p => [p.id, p]))
+  if (target === "library") return [(subject as Library).pages, (next as Library).pages]
+  if (target === "book") return [byId(pagesOf(subject as StageLineup)), byId(pagesOf(next as StageLineup))]
+  if (target !== "page") return [NO_PAGE_TABLE, NO_PAGE_TABLE]
+  const at = subject as PageAt
+  if (at.book === NOT_IN_BOOK) return [byId([at.held]), byId([next as ItemPage])]
+  return [byId(pagesOf(at.book)), byId(pagesOf(next as Book))]
+}
+
+// runAction の、run を行う所（hideable の確かめの前）
+function runOwn(
   action: ActionDef,
   subject: unknown,
   args: unknown,
@@ -193,12 +232,14 @@ export function runAction(
   const run = (subject: unknown, args: unknown, given: ActionContext) =>
     own(subject, args, { ...given, delegate: delegateOf(given) })
   if (action.target === "book") {
-    const ran = run(subject, args, { ...ctx, newId: skipping(ctx.newId, () => idsIn((subject as StageLineup).lineup)) })
-    // 並びを受けるアクションからは、並びだけを受け取る（run が返した、並びのほかのフィールドは見ない）
-    if (!ran || "declined" in ran || takesBook(action)) return ran
     const given = subject as StageLineup
-    const { lineup } = ran.next as StageLineup
-    return { ...ran, next: (lineup === given.lineup ? given : { ...given, lineup }) as never }
+    const shown = shownLineupOf(given)
+    const ran = run(shown, args, { ...ctx, newId: skipping(ctx.newId, () => idsIn(given.lineup)) })
+    if (!ran || "declined" in ran) return ran
+    const back = withHiddenPagesBack(given, ran.next as StageLineup)
+    if (takesBook(action)) return { ...ran, next: back as never }
+    // 並びを受けるアクションからは、並びだけを受け取る（run が返した、並びのほかのフィールドは見ない）
+    return { ...ran, next: (back.lineup === given.lineup ? given : { ...given, lineup: back.lineup }) as never }
   }
   if (action.target === "library")
     return run(subject, args, { ...ctx, newId: skipping(ctx.newId, () => rowIdsIn(subject as Library)) })
@@ -254,7 +295,8 @@ function delegateOf(ctx: ActionContext): ActionDelegate {
     if ("held" in subject && action.target !== "page") return { ok: false as const, reason: "unknown" as const }
     if (action.target === "page" && !("held" in subject)) {
       const at = subject as { book: StageLineup; page: string }
-      if (findPage(at.book, at.page) === NO_PAGE) return { ok: false as const, reason: "no-page" as const }
+      if (findPage(shownLineupOf(at.book), at.page) === NO_PAGE)
+        return { ok: false as const, reason: "no-page" as const }
     }
     const parsed = action.args.safeParse(args)
     if (!parsed.success) return { ok: false as const, reason: "bad-args" as const }
@@ -330,7 +372,8 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
   const before =
     action.target === "book" ? (subject as Book) : action.target === "page" ? (subject as PageInBook).book : undefined
   const parsed = action.args.safeParse(args)
-  const permitted = permits(ctx, action, subject, parsed)
+  // 認可ステップには、run と同じく隠しページを除いたブックを見せる（隠しページを名指す引数は、無いページを名指したのと同じに扱う）
+  const permitted = permits(ctx, action, action.target === "book" ? shownLineupOf(subject as Book) : subject, parsed)
   if (!permitted.ok) return permitted
   if (!parsed.success) return badArgs(parsed.error)
   const ran = runAction(
@@ -375,8 +418,6 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
     // ページのタイプは作ったあと変えない（アクションが替えていたら断る）
     if (!settles(ctx.catalog, done.next as Book)) return brokenResult(id, "the shape or the rules of the book")
     if (!keepsPageTypes(before, done.next as Book)) return refusedWith(PAGE_TYPE_KEPT)
-    const pagesIn = (book: Book) => Object.fromEntries(pagesOf(book).map(p => [p.id, p]))
-    if (hidesUnclaimedIn(ctx.catalog, pagesIn(before), pagesIn(done.next as Book))) return refusedWith(UNHIDEABLE)
   }
   if (action.target === "annotations") {
     const { page, annotations: next } = done.next as unknown as PageAnnotations
@@ -496,7 +537,6 @@ function libraryRefusal(ctx: ActionContext, action: ActionDef, was: Library, nex
   const clashes = titleClashes(next, ctx.naming)
   if (clashes.length > 0) return titleTaken(next, clashes, ctx.naming)
   if (!typesKept) return refusedWith(PAGE_TYPE_KEPT)
-  if (hidesUnclaimedIn(ctx.catalog, was.pages, next.pages)) return refusedWith(UNHIDEABLE)
   if (!librarySettles(ctx.catalog, before, after))
     return broke("the shape or the rules of a book, or ids repeated between books")
   if (!outsideHolds(ctx.catalog, was, next)) return broke("the rules of the pages and binders outside books")
@@ -611,7 +651,6 @@ function performOutsidePage(
   // ページのタイプは作ったあと変えない。ステージエントリが持つ設定の項目の値を受けるのは、バインダに入っていないページだけで、
   // その値は変えない（書庫が対象のアクションが変える）
   if (next.type !== held.type) return refusedWith(PAGE_TYPE_KEPT)
-  if (hidesUnclaimedIn(ctx.catalog, { [held.id]: held }, { [next.id]: next })) return refusedWith(UNHIDEABLE)
   if (!pageSettles(ctx.catalog, next, folders.length === 0))
     return brokenResult(action.id, "the shape or the rules of the page")
   if (!keepsOutermostSettings(ctx.catalog, held, next))

@@ -156,12 +156,10 @@ function LineupPageList() {
   const binderId = book ? binderOf(book, opened) : NO_BINDER
   const binder = outside ?? (book && binderId !== NO_BINDER ? findBinder(book, binderId) : NO_BINDER)
   const holder = outside ?? (book && binder !== NO_BINDER ? binder : undefined)
-  const whole = holder ? holder.lineup : []
   const pages = holder ? shownLineupOf(holder).lineup : []
   const drag = useTabDrag(
     list,
     pages.map(p => p.id),
-    whole.map(p => p.id),
     "y",
   )
   const outermost = (outside ?? book)?.id

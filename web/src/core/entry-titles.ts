@@ -2,10 +2,11 @@
 // エントリの在る所と並びは core/entries.ts の物を読む（読む向きは、ここから entries.ts への一方向）
 
 import type { CoreCatalog } from "./core-catalog"
-import { type EntryKind, placeOf } from "./entries"
+import type { EntryKind } from "./entries"
 import {
   type AnyEntryRef,
   type Folder,
+  isHiddenPage,
   isUnreadableRole,
   type Library,
   libraryReferencesOf,
@@ -62,8 +63,8 @@ export function freeTitle(title: string, taken: readonly string[]): string {
 }
 
 // 名前の重なりに数えるエントリ entry（種類 kind）の名前: titleOf の名前（隠しページは数えないので undefined）
-const countedTitle = (library: Library, kind: EntryKind, entry: string, naming: Naming): string | undefined =>
-  kind === "page" && library.pages[entry]?.hidden === true ? undefined : titleOf(library, kind, entry, naming)
+export const countedTitle = (library: Library, kind: EntryKind, entry: string, naming: Naming): string | undefined =>
+  kind === "page" && isHiddenPage(library.pages[entry]) ? undefined : titleOf(library, kind, entry, naming)
 
 // フォルダ folder の直下のエントリの名前（並びの順。名前の無い物と、隠しページは入らない。except のエントリは除く）
 export function titlesIn(library: Library, folder: Folder, naming: Naming, except?: string): string[] {
@@ -161,13 +162,4 @@ export function withFreeTitles(library: Library, naming: Naming): { next: Librar
     }
   }
   return { next, freed }
-}
-
-// 隠しページ page を戻すときの名前: 入っているフォルダ（ブック・バインダを含む）の直下のほかの物と重ならなければ今の名前、重なれば番号を付けた名前
-// （戻すページの側に付け、ほかの物の名前は変えない。戻すアクションが、戻す書き込みの中で名前に使う）。page が名前を持つページでなければ undefined
-export function returnedTitle(library: Library, page: string, naming: Naming): string | undefined {
-  const title = titleOf(library, "page", page, naming)
-  const holder = placeOf(library.folders, page)?.holder
-  if (title === undefined || !holder) return undefined
-  return keepsTitlesApart(holder) ? freeTitle(title, titlesIn(library, holder, naming, page)) : title
 }

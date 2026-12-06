@@ -87,7 +87,6 @@ export function PageTabs() {
   const tabDrag = useTabDrag(
     list,
     lineup.map(e => e.id),
-    book ? lineupOf(book).map(e => e.id) : [],
     "x",
     new Set(lineup.flatMap(e => (e.kind === "binder" ? [e.id] : []))),
     new Set(lineup.flatMap(e => (e.kind === "reference" ? [e.id] : []))),

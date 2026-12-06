@@ -12,7 +12,7 @@ import { idInText } from "../../../core/id-in-text"
 import { sameData } from "../../../core/same"
 import type { Book, BookMeta } from "../../../core/schema/book"
 import { kit } from "../kit"
-import { notPlacedDeclined, placedOutsideTrash } from "../library/entries"
+import { notPlacedDeclined, shownPlaceOf } from "../library/entries"
 import { setField } from "../utils/fields"
 
 declare module "../../../core/catalog" {
@@ -114,7 +114,7 @@ export const PAGE_UNLOCK = kit.defineAction({
 // 書庫 library のエントリ entry（ブックか、ブックの中か外のページ）のロックを、on なら掛け、でなければ外した書庫。
 // そうなっていれば null、ゴミ箱の外に無いか、ブックとページのほか（フォルダ・バインダ）なら断り
 function lockedEntry(library: Library, entry: string, on: boolean): Library | null | { declined: string } {
-  const place = placedOutsideTrash(library.folders, entry)
+  const place = shownPlaceOf(library, entry)
   if (!place) return notPlacedDeclined(entry)
   const page = place.ref.kind === "page" ? library.pages[entry] : undefined
   if (page) {

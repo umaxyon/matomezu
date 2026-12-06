@@ -1,6 +1,6 @@
 // アクションを行う前に、使えるかと認可ステップが止めるかを問う（perform の行う前の確かめと同じ答え。run は回さない）
 
-import { pagesOf } from "./book"
+import { pagesOf, shownLineupOf } from "./book"
 import type { CoreCatalog } from "./core-catalog"
 import { type ActionContext, type ActionDef, type Subjects, takesBook } from "./def/action"
 import type { ReferredRecord } from "./def/permission"
@@ -122,9 +122,11 @@ export function permits(
   if (action.target === "book" && (subject as BinderOutsideBook).book === NOT_IN_BOOK) {
     // ブックの外のバインダは、アクションが変える所を、中のページそのものに直して問う（どれかで止められれば止める。何にも問わない所なら、行う者だけで決まる）
     const { library, binder: id } = subject as BinderOutsideBook
-    const binder = outsideBinderMetaIn(library, id)
-    if (!binder) return { ok: false, reason: "not-allowed" }
-    const folders = permissionFoldersOf(library.folders, binder.lineup[0]?.id ?? id)
+    const whole = outsideBinderMetaIn(library, id)
+    if (!whole) return { ok: false, reason: "not-allowed" }
+    // run と同じく、隠しページを除いたバインダで問う
+    const binder = shownLineupOf(whole)
+    const folders = permissionFoldersOf(library.folders, whole.lineup[0]?.id ?? id)
     const scope = action.permissionScope as AnyPermissionScope | undefined
     const ask = (page?: AskedPage) => asking(undefined, undefined, undefined, page)
     const answered = (where: Where | undefined) =>
