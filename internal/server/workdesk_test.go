@@ -230,8 +230,8 @@ func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 		t.Fatalf("workdesk = %v, want the ticket's book %s and then the own book %s", ids, ticket, own)
 	}
 	// 答え待ちの数え方が引くブックは、チケットのブックとワークルーム自身のブックと、管理者なら管理者のブック
-	if books := hub.MyWorkerBooks(a); len(books) != 3 || books[0].ID != ticket || books[1].ID != own || books[2].Title != "Administrator" {
-		t.Fatalf("MyWorkerBooks = %v, want %s and %s", books, ticket, own)
+	if books := hub.MyWorkdeskBooks(a); len(books) != 3 || books[0].ID != ticket || books[1].ID != own || books[2].Title != "Administrator" {
+		t.Fatalf("MyWorkdeskBooks = %v, want %s and %s", books, ticket, own)
 	}
 	// 作業中も、owner workroom で書いたワークルーム自身のブックの伝言は、その AI の答え待ちに数える
 	got, _ = call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:worker-page-add","args":{"type":"@matomezu/tree:tree","title":"manage","fields":{"root":{"caption":"r"}},"owner":"workroom"}}`, as)

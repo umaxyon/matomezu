@@ -501,6 +501,7 @@ export {
   type FoundWorkerBook,
   handoffDueIn,
   isAdminActor,
+  isAdminActorIn,
   isChosenAdminWorkroomIn,
   isWorkroomPage,
   JOINED_MESSAGE,

@@ -94,6 +94,7 @@ export {
   adminWorkroom,
   adminWorkroomIn,
   isAdminActor,
+  isAdminActorIn,
   isChosenAdminWorkroomIn,
   READS_ADMIN,
 } from "./admin-mark"

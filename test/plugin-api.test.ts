@@ -262,6 +262,7 @@ test("matomezu が出す名前", () => {
     "innerOfPiece",
     "isAI",
     "isAdminActor",
+    "isAdminActorIn",
     "isAnswerReceipt",
     "isChosenAdminWorkroomIn",
     "isIdAnchor",

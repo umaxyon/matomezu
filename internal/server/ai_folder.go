@@ -253,9 +253,9 @@ func (h *Hub) deskBookHeld(id string) (folderEntry, bool) {
 	return folderEntry{Kind: storage.KindBook, ID: id, Title: title}, true
 }
 
-// MyWorkerBooks は、参加者 participant のワークルームの作業机に出るブック（作業机の並び: 今の作業のブック、作業中ならワークルーム自身のブック、管理者なら管理者のブック）の行
+// MyWorkdeskBooks は、参加者 participant のワークルームの作業机に出るブック（作業机の並び: 今の作業のブック、作業中ならワークルーム自身のブック、管理者なら管理者のブック）の行
 // （ワークルームに入っていないか、まだ無い・AI に見せない物は除く）
-func (h *Hub) MyWorkerBooks(participant string) []folderEntry {
+func (h *Hub) MyWorkdeskBooks(participant string) []folderEntry {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	room := h.actorOfParticipantHeld(participant).Workroom

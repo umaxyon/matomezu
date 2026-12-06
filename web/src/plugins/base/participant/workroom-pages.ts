@@ -2,7 +2,7 @@
 // ワークルーム自身のワーカーブックを変える書き込み（editWorkerBook）が、欠けている物を同じ書き込みで足す。
 // バックヤードのブックにいつも置くページ（タイプの定義の backyardPages）も同じ形で、バックヤードの持ち主がブックを作る・変える書き込みで足す
 import { pagesOf } from "../../../core/book"
-import type { MessageKey } from "../../../core/catalog"
+import type { BackyardId, MessageKey } from "../../../core/catalog"
 import type { ActionContext } from "../../../core/def/action"
 import type { PageTypeDef } from "../../../core/def/page-type"
 import { translate } from "../../../core/i18n/i18n"
@@ -29,7 +29,7 @@ declare module "../../../core/catalog" {
 
 // バックヤードのブックに置く 1 枚: どのバックヤードのブックか（バックヤードの定義の id）と、ワークルーム自身のワーカーブックに置く物と同じ形
 interface BackyardPage extends WorkroomPage {
-  backyard: string
+  backyard: BackyardId
 }
 
 // ページ page が、タイプ type のページで、フィールドの値が fields のとおりか
