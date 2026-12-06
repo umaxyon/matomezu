@@ -495,6 +495,7 @@ export {
   adminWorkroom,
   adminWorkroomIn,
   aiUiText,
+  type BriefingPart,
   type ContextGauge,
   type ContextScale,
   contextGauge,

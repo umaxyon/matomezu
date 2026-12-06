@@ -4,7 +4,7 @@
 
 import { isUser } from "../../../core/actor"
 import { pagesOf } from "../../../core/book"
-import type { FollowStepDef } from "../../../core/def/follow-step"
+import type { FollowStepDef, HostMessage } from "../../../core/def/follow-step"
 import type { PermissionInput } from "../../../core/def/permission"
 import { translate } from "../../../core/i18n/i18n"
 import { kit } from "../kit"
@@ -37,7 +37,7 @@ export const FOLLOW_ADMIN_BOOK: FollowStepDef<typeof ADMIN_MARK.id> = {
   },
 }
 
-// 利用者が王冠で管理者を付け替えたら（by user。受け入れで自動に付いたときは、参加の文が渡すので知らせない）、新しい管理者のワークルームに管理者のブックの読み方を、
+// 利用者が王冠で管理者を付け替えたら（by user。受け入れで自動に付いたときは、参加の文が渡すので知らせない）、新しい管理者のワークルームに管理者に渡す物（常駐が参加の文の役の部分を続ける。briefing）を、
 // 前の管理者のワークルームに管理者でなくなった事を知らせる（管理者を置かない none なら前だけ）
 export const NOTIFY_ADMIN_CHANGE: FollowStepDef<typeof ADMIN_MARK.id> = {
   watches: ADMIN_MARK.id,
@@ -47,11 +47,12 @@ export const NOTIFY_ADMIN_CHANGE: FollowStepDef<typeof ADMIN_MARK.id> = {
     const before = change.before === "none" ? "none" : change.before.workroom
     const after = change.after.workroom
     if (before === after) return {}
-    const messages = []
+    const messages: HostMessage[] = []
     if (after !== "none")
       messages.push({
         workroom: after,
-        text: `The user made your workroom the administrator. The notes kept for whoever is the administrator are in the administrator's book: read_folder with folder "${MY_WORKDESK}" shows it, and read its pages with read_page before you go on.`,
+        text: `The user made your workroom the administrator. What is kept for whoever is the administrator follows (the administrator's book is also on your workdesk: read_folder with folder "${MY_WORKDESK}").`,
+        briefing: true,
       })
     if (before !== "none")
       messages.push({

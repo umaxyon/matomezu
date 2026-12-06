@@ -196,8 +196,9 @@ func (e *Engine) MyWorkdesk(workroom string, folders []json.RawMessage, src Sour
 }
 
 // JoinedBriefing は、ワークルーム workroom の AI に、参加を伝える文に続けて渡す英語の文（base の joinedBriefingIn。ワークルーム自身のワーカーブックのノートなど。無ければ空）。
-// folders は書庫のフォルダの行の全部、budget はこの文に使える字数（収まるよう、長い物から中身を落とす）。レコードを引く口 src と、書庫のブック（組んだ物）を引く口 bookOf を渡す
-func (e *Engine) JoinedBriefing(settings json.RawMessage, workroom string, folders []json.RawMessage, budget int, src Source, bookOf func(string) (json.RawMessage, bool)) (text string, err error) {
+// folders は書庫のフォルダの行の全部、budget はこの文に使える字数（収まるよう、長い物から中身を落とす）。part は組む所（BriefingAll か BriefingRole）。
+// レコードを引く口 src と、書庫のブック（組んだ物）を引く口 bookOf を渡す
+func (e *Engine) JoinedBriefing(settings json.RawMessage, workroom string, folders []json.RawMessage, budget int, part BriefingPart, src Source, bookOf func(string) (json.RawMessage, bool)) (text string, err error) {
 	f, err := json.Marshal(append([]json.RawMessage{}, folders...))
 	if err != nil {
 		return "", err
@@ -206,8 +207,16 @@ func (e *Engine) JoinedBriefing(settings json.RawMessage, workroom string, folde
 	e.source = src
 	e.bookOf = bookOf
 	defer func() { e.source = nil; e.bookOf = nil }()
-	return e.briefing(string(settings), workroom, string(f), budget), nil
+	return e.briefing(string(settings), workroom, string(f), budget, string(part)), nil
 }
+
+// BriefingPart は、参加の文のどこまでを組むか（base の BriefingPart）
+type BriefingPart string
+
+const (
+	BriefingAll  BriefingPart = "all"  // 全部
+	BriefingRole BriefingPart = "role" // ワークルームの役で変わる部分だけ（常駐メッセージの Briefing に続ける物）
+)
 
 // Handoff は、ワークルームの AI が、前の作業の事とノートを書いて会話を空にする頼み（base の handoffDueIn）
 type Handoff struct {

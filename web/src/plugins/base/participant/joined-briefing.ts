@@ -109,15 +109,30 @@ function fitted(units: readonly Unit[], budget: number): string {
 // 落とした区切りの代わりに置く文（what は何を落としたか、size はその字数）
 const leftOut = (what: string, size: number) => `(${what}: ${size} characters, left out here for length.)`
 
+// 参加の文のどこまでを組むか: all は全部、role はワークルームの役で変わる部分（管理者の部分）だけ（常駐メッセージの briefing に続ける物）
+export type BriefingPart = "all" | "role"
+
 // ワークルーム room の AI に、参加を伝える文に続けて渡す英語の文（ワークルーム自身のワーカーブックが無く、添える文も無ければ空）。
-// 字数 budget に収まるよう、長い区切りから中身を落とし、ページなら id と字数と「read_page で読む」だけにする
+// 字数 budget に収まるよう、長い区切りから中身を落とし、ページなら id と字数と「read_page で読む」だけにする。part が role なら、役で変わる部分だけ
 export function joinedBriefingIn(
   catalog: CoreCatalog,
   inputs: JoinedInputs,
   room: string,
   admin: boolean,
   budget: number = Number.POSITIVE_INFINITY,
+  part: BriefingPart = "all",
 ): string {
+  const units: Unit[] = part === "all" ? workroomUnits(catalog, inputs, room) : []
+  if (admin) units.push(...adminRoleUnits(catalog, inputs))
+  if (units.length === 0) return ""
+  units.push({
+    full: "All of this is already in your context: do not read it again, and do not repeat it to the user.",
+  })
+  return fitted(units, budget)
+}
+
+// ワークルーム room の、役に依らない区切り: ワークルーム自身のワーカーブックの物と、種類が aiJoinedWorkroom で添える文
+function workroomUnits(catalog: CoreCatalog, inputs: JoinedInputs, room: string): Unit[] {
   const units: Unit[] = []
   const own = ownBookOf(inputs, room)
   if (own) units.push(...ownBookUnits(catalog, inputs, own))
@@ -129,20 +144,19 @@ export function joinedBriefingIn(
         short: leftOut(`What ${translate(catalog.messages, "en", s.title)} tells`, lengthOf(text)),
       })
   }
-  if (admin) {
-    units.push(...adminUnits(catalog, inputs))
-    const rooms = workroomsText(catalog, inputs)
-    if (rooms)
-      units.push({
-        full: rooms,
-        short: leftOut("The list of the workrooms for you as the administrator", lengthOf(rooms)),
-      })
-  }
-  if (units.length === 0) return ""
-  units.push({
-    full: "All of this is already in your context: do not read it again, and do not repeat it to the user.",
-  })
-  return fitted(units, budget)
+  return units
+}
+
+// 管理者のワークルームに渡す区切り: 管理者に渡すページの物と、各ワークルームの作業の一覧
+function adminRoleUnits(catalog: CoreCatalog, inputs: JoinedInputs): Unit[] {
+  const units = adminUnits(catalog, inputs)
+  const rooms = workroomsText(catalog, inputs)
+  if (rooms)
+    units.push({
+      full: rooms,
+      short: leftOut("The list of the workrooms for you as the administrator", lengthOf(rooms)),
+    })
+  return units
 }
 
 // ワークルーム自身のワーカーブック own の区切り: 中身ごと渡すページと、ほかのページ・バインダの名前と id
