@@ -74,6 +74,8 @@ export {
   type HostPairing,
   type HostPeers,
   highlightCode,
+  ImageTextArea,
+  ImageThumbs,
   InheritChoices,
   inlineClass,
   inTextAssist,

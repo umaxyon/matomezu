@@ -4,9 +4,11 @@
 import { expect, test } from "bun:test"
 import { z } from "zod"
 import { type Actor, USER } from "../../../web/src/core/actor"
+import { assetsInUse } from "../../../web/src/core/assets"
 import type { CoreCatalog } from "../../../web/src/core/core-catalog"
 import { TRASH_ID } from "../../../web/src/core/folders"
 import { withChanges } from "../../../web/src/core/folders-changes"
+import { idInText } from "../../../web/src/core/id-in-text"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
 import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import { withCounters, withRecords } from "../../../web/src/core/records"
@@ -41,6 +43,8 @@ const CATALOG: CoreCatalog = {
       problem: (_c, page, answer) =>
         answer === NO_ANSWER ? `${page.id} is not answered` : answer === "gone" ? "that choice is gone" : null,
       aiAnswer: (page, answer) => `${page.id}:${answer}`,
+      // 「img:」で始まる答えは、その後ろのアセットを指す
+      assetsOf: answer => (typeof answer === "string" && answer.startsWith("img:") ? [answer.slice(4)] : []),
     },
   }),
 }
@@ -108,6 +112,7 @@ function world() {
           id: `old${i}`,
           book: "b1",
           binder: "q",
+          pageType: SLIDE,
           workroom: room,
           state: "cancelled",
           answers: {},
@@ -169,6 +174,10 @@ function world() {
     joinedReceipts,
     receipts,
     binderIn,
+    records: () => w.records,
+    putSheet: (one: AnswerSheet) => {
+      w = { ...w, records: { ...w.records, [ANSWER_SHEET.id]: { ...w.records[ANSWER_SHEET.id], [one.id]: one } } }
+    },
   }
 }
 
@@ -262,6 +271,7 @@ test("クエスチョン郵便の行の印: 答えている間は行き先を見
     id: "s",
     book: "b",
     binder: "q",
+    pageType: "@matomezu/question:question",
     workroom: "r",
     state,
     answers: {},
@@ -441,6 +451,7 @@ test("クエスチョンのシートのうち画面に見せるのは、一番�
     id,
     book: "b",
     binder: "q",
+    pageType: "@matomezu/question:question",
     workroom: "r",
     state: "cancelled",
     answers: {},
@@ -505,4 +516,31 @@ test("結び付くシートは、RECORDS_MAX を超えても 1 回の書き込�
   expect(count()).toBe(300)
   expect(act(USER, "binder-remove", { binder: "q" }, { book: "b1" }).ok).toBe(true)
   expect(count()).toBe(0)
+})
+
+test("答えが指す画像（タイプの answer.assetsOf）を、答えているシートも控えも数え、起動したときの掃除で残す。AI に送る答えには images として id を添える", () => {
+  const { open, answer, settle, sheet, receipt, records } = world()
+  const id = open().result?.sheet as string
+  expect(sheet(id).pageType).toBe(SLIDE)
+  expect(answer(id, "q1", "img:aaa").ok).toBe(true)
+  expect(answer(id, "q2", "B").ok).toBe(true)
+  expect(ANSWER_SHEET.assetsOf?.(sheet(id), CATALOG)).toEqual(["aaa"])
+  expect(assetsInUse(CATALOG, [], {}, records())).toEqual({ ids: ["aaa"], sure: true })
+  const sent = settle(id, "submitted")
+  const kept = receipt(id)
+  expect(kept?.sent).toEqual([
+    { page: "q1", title: "Q1", answer: "q1:img:aaa", images: ["aaa"] },
+    { page: "q2", title: "Q2", answer: "q2:B" },
+  ])
+  expect(ANSWER_RECEIPT.assetsOf?.(kept, CATALOG)).toEqual(["aaa"])
+  // 送る文の中の画像の id は、ページの id と同じく AI に見せる id の印で囲む（常駐が先頭 8 文字に縮める）
+  const text = (sent.payloads as { text: string }[])[0]?.text ?? ""
+  expect(text).toContain(`"images":["${idInText("aaa")}"]`)
+})
+
+test("機能台帳に無いタイプのシートは、答えの画像を数えられないので、掃除を止める（sure が false）", () => {
+  const { open, sheet, putSheet, records } = world()
+  const id = open().result?.sheet as string
+  putSheet({ ...sheet(id), pageType: "@foo/gone:gone", answers: { q1: "img:aaa" } })
+  expect(assetsInUse(CATALOG, [], {}, records()).sure).toBe(false)
 })

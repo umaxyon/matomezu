@@ -1,5 +1,7 @@
 // アンサーシートの対象の定義（レコードの形）。アクションと認可ステップは index.ts
 import { z } from "zod"
+import type { CoreCatalog } from "../../../core/core-catalog"
+import { fail } from "../../../core/errors"
 import { idInText } from "../../../core/id-in-text"
 import type { RecordReader } from "../../../core/record-source"
 import { kit } from "../kit"
@@ -12,6 +14,8 @@ const AnswerSheetSchema = z.strictObject({
   id: z.string().min(1),
   book: z.string().min(1), // クエスチョンが入っているブック
   binder: z.string().min(1), // クエスチョン
+  // クエスチョンのページのタイプ（開いた時のバインダの pageType。開いている間はクエスチョンのタイプが変わらないので、開いた時の事実として持つ。答えの指すアセットを、そのタイプの answer.assetsOf で数える）
+  pageType: z.string().min(1),
   workroom: z.string().min(1), // 問うたワークルームの id（サブミットするときに、今の名前で送る）
   state: z.enum(STATES),
   answers: z.record(z.string(), z.unknown()), // ページの id → 答え
@@ -19,6 +23,12 @@ const AnswerSheetSchema = z.strictObject({
   settledAt: z.string().optional(),
 })
 export type AnswerSheet = z.output<typeof AnswerSheetSchema>
+
+// ページのタイプ pageType の答え answer が指すアセット（タイプが assetsOf を書いていなければ無し。機能台帳に無いタイプは数えられないので投げる）
+export function answerAssets(catalog: CoreCatalog, pageType: string, answer: unknown): readonly string[] {
+  const def = catalog.pageTypes.get(pageType) ?? fail("E101", { id: pageType })
+  return def.answer?.assetsOf ? def.answer.assetsOf(answer) : []
+}
 
 // シート sheet が、利用者の答えを待っているか（答えている途中か）
 export const sheetAwaits = (sheet: Pick<AnswerSheet, "state">): boolean => sheet.state === "answering"
@@ -54,6 +64,11 @@ export const ANSWER_SHEET = kit.defineSubject({
   shownToVisitors: true,
   // クエスチョン（バインダ）が完全に消えたら、そのシートも core が同じ書き込みで消す
   boundEntry: "binder",
+  // 答えが指すアセット（答えている途中に添えた画像も、起動したときの掃除で消さない）
+  assetsOf: (record, catalog) => {
+    const sheet = AnswerSheetSchema.parse(record)
+    return Object.values(sheet.answers).flatMap(a => answerAssets(catalog, sheet.pageType, a))
+  },
   // 参加した AI に、そのワークルームが開いて答えを待つシートを添える（出直した AI が、取り消された問いや答えを待つ問いを見分けるのに）
   aiJoinedWorkroomReads: [kit.name("answer-sheet")],
   aiJoinedWorkroom: awaitingSheetsText,
