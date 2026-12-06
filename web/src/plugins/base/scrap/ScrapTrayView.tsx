@@ -14,7 +14,7 @@ import { useCameNear } from "../utils/useCameNear"
 import { SCRAP_LOOK_OPEN } from "./look-open"
 import styles from "./ScrapTrayView.module.css"
 import { ScrapView } from "./ScrapView"
-import { newestFirst, SCRAP, type Scrap, scrapSize } from "./scrap"
+import { SCRAP, type Scrap, scrapSize } from "./scrap"
 import { usePageLabel } from "./use-page-label"
 
 // サムネイルの大きさ（px）
@@ -25,7 +25,7 @@ const NEAR_PX = 2 * THUMB_H
 
 export function ScrapTrayView() {
   const t = useMessages(kit)
-  const scraps = newestFirst(useRecords(SCRAP.id, { where: [] }))
+  const scraps = useRecords(SCRAP.id, { where: [], order: { key: "cutAt", dir: "desc" } })
   // 開くコマンドの持ち手は描くたびに作り直るので、サムネイルには変わらない関数を渡し、押したときに今の物を呼ぶ（全部のサムネイルを描き直さない）
   const look = useCommand(SCRAP_LOOK_OPEN.id)
   const latest = (record: string) => look.run({ record })

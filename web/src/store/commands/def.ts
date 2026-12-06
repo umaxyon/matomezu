@@ -284,19 +284,19 @@ export type ResetPluginStateAt = (screen: string, def: PluginStateDef<unknown>) 
 export const givenScreenResets = new WeakMap<CommandActions, ResetPluginStateAt>()
 // コマンドが受け取った操作 a の、ほかのスクリーンの自分の宣言の値を消す操作（store がコマンドに渡した操作だけが持つ）
 export const resetPluginStateAtOf = (a: CommandActions): ResetPluginStateAt => givenScreenResets.get(a) ?? fail("E116")
-// コマンドに渡した操作ごとの、窓の今の値を読む口（プラグイン API には出さない。base のコマンドが windowNowOf で読む）
+// コマンドに渡した操作ごとの、窓の今の値を読む口（プラグイン API には出さない。base のコマンドが下の口で読む）
 export const givenWindowReads = new WeakMap<CommandActions, () => WindowState>()
 
 // コマンドが受け取った操作 a で、窓の今の値を読む口（操作で窓を変えた後の値も読める。store がコマンドに渡した操作だけが持つ）
 export const windowNowOf = (a: CommandActions): (() => WindowState) => givenWindowReads.get(a) ?? fail("E116")
 
-// コマンドに渡した操作ごとの、窓の機能台帳と行う人（画面の useInstance と同じ物。プラグイン API には出さない。base のコマンドが windowDefsOf で読む）
+// コマンドに渡した操作ごとの、窓の機能台帳と行う人（画面の useInstance と同じ物。プラグイン API には出さない。base のコマンドが下の口で読む）
 export const givenDefs = new WeakMap<CommandActions, Defs>()
 
 // コマンドが受け取った操作 a の、窓の機能台帳と行う人（store がコマンドに渡した操作だけが持つ）
 export const windowDefsOf = (a: CommandActions): Defs => givenDefs.get(a) ?? fail("E116")
 
-// コマンドに渡した文脈ごとの、同じ場所でほかのコマンド id を引数 arg で今押せるかを問う口（プラグイン API には出さない。base のコマンドが enabledHereOf で読む）
+// コマンドに渡した文脈ごとの、同じ場所でほかのコマンド id を引数 arg で今押せるかを問う口（プラグイン API には出さない。base のコマンドが下の口で読む）
 export const givenEnabled = new WeakMap<ScreenCommandContext, (id: string, arg: unknown) => boolean>()
 
 // コマンドが受け取った文脈 ctx の場所で、ほかのコマンドを今押せるかを問う口（store がコマンドに渡した文脈だけが持つ）

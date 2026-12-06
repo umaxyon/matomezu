@@ -96,7 +96,7 @@ export const SCRAP = kit.defineSubject({
 type TrayScrap = Scrap & { id: string; cutAt: string }
 
 // スクラップの並び: 切り抜いた時点 cutAt の新しい順（同じ時点なら id の順）
-export const newestFirst = <S extends { id: string; cutAt: string }>(scraps: readonly S[]): S[] =>
+const newestFirst = <S extends { id: string; cutAt: string }>(scraps: readonly S[]): S[] =>
   [...scraps].sort((a, b) => b.cutAt.localeCompare(a.cutAt) || a.id.localeCompare(b.id))
 
 // 読み口 read のスクラップ（定義に合う物だけ）
