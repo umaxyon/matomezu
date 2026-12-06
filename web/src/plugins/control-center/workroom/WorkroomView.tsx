@@ -4,18 +4,8 @@
 // 空室なら、名前と（空室）と、部屋を削除するアイコン。ワークルームのほかの種類を選んでいれば、スロット picked-detail のその種類の物が枠の中を描く
 import { KindSlot, Slot, useActions, useAllowedOn, useMessages, useT } from "../../../plugin-api/ui"
 import { aiUiText, NO_AI_UI, NO_BRANCH, NO_MODEL, NO_OCCUPANT, NOT_CALLED, type WorkroomRow } from "../../base"
-import {
-  CrownIcon,
-  Elapsed,
-  EmojiText,
-  IconButton,
-  OneLineText,
-  Panel,
-  Tip,
-  TrashIcon,
-  useWorkroomActions,
-} from "../../base/ui"
-import { type Picked, REFRESH_ASK_DIALOG, WORKROOM_LEAVE_DIALOG } from "../control-center"
+import { CrownIcon, Elapsed, EmojiText, IconButton, OneLineText, Panel, Tip, TrashIcon } from "../../base/ui"
+import { ADMIN_SET_DIALOG, type Picked, REFRESH_ASK_DIALOG, WORKROOM_LEAVE_DIALOG } from "../control-center"
 import { ClearIcon, LeaveIcon } from "../icons"
 import { kit } from "../kit"
 import { Bird } from "../participants/Bird"
@@ -93,7 +83,7 @@ function Unknown({ row }: { row: WorkroomRow }) {
 
 function Occupied({ row }: { row: WorkroomRow }) {
   const t = useMessages(kit)
-  const rooms = useWorkroomActions()
+  const { openDialog } = useActions()
   const participant = row.participant
   const access = lastAccessOf(row)
   const canAdmin = useAllowedOn("@matomezu/base:admin-set", { workroom: row.room.id }).ok
@@ -104,16 +94,14 @@ function Occupied({ row }: { row: WorkroomRow }) {
           <Bird row={row} />
           <OneLineText className={styles.name} text={row.room.name} />
           <PendingUpdate pending={row.pendingUpdate} />
-          <Tip text={row.admin ? t("Administrator") : t("Make administrator")}>
+          <Tip text={row.admin ? t("Have no administrator") : t("Make administrator")}>
             <button
               type="button"
               className={styles.crown}
               aria-label={t("Administrator")}
               aria-pressed={row.admin}
               disabled={!canAdmin}
-              onClick={() => {
-                if (!row.admin) rooms.makeAdmin(row.room.id)
-              }}
+              onClick={() => openDialog(ADMIN_SET_DIALOG.id, { workroom: row.room.id })}
             >
               <CrownIcon />
             </button>
