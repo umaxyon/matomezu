@@ -1,9 +1,10 @@
-// タスクボード: はじめに見せるストーリーの地図から、プロジェクトボード（全部のチケットをレーンに並べる）に入る
+// タスクボード: はじめに見せるプロジェクトボード（全部のチケットをレーンに並べる）から、題の帯のバッジでストーリーの地図に移る
 import { expect, type Locator } from "@playwright/test"
 import { afterFrames } from "./frames"
 import { stillBox } from "./motion"
 
-export const showProjectBoard = (board: Locator) => board.getByRole("button", { name: "プロジェクトボード" }).click()
+export const showStoryMap = (board: Locator) =>
+  board.locator("[data-board-switch]").getByRole("button", { name: "ストーリーマップ" }).click()
 
 // タスクボード board（[data-board] の枠）が入り終わるまで待つ。idle になるのは入る動きの始まりで、そこから枠が広がり、
 // 中のボードが遅れて右から滑り込む（reduced-motion でも動く）。中の動きは stillBox が見ないので、ここで待つ。止まった枠の箱を返す

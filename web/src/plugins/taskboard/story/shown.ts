@@ -39,10 +39,10 @@ export function slideFrom(from: ShownBoard, to: ShownBoard): SlideFrom {
 // 見せる物の見分け（ストーリーのボードは、ストーリーごとに別）
 export const shownKey = (shown: ShownBoard): string => (shown.kind === "story" ? `story:${shown.story}` : shown.kind)
 
-// 今見せる物: 覚えている物（無ければストーリーの地図）。見せていたストーリーが無くなっていれば、ストーリーの地図に戻る
+// 今見せる物: 覚えている物（無ければプロジェクトボード）。見せていたストーリーが無くなっていれば、プロジェクトボードに戻る
 export function shownBoardOf(remembered: ShownBoard | undefined, stories: readonly Story[]): ShownBoard {
-  if (remembered === undefined) return STORY_MAP_SHOWN
-  if (remembered.kind === "story" && !stories.some(s => s.id === remembered.story)) return STORY_MAP_SHOWN
+  if (remembered === undefined) return PROJECT_BOARD_SHOWN
+  if (remembered.kind === "story" && !stories.some(s => s.id === remembered.story)) return PROJECT_BOARD_SHOWN
   return remembered
 }
 

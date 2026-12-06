@@ -1,4 +1,4 @@
-// ストーリー: タスクボードは、はじめにストーリーの地図を見せる。ストーリーカードをダブルクリックすると、そのストーリーのチケットだけのボードになり、
+// ストーリー: タスクボードは、はじめにプロジェクトボードを見せ、題の帯のバッジでストーリーの地図に移る。ストーリーカードをダブルクリックすると、そのストーリーのチケットだけのボードになり、
 // チケットカードの番号にストーリーの番号が付く。題の帯の切り替えのバッジで、ストーリーの地図と全部のチケットのボード（プロジェクトボード）を替え、ストーリーのボードからストーリーの地図に戻る。
 // 地図では、下の帯の［＋ ストーリー］で未登録のストーリーカードを置き、右の枠の名前を変えて離れると足し（何も変えずに外せば足さず、番号も進まない）、
 // 様子（開始前・進行中・終了）と［終了させる］・［再開］を右の枠の上に出し、本文は Markdown として描いて鉛筆で原文を直す。カードを空いた目へドラッグすると 1 回だけ動き、
@@ -8,7 +8,7 @@ import { expect, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { stillBox } from "./helpers/motion"
 import { storedRecords } from "./helpers/stored"
-import { boardEntered } from "./helpers/taskboard"
+import { boardEntered, showStoryMap } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
 type Project = { id: string; name: string; storyPrefix: string; lanes: { kind: string; id: string }[] }
@@ -52,6 +52,7 @@ async function ready(page: Page) {
     expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
   const board = page.locator(`[data-board="${project.id}"]`)
+  await showStoryMap(board)
   await boardEntered(board) // 入る間に測る・押すと、狭い窓のときの位置で決まる
   return { project, board }
 }
@@ -82,7 +83,7 @@ test("ストーリーの地図から、ストーリーのボードとプロジ�
   const inside = board.locator("[data-card]", { hasText: "ストーリーの中" })
   const outside = board.locator("[data-card]", { hasText: "ストーリーの外" })
   const back = board.getByRole("button", { name: "ストーリーマップ" })
-  // はじめはストーリーの地図（チケットカードは出ない）
+  // ストーリーの地図では、チケットカードは出ない
   await expect(card).toBeVisible()
   await expect(inside).toHaveCount(0)
 

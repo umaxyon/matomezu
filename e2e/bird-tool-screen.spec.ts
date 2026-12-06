@@ -4,7 +4,7 @@ import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { noteStand, noteText, tellStand } from "./helpers/note"
 import { storedRecords } from "./helpers/stored"
-import { boardEntered, showProjectBoard } from "./helpers/taskboard"
+import { boardEntered, showStoryMap } from "./helpers/taskboard"
 import { picker, pickTool } from "./helpers/tool-picker"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
@@ -25,7 +25,6 @@ async function boardWithTicket(page: Page) {
   })
   expect(added.ok).toBe(true)
   const board = page.locator(`[data-board="${project.id}"]`)
-  await showProjectBoard(board)
   const card = board.locator("[data-card]", { hasText: name })
   await expect(card).toBeVisible()
   return { board, card }
@@ -157,6 +156,7 @@ test("ストーリーの地図でも、鳥ツールでストーリーカード�
     (await aiPerform(page, { action: "@matomezu/taskboard:story-add", args: { project: project.id, name } })).ok,
   ).toBe(true)
   const board = page.locator(`[data-board="${project.id}"]`)
+  await showStoryMap(board)
   const card = board.locator("[data-story-card]", { hasText: name })
   await expect(card).toBeVisible()
   const box = await boardEntered(board) // 入る間に測ると、ボードの外を押す
