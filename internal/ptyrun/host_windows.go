@@ -8,7 +8,7 @@ import (
 )
 
 // Run は、Windows では起動せずに断る
-func Run(args []string, dir string) (int, error) {
+func Run(args []string, dir string, opts Options) (int, error) {
 	return 1, errors.New("matomezu run is not available on Windows")
 }
 
