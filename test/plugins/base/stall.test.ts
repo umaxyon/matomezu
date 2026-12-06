@@ -126,6 +126,7 @@ test("ワークルームからの、利用者の答えを待つ郵便（答え�
     id: "s1",
     book: "b1",
     binder: "q",
+    pageType: "@matomezu/question:question",
     workroom: room,
     state: "answering",
     answers: {},
