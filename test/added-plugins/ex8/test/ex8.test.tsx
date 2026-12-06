@@ -1,7 +1,7 @@
 // ex8（自分のプレゼンテーションを持つ）で、プレゼンテーションのビューが開いたページのカードを描き、ページのフィールド cards を base の page-update で変えると描き直すのを確かめる
 
 import { afterEach, expect, test } from "bun:test"
-import { act, cleanup, render } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { addPageIn, createBookIn, pagesOf, themeFits, themesFor } from "matomezu"
 import {
   BUILTIN_CONTROL_CENTER,
@@ -49,6 +49,32 @@ test("単語帳を開くと、カードのプレゼンテーションのビュ�
     ).toBe(true)
   })
   expect([...document.querySelectorAll("[data-ex8-card]")].map(c => c.textContent)).toEqual(["りんご", "みかん"])
+})
+
+test("ページのメニューを名乗った単語帳の右クリックには、土台の共通の行（画面を分割・設定… など）が並ぶ", () => {
+  const instance = createMatomezu({
+    plugins: BUILTIN_UI,
+    added: [EX8_UI],
+    controlCenter: BUILTIN_CONTROL_CENTER,
+    lang: "ja",
+  })
+  if (!instance.actions.showBook(Object.keys(instance.state.getState().books)[0] ?? ""))
+    instance.actions.openScreen("@matomezu/base:book-screen", {})
+  render(
+    <MatomezuProvider instance={instance} layout={placeAdded(DEFAULT_LAYOUT, instance.plugins)}>
+      <WindowRoot />
+    </MatomezuProvider>,
+  )
+  act(() => {
+    expect(createBookIn(instance, "s1", { title: "単語帳" })).toBe(true)
+    expect(addPageIn(instance, "s1", { type: "ex8:deck", title: "1" })).toBe(true)
+  })
+  fireEvent.contextMenu(document.querySelector("[data-ex8-deck]")!, { clientX: 40, clientY: 50 })
+  const rows = within(screen.getByRole("menu"))
+    .getAllByRole("menuitem")
+    .map(b => b.textContent)
+  expect(rows).toContain("画面を分割")
+  expect(rows.at(-1)).toBe("設定…")
 })
 
 test("自分で足したテーマタイプのテーマ（黒板）は、それを使う単語帳のページでだけ使え、図面のページでは使えない", () => {

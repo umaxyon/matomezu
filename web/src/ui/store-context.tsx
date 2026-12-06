@@ -12,7 +12,7 @@ import type { Actions } from "../store/actions"
 import type { Catalog } from "../store/plugin"
 import type { MatomezuInstance, MatomezuState } from "../store/state"
 import { type AddedPlace, addedPlaces, alwaysShownIds, withMappingChanges, withOpeners } from "./arrangement"
-import { type LayoutDef, STOPPED_SLOT, shownLayout, skipAbsent } from "./layout"
+import { type LayoutDef, STOPPED_SLOT, shownLayout, skipAbsent, withPageMenus } from "./layout"
 import { type AnyPluginUi, assembleUiOf, type UiCatalog } from "./plugin"
 import { type StoppedViews, StoppedViewsContext } from "./plugin-view-boundary"
 
@@ -34,7 +34,7 @@ const Context = createContext<MatomezuContext | null>(null)
 // warnings は、UI マッピングを作るときに見つかった warning（置かなかったウィジェットなど）で、除いた物の warning と一緒に画面の warning にする
 export function MatomezuProvider({
   instance,
-  layout,
+  layout: given,
   warnings = NO_WARNINGS,
   children,
 }: {
@@ -44,6 +44,8 @@ export function MatomezuProvider({
   children: ReactNode
 }) {
   const ui = useMemo(() => assembleUiOf(instance), [instance])
+  // ページのメニューに共通の行を並べてから、利用者の差分を重ねる（共通の行もメニューごとに隠せる）
+  const layout = useMemo(() => withPageMenus(given, ui.pageMenus), [given, ui])
   // 利用者の UI マッピングの差分（パーツポジション）を重ねる。設定が変わればその場で重ね直す
   const settings = useStore(instance.state, s => s.settings)
   const guarded = useMemo(

@@ -10,7 +10,7 @@ import { IMAGE_FROM_FILE, ImageScrap, ImageSheet, ImageView, ImportImagesDialog 
 
 export const IMAGE_UI = definePluginUi(IMAGE_PLUGIN, {
   // 利用者がパーツポジションで項目を隠せる右クリックのメニュー
-  contextMenus: [{ id: kit.name("image-context"), title: kit.message("Right-click: image") }],
+  contextMenus: [{ id: kit.name("image-context"), title: kit.message("Right-click: image"), kind: "page" }],
   pageTypeIcons: { [IMAGE.id]: <ImageIcon /> },
   systemFolderIcons: { [IMAGES.id]: <ImagesFolderIcon /> },
   presentationViews: {

@@ -24,11 +24,12 @@ export interface MenuDef {
   arrange: Arrange
 }
 // 利用者が項目を隠せる右クリックのメニューの定義（並べ替えない。区切り線の分け方は UI マッピングのまま）
-// fromButton は、押した物でなくボタンから開くメニュー（UI マッピングの leadMenu を置かない）
+// kind はメニューの性質: button は押した物でなくボタンから開くメニュー（UI マッピングの leadMenu を置かない）、
+// page はページのメニュー（UI マッピングの pageMenu の共通の行を、そのメニューの行の前後に並べる）。書かなければ、ボタンから開くメニューでもページのメニューでもない右クリックのメニュー
 export interface ContextMenuDef {
   id: ContextMenuId
   title: MessageKey
-  fromButton?: true
+  kind?: "button" | "page"
 }
 
 // 台帳に入れた、並べ替え・隠せる物 1 つ: 種類・名前・持ち主のプラグイン・許す事

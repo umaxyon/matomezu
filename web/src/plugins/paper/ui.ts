@@ -11,7 +11,7 @@ import { PAPER_VIEW } from "./view/ui"
 export const PAPER_UI = definePluginUi(PAPER_PLUGIN, {
   // 利用者がパーツポジションで項目を隠せる右クリックのメニュー
   contextMenus: [
-    { id: kit.name("paper-context"), title: kit.message("Right-click: paper") },
+    { id: kit.name("paper-context"), title: kit.message("Right-click: paper"), kind: "page" },
     { id: kit.name("item-context"), title: kit.message("Right-click: item") },
   ],
   presentationViews: { [PAPER.id]: PAPER_VIEW },
