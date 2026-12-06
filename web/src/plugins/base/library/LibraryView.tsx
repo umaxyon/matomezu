@@ -613,7 +613,7 @@ function TreeNode({
   const name = nameOf(row)
   const holds = holdsRows(row)
   // ゴミ箱の中は、ツリーに出さない
-  const unfolds = unfoldable(row.id, holds)
+  const unfolds = unfoldable(row.id, holds) || row.childRows === true
   const open = unfolds && handlers.shown.has(row.id)
   // システムフォルダの下に映すレコードの行は、選ぶ・開く・消す（Delete）だけ（動かす・ファイルを落とす・右クリックのメニューは無い）
   const record = row.kind === "record"

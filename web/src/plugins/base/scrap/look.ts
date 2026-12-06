@@ -14,7 +14,7 @@ export interface ScrapLookArgs {
 }
 export const SCRAP_LOOK_DIALOG = kit.defineDialogWith<ScrapLookArgs>()({ id: "scrap-look" })
 
-// スクラップルックを開くコマンドと、消す確かめを開くコマンドの id（look-open.ts。スクラップトレイの shownRecords が名乗る）
+// スクラップルックを開くコマンドと、消す確かめを開くコマンドの id（look-open.ts。スクラップトレイの shownRows が名乗る）
 export const LOOK_OPEN_ID = "scrap-look-open"
 export const REMOVE_ASK_ID = "scrap-remove-ask"
 

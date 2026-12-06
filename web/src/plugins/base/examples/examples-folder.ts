@@ -1,0 +1,30 @@
+// サンプルのフォルダ: 物を置かせないシステムフォルダ。書庫のツリーと書庫の検索では、その下に、作例を名乗ったページのタイプごとの行（ブックの絵）と、
+// その下に作例の行（タイプのページの絵）を並べる（shownRows。機能台帳から組む）。行の id は、タイプの行がタイプの id、作例の行が作例の id。
+// 中身の代わりに出すビュー（ExamplesView）が、選んだ行の作例を並べ、作例を大きく見せて写す
+import { translate } from "../../../core/i18n/i18n"
+import { kit } from "../kit"
+import { NO_ROW_TITLE, type ShownRow } from "../library/shown-row-defs"
+import { examplesOf } from "./examples"
+
+export const EXAMPLES_FOLDER = kit.defineSystemFolder({
+  id: "examples",
+  title: "Samples",
+  holdsNothing: true,
+  shownRows: {
+    rowsOf: ({ catalog, titled }) => {
+      const t = (key: Parameters<typeof translate>[2]) =>
+        titled ? translate(catalog.messages, titled.naming.lang, key) : NO_ROW_TITLE
+      const byType = new Map<string, ShownRow>()
+      for (const e of examplesOf(catalog)) {
+        const type = catalog.pageTypes.get(e.type)
+        const row = byType.get(e.type) ?? { id: e.type, title: type ? t(type.title) : NO_ROW_TITLE, rows: [] }
+        byType.set(e.type, {
+          ...row,
+          rows: [...(row.rows ?? []), { id: e.def.id, title: t(e.def.title), type: e.type }],
+        })
+      }
+      return [...byType.values()]
+    },
+  },
+  aiDescription: "Shows the user the page types' examples. Holds nothing.",
+})

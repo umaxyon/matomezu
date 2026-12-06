@@ -23,7 +23,7 @@ const ARGS = z.strictObject({ example: z.string().min(1) })
 export const EXAMPLE_COPY = kit.defineAction({
   id: "example-copy",
   aiDescription:
-    "Copy an example (its id, as a page type lists in actions) into the library, as a page of its own outside books (in a new binder of its own, for a page type whose pages go in a binder): it goes at the end of the folder named today's date (YYYY-MM-DD) in the documents folder, made when missing, in the user's language and with new ids, named as the example (with a number when that folder has an entry of that title). Change the copy as you like; the example stays as it is. Returns page (the new page's id) and folder (the id of the folder it was put in). Refused for an example that does not exist, and (not-allowed) for a page type that leaves page-add out.",
+    "Copy an example (its id, as a page type lists in actions) into the library, as a page of its own outside books (in a new binder of its own, for a page type whose pages go in a binder): it goes at the end of the folder named today's date (YYYY-MM-DD) in the documents folder, made when missing, in the user's language and with new ids, named as the example (with a number when that folder has an entry of that title). Change the copy as you like; the example stays as it is. Returns page (the new page's id), folder (the id of the folder it was put in) and, for a page in a new binder, binder (its id). Refused for an example that does not exist, and (not-allowed) for a page type that leaves page-add out.",
   title: "Copy example",
   target: "library",
   // 作るページのタイプは作例から決まり、引数では言えない（行うときに、そのタイプが page-add を使わせるかを問う）
@@ -51,6 +51,6 @@ export const EXAMPLE_COPY = kit.defineAction({
     const next = placedMade(placed.library, entry, placed.folder)
     return isMoveRefusal(next)
       ? placeDeclined(next, entry.id, placed.folder)
-      : { next, result: { page: id, folder: placed.folder } }
+      : { next, result: { page: id, folder: placed.folder, ...(binder === undefined ? {} : { binder }) } }
   },
 })

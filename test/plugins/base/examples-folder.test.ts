@@ -1,0 +1,68 @@
+// サンプルのフォルダ（base/examples/examples-folder.ts）: 書庫のツリーと書庫の検索に、作例を名乗ったページのタイプごとの行と、その下に作例の行を並べる（shownRows。機能台帳から組む）。
+// タイプの行はツリーで開けるが中へは入らず、行を開くと選ぶ（開くコマンドを名乗らない）
+import { expect, test } from "bun:test"
+import { withSystemFolders } from "../../../web/src/core/entries"
+import { type Folders, HOME_ID } from "../../../web/src/core/folders"
+import { EXAMPLES_FOLDER } from "../../../web/src/plugins/base/examples"
+import { rowsIn } from "../../../web/src/plugins/base/library/library-rows"
+import { LIBRARY_SCREEN } from "../../../web/src/plugins/base/library/screen"
+import { foundRowsOf } from "../../../web/src/plugins/base/library/search"
+import { shownRowsIn } from "../../../web/src/plugins/base/library/shown-row-defs"
+import { libraryShownOf } from "../../../web/src/plugins/base/library/shown-rows"
+import { LIBRARY_FOLDER, LIBRARY_PICKED } from "../../../web/src/plugins/base/library/state"
+import { NOT_UNFOLDABLE, treeRowsOf } from "../../../web/src/plugins/base/library/tree"
+import { pluginValueOf } from "../../../web/src/store/plugin-state"
+import { worldOf } from "../../../web/src/store/world"
+import { CORE_CATALOG, NAMING, newStore, sequence } from "../../support"
+
+const FLOWCHART = "@matomezu/flowchart:flowchart"
+const BRANCH = "@matomezu/flowchart:branch"
+
+function setup() {
+  const store = newStore()
+  const { state } = store
+  const filled = withSystemFolders(worldOf(state.getState()), CORE_CATALOG, sequence("sf"))
+  if (!filled) throw new Error("no home")
+  const writable = state as unknown as { setState(part: { folders: Folders }): void }
+  writable.setState({ folders: filled.next.folders })
+  const folder = Object.values(state.getState().folders).find(
+    f => "systemFolder" in f && f.systemFolder === EXAMPLES_FOLDER.id,
+  )!.id
+  const shown = () => libraryShownOf(CORE_CATALOG, [], shownRowsIn(CORE_CATALOG, state.getState(), NAMING))
+  return { store, folder, shown }
+}
+
+test("サンプルのフォルダの下に、作例を名乗ったタイプの行（子の行を持つ）を並べ、ツリーで開くとその下に作例の行が並ぶ", () => {
+  const { store, folder, shown } = setup()
+  const s = store.state.getState()
+  const rows = rowsIn(s, folder, NAMING, shown())
+  const flowchart = rows.find(r => r.id === FLOWCHART)!
+  expect(flowchart).toMatchObject({ kind: "record", childRows: true })
+  expect(rowsIn(s, FLOWCHART, NAMING, shown()).map(r => [r.id, r.type])).toContainEqual([BRANCH, FLOWCHART])
+  // タイプの行は中へ入らない（holds は false）が、ツリーで開ける。作例の行は開けない
+  const tree = treeRowsOf(s.folders, [HOME_ID, folder, FLOWCHART], false, shown())
+  expect(tree.find(r => r.id === FLOWCHART)).toMatchObject({ holder: folder, holds: false, unfolded: true })
+  expect(tree.find(r => r.id === BRANCH)).toMatchObject({ holder: FLOWCHART, unfolded: NOT_UNFOLDABLE })
+})
+
+test("書庫の検索は、作例の行を名前で見つけ、タイプの行を持つ所として示す", () => {
+  const { store, shown } = setup()
+  const s = store.state.getState()
+  const branchTitle = rowsIn(s, FLOWCHART, NAMING, shown()).find(r => r.id === BRANCH)!.title
+  const found = foundRowsOf(s, branchTitle, NAMING, shown()).filter(r => r.id === BRANCH)
+  expect(found.map(r => r.holder)).toEqual([FLOWCHART])
+})
+
+test("作例の行を開くと、その行を選ぶ（開くコマンドを名乗らないので、中身の代わりに出すビューが選んだ行を読む）", () => {
+  const { store, folder } = setup()
+  const { state, actions } = store
+  // ステージを分けると、書庫のスクリーンが開く
+  actions.command("s1", "@matomezu/base:stage-split")
+  const library = state.getState().window.screens.find(s => s.def === LIBRARY_SCREEN.id)!.id
+  const run = actions.command as (at: string, id: string, args: unknown) => boolean
+  run(library, "@matomezu/base:library-entry-open", { entry: BRANCH })
+  const value = (of: typeof LIBRARY_FOLDER | typeof LIBRARY_PICKED) =>
+    pluginValueOf(state.getState().pluginValues, library, of)
+  expect(value(LIBRARY_PICKED)).toBe(BRANCH)
+  expect(value(LIBRARY_FOLDER)).toBe(folder)
+})
