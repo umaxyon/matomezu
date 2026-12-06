@@ -1,22 +1,21 @@
-// 人へ郵便を書くダイアログ: 受け手（ペアリングしたホストの利用者。送れないホストは薄くして訳を添える）・題・本文・画像（貼り付ける・落とす・ファイルから選ぶ。1 通 LETTER_IMAGES_MAX 枚。貼り付けは文字が無く画像だけのとき）。
+// 人へ郵便を書くダイアログ: 受け手（ペアリングしたホストの利用者。送れないホストは薄くして訳を添える）・題・本文・画像（本文のテキストエリアに貼る・落とすか、［添付＋］で選ぶ。1 通 LETTER_IMAGES_MAX 枚。ImageTextArea）。
 // 画像は足したときにアセットの置き場に置き、レターはその id を持つ。［送る］で送信箱のレターを送る（下書きから開いたら、その下書きを直して送る）。
 // 届かなければ、レターは送信箱で下書きに戻る（送ったときには分からないので、ここでは知らせない。送った事も送信箱の状態で見せる）。
 // ［キャンセル］・Esc で閉じると、書いた物があれば送信箱に下書きで入れる。題と本文は書きかけ置き場にも預け、窓を読み直したあとに同じダイアログを開くと戻る
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { useMessages, useT } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
 import { useMatomezuState } from "../../../ui/store-context"
 import { useUnfinishedText } from "../../../ui/unfinished-hooks"
 import { useActions, useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks"
-import { ASSET_MIME_TYPES } from "../assets/kinds"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton, controlClass, Field, Form, NO_CHOICE, Problem, RowChoices } from "../dialog-host/FormParts"
 import { useAskHosts } from "../host/ui"
-import { ImageThumbs } from "../image-attach/ImageThumbs"
-import { draggingFiles, useImageAdding, withAdded } from "../image-attach/image-adding"
+import { ImageTextArea } from "../image-attach/ImageTextArea"
+import { withAdded } from "../image-attach/image-adding"
 import { kit } from "../kit"
 import { AvatarView } from "../settings/AvatarView"
-import { TextArea, TextField } from "../text/TextField"
+import { TextField } from "../text/TextField"
 import { refusalMessage } from "../utils/refusal"
 import { useAddressees } from "./addressees"
 import { LETTER_BODY_MAX, LETTER_IMAGES_MAX, LETTER_TITLE_MAX } from "./mail"
@@ -42,11 +41,8 @@ export function OutboxLetterWriteDialog({ args, onClose }: DialogProps<{ address
   const [title, setTitle] = useUnfinishedText(kit, { ...(on ? { on } : {}), form: "title" }, draft?.title ?? "")
   const [body, setBody] = useUnfinishedText(kit, { ...(on ? { on } : {}), form: "body" }, draft?.body ?? "")
   const [images, setImages] = useState<readonly string[]>(draft?.images ?? [])
-  const adding = useImageAdding(images, LETTER_IMAGES_MAX, added => setImages(now => withAdded(now, added)))
-  const putting = adding.putting
+  const [putting, setPutting] = useState(0) // 置き場に置いている最中の画像の数（置き終えるまで送らない）
   const [problem, setProblem] = useState<string | null>(null) // 送れなかった訳
-  const [over, setOver] = useState(false)
-  const choose = useRef<HTMLInputElement>(null)
 
   // 開いたときに、ほかのホストの様子を確かめ直してもらう（受け手と、送れない訳を今の物にする）
   useEffect(() => {
@@ -119,7 +115,7 @@ export function OutboxLetterWriteDialog({ args, onClose }: DialogProps<{ address
       }
     >
       <Form id={FORM} ready={ready} onSubmit={send}>
-        <div onPaste={adding.pasted}>
+        <div>
           <span className={styles.label}>{t("Send to")}</span>
           {addressees.length === 0 ? (
             <p className={styles.none}>{t("No paired host to send to")}</p>
@@ -151,53 +147,22 @@ export function OutboxLetterWriteDialog({ args, onClose }: DialogProps<{ address
           </Field>
           <Field label={t("Body")}>
             {id => (
-              <TextArea
+              <ImageTextArea
                 id={id}
                 className={`${controlClass} ${styles.body}`}
                 value={body}
                 maxLength={LETTER_BODY_MAX}
                 rows={6}
                 onChange={e => setBody(e.target.value)}
+                images={images}
+                max={LETTER_IMAGES_MAX}
+                onAdded={added => setImages(now => withAdded(now, added))}
+                onRemove={asset => setImages(now => now.filter(i => i !== asset))}
+                onPutting={setPutting}
               />
             )}
           </Field>
-          <section
-            className={styles.images}
-            aria-label={t("Images")}
-            data-over={over || undefined}
-            onDragOver={e => {
-              if (!draggingFiles(e)) return
-              e.preventDefault()
-              setOver(true)
-            }}
-            onDragLeave={() => setOver(false)}
-            onDrop={e => {
-              setOver(false)
-              adding.dropped(e)
-            }}
-          >
-            <span className={styles.imagesTitle}>{t("Images (paste, drop or choose a file)")}</span>
-            <div className={styles.imagesRow}>
-              <ImageThumbs images={images} onRemove={id => setImages(now => now.filter(i => i !== id))} />
-              {images.length + putting < LETTER_IMAGES_MAX && (
-                <button type="button" className={styles.add} onClick={() => choose.current?.click()}>
-                  {putting > 0 ? t("Adding…") : t("+ Add an image")}
-                </button>
-              )}
-            </div>
-            <input
-              ref={choose}
-              type="file"
-              accept={ASSET_MIME_TYPES.join(",")}
-              multiple
-              hidden
-              onChange={e => {
-                adding.add([...(e.target.files ?? [])])
-                e.target.value = ""
-              }}
-            />
-          </section>
-          {(adding.problem ?? problem) && <Problem>{adding.problem ?? problem}</Problem>}
+          {problem && <Problem>{problem}</Problem>}
         </div>
       </Form>
     </Dialog>
