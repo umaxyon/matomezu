@@ -215,16 +215,20 @@ const UI_EXPORTS = uiExports()
 ;(globalThis as { matomezuCheckOutsidePages?: (pages: string) => string }).matomezuCheckOutsidePages = pages =>
   checkOutsidePageLines(assembled, pages)
 
-// ページの行の全部と利用者の設定とレコードの全部が指すアセットの id と、全部で答えられたか（{ ids, sure }。常駐が起動のときに、指されないアセットを消すのに使う。core/assets.ts）
+// ページの行の全部と利用者の設定とレコードの全部とアノテーションの並びの全部が指すアセットの id と、全部で答えられたか
+// （{ ids, sure }。常駐が起動のときに、指されないアセットを消すのに使う。core/assets.ts）
 ;(
-  globalThis as { matomezuAssetsInUse?: (pages: string, settings: string, records: string) => string }
-).matomezuAssetsInUse = (pages, settings, records) =>
+  globalThis as {
+    matomezuAssetsInUse?: (pages: string, settings: string, records: string, annotations: string) => string
+  }
+).matomezuAssetsInUse = (pages, settings, records, annotations) =>
   JSON.stringify(
     assetsInUse(
       assembled.catalog.core,
       JSON.parse(pages) as unknown[],
       restoreSettings(JSON.parse(settings)),
       restoreRecords(JSON.parse(records)),
+      JSON.parse(annotations) as unknown[],
     ),
   )
 

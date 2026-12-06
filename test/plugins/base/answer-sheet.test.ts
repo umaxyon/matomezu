@@ -525,7 +525,7 @@ test("答えが指す画像（タイプの answer.assetsOf）を、答えてい�
   expect(answer(id, "q1", "img:aaa").ok).toBe(true)
   expect(answer(id, "q2", "B").ok).toBe(true)
   expect(ANSWER_SHEET.assetsOf?.(sheet(id), CATALOG)).toEqual(["aaa"])
-  expect(assetsInUse(CATALOG, [], {}, records())).toEqual({ ids: ["aaa"], sure: true })
+  expect(assetsInUse(CATALOG, [], {}, records(), [])).toEqual({ ids: ["aaa"], sure: true })
   const sent = settle(id, "submitted")
   const kept = receipt(id)
   expect(kept?.sent).toEqual([
@@ -542,5 +542,5 @@ test("機能台帳に無いタイプのシートは、答えの画像を数え�
   const { open, sheet, putSheet, records } = world()
   const id = open().result?.sheet as string
   putSheet({ ...sheet(id), pageType: "@foo/gone:gone", answers: { q1: "img:aaa" } })
-  expect(assetsInUse(CATALOG, [], {}, records()).sure).toBe(false)
+  expect(assetsInUse(CATALOG, [], {}, records(), []).sure).toBe(false)
 })
