@@ -4,7 +4,7 @@ import type { Locator } from "@playwright/test"
 import { expect, test } from "./fixtures"
 import { aiPerform, fullIds } from "./helpers/ai"
 import { keyLabel } from "./helpers/keys"
-import { openLibraryScreen } from "./helpers/library"
+import { openLibraryScreen, stopFollowing } from "./helpers/library"
 import { storedBook, storedBooks } from "./helpers/stored"
 import { BOOK_SCREEN_DEF, urlCurrentScreen } from "./helpers/url"
 
@@ -62,6 +62,8 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
     .folder
   await made("@matomezu/base:book-create", { title: "メニューの試しのブック", into: folder })
   await openLibraryScreen(page)
+  // ツリーの開閉の印で中を出すのを見るので、ツリーで追うのを切る
+  await stopFollowing(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
   const menu = page.getByRole("menu")
   // フォルダの行: 開く・中に作る・名前の変更・ゴミ箱

@@ -76,6 +76,7 @@ import {
   LIBRARY_ENTRY_TRASH,
   LIBRARY_FOLDER,
   LIBRARY_FOLDER_NEW,
+  LIBRARY_FOLLOW_OFF,
   LIBRARY_FOUND_KEY_SCOPE,
   LIBRARY_FOUND_PICKED,
   LIBRARY_KEY_SCOPE,
@@ -1009,6 +1010,7 @@ export const BASE = defineBuiltin(
       LIBRARY_UNFOLDED,
       LIBRARY_QUERY,
       LIBRARY_TREE_WIDTH,
+      LIBRARY_FOLLOW_OFF,
       UNREADABLE_NOTICE_CLOSED,
       ...REVEAL_REQUEST_STATES,
       TEXT_ASSIST_STATE,
@@ -1395,6 +1397,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-unfolded": typeof LIBRARY_UNFOLDED
     "@matomezu/base:library-query": typeof LIBRARY_QUERY
     "@matomezu/base:library-tree-width": typeof LIBRARY_TREE_WIDTH
+    "@matomezu/base:library-follow-off": typeof LIBRARY_FOLLOW_OFF
     "@matomezu/base:revealing": typeof REVEALING_STATE
     "@matomezu/base:text-assist": typeof TEXT_ASSIST_STATE
     "@matomezu/base:print-ready": typeof PRINT_READY_STATE

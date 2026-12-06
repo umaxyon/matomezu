@@ -2,7 +2,7 @@
 
 import { expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform, fullIds } from "./helpers/ai"
-import { openLibraryScreen } from "./helpers/library"
+import { openLibraryScreen, stopFollowing } from "./helpers/library"
 import { storedBook } from "./helpers/stored"
 
 test("書庫のゴミ箱に、捨てたフォルダも並ぶ。選んだ行を戻すと、同じ名前が在れば番号を付け、元いたフォルダが無ければ上のフォルダへ入る。完全に消すと無くなる", async ({
@@ -167,6 +167,8 @@ test("書庫の中身の一覧の上のボタンで、元に戻す・やり直�
   const book = (await made("@matomezu/base:book-create", { title: "ボタンの前の名前", into: folder })).book
 
   await openLibraryScreen(page)
+  // ツリーで追うと、入ったフォルダの中をツリーに出し、そのフォルダを見せている事になる（下の「見せていない間」が崩れる）ので切る
+  await stopFollowing(page)
   const undo = page.getByRole("button", { name: "書庫で元に戻す" })
   const redo = page.getByRole("button", { name: "書庫でやり直す" })
   await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "ボタンの試しの所" }).dblclick()
