@@ -31,6 +31,7 @@ export const TICKET_MESSAGES = defineMessages({
     en: "Please move this ticket to another lane",
     ja: "レーンを移してください",
   },
+  "Please close this ticket": { en: "Please close this ticket", ja: "閉じてください" },
   "Move to lane": { en: "Move to lane", ja: "レーンを移す" },
   Assign: { en: "Assign", ja: "担当にする" },
   Assignee: { en: "assignee", ja: "担当" },
