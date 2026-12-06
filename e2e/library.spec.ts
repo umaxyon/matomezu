@@ -2,7 +2,7 @@
 
 import { expect, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
-import { openLibraryScreen } from "./helpers/library"
+import { openLibraryScreen, stopFollowing } from "./helpers/library"
 import { storedBooks } from "./helpers/stored"
 import { BOOK_SCREEN_DEF, urlCurrentScreen, urlStages } from "./helpers/url"
 
@@ -35,9 +35,8 @@ test("書庫でフォルダへ入るとパンくずが伸び、ブラウザの�
   await expect(path.getByRole("button")).toHaveText(["書庫", "仕事"])
   const inside = page.getByRole("list", { name: "仕事 の中身" })
   await expect(inside.getByRole("button")).toHaveText([book.title])
-  // ツリーでは、入ったフォルダが太字になり、開閉の印で中を出す
+  // ツリーでは、入ったフォルダが太字になり、ツリーで追う間（既定）は中も出ている
   await expect(tree.getByRole("button", { name: "仕事", exact: true })).toHaveAttribute("aria-current", "true")
-  await tree.getByRole("button", { name: "仕事 の中を出す" }).click()
   await expect(tree.getByRole("button", { name: book.title, exact: true })).toBeVisible()
   // ブラウザの戻るで書庫ホームへ、進むでフォルダへ
   await page.goBack()
@@ -80,6 +79,7 @@ test("書庫の「フォルダ新規作成」で開いているフォルダに�
   await page.goto("/")
   await page.bringToFront()
   await openLibraryScreen(page)
+  await stopFollowing(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
   const name = page.getByRole("dialog").getByRole("textbox")
   await page.getByRole("button", { name: "フォルダ新規作成" }).click()

@@ -1,4 +1,5 @@
-// 書庫の「開いている所をツリーで示す」: ブックスクリーン（上下に並んだ物、無ければいちばん最近カレントにした物）で開いているページの行まで、ツリーの道だけを開いてほかは閉じ、その行を選んで焦点を移す
+// 書庫の「ツリーで追う」（検索の入力の横の ⇄ のボタン。既定は入っている）: 入っている間は、ブックスクリーン（上下に並んだ物、無ければいちばん最近カレントにした物）で
+// 開いている物の行と、書庫で選んだ行まで、ツリーを開き足す（中を出せる行なら、その中も。ほかのフォルダは開いたまま。中身の一覧は動かさない）。切ると追わない
 
 import { expect, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
@@ -6,7 +7,9 @@ import { openLibraryScreen } from "./helpers/library"
 import { stillBox } from "./helpers/motion"
 import { bookScreen, CONTROL_CENTER_URL, controlCenterScreen, openFirstBook, placeUrl } from "./helpers/url"
 
-test("開いている所を示すと、開いているページの行までツリーを開き、ほかのフォルダは閉じ、その行を選んで焦点を移す", async ({
+const FOLLOW = "ツリーで追う"
+
+test("既定で追い、ブックスクリーンで開いているページの行までツリーを開く。切って入れ直すと追い直し、ほかに開いていたフォルダは開いたまま", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -25,26 +28,44 @@ test("開いている所を示すと、開いているページの行までツ�
   await stillBox(page.getByRole("navigation", { name: "フォルダ" }))
   const tree = page.getByRole("navigation", { name: "フォルダ" })
   const row = (id: string) => tree.locator(`[data-library-row="${id}"]`)
-  // ほかのブック b2 の中を出しておく
+  const follow = page.getByRole("button", { name: FOLLOW })
+  // 入っていて、開いているページ p1 まで（書庫 → 示しの所 → b1）のツリーを開く
+  await expect(follow).toHaveAttribute("aria-pressed", "true")
+  await expect(row("p1")).toBeVisible()
+
+  // 切って、ほかのブック b2 の中を出し、b1 を閉じる
+  await follow.click()
+  await expect(follow).toHaveAttribute("aria-pressed", "false")
   await row("b2").locator("xpath=preceding-sibling::button[1]").click()
   await expect(row("b2-p1")).toBeVisible()
+  await row("b1").locator("xpath=preceding-sibling::button[1]").click()
   await expect(row("p1")).toHaveCount(0)
-
-  await page.getByRole("button", { name: "開いている所をツリーで示す" }).click()
-  // 開いているページ p1 まで（書庫 → 示しの所 → b1）を開き、p1 を選んで焦点を移す
-  await expect(row("p1")).toHaveAttribute("aria-pressed", "true")
-  await expect(row("p1")).toBeFocused()
-  // ほかに開いていた b2 は閉じる
-  await expect(row("b2-p1")).toHaveCount(0)
-  // 中身の一覧は、ページを入れているブックの中身
-  await expect(page.getByRole("navigation", { name: "場所" }).getByRole("button")).toHaveText([
-    "書庫",
-    "示しの所",
-    /まとめ図の構想/,
-  ])
+  // 入れ直すと、開いているページ p1 まで開き直す。b2 は開いたまま
+  await follow.click()
+  await expect(row("p1")).toBeVisible()
+  await expect(row("b2-p1")).toBeVisible()
 })
 
-test("窓いっぱいの書庫でも示すボタンを出し、いちばん最近カレントにしたブックスクリーンで開いているページの行を示す", async ({
+test("追う間は、中身の一覧で選んだブックの中もツリーに出す。切っていれば出さない", async ({ page }) => {
+  await page.goto(CONTROL_CENTER_URL)
+  await openLibraryScreen(page)
+  const tree = page.getByRole("navigation", { name: "フォルダ" })
+  const row = (id: string) => tree.locator(`[data-library-row="${id}"]`)
+  const home = page.getByRole("list", { name: "書庫 の中身" })
+  const follow = page.getByRole("button", { name: FOLLOW })
+
+  await follow.click()
+  await expect(follow).toHaveAttribute("aria-pressed", "false")
+  await home.locator('[data-library-row="b2"]').click()
+  await expect(row("b2-p1")).toHaveCount(0)
+
+  await follow.click()
+  await expect(follow).toHaveAttribute("aria-pressed", "true")
+  await home.locator('[data-library-row="b1"]').click()
+  await expect(row("p1")).toBeVisible()
+})
+
+test("窓いっぱいの書庫では、いちばん最近カレントにしたブックスクリーンで開いているページの行を追う", async ({
   page,
 }) => {
   // ブック b1 を開いたブックスクリーン c2 のあとでコントロールセンター c1 をカレントにし、「書庫」のボタンで書庫の画面を窓いっぱいに出す（ブックスクリーンは並べない）
@@ -52,19 +73,5 @@ test("窓いっぱいの書庫でも示すボタンを出し、いちばん最�
   await page.bringToFront()
   await openLibraryScreen(page)
   const tree = page.getByRole("navigation", { name: "フォルダ" })
-  const row = (id: string) => tree.locator(`[data-library-row="${id}"]`)
-  await expect(row("p1")).toHaveCount(0)
-
-  await page.getByRole("button", { name: "開いている所をツリーで示す" }).click()
-  await expect(row("p1")).toHaveAttribute("aria-pressed", "true")
-  await expect(row("p1")).toBeFocused()
-})
-
-test("ブックスクリーンが 1 枚も無ければ、示すボタンは出すが押せない", async ({ page }) => {
-  await page.goto(CONTROL_CENTER_URL)
-  await openLibraryScreen(page)
-  await expect(page.getByRole("button", { name: "開いている所をツリーで示す" })).toHaveAttribute(
-    "aria-disabled",
-    "true",
-  )
+  await expect(tree.locator('[data-library-row="p1"]')).toBeVisible()
 })

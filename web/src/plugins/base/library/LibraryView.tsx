@@ -26,6 +26,7 @@ import { OneLineText } from "../text/OneLineText"
 import { TextField } from "../text/TextField"
 import { IconButton } from "../utils/IconButton"
 import { SplitHandle } from "../utils/SplitHandle"
+import { Tip } from "../utils/Tip"
 import { ChooseBand } from "./ChooseBand"
 import {
   LIBRARY_ADD_PAGE_MENU,
@@ -51,7 +52,7 @@ import {
   useNameOf,
   useOpenedToReveal,
 } from "./hooks"
-import { CHEVRON, REVEAL, RowIcon, TRASH } from "./icons"
+import { CHEVRON, RevealIcon, RowIcon, TRASH } from "./icons"
 import {
   LIBRARY_CONTENTS_AROUND_SCOPE,
   LIBRARY_CONTENTS_SCOPE,
@@ -66,14 +67,22 @@ import { MoveClashConfirm } from "./MoveClashConfirm"
 import { folderTitleOf } from "./open-target"
 import { RowPressOf } from "./RowPress"
 import { usePickRows } from "./RowTable"
-import { revealedOf } from "./reveal-opened"
+import { followedAt, openedKeyOf, revealedOf } from "./reveal-opened"
 import { SettingsClearConfirm } from "./SettingsClearConfirm"
 import { type FoundRow, NO_SEARCH, searchWord } from "./search"
 import { SHOW_UNREADABLE_FOLDER } from "./show-unreadable"
-import { LIBRARY_FOLDER, LIBRARY_PICKED, LIBRARY_QUERY, LIBRARY_TREE_WIDTH, LIBRARY_UNFOLDED } from "./state"
+import {
+  FOLLOW_OFF,
+  LIBRARY_FOLDER,
+  LIBRARY_FOLLOW_OFF,
+  LIBRARY_PICKED,
+  LIBRARY_QUERY,
+  LIBRARY_TREE_WIDTH,
+  LIBRARY_UNFOLDED,
+} from "./state"
 import { holdsNothing } from "./system-folders"
 import { TrashView } from "./TrashView"
-import { arrivedAt, openedFolderOf, pathTo, tabStopOf, topIdsOf, treeCurrentOf, treeRowsOf, unfoldable } from "./tree"
+import { openedFolderOf, pathTo, tabStopOf, topIdsOf, treeCurrentOf, treeRowsOf, unfoldable } from "./tree"
 import { CONTENT_MIN_WIDTH, TREE_MIN_WIDTH, treeWidthAt } from "./tree-width"
 import { UnreadableView } from "./UnreadableView"
 import { type LibraryDrag, useLibraryDrag } from "./useLibraryDrag"
@@ -108,6 +117,18 @@ interface Handlers {
   drag: LibraryDrag | null
   files: LibraryFileDrop["on"] // 外から落としたファイルを受ける（落とすと入るフォルダの id で）
   tabbable: string // ツリーで Tab で止まる行（今いる行。ツリーに出ていなければ書庫ホーム）
+}
+
+// ツリーで追うかを入り切りするボタン（検索の入力の横）: 絵は線で描いた左右向きの矢印 2 本（⇄）。入っている間は薄い地の色を敷く（IconButton の aria-pressed の見た目）。
+// 乗せるとすぐ出る吹き出し（Tip）で題を出す
+function FollowButton({ label, follows, onToggle }: { label: string; follows: boolean; onToggle: () => void }) {
+  return (
+    <Tip text={label}>
+      <IconButton label={label} title={undefined} aria-pressed={follows} data-library-follow onClick={onToggle}>
+        <RevealIcon />
+      </IconButton>
+    </Tip>
+  )
 }
 
 // className: 置く側が足す見た目（置き場所の余白に合わせた広げ方など）
@@ -164,9 +185,13 @@ export function LibraryView({ className }: { className?: string } = {}) {
   const setUnfolded = useSetPluginState(kit, LIBRARY_UNFOLDED)
   const readUnfolded = useReadPluginState(kit, LIBRARY_UNFOLDED)
   const shown = new Set(unfolded)
-  // 行へ移る: 開くフォルダ・選ぶ行・ツリーで中を出すフォルダを置き直す
-  const arrive = (row: { id: string; holder: string; holds: boolean }) => {
-    const next = arrivedAt(read().folders, row, unfolded, libraryShown)
+  // ツリーで追うか（⇄ のボタン。既定は追う）
+  const follows = usePluginState(kit, LIBRARY_FOLLOW_OFF) !== FOLLOW_OFF
+  const setFollowOff = useSetPluginState(kit, LIBRARY_FOLLOW_OFF)
+  const resetFollowOff = useResetPluginState(kit, LIBRARY_FOLLOW_OFF)
+  // 行へ移る: 開くフォルダ・選ぶ行・ツリーで中を出すフォルダを置き直す。追う間は、中を出せる行（opens）ならその行の中もツリーに出す
+  const arrive = (row: { id: string; holder: string; holds: boolean }, opens: boolean) => {
+    const next = followedAt(read().folders, row, unfolded, libraryShown, follows && opens)
     if (next.folder !== opened) setFolder(next.folder)
     setPicked(next.picked)
     if (next.unfolded !== unfolded) setUnfolded([...next.unfolded])
@@ -188,35 +213,56 @@ export function LibraryView({ className }: { className?: string } = {}) {
   // フォルダの中へ入る（ツリーのフォルダの行・パンくず）: 検索していればやめ、中身の一覧にその中身を出す
   const enter = (folder: string) => {
     if (query !== undefined) resetQuery()
-    arrive({ id: folder, holder: folder, holds: true })
+    arrive({ id: folder, holder: folder, holds: true }, unfoldable(folder, true))
   }
   // 読めない物のフォルダを開く（ツリーの下の ⚠ の行）: 選んでいる行も外す
   const openUnreadable = () => enter(UNREADABLE_ID)
   // 検索の結果を押した回数: 同じ行を押し直しても、ツリーをその行まで送り直す
   const [reveals, setReveals] = useState(0)
   const reveal = (row: FoundRow) => {
-    arrive({ id: row.id, holder: row.holder, holds: holdsRows(row) })
+    arrive({ id: row.id, holder: row.holder, holds: holdsRows(row) }, unfoldable(row.id, holdsRows(row)))
     setReveals(n => n + 1)
   }
-  // 開いている所をツリーで示す（検索の入力の横のボタン。ブックスクリーンの今のステージで開いている物の行まで、その道だけを開いてほかは閉じ、
-  // その行を選んで焦点を移す。検索していればやめる）。合わせるのは、上下に並んだブックスクリーンがあればその物、無ければいちばん最近カレントにしたブックスクリーンの物。
-  // ボタンはいつも出し、ブックスクリーンが 1 枚も無い・何も開いていない・行が書庫に無い物（ゴミ箱の中など）を開いている間は押せない
+  // 追う間は、ブックスクリーンの今のステージで開いている物が変わるたびに（追い始めたとき・書庫を出したときも）、その行までツリーを開き足し、その行が見える所までツリーを送る
+  // （ほかのフォルダは開いたまま。開くフォルダ・選ぶ行・焦点は変えない）。合わせるのは、上下に並んだブックスクリーンがあればその物、無ければいちばん最近カレントにしたブックスクリーンの物。
+  // ブックスクリーンが 1 枚も無い・何も開いていない・行が書庫に無い物（ゴミ箱の中など）を開いている間は、何もしない
   const openedToReveal = useOpenedToReveal()
-  const revealable = useMatomezuState(
-    s => openedToReveal !== NO_BOOK_SCREEN && revealedOf(s.folders, openedToReveal, libraryShown) !== undefined,
-  )
-  const focusRevealed = useRef(false)
-  const revealOpened = () => {
-    if (openedToReveal === NO_BOOK_SCREEN) return
-    const next = revealedOf(read().folders, openedToReveal, libraryShown)
+  const openedKey = openedToReveal === NO_BOOK_SCREEN ? undefined : openedKeyOf(openedToReveal)
+  const followed = useRef<string | undefined>(undefined)
+  // ツリーを送る先の、開いている物の行（追ったとき。描き直したあとで送る）
+  const [followedRow, setFollowedRow] = useState<{ id: string } | undefined>(undefined)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 開いている物が変わったとき・追い始めたときだけ追う（ほかの値が変わっても追い直さない）
+  useEffect(() => {
+    if (!follows) {
+      followed.current = undefined
+      return
+    }
+    if (openedKey === undefined || openedKey === followed.current || openedToReveal === NO_BOOK_SCREEN) return
+    followed.current = openedKey
+    const now = readUnfolded()
+    const next = revealedOf(read().folders, openedToReveal, libraryShown, now)
     if (next === undefined) return
-    if (query !== undefined) resetQuery()
-    if (next.folder !== opened) setFolder(next.folder)
-    setPicked(next.picked)
-    setUnfolded([...next.unfolded])
-    focusRevealed.current = true
-    setReveals(n => n + 1)
-  }
+    if (next.unfolded !== now) setUnfolded([...next.unfolded])
+    setFollowedRow({ id: next.row })
+  }, [follows, openedKey])
+  useEffect(() => {
+    if (followedRow === undefined) return
+    root.current
+      ?.querySelector<HTMLElement>(
+        `[data-library-row="${CSS.escape(followedRow.id)}"][data-key-scope="${LIBRARY_TREE_SCOPE}"]`,
+      )
+      ?.scrollIntoView({ block: "nearest" })
+  }, [followedRow])
+  // 追う間は、中身の一覧で選んだ行（押した・矢印で動かした）が中を出せる行なら、その行までの道とその行の中をツリーに出す（ほかのフォルダは開いたまま）
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 選んだ行が変わったとき・追い始めたときだけ開き足す（行の中身が変わっても開き直さない）
+  useEffect(() => {
+    if (!follows || picked === undefined) return
+    const row = rows.find(r => r.id === picked)
+    if (row === undefined || !unfoldable(row.id, holdsRows(row))) return
+    const now = readUnfolded()
+    const next = followedAt(read().folders, { id: row.id, holder: opened, holds: false }, now, libraryShown, true)
+    if (next.unfolded !== now) setUnfolded([...next.unfolded])
+  }, [follows, picked, opened])
   const openEntryMenu = useContextMenu(LIBRARY_ENTRY_CONTEXT)
   const openFolderMenu = useContextMenu(LIBRARY_FOLDER_CONTEXT)
   const openReferenceMenu = useContextMenu(LIBRARY_REFERENCE_CONTEXT)
@@ -247,7 +293,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
     shown,
     toggle: id => setUnfolded(shown.has(id) ? unfolded.filter(x => x !== id) : [...unfolded, id]),
     enter,
-    pick: (row, holder) => arrive({ id: row.id, holder, holds: false }),
+    pick: (row, holder) => arrive({ id: row.id, holder, holds: false }, unfoldable(row.id, holdsRows(row))),
     // 開く（フォルダは中へ入る）のは、Enter・右クリックのメニューと同じコマンド
     open: row => openEntry({ entry: row.id }),
     tabbable: treeStop,
@@ -282,11 +328,6 @@ export function LibraryView({ className }: { className?: string } = {}) {
       `[data-library-row="${CSS.escape(current)}"][data-key-scope="${LIBRARY_TREE_SCOPE}"]`,
     )
     row?.scrollIntoView({ block: "nearest" })
-    // 開いている所を示したときは、その行へ焦点も移す
-    if (focusRevealed.current) {
-      focusRevealed.current = false
-      row?.focus()
-    }
   }, [current, reveals])
   const here = nameOf({ id: opened, title: titles[titles.length - 1] ?? NO_TITLE })
   // 参照エントリを置くために選んでいる間は、上に選んでいる間の帯を出す（帯の中の焦点にも書庫のキーが効くよう、帯ごと書庫の範囲に入れる）
@@ -335,16 +376,11 @@ export function LibraryView({ className }: { className?: string } = {}) {
               <ActionButton form={searchForm} raised>
                 {t("Search")}
               </ActionButton>
-              <IconButton
-                label={t("Show the open one in the tree")}
-                aria-disabled={!revealable}
-                data-library-reveal
-                onClick={() => {
-                  if (revealable) revealOpened()
-                }}
-              >
-                {REVEAL}
-              </IconButton>
+              <FollowButton
+                label={t("Follow in the tree")}
+                follows={follows}
+                onToggle={() => (follows ? setFollowOff(FOLLOW_OFF) : resetFollowOff())}
+              />
             </form>
           </search>
           {/* 行の外（余白）を押したら、ここが焦点を受ける（矢印だけが効く） */}
