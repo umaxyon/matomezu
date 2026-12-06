@@ -278,6 +278,10 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/tree:node-color-edit",
       "@matomezu/tree:node-size-edit",
       "-",
+      "@matomezu/tree:node-cut",
+      "@matomezu/tree:node-copy",
+      "@matomezu/tree:node-paste",
+      "-",
       "@matomezu/tree:node-delete",
     ],
     "@matomezu/paper:item-context": [
