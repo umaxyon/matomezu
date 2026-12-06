@@ -1,4 +1,5 @@
-// 行を書くダイアログ: 文と置き場（ワークルームノートか運用ノート）を選び、保存で足すか直す（置き場を変えると、もう片方のノートへ移る）。
+// 行を書くダイアログ: 文と置き場（ワークルームノートか運用ノート）を選び、保存で足すか直す（置き場を変えると、もう片方のノートへ移る。
+// 管理者ノートとプロジェクトの管理者ノートは、置き場を選ばない）。
 // 書いたあとの置き場のノートが上限を超えて前より増えるなら、保存を押せなくし、何字超えるかを出す（アクションも同じ数え方で断る）
 import { useState } from "react"
 import { type DialogProps, useActions, useCoreCatalog, useMessages, useUnfinishedText } from "../../../../plugin-api/ui"
@@ -8,12 +9,17 @@ import { NOTE_LINE_ADD, NOTE_LINE_UPDATE } from "../actions"
 import type { LineDialogArgs } from "../dialogs"
 import { kit } from "../kit"
 import { NOTE_LINE, overLimitOf } from "../line"
-import { NOTE_KINDS, type NoteKind } from "../note"
+import { type NoteKind, WORKROOM_KINDS } from "../note"
 import styles from "./NoteView.module.css"
 import { useNoteLimit, useNoteLines } from "./useNoteLines"
 import { useNotePages } from "./useNotePages"
 
-const KIND_TITLES = { workroom: "Workroom note", operations: "Operations note" } as const
+const KIND_TITLES = {
+  workroom: "Workroom note",
+  operations: "Operations note",
+  admin: "Administrator's note",
+  "project-admin": "Administrator's note",
+} as const
 
 export function LineDialog({ args, onClose }: DialogProps<LineDialogArgs>) {
   const t = useMessages(kit)
@@ -37,7 +43,7 @@ export function LineDialog({ args, onClose }: DialogProps<LineDialogArgs>) {
     const trimmed = text.trim()
     const done =
       args.line === undefined
-        ? perform(NOTE_LINE_ADD.id, { kind, text: trimmed, workroom: args.workroom })
+        ? perform(NOTE_LINE_ADD.id, { kind, text: trimmed, ...args.to })
         : perform(NOTE_LINE_UPDATE.id, { line: args.line, text: trimmed, ...(kind !== args.kind ? { kind } : {}) })
     if (!done.ok) {
       showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Could not write the line")) })
@@ -49,16 +55,18 @@ export function LineDialog({ args, onClose }: DialogProps<LineDialogArgs>) {
   return (
     <Dialog title={t(args.line === undefined ? "Add a line" : "Edit line")} width={480} onClose={onClose}>
       <TextArea className={styles.field} value={text} onChange={e => setText(e.currentTarget.value)} rows={3} />
-      <label className={styles.row}>
-        {t("Note")}
-        <select value={kind} onChange={e => setKind(e.currentTarget.value as NoteKind)}>
-          {NOTE_KINDS.map(k => (
-            <option key={k} value={k}>
-              {t(KIND_TITLES[k])}
-            </option>
-          ))}
-        </select>
-      </label>
+      {"workroom" in args.to ? (
+        <label className={styles.row}>
+          {t("Note")}
+          <select value={kind} onChange={e => setKind(e.currentTarget.value as NoteKind)}>
+            {WORKROOM_KINDS.map(k => (
+              <option key={k} value={k}>
+                {t(KIND_TITLES[k])}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
       {over > 0 ? (
         <p className={styles.error}>
           {t("Over the limit of the {note} ({limit} characters) by {over}", {

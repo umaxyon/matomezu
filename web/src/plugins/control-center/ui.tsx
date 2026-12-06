@@ -7,7 +7,13 @@ import { LIBRARY_CONTEXT_MENUS, MAIL_ACTIONS, MAIL_MARK, WIDE_SEARCH_OPENS } fro
 import { CONTROL_CENTER_PLUGIN } from "."
 import { LIBRARY_AREA_SHOW, MAILBOX_AREA_SHOW, PROJECTS_AREA_SHOW } from "./content-areas"
 import { LibraryArea, MailboxArea, ProjectsArea } from "./content-areas/ui"
-import { CONTROL_CENTER_SCREEN, type Picked, REFRESH_ASK_DIALOG, WORKROOM_LEAVE_DIALOG } from "./control-center"
+import {
+  ADMIN_SET_DIALOG,
+  CONTROL_CENTER_SCREEN,
+  type Picked,
+  REFRESH_ASK_DIALOG,
+  WORKROOM_LEAVE_DIALOG,
+} from "./control-center"
 import { LibraryIcon, MailIcon, ProjectIcon } from "./icons"
 import { kit } from "./kit"
 import type { RowOccupancy } from "./participants"
@@ -27,7 +33,7 @@ import {
   WORKROOM_FOOTER,
   WORKROOM_ROW_LINE,
 } from "./slots"
-import { RefreshAskDialog, WorkroomFooter, WorkroomLeaveDialog } from "./workroom/ui"
+import { AdminSetDialog, RefreshAskDialog, WorkroomFooter, WorkroomLeaveDialog } from "./workroom/ui"
 
 const CONTROL_CENTER_SCREEN_WIDGET = defineWidget({
   id: kit.name("screen"),
@@ -103,6 +109,7 @@ export const CONTROL_CENTER_UI = definePluginUi(CONTROL_CENTER_PLUGIN, {
   dialogViews: {
     [WORKROOM_LEAVE_DIALOG.id]: WorkroomLeaveDialog,
     [REFRESH_ASK_DIALOG.id]: RefreshAskDialog,
+    [ADMIN_SET_DIALOG.id]: AdminSetDialog,
   },
 })
 
