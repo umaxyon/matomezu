@@ -1,6 +1,6 @@
 // 読めない物の持ち主: 読めない物のフォルダの物 1 つが、どのプラグインの定義のせいで読めないか（プラグインの id の集まり）。
 // 読めるかは core/book-read.ts の確かめる関数が決め、ここは決まった訳（番号）から、原因の定義を今の機能台帳で引くだけ（データには書かない）。
-// 引けない物（ブックごと読めない物・バインダの設定の項目が形に合わない物）は、持ち主の無い物（空の集まり）
+// 引けない物（並びの決まりを守らないブック・設定の項目に依らずに形に合わないブックとバインダ）は、持ち主の無い物（空の集まり）
 
 import { unreadableCodeOf } from "./book-read"
 import type { CoreCatalog } from "./core-catalog"
@@ -30,8 +30,15 @@ export function unreadableOwners(
   const { kind, code, row } = unit
   if (!isRow(row)) return new Set()
   if (kind === "page") return new Set(pageOwners(catalog, code, row))
+  if (kind === "book")
+    return new Set(code === "W005" ? settingOwners(catalog, row.settings, outermostIds(catalog), []) : [])
   if (kind !== "binder") return new Set()
   if (code === "W027") return new Set(ownerOf(row.pageType))
+  // 設定の項目の形に合わないバインダ（ブックの外のバインダはステージエントリの項目を持てる。ブックの中のバインダは持てないので、持つ項目のどれも持てない）
+  if (code === "W028") {
+    const misfits = settingOwners(catalog, row.settings, outermostIds(catalog), [])
+    if (misfits.length > 0) return new Set(misfits)
+  }
   const owners = new Set<string>()
   for (const e of listOf(row.lineup)) {
     const id = isRow(e) ? e.id : undefined
@@ -52,7 +59,12 @@ function pageOwners(catalog: CoreCatalog, code: MovedCode, row: Row): string[] {
   const def = typeof row.type === "string" ? catalog.pageTypes.get(row.type) : undefined
   if (!def) return type
   if (code === "W028") {
-    const misfits = misfitOwners(catalog, row, def.items.allowed, def.slide?.allowed ?? [])
+    const misfits = [
+      ...new Set([
+        ...misfitOwners(catalog, row, def.items.allowed, def.slide?.allowed ?? []),
+        ...settingOwners(catalog, row.settings, [...(def.settings ?? []), ...outermostIds(catalog)], type),
+      ]),
+    ]
     return misfits.length > 0 ? misfits : type
   }
   if (code === "W029") {
@@ -102,5 +114,29 @@ function misfitOwners(
   }
   walk(listOf(row.items), allowed)
   walk(listOf(row.slide), slideAllowed)
+  return [...new Set(owners)]
+}
+
+// ステージエントリが持つ設定の項目（holder が "outermost" の項目）の id
+const outermostIds = (catalog: CoreCatalog): string[] =>
+  [...catalog.settings.values()].flatMap(d => (d.holder === "outermost" ? [d.id] : []))
+
+// 設定の項目の値 settings のうち、形に合わない物と、持てない物の持ち主。allowed は持てる項目の id、typeOwner は項目を選ぶタイプの持ち主（ブックとバインダは無い）。
+// 値が項目の形に合わなければ、その項目の持ち主。持てない項目は、ページの項目でタイプの持ち主が在ればタイプの持ち主（タイプが選ばなくなった）、
+// ほかはその項目の持ち主（項目の持つ所が変わった）。機能台帳に無い項目は、読めるので数えない
+function settingOwners(
+  catalog: CoreCatalog,
+  settings: unknown,
+  allowed: readonly string[],
+  typeOwner: readonly string[],
+): string[] {
+  if (!isRow(settings)) return []
+  const owners: string[] = []
+  for (const [id, value] of Object.entries(settings)) {
+    const def = catalog.settings.get(id)
+    if (!def) continue
+    if (!allowed.includes(id)) owners.push(...(def.holder === "page" && typeOwner.length > 0 ? typeOwner : ownerOf(id)))
+    else if (!def.schema.safeParse(value).success) owners.push(...ownerOf(id))
+  }
   return [...new Set(owners)]
 }

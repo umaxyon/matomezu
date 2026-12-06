@@ -103,3 +103,14 @@ test("読めない物のフォルダを出す設定がオンなら、ツリー�
   fireEvent.click(tree.getByRole("button", { name: "読めない物", hidden: true }))
   expect(screen.getByRole("list", { name: "読めない物", hidden: true })).toBeTruthy()
 })
+
+test("読めない訳には、常駐が引いた原因の追加プラグインの名前を添える", () => {
+  const { store } = setup()
+  const problems = { dropped: [], owners: { u2: ["@ex/frame"] }, warned: [] }
+  const names = { "@ex/frame": { title: "額縁" } }
+  act(() => store.setHostPlugins({ enabled: [], versions: {}, names, installed: [], problems }))
+  fireEvent.click(screen.getByRole("button", { name: "⚠ 読めない物 2 件", hidden: true }))
+  const list = within(screen.getByRole("list", { name: "読めない物", hidden: true }))
+  const rows = list.getAllByRole("button", { hidden: true })
+  expect(rows[1]?.textContent).toMatch(/^古い案書庫形が合いません: 額縁/)
+})

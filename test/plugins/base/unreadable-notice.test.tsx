@@ -1,4 +1,4 @@
-// 読めない物が移った・戻ったときの知らせ: 窓を開いたあと 1 回だけのダイアログ。訳ごとの数は多い順に 3 行まで、残りは「ほか」。
+// 読めない物が移った・戻ったときの知らせ: 窓を開いたあと 1 回だけのダイアログ。訳ごとの数は多い順に 3 行まで、残りは「ほか」。訳には原因の追加プラグインの名前を添える。
 // ［見る］は書庫のスクリーンで読めない物のフォルダを開き、戻っただけなら［閉じる］だけ。閉じたら同じ窓では出さない
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
@@ -73,4 +73,24 @@ test("戻っただけなら、戻った数と［閉じる］だけ", () => {
   expect(screen.queryByRole("button", { name: "見る", hidden: true })).toBeNull()
   fireEvent.click(screen.getByRole("button", { name: "閉じる", hidden: true }))
   expect(screen.queryByText("読めるようになった物が 3 件戻りました")).toBeNull()
+})
+
+test("形が合わない・決まりに合わない訳は、原因の定義の追加プラグインが分かれば、その名前を添える（2 つ以上なら並べる。内蔵のプラグインは添えない）", () => {
+  const { store } = open({
+    moved: [
+      { code: "W028", owners: ["@ex/stamps", "@ex/frame"], count: 2 },
+      { code: "W029", owners: ["@ex/stamps", "@matomezu/drawing"], count: 1 },
+      { code: "W028", owners: ["@matomezu/line"], count: 1 },
+    ],
+    returned: 0,
+  })
+  const names = { "@ex/stamps": { title: "スタンプ" }, "@ex/frame": { title: "額縁" } }
+  act(() => store.setHostPlugins({ enabled: [], versions: {}, names, installed: [] }))
+  const lines = [...document.querySelectorAll("dialog[role=alertdialog] p")].map(p => p.textContent)
+  expect(lines).toEqual([
+    "読めない物が 4 件移りました",
+    "形が合いません: スタンプ、額縁　2 件",
+    "決まりに合いません: スタンプ　1 件",
+    "形が合いません　1 件",
+  ])
 })

@@ -6,7 +6,7 @@ import { useState } from "react"
 import { isVisitor } from "../../../core/actor"
 import { BROKEN } from "../../../core/folders"
 import { useMessages } from "../../../ui/i18n"
-import { useActor } from "../../../ui/store-context"
+import { useActor, useMatomezuState } from "../../../ui/store-context"
 import { useActions } from "../../../ui/view-hooks"
 import { Confirm } from "../dialog-host/Confirm"
 import { ActionButton } from "../dialog-host/FormParts"
@@ -38,8 +38,10 @@ export function UnreadableView({
   const { showToast } = useActions()
   const reasonOf = useReasonOf()
   const reasonText = useReasonText()
+  const owners = useMatomezuState(s => s.hostPlugins?.problems?.owners)
+  const reasonOfRow = (row: UnreadableRow & { shape: "fits" }) => reasonOf(row.code, row.type, owners?.[row.id] ?? [])
   const guides = pluginGuidesOf(
-    rows.flatMap(row => (row.shape === BROKEN ? [] : [{ reason: reasonOf(row.code, row.type), count: 1 }])),
+    rows.flatMap(row => (row.shape === BROKEN ? [] : [{ reason: reasonOfRow(row), count: 1 }])),
   )
   const [purging, setPurging] = useState<UnreadableRow | null>(null)
   const cells: readonly RowCell<UnreadableRow>[] = [
@@ -70,9 +72,7 @@ export function UnreadableView({
       head: t("Why it cannot be read"),
       width: "minmax(0, 1.5fr)",
       render: row =>
-        row.shape === BROKEN ? null : (
-          <OneLineText className={styles.place} text={reasonText(reasonOf(row.code, row.type))} />
-        ),
+        row.shape === BROKEN ? null : <OneLineText className={styles.place} text={reasonText(reasonOfRow(row))} />,
     },
     {
       head: t("Moved"),
