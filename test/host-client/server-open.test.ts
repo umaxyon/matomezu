@@ -93,6 +93,7 @@ test("常駐が足した追加プラグインは、見た目の JS を読んで 
     newKey: () => "k",
     carried: () => undefined,
     onLeave: () => {},
+    onBeforeLeave: () => {},
     now: () => 0,
   })
   const loading = host.load()

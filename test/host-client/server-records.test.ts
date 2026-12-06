@@ -95,6 +95,7 @@ test("読んでいる間に届いた新しい版の知らせは、読んだ古�
     newKey: () => "k",
     carried: () => undefined,
     onLeave: () => {},
+    onBeforeLeave: () => {},
     now: () => 0,
   })
   const loading = host.load()
@@ -125,6 +126,7 @@ async function reading() {
     newKey: () => "k",
     carried: () => undefined,
     onLeave: () => {},
+    onBeforeLeave: () => {},
     now: () => 0,
   })
   const loading = host.load()
