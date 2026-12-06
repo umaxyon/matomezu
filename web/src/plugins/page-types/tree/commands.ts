@@ -57,7 +57,7 @@ export const NODE_SELECT_ROOT = kit.defineCommand({
   when: editingTree,
 })
 
-// 選んでいる節（何も選んでいなければ根）を編集し始める。子はその場で、根はページの設定のダイアログ（根のダイアログを兼ねる）で
+// 選んでいる節（何も選んでいなければ根）を編集し始める。子はその場で、根は設定のダイアログのページのタブで
 export const NODE_EDIT = kit.defineCommand({
   id: "node-edit",
   performs: [NODE_UPDATE.id, PAGE_UPDATE],

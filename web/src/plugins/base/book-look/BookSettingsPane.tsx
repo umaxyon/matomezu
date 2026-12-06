@@ -1,6 +1,6 @@
 // 設定のダイアログのブックのタブ: ブックの鍵（バックヤードのブックは出さない）と、ブックの名前と、ブックが持つ設定の項目。
 // どれも変えたらすぐ書く（名前は Enter か焦点が外れたとき）。名前が空か、同じ名前の物が在るなどで断られたら、打った文字を残して理由を下に出す。
-// 鍵はすぐ book-lock・book-unlock を行う。認可ステップが book-update を止めていれば（ロックなど）鍵のほかを押せない
+// 鍵はすぐ book-lock・book-unlock を行う（認可ステップが止めていれば押せない）。認可ステップが book-update を止めていれば（ロックなど）鍵のほかを押せない
 
 import { inBackyard } from "../../../core/entries"
 import { NO_BOOK } from "../../../store/commands/def"
@@ -28,6 +28,7 @@ export function BookSettingsPane() {
   const update = useAllowed(BOOK_UPDATE.id)
   // 問いは開いているページも見るので、ロックが止めていても、ブックがロック中でなければ（ページのロック）押せる
   const bookLocked = book !== NO_BOOK && book.locked === true
+  const lockable = useAllowed(bookLocked ? BOOK_UNLOCK.id : BOOK_LOCK.id).ok
   const blocked = !update.ok && update.permission !== NO_PERMISSION && !(update.permission === LOCK.id && !bookLocked)
   const settings = useSettingControls({ of: "outermost", book })
   const id = book === NO_BOOK ? undefined : book.id
@@ -47,7 +48,12 @@ export function BookSettingsPane() {
         !yard && (
           <div className={rowClass}>
             <span>{t(locked ? "Unlock book" : "Lock book")}</span>
-            <LockToggle locked={locked} label={t(locked ? "Unlock book" : "Lock book")} onChange={lock} />
+            <LockToggle
+              locked={locked}
+              label={t(locked ? "Unlock book" : "Lock book")}
+              onChange={lock}
+              disabled={!lockable}
+            />
           </div>
         )
       }

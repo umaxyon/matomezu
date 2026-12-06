@@ -897,6 +897,17 @@ test("根は F2・ダブルクリック・紙の右クリックの「ページ�
   expect(within(dialog).getByRole("button", { name: "ページを削除" })).toBeTruthy()
 })
 
+test("書く前の根の本文は書きかけ置き場に預け、書いたら外す", () => {
+  const { store, id } = setup()
+  addTree(store, id, { caption: "根" })
+  fireEvent.keyDown(window, { key: "F2" })
+  const body = within(screen.getByRole("dialog", { name: "設定" })).getByLabelText("根の本文")
+  writeRich(body, "書きかけ")
+  expect(store.unfinishedToCarry().map(u => u.text)).toEqual(["書きかけ"])
+  fireEvent.blur(body)
+  expect(store.unfinishedToCarry()).toEqual([])
+})
+
 test("ツリーの根の設定は、設定のダイアログのページのタブに並ぶ。鍵は押せばすぐロックし、ロック中は削除と根の項目を押せない。鍵を外せばすぐ外れる", () => {
   const { store, id, book } = setup()
   const done = addTree(store, id, { caption: "根" })

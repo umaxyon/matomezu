@@ -6,8 +6,10 @@ export function LockToggle({
   locked,
   label,
   onChange,
+  disabled = false,
 }: {
   locked: boolean
+  disabled?: boolean // 掛け外しを行えないとき（認可ステップが止めているなど）
   label: string // ボタンの名前（読み上げと、ポインタを乗せたときに出す）
   onChange: (locked: boolean) => void
 }) {
@@ -18,6 +20,7 @@ export function LockToggle({
       aria-label={label}
       aria-pressed={locked}
       title={label}
+      disabled={disabled}
       onClick={() => onChange(!locked)}
     >
       <LockIcon open={!locked} />

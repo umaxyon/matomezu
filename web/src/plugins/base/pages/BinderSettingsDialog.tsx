@@ -52,7 +52,6 @@ export function BinderSettingsDialog({ args, onClose }: DialogProps<BinderSettin
   const emptyName = useEmptyName()
   if (lineup === NO_LINEUP || binder === NO_BINDER || !type) return null
   const papers = pageType(catalog, binder.pageType).paper.allowed
-  // 変えた項目 patch を書き、断られたら理由の文言を返す
   // 変えた項目 patch を順に書き、最初の断り（書けたら ok の答え）を返す
   const write = (patch: BinderSettingsPatch) => {
     const loose = perform as (id: string, args: unknown) => { ok: boolean; reason?: string }
