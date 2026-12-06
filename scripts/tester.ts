@@ -74,7 +74,7 @@ export const DEADLINE_STACK = 6
 export const FLAKY_AGAIN = 2
 // 持ち主の居ない落ちの期限の時間（数は red と同じ DEADLINE_STACK）
 export const OWNERLESS_HOURS = 1
-// テスターが生きている印を書く間（ミリ秒）と、印がこの分より古ければ、テスターが回っていないとする
+// テスターが動いた時刻の印を書く間（ミリ秒）と、印がこの分より古ければ、テスターが回っていないとする
 const ALIVE_EVERY_MS = 30_000
 export const ALIVE_MINUTES = 15
 // 流しきれなかった先頭を流し直すまでの分
@@ -305,7 +305,7 @@ export const ownerlessDeadline = (since: string, entries: Entry[]) => ({
 
 const testerDir = (common: string) => join(queueDir(common), "tester")
 const stateFile = (common: string) => join(testerDir(common), "state.json")
-// テスターが生きている印（書いた時刻）。tester.ts が動いている間、ALIVE_EVERY_MS ごとに書く
+// テスターが動いた時刻の印。tester.ts が動いている間、ALIVE_EVERY_MS ごとに書く
 const aliveFile = (common: string) => join(testerDir(common), "alive")
 
 export function beatAlive(common: string, now = new Date()): void {
