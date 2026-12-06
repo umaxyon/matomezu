@@ -16,7 +16,7 @@ import { NOTE_LINE_ADD, NOTE_LINE_REMOVE, NOTE_LINE_UPDATE } from "../actions"
 import { NOTE_LINE_DIALOG } from "../dialogs"
 import { kit } from "../kit"
 import { daysAgo, type NoteLine, noteCharsOf } from "../line"
-import { type NoteKind, noteKindOf } from "../note"
+import { isAdminKind, type NoteKind, noteKindOf } from "../note"
 import styles from "./NoteView.module.css"
 import { useNoteLimit, useNoteLines } from "./useNoteLines"
 
@@ -34,11 +34,13 @@ function Note({ page, title, kind }: { page: string; title: string; kind: NoteKi
   const book = useShownBook()
   const entry = useBackyardEntry(book)
   const bookId = book === NO_BOOK ? undefined : book.id
-  // ノートを書くワークルーム（ワークルーム自身のワーカーブックのページのときだけ）
+  // 書く先: 管理者が替わっても渡るノートはこのページ、ワークルームのノートはそのワークルーム（ワークルーム自身のワーカーブックのページのときだけ）
   const room =
     entry !== NO_BACKYARD_ENTRY && entry.workKey.subject === READS_WORKROOM_KEYS.subject ? entry.workKey.id : undefined
+  const to = isAdminKind(kind) ? { page } : room === undefined ? undefined : { workroom: room }
   // 足せるか（文はまだ決まらないので「-」で問う）
-  const addable = useAllowedOn(NOTE_LINE_ADD.id, { kind, text: "-", workroom: room ?? "-" }).ok && room !== undefined
+  const addable =
+    useAllowedOn(NOTE_LINE_ADD.id, { kind, text: "-", ...(to ?? { workroom: "-" }) }).ok && to !== undefined
   const { openDialog } = useActions()
   const now = new Date()
   const count = noteCharsOf(lines)
@@ -61,18 +63,18 @@ function Note({ page, title, kind }: { page: string; title: string; kind: NoteKi
               line={line}
               now={now}
               onEdit={
-                room && bookId
-                  ? () => openDialog(NOTE_LINE_DIALOG.id, { workroom: room, book: bookId, kind, line: line.id })
+                to && bookId
+                  ? () => openDialog(NOTE_LINE_DIALOG.id, { to, book: bookId, kind, line: line.id })
                   : undefined
               }
             />
           ))}
         </ul>
-        {addable && room && bookId ? (
+        {addable && to && bookId ? (
           <button
             type="button"
             className={styles.add}
-            onClick={() => openDialog(NOTE_LINE_DIALOG.id, { workroom: room, book: bookId, kind })}
+            onClick={() => openDialog(NOTE_LINE_DIALOG.id, { to, book: bookId, kind })}
           >
             ＋ {t("Add a line")}
           </button>

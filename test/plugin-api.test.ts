@@ -396,6 +396,7 @@ test("matomezu が出す名前", () => {
     "wholeTextFields",
     "widenForCaption",
     "withBackyardBook",
+    "withBackyardPages",
     "withSettings",
     "withWorkerBook",
     "withWorkroomBook",

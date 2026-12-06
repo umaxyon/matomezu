@@ -4,9 +4,13 @@ import { z } from "zod"
 import type { RecordReader } from "../../../plugin-api"
 import { kit } from "./kit"
 
+// 管理者ノートとプロジェクトの管理者ノートの行の workroom（書けるのは、そのときの管理者のワークルームの AI と利用者。ワークルームの id とは重ならない）
+export const ADMIN_LINES = "admin"
+
 const NoteLineSchema = z.strictObject({
   id: z.string().min(1),
-  workroom: z.string().min(1), // ノートのページが在るワーカーブックのワークルーム（書ける AI を決める）
+  // 書ける AI を決める: ノートのページが在るワーカーブックのワークルームか、管理者の印で決まる物（ADMIN_LINES）
+  workroom: z.string().min(1),
   page: z.string().min(1), // 結ぶノートのページ
   text: z.string().min(1),
   at: z.string(), // 書いた（直した）時点（ctx.now）

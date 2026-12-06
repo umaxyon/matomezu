@@ -1,9 +1,10 @@
 // リリースノートの行を書く release-note-write: ticket-complete で完了したチケット（releaseNote を持つ物）の、リリースノートの行の状態（未記入・記入済み・記入不要）を変える。
-// 記入済みにするとき、そのプロジェクトのプロジェクト情報のブックと、その中のリリースノートのページが無ければ、同じ書き込みで作る（ほかの状態では作らない）。
+// 記入済みにするとき、そのプロジェクトのプロジェクト情報のブックと、その中のリリースノートのページが無ければ、同じ書き込みで作る（ほかの状態では作らない。
+// ブックを書くときは、タイプがプロジェクト情報のブックに名乗ったページの欠けた物も足す）。
 // 書けるのは利用者と管理者の AI（認可ステップ release-note-writers）
 import { z } from "zod"
 import { idRef, pagesOf } from "../../../plugin-api"
-import { CANNOT_WRITE, pageAddedTo, withBackyardBook } from "../../base"
+import { CANNOT_WRITE, pageAddedTo, withBackyardBook, withBackyardPages } from "../../base"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
 import { sayIn } from "../project/template"
@@ -46,7 +47,9 @@ export const RELEASE_NOTE_WRITE = kit.defineAction({
       { subject: PROJECT.id, id: project.data.id },
       project.data.name,
       ctx,
-      book => {
+      found => {
+        const book = withBackyardPages(found, PROJECT_INFO.id, ctx)
+        if ("declined" in book) return book
         if (pagesOf(book).some(p => p.type === RELEASE_NOTES_TYPE)) return { book, result: {} }
         const made = pageAddedTo(
           ctx.catalog,

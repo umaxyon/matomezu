@@ -88,6 +88,7 @@ export const PARTICIPANT = kit.defineSubject({
 export const JOINED_MESSAGE = kit.message("Joined matomezu. Workroom name: {name}")
 
 export { AFTER_SWITCH, type AfterSwitch, workroomActivitiesFrom, workroomWorkFrom } from "./activity"
+export { ADMIN_BOOK, ADMIN_BOOK_KEY, ADMIN_BOOK_PERMISSION, FOLLOW_ADMIN_BOOK } from "./admin-book"
 export {
   ADMIN_MARK,
   adminWorkroom,
@@ -114,7 +115,7 @@ export {
   withWorkroomBook,
 } from "./worker-page-add"
 export { WORKER_PAGE_TITLE } from "./worker-page-title"
-export { isWorkroomPage, type WorkroomPage } from "./workroom-pages"
+export { type BackyardPage, isWorkroomPage, type WorkroomPage, withBackyardPages } from "./workroom-pages"
 
 // データの型（画面の見た目は、ここから読む）
 export type Participant = z.output<typeof PARTICIPANT.record>

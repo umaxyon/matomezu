@@ -300,6 +300,7 @@ export {
   wholeTextFields,
   widenForCaption,
   withBackyardBook,
+  withBackyardPages,
   withWorkerBook,
   withWorkroomBook,
   wordLinksOf,
