@@ -267,13 +267,14 @@ test("窓を離れるときは、まだ送り届けていない最初のアク�
   ).toEqual([["c1", 1, "k1"]])
 })
 
-test("運ばれたアクションバルクは、書いた窓が開いたときとデータの形が違う常駐にも、ビジターの窓からも送らず、ログに残す", async () => {
+test("運ばれたアクションバルクは、書いた窓が開いたときとデータの形が違う常駐にも、ビジターの窓からも送らず、ログに残してトーストで知らせる", async () => {
   const before = await leftWithTwo()
   const changed = await opened(before.carried, {}, 4)
   expect(changed.performs()).toEqual([])
   expect(changed.logged().map(l => l[1])).toContain(
     "dropped 2 carried actions: written for data 3, the server has 4 (user)",
   )
+  expect(changed.store.state.getState().toasts.map(t => t.message)).toEqual(["An edit could not be saved"])
   const visitor = await opened(before.carried, { role: "visitor" })
   expect(visitor.performs()).toEqual([])
 })
