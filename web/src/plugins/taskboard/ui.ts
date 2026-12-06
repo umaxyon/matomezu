@@ -7,10 +7,13 @@ import { WORKROOM_CURRENT_LINE, WORKROOM_TASK_COLUMNS } from "./current-ticket/u
 import { PROJECT_LIST } from "./project-list/ui"
 import { PROJECT_SETTINGS_DIALOG } from "./project-settings"
 import { ProjectSettingsDialog } from "./project-settings/ui"
+import { PROJECT_INFO_FOLDER } from "./release-notes"
+import { PROJECT_INFO_ICON } from "./release-notes/project-info-icon"
 import { TICKET_QUESTION_OPENER, TICKET_SCREEN_VIEW } from "./ticket-screen/ui"
 import { HISTORY_OPENER, TICKET_MODE, TICKET_OPENER } from "./wide-search/ui"
 
 export const TASKBOARD_UI = definePluginUi(TASKBOARD_PLUGIN, {
+  systemFolderIcons: { [PROJECT_INFO_FOLDER.id]: PROJECT_INFO_ICON },
   widgets: [
     PROJECT_LIST,
     TASKBOARD,
