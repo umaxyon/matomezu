@@ -169,7 +169,7 @@ export function lineupHolds(catalog: CoreCatalog, book: Book): boolean {
 }
 
 // ブックの並びとその中のバインダで、名前が重ならないか
-function titlesHold(book: Book): boolean {
+export function titlesHold(book: Book): boolean {
   return distinctTitles(ownTitlesOf(book.lineup)) && bindersOf(book).every(b => distinctTitles(ownTitlesOf(b.lineup)))
 }
 
