@@ -22,7 +22,7 @@ import type { Page } from "../core/schema/book"
 import type { NO_PAGE } from "../core/stage"
 import type { DialogArgsOf, DialogDef } from "../store/dialogs"
 import { type IdsOf, type Plugin, withoutParts } from "../store/plugin"
-import type { ArrangeableEntry, ContextMenuDef, MenuDef, SlotDef } from "./arrangement"
+import type { ArrangeableEntry, ContextMenuDef, MenuDef, PickerMenuDef, SlotDef } from "./arrangement"
 import type { ConnectorUi } from "./connector"
 import type { AnyWidgetDef } from "./layout"
 import { guardMarked, guardNode, guardView, OnStopped, type ViewKind, type ViewOrigin } from "./plugin-view-boundary"
@@ -182,10 +182,12 @@ export type EnumValueIcon = ReactNode | { readonly closed: ReactNode; readonly o
 // dialogContextMenus は自分のダイアログのビューが開く右クリックのメニュー（useContextMenu。ウィジェットと同じく全部書く）
 export type UiParts<P> = PluginViews<P> & {
   widgets?: readonly AnyWidgetDef[]
-  // 利用者が並べ替え・隠せる自分のスロット・メニューと、隠せる自分の右クリックのメニュー（ui/arrangement.ts。並べ替えられる物だけ書く）
+  // 利用者が並べ替え・隠せる自分のスロット・メニューと、隠せる自分の右クリックのメニュー（ui/arrangement.ts。並べ替えられる物だけ書く）。
+  // pickerMenu は、UI マッピングの右プレスボタンの並びを並べ替え・隠せる物として名乗る（インスタンスに 1 つだけ）
   slots?: readonly SlotDef[]
   menus?: readonly MenuDef[]
   contextMenus?: readonly ContextMenuDef[]
+  pickerMenu?: PickerMenuDef
   commandIcons?: { [id in IdsOf<P, "commands">]?: ReactNode }
   commandIconLooks?: { [id in IdsOf<P, "commands">]?: IconLook }
   pageTypeIcons?: { [id in IdsOf<P, "pageTypes">]?: ReactNode }
@@ -267,6 +269,7 @@ interface LooseUi {
   slots?: readonly SlotDef[]
   menus?: readonly MenuDef[]
   contextMenus?: readonly ContextMenuDef[]
+  pickerMenu?: PickerMenuDef
   commandIcons?: Record<string, ReactNode>
   commandIconLooks?: Record<string, IconLook>
   toolIcons?: Record<string, ReactNode>
@@ -404,10 +407,13 @@ function buildUi(plugins: readonly Plugin[], builtin: ReadonlySet<Plugin>): UiCa
       ["slot", ui.slots],
       ["menu", ui.menus],
       ["contextMenu", ui.contextMenus],
+      ["pickerMenu", ui.pickerMenu ? [ui.pickerMenu] : []],
     ] as const)
       for (const d of defs ?? []) {
         if (!isOwnedBy(p.id, d.id)) fail("E301", { plugin: p.id, kind, id: d.id })
         if (arrangeable.has(d.id)) fail("E001", { kind, id: d.id })
+        const named = [...arrangeable].find(([, e]) => e.kind === "pickerMenu")
+        if (kind === "pickerMenu" && named) fail("E335", { plugin: p.id, id: d.id, other: named[0] })
         arrangeable.set(d.id, { kind, title: d.title, plugin: p.id, arrange: "arrange" in d ? d.arrange : "hide" })
         if ("fromButton" in d && d.fromButton) buttonMenus.add(d.id)
       }

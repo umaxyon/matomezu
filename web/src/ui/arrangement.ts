@@ -23,6 +23,12 @@ export interface MenuDef {
   title: MessageKey
   arrange: Arrange
 }
+// 利用者が並べ替え・隠せる右プレスボタンの並び（UI マッピングの pickerMenu）を名乗る定義。名乗るのはインスタンスに 1 つだけ
+export interface PickerMenuDef {
+  id: string
+  title: MessageKey
+  arrange: Arrange
+}
 // 利用者が項目を隠せる右クリックのメニューの定義（並べ替えない。区切り線の分け方は UI マッピングのまま）
 // fromButton は、押した物でなくボタンから開くメニュー（UI マッピングの leadMenu を置かない）
 export interface ContextMenuDef {
@@ -33,7 +39,7 @@ export interface ContextMenuDef {
 
 // 台帳に入れた、並べ替え・隠せる物 1 つ: 種類・名前・持ち主のプラグイン・許す事
 export interface ArrangeableEntry {
-  kind: "slot" | "menu" | "contextMenu"
+  kind: "slot" | "menu" | "contextMenu" | "pickerMenu"
   title: MessageKey
   plugin: string
   arrange: Arrange
@@ -129,7 +135,7 @@ export function withOpeners(
   return out
 }
 
-// UI マッピング layout に差分 changes を重ねる: arrangeable のスロットとメニューは並べ替えて隠し、右クリックのメニューは隠すだけ。
+// UI マッピング layout に差分 changes を重ねる: arrangeable のスロットとメニューと右プレスボタンの並びは並べ替えて隠し、右クリックのメニューは隠すだけ。
 // 隠させない物 protectedIds（いつも出す物とそれを開く物。withOpeners）は隠さない。並べ替え・隠せる物（arrangeable）でない所への差分と、
 // 許していない事（arrange）の差分は使わない
 export function withMappingChanges(
@@ -144,6 +150,7 @@ export function withMappingChanges(
   const slots = { ...layout.slots } as Record<string, readonly string[]>
   const menus = { ...layout.menus } as Record<string, readonly MenuItem[]>
   const contextMenus = { ...layout.contextMenus } as Record<string, readonly string[]>
+  let pickerMenu = layout.pickerMenu ?? []
   for (const [id, given] of Object.entries(changes)) {
     const entry = arrangeable.get(id)
     if (!entry) continue
@@ -168,8 +175,10 @@ export function withMappingChanges(
       const keep = kept(change)
       contextMenus[id] = tidySeparators(contextMenus[id].filter(e => e === SEPARATOR || keep(e)))
     }
+    if (kind === "pickerMenu")
+      pickerMenu = arrangedOrder(change.order ?? [], pickerMenu, places).filter(kept(change)) as typeof pickerMenu
   }
-  return { ...layout, slots, menus, contextMenus } as LayoutDef
+  return { ...layout, slots, menus, contextMenus, pickerMenu } as LayoutDef
 }
 
 // パーツポジションの画面の行 1 つ: スロットのウィジェットかメニューのコマンド（either の組は先頭のコマンド）の id、隠したか、隠させない物か
@@ -204,7 +213,9 @@ export function arrangementOf(
         ? (slots[id] ?? []).filter(w => !widgets.get(w)?.visitorsOnly)
         : entry.kind === "menu"
           ? (menus[id] ?? []).map(menuItemKey)
-          : (contextMenus[id] ?? []).filter(e => e !== SEPARATOR)
+          : entry.kind === "pickerMenu"
+            ? (placed.pickerMenu ?? [])
+            : (contextMenus[id] ?? []).filter(e => e !== SEPARATOR)
     if (items.length === 0) return []
     const change = changes[id] ?? {}
     const order = entry.arrange === "hide" ? items : arrangedOrder(change.order ?? [], items, places)

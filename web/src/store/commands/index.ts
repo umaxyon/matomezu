@@ -32,6 +32,7 @@ import {
 } from "../../core/window"
 import { stageView } from "../../core/workspace"
 import { NO_DIALOG } from "../dialogs"
+import { pickerOpenable } from "../picker"
 import type { Assembled } from "../plugin"
 import { ownedPluginState, placeOf, pluginValueOf } from "../plugin-state"
 import type { MatomezuState } from "../state"
@@ -55,6 +56,7 @@ import {
   type ScreenFrame,
   type StageCommandDef,
   UNKNOWN_PERFORMED,
+  withPickerOpenable,
   withScreenFrame,
   withUnreadableItems,
   withWorkspace,
@@ -246,11 +248,29 @@ export function callableHere(defs: Defs, id: CommandId | string): boolean {
   return !isVisitor(defs.actor) || commandDef(defs, id).shownToVisitors === true
 }
 
-// 呼ぶコマンドと文脈。文脈には、同じ場所でほかのコマンドを今押せるかを問う口を添える（givenEnabled）
+// 呼ぶコマンドと文脈。文脈には、同じ場所でほかのコマンドを今押せるかを問う口（givenEnabled）と、右プレスメニューを開けるかを求める物（withPickerOpenable）を添える
 function makeCalled(defs: Defs, state: MatomezuState, at: string, id: CommandId | string): Called | null {
   const c = calledWithoutAsk(defs, state, at, id)
-  if (c) givenEnabled.set(c.ctx, (other, arg) => isEnabled(defs, state, at, other as CommandId, arg))
+  if (!c) return c
+  givenEnabled.set(c.ctx, (other, arg) => isEnabled(defs, state, at, other as CommandId, arg))
+  withPickerOpenable(c.ctx, pickerOpenableAsked(defs, state, at))
   return c
+}
+
+// 呼ばれた所 at で右プレスメニューを開けるかを、読まれたときに 1 度だけ求める物。右プレスボタンの when を問う途中で、同じ物をまた読んだら（右プレスボタンに
+// 開くコマンド自身を並べたときなど）、開けないと答える
+function pickerOpenableAsked(defs: Defs, state: MatomezuState, at: string): () => boolean {
+  let answer: "asking" | boolean | null = null
+  return () => {
+    if (answer === "asking") return false
+    if (answer === null) {
+      answer = "asking"
+      answer = pickerOpenable(defs.catalog.core, state, at, (place, command) =>
+        isShown(defs, state, place, command as CommandId),
+      )
+    }
+    return answer
+  }
 }
 
 function calledWithoutAsk(defs: Defs, state: MatomezuState, at: string, id: CommandId | string): Called | null {

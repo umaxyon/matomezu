@@ -177,6 +177,11 @@ describe("見た目のプラグイン", () => {
     expect(ui.arrangeable.get("arr:bar")).toEqual({ kind: "slot", title: "S" as never, plugin: "arr", arrange: "both" })
     expect(thrown(() => assembleUi([...BUILTIN_UI, slots("arr", "other:bar", "W")]))).toMatchObject({ code: "E301" })
     expect(thrown(() => assembleUi([...BUILTIN_UI, slots("arr", "arr:bar")]))).toMatchObject({ code: "E331" })
+    // 右プレスボタンの並びを名乗るのはインスタンスに 1 つだけ（ビルトインが名乗っている）
+    const pickerMenu = definePluginUi(definePlugin({ id: "arr" }), {
+      pickerMenu: { id: "arr:buttons", title: "B" as never, arrange: "both" },
+    })
+    expect(thrown(() => assembleUi([...BUILTIN_UI, pickerMenu]))).toMatchObject({ code: "E335" })
     const marked = definePluginUi(definePlugin({ id: "arr" }), {
       widgets: [defineWidget({ id: "arr:w", slots: [], alwaysShown: true, view: () => null } as never)],
     })

@@ -236,6 +236,17 @@ export const PICKER_OPEN = Symbol("picker-open")
 // コマンドの文脈 ctx で、右プレスメニューを開いているか（窓に 1 つ。プラグイン API の文脈には出さない。base のコマンドが読む）
 export const pickerOpenOf = (ctx: ScreenCommandContext): boolean => ctx[PICKER_OPEN]
 
+// コマンドの文脈ごとの、呼ばれた所で右プレスメニューを開けるかを求める物（土台が結ぶ: store/commands/index.ts。判定は store/picker.ts）
+const pickerOpenables = new WeakMap<ScreenCommandContext, () => boolean>()
+
+// ctx に、呼ばれた所で右プレスメニューを開けるかを求める物 openable を結ぶ
+export function withPickerOpenable(ctx: ScreenCommandContext, openable: () => boolean): void {
+  pickerOpenables.set(ctx, openable)
+}
+
+// コマンドの文脈 ctx の、呼ばれた所で右プレスメニューを開けるか（道具の組を使うか、右プレスボタンのどれかが出ている。プラグイン API の文脈には出さない。base のコマンドが読む）
+export const pickerOpenableOf = (ctx: ScreenCommandContext): boolean => pickerOpenables.get(ctx)?.() ?? false
+
 // コマンドの文脈 ctx の、呼ばれたステージの中の状態（表示領域の大きさ・ずらす量など。プラグイン API の文脈には出さない。base のコマンドが読む）
 export function calledStageOf(ctx: CommandContext): Stage | undefined {
   const held = workspaces.get(ctx)
@@ -323,12 +334,14 @@ interface CommandDefBase<A, Tt extends string> extends CommandExtras {
   permissionScope?: CommandScope<A>
   // 追加プラグインが入れてほしいメニュー。動いている matomezu の画面が、既定の UI マッピングの末尾に足す（placeAdded）。引数と合うかは defineCommand の型（CommandPlace）が確かめる。
   // anchorMenu は、押した物にアンカーがあるときにどの右クリックのメニューにも足す項目（LayoutDef の anchorMenu）、
-  // leadMenu は、ボタンから開くメニューを除くどの右クリックのメニューにも先頭に置く項目（LayoutDef の leadMenu）
+  // leadMenu は、ボタンから開くメニューを除くどの右クリックのメニューにも先頭に置く項目（LayoutDef の leadMenu）、
+  // pickerMenu は、右プレスメニューに並べる右プレスボタン（LayoutDef の pickerMenu）
   place?: {
     menus?: readonly MenuId[]
     contextMenus?: readonly ContextMenuId[]
     anchorMenu?: boolean
     leadMenu?: boolean
+    pickerMenu?: boolean
   }
   // いつも出す物: パーツポジション（利用者の UI マッピングの差分）で隠させない（ビルトインプラグインだけが書ける。ui/arrangement.ts）
   alwaysShown?: true
@@ -399,10 +412,11 @@ export const UNKNOWN_PERFORMED = "unknown"
 export type CommandDef<A = undefined, Tt extends string = MessageKey> = StageCommandDef<A, Tt> | ScreenCommandDef<A, Tt>
 
 // 入れてほしいメニュー: メニューは引数を取らないコマンドだけ、右クリックのメニューは受け取る物（右クリックされた物）を引数に取れるものだけ
-// anchorMenu に置けるのは、引数を取らないものと、押した物のアンカーの id（文字列）を引数に取れるもの。leadMenu に置けるのは、引数を取らないもの
+// anchorMenu に置けるのは、引数を取らないものと、押した物のアンカーの id（文字列）を引数に取れるもの。leadMenu と pickerMenu に置けるのは、引数を取らないもの
 export interface CommandPlace<A> {
   menus?: [A] extends [undefined] ? readonly MenuId[] : never
   leadMenu?: [A] extends [undefined] ? boolean : never
+  pickerMenu?: [A] extends [undefined] ? boolean : never
   anchorMenu?: [A] extends [undefined] ? boolean : string extends A ? boolean : never
   contextMenus?: readonly {
     [M in ContextMenuId]: [A] extends [undefined] ? M : ContextMenuTable[M] extends A ? M : never

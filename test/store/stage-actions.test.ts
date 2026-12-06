@@ -129,7 +129,7 @@ test("トーストは出した順に積み、id で消す（もう無い id な�
   actions.showToast({ kind: "warn", form: "marquee", message: "@matomezu/flowchart:Auto align" })
 })
 
-test("右プレスメニューは窓に 1 つ。開いたステージのページが替わる・印刷プレビューにする・道具の組の無い所では閉じる・開かない", () => {
+test("右プレスメニューは窓に 1 つ。右プレスボタンが無ければ、開いたステージのページが替わる・印刷プレビューにする・道具の組の無い所では閉じる・開かない", () => {
   const store = sizedStore()
   const { state, actions } = store
   actions.openPicker("s1", { x: 10, y: 20 })
@@ -148,4 +148,41 @@ test("右プレスメニューは窓に 1 つ。開いたステージのペー�
   store.setPluginState("@matomezu/control-center:content-area", center, "@matomezu/control-center:library-area")
   actions.openPicker(center, null)
   expect(state.getState().picker).toBeNull()
+})
+
+const MAILBOX_GO = "@matomezu/control-center:mailbox-area-go"
+const PICKER_OPEN_COMMAND = "@matomezu/base:tool-picker" as CommandId
+const CONTENT_AREA = "@matomezu/control-center:content-area"
+
+test("道具の組の無い所でも、右プレスボタンのどれかが出ていれば右プレスメニューを開け、開くコマンドも出す。見せていた物が替わる・並びが空になると閉じる", () => {
+  const store = sizedStore()
+  const { state, actions } = store
+  const center = state.getState().window.screens.find(s => s.stages === undefined)?.id as string
+  store.setPluginState(CONTENT_AREA, center, "@matomezu/control-center:library-area")
+  expect(isShown(store as never, state.getState(), center, PICKER_OPEN_COMMAND)).toBe(false)
+  store.setPickerMenu([MAILBOX_GO])
+  // 書庫の画面（道具を使わない）でも開ける
+  expect(isShown(store as never, state.getState(), center, PICKER_OPEN_COMMAND)).toBe(true)
+  actions.openPicker(center, null)
+  expect(state.getState().picker).toMatchObject({ stage: NO_STAGE, screen: center })
+  // 郵便の画面へ替えても、道具を使わないままなので開いたまま。プロジェクトの画面（道具を使う）へ替えると閉じる
+  store.setPluginState(CONTENT_AREA, center, "@matomezu/control-center:mailbox-area")
+  expect(state.getState().picker).not.toBeNull()
+  store.setPluginState(CONTENT_AREA, center, "@matomezu/control-center:projects-area")
+  expect(state.getState().picker).toBeNull()
+  // 印刷プレビューのステージでも、右プレスボタンだけで開ける。並びが空になると閉じる
+  actions.openPrintPreview("s1")
+  actions.openPicker("s1", null)
+  expect(state.getState().picker).toMatchObject({ stage: "s1" })
+  store.setPickerMenu([])
+  expect(state.getState().picker).toBeNull()
+})
+
+test("右プレスボタンに、右プレスメニューを開くコマンド自身を並べても、開けるかを求め続けない（それだけなら開けない）", () => {
+  const store = sizedStore()
+  const { state } = store
+  const center = state.getState().window.screens.find(s => s.stages === undefined)?.id as string
+  store.setPluginState(CONTENT_AREA, center, "@matomezu/control-center:library-area")
+  store.setPickerMenu([PICKER_OPEN_COMMAND])
+  expect(isShown(store as never, state.getState(), center, PICKER_OPEN_COMMAND)).toBe(false)
 })
