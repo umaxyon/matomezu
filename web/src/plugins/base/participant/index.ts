@@ -98,7 +98,7 @@ export {
   isChosenAdminWorkroomIn,
   READS_ADMIN,
 } from "./admin-mark"
-export { type AiJoinedPage, joinedBriefingIn } from "./joined-briefing"
+export { type AiJoinedPage, type BriefingPart, joinedBriefingIn } from "./joined-briefing"
 export { myWorkdeskIn } from "./my-workdesk"
 export { REFRESH_ASK } from "./refresh-ask"
 export { handoffDueIn, REFRESH_REQUEST } from "./refresh-request"
