@@ -1,6 +1,18 @@
 import { expect, test } from "bun:test"
 import { spawnSync } from "node:child_process"
-import { ALL, capped, capResult, capUsable, inSlice, MEM_CAP_MARK, SLICES, sliceLimits } from "../../scripts/mem-cap"
+import {
+  ALL,
+  adoptCall,
+  adoptPlan,
+  capped,
+  capResult,
+  capUsable,
+  inSlice,
+  MEM_CAP_MARK,
+  type Proc,
+  SLICES,
+  sliceLimits,
+} from "../../scripts/mem-cap"
 
 test("上限を付けられない所では、コマンドをそのまま流す", () => {
   expect(capped(["go", "test"], 4, false)).toEqual(["go", "test"])
@@ -15,13 +27,15 @@ test("上限を付ける形は、systemd のユーザーのスコープで Memor
   expect(c.slice(-2)).toEqual(["go", "test"])
 })
 
-test("枠の中で動かす形は、段ごとの上限を付けずに枠だけ選ぶ。使えない所ではそのまま", () => {
+test("枠の中で動かす形は、段ごとの上限を付けずに枠だけ選び、上限で止められたプロセスだけを止める。使えない所ではそのまま", () => {
   expect(inSlice(["claude"], "sessions", true)).toEqual([
     "systemd-run",
     "--user",
     "--scope",
     "--quiet",
     `--slice=${SLICES.sessions.slice}`,
+    "-p",
+    "OOMPolicy=continue",
     "claude",
   ])
   expect(inSlice(["claude"], "sessions", false)).toEqual(["claude"])
@@ -57,4 +71,52 @@ test.skipIf(!capUsable())("上限を超えたコマンドだけが止められ�
   const ok = spawnSync(okBin, okArgs, { encoding: "utf8" })
   expect(ok.status).toBe(3)
   expect(capResult(ok.stderr)?.oomKill).toBe(0)
+})
+
+const OUT = "/init.scope"
+const proc = (pid: number, ppid: number, argv: string[], o: Partial<Proc> = {}): Proc => ({
+  pid,
+  ppid,
+  argv,
+  cwd: "/repo/wt1",
+  cgroup: OUT,
+  ...o,
+})
+const ours = (cwd: string) => cwd.startsWith("/repo/")
+
+test("枠の外のセッションは、頭と、頭と同じ所にいる子孫を、まとめて 1 つの scope へ移す", () => {
+  const procs = [
+    proc(10, 1, ["bash"]),
+    proc(11, 10, ["claude"]),
+    proc(12, 11, ["bun", "mcp"]),
+    proc(13, 12, ["node"]),
+    proc(14, 11, ["bun", "test"], { cgroup: `/user.slice/${ALL.slice}/${SLICES.tests.slice}/x.scope` }),
+    proc(15, 14, ["go"], { cgroup: `/user.slice/${ALL.slice}/${SLICES.tests.slice}/x.scope` }),
+  ]
+  expect(adoptPlan(procs, ours)).toEqual([{ unit: "matomezu-session-11.scope", pids: [11, 12, 13] }])
+})
+
+test("codex は包む matomezu run を頭にして移し、常駐の matomezu serve は拾わない", () => {
+  const procs = [
+    proc(20, 1, ["/home/u/.local/bin/matomezu", "run", "codex"]),
+    proc(21, 20, ["/home/u/.local/bin/codex"]),
+    proc(30, 1, ["/repo/.dev-home/matomezu", "serve"]),
+  ]
+  expect(adoptPlan(procs, ours)).toEqual([{ unit: "matomezu-session-20.scope", pids: [20, 21] }])
+})
+
+test("すでに matomezu.slice の下にいる物と、ほかのリポジトリの物は移さない", () => {
+  const procs = [
+    proc(40, 1, ["claude"], { cgroup: `/user.slice/${ALL.slice}/${SLICES.sessions.slice}/run-1.scope` }),
+    proc(41, 1, ["claude"], { cwd: "/other/project" }),
+  ]
+  expect(adoptPlan(procs, ours)).toEqual([])
+})
+
+test("移す呼び出しは、セッションの枠の下に、上限で止められたプロセスだけを止める scope を作る", () => {
+  const call = adoptCall({ unit: "matomezu-session-11.scope", pids: [11, 12] })
+  expect(call.slice(0, 2)).toEqual(["busctl", "--user"])
+  expect(call.join(" ")).toContain(
+    `matomezu-session-11.scope fail 3 PIDs au 2 11 12 Slice s ${SLICES.sessions.slice} OOMPolicy s continue 0`,
+  )
 })

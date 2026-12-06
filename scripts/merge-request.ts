@@ -34,7 +34,7 @@ import {
   refOf,
   revertsToRestore,
 } from "./integration"
-import { capped } from "./mem-cap"
+import { capped, inSlice } from "./mem-cap"
 import {
   appendHistory,
   bunFailures,
@@ -170,6 +170,9 @@ export function goPackages(root: string, changed: string[]): string[] {
     .sort()
 }
 
+// 確かめはテストの枠で流す（scripts/mem-cap.ts。呼んだセッションの枠で流すと、typecheck がセッションの枠の上限で止められる）
+const inTests = (cmd: string[]) => inSlice(cmd, "tests")
+
 // integration の先頭（base）の lint と typecheck の誤り。先頭の sha ごとに覚えて使い回す（覚えるのは今の先頭の分だけ）。
 // 確かめの worktree を base に切り替えて流し、head に戻す
 async function tipErrors(common: string, tree: string, base: string, head: string): Promise<Failure[]> {
@@ -181,9 +184,9 @@ async function tipErrors(common: string, tree: string, base: string, head: strin
   git(tree, "checkout", "-q", "-f", "--detach", base)
   const found: Failure[] = []
   try {
-    if ((await run(LINT, tree, join(logs, "lint.log"))) !== 0)
+    if ((await run(inTests(LINT), tree, join(logs, "lint.log"))) !== 0)
       found.push(...lintFailures(readFileSync(join(logs, "lint.log"), "utf8"), tree))
-    if ((await run(TYPECHECK, tree, join(logs, "typecheck.log"))) !== 0)
+    if ((await run(inTests(TYPECHECK), tree, join(logs, "typecheck.log"))) !== 0)
       found.push(...typecheckFailures(readFileSync(join(logs, "typecheck.log"), "utf8")))
   } finally {
     git(tree, "checkout", "-q", "-f", "--detach", head)
@@ -226,11 +229,15 @@ async function checks(
     return passed
   }
   mkdirSync(logs, { recursive: true })
-  if (!(await step("lint", LINT, text => lintFailures(text, tree)))) return out
-  if (!(await step("typecheck", TYPECHECK, typecheckFailures))) return out
+  if (!(await step("lint", inTests(LINT), text => lintFailures(text, tree)))) return out
+  if (!(await step("typecheck", inTests(TYPECHECK), typecheckFailures))) return out
   const unit = selectUnitTests(tree, changed)
   if (unit.kind === "all" || unit.tests.length > 0)
-    await step("unit", ["bun", "test", ...(unit.kind === "all" ? [] : unit.tests.map(t => `./${t}`))], bunFailures)
+    await step(
+      "unit",
+      inTests(["bun", "test", ...(unit.kind === "all" ? [] : unit.tests.map(t => `./${t}`))]),
+      bunFailures,
+    )
   const pkgs = goPackages(tree, changed)
   if (pkgs.length > 0) await step("go", capped(["go", "test", "-json", ...pkgs], GO_MEM_GB), goFailures)
   return out
