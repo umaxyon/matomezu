@@ -373,8 +373,7 @@ func (h *Hub) VisitorSeesAsset(id string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	bodies, records := h.pointingBodies(h.visitorSees, func(subject string) bool { return h.kinds[subject].Visitor })
-	used, err := h.engine.AssetsInUse(bodies, settings, records)
+	used, err := h.assetsInUse(h.pointingBodies(h.visitorSees, func(subject string) bool { return h.kinds[subject].Visitor }, h.visitorNotesOf), settings)
 	if err != nil {
 		return false, err
 	}
