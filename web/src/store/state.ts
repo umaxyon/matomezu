@@ -486,8 +486,9 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   newId?: () => string // ブック・ページ・アイテムの id のもとを振る。無ければ、どの世界でも重ならない uuid
   actor?: Actor // この窓でアクションを行う者（利用者かビジター。無ければ利用者）
   now?: () => string // アクションを行う時点（UTC の ISO 8601）を決める。無ければ今の時刻
-  // アクションバルクを閉じたときに、行えたアクションの並びを知らせる（行い直しは知らせない）。ホストが確かめた答えを返せば、断られたアクションバルクの画面の履歴の段を捨てる
-  observe?: (bulk: DoneBulk) => Promise<HostAnswer> | undefined
+  // アクションバルクを閉じたときに、行えたアクションの並びを知らせる（行い直しは知らせない）。ホストが確かめた答えを返せば、断られたアクションバルクの画面の履歴の段を捨てる。
+  // answered は、断られたら呼び手が答えを受けて知らせるか（常駐の答えを待つ performConfirmed と、画面で先に行わずに送った物）
+  observe?: (bulk: DoneBulk, answered: boolean) => Promise<HostAnswer> | undefined
   aiEditTicket?: (change: AIEditTicketOutcome) => void // まだ見ていない AI の変更が、この窓で見えたか、見られる前に画面の履歴に入らない変更（ゴミ箱から消すなど）で消えたときに知らせる
   visible?: () => boolean // 窓が見えているか（裏のタブなどで見えていない間は、まだ見ていない変更を見えたとしない。無ければいつも見えている）
   search?: (query: WideSearchQuery) => Promise<WideSearchAnswer> // ホストの言葉の検索（横断検索）。無ければ、どの言葉にも横断検索の当たりなし
