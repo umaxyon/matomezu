@@ -322,3 +322,14 @@ test("常駐につながる前に窓を離れたら、運ばれたアクショ�
   s.fail()
   await expect(loading).rejects.toBeDefined()
 })
+
+test("知らせのつながりが切れてすぐ離れる窓は、まだ送り届けていない最初のアクションバルクを送り、長く切れていた窓は送らない", async () => {
+  const soon = await leftWithTwo()
+  soon.fail()
+  soon.pass(999)
+  soon.leave()
+  expect(soon.performs().filter(p => p.keepalive)).toHaveLength(2)
+  soon.pass(1)
+  soon.leave()
+  expect(soon.performs().filter(p => p.keepalive)).toHaveLength(2)
+})

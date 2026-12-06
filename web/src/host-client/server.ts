@@ -356,6 +356,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     net,
     client: () => client,
     online: () => watch.online(),
+    onlineWithin: ms => watch.onlineWithin(ms),
     link: () => watch.link(),
     instance: () => instance,
     show: () => show(),

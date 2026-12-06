@@ -5,6 +5,7 @@ import type { AIEditTicketOutcome, DoneBulk, HostAnswer, MatomezuInstance } from
 import type { Net } from "./server"
 
 export const RETRY_MS = 2000 // 届かなかったアクションを送り直す・読めなかった世界を読み直す・名乗れなかった物を名乗り直すまで
+const LEAVE_GRACE_MS = 1000 // 窓を離れるときに送るのは、知らせのつながりが切れてからこれより経っていないときだけ
 const MAX_TRIES = 3 // 常駐が 5xx を返したアクションを送る回数（超えたら外す）
 const MAX_LOG_LINES = 50 // 常駐に送れずに溜めておく、ログの行の数（超えたら古い方を捨てる。常駐が一度に受ける行の数と同じ）
 
@@ -22,13 +23,14 @@ export interface SendQueueDeps {
   net: Net
   client: () => string // 常駐が振った窓の id（まだなら ""）
   online: () => boolean // 知らせにつながっているか
+  onlineWithin: (ms: number) => boolean // 知らせにつながっているか、切れてから ms より経っていないか
   link: () => number // 今のつながりの番号
   instance: () => MatomezuInstance | null
   show: () => void // 確かめた世界の上に、まだ確かめられていないアクションを出す
   visitor: () => boolean // ビジターの窓か（常駐の、利用者の窓だけの口〈AI 編集チケット・ログ〉には送らない）
 }
 
-export function createSendQueue({ net, client, online, link, instance, show, visitor }: SendQueueDeps) {
+export function createSendQueue({ net, client, online, onlineWithin, link, instance, show, visitor }: SendQueueDeps) {
   let pending: Pending[] = []
   let sending = false // 送っている途中か（1 つずつ順に送る）
   let retry: (() => void) | null = null // 送り直しの待ち（取り消す関数）
@@ -156,10 +158,11 @@ export function createSendQueue({ net, client, online, link, instance, show, vis
       }
     },
     // 窓が閉じても届くように（keepalive）、まだ送り届けていない最初のアクションバルクを送る（答えは待たない。送れなくても何もしない）。
-    // 離れ始めた窓は、知らせのつながりがもう切れたと見ていることがあるので、つながっているかは問わない
+    // 離れ始めた窓は、知らせのつながりがもう切れたと見ていることがあるので、切れてから LEAVE_GRACE_MS より経っていなければ送る
+    // （長く切れていた窓は、つないでいた常駐が形の違う版に替わっているかもしれないので送らない）
     sendOnLeave: () => {
       const next = pending.find(p => p.sentTo !== link())
-      if (!client() || !next) return
+      if (!onlineWithin(LEAVE_GRACE_MS) || !client() || !next) return
       void perform(next, client(), true).catch(() => {})
     },
     // アクションバルク done を列に足して送る。常駐の答えを返す
