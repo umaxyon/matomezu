@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process"
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { git } from "../../scripts/git-main"
+import { git, withLock } from "../../scripts/git-main"
 import {
   type Addressee,
   advance,
@@ -27,11 +27,16 @@ import {
   mainWorktree,
   once,
   overdue,
+  ownerlessDeadline,
   type Probe,
+  RETRY_MINUTES,
+  relaunchCmd,
   sentOf,
   sortFailures,
   type TesterOptions,
   type TesterState,
+  testerLock,
+  trackOwnerless,
   unplacedReport,
 } from "../../scripts/tester"
 
@@ -76,15 +81,22 @@ test("はじめのマージで落ち、main でも落ちる物は決めずに返
   expect([...ok.culprits]).toEqual([["p0", ["x"]]])
 })
 
-test("決めた所で流し直すと通る物と、メモリの上限で止められた物は決めずに返す", async () => {
+test("決めた所で流し直すと通る物は決めずに返し、流しきれなかった物は落ちとせず unrun に返す", async () => {
   let n = 0
   // p1 で 1 回目は落ち、2 回目（決めた所で流し直す）は通る
   const flaky: Probe = async (point, keys) => new Set(point === "p1" && n++ === 0 ? keys : point === "p2" ? keys : [])
   const r = await bisect("base", ["p0", "p1", "p2"], ["x"], flaky)
   expect(r.culprits.size).toBe(0)
   expect(r.undecided).toEqual([{ keys: ["x"], why: "p1 で流し直すと通った（揺れの疑い）" }])
-  const stopped = await bisect("base", ["p0", "p1", "p2"], ["x"], async () => "stopped")
-  expect(stopped.undecided).toEqual([{ keys: ["x"], why: "メモリの上限で止められた" }])
+  const stop = { unrun: "メモリの上限（12GB）を超えたので止められた", step: "go", log: "/l" }
+  const stopped = await bisect("base", ["p0", "p1", "p2"], ["x"], async () => stop)
+  expect(stopped.culprits.size).toBe(0)
+  expect(stopped.undecided).toEqual([])
+  expect(stopped.unrun).toEqual([{ keys: ["x"], step: "go", why: stop.unrun, log: "/l" }])
+  // main で流しきれなければ、main でも落ちるとは決めない
+  const atBase = await bisect("base", ["p0", "p1"], ["x"], async point => (point === "base" ? stop : new Set(["x"])))
+  expect(atBase.undecided).toEqual([])
+  expect(atBase.unrun.map(u => u.keys)).toEqual([["x"]])
 })
 
 test("期限は、決めてから決まった時間か、上に決まった数の、別のチケットの頼みが積まれたら", () => {
@@ -112,18 +124,19 @@ test("宛先は頼んだワークルームで、チケットの無い頼みと�
   expect(sentOf({ sha: "m", parents: ["a"] }).to).toBe(MANAGER)
 })
 
-test("流し直して通った物は揺れ、ほかは本物。流し直せない段は、ファイルの読めた誤りごと、読めなければ段ごとに見分ける", () => {
+test("流し直して通った物は揺れ、ほかは本物。流しきれなかった段は落ちとせず unrun に分ける", () => {
   const f = (step: string, title: string): Failure => ({ step, where: "w", title })
   const results: StepResult[] = [
     { step: "lint", ok: false, failures: [f("lint", "format x")], log: "", rerun: "none" },
-    { step: "typecheck", ok: false, failures: [{ step: "typecheck", where: "", title: "" }], log: "", rerun: "none" },
+    { step: "typecheck", ok: false, failures: [], log: "/t", rerun: "none", unrun: "落ちたが、落ちたテストを読めない" },
     { step: "unit", ok: false, failures: [f("unit", "t1")], log: "", rerun: "failed" },
     { step: "go", ok: false, failures: [f("go", "TestX")], log: "", rerun: "passed" },
     { step: "e2e", ok: true, failures: [], log: "", rerun: "none" },
   ]
-  const { real, flaky } = sortFailures(results)
-  expect([...real.keys()]).toEqual(["lint: w format x", "typecheck", "unit: w t1"])
+  const { real, flaky, unrun } = sortFailures(results)
+  expect([...real.keys()]).toEqual(["lint: w format x", "unit: w t1"])
   expect(flaky).toEqual([f("go", "TestX")])
+  expect(unrun).toEqual([{ step: "typecheck", why: "落ちたが、落ちたテストを読めない", log: "/t" }])
 })
 
 test("同じテストが 2 回揺れたら回し、数を 0 に戻す", () => {
@@ -176,10 +189,28 @@ function testerRepo() {
     pollMs: 10,
   }
   const failing = (queue: string) => ["x", "y"].filter(name => existsSync(join(queue, `bad-${name}`)))
-  // bad-lint があれば、lint が落ちて unit は流れない（testAll が軽い段の落ちで止まるのと同じ）
+  // bad-lint があれば、lint が落ちて unit は流れない（testAll が軽い段の落ちで止まるのと同じ）。
+  // stopped があれば、typecheck が止められて流しきれない（stopped の中身が流しきれない回の数。回ごとに 1 つ減らす）
   const fakeTest = async (queue: string): Promise<StepResult[]> => {
+    const stopFile = join(root, "stopped")
+    const stops = existsSync(stopFile) ? Number(readFileSync(stopFile, "utf8")) : 0
+    if (stops > 0) {
+      writeFileSync(stopFile, String(stops - 1))
+      return [
+        {
+          step: "typecheck",
+          ok: false,
+          failures: [],
+          log: "/t",
+          rerun: "none",
+          unrun: "シグナル SIGKILL で止められた",
+        },
+      ]
+    }
     if (existsSync(join(queue, "bad-lint")))
-      return [{ step: "lint", ok: false, failures: [{ step: "lint", where: "", title: "" }], log: "", rerun: "none" }]
+      return [
+        { step: "lint", ok: false, failures: [{ step: "lint", where: "l.ts", title: "bad" }], log: "", rerun: "none" },
+      ]
     const names = failing(queue)
     return [
       {
@@ -195,7 +226,7 @@ function testerRepo() {
     git(queue, "checkout", "-q", "-f", "--detach", point)
     const names = failing(queue)
     const lint = existsSync(join(queue, "bad-lint"))
-    return new Set(keys.filter(k => (k === "lint" && lint) || names.some(t => k === `unit: t.test.ts ${t}`)))
+    return new Set(keys.filter(k => (k === "lint: l.ts bad" && lint) || names.some(t => k === `unit: t.test.ts ${t}`)))
   }
   const history = () => readFileSync(join(o.logs, HISTORY), "utf8").trim().split("\n")
   const deps = (at?: Date) => ({ test: fakeTest, probeOf: fakeProbeOf, ...(at ? { now: () => at } : {}) })
@@ -205,7 +236,9 @@ function testerRepo() {
     expect(r.kind).toBe("integrated")
     return r.integrated.map(s => s.merge)
   }
-  return { main, origin, o, request, deps, integrated, history }
+  // 次の n 回の全部のテストを、流しきれなかった回にする
+  const stopNext = (n: number) => writeFileSync(join(root, "stopped"), String(n))
+  return { main, origin, o, request, deps, integrated, history, stopNext }
 }
 
 test.skipIf(noFlock)("通れば main を integration の先頭まで進めて push し、入った頼みを返す", async () => {
@@ -307,10 +340,106 @@ test.skipIf(noFlock)("落ちの段が流れなかった回（軽い段が落ち�
   ).toEqual(["lint", "unit"])
 })
 
-test("bisect で bun install が落ちた所は、決めずに返す", async () => {
-  const r = await bisect("base", ["p0", "p1", "p2"], ["x"], async () => "install")
+test("bisect で bun install が落ちた所は、決めずに unrun に返す", async () => {
+  const r = await bisect("base", ["p0", "p1", "p2"], ["x"], async () => ({
+    unrun: "bun install が落ちた",
+    step: "install",
+    log: "/i",
+  }))
   expect(r.culprits.size).toBe(0)
-  expect(r.undecided).toEqual([{ keys: ["x"], why: "bun install が落ちた" }])
+  expect(r.undecided).toEqual([])
+  expect(r.unrun).toEqual([{ keys: ["x"], step: "install", why: "bun install が落ちた", log: "/i" }])
+})
+
+test.skipIf(noFlock)(
+  "流しきれなかった回は覚えず main を進めず、時刻をおいて同じ先頭を流し直す。通れば main を進める",
+  async () => {
+    const r = testerRepo()
+    const m1 = r.request("b1", "b1.txt")
+    const t0 = new Date("2026-12-06T00:00:00Z")
+    await r.integrated(t0)
+    r.stopNext(1)
+    const first = await once(r.o, r.deps(t0))
+    expect(first.kind).toBe("unrun")
+    expect(first.unrun).toEqual([{ step: "typecheck", why: "シグナル SIGKILL で止められた", log: "/t" }])
+    expect(knownFailures(join(r.main, ".git"))).toEqual([])
+    expect(git(r.main, "rev-parse", "main")).not.toBe(m1)
+    // 流し直す時刻の前は待つ（作り物の時計は進まないので、sleep で時刻を進める）
+    let now = t0
+    const slept: number[] = []
+    const report = await once(r.o, {
+      ...r.deps(),
+      now: () => now,
+      sleep: async ms => {
+        slept.push(ms)
+        now = new Date(now.getTime() + 60_000)
+      },
+    })
+    expect(slept.length).toBeGreaterThan(0)
+    expect(now.getTime() - t0.getTime()).toBeGreaterThanOrEqual(RETRY_MINUTES * 60_000)
+    expect(report.kind).toBe("passed")
+    expect(git(r.main, "rev-parse", "main")).toBe(m1)
+  },
+)
+
+test.skipIf(noFlock)(
+  "持ち主の居ない落ちが期限を過ぎたら、待っている間でも overdue を 1 度だけ出し、変わったテスターのスクリプトを添える",
+  async () => {
+    const r = testerRepo()
+    r.request("b1", "b1.txt")
+    const t0 = new Date("2026-12-06T00:00:00Z")
+    await r.integrated(t0)
+    r.stopNext(100)
+    expect((await once(r.o, r.deps(t0))).kind).toBe("unrun")
+    const late = new Date(t0.getTime() + DEADLINE_HOURS * 3600_000)
+    const due = await once(r.o, r.deps(late))
+    expect(due.kind).toBe("overdue")
+    expect(due.overdue?.since).toBe(t0.toISOString())
+    expect(due.overdue?.unrun.map(u => u.step)).toEqual(["typecheck"])
+    expect(due.overdue?.testerScripts).toBeUndefined()
+    // 2 度目は出さず、流し直しに進む。流しきれなかった段と理由が前の回と同じなら、unrun も出さない
+    const again = await once(r.o, r.deps(late))
+    expect(again.kind).toBe("unrun")
+    expect(again.unrun).toBeUndefined()
+    expect(r.history().map(l => l.split("\t")[3])).toContain("overdue")
+  },
+)
+
+test("持ち主の居ない落ちの期限は、red と同じ時間か、main の先に積まれた頼みの数", () => {
+  const req = (sha: string) => ({
+    sha,
+    parents: ["a", "b"],
+    addressee: { ticket: "M-0001", workroom: "w", branch: "b" },
+  })
+  const d = ownerlessDeadline("2026-12-06T00:00:00.000Z", [req("1"), req("2"), { sha: "c", parents: ["a"] }])
+  expect(d).toEqual({ at: "2026-12-06T02:00:00.000Z", stacked: 2, k: DEADLINE_STACK })
+  const s: TesterState = { red: [], mainSide: [], flaky: {} }
+  const t = new Date("2026-12-06T00:00:00Z")
+  trackOwnerless(s, [{ step: "go", why: "w", log: "l" }], t)
+  trackOwnerless(s, [], new Date("2026-12-06T01:00:00Z"))
+  expect(s.ownerless).toBeUndefined()
+  s.mainSide.push({ step: "unit", where: "w", title: "t" })
+  trackOwnerless(s, [], t)
+  s.ownerless = { ...(s.ownerless ?? { since: "", unrun: [] }), told: true }
+  trackOwnerless(s, [], new Date("2026-12-06T03:00:00Z"))
+  expect(s.ownerless).toEqual({ since: t.toISOString(), unrun: [], told: true })
+})
+
+test("テスターは、印が無く、テストの枠の外にいて、枠を使えるときだけ、テストの枠で起こし直す", () => {
+  const self = ["/bun", "tester.ts", "--poll", "5"]
+  const slice = (cmd: string[]) => ["systemd-run", "--scope", ...cmd]
+  expect(relaunchCmd(self, false, false, slice)).toEqual(["systemd-run", "--scope", ...self])
+  expect(relaunchCmd(self, true, false, slice)).toBeUndefined()
+  expect(relaunchCmd(self, false, true, slice)).toBeUndefined()
+  // 枠を使えない所では、inSlice がコマンドをそのまま返す
+  expect(relaunchCmd(self, false, false, cmd => cmd)).toBeUndefined()
+})
+
+test.skipIf(noFlock)("ほかの回がロックを持っていれば、待たずに main-side を返す", async () => {
+  const r = testerRepo()
+  const report = await withLock(testerLock(join(r.main, ".git")), () => once(r.o, r.deps()))
+  expect(report.kind).toBe("main-side")
+  expect(report.why).toStartWith("ほかのテスターの回が動いている")
 })
 
 test.skipIf(noFlock)(

@@ -22,15 +22,30 @@ export const mainLock = (common: string) => join(common, "merge-queue-main.lock"
 // mainLock を持って fn を流す
 export const withMainLock = <T>(common: string, fn: () => T | Promise<T>): Promise<T> => withLock(mainLock(common), fn)
 
-// ロックのファイル lock を持って fn を流す。flock の子がこちらの標準入力が閉じるまで持つので、このプロセスが落ちてもロックは外れる
-export async function withLock<T>(lock: string, fn: () => T | Promise<T>): Promise<T> {
-  const holder = spawn("flock", [lock, "-c", "echo; cat"], { stdio: ["pipe", "pipe", "ignore"] })
-  const exited = new Promise<void>(res => holder.once("close", () => res()))
-  await new Promise<void>((res, rej) => {
-    holder.stdout.once("data", () => res())
-    holder.once("error", rej)
-    holder.once("close", code => rej(new Error(`flock がロックを取れなかった（終了コード ${code}）`)))
+// ほかが持っていて、待たずに取れなかった印
+export const busy = Symbol("busy")
+
+// ロックのファイル lock を持って fn を流す。flock の子がこちらの標準入力が閉じるまで持つので、このプロセスが落ちてもロックは外れる。
+// wait が false なら、ほかが持っているときに待たずに busy を返す
+export function withLock<T>(lock: string, fn: () => T | Promise<T>): Promise<T>
+export function withLock<T>(lock: string, fn: () => T | Promise<T>, o: { wait: false }): Promise<T | typeof busy>
+export async function withLock<T>(
+  lock: string,
+  fn: () => T | Promise<T>,
+  o: { wait: boolean } = { wait: true },
+): Promise<T | typeof busy> {
+  const holder = spawn("flock", [...(o.wait ? [] : ["-n"]), lock, "-c", "echo; cat"], {
+    stdio: ["pipe", "pipe", "ignore"],
   })
+  const exited = new Promise<void>(res => holder.once("close", () => res()))
+  const got = await new Promise<boolean>((res, rej) => {
+    holder.stdout.once("data", () => res(true))
+    holder.once("error", rej)
+    holder.once("close", code =>
+      !o.wait && code === 1 ? res(false) : rej(new Error(`flock がロックを取れなかった（終了コード ${code}）`)),
+    )
+  })
+  if (!got) return busy
   try {
     return await fn()
   } finally {

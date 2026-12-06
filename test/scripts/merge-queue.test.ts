@@ -22,6 +22,7 @@ import {
   typecheckFailures,
   UNREAD_BY_TESTS,
   unreadByTests,
+  unrunOf,
 } from "../../scripts/merge-queue"
 
 // このファイルのテストの多くは一時のリポジトリで git を何十回も呼び、時間は git の立ち上がりで決まる（ふだん 1 本 0.2〜0.3 秒）。
@@ -90,7 +91,7 @@ test("playwright の json の報告から、落ちたテストをファイルと
   expect(playwrightFailures(JSON.stringify(report))).toEqual([
     { step: "e2e", where: "library.spec.ts:220", title: "書庫 > 並べ替え" },
   ])
-  expect(playwrightFailures("")).toEqual([{ step: "e2e", where: "", title: "no report" }])
+  expect(playwrightFailures("")).toEqual([])
 })
 
 test("lint と typecheck の誤りは、ファイルと誤りの文で読み、行は持たない（同じ物は 1 つ）", () => {
@@ -176,12 +177,32 @@ test("落ちたら、流し直す前に、はじめの回の跡を残す", async
   expect(passed).toEqual([])
 })
 
-test.skipIf(!capUsable())("メモリの上限を超えたステップは、流し直さずに上限で止めたと返す", async () => {
+test.skipIf(!capUsable())("メモリの上限を超えたステップは、流し直さずに流しきれなかったと返す", async () => {
   const d = tmp()
   const r = await runStep({ ...fakeStep(d, 0), cmd: ["sh", "-c", "head -c 3G /dev/zero | tail -n 1"], memGB: 1 }, d, d)
   expect(r.ok).toBe(false)
   expect(r.rerun).toBe("none")
-  expect(r.failures).toEqual([{ step: "fake", where: "", title: "メモリの上限（1GB）を超えたので止めた" }])
+  expect(r.failures).toEqual([])
+  expect(r.unrun).toBe("メモリの上限（1GB）を超えたので止められた")
+})
+
+test("シグナルで止められたステップと、落ちたのに落ちたテストを読めないステップは、流しきれなかったと返す", async () => {
+  const d = tmp()
+  const killed = await runStep({ ...fakeStep(d, 0), cmd: ["sh", "-c", "kill -KILL $$"] }, d, d)
+  expect(killed.failures).toEqual([])
+  expect(killed.unrun).toStartWith("シグナル SIGKILL")
+  const unread = await runStep({ ...fakeStep(tmp(), 1), failures: () => [] }, d, d)
+  expect(unread.rerun).toBe("none")
+  expect(unread.unrun).toBe("落ちたが、落ちたテストを読めない")
+})
+
+test("流しきれなかったかは、シグナル・メモリの上限・読めた落ちの数で決める", () => {
+  expect(unrunOf({ code: null, signal: "SIGTERM" }, "", 3)).toBe("シグナル SIGTERM で止められた")
+  expect(unrunOf({ code: 137, signal: null }, "mem-cap: peak=1MB oom_kill=1 max=4GB", 3)).toBe(
+    "メモリの上限（4GB）を超えたので止められた",
+  )
+  expect(unrunOf({ code: 1, signal: null }, "", 0)).toBe("落ちたが、落ちたテストを読めない")
+  expect(unrunOf({ code: 1, signal: null }, "", 2)).toBeUndefined()
 })
 
 test("流し直してもまた落ちれば、流し直しても落ちたと返す", async () => {
