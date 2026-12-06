@@ -14,7 +14,13 @@ export function RowFace({ row, look }: { row: ListRow; look: RowLayout | undefin
         <div className={styles.card} />
       </div>
       <div className={styles.text}>
-        <OneLineText as="div" className={styles.caption} data-align={row.props.captionAlign} text={row.props.caption} />
+        <OneLineText
+          as="div"
+          className={styles.caption}
+          data-align={row.props.captionAlign}
+          marks="rich"
+          text={row.props.caption}
+        />
         {look?.rule && <hr className={styles.rule} />}
         {look && look.body.length > 0 && (
           <div data-align={row.props.bodyAlign} style={{ width: look.width }}>

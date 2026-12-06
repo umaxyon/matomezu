@@ -107,7 +107,7 @@ function aiTables(of: Assembled) {
     languages: [...catalog.languagePacks.values()].map(p => ({ id: p.id, lang: p.lang, name: p.name })),
     skins: [...catalog.skins.keys()],
     colors: PALETTE.map(id => ({ id, meaning: PALETTE_MEANINGS[id] })),
-    // 本文の装飾の文字の色（name は本文に書く名前: {name:文字}）
+    // 文字の装飾の文字の色（name は本文に書く名前: {name:文字}）
     textColors: [...catalog.textColors.values()].map(c => ({
       id: c.id,
       name: textColorRef(c.id),
