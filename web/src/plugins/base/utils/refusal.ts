@@ -25,7 +25,7 @@ export const titleTaken = (done: { ok: boolean; kind?: string | symbol }): boole
 export function delegatedDeclined(done: Exclude<Delegated<unknown>, { ok: true }>, id: string): Declined {
   switch (done.reason) {
     case "refused":
-      return done.declined ?? { declined: `${id} could not be done here` }
+      return done.declined
     case "not-allowed":
       return { declined: `${id} is not allowed here (such as for a page type that leaves it out)` }
     case "bad-args":

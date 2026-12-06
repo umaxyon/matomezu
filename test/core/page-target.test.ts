@@ -93,7 +93,7 @@ const delegating = defineAction({
   run: (b, args, ctx) => {
     const allowed = ctx.delegate.allows({ book: b, page: args.page }, args.action, args.args)
     const done = ctx.delegate.perform({ book: b, page: args.page }, args.action, args.args)
-    if (!done.ok) return { declined: done.reason }
+    if (!done.ok) return { declined: done.reason === "refused" ? done.declined.declined : done.reason }
     return { next: done.next, result: { allowed, newIds: done.newIds, inner: done.result } }
   },
 })
@@ -114,6 +114,19 @@ const delegatingHere = defineAction({
     if (!done.ok) return { declined: done.reason }
     return { next: done.next, result: { allowed, newIds: done.newIds } }
   },
+})
+
+// 理由を言わずに断る
+const SILENT = "test:silent"
+const silent = defineAction({
+  id: SILENT,
+  title: "@matomezu/base:Change pages",
+  aiDescription: "",
+  target: "page",
+  attach: { pages: true },
+  permissionScope: "page",
+  args: z.strictObject({}),
+  run: () => null,
 })
 
 // ほかのレコードも変える（アクションデリゲートでは断られる）
@@ -154,6 +167,7 @@ const catalog = {
     [RENAME, rename],
     [SWAP, swap],
     [DELEGATING, delegating],
+    [SILENT, silent],
     [DELEGATING_HERE, delegatingHere],
     [OTHERS, others],
     [PEEK, peek],
@@ -202,9 +216,18 @@ test("run はページだけを受け、返したページがブックの同じ�
   expect(bindersOf(inBinder.next as Book).map(f => f.id)).toEqual(["f1"])
 })
 
-test("ブックに無いページは no-page、id の違うページを返したら refused", () => {
+test("ブックに無いページは no-page、理由を言わない run と id の違うページを返したら、それを言う refused", () => {
   expect(act(book, "nope", ADD, {})).toMatchObject({ ok: false, reason: "no-page" })
-  expect(act(book, "p1", SWAP, {})).toMatchObject({ ok: false, reason: "refused" })
+  expect(act(book, "p1", SILENT, {})).toMatchObject({
+    ok: false,
+    reason: "refused",
+    detail: expect.stringContaining(`${SILENT} refused it without saying why`),
+  })
+  expect(act(book, "p1", SWAP, {})).toMatchObject({
+    ok: false,
+    reason: "refused",
+    detail: expect.stringContaining("the rule that an action on a page keeps its id"),
+  })
 })
 
 test("使えるかは宛先のページのタイプで決まり、ロックは認可ステップがブックで止める", () => {
@@ -253,7 +276,9 @@ test("アクションデリゲートは、ページのタイプと付く先で�
       },
     )
   expect(inner(RETITLE, { item: 1 })).toEqual({ declined: "bad-args" })
-  expect(inner(OTHERS, {})).toEqual({ declined: "refused" })
+  expect(inner(OTHERS, {})).toEqual({ declined: expect.stringContaining("changes no other records") })
+  // 理由を言わない run は、core が、名指した物を読むよう促す文を入れる
+  expect(inner(SILENT, {})).toEqual({ declined: expect.stringContaining(`${SILENT} refused it without saying why`) })
   expect(inner(PEEK, {})).toMatchObject({ result: { inner: [] } })
   // 外の perform では、ロックを認可ステップが止める
   expect(performById(book, DELEGATING, { page: "p2" }, ctxOf() as never)).toEqual({

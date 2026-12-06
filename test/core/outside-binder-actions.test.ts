@@ -126,16 +126,19 @@ test("ロックしたページは、まとめて変えるときに飛ばす（�
 })
 
 test("並びに同じバインダ 1 つだけを返さない物と、バインダの名前を変える物は断る", () => {
-  const refused = { ok: false, reason: "refused" } as never
-  const rows: [string, unknown][] = [
-    [base("binder-remove"), { binder: "n1" }],
-    [base("binder-duplicate"), { binder: "n1" }],
-    [base("page-add"), { type: SLIDE, into: { newBinder: "別" } }],
-    [base("binder-update"), { binder: "n1", title: "別の名前" }],
+  const entries = "would add, remove or replace entries"
+  const rows: [string, unknown, string][] = [
+    [base("binder-remove"), { binder: "n1" }, entries],
+    [base("binder-duplicate"), { binder: "n1" }, entries],
+    [base("page-add"), { type: SLIDE, into: { newBinder: "別" } }, entries],
+    [base("binder-update"), { binder: "n1", title: "別の名前" }, "would change the binder's title, type or settings"],
   ]
-  for (const [id, args] of rows) {
+  for (const [id, args, why] of rows) {
     const { outside } = both()
-    expect([id, performIn(outside, id, args, { book: "n1" }, ctxOf())]).toMatchObject([id, refused])
+    expect([id, performIn(outside, id, args, { book: "n1" }, ctxOf())]).toMatchObject([
+      id,
+      { ok: false, reason: "refused", detail: expect.stringContaining(why) },
+    ])
   }
 })
 

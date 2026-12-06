@@ -404,7 +404,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     | { ok: false; reason: "no-book" | "no-record" } => {
     const { books, pages, folders, window, annotations, staleBuild } = getState()
     if (staleBuild && staleBuild.from.dataVersion !== staleBuild.to.dataVersion)
-      return { ok: false, reason: "refused", kind: "stale-build" }
+      return { ok: false, reason: "refused", kind: "stale-build", detail: "the screen is of an older build; reload it" }
     // 同じアクションバルクで前に送った物があれば、これも先に行わない（画面の世界に、送った物の変更がまだ無いため）
     if (openStep()?.sentFrom !== undefined) return sendAhead(id, args, on)
     const ids: string[] = []
@@ -497,7 +497,8 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         confirmed: Promise<Finished<ActionId> | HostRefused>
       }
     | Refused => {
-    if (!observe || visitorWindow) return { ok: false, reason: "refused" }
+    if (!observe || visitorWindow)
+      return { ok: false, reason: "refused", detail: "this window does not send actions to the host" }
     const c = ctx()
     const sent: DoneAction = {
       action: id,

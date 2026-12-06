@@ -134,8 +134,8 @@ export type Refused =
   | { ok: false; reason: Exclude<Refusal, "not-allowed" | "refused" | "bad-args"> }
   | BadArgs
   | NoPage
-  // kind は断りの種類（run が添えた名前か、土台の種類。土台の種類は名前空間が付かない）。systemFolder は、名前が重なる断り（title-taken）で、重なった相手がシステムフォルダのときの、その印（定義の id）
-  | { ok: false; reason: "refused"; detail?: string; kind?: string; systemFolder?: string }
+  // detail は AI への説明（何が当たらなかったか）。kind は断りの種類（run が添えた名前か、土台の種類。土台の種類は名前空間が付かない）。systemFolder は、名前が重なる断り（title-taken）で、重なった相手がシステムフォルダのときの、その印（定義の id）
+  | { ok: false; reason: "refused"; detail: string; kind?: string; systemFolder?: string }
   | NotAllowed
   | Denied
 // others はレコードが対象のアクションが、宛先のほかに変えたレコード（同じ種類か、writes に書いた種類。確かめ終えた物）
@@ -169,7 +169,7 @@ const rowIdsIn = (library: Library): string[] => [
 
 // アクション action の run だけを行う（使えるか・整え・認可ステップ・形の確かめはしない。それは perform がする）。args は引数の形を通した後の値。
 // ページが対象なら、対象 subject（PageAt）のブックからページを探して run に渡し、返ったページを同じ所へ戻したブックを next にする（ブックの外のページなら、返ったページを next にする）
-// （ページが無い・run が id の違うページを返したら null）。アノテーションが対象なら、ページとその並びを run に渡す（ページを替えて返したら null）。
+// （ページが無い・run が id の違うページを返したら、その断り）。アノテーションが対象なら、ページとその並びを run に渡す（ページを替えて返したら、その断り）。
 // run が振る id は、ページが対象ならそのページの中のどの id とも、ブックが対象ならそのブックの並びの中のどの id とも、書庫が対象なら書庫のどのページ・フォルダの行の id ともブックの並びの参照エントリの id とも重ならず、同じ値を 2 度渡さない
 // （そのままでも短い id にしても重なる newId の値を飛ばす。中身の id がページの中で重ならないことに、アノテーションのアンカーなどが頼っている）
 
@@ -196,19 +196,24 @@ export function runAction(
   if (onRecord(subject)) {
     const record = { subject: subject.holder.subject, id: subject.holder.id }
     const ran = run({ record, annotations: subject.annotations }, args, ctx)
-    return ran && !("declined" in ran) && (ran.next as RecordAnnotations).record !== record ? null : ran
+    return ran && !("declined" in ran) && (ran.next as RecordAnnotations).record !== record
+      ? { declined: brokenResult(action.id, "the rule that an action on annotations keeps the record").detail }
+      : ran
   }
   const at = subject as PageAt
   const page = at.book === NOT_IN_BOOK ? at.held : foundPage(findPage(at.book, at.page))
-  if (!page) return null
+  if (!page) return { declined: noPage(at.page).detail }
   if (action.target === "annotations") {
     const ran = run({ page, annotations: (subject as AnnotationsAt).annotations }, args, ctx)
-    return ran && !("declined" in ran) && (ran.next as PageAnnotations).page !== page ? null : ran
+    return ran && !("declined" in ran) && (ran.next as PageAnnotations).page !== page
+      ? { declined: brokenResult(action.id, "the rule that an action on annotations keeps the page").detail }
+      : ran
   }
   const ran = run(page, args, { ...ctx, newId: skipping(ctx.newId, () => idsIn(page)) })
   if (!ran || "declined" in ran) return ran
   const next = ran.next as ItemPage
-  if (next.id !== page.id) return null
+  if (next.id !== page.id)
+    return { declined: brokenResult(action.id, "the rule that an action on a page keeps its id").detail }
   if (at.book === NOT_IN_BOOK) return ran
   return { ...ran, next: next === page ? at.book : putPage(at.book, next) }
 }
@@ -395,7 +400,7 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
   // 書庫が対象のアクションも、writes に書いた種類のレコードを others で変えられる（宛先のレコードは無い）
   if (recordTarget || (action.target === "library" && others.length > 0)) {
     const changes = recordChanges(ctx, action, recordTarget ? { subject, next: done.next } : undefined, others)
-    if (!changes) return refusedWith(OTHERS_LIMIT(id))
+    if ("why" in changes) return actionFault(`${id} ${changes.why}`)
     // 認可ステップの確かめは、同じ書き込みで変える全部のレコードを重ねて読む
     const after = withAfterSource(
       ctx.catalog,
@@ -408,7 +413,7 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
         return brokenResult(id, `the shape of a record of ${c.subject}`)
       const kept = brokenRecord(after, action, c.subject, c.now, c.next)
       if (kept === "unreadable")
-        return refusedWith(`a record that ${c.subject} ${idInText(c.id)} points at could not be read; try again`)
+        return refusedWith(`${id} changes ${c.subject} ${idInText(c.id)}, which refers to what cannot be read`)
       if (kept) return { ok: false, reason: "denied", permission: kept }
     }
   } else if (others.length > 0) return othersRefused(id, action.target)
@@ -655,9 +660,12 @@ const noReason = (id: string): RefusedWith =>
     `${id} refused it without saying why (most often, something its args name is not there, or not in the state it needs); read what it names to check`,
   )
 
-// run が返した結果が、土台の決まり what を守らない（頼み方でなく、アクションの作りの間違い）
-export const brokenResult = (id: string, what: string): RefusedWith =>
-  refusedWith(`the result of ${id} breaks ${what}; this is a fault of the action, not of the request: tell the user`)
+// 頼み方でなく、アクションの作りの間違いで断る（what は起きた事）
+const actionFault = (what: string): RefusedWith =>
+  refusedWith(`${what}; this is a fault of the action, not of the request: tell the user`)
+
+// run が返した結果が、土台の決まり what を守らない
+export const brokenResult = (id: string, what: string): RefusedWith => actionFault(`the result of ${id} breaks ${what}`)
 
 // ほかのレコード（others）を変えられない対象 target のアクションが、変えた
 const othersRefused = (id: string, target: string): RefusedWith =>
@@ -665,7 +673,3 @@ const othersRefused = (id: string, target: string): RefusedWith =>
 
 // ページとバインダのタイプは作ったあと変えない
 const PAGE_TYPE_KEPT = "the type of a page or a binder does not change once it is made; make a new one instead"
-
-// レコードの変わりが多すぎるか、同じレコードを 2 度変える
-const OTHERS_LIMIT = (id: string) =>
-  `${id} would change too many records at once, the same record twice, or records of a kind it does not write`

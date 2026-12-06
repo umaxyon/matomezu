@@ -63,11 +63,10 @@ test("page-add・page-create・book-create は、断るわけを detail で返�
   expect(perform("@matomezu/base:book-create", { title: "x", page: wrong })).toMatchObject({ detail: text })
 })
 
-test("アクションデリゲートの断りは、run が添えた理由か、断りのわけの文になる", () => {
+test("アクションデリゲートの断りは、run が添えた理由か、断りのわけの文になる（理由を言わない run は、core が文を入れる）", () => {
   expect(delegatedDeclined({ ok: false, reason: "refused", declined: { declined: "why" } }, "x")).toEqual({
     declined: "why",
   })
-  expect(delegatedDeclined({ ok: false, reason: "refused" }, "x").declined).toBe("x could not be done here")
   expect(delegatedDeclined({ ok: false, reason: "not-allowed" }, "x").declined).toStartWith("x is not allowed here")
 })
 
