@@ -8,6 +8,7 @@
 //   - resume で戻ると、会話は続くが MCP は入れ替わる。AI が同じ link で参加を頼み直せば、同じ参加者に戻る
 //   - app-server が落ちると、MCP は 1 秒以内に終わる
 //   - SessionEnd のフックは resume でも呼ばれるので、会話の終わりの印にはならない
+//   - --no-daemon で起動した codex の本体（matomezu run の中の Codex）は、会話を 1 つずつしか持たず、/clear のあとも同じプロセスで次の会話を持つ
 package sessionend
 
 // Process は、終わりをセッションの終わりと見るプロセス
@@ -16,9 +17,15 @@ type Process string
 const (
 	Unknown    Process = "unknown"     // どのプロセスの終わりでも分からない（名乗らない）
 	MCPProcess Process = "mcp-process" // その会話の MCP のプロセス（入口を通ったなら入口）
+	Program    Process = "program"     // 会話を持つ Codex の本体のプロセス（/clear で会話が替わっても終わらない）
 )
 
 // Watch は、Codex の会話 1 つのセッションの終わりを、どのプロセスの終わりで知るか
 func Watch() Process {
 	return MCPProcess
+}
+
+// WatchInRun は、matomezu run の中の Codex の会話 1 つのセッションの終わりを、どのプロセスの終わりで知るか
+func WatchInRun() Process {
+	return Program
 }
