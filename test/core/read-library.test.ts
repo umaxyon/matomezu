@@ -98,12 +98,11 @@ test("ブックの外のバインダは、バインダの決まりを守れば�
   expect(treeHolds(done.library)).toBe(true)
 })
 
-test("ブックの外のバインダが、中のページの行を欠く・紙と向きがそろわない・中で名前が重なるなら、中のページごと表に入れず、木の決まりが破れて見える", () => {
+test("ブックの外のバインダが、中のページの行を欠く・紙と向きがそろわないなら、中のページごと表に入れず、木の決まりが破れて見える。中で名前が重なるだけなら読める", () => {
   const slide = (id: string, rest: object = {}) => testPage(SLIDE, id, { title: id, ...rest })
   const cases = [
     { name: "欠く", binder: testBinder("lb", "束", SLIDE, slide("y1"), slide("y2")), drop: "y2" },
     { name: "紙", binder: testBinder("lb", "束", SLIDE, slide("y1"), slide("y2", { orientation: "portrait" })) },
-    { name: "名前", binder: testBinder("lb", "束", SLIDE, slide("y1"), slide("y2", { title: "y1" })) },
   ]
   for (const c of cases) {
     const rows = worldRows([], [c.binder, drawingPage("x1")])
@@ -113,6 +112,9 @@ test("ブックの外のバインダが、中のページの行を欠く・紙�
     expect([c.name, done.library.pages.x1?.kind]).toEqual([c.name, "page"])
     expect([c.name, treeHolds(done.library)]).toEqual([c.name, false])
   }
+  const twins = worldRows([], [testBinder("lb", "束", SLIDE, slide("y1"), slide("y2", { title: "y1" }))])
+  const read = readLibrary(CORE_CATALOG, twins.pages, twins.folders)
+  expect(["lb" in read.library.folders, "y2" in read.library.pages]).toEqual([true, true])
 })
 
 test("書庫ホーム・フォルダの直下のまとまるタイプのページ（スライド）と、ブックの外の空のバインダは、表に入れず、木の決まりが破れて見える", () => {
@@ -149,7 +151,12 @@ test("並びが表に無い行を指すと、その行は表に入らず、木�
 })
 
 test("読めないブックのページの行は、ブックの外のページにならず表に入らない（読めないブックを指す並びは、木の決まりを破って見える）", () => {
-  const broken = testBook("b2", "壊", [drawingPage("q1"), drawingPage("q2", { title: "ページ 1" })])
+  // 同じブックの中のページを指す参照エントリは、並びの決まりを破る
+  const broken = testBook("b2", "壊", [
+    drawingPage("q1"),
+    drawingPage("q2", { title: "二" }),
+    { kind: "reference", id: "r1", of: { kind: "page", id: "q1" } } as never,
+  ])
   const rows = worldRows([book(), broken], [drawingPage("x1")])
   const done = read(rows)
   expect(done.warnings.map(w => [w.code, w.params.book])).toEqual([["W006", "b2"]])
