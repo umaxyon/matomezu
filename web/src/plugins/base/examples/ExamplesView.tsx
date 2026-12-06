@@ -98,7 +98,7 @@ function ExampleLook({ example, lang }: { example: Example; lang: Lang }) {
   const copy = useCommand(EXAMPLE_COPY_OPEN.id)
   const page = examplePage(catalog, example, lang)
   const area = useRef<HTMLDivElement>(null)
-  const width = useWidth(area)
+  const room = useRoom(area)
   const type = catalog.pageTypes.get(example.type)
   return (
     <div className={styles.look} data-example-look={example.def.id}>
@@ -110,7 +110,7 @@ function ExampleLook({ example, lang }: { example: Example; lang: Lang }) {
         </button>
       </div>
       <div ref={area} className={styles.lookPage}>
-        {width > 0 && <Drawn page={page} width={width} height={Number.POSITIVE_INFINITY} />}
+        {room.w > 0 && room.h > 0 && <Drawn page={page} width={room.w} height={room.h} />}
       </div>
       <WhenToUse text={t(example.def.whenToUse)} />
     </div>
@@ -137,7 +137,7 @@ function Drawn({ page, width, height }: { page: ItemPage; width: number; height:
   const { size } = scrapSpaceOf(catalog, page)
   const fit = Math.min(width / size.w, height / size.h)
   return (
-    <span className={styles.fitted} style={{ width: size.w * fit, height: size.h * fit }}>
+    <span className={styles.fitted} data-example-drawn style={{ width: size.w * fit, height: size.h * fit }}>
       <span className={styles.scaled} style={{ transform: `scale(${fit})` }}>
         <GivenPageScope page={page} zoom={fit}>
           <ScrapSheet page={page} size={size} />
@@ -147,16 +147,20 @@ function Drawn({ page, width, height }: { page: ItemPage; width: number; height:
   )
 }
 
-// 要素 ref の幅（測れるまで 0）
-function useWidth(ref: RefObject<HTMLElement | null>): number {
-  const [width, setWidth] = useState(0)
+// 要素 ref の中の広さ（測れるまで 0, 0）
+function useRoom(ref: RefObject<HTMLElement | null>): { w: number; h: number } {
+  const [room, setRoom] = useState({ w: 0, h: 0 })
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    const seen = new ResizeObserver(() => setWidth(el.clientWidth))
+    const measure = () =>
+      setRoom(was =>
+        was.w === el.clientWidth && was.h === el.clientHeight ? was : { w: el.clientWidth, h: el.clientHeight },
+      )
+    const seen = new ResizeObserver(measure)
     seen.observe(el)
-    setWidth(el.clientWidth)
+    measure()
     return () => seen.disconnect()
   }, [ref])
-  return width
+  return room
 }

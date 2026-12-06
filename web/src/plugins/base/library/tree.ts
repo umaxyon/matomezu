@@ -5,6 +5,7 @@ import { type Folders, HOME_ID, TRASH_ID, UNREADABLE_ID } from "../../../core/fo
 import { inTrash } from "../../../core/folders-tree"
 import { entriesIn } from "../utils/entries-in"
 import { childrenOf, deskHolds } from "./library-rows"
+import { parentRowOf } from "./shown-row-defs"
 import { inShownBackyard, type LibraryShown, shownOver } from "./shown-rows"
 import {
   deskBookRowId,
@@ -93,7 +94,9 @@ export function arrivedAt(
 ): { folder: string; picked: string | undefined; unfolded: readonly string[] } {
   const folder = row.holds ? row.id : row.holder
   const over = row.holds ? pathTo(folders, folder, shown).slice(0, -1) : pathTo(folders, folder, shown)
-  const more = over.filter(id => !now.includes(id))
+  // 映す行の子の行なら、それを持つ行の中も出す
+  const parent = row.holds ? undefined : parentRowOf(shown.rows, row.id)
+  const more = [...over, ...(parent === undefined ? [] : [parent])].filter(id => !now.includes(id))
   return {
     folder,
     picked: row.holds ? undefined : row.id,

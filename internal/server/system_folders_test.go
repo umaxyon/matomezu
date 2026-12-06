@@ -88,8 +88,8 @@ func documentsRef(t *testing.T, h *Hub) string {
 	return refs
 }
 
-// baseSystemFolders は、ビルトインが定義するシステムフォルダの数（base のドキュメント・スクラップトレイ・ワークルーム、画像のプラグインの画像、タスクボードのプロジェクト情報）
-const baseSystemFolders = 5
+// baseSystemFolders は、ビルトインが定義するシステムフォルダの数（base のドキュメント・サンプル・スクラップトレイ・ワークルーム、画像のプラグインの画像、タスクボードのプロジェクト情報）
+const baseSystemFolders = 6
 
 // systemFolderRow は、/api/data の folders の、システムフォルダの行 1 つ（中身の無い物）
 var systemFolderRow = regexp.MustCompile(`\{"id":"([^"]+)","folder":\{"folderRole":"folder","id":"[^"]+","systemFolder":"[^"]+","lineup":\[\]\},"version":\d+\},?`)

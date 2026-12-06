@@ -99,6 +99,15 @@ export function rowFolderOf(rows: ShownRows, id: string): string | undefined {
   return undefined
 }
 
+// 子の行 id を持つ映す行の id（子の行でなければ undefined）
+export function parentRowOf(rows: ShownRows, id: string): string | undefined {
+  for (const under of rows.values()) {
+    const parent = under.find(r => r.rows?.some(c => c.id === id))
+    if (parent) return parent.id
+  }
+  return undefined
+}
+
 // 映す行 id の子の行（子を持つ行でなければ undefined）
 export function childRowsOf(rows: ShownRows, id: string): readonly ShownChildRow[] | undefined {
   for (const under of rows.values()) {
