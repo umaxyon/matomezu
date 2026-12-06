@@ -110,7 +110,7 @@ import {
   windowActionsOf,
 } from "./actions"
 import { createClipboardWait } from "./clipboard-wait"
-import { called, commandOwner, type Defs, isEnabled } from "./commands"
+import { called, commandOwner, type Defs, isEnabled, isShown } from "./commands"
 import {
   type CommandActions,
   calledScreenIdOf,
@@ -125,7 +125,7 @@ import {
 import { NO_DIALOG_PREVIEW, NO_STAGE, type OpenedPlace } from "./dialogs"
 import { createHistorySteps } from "./history-steps"
 import { findKey, type KeyTable, keyScopes, keyTable, keyTargetOf } from "./keys"
-import { pickerOpenedAt, pickerStays } from "./picker"
+import { type ButtonShown, type OpenedPicker, pickerOpenedAt, pickerStays } from "./picker"
 import { assemble, type Plugin } from "./plugin"
 import {
   keptOutside,
@@ -183,6 +183,14 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   const actor = options.actor ?? USER
   let defs: Defs = { ...assemble(plugins, added, options.controlCenter ?? NO_CONTROL_CENTER, options.autoSkin), actor }
   let { controlCenter } = defs
+  // 状態 state で、右プレスボタンのコマンドが開いた所で出ているか（コマンドの when。右プレスメニューを開けるかに使う: store/picker.ts）
+  const buttonShownIn =
+    (state: MatomezuState): ButtonShown =>
+    (at, command) =>
+      isShown(defs, state, at, command as CommandId)
+  // 状態 state で、開いている右プレスメニュー picker がまだ開いていられるか
+  const stays = (state: MatomezuState, picker: OpenedPicker): boolean =>
+    pickerStays(defs.catalog.core, state, picker, buttonShownIn(state))
   let catalog = defs.catalog.core
   // 設定の言語の項目が選んでいないときの言語
   let fallback = startLang(catalog, options.lang)
@@ -573,9 +581,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       ...next,
       ...(gone(dialog) ? { dialog: null } : {}),
       ...(gone(contextMenu) ? { contextMenu: null } : {}),
-      ...(picker &&
-      (next.window || next.pluginValues) &&
-      !pickerStays(defs.catalog.core, { ...getState(), ...next }, picker)
+      ...(picker && (next.window || next.pluginValues) && !stays({ ...getState(), ...next }, picker)
         ? { picker: null }
         : {}),
       ...(fewer
@@ -634,7 +640,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // プラグイン状態の値を next にする（開いた所が道具の組を使わなくなったら、右プレスメニューを閉じる: store/picker.ts）
   const writePluginValues = (next: PluginValues) => {
     const { picker } = getState()
-    const closes = picker && !pickerStays(defs.catalog.core, { ...getState(), pluginValues: next }, picker)
+    const closes = picker && !stays({ ...getState(), pluginValues: next }, picker)
     setState({ pluginValues: next, ...(closes ? { picker: null } : {}) })
   }
   const setPluginStates = (changes: readonly (readonly [id: string, at: PluginPlace, value: unknown])[]) => {
@@ -1115,7 +1121,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     // 右プレスメニューを開けたら、右クリックのメニューを閉じる（同時に開かない）
     openPicker: (id, at) => {
       const place = placeOpenedFrom(id)
-      const picker = place && pickerOpenedAt(defs.catalog.core, getState(), place, at)
+      const picker = place && pickerOpenedAt(defs.catalog.core, getState(), place, at, buttonShownIn(getState()))
       if (picker) commit({ picker, ...(getState().contextMenu ? { contextMenu: null } : {}) })
     },
     closePicker: () => {
@@ -1353,6 +1359,13 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     setHostStatus: hostStatus => setState({ hostStatus }),
     setHostPeers: hostPeers => setState({ hostPeers }),
     setHostPlugins: hostPlugins => setState({ hostPlugins }),
+    setPickerMenu: pickerMenu => {
+      const now = getState()
+      if (pickerMenu.length === now.pickerMenu.length && pickerMenu.every((c, i) => c === now.pickerMenu[i])) return
+      const { picker } = now
+      const closes = picker && !stays({ ...now, pickerMenu }, picker)
+      setState({ pickerMenu, ...(closes ? { picker: null } : {}) })
+    },
     addStoppedPlugins: plugins => {
       const { stoppedPlugins } = getState()
       if (plugins.every(p => stoppedPlugins.has(p))) return

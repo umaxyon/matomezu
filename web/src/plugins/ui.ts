@@ -198,13 +198,13 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:library-open",
       { either: ["@matomezu/base:binder-settings-opened", "@matomezu/base:page-settings"] },
     ],
-    // 右プレスメニューの右プレスボタン（ポインタを挟んで道具の並びの反対側に、横 1 列で並べる）
-    "@matomezu/base:picker-menu": [
-      "@matomezu/control-center:mailbox-area-go",
-      "@matomezu/control-center:library-area-go",
-      "@matomezu/control-center:projects-area-go",
-    ],
   },
+  // 右プレスメニューの右プレスボタン（ポインタを挟んで道具の並びの反対側に、横 1 列で並べる。道具の組が無い所では、ボタンだけをポインタの下に）
+  pickerMenu: [
+    "@matomezu/control-center:mailbox-area-go",
+    "@matomezu/control-center:library-area-go",
+    "@matomezu/control-center:projects-area-go",
+  ],
   // 右クリックのメニューの一番上の右プレスメニューは leadMenu が置く。紙（何も無い所）のメニューは、ページのタイプによらず同じ行を同じ順に並べる（TOP_ROWS・VIEW_ROWS・SPLIT_ROWS・SETTINGS_ROWS）。
   // 物のメニューは、そのタイプの編集・設定、区切って切り取り・コピー・貼り付け・複製、区切って重なり順、区切って削除の順
   leadMenu: ["@matomezu/base:tool-picker"],

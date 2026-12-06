@@ -209,3 +209,26 @@ test("ブックの紙で長押しすると、ポインタの下に右プレス�
   await expect(page.getByRole("img", { name: "紙" }).first()).toBeVisible()
   await expect(page.getByRole("region", { name: "郵便箱" })).toBeHidden()
 })
+
+test("道具を使わないコントロールセンターの郵便箱でも、Space で右プレスボタンだけがポインタの下に横に並び、書庫を押すと書庫になる", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  await longPress(page, await onPaper(page, 400, 300))
+  await page.mouse.up({ button: "right" })
+  await picker(page).getByRole("button", { name: "コントロールセンターの郵便箱を開く" }).click()
+  const mailbox = page.getByRole("region", { name: "郵便箱" })
+  await expect(mailbox).toBeVisible()
+  const box = (await mailbox.boundingBox())!
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  await page.mouse.move(at.x, at.y)
+  await page.keyboard.press("Space")
+  await expect(picker(page)).toBeVisible()
+  await expect(picker(page).locator(":scope > button:not([data-menu-command])")).toHaveCount(0)
+  await expect(picker(page).locator(":scope > button[data-menu-command]")).toHaveCount(3)
+  const library = picker(page).getByRole("button", { name: "コントロールセンターの書庫を開く" })
+  expect((await library.boundingBox())!.y).toBeGreaterThan(at.y)
+  await library.click()
+  await expect(picker(page)).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "書庫", exact: true }).first()).toHaveAttribute("aria-pressed", "true")
+})
