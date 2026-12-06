@@ -192,12 +192,12 @@ func (r runPlace) clears() bool {
 	return r.host != "" && slices.Contains(r.can, ptyrun.CanClear)
 }
 
-// typeAfterClear は、matomezu run に、セッション session の会話を空にするコマンド clear を打ち、間 wait を置いてから text を打つよう頼む（頼めなければ黙って続ける）。
-// clear は、このフックのプロセスが終わってから打たれる（AI のプログラムがターンを終えてから）
-func (r runPlace) typeAfterClear(session, clear string, wait time.Duration, text string) {
+// typeAfterClear は、matomezu run に、セッション session の会話を clear のやり方で空にしてから text を打つよう頼む（頼めなければ黙って続ける）。
+// 空にするコマンドは、このフックのプロセスが終わってから打たれ、断られたら（AI のプログラムがまだターンを終えていなければ）打ち直される
+func (r runPlace) typeAfterClear(session string, clear ptyrun.Clear, text string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	_ = ptyrun.TypeAfterClear(ctx, r.socket, session, clear, wait, text, os.Getpid())
+	_ = ptyrun.TypeAfterClear(ctx, r.socket, session, clear, text, os.Getpid())
 }
 
 // runHello は、ソケット socket の matomezu run ができる事と、会話を空にする頼みを待っているか（答えなければ無し）

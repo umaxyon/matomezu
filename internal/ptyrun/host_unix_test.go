@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -111,7 +112,7 @@ func TestTypeAfterClear(t *testing.T) {
 	if got, err := Hello(ctx, socket); err != nil || len(got.Can) != 2 || got.Can[0] != CanClear || got.Can[1] != CanWatch || got.Clearing {
 		t.Errorf("hello: %+v %v", got, err)
 	}
-	if err := TypeAfterClear(ctx, socket, "s1", "/clear", 50*time.Millisecond, "go on", 0); err != nil {
+	if err := TypeAfterClear(ctx, socket, "s1", Clear{Command: "/clear", Wait: 50 * time.Millisecond}, "go on", 0); err != nil {
 		t.Fatal(err)
 	}
 	want := "\x1b[200~/clear\x1b[201~\r\x1b[200~go on\x1b[201~\r"
@@ -184,10 +185,10 @@ func TestTypeAfterClearWaitsForDraft(t *testing.T) {
 	h.mu.Lock()
 	h.gate.Keys([]byte("ab"), time.Now().Add(-time.Minute))
 	h.mu.Unlock()
-	if err := TypeAfterClear(ctx, socket, "s1", "/clear", 10*time.Millisecond, "first", 0); err != nil {
+	if err := TypeAfterClear(ctx, socket, "s1", Clear{Command: "/clear", Wait: 10 * time.Millisecond}, "first", 0); err != nil {
 		t.Fatal(err)
 	}
-	if err := TypeAfterClear(ctx, socket, "s1", "/clear", 10*time.Millisecond, "second", 0); err != nil {
+	if err := TypeAfterClear(ctx, socket, "s1", Clear{Command: "/clear", Wait: 10 * time.Millisecond}, "second", 0); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(500 * time.Millisecond) // 待ちの上限（100ms）を過ぎても
@@ -221,7 +222,7 @@ func TestTypeAfterClearComesFirst(t *testing.T) {
 	if err := Notify(ctx, socket, EventIdle, "s1", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := TypeAfterClear(ctx, socket, "s1", "/clear", 500*time.Millisecond, "handoff", 0); err != nil {
+	if err := TypeAfterClear(ctx, socket, "s1", Clear{Command: "/clear", Wait: 500 * time.Millisecond}, "handoff", 0); err != nil {
 		t.Fatal(err)
 	}
 	clear := "\x1b[200~/clear\x1b[201~\r"
@@ -254,7 +255,7 @@ func TestTypeAfterClearWaitsForTheAsker(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = asker.Process.Kill() }()
-	if err := TypeAfterClear(ctx, socket, "s1", "/clear", 10*time.Millisecond, "handoff", asker.Process.Pid); err != nil {
+	if err := TypeAfterClear(ctx, socket, "s1", Clear{Command: "/clear", Wait: 10 * time.Millisecond}, "handoff", asker.Process.Pid); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(500 * time.Millisecond)
@@ -300,5 +301,68 @@ func TestOutputNotices(t *testing.T) {
 	h.gate.Note(EventIdle, "s")
 	if got := h.gate.Check("s", time.Unix(1000, 0).Add(Quiet)); got != VerdictType {
 		t.Errorf("after the answer: %v", got)
+	}
+}
+
+// refusingCLI は、会話を空にするコマンドが貼り付けられたら、始めの refuse 回は断りの文を出力に書く、AI のプログラムの代わり
+type refusingCLI struct {
+	typed  lockedBuffer
+	output io.Writer
+	mu     sync.Mutex
+	refuse int
+}
+
+func (c *refusingCLI) Write(p []byte) (int, error) {
+	if bytes.Contains(p, []byte("/clear")) {
+		c.mu.Lock()
+		refuse := c.refuse > 0
+		c.refuse--
+		c.mu.Unlock()
+		if refuse {
+			go c.output.Write([]byte("\x1b[31m\xe2\x96\xa0 '/clear' is disabled\x1b[0m while a task\r\n is in progress.\x1b[0m"))
+		}
+	}
+	return c.typed.Write(p)
+}
+
+// 会話を空にするコマンドが断られたら（AI のプログラムがまだターンの中なら）打ち直し、断られ続けたら文を打たずに降りる
+func TestTypeAfterClearRefused(t *testing.T) {
+	clear := "\x1b[200~/clear\x1b[201~\r"
+	for _, c := range []struct {
+		name   string
+		refuse int
+		want   string
+	}{
+		{"refused once", 1, clear + clear + "\x1b[200~go on\x1b[201~\r"},
+		{"refused always", clearTries, strings.Repeat(clear, clearTries)},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r, w := io.Pipe()
+			t.Cleanup(func() { w.Close() })
+			cli := &refusingCLI{output: w, refuse: c.refuse}
+			h, _, socket := serveHost(t, time.Second)
+			h.ptmx = cli
+			go h.output(r, io.Discard)
+			ctx := context.Background()
+			if err := Notify(ctx, socket, EventIdle, "s1", ""); err != nil {
+				t.Fatal(err)
+			}
+			if err := TypeAfterClear(ctx, socket, "s1", Clear{Command: "/clear", Refused: "is disabled while a task is in progress", Wait: 100 * time.Millisecond}, "go on", 0); err != nil {
+				t.Fatal(err)
+			}
+			deadline := time.Now().Add(5 * time.Second)
+			for time.Now().Before(deadline) {
+				if got, err := Hello(ctx, socket); err == nil && !got.Clearing {
+					break
+				}
+				time.Sleep(20 * time.Millisecond)
+			}
+			if got := cli.typed.String(); got != c.want {
+				t.Errorf("typed %q, want %q", got, c.want)
+			}
+			if got, err := Hello(ctx, socket); err != nil || got.Clearing {
+				t.Errorf("hello after: %+v %v, want not clearing", got, err)
+			}
+		})
 	}
 }

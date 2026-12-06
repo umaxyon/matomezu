@@ -107,7 +107,7 @@ func (codexStopCmd) Run() error {
 			return strings.TrimSuffix(due.String(), "\n")
 		},
 		clearThen: func(text string) {
-			run.typeAfterClear(hook.SessionID, codexprogram.ClearCommand, codexprogram.ClearWait, text)
+			run.typeAfterClear(hook.SessionID, ptyrun.Clear{Command: codexprogram.ClearCommand, Refused: codexprogram.ClearRefused, Wait: codexprogram.ClearWait}, text)
 		},
 	}))
 	return nil
