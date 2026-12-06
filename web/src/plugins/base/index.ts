@@ -448,7 +448,6 @@ export { OUTBOX_LETTER_WRITE_DIALOG } from "./mail"
 // Markdown の原文を読む・描いた文書が使う物（ほかのプラグインが使う。追加プラグインには matomezu から出す）
 export {
   drawsMarkdownImage,
-  isSourceText,
   MARKDOWN_DOCUMENT_TOKENS,
   MARKDOWN_PANE_MODES,
   type MarkdownAlign,

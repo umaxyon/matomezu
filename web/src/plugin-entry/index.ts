@@ -174,7 +174,6 @@ export {
   isAdminActorIn,
   isAnswerReceipt,
   isChosenAdminWorkroomIn,
-  isSourceText,
   isWorkroomPage,
   itemAiPlaced,
   itemMinimapMarks,
