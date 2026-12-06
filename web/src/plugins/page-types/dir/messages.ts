@@ -2,6 +2,17 @@
 import { defineMessages } from "../../../plugin-api"
 
 export const DIR_MESSAGES = defineMessages({
+  "Project layout": { en: "Project layout", ja: "プロジェクトの構成" },
+  "To show how the folders and files of a project are laid out, with what each is for": {
+    en: "To show how the folders and files of a project are laid out, with what each is for",
+    ja: "プロジェクトのフォルダとファイルの並びと、それぞれの役目を見せるとき",
+  },
+  "The source code": { en: "The source code", ja: "ソースコード" },
+  "Starts the app": { en: "Starts the app", ja: "アプリを起動する" },
+  "Talks to the server": { en: "Talks to the server", ja: "サーバーとやり取りする" },
+  Documents: { en: "Documents", ja: "資料" },
+  "How to use it": { en: "How to use it", ja: "使い方" },
+  "How to start": { en: "How to start", ja: "始め方" },
   Directory: { en: "Directory", ja: "ディレクトリ構成図" },
   "Directory editing in place": { en: "Directory editing in place", ja: "ディレクトリ構成図のその場の編集" },
   Pencil: { en: "Pencil", ja: "鉛筆" },
