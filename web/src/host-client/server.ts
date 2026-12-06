@@ -993,7 +993,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       }
       tell(net.focused())
       // 中身を持つステージエントリを名乗る（1 つずつ送り、答えが来たら最新の組を送る）。heldAs は答えを受けた名乗り。
-      // 名乗れなかったら、名乗っている間のまま RETRY_MS 待ち、そのときのつながりで名乗り直す（stopRetry はその待ちを止める）
+      // 名乗れなかったら、名乗っている間のまま RETRY_MS 待ち、そのときのつながりで名乗り直す（切れていれば、次の hello で名乗る。stopRetry はその待ちを止める）
       let heldAs: { client: string; entries: string } | null = null
       let holding = false
       let stopRetry = () => {}
@@ -1023,7 +1023,7 @@ export function serverClient(net: Net = browserNet): HostClient {
           logLine(`could not hold ${entries.length} entries as ${as}: ${why}; asking again in ${RETRY_MS}ms`)
           stopRetry = net.later(() => {
             holding = false
-            tellHeld()
+            if (watch.online()) tellHeld()
           }, RETRY_MS)
         }
         void net
