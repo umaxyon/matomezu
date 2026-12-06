@@ -1,5 +1,7 @@
 // 停滞: 生きている参加者のワークルームが作業中のまま、最後に呼ばれてから決まった長さが過ぎ、利用者を待っていない様子。
-// 決めるのは常駐だけで（常駐だけが知る事を使うため）、画面は常駐から受ける。常駐は、停滞した AI に 1 度だけ知らせる（stallNoticeOf の文）
+// 決めるのは常駐だけで（常駐だけが知る事を使うため）、画面は常駐から受ける。常駐は、停滞した AI に 1 度だけ知らせる（stallNoticeOf の文）。
+// 取り込みの促し: 作業中で利用者を待っていない AI がターンを終えたとき、作業のブランチにほかのブランチにもリモートにも無いコミットがあれば、
+// 取り込みを頼むか次に待つ物を書き留めるよう促す（mergeNudgeOf の文。常駐がブランチの先頭のコミットごとに 1 度送る）
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { sameWorkKey, type WorkKey } from "../../../core/folders"
 import { type RecordReader, type RecordSource, readerOf } from "../../../core/record-source"
@@ -51,6 +53,27 @@ const stallReadsOf = (catalog: CoreCatalog): readonly string[] => [
 // 時刻の文字 at（読めなければ NaN）
 const msOf = (at: string | undefined): number => (at ? Date.parse(at) : Number.NaN)
 
+// 読み口 read から、ワークルーム workroom が作業中で、その参加者が利用者を待っていないなら、作業のレコード（ほかは undefined。facts は常駐だけが知る様子）。
+// 停滞と取り込みの促しが共に使う
+function idleWorkIn(
+  catalog: CoreCatalog,
+  read: RecordReader,
+  workroom: string,
+  facts: StallFacts,
+): WorkKey | undefined {
+  if (facts.pendingApproval || facts.askingPermission) return undefined
+  const work = workroomWorkIn(catalog, read, workroom)
+  if (work === "unknown" || work.kind !== "working") return undefined
+  // 待つと答えた作業になってから、利用者がまだ話しかけていなければ、利用者の指示を待っている
+  if (work.afterSwitch === "wait" && !sameWorkKey(facts.talkedOn, work.key)) return undefined
+  if (awaitingMailsFrom(catalog, read, mailsInOrder(read.find(MAIL.id, [])), workroom).length > 0) return undefined
+  // 利用者の許しで待っていると名乗ってから、まだ次のターンが始まっていない
+  const allowed = msOf(workroomIn(read, workroom)?.waitAllowedAt)
+  const turn = msOf(facts.turnStartedAt)
+  if (!Number.isNaN(allowed) && (Number.isNaN(turn) || turn < allowed)) return undefined
+  return work.key
+}
+
 // 読み口 read から、ワークルーム workroom の参加者が、時点 nowMs に停滞しているか（facts は常駐だけが知る様子）
 function workroomStallIn(
   catalog: CoreCatalog,
@@ -59,24 +82,53 @@ function workroomStallIn(
   facts: StallFacts,
   nowMs: number,
 ): StallAnswer {
-  if (!facts.alive || facts.pendingApproval || facts.askingPermission) return NO_STALL
+  if (!facts.alive) return NO_STALL
   const called = msOf(facts.calledAt)
   if (Number.isNaN(called) || nowMs - called < STALL_AFTER_MS) return NO_STALL
-  const work = workroomWorkIn(catalog, read, workroom)
-  if (work === "unknown" || work.kind !== "working") return NO_STALL
-  // 待つと答えた作業になってから、利用者がまだ話しかけていなければ、利用者の指示を待っている
-  if (work.afterSwitch === "wait" && !sameWorkKey(facts.talkedOn, work.key)) return NO_STALL
-  if (awaitingMailsFrom(catalog, read, mailsInOrder(read.find(MAIL.id, [])), workroom).length > 0) return NO_STALL
-  // 利用者の許しで待っていると名乗ってから、まだ次のターンが始まっていない
-  const allowed = msOf(workroomIn(read, workroom)?.waitAllowedAt)
-  const turn = msOf(facts.turnStartedAt)
-  if (!Number.isNaN(allowed) && (Number.isNaN(turn) || turn < allowed)) return NO_STALL
+  const work = idleWorkIn(catalog, read, workroom, facts)
+  if (work === undefined) return NO_STALL
   return {
     stalled: true,
-    notice: stallNoticeOf(workTitleOf(catalog, read, work.key), nowMs - called),
+    notice: stallNoticeOf(workTitleOf(catalog, read, work), nowMs - called),
     plugin: kit.id,
   }
 }
+
+// AI のフックがターンの終わりに読んだ、作業のフォルダの git のブランチ
+export interface BranchFacts {
+  // ブランチの名前
+  readonly branch: string
+  // ほかのローカルのブランチにもリモートの参照にも無い、そのブランチのコミットの数
+  readonly only: number
+}
+
+// 取り込みの促しの答え: 促すなら、送る文 notice と、文を書いたプラグイン plugin と、促した作業のレコード work（常駐が 1 度の覚えに使う）
+export type MergeNudgeAnswer =
+  | { readonly nudge: false }
+  | { readonly nudge: true; readonly notice: string; readonly plugin: string; readonly work: WorkKey }
+
+// 読み口 source から、ターンを終えたワークルーム workroom の参加者に取り込みを促すか（facts は常駐だけが知る様子、branch はフックが読んだブランチ）
+export function workroomMergeNudgeFrom(
+  catalog: CoreCatalog,
+  source: RecordSource | undefined,
+  workroom: string,
+  facts: StallFacts,
+  branch: BranchFacts,
+): MergeNudgeAnswer {
+  if (branch.only <= 0) return { nudge: false }
+  const read = readerOf(catalog, source, stallReadsOf(catalog))
+  const work = idleWorkIn(catalog, read, workroom, facts)
+  if (work === undefined) return { nudge: false }
+  return { nudge: true, notice: mergeNudgeOf(workTitleOf(catalog, read, work), branch), plugin: kit.id, work }
+}
+
+// 取り込みの促しの文（title は作業の名前）
+const mergeNudgeOf = (title: string, { branch, only }: BranchFacts): string =>
+  `You ended your turn while holding your current work ${title}, not waiting for the user's answer, and your branch ${branch} has ` +
+  `${only === 1 ? "1 commit" : `${only} commits`} that no other branch and no remote has. ` +
+  "If the work is done, have it merged as your project's workflow tells (such as putting it in the merge queue or asking the administrator). " +
+  "If it is not done, write down what you wait for next (such as in your workroom note). " +
+  "If you are waiting for something matomezu does not know, such as a background task or the merge queue, just end your turn."
 
 // 読み口 source から、ワークルーム workroom の停滞の答え（workroomStallIn。読むのは stallReadsOf の種類だけ）
 export const workroomStallFrom = (

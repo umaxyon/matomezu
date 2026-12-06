@@ -150,6 +150,38 @@ func (e *Engine) WorkroomStall(workroom string, facts StallFacts, now time.Time,
 	return got.Stalled, got.Notice, got.Plugin, nil
 }
 
+// BranchFacts は、AI のフックがターンの終わりに読んだ、作業のフォルダの git のブランチ（base の stall.ts の BranchFacts）
+type BranchFacts struct {
+	Branch string `json:"branch"` // ブランチの名前
+	Only   int    `json:"only"`   // ほかのローカルのブランチにもリモートの参照にも無い、そのブランチのコミットの数
+}
+
+// WorkroomMergeNudge は、ターンを終えたワークルーム workroom の参加者に取り込みを促すか（促すなら、その AI に送る文 notice と、文を書いたプラグイン plugin と、促した作業のレコード work）。
+// 作業はレコードから決まるので、レコードを引く口 src を渡す
+func (e *Engine) WorkroomMergeNudge(workroom string, facts StallFacts, branch BranchFacts, src Source) (nudge bool, notice, plugin string, work *WorkKey, err error) {
+	f, err := json.Marshal(facts)
+	if err != nil {
+		return false, "", "", nil, err
+	}
+	b, err := json.Marshal(branch)
+	if err != nil {
+		return false, "", "", nil, err
+	}
+	defer e.lock(&err)()
+	e.source = src
+	defer func() { e.source = nil }()
+	var got struct {
+		Nudge  bool     `json:"nudge"`
+		Notice string   `json:"notice"`
+		Plugin string   `json:"plugin"`
+		Work   *WorkKey `json:"work"`
+	}
+	if err := json.Unmarshal([]byte(e.mergeNudge(workroom, string(f), string(b))), &got); err != nil {
+		return false, "", "", nil, err
+	}
+	return got.Nudge, got.Notice, got.Plugin, got.Work, nil
+}
+
 // WorkroomWorkKey は、ワークルーム workroom の作業のレコード（作業中でなければ nil）。作業はレコードから決まるので、レコードを引く口 src を渡す
 func (e *Engine) WorkroomWorkKey(workroom string, src Source) (key *WorkKey, err error) {
 	defer e.lock(&err)()
