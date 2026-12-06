@@ -5,11 +5,12 @@ import { useRef, useState } from "react"
 import { useMessages } from "../../../plugin-api/ui"
 import { moved } from "../../base"
 import { Grip, ModalForm, OneLineText, Problem, TextField, useGripDrag } from "../../base/ui"
+import { ColumnTypeFields } from "./ColumnTypeFields"
 import styles from "./DataDialog.module.css"
-import { applyColumns, type ColumnPlan } from "./draft"
+import { applyColumns, type ColumnPlan, kindOf, withKind } from "./draft"
 import { type GridState, withColumns } from "./grid"
 import { kit } from "./kit"
-import { type ColumnType, MAX_COLUMNS } from "./table"
+import { MAX_COLUMNS } from "./table"
 
 // 並べている列 1 つ（key は並べ替えの間も変わらない、このモーダルの中の名前）
 type PlanRow = ColumnPlan & { key: number }
@@ -72,28 +73,7 @@ export function ColumnsModal({
               value={r.name}
               onChange={e => edit(r.key, { name: e.target.value })}
             />
-            <select
-              aria-label={t("Column type")}
-              value={r.type}
-              onChange={e => edit(r.key, { type: e.target.value as ColumnType })}
-            >
-              <option value="number">{t("Number")}</option>
-              <option value="text">{t("Text")}</option>
-            </select>
-            <label className={styles.zero} data-hidden={r.type !== "number"}>
-              <input
-                type="checkbox"
-                checked={r.required !== true}
-                disabled={r.type !== "number"}
-                onChange={e => {
-                  const { required: _, ...rest } = r
-                  setPlan(p =>
-                    p.map(x => (x.key === r.key ? (e.target.checked ? rest : { ...rest, required: true }) : x)),
-                  )
-                }}
-              />
-              {t("Empty is 0")}
-            </label>
+            <ColumnTypeFields kind={kindOf(r)} onChange={kind => edit(r.key, withKind(r, kind))} />
             <button
               type="button"
               className={styles.remove}
