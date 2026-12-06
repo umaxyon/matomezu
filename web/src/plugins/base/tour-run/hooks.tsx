@@ -7,7 +7,7 @@ import { useSetPluginState } from "../../../ui/plugin-state-hooks"
 import { useReadState } from "../../../ui/store-context"
 import { kit } from "../kit"
 import type { TourSpot } from "./spot"
-import { type StartPlace, TOUR_RUN } from "./state"
+import { NOTHING_TO_REOPEN, type StartPlace, TOUR_RUN } from "./state"
 
 // ツアーを始める関数: 名 key（終わりを知るときに見分ける）と、スポットの並び spots。今の場所を、戻る先として覚える
 export function useStartTour(): (key: string, spots: readonly TourSpot[]) => void {
@@ -28,7 +28,7 @@ function startPlaceOf(win: Parameters<typeof currentScreen>[0] & Parameters<type
   const opened = stage === NO_STAGE ? undefined : stageIn(win, stage)?.opened
   const entry = openedEntry(opened)
   const page = opened !== undefined && opened !== NOTHING_OPENED && opened.kind === "page" ? opened.page : undefined
-  return { screen: screen.id, stage, to: entry ? openToOf(entry, page) : null }
+  return { screen: screen.id, stage, to: entry ? openToOf(entry, page) : NOTHING_TO_REOPEN }
 }
 
 function openToOf(entry: { kind: "book" | "page" | "binder"; id: string }, page: string | undefined): OpenTo {
