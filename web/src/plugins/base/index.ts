@@ -240,15 +240,19 @@ import {
   VARIABLE_PAGES,
 } from "./pages"
 import {
+  ADMIN_BOOK,
+  ADMIN_BOOK_PERMISSION,
   ADMIN_MARK,
   ADMIN_SET,
   CONTEXT_SCALE,
+  FOLLOW_ADMIN_BOOK,
   FOLLOW_HANDOFF_GONE,
   FOLLOW_WORK_CHANGED,
   FOLLOW_WORK_ENDED,
   FOLLOW_WORK_RENAMED,
   FOLLOW_WORKROOM_BOOK,
   JOIN_REQUEST_DIALOG,
+  NOTIFY_ADMIN_CHANGE,
   PARTICIPANT,
   PARTICIPANT_ACCEPT,
   PARTICIPANT_ALIVE,
@@ -501,18 +505,21 @@ export {
   adminWorkroom,
   adminWorkroomIn,
   aiUiText,
+  type BriefingPart,
   type ContextGauge,
   type ContextScale,
   contextGauge,
   type FoundWorkerBook,
   handoffDueIn,
   isAdminActor,
+  isAdminActorIn,
   isChosenAdminWorkroomIn,
   isWorkroomPage,
   JOINED_MESSAGE,
   joinedBriefingIn,
   leftTitleIn,
   myWorkdeskIn,
+  NO_ADMIN_BOOK,
   NO_AI_UI,
   NO_BRANCH,
   NO_CONTEXT_USE,
@@ -530,6 +537,7 @@ export {
   type WorkroomPage,
   type WorkroomRow,
   type WorkroomState,
+  withBackyardPages,
   withWorkerBook,
   withWorkroomBook,
   workerBookReadsOf,
@@ -844,12 +852,15 @@ export const BASE = defineBuiltin(
       AI_WRITTEN,
       RECIPIENT_PRESENT,
       PAGE_STAYS,
+      ADMIN_BOOK_PERMISSION,
     ],
     annotations: [NOTE, MARK],
     systemFolders: [DOCUMENTS, WORKROOMS, SCRAP_TRAY],
-    backyards: [TICKETS_HISTORY],
+    backyards: [TICKETS_HISTORY, ADMIN_BOOK],
     followSteps: [
       FOLLOW_WORKROOM_BOOK,
+      FOLLOW_ADMIN_BOOK,
+      NOTIFY_ADMIN_CHANGE,
       FOLLOW_WORK_ENDED,
       FOLLOW_WORK_RENAMED,
       FOLLOW_HANDOFF_GONE,
@@ -1219,6 +1230,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:ai-written": typeof AI_WRITTEN
     "@matomezu/base:recipient-present": typeof RECIPIENT_PRESENT
     "@matomezu/base:holds-nothing": typeof HOLDS_NOTHING
+    "@matomezu/base:admin-book": typeof ADMIN_BOOK_PERMISSION
   }
   interface AnnotationTable {
     "@matomezu/base:note": typeof NOTE
@@ -1231,6 +1243,7 @@ declare module "../../core/catalog" {
   }
   interface BackyardTable {
     "@matomezu/base:tickets-history": typeof TICKETS_HISTORY
+    "@matomezu/base:admin-book": typeof ADMIN_BOOK
   }
   interface ScreenTable {
     "@matomezu/base:book-screen": typeof BOOK_SCREEN_DEF

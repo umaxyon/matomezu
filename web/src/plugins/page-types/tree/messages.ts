@@ -1,4 +1,4 @@
-// ツリーのプラグインの文言（ページのタイプの名前、伸びる向きの設定、ページを作るダイアログ、ツリーのビュー）
+// ツリーのプラグインの文言（ページのタイプの名前、伸びる向きの設定、ページを作るダイアログ、ツリーのビュー、節のコピーと貼り付け）
 import { defineMessages } from "../../../plugin-api"
 
 export const TREE_MESSAGES = defineMessages({
@@ -25,6 +25,13 @@ export const TREE_MESSAGES = defineMessages({
   "Add child right": { en: "Add child right", ja: "右に子を足す" },
   Caption: { en: "Caption", ja: "キャプション" },
   Delete: { en: "Delete", ja: "削除" },
+  Cut: { en: "Cut", ja: "切り取り" },
+  Copy: { en: "Copy", ja: "コピー" },
+  Paste: { en: "Paste", ja: "貼り付け" },
+  "It was copied in another matomezu": {
+    en: "It was copied in another matomezu",
+    ja: "ほかの matomezu でコピーした物は貼れません",
+  },
   "Does not fit on the paper": { en: "Does not fit on the paper", ja: "紙に入りません" },
   "Node size": { en: "Node size", ja: "節の大きさ" },
   "Node shape": { en: "Node shape", ja: "節の形" },

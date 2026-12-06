@@ -84,6 +84,8 @@ export interface WindowActions {
   // スクリーンを 1 枚開いてカレントにし、開けたかを返す。def はスクリーンの定義の id、props は渡す値（定義の props の形）。
   // 機能台帳に無い定義・形に合わない値なら開かず、false を返す
   openScreen(def: string, props: unknown): boolean
+  // 定義 def の開いているスクリーン（複数なら最後にカレントにした 1 枚）をカレントスクリーンにし、カレントにできたかを返す（開いていなければ何もせず false）
+  showScreen(def: string): boolean
   // ブックを窓に出す: もう開いているブックスクリーンが在れば、それをカレントスクリーンにする。無ければ、新しいブックスクリーンで開く
   // （開いたままにする枚数を超えた分は、土台がカレントにしたのが古い物から閉じる）。page を言えば、そのページを開く（ブックの参照エントリの id なら、その参照エントリを開く）。無いブックなら何もせず false
   showBook(book: string, page?: string): boolean
@@ -283,6 +285,7 @@ export const REFUSED_WINDOW_ACTIONS: WindowActions = {
   showToast: () => "",
   dismissToast: NOTHING,
   openScreen: () => false,
+  showScreen: () => false,
   showBook: () => false,
   setScreenArrangement: NOTHING,
   replaceHistory: NOTHING,
@@ -321,6 +324,7 @@ const WINDOW_ACTIONS: { readonly [K in keyof WindowActions]: true } = {
   showToast: true,
   dismissToast: true,
   openScreen: true,
+  showScreen: true,
   showBook: true,
   setScreenArrangement: true,
   replaceHistory: true,

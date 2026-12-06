@@ -209,6 +209,7 @@ export {
   ToolSwitch,
   tabEntry,
   UserSettings,
+  useAdminBook,
   useAligns,
   useAliveNow,
   useAnchorRef,
