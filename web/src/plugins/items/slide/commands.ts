@@ -204,6 +204,7 @@ export const SLIDE_PASTE_AT = kit.defineCommand({
   performs: [PLACE],
   permissionScope: "opened-page",
   title: "Paste",
+  keyLabelFrom: kit.name("slide-paste-clipboard"),
   run: (ctx, a, args: { pointer?: Point } = {}) => {
     const clip = windowClipOf(ctx)
     if (!clip || !hasOpenedPage(ctx)) return

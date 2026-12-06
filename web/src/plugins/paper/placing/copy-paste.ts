@@ -154,6 +154,7 @@ export const PAPER_PASTE = kit.defineCommand({
   performs: [ITEM_PASTE.id],
   permissionScope: "opened-page",
   title: "Paste",
+  keyLabelFrom: kit.name("paper-paste-clipboard"),
   run: (ctx, a) => {
     pasteWindowClip(ctx, a)
   },
@@ -207,6 +208,7 @@ export const PAPER_PASTE_AT = kit.defineCommand({
   performs: [ITEM_PASTE.id],
   permissionScope: "opened-page",
   title: "Paste",
+  keyLabelFrom: kit.name("paper-paste-clipboard"),
   run: (ctx, a, args: { pointer?: Point }) => {
     const clip = clipIn(ctx)
     const at = args.pointer && ctx.toPaper(args.pointer)
