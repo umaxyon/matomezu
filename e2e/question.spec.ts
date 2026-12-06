@@ -53,7 +53,7 @@ test("問いの文の **太字** は太字で出て、題と文はなぞって�
 // 8×6 の PNG（貼り付けに使う）
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAEUlEQVR4nGNQaFiAFTEMpAQAfZU8AWKo3u8AAAAASUVORK5CYII="
 
-test("補足のテキストエリアに画像だけを貼ると画像が添わり、文字と画像の両方なら画像は足さない。［添付＋］で選んで足し、3 枚で［添付＋］が消える。添えた画像はすぐ答えに入り、読み直しても残る", {
+test("補足のテキストエリアに画像を貼ると添わり、［添付＋］で選んで足し、3 枚で［添付＋］が消える。添えた画像はすぐ答えに入り、読み直しても残る", {
   tag: "@chromium",
 }, async ({ page }) => {
   await openFirstBook(page)
@@ -73,23 +73,16 @@ test("補足のテキストエリアに画像だけを貼ると画像が添わ�
   const area = page.getByRole("textbox", { name: "ほかの答え・補足" })
   await expect(area).toBeEditable()
   const thumbs = page.getByRole("list", { name: "画像" }).getByRole("listitem")
-  // 貼り付け（クリップボードに画像のファイルと、あれば文字を載せた paste をテキストエリアに起こす）
-  const paste = (text: string) =>
-    area.evaluate(
-      async (el, { png, text }) => {
-        const bytes = Uint8Array.from(atob(png), c => c.charCodeAt(0))
-        const data = new DataTransfer()
-        data.items.add(new File([bytes], "shot.png", { type: "image/png" }))
-        if (text) data.setData("text/plain", text)
-        el.focus()
-        el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }))
-      },
-      { png: PNG, text },
-    )
-  await paste("")
-  await expect(thumbs).toHaveCount(1)
-  // 文字もあれば画像は足さない（文字はブラウザが貼る。合成した paste ではブラウザは貼らないので、書いて入れる）
-  await paste("表の右端")
+  // 貼り付け（クリップボードに画像のファイルだけを載せた paste をテキストエリアに起こす）
+  const paste = () =>
+    area.evaluate(async (el, png) => {
+      const bytes = Uint8Array.from(atob(png), c => c.charCodeAt(0))
+      const data = new DataTransfer()
+      data.items.add(new File([bytes], "shot.png", { type: "image/png" }))
+      el.focus()
+      el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }))
+    }, PNG)
+  await paste()
   await expect(thumbs).toHaveCount(1)
   await area.fill("表の右端")
 

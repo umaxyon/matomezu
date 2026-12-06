@@ -20,7 +20,7 @@ export const QUESTION_MESSAGES = defineMessages({
   "A choice no longer asked": { en: "A choice no longer asked", ja: "今は無い選択肢" },
   "“{text}”": { en: "“{text}”", ja: "「{text}」" },
   "{chosen} “{text}”": { en: "{chosen} “{text}”", ja: "{chosen}　「{text}」" },
-  "{count} images": { en: "{count} images", ja: "画像 {count} 枚" },
+  "Images: {count}": { en: "Images: {count}", ja: "画像 {count} 枚" },
   ", ": { en: ", ", ja: "、" },
   Questions: { en: "Questions", ja: "問い" },
   Check: { en: "Check", ja: "確かめる" },

@@ -394,7 +394,7 @@ function Review({
                 : answer.text
                   ? t("“{text}”", { text: answer.text })
                   : labels.join(t(", "))
-            const images = count > 0 ? t("{count} images", { count }) : ""
+            const images = count > 0 ? t("Images: {count}", { count }) : ""
             return (
               <li key={p.id}>
                 <button
