@@ -7,13 +7,7 @@ import { findPage, foundPage, pageById, pagesOf } from "../core/book"
 import { readLibrary } from "../core/book-read"
 import { type BulkFill, bulkActionOf, type LibraryRows, performBulk } from "../core/bulk"
 import type { CoreCatalog } from "../core/core-catalog"
-import {
-  type ActionOn,
-  type AIEditTicketChange,
-  isOnPage,
-  type RefreshRequest,
-  stopsOnEditLock,
-} from "../core/def/action"
+import { type ActionOn, type AIEditTicketChange, type RefreshRequest, stopsOnEditLock } from "../core/def/action"
 import type { OwnedHostMessage } from "../core/def/follow-step"
 import type { Received, SentPayload } from "../core/def/payload"
 import { binnedBetween } from "../core/entries"
@@ -114,13 +108,12 @@ type Output =
 
 declare const crypto: { randomUUID(): string }
 
-// 理由ごとの AI への説明
-const AI_REFUSALS: Record<Exclude<PerformedIn, { ok: true }>["reason"], string> = {
+// 理由ごとの AI への説明（規則の断り refused は、core がいつも何が当たらなかったかの文を添える）
+const AI_REFUSALS: Record<Exclude<Exclude<PerformedIn, { ok: true }>["reason"], "refused">, string> = {
   unknown: "there is no action with that id (see actions)",
   "bad-args": "the args do not match the action's args (see actions)",
   "not-allowed":
     "the page's type (or, for an action on the whole book, the action itself; or, for the library, the settings and the records, the control center) does not allow it",
-  refused: "the action's rules refuse it (for example the page or item does not exist); read_page to check",
   denied: "a permission step stopped it",
   "no-book":
     "there is no book with that id, nor a binder that is not in a book (see list_books and read_folder); an action that needs the book itself (its name, its settings, its lock) is not done on such a binder",
@@ -128,10 +121,6 @@ const AI_REFUSALS: Record<Exclude<PerformedIn, { ok: true }>["reason"], string> 
   "no-record": "there is no record with that id (on.record is the id of a record of the action's subject)",
   "needs-rows": "matomezu could not read what the action changes; try again",
 }
-
-// ページとアノテーションのほかが対象のアクションの、規則の断りの説明
-const REFUSED_OFF_PAGE =
-  "the action's rules refuse it (for example something it names does not exist); read what it names to check"
 
 // 断りに、AI への説明を添える（action は断られたアクションの id）
 function refusal(
@@ -170,12 +159,9 @@ function refusal(
   const kind = "kind" in done && done.kind !== undefined ? { kind: done.kind } : {}
   // 名前が重なった相手のシステムフォルダの印も、そのまま添える
   const mark = "systemFolder" in done && done.systemFolder !== undefined ? { systemFolder: done.systemFolder } : {}
-  if ("detail" in done && done.detail !== undefined)
+  if (done.reason === "refused" || ("detail" in done && done.detail !== undefined))
     return { ok: false, reason: done.reason, ...kind, ...mark, detail: done.detail }
-  // 規則の断りに read_page を勧めるのは、ページとアノテーションが対象のアクションだけ（ほかの対象では、ページを読んでも分からない）
-  const onPage = def !== undefined && isOnPage(def.target)
-  const detail = done.reason === "refused" && !onPage ? REFUSED_OFF_PAGE : AI_REFUSALS[done.reason]
-  return { ok: false, reason: done.reason, ...kind, detail }
+  return { ok: false, reason: done.reason, ...kind, detail: AI_REFUSALS[done.reason] }
 }
 
 export function perform(of: Assembled, input: Input): Output {

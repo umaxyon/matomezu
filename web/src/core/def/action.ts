@@ -153,7 +153,7 @@ type DelegatedNext<S extends DelegatedSubject> = S extends { held: ItemPage }
 export type Delegated<N> =
   | { ok: true; next: N; result: unknown; newIds: number }
   | { ok: false; reason: "unknown" | "no-page" | "bad-args" | "not-allowed" }
-  | { ok: false; reason: "refused"; declined?: Declined }
+  | { ok: false; reason: "refused"; declined: Declined }
 
 // アクションデリゲート（ctx.delegate）。手元の値（外のアクションと同じ種類の対象）に、ほかのアクションを行い、その所で使えるかを問う。
 // core が、引数の形と、perform と同じ使えるか（ページのタイプと付く先・コントロールセンター・行う者）と、id の振り方を見る。
