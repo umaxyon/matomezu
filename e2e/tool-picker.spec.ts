@@ -1,7 +1,9 @@
 import { expect, type Page, test } from "./fixtures"
+import { stillBox } from "./helpers/motion"
 import { onPaper } from "./helpers/paper"
 import { backToBook, openSettings } from "./helpers/settings"
-import { openWith, splitWith } from "./helpers/split"
+import { lowerLibrary, openWith, splitWith } from "./helpers/split"
+import { pickFromMenu } from "./helpers/stage-menu"
 import { picker, pickTool } from "./helpers/tool-picker"
 import { openFirstBook } from "./helpers/url"
 
@@ -208,4 +210,43 @@ test("ブックの紙で長押しすると、ポインタの下に右プレス�
   await page.goBack()
   await expect(page.getByRole("img", { name: "紙" }).first()).toBeVisible()
   await expect(page.getByRole("region", { name: "郵便箱" })).toBeHidden()
+})
+
+test("ブックの横に開いた書庫のスクリーンでは右の長押しで、道具を使わないコントロールセンターの郵便箱では Space で、右プレスボタンだけがポインタの下に横に並び（Escape で閉じる）、郵便箱・書庫を押すとコントロールセンターのその画面になる", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  // ブックの横に開いた書庫のスクリーン（道具を使わない）で右の長押し
+  await pickFromMenu(page, "書庫を開く", 0)
+  const lower = lowerLibrary(page).first()
+  await stillBox(lower)
+  const shelf = (await lower.boundingBox())!
+  const pressed = { x: shelf.x + shelf.width / 2, y: shelf.y + 10 }
+  await longPress(page, pressed)
+  await page.mouse.up({ button: "right" })
+  await expect(picker(page).locator(":scope > button:not([data-menu-command])")).toHaveCount(0)
+  expect((await picker(page).locator(":scope > button[data-menu-command]").first().boundingBox())!.y).toBeGreaterThan(
+    pressed.y,
+  )
+  // Escape で閉じても、書庫のスクリーンは開いたまま
+  await page.keyboard.press("Escape")
+  await expect(picker(page)).toHaveCount(0)
+  await expect(lower).toBeVisible()
+  await longPress(page, pressed)
+  await page.mouse.up({ button: "right" })
+  await picker(page).getByRole("button", { name: "コントロールセンターの郵便箱を開く" }).click()
+  const mailbox = page.getByRole("region", { name: "郵便箱" })
+  await expect(mailbox).toBeVisible()
+  const box = (await mailbox.boundingBox())!
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  await page.mouse.move(at.x, at.y)
+  await page.keyboard.press("Space")
+  await expect(picker(page)).toBeVisible()
+  await expect(picker(page).locator(":scope > button:not([data-menu-command])")).toHaveCount(0)
+  await expect(picker(page).locator(":scope > button[data-menu-command]")).toHaveCount(3)
+  const library = picker(page).getByRole("button", { name: "コントロールセンターの書庫を開く" })
+  expect((await library.boundingBox())!.y).toBeGreaterThan(at.y)
+  await library.click()
+  await expect(picker(page)).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "書庫", exact: true }).first()).toHaveAttribute("aria-pressed", "true")
 })

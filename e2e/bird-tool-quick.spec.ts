@@ -5,7 +5,7 @@ import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform, userPerform } from "./helpers/ai"
 import { chooseRecipient, directTab, noteText, tellStand } from "./helpers/note"
 import { storedRecords } from "./helpers/stored"
-import { boardEntered, showProjectBoard } from "./helpers/taskboard"
+import { boardEntered } from "./helpers/taskboard"
 import { picker, pickTool } from "./helpers/tool-picker"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
@@ -36,7 +36,6 @@ async function openOnTicket(page: Page) {
     ).ok,
   ).toBe(true)
   const board = page.locator(`[data-board="${project.id}"]`)
-  await showProjectBoard(board)
   const card = board.locator("[data-card]", { hasText: NAME })
   await expect(card).toBeVisible()
   const box = await boardEntered(board)

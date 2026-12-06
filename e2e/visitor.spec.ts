@@ -6,6 +6,7 @@ import { aiPerform, userPerform } from "./helpers/ai"
 import { writeNote } from "./helpers/note"
 import { addBox, items } from "./helpers/paper"
 import { storedRecords } from "./helpers/stored"
+import { showStoryMap } from "./helpers/taskboard"
 import { bookScreenUrl, CONTROL_CENTER_URL } from "./helpers/url"
 
 test("ビジターの窓は見るだけ: 札を出し、書く物を出さず、伝言は文だけ見せ、コントロールセンターに郵便箱と歯車が無い", async ({
@@ -94,6 +95,7 @@ test("ビジターの窓のタスクボードは、ストーリーの地図に�
   expect((await aiPerform(page, story)).ok).toBe(true)
   const v = await newVisitorPage()
   await v.goto(CONTROL_CENTER_URL)
+  await showStoryMap(v.locator(`[data-board="${project.id}"]`))
   await expect(v.getByText("ログイン")).toBeVisible()
   await expect(v.getByRole("button", { name: "プロジェクトボード" })).toBeVisible()
   await expect(v.getByRole("button", { name: "ストーリー", exact: true })).toHaveCount(0)

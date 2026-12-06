@@ -158,7 +158,8 @@ export function keyScopes(
 ): string[] {
   if (reach === "named") return [...scopes]
   if (open.menu) return [...scopes, "menu"]
-  if (open.picker) return [...scopes, "picker"]
+  // 右プレスメニューは焦点を取らないので、押した所の要素が名乗った範囲は、右プレスメニューの外の物（引かない）
+  if (open.picker) return ["picker"]
   if (open.dialog) return [...scopes, "dialog"]
   // カレントスクリーンがステージを並べないスクリーンの間は、ステージの範囲（stage・global・プレゼンテーションの範囲）を引かない
   if (open.center) return [...scopes, "screen"]
