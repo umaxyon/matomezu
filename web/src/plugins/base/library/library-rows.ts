@@ -43,6 +43,7 @@ export interface LibraryRow {
   systemFolder?: string // システムフォルダの定義の id
   referenceBinder?: true // バインダを指す参照エントリの行
   desk?: { bird: string; palette: string } // 作業机の行: そのワークルームの鳥と配色
+  crown?: true // ワークルームのフォルダの直下の管理者のブックの行（絵の左上に薄い王冠）
   nothingIn?: true // 作業机の下の、中に出す物も開く物も無い行（実のブックがまだ無いワーカーブック）。薄くしない
 }
 export const NO_TITLE = ""
@@ -93,7 +94,7 @@ function referenceRowOf(library: Library, r: ReferenceEntry): LibraryRow {
 }
 
 // フォルダ folder（書庫ホーム・ゴミ箱・フォルダ・ブック・バインダ。作業机とその下の行も）の直下の行（並びの順。フォルダが無ければ空）。
-// ワークルームのフォルダの直下は、作業机（shown.desks）。バックヤードを映すシステムフォルダの直下は、そのバックヤードの中のブック（shown.backyards）
+// ワークルームのフォルダの直下は、作業机（shown.desks）と、作業机が映さない管理者のブック（shown.backyards）。バックヤードを映すシステムフォルダの直下は、そのバックヤードの中のブック（shown.backyards）
 export function rowsIn(library: Library, folder: string, naming: Naming, shown: LibraryShown): readonly LibraryRow[] {
   const under = childrenOf(library.folders, folder, shown)
   if (under === undefined) {
@@ -118,8 +119,12 @@ interface DeskChild {
 // バックヤードを映すシステムフォルダなら、そのバックヤードの中のブックを実の id のまま）。ほかのフォルダなら undefined
 export function childrenOf(folders: Folders, folder: string, shown: LibraryShown): readonly DeskChild[] | undefined {
   const { desks } = shown
-  if (systemFolderOf(folders[folder]) === WORKROOMS.id) return desks.map(deskChild)
   const yard = shownBackyardUnder(shown, folders[folder])
+  if (systemFolderOf(folders[folder]) === WORKROOMS.id)
+    return [
+      ...desks.map(deskChild),
+      ...(yard === undefined ? [] : entriesIn(folders, backyardIdOf(yard)).map(r => crowned(shownChild(folders, r)))),
+    ]
   if (yard !== undefined) return entriesIn(folders, backyardIdOf(yard)).map(r => shownChild(folders, r))
   const place = deskPlaceOf(desks, folders, folder)
   if (place === undefined) return undefined
@@ -142,6 +147,12 @@ export function childrenOf(folders: Folders, folder: string, shown: LibraryShown
     }),
   }))
 }
+
+// 行 child に薄い王冠を付けた物
+const crowned = (child: DeskChild): DeskChild => ({
+  ...child,
+  row: (library, naming) => ({ ...child.row(library, naming), crown: true }),
+})
 
 // 映したバックヤードの中の物 r の行（実の id のまま。表に行の無い物は中へ入れない）
 const shownChild = (folders: Folders, r: AnyEntryRef): DeskChild => ({
