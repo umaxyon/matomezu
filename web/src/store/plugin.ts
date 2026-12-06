@@ -39,7 +39,7 @@ import { type AutoSkin, autoSkin } from "../core/skin"
 import { writtenValues } from "../core/theme"
 import { type Warning, warning } from "../core/warnings"
 import type { CommandDef } from "./commands/def"
-import type { DialogDef, DialogTaking, NewPageDialogArgs, PageSettingsArgs } from "./dialogs"
+import type { DialogDef, DialogTaking, NewPageDialogArgs } from "./dialogs"
 import {
   BASE_KEY_SCOPES,
   type DefaultKey,
@@ -168,22 +168,16 @@ type ShapeDialogCheck<P> = [WrongAdd<P> | WrongEdit<P>] extends [never]
         string]: "形の追加のダイアログは ShapeAddArgs、編集のダイアログは ShapeEditArgs を受ける"
     }
 
-// ページのタイプが名指すページを作るダイアログとページの設定のダイアログのうち、受ける値が合わないもの
-// （ページを作るダイアログは NewPageDialogArgs を受け、ページの設定のダイアログは PageSettingsArgs）
+// ページのタイプが名指すページを作るダイアログのうち、受ける値が合わないもの（ページを作るダイアログは NewPageDialogArgs を受ける）
 type PageDialogsOf<P> = P extends { pageTypes?: readonly (infer T)[] }
   ? T extends { dialogs?: infer G }
     ? NonNullable<G>
     : never
   : never
 type WrongPageAdd<P> = Exclude<AddOf<PageDialogsOf<P>>, DialogTaking<NewPageDialogArgs> | undefined>
-type SettingsDialogOf<G> = G extends { settings: infer S } ? S : never
-type WrongPageSettings<P> = Exclude<SettingsDialogOf<PageDialogsOf<P>>, DialogTaking<PageSettingsArgs> | undefined>
-type PageDialogCheck<P> = [WrongPageAdd<P> | WrongPageSettings<P>] extends [never]
+type PageDialogCheck<P> = [WrongPageAdd<P>] extends [never]
   ? unknown
-  : {
-      [id in (WrongPageAdd<P> | WrongPageSettings<P>) &
-        string]: "ページを作るダイアログは NewPageDialogArgs を受け、ページの設定のダイアログは PageSettingsArgs を受ける"
-    }
+  : { [id in WrongPageAdd<P> & string]: "ページを作るダイアログは NewPageDialogArgs を受ける" }
 
 // ページのタイプが足す・外すアクション（actions の add・without）のうち、ブック自身だけを変えるアクション（許可スコープが "book"。どのページのタイプでも決まらないので、書けない）
 type ContainerActionId = {
@@ -315,9 +309,10 @@ export function assemble(
     if (i.kind === "shape")
       for (const dialog of [i.dialogs?.add, i.dialogs?.edit])
         if (dialog !== undefined && !dialogIds.has(dialog)) problems.push(problem("E026", { id: i.id, dialog }))
-  for (const t of all("pageTypes"))
-    for (const dialog of [t.dialogs?.add, t.dialogs?.settings])
-      if (dialog !== undefined && !dialogIds.has(dialog)) problems.push(problem("E031", { id: t.id, dialog }))
+  for (const t of all("pageTypes")) {
+    const dialog = t.dialogs?.add
+    if (dialog !== undefined && !dialogIds.has(dialog)) problems.push(problem("E031", { id: t.id, dialog }))
+  }
   const appearanceIds = new Set(all("libraryAppearances").map(d => d.id))
   for (const s of all("screens"))
     for (const appearance of s.libraryAppearances ?? [])

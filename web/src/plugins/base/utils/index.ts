@@ -23,7 +23,6 @@ export {
   siblingsOf,
 } from "./lineup"
 export { type LinkTarget, linkTarget } from "./link-target"
-export { changeWithLock } from "./lock"
 export { MOTION_MS } from "./motion-ms"
 export { moved } from "./moved"
 export { hasOpenedPage, stagePageId } from "./opened-page"

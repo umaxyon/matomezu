@@ -218,6 +218,7 @@ export interface RefreshRequest {
 export interface Declined {
   declined: string
   kind?: string
+  message?: MessageKey // 画面に出す断りの文言（書けない選択肢に添えるなど。無ければ画面は自分の文言で知らせる）
 }
 
 // A は引数の形を通した後の値、I は渡す値（ArgsOf はこちら。省いてよい項目は I で省ける）

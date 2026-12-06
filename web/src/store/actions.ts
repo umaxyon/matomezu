@@ -2,7 +2,7 @@
 // 操作の名前の並びと、場所に向けた形・窓に向ける物だけを選んだ形を作る関数も持つ（中身を行うのは store.ts のインスタンス）
 
 import type { NO_PAGE } from "../core/book"
-import type { ActionId, DialogId, ItemId, SubjectId, ToolId } from "../core/catalog"
+import type { ActionId, DialogId, ItemId, MessageKey, SubjectId, ToolId } from "../core/catalog"
 import type { ActionOn, PageTarget } from "../core/def/action"
 import type { Point, Size } from "../core/geom"
 import type { ArgsOf, Refused, ResultOf, TargetOf } from "../core/perform"
@@ -42,11 +42,12 @@ export type Performed<Id extends ActionId> =
   | { ok: true; result: typeof SENT_TO_HOST; confirmed: Promise<Finished<Id> | HostRefused> }
 
 // ホストが断った（reason はホストの断りの理由。kind は断りの種類、permission は止めた認可ステップで、画面で行って断られたときの Refused の kind・permission と同じ。
-// ホストが言わなければ NO_REFUSAL_KIND・NO_DENIED_BY）
+// ホストが言わなければ NO_REFUSAL_KIND・NO_DENIED_BY。message は run が添えた、画面に出す断りの文言の鍵）
 export interface HostRefused {
   ok: false
   reason: string
   kind: string | typeof NO_REFUSAL_KIND
+  message?: MessageKey
   permission: string | typeof NO_DENIED_BY
   by: "host"
 }

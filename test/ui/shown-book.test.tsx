@@ -1,4 +1,4 @@
-// プレゼンテーションが描くブック（useShownBook）: ブックの設定のダイアログの下書き（アイテムもページも指さないもの）だけを、そのブックの設定の項目に重ねる
+// プレゼンテーションが描くブック（useShownBook）: ブックを指すダイアログの下書き（アイテムもページも指さないもの）だけを、そのブックの設定の項目に重ねる
 
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, render } from "@testing-library/react"
@@ -26,7 +26,7 @@ test("ブックを指す下書きは重なり、アイテムやページを指�
     newId: sequence(),
   })
   showFirstBook(instance)
-  instance.actions.openDialog("s1", "@matomezu/base:book-settings" as never, undefined as never)
+  instance.actions.openDialog("s1", "@matomezu/base:settings-dialog", { tab: "book" })
   let shown: Book | typeof NO_BOOK = NO_BOOK
   function Probe() {
     shown = useShownBook()

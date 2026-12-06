@@ -43,7 +43,7 @@ test("参加者がいるワークルームの作業机の下に、AI が足し�
   const empty = await onPaper(page, 900, 600)
   await page.mouse.click(empty.x, empty.y, { button: "right" })
   await page.getByRole("menu").getByRole("menuitem", { name: "ブックの設定" }).click()
-  const dialog = page.getByRole("dialog", { name: "ブックの設定" })
+  const dialog = page.getByRole("dialog", { name: "設定" })
   await expect(dialog.getByLabel("ブックの名前")).toHaveValue("e2e")
   await expect(dialog.getByRole("button", { name: "ブックをロックする" })).toHaveCount(0)
 })

@@ -115,6 +115,7 @@ type Output struct {
 	Permission    string                      `json:"permission,omitempty"`
 	Detail        string                      `json:"detail,omitempty"`
 	Kind          string                      `json:"kind,omitempty"`         // 断りの種類（アクションが添えた名前か、土台の種類。title-taken など）
+	Message       string                      `json:"message,omitempty"`      // アクションが添えた、画面に出す断りの文言の鍵（窓に返すだけで、AI には見せない）
 	SystemFolder  string                      `json:"systemFolder,omitempty"` // 名前が重なる断り（title-taken）で、重なった相手がシステムフォルダのときの、その印（定義の id）
 	At            *int                        `json:"at,omitempty"`           // 断られたアクションが何番目か（常駐のログにだけ使う）
 	Result        json.RawMessage             `json:"result,omitempty"`       // 最後のアクションの結果
