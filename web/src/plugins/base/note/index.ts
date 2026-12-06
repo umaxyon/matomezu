@@ -503,4 +503,5 @@ export const NOTE_KEYS = [
   kit.defineKey({ id: "note-send-mod-enter", key: "Mod+Enter", command: NOTE_SEND.id, scope: NOTE_TEXT_KEY_SCOPE.id }),
 ]
 
+export type { QuickActions, QuickPerform } from "./quick-actions"
 export { RECIPIENT_PRESENT } from "./recipient-present"

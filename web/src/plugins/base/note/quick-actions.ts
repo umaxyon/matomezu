@@ -24,7 +24,7 @@ export interface QuickActions {
   mark(workroom: string): MessageKey | undefined
 }
 
-export interface QuickNote {
+interface QuickNote {
   label: MessageKey
 }
 
@@ -36,7 +36,7 @@ export type QuickPerform = {
   refused?: MessageKey
 } & ({ args: unknown } | { choose: QuickChoose })
 
-export interface QuickChoose {
+interface QuickChoose {
   title: MessageKey
   options: readonly { label: string | { message: MessageKey }; args: unknown }[]
 }
