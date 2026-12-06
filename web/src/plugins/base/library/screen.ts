@@ -241,3 +241,10 @@ function expandLibrary(store: Store, screens: readonly Arranged[], value: unknow
   if (vacant !== NO_STAGE) store.closeStage(vacant)
   expandLowerRow(store, library)
 }
+
+// システムフォルダの下に映すレコードの行で、その持ち主が名乗ったコマンド command（開く・消す。shown-records.ts）を、呼ばれたスクリーンから呼ぶ
+export function callForRecord(ctx: ScreenCommandContext, a: CommandActions, command: string, record: string): void {
+  // 名乗りの id は実行時に決まるので、引数の形はそのコマンドが accepts で確かめる
+  const call = storeActionsOf(a).command as (at: string, id: string, args: unknown) => boolean
+  call(calledScreenIdOf(ctx), command, { record })
+}

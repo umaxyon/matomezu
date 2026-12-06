@@ -54,8 +54,9 @@ import { PAGE_CREATE } from "./page-create"
 import { LIBRARY_REFERENCE_ADD, LIBRARY_REFERENCE_REMOVE } from "./reference-actions"
 import { bookOfReference, referenceEntryOf } from "./reference-entries"
 import { LIBRARY_REVERT, libraryRevertArgs } from "./revert"
+import { callForRecord } from "./screen"
 import { unreadableShownIn } from "./show-unreadable"
-import { shownRecordRowsOf } from "./shown-records"
+import { recordFolderOf, type ShownRecordsDef, shownRecordRowsOf, shownRecordsDefsOf } from "./shown-records"
 import { type LibraryShown, libraryShownOf, libraryShownReadsOf } from "./shown-rows"
 import {
   LIBRARY_CHOOSING,
@@ -189,6 +190,14 @@ const holder = (ctx: ScreenCommandContext, named?: Named): string | undefined =>
   return entry !== undefined && !inBackyard(ctx.folders, entry) && holdsEntries(ctx.folders, entry) ? entry : undefined
 }
 
+// 扱う行が、システムフォルダの下に映すレコードの行なら、そのレコードの id と、行を映すシステムフォルダの名乗り（shown-records.ts。ほかの行なら undefined）
+function recordRowAt(ctx: ScreenCommandContext, named?: Named): { record: string; def: ShownRecordsDef } | undefined {
+  const id = named && "folder" in named ? undefined : entryOf(ctx, named)
+  const mark = id === undefined ? undefined : recordFolderOf(shownIn(ctx).records, id)
+  const def = mark === undefined ? undefined : shownRecordsDefsOf(ctx.catalog).get(mark)
+  return id !== undefined && def !== undefined ? { record: id, def } : undefined
+}
+
 // 開く行（行の id・種類・読めるか）。作業机とその下の行は、実の物の種類で開く（作業机・実の物が無い行は、フォルダとして）
 function openedRow(ctx: ScreenCommandContext, named?: Named) {
   const entry = named && "folder" in named ? undefined : entryOf(ctx, named)
@@ -303,13 +312,16 @@ export const LIBRARY_ENTRY_OPEN = kit.defineScreenCommand({
   run: (ctx, a, named: Named | undefined) => {
     const choosing = choosingIn(ctx)
     if (choosing) return openWhileChoosing(ctx, a, choosing, named)
+    const row = recordRowAt(ctx, named)
+    if (row) return callForRecord(ctx, a, row.def.open, row.record)
     const target = opening(ctx, named)
     if (!target) return
     if (target.to === "folder") return goTo(ctx, a, { id: target.folder, holder: target.folder, holds: true })
     openFromLibrary(ctx, a, target)
   },
   when: ctx => choosingIn(ctx) === undefined || !ctx.contextMenuOpen,
-  accepts: (ctx, named) => choosingIn(ctx) !== undefined || opening(ctx, named) !== undefined,
+  accepts: (ctx, named) =>
+    choosingIn(ctx) !== undefined || recordRowAt(ctx, named) !== undefined || opening(ctx, named) !== undefined,
 })
 
 // 分割で開く: ブックとその中のページ・ワーカーブックを、呼ばれたスクリーンを起点に上下に分けて窓に出す（右クリックのメニューの「分割で開く」と Mod+Enter。窓が低ければ窓いっぱいに）
@@ -487,6 +499,9 @@ export const LIBRARY_ENTRY_TRASH = kit.defineScreenCommand({
   title: "Move to trash",
   performs: [ENTRY_TRASH.id, ENTRY_REMOVE.id, LIBRARY_REFERENCE_REMOVE.id], // 中の物は、開いたダイアログが entry-remove を行う
   run: (ctx, a, named: Named | undefined) => {
+    // 映すレコードの行は、名乗った消すコマンドに任せる（確かめはそのコマンドが出す）
+    const row = recordRowAt(ctx, named)
+    if (row) return row.def.remove === undefined ? undefined : callForRecord(ctx, a, row.def.remove, row.record)
     // 参照エントリの行は、確かめずに消す（Delete キーは、このコマンドにだけ結ぶ）
     const ref = referenceAt(ctx, entryOf(ctx, named))
     if (ref) return removeReferenceIn(ctx, a, ref)
@@ -505,10 +520,15 @@ export const LIBRARY_ENTRY_TRASH = kit.defineScreenCommand({
   },
   when: () => true,
   // 参照エントリはいつも（確かめずに消す）。ほかは、名指した物は直下の物だけ。キーからは中の物も（消す前に確かめる）
-  accepts: (ctx, named) =>
-    referenceAt(ctx, entryOf(ctx, named)) !== undefined ||
-    handled(ctx, trashes, named) !== undefined ||
-    (!(named && ("entry" in named || "folder" in named)) && handled(ctx, removes, named) !== undefined),
+  accepts: (ctx, named) => {
+    const row = recordRowAt(ctx, named)
+    if (row) return row.def.remove !== undefined
+    return (
+      referenceAt(ctx, entryOf(ctx, named)) !== undefined ||
+      handled(ctx, trashes, named) !== undefined ||
+      (!(named && ("entry" in named || "folder" in named)) && handled(ctx, removes, named) !== undefined)
+    )
+  },
 })
 
 // 参照エントリ id と、それを置いたブック（id が参照エントリでなければ undefined）

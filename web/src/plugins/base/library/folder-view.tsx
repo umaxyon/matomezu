@@ -2,11 +2,14 @@
 // フォルダの中身の一覧の代わりにそれを描く。名乗れるのは、物を置かせない印（holdsNothing）のあるシステムフォルダだけ（中に物が在っても見えなくなるため。違えば台帳アセンブルで E141 の error）
 import type { ReactNode } from "react"
 import type { SlotId } from "../../../core/catalog"
+import { NO_STATE } from "../../../core/def/plugin-state"
 import { problem } from "../../../core/errors"
 import { defineWidget } from "../../../ui/layout"
 import type { UiCatalogCheckDef } from "../../../ui/plugin"
+import { usePluginState } from "../../../ui/plugin-state-hooks"
 import { kit } from "../kit"
 import { type PlaceInSlot, placeIn } from "../utils/place-in"
+import { LIBRARY_PICKED } from "./state"
 
 export const SYSTEM_FOLDER_VIEW = kit.name("system-folder-view")
 
@@ -26,6 +29,12 @@ export const defineSystemFolderView = <const Id extends string>(def: {
     ...(def.opens ? { opens: def.opens } : {}),
     view: def.view,
   })
+
+// システムフォルダのビューが、描いている書庫の画面で選んでいる行の id を読む（ツリー・書庫の検索で選んだ、映すレコードの行（shown-records.ts）など。選んでいなければ undefined）
+export function useSystemFolderPicked(): string | undefined {
+  const picked = usePluginState(kit, LIBRARY_PICKED)
+  return picked === NO_STATE ? undefined : picked
+}
 
 export const SYSTEM_FOLDER_VIEW_CHECK: UiCatalogCheckDef = (plugins, ui) => {
   const holds = new Set(
