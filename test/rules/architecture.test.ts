@@ -324,6 +324,7 @@ const HIDDEN_MOUTHS: Readonly<Record<string, string>> = {
   "store/commands/def:windowNowOf": "コマンドに渡した操作の中の、窓の今の状態を読む口",
   "store/commands/def:windowDefsOf": "コマンドに渡した操作の中の、窓の機能台帳と行う人",
   "store/commands/def:enabledHereOf": "コマンドに渡した文脈の中の、同じ場所でほかのコマンドを今押せるかの決め方",
+  "store/commands/def:pickerOpenableOf": "コマンドに渡した文脈の中の、その所で右プレスメニューを開けるかの決め方",
   "store/commands:isPerformable": "store の中の、コマンドの呼び方（called）と押せるかの決め方（performable）",
   "store/commands:isPermitted": "store の中の、コマンドの呼び方（called）と許可スコープの所での決め方（allowed）",
 }
