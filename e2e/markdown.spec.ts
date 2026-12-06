@@ -25,15 +25,16 @@ test("紙を置かずに、ソースとプレビューを左右に並べて開�
   // 紙（A4）より狭いペインでは、紙の幅のまま縮めて収める（横にはみ出さない）
   const article = (await pane(page, "プレビュー").locator("article").boundingBox())!
   expect(article.width).toBeLessThanOrEqual(preview.width)
-  const button = (name: string) => page.getByRole("toolbar", { name: "ペイン" }).getByRole("button", { name })
+  const button = (name: string) =>
+    page.getByRole("toolbar", { name: "ペイン" }).getByRole("button", { name, exact: true })
   await expect(button("左右に並べる")).toHaveAttribute("aria-pressed", "true")
 
-  await button("プレビューだけ").click()
+  await button("プレビュー").click()
   await expect(pane(page, "ソース")).toHaveCount(0)
   await expect(pane(page, "プレビュー")).toBeVisible()
-  await expect(button("プレビューだけ")).toHaveAttribute("aria-pressed", "true")
+  await expect(button("プレビュー")).toHaveAttribute("aria-pressed", "true")
   await expect(button("左右に並べる")).toHaveAttribute("aria-pressed", "false")
-  await button("ソースだけ").click()
+  await button("ソース").click()
   await expect(pane(page, "ソース")).toBeVisible()
   await expect(pane(page, "プレビュー")).toHaveCount(0)
 
@@ -132,7 +133,8 @@ test("並べ方を選んでいないとき、空のページは左右で開き�
   page,
 }) => {
   await newMarkdownBook(page)
-  const button = (name: string) => page.getByRole("toolbar", { name: "ペイン" }).getByRole("button", { name })
+  const button = (name: string) =>
+    page.getByRole("toolbar", { name: "ペイン" }).getByRole("button", { name, exact: true })
   await expect(button("左右に並べる")).toHaveAttribute("aria-pressed", "true")
   await pane(page, "ソース").getByRole("textbox").click()
   await page.keyboard.type("# 見出し")
@@ -141,7 +143,7 @@ test("並べ方を選んでいないとき、空のページは左右で開き�
   expect(urlStages(page)[0]?.s).toBeUndefined() // 開いたときに決めた並べ方は場所に入れない
   await page.reload()
   await expect(pane(page, "ソース")).toHaveCount(0)
-  await expect(button("プレビューだけ")).toHaveAttribute("aria-pressed", "true")
+  await expect(button("プレビュー")).toHaveAttribute("aria-pressed", "true")
   await button("左右に並べる").click()
   await expect.poll(() => urlStages(page)[0]?.s).toBeTruthy()
   await page.reload()
@@ -178,6 +180,19 @@ test("プレビューのペインの右クリックで、設定を開いてペ�
   await dialog.getByRole("button", { name: "閉じる" }).click()
   await expect(dialog).toBeHidden()
   await expect(page.getByRole("tab", { name: "1 章" })).toBeVisible()
+})
+
+test("プレビューのペインの右クリックのメニューで、上の行のボタンと同じ 4 つの並べ方を選べる", async ({ page }) => {
+  await newMarkdownBook(page)
+  const menu = page.getByRole("menu")
+  await pane(page, "プレビュー").click({ button: "right", position: { x: 60, y: 120 } })
+  await expect(menu.getByRole("menuitem")).toContainText(["ソース", "左右に並べる", "上下に並べる", "プレビュー"])
+  await menu.getByRole("menuitem", { name: "プレビュー", exact: true }).click()
+  await expect(pane(page, "ソース")).toHaveCount(0)
+  await pane(page, "プレビュー").click({ button: "right", position: { x: 60, y: 120 } })
+  await menu.getByRole("menuitem", { name: "上下に並べる" }).click()
+  const top = (await pane(page, "プレビュー").boundingBox())!
+  expect((await pane(page, "ソース").boundingBox())!.y).toBeGreaterThan(top.y)
 })
 
 test("ソースのペインに書くと描いた文書が変わる（読むのは Web Worker）。Tab キーは Tab 文字を書き、続けて書いた物を Mod+Z で元に戻し、Mod+Shift+Z でやり直す", async ({
@@ -444,7 +459,7 @@ test("ミニマップと拡大縮小は、プレビューを見せている間�
   expect(await fontSize()).toBe(sourceHeight)
   await page.keyboard.press("Escape")
   // ソースだけ: ミニマップは出ない（右プレスメニューは出る）
-  await page.getByRole("toolbar", { name: "ペイン" }).getByRole("button", { name: "ソースだけ" }).click()
+  await page.getByRole("toolbar", { name: "ペイン" }).getByRole("button", { name: "ソース", exact: true }).click()
   await openPicker(page)
   await expect(map(page)).toHaveCount(0)
   await page.keyboard.press("Escape")
