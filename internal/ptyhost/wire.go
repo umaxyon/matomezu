@@ -89,7 +89,7 @@ func roundTrip(ctx context.Context, socket string, req request) (reply, error) {
 }
 
 // SocketDir は、主がソケットを置く、利用者ごとのフォルダ（ホームの下の .matomezu/run）。
-// AI のプログラムは MCP に HOME などわずかな環境変数しか継がないことがある（Codex は XDG_RUNTIME_DIR・TMPDIR・MATOMEZU_HOME も継がない）ので、ホームだけで決める
+// AI のプログラムは、MCP に HOME のほかの環境変数を継がないことがあるので、ホームだけで決める
 func SocketDir() string {
 	h, err := os.UserHomeDir()
 	if err != nil {
