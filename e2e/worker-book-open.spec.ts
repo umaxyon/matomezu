@@ -104,7 +104,7 @@ test("ワーカーブックは、番号の行のダブルクリックで全画�
   )
   expect(added, JSON.stringify(added)).toMatchObject({ ok: true })
   const line = page.locator("[data-workroom]").filter({ hasText: "ひま" }).locator("[data-current-line]")
-  await expect(line).toContainText("（空き）")
+  await expect(line).toContainText("（管理中）") // 1 人目のワーカーは受け入れで管理者になる
 
   // ダブルクリックは 2 択を出さずに全画面で開く
   await line.dblclick()
