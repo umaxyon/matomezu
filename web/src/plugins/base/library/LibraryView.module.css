@@ -570,6 +570,10 @@
   border-radius: 4px;
   font-size: 13px;
 }
+/* 帯の中で行を改める部分（入っていないプラグインの、入れるコマンドの行） */
+.guideLine {
+  flex-basis: 100%;
+}
 .guide code {
   user-select: all;
 }

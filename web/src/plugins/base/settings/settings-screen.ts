@@ -5,7 +5,6 @@ import { kit } from "../kit"
 // 設定カテゴリのスロット（設定画面を開いたステージを渡す）
 export const SETTINGS_CATEGORIES = kit.name("settings-categories")
 
-// category は、開いたときに選んでおく設定カテゴリのウィジェットの id（無ければ先頭）
 // 設定画面のダイアログを開く値: category は初めに選んでおく設定カテゴリのウィジェットの id、focus はその設定カテゴリへの絞り込みの値（category-focus.tsx）
 export interface SettingsDialogArgs {
   category?: string
