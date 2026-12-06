@@ -7,6 +7,7 @@ import { screenOf } from "../../../../web/src/core/window"
 import { CLIPBOARD_KEYS } from "../../../../web/src/host-client/window-io"
 import { clipOfData, clipText } from "../../../../web/src/plugins/page-types/tree/clip"
 import type { NewNode, TreeRoot } from "../../../../web/src/plugins/page-types/tree/node"
+import type { StoreOptions } from "../../../../web/src/store/state"
 import { TREE, testBook, testPage } from "../../../lineup"
 import { newStore } from "../../../support"
 
@@ -28,7 +29,7 @@ const treeBook = (grow = "right") =>
     testPage(TREE, "p2", { title: "2", root: { id: "s", caption: "S" } } as never),
   ])
 
-const ready = (options: { grow?: string; clipboardEventOf?: (key: string) => never } = {}) => {
+const ready = (options: { grow?: string; clipboardEventOf?: StoreOptions["clipboardEventOf"] } = {}) => {
   const store = newStore({
     books: [treeBook(options.grow)],
     ...(options.clipboardEventOf ? { clipboardEventOf: options.clipboardEventOf } : {}),
@@ -148,7 +149,7 @@ const transfer = () => {
   }
 }
 const HOST = "http://localhost:1"
-const readyClip = () => ready({ clipboardEventOf: (key => CLIPBOARD_KEYS[key]) as never })
+const readyClip = () => ready({ clipboardEventOf: key => CLIPBOARD_KEYS[key] })
 const SCOPES = ["@matomezu/tree:tree"]
 
 test("キーのコピーは、字下げしたキャプションの字も書き、別の窓のキーの貼り付けがそれを貼る", () => {
