@@ -172,8 +172,9 @@ test("ブックの紙で長押しすると、ポインタの下に右プレス�
   for (const b of boxes) {
     expect(b.y).toBeGreaterThan(at.y)
     expect(b.y).toBe(boxes[0]!.y)
-    await expect(picker(page).getByRole("button", { name: names[0]! })).toHaveAttribute("aria-pressed", "false")
   }
+  for (const name of names)
+    await expect(picker(page).getByRole("button", { name })).toHaveAttribute("aria-pressed", "false")
   expect(boxes[0]!.x).toBeLessThan(boxes[1]!.x)
   await picker(page).getByRole("button", { name: names[0]! }).click()
   await expect(picker(page)).toHaveCount(0)

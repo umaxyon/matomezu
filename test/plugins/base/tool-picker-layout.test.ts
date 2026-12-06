@@ -123,7 +123,7 @@ test("紙の無いステージ（NO_MAP）では、ミニマップを置かず�
 
 describe("右プレスボタン", () => {
   const buttonBoxes = (l: PickerLayout) => l.buttons.map(s => ({ x: s.x, y: s.y, w: ICON, h: ICON }))
-  test("ボタンが無ければ、今までと同じ置き方", () => {
+  test("ボタンが無ければ、道具とミニマップだけの置き方のまま", () => {
     const at = { x: 600, y: 400 }
     const l = pickerSlots(at, 3, map, view)
     expect(withButtons(l, at, 0, view)).toBe(l)
