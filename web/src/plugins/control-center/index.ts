@@ -9,6 +9,7 @@ import {
   type PROJECTS_AREA_SHOW,
 } from "./content-areas"
 import {
+  ADMIN_SET_DIALOG,
   CONTENT_AREA,
   CONTROL_CENTER,
   CONTROL_CENTER_SCREEN,
@@ -31,7 +32,7 @@ export const CONTROL_CENTER_PLUGIN = defineBuiltin(
     controlCenters: [CONTROL_CENTER],
     screens: [CONTROL_CENTER_SCREEN],
     pluginStates: [CONTENT_AREA, PICKED, LIBRARY_MAXIMIZED, MAILBOX_MAXIMIZED],
-    dialogs: [WORKROOM_LEAVE_DIALOG, REFRESH_ASK_DIALOG],
+    dialogs: [WORKROOM_LEAVE_DIALOG, REFRESH_ASK_DIALOG, ADMIN_SET_DIALOG],
     commands: [...CONTENT_AREA_COMMANDS],
     keys: [...CONTENT_AREA_KEYS],
   }),
@@ -58,6 +59,7 @@ declare module "../../core/catalog" {
   interface DialogTable {
     "@matomezu/control-center:workroom-leave": typeof WORKROOM_LEAVE_DIALOG
     "@matomezu/control-center:refresh-ask": typeof REFRESH_ASK_DIALOG
+    "@matomezu/control-center:admin-set": typeof ADMIN_SET_DIALOG
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
 }

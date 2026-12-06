@@ -1,5 +1,5 @@
 // 作業机: 書庫の画面が、ワークルームのフォルダの下に映す、今参加者がいるワークルームごとの行。その下にワーカーブック（workerBookOf が引く、tickets-history の中の実のブック）を映し、
-// 作業中なら、その下にワークルーム自身のブック（在れば）も映す。
+// 作業中なら、その下にワークルーム自身のブック（在れば）も、管理者のワークルームなら、その下に管理者のブック（在れば）も映す。
 // データには書かない（書庫の画面が、ワークルームと参加者のレコードと書庫の表から出す）
 import type { MessageKey } from "../../../core/catalog"
 import type { CoreCatalog } from "../../../core/core-catalog"
@@ -10,13 +10,15 @@ import type { Records } from "../../../core/records"
 import type { Bird } from "../birds"
 import { originalPalette } from "../birds/colors"
 import { ADMIN_MARK, PARTICIPANT, type Workroom } from "."
+import { adminBookIn } from "./admin-book"
 import { workerBookIn } from "./my-workdesk"
 import { adminRoomOf } from "./rows"
 import { foundWorkerBookOf, NO_WORKER_BOOK, workerBookReadsOf, workerBookWorkOf } from "./worker-book"
 import { WORKROOM, workroomIn } from "./workroom"
 
 // 作業机 1 つ: ワークルーム room の id・名前 title・鳥 bird と配色 palette、ワーカーブックの名前 bookTitle と、実のブックの id book（まだ無ければ undefined）、
-// 作業中なら、ワークルーム自身のブックの id own（作業中でないか、まだ無ければ undefined。そのときワーカーブックがワークルーム自身のブック）
+// 作業中なら、ワークルーム自身のブックの id own（作業中でないか、まだ無ければ undefined。そのときワーカーブックがワークルーム自身のブック）、
+// 管理者のワークルームなら、管理者のブックの id admin（ほかと、まだ無ければ undefined）
 export interface Workdesk {
   room: string
   title: string
@@ -25,6 +27,7 @@ export interface Workdesk {
   bookTitle: string
   book: string | undefined
   own: string | undefined
+  admin: string | undefined
 }
 
 // 作業机を出すのに読むレコードの種類（ワーカーブックを引くのに読む物と、参加者・管理者の印）
@@ -49,6 +52,7 @@ export function workdesksOf(catalog: CoreCatalog, read: RecordReader, folders: F
   })
   const admin = adminRoomOf(read.record(ADMIN_MARK.id, "admin") as { workroom: string } | undefined, rooms)
   const ordered = [...rooms.filter(r => r.id === admin), ...rooms.filter(r => r.id !== admin)]
+  const adminBook = admin === undefined ? undefined : adminBookIn(folders)
   return [...new Map(ordered.map(r => [r.id, r])).values()].map(room => {
     const { title, found, own } = workerBookIn(catalog, read, folders, room.id)
     return {
@@ -59,6 +63,7 @@ export function workdesksOf(catalog: CoreCatalog, read: RecordReader, folders: F
       bookTitle: title,
       book: found === NO_WORKER_BOOK ? undefined : found.book,
       own,
+      admin: room.id === admin ? adminBook : undefined,
     }
   })
 }
