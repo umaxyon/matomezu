@@ -24,6 +24,17 @@ type row struct {
 	version int64
 	// meta は、ページの行の、ページメタだけの行（中身を持たない窓に渡すときに作って覚える。本文を替えると行ごと替わるので、古い物は残らない）
 	meta json.RawMessage
+	// hidden は、ページの行が隠しページか（ページメタの hidden。覚えるときに 1 度だけ読む。フォルダの行は持たない）
+	hidden bool
+}
+
+// newPageRow は、ページの本文 body を覚える形にする
+func newPageRow(body json.RawMessage, version int64) row {
+	var meta struct {
+		Hidden bool `json:"hidden"`
+	}
+	_ = json.Unmarshal(body, &meta)
+	return row{body: body, version: version, hidden: meta.Hidden}
 }
 
 // folderRow は、フォルダの 1 行と、その役（folderRole）と lineup の id だけのエントリの id（覚えるときに 1 度だけ読む）
@@ -156,7 +167,7 @@ func (h *Hub) loadTables() error {
 	}
 	h.pages = map[string]row{}
 	for _, p := range pages {
-		h.pages[p.ID] = row{body: p.Body, version: p.Version}
+		h.pages[p.ID] = newPageRow(p.Body, p.Version)
 	}
 	h.folders = map[string]folderRow{}
 	for _, f := range folders {
@@ -324,7 +335,7 @@ func (h *Hub) entriesNotInBooks() []string {
 }
 
 // entryNotInBook は、ブックに入っていないページ page の行をエンジンへ渡すときの、渡すエントリの id: 書庫ホームかフォルダの直下のページならそのページ、
-// その直下のバインダの中のページならそのバインダ。ブックの中・ゴミ箱の中・どのフォルダにも入っていない・無いページなら空（h.mu を持って呼ぶ）
+// その直下のバインダの中のページならそのバインダ。ブックの中・ゴミ箱の中・隠しページ・どのフォルダにも入っていない・無いページなら空（h.mu を持って呼ぶ）
 func (h *Hub) entryNotInBook(page string) string {
 	if _, ok := h.pages[page]; !ok || h.outOfSight(page) || h.bookOfEntry(page) != "" {
 		return ""
@@ -549,7 +560,7 @@ func (h *Hub) Referred(kind, id string) (Referred, bool) {
 			var page struct {
 				Title string `json:"title"`
 			}
-			if row, ok := h.pages[p]; ok && json.Unmarshal(row.body, &page) == nil {
+			if row, ok := h.pages[p]; ok && !h.outOfSight(p) && json.Unmarshal(row.body, &page) == nil {
 				found.Pages = append(found.Pages, ReferredPage{ID: p, Title: page.Title})
 			}
 		}

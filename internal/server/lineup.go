@@ -129,3 +129,67 @@ func withLineup(body json.RawMessage, lineup []json.RawMessage) (json.RawMessage
 	book["lineup"] = raw
 	return json.Marshal(book)
 }
+
+// shownLineup は、並び entries から、見せない物 unseen（ページの id を受ける）のページを除いた並び（バインダの中のページも除き、バインダは残す）と、除いた物が在るか。
+// 除く物が無ければ entries のまま。読めない要素はそのまま残す
+func shownLineup(entries []json.RawMessage, unseen func(id string) bool) ([]json.RawMessage, bool) {
+	out := make([]json.RawMessage, 0, len(entries))
+	changed := false
+	for _, e := range entries {
+		kept, dropped := shownEntry(e, unseen)
+		changed = changed || dropped
+		if kept != nil {
+			out = append(out, kept)
+		}
+	}
+	if !changed {
+		return entries, false
+	}
+	return out, true
+}
+
+// shownEntry は、並びの要素 e の見せる形（除くページなら nil）と、e から変えたか
+func shownEntry(e json.RawMessage, unseen func(id string) bool) (json.RawMessage, bool) {
+	var head struct {
+		Kind string `json:"kind"`
+		ID   string `json:"id"`
+	}
+	if json.Unmarshal(e, &head) != nil {
+		return e, false
+	}
+	switch head.Kind {
+	case storage.KindPage:
+		if unseen(head.ID) {
+			return nil, true
+		}
+	case storage.KindBinder:
+		var f binderEntry
+		if json.Unmarshal(e, &f) != nil {
+			return e, false
+		}
+		inner, changed := shownLineup(f.Lineup, unseen)
+		if !changed {
+			return e, false
+		}
+		f.Lineup = inner
+		raw, err := json.Marshal(f)
+		if err != nil {
+			return e, false
+		}
+		return raw, true
+	}
+	return e, false
+}
+
+// shownBody は、ブックの本文 body の並びを shownLineup にした本文（除く物が無いか、読めない本文は、そのまま）
+func shownBody(body json.RawMessage, unseen func(id string) bool) json.RawMessage {
+	shown, changed := shownLineup(lineupOf(body), unseen)
+	if !changed {
+		return body
+	}
+	out, err := withLineup(body, shown)
+	if err != nil {
+		return body
+	}
+	return out
+}

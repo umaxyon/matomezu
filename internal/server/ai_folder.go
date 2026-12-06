@@ -100,7 +100,7 @@ func (h *Hub) folderTitle(body json.RawMessage) (title, systemFolder string) {
 }
 
 // AIFolder は、AI の MCP 公開ツールに出すフォルダ id（空なら書庫ホーム。ブックの外のバインダの id も受ける）と、その直下のエントリ。participant は呼んだ参加者（ワークルームのフォルダに、その作業机を出す）。
-// それでない id（ブック・ブックの中のバインダ・ページ・無い id）と、ゴミ箱と、ゴミ箱の中・読めない物のフォルダとバインダなら nil
+// それでない id（ブック・ブックの中のバインダ・ページ・無い id）と、ゴミ箱と、ゴミ箱の中・読めない物のフォルダとバインダなら nil。直下の隠しページは並びに入れない
 func (h *Hub) AIFolder(id, participant string) *AIFolder {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -134,6 +134,9 @@ func (h *Hub) AIFolder(id, participant string) *AIFolder {
 	}
 	for _, e := range f.entries {
 		if p, ok := h.pages[e]; ok {
+			if h.outOfSight(e) {
+				continue
+			}
 			title, pageType, _ := rowHead(p.body)
 			out.Lineup = append(out.Lineup, folderEntry{Kind: storage.KindPage, ID: e, Title: title, Type: pageType})
 			continue
