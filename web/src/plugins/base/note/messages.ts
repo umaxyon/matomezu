@@ -3,10 +3,7 @@ import { defineMessages } from "../../../core/i18n/messages"
 
 export const NOTE_MESSAGES = defineMessages({
   Note: { en: "Note", ja: "伝言" },
-  "A note goes to an AI in a workroom": {
-    en: "A note goes to an AI in a workroom",
-    ja: "伝言とマークは参加中の AI に送る",
-  },
+  "A note goes to a workroom": { en: "A note goes to a workroom", ja: "伝言とマークはワークルームに送る" },
   "Tell AI": { en: "Tell AI", ja: "AIに伝える" },
   "Bird tool": { en: "Bird tool", ja: "鳥ツール" },
   "Point out": { en: "Point out", ja: "示す" },
