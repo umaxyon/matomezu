@@ -51,12 +51,15 @@ import {
   regenerateWith,
   requestsDir,
   run,
+  runFull,
+  stoppedOf,
   TYPECHECK,
   typecheckFailures,
   unreadByTests,
+  unreadFailure,
 } from "./merge-queue"
 import { transcriptOf, workroomOf } from "./restart-subs"
-import { knownFailures, knownKey } from "./tester"
+import { knownFailures, knownKey, testerStopped } from "./tester"
 import { selectUnitTests } from "./unit-select"
 
 export type Situation = {
@@ -151,7 +154,14 @@ const ok = (dir: string, ...args: string[]) => spawnSync("git", args, { cwd: dir
 
 // ---- 確かめ ----
 
-export type Check = { ok: boolean; failures: Failure[]; skipped: Failure[]; log: string }
+// unrun は流しきれなかった理由（止められた。merge-queue.ts の stoppedOf）。そのとき failures は空
+export type Check = {
+  ok: boolean
+  failures: Failure[]
+  skipped: Failure[]
+  log: string
+  unrun?: { step: string; why: string }
+}
 
 // 落ちのうち、テスターが落としたと決めた物（known）を数えない
 export function withoutKnown(failures: Failure[], known: Failure[]): { counted: Failure[]; skipped: Failure[] } {
@@ -207,25 +217,27 @@ async function checks(
   const out: Check[] = []
   const step = async (name: string, cmd: string[], parse?: (log: string) => Failure[]): Promise<boolean> => {
     const log = join(logs, `${name}.log`)
-    const code = await run(cmd, tree, log)
-    if (code === 0) {
+    const ran = await runFull(cmd, tree, log)
+    if (ran.code === 0) {
       out.push({ ok: true, failures: [], skipped: [], log })
       return true
     }
     const text = readFileSync(log, "utf8")
-    const found = parse?.(text) ?? []
+    const why = stoppedOf(ran, text)
+    if (why !== undefined) {
+      out.push({ ok: false, failures: [], skipped: [], log, unrun: { step: name, why } })
+      return false
+    }
+    const read = parse?.(text) ?? []
+    // 普通に終わって読めなければ、段の落ち
+    const found = read.length > 0 ? read : [unreadFailure(name)]
     const light = name === "lint" || name === "typecheck"
     const first = withoutKnown(found, known)
     const { counted, skipped } =
       light && first.counted.length > 0 ? withoutKnown(found, [...known, ...(await atTip())]) : first
-    // 読めた落ちが全部知っている物なら通す。読めなければ落ち
-    const passed = found.length > 0 && counted.length === 0
-    out.push({
-      ok: passed,
-      failures: found.length > 0 ? counted : [{ step: name, where: "", title: "" }],
-      skipped,
-      log,
-    })
+    // 読めた落ちが全部知っている物なら通す
+    const passed = counted.length === 0
+    out.push({ ok: passed, failures: counted, skipped, log })
     return passed
   }
   mkdirSync(logs, { recursive: true })
@@ -315,8 +327,10 @@ async function integrate(dir: string, main: string, branch: string, sha: string,
         const failed = results.filter(r => !r.ok)
         if (failed.length > 0) {
           console.log("確かめで落ちた:")
-          for (const r of failed)
+          for (const r of failed) {
+            if (r.unrun) console.log(`  ${r.unrun.step}: 流しきれなかった（${r.unrun.why}）。${r.log}`)
             for (const f of r.failures) console.log(`  ${f.title || f.where ? describe(f) : `${f.step}: ${r.log}`}`)
+          }
           console.log("次: 直して流し直す")
           return 1
         }
@@ -326,6 +340,9 @@ async function integrate(dir: string, main: string, branch: string, sha: string,
       appendHistory(common, new Date(), branch, sha, "integrated", short(m.head))
       console.log(`integration に入った: ${branch} ${short(sha)}（${short(m.head)}）`)
       if (!pushed.ok) console.log(`integration の push に失敗（${pushed.why}）。次の頼みか revert の push で追いつく`)
+      const stopped = testerStopped(common, new Date())
+      if (stopped !== undefined)
+        console.log(`テスターが回っていない（最後に動いた時刻: ${stopped}）。main_manager に send_message で知らせる`)
       console.log(`次: 次の作業は integration から切る（git switch -c <ブランチ> ${INTEGRATION}）`)
       return 0
     }
