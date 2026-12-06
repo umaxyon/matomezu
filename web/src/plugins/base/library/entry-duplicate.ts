@@ -1,19 +1,21 @@
-// 書庫からページ・バインダを写す: entry-duplicate は、ページ・バインダ（ブックの中でも外でも）を、すぐ後ろに複製する（本体はページタブの page-duplicate・binder-duplicate と同じ）。
+// 書庫からページ・バインダ・ブックを写す: entry-duplicate は、ページ・バインダ（ブックの中でも外でも）とブックを、すぐ後ろに複製する（ページ・バインダの本体はページタブの page-duplicate・binder-duplicate と同じ）。
 // 書庫が対象。本体が同じなので、ページのタイプが本体のアクションを外していれば（without）、これもそのタイプで断る
 import { z } from "zod"
 import { findBinder, findPage, NO_BINDER, NO_PAGE } from "../../../core/book"
 import type { ActionContext, Declined } from "../../../core/def/action"
 import { freeTitle, titlesIn } from "../../../core/entry-titles"
 import type { Library } from "../../../core/folders"
-import { withBinderEntry } from "../../../core/folders-books"
+import { bookOf, withBinderEntry } from "../../../core/folders-books"
 import { outsideBinderIn, outsidePageIn } from "../../../core/folders-tree"
 import { idInText } from "../../../core/id-in-text"
 import { inspect } from "../../../core/inspect"
+import { referableTarget } from "../../../core/references"
 import type { LineupEntry } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { BINDER_DUPLICATE, duplicatedBinder } from "../pages/binders"
+import { duplicatedBook, UNSEEN_REFERENCE } from "../pages/book-duplicate"
 import { duplicatedPage, PAGE_DUPLICATE } from "../pages/page-duplicate"
-import { isMoveRefusal } from "../utils/placed-entry"
+import { isMoveRefusal, placedEntry } from "../utils/placed-entry"
 import { delegatedDeclined } from "../utils/refusal"
 import { withBook } from "../utils/with-book"
 import {
@@ -49,7 +51,7 @@ function copiedInOutsideBinder(library: Library, binder: string, entry: string, 
     : { declined: `binder ${idInText(was.id)} did not stay after the copy of ${idInText(entry)} was added` }
 }
 
-// 書庫ホームかフォルダの直下に在る、ブックの外のページ・バインダ entry を、同じフォルダのすぐ後ろに複製した書庫（バインダは中のページごと。名前は、そのフォルダのほかの物と重ならない番号付き）
+// 書庫ホームかフォルダの直下に在る、ブックの外のページ・バインダとブック entry を、同じフォルダのすぐ後ろに複製した書庫（バインダは中のページごと。名前は、そのフォルダのほかの物と重ならない番号付き）
 function copiedOutsideBooks(library: Library, entry: string, ctx: ActionContext): Copied {
   const place = placedOutsideBooks(library.folders, entry)
   if (!place) {
@@ -81,6 +83,7 @@ function copiedOutsideBooks(library: Library, entry: string, ctx: ActionContext)
     const at = findPage(done.book, done.page)
     return placed(at === NO_PAGE ? undefined : (at.page as LineupEntry))
   }
+  if (place.ref.kind === "book") return copiedBook(library, entry, holder.id, titled, ctx)
   const binder = outsideBinderIn(library, entry)
   if (!binder)
     return place.ref.kind === "page" || place.ref.kind === "binder"
@@ -94,10 +97,41 @@ function copiedOutsideBooks(library: Library, entry: string, ctx: ActionContext)
   return placed(copy === NO_BINDER ? undefined : copy)
 }
 
+// 書庫ホームかフォルダの直下のブック entry を、同じフォルダ holder のすぐ後ろに写した書庫（名前は titled が番号を付ける）。
+// 中身を組めない・中の参照エントリの指す先がもう指せない（ゴミ箱・読めない物のフォルダに居るなど）・ページのタイプが複製を外していれば断る
+function copiedBook(
+  library: Library,
+  entry: string,
+  holder: string,
+  titled: (title: string) => string,
+  ctx: ActionContext,
+): Copied {
+  const source = bookOf(library, entry)
+  if (!source) return { declined: `entry: book ${idInText(entry)} holds something that cannot be read` }
+  for (const e of source.lineup) {
+    if (e.kind === "reference") {
+      if (!referableTarget(library.folders, e.of))
+        return {
+          declined: `entry: book ${idInText(entry)} holds a reference to ${e.of.kind} ${idInText(e.of.id)}, which is in the trash, cannot be read or cannot be referred to`,
+          kind: UNSEEN_REFERENCE,
+        }
+      continue
+    }
+    const [action, type] = e.kind === "binder" ? [BINDER_DUPLICATE.id, e.pageType] : [PAGE_DUPLICATE.id, e.type]
+    if (!typeAllows(ctx, action, type)) return typeLeavesOut(action)
+  }
+  const copy = duplicatedBook(ctx.catalog, source, titled(source.title), ctx.newId)
+  if ("declined" in copy) return copy
+  const added = withBook(library, copy)
+  const at = (library.folders[holder]?.lineup ?? []).findIndex(r => r.id === entry) + 1
+  const next = placedEntry(added, { kind: "book", id: copy.id }, holder, at)
+  return isMoveRefusal(next) ? placeDeclined(next, copy.id, holder) : { next, result: { entry: copy.id } }
+}
+
 export const ENTRY_DUPLICATE = kit.defineAction({
   id: "entry-duplicate",
   aiDescription:
-    'Duplicate a page or a binder (with its pages), in a book or not: entry is its id. The copy goes right after it, in the same place (the same book, binder or folder), named after the original with a number (such as "Plan 2"). Everything in the copy gets new ids; the lock and notes or marks are not copied. Returns the copy\'s id as entry. Refused for a book, a folder, an entry in the trash, a page type whose pages cannot be duplicated or that leaves page-duplicate (binder-duplicate for a binder) out, or a binder holding a page that cannot be duplicated or read; refused (with a reason) for a page holding an item that cannot be copied.',
+    "Duplicate a page or a binder (with its pages), in a book or not, or a book (with everything in it; its references point where the original's do): entry is its id. The copy goes right after it, in the same place (the same book, binder or folder), named after the original with a number (such as \"Plan 2\"). Everything in the copy gets new ids; the lock and notes or marks are not copied (a book's settings are). Returns the copy's id as entry. Refused for a folder, a book holding something that cannot be read or a reference that could not be placed now (such as to something in the trash), an entry in the trash, a page type whose pages cannot be duplicated or that leaves page-duplicate (binder-duplicate for a binder) out, or a binder holding a page that cannot be duplicated or read; refused (with a reason) for a page holding an item that cannot be copied.",
   title: "Duplicate",
   target: "library",
   permissionScope: { entry: "entry", where: "copy" },
