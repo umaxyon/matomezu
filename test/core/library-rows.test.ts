@@ -24,7 +24,7 @@ const TRASH = defineAction({
   args: z.strictObject({ entry: z.string() }),
   run: (library, args, ctx) => {
     const next = trashedEntry(library, args.entry, ctx.now)
-    return isMoveRefusal(next) ? null : { next, result: {} }
+    return isMoveRefusal(next) ? { declined: `cannot trash: ${next}` } : { next, result: {} }
   },
 })
 const RESTORE = defineAction({
@@ -36,7 +36,7 @@ const RESTORE = defineAction({
   args: z.strictObject({ entry: z.string() }),
   run: (library, args) => {
     const next = restoredEntry(library, args.entry, HOME_ID)
-    return isMoveRefusal(next) ? null : { next, result: {} }
+    return isMoveRefusal(next) ? { declined: `cannot restore: ${next}` } : { next, result: {} }
   },
 })
 // ゴミ箱から出るブックを止める認可ステップ（受けた置き場所の変化を覚える）

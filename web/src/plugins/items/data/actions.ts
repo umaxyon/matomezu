@@ -123,25 +123,44 @@ export const DATA_SET = kit.defineAction({
   permissionScope: { item: "item" },
   run: (page, args, ctx) => {
     const found = findShape(page, args.item)
-    if (found === NO_ITEM || found.shape.item !== DATA.id) return null
+    if (found === NO_ITEM || found.shape.item !== DATA.id)
+      return {
+        declined:
+          found === NO_ITEM
+            ? `there is no item ${args.item} on the page`
+            : `${args.item} is not a data item (${DATA.id})`,
+      }
     const now = found.shape
     const before = now.table
     if (args.columns.length === 0) {
-      if (args.rows.length > 0) return null
+      if (args.rows.length > 0)
+        return { declined: "rows need columns (with no columns, give no rows to remove the table)" }
       const patch = args.props ? propsByIds(args.props, [], []) : {}
       const props = patch && patchedProps(now.props, patch)
-      if (!props) return null
+      if (!props)
+        return {
+          declined:
+            patch === null ? "props names a position that is not in columns or rows" : "props do not fit a data item",
+        }
       const { table: _, ...rest } = now
       const emptied = { ...rest, props }
       const shown = widenForCaption(ctx.catalog, page, now, emptied as PlacedShape)
       const tries = [shown, ...(shown !== emptied ? [emptied as PlacedShape] : [])]
       const next = firstPlaced(tries, s => replaceShapePushing(ctx.catalog, page, args.item, () => s))
-      return next !== CANNOT_PLACE ? { next, result: { columns: [], rows: [] } } : null
+      return next !== CANNOT_PLACE
+        ? { next, result: { columns: [], rows: [] } }
+        : { declined: `${args.item} cannot be placed: the items it would push cannot move` }
     }
     const columnIds = args.columns.map(c => c.id)
     const rowIds = args.rows.map(r => r.id)
-    if (!keepsIds(before?.columns, columnIds) || !keepsIds(before?.rows, rowIds)) return null
-    if (!args.rows.every(r => cellsFit(args.columns, r.cells))) return null
+    if (!keepsIds(before?.columns, columnIds) || !keepsIds(before?.rows, rowIds))
+      return {
+        declined: `a ${keepsIds(before?.columns, columnIds) ? "row" : "column"} id is not in the table now, or is given twice`,
+      }
+    if (!args.rows.every(r => cellsFit(args.columns, r.cells)))
+      return {
+        declined: `row ${args.rows.findIndex(r => !cellsFit(args.columns, r.cells))} (from 0) does not fit the columns: one cell per column, a number in a number column and a string in a text column`,
+      }
     const newId = contentIdMaker(page, ctx.newId)
     const table = TableSchema.safeParse({
       columns: args.columns.map(c => ({
@@ -152,12 +171,16 @@ export const DATA_SET = kit.defineAction({
       })),
       rows: args.rows.map(r => ({ id: r.id ?? newId(), cells: r.cells })),
     })
-    if (!table.success) return null
+    if (!table.success) return { declined: "the table does not fit a data item's table" }
     const columns = table.data.columns.map(c => c.id)
     const rows = table.data.rows.map(r => r.id)
     const patch = args.props ? propsByIds(args.props, columns, rows) : {}
     const patched = patch && patchedProps(now.props, patch)
-    if (!patched) return null
+    if (!patched)
+      return {
+        declined:
+          patch === null ? "props names a position that is not in columns or rows" : "props do not fit a data item",
+      }
     // 軸は新しい表に合わせる（無くなった列の軸を外し、グラフで軸が無ければ既定の列を選ぶ）
     const props = settleAxes(patched, table.data)
     // 表の見た目なら、表と文字の領域が全部見える大きさ（紙の端で止める）に合わせる。合わせて置けなければ、大きさはそのまま
@@ -174,6 +197,8 @@ export const DATA_SET = kit.defineAction({
       item,
     ] as PlacedShape[]
     const next = firstPlaced(tries, s => replaceShapePushing(ctx.catalog, page, args.item, () => s))
-    return next !== CANNOT_PLACE ? { next, result: { columns, rows } } : null
+    return next !== CANNOT_PLACE
+      ? { next, result: { columns, rows } }
+      : { declined: `${args.item} cannot be placed: the items it would push cannot move` }
   },
 })

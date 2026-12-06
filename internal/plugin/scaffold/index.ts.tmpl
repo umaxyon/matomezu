@@ -22,7 +22,7 @@ export const NOTE_ADD = kit.defineAction({
   target: NOTE.id,
   args: z.strictObject({ text: z.string().min(1).max(2000) }),
   run: (now, args, ctx) => {
-    if (now !== "none") return null
+    if (now !== "none") return { declined: "this adds a new note: leave on out" }
     return { next: { id: ctx.newId(), text: args.text }, result: {} }
   },
 })

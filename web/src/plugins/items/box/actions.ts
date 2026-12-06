@@ -2,7 +2,7 @@
 // ブロックが変わったら、箱の大きさを合わせ（grow.ts の fitBlocks。右の形は押さずに広げ、下の形は押して伸ばす）、置き直す。
 // 下の形が押せず置けなければ断る
 import { z } from "zod"
-import type { CoreCatalog } from "../../../plugin-api"
+import type { CoreCatalog, Declined } from "../../../plugin-api"
 import { findShape, type ItemPage, NO_ITEM, type PlacedShape, type ShownDraft } from "../../../plugin-api"
 import {
   type Block,
@@ -32,10 +32,17 @@ function findBox(page: ItemPage, box: string): PlacedBox | null {
 
 const blocksOf = (box: PlacedBox): readonly Block[] => box.blocks ?? []
 
-// 箱 box のブロックを blocks にして置き直したページ（置けなければ null）
-function withBlocks(catalog: CoreCatalog, page: ItemPage, box: PlacedBox, blocks: readonly Block[]): ItemPage | null {
+// 箱 box のブロックを blocks にして置き直したページ（置けなければ断る）
+function withBlocks(
+  catalog: CoreCatalog,
+  page: ItemPage,
+  box: PlacedBox,
+  blocks: readonly Block[],
+): ItemPage | Declined {
   const next = replaceAnywhere(catalog, page, refitted(catalog, page, box, blocks), false)
-  return next === CANNOT_PLACE ? null : next
+  return next === CANNOT_PLACE
+    ? { declined: `box ${box.id} cannot grow to fit its blocks: the shapes below it cannot move` }
+    : next
 }
 
 // 箱 box のブロックを blocks にして、大きさと子を合わせた形
@@ -88,13 +95,13 @@ export const BLOCK_ADD = kit.defineAction({
   permissionScope: { item: "box" },
   run: (page, args, ctx) => {
     const box = findBox(page, args.box)
-    if (!box) return null
+    if (!box) return { declined: `there is no box ${args.box} on the page` }
     const blocks = blocksOf(box)
     const at = args.before === undefined ? blocks.length : blocks.findIndex(b => b.id === args.before)
-    if (at < 0) return null
+    if (at < 0) return { declined: `box ${args.box} has no block ${args.before}` }
     const block = { id: nextItemId(page, ctx.newId), ...linesSettled(args.props) }
     const next = withBlocks(ctx.catalog, page, box, [...blocks.slice(0, at), block, ...blocks.slice(at)])
-    return next ? { next, result: { block: block.id } } : null
+    return "declined" in next ? next : { next, result: { block: block.id } }
   },
 })
 
@@ -116,17 +123,20 @@ export const BLOCK_UPDATE = kit.defineAction({
   run: (page, args, ctx) => {
     const box = findBox(page, args.box)
     const now = box && blocksOf(box).find(b => b.id === args.block)
-    if (!box || !now) return null
+    if (!box || !now)
+      return {
+        declined: !box ? `there is no box ${args.box} on the page` : `box ${args.box} has no block ${args.block}`,
+      }
     const merged = Object.fromEntries(Object.entries({ ...now, ...args.props }).filter(([, v]) => v !== null))
     const block = BlockSchema.safeParse(linesSettled(merged as Block))
-    if (!block.success) return null
+    if (!block.success) return { declined: "the props would not fit a block of a box" }
     const next = withBlocks(
       ctx.catalog,
       page,
       box,
       blocksOf(box).map(b => (b.id === args.block ? block.data : b)),
     )
-    return next ? { next, result: {} } : null
+    return "declined" in next ? next : { next, result: {} }
   },
 })
 
@@ -144,14 +154,19 @@ export const BLOCK_REMOVE = kit.defineAction({
   run: (page, args, ctx) => {
     const box = findBox(page, args.box)
     const blocks = box ? blocksOf(box) : []
-    if (!box || !args.blocks.every(id => blocks.some(b => b.id === id))) return null
+    if (!box || !args.blocks.every(id => blocks.some(b => b.id === id)))
+      return {
+        declined: !box
+          ? `there is no box ${args.box} on the page`
+          : `box ${args.box} has no block ${args.blocks.filter(id => !blocks.some(b => b.id === id)).join(", ")}`,
+      }
     const next = withBlocks(
       ctx.catalog,
       page,
       box,
       blocks.filter(b => !args.blocks.includes(b.id)),
     )
-    return next ? { next, result: {} } : null
+    return "declined" in next ? next : { next, result: {} }
   },
 })
 
@@ -171,11 +186,18 @@ export const BLOCK_MOVE = kit.defineAction({
   run: (page, args, ctx) => {
     const box = findBox(page, args.box)
     const moving = box && blocksOf(box).find(b => b.id === args.block)
-    if (!box || !moving || args.before === args.block) return null
+    if (!box || !moving || args.before === args.block)
+      return {
+        declined: !box
+          ? `there is no box ${args.box} on the page`
+          : !moving
+            ? `box ${args.box} has no block ${args.block}`
+            : "a block cannot be moved before itself",
+      }
     const rest = blocksOf(box).filter(b => b.id !== args.block)
     const at = args.before === undefined ? rest.length : rest.findIndex(b => b.id === args.before)
-    if (at < 0) return null
+    if (at < 0) return { declined: `box ${args.box} has no block ${args.before}` }
     const next = withBlocks(ctx.catalog, page, box, [...rest.slice(0, at), moving, ...rest.slice(at)])
-    return next ? { next, result: {} } : null
+    return "declined" in next ? next : { next, result: {} }
   },
 })

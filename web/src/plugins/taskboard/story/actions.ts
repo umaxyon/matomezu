@@ -2,7 +2,7 @@
 // 閉じたプロジェクトにストーリーを足せないのは、認可ステップ closed-project が守る。
 // ストーリーの地図の位置（格子の目）は同じプロジェクトのストーリーと重ねず、足すときに位置が無ければ空いた目に置く（位置の計算は AI に任せない）
 import { z as zod } from "zod"
-import { idRef } from "../../../plugin-api"
+import { idInText, idRef } from "../../../plugin-api"
 import { byOf, readsBy } from "../by"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
@@ -72,10 +72,10 @@ export const STORY_ADD = kit.defineAction({
     pos: POS.optional(),
   }),
   run: (now, args, ctx) => {
-    if (now !== "none") return null
+    if (now !== "none") return { declined: "this adds a new story: leave on out" }
     const project = projectOf(ctx, args.project)
     if (!project) return { declined: "the project is not there" }
-    if (!ctx.number) return null
+    if (!ctx.number) return { declined: "no story number is given to this action" }
     const number = ctx.number(project.id)
     if (number > STORY_NUMBER_MAX)
       return { declined: `the project has had ${STORY_NUMBER_MAX} stories already: no story can be added to it` }
@@ -124,7 +124,7 @@ export const STORY_UPDATE = kit.defineAction({
     pos: POS.optional(),
   }),
   run: (now, args, ctx) => {
-    if (now === "none") return null
+    if (now === "none") return { declined: "name the story to change with on.record" }
     const others =
       args.pos === undefined ? [] : storiesOf(ctx.records?.[STORY.id], now.project).filter(s => s.id !== now.id)
     if (
@@ -159,8 +159,11 @@ export const STORY_CLOSE = kit.defineAction({
     "Close the story named by on.record: no ticket can be put into it until it is reopened. The tickets in it stay.",
   target: STORY.id,
   args: zod.strictObject({}),
-  run: (now, _args, ctx) =>
-    now === "none" || now.closed ? null : { next: { ...now, closed: true, updatedAt: ctx.now }, result: {} },
+  run: (now, _args, ctx) => {
+    if (now === "none") return { declined: "name the story to close with on.record" }
+    if (now.closed) return { declined: "the story is closed already" }
+    return { next: { ...now, closed: true, updatedAt: ctx.now }, result: {} }
+  },
 })
 
 export const STORY_REOPEN = kit.defineAction({
@@ -169,8 +172,11 @@ export const STORY_REOPEN = kit.defineAction({
   aiDescription: "Reopen the closed story named by on.record.",
   target: STORY.id,
   args: zod.strictObject({}),
-  run: (now, _args, ctx) =>
-    now === "none" || !now.closed ? null : { next: { ...now, closed: false, updatedAt: ctx.now }, result: {} },
+  run: (now, _args, ctx) => {
+    if (now === "none") return { declined: "name the story to reopen with on.record" }
+    if (!now.closed) return { declined: "the story is not closed" }
+    return { next: { ...now, closed: false, updatedAt: ctx.now }, result: {} }
+  },
 })
 
 export const STORY_REMOVE = kit.defineAction({
@@ -183,7 +189,7 @@ export const STORY_REMOVE = kit.defineAction({
   reads: () => [{ subject: STORY.id, where: [] }],
   args: zod.strictObject({}),
   run: (now, _args, ctx) => {
-    if (now === "none") return null
+    if (now === "none") return { declined: "name the story to remove with on.record" }
     const pointing = Object.values(ctx.records?.[STORY.id] ?? {}).filter(
       (s): s is Story =>
         (s as Story).project === now.project && (s as Story).id !== now.id && (s as Story).links.includes(now.id),
@@ -218,11 +224,12 @@ export const STORY_LINK = kit.defineAction({
   ],
   args: zod.strictObject({ target: idRef(zod.string().min(1)) }),
   run: (now, args, ctx) => {
-    if (now === "none") return null
+    if (now === "none") return { declined: "name the story the arrow starts from with on.record" }
     if (args.target === now.id) return { declined: "an arrow cannot point to its own story" }
     const target = targetOf(now, args.target, ctx)
     if (!target) return { declined: "target is not a story of the same project" }
-    if (now.links.includes(args.target)) return null
+    if (now.links.includes(args.target))
+      return { declined: `the arrow to story ${idInText(args.target)} is there already` }
     if (arrowShape(now.pos, target.pos, takenCells(ctx.keys?.[STORY.id], now.project)) === undefined)
       return { declined: ARROW_BLOCKED }
     return { next: { ...now, links: [...now.links, args.target], updatedAt: ctx.now }, result: {} }
@@ -235,8 +242,10 @@ export const STORY_UNLINK = kit.defineAction({
   aiDescription: "Take off the arrow on the story map from the story named by on.record to the story target.",
   target: STORY.id,
   args: zod.strictObject({ target: idRef(zod.string().min(1)) }),
-  run: (now, args, ctx) =>
-    now === "none" || !now.links.includes(args.target)
-      ? null
-      : { next: { ...now, links: now.links.filter(l => l !== args.target), updatedAt: ctx.now }, result: {} },
+  run: (now, args, ctx) => {
+    if (now === "none") return { declined: "name the story the arrow starts from with on.record" }
+    if (!now.links.includes(args.target))
+      return { declined: `the story has no arrow to story ${idInText(args.target)}` }
+    return { next: { ...now, links: now.links.filter(l => l !== args.target), updatedAt: ctx.now }, result: {} }
+  },
 })

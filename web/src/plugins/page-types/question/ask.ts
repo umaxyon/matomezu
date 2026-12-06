@@ -6,6 +6,7 @@ import { z } from "zod"
 import {
   type Book,
   findPage,
+  idInText,
   idRef,
   NO_PAGE,
   NO_WORKROOM,
@@ -81,7 +82,7 @@ export const QUESTION_ASK = kit.defineAction({
   args: ARGS,
   run: (library, args, ctx) => {
     const room = workroomOfActor(ctx.actor)
-    if (room === NO_WORKROOM) return null
+    if (room === NO_WORKROOM) return { declined: "join a workroom first: questions go in your workroom's worker book" }
     const withBook = args.owner === "workroom" ? withWorkroomBook : withWorkerBook
     const done = withBook<{ binder: string; pages: string[] }>(library, room, ctx, book => {
       const sheets = (ctx.find?.(ANSWER_SHEET.id, [{ key: "book", eq: book.id }]) ?? []) as readonly AnswerSheet[]
@@ -92,7 +93,7 @@ export const QUESTION_ASK = kit.defineAction({
         const into = binder === undefined ? { newBinder: args.title } : { binder }
         // 説明のページが、このワーカーブックに無ければ断る
         if (q.detail !== undefined && findPage(next, q.detail) === NO_PAGE)
-          return { declined: `detail ${q.detail} is not a page of that worker book` }
+          return { declined: `detail ${idInText(q.detail)} is not a page of that worker book` }
         const fields = {
           question: q.question,
           ...(q.choices ? { choices: q.choices } : {}),
@@ -119,7 +120,10 @@ export const QUESTION_ASK = kit.defineAction({
       }
       return binder === undefined ? CANNOT_WRITE : { book: next, result: { binder, pages } }
     })
-    if (done === CANNOT_WRITE) return null
+    if (done === CANNOT_WRITE)
+      return {
+        declined: `the worker book of the workroom ${idInText(room)} could not be read or made`,
+      }
     if ("declined" in done) return done
     return { next: done.next, result: { book: done.book, ...done.result } }
   },

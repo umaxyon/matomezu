@@ -3,8 +3,10 @@
 import { z } from "zod"
 import { findReference, lineupOf } from "../../../core/book"
 import { REFERENCE_OF } from "../../../core/core-catalog"
+import type { Declined } from "../../../core/def/action"
 import { CREATES_NOTHING, type LibraryTargets } from "../../../core/def/permission-scope"
 import { bookOf } from "../../../core/folders-books"
+import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import { referable } from "../../../core/references"
 import { kit } from "../kit"
@@ -32,8 +34,14 @@ export const LIBRARY_REFERENCE_ADD = kit.defineAction({
   permissionScope: bookItself,
   run: (library, args, ctx) => {
     const book = bookOf(library, args.book)
-    if (!book || !referable(library, args.book, args.of)) return null
-    if (args.index !== undefined && args.index > lineupOf(book).length) return null
+    if (!book || !referable(library, args.book, args.of))
+      return {
+        declined: !book
+          ? `book: there is no book ${idInText(args.book)} that can be read`
+          : `of: ${idInText(args.of.id)} cannot be referred to from book ${idInText(args.book)}: it must be a ${args.of.kind} in the library that can be read, outside the trash, outside this book and outside a backyard, not a page in a binder, and not referred to by this book already; and the book must be outside the trash and a backyard`,
+      } as Declined
+    if (args.index !== undefined && args.index > lineupOf(book).length)
+      return { declined: `index: past the end (at most ${lineupOf(book).length})` } as Declined
     const done = addReference(book, args.of, ctx.newId, args.index)
     return { next: withBook(library, done.book), result: { reference: done.reference } }
   },
@@ -49,7 +57,12 @@ export const LIBRARY_REFERENCE_REMOVE = kit.defineAction({
   permissionScope: bookItself,
   run: (library, args) => {
     const book = bookOf(library, args.book)
-    if (!book || !findReference(book, args.reference)) return null
+    if (!book || !findReference(book, args.reference))
+      return {
+        declined: !book
+          ? `book: there is no book ${idInText(args.book)} that can be read`
+          : `reference: there is no reference ${idInText(args.reference)} in book ${idInText(args.book)}`,
+      } as Declined
     return { next: withBook(library, removeReference(book, args.reference)), result: {} }
   },
 })

@@ -1,6 +1,8 @@
 // ページを消す: アクション page-remove（ページの中のアイテムと線もいっしょに消える。最後の 1 枚も消せる。バインダの最後の 1 枚を消しても、バインダは残る）
 import { z } from "zod"
 import { findPage, NO_PAGE } from "../../../core/book"
+import type { Declined } from "../../../core/def/action"
+import { idInText } from "../../../core/id-in-text"
 import { kit } from "../kit"
 import { removePage } from "../utils/lineup"
 
@@ -20,7 +22,8 @@ export const PAGE_REMOVE = kit.defineAction({
   args: ARGS,
   permissionScope: { page: "page" },
   run: (book, args) => {
-    if (findPage(book, args.page) === NO_PAGE) return null
+    if (findPage(book, args.page) === NO_PAGE)
+      return { declined: `page: there is no page ${idInText(args.page)} in this book` } as Declined
     return { next: removePage(book, args.page), result: {} }
   },
 })

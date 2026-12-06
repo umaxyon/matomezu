@@ -10,6 +10,7 @@ import { z } from "zod"
 import { USER } from "../../../core/actor"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { type ActionContext, actionIdShape, type RunContext } from "../../../core/def/action"
+import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import { performById } from "../../../core/perform"
 import { sameData } from "../../../core/same"
@@ -153,7 +154,7 @@ export const PROPOSAL_SEND = kit.defineAction({
   }),
   argsShapeFor: (args, catalog) => z.looseObject({ changes: changesIdShape(args, catalog) }),
   run: (now, args, ctx) => {
-    if (now !== "none") return null
+    if (now !== "none") return { declined: "this sends a new mail: leave on out" }
     const book = ctx.books?.[args.book]
     if (!book) return { declined: "there is no book with that id (see list_books)" }
     const carried = carry(book, args.changes, ctx, true)
@@ -183,7 +184,7 @@ export const PROPOSAL_SEND = kit.defineAction({
         snapshot,
       } satisfies ProposalProps,
     })
-    if (!added) return null
+    if ("declined" in added) return added
     return {
       next: added.next,
       others: added.others,
@@ -241,7 +242,12 @@ export const PROPOSAL_SETTLE = kit.defineAction({
   run: (now, args, ctx) => {
     const found = now === "none" ? undefined : now
     const props = proposalOf(found)
-    if (!found || !props || props.appliedAt || props.failedAt) return null
+    if (!found) return { declined: "name the change proposal mail with on.record" }
+    if (!props) return { declined: `the mail ${idInText(found.id)} is not a change proposal` }
+    if (props.appliedAt || props.failedAt)
+      return {
+        declined: `the change proposal ${idInText(found.id)} was settled already (${props.appliedAt ? "applied" : "failed"})`,
+      }
     const next: ProposalProps =
       args.outcome === "applied"
         ? { ...props, appliedAt: ctx.now }

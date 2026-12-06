@@ -50,7 +50,7 @@ const retitle = defineAction({
   permissionScope: { item: "item" },
   args: z.strictObject({ item: z.string(), caption: z.string() }),
   run: (page, args) => {
-    if (!page.items?.some(i => i.id === args.item)) return null
+    if (!page.items?.some(i => i.id === args.item)) return { declined: "item is not on the page" }
     const items = page.items.map(i => (i.id === args.item ? { ...i, blocks: blocksOf(i.id, args.caption) } : i))
     return { next: { ...page, items } as ItemPage, result: {} }
   },
@@ -126,7 +126,7 @@ const silent = defineAction({
   attach: { pages: true },
   permissionScope: "page",
   args: z.strictObject({}),
-  run: () => null,
+  run: (() => null) as never, // 型を無視した JS のプラグインが、わけを言わずに断る
 })
 
 // ほかのレコードも変える（アクションデリゲートでは断られる）
