@@ -20,6 +20,7 @@ import {
   shownLayout,
   skipAbsent,
   tidySeparators,
+  withPageMenus,
 } from "../../web/src/ui/layout"
 import { assembleUi, definePluginUi } from "../../web/src/ui/plugin"
 import { MatomezuProvider, useLayoutWarnings } from "../../web/src/ui/store-context"
@@ -314,6 +315,33 @@ describe("ウィジェット", () => {
 test("右クリックのメニューの区切り線は、先頭・末尾・続けてのものを消す", () => {
   expect(tidySeparators(["-", "a", "-", "-", "b", "-"])).toEqual(["a", "-", "b"])
   expect(tidySeparators(["-", "-"])).toEqual([])
+})
+
+test("ページのメニューは、共通の行の head、区切り線、そのメニューの行、区切り線、tail の順。行が無ければ区切り線を続けない。ほかのメニューは変えない", () => {
+  const layout = {
+    id: "t",
+    slots: {},
+    menus: {},
+    contextMenus: { "p:own": ["o1", "-", "o2"], "p:thing": ["t1"], "p:button": ["b1"] },
+    pageMenu: { head: ["h1", "-", "h2"], tail: ["s1"] },
+  } as unknown as LayoutDef
+  const paged = withPageMenus(layout, new Set(["p:own", "p:empty"]))
+  expect(paged.contextMenus as unknown).toEqual({
+    "p:own": ["h1", "-", "h2", "-", "o1", "-", "o2", "-", "s1"],
+    "p:empty": ["h1", "-", "h2", "-", "s1"],
+    "p:thing": ["t1"],
+    "p:button": ["b1"],
+  })
+  // 既定の UI マッピングには共通の行が 1 つだけあり、ページのメニューを名乗るのは紙・スライド・ツリー・構成図・画像・HTML・マークダウン
+  expect([...assembleUi(BUILTIN_UI).pageMenus].sort()).toEqual([
+    "@matomezu/dir:dir-context",
+    "@matomezu/html:page-context",
+    "@matomezu/image:image-context",
+    "@matomezu/markdown:pane-context",
+    "@matomezu/paper:paper-context",
+    "@matomezu/slide:slide-context",
+    "@matomezu/tree:tree-context",
+  ])
 })
 
 describe("取り込んだプラグインの置き場所", () => {

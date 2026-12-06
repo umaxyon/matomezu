@@ -53,11 +53,11 @@ relay_prepare() {
 relay_name_path() { if [ -n "${RELAY_NAME:-}" ]; then echo "/s/$RELAY_NAME"; fi; }
 
 # AI のセッションを、メモリの上限の付いたセッションの枠（scripts/mem-cap.ts）の中で起こすための、exec の頭に付ける語を SESSIONS_SCOPE に置く。
-# relay_prepare のあとに呼ぶ。枠を使えない所では空
+# 頭の語は mem-cap.ts が 1 行に 1 つ書く。relay_prepare のあとに呼ぶ。枠を使えない所では空
 relay_sessions_scope() {
   SESSIONS_SCOPE=()
-  local slice
-  if command -v systemd-run >/dev/null 2>&1 && slice=$(bun scripts/mem-cap.ts --prepare sessions 2>/dev/null) && [ -n "$slice" ]; then
-    SESSIONS_SCOPE=(systemd-run --user --scope --quiet "--slice=$slice")
+  local head word
+  if command -v systemd-run >/dev/null 2>&1 && head=$(bun scripts/mem-cap.ts --prepare sessions 2>/dev/null) && [ -n "$head" ]; then
+    while IFS= read -r word; do SESSIONS_SCOPE+=("$word"); done <<<"$head"
   fi
 }

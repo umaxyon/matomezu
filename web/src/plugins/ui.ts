@@ -54,16 +54,8 @@ export const BUILTIN_UI = [
   EMOJI_UI,
 ] as const
 
-// 紙（何も無い所）の右クリックのメニューの、ページのタイプによらない行。上から TOP_ROWS、区切って VIEW_ROWS（拡大縮小しないページは除く）・SPLIT_ROWS、
-// 区切ってそのタイプの行（貼り付けなど）、区切って SETTINGS_ROWS
-// 上の行（leadMenu の右プレスメニューの下）: スクラップを切り抜く・ブックスクリーンを閉じる（ブックスクリーンが 2 つ以上のときだけ）
-const TOP_ROWS = ["@matomezu/base:scrap-cut", "@matomezu/base:book-screen-close"] as const
-// 見え方: ページ全体を収める・初めの位置に戻す
-const VIEW_ROWS = ["@matomezu/base:zoom-fit", "@matomezu/base:zoom-reset"] as const
 // 画面の分割: 画面を分割（分割中は出さず、右クリックしたステージを閉じるを出す）
 const SPLIT_ROWS = ["@matomezu/base:stage-split", "@matomezu/base:stage-close"] as const
-// 設定: 設定のダイアログ（ページのタブで開き、ブックに入っていればブックのタブも出す）
-const SETTINGS_ROWS = ["@matomezu/base:page-book-settings"] as const
 
 // 既定の UI マッピング。インスタンスは MatomezuProvider にこれか、これを写して直したものを渡す
 export const DEFAULT_LAYOUT = defineLayout({
@@ -205,23 +197,24 @@ export const DEFAULT_LAYOUT = defineLayout({
     "@matomezu/control-center:library-area-go",
     "@matomezu/control-center:projects-area-go",
   ],
-  // 右クリックのメニューの一番上の右プレスメニューは leadMenu が置く。紙（何も無い所）のメニューは、ページのタイプによらず同じ行を同じ順に並べる（TOP_ROWS・VIEW_ROWS・SPLIT_ROWS・SETTINGS_ROWS）。
+  // 右クリックのメニューの一番上の右プレスメニューは leadMenu が置く。ページのメニュー（kind が page の物）は、ページのタイプによらず pageMenu の同じ行を同じ順に並べる。
   // 物のメニューは、そのタイプの編集・設定、区切って切り取り・コピー・貼り付け・複製、区切って重なり順、区切って削除の順
   leadMenu: ["@matomezu/base:tool-picker"],
-  contextMenus: {
-    "@matomezu/paper:paper-context": [
-      ...TOP_ROWS,
+  // ページのメニューの共通の行。上の行（leadMenu の右プレスメニューの下）: スクラップを切り抜く・ブックスクリーンを閉じる（ブックスクリーンが 2 つ以上のときだけ）、
+  // 区切って見え方（拡大縮小しないページでは出ない）と画面の分割。そのメニューの行（貼り付けなど）を挟んで、設定のダイアログ（ページのタブで開き、ブックに入っていればブックのタブも出す）
+  pageMenu: {
+    head: [
+      "@matomezu/base:scrap-cut",
+      "@matomezu/base:book-screen-close",
       "-",
-      ...VIEW_ROWS,
+      "@matomezu/base:zoom-fit",
+      "@matomezu/base:zoom-reset",
       ...SPLIT_ROWS,
-      "-",
-      "@matomezu/paper:paper-paste-at",
-      "-",
-      "@matomezu/flowchart:page-align",
-      "-",
-      ...SETTINGS_ROWS,
     ],
-    "@matomezu/dir:dir-context": [...TOP_ROWS, "-", ...VIEW_ROWS, ...SPLIT_ROWS, "-", ...SETTINGS_ROWS],
+    tail: ["@matomezu/base:page-book-settings"],
+  },
+  contextMenus: {
+    "@matomezu/paper:paper-context": ["@matomezu/paper:paper-paste-at", "-", "@matomezu/flowchart:page-align"],
     "@matomezu/dir:node-context": [
       "@matomezu/dir:node-settings",
       "@matomezu/dir:folder-sort-asc",
@@ -229,18 +222,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "-",
       "@matomezu/dir:node-delete",
     ],
-    "@matomezu/tree:tree-context": [...TOP_ROWS, "-", ...VIEW_ROWS, ...SPLIT_ROWS, "-", ...SETTINGS_ROWS],
-    "@matomezu/image:image-context": [
-      ...TOP_ROWS,
-      "-",
-      ...VIEW_ROWS,
-      ...SPLIT_ROWS,
-      "-",
-      ...SETTINGS_ROWS, // 画像のページはブックに入らないので、設定のダイアログはページのタブだけ
-    ],
     "@matomezu/question:question-context": ["@matomezu/base:book-screen-close", "-", ...SPLIT_ROWS],
-    "@matomezu/html:page-context": [...TOP_ROWS, "-", ...SPLIT_ROWS, "-", ...SETTINGS_ROWS],
-    "@matomezu/markdown:pane-context": [...TOP_ROWS, "-", ...SPLIT_ROWS, "-", ...SETTINGS_ROWS],
     "@matomezu/tree:node-context": [
       "@matomezu/tree:node-edit",
       "@matomezu/tree:node-color-edit",
@@ -263,7 +245,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "-",
       "@matomezu/paper:paper-delete",
     ],
-    // 書庫の行も物のメニューの並び: 開く、区切って作る、区切って名前の変更、区切って複製・参照を置く、区切って削除、区切ってプラグインが足した行（画像）
+    // 書庫の行も物のメニューの並び: 開く、区切って作る、区切って名前の変更、区切ってロック、区切って複製・参照を置く、区切って削除、区切ってプラグインが足した行（画像）
     "@matomezu/base:library-entry-context": [
       "@matomezu/base:library-entry-open",
       "@matomezu/base:library-entry-open-split",
@@ -273,6 +255,9 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:library-page-new",
       "-",
       "@matomezu/base:library-entry-rename",
+      "-",
+      "@matomezu/base:library-entry-lock",
+      "@matomezu/base:library-entry-unlock",
       "-",
       "@matomezu/base:library-entry-duplicate",
       "@matomezu/base:library-reference-place",
@@ -322,16 +307,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "-",
       "@matomezu/base:page-delete",
     ],
-    "@matomezu/slide:slide-context": [
-      ...TOP_ROWS,
-      "-",
-      ...VIEW_ROWS,
-      ...SPLIT_ROWS,
-      "-",
-      "@matomezu/slide:slide-paste-at",
-      "-",
-      ...SETTINGS_ROWS,
-    ],
+    "@matomezu/slide:slide-context": ["@matomezu/slide:slide-paste-at"],
     "@matomezu/slide:item-context": [
       "@matomezu/slide:slide-cut",
       "@matomezu/slide:slide-copy",
