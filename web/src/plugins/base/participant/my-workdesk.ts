@@ -1,13 +1,12 @@
 // 呼んだ AI の作業机（ホストのエンジンが読む。AI の read_folder と参加の文に出す）と、ワークルームのワーカーブックの実のブックを引く所（書庫の画面の作業机 workdesks.ts と同じ引き方）
 import type { CoreCatalog } from "../../../core/core-catalog"
-import { backyardBookOf } from "../../../core/entries"
 import type { Folders } from "../../../core/folders"
 import { systemFolderOf } from "../../../core/folders-tree"
 import { idInText } from "../../../core/id-in-text"
 import { type RecordReader, type RecordSource, readerOf } from "../../../core/record-source"
 import { MY_WORKDESK, WORKROOMS } from "../library/system-folders"
 import { aiWorkroomIdleIn, aiWorkroomIdleReadsOf, readWorkRecordText, workroomWorkIn, workTitleOf } from "./activity"
-import { ADMIN_BOOK, ADMIN_BOOK_KEY } from "./admin-book"
+import { adminBookIn } from "./admin-book"
 import { ADMIN_MARK, adminWorkroomIn } from "./admin-mark"
 import { aiJoinedHintsIn } from "./ai-joined-hint"
 import { type FoundWorkerBook, foundWorkerBookOf, NO_WORKER_BOOK, workerBookOf, workerBookReadsOf } from "./worker-book"
@@ -60,7 +59,7 @@ export function myWorkdeskIn(catalog: CoreCatalog, source: RecordSource, folders
     ADMIN_MARK.id,
     WORKROOM.id,
   ])
-  const admin = adminWorkroomIn(read) === room ? backyardBookOf({ folders }, ADMIN_BOOK.id, ADMIN_BOOK_KEY) : undefined
+  const admin = adminWorkroomIn(read) === room ? adminBookIn(folders) : undefined
   const { found, own } = workerBookIn(catalog, read, folders, room)
   const workrooms = Object.values(folders).find(f => systemFolderOf(f) === WORKROOMS.id)?.id
   const book = found === NO_WORKER_BOOK ? undefined : found.book

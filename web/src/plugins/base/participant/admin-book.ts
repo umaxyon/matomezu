@@ -6,6 +6,8 @@ import { isUser } from "../../../core/actor"
 import { pagesOf } from "../../../core/book"
 import type { FollowStepDef, HostMessage } from "../../../core/def/follow-step"
 import type { PermissionInput } from "../../../core/def/permission"
+import { backyardBookOf } from "../../../core/entries"
+import type { Folders } from "../../../core/folders"
 import { translate } from "../../../core/i18n/i18n"
 import { kit } from "../kit"
 import { MY_WORKDESK } from "../library/system-folders"
@@ -21,6 +23,13 @@ export const ADMIN_BOOK = kit.defineBackyard({
 
 // 管理者のブックの workKey（管理者の印は全体に 1 件で、id は admin）
 export const ADMIN_BOOK_KEY = { subject: ADMIN_MARK.id, id: "admin" } as const
+
+// 管理者のブックがまだ無いこと
+export const NO_ADMIN_BOOK = "no-admin-book"
+
+// 書庫の表 folders の管理者のブックの id（まだ無ければ undefined）
+export const adminBookIn = (folders: Folders): string | undefined =>
+  backyardBookOf({ folders }, ADMIN_BOOK.id, ADMIN_BOOK_KEY)
 
 // 管理者の印が書かれたら（受け入れのアクションが書いたときも）、管理者のブックを、タイプが名乗ったページを入れて作る（在れば変えない。名乗ったタイプが無ければ作らない）
 export const FOLLOW_ADMIN_BOOK: FollowStepDef<typeof ADMIN_MARK.id> = {

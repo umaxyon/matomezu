@@ -17,7 +17,7 @@ import {
 } from "../../../web/src/plugins/base/library/shown-rows"
 import { LIBRARY_APPEARANCE, LIBRARY_FOLDER, LIBRARY_UNFOLDED } from "../../../web/src/plugins/base/library/state"
 import { WORKROOMS } from "../../../web/src/plugins/base/library/system-folders"
-import { pathTo } from "../../../web/src/plugins/base/library/tree"
+import { openedFolderOf, pathTo } from "../../../web/src/plugins/base/library/tree"
 import { deskBookRowId, deskRowId, workdesksIn } from "../../../web/src/plugins/base/library/workdesk-rows"
 import { ADMIN_MARK, PARTICIPANT } from "../../../web/src/plugins/base/participant"
 import {
@@ -127,6 +127,19 @@ test("管理者のブックは、映す作業机が無ければ（管理者を�
   // 管理者の作業机が在れば、その下に映し、直下には出さない
   expect(under("r1")).not.toContain("ab")
   expect(pathTo(library.folders, "ab", libraryShownOf(CORE_CATALOG, desks(records())))).toEqual([HOME_ID, "wr", "ab"])
+  // 直下の管理者のブックの行だけが、管理者のブックの行の印を持つ
+  const rows = rowsIn(library, "wr", naming, libraryShownOf(CORE_CATALOG, desks(records())))
+  expect(rows.map(r => r.adminBook === true)).toEqual([false, false, false, true])
+})
+
+test("直下の管理者のブックを開いたまま管理者を置くと、管理者の作業机の下のその行へ移る（置かなくなると、直下の行へ戻る）", () => {
+  const library = adminLibrary()
+  const none = libraryShownOf(CORE_CATALOG, desks(records()))
+  const r1 = libraryShownOf(CORE_CATALOG, desks(records("r1")))
+  expect(openedFolderOf(library.folders, "ab", r1)).toEqual(deskBookRowId("r1", "admin"))
+  expect(openedFolderOf(library.folders, "ab", none)).toEqual("ab")
+  const atDesk = openedFolderOf(library.folders, deskBookRowId("r1", "admin"), none)
+  expect(pathTo(library.folders, atDesk, none)).toEqual([HOME_ID, "wr", deskRowId("r1")])
 })
 
 test("管理者のブックは、書庫の検索に出ない（作業机の下の物は探さず、管理者のブックのバックヤードはシステムフォルダの下に映さない）", () => {

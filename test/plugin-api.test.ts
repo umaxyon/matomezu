@@ -92,6 +92,7 @@ test("matomezu が出す名前", () => {
     "NOT_REQUESTED",
     "NOT_SET",
     "NOT_STALLED",
+    "NO_ADMIN_BOOK",
     "NO_AI_DRAWN",
     "NO_AI_PLACED",
     "NO_AI_UI",

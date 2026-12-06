@@ -103,6 +103,19 @@ export function realOf(desks: readonly Workdesk[], folders: Folders, id: string)
   return place.real ?? id
 }
 
+// 実の id real の物を下に映している作業机の行の id（作業机の下のブックか、その中の物。どの作業机も映していなければ undefined）
+export function deskRowOfReal(desks: readonly Workdesk[], folders: Folders, real: string): string | undefined {
+  const over = foldersOver(folders, real)
+  for (const desk of desks)
+    for (const which of Object.keys(BOOK_TAILS) as DeskBook[]) {
+      const book = deskBookOf(desk, which)
+      if (book === undefined) continue
+      if (book === real) return deskBookRowId(desk.room, which)
+      if (over.some(f => f.id === book)) return deskEntryRowId(desk.room, real, which)
+    }
+  return undefined
+}
+
 // ワークルームのフォルダの id（書庫の表に無ければ undefined）
 export const workroomsFolderOf = (folders: Folders): string | undefined =>
   Object.values(folders).find(f => systemFolderOf(f) === WORKROOMS.id)?.id

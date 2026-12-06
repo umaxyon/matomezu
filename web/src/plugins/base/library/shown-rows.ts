@@ -23,7 +23,7 @@ const shownKept = new WeakMap<readonly Workdesk[], WeakMap<ShownBackyards, Libra
 const withAdminKept = new WeakMap<ShownBackyards, ShownBackyards>()
 
 // 映すバックヤード backyards に、ワークルームのフォルダの直下に管理者のブックのバックヤードを映す事を足した物（同じ backyards なら同じ値）
-function withLooseAdminBook(backyards: ShownBackyards): ShownBackyards {
+function withAdminBookUnderWorkrooms(backyards: ShownBackyards): ShownBackyards {
   const kept = withAdminKept.get(backyards)
   if (kept) return kept
   const made: ShownBackyards = new Map([...backyards, [WORKROOMS.id, ADMIN_BOOK.id]])
@@ -31,18 +31,8 @@ function withLooseAdminBook(backyards: ShownBackyards): ShownBackyards {
   return made
 }
 
-// 機能台帳 catalog の映すバックヤードと、作業机 desks（同じ desks と台帳なら同じ値）。作業机が管理者のブックを映さなければ、
-// ワークルームのフォルダの直下に映す（loose が false なら映さない。作業机の下を出さない所）
-export function libraryShownOf(
-  catalog: Pick<CoreCatalog, "backyards">,
-  desks: readonly Workdesk[],
-  loose = true,
-): LibraryShown {
-  const own = shownBackyardsOf(catalog)
-  const backyards =
-    loose && catalog.backyards.has(ADMIN_BOOK.id) && !desks.some(d => d.admin !== undefined)
-      ? withLooseAdminBook(own)
-      : own
+// 作業机 desks と映すバックヤード backyards（同じ desks と backyards なら同じ値）
+function shownOf(desks: readonly Workdesk[], backyards: ShownBackyards): LibraryShown {
   const byDesks = shownKept.get(desks) ?? new WeakMap<ShownBackyards, LibraryShown>()
   shownKept.set(desks, byDesks)
   const kept = byDesks.get(backyards)
@@ -52,9 +42,17 @@ export function libraryShownOf(
   return made
 }
 
+// 機能台帳 catalog の映すバックヤードと、作業机 desks（同じ desks と台帳なら同じ値）。作業机が管理者のブックを映さなければ、
+// ワークルームのフォルダの直下に映す
+export function libraryShownOf(catalog: Pick<CoreCatalog, "backyards">, desks: readonly Workdesk[]): LibraryShown {
+  const own = shownBackyardsOf(catalog)
+  const underWorkrooms = catalog.backyards.has(ADMIN_BOOK.id) && !desks.some(d => d.admin !== undefined)
+  return shownOf(desks, underWorkrooms ? withAdminBookUnderWorkrooms(own) : own)
+}
+
 // 作業机を映さず、バックヤードだけを映す物（書庫の検索など、作業机の下を出さない所。管理者のブックも出さない）
 export const libraryShownWithoutDesks = (catalog: Pick<CoreCatalog, "backyards">): LibraryShown =>
-  libraryShownOf(catalog, NO_DESKS, false)
+  shownOf(NO_DESKS, shownBackyardsOf(catalog))
 
 // システムフォルダの行 row の下に映すバックヤードの印（映さなければ undefined）
 export const shownBackyardUnder = (shown: LibraryShown, row: Folder | undefined): string | undefined => {

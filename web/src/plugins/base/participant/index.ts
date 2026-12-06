@@ -88,7 +88,7 @@ export const PARTICIPANT = kit.defineSubject({
 export const JOINED_MESSAGE = kit.message("Joined matomezu. Workroom name: {name}")
 
 export { AFTER_SWITCH, type AfterSwitch, workroomActivitiesFrom, workroomWorkFrom } from "./activity"
-export { ADMIN_BOOK, ADMIN_BOOK_PERMISSION, FOLLOW_ADMIN_BOOK, NOTIFY_ADMIN_CHANGE } from "./admin-book"
+export { ADMIN_BOOK, ADMIN_BOOK_PERMISSION, FOLLOW_ADMIN_BOOK, NO_ADMIN_BOOK, NOTIFY_ADMIN_CHANGE } from "./admin-book"
 export {
   ADMIN_MARK,
   adminWorkroom,
