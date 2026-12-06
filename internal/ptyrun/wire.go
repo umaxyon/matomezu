@@ -27,6 +27,10 @@ type Options struct {
 	Clears []string
 	// Watches は、使う側が中の AI のプログラムの起こす知らせの watch を持つか（Hello で CanWatch と答える）
 	Watches bool
+	// Notice は、中の AI のプログラムが書いた端末の知らせ（OSC 9）の本文を、出来事に読み替える（許可を求めた知らせなら EventAsk）。
+	// nil なら知らせは素通しする。nil でなければ、知らせは利用者の端末からフォーカスが外れているときだけ書く
+	// （AI のプログラムは、フォーカスによらず OSC 9 で知らせを書くように起動する）
+	Notice func(body string) Event
 }
 
 // request は、matomezu run に送る 1 行。Event・Text・Hello のどれか

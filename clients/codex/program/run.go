@@ -4,19 +4,66 @@ import (
 	"encoding/json"
 	"io"
 	"slices"
+	"strings"
 	"time"
 )
 
 // matomezu run codex で、Codex を matomezu の疑似端末の中で起動するときの、Codex の事情
 
 // RunCommand は、Codex を起動する実行ファイルと引数（args は利用者が続けて書いた Codex の引数。そのまま渡す）。
-// 共有の常駐（app-server の daemon）を通すと、フックと MCP がその常駐の子になり、疑似端末の中で動いていると分からないので、--no-daemon を足す
+// 共有の常駐（app-server の daemon）を通すと、フックと MCP がその常駐の子になり、疑似端末の中で動いていると分からないので、--no-daemon を足す。
+// 許可の画面にはフックが来ないことがある（MCP の道具の許可など）ので、端末の知らせ（NoticeEvent）で知る。そのため知らせを、
+// フォーカスによらず OSC 9 で書かせる（matomezu run が、フォーカスが外れているときだけ利用者の端末に書く）。利用者が同じ設定を -c で書いていれば足さない
 func RunCommand(args []string) []string {
 	cmd := []string{"codex"}
 	if !slices.Contains(args, "--no-daemon") {
 		cmd = append(cmd, "--no-daemon")
 	}
+	for _, setting := range noticeSettings {
+		key, _, _ := strings.Cut(setting, "=")
+		if !configured(args, key) {
+			cmd = append(cmd, "-c", setting)
+		}
+	}
 	return append(cmd, args...)
+}
+
+// noticeSettings は、端末の知らせをフォーカスによらず OSC 9 で書かせる Codex の設定（-c の値）
+var noticeSettings = []string{`tui.notification_condition="always"`, `tui.notification_method="osc9"`}
+
+// configured は、Codex の引数 args が、設定 key を -c（--config）で書いているか
+func configured(args []string, key string) bool {
+	for i, arg := range args {
+		value, ok := "", false
+		switch {
+		case arg == "-c" || arg == "--config":
+			if i+1 < len(args) {
+				value, ok = args[i+1], true
+			}
+		case strings.HasPrefix(arg, "--config="):
+			value, ok = strings.TrimPrefix(arg, "--config="), true
+		case strings.HasPrefix(arg, "-c") && len(arg) > 2:
+			value, ok = strings.TrimPrefix(strings.TrimPrefix(arg, "-c"), "="), true
+		}
+		if name, _, _ := strings.Cut(value, "="); ok && strings.TrimSpace(name) == key {
+			return true
+		}
+	}
+	return false
+}
+
+// approvalNotices は、Codex が許可の画面を出したときの、端末の知らせの本文の頭（コマンドの実行・MCP の問い・ファイルの編集）
+var approvalNotices = []string{"Approval requested: ", "Approval requested by ", "Codex wants to edit "}
+
+// NoticeEvent は、Codex が書いた端末の知らせの本文を、matomezu run に知らせる出来事に読み替える。
+// 許可の画面の知らせなら RunEventAsk。見分けられない物（ターンの終わりなど）は RunEventOther
+func NoticeEvent(body string) string {
+	for _, head := range approvalNotices {
+		if strings.HasPrefix(body, head) {
+			return RunEventAsk
+		}
+	}
+	return RunEventOther
 }
 
 // matomezu run に知らせる出来事の名前（internal/ptyrun の Event の値）
