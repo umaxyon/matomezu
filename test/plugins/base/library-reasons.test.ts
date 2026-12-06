@@ -1,18 +1,39 @@
-// 読めない訳: 番号と無いタイプと入れた追加プラグイン・有効の設定から、形・決まり・無効・無いのどれかを決める
+// 読めない訳: 番号と無いタイプと入れた追加プラグイン・有効の設定から、形・決まり・持ち主が分からない・無効・動いていない・入っていないのどれかを決め、プラグインごとの帯にまとめる
 import { expect, test } from "bun:test"
 import { NO_TYPE } from "../../../web/src/plugins/base/library/library-rows"
-import { NO_OWNER, reasonOf } from "../../../web/src/plugins/base/library/reasons"
+import { pluginGuidesOf, reasonOf } from "../../../web/src/plugins/base/library/reasons"
 
-const STAMPS = { id: "@ex/stamps" }
-const ADDED = [STAMPS]
+const INSTALLED = { added: ["@ex/stamps"], dropped: ["@ex/broken"] }
 
-test("形が合わない（W005・W028）・決まりに合わない（W006・W029）・入れてあるが無効・入っていない（持ち主の分からないタイプも）を分ける", () => {
-  expect(reasonOf("W005", NO_TYPE, ADDED, []).word).toBe("shape")
-  expect(reasonOf("W028", NO_TYPE, ADDED, []).word).toBe("shape")
-  expect(reasonOf("W006", NO_TYPE, ADDED, []).word).toBe("rules")
-  expect(reasonOf("W029", NO_TYPE, ADDED, []).word).toBe("rules")
-  expect(reasonOf("W027", "@ex/stamps:stamp", ADDED, [])).toEqual({ word: "disabled", plugin: STAMPS })
-  expect(reasonOf("W027", "@ex/stamps:stamp", ADDED, ["@ex/stamps"])).toEqual({ word: "absent", plugin: "@ex/stamps" })
-  expect(reasonOf("W027", "@foo/board:card", ADDED, [])).toEqual({ word: "absent", plugin: "@foo/board" })
-  expect(reasonOf("W027", NO_TYPE, ADDED, [])).toEqual({ word: "absent", plugin: NO_OWNER })
+test("形が合わない・決まりに合わない・持ち主が分からない・入れてあるが無効・入れてあり有効だが動いていない（立つときに外した物も）・入っていないを分ける", () => {
+  expect(reasonOf("W005", NO_TYPE, INSTALLED, []).word).toBe("shape")
+  expect(reasonOf("W028", NO_TYPE, INSTALLED, []).word).toBe("shape")
+  expect(reasonOf("W006", NO_TYPE, INSTALLED, []).word).toBe("rules")
+  expect(reasonOf("W029", NO_TYPE, INSTALLED, []).word).toBe("rules")
+  expect(reasonOf("W027", NO_TYPE, INSTALLED, [])).toEqual({ word: "unowned" })
+  expect(reasonOf("W027", "@ex/stamps:stamp", INSTALLED, [])).toEqual({ word: "disabled", plugin: "@ex/stamps" })
+  expect(reasonOf("W027", "@ex/stamps:stamp", INSTALLED, ["@ex/stamps"])).toEqual({
+    word: "stopped",
+    plugin: "@ex/stamps",
+  })
+  expect(reasonOf("W027", "@ex/broken:sheet", INSTALLED, [])).toEqual({ word: "stopped", plugin: "@ex/broken" })
+  expect(reasonOf("W027", "@foo/board:card", INSTALLED, [])).toEqual({ word: "absent", plugin: "@foo/board" })
+})
+
+test("帯はプラグインごとに件数を足し、無効・動いていない・入っていないの順、同じ訳では件数の多い順。プラグインの分からない訳は出さない", () => {
+  const guides = pluginGuidesOf([
+    { reason: { word: "absent", plugin: "@foo/a" }, count: 1 },
+    { reason: { word: "shape" }, count: 5 },
+    { reason: { word: "absent", plugin: "@foo/b" }, count: 2 },
+    { reason: { word: "stopped", plugin: "@ex/s" }, count: 1 },
+    { reason: { word: "unowned" }, count: 3 },
+    { reason: { word: "disabled", plugin: "@ex/d" }, count: 1 },
+    { reason: { word: "absent", plugin: "@foo/a" }, count: 2 },
+  ])
+  expect(guides).toEqual([
+    { word: "disabled", plugin: "@ex/d", count: 1 },
+    { word: "stopped", plugin: "@ex/s", count: 1 },
+    { word: "absent", plugin: "@foo/a", count: 3 },
+    { word: "absent", plugin: "@foo/b", count: 2 },
+  ])
 })
