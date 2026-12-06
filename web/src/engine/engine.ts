@@ -474,10 +474,16 @@ const UI_EXPORTS = uiExports()
 // レコードとブックは、常駐が読み口を置いている間に呼ぶ
 ;(
   globalThis as {
-    matomezuJoinedBriefing?: (settings: string, workroom: string, folders: string, budget: number) => string
+    matomezuJoinedBriefing?: (
+      settings: string,
+      workroom: string,
+      folders: string,
+      budget: number,
+      part: "all" | "role",
+    ) => string
   }
-).matomezuJoinedBriefing = (settings, workroom, folders, budget) =>
-  joinedBriefing(assembled, settings, workroom, folders, budget)
+).matomezuJoinedBriefing = (settings, workroom, folders, budget, part) =>
+  joinedBriefing(assembled, settings, workroom, folders, budget, part)
 
 // ワークルームの AI が、ターンを終える前にする、前の作業の事とノートを書いて会話を空にする頼み（引継ぎ対象チケットが無ければ空。常駐が、ターンの終わりのフックに答える）。
 // 引継ぎ対象チケットはレコードから決まるので、常駐が読み口を置いている間に呼ぶ
