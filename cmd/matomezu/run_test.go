@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
-	"github.com/umaxyon/matomezu/internal/ptyhost"
+	"github.com/umaxyon/matomezu/internal/ptyrun"
 )
 
 // 親たちは近い順で、プロセス id が使い回された所で止まる
@@ -29,19 +29,19 @@ func TestAncestorPIDs(t *testing.T) {
 	}
 }
 
-// Codex のフックの名前は、主の出来事の名前に読み替わる
+// Codex のフックの名前は、matomezu run の出来事の名前に読み替わる
 func TestCodexRunEvents(t *testing.T) {
-	cases := map[string]ptyhost.Event{
-		"SessionStart":      ptyhost.EventSession,
-		"UserPromptSubmit":  ptyhost.EventTurn,
-		"PostToolUse":       ptyhost.EventTool,
-		"PermissionRequest": ptyhost.EventAsk,
-		"Stop":              ptyhost.EventIdle,
-		"Interrupt":         ptyhost.EventIdle,
-		"PostCompact":       ptyhost.EventOther,
+	cases := map[string]ptyrun.Event{
+		"SessionStart":      ptyrun.EventSession,
+		"UserPromptSubmit":  ptyrun.EventTurn,
+		"PostToolUse":       ptyrun.EventTool,
+		"PermissionRequest": ptyrun.EventAsk,
+		"Stop":              ptyrun.EventIdle,
+		"Interrupt":         ptyrun.EventIdle,
+		"PostCompact":       ptyrun.EventOther,
 	}
 	for name, want := range cases {
-		if got := ptyhost.Event(codexprogram.RunEvent(name)); got != want {
+		if got := ptyrun.Event(codexprogram.RunEvent(name)); got != want {
 			t.Errorf("%s: %q, want %q", name, got, want)
 		}
 	}

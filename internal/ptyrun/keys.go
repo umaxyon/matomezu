@@ -1,12 +1,12 @@
-// Package ptyhost は、AI のプログラムを疑似端末の中で起動し、利用者の端末とのあいだで入出力を素通しする（matomezu run の中身）。
+// Package ptyrun は、AI のプログラムを疑似端末の中で起動し、利用者の端末とのあいだで入出力を素通しする（matomezu run の中身）。
 // 素通しのかたわら、AI のプログラムのフックが知らせるターンの様子と、利用者のキー入力から見た下書きの有無を覚え、
-// AI のプログラムが入力を待っていて下書きが無いときだけ、頼まれた文を入力欄に貼り付けて送る。
+// AI のプログラムが入力を待っていて下書きが無いときだけ、頼まれた文をCLIプロンプトに貼り付けて送る。
 // どの AI のプログラムかは知らない（その事情は clients/<AI の名前> が持ち、cmd/matomezu が組み合わせる）
-package ptyhost
+package ptyrun
 
 import "unicode/utf8"
 
-// Draft は、利用者のキー入力から見た、AI のプログラムの入力欄の下書き。
+// Draft は、利用者のキー入力から見た、AI のプログラムのCLIプロンプトの下書き。
 // 打った文字を数え、送った（Enter）・消した（Ctrl+C）で空に戻す。数えきれない操作（履歴を呼び出す・行を消すなど）のあとは、
 // 送るか消すまで下書きがあると見る（入力を守る側に倒す）。マウス・フォーカスの知らせと端末の返事は、キーとして数えない
 type Draft struct {
@@ -15,7 +15,7 @@ type Draft struct {
 	pend    []byte // 前の Feed の終わりで切れた、エスケープの列の頭
 	paste   bool   // 括弧付きの貼り付けの中
 	keyed   bool   // 最後の Feed にキーがあった（マウスやフォーカスの知らせだけのときは false）
-	sent    bool   // 最後の Feed で、入力欄の物を Enter で送った
+	sent    bool   // 最後の Feed で、CLIプロンプトの物を Enter で送った
 }
 
 // Dirty は、下書きがあると見るか
@@ -24,7 +24,7 @@ func (d *Draft) Dirty() bool { return d.unknown || d.n > 0 }
 // Keyed は、最後の Feed に利用者のキーがあったか（打ち終えてからの間を数えるのに使う）
 func (d *Draft) Keyed() bool { return d.keyed }
 
-// Sent は、最後の Feed で、利用者が入力欄の物を Enter で送ったか
+// Sent は、最後の Feed で、利用者がCLIプロンプトの物を Enter で送ったか
 func (d *Draft) Sent() bool { return d.sent }
 
 // Feed は、利用者の端末から読んだバイト b を読み、下書きを進める
@@ -81,7 +81,7 @@ func (d *Draft) control(r rune) {
 	switch r {
 	case '\r':
 		d.send()
-	case 0x03: // Ctrl+C: 入力欄を空にする
+	case 0x03: // Ctrl+C: CLIプロンプトを空にする
 		d.submit()
 	case 0x7f, 0x08:
 		d.back()
@@ -115,7 +115,7 @@ func (d *Draft) back() {
 	}
 }
 
-// send は、Enter。入力欄に何かあれば、それを送った
+// send は、Enter。CLIプロンプトに何かあれば、それを送った
 func (d *Draft) send() {
 	d.sent = d.Dirty()
 	d.submit()
@@ -159,7 +159,7 @@ func (d *Draft) escape(b []byte) (n int, complete bool) {
 	return 1 + size, true
 }
 
-// esc は、Esc のキー。入力欄に文字があるときは、何が起きるか（入力欄を消す・前の発言を直すなど）が画面ごとに違うので、下書きを数えきれなくなる
+// esc は、Esc のキー。CLIプロンプトに文字があるときは、何が起きるか（CLIプロンプトを消す・前の発言を直すなど）が画面ごとに違うので、下書きを数えきれなくなる
 func (d *Draft) esc() {
 	d.keyed = true
 	if d.n > 0 {
@@ -167,7 +167,7 @@ func (d *Draft) esc() {
 	}
 }
 
-// cursor は、矢印などのキー（最後の文字 final）。空の入力欄で上下を押すと、前に送った文が入力欄に出ることがあるので、下書きを数えきれなくなる
+// cursor は、矢印などのキー（最後の文字 final）。空のCLIプロンプトで上下を押すと、前に送った文がCLIプロンプトに出ることがあるので、下書きを数えきれなくなる
 func (d *Draft) cursor(final byte) {
 	d.keyed = true
 	if (final == 'A' || final == 'B') && d.n == 0 {

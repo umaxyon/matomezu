@@ -1,6 +1,6 @@
 //go:build !windows
 
-package ptyhost
+package ptyrun
 
 import (
 	"bufio"
@@ -25,8 +25,8 @@ const submitDelay = 100 * time.Millisecond
 // outputDrain は、AI のプログラムが終わってから、画面に残りの出力を書き終えるのを待つ上限
 const outputDrain = 2 * time.Second
 
-// host は、疑似端末の主
-type host struct {
+// runner は、matomezu run の動いている間の覚え（疑似端末・打ってよいかの覚え）
+type runner struct {
 	mu   sync.Mutex // gate と、疑似端末への書き込み
 	gate Gate
 	ptmx io.Writer
@@ -47,7 +47,7 @@ func Run(args []string, dir string) (int, error) {
 		return 1, err
 	}
 	socket := SocketPath(dir, os.Getpid())
-	_ = os.Remove(socket) // 同じプロセス id で前に動いた主の残り
+	_ = os.Remove(socket) // 同じプロセス id で前に動いた matomezu run の残り
 	ln, err := net.Listen("unix", socket)
 	if err != nil {
 		return 1, err
@@ -61,7 +61,7 @@ func Run(args []string, dir string) (int, error) {
 		return 1, err
 	}
 	defer ptmx.Close()
-	h := &host{ptmx: ptmx, wait: TypeWait}
+	h := &runner{ptmx: ptmx, wait: TypeWait}
 
 	old, err := term.MakeRaw(int(in.Fd()))
 	if err != nil {
@@ -125,7 +125,7 @@ func size(f *os.File) *pty.Winsize {
 }
 
 // keys は、利用者の端末の入力を下書きの覚えに通してから、疑似端末に書く
-func (h *host) keys(in *os.File) {
+func (h *runner) keys(in *os.File) {
 	buf := make([]byte, 4096)
 	for {
 		n, err := in.Read(buf)
@@ -145,7 +145,7 @@ func (h *host) keys(in *os.File) {
 }
 
 // serve は、ソケットの頼みを受ける
-func (h *host) serve(ln net.Listener) {
+func (h *runner) serve(ln net.Listener) {
 	for {
 		conn, err := ln.Accept()
 		if err != nil {
@@ -155,7 +155,7 @@ func (h *host) serve(ln net.Listener) {
 	}
 }
 
-func (h *host) handle(conn net.Conn) {
+func (h *runner) handle(conn net.Conn) {
 	defer conn.Close()
 	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
 	line, err := bufio.NewReader(conn).ReadBytes('\n')
@@ -179,8 +179,8 @@ func (h *host) handle(conn net.Conn) {
 	_, _ = conn.Write(append(b, '\n'))
 }
 
-// typeText は、打てるようになるまで h.wait まで待ち、入力欄に text を貼り付けて送る
-func (h *host) typeText(session, text string) Result {
+// typeText は、打てるようになるまで h.wait まで待ち、CLIプロンプトに text を貼り付けて送る
+func (h *runner) typeText(session, text string) Result {
 	end := time.Now().Add(h.wait)
 	for {
 		h.mu.Lock()
@@ -209,7 +209,7 @@ func (h *host) typeText(session, text string) Result {
 }
 
 // paste は、text を括弧付きの貼り付けで書き、少し置いて Enter を送る（h.mu を持って呼ぶ）
-func (h *host) paste(text string) error {
+func (h *runner) paste(text string) error {
 	if _, err := h.ptmx.Write([]byte(string(pasteStart) + pasteText(text) + string(pasteEnd))); err != nil {
 		return err
 	}

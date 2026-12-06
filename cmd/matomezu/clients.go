@@ -62,7 +62,7 @@ type promptClient struct {
 	mismatch *aiwire.PartMismatch
 	// joinedMax は、フックが AI に渡せる、参加を伝える文の字数の上限（その AI の事情。0 は上限なし）
 	joinedMax int
-	// seen は、フックの入力を読んだすぐあとに呼ぶ物（matomezu run の主に知らせるなど。要らなければ nil）
+	// seen は、フックの入力を読んだすぐあとに呼ぶ物（matomezu run に知らせるなど。要らなければ nil）
 	seen func(hook hookInput)
 }
 

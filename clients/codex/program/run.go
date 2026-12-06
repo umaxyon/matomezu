@@ -14,7 +14,7 @@ func RunCommand(args []string) []string {
 	return append(cmd, args...)
 }
 
-// 疑似端末の主に知らせる出来事の名前（internal/ptyhost の Event の値）
+// matomezu run に知らせる出来事の名前（internal/ptyrun の Event の値）
 const (
 	RunEventSession = "session"
 	RunEventTurn    = "turn"
@@ -24,7 +24,7 @@ const (
 	RunEventOther   = "other"
 )
 
-// RunEvent は、Codex のフックの名前（hook_event_name）を、疑似端末の主に知らせる出来事に読み替える。
+// RunEvent は、Codex のフックの名前（hook_event_name）を、matomezu run に知らせる出来事に読み替える。
 // SessionStart は最初の発言のときに走る。Esc で割り込むと Stop は来ず、Interrupt が来る
 func RunEvent(hookEventName string) string {
 	switch hookEventName {
@@ -40,4 +40,12 @@ func RunEvent(hookEventName string) string {
 		return RunEventIdle
 	}
 	return RunEventOther
+}
+
+// TurnEndName は、常駐に伝えるフックの名前（hook_event_name）。Esc で割り込んだときは Stop が来ないので、Interrupt もターンの終わり（Stop）として伝える
+func TurnEndName(hookEventName string) string {
+	if hookEventName == "Interrupt" {
+		return "Stop"
+	}
+	return hookEventName
 }

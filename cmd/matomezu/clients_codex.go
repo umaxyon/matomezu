@@ -45,17 +45,18 @@ func (codexMCPCmd) Run() error {
 type codexHookCmd struct {
 	Prompt     codexPromptCmd     `cmd:"" help:"UserPromptSubmit: tell matomezu the user talked, and add the notes that wait for AI."`
 	Model      codexModelCmd      `cmd:"" help:"SessionStart: tell matomezu the session's model and how much context it uses."`
-	Stop       codexStopCmd       `cmd:"" help:"Stop: write the work title to the display name of the ADE workspace this session runs in, if any, and tell matomezu how much context the session uses (prints nothing)."`
-	ContextUse codexContextUseCmd `cmd:"" name:"context-use" help:"PostToolUse, PostCompact, PermissionRequest and Interrupt: tell matomezu how much context the session uses, read from its rollout, and that a tool was used or the user is asked for leave to use one (prints nothing: the user is asked as usual)."`
+	Stop       codexStopCmd       `cmd:"" help:"Stop and Interrupt: write the work title to the display name of the ADE workspace this session runs in, if any, and tell matomezu how much context the session uses (prints nothing)."`
+	ContextUse codexContextUseCmd `cmd:"" name:"context-use" help:"PostToolUse, PostCompact and PermissionRequest: tell matomezu how much context the session uses, read from its rollout, and that a tool was used or the user is asked for leave to use one (prints nothing: the user is asked as usual)."`
 }
 
 type codexStopCmd struct{}
 
-// Run は、ターンの終わりに、作業名を ADE のワークスペースの表示名に書き、コンテキストの量を知らせる
+// Run は、ターンの終わり（割り込まれたときも）に、作業名を ADE のワークスペースの表示名に書き、ターンの終わりとコンテキストの量を知らせる
 func (codexStopCmd) Run() error {
 	codexDev()
 	hook := stdinHook()
 	runNotify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID)
+	hook.HookEventName = codexprogram.TurnEndName(hook.HookEventName)
 	hook.Host = hookHost(codexprogram.HooksSendHost)
 	hookStop(hook)
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
@@ -64,7 +65,7 @@ func (codexStopCmd) Run() error {
 
 type codexContextUseCmd struct{}
 
-// Run は、ツールを使ったあと・圧縮のあと・割り込まれたときに、コンテキストの量を知らせる（matomezu run の中なら、その主にもフックの出来事を知らせる）
+// Run は、ツールを使ったあと・圧縮のあと・許可を求めたときに、コンテキストの量を知らせる（matomezu run の中なら、それにもフックの出来事を知らせる）
 func (codexContextUseCmd) Run() error {
 	codexDev()
 	hook := stdinHook()
@@ -105,7 +106,7 @@ func (codexModelCmd) Run() error {
 	return nil
 }
 
-// codexRunSeen は、話しかけのフックの入力を、matomezu run の主に知らせる（ターンが始まった）
+// codexRunSeen は、話しかけのフックの入力を、matomezu run に知らせる（ターンが始まった）
 func codexRunSeen(hook hookInput) {
 	runNotify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID)
 }

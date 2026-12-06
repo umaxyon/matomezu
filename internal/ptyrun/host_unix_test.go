@@ -1,6 +1,6 @@
 //go:build !windows
 
-package ptyhost
+package ptyrun
 
 import (
 	"bytes"
@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// lockedBuffer は、主が疑似端末に書いたバイトを受ける
+// lockedBuffer は、matomezu run が疑似端末に書いたバイトを受ける
 type lockedBuffer struct {
 	mu  sync.Mutex
 	buf bytes.Buffer
@@ -31,7 +31,7 @@ func (b *lockedBuffer) String() string {
 	return b.buf.String()
 }
 
-func serveHost(t *testing.T, wait time.Duration) (*host, *lockedBuffer, string) {
+func serveHost(t *testing.T, wait time.Duration) (*runner, *lockedBuffer, string) {
 	t.Helper()
 	socket := filepath.Join(t.TempDir(), "s")
 	ln, err := net.Listen("unix", socket)
@@ -40,7 +40,7 @@ func serveHost(t *testing.T, wait time.Duration) (*host, *lockedBuffer, string) 
 	}
 	t.Cleanup(func() { ln.Close() })
 	out := &lockedBuffer{}
-	h := &host{ptmx: out, wait: wait}
+	h := &runner{ptmx: out, wait: wait}
 	go h.serve(ln)
 	return h, out, socket
 }
@@ -82,7 +82,7 @@ func TestTypeHeld(t *testing.T) {
 	}
 }
 
-// 主のソケットは、親たちのうち近い物から探す。自分の物でないフォルダ・ソケットでないファイル・つながらないソケットは使わない
+// matomezu run のソケットは、親たちのうち近い物から探す。自分の物でないフォルダ・ソケットでないファイル・つながらないソケットは使わない
 func TestFindSocket(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "run")
 	if err := os.Mkdir(dir, 0o700); err != nil {

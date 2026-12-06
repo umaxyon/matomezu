@@ -1,6 +1,6 @@
 //go:build windows
 
-package ptyhost
+package ptyrun
 
 import (
 	"errors"
