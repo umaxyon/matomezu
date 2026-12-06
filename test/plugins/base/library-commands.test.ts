@@ -393,6 +393,32 @@ test("ツリーで今いる行のゴミ箱入れをロックが止めていれ�
   expect(dialog()).toBeNull()
 })
 
+test("ロックの行: ブックとページは、ロックしていなければ「ロックする」、ロック中なら「ロックを外す」だけを出す。フォルダには出さない。ロックしたブックの中のページは押せない", () => {
+  const { store, center, folder, run, shown } = setup()
+  const a = folder("あ")
+  const rows = (entry: string) => ["library-entry-lock", "library-entry-unlock"].filter(r => shown(r, { entry }))
+  const enabled = (id: string, entry: string) =>
+    isEnabled(store, store.state.getState(), center, `@matomezu/base:${id}` as CommandId, { entry })
+  expect(rows(a)).toEqual([])
+  expect(rows("b1")).toEqual(["library-entry-lock"])
+  expect(rows("p1")).toEqual(["library-entry-lock"])
+  run("library-entry-lock", { entry: "p1" })
+  run("library-entry-lock", { entry: "b1" })
+  expect(rows("b1")).toEqual(["library-entry-unlock"])
+  expect(rows("p1")).toEqual(["library-entry-unlock"])
+  expect(store.state.getState().books.b1?.locked).toBe(true)
+  // ロックしたブックの中のページは、外すのも押せない
+  expect(enabled("library-entry-unlock", "p1")).toBe(false)
+  run("library-entry-unlock", { entry: "b1" })
+  expect(store.state.getState().books.b1?.locked).toBeUndefined()
+  expect(enabled("library-entry-unlock", "p1")).toBe(true)
+  // ロックしたブックの中のページは、掛けるのも外すのも押せない
+  const perform = store.actions.perform as (id: string, args: unknown, on?: unknown) => { ok: boolean }
+  expect(perform("@matomezu/base:book-lock", {}, { book: "b2" }).ok).toBe(true)
+  expect(enabled("library-entry-lock", "b2-p1")).toBe(false)
+  expect(enabled("library-entry-unlock", "b2")).toBe(true)
+})
+
 test("ロックしたページ・ロックしたブックの中のページの「名前の変更」は、押す前に止められて押せず、F2 も何もしない。ロックしていないページは押せる", () => {
   const { store, center, set, dialog } = setup()
   const perform = store.actions.perform as (id: string, args: unknown, on?: unknown) => { ok: boolean }
