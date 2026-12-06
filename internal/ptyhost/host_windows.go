@@ -7,7 +7,7 @@ import (
 	"os"
 )
 
-// Run は、Windows ではまだ使えない
+// Run は、Windows では起動せずに断る
 func Run(args []string) (int, error) {
 	return 1, errors.New("matomezu run is not available on Windows yet")
 }

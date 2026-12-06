@@ -64,7 +64,7 @@ func (codexStopCmd) Run() error {
 
 type codexContextUseCmd struct{}
 
-// Run は、ツールを使ったあとと圧縮のあとに、コンテキストの量を知らせる（割り込まれたときは、matomezu run の主に知らせるだけ）
+// Run は、ツールを使ったあと・圧縮のあと・割り込まれたときに、コンテキストの量を知らせる（matomezu run の中なら、その主にもフックの出来事を知らせる）
 func (codexContextUseCmd) Run() error {
 	codexDev()
 	hook := stdinHook()
