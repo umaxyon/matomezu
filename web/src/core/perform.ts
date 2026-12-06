@@ -43,6 +43,7 @@ import { clashedSystemFolder, type Naming, TITLE_TAKEN, titleClashes } from "./e
 import { type Folder, homeOrFolderHolds, isOpenRole, type Library } from "./folders"
 import { bookMetaOf, libraryOf, withBinderEntry } from "./folders-books"
 import { outsideBinderIn } from "./folders-tree"
+import type { MessageKey } from "./i18n/i18n"
 import { idInText } from "./id-in-text"
 import { idsIn, skipping } from "./ids"
 import { broken, brokenPage, brokenRecord, normalized, normalizedPage, receivesFromPlugin } from "./mediator"
@@ -134,8 +135,9 @@ export type Refused =
   | { ok: false; reason: Exclude<Refusal, "not-allowed" | "refused" | "bad-args"> }
   | BadArgs
   | NoPage
-  // detail は AI への説明（何が当たらなかったか）。kind は断りの種類（run が添えた名前か、土台の種類。土台の種類は名前空間が付かない）。systemFolder は、名前が重なる断り（title-taken）で、重なった相手がシステムフォルダのときの、その印（定義の id）
-  | { ok: false; reason: "refused"; detail: string; kind?: string; systemFolder?: string }
+  // detail は AI への説明（何が当たらなかったか）。kind は断りの種類（run が添えた名前か、土台の種類。土台の種類は名前空間が付かない）。systemFolder は、名前が重なる断り（title-taken）で、重なった相手がシステムフォルダのときの、その印（定義の id）。
+  // message は run が添えた、画面に出す断りの文言
+  | { ok: false; reason: "refused"; detail: string; kind?: string; systemFolder?: string; message?: MessageKey }
   | NotAllowed
   | Denied
 // others はレコードが対象のアクションが、宛先のほかに変えたレコード（同じ種類か、writes に書いた種類。確かめ終えた物）
@@ -652,7 +654,13 @@ const isDone = <D>(ran: D | Declined | null): ran is D => ran !== null && !("dec
 const ranRefused = (id: string, ran: Declined | null): Refused =>
   ran === null
     ? noReason(id)
-    : { ok: false, reason: "refused", detail: ran.declined, ...(ran.kind === undefined ? {} : { kind: ran.kind }) }
+    : {
+        ok: false,
+        reason: "refused",
+        detail: ran.declined,
+        ...(ran.kind === undefined ? {} : { kind: ran.kind }),
+        ...(ran.message === undefined ? {} : { message: ran.message }),
+      }
 
 // run が理由を言わずに断った（null を返した）。run の型は null を返せないので、型を通らない JS のプラグインのための守り
 const noReason = (id: string): RefusedWith =>

@@ -16,14 +16,7 @@ import {
   RECEIPT_DIALOG,
   SUBMITTED_SHOWN,
 } from "./answer-sheet"
-import {
-  BOOK_SETTINGS,
-  BOOK_SETTINGS_DIALOG,
-  PAGE_PAPER_COLOR,
-  PAGE_THEME,
-  PAGES_UPDATE,
-  THEME_TYPES_CHECK,
-} from "./book-look"
+import { BOOK_SETTINGS, PAGE_PAPER_COLOR, PAGE_THEME, PAGES_UPDATE, THEME_TYPES_CHECK } from "./book-look"
 import { BOOK_CREATE, BOOK_NEW, NEW_BOOK_DIALOG } from "./book-new"
 import { BOOK_UPDATE } from "./book-settings"
 import {
@@ -218,6 +211,7 @@ import {
   NEW_PAGE_DIALOG,
   PAGE_ADD,
   PAGE_ADD_AFTER,
+  PAGE_BOOK_SETTINGS_DIALOG,
   PAGE_DELETE,
   PAGE_DELETE_DIALOG,
   PAGE_DUPLICATE,
@@ -228,7 +222,6 @@ import {
   PAGE_OPEN,
   PAGE_REMOVE,
   PAGE_SETTINGS,
-  PAGE_SETTINGS_DIALOG,
   PAGE_SETTINGS_OF,
   PAGE_STAYS,
   PAGE_UPDATE,
@@ -498,6 +491,8 @@ export {
   NO_AI_DRAWN,
   type NotWritten,
   occursOnce,
+  PAGE_BOOK_SETTINGS_DIALOG,
+  type PageBookSettingsArgs,
   type PageFieldsWay,
   pageAddedTo,
   pageFieldsWay,
@@ -1014,8 +1009,7 @@ export const BASE = defineBuiltin(
       SCRAP_REMOVE_DIALOG,
       OUTBOX_LETTER_WRITE_DIALOG,
       IMAGE_VIEW_DIALOG,
-      PAGE_SETTINGS_DIALOG,
-      BOOK_SETTINGS_DIALOG,
+      PAGE_BOOK_SETTINGS_DIALOG,
       NEW_BOOK_DIALOG,
       LIBRARY_NEW_BOOK_DIALOG,
       LIBRARY_NEW_FOLDER_DIALOG,
@@ -1493,8 +1487,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:scrap-remove": typeof SCRAP_REMOVE_DIALOG
     "@matomezu/base:outbox-letter-write": typeof OUTBOX_LETTER_WRITE_DIALOG
     "@matomezu/base:image-view": typeof IMAGE_VIEW_DIALOG
-    "@matomezu/base:page-settings": typeof PAGE_SETTINGS_DIALOG
-    "@matomezu/base:book-settings": typeof BOOK_SETTINGS_DIALOG
+    "@matomezu/base:settings-dialog": typeof PAGE_BOOK_SETTINGS_DIALOG
     "@matomezu/base:settings": typeof SETTINGS_DIALOG
   }
 }

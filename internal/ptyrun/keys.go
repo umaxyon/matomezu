@@ -20,6 +20,7 @@ type Draft struct {
 	lost     bool   // 打った文字の並びが分からない操作（カーソル・補完など）のあと
 	sentAs   string // 最後に送った文（分からなければ空）
 	answered bool   // 最後の Feed に、問いに答えるキー（文字・Enter・Ctrl+C・Esc）があった（矢印などで選んでいるだけのときは false）
+	focus    byte   // 最後の Feed で読んだ、最後のフォーカスの知らせ（'I' 入った・'O' 外れた・無ければ 0）
 }
 
 // Dirty は、下書きがあると見るか
@@ -45,7 +46,7 @@ func (d *Draft) Aside(b []byte) (answered bool) {
 	other := Draft{pend: d.pend, paste: d.paste}
 	other.Feed(b)
 	d.pend, d.paste = other.pend, other.paste
-	d.keyed, d.sent = other.keyed, false
+	d.keyed, d.sent, d.focus = other.keyed, false, other.focus
 	return other.answered
 }
 
@@ -54,6 +55,7 @@ func (d *Draft) Feed(b []byte) {
 	d.keyed = false
 	d.sent = false
 	d.answered = false
+	d.focus = 0
 	if len(d.pend) > 0 {
 		b = append(d.pend, b...)
 		d.pend = nil
@@ -252,6 +254,7 @@ func (d *Draft) csi(b []byte) (int, bool) {
 	}
 	switch final {
 	case 'I', 'O': // フォーカスの知らせ
+		d.focus = final
 	case 'R': // カーソルの位置の返事
 	case 'u':
 		d.kitty(params)

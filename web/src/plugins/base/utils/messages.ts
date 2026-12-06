@@ -8,6 +8,7 @@ import { BASE_ID } from "./plugin-id"
 const ELAPSED_MESSAGES = defineMessages({
   "Just now": { en: "Just now", ja: "たった今" },
   "The name is taken": { en: "The name is taken", ja: "同じ名前があります" },
+  "Enter a name": { en: "Enter a name", ja: "名前を入れてください" },
   "{n} min ago": { en: "{n} min ago", ja: "{n} 分前" },
   "{n} h ago": { en: "{n} h ago", ja: "{n} 時間前" },
   Yesterday: { en: "Yesterday", ja: "昨日" },

@@ -73,7 +73,7 @@ test("右クリックされたアイテムを受け取るコマンドを、そ�
 
 test("ビルトインのダイアログを、自分のものに差し替えられる", () => {
   const instance = make()
-  act(() => instance.actions.openDialog("s1", "@matomezu/base:page-settings", { page: "p1" }))
+  act(() => instance.actions.openDialog("s1", "@matomezu/base:settings-dialog", { tab: "page", page: "p1" }))
   expect(screen.getByRole("dialog", { name: "ex1 のページの設定" })).toBeTruthy()
 })
 

@@ -24,7 +24,7 @@ export const USER_SETTING_VIEWS = {
 }
 
 export { AvatarView } from "./AvatarView"
-export { ChoiceSetting } from "./ChoiceSetting"
+export { ChoiceSetting, useRefusedLabel } from "./ChoiceSetting"
 export {
   ARRANGEMENT_CATEGORY,
   defineSettingsCategory,

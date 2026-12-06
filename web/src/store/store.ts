@@ -9,7 +9,7 @@ import { NO_ASSET_URL, NO_PLUGIN_FILE_URL, pagesUsingAsset } from "../core/asset
 import { findReference } from "../core/book"
 import { readLibrary } from "../core/book-read"
 import { bulkActionOf, entersLibraryHistory, laterThan, localDateOf, performBulk } from "../core/bulk"
-import type { ActionId, CommandId } from "../core/catalog"
+import type { ActionId, CommandId, MessageKey } from "../core/catalog"
 import type { CoreCatalog } from "../core/core-catalog"
 import { type ActionContext, type ActionOn, NO_CONTROL_CENTER } from "../core/def/action"
 import { type PluginStateDef, stateRead, storedOf } from "../core/def/plugin-state"
@@ -162,10 +162,11 @@ const screenAt = (win: WindowState, at: string): OpenedScreen | undefined =>
   win.screens.find(s => s.id === at) ?? screenOfStage(win, at)
 
 // ホストの断り a を、呼び手に返す形にする
-const hostRefused = (a: { reason: string; kind?: string; permission?: string }): HostRefused => ({
+const hostRefused = (a: { reason: string; kind?: string; message?: string; permission?: string }): HostRefused => ({
   ok: false,
   reason: a.reason,
   kind: a.kind ?? NO_REFUSAL_KIND,
+  ...(a.message === undefined ? {} : { message: a.message as MessageKey }), // 常駐の engine が、この窓と同じカタログで添えた鍵
   permission: a.permission ?? NO_DENIED_BY,
   by: "host",
 })

@@ -2,7 +2,7 @@
 // Home で根を選び、F2 で、選んでいる節のキャプションをその場で書き始める。Tab で子を、Enter ですぐ後ろの兄弟を足して、その場で書き始める（根に兄弟は足せない）。Delete（Backspace）と節の右クリックのメニューで、選んでいる節を子孫ごと消す（根は消せない。
 // 消したら、前の兄弟、無ければ親を選ぶ）。節の右クリックのメニューで、節の色と、子の節の大きさのダイアログを開く。編集の道具の間だけ。キーはツリーのプレゼンテーションの範囲（ステージの範囲より先に探す）
 import type { CommandContext } from "../../../plugin-api"
-import { hasOpenedPage, refusalMessage, settingValue, whenPerformed } from "../../base"
+import { hasOpenedPage, PAGE_BOOK_SETTINGS_DIALOG, refusalMessage, settingValue, whenPerformed } from "../../base"
 import { NODE_ADD, NODE_REMOVE, NODE_UPDATE } from "./actions"
 import {
   ADDED_EDIT,
@@ -19,7 +19,7 @@ import { GROW } from "./grow"
 import { kit } from "./kit"
 import { type NewNode, treeRootOf } from "./node"
 import { EDIT_TOOL } from "./tools"
-import { NODE_SIZE_DIALOG, TREE_KEY_SCOPE, TREE_PAGE_SETTINGS_DIALOG } from "./tree"
+import { NODE_SIZE_DIALOG, TREE_KEY_SCOPE } from "./tree"
 import { PAGE_UPDATE } from "./write"
 
 // 開いているページと、その根と伸びる向き（ツリーのページでなければ null）
@@ -57,7 +57,7 @@ export const NODE_SELECT_ROOT = kit.defineCommand({
   when: editingTree,
 })
 
-// 選んでいる節（何も選んでいなければ根）を編集し始める。子はその場で、根はページの設定のダイアログ（根のダイアログを兼ねる）で
+// 選んでいる節（何も選んでいなければ根）を編集し始める。子はその場で、根は設定のダイアログのページのタブで
 export const NODE_EDIT = kit.defineCommand({
   id: "node-edit",
   performs: [NODE_UPDATE.id, PAGE_UPDATE],
@@ -67,7 +67,7 @@ export const NODE_EDIT = kit.defineCommand({
     const tree = treeAt(ctx)
     if (!tree) return
     const node = selectedIn(tree.root, ctx.stage.selection)
-    if (node === tree.root.id) return a.openDialog(TREE_PAGE_SETTINGS_DIALOG.id, { page: tree.page.id })
+    if (node === tree.root.id) return a.openDialog(PAGE_BOOK_SETTINGS_DIALOG.id, { tab: "page", page: tree.page.id })
     a.select([node])
     a.setEditing(CAPTION_EDIT)
   },

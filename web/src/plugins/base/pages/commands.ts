@@ -1,6 +1,6 @@
-// ページ・バインダ・参照エントリのコマンドとダイアログ: ページを作る・開くコマンドと、ページを作るダイアログ（作るものはダイアログで決める）。ページの設定のダイアログと、それを開くコマンド。
+// ページ・バインダ・参照エントリのコマンドとダイアログ: ページを作る・開くコマンドと、ページを作るダイアログ（作るものはダイアログで決める）。設定のダイアログと、それをページのタブで開くコマンド。
 // バインダと参照エントリを開く・変える・消すコマンドと、バインダの設定・削除のダイアログ。
-// ページを作るダイアログとページの設定のダイアログは、ページのタイプが自分のものにできる（dialogs。行うアクションは同じ page-add・page-update）
+// ページを作るダイアログは、ページのタイプが自分のものにできる（dialogs.add。行うアクションは同じ page-add）
 
 import { findBinder, findPage, findReference, NO_BINDER, NO_PAGE } from "../../../core/book"
 import type { MessageKey } from "../../../core/catalog"
@@ -8,7 +8,7 @@ import { type CoreCatalog, pageType } from "../../../core/core-catalog"
 import { ANY_PAGE_TYPE } from "../../../core/def/action"
 import { binderOf, editingBackground } from "../../../core/stage"
 import { type CommandContext, NO_BOOK, NO_OUTSIDE_BINDER } from "../../../store/commands/def"
-import type { DialogTaking, NewPageDialogArgs, PageSettingsArgs } from "../../../store/dialogs"
+import type { DialogTaking, NewPageDialogArgs } from "../../../store/dialogs"
 import { kit } from "../kit"
 import { PAGE_CREATE } from "../library/page-create"
 import { PAGE_LOCK, PAGE_UNLOCK } from "../lock"
@@ -19,6 +19,7 @@ import { whenPerformed } from "../utils/performed"
 import { refusalMessage } from "../utils/refusal"
 import { isAiWritten } from "./ai-written"
 import { BINDER_DUPLICATE, BINDER_REMOVE, BINDER_UPDATE } from "./binders"
+import { UNSEEN_REFERENCE } from "./book-duplicate"
 import { lineupIn, NO_LINEUP, showsPageDelete } from "./opened-lineup"
 import { PAGE_ADD } from "./page-add"
 import { PAGE_DUPLICATE, UNRENEWABLE_SHAPE } from "./page-duplicate"
@@ -58,18 +59,24 @@ export const BINDER_DELETE_DIALOG = kit.defineDialogWith<BinderSettingsArgs>()({
   edits: a => [a.binder],
 })
 
-// ページの設定のダイアログ。開いたステージが開いている物の中の、ページ page の設定の項目を変える
-export const PAGE_SETTINGS_DIALOG = kit.defineDialogWith<PageSettingsArgs>()({
-  id: "page-settings",
-  edits: a => [a.page],
+// 設定のダイアログが受ける値: 選んで開くタブ（page はページ page の設定、book はステージのブックの設定）と、ページのタブで設定を変えるページ（開いたステージが開いている物の中のページ。
+// 無ければページのタブを出さない）
+export interface PageBookSettingsArgs {
+  tab: "page" | "book"
+  page?: string
+}
+
+// 設定のダイアログ: ページの設定とブックの設定を、上のタブで切り替える
+export const PAGE_BOOK_SETTINGS_DIALOG = kit.defineDialogWith<PageBookSettingsArgs>()({
+  id: "settings-dialog",
+  edits: a => (a.page === undefined ? [] : [a.page]),
 })
 
-// タイプ type のページを作るダイアログと、ページの設定のダイアログ（タイプが名指していなければ base のダイアログ）。
+// タイプ type のページを作るダイアログ（タイプが名指していなければ base のダイアログ）。
 // 受ける値が合うことは definePlugin が型で、名指したダイアログがあることは台帳アセンブルが確かめる
-function pageDialog(catalog: CoreCatalog, type: string, of: "add"): DialogTaking<NewPageDialogArgs>
-function pageDialog(catalog: CoreCatalog, type: string, of: "settings"): DialogTaking<PageSettingsArgs>
-function pageDialog(catalog: CoreCatalog, type: string, of: "add" | "settings"): string {
-  return pageType(catalog, type).dialogs?.[of] ?? (of === "add" ? NEW_PAGE_DIALOG.id : PAGE_SETTINGS_DIALOG.id)
+function newPageDialog(catalog: CoreCatalog, type: string): DialogTaking<NewPageDialogArgs>
+function newPageDialog(catalog: CoreCatalog, type: string): string {
+  return pageType(catalog, type).dialogs?.add ?? NEW_PAGE_DIALOG.id
 }
 
 // タイプ type のページを作るダイアログを開く（binder を書けば、そのバインダに足す）。AI 書きのタイプは、利用者が作れないので出さない
@@ -80,7 +87,7 @@ export const PAGE_NEW = kit.defineCommand({
   title: "New page",
   run: (ctx, a, args: NewPageDialogArgs) => {
     if (ctx.book !== NO_BOOK && ctx.catalog.pageTypes.has(args.type))
-      a.openDialog(pageDialog(ctx.catalog, args.type, "add"), args)
+      a.openDialog(newPageDialog(ctx.catalog, args.type), args)
   },
   when: ctx => ctx.book !== NO_BOOK,
   // 引数を undefined と分かって問われる所もあるので、引数が無ければ受け付ける
@@ -93,7 +100,7 @@ export const PAGE_NEW_IN_FOLDER = kit.defineScreenCommand({
   title: "New page",
   performs: [PAGE_CREATE.id], // 開いたダイアログが行う
   run: (ctx, a, args: { type: string; folder: string }) => {
-    if (ctx.catalog.pageTypes.has(args.type)) a.openDialog(pageDialog(ctx.catalog, args.type, "add"), args)
+    if (ctx.catalog.pageTypes.has(args.type)) a.openDialog(newPageDialog(ctx.catalog, args.type), args)
   },
   performsWith: (_ctx, args) => [{ action: PAGE_CREATE.id, args }],
   when: () => true,
@@ -160,19 +167,19 @@ export const REFERENCE_DELETE = kit.defineCommand({
   when: ctx => ctx.book !== NO_BOOK,
 })
 
-// 開いているページ（ブックの外のページでも）の設定のダイアログを開く（base のダイアログは、ページの設定の項目が無いタイプでも、名前・紙・ロック・削除を持つ）
+// 開いているページ（ブックの外のページでも）の設定を、設定のダイアログのページのタブで開く（ページの設定の項目が無いタイプでも、名前・紙・ロック・削除を持つ）
 export const PAGE_SETTINGS = kit.defineCommand({
   id: "page-settings",
   performs: [PAGE_UPDATE.id, PAGE_LOCK.id, PAGE_UNLOCK.id],
   permissionScope: "opened-page",
   title: "Page settings",
   run: (ctx, a) => {
-    if (hasOpenedPage(ctx)) a.openDialog(pageDialog(ctx.catalog, ctx.page.type, "settings"), { page: ctx.page.id })
+    if (hasOpenedPage(ctx)) a.openDialog(PAGE_BOOK_SETTINGS_DIALOG.id, { tab: "page", page: ctx.page.id })
   },
   when: hasOpenedPage,
 })
 
-// ページ page（ページ一覧で右クリックしたページなど）の設定のダイアログを開く
+// ページ page（ページ一覧で右クリックしたページなど）の設定を、設定のダイアログのページのタブで開く
 export const PAGE_SETTINGS_OF = kit.defineCommand({
   id: "page-settings-of",
   performs: [PAGE_UPDATE.id, PAGE_LOCK.id, PAGE_UNLOCK.id],
@@ -181,7 +188,7 @@ export const PAGE_SETTINGS_OF = kit.defineCommand({
   run: (ctx, a, { page }: { page: string }) => {
     const lineup = lineupIn(ctx)
     const found = lineup !== NO_LINEUP ? findPage(lineup, page) : NO_PAGE
-    if (found !== NO_PAGE) a.openDialog(pageDialog(ctx.catalog, found.page.type, "settings"), { page })
+    if (found !== NO_PAGE) a.openDialog(PAGE_BOOK_SETTINGS_DIALOG.id, { tab: "page", page })
   },
   when: ctx => lineupIn(ctx) !== NO_LINEUP,
 })
@@ -215,11 +222,12 @@ export const PAGE_ADD_AFTER = kit.defineCommand({
 })
 
 // 複製を断られたときに知らせる文（認可ステップが止めたなら、そのステップの名前）
-function duplicateRefusal(
+export function duplicateRefusal(
   catalog: CoreCatalog,
   done: { reason: string; permission?: string; kind?: string },
 ): MessageKey {
   if (done.kind === UNRENEWABLE_SHAPE) return kit.message("Has a shape that cannot be copied")
+  if (done.kind === UNSEEN_REFERENCE) return kit.message("Has a reference to something in the trash or unreadable")
   return refusalMessage(catalog, done, kit.message("Cannot be duplicated"))
 }
 

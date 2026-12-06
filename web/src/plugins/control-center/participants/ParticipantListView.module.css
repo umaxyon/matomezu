@@ -90,7 +90,7 @@
 .crownMark svg {
   stroke: var(--crown-line);
 }
-/* 管理者のブックの本（名前の右） */
+/* 管理者のブックを開くボタン（名前の右）。絵はページのタイプのアイコンを行の文字に合わせた大きさで */
 .adminBook {
   display: flex;
   flex: none;
@@ -98,6 +98,10 @@
   border: 0;
   background: transparent;
   cursor: pointer;
+}
+.adminBook svg {
+  width: 13px;
+  height: 13px;
 }
 .detail {
   font-size: 11px;

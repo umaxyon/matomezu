@@ -73,6 +73,7 @@ export function RichInput({
   data,
   placeholder,
   assists = true,
+  disabled = false,
 }: {
   ref?: Ref<RichInputHandle>
   value: string
@@ -95,6 +96,7 @@ export function RichInput({
   data?: Readonly<Record<`data-${string}`, string>> // 見た目を分ける data- の属性
   placeholder?: string // 空のときに薄く出す字
   assists?: boolean // 入力補助パネルを受けるか
+  disabled?: boolean // 書けなくする（contentEditable を切る。fieldset の disabled は効かないので、並べる側が渡す）
 }) {
   const el = useRef<HTMLDivElement>(null)
   const colors = useTextColors()
@@ -349,7 +351,8 @@ export function RichInput({
         tabIndex={0}
         aria-label={label}
         aria-multiline={multiline}
-        contentEditable
+        aria-disabled={disabled}
+        contentEditable={!disabled}
         suppressContentEditableWarning
         spellCheck={false}
         className={className === undefined ? styles.input : `${styles.input} ${className}`}

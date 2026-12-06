@@ -100,7 +100,7 @@ test("プロジェクトにはレーンに付き、閉じたプロジェクト�
   expect(add([project])).toBe(false)
 })
 
-test("ワークルームが無ければ、レコードにも付けられない。空室のワークルームだけでも付けられる（空室へ送るのはスタンドが止める）", () => {
+test("ワークルームが無いか空室なら、レコードにも付けられない。参加中の AI がいるワークルームになら付けられる", () => {
   const store = newStore()
   const perform = store.actions.perform as unknown as (id: string, args: unknown) => { result: Record<string, string> }
   const project = perform("@matomezu/taskboard:project-add", { name: "P", prefix: "P-" }).result.project as string
@@ -125,8 +125,9 @@ test("ワークルームが無ければ、レコードにも付けられない�
     )
   }
   expect(add("nowhere")).toMatchObject({ ok: false, reason: "denied" })
-  const room = perform("@matomezu/base:workroom-add", { name: "A", bird: "inko" }).result.workroom as string
-  expect(add(room)).toMatchObject({ ok: true })
+  const vacant = perform("@matomezu/base:workroom-add", { name: "A", bird: "inko" }).result.workroom as string
+  expect(add(vacant)).toMatchObject({ ok: false, reason: "denied", permission: "@matomezu/base:recipient-present" })
+  expect(add(joinedWorkroom(store, "B"))).toMatchObject({ ok: true })
 })
 
 test("ワークルームが消えると、そこへ送ったレコードの伝言も同じ書き込みで消える", () => {
@@ -221,4 +222,35 @@ test("同じバルクで伝言を付けてからチケットを消すと、伝�
   )
   if (!done.ok) throw new Error(JSON.stringify(done))
   expect(done.recordAnnotations).toEqual([{ subject: TICKET, id: ticket, annotations: [] }])
+})
+
+test("同じバルクで空室に参加者を入れてから伝言を付けると、付けられる（keepsRecipient の確かめは行った時点の参加者で見る）", () => {
+  const { store, ticket } = ready()
+  const perform = store.actions.perform as unknown as (id: string, args: unknown) => { result: Record<string, string> }
+  const vacant = perform("@matomezu/base:workroom-add", { name: "空き", bird: "inko" }).result.workroom!
+  const who = perform("@matomezu/base:participant-request", {
+    ai: "claude",
+    model: "opus",
+    env: "wsl",
+    sessionName: "s",
+    link: "link-s",
+  }).result.participant!
+  const add = bulkActionOf(
+    {
+      action: ADD,
+      args: { workroom: vacant, anchors: [ticket], text: "x", removeOnRead: false },
+      on: { record: ticket, subject: TICKET },
+      ids: [],
+    },
+    () => "n1",
+    one.now,
+  )
+  const world = worldOf(store.state.getState())
+  expect(performBulk(world, [add], { ...ctx })).toMatchObject({ ok: false, reason: "denied" })
+  const accept = bulkActionOf(
+    { action: "@matomezu/base:participant-accept", args: { workroom: vacant }, on: { record: who }, ids: [] },
+    () => "n2",
+    one.now,
+  )
+  expect(performBulk(world, [accept, add], { ...ctx })).toMatchObject({ ok: true })
 })
