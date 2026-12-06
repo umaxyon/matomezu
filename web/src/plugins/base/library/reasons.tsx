@@ -6,7 +6,7 @@ import { useInstance, useMatomezuState } from "../../../ui/store-context"
 import { useUserSetting } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { ENABLED_PLUGINS } from "../settings/enabled-plugins"
-import { usePluginTitle } from "../settings/hooks"
+import { useAddedPluginTitle, usePluginTitle } from "../settings/hooks"
 import { NO_TYPE } from "./library-rows"
 
 // 読めない訳: 形が合わない（W005・W028）・決まりに合わない（W006・W029）。どちらも原因の定義のプラグイン owners（core/unreadable-owners.ts。分からなければ空）を持つ。
@@ -77,14 +77,9 @@ export function useReasonOf(): (code: MovedCode, type: string, owners: readonly 
 export function useReasonText(): (reason: Reason) => string {
   const t = useMessages(kit)
   const title = usePluginTitle()
-  const added = useInstance().added
-  const names = useMatomezuState(s => s.hostPlugins?.names)
-  // 添えるのは追加プラグインの名前だけ（内蔵のプラグインは名前を持たず、利用者が入れ直す・戻す物でもない）
-  const titles = (owners: readonly string[]) =>
-    owners
-      .filter(id => names?.[id] !== undefined || added.some(p => p.id === id))
-      .map(title)
-      .join(t("List separator"))
+  const addedTitle = useAddedPluginTitle()
+  // 添えるのは追加プラグインの名前だけ（ビルトインプラグインは利用者が入れ直す・戻す物でなく、多くは名前も持たない）
+  const titles = (owners: readonly string[]) => owners.flatMap(id => addedTitle(id) ?? []).join(t("List separator"))
   return reason => {
     switch (reason.word) {
       case "shape": {

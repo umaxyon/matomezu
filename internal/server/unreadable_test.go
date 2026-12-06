@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -663,5 +664,31 @@ func TestThePluginsNoticeTellsWhatMovedAndWhatCameBack(t *testing.T) {
 	next(t, screen) // settings
 	if got := next(t, screen); got != `plugins {"by":"c1","moved":[{"code":"W027","type":"ex2:flow","owners":["ex2"],"count":2}],"version":3}` {
 		t.Fatalf("event after turning it off = %s", got)
+	}
+}
+
+// 移した物の訳ごとの数は、番号・無いタイプ・原因の定義のプラグインの全部が同じ物を 1 つに数え、どれかが違えば別に数える（訳が初めて出た順）
+func TestMovedCountsSplitByTheirOwners(t *testing.T) {
+	moved := []engine.Moved{
+		{ID: "p1", Code: "W028"},
+		{ID: "p2", Code: "W028"},
+		{ID: "p3", Code: "W028"},
+		{ID: "p4", Code: "W029"},
+		{ID: "p5", Code: "W028"},
+	}
+	owners := map[string][]string{
+		"p1": {"@ex/frame", "@ex/stamps"},
+		"p2": {"@ex/frame"},
+		"p3": {"@ex/frame", "@ex/stamps"},
+		"p4": {"@ex/frame"},
+	}
+	want := []MovedCount{
+		{Code: "W028", Owners: []string{"@ex/frame", "@ex/stamps"}, Count: 2},
+		{Code: "W028", Owners: []string{"@ex/frame"}, Count: 1},
+		{Code: "W029", Owners: []string{"@ex/frame"}, Count: 1},
+		{Code: "W028", Count: 1},
+	}
+	if got := movedCounts(moved, owners); !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v, want %+v", got, want)
 	}
 }

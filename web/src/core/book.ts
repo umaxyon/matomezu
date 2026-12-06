@@ -187,15 +187,12 @@ function distinctTitles(names: readonly string[]): boolean {
   return new Set(titles).size === titles.length
 }
 
-// バインダの決まり（ブックの中でも外でも同じ）を守っているか: 中のページは、入れるタイプのページ／入れるタイプは、まとまるタイプ／中のページは、紙と向きが同じ。
-// 名前の重なりは見ない（lineupHolds と同じ）
-export const binderHolds = (catalog: CoreCatalog, binder: BinderEntry): boolean => typesAndPaperHold(catalog, binder)
-
 // バインダの入れるタイプと、中のページのページメタ（名前に依らない決まりは、これだけで決まる）
 export type MetaBinder = { pageType: string; lineup: readonly PageMeta[] }
 
-// バインダの決まりのうち、名前に依らない物を守っているか: 入れるタイプは、まとまるタイプ／中のページは、入れるタイプのページ／中のページは、紙と向きが同じ
-export function typesAndPaperHold(catalog: CoreCatalog, binder: MetaBinder): boolean {
+// バインダの決まり（ブックの中でも外でも同じ）を守っているか: 入れるタイプは、まとまるタイプ／中のページは、入れるタイプのページ／中のページは、紙と向きが同じ。
+// 名前の重なりは見ない（lineupHolds と同じ。名前に依らないので、ページメタだけで決まる）
+export function binderHolds(catalog: CoreCatalog, binder: MetaBinder): boolean {
   if (binder.lineup.some(p => p.type !== binder.pageType)) return false
   if (catalog.pageTypes.get(binder.pageType)?.grouping !== "binder") return false
   return sharesPaper(binder)
