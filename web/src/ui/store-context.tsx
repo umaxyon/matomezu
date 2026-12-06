@@ -1,6 +1,6 @@
 // インスタンス（store・プラグインの見た目・UI マッピング）を画面の木に配る入れ物と、読む口・操作・表を取り出すフック
 
-import { createContext, type ReactNode, useContext, useMemo } from "react"
+import { createContext, type ReactNode, useContext, useLayoutEffect, useMemo } from "react"
 import { useStore } from "zustand"
 import type { Actor } from "../core/actor"
 import type { NO_CONTROL_CENTER } from "../core/def/action"
@@ -12,7 +12,14 @@ import type { Actions } from "../store/actions"
 import type { Catalog } from "../store/plugin"
 import type { MatomezuInstance, MatomezuState } from "../store/state"
 import { type AddedPlace, addedPlaces, alwaysShownIds, withMappingChanges, withOpeners } from "./arrangement"
-import { type LayoutDef, STOPPED_SLOT, shownLayout, skipAbsent, withPageMenus } from "./layout"
+import {
+  type LayoutDef,
+  type PickerMenuCommandId,
+  STOPPED_SLOT,
+  shownLayout,
+  skipAbsent,
+  withPageMenus,
+} from "./layout"
 import { type AnyPluginUi, assembleUiOf, type UiCatalog } from "./plugin"
 import { type StoppedViews, StoppedViewsContext } from "./plugin-view-boundary"
 
@@ -66,6 +73,9 @@ export function MatomezuProvider({
       warnings: [...warnings, ...shown.warnings],
     }
   }, [instance, ui, layout, changes, guarded, places, warnings])
+  // 右プレスボタンの並び（パーツポジションを重ねたあと）を store に渡す（右プレスメニューを開けるかは store が決める: store/picker.ts）
+  const pickerMenu = value.layout.pickerMenu ?? NO_PICKER_MENU
+  useLayoutEffect(() => instance.setPickerMenu(pickerMenu), [instance, pickerMenu])
   return (
     <Context.Provider value={value}>
       <StoppedViewsProvider instance={instance} ui={ui} layout={value.layout}>
@@ -136,6 +146,7 @@ export function useInstance(): MatomezuInstance {
 }
 
 const NO_WARNINGS: readonly Warning[] = []
+const NO_PICKER_MENU: readonly PickerMenuCommandId[] = []
 
 // 画面の warning（UI マッピングを作るときに見つかった物と、持ち主のプラグインが組み込まれていないので UI マッピングで除いた物）
 export function useLayoutWarnings(): readonly Warning[] {

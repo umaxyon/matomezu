@@ -187,4 +187,27 @@ describe("右プレスボタン", () => {
     expect(leftPicker(l, at, { x: 600, y: b.y + ICON + 41 })).toBe(true)
     expect(leftPicker(l, at, { x: 600, y: l.map!.y - 81 })).toBe(true)
   })
+  test("道具の組が無い所（道具 0 個・ミニマップ無し）は、ボタンだけをポインタの下に横 1 列で並べ、下に入らなければ上に並べる", () => {
+    const span = 3 * ICON + 2 * 6
+    for (const at of [
+      { x: 600, y: 400 },
+      { x: 2, y: 400 },
+    ]) {
+      const l = withButtons(pickerSlots(at, 0, NO_MAP, view), at, 3, view)
+      expect(l.slots).toEqual([])
+      expect(l.buttons.map(b => b.y)).toEqual([416, 416, 416])
+      expect(l.buttons[0]!.x).toBe(Math.max(6, at.x - span / 2))
+    }
+    const bottom = { x: 600, y: 790 }
+    const up = withButtons(pickerSlots(bottom, 0, NO_MAP, view), bottom, 3, view)
+    expect(up.buttons[0]!.y).toBe(790 - 16 - ICON)
+  })
+  test("ボタンだけのときは、ボタンの列から離れたかだけを測る", () => {
+    const at = { x: 600, y: 400 }
+    const l = withButtons(pickerSlots(at, 0, NO_MAP, view), at, 3, view)
+    const b = l.buttons[1]!
+    expect(leftPicker(l, at, { x: b.x + 10, y: b.y + 10 })).toBe(false)
+    expect(leftPicker(l, at, at)).toBe(false)
+    expect(leftPicker(l, at, { x: 600, y: b.y + ICON + 41 })).toBe(true)
+  })
 })
