@@ -23,6 +23,7 @@ import {
 import {
   allowedItems,
   CANNOT_PLACE,
+  declined,
   NO_SHAPE_DEF,
   NO_SIZE,
   placeChild,
@@ -35,7 +36,7 @@ import {
 } from "../../base"
 import { ancestorsOf, crowded, movedShapes, NO_FREE_SPOT } from "./crowd"
 import { stepToward } from "./items"
-import { freeAt, parsePlaced } from "./place-target"
+import { freeAt, HOLDS_CHILDREN, holdsChildren, isDeclined, parsePlaced, placedOrDeclined } from "./place-target"
 import { subtreeOf } from "./reparent"
 
 export interface Clip {
@@ -97,23 +98,58 @@ function shapeIds(shape: ShapeData): string[] {
   return [shape.id, ...(shape.shapes ?? []).flatMap(shapeIds)]
 }
 
-// 渡された形 raw を確かめた形。ページのタイプが置けるアイテム・使えるテーマ・写せる形だけ。子の形もたどる。通らなければ null
-function parsedTree(catalog: CoreCatalog, page: Pick<ItemPage, "type">, raw: unknown): PlacedShape | null {
-  if (typeof raw !== "object" || raw === null || typeof (raw as { item?: unknown }).item !== "string") return null
+// 渡された写しの形・線 raw の、断りの文で呼ぶ名前（id があればその id、無ければ並びの中の位置 at）
+function labelOf(raw: unknown, kind: "shape" | "line", at: string): string {
+  const id = typeof raw === "object" && raw !== null ? (raw as { id?: unknown }).id : undefined
+  return typeof id === "string" ? `${kind} ${id}` : at
+}
+
+// 渡された形 raw（断りの文では label と呼ぶ）を確かめた形。ページのタイプが置けるアイテム・使えるテーマ・写せる形だけ。子の形もたどる。
+// 通らなければ、通らなかった形と、その形の何が合わないかを名指す断り
+function parsedTree(
+  catalog: CoreCatalog,
+  page: Pick<ItemPage, "type">,
+  raw: unknown,
+  label: string,
+): PlacedShape | Declined {
+  if (typeof raw !== "object" || raw === null || typeof (raw as { item?: unknown }).item !== "string")
+    return declined(`${label} has no item: give the item's data as read_book gives it`)
   const value = raw as { item: string; shapes?: unknown; [field: string]: unknown }
-  if (!allowedItems(catalog, page).includes(value.item)) return null
-  const shape = parsePlaced(catalog, value)
-  if (
-    !shape ||
-    !shapeThemeFits(catalog, page.type, shape) ||
-    (() => {
-      const def = shapeDefOf(catalog, shape.item)
-      return def !== NO_SHAPE_DEF && def.survivesRenewedIds === false
-    })()
-  )
-    return null
+  if (!allowedItems(catalog, page).includes(value.item))
+    return declined(`page type ${page.type} does not allow item ${value.item} (${label})`)
+  const shape = placedOrDeclined(catalog, value)
+  if (isDeclined(shape)) return declined(`${label}: ${shape.declined}`)
+  if (!shapeThemeFits(catalog, page.type, shape))
+    return declined(`the theme of ${label} is not one page type ${page.type} can use`)
+  const def = shapeDefOf(catalog, shape.item)
+  if (def !== NO_SHAPE_DEF && def.survivesRenewedIds === false)
+    return declined(`${label} cannot be copied: ${shape.item} does not keep its data under new ids`)
   const children = Array.isArray(value.shapes) ? value.shapes : []
-  return children.every(child => parsedTree(catalog, page, child) !== null) ? shape : null
+  for (const [i, child] of children.entries()) {
+    const checked = parsedTree(catalog, page, child, labelOf(child, "shape", `${label}.shapes[${i}]`))
+    if (isDeclined(checked)) return checked
+  }
+  return shape
+}
+
+// 渡された線 raw（断りの文では label と呼ぶ）を確かめた線。ページのタイプが置けるつなぐものだけ。通らなければ、何が合わないかを名指す断り
+function parsedConnector(
+  catalog: CoreCatalog,
+  page: Pick<ItemPage, "type">,
+  raw: unknown,
+  label: string,
+): PlacedConnector | Declined {
+  const item = typeof raw === "object" && raw !== null ? (raw as { item?: unknown }).item : undefined
+  if (typeof item !== "string") return declined(`${label} has no item: give the line's data as read_book gives it`)
+  const def = catalog.items.get(item)
+  if (def?.kind !== "connector") return declined(`${label}: ${item} is not a connector`)
+  if (!allowedItems(catalog, page).includes(def.id))
+    return declined(`page type ${page.type} does not allow item ${item} (${label})`)
+  const result = connectorSchema(def).safeParse(raw)
+  if (result.success) return result.data as unknown as PlacedConnector
+  const issue = result.error.issues[0]
+  const where = issue && issue.path.length > 0 ? issue.path.map(String).join(".") : "the data"
+  return declined(`${label}: ${where} does not fit ${item}: ${issue?.message ?? "not its shape"}`)
 }
 
 // 写しの根の形が占める範囲（紙の上の左上と大きさ）
@@ -146,39 +182,38 @@ export interface Pasted {
   at: Point // 写しの範囲の左上
 }
 
-// 写しをページに貼ったページ。写しが使えない（ブックで使えないアイテム・テーマ・写せない形・壊れた線）・入れる先が無い・紙に収まらないなら null、
-// ほかの形を動かすことになる（crowd が push でない）・空きが無いなら、断りの文
-// ページ page の形 id が、子を入れられる形か（無い形なら、入れられない）
-function nests(catalog: CoreCatalog, page: ItemPage, id: string): boolean {
-  const found = findShape(page, id)
-  const def = found !== NO_ITEM ? shapeDefOf(catalog, found.shape.item) : NO_SHAPE_DEF
-  return def !== NO_SHAPE_DEF && def.capabilities.includes("nests")
-}
-
-export function pasted(
-  catalog: CoreCatalog,
-  page: ItemPage,
-  newId: () => string,
-  args: PasteArgs,
-): Pasted | Declined | null {
-  const parsed = args.shapes.map(raw => parsedTree(catalog, page, raw))
-  if (parsed.length === 0 || parsed.some(s => s === null)) return null
-  const connectors = (args.connectors ?? []).map(raw => {
-    const item = typeof raw === "object" && raw !== null ? (raw as { item?: unknown }).item : undefined
-    const def = typeof item === "string" ? catalog.items.get(item) : undefined
-    const ok = def?.kind === "connector" && allowedItems(catalog, page).includes(def.id)
-    const result = ok ? connectorSchema(def).safeParse(raw) : null
-    return result?.success ? (result.data as unknown as PlacedConnector) : null
-  })
-  if (connectors.some(c => c === null)) return null
+// 写しをページに貼ったページ。貼れなければ、わけを名指す断り: 写しが使えない（ブックで使えないアイテム・テーマ・写せない形・壊れた線。どの形・線か）・
+// 入れる先が無いか子を持てない・紙に収まらない・ほかの形を動かすことになる（crowd が push でない）・空きが無い
+export function pasted(catalog: CoreCatalog, page: ItemPage, newId: () => string, args: PasteArgs): Pasted | Declined {
+  if (args.shapes.length === 0) return declined("there are no shapes to paste")
+  const labels = args.shapes.map((raw, i) => labelOf(raw, "shape", `shapes[${i}]`))
+  const parsed: PlacedShape[] = []
+  for (const [i, raw] of args.shapes.entries()) {
+    const shape = parsedTree(catalog, page, raw, labels[i] ?? `shapes[${i}]`)
+    if (isDeclined(shape)) return shape
+    parsed.push(shape)
+  }
+  const connectors: PlacedConnector[] = []
+  for (const [i, raw] of (args.connectors ?? []).entries()) {
+    const line = parsedConnector(catalog, page, raw, labelOf(raw, "line", `connectors[${i}]`))
+    if (isDeclined(line)) return line
+    connectors.push(line)
+  }
   // 線の両端は、写した形の中の形
-  const inside = new Set((parsed as PlacedShape[]).flatMap(shapeIds))
-  if ((connectors as PlacedConnector[]).some(c => !inside.has(c.from) || !inside.has(c.to))) return null
-  const copy = renewedIds(page, { shapes: parsed as PlacedShape[], connectors: connectors as PlacedConnector[] }, newId)
+  const inside = new Set(parsed.flatMap(shapeIds))
+  for (const c of connectors) {
+    const outside = [c.from, c.to].find(end => !inside.has(end))
+    if (outside !== undefined) return declined(`line ${c.id} joins ${outside}, which is not among the pasted shapes`)
+  }
+  const copy = renewedIds(page, { shapes: parsed, connectors }, newId)
   const box = boxOf(catalog, copy.shapes)
   const parent: ShapeParent = args.parent ?? PAGE_ITSELF // アクションの引数の null と無しは、ページそのもの
-  if (!box) return null
-  if (parent !== PAGE_ITSELF && !nests(catalog, page, parent)) return null
+  if (!box) {
+    const unsized = copy.shapes.findIndex(s => placedSize(catalog, s) === NO_SIZE)
+    return declined(`${labels[unsized] ?? "a shape"} has no size to place`)
+  }
+  const holds = holdsChildren(catalog, page, parent)
+  if (holds !== HOLDS_CHILDREN) return holds
   const push = args.crowd === "push"
   const grows = new Set(parent === PAGE_ITSELF ? [] : [parent, ...ancestorsOf(page, parent)])
   // 範囲の左上を at にして貼ったページと、動いたほかの形
@@ -209,7 +244,12 @@ export function pasted(
       kind: NO_FREE_SPOT,
     }
   const tried = tryAt(at)
-  if (!tried) return null
+  if (!tried)
+    return declined(
+      parent === PAGE_ITSELF
+        ? "they do not fit on the paper there"
+        : `they do not fit on the paper there, inside ${parent}`,
+    )
   if (!push && tried.moved.length > 0)
     return crowded(catalog, page, tried.moved, freeAt(catalog, page, parent, box.size, calm))
   return { next: tried.next, items: copy.shapes.map(s => s.id), at }
@@ -235,7 +275,7 @@ export function nearestPaste(
       shapes: clip.shapes,
       connectors: clip.connectors,
     })
-    return done !== null && "next" in done
+    return "next" in done
   }
   if (fits(asked)) return asked
   const spot = freeAt(catalog, page, parent, size, fits)

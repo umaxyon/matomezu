@@ -50,7 +50,7 @@ const retitle = defineAction({
   permissionScope: { item: "item" },
   args: z.strictObject({ item: z.string(), caption: z.string() }),
   run: (page, args) => {
-    if (!page.items?.some(i => i.id === args.item)) return null
+    if (!page.items?.some(i => i.id === args.item)) return { declined: "item is not on the page" }
     const items = page.items.map(i => (i.id === args.item ? { ...i, blocks: blocksOf(i.id, args.caption) } : i))
     return { next: { ...page, items } as ItemPage, result: {} }
   },
@@ -93,7 +93,7 @@ const delegating = defineAction({
   run: (b, args, ctx) => {
     const allowed = ctx.delegate.allows({ book: b, page: args.page }, args.action, args.args)
     const done = ctx.delegate.perform({ book: b, page: args.page }, args.action, args.args)
-    if (!done.ok) return { declined: done.reason }
+    if (!done.ok) return { declined: done.reason === "refused" ? done.declined.declined : done.reason }
     return { next: done.next, result: { allowed, newIds: done.newIds, inner: done.result } }
   },
 })
@@ -114,6 +114,19 @@ const delegatingHere = defineAction({
     if (!done.ok) return { declined: done.reason }
     return { next: done.next, result: { allowed, newIds: done.newIds } }
   },
+})
+
+// 理由を言わずに断る
+const SILENT = "test:silent"
+const silent = defineAction({
+  id: SILENT,
+  title: "@matomezu/base:Change pages",
+  aiDescription: "",
+  target: "page",
+  attach: { pages: true },
+  permissionScope: "page",
+  args: z.strictObject({}),
+  run: (() => null) as never, // 型を無視した JS のプラグインが、わけを言わずに断る
 })
 
 // ほかのレコードも変える（アクションデリゲートでは断られる）
@@ -154,6 +167,7 @@ const catalog = {
     [RENAME, rename],
     [SWAP, swap],
     [DELEGATING, delegating],
+    [SILENT, silent],
     [DELEGATING_HERE, delegatingHere],
     [OTHERS, others],
     [PEEK, peek],
@@ -202,9 +216,18 @@ test("run はページだけを受け、返したページがブックの同じ�
   expect(bindersOf(inBinder.next as Book).map(f => f.id)).toEqual(["f1"])
 })
 
-test("ブックに無いページは no-page、id の違うページを返したら refused", () => {
+test("ブックに無いページは no-page、理由を言わない run と id の違うページを返したら、それを言う refused", () => {
   expect(act(book, "nope", ADD, {})).toMatchObject({ ok: false, reason: "no-page" })
-  expect(act(book, "p1", SWAP, {})).toEqual({ ok: false, reason: "refused" })
+  expect(act(book, "p1", SILENT, {})).toMatchObject({
+    ok: false,
+    reason: "refused",
+    detail: expect.stringContaining(`${SILENT} refused it without saying why`),
+  })
+  expect(act(book, "p1", SWAP, {})).toMatchObject({
+    ok: false,
+    reason: "refused",
+    detail: expect.stringContaining("the rule that an action on a page keeps its id"),
+  })
 })
 
 test("使えるかは宛先のページのタイプで決まり、ロックは認可ステップがブックで止める", () => {
@@ -253,7 +276,9 @@ test("アクションデリゲートは、ページのタイプと付く先で�
       },
     )
   expect(inner(RETITLE, { item: 1 })).toEqual({ declined: "bad-args" })
-  expect(inner(OTHERS, {})).toEqual({ declined: "refused" })
+  expect(inner(OTHERS, {})).toEqual({ declined: expect.stringContaining("changes no other records") })
+  // 理由を言わない run は、core が、名指した物を読むよう促す文を入れる
+  expect(inner(SILENT, {})).toEqual({ declined: expect.stringContaining(`${SILENT} refused it without saying why`) })
   expect(inner(PEEK, {})).toMatchObject({ result: { inner: [] } })
   // 外の perform では、ロックを認可ステップが止める
   expect(performById(book, DELEGATING, { page: "p2" }, ctxOf() as never)).toEqual({
@@ -337,4 +362,55 @@ test("ページが対象のアクションも、参加が確定していない A
     reason: "not-allowed",
     because: "not-joined",
   })
+})
+
+test("宛先 on の形が対象に合わなければ、何が違うかを言って断る", () => {
+  const of = (target: string) => {
+    const found = [...CORE_CATALOG.actions].find(([, def]) => (def as { target: string }).target === target)
+    if (!found) throw new Error(target)
+    return found[0]
+  }
+  const ticket = "@matomezu/taskboard:ticket"
+  const cases: [string, unknown, object][] = [
+    [
+      of("library"),
+      { page: "p1" },
+      { reason: "refused", detail: "this action takes no on (its target is library): leave on out" },
+    ],
+    [
+      of("settings"),
+      { book: "b1" },
+      { reason: "refused", detail: "this action takes no on (its target is settings): leave on out" },
+    ],
+    [
+      of("book"),
+      { page: "p1" },
+      { reason: "no-book", detail: "this action (target: book) takes on.book, not on.page" },
+    ],
+    [ADD, { book: "b1" }, { reason: "no-page", detail: "this action (target: page) takes on.page, not on.book" }],
+    [of("annotations"), { book: "b1" }, { reason: "no-page", detail: expect.stringContaining("not on.book") }],
+    [
+      of("annotations"),
+      { record: "t1" },
+      { reason: "refused", detail: "on.subject (the kind of the record) goes with on.record" },
+    ],
+    [
+      of(ticket),
+      { page: "p1" },
+      {
+        reason: "refused",
+        detail: `this action (target: ${ticket}) takes on.record, or no on to make a new record; not on.page`,
+      },
+    ],
+    [
+      ADD,
+      { record: "t1", subject: ticket },
+      { reason: "refused", detail: "on.subject is only for an annotation action on a record" },
+    ],
+  ]
+  for (const [id, on, want] of cases) {
+    const tried = (r: unknown): unknown[] => [id, r]
+    expect(tried(performIn(world(book), id, {}, on as never, ctxOf()))).toEqual([id, { ok: false, ...want }])
+    expect(tried(permittedIn(world(book), id, {}, on as never, ctxOf()))).toEqual([id, { ok: false, ...want }])
+  }
 })

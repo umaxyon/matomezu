@@ -8,6 +8,7 @@
 /dist/
 
 node_modules/
+*.tsbuildinfo
 .claude/settings.local.json
 
 # 実際のブラウザのテストの出力
@@ -16,6 +17,7 @@ node_modules/
 /e2e/.results-perf/
 /e2e/.results-webkit/
 /e2e/.perf/
+/e2e/.perf-dist/
 
 # 開発用の常駐の matomezu 保管庫フォルダ（bun run dev）
 /.dev-home/

@@ -1,8 +1,10 @@
 // ワークルーム自身のワーカーブックにいつも置くページ: タイプの定義の workroomPages に書いた物（フィールドの値 1 つにつき 1 枚）。
-// ワークルーム自身のワーカーブックを変える書き込み（editWorkerBook）が、欠けている物を同じ書き込みで足す
+// ワークルーム自身のワーカーブックを変える書き込み（editWorkerBook）が、欠けている物を同じ書き込みで足す。
+// バックヤードのブックにいつも置くページ（タイプの定義の backyardPages）も同じ形で、バックヤードの持ち主がブックを作る・変える書き込みで足す
 import { pagesOf } from "../../../core/book"
-import type { MessageKey } from "../../../core/catalog"
+import type { BackyardId, MessageKey } from "../../../core/catalog"
 import type { ActionContext } from "../../../core/def/action"
+import type { PageTypeDef } from "../../../core/def/page-type"
 import { translate } from "../../../core/i18n/i18n"
 import type { Book } from "../../../core/schema/book"
 import { type NotWritten, pageAddedTo } from "../pages/page-add"
@@ -20,22 +22,40 @@ declare module "../../../core/catalog" {
     // そのページに結び付くレコード（対象の定義の boundEntry。ノートの行など）を持つタイプが書く、それをまとめて呼ぶ名前
     // （ワークルームを消す・引き継がずに入り直す確かめに、消える数と出す。無ければレコードの種類の名前）
     workroomPageLines?: MessageKey
+    // バックヤードのブックにいつも置くページ（1 つにつき、そのバックヤードのブック 1 冊に 1 枚。足すのはバックヤードの持ち主）
+    backyardPages?: readonly BackyardPage[]
   }
+}
+
+// バックヤードのブックに置く 1 枚: どのバックヤードのブックか（バックヤードの定義の id）と、ワークルーム自身のワーカーブックに置く物と同じ形
+interface BackyardPage extends WorkroomPage {
+  backyard: BackyardId
 }
 
 // ページ page が、タイプ type のページで、フィールドの値が fields のとおりか
 export const isWorkroomPage = (page: Readonly<Record<string, unknown>>, type: string, fields: WorkroomPage["fields"]) =>
   page.type === type && Object.entries(fields).every(([k, v]) => page[k] === v)
 
-// ブック book に、機能台帳のタイプが名乗ったページのうち欠けている物を先頭に（名乗った順に）足したブック（足せなければ、page-add の断りのわけ）
-export function withWorkroomPages(
+type PagesContext = Pick<ActionContext, "catalog" | "lang" | "naming" | "newId">
+
+// ブック book に、機能台帳のタイプが workroomPages で名乗ったページのうち欠けている物を先頭に（名乗った順に）足したブック（足せなければ、page-add の断りのわけ）
+export const withWorkroomPages = (book: Book, ctx: PagesContext): Book | NotWritten =>
+  withNamedPages(book, ctx, type => type.workroomPages ?? [])
+
+// バックヤード backyard のブック book に、機能台帳のタイプが backyardPages で名乗ったページのうち欠けている物を先頭に足したブック（形は withWorkroomPages と同じ）
+export const withBackyardPages = (book: Book, backyard: string, ctx: PagesContext): Book | NotWritten =>
+  withNamedPages(book, ctx, type => (type.backyardPages ?? []).filter(p => p.backyard === backyard))
+
+// ブック book に、タイプごとに wantedOf が答えるページのうち欠けている物を先頭に（名乗った順に）足したブック
+function withNamedPages(
   book: Book,
-  ctx: Pick<ActionContext, "catalog" | "lang" | "naming" | "newId">,
+  ctx: PagesContext,
+  wantedOf: (type: PageTypeDef) => readonly WorkroomPage[],
 ): Book | NotWritten {
   let next = book
   let index = 0
   for (const type of ctx.catalog.pageTypes.values())
-    for (const wanted of type.workroomPages ?? []) {
+    for (const wanted of wantedOf(type)) {
       const pages = pagesOf(next) as readonly Readonly<Record<string, unknown>>[]
       if (pages.some(p => isWorkroomPage(p, type.id, wanted.fields))) continue
       const title = translate(ctx.catalog.messages, ctx.naming.lang, wanted.title)

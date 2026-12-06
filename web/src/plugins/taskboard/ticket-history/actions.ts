@@ -20,7 +20,7 @@ export const TICKET_BODY_UPDATED = kit.defineAction({
   reads: (args, actor) => [{ subject: TICKET.id, id: args.ticket }, ...readsBy(actor)],
   args: zod.strictObject({ ticket: idRef(zod.string().min(1)) }),
   run: (now, args, ctx) => {
-    if (now !== "none") return null
+    if (now !== "none") return { declined: "this adds a new line to the history: leave on out" }
     if (!ticketOf(ctx, args.ticket)) return { declined: "the ticket is not there" }
     const by = byOf(ctx.actor, ctx)
     if (!by) return { declined: "the workroom of the AI is not there" }

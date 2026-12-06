@@ -20,7 +20,7 @@ export const REFRESH_ASK = kit.defineAction({
   args: z.strictObject({ participant: idRef(z.string().min(1)) }),
   run: (now, args) =>
     now === "none"
-      ? null
+      ? { declined: "name the workroom of the participant with on.record" }
       : {
           next: now,
           result: {},

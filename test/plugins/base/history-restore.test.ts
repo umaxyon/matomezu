@@ -8,6 +8,7 @@ import { bookOf, tablesOf } from "../../../web/src/core/folders-books"
 import { changesBetween } from "../../../web/src/core/folders-changes"
 import type { RowPatches } from "../../../web/src/core/folders-restore"
 import type { RowChange } from "../../../web/src/core/history"
+import { idInText } from "../../../web/src/core/id-in-text"
 import { REMOVED } from "../../../web/src/core/records"
 import type { AnyPage, Book } from "../../../web/src/core/schema/book"
 import { HISTORY_REVERT } from "../../../web/src/plugins/base/history"
@@ -80,14 +81,14 @@ test("ページを戻す先のバインダが、その間に無くなってい�
   const before = book({}, [page("p", []), binder("f", [page("s", []), page("t", [])])])
   const after = book({}, [page("p", []), binder("f", [page("s", [])])])
   const now = book({}, [page("p", [])])
-  expect(restoredTables(tablesOf([now]), toward(before, after, "before"))).toBeNull()
+  expect(restoredTables(tablesOf([now]), toward(before, after, "before"))).toBe("clash")
 })
 
 test("バインダを無くす置き直しは、その間にそのバインダにページが足されていたら、ぶつかって断る", () => {
   const before = book({}, [page("p", [])])
   const after = book({}, [page("p", []), binder("f", [page("s", [])])])
   const now = book({}, [page("p", []), binder("f", [page("s", []), page("x", [])])])
-  expect(restoredTables(tablesOf([now]), toward(before, after, "before"))).toBeNull()
+  expect(restoredTables(tablesOf([now]), toward(before, after, "before"))).toBe("clash")
 })
 
 test("段が書いた所のうち、もう置き直す側の値の所は飛ばし、反対側の値のままの所だけを置き直す。全部もう置き直す側なら、同じ表を返す", () => {
@@ -110,6 +111,10 @@ test("中身のページが表に無いエントリは、並びから外す", ()
   expect(tables).toEqual(tablesOf([now]))
 })
 
+// restoredLibrary の断りの文: 名指した種類のとおりに在らない物 kind・id と、ステージエントリの外を変える
+const NOT_THERE = (kind: string, id: string) => `outermosts: there is no ${kind} ${idInText(id)} to put back as named`
+const OUTSIDE = "putting it back changes entries outside outermosts"
+
 test("一覧の置き直しは、名指したブックだけを変え、ほかのブックは同じ値のまま。名指したブックが無い・ゴミ箱に在るなら断る", () => {
   const before = book({}, [page("p", [item("a")])])
   const after = book({}, [page("p", [item("a", "A")])])
@@ -123,7 +128,7 @@ test("一覧の置き直しは、名指したブックだけを変え、ほか�
   const library = worldTablesOf([after, other], [homeOver([after, other])])
   expect(bookOf(restoredLibrary(library, [B], patches) as Library, "b")).toEqual(before)
   const binned = trashedEntry(library, "b", "2026-01-01T00:00:00.000Z") as Library
-  expect(restoredLibrary(binned, [B], patches)).toBeNull()
+  expect(restoredLibrary(binned, [B], patches)).toEqual({ declined: NOT_THERE("book", "b") })
   // 名指していないブックの物を変える置き直しは断る
   expect(restoredBooks({ b: after, c: other }, ["c"], patches)).toBeNull()
 })
@@ -199,20 +204,33 @@ test("ブックの外のページを置き直す。名指していない物・�
   expect(done.pages.y).toBe(library.pages.y)
   expect(restoredLibrary(done, [X], back)).toBe("unchanged")
   // 名指した種類が違う・ブックの外のページでない・ゴミ箱の中
-  expect(restoredLibrary(library, [{ kind: "book", id: "x" }], back)).toBeNull()
-  expect(restoredLibrary(library, [{ kind: "page", id: "p" }], back)).toBeNull()
-  expect(restoredLibrary(library, [{ kind: "page", id: "b" }], back)).toBeNull()
+  expect(restoredLibrary(library, [{ kind: "book", id: "x" }], back)).toEqual({ declined: NOT_THERE("book", "x") })
+  expect(restoredLibrary(library, [{ kind: "page", id: "p" }], back)).toEqual({ declined: NOT_THERE("page", "p") })
+  expect(restoredLibrary(library, [{ kind: "page", id: "b" }], back)).toEqual({ declined: NOT_THERE("page", "b") })
   const binned = trashedEntry(library, "x", "2026-01-01T00:00:00.000Z") as Library
-  expect(restoredLibrary(binned, [X], back)).toBeNull()
+  expect(restoredLibrary(binned, [X], back)).toEqual({ declined: NOT_THERE("page", "x") })
   // 名指していないブックの外のページ・ブックを変える
-  expect(restoredLibrary(library, [{ kind: "page", id: "y" }], back)).toBeNull()
-  expect(restoredLibrary(library, [B], back)).toBeNull()
+  expect(restoredLibrary(library, [{ kind: "page", id: "y" }], back)).toEqual({ declined: OUTSIDE })
+  expect(restoredLibrary(library, [B], back)).toEqual({ declined: OUTSIDE })
   // どのステージエントリにも入らない行（書庫ホーム）も変える
   const home = library.folders[HOME_ID] as HomeFolder
   const turned = { ...home, lineup: [...home.lineup].reverse() }
   const order = patchesToward({ [HOME_ID]: { before: home, after: turned } }, "after")
-  expect(restoredLibrary(library, [X], { pages: back.pages, folders: order })).toBeNull()
+  expect(restoredLibrary(library, [X], { pages: back.pages, folders: order })).toEqual({ declined: OUTSIDE })
   // 名指したページを無くす
   const gone: RowPatches = { pages: patchesToward({ x: { before: x1, after: "none" } }, "after"), folders: {} }
-  expect(restoredLibrary(library, [X], gone)).toBeNull()
+  expect(restoredLibrary(library, [X], gone)).toEqual({
+    declined: "putting it back would also change entries this step did not change, so it is not put back",
+  })
+  // 置き直すと、名指したページがブックの外のページとして開けなくなる（中身を持たない行になる）
+  const unheld = { ...x1, unheld: true } as unknown as AnyPage
+  const toUnheld: RowPatches = { pages: patchesToward({ x: { before: x1, after: unheld } }, "after"), folders: {} }
+  expect(restoredLibrary(library, [X], toUnheld)).toEqual({
+    declined: `outermosts: putting it back leaves no page ${idInText("x")} as named (it changes where that entry is)`,
+  })
+  // 置き直す所が、その間にほかで変わった
+  const changed = { ...library, pages: { ...library.pages, x: { ...x1, title: "別" } as AnyPage } }
+  expect(restoredLibrary(changed, [X], back)).toEqual({
+    declined: "another change has changed what this step changed since, so it is not put back",
+  })
 })

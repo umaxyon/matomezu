@@ -32,7 +32,7 @@ export const STAMP_ADD = kit.defineAction({
   reads: args => [{ subject: SHELF, id: args.shelf }],
   args: z.strictObject({ shelf: idRef(z.string().min(1)), mark: z.string().trim().min(1).max(20) }), // shelf は id の入る所（AI が頭 8 文字で送ってよい）
   run: (now, args, ctx) => {
-    if (now !== "none") return null
+    if (now !== "none") return { declined: "this puts a new stamp: leave on out" }
     const shelf = ctx.records?.[SHELF]?.[args.shelf] as { id: string; stamps?: number } | undefined
     if (!shelf) return { declined: "the shelf is not there" }
     const id = ctx.newId()

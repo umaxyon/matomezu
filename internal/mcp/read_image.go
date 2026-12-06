@@ -1,6 +1,6 @@
 package mcp
 
-// read_image: 画像のページの画像を AI に見せる（頼んだときだけ。重いので read_page には付けない）。
+// read_image: 画像のページの画像か、AI が読める物（ページ・レコード）が指す画像（アセットの id）を AI に見せる（頼んだときだけ。重いので read_page には付けない）。
 // 常駐が AI の読める大きさに縮めた画像を、文（大きさ）のあとに画像で渡す。SVG は文字で渡す
 
 import (
@@ -15,17 +15,17 @@ import (
 	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
-var readImageDescription = "See the image of an image page (page: its id; where image pages are is told by the system folders in actions; see read_folder or read_book). " +
+var readImageDescription = "See an image: give page, the id of an image page (where image pages are is told by the system folders in actions; see read_folder or read_book), or image, the id of an image (an asset) that a page or a record you can read points at (such as the images of an answer in an answer receipt). " +
 	"Use it only when you need to see what the image shows (such as to read its text or draw it as shapes): an image is heavy, and read_page already tells its size and title. " +
 	"It answers width and height (the image's own size in pixels) and sent (the size of the image given here, smaller when it is large), then the image itself; an SVG is given as its text instead (svg), with no image. " +
-	"Refused with no-page (no such page you can read), no-image (the page shows no image), too-large (too large to open, or an SVG over " + strconv.Itoa(maxAnswer) + " characters) and cannot-read (the image cannot be opened to make it smaller)."
+	"Refused with bad-args (not one of page and image), no-page (no such page you can read), no-image (the page shows no image, or no page or record you can read points at the image), too-large (too large to open, or an SVG over " + strconv.Itoa(maxAnswer) + " characters) and cannot-read (the image cannot be opened to make it smaller)."
 
 var readImageSchema = map[string]any{
 	"type": "object",
 	"properties": map[string]any{
-		"page": map[string]any{"type": "string", "minLength": 1, "description": "The image page's id."},
+		"page":  map[string]any{"type": "string", "minLength": 1, "description": "The image page's id."},
+		"image": map[string]any{"type": "string", "minLength": 1, "description": "The image's id (an asset)."},
 	},
-	"required":             []string{"page"},
 	"additionalProperties": false,
 }
 
@@ -37,10 +37,21 @@ type imageBlock struct {
 
 func readImage(c *conn, args map[string]any) (string, bool) {
 	page, _ := args["page"].(string)
-	out, err := c.Get("api/ai/pages/" + url.PathEscape(page) + "/image")
+	asset, _ := args["image"].(string)
+	if (page == "") == (asset == "") {
+		return "bad-args: give page or image (one of them)", false
+	}
+	path := "api/ai/pages/" + url.PathEscape(page) + "/image"
+	if asset != "" {
+		path = "api/ai/assets/" + url.PathEscape(asset) + "/image"
+	}
+	out, err := c.Get(path)
 	if err != nil {
 		var h *HostError
 		if errors.As(err, &h) && h.Code == http.StatusNotFound {
+			if asset != "" {
+				return "no-image: no page or record you can read points at image " + asset, false
+			}
 			return "no-page: there is no page " + page + " you can read", false
 		}
 		return hostFailed(err)
@@ -64,6 +75,9 @@ func readImage(c *conn, args map[string]any) (string, bool) {
 		case aiwire.ImageNone:
 			return "no-image: the page shows no image", false
 		case aiwire.ImageUnsure, aiwire.ImageMissing, aiwire.ImageSeveral:
+			if asset != "" {
+				return "no-image: the image cannot be found", false
+			}
 			return "no-image: the page's image cannot be found", false
 		case aiwire.ImageTooLarge:
 			return "too-large: the image is too large to open", false

@@ -4,6 +4,7 @@
 import { expect, test } from "bun:test"
 import type { CommandId } from "../../../web/src/core/catalog"
 import { HOME_ID } from "../../../web/src/core/folders"
+import { idInText } from "../../../web/src/core/id-in-text"
 import { openedEntry, openedReference } from "../../../web/src/core/stage"
 import { recentBookScreen, screenOf } from "../../../web/src/core/window"
 import { LIBRARY_SCREEN } from "../../../web/src/plugins/base/library"
@@ -102,8 +103,18 @@ test("右クリックの削除と Delete キーは、確かめずに参照エン
 
 test("書庫から参照を置くアクションは、置けない物を断る", () => {
   const { perform, lineup } = setup()
-  expect(perform("@matomezu/base:library-reference-add", { book: "b2", of: { kind: "page", id: "p1" } }).ok).toBe(false)
-  expect(perform("@matomezu/base:library-reference-add", { book: "b1", of: { kind: "page", id: "p1" } }).ok).toBe(false)
+  expect(perform("@matomezu/base:library-reference-add", { book: "b2", of: { kind: "page", id: "p1" } })).toMatchObject(
+    {
+      ok: false,
+      detail: `of: book ${idInText("b2")} has a reference to ${idInText("p1")} already`,
+    },
+  )
+  expect(perform("@matomezu/base:library-reference-add", { book: "b1", of: { kind: "page", id: "p1" } })).toMatchObject(
+    {
+      ok: false,
+      detail: `of: ${idInText("p1")} is in book ${idInText("b1")} itself`,
+    },
+  )
   const added = perform("@matomezu/base:library-reference-add", {
     book: "b1",
     of: { kind: "page", id: lineup("b2")?.[0] as string },

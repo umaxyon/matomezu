@@ -91,7 +91,9 @@ const sneak = defineAction({
   args: z.strictObject({}),
   run: library => {
     const row = library.pages.x1
-    return row ? { next: { ...library, pages: { ...library.pages, x1: { ...row, title: "改" } } }, result: {} } : null
+    return row
+      ? { next: { ...library, pages: { ...library.pages, x1: { ...row, title: "改" } } }, result: {} }
+      : { declined: "no page x1" }
   },
 })
 
@@ -324,7 +326,7 @@ test("ロックしたブックの外のページは、ページが対象のア�
 
 test("ブックの外のバインダの中のページも、紙と向きをほかのページとそろえたままにする（変えれば断る）", () => {
   const w = outsideWorld()
-  expect(performIn(w, UPDATE, { orientation: "portrait" }, { page: "y1" }, libraryCtx())).toEqual({
+  expect(performIn(w, UPDATE, { orientation: "portrait" }, { page: "y1" }, libraryCtx())).toMatchObject({
     ok: false,
     reason: "refused",
   })
@@ -426,15 +428,15 @@ test("書庫が対象のアクションの結果で、行う前から在るペ�
   const outside = libraryWith([testBook("b1", "B", [p2])], [drawingPage("x1", { title: "x1" })])
   const outsideBinder = libraryWith([testBook("b1", "B", [p2])], [testBinder("f1", "S", SLIDE, slide("s1"))])
   // ブックの中から外へ
-  expect(run(inBook, libraryWith([testBook("b1", "B", [p2])], [md("p1")]))).toEqual(refused)
+  expect(run(inBook, libraryWith([testBook("b1", "B", [p2])], [md("p1")]))).toMatchObject(refused)
   // 外のまま
-  expect(run(outside, libraryWith([testBook("b1", "B", [p2])], [md("x1")]))).toEqual(refused)
+  expect(run(outside, libraryWith([testBook("b1", "B", [p2])], [md("x1")]))).toMatchObject(refused)
   // 外からブックの中へ
-  expect(run(outside, libraryWith([testBook("b1", "B", [md("x1"), p2])]))).toEqual(refused)
+  expect(run(outside, libraryWith([testBook("b1", "B", [md("x1"), p2])]))).toMatchObject(refused)
   // 外のバインダの中のページが、別のタイプでブックの中へ
-  expect(run(outsideBinder, libraryWith([testBook("b1", "B", [p2, drawingPage("s1", { title: "s1" })])]))).toEqual(
-    refused,
-  )
+  expect(
+    run(outsideBinder, libraryWith([testBook("b1", "B", [p2, drawingPage("s1", { title: "s1" })])])),
+  ).toMatchObject(refused)
   // タイプを変えずに外からブックの中へ入れるのは通る
   expect(run(outside, libraryWith([testBook("b1", "B", [drawingPage("x1", { title: "x1" }), p2])])).ok).toBe(true)
 })

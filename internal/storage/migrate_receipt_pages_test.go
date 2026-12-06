@@ -32,7 +32,7 @@ func TestReceiptsHoldQuestionPages(t *testing.T) {
 		`INSERT INTO folders VALUES
 			('b1', '{"id":"b1","title":"ブック","lineup":[{"kind":"page","id":"p0"},{"kind":"folder","id":"q"},{"kind":"folder","id":"q2"}]}', 3, 'x'),
 			('q', '{"folderRole":"binder","id":"q","title":"配置の相談","lineup":[{"kind":"page","id":"p2"},{"kind":"page","id":"p1"}]}', 1, 'x'),
-			('q2', '{"folderRole":"binder","id":"q2","title":"名前の相談","lineup":[{"kind":"page","id":"p3"}]}', 1, 'x')`,
+			('q2', '{"folderRole":"binder","id":"q2","title":"名前の相談","pageType":"@matomezu/question:question","lineup":[{"kind":"page","id":"p3"}]}', 1, 'x')`,
 		`INSERT INTO pages VALUES
 			('p0', '{"kind":"page","id":"p0","title":"表紙"}', 1, 'x'),
 			('p1', '{"kind":"page","id":"p1","title":"配置 <A&B>"}', 1, 'x'),

@@ -125,10 +125,12 @@ test("自分のアクションで判断に答える。判断のひし形でな�
   })
   expect(page().items![0]!.props).toMatchObject({ answer: "yes" })
   expect(document.querySelector("[data-ex2-diamond]")?.getAttribute("data-ex2-diamond")).toBe("yes")
-  expect(instance.actions.perform("ex2:diamond-answer", { item: b!, answer: "no" }, { page: page().id })).toEqual({
-    ok: false,
-    reason: "refused",
-  })
+  expect(instance.actions.perform("ex2:diamond-answer", { item: b!, answer: "no" }, { page: page().id })).toMatchObject(
+    {
+      ok: false,
+      reason: "refused",
+    },
+  )
 })
 
 test("追加のダイアログで置き、編集のダイアログで答える（追加は開いた側が渡した置き方に項目の値を渡し、編集は usePerform でアクションを行い、useItem で今の答えを、usePageById でページの名前を読む）", () => {
@@ -179,5 +181,5 @@ test("判断のひし形は、選んでいないビルトインのタイプ（�
     { item: "ex2:diamond", at: { x: 0, y: 0 } },
     { page: page.id },
   )
-  expect(r).toEqual({ ok: false, reason: "refused" })
+  expect(r).toMatchObject({ ok: false, reason: "refused" })
 })

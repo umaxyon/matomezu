@@ -1,21 +1,11 @@
 // 右の下のワークルームの枠: 選んでいるワークルームの参加者の鳥・名前・matomezu の更新（起動し直さないと会話に入らないときだけ。（？）に直し方）・
 // 管理者の王冠（管理者なら金、ほかは薄い灰色。押すと管理者にする）と、情報（最終アクセス・ブランチ（あれば）・モデル・環境・インターフェース（あれば））。
 // 情報の列の右下に、ノートを直して会話を空にするよう AI に頼むアイコン（確かめのダイアログを開く）と退室のアイコン。情報の列の右には、スロット workroom-columns に置かれたウィジェットの列が並ぶ。
-// 空室なら、名前と（空室）と、部屋を削除するアイコン。ワークルームのほかの種類を選んでいれば、スロット picked-detail のその種類の物が枠の中を描く
+// 空室なら、名前と（空室）と、管理者の部屋なら王冠と、部屋を削除するアイコン。ワークルームのほかの種類を選んでいれば、スロット picked-detail のその種類の物が枠の中を描く
 import { KindSlot, Slot, useActions, useAllowedOn, useMessages, useT } from "../../../plugin-api/ui"
 import { aiUiText, NO_AI_UI, NO_BRANCH, NO_MODEL, NO_OCCUPANT, NOT_CALLED, type WorkroomRow } from "../../base"
-import {
-  CrownIcon,
-  Elapsed,
-  EmojiText,
-  IconButton,
-  OneLineText,
-  Panel,
-  Tip,
-  TrashIcon,
-  useWorkroomActions,
-} from "../../base/ui"
-import { type Picked, REFRESH_ASK_DIALOG, WORKROOM_LEAVE_DIALOG } from "../control-center"
+import { CrownIcon, Elapsed, EmojiText, IconButton, OneLineText, Panel, Tip, TrashIcon } from "../../base/ui"
+import { ADMIN_SET_DIALOG, type Picked, REFRESH_ASK_DIALOG, WORKROOM_LEAVE_DIALOG } from "../control-center"
 import { ClearIcon, LeaveIcon } from "../icons"
 import { kit } from "../kit"
 import { Bird } from "../participants/Bird"
@@ -43,17 +33,20 @@ export function WorkroomView({ row, detail }: { row: WorkroomRow | undefined; de
   )
 }
 
-// 空室: 名前と（空室）、右下に「部屋を削除する」のボタン（ごみ箱のアイコン。ダイアログは削除だけを選べる）
+// 空室: 名前と（空室）と、管理者の部屋なら金の王冠（押すと管理者を置かないようにするか確かめる）、右下に「部屋を削除する」のボタン（ごみ箱のアイコン。ダイアログは削除だけを選べる）
 function Empty({ row }: { row: WorkroomRow }) {
   const t = useMessages(kit)
   const { openDialog } = useActions()
   const canRemove = useAllowedOn("@matomezu/base:workroom-remove", {}, { record: row.room.id }).ok
   return (
     <div className={styles.empty}>
-      <p className={text.note}>
-        <EmojiText text={row.room.name} />
-        {t("(empty)")}
-      </p>
+      <div className={styles.emptyHead}>
+        <p className={text.note}>
+          <EmojiText text={row.room.name} />
+          {t("(empty)")}
+        </p>
+        {row.admin ? <CrownButton row={row} /> : null}
+      </div>
       <span className={styles.leave}>
         <Tip text={t("Delete the room")} side="above">
           <IconButton
@@ -91,12 +84,31 @@ function Unknown({ row }: { row: WorkroomRow }) {
   )
 }
 
+// 管理者の王冠: 管理者なら金、ほかは薄い灰色。押すと、管理者にするか（管理者なら、置かないようにするか）を確かめる
+function CrownButton({ row }: { row: WorkroomRow }) {
+  const t = useMessages(kit)
+  const { openDialog } = useActions()
+  const canAdmin = useAllowedOn("@matomezu/base:admin-set", { workroom: row.room.id }).ok
+  return (
+    <Tip text={row.admin ? t("Have no administrator") : t("Make administrator")}>
+      <button
+        type="button"
+        className={styles.crown}
+        aria-label={t("Administrator")}
+        aria-pressed={row.admin}
+        disabled={!canAdmin}
+        onClick={() => openDialog(ADMIN_SET_DIALOG.id, { workroom: row.room.id })}
+      >
+        <CrownIcon />
+      </button>
+    </Tip>
+  )
+}
+
 function Occupied({ row }: { row: WorkroomRow }) {
   const t = useMessages(kit)
-  const rooms = useWorkroomActions()
   const participant = row.participant
   const access = lastAccessOf(row)
-  const canAdmin = useAllowedOn("@matomezu/base:admin-set", { workroom: row.room.id }).ok
   return (
     <div className={styles.body}>
       <div className={styles.info}>
@@ -104,20 +116,7 @@ function Occupied({ row }: { row: WorkroomRow }) {
           <Bird row={row} />
           <OneLineText className={styles.name} text={row.room.name} />
           <PendingUpdate pending={row.pendingUpdate} />
-          <Tip text={row.admin ? t("Administrator") : t("Make administrator")}>
-            <button
-              type="button"
-              className={styles.crown}
-              aria-label={t("Administrator")}
-              aria-pressed={row.admin}
-              disabled={!canAdmin}
-              onClick={() => {
-                if (!row.admin) rooms.makeAdmin(row.room.id)
-              }}
-            >
-              <CrownIcon />
-            </button>
-          </Tip>
+          <CrownButton row={row} />
         </div>
         <dl className={styles.facts}>
           <dt>{t("Last access:")}</dt>

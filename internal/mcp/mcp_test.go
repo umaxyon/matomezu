@@ -53,6 +53,10 @@ func (f *fakeAPI) Get(path string, header http.Header) (json.RawMessage, http.He
 		return json.RawMessage(`{"page":"small"}`), f.replied, nil
 	case "api/ai/pages/p1":
 		return json.RawMessage(`{"page":"` + strings.Repeat("あ", maxAnswer) + `"}`), f.replied, nil
+	case "api/ai/assets/a1/image":
+		return json.RawMessage(`{"ok":true,"mime":"image/png","width":10,"height":5,"sentWidth":10,"sentHeight":5,"data":"UE5H"}`), f.replied, nil
+	case "api/ai/assets/unseen/image":
+		return nil, nil, &HostError{Code: http.StatusNotFound, Text: "no such image"}
 	case "api/ai/pages/img/image":
 		return json.RawMessage(`{"ok":true,"mime":"image/png","width":3000,"height":1500,"sentWidth":1568,"sentHeight":784,"data":"UE5H"}`), f.replied, nil
 	case "api/ai/pages/svg/image":
