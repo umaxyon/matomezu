@@ -535,6 +535,9 @@
   display: flex;
   opacity: 0.55;
 }
+.rowCrown svg {
+  stroke: none; /* 小さな絵では縁を描かず、薄い金だけ */
+}
 .bigIcon .rowCrown {
   top: -6px;
   left: -2px;

@@ -132,7 +132,7 @@ test("管理者のブックは、映す作業机が無ければ（管理者を�
   expect(rows.map(r => r.adminBook === true)).toEqual([false, false, false, true])
 })
 
-test("直下の管理者のブックを開いたまま管理者を置くと、管理者の作業机の下のその行へ移る（置かなくなると、直下の行へ戻る）", () => {
+test("直下の管理者のブックを開いたまま管理者を置くと、管理者の作業机の下のその行へ移る（作業机の下の行を開いたまま置かなくなると、その作業机の行へ移る）", () => {
   const library = adminLibrary()
   const none = libraryShownOf(CORE_CATALOG, desks(records()))
   const r1 = libraryShownOf(CORE_CATALOG, desks(records("r1")))
