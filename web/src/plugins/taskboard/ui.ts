@@ -1,11 +1,11 @@
 // タスクボードのプラグインの見た目: コントロールセンターの左の列のプロジェクトの一覧、プロジェクトの画面のタスクボード、ワークルームの枠の列、参加者の行の 1 行、プロジェクト設定とストーリーのダイアログ
 
 import { definePluginUi } from "../../plugin-api/ui"
-import { MENU_ICONS } from "../base/ui"
 import { TASKBOARD_PLUGIN } from "."
 import { TASKBOARD } from "./board/ui"
 import { WORKROOM_CURRENT_LINE, WORKROOM_TASK_COLUMNS } from "./current-ticket/ui"
 import { kit } from "./kit"
+import { MENU_ROW_ICONS } from "./menu-icons"
 import { PROJECT_LIST } from "./project-list/ui"
 import { PROJECT_SETTINGS_DIALOG } from "./project-settings"
 import { ProjectSettingsDialog } from "./project-settings/ui"
@@ -26,9 +26,9 @@ export const TASKBOARD_UI = definePluginUi(TASKBOARD_PLUGIN, {
   ],
   dialogViews: { [PROJECT_SETTINGS_DIALOG.id]: ProjectSettingsDialog },
   commandIcons: {
-    [kit.name("project-board-show")]: MENU_ICONS.board,
-    [kit.name("story-board-show")]: MENU_ICONS.board,
-    [kit.name("story-map-show")]: MENU_ICONS.map,
+    [kit.name("project-board-show")]: MENU_ROW_ICONS.board,
+    [kit.name("story-board-show")]: MENU_ROW_ICONS.board,
+    [kit.name("story-map-show")]: MENU_ROW_ICONS.map,
   },
 })
 

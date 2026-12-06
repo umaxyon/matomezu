@@ -108,15 +108,16 @@ export function useContextMenuItems<M extends ContextMenuId>(
 // UI マッピングの anchorMenu（押した物にアンカーがあるとき、どの右クリックのメニューにも足すコマンド）のうち、そのステージから見て出ているもの
 // （並びは UI マッピングの順。押した物のアンカー anchor が分かっていれば、その引数で問う）
 export function useAnchorMenuItems(stage: string, anchor: string | undefined): readonly AnchorMenuCommandId[] {
-  const items = useLayout().anchorMenu ?? []
-  const defs = useInstance()
-  const given: [] | [string] = anchor === undefined ? [] : [anchor]
-  return useMatomezuState(useShallow(s => items.filter(c => isShown(defs, s, stage, c, ...given))))
+  return useShownOf(useLayout().anchorMenu ?? [], stage, anchor === undefined ? [] : [anchor])
 }
 
 // UI マッピングの leadMenu（ボタンから開くメニューを除く、どの右クリックのメニューにも先頭に置くコマンド）のうち、そのステージから見て出ているもの
 export function useLeadMenuItems(stage: string): readonly LeadMenuCommandId[] {
-  const items = useLayout().leadMenu ?? []
+  return useShownOf(useLayout().leadMenu ?? [], stage, [])
+}
+
+// コマンドの並び items のうち、ステージ stage から見て、引数 given で出ているもの
+function useShownOf<C extends string>(items: readonly C[], stage: string, given: [] | [string]): readonly C[] {
   const defs = useInstance()
-  return useMatomezuState(useShallow(s => items.filter(c => isShown(defs, s, stage, c))))
+  return useMatomezuState(useShallow(s => items.filter(c => isShown(defs, s, stage, c as never, ...given))))
 }

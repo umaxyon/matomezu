@@ -6,6 +6,7 @@ import { DIR_PLUGIN } from "."
 import { DIR, DIR_PRESENTATION, NEW_DIR_PAGE_DIALOG, NODE_SETTINGS_DIALOG } from "./dir"
 import { DIR_TOOL_ICONS } from "./icons"
 import { kit } from "./kit"
+import { MENU_ROW_ICONS } from "./menu-icons"
 import { NewDirPageDialog } from "./NewDirPageDialog"
 import { NodeSettingsDialog } from "./NodeSettingsDialog"
 import { NoteSetting } from "./NoteSetting"
@@ -37,8 +38,8 @@ export const DIR_UI = definePluginUi(DIR_PLUGIN, {
   toolIcons: DIR_TOOL_ICONS,
   commandIcons: {
     [kit.name("node-settings")]: MENU_ICONS.settings,
-    [kit.name("folder-sort-asc")]: MENU_ICONS.sortAsc,
-    [kit.name("folder-sort-desc")]: MENU_ICONS.sortDesc,
+    [kit.name("folder-sort-asc")]: MENU_ROW_ICONS.sortAsc,
+    [kit.name("folder-sort-desc")]: MENU_ROW_ICONS.sortDesc,
     [kit.name("node-delete")]: MENU_ICONS.delete,
   },
 })
