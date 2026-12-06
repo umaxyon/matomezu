@@ -13,6 +13,9 @@ const PLAIN = "section [data-top]"
 
 const NOW = "2026-11-23T00:00:00.000Z"
 
+// ブックスクリーンのページのタブだけを数える（書庫のツリーの行も同じ名前で当たるため）。隠れたタブも数える
+const tabOf = (page: Page, title: string) => page.getByRole("tab", { name: title, exact: true, includeHidden: true })
+
 // AI を 1 人参加させてワークルーム name に受け入れ、そのワーカーブックにページを 1 枚足す（参加者一覧の番号の行から開けるように）
 async function participantWithPage(page: Page, name: string, title: string) {
   const { headers: ai } = await joinParticipant(page, name, { now: NOW })
@@ -65,7 +68,7 @@ test("分割で開いたブックスクリーンの下の行に閉じると □ 
   // 閉じる: ブックスクリーンを閉じて、コントロールセンターへ戻る
   await close.click()
   await expect(line).toBeVisible()
-  await expect(page.getByText("作業のメモ")).toHaveCount(0)
+  await expect(tabOf(page, "作業のメモ")).toHaveCount(0)
 
   // 分割の中の閉じる: 並びから外れ、コントロールセンターが窓いっぱいに戻る
   await line.click()
@@ -75,7 +78,7 @@ test("分割で開いたブックスクリーンの下の行に閉じると □ 
   await expect(close).toHaveCount(0)
   await expect(line).toBeVisible()
   // 並びから外れただけでなく、閉じている
-  await expect(page.getByText("作業のメモ")).toHaveCount(0)
+  await expect(tabOf(page, "作業のメモ")).toHaveCount(0)
 })
 
 test("ブックスクリーンを 2 枚分割で開くと 2 段で見え、それぞれの下の行に閉じると □ が出る。片方を閉じると、もう片方が窓いっぱいになる", async ({
@@ -98,15 +101,15 @@ test("ブックスクリーンを 2 枚分割で開くと 2 段で見え、そ�
   await page.getByRole("menuitem", { name: "分割で開く" }).click()
   await expect(close).toHaveCount(2)
   await expect(maximize).toHaveCount(2)
-  await expect(page.getByText("あおのメモ").locator("visible=true")).toHaveCount(1)
-  await expect(page.getByText("あかのメモ").locator("visible=true")).toHaveCount(1)
+  await expect(tabOf(page, "あおのメモ").locator("visible=true")).toHaveCount(1)
+  await expect(tabOf(page, "あかのメモ").locator("visible=true")).toHaveCount(1)
   await animationsDone(page)
   await page.screenshot({ path: "test-results/book-screen-footer-two.png" })
 
   // 上の段（あか）の閉じる: 押した方だけ閉じ、残った 1 枚（あお）を窓いっぱいに見せる（替えたコントロールセンターの段には戻さない）
   await page.locator("[data-over]").filter({ hasText: "あかのメモ" }).locator("[data-footer-close]").click()
-  await expect(page.getByText("あかのメモ")).toHaveCount(0)
-  await expect(page.getByText("あおのメモ").locator("visible=true")).toHaveCount(1)
+  await expect(tabOf(page, "あかのメモ")).toHaveCount(0)
+  await expect(tabOf(page, "あおのメモ").locator("visible=true")).toHaveCount(1)
   await expect(lineOf("あお")).toBeHidden()
   await expect(close).toHaveCount(1)
 })
@@ -129,7 +132,7 @@ test("ブックスクリーンと並んだコントロールセンターの書�
   await library.getByRole("button", { name: "残課題" }).click()
   await page.getByRole("menuitem", { name: "分割で開く" }).click()
   await expect(close).toHaveCount(2)
-  await expect(page.getByText("あおのメモ").locator("visible=true")).toHaveCount(1)
+  await expect(tabOf(page, "あおのメモ").locator("visible=true")).toHaveCount(1)
   await expect(line).toBeHidden()
   await animationsDone(page)
 
@@ -148,8 +151,8 @@ test("ブックスクリーンと並んだコントロールセンターの書�
   await library.getByRole("button", { name: "残課題" }).click()
   await page.getByRole("menuitem", { name: "開く", exact: true }).click()
   await expect(line).toBeHidden()
-  await expect(page.getByText("あおのメモ").locator("visible=true")).toHaveCount(0)
-  await expect(page.getByText("あおのメモ")).toHaveCount(1)
+  await expect(tabOf(page, "あおのメモ").locator("visible=true")).toHaveCount(0)
+  await expect(tabOf(page, "あおのメモ")).toHaveCount(1)
   await expect(close).toHaveCount(1)
 })
 
@@ -216,7 +219,7 @@ test("下の段にだけブックスクリーンがあるとき、書庫から�
     true,
   )
   await animationsDone(page)
-  await expect(page.getByText("あおのメモ").locator("visible=true")).toHaveCount(0)
+  await expect(tabOf(page, "あおのメモ").locator("visible=true")).toHaveCount(0)
 })
 
 test("最初から窓いっぱいに開いたブックスクリーンにも □ を「上下に分ける」で出し、押すとその場から縮んでコントロールセンターと上下に分かれる", async ({
@@ -284,5 +287,5 @@ test("ブックスクリーンの紙の右クリックのメニューの「画�
   expect(names[names.indexOf("画面を分割") + 1]).toBe("スクリーンを閉じる")
   await page.getByRole("menuitem", { name: "スクリーンを閉じる" }).click()
   await expect(line).toBeVisible()
-  await expect(page.getByText("あおのメモ")).toHaveCount(0)
+  await expect(tabOf(page, "あおのメモ")).toHaveCount(0)
 })
