@@ -11,6 +11,7 @@ import type {
   PermissionQuery,
   PlaceChange,
   PlacePermissionCheck,
+  RecipientCheck,
 } from "../def/permission"
 import type { SubjectDef } from "../def/subject"
 import type { Step } from "../inspect"
@@ -127,6 +128,18 @@ export function brokenPlace(
 ): string | null {
   for (const p of ctx.catalog.permissions.values())
     if (p.keeps && !p.keeps({ kind: "place", action, ...c, actor: ctx.actor }, inputFor(ctx.catalog, ctx, p)))
+      return p.id
+  return null
+}
+
+// keepsRecipient の確かめ c（RecipientCheck の、アクションと行う者を除いた物）が、keepsRecipient を書いた認可ステップの許しを守っているか。守っていなければ、守らせたステップの id
+export function brokenRecipient(
+  ctx: Pick<ActionContext, "catalog" | "actor">,
+  action: ActionDef,
+  c: Omit<RecipientCheck, "action" | "actor">,
+): string | null {
+  for (const p of ctx.catalog.permissions.values())
+    if (p.keepsRecipient && !p.keepsRecipient({ action, ...c, actor: ctx.actor }, inputFor(ctx.catalog, ctx, p)))
       return p.id
   return null
 }
