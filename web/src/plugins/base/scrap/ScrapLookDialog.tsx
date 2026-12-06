@@ -24,7 +24,6 @@ import {
   useStage,
   useStageViewSize,
 } from "../../../ui/view-hooks"
-import { Confirm } from "../dialog-host/Confirm"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
@@ -38,6 +37,7 @@ import { useScrapFrame } from "./frame"
 import { SCRAP_LOOK, type ScrapLookArgs } from "./look"
 import { useBackToLibrary, useOpenPageInUpperRow } from "./look-screens"
 import styles from "./ScrapLookDialog.module.css"
+import { ScrapRemoveConfirm } from "./ScrapRemoveConfirm"
 import { ScrapView } from "./ScrapView"
 import { SCRAP, SCRAP_REMOVE, type Scrap, scrapScaleForWidth, scrapSize, scrapToPlace } from "./scrap"
 import { usePageLabel } from "./use-page-label"
@@ -255,9 +255,7 @@ function PlaceDialog({ scrap, onClose }: { scrap: Scrap | null; onClose: () => v
 // 書庫のスクリーンで開く、見るだけのダイアログ
 function LookDialog({ record, scrap, onClose }: { record: string; scrap: Scrap | null; onClose: () => void }) {
   const t = useMessages(kit)
-  const catalog = useCatalog().core
   const openPage = useOpenPageInUpperRow()
-  const { perform, showToast } = useActions()
   const label = usePageLabel(scrap?.page ?? null)
   const removable = useAllowedOn(SCRAP_REMOVE.id, {}, { record }).ok
   const outermost = useMatomezuState(s => (scrap ? (openablePage(s, scrap.page)?.outermost.id ?? null) : null))
@@ -266,12 +264,6 @@ function LookDialog({ record, scrap, onClose }: { record: string; scrap: Scrap |
     if (!scrap || outermost === null) return
     openPage(outermost, scrap.page)
     onClose()
-  }
-  const remove = () => {
-    setAsking(false)
-    const done = perform(SCRAP_REMOVE.id, {}, { record })
-    if (!done.ok) showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Remove a scrap")) })
-    else onClose()
   }
   return (
     <Dialog
@@ -291,15 +283,7 @@ function LookDialog({ record, scrap, onClose }: { record: string; scrap: Scrap |
       }
     >
       {scrap ? <Picture scrap={scrap} zoom={1} /> : <p>{t("No Data")}</p>}
-      {asking && (
-        <Confirm
-          message={t("Remove this scrap from the tray?")}
-          ok={t("Remove a scrap")}
-          cancel={t("Cancel")}
-          onOk={remove}
-          onCancel={() => setAsking(false)}
-        />
-      )}
+      {asking && <ScrapRemoveConfirm record={record} onDone={onClose} onCancel={() => setAsking(false)} />}
     </Dialog>
   )
 }

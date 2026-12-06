@@ -1,14 +1,17 @@
 // スクラップトレイ（書庫のシステムフォルダ）を書庫の画面で開いたときに、中身の代わりに出す一覧: 利用者が切り抜いたスクラップを、切り抜いた新しい順に、決まった大きさのサムネイルで並べる。
-// 押すとスクラップルックのダイアログを開く（look.ts）。上下に並んだブックスクリーンのカレントのステージに置けるなら置く形で、置けなければ見るだけで。
+// 押すとスクラップルックのダイアログを開く（look-open.ts の SCRAP_LOOK_OPEN。書庫のツリーの行を開くのと同じ）。
+// 書庫のツリー・書庫の検索でスクラップの行を選んでいれば、そのサムネイルに印を付け、見える所まで送る。
 // サムネイルの絵（元のページの中身を丸ごと描く）は、一覧の見える所の NEAR_PX の内に入ってから描く（枠と名前は初めから並べる）
 
-import { memo, type RefObject, useCallback, useLayoutEffect, useRef } from "react"
+import { memo, type RefObject, useCallback, useEffect, useLayoutEffect, useRef } from "react"
+import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { useRecords } from "../../../ui/record-hooks"
 import { kit } from "../kit"
+import { useSystemFolderPicked } from "../library/folder-view"
 import { OneLineText } from "../text/OneLineText"
 import { useCameNear } from "../utils/useCameNear"
-import { useOpenLook } from "./look-screens"
+import { SCRAP_LOOK_OPEN } from "./look-open"
 import styles from "./ScrapTrayView.module.css"
 import { ScrapView } from "./ScrapView"
 import { SCRAP, type Scrap, scrapSize } from "./scrap"
@@ -23,20 +26,21 @@ const NEAR_PX = 2 * THUMB_H
 export function ScrapTrayView() {
   const t = useMessages(kit)
   const scraps = useRecords(SCRAP.id, { where: [], order: { key: "cutAt", dir: "desc" } })
-  // 開く関数は置く先のステージ（倍率など）が変わるたびに作り直るので、サムネイルには変わらない関数を渡し、押したときに今の物を呼ぶ
-  // （スクラップルックを開くと置く先のステージが変わるので、そのたびに全部のサムネイルを描き直さない）
-  const latest = useOpenLook()
+  // 開くコマンドの持ち手は描くたびに作り直るので、サムネイルには変わらない関数を渡し、押したときに今の物を呼ぶ（全部のサムネイルを描き直さない）
+  const look = useCommand(SCRAP_LOOK_OPEN.id)
+  const latest = (record: string) => look.run({ record })
   const openNow = useRef(latest)
   useLayoutEffect(() => {
     openNow.current = latest
   })
   const open = useCallback((record: string) => openNow.current(record), [])
   const grid = useRef<HTMLUListElement>(null)
+  const picked = useSystemFolderPicked()
   if (scraps.length === 0) return <p className={styles.empty}>{t("No scraps")}</p>
   return (
     <ul ref={grid} className={styles.grid} aria-label={t("Scrap tray")}>
       {scraps.map(s => (
-        <Thumb key={s.id} id={s.id} scrap={s} grid={grid} onOpen={open} />
+        <Thumb key={s.id} id={s.id} scrap={s} grid={grid} picked={s.id === picked} onOpen={open} />
       ))}
     </ul>
   )
@@ -46,11 +50,13 @@ const Thumb = memo(function Thumb({
   id,
   scrap,
   grid,
+  picked,
   onOpen,
 }: {
   id: string
   scrap: Scrap
   grid: RefObject<HTMLUListElement | null>
+  picked: boolean // 書庫のツリー・書庫の検索で、このスクラップの行を選んでいる（印を付け、見える所まで送る）
   onOpen: (record: string) => void
 }) {
   const cell = useRef<HTMLLIElement>(null)
@@ -58,9 +64,19 @@ const Thumb = memo(function Thumb({
   const label = usePageLabel(scrap.page)
   const size = scrapSize(scrap)
   const fit = Math.min(THUMB_W / size.w, THUMB_H / size.h)
+  useEffect(() => {
+    if (picked) cell.current?.scrollIntoView({ block: "nearest" })
+  }, [picked])
   return (
     <li ref={cell} className={styles.cell}>
-      <button type="button" className={styles.pick} title={label} data-scrap-thumb={id} onClick={() => onOpen(id)}>
+      <button
+        type="button"
+        className={styles.pick}
+        title={label}
+        data-scrap-thumb={id}
+        aria-pressed={picked}
+        onClick={() => onOpen(id)}
+      >
         <span className={styles.thumb} style={{ width: THUMB_W, height: THUMB_H }}>
           <span className={styles.fitted} style={{ width: size.w * fit, height: size.h * fit }}>
             {near && (

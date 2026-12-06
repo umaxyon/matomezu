@@ -221,7 +221,7 @@ describe("コマンドは、自分のプラグインのプラグイン状態を�
     expect(store.state.getState().pluginValues.window).toEqual({ "@x/pane:flipped": "on" })
   })
 
-  test("ほかのスクリーンに書く操作（updatePluginStateAtOf）は、スクリーンごとの宣言だけを受ける（ステージ・窓の範囲の宣言は E124）", () => {
+  test("ほかの場所に書く操作（updatePluginStateAtOf）は、スクリーンごとの宣言はスクリーンに、ステージごとの宣言はステージに書く（窓の範囲の宣言は E124）", () => {
     const PANE = kit.definePluginStateOf<"open">()({ id: "pane", scope: "screen" })
     let target = ""
     const AT = (name: string, def: typeof MODE | typeof FLIPPED | typeof PANE) =>
@@ -248,7 +248,16 @@ describe("コマンドは、自分のプラグインのプラグイン状態を�
     target = store.actions.openScreenId("@matomezu/control-center:screen", {})
     call(store, "s1", "at-pane")
     expect(store.state.getState().pluginValues.screens).toEqual({ [target]: { "@x/pane:pane": "open" } })
+    // ステージごとの宣言は、呼んだ s1 でなく渡したステージ（s1 を分けたもう 1 つ）に書く
+    target = store.actions.splitStage("s1")
+    call(store, "s1", "at-mode")
+    expect(store.state.getState().pluginValues.stages[target]).toEqual({ "@x/pane:mode": "open" })
+    expect(store.state.getState().pluginValues.stages.s1?.["@x/pane:mode"]).toBeUndefined()
+    // 宣言の範囲の場所でない id（ステージの宣言にスクリーン・無いステージ）は、黙って書かずに E124
+    target = store.state.getState().window.screens[0]!.id
     expect(() => call(store, "s1", "at-mode")).toThrow("E124")
+    target = "nothing"
+    expect(() => call(store, "s1", "at-pane")).toThrow("E124")
     expect(() => call(store, "s1", "at-flipped")).toThrow("E124")
   })
 

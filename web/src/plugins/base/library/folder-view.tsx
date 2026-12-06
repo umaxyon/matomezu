@@ -2,11 +2,14 @@
 // フォルダの中身の一覧の代わりにそれを描く。名乗れるのは、物を置かせない印（holdsNothing）のあるシステムフォルダだけ（中に物が在っても見えなくなるため。違えば台帳アセンブルで E141 の error）
 import type { ReactNode } from "react"
 import type { SlotId } from "../../../core/catalog"
+import { NO_STATE } from "../../../core/def/plugin-state"
 import { problem } from "../../../core/errors"
 import { defineWidget } from "../../../ui/layout"
 import type { UiCatalogCheckDef } from "../../../ui/plugin"
+import { usePluginState } from "../../../ui/plugin-state-hooks"
 import { kit } from "../kit"
 import { type PlaceInSlot, placeIn } from "../utils/place-in"
+import { LIBRARY_PICKED } from "./state"
 
 export const SYSTEM_FOLDER_VIEW = kit.name("system-folder-view")
 
@@ -27,6 +30,15 @@ export const defineSystemFolderView = <const Id extends string>(def: {
     view: def.view,
   })
 
+// 書庫の画面で何も選んでいない印（useSystemFolderPicked）
+export const NO_PICKED = "no-picked"
+
+// システムフォルダのビューが、描いている書庫の画面で選んでいる行の id を読む（ツリー・書庫の検索で選んだ、映すレコードの行（shown-records.ts）など。選んでいなければ NO_PICKED）
+export function useSystemFolderPicked(): string {
+  const picked = usePluginState(kit, LIBRARY_PICKED)
+  return picked === NO_STATE ? NO_PICKED : picked
+}
+
 export const SYSTEM_FOLDER_VIEW_CHECK: UiCatalogCheckDef = (plugins, ui) => {
   const holds = new Set(
     plugins.flatMap(p => (p.systemFolders ?? []).flatMap(f => (f.holdsNothing === true ? [f.id] : []))),
@@ -37,3 +49,22 @@ export const SYSTEM_FOLDER_VIEW_CHECK: UiCatalogCheckDef = (plugins, ui) => {
       : [],
   )
 }
+
+// shownRecords が名指す開く・消すコマンドは、名乗ったプラグインの、スクリーンから呼ぶコマンド（onScreen を持つステージのコマンドも数える。でなければ E145）。書庫の行を開くのはビジターの窓にもあるので、開くコマンドはビジターに見せる物（でなければ E146）
+export const SHOWN_RECORDS_COMMANDS_CHECK: UiCatalogCheckDef = plugins =>
+  plugins.flatMap(p => {
+    const own = new Map((p.commands ?? []).map(c => [c.id, c]))
+    return (p.systemFolders ?? []).flatMap(f => {
+      const def = f.shownRecords
+      if (def === undefined) return []
+      const named = [def.open, ...(def.remove === undefined ? [] : [def.remove])]
+      // スクリーンから呼ぶコマンドと、スクリーンで呼ばれたときの定義（onScreen）を持つコマンド
+      const onScreen = (id: string) => {
+        const c = own.get(id)
+        return c !== undefined && (c.from === "screen" || c.onScreen !== undefined)
+      }
+      const wrong = named.filter(id => !onScreen(id))
+      if (wrong.length > 0) return wrong.map(command => problem("E145", { id: f.id, command }))
+      return own.get(def.open)?.shownToVisitors === true ? [] : [problem("E146", { id: f.id, command: def.open })]
+    })
+  })
