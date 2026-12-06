@@ -147,7 +147,9 @@ export function permits(
       : answer
   }
   const at = action.target === "page" || action.target === "annotations" ? (subject as PageAt) : undefined
-  const book = action.target === "book" ? (subject as Book) : at && at.book !== NOT_IN_BOOK ? at.book : undefined
+  // ブックが対象なら、run と同じく隠しページを除いたブックで問う（隠しページを名指す引数は、無いページを名指したのと同じに扱う）
+  const book =
+    action.target === "book" ? shownLineupOf(subject as Book) : at && at.book !== NOT_IN_BOOK ? at.book : undefined
   // ブックの外のページは、そのページそのもので問う
   const outside = at?.book === NOT_IN_BOOK ? at : undefined
   if (action.target === "page") {

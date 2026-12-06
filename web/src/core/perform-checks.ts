@@ -6,7 +6,7 @@ import { pageChangeOf } from "./changes"
 import type { CoreCatalog } from "./core-catalog"
 import type { BackyardEntries, PlaceChange } from "./def/permission"
 import { backyardEntryOf, binnedBetween } from "./entries"
-import type { Folders, Library, PageMeta } from "./folders"
+import { type Folders, isHiddenPage, type Library, type PageMeta } from "./folders"
 import { bookIdOf, foldersOver, isAbsent, permissionFoldersOf } from "./folders-tree"
 import type { Books } from "./library"
 import type { PageCheck } from "./mediator"
@@ -60,7 +60,7 @@ export function outsidePagesSettle(catalog: CoreCatalog, was: Library, next: Lib
 
 // 行った後のページ next（その前は was。新しいページなら undefined）が、タイプが hideable を名乗っていないのに、隠しページになったか（前から隠しページなら見ない）
 const hidesUnclaimed = (catalog: CoreCatalog, was: PageMeta | undefined, next: PageMeta): boolean =>
-  next.hidden === true && was?.hidden !== true && catalog.pageTypes.get(next.type)?.hideable !== true
+  isHiddenPage(next) && !isHiddenPage(was) && catalog.pageTypes.get(next.type)?.hideable !== true
 
 // ページの表を was から next に変えたとき、hideable を名乗っていないタイプのページを隠しページにしたか（ブックの中でも外でも）
 export const hidesUnclaimedIn = (
