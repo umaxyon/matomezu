@@ -8,6 +8,7 @@ import type { FollowStepDef } from "../../../core/def/follow-step"
 import type { PermissionInput } from "../../../core/def/permission"
 import { translate } from "../../../core/i18n/i18n"
 import { kit } from "../kit"
+import { MY_WORKDESK } from "../library/system-folders"
 import { ADMIN_MARK, adminWorkroomIn } from "./admin-mark"
 import { WORKROOM } from "./workroom"
 import { isWorkroomPage, withBackyardPages } from "./workroom-pages"
@@ -15,6 +16,7 @@ import { isWorkroomPage, withBackyardPages } from "./workroom-pages"
 export const ADMIN_BOOK = kit.defineBackyard({
   id: "admin-book",
   shownToVisitors: true,
+  aiJoinedAdmin: "whole",
 })
 
 // 管理者のブックの workKey（管理者の印は全体に 1 件で、id は admin）
@@ -32,6 +34,31 @@ export const FOLLOW_ADMIN_BOOK: FollowStepDef<typeof ADMIN_MARK.id> = {
     const book = withBackyardPages({ id: ctx.newId(), title, lineup: [] }, ADMIN_BOOK.id, ctx)
     if ("declined" in book || book.lineup.length === 0) return {}
     return { backyard: [{ backyard: ADMIN_BOOK.id, key, does: "make", book }] }
+  },
+}
+
+// 利用者が王冠で管理者を付け替えたら（by user。受け入れで自動に付いたときは、参加の文が渡すので知らせない）、新しい管理者のワークルームに管理者のブックの読み方を、
+// 前の管理者のワークルームに管理者でなくなった事を知らせる（管理者を置かない none なら前だけ）
+export const NOTIFY_ADMIN_CHANGE: FollowStepDef<typeof ADMIN_MARK.id> = {
+  watches: ADMIN_MARK.id,
+  writes: [],
+  follow: change => {
+    if (change.after === "removed" || change.after.by !== "user") return {}
+    const before = change.before === "none" ? "none" : change.before.workroom
+    const after = change.after.workroom
+    if (before === after) return {}
+    const messages = []
+    if (after !== "none")
+      messages.push({
+        workroom: after,
+        text: `The user made your workroom the administrator. The notes kept for whoever is the administrator are in the administrator's book: read_folder with folder "${MY_WORKDESK}" shows it, and read its pages with read_page before you go on.`,
+      })
+    if (before !== "none")
+      messages.push({
+        workroom: before,
+        text: "The user made your workroom no longer the administrator: leave the administrator's work and its notes to the new administrator.",
+      })
+    return { hostMessages: messages }
   },
 }
 
