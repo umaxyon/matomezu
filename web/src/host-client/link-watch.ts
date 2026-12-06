@@ -21,11 +21,15 @@ export function createLinkWatch({ net, events, attachAgain, instance, logLine }:
   let offlineTimer: (() => void) | null = null // 切れていると見せるまでの待ち
   let quietTimer: (() => void) | null = null // 黙って切れたとみるまでの待ち（取り消す関数。見張っていなければ null）
   let heardAt = 0 // 最後に知らせが届いた（つなぎ直し始めた）壁時計の時刻
+  let lostAt = Number.NEGATIVE_INFINITY // つながりが最後に切れた壁時計の時刻
   // つながりが切れた。長く切れたままなら、切れていると見せる
   const lost = (why: string) => {
     const was = online
     online = false
-    if (was) logLine(why)
+    if (was) {
+      lostAt = net.now()
+      logLine(why)
+    }
     offlineTimer ??= net.later(() => instance()?.setOffline(true), OFFLINE_MS)
   }
   // 黙って切れたとみて、閉じてつなぎ直す（つながると hello が来る）
@@ -52,6 +56,8 @@ export function createLinkWatch({ net, events, attachAgain, instance, logLine }:
   return {
     link: () => link,
     online: () => online,
+    // つながっているか、切れてから ms より経っていないか
+    onlineWithin: (ms: number) => online || net.now() - lostAt < ms,
     // hello が来た: 新しいつながりの番号を振り、つながっていることにする
     opened: () => {
       link += 1
