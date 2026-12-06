@@ -11,6 +11,7 @@ import { SHAPE_RULES, SLANT, TURNED_SLANT } from "../../../../web/src/plugins/it
 import { SHAPES } from "../../../../web/src/plugins/items/shape/shapes"
 import { placedWidth } from "../../../../web/src/plugins/items/shape/size"
 import { flowchart } from "../../../flowchart-screen"
+import { writeRich } from "../../../rich-input"
 import { placingItemOf } from "../../../support"
 
 afterEach(cleanup)
@@ -80,7 +81,7 @@ test("形の追加のダイアログは、置き方が断りの文を返せば�
   }
   act(() => store.actions.openDialog("s1", "@matomezu/shape:hexagon-add", { page: page().id, place }))
   const add = screen.getByRole("dialog", { name: "形の追加" })
-  fireEvent.change(within(add).getByLabelText("キャプション", { exact: true }), { target: { value: "準備" } })
+  writeRich(within(add).getByLabelText("キャプション", { exact: true }), "準備")
   fireEvent.click(screen.getByRole("button", { name: "追加" }))
   expect(tried).toEqual([expect.objectContaining({ caption: "準備" })])
   expect(screen.getByRole("dialog", { name: "形の追加" })).toBeTruthy()
@@ -100,13 +101,13 @@ test("形の追加のダイアログでキャプションを決めて置き、�
   }
   act(() => store.actions.openDialog("s1", "@matomezu/shape:hexagon-add", { page: page().id, place }))
   const add = screen.getByRole("dialog", { name: "形の追加" })
-  fireEvent.change(within(add).getByLabelText("キャプション", { exact: true }), { target: { value: "準備" } })
+  writeRich(within(add).getByLabelText("キャプション", { exact: true }), "準備")
   fireEvent.click(screen.getByRole("button", { name: "追加" }))
   const hexagon = shapesOf(page()).find(i => i.item === "@matomezu/shape:shape-hexagon")!
   expect(hexagon.props).toMatchObject({ caption: "準備" })
   act(() => store.actions.openDialog("s1", "@matomezu/shape:shape-edit", { page: page().id, item: hexagon.id }))
   const edit = screen.getByRole("dialog", { name: "形の編集" })
-  fireEvent.change(within(edit).getByLabelText("キャプション", { exact: true }), { target: { value: "準備する" } })
+  writeRich(within(edit).getByLabelText("キャプション", { exact: true }), "準備する")
   fireEvent.click(screen.getByRole("button", { name: "確定" }))
   expect(shapesOf(page()).find(i => i.id === hexagon.id)?.props).toMatchObject({ caption: "準備する" })
 })
@@ -151,7 +152,7 @@ test("ひし形から出る線の編集のダイアログに、キャプショ�
   act(() => store.actions.openDialog("s1", "@matomezu/line:line-edit", { page: page().id, item: out!.id }))
   const dialog = screen.getByRole("dialog", { name: "線の編集" })
   fireEvent.click(within(dialog).getByRole("button", { name: "No" }))
-  expect((within(dialog).getByLabelText("キャプション") as HTMLInputElement).value).toBe("No")
+  expect(within(dialog).getByLabelText("キャプション").textContent).toBe("No")
 })
 
 test("形は個別のテーマを持たない: 追加と編集のダイアログにテーマの入力Formは無く、テーマを書いて置くと断る", () => {

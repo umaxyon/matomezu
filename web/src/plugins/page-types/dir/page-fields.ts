@@ -3,14 +3,14 @@
 import { z } from "zod"
 import type { CoreCatalog } from "../../../plugin-api"
 import { type PageFieldsWay, pageFieldsWay } from "../../base"
-import { descriptionText, giveIds, newNodeOf, newNodesProblem } from "./node"
+import { descriptionText, giveIds, nameText, newNodeOf, newNodesProblem } from "./node"
 import { iconProblem, iconsDescription } from "./node-icon-enum"
 
 // 作るときに受ける根（アイコンの検査は機能台帳から。選べない物は受けない）
 const addRoot = (catalog: CoreCatalog) =>
   z
     .strictObject({
-      name: z.string(),
+      name: nameText(),
       description: descriptionText().optional(),
       icon: z.string().min(1).optional().describe(iconsDescription(catalog)),
       closed: z.boolean().optional(),

@@ -1,7 +1,7 @@
 // ストーリー: タスクボードは、はじめにストーリーの地図を見せる。ストーリーカードをダブルクリックすると、そのストーリーのチケットだけのボードになり、
 // チケットカードの番号にストーリーの番号が付く。題の帯の切り替えのバッジで、ストーリーの地図と全部のチケットのボード（プロジェクトボード）を替え、ストーリーのボードからストーリーの地図に戻る。
 // 地図では、下の帯の［＋ ストーリー］で未登録のストーリーカードを置き、右の枠の名前を変えて離れると足し（何も変えずに外せば足さず、番号も進まない）、
-// 様子（開始前・進行中・終了）と［終了させる］・［再開］を右の枠の上に出す。カードを空いた目へドラッグすると 1 回だけ動き、
+// 様子（開始前・進行中・終了）と［終了させる］・［再開］を右の枠の上に出し、本文は Markdown として描いて鉛筆で原文を直す。カードを空いた目へドラッグすると 1 回だけ動き、
 // 選んだカードの右の点から別のカードへ引くと矢印を足し、矢印を選んで Delete で外す。チケットスクリーンでチケットのストーリーを選べる
 import type { Locator, Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
@@ -245,6 +245,31 @@ test("右の枠: 期限はカレンダーで選んで右に日付を出し、境
   await page.mouse.move(h.x + h.width / 2 - 60, h.y + h.height / 2, { steps: 4 })
   await page.mouse.up()
   expect((await side.boundingBox())!.width).toBeCloseTo(before.width + 60, -1)
+})
+
+test("右の枠: 本文は Markdown として描いたラベルで、鉛筆を押すと原文の入力Form になり、離れると直してラベルに戻る", async ({
+  page,
+}) => {
+  const { project, board } = await ready(page)
+  await addStory(page, project.id, "本文つき")
+  const story = (await storyNamed(page, "本文つき"))!
+  await board.locator(`[data-story-card="${story.id}"]`).click()
+  const side = board.getByRole("complementary", { name: "ストーリー" })
+  await expect(side.getByText("（本文なし）")).toBeVisible()
+  await side.getByRole("button", { name: "本文を編集" }).click()
+  const area = side.locator("textarea")
+  await expect(area).toBeFocused()
+  await area.fill("## ねらい\n- **速く**出す")
+  await area.blur()
+  await expect(side.locator("textarea")).toHaveCount(0)
+  await expect(side.getByRole("heading", { name: "ねらい" })).toBeVisible()
+  await expect(side.locator("strong", { hasText: "速く" })).toBeVisible()
+  await expect
+    .poll(
+      async () =>
+        (await storedRecords<Story & { body: string }>(page.request, STORY)).find(s => s.id === story.id)?.body,
+    )
+    .toBe("## ねらい\n- **速く**出す")
 })
 
 test("ストーリーの地図の下の帯の［全体を見せる］で、全部のストーリーカードが窓に収まる。プロジェクトボードへのボタンは無い", async ({
