@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { spawnSync } from "node:child_process"
-import { ALL, capped, capResult, capUsable, inSlice, MEM_CAP_MARK, SLICES } from "../../scripts/mem-cap"
+import { ALL, capped, capResult, capUsable, inSlice, MEM_CAP_MARK, SLICES, sliceLimits } from "../../scripts/mem-cap"
 
 test("上限を付けられない所では、コマンドをそのまま流す", () => {
   expect(capped(["go", "test"], 4, false)).toEqual(["go", "test"])
@@ -31,6 +31,12 @@ test("枠どうしの上限の和は、上の matomezu.slice に収まり、テ�
   const { E2E_MEM_GB, GO_MEM_GB } = await import("../../scripts/merge-queue")
   expect(SLICES.tests.gb + SLICES.sessions.gb).toBeLessThanOrEqual(ALL.gb)
   expect(GO_MEM_GB + E2E_MEM_GB).toBeLessThanOrEqual(SLICES.tests.gb)
+})
+
+test("テストの枠だけに、コアの 2/3 の CPU の上限を置く（1 コアより下げない）", () => {
+  expect(sliceLimits("tests", 24)).toEqual(["MemoryMax=22G", "MemorySwapMax=0", "CPUQuota=1600%"])
+  expect(sliceLimits("tests", 1)).toContain("CPUQuota=100%")
+  expect(sliceLimits("sessions", 24)).toEqual(["MemoryMax=12G", "MemorySwapMax=0"])
 })
 
 test("記録の行から、使ったメモリの最大と上限で止められた数を読む", () => {
