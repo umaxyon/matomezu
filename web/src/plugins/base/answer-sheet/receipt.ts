@@ -13,13 +13,14 @@ import { PageSchema } from "../../../core/schema/page"
 import { NO_BOOK } from "../../../store/commands/def"
 import { kit } from "../kit"
 import { WORKROOM } from "../participant"
-import type { AnswerSheet } from "./sheet"
+import { type AnswerSheet, answerAssets } from "./sheet"
 
 // AI に送った答えの 1 つ: クエスチョンのページと、サブミットの時の名前と、答え（タイプの aiAnswer を通した形。答えていないページには無い）
 const SentAnswerSchema = z.strictObject({
   page: z.string().min(1),
   title: z.string(),
   answer: z.unknown().optional(),
+  images: z.array(z.string().min(1)).optional(), // 答えが指す画像（アセットの id。タイプの answer.assetsOf が答える。無ければ省く）
 })
 export type SentAnswer = z.output<typeof SentAnswerSchema>
 
@@ -64,7 +65,7 @@ export const ANSWER_RECEIPT = kit.defineSubject({
   id: "answer-receipt",
   title: "Answer receipt",
   aiDescription:
-    "The answers the user submitted on an answer sheet, as they were sent to the workroom that asked (sent: one for each question page in order, with the page's title then), kept with the sheet's id, with a copy of the question's pages (pages, shown as read_page shows a page; the question itself goes from its book when submitted). It does not change. Read it to see answers again, such as when you did not keep the message they came in.",
+    "The answers the user submitted on an answer sheet, as they were sent to the workroom that asked (sent: one for each question page in order, with the page's title then, and images: the ids of the images the user added to the answer, to see with read_image), kept with the sheet's id, with a copy of the question's pages (pages, shown as read_page shows a page; the question itself goes from its book when submitted). It does not change. Read it to see answers again, such as when you did not keep the message they came in.",
   record: AnswerReceiptSchema,
   // 問うたワークルーム
   refers: r => [{ subject: WORKROOM.id, id: r.workroom }],
@@ -81,12 +82,17 @@ export const ANSWER_RECEIPT = kit.defineSubject({
   shownToVisitors: true,
   // ワーカーブックが完全に消えたら、その控えも core が同じ書き込みで消す
   boundEntry: "book",
-  // 写したページが指すアセット（ページのタイプが答える。機能台帳に無いタイプのページは数えられないので投げる）
-  assetsOf: (record, catalog) =>
-    AnswerReceiptSchema.parse(record).pages.flatMap(page => {
+  // 写したページと答えが指すアセット（ページのタイプが答える。機能台帳に無いタイプのページは数えられないので投げる）
+  assetsOf: (record, catalog) => {
+    const receipt = AnswerReceiptSchema.parse(record)
+    return receipt.pages.flatMap(page => {
       const def = catalog.pageTypes.get(page.type) ?? fail("E101", { id: page.type })
-      return def.assetsOf ? [...def.assetsOf(page)] : []
-    }),
+      return [
+        ...(def.assetsOf ? def.assetsOf(page) : []),
+        ...(page.id in receipt.answers ? answerAssets(catalog, page.type, receipt.answers[page.id]) : []),
+      ]
+    })
+  },
   aiJoinedWorkroomReads: [kit.name("answer-receipt")],
   aiJoinedWorkroom: recentReceiptsText,
 })

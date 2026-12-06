@@ -376,7 +376,7 @@ test("useStageId が NO_STAGE の所（窓の根）からページを足して�
   expect(instance.state.getState().window).toBe(before.window)
 })
 
-test("useAllowed は、記録を読む認可ステップにも記録を渡す。参加中の AI がいなければ伝言を付けられず、AI が参加すると付けられる答えに変わる", () => {
+test("useAllowed は、記録を読む認可ステップにも記録を渡す。ワークルームが無ければ伝言を付けられず、ワークルームができると付けられる答えに変わる", () => {
   const { instance, wrap } = setup()
   const seen: { ok: boolean | null } = { ok: null }
   function Probe() {

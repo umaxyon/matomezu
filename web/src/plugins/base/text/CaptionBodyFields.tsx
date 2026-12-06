@@ -2,12 +2,12 @@
 // どれも文字の項目の下書き text を受け、変えた下書きを onChange で返す。区切り線は、ruleNeedsBody（本文があるときだけ線を引く物。リストの行）なら本文が空の間は押せず、本文を書き始めると入る。本文は BODY_MAX 字まで
 import type { ReactNode } from "react"
 import { useMessages } from "../../../ui/i18n"
-import { Choices, controlClass, Field, rowClass, Switch } from "../dialog-host/FormParts"
+import { Choices, Field, rowClass, Switch } from "../dialog-host/FormParts"
 import { useAligns } from "../item-parts/parts"
 import { kit } from "../kit"
 import styles from "./CaptionBodyFields.module.css"
 import { RichBody } from "./RichBody"
-import { TextField } from "./TextField"
+import { RichLineInput } from "./RichLineInput"
 import { type Align, BODY_MAX } from "./text-fields"
 
 export interface TextDraft {
@@ -46,11 +46,11 @@ export function CaptionField<T extends Pick<TextDraft, "caption" | "captionAlign
       }
     >
       {id => (
-        <TextField
+        <RichLineInput
           id={id}
-          className={controlClass}
+          label={t("Caption")}
           value={text.caption}
-          onChange={e => onChange({ ...text, caption: e.target.value })}
+          onChange={caption => onChange({ ...text, caption })}
         />
       )}
     </Field>

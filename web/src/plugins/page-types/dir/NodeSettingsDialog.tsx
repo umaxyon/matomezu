@@ -1,20 +1,10 @@
 // ノードの設定のダイアログ（フォルダもファイルも、根も同じ形）: 名前と説明（どちらも上に装飾のボックス）と、アイコン（フォルダは folder・book、ファイルは file とそれ以外）を選ぶ。
 // 確定でアクション node-update を行う。断られたら、閉じずに理由を出す（認可ステップが止めたならそのステップの名前、ほかは紙に入らない）
-import { useId, useRef, useState } from "react"
+import { useId, useState } from "react"
 import { type MessageKey, NO_PAGE } from "../../../plugin-api"
 import { type DialogProps, useCoreCatalog, useMessages, usePageById, usePerform, useT } from "../../../plugin-api/ui"
 import { refusalMessage } from "../../base"
-import {
-  ActionButton,
-  controlClass,
-  Dialog,
-  Field,
-  Form,
-  Problem,
-  RichBar,
-  RichInput,
-  type RichInputHandle,
-} from "../../base/ui"
+import { ActionButton, Dialog, Field, Form, Problem, RichLineInput } from "../../base/ui"
 import { NODE_UPDATE } from "./actions"
 import { nodeOf } from "./edit"
 import { kit } from "./kit"
@@ -97,37 +87,5 @@ export function NodeSettingsDialog({ args, onClose }: DialogProps<{ page: string
         {refused && <Problem>{t(refused)}</Problem>}
       </Form>
     </Dialog>
-  )
-}
-
-// 1 行の見たまま編集の入力Formと、その上の装飾のボックス
-function RichLineInput({
-  id,
-  label,
-  value,
-  onChange,
-  autoFocus,
-}: {
-  id: string
-  label: string
-  value: string
-  onChange: (text: string) => void
-  autoFocus?: boolean
-}) {
-  const ref = useRef<RichInputHandle>(null)
-  return (
-    <div>
-      <RichBar target={ref} />
-      <RichInput
-        ref={ref}
-        id={id}
-        label={label}
-        multiline={false}
-        className={controlClass}
-        value={value}
-        autoFocus={autoFocus}
-        onChange={onChange}
-      />
-    </div>
   )
 }

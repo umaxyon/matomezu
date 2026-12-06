@@ -24,6 +24,16 @@ func BinDir() (string, error) {
 	return filepath.Join(h, ".matomezu", "bin"), nil
 }
 
+// RunDir は、matomezu run が待つソケットの置き場（ホームの下。EnvHome には左右されない。
+// AI のプログラムは、MCP に HOME のほかの環境変数を継がないことがあり、その中から渡すコマンドも探せるように）
+func RunDir() (string, error) {
+	h, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(h, ".matomezu", "run"), nil
+}
+
 // Installed は、今入っている版と、その実行ファイル
 type Installed struct {
 	Version string `json:"version"`

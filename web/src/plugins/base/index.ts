@@ -37,6 +37,7 @@ import {
 import { CONTEXT_MENU_STATES, MENU_CLOSE, MENU_KEYS, type PRESSED_ANCHOR } from "./context-menu"
 import { DIALOG_CLOSE, DIALOG_KEYS, DIALOG_SUBMIT } from "./dialog-host"
 import { HISTORY_KEYS, HISTORY_REVERT, REDO, UNDO } from "./history"
+import { IMAGE_VIEW_DIALOG } from "./image-attach"
 import { kit } from "./kit"
 // 拡張ポイントに書き足したメソッド labelOf の型（label/index.ts の declare module）
 import type {} from "./label"
@@ -139,7 +140,6 @@ import {
 // 拡張ポイントに書き足したフィールド shown の型（mail/shown.ts の declare module）
 import type {} from "./mail"
 import {
-  IMAGE_VIEW_DIALOG,
   INBOX_AI,
   INBOX_SECTION,
   INBOX_SECTION_CHECK,
@@ -195,6 +195,9 @@ import {
   RECIPIENT_PRESENT,
   TELL_AI,
 } from "./note"
+
+export type { QuickActions, QuickPerform } from "./note"
+
 // 拡張ポイントに書き足したフィールド listed の型（outbox/listed.ts の declare module）
 import type {} from "./outbox"
 import {
@@ -444,6 +447,7 @@ export { OUTBOX_LETTER_WRITE_DIALOG } from "./mail"
 // Markdown の原文を読む・描いた文書が使う物（ほかのプラグインが使う。追加プラグインには matomezu から出す）
 export {
   drawsMarkdownImage,
+  isSourceText,
   MARKDOWN_DOCUMENT_TOKENS,
   MARKDOWN_PANE_MODES,
   type MarkdownAlign,
@@ -461,6 +465,7 @@ export {
   type SoftBreak,
   softBreakOf,
   splitWords,
+  visibleTextIn,
   type WordFinder,
   type WordLink,
   type WordMatch,
@@ -687,6 +692,7 @@ export {
   plainText,
   type RichLine,
   type Run,
+  richText,
   richWidth,
   shapesText,
   stringifyRich,

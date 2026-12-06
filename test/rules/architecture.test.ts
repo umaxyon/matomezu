@@ -486,6 +486,7 @@ const GO_ALLOWED: Record<string, readonly string[]> = {
   process: [],
   peer: [],
   firewall: [],
+  ptyrun: [],
 }
 
 test("Go のパッケージは internal の下と、実行ファイルの入口（cmd/matomezu）とビルドの時だけ使う道具の入口（cmd/<道具の名前>）と埋め込みの画面（web）と、AI のプログラムと ADE ごとの部品（clients/<AI の名前>・clients/ade/<ADE の名前>）と、外のモジュールの写し（third_party/<名前>）だけ。道具・web・clients・third_party は matomezu のほかのパッケージを読まず、clients を読むのは cmd/matomezu だけ", () => {

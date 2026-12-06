@@ -31,7 +31,7 @@ import {
   snippetsOf,
 } from "../../../../web/src/plugins/page-types/question/question"
 import { yardWorld } from "../../../backyard"
-import { CORE_CATALOG, sequence } from "../../../support"
+import { CORE_CATALOG, sequence, unmarked } from "../../../support"
 
 const QUESTION = "@matomezu/question:question"
 const ASK = "@matomezu/question:question-ask"
@@ -235,6 +235,33 @@ test("答えは選んだ選択肢の id と書いた文。消えた選択肢・�
   )
 })
 
+test("答えに画像（アセットの id）を 3 枚まで添えられる。4 枚・同じ画像 2 度・id の形でない物は断る。AI には答えの外の images で届く", () => {
+  const { act, ai } = world()
+  const asked = act(ai, ASK, { title: "相談", questions: [NAME] }).result as {
+    book: string
+    binder: string
+    pages: [string]
+  }
+  const id = act(ai, "@matomezu/base:answer-sheet-open", { book: asked.book, binder: asked.binder }).result
+    ?.sheet as string
+  const answer = (value: unknown) =>
+    act(
+      USER,
+      "@matomezu/base:answer-sheet-answer",
+      { book: asked.book, page: asked.pages[0], answer: value },
+      { record: id },
+    )
+  const img = (c: string) => c.repeat(64)
+  expect(answer({ images: [img("a"), img("b"), img("c"), img("d")] }).ok).toBe(false)
+  expect(answer({ images: [img("a"), img("a")] }).ok).toBe(false)
+  expect(answer({ images: ["x"] }).ok).toBe(false)
+  expect(answer({ images: [img("a"), img("b"), img("c")] }).ok).toBe(true)
+  const sent = act(USER, "@matomezu/base:answer-sheet-settle", { sheet: id, book: asked.book, outcome: "submitted" })
+  expect(sent.ok).toBe(true)
+  const text = unmarked((sent.payloads as { text: string }[])[0]?.text ?? "")
+  expect(text).toContain(`"answer":{},"images":["${img("a")}","${img("b")}","${img("c")}"]`)
+})
+
 test("クエスチョンのページは page-add では AI も作れず（作るのは question-ask）、AI は page-update で質問文と選択肢を直せる（選択肢には新しい id が振られる）", () => {
   const { act, ai, book } = world()
   const asked = act(ai, ASK, { title: "相談", questions: [ONE] }).result as {
@@ -385,7 +412,7 @@ test("図のスクラップは、スクラップボックスの項目のうち�
   expect(scrapOf({ id: "p", type: QUESTION } as unknown as ItemPage)).toBeUndefined()
 })
 
-test("AI が書く問いの文・問いの名前・選択肢の説明は、字数（絵文字も 1 字）の上限までを受け、超えれば長い説明はワーカーブックのページにと断る。page-update も同じ", () => {
+test("AI が書く問いの文・問いの名前・選択肢の説明は、字数（絵文字も 1 字）の上限までを受け、超えれば断る（問いの文は、目に見える物は図で・ほかの長い説明はワーカーブックのページにと。選択肢の説明は、問いの文で説明するようにと）。page-update も同じ", () => {
   const { act, ai } = world()
   let n = 0
   const ask = (q: Record<string, unknown>) => act(ai, ASK, { title: `相談 ${n++}`, questions: [{ ...NAME, ...q }] })
@@ -393,18 +420,18 @@ test("AI が書く問いの文・問いの名前・選択肢の説明は、字�
   expect(ask({ question: "😀".repeat(MAX_QUESTION_LENGTH) }).ok).toBe(true)
   const long = ask({ question: "あ".repeat(MAX_QUESTION_LENGTH + 1) })
   expect(long.ok).toBe(false)
-  expect(said(long)).toContain("worker-page-add")
+  expect(said(long)).toMatch(/show it with scrap.*worker-page-add/)
   expect(ask({ title: "題".repeat(MAX_QUESTION_TITLE_LENGTH) }).ok).toBe(true)
   expect(ask({ title: "題".repeat(MAX_QUESTION_TITLE_LENGTH + 1) }).ok).toBe(false)
   const described = (n: number) =>
     ask({ choices: { pick: "one", options: [{ label: "左", description: "説".repeat(n) }, { label: "右" }] } })
   expect(described(MAX_CHOICE_DESCRIPTION_LENGTH).ok).toBe(true)
-  expect(said(described(MAX_CHOICE_DESCRIPTION_LENGTH + 1))).toContain("worker-page-add")
+  expect(said(described(MAX_CHOICE_DESCRIPTION_LENGTH + 1))).toContain("explain in the question")
   const asked = ask({}).result as { pages: [string] }
   const update = (question: string) =>
     act(ai, "@matomezu/base:page-update", { fields: { question } }, { page: asked.pages[0] })
   expect(update("い".repeat(MAX_QUESTION_LENGTH)).ok).toBe(true)
-  expect(said(update("い".repeat(MAX_QUESTION_LENGTH + 1)))).toContain("worker-page-add")
+  expect(said(update("い".repeat(MAX_QUESTION_LENGTH + 1)))).toMatch(/show it with scrap.*worker-page-add/)
 })
 
 test("問いの名前の上限は、AI が page-update・entry-rename で名前を変えるときにも効く", () => {

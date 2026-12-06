@@ -1,9 +1,18 @@
 // 描画シェイプ 1 つの絵: 書いた位置と大きさに、角度（rotation）を枠の中心でかけて、アイテムのビューを描く。
-// 操作を受けるレイヤー（SlideLayer）は edit を渡す: アイテムに操作の印（data-item）とアンカーを付け、文字枠は書き換え中ならテキストForm にする。
+// 操作を受けるレイヤー（SlideLayer）は edit を渡す: アイテムに操作の印（data-item）とアンカーを付け、文字枠は書き換え中なら、文字の装飾を見たまま書く入力Form（base の RichInput）と、その上の装飾のボックス（RichBar）にする。
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { PlacedOf, PlacedShape, Rect } from "../../../../plugin-api"
-import { type SearchLit, TextArea, useAnchorRef, useEndWhenBlocked } from "../../../base/ui"
+import { useMessages } from "../../../../plugin-api/ui"
+import {
+  RichBar,
+  RichInput,
+  type RichInputHandle,
+  type SearchLit,
+  useAnchorRef,
+  useEndWhenBlocked,
+} from "../../../base/ui"
 import { SLIDE_SET } from "../commands"
+import { kit } from "../kit"
 import { fittedRect, rotationOf } from "../rect"
 import { SLIDE_TEXT_KEY_SCOPE } from "../scope"
 import { DEFAULT_FONT_SIZE, TEXT_FRAME, TEXT_LINE_HEIGHT } from "../slide"
@@ -52,8 +61,8 @@ export function SlideItem({ shape, zoom, edit }: { shape: PlacedShape; zoom: num
   )
 }
 
-// 文字枠の文字を書き換えるテキストForm（文字枠と同じ文字の大きさ・そろえ）。外へ出ると決める。やめるのは、テキストForm が名乗る範囲 SLIDE_TEXT_KEY_SCOPE の
-// Escape のキーバインド（書き換えを終えて、このテキストForm を外す。外したあとに焦点が外れても決めない）。書いている間に決められなくなったら（ロックなど）、字を捨てて終える。
+// 文字枠の文字を書き換える入力Form（文字の装飾を見たまま書く。上に装飾のボックス。文字枠と同じ文字の大きさ・そろえ）。外へ出ると決める。やめるのは、入力Form が名乗る範囲 SLIDE_TEXT_KEY_SCOPE の
+// Escape のキーバインド（書き換えを終えて、この入力Form を外す。外したあとに焦点が外れても決めない）。書いている間に決められなくなったら（ロックなど）、字を捨てて終える。
 // 書いている間、枠を文字の幅と高さに寄せる（増えれば広がり、減れば縮む。左上の角は動かない）。
 // 始めから折り返している枠（狭くした枠）は幅を変えず、高さだけを文字に寄せる。文字を変えるまでは枠を変えない
 function TextEditor({
@@ -68,16 +77,17 @@ function TextEditor({
   const props = shape.props
   const [text, setText] = useState(props.text)
   const [wraps, setWraps] = useState<boolean | null>(null) // 始めから折り返している枠か（始めに 1 度だけ測る）
-  const ended = useRef(false) // 書き換えが外で終わり、このテキストForm を外しているところ
+  const ended = useRef(false) // 書き換えが外で終わり、この入力Form を外しているところ
   useLayoutEffect(() => {
     ended.current = false
     return () => {
       ended.current = true
     }
   }, [])
-  // 書いている字はこのテキストForm の中にだけあり、書き換えが終わってこれを外せば捨てられるので、捨てる物は無い
+  // 書いている字はこの入力Form の中にだけあり、書き換えが終わってこれを外せば捨てられるので、捨てる物は無い
   useEndWhenBlocked(true, SLIDE_SET.id, () => {})
-  const area = useRef<HTMLTextAreaElement>(null)
+  const editor = useRef<RichInputHandle>(null)
+  const t = useMessages(kit)
   const rotation = rotationOf(shape)
   const base = useRef<Rect>({ x: shape.x, y: shape.y, w: shape.w ?? 0, h: shape.h ?? 0 })
   const first = useRef(props.text ?? "")
@@ -102,19 +112,22 @@ function TextEditor({
     onGrow(fittedRect(base.current, rotation, fit))
   }, [text, wraps])
   return (
-    <TextArea
-      ref={area}
-      className={`${styles.editor} ${face.face}`}
-      autoFocus
-      wrap={wraps === true ? "soft" : "off"}
-      value={text}
-      style={style}
-      onFocus={e => e.currentTarget.setSelectionRange(text.length, text.length)}
-      onChange={e => setText(e.target.value)}
-      data-key-scope={SLIDE_TEXT_KEY_SCOPE.id}
-      onBlur={() => {
-        if (!ended.current) onCommit(text)
-      }}
-    />
+    <>
+      <RichBar target={editor} className={styles.editorBar} />
+      <RichInput
+        ref={editor}
+        className={`${styles.editor} ${face.face}`}
+        label={t("Text frame")}
+        multiline
+        autoFocus
+        value={text}
+        style={style}
+        data={{ "data-key-scope": SLIDE_TEXT_KEY_SCOPE.id }}
+        onChange={setText}
+        onBlur={() => {
+          if (!ended.current) onCommit(text)
+        }}
+      />
+    </>
   )
 }
