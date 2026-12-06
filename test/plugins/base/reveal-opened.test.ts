@@ -1,10 +1,10 @@
-// 開いている所をツリーで示す（plugins/base/library/reveal-opened.ts）: 開いている物の行と、その行まで開き直したときの書庫の画面の値
+// ツリーで追う（plugins/base/library/reveal-opened.ts）: 開いている物の行と、選んだ行・開いている物の行まで開き足したときの書庫の画面の値
 
 import { expect, test } from "bun:test"
 import { HOME_ID } from "../../../web/src/core/folders"
 import { NOTHING_OPENED, type Opened } from "../../../web/src/core/stage"
 import { FOLDER_CREATE } from "../../../web/src/plugins/base/library/entry-move"
-import { openedRowOf, revealedOf } from "../../../web/src/plugins/base/library/reveal-opened"
+import { followedAt, openedKeyOf, openedRowOf, revealedOf } from "../../../web/src/plugins/base/library/reveal-opened"
 import { NOTHING_SHOWN } from "../../../web/src/plugins/base/library/shown-rows"
 import { DRAWING, drawingPage, testBinder } from "../../lineup"
 import { libraryWith, newStore } from "../../support"
@@ -22,43 +22,68 @@ function inFolder() {
   return { folders: store.state.getState().folders, folder }
 }
 
-test("ブックの中のページを開いていれば、そのページの行。ツリーはそこまでの道だけを開き、中身の一覧はブックの中身で、ページを選ぶ", () => {
+test("ブックの中のページを開いていれば、そのページの行。ツリーはそこまでの道を開く", () => {
   const { folders, folder } = inFolder()
   const opened = pageIn({ kind: "book", id: "b2" }, "b2-p1")
   expect(openedRowOf(folders, opened, NOTHING_SHOWN)).toEqual({ id: "b2-p1", holder: "b2", holds: false })
-  expect(revealedOf(folders, opened, NOTHING_SHOWN)).toEqual({
-    folder: "b2",
-    picked: "b2-p1",
+  expect(revealedOf(folders, opened, NOTHING_SHOWN, [])).toEqual({
+    row: "b2-p1",
     unfolded: [HOME_ID, folder, "b2"],
   })
 })
 
-test("ページの無いブックだけを開いていれば、ブックの行。ブックは中へ入れる行なので、中身の一覧にその中身を出し、ツリーはブックの上までを開く", () => {
+test("ページの無いブックだけを開いていれば、ブックの行。ブックは中を出せる行なので、ツリーはブックの中まで開く", () => {
   const { folders, folder } = inFolder()
   expect(openedRowOf(folders, bookOnly("b2"), NOTHING_SHOWN)).toEqual({ id: "b2", holder: folder, holds: true })
-  expect(revealedOf(folders, bookOnly("b2"), NOTHING_SHOWN)).toEqual({
-    folder: "b2",
-    picked: undefined,
+  expect(revealedOf(folders, bookOnly("b2"), NOTHING_SHOWN, [])).toEqual({
+    row: "b2",
+    unfolded: [HOME_ID, folder, "b2"],
+  })
+})
+
+test("ツリーで中を出していたほかのフォルダは、開いたまま", () => {
+  const { folders, folder } = inFolder()
+  expect(revealedOf(folders, pageIn({ kind: "book", id: "b2" }, "b2-p1"), NOTHING_SHOWN, ["other"])).toEqual({
+    row: "b2-p1",
+    unfolded: ["other", HOME_ID, folder, "b2"],
+  })
+})
+
+test("書庫で選んだ行へ移るとき、追う間（opens）は行そのものの中も出し、追わなければ道だけを開く", () => {
+  const { folders, folder } = inFolder()
+  const row = { id: "b2", holder: folder, holds: false }
+  expect(followedAt(folders, row, [], NOTHING_SHOWN, true)).toEqual({
+    folder,
+    picked: "b2",
+    unfolded: [HOME_ID, folder, "b2"],
+  })
+  expect(followedAt(folders, row, [], NOTHING_SHOWN, false)).toEqual({
+    folder,
+    picked: "b2",
     unfolded: [HOME_ID, folder],
   })
 })
 
+test("開いている物を見分ける文字は、ステージエントリと中で開いている物で決まり、何も開いていなければ無い", () => {
+  expect(openedKeyOf(pageIn({ kind: "book", id: "b2" }, "b2-p1"))).toBe("book:b2:b2-p1")
+  expect(openedKeyOf(bookOnly("b2"))).toBe("book:b2:")
+  expect(openedKeyOf(NOTHING_OPENED)).toBeUndefined()
+})
+
 test("ブックの外のバインダの中のページは、そのバインダの下の行。ブックの外のページは、それを入れているフォルダの下の行", () => {
   const { folders } = libraryWith([], [drawingPage("o1"), testBinder("n1", "束", DRAWING, drawingPage("n1p"))])
-  expect(revealedOf(folders, pageIn({ kind: "binder", id: "n1" }, "n1p"), NOTHING_SHOWN)).toEqual({
-    folder: "n1",
-    picked: "n1p",
+  expect(revealedOf(folders, pageIn({ kind: "binder", id: "n1" }, "n1p"), NOTHING_SHOWN, [])).toEqual({
+    row: "n1p",
     unfolded: [HOME_ID, "n1"],
   })
-  expect(revealedOf(folders, pageIn({ kind: "page", id: "o1" }, "o1"), NOTHING_SHOWN)).toEqual({
-    folder: HOME_ID,
-    picked: "o1",
+  expect(revealedOf(folders, pageIn({ kind: "page", id: "o1" }, "o1"), NOTHING_SHOWN, [])).toEqual({
+    row: "o1",
     unfolded: [HOME_ID],
   })
 })
 
 test("何も開いていない・書庫に置き場所の無い物を開いていれば、行は無い", () => {
   const { folders } = inFolder()
-  expect(revealedOf(folders, NOTHING_OPENED, NOTHING_SHOWN)).toBeUndefined()
-  expect(revealedOf(folders, bookOnly("no-such-book"), NOTHING_SHOWN)).toBeUndefined()
+  expect(revealedOf(folders, NOTHING_OPENED, NOTHING_SHOWN, [])).toBeUndefined()
+  expect(revealedOf(folders, bookOnly("no-such-book"), NOTHING_SHOWN, [])).toBeUndefined()
 })

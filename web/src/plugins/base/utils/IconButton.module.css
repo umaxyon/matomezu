@@ -11,9 +11,20 @@
   color: var(--skin-text-muted);
   cursor: pointer;
 }
-.icon:hover {
+.icon:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--skin-btn-hover);
   color: var(--skin-text);
+}
+/* 入り切りのボタンの、入っている間（aria-pressed）: 薄い地の色を敷く */
+.icon[aria-pressed="true"] {
+  background: var(--skin-btn-hover);
+  color: var(--skin-text);
+}
+/* 押せない間（disabled か aria-disabled）: 薄い色にし、押す形の指も、乗せたときの地の色も出さない（書庫の戻る・進むのボタンと同じ） */
+.icon:disabled,
+.icon[aria-disabled="true"] {
+  color: var(--skin-text-disabled);
+  cursor: default;
 }
 .small {
   width: 16px;
