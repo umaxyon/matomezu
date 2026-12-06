@@ -268,7 +268,7 @@ test("スタンドを開いている間に送り先の AI がいなくなると�
     { record: ai["X-Matomezu-Participant"] },
   )
   expect(left).toMatchObject({ ok: true })
-  await expect(tellStand(page).getByRole("status")).toHaveText(/AI がいません|空室なので伝言は送れません/)
+  await expect(tellStand(page).getByRole("status")).toHaveText(/AI がいません|空室です/)
   await expect(tellStand(page).getByRole("button", { name: "示す", exact: true })).toBeDisabled()
   await expect(tellStand(page).getByRole("button", { name: "伝言", exact: true })).toBeDisabled()
 })

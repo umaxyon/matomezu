@@ -23,10 +23,9 @@ export const NOTE_MESSAGES = defineMessages({
     en: "No AI is in the administrator's workroom",
     ja: "管理者のワークルームに AI がいません",
   },
-  "No AI is in this workroom: a note cannot be sent": {
-    en: "No AI is in this workroom: a note cannot be sent",
-    ja: "空室なので伝言は送れません",
-  },
+  "Vacant room": { en: "The workroom is vacant", ja: "空室です" },
+  "A note cannot be sent": { en: "A note cannot be sent", ja: "伝言は送れません" },
+  "{action}: {reason}": { en: "{action}: {reason}", ja: "{action}：{reason}" },
   "Not allowed now": { en: "Not allowed now", ja: "今は行えません" },
   "The action was refused": { en: "The action was refused", ja: "行えませんでした" },
   "Add note": { en: "Add note", ja: "伝言を付ける" },
