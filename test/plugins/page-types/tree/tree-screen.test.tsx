@@ -1,7 +1,7 @@
 // ツリーのページ（@matomezu/tree）: 自分のダイアログでページを作り（ページ名・伸びる向き・根のキャプション）、根から伸びる木を紙に描く
 
 import { afterEach, expect, test } from "bun:test"
-import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { z } from "zod"
 import { pagesOf } from "../../../../web/src/core/book"
 import { HOME_ID } from "../../../../web/src/core/folders"
@@ -15,10 +15,12 @@ import { fieldsArgs } from "../../../../web/src/plugins/base/pages/page-fields"
 import { keepsPan } from "../../../../web/src/plugins/base/tool-switch/tools"
 import { CAPTION_EDIT } from "../../../../web/src/plugins/page-types/tree/edit"
 import { layoutTree } from "../../../../web/src/plugins/page-types/tree/layout"
-import { BUILTIN_UI } from "../../../../web/src/plugins/ui"
+import { TreeRootSettings } from "../../../../web/src/plugins/page-types/tree/TreeRootSettings"
+import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../../web/src/store/create"
 import { pluginKit } from "../../../../web/src/store/kit"
 import { type AnyPluginUi, definePluginUi } from "../../../../web/src/ui/plugin"
+import { MatomezuProvider } from "../../../../web/src/ui/store-context"
 import { writeRich } from "../../../rich-input"
 import { renderScreen } from "../../../screen"
 
@@ -895,6 +897,28 @@ test("根は F2・ダブルクリック・紙の右クリックの「ページ�
   fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: /^ページの設定/ }))
   dialog = screen.getByRole("dialog", { name: "設定" })
   expect(within(dialog).getByRole("button", { name: "ページを削除" })).toBeTruthy()
+})
+
+test("本文を描くかは、切り替えたら書けない（refused が理由を返す）なら押せず、理由を下に出す", () => {
+  const { store, id, book } = setup()
+  addTree(store, id, { caption: "根" })
+  cleanup()
+  const asked: unknown[] = []
+  render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <TreeRootSettings
+        page={pagesOf(book())[0]!}
+        disabled={false}
+        refused={fields => {
+          asked.push(fields)
+          return "紙に入りません"
+        }}
+      />
+    </MatomezuProvider>,
+  )
+  expect((screen.getByRole("switch", { name: "本文を紙に描く" }) as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.getByText("紙に入りません")).toBeTruthy()
+  expect(asked).toContainEqual({ root: { showBody: true } })
 })
 
 test("書く前の根の本文は書きかけ置き場に預け、書いたら外す", () => {

@@ -1,4 +1,4 @@
-// 設定のダイアログのページのタブ: ページの鍵と、ページの名前・紙と向き・可変ページか（PaperControls.tsx）・ページのタイプが選んだページの設定の項目・タイプが足すコンポーネント（pageSettingsPanes）・削除のボタン。
+// 設定のダイアログのページのタブ: ページの鍵と、ページの名前・紙と向き・可変ページか（PaperControls.tsx）・ページのタイプが選んだページの設定の項目・タイプが足すコンポーネント（pageSettingsPanes。フィールドを書けるかを書かずに確かめる関数を渡す）・削除のボタン。
 // どれも変えたらすぐ書く（名前は Enter か焦点が外れたとき）。名前が空か断られたら、打った文字を残して理由を下に出す。ほかの断りはトーストで知らせる。
 // 鍵はすぐ page-lock・page-unlock を行う（認可ステップが止めていれば押せない）。認可ステップが page-update を止めていれば（ロックなど）鍵のほかを押せない。
 // ページを削除するボタンは、ページがブックに入っているときだけ出す（ブックの外のページを捨てるのは、書庫の画面）。認可ステップが page-remove を止めていれば押せない。
@@ -9,7 +9,15 @@ import { NO_PAGE } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
 import { NO_REFUSAL } from "../../../ui/plugin"
 import { useUiCatalog } from "../../../ui/store-context"
-import { NO_PERMISSION, useAllowed, useBook, useOutsideBinder, usePageById, usePerform } from "../../../ui/view-hooks"
+import {
+  NO_PERMISSION,
+  useAllowed,
+  useBook,
+  useOutsideBinder,
+  usePageById,
+  usePerform,
+  useTryPerform,
+} from "../../../ui/view-hooks"
 import { useSettingControls } from "../book-settings/SettingControls"
 import { CommitTextField } from "../dialog-host/CommitTextField"
 import { Confirm } from "../dialog-host/Confirm"
@@ -29,6 +37,7 @@ export function PageSettingsPane({ page: id, onClose }: { page: string; onClose(
   const deletes = showsPageDelete(useBook(), useOutsideBinder())
   const found = usePageById(id)
   const perform = usePerform()
+  const tryPerform = useTryPerform()
   const toastRefused = useToastRefused()
   const refusalText = useRefusalText()
   const emptyName = useEmptyName()
@@ -72,7 +81,13 @@ export function PageSettingsPane({ page: id, onClose }: { page: string; onClose(
         <CommitTextField label={t("Page name")} value={page.title} onCommit={rename} />
         <PagePaperFields page={page} />
         {settings}
-        {Pane && <Pane page={page} disabled={blocked} />}
+        {Pane && (
+          <Pane
+            page={page}
+            disabled={blocked}
+            refused={fields => refusalText(tryPerform(PAGE_UPDATE.id, { fields }, { page: page.id }), "probe")}
+          />
+        )}
         {deletes && (
           <div className={rowClass}>
             <ActionButton danger disabled={!removable} onClick={() => setConfirming(true)}>

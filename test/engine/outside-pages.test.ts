@@ -5,7 +5,7 @@ import { expect, test } from "bun:test"
 import { HOME_ID } from "../../web/src/core/folders"
 import "../../web/src/engine/engine"
 import type { AnyPage } from "../../web/src/core/schema/book"
-import { drawingPage, testBook } from "../lineup"
+import { drawingPage, testBook, testPage } from "../lineup"
 import { unmarked, worldRows } from "../support"
 
 const engine = globalThis as unknown as { matomezuPerform(input: string): string }
@@ -101,4 +101,26 @@ test("常駐のエンジンは、ブックの外の読めないページ（読�
     ok: false,
     reason: "refused",
   })
+})
+
+test("常駐のエンジンの断りは、run が添えた画面の文言の鍵（message）も返す（窓が、画面で行ったときと同じ文言を出す）", () => {
+  const children = Array.from({ length: 60 }, (_, i) => ({ id: `k${i}`, caption: `子 ${i}` }))
+  const tree = testPage("@matomezu/tree:tree", "t1", {
+    root: { id: "r", caption: "根", children },
+    settings: { "@matomezu/tree:grow": "right" },
+  } as never)
+  const rows = worldRows([testBook("b1", "ブック", [tree])], [])
+  const done = JSON.parse(
+    engine.matomezuPerform(
+      JSON.stringify({
+        actions: [
+          { now: NOW, action: UPDATE, args: { settings: { "@matomezu/tree:grow": "down" } }, on: { page: "t1" } },
+        ],
+        settings: {},
+        ...rows,
+        actor: { kind: "user" },
+      }),
+    ),
+  )
+  expect(done).toMatchObject({ ok: false, reason: "refused", message: "@matomezu/tree:Does not fit on the paper" })
 })

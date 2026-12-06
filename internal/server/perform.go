@@ -56,6 +56,7 @@ type Performed struct {
 	Permission string `json:"permission,omitempty"`
 	Detail     string `json:"detail,omitempty"`
 	Kind       string `json:"kind,omitempty"` // 断りの種類（アクションが添えた名前か、土台の種類）
+	Message    string `json:"-"`              // アクションが添えた、画面に出す断りの文言の鍵（ack で窓に返すだけで、AI には見せない）
 	// 名前が重なる断り（title-taken）で、重なった相手がシステムフォルダのときの、その印（定義の id。AI に見せる名前は英語なので、利用者の言語で重なった相手が分かるように）
 	SystemFolder string          `json:"systemFolder,omitempty"`
 	Result       json.RawMessage `json:"result,omitempty"`
@@ -112,7 +113,7 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	if err != nil {
 		return Performed{}, nil, err
 	}
-	done := Performed{OK: out.OK, Reason: out.Reason, Permission: out.Permission, Detail: out.Detail, Kind: out.Kind, SystemFolder: out.SystemFolder, Result: out.Result, Results: out.Results, Library: out.Library, At: out.At, Notice: out.Notice}
+	done := Performed{OK: out.OK, Reason: out.Reason, Permission: out.Permission, Detail: out.Detail, Kind: out.Kind, Message: out.Message, SystemFolder: out.SystemFolder, Result: out.Result, Results: out.Results, Library: out.Library, At: out.At, Notice: out.Notice}
 	if !out.OK {
 		if out.At != nil && *out.At >= 0 && *out.At < len(p.Actions) {
 			fmt.Fprintf(os.Stderr, "%s refused at the action %d of %d (%s): %s\n", stamp(), *out.At, len(p.Actions), p.Actions[*out.At].Action, out.Reason)
@@ -343,7 +344,7 @@ func (h *Hub) performInputs(in *engine.Input) error {
 
 // ack は、アクションバルクを送った窓に行い終えたことを知らせる。行えたなら、アクションごとの結果（results。バルクの順）と、書庫の履歴に入る分の前と後（library）も添える
 // （窓が先に行わずに送ったアクションの結果と書庫の履歴の段を、窓が受け取る。覚えた番号の送り直しには changed が無いので、ack に載せる）。
-// 断ったなら、断りの種類（kind）と止めた認可ステップ（permission）も添える（窓が、先に行わずに送った戻す・やり直すの断りを、画面で行ったときと同じに分ける）。h.mu を持って呼ぶ
+// 断ったなら、断りの種類（kind）と画面に出す文言の鍵（message）と止めた認可ステップ（permission）も添える（窓が、先に行わずに送った戻す・やり直すの断りを、画面で行ったときと同じに分ける）。h.mu を持って呼ぶ
 func (h *Hub) ack(p Perform, done Performed) {
 	if c, ok := h.clients[p.Client]; ok {
 		event := map[string]any{"seq": p.Seq, "ok": done.OK, "reason": done.Reason}
@@ -355,6 +356,9 @@ func (h *Hub) ack(p Perform, done Performed) {
 		} else {
 			if done.Kind != "" {
 				event["kind"] = done.Kind
+			}
+			if done.Message != "" {
+				event["message"] = done.Message
 			}
 			if done.Permission != "" {
 				event["permission"] = done.Permission
