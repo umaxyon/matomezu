@@ -125,7 +125,11 @@ export function childrenOf(folders: Folders, folder: string, shown: LibraryShown
   if (place === undefined) return undefined
   if (place === GONE) return []
   if (place.at === "desk")
-    return [bookChild(place.desk), ...(place.desk.own ? [ownChild(place.desk, place.desk.own)] : [])]
+    return [
+      bookChild(place.desk),
+      ...(place.desk.own ? [shownBookChild(place.desk, place.desk.own, "own")] : []),
+      ...(place.desk.admin ? [shownBookChild(place.desk, place.desk.admin, "admin")] : []),
+    ]
   const real = place.real
   if (real === undefined || place.id !== folder) return []
   return entriesIn(folders, real).map(r => ({
@@ -177,15 +181,15 @@ const bookChild = (desk: Workdesk): DeskChild => ({
   }),
 })
 
-// 作業中に、ワーカーブックの下に映すワークルーム自身のブック own の行
-const ownChild = (desk: Workdesk, own: string): DeskChild => ({
-  id: deskBookRowId(desk.room, "own"),
+// ワーカーブックの下に映す、在るブック book の行（作業中のワークルーム自身のブック own か、管理者の作業机の管理者のブック admin）
+const shownBookChild = (desk: Workdesk, book: string, which: "own" | "admin"): DeskChild => ({
+  id: deskBookRowId(desk.room, which),
   kind: "book",
   holds: true,
   row: (library, naming) => ({
     kind: "book",
-    id: deskBookRowId(desk.room, "own"),
-    title: titleOf(library, "book", own, naming) || desk.title,
+    id: deskBookRowId(desk.room, which),
+    title: titleOf(library, "book", book, naming) || desk.title,
     type: NO_TYPE,
     readable: true,
     locked: false,
