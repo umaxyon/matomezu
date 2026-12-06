@@ -3,6 +3,7 @@ import { expect, test } from "bun:test"
 import { VISITOR } from "../../web/src/core/actor"
 import { BROKEN } from "../../web/src/core/folders"
 import { NOT_INSIDE, PURGED } from "../../web/src/core/library-settle"
+import { OFFLINE_MS } from "../../web/src/host-client/link-watch"
 import { serverClient } from "../../web/src/host-client/server"
 import { SAMPLE_BOOKS } from "../sample-books"
 import { newStore, showCenter } from "../support"
@@ -97,6 +98,7 @@ function askingScreen(answer: { status: number; body: unknown } | null, path = "
     newKey: () => "k",
     carried: () => undefined,
     onLeave: () => {},
+    onBeforeLeave: () => {},
     now: () => 0,
   })
   return { host, sent, reloads: () => reloads }
@@ -197,13 +199,16 @@ test("つなぎ直した常駐が版だけ違えば、古い版の知らせを�
   expect(s.performs().map(p => p.client)).toEqual(["c1", "c2"])
 })
 
-test("つなぎ直した常駐がデータの形も違えば、確かめられていないアクションを送らずに捨ててその数を知らせ、読み直さない", async () => {
+test("つなぎ直した常駐がデータの形も違えば、確かめられていないアクションを送らずに捨ててその数を知らせ、読み直さない（切れていると見せるのはやめる）", async () => {
   const s = await connectedTo("1.0.0", 7)
   place(s.store)
   await flush()
   s.fail()
+  s.tick(OFFLINE_MS)
+  expect(s.store.state.getState().offline).toBe(true)
   s.emit("hello", { client: "c2", build: { version: "1.0.1", dataVersion: 8 } })
   await flush()
+  expect(s.store.state.getState().offline).toBe(false)
   expect(s.store.state.getState().staleBuild?.dropped).toBe(1)
   expect(s.reads()).toBe(1)
   expect(s.performs().map(p => p.client)).toEqual(["c1"])

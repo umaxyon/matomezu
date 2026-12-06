@@ -148,6 +148,8 @@ export function createSendQueue({ net, client, online, onlineWithin, link, insta
     bulks: (): DoneBulk[] => pending.map(p => p.done),
     // まだ確かめられていないアクションバルクの数
     count: () => pending.length,
+    // 窓を閉じると失うアクションバルクがあるか: まだ確かめられていない物があり、離れるときにも送らない（切れてから LEAVE_GRACE_MS より経った）
+    losesOnLeave: () => pending.length > 0 && !onlineWithin(LEAVE_GRACE_MS),
     // まだ確かめられていないアクションバルクと、その一意の番号（送った順。読み直しをまたいで運ぶ）
     unconfirmed: (): { key: string; done: DoneBulk }[] => pending.map(({ key, done }) => ({ key, done })),
     // 読み直す前の窓が運んだアクションバルクを、同じ一意の番号で列に戻す（送るのは次の pump。答えを待つ物はいない）
