@@ -3,6 +3,11 @@
   position: relative;
   display: flex;
 }
+/* 置いたフレックスボックスいっぱいに広がる */
+.tip[data-fill="true"] {
+  flex: 1;
+  min-width: 0;
+}
 /* 吹き出し: 押す物の下に、右端をそろえて出す。流れの外なので押す物の大きさを変えず、ポインタも受けない。題の右にキーを並べる */
 .bubble {
   position: absolute;
