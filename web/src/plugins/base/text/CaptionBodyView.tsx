@@ -71,7 +71,13 @@ export function CaptionBodyView({
   return (
     <div className={styles.block} style={{ "--block-line": lineColor } as CSSProperties} data-text-block>
       {(props.caption !== "" || hasBody) && (
-        <OneLineText as="div" className={styles.caption} data-align={props.captionAlign} text={props.caption} />
+        <OneLineText
+          as="div"
+          className={styles.caption}
+          data-align={props.captionAlign}
+          marks="rich"
+          text={props.caption}
+        />
       )}
       {rule && <hr className={styles.rule} style={{ marginLeft: column.x, width: column.w }} />}
       {hasBody && (

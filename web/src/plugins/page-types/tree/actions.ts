@@ -8,7 +8,7 @@ import { ColorSchema, contentIdMaker, growOf, pageContext } from "../../base"
 import { addNodes, changeNode, moveNode, nodeOf, removeNode } from "./edit"
 import { treeFits } from "./fit"
 import { kit } from "./kit"
-import { giveIds, NewNodeSchema, SIDE_NAMES, type TreeRoot, treeRootOf } from "./node"
+import { captionText, giveIds, NewNodeSchema, SIDE_NAMES, type TreeRoot, treeRootOf } from "./node"
 import { NODE_SIZES } from "./size"
 
 const ON_TREES = { presentations: [kit.name("tree")] }
@@ -60,7 +60,7 @@ export const NODE_UPDATE = kit.defineAction({
   target: "page",
   args: z.strictObject({
     node: z.string().min(1),
-    caption: z.string().optional(),
+    caption: captionText().optional(),
     size: z.enum(NODE_SIZES).nullable().optional(),
     color: ColorSchema.nullable().optional(),
   }),

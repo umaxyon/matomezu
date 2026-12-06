@@ -2,13 +2,13 @@
 // 根と子の全部に id を振って書き（色の無い子は親の色を写す）、振った id を同じ入れ子で返す。直すときは、根のキャプション・本文・本文を描くか・色の書いた所だけを替え
 // （本文と色の null は消す）、子には触れない
 import { z } from "zod"
-import { BODY_MAX, ColorSchema, type PageFieldsWay, pageFieldsWay } from "../../base"
-import { giveIds, NewNodeSchema, treeRootOf } from "./node"
+import { bodyText, ColorSchema, type PageFieldsWay, pageFieldsWay } from "../../base"
+import { captionText, giveIds, NewNodeSchema, treeRootOf } from "./node"
 
 const ADD_ROOT = z
   .strictObject({
-    caption: z.string(),
-    body: z.string().max(BODY_MAX).optional(),
+    caption: captionText(),
+    body: bodyText().optional(),
     showBody: z.boolean().optional(),
     color: ColorSchema.optional(),
     children: z.array(NewNodeSchema).optional(),
@@ -19,8 +19,8 @@ const ADD_ROOT = z
 
 const UPDATE_ROOT = z
   .strictObject({
-    caption: z.string().optional(),
-    body: z.string().max(BODY_MAX).nullable().optional(),
+    caption: captionText().optional(),
+    body: bodyText().nullable().optional(),
     showBody: z.boolean().optional(),
     color: ColorSchema.nullable().optional(),
   })
