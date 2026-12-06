@@ -104,7 +104,7 @@ test("ワークルームの一覧は管理者が先頭で、選ぶと枠に情�
   await expect(panel).not.toContainText("インターフェース")
 })
 
-test("管理者の行は、空室でも名前の右に管理者のブックの本が出て開け、空室の管理者の枠の王冠で管理者を置かないようにでき、置かなければ書庫のワークルームのフォルダの直下に管理者のブックが出る", async ({
+test("管理者の行は、空室でも名前の右に管理者のブックを開くボタンが出て開け、空室の管理者の枠の王冠で管理者を置かないようにでき、置かなければ書庫のワークルームのフォルダの直下に管理者のブックが出る", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -112,25 +112,30 @@ test("管理者の行は、空室でも名前の右に管理者のブックの�
   await joinParticipant(page, "sub_a", { bird: "inko", ids: ["room-sub_a"], now: NOW })
   await joinParticipant(page, "sub_b", { bird: "buncho", ids: ["room-sub_b"], now: NOW })
   await expect(rows(page)).toHaveCount(2)
-  // 管理者（sub_a）の行にだけ本が出る
+  // 管理者（sub_a）の行にだけ管理者のブックのボタンが出る
   const book = page.locator("[data-admin-book]")
   await expect(row(page, "sub_a").locator("[data-admin-book]")).toHaveCount(1)
   await expect(book).toHaveCount(1)
   await page.screenshot({ path: "test-results/admin-book-mark.png" })
-  // 空室にしても本は残る
+  // 空室にしてもボタンは残る
   await row(page, "sub_a").getByRole("button", { name: "sub_a", exact: true }).click()
   await roomPanel(page).getByRole("button", { name: "退室" }).click()
   await page.getByRole("dialog", { name: "退室" }).getByRole("button", { name: "部屋を出る" }).click()
   await expect(row(page, "sub_a").locator("[data-current-line]")).toHaveText("（空室）")
   await expect(row(page, "sub_a").locator("[data-admin-book]")).toHaveCount(1)
   await page.screenshot({ path: "test-results/admin-empty-crown.png" })
-  // 本を押すと「開く／分割で開く」。開くと管理者のブックが出る
+  // ボタンを押すと「開く／分割で開く」。開くと管理者のブックが出る
   await row(page, "sub_a").locator("[data-admin-book]").click()
   await page.getByRole("menuitem", { name: "分割で開く" }).click()
   // 参加のアクションの言語（e2e の AI は英語）で作った名前
-  await expect(page.getByRole("tab", { name: /管理者ノート|Administrator's note/ })).toBeVisible()
+  const noteTab = page.getByRole("tab", { name: /管理者ノート|Administrator's note/ })
+  await expect(noteTab).toBeVisible()
+  // 管理者のブックを開くボタンの絵は、管理者ノートのページのタブの頭の絵と同じ
+  expect(await row(page, "sub_a").locator("[data-admin-book] svg").innerHTML()).toBe(
+    await noteTab.locator("svg").first().innerHTML(),
+  )
   await page.screenshot({ path: "test-results/admin-book-open.png" })
-  // 空室の管理者の枠に金の王冠。押して確かめると管理者を置かず、本も行から消える
+  // 空室の管理者の枠に金の王冠。押して確かめると管理者を置かず、ボタンも行から消える
   const crown = roomPanel(page).getByRole("button", { name: "管理者" })
   await expect(crown).toHaveAttribute("aria-pressed", "true")
   await crown.click()
