@@ -108,10 +108,11 @@ function aiTables(of: Assembled) {
       description: m.aiDescription,
       props: aiSchema(m.props),
     })),
-    // システムフォルダ（read_folder の systemFolder は、この id）: 何を入れるフォルダか
+    // システムフォルダ（read_folder の systemFolder は、この id）: 何を入れるフォルダか。物を置かせないフォルダは holdsNothing（その意味は actions の説明に 1 回だけ書く）
     systemFolders: [...catalog.systemFolders.values()].map(f => ({
       id: f.id,
       title: en(f.title),
+      ...(f.holdsNothing ? { holdsNothing: true } : {}),
       description: f.aiDescription,
     })),
     themes: [...catalog.themes.values()].map(th => ({ id: th.id, title: en(th.title) })),

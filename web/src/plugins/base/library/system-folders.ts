@@ -28,7 +28,7 @@ export const WORKROOMS = kit.defineSystemFolder({
   id: "workrooms",
   title: "Workrooms",
   holdsNothing: true,
-  aiDescription: `The workrooms folder: nothing can be put in it. Read your workdesk with read_folder with folder "${MY_WORKDESK}", and add pages to your worker book with worker-page-add.`,
+  aiDescription: `The workrooms folder. Read your workdesk with read_folder with folder "${MY_WORKDESK}", and add pages to your worker book with worker-page-add.`,
 })
 
 // システムフォルダの印 mark が、物を置かせない印を書いた定義か

@@ -41,3 +41,11 @@ test("作例は目次に出さず、目次のページのタイプが自分の�
     "@matomezu/flowchart:loop",
   ])
 })
+
+test("物を置かせないシステムフォルダは、目次の行に holdsNothing をデータで持つ（置かせるフォルダは持たない）", () => {
+  const folders = aiCatalog(ASSEMBLED).systemFolders
+  const of = (id: string) => folders.find(f => f.id === id)
+  expect(of("@matomezu/base:scrap-tray")).toMatchObject({ holdsNothing: true })
+  expect(of("@matomezu/base:examples")).toMatchObject({ holdsNothing: true })
+  expect(of("@matomezu/base:documents")).not.toHaveProperty("holdsNothing")
+})
