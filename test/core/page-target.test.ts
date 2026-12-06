@@ -338,3 +338,45 @@ test("ページが対象のアクションも、参加が確定していない A
     because: "not-joined",
   })
 })
+
+test("宛先 on の形が対象に合わなければ、何が違うかを言って断る", () => {
+  const of = (target: string) => {
+    const found = [...CORE_CATALOG.actions].find(([, def]) => (def as { target: string }).target === target)
+    if (!found) throw new Error(target)
+    return found[0]
+  }
+  const ticket = "@matomezu/taskboard:ticket"
+  const cases: [string, unknown, object][] = [
+    [
+      of("library"),
+      { page: "p1" },
+      { reason: "refused", detail: "this action takes no on (its target is library): leave on out" },
+    ],
+    [
+      of("settings"),
+      { book: "b1" },
+      { reason: "refused", detail: "this action takes no on (its target is settings): leave on out" },
+    ],
+    [
+      of("book"),
+      { page: "p1" },
+      { reason: "no-book", detail: "this action (target: book) takes on.book, not on.page" },
+    ],
+    [ADD, { book: "b1" }, { reason: "no-page", detail: "this action (target: page) takes on.page, not on.book" }],
+    [of("annotations"), { book: "b1" }, { reason: "no-page", detail: expect.stringContaining("not on.book") }],
+    [
+      of("annotations"),
+      { record: "t1" },
+      { reason: "refused", detail: "on.subject (the kind of the record) goes with on.record" },
+    ],
+    [
+      ADD,
+      { record: "t1", subject: ticket },
+      { reason: "refused", detail: "on.subject is only for an annotation action on a record" },
+    ],
+  ]
+  for (const [id, on, want] of cases) {
+    expect([id, performIn(world(book), id, {}, on as never, ctxOf())]).toEqual([id, { ok: false, ...want }])
+    expect([id, permittedIn(world(book), id, {}, on as never, ctxOf())]).toEqual([id, { ok: false, ...want }])
+  }
+})

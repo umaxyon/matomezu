@@ -62,14 +62,7 @@ func (e *Engine) AICatalogEntries(ids []string) json.RawMessage {
 		if found[id] {
 			continue
 		}
-		var hits []json.RawMessage
-		var names []string
-		for _, entry := range tables[aiActionsTable] {
-			if full := entryID(entry); endsWithName(full, id) {
-				hits = append(hits, entry)
-				names = append(names, full)
-			}
-		}
+		hits, names := actionsEnding(tables[aiActionsTable], id)
 		switch len(hits) {
 		case 0:
 			unknown = append(unknown, id)
@@ -77,7 +70,6 @@ func (e *Engine) AICatalogEntries(ids []string) json.RawMessage {
 			corrected[id] = names[0]
 			fixed = append(fixed, hits[0])
 		default:
-			sort.Strings(names)
 			ambiguous[id] = names
 		}
 	}
@@ -95,6 +87,39 @@ func (e *Engine) AICatalogEntries(ids []string) json.RawMessage {
 		out["unknown"], _ = json.Marshal(unknown)
 	}
 	return marshalFields(out)
+}
+
+// actionsEnding は、AI に見せるアクションの表 list のうち、id が name で終わる物と、その id の並び（名前の順）
+func actionsEnding(list []json.RawMessage, name string) (hits []json.RawMessage, names []string) {
+	type hit struct {
+		entry json.RawMessage
+		id    string
+	}
+	var found []hit
+	for _, entry := range list {
+		if full := entryID(entry); endsWithName(full, name) {
+			found = append(found, hit{entry, full})
+		}
+	}
+	sort.Slice(found, func(i, j int) bool { return found[i].id < found[j].id })
+	for _, f := range found {
+		hits, names = append(hits, f.entry), append(names, f.id)
+	}
+	return hits, names
+}
+
+// ActionsLike は、perform が無いと断ったアクション id に近い、AI に見せるアクションの id の並び（名前の順）: id で終わる物。
+// 無ければ、id の名前の部分（最後の : より後。プラグインの部分を間違えた id のため）で終わる物
+func (e *Engine) ActionsLike(id string) []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	var list []json.RawMessage
+	_ = json.Unmarshal(e.aiFields()[aiActionsTable], &list)
+	_, names := actionsEnding(list, id)
+	if i := strings.LastIndex(id, ":"); len(names) == 0 && i >= 0 {
+		_, names = actionsEnding(list, id[i+1:])
+	}
+	return names
 }
 
 // endsWithName は、full（@プラグイン:名前 の形）が、頭を省いた name で終わるか。区切りは : か /（名前の途中で切らない）
