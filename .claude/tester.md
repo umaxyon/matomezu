@@ -22,12 +22,17 @@ integration（main から生やした、取り込み用のブランチ）に入�
 | failed | `culprits` の各物を「落ちたとき」のとおりにする。`culprits` も `undecided` も無ければ、前からの落ちが続いているだけなので何もしない |
 | reverted | `reverted` の各 `to` に「期限で integration から戻した。`bun scripts/merge-request.ts --sync` で取り込むと、戻された変更はブランチに戻る。直して頼み直して」と送る。`addressee.done` が true の物のチケットは「作業中」のレーンへ戻す（担当に付け直すのは、受けた担当） |
 | stuck・undecided・main-side | main_manager に、json の該当する所（`why`・`merge`・`failures`・`logs`）をそのまま送る |
+| unrun | 流しきれなかった段がある（シグナルやメモリの上限で止められた・bun install が落ちた・半分ずつ探す途中で落ちたテストを読めない）。`unrun` があれば、main_manager に `unrun` をそのまま送る。無ければ何もしない（前の回と同じで、続けば overdue が出る） |
+| overdue | 持ち主の居ない落ち（`mainSide` と `unrun`）が期限を過ぎて、main が進まない。main_manager に `overdue` をそのまま送り、「main が止まっている」と書く |
 
 どの kind でも、次も見る。
 - `integrated` があれば、integrated と同じにする
+- unrun 以外の kind で `unrun` があれば、unrun と同じにする
 - `flakyAgain` があれば、main_manager に送る
 - passed で、`pushed.ok` が false か、`rebuilt` に失敗の行があれば、main_manager に送る（`rebuilt` が無いのは作り直す物が無かった回で、送らない）
 - passed で `cases` が true なら、main_manager に「指摘改善事例が増えた。判断の基準を直して」と送る
+
+tester.ts が json を出さずに終わったら（例外で落ちた・止められた）、標準エラーの終わりの数行を main_manager に送ってから、回し方の 1 に戻る。
 
 チケットとレーンの引き方:
 - チケット: `addressee.ticket`（M-0470 のような形）の数の所を、read_records の `@matomezu/taskboard:ticket` の where の number に数で渡して id を引く
@@ -56,6 +61,20 @@ integration（main から生やした、取り込み用のブランチ）に入�
    - 直すには設計や見た目の決めが要る
    - 2 回直しても通らない
 4. 期限（`deadline`）を過ぎると、tester.ts が integration でそのチケットの頼みを戻す。戻されたら、直しは担当に任せる
+
+## main が止まったとき（main_manager）
+
+テスターから overdue を受けたら、ユーザーに郵便で知らせ、ユーザーの返事を待たずに手当てに着手する（`mainSide` と `unrun` の `log` を読む）。待つのは、深刻な判断（データを消す・規約を変えるなど）が要るときだけ。
+
+サブから「テスターが回っていない」（merge-request.ts が、テスターの動いた時刻の印が 15 分より古いと出す）と受けたら、テスターに回し直してもらう。テスターの AI が答えなければ、出直させる。
+
+`overdue.testerScripts` があれば、テスターのスクリプトの直しが integration にあり、main に入るまで効かない（tester.ts は main の worktree のコードで動く）。直しで抜けられるなら、テスターに回を止めてもらい、integration を checkout した worktree で次を 1 回流してから、テスターに回し直してもらう。
+
+```
+bun scripts/tester.ts --main <main の worktree>
+```
+
+ほかの回が動いていれば、tester.ts はその回が終わるまで待ってから流す（テスターの回は先頭が動くのを待つ間も続くので、止めてもらわないと長く待つ）。
 
 ## 知らせ方
 
