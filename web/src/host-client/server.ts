@@ -1020,8 +1020,12 @@ export function serverClient(net: Net = browserNet): HostClient {
     connect: next => {
       instance = next
       show()
-      // 読み直す前の窓から運んだアクションバルクを送る
+      // 読み直す前の窓から運んだアクションバルクを送る。運べなかった・送らずに捨てた物があれば、送れなかったときと同じトーストで 1 回知らせる
       void pump()
+      if (dropped) {
+        dropped = 0
+        next.actions.showToast({ kind: "warn", message: "An edit could not be saved" })
+      }
       if (updateStatus) next.setUpdateStatus(updateStatus)
       if (hostStatus) next.setHostStatus(hostStatus)
       if (hostPeers) next.setHostPeers(hostPeers)
