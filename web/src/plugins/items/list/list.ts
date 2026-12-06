@@ -9,7 +9,7 @@
 // 置くときは追加のダイアログ（list-add）、設定は編集のダイアログ（list-edit）。行は行の追加（row-add）・編集（row-edit）のダイアログで中身を決める
 import { z } from "zod"
 import type { ShapeAddArgs, ShapeEditArgs } from "../../../plugin-api"
-import { AlignSchema, ColorSchema, captionBodyLabel, ownedPiece, textProps } from "../../base"
+import { AlignSchema, ColorSchema, captionBodyLabel, ownedPiece, richText, textProps } from "../../base"
 import { kit } from "./kit"
 import { LIST_MIN, LIST_SIZE, listCaptionWidth, MAX_ROW_LINES, placedListWidth } from "./size"
 
@@ -88,7 +88,7 @@ export const LIST = kit.defineShape({
   dialogs: { add: LIST_ADD_DIALOG.id, edit: LIST_EDIT_DIALOG.id },
   props: z
     .strictObject({
-      caption: z.string().default(""),
+      caption: richText("Caption, one line drawn in bold.").default(""),
       captionAlign: AlignSchema.default("center"), // 見出しのキャプションの寄せ（箱と同じ）
       theme: z.string().min(1).optional(), // リストに当てるテーマの id（無ければページのテーマ）
       color: ColorSchema.optional(), // 塗りの色（箱と同じ）

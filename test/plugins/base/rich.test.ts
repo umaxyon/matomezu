@@ -1,4 +1,4 @@
-// 本文の装飾（base の text/rich.ts・edit.ts・text-colors.ts）
+// 文字の装飾（base の text/rich.ts・edit.ts・text-colors.ts）
 
 import { expect, test } from "bun:test"
 import { pagesOf } from "../../../web/src/core/book"

@@ -1,12 +1,15 @@
 // 常駐とつなぐホストクライアント（server.ts）: 常駐に送るアクション: 断り・確かめ、つなぎ直しての送り直し、送れないときの待ちと 5xx（send-queue.ts）
 import { expect, test } from "bun:test"
 import { OFFLINE_MS } from "../../web/src/host-client/link-watch"
+import { keepCarried } from "../../web/src/host-client/server"
 import { NO_DENIED_BY, NO_REFUSAL_KIND } from "../../web/src/store/actions"
+import { newStore } from "../support"
 import {
   b1With,
   changedOf,
   connected,
   dataOf,
+  fakeServer,
   flush,
   itemsOf,
   pageChangedOf,
@@ -213,4 +216,120 @@ test("つながりが長く切れたままなら store に知らせ、つなが�
   expect(s.store.state.getState().offline).toBe(true)
   s.emit("hello", { client: "c3" })
   expect(s.store.state.getState().offline).toBe(false)
+})
+
+// 常駐のデータの形 dataVersion の窓として読んで、インスタンスとつなぐ（読み直す前の窓が運んだ物 carried を受ける）
+async function opened(carried?: string, hello: Record<string, unknown> = {}, dataVersion = 3) {
+  const s = fakeServer()
+  if (carried !== undefined) s.carry(carried)
+  const loading = s.host.load()
+  s.emit("hello", { client: "c2", build: { version: "v1", dataVersion }, ...hello })
+  const saved = await loading
+  const store = newStore({ books: [], saved: saved.saved, observe: bulk => s.host.observe(bulk) })
+  s.host.connect(store)
+  await flush()
+  return { ...s, store }
+}
+
+// 送れないままのアクションバルクを 2 つ持った窓が、離れるときに運ぶ物
+async function leftWithTwo() {
+  const s = fakeServer()
+  const loading = s.host.load()
+  s.emit("hello", { client: "c1", build: { version: "v1", dataVersion: 3 } })
+  const saved = await loading
+  const store = newStore({ books: [], saved: saved.saved, observe: bulk => s.host.observe(bulk) })
+  s.host.connect(store)
+  s.answer.perform = () => null
+  place(store)
+  await flush()
+  place(store)
+  await flush()
+  return { ...s, carried: s.leave() }
+}
+
+test("窓を離れるときは、まだ確かめられていないアクションバルクを運び、読み直した窓がつないでから、送った順に同じ番号で送り、画面にも出す", async () => {
+  const before = await leftWithTwo()
+  const after = await opened(before.carried)
+  expect(after.performs().map(p => [p.client, p.key])).toEqual([
+    ["c2", "k1"],
+    ["c2", "k2"],
+  ])
+  expect(itemsOf(after.store)).toEqual(["n1", "n2"])
+})
+
+test("窓を離れるときは、まだ送り届けていない最初のアクションバルクだけを、窓が閉じても届くように送る", async () => {
+  const before = await leftWithTwo()
+  expect(
+    before
+      .performs()
+      .filter(p => p.keepalive)
+      .map(p => [p.client, p.seq, p.key]),
+  ).toEqual([["c1", 1, "k1"]])
+})
+
+test("運ばれたアクションバルクは、書いた窓が開いたときとデータの形が違う常駐にも、ビジターの窓からも送らず、ログに残してトーストで知らせる", async () => {
+  const before = await leftWithTwo()
+  const changed = await opened(before.carried, {}, 4)
+  expect(changed.performs()).toEqual([])
+  expect(changed.logged().map(l => l[1])).toContain(
+    "dropped 2 carried actions: written for data 3, the server has 4 (user)",
+  )
+  expect(changed.store.state.getState().toasts.map(t => t.message)).toEqual(["An edit could not be saved"])
+  const visitor = await opened(before.carried, { role: "visitor" })
+  expect(visitor.performs()).toEqual([])
+})
+
+test("運ぶ物が置き場に入らなければ、アクションバルクを外して数だけにし、それでも入らなければ知らせと数だけにする", () => {
+  const carried = {
+    notice: { moved: [], returned: 1 },
+    unfinished: [{ plugin: "ex", text: "書きかけ" }],
+    unconfirmed: { dataVersion: 3, bulks: [{ key: "k1", done: [{ action: "a" }] }] },
+  }
+  const kept: string[] = []
+  const room = (size: number) => (v: string) => {
+    if (v.length > size) throw new Error("QuotaExceededError")
+    kept.push(v)
+  }
+  keepCarried(JSON.stringify(carried), room(10_000))
+  keepCarried(JSON.stringify(carried), room(JSON.stringify(carried).length - 1))
+  keepCarried(JSON.stringify(carried), room(60))
+  expect(kept.map(v => JSON.parse(v))).toEqual([
+    carried,
+    { notice: carried.notice, unfinished: carried.unfinished, dropped: 1 },
+    { notice: carried.notice, dropped: 1 },
+  ])
+})
+
+test("データの形を知らせない常駐につないだ窓は、アクションバルクを運ばずに数だけ運び、読み直した窓がトーストで知らせる", async () => {
+  const s = await connected()
+  s.answer.perform = () => null
+  place(s.store)
+  await flush()
+  const carried = s.leave()
+  expect(JSON.parse(carried ?? "{}")).toEqual({ dropped: 1 })
+  const after = await opened(carried)
+  expect(after.performs()).toEqual([])
+  expect(after.store.state.getState().toasts.map(t => t.message)).toEqual(["An edit could not be saved"])
+})
+
+test("常駐につながる前に窓を離れたら、運ばれたアクションバルクと運べなかった数を、そのまま運び直す", async () => {
+  const before = await leftWithTwo()
+  const carried = JSON.stringify({ ...JSON.parse(before.carried ?? "{}"), dropped: 1 })
+  const s = fakeServer()
+  s.carry(carried)
+  const loading = s.host.load()
+  expect(JSON.parse(s.leave() ?? "{}")).toEqual(JSON.parse(carried))
+  s.fail()
+  await expect(loading).rejects.toBeDefined()
+})
+
+test("知らせのつながりが切れてすぐ離れる窓は、まだ送り届けていない最初のアクションバルクを送り、長く切れていた窓は送らない", async () => {
+  const soon = await leftWithTwo()
+  soon.fail()
+  soon.pass(999)
+  soon.leave()
+  expect(soon.performs().filter(p => p.keepalive)).toHaveLength(2)
+  soon.pass(1)
+  soon.leave()
+  expect(soon.performs().filter(p => p.keepalive)).toHaveLength(2)
 })

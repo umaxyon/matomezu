@@ -46,6 +46,7 @@ export function shapeView(kind: ShapeKind) {
               data-align={props.captionAlign}
               data-turned={turned || undefined}
               style={turned ? { width: size.h - 2 * inset } : { left: inset, right: inset }}
+              marks="rich"
               text={props.caption}
             />
           )}

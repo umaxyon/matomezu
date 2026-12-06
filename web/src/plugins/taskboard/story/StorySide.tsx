@@ -6,12 +6,13 @@
 // 入力している入力Formは、ほかで同じストーリーが直されても書き換えない（離れたときに、その入力Formの今の値を入れ直す）。断られたら枠の中に出す
 import { useEffect, useRef, useState } from "react"
 import { useActions, useAllowedOn, useHoldUnfinished, useMessages } from "../../../plugin-api/ui"
-import { ActionButton, controlClass, Field, IconButton, Problem, TextArea, TextField, TrashIcon } from "../../base/ui"
+import { ActionButton, controlClass, Field, IconButton, Problem, TextField, TrashIcon } from "../../base/ui"
 import { CalendarIcon } from "../icons"
 import { kit } from "../kit"
 import { PROJECT, type Project } from "../project"
 import type { Ticket } from "../ticket"
 import { STORY_ADD, STORY_CLOSE, STORY_REMOVE, STORY_REOPEN, STORY_UPDATE } from "./actions"
+import { StoryBody } from "./StoryBody"
 import styles from "./StoryMap.module.css"
 import { StoryProgress } from "./StoryProgress"
 import { finishable, laneCountsOf, type StoryState, storyStateOf } from "./shown"
@@ -153,9 +154,14 @@ export function StorySide({
           leave("due", due)
         }}
       />
-      <Field label={t("Story body")}>
-        {id => <TextArea id={id} className={`${controlClass} ${styles.sideBody}`} {...field("body")} />}
-      </Field>
+      <StoryBody
+        of={story?.id ?? NO_STORY}
+        value={draft.body}
+        canEdit={canEdit}
+        onFocus={() => setEditing("body")}
+        onBlur={() => leave("body")}
+        onChange={body => setDraft(d => ({ ...d, body }))}
+      />
       {story ? <StoryProgress counts={laneCountsOf(tickets, project)} doneLane={project.doneLane} /> : null}
       {refused ? <Problem>{refused}</Problem> : null}
       <div className={styles.sideButtons}>

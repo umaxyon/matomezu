@@ -171,9 +171,9 @@ test("キーのコピーは、写した物の文字を OS のクリップボー�
   expect(data.get("text/plain")).toBe("字")
 })
 
-test("文字枠の名前は、本文の装飾の記号に見える字も書いたとおりに読める", () => {
+test("文字枠の名前は、書いた文字（文字の装飾を読む）", () => {
   const def = CORE_CATALOG.items.get(TEXT)
   const written = "**注意** {warn:x}\n2*3"
   const name = def?.kind === "shape" ? (def.labelOf?.({ ...shape("t", TEXT, 0, 0, { text: written }) }, "t") ?? "") : ""
-  expect(plainText(name)).toBe(written)
+  expect(plainText(name)).toBe("注意 x\n2*3")
 })
