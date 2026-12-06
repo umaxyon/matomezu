@@ -1,9 +1,11 @@
 // プラグインが配るファイルの URL。ビルトインプラグイン（@matomezu/<名前>）のファイルは、ビルドが画面の隣の files/<名前>/ に写す。
-// 追加プラグインのファイルは配らない（NO_PLUGIN_FILE_URL）
+// 追加プラグインのファイルは、常駐がそのフォルダの files/ の中から配る（api/plugins/<id>/files/。id は道の 1 段に包む。無い・無効の物は常駐が 404）
 import { NO_PLUGIN_FILE_URL } from "../core/assets"
 import { matomezuError, problem } from "../core/errors"
 
 const BUILTIN = /^@matomezu\/([a-z0-9-]+)$/
+// 追加プラグインの id（npm のパッケージ名の形。常駐の plugin.CheckID と同じ）
+const ADDED = /^(?:@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/
 
 // プラグインが配る JSON のファイルを読む関数（URL ごとに 1 度だけ読み、覚える。失敗は覚えない）
 export function pluginFileReader(
@@ -26,8 +28,12 @@ export function pluginFileReader(
   }
 }
 
-export function builtinFileUrl(plugin: string, path: string): string {
+export function pluginFileUrl(plugin: string, path: string): string {
+  const parts = path.split("/")
+  if (parts.some(p => p === "" || p === "." || p === "..")) return NO_PLUGIN_FILE_URL
+  const at = parts.map(encodeURIComponent).join("/")
   const name = BUILTIN.exec(plugin)?.[1]
-  if (!name || path.split("/").some(p => p === "" || p === "." || p === "..")) return NO_PLUGIN_FILE_URL
-  return `files/${name}/${path.split("/").map(encodeURIComponent).join("/")}`
+  if (name) return `files/${name}/${at}`
+  if (plugin.startsWith("@matomezu/") || !ADDED.test(plugin)) return NO_PLUGIN_FILE_URL
+  return `api/plugins/${encodeURIComponent(plugin)}/files/${at}`
 }

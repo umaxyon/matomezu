@@ -1,7 +1,7 @@
 // 残しておいた行（置き場所から読んだまま）を、今の機能台帳で読む: 読めるブック・ページ・バインダと、読めない物とその訳（warning の番号）を分ける。
 // ブックの並びの決まりは core/book.ts の物で確かめる（読む向きは、ここから book.ts への一方向）
 
-import { binderHolds, binderHoldsOutside, lineupHolds, lineupIds, pageHoldsOutside, pagesOf } from "./book"
+import { binderHolds, binderHoldsOutside, lineupHolds, lineupIds, pageHoldsOutsideBinder, pagesOf } from "./book"
 import { type CoreCatalog, ofDisabledPlugin } from "./core-catalog"
 import {
   type AnyEntryRef,
@@ -257,10 +257,15 @@ function judgeBinder(catalog: CoreCatalog, raw: Readonly<Record<string, unknown>
   return binderHolds(catalog, binder) ? { binder, inner } : { code: "W029" }
 }
 
-// ブックの外（書庫ホーム・ゴミ箱・フォルダの直下）のページ 1 枚 raw を読んだページか、読めない訳の番号: ブックの外のページ 1 枚の形で読む judgePage に、まとまるタイプ（grouping が binder）のページはバインダの外に置かない決まりを足した物（破れば W029）
-function judgeOutsidePage(catalog: CoreCatalog, raw: Readonly<Record<string, unknown>>): AnyPage | UnreadableCode {
-  const read = judgePage(catalog, raw, true)
-  return typeof read === "string" || pageHoldsOutside(catalog, read) ? read : "W029"
+// バインダに入らずに置いたページ 1 枚 raw（ブックの並びに直に置いた物か、asOutermost ならブックの外〈書庫ホーム・ゴミ箱・フォルダの直下〉の物）を読んだページか、読めない訳の番号:
+// judgePage に、まとまるタイプ（grouping が binder）のページはバインダの外に置かない決まりを足した物（破れば W029）
+function judgeLoosePage(
+  catalog: CoreCatalog,
+  raw: Readonly<Record<string, unknown>>,
+  asOutermost: boolean,
+): AnyPage | UnreadableCode {
+  const read = judgePage(catalog, raw, asOutermost)
+  return typeof read === "string" || pageHoldsOutsideBinder(catalog, read) ? read : "W029"
 }
 
 // ブックの外のバインダ 1 つ raw を読んだ物: judgeBinder に、空でない決まり（binderHoldsOutside）を足した物。空なら W029、中のページが 1 枚も読めなければ、最初のページの訳でバインダごと読めない
@@ -302,7 +307,7 @@ function readBook(catalog: CoreCatalog, raw: unknown): BookRead {
   const lineup: unknown[] = []
   for (const e of entries) {
     if (isRecord(e) && e.kind === "page" && typeof e.id === "string") {
-      const read = judgePage(catalog, e)
+      const read = judgeLoosePage(catalog, e, false)
       if (typeof read !== "string") lineup.push(e)
       else inner.push({ kind: "page", id: e.id, holder, code: read, ...(read === "W027" ? typeIn(e, "type") : {}) })
     } else if (isRecord(e) && e.kind === "binder" && typeof e.id === "string") {
@@ -411,10 +416,10 @@ export function readLibrary(
         if (!raw || Object.hasOwn(pages, r.id)) continue
         if (metaRows && namesPageMetaRow(raw)) {
           const meta = pageMetaRowRead(catalog.pageTypes, raw)
-          if (meta && pageHoldsOutside(catalog, meta)) pages[r.id] = meta
+          if (meta && pageHoldsOutsideBinder(catalog, meta)) pages[r.id] = meta
           continue
         }
-        const page = judgeOutsidePage(catalog, raw)
+        const page = judgeLoosePage(catalog, raw, true)
         if (typeof page !== "string") pages[r.id] = page as PageRow
       }
       if (r.kind !== "binder" || Object.hasOwn(folders, r.id)) continue
@@ -575,7 +580,7 @@ export function unreadableUnitsOf(
       else if (!rowsThere([{ kind: r.kind, id: r.id }])) continue
       else if (r.kind === "page") {
         const raw = page.get(r.id) as Readonly<Record<string, unknown>>
-        const read = judgeOutsidePage(catalog, raw)
+        const read = judgeLoosePage(catalog, raw, true)
         if (typeof read === "string")
           units.push({ element, holder: id, code: read, ...(read === "W027" ? typeIn(raw, "type") : {}) })
       } else if (r.kind === "binder") {

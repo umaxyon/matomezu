@@ -67,10 +67,10 @@ test("常駐が足した追加プラグインは、見た目の JS を読んで 
           folders: [],
           settings: null,
           plugins: [
-            { id: "a", version: "1.0.0", title: "a", ui: "api/plugins/0/ui.js", css: "api/plugins/0/ui.css" },
-            { id: "b", version: "1.0.0", title: "b", ui: "api/plugins/1/ui.js" },
-            { id: "c", version: "1.0.0", title: "c", ui: "api/plugins/2/ui.js", css: "api/plugins/2/ui.css" },
-            { id: "d", version: "1.0.0", title: "d", ui: "api/plugins/3/ui.js", css: "api/plugins/3/ui.css" },
+            { id: "a", version: "1.0.0", title: "a", ui: "api/plugins/a/ui.js", css: "api/plugins/a/ui.css" },
+            { id: "b", version: "1.0.0", title: "b", ui: "api/plugins/b/ui.js" },
+            { id: "c", version: "1.0.0", title: "c", ui: "api/plugins/c/ui.js", css: "api/plugins/c/ui.css" },
+            { id: "d", version: "1.0.0", title: "d", ui: "api/plugins/d/ui.js", css: "api/plugins/d/ui.css" },
           ],
         }),
       ),
@@ -81,10 +81,10 @@ test("常駐が足した追加プラグインは、見た目の JS を読んで 
     onVisible: () => () => {},
     importModule: async url => {
       imported.push(url)
-      if (url === "api/plugins/2/ui.js") throw new Error("broken")
+      if (url === "api/plugins/c/ui.js") throw new Error("broken")
       // b は default を出さず、d は manifest と違う id を出す
-      if (url === "api/plugins/1/ui.js") return {}
-      if (url === "api/plugins/3/ui.js") return { default: { id: "other" } }
+      if (url === "api/plugins/b/ui.js") return {}
+      if (url === "api/plugins/d/ui.js") return { default: { id: "other" } }
       return { default: { id: "a" } }
     },
     addStyle: url => styles.push(url),
@@ -93,6 +93,7 @@ test("常駐が足した追加プラグインは、見た目の JS を読んで 
     newKey: () => "k",
     carried: () => undefined,
     onLeave: () => {},
+    onBeforeLeave: () => {},
     now: () => 0,
   })
   const loading = host.load()
@@ -105,8 +106,8 @@ test("常駐が足した追加プラグインは、見た目の JS を読んで 
     { id: "c", error: { message: "broken" } },
     { id: "d", error: { code: "E316" } },
   ])
-  expect(imported).toEqual(["api/plugins/0/ui.js", "api/plugins/1/ui.js", "api/plugins/2/ui.js", "api/plugins/3/ui.js"])
-  expect(styles).toEqual(["api/plugins/0/ui.css"])
+  expect(imported).toEqual(["api/plugins/a/ui.js", "api/plugins/b/ui.js", "api/plugins/c/ui.js", "api/plugins/d/ui.js"])
+  expect(styles).toEqual(["api/plugins/a/ui.css"])
 })
 
 test("追加プラグインが変わったと届いたら、画面を読み直す", async () => {

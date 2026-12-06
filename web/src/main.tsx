@@ -40,7 +40,7 @@ const store = createMatomezu({
   settings: loaded.settings,
   lang: navigator.languages,
   actor: client.role() === "visitor" ? VISITOR : USER,
-  observe: done => client.observe(done),
+  observe: (done, answered) => client.observe(done, answered),
   aiEditTicket: change => client.reportAIEditTicket(change),
   visible: () => client.visible(),
   search: query => client.search(query),

@@ -50,6 +50,7 @@ interface OpenStep {
   irreversible?: true // 戻せないタイプの物を変えたアクションがあった（このアクションバルクは、画面の履歴の段にしない）
   // 画面で先に行わずに常駐へ送った最初のアクションの番号（done の中の位置。それより後ろのアクションも先に行わずに送る）
   sentFrom?: number
+  answered?: true // 断られたら呼び手が答えを受けて知らせる（observe の answered）
 }
 
 // 書庫の履歴の戻せる側に書庫の履歴の段を置く所: 最後か、始めた順の位置（答えを待つ間に入れたほかの書庫の履歴の段より前）
@@ -82,7 +83,7 @@ export function createHistorySteps(deps: {
   // 閉じたアクションバルクを observe に渡し、答えを待っている所に返す（断られたら画面の履歴の段を捨てる）
   const sendBulk = (was: OpenStep) => {
     if (was.done.length === 0) return
-    const answer = observe?.(was.done)
+    const answer = observe?.(was.done, was.answered === true || was.sentFrom !== undefined)
     if (!answer) {
       was.settle?.({ ok: true })
       return
@@ -201,25 +202,26 @@ export function createHistorySteps(deps: {
     for (const [id, r] of Object.entries(rows.folders))
       mine.folders[id] = { before: mine.folders[id]?.before ?? r.before, after: r.after }
   }
-  // 行ったアクション sent を、開いているアクションバルクに足し、そのアクションバルクへのホストの答えを返す
-  const joinBulk = (sent: DoneAction): Promise<HostAnswer> | undefined => {
+  // 行ったアクション sent を、開いているアクションバルクに足し、そのアクションバルクへのホストの答えを返す（answered は observe の answered）
+  const joinBulk = (sent: DoneAction, answered: boolean): Promise<HostAnswer> | undefined => {
     const bulk = opened()
     bulk.done.push(sent)
+    if (answered) bulk.answered = true
     if (observe && !bulk.answer)
       bulk.answer = new Promise<HostAnswer>(settle => {
         bulk.settle = settle
       })
     return bulk.answer
   }
-  // bulk: "alone" のアクション sent を、自分だけのアクションバルクで送り、ホストの答えを返す（開いているアクションバルクがあれば、それを送った後ろに回す。
+  // bulk: "alone" のアクション sent を、自分だけのアクションバルクで送り、ホストの答えを返す（answered は observe の answered。開いているアクションバルクがあれば、それを送った後ろに回す。
   // 同じ処理の中で前に行ったアクションが作った物を、このアクションが変えることがあるため）。種類が対象のアクションだけなので、画面の履歴の段は無い
-  const sendAlone = (sent: DoneAction): Promise<HostAnswer> | undefined => {
+  const sendAlone = (sent: DoneAction, answered: boolean): Promise<HostAnswer> | undefined => {
     if (!observe) return undefined
     const behind = open
-    if (!behind) return observe([sent])
+    if (!behind) return observe([sent], answered)
     return new Promise<HostAnswer>(settle => {
       behind.after.push(() => {
-        const answer = observe?.([sent])
+        const answer = observe?.([sent], answered)
         if (answer) void answer.then(settle)
         else settle({ ok: true })
       })

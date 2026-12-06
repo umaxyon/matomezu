@@ -68,6 +68,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:menu-host",
       "@matomezu/base:toast-host",
       "@matomezu/base:stale-build",
+      "@matomezu/base:offline-mark",
       "@matomezu/base:note-read-notice",
       "@matomezu/base:bookmark-host",
       "@matomezu/base:mail-watch",

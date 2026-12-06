@@ -95,6 +95,7 @@ test("読んでいる間に届いた新しい版の知らせは、読んだ古�
     newKey: () => "k",
     carried: () => undefined,
     onLeave: () => {},
+    onBeforeLeave: () => {},
     now: () => 0,
   })
   const loading = host.load()
@@ -125,6 +126,7 @@ async function reading() {
     newKey: () => "k",
     carried: () => undefined,
     onLeave: () => {},
+    onBeforeLeave: () => {},
     now: () => 0,
   })
   const loading = host.load()
@@ -149,7 +151,7 @@ test("読んでいる間に届いたレコード・番号・設定・アノテ�
   answer(new Response(JSON.stringify({ ...dataOf([b1With()]), settings: null, records: {}, counters: {} })))
   const saved = await loading
   expect(saved.settings).toEqual({ a: 1 })
-  const store = newStore({ books: [], saved: saved.saved, observe: bulk => host.observe(bulk) })
+  const store = newStore({ books: [], saved: saved.saved, observe: (bulk, answered) => host.observe(bulk, answered) })
   host.connect(store)
   expect(Object.keys(store.state.getState().records[WORKROOM.id] ?? {})).toEqual(["r1"])
   expect(store.state.getState().counters).toEqual({ [WORKROOM.id]: { room: 2 } })
@@ -171,7 +173,7 @@ test("読んでいる間に届いたホストの様子とほかのホストの�
     ),
   )
   const saved = await loading
-  const store = newStore({ books: [], saved: saved.saved, observe: bulk => host.observe(bulk) })
+  const store = newStore({ books: [], saved: saved.saved, observe: (bulk, answered) => host.observe(bulk, answered) })
   host.connect(store)
   expect(store.state.getState().hostPeers?.paired[0]?.label).toBe("新しい")
   expect(store.state.getState().hostStatus?.name).toBe("新しい名前")

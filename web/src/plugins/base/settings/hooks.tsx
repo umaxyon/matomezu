@@ -61,8 +61,9 @@ export function useChangeUserSettings(ids: readonly string[]): { canChange: bool
   }
 }
 
-// 追加プラグイン id を出す名前を引く関数（matomezu.json の名前。常駐がまだ知らせていなければ、入っている物の名前か id）
-export function usePluginTitle(): (id: string) => string {
+// 追加プラグイン id を出す名前を引く関数（matomezu.json の名前。常駐がまだ知らせていなければ、入っている物の名前か id）。
+// 追加プラグインでなければ（常駐も窓も知らない id。ビルトインプラグインも）undefined
+export function useAddedPluginTitle(): (id: string) => string | undefined {
   const t = useMessages(kit)
   const added = useInstance().added
   const names = useMatomezuState(s => s.hostPlugins?.names)
@@ -70,8 +71,14 @@ export function usePluginTitle(): (id: string) => string {
     const named = names?.[id]?.title
     if (named) return named
     const p = added.find(a => a.id === id)
-    return p ? pluginLabel(p, t) : id
+    return p ? pluginLabel(p, t) : undefined
   }
+}
+
+// 追加プラグイン id を出す名前を引く関数（useAddedPluginTitle で引けなければ id）
+export function usePluginTitle(): (id: string) => string {
+  const title = useAddedPluginTitle()
+  return id => title(id) ?? id
 }
 
 // インストールした追加プラグイン id をアンインストールしたら変わる物（移る物・止まる物・消える印の数）を、書かずにホストに数えてもらう（ホストが無いか、頼めなければ投げる）

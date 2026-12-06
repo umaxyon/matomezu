@@ -3,6 +3,7 @@ import { expect, test } from "bun:test"
 import { VISITOR } from "../../web/src/core/actor"
 import { BROKEN } from "../../web/src/core/folders"
 import { NOT_INSIDE, PURGED } from "../../web/src/core/library-settle"
+import { OFFLINE_MS } from "../../web/src/host-client/link-watch"
 import { serverClient } from "../../web/src/host-client/server"
 import { SAMPLE_BOOKS } from "../sample-books"
 import { newStore, showCenter } from "../support"
@@ -97,6 +98,7 @@ function askingScreen(answer: { status: number; body: unknown } | null, path = "
     newKey: () => "k",
     carried: () => undefined,
     onLeave: () => {},
+    onBeforeLeave: () => {},
     now: () => 0,
   })
   return { host, sent, reloads: () => reloads }
@@ -168,7 +170,11 @@ async function connectedTo(version: string, dataVersion: number) {
   const loading = server.host.load()
   server.emit("hello", { client: "c1", build: { version, dataVersion } })
   const saved = await loading
-  const store = newStore({ books: [], saved: saved.saved, observe: bulk => server.host.observe(bulk) })
+  const store = newStore({
+    books: [],
+    saved: saved.saved,
+    observe: (bulk, answered) => server.host.observe(bulk, answered),
+  })
   const stop = server.host.connect(store)
   return { ...server, store, stop }
 }
@@ -197,13 +203,16 @@ test("つなぎ直した常駐が版だけ違えば、古い版の知らせを�
   expect(s.performs().map(p => p.client)).toEqual(["c1", "c2"])
 })
 
-test("つなぎ直した常駐がデータの形も違えば、確かめられていないアクションを送らずに捨ててその数を知らせ、読み直さない", async () => {
+test("つなぎ直した常駐がデータの形も違えば、確かめられていないアクションを送らずに捨ててその数を知らせ、読み直さない（切れていると見せるのはやめる）", async () => {
   const s = await connectedTo("1.0.0", 7)
   place(s.store)
   await flush()
   s.fail()
+  s.tick(OFFLINE_MS)
+  expect(s.store.state.getState().offline).toBe(true)
   s.emit("hello", { client: "c2", build: { version: "1.0.1", dataVersion: 8 } })
   await flush()
+  expect(s.store.state.getState().offline).toBe(false)
   expect(s.store.state.getState().staleBuild?.dropped).toBe(1)
   expect(s.reads()).toBe(1)
   expect(s.performs().map(p => p.client)).toEqual(["c1"])
@@ -217,7 +226,11 @@ test("つなぎ直した常駐が版もデータの形も同じで、配る画�
   const loading = server.host.load()
   server.emit("hello", { client: "c1", build: { version: "dev", dataVersion: 7, web: "aaa" } })
   const saved = await loading
-  const store = newStore({ books: [], saved: saved.saved, observe: bulk => server.host.observe(bulk) })
+  const store = newStore({
+    books: [],
+    saved: saved.saved,
+    observe: (bulk, answered) => server.host.observe(bulk, answered),
+  })
   server.host.connect(store)
   place(store)
   await flush()
@@ -256,7 +269,7 @@ test("常駐が組んだこのホストの有効のプラグインと追加プ�
     ...dataOf([SAMPLE_BOOKS[0]!]),
     settings: null,
     plugins: [
-      { id: "ex1", version: "0.2.0", title: "Example 1", description: "Says hello", ui: "api/plugins/0/ui.js" },
+      { id: "ex1", version: "0.2.0", title: "Example 1", description: "Says hello", ui: "api/plugins/ex1/ui.js" },
       { id: "ex2", version: "1.0.0-beta.1", title: "Example 2", disabled: true, installed: true },
     ],
     enabledPlugins: enabled,

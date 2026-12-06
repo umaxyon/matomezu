@@ -33,7 +33,7 @@ describe("並び", () => {
     expect(findPage(mixed, "nope")).toBe(NO_PAGE)
   })
 
-  test("並びの決まりを破るブックは読めない", () => {
+  test("ブックの決まりを破るブックは、アクションの結果として断る（holds）", () => {
     const cases: [string, ReturnType<typeof testBook>, boolean][] = [
       ["守っている", mixed, true],
       ["ページの id が重なる", testBook("b", "b", [drawingPage("p1"), drawingPage("p1", { title: "2" })]), false],

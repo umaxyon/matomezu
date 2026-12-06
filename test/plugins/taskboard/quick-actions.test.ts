@@ -1,4 +1,4 @@
-// チケットのワンタッチ操作: 管理者経由の伝言・担当にする・担当から外す（最後の 1 人を作業中のレーンで外すときはレーンを選ぶ）・レーンを移す
+// チケットのワンタッチ操作: 管理者経由の伝言（閉じるは完了のレーンに無い物だけ）・担当にする・担当から外す（最後の 1 人を作業中のレーンで外すときはレーンを選ぶ）・レーンを移す
 
 import { expect, test } from "bun:test"
 import { ticketQuickActions } from "../../../web/src/plugins/taskboard/ticket/quick-actions"
@@ -18,13 +18,22 @@ const ticket = (lane: string, assignees: string[]) => ({ id: "t", project: "p", 
 const keyOf = (k: string) => k.split(":").pop()
 const UPDATE = "@matomezu/taskboard:ticket-update"
 
-test("担当がいなければ振る伝言、いれば外す伝言。どちらにもレーンを移す伝言", () => {
+test("担当がいなければ振る伝言、いれば外す伝言。どちらにもレーンを移す伝言と閉じる伝言", () => {
   expect(ticketQuickActions(ticket("todo", []), read).admin.map(b => keyOf(b.label))).toEqual([
     "Please assign this ticket",
     "Please move this ticket to another lane",
+    "Please close this ticket",
   ])
   expect(ticketQuickActions(ticket("todo", ["a"]), read).admin.map(b => keyOf(b.label))).toEqual([
     "Please take the assignees off this ticket",
+    "Please move this ticket to another lane",
+    "Please close this ticket",
+  ])
+})
+
+test("完了のレーンのチケットには閉じる伝言を出さない", () => {
+  expect(ticketQuickActions(ticket("done", []), read).admin.map(b => keyOf(b.label))).toEqual([
+    "Please assign this ticket",
     "Please move this ticket to another lane",
   ])
 })
