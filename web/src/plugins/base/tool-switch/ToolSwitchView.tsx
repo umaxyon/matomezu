@@ -91,7 +91,7 @@ export function ToolSwitch({
   if (!next.shown || !tool) return null
   const name = t(toolDef(catalog, tool).title)
   return (
-    <Tip text={t("{tool} (right-press)", { tool: name })} side={tipSide} align={tipAlign}>
+    <Tip text={t("{tool} (right-press)", { tool: name })} side={tipSide} align={tipAlign} fill={fill}>
       <button
         type="button"
         className={styles.switch}

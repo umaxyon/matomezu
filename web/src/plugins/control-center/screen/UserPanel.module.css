@@ -73,10 +73,8 @@
     margin-left 200ms ease,
     border-width 200ms ease;
 }
-/* 道具の切り替えの吹き出しの箱: 枠いっぱいに広げ、枠の内側の角を道具の切り替えに渡す（吹き出しが枠の外へ出るので、枠では切らない） */
+/* 道具の切り替えの吹き出しの箱: 枠の内側の角を道具の切り替えに渡す（吹き出しが枠の外へ出るので、枠では切らない） */
 .tools > * {
-  flex: 1;
-  min-width: 0;
   border-radius: 7px;
 }
 .tools:not(:has(button)) {
