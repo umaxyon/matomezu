@@ -99,7 +99,8 @@ export interface Net {
   reload(carry?: string): void
   // 読み直す前の窓が reload に渡した物（無ければ undefined）。窓の中では何度読んでも同じ物を返す（常駐につながるまで読み直す間も運んだ物を失わない）
   carried(): string | undefined
-  // 利用者が窓を離れる（ブラウザで読み直す・ほかのページへ移る）ときに carry を呼び、返した物を reload に渡した物と同じに運ぶ（undefined なら運ばない）
+  // 利用者が窓を離れる（ブラウザで読み直す・ほかのページへ移る）ときに carry を呼び、返した物を reload に渡した物と同じに運ぶ（undefined なら運ばない）。
+  // 呼ぶのは最後に渡した carry だけ
   onLeave(carry: () => string | undefined): void
   later(run: () => void, ms: number): () => void // ms 後に run を呼ぶ。取り消す関数を返す
   newKey(): string // アクションの一意の番号
@@ -132,6 +133,8 @@ const HOLD_SLOW_MS = 5_000
 
 // この窓に、読み直す前の窓が運んだ物（まだ読んでいなければ null）
 let carriedHere: string | undefined | null = null
+// 窓を離れるときに運ぶ物を返す関数（最後に作ったホストクライアントの物。つながるまで作り直した、使わないホストクライアントの物は呼ばない）
+let leaveCarry: (() => string | undefined) | null = null
 
 // 運ぶ物 carry（Carried の JSON）を set で置く。置き場に入らなければ、まだ確かめられていなかったアクションバルクを外して数だけにし、
 // それでも入らなければ知らせだけを置く（それも入らなければ何も運ばない）
@@ -187,14 +190,17 @@ const browserNet: Net = {
     window.location.reload()
   },
   onLeave: carry => {
-    window.addEventListener("pagehide", () => {
-      const kept = carry()
-      if (kept !== undefined) keepCarried(kept, v => sessionStorage.setItem(CARRY_KEY, v))
-    })
-    // 戻る・進むで離れる前の窓がそのまま戻ったら、運ぶはずだった物は要らない
-    window.addEventListener("pageshow", e => {
-      if (e.persisted) sessionStorage.removeItem(CARRY_KEY)
-    })
+    if (!leaveCarry) {
+      window.addEventListener("pagehide", () => {
+        const kept = leaveCarry?.()
+        if (kept !== undefined) keepCarried(kept, v => sessionStorage.setItem(CARRY_KEY, v))
+      })
+      // 戻る・進むで離れる前の窓がそのまま戻ったら、運ぶはずだった物は要らない
+      window.addEventListener("pageshow", e => {
+        if (e.persisted) sessionStorage.removeItem(CARRY_KEY)
+      })
+    }
+    leaveCarry = carry
   },
   carried: () => {
     if (carriedHere === null) {
@@ -502,6 +508,8 @@ export function serverClient(net: Net = browserNet): HostClient {
   let carriedIn: readonly Unfinished[] = []
   // 読み直す前の窓が運べなかった・この窓が送らずに捨てた、運ばれたアクションバルクの数（まだ利用者に知らせていない物）
   let dropped = 0
+  // 読み直す前の窓が運んだ、まだ列に戻すか捨てるかを決めていないアクションバルク（最初の hello を待つ間に読み直したら、運び直す）
+  let carriedBulks: Unconfirmed | undefined
   let reloading = false
   // 運ぶ物: 書きかけと知らせ notice と、まだ確かめられていないアクションバルク（形が違う常駐につながった窓は、もう捨てている）
   const carry = (notice?: UnreadableNotice) => {
@@ -512,7 +520,11 @@ export function serverClient(net: Net = browserNet): HostClient {
     const carried: Partial<Carried> = {
       ...(notice ? { notice } : {}),
       ...(unfinished.length ? { unfinished } : {}),
-      ...(build && bulks.length ? { unconfirmed: { dataVersion: build.dataVersion, bulks } } : {}),
+      ...(carriedBulks
+        ? { unconfirmed: carriedBulks }
+        : build && bulks.length
+          ? { unconfirmed: { dataVersion: build.dataVersion, bulks } }
+          : {}),
       ...(lost ? { dropped: lost } : {}),
     }
     return Object.keys(carried).length > 0 ? JSON.stringify(carried) : undefined
@@ -813,9 +825,11 @@ export function serverClient(net: Net = browserNet): HostClient {
     load: async (): Promise<Loaded> => {
       const { notice, unfinished, unconfirmed, dropped: notCarried = 0 } = carriedOf(net.carried())
       carriedIn = unfinished
+      carriedBulks = unconfirmed
+      dropped = notCarried
       await listen()
       // 運ばれたアクションバルクは、同じ形の常駐の利用者の窓なら列に戻す（送るのはインスタンスとつないでから）。ほかは送らずに捨てる
-      dropped = notCarried
+      carriedBulks = undefined
       if (unconfirmed && role !== "visitor" && build?.dataVersion === unconfirmed.dataVersion)
         queue.restore(unconfirmed.bulks)
       else if (unconfirmed) {

@@ -311,3 +311,14 @@ test("データの形を知らせない常駐につないだ窓は、アクシ�
   expect(after.performs()).toEqual([])
   expect(after.store.state.getState().toasts.map(t => t.message)).toEqual(["An edit could not be saved"])
 })
+
+test("常駐につながる前に窓を離れたら、運ばれたアクションバルクと運べなかった数を、そのまま運び直す", async () => {
+  const before = await leftWithTwo()
+  const carried = JSON.stringify({ ...JSON.parse(before.carried ?? "{}"), dropped: 1 })
+  const s = fakeServer()
+  s.carry(carried)
+  const loading = s.host.load()
+  expect(JSON.parse(s.leave() ?? "{}")).toEqual(JSON.parse(carried))
+  s.fail()
+  await expect(loading).rejects.toBeDefined()
+})

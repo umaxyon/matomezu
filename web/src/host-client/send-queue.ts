@@ -155,10 +155,11 @@ export function createSendQueue({ net, client, online, link, instance, show, vis
         pending.push({ seq, key, done, sentTo: 0, tries: 0, answer: () => {} })
       }
     },
-    // 窓が閉じても届くように（keepalive）、まだ送り届けていない最初のアクションバルクを送る（答えは待たない。送れなくても何もしない）
+    // 窓が閉じても届くように（keepalive）、まだ送り届けていない最初のアクションバルクを送る（答えは待たない。送れなくても何もしない）。
+    // 離れ始めた窓は、知らせのつながりがもう切れたと見ていることがあるので、つながっているかは問わない
     sendOnLeave: () => {
       const next = pending.find(p => p.sentTo !== link())
-      if (!online() || !client() || !next) return
+      if (!client() || !next) return
       void perform(next, client(), true).catch(() => {})
     },
     // アクションバルク done を列に足して送る。常駐の答えを返す
