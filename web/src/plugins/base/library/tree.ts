@@ -126,7 +126,7 @@ export function treeRowsOf(
   shown: LibraryShown,
 ): TreeRow[] {
   const open = new Set(unfolded)
-  // childRows は、中へは入らないが子の行を持つ映す行（ツリーでは開ける）
+  // childRows は、中へは入らないが子の行を持つ映す行（ツリーでは開ける。子の行を持つフォルダは、その行を持つフォルダ）
   const under = (id: string, holder: string, holds: boolean, childRows = false): TreeRow[] => {
     if (!childRows && !unfoldable(id, holds)) return [{ id, holder, holds, unfolded: NOT_UNFOLDABLE }]
     if (!open.has(id)) return [{ id, holder, holds, unfolded: false }]
@@ -138,7 +138,8 @@ export function treeRowsOf(
           holds: r.kind !== "page" && folders[r.id] !== undefined,
           childRows: false,
         }))
-    return [{ id, holder, holds, unfolded: true }, ...below.flatMap(c => under(c.id, id, c.holds, c.childRows))]
+    const inner = childRows ? holder : id
+    return [{ id, holder, holds, unfolded: true }, ...below.flatMap(c => under(c.id, inner, c.holds, c.childRows))]
   }
   // 一番上の行は、表に行が無くても（何も入れた事のないゴミ箱）、中へ入れる
   return topIdsOf(unreadableShown).flatMap(id => under(id, id, true))
