@@ -1,6 +1,11 @@
 package program
 
-import "slices"
+import (
+	"encoding/json"
+	"io"
+	"slices"
+	"time"
+)
 
 // matomezu run codex で、Codex を matomezu の疑似端末の中で起動するときの、Codex の事情
 
@@ -48,4 +53,25 @@ func TurnEndName(hookEventName string) string {
 		return "Stop"
 	}
 	return hookEventName
+}
+
+// ClearCommand は、Codex の会話を空にするコマンド（matomezu run が CLIプロンプトに打つ。/clear のあとは、次に打った文で新しい会話が始まる）
+const ClearCommand = "/clear"
+
+// ClearCommands は、利用者が送ると Codex の会話が空になるコマンド（そのあとの起こす知らせは、matomezu run が新しい会話に打つ）
+var ClearCommands = []string{ClearCommand, "/new"}
+
+// ClearWait は、ClearCommand を打ってから、新しい会話への文を打つまでに置く間（/clear にはフックが来ないので、待つ物が無い。
+// 長い会話を片付ける間を見込む）
+const ClearWait = 2 * time.Second
+
+// ClearableTurnEnd は、ターンの終わりのフックの名前が、会話を空にしてよいターンの終わりか（Esc で割り込んだ直後の Interrupt では、空にしない・続けさせない）
+func ClearableTurnEnd(hookEventName string) bool {
+	return hookEventName == "Stop"
+}
+
+// KeepTurnGoing は、ターンの終わりのフック（Stop）の、ターンを終えずに続けさせる答えを書く（reason は AI に渡す、続けてする事）。
+// 続けさせたターンの終わりには、フックの入力に stop_hook_active が付く
+func KeepTurnGoing(out io.Writer, reason string) {
+	_ = json.NewEncoder(out).Encode(map[string]string{"decision": "block", "reason": reason})
 }
