@@ -527,6 +527,19 @@
   width: 9px;
   height: 9px;
 }
+/* ワークルームのフォルダの直下の管理者のブックの、左上の薄い王冠 */
+.rowCrown {
+  position: absolute;
+  top: -4px;
+  left: -3px;
+  display: flex;
+  color: var(--crown, #f2b705); /* --crown はコントロールセンターの物。無い所でも同じ金 */
+  opacity: 0.55;
+}
+.bigIcon .rowCrown {
+  top: -6px;
+  left: -2px;
+}
 .bigIcon .lock {
   top: -2px;
   right: -2px;

@@ -140,6 +140,13 @@ test("管理者の行は、空室でも名前の右に管理者のブックの�
     .click()
   await expect(book).toHaveCount(0)
   await expect(roomPanel(page).getByRole("button", { name: "管理者" })).toHaveCount(0)
+  // 管理者を置いていなければ、書庫のワークルームのフォルダの直下に管理者のブックが出る
+  await openLibraryScreen(page)
+  await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "ワークルーム" }).dblclick()
+  await expect(
+    page.getByRole("list", { name: "ワークルーム の中身" }).getByRole("button", { name: /管理者|Administrator/ }),
+  ).toHaveCount(1)
+  await page.screenshot({ path: "test-results/admin-book-loose.png" })
 })
 
 test("退室は、「部屋を出る」を押すと空室が一覧に残り、「部屋を削除する」を押すと一覧から消える。キャンセルは何も変えない", async ({
