@@ -381,6 +381,36 @@ test("ticket-update は、レーン・タグ・担当を名前でも指せ、同
   expect(tickets()[0]).toMatchObject({ lane: "unsorted" })
 })
 
+test("ticket-update の assigneeAdd と assigneeRemove は担当を 1 つ足し・外す（今の担当に重ねず、ほかの引数と一緒には断る）", () => {
+  const { user, projects, tickets, store } = ready()
+  const addRoom = (name: string) =>
+    (
+      (store.actions.perform as unknown as (id: string, a: unknown) => Done)("@matomezu/base:workroom-add", {
+        name,
+        bird: "inko",
+      }) as Done & { result: { workroom: string } }
+    ).result.workroom
+  user("project-add", {})
+  const p = projects()[0] as Project
+  const a = addRoom("ひよこ")
+  const b = addRoom("すずめ")
+  const t = (
+    user("ticket-add", { project: p.id, name: "a", lane: "unsorted", assignees: [a] }) as Done & {
+      result: { ticket: string }
+    }
+  ).result.ticket
+  expect(user("ticket-update", { assigneeAdd: "すずめ" }, { record: t }).ok).toBe(true)
+  expect(tickets()[0]?.assignees).toEqual([a, b])
+  expect(user("ticket-update", { assigneeAdd: b }, { record: t }).ok).toBe(false)
+  expect(user("ticket-update", { assigneeAdd: "からす" }, { record: t }).ok).toBe(false)
+  expect(user("ticket-update", { assigneeAdd: b, assignees: [a] }, { record: t }).ok).toBe(false)
+  expect(user("ticket-update", { assigneeRemove: "ひよこ" }, { record: t }).ok).toBe(true)
+  expect(tickets()[0]?.assignees).toEqual([b])
+  expect(user("ticket-update", { assigneeRemove: a }, { record: t }).ok).toBe(false)
+  expect(user("ticket-update", { assigneeRemove: b, lane: "unsorted" }, { record: t }).ok).toBe(true)
+  expect(tickets()[0]?.assignees).toEqual([])
+})
+
 test("ticket-update は、今の値をそのまま送れば通る（消したレーン・有効でなくなったタグ・消したワークルームのままでも。タグは名前でも）。ticket-add は有効でないタグを名前で指すと断る", () => {
   const { user, projects, tickets, store } = ready()
   const perform = store.actions.perform as unknown as (id: string, a: unknown, o?: { record: string }) => Done
