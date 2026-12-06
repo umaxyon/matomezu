@@ -28,6 +28,7 @@ import { DIALOG_HOST } from "./dialog-host/ui"
 import { EDIT_LOCK } from "./edit-lock/ui"
 import { FOOTER_MENU_MINIMAP, HISTORY_BUTTONS, STAGE_MENU_BUTTONS } from "./footer-menu/ui"
 import { HISTORY_ICONS } from "./history/ui"
+import { IMAGE_ATTACH_DIALOG_VIEWS } from "./image-attach/ui"
 import {
   BOOK_PLACE,
   LIBRARY_COMMAND_ICON_LOOKS,
@@ -179,6 +180,7 @@ export {
   Switch,
   SwitchPanel,
 } from "./dialog-host/ui"
+export { ImageTextArea, ImageThumbs } from "./image-attach/ui"
 export {
   ALIGN_ICONS,
   NO_SWATCHES,
@@ -406,6 +408,8 @@ export {
   RichBody,
   RichInput,
   type RichInputHandle,
+  RichLineInput,
+  RichString,
   RichText,
   type Suggestion,
   type Suggestions,
@@ -456,6 +460,7 @@ export const BASE_UI = definePluginUi(BASE, {
     ...ANSWER_SHEET_DIALOG_VIEWS,
     ...SCRAP_DIALOG_VIEWS,
     ...MAIL_DIALOG_VIEWS,
+    ...IMAGE_ATTACH_DIALOG_VIEWS,
   },
   settingViews: { ...BOOK_LOOK_SETTING_VIEWS, ...PRINT_PREVIEW_SETTING_VIEWS },
   userSettingViews: USER_SETTING_VIEWS,

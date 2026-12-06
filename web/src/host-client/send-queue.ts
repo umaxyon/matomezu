@@ -4,7 +4,8 @@
 import type { AIEditTicketOutcome, DoneBulk, HostAnswer, MatomezuInstance } from "../store/state"
 import type { Net } from "./server"
 
-export const RETRY_MS = 2000 // 届かなかったアクションを送り直すまで
+export const RETRY_MS = 2000 // 届かなかったアクションを送り直す・読めなかった世界を読み直す・名乗れなかった物を名乗り直すまで
+const LEAVE_GRACE_MS = 1000 // 窓を離れるときに送るのは、知らせのつながりが切れてからこれより経っていないときだけ
 const MAX_TRIES = 3 // 常駐が 5xx を返したアクションを送る回数（超えたら外す）
 const MAX_LOG_LINES = 50 // 常駐に送れずに溜めておく、ログの行の数（超えたら古い方を捨てる。常駐が一度に受ける行の数と同じ）
 
@@ -22,13 +23,14 @@ export interface SendQueueDeps {
   net: Net
   client: () => string // 常駐が振った窓の id（まだなら ""）
   online: () => boolean // 知らせにつながっているか
+  onlineWithin: (ms: number) => boolean // 知らせにつながっているか、切れてから ms より経っていないか
   link: () => number // 今のつながりの番号
   instance: () => MatomezuInstance | null
   show: () => void // 確かめた世界の上に、まだ確かめられていないアクションを出す
   visitor: () => boolean // ビジターの窓か（常駐の、利用者の窓だけの口〈AI 編集チケット・ログ〉には送らない）
 }
 
-export function createSendQueue({ net, client, online, link, instance, show, visitor }: SendQueueDeps) {
+export function createSendQueue({ net, client, online, onlineWithin, link, instance, show, visitor }: SendQueueDeps) {
   let pending: Pending[] = []
   let sending = false // 送っている途中か（1 つずつ順に送る）
   let retry: (() => void) | null = null // 送り直しの待ち（取り消す関数）
@@ -100,6 +102,14 @@ export function createSendQueue({ net, client, online, link, instance, show, vis
       void pump()
     }, ms)
   }
+  // アクションバルク p を窓 to として常駐に送る（keepalive なら、窓が閉じても届くように送る）
+  const perform = (p: Pending, to: string, keepalive = false) =>
+    net.fetch("api/perform", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ actions: p.done, client: to, seq: p.seq, key: p.key }),
+      ...(keepalive ? { keepalive } : {}),
+    })
   // まだ送り届けていないアクションを、今のつながりで 1 つずつ順に送る
   const pump = async () => {
     if (sending) return
@@ -110,13 +120,7 @@ export function createSendQueue({ net, client, online, link, instance, show, vis
         if (!online() || !next) return
         const to = client()
         const via = link()
-        const res = await net
-          .fetch("api/perform", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ actions: next.done, client: to, seq: next.seq, key: next.key }),
-          })
-          .catch(() => null)
+        const res = await perform(next, to).catch(() => null)
         if (!pending.includes(next)) continue // 送っている間に確かめ終わった
         // 送れなかった: つなぎ直したら送り直す（つながったままなら、しばらくして送り直す）
         if (!res) {
@@ -144,6 +148,23 @@ export function createSendQueue({ net, client, online, link, instance, show, vis
     bulks: (): DoneBulk[] => pending.map(p => p.done),
     // まだ確かめられていないアクションバルクの数
     count: () => pending.length,
+    // まだ確かめられていないアクションバルクと、その一意の番号（送った順。読み直しをまたいで運ぶ）
+    unconfirmed: (): { key: string; done: DoneBulk }[] => pending.map(({ key, done }) => ({ key, done })),
+    // 読み直す前の窓が運んだアクションバルクを、同じ一意の番号で列に戻す（送るのは次の pump。答えを待つ物はいない）
+    restore: (bulks: readonly { key: string; done: DoneBulk }[]) => {
+      for (const { key, done } of bulks) {
+        seq += 1
+        pending.push({ seq, key, done, sentTo: 0, tries: 0, answer: () => {} })
+      }
+    },
+    // 窓が閉じても届くように（keepalive）、まだ送り届けていない最初のアクションバルクを送る（答えは待たない。送れなくても何もしない）。
+    // 離れ始めた窓は、知らせのつながりがもう切れたと見ていることがあるので、切れてから LEAVE_GRACE_MS より経っていなければ送る
+    // （長く切れていた窓は、つないでいた常駐が形の違う版に替わっているかもしれないので送らない）
+    sendOnLeave: () => {
+      const next = pending.find(p => p.sentTo !== link())
+      if (!onlineWithin(LEAVE_GRACE_MS) || !client() || !next) return
+      void perform(next, client(), true).catch(() => {})
+    },
     // アクションバルク done を列に足して送る。常駐の答えを返す
     add: (done: DoneBulk) =>
       new Promise<HostAnswer>(answer => {

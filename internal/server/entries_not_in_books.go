@@ -66,6 +66,11 @@ func (h *Hub) StageEntriesNotInBooks() (entries []stageEntry, titles []string) {
 	return entries, titles
 }
 
+// aiSeesPage は、ページ page を AI に見せるか: ブックの中（bookOfPage）かブックの外のページ（entryNotInBook）で、ゴミ箱の中・読めない物・開けないとしたブックの物を除く（h.mu を持って呼ぶ。AIPageOf と同じ決まり）
+func (h *Hub) aiSeesPage(page string) bool {
+	return h.bookOfPage(page) != "" || h.entryNotInBook(page) != ""
+}
+
 // AIPageOf は、AI に見せるページ want と、それを開くステージエントリ（ブックの中ならブック、外ならページかバインダ）。
 // 見せない所（ゴミ箱の中・読めない物・開けないとしたブック）のページと、無いページは nil
 func (h *Hub) AIPageOf(want string) (stageEntry, json.RawMessage) {

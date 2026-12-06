@@ -4,6 +4,8 @@
 // 自分のアクションは、その番号（seq）が知らせに返ってきたら確かめ終わり。断られたものは行い直さないので、画面から消える。observe は、常駐の答え（ack の ok と reason）を返す。
 // アクションは 1 つずつ順に送る。届かなかったもの（送れなかった・常駐が 5xx を返した）は消さずに送り直し、つなぎ直したら、確かめられていないものを全部
 // 新しいつながりで送り直す（つながりは窓の中で振る番号で見分ける。常駐の窓の id は、常駐を起動し直すと前と同じ物がまた振られる）。常駐が同じアクションを二度行わないように、アクションごとに一意の番号（key）を振り、送り直しても変えない。
+// 窓を読み直す・同じタブでほかのページへ移るときは、確かめられていないものを運び、読み直した窓が同じ番号で送る（書いた窓が開いたときとデータの形が違う常駐には送らない）。
+// 窓を閉じるときのために、まだ送り届けていない最初の 1 つは、窓が閉じても届くように送る。
 // 送り直しても届かなかったものだけを外してトーストで知らせる。つながりが OFFLINE_MS より長く切れたままなら store に知らせる（setOffline）。
 // つながっていない間も画面の編集は止めず、つながったらまとめて送る。
 // つなぎ直しはブラウザに任せるが、スリープなどで黙って切れたつながりはブラウザが気づかないので、知らせ（常駐が送る keep も）が QUIET_MS 届かなければ、自分で閉じてつなぎ直す。
@@ -37,7 +39,7 @@ import type {
   PendingMessage,
   UpdateStatus,
 } from "../store/host-state"
-import type { Build, ForeignChange, MatomezuInstance, ParticipantLive } from "../store/state"
+import type { Build, DoneBulk, ForeignChange, MatomezuInstance, ParticipantLive } from "../store/state"
 import type { HostClient, Loaded } from "./client"
 import { createLinkWatch } from "./link-watch"
 import { builtinFileUrl, pluginFileReader } from "./plugin-files"
@@ -75,6 +77,7 @@ import {
   ShowSchema,
   TouchedSchema,
   UNINSTALL_ANSWER,
+  UnconfirmedSchema,
   UpdateStatusSchema,
 } from "./server-schemas"
 import { editLocksOf, recordLocksOf, recordNoteLocksOf, showIn, viewOf } from "./server-view"
@@ -94,8 +97,10 @@ export interface Net {
   addStyle(url: string): void // CSS を読む
   // 画面を読み直す。carry を渡すと、読み直したあとの窓の carried が 1 回だけそれを返す（そのタブの sessionStorage に置く）
   reload(carry?: string): void
-  carried(): string | undefined // 読み直す前の窓が reload に渡した物（読んだら消す。無ければ undefined）
-  // 利用者が窓を離れる（ブラウザで読み直す・ほかのページへ移る）ときに carry を呼び、返した物を reload に渡した物と同じに運ぶ（undefined なら運ばない）
+  // 読み直す前の窓が reload に渡した物（無ければ undefined）。窓の中では何度読んでも同じ物を返す（常駐につながるまで読み直す間も運んだ物を失わない）
+  carried(): string | undefined
+  // 利用者が窓を離れる（ブラウザで読み直す・ほかのページへ移る）ときに carry を呼び、返した物を reload に渡した物と同じに運ぶ（undefined なら運ばない）。
+  // 呼ぶのは最後に渡した carry だけ
   onLeave(carry: () => string | undefined): void
   later(run: () => void, ms: number): () => void // ms 後に run を呼ぶ。取り消す関数を返す
   newKey(): string // アクションの一意の番号
@@ -125,6 +130,30 @@ const CARRY_KEY = "matomezu:carried"
 
 // 中身を持つ物の名乗り（POST /api/hold）の答えがこれより長く来なければ、常駐のログに書く
 const HOLD_SLOW_MS = 5_000
+
+// この窓に、読み直す前の窓が運んだ物（まだ読んでいなければ null）
+let carriedHere: string | undefined | null = null
+// 窓を離れるときに運ぶ物を返す関数（最後に作ったホストクライアントの物。つながるまで作り直した、使わないホストクライアントの物は呼ばない）
+let leaveCarry: (() => string | undefined) | null = null
+
+// 運ぶ物 carry（Carried の JSON）を set で置く。置き場に入らなければ、まだ確かめられていなかったアクションバルクを外して数だけにし、
+// それでも入らなければ知らせだけを置く（それも入らなければ何も運ばない）
+export function keepCarried(carry: string, set: (value: string) => void): void {
+  const read = JSON.parse(carry) as Partial<Carried>
+  const dropped = (read.dropped ?? 0) + (read.unconfirmed?.bulks.length ?? 0)
+  const counted = dropped > 0 ? { dropped } : {}
+  const tries = [
+    carry,
+    JSON.stringify({ ...read, unconfirmed: undefined, ...counted }),
+    JSON.stringify({ notice: read.notice, ...counted }),
+  ]
+  for (const value of tries) {
+    try {
+      set(value)
+      return
+    } catch {}
+  }
+}
 
 const browserNet: Net = {
   fetch: (url, init) => fetch(url, init),
@@ -157,23 +186,28 @@ const browserNet: Net = {
     document.head.append(link)
   },
   reload: carry => {
-    if (carry !== undefined) sessionStorage.setItem(CARRY_KEY, carry)
+    if (carry !== undefined) keepCarried(carry, v => sessionStorage.setItem(CARRY_KEY, v))
     window.location.reload()
   },
   onLeave: carry => {
-    window.addEventListener("pagehide", () => {
-      const kept = carry()
-      if (kept !== undefined) sessionStorage.setItem(CARRY_KEY, kept)
-    })
-    // 戻る・進むで離れる前の窓がそのまま戻ったら、運ぶはずだった物は要らない
-    window.addEventListener("pageshow", e => {
-      if (e.persisted) sessionStorage.removeItem(CARRY_KEY)
-    })
+    if (!leaveCarry) {
+      window.addEventListener("pagehide", () => {
+        const kept = leaveCarry?.()
+        if (kept !== undefined) keepCarried(kept, v => sessionStorage.setItem(CARRY_KEY, v))
+      })
+      // 戻る・進むで離れる前の窓がそのまま戻ったら、運ぶはずだった物は要らない
+      window.addEventListener("pageshow", e => {
+        if (e.persisted) sessionStorage.removeItem(CARRY_KEY)
+      })
+    }
+    leaveCarry = carry
   },
   carried: () => {
-    const kept = sessionStorage.getItem(CARRY_KEY)
-    sessionStorage.removeItem(CARRY_KEY)
-    return kept ?? undefined
+    if (carriedHere === null) {
+      carriedHere = sessionStorage.getItem(CARRY_KEY) ?? undefined
+      sessionStorage.removeItem(CARRY_KEY)
+    }
+    return carriedHere
   },
   later: (run, ms) => {
     const timer = setTimeout(run, ms)
@@ -197,22 +231,31 @@ const liveOf = (v: z.output<typeof ParticipantLiveFieldsSchema>): ParticipantLiv
   return Object.keys(kept).length > 0 ? (kept as ParticipantLive) : undefined
 }
 
-// 読み直しをまたいで運ぶ物: 読み直す前に知らされた、読めない物のフォルダへ移った・戻った物の知らせ（notice）と、書きかけ置き場の書きかけ（unfinished）
+// 読み直しをまたいで運ぶ物: 読み直す前に知らされた、読めない物のフォルダへ移った・戻った物の知らせ（notice）と、書きかけ置き場の書きかけ（unfinished）と、
+// まだ確かめられていなかったアクションバルク（unconfirmed）と、置き場に入らずに運べなかったアクションバルクの数（dropped）
 interface Carried {
   notice?: UnreadableNotice
   unfinished: readonly Unfinished[]
+  unconfirmed?: Unconfirmed
+  dropped?: number
+}
+interface Unconfirmed {
+  dataVersion: number // バルクを書いた窓が開いたときの、常駐のデータの形
+  bulks: readonly { key: string; done: DoneBulk }[]
 }
 
 // 読み直す前の窓が運んだ物 carried（形に合わない所は無い）
 function carriedOf(carried: string | undefined): Carried {
   if (carried === undefined) return { unfinished: [] }
-  let read: { notice?: unknown; unfinished?: unknown }
+  let read: { notice?: unknown; unfinished?: unknown; unconfirmed?: unknown; dropped?: unknown }
   try {
     read = JSON.parse(carried)
   } catch {
     return { unfinished: [] }
   }
   const notice = NoticeSchema.safeParse(read?.notice)
+  const unconfirmed = UnconfirmedSchema.safeParse(read?.unconfirmed)
+  const dropped = typeof read?.dropped === "number" && read.dropped > 0 ? read.dropped : 0
   return {
     ...(notice.success
       ? {
@@ -223,6 +266,10 @@ function carriedOf(carried: string | undefined): Carried {
         }
       : {}),
     unfinished: unfinishedOf(read?.unfinished),
+    ...(unconfirmed.success && unconfirmed.data.bulks.length > 0
+      ? { unconfirmed: unconfirmed.data as unknown as Unconfirmed }
+      : {}),
+    ...(dropped ? { dropped } : {}),
   }
 }
 
@@ -309,6 +356,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     net,
     client: () => client,
     online: () => watch.online(),
+    onlineWithin: ms => watch.onlineWithin(ms),
     link: () => watch.link(),
     instance: () => instance,
     show: () => show(),
@@ -459,19 +507,40 @@ export function serverClient(net: Net = browserNet): HostClient {
   }
   // 読み直す前の窓が運んだ書きかけ（インスタンスとつなぐ前に読み直す窓（起動エラーの画面）は、これを運び直す）
   let carriedIn: readonly Unfinished[] = []
+  // 読み直す前の窓が運べなかった・この窓が送らずに捨てた、運ばれたアクションバルクの数（まだ利用者に知らせていない物）
+  let dropped = 0
+  // 読み直す前の窓が運んだ、まだ列に戻すか捨てるかを決めていないアクションバルク（最初の hello を待つ間に読み直したら、運び直す）
+  let carriedBulks: Unconfirmed | undefined
   let reloading = false
+  // 運ぶ物: 書きかけと知らせ notice と、まだ確かめられていないアクションバルク（形が違う常駐につながった窓は、もう捨てている）
   const carry = (notice?: UnreadableNotice) => {
     const unfinished = instance?.unfinishedToCarry() ?? carriedIn
-    const carried: Partial<Carried> = { ...(notice ? { notice } : {}), ...(unfinished.length ? { unfinished } : {}) }
+    const bulks = queue.unconfirmed()
+    // データの形を知らせない常駐につないだ窓のバルクは、次の窓が形を比べられないので運ばず、数だけ運ぶ
+    const lost = dropped + (build ? 0 : bulks.length)
+    const carried: Partial<Carried> = {
+      ...(notice ? { notice } : {}),
+      ...(unfinished.length ? { unfinished } : {}),
+      ...(carriedBulks
+        ? { unconfirmed: carriedBulks }
+        : build && bulks.length
+          ? { unconfirmed: { dataVersion: build.dataVersion, bulks } }
+          : {}),
+      ...(lost ? { dropped: lost } : {}),
+    }
     return Object.keys(carried).length > 0 ? JSON.stringify(carried) : undefined
   }
-  // 窓を読み直す（書きかけ置き場の書きかけと、知らせ notice を運ぶ）
+  // 窓を読み直す（書きかけ置き場の書きかけと、知らせ notice と、まだ確かめられていないアクションバルクを運ぶ）
   const reloadWindow = (notice?: UnreadableNotice) => {
     reloading = true
     net.reload(carry(notice))
   }
-  // 利用者が窓を離れるときも書きかけを運ぶ（matomezu が読み直すときは、もう運んだので運ばない）
-  net.onLeave(() => (reloading ? undefined : carry()))
+  // 利用者が窓を離れるときも運ぶ（matomezu が読み直すときは、もう運んだので運ばない）。窓を閉じたときのために、
+  // まだ送り届けていない最初のアクションバルクを、窓が閉じても届くように送る（運んだ物と重なっても、常駐は同じ番号の物を二度行わない）
+  net.onLeave(() => {
+    queue.sendOnLeave()
+    return reloading ? undefined : carry()
+  })
   // つなぎ直したときに読み直し、読み直した世界の上に、まだ確かめられていないアクションを出して送り直す。
   // 読めなければ送り直しは先に済ませ、同じつながりのうちは少し待って読み直す（読めるまで、知らせで変わった物のほかは古いまま）
   const reread = (at: number) => {
@@ -755,9 +824,22 @@ export function serverClient(net: Net = browserNet): HostClient {
 
   return {
     load: async (): Promise<Loaded> => {
-      const { notice, unfinished } = carriedOf(net.carried())
+      const { notice, unfinished, unconfirmed, dropped: notCarried = 0 } = carriedOf(net.carried())
       carriedIn = unfinished
+      carriedBulks = unconfirmed
+      dropped = notCarried
       await listen()
+      // 運ばれたアクションバルクは、同じ形の常駐の利用者の窓なら列に戻す（送るのはインスタンスとつないでから）。ほかは送らずに捨てる
+      carriedBulks = undefined
+      if (unconfirmed && role !== "visitor" && build?.dataVersion === unconfirmed.dataVersion)
+        queue.restore(unconfirmed.bulks)
+      else if (unconfirmed) {
+        dropped += unconfirmed.bulks.length
+        logLine(
+          `dropped ${unconfirmed.bulks.length} carried actions: written for data ${unconfirmed.dataVersion}, the server has ${build?.dataVersion ?? "-"} (${role})`,
+        )
+      }
+      if (notCarried) logLine(`${notCarried} actions were not carried: the window's storage was full`)
       // 知らせにはつながったが読めなかったら、つながりを閉じる（読み直すときは新しく作る）
       await read().catch(e => {
         closeEvents()
@@ -955,6 +1037,12 @@ export function serverClient(net: Net = browserNet): HostClient {
     connect: next => {
       instance = next
       show()
+      // 読み直す前の窓から運んだアクションバルクを送る。運べなかった・送らずに捨てた物があれば、送れなかったときと同じトーストで 1 回知らせる
+      void pump()
+      if (dropped) {
+        dropped = 0
+        next.actions.showToast({ kind: "warn", message: "An edit could not be saved" })
+      }
       if (updateStatus) next.setUpdateStatus(updateStatus)
       if (hostStatus) next.setHostStatus(hostStatus)
       if (hostPeers) next.setHostPeers(hostPeers)
@@ -992,13 +1080,13 @@ export function serverClient(net: Net = browserNet): HostClient {
           .catch(failed)
       }
       tell(net.focused())
-      // 中身を持つステージエントリを名乗る（1 つずつ送り、答えが来たら最新の組を送る）。heldAs は答えを受けた名乗り、
-      // stuckAs は送れなかったつながりの client（次の hello で送り直す）
+      // 中身を持つステージエントリを名乗る（1 つずつ送り、答えが来たら最新の組を送る）。heldAs は答えを受けた名乗り。
+      // 名乗れなかったら、名乗っている間のまま RETRY_MS 待ち、そのときのつながりで名乗り直す（切れていれば、次の hello で名乗る。stopRetry はその待ちを止める）
       let heldAs: { client: string; entries: string } | null = null
-      let stuckAs = ""
       let holding = false
+      let stopRetry = () => {}
       const tellHeld = () => {
-        if (holding || !client || stuckAs === client) return
+        if (holding || !client) return
         const entries = next.heldEntries()
         const now = JSON.stringify(entries)
         if (heldAs?.client === client && heldAs.entries === now) return
@@ -1010,17 +1098,21 @@ export function serverClient(net: Net = browserNet): HostClient {
           () => logLine(`no answer in ${HOLD_SLOW_MS}ms to holding ${entries.length} entries as ${as}`),
           HOLD_SLOW_MS,
         )
-        const settled = (ok: boolean) => {
+        const settled = () => {
           stopWaiting()
           holding = false
           heldWhileAsking = null
-          if (!ok) stuckAs = as
           tellHeld()
         }
-        // 名乗れなかった訳を常駐のログに書いて、このつながりでは名乗りを止める
+        // 名乗れなかった訳を常駐のログに書いて、少し待って名乗り直す（待つ間につなぎ直したら、新しいつながりで名乗る）
         const refused = (why: string) => {
-          logLine(`could not hold ${entries.length} entries as ${as}: ${why}; waiting for the next connection`)
-          settled(false)
+          stopWaiting()
+          heldWhileAsking = null
+          logLine(`could not hold ${entries.length} entries as ${as}: ${why}; asking again in ${RETRY_MS}ms`)
+          stopRetry = net.later(() => {
+            holding = false
+            if (watch.online()) tellHeld()
+          }, RETRY_MS)
         }
         void net
           .fetch("api/hold", {
@@ -1032,7 +1124,7 @@ export function serverClient(net: Net = browserNet): HostClient {
             if (!res.ok) return refused(`status ${res.status}`)
             const answer = HOLD_ANSWER.parse(await res.json())
             // 答えの前につなぎ直した: 新しいつながりで名乗り直す
-            if (as !== client) return settled(true)
+            if (as !== client) return settled()
             heldPages = new Set([...answer.pages.map(p => p.id), ...(heldWhileAsking ?? [])])
             for (const p of answer.pages) {
               if (replaces(confirmed.pages.get(p.id), p.page, p.version))
@@ -1049,7 +1141,7 @@ export function serverClient(net: Net = browserNet): HostClient {
             }
             heldAs = { client: as, entries: now }
             show()
-            settled(true)
+            settled()
           })
           .catch(e => refused(e instanceof Error ? e.message : String(e)))
       }
@@ -1071,6 +1163,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       const stopVisible = net.onVisible(() => next.checkSeen())
       return () => {
         stopView()
+        stopRetry()
         stopFocus()
         stopVisible()
         instance = null

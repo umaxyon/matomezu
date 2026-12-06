@@ -369,26 +369,11 @@ func (h *Hub) VisitorSeesAsset(id string) (bool, error) {
 	if h.visitorAssets[id] {
 		return true, nil
 	}
-	bodies := make([]json.RawMessage, 0, len(h.pages))
-	for id, p := range h.pages {
-		if h.visitorSees(id) {
-			bodies = append(bodies, p.body)
-		}
-	}
-	records := map[string]map[string]json.RawMessage{}
-	for subject, table := range h.recordTables {
-		if !h.kinds[subject].Visitor {
-			continue
-		}
-		records[subject] = make(map[string]json.RawMessage, len(table))
-		for rid, r := range table {
-			records[subject][rid] = r.body
-		}
-	}
 	settings, err := h.engine.VisitorSettings(h.settings)
 	if err != nil {
 		return false, err
 	}
+	bodies, records := h.pointingBodies(h.visitorSees, func(subject string) bool { return h.kinds[subject].Visitor })
 	used, err := h.engine.AssetsInUse(bodies, settings, records)
 	if err != nil {
 		return false, err

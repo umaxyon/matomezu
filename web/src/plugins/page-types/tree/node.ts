@@ -1,11 +1,11 @@
 // ツリーの節のデータ: ページのフィールド root（根）に、子を children の入れ子で持つ。位置は持たず、並べ方から決める（layout.ts）。
 // 根は id・キャプション・本文を持ち、子は id とキャプションを持つ。id は呼び出す側が書かず、アクションが振る（足すときに受ける形は NewNodeSchema）。
-// キャプションと根の本文は、base の本文の装飾（**太字**・{色:文字}）で書ける。キャプションの標準は普通の太さ
+// キャプションと根の本文は、base の文字の装飾（**太字**・{色:文字}）で書ける。キャプションの標準は普通の太さ
 // 根の直系の子は、中央の木でどの向きへ伸びるか（side。無ければ右）を持てる。ほかの向きの木と、孫より下では使わない。
 // 子は大きさの選び方（size。無ければページで効いている選び方）を持てる。どの節も色（color。代表色の名前か #rrggbb。無ければテーマの塗り）を持てる
 import { z } from "zod"
 import { NO_PAGE } from "../../../plugin-api"
-import { bodyText, ColorSchema } from "../../base"
+import { bodyText, ColorSchema, richText } from "../../base"
 import { NODE_SIZES, type NodeSize } from "./size"
 
 export const SIDE_NAMES = ["up", "down", "left", "right"] as const
@@ -23,13 +23,8 @@ export interface TreeNode {
 // 中央の木で、根の直系の子が伸びる向き（無ければ右）
 export const sideOf = (node: { side?: Side }): Side => node.side ?? "right"
 
-// キャプションの形（標準は普通の太さ。装飾の書き方を AI に見せる）
-const captionText = () =>
-  z
-    .string()
-    .describe(
-      "Caption, drawn in normal weight. **bold** makes it bold and {name:text} colors it with a text color (name from textColors); unpaired marks stay as they are, and a \\ before *, {, } or \\ keeps that character as it is",
-    )
+// キャプションの形（標準は普通の太さ）
+export const captionText = () => richText("Caption, drawn in normal weight.")
 
 const TreeNodeSchema: z.ZodType<TreeNode> = z.strictObject({
   id: z.string().min(1),

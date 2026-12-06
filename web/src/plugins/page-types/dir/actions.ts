@@ -3,11 +3,20 @@
 // ページのフィールド root を書き換える。書き換えた行が紙に入らなければ断る。ディレクトリ構成図のプレゼンテーションについて来る
 import { z } from "zod"
 import type { CoreCatalog, Declined, ItemPage } from "../../../plugin-api"
-import { contentIdMaker, declined, growOf } from "../../base"
+import { contentIdMaker, declined, growOf, richText } from "../../base"
 import { addNodes, buildPaths, changeNode, moveNode, nodeOf, pathTo, removeNode, setClosed, sortFolder } from "./edit"
 import { dirFits } from "./fit"
 import { kit } from "./kit"
-import { type DirFolder, descriptionText, dirRootOf, giveIds, NewNodeSchema, newNodeOf, newNodesProblem } from "./node"
+import {
+  type DirFolder,
+  descriptionText,
+  dirRootOf,
+  giveIds,
+  NewNodeSchema,
+  nameText,
+  newNodeOf,
+  newNodesProblem,
+} from "./node"
 import { iconProblem, iconsDescription } from "./node-icon-enum"
 
 const ON_DIRS = { presentations: [kit.name("dir")] }
@@ -84,7 +93,7 @@ export const PATHS_ADD = kit.defineAction({
   target: "page",
   args: z.strictObject({
     parent: z.string().min(1),
-    paths: z.array(z.string().min(1)).min(1),
+    paths: z.array(richText("A path; each part is a name.").min(1)).min(1),
   }),
   permissionScope: "page",
   run: (page, args, ctx) => {
@@ -106,14 +115,14 @@ export const NODE_UPDATE = kit.defineAction({
   target: "page",
   args: z.strictObject({
     node: z.string().min(1),
-    name: z.string().optional(),
+    name: nameText().optional(),
     description: descriptionText().nullable().optional(),
     icon: z.string().min(1).nullable().optional(),
   }),
   describeArgs: catalog =>
     z.strictObject({
       node: z.string().min(1),
-      name: z.string().optional(),
+      name: nameText().optional(),
       description: descriptionText().nullable().optional(),
       icon: z.string().min(1).nullable().optional().describe(iconsDescription(catalog)),
     }),

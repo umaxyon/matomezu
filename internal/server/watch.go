@@ -9,7 +9,8 @@ package server
 //     結果を POST /api/ai/watch/ack で返す。常駐は知らせを通り道に貸し、結果が返るまで、ほかの道（ほかの通り道・呼び出しの返事）では渡さない:
 //     delivered（渡せた）なら行列から外し、absent（その AI のプログラムにその会話が無い）なら通り道には流さず呼び出しの返事だけで渡し、
 //     failed（失敗）なら間を置いて流し直す。通り道が切れたら、貸していた知らせを戻す（渡せたのに結果が届かなかった物は、もう一度渡る）。
-//     同じ参加者の知らせは一度に 1 つだけ貸す（順を守る）。
+//     同じ参加者の知らせは一度に 1 つだけ貸す（順を守る）。ただし、同じアクションバルクから出た続きの知らせは、改行を含む知らせを受ける通り道になら、
+//     1 回の知らせに入るだけ一緒に貸し（行ごとの送り手の頭は保つ。送った順のまま）、結果も全部に同じに当てる（同じ書き込みで同じ AI を何度も起こさない）。
 //     通り道は AI のプログラムのプロセス id（host）ごと。参加者の送り先エッジのプロセス id は、join のときに MCP が添えた物。
 //     MCP と通り道の両方が、AI のプログラムが立てたときのセッション id を添えていれば、それも合う通り道だけ（プロセス id が別の AI のプログラムに使い回されたときに届けない）。
 //     流す知らせには、送り先の参加者に結んだセッション id を添える（渡すコマンドが、どの会話に渡すかを決める）
@@ -30,6 +31,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -121,6 +123,11 @@ type wakeItem struct {
 
 	// handoff は、会話を空にする頼み（wakeHandoff）の前の作業（refresh.go）
 	handoff engine.WorkKey
+
+	// act は、この知らせを出したアクションバルクの番号（アクションバルクから出た物でなければ空。残さない。起動し直したあとは一緒に貸さない）
+	act string
+	// lentWith は、一緒に貸した知らせの頭の番号（頭そのものと、一緒に貸していない物は 0。結果は頭の番号で返る）
+	lentWith int64
 }
 
 // WakeOut は、通り道に流す知らせ 1 つ
@@ -247,7 +254,7 @@ func (h *Hub) closeWakesLocked(w *wakeLine) {
 		returned := false
 		for i := range q {
 			if q[i].lentTo == w.id {
-				q[i].lentTo = 0
+				q[i].lentTo, q[i].lentWith = 0, 0
 				returned = true
 				h.signalWakes(id)
 			}
@@ -475,6 +482,7 @@ func (h *Hub) signalWakes(participant string) {
 func (h *Hub) enqueueWake(it wakeItem) {
 	h.wakeSeq++
 	it.seq = h.wakeSeq
+	it.act = h.wakeAct
 	// 文に埋めた印の id は入れるときに AI に見せる形にする（1 回の知らせに入るかと、貸した文との突き合わせは、縮めたあとの文で決まる）
 	it.line, it.head, it.body = h.shortMarkedHeld(it.line), h.shortMarkedHeld(it.head), h.shortMarkedHeld(it.body)
 	q := append(h.wakeQueue[it.participant], it)
@@ -574,9 +582,25 @@ func (h *Hub) nextWake(l *wakeLine, now time.Time) (WakeOut, bool) {
 	}
 	pick.lentTo = l.id
 	pick.lentPointer = !l.limits.fits(pick.line)
-	text := pick.line
-	if l.limits.Breaks && pick.kind == wakeMessage {
-		text = pick.head + "\n" + pick.body
+	text := wakeText(*pick, l.limits)
+	with := 0
+	if !pick.lentPointer && pick.act != "" && l.limits.Breaks {
+		// 同じアクションバルクから出た続きの知らせを、1 回の知らせに入るだけ一緒に貸す
+		q := h.wakeQueue[pick.participant]
+		at := slices.IndexFunc(q, func(it wakeItem) bool { return it.seq == pick.seq })
+		for i := at + 1; i < len(q); i++ {
+			it := &q[i]
+			if it.act != pick.act || it.lentTo != 0 || it.replyOnly || it.pointed || now.Before(it.notBefore) {
+				break
+			}
+			joined := text + "\n" + wakeText(*it, l.limits)
+			if !l.limits.fits(joined) {
+				break
+			}
+			text = joined
+			it.lentTo, it.lentWith = l.id, pick.seq
+			with++
+		}
 	}
 	if pick.lentPointer {
 		head := noticeHead
@@ -587,11 +611,11 @@ func (h *Hub) nextWake(l *wakeLine, now time.Time) (WakeOut, bool) {
 	}
 	text = l.limits.shape(text)
 	h.rememberLent(text)
-	logWake("%d (%s) lent to line %d", pick.seq, pick.kind, l.id)
+	logWake("%d (%s) lent to line %d (with %d more)", pick.seq, pick.kind, l.id, with)
 	return WakeOut{Line: l.id, ID: strconv.FormatInt(pick.seq, 10), Session: h.participantNotes[pick.participant].SessionID, Text: text}, true
 }
 
-// AckWake は、通り道 line に貸した知らせ id の結果 result を受ける。貸した通り道からの結果だけを受け、ほかは何もしない
+// AckWake は、通り道 line に貸した知らせ id の結果 result を受ける（一緒に貸した知らせにも同じに当てる）。貸した通り道からの結果だけを受け、ほかは何もしない
 func (h *Hub) AckWake(line int64, id, result string, now time.Time) {
 	seq, err := strconv.ParseInt(id, 10, 64)
 	if err != nil {
@@ -601,50 +625,68 @@ func (h *Hub) AckWake(line int64, id, result string, now time.Time) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for participant, q := range h.wakeQueue {
-		for i := range q {
-			it := &q[i]
-			if it.seq != seq {
-				continue
-			}
-			if it.lentTo != line {
-				return
-			}
-			it.lentTo = 0
-			switch result {
-			case WakeDelivered:
-				if h.wakeAbsent[participant][line] {
-					delete(h.wakeAbsent[participant], line)
-					defer h.noteWakesLocked()
-				}
-				if it.lentPointer {
-					it.pointed = true
-				} else {
-					q = append(q[:i:i], q[i+1:]...)
-				}
-			case WakeAbsent:
-				it.replyOnly = true
-				if h.wakeAbsent == nil {
-					h.wakeAbsent = map[string]map[int64]bool{}
-				}
-				if h.wakeAbsent[participant] == nil {
-					h.wakeAbsent[participant] = map[int64]bool{}
-				}
-				h.wakeAbsent[participant][line] = true
-				defer h.noteWakesLocked()
-			default:
-				it.notBefore = now.Add(wakeRetry)
-				time.AfterFunc(wakeRetry, func() {
-					h.mu.Lock()
-					defer h.mu.Unlock()
-					h.signalWakes(participant)
-				})
-			}
-			h.putWakesLocked(participant, q)
-			h.dropReturnedHeld(participant)
-			h.signalWakes(participant)
+		at := slices.IndexFunc(q, func(it wakeItem) bool { return it.seq == seq })
+		if at < 0 {
+			continue
+		}
+		if q[at].lentTo != line {
 			return
 		}
+		kept := q[:0:0]
+		for _, it := range q {
+			if it.lentTo != line || (it.seq != seq && it.lentWith != seq) {
+				kept = append(kept, it)
+				continue
+			}
+			it.lentTo, it.lentWith = 0, 0
+			switch result {
+			case WakeDelivered:
+				if !it.lentPointer {
+					continue // 渡せたので行列から外す
+				}
+				it.pointed = true
+			case WakeAbsent:
+				it.replyOnly = true
+			default:
+				it.notBefore = now.Add(wakeRetry)
+			}
+			kept = append(kept, it)
+		}
+		switch result {
+		case WakeDelivered:
+			if h.wakeAbsent[participant][line] {
+				delete(h.wakeAbsent[participant], line)
+				defer h.noteWakesLocked()
+			}
+		case WakeAbsent:
+			if h.wakeAbsent == nil {
+				h.wakeAbsent = map[string]map[int64]bool{}
+			}
+			if h.wakeAbsent[participant] == nil {
+				h.wakeAbsent[participant] = map[int64]bool{}
+			}
+			h.wakeAbsent[participant][line] = true
+			defer h.noteWakesLocked()
+		default:
+			time.AfterFunc(wakeRetry, func() {
+				h.mu.Lock()
+				defer h.mu.Unlock()
+				h.signalWakes(participant)
+			})
+		}
+		h.putWakesLocked(participant, kept)
+		h.dropReturnedHeld(participant)
+		h.signalWakes(participant)
+		return
 	}
+}
+
+// wakeText は、知らせ it を通り道に流す文（改行を受ける通り道には、AI 間メッセージを送り手の行と本文の行に分けて）
+func wakeText(it wakeItem, lim WakeLimits) string {
+	if lim.Breaks && it.kind == wakeMessage {
+		return it.head + "\n" + it.body
+	}
+	return it.line
 }
 
 // lentWakesMax は、通り道に貸した知らせの文を覚えておく数

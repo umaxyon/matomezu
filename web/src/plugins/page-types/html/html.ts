@@ -42,6 +42,21 @@ export const HTML_PRESENTATION = kit.definePresentation({
 // ビューが開く右クリックのメニュー（このプラグインの ui で core/catalog.ts に書き足す）
 export const PAGE_CONTEXT = kit.name("page-context")
 
+// 最後に読んだ原文と、見える字（スパンの名前は開いているページが変わるたびに引くので、同じ原文を読み直さない）
+let lastRead: { html: string; visible: { text: string; at: readonly number[] } } | null = null
+const visibleOf = (html: string) => {
+  if (lastRead?.html !== html) lastRead = { html, visible: visibleTextOf(parseHtml(html)) }
+  return lastRead.visible
+}
+
+// 原文の [start, end) にある見える字（字ごとの原文の位置で選ぶ）
+function visibleIn(html: string, start: number, end: number): string {
+  const { text, at } = visibleOf(html)
+  let out = ""
+  for (const [i, from] of at.entries()) if (start <= from && from < end) out += text[i] ?? ""
+  return out
+}
+
 // ページの原文（無ければ空）
 export const htmlOf = (page: object): string => ("html" in page && typeof page.html === "string" ? page.html : "")
 
@@ -61,6 +76,7 @@ export const HTML = kit.definePageType({
   },
   fields: { html: z.string().describe(HTML_FIELD).optional() }, // 無ければ空の文書
   annotations: { texts: ["html"] }, // 原文の字の所（スパン）にもアノテーションを付けられる（鳥の道具で描いた字を選ぶ）
+  spanLabelOf: (page, span) => visibleIn(htmlOf(page), span.start, span.end), // スパンの名前は描いた文書に見える字（base の拡張ポイント）
   items: { allowed: [] },
   actions: {},
   theme: "@matomezu/base:standard",

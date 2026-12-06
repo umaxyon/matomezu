@@ -4,6 +4,7 @@
 import { z } from "zod"
 import { type ItemPage, idInText } from "../../../plugin-api"
 import {
+  ASSET_ID,
   DOCUMENT_THEME_TYPE,
   MARKDOWN_DOCUMENT_TOKENS,
   NO_ANSWER,
@@ -31,9 +32,19 @@ export const QUESTION_CONTEXT = kit.name("question-context")
 // クエスチョンのプレゼンテーション: ステージに紙を置かず、ビューが問いを描く
 export const QUESTION_PRESENTATION = kit.definePresentation({ id: "question", paper: false })
 
+// 1 つの答えに添えられる画像の数（1 つの問いへの答えに、何か所かを示すスクリーンショットを添えるのに足りる数）
+export const ANSWER_IMAGES_MAX = 3
+
 const ANSWER = z.strictObject({
   chosen: z.array(z.string().min(1)).min(1).optional(), // 選んだ選択肢の id
   text: z.string().optional(), // 書いた文
+  // 添えた画像（アセットの id。AI には base が images として添える）
+  images: z
+    .array(ASSET_ID)
+    .min(1)
+    .max(ANSWER_IMAGES_MAX)
+    .refine(ids => new Set(ids).size === ids.length, { message: "the same image twice" })
+    .optional(),
 })
 export type Answer = z.output<typeof ANSWER>
 
@@ -99,7 +110,7 @@ function answerProblem(page: ItemPage, answer: unknown): string | null {
   return gone === undefined ? null : `choice ${gone} is not on page ${idInText(page.id)} any more`
 }
 
-// AI に送る答え: 選んだ選択肢に、その文を添える
+// AI に送る答え: 選んだ選択肢に、その文を添える（添えた画像は base が images として添えるので、ここには載せない）
 function aiAnswer(page: ItemPage, answer: unknown): unknown {
   const { chosen, text } = answer as Answer
   const options = choicesOf(page)?.options ?? []
@@ -136,5 +147,10 @@ export const QUESTION = kit.definePageType({
   themeTypes: [DOCUMENT_THEME_TYPE],
   presentation: QUESTION_PRESENTATION.id,
   tokens: QUESTION_TOKENS,
-  answer: { schema: ANSWER, problem: (_catalog, page, answer) => answerProblem(page, answer), aiAnswer },
+  answer: {
+    schema: ANSWER,
+    problem: (_catalog, page, answer) => answerProblem(page, answer),
+    aiAnswer,
+    assetsOf: answer => ANSWER.parse(answer).images ?? [],
+  },
 })

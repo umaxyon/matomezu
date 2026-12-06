@@ -171,7 +171,8 @@ test("図面では線のキャプションの当たりに枠を付け、閉じ�
   await openFirstBook(page)
   await addBox(page, 150, 150, "始")
   await addBox(page, 550, 150, "終")
-  const empty = await onPaper(page, 900, 650)
+  // 空いた所は、窓の下の行から離す（紙の y 650 は窓の下の端に近く、数 px のずれで下の行に当たり、選択が外れない）
+  const empty = await onPaper(page, 900, 500)
   await page.mouse.click(empty.x, empty.y)
   await drawLine(page, "始", "終")
   const line = page.locator("[data-item]:not([data-shape])")
