@@ -337,6 +337,11 @@ export type Step = {
   memGB?: number
 }
 
+// 段のコマンドはテストの枠で流す。memGB のある段はその上限も付ける（scripts/mem-cap.ts）。
+// 呼んだ側のセッションの枠で流すと、typecheck がセッションの枠の上限で止められる
+export const stepCmd = (s: Step, cmd: string[]): string[] =>
+  s.memGB === undefined ? inSlice(cmd, "tests") : capped(cmd, s.memGB)
+
 // go と e2e は同時に流れるので、足してもテストの枠（scripts/mem-cap.ts の SLICES.tests）に収まるようにする
 // go は ./... を流した山の 1.5 倍ほど
 export const GO_MEM_GB = 12
@@ -414,7 +419,7 @@ export async function runStep(s: Step, queue: string, logs: string, stop?: Abort
   const log = join(logs, `${s.step}.log`)
   const env = s.env?.(logs) ?? {}
   const result = (r: Omit<StepResult, "step">): StepResult => ({ step: s.step, ...r })
-  const cmdOf = (cmd: string[]) => (s.memGB === undefined ? cmd : capped(cmd, s.memGB))
+  const cmdOf = (cmd: string[]) => stepCmd(s, cmd)
   if ((await run(cmdOf(s.cmd), queue, log, env, stop)) === 0)
     return result({ ok: true, failures: [], log, rerun: "none" })
   if (stop?.aborted) return result({ ok: false, failures: [], log, rerun: "none" })
