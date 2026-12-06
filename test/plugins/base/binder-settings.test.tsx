@@ -74,11 +74,11 @@ test("空のバインダの設定では、紙のサイズと向きを押せな�
 test("フッタメニューの歯車は、スライドを開いていればスライドの設定、図面のページならページの設定を開く", () => {
   open()
   fireEvent.click(tab("提案"))
-  fireEvent.click(screen.getByRole("button", { name: "設定…", hidden: true }))
+  fireEvent.click(screen.getByRole("button", { name: "設定", hidden: true }))
   expect(screen.getByRole("dialog", { name: "スライドの設定" })).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "キャンセル" }))
   fireEvent.click(tab("図"))
-  expect(screen.queryByRole("button", { name: "設定…", hidden: true })).toBeNull()
+  expect(screen.queryByRole("button", { name: "設定", hidden: true })).toBeNull()
   fireEvent.click(screen.getByRole("button", { name: "ページの設定…", hidden: true }))
   expect(screen.getByRole("dialog", { name: "ページの設定" })).toBeTruthy()
 })

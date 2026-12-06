@@ -244,7 +244,7 @@ export const PAGE_DUPLICATE_COMMAND = kit.defineCommand({
 export const PAGE_DELETE = kit.defineCommand({
   id: "page-delete",
   performs: [PAGE_REMOVE.id],
-  title: "Delete page...",
+  title: "Delete page…",
   run: (_ctx, a, { page }: { page: string }) => a.openDialog(PAGE_DELETE_DIALOG.id, { page }),
   permissionScope: { page: "page" },
   when: ctx => showsPageDelete(ctx.book, ctx.outsideBinder),
@@ -255,7 +255,7 @@ export const BINDER_SETTINGS = kit.defineCommand({
   id: "binder-settings",
   performs: [BINDER_UPDATE.id, BINDER_REMOVE.id],
   permissionScope: { entry: "binder" },
-  title: "Settings...",
+  title: "Settings…",
   run: (ctx, a, { binder }: BinderSettingsArgs) => {
     if (ctx.book !== NO_BOOK && findBinder(ctx.book, binder) !== NO_BINDER)
       a.openDialog(BINDER_SETTINGS_DIALOG.id, { binder })
@@ -280,7 +280,7 @@ export const BINDER_SETTINGS_OPENED = kit.defineCommand({
     const binder = openedBinderIn(ctx)
     return binder ? { entries: [binder] } : {}
   },
-  title: "Settings...",
+  title: "Settings",
   run: (ctx, a) => {
     const binder = openedBinderIn(ctx)
     if (binder) a.openDialog(BINDER_SETTINGS_DIALOG.id, { binder })
@@ -308,7 +308,7 @@ export const BINDER_DELETE = kit.defineCommand({
   id: "binder-delete",
   performs: [BINDER_REMOVE.id],
   permissionScope: { entry: "binder" },
-  title: "Delete...",
+  title: "Delete…",
   run: (_ctx, a, { binder }: BinderSettingsArgs) => a.openDialog(BINDER_DELETE_DIALOG.id, { binder }),
   when: ctx => ctx.book !== NO_BOOK,
 })

@@ -1,4 +1,4 @@
-// 貼り付けの紙ばさみ: 貼り付けるコマンドのアイコン PASTE_ICON（base と、紙・スライドのプラグインの貼り付けが使う）
+// 貼り付けの紙ばさみ: 貼り付けるコマンドのアイコン PASTE_ICON（紙・スライドのプラグインの貼り付けが使う）
 import { icon } from "./icon"
 
 export const PASTE_ICON = icon(

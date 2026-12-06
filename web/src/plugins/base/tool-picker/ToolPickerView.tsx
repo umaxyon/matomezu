@@ -1,5 +1,5 @@
 // 右プレスメニューのビュー（ウィジェット tool-picker）: 道具の組のある所（ステージか、ステージを並べないスクリーン）で右ボタンを押し続けると、押している間はポインタの周りに輪が満ちていき、
-// 利用者の設定の長押しの時間（hold.ts）で、その所の道具の組の右プレスメニューをポインタのすぐ近くに並べて出す（store/picker.ts）。
+// 利用者の設定の長押しの時間（hold.ts）で、その所の道具の組の道具のアイコンをポインタのすぐ近くに並べて出す（store/picker.ts）。
 // 押し続けている間に MOVE_SLOP より動いたら取り消す。長押しで出したら、右クリックのメニューは出さない（右クリックのメニューと右プレスメニューは、片方を開くともう片方を閉じる）。Space（コマンド tool-picker）でも開く。
 // 出ている間は画面に薄い幕を掛けてほかの操作を止める。アイコンを押すとその道具にして閉じる。
 // アイコンの外を押す・閉じるキー（tool-picker-close。既定は Escape と Space）・並びから離れる・窓の大きさが変わる・窓から焦点が外れると、何もせずに閉じる。
@@ -285,7 +285,7 @@ function Picker({ last }: { last: { current: Point | null } }) {
     <div
       className={styles.overlay}
       role="toolbar"
-      aria-label={t("Tool picker")}
+      aria-label={t("Right-press menu")}
       onPointerDown={e => {
         if (e.target !== e.currentTarget) return
         if (e.button === 2) suppressContextMenu()
