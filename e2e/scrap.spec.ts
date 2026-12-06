@@ -102,7 +102,7 @@ test("書庫のツリーでスクラップトレイの中を出すと、スク�
   await cutWholePage(page)
   const tree = libraryTree(page)
   await tree.getByRole("button", { name: "スクラップトレイ の中を出す" }).click()
-  const row = tree.locator("[data-record]")
+  const row = tree.locator("[data-shown-row]")
   await expect(row).toHaveCount(1)
   await expect(row).toHaveText("まとめ図の構想 › ページ 1")
 
