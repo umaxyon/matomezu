@@ -2,7 +2,6 @@
 import { z as zod } from "zod"
 import {
   type ActionContext,
-  type Actor,
   idInText,
   idRef,
   isUser,
@@ -174,62 +173,27 @@ const ticketTitle = (ticket: Ticket, project: Project) =>
 const ticketRef = (ticket: Ticket, project: Project) => `${ticketTitle(ticket, project)} (${idInText(ticket.id)})`
 
 // 本文に足した文 appended を、名指したワークルーム notify の AI へ知らせる 1 通ずつ。このホストの送り先に AI がいなければ、その 1 通だけ送らずに、書いた AI への結果の知らせに載せる（report）。
-// 同じ書き込みで担当に入れた知らせ assigned と同じ送り先は、その文を頭に付けて 1 通にまとめる（同じ AI を 2 度起こさない）。
 // ほかのホストへの文には、チケットの id を載せない（そのホストでは引けないので、番号と名前だけ）
 function notifyMessages(
   notify: NotifyTargets,
   appended: string,
-  assigned: readonly WorkroomPayload[],
   ticket: Ticket,
   project: Project,
   rooms: readonly { id: string; name: string }[],
 ): WorkroomPayload[] {
   const names = notify.ids.flatMap(w => rooms.find(r => r.id === w)?.name ?? [])
-  const told = (name: string) => assigned.find(p => p.to.workroom === name)
   const text = (ref: string) => `This was appended to the body of the ticket ${ref}, naming your workroom:\n${appended}`
   return [
-    ...assigned.filter(p => !names.some(name => told(name) === p)),
-    ...names.map(name => {
-      const head = told(name)?.text
-      return {
-        to: { workroom: name },
-        text: `${head === undefined ? "" : `${head}\n`}${text(ticketRef(ticket, project))}`,
-        noRecipient: "report" as const,
-      }
-    }),
+    ...names.map(name => ({
+      to: { workroom: name },
+      text: text(ticketRef(ticket, project)),
+      noRecipient: "report" as const,
+    })),
     ...notify.others.map(o => ({
       to: { workroom: o.workroom, host: o.host },
       text: text(ticketTitle(ticket, project)),
     })),
   ]
-}
-
-// 担当に新しく入ったワークルームの AI への知らせ（行う者がワークルームの AI のときだけ返す。自分のワークルームには送らない。送り先に AI がいなければ送らないだけ）。
-// rooms はワークルームの並び（送り先は名前で指す）。made は makeCurrent でカレントワークにしたワークルームで、送らない（作業が替わった常駐メッセージが言う）
-function assignedMessages(
-  actor: Actor,
-  before: readonly string[],
-  after: readonly string[],
-  ticket: Ticket,
-  project: Project,
-  rooms: readonly { id: string; name: string }[],
-  made: readonly string[],
-): WorkroomPayload[] {
-  const own = workroomOfActor(actor)
-  if (own === NO_WORKROOM) return []
-  return after
-    .filter(w => w !== own && !before.includes(w) && !made.includes(w))
-    .flatMap(w => {
-      const name = rooms.find(r => r.id === w)?.name
-      return name === undefined ? [] : [{ w, name }]
-    })
-    .map(({ w, name }) => ({
-      to: { workroom: name },
-      text: `Your workroom was assigned to the ticket ${ticketRef(ticket, project)}${
-        after[0] === w ? " as its lead" : ""
-      }.`,
-      noRecipient: "skip" as const,
-    }))
 }
 
 // 担当に新しく入れたワークルームのカレントワークを、このチケットにする指定（makeCurrent）
@@ -318,7 +282,7 @@ function laneForNewAssignees(
 export const TICKET_ADD = kit.defineAction({
   id: "ticket-add",
   title: "add ticket",
-  aiDescription: `Add a ticket to the project (its id). name is up to 50 characters, body is markdown. lane is a lane of the project by its id or name, or the word unsorted, tags are enabled tags of the project by their ids or names (left out or empty: no tag; no tag twice), story is a story of the project that is not closed, by its id, its label (such as S01) or its name (left out: no story), assignees are the workrooms by their ids or names, in order (the first is the lead; no workroom twice), priority is lowest, low, medium (the default), high or highest, volume (how much work it is) is xs, s, m, l or xl, or none (the default: not estimated yet). The done lane of the project cannot be chosen (tickets get there with ticket-complete). A lane that is named like the word unsorted is pointed at by its id. A refusal for a name that is not there lists the names and ids to choose from (for a lane, also its prompt). Read the prompts of the lanes and the tags of the project (read_records) and follow them. When adding a ticket, also read the stories of the project that are not closed (read_records, with their bodies) and give story the one whose aim, told in its body, the ticket serves; when none fits, leave story out. Refused when the project is closed. A workroom other than yours that becomes an assignee is told by an AI message (matomezu sends it when an AI has joined that workroom; you do not). Returns the ticket's id and number, the number with the prefix of the project as label (such as M-0001), and the lane, the tags, the story and the assignees as the ids they were taken for. ${MAKE_CURRENT_TEXT}`,
+  aiDescription: `Add a ticket to the project (its id). name is up to 50 characters, body is markdown. lane is a lane of the project by its id or name, or the word unsorted, tags are enabled tags of the project by their ids or names (left out or empty: no tag; no tag twice), story is a story of the project that is not closed, by its id, its label (such as S01) or its name (left out: no story), assignees are the workrooms by their ids or names, in order (the first is the lead; no workroom twice), priority is lowest, low, medium (the default), high or highest, volume (how much work it is) is xs, s, m, l or xl, or none (the default: not estimated yet). The done lane of the project cannot be chosen (tickets get there with ticket-complete). A lane that is named like the word unsorted is pointed at by its id. A refusal for a name that is not there lists the names and ids to choose from (for a lane, also its prompt). Read the prompts of the lanes and the tags of the project (read_records) and follow them. When adding a ticket, also read the stories of the project that are not closed (read_records, with their bodies) and give story the one whose aim, told in its body, the ticket serves; when none fits, leave story out. Refused when the project is closed. matomezu tells the AIs of the workrooms that become or stop being assignees, and the administrator's AI, of the change (you do not). Returns the ticket's id and number, the number with the prefix of the project as label (such as M-0001), and the lane, the tags, the story and the assignees as the ids they were taken for. ${MAKE_CURRENT_TEXT}`,
   target: TICKET.id,
   writes: [CURRENT_WORK.id, HISTORY_SUBJECT],
   reads: (args, actor) => [
@@ -386,12 +350,10 @@ export const TICKET_ADD = kit.defineAction({
       tags: tags.ids,
       ...(story === undefined ? {} : { story: story.id }),
     }
-    const messages = assignedMessages(ctx.actor, [], ticket.assignees, ticket, project, workroomsOf(ctx), made.rooms)
     const created = createRow({ id: ctx.newId(), ticket: id, at: ctx.now, by: createdBy }, ticket)
     return {
       next: ticket,
       others: [...others, created],
-      ...(messages.length > 0 ? { payloads: messages } : {}),
       result: {
         ticket: ticket.id,
         number: ticket.number,
@@ -529,19 +491,10 @@ export const TICKET_UPDATE = kit.defineAction({
     if ("declined" in others) return others
     // 待機指定はカレントワークに持つので、それだけを変えたらチケットは変えない（更新の時刻も動かさない）
     if (!changed) return { next: now, ...(others.length > 0 ? { others } : {}), result: {} }
-    const assigned = assignedMessages(
-      ctx.actor,
-      now.assignees,
-      next.assignees,
-      next,
-      project,
-      workroomsOf(ctx),
-      made.rooms,
-    )
     const messages =
       notify && args.bodyAppend !== undefined
-        ? notifyMessages(notify, args.bodyAppend, assigned, next, project, workroomsOf(ctx))
-        : assigned
+        ? notifyMessages(notify, args.bodyAppend, next, project, workroomsOf(ctx))
+        : []
     // レーンか担当が変わったら、移動の行を 1 行（書いた者を写せないときは、行を書く変更だけを断る）
     const by = byOf(ctx.actor, ctx)
     const moved = moveRow({ id: ctx.newId(), ticket: now.id, at: ctx.now, by: by ?? { kind: "user" } }, now, next)
