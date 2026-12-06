@@ -50,7 +50,7 @@ test("右クリックのメニューで重なり順を変えられ、選んだ�
   await page.getByRole("menuitem", { name: "最前面へ" }).click()
   await expect.poll(() => order(page)).toEqual(["e2", "e3", "e1"])
   await page.mouse.click(p.x, p.y, { button: "right" })
-  await page.getByRole("menuitem", { name: "消す" }).click()
+  await page.getByRole("menuitem", { name: "削除" }).click()
   await expect.poll(() => order(page)).toEqual(["e2", "e3"])
 })
 

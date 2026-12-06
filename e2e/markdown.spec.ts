@@ -401,13 +401,13 @@ test("スクロール位置は、初めて開いたページは先頭から。�
   await expect.poll(() => previewTop(page)).toBeCloseTo(kept, -1)
 })
 
-// 道具のアイコンの台のミニマップと、その見えている範囲の四角
+// 右プレスメニューの台のミニマップと、その見えている範囲の四角
 const map = (page: Page) => page.locator("[data-minimap=picker]")
 const mapSeen = (page: Page) => map(page).locator("[data-minimap-seen]")
 const previewScroller = (page: Page) => pane(page, "プレビュー").locator("[class*=scroll]")
 const sourceScroller = (page: Page) => pane(page, "ソース").locator("[class*=scroll]").first()
 
-// プレビューのペインの上（無ければ上の行の真ん中）で右ボタンを長押しして、道具のアイコンを出す（ソースのペインは字の右クリックのまま）
+// プレビューのペインの上（無ければ上の行の真ん中）で右ボタンを長押しして、右プレスメニューを出す（ソースのペインは字の右クリックのまま）
 async function openPicker(page: Page) {
   const shown = (await pane(page, "プレビュー").count()) > 0
   const box = (await (shown
@@ -443,7 +443,7 @@ test("ミニマップと拡大縮小は、プレビューを見せている間�
   await expect.poll(width).toBeCloseTo(w * 1.1, 0)
   expect(await fontSize()).toBe(sourceHeight)
   await page.keyboard.press("Escape")
-  // ソースだけ: ミニマップは出ない（道具のアイコンは出る）
+  // ソースだけ: ミニマップは出ない（右プレスメニューは出る）
   await page.getByRole("toolbar", { name: "ペイン" }).getByRole("button", { name: "ソースだけ" }).click()
   await openPicker(page)
   await expect(map(page)).toHaveCount(0)

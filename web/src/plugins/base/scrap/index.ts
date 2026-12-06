@@ -50,7 +50,7 @@ export const SCRAP_CUT_DIALOG = kit.defineDialogWith<{ page: string }>()({ id: "
 // スクラップを切り抜く: ページタブの右クリックなら、そのページ（{ page }）、紙の右クリックなら開いているページで、切り抜くダイアログを開く
 export const SCRAP_CUT_COMMAND = kit.defineCommand({
   id: "scrap-cut",
-  title: "Cut out a scrap",
+  title: "Cut out a scrap…",
   performs: [SCRAP_CUT.id],
   // 受けるのは、ページタブの右クリックのページか、紙の右クリックの所（使わない）
   run: (ctx, a, target: { page?: string; pointer?: unknown }) => {

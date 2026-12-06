@@ -140,6 +140,7 @@ export {
   OneLineText,
   OwnBookContentsView,
   opensOf,
+  PASTE_ICON,
   PageProblemsView,
   PageSettingsDialogView,
   type PageSettingsDialogViewProps,

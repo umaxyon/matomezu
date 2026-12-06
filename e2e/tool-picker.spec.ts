@@ -11,7 +11,7 @@ async function longPress(page: Page, at: { x: number; y: number }) {
   await expect(picker(page)).toBeVisible()
 }
 
-test("紙の上で右ボタンを長押しすると、ポインタの近くに道具のアイコンが出て、右クリックのメニューは出ない。ハンドを押すとハンドになる", async ({
+test("紙の上で右ボタンを長押しすると、ポインタの近くに右プレスメニューが出て、右クリックのメニューは出ない。ハンドを押すとハンドになる", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -132,15 +132,15 @@ test("分けて別の図面を開いても、道具は左右で同じ。左で�
   await expect(page.getByRole("button", { name: "ハンドツール" })).toHaveCount(2)
 })
 
-test("設定で長押しの時間を 500 ミリ秒にすると、300 ミリ秒では道具のアイコンが出ず、500 ミリ秒を過ぎると出る", async ({
+test("設定で長押しの時間を 500 ミリ秒にすると、300 ミリ秒では右プレスメニューが出ず、500 ミリ秒を過ぎると出る", async ({
   page,
 }) => {
   await page.clock.install()
   await openFirstBook(page)
   await openWith(page, "週次の振り返り")
   await openSettings(page)
-  await page.getByLabel("ツールの切り替えを出す長押しの時間（ミリ秒）").selectOption("500")
-  await expect(page.getByLabel("ツールの切り替えを出す長押しの時間（ミリ秒）")).toHaveValue("500")
+  await page.getByLabel("右プレスメニューを出す長押しの時間（ミリ秒）").selectOption("500")
+  await expect(page.getByLabel("右プレスメニューを出す長押しの時間（ミリ秒）")).toHaveValue("500")
   await page.keyboard.press("Escape")
   await backToBook(page)
   const at = await onPaper(page, 400, 300)

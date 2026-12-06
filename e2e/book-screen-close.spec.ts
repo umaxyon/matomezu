@@ -267,7 +267,7 @@ test("書庫の行の右クリックのメニューの「開く」の下に「�
   await expect(page.getByRole("button", { name: "書庫", exact: true }).first()).toBeVisible()
 })
 
-test("ブックスクリーンの紙の右クリックのメニューの「画面を分割」の下に「スクリーンを閉じる」があり、押すとブックスクリーンを閉じる", async ({
+test("ブックスクリーンの紙の右クリックのメニューの 3 行目（右プレスメニュー・スクラップを切り抜くの下）に「スクリーンを閉じる」があり、押すとブックスクリーンを閉じる", async ({
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
@@ -284,7 +284,7 @@ test("ブックスクリーンの紙の右クリックのメニューの「画�
     .first()
     .click({ button: "right", position: { x: 40, y: 40 } })
   const names = await page.getByRole("menu").getByRole("menuitem").allTextContents()
-  expect(names[names.indexOf("画面を分割") + 1]).toBe("スクリーンを閉じる")
+  expect(names[2]).toBe("スクリーンを閉じる")
   await page.getByRole("menuitem", { name: "スクリーンを閉じる" }).click()
   await expect(line).toBeVisible()
   await expect(tabOf(page, "あおのメモ")).toHaveCount(0)

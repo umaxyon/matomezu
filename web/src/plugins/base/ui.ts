@@ -113,7 +113,7 @@ import { STARTUP_ERROR } from "./startup-error/ui"
 import { STOPPED_MARK } from "./stopped-mark/ui"
 import { RICH_BAR_BOLD, RICH_BAR_COLORS, type RichBarProps, type TextAssist, type TextSuggester } from "./text/ui"
 import { TOAST_HOST } from "./toast-host/ui"
-import { TOOL_PICKER_WIDGET } from "./tool-picker/ui"
+import { TOOL_PICKER_ICONS, TOOL_PICKER_WIDGET } from "./tool-picker/ui"
 import { TOOL_ICONS, TOOL_SWITCH } from "./tool-switch/ui"
 import { TOOLBOX } from "./toolbox/ui"
 import { STALE_BUILD, UPDATE_CATEGORY } from "./update/ui"
@@ -316,6 +316,7 @@ export {
   useStandAway,
 } from "./stand/ui"
 export { usePlacesOnRelease } from "./toolbox/ui"
+export { PASTE_ICON } from "./utils/paste-icon"
 export {
   defineWideSearchMode,
   useWideSearch,
@@ -444,7 +445,7 @@ export {
 } from "./window/ui"
 export { defineWorkspace, STAGE_BASE_SLOTS } from "./workspace/ui"
 
-import { SCRAP_CARRY, SCRAP_DIALOG_VIEWS, SCRAP_TRAY_BUTTON, SCRAP_TRAY_FOLDER_VIEW } from "./scrap/ui"
+import { SCRAP_CARRY, SCRAP_DIALOG_VIEWS, SCRAP_ICONS, SCRAP_TRAY_BUTTON, SCRAP_TRAY_FOLDER_VIEW } from "./scrap/ui"
 export const BASE_UI = definePluginUi(BASE, {
   systemFolderIcons: LIBRARY_SYSTEM_FOLDER_ICONS,
   dialogViews: {
@@ -561,6 +562,8 @@ export const BASE_UI = definePluginUi(BASE, {
     ...LIBRARY_COMMAND_ICONS,
     ...SETTINGS_ICONS,
     ...WINDOW_ICONS,
+    ...SCRAP_ICONS,
+    ...TOOL_PICKER_ICONS,
   },
   commandIconLooks: LIBRARY_COMMAND_ICON_LOOKS,
   toolIcons: { ...TOOL_ICONS, ...BIRD_TOOL_ICONS },

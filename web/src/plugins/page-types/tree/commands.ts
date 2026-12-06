@@ -148,7 +148,7 @@ export const NODE_SIZE_EDIT = kit.defineCommand({
   id: "node-size-edit",
   performs: [NODE_UPDATE.id],
   permissionScope: "opened-page",
-  title: "Node size",
+  title: "Node size…",
   run: (ctx, a) => {
     const tree = treeAt(ctx)
     if (!tree) return

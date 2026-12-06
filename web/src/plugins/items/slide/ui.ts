@@ -1,7 +1,9 @@
 // 描画シェイプの見た目: アイテムごとのビューとアイコン
 import type { Point } from "../../../plugin-api"
 import { definePluginUi, defineWidget } from "../../../plugin-api/ui"
+import { PASTE_ICON } from "../../base/ui"
 import { SLIDE_PLUGIN } from "."
+import { SLIDE_PASTE_AT } from "./commands"
 import { ELLIPSE_ICON, FREE_LINE_ICON, RECTANGLE_ICON, STRAIGHT_LINE_ICON, TEXT_FRAME_ICON } from "./icons"
 import { kit } from "./kit"
 import { EllipseView, FreeLineView, RectangleView, StraightLineView, TextFrameView } from "./SlideItemViews"
@@ -35,6 +37,7 @@ export const SLIDE_UI = definePluginUi(SLIDE_PLUGIN, {
     [RECTANGLE.id]: { view: RectangleView, icon: RECTANGLE_ICON },
   },
   widgets: [SLIDE_LAYER, SLIDE_SHEET],
+  commandIcons: { [SLIDE_PASTE_AT.id]: PASTE_ICON },
 })
 
 declare module "../../../core/catalog" {

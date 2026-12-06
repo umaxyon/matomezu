@@ -32,7 +32,7 @@ test("バインダのタブの右クリックで、設定…・複製・削除�
     within(menu)
       .getAllByRole("menuitem")
       .map(m => m.textContent),
-  ).toEqual(["設定…", "複製", "削除…"])
+  ).toEqual(["右プレスメニューSpace", "設定…", "複製", "削除…"])
 })
 
 test("バインダの設定で紙を変えると、中のページ全部の紙が変わり、元に戻す 1 回で戻る", async () => {
@@ -74,12 +74,12 @@ test("空のバインダの設定では、紙のサイズと向きを押せな�
 test("フッタメニューの歯車は、スライドを開いていればスライドの設定、図面のページならページの設定を開く", () => {
   open()
   fireEvent.click(tab("提案"))
-  fireEvent.click(screen.getByRole("button", { name: "設定", hidden: true }))
+  fireEvent.click(screen.getByRole("button", { name: "設定…", hidden: true }))
   expect(screen.getByRole("dialog", { name: "スライドの設定" })).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "キャンセル" }))
   fireEvent.click(tab("図"))
-  expect(screen.queryByRole("button", { name: "設定", hidden: true })).toBeNull()
-  fireEvent.click(screen.getByRole("button", { name: "ページの設定", hidden: true }))
+  expect(screen.queryByRole("button", { name: "設定…", hidden: true })).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: "ページの設定…", hidden: true }))
   expect(screen.getByRole("dialog", { name: "ページの設定" })).toBeTruthy()
 })
 
@@ -87,7 +87,7 @@ test("ページ一覧のスライドの右クリックの「ページの設定�
   const { store } = open()
   act(() => store.actions.openPage("s1", "s-a"))
   fireEvent.contextMenu(screen.getByRole("button", { name: /二枚目/ }))
-  fireEvent.click(screen.getByRole("menuitem", { name: "ページの設定" }))
+  fireEvent.click(screen.getByRole("menuitem", { name: "ページの設定…" }))
   const dialog = screen.getByRole("dialog", { name: "ページの設定" })
   expect((within(dialog).getByLabelText("ページの名前") as HTMLInputElement).value).toBe("二枚目")
   expect(within(dialog).queryByLabelText("紙のサイズ")).toBeNull()

@@ -151,20 +151,20 @@ test("チケットカードの右クリックで、見ていない物（プロ�
 
   // ストーリーの無いチケットは、見ていない物のうちストーリーマップだけ
   await outside.click({ button: "right" })
-  await expect(rows).toHaveText(["ストーリーマップの表示"])
+  await expect(rows).toHaveText(["右プレスメニューSpace", "ストーリーマップの表示"])
   await page.keyboard.press("Escape")
   await expect(menu).toHaveCount(0)
 
   // ストーリーの中のチケットは、ストーリーのボードとストーリーマップ。押すとそのストーリーのボードへ（題の帯にストーリーの名前）
   await inside.click({ button: "right" })
-  await expect(rows).toHaveText(["ストーリーのボード表示", "ストーリーマップの表示"])
+  await expect(rows).toHaveText(["右プレスメニューSpace", "ストーリーのボード表示", "ストーリーマップの表示"])
   await rows.filter({ hasText: "ストーリーのボード表示" }).click()
   await expect(name).toHaveText(storyName)
   await expect(outside).toHaveCount(0)
 
   // ストーリーのボードでは、プロジェクトボードとストーリーマップ。押すとプロジェクトボードへ
   await inside.click({ button: "right" })
-  await expect(rows).toHaveText(["プロジェクトボードの表示", "ストーリーマップの表示"])
+  await expect(rows).toHaveText(["右プレスメニューSpace", "プロジェクトボードの表示", "ストーリーマップの表示"])
   await rows.filter({ hasText: "プロジェクトボードの表示" }).click()
   await expect(name).toHaveText("プロジェクトボード")
 

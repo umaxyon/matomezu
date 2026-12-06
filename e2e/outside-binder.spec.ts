@@ -104,7 +104,7 @@ test("ブックの外のバインダの歯車は「スライドの設定」を�
   const locked = page.waitForRequest(
     r => r.url().endsWith("/api/view") && JSON.stringify(r.postDataJSON()?.editLocks) === '{"n1":["n1"]}',
   )
-  await page.getByRole("button", { name: "設定", exact: true }).click()
+  await page.getByRole("button", { name: "設定…", exact: true }).click()
   const dialog = page.getByRole("dialog", { name: "スライドの設定" })
   await locked
   await expect(dialog.getByLabel("名前")).toHaveValue("発表スライド")

@@ -1,6 +1,6 @@
 // HTML のページ: AI の HTML を紙の幅の枠に描き、中身に合わせて下へ伸びる。スクリプトは動かず、外から物を読み込まない。
 // リンクは親が扱う（外のリンクは新しいタブ、#… は文書の中へスクロール）。鳥の道具で字を選ぶと、そのそばにスタンドが出て、伝言は原文の字の所に付く。
-// 検索の当たりは枠の中で光る。右クリックで HTML のページのメニューが出て、枠の中を押すと閉じる。右ボタンの長押しで道具のアイコンが出る。
+// 検索の当たりは枠の中で光る。右クリックで HTML のページのメニューが出て、枠の中を押すと閉じる。右ボタンの長押しで右プレスメニューが出る。
 // 紙は置かないが、スクロールする所（base/scroll-surface）で、ミニマップと拡大縮小が使える
 import { testBook, testPage } from "../test/lineup"
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
@@ -35,7 +35,7 @@ const iframeOf = (page: Page) => page.locator("iframe[title='説明']")
 const map = (page: Page) => page.locator("[data-minimap=picker]")
 const seen = (page: Page) => map(page).locator("[data-minimap-seen]")
 
-// 枠の上で右ボタンを長押しして、道具のアイコンとミニマップを出す
+// 枠の上で右ボタンを長押しして、右プレスメニューとミニマップを出す
 async function openPicker(page: Page) {
   const box = (await iframeOf(page).boundingBox())!
   await page.mouse.move(box.x + 300, Math.max(box.y, 0) + 200)
@@ -179,7 +179,7 @@ test("右クリックで HTML のページのメニューが出る。枠の中�
   await expect(page.getByRole("menu")).toHaveCount(0)
 })
 
-test("枠の中で右ボタンを長押しすると、道具のアイコンとミニマップと拡大縮小の帯が出て、右クリックのメニューは出ない。そのあとの短い右クリックはメニューを出す", async ({
+test("枠の中で右ボタンを長押しすると、右プレスメニューとミニマップと拡大縮小の帯が出て、右クリックのメニューは出ない。そのあとの短い右クリックはメニューを出す", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -201,7 +201,7 @@ test("枠の中で右ボタンを長押しすると、道具のアイコンと�
   await expect(page.getByRole("menuitem", { name: "ページの設定" })).toBeVisible()
 })
 
-test("枠の中で動かしたあとに Space を押すと、道具のアイコンは今のポインタの所に出る（枠に入る前の位置でない）", async ({
+test("枠の中で動かしたあとに Space を押すと、右プレスメニューは今のポインタの所に出る（枠に入る前の位置でない）", async ({
   page,
 }) => {
   await openFirstBook(page)

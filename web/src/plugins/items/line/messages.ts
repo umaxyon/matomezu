@@ -7,6 +7,7 @@ export const LINE_MESSAGES = defineMessages({
   "Update line": { en: "Update line", ja: "線を変える" },
   "Reconnect line": { en: "Reconnect line", ja: "線をつなぎ替える" },
   "Edit line": { en: "Edit line", ja: "線の編集" },
+  "Settings…": { en: "Settings…", ja: "設定…" },
   Route: { en: "Route", ja: "通り方" },
   Elbow: { en: "Elbow", ja: "折れ線" },
   Straight: { en: "Straight", ja: "直線" },

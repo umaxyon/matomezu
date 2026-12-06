@@ -1,4 +1,4 @@
-// 鳥の道具のアイコン（24 の四角の中に描く線）
+// 鳥の右プレスメニュー（24 の四角の中に描く線）
 import { icon } from "../utils/icon"
 import { BIRD_TOOL } from "."
 

@@ -27,6 +27,7 @@ export const TREE_MESSAGES = defineMessages({
   Delete: { en: "Delete", ja: "削除" },
   "Does not fit on the paper": { en: "Does not fit on the paper", ja: "紙に入りません" },
   "Node size": { en: "Node size", ja: "節の大きさ" },
+  "Node size…": { en: "Node size…", ja: "節の大きさ…" },
   "Node shape": { en: "Node shape", ja: "節の形" },
   Box: { en: "Box", ja: "箱" },
   Underline: { en: "Underline", ja: "下線" },

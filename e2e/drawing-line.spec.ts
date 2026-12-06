@@ -186,7 +186,7 @@ test("線をダブルクリックすると線の編集のダイアログが開�
   // 右クリックのメニューの「設定」でも開き、「線を消す」で消える
   await line.locator("polyline").last().dispatchEvent("contextmenu")
   const menu = page.getByRole("menu")
-  await expect(menu.getByRole("menuitem")).toHaveText(["設定", "削除Delete"])
+  await expect(menu.getByRole("menuitem")).toHaveText(["右プレスメニューSpace", "設定…", "削除Delete"])
   await menu.getByRole("menuitem", { name: "設定" }).click()
   await dialog.getByRole("button", { name: "線を消す" }).click()
   await expect(dialog).toBeHidden()

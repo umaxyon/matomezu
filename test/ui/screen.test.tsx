@@ -344,7 +344,7 @@ test("StrictMode で描いても、開いたダイアログは閉じない", asy
   expect(screen.getByRole("dialog", { name: /^新しい/ })).toBeTruthy()
 })
 
-test("図面の画面を右クリックすると押した位置にメニュー（一番上にページ全体を収める・初めの位置に戻す・画面の分割・スクリーンを閉じる、区切り線の下に貼り付け、区切り線の下にスクラップを切り抜く・ページの設定・ブックの設定）が出て、設定を押すと閉じて設定のダイアログが開く", () => {
+test("図面の画面を右クリックすると押した位置にメニュー（一番上に右プレスメニュー・スクラップを切り抜く・スクリーンを閉じる、区切り線の下にページ全体を収める・初めの位置に戻す・画面の分割、区切り線の下に貼り付け、区切り線の下にページの設定・ブックの設定）が出て、設定を押すと閉じて設定のダイアログが開く", () => {
   renderScreen()
   const paper = screen.getByRole("img", { name: "紙" })
   const notCanceled = fireEvent.contextMenu(paper, { clientX: 40, clientY: 50 })
@@ -355,18 +355,19 @@ test("図面の画面を右クリックすると押した位置にメニュー�
       .getAllByRole("menuitem")
       .map(b => b.textContent),
   ).toEqual([
+    "右プレスメニューSpace",
+    "スクラップを切り抜く…",
+    "スクリーンを閉じる",
     "ページ全体を収める",
     "初めの位置に戻すHome",
     "画面を分割",
-    "スクリーンを閉じる",
     "貼り付け",
-    "スクラップを切り抜く",
-    "ページの設定",
-    "ブックの設定",
+    "ページの設定…",
+    "ブックの設定…",
   ])
-  // 一番上の 3 つ（ページ全体を収める・初めの位置に戻す・画面の分割）の下と、貼り付けの下に区切り線
-  expect(within(menu).getAllByRole("separator")).toHaveLength(2)
-  fireEvent.click(within(menu).getByRole("menuitem", { name: "ブックの設定" }))
+  // 一番上の 3 つの下と、画面の分割の下と、貼り付けの下に区切り線
+  expect(within(menu).getAllByRole("separator")).toHaveLength(3)
+  fireEvent.click(within(menu).getByRole("menuitem", { name: "ブックの設定…" }))
   expect(screen.queryByRole("menu")).toBeNull()
   const dialog = screen.getByRole("dialog", { name: "ブックの設定" })
   fireEvent.click(within(dialog).getByRole("button", { name: "キャンセル" }))
@@ -379,7 +380,7 @@ test("ページの設定のダイアログの「ページを削除」は、確�
   const before = pages()
   const open = () => {
     fireEvent.contextMenu(screen.getByRole("img", { name: "紙" }))
-    fireEvent.click(screen.getByRole("menuitem", { name: "ページの設定" }))
+    fireEvent.click(screen.getByRole("menuitem", { name: "ページの設定…" }))
     fireEvent.click(screen.getByRole("button", { name: "ページを削除" }))
     return screen.getByRole("alertdialog", { name: "ページと中身が消えます" })
   }
@@ -411,7 +412,7 @@ test("認可ステップがページの削除を止めていれば、ページ�
   )
   renderScreen({ added: [keep] })
   fireEvent.contextMenu(screen.getByRole("img", { name: "紙" }))
-  fireEvent.click(screen.getByRole("menuitem", { name: "ページの設定" }))
+  fireEvent.click(screen.getByRole("menuitem", { name: "ページの設定…" }))
   expect((screen.getByRole("button", { name: "ページを削除" }) as HTMLButtonElement).disabled).toBe(true)
 })
 
@@ -579,7 +580,7 @@ test("紙の右クリックのメニューの「画面を分割」で分割し�
   const [left, right] = stages()
   fireEvent.contextMenu(within(left!).getByRole("img", { name: "紙" }), { clientX: 40, clientY: 50 })
   const menu = screen.getByRole("menu")
-  expect(within(menu).getAllByRole("menuitem")[2]?.textContent).toBe("ステージを閉じる")
+  expect(within(menu).getAllByRole("menuitem")[5]?.textContent).toBe("ステージを閉じる")
   fireEvent.click(within(menu).getByRole("menuitem", { name: "ステージを閉じる" }))
   expect(stages()).toEqual([right!])
 })
