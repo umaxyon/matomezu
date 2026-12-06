@@ -22,23 +22,23 @@ import (
 // submitDelay は、貼り付けてから Enter を送るまでの間（AI のプログラムが貼り付けを読み終えるのを待つ）
 const submitDelay = 100 * time.Millisecond
 
+// outputDrain は、AI のプログラムが終わってから、画面に残りの出力を書き終えるのを待つ上限
+const outputDrain = 2 * time.Second
+
 // host は、疑似端末の主
 type host struct {
 	mu   sync.Mutex // gate と、疑似端末への書き込み
 	gate Gate
-	ptmx *os.File
+	ptmx io.Writer
+	wait time.Duration // 打てるようになるのを待つ上限（TypeWait）
 }
 
 // Run は、args（実行ファイルと引数）を疑似端末の中で起動し、終わるまで利用者の端末と素通しする。
-// 返すのは AI のプログラムの終わりの値
-func Run(args []string) (int, error) {
+// ソケットは置き場 dir に置く。返すのは AI のプログラムの終わりの値
+func Run(args []string, dir string) (int, error) {
 	in := os.Stdin
 	if !term.IsTerminal(int(in.Fd())) || !term.IsTerminal(int(os.Stdout.Fd())) {
 		return 1, errors.New("matomezu run needs a terminal")
-	}
-	dir := SocketDir()
-	if dir == "" {
-		return 1, errors.New("no home folder for matomezu run")
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return 1, err
@@ -46,7 +46,7 @@ func Run(args []string) (int, error) {
 	if err := ownDir(dir); err != nil {
 		return 1, err
 	}
-	socket := SocketPath(os.Getpid())
+	socket := SocketPath(dir, os.Getpid())
 	_ = os.Remove(socket) // 同じプロセス id で前に動いた主の残り
 	ln, err := net.Listen("unix", socket)
 	if err != nil {
@@ -61,7 +61,7 @@ func Run(args []string) (int, error) {
 		return 1, err
 	}
 	defer ptmx.Close()
-	h := &host{ptmx: ptmx}
+	h := &host{ptmx: ptmx, wait: TypeWait}
 
 	old, err := term.MakeRaw(int(in.Fd()))
 	if err != nil {
@@ -78,11 +78,28 @@ func Run(args []string) (int, error) {
 			_ = pty.InheritSize(in, ptmx)
 		}
 	}()
+	// 端末を閉じた・止めるよう頼まれたときは、AI のプログラムに回し、その終わりを待って片付ける
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGHUP, syscall.SIGTERM)
+	defer signal.Stop(stop)
+	go func() {
+		for s := range stop {
+			_ = cmd.Process.Signal(s)
+		}
+	}()
 	go h.serve(ln)
-	go func() { _, _ = io.Copy(os.Stdout, ptmx) }()
+	drained := make(chan struct{})
+	go func() {
+		_, _ = io.Copy(os.Stdout, ptmx)
+		close(drained)
+	}()
 	go h.keys(in)
 
 	err = cmd.Wait()
+	select {
+	case <-drained:
+	case <-time.After(outputDrain):
+	}
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
 		return exit.ExitCode(), nil
@@ -162,9 +179,9 @@ func (h *host) handle(conn net.Conn) {
 	_, _ = conn.Write(append(b, '\n'))
 }
 
-// typeText は、打てるようになるまで typeWait まで待ち、入力欄に text を貼り付けて送る
+// typeText は、打てるようになるまで h.wait まで待ち、入力欄に text を貼り付けて送る
 func (h *host) typeText(session, text string) Result {
-	end := time.Now().Add(typeWait)
+	end := time.Now().Add(h.wait)
 	for {
 		h.mu.Lock()
 		switch h.gate.Check(session, time.Now()) {
@@ -193,7 +210,7 @@ func (h *host) typeText(session, text string) Result {
 
 // paste は、text を括弧付きの貼り付けで書き、少し置いて Enter を送る（h.mu を持って呼ぶ）
 func (h *host) paste(text string) error {
-	if _, err := h.ptmx.Write([]byte(string(pasteStart) + text + string(pasteEnd))); err != nil {
+	if _, err := h.ptmx.Write([]byte(string(pasteStart) + pasteText(text) + string(pasteEnd))); err != nil {
 		return err
 	}
 	time.Sleep(submitDelay)

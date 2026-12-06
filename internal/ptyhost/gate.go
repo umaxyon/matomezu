@@ -1,6 +1,9 @@
 package ptyhost
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // Phase は、AI のプログラムのフックが知らせた、今のターンの様子
 type Phase string
@@ -76,4 +79,21 @@ func (g *Gate) Check(session string, now time.Time) Verdict {
 		return VerdictWait
 	}
 	return VerdictType
+}
+
+// pasteText は、貼り付ける文 text から、キーとして効いてしまう物を除く。
+// 文はほかのホストの AI からも届くので、ESC（貼り付けの終わりの列を含む）と、改行・タブのほかの制御文字を除き、改行は \n にそろえる
+func pasteText(text string) string {
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == '\r':
+			return '\n'
+		case r == '\n' || r == '\t':
+			return r
+		case r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0):
+			return -1
+		}
+		return r
+	}, text)
 }

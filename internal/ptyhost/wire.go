@@ -14,7 +14,7 @@ import (
 )
 
 // 疑似端末の主（Run）と、その中の AI のプログラムのフック・渡すコマンドとのやり取り。
-// 主は、利用者ごとのフォルダ（0700）に自分のプロセス id の名前でソケットを置いて待つ。中のプロセスは、親をたどって当たったプロセス id の
+// 主は、置き場（利用者だけが触れるフォルダ。cmd/matomezu が渡す）に自分のプロセス id の名前でソケットを置いて待つ。中のプロセスは、親をたどって当たったプロセス id の
 // ソケットを使う（AI のプログラムは MCP に環境変数を継がないことがあり、共有の常駐の下のプロセスに継がれることもあるので、環境変数では渡さない）。
 // 1 本の接続で 1 往復（1 行の JSON）
 
@@ -39,8 +39,8 @@ const (
 	Absent    Result = "absent"    // その会話はここに無い
 )
 
-// typeWait は、主が文を打てるようになるのを待つ上限（渡すコマンドの持ち時間より短く）
-const typeWait = 20 * time.Second
+// TypeWait は、主が文を打てるようになるのを待つ上限（渡すコマンドの持ち時間より短く）
+const TypeWait = 20 * time.Second
 
 // Notify は、ソケット socket の主に、フックの出来事 event（セッション id session）を知らせる
 func Notify(ctx context.Context, socket string, event Event, session string) error {
@@ -88,32 +88,28 @@ func roundTrip(ctx context.Context, socket string, req request) (reply, error) {
 	return got, nil
 }
 
-// SocketDir は、主がソケットを置く、利用者ごとのフォルダ（ホームの下の .matomezu/run）。
-// AI のプログラムは、MCP に HOME のほかの環境変数を継がないことがあるので、ホームだけで決める
-func SocketDir() string {
-	h, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(h, ".matomezu", "run")
+// SocketPath は、置き場 dir の、プロセス id pid の主のソケットのパス
+func SocketPath(dir string, pid int) string {
+	return filepath.Join(dir, strconv.Itoa(pid)+".sock")
 }
 
-// SocketPath は、プロセス id pid の主のソケットのパス
-func SocketPath(pid int) string {
-	return filepath.Join(SocketDir(), strconv.Itoa(pid)+".sock")
-}
-
-// FindSocket は、親の列 ancestors（近い順のプロセス id）のうち、主のソケットがある最初の物のパス（無ければ空）。
-// フォルダが自分の物で、ほかの利用者が読み書きできないときだけ探す
-func FindSocket(ancestors []int) string {
-	if SocketDir() == "" || ownDir(SocketDir()) != nil {
+// FindSocket は、置き場 dir で、親の列 ancestors（近い順のプロセス id）のうち、つながる主のソケットがある最初の物のパス（無ければ空）。
+// 置き場が自分の物で、ほかの利用者が触れないときだけ探す。つながらないソケット（主が片付けずに終わった残り）は飛ばす
+func FindSocket(dir string, ancestors func() []int) string {
+	if dir == "" || ownDir(dir) != nil {
 		return ""
 	}
-	for _, pid := range ancestors {
-		path := SocketPath(pid)
-		if st, err := os.Lstat(path); err == nil && st.Mode()&os.ModeSocket != 0 {
-			return path
+	for _, pid := range ancestors() {
+		path := SocketPath(dir, pid)
+		if st, err := os.Lstat(path); err != nil || st.Mode()&os.ModeSocket == 0 {
+			continue
 		}
+		conn, err := net.DialTimeout("unix", path, time.Second)
+		if err != nil {
+			continue
+		}
+		_ = conn.Close()
+		return path
 	}
 	return ""
 }
