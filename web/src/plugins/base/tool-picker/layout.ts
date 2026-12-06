@@ -43,7 +43,7 @@ export function withButtons(layout: PickerLayout, at: Point, m: number, view: Si
   const span = m * ICON + (m - 1) * GAP
   const x = clamp(at.x - span / 2, MARGIN, view.w - span - MARGIN)
   // 道具もミニマップも無ければ、ポインタの下（入らなければ上）に横 1 列
-  if (alone(layout)) return placeRow(layout, x, [at.y + AWAY, at.y - AWAY - ICON], m, view)
+  if (buttonsOnly(layout)) return placeRow(layout, x, [at.y + AWAY, at.y - AWAY - ICON], m, view)
   const tools = groupBox(layout.slots, layout.map)
   if (layout.lay !== "row") {
     // 縦並びは、ミニマップ（無ければ道具の列）の外側に縦 1 列
@@ -110,14 +110,14 @@ function firstInMiddle(places: Point[]): Point[] {
 // ポインタから見て向こう側へ PASS_DIST より通り過ぎたか。ポインタを挟んだ 2 つを 1 つの枠にすると、向こう側が決まらないので別々に測る。
 // 縦並びの外側に置いた右プレスボタンは、ポインタから見て同じ側なので、道具の並びと 1 つの枠にする）
 export function leftPicker(layout: PickerLayout, at: Point, p: Point): boolean {
-  if (alone(layout)) return layout.buttons.length === 0 || leftBox(groupBox(layout.buttons, null), "row", at, p)
+  if (buttonsOnly(layout)) return layout.buttons.length === 0 || leftBox(groupBox(layout.buttons, null), "row", at, p)
   if (layout.outside) return leftBox(groupBox([...layout.slots, ...layout.buttons], layout.map), layout.lay, at, p)
   const tools = leftBox(groupBox(layout.slots, layout.map), layout.lay, at, p)
   return tools && (layout.buttons.length === 0 || leftBox(groupBox(layout.buttons, null), "row", at, p))
 }
 
 // 道具のアイコンもミニマップも並べない置き方か（道具の組が無い所。右プレスボタンだけ）
-const alone = (layout: PickerLayout): boolean => layout.slots.length === 0 && layout.map === null
+const buttonsOnly = (layout: PickerLayout): boolean => layout.slots.length === 0 && layout.map === null
 
 // アイコン slots と枠 map（無ければ null）を合わせた枠
 function groupBox(slots: readonly Point[], map: Rect | null): Rect {

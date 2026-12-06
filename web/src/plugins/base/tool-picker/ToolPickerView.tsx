@@ -15,9 +15,9 @@ import type { Point } from "../../../core/geom"
 import { NO_STAGE } from "../../../core/stage"
 import { NO_TOOL, toolDef, toolsIn } from "../../../core/tools"
 import { bookScreenCurrent, screenOf, shownScreens, stageIn } from "../../../core/window"
-import { commandDef, isShown } from "../../../store/commands"
+import { commandDef, pickerButtonsAt, pickerOpenableAt } from "../../../store/commands"
 import { openedAt } from "../../../store/dialogs"
-import { pickerOpenable, pickerToolSetAt } from "../../../store/picker"
+import { pickerToolSetAt } from "../../../store/picker"
 import { toolAt, toolUsableAt } from "../../../store/tools-at"
 import { useCommand } from "../../../ui/commands"
 import { suppressContextMenu } from "../../../ui/context-menu"
@@ -76,9 +76,7 @@ export function ToolPickerView() {
       if (s.dialog !== null || s.picker !== null) return []
       const stages = bookScreenCurrent(s.window) ? screenOf(s.window).stages.map(st => st.id) : []
       const plain = shownScreens(catalog, s.window).filter(id => s.window.screens.some(x => x.id === id && !x.stages))
-      return [...stages, ...plain].filter(at =>
-        pickerOpenable(catalog, s, at, (p, c) => isShown(defs, s, p, c as never)),
-      )
+      return [...stages, ...plain].filter(at => pickerOpenableAt(defs, s, at))
     }),
   )
   const pressableRef = useRef(pressable)
@@ -214,11 +212,7 @@ function Picker({ last }: { last: { current: Point | null } }) {
   // 右プレスボタン（UI マッピングの pickerMenu のうち、開いた所で今出すコマンド）。並べる数は開いたときに決める
   const defs = useInstance()
   const buttons = useMatomezuState(
-    useShallow(s =>
-      place === undefined
-        ? []
-        : (s.pickerMenu.filter(c => isShown(defs, s, place, c as never)) as PickerMenuCommandId[]),
-    ),
+    useShallow(s => (place === undefined ? [] : (pickerButtonsAt(defs, s, place) as PickerMenuCommandId[]))),
   )
   // 名前を出す物（道具のアイコンの番号か、右プレスボタンのコマンド）
   const [hover, setHover] = useState<number | PickerMenuCommandId | null>(null)
@@ -315,6 +309,7 @@ function Picker({ last }: { last: { current: Point | null } }) {
       className={styles.overlay}
       role="toolbar"
       aria-label={t("Right-press menu")}
+      data-picker
       onPointerDown={e => {
         if (e.target !== e.currentTarget) return
         if (e.button === 2) suppressContextMenu()

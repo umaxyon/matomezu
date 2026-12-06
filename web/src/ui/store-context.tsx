@@ -12,7 +12,7 @@ import type { Actions } from "../store/actions"
 import type { Catalog } from "../store/plugin"
 import type { MatomezuInstance, MatomezuState } from "../store/state"
 import { type AddedPlace, addedPlaces, alwaysShownIds, withMappingChanges, withOpeners } from "./arrangement"
-import { type LayoutDef, STOPPED_SLOT, shownLayout, skipAbsent } from "./layout"
+import { type LayoutDef, type PickerMenuCommandId, STOPPED_SLOT, shownLayout, skipAbsent } from "./layout"
 import { type AnyPluginUi, assembleUiOf, type UiCatalog } from "./plugin"
 import { type StoppedViews, StoppedViewsContext } from "./plugin-view-boundary"
 
@@ -137,7 +137,7 @@ export function useInstance(): MatomezuInstance {
 }
 
 const NO_WARNINGS: readonly Warning[] = []
-const NO_PICKER_MENU: readonly string[] = []
+const NO_PICKER_MENU: readonly PickerMenuCommandId[] = []
 
 // 画面の warning（UI マッピングを作るときに見つかった物と、持ち主のプラグインが組み込まれていないので UI マッピングで除いた物）
 export function useLayoutWarnings(): readonly Warning[] {

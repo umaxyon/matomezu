@@ -6,6 +6,8 @@ import { screenOf, screenOfStage } from "../../web/src/core/window"
 import { currentStage } from "../../web/src/core/workspace"
 import { isShown } from "../../web/src/store/commands"
 import { NO_STAGE } from "../../web/src/store/dialogs"
+import { pluginKit } from "../../web/src/store/kit"
+import { definePlugin } from "../../web/src/store/plugin"
 import { newStore, sizedStore } from "../support"
 
 test("変わらない操作では知らせない", () => {
@@ -160,7 +162,7 @@ test("道具の組の無い所でも、右プレスボタンのどれかが出�
   const center = state.getState().window.screens.find(s => s.stages === undefined)?.id as string
   store.setPluginState(CONTENT_AREA, center, "@matomezu/control-center:library-area")
   expect(isShown(store as never, state.getState(), center, PICKER_OPEN_COMMAND)).toBe(false)
-  store.setPickerMenu([MAILBOX_GO])
+  store.setPickerMenu([MAILBOX_GO as CommandId])
   // 書庫の画面（道具を使わない）でも開ける
   expect(isShown(store as never, state.getState(), center, PICKER_OPEN_COMMAND)).toBe(true)
   actions.openPicker(center, null)
@@ -185,4 +187,59 @@ test("右プレスボタンに、右プレスメニューを開くコマンド�
   store.setPluginState(CONTENT_AREA, center, "@matomezu/control-center:library-area")
   store.setPickerMenu([PICKER_OPEN_COMMAND])
   expect(isShown(store as never, state.getState(), center, PICKER_OPEN_COMMAND)).toBe(false)
+  // ほかのボタンと並べれば、内側の問いが外側の答えを消さない
+  store.setPickerMenu([PICKER_OPEN_COMMAND, MAILBOX_GO as CommandId])
+  expect(isShown(store as never, state.getState(), center, PICKER_OPEN_COMMAND)).toBe(true)
+})
+
+test("右プレスボタンが出ていても、開いたステージのページが替わる・印刷プレビューにすると閉じる", () => {
+  const store = sizedStore()
+  const { state, actions } = store
+  store.setPickerMenu([MAILBOX_GO as CommandId])
+  actions.openPicker("s1", null)
+  actions.openBook("s1", "b2")
+  expect(state.getState().picker).toBeNull()
+  actions.openPicker("s1", null)
+  expect(state.getState().picker).not.toBeNull()
+  actions.openPrintPreview("s1")
+  expect(state.getState().picker).toBeNull()
+})
+
+const probe = pluginKit("probe", { Probe: { en: "Probe" } })
+
+test("右プレスボタンの when が窓とプラグイン状態のほかを読んでも、出なくなれば閉じる（ボタンが 1 つも無い右プレスメニューを残さない）", () => {
+  const store = sizedStore()
+  const { state, actions } = store
+  const first = state.getState().settings
+  const go = probe.defineScreenCommand({ id: "go", title: "Probe", run: () => {}, when: ctx => ctx.settings === first })
+  store.use([definePlugin(probe.plugin({ commands: [go] }))])
+  const center = state.getState().window.screens.find(s => s.stages === undefined)?.id as string
+  store.setPluginState(CONTENT_AREA, center, "@matomezu/control-center:library-area")
+  store.setPickerMenu([go.id as CommandId])
+  actions.openPicker(center, null)
+  expect(state.getState().picker).not.toBeNull()
+  const now = state.getState()
+  store.receive(
+    {
+      pages: Object.values(now.pages),
+      folders: Object.values(now.folders),
+      settings: { "@matomezu/base:tool-picker-hold": 500 },
+    },
+    [],
+  )
+  expect(state.getState().settings).not.toBe(first)
+  expect(state.getState().picker).toBeNull()
+})
+
+test("右プレスボタンだけで開いた右プレスメニューも、開いたスクリーンを閉じると閉じる（カレントスクリーンのボタンで開いたままにしない）", () => {
+  const store = sizedStore()
+  const { state, actions } = store
+  store.setPickerMenu([MAILBOX_GO as CommandId])
+  actions.command("s1", "@matomezu/base:library-open")
+  const library = state.getState().window.screens.find(s => s.def === "@matomezu/base:library-screen")?.id as string
+  actions.openPicker(library, null)
+  expect(state.getState().picker).toMatchObject({ stage: NO_STAGE, screen: library })
+  actions.command(library, "@matomezu/base:library-screen-close")
+  expect(state.getState().window.screens.some(s => s.id === library)).toBe(false)
+  expect(state.getState().picker).toBeNull()
 })
