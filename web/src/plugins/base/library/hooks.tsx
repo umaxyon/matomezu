@@ -98,7 +98,7 @@ export function useChooseOf(
   return { choosing, chosen: look === 1, faded: look === 3 }
 }
 
-// フォルダの下に映す物: 作業机（ワークルームのフォルダの下）と、システムフォルダの下に映すバックヤードと、映す行（名前も引く）。中身が同じなら同じ値のまま
+// フォルダの下に映す物: 作業机（ワークルームのフォルダの下）と、システムフォルダの下に映すバックヤードと、shownRows の行（名前も引く）。中身が同じなら同じ値のまま
 export function useLibraryShown(): LibraryShown {
   const catalog = useCatalog().core
   const naming = useReadNaming()
@@ -137,7 +137,7 @@ export const NO_FOLDER = "none"
 export function useFolderEntries(folder: string): readonly FolderEntry[] | typeof NO_FOLDER {
   const entries = useLibraryRows(folder, (s, naming) =>
     rowsIn(s, folder, naming, NOTHING_SHOWN).flatMap((r): FolderEntry[] =>
-      r.kind === "reference" || r.kind === "shown" ? [] : [{ id: r.id, kind: r.kind, name: r.title }],
+      r.kind === "reference" || r.kind === "shownRow" ? [] : [{ id: r.id, kind: r.kind, name: r.title }],
     ),
   )
   return useMatomezuState(s => s.folders[folder] !== undefined) ? entries : NO_FOLDER

@@ -33,7 +33,7 @@ import { type DeskPlace, deskBookRowId, deskEntryRowId, deskPlaceOf, deskRowId, 
 // 行 1 つ（描くのに要る物だけ）。title は名前（名前の無い物は NO_TITLE）、type はページのタイプの id（バインダなら入れるページのタイプ。無ければ NO_TYPE）、
 // readable は読めるか（表に無い物は false）。参照エントリの行（kind が reference。ブックの中身にだけ出る）は、id が参照エントリの id、名前とタイプが指す先の物
 // （指す先の行が無ければ NO_TITLE）。映す行（kind が record。システムフォルダの下に映す。shown-row-defs.ts）は、id が持ち主の決めた行の id
-export type RowKind = EntryKind | "reference" | "shown"
+export type RowKind = EntryKind | "reference" | "shownRow"
 export interface LibraryRow {
   kind: RowKind
   id: string
@@ -172,11 +172,11 @@ const shownChild = (folders: Folders, r: AnyEntryRef): DeskChild => ({
 // 映す行 r（中へ入れない。子の行があればツリーで開け、ブックの絵で描く。なければ、タイプのページの絵か、タイプに依らないページの絵で描く）
 const shownRowChild = (r: ShownRow): DeskChild => ({
   id: r.id,
-  kind: "shown",
+  kind: "shownRow",
   holds: false,
   ...(r.rows === undefined ? {} : { childRows: true as const }),
   row: () => ({
-    kind: "shown",
+    kind: "shownRow",
     id: r.id,
     title: r.title,
     type: r.type ?? NO_TYPE,
@@ -389,4 +389,4 @@ export function unreadableRowsOf(
 
 // 行の中へ入れるか（中身の一覧にその中身を出せるか）: フォルダ・ブック・バインダで、表に在る物
 export const holdsRows = (row: LibraryRow): boolean =>
-  row.kind !== "page" && row.kind !== "shown" && row.readable && row.nothingIn !== true
+  row.kind !== "page" && row.kind !== "shownRow" && row.readable && row.nothingIn !== true

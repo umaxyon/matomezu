@@ -54,7 +54,7 @@ test("スクラップトレイの下に、スクラップを切り抜いた新�
   const { store, tray, shown } = setup()
   const s = store.state.getState()
   const rows = rowsIn(s, tray, NAMING, shown())
-  expect(rows.map(r => r.kind)).toEqual(["shown", "shown"])
+  expect(rows.map(r => r.kind)).toEqual(["shownRow", "shownRow"])
   const pageTitle = (id: string) => s.pages[id]?.title ?? ""
   expect(rows[0]!.title.endsWith(pageTitle("b2-p1"))).toBe(true)
   expect(rows[1]!.title.endsWith(pageTitle("p1"))).toBe(true)
@@ -69,7 +69,7 @@ test("書庫の検索は、スクラップの行を名前で見つけ、スク�
   const { store, tray, shown } = setup()
   const s = store.state.getState()
   const [newest] = rowsIn(s, tray, NAMING, shown())
-  const found = foundRowsOf(s, newest!.title, NAMING, shown()).filter(r => r.kind === "shown")
+  const found = foundRowsOf(s, newest!.title, NAMING, shown()).filter(r => r.kind === "shownRow")
   expect(found.map(r => [r.id, r.holder])).toEqual([[newest!.id, tray]])
 })
 

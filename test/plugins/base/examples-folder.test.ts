@@ -49,7 +49,7 @@ test("サンプルのフォルダの下に、作例を名乗ったタイプの�
   const flowchart = rows.find(r => r.id === FLOWCHART_ROW)!
   // タイプの行の id からタイプを引ける。作例の行はタイプの行でない
   expect([typeOfRow(FLOWCHART_ROW), typeOfRow(BRANCH)]).toEqual([FLOWCHART, undefined])
-  expect(flowchart).toMatchObject({ kind: "shown", childRows: true })
+  expect(flowchart).toMatchObject({ kind: "shownRow", childRows: true })
   expect(rowsIn(s, FLOWCHART_ROW, NAMING, shown()).map(r => [r.id, r.type])).toContainEqual([BRANCH, FLOWCHART])
   // タイプの行は中へ入らない（holds は false）が、ツリーで開ける。作例の行は開けず、選ぶとサンプルのフォルダを開いたまま選ぶ（持つ所はサンプルのフォルダ）
   const tree = treeRowsOf(s.folders, [HOME_ID, folder, FLOWCHART_ROW], false, shown())

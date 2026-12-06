@@ -564,7 +564,7 @@ function ContentEntry({
   const nameOf = useNameOf()
   const { onClick, ...marks } = pressProps
   // システムフォルダの下に映す行は、選ぶ・開く・消す（Delete）だけ（動かす・ファイルを落とす・右クリックのメニューは無い）
-  const shownRow = row.kind === "shown"
+  const shownRow = row.kind === "shownRow"
   return (
     <RowPressOf row={row} click={onClick} open={onOpen}>
       {press => (
@@ -616,7 +616,7 @@ function TreeNode({
   const unfolds = unfoldable(row.id, holds) || row.childRows === true
   const open = unfolds && handlers.shown.has(row.id)
   // システムフォルダの下に映す行は、選ぶ・開く・消す（Delete）だけ（動かす・ファイルを落とす・右クリックのメニューは無い）
-  const shownRow = row.kind === "shown"
+  const shownRow = row.kind === "shownRow"
   return (
     <RowPressOf
       row={row}
