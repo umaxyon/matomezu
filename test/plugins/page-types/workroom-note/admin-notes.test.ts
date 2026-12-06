@@ -117,7 +117,7 @@ test("管理者ノートの行は、管理者の AI と利用者だけが書け�
   const id = first.result?.line as string
   expect(x.line(id)).toEqual({
     id,
-    workroom: "admin",
+    role: "admin",
     page,
     text: "起票はレーンを決めて",
     at: "2026-12-06T00:00:00.000Z",
@@ -243,4 +243,12 @@ test("管理者がいないときは、ワークルームの無い AI も、ど�
     expect(x.act(actor, "@matomezu/base:entry-rename", { entry: page, title: "y" })).toMatchObject({ ok: false })
   }
   expect(x.act(USER, "@matomezu/workroom-note:note-line-add", { kind: "admin", text: "x", page }).ok).toBe(true)
+})
+
+test("行は、書けるワークルーム workroom か役 role の、どちらか 1 つだけを持つ", () => {
+  const line = { id: "l", page: "p", text: "t", at: "2026-12-06T00:00:00Z" }
+  expect(NOTE_LINE.record.safeParse({ ...line, workroom: "a" }).success).toBe(true)
+  expect(NOTE_LINE.record.safeParse({ ...line, role: "admin" }).success).toBe(true)
+  expect(NOTE_LINE.record.safeParse({ ...line, workroom: "a", role: "admin" }).success).toBe(false)
+  expect(NOTE_LINE.record.safeParse(line).success).toBe(false)
 })
