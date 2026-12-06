@@ -68,7 +68,7 @@ export function capped(cmd: string[], gb: number, can = capUsable() && prepareSl
 }
 
 // 枠 name の中で起こすときに、コマンドの頭に付ける語
-export const scopeHead = (name: SliceName): string[] => [
+const scopeHead = (name: SliceName): string[] => [
   "systemd-run",
   "--user",
   "--scope",
@@ -96,7 +96,7 @@ export function selfInMatomezu(): boolean {
 // ---- 動いているセッションを枠へ移す ----
 
 export type Proc = { pid: number; ppid: number; argv: string[]; cwd: string; cgroup: string }
-export type Move = { unit: string; pids: number[] }
+type Move = { unit: string; pids: number[] }
 
 const AI = new Set(["claude", "codex"])
 const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1)
@@ -178,7 +178,7 @@ const commonDir = (cwd: string) =>
   }).stdout?.trim() ?? ""
 
 // このリポジトリの worktree で枠の外に動くセッションと、移す物
-export function sessionsToAdopt(): Move[] {
+function sessionsToAdopt(): Move[] {
   const mine = commonDir(import.meta.dir)
   const seen = new Map<string, boolean>()
   const ours = (cwd: string) => {
@@ -189,7 +189,7 @@ export function sessionsToAdopt(): Move[] {
 }
 
 // このリポジトリの worktree で枠の外に動くセッションを、子ごとセッションの枠へ移す。移せなかった物を返す
-export function adopt(): string[] {
+function adopt(): string[] {
   if (!capUsable() || !prepareSlice("sessions")) return []
   const failed: string[] = []
   for (const move of sessionsToAdopt()) {
