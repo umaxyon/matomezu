@@ -8,7 +8,16 @@ import { withChanges } from "../../web/src/core/folders-changes"
 import { changesByCause } from "../../web/src/core/history"
 import { normalizedLibrary } from "../../web/src/core/perform-library"
 import { performIn, type World } from "../../web/src/core/perform-world"
-import { deadReferences, referable, referableIn, targetInSight, UNSEEN } from "../../web/src/core/references"
+import {
+  deadReferences,
+  REFERABLE,
+  referable,
+  referableIn,
+  referenceCheck,
+  referenceCheckIn,
+  targetInSight,
+  UNSEEN,
+} from "../../web/src/core/references"
 import type { AnyPage } from "../../web/src/core/schema/book"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { CORE_CATALOG, libraryWith, sequence } from "../support"
@@ -183,6 +192,50 @@ test("置けるか（referable と、フォルダの表だけで答える refera
   const trashed = after(world, "entry-trash", { entry: "B" }) as World
   expect(referable(trashed, "B", { kind: "page", id: "a1" })).toBe(false)
   expect(referableIn(trashed.folders, "B", { kind: "page", id: "a1" })).toBe(false)
+})
+
+test("置けない訳（referenceCheck）は、当たった決まりを 1 つ答える。フォルダの表だけで答える referenceCheckIn は、指す先の行が無いことを見ない", () => {
+  const world = start()
+  const yard = {
+    ...world,
+    pages: { ...world.pages, w1: drawingPage("w1", { title: "w" }) },
+    folders: {
+      ...world.folders,
+      yard: { folderRole: "backyard", id: "yard", lineup: [{ kind: "book", id: "W" }] },
+      W: { folderRole: "book", id: "W", title: "W", lineup: [{ kind: "page", id: "w1" }] },
+    },
+  } as unknown as World
+  const page = (id: string) => ({ kind: "page", id }) as const
+  const { o1: _, ...pagesWithoutO1 } = world.pages
+  const unread = { ...world, pages: pagesWithoutO1 }
+  expect([
+    referenceCheck(world, "B", page("a1")),
+    referenceCheck(world, "a1", page("o1")),
+    referenceCheck(after(world, "entry-trash", { entry: "B" }) as World, "B", page("a1")),
+    referenceCheck(yard, "W", page("a1")),
+    referenceCheck(added(world, page("a1")) as World, "B", page("a1")),
+    referenceCheck(world, "B", page("none")),
+    referenceCheck(world, "B", { kind: "binder", id: "a1" }),
+    referenceCheck(after(world, "entry-trash", { entry: "o1" }) as World, "B", page("o1")),
+    referenceCheck(yard, "B", page("w1")),
+    referenceCheck(world, "B", page("s1")),
+    referenceCheck(world, "B", page("b1")),
+    referenceCheck(unread, "B", page("o1")),
+  ]).toEqual([
+    REFERABLE,
+    "not-book",
+    "book-out-of-sight",
+    "book-in-backyard",
+    "referred-already",
+    "no-target",
+    "no-target",
+    "target-out-of-sight",
+    "target-in-backyard",
+    "page-in-binder",
+    "inside-book",
+    "target-unread",
+  ])
+  expect(referenceCheckIn(unread.folders, "B", page("o1"))).toBe(REFERABLE)
 })
 
 test("画面の履歴の段の持ち主: 指す先を消されて参照エントリが外れただけのブックの分は、消した側の分に寄せる。ほかにも変わったブックは寄せない", () => {

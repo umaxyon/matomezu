@@ -37,6 +37,7 @@ import {
 import { CONTEXT_MENU_STATES, MENU_CLOSE, MENU_KEYS, type PRESSED_ANCHOR } from "./context-menu"
 import { DIALOG_CLOSE, DIALOG_KEYS, DIALOG_SUBMIT } from "./dialog-host"
 import { HISTORY_KEYS, HISTORY_REVERT, REDO, UNDO } from "./history"
+import { IMAGE_VIEW_DIALOG } from "./image-attach"
 import { kit } from "./kit"
 // 拡張ポイントに書き足したメソッド labelOf の型（label/index.ts の declare module）
 import type {} from "./label"
@@ -139,7 +140,6 @@ import {
 // 拡張ポイントに書き足したフィールド shown の型（mail/shown.ts の declare module）
 import type {} from "./mail"
 import {
-  IMAGE_VIEW_DIALOG,
   INBOX_AI,
   INBOX_SECTION,
   INBOX_SECTION_CHECK,
@@ -195,6 +195,9 @@ import {
   RECIPIENT_PRESENT,
   TELL_AI,
 } from "./note"
+
+export type { QuickActions, QuickPerform } from "./note"
+
 // 拡張ポイントに書き足したフィールド listed の型（outbox/listed.ts の declare module）
 import type {} from "./outbox"
 import {
@@ -237,15 +240,19 @@ import {
   VARIABLE_PAGES,
 } from "./pages"
 import {
+  ADMIN_BOOK,
+  ADMIN_BOOK_PERMISSION,
   ADMIN_MARK,
   ADMIN_SET,
   CONTEXT_SCALE,
+  FOLLOW_ADMIN_BOOK,
   FOLLOW_HANDOFF_GONE,
   FOLLOW_WORK_CHANGED,
   FOLLOW_WORK_ENDED,
   FOLLOW_WORK_RENAMED,
   FOLLOW_WORKROOM_BOOK,
   JOIN_REQUEST_DIALOG,
+  NOTIFY_ADMIN_CHANGE,
   PARTICIPANT,
   PARTICIPANT_ACCEPT,
   PARTICIPANT_ALIVE,
@@ -440,6 +447,7 @@ export { OUTBOX_LETTER_WRITE_DIALOG } from "./mail"
 // Markdown の原文を読む・描いた文書が使う物（ほかのプラグインが使う。追加プラグインには matomezu から出す）
 export {
   drawsMarkdownImage,
+  isSourceText,
   MARKDOWN_DOCUMENT_TOKENS,
   MARKDOWN_PANE_MODES,
   type MarkdownAlign,
@@ -457,6 +465,7 @@ export {
   type SoftBreak,
   softBreakOf,
   splitWords,
+  visibleTextIn,
   type WordFinder,
   type WordLink,
   type WordMatch,
@@ -473,7 +482,6 @@ export {
   type AiDrawnPage,
   addPageIn,
   aiDrawnOfPage,
-  CANNOT_WRITE,
   type NewPageArgs,
   type NewPageResult,
   NO_AI_DRAWN,
@@ -491,18 +499,21 @@ export {
   adminWorkroom,
   adminWorkroomIn,
   aiUiText,
+  type BriefingPart,
   type ContextGauge,
   type ContextScale,
   contextGauge,
   type FoundWorkerBook,
   handoffDueIn,
   isAdminActor,
+  isAdminActorIn,
   isChosenAdminWorkroomIn,
   isWorkroomPage,
   JOINED_MESSAGE,
   joinedBriefingIn,
   leftTitleIn,
   myWorkdeskIn,
+  NO_ADMIN_BOOK,
   NO_AI_UI,
   NO_BRANCH,
   NO_CONTEXT_USE,
@@ -520,6 +531,7 @@ export {
   type WorkroomPage,
   type WorkroomRow,
   type WorkroomState,
+  withBackyardPages,
   withWorkerBook,
   withWorkroomBook,
   workerBookReadsOf,
@@ -834,12 +846,15 @@ export const BASE = defineBuiltin(
       AI_WRITTEN,
       RECIPIENT_PRESENT,
       PAGE_STAYS,
+      ADMIN_BOOK_PERMISSION,
     ],
     annotations: [NOTE, MARK],
     systemFolders: [DOCUMENTS, WORKROOMS, SCRAP_TRAY],
-    backyards: [TICKETS_HISTORY],
+    backyards: [TICKETS_HISTORY, ADMIN_BOOK],
     followSteps: [
       FOLLOW_WORKROOM_BOOK,
+      FOLLOW_ADMIN_BOOK,
+      NOTIFY_ADMIN_CHANGE,
       FOLLOW_WORK_ENDED,
       FOLLOW_WORK_RENAMED,
       FOLLOW_HANDOFF_GONE,
@@ -1209,6 +1224,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:ai-written": typeof AI_WRITTEN
     "@matomezu/base:recipient-present": typeof RECIPIENT_PRESENT
     "@matomezu/base:holds-nothing": typeof HOLDS_NOTHING
+    "@matomezu/base:admin-book": typeof ADMIN_BOOK_PERMISSION
   }
   interface AnnotationTable {
     "@matomezu/base:note": typeof NOTE
@@ -1221,6 +1237,7 @@ declare module "../../core/catalog" {
   }
   interface BackyardTable {
     "@matomezu/base:tickets-history": typeof TICKETS_HISTORY
+    "@matomezu/base:admin-book": typeof ADMIN_BOOK
   }
   interface ScreenTable {
     "@matomezu/base:book-screen": typeof BOOK_SCREEN_DEF

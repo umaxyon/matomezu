@@ -6,7 +6,7 @@ import { z } from "zod"
 import type { HistoryStep } from "../../../core/history"
 import { DECLINED_UNCHANGED, PatchSchema, patchesToward } from "../history/restore"
 import { kit } from "../kit"
-import { restoredTables } from "../utils/restored-tables"
+import { isNotRestored, notRestoredDeclined, restoredTables } from "../utils/restored-tables"
 
 export const LibraryRevertArgs = z.strictObject({
   pages: z.record(z.string(), PatchSchema),
@@ -33,6 +33,6 @@ export const LIBRARY_REVERT = kit.defineAction({
   run: (library, args) => {
     const next = restoredTables(library, args)
     if (next === library) return DECLINED_UNCHANGED
-    return next && { next, result: {} }
+    return isNotRestored(next) ? notRestoredDeclined(next) : { next, result: {} }
   },
 })

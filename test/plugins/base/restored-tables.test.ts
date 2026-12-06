@@ -31,9 +31,9 @@ describe("置き直し（元に戻す）", () => {
     const t = tables()
     const row = t.folders.b2 as Folder
     const locked = withFolders(t, { ...row, locked: true } as Folder)
-    expect(restoredTables(locked, { pages: {}, folders: { b2: { set: row } } })).toBeNull()
+    expect(restoredTables(locked, { pages: {}, folders: { b2: { set: row } } })).toBe("clash")
     const page = t.pages.p2!
-    expect(restoredTables(t, { pages: { p2: { set: { ...page, title: "別" } } }, folders: {} })).toBeNull()
+    expect(restoredTables(t, { pages: { p2: { set: { ...page, title: "別" } } }, folders: {} })).toBe("clash")
     expect(restoredTables(t, { pages: { p2: { set: page } }, folders: {} })).toBe(t)
     // 同じ中身の行が、置き直す並びとは別の所に在れば、2 か所に置かずに断る
     const b1 = t.folders.b1 as Folder
@@ -48,7 +48,7 @@ describe("置き直し（元に戻す）", () => {
           },
         },
       }),
-    ).toBeNull()
+    ).toBe("placed-twice")
     // 行が無ければ置く（入れ先の並びも一緒に置き直す）
     const gone = restoredTables(t, {
       pages: { p2: { absent: true, was: page } },

@@ -1,6 +1,6 @@
 // 書庫の画面のドラッグで落とす先（base/library/drop.ts）: 落とせるか・行の間の位置・名前が重なるときに確かめる事が、動かすアクションと合う。ステージエントリが持つ項目の値が消える移動か
 import { expect, test } from "bun:test"
-import { HOME_ID, type HomeFolder, type Library, type PlainFolder } from "../../../web/src/core/folders"
+import { HOME_ID, type HomeFolder, type Library, type PlainFolder, TRASH_ID } from "../../../web/src/core/folders"
 import type { AnyPage, BinderEntry } from "../../../web/src/core/schema/book"
 import {
   clearsOutermostSettings,
@@ -10,7 +10,7 @@ import {
   indexBefore,
   moveClashOf,
 } from "../../../web/src/plugins/base/library/drop"
-import { movesInto } from "../../../web/src/plugins/base/library/entries"
+import { MOVES, moveIntoCheck, movesInto } from "../../../web/src/plugins/base/library/entries"
 import { movedWithBinders } from "../../../web/src/plugins/base/library/moves"
 import { PRINT_PREVIEW_FLOW } from "../../../web/src/plugins/base/print-preview"
 import { entriesIn } from "../../../web/src/plugins/base/utils/entries-in"
@@ -190,6 +190,52 @@ test("スライドでバインダを作る移動は、名前が重なっても�
     indexOver: 0,
   })
   expect(moveClashOf(library, "s3", { to: "folder", into: HOME_ID }, NAMING)).toBeUndefined()
+})
+
+test("動かすアクションが扱わない移動は、当たった決まりを 1 つ答える（movesInto はその答えが MOVES か）", () => {
+  const world = slideWorld()
+  // ブックの外の、バインダに入っていないスライド sx と、別のタイプ（クエスチョン）の空のバインダ bq を、フォルダ a に置き、ゴミ箱を足す
+  const a = world.folders.a as PlainFolder
+  const library: Library = {
+    pages: { ...world.pages, sx: testPage(SLIDE, "sx", { title: "sx" }) },
+    folders: {
+      ...world.folders,
+      bq: { folderRole: "binder", id: "bq", title: "問", pageType: "@matomezu/question:question", lineup: [] },
+      [TRASH_ID]: { folderRole: "trash", id: TRASH_ID, lineup: [] },
+      a: {
+        ...a,
+        lineup: [...a.lineup, { kind: "page", id: "sx" }, { kind: "binder", id: "bq" }],
+      },
+    },
+  }
+  const check = (entry: string, into: string) => moveIntoCheck(CORE_CATALOG, library, entry, into)
+  expect([
+    check("p1", "a"),
+    check("nope", "a"),
+    check("loose", "nope"),
+    check("loose", TRASH_ID),
+    check("loose", "bd"),
+    check("sx", "lb"),
+    check("s3", "bq"),
+    check("s3", "lz"),
+    check("be", "a"),
+    check("a", "b1"),
+  ]).toEqual([
+    MOVES,
+    "not-placed",
+    "no-folder",
+    "into-trash",
+    "loose-page-into-binder",
+    "grouped-page-outside-binder",
+    "binder-of-another-type",
+    "paper-differs",
+    "empty-binder-leaves-book",
+    "into-book-or-binder",
+  ])
+  expect([movesInto(CORE_CATALOG, library, "p1", "a"), movesInto(CORE_CATALOG, library, "s3", "lz")]).toEqual([
+    true,
+    false,
+  ])
 })
 
 // 書庫ホーム > ブック b1（p1・バインダ bd〈s2〉・空のバインダ be）・ページ loose・バインダ lb〈s3〉・lz〈縦の s4〉・フォルダ a（inA の物）

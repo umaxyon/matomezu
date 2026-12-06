@@ -36,7 +36,9 @@ const RENAME = defineAction({
   args: z.strictObject({ page: z.string().min(1), title: z.string().min(1) }),
   run: (book, args) => {
     const page = pageOf(book, args.page)
-    return page ? { next: putPage(book, { ...page, title: args.title }), result: {} } : null
+    return page
+      ? { next: putPage(book, { ...page, title: args.title }), result: {} }
+      : { declined: "page is not a page of the book" }
   },
 })
 const notes = definePlugin({ id: "notes", pageTypes: [NOTE], actions: [RENAME] })

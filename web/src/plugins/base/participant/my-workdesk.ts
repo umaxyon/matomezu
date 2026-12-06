@@ -6,6 +6,8 @@ import { idInText } from "../../../core/id-in-text"
 import { type RecordReader, type RecordSource, readerOf } from "../../../core/record-source"
 import { MY_WORKDESK, WORKROOMS } from "../library/system-folders"
 import { aiWorkroomIdleIn, aiWorkroomIdleReadsOf, readWorkRecordText, workroomWorkIn, workTitleOf } from "./activity"
+import { adminBookIn } from "./admin-book"
+import { ADMIN_MARK, adminWorkroomIn } from "./admin-mark"
 import { aiJoinedHintsIn } from "./ai-joined-hint"
 import { type FoundWorkerBook, foundWorkerBookOf, NO_WORKER_BOOK, workerBookOf, workerBookReadsOf } from "./worker-book"
 import { WORKER_PAGE_ADD, WRITE_IN_WORKER_BOOK } from "./worker-page-add"
@@ -28,6 +30,7 @@ export function workerBookIn(
 // 呼んだ AI のワークルーム room の作業机（ホストのエンジンが読む。AI の read_folder と参加の文に出す）:
 // ワークルームのフォルダの id（無ければ undefined）、ワーカーブックの id（まだ無ければ undefined）とそのページの数、
 // ワーカーブックが作業のブックなら、ワークルーム自身のブックの id own（作業中でないか、まだ無ければ undefined。作業机でワーカーブックの下に出す）、
+// 管理者のワークルームなら、管理者のブックの id admin（ほかは undefined。作業机でワーカーブックの下に出す）、
 // 作業中なら取り組んでいる作業のレコード work（空きか、作業を答える種類が無ければ undefined）、
 // 参加の文に足す英語の文 forAi（作業中なら、頭にその作業の名前と読み方。空きのワークルームなら、aiWorkroomIdle の文も。アクションの aiJoinedHint の文も。
 // ワークルーム自身のブックの事は、参加のときだけ組む joinedBriefingIn が続けて言う）
@@ -36,6 +39,7 @@ export interface MyWorkdesk {
   book: string | undefined
   pages: number
   own: string | undefined
+  admin: string | undefined
   work: MyWork | undefined
   forAi: string
 }
@@ -49,7 +53,13 @@ interface MyWork {
 
 // 常駐の読み口 source と書庫の表 folders から、ワークルーム room の MyWorkdesk
 export function myWorkdeskIn(catalog: CoreCatalog, source: RecordSource, folders: Folders, room: string): MyWorkdesk {
-  const read = readerOf(catalog, source, [...workerBookReadsOf(catalog), ...aiWorkroomIdleReadsOf(catalog)])
+  const read = readerOf(catalog, source, [
+    ...workerBookReadsOf(catalog),
+    ...aiWorkroomIdleReadsOf(catalog),
+    ADMIN_MARK.id,
+    WORKROOM.id,
+  ])
+  const admin = adminWorkroomIn(read) === room ? adminBookIn(folders) : undefined
   const { found, own } = workerBookIn(catalog, read, folders, room)
   const workrooms = Object.values(folders).find(f => systemFolderOf(f) === WORKROOMS.id)?.id
   const book = found === NO_WORKER_BOOK ? undefined : found.book
@@ -78,6 +88,7 @@ export function myWorkdeskIn(catalog: CoreCatalog, source: RecordSource, folders
     book,
     pages,
     own,
+    admin,
     work: myWork,
     forAi: `${current}${where}${idle} It changes when your current work changes, so do not keep the book's id: write down the ids of pages. read_folder with folder "${MY_WORKDESK}" shows it. ${WRITE_IN_WORKER_BOOK}${hints}`,
   }

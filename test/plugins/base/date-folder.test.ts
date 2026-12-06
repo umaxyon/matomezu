@@ -81,7 +81,7 @@ test("page-create は、フォルダを言えばそこに入れ、入れた先�
     ok: false,
     reason: "bad-args",
   })
-  expect(refusal(libraryWith([]), "page-create", { type: DRAWING })).toEqual({ ok: false, reason: "refused" })
+  expect(refusal(libraryWith([]), "page-create", { type: DRAWING })).toMatchObject({ ok: false, reason: "refused" })
   // 日付フォルダに作るページを page-add が断れば、そのわけを返す
   expect(refusal(withDocuments(), "page-create", { type: DRAWING, settings: { c: 1 } })).toMatchObject({
     ok: false,
@@ -152,7 +152,7 @@ test("book-create は、into を言わなければ、日付フォルダに作り
   const home = run(library, "book-create", { title: "新", into: HOME_ID })
   expect(home.result).toEqual({ book: "n1", into: HOME_ID })
   expect(ids(home.next, HOME_ID)).toEqual(["docs", "n1", "b1"])
-  expect(refusal(libraryWith([]), "book-create", { title: "新" })).toEqual({ ok: false, reason: "refused" })
+  expect(refusal(libraryWith([]), "book-create", { title: "新" })).toMatchObject({ ok: false, reason: "refused" })
 })
 
 test("folder-create は、into を言わなければ、日付フォルダの末尾に作り、入れた先を into で返す。into を言えばそこに作る", () => {
@@ -166,5 +166,5 @@ test("folder-create は、into を言わなければ、日付フォルダの末�
   const home = run(withDocuments(), "folder-create", { title: "仕事", into: HOME_ID })
   expect(home.result).toEqual({ folder: "n1", into: HOME_ID })
   expect(ids(home.next, HOME_ID)).toEqual(["docs", "n1"])
-  expect(refusal(libraryWith([]), "folder-create", { title: "仕事" })).toEqual({ ok: false, reason: "refused" })
+  expect(refusal(libraryWith([]), "folder-create", { title: "仕事" })).toMatchObject({ ok: false, reason: "refused" })
 })

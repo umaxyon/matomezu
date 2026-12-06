@@ -77,7 +77,10 @@ export const IMAGE = kit.definePageType({
       args: z.strictObject({ asset: ASSET_ID, width: IMAGE_PX, height: IMAGE_PX }),
       write: (_page, input) => ({ fields: input }),
     }),
-    update: pageFieldsWay({ args: z.strictObject({}), write: () => null }),
+    update: pageFieldsWay({
+      args: z.strictObject({}),
+      write: () => ({ declined: "fields: an image page changes no fields (its image is not replaced)" }),
+    }),
   },
   dialogs: { add: IMPORT_IMAGES_DIALOG.id },
   items: { allowed: [] },

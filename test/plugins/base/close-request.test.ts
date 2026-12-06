@@ -186,7 +186,18 @@ test("答えを待つか: 変更提案郵便は反映も失敗もしていない
   expect(awaits("@matomezu/base:proposal", { ...proposal, appliedAt: "x" })).toBe(false)
   expect(awaits("@matomezu/base:proposal", { ...proposal, failedAt: "x" })).toBe(false)
   const sheet = (state: string) => ({
-    [ANSWER_SHEET.id]: { s1: { id: "s1", book: "b", binder: "q", workroom: "w1", state, answers: {}, openedAt: "" } },
+    [ANSWER_SHEET.id]: {
+      s1: {
+        id: "s1",
+        book: "b",
+        binder: "q",
+        pageType: "@matomezu/question:question",
+        workroom: "w1",
+        state,
+        answers: {},
+        openedAt: "",
+      },
+    },
   })
   const question = { sheet: "s1", title: "問い" }
   expect(awaits("@matomezu/base:question-mail", question, sheet("answering"))).toBe(true)

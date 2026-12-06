@@ -43,6 +43,7 @@ import { clashedSystemFolder, type Naming, TITLE_TAKEN, titleClashes } from "./e
 import { type Folder, homeOrFolderHolds, isOpenRole, type Library } from "./folders"
 import { bookMetaOf, libraryOf, withBinderEntry } from "./folders-books"
 import { outsideBinderIn } from "./folders-tree"
+import { idInText } from "./id-in-text"
 import { idsIn, skipping } from "./ids"
 import { broken, brokenPage, brokenRecord, normalized, normalizedPage, receivesFromPlugin } from "./mediator"
 import { splitId } from "./names"
@@ -133,8 +134,8 @@ export type Refused =
   | { ok: false; reason: Exclude<Refusal, "not-allowed" | "refused" | "bad-args"> }
   | BadArgs
   | NoPage
-  // kind は断りの種類（run が添えた名前か、土台の種類。土台の種類は名前空間が付かない）。systemFolder は、名前が重なる断り（title-taken）で、重なった相手がシステムフォルダのときの、その印（定義の id）
-  | { ok: false; reason: "refused"; detail?: string; kind?: string; systemFolder?: string }
+  // detail は AI への説明（何が当たらなかったか）。kind は断りの種類（run が添えた名前か、土台の種類。土台の種類は名前空間が付かない）。systemFolder は、名前が重なる断り（title-taken）で、重なった相手がシステムフォルダのときの、その印（定義の id）
+  | { ok: false; reason: "refused"; detail: string; kind?: string; systemFolder?: string }
   | NotAllowed
   | Denied
 // others はレコードが対象のアクションが、宛先のほかに変えたレコード（同じ種類か、writes に書いた種類。確かめ終えた物）
@@ -154,7 +155,7 @@ export type Performed<Id extends ActionId, S = SubjectOf<Id>> =
 export const noPage = (wanted: string): NoPage => ({
   ok: false,
   reason: "no-page",
-  detail: `there is no page with the id ${wanted} (on.page is the id of a page; read_book and read_folder list pages)`,
+  detail: `there is no page with the id ${idInText(wanted)} (on.page is the id of a page; read_book and read_folder list pages)`,
 })
 
 // 書庫 library の、ページとフォルダの行の id と、ブックの並びの参照エントリ（行を持たない）の id
@@ -168,7 +169,7 @@ const rowIdsIn = (library: Library): string[] => [
 
 // アクション action の run だけを行う（使えるか・整え・認可ステップ・形の確かめはしない。それは perform がする）。args は引数の形を通した後の値。
 // ページが対象なら、対象 subject（PageAt）のブックからページを探して run に渡し、返ったページを同じ所へ戻したブックを next にする（ブックの外のページなら、返ったページを next にする）
-// （ページが無い・run が id の違うページを返したら null）。アノテーションが対象なら、ページとその並びを run に渡す（ページを替えて返したら null）。
+// （ページが無い・run が id の違うページを返したら、その断り）。アノテーションが対象なら、ページとその並びを run に渡す（ページを替えて返したら、その断り）。
 // run が振る id は、ページが対象ならそのページの中のどの id とも、ブックが対象ならそのブックの並びの中のどの id とも、書庫が対象なら書庫のどのページ・フォルダの行の id ともブックの並びの参照エントリの id とも重ならず、同じ値を 2 度渡さない
 // （そのままでも短い id にしても重なる newId の値を飛ばす。中身の id がページの中で重ならないことに、アノテーションのアンカーなどが頼っている）
 
@@ -195,19 +196,24 @@ export function runAction(
   if (onRecord(subject)) {
     const record = { subject: subject.holder.subject, id: subject.holder.id }
     const ran = run({ record, annotations: subject.annotations }, args, ctx)
-    return ran && !("declined" in ran) && (ran.next as RecordAnnotations).record !== record ? null : ran
+    return ran && !("declined" in ran) && (ran.next as RecordAnnotations).record !== record
+      ? { declined: brokenResult(action.id, "the rule that an action on annotations keeps the record").detail }
+      : ran
   }
   const at = subject as PageAt
   const page = at.book === NOT_IN_BOOK ? at.held : foundPage(findPage(at.book, at.page))
-  if (!page) return null
+  if (!page) return { declined: noPage(at.page).detail }
   if (action.target === "annotations") {
     const ran = run({ page, annotations: (subject as AnnotationsAt).annotations }, args, ctx)
-    return ran && !("declined" in ran) && (ran.next as PageAnnotations).page !== page ? null : ran
+    return ran && !("declined" in ran) && (ran.next as PageAnnotations).page !== page
+      ? { declined: brokenResult(action.id, "the rule that an action on annotations keeps the page").detail }
+      : ran
   }
   const ran = run(page, args, { ...ctx, newId: skipping(ctx.newId, () => idsIn(page)) })
   if (!ran || "declined" in ran) return ran
   const next = ran.next as ItemPage
-  if (next.id !== page.id) return null
+  if (next.id !== page.id)
+    return { declined: brokenResult(action.id, "the rule that an action on a page keeps its id").detail }
   if (at.book === NOT_IN_BOOK) return ran
   return { ...ran, next: next === page ? at.book : putPage(at.book, next) }
 }
@@ -260,9 +266,9 @@ function delegateOf(ctx: ActionContext): ActionDelegate {
       const at =
         "held" in subject ? { book: NOT_IN_BOOK, page: subject.held.id, held: subject.held, folders: [] } : subject
       const ran = runAction(c.action, at, c.args, { ...inner, newId: counted })
-      if (!ran) return { ok: false, reason: "refused" }
-      if ("declined" in ran) return { ok: false, reason: "refused", declined: ran }
-      if ((ran.others ?? []).length > 0) return { ok: false, reason: "refused" }
+      if (!isDone(ran)) return { ok: false, reason: "refused", declined: ran ?? { declined: noReason(id).detail } }
+      if ((ran.others ?? []).length > 0)
+        return { ok: false, reason: "refused", declined: { declined: othersRefused(id, c.action.target).detail } }
       return { ok: true, next: ran.next, result: ran.result, newIds } as Delegated<never>
     },
   }
@@ -323,9 +329,7 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
     parsed.data,
     permitted.pages ? { ...ctx, permittedPages: permitted.pages } : ctx,
   )
-  if (!ran) return { ok: false, reason: "refused" }
-  if ("declined" in ran)
-    return { ok: false, reason: "refused", detail: ran.declined, ...(ran.kind === undefined ? {} : { kind: ran.kind }) }
+  if (!isDone(ran)) return ranRefused(id, ran)
   // 書庫が対象なら、行う前と後の書庫から組んだブック（確かめは、ブックの値で行う）
   const wasBooks = action.target === "library" ? libraryOf(subject as Library) : undefined
   const next = before
@@ -333,7 +337,7 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
     : wasBooks
       ? normalizedLibrary(ctx.catalog, action, subject as Library, ran.next as Library)
       : ran.next
-  if (!next) return { ok: false, reason: "refused" }
+  if (!next) return brokenResult(id, `the shape of the ${action.target === "library" ? "library" : "book"}`)
   const done = { ...ran, next }
   // アノテーションのアクションはページを変えない（変えたら runAction が断る）。認可ステップの keeps は、変わらないブックで見る
   const pair = subject as unknown as AnnotationsAt & PageInBook
@@ -359,12 +363,13 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
     if (backyardEntryIn(ctx, before.id) && (done.next as Book).title !== before.title)
       return refusedInBackyard("a book in a backyard cannot be renamed")
     // ページのタイプは作ったあと変えない（アクションが替えていたら断る）
-    if (!settles(ctx.catalog, done.next as Book) || !keepsPageTypes(before, done.next as Book))
-      return { ok: false, reason: "refused" }
+    if (!settles(ctx.catalog, done.next as Book)) return brokenResult(id, "the shape or the rules of the book")
+    if (!keepsPageTypes(before, done.next as Book)) return refusedWith(PAGE_TYPE_KEPT)
   }
   if (action.target === "annotations") {
     const { page, annotations: next } = done.next as unknown as PageAnnotations
-    if (!annotationsSettle(ctx.catalog, page, pair.annotations, next)) return { ok: false, reason: "refused" }
+    if (!annotationsSettle(ctx.catalog, page, pair.annotations, next))
+      return brokenResult(id, "the shape or the rules of the annotations")
   }
   const others = (ran.others ?? []) as readonly OtherRecord<never>[]
   // 送る matomezu ペイロードと AI 編集チケットは、レコードか書庫が対象のアクションだけ。ペイロードは、行う者が利用者か、ワークルームに入っている AI のときだけ（送り手は行った者）
@@ -392,7 +397,7 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
   // 書庫が対象のアクションも、writes に書いた種類のレコードを others で変えられる（宛先のレコードは無い）
   if (recordTarget || (action.target === "library" && others.length > 0)) {
     const changes = recordChanges(ctx, action, recordTarget ? { subject, next: done.next } : undefined, others)
-    if (!changes) return { ok: false, reason: "refused" }
+    if ("why" in changes) return actionFault(`${id} ${changes.why}`)
     // 認可ステップの確かめは、同じ書き込みで変える全部のレコードを重ねて読む
     const after = withAfterSource(
       ctx.catalog,
@@ -401,12 +406,14 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
     )
     // 変える全部に、形・郵便の種類・認可ステップの守らせることをかける（どれか 1 つでも合わなければ、全部を断る）
     for (const c of changes) {
-      if (!recordSettles(ctx.catalog, c.subject, c.now, c.next)) return { ok: false, reason: "refused" }
+      if (!recordSettles(ctx.catalog, c.subject, c.now, c.next))
+        return brokenResult(id, `the shape of a record of ${c.subject}`)
       const kept = brokenRecord(after, action, c.subject, c.now, c.next)
-      if (kept === "unreadable") return { ok: false, reason: "refused" }
+      if (kept === "unreadable")
+        return refusedWith(`${id} changes ${c.subject} ${idInText(c.id)}, which refers to what cannot be read`)
       if (kept) return { ok: false, reason: "denied", permission: kept }
     }
-  } else if (others.length > 0) return { ok: false, reason: "refused" }
+  } else if (others.length > 0) return othersRefused(id, action.target)
   return {
     ok: true,
     next: done.next,
@@ -453,7 +460,7 @@ const fitsPayloadAssets = (ids: readonly string[]): boolean =>
 // 書庫を was から next に変えるアクション action の結果の確かめ（書庫が対象のアクションと、ブックの外のバインダに行った、ブックが対象のアクションで同じ決まりを使う）。
 // 認可ステップの守らせること・ブックと書庫ホームやフォルダの行の形・システムフォルダ・バックヤード（in-backyard）・ページのタイプ・名前の重なり・ブックの外の決まりとページの形のどれかを守らなければ、その断り（守れば null）
 function libraryRefusal(ctx: ActionContext, action: ActionDef, was: Library, next: Library): Refused | null {
-  const refused: Refused = { ok: false, reason: "refused" }
+  const broke = (what: string) => brokenResult(action.id, what)
   const kept = brokenIn(ctx, action, was, next)
   if (kept) return { ok: false, reason: "denied", ...kept }
   const before = libraryOf(was)
@@ -461,13 +468,14 @@ function libraryRefusal(ctx: ActionContext, action: ActionDef, was: Library, nex
   // ブックのフォルダは、どれもブックに組める（並びのエントリの中身が、書庫に在る。窓が中身を持たないブックも、ページメタで確かめる。
   // 中身を持たないブックは before にも after にも入らないので、下の確かめは、窓では中身を持つブックだけを見る。ブックの外のバインダに行うアクションは、ほかのブックを変えない）
   if (!Object.values(next.folders).every(f => f.folderRole !== "book" || bookMetaOf(next, f.id) !== undefined))
-    return refused
+    return broke("a book (an entry of its lineup is not in the library)")
   // 変わった書庫ホーム・ゴミ箱・フォルダの行は、形に合う
   const shaped = Object.values(next.folders).every(
     f => !isOpenRole(f.folderRole) || was.folders[f.id] === f || homeOrFolderHolds(f),
   )
-  if (!shaped) return refused
-  if (!systemFoldersKept(ctx.catalog, was, next)) return refused
+  if (!shaped) return broke("the shape of a folder")
+  if (!systemFoldersKept(ctx.catalog, was, next))
+    return refusedWith("a system folder keeps its mark, and is not removed while its plugin is on")
   const breach = backyardBreach(ctx.catalog, action, was, next)
   if (breach) return refusedInBackyard(breach)
   // 行う前から在るページとバインダのタイプも、変えない（ブックの中と外の間を動いても）
@@ -475,8 +483,11 @@ function libraryRefusal(ctx: ActionContext, action: ActionDef, was: Library, nex
   // 同じ入れ物の中の名前の重なりは、ブックの決まりで断る前に、名前が重なる断りにする
   const clashes = titleClashes(next, ctx.naming)
   if (clashes.length > 0) return titleTaken(next, clashes, ctx.naming)
-  if (!librarySettles(ctx.catalog, before, after) || !typesKept) return refused
-  if (!outsideHolds(ctx.catalog, was, next) || !outsidePagesSettle(ctx.catalog, was, next)) return refused
+  if (!typesKept) return refusedWith(PAGE_TYPE_KEPT)
+  if (!librarySettles(ctx.catalog, before, after))
+    return broke("the shape or the rules of a book, or ids repeated between books")
+  if (!outsideHolds(ctx.catalog, was, next)) return broke("the rules of the pages and binders outside books")
+  if (!outsidePagesSettle(ctx.catalog, was, next)) return broke("the shape or the rules of a page outside books")
   return null
 }
 
@@ -491,7 +502,8 @@ function performOutsideBinder(
   ctx: ActionContext,
 ): Performed<ActionId> {
   const was = outsideBinderIn(at.library, at.binder)
-  if (!was || takesBook(action)) return { ok: false, reason: "refused" }
+  if (!was) return refusedWith(`there is no binder outside books with the id ${idInText(at.binder)}`)
+  if (takesBook(action)) return refusedWith(`${action.id} is done on a book only, not on a binder outside books`)
   const parsed = action.args.safeParse(args)
   const permitted = permits(ctx, action, at, parsed)
   if (!permitted.ok) return permitted
@@ -504,17 +516,20 @@ function performOutsideBinder(
     newId,
     ...(permitted.pages ? { permittedPages: permitted.pages } : {}),
   })
-  if (!ran) return { ok: false, reason: "refused" }
-  if ("declined" in ran)
-    return { ok: false, reason: "refused", detail: ran.declined, ...(ran.kind === undefined ? {} : { kind: ran.kind }) }
-  if ((ran.others ?? []).length > 0) return { ok: false, reason: "refused" }
+  if (!isDone(ran)) return ranRefused(action.id, ran)
+  if ((ran.others ?? []).length > 0) return othersRefused(action.id, "book")
   const [now, ...rest] = (ran.next as StageLineup).lineup
-  if (now?.kind !== "binder" || rest.length > 0 || now.id !== was.id) return { ok: false, reason: "refused" }
+  if (now?.kind !== "binder" || rest.length > 0 || now.id !== was.id)
+    return refusedWith(
+      `${action.id} would add, remove or replace entries; on a binder outside books, it changes only the pages in it`,
+    )
   if (now.title !== was.title || now.pageType !== was.pageType || now.settings !== was.settings)
-    return { ok: false, reason: "refused" }
+    return refusedWith(
+      `${action.id} would change the binder's title, type or settings; on a binder outside books, actions on the library change them`,
+    )
   const written = withBinderEntry(at.library, was, now)
   const next = normalizedLibrary(ctx.catalog, action, at.library, written)
-  if (!next) return { ok: false, reason: "refused" }
+  if (!next) return brokenResult(action.id, "the shape of the library")
   const refusal = libraryRefusal(ctx, action, at.library, next)
   if (refusal) return refusal
   return { ok: true, next: next as never, result: ran.result as never }
@@ -533,14 +548,12 @@ function performOnRecord(
   if (!permitted.ok) return permitted
   if (!parsed.success) return badArgs(parsed.error)
   const ran = runAction(action, at, parsed.data, ctx)
-  if (!ran) return { ok: false, reason: "refused" }
-  if ("declined" in ran)
-    return { ok: false, reason: "refused", detail: ran.declined, ...(ran.kind === undefined ? {} : { kind: ran.kind }) }
-  if ((ran.others ?? []).length > 0) return { ok: false, reason: "refused" }
+  if (!isDone(ran)) return ranRefused(action.id, ran)
+  if ((ran.others ?? []).length > 0) return othersRefused(action.id, "annotations")
   const { annotations } = ran.next as RecordAnnotations
   const { subject, record } = at.holder
   if (!recordAnnotationsSettle(ctx.catalog, subject, record, at.annotations, annotations))
-    return { ok: false, reason: "refused" }
+    return brokenResult(action.id, `the shape or the rules of the annotations on a record of ${subject}`)
   return { ok: true, next: ran.next as never, result: ran.result as never }
 }
 
@@ -558,10 +571,8 @@ function performOutsidePage(
   if (!permitted.ok) return permitted
   if (!parsed.success) return badArgs(parsed.error)
   const ran = runAction(action, at, parsed.data, ctx)
-  if (!ran) return { ok: false, reason: "refused" }
-  if ("declined" in ran)
-    return { ok: false, reason: "refused", detail: ran.declined, ...(ran.kind === undefined ? {} : { kind: ran.kind }) }
-  if ((ran.others ?? []).length > 0) return { ok: false, reason: "refused" }
+  if (!isDone(ran)) return ranRefused(action.id, ran)
+  if ((ran.others ?? []).length > 0) return othersRefused(action.id, action.target)
   const { held, folders } = at
   const broke = (after: ItemPage) =>
     brokenPage(ctx, action, {
@@ -577,18 +588,22 @@ function performOutsidePage(
     if (permission) return { ok: false, reason: "denied", permission }
     const { page, annotations } = ran.next as PageAnnotations
     if (!annotationsSettle(ctx.catalog, page, (at as AnnotationsAt).annotations, annotations))
-      return { ok: false, reason: "refused" }
+      return brokenResult(action.id, "the shape or the rules of the annotations")
     return { ok: true, next: ran.next as never, result: ran.result as never }
   }
   const next = normalizedPage(ctx.catalog, action, held, ran.next as ItemPage)
-  if (!next) return { ok: false, reason: "refused" }
+  if (!next) return brokenResult(action.id, "the shape of the page")
   const permission = broke(next)
   if (permission) return { ok: false, reason: "denied", permission }
   // ページのタイプは作ったあと変えない。ステージエントリが持つ設定の項目の値を受けるのは、バインダに入っていないページだけで、
   // その値は変えない（書庫が対象のアクションが変える）
-  if (next.type !== held.type || !pageSettles(ctx.catalog, next, folders.length === 0))
-    return { ok: false, reason: "refused" }
-  if (!keepsOutermostSettings(ctx.catalog, held, next)) return { ok: false, reason: "refused" }
+  if (next.type !== held.type) return refusedWith(PAGE_TYPE_KEPT)
+  if (!pageSettles(ctx.catalog, next, folders.length === 0))
+    return brokenResult(action.id, "the shape or the rules of the page")
+  if (!keepsOutermostSettings(ctx.catalog, held, next))
+    return refusedWith(
+      `${action.id} would change a setting kept by the page as a whole; actions on the library change it`,
+    )
   return { ok: true, next, result: ran.result as never }
 }
 
@@ -625,3 +640,36 @@ export const languageTitleTaken = (library: Library, clashes: readonly string[],
 
 // バックヤードの決まりを守らない断り（detail は AI への説明に載る英語の文）
 const refusedInBackyard = (detail: string): Refused => ({ ok: false, reason: "refused", kind: IN_BACKYARD, detail })
+
+// 原因を言う規則の断り（detail は AI への説明に載る英語の文）
+type RefusedWith = { ok: false; reason: "refused"; detail: string }
+export const refusedWith = (detail: string): RefusedWith => ({ ok: false, reason: "refused", detail })
+
+// run が行った（断らなかった）か
+const isDone = <D>(ran: D | Declined | null): ran is D => ran !== null && !("declined" in (ran as object))
+
+// アクション id の run の断り ran を、perform の断りにする（添えた理由と種類を載せる）
+const ranRefused = (id: string, ran: Declined | null): Refused =>
+  ran === null
+    ? noReason(id)
+    : { ok: false, reason: "refused", detail: ran.declined, ...(ran.kind === undefined ? {} : { kind: ran.kind }) }
+
+// run が理由を言わずに断った（null を返した）。run の型は null を返せないので、型を通らない JS のプラグインのための守り
+const noReason = (id: string): RefusedWith =>
+  refusedWith(
+    `${id} refused it without saying why (most often, something its args name is not there, or not in the state it needs); read what it names to check`,
+  )
+
+// 頼み方でなく、アクションの作りの間違いで断る（what は起きた事）
+const actionFault = (what: string): RefusedWith =>
+  refusedWith(`${what}; this is a fault of the action, not of the request: tell the user`)
+
+// run が返した結果が、土台の決まり what を守らない
+export const brokenResult = (id: string, what: string): RefusedWith => actionFault(`the result of ${id} breaks ${what}`)
+
+// ほかのレコード（others）を変えられない対象 target のアクションが、変えた
+const othersRefused = (id: string, target: string): RefusedWith =>
+  brokenResult(id, `the rule that an action on ${target} changes no other records`)
+
+// ページとバインダのタイプは作ったあと変えない
+const PAGE_TYPE_KEPT = "the type of a page or a binder does not change once it is made; make a new one instead"

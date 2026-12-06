@@ -39,7 +39,8 @@ export const MEMO_ADD = kit.defineAction({
   // 条件に書けるのは宣言した索引キーと、その値の型だけ（宣言に無い名前や、型の違う値は型の誤り）
   reads: args => [{ subject: MEMO.id, where: [{ key: "board", eq: args.board }], keysOnly: true }],
   run: (now, args, ctx) => {
-    if (now !== "none" || !ctx.number) return null
+    if (now !== "none") return { declined: "this adds a new memo: leave on out" }
+    if (!ctx.number) return { declined: "no memo number is given to this action" }
     const next = { id: ctx.newId(), board: args.board, text: args.text, order: ctx.number(args.board) }
     // 索引キーの値は宣言どおりの型（order は数）
     const old = Object.entries(ctx.keys?.[MEMO.id] ?? {}).sort(([, a], [, b]) => (a.order ?? 0) - (b.order ?? 0))
@@ -55,7 +56,11 @@ export const MEMO_DONE = kit.defineAction({
   aiDescription: "Mark the memo named by on.record done.",
   target: MEMO.id,
   args: z.strictObject({}),
-  run: (now, _, ctx) => (now === "none" || now.doneAt ? null : { next: { ...now, doneAt: ctx.now }, result: {} }),
+  run: (now, _, ctx) => {
+    if (now === "none") return { declined: "name the memo with on.record" }
+    if (now.doneAt) return { declined: "the memo is done already" }
+    return { next: { ...now, doneAt: ctx.now }, result: {} }
+  },
 })
 
 // ボード 1 枚分のメモを見せるスクリーン（渡す値はボードの名前。同じ定義から何枚でも開ける）

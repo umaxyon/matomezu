@@ -3,8 +3,12 @@
 
 import { expect, test } from "bun:test"
 import { HOME_ID, TRASH_ID } from "../../../web/src/core/folders"
+import { idInText } from "../../../web/src/core/id-in-text"
+import { numbered, REMOVES, removeCheck, unreadHolderDeclined } from "../../../web/src/plugins/base/library/entries"
 import { FOLDER_CREATE } from "../../../web/src/plugins/base/library/entry-move"
-import { newStore } from "../../support"
+import { yardWorld } from "../../backyard"
+import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
+import { libraryWith, NAMING, newStore } from "../../support"
 
 const NOW = "2026-11-18T01:00:00.000Z"
 const taken = { ok: false, reason: "refused", kind: "title-taken" }
@@ -160,4 +164,66 @@ test("元いたフォルダが無くなっていれば、その上のフォル�
   perform("@matomezu/base:entry-trash", { entry: sub })
   expect(perform("@matomezu/base:entry-restore", { entry: made })).toEqual({ ok: true, result: { into: a } })
   expect(lineup(a)).toEqual([made])
+})
+
+// 書庫ホーム > ブック b1（p1・バインダ bd〈s2〉）・ページ loose・バインダ lb〈s3〉
+const looseWorld = () =>
+  libraryWith(
+    [testBook("b1", "一", [drawingPage("p1"), testBinder("bd", "束", SLIDE, testPage(SLIDE, "s2", { title: "s2" }))])],
+    [
+      { ...drawingPage("loose"), title: "外" },
+      testBinder("lb", "外の束", SLIDE, testPage(SLIDE, "s3", { title: "s3" })),
+    ],
+  )
+
+test("numbered は、フォルダが無い・名前を持たない物なら、どちらかを言って断る", () => {
+  const library = looseWorld()
+  expect(numbered(library, "page", "loose", HOME_ID, NAMING)).toBe(library)
+  expect(numbered(library, "page", "loose", "nope", NAMING)).toEqual({
+    declined: `into: there is no folder ${idInText("nope")}`,
+  })
+  expect(numbered(library, "folder", "loose", HOME_ID, NAMING)).toEqual({
+    declined: `${idInText("loose")} has no title to number`,
+  })
+})
+
+test("removeCheck は、消す物（REMOVES）か、消さない訳を 1 つ答える", () => {
+  const { folders } = looseWorld()
+  expect([
+    removeCheck(folders, "p1"),
+    removeCheck(folders, "s2"),
+    removeCheck(folders, "nope"),
+    removeCheck(folders, "loose"),
+    removeCheck(folders, "lb"),
+    removeCheck(folders, "s3"),
+  ]).toEqual([REMOVES, REMOVES, "not-placed", "directly-in-folder", "directly-in-folder", "last-in-binder"])
+  expect(removeCheck(yardWorld().folders, "b1")).toBe("in-backyard")
+})
+
+test("unreadHolderDeclined は、ブックの中ならそのブックを、ブックの外ならバインダを名指す", () => {
+  const { folders } = looseWorld()
+  expect(unreadHolderDeclined(folders, "s2", "bd")).toEqual({
+    declined: `entry: book ${idInText("b1")} holding ${idInText("s2")} cannot be read`,
+  })
+  expect(unreadHolderDeclined(folders, "s3", "lb")).toEqual({
+    declined: `entry: binder ${idInText("lb")} holding ${idInText("s3")} has a page that cannot be read`,
+  })
+})
+
+test("entry-move の断りは、当たった決まりだけを言う", () => {
+  const { perform, folder } = setup()
+  const a = folder("あ")
+  expect(perform("@matomezu/base:entry-move", { entry: a, into: "b1" })).toMatchObject({
+    ok: false,
+    detail: `into: ${idInText("b1")} is a book or a binder, and ${idInText(a)} goes only into the library home or a folder`,
+  })
+})
+
+test("entry-duplicate は、ブック・フォルダを、写さない種類だと言って断る", () => {
+  const { perform, folder } = setup()
+  const a = folder("あ")
+  expect(perform("@matomezu/base:entry-duplicate", { entry: a })).toMatchObject({
+    ok: false,
+    detail: `entry: ${idInText(a)} is a folder, which is not duplicated`,
+  })
 })

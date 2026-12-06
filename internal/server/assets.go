@@ -211,17 +211,8 @@ func (h *Hub) dropUnusedAssets() {
 	if h.unreadableWarning != "" || h.settleWarning != "" {
 		return
 	}
-	bodies := make([]json.RawMessage, 0, len(h.pages))
-	for _, p := range h.pages {
-		bodies = append(bodies, p.body)
-	}
-	records := make(map[string]map[string]json.RawMessage, len(h.recordTables))
-	for subject, table := range h.recordTables {
-		records[subject] = make(map[string]json.RawMessage, len(table))
-		for id, r := range table {
-			records[subject][id] = r.body
-		}
-	}
+	all := func(string) bool { return true }
+	bodies, records := h.pointingBodies(all, all)
 	used, err := h.engine.AssetsInUse(bodies, h.settings, records)
 	if err != nil || !used.Sure {
 		return
@@ -242,4 +233,25 @@ func (h *Hub) dropUnusedAssets() {
 	if err := h.store.RemoveAssets(unused); err != nil {
 		fmt.Fprintln(os.Stderr, "the unused assets cannot be removed:", err)
 	}
+}
+
+// pointingBodies は、pageIn が通すページの本文と、kindIn が通す種類のレコード（種類の id → id → 本文）。アセットを指す物を数えるのに渡す（engine.AssetsInUse。h.mu を持って呼ぶ）
+func (h *Hub) pointingBodies(pageIn func(page string) bool, kindIn func(subject string) bool) ([]json.RawMessage, map[string]map[string]json.RawMessage) {
+	bodies := make([]json.RawMessage, 0, len(h.pages))
+	for id, p := range h.pages {
+		if pageIn(id) {
+			bodies = append(bodies, p.body)
+		}
+	}
+	records := map[string]map[string]json.RawMessage{}
+	for subject, table := range h.recordTables {
+		if !kindIn(subject) {
+			continue
+		}
+		records[subject] = make(map[string]json.RawMessage, len(table))
+		for id, r := range table {
+			records[subject][id] = r.body
+		}
+	}
+	return bodies, records
 }
