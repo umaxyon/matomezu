@@ -4,12 +4,12 @@
 // 映したブックとその中の物は、画面の上ではそのシステムフォルダの下に在るとして、パンくず・ツリー・開いている所を出す（shownOver）
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Folder, Folders } from "../../../core/folders"
-import { foldersOver, systemFolderIdOf, systemFolderOf } from "../../../core/folders-tree"
+import { foldersOver, systemFolderOf } from "../../../core/folders-tree"
 import { ADMIN_BOOK } from "../participant/admin-book"
 import { type Workdesk, workdesksReadsOf } from "../participant/workdesks"
 import { NO_SHOWN_ROWS, type ShownRows, shownRowsReadsOf } from "./shown-row-defs"
 import { NO_SHOWN_BACKYARDS, type ShownBackyards, shownBackyardsOf } from "./shown-under"
-import { WORKROOMS } from "./system-folders"
+import { systemFolderIdOf, WORKROOMS } from "./system-folders"
 import { NO_DESKS } from "./workdesk-rows"
 
 // 書庫の画面がフォルダの下に映す物: 作業机 desks と、システムフォルダの印から映すバックヤードの印へ backyards と、

@@ -8,11 +8,11 @@
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Folders } from "../../../core/folders"
 import { type Kept, sameParts } from "../../../core/folders-books"
-import { foldersOver, systemFolderIdOf } from "../../../core/folders-tree"
+import { foldersOver } from "../../../core/folders-tree"
 import { readerOf, sourceOf } from "../../../core/record-source"
 import type { Records } from "../../../core/records"
 import { type Workdesk, workdesksOf, workdesksReadsOf } from "../participant/workdesks"
-import { WORKROOMS } from "./system-folders"
+import { systemFolderIdOf, WORKROOMS } from "./system-folders"
 
 const PREFIX = "workdesk/"
 const BOOK = "/book"

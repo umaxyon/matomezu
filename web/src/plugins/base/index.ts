@@ -444,6 +444,7 @@ export {
   type BackyardBookEdit,
   MY_WORKDESK,
   NO_ROW_TITLE,
+  NOT_TITLED,
   type ShownChildRow,
   type ShownRow,
   type ShownRowsDef,

@@ -223,6 +223,7 @@ export {
   NOT_DRAWN,
   NOT_REQUESTED,
   NOT_STALLED,
+  NOT_TITLED,
   newClash,
   nextItemId,
   OUTBOX_LETTER_WRITE_DIALOG,
