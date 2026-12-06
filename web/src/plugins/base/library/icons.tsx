@@ -131,6 +131,8 @@ export const LIBRARY_COMMAND_ICONS = {
   [kit.name("library-folder-new")]: MENU_ICONS.add,
   [kit.name("library-page-new")]: MENU_ICONS.add,
   [kit.name("library-entry-rename")]: MENU_ICONS.edit,
+  [kit.name("library-entry-lock")]: <LockIcon />,
+  [kit.name("library-entry-unlock")]: <LockIcon open />,
   [kit.name("library-entry-duplicate")]: MENU_ICONS.duplicate,
   [kit.name("library-reference-place")]: MENU_ROW_ICONS.reference,
   [kit.name("library-entry-trash")]: MENU_ICONS.delete,
