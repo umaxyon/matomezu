@@ -186,14 +186,19 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
   const quick = useQuickActions(stand.on)
   const occupied = rows.filter(r => r.participant !== NO_OCCUPANT).map(r => r.room.id)
   const tab = shownTab(stand.tab, admin !== undefined)
+  // 開いたときは、覚えた送り先が空室なら選ばない（空室でない先頭になる）。開いてから選び直した空室はそのまま
+  const [opening, setOpening] = useState(true)
+  useEffect(() => setOpening(false), [])
   const recipient =
     tab === "admin"
       ? (admin ?? NO_RECIPIENT)
       : shownRecipient(
-          stand.workroom,
+          opening && !occupied.includes(stand.workroom) ? NO_RECIPIENT : stand.workroom,
           rows.map(r => r.room.id),
           occupied,
         )
+  // 個別指示のワンタッチ操作を行えたら、鳥が飛び去ってからスタンドを閉じる（鳥がいなければすぐ閉じる）
+  const [leaving, setLeaving] = useState(false)
   const vacant = !occupied.includes(recipient)
   // 送り先に AI がいないときの理由（いれば undefined）
   const vacancy =
@@ -245,104 +250,140 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
         : name
   }
   const adminRow = rows.find(r => r.room.id === admin)
+  const done = () => (room && !vacant ? setLeaving(true) : reset())
   return (
     <>
       {room && !vacant && (
-        <RecipientBird key={room.id} anchor={lastAnchor(anchors)} room={room} landed={stand.landed === room.id} />
-      )}
-      <AnchorFocus anchors={anchors} />
-      <StandBox anchor={lastAnchor(anchors)} written={written} label={t("Tell AI")}>
-        <NoteTabs
-          tab={tab}
-          onChange={next =>
-            // 個別指示へ移ると、この窓で前に選んだ送り先を選んでおく（管理者経由の間は、送り先に管理者を書いている）
-            set({ ...stand, tab: next, ...(next === "direct" && last !== NO_STATE && { workroom: last }) })
-          }
+        <RecipientBird
+          key={room.id}
+          anchor={lastAnchor(anchors)}
+          room={room}
+          landed={stand.landed === room.id}
+          leaving={leaving}
+          onGone={reset}
         />
-        {tab === "admin" ? (
-          <>
-            {adminRow && (
-              <p className={styles.line}>
-                <BirdFaceView bird={adminRow.room.bird} palette={adminRow.room.palette} size={FACE} />
-                <TextAround text={t("To: {name}")} part="name">
-                  <span>
-                    <EmojiText text={nameOf(adminRow)} />
-                  </span>
-                </TextAround>
-              </p>
-            )}
-            <AdminNoteButtons
-              labels={quick.admin.map(b => b.label)}
-              disabled={vacancy !== undefined || now === GONE}
-              onNote={noteAdmin}
-            />
-          </>
-        ) : (
-          <>
-            {isRecordOn(stand.on) && <QuickPerformButtons buttons={quick.record} record={stand.on.record} />}
-            {rows.length === 0 ? (
-              <p className={styles.none} role="status">
-                {t("There is no workroom")}
-              </p>
-            ) : (
-              <Recipients
-                value={recipient}
-                onChange={workroom => {
-                  set({ ...stand, workroom })
-                  setLast(workroom)
-                }}
-                options={rows.map(r => ({
-                  value: r.room.id,
-                  label: nameOf(r),
-                  icon: <BirdFaceView bird={r.room.bird} palette={r.room.palette} size={FACE} />,
-                }))}
-              />
-            )}
-            {isRecordOn(stand.on) && recipient !== NO_RECIPIENT && (
-              <QuickPerformButtons key={recipient} buttons={quick.workroom(recipient)} record={stand.on.record} />
-            )}
-          </>
-        )}
-        {vacancy && (
-          <p className={styles.none} role="status">
-            {vacancy}
-            <br />
-            {t("A note cannot be sent")}
-          </p>
-        )}
-        <GrowingText value={text} onChange={setText} placeholder={t("Note…")} label={t("Note")} autoFocus />
-        <div className={styles.foot}>
-          <RemoveOnRead
-            checked={stand.removeOnRead}
-            disabled={!written}
-            onChange={removeOnRead => set({ ...stand, removeOnRead })}
+      )}
+      {!leaving && <AnchorFocus anchors={anchors} />}
+      {!leaving && (
+        <StandBox anchor={lastAnchor(anchors)} written={written} label={t("Tell AI")}>
+          <NoteTabs
+            tab={tab}
+            onChange={next =>
+              // 個別指示へ移ると、この窓で前に選んだ送り先を選んでおく（管理者経由の間は、送り先に管理者を書いている）
+              // （空室なら選ばない）
+              set({
+                ...stand,
+                tab: next,
+                ...(next === "direct" &&
+                  last !== NO_STATE && { workroom: occupied.includes(last) ? last : NO_RECIPIENT }),
+              })
+            }
           />
-          <div className={form.buttons}>
-            <button
-              type="button"
-              className={form.primary}
-              disabled={written || !markable || vacancy !== undefined || now === GONE}
-              onClick={point}
-            >
-              {t("Point out")}
-            </button>
-            <button
-              type="button"
-              className={form.primary}
-              disabled={!ready || !send.enabled}
-              onClick={() => send.run()}
-            >
-              {t("Send note")}
-            </button>
+          {tab === "admin" ? (
+            <>
+              {adminRow && (
+                <p className={styles.line}>
+                  <BirdFaceView bird={adminRow.room.bird} palette={adminRow.room.palette} size={FACE} />
+                  <TextAround text={t("To: {name}")} part="name">
+                    <span>
+                      <EmojiText text={nameOf(adminRow)} />
+                    </span>
+                  </TextAround>
+                </p>
+              )}
+              <AdminNoteButtons
+                labels={quick.admin.map(b => b.label)}
+                disabled={vacancy !== undefined || now === GONE}
+                onNote={noteAdmin}
+              />
+            </>
+          ) : (
+            <>
+              {isRecordOn(stand.on) && (
+                <QuickPerformButtons buttons={quick.record} record={stand.on.record} onDone={done} />
+              )}
+              {rows.length === 0 ? (
+                <p className={styles.none} role="status">
+                  {t("There is no workroom")}
+                </p>
+              ) : (
+                <Recipients
+                  value={recipient}
+                  onChange={workroom => {
+                    set({ ...stand, workroom })
+                    setLast(workroom)
+                  }}
+                  options={rows.map(r => ({
+                    value: r.room.id,
+                    label: nameOf(r),
+                    icon: <BirdFaceView bird={r.room.bird} palette={r.room.palette} size={FACE} />,
+                  }))}
+                />
+              )}
+              {isRecordOn(stand.on) && recipient !== NO_RECIPIENT && (
+                <QuickPerformButtons
+                  key={recipient}
+                  buttons={quick.workroom(recipient)}
+                  record={stand.on.record}
+                  onDone={done}
+                />
+              )}
+            </>
+          )}
+          {vacancy && (
+            <p className={styles.none} role="status">
+              {vacancy}
+              <br />
+              {t("A note cannot be sent")}
+            </p>
+          )}
+          <GrowingText value={text} onChange={setText} placeholder={t("Note…")} label={t("Note")} autoFocus />
+          <div className={styles.foot}>
+            <RemoveOnRead
+              checked={stand.removeOnRead}
+              disabled={!written}
+              onChange={removeOnRead => set({ ...stand, removeOnRead })}
+            />
+            <div className={form.buttons}>
+              <button
+                type="button"
+                className={form.primary}
+                disabled={written || !markable || vacancy !== undefined || now === GONE}
+                onClick={point}
+              >
+                {t("Point out")}
+              </button>
+              <button
+                type="button"
+                className={form.primary}
+                disabled={!ready || !send.enabled}
+                onClick={() => send.run()}
+              >
+                {t("Send note")}
+              </button>
+            </div>
           </div>
-        </div>
-      </StandBox>
+        </StandBox>
+      )}
     </>
   )
 }
 
-// 選んでいる送り先 room の鳥: 付ける先 anchor の上の辺へ飛んできて歩く（landed なら飛ばずに降りた所から）。降りたら、新しく書く伝言の landed に覚える
-function RecipientBird({ anchor, room, landed }: { anchor: Anchor; room: Workroom; landed: boolean }) {
+// 選んでいる送り先 room の鳥: 付ける先 anchor の上の辺へ飛んできて歩く（landed なら飛ばずに降りた所から）。降りたら、新しく書く伝言の landed に覚える。
+// leaving になったら飛び去り、飛び去ったら onGone を呼ぶ
+function RecipientBird({
+  anchor,
+  room,
+  landed,
+  leaving,
+  onGone,
+}: {
+  anchor: Anchor
+  room: Workroom
+  landed: boolean
+  leaving: boolean
+  onGone: () => void
+}) {
   const t = useMessages(kit)
   const update = useUpdatePluginState(kit, NOTE_STAND)
   const [arrival] = useState(landed ? ("none" as const) : ("fly" as const))
@@ -355,6 +396,8 @@ function RecipientBird({ anchor, room, landed }: { anchor: Anchor; room: Workroo
         bird={room.bird}
         palette={room.palette}
         arrival={arrival}
+        leaving={leaving}
+        onGone={onGone}
         awayLabel={t("Show {name}", { name: useAnchorName(anchor) })}
       >
         {style => <span className={birdClass} style={style} data-recipient-bird />}
