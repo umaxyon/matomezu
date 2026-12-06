@@ -27,9 +27,11 @@ type runCmd struct {
 // 中のフックが AI のプログラムのプロセス id を知らせたら、その起こす知らせの watch（watch に --host を足したコマンド）を子として立てる
 func (c runCmd) Run() error {
 	var args, watch, clears []string
+	var notice func(body string) ptyrun.Event
 	switch c.Program {
 	case "codex":
 		args, watch, clears = codexprogram.RunCommand(c.Args), codexprogram.WatchArgs, codexprogram.ClearCommands
+		notice = func(body string) ptyrun.Event { return ptyrun.Event(codexprogram.NoticeEvent(body)) }
 	default:
 		return fmt.Errorf("matomezu run does not know %q", c.Program)
 	}
@@ -38,7 +40,12 @@ func (c runCmd) Run() error {
 		return err
 	}
 	w := &runWatch{args: watch}
-	code, err := ptyrun.Run(args, dir, ptyrun.Options{Clears: clears, Watches: true, Noted: func(_ ptyrun.Event, _, host string) { w.start(host) }})
+	code, err := ptyrun.Run(args, dir, ptyrun.Options{
+		Clears:  clears,
+		Watches: true,
+		Noted:   func(_ ptyrun.Event, _, host string) { w.start(host) },
+		Notice:  notice,
+	})
 	w.stop()
 	if err != nil {
 		return err

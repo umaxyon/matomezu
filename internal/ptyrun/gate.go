@@ -39,6 +39,7 @@ type Gate struct {
 	Clears  []string  // 会話を空にするコマンド（利用者がこれを送ったら Fresh）
 	Draft   Draft     // 利用者のキー入力から見た下書き
 	LastKey time.Time // 利用者が最後にキーを押した時
+	Away    bool      // 利用者の端末からフォーカスが外れている（端末がフォーカスの知らせを送ったときだけ分かる）
 }
 
 // Verdict は、打ってよいかの答え
@@ -65,6 +66,12 @@ func (g *Gate) Note(event Event, session string) {
 	}
 }
 
+// Noticed は、AI のプログラムが書いた端末の知らせの出来事 event を覚え、その知らせを利用者の端末へ書くか（フォーカスが外れているときだけ書く）を返す
+func (g *Gate) Noticed(event Event) bool {
+	g.Note(event, "")
+	return g.Away
+}
+
 // Keys は、利用者の端末から読んだバイト b を、時刻 now に受けたとして覚える。
 // 許可を求めている間のキーは、その問いへの答えなので、下書きに数えない（数字のキーで答えると、送るか消すまで下書きがあると見てしまう）。
 // 答えるキーを読んだら問いは閉じたと見て、ターンが動いているに戻す（そのあとのキーは、また下書きに数える）
@@ -78,6 +85,12 @@ func (g *Gate) Keys(b []byte, now time.Time) {
 	}
 	if g.Draft.Keyed() {
 		g.LastKey = now
+	}
+	switch g.Draft.focus {
+	case 'I':
+		g.Away = false
+	case 'O':
+		g.Away = true
 	}
 	if g.Draft.Sent() {
 		// 送った物が会話を新しくするコマンドだと、フックは次の発言まで来ない。次のフックが知らせるまで、どの会話かを分からないと見る
