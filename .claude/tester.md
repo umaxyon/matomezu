@@ -22,7 +22,7 @@ integration（main から生やした、取り込み用のブランチ）に入�
 | failed | `culprits` の各物を「落ちたとき」のとおりにする。`culprits` も `undecided` も無ければ、前からの落ちが続いているだけなので何もしない |
 | reverted | `reverted` の各 `to` に「期限で integration から戻した。`bun scripts/merge-request.ts --sync` で取り込むと、戻された変更はブランチに戻る。直して頼み直して」と送る。`addressee.done` が true の物のチケットは「作業中」のレーンへ戻す（担当に付け直すのは、受けた担当） |
 | stuck・undecided・main-side | main_manager に、json の該当する所（`why`・`merge`・`failures`・`logs`）をそのまま送る |
-| unrun | 流しきれなかった段がある（止められた・落ちたテストを読めない・bun install が落ちた）。`unrun` があれば、main_manager に `unrun` をそのまま送る。無ければ何もしない（前の回と同じで、続けば overdue が出る） |
+| unrun | 流しきれなかった段がある（シグナルやメモリの上限で止められた・bun install が落ちた・半分ずつ探す途中で落ちたテストを読めない）。`unrun` があれば、main_manager に `unrun` をそのまま送る。無ければ何もしない（前の回と同じで、続けば overdue が出る） |
 | overdue | 持ち主の居ない落ち（`mainSide` と `unrun`）が期限を過ぎて、main が進まない。main_manager に `overdue` をそのまま送り、「main が止まっている」と書く |
 
 どの kind でも、次も見る。
@@ -72,7 +72,7 @@ tester.ts が json を出さずに終わったら（例外で落ちた・止め�
 bun scripts/tester.ts --main <main の worktree>
 ```
 
-ほかの回が動いていれば、tester.ts は待たずに main-side（「ほかのテスターの回が動いている」）を返す。
+ほかの回が動いていれば、tester.ts はその回が終わるまで待ってから流す（テスターの回は先頭が動くのを待つ間も続くので、止めてもらわないと長く待つ）。
 
 ## 知らせ方
 

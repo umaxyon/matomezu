@@ -430,16 +430,22 @@ export const e2eStep: Step = {
   }),
 }
 
-// 落ちた段を流しきれなかった理由。落ちたテストを読めたなら undefined（seen は読めた落ちの数）
-export function unrunOf(ran: Ran, out: string, seen: number): string | undefined {
-  if (ran.signal) return `シグナル ${ran.signal} で止められた`
+// 落ちた段が止められた（流しきれなかった）理由。止められていなければ undefined。
+// シグナルで止められた（終わりのコードが 128 を超える物も。mem-cap.ts の capped と typecheck.ts は、止められた子のシグナルをコードで返す）と、メモリの上限
+export function stoppedOf(ran: Ran, out: string): string | undefined {
   const cap = capResult(out)
   if (cap && cap.oomKill > 0) return `メモリの上限（${cap.maxGB}GB）を超えたので止められた`
-  return seen === 0 ? "落ちたが、落ちたテストを読めない" : undefined
+  if (ran.signal) return `シグナル ${ran.signal} で止められた`
+  if (ran.code !== null && ran.code > 128) return `シグナル ${ran.code - 128} で止められた`
+  return undefined
 }
 
+// 普通に終わって落ちたのに、落ちたテストを読めない段の落ち（段ごとの落ちとして、bisect で落としたマージを決める）
+export const UNREAD = "落ちたテストを読めない"
+export const unreadFailure = (step: string): Failure => ({ step, where: "", title: UNREAD })
+
 // 落ちたテストは 1 回だけ流し直す。流し直して通っても落ちとし、rerun に流し直した結果を返す。
-// 流しきれなければ（unrunOf）、落ちたテストを返さずに unrun に理由を返す。
+// 止められたら（stoppedOf）、落ちたテストを返さずに unrun に理由を返す。普通に終わって読めなければ、段の落ち（unreadFailure）を返し、流し直さない。
 // stop で止められたら、流し直さずに落ちとして返す（呼んだ側が捨てる）
 export async function runStep(s: Step, queue: string, logs: string, stop?: AbortSignal): Promise<StepResult> {
   const log = join(logs, `${s.step}.log`)
@@ -450,10 +456,10 @@ export async function runStep(s: Step, queue: string, logs: string, stop?: Abort
   if (ran.code === 0) return result({ ok: true, failures: [], log, rerun: "none" })
   if (stop?.aborted) return result({ ok: false, failures: [], log, rerun: "none" })
   const out = readFileSync(log, "utf8")
-  const parsed = s.failures(out, logs, queue)
-  const unrun = unrunOf(ran, out, parsed.length)
+  const unrun = stoppedOf(ran, out)
   if (unrun !== undefined) return result({ ok: false, failures: [], log, rerun: "none", unrun })
-  const failures = parsed
+  const failures = s.failures(out, logs, queue)
+  if (failures.length === 0) return result({ ok: false, failures: [unreadFailure(s.step)], log, rerun: "none" })
   const whole = failures.length > 0 && (s.complete?.(out, logs, failures) ?? true)
   const reruns = whole ? s.rerun?.(failures) : undefined
   s.keep?.(queue, logs)

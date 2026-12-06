@@ -80,6 +80,9 @@ export function capped(cmd: string[], gb: number, can = capUsable() && prepareSl
   ]
 }
 
+// 枠 name を使えるか（使える所で、上限を置けたか）
+export const sliceReady = (name: SliceName): boolean => capUsable() && prepareSlice(name)
+
 // 枠 name の中で起こすときに、コマンドの頭に付ける語
 const scopeHead = (name: SliceName): string[] => [
   "systemd-run",
