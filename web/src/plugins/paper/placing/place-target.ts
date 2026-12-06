@@ -1,7 +1,10 @@
 // 置く道具の置き先: ポインタの所に置く物の形と、入れる親・左上・置けるか（item-place と同じ決まり）
 import {
   type CoreCatalog,
+  type Declined,
+  findShape,
   type ItemPage,
+  NO_ITEM,
   NO_PROPS,
   PAGE_ITSELF,
   type PlacedShape,
@@ -14,6 +17,7 @@ import {
 import {
   CANNOT_PLACE,
   childOrigin,
+  declined,
   frameOf,
   freeSpotIn,
   NO_FRAME,
@@ -43,14 +47,56 @@ export function freeAt(
   return spot === NO_SPOT ? null : at(spot)
 }
 
-// 置いた形のデータとして確かめる（形の定義の項目と中身の形。表に無い形は通らない）
+// 値 value が断りか（置いた形のデータには項目の名前を自由に持つ物があり、"declined" in では形の側が絞れないため）
+export const isDeclined = <T extends object>(value: T | Declined): value is Declined =>
+  "declined" in value && typeof (value as { declined?: unknown }).declined === "string"
+
+// 置いた形のデータとして確かめた形（形の定義の項目と中身の形。表に無い形は通らない）。通らなければ、形でないアイテムか、合わないフィールドを名指す断り
+export function placedOrDeclined(
+  catalog: CoreCatalog,
+  value: { item: string; [field: string]: unknown },
+): PlacedShape | Declined {
+  const def = shapeDefOf(catalog, value.item)
+  if (def === NO_SHAPE_DEF)
+    return declined(
+      catalog.items.has(value.item) ? `${value.item} is not a shape` : `there is no item type ${value.item}`,
+    )
+  const parsed = shapeSchema(def).safeParse(value)
+  if (parsed.success) return parsed.data as PlacedShape
+  const issue = parsed.error.issues[0]
+  const field = issue?.path[0]
+  // 幅と高さは、一番小さい大きさを添える
+  const min = field === "w" ? def.min?.w : field === "h" ? def.min?.h : undefined
+  if ((field === "w" || field === "h") && min !== undefined && typeof value[field] === "number" && value[field] < min)
+    return declined(
+      `${field} ${value[field]} is under the smallest ${field === "w" ? "width" : "height"} of ${value.item}, ${min}`,
+    )
+  const where = issue && issue.path.length > 0 ? issue.path.map(String).join(".") : "the data"
+  return declined(`${where} does not fit ${value.item}: ${issue?.message ?? "not its shape"}`)
+}
+
+// 入れる先に子を入れられる
+export const HOLDS_CHILDREN = "holds"
+
+// 形 parent（PAGE_ITSELF はページ）に子を入れられれば HOLDS_CHILDREN。入れられなければ、無い形か子を持てない形かを名指す断り
+export function holdsChildren(
+  catalog: CoreCatalog,
+  page: ItemPage,
+  parent: ShapeParent,
+): typeof HOLDS_CHILDREN | Declined {
+  if (parent === PAGE_ITSELF) return HOLDS_CHILDREN
+  const found = findShape(page, parent)
+  if (found === NO_ITEM) return declined(`there is no shape ${parent} on the page`)
+  return nests(catalog, found.shape.item) ? HOLDS_CHILDREN : declined(`${parent} takes no children`)
+}
+
+// 置いた形のデータとして確かめた形（placedOrDeclined が通さなければ null）
 export function parsePlaced(
   catalog: CoreCatalog,
   value: { item: string; [field: string]: unknown },
 ): PlacedShape | null {
-  const def = shapeDefOf(catalog, value.item)
-  const parsed = def !== NO_SHAPE_DEF ? shapeSchema(def).safeParse(value) : undefined
-  return parsed?.success ? (parsed.data as PlacedShape) : null
+  const shape = placedOrDeclined(catalog, value)
+  return isDeclined(shape) ? null : shape
 }
 
 // 置こうとしている物 item を、項目を既定（渡す値 given が NO_PROPS でなければその値）にして置いた形（置けるかを試すための形。ページには書かないので、id は置いた物と重なってもよい）。置けない物なら null

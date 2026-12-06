@@ -130,7 +130,6 @@ export {
   breakShift,
   CANNOT_PLACE,
   CANNOT_RESIZE,
-  CANNOT_WRITE,
   CHILD_AREA,
   captionBodyEmpty,
   captionBodyHeight,

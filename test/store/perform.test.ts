@@ -48,7 +48,7 @@ const RENAME = defineAction({
   run: (book, args) => {
     const was = pageOf(book, args.page)?.title
     const next = withPage(book, args.page, p => ({ ...p, title: args.title }))
-    return next ? { next, result: { was } } : null
+    return next ? { next, result: { was } } : { declined: "page is not a page of the book" }
   },
 })
 // 型を言い張って、タイプの形に無いフィールドを書くアクション
@@ -61,7 +61,7 @@ const BREAK = defineAction({
   args: PAGE,
   run: (book, args) => {
     const next = withPage(book, args.page, p => Object.assign({}, p, { color: "red" }))
-    return next ? { next, result: {} } : null
+    return next ? { next, result: {} } : { declined: "page is not a page of the book" }
   },
 })
 // 行った時点をページの題名に書くアクション
@@ -74,7 +74,7 @@ const STAMP = defineAction({
   args: PAGE,
   run: (book, args, ctx) => {
     const next = withPage(book, args.page, p => ({ ...p, title: ctx.now }))
-    return next ? { next, result: {} } : null
+    return next ? { next, result: {} } : { declined: "page is not a page of the book" }
   },
 })
 // 行った日付をページの題名に書くアクション
@@ -87,7 +87,7 @@ const DATE = defineAction({
   args: PAGE,
   run: (book, args, ctx) => {
     const next = withPage(book, args.page, p => ({ ...p, title: ctx.today }))
-    return next ? { next, result: {} } : null
+    return next ? { next, result: {} } : { declined: "page is not a page of the book" }
   },
 })
 const notes = definePlugin({ id: "notes", pageTypes: [NOTE], actions: [RENAME, BREAK, STAMP, DATE] })
@@ -136,7 +136,7 @@ describe("アクションの入口", () => {
     instance.use([notes])
     notesBook(instance)
     const before = instance.state.getState().books.n1
-    expect(untyped(instance.actions).perform("notes:break", { page: "n2" }, { book: "n1" })).toEqual({
+    expect(untyped(instance.actions).perform("notes:break", { page: "n2" }, { book: "n1" })).toMatchObject({
       ok: false,
       reason: "refused",
     })

@@ -17,6 +17,7 @@ import {
   allowedItems,
   allRectsOf,
   CANNOT_PLACE,
+  declined,
   itemPropsArgsShape,
   NO_SHAPE_DEF,
   NO_SIZE,
@@ -38,9 +39,9 @@ import { kit } from "../kit"
 import { pasted } from "./clip"
 import { ancestorsOf, CROWD_AI, CrowdSchema, crowded, movedShapes, NO_FREE_SPOT, PointSchema } from "./crowd"
 import { DIRS } from "./drag"
-import { moveItems } from "./items"
-import { freeAt, parsePlaced } from "./place-target"
-import { subtreeOf } from "./reparent"
+import { MOVABLE_TOGETHER, movableOrDeclined, moveItems } from "./items"
+import { freeAt, HOLDS_CHILDREN, holdsChildren, isDeclined, parsePlaced, placedOrDeclined } from "./place-target"
+import { nests, subtreeOf } from "./reparent"
 
 // 定義オブジェクトの拡張ポイントに、紙のプラグインの id を頭に付けて書き足す項目:
 // - settle: 項目を変えたあとに形が中身を整えるメソッド。before は変える前の形。無ければそのまま
@@ -86,22 +87,33 @@ export const ITEM_PLACE = kit.defineAction({
   argsShapeFor: (args, catalog) => itemPropsArgsShape(catalog, args),
   permissionScope: "page",
   run: (page, args, ctx) => {
-    if (!allowedItems(ctx.catalog, page).includes(args.item)) return null
+    if (!allowedItems(ctx.catalog, page).includes(args.item))
+      return { declined: `page type ${page.type} does not allow item ${args.item}` }
     const props = ctx.catalog.items.get(args.item)?.props.safeParse(args.props ?? {})
-    if (!props?.success) return null
+    if (!props?.success) return { declined: `the props do not fit ${args.item} (see actions for the item)` }
     const base = { id: nextItemId(page, ctx.newId), item: args.item, x: 0, y: 0, props: props.data }
     // 大きさを w・h に持つ形か（大きさを項目に写す形〈定義の resizedTo〉は、w・h を書かない。大きさは項目から決まる）
     const def = shapeDefOf(ctx.catalog, args.item)
     const resizable = def !== NO_SHAPE_DEF && def.capabilities.includes("resizable") && !def.resizedTo
-    const draft = parsePlaced(ctx.catalog, resizable && args.w !== undefined ? { ...base, w: args.w } : base)
-    if (!draft) return null
+    const draft = placedOrDeclined(ctx.catalog, resizable && args.w !== undefined ? { ...base, w: args.w } : base)
+    if (isDeclined(draft)) return draft
     const size = placedSize(ctx.catalog, draft)
     const item =
-      resizable && size !== NO_SIZE ? parsePlaced(ctx.catalog, { ...draft, w: size.w, h: args.h ?? size.h }) : draft
-    if (!item) return null
+      resizable && size !== NO_SIZE
+        ? placedOrDeclined(ctx.catalog, { ...draft, w: size.w, h: args.h ?? size.h })
+        : draft
+    if (isDeclined(item)) return item
     const sized = placedSize(ctx.catalog, item)
-    if (sized === NO_SIZE || !shapeThemeFits(ctx.catalog, page.type, item)) return null
+    if (sized === NO_SIZE || !shapeThemeFits(ctx.catalog, page.type, item))
+      return {
+        declined:
+          sized === NO_SIZE
+            ? `${args.item} has no size to place`
+            : `the theme in props is not one page type ${page.type} can use`,
+      }
     const parent: ShapeParent = args.parent ?? PAGE_ITSELF // 引数に無ければ、ページそのもの
+    const holds = holdsChildren(ctx.catalog, page, parent)
+    if (holds !== HOLDS_CHILDREN) return holds
     const push = args.crowd === "push"
     const grows = new Set(parent === PAGE_ITSELF ? [] : [parent, ...ancestorsOf(page, parent)])
     // at に置いたページと、置いた形と、動いたほかの形
@@ -127,7 +139,13 @@ export const ITEM_PLACE = kit.defineAction({
         kind: NO_FREE_SPOT,
       }
     const tried = tryAt(at)
-    if (!tried) return null
+    if (!tried)
+      return {
+        declined:
+          parent === PAGE_ITSELF
+            ? "it does not fit on the paper there"
+            : `it does not fit on the paper there, inside ${parent}`,
+      }
     if (!push && tried.moved.length > 0)
       return crowded(ctx.catalog, page, tried.moved, freeAt(ctx.catalog, page, parent, sized, calm))
     return { next: tried.next, result: { item: item.id, at: { x: tried.found.x, y: tried.found.y } } }
@@ -160,7 +178,6 @@ export const ITEM_PASTE = kit.defineAction({
   permissionScope: "page",
   run: (page, args, ctx) => {
     const done = pasted(ctx.catalog, page, ctx.newId, args)
-    if (!done) return null
     if ("declined" in done) return done
     return { next: done.next, result: { items: done.items, at: done.at } }
   },
@@ -183,7 +200,10 @@ export const ITEM_MOVE = kit.defineAction({
   permissionScope: { items: "items" },
   run: (page, args, ctx) => {
     const next = moveItems(ctx.catalog, page, args.items, args.by, args.came)
-    if (next === CANNOT_PLACE) return null
+    if (next === CANNOT_PLACE) {
+      const together = movableOrDeclined(ctx.catalog, page, args.items)
+      return together === MOVABLE_TOGETHER ? declined("they do not fit on the paper there") : together
+    }
     if (args.crowd === "push") return { next, result: {} }
     const before = allRectsOf(ctx.catalog, page)
     const after = allRectsOf(ctx.catalog, next)
@@ -223,14 +243,26 @@ export const ITEM_REPARENT = kit.defineAction({
   run: (page, args, ctx) => {
     const parent: ShapeParent = args.parent ?? PAGE_ITSELF // 引数の null は、ページそのもの
     const found = findShape(page, args.item)
-    if (found === NO_ITEM || found.parent === parent) return null
+    if (found === NO_ITEM || found.parent === parent)
+      return {
+        declined:
+          found === NO_ITEM
+            ? `there is no item ${args.item} on the page`
+            : `${args.item} is in ${parent === PAGE_ITSELF ? "the page" : parent} already`,
+      }
     // 抜いたページ（線の整えはまだかけない。抜いた形につながる線を残すため）
     const out = replaceShape(page, args.item, () => NO_ITEM)
-    if (out === NO_ITEM) return null
+    if (out === NO_ITEM) return { declined: `there is no item ${args.item} on the page` }
     const shape = found.shape
     // 入れる先は抜いたあとのページで探す（自分か自分の子孫の中へは、見つからないので断る）
     const into = parent === PAGE_ITSELF ? null : findShape(out, parent)
-    if (into === NO_ITEM) return null
+    if (into === NO_ITEM)
+      return declined(
+        args.parent !== null && subtreeOf(page, args.item).has(args.parent)
+          ? `${args.parent} is ${args.item} itself or inside it`
+          : `there is no shape ${args.parent} on the page`,
+      )
+    if (into && !nests(ctx.catalog, into.shape.item)) return declined(`${into.shape.id} takes no children`)
     const origin = into?.at ?? { x: 0, y: 0 }
     const free = subtreeOf(page, args.item)
     const grows = new Set([
@@ -245,7 +277,12 @@ export const ITEM_REPARENT = kit.defineAction({
       return next !== CANNOT_PLACE ? { next, moved: movedShapes(ctx.catalog, page, next, free, grows) } : null
     }
     const tried = tryAt(args.at ?? found.at)
-    if (!tried) return null
+    if (!tried)
+      return {
+        declined: into
+          ? `it does not fit on the paper there, inside ${into.shape.id}`
+          : "it does not fit on the paper there",
+      }
     if (args.crowd === "push" || tried.moved.length === 0) return { next: tried.next, result: {} }
     // 添える空き（入れる先の中の、ほかの形を動かさない所。紙の上の位置）
     const size = placedSize(ctx.catalog, shape)
@@ -274,7 +311,7 @@ export const ITEM_UPDATE = kit.defineAction({
   permissionScope: { item: "item" },
   run: (page, args, ctx) => {
     const found = findShape(page, args.item)
-    if (found === NO_ITEM) return null
+    if (found === NO_ITEM) return { declined: `there is no item ${args.item} on the page` }
     const now = found.shape
     const props = Object.fromEntries(Object.entries({ ...now.props, ...args.props }).filter(([, v]) => v !== null))
     const parsed = parsePlaced(ctx.catalog, { ...now, props })
@@ -283,7 +320,12 @@ export const ITEM_UPDATE = kit.defineAction({
       item: now.item,
       props: Object.fromEntries(Object.entries(args.props).filter(([, v]) => v !== null)),
     }
-    if (!parsed || !shapeThemeFits(ctx.catalog, page.type, given)) return null
+    if (!parsed || !shapeThemeFits(ctx.catalog, page.type, given))
+      return {
+        declined: !parsed
+          ? `the props would not fit ${now.item} (see actions for the item)`
+          : `the theme in props is not one page type ${page.type} can use`,
+      }
     const def = shapeDefOf(ctx.catalog, parsed.item)
     const settle = def !== NO_SHAPE_DEF ? def[kit.name("settle")] : undefined
     const item = (settle?.(parsed, now) as PlacedShape | undefined) ?? parsed
@@ -291,7 +333,9 @@ export const ITEM_UPDATE = kit.defineAction({
     // 広げて置けなければ、広げずに置く
     const widened = replaceAnywhere(ctx.catalog, page, wide, false)
     const next = widened === CANNOT_PLACE && wide !== item ? replaceAnywhere(ctx.catalog, page, item, false) : widened
-    return next !== CANNOT_PLACE ? { next, result: {} } : null
+    return next !== CANNOT_PLACE
+      ? { next, result: {} }
+      : { declined: `${args.item} would not fit on the paper with these props: the items it would push cannot move` }
   },
 })
 
@@ -316,26 +360,34 @@ export const ITEM_RESIZE = kit.defineAction({
   permissionScope: { item: "item" },
   run: (page, args, ctx) => {
     const found = findShape(page, args.item)
-    if (found === NO_ITEM) return null
+    if (found === NO_ITEM) return { declined: `there is no item ${args.item} on the page` }
     const now = found.shape
-    if (!ctx.catalog.items.get(now.item)?.capabilities.includes("resizable")) return null
+    if (!ctx.catalog.items.get(now.item)?.capabilities.includes("resizable"))
+      return { declined: `${now.item} cannot be resized` }
     const size = placedSize(ctx.catalog, now)
-    if (size === NO_SIZE) return null
+    if (size === NO_SIZE) return { declined: `${args.item} has no size to change` }
     const stretch = stretchOf(ctx.catalog, now.item)
     const widthOnly = stretch === "width"
     const moved = { ...now, x: args.x ?? now.x, y: widthOnly ? now.y : (args.y ?? now.y) }
     const wanted = { w: args.w ?? size.w, h: widthOnly || stretch === "ratio" ? size.h : (args.h ?? size.h) }
-    const resized = parsePlaced(ctx.catalog, sizedTo(ctx.catalog, moved, wanted))
-    // 項目に写した形は、求めた幅になったか（切り上げの 1px は許す）
+    const resized = placedOrDeclined(ctx.catalog, sizedTo(ctx.catalog, moved, wanted))
     const def = shapeDefOf(ctx.catalog, now.item)
-    const got = resized && def !== NO_SHAPE_DEF && def.resizedTo ? placedSize(ctx.catalog, resized) : NO_SIZE
-    if (got !== NO_SIZE && Math.abs(got.w - wanted.w) > 1) return null
+    // 大きさを項目に写す形は、項目が受けない大きさを名指す
+    if (isDeclined(resized))
+      return def !== NO_SHAPE_DEF && def.resizedTo
+        ? declined(`${now.item} cannot take the size ${wanted.w}x${wanted.h}: ${resized.declined}`)
+        : resized
+    // 項目に写した形は、求めた幅になったか（切り上げの 1px は許す）
+    const got = def !== NO_SHAPE_DEF && def.resizedTo ? placedSize(ctx.catalog, resized) : NO_SIZE
+    if (got !== NO_SIZE && Math.abs(got.w - wanted.w) > 1)
+      return { declined: `${now.item} cannot be ${wanted.w} wide: its props do not reach that width` }
     // 幅だけの形は、新しい幅で決まる高さにする
-    const fitted = resized && widthOnly ? placedSize(ctx.catalog, resized) : NO_SIZE
-    const item = resized && fitted !== NO_SIZE ? { ...resized, h: fitted.h } : resized
-    if (!item) return null
+    const fitted = widthOnly ? placedSize(ctx.catalog, resized) : NO_SIZE
+    const item = fitted !== NO_SIZE ? { ...resized, h: fitted.h } : resized
     const next = replaceAnywhere(ctx.catalog, page, item, true)
-    return next !== CANNOT_PLACE ? { next, result: {} } : null
+    return next !== CANNOT_PLACE
+      ? { next, result: {} }
+      : { declined: "it does not fit on the paper at that size, even shrinking the items it pushes" }
   },
 })
 
@@ -351,6 +403,8 @@ export const ITEM_REMOVE = kit.defineAction({
   permissionScope: { items: "items" },
   run: (page, args, ctx) => {
     const next = removeItems(ctx.catalog, page, args.items)
-    return next !== CANNOT_PLACE ? { next, result: {} } : null
+    return next !== CANNOT_PLACE
+      ? { next, result: {} }
+      : { declined: `not all of ${args.items.join(", ")} are items on the page` }
   },
 })

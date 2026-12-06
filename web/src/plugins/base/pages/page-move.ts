@@ -2,8 +2,10 @@
 // 並びに直に入っているページはブックの並びの中、バインダの中のページはそのバインダの中で動く（ブックやバインダをまたいでは動かさない）
 import { z } from "zod"
 import { findPage, NO_PAGE } from "../../../core/book"
+import { idInText } from "../../../core/id-in-text"
 import { kit } from "../kit"
 import { moveEntry, siblingsOf } from "../utils/lineup"
+import { declined } from "../utils/refusal"
 
 const ARGS = z.strictObject({ page: z.string().min(1), index: z.number().int().min(0).optional() })
 
@@ -18,12 +20,18 @@ export const PAGE_MOVE = kit.defineAction({
   args: ARGS,
   permissionScope: { entry: "page" },
   run: (book, args) => {
-    if (findPage(book, args.page) === NO_PAGE) return null
+    if (findPage(book, args.page) === NO_PAGE)
+      return declined(`page: there is no page ${idInText(args.page)} in this book`)
     const siblings = siblingsOf(book, args.page)
     const ids = siblings.map(e => e.id)
     const from = ids.indexOf(args.page)
     const to = args.index ?? ids.length - 1
-    if (to > ids.length - 1 || to === from) return null
+    if (to > ids.length - 1 || to === from)
+      return declined(
+        to > ids.length - 1
+          ? `index: past the end (at most ${ids.length - 1})`
+          : `index: page ${idInText(args.page)} is at ${to} already`,
+      )
     return { next: moveEntry(book, args.page, to), result: {} }
   },
 })

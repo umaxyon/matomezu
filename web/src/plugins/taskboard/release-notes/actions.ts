@@ -3,7 +3,7 @@
 // 書けるのは利用者と管理者の AI（認可ステップ release-note-writers）
 import { z } from "zod"
 import { idRef, pagesOf } from "../../../plugin-api"
-import { CANNOT_WRITE, pageAddedTo, withBackyardBook } from "../../base"
+import { pageAddedTo, withBackyardBook } from "../../base"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
 import { sayIn } from "../project/template"
@@ -57,7 +57,6 @@ export const RELEASE_NOTE_WRITE = kit.defineAction({
         return "declined" in made ? made : { book: made.book, result: {} }
       },
     )
-    if (done === CANNOT_WRITE) return null
     if ("declined" in done) return done
     return { next: done.next, others, result: { book: done.book } }
   },

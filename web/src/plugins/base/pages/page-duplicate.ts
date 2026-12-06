@@ -8,6 +8,7 @@ import { findPage, NO_BINDER, NO_PAGE, ownTitlesOf } from "../../../core/book"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
 import type { Declined } from "../../../core/def/action"
 import { freeTitle } from "../../../core/entry-titles"
+import { idInText } from "../../../core/id-in-text"
 import type { ItemPage } from "../../../core/placed"
 import type { StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
@@ -43,30 +44,33 @@ export const PAGE_DUPLICATE = kit.defineAction({
   permissionScope: { entry: "page" },
   run: (book, args, ctx) => {
     const done = duplicatedPage(ctx.catalog, book, args.page, args.title, ctx.newId)
-    return done && "declined" in done ? done : done && { next: done.book, result: { page: done.page } }
+    return "declined" in done ? done : { next: done.book, result: { page: done.page } }
   },
 })
 
 // ブック book のページ page を複製したブックと、写しの id（page-duplicate と、書庫の entry-duplicate が使う）。写しは元のすぐ後ろ（同じブックかバインダの中）、
-// 名前は title（無ければ、元の名前に番号を付けた名前）。ページが無い・複製できないタイプ・渡した名前が重なるなら null、id を振り直すと壊れる形があれば、その断り
+// 名前は title（無ければ、元の名前に番号を付けた名前）。ページが無い・複製できないタイプ・渡した名前が重なる・id を振り直すと壊れる形があれば、その断り
 export function duplicatedPage<B extends StageLineup>(
   catalog: CoreCatalog,
   book: B,
   page: string,
   title: string | undefined,
   newId: () => string,
-): { book: B; page: string } | Declined | null {
+): { book: B; page: string } | Declined {
   const at = findPage(book, page)
-  if (at === NO_PAGE) return null
+  if (at === NO_PAGE) return { declined: `page: there is no page ${idInText(page)} here` }
   const problem = duplicateProblem(catalog, at.page)
   if (problem === "content") return UNRENEWABLE_DECLINED
-  if (problem) return null
+  if (problem) return { declined: `page: ${at.page.type} pages cannot be duplicated` }
   const siblings = siblingsOf(book, page)
   const titles = ownTitlesOf(siblings)
-  if (title !== undefined && titles.includes(title)) return null
+  if (title !== undefined && titles.includes(title))
+    return { declined: `title: another page there has the title ${title}` }
   const { id: _id, locked: _locked, ...content } = at.page
   const copy = { ...renewedIds(at.page, content, newId), title: title ?? freeTitle(at.page.title, titles) }
   const index = siblings.findIndex(e => e.id === page) + 1
   const added = addPage(book, copy, at.binder !== NO_BINDER ? { binder: at.binder.id, index } : { index }, newId)
-  return added !== NO_BINDER ? { book: added.book, page: added.page } : null
+  return added !== NO_BINDER
+    ? { book: added.book, page: added.page }
+    : { declined: `the copy of page ${idInText(page)} could not be added there` }
 }
