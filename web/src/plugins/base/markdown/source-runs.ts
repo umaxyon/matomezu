@@ -68,6 +68,25 @@ export function runsOf(source: string, range: MarkdownRange, value: string, mode
   return runs
 }
 
+// 見える字を頭から割った並び pieces（字 text を持つ物。コードの色の並びなど）を、対応 runs の境でも割り、対応ごとにまとめる。
+// 割った物は、元の物の中身に、見える字の中の頭の位置 head を足す
+export function splitByRuns<P extends { text: string }>(
+  pieces: readonly P[],
+  runs: readonly MarkdownRun[],
+): { run: MarkdownRun; pieces: (P & { head: number })[] }[] {
+  return runs.map(run => {
+    const [from, to] = [run.at, run.at + run.length]
+    let at = 0
+    const inside = pieces.flatMap(p => {
+      const head = at
+      at += p.text.length
+      const text = p.text.slice(Math.max(from - head, 0), Math.max(to - head, 0))
+      return text ? [{ ...p, text, head: Math.max(head, from) }] : []
+    })
+    return { run, pieces: inside }
+  })
+}
+
 // 原文と字ごとに 1:1 の対応か（違えば置き換え: 中の位置は引けない）
 export const isSameRun = (run: MarkdownRun): boolean => run.length === run.range.end - run.range.start
 
