@@ -22,7 +22,7 @@ export const ADMIN_BOOK = kit.defineBackyard({
 })
 
 // 管理者のブックの workKey（管理者の印は全体に 1 件で、id は admin）
-export const ADMIN_BOOK_KEY = { subject: ADMIN_MARK.id, id: "admin" } as const
+const ADMIN_BOOK_KEY = { subject: ADMIN_MARK.id, id: "admin" } as const
 
 // 管理者のブックがまだ無いこと
 export const NO_ADMIN_BOOK = "no-admin-book"
