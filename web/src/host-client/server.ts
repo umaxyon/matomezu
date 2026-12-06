@@ -992,13 +992,13 @@ export function serverClient(net: Net = browserNet): HostClient {
           .catch(failed)
       }
       tell(net.focused())
-      // 中身を持つステージエントリを名乗る（1 つずつ送り、答えが来たら最新の組を送る）。heldAs は答えを受けた名乗り、
-      // stuckAs は送れなかったつながりの client（次の hello で送り直す）
+      // 中身を持つステージエントリを名乗る（1 つずつ送り、答えが来たら最新の組を送る）。heldAs は答えを受けた名乗り。
+      // 名乗れなかったら、名乗っている間のまま RETRY_MS 待ち、そのときのつながりで名乗り直す（切れていれば、次の hello で名乗る。stopRetry はその待ちを止める）
       let heldAs: { client: string; entries: string } | null = null
-      let stuckAs = ""
       let holding = false
+      let stopRetry = () => {}
       const tellHeld = () => {
-        if (holding || !client || stuckAs === client) return
+        if (holding || !client) return
         const entries = next.heldEntries()
         const now = JSON.stringify(entries)
         if (heldAs?.client === client && heldAs.entries === now) return
@@ -1010,17 +1010,21 @@ export function serverClient(net: Net = browserNet): HostClient {
           () => logLine(`no answer in ${HOLD_SLOW_MS}ms to holding ${entries.length} entries as ${as}`),
           HOLD_SLOW_MS,
         )
-        const settled = (ok: boolean) => {
+        const settled = () => {
           stopWaiting()
           holding = false
           heldWhileAsking = null
-          if (!ok) stuckAs = as
           tellHeld()
         }
-        // 名乗れなかった訳を常駐のログに書いて、このつながりでは名乗りを止める
+        // 名乗れなかった訳を常駐のログに書いて、少し待って名乗り直す（待つ間につなぎ直したら、新しいつながりで名乗る）
         const refused = (why: string) => {
-          logLine(`could not hold ${entries.length} entries as ${as}: ${why}; waiting for the next connection`)
-          settled(false)
+          stopWaiting()
+          heldWhileAsking = null
+          logLine(`could not hold ${entries.length} entries as ${as}: ${why}; asking again in ${RETRY_MS}ms`)
+          stopRetry = net.later(() => {
+            holding = false
+            if (watch.online()) tellHeld()
+          }, RETRY_MS)
         }
         void net
           .fetch("api/hold", {
@@ -1032,7 +1036,7 @@ export function serverClient(net: Net = browserNet): HostClient {
             if (!res.ok) return refused(`status ${res.status}`)
             const answer = HOLD_ANSWER.parse(await res.json())
             // 答えの前につなぎ直した: 新しいつながりで名乗り直す
-            if (as !== client) return settled(true)
+            if (as !== client) return settled()
             heldPages = new Set([...answer.pages.map(p => p.id), ...(heldWhileAsking ?? [])])
             for (const p of answer.pages) {
               if (replaces(confirmed.pages.get(p.id), p.page, p.version))
@@ -1049,7 +1053,7 @@ export function serverClient(net: Net = browserNet): HostClient {
             }
             heldAs = { client: as, entries: now }
             show()
-            settled(true)
+            settled()
           })
           .catch(e => refused(e instanceof Error ? e.message : String(e)))
       }
@@ -1071,6 +1075,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       const stopVisible = net.onVisible(() => next.checkSeen())
       return () => {
         stopView()
+        stopRetry()
         stopFocus()
         stopVisible()
         instance = null
