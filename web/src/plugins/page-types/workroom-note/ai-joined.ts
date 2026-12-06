@@ -3,7 +3,7 @@
 import { idInText } from "../../../plugin-api"
 import type { AiJoinedPage } from "../../base"
 import { daysAgo, linesOfPage, NOTE_LINE, noteCharsOf } from "./line"
-import type { NoteKind } from "./note"
+import { type NoteKind, noteKindOf, WORKROOM_NOTE } from "./note"
 import { LIMIT_SETTINGS, limitOf } from "./settings"
 
 const ago = (days: number) => (days === 0 ? "today" : days === 1 ? "1 day ago" : `${days} days ago`)
@@ -14,7 +14,7 @@ export const NOTE_AI_JOINED: AiJoinedPage = {
   readsSettings: Object.values(LIMIT_SETTINGS),
   textOf: (page, read, setting, now) => {
     // ページのフィールド which（タイプがこのページにだけ渡すので、形は note.ts の NOTE_KIND のとおり）
-    const kind: NoteKind = page.which === "operations" ? "operations" : "workroom"
+    const kind: NoteKind = noteKindOf({ type: WORKROOM_NOTE.id, which: page.which }) ?? "workroom"
     const lines = typeof page.id === "string" ? linesOfPage(read, page.id) : []
     const characters = noteCharsOf(lines)
     const limit = limitOf(kind, setting(LIMIT_SETTINGS[kind]))
