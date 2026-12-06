@@ -86,9 +86,8 @@ export const EXAMPLES_CHECK: CatalogCheckDef = catalog => {
       return readablePage(catalog, page, false) === undefined || pageProblem(catalog, page) !== null
     })
     if (lang !== undefined) return [problem("E149", { id: def.id, type, lang })]
-    return duplicateProblem(catalog, examplePage(catalog, example, "en")) === null
-      ? []
-      : [problem("E148", { id: def.id, type })]
+    const undup = langsOf(catalog).some(l => duplicateProblem(catalog, examplePage(catalog, example, l)) !== null)
+    return undup ? [problem("E148", { id: def.id, type })] : []
   })
   const named = new Set(examples.map(e => e.def.id))
   const actions = [...catalog.actions.values()].flatMap(a =>

@@ -44,7 +44,7 @@ export interface ShownRow {
 export type ShownChildRow = Omit<ShownRow, "rows">
 export const NO_ROW_TITLE = ""
 
-// システムフォルダの印から、その下に映す行へ（映す物が無ければ空）
+// システムフォルダの印から、その下に並べる shownRows の行へ（映す物が無ければ空）
 export type ShownRows = ReadonlyMap<string, readonly ShownRow[]>
 export const NO_SHOWN_ROWS: ShownRows = new Map()
 

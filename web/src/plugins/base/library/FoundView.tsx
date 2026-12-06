@@ -104,11 +104,11 @@ export function FoundView({
                     onFocus={() => resetOpens()}
                     onClick={press.onClick}
                     onDoubleClick={press.onDoubleClick}
-                    data-shown-row={row.kind === "shown" || undefined}
+                    data-shown-row={row.kind === "shownRow" || undefined}
                     onContextMenu={e => {
                       setPicked(row.id)
                       // システムフォルダの下に映す行には、右クリックのメニューが無い
-                      if (row.kind !== "shown") onMenu(e, row)
+                      if (row.kind !== "shownRow") onMenu(e, row)
                     }}
                   >
                     <RowIcon row={row} className={styles.icon} />
