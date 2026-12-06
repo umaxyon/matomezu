@@ -18,6 +18,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -530,8 +531,10 @@ func (o Options) aiMessage(w http.ResponseWriter, r *http.Request) {
 // hostEnvelope は、常駐メッセージ 1 通の送り先の参加者と本文
 type hostEnvelope struct {
 	participant string
+	workroom    string
 	text        string
 	plugin      string // 文を書いたプラグイン（AI に届く行に出どころとして出す）
+	briefing    bool   // 送るときに、送り先のワークルームの参加の文の役の部分を続ける
 }
 
 // hostEnvelopes は、アクションバルクのフォローステップが返した常駐メッセージ messages の送り先を決める（h.mu を持って呼ぶ）。
@@ -551,14 +554,20 @@ func (h *Hub) hostEnvelopes(messages []engine.HostMessage, actor *engine.Actor) 
 		if to == "" || (actor != nil && actor.Kind == "ai" && actor.Workroom == m.Workroom) {
 			continue
 		}
-		out = append(out, hostEnvelope{participant: to, text: m.Text, plugin: m.Plugin})
+		out = append(out, hostEnvelope{participant: to, workroom: m.Workroom, text: m.Text, plugin: m.Plugin, briefing: m.Briefing})
 	}
 	return out, nil
 }
 
-// deliverHost は、常駐メッセージ e を送り先の参加者の行列に入れる（h.mu を持って呼ぶ）
+// deliverHost は、常駐メッセージ e を送り先の参加者の行列に入れる（h.mu を持って呼ぶ。書き込みのあとに呼び、briefing ならその時点の参加の文の役の部分を続ける）
 func (h *Hub) deliverHost(e hostEnvelope) {
-	h.enqueueWake(wakeItem{participant: e.participant, kind: wakeHost, line: pluginHostLine(e.plugin, e.text)})
+	text := e.text
+	if e.briefing {
+		if b := h.joinedBriefingHeld(e.workroom, math.MaxInt32, engine.BriefingRole); b != "" {
+			text += "\n" + b
+		}
+	}
+	h.enqueueWake(wakeItem{participant: e.participant, kind: wakeHost, line: pluginHostLine(e.plugin, text)})
 }
 
 // noticeHead は、matomezu が AI に届ける文の頭（aiwire.NoticeHead）

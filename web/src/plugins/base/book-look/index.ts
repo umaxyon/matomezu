@@ -3,9 +3,11 @@
 
 import { z } from "zod"
 import { findPage, NO_PAGE, pagesOf, putPage } from "../../../core/book"
+import { idInText } from "../../../core/id-in-text"
 import { BOOK_UPDATE, settingsArgs, settleBook } from "../book-settings"
 import { kit } from "../kit"
 import { BOOK_LOCK, BOOK_UNLOCK } from "../lock"
+import { problemDeclined } from "../pages/page-declined"
 import { pageProblems } from "../pages/page-problems"
 import { withPageSettings } from "./page-settings"
 
@@ -32,7 +34,8 @@ export const PAGES_UPDATE = kit.defineAction({
   args: PAGES_ARGS,
   describeArgs: catalog => PAGES_ARGS.extend({ settings: settingsArgs(catalog) }),
   run: (book, args, ctx) => {
-    if (args.pages !== "all" && args.pages.some(id => findPage(book, id) === NO_PAGE)) return null
+    const missing = args.pages === "all" ? [] : args.pages.filter(id => findPage(book, id) === NO_PAGE)
+    if (missing.length > 0) return { declined: `no such page in the book: ${missing.map(idInText).join(", ")}` }
     const targets = pagesOf(book).filter(p => args.pages === "all" || args.pages.includes(p.id))
     let next = book
     const updated: string[] = []
@@ -47,9 +50,17 @@ export const PAGES_UPDATE = kit.defineAction({
       next = putPage(next, changed)
       updated.push(page.id)
     }
-    if (updated.length === 0) return null
+    if (updated.length === 0)
+      return {
+        declined:
+          "no page can be changed: a permission stops each, or its page type lacks a setting given or does not take its value",
+      }
     const settled = settleBook(ctx.catalog, next)
-    if (pageProblems(ctx.catalog, settled, updated).length > 0) return null
+    const [problem] = pageProblems(ctx.catalog, settled, updated)
+    if (problem)
+      return {
+        declined: `${problemDeclined(ctx.catalog, problem.problem).declined} (page ${idInText(problem.page.id)})`,
+      }
     return { next: settled, result: { updated, skipped } }
   },
 })

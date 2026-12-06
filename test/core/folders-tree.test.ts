@@ -146,7 +146,7 @@ describe("木の決まり", () => {
       fields: { lineup: { set: holding.lineup.filter(r => r.id !== id), was: holding.lineup } },
     })
     // 片付けが、置き直す値の挙げていない行（入れていた並び）に及ぶなら断る
-    expect(restoredTables(world, { pages: { q1: { absent: true, was: loose } }, folders: {} })).toBeNull()
+    expect(restoredTables(world, { pages: { q1: { absent: true, was: loose } }, folders: {} })).toBe("touches-others")
     const restored = restoredTables(world, {
       pages: { q1: { absent: true, was: loose } },
       folders: { old: without("q1") },
@@ -154,7 +154,7 @@ describe("木の決まり", () => {
     expect(restored.folders.old?.lineup).toEqual([...old.lineup, { kind: "binder", id: "f9" }])
     expect(Object.keys(restored.pages)).toContain("s9")
     expect(treeHolds(restored)).toBe(true)
-    expect(restoredTables(world, { pages: {}, folders: { f9: { absent: true, was: binder } } })).toBeNull()
+    expect(restoredTables(world, { pages: {}, folders: { f9: { absent: true, was: binder } } })).toBe("touches-others")
     const gone = restoredTables(world, {
       pages: { s9: { absent: true, was: slide } },
       folders: { f9: { absent: true, was: binder }, old: without("f9") },
@@ -351,7 +351,7 @@ describe("ブックを足す・消すときの置き場所", () => {
   test("書庫ホームの無い世界では、ブックを作れない", () => {
     const world = worldOf(worldTablesOf([b1, b2], []))
     const done = performIn(world, "@matomezu/base:book-create", { into: HOME_ID, title: "新" }, undefined, ctx as never)
-    expect(done).toEqual({ ok: false, reason: "refused" })
+    expect(done).toMatchObject({ ok: false, reason: "refused" })
   })
 })
 

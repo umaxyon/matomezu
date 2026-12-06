@@ -1,0 +1,5 @@
+{
+  // アクションの run が null を返す（わけを言わずに断る）プロジェクト（defineAction の型が誤りにするか）
+  "extends": "../../added-plugins/tsconfig.json",
+  "include": ["../../../web/src/css.d.ts", "."]
+}

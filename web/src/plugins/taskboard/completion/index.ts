@@ -21,7 +21,7 @@ export const TICKET_COMPLETE = kit.defineAction({
   reads: (_args, actor) => readsBy(actor),
   args: zod.strictObject({}),
   run: (now, _args, ctx) => {
-    if (now === "none") return null
+    if (now === "none") return { declined: "name the ticket to complete with on.record" }
     const project = projectOf(ctx, now.project)
     if (!project) return { declined: "the project of the ticket is not there" }
     if (project.doneLane === undefined)

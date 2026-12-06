@@ -6,6 +6,7 @@ import { readerOf } from "../core/record-source"
 import type { Book } from "../core/schema/book"
 import { restoreSettings, userSetting } from "../core/settings"
 import {
+  type BriefingPart,
   handoffDueIn,
   isChosenAdminWorkroomIn,
   joinedBriefingIn,
@@ -70,13 +71,14 @@ export function workroomWorkKey(of: Assembled, workroom: string): string {
 const hostBookOf = globalThis as { matomezuHostBook?: (id: string) => string }
 
 // engine.ts の matomezuJoinedBriefing の中身: ワークルーム workroom の AI に、参加を伝える文に続けて渡す文（joinedBriefingIn。無ければ空）。
-// folders は書庫のフォルダの行の全部、budget はこの文に使える字数。ブックは常駐が置いた口から引く
+// folders は書庫のフォルダの行の全部、budget はこの文に使える字数、part はどこまでを組むか。ブックは常駐が置いた口から引く
 export function joinedBriefing(
   of: Assembled,
   settings: string,
   workroom: string,
   folders: string,
   budget: number,
+  part: BriefingPart,
 ): string {
   const catalog = of.catalog.core
   const source = hostSourceOrEmpty()
@@ -97,5 +99,6 @@ export function joinedBriefing(
     workroom,
     admin,
     budget,
+    part,
   )
 }

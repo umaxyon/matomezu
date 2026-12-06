@@ -18,8 +18,46 @@ import (
 // ticketsHistoryYard は、base の tickets-history のバックヤードの行の id（起動したときに足す。一覧のアクションには、フォルダの全部の後ろに渡す）
 const ticketsHistoryYard = "library-backyard-@matomezu/base:tickets-history"
 
-// builtinYards は、ビルトインが定義するバックヤードの行の id（base の tickets-history と、タスクボードの project-info。一覧のアクションには、この順でフォルダの全部の後ろに渡す）
-var builtinYards = []string{ticketsHistoryYard, "library-backyard-@matomezu/taskboard:project-info"}
+// builtinYards は、ビルトインが定義するバックヤードの行の id（base の admin-book と tickets-history と、タスクボードの project-info。一覧のアクションには、この順でフォルダの全部の後ろに渡す）
+var builtinYards = []string{"library-backyard-@matomezu/base:admin-book", ticketsHistoryYard, "library-backyard-@matomezu/taskboard:project-info"}
+
+// yardBooksOf は、管理者のブックとプロジェクト情報のバックヤードに直に在るブックの id（最初のプロジェクトのプロジェクト情報のブックなど。
+// ワークルーム自身のブックの在る tickets-history は見ない。h.mu を持たずに呼ぶ）
+func yardBooksOf(t *testing.T, h *Hub) map[string]bool {
+	t.Helper()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return yardBooksHeld(h)
+}
+
+// yardBooksHeld は、yardBooksOf を h.mu を持って呼ぶ物
+func yardBooksHeld(h *Hub) map[string]bool {
+	out := map[string]bool{}
+	for _, y := range []string{builtinYards[0], builtinYards[2]} {
+		if f, ok := h.folders[y]; ok {
+			for _, e := range f.entries {
+				out[e] = true
+			}
+		}
+	}
+	return out
+}
+
+// yardEntriesHeld は、yardBooksHeld のブックと、その中のページの id（h.mu を持って呼ぶ）
+func yardEntriesHeld(h *Hub) map[string]bool {
+	out := yardBooksHeld(h)
+	for b := range yardBooksHeld(h) {
+		for _, p := range h.folders[b].entries {
+			out[p] = true
+		}
+	}
+	return out
+}
+
+// withoutYardBooks は、並び got から、バックヤードに直に在るブック yard を除いた物
+func withoutYardBooks(yard map[string]bool, got []string) []string {
+	return slices.DeleteFunc(slices.Clone(got), func(id string) bool { return yard[id] })
+}
 
 // endsWithYards は、フォルダの並び got が、ビルトインのバックヤードで終わるか
 func endsWithYards(got []string) bool {
@@ -59,8 +97,30 @@ var systemFolderRow = regexp.MustCompile(`\{"id":"([^"]+)","folder":\{"folderRol
 // backyardRow は、/api/data の folders の、バックヤードの行 1 つ（中身の無い物）
 var backyardRow = regexp.MustCompile(`\{"id":"[^"]+","folder":\{"folderRole":"backyard","id":"[^"]+","backyard":"[^"]+","lineup":\[\]\},"version":\d+\},?`)
 
-// withoutDocuments は、/api/data の答え body から、起動したときに足す行（システムフォルダのドキュメントと、空のバックヤード）と、書庫ホームの並びのドキュメントのエントリを除いた物
+// yardBookRef は、/api/data の folders の、バックヤードの並びのブックのエントリ 1 つ（id を取る）
+var yardBookRef = regexp.MustCompile(`\{"kind":"book","id":"([^"]+)","workKey":\{[^{}]*\}\},?`)
+
+// withoutYardBooks は、/api/data の答え body から、バックヤードに直に在るブック（最初のプロジェクトのプロジェクト情報のブックなど）の行と、
+// その中のページ（中に物を持たないページ）の行と、触れた時刻と、バックヤードの並びのエントリを除いた物
+func withoutYardBooksJSON(body string) string {
+	for _, m := range yardBookRef.FindAllStringSubmatch(body, -1) {
+		id := regexp.QuoteMeta(m[1])
+		book := regexp.MustCompile(`\{"id":"` + id + `","folder":\{[^{}]*"lineup":\[((?:\{[^{}]*\},?)*)\]\},"version":\d+\},?`)
+		if b := book.FindStringSubmatch(body); b != nil {
+			for _, p := range regexp.MustCompile(`"id":"([^"]+)"`).FindAllStringSubmatch(b[1], -1) {
+				body = regexp.MustCompile(`\{"id":"`+regexp.QuoteMeta(p[1])+`","page":\{[^{}]*\},"version":\d+\},?`).ReplaceAllString(body, "")
+			}
+			body = strings.Replace(body, b[0], "", 1)
+		}
+		body = regexp.MustCompile(`"`+id+`":"[^"]*",?`).ReplaceAllString(body, "")
+		body = strings.Replace(body, m[0], "", 1)
+	}
+	return strings.NewReplacer(",]", "]", ",}", "}").Replace(body)
+}
+
+// withoutDocuments は、/api/data の答え body から、起動したときに足す行（システムフォルダのドキュメントと、空のバックヤードと、バックヤードのブック）と、書庫ホームの並びのドキュメントのエントリを除いた物
 func withoutDocuments(body string) string {
+	body = withoutYardBooksJSON(body)
 	body = backyardRow.ReplaceAllString(body, "")
 	for _, m := range systemFolderRow.FindAllStringSubmatch(body, -1) {
 		body = strings.Replace(body, m[0], "", 1)
@@ -256,7 +316,8 @@ func TestReadFolderShowsTheBooksOfTheBackyardShownUnderTheSystemFolder(t *testin
 		}
 	}
 	got := hub.AIFolder(info, "")
-	if info == "" || got == nil || len(got.Lineup) != 1 || got.Lineup[0].ID != "p1" || got.Lineup[0].Kind != storage.KindBook || got.Lineup[0].Title != "Alpha" {
+	// 最初のプロジェクト（Default）にも、プロジェクトの管理者ノートを入れたブックが在る
+	if info == "" || got == nil || len(got.Lineup) != 2 || got.Lineup[0].ID != "p1" || got.Lineup[0].Kind != storage.KindBook || got.Lineup[0].Title != "Alpha" {
 		t.Fatalf("read_folder of the project info = %+v", got)
 	}
 	for _, b := range hub.AIBooks() {
@@ -311,7 +372,7 @@ func TestTheAIAwaitsTheAnnotationsOfAShownBackyardBook(t *testing.T) {
 		}
 	}
 	read, _ := call(t, "GET", s.URL+"/api/ai/folder?folder="+info, "", map[string]string{aiwire.ParticipantHeader: a})
-	if json.Unmarshal([]byte(read), &folder) != nil || len(folder.Lineup) != 1 || folder.Lineup[0].ID != "p1" || folder.Lineup[0].Awaiting != 1 {
+	if json.Unmarshal([]byte(read), &folder) != nil || len(folder.Lineup) != 2 || folder.Lineup[0].ID != "p1" || folder.Lineup[0].Awaiting != 1 {
 		t.Fatalf("read_folder of the project info = %s", read)
 	}
 	var awaiting struct {

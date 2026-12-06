@@ -4,8 +4,10 @@ import styles from "./Participant.module.css"
 
 const CROWN_RATIO = 0.7
 
-export const CrownIcon = ({ width = 18 }: { width?: number }) => (
+// gold なら base の金で塗る（無ければ使う側の色）
+export const CrownIcon = ({ width = 18, gold = false }: { width?: number; gold?: boolean }) => (
   <svg
+    className={gold ? styles.gold : undefined}
     viewBox="0 0 24 14"
     width={width}
     height={(width * 14) / 24}
@@ -24,7 +26,7 @@ export function AdminCrown({ admin, size, children }: { admin: boolean; size: nu
       {children}
       {admin ? (
         <span className={styles.crownBox} style={{ width: size * CROWN_RATIO }}>
-          <CrownIcon width={size * CROWN_RATIO} />
+          <CrownIcon width={size * CROWN_RATIO} gold />
         </span>
       ) : null}
     </span>

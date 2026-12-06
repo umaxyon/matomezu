@@ -1,4 +1,4 @@
-// 本文の装飾と文字の色・文字の領域の入力Formの文言
+// 文字の装飾と文字の色・文字の領域の入力Formの文言
 import { defineMessages } from "../../../core/i18n/messages"
 
 export const TEXT_MESSAGES = defineMessages({
@@ -8,7 +8,7 @@ export const TEXT_MESSAGES = defineMessages({
   Error: { en: "Error", ja: "エラー" },
   Bold: { en: "Bold", ja: "太字" },
   "Open input assist panel": { en: "Open input assist panel", ja: "入力補助パネルを開く" },
-  "Body decoration": { en: "Body decoration", ja: "本文の装飾" },
+  "Text decoration": { en: "Text decoration", ja: "文字の装飾" },
   "No color": { en: "No color", ja: "色なし" },
   "Text colors": { en: "Text colors", ja: "文字の色" },
   "The colors you can give part of a text in a text box. Used in the body of a box on a drawing and so on": {

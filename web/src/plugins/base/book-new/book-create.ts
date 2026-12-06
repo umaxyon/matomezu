@@ -5,11 +5,12 @@ import { z } from "zod"
 import type { LibraryTargets } from "../../../core/def/permission-scope"
 import { TOP_FOLDERS } from "../../../core/folders"
 import { pinnedCount } from "../../../core/folders-tree"
+import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import type { Book } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { withDateFolder } from "../library/date-folder"
-import { holdsEntries } from "../library/entries"
+import { holdsEntries, placeDeclined } from "../library/entries"
 import { describeNewPage, NEW_PAGE_ARGS, type NewPageResult, PAGE_ADD } from "../pages/page-add"
 import { WRITE_IN_WORKER_BOOK } from "../participant/worker-page-add"
 import { isMoveRefusal, placedEntry } from "../utils/placed-entry"
@@ -37,7 +38,8 @@ export const BOOK_CREATE = kit.defineAction({
   describeArgs: catalog => ARGS.extend({ page: describeNewPage(catalog).optional() }),
   run: (library, args, ctx) => {
     const empty: Book = { id: ctx.newId(), title: args.title, lineup: [] }
-    if (empty.id in library.folders || empty.id in library.pages) return null
+    if (empty.id in library.folders || empty.id in library.pages)
+      return { declined: `the new book's id ${idInText(empty.id)} is in the library already` }
     // 最初のページは、page-add をアクションデリゲートで行う（タイプが page-add を外していれば作れない）
     const opening = args.page === undefined ? null : ctx.delegate.perform(empty, PAGE_ADD.id, args.page)
     if (opening && !opening.ok) return delegatedDeclined(opening, PAGE_ADD.id)
@@ -45,7 +47,8 @@ export const BOOK_CREATE = kit.defineAction({
     // 日付フォルダの id は、ブックとページの id の後に、いつも引く（日付フォルダがもう在っても、振る id の順が変わらない）
     const placed =
       args.into === undefined ? withDateFolder(library, ctx.today, ctx.newId()) : { library, folder: args.into }
-    if (!placed) return null
+    if (!placed)
+      return { declined: "into: not given, and there is no documents folder to make the folder of today's date in" }
     const into = placed.folder
     const result: { book: string; into: string; page?: NewPageResult } = {
       book: empty.id,
@@ -53,10 +56,11 @@ export const BOOK_CREATE = kit.defineAction({
       ...(made ? { page: made.result } : {}),
     }
     const added = withBook(placed.library, made?.book ?? empty)
-    if (!holdsEntries(added.folders, into)) return null
+    if (!holdsEntries(added.folders, into))
+      return { declined: `into: ${idInText(into)} is not the library home or a folder outside the trash` }
     // 書庫ホームの先頭は、先頭に並ぶシステムフォルダの後
     const first = into === TOP_FOLDERS.home.id ? pinnedCount(added.folders) : 0
     const next = placedEntry(added, { kind: "book", id: empty.id }, into, args.at === "last" ? undefined : first)
-    return isMoveRefusal(next) ? null : { next, result }
+    return isMoveRefusal(next) ? placeDeclined(next, empty.id, into) : { next, result }
   },
 })

@@ -98,7 +98,14 @@ export function followChanges(
       backyard.push(b)
     }
     // 出どころは土台が付ける（プラグインが返した物に plugin があっても使わない）
-    hostMessages.push(...(done.hostMessages ?? []).map(m => ({ workroom: m.workroom, text: m.text, plugin })))
+    hostMessages.push(
+      ...(done.hostMessages ?? []).map(m => ({
+        workroom: m.workroom,
+        text: m.text,
+        ...(m.briefing ? { briefing: m.briefing } : {}),
+        plugin,
+      })),
+    )
     count.returned += out.length
     if (count.returned > RECORDS_MAX) return refused(`changes more than ${RECORDS_MAX} records`)
     const seen = new Set<string>()

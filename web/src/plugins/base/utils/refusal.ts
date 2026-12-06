@@ -25,7 +25,7 @@ export const titleTaken = (done: { ok: boolean; kind?: string | symbol }): boole
 export function delegatedDeclined(done: Exclude<Delegated<unknown>, { ok: true }>, id: string): Declined {
   switch (done.reason) {
     case "refused":
-      return done.declined ?? { declined: `${id} could not be done here` }
+      return done.declined
     case "not-allowed":
       return { declined: `${id} is not allowed here (such as for a page type that leaves it out)` }
     case "bad-args":
@@ -36,3 +36,6 @@ export function delegatedDeclined(done: Exclude<Delegated<unknown>, { ok: true }
       return { declined: `${id} cannot be done here` }
   }
 }
+
+// 何が合わないかの文 text を添えた、run の断り。Done の値と同じ run から、その場で書いた形を混ぜて返すと、結果の型に undefined が入る。これで作った断りは混ざらない
+export const declined = (text: string): { declined: string } => ({ declined: text })

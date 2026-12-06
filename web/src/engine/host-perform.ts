@@ -108,13 +108,12 @@ type Output =
 
 declare const crypto: { randomUUID(): string }
 
-// 理由ごとの AI への説明
-const AI_REFUSALS: Record<Exclude<PerformedIn, { ok: true }>["reason"], string> = {
+// 理由ごとの AI への説明（規則の断り refused は、core がいつも何が当たらなかったかの文を添える）
+const AI_REFUSALS: Record<Exclude<Exclude<PerformedIn, { ok: true }>["reason"], "refused">, string> = {
   unknown: "there is no action with that id (see actions)",
   "bad-args": "the args do not match the action's args (see actions)",
   "not-allowed":
     "the page's type (or, for an action on the whole book, the action itself; or, for the library, the settings and the records, the control center) does not allow it",
-  refused: "the action's rules refuse it (for example the page or item does not exist); read_page to check",
   denied: "a permission step stopped it",
   "no-book":
     "there is no book with that id, nor a binder that is not in a book (see list_books and read_folder); an action that needs the book itself (its name, its settings, its lock) is not done on such a binder",
@@ -160,7 +159,7 @@ function refusal(
   const kind = "kind" in done && done.kind !== undefined ? { kind: done.kind } : {}
   // 名前が重なった相手のシステムフォルダの印も、そのまま添える
   const mark = "systemFolder" in done && done.systemFolder !== undefined ? { systemFolder: done.systemFolder } : {}
-  if ("detail" in done && done.detail !== undefined)
+  if (done.reason === "refused" || ("detail" in done && done.detail !== undefined))
     return { ok: false, reason: done.reason, ...kind, ...mark, detail: done.detail }
   return { ok: false, reason: done.reason, ...kind, detail: AI_REFUSALS[done.reason] }
 }

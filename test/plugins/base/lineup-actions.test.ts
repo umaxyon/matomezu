@@ -159,7 +159,7 @@ test("アクションの結果でページのタイプが替わっていたら�
     run: (p: ItemPage) => ({ next: { ...p, type: MARKDOWN }, result: {} }),
   }
   const catalog = { ...CORE_CATALOG, actions: new Map([...CORE_CATALOG.actions, [def.id, swapped]]) }
-  expect(perform({ book, page: "p1" } as never, def.id as never, {} as never, { ...ctx(), catalog })).toEqual({
+  expect(perform({ book, page: "p1" } as never, def.id as never, {} as never, { ...ctx(), catalog })).toMatchObject({
     ok: false,
     reason: "refused",
   })
@@ -196,7 +196,7 @@ test("ロックしたページは、並びの中で動かせる・複製でき�
     ok: false,
     reason: "denied",
   })
-  expect(run(book, BINDER_REMOVE.id, { binder: "nope" })).toEqual({ ok: false, reason: "refused" })
+  expect(run(book, BINDER_REMOVE.id, { binder: "nope" })).toMatchObject({ ok: false, reason: "refused" })
 })
 
 test("ブックが対象のアクションが振る id も、ブックのほかのページの中の id と重ならない（写したページの中の物の id）", () => {
@@ -256,7 +256,7 @@ test("スライドのバインダの中は紙と向きがそろう: 足すペー
     detail:
       "paper: @matomezu/base:a4 landscape cannot be chosen here (papers: @matomezu/base:ratio-16x9; orientations: landscape)",
   })
-  expect(runOn(book, "s1", "@matomezu/base:page-update", { paper: A4 })).toEqual({
+  expect(runOn(book, "s1", "@matomezu/base:page-update", { paper: A4 })).toMatchObject({
     ok: false,
     reason: "refused",
   })
@@ -267,6 +267,9 @@ test("スライドのバインダの中は紙と向きがそろう: 足すペー
   const other = done.ok && run(done.next, PAGE_ADD.id, { type: SLIDE, into: { newBinder: "別のスライド" } })
   expect(other !== false && other.ok && paperOf(other.next, "n1")).toBe("@matomezu/base:ratio-16x9")
   // 何も渡さない・タイプに無い紙は断る
-  expect(run(book, BINDER_UPDATE.id, { binder: "f1" })).toEqual({ ok: false, reason: "refused" })
-  expect(run(book, BINDER_UPDATE.id, { binder: "f1", paper: "@x:nope" })).toEqual({ ok: false, reason: "refused" })
+  expect(run(book, BINDER_UPDATE.id, { binder: "f1" })).toMatchObject({ ok: false, reason: "refused" })
+  expect(run(book, BINDER_UPDATE.id, { binder: "f1", paper: "@x:nope" })).toMatchObject({
+    ok: false,
+    reason: "refused",
+  })
 })

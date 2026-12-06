@@ -1,7 +1,8 @@
 // 装飾した本文の 1 行（rich.ts の区切りの並び）を描く: 太字は太さ 700、色は文字の色の CSS 変数（ステージがブックの要素に置く。無い色なら文字の色のまま）。絵文字は EmojiText
 
+import { Fragment } from "react"
 import { EmojiText } from "./EmojiText"
-import type { RichLine } from "./rich"
+import { parseRich, type RichLine } from "./rich"
 import { textColorVarName } from "./text-colors"
 
 export function RichText({ line }: { line: RichLine }) {
@@ -22,4 +23,15 @@ export function RichText({ line }: { line: RichLine }) {
       </span>
     ),
   )
+}
+
+// 文字の装飾を読む文字 text を、改行を残して描く（行をどう並べるかは、呼ぶ側の white-space に任せる。EmojiText と同じ）
+export function RichString({ text }: { text: string }) {
+  return parseRich(text).map((line, i) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: 行は文字の順の並びで、並べ替えない
+    <Fragment key={i}>
+      {i > 0 && "\n"}
+      <RichText line={line} />
+    </Fragment>
+  ))
 }

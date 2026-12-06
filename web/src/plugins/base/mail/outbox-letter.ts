@@ -6,6 +6,7 @@
 import { z } from "zod"
 import type { ActionContext } from "../../../core/def/action"
 import { UNDELIVERED_ARGS } from "../../../core/def/payload"
+import { idInText } from "../../../core/id-in-text"
 import { kit } from "../kit"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
 import { LetterImagesSchema, type LetterProps, MAIL_LETTER } from "./actions"
@@ -81,7 +82,7 @@ export const MAIL_RECEIVE = kit.defineAction({
   reads: () => READS_MAILBOX_KEYS(),
   args: ReceivedLetterArgs,
   run: (now, args, ctx) => {
-    if (now !== "none") return null
+    if (now !== "none") return { declined: "this takes a new mail into the mailbox: leave on out" }
     const added = mailAdded(ctx, {
       mail: MAIL_LETTER.id,
       from: "",
@@ -92,7 +93,8 @@ export const MAIL_RECEIVE = kit.defineAction({
         ...(args.images?.length ? { images: args.images } : {}),
       } satisfies LetterProps,
     })
-    return added && { next: added.next, others: added.others, result: {}, aiEditTickets: added.aiEditTickets }
+    if ("declined" in added) return added
+    return { next: added.next, others: added.others, result: {}, aiEditTickets: added.aiEditTickets }
   },
 })
 
@@ -106,9 +108,11 @@ export const OUTBOX_LETTER_UNDELIVERED = kit.defineAction({
   receives: "undelivered",
   args: UNDELIVERED_ARGS,
   run: (now, args, ctx) =>
-    now === "none" || now.state !== "sent"
-      ? null
-      : { next: { ...now, state: "draft" as const, writtenAt: ctx.now, undelivered: args.reason }, result: {} },
+    now === "none"
+      ? { declined: "name the letter that was not delivered with on.record" }
+      : now.state !== "sent"
+        ? { declined: `the letter ${idInText(now.id)} is a draft, not sent` }
+        : { next: { ...now, state: "draft" as const, writtenAt: ctx.now, undelivered: args.reason }, result: {} },
 })
 
 // 書いたレターを送る（利用者だけ）: on を省けば新しいレターを作り、下書きを on で指せば直して送る。送ったレターは送り直せない
@@ -129,7 +133,10 @@ export const OUTBOX_LETTER_SEND = kit.defineAction({
     images: LetterImagesSchema.optional(),
   }),
   run: (now, args, ctx) => {
-    if (now !== "none" && now.state !== "draft") return null
+    if (now !== "none" && now.state !== "draft")
+      return {
+        declined: `the letter ${idInText(now.id)} was sent already: name a draft with on.record, or leave on out`,
+      }
     const id = now === "none" ? ctx.newId() : now.id
     const images = args.images?.length ? args.images : undefined
     const next: OutboxLetter = {
@@ -181,7 +188,10 @@ export const OUTBOX_LETTER_KEEP = kit.defineAction({
     images: LetterImagesSchema.optional(),
   }),
   run: (now, args, ctx) => {
-    if (now !== "none" && now.state !== "draft") return null
+    if (now !== "none" && now.state !== "draft")
+      return {
+        declined: `the letter ${idInText(now.id)} was sent already: name a draft with on.record, or leave on out`,
+      }
     const id = now === "none" ? ctx.newId() : now.id
     const next: OutboxLetter = {
       id,
@@ -204,5 +214,8 @@ export const OUTBOX_LETTER_REMOVE = kit.defineAction({
   target: OUTBOX_LETTER.id,
   userOnly: true,
   args: z.strictObject({}),
-  run: now => (now === "none" ? null : { next: "removed" as const, result: {} }),
+  run: now =>
+    now === "none"
+      ? { declined: "name the letter to remove with on.record" }
+      : { next: "removed" as const, result: {} },
 })

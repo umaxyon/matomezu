@@ -3,7 +3,16 @@
 // どのページもいつも可変ページで、下へ増やす。新しいページとページの設定のダイアログは base の物。原文は base の page-update で、丸ごとか 1 か所の置き換えで変える。道具は base の選択と鳥の組。見た目（テーマと紙の色）は base の設定の項目で変えられ、描いた文書の色・字の大きさ・余白はテーマで差し替える（tokens.ts）
 
 import { z } from "zod"
-import { DOCUMENT_THEME_TYPE, NOT_DRAWN, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
+import {
+  DOCUMENT_THEME_TYPE,
+  type MarkdownDocument,
+  NOT_DRAWN,
+  PAGE_PAPER_COLOR,
+  PAGE_THEME,
+  PAPER_IDS,
+  parseMarkdown,
+  visibleTextIn,
+} from "../../base"
 import { kit } from "./kit"
 import { pageFieldsInput } from "./page-fields"
 import { sourceEdit } from "./source-edit"
@@ -41,6 +50,13 @@ export const MARKDOWN_PRESENTATION = kit.definePresentation({
 // ページの原文（無ければ空）
 const sourceOf = (page: object): string => ("text" in page && typeof page.text === "string" ? page.text : "")
 
+// 最後に読んだ原文と、読んだ形（スパンの名前は開いているページが変わるたびに引くので、同じ原文を読み直さない）
+let lastRead: { text: string; doc: MarkdownDocument } | null = null
+const readSource = (text: string): MarkdownDocument => {
+  if (lastRead?.text !== text) lastRead = { text, doc: parseMarkdown(text) }
+  return lastRead.doc
+}
+
 // ソースのペインのテキストFormが名乗るキーの範囲（その中で押したキーは、この範囲だけで引く）
 export const SOURCE_KEY_SCOPE = kit.defineKeyScope({ id: "source", title: "Source", commandsFrom: "stage" })
 
@@ -62,6 +78,7 @@ export const MARKDOWN = kit.definePageType({
   },
   fields: { text: z.string().describe("The page's document, in Markdown").optional() }, // 無ければ空の文書
   annotations: { texts: ["text"] }, // 原文の字の所（スパン）にもアノテーションを付けられる
+  spanLabelOf: (page, span) => visibleTextIn(readSource(sourceOf(page)), span.start, span.end), // スパンの名前は描いた文書に見える字（base の拡張ポイント）
   items: { allowed: [] },
   actions: {},
   theme: "@matomezu/base:standard",

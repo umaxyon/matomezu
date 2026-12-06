@@ -51,8 +51,12 @@ export const LINE_CONNECT = kit.defineAction({
   }),
   permissionScope: "page",
   run: (page, args, ctx) => {
-    if (!connectable(ctx.catalog, page, args.from) || !connectable(ctx.catalog, page, args.to)) return null
-    if (!canConnect(linesOf(page), args.from, args.to)) return null
+    if (!connectable(ctx.catalog, page, args.from) || !connectable(ctx.catalog, page, args.to))
+      return {
+        declined: `${connectable(ctx.catalog, page, args.from) ? args.to : args.from} is not an item on the page that a line can join`,
+      }
+    if (!canConnect(linesOf(page), args.from, args.to))
+      return { declined: `a line from ${args.from} to ${args.to} is there already` }
     const line = PlacedLineSchema.safeParse({
       id: nextItemId(page, ctx.newId),
       item: LINE.id,
@@ -60,9 +64,16 @@ export const LINE_CONNECT = kit.defineAction({
       to: args.to,
       props: args.props ?? {},
     })
-    if (!line.success || !viaDrawn(ctx.catalog, page, line.data)) return null
+    if (!line.success || !viaDrawn(ctx.catalog, page, line.data))
+      return {
+        declined: !line.success
+          ? "the props do not fit a line"
+          : "via cannot be drawn: it needs an elbow line with both ends fixed (exitAt and enterAt) whose segments meet the items",
+      }
     const next = withLine(ctx.catalog, page, line.data)
-    return next !== CANNOT_PLACE ? { next, result: { line: line.data.id } } : null
+    return next !== CANNOT_PLACE
+      ? { next, result: { line: line.data.id } }
+      : { declined: `${args.to} is too close to ${args.from} and cannot be moved away` }
   },
 })
 
@@ -86,12 +97,18 @@ export const LINE_UPDATE = kit.defineAction({
   searchReplace: (line, { after }) => ({ line: line.id, props: { caption: after } }),
   run: (page, args, ctx) => {
     const now = linesOf(page).find(l => l.id === args.line)
-    if (!now) return null
+    if (!now) return { declined: `there is no line ${args.line} on the page` }
     const line = PlacedLineSchema.safeParse({ ...now, props: patchedProps(now.props, args.props) })
-    if (!line.success) return null
-    if (args.props.via != null && !viaDrawn(ctx.catalog, page, line.data)) return null
+    if (!line.success) return { declined: "the props would not fit a line" }
+    if (args.props.via != null && !viaDrawn(ctx.catalog, page, line.data))
+      return {
+        declined:
+          "via cannot be drawn: it needs an elbow line with both ends fixed (exitAt and enterAt) whose segments meet the items",
+      }
     const next = withLine(ctx.catalog, page, tidied(ctx.catalog, page, line.data))
-    return next !== CANNOT_PLACE ? { next, result: {} } : null
+    return next !== CANNOT_PLACE
+      ? { next, result: {} }
+      : { declined: `${now.to} is too close to ${now.from} and cannot be moved away` }
   },
 })
 
@@ -115,7 +132,14 @@ export const LINE_RECONNECT = kit.defineAction({
   permissionScope: { item: "line" },
   run: (page, args, ctx) => {
     const now = linesOf(page).find(l => l.id === args.line)
-    if (!now || now[args.end] === args.item || !connectable(ctx.catalog, page, args.item)) return null
+    if (!now || now[args.end] === args.item || !connectable(ctx.catalog, page, args.item))
+      return {
+        declined: !now
+          ? `there is no line ${args.line} on the page`
+          : now[args.end] === args.item
+            ? `the ${args.end} end of line ${args.line} is on ${args.item} already`
+            : `${args.item} is not an item on the page that a line can join`,
+      }
     const moved = { ...now, [args.end]: args.item }
     if (
       !canConnect(
@@ -124,14 +148,18 @@ export const LINE_RECONNECT = kit.defineAction({
         moved.to,
       )
     )
-      return null
+      return { declined: `a line from ${moved.from} to ${moved.to} is there already` }
     const loopChanged = (now.from === now.to) !== (moved.from === moved.to)
     const { via: _, ...props } = now.props
     if (loopChanged || args.end === "from") delete props.exitAt
     if (loopChanged || args.end === "to") delete props.enterAt
     const line = PlacedLineSchema.safeParse({ ...moved, props: { ...props, ...args.props } })
-    if (!line.success) return null
+    if (!line.success) return { declined: "the props do not fit a line" }
     const next = withLine(ctx.catalog, page, line.data, args.item)
-    return next !== CANNOT_PLACE ? { next, result: {} } : null
+    return next !== CANNOT_PLACE
+      ? { next, result: {} }
+      : {
+          declined: `${args.end === "from" ? now.to : now.from} is too close to ${args.item} and cannot be moved away`,
+        }
   },
 })

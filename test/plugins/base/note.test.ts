@@ -10,7 +10,7 @@ import { defineAction, NO_CONTROL_CENTER } from "../../../web/src/core/def/actio
 import { performIn } from "../../../web/src/core/perform-world"
 import type { Book } from "../../../web/src/core/schema/book"
 import { screenOfStage, stageToolOf } from "../../../web/src/core/window"
-import { NO_RECIPIENT, NOTE_STAND, noteSendOf, shownRecipient } from "../../../web/src/plugins/base/note"
+import { NO_RECIPIENT, NOTE_STAND, noteSendOf, shownRecipient, shownTab } from "../../../web/src/plugins/base/note"
 import { expiryOutlook } from "../../../web/src/plugins/base/note/expiry"
 import { NEW_NOTE } from "../../../web/src/plugins/base/note/ids"
 import { pluginValueOf } from "../../../web/src/store/plugin-state"
@@ -82,7 +82,7 @@ test("同じ物を重ねて渡しても、付ける先は 1 つにまとめる�
 test("ブックに無い物や、ページそのものには伝言を付けられない", () => {
   const { store, page, notes, room } = ready()
   for (const anchors of [["nothing"], [page]])
-    expect(store.actions.perform(ADD, { workroom: room, anchors, text: "x", removeOnRead: false }, ON)).toEqual({
+    expect(store.actions.perform(ADD, { workroom: room, anchors, text: "x", removeOnRead: false }, ON)).toMatchObject({
       ok: false,
       reason: "refused",
     })
@@ -297,7 +297,7 @@ test("利用者トリガートークのときに行うアクションは、ア�
     target: "annotations",
     runsWhenUserTalks: true,
     args: z.strictObject({}),
-    run: () => null,
+    run: () => ({ declined: "this action only checks the types" }),
   })
   expect(talks.runsWhenUserTalks).toBe(true)
   defineAction({
@@ -308,7 +308,7 @@ test("利用者トリガートークのときに行うアクションは、ア�
     // @ts-expect-error ブックが対象のアクションは、利用者トリガートークのときに行えない
     runsWhenUserTalks: true,
     args: z.strictObject({}),
-    run: () => null,
+    run: () => ({ declined: "this action only checks the types" }),
   })
 })
 
@@ -386,11 +386,18 @@ test("新しい伝言のスパンは、選んだときから字が変われば�
   expect(noteSendOf(stand, undefined, now("前 後"))).toBeNull()
 })
 
-test("スタンドが選んでいるものとする送り先: 選んだワークルームが空室でなければそれ、でなければ空室でない先頭（無ければ選んでいない）", () => {
-  expect(shownRecipient("b", ["a", "b"])).toBe("b")
-  expect(shownRecipient(NO_RECIPIENT, ["a", "b"])).toBe("a")
-  expect(shownRecipient("gone", ["a"])).toBe("a")
-  expect(shownRecipient("b", [])).toBe(NO_RECIPIENT)
+test("個別指示のタブが選んでいるものとする送り先: 選んだワークルームが在ればそれ（空室でも）、でなければ空室でない先頭、それも無ければ先頭（無ければ選んでいない）", () => {
+  expect(shownRecipient("b", ["a", "b"], ["a"])).toBe("b")
+  expect(shownRecipient(NO_RECIPIENT, ["a", "b"], ["b"])).toBe("b")
+  expect(shownRecipient("gone", ["a"], ["a"])).toBe("a")
+  expect(shownRecipient("gone", ["a"], [])).toBe("a")
+  expect(shownRecipient("b", [], [])).toBe(NO_RECIPIENT)
+})
+
+test("スタンドのタブは、選んでいなければ、管理者がいれば管理者経由・いなければ個別指示", () => {
+  expect(shownTab(undefined, true)).toBe("admin")
+  expect(shownTab(undefined, false)).toBe("direct")
+  expect(shownTab("direct", true)).toBe("direct")
 })
 
 test("「AIに伝える」は、スクリーンのプラグイン状態に、新しく書く伝言のスタンドを置く。選んでいる物があっても押した物だけに付ける", () => {

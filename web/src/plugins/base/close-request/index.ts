@@ -128,7 +128,7 @@ const JOINED_HINT = `When you have finished your current work, ask the user whet
 export const CLOSE_REQUEST_OPEN = kit.defineAction({
   id: "close-request-open",
   aiJoinedHint: JOINED_HINT,
-  aiDescription: `Ask the user whether your workroom's current work (such as your current ticket) may be closed, when you have finished it: the user gets a close request mail with title and body (what was done, up to ${SENT_BODY_MAX} characters; write longer things in your worker book), and can close the work with one press there or on your workroom's row of the participant list (do not send another mail asking it). When the user closes it, you are told your current work changed, as when the work is closed in another way. When you go on with the work instead (the user asked for more), withdraw it with close-request-withdraw. It is withdrawn by itself when the work stops being your current work without being closed. Returns the close request's id. Refused when your workroom has no current work, when its kind of work cannot be closed this way, and while your workroom has a close request asking.`,
+  aiDescription: `Ask the user whether your workroom's current work (such as your current ticket) may be closed, when you have finished it: the user gets a close request mail with title and body (what was done, in Markdown, up to ${SENT_BODY_MAX} characters; write longer things in your worker book), and can close the work with one press there or on your workroom's row of the participant list (do not send another mail asking it). When the user closes it, you are told your current work changed, as when the work is closed in another way. When you go on with the work instead (the user asked for more), withdraw it with close-request-withdraw. It is withdrawn by itself when the work stops being your current work without being closed. Returns the close request's id. Refused when your workroom has no current work, when its kind of work cannot be closed this way, and while your workroom has a close request asking.`,
   title: "Ask to close the current work",
   target: CLOSE_REQUEST.id,
   // 自分のワークルーム（今の作業の写し work）と、そのワークルームのクローズリクエスト（索引キーだけ）と、郵便を足すのに読む物（郵便箱の索引キーも）
@@ -147,11 +147,12 @@ export const CLOSE_REQUEST_OPEN = kit.defineAction({
     body: z.string().max(SENT_BODY_MAX).optional(),
   }),
   run: (now, args, ctx) => {
-    if (now !== "none") return null
+    if (now !== "none") return { declined: "this opens a new close request: leave on out" }
     const roomId = workroomOfActor(ctx.actor)
-    if (roomId === NO_WORKROOM) return null
+    if (roomId === NO_WORKROOM)
+      return { declined: "you are not in a workroom: only an AI in a workroom asks to close its work" }
     const room = workroomIn(readerIn(ctx), roomId)
-    if (!room) return null
+    if (!room) return { declined: `your workroom ${idInText(roomId)} is not there` }
     if (!room.work) return { declined: "your workroom has no current work" }
     if (!closeWorkActionOf(ctx.catalog, room.work))
       return { declined: `your current work (a record of ${room.work.subject}) cannot be closed with a close request` }
@@ -177,7 +178,7 @@ export const CLOSE_REQUEST_OPEN = kit.defineAction({
       ...(recordPlaceKinds(ctx.catalog).has(work.subject) ? { to: { kind: work.subject, id: work.id } } : {}),
       props: { request: id, title: args.title, body: args.body ?? "" } satisfies CloseRequestMailProps,
     })
-    if (!mail) return null
+    if ("declined" in mail) return mail
     const next: CloseRequest = {
       id,
       workroom: roomId,
@@ -209,7 +210,7 @@ export const CLOSE_REQUEST_WITHDRAW = kit.defineAction({
   target: CLOSE_REQUEST.id,
   args: z.strictObject({}),
   run: (now, _args, ctx) => {
-    if (now === "none") return null
+    if (now === "none") return { declined: "name the close request to withdraw with on.record" }
     if (workroomOfActor(ctx.actor) !== now.workroom) return { declined: "only the AI that asked can withdraw it" }
     if (now.state !== "asking") return { declined: `the close request is already ${now.state}` }
     return { next: { ...now, state: "withdrawn" as const, settledAt: ctx.now }, result: {} }

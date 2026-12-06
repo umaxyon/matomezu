@@ -1,5 +1,5 @@
 // アクションの定義: できること（動詞）。データを変える入口はアクションだけで、画面の操作も AI の操作も同じものを通る。
-// run は新しい値と結果（作ったものの id など）を返す純粋な関数。対象に合わなければ null を返して断る
+// run は新しい値と結果（作ったものの id など）を返す純粋な関数。対象に合わなければ、何が合わないかを添えて断る（Declined）
 
 import { z } from "zod"
 import { type Actor, isUser } from "../actor"
@@ -153,7 +153,7 @@ type DelegatedNext<S extends DelegatedSubject> = S extends { held: ItemPage }
 export type Delegated<N> =
   | { ok: true; next: N; result: unknown; newIds: number }
   | { ok: false; reason: "unknown" | "no-page" | "bad-args" | "not-allowed" }
-  | { ok: false; reason: "refused"; declined?: Declined }
+  | { ok: false; reason: "refused"; declined: Declined }
 
 // アクションデリゲート（ctx.delegate）。手元の値（外のアクションと同じ種類の対象）に、ほかのアクションを行い、その所で使えるかを問う。
 // core が、引数の形と、perform と同じ使えるか（ページのタイプと付く先・コントロールセンター・行う者）と、id の振り方を見る。
@@ -214,7 +214,7 @@ export interface RefreshRequest {
 }
 
 // run が断るときに、断った理由を添える値。declined は AI への説明に載る英語の文（ぶつかった相手や、代わりに入る所など。画面には出さない）。
-// kind は断りの種類（プラグインの id の名前空間を付けた名前）。画面が種類で知らせ方を変えるときに書く。理由を添えずに断るなら null を返す
+// kind は断りの種類（プラグインの id の名前空間を付けた名前）。画面が種類で知らせ方を変えるときに書く。断るときはいつも理由を添える（null は返せない）
 export interface Declined {
   declined: string
   kind?: string
@@ -361,7 +361,7 @@ export interface ActionDef<
   // run がブックそのもの（名前・設定も）を受け、ブックにだけ行える（ブックの外のバインダには行えない）。ブックが対象で、許可スコープが "book" でないアクションだけが書ける
   // （許可スコープが "book" のアクションは、書かなくても同じ）
   takesBook?: T extends "book" ? ([Sc] extends ["book"] ? never : Tk & true) : never
-  run(subject: RunSubject<T, Sc, Tk>, args: A, ctx: RunContext): Done<T, R, Sc, Tk> | Declined | null
+  run(subject: RunSubject<T, Sc, Tk>, args: A, ctx: RunContext): Done<T, R, Sc, Tk> | Declined
 }
 
 // ブック自身だけを変えるアクションか（ブックが対象で、許可スコープが "book"）。ページを名指さないので、ページのタイプでは使えるかが決まらない

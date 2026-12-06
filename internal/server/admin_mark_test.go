@@ -33,14 +33,32 @@ func TestAdminMarkFollowsTheUserChoice(t *testing.T) {
 		t.Fatalf("before the choice, wakes = %q", got)
 	}
 
+	// 利用者が管理者ノートに 1 行書いておく
+	note := ""
+	hub.mu.Lock()
+	for id, p := range hub.pages {
+		if strings.Contains(string(p.body), `"which":"admin"`) {
+			note = id
+		}
+	}
+	hub.mu.Unlock()
+	if _, got := postPerform(t, s.URL, `{"action":"@matomezu/workroom-note:note-line-add","args":{"kind":"admin","page":"`+note+`","text":"起票はレーンを決めて"},"lang":"ja","now":"2026-11-08T01:00:30.000Z"}`); !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("note-line-add = %s", got)
+	}
 	// 利用者が「すずめ」を管理者に選ぶと、そこからの頼みに印が付く
 	if _, got := postPerform(t, s.URL, `{"action":"@matomezu/base:admin-set","args":{"workroom":"`+roomB+`"},"on":{"record":"admin"},"lang":"ja","now":"2026-11-08T01:01:00.000Z"}`); !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("admin-set = %s", got)
 	}
-	if sent, _ := sendMessage(t, s.URL, b, "ひよこ", "頼み"); !sent.OK {
+	sent, told := sendMessage(t, s.URL, b, "ひよこ", "頼み")
+	if !sent.OK {
 		t.Fatalf("sent = %+v", sent)
 	}
-	if got := wakes(hub, hub.OpenWakesWith("100", "", "", WakeLimits{})); strings.Join(got, "|") != `matomezu from AI "すずめ" (as your user's request): "頼み"` {
+	// 新しい管理者には、管理者になった事の知らせに、その時点の管理者ノートの中身が続く（呼び出しの返事に添って届く）
+	if !strings.Contains(told, "made your workroom the administrator") || !strings.Contains(told, "起票はレーンを決めて") {
+		t.Fatalf("the new administrator is told %q", told)
+	}
+	// 前の管理者には、外れた事の知らせ（ノートの中身は続かない）が先に届いている
+	if got := wakes(hub, hub.OpenWakesWith("100", "", "", WakeLimits{})); len(got) != 2 || !strings.Contains(got[0], "no longer the administrator") || strings.Contains(got[0], "起票はレーンを決めて") || got[1] != `matomezu from AI "すずめ" (as your user's request): "頼み"` {
 		t.Fatalf("after the choice, wakes = %q", got)
 	}
 }

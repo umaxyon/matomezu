@@ -44,4 +44,6 @@ export const STORY_MESSAGES = defineMessages({
   "Due date": { en: "Due date", ja: "期限" },
   "Pick the due date": { en: "Pick the due date", ja: "期限を選ぶ" },
   "Story body": { en: "Body", ja: "本文" },
+  "Edit the body": { en: "Edit the body", ja: "本文を編集" },
+  "No body": { en: "(No body)", ja: "（本文なし）" },
 })

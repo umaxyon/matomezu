@@ -229,6 +229,9 @@ const apply = (world: World, done: PerformedIn): World =>
       }
     : world
 
+// 規則の断りで、detail に why を含む物
+const refusedFor = (why: string) => ({ ok: false, reason: "refused", detail: expect.stringContaining(why) })
+
 test("レコードを作ると、新しい 1 件を返す。番号は常駐の決めた次の番号で、区切りごとに進み、返した番号の表を当てると続きから振る", () => {
   const first = run(empty, "card-add", { label: "a" })
   expect(first).toMatchObject({
@@ -306,12 +309,16 @@ test("on の record で指したレコードを直す。無いレコードは no
   // AI に見せない種類（aiBrief なし）は、一覧の引き方も種類の説明も言わない
   expect((missing as { detail: string }).detail).not.toContain("read_records")
   expect((missing as { detail: string }).detail).not.toContain("About that subject")
-  expect(run(world, "card-reid", { label: "b" }, { record: "c1" })).toEqual({ ok: false, reason: "refused" })
+  expect(run(world, "card-reid", { label: "b" }, { record: "c1" })).toMatchObject(
+    refusedFor("breaks the shape of a record of"),
+  )
 })
 
 test("宣言の形に合わない新しいレコードは断る。今ある id と重なる新しいレコードも断る", () => {
   const world = apply(empty, run(empty, "card-add", { label: "a" }))
-  expect(run(world, "card-bad", { label: "b" }, { record: "c1" })).toEqual({ ok: false, reason: "refused" })
+  expect(run(world, "card-bad", { label: "b" }, { record: "c1" })).toMatchObject(
+    refusedFor("breaks the shape of a record of"),
+  )
   // 今ある id のレコードを on なしで作ろうとした断りは、on.record にその id を付けて直すと言う
   const same = run(world, "card-same-id", { label: "x" })
   expect(same).toMatchObject({ ok: false, reason: "refused" })
@@ -327,7 +334,7 @@ test("消すと removed を返し、その種類の最後の 1 件を消せば�
   const after = apply(world, gone)
   expect(after.records).toEqual({})
   expect(after.counters[CARD]).toEqual({ all: 2 })
-  expect(run(empty, "card-remove", {})).toEqual({ ok: false, reason: "refused" })
+  expect(run(empty, "card-remove", {})).toMatchObject(refusedFor("breaks the shape of a record of"))
 })
 
 test("コントロールセンターが種類の id で許すと、その種類のアクションが全部使える。許さなければ断る", () => {
@@ -488,23 +495,25 @@ test("宛先のほかに、同じ種類のレコードを作る・直す・消�
 })
 
 test("ほかのレコードの変更が 1 つでも合わなければ、全部を断る（形が合わない・無い物を消す・id が違う・同じ id を 2 度・宛先と同じ id）", () => {
-  const refused = { ok: false, reason: "refused" } as const
+  const shape = refusedFor("breaks the shape of a record of")
   expect(
     many([
       { id: "c3", record: { id: "c3", label: "c" } },
       { id: "c2", record: { id: "c2", label: 1 } },
     ]),
-  ).toEqual(refused)
-  expect(many([{ id: "nope", record: REMOVED }])).toEqual(refused)
-  expect(many([{ id: "c3", record: { id: "c4", label: "c" } }])).toEqual(refused)
+  ).toMatchObject(shape)
+  expect(many([{ id: "nope", record: REMOVED }])).toMatchObject(shape)
+  expect(many([{ id: "c3", record: { id: "c4", label: "c" } }])).toMatchObject(
+    refusedFor("with another id in the record"),
+  )
   expect(
     many([
       { id: "c2", record: REMOVED },
       { id: "c2", record: { id: "c2", label: "x" } },
     ]),
-  ).toEqual(refused)
-  expect(many([{ id: "c1", record: REMOVED }])).toEqual(refused)
-  expect(many([{ id: "c3", record: null }])).toEqual(refused)
+  ).toMatchObject(refusedFor("twice"))
+  expect(many([{ id: "c1", record: REMOVED }])).toMatchObject(refusedFor("twice"))
+  expect(many([{ id: "c3", record: null }])).toMatchObject(refusedFor("with another id in the record"))
 })
 
 test("reads を書かないアクションも、同じ種類のほかのレコードを変えられる（前の中身は読み口から引く）", () => {
@@ -536,7 +545,7 @@ test(`アクション 1 回で変えられるレコードは、宛先と合わ�
   const world: World = { ...empty, records: { [CARD]: table } }
   const removing = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `c${i + 2}`, record: REMOVED }))
   expect(many(removing(RECORDS_MAX - 1), world)).toMatchObject({ ok: true })
-  expect(many(removing(RECORDS_MAX), world)).toEqual({ ok: false, reason: "refused" })
+  expect(many(removing(RECORDS_MAX), world)).toMatchObject(refusedFor(`changes more than ${RECORDS_MAX} records`))
 })
 
 test("認可ステップは、変える全部にかかる（宛先でないロックしたレコードを変えるなら、AI は止められる）", () => {
@@ -658,19 +667,21 @@ test("宛先のほかに、writes に書いた別の種類のレコードを作�
 })
 
 test("別の種類のレコードの変更が 1 つでも合わなければ、全部を断る。writes に書いていない種類と、同じ（種類, id）の 2 度は断る", () => {
-  const refused = { ok: false, reason: "refused" } as const
+  const shape = refusedFor("breaks the shape of a record of")
   // 別の種類の形に合わない（宛先の変更は通る形でも、全部を断る）
-  expect(manyNotes([{ subject: NOTE, id: "n1", record: { id: "n1", card: 1 } }])).toEqual(refused)
-  expect(manyNotes([{ subject: NOTE, id: "nope", record: REMOVED }])).toEqual(refused)
+  expect(manyNotes([{ subject: NOTE, id: "n1", record: { id: "n1", card: 1 } }])).toMatchObject(shape)
+  expect(manyNotes([{ subject: NOTE, id: "nope", record: REMOVED }])).toMatchObject(shape)
   // writes に書いていない種類（宛先の種類のアクション card-many は writes を持たない）
-  expect(manyNotes([{ subject: NOTE, id: "n1", record: REMOVED }], withNote(), "card-many")).toEqual(refused)
+  expect(manyNotes([{ subject: NOTE, id: "n1", record: REMOVED }], withNote(), "card-many")).toMatchObject(
+    refusedFor("which it does not write"),
+  )
   // 同じ（種類, id）の 2 度
   expect(
     manyNotes([
       { subject: NOTE, id: "n1", record: REMOVED },
       { subject: NOTE, id: "n1", record: { id: "n1", card: "c2" } },
     ]),
-  ).toEqual(refused)
+  ).toMatchObject(refusedFor("twice"))
 })
 
 test("認可ステップは、writes に書いた別の種類のレコードにも、その種類の定義でかかる（ロックしたメモは AI が変えられない）", () => {
