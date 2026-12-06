@@ -27,7 +27,7 @@ func (h *Hub) keepRefresh(req *engine.RefreshRequest, participant string) {
 	was := h.participantNotes[participant]
 	n := was
 	n.RefreshDue = noticeHead + req.Text // AI のプログラムが空にしたあとの新しい会話に打つ（利用者の話には数えない）
-	n.RefreshLent = ""
+	n.RefreshLent = refreshLent{}
 	n.HandoffAsked = nil
 	h.participantNotes[participant] = n
 	if err := h.putParticipantNotes(); err != nil {
@@ -72,7 +72,7 @@ func (h *Hub) TakeRefresh(session string) (string, error) {
 	}
 	text := h.shortMarkedHeld(n.RefreshDue) // 貸した文と新しい会話の最初の話を突き合わせるので、縮めてから覚える
 	n.RefreshDue = ""
-	n.RefreshLent = text
+	n.RefreshLent = refreshLent{Text: text, Session: session}
 	h.participantNotes[id] = n
 	if err := h.putParticipantNotes(); err != nil {
 		return "", err
@@ -99,9 +99,16 @@ func (o Options) aiRefreshDue(w http.ResponseWriter, r *http.Request) {
 	}{text})
 }
 
-// RefreshStarted は、ターンの入力 prompt が、部品に渡したリフレッシュリクエストの文（RefreshLent）なら、その参加者の会話は空になったと見て消す
-// （空にしたあとの会話は新しいセッションなので、文で参加者を引く。文はワークルームの名前を持つので、ほかの参加者の物と重ならない（1 つのワークルームに参加者は 1 人））
-func (h *Hub) RefreshStarted(prompt string) error {
+// refreshLent は、部品に渡したリフレッシュリクエストの文 Text と、渡したときの会話のセッション id Session
+type refreshLent struct {
+	Text    string `json:"text"`
+	Session string `json:"session"`
+}
+
+// RefreshStarted は、セッション session のターンの入力 prompt が、部品に渡したリフレッシュリクエストの文（RefreshLent）で、会話が渡したときと別なら、
+// その参加者の会話は空になったと見て消す（空にしたあとの会話は新しいセッションなので、文で参加者を引く。文はワークルームの名前を持つので、
+// ほかの参加者の物と重ならない（1 つのワークルームに参加者は 1 人））。同じ会話にその文が打たれたら空にならなかったので、残して、そのターンの終わりに HandoffDue が伝える
+func (h *Hub) RefreshStarted(session, prompt string) error {
 	prompt = strings.TrimSpace(prompt)
 	if prompt == "" {
 		return nil
@@ -109,10 +116,13 @@ func (h *Hub) RefreshStarted(prompt string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for id, n := range h.participantNotes {
-		if n.RefreshLent == "" || n.RefreshLent != prompt {
+		if n.RefreshLent.Text == "" || n.RefreshLent.Text != prompt {
 			continue
 		}
-		n.RefreshLent = ""
+		if n.RefreshLent.Session == session {
+			return nil
+		}
+		n.RefreshLent = refreshLent{}
 		h.participantNotes[id] = n
 		return h.putParticipantNotes()
 	}
@@ -137,8 +147,8 @@ func (h *Hub) HandoffDue(session string) (string, error) {
 	if !n.Refreshable || n.RefreshDue != "" {
 		return "", nil
 	}
-	if n.RefreshLent != "" {
-		n.RefreshLent = ""
+	if n.RefreshLent.Text != "" {
+		n.RefreshLent = refreshLent{}
 		h.participantNotes[id] = n
 		if err := h.putParticipantNotes(); err != nil {
 			return "", err
@@ -157,7 +167,7 @@ func (h *Hub) HandoffDue(session string) (string, error) {
 // 会話を空にできると名乗った参加者で、リフレッシュリクエストを受けていない（部品に渡していない）間の、ワークルームの引継ぎ対象チケットへの頼み
 func (h *Hub) handoffAheadHeld(id string) (engine.Handoff, bool) {
 	n := h.participantNotes[id]
-	if !n.Refreshable || n.RefreshDue != "" || n.RefreshLent != "" {
+	if !n.Refreshable || n.RefreshDue != "" || n.RefreshLent.Text != "" {
 		return engine.Handoff{}, false
 	}
 	room := h.actorOfParticipantHeld(id).Workroom
