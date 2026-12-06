@@ -9,8 +9,8 @@ import { SideTabs } from "../utils/SideTabs"
 import { CategoryFocusProvider } from "./category-focus"
 import { SETTINGS_CATEGORIES } from "./settings-screen"
 
-// initial は、初めに選んでおく設定カテゴリのウィジェットの id（無ければ先頭）
-export function SettingsScreen({ initial }: { initial?: string } = {}) {
+// initial は、初めに選んでおく設定カテゴリのウィジェットの id（無ければ先頭）、focus は、それへの初めの絞り込みの値
+export function SettingsScreen({ initial, focus: initialFocus }: { initial?: string; focus?: string } = {}) {
   const t = useT() // 題名はほかのプラグインの文言の鍵でもある
   const widgets = useUiCatalog().widgets
   const categories = (useLayout().slots[SETTINGS_CATEGORIES] ?? []).flatMap(id => {
@@ -19,7 +19,9 @@ export function SettingsScreen({ initial }: { initial?: string } = {}) {
     return def?.settingsCategory && View ? [{ id, title: t(def.settingsCategory.title), View }] : []
   })
   const [current, setCurrent] = useState<string | undefined>(initial)
-  const [focused, setFocused] = useState<{ category: string; value: string } | null>(null)
+  const [focused, setFocused] = useState<{ category: string; value: string } | null>(
+    initial !== undefined && initialFocus !== undefined ? { category: initial, value: initialFocus } : null,
+  )
   const shown = categories.find(s => s.id === current) ?? categories[0]
   if (!shown) return null
   const focus = {

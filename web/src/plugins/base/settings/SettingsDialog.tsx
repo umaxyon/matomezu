@@ -5,8 +5,9 @@ import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { SettingsScreen } from "./SettingsScreen"
+import type { SettingsDialogArgs } from "./settings-screen"
 
-export function SettingsDialog({ args, onClose }: DialogProps<{ category?: string }>) {
+export function SettingsDialog({ args, onClose }: DialogProps<SettingsDialogArgs>) {
   const t = useMessages(kit)
   return (
     <Dialog
@@ -16,7 +17,7 @@ export function SettingsDialog({ args, onClose }: DialogProps<{ category?: strin
       onClose={onClose}
       actions={<ActionButton onClick={onClose}>{t("Close")}</ActionButton>}
     >
-      <SettingsScreen initial={args.category} />
+      <SettingsScreen initial={args.category} focus={args.focus} />
     </Dialog>
   )
 }

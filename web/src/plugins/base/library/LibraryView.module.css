@@ -550,3 +550,26 @@
   width: 16px;
   height: 16px;
 }
+
+/* 読めない物のフォルダの一覧の上の帯（プラグインごとに 1 行。PluginGuides） */
+.guides {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 12px 0;
+  list-style: none;
+}
+.guide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 6px 10px;
+  border: 1px solid var(--skin-warn);
+  border-radius: 4px;
+  font-size: 13px;
+}
+.guide code {
+  user-select: all;
+}

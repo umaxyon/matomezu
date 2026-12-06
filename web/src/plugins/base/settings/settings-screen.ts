@@ -6,7 +6,13 @@ import { kit } from "../kit"
 export const SETTINGS_CATEGORIES = kit.name("settings-categories")
 
 // category は、開いたときに選んでおく設定カテゴリのウィジェットの id（無ければ先頭）
-export const SETTINGS_DIALOG = kit.defineDialogWith<{ category?: string }>()({ id: "settings" })
+// 設定画面のダイアログを開く値: category は初めに選んでおく設定カテゴリのウィジェットの id、focus はその設定カテゴリへの絞り込みの値（category-focus.tsx）
+export interface SettingsDialogArgs {
+  category?: string
+  focus?: string
+}
+
+export const SETTINGS_DIALOG = kit.defineDialogWith<SettingsDialogArgs>()({ id: "settings" })
 
 export const SETTINGS_OPEN = kit.defineScreenCommand({
   id: "settings-open",
