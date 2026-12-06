@@ -474,6 +474,8 @@ test("matomezu/ui が出す名前", () => {
     "Grip",
     "HelpButton",
     "IconButton",
+    "ImageTextArea",
+    "ImageThumbs",
     "InheritChoices",
     "KEEP_ALL",
     "KEEP_DRAWN",

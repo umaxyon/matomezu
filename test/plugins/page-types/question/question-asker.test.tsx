@@ -27,7 +27,16 @@ const page = testPage(QUESTION, "p1", { title: "配置", orientation: "portrait"
 const BOOK = testBook("b1", "M-0324", [testBinder("q1", "クエスチョン", QUESTION, page)])
 
 const room = { id: "r1", name: "sub7_desk", bird: "inko", createdAt: AT }
-const sheet = { id: "s1", book: "b1", binder: "q1", workroom: "r1", state: "answering", answers: {}, openedAt: AT }
+const sheet = {
+  id: "s1",
+  book: "b1",
+  binder: "q1",
+  pageType: "@matomezu/question:question",
+  workroom: "r1",
+  state: "answering",
+  answers: {},
+  openedAt: AT,
+}
 const ticket = {
   id: "t1",
   project: "p1",

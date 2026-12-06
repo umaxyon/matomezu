@@ -24,7 +24,7 @@ import { indexKeyRowsIn } from "../utils/index-key-rows"
 import { withBook } from "../utils/with-book"
 import { QUESTION_MAIL, type QuestionMailProps, questionMailOf } from "./question-mail"
 import { ANSWER_RECEIPT, type AnswerReceipt, type SentAnswer } from "./receipt"
-import { ANSWER_SHEET, type AnswerSheet } from "./sheet"
+import { ANSWER_SHEET, type AnswerSheet, answerAssets } from "./sheet"
 
 export { ANSWERING_BINDER, QUESTION_BY_AI } from "./permission"
 export { INBOX_QUESTION, QUESTION_MAIL } from "./question-mail"
@@ -46,11 +46,13 @@ declare module "../../../core/catalog" {
   interface PageTypeExtras {
     // 1 ページの答えの形（書いたページのタイプのバインダだけを、クエスチョンにしてアンサーシートを開ける）。schema は答えの値の形、
     // problem は、今のページに合わない答え（消えた選択肢など）か答えの無いことの理由（英語。合えば null）。答えるときとサブミットするときに確かめる。
-    // aiAnswer は、サブミットで AI に送る答えの形（選んだ選択肢の id に文を添えるなど、ページを読み直さずに分かる形。無ければ答えのまま）。答えの無いページには呼ばない
+    // aiAnswer は、サブミットで AI に送る答えの形（選んだ選択肢の id に文を添えるなど、ページを読み直さずに分かる形。無ければ答えのまま）。答えの無いページには呼ばない。
+    // assetsOf は、答えが指すアセット（添えた画像。アンサーシートと控えが数え、AI に送る答えには base が images として添えるので、aiAnswer には載せない）。形に合わない答えには投げる
     answer?: {
       schema: z.ZodType
       problem?(catalog: CoreCatalog, page: ItemPage, answer: unknown): string | null // 答えていないページには answer に NO_ANSWER を渡す
       aiAnswer?(page: ItemPage, answer: unknown): unknown
+      assetsOf?(answer: unknown): readonly string[]
     }
   }
 }
@@ -128,11 +130,14 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
             ? `the binder has answer sheet ${idInText(open.id)} you opened, which the user has not submitted or cancelled: withdraw it (answer-sheet-withdraw on that record) to ask again`
             : `the binder has answer sheet ${idInText(open.id)} another workroom opened, which the user has not submitted or cancelled: wait until the user does`,
       }
+    const binder = findBinder(book, args.binder)
+    if (binder === NO_BINDER) return null
     const id = ctx.newId()
     const next: AnswerSheet = {
       id,
       book: args.book,
       binder: args.binder,
+      pageType: binder.pageType,
       workroom: room,
       state: "answering",
       answers: {},
@@ -140,9 +145,8 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
     }
     // 同じ書き込みで、クエスチョンの最初のページを指すクエスチョン郵便を足す
     const first = pages[0]
-    const binder = findBinder(book, args.binder)
     const from = workroomName(ctx, room)
-    if (!first || binder === NO_BINDER || !from) return null
+    if (!first || !from) return null
     const mail = mailAdded(mailNumbered(ctx), {
       mail: QUESTION_MAIL.id,
       from,
@@ -209,18 +213,24 @@ const aiAnswerOf = (catalog: CoreCatalog, page: ItemPage, answer: unknown): unkn
   return def?.aiAnswer ? def.aiAnswer(page, answer) : answer
 }
 
-// サブミットするシート sheet の、問うた AI へ送る答え（クエスチョンのページ pages の順に、ページの名前と、タイプの aiAnswer を通した答え）
+// サブミットするシート sheet の、問うた AI へ送る答え（クエスチョンのページ pages の順に、ページの名前と、タイプの aiAnswer を通した答えと、答えが指す画像）
 const sentAnswers = (catalog: CoreCatalog, sheet: AnswerSheet, pages: readonly ItemPage[]): SentAnswer[] =>
-  pages.map(p => ({
-    page: p.id,
-    title: p.title,
-    ...(p.id in sheet.answers ? { answer: aiAnswerOf(catalog, p, sheet.answers[p.id]) } : {}),
-  }))
+  pages.map(p => {
+    if (!(p.id in sheet.answers)) return { page: p.id, title: p.title }
+    const answer = sheet.answers[p.id]
+    const images = answerAssets(catalog, p.type, answer)
+    return {
+      page: p.id,
+      title: p.title,
+      answer: aiAnswerOf(catalog, p, answer),
+      ...(images.length > 0 ? { images: [...images] } : {}),
+    }
+  })
 
 // 問うた AI へ送る、サブミットした答えの文（英語。アンサー控え receipt から）
 const submittedText = (receipt: AnswerReceipt): string =>
   `The user submitted answer sheet ${idInText(receipt.id)} (the question "${receipt.title}" in book ${idInText(receipt.book)}, which is gone from the book now: the answer receipt keeps a copy of its pages, shown as read_page shows a page). ` +
-  `The answers, one for each question page in order: ${JSON.stringify(receipt.sent.map(a => ({ ...a, page: idInText(a.page) })))}`
+  `The answers, one for each question page in order: ${JSON.stringify(receipt.sent.map(a => ({ ...a, page: idInText(a.page), ...(a.images ? { images: a.images.map(idInText) } : {}) })))}`
 
 // 問うた AI へ送る、利用者がシートを取り消した文（英語）
 const cancelledText = (sheet: AnswerSheet): string =>

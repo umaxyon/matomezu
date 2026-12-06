@@ -37,6 +37,7 @@ import {
 import { CONTEXT_MENU_STATES, MENU_CLOSE, MENU_KEYS, type PRESSED_ANCHOR } from "./context-menu"
 import { DIALOG_CLOSE, DIALOG_KEYS, DIALOG_SUBMIT } from "./dialog-host"
 import { HISTORY_KEYS, HISTORY_REVERT, REDO, UNDO } from "./history"
+import { IMAGE_VIEW_DIALOG } from "./image-attach"
 import { kit } from "./kit"
 // 拡張ポイントに書き足したメソッド labelOf の型（label/index.ts の declare module）
 import type {} from "./label"
@@ -139,7 +140,6 @@ import {
 // 拡張ポイントに書き足したフィールド shown の型（mail/shown.ts の declare module）
 import type {} from "./mail"
 import {
-  IMAGE_VIEW_DIALOG,
   INBOX_AI,
   INBOX_SECTION,
   INBOX_SECTION_CHECK,

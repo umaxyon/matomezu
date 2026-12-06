@@ -43,3 +43,29 @@ func TestReadImage(t *testing.T) {
 		}
 	}
 }
+
+// read_image を引数 args（JSON）で呼んだ答えの中身と、失敗したか
+func readImageWith(t *testing.T, args string) ([]any, bool) {
+	t.Helper()
+	got := talk(t, &fakeAPI{}, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read_image","arguments":`+args+`}}`)
+	r := got[0]["result"].(map[string]any)
+	return r["content"].([]any), r["isError"].(bool)
+}
+
+// image（アセットの id）でも見られる。AI が読める物が指さない画像は断る。page と image はどちらか 1 つ
+func TestReadImageByAsset(t *testing.T) {
+	content, failed := readImageWith(t, `{"image":"a1"}`)
+	if failed || len(content) != 2 || content[0].(map[string]any)["text"] != `{"height":5,"mime":"image/png","sent":{"height":5,"width":10},"width":10}` {
+		t.Fatalf("image = %v (%v)", content, failed)
+	}
+	for args, want := range map[string]string{
+		`{"image":"unseen"}`:          "no-image: no page or record you can read points at image unseen",
+		`{}`:                          "bad-args: give page or image (one of them)",
+		`{"page":"img","image":"a1"}`: "bad-args: give page or image (one of them)",
+	} {
+		content, failed := readImageWith(t, args)
+		if failed || len(content) != 1 || content[0].(map[string]any)["text"] != want {
+			t.Errorf("%s = %v (%v)", args, content, failed)
+		}
+	}
+}
