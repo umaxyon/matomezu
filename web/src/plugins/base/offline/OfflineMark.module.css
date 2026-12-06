@@ -1,0 +1,25 @@
+/* 常駐とつながらないときの札: 窓の上の中央に、どのスクリーンの上にも重ねて出す小さな札（しおりは上の右寄りなので重ならない） */
+.mark {
+  position: fixed;
+  top: 4px;
+  left: 50%;
+  z-index: 26;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 8px;
+  border: 1px solid var(--skin-warn);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--skin-warn) 15%, var(--skin-surface));
+  color: var(--skin-warn);
+  box-shadow: var(--skin-shadow-2);
+  transform: translateX(-50%);
+}
+.icon {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
