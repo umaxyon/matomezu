@@ -53,6 +53,28 @@ test("立つときに外した追加プラグインは、押せないスイッ�
   await expect(window.getByText("stamp-p1")).toBeVisible()
 })
 
+test("読めない物のフォルダの帯は、外したプラグインの物を「動いていません」と出し、［設定で見る］で設定をその行だけに絞って開く", async ({
+  page: window,
+}) => {
+  await openFirstBook(window)
+  await openSettings(window)
+  const dialog = settingsDialog(window)
+  await dialog.getByRole("tab", { name: "プラグイン" }).click()
+  await dialog
+    .locator(PLUGIN_ROW, { has: window.getByText("ex17", { exact: true }) })
+    .getByRole("button", { name: "開く" })
+    .click()
+  await expect(dialog).toBeHidden()
+  const guide = window.getByRole("listitem").filter({ hasText: "プラグイン「ex17」が動いていません（1 件）" })
+  await expect(guide).toBeVisible()
+  await guide.getByRole("button", { name: "設定で見る" }).click()
+  await expect(dialog.getByText("「ex17」だけを出しています")).toBeVisible()
+  await expect(dialog.locator(PLUGIN_ROW)).toHaveCount(1)
+  await expect(dialog.locator(PLUGIN_ROW)).toContainText("ex17")
+  await dialog.getByRole("button", { name: "すべて見る" }).click()
+  await expect(dialog.locator(PLUGIN_ROW, { hasText: "ex2" })).toBeVisible()
+})
+
 test("依存先が入っていない追加プラグインは、スイッチを入れると、動いていない訳を行に出す", async ({ page: window }) => {
   await openFirstBook(window)
   await openSettings(window)

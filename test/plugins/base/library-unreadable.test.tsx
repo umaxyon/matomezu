@@ -78,7 +78,7 @@ test("ツリーの下の「⚠ 読めない物 N 件」から開くと、新し�
   const list = within(screen.getByRole("list", { name: "読めない物", hidden: true }))
   const rows = list.getAllByRole("button", { hidden: true })
   expect(rows.map(r => r.textContent)).toEqual([
-    expect.stringMatching(/^押印の表書庫プラグインがありません: @ex\/stamps/),
+    expect.stringMatching(/^押印の表書庫プラグインが入っていません: @ex\/stamps/),
     expect.stringMatching(/^古い案書庫形が合いません/),
   ])
   fireEvent.click(rows[1] as HTMLElement)

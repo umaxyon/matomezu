@@ -7,6 +7,7 @@
 // 有効で、パーツポジションに出る物を持つ行には［パーツポジションで見る］を出し、押すとパーツポジションの設定カテゴリへ、そのプラグインの物がある区画だけに絞って移る。
 // 保管庫フォルダに入れた物の行には、状態（有効・無効・立つときに読めずに外した）に関わらず［アンインストール］を出す（リンクした物は CLI で外すので出さない）。
 // 押したら、止まる物・移る物・消える印の数をホストに数えてもらって確かめる
+// 読めない物のフォルダの帯から、1 つのプラグインに絞って開かれたら（設定カテゴリへの絞り込み）、その行だけを出し、上の札の［すべて見る］で全部に戻す
 
 import { useEffect, useId, useState } from "react"
 import { BROKEN } from "../../../core/folders"
@@ -324,10 +325,24 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
       : []),
     t("Uninstalling it reloads the screen"), // 有効でなくても、ホストは外したプラグインの組を窓に知らせ、窓は読み直す
   ]
+  // 絞っているプラグイン（読めない物のフォルダの帯から開いたとき）の行だけ。その行が無ければ全部
+  const focusedAdded = added.filter(p => p.id === focus.value)
+  const focusedDropped = dropped.filter(d => d.name === focus.value)
+  const focused = focusedAdded.length > 0 || focusedDropped.length > 0
+  const shownAdded = focused ? focusedAdded : added
+  const shownDropped = focused ? focusedDropped : dropped
   return (
     <Section title={label}>
+      {focused && focus.value !== null ? (
+        <p className={styles.focus}>
+          <span>{t('Showing only "{plugin}"', { plugin: labelOf(focus.value) })}</span>
+          <button type="button" className={styles.open} onClick={focus.clear}>
+            {t("Show all")}
+          </button>
+        </p>
+      ) : null}
       {added.length === 0 && dropped.length === 0 ? <p>{t("No added plugins")}</p> : null}
-      {added.map((p, i) => (
+      {shownAdded.map((p, i) => (
         <div key={p.id} className={`${rowClass} ${styles.row}`}>
           <Switch
             id={`${rowId}-${i}`}
@@ -351,7 +366,7 @@ export function EnabledPluginsSetting({ label, value, onChange }: UserSettingCon
           </div>
         </div>
       ))}
-      {dropped.map((d, i) => (
+      {shownDropped.map((d, i) => (
         // 外した物は id が無いか重なりうるので、並びの順で見分ける
         // biome-ignore lint/suspicious/noArrayIndexKey: 外した物の並びは、窓を開いている間は変わらない
         <div key={i} className={`${rowClass} ${styles.row}`}>

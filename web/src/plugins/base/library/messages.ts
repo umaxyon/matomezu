@@ -118,11 +118,34 @@ export const LIBRARY_MESSAGES = defineMessages({
   "Its shape does not fit": { en: "Its shape does not fit", ja: "形が合いません" },
   "It breaks the rules": { en: "It breaks the rules", ja: "決まりに合いません" },
   "No plugin for it": { en: "No plugin for it", ja: "プラグインがありません" },
-  "No plugin: {plugin}": { en: "No plugin: {plugin}", ja: "プラグインがありません: {plugin}" },
   "The plugin is disabled: {plugin}": {
     en: "The plugin is disabled: {plugin}",
     ja: "プラグインが無効です: {plugin}",
   },
+  "The plugin is not working: {plugin}": {
+    en: "The plugin is not working: {plugin}",
+    ja: "プラグインが動いていません: {plugin}",
+  },
+  "The plugin is not added: {plugin}": {
+    en: "The plugin is not added: {plugin}",
+    ja: "プラグインが入っていません: {plugin}",
+  },
+  'Plugin "{plugin}" is disabled ({count})': {
+    en: 'Plugin "{plugin}" is disabled ({count})',
+    ja: "プラグイン「{plugin}」が無効です（{count} 件）",
+  },
+  'Plugin "{plugin}" is not working ({count})': {
+    en: 'Plugin "{plugin}" is not working ({count})',
+    ja: "プラグイン「{plugin}」が動いていません（{count} 件）",
+  },
+  'Plugin "{plugin}" is not added ({count})': {
+    en: 'Plugin "{plugin}" is not added ({count})',
+    ja: "プラグイン「{plugin}」が入っていません（{count} 件）",
+  },
+  "Adding it brings them back:": { en: "Adding it brings them back:", ja: "入れると戻ります:" },
+  "<the plugin's folder>": { en: "<the plugin's folder>", ja: "<プラグインのフォルダ>" },
+  "Turn it on in settings": { en: "Turn it on in settings", ja: "設定で有効にする" },
+  "See it in settings": { en: "See it in settings", ja: "設定で見る" },
   "⚠ Unreadable: {count}": { en: "⚠ Unreadable: {count}", ja: "⚠ 読めない物 {count} 件" },
   Name: { en: "Name", ja: "名前" },
   "Returns to": { en: "Returns to", ja: "元の場所" },
