@@ -1,8 +1,9 @@
 // メニュー: UI マッピングのメニューの項目を、描いている場所（ui/scope.tsx）から見て出すコマンドにする。切り替え（either）は出ている最初の 1 つ
 
+import { useShallow } from "zustand/react/shallow"
 import type { MenuId } from "../core/catalog"
-import { isShown } from "../store/commands"
-import { type MenuCommandId, type MenuItem, menuCommands } from "./layout"
+import { isShown, pickerButtonsAt } from "../store/commands"
+import { type MenuCommandId, type MenuItem, menuCommands, type PickerMenuCommandId } from "./layout"
 import { useAt } from "./scope"
 import { useInstance, useLayout, useMatomezuState } from "./store-context"
 
@@ -20,4 +21,12 @@ export function useMenuCommand(item: MenuItem): MenuCommandId | typeof NO_MENU_C
   const ids = menuCommands(item)
   const found = useMatomezuState(s => (at === null ? -1 : ids.findIndex(id => isShown(defs, s, at, id))))
   return ids[found] ?? NO_MENU_COMMAND
+}
+
+// 右プレスメニューを開いた所 at（開いていなければ undefined）で出す右プレスボタン（UI マッピングの pickerMenu のうち、今出すコマンド。決めるのは store）
+export function usePickerButtons(at: string | undefined): readonly PickerMenuCommandId[] {
+  const defs = useInstance()
+  return useMatomezuState(
+    useShallow(s => (at === undefined ? [] : (pickerButtonsAt(defs, s, at) as PickerMenuCommandId[]))),
+  )
 }

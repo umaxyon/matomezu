@@ -15,7 +15,7 @@ import type { Point } from "../../../core/geom"
 import { NO_STAGE } from "../../../core/stage"
 import { NO_TOOL, toolDef, toolsIn } from "../../../core/tools"
 import { bookScreenCurrent, screenOf, shownScreens, stageIn } from "../../../core/window"
-import { commandDef, pickerButtonsAt, pickerOpenableAt } from "../../../store/commands"
+import { commandDef, pickerOpenableAt } from "../../../store/commands"
 import { openedAt } from "../../../store/dialogs"
 import { pickerToolSetAt } from "../../../store/picker"
 import { toolAt, toolUsableAt } from "../../../store/tools-at"
@@ -24,6 +24,7 @@ import { suppressContextMenu } from "../../../ui/context-menu"
 import { editableOf } from "../../../ui/editable"
 import { useMessages } from "../../../ui/i18n"
 import type { PickerMenuCommandId } from "../../../ui/layout"
+import { usePickerButtons } from "../../../ui/menu"
 import { ActsOnScope } from "../../../ui/scope"
 import {
   useActor,
@@ -211,9 +212,7 @@ function Picker({ last }: { last: { current: Point | null } }) {
   const setTool = useCommand(TOOL_SET.id)
   // 右プレスボタン（UI マッピングの pickerMenu のうち、開いた所で今出すコマンド）。並べる数は開いたときに決める
   const defs = useInstance()
-  const buttons = useMatomezuState(
-    useShallow(s => (place === undefined ? [] : (pickerButtonsAt(defs, s, place) as PickerMenuCommandId[]))),
-  )
+  const buttons = usePickerButtons(place)
   // 名前を出す物（道具のアイコンの番号か、右プレスボタンのコマンド）
   const [hover, setHover] = useState<number | PickerMenuCommandId | null>(null)
   const faces = useRef<(HTMLSpanElement | null)[]>([])
