@@ -13,6 +13,12 @@ export const CONTROL_CENTER_MESSAGES = defineMessages({
   "Show mailbox": { en: "Show mailbox", ja: "郵便箱を出す" },
   "Show library": { en: "Show library", ja: "書庫を出す" },
   "Show projects": { en: "Show projects", ja: "プロジェクトを出す" },
+  "Open mailbox in control center": { en: "Open mailbox in control center", ja: "コントロールセンターの郵便箱を開く" },
+  "Open library in control center": { en: "Open library in control center", ja: "コントロールセンターの書庫を開く" },
+  "Open projects in control center": {
+    en: "Open projects in control center",
+    ja: "コントロールセンターのプロジェクトを開く",
+  },
   Workrooms: { en: "Workrooms / participants", ja: "ワークルーム/参加者" },
   "No workrooms": { en: "No workrooms", ja: "ワークルームはありません" },
   "(empty)": { en: "(empty)", ja: "（空室）" },
@@ -72,8 +78,8 @@ export const CONTROL_CENTER_MESSAGES = defineMessages({
     ja: "コンテキストをクリアする指示を送りますか？",
   },
   "What the instruction to clear the context sends": {
-    en: "Sends the AI: bring the notes up to date at a good point, then ask for the conversation to be cleared. Whether and when it does depends on the model. Claude Code only for now",
-    ja: "AI に「切りのよい所でノートを直し、クリアの頼みを出して」と送ります。従うか・いつかはモデル次第です。今は Claude Code のみ。",
+    en: "Sends the AI: bring the notes up to date at a good point, then ask for the conversation to be cleared. Whether and when it does depends on the model. Works with Claude Code and Codex (matomezu run).",
+    ja: "AI に「切りのよい所でノートを直し、クリアの頼みを出して」と送ります。従うか・いつかはモデル次第です。Claude Code と Codex（matomezu run）で使えます。",
   },
   Send: { en: "Send", ja: "送る" },
   "Don't send": { en: "Don't send", ja: "やめる" },

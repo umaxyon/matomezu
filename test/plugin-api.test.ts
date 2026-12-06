@@ -1221,6 +1221,7 @@ test("コマンドの run が受け取る操作（CommandActions）は、useActi
     "setStageStart",
     "setTool",
     "showBook",
+    "showScreen",
     "showToast",
     "split",
     "startBackground",

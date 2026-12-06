@@ -117,7 +117,7 @@ test("ワーカーブックは、番号の行のダブルクリックで全画�
   await openLibraryScreen(page)
   await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "ワークルーム" }).dblclick()
   await page.getByRole("list", { name: "ワークルーム の中身" }).getByRole("button", { name: "ひま" }).dblclick()
-  await page.getByRole("list", { name: "ひま の中身" }).getByRole("button").click()
+  await page.getByRole("list", { name: "ひま の中身" }).getByRole("button", { name: "ひま", exact: true }).click()
   await expect(page.getByRole("menuitem", { name: "分割で開く" })).toBeVisible()
   await page.keyboard.press("Escape")
 
@@ -211,7 +211,7 @@ test("ワーカーブックの下の行は、名前の枠の中の名前の前�
   await expect(page.locator("[data-book-place]")).toHaveCount(0)
   await birds.click()
   const desk = page.getByRole("list", { name: "とり の中身" })
-  await expect(desk.getByRole("button")).toHaveAttribute("aria-pressed", "true")
+  await expect(desk.getByRole("button", { name: "とり", exact: true })).toHaveAttribute("aria-pressed", "true")
 })
 
 test("チケットのワーカーブックのページの名前を、チケットの番号で始まる名前に変えようとすると、断りをトーストに出し、ダイアログは開いたまま", async ({

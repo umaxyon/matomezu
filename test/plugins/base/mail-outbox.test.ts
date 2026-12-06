@@ -142,11 +142,11 @@ test("郵便が添えた画像は、どの種類でも種類の shown が答え�
   }
   const catalog = { ...CORE_CATALOG, mails: new Map([...CORE_CATALOG.mails, [PHOTO, photo]]) }
   const mail = (id: string, kind: string) => ({ id, mail: kind, props: { title: "t", body: "", images: [IMAGE] } })
-  expect(assetsInUse(catalog, [], NO_SETTINGS, { [MAIL]: { m1: mail("m1", PHOTO) } })).toEqual({
+  expect(assetsInUse(catalog, [], NO_SETTINGS, { [MAIL]: { m1: mail("m1", PHOTO) } }, [])).toEqual({
     ids: [IMAGE],
     sure: true,
   })
-  expect(assetsInUse(CORE_CATALOG, [], NO_SETTINGS, { [MAIL]: { m1: mail("m1", PHOTO) } }).sure).toBe(false)
+  expect(assetsInUse(CORE_CATALOG, [], NO_SETTINGS, { [MAIL]: { m1: mail("m1", PHOTO) } }, []).sure).toBe(false)
 })
 
 test("送ったレターは OUTBOX_SENT_MAX 通まで残し、超えたら古い「送った」から消す。下書きは消さない", () => {
