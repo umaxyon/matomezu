@@ -118,12 +118,15 @@ test("shownRecords が名指す開く・消すコマンドは、名乗ったプ�
       { id: "t:look", from: "screen", shownToVisitors: true },
       { id: "t:hidden", from: "screen" },
       { id: "t:stage", from: "stage", shownToVisitors: true },
+      { id: "t:both", from: "stage", shownToVisitors: true, onScreen: {} },
     ],
     systemFolders: [folder],
   })
   const check = (folder: ReturnType<typeof named>) =>
     SHOWN_RECORDS_COMMANDS_CHECK([plugin(folder)] as never, assembleUi(BUILTIN_UI)).map(p => [p.code, p.params])
   expect(check(named("t:look", "t:hidden"))).toEqual([])
+  // スクリーンで呼ばれたときの定義（onScreen）を持つステージのコマンドも、スクリーンから呼ぶコマンドとして数える
+  expect(check(named("t:both"))).toEqual([])
   expect(check(named("t:stage", "t:gone"))).toEqual([
     ["E145", { id: "t:f", command: "t:stage" }],
     ["E145", { id: "t:f", command: "t:gone" }],

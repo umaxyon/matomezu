@@ -47,7 +47,7 @@ export const SYSTEM_FOLDER_VIEW_CHECK: UiCatalogCheckDef = (plugins, ui) => {
   )
 }
 
-// shownRecords が名指す開く・消すコマンドは、名乗ったプラグインの、スクリーンから呼ぶコマンド（でなければ E145）。書庫の行を開くのはビジターの窓にもあるので、開くコマンドはビジターに見せる物（でなければ E146）
+// shownRecords が名指す開く・消すコマンドは、名乗ったプラグインの、スクリーンから呼ぶコマンド（onScreen を持つステージのコマンドも数える。でなければ E145）。書庫の行を開くのはビジターの窓にもあるので、開くコマンドはビジターに見せる物（でなければ E146）
 export const SHOWN_RECORDS_COMMANDS_CHECK: UiCatalogCheckDef = plugins =>
   plugins.flatMap(p => {
     const own = new Map((p.commands ?? []).map(c => [c.id, c]))
@@ -55,7 +55,12 @@ export const SHOWN_RECORDS_COMMANDS_CHECK: UiCatalogCheckDef = plugins =>
       const def = f.shownRecords
       if (def === undefined) return []
       const named = [def.open, ...(def.remove === undefined ? [] : [def.remove])]
-      const wrong = named.filter(id => own.get(id)?.from !== "screen")
+      // スクリーンから呼ぶコマンドと、スクリーンで呼ばれたときの定義（onScreen）を持つコマンド
+      const onScreen = (id: string) => {
+        const c = own.get(id)
+        return c !== undefined && (c.from === "screen" || c.onScreen !== undefined)
+      }
+      const wrong = named.filter(id => !onScreen(id))
       if (wrong.length > 0) return wrong.map(command => problem("E145", { id: f.id, command }))
       return own.get(def.open)?.shownToVisitors === true ? [] : [problem("E146", { id: f.id, command: def.open })]
     })
