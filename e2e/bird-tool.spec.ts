@@ -54,7 +54,7 @@ test("鳥の道具で箱を押すと、箱は選ばれず、そばに AI に伝�
   await expect(page.getByRole("menu")).toHaveCount(0)
 })
 
-test("参加中の AI がいなければ、鳥の道具は押せない", async ({ page }) => {
+test("ワークルームが無ければ、鳥の道具は押せない", async ({ page }) => {
   await openFirstBook(page)
   const at = await onPaper(page, 400, 300)
   await page.mouse.move(at.x, at.y)

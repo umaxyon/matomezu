@@ -135,6 +135,7 @@ type Hub struct {
 	programSessions   map[startedProgram]programSessions    // 起こす知らせの通り道を開いた AI のプログラム → 立てたあとに動かした会話（watch.go。置き場所に残す。wake_kept.go）
 	wakeQueue         map[string][]wakeItem                 // 参加者の id → 受け取られるまで持つ、起こす知らせの行列（watch.go）
 	wakeSeq           int64                                 // 起こす知らせの番号の最後（watch.go）
+	wakeAct           string                                // 今配っている知らせを出したアクションバルクの番号（perform.go が配る間だけ。行列に入れる知らせに付ける。watch.go）
 	wakeLineSeq       int64                                 // 起こす知らせの通り道の番号の最後（watch.go）
 	wakeAbsent        map[string]map[int64]bool             // 参加者の id → その会話が無い（absent）と答えた起こす知らせの通り道の番号の集まり（watch.go。その通り道で次に渡せたら・切れたら・届かなくなったら消す）
 	wakeShown         map[string]string                     // 参加者の id → 窓に知らせた、起こす知らせの通り道の様子（none は持たない。watch.go の wakeStateLocked）
