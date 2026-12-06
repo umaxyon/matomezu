@@ -6,6 +6,7 @@ import type {
   ActionId,
   ActionTable,
   CommandExtras,
+  CommandId,
   ContextMenuId,
   ContextMenuTable,
   MenuId,
@@ -310,6 +311,9 @@ interface CommandDefBase<A, Tt extends string> extends CommandExtras {
   place?: { menus?: readonly MenuId[]; contextMenus?: readonly ContextMenuId[]; anchorMenu?: boolean }
   // いつも出す物: パーツポジション（利用者の UI マッピングの差分）で隠させない（ビルトインプラグインだけが書ける。ui/arrangement.ts）
   alwaysShown?: true
+  // キーで呼ぶコマンドと分けたコマンド（右クリックのメニューから貼るコマンドなど）が、自分のキーとして表示するキーバインドのコマンド。
+  // 自分のキーバインドが無ければ、そのコマンドのキーバインドを表示だけに出す（そのキーでこのコマンドは呼ばれない）。借り先がさらに借りるのは error
+  keyLabelFrom?: CommandId
   // 文脈の read と recordAnnotations で読むレコードの種類（書かなければ、どの種類も読まない。スクリーンで呼ばれたときの定義 onScreen も同じ種類を読む）
   readsSubjects?(catalog: CoreCatalog): readonly string[]
 }
