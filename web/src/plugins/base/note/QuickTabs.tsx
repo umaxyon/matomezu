@@ -59,14 +59,14 @@ export function NoteTabs({ tab, onChange }: { tab: NoteTab; onChange: (tab: Note
   )
 }
 
-// 管理者経由のタブのボタン: 押すと、その文言を文にした伝言を管理者へ付ける（refused があれば、どれも押せずに理由を添える）
+// 管理者経由のタブのボタン: 押すと、その文言を文にした伝言を管理者へ付ける（disabled なら、どれも押せない。理由はスタンドが出す）
 export function AdminNoteButtons({
   labels,
-  refused,
+  disabled,
   onNote,
 }: {
   labels: readonly MessageKey[]
-  refused: string | undefined
+  disabled: boolean
   onNote: (text: string) => void
 }) {
   const t = useMessages(kit)
@@ -74,13 +74,7 @@ export function AdminNoteButtons({
   return (
     <div className={styles.quick}>
       {labels.map(label => (
-        <button
-          key={label}
-          type="button"
-          className={form.button}
-          disabled={refused !== undefined}
-          onClick={() => onNote(t(label))}
-        >
+        <button key={label} type="button" className={form.button} disabled={disabled} onClick={() => onNote(t(label))}>
           {t(label)}
         </button>
       ))}

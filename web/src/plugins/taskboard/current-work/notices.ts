@@ -43,7 +43,7 @@ export const NOTICE_ASSIGNEES: FollowStepDef<typeof TICKET.id> = {
     const assigned = added.filter(w => !becomesCurrent(w))
     for (const w of assigned)
       tell(w, `Your workroom was assigned to the ticket ${ticket}${after.assignees[0] === w ? " as its lead" : ""}.`)
-    // 外れて今の作業でなくなるワークルームも同じ（読む今の作業がこのチケットなら。フォローステップ FOLLOW_TICKETS が直したあとに読めば一致せず、二重に届くだけで欠けはしない）
+    // 外れて今の作業でなくなるワークルームも同じ（読む今の作業は、フォローステップ FOLLOW_TICKETS が直す前の物。notices.test.ts が見張る）
     const released = removed.filter(w => works.find(c => c.id === w)?.ticket !== after.id)
     for (const w of released) tell(w, `Your workroom was taken off the assignees of the ticket ${ticket}.`)
     if (added.length > 0)

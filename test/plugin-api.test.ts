@@ -639,6 +639,7 @@ test("matomezu/ui が出す名前", () => {
     "useAligns",
     "useAliveNow",
     "useAllowed",
+    "useAllowedEach",
     "useAllowedOn",
     "useAllowedOnRecords",
     "useAnchorRef",

@@ -106,16 +106,6 @@ const unmarkedPayloads = (done: object) => ({
   payloads: (done as { payloads?: { text: string }[] }).payloads?.map(p => ({ ...p, text: unmarked(p.text) })),
 })
 
-test("担当に入れた知らせは、行った者が AI でも利用者でも、AI 間メッセージ（payloads）でなく常駐メッセージで送る（notices.test.ts）", () => {
-  const { act, room, project } = completing()
-  const me = room("あ")
-  const other = room("い")
-  const added = act(ai(me), "ticket-add", { project, name: "x", lane: "作業中", assignees: [other, me] }) as Done & {
-    payloads?: unknown
-  }
-  expect(added.payloads).toBeUndefined()
-})
-
 // チケットの完了（ticket-complete）: レーン・担当・チケット履歴が 1 回で、全部そろって変わる。
 // store は利用者だけが行うので、AI としても行うここだけは、世界を自分で持って結果を当てていく
 function completing() {

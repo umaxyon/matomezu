@@ -10,13 +10,13 @@ export const NOTE_MESSAGES = defineMessages({
   "Send note": { en: "Send note", ja: "伝言" },
   "Send to": { en: "Send to", ja: "送り先" },
   "Note for {name}": { en: "Note for {name}", ja: "{name}への伝言" },
-  "No AI has joined": { en: "No AI has joined", ja: "参加中の AI がいません" },
   // スタンドのタブとワンタッチ操作
   "Through the administrator": { en: "Through the administrator", ja: "管理者経由" },
   "Direct orders": { en: "Direct orders", ja: "個別指示" },
   "To: {name}": { en: "To: {name}", ja: "宛先: {name}" },
   "{name} (administrator)": { en: "{name} (administrator)", ja: "{name}（管理者）" },
-  "{name} ({mark})": { en: "{name} ({mark})", ja: "{name}（{mark}）" },
+  "{name} ({role})": { en: "{name} ({role})", ja: "{name}（{role}）" },
+  "There is no workroom": { en: "There is no workroom", ja: "ワークルームがありません" },
   "{name} (vacant)": { en: "{name} (vacant)", ja: "{name}（空室）" },
   "There is no administrator": { en: "There is no administrator", ja: "管理者がいません" },
   "No AI is in the administrator's workroom": {

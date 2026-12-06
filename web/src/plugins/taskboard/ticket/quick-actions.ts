@@ -3,7 +3,7 @@
 // 作業中のレーンで最後の担当を外すときは、移すレーン（作業中でも完了でもないレーンと未分類）か、このままかを選ぶ
 import type { QuickActions, QuickPerform } from "../../base"
 import { kit } from "../kit"
-import { inDoneLane, inWorkingLane, PROJECT, type Project, UNSORTED } from "../project"
+import { inDoneLane, inWorkingLane, PROJECT, type Project, takesAssignees, UNSORTED } from "../project"
 import type { Ticket } from "./ticket"
 
 const UPDATE = kit.name("ticket-update")
@@ -21,7 +21,7 @@ export function ticketQuickActions(
   const t = record as Ticket
   const got = read.record(PROJECT.id, t.project) as Project | "none"
   const project = got === "none" ? undefined : got
-  const done = project !== undefined && inDoneLane(project, t.lane)
+  const done = project !== undefined && !takesAssignees(project, t.lane)
   const admin = [
     ...(t.assignees.length === 0 ? [{ label: kit.message("Please assign this ticket") }] : []),
     ...(t.assignees.length > 0 ? [{ label: kit.message("Please take the assignees off this ticket") }] : []),
@@ -64,6 +64,6 @@ export function ticketQuickActions(
       },
     ]
   }
-  const mark = (w: string) => (t.assignees.includes(w) ? kit.message("Assignee") : undefined)
-  return { admin, record: [move], workroom, mark }
+  const role = (w: string) => (t.assignees.includes(w) ? kit.message("Assignee") : undefined)
+  return { admin, record: [move], workroom, role }
 }

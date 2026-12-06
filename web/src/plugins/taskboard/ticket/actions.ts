@@ -29,6 +29,7 @@ import {
   PROJECT,
   type Project,
   sameName,
+  takesAssignees,
   UNSORTED,
 } from "../project"
 import { projectOf } from "../project/actions"
@@ -499,7 +500,7 @@ export const TICKET_UPDATE = kit.defineAction({
     )
     if ("declined" in made) return made
     const lane = args.makeCurrent ? made.lane : assumed
-    if (assignees && assignees.ids.length > 0 && inDoneLane(project, lane ?? now.lane))
+    if (assignees && assignees.ids.length > 0 && !takesAssignees(project, lane ?? now.lane))
       return {
         declined:
           "a ticket in the done lane has no assignees: take it out of the done lane first (change its lane), then assign",

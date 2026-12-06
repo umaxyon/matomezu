@@ -208,13 +208,10 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
         : undefined
   const to = noteToOf(stand.on)
   const markable = useAnnotationAllowed(MARK_ADD.id, { workroom: recipient, anchors: [...stand.anchors] }, to).ok
-  // 選んでいるものとして出すタブと送り先（と、送れないか）を、送るコマンドが読む値に書いておく
+  // 選んでいるものとして出すタブと送り先を、送るコマンドが読む値に書いておく（空室へ送らないのはコマンドが参加者を読んで決める）
   useEffect(() => {
-    if (recipient !== stand.workroom || tab !== stand.tab || vacant !== (stand.vacant === true)) {
-      const { vacant: _vacant, ...rest } = stand
-      set({ ...rest, workroom: recipient, tab, ...(vacant && { vacant: true as const }) })
-    }
-  }, [recipient, tab, vacant, stand, set])
+    if (recipient !== stand.workroom || tab !== stand.tab) set({ ...stand, workroom: recipient, tab })
+  }, [recipient, tab, stand, set])
   // スパンに書いている間は、そのページに掛ける（字が消えて付ける所が無くならない）。レコードの伝言は、付ける物がビューの物なので掛けない
   useAnnotationEditLock(to, isRecordTo(to) ? [] : [...new Set(stand.anchors.map(a => (isIdAnchor(a) ? a : to)))])
   // 文は書きかけ置き場にも預ける（読み直したあと、同じ所で新しい伝言を書き始めると戻る）
@@ -237,10 +234,10 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
       reset()
   }
   const room = rows.find(r => r.room.id === recipient)?.room
-  // 送り先の行の名前: 空室・管理者・ワンタッチ操作が添える印（チケットの担当など）を括弧で添える
+  // 送り先の行の名前: 空室・管理者・ワンタッチ操作が添える役（チケットの担当など）を括弧で添える
   const nameOf = (r: (typeof rows)[number]) => {
-    const mark = quick.mark(r.room.id)
-    const name = mark ? t("{name} ({mark})", { name: r.room.name, mark: t(mark) }) : r.room.name
+    const role = quick.role(r.room.id)
+    const name = role ? t("{name} ({role})", { name: r.room.name, role: { message: role } }) : r.room.name
     return r.participant === NO_OCCUPANT
       ? t("{name} (vacant)", { name })
       : r.room.id === admin
@@ -267,16 +264,16 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
             {adminRow && (
               <p className={styles.line}>
                 <BirdFaceView bird={adminRow.room.bird} palette={adminRow.room.palette} size={FACE} />
-                <span>
-                  <TextAround text={t("To: {name}")} part="name">
+                <TextAround text={t("To: {name}")} part="name">
+                  <span>
                     <EmojiText text={nameOf(adminRow)} />
-                  </TextAround>
-                </span>
+                  </span>
+                </TextAround>
               </p>
             )}
             <AdminNoteButtons
               labels={quick.admin.map(b => b.label)}
-              refused={vacancy ?? (now === GONE ? t("Not allowed now") : undefined)}
+              disabled={vacancy !== undefined || now === GONE}
               onNote={noteAdmin}
             />
           </>
@@ -285,7 +282,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
             {isRecordOn(stand.on) && <QuickPerformButtons buttons={quick.record} record={stand.on.record} />}
             {rows.length === 0 ? (
               <p className={styles.none} role="status">
-                {t("No AI has joined")}
+                {t("There is no workroom")}
               </p>
             ) : (
               <Recipients

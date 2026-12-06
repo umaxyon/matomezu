@@ -35,6 +35,7 @@ import {
 } from "../../../store/commands/def"
 import { kit } from "../kit"
 import { MARK_ADD } from "../mark"
+import { PARTICIPANT } from "../participant"
 import { carrySpan } from "../stand/anchor-text"
 import { AnchorsArg } from "../utils/anchors"
 import { freshId } from "../utils/ids"
@@ -249,13 +250,11 @@ export type NoteStandState = { on: NoteOn } & (
       removeOnRead: boolean
       landed?: string
       tab?: NoteTab
-      vacant?: true
     }
   | { note: string; text?: string }
 )
 export const NOTE_STAND = kit.definePluginStateOf<NoteStandState>()({ id: "note-stand", scope: "screen" })
 
-// 新しく書く伝言の vacant: 送り先に AI がいない（空室・管理者がいない）印。スタンドが書いておき、送れない（Mod+Enter でも）。
 // 新しく書く伝言のスタンドのタブ: 管理者経由（送り先は管理者。ワンタッチ操作は管理者への伝言）と個別指示（送り先を選ぶ。ワンタッチ操作はアクションを行う）。
 // 開いたときは選んでおらず（tab が無い）、スタンドが、管理者がいれば管理者経由、いなければ個別指示を選んでいるものとして出し、それを tab に書いておく
 export const NOTE_TABS = ["admin", "direct"] as const
@@ -403,7 +402,7 @@ export function noteSendOf(
   | { action: typeof NOTE_UPDATE.id; args: { note: string; text: string } }
   | null {
   if (isNewNote(stand)) {
-    if (!NoteTextSchema.safeParse(stand.text).success || stand.workroom === NO_RECIPIENT || stand.vacant) return null
+    if (!NoteTextSchema.safeParse(stand.text).success || stand.workroom === NO_RECIPIENT) return null
     const anchors = newNoteAnchors(stand, page)
     if (anchors === GONE) return null
     return {
@@ -433,8 +432,16 @@ function sendIn(ctx: ScreenCommandContext, page: ItemPage | typeof NO_PAGE, page
   const note = notes.find(a => a.id === stand.note && a.annotation === NOTE.id)
   if (!note && !isNewNote(stand)) return null
   const send = noteSendOf(stand, note, page)
+  // 空室へは送らない（送り先のワークルームに参加中の AI がいなければ）
+  if (send?.action === NOTE_ADD.id && !occupied(ctx, send.args.workroom)) return null
   return send ? { ...send, on: actionOnOf(on) } : null
 }
+// ワークルーム workroom に参加中の AI がいるか（送るコマンドが参加者を読む）
+const occupied = (ctx: ScreenCommandContext, workroom: string) =>
+  ctx.read.find(PARTICIPANT.id, [
+    { key: "workroom", eq: workroom },
+    { key: "state", eq: "joined" },
+  ]).length > 0
 const sendOnStage = (ctx: CommandContext) => sendIn(ctx, ctx.page, ctx.annotations)
 const sendOnScreen = (ctx: ScreenCommandContext) => sendIn(ctx, NO_PAGE, [])
 
@@ -468,7 +475,7 @@ export const NOTE_SEND = kit.defineCommand(
     id: "note-send",
     title: "Send",
     performs: [NOTE_ADD.id, NOTE_UPDATE.id],
-    readsSubjects: noteSubjects,
+    readsSubjects: catalog => [...noteSubjects(catalog), PARTICIPANT.id],
     run: (ctx, a) => {
       const send = sendOnStage(ctx)
       if (send) sent(ctx, a, send, a.perform(send.action, send.args as never, send.on as never))
