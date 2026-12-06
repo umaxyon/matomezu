@@ -76,6 +76,7 @@ export {
   PAN_NOT_WATCHED,
   useActions,
   useAllowed,
+  useAllowedEach,
   useAllowedOn,
   useAllowedOnRecords,
   useBook,
