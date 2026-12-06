@@ -36,5 +36,8 @@ test("作例は目次に出さず、目次のページのタイプが自分の�
   expect(whole.description).toContain("diamond")
   expect(whole.page).toMatchObject({ id: branch, type: "@matomezu/flowchart:flowchart", title: "Branch" })
   expect(JSON.stringify(whole.page)).toContain("Receive the request")
-  expect(catalog.index.pageTypes.find(t => t.id === "@matomezu/flowchart:flowchart")?.examples).toEqual([branch])
+  expect(catalog.index.pageTypes.find(t => t.id === "@matomezu/flowchart:flowchart")?.examples).toEqual([
+    branch,
+    "@matomezu/flowchart:loop",
+  ])
 })

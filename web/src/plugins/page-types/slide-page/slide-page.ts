@@ -3,6 +3,7 @@
 // プレゼンテーションは専用（slide）で、紙のプレゼンテーション（paper）の置く・動かす・大きさを変えるアクションは付かない。道具は自分の組（tools.ts。選択・ハンド・鳥）
 import { slideOf } from "../../../plugin-api"
 import { DIAGRAM_THEME_TYPE, itemMinimapMarks, itemsSearch, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
+import { THREE_POINTS_EXAMPLE } from "./examples"
 import { kit } from "./kit"
 import { slidePrintSheets } from "./print"
 import { SLIDE_PRINT } from "./print-setting"
@@ -30,6 +31,7 @@ export const SLIDE_PAGE = kit.definePageType({
   version: 1,
   title: "Slide",
   grouping: "binder", // スライドはいつもスライドのバインダに入る
+  examples: [THREE_POINTS_EXAMPLE],
   duplicatesPages: true, // 描画シェイプは id を指す項目を持たないので、ページを複製できる
   // 1 つのスライド（バインダ）の中は、紙と向きをそろえる
   paper: { allowed: PAPER_IDS, default: "@matomezu/base:ratio-16x9", orientation: "landscape" },
