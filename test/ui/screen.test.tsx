@@ -407,6 +407,19 @@ test("設定のダイアログを Esc で閉じても、打ちかけの名前を
   expect(pagesOf(store.state.getState().books.b1!)[0]!.title).toBe("閉じて書く")
 })
 
+test("設定のダイアログを Esc で閉じたとき、打ちかけの名前が書けなければ、理由をトーストで知らせる", () => {
+  const store = renderScreen()
+  const before = pagesOf(store.state.getState().books.b1!)[0]!.title
+  fireEvent.contextMenu(screen.getByRole("img", { name: "紙" }))
+  fireEvent.click(screen.getByRole("menuitem", { name: "ページの設定" }))
+  const name = within(screen.getByRole("dialog", { name: "設定" })).getByLabelText("ページの名前")
+  fireEvent.change(name, { target: { value: " " } })
+  fireEvent.keyDown(name, { key: "Escape" })
+  expect(screen.queryByRole("dialog")).toBeNull()
+  expect(pagesOf(store.state.getState().books.b1!)[0]!.title).toBe(before)
+  expect(screen.getByRole("alert").textContent).toContain("名前を入れてください")
+})
+
 test("設定のダイアログは、タブが 1 つならタブの並びを出さない（ページを渡さなければブックのタブだけ）", () => {
   const store = renderScreen()
   act(() => store.actions.openDialog("s1", "@matomezu/base:settings-dialog", { tab: "book" }))
@@ -415,7 +428,7 @@ test("設定のダイアログは、タブが 1 つならタブの並びを出�
   expect(within(dialog).getByLabelText("ブックの名前")).toBeTruthy()
 })
 
-test("ページの設定のダイアログの「ページを削除」は、確かめてからページを消す。やめれば消さない", () => {
+test("設定のダイアログのページのタブの「ページを削除」は、確かめてからページを消す。やめれば消さない", () => {
   const store = renderScreen()
   const pages = () => pagesOf(store.state.getState().books.b1!).length
   const before = pages()
@@ -434,7 +447,7 @@ test("ページの設定のダイアログの「ページを削除」は、確�
   expect(pages()).toBe(before - 1)
 })
 
-test("認可ステップがページの削除を止めていれば、ページの設定のダイアログの「ページを削除」は押せない", () => {
+test("認可ステップがページの削除を止めていれば、設定のダイアログのページのタブの「ページを削除」は押せない", () => {
   const kit = pluginKit("@ex/keep", defineMessages({ keep: { en: "Keep pages", ja: "ページを残す" } }))
   const keep = definePluginUi(
     kit.plugin({

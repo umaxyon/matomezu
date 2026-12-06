@@ -8,7 +8,7 @@ import { kit } from "../kit"
 import { refusalMessage } from "../utils/refusal"
 
 // 書いた答え・書かずに確かめた答え（書けなければ reason を持つ）
-type Done = { ok: boolean; reason?: string; permission?: string | symbol; message?: MessageKey }
+export type Done = { ok: boolean; reason?: string; permission?: string | symbol; message?: MessageKey }
 
 // 断り done の文言（トーストにはそのまま渡す）
 function useRefusalMessage(): (done: Done) => MessageKey {
@@ -35,10 +35,4 @@ export function useRefusalText(): (done: Done, probe?: "probe") => string | type
     if (done.ok || (probe && done.reason !== "refused")) return NO_REFUSAL
     return t(message(done))
   }
-}
-
-// 名前 title が空なら、その理由（訳した文。空でなければ NO_REFUSAL）
-export function useEmptyName(): (title: string) => string | typeof NO_REFUSAL {
-  const t = useMessages(kit)
-  return title => (title.trim() === "" ? t("Enter a name") : NO_REFUSAL)
 }

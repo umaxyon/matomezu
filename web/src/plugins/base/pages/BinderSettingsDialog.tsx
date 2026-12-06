@@ -11,14 +11,14 @@ import { pageType } from "../../../core/core-catalog"
 import { ORIENTATIONS } from "../../../core/def/paper"
 import { NO_BOOK } from "../../../store/commands/def"
 import { useMessages } from "../../../ui/i18n"
-import { type DialogProps, NO_REFUSAL } from "../../../ui/plugin"
+import type { DialogProps } from "../../../ui/plugin"
 import { useCatalog } from "../../../ui/store-context"
 import { useAllowedOn, useBook, useOutsideBinder, usePerform, useTryPerform } from "../../../ui/view-hooks"
 import { CommitTextField } from "../dialog-host/CommitTextField"
 import { Confirm } from "../dialog-host/Confirm"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton, Fields, rowClass } from "../dialog-host/FormParts"
-import { useEmptyName, useRefusalText, useToastRefused } from "../dialog-host/refusal-hooks"
+import { useRefusalText, useToastRefused } from "../dialog-host/refusal-hooks"
 import { kit } from "../kit"
 import { ENTRY_RENAME } from "../library/entry-move"
 import { useIrreversibleNote } from "../library/useIrreversibleNote"
@@ -49,7 +49,6 @@ export function BinderSettingsDialog({ args, onClose }: DialogProps<BinderSettin
   const tryPerform = useTryPerform()
   const toastRefused = useToastRefused()
   const refusalText = useRefusalText()
-  const emptyName = useEmptyName()
   if (lineup === NO_LINEUP || binder === NO_BINDER || !type) return null
   const papers = pageType(catalog, binder.pageType).paper.allowed
   // 変えた項目 patch を順に書き、最初の断り（書けたら ok の答え）を返す
@@ -79,10 +78,8 @@ export function BinderSettingsDialog({ args, onClose }: DialogProps<BinderSettin
           label={t("Name")}
           value={binder.title}
           disabled={!renamable}
-          onCommit={title => {
-            const empty = emptyName(title)
-            return empty !== NO_REFUSAL ? empty : refusalText(write({ title }))
-          }}
+          required
+          onCommit={title => write({ title })}
         />
         <PaperFields
           papers={papers}

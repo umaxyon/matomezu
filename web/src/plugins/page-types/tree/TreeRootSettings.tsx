@@ -39,24 +39,26 @@ export function TreeRootSettings({ page, disabled, refused }: PageSettingsPanePr
   // 根に patch を書く
   const write = (patch: { caption?: string; body?: string | null; showBody?: boolean }) =>
     perform(PAGE_UPDATE, { fields: { root: patch } }, { page: page.id })
-  const commitBody = () => {
+  // 本文を書く（閉じるときに断られたら、理由をトーストで知らせる）
+  const commitBody = (closing: boolean) => {
     if (body === null) return
-    const why = body === saved ? NO_REFUSAL : refusalText(write({ body: body === "" ? null : body }))
+    const done = body === saved ? { ok: true } : write({ body: body === "" ? null : body })
+    if (closing) {
+      toastRefused(done)
+      return
+    }
+    const why = refusalText(done)
     setBodyRefused(why)
     if (why !== NO_REFUSAL) return
     held()
     setBody(null)
   }
-  useOnUnmount(commitBody)
+  useOnUnmount(() => commitBody(true))
   if (!root) return null
   const showBodyRefused = refused({ root: { showBody: root.showBody !== true } }) // 本文を描くかを切り替えたら書けないか
   return (
     <>
-      <CommitTextField
-        label={t("Root caption")}
-        value={root.caption}
-        onCommit={caption => refusalText(write({ caption }))}
-      />
+      <CommitTextField label={t("Root caption")} value={root.caption} onCommit={caption => write({ caption })} />
       <Field label={t("Root body")}>
         {fid => (
           <RichBody
@@ -66,7 +68,7 @@ export function TreeRootSettings({ page, disabled, refused }: PageSettingsPanePr
             maxLength={BODY_MAX}
             value={body ?? saved}
             onChange={setBody}
-            onBlur={commitBody}
+            onBlur={() => commitBody(false)}
             disabled={disabled}
           />
         )}

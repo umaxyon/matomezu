@@ -7,7 +7,6 @@
 import { useState } from "react"
 import { NO_PAGE } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
-import { NO_REFUSAL } from "../../../ui/plugin"
 import { useUiCatalog } from "../../../ui/store-context"
 import {
   NO_PERMISSION,
@@ -22,7 +21,7 @@ import { useSettingControls } from "../book-settings/SettingControls"
 import { CommitTextField } from "../dialog-host/CommitTextField"
 import { Confirm } from "../dialog-host/Confirm"
 import { ActionButton, Fields, rowClass } from "../dialog-host/FormParts"
-import { useEmptyName, useRefusalText, useToastRefused } from "../dialog-host/refusal-hooks"
+import { useRefusalText, useToastRefused } from "../dialog-host/refusal-hooks"
 import { kit } from "../kit"
 import { PAGE_LOCK, PAGE_UNLOCK } from "../lock"
 import { LockToggle } from "../lock/LockToggle"
@@ -40,7 +39,6 @@ export function PageSettingsPane({ page: id, onClose }: { page: string; onClose(
   const tryPerform = useTryPerform()
   const toastRefused = useToastRefused()
   const refusalText = useRefusalText()
-  const emptyName = useEmptyName()
   const update = useAllowed(PAGE_UPDATE.id, { page: id })
   const blocked = !update.ok && update.permission !== NO_PERMISSION
   const removable = useAllowed(PAGE_REMOVE.id, { page: id }).ok
@@ -54,10 +52,7 @@ export function PageSettingsPane({ page: id, onClose }: { page: string; onClose(
   const locked = page.locked === true
   const Pane = ui.pageSettingsPanes.get(page.type)
   const lock = (on: boolean) => toastRefused(perform(on ? PAGE_LOCK.id : PAGE_UNLOCK.id, {}, { page: page.id }))
-  const rename = (title: string) => {
-    const empty = emptyName(title)
-    return empty !== NO_REFUSAL ? empty : refusalText(perform(PAGE_UPDATE.id, { title }, { page: page.id }))
-  }
+  const rename = (title: string) => perform(PAGE_UPDATE.id, { title }, { page: page.id })
   const remove = () => {
     if (perform(PAGE_REMOVE.id, { page: page.id }).ok) onClose()
     else setConfirming(false)
@@ -78,7 +73,7 @@ export function PageSettingsPane({ page: id, onClose }: { page: string; onClose(
         }
         disabled={blocked}
       >
-        <CommitTextField label={t("Page name")} value={page.title} onCommit={rename} />
+        <CommitTextField label={t("Page name")} value={page.title} required onCommit={rename} />
         <PagePaperFields page={page} />
         {settings}
         {Pane && (
