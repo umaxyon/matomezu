@@ -22,6 +22,9 @@ import (
 // submitDelay は、貼り付けてから Enter を送るまでの間（AI のプログラムが貼り付けを読み終えるのを待つ）
 const submitDelay = 100 * time.Millisecond
 
+// clearTries は、会話を空にするコマンドが断られたとき（まだターンの中だったとき）、打ち直す回数の上限（間は頼みの Clear.Wait）
+const clearTries = 10
+
 // outputDrain は、AI のプログラムが終わってから、画面に残りの出力を書き終えるのを待つ上限
 const outputDrain = 2 * time.Second
 
@@ -36,6 +39,8 @@ type runner struct {
 	clearing int
 	// cleared は、打ち終えたか降りた、最後の頼みの番号（clearing と同じなら、待っている頼みは無い。mu を持って読み書きする）
 	cleared int
+	// refusal は、会話を空にするコマンドを打ったあとの出力に、その断りが出たかを見る
+	refusal textWatch
 }
 
 // Run は、args（実行ファイルと引数）を疑似端末の中で起動し、終わるまで利用者の端末と素通しする。
@@ -135,6 +140,7 @@ const noticeWait = 50 * time.Millisecond
 
 // output は、AI のプログラムの出力 from を、利用者の端末 to に書く。opts.Notice があれば、端末の知らせを拾って覚え、書くかを決める
 func (h *runner) output(from io.Reader, to io.Writer) {
+	from = io.TeeReader(from, &h.refusal)
 	if h.opts.Notice == nil {
 		_, _ = io.Copy(to, from)
 		return
@@ -237,7 +243,7 @@ func (h *runner) handle(conn net.Conn) {
 		h.clearing++
 		mine := h.clearing
 		h.mu.Unlock()
-		go h.typeAfterClear(mine, req.After, req.Session, req.Clear, time.Duration(req.ClearMs)*time.Millisecond, req.Text)
+		go h.typeAfterClear(mine, req.After, req.Session, Clear{Command: req.Clear, Refused: req.ClearRefused, Wait: time.Duration(req.ClearMs) * time.Millisecond}, req.Text)
 		got.Result = Accepted
 	case req.Text != "":
 		got.Result = h.typeText(req.Session, req.Text)
@@ -274,10 +280,11 @@ func (h *runner) can() []Can {
 	return can
 }
 
-// typeAfterClear は、セッション session の会話が入力を待ち、プロセス id after のプロセスが終わったら（0 なら待たない）、clear を打って会話を空にし、間 gap を置いてから、
+// typeAfterClear は、セッション session の会話が入力を待ち、プロセス id after のプロセスが終わったら（0 なら待たない）、clear.Command を打って会話を空にし、間 clear.Wait を置いてから、
 // 新しい会話が打ってよくなるのを待って text を打つ。下書きがある間は、送られるか消えるまで待ち続ける（上限は無い）。
-// その会話が無くなったら、または次の頼み（mine より後の番号）が来たら降りる（頼んだ側は、新しい会話が text で始まったかを常駐で確かめる）
-func (h *runner) typeAfterClear(mine, after int, session, clear string, gap time.Duration, text string) {
+// 間のうちに出力に clear.Refused が出たら、空にできなかった（まだターンの中だった）と見て打ち直し、clearTries 回断られたら text は打たない。
+// その会話が無くなったら、または次の頼み（mine より後の番号）が来たら降りる（頼んだ側は、会話が替わって text で始まったかを常駐で確かめる）
+func (h *runner) typeAfterClear(mine, after int, session string, clear Clear, text string) {
 	defer func() {
 		h.mu.Lock()
 		h.cleared = max(h.cleared, mine)
@@ -291,23 +298,34 @@ func (h *runner) typeAfterClear(mine, after int, session, clear string, gap time
 			return verdict(now)
 		}
 	}
-	cleared := h.typeWhen(0, unlessReplaced(func(now time.Time) Verdict {
-		if after > 0 && running(after) {
-			return VerdictWait
+	for try := 1; ; try++ {
+		typed := h.typeWhen(0, unlessReplaced(func(now time.Time) Verdict {
+			if after > 0 && running(after) {
+				return VerdictWait
+			}
+			return h.gate.Check(session, now)
+		}), func() error {
+			if clear.Refused != "" {
+				h.refusal.Watch(clear.Refused)
+			}
+			return h.paste(clear.Command)
+		})
+		if typed != Delivered {
+			h.refusal.Stop()
+			return
 		}
-		return h.gate.Check(session, now)
-	}), func() error {
-		// 会話を空にするコマンドではフックが来ないので、入力を待ったままと見る
-		err := h.paste(clear)
-		if err == nil {
-			h.gate.Cleared()
+		time.Sleep(clear.Wait)
+		if !h.refusal.Stop() {
+			break
 		}
-		return err
-	})
-	if cleared != Delivered {
-		return
+		if try == clearTries {
+			return
+		}
 	}
-	time.Sleep(gap)
+	h.mu.Lock()
+	// 会話を空にするコマンドではフックが来ないので、入力を待ったままと見る
+	h.gate.Cleared()
+	h.mu.Unlock()
 	h.typeWhen(0, unlessReplaced(func(now time.Time) Verdict { return h.gate.Check("", now) }), func() error { return h.send(text) })
 }
 

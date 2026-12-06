@@ -108,8 +108,11 @@ const ClearCommand = "/clear"
 // ClearCommands は、利用者が送ると Codex の会話が空になるコマンド（そのあとの起こす知らせは、matomezu run が新しい会話に打つ）
 var ClearCommands = []string{ClearCommand, "/new"}
 
+// ClearRefused は、ターンの中で ClearCommand を打つと Codex が書く断りの文（「■ '/clear' is disabled while a task is in progress.」の一部）
+const ClearRefused = "is disabled while a task is in progress"
+
 // ClearWait は、ClearCommand を打ってから、新しい会話への文を打つまでに置く間（/clear にはフックが来ないので、待つ物が無い。
-// 長い会話を片付ける間を見込む）
+// 長い会話を片付ける間を見込む。この間に ClearRefused が書かれなければ、空にしたと見る）
 const ClearWait = 2 * time.Second
 
 // ClearableTurnEnd は、ターンの終わりのフックの名前が、会話を空にしてよいターンの終わりか（Esc で割り込んだ直後の Interrupt では、空にしない・続けさせない）
