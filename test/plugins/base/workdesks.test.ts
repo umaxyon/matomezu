@@ -1,13 +1,15 @@
 // 作業机（participant/workdesks.ts）: 今参加者がいるワークルームだけを、管理者が先・ほかは受け入れた順に並べ、ワーカーブックの実のブックを workKey で引く
 import { expect, test } from "bun:test"
 import type { PluginStateRead } from "../../../web/src/core/def/plugin-state"
+import { namingOf } from "../../../web/src/core/entry-titles"
 import { backyardIdOf, type Folder, type Folders, HOME_ID, type Pages } from "../../../web/src/core/folders"
 import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import type { Records } from "../../../web/src/core/records"
 import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
 import { entryPlaceOf } from "../../../web/src/plugins/base/library/open-target"
 import { LIBRARY_PLACE_OPEN } from "../../../web/src/plugins/base/library/screen"
-import { NOTHING_SHOWN } from "../../../web/src/plugins/base/library/shown-rows"
+import { foundRowsOf } from "../../../web/src/plugins/base/library/search"
+import { libraryShownWithoutDesks, NOTHING_SHOWN } from "../../../web/src/plugins/base/library/shown-rows"
 import { LIBRARY_APPEARANCE, LIBRARY_FOLDER, LIBRARY_UNFOLDED } from "../../../web/src/plugins/base/library/state"
 import { WORKROOMS } from "../../../web/src/plugins/base/library/system-folders"
 import { deskBookRowId, deskRowId, workdesksIn } from "../../../web/src/plugins/base/library/workdesk-rows"
@@ -96,6 +98,19 @@ test("管理者の作業机だけが、管理者のブックを持つ", () => {
     ["r2", undefined],
     ["r3", undefined],
   ])
+})
+
+test("管理者のブックは、書庫の検索に出ない（作業机の下の物は探さず、管理者のブックのバックヤードはシステムフォルダの下に映さない）", () => {
+  const library = {
+    folders: {
+      ...folders,
+      [HOME_ID]: { folderRole: "home", id: HOME_ID, lineup: [{ kind: "folder", id: "wr" }] },
+      wr: { folderRole: "folder", id: "wr", systemFolder: WORKROOMS.id, lineup: [] },
+      ab: { folderRole: "book", id: "ab", title: "管理者", lineup: [] },
+    } as unknown as Folders,
+    pages: {} as Pages,
+  }
+  expect(foundRowsOf(library, "管理者", namingOf(CORE_CATALOG, {}), libraryShownWithoutDesks(CORE_CATALOG))).toEqual([])
 })
 
 test("ワーカーブックは workKey でバックヤードから引き、まだ無ければ book が無い。名前はワークルームの名前と鳥の元の配色", () => {
