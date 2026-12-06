@@ -18,11 +18,12 @@ import {
   type StepResult,
   type Steps,
   stoppedNote,
+  stoppedOf,
   testAll,
   typecheckFailures,
   UNREAD_BY_TESTS,
   unreadByTests,
-  unrunOf,
+  unreadFailure,
 } from "../../scripts/merge-queue"
 
 // このファイルのテストの多くは一時のリポジトリで git を何十回も呼び、時間は git の立ち上がりで決まる（ふだん 1 本 0.2〜0.3 秒）。
@@ -186,23 +187,24 @@ test.skipIf(!capUsable())("メモリの上限を超えたステップは、流�
   expect(r.unrun).toBe("メモリの上限（1GB）を超えたので止められた")
 })
 
-test("シグナルで止められたステップと、落ちたのに落ちたテストを読めないステップは、流しきれなかったと返す", async () => {
+test("シグナルで止められたステップは流しきれなかったと返し、普通に終わって読めないステップは段の落ちを返す", async () => {
   const d = tmp()
   const killed = await runStep({ ...fakeStep(d, 0), cmd: ["sh", "-c", "kill -KILL $$"] }, d, d)
   expect(killed.failures).toEqual([])
   expect(killed.unrun).toStartWith("シグナル SIGKILL")
   const unread = await runStep({ ...fakeStep(tmp(), 1), failures: () => [] }, d, d)
   expect(unread.rerun).toBe("none")
-  expect(unread.unrun).toBe("落ちたが、落ちたテストを読めない")
+  expect(unread.unrun).toBeUndefined()
+  expect(unread.failures).toEqual([unreadFailure("fake")])
 })
 
-test("流しきれなかったかは、シグナル・メモリの上限・読めた落ちの数で決める", () => {
-  expect(unrunOf({ code: null, signal: "SIGTERM" }, "", 3)).toBe("シグナル SIGTERM で止められた")
-  expect(unrunOf({ code: 137, signal: null }, "mem-cap: peak=1MB oom_kill=1 max=4GB", 3)).toBe(
+test("止められたかは、シグナル・128 を超える終わりのコード・メモリの上限で決める", () => {
+  expect(stoppedOf({ code: null, signal: "SIGTERM" }, "")).toBe("シグナル SIGTERM で止められた")
+  expect(stoppedOf({ code: 137, signal: null }, "")).toBe("シグナル 9 で止められた")
+  expect(stoppedOf({ code: 137, signal: null }, "mem-cap: peak=1MB oom_kill=1 max=4GB")).toBe(
     "メモリの上限（4GB）を超えたので止められた",
   )
-  expect(unrunOf({ code: 1, signal: null }, "", 0)).toBe("落ちたが、落ちたテストを読めない")
-  expect(unrunOf({ code: 1, signal: null }, "", 2)).toBeUndefined()
+  expect(stoppedOf({ code: 1, signal: null }, "")).toBeUndefined()
 })
 
 test("流し直してもまた落ちれば、流し直しても落ちたと返す", async () => {

@@ -52,10 +52,11 @@ import {
   requestsDir,
   run,
   runFull,
+  stoppedOf,
   TYPECHECK,
   typecheckFailures,
   unreadByTests,
-  unrunOf,
+  unreadFailure,
 } from "./merge-queue"
 import { transcriptOf, workroomOf } from "./restart-subs"
 import { knownFailures, knownKey } from "./tester"
@@ -153,7 +154,7 @@ const ok = (dir: string, ...args: string[]) => spawnSync("git", args, { cwd: dir
 
 // ---- 確かめ ----
 
-// unrun は流しきれなかった理由（止められた・落ちたのに落ちたテストを読めない。merge-queue.ts の unrunOf）。そのとき failures は空
+// unrun は流しきれなかった理由（止められた。merge-queue.ts の stoppedOf）。そのとき failures は空
 export type Check = {
   ok: boolean
   failures: Failure[]
@@ -222,12 +223,14 @@ async function checks(
       return true
     }
     const text = readFileSync(log, "utf8")
-    const found = parse?.(text) ?? []
-    const why = unrunOf(ran, text, found.length)
+    const why = stoppedOf(ran, text)
     if (why !== undefined) {
       out.push({ ok: false, failures: [], skipped: [], log, unrun: { step: name, why } })
       return false
     }
+    const read = parse?.(text) ?? []
+    // 普通に終わって読めなければ、段の落ち
+    const found = read.length > 0 ? read : [unreadFailure(name)]
     const light = name === "lint" || name === "typecheck"
     const first = withoutKnown(found, known)
     const { counted, skipped } =

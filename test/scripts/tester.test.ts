@@ -1,6 +1,6 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
 import { execFileSync } from "node:child_process"
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { git } from "../../scripts/git-main"
@@ -21,6 +21,7 @@ import {
   type Step,
   type StepResult,
   typecheckFailures,
+  unreadFailure,
 } from "../../scripts/merge-queue"
 import {
   bisect,
@@ -43,6 +44,7 @@ import {
   sortFailures,
   type TesterOptions,
   type TesterState,
+  testerScripts,
   trackOwnerless,
   unplacedReport,
 } from "../../scripts/tester"
@@ -399,6 +401,9 @@ test.skipIf(noFlock)(
   async () => {
     const r = testerRepo()
     r.request("b1", "b1.txt")
+    // テスターのスクリプトを直した頼み
+    mkdirSync(join(r.main, "scripts"))
+    r.request("b2", "scripts/tester.ts")
     const t0 = new Date("2026-12-06T00:00:00Z")
     await r.integrated(t0)
     r.stopNext(100)
@@ -408,7 +413,7 @@ test.skipIf(noFlock)(
     expect(due.kind).toBe("overdue")
     expect(due.overdue?.since).toBe(t0.toISOString())
     expect(due.overdue?.unrun.map(u => u.step)).toEqual(["typecheck"])
-    expect(due.overdue?.testerScripts).toBeUndefined()
+    expect(due.overdue?.testerScripts).toEqual(["scripts/tester.ts"])
     // 2 度目は出さず、流し直しに進む。流しきれなかった段と理由が前の回と同じなら、unrun も出さない
     const again = await once(r.o, r.deps(late))
     expect(again.kind).toBe("unrun")
@@ -460,20 +465,44 @@ test("bisect の地点で、止められた・読めない・bun install が落�
   expect(await probe(hit, [key])).toEqual(new Set([key]))
   // ほかの誤りだけが読めたら、key は通った
   expect(await probe(other, [key])).toEqual(new Set())
+  // テストごとの鍵なのに読めなければ、流しきれなかったとする
   expect(await probe(unread, [key])).toMatchObject({ unrun: "落ちたが、落ちたテストを読めない", step: "typecheck" })
   expect(await probe(killed, [key])).toMatchObject({ unrun: "シグナル SIGKILL で止められた", step: "typecheck" })
+  // 段の落ち（読めない落ち）の鍵は、段が落ちれば落ち
+  const whole = probeIn(q, join(q, "logs"), new Map([["typecheck", unreadFailure("typecheck")]]), steps)
+  expect(await whole(unread, ["typecheck"])).toEqual(new Set(["typecheck"]))
+  expect(await whole(hit, ["typecheck"])).toEqual(new Set(["typecheck"]))
+  expect(await whole(killed, ["typecheck"])).toMatchObject({ unrun: "シグナル SIGKILL で止められた" })
   const noInstall = probeIn(q, join(q, "logs"), new Map([[key, f]]), { ...steps, install: ["false"] })
   expect(await noInstall(hit, [key])).toMatchObject({ unrun: "bun install が落ちた", step: "install" })
 })
 
 test("テスターは、印が無く、テストの枠の外にいて、枠を使えるときだけ、テストの枠で起こし直す", () => {
   const self = ["/bun", "tester.ts", "--poll", "5"]
-  const slice = (cmd: string[]) => ["systemd-run", "--scope", ...cmd]
-  expect(relaunchCmd(self, false, false, slice)).toEqual(["systemd-run", "--scope", ...self])
-  expect(relaunchCmd(self, true, false, slice)).toBeUndefined()
-  expect(relaunchCmd(self, false, true, slice)).toBeUndefined()
-  // 枠を使えない所では、inSlice がコマンドをそのまま返す
-  expect(relaunchCmd(self, false, false, cmd => cmd)).toBeUndefined()
+  const o = { marked: false, inTests: false, ready: () => true }
+  const cmd = relaunchCmd(self, o)
+  expect(cmd?.slice(0, 5)).toEqual(["systemd-run", "--user", "--scope", "--quiet", "--slice=matomezu-tests.slice"])
+  expect(cmd?.slice(-self.length)).toEqual(self)
+  expect(relaunchCmd(self, { ...o, marked: true })).toBeUndefined()
+  expect(relaunchCmd(self, { ...o, inTests: true })).toBeUndefined()
+  expect(relaunchCmd(self, { ...o, ready: () => false })).toBeUndefined()
+})
+
+test("テスターのスクリプトは、tester.ts から import で辿れる物", () => {
+  const root = join(import.meta.dir, "../..")
+  const read = (f: string) => (existsSync(join(root, f)) ? readFileSync(join(root, f), "utf8") : undefined)
+  const scripts = testerScripts(read)
+  expect(scripts).toContain("scripts/tester.ts")
+  expect(scripts).toContain("scripts/merge-queue.ts")
+  expect(scripts).toContain("scripts/mem-cap.ts")
+  // テストを流す worktree で動く物（typecheck.ts）は入らない
+  expect(scripts).not.toContain("scripts/typecheck.ts")
+  const fake: Record<string, string> = {
+    "scripts/tester.ts": 'import { a } from "./a"\nimport { b } from "../lib/b.ts"\nimport x from "node:fs"',
+    "scripts/a.ts": 'import { t } from "./tester"',
+    "lib/b.ts": "",
+  }
+  expect(testerScripts(f => fake[f])).toEqual(["lib/b.ts", "scripts/a.ts", "scripts/tester.ts"])
 })
 
 test.skipIf(noFlock)(

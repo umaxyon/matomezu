@@ -3,7 +3,7 @@
 //   bun scripts/typecheck.ts -p <tsconfig かそのフォルダ>...
 // 渡す tsconfig は package.json の typecheck に -p で書く（根の tsconfig が外すフォルダの tsconfig がそこに在るかを、テストが -p から読んで見張る）
 import { spawn } from "node:child_process"
-import { availableParallelism } from "node:os"
+import { availableParallelism, constants } from "node:os"
 import { join } from "node:path"
 
 const ROOT = join(import.meta.dir, "..")
@@ -34,9 +34,18 @@ function check(project: string): Promise<Checked> {
     child.stdout.on("data", d => (out += d))
     child.stderr.on("data", d => (out += d))
     child.on("error", err => res({ project, code: 1, out: String(err) }))
-    // シグナルで止められた tsc（メモリの枠で止められたなど）は出力が無いので、止められたことを書く
+    // シグナルで止められた tsc（メモリの枠で止められたなど）は出力が無いので、止められたことを書き、128 + シグナルの番号を返す
+    // （テスターと merge-request.ts が、落ちでなく止められたと見分ける）
     child.on("close", (code, signal) =>
-      res({ project, code: code ?? 1, out: signal ? `${out}tsc がシグナル ${signal} で止められた\n` : out }),
+      res(
+        signal
+          ? {
+              project,
+              code: 128 + (constants.signals[signal] ?? 0),
+              out: `${out}tsc がシグナル ${signal} で止められた\n`,
+            }
+          : { project, code: code ?? 1, out },
+      ),
     )
   })
 }
@@ -56,5 +65,6 @@ if (import.meta.main) {
   const projects = projectsFrom(process.argv.slice(2))
   const failed = (await checkAll(projects)).filter(r => r.code !== 0)
   for (const f of failed) process.stdout.write(`tsc -p ${f.project}\n${f.out}\n`)
-  process.exitCode = failed.length > 0 ? 1 : 0
+  // 止められた tsc があれば、そのコード（128 を超える）で終わる
+  process.exitCode = failed.length === 0 ? 0 : Math.max(1, ...failed.map(f => (f.code > 128 ? f.code : 1)))
 }

@@ -27,7 +27,7 @@
 // lint と typecheck は誤りをファイルと誤りの文で見分け、ほかは落ちたテストで見分ける（keyOf）。
 // 状態（前に流した先頭・red・main の側の落ち・揺れた数）は queueDir の tester/state.json に持つ。書き出しは tester/last.json にも残す。
 // HISTORY には、red（赤くなった）・green（戻った）・main（main を進めた）・reverted・stuck・undecided・unrun・overdue・flaky を足す（赤い時間を測るため）
-import { spawnSync } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { commonDir, fastForward, git, type Pushed, pushMain, short, withLock, withMainLock } from "./git-main"
@@ -45,7 +45,7 @@ import {
   refOf,
   revertOnto,
 } from "./integration"
-import { adoptEvery, inSlice, inTestsSlice } from "./mem-cap"
+import { adoptEvery, inSlice, inTestsSlice, sliceReady } from "./mem-cap"
 import {
   appendHistory,
   describe,
@@ -62,8 +62,9 @@ import {
   type StepResult,
   type Steps,
   stepCmd,
+  stoppedOf,
   testAll,
-  unrunOf,
+  UNREAD,
 } from "./merge-queue"
 
 // 落としたと決めてから、直しが入らずに revert するまでの時間と、上に積まれる件数
@@ -73,15 +74,23 @@ export const DEADLINE_STACK = 6
 export const FLAKY_AGAIN = 2
 // 流しきれなかった先頭を流し直すまでの分（全部のテストの 1 回は 3〜9 分ほど。2026-12-06 のログ）
 export const RETRY_MINUTES = 10
-// テスターが流すスクリプト。main と integration の間でこれが変わっていれば、overdue に出す（直しは main に入るまで効かない）
-export const TESTER_SCRIPTS = [
-  "scripts/tester.ts",
-  "scripts/merge-queue.ts",
-  "scripts/integration.ts",
-  "scripts/git-main.ts",
-  "scripts/mem-cap.ts",
-  "scripts/typecheck.ts",
-]
+// テスターが main の worktree で動かすスクリプト（entry から import で辿れる物。リポジトリの根からの相対）。read はファイルの中身（無ければ undefined）。
+// main と integration の間でこれが変わっていれば、overdue に出す（直しは main に入るまで効かない）
+export function testerScripts(read: (file: string) => string | undefined, entry = "scripts/tester.ts"): string[] {
+  const seen = new Set<string>()
+  const walk = (file: string) => {
+    if (seen.has(file)) return
+    const text = read(file)
+    if (text === undefined) return
+    seen.add(file)
+    for (const m of text.matchAll(/from "(\.{1,2}\/[^"]+)"/g)) {
+      const to = join(dirname(file), m[1] ?? "")
+      walk(to.endsWith(".ts") ? to : `${to}.ts`)
+    }
+  }
+  walk(entry)
+  return [...seen].sort()
+}
 // 宛先の無い落ち（チケットの無い頼み・頼みでないコミット）を送る先
 export const MANAGER = "main_manager"
 
@@ -265,9 +274,12 @@ const sameTicket = (a: Addressee | undefined, b: Addressee | undefined) =>
 
 // red の期限の時刻と、上に積まれた頼みの数。数えるのは別のチケットの頼みだけ（同じチケットの直しで期限を早めない）。
 // ticket は落としたマージの宛先
+// since から DEADLINE_HOURS 時間たった時刻
+const deadlineAt = (since: string) => new Date(Date.parse(since) + DEADLINE_HOURS * 3600_000).toISOString()
+
 export function deadlineOf(r: Red, above: Entry[], ticket?: Addressee): { at: string; stacked: number; k: number } {
   return {
-    at: new Date(Date.parse(r.decidedAt) + DEADLINE_HOURS * 3600_000).toISOString(),
+    at: deadlineAt(r.decidedAt),
     stacked: above.filter(e => isRequest(e) && !sameTicket(ticket, e.addressee)).length,
     k: DEADLINE_STACK,
   }
@@ -278,7 +290,7 @@ export const overdue = (d: { at: string; stacked: number; k: number }, now: Date
 
 // 持ち主の居ない落ちの期限。red と同じ時間と数で、数えるのは main の先に積まれた頼み（entries は main から先頭まで）
 export const ownerlessDeadline = (since: string, entries: Entry[]) => ({
-  at: new Date(Date.parse(since) + DEADLINE_HOURS * 3600_000).toISOString(),
+  at: deadlineAt(since),
   stacked: entries.filter(isRequest).length,
   k: DEADLINE_STACK,
 })
@@ -341,19 +353,27 @@ export function probeIn(queue: string, logs: string, failures: Map<string, Failu
         continue
       }
       const fs = ks.map(k => failures.get(k)).filter((f): f is Failure => f !== undefined)
-      const cmds = (s.rerunnable && fs.every(f => f.title !== "") && s.step.rerun?.(fs)) || [s.step.cmd]
+      const cmds = (s.rerunnable && fs.every(f => f.title !== "" && f.title !== UNREAD) && s.step.rerun?.(fs)) || [
+        s.step.cmd,
+      ]
       const env = s.step.env?.(dir) ?? {}
       for (const [i, cmd] of cmds.entries()) {
         const log = join(dir, `${name}.${i}.log`)
         const ran = await runFull(stepCmd(s.step, cmd), queue, log, env)
         if (ran.code === 0) continue
         const out = readFileSync(log, "utf8")
-        const read = s.step.failures(out, dir, queue)
-        const why = unrunOf(ran, out, read.length)
-        // 落ちたのに、どのテストか読めなければ、落ちとせずに流しきれなかったとする（無実の頼みを落としたと決めない）
+        const why = stoppedOf(ran, out)
         if (why !== undefined) return { unrun: why, step: name, log }
+        // 段の落ち（読めない落ち）は、段が落ちれば落ち
+        const unread = ks.filter(k => failures.get(k)?.title === UNREAD)
+        for (const k of unread) failed.add(k)
+        const tests = ks.filter(k => !unread.includes(k))
+        if (tests.length === 0) continue
+        const read = s.step.failures(out, dir, queue)
+        // テストごとの鍵なのに、どのテストか読めなければ、落ちとせずに流しきれなかったとする（無実の頼みを落としたと決めない）
+        if (read.length === 0) return { unrun: "落ちたが、落ちたテストを読めない", step: name, log }
         const seen = new Set(read.map(f => keyOf(f, s.rerunnable)))
-        for (const k of ks.filter(k => seen.has(k))) failed.add(k)
+        for (const k of tests.filter(k => seen.has(k))) failed.add(k)
       }
     }
     return failed
@@ -497,7 +517,12 @@ async function waitTip(o: TesterOptions, d: TesterDeps, state: TesterState): Pro
       const deadline = ownerlessDeadline(owned.since, entries)
       if (overdue(deadline, now)) {
         const changed = git(o.main, "diff", "--name-only", main, tip).split("\n")
-        const testerScripts = TESTER_SCRIPTS.filter(f => changed.includes(f))
+        // integration の先頭の tester.ts から辿る（直しで足したスクリプトも入る）
+        const atTip = (file: string) => {
+          const r = spawnSync("git", ["show", `${tip}:${file}`], { cwd: o.main, encoding: "utf8" })
+          return r.status === 0 ? r.stdout : undefined
+        }
+        const scripts = testerScripts(atTip).filter(f => changed.includes(f))
         return {
           kind: "overdue",
           overdue: {
@@ -505,7 +530,7 @@ async function waitTip(o: TesterOptions, d: TesterDeps, state: TesterState): Pro
             deadline,
             mainSide: state.mainSide,
             unrun: owned.unrun,
-            ...(testerScripts.length > 0 ? { testerScripts } : {}),
+            ...(scripts.length > 0 ? { testerScripts: scripts } : {}),
           },
         }
       }
@@ -804,15 +829,13 @@ export const IN_TESTS = "MATOMEZU_TESTER_IN_TESTS"
 
 // テストの枠で起こし直すコマンド。起こし直さないなら undefined（印がある・もう枠の中・枠を使えない所）。
 // どう起動されても、テストと bisect と bun install と作り直しをテストの枠で流すため（セッションの枠で流すと、その上限で止められる）
+// ready はテストの枠を使えるか（mem-cap.ts の sliceReady。要るときだけ聞く）
 export function relaunchCmd(
   self: string[],
-  marked: boolean,
-  inTests: boolean,
-  slice: (cmd: string[]) => string[] = cmd => inSlice(cmd, "tests"),
+  o: { marked: boolean; inTests: boolean; ready: () => boolean },
 ): string[] | undefined {
-  if (marked || inTests) return undefined
-  const cmd = slice(self)
-  return cmd[0] === self[0] ? undefined : cmd
+  if (o.marked || o.inTests || !o.ready()) return undefined
+  return inSlice(self, "tests", true)
 }
 
 function writeReport(common: string, r: TesterReport): void {
@@ -822,15 +845,18 @@ function writeReport(common: string, r: TesterReport): void {
 }
 
 if (import.meta.main) {
-  const relaunch = relaunchCmd(
-    [process.execPath, ...process.argv.slice(1)],
-    process.env[IN_TESTS] === "1",
-    inTestsSlice(),
-  )
+  const relaunch = relaunchCmd([process.execPath, ...process.argv.slice(1)], {
+    marked: process.env[IN_TESTS] === "1",
+    inTests: inTestsSlice(),
+    ready: () => sliceReady("tests"),
+  })
   if (relaunch) {
     const [bin = "", ...args] = relaunch
-    const r = spawnSync(bin, args, { stdio: "inherit", env: { ...process.env, [IN_TESTS]: "1" } })
-    process.exit(r.status ?? 1)
+    const child = spawn(bin, args, { stdio: "inherit", env: { ...process.env, [IN_TESTS]: "1" } })
+    // こちらだけが止められても、起こし直した子（testerLock を持つ）を残さない
+    for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"] as const) process.on(sig, () => child.kill(sig))
+    const code = await new Promise<number>(res => child.on("close", (c, sig) => res(c ?? (sig ? 1 : 0))))
+    process.exit(code)
   }
   // テストのロックを持って流すので、中で queue-lock.ts が流れてもロックを取らせない
   process.env.MERGE_QUEUE_LOCKED = "1"
