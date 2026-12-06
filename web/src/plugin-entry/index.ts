@@ -248,6 +248,7 @@ export {
   replaceShapePushing,
   resizedBy,
   resolveTokens,
+  richText,
   richWidth,
   roomOf,
   SCRAP_AREA_AI,
