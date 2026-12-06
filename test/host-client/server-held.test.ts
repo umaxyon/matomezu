@@ -249,6 +249,27 @@ test("名乗れずに待つ間につなぎ直したら、待ったあと新し�
   expect(heldOf(s.store, "q1")).toBe(true)
 })
 
+test("名乗れずに待つ間につながりが切れたら、待ったあとは名乗らず、つなぎ直した hello で名乗る", async () => {
+  const s = await holdingWindow(c => {
+    c.answer.hold = () => null
+    c.store.actions.showBook("b2")
+  })
+  await flush()
+  expect(s.holds().length).toBe(2)
+  s.fail()
+  for (let i = 0; i < 3; i++) {
+    s.tick(RETRY_MS)
+    await flush()
+  }
+  expect(s.holds().length).toBe(2)
+  expect(s.logged().length).toBe(1)
+  s.answer.hold = entries => ({ status: 200, pages: holdRows.pages.filter(p => entries.includes(bookOfPage(p.id))) })
+  s.emit("hello", { client: "c2" })
+  await flush()
+  expect(s.holds().at(-1)).toEqual(["c2", ["b1", "b2"]])
+  expect(heldOf(s.store, "q1")).toBe(true)
+})
+
 test("読み直した世界でも、中身を持たないページはページメタだけにし、常駐が中身ごと知らせたページは中身を持つ", async () => {
   const s = await holdingWindow()
   s.answer.hold = () => null
