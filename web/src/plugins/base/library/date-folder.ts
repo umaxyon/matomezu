@@ -2,11 +2,14 @@
 // ふつうのフォルダで、名前で引く（印は持たない。名前を変えた・よそへ動かした・ゴミ箱へ入れたフォルダは、日付フォルダでなくなる）
 
 import type { Library } from "../../../core/folders"
-import { systemFolderOf } from "../../../core/folders-tree"
+import { systemFolderIdOf } from "../../../core/folders-tree"
 import { withNewFolder } from "./entries"
 import { DOCUMENTS } from "./system-folders"
 
-const documentsOf = ({ folders }: Library) => Object.values(folders).find(f => systemFolderOf(f) === DOCUMENTS.id)
+const documentsOf = ({ folders }: Library) => {
+  const id = systemFolderIdOf(folders, DOCUMENTS.id)
+  return id === undefined ? undefined : folders[id]
+}
 
 // 書庫 library の、日付 today の日付フォルダの id（ドキュメントの直下の、名前が today のフォルダ。無ければ undefined）
 function dateFolderIn(library: Library, today: string): string | undefined {

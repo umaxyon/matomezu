@@ -8,7 +8,7 @@
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Folders } from "../../../core/folders"
 import { type Kept, sameParts } from "../../../core/folders-books"
-import { foldersOver, systemFolderOf } from "../../../core/folders-tree"
+import { foldersOver, systemFolderIdOf } from "../../../core/folders-tree"
 import { readerOf, sourceOf } from "../../../core/record-source"
 import type { Records } from "../../../core/records"
 import { type Workdesk, workdesksOf, workdesksReadsOf } from "../participant/workdesks"
@@ -117,8 +117,7 @@ export function deskRowOfReal(desks: readonly Workdesk[], folders: Folders, real
 }
 
 // ワークルームのフォルダの id（書庫の表に無ければ undefined）
-export const workroomsFolderOf = (folders: Folders): string | undefined =>
-  Object.values(folders).find(f => systemFolderOf(f) === WORKROOMS.id)?.id
+export const workroomsFolderOf = (folders: Folders): string | undefined => systemFolderIdOf(folders, WORKROOMS.id)
 
 // 作業机とその下の行の、パンくずの id の列のうち、ワークルームのフォルダより下の物（作業机から、行そのものまで）
 export function deskPathOf(folders: Folders, place: DeskPlace): string[] {

@@ -563,8 +563,8 @@ function ContentEntry({
   const t = useMessages(kit)
   const nameOf = useNameOf()
   const { onClick, ...marks } = pressProps
-  // システムフォルダの下に映すレコードの行は、選ぶ・開く・消す（Delete）だけ（動かす・ファイルを落とす・右クリックのメニューは無い）
-  const record = row.kind === "record"
+  // システムフォルダの下に映す行は、選ぶ・開く・消す（Delete）だけ（動かす・ファイルを落とす・右クリックのメニューは無い）
+  const shownRow = row.kind === "shown"
   return (
     <RowPressOf row={row} click={onClick} open={onOpen}>
       {press => (
@@ -577,12 +577,12 @@ function ContentEntry({
             data-holder={holder}
             data-reference={row.kind === "reference" ? "" : undefined}
             data-unchoosable={press.faded || undefined}
-            data-record={record || undefined}
-            {...(record ? {} : dragMarks(drag, LIBRARY_CONTENTS_SCOPE, row.id))}
-            {...(record ? {} : row.kind === "folder" ? files(row.id) : files(holder, false))}
+            data-shown-row={shownRow || undefined}
+            {...(shownRow ? {} : dragMarks(drag, LIBRARY_CONTENTS_SCOPE, row.id))}
+            {...(shownRow ? {} : row.kind === "folder" ? files(row.id) : files(holder, false))}
             onClick={press.onClick}
             onDoubleClick={press.onDoubleClick}
-            onContextMenu={record ? undefined : onMenu}
+            onContextMenu={shownRow ? undefined : onMenu}
           >
             <RowIcon row={row} className={styles.bigIcon} />
             <span className={row.readable ? styles.caption : `${styles.caption} ${styles.unreadable}`}>
@@ -615,8 +615,8 @@ function TreeNode({
   // ゴミ箱の中は、ツリーに出さない
   const unfolds = unfoldable(row.id, holds) || row.childRows === true
   const open = unfolds && handlers.shown.has(row.id)
-  // システムフォルダの下に映すレコードの行は、選ぶ・開く・消す（Delete）だけ（動かす・ファイルを落とす・右クリックのメニューは無い）
-  const record = row.kind === "record"
+  // システムフォルダの下に映す行は、選ぶ・開く・消す（Delete）だけ（動かす・ファイルを落とす・右クリックのメニューは無い）
+  const shownRow = row.kind === "shown"
   return (
     <RowPressOf
       row={row}
@@ -649,15 +649,15 @@ function TreeNode({
               tabIndex={row.id === handlers.tabbable ? 0 : -1}
               data-holder={holder}
               data-unchoosable={press.faded || undefined}
-              data-record={record || undefined}
-              {...(record ? {} : dragMarks(handlers.drag, LIBRARY_TREE_SCOPE, row.id))}
-              {...(record ? {} : row.kind === "folder" ? handlers.files(row.id) : handlers.files(holder, false))}
+              data-shown-row={shownRow || undefined}
+              {...(shownRow ? {} : dragMarks(handlers.drag, LIBRARY_TREE_SCOPE, row.id))}
+              {...(shownRow ? {} : row.kind === "folder" ? handlers.files(row.id) : handlers.files(holder, false))}
               aria-current={holds && row.id === handlers.opened ? "true" : undefined}
               aria-pressed={!holds && row.id === handlers.picked}
               onClick={press.onClick}
               onDoubleClick={press.onDoubleClick}
               onContextMenu={e => {
-                if (!record && row.id !== TRASH_ID && row.id !== UNREADABLE_ID) handlers.menu(e, row)
+                if (!shownRow && row.id !== TRASH_ID && row.id !== UNREADABLE_ID) handlers.menu(e, row)
               }}
             >
               {row.id === TRASH_ID ? (

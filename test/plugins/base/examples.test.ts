@@ -34,13 +34,11 @@ test("組み込みの作例は、どれも確かめを通り、言語ごとに�
   expect(JSON.stringify(ja)).toContain("申請を受ける")
 })
 
-test("作例の id が同じ（E001）・タイプのプラグインの id で始まらない（E147）・ページのタイプの id と同じ（E151）・ページとして読めない言語がある（E149）は error", () => {
+test("作例の id が同じ（E001）・タイプのプラグインの id で始まらない（E147）・ページとして読めない言語がある（E149）は error", () => {
   const def = branch()
   expect(codes(withExamples(FLOWCHART, [def, def]))).toEqual([["E001", { kind: "example", id: def.id }]])
   const foreign = { ...def, id: "@matomezu/drawing:branch" }
   expect(codes(withExamples(FLOWCHART, [foreign]))).toEqual([["E147", { id: foreign.id, type: FLOWCHART }]])
-  // ページのタイプの id と同じ id（サンプルのフォルダで、タイプの行と見分けられない）は E151
-  expect(codes(withExamples(FLOWCHART, [{ ...def, id: FLOWCHART }]))).toEqual([["E151", { id: FLOWCHART }]])
   // 日本語でだけ、タイプが置けないアイテムを置く
   const broken: ExampleDef = {
     ...def,

@@ -2,6 +2,7 @@
 // （バインダにまとまるタイプは、そのページだけの新しいバインダに入れる。名前はページと同じ）。
 // 名前は作例の名前（日付フォルダのほかの物と重なれば番号を付ける）。写せるのは page-add を使わせるタイプの作例だけ（page-create と同じに、ブックの外に作る前に問う）
 import { z } from "zod"
+import type { CoreCatalog } from "../../../core/core-catalog"
 import { ANY_PAGE_TYPE } from "../../../core/def/action"
 import { CREATES_NOTHING } from "../../../core/def/permission-scope"
 import { freeTitle, titlesIn } from "../../../core/entry-titles"
@@ -26,8 +27,12 @@ export const EXAMPLE_COPY = kit.defineAction({
     "Copy an example (its id, as a page type lists in actions) into the library, as a page of its own outside books (in a new binder of its own, for a page type whose pages go in a binder): it goes at the end of the folder named today's date (YYYY-MM-DD) in the documents folder, made when missing, in the user's language and with new ids, named as the example (with a number when that folder has an entry of that title). Change the copy as you like; the example stays as it is. Returns page (the new page's id), folder (the id of the folder it was put in) and, for a page in a new binder, binder (its id). Refused for an example that does not exist, and (not-allowed) for a page type that leaves page-add out.",
   title: "Copy example",
   target: "library",
-  // 作るページのタイプは作例から決まり、引数では言えない（行うときに、そのタイプが page-add を使わせるかを問う）
-  permissionScope: () => ({ books: [], pages: [{ creates: ANY_PAGE_TYPE }], creates: CREATES_NOTHING }),
+  // 作るページのタイプは作例から決まる（無い作例なら、どれかのタイプ。行うときに断る）。入れる先は今日の日付フォルダで、引数では言えないので置き場所では問わない
+  permissionScope: (args: { example: string }, catalog: CoreCatalog) => ({
+    books: [],
+    pages: [{ creates: examplesOf(catalog).find(e => e.def.id === args.example)?.type ?? ANY_PAGE_TYPE }],
+    creates: CREATES_NOTHING,
+  }),
   args: ARGS,
   run: (library, args, ctx) => {
     const example = examplesOf(ctx.catalog).find(e => e.def.id === args.example)

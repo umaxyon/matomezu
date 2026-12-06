@@ -33,7 +33,7 @@ export const defineSystemFolderView = <const Id extends string>(def: {
 // 書庫の画面で何も選んでいない印（useSystemFolderPicked）
 export const NO_PICKED = "no-picked"
 
-// システムフォルダのビューが、描いている書庫の画面で選んでいる行の id を読む（ツリー・書庫の検索で選んだ、映すレコードの行（shown-records.ts）など。選んでいなければ NO_PICKED）
+// システムフォルダのビューが、描いている書庫の画面で選んでいる行の id を読む（ツリー・書庫の検索で選んだ、映す行（shown-row-defs.ts）など。選んでいなければ NO_PICKED）
 export function useSystemFolderPicked(): string {
   const picked = usePluginState(kit, LIBRARY_PICKED)
   return picked === NO_STATE ? NO_PICKED : picked

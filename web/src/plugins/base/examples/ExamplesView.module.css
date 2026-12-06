@@ -113,6 +113,10 @@
   color: #fff;
   cursor: pointer;
 }
+.copy:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
 .lookPage {
   display: flex;
   flex: 1;

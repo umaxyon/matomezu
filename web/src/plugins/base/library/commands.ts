@@ -11,7 +11,7 @@ import { NO_STATE } from "../../../core/def/plugin-state"
 import { inBackyard, placeOf } from "../../../core/entries"
 import { NO_NAME, namingOf, rowTitle } from "../../../core/entry-titles"
 import type { Folders } from "../../../core/folders"
-import { isKeptSystemFolder, systemFolderOf } from "../../../core/folders-tree"
+import { isKeptSystemFolder, systemFolderIdOf, systemFolderOf } from "../../../core/folders-tree"
 import type { Point } from "../../../core/geom"
 import { LIBRARY_HISTORY } from "../../../core/history"
 import { inSight, referableTarget } from "../../../core/references"
@@ -58,7 +58,7 @@ import { PAGE_CREATE } from "./page-create"
 import { LIBRARY_REFERENCE_ADD, LIBRARY_REFERENCE_REMOVE } from "./reference-actions"
 import { bookOfReference, referenceEntryOf } from "./reference-entries"
 import { LIBRARY_REVERT, libraryRevertArgs } from "./revert"
-import { runRecordCommand } from "./screen"
+import { runShownRowCommand } from "./screen"
 import { unreadableShownIn } from "./show-unreadable"
 import { rowFolderOf, type ShownRowsDef, shownRowsDefsOf, shownRowsOf } from "./shown-row-defs"
 import { type LibraryShown, libraryShownOf, libraryShownReadsOf } from "./shown-rows"
@@ -198,12 +198,12 @@ const holder = (ctx: ScreenCommandContext, named?: Named): string | undefined =>
 function shownRowAt(
   ctx: ScreenCommandContext,
   named?: Named,
-): { record: string; folder: string; def: ShownRowsDef } | undefined {
+): { id: string; folder: string; def: ShownRowsDef } | undefined {
   const id = named && "folder" in named ? undefined : entryOf(ctx, named)
   const mark = id === undefined ? undefined : rowFolderOf(shownIn(ctx).rows, id)
   const def = mark === undefined ? undefined : shownRowsDefsOf(ctx.catalog).get(mark)
-  const folder = mark === undefined ? undefined : Object.values(ctx.folders).find(f => systemFolderOf(f) === mark)?.id
-  return id !== undefined && def !== undefined && folder !== undefined ? { record: id, folder, def } : undefined
+  const folder = mark === undefined ? undefined : systemFolderIdOf(ctx.folders, mark)
+  return id !== undefined && def !== undefined && folder !== undefined ? { id, folder, def } : undefined
 }
 
 // 開く行（行の id・種類・読めるか）。作業机とその下の行は、実の物の種類で開く（作業机・実の物が無い行は、フォルダとして）
@@ -323,8 +323,8 @@ export const LIBRARY_ENTRY_OPEN = kit.defineScreenCommand({
     const row = shownRowAt(ctx, named)
     // 開くコマンドを名乗らない行は、検索をやめて選ぶ（中身の代わりに出すビューが、選んだ行を読む）
     if (row) {
-      if (row.def.open !== undefined) return runRecordCommand(ctx, a, row.def.open, row.record)
-      goTo(ctx, a, { id: row.record, holder: row.folder, holds: false })
+      if (row.def.open !== undefined) return runShownRowCommand(ctx, a, row.def.open, row.id)
+      goTo(ctx, a, { id: row.id, holder: row.folder, holds: false })
       if (ctx.pluginState(LIBRARY_QUERY) !== NO_STATE) a.resetPluginState(LIBRARY_QUERY)
       return
     }
@@ -566,9 +566,9 @@ export const LIBRARY_ENTRY_TRASH = kit.defineScreenCommand({
   title: "Move to trash",
   performs: [ENTRY_TRASH.id, ENTRY_REMOVE.id, LIBRARY_REFERENCE_REMOVE.id], // 中の物は、開いたダイアログが entry-remove を行う
   run: (ctx, a, named: Named | undefined) => {
-    // 映すレコードの行は、名乗った消すコマンドに任せる（確かめはそのコマンドが出す）
+    // 映す行は、名乗った消すコマンドに任せる（確かめはそのコマンドが出す）
     const row = shownRowAt(ctx, named)
-    if (row) return row.def.remove === undefined ? undefined : runRecordCommand(ctx, a, row.def.remove, row.record)
+    if (row) return row.def.remove === undefined ? undefined : runShownRowCommand(ctx, a, row.def.remove, row.id)
     // 参照エントリの行は、確かめずに消す（Delete キーは、このコマンドにだけ結ぶ）
     const ref = referenceAt(ctx, entryOf(ctx, named))
     if (ref) return removeReferenceIn(ctx, a, ref)
@@ -588,9 +588,9 @@ export const LIBRARY_ENTRY_TRASH = kit.defineScreenCommand({
   when: () => true,
   // 参照エントリはいつも（確かめずに消す）。ほかは、名指した物は直下の物だけ。キーからは中の物も（消す前に確かめる）
   accepts: (ctx, named) => {
-    // 映すレコードの行は、名乗った消すコマンドを今押せるときだけ（行う人が消せなければ Delete を受けない）
+    // 映す行は、名乗った消すコマンドを今押せるときだけ（行う人が消せなければ Delete を受けない）
     const row = shownRowAt(ctx, named)
-    if (row) return row.def.remove !== undefined && enabledHereOf(ctx)(row.def.remove, { record: row.record })
+    if (row) return row.def.remove !== undefined && enabledHereOf(ctx)(row.def.remove, { record: row.id })
     return (
       referenceAt(ctx, entryOf(ctx, named)) !== undefined ||
       handled(ctx, trashes, named) !== undefined ||

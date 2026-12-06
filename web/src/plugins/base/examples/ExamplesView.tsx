@@ -19,6 +19,7 @@ import { useCameNear } from "../utils/useCameNear"
 import { EXAMPLE_COPY_OPEN } from "./commands"
 import styles from "./ExamplesView.module.css"
 import { type Example, examplePage, examplesOf } from "./examples"
+import { typeOfRow } from "./examples-folder"
 
 // 縮図の大きさ（px）
 const THUMB_W = 240
@@ -37,7 +38,8 @@ export function ExamplesView() {
   const opened = examples.find(e => e.def.id === picked)
   if (opened) return <ExampleLook example={opened} lang={lang} />
   // タイプの行を選んでいれば、そのタイプだけ
-  const shown = examples.some(e => e.type === picked) ? examples.filter(e => e.type === picked) : examples
+  const type = typeOfRow(picked)
+  const shown = examples.some(e => e.type === type) ? examples.filter(e => e.type === type) : examples
   const types = [...new Set(shown.map(e => e.type))]
   return (
     <div ref={list} className={styles.list}>
@@ -95,7 +97,7 @@ const Thumb = memo(function Thumb({
 function ExampleLook({ example, lang }: { example: Example; lang: Lang }) {
   const t = useMessages(kit)
   const catalog = useCatalog().core
-  const copy = useCommand(EXAMPLE_COPY_OPEN.id)
+  const copy = useCommand(EXAMPLE_COPY_OPEN.id, { example: example.def.id })
   const page = examplePage(catalog, example, lang)
   const area = useRef<HTMLDivElement>(null)
   const room = useRoom(area)
@@ -105,9 +107,16 @@ function ExampleLook({ example, lang }: { example: Example; lang: Lang }) {
       <div className={styles.lookHead}>
         <span className={styles.lookName}>{page.title}</span>
         <span className={styles.lookType}>{type ? t(type.title) : ""}</span>
-        <button type="button" className={styles.copy} onClick={() => copy.run({ example: example.def.id })}>
-          {t("Copy to documents")}
-        </button>
+        {copy.shown && (
+          <button
+            type="button"
+            className={styles.copy}
+            disabled={!copy.enabled}
+            onClick={() => copy.run({ example: example.def.id })}
+          >
+            {t("Copy to documents")}
+          </button>
+        )}
       </div>
       <div ref={area} className={styles.lookPage}>
         {room.w > 0 && room.h > 0 && <Drawn page={page} width={room.w} height={room.h} />}

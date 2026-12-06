@@ -130,7 +130,6 @@ export const ERRORS = {
   E148: "example {id}: pages of its page type {type} cannot be duplicated (no duplicatesPages, or a shape that does not survive renewed ids), so it could not be copied",
   E149: "example {id}: in language {lang}, it is not a page of its page type {type} (its shape, the type's rules or a page problem)",
   E150: "action {id}: examples names {example}, which no page type has",
-  E151: "example {id}: its id is the id of a page type, so its row in the samples folder could not be told from that type's row",
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",
