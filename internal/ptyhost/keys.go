@@ -148,7 +148,7 @@ func (d *Draft) escape(b []byte) (n int, complete bool) {
 	return 1 + size, true
 }
 
-// esc は、Esc のキー。入力欄に文字があるとき・続けて押したとき（前の発言を直す）は、下書きを数えきれなくなる
+// esc は、Esc のキー。入力欄に文字があるときは、何が起きるか（入力欄を消す・前の発言を直すなど）が画面ごとに違うので、下書きを数えきれなくなる
 func (d *Draft) esc() {
 	d.keyed = true
 	if d.n > 0 {
@@ -156,7 +156,7 @@ func (d *Draft) esc() {
 	}
 }
 
-// cursor は、矢印などのキー（最後の文字 final）。空の入力欄で上下を押すと、前に送った文が入力欄に出る
+// cursor は、矢印などのキー（最後の文字 final）。空の入力欄で上下を押すと、前に送った文が入力欄に出ることがあるので、下書きを数えきれなくなる
 func (d *Draft) cursor(final byte) {
 	d.keyed = true
 	if (final == 'A' || final == 'B') && d.n == 0 {

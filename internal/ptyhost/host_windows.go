@@ -8,8 +8,8 @@ import (
 )
 
 // Run は、Windows では起動せずに断る
-func Run(args []string) (int, error) {
-	return 1, errors.New("matomezu run is not available on Windows yet")
+func Run(args []string, dir string) (int, error) {
+	return 1, errors.New("matomezu run is not available on Windows")
 }
 
 // ownedBySelf は、Windows では確かめない（Run が動かないので、ソケットは置かれない）

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
+	"github.com/umaxyon/matomezu/internal/home"
 	"github.com/umaxyon/matomezu/internal/ptyhost"
 )
 
@@ -27,7 +28,11 @@ func (c runCmd) Run() error {
 	default:
 		return fmt.Errorf("matomezu run does not know %q", c.Program)
 	}
-	code, err := ptyhost.Run(args)
+	dir, err := home.RunDir()
+	if err != nil {
+		return err
+	}
+	code, err := ptyhost.Run(args, dir)
 	if err != nil {
 		return err
 	}
@@ -36,9 +41,13 @@ func (c runCmd) Run() error {
 }
 
 // runHostSocket は、このプロセスが matomezu run の疑似端末の中で動いているなら、その主のソケットのパス（でなければ空）。
-// 親をたどって、主のソケットがあるプロセスを探す（環境変数は使わない。internal/ptyhost の wire.go）
+// 親をたどって、主のソケットがあるプロセスを探す（環境変数は使わない。internal/ptyhost の wire.go）。置き場が無ければ、たどらずに空
 func runHostSocket() string {
-	return ptyhost.FindSocket(ancestorPIDs(os.Getpid(), osProcTable))
+	dir, err := home.RunDir()
+	if err != nil {
+		return ""
+	}
+	return ptyhost.FindSocket(dir, func() []int { return ancestorPIDs(os.Getpid(), osProcTable) })
 }
 
 // ancestorPIDs は、プロセス self の親たち（近い順）。親が子より後に起動した（プロセス id が使い回された）所で止める
