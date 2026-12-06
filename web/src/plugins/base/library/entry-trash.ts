@@ -2,15 +2,19 @@
 // 戻す entry-restore（元いたフォルダへ。無ければ、その上のフォルダをたどる）、消す entry-purge と、ゴミ箱を空にする trash-empty（書庫から消す。戻せない）。
 // 戻す・消す・空にするのは利用者だけ（userOnly）。ロック中のブック・ロック中のページを持つブックは（フォルダごとでも）、認可ステップ lock が止める
 import { z } from "zod"
+import type { Declined } from "../../../core/def/action"
 import { CREATES_NOTHING, type LibraryTargets } from "../../../core/def/permission-scope"
 import { removedEntry } from "../../../core/entries"
 import type { Library } from "../../../core/folders"
+import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import { kit } from "../kit"
 import { isMoveRefusal } from "../utils/placed-entry"
 import {
   isNotOverwritten,
+  moveDeclined,
   numbered,
+  overwriteDeclined,
   overwritten,
   placedOutsideBooks,
   REPLACES_NOTHING,
@@ -18,13 +22,13 @@ import {
 } from "./entries"
 import { restoredEntry, trashedEntry, trashRefOf, trashRefsOf } from "./moves"
 
-// ゴミ箱の直下のエントリ ids を書庫から消す（どれかがゴミ箱の直下に無ければ null）
-function purged(library: Library, ids: readonly string[]): Library | null {
+// ゴミ箱の直下のエントリ ids を書庫から消す（どれかがゴミ箱の直下に無ければ、断り）
+function purged(library: Library, ids: readonly string[]): Library | Declined {
   let next = library
   for (const id of ids) {
-    if (!trashRefOf(next.folders, id)) return null
+    if (!trashRefOf(next.folders, id)) return { declined: `${idInText(id)} is not directly in the trash` }
     const done = removedEntry(next, id)
-    if (isMoveRefusal(done)) return null
+    if (isMoveRefusal(done)) return { declined: `${idInText(id)} is not in any folder` }
     next = done
   }
   return next
@@ -39,9 +43,21 @@ export const ENTRY_TRASH = kit.defineAction({
   permissionScope: { entry: "entry", where: "all-pages" },
   args: z.strictObject({ entry: z.string().min(1) }),
   run: (library, args, ctx) => {
-    if (!placedOutsideBooks(library.folders, args.entry)) return null
+    if (!placedOutsideBooks(library.folders, args.entry))
+      return {
+        declined: `entry: ${idInText(args.entry)} is not directly in the library home or a folder (for a page or a binder in a book or a binder, use entry-remove)`,
+      } as Declined
     const next = trashedEntry(library, args.entry, ctx.now)
-    return isMoveRefusal(next) ? null : { next, result: {} }
+    if (isMoveRefusal(next))
+      return {
+        declined:
+          next === "in-backyard"
+            ? `entry: ${idInText(args.entry)} is in a backyard, which does not put entries in the trash`
+            : next === "in-trash"
+              ? `entry: ${idInText(args.entry)} is in the trash already`
+              : `entry: ${idInText(args.entry)} is not in any folder`,
+      } as Declined
+    return { next, result: {} }
   },
 })
 
@@ -71,17 +87,20 @@ export const ENTRY_RESTORE = kit.defineAction({
   run: (library, args, ctx) => {
     const naming = ctx.naming
     const ref = trashRefOf(library.folders, args.entry)
-    if (!ref) return null
+    if (!ref) return { declined: `entry: ${idInText(args.entry)} is not directly in the trash` }
     const into = restoreTargetOf(library.folders, ref.from)
     const back = restoredEntry(library, args.entry, into)
-    if (isMoveRefusal(back)) return null
+    if (isMoveRefusal(back)) return moveDeclined(back, args.entry, into)
     const next =
       args.onConflict === "number"
         ? numbered(back, ref.kind, args.entry, into, naming)
         : args.onConflict === "replace"
           ? overwritten(back, ref.kind, args.entry, into, args.replaces ?? REPLACES_NOTHING, naming)
           : back
-    return next && !isNotOverwritten(next) ? { next, result: { into } } : null
+    if (!next) return { declined: `${idInText(args.entry)} has no title to number, or ${idInText(into)} is not there` }
+    return isNotOverwritten(next)
+      ? overwriteDeclined(next, args.entry, into, args.replaces ?? REPLACES_NOTHING)
+      : { next, result: { into } }
   },
 })
 
@@ -96,7 +115,7 @@ export const ENTRY_PURGE = kit.defineAction({
   args: z.strictObject({ entries: z.array(z.string().min(1)).min(1) }),
   run: (library, args) => {
     const next = purged(library, args.entries)
-    return next ? { next, result: {} } : null
+    return "declined" in next ? next : { next, result: {} }
   },
 })
 
@@ -114,6 +133,6 @@ export const TRASH_EMPTY = kit.defineAction({
       library,
       trashRefsOf(library.folders).map(r => r.id),
     )
-    return next ? { next, result: {} } : null
+    return "declined" in next ? next : { next, result: {} }
   },
 })

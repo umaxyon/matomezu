@@ -2,6 +2,7 @@
 
 import { typesAndPaperHold } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
+import type { Declined } from "../../../core/def/action"
 import { type EntryKind, isWithin, type MoveRefusal, placeOf, removedEntry } from "../../../core/entries"
 import { freeTitle, type Naming, retitled, titleOf, titlesIn } from "../../../core/entry-titles"
 import {
@@ -16,6 +17,7 @@ import {
 } from "../../../core/folders"
 import { bookOf } from "../../../core/folders-books"
 import { atOutsideBinderPlace, bookIdOf, foldersOver, inTrash, isKeptSystemFolder } from "../../../core/folders-tree"
+import { idInText } from "../../../core/id-in-text"
 import type { NO_PERMISSION } from "../../../core/inspect"
 import type { Book } from "../../../core/schema/book"
 import { leavesOutsideBinder } from "../pages/page-remove"
@@ -258,3 +260,61 @@ function binderTakes(catalog: CoreCatalog, { pages, folders }: Library, binder: 
 // 書庫のバインダ binder が空か（中に 1 枚も無い。バインダでなければ false）
 const binderIsEmpty = (folders: Library["folders"], binder: string): boolean =>
   folders[binder]?.folderRole === "binder" && folders[binder].lineup.length === 0
+
+// エントリ entry をフォルダ into へ動かせない訳 why（movedEntry・placedEntry などの答え）を、AI に見せる断りにした物
+export function moveDeclined(why: MoveRefusal, entry: string, into: string): Declined {
+  const e = idInText(entry)
+  const to = idInText(into)
+  switch (why) {
+    case "no-entry":
+      return { declined: `entry: there is no entry ${e} in the library home, a folder, a book or a binder` }
+    case "no-folder":
+      return { declined: `into: there is no folder ${to}` }
+    case "into-itself":
+      return { declined: `into: ${to} is the entry ${e} itself or inside it` }
+    case "kind":
+      return { declined: `into: ${to} does not hold an entry of the kind of ${e}` }
+    case "past-end":
+      return { declined: `index: past the end of ${to}` }
+    case "same-place":
+      return { declined: `entry: ${e} is at that place in ${to} already` }
+    case "in-trash":
+      return { declined: `entry ${e} or folder ${to} is in the trash (only the user brings entries back from it)` }
+    case "in-backyard":
+      return { declined: `entry ${e} or folder ${to} is in a backyard, which entries do not move in or out of` }
+  }
+}
+
+// 新しいエントリ entry をフォルダ into に置けない訳 why（placedEntry・placedMade の答え。no-entry は、もう在るという訳）を、AI に見せる断りにした物
+export const placeDeclined = (why: MoveRefusal, entry: string, into: string): Declined =>
+  why === "no-entry"
+    ? { declined: `the new entry's id ${idInText(entry)} is in the library already` }
+    : moveDeclined(why, entry, into)
+
+// フォルダ into の直下の、エントリ entry と同じ名前の物を上書きできない訳 why（overwritten の答え）を、AI に見せる断りにした物。replaces は確かめた物の id
+export function overwriteDeclined(why: NotOverwritten, entry: string, into: string, replaces: string): Declined {
+  const to = idInText(into)
+  switch (why) {
+    case "changed":
+      return {
+        declined:
+          replaces === REPLACES_NOTHING
+            ? `replaces: not given, but ${to} has an entry with the same title as ${idInText(entry)} now`
+            : `replaces: ${idInText(replaces)} is not the entry with the same title as ${idInText(entry)} in ${to} now`,
+      }
+    case "kind":
+      return {
+        declined: `the entry with the same title as ${idInText(entry)} in ${to} is of another kind, so it is not replaced`,
+      }
+    case "within":
+      return {
+        declined: `${idInText(entry)} is inside the entry with the same title in ${to}, so that is not replaced`,
+      }
+    case "system-folder":
+      return {
+        declined: `the entry with the same title as ${idInText(entry)} in ${to} is a system folder, which is not replaced`,
+      }
+    default:
+      return moveDeclined(why, entry, into)
+  }
+}

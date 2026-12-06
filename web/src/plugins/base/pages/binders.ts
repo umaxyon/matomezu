@@ -7,15 +7,20 @@ import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Declined } from "../../../core/def/action"
 import { ORIENTATIONS } from "../../../core/def/paper"
 import { freeTitle } from "../../../core/entry-titles"
+import { idInText } from "../../../core/id-in-text"
 import type { StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { renewedIds } from "../utils/ids"
 import { addBinder, addPage, moveEntry, putBinder, removeBinder } from "../utils/lineup"
+import { problemDeclined } from "./page-declined"
 import { duplicateProblem, UNRENEWABLE_DECLINED } from "./page-duplicate"
 import { pageProblems } from "./page-problems"
 import { canPaperBinder } from "./pages"
 
 const BINDER = z.string().min(1)
+
+// バインダ binder（id）が無いときの断りの文
+const noBinder = (binder: string): Declined => ({ declined: `binder: there is no binder ${idInText(binder)} here` })
 
 // バインダを変える: 名前（同じ名前のほかのエントリがあれば断る）と、中のページ全部の紙と向き（1 回で全部のページに付ける）
 export const BINDER_UPDATE = kit.defineAction({
@@ -35,29 +40,33 @@ export const BINDER_UPDATE = kit.defineAction({
   run: (book, args, ctx) => {
     const binder = findBinder(book, args.binder)
     const { title, paper, orientation } = args
-    if (binder === NO_BINDER || (title === undefined && paper === undefined && orientation === undefined)) return null
+    if (binder === NO_BINDER || (title === undefined && paper === undefined && orientation === undefined))
+      return binder === NO_BINDER
+        ? noBinder(args.binder)
+        : ({ declined: "give at least one of title, paper and orientation" } as Declined)
     if (
       title !== undefined &&
       lineupOf(book).some(e => e.id !== args.binder && e.kind !== "reference" && e.title === title)
     )
-      return null
+      return { declined: `title: another entry of the lineup has the title ${title}` }
     const named = title === undefined ? book : putBinder(book, args.binder, f => ({ ...f, title }))
     if (paper === undefined && orientation === undefined) return { next: named, result: {} }
     const pages = pagesIn(book, args.binder)
     const [first] = pages
     // 空のバインダは、紙を持つページが無い（次に足すページが、タイプの既定の紙になる）
-    if (!first) return null
+    if (!first) return { declined: `paper: binder ${idInText(args.binder)} has no pages, so it has no paper to change` }
     const choice = { paper: paper ?? first.paper, orientation: orientation ?? first.orientation }
-    if (!canPaperBinder(ctx.catalog, book, args.binder, choice)) return null
+    if (!canPaperBinder(ctx.catalog, book, args.binder, choice))
+      return {
+        declined: `paper: ${choice.paper} ${choice.orientation} cannot be chosen for the page type of binder ${idInText(args.binder)} (papers of the page type in actions)`,
+      }
     const next = pages.reduce((b, p) => putPage(b, { ...p, ...choice }), named)
-    if (
-      pageProblems(
-        ctx.catalog,
-        next,
-        pages.map(p => p.id),
-      ).length > 0
+    const [problem] = pageProblems(
+      ctx.catalog,
+      next,
+      pages.map(p => p.id),
     )
-      return null
+    if (problem) return problemDeclined(ctx.catalog, problem.problem)
     return { next, result: {} }
   },
 })
@@ -76,7 +85,15 @@ export const BINDER_MOVE = kit.defineAction({
     const ids = lineupOf(book).map(e => e.id)
     const from = ids.indexOf(args.binder)
     const to = args.index ?? ids.length - 1
-    if (findBinder(book, args.binder) === NO_BINDER || to > ids.length - 1 || to === from) return null
+    if (findBinder(book, args.binder) === NO_BINDER || to > ids.length - 1 || to === from)
+      return findBinder(book, args.binder) === NO_BINDER
+        ? noBinder(args.binder)
+        : ({
+            declined:
+              to > ids.length - 1
+                ? `index: past the end (at most ${ids.length - 1})`
+                : `index: binder ${idInText(args.binder)} is at ${to} already`,
+          } as Declined)
     return { next: moveEntry(book, args.binder, to), result: {} }
   },
 })
@@ -93,14 +110,12 @@ export const BINDER_DUPLICATE = kit.defineAction({
   permissionScope: { entry: "binder" },
   run: (book, args, ctx) => {
     const done = duplicatedBinder(ctx.catalog, book, args.binder, args.title, ctx.newId)
-    return done && "declined" in done
-      ? done
-      : done && { next: done.book, result: { binder: done.binder, pages: done.pages } }
+    return "declined" in done ? done : { next: done.book, result: { binder: done.binder, pages: done.pages } }
   },
 })
 
 // ブック book のバインダ binder を、中のページごと複製したブックと、写しのバインダと中のページの id（binder-duplicate と、書庫の entry-duplicate が使う）。
-// 写しは元のすぐ後ろ、名前は title（無ければ、元の名前に番号を付けた名前）。バインダが無い・複製できないページを持つ・渡した名前が重なるなら null、
+// 写しは元のすぐ後ろ、名前は title（無ければ、元の名前に番号を付けた名前）。バインダが無い・複製できないページを持つ・渡した名前が重なる・
 // id を振り直すと壊れる形があれば、その断り
 export function duplicatedBinder<B extends StageLineup>(
   catalog: CoreCatalog,
@@ -108,11 +123,12 @@ export function duplicatedBinder<B extends StageLineup>(
   binder: string,
   title: string | undefined,
   newId: () => string,
-): { book: B; binder: string; pages: string[] } | Declined | null {
+): { book: B; binder: string; pages: string[] } | Declined {
   const source = findBinder(book, binder)
-  if (source === NO_BINDER) return null
+  if (source === NO_BINDER) return noBinder(binder)
   const titles = ownTitlesOf(lineupOf(book))
-  if (title !== undefined && titles.includes(title)) return null
+  if (title !== undefined && titles.includes(title))
+    return { declined: `title: another entry of the lineup has the title ${title}` }
   // 中の物の id は、ページごとに振り直す（ブックのどの id とも、写しどうしでも重ならない。core が run の振る id を重ねない）
   const { id: _binder, kind: _kind, lineup: _lineup, ...rest } = source
   const made = addBinder(
@@ -126,10 +142,11 @@ export function duplicatedBinder<B extends StageLineup>(
   for (const page of pagesIn(book, source.id)) {
     const problem = duplicateProblem(catalog, page)
     if (problem === "content") return UNRENEWABLE_DECLINED
-    if (problem) return null
+    if (problem)
+      return { declined: `binder: page ${idInText(page.id)} in it is a ${page.type} page, which cannot be duplicated` }
     const { id: _id, locked: _locked, ...content } = page
     const added = addPage(next, renewedIds(page, content, newId), { binder: made.binder }, newId)
-    if (added === NO_BINDER) return null
+    if (added === NO_BINDER) return { declined: `the copy of binder ${idInText(binder)} did not take its pages` }
     pages.push(added.page)
     next = added.book
   }
@@ -147,7 +164,7 @@ export const BINDER_REMOVE = kit.defineAction({
   args: z.strictObject({ binder: BINDER }),
   permissionScope: { entry: "binder" },
   run: (book, args) => {
-    if (findBinder(book, args.binder) === NO_BINDER) return null
+    if (findBinder(book, args.binder) === NO_BINDER) return noBinder(args.binder)
     return { next: removeBinder(book, args.binder), result: {} }
   },
 })

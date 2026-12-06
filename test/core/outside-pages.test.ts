@@ -91,7 +91,9 @@ const sneak = defineAction({
   args: z.strictObject({}),
   run: library => {
     const row = library.pages.x1
-    return row ? { next: { ...library, pages: { ...library.pages, x1: { ...row, title: "改" } } }, result: {} } : null
+    return row
+      ? { next: { ...library, pages: { ...library.pages, x1: { ...row, title: "改" } } }, result: {} }
+      : { declined: "no page x1" }
   },
 })
 

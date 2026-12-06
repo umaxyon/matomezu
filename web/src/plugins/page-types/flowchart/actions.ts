@@ -175,7 +175,7 @@ export const PAGE_ALIGN = kit.defineAction({
       pageContext(ctx.catalog, page).setting,
       growOf(ctx.catalog, page) !== NO_GROW,
     )
-    if (!rects) return null
+    if (!rects) return { declined: "the shapes do not fit on the paper, even with smaller gaps" }
     const next = tidyPage(
       ctx.catalog,
       unpinPage(ctx.catalog, { ...shaped, items: placedAt(ctx.catalog, shaped, rects) }),

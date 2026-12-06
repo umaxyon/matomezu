@@ -2,7 +2,7 @@
 // 記入済みにするとき、そのプロジェクトのプロジェクト情報のブックと、その中のリリースノートのページが無ければ、同じ書き込みで作る（ほかの状態では作らない）。
 // 書けるのは利用者と管理者の AI（認可ステップ release-note-writers）
 import { z } from "zod"
-import { idRef, pagesOf } from "../../../plugin-api"
+import { idInText, idRef, pagesOf } from "../../../plugin-api"
 import { CANNOT_WRITE, pageAddedTo, withBackyardBook } from "../../base"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
@@ -57,7 +57,10 @@ export const RELEASE_NOTE_WRITE = kit.defineAction({
         return "declined" in made ? made : { book: made.book, result: {} }
       },
     )
-    if (done === CANNOT_WRITE) return null
+    if (done === CANNOT_WRITE)
+      return {
+        declined: `the book of the project ${idInText(project.data.id)} could not be read, or made in the backyard ${PROJECT_INFO.id}`,
+      }
     if ("declined" in done) return done
     return { next: done.next, others, result: { book: done.book } }
   },

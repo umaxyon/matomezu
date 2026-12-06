@@ -297,7 +297,7 @@ test("利用者トリガートークのときに行うアクションは、ア�
     target: "annotations",
     runsWhenUserTalks: true,
     args: z.strictObject({}),
-    run: () => null,
+    run: () => ({ declined: "this action only checks the types" }),
   })
   expect(talks.runsWhenUserTalks).toBe(true)
   defineAction({
@@ -308,7 +308,7 @@ test("利用者トリガートークのときに行うアクションは、ア�
     // @ts-expect-error ブックが対象のアクションは、利用者トリガートークのときに行えない
     runsWhenUserTalks: true,
     args: z.strictObject({}),
-    run: () => null,
+    run: () => ({ declined: "this action only checks the types" }),
   })
 })
 

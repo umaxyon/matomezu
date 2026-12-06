@@ -5,6 +5,7 @@ import { z } from "zod"
 import { NO_WORKROOM, workroomOfActor } from "../../../core/actor"
 import type { ActionContext, RunContext } from "../../../core/def/action"
 import type { Library, WorkKey } from "../../../core/folders"
+import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import { kit } from "../kit"
 import { type BackyardBookEdit, withBackyardBook } from "../library/backyard-book"
@@ -53,10 +54,14 @@ export const WORKER_PAGE_ADD = kit.defineAction({
   run: (library, args, ctx) => {
     const { workroom, owner, ...page } = args
     const room = workroom ?? workroomOfActor(ctx.actor)
-    if (room === NO_WORKROOM) return null
+    if (room === NO_WORKROOM) return { declined: "you are not in a workroom: choose the workroom with workroom" }
     const { workKey, title } = ownersBookOf(ctx, room, owner)
     const done = withWorkerPage(library, workKey, title, page, ctx)
-    return done === CANNOT_WRITE ? null : done
+    return done === CANNOT_WRITE
+      ? {
+          declined: `the worker book of the workroom ${idInText(room)} could not be read, or made in the backyard ${TICKETS_HISTORY.id}`,
+        }
+      : done
   },
 })
 

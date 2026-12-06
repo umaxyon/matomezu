@@ -2,36 +2,48 @@
 // 書庫が対象なので、書庫の画面の履歴に入り、書庫で元に戻せる。ゴミ箱には入らない。書庫ホームかフォルダの直下の物は、ゴミ箱に入れる（entry-trash）
 import { z } from "zod"
 import { findBinder, NO_BINDER } from "../../../core/book"
-import type { RunContext } from "../../../core/def/action"
+import type { Declined, RunContext } from "../../../core/def/action"
 import type { Library } from "../../../core/folders"
 import { withBinderEntry } from "../../../core/folders-books"
 import { outsideBinderIn } from "../../../core/folders-tree"
+import { idInText } from "../../../core/id-in-text"
 import { inspect } from "../../../core/inspect"
 import { kit } from "../kit"
 import { BINDER_REMOVE } from "../pages/binders"
 import { PAGE_REMOVE } from "../pages/page-remove"
 import { removePage } from "../utils/lineup"
+import { delegatedDeclined } from "../utils/refusal"
 import { withBook } from "../utils/with-book"
 import { bookHolding, placedOutsideTrash, removesInside } from "./entries"
 
-// 書庫 library から entry を消した書庫（消す物（removesInside）でないか、ページのタイプが本体のアクションを外していれば null）。
+// 書庫 library から entry を消した書庫（消す物（removesInside）でないか、ページのタイプが本体のアクションを外していれば、断り）。
 // ブックの中の物は、本体のアクションをアクションデリゲートで行う。ブックの外のバインダの中のページは、ページのタイプで page-remove を使えるかを問う
-function withoutEntry(library: Library, entry: string, ctx: RunContext): Library | null {
-  if (!removesInside(library.folders, entry)) return null
+function withoutEntry(library: Library, entry: string, ctx: RunContext): Library | Declined {
+  if (!removesInside(library.folders, entry))
+    return {
+      declined: `entry: ${idInText(entry)} is not a page or a binder in a book, or a page in a binder outside a book other than its last page (for an entry directly in the library home or a folder, use entry-trash)`,
+    }
   const book = bookHolding(library, entry)
   if (book) {
+    const action = findBinder(book, entry) !== NO_BINDER ? BINDER_REMOVE.id : PAGE_REMOVE.id
     const done =
       findBinder(book, entry) !== NO_BINDER
         ? ctx.delegate.perform(book, BINDER_REMOVE.id, { binder: entry })
         : ctx.delegate.perform(book, PAGE_REMOVE.id, { page: entry })
-    return done.ok ? withBook(library, done.next) : null
+    return done.ok ? withBook(library, done.next) : delegatedDeclined(done, action)
   }
   const holder = placedOutsideTrash(library.folders, entry)?.holder
   const was = holder?.folderRole === "binder" ? outsideBinderIn(library, holder.id) : undefined
   if (!was || inspect(ctx.catalog, { kind: "type", action: PAGE_REMOVE.id, type: was.pageType }).value !== true)
-    return null
+    return !was
+      ? {
+          declined: `entry: the binder holding ${idInText(entry)} is in a book, in the trash, or has a page that cannot be read`,
+        }
+      : delegatedDeclined({ ok: false, reason: "not-allowed" }, PAGE_REMOVE.id)
   const now = findBinder(removePage({ id: was.id, lineup: [was] }, entry), was.id)
-  return now === NO_BINDER ? null : withBinderEntry(library, was, now)
+  return now === NO_BINDER
+    ? { declined: `binder ${idInText(was.id)} does not stay after removing ${idInText(entry)}` }
+    : withBinderEntry(library, was, now)
 }
 
 export const ENTRY_REMOVE = kit.defineAction({
@@ -44,6 +56,6 @@ export const ENTRY_REMOVE = kit.defineAction({
   args: z.strictObject({ entry: z.string().min(1) }),
   run: (library, args, ctx) => {
     const next = withoutEntry(library, args.entry, ctx)
-    return next ? { next, result: {} } : null
+    return "declined" in next ? next : { next, result: {} }
   },
 })

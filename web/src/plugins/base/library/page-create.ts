@@ -10,6 +10,7 @@ import { titlesIn } from "../../../core/entry-titles"
 import { HOME_ID, type HomeOrFolder, type Library } from "../../../core/folders"
 import { bookOf, withBinderEntry } from "../../../core/folders-books"
 import { outsideBinderIn, pinnedCount } from "../../../core/folders-tree"
+import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import { inspect } from "../../../core/inspect"
 import type { StageLineup } from "../../../core/schema/book"
@@ -26,7 +27,15 @@ import { isMoveRefusal } from "../utils/placed-entry"
 import { delegatedDeclined } from "../utils/refusal"
 import { withBook } from "../utils/with-book"
 import { withDateFolder } from "./date-folder"
-import { holdsEntries, isNotOverwritten, overwritten, placedOutsideTrash, REPLACES_NOTHING } from "./entries"
+import {
+  holdsEntries,
+  isNotOverwritten,
+  overwriteDeclined,
+  overwritten,
+  placeDeclined,
+  placedOutsideTrash,
+  REPLACES_NOTHING,
+} from "./entries"
 import { placedMade } from "./moves"
 
 // 入れるフォルダを言わないときは、位置 index も言えない（日付フォルダが、まだ無いかもしれない）
@@ -76,7 +85,8 @@ export const PAGE_CREATE_OVER = kit.defineAction({
   args: PAGE_CREATE_OVER_ARGS,
   describeArgs: catalog => withReplaced(describeNewPage(catalog) as typeof NEW_PAGE_ARGS),
   run: (library, { folder, replaces, ...args }, ctx) => {
-    if (!holdsEntries(library.folders, folder)) return null
+    if (!holdsEntries(library.folders, folder))
+      return { declined: `folder: ${idInText(folder)} is not the library home or a folder outside the trash` }
     return createdIn(library, folder, args, ctx, replaces)
   },
 })
@@ -98,14 +108,19 @@ function createdIn(library: Library, folder: string, args: Args, ctx: Ctx, repla
   if (holder?.folderRole === "book") {
     const book = placedOutsideTrash(library.folders, folder) === undefined ? undefined : bookOf(library, folder)
     const done = book && ctx.delegate.perform(book, PAGE_ADD.id, args)
-    if (!done) return null
+    if (!done) return { declined: `folder: book ${idInText(folder)} is in the trash or cannot be read` }
     if (!done.ok) return delegatedDeclined(done, PAGE_ADD.id)
     return { next: withBook(library, done.next), result: { ...(done.result as NewPageResult), folder } }
   }
   if (holder?.folderRole === "binder") {
     // ブックの外のバインダ: その中に足す（into は書かないか、そのバインダを名指す）
     const binder = outsideBinderIn(library, folder)
-    if (!binder || (args.into && !("binder" in args.into && args.into.binder === folder))) return null
+    if (!binder || (args.into && !("binder" in args.into && args.into.binder === folder)))
+      return {
+        declined: !binder
+          ? `folder: binder ${idInText(folder)} is in a book, in the trash, or has a page that cannot be read (for a binder in a book, give the book as folder and the binder as into.binder)`
+          : `into: the page goes into binder ${idInText(folder)} itself, so leave into out`,
+      }
     if (!typeLetsAdd(ctx, args.type)) return NOT_ADDABLE
     const done = withNewPage(
       ctx.catalog,
@@ -116,33 +131,43 @@ function createdIn(library: Library, folder: string, args: Args, ctx: Ctx, repla
     if ("declined" in done) return done
     const now = findBinder(done.book, binder.id)
     return now === NO_BINDER
-      ? null
+      ? { declined: `binder ${idInText(binder.id)} did not stay after the page was added` }
       : { next: withBinderEntry(library, binder, now), result: { ...done.result, folder } }
   }
-  if (!holder || !holdsEntries(library.folders, folder)) return null
+  if (!holder || !holdsEntries(library.folders, folder))
+    return {
+      declined: !holder
+        ? `folder: there is no folder ${idInText(folder)}`
+        : `folder: ${idInText(folder)} is not a book, a binder outside a book, the library home or a folder outside the trash`,
+    }
   // 書庫ホームでは、先頭に並ぶシステムフォルダより前に置けない
   const { index, ...rest } = args
-  if (index !== undefined && folder === HOME_ID && index < pinnedCount(library.folders)) return null
+  if (index !== undefined && folder === HOME_ID && index < pinnedCount(library.folders))
+    return {
+      declined: `index: the system folders come first in the library home, so index is at least ${pinnedCount(library.folders)}`,
+    }
   const made = madeOutside(library, holder, rest, ctx)
   const at = index ?? (replaces === REPLACES_NOTHING ? undefined : indexIn(holder, replaces))
-  if (made === null || "declined" in made) return made
+  if ("declined" in made) return made
   const { entry } = made
   const placed = placedMade(library, entry, folder, at)
-  if (isMoveRefusal(placed)) return null
+  if (isMoveRefusal(placed)) return placeDeclined(placed, entry.id, folder)
   const kind = entry.kind === "binder" ? "binder" : "page"
   const next =
     replaces === REPLACES_NOTHING ? placed : overwritten(placed, kind, entry.id, folder, replaces, ctx.naming)
-  return isNotOverwritten(next) ? null : { next, result: { ...made.result, folder } }
+  return isNotOverwritten(next)
+    ? overwriteDeclined(next, entry.id, folder, replaces)
+    : { next, result: { ...made.result, folder } }
 }
 
-// フォルダ holder に置く、ブックの外のページ（バインダにまとまるタイプなら、そのページだけの新しいバインダ）を作った物と、page-add の result（作れなければ、わけを添えた断りか null）。
+// フォルダ holder に置く、ブックの外のページ（バインダにまとまるタイプなら、そのページだけの新しいバインダ）を作った物と、page-add の result（作れなければ、わけを添えた断り）。
 // 名前を言わなければ、置くフォルダの名前と重ならない「（無題）」（バインダにまとまるタイプは、フォルダに並ぶのがバインダなので、ページの名前は本体に任せる）
 function madeOutside(
   library: Library,
   holder: HomeOrFolder,
   args: Omit<Args, "index">,
   ctx: Ctx,
-): { entry: StageLineup["lineup"][number]; result: NewPageResult } | Declined | null {
+): { entry: StageLineup["lineup"][number]; result: NewPageResult } | Declined {
   if (!typeLetsAdd(ctx, args.type)) return NOT_ADDABLE
   const title =
     args.title ?? (args.into ? undefined : untitledAmong(ctx.catalog, ctx.lang, titlesIn(library, holder, ctx.naming)))
@@ -150,7 +175,7 @@ function madeOutside(
   const done = withNewPage(ctx.catalog, empty, { ...args, ...(title ? { title } : {}) }, ctx)
   if ("declined" in done) return done
   const [entry] = done.book.lineup
-  return entry ? { entry, result: done.result } : null
+  return entry ? { entry, result: done.result } : { declined: "page-add made no page" }
 }
 
 // 入れるフォルダを言わずに作る: 日付フォルダの末尾に入れる（日付フォルダが無ければ、同じ書き込みで作る）。
@@ -158,11 +183,18 @@ function madeOutside(
 function createdInDateFolder(library: Library, args: Args, ctx: Ctx) {
   const placed = withDateFolder(library, ctx.today, ctx.newId())
   const holder = placed?.library.folders[placed.folder]
-  if (!placed || holder?.folderRole !== "folder") return null
+  if (!placed || holder?.folderRole !== "folder")
+    return {
+      declined: !placed
+        ? "folder: not given, and there is no documents folder to make the folder of today's date in"
+        : `folder: not given, and the folder of today's date ${idInText(placed.folder)} is not a plain folder`,
+    }
   const made = madeOutside(placed.library, holder, args, ctx)
-  if (made === null || "declined" in made) return made
+  if ("declined" in made) return made
   const next = placedMade(placed.library, made.entry, placed.folder)
-  return isMoveRefusal(next) ? null : { next, result: { ...made.result, folder: placed.folder } }
+  return isMoveRefusal(next)
+    ? placeDeclined(next, made.entry.id, placed.folder)
+    : { next, result: { ...made.result, folder: placed.folder } }
 }
 
 // フォルダ holder の直下の並びでの、エントリ id の位置（無ければ undefined で、末尾に入れる）

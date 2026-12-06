@@ -85,6 +85,9 @@ export const NOTE = kit.defineAnnotation({
 const findNote = (annotations: readonly Annotation[], id: string) =>
   annotations.find(a => a.id === id && a.annotation === NOTE.id)
 
+// id の伝言が無いときの断り
+const noNote = (id: string) => ({ declined: `no such note: ${id}` })
+
 // id の伝言の中身（無いか、伝言でなければ undefined）
 const noteIn = (annotations: readonly Annotation[], id: string) =>
   findNote(annotations, id)?.props as NoteProps | undefined
@@ -163,7 +166,8 @@ export const NOTE_UPDATE = kit.defineAction({
       const { readAt: _, talkedAt: __, ...unread } = changed
       return unread
     })
-    return next ? { next: { ...on, annotations: next }, result: {} } : null
+    if (next) return { next: { ...on, annotations: next }, result: {} }
+    return findNote(annotations, note) ? { declined: `the note ${note} would not change` } : noNote(note)
   },
 })
 
@@ -177,9 +181,12 @@ export const NOTE_READ = kit.defineAction({
   args: ID_ARGS,
   run: ({ annotations, ...on }, args, ctx) => {
     const props = noteIn(annotations, args.note)
-    if (!props || props.readAt || (isAI(ctx.actor) && props.workroom !== workroomOfActor(ctx.actor))) return null
+    if (!props) return noNote(args.note)
+    if (props.readAt) return { declined: `the note ${args.note} is read already` }
+    if (isAI(ctx.actor) && props.workroom !== workroomOfActor(ctx.actor))
+      return { declined: `the note ${args.note} is sent to another workroom, not yours` }
     const next = changeNote(annotations, args.note, p => ({ ...p, readAt: ctx.now }))
-    return next ? { next: { ...on, annotations: next }, result: {} } : null
+    return next ? { next: { ...on, annotations: next }, result: {} } : noNote(args.note)
   },
 })
 
@@ -203,7 +210,9 @@ export const NOTE_TALKED = kit.defineAction({
       changed = true
       return { ...a, props: { ...p, talkedAt: ctx.now } }
     })
-    return changed ? { next: { ...on, annotations: next }, result: {} } : null
+    return changed
+      ? { next: { ...on, annotations: next }, result: {} }
+      : { declined: "no note sent to the workroom talked to is read and waiting to start its expiry" }
   },
 })
 
@@ -217,7 +226,7 @@ export const NOTE_REMOVE = kit.defineAction({
   args: ID_ARGS,
   run: ({ annotations, ...on }, args) => {
     const next = withoutNote(annotations, args.note)
-    return next ? { next: { ...on, annotations: next }, result: {} } : null
+    return next ? { next: { ...on, annotations: next }, result: {} } : noNote(args.note)
   },
 })
 export { NOTE_EXPIRY } from "./expiry"

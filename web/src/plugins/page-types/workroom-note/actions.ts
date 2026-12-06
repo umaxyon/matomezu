@@ -81,6 +81,11 @@ function overLimit(
   }
 }
 
+// ワークルーム room のワーカーブックを読めず作れないときの断り
+const noWorkerBook = (room: string): Declined => ({
+  declined: `the worker book of the workroom ${idInText(room)} could not be read or made`,
+})
+
 // 書庫（ページとフォルダ）
 type Library = Parameters<typeof withWorkroomBook>[0]
 
@@ -115,7 +120,7 @@ export const NOTE_LINE_ADD = kit.defineAction({
     const room = roomOf(ctx, args.workroom)
     if (typeof room !== "string") return room
     const made = notePageIn(library, room, args.kind, ctx)
-    if (made === CANNOT_WRITE) return null
+    if (made === CANNOT_WRITE) return noWorkerBook(room)
     if ("declined" in made) return made
     const line: NoteLine = { id: ctx.newId(), workroom: room, page: made.result, text: args.text, at: ctx.now }
     const over = overLimit(ctx, args.kind, linesOfPage(finderIn(ctx), made.result), line)
@@ -148,7 +153,7 @@ export const NOTE_LINE_UPDATE = kit.defineAction({
     const room = roomOf(ctx, line.workroom)
     if (typeof room !== "string") return room
     const to = args.kind === undefined ? { next: library, page: line.page } : moveTo(library, room, args.kind, ctx)
-    if (to === null || "declined" in to) return to
+    if ("declined" in to) return to
     const kind = args.kind ?? noteKindOf(library.pages[line.page] ?? {})
     const changed: NoteLine = { ...line, page: to.page, text: args.text ?? line.text, at: ctx.now }
     const over = kind && overLimit(ctx, kind, linesOfPage(finderIn(ctx), to.page), changed)
@@ -157,10 +162,10 @@ export const NOTE_LINE_UPDATE = kit.defineAction({
   },
 })
 
-// 区分 kind のノートへ移すときの、書いた書庫と移す先のページ（書けなければ null）
+// 区分 kind のノートへ移すときの、書いた書庫と移す先のページ（書けなければ断る）
 function moveTo(library: Library, room: string, kind: NoteKind, ctx: ActionContext) {
   const made = notePageIn(library, room, kind, ctx)
-  if (made === CANNOT_WRITE) return null
+  if (made === CANNOT_WRITE) return noWorkerBook(room)
   return "declined" in made ? made : { next: made.next, page: made.result }
 }
 

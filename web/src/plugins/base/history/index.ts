@@ -56,7 +56,12 @@ export const HISTORY_REVERT = kit.defineAction({
   run: (library, args) => {
     const next = restoredLibrary(library, args.outermosts, args)
     if (next === UNCHANGED) return DECLINED_UNCHANGED
-    return next && { next, result: {} }
+    if (next === null)
+      return {
+        declined:
+          "it cannot be put back: an entry in outermosts is not there as named, what it puts back was changed since, or it would change things outside outermosts",
+      }
+    return { next, result: {} }
   },
 })
 
