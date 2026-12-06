@@ -7,7 +7,6 @@ import {
   connectorSchema,
   connectorsOf,
   type Declined,
-  declined,
   findShape,
   type ItemPage,
   NO_ITEM,
@@ -24,6 +23,7 @@ import {
 import {
   allowedItems,
   CANNOT_PLACE,
+  declined,
   NO_SHAPE_DEF,
   NO_SIZE,
   placeChild,

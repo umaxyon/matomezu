@@ -3,7 +3,6 @@
 import {
   type CoreCatalog,
   type Declined,
-  declined,
   findShape,
   type ItemPage,
   NO_ITEM,
@@ -17,6 +16,7 @@ import {
   CANNOT_PLACE,
   type CANNOT_RESIZE,
   commitChildren,
+  declined,
   type Edges,
   followConnectors,
   frameAround,

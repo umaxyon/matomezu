@@ -2,7 +2,6 @@
 import {
   type CoreCatalog,
   type Declined,
-  declined,
   findShape,
   type ItemPage,
   NO_ITEM,
@@ -18,6 +17,7 @@ import {
 import {
   CANNOT_PLACE,
   childOrigin,
+  declined,
   frameOf,
   freeSpotIn,
   NO_FRAME,

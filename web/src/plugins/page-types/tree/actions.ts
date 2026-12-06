@@ -3,8 +3,8 @@
 // 根のキャプションと本文は、ページのフィールドの受け方（page-fields.ts）で base の page-update が替える。
 // ページのフィールド root を書き換える。書き換えた木が紙に入らなければ断る。ツリーのプレゼンテーションについて来る
 import { z } from "zod"
-import { type CoreCatalog, type Declined, declined, type ItemPage } from "../../../plugin-api"
-import { ColorSchema, contentIdMaker, growOf, pageContext } from "../../base"
+import type { CoreCatalog, Declined, ItemPage } from "../../../plugin-api"
+import { ColorSchema, contentIdMaker, declined, growOf, pageContext } from "../../base"
 import { addNodes, changeNode, moveNode, nodeOf, pathTo, removeNode } from "./edit"
 import { treeFits } from "./fit"
 import { kit } from "./kit"

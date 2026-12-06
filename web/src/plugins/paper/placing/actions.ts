@@ -3,7 +3,6 @@
 import { z } from "zod"
 import {
   type CoreCatalog,
-  declined,
   type Editing,
   findShape,
   NO_ITEM,
@@ -18,6 +17,7 @@ import {
   allowedItems,
   allRectsOf,
   CANNOT_PLACE,
+  declined,
   itemPropsArgsShape,
   NO_SHAPE_DEF,
   NO_SIZE,

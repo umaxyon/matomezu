@@ -36,3 +36,6 @@ export function delegatedDeclined(done: Exclude<Delegated<unknown>, { ok: true }
       return { declined: `${id} cannot be done here` }
   }
 }
+
+// 何が合わないかの文 text を添えた、run の断り。Done の値と同じ run から、その場で書いた形を混ぜて返すと、結果の型に undefined が入る。これで作った断りは混ざらない
+export const declined = (text: string): { declined: string } => ({ declined: text })

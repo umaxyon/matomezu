@@ -1,7 +1,15 @@
 // データのアクション: 中身の表を丸ごと入れ替える（data-set）。見た目・文字・軸も一緒に変えられる
 import { z } from "zod"
-import { type Declined, declined, findShape, type ItemPage, NO_ITEM, type PlacedShape } from "../../../plugin-api"
-import { CANNOT_PLACE, contentIdMaker, replaceShapePushing, roomOf, textPatch, widenForCaption } from "../../base"
+import { type Declined, findShape, type ItemPage, NO_ITEM, type PlacedShape } from "../../../plugin-api"
+import {
+  CANNOT_PLACE,
+  contentIdMaker,
+  declined,
+  replaceShapePushing,
+  roomOf,
+  textPatch,
+  widenForCaption,
+} from "../../base"
 import { settleAxes } from "./axes"
 import {
   BAR_DIRECTIONS,
