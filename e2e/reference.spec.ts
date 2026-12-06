@@ -6,6 +6,7 @@ import { aiPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { addBox } from "./helpers/paper"
 import { pickFromMenu } from "./helpers/stage-menu"
+import { storedBook } from "./helpers/stored"
 import { bookScreenUrl } from "./helpers/url"
 
 test.use({
@@ -22,12 +23,17 @@ test.use({
   ],
 })
 
+// ブック book に字 text が常駐に残るのを待つ（書いた窓から移る前に。移ると、まだ送っていない書き込みは届かない）
+const untilStored = async (page: Page, book: string, text: string) =>
+  expect.poll(async () => JSON.stringify(await storedBook(page.request, book))).toContain(text)
+
 test("参照のタブを押すと指す先のページが見るだけで描かれ、右クリックで参照元へ移動・削除ができる", {
   tag: "@chromium",
 }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(bookScreenUrl("ref-a", "ref-a1"))
   await addBox(page, 200, 150, "元の箱")
+  await untilStored(page, "ref-a", "元の箱")
 
   await page.goto(bookScreenUrl("ref-b", "ref-b1"))
   const tab = page.getByRole("tab", { name: "全体図" })
@@ -85,6 +91,7 @@ test("印刷プレビューには参照の指す先のページも並びの所�
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(bookScreenUrl("ref-a", "ref-a1"))
   await addBox(page, 200, 150, "元の箱")
+  await untilStored(page, "ref-a", "元の箱")
   await page.goto(bookScreenUrl("ref-b", "ref-b1"))
   await addBox(page, 200, 150, "Bの箱")
   await pickFromMenu(page, "印刷プレビュー")
