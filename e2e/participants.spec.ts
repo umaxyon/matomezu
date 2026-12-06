@@ -450,3 +450,44 @@ test("列は、呼ばれた時刻と参加の新しい順に並び、列に触�
   await page.mouse.move(0, 0)
   await expect.poll(followsTimes).toBe("follows")
 })
+
+test("ワークルームの枠の王冠は、押すと確かめてから管理者を付け替え、管理者の王冠なら確かめてから管理者を置かないようにする", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  await join(page, "e2e-link-crown-1", "crown-1", "", "S-crown-1")
+  await acceptAs(page, "あいう")
+  await join(page, "e2e-link-crown-2", "crown-2", "", "S-crown-2")
+  const dialog = await openJoinDialog(page)
+  await dialog.getByRole("textbox", { name: "ワークルーム名" }).fill("かきく")
+  await dialog.getByRole("button", { name: "受け入れる" }).click()
+  await expect(dialog).toHaveCount(0)
+  await closeWelcome(page)
+  await expect.poll(async () => (await participants(page)).filter(p => p.state === "joined").length).toBe(2)
+  const rooms = await storedRecordTable<{ name: string }>(page.request, "@matomezu/base:workroom")
+  const idOf = (name: string) => Object.entries(rooms).find(([, r]) => r.name === name)![0]
+  const admin = async () =>
+    (await storedRecordTable<{ workroom: string }>(page.request, "@matomezu/base:admin-mark")).admin?.workroom
+  // 1 人目のワーカー（あいう）は受け入れで管理者になる
+  await expect.poll(admin).toBe(idOf("あいう"))
+  await pickFromMenu(page, "コントロールセンター")
+  const panel = page.locator("[data-workroom-panel]")
+  const crown = panel.getByRole("button", { name: "管理者" })
+  await page.locator("[data-workroom]", { hasText: "かきく" }).getByRole("button", { name: "かきく" }).click()
+  // やめるなら何も変わらない
+  await crown.click()
+  const move = page.getByRole("dialog", { name: "かきく を管理者にしますか（今の管理者: あいう）" })
+  await move.getByRole("button", { name: "やめる" }).click()
+  await expect(move).toHaveCount(0)
+  expect(await admin()).toBe(idOf("あいう"))
+  await crown.click()
+  await move.getByRole("button", { name: "はい" }).click()
+  await expect.poll(admin).toBe(idOf("かきく"))
+  await expect(crown).toHaveAttribute("aria-pressed", "true")
+  // 管理者の王冠は、管理者を置かないようにする
+  await crown.click()
+  const none = page.getByRole("dialog", { name: "管理者を置かないようにしますか" })
+  await none.getByRole("button", { name: "はい" }).click()
+  await expect.poll(admin).toBe("none")
+  await expect(crown).toHaveAttribute("aria-pressed", "false")
+})

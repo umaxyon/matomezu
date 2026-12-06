@@ -9,6 +9,7 @@ export const NOTE_MESSAGES = defineMessages({
   "Point out": { en: "Point out", ja: "示す" },
   "Send note": { en: "Send note", ja: "伝言" },
   "Send to": { en: "Send to", ja: "送り先" },
+  "{n} images": { en: "{n} images", ja: "画像 {n} 枚" },
   "Note for {name}": { en: "Note for {name}", ja: "{name}への伝言" },
   // スタンドのタブとワンタッチ操作
   "Through the administrator": { en: "Through the administrator", ja: "管理者経由" },

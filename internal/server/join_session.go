@@ -52,6 +52,21 @@ func (n participantNote) program() aiProgram {
 	return aiProgram{n.Host, n.HostSpace}
 }
 
+// sessionProgram は、参加者の記録 n の MCP が、セッションと同じだけ生きるプロセスとして名乗ったプロセス（id と範囲の印。名乗っていなければ id が空）
+func (n participantNote) sessionProgram() aiProgram {
+	return aiProgram{n.SessionPid, n.SessionPidSpace}
+}
+
+// rebindsTo は、AI のプログラム p で会話のセッションが替わったとき、参加者の記録 n を新しいセッションへ移すか:
+// p で結ばれた参加者（join でセッション id を運んだ参加者は除く）か、join でセッション id を運んだが、MCP が p をセッションと同じだけ生きるプロセスとして名乗った
+// （AI のプログラムが会話を 1 つずつしか持たない）参加者
+func (n participantNote) rebindsTo(p aiProgram) bool {
+	if n.BoundBy == boundByJoin {
+		return p.is(n.sessionProgram())
+	}
+	return p.is(n.program())
+}
+
 // wakeTarget は、参加者の記録 n の送り先エッジの AI のプログラム（WakeHost と範囲の印）
 func (n participantNote) wakeTarget() aiProgram {
 	return aiProgram{n.WakeHost, n.WakeHostSpace}
@@ -96,7 +111,8 @@ func (h *Hub) bindSession(id, sessionID, by string, p aiProgram) {
 }
 
 // rebindByHost は、AI のプログラムが p で、セッション id が sessionID でない、参加（要求）中の参加者を、セッション sessionID に移す
-// （AI のプログラムが同じまま、会話のセッションだけが変わったとき。Claude Code の /clear など）。join でセッション id を運んだ参加者は移さない。
+// （AI のプログラムが同じまま、会話のセッションだけが変わったとき。Claude Code の /clear など）。join でセッション id を運んだ参加者は移さない
+// （1 つのプロセスがいくつもの会話を持つ AI のプログラムがある）。ただし、AI のプログラムが会話を 1 つずつしか持たないと名乗った参加者は移す（rebindsTo）。
 // 同じプログラムかは、プロセス id と範囲の印で見る（aiProgram.is。WSL と Windows の同じプロセス id の参加者は移さない）。
 // p のプロセス id か sessionID が空なら何もしない。移したか（置き場所には書かない。h.mu を持って呼ぶ）
 func (h *Hub) rebindByHost(records []participantRecord, sessionID string, p aiProgram) bool {
@@ -106,7 +122,7 @@ func (h *Hub) rebindByHost(records []participantRecord, sessionID string, p aiPr
 	changed := false
 	for _, s := range records {
 		n := h.participantNotes[s.ID]
-		if s.sitting() && p.is(n.program()) && n.SessionID != sessionID && n.BoundBy != boundByJoin {
+		if s.sitting() && n.SessionID != sessionID && n.rebindsTo(p) {
 			h.carrySession(s.ID, sessionID, p)
 			changed = true
 		}

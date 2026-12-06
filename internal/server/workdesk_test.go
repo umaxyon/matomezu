@@ -38,10 +38,10 @@ func TestTheAIReadsItsWorkdesk(t *testing.T) {
 		return f
 	}
 
-	// ワークルームを作ったときに、ワークルーム自身のブック（ノートのページ 2 枚）が現れる
+	// ワークルームを作ったときに、ワークルーム自身のブック（ノートのページ 2 枚）が現れる。ひとりだけのワークルームは管理者になるので、その下に管理者のブックも出る
 	empty := read(myWorkdeskFolder, as)
-	if empty.ID != myWorkdeskFolder || empty.Kind != kindWorkdesk || empty.Title != "ひよこ" || len(empty.Lineup) != 1 ||
-		empty.Lineup[0].Kind != "book" || empty.Lineup[0].Title != "ひよこ" ||
+	if empty.ID != myWorkdeskFolder || empty.Kind != kindWorkdesk || empty.Title != "ひよこ" || len(empty.Lineup) != 2 ||
+		empty.Lineup[0].Kind != "book" || empty.Lineup[0].Title != "ひよこ" || empty.Lineup[1].Title != "Administrator" ||
 		len(empty.Path) != 3 || empty.Path[1].SystemFolder != "@matomezu/base:workrooms" || empty.Path[2].ID != myWorkdeskFolder {
 		t.Fatalf("workdesk of a new workroom = %+v", empty)
 	}
@@ -77,7 +77,7 @@ func TestTheAIReadsItsWorkdesk(t *testing.T) {
 	}
 	postPerform(t, s.URL, `{"action":"@matomezu/base:note-add","args":{"workroom":"`+room+`","anchors":["`+added.Result.Fields.Root.ID+`"],"text":"x","removeOnRead":false},"on":{"page":"`+added.Result.Page+`"},"lang":"ja","ids":["c1"],"now":"2026-11-02T00:00:00.000Z"}`)
 	desk := read(myWorkdeskFolder, as)
-	if len(desk.Lineup) != 1 || desk.Lineup[0].Kind != "book" || desk.Lineup[0].ID != added.Result.Book || desk.Lineup[0].ID != empty.Lineup[0].ID || desk.Lineup[0].Title != "ひよこ" || desk.Lineup[0].Awaiting != 1 {
+	if len(desk.Lineup) != 2 || desk.Lineup[0].Kind != "book" || desk.Lineup[0].ID != added.Result.Book || desk.Lineup[0].ID != empty.Lineup[0].ID || desk.Lineup[0].Title != "ひよこ" || desk.Lineup[0].Awaiting != 1 {
 		t.Fatalf("workdesk with a worker book = %+v", desk)
 	}
 
@@ -162,12 +162,16 @@ func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 		t.Helper()
 		got, _ := call(t, "GET", s.URL+"/api/ai/folder?folder="+myWorkdeskFolder, "", as)
 		got = fullIDs(hub, got)
-		var f struct{ Lineup []struct{ ID string } }
+		var f struct{ Lineup []struct{ ID, Title string } }
 		if json.Unmarshal([]byte(got), &f) != nil {
 			t.Fatalf("workdesk = %s", got)
 		}
+		// ひとりだけのワークルームは管理者なので、最後に出る管理者のブックは除いて見る
 		ids := []string{}
 		for _, e := range f.Lineup {
+			if e.Title == "Administrator" {
+				continue
+			}
 			ids = append(ids, e.ID)
 		}
 		return ids
@@ -225,9 +229,9 @@ func TestTheWorkdeskFollowsTheCurrentTicket(t *testing.T) {
 	if ids := lineup(); ticket == own || len(ids) != 2 || ids[0] != ticket || ids[1] != own {
 		t.Fatalf("workdesk = %v, want the ticket's book %s and then the own book %s", ids, ticket, own)
 	}
-	// 答え待ちの数え方が引くワーカーブックは、チケットのブックとワークルーム自身のブック
-	if books := hub.MyWorkerBooks(a); len(books) != 2 || books[0].ID != ticket || books[1].ID != own {
-		t.Fatalf("MyWorkerBooks = %v, want %s and %s", books, ticket, own)
+	// 答え待ちの数え方が引くブックは、チケットのブックとワークルーム自身のブックと、管理者なら管理者のブック
+	if books := hub.MyWorkdeskBooks(a); len(books) != 3 || books[0].ID != ticket || books[1].ID != own || books[2].Title != "Administrator" {
+		t.Fatalf("MyWorkdeskBooks = %v, want %s and %s", books, ticket, own)
 	}
 	// 作業中も、owner workroom で書いたワークルーム自身のブックの伝言は、その AI の答え待ちに数える
 	got, _ = call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:worker-page-add","args":{"type":"@matomezu/tree:tree","title":"manage","fields":{"root":{"caption":"r"}},"owner":"workroom"}}`, as)

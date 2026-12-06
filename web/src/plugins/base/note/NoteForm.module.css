@@ -10,7 +10,10 @@
   color: var(--skin-text);
   font: inherit;
   resize: none;
-  overflow: hidden;
+  /* 書いた分だけ伸ばすが、スタンドが画面からはみ出さないよう、画面の高さの 4 割からは中で巻く */
+  max-height: 40vh;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 .buttons {
   display: flex;

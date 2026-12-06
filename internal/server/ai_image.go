@@ -53,7 +53,7 @@ func (o Options) aiPageImage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no such page", http.StatusNotFound)
 		return
 	}
-	used, err := o.Hub.engine.AssetsInUse([]json.RawMessage{page}, nil, nil)
+	used, err := o.Hub.engine.AssetsInUse([]json.RawMessage{page}, nil, nil, nil)
 	switch {
 	case err != nil:
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -104,14 +104,14 @@ func (o Options) aiAssetImage(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, imageForAI(a.Mime, a.Width, a.Height, a.Bytes))
 }
 
-// aiSeesAsset は、アセット id を、AI が読めるページ（aiSeesPage）か、AI に見せる種類のレコードが指すか
-// （指す物はページのタイプ・レコードの種類が答える。答えられない物が在っても、答えた物の中に在れば指すとする）
+// aiSeesAsset は、アセット id を、AI が読めるページ（aiSeesPage）か、AI に見せる種類のレコードか、それらのアノテーションが指すか
+// （指す物はページのタイプ・レコードの種類・アノテーションの種類が答える。答えられない物が在っても、答えた物の中に在れば指すとする）
 func (h *Hub) aiSeesAsset(id string) (bool, error) {
 	// 数えるのはエンジンに通すので重い。集めるのだけ鍵を持ち、数える間はほかを止めない
 	h.mu.Lock()
-	bodies, records := h.pointingBodies(h.aiSeesPage, func(subject string) bool { return h.kinds[subject].AI })
+	p := h.pointingBodies(h.aiSeesPage, func(subject string) bool { return h.kinds[subject].AI }, allNotes)
 	h.mu.Unlock()
-	used, err := h.engine.AssetsInUse(bodies, nil, records)
+	used, err := h.assetsInUse(p, nil)
 	if err != nil {
 		return false, err
 	}

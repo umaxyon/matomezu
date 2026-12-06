@@ -237,4 +237,16 @@ func TestHostRebindsANewSession(t *testing.T) {
 	if n := noteOf(hub, carried); n.SessionID != "S1" {
 		t.Fatalf("the participant whose join carried the session was rebound: %+v", n)
 	}
+
+	// join でセッション id を運んでも、AI のプログラムが会話を 1 つずつしか持たない（セッションと同じだけ生きるプロセスとして名乗った）なら移す
+	program := map[string]string{aiwire.HostHeader: "300", aiwire.SessionPidHeader: "300"}
+	got, _ := call(t, "POST", s.URL+"/api/ai/join", `{"ai":"codex","model":"m","env":"wsl-linux","link":"L3","sessionId":"R1"}`, program)
+	var joined Joined
+	_ = json.Unmarshal([]byte(got), &joined)
+	one := joined.Participant
+	acceptRoom(t, s.URL, one, "つばめ")
+	call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"R2","host":"300"}`, nil)
+	if n := noteOf(hub, one); n.SessionID != "R2" || n.BoundBy != boundByJoin || n.SessionPid != "300" {
+		t.Fatalf("the participant whose program holds one conversation: %+v", n)
+	}
 }
