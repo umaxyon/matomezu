@@ -32,7 +32,6 @@ func versionOf(enabled []EnabledPlugin, id string) string {
 // ビルトインプラグインの版は常駐の版。同じ id で版だけ違う追加プラグインに入れ替えても知らせる
 func TestPairedHostsTellTheirPlugins(t *testing.T) {
 	serial(t, "接続の確かめと更新の知らせには期限があり、ほかのテストと並べると遅れる")
-	crossesHosts(t)
 	_, _, a, b := pairedWorlds(t)
 	if _, err := b.LinkPlugin("../../test/added-plugins/ex16"); err != nil {
 		t.Fatal(err)

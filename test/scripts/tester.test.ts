@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process"
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { git } from "../../scripts/git-main"
 import {
   type Addressee,
   advance,
@@ -13,7 +14,7 @@ import {
   mergeTree,
   refOf,
 } from "../../scripts/integration"
-import { type Failure, git, HISTORY, queueDir, type StepResult } from "../../scripts/merge-queue"
+import { type Failure, HISTORY, queueDir, type StepResult } from "../../scripts/merge-queue"
 import {
   bisect,
   countFlaky,

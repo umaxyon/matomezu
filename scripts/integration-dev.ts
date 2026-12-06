@@ -14,8 +14,8 @@ import { Database } from "bun:sqlite"
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { DEV_HEAD } from "./dev-follow"
+import { commonDir, git } from "./git-main"
 import { inSlice } from "./mem-cap"
-import { commonDir, git } from "./merge-queue"
 
 const PORT = 5301
 const BRANCH = "integration"
