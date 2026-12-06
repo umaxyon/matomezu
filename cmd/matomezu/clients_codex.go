@@ -3,14 +3,21 @@ package main
 // Codex のコマンド（matomezu codex ...）。AI を問わない部分は clients.go
 
 import (
+	"bytes"
+	"os"
+	"slices"
+	"strings"
+
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
 	codexsessionend "github.com/umaxyon/matomezu/clients/codex/sessionend"
+	"github.com/umaxyon/matomezu/internal/ptyrun"
 )
 
 // codexCmd は、Codex のプラグインが呼ぶコマンドの組
 type codexCmd struct {
 	MCP     codexMCPCmd     `cmd:"" name:"mcp" help:"Serve the MCP tools for Codex, and hand wake notices to its conversations (with the development server when the plugin was installed from the matomezu repository)."`
 	Hook    codexHookCmd    `cmd:"" hook:"" help:"Codex's hooks."`
+	Watch   codexWatchCmd   `cmd:"" hidden:"" help:"Hand the wake notices of the Codex process --host to its conversations (matomezu run starts it)."`
 	Deliver deliverCodexCmd `cmd:"" help:"Hand a wake notice to a Codex conversation: typed into its input by matomezu run when Codex runs in it, otherwise through the app-server (daemon) of CODEX_HOME (~/.codex when unset): the text on stdin, the conversation in MATOMEZU_SESSION. Exits 0 when delivered, 3 when the app-server does not have that conversation, 1 when it failed."`
 }
 
@@ -27,19 +34,41 @@ type codexMCPCmd struct{}
 
 // codexSessionEndsWith は、codex-session-end の見立て watch を、mcp --session-ends-with の値に読み替える（分からなければ名乗らない）
 func codexSessionEndsWith(watch codexsessionend.Process) string {
-	if watch == codexsessionend.MCPProcess {
+	switch watch {
+	case codexsessionend.MCPProcess:
 		return "mcp"
+	case codexsessionend.Program:
+		return "program"
 	}
 	return ""
 }
 
-// Run は、Codex の MCP を出し、起こす知らせを Codex の会話に渡す watch も中で動かす
+// Run は、Codex の MCP を出し、起こす知らせを Codex の会話に渡す watch も中で動かす。
+// matomezu run の中で、matomezu run が watch を持つなら、watch は動かさず、Codex のプロセスがこの会話の続きを持つ（/clear のあとも同じプロセス）と名乗る
 func (codexMCPCmd) Run() error {
-	c := mcpCmd{SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), MetaModel: codexprogram.MetaModel, DevDir: codexprogram.InstalledFrom(codexprogram.Home()), Deliver: append([]string{selfExecutable()}, codexprogram.DeliverArgs...), AdeWorkspace: adeWorkspaceName}
+	c := mcpCmd{SessionEndsWith: codexSessionEndsWith(codexsessionend.Watch()), MetaModel: codexprogram.MetaModel, DevDir: codexprogram.InstalledFrom(codexprogram.Home()), Deliver: codexDeliver(), AdeWorkspace: adeWorkspaceName}
+	if run := findRun().asked(); run.host != "" && slices.Contains(run.can, ptyrun.CanWatch) {
+		c.SessionEndsWith, c.Deliver, c.CallSession = codexSessionEndsWith(codexsessionend.WatchInRun()), nil, true
+	}
 	if root := codexDev(); root != "" {
 		c.serverFlags = devServerFlags(root)
 	}
 	return c.Run()
+}
+
+// codexDeliver は、起こす知らせを Codex の会話に渡すコマンド
+func codexDeliver() []string {
+	return append([]string{selfExecutable()}, codexprogram.DeliverArgs...)
+}
+
+type codexWatchCmd struct {
+	Host string `required:"" help:"Process id of the Codex whose conversations get the notices."`
+}
+
+// Run は、Codex のプロセス Host の起こす知らせを、その会話に渡す
+func (c codexWatchCmd) Run() error {
+	codexDev()
+	return (&watchCmd{Host: c.Host, Deliver: codexDeliver()}).Run()
 }
 
 type codexHookCmd struct {
@@ -51,16 +80,71 @@ type codexHookCmd struct {
 
 type codexStopCmd struct{}
 
-// Run は、ターンの終わり（割り込まれたときも）に、作業名を ADE のワークスペースの表示名に書き、ターンの終わりとコンテキストの量を知らせる
+// Run は、ターンの終わり（割り込まれたときも）に、作業名を ADE のワークスペースの表示名に書き、ターンの終わりとコンテキストの量を知らせる。
+// matomezu run の中で会話を空にできるなら、割り込まれたのでないターンの終わりに、AI がする事が残っていればターンを止めずに続けさせ、
+// 無ければ、AI のリフレッシュリクエスト（会話を空にして、文を打つ）を matomezu run に頼む
 func (codexStopCmd) Run() error {
 	codexDev()
 	hook := stdinHook()
-	runNotify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID)
-	hook.HookEventName = codexprogram.TurnEndName(hook.HookEventName)
-	hook.Host = hookHost(codexprogram.HooksSendHost)
+	run := findRun().asked()
+	event := hook.HookEventName
+	// matomezu run が会話を空にする頼みをまだ待っているなら（下書きが消えるのを待つ間に、利用者が話しかけた）、そのまま任せる
+	clearable := run.clears() && !run.clearing && codexprogram.ClearableTurnEnd(event)
+	hook.HookEventName = codexprogram.TurnEndName(event)
+	hook.Host = codexHookHost(run)
 	hookStop(hook)
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
+	_, _ = os.Stdout.Write(endCodexTurn(event, clearable, codexTurnEnd{
+		notify: func(event string) { run.notify(event, hook.SessionID) },
+		keep: func() []byte {
+			var keep bytes.Buffer
+			blockForHandoff(&keep, hook, runningAPI("api/ai/handoff-due"), codexprogram.KeepTurnGoing)
+			return keep.Bytes()
+		},
+		refresh: func() string {
+			var due bytes.Buffer
+			refreshDue(&due, hook.SessionID, runningAPI("api/ai/refresh-due"))
+			return strings.TrimSuffix(due.String(), "\n")
+		},
+		clearThen: func(text string) {
+			run.typeAfterClear(hook.SessionID, codexprogram.ClearCommand, codexprogram.ClearWait, text)
+		},
+	}))
 	return nil
+}
+
+// codexTurnEnd は、endCodexTurn が使う、常駐と matomezu run への問い合わせ
+type codexTurnEnd struct {
+	notify    func(event string) // matomezu run にフックの出来事を知らせる
+	keep      func() []byte      // AI がする事が残っていれば、ターンを続けさせる答え（無ければ空）
+	refresh   func() string      // AI のリフレッシュリクエストの、会話を空にしたあとに打つ文（無ければ空）
+	clearThen func(text string)  // matomezu run に、会話を空にしてから text を打つよう頼む
+}
+
+// endCodexTurn は、Codex のターンの終わりのフックの出来事 event で、フックの答え（ターンを続けさせるなら、その答え）を返す。
+// 会話を空にできない（clearable でない）なら、入力待ちを知らせるだけ。続けさせるときは入力待ちを知らせない（matomezu run が、続くターンに文を打たないように）
+func endCodexTurn(event string, clearable bool, t codexTurnEnd) []byte {
+	if !clearable {
+		t.notify(codexprogram.RunEvent(event))
+		return nil
+	}
+	if keep := t.keep(); len(keep) > 0 {
+		return keep
+	}
+	t.notify(codexprogram.RunEvent(event))
+	if text := t.refresh(); text != "" {
+		t.clearThen(text)
+	}
+	return nil
+}
+
+// codexHookHost は、フックが常駐に添える Codex のプロセス id。matomezu run の中なら、会話を 1 つずつしか持たない Codex のプロセス（たどれたとき）。
+// 外なら添えない（共有の常駐は、全部の会話のプロセス id が同じ。codexprogram.HooksSendHost）
+func codexHookHost(run runPlace) string {
+	if run.host != "" {
+		return run.host
+	}
+	return hookHost(codexprogram.HooksSendHost)
 }
 
 type codexContextUseCmd struct{}
@@ -69,8 +153,9 @@ type codexContextUseCmd struct{}
 func (codexContextUseCmd) Run() error {
 	codexDev()
 	hook := stdinHook()
-	runNotify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID)
-	hook.Host = hookHost(codexprogram.HooksSendHost)
+	run := findRun()
+	run.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID)
+	hook.Host = codexHookHost(run)
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
 	return nil
 }
@@ -86,10 +171,13 @@ func codexContextUse(hook hookInput) (contextUse, bool) {
 
 type codexPromptCmd struct{}
 
-// Run は、ターンの始まりを知らせ、待つアノテーションを添える
+// Run は、ターンの始まりを知らせ、待つアノテーションを添える（matomezu run の中で会話を空にできるなら、リフレッシュリクエストを受けられると名乗る）
 func (codexPromptCmd) Run(call partCall) error {
 	codexDev()
-	hookPrompt(promptClient{host: hookHost(codexprogram.HooksSendHost), titled: codexprogram.HookSetsTitle, mismatch: call.newerPart(), seen: codexRunSeen})
+	run := findRun().asked()
+	hookPrompt(promptClient{host: codexHookHost(run), titled: codexprogram.HookSetsTitle, mismatch: call.newerPart(), refreshable: run.clears(), seen: func(hook hookInput) {
+		run.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID)
+	}})
 	return nil
 }
 
@@ -99,14 +187,10 @@ type codexModelCmd struct{}
 func (codexModelCmd) Run() error {
 	codexDev()
 	hook := stdinHook()
-	runNotify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID)
-	hook.Host = hookHost(codexprogram.HooksSendHost)
+	run := findRun()
+	run.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID)
+	hook.Host = codexHookHost(run)
 	hookModel(hook)
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
 	return nil
-}
-
-// codexRunSeen は、話しかけのフックの入力を、matomezu run に知らせる（ターンが始まった）
-func codexRunSeen(hook hookInput) {
-	runNotify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID)
 }
