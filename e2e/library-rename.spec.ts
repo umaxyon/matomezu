@@ -87,12 +87,13 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
   await home.getByRole("button", { name: "メニューの試しの所" }).dblclick()
   const inside = page.getByRole("list", { name: "メニューの試しの所 の中身" })
   await expect(inside.getByRole("button", { name: "メニューで作った所" })).toBeVisible()
-  // ブックの行: 開く・中にページを作る・名前の変更・ゴミ箱。名前を変える
+  // ブックの行: 開く・中にページを作る・名前の変更・複製・ゴミ箱。名前を変える
   await inside.getByRole("button", { name: "メニューの試しのブック" }).click({ button: "right" })
   await expect(menu.getByRole("menuitem")).toHaveText([
     "開くEnter",
     "新しいページ…",
     "名前の変更…F2",
+    "複製",
     "ゴミ箱に入れるDelete",
   ])
   await menu.getByRole("menuitem", { name: "名前の変更…" }).click()

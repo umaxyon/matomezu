@@ -172,7 +172,7 @@ test("箱を右クリックすると選ばれ、設定・区切り線・切り�
     "設定",
     `切り取り${keyLabel("Mod+X")}`,
     `コピー${keyLabel("Mod+C")}`,
-    "貼り付け",
+    `貼り付け${keyLabel("Mod+V")}`,
     "削除Delete",
   ])
   await expect(menu.getByRole("menuitem", { name: "削除" }).locator("kbd")).toHaveText("Delete")

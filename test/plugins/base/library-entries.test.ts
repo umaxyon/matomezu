@@ -219,7 +219,7 @@ test("entry-move の断りは、当たった決まりだけを言う", () => {
   })
 })
 
-test("entry-duplicate は、ブック・フォルダを、写さない種類だと言って断る", () => {
+test("entry-duplicate は、フォルダを、写さない種類だと言って断る", () => {
   const { perform, folder } = setup()
   const a = folder("あ")
   expect(perform("@matomezu/base:entry-duplicate", { entry: a })).toMatchObject({

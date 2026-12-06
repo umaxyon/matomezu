@@ -96,7 +96,7 @@ func Run(args []string, dir string, opts Options) (int, error) {
 	go h.serve(ln)
 	drained := make(chan struct{})
 	go func() {
-		_, _ = io.Copy(os.Stdout, ptmx)
+		h.output(ptmx, os.Stdout)
 		close(drained)
 	}()
 	go h.keys(in)
@@ -128,6 +128,59 @@ func size(f *os.File) *pty.Winsize {
 		return nil
 	}
 	return s
+}
+
+// noticeWait は、知らせかもしれない列の続きを待つ上限（来なければ、知らせと見ずに書く）
+const noticeWait = 50 * time.Millisecond
+
+// output は、AI のプログラムの出力 from を、利用者の端末 to に書く。opts.Notice があれば、端末の知らせを拾って覚え、書くかを決める
+func (h *runner) output(from io.Reader, to io.Writer) {
+	if h.opts.Notice == nil {
+		_, _ = io.Copy(to, from)
+		return
+	}
+	chunks := make(chan []byte)
+	go func() {
+		defer close(chunks)
+		buf := make([]byte, 32*1024)
+		for {
+			n, err := from.Read(buf)
+			if n > 0 {
+				chunks <- append([]byte(nil), buf[:n]...)
+			}
+			if err != nil {
+				return
+			}
+		}
+	}()
+	var notices Notices
+	seen := func(body string) bool {
+		event := h.opts.Notice(body)
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		return h.gate.Noticed(event)
+	}
+	var flush <-chan time.Time
+	for {
+		select {
+		case b, ok := <-chunks:
+			if !ok {
+				_, _ = to.Write(notices.Flush())
+				return
+			}
+			if _, err := to.Write(notices.Feed(b, seen)); err != nil {
+				return
+			}
+		case <-flush:
+			if _, err := to.Write(notices.Flush()); err != nil {
+				return
+			}
+		}
+		flush = nil
+		if notices.Waiting() {
+			flush = time.After(noticeWait)
+		}
+	}
 }
 
 // keys は、利用者の端末の入力を下書きの覚えに通してから、疑似端末に書く
