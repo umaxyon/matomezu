@@ -1,0 +1,77 @@
+// 画像を添えられる複数行のテキストForm: テキストエリア（TextArea）そのものが画像の貼り付けと落とすを受け、その下に添えた画像の縮めた絵（× で外す・押すと大きく見る）と、
+// ファイルを選んで足す［添付＋］を並べる。画像はアセットの置き場に置いた id で持ち、並びは呼ぶ側が持つ（足した分は onAdded、外した物は onRemove で知らせる）。
+// readOnly なら、画像を受けず、［添付＋］と × を出さない
+import { type ComponentProps, useRef, useState } from "react"
+import { useMessages } from "../../../ui/i18n"
+import { ASSET_MIME_TYPES } from "../assets/kinds"
+import { Problem } from "../dialog-host/FormParts"
+import { kit } from "../kit"
+import { TextArea } from "../text/TextField"
+import styles from "./ImageTextArea.module.css"
+import { ImageThumbs } from "./ImageThumbs"
+import { draggingFiles, useImageAdding } from "./image-adding"
+
+export function ImageTextArea({
+  images,
+  max,
+  onAdded,
+  onRemove,
+  className,
+  ...props
+}: ComponentProps<typeof TextArea> & {
+  images: readonly string[]
+  max: number // 添えられる画像の数
+  onAdded: (assets: readonly string[]) => void
+  onRemove: (asset: string) => void
+}) {
+  const t = useMessages(kit)
+  const adding = useImageAdding(images, max, onAdded)
+  const [over, setOver] = useState(false)
+  const choose = useRef<HTMLInputElement>(null)
+  const writable = !props.readOnly && !props.disabled
+  return (
+    <div>
+      <TextArea
+        {...props}
+        className={className ? `${styles.text} ${className}` : styles.text}
+        data-over={over || undefined}
+        onPaste={e => {
+          props.onPaste?.(e)
+          if (writable && !e.defaultPrevented) adding.pasted(e)
+        }}
+        onDragOver={e => {
+          if (!writable || !draggingFiles(e)) return
+          e.preventDefault()
+          setOver(true)
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={e => {
+          setOver(false)
+          if (writable) adding.dropped(e)
+        }}
+      />
+      {(images.length > 0 || writable) && (
+        <div className={styles.row}>
+          <ImageThumbs images={images} {...(writable ? { onRemove } : {})} />
+          {writable && images.length + adding.putting < max && (
+            <button type="button" className={styles.attach} onClick={() => choose.current?.click()}>
+              {adding.putting > 0 ? t("Adding…") : t("Attach +")}
+            </button>
+          )}
+        </div>
+      )}
+      {adding.problem && <Problem>{adding.problem}</Problem>}
+      <input
+        ref={choose}
+        type="file"
+        accept={ASSET_MIME_TYPES.join(",")}
+        multiple
+        hidden
+        onChange={e => {
+          adding.add([...(e.target.files ?? [])])
+          e.target.value = ""
+        }}
+      />
+    </div>
+  )
+}

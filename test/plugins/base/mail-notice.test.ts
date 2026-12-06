@@ -16,6 +16,7 @@ const sheet = (state: AnswerSheet["state"]): AnswerSheet => ({
   id: "s1",
   book: "b1",
   binder: "q",
+  pageType: "@matomezu/question:question",
   workroom: "w1",
   state,
   answers: {},

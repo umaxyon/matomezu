@@ -11,10 +11,15 @@ export function pressed(answer: Answer, option: string, pick: "one" | "many"): A
 // 書いた文を text にした答え
 export const written = (answer: Answer, text: string): Answer | undefined => tidy({ ...answer, text })
 
-// 空の選択と空の文を除いた答え（何も無ければ undefined。答えを消す）
+// 添えた画像を images にした答え
+export const withImages = (answer: Answer, images: readonly string[]): Answer | undefined =>
+  tidy({ ...answer, images: [...images] })
+
+// 空の選択と空の文と画像の無いことを除いた答え（何も無ければ undefined。答えを消す）
 function tidy(answer: Answer): Answer | undefined {
   const chosen = answer.chosen && answer.chosen.length > 0 ? answer.chosen : undefined
   const text = answer.text?.trim() ? answer.text : undefined
-  if (!chosen && text === undefined) return undefined
-  return { ...(chosen ? { chosen } : {}), ...(text !== undefined ? { text } : {}) }
+  const images = answer.images && answer.images.length > 0 ? answer.images : undefined
+  if (!chosen && text === undefined && !images) return undefined
+  return { ...(chosen ? { chosen } : {}), ...(text !== undefined ? { text } : {}), ...(images ? { images } : {}) }
 }

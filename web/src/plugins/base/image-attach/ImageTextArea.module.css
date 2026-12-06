@@ -1,0 +1,32 @@
+.text {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.text[data-over] {
+  outline: 2px solid var(--skin-accent);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.attach {
+  padding: 4px 10px;
+  border: 1px solid var(--skin-border-strong);
+  border-radius: 4px;
+  background: none;
+  color: var(--skin-text);
+  font: inherit;
+  font-size: 0.9em;
+  cursor: pointer;
+}
+
+.attach:hover {
+  background: var(--skin-btn-hover);
+}

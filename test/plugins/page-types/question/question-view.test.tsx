@@ -79,7 +79,16 @@ function setup(
 const ROOMS = { r1: { id: "r1", name: "sub7_desk", bird: "inko", createdAt: AT } }
 
 const answering = {
-  s1: { id: "s1", book: "b1", binder: "q1", workroom: "r1", state: "answering", answers: {}, openedAt: AT },
+  s1: {
+    id: "s1",
+    book: "b1",
+    binder: "q1",
+    pageType: "@matomezu/question:question",
+    workroom: "r1",
+    state: "answering",
+    answers: {},
+    openedAt: AT,
+  },
 }
 
 test("選択肢を押すと答えがシートに貯まり、［次へ］で次の問い、最後の問いのあとは答えを確かめる画面。［答えずに閉じる］で閉じる", () => {
