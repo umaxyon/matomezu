@@ -9,6 +9,7 @@ import { pageTypeIconOf } from "../pages/page-type-icon"
 import { ReferenceIcon } from "../pages/ReferenceIcon"
 import { CrownIcon } from "../participant/AdminCrown"
 import { BirdFaceView } from "../participant/BirdFaceView"
+import { SCRAP_TRAY } from "../scrap/scrap"
 import { BookIcon, BookOpenIcon } from "../utils/book-icons"
 import { DocumentsFolderIcon, FolderIcon, FolderOpenIcon, WorkroomsFolderIcon } from "../utils/folder-icons"
 import { icon, LineIcon } from "../utils/icon"
@@ -52,6 +53,12 @@ export const iconOf = (kind: EntryKind) => ICONS[kind]
 
 export const LIBRARY_SYSTEM_FOLDER_ICONS = {
   [DOCUMENTS.id]: <DocumentsFolderIcon />,
+  [SCRAP_TRAY.id]: (
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none">
+      <rect x="7" y="3" width="10" height="8" stroke="#975431" strokeWidth="1.8" strokeDasharray="3 1.5" />
+      <path d="M2 13h6l2 3h4l2-3h6v8H2z" fill="#AD613F" />
+    </svg>
+  ),
   [WORKROOMS.id]: <WorkroomsFolderIcon />,
 }
 
