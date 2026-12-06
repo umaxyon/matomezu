@@ -1,7 +1,8 @@
 // 作業机とその下の行: 書庫の画面が、ワークルームのフォルダの下に映す作業机（participant/workdesks.ts）と、その下のワーカーブックとその中の物の行。
 // 行はフォルダの行を持たないので、行の id は作業机ごとに作る（同じ実のブックが 2 つの作業机に映る事があるため）: 作業机は workdesk/<ワークルーム>、
 // ワーカーブックは workdesk/<ワークルーム>/book、その中の物は workdesk/<ワークルーム>/e/<実の id>。作業中に下に映すワークルーム自身のブックは
-// workdesk/<ワークルーム>/own、その中の物は workdesk/<ワークルーム>/o/<実の id>。実の id は uuid なので、workdesk/ で始まらない。
+// workdesk/<ワークルーム>/own、その中の物は workdesk/<ワークルーム>/o/<実の id>。管理者の作業机の下に映す管理者のブックは workdesk/<ワークルーム>/admin、
+// その中の物は workdesk/<ワークルーム>/a/<実の id>。実の id は uuid なので、workdesk/ で始まらない。
 // 行の id から実の id へ直すのは realOf だけが行う。行の id は書庫の表に当たらないので、行のまま掴む・落とす・名前を変える・ゴミ箱に入れるなどを問うても、
 // 扱う物が無いと答える（作業机とその下の行は、掴めず、落とす先にならず、メニューに出ない。行の id のまま、アクションに渡さない）
 import type { CoreCatalog } from "../../../core/core-catalog"
@@ -18,6 +19,8 @@ const BOOK = "/book"
 const IN = "/e/"
 const OWN = "/own"
 const OWN_IN = "/o/"
+const ADMIN = "/admin"
+const ADMIN_IN = "/a/"
 
 export const NO_DESKS: readonly Workdesk[] = []
 
@@ -34,17 +37,24 @@ export function workdesksIn(catalog: CoreCatalog, s: { records: Records; folders
   return made
 }
 
-// 作業机の下の 2 冊のどちらか: ワーカーブック（work）か、作業中に下に映すワークルーム自身のブック（own）
-export type DeskBook = "work" | "own"
+// 作業机の下のブックのどれか: ワーカーブック（work）か、作業中に下に映すワークルーム自身のブック（own）か、管理者の作業机の下に映す管理者のブック（admin）
+export type DeskBook = "work" | "own" | "admin"
+
+const BOOK_TAILS: Readonly<Record<DeskBook, { book: string; in: string }>> = {
+  work: { book: BOOK, in: IN },
+  own: { book: OWN, in: OWN_IN },
+  admin: { book: ADMIN, in: ADMIN_IN },
+}
 
 export const deskRowId = (room: string): string => `${PREFIX}${encodeURIComponent(room)}`
 export const deskBookRowId = (room: string, which: DeskBook = "work"): string =>
-  `${deskRowId(room)}${which === "own" ? OWN : BOOK}`
+  `${deskRowId(room)}${BOOK_TAILS[which].book}`
 export const deskEntryRowId = (room: string, real: string, which: DeskBook = "work"): string =>
-  `${deskRowId(room)}${which === "own" ? OWN_IN : IN}${real}`
+  `${deskRowId(room)}${BOOK_TAILS[which].in}${real}`
 
 // 作業机 desk の、which のブックの実の id（まだ無い・映さなければ undefined）
-const deskBookOf = (desk: Workdesk, which: DeskBook): string | undefined => (which === "own" ? desk.own : desk.book)
+const deskBookOf = (desk: Workdesk, which: DeskBook): string | undefined =>
+  which === "own" ? desk.own : which === "admin" ? desk.admin : desk.book
 
 // 行の id が作業机とその下の行か（作業机が今在るかは問わない）
 export const isDeskRow = (id: string): boolean => id.startsWith(PREFIX)
@@ -65,20 +75,22 @@ export function deskPlaceOf(
 ): DeskPlace | typeof GONE | undefined {
   if (!isDeskRow(id)) return undefined
   const rest = id.slice(PREFIX.length)
-  const cut = rest.search(/\/(book$|own$|e\/|o\/)/)
+  const cut = rest.search(/\/(book$|own$|admin$|e\/|o\/|a\/)/)
   const room = decodeURIComponent(cut < 0 ? rest : rest.slice(0, cut))
   const desk = desks.find(d => d.room === room)
   if (!desk) return GONE
   const atDesk = { at: "desk" as const, desk, id: deskRowId(room) }
   if (cut < 0) return atDesk
   const tail = rest.slice(cut)
-  const which: DeskBook = tail === OWN || tail.startsWith(OWN_IN) ? "own" : "work"
+  const which = (Object.keys(BOOK_TAILS) as DeskBook[]).find(
+    w => tail === BOOK_TAILS[w].book || tail.startsWith(BOOK_TAILS[w].in),
+  ) as DeskBook
   const book = deskBookOf(desk, which)
-  // ワークルーム自身のブックを今映さない（作業が終わった）なら、作業机の行
-  if (which === "own" && book === undefined) return atDesk
+  // ワークルーム自身のブック・管理者のブックを今映さない（作業が終わった・管理者でなくなった）なら、作業机の行
+  if (which !== "work" && book === undefined) return atDesk
   const atBook = { at: "book" as const, desk, id: deskBookRowId(room, which), which, real: book }
-  if (tail === BOOK || tail === OWN) return atBook
-  const real = tail.slice(IN.length)
+  if (tail === BOOK_TAILS[which].book) return atBook
+  const real = tail.slice(BOOK_TAILS[which].in.length)
   if (book === undefined) return atBook
   // 今のそのブックの中に無ければ（作業が変わった・消えた）、そのブックの行
   return foldersOver(folders, real).some(f => f.id === book) ? { at: "entry", desk, id, which, real } : atBook

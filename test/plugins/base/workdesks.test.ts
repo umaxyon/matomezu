@@ -60,6 +60,13 @@ const folders: Folders = {
     backyard: TICKETS_HISTORY.id,
     lineup: [{ kind: "book", id: "wb2", workKey: { subject: WORKROOM.id, id: "r2" } }],
   } as Folder,
+  // 管理者のブック ab
+  [backyardIdOf("@matomezu/base:admin-book")]: {
+    folderRole: "backyard",
+    id: backyardIdOf("@matomezu/base:admin-book"),
+    backyard: "@matomezu/base:admin-book",
+    lineup: [{ kind: "book", id: "ab", workKey: { subject: ADMIN_MARK.id, id: "admin" } }],
+  } as Folder,
 }
 
 const records = (admin?: string): Records =>
@@ -81,6 +88,14 @@ test("参加者がいるワークルームだけを、受け入れた順に並�
   expect(desks(records()).map(d => d.room)).toEqual(["r2", "r3", "r1"])
   expect(desks(records("r1")).map(d => d.room)).toEqual(["r1", "r2", "r3"])
   expect(desks(records("r4")).map(d => d.room)).toEqual(["r2", "r3", "r1"])
+})
+
+test("管理者の作業机だけが、管理者のブックを持つ", () => {
+  expect(desks(records("r1")).map(d => [d.room, d.admin])).toEqual([
+    ["r1", "ab"],
+    ["r2", undefined],
+    ["r3", undefined],
+  ])
 })
 
 test("ワーカーブックは workKey でバックヤードから引き、まだ無ければ book が無い。名前はワークルームの名前と鳥の元の配色", () => {
@@ -180,6 +195,7 @@ test("ワーカーブックの鳥: ワークルーム自身のブックはその
     bookTitle: "",
     book,
     own: undefined,
+    admin: undefined,
   })
   const yard = {
     ...folders,
