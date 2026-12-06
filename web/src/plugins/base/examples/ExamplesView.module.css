@@ -1,6 +1,7 @@
 /* サンプルのフォルダの一覧: タイプの見出しの下に、縮図と名前といつ使うかを左から詰めて並べる。作例を開くと、大きく見るだけに出す */
 .list {
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   overflow: auto;
   padding: 12px;
   box-sizing: border-box;
@@ -83,8 +84,9 @@
 }
 .look {
   display: flex;
+  flex: 1;
+  min-height: 0;
   flex-direction: column;
-  height: 100%;
   padding: 12px;
   box-sizing: border-box;
   gap: 8px;
@@ -112,7 +114,10 @@
   cursor: pointer;
 }
 .lookPage {
+  display: flex;
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  align-items: flex-start;
+  justify-content: center;
+  overflow: hidden;
 }

@@ -321,11 +321,13 @@ export const LIBRARY_ENTRY_OPEN = kit.defineScreenCommand({
     const choosing = choosingIn(ctx)
     if (choosing) return openWhileChoosing(ctx, a, choosing, named)
     const row = shownRowAt(ctx, named)
-    // 開くコマンドを名乗らない行は、選ぶ（中身の代わりに出すビューが、選んだ行を読む）
-    if (row)
-      return row.def.open === undefined
-        ? goTo(ctx, a, { id: row.record, holder: row.folder, holds: false })
-        : runRecordCommand(ctx, a, row.def.open, row.record)
+    // 開くコマンドを名乗らない行は、検索をやめて選ぶ（中身の代わりに出すビューが、選んだ行を読む）
+    if (row) {
+      if (row.def.open !== undefined) return runRecordCommand(ctx, a, row.def.open, row.record)
+      goTo(ctx, a, { id: row.record, holder: row.folder, holds: false })
+      if (ctx.pluginState(LIBRARY_QUERY) !== NO_STATE) a.resetPluginState(LIBRARY_QUERY)
+      return
+    }
     const target = opening(ctx, named)
     if (!target) return
     if (target.to === "folder") return goTo(ctx, a, { id: target.folder, holder: target.folder, holds: true })

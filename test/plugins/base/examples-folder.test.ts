@@ -3,20 +3,22 @@
 import { expect, test } from "bun:test"
 import { withSystemFolders } from "../../../web/src/core/entries"
 import { type Folders, HOME_ID } from "../../../web/src/core/folders"
+import { openedEntry, shownPageId } from "../../../web/src/core/stage"
 import { EXAMPLE_COPY_OPEN, EXAMPLES_FOLDER } from "../../../web/src/plugins/base/examples"
 import { rowsIn } from "../../../web/src/plugins/base/library/library-rows"
 import { LIBRARY_SCREEN } from "../../../web/src/plugins/base/library/screen"
 import { foundRowsOf } from "../../../web/src/plugins/base/library/search"
 import { shownRowsIn } from "../../../web/src/plugins/base/library/shown-row-defs"
 import { libraryShownOf } from "../../../web/src/plugins/base/library/shown-rows"
-import { LIBRARY_FOLDER, LIBRARY_PICKED } from "../../../web/src/plugins/base/library/state"
-import { NOT_UNFOLDABLE, treeRowsOf } from "../../../web/src/plugins/base/library/tree"
+import { LIBRARY_FOLDER, LIBRARY_PICKED, LIBRARY_QUERY } from "../../../web/src/plugins/base/library/state"
+import { arrivedAt, NOT_UNFOLDABLE, treeRowsOf } from "../../../web/src/plugins/base/library/tree"
 import { pluginValueOf } from "../../../web/src/store/plugin-state"
 import { worldOf } from "../../../web/src/store/world"
 import { CORE_CATALOG, NAMING, newStore, sequence } from "../../support"
 
 const FLOWCHART = "@matomezu/flowchart:flowchart"
 const BRANCH = "@matomezu/flowchart:branch"
+const THREE_POINTS = "@matomezu/slide-page:three-points"
 
 function setup() {
   const store = newStore()
@@ -45,12 +47,13 @@ test("サンプルのフォルダの下に、作例を名乗ったタイプの�
   expect(tree.find(r => r.id === BRANCH)).toMatchObject({ holder: folder, unfolded: NOT_UNFOLDABLE })
 })
 
-test("書庫の検索は、作例の行を名前で見つけ、タイプの行を持つ所として示す", () => {
-  const { store, shown } = setup()
+test("書庫の検索は、作例の行を名前で見つけ、置き場所にタイプの行の名前を出し、持つ所はサンプルのフォルダ", () => {
+  const { store, shown, folder } = setup()
   const s = store.state.getState()
   const branchTitle = rowsIn(s, FLOWCHART, NAMING, shown()).find(r => r.id === BRANCH)!.title
   const found = foundRowsOf(s, branchTitle, NAMING, shown()).filter(r => r.id === BRANCH)
-  expect(found.map(r => r.holder)).toEqual([FLOWCHART])
+  expect(found.map(r => r.holder)).toEqual([folder])
+  expect(found[0]!.place.at(-1)).toBe(rowsIn(s, folder, NAMING, shown()).find(r => r.id === FLOWCHART)!.title)
 })
 
 test("作例の行を開くと、その行を選ぶ（開くコマンドを名乗らないので、中身の代わりに出すビューが選んだ行を読む）", () => {
@@ -76,4 +79,38 @@ test("書庫のスクリーンで作例を写すと、今日の日付フォル�
   expect(run(library, EXAMPLE_COPY_OPEN.id, { example: BRANCH })).toBe(true)
   expect(Object.values(state.getState().pages).filter(p => p.title === "分岐")).toHaveLength(1)
   expect(state.getState().window.screens.some(s => s.def === LIBRARY_SCREEN.id)).toBe(false)
+})
+
+test("スライドの作例を写すと、新しいバインダの 1 枚目になり、そのバインダのページを開く", () => {
+  const { store } = setup()
+  const { state, actions } = store
+  const run = actions.command as (at: string, id: string, args: unknown) => boolean
+  expect(run("c1", EXAMPLE_COPY_OPEN.id, { example: THREE_POINTS })).toBe(true)
+  const made = Object.values(state.getState().pages).find(p => p.type === "@matomezu/slide-page:slide")!
+  const binder = Object.values(state.getState().folders).find(f => f.folderRole === "binder")!
+  const opens = state
+    .getState()
+    .window.screens.flatMap(c => c.stages?.stages.map(t => [openedEntry(t.opened), shownPageId(t.opened)]) ?? [])
+  expect(opens).toContainEqual([{ kind: "binder", id: binder.id }, made.id])
+})
+
+test("映す行の子の行へ移ると、それを持つ行もツリーで中を出す。検索の中で開くと、検索をやめてその行を選ぶ", () => {
+  const { store, folder, shown } = setup()
+  const { state, actions } = store
+  const s = state.getState()
+  expect(arrivedAt(s.folders, { id: BRANCH, holder: folder, holds: false }, [HOME_ID], shown())).toEqual({
+    folder,
+    picked: BRANCH,
+    unfolded: [HOME_ID, folder, FLOWCHART],
+  })
+  actions.command("s1", "@matomezu/base:stage-split")
+  const library = state.getState().window.screens.find(x => x.def === LIBRARY_SCREEN.id)!.id
+  const value = (of: typeof LIBRARY_QUERY | typeof LIBRARY_PICKED) =>
+    pluginValueOf(state.getState().pluginValues, library, of)
+  store.setPluginState(LIBRARY_QUERY.id, library, "branch")
+  expect(value(LIBRARY_QUERY)).toBe("branch")
+  const run = actions.command as (at: string, id: string, args: unknown) => boolean
+  run(library, "@matomezu/base:library-entry-open", { entry: BRANCH })
+  expect(value(LIBRARY_PICKED)).toBe(BRANCH)
+  expect(value(LIBRARY_QUERY)).toBeUndefined()
 })
