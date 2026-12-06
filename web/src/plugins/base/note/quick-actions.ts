@@ -1,0 +1,45 @@
+// ワンタッチ操作: レコードの種類が、そのレコードの伝言のスタンド（鳥の道具で開く）に出すボタンを名乗る、拡張ポイントに書き足したメソッド（base は並べて押すだけで、ボタンの中身を知らない）。
+// 管理者経由のスタンドのタブのボタンは、押すと文言を文にした伝言を管理者に付ける。個別指示のタブのボタンは、押すとそのアクションを利用者として行う
+// （送り先によらない物と、選んだワークルームへの物）。押せるかは base が認可で問い、押せない物は理由を添えて薄く出す
+import type { MessageKey } from "../../../core/i18n/messages"
+import type { RecordReader } from "../../../core/record-source"
+
+declare module "../../../core/catalog" {
+  interface SubjectExtras {
+    // レコード record の伝言のスタンドのワンタッチ操作。read はレコードの読み口で、読めるのは quickActionsReads に書いた種類だけ
+    quickActions?(record: unknown, read: RecordReader): QuickActions
+    // quickActions が読む種類
+    quickActionsReads?: readonly string[]
+  }
+}
+
+export interface QuickActions {
+  // 管理者経由のタブのボタン（押すと、文言を文にした伝言を管理者に付ける）
+  admin: readonly QuickNote[]
+  // 個別指示のタブの、送り先によらないボタン
+  record: readonly QuickPerform[]
+  // 個別指示のタブの、選んだワークルーム workroom へのボタン
+  workroom(workroom: string): readonly QuickPerform[]
+  // 個別指示のタブの送り先の行に、名前に添えるレコードから見た役（チケットの担当など。無ければ undefined）
+  role(workroom: string): MessageKey | undefined
+}
+
+interface QuickNote {
+  label: MessageKey
+}
+
+// 個別指示のボタン: 押すとアクション action を args で、当てたレコードに行う。choose があれば、押すと選ぶ所を出し、選んだ物の args で行う。
+// refused（その種類が知る理由。認可で断られる物は base が問う）があれば、押せずにその理由を出す
+export type QuickPerform = {
+  label: MessageKey
+  action: string
+  refused?: MessageKey
+} & ({ args: unknown } | { choose: QuickChoose })
+
+interface QuickChoose {
+  title: MessageKey
+  options: readonly { label: string | { message: MessageKey }; args: unknown }[]
+}
+
+// 名乗らない種類・レコードでない物の、ボタンの無い物
+export const NO_QUICK_ACTIONS: QuickActions = { admin: [], record: [], workroom: () => [], role: () => undefined }

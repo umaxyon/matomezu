@@ -11,7 +11,7 @@ import (
 func TestAdminNotesAreAdded(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "data.db")
 	info := "library-backyard-" + projectInfoYard
-	beforeMigration(t, path, 67,
+	beforeMigration(t, path, 68,
 		`INSERT INTO records VALUES ('@matomezu/base:admin-mark', 'admin', '{"id":"admin","workroom":"r1"}', 1, 'x'),
 			('@matomezu/taskboard:project', 'j1', '{"id":"j1","name":"一"}', 1, 'x'), ('@matomezu/taskboard:project', 'j2', '{"id":"j2","name":"二"}', 1, 'x'),
 			('@matomezu/taskboard:project', 'j3', '{"id":"j3","name":"三"}', 1, 'x')`,
@@ -95,7 +95,7 @@ func TestAdminNotesAreAdded(t *testing.T) {
 // 管理者の印もプロジェクトも無ければ、何も足さない
 func TestAdminNotesNeedTheMark(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "data.db")
-	beforeMigration(t, path, 67)
+	beforeMigration(t, path, 68)
 	db := open(t, path).(*sqliteStorage).db
 	var n int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM folders WHERE id LIKE 'library-backyard-%'`).Scan(&n); err != nil || n != 0 {

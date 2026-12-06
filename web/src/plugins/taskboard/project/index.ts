@@ -24,5 +24,6 @@ export {
   sameName,
   TAG,
   TAG_NAME_MAX,
+  takesAssignees,
   UNSORTED,
 } from "./project"

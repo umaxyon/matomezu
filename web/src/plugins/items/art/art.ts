@@ -4,7 +4,7 @@
 // 線は絵とキャプションを合わせた四角のふちにつなぐ
 import { z } from "zod"
 import type { MessageKey, ShapeAddArgs, ShapeEditArgs } from "../../../plugin-api"
-import { ColorSchema } from "../../base"
+import { ColorSchema, richText } from "../../base"
 import { kit } from "./kit"
 import type { ART_MESSAGES } from "./messages"
 import { PICTURES, type PictureName } from "./pictures"
@@ -19,7 +19,7 @@ export const ART_TOKENS = [
 ] as const
 
 const ArtPropsSchema = z.strictObject({
-  caption: z.string().default(""),
+  caption: richText("Caption under the picture, drawn in bold and wrapped to the width.").default(""),
   color: ColorSchema.optional(), // 絵の色（代表色の名前か #rrggbb。無ければテーマの絵の色）
 })
 

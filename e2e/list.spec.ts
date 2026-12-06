@@ -18,7 +18,7 @@ test("ツールボックスのリストで置くと、キャプションの見�
   // 行のダブルクリックは行の編集（リストの設定ではない）
   await list.getByRole("listitem").first().dblclick()
   const edit = page.getByRole("dialog", { name: "行の編集" })
-  await expect(edit.getByLabel("キャプション", { exact: true })).toHaveValue("牛乳")
+  await expect(edit.getByLabel("キャプション", { exact: true })).toHaveText("牛乳")
   await edit.getByLabel("キャプション", { exact: true }).fill("豆乳")
   await edit.getByRole("button", { name: "確定" }).click()
   await expect(list.getByRole("listitem").first()).toHaveText("豆乳")

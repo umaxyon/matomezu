@@ -12,6 +12,7 @@ const sheet = (id: string, state: AnswerSheet["state"], openedAt: string, binder
   id,
   book: "b1",
   binder,
+  pageType: "@matomezu/question:question",
   workroom: "r1",
   state,
   answers: {},
