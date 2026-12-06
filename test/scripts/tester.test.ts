@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process"
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { git, withLock } from "../../scripts/git-main"
+import { git } from "../../scripts/git-main"
 import {
   type Addressee,
   advance,
@@ -14,7 +14,14 @@ import {
   mergeTree,
   refOf,
 } from "../../scripts/integration"
-import { type Failure, HISTORY, queueDir, type StepResult } from "../../scripts/merge-queue"
+import {
+  type Failure,
+  HISTORY,
+  queueDir,
+  type Step,
+  type StepResult,
+  typecheckFailures,
+} from "../../scripts/merge-queue"
 import {
   bisect,
   countFlaky,
@@ -29,13 +36,13 @@ import {
   overdue,
   ownerlessDeadline,
   type Probe,
+  probeIn,
   RETRY_MINUTES,
   relaunchCmd,
   sentOf,
   sortFailures,
   type TesterOptions,
   type TesterState,
-  testerLock,
   trackOwnerless,
   unplacedReport,
 } from "../../scripts/tester"
@@ -132,11 +139,16 @@ test("流し直して通った物は揺れ、ほかは本物。流しきれな�
     { step: "unit", ok: false, failures: [f("unit", "t1")], log: "", rerun: "failed" },
     { step: "go", ok: false, failures: [f("go", "TestX")], log: "", rerun: "passed" },
     { step: "e2e", ok: true, failures: [], log: "", rerun: "none" },
+    // 落ちたのに落ちた物も理由も無い結果も、流しきれなかったとする
+    { step: "go", ok: false, failures: [], log: "/g", rerun: "none" },
   ]
   const { real, flaky, unrun } = sortFailures(results)
   expect([...real.keys()]).toEqual(["lint: w format x", "unit: w t1"])
   expect(flaky).toEqual([f("go", "TestX")])
-  expect(unrun).toEqual([{ step: "typecheck", why: "落ちたが、落ちたテストを読めない", log: "/t" }])
+  expect(unrun).toEqual([
+    { step: "typecheck", why: "落ちたが、落ちたテストを読めない", log: "/t" },
+    { step: "go", why: "落ちたが、落ちたテストを読めない", log: "/g" },
+  ])
 })
 
 test("同じテストが 2 回揺れたら回し、数を 0 に戻す", () => {
@@ -425,6 +437,35 @@ test("持ち主の居ない落ちの期限は、red と同じ時間か、main �
   expect(s.ownerless).toEqual({ since: t.toISOString(), unrun: [], told: true })
 })
 
+test("bisect の地点で、止められた・読めない・bun install が落ちた段は流しきれなかったと返し、読めた誤りは見分けで引く", async () => {
+  const q = mkdtempSync(join(tmpdir(), "tester-probe-"))
+  dirs.push(q)
+  execFileSync("git", ["init", "-q", q])
+  // 地点ごとに、typecheck の段が流す c.sh を変える
+  const point = (name: string, script: string) => {
+    writeFileSync(join(q, "c.sh"), script)
+    git(q, "add", "c.sh")
+    git(q, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", name)
+    return git(q, "rev-parse", "HEAD")
+  }
+  const hit = point("hit", "echo 'a.ts(1,2): error TS2322: bad'; exit 1")
+  const other = point("other", "echo 'b.ts(1,2): error TS2322: bad'; exit 1")
+  const unread = point("unread", "exit 1")
+  const killed = point("killed", "kill -KILL $$")
+  const typecheck: Step = { step: "typecheck", cmd: ["sh", "c.sh"], failures: typecheckFailures }
+  const steps = { install: ["true"], light: [typecheck], go: typecheck, e2e: typecheck }
+  const f: Failure = { step: "typecheck", where: "a.ts", title: "TS2322: bad" }
+  const key = "typecheck: a.ts TS2322: bad"
+  const probe = probeIn(q, join(q, "logs"), new Map([[key, f]]), steps)
+  expect(await probe(hit, [key])).toEqual(new Set([key]))
+  // ほかの誤りだけが読めたら、key は通った
+  expect(await probe(other, [key])).toEqual(new Set())
+  expect(await probe(unread, [key])).toMatchObject({ unrun: "落ちたが、落ちたテストを読めない", step: "typecheck" })
+  expect(await probe(killed, [key])).toMatchObject({ unrun: "シグナル SIGKILL で止められた", step: "typecheck" })
+  const noInstall = probeIn(q, join(q, "logs"), new Map([[key, f]]), { ...steps, install: ["false"] })
+  expect(await noInstall(hit, [key])).toMatchObject({ unrun: "bun install が落ちた", step: "install" })
+})
+
 test("テスターは、印が無く、テストの枠の外にいて、枠を使えるときだけ、テストの枠で起こし直す", () => {
   const self = ["/bun", "tester.ts", "--poll", "5"]
   const slice = (cmd: string[]) => ["systemd-run", "--scope", ...cmd]
@@ -433,13 +474,6 @@ test("テスターは、印が無く、テストの枠の外にいて、枠を�
   expect(relaunchCmd(self, false, true, slice)).toBeUndefined()
   // 枠を使えない所では、inSlice がコマンドをそのまま返す
   expect(relaunchCmd(self, false, false, cmd => cmd)).toBeUndefined()
-})
-
-test.skipIf(noFlock)("ほかの回がロックを持っていれば、待たずに main-side を返す", async () => {
-  const r = testerRepo()
-  const report = await withLock(testerLock(join(r.main, ".git")), () => once(r.o, r.deps()))
-  expect(report.kind).toBe("main-side")
-  expect(report.why).toStartWith("ほかのテスターの回が動いている")
 })
 
 test.skipIf(noFlock)(
