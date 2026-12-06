@@ -61,6 +61,9 @@ test("縮図は見える所の近くだけ描き、押すと大きく出す。�
   await expect(page.getByRole("heading", { level: 3 }).filter({ hasNot: page.getByText("書庫") })).toHaveText([
     "マークダウン",
   ])
+  // 紙を置かないタイプ（マークダウン）の縮図は、幅に合わせて上の部分を切り出す（縮図の枠の幅いっぱい・高さいっぱい）
+  const drawn = (await thumbs.first().locator("[data-example-drawn]").boundingBox())!
+  expect([Math.round(drawn.width), Math.round(drawn.height)]).toEqual([240, 170])
   await page.screenshot({ path: "test-results/examples-markdown.png" })
 
   // 書庫の検索で見つけた作例は、押すとツリーのその行を選び、開くと（ダブルクリック）大きく出る
