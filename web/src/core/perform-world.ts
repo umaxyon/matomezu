@@ -280,7 +280,7 @@ function withBoundGone(catalog: CoreCatalog, world: World, done: Extract<Perform
 
 // アクションの対象 target に、宛先 on の形が合わなければ、その断り（合えば undefined）。performIn と permittedIn の頭で、行の足りなさを見る前に同じ決まりで確かめる。
 // 書庫と利用者の設定は on を取らない。ブックは on.book、ページは on.page、アノテーションは on.page か、on.record と on.subject（アノテーションを受ける種類）を取る。
-// 対象の定義が足した種類（レコード）の on は、ここでは見ない
+// 対象の定義が足した種類（レコード）は on.record を取る（無ければ新しく作る）
 function onRefusal(
   catalog: CoreCatalog,
   target: ActionTarget | undefined,
@@ -292,6 +292,12 @@ function onRefusal(
     return { ok: false, reason: "refused", detail: `this action takes no on (its target is ${target}): leave on out` }
   if ("subject" in on && on.subject !== undefined && target !== "annotations")
     return { ok: false, reason: "refused", detail: "on.subject is only for an annotation action on a record" }
+  if (isRecordTarget(catalog, target) && given !== "on.record")
+    return {
+      ok: false,
+      reason: "refused",
+      detail: `this action (target: ${target}) takes on.record, or no on to make a new record; not ${given}`,
+    }
   if (target === "book" && given !== "on.book")
     return { ok: false, reason: "no-book", detail: `this action (target: book) takes on.book, not ${given}` }
   if (target === "page" && given !== "on.page")

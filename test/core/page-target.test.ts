@@ -370,6 +370,14 @@ test("宛先 on の形が対象に合わなければ、何が違うかを言っ�
       { reason: "refused", detail: "on.subject (the kind of the record) goes with on.record" },
     ],
     [
+      of(ticket),
+      { page: "p1" },
+      {
+        reason: "refused",
+        detail: `this action (target: ${ticket}) takes on.record, or no on to make a new record; not on.page`,
+      },
+    ],
+    [
       ADD,
       { record: "t1", subject: ticket },
       { reason: "refused", detail: "on.subject is only for an annotation action on a record" },
