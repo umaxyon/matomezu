@@ -440,10 +440,13 @@ export {
   parseHtml,
   visibleTextOf,
 } from "./html"
-export type { ShownRowsDef } from "./library"
 export {
   type BackyardBookEdit,
   MY_WORKDESK,
+  NO_ROW_TITLE,
+  type ShownChildRow,
+  type ShownRow,
+  type ShownRowsDef,
   shownBackyardsOf,
   withBackyardBook,
 } from "./library"

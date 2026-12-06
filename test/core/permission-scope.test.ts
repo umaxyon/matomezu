@@ -1,6 +1,7 @@
 // 許可スコープ（core/def/permission-scope.ts の scopeOf・pageScopeOf・libraryScopeOf）: アクションの宣言から、引数での所と、一覧が対象なら変えるブックとブックを作るかを出す
 import { expect, test } from "bun:test"
 import { libraryScopeOf, pageScopeOf, scopeOf } from "../../web/src/core/def/permission-scope"
+import { CORE_CATALOG } from "../support"
 
 test("許可スコープから所を出す: book は所なし、引数の名前はその値、関数はその返り値、無ければ分からない", () => {
   const args = { page: "p1", list: "k1", items: ["a", "b"] }
@@ -26,28 +27,32 @@ test("エントリ（entry）と作るページのタイプ（creates）は、�
 })
 
 test("book・books の引数の名前から変えるブックを出し、where に all-pages を書けばブックの全部を変える。文字でない値は外す", () => {
-  expect(libraryScopeOf({ book: "book" }, { book: "b1" })).toEqual({
+  expect(libraryScopeOf({ book: "book" }, { book: "b1" }, CORE_CATALOG)).toEqual({
     books: [{ book: "b1", where: {} }],
     creates: [],
   })
-  expect(libraryScopeOf({ book: "book", where: "all-pages" }, { book: "b1" })).toEqual({
+  expect(libraryScopeOf({ book: "book", where: "all-pages" }, { book: "b1" }, CORE_CATALOG)).toEqual({
     books: [{ book: "b1", where: { allPages: true } }],
     creates: [],
   })
-  expect(libraryScopeOf({ books: "books" }, { books: ["b1", 2, "b3"] })).toEqual({
+  expect(libraryScopeOf({ books: "books" }, { books: ["b1", 2, "b3"] }, CORE_CATALOG)).toEqual({
     books: [
       { book: "b1", where: {} },
       { book: "b3", where: {} },
     ],
     creates: [],
   })
-  expect(libraryScopeOf({ book: "book" }, { book: 1 })).toEqual({ books: [], creates: [] })
+  expect(libraryScopeOf({ book: "book" }, { book: 1 }, CORE_CATALOG)).toEqual({ books: [], creates: [] })
 })
 
 test("create はブックを作ると出す。関数はそのまま返し、unknown と書かないアクションは分からない（null）", () => {
-  expect(libraryScopeOf("create", { title: "x" })).toEqual({ books: [], creates: [{ kind: "book" }] })
+  expect(libraryScopeOf("create", { title: "x" }, CORE_CATALOG)).toEqual({ books: [], creates: [{ kind: "book" }] })
   const targets = { books: [{ book: "b9", where: {} }], creates: [] }
-  expect(libraryScopeOf(() => targets, {})).toBe(targets)
-  expect(libraryScopeOf("unknown", {})).toBeNull()
-  expect(libraryScopeOf(undefined, {})).toBeNull()
+  expect(libraryScopeOf(() => targets, {}, CORE_CATALOG)).toBe(targets)
+  // 関数は、機能台帳も受ける
+  expect(libraryScopeOf((_args, catalog) => (catalog === CORE_CATALOG ? targets : null!), {}, CORE_CATALOG)).toBe(
+    targets,
+  )
+  expect(libraryScopeOf("unknown", {}, CORE_CATALOG)).toBeNull()
+  expect(libraryScopeOf(undefined, {}, CORE_CATALOG)).toBeNull()
 })

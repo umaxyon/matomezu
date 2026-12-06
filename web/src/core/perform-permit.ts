@@ -95,7 +95,9 @@ export function permits(
     return asked(undefined, undefined, { record: subject, refs })
   }
   if (action.target === "library") {
-    const targets = args.success ? libraryScopeOf(action.permissionScope as AnyLibraryScope, args.data) : null
+    const targets = args.success
+      ? libraryScopeOf(action.permissionScope as AnyLibraryScope, args.data, ctx.catalog)
+      : null
     const found = targets ? libraryAsksOf(ctx.catalog, subject as Library, targets) : []
     if (found.length === 0) return asked(undefined, undefined)
     for (const a of found) {

@@ -96,14 +96,14 @@ export function RowIcon({
     (folderIcon ?? (open ? <FolderOpenIcon /> : <FolderIcon />))
   ) : row.kind === "binder" ? (
     binderIcon
-  ) : row.kind === "page" || row.kind === "record" ? (
+  ) : row.kind === "page" || row.kind === "shown" ? (
     typed
   ) : row.kind === "reference" ? (
     <ReferenceIcon icon={(row.referenceBinder ? binderIcon : undefined) ?? pageTypeIconOf(ui, row.type)} />
   ) : undefined
   return (
     <span className={picture === undefined ? className : `${className} ${styles.typed}`}>
-      {picture ?? (row.kind === "reference" ? null : row.kind === "record" ? PAGE : iconOf(row.kind))}
+      {picture ?? (row.kind === "reference" ? null : row.kind === "shown" ? PAGE : iconOf(row.kind))}
       {row.adminBook && (
         <span className={styles.rowCrown}>
           <CrownIcon width={className === styles.bigIcon ? 18 : 9} gold />

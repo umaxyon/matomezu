@@ -1,7 +1,7 @@
 // 呼んだ AI の作業机（ホストのエンジンが読む。AI の read_folder と参加の文に出す）と、ワークルームのワーカーブックの実のブックを引く所（書庫の画面の作業机 workdesks.ts と同じ引き方）
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Folders } from "../../../core/folders"
-import { systemFolderOf } from "../../../core/folders-tree"
+import { systemFolderIdOf } from "../../../core/folders-tree"
 import { idInText } from "../../../core/id-in-text"
 import { type RecordReader, type RecordSource, readerOf } from "../../../core/record-source"
 import { MY_WORKDESK, WORKROOMS } from "../library/system-folders"
@@ -61,7 +61,7 @@ export function myWorkdeskIn(catalog: CoreCatalog, source: RecordSource, folders
   ])
   const admin = adminWorkroomIn(read) === room ? adminBookIn(folders) : undefined
   const { found, own } = workerBookIn(catalog, read, folders, room)
-  const workrooms = Object.values(folders).find(f => systemFolderOf(f) === WORKROOMS.id)?.id
+  const workrooms = systemFolderIdOf(folders, WORKROOMS.id)
   const book = found === NO_WORKER_BOOK ? undefined : found.book
   const pages = found === NO_WORKER_BOOK ? 0 : found.pages.length
   const work = workroomWorkIn(catalog, read, room)

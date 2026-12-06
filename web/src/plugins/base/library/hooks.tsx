@@ -137,7 +137,7 @@ export const NO_FOLDER = "none"
 export function useFolderEntries(folder: string): readonly FolderEntry[] | typeof NO_FOLDER {
   const entries = useLibraryRows(folder, (s, naming) =>
     rowsIn(s, folder, naming, NOTHING_SHOWN).flatMap((r): FolderEntry[] =>
-      r.kind === "reference" || r.kind === "record" ? [] : [{ id: r.id, kind: r.kind, name: r.title }],
+      r.kind === "reference" || r.kind === "shown" ? [] : [{ id: r.id, kind: r.kind, name: r.title }],
     ),
   )
   return useMatomezuState(s => s.folders[folder] !== undefined) ? entries : NO_FOLDER

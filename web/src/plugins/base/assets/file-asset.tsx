@@ -2,7 +2,7 @@
 // ファイルからページを作れるプレゼンテーション（page-from-file.ts）を探してファイルをアセットの置き場に置くフックと、置いたアセットからページを作るフック
 import type { MessageKey } from "../../../core/catalog"
 import { freeTitle, titlesIn } from "../../../core/entry-titles"
-import { systemFolderOf } from "../../../core/folders-tree"
+import { systemFolderIdOf } from "../../../core/folders-tree"
 import { NO_PAGE } from "../../../core/stage"
 import { useT } from "../../../ui/i18n"
 import { useInstance, useReadState, useUiCatalog } from "../../../ui/store-context"
@@ -38,10 +38,11 @@ export function usePageFromAsset() {
     )
     if (same !== undefined) return { page: same, made: false }
     const state = read()
-    const into = Object.entries(state.folders).find(([, f]) => systemFolderOf(f) === maker.into)
-    if (!into) return NO_PAGE
-    const title = freeTitle(made.title, titlesIn(state, into[1], naming()))
-    const done = perform(PAGE_CREATE.id, { type: maker.type, ...made, title, folder: into[0] })
+    const into = systemFolderIdOf(state.folders, maker.into)
+    const folder = into === undefined ? undefined : state.folders[into]
+    if (into === undefined || !folder) return NO_PAGE
+    const title = freeTitle(made.title, titlesIn(state, folder, naming()))
+    const done = perform(PAGE_CREATE.id, { type: maker.type, ...made, title, folder: into })
     // 書庫が対象のアクションは常駐へ送ることがあるので、そのときは常駐の答えを待つ
     const finished = done.ok && "confirmed" in done ? await done.confirmed : done
     return finished.ok ? { page: finished.result.page, made: true } : NO_PAGE

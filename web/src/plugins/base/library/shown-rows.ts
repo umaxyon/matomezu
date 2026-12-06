@@ -4,7 +4,7 @@
 // 映したブックとその中の物は、画面の上ではそのシステムフォルダの下に在るとして、パンくず・ツリー・開いている所を出す（shownOver）
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Folder, Folders } from "../../../core/folders"
-import { foldersOver, systemFolderOf } from "../../../core/folders-tree"
+import { foldersOver, systemFolderIdOf, systemFolderOf } from "../../../core/folders-tree"
 import { ADMIN_BOOK } from "../participant/admin-book"
 import { type Workdesk, workdesksReadsOf } from "../participant/workdesks"
 import { NO_SHOWN_ROWS, type ShownRows, shownRowsReadsOf } from "./shown-row-defs"
@@ -21,7 +21,7 @@ export interface LibraryShown {
 }
 export const NOTHING_SHOWN: LibraryShown = { desks: NO_DESKS, backyards: NO_SHOWN_BACKYARDS, rows: NO_SHOWN_ROWS }
 
-// 書庫の画面がフォルダの下に映す物を出すのに読むレコードの種類（作業机と、映すレコード）。書庫の画面とそのコマンドの readsSubjects に書く
+// 書庫の画面がフォルダの下に映す物を出すのに読むレコードの種類（作業机と、映す行が読むレコード）。書庫の画面とそのコマンドの readsSubjects に書く
 export const libraryShownReadsOf = (catalog: CoreCatalog): readonly string[] => [
   ...new Set([...workdesksReadsOf(catalog), ...shownRowsReadsOf(catalog)]),
 ]
@@ -77,7 +77,10 @@ export const shownBackyardUnder = (shown: LibraryShown, row: Folder | undefined)
 // バックヤードの印 backyard を映しているシステムフォルダの行（映していない・行が無ければ undefined）
 function folderShowing(folders: Folders, shown: LibraryShown, backyard: string): Folder | undefined {
   for (const [mark, yard] of shown.backyards)
-    if (yard === backyard) return Object.values(folders).find(f => systemFolderOf(f) === mark)
+    if (yard === backyard) {
+      const id = systemFolderIdOf(folders, mark)
+      return id === undefined ? undefined : folders[id]
+    }
   return undefined
 }
 

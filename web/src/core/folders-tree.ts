@@ -73,6 +73,10 @@ function refFits(pages: Pages, folders: Folders, r: AnyEntryRef): boolean {
 export const systemFolderOf = (f: Folder | undefined): string | undefined =>
   f?.folderRole === "folder" && typeof f.systemFolder === "string" ? f.systemFolder : undefined
 
+// 印 mark のシステムフォルダの id（書庫の表に無ければ undefined）
+export const systemFolderIdOf = (folders: Folders, mark: string): string | undefined =>
+  Object.values(folders).find(f => systemFolderOf(f) === mark)?.id
+
 // エントリ entry が、ゴミ箱に入れず消さず上書きしないシステムフォルダか: 印の定義が機能台帳の systemFolders に在り、ゴミ箱の外に在る
 export const isKeptSystemFolder = (
   folders: Folders,

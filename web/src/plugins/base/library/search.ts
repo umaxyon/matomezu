@@ -36,7 +36,7 @@ export function foundRowsOf(
       if (row.title.toLocaleLowerCase().includes(word)) found.push({ ...row, holder, place })
       // 子の行を持つ映す行は、その名前を置き場所にして子の行を探す
       if (row.childRows) under(row.id, holder, [...place, row.title])
-      else if (row.kind !== "page" && row.kind !== "record")
+      else if (row.kind !== "page" && row.kind !== "shown")
         under(row.id, row.id, [...place, titleOf(library, "folder", row.id, naming) ?? NO_TITLE])
     }
   }

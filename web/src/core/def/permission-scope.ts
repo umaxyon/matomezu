@@ -1,5 +1,6 @@
 // 許可スコープ: アクションが変える所（Where）の宣言の形と、宣言と引数から所を出す関数。認可ステップとページのタイプは、行う前にこの所で問う
 import { z } from "zod"
+import type { CoreCatalog } from "../core-catalog"
 import { idRef } from "../id-ref"
 
 // 変える所。中身を変える所: page はページの id、ids はそのページの中の id を持つ物（アイテム・形の中身・ページのフィールドの中の物）の id、allPages はどのページも変える。
@@ -92,7 +93,7 @@ export type AnySettingsScope = { settings: string } | ((args: never) => readonly
 // （名前だけ・複製だけ・ロックだけなら、どれにも問わない）。ブックの中のページ・バインダなら、そのブックのそのエントリに、動かす・名前を変える・ロックを掛け外しするなら印 entriesChange を添えて。
 // ブックの外のページならそのページに、ブックの外のバインダなら中のページの全部に（名前だけ・複製だけ・設定の項目の値だけ・ロックだけなら問わない）、ページへの問いとして、エントリの変え方を where の entry に添えて）。
 // entry の動かす先のフォルダの id が入っている引数の名前を into に書けば、先がほかのブックかその中のとき、そのブックにも入るエントリとして問う。
-// 引数の名前で言えなければ、引数から変えるブックを返す関数を書く。行う前に変えるブックが分からなければ "unknown"（行った後の確かめだけで止める）
+// 引数の名前で言えなければ、引数から変えるブックを返す関数を書く（機能台帳も受ける。作例の id から作るページのタイプを引くときなど）。行う前に変えるブックが分からなければ "unknown"（行った後の確かめだけで止める）
 export type LibraryScope<A = unknown> =
   | "unknown"
   | { book: ArgsOfType<A, string>; where?: "all-pages" }
@@ -100,7 +101,7 @@ export type LibraryScope<A = unknown> =
   | { entry: ArgsOfType<A, string>; where: EntryWhere; into?: ArgsOfType<A, string> }
   | { entries: ArgsOfType<A, readonly string[]>; where: EntryWhere }
   | "create"
-  | ((args: A) => LibraryTargets)
+  | ((args: A, catalog: CoreCatalog) => LibraryTargets)
 
 // 書庫が対象のアクションが、名指したエントリをどう変えるか
 // （"copy" は、複製して隣に足す。エントリそのものは変えない。"settings" は、ステージエントリが持つ設定の項目の値だけを変える。"lock" は、ロックだけを掛け外しする）
@@ -127,12 +128,17 @@ export type AnyLibraryScope =
   | { entry: string; where: EntryWhere; into?: string }
   | { entries: string; where: EntryWhere }
   | "create"
-  | ((args: never) => LibraryTargets)
+  | ((args: never, catalog: CoreCatalog) => LibraryTargets)
 
 // 書庫の許可スコープから、引数 args で変えるブック（"unknown" なら null）
-export function libraryScopeOf(scope: AnyLibraryScope | undefined, args: unknown): LibraryTargets | null {
+export function libraryScopeOf(
+  scope: AnyLibraryScope | undefined,
+  args: unknown,
+  catalog: CoreCatalog,
+): LibraryTargets | null {
   if (scope === undefined || scope === "unknown") return null
-  if (typeof scope === "function") return (scope as (args: unknown) => LibraryTargets)(args)
+  if (typeof scope === "function")
+    return (scope as (args: unknown, catalog: CoreCatalog) => LibraryTargets)(args, catalog)
   if (scope === "create") return { books: [], creates: [{ kind: "book" }] }
   const a = args as Record<string, unknown>
   const named = (one: unknown, many: unknown): string[] =>

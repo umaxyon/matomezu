@@ -1,7 +1,7 @@
 // ex8 のページのタイプ「単語帳」: ページ 1 つがカードの束で、カードの文字はページのフィールド cards に持つ（置けるアイテムは無い）。
 // 自分のプレゼンテーション（カード）を持ち、ステージに紙を置かずにビューがカードを並べる。ページは紙を持ち、印刷プレビューでは 1 ページを紙 1 枚に描く
 
-import { PAGE_THEME, PAPER_IDS, z } from "matomezu"
+import { type ExampleDef, PAGE_THEME, PAPER_IDS, z } from "matomezu"
 import { kit } from "./kit"
 
 // 単語帳のテーマタイプ（自分で足す。単語帳はこれだけを使うので、選べるのは "all" のテーマと、黒板のテーマ）
@@ -52,10 +52,25 @@ export const DECK_PICKED = kit.definePluginStateOf<number>()({ id: "picked", sco
 // カードのプレゼンテーション: ステージに紙を置かない（ビューが描く広さとスクロールを持つ）
 export const CARDS = kit.definePresentation({ id: "cards", paper: false })
 
+// 作例（サンプルのフォルダに並ぶ）: 果物の単語帳。カードの言葉は利用者の言語で引く
+const FRUITS: ExampleDef = {
+  id: kit.name("fruits"),
+  title: kit.message("fruits"),
+  whenToUse: kit.message("To learn words by theme"),
+  aiDescription: "A deck of three fruit words.",
+  content: t => ({
+    paper: "@matomezu/base:a4",
+    orientation: "portrait",
+    cards: [t(kit.message("apple")), t(kit.message("orange")), t(kit.message("grape"))],
+  }),
+}
+
 export const DECK = kit.definePageType({
   id: "deck",
   version: 1,
   title: "deck",
+  examples: [FRUITS],
+  duplicatesPages: true, // カードは言葉だけで id を指さないので、ページを複製できる
   grouping: "none",
   paper: { allowed: PAPER_IDS, default: "@matomezu/base:a4", orientation: "portrait" },
   fields: { cards: z.array(z.string()).describe("The cards' words, in order").optional() }, // 無ければカードは無い
