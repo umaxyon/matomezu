@@ -215,6 +215,12 @@ export const DEFAULT_LAYOUT = defineLayout({
     tail: ["@matomezu/base:page-book-settings"],
   },
   contextMenus: {
+    "@matomezu/markdown:pane-context": [
+      "@matomezu/markdown:pane-show-source",
+      "@matomezu/markdown:pane-split-row",
+      "@matomezu/markdown:pane-split-column",
+      "@matomezu/markdown:pane-show-rendered",
+    ],
     "@matomezu/paper:paper-context": ["@matomezu/paper:paper-paste-at", "-", "@matomezu/flowchart:page-align"],
     "@matomezu/dir:node-context": [
       "@matomezu/dir:node-settings",
