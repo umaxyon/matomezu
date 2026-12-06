@@ -256,7 +256,7 @@ test("常駐が組んだこのホストの有効のプラグインと追加プ�
     ...dataOf([SAMPLE_BOOKS[0]!]),
     settings: null,
     plugins: [
-      { id: "ex1", version: "0.2.0", title: "Example 1", description: "Says hello", ui: "api/plugins/0/ui.js" },
+      { id: "ex1", version: "0.2.0", title: "Example 1", description: "Says hello", ui: "api/plugins/ex1/ui.js" },
       { id: "ex2", version: "1.0.0-beta.1", title: "Example 2", disabled: true, installed: true },
     ],
     enabledPlugins: enabled,

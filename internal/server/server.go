@@ -6,8 +6,9 @@
 //	POST /api/stop        常駐を止める                                                          … 要合言葉
 //	GET  /api/data        （?client= に窓の id を添えると、その窓が中身を持たないページの page はページメタだけの行。まだ名乗っていない窓は、何も中身を持たない） {"pages": [{"id", "page", "version"}], "folders": [{"id", "folder", "version"}], "settings", "annotations": {ページの id: [...]}, "records": {種類: {id: レコード}}, "counters": {種類: {区切り: 次の番号}}, "plugins": [{"id", "version", "title", "description", "ui", "css", "disabled", "installed"}], "enabledPlugins": [{"id", "version"}]（このホストの有効のプラグイン。ビルトインプラグインの版は常駐の版。SetBuild の前は無い）, "touched": {id: 時刻}, "participantCalls": {参加者の id: 最後に呼ばれた時刻}, "participantReady": [準備中でない参加者の id], "participantLive": {参加者の id: {"model", "branch"}}, "update": 新しい版の確かめの結果（update.go の UpdateStatus。SetUpdateCheck の前は無い）, "host": ホストどうしの入口の様子（hosts.go の HostStatus。SetHostEntrance の前は無い）, "unreadableBooks": [{"code", "plugin", "params"}]（読めないブックの warning。ゴミ箱の中も入り、読めない物のフォルダの中は入らない。行と同じ時点の物）, "pluginProblems": {"dropped": [{"id", "folder"}], "owners": {読めない物のフォルダの直下の物の id: [プラグインの id]}, "warned": [プラグインの id], "unmet": {プラグインの id: [足りない依存先]}}（設定画面の追加プラグインの行に出す問題。plugin_problems.go）, "pluginClosures": {プラグインの id: [依存先の id]}（画面が、追加プラグインごとにビルトインプラグインと依存先だけで見た目を組めるかを確かめる。plugin.Closures）, "recordAnnotations": [{"subject", "id", "annotations"}]（アノテーションの有るレコード。ビジターの窓には、見せる種類のレコードの見せる種類の物だけ）} 置いてあるブック（ゴミ箱のブックも）と設定、
 //	                      ブックごとのアノテーション、レコード（郵便も）と番号の表、追加プラグイン（ui と css は画面が読む道。css は無ければ空）、ブックに触れた（開いたか書いた）時刻（touched.go）  … 画面から
-//	GET  /api/plugins/{n}/ui.js   追加プラグインの n 番目の、画面で import() する JS（道には ?v= で追加プラグインの版を付けて配る）  … 画面から
-//	GET  /api/plugins/{n}/ui.css  追加プラグインの n 番目の CSS                                               … 画面から
+//	GET  /api/plugins/{id}/ui.js   追加プラグイン id（道の 1 段に包む）の、画面で import() する JS（道には ?v= で追加プラグインの版を付けて配る）  … 画面から
+//	GET  /api/plugins/{id}/ui.css  追加プラグイン id の CSS                                                                          … 画面から
+//	GET  /api/plugins/{id}/files/{path...}  追加プラグイン id のフォルダの files/ の中のファイル（plugin_files.go。無効の物は配らない）   … 画面から
 //	POST /api/plugins        {"dir"} 開発者プロジェクトのフォルダの追加プラグインを足す（同じ id なら入れ替える。無効に戻す）。{"ok", "id"} か {"ok": false, "reason"}  … 要合言葉
 //	POST /api/plugins/remove {"id"} 追加プラグインを外す。{"ok"} か {"ok": false, "reason"}                     … 要合言葉
 //	POST /api/plugins/install   {"dir"} 開発者プロジェクトのフォルダを保管庫フォルダの plugins に写して入れる（入れてあれば入れ替える。無効に戻す）。{"ok", "id"} か {"ok": false, "reason"}  … 要合言葉
@@ -123,9 +124,9 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -189,7 +190,8 @@ func Handler(o Options) http.Handler {
 	mux.Handle("GET /api/data", o.screenForVisitors(o.data))
 	mux.Handle("GET /api/search", o.screenForVisitors(o.search(true)))
 	mux.Handle("GET /api/events", o.screenForVisitors(o.events))
-	mux.Handle("GET /api/plugins/{n}/{file}", o.screenForVisitors(o.pluginFile))
+	mux.Handle("GET /api/plugins/{id}/{file}", o.screenForVisitors(o.pluginFile))
+	mux.Handle("GET /api/plugins/{id}/files/{path...}", o.screenForVisitors(o.pluginFolderFile))
 	mux.Handle("GET /cookie", http.HandlerFunc(o.giveCookie))
 	mux.HandleLAN("POST /cookie/code", sameOrigin(o.giveCookieByBrowserCode))
 	mux.Handle("POST /api/screen/code", o.screen(o.browserCodeAPI))
@@ -397,10 +399,10 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 	for i, p := range files {
 		plugins[i] = plugin{ID: p.ID, Version: p.Version, Title: p.Title, Description: p.Description, Disabled: p.Disabled, Installed: p.Installed}
 		if p.UI != nil {
-			plugins[i].UI = fmt.Sprintf("api/plugins/%d/ui.js?v=%d", i, v)
+			plugins[i].UI = fmt.Sprintf("api/plugins/%s/ui.js?v=%d", url.PathEscape(p.ID), v)
 		}
 		if p.CSS != nil {
-			plugins[i].CSS = fmt.Sprintf("api/plugins/%d/ui.css?v=%d", i, v)
+			plugins[i].CSS = fmt.Sprintf("api/plugins/%s/ui.css?v=%d", url.PathEscape(p.ID), v)
 		}
 	}
 	records, counters := o.Hub.Records()
@@ -424,8 +426,8 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 
 func (o Options) pluginFile(w http.ResponseWriter, r *http.Request) {
 	files, _ := o.Hub.Plugins()
-	n, err := strconv.Atoi(r.PathValue("n"))
-	if err != nil || n < 0 || n >= len(files) {
+	n := slices.IndexFunc(files, func(p PluginFiles) bool { return p.ID == r.PathValue("id") })
+	if n < 0 {
 		http.NotFound(w, r)
 		return
 	}

@@ -20,7 +20,8 @@ func TestScreenRoutesNeedTheScreenCookie(t *testing.T) {
 	routes := []struct{ method, path, body string }{
 		{"GET", "/api/data", ""},
 		{"GET", "/api/events", ""},
-		{"GET", "/api/plugins/0/ui.js", ""},
+		{"GET", "/api/plugins/a/ui.js", ""},
+		{"GET", "/api/plugins/a/files/x.svg", ""},
 		{"POST", "/api/perform", `{}`},
 		{"POST", "/api/view", `{}`},
 		{"POST", "/api/warnings", `{}`},
