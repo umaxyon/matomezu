@@ -669,6 +669,7 @@ func TestThePluginsNoticeTellsWhatMovedAndWhatCameBack(t *testing.T) {
 
 // 移した物の訳ごとの数は、番号・無いタイプ・原因の定義のプラグインの全部が同じ物を 1 つに数え、どれかが違えば別に数える（訳が初めて出た順）
 func TestMovedCountsSplitByTheirOwners(t *testing.T) {
+	t.Parallel()
 	moved := []engine.Moved{
 		{ID: "p1", Code: "W028"},
 		{ID: "p2", Code: "W028"},
