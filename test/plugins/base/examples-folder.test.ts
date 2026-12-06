@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test"
 import { withSystemFolders } from "../../../web/src/core/entries"
 import { type Folders, HOME_ID } from "../../../web/src/core/folders"
-import { EXAMPLES_FOLDER } from "../../../web/src/plugins/base/examples"
+import { EXAMPLE_COPY_OPEN, EXAMPLES_FOLDER } from "../../../web/src/plugins/base/examples"
 import { rowsIn } from "../../../web/src/plugins/base/library/library-rows"
 import { LIBRARY_SCREEN } from "../../../web/src/plugins/base/library/screen"
 import { foundRowsOf } from "../../../web/src/plugins/base/library/search"
@@ -39,10 +39,10 @@ test("サンプルのフォルダの下に、作例を名乗ったタイプの�
   const flowchart = rows.find(r => r.id === FLOWCHART)!
   expect(flowchart).toMatchObject({ kind: "record", childRows: true })
   expect(rowsIn(s, FLOWCHART, NAMING, shown()).map(r => [r.id, r.type])).toContainEqual([BRANCH, FLOWCHART])
-  // タイプの行は中へ入らない（holds は false）が、ツリーで開ける。作例の行は開けない
+  // タイプの行は中へ入らない（holds は false）が、ツリーで開ける。作例の行は開けず、選ぶとサンプルのフォルダを開いたまま選ぶ（持つ所はサンプルのフォルダ）
   const tree = treeRowsOf(s.folders, [HOME_ID, folder, FLOWCHART], false, shown())
   expect(tree.find(r => r.id === FLOWCHART)).toMatchObject({ holder: folder, holds: false, unfolded: true })
-  expect(tree.find(r => r.id === BRANCH)).toMatchObject({ holder: FLOWCHART, unfolded: NOT_UNFOLDABLE })
+  expect(tree.find(r => r.id === BRANCH)).toMatchObject({ holder: folder, unfolded: NOT_UNFOLDABLE })
 })
 
 test("書庫の検索は、作例の行を名前で見つけ、タイプの行を持つ所として示す", () => {
@@ -65,4 +65,15 @@ test("作例の行を開くと、その行を選ぶ（開くコマンドを名�
     pluginValueOf(state.getState().pluginValues, library, of)
   expect(value(LIBRARY_PICKED)).toBe(BRANCH)
   expect(value(LIBRARY_FOLDER)).toBe(folder)
+})
+
+test("書庫のスクリーンで作例を写すと、今日の日付フォルダにページができて、書庫を離れてそのページを開く", () => {
+  const { store } = setup()
+  const { state, actions } = store
+  actions.command("s1", "@matomezu/base:stage-split")
+  const library = state.getState().window.screens.find(s => s.def === LIBRARY_SCREEN.id)!.id
+  const run = actions.command as (at: string, id: string, args: unknown) => boolean
+  expect(run(library, EXAMPLE_COPY_OPEN.id, { example: BRANCH })).toBe(true)
+  expect(Object.values(state.getState().pages).filter(p => p.title === "分岐")).toHaveLength(1)
+  expect(state.getState().window.screens.some(s => s.def === LIBRARY_SCREEN.id)).toBe(false)
 })

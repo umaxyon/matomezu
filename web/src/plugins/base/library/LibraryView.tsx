@@ -671,20 +671,38 @@ function TreeNode({
               />
             </button>
           </div>
-          {open && <TreeRows folder={row.id} depth={depth + 1} handlers={handlers} />}
+          {open && (
+            <TreeRows
+              folder={row.id}
+              holder={row.childRows === true ? holder : row.id}
+              depth={depth + 1}
+              handlers={handlers}
+            />
+          )}
         </li>
       )}
     </RowPressOf>
   )
 }
 
-function TreeRows({ folder, depth, handlers }: { folder: string; depth: number; handlers: Handlers }) {
+// folder の中の行（holder は行を持つフォルダ。子の行を持つ映す行の下では、その行を持つフォルダ）
+function TreeRows({
+  folder,
+  holder,
+  depth,
+  handlers,
+}: {
+  folder: string
+  holder: string
+  depth: number
+  handlers: Handlers
+}) {
   const rows = useRowsIn(folder)
   if (rows.length === 0) return null
   return (
     <ul className={styles.rows}>
       {rows.map(row => (
-        <TreeNode key={row.id} row={row} holder={folder} depth={depth} handlers={handlers} />
+        <TreeNode key={row.id} row={row} holder={holder} depth={depth} handlers={handlers} />
       ))}
     </ul>
   )
