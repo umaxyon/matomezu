@@ -2,7 +2,7 @@
 // 中身ごと消す（根は消せない）・中身ごとほかのフォルダへ移す（付け替えと並びの入れ替え）・フォルダを開け閉めする・フォルダの直下を名前で並べる。
 // ページのフィールド root を書き換える。書き換えた行が紙に入らなければ断る。ディレクトリ構成図のプレゼンテーションについて来る
 import { z } from "zod"
-import type { CoreCatalog, Declined, ItemPage } from "../../../plugin-api"
+import { type CoreCatalog, type Declined, declined, type ItemPage } from "../../../plugin-api"
 import { contentIdMaker, growOf } from "../../base"
 import { addNodes, buildPaths, changeNode, moveNode, nodeOf, pathTo, removeNode, setClosed, sortFolder } from "./edit"
 import { dirFits } from "./fit"
@@ -15,7 +15,7 @@ const ON_DIRS = { presentations: [kit.name("dir")] }
 // ページ page の根と、根を替えたページを作る関数（ディレクトリ構成図のページでなければ断る。替えた行が紙に入らなければ断る）
 function dirOf(page: ItemPage, catalog: CoreCatalog) {
   const root = dirRootOf(page)
-  if (!root) return { declined: "the page is not a directory page" } as Declined
+  if (!root) return declined("the page is not a directory page")
   return {
     root,
     put: (next: DirFolder): ItemPage | Declined => {
