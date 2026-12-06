@@ -202,7 +202,7 @@ export const PAPER_EDIT = kit.defineCommand({
   id: "paper-edit",
   performs: [ITEM_UPDATE.id],
   permissionScope: "opened-page",
-  title: "Settings",
+  title: "Settings…",
   run: (ctx, a, { item }: { item: string }) => {
     if (!hasOpenedPage(ctx)) return
     const placed = findShape(ctx.page, item)

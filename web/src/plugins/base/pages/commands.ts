@@ -172,7 +172,21 @@ export const PAGE_SETTINGS = kit.defineCommand({
   id: "page-settings",
   performs: [PAGE_UPDATE.id, PAGE_LOCK.id, PAGE_UNLOCK.id],
   permissionScope: "opened-page",
-  title: "Page settings",
+  title: "Page settings…",
+  run: (ctx, a) => {
+    if (hasOpenedPage(ctx)) a.openDialog(PAGE_BOOK_SETTINGS_DIALOG.id, { tab: "page", page: ctx.page.id })
+  },
+  when: hasOpenedPage,
+})
+
+// 紙の右クリックのメニューの「設定…」: 開いているページ（ブックの外のページでも）を、設定のダイアログのページのタブで開く（ブックに入っていれば、ブックのタブも出す）。
+// ブックやページのロック中も開ける（ロックを外す鍵はダイアログにあり、ロック中の項目はダイアログが押せなくする）
+export const PAGE_BOOK_SETTINGS = kit.defineCommand({
+  id: "page-book-settings",
+  performs: [PAGE_UPDATE.id, PAGE_LOCK.id, PAGE_UNLOCK.id],
+  permissionScope: "opened-page",
+  denied: "runs",
+  title: "Settings…",
   run: (ctx, a) => {
     if (hasOpenedPage(ctx)) a.openDialog(PAGE_BOOK_SETTINGS_DIALOG.id, { tab: "page", page: ctx.page.id })
   },
@@ -184,7 +198,7 @@ export const PAGE_SETTINGS_OF = kit.defineCommand({
   id: "page-settings-of",
   performs: [PAGE_UPDATE.id, PAGE_LOCK.id, PAGE_UNLOCK.id],
   permissionScope: { page: "page" },
-  title: "Page settings",
+  title: "Page settings…",
   run: (ctx, a, { page }: { page: string }) => {
     const lineup = lineupIn(ctx)
     const found = lineup !== NO_LINEUP ? findPage(lineup, page) : NO_PAGE
@@ -252,7 +266,7 @@ export const PAGE_DUPLICATE_COMMAND = kit.defineCommand({
 export const PAGE_DELETE = kit.defineCommand({
   id: "page-delete",
   performs: [PAGE_REMOVE.id],
-  title: "Delete page...",
+  title: "Delete page…",
   run: (_ctx, a, { page }: { page: string }) => a.openDialog(PAGE_DELETE_DIALOG.id, { page }),
   permissionScope: { page: "page" },
   when: ctx => showsPageDelete(ctx.book, ctx.outsideBinder),
@@ -263,7 +277,7 @@ export const BINDER_SETTINGS = kit.defineCommand({
   id: "binder-settings",
   performs: [BINDER_UPDATE.id, BINDER_REMOVE.id],
   permissionScope: { entry: "binder" },
-  title: "Settings...",
+  title: "Settings…",
   run: (ctx, a, { binder }: BinderSettingsArgs) => {
     if (ctx.book !== NO_BOOK && findBinder(ctx.book, binder) !== NO_BINDER)
       a.openDialog(BINDER_SETTINGS_DIALOG.id, { binder })
@@ -316,7 +330,7 @@ export const BINDER_DELETE = kit.defineCommand({
   id: "binder-delete",
   performs: [BINDER_REMOVE.id],
   permissionScope: { entry: "binder" },
-  title: "Delete...",
+  title: "Delete…",
   run: (_ctx, a, { binder }: BinderSettingsArgs) => a.openDialog(BINDER_DELETE_DIALOG.id, { binder }),
   when: ctx => ctx.book !== NO_BOOK,
 })

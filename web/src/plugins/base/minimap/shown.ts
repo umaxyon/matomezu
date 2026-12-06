@@ -1,5 +1,5 @@
 // ミニマップを出すステージか: 紙を置いている（紙の全体を描く）か、スクロールする所で描いている（base/scroll-surface。中身の全体を描く。
-// told は、ビューがスクロールする所を知らせているか）。道具のアイコンの台・フッタメニューの地図・ミニマップの絵がそろってこれで決める
+// told は、ビューがスクロールする所を知らせているか）。右プレスメニューの台・フッタメニューの地図・ミニマップの絵がそろってこれで決める
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { NO_PAPER, paperOf, previewing, type Stage } from "../../../core/stage"
 import { scrollSurfaceOf } from "../scroll-surface"

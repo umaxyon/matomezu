@@ -4,6 +4,8 @@ import { definePluginUi } from "../../plugin-api/ui"
 import { TASKBOARD_PLUGIN } from "."
 import { TASKBOARD } from "./board/ui"
 import { WORKROOM_CURRENT_LINE, WORKROOM_TASK_COLUMNS } from "./current-ticket/ui"
+import { kit } from "./kit"
+import { MENU_ROW_ICONS } from "./menu-icons"
 import { PROJECT_LIST } from "./project-list/ui"
 import { PROJECT_SETTINGS_DIALOG } from "./project-settings"
 import { ProjectSettingsDialog } from "./project-settings/ui"
@@ -26,6 +28,11 @@ export const TASKBOARD_UI = definePluginUi(TASKBOARD_PLUGIN, {
     TICKET_QUESTION_OPENER,
   ],
   dialogViews: { [PROJECT_SETTINGS_DIALOG.id]: ProjectSettingsDialog },
+  commandIcons: {
+    [kit.name("project-board-show")]: MENU_ROW_ICONS.board,
+    [kit.name("story-board-show")]: MENU_ROW_ICONS.board,
+    [kit.name("story-map-show")]: MENU_ROW_ICONS.map,
+  },
 })
 
 declare module "../../core/catalog" {

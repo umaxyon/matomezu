@@ -1,4 +1,4 @@
-// 窓のステージ: base のいくつもの機能（道具のアイコン・編集ロック）が読む、窓の全部のステージ
+// 窓のステージ: base のいくつもの機能（右プレスメニュー・編集ロック）が読む、窓の全部のステージ
 import type { Stage } from "../../../core/stage"
 import type { WindowState } from "../../../core/window"
 

@@ -292,7 +292,7 @@ test("ほかのタイプのブックでは、ペインの並べ方のコマン�
   expect(LAYOUT_COMMANDS.filter(c => isShown(store, store.state.getState(), "s1", c))).toEqual([])
 })
 
-test("ページを切り替えても、紙を変えても、ステージに紙を置かない。紙で決まる倍率のコマンドは出さず、道具のアイコンのコマンドは出す（選択と鳥の組）", () => {
+test("ページを切り替えても、紙を変えても、ステージに紙を置かない。紙で決まる倍率のコマンドは出さず、右プレスメニューのコマンドは出す（選択と鳥の組）", () => {
   const { store, book } = markdownStore()
   const { state, actions } = store
   addPageIn(store, "s1", { type: "@matomezu/markdown:markdown", title: "ページ 2" })

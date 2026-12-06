@@ -1,7 +1,9 @@
 // 描画シェイプの見た目: アイテムごとのビューとアイコン
 import type { Point } from "../../../plugin-api"
 import { definePluginUi, defineWidget } from "../../../plugin-api/ui"
+import { MENU_ICONS } from "../../base/ui"
 import { SLIDE_PLUGIN } from "."
+import { SLIDE_PASTE_AT } from "./commands"
 import { ELLIPSE_ICON, FREE_LINE_ICON, RECTANGLE_ICON, STRAIGHT_LINE_ICON, TEXT_FRAME_ICON } from "./icons"
 import { kit } from "./kit"
 import { EllipseView, FreeLineView, RectangleView, StraightLineView, TextFrameView } from "./SlideItemViews"
@@ -35,6 +37,17 @@ export const SLIDE_UI = definePluginUi(SLIDE_PLUGIN, {
     [RECTANGLE.id]: { view: RectangleView, icon: RECTANGLE_ICON },
   },
   widgets: [SLIDE_LAYER, SLIDE_SHEET],
+  commandIcons: {
+    [SLIDE_PASTE_AT.id]: MENU_ICONS.paste,
+    [kit.name("slide-cut")]: MENU_ICONS.cut,
+    [kit.name("slide-copy")]: MENU_ICONS.copy,
+    [kit.name("slide-duplicate")]: MENU_ICONS.duplicate,
+    [kit.name("slide-to-front")]: MENU_ICONS.toFront,
+    [kit.name("slide-forward")]: MENU_ICONS.forward,
+    [kit.name("slide-backward")]: MENU_ICONS.backward,
+    [kit.name("slide-to-back")]: MENU_ICONS.toBack,
+    [kit.name("slide-delete")]: MENU_ICONS.delete,
+  },
 })
 
 declare module "../../../core/catalog" {

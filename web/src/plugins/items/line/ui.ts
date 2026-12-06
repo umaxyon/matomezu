@@ -1,5 +1,6 @@
 // 線の見た目: 形の並びを包むラインビューと形の上の〇（ui/connector.ts）、線の編集のダイアログ、線の既定の通り方の設定のコンポーネント
 import { type ConnectorUi, definePluginUi } from "../../../plugin-api/ui"
+import { MENU_ICONS } from "../../base/ui"
 import { LINE_PLUGIN } from "."
 import { kit } from "./kit"
 import { EditLineDialog } from "./LineDialog"
@@ -24,6 +25,9 @@ export const LINE_UI = definePluginUi(LINE_PLUGIN, {
   connectors: { [LINE.id]: LINE_CONNECTOR_UI },
   settingViews: LINE_SETTING_VIEWS,
   dialogViews: LINE_DIALOG_VIEWS,
+  commandIcons: {
+    [kit.name("line-edit")]: MENU_ICONS.settings,
+  },
 })
 
 declare module "../../../core/catalog" {

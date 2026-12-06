@@ -32,7 +32,7 @@ export const LINE_EDIT = kit.defineCommand({
   id: "line-edit",
   performs: [LINE_UPDATE.id],
   permissionScope: "opened-page",
-  title: "Settings",
+  title: "Settings…",
   run: (ctx, a, { item }: { item: string }) => {
     if (hasOpenedPage(ctx)) a.openDialog(LINE_EDIT_DIALOG.id, { page: ctx.page.id, item })
   },

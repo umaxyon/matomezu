@@ -145,3 +145,11 @@ test("パーツポジションで見る: そのプラグインの行がある区
   expect(sectionsOwnedBy(sections, "@ex/mint")).toEqual([sections[0], sections[2]] as ArrangeSection[])
   expect(sectionsOwnedBy(sections, "@ex/other")).toEqual([])
 })
+
+test("leadMenu の行（右プレスメニュー）は、パーツポジションの右クリックのメニューの区画に出ない（利用者は隠せない）", () => {
+  const ui = assembleUi(BUILTIN_UI)
+  const sections = arrangementOf(DEFAULT_LAYOUT, {}, ui.arrangeable, ui.widgets, new Set())
+  const menuRows = sections.filter(s => s.entry.kind === "contextMenu").flatMap(s => s.rows.map(r => r.id))
+  expect(menuRows.length).toBeGreaterThan(0)
+  for (const lead of DEFAULT_LAYOUT.leadMenu ?? []) expect(menuRows).not.toContain(lead)
+})

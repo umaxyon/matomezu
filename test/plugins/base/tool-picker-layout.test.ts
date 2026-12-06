@@ -1,4 +1,4 @@
-// 右ボタンの長押しの道具のアイコンとミニマップの置き方（base/tool-picker/layout.ts）: ミニマップは並びの外側（ポインタと反対の側）に並びと一緒に置き、
+// 右ボタンの長押しの右プレスメニューとミニマップの置き方（base/tool-picker/layout.ts）: ミニマップは並びの外側（ポインタと反対の側）に並びと一緒に置き、
 // 入らなければ出さない。離れたかは、アイコンとミニマップを合わせた枠から測る。開閉（core/stage.ts）
 
 import { describe, expect, test } from "bun:test"

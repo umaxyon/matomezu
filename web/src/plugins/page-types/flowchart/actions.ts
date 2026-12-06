@@ -192,7 +192,7 @@ export const PAGE_ALIGN_COMMAND = kit.defineCommand({
   id: "page-align",
   performs: [PAGE_ALIGN.id],
   permissionScope: "opened-page",
-  title: "Auto align",
+  title: "Auto align…",
   run: (ctx, a) => {
     if (hasOpenedPage(ctx)) a.openDialog(PAGE_ALIGN_DIALOG.id, { page: ctx.page.id })
   },

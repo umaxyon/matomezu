@@ -1,4 +1,4 @@
-// 道具のアイコンの置き方（画面の px）。基本はポインタの上に横並び、上端で入らなければ下。
+// 右プレスメニューの置き方（画面の px）。基本はポインタの上に横並び、上端で入らなければ下。
 // 左右の端で横に入らなければ縦並びにして、右端ならポインタの左（left）、左端なら右（right）。
 // 組の初めの道具（ブックを開いたときの道具）は並びの真ん中（偶数なら真ん中の前の方）に置き、ほかは組の順で残りの所に置く。
 // ミニマップ（大きさ map）は並びの外側（ポインタと反対の側）に並びと一緒に置く。上に並べるのは、ミニマップまで入るときだけ。
@@ -36,7 +36,7 @@ export function pickerSlots(at: Point, n: number, card: Size | typeof NO_MAP, vi
   return { ...toolSlots(at, n, card, view), buttons: [], outside: false }
 }
 
-// 道具のアイコンの置き方 layout に、m 個の右プレスボタンを足す（at はポインタの位置）
+// 右プレスメニューの置き方 layout に、m 個の右プレスボタンを足す（at はポインタの位置）
 export function withButtons(layout: PickerLayout, at: Point, m: number, view: Size): PickerLayout {
   if (m === 0) return layout
   const span = m * ICON + (m - 1) * GAP
@@ -70,7 +70,7 @@ function placeRow(layout: PickerLayout, x: number, tries: readonly number[], m: 
   return { ...layout, buttons: Array.from({ length: m }, (_, i) => ({ x: x + i * (ICON + GAP), y })) }
 }
 
-// 道具のアイコンとミニマップの置き方（右プレスボタンは足さない）
+// 右プレスメニューとミニマップの置き方（右プレスボタンは足さない）
 function toolSlots(at: Point, n: number, card: Size, view: Size): Omit<PickerLayout, "buttons" | "outside"> {
   const map = card
   const span = n * ICON + (n - 1) * GAP

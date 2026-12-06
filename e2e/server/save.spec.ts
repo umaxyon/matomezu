@@ -230,7 +230,7 @@ test("線は箱より手前に描かれ、選択の道具で押すと選ばれ�
   const q = at(150, 280)
   await page.mouse.click(q.x, q.y, { button: "right" })
   const menu = page.getByRole("menu")
-  await expect(menu.getByRole("menuitem")).toHaveText(["設定", "削除Delete"])
+  await expect(menu.getByRole("menuitem")).toHaveText(["右プレスメニューSpace", "設定…", "削除Delete"])
   await menu.getByRole("menuitem", { name: "削除" }).click()
   await expect(line("l2")).toHaveCount(0)
   // 箱 b を消すと、b から c の線も消える
@@ -273,8 +273,9 @@ test("ロック中のブックの名前とページタブに鍵が出る。鍵�
   await expect(page.getByRole("img", { name: "ロック中" })).toHaveCount(2)
   const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
   await page.mouse.click(paper.x + 30, paper.y + 40, { button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "ブックの設定" }).click()
+  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
   const dialog = page.getByRole("dialog", { name: "設定" })
+  await dialog.getByRole("tab", { name: "ブック" }).click()
   // ロック中は項目を押せず、鍵を外す方にすると押せる
   await expect(dialog.getByRole("textbox", { name: "ブックの名前" })).toBeDisabled()
   await dialog.getByRole("button", { name: "ブックのロックを外す" }).click()
@@ -287,7 +288,7 @@ test("ロック中のブックの名前とページタブに鍵が出る。鍵�
   await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2)
   await expect(page.getByRole("img", { name: "ロック中" })).toHaveCount(1)
   await page.mouse.click(paper.x + 30, paper.y + 40, { button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "ページの設定" }).click()
+  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
   const pageDialog = page.getByRole("dialog", { name: "設定" })
   await pageDialog.getByRole("button", { name: "ページのロックを外す" }).click()
   await pageDialog.getByRole("button", { name: "閉じる" }).click()

@@ -1,0 +1,58 @@
+// メニューの行に添えるコマンドのアイコンの共通の絵 MENU_ICONS: 物のメニューの型（編集・設定 | 切り取り・コピー・貼り付け・複製 | 重なり順 | 削除）の行と、
+// いくつものプラグインのメニューに出る行の絵。コマンドの持ち主のプラグインが、自分のコマンドに当てる（commandIcons）。1 つのプラグインだけが使う絵は、そのプラグインに置く
+import { GEAR_ICON } from "./gear-icon"
+import { icon } from "./icon"
+
+export const MENU_ICONS = {
+  // 設定（ダイアログを開く）
+  settings: GEAR_ICON,
+  // 書く・名前を変える・行を直す
+  edit: icon(<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />),
+  cut: icon(
+    <>
+      <circle cx="6" cy="6" r="3" />
+      <circle cx="6" cy="18" r="3" />
+      <path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12" />
+    </>,
+  ),
+  copy: icon(
+    <>
+      <rect x="9" y="9" width="11" height="11" rx="2" />
+      <path d="M5 15H4V4h11v1" />
+    </>,
+  ),
+  paste: icon(
+    <>
+      <rect x="8" y="2" width="8" height="4" rx="1" />
+      <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+    </>,
+  ),
+  duplicate: icon(
+    <>
+      <rect x="8" y="8" width="12" height="12" rx="2" />
+      <path d="M4 16V4h12M14 11v6M11 14h6" />
+    </>,
+  ),
+  // スクラップ（ページの一部を切り抜く）: 角の切り取り線
+  scrap: icon(<path d="M6 2v16h16M2 6h16v16" />),
+  delete: icon(<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />),
+  // 重なり順: 最前面へ・1 つ前へ・1 つ後ろへ・最背面へ
+  toFront: icon(
+    <>
+      <rect x="8" y="8" width="12" height="12" rx="1" />
+      <path d="M4 16V4h12" strokeDasharray="2 2" />
+    </>,
+  ),
+  forward: icon(<path d="M12 19V5M6 11l6-6 6 6" />),
+  backward: icon(<path d="M12 5v14M6 13l6 6 6-6" />),
+  toBack: icon(
+    <>
+      <rect x="4" y="4" width="12" height="12" rx="1" />
+      <path d="M20 8v12H8" strokeDasharray="2 2" />
+    </>,
+  ),
+  // 作る（新しいブック・フォルダ・ページ）
+  add: icon(<path d="M12 5v14M5 12h14" />),
+  // 元を開く（参照・スクラップの元）
+  source: icon(<path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" />),
+} as const

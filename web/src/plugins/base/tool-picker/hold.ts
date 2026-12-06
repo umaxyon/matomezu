@@ -1,4 +1,4 @@
-// 道具のアイコンを右ボタンの長押しで出すまでの時間（利用者の設定の項目）: 選べる時間はミリ秒の固定の並び。値は設定の画面のセレクトForm に出る文字で持つ
+// 右プレスメニューを右ボタンの長押しで出すまでの時間（利用者の設定の項目）: 選べる時間はミリ秒の固定の並び。値は設定の画面のセレクトForm に出る文字で持つ
 import { z } from "zod"
 import { kit } from "../kit"
 
@@ -7,7 +7,7 @@ const DEFAULT_HOLD_MS = 250
 
 export const TOOL_PICKER_HOLD = kit.defineSetting({
   id: "tool-picker-hold",
-  title: "Tool picker hold time (ms)",
+  title: "Right-press menu hold time (ms)",
   schema: z.enum(HOLD_MS_CHOICES),
   default: "250",
 })

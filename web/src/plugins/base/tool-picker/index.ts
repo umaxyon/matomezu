@@ -1,6 +1,6 @@
-// 道具のアイコン: ポインタのすぐ近くに道具のアイコンを並べて出し、押した道具にする（右ボタンの長押しか Space で開く）。
-// 道具を替えるコマンドと、開くコマンド（キーの既定は、ステージの範囲と、ステージを並べないスクリーンの範囲の Space）と、閉じるコマンド（キーの既定は、道具のアイコンが開いている間の範囲 picker の Escape と Space。
-// Space で開いた道具のアイコンは、もう一度 Space で閉じる）。どれもスクリーンから呼ぶコマンドで、呼ばれた所（ステージか、ステージを並べないスクリーン）の道具の組に向ける
+// 右プレスメニュー: ポインタのすぐ近くに道具のアイコンを並べて出し、押した道具にする（右ボタンの長押しか Space で開く）。
+// 道具を替えるコマンドと、開くコマンド（キーの既定は、ステージの範囲と、ステージを並べないスクリーンの範囲の Space）と、閉じるコマンド（キーの既定は、右プレスメニューが開いている間の範囲 picker の Escape と Space。
+// Space で開いた右プレスメニューは、もう一度 Space で閉じる）。どれもスクリーンから呼ぶコマンドで、呼ばれた所（ステージか、ステージを並べないスクリーン）の道具の組に向ける
 
 import type { ToolId } from "../../../core/catalog"
 import { NO_TOOL_SET } from "../../../core/tools"
@@ -22,7 +22,7 @@ export const TOOL_SET = kit.defineScreenCommand({
 export const TOOL_PICKER = kit.defineScreenCommand({
   id: "tool-picker",
   shownToVisitors: true,
-  title: "Tool picker",
+  title: "Right-press menu",
   run: (_ctx, a) => a.openPicker(null),
   when: ctx => ctx.toolSet !== NO_TOOL_SET,
 })
@@ -30,7 +30,7 @@ export const TOOL_PICKER = kit.defineScreenCommand({
 export const TOOL_PICKER_CLOSE = kit.defineScreenCommand({
   id: "tool-picker-close",
   shownToVisitors: true,
-  title: "Close tool picker",
+  title: "Close right-press menu",
   run: (_ctx, a) => a.closePicker(),
   when: ctx => pickerOpenOf(ctx),
 })
