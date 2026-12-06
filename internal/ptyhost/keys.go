@@ -15,6 +15,7 @@ type Draft struct {
 	pend    []byte // 前の Feed の終わりで切れた、エスケープの列の頭
 	paste   bool   // 括弧付きの貼り付けの中
 	keyed   bool   // 最後の Feed にキーがあった（マウスやフォーカスの知らせだけのときは false）
+	sent    bool   // 最後の Feed で、入力欄の物を Enter で送った
 }
 
 // Dirty は、下書きがあると見るか
@@ -23,9 +24,13 @@ func (d *Draft) Dirty() bool { return d.unknown || d.n > 0 }
 // Keyed は、最後の Feed に利用者のキーがあったか（打ち終えてからの間を数えるのに使う）
 func (d *Draft) Keyed() bool { return d.keyed }
 
+// Sent は、最後の Feed で、利用者が入力欄の物を Enter で送ったか
+func (d *Draft) Sent() bool { return d.sent }
+
 // Feed は、利用者の端末から読んだバイト b を読み、下書きを進める
 func (d *Draft) Feed(b []byte) {
 	d.keyed = false
+	d.sent = false
 	if len(d.pend) > 0 {
 		b = append(d.pend, b...)
 		d.pend = nil
@@ -75,7 +80,7 @@ var (
 func (d *Draft) control(r rune) {
 	switch r {
 	case '\r':
-		d.submit()
+		d.send()
 	case 0x03: // Ctrl+C: 入力欄を空にする
 		d.submit()
 	case 0x7f, 0x08:
@@ -108,6 +113,12 @@ func (d *Draft) back() {
 	if d.n > 0 {
 		d.n--
 	}
+}
+
+// send は、Enter。入力欄に何かあれば、それを送った
+func (d *Draft) send() {
+	d.sent = d.Dirty()
+	d.submit()
 }
 
 func (d *Draft) submit() {
@@ -227,7 +238,7 @@ func (d *Draft) kitty(params string) {
 	shift := mods > 0 && (mods-1)&1 != 0
 	switch {
 	case code == 13 && !ctrl && !alt && !shift:
-		d.submit()
+		d.send()
 	case code == 13:
 		d.add(1) // Shift+Enter などは改行を足す
 	case code == 27:

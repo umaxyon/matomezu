@@ -92,6 +92,17 @@ func TestGateCheck(t *testing.T) {
 		{"draft", func() *Gate { g := idle(); g.Keys([]byte("ab"), now.Add(-time.Minute)); return g }, "s1", VerdictWait},
 		{"just typed", func() *Gate { g := idle(); g.Keys([]byte("ab\x7f\x7f"), now.Add(-Quiet/2)); return g }, "s1", VerdictWait},
 		{"typed and erased a while ago", func() *Gate { g := idle(); g.Keys([]byte("ab\x7f\x7f"), now.Add(-Quiet)); return g }, "s1", VerdictType},
+		// /new のように会話を新しくするコマンドのあとは、次のフックまでどの会話か分からない
+		{"sent a command", func() *Gate { g := idle(); g.Keys([]byte("/new\r"), now.Add(-time.Minute)); return g }, "s1", VerdictWait},
+		{"sent, then the prompt hook", func() *Gate {
+			g := idle()
+			g.Keys([]byte("hi\r"), now.Add(-time.Minute))
+			g.Note(EventTurn, "s1")
+			g.Note(EventIdle, "s1")
+			return g
+		}, "s1", VerdictType},
+		{"enter on an empty input", func() *Gate { g := idle(); g.Keys([]byte("\r"), now.Add(-time.Minute)); return g }, "s1", VerdictType},
+		{"cleared with ctrl+c", func() *Gate { g := idle(); g.Keys([]byte("ab\x03"), now.Add(-time.Minute)); return g }, "s1", VerdictType},
 	}
 	for _, c := range cases {
 		if got := c.gate().Check(c.session, now); got != c.want {
