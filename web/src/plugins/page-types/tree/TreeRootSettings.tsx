@@ -1,8 +1,15 @@
 // 設定のダイアログのページのタブに、ツリーが足す根の項目: 根のキャプション・本文・本文を紙に描くか（ページのフィールド root）。
 // 変えたらすぐ、変えた物だけをアクション page-update の fields.root に書く（キャプションは Enter か焦点が外れたとき、本文は本文の入力Formから焦点が外れたときとダイアログを閉じるとき）。
-// 木が紙に入らないなどで断られたら、キャプションと本文は打った文字を残して理由を下に出し、本文を描くかはトーストで知らせる。disabled なら本文も書けなくする
+// 木が紙に入らないなどで断られたら、キャプションと本文は打った文字を残して理由を下に出し、本文を描くかはトーストで知らせる。disabled なら本文も書けなくする。
+// 書くまでの本文は書きかけ置き場に預ける（窓を読み直しても戻る）
 import { useState } from "react"
-import { NO_REFUSAL, type PageSettingsPaneProps, useMessages, usePerform } from "../../../plugin-api/ui"
+import {
+  NO_REFUSAL,
+  type PageSettingsPaneProps,
+  useHoldUnfinished,
+  useMessages,
+  usePerform,
+} from "../../../plugin-api/ui"
 import { BODY_MAX } from "../../base"
 import {
   CommitTextField,
@@ -28,6 +35,7 @@ export function TreeRootSettings({ page, disabled }: PageSettingsPaneProps) {
   const saved = root?.body ?? ""
   const [body, setBody] = useState<string | null>(null) // 打っている本文（打っていなければ null）
   const [bodyRefused, setBodyRefused] = useState<string | typeof NO_REFUSAL>(NO_REFUSAL)
+  const held = useHoldUnfinished(kit, { on: { page: page.id }, form: "root-body" }, saved, body ?? saved, setBody)
   // 根に patch を書く
   const write = (patch: { caption?: string; body?: string | null; showBody?: boolean }) =>
     perform(PAGE_UPDATE, { fields: { root: patch } }, { page: page.id })
@@ -35,7 +43,9 @@ export function TreeRootSettings({ page, disabled }: PageSettingsPaneProps) {
     if (body === null) return
     const why = body === saved ? NO_REFUSAL : refusalText(write({ body: body === "" ? null : body }))
     setBodyRefused(why)
-    if (why === NO_REFUSAL) setBody(null)
+    if (why !== NO_REFUSAL) return
+    held()
+    setBody(null)
   }
   useOnUnmount(commitBody)
   if (!root) return null

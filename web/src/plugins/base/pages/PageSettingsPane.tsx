@@ -1,6 +1,6 @@
 // 設定のダイアログのページのタブ: ページの鍵と、ページの名前・紙と向き・可変ページか（PaperControls.tsx）・ページのタイプが選んだページの設定の項目・タイプが足すコンポーネント（pageSettingsPanes）・削除のボタン。
 // どれも変えたらすぐ書く（名前は Enter か焦点が外れたとき）。名前が空か断られたら、打った文字を残して理由を下に出す。ほかの断りはトーストで知らせる。
-// 鍵はすぐ page-lock・page-unlock を行う。認可ステップが page-update を止めていれば（ロックなど）鍵のほかを押せない。
+// 鍵はすぐ page-lock・page-unlock を行う（認可ステップが止めていれば押せない）。認可ステップが page-update を止めていれば（ロックなど）鍵のほかを押せない。
 // ページを削除するボタンは、ページがブックに入っているときだけ出す（ブックの外のページを捨てるのは、書庫の画面）。認可ステップが page-remove を止めていれば押せない。
 // 上に重ねたモーダルで確かめてから page-remove を行う（中身ごと消え、戻せないため）。消せたらダイアログを閉じる
 
@@ -35,6 +35,9 @@ export function PageSettingsPane({ page: id, onClose }: { page: string; onClose(
   const update = useAllowed(PAGE_UPDATE.id, { page: id })
   const blocked = !update.ok && update.permission !== NO_PERMISSION
   const removable = useAllowed(PAGE_REMOVE.id, { page: id }).ok
+  const lockable = useAllowed(found !== NO_PAGE && found.locked === true ? PAGE_UNLOCK.id : PAGE_LOCK.id, {
+    page: id,
+  }).ok
   const [confirming, setConfirming] = useState(false)
   const settings = useSettingControls({ of: "page", page: found })
   if (found === NO_PAGE) return null
@@ -56,7 +59,12 @@ export function PageSettingsPane({ page: id, onClose }: { page: string; onClose(
         lead={
           <div className={rowClass}>
             <span>{t(locked ? "Unlock page" : "Lock page")}</span>
-            <LockToggle locked={locked} label={t(locked ? "Unlock page" : "Lock page")} onChange={lock} />
+            <LockToggle
+              locked={locked}
+              label={t(locked ? "Unlock page" : "Lock page")}
+              onChange={lock}
+              disabled={!lockable}
+            />
           </div>
         }
         disabled={blocked}

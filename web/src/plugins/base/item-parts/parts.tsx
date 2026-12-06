@@ -58,7 +58,7 @@ export function usePageThemes(): ThemeDef[] {
 // テーマが無いときの値（ページを描いていない）
 export const NO_THEME = "none"
 
-// 描いているページのテーマの id（設定のダイアログの下書きを重ねたページで決める。ページを描いていなければ NO_THEME）
+// 描いているページのテーマの id（ダイアログの下書きを重ねたページで決める。ページを描いていなければ NO_THEME）
 export function usePageTheme(): string {
   const catalog = useCatalog().core
   const page = useShownPage()
