@@ -58,6 +58,7 @@ function ready() {
       tags: string[]
       priority: string
       volume: string
+      assignees: string[]
       updatedAt: string
       project: string
     }[]
