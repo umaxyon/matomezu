@@ -66,6 +66,42 @@ test("箱の右クリックの「AIに伝える」で箱のそばにスタンド
   await expect(notesShown(page)).toHaveCount(0)
 })
 
+// 8×6 の PNG（貼り付けに使う）
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAGCAIAAABxZ0isAAAAEUlEQVR4nGNQaFiAFTEMpAQAfZU8AWKo3u8AAAAASUVORK5CYII="
+
+test("スタンドの文のテキストFormに画像を貼ると縮めた絵で添わり、伝言で付けると吹き出しに画像の数が出る。開き直すと絵が見え、外して再送すると数が消える", {
+  tag: "@chromium",
+}, async ({ page }) => {
+  await openFirstBook(page)
+  await addBox(page, 200, 150, "一")
+  await openTell(page, items(page).filter({ hasText: "一" }))
+  const text = noteText(tellStand(page))
+  await text.fill("この画面を見て")
+  await text.evaluate(async (el, png) => {
+    const bytes = Uint8Array.from(atob(png), c => c.charCodeAt(0))
+    const data = new DataTransfer()
+    data.items.add(new File([bytes], "shot.png", { type: "image/png" }))
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }))
+  }, PNG)
+  await expect(tellStand(page).getByRole("list", { name: "画像" }).getByRole("listitem")).toHaveCount(1)
+  // 貼っても文は消えない
+  await expect(text).toHaveValue("この画面を見て")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toHaveText("この画面を見て🖼 1")
+  await bubble.click()
+  const thumbs = noteStand(page).getByRole("list", { name: "画像" }).getByRole("listitem")
+  await expect(thumbs).toHaveCount(1)
+  await page.screenshot({ path: "e2e/.results/note-images.png" })
+  await noteStand(page).getByRole("button", { name: "画像 1 を外す" }).click()
+  await expect(thumbs).toHaveCount(0)
+  await noteStand(page).getByRole("button", { name: "再送" }).click()
+  await expect(noteStand(page)).toHaveCount(0)
+  await expect(bubble).toHaveText("この画面を見て")
+})
+
 test("「読んだら消す」は開くとオンで、文が空の間は押せない。付けた伝言のスタンドで外し・付け直せ、オンの伝言は AI が読むと消える", async ({
   page,
 }) => {

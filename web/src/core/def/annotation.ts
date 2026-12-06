@@ -21,6 +21,9 @@ export interface AnnotationDef<P extends z.ZodType = z.ZodType, Tt extends strin
   aiBrief?(props: z.output<P>): string
   // 期限の時点（ISO の時刻。無ければ、期限は無い）。setting は利用者の設定の項目 id の値（無ければ既定）。期限の過ぎた物は残らない（core/annotation.ts の unexpired）
   expiresAt?(props: z.output<P>, setting: (id: string) => unknown): string | null
+  // props が指すアセットの id（答えない画像は指されないアセットになり、常駐の起動のときに消える。core/assets.ts の assetsInUse）。
+  // 形を確かめる前の props を受ける（読めない形なら投げてよい。投げたら数えきれないとして、常駐は消さない）
+  assetsOf?(props: unknown): readonly string[]
 }
 
 export function defineAnnotation<const Id extends string, P extends z.ZodType>(

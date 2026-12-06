@@ -37,6 +37,13 @@
   flex: 1;
   min-width: 0;
 }
+/* 吹き出しの文の後ろの、添えた画像の数 */
+.imageCount {
+  margin-left: 6px;
+  color: var(--skin-accent);
+  font-weight: bold;
+  white-space: nowrap;
+}
 /* たたんだ伝言の絵（物の右上の角） */
 .folded {
   display: grid;
