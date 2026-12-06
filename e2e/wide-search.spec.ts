@@ -5,7 +5,6 @@ import { aiPerform, fullIds } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { leftSidePanel } from "./helpers/side-panel"
 import { storedRecords } from "./helpers/stored"
-import { showProjectBoard } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
 const PROJECT = "@matomezu/taskboard:project"
@@ -38,7 +37,6 @@ async function setup(page: Page, word: string) {
 // setup のあと、プロジェクトボードを見せる（絞る前からチケットカードを見る物）
 async function setupOnBoard(page: Page, word: string) {
   const made = await setup(page, word)
-  await showProjectBoard(page.locator(`[data-board="${made.project}"]`))
   return made
 }
 
@@ -163,7 +161,6 @@ test("ストーリーのボードを見ている間に、そのストーリー�
     await page.getByRole("menuitem", { name: "ストーリーのボード表示" }).click()
     await expect(shown).toContainText(name === "えーの中" ? "ストーリーA" : "ストーリーB")
   }
-  await showProjectBoard(board)
   await toStoryBoard("えーの中")
 
   // ストーリー A のボードで、ストーリー B のチケットに当てると、プロジェクトボードになる

@@ -170,12 +170,13 @@ test("カードに塞がれた矢印を見つける（カードを動かした�
   expect(blockedArrows(stories)).toEqual([{ from: "g", to: "j" }])
 })
 
-test("見せる物は、覚えていなければストーリーの地図。無くなったストーリーのボードもストーリーの地図", () => {
+test("見せる物は、覚えていなければプロジェクトボード。無くなったストーリーのボードもプロジェクトボード", () => {
   const stories = [story("a", 0, 0)]
-  expect(shownBoardOf(undefined, stories)).toEqual(STORY_MAP_SHOWN)
+  expect(shownBoardOf(undefined, stories)).toEqual(PROJECT_BOARD_SHOWN)
+  expect(shownBoardOf(STORY_MAP_SHOWN, stories)).toEqual(STORY_MAP_SHOWN)
   expect(shownBoardOf(PROJECT_BOARD_SHOWN, stories)).toEqual(PROJECT_BOARD_SHOWN)
   expect(shownBoardOf({ kind: "story", story: "a" }, stories)).toEqual({ kind: "story", story: "a" })
-  expect(shownBoardOf({ kind: "story", story: "gone" }, stories)).toEqual(STORY_MAP_SHOWN)
+  expect(shownBoardOf({ kind: "story", story: "gone" }, stories)).toEqual(PROJECT_BOARD_SHOWN)
   const tickets = [{ id: "1", story: "a" }, { id: "2" }]
   expect(ticketsOfBoard(tickets, { kind: "story", story: "a" }).map(t => t.id)).toEqual(["1"])
   expect(ticketsOfBoard(tickets, PROJECT_BOARD_SHOWN).map(t => t.id)).toEqual(["1", "2"])
