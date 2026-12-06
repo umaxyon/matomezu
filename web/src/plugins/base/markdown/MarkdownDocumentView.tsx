@@ -4,7 +4,8 @@
 //   data-markdown-document: 文書の根。data-soft-break に、段落の中の改行 1 つの見せ方（SoftBreak）を持つ
 //   data-markdown-block: いちばん外のブロック。値は描いたときの原文の頭の位置で、中身が同じなら描き直さないので、上に書くとずれる（読む側が今の位置との差で直す）。何番目のブロックかは並びで決まる
 //   data-markdown-fragment: 飛ぶ先（見出し・脚注）の名前
-//   data-markdown-at: 原文と同じ字の並びの文中の字。値は原文の中の頭の位置で、block と同じく中身が同じなら描き直さないのでずれる（検索の当たりを光らせる側が今の位置との差で直す）
+//   data-markdown-at: 字（文中の字・コード・生の HTML）を見える字と原文の対応（MarkdownRun）ごとに割った要素。値は原文の中の頭の位置で、block と同じく中身が同じなら描き直さないのでずれる（検索の当たりを光らせる側が今の位置との差で直す）
+//   data-markdown-end: 対応が置き換え（エスケープ・文字参照など）の要素だけに付く、原文の中の終わりの位置（無ければ、原文と字ごとに 1:1 で、終わりは頭と字の数で決まる）
 //   文書の根の直下の section: 脚注の節（印刷の測りが、本文のブロックと分けて測る）
 // 文中の言葉のリンク（wordLinks。原文の位置の一覧と、押したときに行き先と押したリンクの要素を受ける onWordLink。word-links.ts）は、一覧の中の、そのブロックに収まる物の位置が変わったブロックだけを描き直す（data-markdown-word-link: 値は行き先）。
 // いちばん外のブロックは、中身が変わったものだけを描き直す（block-keys.ts）。段落の中の改行 1 つを改行にするか空白にするか（softBreak）は、描き直さずに見た目（CSS）で変える。
@@ -26,8 +27,9 @@ import { linkTarget } from "../utils/link-target"
 import { blockKeys } from "./block-keys"
 import { drawsMarkdownImage, footnoteFragment, footnoteRefFragment } from "./link-target"
 import styles from "./MarkdownDocumentView.module.css"
-import type { MarkdownBlock, MarkdownDocument, MarkdownInline, MarkdownTableCell } from "./parse"
+import type { MarkdownBlock, MarkdownDocument, MarkdownInline, MarkdownRun, MarkdownTableCell } from "./parse"
 import type { SoftBreak } from "./soft-break"
+import { isSameRun, splitByRuns } from "./source-runs"
 import { isSourceText } from "./visible-text"
 import { splitWords, type WordLink } from "./word-links"
 
@@ -198,7 +200,7 @@ function Block({ block, place = "inside" }: { block: MarkdownBlock; place?: "top
       return (
         <pre {...at} className={styles.code}>
           <code>
-            <Highlighted code={block.value} language={block.lang} />
+            <Highlighted code={block.value} language={block.lang} runs={block.runs} />
           </code>
         </pre>
       )
@@ -208,7 +210,7 @@ function Block({ block, place = "inside" }: { block: MarkdownBlock; place?: "top
     case "html":
       return (
         <pre {...at} className={styles.html}>
-          <Highlighted code={block.value} language="html" />
+          <Highlighted code={block.value} language="html" runs={block.runs} />
         </pre>
       )
     case "table": {
@@ -245,9 +247,10 @@ function Inlines({ inlines }: { inlines: readonly MarkdownInline[] }) {
 function Inline({ inline }: { inline: MarkdownInline }): ReactNode {
   const words = useContext(WordLinkContext)
   switch (inline.kind) {
-    // 原文と同じ字の並びの字は、原文の中の頭の位置を data-markdown-at に付ける（検索の当たりを光らせる側が引く）。リンクにする所があれば、その所で割る
+    // 原文と同じ字の並びの字は、原文の中の頭の位置を data-markdown-at に付ける（検索の当たりを光らせる側が引く）。リンクにする所があれば、その所で割る。
+    // ほかの字（エスケープ・文字参照を含む字）は、見える字と原文の対応ごとに割る
     case "text": {
-      if (!isSourceText(inline)) return <EmojiText text={inline.value} />
+      if (!isSourceText(inline)) return <Runs value={inline.value} runs={inline.runs} />
       const head = inline.range.start - (words?.start ?? 0)
       const own = words?.links.filter(l => l.at >= head && l.at + l.length <= head + inline.value.length) ?? []
       if (!words || own.length === 0)
@@ -302,7 +305,7 @@ function Inline({ inline }: { inline: MarkdownInline }): ReactNode {
     case "inlineCode":
       return (
         <code className={styles.inlineCode}>
-          <EmojiText text={inline.value} />
+          <Runs value={inline.value} runs={inline.runs} />
         </code>
       )
     case "break":
@@ -343,18 +346,44 @@ function Inline({ inline }: { inline: MarkdownInline }): ReactNode {
   }
 }
 
-// コードを色付けした字の並び（色の無い字はそのまま、色のある字は色の種類のテーマキー markdown-code-color-<種類> の色の span。色の種類は data-code-color にも付ける）
-function Highlighted({ code, language }: { code: string; language: string | undefined }) {
-  const spans = useMemo(() => highlightCode(code, language), [code, language])
-  return spans.map((s, i) =>
-    s.color === "plain" ? (
-      // biome-ignore lint/suspicious/noArrayIndexKey: 並びはコードの中身だけで決まり、並べ替えない
-      <EmojiText key={i} text={s.text} />
-    ) : (
-      // biome-ignore lint/suspicious/noArrayIndexKey: 並びはコードの中身だけで決まり、並べ替えない
-      <span key={i} data-code-color={s.color} style={{ color: `var(--markdown-code-color-${s.color})` }}>
-        <EmojiText text={s.text} />
-      </span>
-    ),
-  )
+// 見える字と原文の対応 run の要素に付ける目印（data-markdown-at と、置き換えなら data-markdown-end）
+const runMarks = (run: MarkdownRun) => ({
+  "data-markdown-at": run.range.start,
+  ...(isSameRun(run) ? {} : { "data-markdown-end": run.range.end }),
+})
+
+// 見える字 value を、原文との対応 runs ごとの要素に割って描く
+function Runs({ value, runs }: { value: string; runs: readonly MarkdownRun[] }) {
+  return runs.map(run => (
+    <span key={run.at} {...runMarks(run)}>
+      <EmojiText text={value.slice(run.at, run.at + run.length)} />
+    </span>
+  ))
+}
+
+// コードを色付けした字の並び（色の無い字はそのまま、色のある字は色の種類のテーマキー markdown-code-color-<種類> の色の span。色の種類は data-code-color にも付ける）。
+// 色の並びを、原文との対応 runs ごとの要素に割って入れる
+function Highlighted({
+  code,
+  language,
+  runs,
+}: {
+  code: string
+  language: string | undefined
+  runs: readonly MarkdownRun[]
+}) {
+  const split = useMemo(() => splitByRuns(highlightCode(code, language), runs), [code, language, runs])
+  return split.map(({ run, pieces }) => (
+    <span key={run.at} {...runMarks(run)}>
+      {pieces.map(p =>
+        p.color === "plain" ? (
+          <EmojiText key={p.head} text={p.text} />
+        ) : (
+          <span key={p.head} data-code-color={p.color} style={{ color: `var(--markdown-code-color-${p.color})` }}>
+            <EmojiText text={p.text} />
+          </span>
+        ),
+      )}
+    </span>
+  ))
 }
