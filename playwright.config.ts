@@ -7,6 +7,8 @@ import type { HostOptions, TestOptions } from "./e2e/fixtures"
 export default defineConfig<TestOptions, HostOptions>({
   testDir: "e2e",
   outputDir: "e2e/.results",
+  // ワーカーごとに常駐と Chrome を 1 つずつ立てるので、並べる数でメモリが決まる。既定（コアの数の半分）に任せず数を決める
+  workers: Number(process.env.MATOMEZU_E2E_WORKERS) || 6,
   // 止まった所を書くレポーターを、手元とキューで同じに掛ける。json の報告はファイルを頼まれたとき（取り込みのキュー）だけ足す
   reporter: [
     ["list"],

@@ -2,7 +2,7 @@
 // 通らなかったテストごとに、ステップの木（Playwright の呼び出し・expect・fixture）の終わりの行を、場所とかかった時間つきで
 // そのテストの出力のフォルダ（error-context.md の隣）の stopped-at.md に書き、list の出力にも出す。
 // json の報告と error-context は、toPass が飲んだ中の呼び出しや、場所の無い時間切れ（"Test timeout of 30000ms exceeded." だけ）では、どこで止まったかを持たない。
-// MATOMEZU_E2E_STOPPED_AT にファイルを置くと、落ちたテストの「e2e のファイル:行」から、止まった所の 1 行を引く json をそこに書く（取り込みのキューが落ちに添える）
+// MATOMEZU_E2E_STOPPED_AT にファイルを置くと、落ちたテストの「e2e のファイル:行」から、止まった所の 1 行を引く json をそこに書く（テスターが落ちに添える）
 import { writeFileSync } from "node:fs"
 import { dirname, join, relative } from "node:path"
 import type { FullConfig, Reporter, TestCase, TestResult, TestStep } from "@playwright/test/reporter"

@@ -46,7 +46,7 @@ func TestHeardContextUseReachesTheSessionsParticipant(t *testing.T) {
 	if got := hub.ParticipantLive()[p1].ContextUse; got != noContextUse {
 		t.Fatalf("live after unknown = %+v", got)
 	}
-	for _, bad := range []string{`{"sessionId":"S1"}`, `{"sessionId":"S1","contextUse":"x"}`, `{"sessionId":"S1","contextUse":[1]}`} {
+	for _, bad := range []string{`{"sessionId":"S1","event":"x"}`, `{"sessionId":"S1","contextUse":"x"}`, `{"sessionId":"S1","contextUse":[1]}`} {
 		req, _ := http.NewRequest("POST", s.URL+"/api/ai/context-use", strings.NewReader(bad))
 		req.Header.Set("Authorization", "Bearer secret")
 		res, err := http.DefaultClient.Do(req)

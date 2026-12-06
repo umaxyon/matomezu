@@ -28,9 +28,9 @@ async function connectHosts(page: Page) {
   await expect(page.getByText("ほかのホスト")).toBeVisible()
 }
 
-test("待ち受けアドレスを手で入れて頼み、届かなければ「つながりません」。［やり直す］で選び直しに戻る", {
-  tag: "@net",
-}, async ({ page }) => {
+test("待ち受けアドレスを手で入れて頼み、届かなければ「つながりません」。［やり直す］で選び直しに戻る", async ({
+  page,
+}) => {
   await connectHosts(page)
   await page.getByRole("button", { name: "ホストをつなぐ" }).click()
   const dialog = page.getByRole("dialog", { name: "ホストをつなぐ" })
@@ -44,7 +44,7 @@ test("待ち受けアドレスを手で入れて頼み、届かなければ「�
   await expect(dialog.getByText("見つかったホスト")).toBeVisible()
 })
 
-test("ほかのホストから届いた頼みはしおりに出て、ダイアログで断ると消える", { tag: "@net" }, async ({ page }) => {
+test("ほかのホストから届いた頼みはしおりに出て、ダイアログで断ると消える", async ({ page }) => {
   await connectHosts(page)
   await userPerform(
     page,
@@ -68,9 +68,9 @@ test("ほかのホストから届いた頼みはしおりに出て、ダイア�
   await expect(bookmark).toBeHidden()
 })
 
-test("常駐が足したペアリングしたホストの頼みを「頼みとして受ける」に替えると、常駐に残り、読み直しても替わったまま", {
-  tag: "@net",
-}, async ({ page }) => {
+test("常駐が足したペアリングしたホストの頼みを「頼みとして受ける」に替えると、常駐に残り、読み直しても替わったまま", async ({
+  page,
+}) => {
   await connectHosts(page)
   await userPerform(
     page,
@@ -117,9 +117,9 @@ test("常駐が足したペアリングしたホストの頼みを「頼みと�
   await expect(page.getByRole("img", { name: "AI 用ホストリストから隠しています" })).toBeVisible()
 })
 
-test("つながらないホストを片付けるダイアログは、7 日より前につながった物にチェックを付けて開き、［解く］でチェックした物だけを解く", {
-  tag: "@net",
-}, async ({ page }) => {
+test("つながらないホストを片付けるダイアログは、7 日より前につながった物にチェックを付けて開き、［解く］でチェックした物だけを解く", async ({
+  page,
+}) => {
   await connectHosts(page)
   // つながっていないホストが無いうちは、片付けのアイコンは出ない
   await expect(page.getByRole("button", { name: "つながらないホストを片付ける" })).toBeHidden()
@@ -145,7 +145,7 @@ test("つながらないホストを片付けるダイアログは、7 日より
   await expect(page.getByRole("button", { name: /^つながっていない ?new$/ })).toBeVisible()
 })
 
-test("ペアリングしたホストの行に、常駐が受けた相手のアバターを描く", { tag: "@net" }, async ({ page }) => {
+test("ペアリングしたホストの行に、常駐が受けた相手のアバターを描く", async ({ page }) => {
   await connectHosts(page)
   const put = await page.request.post("/api/assets", {
     headers: { "Content-Type": "application/octet-stream" },
@@ -174,9 +174,9 @@ test("ペアリングしたホストの行に、常駐が受けた相手のア�
   await expect(row.locator(`img[src='api/assets/${asset}']`)).toHaveCount(1)
 })
 
-test("ホストの詳しい所は、届いた指示を 1 行に並べ、収まらない幅では中をスクロールして最後の行（プラグインメッセージの許可）まで見せる", {
-  tag: "@net",
-}, async ({ page }) => {
+test("ホストの詳しい所は、届いた指示を 1 行に並べ、収まらない幅では中をスクロールして最後の行（プラグインメッセージの許可）まで見せる", async ({
+  page,
+}) => {
   await connectHosts(page)
   await userPerform(
     page,
