@@ -38,9 +38,12 @@ export const SETTINGS_SET = kit.defineAction({
     const next: Record<string, unknown> = { ...settings }
     for (const [id, value] of Object.entries(args.values)) {
       const def = ctx.catalog.userSettings.get(id)
-      if (!def) return null
+      if (!def) return { declined: `no such user setting: ${id}` }
       const parsed = value === null ? undefined : settingSchema(ctx.catalog, def, "user").safeParse(value)
-      if (parsed && !parsed.success) return null
+      if (parsed && !parsed.success)
+        return {
+          declined: `the value of ${id} does not fit the setting: ${parsed.error.issues[0]?.message ?? "wrong form"}`,
+        }
       // 値が在るかは、機能台帳で読めるかによらず、項目の id が在るかで見る（機能台帳に無い言語パックを選んだ値も、在る値として残す。langChosen と同じ）
       if (args.only === "unset" && id in settings) continue
       if (!parsed) {

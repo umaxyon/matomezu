@@ -336,7 +336,7 @@ export const TICKET_ADD = kit.defineAction({
     waitingAssignees: WAITING_ARG,
   }),
   run: (now, args, ctx) => {
-    if (now !== "none") return null
+    if (now !== "none") return { declined: "this adds a new ticket: leave on out" }
     const project = projectOf(ctx, args.project)
     if (!project) return { declined: "the project is not there" }
     const picked = pickLane(project, args.lane)
@@ -361,7 +361,7 @@ export const TICKET_ADD = kit.defineAction({
     const others = currentWorkWritesFor(ctx, id, args.waitingAssignees, assignees.ids, made.rooms)
     if ("declined" in others) return others
     const lane = made.lane
-    if (!ctx.number) return null
+    if (!ctx.number) return { declined: "no ticket number is given to this action" }
     const createdBy = byOf(ctx.actor, ctx)
     if (!createdBy) return { declined: "the workroom of the AI is not there" }
     const ticket: Ticket = {
@@ -467,7 +467,7 @@ export const TICKET_UPDATE = kit.defineAction({
       .optional(),
   }),
   run: (now, args, ctx) => {
-    if (now === "none") return null
+    if (now === "none") return { declined: "name the ticket to change with on.record" }
     const body = nextBody(now.body, args)
     if (typeof body === "object") return body
     const notify = args.notify === undefined ? undefined : pickNotify(ctx, args.notify, args.bodyAppend)
@@ -557,7 +557,7 @@ export const TICKET_REMOVE = kit.defineAction({
   userOnly: true,
   args: zod.strictObject({}),
   run: now => {
-    if (now === "none") return null
+    if (now === "none") return { declined: "name the ticket to remove with on.record" }
     return { next: "removed", result: {} }
   },
 })
@@ -571,7 +571,11 @@ export const TICKET_LOCK = kit.defineAction({
   lockSwitch: true,
   target: TICKET.id,
   args: zod.strictObject({}),
-  run: now => (now === "none" || now.locked ? null : { next: { ...now, locked: true as const }, result: {} }),
+  run: now => {
+    if (now === "none") return { declined: "name the ticket to lock with on.record" }
+    if (now.locked) return { declined: "the ticket is locked already" }
+    return { next: { ...now, locked: true as const }, result: {} }
+  },
 })
 
 export const TICKET_UNLOCK = kit.defineAction({
@@ -583,7 +587,8 @@ export const TICKET_UNLOCK = kit.defineAction({
   target: TICKET.id,
   args: zod.strictObject({}),
   run: now => {
-    if (now === "none" || !now.locked) return null
+    if (now === "none") return { declined: "name the ticket to unlock with on.record" }
+    if (!now.locked) return { declined: "the ticket is not locked" }
     const { locked: _, ...rest } = now
     return { next: rest, result: {} }
   },

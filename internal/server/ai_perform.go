@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
@@ -65,6 +66,13 @@ func (o Options) aiPerform(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	if !done.OK && done.Reason == "unknown" {
+		asked := p.Action
+		if done.At != nil && *done.At < len(p.Actions) {
+			asked = p.Actions[*done.At].Action
+		}
+		done.Detail += likeText(o.Hub.engine.ActionsLike(asked))
+	}
 	if len(p.Actions) == 0 {
 		writeJSON(w, done)
 		return
@@ -75,6 +83,18 @@ func (o Options) aiPerform(w http.ResponseWriter, r *http.Request) {
 		Results []json.RawMessage `json:"results,omitempty"`
 		At      *int              `json:"at,omitempty"`
 	}{done, done.Results, done.At})
+}
+
+// likeText は、無いと断ったアクション id に近いアクションの id（engine.ActionsLike）を、断りの説明に添える文（actions の ids と同じ言葉で）
+func likeText(names []string) string {
+	switch len(names) {
+	case 0:
+		return ""
+	case 1:
+		return "; corrected: " + names[0] + " (perform takes only the right id)"
+	default:
+		return "; ambiguous: " + strings.Join(names, ", ") + " (perform takes only the right id)"
+	}
 }
 
 // aiBulkActions は、AI が並べたアクションの、アクション・引数・宛先・fill だけ（画面の値の id・時点・言語は AI から受けない）

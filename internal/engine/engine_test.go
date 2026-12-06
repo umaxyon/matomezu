@@ -718,7 +718,7 @@ func TestAICatalogIndexListsEverythingAndEntriesGiveTheFullText(t *testing.T) {
 	}
 }
 
-// 頭のプラグイン名を付け忘れた名前は、アクションの名前の終わりが 1 つだけに合うなら全文と正しい名前を返し、2 つ以上なら候補の名前だけ、合わなければ unknown
+// 頭のプラグイン名を付け忘れた名前（間違えた名前も）は、アクションの名前の終わりが 1 つだけに合うなら全文と正しい名前を返し、2 つ以上なら候補の名前だけ、合わなければ unknown
 func TestAICatalogEntriesAcceptsANameWithoutThePlugin(t *testing.T) {
 	t.Parallel()
 	e := newEngine(t)
@@ -730,14 +730,36 @@ func TestAICatalogEntriesAcceptsANameWithoutThePlugin(t *testing.T) {
 		Ambiguous map[string][]string          `json:"ambiguous"`
 		Unknown   []string                     `json:"unknown"`
 	}
-	if err := json.Unmarshal(e.AICatalogEntries([]string{"solo", "go", "o", "nope", "@a/one:go"}), &got); err != nil {
+	if err := json.Unmarshal(e.AICatalogEntries([]string{"solo", "go", "o", "nope", "@a/one:go", "@c/three:solo"}), &got); err != nil {
 		t.Fatal(err)
 	}
 	if len(got.Actions) != 2 || string(got.Actions[0]["id"]) != `"@a/one:go"` || string(got.Actions[1]["id"]) != `"@a/one:solo"` || len(got.Items) != 0 ||
-		got.Corrected["solo"] != "@a/one:solo" || len(got.Corrected) != 1 ||
+		got.Corrected["solo"] != "@a/one:solo" || got.Corrected["@c/three:solo"] != "@a/one:solo" || len(got.Corrected) != 2 ||
 		strings.Join(got.Ambiguous["go"], ",") != "@a/one:go,@b/two:go" || len(got.Ambiguous) != 1 ||
 		strings.Join(got.Unknown, ",") != "nope,o" {
 		t.Fatalf("entries = %+v", got)
+	}
+}
+
+// perform が無いと断った id に近いアクション: id で終わる物。無ければ名前の部分（プラグインの部分を間違えた id）で終わる物。AI に見せないアクションは表に無いので出ない
+func TestActionsLike(t *testing.T) {
+	t.Parallel()
+	e := newEngine(t)
+	e.aiCatalog = json.RawMessage(`{"index":{},"actions":[{"id":"@a/one:go"},{"id":"@b/two:go"},{"id":"@a/one:solo"},{"id":"@a/one:xgo"}],"items":[{"id":"@a/one:item"}]}`)
+	for _, c := range []struct{ id, want string }{
+		{"solo", "@a/one:solo"},
+		{"one:solo", "@a/one:solo"},
+		{"@c/three:solo", "@a/one:solo"},
+		{"go", "@a/one:go,@b/two:go"},
+		{"two:go", "@b/two:go"},
+		{"@c/three:go", "@a/one:go,@b/two:go"},
+		{"o", ""},
+		{"item", ""},
+		{"nope", ""},
+	} {
+		if got := strings.Join(e.ActionsLike(c.id), ","); got != c.want {
+			t.Errorf("ActionsLike(%q) = %q, want %q", c.id, got, c.want)
+		}
 	}
 }
 

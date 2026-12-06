@@ -56,7 +56,7 @@ export const TALLY_UNDELIVERED = kit.defineAction({
   args: UNDELIVERED_ARGS,
   run: (now, args) =>
     now === "none"
-      ? null
+      ? { declined: "name the tally to log with on.record" }
       : { next: { ...now, log: [...now.log, `undelivered:${args.envelope}:${args.reason}`] }, result: {} },
 })
 

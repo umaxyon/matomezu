@@ -26,7 +26,8 @@ export const RELATE = kit.defineAction({
   permissionScope: "page",
   run: (page, args, ctx) => {
     const shapes = new Set(shapesOf(page).map(s => s.id))
-    if (!shapes.has(args.from) || !shapes.has(args.to)) return null
+    if (!shapes.has(args.from)) return { declined: "from is not a shape on the page" }
+    if (!shapes.has(args.to)) return { declined: "to is not a shape on the page" }
     const id = ctx.newId()
     const items = [...(page.items ?? []), { id, item: RELATION.id, from: args.from, to: args.to, props: {} }]
     return { next: { ...page, items }, result: { relation: id } }

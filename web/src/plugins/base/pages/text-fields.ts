@@ -4,14 +4,17 @@
 import { z } from "zod"
 import { type PageFieldsWay, pageFieldsWay } from "./page-fields"
 
-// 文字 text の中の find の位置（ちょうど 1 か所でなければ null）
-function onlyPlace(text: string, find: string): number | null {
+// 文字 text の中の find の位置。無ければ NOWHERE、2 か所以上（重なる出現も数える）なら TWICE
+const NOWHERE = "nowhere"
+const TWICE = "twice"
+function onlyPlace(text: string, find: string): number | typeof NOWHERE | typeof TWICE {
   const at = text.indexOf(find)
-  return at < 0 || text.indexOf(find, at + 1) >= 0 ? null : at
+  if (at < 0) return NOWHERE
+  return text.indexOf(find, at + 1) >= 0 ? TWICE : at
 }
 
 // 文字 text の中に find がちょうど 1 か所あるか（重なる出現も数える）
-export const occursOnce = (text: string, find: string): boolean => onlyPlace(text, find) !== null
+export const occursOnce = (text: string, find: string): boolean => typeof onlyPlace(text, find) === "number"
 
 // 改行を \n にそろえた字
 const toLf = (text: string): string => text.replace(/\r\n?/g, "\n")
@@ -42,11 +45,15 @@ export function wholeTextFields(field: string, describe: string): { add: PageFie
         const find = input.find as string | undefined
         const replace = input.replace as string | undefined
         if (find === undefined && replace === undefined) return written(text)
-        if (text !== undefined || find === undefined || replace === undefined) return null
+        if (text !== undefined) return { declined: `fields.${field}: not with find or replace` }
+        if (find === undefined) return { declined: "fields.find: not given with replace" }
+        if (replace === undefined) return { declined: "fields.replace: not given with find" }
         const now = toLf(typeof page[field] === "string" ? (page[field] as string) : "")
         const [from, to] = [toLf(find), toLf(replace)]
         const at = onlyPlace(now, from)
-        return at === null ? null : { fields: { [field]: now.slice(0, at) + to + now.slice(at + from.length) } }
+        if (at === NOWHERE) return { declined: `fields.find: it does not occur in ${field}` }
+        if (at === TWICE) return { declined: `fields.find: it occurs twice or more in ${field} (overlaps counted)` }
+        return { fields: { [field]: now.slice(0, at) + to + now.slice(at + from.length) } }
       },
     }),
   }
