@@ -7,6 +7,7 @@ import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
 import type { Naming } from "../../../core/entry-titles"
 import { problem } from "../../../core/errors"
 import type { Library } from "../../../core/folders"
+import { type Kept, sameParts } from "../../../core/folders-books"
 import { type RecordReader, readerOf, sourceOf } from "../../../core/record-source"
 import type { Records } from "../../../core/records"
 
@@ -31,7 +32,7 @@ export interface ShownRecordRow {
   id: string
   title: string
 }
-export const NO_RECORD_TITLE = ""
+const NO_RECORD_TITLE = ""
 
 // システムフォルダの印から、その下に映すレコードの行へ（映す物が無ければ空）
 export type ShownRecords = ReadonlyMap<string, readonly ShownRecordRow[]>
@@ -73,12 +74,21 @@ export function shownRecordRowsOf(
   return made
 }
 
+// 出した映すレコードの行の覚え: レコードごとに、出した元の機能台帳と書庫の表と言語（元が同じなら出し直さない）
+const rowsKept = new WeakMap<Records, Kept<ShownRecords>>()
+
 // 持っているレコード s.records から、名前も引いた映すレコードの行（書庫の画面と書庫の検索が描く物）
-export const shownRecordsIn = (catalog: CoreCatalog, s: Library & { records: Records }, naming: Naming): ShownRecords =>
-  shownRecordRowsOf(catalog, readerOf(catalog, sourceOf(s.records), shownRecordsReadsOf(catalog)), {
+export function shownRecordsIn(catalog: CoreCatalog, s: Library & { records: Records }, naming: Naming): ShownRecords {
+  const parts = [catalog, s.folders, s.pages, naming.lang]
+  const kept = rowsKept.get(s.records)
+  if (kept && sameParts(kept.parts, parts)) return kept.made
+  const made = shownRecordRowsOf(catalog, readerOf(catalog, sourceOf(s.records), shownRecordsReadsOf(catalog)), {
     library: s,
     naming,
   })
+  rowsKept.set(s.records, { parts, made })
+  return made
+}
 
 // 映すレコードの行 id を並べているシステムフォルダの印（並べていなければ undefined）
 export function recordFolderOf(records: ShownRecords, id: string): string | undefined {

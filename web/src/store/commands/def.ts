@@ -39,6 +39,7 @@ import type { StageListed, WindowState } from "../../core/window"
 import type { StageView, Workspace } from "../../core/workspace"
 import type { Actions, BoundPlaceActions, ProbeActions, WindowActions } from "../actions"
 import type { NO_DIALOG, OpenedDialog } from "../dialogs"
+import type { Defs } from "./index"
 
 // コマンドの許可スコープ: "book" はページもアイテムも変えない、"opened-page" は開いているページ、"selection" はその選んでいる物（形の中身やページのフィールドの中の物も含む）。
 // { page } には、ページの id が入っている引数の名前を書く（右クリックしたページのように、引数が所を決めるとき）。
@@ -263,9 +264,10 @@ export const givenActions = new WeakMap<CommandActions, Actions>()
 // コマンドが受け取った操作 a の、store の素の操作（store がコマンドに渡した操作だけが持つ）
 export const storeActionsOf = (a: CommandActions): Actions => givenActions.get(a) ?? fail("E116")
 
-// コマンドを持つプラグインの、スクリーンごとの宣言 def の値を、呼ばれた場所でないスクリーン screen で、今の値から change が返す値にする（updatePluginState と同じく、1 回のコマンドの書き込みにまとめる）。スクリーンごとの宣言でなければ E124
+// コマンドを持つプラグインの、スクリーンごとかステージごとの宣言 def の値を、呼ばれた場所でない場所 at（スクリーンごとの宣言ならスクリーンの id、ステージごとの宣言ならステージの id）で、
+// 今の値から change が返す値にする（updatePluginState と同じく、1 回のコマンドの書き込みにまとめる）。窓の範囲の宣言なら E124
 export type UpdatePluginStateAt = <S, D extends PluginStateDef<S>>(
-  screen: string,
+  at: string,
   def: D & PluginStateDef<S>,
   change: (now: StateRead<D>) => D extends { default: unknown } ? S : S | typeof NO_STATE,
 ) => void
@@ -287,6 +289,12 @@ export const givenWindowReads = new WeakMap<CommandActions, () => WindowState>()
 
 // コマンドが受け取った操作 a で、窓の今の値を読む口（操作で窓を変えた後の値も読める。store がコマンドに渡した操作だけが持つ）
 export const windowNowOf = (a: CommandActions): (() => WindowState) => givenWindowReads.get(a) ?? fail("E116")
+
+// コマンドに渡した操作ごとの、窓の機能台帳と行う人（画面の useInstance と同じ物。プラグイン API には出さない。base のコマンドが defsOf で読む）
+export const givenDefs = new WeakMap<CommandActions, Defs>()
+
+// コマンドが受け取った操作 a の、窓の機能台帳と行う人（store がコマンドに渡した操作だけが持つ）
+export const defsOf = (a: CommandActions): Defs => givenDefs.get(a) ?? fail("E116")
 
 // コマンドが受け取った操作 a の、アクションを行わずに確かめる操作（store がコマンドに渡した操作だけが持つ。プラグイン API には出さない）
 export const tryPerformOf = (a: CommandActions): ProbeActions["tryPerform"] => storeActionsOf(a).tryPerform

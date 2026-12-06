@@ -3,12 +3,18 @@
 // 置いたスクラップ（スクラップフレームのアイテムの項目）は、スクラップトレイのスクラップの値を写して持ち、スクラップトレイとはつながらない
 import { z } from "zod"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
+import type { Naming } from "../../../core/entry-titles"
+import type { Library } from "../../../core/folders"
 import type { Point, Rect, Size } from "../../../core/geom"
+import { translate } from "../../../core/i18n/i18n"
 import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import type { ItemPage } from "../../../core/placed"
+import type { RecordReader } from "../../../core/record-source"
 import { kit } from "../kit"
 import { pageArea, paperSize } from "../place/grow"
+import { LOOK_OPEN_ID, REMOVE_ASK_ID } from "./look"
+import { pageLabelOf } from "./page-place"
 
 // 倍率の上限（1 が等倍）
 export const SCRAP_SCALE_MAX = 4
@@ -86,11 +92,43 @@ export const SCRAP = kit.defineSubject({
   aiBrief: s => `${idInText(s.page)} ${s.area.w}x${s.area.h} at ${s.area.x},${s.area.y} x${s.scale}`,
 })
 
-// スクラップトレイ: 書庫ホームのシステムフォルダ。中には物を置かず、書庫の画面で開くと、中身の代わりにスクラップ（SCRAP）のサムネイルを並べる
+// スクラップトレイの中身の並びと名前: サムネイルの一覧（ScrapTrayView）と、書庫のツリー・書庫の検索に映す行（SCRAP_TRAY の shownRecords）が同じ物を使う
+type TrayScrap = Scrap & { id: string; cutAt: string }
+
+// スクラップの並び: 切り抜いた時点 cutAt の新しい順（同じ時点なら id の順）
+export const newestFirst = <S extends { id: string; cutAt: string }>(scraps: readonly S[]): S[] =>
+  [...scraps].sort((a, b) => b.cutAt.localeCompare(a.cutAt) || a.id.localeCompare(b.id))
+
+// 読み口 read のスクラップ（定義に合う物だけ）
+const scrapsIn = (read: RecordReader): TrayScrap[] =>
+  read.find(SCRAP.id, []).flatMap(r => {
+    const p = SCRAP.record.safeParse(r)
+    return p.success ? [p.data] : []
+  })
+
+// スクラップトレイに並べるスクラップの id（新しい順）
+const trayIdsOf = (read: RecordReader): readonly string[] => newestFirst(scrapsIn(read)).map(s => s.id)
+
+// スクラップ id の名前: 指すページを「ブック名 › ページ名」と呼ぶ名前（ページを開けない・スクラップが無ければ No Data）
+function trayTitleOf(read: RecordReader, id: string, library: Library, naming: Naming): string {
+  const p = SCRAP.record.safeParse(read.record(SCRAP.id, id))
+  const label = p.success ? pageLabelOf(library, p.data.page, naming) : undefined
+  return label ?? translate(naming.catalog.messages, naming.lang, kit.message("No Data"))
+}
+
+// スクラップトレイ: 書庫ホームのシステムフォルダ。中には物を置かず、書庫の画面で開くと、中身の代わりにスクラップ（SCRAP）のサムネイルを並べる。
+// 書庫のツリーと書庫の検索では、その下にスクラップを、指すページの名前で、切り抜いた新しい順に並べる（開くとスクラップルック、Delete で消す確かめ）
 export const SCRAP_TRAY = kit.defineSystemFolder({
   id: "scrap-tray",
   title: "Scrap tray",
   holdsNothing: true,
+  shownRecords: {
+    subject: SCRAP.id,
+    idsOf: trayIdsOf,
+    titleOf: trayTitleOf,
+    open: kit.name(LOOK_OPEN_ID),
+    remove: kit.name(REMOVE_ASK_ID),
+  },
   aiDescription: `The scrap tray: the user's screen shows in it the scraps the user cut out of pages. Nothing can be put in it, and read_folder answers it empty: read the scraps with read_records (kind ${SCRAP.id}).`,
 })
 

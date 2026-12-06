@@ -33,7 +33,8 @@ export function foundRowsOf(
     if (rows.length === 0) return
     for (const row of rows) {
       if (row.title.toLocaleLowerCase().includes(word)) found.push({ ...row, holder, place })
-      if (row.kind !== "page") under(row.id, [...place, titleOf(library, "folder", row.id, naming) ?? NO_TITLE])
+      if (row.kind !== "page" && row.kind !== "record")
+        under(row.id, [...place, titleOf(library, "folder", row.id, naming) ?? NO_TITLE])
     }
   }
   under(HOME_ID, [])

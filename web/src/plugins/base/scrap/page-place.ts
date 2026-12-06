@@ -18,3 +18,10 @@ export function pagePlaceOf(
   const within = role === "book" || role === "binder" ? titleOf(from, "folder", outermost.id, naming) : undefined
   return within === undefined ? { title: row.title } : { title: row.title, within: { entry: outermost, title: within } }
 }
+
+// ページ page を「ブック名 › ページ名」と呼ぶ名前（ブックの外のページ 1 枚ならページ名だけ。開けなければ undefined）
+export function pageLabelOf(from: Library, page: string, naming: Naming): string | undefined {
+  const at = pagePlaceOf(from, page, naming)
+  if (!at) return undefined
+  return at.within === undefined ? at.title : `${at.within.title} › ${at.title}`
+}
