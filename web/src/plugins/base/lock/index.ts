@@ -37,7 +37,7 @@ export const LOCKABLE_CHECK: CatalogCheckDef = catalog => [
     .map(a => problem("E060", { id: a.id })),
 ]
 
-const lockBook = (book: Book, on: boolean): Book | null =>
+const lockBook = <B extends { locked?: true }>(book: B, on: boolean): B | null =>
   !!book.locked === on ? null : setField(book, ["title"], "locked", on ? true : undefined)
 
 const lockPage = <P extends { locked?: true }>(page: P, on: boolean): P | null =>
@@ -123,7 +123,7 @@ function lockedEntry(library: Library, entry: string, on: boolean): Library | nu
   }
   const book = library.folders[entry]
   if (book?.folderRole !== "book") return { declined: `entry: ${idInText(entry)} is not a book or a page` }
-  const next = !!book.locked === on ? null : setField(book, ["title"], "locked", on ? true : undefined)
+  const next = lockBook(book, on)
   return next && { pages: library.pages, folders: { ...library.folders, [entry]: next } }
 }
 
