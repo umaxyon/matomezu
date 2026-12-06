@@ -12,6 +12,7 @@ import { idRef } from "../../../core/id-ref"
 import type { ItemPage } from "../../../core/placed"
 import type { RecordReader } from "../../../core/record-source"
 import { kit } from "../kit"
+import { NO_ROW_TITLE } from "../library/shown-row-defs"
 import { pageArea, paperSize } from "../place/grow"
 import { LOOK_OPEN_ID, REMOVE_ASK_ID } from "./look"
 import { pageLabelOf } from "./page-place"
@@ -92,7 +93,7 @@ export const SCRAP = kit.defineSubject({
   aiBrief: s => `${idInText(s.page)} ${s.area.w}x${s.area.h} at ${s.area.x},${s.area.y} x${s.scale}`,
 })
 
-// スクラップトレイの中身の並びと名前: サムネイルの一覧（ScrapTrayView）と、書庫のツリー・書庫の検索に映す行（SCRAP_TRAY の shownRecords）が同じ物を使う
+// スクラップトレイの中身の並びと名前: サムネイルの一覧（ScrapTrayView）と、書庫のツリー・書庫の検索に映す行（SCRAP_TRAY の shownRows）が同じ物を使う
 type TrayScrap = Scrap & { id: string; cutAt: string }
 
 // スクラップの並び: 切り抜いた時点 cutAt の新しい順（同じ時点なら id の順）
@@ -122,10 +123,13 @@ export const SCRAP_TRAY = kit.defineSystemFolder({
   id: "scrap-tray",
   title: "Scrap tray",
   holdsNothing: true,
-  shownRecords: {
-    subject: SCRAP.id,
-    idsOf: trayIdsOf,
-    titleOf: trayTitleOf,
+  shownRows: {
+    reads: SCRAP.id,
+    rowsOf: ({ read, titled }) =>
+      trayIdsOf(read).map(id => ({
+        id,
+        title: titled ? trayTitleOf(read, id, titled.library, titled.naming) : NO_ROW_TITLE,
+      })),
     open: kit.name(LOOK_OPEN_ID),
     remove: kit.name(REMOVE_ASK_ID),
   },

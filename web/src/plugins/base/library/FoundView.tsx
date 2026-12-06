@@ -18,7 +18,7 @@ import styles from "./LibraryView.module.css"
 import type { LibraryRow } from "./library-rows"
 import { RowPressOf } from "./RowPress"
 import { type FoundRow, foundRowsOf, searchWord } from "./search"
-import { shownRecordsIn } from "./shown-records"
+import { shownRowsIn } from "./shown-row-defs"
 import { libraryShownWithoutDesks } from "./shown-rows"
 import { LIBRARY_FOUND_PICKED } from "./state"
 import { tabStopOf } from "./tree"
@@ -47,7 +47,7 @@ export function FoundView({
   // biome-ignore lint/correctness/useExhaustiveDependencies: 外すのは作り直したときと閉じたときだけ
   useEffect(() => () => resetOpens(), [])
   const rows = useLibraryRows(`found:${query}`, (s, naming) =>
-    foundRowsOf(s, query, naming, libraryShownWithoutDesks(catalog, shownRecordsIn(catalog, s, naming))),
+    foundRowsOf(s, query, naming, libraryShownWithoutDesks(catalog, shownRowsIn(catalog, s, naming))),
   )
   const workRows = useLibraryRows(`history:${query}`, (s, naming) =>
     workHistoryFoundOf(

@@ -66,14 +66,14 @@ export const LIBRARY_SYSTEM_FOLDER_ICONS = {
   [WORKROOMS.id]: <WorkroomsFolderIcon />,
 }
 
-// 作業机はそのワークルームの鳥の顔、システムフォルダ・ページ・バインダはプラグインが名乗った絵。
+// 作業机はそのワークルームの鳥の顔、システムフォルダ・ページ・バインダはプラグインが名乗った絵（映す行は、子の行があれば本、タイプがあればそのページの絵）。
 // 本と通常のフォルダはツリーの開閉で絵を替える。ロック中のページ・ブックは右上に小さな鍵を、ワークルームのフォルダの直下に映した管理者のブックは左上に薄い王冠を重ねる
 export function RowIcon({
   row,
   className,
   open = false,
 }: {
-  row: Pick<LibraryRow, "kind" | "type" | "systemFolder" | "desk" | "referenceBinder" | "adminBook"> & {
+  row: Pick<LibraryRow, "kind" | "type" | "systemFolder" | "desk" | "referenceBinder" | "adminBook" | "childRows"> & {
     locked?: boolean
   }
   className: string | undefined
@@ -86,7 +86,7 @@ export function RowIcon({
   const bird = row.desk && asBird(row.desk.bird)
   const picture = bird ? (
     <BirdFaceView bird={bird} palette={row.desk?.palette} size={className === styles.bigIcon ? 40 : 16} />
-  ) : row.kind === "book" ? (
+  ) : row.kind === "book" || row.childRows ? (
     open ? (
       <BookOpenIcon />
     ) : (
@@ -96,7 +96,7 @@ export function RowIcon({
     (folderIcon ?? (open ? <FolderOpenIcon /> : <FolderIcon />))
   ) : row.kind === "binder" ? (
     binderIcon
-  ) : row.kind === "page" ? (
+  ) : row.kind === "page" || row.kind === "record" ? (
     typed
   ) : row.kind === "reference" ? (
     <ReferenceIcon icon={(row.referenceBinder ? binderIcon : undefined) ?? pageTypeIconOf(ui, row.type)} />

@@ -33,7 +33,9 @@ export function foundRowsOf(
     if (rows.length === 0) return
     for (const row of rows) {
       if (row.title.toLocaleLowerCase().includes(word)) found.push({ ...row, holder, place })
-      if (row.kind !== "page" && row.kind !== "record")
+      // 子の行を持つ映す行は、その名前を置き場所にして子の行を探す
+      if (row.childRows) under(row.id, [...place, row.title])
+      else if (row.kind !== "page" && row.kind !== "record")
         under(row.id, [...place, titleOf(library, "folder", row.id, naming) ?? NO_TITLE])
     }
   }

@@ -126,14 +126,19 @@ export function treeRowsOf(
   shown: LibraryShown,
 ): TreeRow[] {
   const open = new Set(unfolded)
-  const under = (id: string, holder: string, holds: boolean): TreeRow[] => {
-    if (!unfoldable(id, holds)) return [{ id, holder, holds, unfolded: NOT_UNFOLDABLE }]
+  // childRows は、中へは入らないが子の行を持つ映す行（ツリーでは開ける）
+  const under = (id: string, holder: string, holds: boolean, childRows = false): TreeRow[] => {
+    if (!childRows && !unfoldable(id, holds)) return [{ id, holder, holds, unfolded: NOT_UNFOLDABLE }]
     if (!open.has(id)) return [{ id, holder, holds, unfolded: false }]
     const projected = childrenOf(folders, id, shown)
     const below = projected
-      ? projected.map(c => ({ id: c.id, holds: c.holds }))
-      : entriesIn(folders, id).map(r => ({ id: r.id, holds: r.kind !== "page" && folders[r.id] !== undefined }))
-    return [{ id, holder, holds, unfolded: true }, ...below.flatMap(c => under(c.id, id, c.holds))]
+      ? projected.map(c => ({ id: c.id, holds: c.holds, childRows: c.childRows === true }))
+      : entriesIn(folders, id).map(r => ({
+          id: r.id,
+          holds: r.kind !== "page" && folders[r.id] !== undefined,
+          childRows: false,
+        }))
+    return [{ id, holder, holds, unfolded: true }, ...below.flatMap(c => under(c.id, id, c.holds, c.childRows))]
   }
   // 一番上の行は、表に行が無くても（何も入れた事のないゴミ箱）、中へ入れる
   return topIdsOf(unreadableShown).flatMap(id => under(id, id, true))

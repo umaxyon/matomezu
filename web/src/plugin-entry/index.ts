@@ -72,7 +72,7 @@ export type {
   SearchPiece,
   SettingReader,
   SheetPurpose,
-  ShownRecordsDef,
+  ShownRowsDef,
   SoftBreak,
   Stretch,
   Weight,

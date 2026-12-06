@@ -27,7 +27,7 @@ import { closeInLowerRow, expandLowerRow, openInLowerRow, stageAboveLower } from
 import { splitOf } from "../window/split"
 import { choosingNow } from "./choosing"
 import { entryPlaceOf, type LibraryPlace, NO_LIBRARY_PLACE } from "./open-target"
-import { shownRecordRowsOf } from "./shown-records"
+import { shownRowsOf } from "./shown-row-defs"
 import { libraryShownOf, libraryShownReadsOf } from "./shown-rows"
 import { LIBRARY_APPEARANCE, LIBRARY_CHOOSING, LIBRARY_FOLDER, LIBRARY_PICKED, LIBRARY_QUERY } from "./state"
 
@@ -84,7 +84,7 @@ const placeOf = (ctx: ScreenCommandContext, args: unknown): LibraryPlace | typeo
         libraryShownOf(
           ctx.catalog,
           workdesksOf(ctx.catalog, ctx.read, ctx.folders),
-          shownRecordRowsOf(ctx.catalog, ctx.read),
+          shownRowsOf(ctx.catalog, ctx.read),
         ),
       )
     : NO_LIBRARY_PLACE

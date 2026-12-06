@@ -5,7 +5,6 @@ export const PAGE_MESSAGES = defineMessages({
   "Open page": { en: "Open page", ja: "ページを開く" },
   Page: { en: "Page", ja: "ページ" },
   Orientation: { en: "Orientation", ja: "向き" },
-  "Copy example": { en: "Copy example", ja: "サンプルを写す" },
   "New page": { en: "New page", ja: "新しいページ" },
   "New {type}": { en: "New {type}", ja: "新しい{type}" },
   "Page name": { en: "Page name", ja: "ページの名前" },

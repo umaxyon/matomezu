@@ -30,7 +30,7 @@ import {
 } from "./close-request"
 import { CONTEXT_MENU_STATES, MENU_CLOSE, MENU_KEYS, type PRESSED_ANCHOR } from "./context-menu"
 import { DIALOG_CLOSE, DIALOG_KEYS, DIALOG_SUBMIT } from "./dialog-host"
-import { EXAMPLE_COPY, EXAMPLES_CHECK } from "./examples"
+import { EXAMPLE_COPY, EXAMPLE_COPY_OPEN, EXAMPLES_CHECK, EXAMPLES_FOLDER } from "./examples"
 import { HISTORY_KEYS, HISTORY_REVERT, REDO, UNDO } from "./history"
 import { IMAGE_VIEW_DIALOG } from "./image-attach"
 import { kit } from "./kit"
@@ -115,7 +115,7 @@ import {
   PAGE_CREATE,
   PAGE_CREATE_OVER,
   SHOW_UNREADABLE_FOLDER,
-  SHOWN_RECORDS_CHECK,
+  SHOWN_ROWS_CHECK,
   SHOWN_UNDER_CHECK,
   TICKETS_HISTORY,
   TRASH_EMPTY,
@@ -440,7 +440,7 @@ export {
   parseHtml,
   visibleTextOf,
 } from "./html"
-export type { ShownRecordsDef } from "./library"
+export type { ShownRowsDef } from "./library"
 export {
   type BackyardBookEdit,
   MY_WORKDESK,
@@ -863,7 +863,7 @@ export const BASE = defineBuiltin(
       ADMIN_BOOK_PERMISSION,
     ],
     annotations: [NOTE, MARK],
-    systemFolders: [DOCUMENTS, WORKROOMS, SCRAP_TRAY],
+    systemFolders: [DOCUMENTS, WORKROOMS, SCRAP_TRAY, EXAMPLES_FOLDER],
     backyards: [TICKETS_HISTORY, ADMIN_BOOK],
     followSteps: [
       FOLLOW_WORKROOM_BOOK,
@@ -902,7 +902,7 @@ export const BASE = defineBuiltin(
       THEME_TYPES_CHECK,
       INBOX_SECTION_CHECK,
       SHOWN_UNDER_CHECK,
-      SHOWN_RECORDS_CHECK,
+      SHOWN_ROWS_CHECK,
       EXAMPLES_CHECK,
       AI_DRAWN_CHECK,
       SEARCH_REPLACE_CHECK,
@@ -911,6 +911,7 @@ export const BASE = defineBuiltin(
     irreversibleTypes: [QUESTION_TYPES],
     commands: [
       TEXT_ASSIST_OPEN,
+      EXAMPLE_COPY_OPEN,
       SCRAP_CUT_COMMAND,
       SCRAP_OPEN_ORIGINAL,
       BOOK_NEW,
@@ -1258,6 +1259,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:documents": typeof DOCUMENTS
     "@matomezu/base:workrooms": typeof WORKROOMS
     "@matomezu/base:scrap-tray": typeof SCRAP_TRAY
+    "@matomezu/base:examples": typeof EXAMPLES_FOLDER
   }
   interface BackyardTable {
     "@matomezu/base:tickets-history": typeof TICKETS_HISTORY
@@ -1326,6 +1328,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-undo": typeof LIBRARY_UNDO
     "@matomezu/base:library-redo": typeof LIBRARY_REDO
     "@matomezu/base:library-entry-open": typeof LIBRARY_ENTRY_OPEN
+    "@matomezu/base:example-copy-open": typeof EXAMPLE_COPY_OPEN
     "@matomezu/base:library-entry-open-split": typeof LIBRARY_ENTRY_OPEN_SPLIT
     "@matomezu/base:library-reference-source": typeof LIBRARY_REFERENCE_SOURCE
     "@matomezu/base:library-reference-delete": typeof LIBRARY_REFERENCE_DELETE
