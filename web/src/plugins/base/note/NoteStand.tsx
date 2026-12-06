@@ -9,7 +9,7 @@
 // 送り先が空室か、管理者経由で管理者がいなければ、理由を出し、示すも伝言も押せない。
 // 選んでいる送り先の鳥が、付ける先の最後の 1 つへ飛んできて上の辺を歩く（選び直すと前の鳥は消えて新しい鳥が飛んでくる。降りた送り先は landed に覚え、ほかのページから戻っても飛ばない）。
 // 「示す」で付けたマークは、その鳥が降りた所から歩く。「伝言」で付けたときと閉じたときは消える。
-// 付けた伝言は、送り先を読むだけの 1 行（替えるなら消して付け直す）、文のテキストForm、消えるまでの見込み、「読んだら消す」（押すとすぐ変える）、「再送」（文を変えたら押せる）・「隠す」か「表示」（読まれていない間）・「消す」を並べる。
+// 付けた伝言は、送り先を読むだけの 1 行（替えるなら消して付け直す）、送り先が空室ならその理由、文のテキストForm、消えるまでの見込み、「読んだら消す」（押すとすぐ変える）、「再送」（文を変えたら押せる。空室なら押せない）・「隠す」か「表示」（読まれていない間）・「消す」を並べる。
 // Esc で書きかけを捨てて閉じる。スタンドの外を押すと、書きかけが無ければ閉じ、あれば閉じない。
 // 書いている間は、新しく書く伝言なら付ける先（スパンならそのページ。レコードの伝言なら掛けない）に、付けた伝言なら文を変えてからその伝言に、編集ロックを掛ける。付けた伝言が無くなったら黙って閉じる
 import { type KeyboardEvent, useEffect, useRef, useState } from "react"
@@ -480,6 +480,8 @@ function NoteEditor({
   const edited = stand.text !== undefined || stand.images !== undefined
   useAnnotationEditLock(to, edited ? [id] : [])
   const changed = updatable && send.enabled && noteSendOf(stand, note, page) !== null
+  // 送り先が空室なら、送り直せない（理由を出す）
+  const vacant = !useWorkroomRows().some(r => r.room.id === props.workroom && r.participant !== NO_OCCUPANT)
   const remove = () => {
     if (run(NOTE_REMOVE.id, { note: id }, to)) reset()
   }
@@ -495,6 +497,13 @@ function NoteEditor({
           </>
         ) : (
           <>
+            {vacant && (
+              <p className={styles.none} role="status">
+                {t("Vacant room")}
+                <br />
+                {t("A note cannot be sent")}
+              </p>
+            )}
             <GrowingText
               value={text}
               onChange={setText}

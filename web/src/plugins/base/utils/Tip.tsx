@@ -6,12 +6,14 @@ import { useKeyLabel } from "../../../ui/keys"
 import styles from "./Tip.module.css"
 
 // side は吹き出しを出す側（既定は下。画面の下の端に近い物は上に出す）。align はそろえる端（既定は右端。画面の左の端に近い物は左端）。command を渡すと、そのコマンドに効いているキー（右クリックのメニューと同じ名前）を題の右に添える。
+// fill なら、包む箱を置いたフレックスボックスいっぱいに広げる（中の押す物も広がる物のとき）。
 // lineView は行 1 つの描き方（既定は字のまま。データの文字（ワークルームの名前など）の行は、呼ぶ側が EmojiText で描かせる）
 export function Tip({
   text,
   side = "below",
   align = "end",
   command,
+  fill = false,
   lineView = line => line,
   children,
 }: {
@@ -19,11 +21,12 @@ export function Tip({
   side?: "below" | "above"
   align?: "end" | "start"
   command?: CommandId
+  fill?: boolean
   lineView?: (line: string) => ReactNode
   children: ReactNode
 }) {
   return (
-    <span className={styles.tip} data-side={side} data-align={align}>
+    <span className={styles.tip} data-side={side} data-align={align} data-fill={fill}>
       {children}
       <span className={styles.bubble} aria-hidden="true">
         <span className={styles.text}>

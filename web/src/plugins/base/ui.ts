@@ -17,7 +17,7 @@ export { AskedAnswers, useSubmitAnswers } from "./answer-sheet/ui"
 export { type AskedRef, defineQuestionOpener, QUESTION_OPENERS, type QuestionOpener } from "./question-open/ui"
 
 import { ARRANGED_CONTEXT_MENUS, ARRANGED_MENUS, ARRANGED_SLOTS } from "./arranged/ui"
-import { BOOK_LOOK_DIALOG_VIEWS, BOOK_LOOK_ICONS, BOOK_LOOK_SETTING_VIEWS } from "./book-look/ui"
+import { BOOK_LOOK_ICONS, BOOK_LOOK_SETTING_VIEWS } from "./book-look/ui"
 import { BOOK_NAME } from "./book-name/ui"
 import { BOOK_NEW_DIALOG_VIEWS } from "./book-new/ui"
 import { BOOKMARK_HOST, type BookmarksProps } from "./bookmarks/ui"
@@ -156,6 +156,7 @@ export {
   Choices,
   ChoiceText,
   ColorPicker,
+  CommitTextField,
   Confirm,
   controlClass,
   Dialog,
@@ -180,6 +181,9 @@ export {
   type Swatch,
   Switch,
   SwitchPanel,
+  useOnUnmount,
+  useRefusalText,
+  useToastRefused,
 } from "./dialog-host/ui"
 export { ImageTextArea, ImageThumbs } from "./image-attach/ui"
 export {
@@ -247,13 +251,9 @@ export { blockMinimapMarks, KEEP_DRAWN, useDrawnMinimap } from "./minimap/ui"
 export { ANNOTATION_ICON, type AnnotationIconProps, defineAnnotationIcon } from "./outbox/ui"
 export {
   NO_LINEUP,
-  PageProblemsView,
-  PageSettingsDialogView,
-  type PageSettingsDialogViewProps,
   type PaperValue,
   pageTypeIconOf,
   useNewPage,
-  usePageProblems,
   usePaperControls,
 } from "./pages/ui"
 export {
@@ -302,7 +302,7 @@ export {
   useFilePasteAt,
 } from "./scrap/ui"
 export { type ScrollSurfaceRefs, useScrollSurface } from "./scroll-surface/ui"
-export { ChoiceSetting } from "./settings/ui"
+export { ChoiceSetting, useRefusedLabel } from "./settings/ui"
 export {
   type AnchorText,
   NO_CARET,
@@ -320,6 +320,7 @@ export {
   useStandAway,
 } from "./stand/ui"
 export { usePlacesOnRelease } from "./toolbox/ui"
+
 export {
   defineWideSearchMode,
   useWideSearch,
@@ -333,8 +334,8 @@ export { CopyButton, useCopied, useCopyText, useMatomezuCommand, useWindowTitle 
 
 import type { PrintSheetProps } from "./print-preview/ui"
 
-// ページの設定の項目とステージエントリが持つ設定の項目のコンポーネントの並び（ページのタイプの設定のダイアログが使う）
-export { type SettingsPatch, useSettingControls } from "./book-settings/ui"
+// ページの設定の項目とステージエントリが持つ設定の項目のコンポーネントの並び（設定のダイアログが使う）
+export { useSettingControls } from "./book-settings/ui"
 export {
   type BrowserCode,
   type BrowserInUse,
@@ -453,7 +454,6 @@ export const BASE_UI = definePluginUi(BASE, {
   systemFolderIcons: LIBRARY_SYSTEM_FOLDER_ICONS,
   dialogViews: {
     ...PAGE_DIALOG_VIEWS,
-    ...BOOK_LOOK_DIALOG_VIEWS,
     ...BOOK_NEW_DIALOG_VIEWS,
     [LIBRARY_NEW_BOOK_DIALOG.id]: LibraryNewBookDialog,
     [LIBRARY_NEW_FOLDER_DIALOG.id]: LibraryNewFolderDialog,

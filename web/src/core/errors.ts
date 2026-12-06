@@ -175,6 +175,7 @@ export const ERRORS = {
   E331: "plugin {plugin}: widget {id} can be put in the arrangeable slot {slot}, so it needs a title",
   E332: "plugin {plugin}: only built-in plugins may mark {id} as drawn only in visitor windows",
   E333: "plugin {plugin}: command {id} borrows the key label of {command}, which is not its own command",
+  E334: "plugin {plugin}: pageSettingsPanes has {id}, which is not its own page type",
 
   E401: "the server could not give the data: {status}",
   E402: "the server does not know this browser (run matomezu open in a terminal)",

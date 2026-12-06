@@ -27,12 +27,13 @@ export type {
   EnumValueIcon,
   ItemUi,
   ItemViewProps,
+  PageSettingsPaneProps,
   PresentationViewDef,
   PresentationViewProps,
   SettingControlProps,
   UserSettingControlProps,
 } from "../ui/plugin"
-export { definePluginUi, NO_HELP } from "../ui/plugin"
+export { definePluginUi, NO_HELP, NO_REFUSAL } from "../ui/plugin"
 export {
   usePluginState,
   useReadPluginState,

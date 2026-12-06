@@ -2,6 +2,8 @@
 import { defineMessages } from "../../../core/i18n/messages"
 
 export const SETTINGS_MESSAGES = defineMessages({
+  // 書けない選択肢と、その理由（ChoiceSetting）
+  "{choice}: {reason}": { en: "{choice}: {reason}", ja: "{choice}：{reason}" },
   // 利用者名の項目
   "User name": { en: "User name", ja: "ユーザー名" },
   // 全体設定の頭の行と、ユーザー名とアバターを変えるダイアログ（GeneralHead.tsx・AvatarDialog.tsx）
