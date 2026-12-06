@@ -10,6 +10,12 @@
   flex: 1;
   height: 100%;
 }
+/* 空室の名前と（空室）の右に、管理者の部屋なら王冠 */
+.emptyHead {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 .leave {
   position: absolute;
   right: var(--edge-gap); /* ボタンの枠の右端を、右の縦の罫線から --edge-gap に置く */
