@@ -30,10 +30,13 @@ export const defineSystemFolderView = <const Id extends string>(def: {
     view: def.view,
   })
 
-// システムフォルダのビューが、描いている書庫の画面で選んでいる行の id を読む（ツリー・書庫の検索で選んだ、映すレコードの行（shown-records.ts）など。選んでいなければ undefined）
-export function useSystemFolderPicked(): string | undefined {
+// 書庫の画面で何も選んでいない印（useSystemFolderPicked）
+export const NO_PICKED = "no-picked"
+
+// システムフォルダのビューが、描いている書庫の画面で選んでいる行の id を読む（ツリー・書庫の検索で選んだ、映すレコードの行（shown-records.ts）など。選んでいなければ NO_PICKED）
+export function useSystemFolderPicked(): string {
   const picked = usePluginState(kit, LIBRARY_PICKED)
-  return picked === NO_STATE ? undefined : picked
+  return picked === NO_STATE ? NO_PICKED : picked
 }
 
 export const SYSTEM_FOLDER_VIEW_CHECK: UiCatalogCheckDef = (plugins, ui) => {

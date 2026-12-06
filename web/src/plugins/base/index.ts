@@ -446,6 +446,7 @@ export {
   shownBackyardsOf,
   withBackyardBook,
 } from "./library"
+export type { ShownRecordsDef } from "./library/shown-records"
 export { PAPER_IDS } from "./looks"
 export { OUTBOX_LETTER_WRITE_DIALOG } from "./mail"
 // Markdown の原文を読む・描いた文書が使う物（ほかのプラグインが使う。追加プラグインには matomezu から出す）

@@ -113,9 +113,19 @@ export type { SystemFolderDef } from "../core/def/system-folder"
 export type { TextColorDef } from "../core/def/text-color"
 export type { ThemeDef } from "../core/def/theme"
 export { IN_BACKYARD } from "../core/entries"
+export type { Naming } from "../core/entry-titles"
 export { freeTitle, NO_NAME, TITLE_TAKEN } from "../core/entry-titles"
 export { enumValuesOf } from "../core/enum"
-export type { BackyardEntry, BinderFolder, BookFolder, EntryRef, Folder, PageMeta, WorkKey } from "../core/folders"
+export type {
+  BackyardEntry,
+  BinderFolder,
+  BookFolder,
+  EntryRef,
+  Folder,
+  Library,
+  PageMeta,
+  WorkKey,
+} from "../core/folders"
 // 書庫ホームとゴミ箱の id（どのマシンでも同じ）
 export { HOME_ID, TRASH_ID } from "../core/folders"
 // ステージエントリが無いときの値（useOutermostOf）・エントリを入れているフォルダの列

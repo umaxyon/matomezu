@@ -8,7 +8,13 @@ export {
   LIBRARY_REMOVE_DIALOG,
   LIBRARY_RENAME_DIALOG,
 } from "./dialog"
-export { defineSystemFolderView, SHOWN_RECORDS_COMMANDS_CHECK, SYSTEM_FOLDER_VIEW_CHECK } from "./folder-view"
+export {
+  defineSystemFolderView,
+  NO_PICKED,
+  SHOWN_RECORDS_COMMANDS_CHECK,
+  SYSTEM_FOLDER_VIEW_CHECK,
+  useSystemFolderPicked,
+} from "./folder-view"
 export { type FolderEntry, NO_FOLDER, useFolderEntries } from "./hooks"
 export { LIBRARY_COMMAND_ICON_LOOKS, LIBRARY_COMMAND_ICONS, LIBRARY_SYSTEM_FOLDER_ICONS } from "./icons"
 export { LibraryNewBookDialog } from "./LibraryNewBookDialog"
