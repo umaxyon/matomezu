@@ -72,9 +72,9 @@ import {
   type NoteProps,
   type NoteStandState,
   newNoteAnchors,
+  noteEdit,
   noteSendOf,
   noteToOf,
-  sameImages,
   shownRecipient,
   shownTab,
   unfinishedOnOf,
@@ -470,16 +470,14 @@ function NoteEditor({
   // ビジターの窓では、文だけを見せる（書く所・消える見込み・ボタンは出さない）
   const viewOnly = !update.ok && update.hidden
   // 直している文は書きかけ置き場にも預ける（読み直したあと、同じ伝言を開くと戻る）
-  const text = stand.text ?? props.text
+  const { text, images, changed: written } = noteEdit(stand, props)
   const setText = (v: string) => set({ ...stand, text: v })
   useHoldUnfinished(kit, { on: unfinishedOnOf(stand.on), form: `note:${id}` }, props.text, text, setText)
-  const images = stand.images ?? props.images ?? []
   // 画像は置き終えるまで待つので、置く間に書いた文を消さないよう、置き終えたときの状態に足す
   const latest = useRef(stand)
   latest.current = stand
   const imagesNow = () => latest.current.images ?? props.images
   const edited = stand.text !== undefined || stand.images !== undefined
-  const written = edited && (text !== props.text || !sameImages(images, props.images))
   useAnnotationEditLock(to, edited ? [id] : [])
   const changed = updatable && send.enabled && noteSendOf(stand, note, page) !== null
   const remove = () => {

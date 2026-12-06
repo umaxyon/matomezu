@@ -105,7 +105,7 @@ func (o Options) aiAssetImage(w http.ResponseWriter, r *http.Request) {
 }
 
 // aiSeesAsset は、アセット id を、AI が読めるページ（aiSeesPage）か、AI に見せる種類のレコードか、それらのアノテーションが指すか
-// （指す物はページのタイプ・レコードの種類が答える。答えられない物が在っても、答えた物の中に在れば指すとする）
+// （指す物はページのタイプ・レコードの種類・アノテーションの種類が答える。答えられない物が在っても、答えた物の中に在れば指すとする）
 func (h *Hub) aiSeesAsset(id string) (bool, error) {
 	// 数えるのはエンジンに通すので重い。集めるのだけ鍵を持ち、数える間はほかを止めない
 	h.mu.Lock()
