@@ -136,6 +136,8 @@ export const SETTINGS_MESSAGES = defineMessages({
   Arrangement: { en: "Arrangement", ja: "パーツポジション" },
   "Only {plugin}'s": { en: "Only {plugin}'s", ja: "{plugin}の物だけ" },
   "Show all places": { en: "Show all places", ja: "全部の区画を出す" },
+  'Showing only "{plugin}"': { en: 'Showing only "{plugin}"', ja: "「{plugin}」だけを出しています" },
+  "Show all": { en: "Show all", ja: "すべて見る" },
   "Show in Arrangement": { en: "Show in Arrangement", ja: "パーツポジションで見る" },
   "Reset to default": { en: "Reset to default", ja: "既定に戻す" },
   "Move {name} up": { en: "Move {name} up", ja: "{name}を前へ" },

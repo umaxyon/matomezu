@@ -1,4 +1,5 @@
 // 書庫の画面で読めない物のフォルダを開いている間の中身の一覧: 読めない物の一覧（種類のアイコン・名前・元の場所・読めない訳・移った日時。新しい順、形に合わない物は名前だけで最後）。
+// 一覧の上に、読めない訳の分かるプラグインごとの帯（PluginGuides）を出す。
 // 選んだ行には「完全に消す」だけを出す（戻すのは、読めるようになれば常駐がする。ビジターの窓では、常駐が断るので出さない）。行は開けない・ドラッグできない。完全に消すのは、戻せないので確かめてから
 
 import { useState } from "react"
@@ -15,8 +16,9 @@ import { useLibraryRows, useNameOf, usePurgeUnreadable } from "./hooks"
 import { RowIcon } from "./icons"
 import styles from "./LibraryView.module.css"
 import { NO_TYPE, shownDateTime, type UnreadableRow, unreadableRowsOf } from "./library-rows"
+import { PluginGuides } from "./PluginGuides"
 import { type RowCell, RowTable } from "./RowTable"
-import { useReasonOf } from "./reasons"
+import { pluginGuidesOf, useReasonOf, useReasonText } from "./reasons"
 
 // useLibraryRows の鍵（読めない物の行）
 const UNREADABLE_ROWS = "unreadable"
@@ -35,6 +37,10 @@ export function UnreadableView({
   const purgeable = !isVisitor(useActor())
   const { showToast } = useActions()
   const reasonOf = useReasonOf()
+  const reasonText = useReasonText()
+  const guides = pluginGuidesOf(
+    rows.flatMap(row => (row.shape === BROKEN ? [] : [{ reason: reasonOf(row.code, row.type), count: 1 }])),
+  )
   const [purging, setPurging] = useState<UnreadableRow | null>(null)
   const cells: readonly RowCell<UnreadableRow>[] = [
     {
@@ -64,7 +70,9 @@ export function UnreadableView({
       head: t("Why it cannot be read"),
       width: "minmax(0, 1.5fr)",
       render: row =>
-        row.shape === BROKEN ? null : <OneLineText className={styles.place} text={reasonOf(row.code, row.type)} />,
+        row.shape === BROKEN ? null : (
+          <OneLineText className={styles.place} text={reasonText(reasonOf(row.code, row.type))} />
+        ),
     },
     {
       head: t("Moved"),
@@ -74,6 +82,7 @@ export function UnreadableView({
   ]
   return (
     <>
+      <PluginGuides guides={guides} />
       {rows.length === 0 ? (
         <p className={styles.empty}>{t("Nothing is unreadable")}</p>
       ) : (
