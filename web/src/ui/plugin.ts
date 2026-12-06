@@ -87,10 +87,13 @@ export interface SettingControlProps<V = unknown> extends UserSettingControlProp
 // 設定の項目の値を書けること（SettingControlProps の refused）
 export const NO_REFUSAL: unique symbol = Symbol("no refusal")
 // ページのタイプが設定のダイアログのページのタブに足すコンポーネント（pageSettingsPanes）に渡す値: page は設定を変えるページ、
-// disabled は押せなくするか（認可ステップが page-update を止めているとき。ロックなど。並べる側が決めるので、コンポーネントは自分で確かめない）
+// disabled は押せなくするか（認可ステップが page-update を止めているとき。ロックなど。並べる側が決めるので、コンポーネントは自分で確かめない）、
+// refused はページのフィールドに fields を書けない理由（page-update を書かずに確かめる。訳した文。書けるか、確かめられなければ NO_REFUSAL）。
+// 選択肢を並べるなら、書けない選択肢を押せなくして理由を添える
 export interface PageSettingsPaneProps {
   page: Page
   disabled: boolean
+  refused(fields: Record<string, unknown>): string | typeof NO_REFUSAL
 }
 // 設定の項目のビュー: 設定のダイアログに並べるコンポーネント
 interface SettingUi {
