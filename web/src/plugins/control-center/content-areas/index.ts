@@ -25,7 +25,7 @@ export const MAILBOX_AREA_SHOW = showArea("mailbox-area-show", "Show mailbox", M
 export const LIBRARY_AREA_SHOW = showArea("library-area-show", "Show library", LIBRARY_AREA, true)
 export const PROJECTS_AREA_SHOW = showArea("projects-area-show", "Show projects", PROJECTS_AREA, true)
 
-// どこからでも、コントロールセンターをカレントスクリーンにして、そのコンテンツエリアを画面 area にするコマンド（道具のアイコンの右プレスボタンに置く）。
+// どこからでも、コントロールセンターをカレントスクリーンにして、そのコンテンツエリアを画面 area にするコマンド（右プレスメニューの右プレスボタンに置く）。
 // コントロールセンターは閉じられない（窓を開いたときから開いているスクリーンの最後の 1 枚）ので、いつも出す。押された状態は、コントロールセンターでその画面を出している間
 const goToArea = <I extends string>(
   id: I,
