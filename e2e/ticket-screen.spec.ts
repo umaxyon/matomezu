@@ -637,7 +637,7 @@ test("クエスチョンの図の「元のページを開く」で「分割で�
   // 左のステージにクエスチョンが残り、右のステージに元のページが開く
   await expect(page.getByRole("heading", { name: "一覧の列" })).toBeVisible()
   await expect(page.getByRole("button", { name: "ステージを閉じる" })).toHaveCount(2)
-  await expect(page.getByRole("button", { name: "ソースだけ" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "ソース", exact: true })).toBeVisible()
   // もう分けているときに説明のページを「分割で開く」と、ステージは足さずに右のステージをそのページに替える
   await page.getByRole("button", { name: /案の説明/ }).click()
   await page.getByRole("menuitem", { name: "分割で開く" }).click()
