@@ -4,6 +4,7 @@ import { isHeld, pageMetaRowOf } from "../../web/src/core/folders"
 import { recordsOf } from "../../web/src/core/folders-books"
 import type { AnyPage } from "../../web/src/core/schema/book"
 import { NOTHING_OPENED } from "../../web/src/core/stage"
+import { RETRY_MS } from "../../web/src/host-client/send-queue"
 import { drawingPage, IMAGE, testBook, testPage } from "../lineup"
 import type { newStore } from "../support"
 import { b1With, connected, dataOf, fakeServer, flush, itemsOf, p1With, pageChangedOf } from "./fake-server"
@@ -207,7 +208,7 @@ test("一時に頼んだ物が届いて行う事の 1 つが投げても、残�
   expect(holds().at(-1)).toEqual(["c1", ["b1"]])
 })
 
-test("名乗れなかったら、同じつながりでは送り直さず、つなぎ直した hello で名乗り直す", async () => {
+test("名乗れなかったら、名乗っている間のまま少し待ち、同じつながりで名乗り直す", async () => {
   // 最初の名乗りの答えのあと、b2 を開いた名乗りが断られる
   const s = await holdingWindow(c => {
     c.answer.hold = () => ({ status: 404, pages: [] })
@@ -215,17 +216,34 @@ test("名乗れなかったら、同じつながりでは送り直さず、つ�
   })
   await flush()
   expect(s.holds().length).toBe(2)
-  // 名乗れなかった訳を常駐のログに書く。答えのあった名乗りは、答えが遅いとは書かない
-  s.tick()
-  await flush()
-  expect(s.logged()).toEqual([["c1", "could not hold 2 entries as c1: status 404; waiting for the next connection"]])
-  // 窓が変わっても、同じつながりでは送らない
+  expect(s.logged()).toEqual([["c1", `could not hold 2 entries as c1: status 404; asking again in ${RETRY_MS}ms`]])
+  // 待つ間は、窓が変わっても送らない
   s.store.actions.showBook("b1")
   await flush()
   expect(s.holds().length).toBe(2)
   s.answer.hold = entries => ({ status: 200, pages: holdRows.pages.filter(p => entries.includes(bookOfPage(p.id))) })
+  s.tick(RETRY_MS)
+  await flush()
+  expect(s.holds().at(-1)).toEqual(["c1", ["b1", "b2"]])
+  expect(heldOf(s.store, "q1")).toBe(true)
+  // 答えのあった名乗りは、答えが遅いとは書かない
+  s.tick()
+  await flush()
+  expect(s.logged().length).toBe(1)
+})
+
+test("名乗れずに待つ間につなぎ直したら、待ったあと新しいつながりで名乗る", async () => {
+  const s = await holdingWindow(c => {
+    c.answer.hold = () => null
+    c.store.actions.showBook("b2")
+  })
+  await flush()
+  expect(s.logged()).toEqual([["c1", `could not hold 2 entries as c1: Failed to fetch; asking again in ${RETRY_MS}ms`]])
+  s.answer.hold = entries => ({ status: 200, pages: holdRows.pages.filter(p => entries.includes(bookOfPage(p.id))) })
   s.fail()
   s.emit("hello", { client: "c2" })
+  await flush()
+  s.tick(RETRY_MS)
   await flush()
   expect(s.holds().at(-1)).toEqual(["c2", ["b1", "b2"]])
   expect(heldOf(s.store, "q1")).toBe(true)
