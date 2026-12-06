@@ -1,24 +1,24 @@
-// 人へ郵便を書くダイアログ: 受け手（ペアリングしたホストの利用者。送れないホストは薄くして訳を添える）・題・本文・画像（貼り付ける・落とす・ファイルから選ぶ。1 通 LETTER_IMAGES_MAX 枚）。
+// 人へ郵便を書くダイアログ: 受け手（ペアリングしたホストの利用者。送れないホストは薄くして訳を添える）・題・本文・画像（貼り付ける・落とす・ファイルから選ぶ。1 通 LETTER_IMAGES_MAX 枚。貼り付けは文字が無く画像だけのとき）。
 // 画像は足したときにアセットの置き場に置き、レターはその id を持つ。［送る］で送信箱のレターを送る（下書きから開いたら、その下書きを直して送る）。
 // 届かなければ、レターは送信箱で下書きに戻る（送ったときには分からないので、ここでは知らせない。送った事も送信箱の状態で見せる）。
 // ［キャンセル］・Esc で閉じると、書いた物があれば送信箱に下書きで入れる。題と本文は書きかけ置き場にも預け、窓を読み直したあとに同じダイアログを開くと戻る
-import { type ClipboardEvent, type DragEvent, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useMessages, useT } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
 import { useMatomezuState } from "../../../ui/store-context"
 import { useUnfinishedText } from "../../../ui/unfinished-hooks"
 import { useActions, useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks"
-import { useImportAsset } from "../assets/hooks"
 import { ASSET_MIME_TYPES } from "../assets/kinds"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton, controlClass, Field, Form, NO_CHOICE, Problem, RowChoices } from "../dialog-host/FormParts"
 import { useAskHosts } from "../host/ui"
+import { ImageThumbs } from "../image-attach/ImageThumbs"
+import { draggingFiles, useImageAdding, withAdded } from "../image-attach/image-adding"
 import { kit } from "../kit"
 import { AvatarView } from "../settings/AvatarView"
 import { TextArea, TextField } from "../text/TextField"
 import { refusalMessage } from "../utils/refusal"
 import { useAddressees } from "./addressees"
-import { ImageThumbs } from "./ImageThumbs"
 import { LETTER_BODY_MAX, LETTER_IMAGES_MAX, LETTER_TITLE_MAX } from "./mail"
 import styles from "./OutboxLetterWrite.module.css"
 import { OUTBOX_LETTER, OUTBOX_LETTER_KEEP, OUTBOX_LETTER_SEND, type OutboxLetter } from "./outbox-letter"
@@ -26,14 +26,11 @@ import { OUTBOX_LETTER, OUTBOX_LETTER_KEEP, OUTBOX_LETTER_SEND, type OutboxLette
 const AVATAR = 18
 const FORM = "outbox-letter-write-form"
 
-const isImage = (f: File) => (ASSET_MIME_TYPES as readonly string[]).includes(f.type)
-
 export function OutboxLetterWriteDialog({ args, onClose }: DialogProps<{ addressee?: string; draft?: string }>) {
   const t = useMessages(kit)
   const text = useT()
   const catalog = useCoreCatalog()
   const { perform } = useActions()
-  const put = useImportAsset()
   const addressees = useAddressees()
   const ask = useAskHosts()
   const draft = useMatomezuState(s =>
@@ -45,8 +42,9 @@ export function OutboxLetterWriteDialog({ args, onClose }: DialogProps<{ address
   const [title, setTitle] = useUnfinishedText(kit, { ...(on ? { on } : {}), form: "title" }, draft?.title ?? "")
   const [body, setBody] = useUnfinishedText(kit, { ...(on ? { on } : {}), form: "body" }, draft?.body ?? "")
   const [images, setImages] = useState<readonly string[]>(draft?.images ?? [])
-  const [putting, setPutting] = useState(0) // 置き場に置いている最中の画像の数
-  const [problem, setProblem] = useState<string | null>(null)
+  const adding = useImageAdding(images, LETTER_IMAGES_MAX, added => setImages(now => withAdded(now, added)))
+  const putting = adding.putting
+  const [problem, setProblem] = useState<string | null>(null) // 送れなかった訳
   const [over, setOver] = useState(false)
   const choose = useRef<HTMLInputElement>(null)
 
@@ -65,41 +63,6 @@ export function OutboxLetterWriteDialog({ args, onClose }: DialogProps<{ address
   const written = title.trim() !== "" || body.trim() !== "" || images.length > 0
   const ready = !!picked && !picked.unsendable && written && putting === 0 && sendable
 
-  // ファイルを画像として足す（画像でない物・入りきらない分は足さず、訳を出す）
-  const add = async (files: readonly File[]) => {
-    setProblem(null)
-    const room = LETTER_IMAGES_MAX - images.length - putting
-    const taken = files.filter(isImage)
-    if (taken.length < files.length) setProblem(t("Only images can be added (PNG, JPEG, GIF, WebP, SVG)"))
-    if (taken.length > room) setProblem(t("Up to {count} images", { count: LETTER_IMAGES_MAX }))
-    const adding = taken.slice(0, Math.max(0, room))
-    setPutting(n => n + adding.length)
-    for (const file of adding) {
-      const done = await put(file).catch(() => null)
-      setPutting(n => n - 1)
-      if (!done?.ok) {
-        setProblem(
-          done?.reason === "too-large"
-            ? t("{name} is larger than 25MB", { name: file.name || t("The image") })
-            : t("{name} could not be added", { name: file.name || t("The image") }),
-        )
-        continue
-      }
-      setImages(now => (now.includes(done.asset) ? now : [...now, done.asset]))
-    }
-  }
-  const pasted = (e: ClipboardEvent) => {
-    const files = [...e.clipboardData.files]
-    if (files.length === 0) return
-    e.preventDefault()
-    void add(files)
-  }
-  const dropped = (e: DragEvent) => {
-    if (!e.dataTransfer.types.includes("Files")) return
-    e.preventDefault()
-    setOver(false)
-    void add([...e.dataTransfer.files])
-  }
   const send = () => {
     if (!picked) return
     const done = perform(
@@ -156,7 +119,7 @@ export function OutboxLetterWriteDialog({ args, onClose }: DialogProps<{ address
       }
     >
       <Form id={FORM} ready={ready} onSubmit={send}>
-        <div onPaste={pasted}>
+        <div onPaste={adding.pasted}>
           <span className={styles.label}>{t("Send to")}</span>
           {addressees.length === 0 ? (
             <p className={styles.none}>{t("No paired host to send to")}</p>
@@ -203,12 +166,15 @@ export function OutboxLetterWriteDialog({ args, onClose }: DialogProps<{ address
             aria-label={t("Images")}
             data-over={over || undefined}
             onDragOver={e => {
-              if (!e.dataTransfer.types.includes("Files")) return
+              if (!draggingFiles(e)) return
               e.preventDefault()
               setOver(true)
             }}
             onDragLeave={() => setOver(false)}
-            onDrop={dropped}
+            onDrop={e => {
+              setOver(false)
+              adding.dropped(e)
+            }}
           >
             <span className={styles.imagesTitle}>{t("Images (paste, drop or choose a file)")}</span>
             <div className={styles.imagesRow}>
@@ -226,12 +192,12 @@ export function OutboxLetterWriteDialog({ args, onClose }: DialogProps<{ address
               multiple
               hidden
               onChange={e => {
-                void add([...(e.target.files ?? [])])
+                adding.add([...(e.target.files ?? [])])
                 e.target.value = ""
               }}
             />
           </section>
-          {problem && <Problem>{problem}</Problem>}
+          {(adding.problem ?? problem) && <Problem>{adding.problem ?? problem}</Problem>}
         </div>
       </Form>
     </Dialog>

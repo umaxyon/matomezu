@@ -184,3 +184,42 @@ func firstPageOfNewBook(t *testing.T, h *Hub) string {
 	}
 	return head.ID
 }
+
+// AI の口: 画像の id でも渡す。AI が読めるページかレコードが指す物だけで、どれからも指されない物とゴミ箱の中のページだけが指す物は無い物（404）。
+// アンサーシートは AI に見せない種類なので、答えている途中の画像は渡さず、アンサー控えは見せる種類なので、サブミットした答えの画像は渡す
+func TestAIReadsAnImageByID(t *testing.T) {
+	t.Parallel()
+	s, h := joinWorld(t, joinStore(t))
+	auth := map[string]string{"Authorization": "Bearer secret", "Cookie": ""}
+	put, err := h.ImportAsset(rasterBytes(t, "png", 6, 3))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := send(t, "GET", s.URL+"/api/ai/assets/"+put.Asset+"/image", "", auth); code != 404 {
+		t.Fatalf("an image nothing points at = %d", code)
+	}
+	args, _ := json.Marshal(map[string]any{"folder": imagesFolder(t, h), "type": "@matomezu/image:image", "title": "a", "fields": map[string]any{"asset": put.Asset, "width": put.Width, "height": put.Height}})
+	out, err := h.Perform(performOne("@matomezu/base:page-create", args, nil))
+	if err != nil || !out.OK {
+		t.Fatalf("page-create: %v %+v", err, out)
+	}
+	var made struct {
+		Page string `json:"page"`
+	}
+	_ = json.Unmarshal(out.Result, &made)
+	if code, body := send(t, "GET", s.URL+"/api/ai/assets/"+put.Asset+"/image", "", auth); code != 200 || !strings.Contains(body, `"ok":true`) || !strings.Contains(body, `"sentWidth":6`) {
+		t.Fatalf("image = %d %s", code, body)
+	}
+	if done, err := h.Perform(Perform{Actions: []engine.BulkAction{{Action: "@matomezu/base:entry-trash", Args: json.RawMessage(`{"entry":"` + made.Page + `"}`)}}}); err != nil || !done.OK {
+		t.Fatalf("entry-trash: %v %+v", err, done)
+	}
+	if code, _ := send(t, "GET", s.URL+"/api/ai/assets/"+put.Asset+"/image", "", auth); code != 404 {
+		t.Fatalf("an image only a page in the trash points at = %d", code)
+	}
+	h.mu.Lock()
+	sheet, receipt := h.kinds["@matomezu/base:answer-sheet"].AI, h.kinds["@matomezu/base:answer-receipt"].AI
+	h.mu.Unlock()
+	if sheet || !receipt {
+		t.Errorf("shown to AI: answer sheet %v, answer receipt %v", sheet, receipt)
+	}
+}

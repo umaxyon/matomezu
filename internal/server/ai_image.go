@@ -1,6 +1,6 @@
 package server
 
-// AI に画像のページの画像を見せる口（MCP 公開ツール read_image）。AI が頼んだときだけ渡す（重いので read_page には付けない）。
+// AI に画像のページの画像と、AI が読める物が指す画像を見せる口（MCP 公開ツール read_image）。AI が頼んだときだけ渡す（重いので read_page には付けない）。
 // どのアセットを見せるかはページのタイプが答える（assetsOf。core/assets.ts）。PNG・JPEG・GIF・WebP は、AI の読める大きさ（長い辺と画素の数）に縮めて渡し、
 // 縮めずに済む物はそのまま渡す。SVG は文字のまま渡す（長すぎる物は MCP の側で断る）
 
@@ -14,6 +14,7 @@ import (
 	"image/png"
 	"math"
 	"net/http"
+	"slices"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	xdraw "golang.org/x/image/draw"
@@ -77,6 +78,58 @@ func (o Options) aiPageImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, imageForAI(a.Mime, a.Width, a.Height, a.Bytes))
+}
+
+// aiAssetImage は、AI が読めるページかレコードが指すアセット（画像の id）の画像を AI に渡す形で答える口。どれからも指されない物は無い物とする（404）
+func (o Options) aiAssetImage(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("asset")
+	seen, err := o.Hub.aiSeesAsset(id)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if !seen {
+		http.Error(w, "no such image", http.StatusNotFound)
+		return
+	}
+	a, err := o.Hub.Asset(id)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if a == nil {
+		writeJSON(w, aiImage{Reason: aiwire.ImageMissing})
+		return
+	}
+	writeJSON(w, imageForAI(a.Mime, a.Width, a.Height, a.Bytes))
+}
+
+// aiSeesAsset は、アセット id を、AI が読めるページ（ゴミ箱・読めない物のフォルダ・読めないブックの外の物）か、AI に見せる種類のレコードが指すか
+// （指す物はページのタイプ・レコードの種類が答える。答えられない物が在っても、答えた物の中に在れば指すとする）
+func (h *Hub) aiSeesAsset(id string) (bool, error) {
+	h.mu.Lock()
+	pages := make([]json.RawMessage, 0, len(h.pages))
+	for page, p := range h.pages {
+		if h.bookOfPage(page) != "" || h.entryNotInBook(page) != "" {
+			pages = append(pages, p.body)
+		}
+	}
+	records := map[string]map[string]json.RawMessage{}
+	for subject, table := range h.recordTables {
+		if !h.kinds[subject].AI {
+			continue
+		}
+		records[subject] = make(map[string]json.RawMessage, len(table))
+		for rid, r := range table {
+			records[subject][rid] = r.body
+		}
+	}
+	h.mu.Unlock()
+	used, err := h.engine.AssetsInUse(pages, nil, records)
+	if err != nil {
+		return false, err
+	}
+	return slices.Contains(used.IDs, id), nil
 }
 
 // imageForAI は、置き場の画像（種類 mime・幅 width・高さ height・中身 b）を AI に渡す形にする。JPEG は EXIF の向きを当てて渡す（向きの付いた物は、そのままでなく作り直す）

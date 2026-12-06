@@ -1,5 +1,5 @@
 // クエスチョンのビュー（プレゼンテーション question）: ステージに紙を置かず、クエスチョンのページを上から順に、何問目かと名前・質問文（マークダウン）・説明のページを開くリンク（ページのタイプのアイコンと題の札）・スニペット（写させる文と［コピー］）・選択肢（推しには ★）・図（スクラップボックス）・補足を書くテキストForm・ボタンで描く。
-// 答えは、このクエスチョンの一番あとに開いたアンサーシート（base）に貯める。選択肢は押すたびに、補足のテキストFormは離れたときに answer-sheet-answer で書く。
+// 答えは、このクエスチョンの一番あとに開いたアンサーシート（base）に貯める。選択肢は押すたびに、補足のテキストFormは離れたときに、添えた画像は足す・外すたびに answer-sheet-answer で書く。
 // 最後の問いで［次へ］を押すと、問いごとの答えを 1 行ずつ並べた確かめの画面にし、［サブミット］で送る（answer-sheet-settle）。［答えずに閉じる］はこのクエスチョン全部をやめる。
 // まだ問われていなければ、問いを読むだけで見せる。決着したら（キャンセルした・取り下げた）、問いは出さず、真ん中に様子だけを出す
 // （サブミットすると、クエスチョンは同じ書き込みで消える。答えはアンサー控えの写しから、チケットスクリーンか控えのダイアログで見る）。
@@ -7,7 +7,7 @@
 // 問うた AI の鳥と作業の名前（チケットなら M-0324。QuestionAsker）は、広ければ問いの並びの上、狭ければ問いの上の行の左に出す。
 // 問いの上の行には、作業の名前のあとにチケットの題も続ける（広いときは、鳥は問いの並びの上にあるので、この行には出さない）。
 // 右クリックで、メニュー（question-context。画面の分割・スクリーンを閉じるなど）を開く（書く所のほか）
-import { type MouseEvent, useState } from "react"
+import { type MouseEvent, useRef, useState } from "react"
 import { findPage, type ItemPage, NO_BINDER, NO_BOOK, NO_PAGE, pagesIn } from "../../../../plugin-api"
 import {
   useActions,
@@ -25,15 +25,16 @@ import { ANSWER_SHEET, type AnswerSheet, latestSheet, NO_ANSWER_SHEET, type Scra
 import {
   ActionButton,
   EmojiText,
+  ImageTextArea,
   OneLineText,
   pageTypeIconOf,
-  TextArea,
   useBookOpenChoice,
   useSubmitAnswers,
 } from "../../../base/ui"
-import { pressed, written } from "../answering"
+import { pressed, withImages, written } from "../answering"
 import { kit } from "../kit"
 import {
+  ANSWER_IMAGES_MAX,
   type Answer,
   answerIn,
   choicesOf,
@@ -256,6 +257,10 @@ function Asked({
   const keepText = () => {
     if (unsaved) put(written(answer, text))
   }
+  // 画像は足した・外した時にすぐ書く（書きかけの文も一緒に入れる）。足すのは置き場に置き終えてからなので、その時の答えを読む
+  const latest = useRef(withText)
+  latest.current = withText
+  const images = answer.images ?? []
   const go = (to: number) => {
     keepText()
     const next = binder.pages[to]
@@ -307,7 +312,7 @@ function Asked({
             })}
           </ul>
         )}
-        <TextArea
+        <ImageTextArea
           className={styles.write}
           aria-label={t("Other answer or note")}
           placeholder={t("Other answer or note")}
@@ -315,6 +320,20 @@ function Asked({
           readOnly={open === NO_ANSWER_SHEET}
           onChange={e => setText(e.target.value)}
           onBlur={keepText}
+          images={images}
+          max={ANSWER_IMAGES_MAX}
+          onAdded={added => {
+            const now = latest.current
+            put(withImages(now, [...(now.images ?? []), ...added.filter(id => !now.images?.includes(id))]))
+          }}
+          onRemove={id =>
+            put(
+              withImages(
+                withText,
+                images.filter(i => i !== id),
+              ),
+            )
+          }
         />
         {open !== NO_ANSWER_SHEET && <p className={styles.hint}>{t("Answers are kept as you go")}</p>}
       </div>
@@ -367,7 +386,15 @@ function Review({
           {binder.pages.map(p => {
             const answer = answerIn(sheet.answers[p.id])
             const labels = (choicesOf(p)?.options ?? []).filter(o => answer.chosen?.includes(o.id)).map(o => o.label)
-            const none = labels.length === 0 && !answer.text
+            const none = !answered(answer)
+            const count = answer.images?.length ?? 0
+            const said =
+              answer.text && labels.length > 0
+                ? t("{chosen} “{text}”", { chosen: labels.join(t(", ")), text: answer.text })
+                : answer.text
+                  ? t("“{text}”", { text: answer.text })
+                  : labels.join(t(", "))
+            const images = count > 0 ? t("{count} images", { count }) : ""
             return (
               <li key={p.id}>
                 <button
@@ -385,13 +412,7 @@ function Review({
                   <span className={styles.rowTitle}>{p.title}</span>
                   <span className={styles.rowEdit}>{none ? t("Answer") : t("Edit")}</span>
                   <span className={styles.rowAnswer}>
-                    {none
-                      ? t("Not answered")
-                      : answer.text && labels.length > 0
-                        ? t("{chosen} “{text}”", { chosen: labels.join(t(", ")), text: answer.text })
-                        : answer.text
-                          ? t("“{text}”", { text: answer.text })
-                          : labels.join(t(", "))}
+                    {none ? t("Not answered") : [said, images].filter(Boolean).join(t(", "))}
                   </span>
                 </button>
               </li>
