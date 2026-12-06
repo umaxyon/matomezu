@@ -71,7 +71,7 @@ test("参照を開いている間は、ステージのどこを右クリック�
   const box = await shown.boundingBox()
   if (!box) throw new Error("no reference frame")
   await page.mouse.click(box.x + 20, box.y + 20, { button: "right" })
-  await expect(menu.getByRole("menuitem")).toHaveText(["参照元へ移動", "削除"])
+  await expect(menu.getByRole("menuitem")).toHaveText(["右プレスメニューSpace", "参照元へ移動", "削除"])
   await menu.getByRole("menuitem", { name: "参照元へ移動" }).click()
   await expect(page.getByRole("tablist", { name: "元のブック" })).toBeVisible()
   // 紙の外（ステージの隅）: 削除
