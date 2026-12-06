@@ -5,7 +5,14 @@ import type { CommandId, MessageKey, NO_STATE, WidgetId } from "../../plugin-api
 import { definePluginUi, defineWidget } from "../../plugin-api/ui"
 import { LIBRARY_CONTEXT_MENUS, MAIL_ACTIONS, MAIL_MARK, WIDE_SEARCH_OPENS } from "../base/ui"
 import { CONTROL_CENTER_PLUGIN } from "."
-import { LIBRARY_AREA_SHOW, MAILBOX_AREA_SHOW, PROJECTS_AREA_SHOW } from "./content-areas"
+import {
+  LIBRARY_AREA_GO,
+  LIBRARY_AREA_SHOW,
+  MAILBOX_AREA_GO,
+  MAILBOX_AREA_SHOW,
+  PROJECTS_AREA_GO,
+  PROJECTS_AREA_SHOW,
+} from "./content-areas"
 import { LibraryArea, MailboxArea, ProjectsArea } from "./content-areas/ui"
 import {
   ADMIN_SET_DIALOG,
@@ -110,6 +117,12 @@ export const CONTROL_CENTER_UI = definePluginUi(CONTROL_CENTER_PLUGIN, {
     [WORKROOM_LEAVE_DIALOG.id]: WorkroomLeaveDialog,
     [REFRESH_ASK_DIALOG.id]: RefreshAskDialog,
     [ADMIN_SET_DIALOG.id]: AdminSetDialog,
+  },
+  // 道具のアイコンの右プレスボタンに出す絵（利用者パネルのボタンと同じ絵）
+  commandIcons: {
+    [MAILBOX_AREA_GO.id]: <MailIcon />,
+    [LIBRARY_AREA_GO.id]: <LibraryIcon />,
+    [PROJECTS_AREA_GO.id]: <ProjectIcon />,
   },
 })
 

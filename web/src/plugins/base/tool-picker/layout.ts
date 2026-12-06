@@ -2,7 +2,9 @@
 // 左右の端で横に入らなければ縦並びにして、右端ならポインタの左（left）、左端なら右（right）。
 // 組の初めの道具（ブックを開いたときの道具）は並びの真ん中（偶数なら真ん中の前の方）に置き、ほかは組の順で残りの所に置く。
 // ミニマップ（大きさ map）は並びの外側（ポインタと反対の側）に並びと一緒に置く。上に並べるのは、ミニマップまで入るときだけ。
-// 上にも下にも（縦並びなら外側の横に）入らなければ、ミニマップは出さず、アイコンだけを並べる
+// 上にも下にも（縦並びなら外側の横に）入らなければ、ミニマップは出さず、アイコンだけを並べる。
+// 右プレスボタン（道具と一緒に出すメニューのボタン）は、ポインタを挟んで道具の並びの反対側に横 1 列で置く（縦並びでも横 1 列で、道具の列とミニマップの下か上）。
+// 反対側に入らなければ、道具とミニマップの向こう側に置き、そこにも入らなければ出さない
 import type { Point, Rect, Size } from "../../../core/geom"
 
 export const ICON = 40 // アイコンの大きさ
@@ -18,6 +20,7 @@ export interface PickerLayout {
   slots: Point[] // アイコンの左上（組の順）
   lay: Lay
   map: Rect | null // ミニマップの枠（入らなければ null）
+  buttons: Point[] // 右プレスボタンの左上（メニューの順。無いか入らなければ空）
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi))
@@ -28,6 +31,36 @@ export const NO_MAP = "none"
 // n 個のアイコンと、大きさ map のミニマップ（NO_MAP なら並べない）を at の近くに置く
 export function pickerSlots(at: Point, n: number, card: Size | typeof NO_MAP, view: Size): PickerLayout {
   if (card === NO_MAP) return { ...pickerSlots(at, n, { w: 0, h: 0 }, view), map: null }
+  return { ...toolSlots(at, n, card, view), buttons: [] }
+}
+
+// 道具のアイコンの置き方 layout に、m 個の右プレスボタンを足す（at はポインタの位置）
+export function withButtons(layout: PickerLayout, at: Point, m: number, view: Size): PickerLayout {
+  if (m === 0) return layout
+  const span = m * ICON + (m - 1) * GAP
+  const x = clamp(at.x - span / 2, MARGIN, view.w - span - MARGIN)
+  const tools = groupBox(layout.slots, layout.map)
+  if (layout.lay !== "row") {
+    // 縦並びは、道具の列とミニマップの下（入らなければ上）
+    const below = Math.max(at.y + AWAY, tools.y + tools.h + GAP)
+    const above = Math.min(at.y - AWAY - ICON, tools.y - GAP - ICON)
+    return placeRow(layout, x, [below, above], m, view)
+  }
+  // 横並びは、ポインタを挟んで道具の並びの反対側（入らなければ、道具とミニマップの向こう側）
+  const toolsAbove = tools.y + tools.h <= at.y
+  const tries = toolsAbove ? [at.y + AWAY, tools.y - GAP - ICON] : [at.y - AWAY - ICON, tools.y + tools.h + GAP]
+  return placeRow(layout, x, tries, m, view)
+}
+
+// layout に、左端 x から m 個の右プレスボタンを横 1 列で、tries の高さのうち初めに画面に入る所に置く（どこにも入らなければ置かない）
+function placeRow(layout: PickerLayout, x: number, tries: readonly number[], m: number, view: Size): PickerLayout {
+  const y = tries.find(t => t >= MARGIN && t + ICON <= view.h - MARGIN)
+  if (y === undefined) return layout
+  return { ...layout, buttons: Array.from({ length: m }, (_, i) => ({ x: x + i * (ICON + GAP), y })) }
+}
+
+// 道具のアイコンとミニマップの置き方（右プレスボタンは足さない）
+function toolSlots(at: Point, n: number, card: Size, view: Size): Omit<PickerLayout, "buttons"> {
   const map = card
   const span = n * ICON + (n - 1) * GAP
   const lay: Lay = at.x + span / 2 > view.w - MARGIN ? "left" : at.x - span / 2 < MARGIN ? "right" : "row"
@@ -59,14 +92,21 @@ function firstInMiddle(places: Point[]): Point[] {
   return middle ? [middle, ...places.filter((_, i) => i !== mid)] : places
 }
 
-// ポインタ p がアイコンの並びとミニマップから離れたか（合わせた枠から LEAVE_DIST より遠いか、ポインタから見て向こう側へ PASS_DIST より通り過ぎたか）
+// ポインタ p が、アイコンの並びとミニマップからも、右プレスボタンの列からも離れたか（それぞれ、合わせた枠から LEAVE_DIST より遠いか、
+// ポインタから見て向こう側へ PASS_DIST より通り過ぎたか。ポインタを挟んだ 2 つを 1 つの枠にすると、向こう側が決まらないので別々に測る）
 export function leftPicker(layout: PickerLayout, at: Point, p: Point): boolean {
-  const boxes = [...layout.slots.map(s => ({ x: s.x, y: s.y, w: ICON, h: ICON })), ...(layout.map ? [layout.map] : [])]
+  const tools = leftBox(groupBox(layout.slots, layout.map), layout.lay, at, p)
+  return tools && (layout.buttons.length === 0 || leftBox(groupBox(layout.buttons, null), "row", at, p))
+}
+
+// アイコン slots と枠 map（無ければ null）を合わせた枠
+function groupBox(slots: readonly Point[], map: Rect | null): Rect {
+  const boxes = [...slots.map(s => ({ x: s.x, y: s.y, w: ICON, h: ICON })), ...(map ? [map] : [])]
   const x = Math.min(...boxes.map(b => b.x))
   const y = Math.min(...boxes.map(b => b.y))
   const w = Math.max(...boxes.map(b => b.x + b.w)) - x
   const h = Math.max(...boxes.map(b => b.y + b.h)) - y
-  return leftBox({ x, y, w, h }, layout.lay, at, p)
+  return { x, y, w, h }
 }
 
 // ポインタ p が四角 box（並べ方 lay で、ポインタ at から広げた物）から離れたか

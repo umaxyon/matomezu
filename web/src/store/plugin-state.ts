@@ -6,7 +6,7 @@ import type { PluginStateDef, PluginStateScope } from "../core/def/plugin-state"
 import { fail } from "../core/errors"
 import { isOwnedBy } from "../core/names"
 import { sameData } from "../core/same"
-import { stageIn, type WindowState } from "../core/window"
+import { latestScreenOf, stageIn, type WindowState } from "../core/window"
 
 export interface PluginValues {
   readonly window: Readonly<Record<string, unknown>>
@@ -161,8 +161,7 @@ export function pluginPlaceById(
   if (!def || def.address === "none" || !def.schema?.safeParse(value).success) return null
   const callerScreen = (): string | null => {
     if (caller.screenDef === undefined) return caller.screen ?? null
-    const ids = win.screens.filter(s => s.def === caller.screenDef).map(s => s.id)
-    return [...win.order].reverse().find(o => ids.includes(o)) ?? null
+    return latestScreenOf(win, caller.screenDef)
   }
   const at = placeOf(def.scope, { stage: caller.stage, screen: callerScreen() })
   if (at === null) return null
