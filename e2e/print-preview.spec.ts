@@ -94,9 +94,9 @@ test("可変ページの何も載っていない印刷区画は、ステージ�
   const empty = await onPaper(page, 900, 600)
   await page.mouse.click(empty.x, empty.y, { button: "right" })
   await page.getByRole("menu").getByRole("menuitem", { name: "ページの設定" }).click()
-  const dialog = page.getByRole("dialog", { name: "ページの設定" })
+  const dialog = page.getByRole("dialog", { name: "設定" })
   await dialog.getByRole("switch", { name: "可変ページにする" }).click()
-  await dialog.getByRole("button", { name: "確定" }).click()
+  await dialog.getByRole("button", { name: "閉じる" }).click()
   await expect(dialog).toBeHidden()
   // 中身の印刷区画と、右・下の空きで 2×2。箱のある印刷区画のほかの 3 つが暗い
   await expect(page.locator("[data-print-areas]")).toHaveAttribute("data-print-areas", "2x2")
@@ -178,9 +178,9 @@ test("可変ページで印刷区画の境目をまたいだ箱があると、�
   const empty = await onPaper(page, 600, 600)
   await page.mouse.click(empty.x, empty.y, { button: "right" })
   await page.getByRole("menu").getByRole("menuitem", { name: "ページの設定" }).click()
-  const dialog = page.getByRole("dialog", { name: "ページの設定" })
+  const dialog = page.getByRole("dialog", { name: "設定" })
   await dialog.getByRole("switch", { name: "可変ページにする" }).click()
-  await dialog.getByRole("button", { name: "確定" }).click()
+  await dialog.getByRole("button", { name: "閉じる" }).click()
   await expect(dialog).toBeHidden()
   // 1 つ目の印刷区画の右の端（A4 横は幅 1123）をまたぐ箱
   await addBox(page, 1090, 200, "跨ぐ")

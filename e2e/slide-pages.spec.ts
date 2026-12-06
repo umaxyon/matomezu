@@ -138,7 +138,7 @@ test("スライドのタブの右クリックの「設定…」で紙のサイ�
   await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
   const dialog = page.getByRole("dialog", { name: "スライドの設定" })
   await dialog.getByLabel("紙のサイズ").selectOption("@matomezu/base:a4")
-  await dialog.getByRole("button", { name: "確定" }).click()
+  await dialog.getByRole("button", { name: "閉じる" }).click()
   await expect(dialog).toBeHidden()
   await expect.poll(async () => (await ratios()).every(r => r !== before[0])).toBe(true)
   expect(new Set(await ratios()).size).toBe(1)
