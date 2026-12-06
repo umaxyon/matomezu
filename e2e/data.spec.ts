@@ -394,3 +394,56 @@ test("ページのタブの右クリックの「複製」で図のページを�
   await expect(page.getByText("コピーできない形があります")).toBeVisible()
   await expect(tabs).toHaveCount(2)
 })
+
+test("インポート: 貼った表がプレビューに出て、列ごとに型と空を 0 にするかを選び、取り込むと格子が入れ替わる。CSV のファイルも選べる", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const data = await addData(page)
+  await data.dblclick()
+  const dialog = dataDialog(page)
+  await dialog.getByRole("button", { name: "インポート…" }).click()
+  const modal = page.getByRole("dialog", { name: "表のインポート" })
+  await expect(modal.getByRole("button", { name: "取り込む" })).toBeDisabled()
+  // 貼り付けの的に貼ると、すぐプレビュー（1 行目は列の名前。型は推し量り、読み方の細かな場合は draft-import.test.ts）
+  await modal.getByLabel("ここに表を貼り付け（Ctrl+V）").evaluate(el => {
+    const clip = new DataTransfer()
+    clip.setData("text/plain", "月\t売上\t件数\n4月\t1,200\t12\n5月\t\t\n")
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: clip, bubbles: true, cancelable: true }))
+  })
+  await expect(modal.locator("tbody tr")).toHaveCount(2)
+  await expect(modal.getByLabel("月: 列の型")).toHaveValue("text")
+  await expect(modal.getByLabel("件数: 列の型")).toHaveValue("number")
+  // 空を 0 にしない数の列の空のセルは赤い
+  const empty = modal.locator("tbody tr").nth(1).locator("td").nth(2)
+  await expect(empty).toHaveAttribute("aria-invalid", "false")
+  await modal.locator("thead th").nth(3).getByLabel("空を 0 にする").uncheck()
+  await expect(empty).toHaveAttribute("aria-invalid", "true")
+  // 赤いセルがあっても取り込め、格子でも赤く、確定は押せない
+  await modal.getByRole("button", { name: "取り込む" }).click()
+  await expect(modal).toBeHidden()
+  await expect(dialog.locator("thead th")).toHaveText(["", "文字月", "数売上", "数件数"])
+  await expect(cellAt(dialog, 1, 2)).toHaveAttribute("aria-invalid", "true")
+  await expect(dialog.getByRole("button", { name: "確定" })).toBeDisabled()
+  await cellAt(dialog, 1, 2).click()
+  await page.keyboard.type("7")
+  await page.keyboard.press("ArrowUp")
+  await dialog.getByRole("button", { name: "確定" }).click()
+  await expect(dialog).toBeHidden()
+  await expect(data.locator("th")).toHaveText(["月", "売上", "件数"])
+  await expect(data.locator("td")).toHaveText(["4月", "1200", "12", "5月", "0", "7"])
+  // 1 行目を列の名前にしないと、今の列の名前を残す。CSV のファイルからも取り込める
+  await data.dblclick()
+  await dialog.getByRole("button", { name: "インポート…" }).click()
+  await modal.getByLabel("1 行目を列の名前にする").uncheck()
+  await modal.locator('input[type="file"]').setInputFiles({
+    name: "table.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from('6月,"2,000",3\n'),
+  })
+  await expect(modal.locator("tbody td")).toHaveText(["6月", "2,000", "3"])
+  await modal.getByRole("button", { name: "取り込む" }).click()
+  await dialog.getByRole("button", { name: "確定" }).click()
+  await expect(data.locator("th")).toHaveText(["月", "売上", "件数"])
+  await expect(data.locator("td")).toHaveText(["6月", "2000", "3"])
+})
