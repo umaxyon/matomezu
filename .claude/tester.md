@@ -9,7 +9,7 @@ integration（main から生やした、取り込み用のブランチ）に入�
 
 ## テスターの回し方
 
-1. `bun scripts/tester.ts` を Claude Code のバックグラウンドで流す（引数は付けない）
+1. main の worktree で `bun scripts/tester.ts` を Claude Code のバックグラウンドで流す（`cd <main の worktree> && bun scripts/tester.ts`、引数は付けない）。自分の worktree では流さない。自分の worktree は直しのブランチに替わるので、そこで流すと古いテスターのコードで回る
 2. 終わったら、標準出力の json の `kind` を見て、下の表のとおりにする。終わりのコードは passed のときだけ 0 で、ほかの kind では 1 になる。どちらも異常ではないので、kind を見る（引数の誤りの 2 だけは main_manager に送る）
 3. すぐ 1 に戻る。止めるのは main_manager かユーザーに言われたときだけ。担当に聞いた答えを待つ間も回し続ける
 
