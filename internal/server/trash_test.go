@@ -47,7 +47,9 @@ func TestTheTrashHoldsWhatIsBelowIt(t *testing.T) {
 	_, hub := newServerOn(t, Options{}, trashedFolderStore(t))
 	hub.mu.Lock()
 	defer hub.mu.Unlock()
-	if !slices.Equal(hub.order, []string{"b1", "b2"}) || len(hub.books) != 2 || hub.libraryWarning != "" {
+	// 最初のプロジェクトのプロジェクト情報のブックは除いて見る
+	yard := yardBooksHeld(hub)
+	if !slices.Equal(withoutYardBooks(yard, hub.order), []string{"b1", "b2"}) || len(hub.books) != 2+len(yard) || hub.libraryWarning != "" {
 		t.Fatalf("order = %v, books %d, library warning %q", hub.order, len(hub.books), hub.libraryWarning)
 	}
 	for id, want := range map[string]bool{"d2": true, "b2": true, "f1": true, "s1": true, "d1": false, "b1": false, "p1": false, storage.TrashID: false, storage.HomeID: false} {

@@ -142,6 +142,13 @@ const projectInfoBooks = (w: World) => {
   })
 }
 
+// ワークルームのノートのページのタイプ（プロジェクトの管理者ノートを、プロジェクト情報のブックにいつも置く）
+const NOTE = "@matomezu/workroom-note:workroom-note"
+// プロジェクトを作ったときに出来る、プロジェクトの管理者ノートだけのブック
+const noteOnly = (b: ReturnType<typeof completed>) => [
+  { id: expect.any(String), title: b.project().name, types: [NOTE] },
+]
+
 // release-note-write に渡す、記入済みの行
 const written = (text: string) => ({ state: "written", text })
 
@@ -165,13 +172,15 @@ test("完了で未記入になると、管理者のワークルームに 1 通�
   expect(edited.hostMessages ?? []).toEqual([])
 })
 
-test("release-note-write は、最初の 1 行でプロジェクト情報のブックとリリースノートのページを作り、次からは同じブックに書く。空の文は断り、未記入に戻せる", () => {
+test("release-note-write は、最初の 1 行でプロジェクト情報のブックにリリースノートのページを作り、次からは同じブックに書く。空の文は断り、未記入に戻せる", () => {
   const b = completed()
+  const made = projectInfoBooks(b.world())[0]?.id as string
   const first = b.act(ai(b.admin), "release-note-write", { ticket: b.t, releaseNote: written("できるようになった") })
   expect(first.ok).toBe(true)
   expect(b.record(b.t).releaseNote).toEqual({ state: "written", text: "できるようになった" })
   const books = projectInfoBooks(b.world())
-  expect(books).toEqual([{ id: first.result?.book as string, title: b.project().name, types: [RELEASE_NOTES.id] }])
+  expect(first.result?.book).toBe(made)
+  expect(books).toEqual([{ id: made, title: b.project().name, types: [NOTE, RELEASE_NOTES.id] }])
   const t2 = b.ticket()
   expect(b.user("ticket-complete", {}, { record: t2 }).ok).toBe(true)
   const second = b.user("release-note-write", { ticket: t2, releaseNote: written("もう 1 つ") })
@@ -182,7 +191,7 @@ test("release-note-write は、最初の 1 行でプロジェクト情報のブ�
   expect(b.record(t2).releaseNote).toEqual({ state: "pending" })
 })
 
-test("記入不要にすると、索引キー releaseNote は skipped になり、ブックを作らず、リリースノートの行に出ない。どの状態からどの状態へも移せる", () => {
+test("記入不要にすると、索引キー releaseNote は skipped になり、リリースノートのページを作らず、リリースノートの行に出ない。どの状態からどの状態へも移せる", () => {
   const b = completed()
   const skipped = b.user("release-note-write", { ticket: b.t, releaseNote: { state: "skipped" } })
   expect(skipped.ok).toBe(true)
@@ -190,11 +199,11 @@ test("記入不要にすると、索引キー releaseNote は skipped になり�
   expect(b.record(b.t).releaseNote).toEqual({ state: "skipped" })
   const key = CORE_CATALOG.subjects.get(TICKET.id)?.keys?.releaseNote
   expect(key?.of(b.record(b.t) as never)).toBe("skipped")
-  expect(projectInfoBooks(b.world())).toEqual([])
-  // 未記入に戻しても、ブックを作らない
+  expect(projectInfoBooks(b.world())).toEqual(noteOnly(b))
+  // 未記入に戻しても、リリースノートのページを作らない
   expect(b.user("release-note-write", { ticket: b.t, releaseNote: { state: "pending" } }).ok).toBe(true)
   expect(b.record(b.t).releaseNote).toEqual({ state: "pending" })
-  expect(projectInfoBooks(b.world())).toEqual([])
+  expect(projectInfoBooks(b.world())).toEqual(noteOnly(b))
   // 記入済みから記入不要にすると、行が消える（ブックは残る）
   const book = b.user("release-note-write", { ticket: b.t, releaseNote: written("x") }).result?.book as string
   expect(b.user("release-note-write", { ticket: b.t, releaseNote: { state: "skipped" } }).ok).toBe(true)
@@ -210,7 +219,7 @@ test("release-note-write は、ticket-complete で完了していないチケッ
   const b = completed()
   const t = b.ticket()
   expect(b.user("release-note-write", { ticket: t, releaseNote: written("x") })).toMatchObject({ ok: false })
-  expect(projectInfoBooks(b.world())).toEqual([])
+  expect(projectInfoBooks(b.world())).toEqual(noteOnly(b))
 })
 
 test("リリースノートを書けるのは利用者と管理者の AI だけ。ほかの AI はチケットの行も（記入不要にする事も）、プロジェクト情報のブックも変えられない", () => {
@@ -235,7 +244,7 @@ test("リリースノートを書けるのは利用者と管理者の AI だけ�
   expect(b.act(ai(b.admin), "release-note-write", { ticket: b.t, releaseNote: written("x2") }).ok).toBe(true)
 })
 
-test("プロジェクトの名前を変えるとブックの名前が変わり、プロジェクトが消えるとブックを完全に消す", () => {
+test("プロジェクトを作るとプロジェクト情報のブックをプロジェクトの管理者ノートを入れて作り、名前を変えるとブックの名前が変わり、プロジェクトが消えるとブックを完全に消す", () => {
   const b = completed()
   expect(b.user("release-note-write", { ticket: b.t, releaseNote: written("x") }).ok).toBe(true)
   expect(b.user("project-update", { name: "新しい名前" }, { record: b.project().id }).ok).toBe(true)
@@ -250,12 +259,15 @@ test("プロジェクトの名前を変えるとブックの名前が変わり�
 test("リリースノートのページは、利用者も消せない", () => {
   const b = completed()
   const book = b.user("release-note-write", { ticket: b.t, releaseNote: written("x") }).result?.book as string
-  const page = (b.world().folders[book] as { lineup: readonly { id: string }[] }).lineup[0]?.id as string
+  const w = b.world()
+  const page = (w.folders[book] as { lineup: readonly { id: string }[] }).lineup
+    .map(r => r.id)
+    .find(id => (w.pages[id] as { type?: string } | undefined)?.type === RELEASE_NOTES.id) as string
   expect(b.user("@matomezu/base:page-remove", { page }, { book } as never)).toMatchObject({
     ok: false,
     permission: "@matomezu/base:page-stays",
   })
-  expect(projectInfoBooks(b.world())[0]?.types).toEqual([RELEASE_NOTES.id])
+  expect(projectInfoBooks(b.world())[0]?.types).toEqual([NOTE, RELEASE_NOTES.id])
 })
 
 test("AI に見せるリリースノートのページは、ビューと同じ日ごとの行を drawn に置き、目次は日と月ごとの数、item は月でその月の日、日付でその日、行の id でその行", () => {

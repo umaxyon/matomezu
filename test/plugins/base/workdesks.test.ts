@@ -1,15 +1,23 @@
 // 作業机（participant/workdesks.ts）: 今参加者がいるワークルームだけを、管理者が先・ほかは受け入れた順に並べ、ワーカーブックの実のブックを workKey で引く
 import { expect, test } from "bun:test"
 import type { PluginStateRead } from "../../../web/src/core/def/plugin-state"
+import { namingOf } from "../../../web/src/core/entry-titles"
 import { backyardIdOf, type Folder, type Folders, HOME_ID, type Pages } from "../../../web/src/core/folders"
 import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import type { Records } from "../../../web/src/core/records"
 import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
+import { rowsIn } from "../../../web/src/plugins/base/library/library-rows"
 import { entryPlaceOf } from "../../../web/src/plugins/base/library/open-target"
 import { LIBRARY_PLACE_OPEN } from "../../../web/src/plugins/base/library/screen"
-import { NOTHING_SHOWN } from "../../../web/src/plugins/base/library/shown-rows"
+import { foundRowsOf } from "../../../web/src/plugins/base/library/search"
+import {
+  libraryShownOf,
+  libraryShownWithoutDesks,
+  NOTHING_SHOWN,
+} from "../../../web/src/plugins/base/library/shown-rows"
 import { LIBRARY_APPEARANCE, LIBRARY_FOLDER, LIBRARY_UNFOLDED } from "../../../web/src/plugins/base/library/state"
 import { WORKROOMS } from "../../../web/src/plugins/base/library/system-folders"
+import { openedFolderOf, pathTo } from "../../../web/src/plugins/base/library/tree"
 import { deskBookRowId, deskRowId, workdesksIn } from "../../../web/src/plugins/base/library/workdesk-rows"
 import { ADMIN_MARK, PARTICIPANT } from "../../../web/src/plugins/base/participant"
 import {
@@ -60,6 +68,13 @@ const folders: Folders = {
     backyard: TICKETS_HISTORY.id,
     lineup: [{ kind: "book", id: "wb2", workKey: { subject: WORKROOM.id, id: "r2" } }],
   } as Folder,
+  // 管理者のブック ab
+  [backyardIdOf("@matomezu/base:admin-book")]: {
+    folderRole: "backyard",
+    id: backyardIdOf("@matomezu/base:admin-book"),
+    backyard: "@matomezu/base:admin-book",
+    lineup: [{ kind: "book", id: "ab", workKey: { subject: ADMIN_MARK.id, id: "admin" } }],
+  } as Folder,
 }
 
 const records = (admin?: string): Records =>
@@ -81,6 +96,63 @@ test("参加者がいるワークルームだけを、受け入れた順に並�
   expect(desks(records()).map(d => d.room)).toEqual(["r2", "r3", "r1"])
   expect(desks(records("r1")).map(d => d.room)).toEqual(["r1", "r2", "r3"])
   expect(desks(records("r4")).map(d => d.room)).toEqual(["r2", "r3", "r1"])
+})
+
+test("管理者の作業机だけが、管理者のブックを持つ", () => {
+  expect(desks(records("r1")).map(d => [d.room, d.admin])).toEqual([
+    ["r1", "ab"],
+    ["r2", undefined],
+    ["r3", undefined],
+  ])
+})
+
+// 書庫ホーム > ワークルームのフォルダ wr。管理者のブック ab
+const adminLibrary = () => ({
+  folders: {
+    ...folders,
+    [HOME_ID]: { folderRole: "home", id: HOME_ID, lineup: [{ kind: "folder", id: "wr" }] },
+    wr: { folderRole: "folder", id: "wr", systemFolder: WORKROOMS.id, lineup: [] },
+    ab: { folderRole: "book", id: "ab", title: "管理者", lineup: [] },
+  } as unknown as Folders,
+  pages: {} as Pages,
+})
+
+test("管理者のブックは、映す作業机が無ければ（管理者を置いていない・管理者の部屋が空室）、ワークルームのフォルダの直下に実の id のまま出る", () => {
+  const library = adminLibrary()
+  const naming = namingOf(CORE_CATALOG, {})
+  const under = (admin?: string) =>
+    rowsIn(library, "wr", naming, libraryShownOf(CORE_CATALOG, desks(records(admin)))).map(r => r.id)
+  expect(under()).toEqual([deskRowId("r2"), deskRowId("r3"), deskRowId("r1"), "ab"])
+  expect(under("r4")).toContain("ab")
+  // 管理者の作業机が在れば、その下に映し、直下には出さない
+  expect(under("r1")).not.toContain("ab")
+  expect(pathTo(library.folders, "ab", libraryShownOf(CORE_CATALOG, desks(records())))).toEqual([HOME_ID, "wr", "ab"])
+  // 直下の管理者のブックの行だけが、管理者のブックの行の印を持つ
+  const rows = rowsIn(library, "wr", naming, libraryShownOf(CORE_CATALOG, desks(records())))
+  expect(rows.map(r => r.adminBook === true)).toEqual([false, false, false, true])
+})
+
+test("直下の管理者のブックを開いたまま管理者を置くと、管理者の作業机の下のその行へ移る（作業机の下の行を開いたまま置かなくなると、その作業机の行へ移る）", () => {
+  const library = adminLibrary()
+  const none = libraryShownOf(CORE_CATALOG, desks(records()))
+  const r1 = libraryShownOf(CORE_CATALOG, desks(records("r1")))
+  expect(openedFolderOf(library.folders, "ab", r1)).toEqual(deskBookRowId("r1", "admin"))
+  expect(openedFolderOf(library.folders, "ab", none)).toEqual("ab")
+  const atDesk = openedFolderOf(library.folders, deskBookRowId("r1", "admin"), none)
+  expect(pathTo(library.folders, atDesk, none)).toEqual([HOME_ID, "wr", deskRowId("r1")])
+})
+
+test("管理者のブックは、書庫の検索に出ない（作業机の下の物は探さず、管理者のブックのバックヤードはシステムフォルダの下に映さない）", () => {
+  const library = {
+    folders: {
+      ...folders,
+      [HOME_ID]: { folderRole: "home", id: HOME_ID, lineup: [{ kind: "folder", id: "wr" }] },
+      wr: { folderRole: "folder", id: "wr", systemFolder: WORKROOMS.id, lineup: [] },
+      ab: { folderRole: "book", id: "ab", title: "管理者", lineup: [] },
+    } as unknown as Folders,
+    pages: {} as Pages,
+  }
+  expect(foundRowsOf(library, "管理者", namingOf(CORE_CATALOG, {}), libraryShownWithoutDesks(CORE_CATALOG))).toEqual([])
 })
 
 test("ワーカーブックは workKey でバックヤードから引き、まだ無ければ book が無い。名前はワークルームの名前と鳥の元の配色", () => {
@@ -180,6 +252,7 @@ test("ワーカーブックの鳥: ワークルーム自身のブックはその
     bookTitle: "",
     book,
     own: undefined,
+    admin: undefined,
   })
   const yard = {
     ...folders,
