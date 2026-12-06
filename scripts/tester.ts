@@ -72,7 +72,7 @@ export const DEADLINE_HOURS = 2
 export const DEADLINE_STACK = 6
 // 同じテストがこの回数揺れたら main_manager に回す
 export const FLAKY_AGAIN = 2
-// 流しきれなかった先頭を流し直すまでの分（全部のテストの 1 回は 3〜9 分ほど。2026-12-06 のログ）
+// 流しきれなかった先頭を流し直すまでの分
 export const RETRY_MINUTES = 10
 // テスターが main の worktree で動かすスクリプト（entry から import で辿れる物。リポジトリの根からの相対）。read はファイルの中身（無ければ undefined）。
 // main と integration の間でこれが変わっていれば、overdue に出す（直しは main に入るまで効かない）
