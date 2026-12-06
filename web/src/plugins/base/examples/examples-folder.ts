@@ -37,5 +37,5 @@ export const EXAMPLES_FOLDER = kit.defineSystemFolder({
       return [...byType.values()]
     },
   },
-  aiDescription: "Shows the user the page types' examples. Holds nothing.",
+  aiDescription: "The page types' examples (their ids are listed by each page type in actions).",
 })

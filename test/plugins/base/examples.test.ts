@@ -1,5 +1,5 @@
 // 作例（base/examples）: ページのタイプが名乗る作例は、どの言語でもそのタイプのページとして読め、写せるタイプの物で、
-// 名乗ったタイプのプラグインの id を持つ。アクションが名指す作例は在る。台帳アセンブルの確かめ（EXAMPLES_CHECK）が、外れた物を error にする
+// 名乗ったタイプのプラグインの id を持ち、そのタイプは page-add を使わせる。アクションが名指す作例は在る。台帳アセンブルの確かめ（EXAMPLES_CHECK）が、外れた物を error にする
 import { expect, test } from "bun:test"
 import type { CoreCatalog } from "../../../web/src/core/core-catalog"
 import { EXAMPLES_CHECK, type ExampleDef, examplePage, examplesOf } from "../../../web/src/plugins/base/examples"
@@ -49,6 +49,16 @@ test("作例の id が同じ（E001）・タイプのプラグインの id で�
     },
   }
   expect(codes(withExamples(FLOWCHART, [broken]))).toEqual([["E149", { id: def.id, type: FLOWCHART, lang: "ja" }]])
+})
+
+test("page-add を外したタイプの作例は error（E151。そのタイプのページは持ち主のアクションだけが作る）", () => {
+  const def = branch()
+  const pageTypes = new Map(CORE_CATALOG.pageTypes)
+  pageTypes.set(
+    FLOWCHART as never,
+    { ...pageTypes.get(FLOWCHART as never)!, actions: { without: [PAGE_ADD] }, examples: [def] } as never,
+  )
+  expect(codes({ ...CORE_CATALOG, pageTypes } as CoreCatalog)).toEqual([["E151", { id: def.id, type: FLOWCHART }]])
 })
 
 test("ページを写せないタイプの作例（E148）と、アクションが名指す無い作例（E150）は error", () => {

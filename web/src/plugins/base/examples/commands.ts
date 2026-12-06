@@ -1,10 +1,8 @@
 // 作例を写して開く: スクリーンから呼ぶコマンド。作例を写し（example-copy）、できたページを、書庫から開くのと同じに開く（ブックスクリーンのステージに出し、書庫を離れる）。
 // 常駐へ送ったなら、常駐が写したあとで開く。写せない作例（そのタイプのページを足せない）には出さない
-import { inspect } from "../../../core/inspect"
 import type { OpenTo } from "../../../store/actions"
 import { kit } from "../kit"
 import { openFromLibrary } from "../library/open-from"
-import { PAGE_ADD } from "../pages/page-add"
 import { whenAnswered } from "../utils/performed"
 import { refusalMessage } from "../utils/refusal"
 import { EXAMPLE_COPY } from "./example-copy"
@@ -31,12 +29,7 @@ export const EXAMPLE_COPY_OPEN = kit.defineScreenCommand({
       openFromLibrary(ctx, a, to)
     }),
   when: () => true,
-  // 写せる作例だけ（在って、そのタイプのページを足せる）
-  accepts: (ctx, args: { example: string } | undefined) => {
-    const example = examplesOf(ctx.catalog).find(e => e.def.id === args?.example)
-    return (
-      example !== undefined &&
-      inspect(ctx.catalog, { kind: "type", action: PAGE_ADD.id, type: example.type }).value === true
-    )
-  },
+  // 在る作例だけ（page-add を外したタイプは作例を名乗れない。E151）
+  accepts: (ctx, args: { example: string } | undefined) =>
+    examplesOf(ctx.catalog).some(e => e.def.id === args?.example),
 })
