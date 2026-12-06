@@ -1,5 +1,6 @@
 // base（ほかのプラグインが読んでよいプラグイン）: ステージ（分割・閉じる）・道具の切り替え（回転ボタンと、長押しで出すアイコン）・置くのの取り消し・ダイアログと右クリックのメニューを閉じる・ブックを開く・ページ・紙・利用者の設定（言語・スキン・キーバインド・文字の色）・標準のテーマ・スキン（ダーク・ライト）と、その既定のキーバインド。
 // 機能ごとのフォルダの定義を集めて 1 つのプラグインにする。base の画面の物（base の ui）がここのコマンドを呼ぶ
+
 import { defineBuiltin } from "../../store/plugin"
 import {
   ANSWER_RECEIPT,
@@ -29,6 +30,7 @@ import {
 } from "./close-request"
 import { CONTEXT_MENU_STATES, MENU_CLOSE, MENU_KEYS, type PRESSED_ANCHOR } from "./context-menu"
 import { DIALOG_CLOSE, DIALOG_KEYS, DIALOG_SUBMIT } from "./dialog-host"
+import { EXAMPLES_CHECK } from "./examples"
 import { HISTORY_KEYS, HISTORY_REVERT, REDO, UNDO } from "./history"
 import { IMAGE_VIEW_DIALOG } from "./image-attach"
 import { kit } from "./kit"
@@ -427,6 +429,8 @@ export {
 export { createBookIn } from "./book-new"
 export type { PageContext, SettingReader } from "./book-settings"
 export { NO_HOLDER, pageContext, settingValue } from "./book-settings"
+// 作例の形（ページのタイプのプラグインが、定義の examples に書く）
+export type { ExampleDef } from "./examples"
 // HTML の原文を読む（HTML のページが使う。追加プラグインには matomezu から出す）
 export {
   type HtmlDocument,
@@ -715,7 +719,6 @@ export {
   wrap,
   wrapRich,
 } from "./text"
-
 // プラグインに公開する共通の処理（utils。ビルトインプラグインもここから使う）
 export * from "./utils"
 // 巣箱のコマンド（ほかのプラグインが、その絵を巣箱のボタンに借りる）
@@ -899,6 +902,7 @@ export const BASE = defineBuiltin(
       INBOX_SECTION_CHECK,
       SHOWN_UNDER_CHECK,
       SHOWN_RECORDS_CHECK,
+      EXAMPLES_CHECK,
       AI_DRAWN_CHECK,
       SEARCH_REPLACE_CHECK,
     ],

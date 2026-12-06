@@ -1,0 +1,7 @@
+// 作例（examples.ts）: ページのタイプが名乗る、そのタイプで書ける図の例と、その決まりの確かめ
+export {
+  EXAMPLES_CHECK,
+  type ExampleDef,
+  examplePage,
+  examplesOf,
+} from "./examples"
