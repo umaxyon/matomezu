@@ -138,10 +138,11 @@ export const LIBRARY_MESSAGES = defineMessages({
     en: 'Plugin "{plugin}" is not working ({count})',
     ja: "プラグイン「{plugin}」が動いていません（{count} 件）",
   },
-  'Plugin "{plugin}" is not added ({count}). Adding it brings them back:': {
-    en: 'Plugin "{plugin}" is not added ({count}). Adding it brings them back:',
-    ja: "プラグイン「{plugin}」が入っていません（{count} 件）。入れると戻ります:",
+  'Plugin "{plugin}" is not added ({count})': {
+    en: 'Plugin "{plugin}" is not added ({count})',
+    ja: "プラグイン「{plugin}」が入っていません（{count} 件）",
   },
+  "Adding it brings them back:": { en: "Adding it brings them back:", ja: "入れると戻ります:" },
   "<the plugin's folder>": { en: "<the plugin's folder>", ja: "<プラグインのフォルダ>" },
   "Turn it on in settings": { en: "Turn it on in settings", ja: "設定で有効にする" },
   "See it in settings": { en: "See it in settings", ja: "設定で見る" },

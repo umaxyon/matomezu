@@ -12,7 +12,7 @@ import { NO_TYPE } from "./library-rows"
 // 読めない訳: 形が合わない（W005・W028）・決まりに合わない（W006・W029）・持ち主の分からないタイプ（W027）・タイプのプラグイン plugin が
 // 無効（入れてあり、有効の設定が切ってある）・動いていない（入れてあり有効だが、依存先が足りない・立つときに読めずに外した・そのタイプを持たない）・入っていない（W027）
 export type Reason = { word: "shape" } | { word: "rules" } | { word: "unowned" } | { word: PluginWord; plugin: string }
-export type PluginWord = "disabled" | "stopped" | "absent"
+type PluginWord = "disabled" | "stopped" | "absent"
 
 // 訳の番号 code と無いタイプ type（無ければ NO_TYPE）の読めない訳。added は入れた追加プラグインの id、dropped は立つときに読めずに外した追加プラグインの id
 // （有効の設定に関わらず有効にできないので、動いていない）、enabled は有効の設定の値
