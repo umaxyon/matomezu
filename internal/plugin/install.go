@@ -54,8 +54,9 @@ func InstalledDirs(root string) ([]string, error) {
 	return dirs, nil
 }
 
-// skipped は、入れるときに写さない物（変換に要らない物: 依存のパッケージと、. で始まる物（.git など））
-func skipped(name string) bool {
+// Skipped は、入れるときに写さない物（変換に要らない物: 依存のパッケージと、. で始まる物（.git など））。
+// 常駐が画面に配るファイルも、リンクした物と入れた物で揃うよう、これに当たる物は配らない
+func Skipped(name string) bool {
 	return name == "node_modules" || strings.HasPrefix(name, ".")
 }
 
@@ -69,7 +70,7 @@ func CopyProject(src, dst string) error {
 		if err != nil {
 			return err
 		}
-		if rel != "." && skipped(d.Name()) {
+		if rel != "." && Skipped(d.Name()) {
 			if d.IsDir() {
 				return filepath.SkipDir
 			}
