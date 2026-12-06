@@ -177,24 +177,24 @@ const commonDir = (cwd: string) =>
     encoding: "utf8",
   }).stdout?.trim() ?? ""
 
-// このリポジトリの worktree で枠の外に動くセッションと、移す物
-function sessionsToAdopt(): Move[] {
+// このリポジトリの worktree で枠の外に動くセッションを、子ごとセッションの枠へ移す。移せなかった物を返す。
+// 渡した pid が 1 つでも終えていると、その scope は作れない（短い子が多い）。表を読み直して 3 回までやり直す
+function adopt(): string[] {
+  if (!capUsable() || !prepareSlice("sessions")) return []
   const mine = commonDir(import.meta.dir)
   const seen = new Map<string, boolean>()
   const ours = (cwd: string) => {
     if (!seen.has(cwd)) seen.set(cwd, mine !== "" && commonDir(cwd) === mine)
     return seen.get(cwd) === true
   }
-  return adoptPlan(readProcs(), ours)
-}
-
-// このリポジトリの worktree で枠の外に動くセッションを、子ごとセッションの枠へ移す。移せなかった物を返す
-function adopt(): string[] {
-  if (!capUsable() || !prepareSlice("sessions")) return []
-  const failed: string[] = []
-  for (const move of sessionsToAdopt()) {
-    const [bin = "", ...args] = adoptCall(move)
-    if (spawnSync(bin, args, { stdio: "ignore" }).status !== 0) failed.push(move.unit)
+  let failed: string[] = []
+  for (let round = 0; round < 3; round++) {
+    failed = []
+    for (const move of adoptPlan(readProcs(), ours)) {
+      const [bin = "", ...args] = adoptCall(move)
+      if (spawnSync(bin, args, { stdio: "ignore" }).status !== 0) failed.push(move.unit)
+    }
+    if (failed.length === 0) break
   }
   return failed
 }
