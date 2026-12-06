@@ -644,6 +644,8 @@ export function serverClient(net: Net = browserNet): HostClient {
         )
         instance?.setStaleBuild({ from: build, to: now, dropped })
         if (formChanged) {
+          // 常駐とはつながったので、切れていると見せるのはやめる（読み込み直すよう促すダイアログだけを出す）
+          watch.recovered()
           formStale = true
           closeEvents()
           show()
