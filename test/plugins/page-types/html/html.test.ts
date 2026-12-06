@@ -66,3 +66,12 @@ test("枠に組んだ字と原文の位置を行き来する（実体参照の�
   for (const n of [...doc.head.childNodes]) n.remove()
   settings.handleDisabledFileLoadingAsSuccess = false
 })
+
+test("スパンの名前は見える字: タグ・実体参照を外し、head の title と style の中は入れない", () => {
+  const html = "<title>題</title><style>p{}</style><p>A &amp; <b>B</b></p>"
+  const page = testPage("@matomezu/html:html", "h1", { html })
+  expect(HTML.spanLabelOf?.(page, { field: "html", start: 0, end: html.length })).toBe("A & B")
+  expect(
+    HTML.spanLabelOf?.(page, { field: "html", start: html.indexOf("&amp;"), end: html.indexOf("&amp;") + 1 }),
+  ).toBe("&")
+})
