@@ -183,7 +183,7 @@ export type EnumValueIcon = ReactNode | { readonly closed: ReactNode; readonly o
 export type UiParts<P> = PluginViews<P> & {
   widgets?: readonly AnyWidgetDef[]
   // 利用者が並べ替え・隠せる自分のスロット・メニューと、隠せる自分の右クリックのメニュー（ui/arrangement.ts。並べ替えられる物だけ書く）。
-  // pickerMenu は、UI マッピングの右プレスボタンの並びを並べ替え・隠せる物として名乗る（インスタンスに 1 つだけ）
+  // pickerMenu は、UI マッピングの右プレスボタンの並びを並べ替え・隠せる物として名乗る（ビルトインプラグインだけが名乗れ、インスタンスに 1 つだけ）
   slots?: readonly SlotDef[]
   menus?: readonly MenuDef[]
   contextMenus?: readonly ContextMenuDef[]
