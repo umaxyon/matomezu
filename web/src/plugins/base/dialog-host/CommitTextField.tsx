@@ -1,9 +1,10 @@
 // 変えたらすぐ書くダイアログの、名前の付いた 1 行の文字の入力Form: 打っている間は書かず、Enter（変換中は除く）か焦点が外れたときと、ダイアログを閉じるときに onCommit で書く。
 // onCommit が書けない理由（訳した文）を返せば、打った文字を残して下に出す（もう一度書くまで）。value が外で変われば（元に戻すなど）、打っていない間はそれを出す
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { NO_REFUSAL } from "../../../ui/plugin"
 import { TextField } from "../text/TextField"
 import { controlClass, Field, Problem } from "./FormParts"
+import { useOnUnmount } from "./useOnUnmount"
 
 export function CommitTextField({
   label,
@@ -29,10 +30,7 @@ export function CommitTextField({
     setRefused(why)
     if (why === NO_REFUSAL) setDraft(null)
   }
-  // 閉じるときに打ちかけの文字を書く（Esc で閉じると焦点が外れないため）
-  const latest = useRef(commit)
-  latest.current = commit
-  useEffect(() => () => latest.current(), [])
+  useOnUnmount(commit)
   return (
     <>
       <Field label={label}>

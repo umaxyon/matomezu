@@ -13,12 +13,12 @@ import { NO_BOOK } from "../../../store/commands/def"
 import { useMessages } from "../../../ui/i18n"
 import { type DialogProps, NO_REFUSAL } from "../../../ui/plugin"
 import { useCatalog } from "../../../ui/store-context"
-import { useActions, useAllowedOn, useBook, useOutsideBinder, usePerform, useTryPerform } from "../../../ui/view-hooks"
+import { useAllowedOn, useBook, useOutsideBinder, usePerform, useTryPerform } from "../../../ui/view-hooks"
 import { CommitTextField } from "../dialog-host/CommitTextField"
 import { Confirm } from "../dialog-host/Confirm"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton, Fields, rowClass } from "../dialog-host/FormParts"
-import { useRefusalMessage } from "../dialog-host/useRefusalMessage"
+import { useEmptyName, useRefusalText, useToastRefused } from "../dialog-host/refusal-hooks"
 import { kit } from "../kit"
 import { ENTRY_RENAME } from "../library/entry-move"
 import { useIrreversibleNote } from "../library/useIrreversibleNote"
@@ -47,30 +47,24 @@ export function BinderSettingsDialog({ args, onClose }: DialogProps<BinderSettin
   const irreversible = useIrreversibleNote(args.binder)
   const perform = usePerform()
   const tryPerform = useTryPerform()
-  const refusal = useRefusalMessage()
-  const { showToast } = useActions()
+  const toastRefused = useToastRefused()
+  const refusalText = useRefusalText()
+  const emptyName = useEmptyName()
   if (lineup === NO_LINEUP || binder === NO_BINDER || !type) return null
   const papers = pageType(catalog, binder.pageType).paper.allowed
   // 変えた項目 patch を書き、断られたら理由の文言を返す
+  // 変えた項目 patch を順に書き、最初の断り（書けたら ok の答え）を返す
   const write = (patch: BinderSettingsPatch) => {
+    const loose = perform as (id: string, args: unknown) => { ok: boolean; reason?: string }
     for (const s of binderSettingsSteps(binder.id, patch, book === NO_BOOK)) {
-      const done = (perform as (id: string, args: unknown) => Parameters<typeof refusal>[0] & { ok: boolean })(
-        s.action,
-        s.args,
-      )
-      if (!done.ok) return refusal(done)
+      const done = loose(s.action, s.args)
+      if (!done.ok) return done
     }
-    return NO_REFUSAL
+    return { ok: true }
   }
-  const writeOrToast = (patch: BinderSettingsPatch) => {
-    const why = write(patch)
-    if (why !== NO_REFUSAL) showToast({ kind: "warn", message: why })
-  }
-  // 紙か向きを変えたら書けないか（確かめられない・認可ステップが止めたときは、押せなくしない）
-  const refused = (patch: BinderSettingsPatch) => {
-    const done = tryPerform(BINDER_UPDATE.id, { binder: binder.id, ...patch })
-    return done.ok || done.reason !== "refused" ? NO_REFUSAL : t(refusal(done))
-  }
+  // 紙か向きを変えたら書けないか
+  const refused = (patch: BinderSettingsPatch) =>
+    refusalText(tryPerform(BINDER_UPDATE.id, { binder: binder.id, ...patch }), "probe")
   const remove = () => {
     if (perform(BINDER_REMOVE.id, { binder: binder.id }).ok) onClose()
     else setConfirming(false)
@@ -87,9 +81,8 @@ export function BinderSettingsDialog({ args, onClose }: DialogProps<BinderSettin
           value={binder.title}
           disabled={!renamable}
           onCommit={title => {
-            if (title.trim() === "") return t("Enter a name")
-            const why = write({ title })
-            return why === NO_REFUSAL ? why : t(why)
+            const empty = emptyName(title)
+            return empty !== NO_REFUSAL ? empty : refusalText(write({ title }))
           }}
         />
         <PaperFields
@@ -100,8 +93,8 @@ export function BinderSettingsDialog({ args, onClose }: DialogProps<BinderSettin
           locked={!first}
           refusedPaper={paper => refused({ paper })}
           refusedOrientation={orientation => refused({ orientation })}
-          onPaper={paper => writeOrToast({ paper })}
-          onOrientation={orientation => writeOrToast({ orientation })}
+          onPaper={paper => toastRefused(write({ paper }))}
+          onOrientation={orientation => toastRefused(write({ orientation }))}
         />
         {book !== NO_BOOK && (
           <div className={rowClass}>

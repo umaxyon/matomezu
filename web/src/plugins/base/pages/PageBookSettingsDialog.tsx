@@ -11,7 +11,7 @@ import { BookSettingsPane } from "../book-look/BookSettingsPane"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
-import { TopTabs } from "../utils/TopTabs"
+import { SideTabs } from "../utils/SideTabs"
 import type { PageBookSettingsArgs } from "./commands"
 import { PageSettingsPane } from "./PageSettingsPane"
 
@@ -36,9 +36,9 @@ export function PageBookSettingsDialog({ args, onClose }: DialogProps<PageBookSe
       actions={<ActionButton onClick={onClose}>{t("Close")}</ActionButton>}
     >
       {tabs.length > 1 ? (
-        <TopTabs tabs={tabs} selected={selected} onSelect={setSelected}>
-          {pane(tabs.some(tab => tab.id === selected) ? selected : (tabs[0]?.id ?? "book"))}
-        </TopTabs>
+        <SideTabs tabs={tabs} selected={selected} onSelect={setSelected} place="top">
+          {pane(selected)}
+        </SideTabs>
       ) : (
         pane(tabs[0]?.id ?? "book")
       )}

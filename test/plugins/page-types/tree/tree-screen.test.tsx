@@ -910,6 +910,10 @@ test("ツリーの根の設定は、設定のダイアログのページのタ�
   expect(pagesOf(book())[0]).toMatchObject({ locked: true })
   expect((within(dialog).getByRole("button", { name: "ページを削除" }) as HTMLButtonElement).disabled).toBe(true)
   expect(caption.closest("fieldset")?.disabled).toBe(true)
+  // 根の本文（見たまま書く入力Form）は fieldset が効かないので、自分で書けなくする
+  const body = within(dialog).getByRole("textbox", { name: "根の本文" })
+  expect(body.getAttribute("aria-disabled")).toBe("true")
+  expect(body.getAttribute("contenteditable")).toBe("false")
   fireEvent.click(within(dialog).getByRole("button", { name: "ページのロックを外す" }))
   expect(pagesOf(book())[0]).not.toHaveProperty("locked")
 })

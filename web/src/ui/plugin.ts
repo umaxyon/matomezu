@@ -76,7 +76,7 @@ export interface UserSettingControlProps<V = unknown> {
 }
 // 設定の項目（core/def/setting.ts）を変えるコンポーネントに渡す値。of は項目を持つ所（ステージエントリかページか。定義の holder と同じ言葉）、value はその所の値（無ければ NOT_SET）、
 // inherited は値が無いときに効く値（定義の既定。既定の無い項目なら NOT_SET）。onReset は値を消す（既定に戻す）。
-// page は、ページの項目なら変えている項目を重ねたそのページ（ステージエントリの項目なら NO_PAGE）。ほかの項目の値やページのタイプで見せ方が変わるコンポーネントが読む
+// page は、ページの項目ならそのページ（ステージエントリの項目なら NO_PAGE）。ほかの項目の値やページのタイプで見せ方が変わるコンポーネントが読む
 // refused は値 value を書けない理由（訳した文。書けるか、書く前に確かめられなければ NO_REFUSAL）。選択肢を並べるコンポーネントは、書けない選択肢を押せなくして理由を添える
 export interface SettingControlProps<V = unknown> extends UserSettingControlProps<V> {
   of: SettingHolder
@@ -87,10 +87,10 @@ export interface SettingControlProps<V = unknown> extends UserSettingControlProp
 // 設定の項目の値を書けること（SettingControlProps の refused）
 export const NO_REFUSAL: unique symbol = Symbol("no refusal")
 // ページのタイプが設定のダイアログのページのタブに足すコンポーネント（pageSettingsPanes）に渡す値: page は設定を変えるページ、
-// locked は押せなくするか（認可ステップが page-update を止めているとき。ロックなど。並べる側が決めるので、コンポーネントは自分で確かめない）
+// disabled は押せなくするか（認可ステップが page-update を止めているとき。ロックなど。並べる側が決めるので、コンポーネントは自分で確かめない）
 export interface PageSettingsPaneProps {
   page: Page
-  locked: boolean
+  disabled: boolean
 }
 // 設定の項目のビュー: 設定のダイアログに並べるコンポーネント
 interface SettingUi {
