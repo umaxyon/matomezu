@@ -10,6 +10,7 @@ import { gfmFromMarkdown } from "mdast-util-gfm"
 import { cjkFriendlyExtension } from "micromark-extension-cjk-friendly"
 import { gfmStrikethroughCjkFriendly } from "micromark-extension-cjk-friendly-gfm-strikethrough"
 import { gfm } from "micromark-extension-gfm"
+import { runsOf } from "./source-runs"
 
 // 原文の中の位置（文字列の添え字。end は含まない）
 export interface MarkdownRange {
@@ -17,11 +18,20 @@ export interface MarkdownRange {
   end: number
 }
 
-// 文中の要素
+// 見える字（value）の続きと、原文の範囲の対応。at と length は見える字の中、range は原文の中。
+// length と range の長さが同じなら字ごとに 1:1、違えば置き換え（エスケープ・文字参照など。中の字ごとの位置は引けない）。
+// 並びは見える字の順で、見える字のすべての字がどれか 1 つに入る。間の原文の字（行の頭の空白・引用の > など）は、どの対応にも入らない
+export interface MarkdownRun {
+  at: number
+  length: number
+  range: MarkdownRange
+}
+
+// 文中の要素（字を持つ物は、見える字と原文の対応 runs を持つ）
 export type MarkdownInline = { range: MarkdownRange } & (
-  | { kind: "text"; value: string }
+  | { kind: "text"; value: string; runs: MarkdownRun[] }
   | { kind: "strong" | "emphasis" | "delete"; children: MarkdownInline[] }
-  | { kind: "inlineCode"; value: string }
+  | { kind: "inlineCode"; value: string; runs: MarkdownRun[] }
   | { kind: "link"; url: string; title?: string; children: MarkdownInline[] }
   | { kind: "image"; url: string; alt: string; title?: string }
   | { kind: "break" }
@@ -52,10 +62,10 @@ export type MarkdownBlock = { range: MarkdownRange } & (
       | { ordered: true; start: number }
       | { ordered: false }
     ))
-  | { kind: "code"; lang?: string; value: string }
+  | { kind: "code"; lang?: string; value: string; runs: MarkdownRun[] }
   | { kind: "thematicBreak" }
   | { kind: "table"; align: MarkdownAlign[]; head: MarkdownTableCell[]; body: MarkdownTableCell[][] }
-  | { kind: "html"; value: string }
+  | { kind: "html"; value: string; runs: MarkdownRun[] }
 )
 
 // 脚注の定義（number は参照の番号）
@@ -156,7 +166,13 @@ function blockOf(r: Reading, node: Mdast.RootContent): MarkdownBlock | undefined
         range,
       }
     case "code":
-      return { kind: "code", ...(node.lang ? { lang: node.lang } : {}), value: node.value, range }
+      return {
+        kind: "code",
+        ...(node.lang ? { lang: node.lang } : {}),
+        value: node.value,
+        runs: runsOf(r.text, codeContent(r.text, range), node.value, "code"),
+        range,
+      }
     case "thematicBreak":
       return { kind: "thematicBreak", range }
     case "table": {
@@ -172,7 +188,7 @@ function blockOf(r: Reading, node: Mdast.RootContent): MarkdownBlock | undefined
       }
     }
     case "html":
-      return { kind: "html", value: node.value, range }
+      return { kind: "html", value: node.value, runs: runsOf(r.text, range, node.value, "code"), range }
     default:
       // 定義（参照の形と脚注）は返さない
       return undefined
@@ -185,18 +201,28 @@ function inlinesOf(r: Reading, nodes: readonly Mdast.PhrasingContent[]): Markdow
 
 function inlineOf(r: Reading, node: Mdast.PhrasingContent): MarkdownInline {
   const range = rangeOf(node)
-  const text = (): MarkdownInline => ({ kind: "text", value: sourceOf(r, node), range })
+  const text = (value = sourceOf(r, node), mode: "text" | "code" = "code"): MarkdownInline => ({
+    kind: "text",
+    value,
+    runs: runsOf(r.text, range, value, mode),
+    range,
+  })
   switch (node.type) {
     case "text":
-      return { kind: "text", value: node.value, range }
+      return text(node.value, "text")
     case "html":
-      return { kind: "text", value: node.value, range }
+      return text(node.value)
     case "strong":
     case "emphasis":
     case "delete":
       return { kind: node.type, children: inlinesOf(r, node.children), range }
     case "inlineCode":
-      return { kind: "inlineCode", value: node.value, range }
+      return {
+        kind: "inlineCode",
+        value: node.value,
+        runs: runsOf(r.text, ticksInside(r.text, range), node.value, "code"),
+        range,
+      }
     case "break":
       return { kind: "break", range }
     case "link":
@@ -222,6 +248,20 @@ function inlineOf(r: Reading, node: Mdast.PhrasingContent): MarkdownInline {
     default:
       return text()
   }
+}
+
+// コードの塊の中身の原文: フェンス（``` か ~~~）で囲む物は、頭のフェンスの行の後ろから（字下げの物はそのまま）
+function codeContent(text: string, range: MarkdownRange): MarkdownRange {
+  if (!/^[ \t]*(`{3,}|~{3,})/.test(text.slice(range.start, range.end))) return range
+  const line = text.indexOf("\n", range.start)
+  return { start: line < 0 || line >= range.end ? range.end : line + 1, end: range.end }
+}
+
+// 文中のコードの、両端のバッククォートの内側の原文
+function ticksInside(text: string, range: MarkdownRange): MarkdownRange {
+  let n = 0
+  while (range.start + n < range.end && text[range.start + n] === "`") n += 1
+  return { start: range.start + n, end: Math.max(range.start + n, range.end - n) }
 }
 
 const titled = (title: string | null | undefined) => (title ? { title } : {})

@@ -193,6 +193,7 @@ const DEF_FIELDS = {
   annotations: {
     aiBrief: p,
     aiDescription: p,
+    assetsOf: p,
     awaits: p,
     expiresAt: p,
     id: p,

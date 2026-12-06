@@ -13,7 +13,7 @@ import { holdsContents } from "../core/folders-books"
 import type { Point, Size } from "../core/geom"
 import type { Lang } from "../core/i18n/i18n"
 import { deniedBy, NO_PERMISSION } from "../core/inspect"
-import { type ArgsOf, noPage, type TargetOf } from "../core/perform"
+import { type ArgsOf, type NoPage, noPage, type TargetOf } from "../core/perform"
 import { openedAnswer, type Permitted } from "../core/perform-permit"
 import { permittedIn } from "../core/perform-world"
 import { findShape, type ItemPage, NO_ITEM, type PlacedOf } from "../core/placed"
@@ -454,13 +454,8 @@ export interface PerformInStage {
 // 向け先が無い所（ステージの外で見るだけに描くページの中）からは行わず、no-book を返す。
 // 印刷プレビューの間のステージからは、ブックを変えるアクションを行わず print-preview を返す（core/stage.ts の stageBlocks）
 export function usePerform(): PerformInStage {
-  const at = useAt()
-  const read = useReadState()
+  const aim = useAim()
   const { perform } = useStoreActions()
-  const catalog = useCatalog().core
-  const entry = useMatomezuState(s => (at === null ? undefined : openedEntry(stageIn(s.window, at)?.opened)?.id))
-  const outsidePage = useMatomezuState(s => at !== null && openedEntry(stageIn(s.window, at)?.opened)?.kind === "page")
-  const mode = useMatomezuState(s => (at === null ? undefined : stageIn(s.window, at)?.mode.kind) ?? "edit")
   return useMemo(
     () =>
       <Id extends ActionId>(
@@ -469,19 +464,53 @@ export function usePerform(): PerformInStage {
         ...[on]: [on?: { page: string } | RecordOn]
       ): Performed<Id> => {
         const loose = perform as (id: string, args: unknown, on?: ActionOn) => Performed<Id>
-        if (at === null) return { ok: false, reason: "no-book" } // 向け先が無い所からは、何も行わない
-        if (stageBlocks(catalog, mode, action)) return { ok: false, reason: "print-preview" }
-        const target = catalog.actions.get(action)?.target
-        if (on && "record" in on) return loose(action, args, { subject: on.subject, record: on.record })
-        if (!isInOutermost(target)) return loose(action, args)
-        if (entry === undefined) return { ok: false, reason: "no-book" }
-        // ブックが対象のアクションは、ブックの外のページを開いたステージからは行えない
-        if (!isOnPage(target))
-          return outsidePage ? { ok: false, reason: "no-book" } : loose(action, args, { book: entry })
-        return on && "page" in on && openedPageById(read(), { outermost: entry }, on.page)
-          ? loose(action, args, on)
-          : noPage(on && "page" in on ? on.page : "")
+        const aimed = aim(action, on)
+        return "refused" in aimed ? aimed.refused : loose(action, args, aimed.on)
       },
-    [perform, catalog, entry, outsidePage, mode, at, read],
+    [perform, aim],
+  )
+}
+
+// アクションを行わずに、行ったらどうなるかを確かめる関数（usePerform と同じ向け先で）。
+// 変えたらすぐ書く入力Formが、書けない選択肢を前もって押せなくするのに使う。プラグイン API には出さない（ProbeActions と同じ）
+export function useTryPerform() {
+  const aim = useAim()
+  const { tryPerform } = useStoreActions()
+  return useMemo(
+    () =>
+      <Id extends ActionId>(action: Id, args: ArgsOf<Id>, on?: { page: string }) => {
+        const loose = tryPerform as (id: string, args: unknown, on?: ActionOn) => ReturnType<typeof tryPerform<Id>>
+        const aimed = aim(action, on)
+        return "refused" in aimed ? aimed.refused : loose(action, args, aimed.on)
+      },
+    [tryPerform, aim],
+  )
+}
+
+// usePerform と useTryPerform の向け先: 向け先のステージから、アクション action を宛先 on に向けたときの、store に渡す宛先（行えなければ、その断り）
+type Aimed = { on: ActionOn | undefined } | { refused: NoPage | { ok: false; reason: "no-book" | "print-preview" } }
+function useAim(): (action: ActionId, on: { page: string } | RecordOn | undefined) => Aimed {
+  const at = useAt()
+  const read = useReadState()
+  const catalog = useCatalog().core
+  const entry = useMatomezuState(s => (at === null ? undefined : openedEntry(stageIn(s.window, at)?.opened)?.id))
+  const outsidePage = useMatomezuState(s => at !== null && openedEntry(stageIn(s.window, at)?.opened)?.kind === "page")
+  const mode = useMatomezuState(s => (at === null ? undefined : stageIn(s.window, at)?.mode.kind) ?? "edit")
+  return useCallback(
+    (action, on) => {
+      if (at === null) return { refused: { ok: false, reason: "no-book" } } // 向け先が無い所からは、何も行わない
+      if (stageBlocks(catalog, mode, action)) return { refused: { ok: false, reason: "print-preview" } }
+      const target = catalog.actions.get(action)?.target
+      if (on && "record" in on) return { on: { subject: on.subject, record: on.record } }
+      if (!isInOutermost(target)) return { on: undefined }
+      if (entry === undefined) return { refused: { ok: false, reason: "no-book" } }
+      // ブックが対象のアクションは、ブックの外のページを開いたステージからは行えない
+      if (!isOnPage(target))
+        return outsidePage ? { refused: { ok: false, reason: "no-book" } } : { on: { book: entry } }
+      return on && "page" in on && openedPageById(read(), { outermost: entry }, on.page)
+        ? { on }
+        : { refused: noPage(on && "page" in on ? on.page : "") }
+    },
+    [catalog, entry, outsidePage, mode, at, read],
   )
 }

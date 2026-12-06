@@ -80,8 +80,8 @@ test("ack に載った書庫の前と後を行えた答えに、断りの種類�
   expect(await ok).toEqual({ ok: true, results: [{}], library })
   const ng = host.observe([done as never])
   await flush()
-  emit("ack", { seq: 2, ok: false, reason: "denied", kind: "k", permission: "p" })
-  expect(await ng).toEqual({ ok: false, reason: "denied", kind: "k", permission: "p" })
+  emit("ack", { seq: 2, ok: false, reason: "denied", kind: "k", message: "m", permission: "p" })
+  expect(await ng).toEqual({ ok: false, reason: "denied", kind: "k", message: "m", permission: "p" })
 })
 
 test("つなぎ直したら（2 度目の hello）、読み直した世界の上に確かめられていないアクションを出し、新しいつながりで同じ番号で送り直す", async () => {

@@ -164,6 +164,37 @@ test("アンカーの物を消すとアンカーから外れ、全部消える�
   expect(notes()).toEqual([])
 })
 
+test("空室か無いワークルームへは、伝言もマークも付けられず、送り直せない。吹き出しなど送り直さない変更と既読は通る", () => {
+  const { store, a, b, notes, room } = ready()
+  const vacant = (
+    store.actions.perform as unknown as (id: string, args: unknown) => { result: Record<string, string> }
+  )("@matomezu/base:workroom-add", { name: "空き", bird: "inko" }).result.workroom!
+  const refused = { ok: false, reason: "denied", permission: "@matomezu/base:recipient-present" }
+  for (const to of [vacant, "nowhere"]) {
+    expect(
+      store.actions.perform(ADD, { workroom: to, anchors: [a], text: "x", removeOnRead: false }, ON),
+    ).toMatchObject(refused)
+    expect(store.actions.perform("@matomezu/base:mark-add", { workroom: to, anchors: [b] }, ON)).toMatchObject(refused)
+  }
+  expect(store.actions.perform(ADD, { workroom: room, anchors: [a], text: "x", removeOnRead: false }, ON).ok).toBe(true)
+  const id = notes()[0]!.id
+  const screen = screenOfStage(store.state.getState().window, "s1")?.id ?? ""
+  const resend = (text: string) => {
+    store.setPluginState(NOTE_STAND.id, screen, { on: ON, note: id, text })
+    return store.actions.command("s1", "@matomezu/base:note-send")
+  }
+  expect(resend("w")).toBe(true)
+  expect(store.actions.perform(READ, { note: id }, ON).ok).toBe(true)
+  // 参加者が抜けて空室になったワークルームへ
+  const records = store.state.getState().records["@matomezu/base:participant"] ?? {}
+  const who = Object.entries(records).find(([, r]) => (r as { workroom?: string }).workroom === room)![0]
+  expect(store.actions.perform("@matomezu/base:participant-remove", {}, { record: who } as never).ok).toBe(true)
+  expect(store.actions.perform(UPDATE, { note: id, bubble: false }, ON).ok).toBe(true)
+  expect(store.actions.perform(UPDATE, { note: id, text: "y" }, ON)).toMatchObject(refused)
+  // スタンドの送るコマンドも、空室へは送り直さない
+  expect(resend("z")).toBe(false)
+})
+
 test("AI が読んだと知らせると既読になり、伝言は残る。既読のものは既読にできない", () => {
   const { store, a, notes, room } = ready()
   store.actions.perform(ADD, { workroom: room, anchors: [a], text: "読んで", removeOnRead: false }, ON)
@@ -199,6 +230,28 @@ test("文を変えると未読に戻る。吹き出しだけを変えても既�
   expect(props()).toMatchObject({ bubble: false, readAt: expect.any(String) })
   expect(store.actions.perform(UPDATE, { note: id, text: "やっぱり" }, ON).ok).toBe(true)
   expect(props().text).toBe("やっぱり")
+  expect(props().readAt).toBeUndefined()
+})
+
+test("画像を添えて付けられ（3 枚まで、重ねない）、画像を変えると未読に戻る。同じ並びなら断り、空の並びで外す", () => {
+  const { store, a, notes, room } = ready()
+  const [p1, p2, p3, p4] = ["1", "2", "3", "4"].map(c => c.repeat(64)) as [string, string, string, string]
+  const add = (images: string[]) =>
+    store.actions.perform(ADD, { workroom: room, anchors: [a], text: "見て", images, removeOnRead: false }, ON).ok
+  expect(add([p1, p2, p3, p4])).toBe(false)
+  expect(add([p1, p1])).toBe(false)
+  expect(add([p1])).toBe(true)
+  const id = notes()[0]!.id
+  const props = () => notes()[0]!.props as { images?: string[]; readAt?: string }
+  expect(props().images).toEqual([p1])
+  store.actions.perform(READ, { note: id }, ON)
+  expect(store.actions.perform(UPDATE, { note: id, images: [p1] }, ON).ok).toBe(false)
+  expect(store.actions.perform(UPDATE, { note: id, images: [p1, p2] }, ON).ok).toBe(true)
+  expect(props()).toEqual(expect.objectContaining({ images: [p1, p2] }))
+  expect(props().readAt).toBeUndefined()
+  store.actions.perform(READ, { note: id }, ON)
+  expect(store.actions.perform(UPDATE, { note: id, images: [] }, ON).ok).toBe(true)
+  expect("images" in props()).toBe(false)
   expect(props().readAt).toBeUndefined()
 })
 
@@ -362,8 +415,15 @@ test("スタンドで送る物: 新しい伝言は文と送り先があれば付
   expect(noteSendOf({ on: { page: "p1" }, note: "n1", text: "" }, note, MD)).toBeNull() // 空の文
   expect(noteSendOf({ on: { page: "p1" }, note: "n1", text: "後" }, note, MD)).toEqual({
     action: "@matomezu/base:note-update",
-    args: { note: "n1", text: "後" },
+    args: { note: "n1", text: "後", images: [] },
   })
+  // 画像だけを変えても再送する（文はそのまま）。同じ並びなら変わらない
+  const photo = "e".repeat(64)
+  expect(noteSendOf({ on: { page: "p1" }, note: "n1", images: [photo] }, note, MD)).toEqual({
+    action: "@matomezu/base:note-update",
+    args: { note: "n1", text: "前", images: [photo] },
+  })
+  expect(noteSendOf({ on: { page: "p1" }, note: "n1", images: [] }, note, MD)).toBeNull()
 })
 
 test("新しい伝言のスパンは、選んだときから字が変われば今の字の位置で付け、選んだ字が無くなれば送れない", () => {

@@ -16,14 +16,7 @@ import {
   RECEIPT_DIALOG,
   SUBMITTED_SHOWN,
 } from "./answer-sheet"
-import {
-  BOOK_SETTINGS,
-  BOOK_SETTINGS_DIALOG,
-  PAGE_PAPER_COLOR,
-  PAGE_THEME,
-  PAGES_UPDATE,
-  THEME_TYPES_CHECK,
-} from "./book-look"
+import { BOOK_SETTINGS, PAGE_PAPER_COLOR, PAGE_THEME, PAGES_UPDATE, THEME_TYPES_CHECK } from "./book-look"
 import { BOOK_CREATE, BOOK_NEW, NEW_BOOK_DIALOG } from "./book-new"
 import { BOOK_UPDATE } from "./book-settings"
 import {
@@ -217,6 +210,7 @@ import {
   NEW_PAGE_DIALOG,
   PAGE_ADD,
   PAGE_ADD_AFTER,
+  PAGE_BOOK_SETTINGS_DIALOG,
   PAGE_DELETE,
   PAGE_DELETE_DIALOG,
   PAGE_DUPLICATE,
@@ -227,7 +221,6 @@ import {
   PAGE_OPEN,
   PAGE_REMOVE,
   PAGE_SETTINGS,
-  PAGE_SETTINGS_DIALOG,
   PAGE_SETTINGS_OF,
   PAGE_STAYS,
   PAGE_UPDATE,
@@ -240,15 +233,19 @@ import {
   VARIABLE_PAGES,
 } from "./pages"
 import {
+  ADMIN_BOOK,
+  ADMIN_BOOK_PERMISSION,
   ADMIN_MARK,
   ADMIN_SET,
   CONTEXT_SCALE,
+  FOLLOW_ADMIN_BOOK,
   FOLLOW_HANDOFF_GONE,
   FOLLOW_WORK_CHANGED,
   FOLLOW_WORK_ENDED,
   FOLLOW_WORK_RENAMED,
   FOLLOW_WORKROOM_BOOK,
   JOIN_REQUEST_DIALOG,
+  NOTIFY_ADMIN_CHANGE,
   PARTICIPANT,
   PARTICIPANT_ACCEPT,
   PARTICIPANT_ALIVE,
@@ -455,12 +452,18 @@ export {
   type MarkdownListItem,
   type MarkdownPaneMode,
   type MarkdownRange,
+  type MarkdownRun,
   type MarkdownTableCell,
+  NO_CHARACTER_REFERENCE,
+  NO_PART,
   parseMarkdown,
+  readCharacterReference,
   SOFT_BREAK,
   type SoftBreak,
   softBreakOf,
+  sourceOffsetOf,
   splitWords,
+  visiblePartOf,
   visibleTextIn,
   type WordFinder,
   type WordLink,
@@ -483,6 +486,8 @@ export {
   NO_AI_DRAWN,
   type NotWritten,
   occursOnce,
+  PAGE_BOOK_SETTINGS_DIALOG,
+  type PageBookSettingsArgs,
   type PageFieldsWay,
   pageAddedTo,
   pageFieldsWay,
@@ -495,18 +500,21 @@ export {
   adminWorkroom,
   adminWorkroomIn,
   aiUiText,
+  type BriefingPart,
   type ContextGauge,
   type ContextScale,
   contextGauge,
   type FoundWorkerBook,
   handoffDueIn,
   isAdminActor,
+  isAdminActorIn,
   isChosenAdminWorkroomIn,
   isWorkroomPage,
   JOINED_MESSAGE,
   joinedBriefingIn,
   leftTitleIn,
   myWorkdeskIn,
+  NO_ADMIN_BOOK,
   NO_AI_UI,
   NO_BRANCH,
   NO_CONTEXT_USE,
@@ -524,6 +532,7 @@ export {
   type WorkroomPage,
   type WorkroomRow,
   type WorkroomState,
+  withBackyardPages,
   withWorkerBook,
   withWorkroomBook,
   workerBookReadsOf,
@@ -838,12 +847,15 @@ export const BASE = defineBuiltin(
       AI_WRITTEN,
       RECIPIENT_PRESENT,
       PAGE_STAYS,
+      ADMIN_BOOK_PERMISSION,
     ],
     annotations: [NOTE, MARK],
     systemFolders: [DOCUMENTS, WORKROOMS, SCRAP_TRAY],
-    backyards: [TICKETS_HISTORY],
+    backyards: [TICKETS_HISTORY, ADMIN_BOOK],
     followSteps: [
       FOLLOW_WORKROOM_BOOK,
+      FOLLOW_ADMIN_BOOK,
+      NOTIFY_ADMIN_CHANGE,
       FOLLOW_WORK_ENDED,
       FOLLOW_WORK_RENAMED,
       FOLLOW_HANDOFF_GONE,
@@ -988,8 +1000,7 @@ export const BASE = defineBuiltin(
       SCRAP_LOOK_DIALOG,
       OUTBOX_LETTER_WRITE_DIALOG,
       IMAGE_VIEW_DIALOG,
-      PAGE_SETTINGS_DIALOG,
-      BOOK_SETTINGS_DIALOG,
+      PAGE_BOOK_SETTINGS_DIALOG,
       NEW_BOOK_DIALOG,
       LIBRARY_NEW_BOOK_DIALOG,
       LIBRARY_NEW_FOLDER_DIALOG,
@@ -1213,6 +1224,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:ai-written": typeof AI_WRITTEN
     "@matomezu/base:recipient-present": typeof RECIPIENT_PRESENT
     "@matomezu/base:holds-nothing": typeof HOLDS_NOTHING
+    "@matomezu/base:admin-book": typeof ADMIN_BOOK_PERMISSION
   }
   interface AnnotationTable {
     "@matomezu/base:note": typeof NOTE
@@ -1225,6 +1237,7 @@ declare module "../../core/catalog" {
   }
   interface BackyardTable {
     "@matomezu/base:tickets-history": typeof TICKETS_HISTORY
+    "@matomezu/base:admin-book": typeof ADMIN_BOOK
   }
   interface ScreenTable {
     "@matomezu/base:book-screen": typeof BOOK_SCREEN_DEF
@@ -1462,8 +1475,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:scrap-look": typeof SCRAP_LOOK_DIALOG
     "@matomezu/base:outbox-letter-write": typeof OUTBOX_LETTER_WRITE_DIALOG
     "@matomezu/base:image-view": typeof IMAGE_VIEW_DIALOG
-    "@matomezu/base:page-settings": typeof PAGE_SETTINGS_DIALOG
-    "@matomezu/base:book-settings": typeof BOOK_SETTINGS_DIALOG
+    "@matomezu/base:settings-dialog": typeof PAGE_BOOK_SETTINGS_DIALOG
     "@matomezu/base:settings": typeof SETTINGS_DIALOG
   }
 }

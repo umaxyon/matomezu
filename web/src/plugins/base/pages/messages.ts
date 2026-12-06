@@ -3,6 +3,7 @@ import { defineMessages } from "../../../core/i18n/messages"
 
 export const PAGE_MESSAGES = defineMessages({
   "Open page": { en: "Open page", ja: "ページを開く" },
+  Page: { en: "Page", ja: "ページ" },
   Orientation: { en: "Orientation", ja: "向き" },
   "New page": { en: "New page", ja: "新しいページ" },
   "New {type}": { en: "New {type}", ja: "新しい{type}" },
@@ -16,6 +17,8 @@ export const PAGE_MESSAGES = defineMessages({
   "Page settings": { en: "Page settings", ja: "ページの設定" },
   "Page settings…": { en: "Page settings…", ja: "ページの設定…" },
   "{page}: {problem}": { en: "{page}: {problem}", ja: "{page}：{problem}" },
+  "The page would have a problem": { en: "The page would have a problem", ja: "ページに問題が出る" },
+  "Could not be changed": { en: "Could not be changed", ja: "変えられなかった" },
   "Add page": { en: "Add page", ja: "ページを足す" },
   "Remove page": { en: "Remove page", ja: "ページを消す" },
   "Duplicate page": { en: "Duplicate page", ja: "ページを複製" },
@@ -23,6 +26,10 @@ export const PAGE_MESSAGES = defineMessages({
   Duplicate: { en: "Duplicate", ja: "複製" },
   "Cannot be duplicated": { en: "Cannot be duplicated", ja: "複製できません" },
   "Has a shape that cannot be copied": { en: "Has a shape that cannot be copied", ja: "コピーできない形があります" },
+  "Has a reference to something in the trash or unreadable": {
+    en: "Has a reference to something in the trash or unreadable",
+    ja: "ゴミ箱などに在る物を指す参照があります",
+  },
   "Delete page…": { en: "Delete page…", ja: "削除…" },
   "Move page": { en: "Move page", ja: "ページを動かす" },
   "Open binder": { en: "Open binder", ja: "バインダを開く" },

@@ -10,6 +10,7 @@ export const WORKROOM_NOTE_MESSAGES = defineMessages({
   "Workroom note page": { en: "Workroom note", ja: "ワークルームのノート" },
   "Workroom note": { en: "Workroom note", ja: "ワークルームノート" },
   "Operations note": { en: "Operations note", ja: "運用ノート" },
+  "Administrator's note": { en: "Administrator's note", ja: "管理者ノート" },
   "Workroom note line": { en: "Line of a workroom note or operations note", ja: "ノートの行" },
   "Workroom note lines": { en: "Lines of the workroom's notes", ja: "ノートの行" },
   "Workroom note writers": { en: "Workroom note writers", ja: "ワークルームのノートを書ける者" },
@@ -18,6 +19,14 @@ export const WORKROOM_NOTE_MESSAGES = defineMessages({
     ja: "ワークルームノートの上限（字）",
   },
   "Operations note limit (characters)": { en: "Operations note limit (characters)", ja: "運用ノートの上限（字）" },
+  "Administrator's note limit (characters)": {
+    en: "Administrator's note limit (characters)",
+    ja: "管理者ノートの上限（字）",
+  },
+  "Project administrator's note limit (characters)": {
+    en: "Project administrator's note limit (characters)",
+    ja: "プロジェクトの管理者ノートの上限（字）",
+  },
   "{count} / {limit} characters": { en: "{count} / {limit} characters", ja: "{count} / {limit} 字" },
   Today: { en: "Today", ja: "今日" },
   "{days} days ago": { en: "{days} days ago", ja: "{days} 日前" },

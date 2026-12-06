@@ -112,10 +112,11 @@ function balloon(r: WorkroomRow): { text: string; idle: string | null } {
   return { text, idle }
 }
 
-test("起きている空きの鳥は「…」の吹き出し。作業中・様子の分からない鳥は吹き出しなし。眠っている・会話が終わった空きの鳥は zz か × だけ", () => {
+test("起きている空きの鳥は「…」の吹き出し（管理者の鳥は無し）。作業中・様子の分からない鳥は吹き出しなし。眠っている・会話が終わった空きの鳥は zz か × だけ", () => {
   setSystemTime(new Date(NOW))
   const awake = { calledAt: "2026-11-25T11:50:00.000Z" }
   expect(balloon(row({ ...awake, activity: "idle" }))).toEqual({ text: "…", idle: "true" })
+  expect(balloon(row({ ...awake, activity: "idle", admin: true }))).toEqual({ text: "none", idle: "false" })
   expect(balloon(row({ ...awake, activity: "working" }))).toEqual({ text: "none", idle: "false" })
   expect(balloon(row({ ...awake, activity: "unknown" }))).toEqual({ text: "none", idle: "false" })
   expect(balloon(row({ activity: "idle" }))).toEqual({ text: "zz", idle: "false" })

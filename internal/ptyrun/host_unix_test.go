@@ -5,8 +5,10 @@ package ptyrun
 import (
 	"bytes"
 	"context"
+	"io"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -32,6 +34,10 @@ func (b *lockedBuffer) String() string {
 }
 
 func serveHost(t *testing.T, wait time.Duration) (*runner, *lockedBuffer, string) {
+	return serveHostWith(t, wait, Options{})
+}
+
+func serveHostWith(t *testing.T, wait time.Duration, opts Options) (*runner, *lockedBuffer, string) {
 	t.Helper()
 	socket := filepath.Join(t.TempDir(), "s")
 	ln, err := net.Listen("unix", socket)
@@ -40,7 +46,7 @@ func serveHost(t *testing.T, wait time.Duration) (*runner, *lockedBuffer, string
 	}
 	t.Cleanup(func() { ln.Close() })
 	out := &lockedBuffer{}
-	h := &runner{ptmx: out, wait: wait}
+	h := &runner{ptmx: out, wait: wait, opts: opts}
 	go h.serve(ln)
 	return h, out, socket
 }
@@ -49,7 +55,7 @@ func serveHost(t *testing.T, wait time.Duration) (*runner, *lockedBuffer, string
 func TestTypeThroughSocket(t *testing.T) {
 	h, out, socket := serveHost(t, 5*time.Second)
 	ctx := context.Background()
-	if err := Notify(ctx, socket, EventIdle, "s1"); err != nil {
+	if err := Notify(ctx, socket, EventIdle, "s1", ""); err != nil {
 		t.Fatal(err)
 	}
 	got, err := Type(ctx, socket, "s1", "hello\r\nworld\x1b[201~\x03\x1b[A\tend")
@@ -71,7 +77,7 @@ func TestTypeThroughSocket(t *testing.T) {
 func TestTypeHeld(t *testing.T) {
 	_, out, socket := serveHost(t, 300*time.Millisecond)
 	ctx := context.Background()
-	if err := Notify(ctx, socket, EventTurn, "s1"); err != nil {
+	if err := Notify(ctx, socket, EventTurn, "s1", ""); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := Type(ctx, socket, "s1", "x"); err != nil || got != Held {
@@ -79,6 +85,54 @@ func TestTypeHeld(t *testing.T) {
 	}
 	if out.String() != "" {
 		t.Errorf("typed %q while busy", out.String())
+	}
+}
+
+// フックの知らせは使う側に回り、Hello はできる事を答える。会話を空にしてから打つ頼みは、すぐ受けて、空にするコマンドと文を順に打つ。
+// 空にした会話に文を打ったあとは、新しい会話のフックが来るまで、前の会話あての頼みを打たない
+func TestTypeAfterClear(t *testing.T) {
+	var noted []string
+	var mu sync.Mutex
+	opts := Options{Watches: true, Noted: func(e Event, session, host string) {
+		mu.Lock()
+		defer mu.Unlock()
+		noted = append(noted, string(e)+" "+session+" "+host)
+	}}
+	h, out, socket := serveHostWith(t, 2*time.Second, opts)
+	ctx := context.Background()
+	if err := Notify(ctx, socket, EventIdle, "s1", "77"); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	if len(noted) != 1 || noted[0] != "idle s1 77" {
+		t.Errorf("noted %q", noted)
+	}
+	mu.Unlock()
+	if got, err := Hello(ctx, socket); err != nil || len(got.Can) != 2 || got.Can[0] != CanClear || got.Can[1] != CanWatch || got.Clearing {
+		t.Errorf("hello: %+v %v", got, err)
+	}
+	if err := TypeAfterClear(ctx, socket, "s1", "/clear", 50*time.Millisecond, "go on", 0); err != nil {
+		t.Fatal(err)
+	}
+	want := "\x1b[200~/clear\x1b[201~\r\x1b[200~go on\x1b[201~\r"
+	deadline := time.Now().Add(2 * time.Second)
+	for out.String() != want && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if out.String() != want {
+		t.Fatalf("typed %q, want %q", out.String(), want)
+	}
+	h.mu.Lock()
+	phase, session := h.gate.Phase, h.gate.Session
+	h.mu.Unlock()
+	if phase != PhaseBusy || session != "" {
+		t.Errorf("after: phase %q session %q, want busy and no session", phase, session)
+	}
+	h.mu.Lock()
+	h.gate.Phase = PhaseIdle
+	h.mu.Unlock()
+	if got, err := Type(ctx, socket, "s1", "x"); err != nil || got != Held {
+		t.Errorf("old conversation after clear: %s %v, want held", got, err)
 	}
 }
 
@@ -117,5 +171,134 @@ func TestFindSocket(t *testing.T) {
 	}
 	if got := FindSocket(dir, ancestors(30)); got != "" {
 		t.Errorf("FindSocket in a folder others can read = %q, want none", got)
+	}
+}
+
+// 会話を空にしてから打つ頼みは、下書きがある間、待ちの上限を過ぎても捨てずに待ち、下書きが消えたら打つ。次の頼みが来たら、前の頼みは降りる
+func TestTypeAfterClearWaitsForDraft(t *testing.T) {
+	h, out, socket := serveHost(t, 100*time.Millisecond)
+	ctx := context.Background()
+	if err := Notify(ctx, socket, EventIdle, "s1", ""); err != nil {
+		t.Fatal(err)
+	}
+	h.mu.Lock()
+	h.gate.Keys([]byte("ab"), time.Now().Add(-time.Minute))
+	h.mu.Unlock()
+	if err := TypeAfterClear(ctx, socket, "s1", "/clear", 10*time.Millisecond, "first", 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := TypeAfterClear(ctx, socket, "s1", "/clear", 10*time.Millisecond, "second", 0); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(500 * time.Millisecond) // 待ちの上限（100ms）を過ぎても
+	if out.String() != "" {
+		t.Fatalf("typed %q over a draft", out.String())
+	}
+	if got, err := Hello(ctx, socket); err != nil || !got.Clearing {
+		t.Errorf("hello while waiting: %+v %v, want clearing", got, err)
+	}
+	h.mu.Lock()
+	h.gate.Keys([]byte("\x03"), time.Now().Add(-time.Minute))
+	h.mu.Unlock()
+	want := "\x1b[200~/clear\x1b[201~\r\x1b[200~second\x1b[201~\r"
+	deadline := time.Now().Add(3 * time.Second)
+	for out.String() != want && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	time.Sleep(300 * time.Millisecond) // 降りた頼みが遅れて打たないか
+	if out.String() != want {
+		t.Fatalf("typed %q, want %q", out.String(), want)
+	}
+	if got, err := Hello(ctx, socket); err != nil || got.Clearing {
+		t.Errorf("hello after typing: %+v %v, want not clearing", got, err)
+	}
+}
+
+// 会話を空にしてから空にしたあとの文を打つまでの間に来た、ほかの頼みの文は、空にしたあとの文のあとに打つ
+func TestTypeAfterClearComesFirst(t *testing.T) {
+	_, out, socket := serveHost(t, 3*time.Second)
+	ctx := context.Background()
+	if err := Notify(ctx, socket, EventIdle, "s1", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := TypeAfterClear(ctx, socket, "s1", "/clear", 500*time.Millisecond, "handoff", 0); err != nil {
+		t.Fatal(err)
+	}
+	clear := "\x1b[200~/clear\x1b[201~\r"
+	deadline := time.Now().Add(3 * time.Second)
+	for out.String() != clear && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if out.String() != clear {
+		t.Fatalf("typed %q, want %q", out.String(), clear)
+	}
+	// 空にしたあとの文でターンが始まるので、ほかの頼みはそのあとも待つ
+	if _, err := Type(ctx, socket, "s1", "wake"); err != nil {
+		t.Fatal(err)
+	}
+	want := clear + "\x1b[200~handoff\x1b[201~\r"
+	if out.String() != want {
+		t.Errorf("typed %q, want %q", out.String(), want)
+	}
+}
+
+// 会話を空にするのは、頼んだプロセス（ターンの終わりのフック）が終わってから
+func TestTypeAfterClearWaitsForTheAsker(t *testing.T) {
+	_, out, socket := serveHost(t, 3*time.Second)
+	ctx := context.Background()
+	if err := Notify(ctx, socket, EventIdle, "s1", ""); err != nil {
+		t.Fatal(err)
+	}
+	asker := exec.Command("sleep", "10")
+	if err := asker.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = asker.Process.Kill() }()
+	if err := TypeAfterClear(ctx, socket, "s1", "/clear", 10*time.Millisecond, "handoff", asker.Process.Pid); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(500 * time.Millisecond)
+	if out.String() != "" {
+		t.Fatalf("typed %q while the asker ran", out.String())
+	}
+	_ = asker.Process.Kill()
+	_ = asker.Wait()
+	want := "\x1b[200~/clear\x1b[201~\r\x1b[200~handoff\x1b[201~\r"
+	deadline := time.Now().Add(3 * time.Second)
+	for out.String() != want && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if out.String() != want {
+		t.Errorf("typed %q, want %q", out.String(), want)
+	}
+}
+
+// 許可を求めた端末の知らせを読んだら、そのあとの答えのキーを下書きに数えず、ターンが終わったら打てる。知らせは、フォーカスがあれば利用者の端末に書かない
+func TestOutputNotices(t *testing.T) {
+	h := &runner{opts: Options{Notice: func(body string) Event {
+		if body == "Approval requested: ls" {
+			return EventAsk
+		}
+		return EventOther
+	}}}
+	h.gate.Note(EventTurn, "s")
+	from, to := io.Pipe()
+	var screen lockedBuffer
+	done := make(chan struct{})
+	go func() {
+		h.output(from, &screen)
+		close(done)
+	}()
+	_, _ = to.Write([]byte("a\x1b]9;Approval requested: ls\x07b"))
+	_, _ = to.Write([]byte("c\x1b]9;"))
+	_ = to.Close()
+	<-done
+	if got := screen.String(); got != "abc\x1b]9;" {
+		t.Errorf("screen %q", got)
+	}
+	h.gate.Keys([]byte("3"), time.Unix(1000, 0))
+	h.gate.Note(EventIdle, "s")
+	if got := h.gate.Check("s", time.Unix(1000, 0).Add(Quiet)); got != VerdictType {
+		t.Errorf("after the answer: %v", got)
 	}
 }

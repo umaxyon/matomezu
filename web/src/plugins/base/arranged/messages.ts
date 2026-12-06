@@ -11,6 +11,7 @@ export const ARRANGED_MESSAGES = defineMessages({
   "Footer menu: book tools": { en: "Footer menu: book tools", ja: "フッタメニュー: ブックの道具" },
   "Corner statuses": { en: "Corner statuses", ja: "コーナーステータス" },
   "Stage menu": { en: "Stage menu", ja: "ステージメニュー" },
+  "Right-press buttons": { en: "Right-press buttons", ja: "右プレスボタン" },
   "Book title": { en: "Book title", ja: "ブック名" },
   "Page place": { en: "Page place", ja: "ページの場所" },
   "Page tabs": { en: "Page tabs", ja: "ページタブ" },

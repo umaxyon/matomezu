@@ -120,7 +120,7 @@ test("スパンは、タイプの spanLabelOf が返す画面に見える字。�
     text: "と {a:b} と * 次の 段",
   })
   // エスケープを含む字に一部だけかかれば、その字は入れない
-  expect(anchorLabel(CORE_CATALOG, pages, at("\\*\n\n次の"), "m1")).toEqual({ text: "次の" })
+  expect(anchorLabel(CORE_CATALOG, pages, at("\\*\n\n次の"), "m1")).toEqual({ text: "* 次の" })
   expect(anchorLabel(CORE_CATALOG, pages, at("**"), "m1")).toEqual({ text: "**" })
   expect(anchorLabel(CORE_CATALOG, pages, { field: "html", start: 3, end: 18 }, "h1")).toEqual({ text: "A & B" })
   const custom = { ...CORE_CATALOG, pageTypes: new Map(CORE_CATALOG.pageTypes) }

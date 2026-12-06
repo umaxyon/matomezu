@@ -115,6 +115,7 @@ type Output struct {
 	Permission    string                      `json:"permission,omitempty"`
 	Detail        string                      `json:"detail,omitempty"`
 	Kind          string                      `json:"kind,omitempty"`         // 断りの種類（アクションが添えた名前か、土台の種類。title-taken など）
+	Message       string                      `json:"message,omitempty"`      // アクションが添えた、画面に出す断りの文言の鍵（窓に返すだけで、AI には見せない）
 	SystemFolder  string                      `json:"systemFolder,omitempty"` // 名前が重なる断り（title-taken）で、重なった相手がシステムフォルダのときの、その印（定義の id）
 	At            *int                        `json:"at,omitempty"`           // 断られたアクションが何番目か（常駐のログにだけ使う）
 	Result        json.RawMessage             `json:"result,omitempty"`       // 最後のアクションの結果
@@ -152,6 +153,8 @@ type HostMessage struct {
 	Workroom string `json:"workroom"`
 	Text     string `json:"text"`
 	Plugin   string `json:"plugin"` // 返したフォローステップのプラグイン（土台が付ける）
+	// Briefing なら、常駐が送るときに、送り先のワークルームの AI の参加の文の、ワークルームの役で変わる部分を本文に続ける
+	Briefing bool `json:"briefing,omitempty"`
 }
 
 // Destination は、matomezu ペイロードの送り先: ホスト HostID か、ホストエイリアスが Host のホスト（どちらも空ならこのホスト。Host は常駐が書き込みのときに HostID に引く）の、名前が Workroom のワークルーム（Participant を書けば、その参加者が今そこに入っているときだけ）か、

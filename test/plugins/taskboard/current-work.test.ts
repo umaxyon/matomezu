@@ -355,8 +355,8 @@ test("ワークルームの作業: カレントチケットがあれば作業中
   })
 })
 
-test("作業名: 作業中なら題名とワークルームの名前、空きなら空きの印、答える種類が無ければ名前だけ、設定が止めていれば off", () => {
-  const { act, room, add, world } = board()
+test("作業名: 作業中なら題名とワークルームの名前、空きなら空きの印（管理者は名前だけ）、答える種類が無ければ名前だけ、設定が止めていれば off", () => {
+  const { act, user, room, add, world } = board()
   const a = room("ひよこ")
   const source = () => sourceOf(world().records as Records)
   const ja = { "@matomezu/base:lang": "matomezu:ja" }
@@ -364,6 +364,10 @@ test("作業名: 作業中なら題名とワークルームの名前、空きな
     workTitleIn(catalog, settings, source(), { id: a, name: "ひよこ" })
   expect(title(CORE_CATALOG, ja)).toEqual({ kind: "title", title: "ひよこ（空き）" })
   expect(title(CORE_CATALOG, {})).toEqual({ kind: "title", title: "ひよこ (idle)" })
+  user("@matomezu/base:admin-set", { workroom: a })
+  expect(title(CORE_CATALOG, ja)).toEqual({ kind: "title", title: "ひよこ" })
+  user("@matomezu/base:admin-set", { workroom: "none" }, { record: "admin" })
+  expect(title(CORE_CATALOG, ja)).toEqual({ kind: "title", title: "ひよこ（空き）" })
   act(ai(a), "ticket-start", {}, { record: add({ name: "鳥と表示名" }) })
   expect(title(CORE_CATALOG, ja)).toEqual({ kind: "title", title: "T-0001 鳥と表示名 ひよこ" })
   const noAnswer = { ...CORE_CATALOG, subjects: new Map() } as CoreCatalog

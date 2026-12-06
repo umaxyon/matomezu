@@ -72,6 +72,8 @@ export const ERRORS = {
   E094: "toolSet {id}: places {tool} is not one of its tools",
   E095: "action {id}: searchReplace is written without attach.items (the items whose search pieces it replaces)",
   E096: "action {id}: searchReplace for item {item}, which {first} already replaces (one action per item)",
+  E097: "command {id}: keyLabelFrom names unknown command {command}",
+  E098: "command {id}: keyLabelFrom names {command}, which borrows its key label too (a key label is borrowed only once)",
   E062: "pageType {id}: settings has {setting}, which is not a page setting (its holder is not page)",
   E063: 'action {id}: its permissionScope is "book" (no page named), so its attach cannot have {attach} (they depend on a page type)',
   E064: "setting {id}: a page or outermost setting needs holder (page or outermost)",
@@ -168,6 +170,8 @@ export const ERRORS = {
   E330: "plugin {plugin}: only built-in plugins may mark {id} as always shown",
   E331: "plugin {plugin}: widget {id} can be put in the arrangeable slot {slot}, so it needs a title",
   E332: "plugin {plugin}: only built-in plugins may mark {id} as drawn only in visitor windows",
+  E333: "plugin {plugin}: command {id} borrows the key label of {command}, which is not its own command",
+  E334: "plugin {plugin}: pageSettingsPanes has {id}, which is not its own page type",
 
   E401: "the server could not give the data: {status}",
   E402: "the server does not know this browser (run matomezu open in a terminal)",

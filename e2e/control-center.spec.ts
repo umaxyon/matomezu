@@ -91,13 +91,67 @@ test("ワークルームの一覧は管理者が先頭で、選ぶと枠に情�
   await expect(panel).toContainText("最終アクセス:なし")
   // AI の UI を添えた sub_b だけ、インターフェースの行が出る
   await expect(panel).toContainText("インターフェース:Desktop")
-  // 1 人目に受け入れた sub_a が管理者。sub_b の王冠を押すと管理者が替わり、先頭へ動く
+  // 1 人目に受け入れた sub_a が管理者。sub_b の王冠を押して確かめると管理者が替わり、先頭へ動く
   await panel.getByRole("button", { name: "管理者" }).click()
+  await page
+    .getByRole("dialog", { name: "sub_b を管理者にしますか（今の管理者: sub_a）" })
+    .getByRole("button", { name: "はい" })
+    .click()
   await expect(rows(page).first()).toContainText("sub_b")
   await expect(panel.getByRole("button", { name: "管理者" })).toHaveAttribute("aria-pressed", "true")
   await row(page, "sub_a").getByRole("button", { name: "sub_a", exact: true }).click()
   await expect(panel).toContainText("model:opus-5")
   await expect(panel).not.toContainText("インターフェース")
+})
+
+test("管理者の行は、空室でも名前の右に管理者のブックを開くボタンが出て開け、空室の管理者の枠の王冠で管理者を置かないようにでき、置かなければ書庫のワークルームのフォルダの直下に管理者のブックが出る", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  await joinParticipant(page, "sub_a", { bird: "inko", ids: ["room-sub_a"], now: NOW })
+  await joinParticipant(page, "sub_b", { bird: "buncho", ids: ["room-sub_b"], now: NOW })
+  await expect(rows(page)).toHaveCount(2)
+  // 管理者（sub_a）の行にだけ管理者のブックのボタンが出る
+  const book = page.locator("[data-admin-book]")
+  await expect(row(page, "sub_a").locator("[data-admin-book]")).toHaveCount(1)
+  await expect(book).toHaveCount(1)
+  await page.screenshot({ path: "test-results/admin-book-mark.png" })
+  // 空室にしてもボタンは残る
+  await row(page, "sub_a").getByRole("button", { name: "sub_a", exact: true }).click()
+  await roomPanel(page).getByRole("button", { name: "退室" }).click()
+  await page.getByRole("dialog", { name: "退室" }).getByRole("button", { name: "部屋を出る" }).click()
+  await expect(row(page, "sub_a").locator("[data-current-line]")).toHaveText("（空室）")
+  await expect(row(page, "sub_a").locator("[data-admin-book]")).toHaveCount(1)
+  await page.screenshot({ path: "test-results/admin-empty-crown.png" })
+  // ボタンを押すと「開く／分割で開く」。開くと管理者のブックが出る
+  await row(page, "sub_a").locator("[data-admin-book]").click()
+  await page.getByRole("menuitem", { name: "分割で開く" }).click()
+  // 参加のアクションの言語（e2e の AI は英語）で作った名前
+  const noteTab = page.getByRole("tab", { name: /管理者ノート|Administrator's note/ })
+  await expect(noteTab).toBeVisible()
+  // 管理者のブックを開くボタンの絵は、管理者ノートのページのタブの頭の絵と同じ
+  expect(await row(page, "sub_a").locator("[data-admin-book] svg").innerHTML()).toBe(
+    await noteTab.locator("svg").first().innerHTML(),
+  )
+  await page.screenshot({ path: "test-results/admin-book-open.png" })
+  // 空室の管理者の枠に金の王冠。押して確かめると管理者を置かず、ボタンも行から消える
+  const crown = roomPanel(page).getByRole("button", { name: "管理者" })
+  await expect(crown).toHaveAttribute("aria-pressed", "true")
+  await crown.click()
+  await page
+    .getByRole("dialog", { name: "管理者を置かないようにしますか" })
+    .getByRole("button", { name: "はい" })
+    .click()
+  await expect(book).toHaveCount(0)
+  await expect(roomPanel(page).getByRole("button", { name: "管理者" })).toHaveCount(0)
+  // 管理者を置いていなければ、書庫のワークルームのフォルダの直下に管理者のブックが出る
+  await openLibraryScreen(page)
+  await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "ワークルーム" }).dblclick()
+  await expect(
+    page.getByRole("list", { name: "ワークルーム の中身" }).getByRole("button", { name: /管理者|Administrator/ }),
+  ).toHaveCount(1)
+  await page.screenshot({ path: "test-results/admin-book-loose.png" })
 })
 
 test("退室は、「部屋を出る」を押すと空室が一覧に残り、「部屋を削除する」を押すと一覧から消える。キャンセルは何も変えない", async ({
@@ -180,7 +234,7 @@ test("枠の右下の、退室の左の丸い矢印はどの参加者にも出�
   await row(page, "sub_a").getByRole("button", { name: "sub_a", exact: true }).click()
   await roomPanel(page).getByRole("button", { name: "クリア" }).click()
   await dialog.getByRole("button", { name: question }).click()
-  await expect(dialog.getByRole("note")).toContainText("今は Claude Code のみ")
+  await expect(dialog.getByRole("note")).toContainText("Claude Code と Codex（matomezu run）で使えます")
   const note = await dialog.getByRole("note").boundingBox()
   const send = await dialog.getByRole("button", { name: "送る" }).boundingBox()
   expect(note && send && note.y + note.height <= send.y).toBe(true)
@@ -234,11 +288,17 @@ test("プロジェクトの画面の間は、あなたの枠の横に選択と�
   const tools = page.locator("button[data-tool]")
   await expect(tools).toHaveAttribute("data-tool", "@matomezu/base:select")
   await expect(tools).toHaveAccessibleName("選択ツール")
-  const frame = tools.locator("xpath=..")
+  const frame = tools.locator("xpath=../..")
   const me = (await frame.locator("xpath=preceding-sibling::div[1]").boundingBox())!
   const box = (await frame.boundingBox())!
   expect(Math.abs(box.height - me.height)).toBeLessThan(1)
   expect(Math.abs(box.y - me.y)).toBeLessThan(1)
+  // 乗せると、道具の名前に「(右プレス)」を添えた吹き出しが、枠の下に出る
+  await tools.hover()
+  const tip = tools.locator("xpath=..").getByText("選択ツール(右プレス)", { exact: true })
+  await expect(tip).toBeVisible()
+  const tipBox = (await tip.boundingBox())!
+  expect(tipBox.y).toBeGreaterThan(box.y + box.height)
   await tools.click()
   await expect(tools).toHaveAttribute("data-tool", "@matomezu/base:bird")
   await tools.click()

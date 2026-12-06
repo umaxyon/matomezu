@@ -9,7 +9,9 @@ import { LockIcon } from "../lock/LockIcon"
 import { FileIcon } from "../pages/FileIcon"
 import { pageTypeIconOf } from "../pages/page-type-icon"
 import { ReferenceIcon } from "../pages/ReferenceIcon"
+import { CrownIcon } from "../participant/AdminCrown"
 import { BirdFaceView } from "../participant/BirdFaceView"
+import { SCRAP_TRAY } from "../scrap/scrap"
 import { BookIcon, BookOpenIcon } from "../utils/book-icons"
 import { DocumentsFolderIcon, FolderIcon, FolderOpenIcon, WorkroomsFolderIcon } from "../utils/folder-icons"
 import { icon, LineIcon } from "../utils/icon"
@@ -55,17 +57,25 @@ export const iconOf = (kind: EntryKind) => ICONS[kind]
 
 export const LIBRARY_SYSTEM_FOLDER_ICONS = {
   [DOCUMENTS.id]: <DocumentsFolderIcon />,
+  [SCRAP_TRAY.id]: (
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none">
+      <rect x="7" y="3" width="10" height="8" stroke="#975431" strokeWidth="1.8" strokeDasharray="3 1.5" />
+      <path d="M2 13h6l2 3h4l2-3h6v8H2z" fill="#AD613F" />
+    </svg>
+  ),
   [WORKROOMS.id]: <WorkroomsFolderIcon />,
 }
 
 // 作業机はそのワークルームの鳥の顔、システムフォルダ・ページ・バインダはプラグインが名乗った絵。
-// 本と通常のフォルダはツリーの開閉で絵を替える。ロック中のページ・ブックは右上に小さな鍵を重ねる
+// 本と通常のフォルダはツリーの開閉で絵を替える。ロック中のページ・ブックは右上に小さな鍵を、ワークルームのフォルダの直下に映した管理者のブックは左上に薄い王冠を重ねる
 export function RowIcon({
   row,
   className,
   open = false,
 }: {
-  row: Pick<LibraryRow, "kind" | "type" | "systemFolder" | "desk" | "referenceBinder"> & { locked?: boolean }
+  row: Pick<LibraryRow, "kind" | "type" | "systemFolder" | "desk" | "referenceBinder" | "adminBook"> & {
+    locked?: boolean
+  }
   className: string | undefined
   open?: boolean
 }) {
@@ -94,6 +104,11 @@ export function RowIcon({
   return (
     <span className={picture === undefined ? className : `${className} ${styles.typed}`}>
       {picture ?? (row.kind === "reference" ? null : iconOf(row.kind))}
+      {row.adminBook && (
+        <span className={styles.rowCrown}>
+          <CrownIcon width={className === styles.bigIcon ? 18 : 9} gold />
+        </span>
+      )}
       {row.locked && (
         <span className={styles.lock}>
           <LockIcon />

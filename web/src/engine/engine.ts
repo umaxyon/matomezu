@@ -215,16 +215,20 @@ const UI_EXPORTS = uiExports()
 ;(globalThis as { matomezuCheckOutsidePages?: (pages: string) => string }).matomezuCheckOutsidePages = pages =>
   checkOutsidePageLines(assembled, pages)
 
-// ページの行の全部と利用者の設定とレコードの全部が指すアセットの id と、全部で答えられたか（{ ids, sure }。常駐が起動のときに、指されないアセットを消すのに使う。core/assets.ts）
+// ページの行の全部と利用者の設定とレコードの全部とアノテーションの並びの全部が指すアセットの id と、全部で答えられたか
+// （{ ids, sure }。常駐が起動のときに、指されないアセットを消すのに使う。core/assets.ts）
 ;(
-  globalThis as { matomezuAssetsInUse?: (pages: string, settings: string, records: string) => string }
-).matomezuAssetsInUse = (pages, settings, records) =>
+  globalThis as {
+    matomezuAssetsInUse?: (pages: string, settings: string, records: string, annotations: string) => string
+  }
+).matomezuAssetsInUse = (pages, settings, records, annotations) =>
   JSON.stringify(
     assetsInUse(
       assembled.catalog.core,
       JSON.parse(pages) as unknown[],
       restoreSettings(JSON.parse(settings)),
       restoreRecords(JSON.parse(records)),
+      JSON.parse(annotations) as unknown[],
     ),
   )
 
@@ -474,10 +478,16 @@ const UI_EXPORTS = uiExports()
 // レコードとブックは、常駐が読み口を置いている間に呼ぶ
 ;(
   globalThis as {
-    matomezuJoinedBriefing?: (settings: string, workroom: string, folders: string, budget: number) => string
+    matomezuJoinedBriefing?: (
+      settings: string,
+      workroom: string,
+      folders: string,
+      budget: number,
+      part: "all" | "role",
+    ) => string
   }
-).matomezuJoinedBriefing = (settings, workroom, folders, budget) =>
-  joinedBriefing(assembled, settings, workroom, folders, budget)
+).matomezuJoinedBriefing = (settings, workroom, folders, budget, part) =>
+  joinedBriefing(assembled, settings, workroom, folders, budget, part)
 
 // ワークルームの AI が、ターンを終える前にする、前の作業の事とノートを書いて会話を空にする頼み（引継ぎ対象チケットが無ければ空。常駐が、ターンの終わりのフックに答える）。
 // 引継ぎ対象チケットはレコードから決まるので、常駐が読み口を置いている間に呼ぶ

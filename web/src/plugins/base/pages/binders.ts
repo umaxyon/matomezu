@@ -8,6 +8,7 @@ import type { Declined } from "../../../core/def/action"
 import { ORIENTATIONS } from "../../../core/def/paper"
 import { freeTitle } from "../../../core/entry-titles"
 import { idInText } from "../../../core/id-in-text"
+import type { ItemPage } from "../../../core/placed"
 import type { StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { renewedIds } from "../utils/ids"
@@ -137,20 +138,33 @@ export function duplicatedBinder<B extends StageLineup>(
     newId,
     lineupOf(book).findIndex(e => e.id === source.id) + 1,
   )
-  let next = made.book
-  const pages: string[] = []
-  for (const page of pagesIn(book, source.id)) {
+  const filled = withPagesCopied(catalog, made.book, made.binder, pagesIn(book, source.id), newId)
+  return "declined" in filled ? filled : { book: filled.book, binder: made.binder, pages: filled.pages }
+}
+
+// ブック book のバインダ binder（写しの入れ先）に、ページ pages を順に写したブックと、写しの id（ロックは写さない）。
+// 複製できないページ・id を振り直すと壊れる形があれば、その断り
+export function withPagesCopied<B extends StageLineup>(
+  catalog: CoreCatalog,
+  book: B,
+  binder: string,
+  pages: readonly ItemPage[],
+  newId: () => string,
+): { book: B; pages: string[] } | Declined {
+  let next = book
+  const copies: string[] = []
+  for (const page of pages) {
     const problem = duplicateProblem(catalog, page)
     if (problem === "content") return UNRENEWABLE_DECLINED
     if (problem)
       return { declined: `binder: page ${idInText(page.id)} in it is a ${page.type} page, which cannot be duplicated` }
     const { id: _id, locked: _locked, ...content } = page
-    const added = addPage(next, renewedIds(page, content, newId), { binder: made.binder }, newId)
-    if (added === NO_BINDER) return { declined: `the copy of binder ${idInText(binder)} did not take its pages` }
-    pages.push(added.page)
+    const added = addPage(next, renewedIds(page, content, newId), { binder }, newId)
+    if (added === NO_BINDER) return { declined: `binder ${idInText(binder)} did not take the copied pages` }
+    copies.push(added.page)
     next = added.book
   }
-  return { book: next, binder: made.binder, pages }
+  return { book: next, pages: copies }
 }
 
 // バインダを、中のページごと消す

@@ -16,6 +16,7 @@ export const ARRANGED_SLOTS: readonly SlotDef[] = [
 
 export const ARRANGED_MENUS: readonly MenuDef[] = [
   { id: kit.name("stage-menu"), title: kit.message("Stage menu"), arrange: "both" },
+  { id: kit.name("picker-menu"), title: kit.message("Right-press buttons"), arrange: "both" },
 ]
 
 export const ARRANGED_CONTEXT_MENUS: readonly ContextMenuDef[] = [

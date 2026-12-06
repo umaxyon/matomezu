@@ -45,4 +45,26 @@ func TestCodexRunEvents(t *testing.T) {
 			t.Errorf("%s: %q, want %q", name, got, want)
 		}
 	}
+	// Esc で割り込んだ直後は、会話を空にしない
+	if !codexprogram.ClearableTurnEnd("Stop") || codexprogram.ClearableTurnEnd("Interrupt") {
+		t.Error("only Stop may clear the conversation")
+	}
+}
+
+// フックがたどった AI のプログラムは、matomezu run より下にあるときだけ名指す（共有の常駐の下のプロセスは名指さない）
+func TestHostBelow(t *testing.T) {
+	ancestors := []int{40, 30, 20, 10}
+	cases := map[string]struct{ host, socket, want string }{
+		"below":            {"30", "/run/20.sock", "30"},
+		"the run itself":   {"20", "/run/20.sock", ""},
+		"above":            {"10", "/run/20.sock", ""},
+		"not an ancestor":  {"99", "/run/20.sock", ""},
+		"no host":          {"", "/run/20.sock", ""},
+		"run not in chain": {"30", "/run/77.sock", ""},
+	}
+	for name, c := range cases {
+		if got := hostBelow(c.host, c.socket, ancestors); got != c.want {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
+	}
 }

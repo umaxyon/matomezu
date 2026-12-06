@@ -173,7 +173,7 @@ test("箱を右クリックすると選ばれ、右プレスメニュー・区�
     "設定…",
     `切り取り${keyLabel("Mod+X")}`,
     `コピー${keyLabel("Mod+C")}`,
-    "貼り付け",
+    `貼り付け${keyLabel("Mod+V")}`,
     `複製${keyLabel("Mod+D")}`,
     "削除Delete",
   ])

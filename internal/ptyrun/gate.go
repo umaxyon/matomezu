@@ -1,6 +1,7 @@
 package ptyrun
 
 import (
+	"slices"
 	"strings"
 	"time"
 )
@@ -34,8 +35,11 @@ const Quiet = time.Second
 type Gate struct {
 	Phase   Phase
 	Session string    // フックが知らせた、今の会話のセッション id
+	Fresh   bool      // 会話を空にした（次に打った文で新しい会話が始まる。フックが知らせるまで、どの会話あての頼みも打ってよい）
+	Clears  []string  // 会話を空にするコマンド（利用者がこれを送ったら Fresh）
 	Draft   Draft     // 利用者のキー入力から見た下書き
 	LastKey time.Time // 利用者が最後にキーを押した時
+	Away    bool      // 利用者の端末からフォーカスが外れている（端末がフォーカスの知らせを送ったときだけ分かる）
 }
 
 // Verdict は、打ってよいかの答え
@@ -50,7 +54,7 @@ const (
 // Note は、フックの知らせ（出来事 event・セッション id session）を覚える
 func (g *Gate) Note(event Event, session string) {
 	if session != "" {
-		g.Session = session
+		g.Session, g.Fresh = session, false
 	}
 	switch event {
 	case EventTurn, EventTool:
@@ -62,16 +66,39 @@ func (g *Gate) Note(event Event, session string) {
 	}
 }
 
-// Keys は、利用者の端末から読んだバイト b を、時刻 now に受けたとして覚える
+// Noticed は、AI のプログラムが書いた端末の知らせの出来事 event を覚え、その知らせを利用者の端末へ書くか（フォーカスが外れているときだけ書く）を返す
+func (g *Gate) Noticed(event Event) bool {
+	g.Note(event, "")
+	return g.Away
+}
+
+// Keys は、利用者の端末から読んだバイト b を、時刻 now に受けたとして覚える。
+// 許可を求めている間のキーは、その問いへの答えなので、下書きに数えない（数字のキーで答えると、送るか消すまで下書きがあると見てしまう）。
+// 答えるキーを読んだら問いは閉じたと見て、ターンが動いているに戻す（そのあとのキーは、また下書きに数える）
 func (g *Gate) Keys(b []byte, now time.Time) {
-	g.Draft.Feed(b)
+	if g.Phase == PhaseAsking {
+		if g.Draft.Aside(b) {
+			g.Phase = PhaseBusy
+		}
+	} else {
+		g.Draft.Feed(b)
+	}
 	if g.Draft.Keyed() {
 		g.LastKey = now
 	}
+	switch g.Draft.focus {
+	case 'I':
+		g.Away = false
+	case 'O':
+		g.Away = true
+	}
 	if g.Draft.Sent() {
-		// 送った物が会話を新しくするコマンドだと、フックは次の発言まで来ない。
-		// 次のフックが知らせるまで、どの会話かを分からないと見る（ふつうの発言なら、すぐ話しかけのフックが戻す）
+		// 送った物が会話を新しくするコマンドだと、フックは次の発言まで来ない。次のフックが知らせるまで、どの会話かを分からないと見る
+		// （ふつうの発言なら、すぐ話しかけのフックが戻す）。会話を空にするコマンドと分かれば、新しい会話に打ってよい
 		g.Session = ""
+		if slices.Contains(g.Clears, strings.TrimSpace(g.Draft.SentText())) {
+			g.Fresh = true
+		}
 	}
 }
 
@@ -80,10 +107,20 @@ func (g *Gate) Check(session string, now time.Time) Verdict {
 	if g.Session != "" && session != "" && g.Session != session {
 		return VerdictAbsent
 	}
-	if g.Phase != PhaseIdle || g.Session == "" || g.Draft.Dirty() || now.Sub(g.LastKey) < Quiet {
+	if (g.Session == "" && !g.Fresh) || !g.free(now) {
 		return VerdictWait
 	}
 	return VerdictType
+}
+
+// Cleared は、会話を空にするコマンドを打ったと覚える（新しい会話のセッション id は、次に打った文でフックが知らせる）
+func (g *Gate) Cleared() {
+	g.Session, g.Fresh = "", true
+}
+
+// free は、時刻 now に、入力を待っていて、下書きが無く、利用者のキーが止んでいるか
+func (g *Gate) free(now time.Time) bool {
+	return g.Phase == PhaseIdle && !g.Draft.Dirty() && now.Sub(g.LastKey) >= Quiet
 }
 
 // pasteText は、貼り付ける文 text から、キーとして効いてしまう物を除く。
