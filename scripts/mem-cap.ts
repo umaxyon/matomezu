@@ -9,7 +9,7 @@
 //   bun scripts/mem-cap.ts --prepare <枠>            枠の上限を置き、その枠で起こすときにコマンドの頭に付ける語を 1 行に 1 つ書く（scripts/relay-log/relay.sh がセッションを起こす前に使う）
 //   bun scripts/mem-cap.ts --adopt                   このリポジトリの worktree で枠の外に動く AI のセッションを、子ごとセッションの枠へ移す（.claude/settings.json の SessionStart のフック）
 // 上限に当たったときは、選ばれたプロセスだけを止める（OOMPolicy=continue）。既定の stop だと、同じ scope の全部が止まる（セッションから流したテストでセッションごと落ちる）
-import { spawnSync } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { readdirSync, readFileSync, readlinkSync } from "node:fs"
 
 export const MEM_CAP_MARK = "mem-cap:"
@@ -197,6 +197,25 @@ function adopt(): string[] {
     if (failed.length === 0) break
   }
   return failed
+}
+
+// 今と、ms ごとに、別のプロセスで --adopt を流す（重ならないように、前の回が終わるまで次を流さない）。
+// codex には SessionStart のフックが無いので、長く動く物（scripts/dev.ts・scripts/tester.ts）がこれで拾う。使えない所では何もしない
+export function adoptEvery(ms: number): void {
+  if (!capUsable()) return
+  let running = false
+  const once = () => {
+    if (running) return
+    running = true
+    spawn(process.execPath, [import.meta.path, "--adopt"], { stdio: ["ignore", "ignore", "inherit"] }).on(
+      "close",
+      () => {
+        running = false
+      },
+    )
+  }
+  once()
+  setInterval(once, ms)
 }
 
 // 流した出力から、上限で止められたか（oom_kill が 1 以上）と使ったメモリの最大
