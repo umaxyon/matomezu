@@ -20,6 +20,7 @@ import { inTextAssist } from "../text/text-target"
 import { stageAboveLower } from "../window/lower-row"
 import { type Choosing, chooseLookOf, choosingNow } from "./choosing"
 import { type LibraryRow, NO_TITLE, rowsIn } from "./library-rows"
+import { shownRecordsIn } from "./shown-records"
 import { type LibraryShown, libraryShownOf, NOTHING_SHOWN } from "./shown-rows"
 import { LIBRARY_CHOOSING } from "./state"
 import { workdesksIn } from "./workdesk-rows"
@@ -97,14 +98,20 @@ export function useChooseOf(
   return { choosing, chosen: look === 1, faded: look === 3 }
 }
 
-// フォルダの下に映す物: 作業机（ワークルームのフォルダの下。中身が同じなら同じ値のまま）と、システムフォルダの下に映すバックヤード
+// フォルダの下に映す物: 作業机（ワークルームのフォルダの下）と、システムフォルダの下に映すバックヤードと、映すレコードの行（名前も引く）。中身が同じなら同じ値のまま
 export function useLibraryShown(): LibraryShown {
   const catalog = useCatalog().core
+  const naming = useReadNaming()
   const kept = useRef<LibraryShown>(NOTHING_SHOWN)
   return useMatomezuState(s => {
-    const next = workdesksIn(catalog, s)
-    // 同じ作業机と機能台帳なら、libraryShownOf は同じ値を返す
-    kept.current = libraryShownOf(catalog, sameData(kept.current.desks, next) ? kept.current.desks : next)
+    const desks = workdesksIn(catalog, s)
+    const records = shownRecordsIn(catalog, s, naming())
+    // 同じ作業机と映すレコードの行と機能台帳なら、libraryShownOf は同じ値を返す
+    kept.current = libraryShownOf(
+      catalog,
+      sameData(kept.current.desks, desks) ? kept.current.desks : desks,
+      sameData([...kept.current.records], [...records]) ? kept.current.records : records,
+    )
     return kept.current
   })
 }
@@ -130,7 +137,7 @@ export const NO_FOLDER = "none"
 export function useFolderEntries(folder: string): readonly FolderEntry[] | typeof NO_FOLDER {
   const entries = useLibraryRows(folder, (s, naming) =>
     rowsIn(s, folder, naming, NOTHING_SHOWN).flatMap((r): FolderEntry[] =>
-      r.kind === "reference" ? [] : [{ id: r.id, kind: r.kind, name: r.title }],
+      r.kind === "reference" || r.kind === "record" ? [] : [{ id: r.id, kind: r.kind, name: r.title }],
     ),
   )
   return useMatomezuState(s => s.folders[folder] !== undefined) ? entries : NO_FOLDER

@@ -95,6 +95,51 @@ async function pullGrip(page: import("@playwright/test").Page, corner: string, d
   await page.mouse.up()
 }
 
+test("書庫のツリーでスクラップトレイの中を出すと、スクラップがページの名前で並ぶ。押すとサムネイルに印が付き、Enter でスクラップルックが開き、書庫の検索でも見つかり、Delete で確かめて消せる", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  await cutWholePage(page)
+  const tree = libraryTree(page)
+  await tree.getByRole("button", { name: "スクラップトレイ の中を出す" }).click()
+  const row = tree.locator("[data-record]")
+  await expect(row).toHaveCount(1)
+  await expect(row).toHaveText("まとめ図の構想 › ページ 1")
+
+  // 押すと選ばれ、右のサムネイルに印が付く。右クリックのメニューは出ない
+  await row.click()
+  await expect(row).toHaveAttribute("aria-pressed", "true")
+  await expect(thumbs(page).first()).toHaveAttribute("aria-pressed", "true")
+  await row.click({ button: "right" })
+  await expect(page.getByRole("menu")).toHaveCount(0)
+
+  // Enter で、サムネイルを押したのと同じスクラップルックが開く（置ける形）。［スクリーンに戻る］で書庫に戻る
+  await row.focus()
+  await page.keyboard.press("Enter")
+  const back = lookDialog(page).getByRole("button", { name: "スクリーンに戻る" })
+  await expect(back).toBeVisible()
+  await back.click()
+  await expect(lookDialog(page)).toHaveCount(0)
+  await expect(tree).toBeVisible()
+
+  // 書庫の検索で、名前から見つかる
+  const field = page.getByRole("textbox", { name: "名前で検索" })
+  await field.fill("› ページ 1")
+  await page.keyboard.press("Enter")
+  const found = page.getByRole("list", { name: "見つかった物" })
+  await expect(found.getByRole("button")).toHaveText([/まとめ図の構想 › ページ 1/])
+  await field.fill("")
+  await page.keyboard.press("Enter")
+
+  // Delete で確かめて消すと、ツリーの行もサムネイルも無くなる
+  await row.click()
+  await page.keyboard.press("Delete")
+  const ask = page.getByRole("alertdialog", { name: "このスクラップをトレイから消しますか？" })
+  await ask.getByRole("button", { name: "スクラップを消す" }).click()
+  await expect(row).toHaveCount(0)
+  await expect(thumbs(page)).toHaveCount(0)
+})
+
 test("スクラップルックの角のつまみで置く大きさを変えると、絵は置いたときに見える大きさで、置くとその大きさで置かれる。紙より大きくはならない", async ({
   page,
 }) => {

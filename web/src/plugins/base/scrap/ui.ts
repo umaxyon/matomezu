@@ -4,16 +4,18 @@ import { kit } from "../kit"
 import { defineSystemFolderView } from "../library/folder-view"
 import { SHEET_LAYERS } from "../print-preview/slots"
 import { STAGE_SLOTS } from "../workspace/ui"
-import { SCRAP_CUT_DIALOG, SCRAP_LOOK_DIALOG, SCRAP_TRAY } from "."
+import { SCRAP_CUT_DIALOG, SCRAP_LOOK_DIALOG, SCRAP_REMOVE_DIALOG, SCRAP_TRAY } from "."
 import { ScrapCarry } from "./carry"
 import { ScrapCutDialog } from "./ScrapCutDialog"
 import { ScrapLookDialog } from "./ScrapLookDialog"
+import { ScrapRemoveDialog } from "./ScrapRemoveConfirm"
 import { ScrapTrayButton } from "./ScrapTrayButton"
 import { ScrapTrayView } from "./ScrapTrayView"
 
 export const SCRAP_DIALOG_VIEWS = {
   [SCRAP_CUT_DIALOG.id]: ScrapCutDialog,
   [SCRAP_LOOK_DIALOG.id]: ScrapLookDialog,
+  [SCRAP_REMOVE_DIALOG.id]: ScrapRemoveDialog,
 }
 
 // スクラップトレイ（書庫のシステムフォルダ）の中身の代わりに出す、サムネイルの一覧

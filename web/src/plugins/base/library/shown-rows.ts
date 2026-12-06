@@ -1,24 +1,32 @@
 // 書庫の画面がフォルダの下に映す物: ワークルームのフォルダの下の作業机（workdesk-rows.ts。行の id は作業机ごとに作る）と、
-// システムフォルダの下に映すバックヤードの中のブック（shown-under.ts。行は実の id のまま）。
+// システムフォルダの下に映すバックヤードの中のブック（shown-under.ts。行は実の id のまま）と、システムフォルダの下に映すレコード（shown-records.ts。行の id はレコードの id）。
 // 管理者のブックは、管理者の作業机の下に映す。映す作業机が無い（管理者を置いていない・管理者の部屋が空室）なら、ワークルームのフォルダの直下に実の id のまま映す。
 // 映したブックとその中の物は、画面の上ではそのシステムフォルダの下に在るとして、パンくず・ツリー・開いている所を出す（shownOver）
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Folder, Folders } from "../../../core/folders"
 import { foldersOver, systemFolderOf } from "../../../core/folders-tree"
 import { ADMIN_BOOK } from "../participant/admin-book"
-import type { Workdesk } from "../participant/workdesks"
+import { type Workdesk, workdesksReadsOf } from "../participant/workdesks"
+import { NO_SHOWN_RECORDS, type ShownRecords, shownRecordsReadsOf } from "./shown-records"
 import { NO_SHOWN_BACKYARDS, type ShownBackyards, shownBackyardsOf } from "./shown-under"
 import { WORKROOMS } from "./system-folders"
 import { NO_DESKS } from "./workdesk-rows"
 
-// 書庫の画面がフォルダの下に映す物: 作業机 desks と、システムフォルダの印から映すバックヤードの印へ backyards
+// 書庫の画面がフォルダの下に映す物: 作業机 desks と、システムフォルダの印から映すバックヤードの印へ backyards と、
+// システムフォルダの印から映すレコードの行へ records（shown-records.ts）
 export interface LibraryShown {
   desks: readonly Workdesk[]
   backyards: ShownBackyards
+  records: ShownRecords
 }
-export const NOTHING_SHOWN: LibraryShown = { desks: NO_DESKS, backyards: NO_SHOWN_BACKYARDS }
+export const NOTHING_SHOWN: LibraryShown = { desks: NO_DESKS, backyards: NO_SHOWN_BACKYARDS, records: NO_SHOWN_RECORDS }
 
-const shownKept = new WeakMap<readonly Workdesk[], WeakMap<ShownBackyards, LibraryShown>>()
+// 書庫の画面がフォルダの下に映す物を出すのに読むレコードの種類（作業机と、映すレコード）。書庫の画面とそのコマンドの readsSubjects に書く
+export const libraryShownReadsOf = (catalog: CoreCatalog): readonly string[] => [
+  ...new Set([...workdesksReadsOf(catalog), ...shownRecordsReadsOf(catalog)]),
+]
+
+const shownKept = new WeakMap<readonly Workdesk[], WeakMap<ShownBackyards, WeakMap<ShownRecords, LibraryShown>>>()
 
 const withAdminKept = new WeakMap<ShownBackyards, ShownBackyards>()
 
@@ -31,28 +39,36 @@ function withAdminBookUnderWorkrooms(backyards: ShownBackyards): ShownBackyards 
   return made
 }
 
-// 作業机 desks と映すバックヤード backyards（同じ desks と backyards なら同じ値）
-function shownOf(desks: readonly Workdesk[], backyards: ShownBackyards): LibraryShown {
-  const byDesks = shownKept.get(desks) ?? new WeakMap<ShownBackyards, LibraryShown>()
+// 作業机 desks と映すバックヤード backyards と映すレコードの行 records（同じ desks と backyards と records なら同じ値）
+function shownOf(desks: readonly Workdesk[], backyards: ShownBackyards, records: ShownRecords): LibraryShown {
+  const byDesks = shownKept.get(desks) ?? new WeakMap<ShownBackyards, WeakMap<ShownRecords, LibraryShown>>()
   shownKept.set(desks, byDesks)
-  const kept = byDesks.get(backyards)
+  const byBackyards = byDesks.get(backyards) ?? new WeakMap<ShownRecords, LibraryShown>()
+  byDesks.set(backyards, byBackyards)
+  const kept = byBackyards.get(records)
   if (kept) return kept
-  const made = { desks, backyards }
-  byDesks.set(backyards, made)
+  const made = { desks, backyards, records }
+  byBackyards.set(records, made)
   return made
 }
 
-// 機能台帳 catalog の映すバックヤードと、作業机 desks（同じ desks と台帳なら同じ値）。作業机が管理者のブックを映さなければ、
-// ワークルームのフォルダの直下に映す
-export function libraryShownOf(catalog: Pick<CoreCatalog, "backyards">, desks: readonly Workdesk[]): LibraryShown {
+// 機能台帳 catalog の映すバックヤードと、作業机 desks と、映すレコードの行 records（同じ desks と records と台帳なら同じ値）。
+// 作業机が管理者のブックを映さなければ、ワークルームのフォルダの直下に映す
+export function libraryShownOf(
+  catalog: Pick<CoreCatalog, "backyards">,
+  desks: readonly Workdesk[],
+  records: ShownRecords,
+): LibraryShown {
   const own = shownBackyardsOf(catalog)
   const underWorkrooms = catalog.backyards.has(ADMIN_BOOK.id) && !desks.some(d => d.admin !== undefined)
-  return shownOf(desks, underWorkrooms ? withAdminBookUnderWorkrooms(own) : own)
+  return shownOf(desks, underWorkrooms ? withAdminBookUnderWorkrooms(own) : own, records)
 }
 
-// 作業机を映さず、バックヤードだけを映す物（書庫の検索など、作業机の下を出さない所。管理者のブックも出さない）
-export const libraryShownWithoutDesks = (catalog: Pick<CoreCatalog, "backyards">): LibraryShown =>
-  shownOf(NO_DESKS, shownBackyardsOf(catalog))
+// 作業机を映さず、バックヤードと映すレコードの行 records だけを映す物（書庫の検索など、作業机の下を出さない所。管理者のブックも出さない）
+export const libraryShownWithoutDesks = (
+  catalog: Pick<CoreCatalog, "backyards">,
+  records: ShownRecords,
+): LibraryShown => shownOf(NO_DESKS, shownBackyardsOf(catalog), records)
 
 // システムフォルダの行 row の下に映すバックヤードの印（映さなければ undefined）
 export const shownBackyardUnder = (shown: LibraryShown, row: Folder | undefined): string | undefined => {

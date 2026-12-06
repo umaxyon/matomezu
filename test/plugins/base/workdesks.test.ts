@@ -10,6 +10,7 @@ import { rowsIn } from "../../../web/src/plugins/base/library/library-rows"
 import { entryPlaceOf } from "../../../web/src/plugins/base/library/open-target"
 import { LIBRARY_PLACE_OPEN } from "../../../web/src/plugins/base/library/screen"
 import { foundRowsOf } from "../../../web/src/plugins/base/library/search"
+import { NO_SHOWN_RECORDS } from "../../../web/src/plugins/base/library/shown-records"
 import {
   libraryShownOf,
   libraryShownWithoutDesks,
@@ -121,21 +122,25 @@ test("管理者のブックは、映す作業机が無ければ（管理者を�
   const library = adminLibrary()
   const naming = namingOf(CORE_CATALOG, {})
   const under = (admin?: string) =>
-    rowsIn(library, "wr", naming, libraryShownOf(CORE_CATALOG, desks(records(admin)))).map(r => r.id)
+    rowsIn(library, "wr", naming, libraryShownOf(CORE_CATALOG, desks(records(admin)), NO_SHOWN_RECORDS)).map(r => r.id)
   expect(under()).toEqual([deskRowId("r2"), deskRowId("r3"), deskRowId("r1"), "ab"])
   expect(under("r4")).toContain("ab")
   // 管理者の作業机が在れば、その下に映し、直下には出さない
   expect(under("r1")).not.toContain("ab")
-  expect(pathTo(library.folders, "ab", libraryShownOf(CORE_CATALOG, desks(records())))).toEqual([HOME_ID, "wr", "ab"])
+  expect(pathTo(library.folders, "ab", libraryShownOf(CORE_CATALOG, desks(records()), NO_SHOWN_RECORDS))).toEqual([
+    HOME_ID,
+    "wr",
+    "ab",
+  ])
   // 直下の管理者のブックの行だけが、管理者のブックの行の印を持つ
-  const rows = rowsIn(library, "wr", naming, libraryShownOf(CORE_CATALOG, desks(records())))
+  const rows = rowsIn(library, "wr", naming, libraryShownOf(CORE_CATALOG, desks(records()), NO_SHOWN_RECORDS))
   expect(rows.map(r => r.adminBook === true)).toEqual([false, false, false, true])
 })
 
 test("直下の管理者のブックを開いたまま管理者を置くと、管理者の作業机の下のその行へ移る（作業机の下の行を開いたまま置かなくなると、その作業机の行へ移る）", () => {
   const library = adminLibrary()
-  const none = libraryShownOf(CORE_CATALOG, desks(records()))
-  const r1 = libraryShownOf(CORE_CATALOG, desks(records("r1")))
+  const none = libraryShownOf(CORE_CATALOG, desks(records()), NO_SHOWN_RECORDS)
+  const r1 = libraryShownOf(CORE_CATALOG, desks(records("r1")), NO_SHOWN_RECORDS)
   expect(openedFolderOf(library.folders, "ab", r1)).toEqual(deskBookRowId("r1", "admin"))
   expect(openedFolderOf(library.folders, "ab", none)).toEqual("ab")
   const atDesk = openedFolderOf(library.folders, deskBookRowId("r1", "admin"), none)
@@ -152,7 +157,14 @@ test("管理者のブックは、書庫の検索に出ない（作業机の下�
     } as unknown as Folders,
     pages: {} as Pages,
   }
-  expect(foundRowsOf(library, "管理者", namingOf(CORE_CATALOG, {}), libraryShownWithoutDesks(CORE_CATALOG))).toEqual([])
+  expect(
+    foundRowsOf(
+      library,
+      "管理者",
+      namingOf(CORE_CATALOG, {}),
+      libraryShownWithoutDesks(CORE_CATALOG, NO_SHOWN_RECORDS),
+    ),
+  ).toEqual([])
 })
 
 test("ワーカーブックは workKey でバックヤードから引き、まだ無ければ book が無い。名前はワークルームの名前と鳥の元の配色", () => {

@@ -321,6 +321,9 @@ const HIDDEN_MOUTHS: Readonly<Record<string, string>> = {
   // 名前（モジュール:名前）→ 何を隠しているか
   "store/commands/def:tryPerformOf":
     "コマンドに渡した操作の中の、行わずに確かめる操作（base の元に戻す・やり直すだけに渡す）",
+  "store/commands/def:windowNowOf": "コマンドに渡した操作の中の、窓の今の状態を読む口",
+  "store/commands/def:windowDefsOf": "コマンドに渡した操作の中の、窓の機能台帳と行う人",
+  "store/commands/def:enabledHereOf": "コマンドに渡した文脈の中の、同じ場所でほかのコマンドを今押せるかの決め方",
   "store/commands:isPerformable": "store の中の、コマンドの呼び方（called）と押せるかの決め方（performable）",
   "store/commands:isPermitted": "store の中の、コマンドの呼び方（called）と許可スコープの所での決め方（allowed）",
 }
