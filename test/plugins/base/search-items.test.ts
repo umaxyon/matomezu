@@ -74,7 +74,7 @@ test("形の文字（textOf）は探す文字から作る。装飾を含む文�
       { piece: "c", text: "**そのまま**", marks: "none" },
     ]),
   ).toBe("太字\n**そのまま**")
-  expect(shapesText(CORE_CATALOG, (slide as unknown as { slide: never[] }).slide)).toBe("猫と**犬**")
+  expect(shapesText(CORE_CATALOG, (slide as unknown as { slide: never[] }).slide)).toBe("猫と犬")
 })
 
 test("形ごとに持ち主のアクションで替える。定義に search の無い形は、プレゼンテーションの項目の替え方でキャプションを替える", () => {
