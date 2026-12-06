@@ -1,8 +1,10 @@
 // 書庫の行のアイコン（種類ごと。ページは、そのタイプのプラグインが名乗ったアイコン）と、ツリーの開閉の印、書庫の履歴のコマンドのアイコン（ステージエントリの画面の履歴のコマンドと同じ絵）
+
 import type { EntryKind } from "../../../core/entries"
 import { useUiCatalog } from "../../../ui/store-context"
 import { asBird } from "../birds"
 import { REDO_ICON, UNDO_ICON } from "../history/icons"
+import { kit } from "../kit"
 import { LockIcon } from "../lock/LockIcon"
 import { FileIcon } from "../pages/FileIcon"
 import { pageTypeIconOf } from "../pages/page-type-icon"
@@ -11,6 +13,7 @@ import { BirdFaceView } from "../participant/BirdFaceView"
 import { BookIcon, BookOpenIcon } from "../utils/book-icons"
 import { DocumentsFolderIcon, FolderIcon, FolderOpenIcon, WorkroomsFolderIcon } from "../utils/folder-icons"
 import { icon, LineIcon } from "../utils/icon"
+import { MENU_ICONS } from "../utils/menu-icons"
 import { LIBRARY_REDO, LIBRARY_UNDO } from "./commands"
 import styles from "./LibraryView.module.css"
 import type { LibraryRow } from "./library-rows"
@@ -105,6 +108,19 @@ export const LIBRARY_COMMAND_ICONS = {
   [LIBRARY_OPEN.id]: icon(<path d="M3.5 5.5h6l2 2h9v11h-17z" />),
   // ページタブの＋のメニューで、ページのタイプの行の絵とそろえる（絵の元の色で見せる）
   [LIBRARY_REFERENCE_CHOOSE.id]: <ReferenceIcon icon={<FileIcon />} />,
+  // 書庫の行の右クリックのメニューの行
+  [kit.name("library-entry-open")]: MENU_ICONS.open,
+  [kit.name("library-entry-open-split")]: MENU_ICONS.openSplit,
+  [kit.name("library-book-new")]: MENU_ICONS.add,
+  [kit.name("library-folder-new")]: MENU_ICONS.add,
+  [kit.name("library-page-new")]: MENU_ICONS.add,
+  [kit.name("library-entry-rename")]: MENU_ICONS.edit,
+  [kit.name("library-entry-duplicate")]: MENU_ICONS.duplicate,
+  [kit.name("library-reference-place")]: MENU_ICONS.reference,
+  [kit.name("library-entry-trash")]: MENU_ICONS.delete,
+  [kit.name("library-entry-remove")]: MENU_ICONS.delete,
+  [kit.name("library-reference-source")]: MENU_ICONS.source,
+  [kit.name("library-reference-delete")]: MENU_ICONS.delete,
 }
 
 export const LIBRARY_COMMAND_ICON_LOOKS = { [LIBRARY_REFERENCE_CHOOSE.id]: "picture" } as const

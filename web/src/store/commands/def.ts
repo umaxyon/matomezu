@@ -304,8 +304,14 @@ interface CommandDefBase<A, Tt extends string> extends CommandExtras {
   // 許可スコープ: 行うアクションが、呼ばれた場所のブックのどこを変えるか（認可ステップに渡す）。ブックかページが対象のアクションを行うなら必ず書く
   permissionScope?: CommandScope<A>
   // 追加プラグインが入れてほしいメニュー。動いている matomezu の画面が、既定の UI マッピングの末尾に足す（placeAdded）。引数と合うかは defineCommand の型（CommandPlace）が確かめる。
-  // anchorMenu は、押した物にアンカーがあるときにどの右クリックのメニューにも足す項目（LayoutDef の anchorMenu）
-  place?: { menus?: readonly MenuId[]; contextMenus?: readonly ContextMenuId[]; anchorMenu?: boolean }
+  // anchorMenu は、押した物にアンカーがあるときにどの右クリックのメニューにも足す項目（LayoutDef の anchorMenu）、
+  // leadMenu は、ボタンから開くメニューを除くどの右クリックのメニューにも先頭に置く項目（LayoutDef の leadMenu）
+  place?: {
+    menus?: readonly MenuId[]
+    contextMenus?: readonly ContextMenuId[]
+    anchorMenu?: boolean
+    leadMenu?: boolean
+  }
   // いつも出す物: パーツポジション（利用者の UI マッピングの差分）で隠させない（ビルトインプラグインだけが書ける。ui/arrangement.ts）
   alwaysShown?: true
   // 文脈の read と recordAnnotations で読むレコードの種類（書かなければ、どの種類も読まない。スクリーンで呼ばれたときの定義 onScreen も同じ種類を読む）
@@ -372,9 +378,10 @@ export const UNKNOWN_PERFORMED = "unknown"
 export type CommandDef<A = undefined, Tt extends string = MessageKey> = StageCommandDef<A, Tt> | ScreenCommandDef<A, Tt>
 
 // 入れてほしいメニュー: メニューは引数を取らないコマンドだけ、右クリックのメニューは受け取る物（右クリックされた物）を引数に取れるものだけ
-// anchorMenu に置けるのは、引数を取らないものと、押した物のアンカーの id（文字列）を引数に取れるもの
+// anchorMenu に置けるのは、引数を取らないものと、押した物のアンカーの id（文字列）を引数に取れるもの。leadMenu に置けるのは、引数を取らないもの
 export interface CommandPlace<A> {
   menus?: [A] extends [undefined] ? readonly MenuId[] : never
+  leadMenu?: [A] extends [undefined] ? boolean : never
   anchorMenu?: [A] extends [undefined] ? boolean : string extends A ? boolean : never
   contextMenus?: readonly {
     [M in ContextMenuId]: [A] extends [undefined] ? M : ContextMenuTable[M] extends A ? M : never

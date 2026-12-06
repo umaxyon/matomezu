@@ -1,5 +1,6 @@
 // データの見た目: データのビューとアイコン、編集のダイアログ。末尾で、編集のダイアログの行番号が開く右クリックのメニューを core/catalog.ts に書き足す
 import { definePluginUi } from "../../../plugin-api/ui"
+import { MENU_ICONS } from "../../base/ui"
 import { DATA_PLUGIN } from "."
 import { EditDataDialog } from "./DataDialog"
 import { DataItemView } from "./DataItemView"
@@ -22,6 +23,11 @@ export const DATA_UI = definePluginUi(DATA_PLUGIN, {
   dialogViews: { [DATA_EDIT_DIALOG.id]: EditDataDialog },
   // データの編集の行番号が開く
   dialogContextMenus: { [DATA_EDIT_DIALOG.id]: [DATA_ROW_CONTEXT] },
+  commandIcons: {
+    [kit.name("row-add-above")]: MENU_ICONS.addAbove,
+    [kit.name("row-add-below")]: MENU_ICONS.addBelow,
+    [kit.name("row-remove")]: MENU_ICONS.delete,
+  },
 })
 
 declare module "../../../core/catalog" {

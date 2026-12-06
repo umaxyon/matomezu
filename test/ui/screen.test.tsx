@@ -232,7 +232,8 @@ test("新しいブックのダイアログでブックを作ると、そのス�
   const made = Object.values(folders).find(f => (f as { title?: string }).title === "新しい図")!
   const holder = Object.values(folders).find(f => f.lineup.some(r => r.id === made.id))
   expect((holder as { title?: string }).title).toMatch(/^\d{4}-\d{2}-\d{2}$/)
-  // ページタブの＋はタイプの一覧を出す（ページを開いていなければ機能台帳の順）。末尾は、書庫で選んで参照を置く「参照…」
+  // ページタブの＋はタイプの一覧を出す（ページを開いていなければ機能台帳の順）。末尾は、書庫で選んで参照を置く「参照…」。
+  // ボタンから開くメニューなので、先頭に右プレスメニュー（leadMenu）を置かない
   fireEvent.click(screen.getByRole("button", { name: "ページを足す" }))
   expect(screen.getAllByRole("menuitem").map(m => m.textContent)).toEqual([
     "図面",
@@ -365,8 +366,8 @@ test("図面の画面を右クリックすると押した位置にメニュー�
     "ページの設定…",
     "ブックの設定…",
   ])
-  // 一番上の 3 つの下と、画面の分割の下と、貼り付けの下に区切り線
-  expect(within(menu).getAllByRole("separator")).toHaveLength(3)
+  // 右プレスメニューの下と、その下の 2 つの下と、画面の分割の下と、貼り付けの下に区切り線
+  expect(within(menu).getAllByRole("separator")).toHaveLength(4)
   fireEvent.click(within(menu).getByRole("menuitem", { name: "ブックの設定…" }))
   expect(screen.queryByRole("menu")).toBeNull()
   const dialog = screen.getByRole("dialog", { name: "ブックの設定" })

@@ -207,6 +207,19 @@ describe("UI マッピング", () => {
     })
   })
 
+  test("leadMenu のインスタンスに無いコマンドは error。置けるのは引数の無いコマンドだけ", () => {
+    const bad = { ...DEFAULT_LAYOUT, id: "bad", leadMenu: ["drawing.nope"] } as unknown as LayoutDef
+    expect(checkLayout(bad, ui, commands, screens).map(problemText)).toEqual([
+      "E209 layout bad: menu leadMenu has unknown command drawing.nope",
+    ])
+    defineLayout({
+      ...DEFAULT_LAYOUT,
+      id: "typed",
+      // @ts-expect-error tool-set は道具の id を取る
+      leadMenu: ["@matomezu/base:tool-picker", "@matomezu/base:tool-set"],
+    })
+  })
+
   test("右クリックのメニューに置けるのは、引数の無いコマンドと受け取る物を引数に取れるコマンドだけ", () => {
     defineLayout({
       ...DEFAULT_LAYOUT,
@@ -316,7 +329,14 @@ describe("取り込んだプラグインの置き場所", () => {
     when: () => true,
     place: { anchorMenu: true },
   })
-  const added = definePluginUi(definePlugin({ id: "p", commands: [open, edit, note] }), {
+  const lead = defineCommand({
+    id: "p:lead",
+    title: "Lead" as never,
+    run: () => {},
+    when: () => true,
+    place: { leadMenu: true },
+  })
+  const added = definePluginUi(definePlugin({ id: "p", commands: [open, edit, note, lead] }), {
     widgets: [
       defineWidget({
         id: "p:ping",
@@ -353,9 +373,11 @@ describe("取り込んだプラグインの置き場所", () => {
     ])
     // 押した物にアンカーがあるときのメニュー（anchorMenu）にも、末尾に足す
     expect(layout.anchorMenu as readonly unknown[] | undefined).toEqual(["p:note"])
+    // どのメニューにも先頭に置くコマンド（leadMenu）は、その並びの末尾に足す
+    expect(layout.leadMenu as readonly unknown[] | undefined).toEqual([...(DEFAULT_LAYOUT.leadMenu ?? []), "p:lead"])
     expect(placeAdded(layout, [added])).toEqual(layout)
     const all = assembleUi([...BUILTIN_UI, added])
-    const commandsWith = new Set([...commands, "p:open", "p:edit", "p:note"])
+    const commandsWith = new Set([...commands, "p:open", "p:edit", "p:note", "p:lead"])
     expect(checkLayout(layout, all, commandsWith, screens)).toEqual([])
   })
 
@@ -483,6 +505,12 @@ describe("組み込まれていないプラグインの物", () => {
     const anchored = { ...DEFAULT_LAYOUT, anchorMenu: ["@matomezu/line:line-note"] }
     const noted = skipAbsent(anchored as LayoutDef, present)
     expect(noted.layout.anchorMenu).toEqual([])
+    // leadMenu の持ち主のいないコマンドも除く
+    const led = skipAbsent(
+      { ...DEFAULT_LAYOUT, leadMenu: ["@matomezu/line:line-note"] } as unknown as LayoutDef,
+      present,
+    )
+    expect(led.layout.leadMenu).toEqual([])
     expect(noted.warnings.at(-1)?.params).toEqual({
       layout: DEFAULT_LAYOUT.id,
       kind: "command",
