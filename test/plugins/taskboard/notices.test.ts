@@ -60,6 +60,9 @@ test("カレントチケットが変わるたびに、そのワークルーム�
   expect(texts(started)[0]).toContain("add a page to that worker book with worker-page-add instead of making a book")
 })
 
+// ワークルーム w への常駐メッセージの文
+const to = (d: Done, w: string) => (d.hostMessages ?? []).filter(m => m.workroom === w).map(m => m.text)
+
 test("担当に別のワークルームが入ったら、前からの担当へ知らせる（入ったワークルームには送らない）", () => {
   const b = board()
   const r = b.room("r")
@@ -68,7 +71,67 @@ test("担当に別のワークルームが入ったら、前からの担当へ�
   const done = b.user("ticket-update", { assignees: [r, s] }, { record: t })
   const assigned = (done.hostMessages ?? []).filter(m => m.text.startsWith("Another workroom"))
   expect(assigned.map(m => m.workroom)).toEqual([r])
-  expect(assigned[0]?.text).toContain(s)
+  expect(assigned[0]?.text).toContain("(s)")
+})
+
+test("担当の変わりは、誰が変えても、入った・外れたワークルームと管理者へ 1 通ずつ知らせる", () => {
+  const b = board()
+  const admin = b.room("admin")
+  const busy = b.room("busy")
+  const free = b.room("free")
+  b.user("@matomezu/base:admin-set", { workroom: admin })
+  b.ticket({ lane: "Doing", assignees: [busy] })
+  const t = b.ticket({ lane: "To do" })
+  // 作業中のワークルームを担当に足す: 担当に入った知らせ（今の作業はそのまま）と、管理者への知らせ
+  const added = b.user("ticket-update", { assignees: [busy], lane: "Doing" }, { record: t })
+  expect(to(added, busy)).toEqual([expect.stringContaining("Your workroom was assigned to the ticket")])
+  expect(to(added, busy)[0]).toContain("as its lead")
+  expect(to(added, admin)).toEqual([expect.stringContaining("busy was assigned to the ticket")])
+  // AI が変えても同じ。空いているワークルームは今の作業がこのチケットになるので、本人へも管理者へも作業が替わった知らせだけ
+  const byAi = b.act(ai(busy), "ticket-update", { assignees: [busy, free] }, { record: t })
+  expect(to(byAi, free)).toEqual([expect.stringContaining("Your current work is now")])
+  expect(to(byAi, admin)).toEqual([expect.stringContaining("The current work of workrooms changed")])
+  expect(to(byAi, busy)).toEqual([expect.stringContaining("Another workroom (free)")])
+  // 外す: 外れたワークルームと管理者へ
+  const removed = b.user("ticket-update", { assignees: [free] }, { record: t })
+  expect(to(removed, busy)).toEqual([expect.stringContaining("taken off the assignees")])
+  expect(to(removed, admin)).toEqual([expect.stringContaining("busy was taken off the assignees")])
+})
+
+test("管理者そのものが入った・外れたときは、管理者へ 1 通だけ。管理者がいなければ管理者へは送らない", () => {
+  const b = board()
+  const admin = b.room("admin")
+  b.ticket({ lane: "Doing", assignees: [admin] })
+  const t = b.ticket({ lane: "To do" })
+  b.user("@matomezu/base:admin-set", { workroom: admin })
+  const added = b.user("ticket-update", { assignees: [admin], lane: "Doing" }, { record: t })
+  expect(to(added, admin)).toEqual([expect.stringContaining("Your workroom was assigned")])
+  const removed = b.user("ticket-update", { assignees: [] }, { record: t })
+  expect(to(removed, admin)).toEqual([expect.stringContaining("Your workroom was taken off")])
+  b.user("@matomezu/base:admin-set", { workroom: "none" }, { record: "admin" })
+  const s = b.room("s")
+  const alone = b.user("ticket-update", { assignees: [s] }, { record: t })
+  expect((alone.hostMessages ?? []).filter(m => m.workroom !== s)).toEqual([])
+})
+
+test("作業中のレーンの外で空いているワークルームを担当に入れたら、担当に入った知らせを送る（今の作業にはならない）", () => {
+  const b = board()
+  const r = b.room("r")
+  const done = b.user("ticket-add", { project: b.project().id, name: "t", lane: "To do", assignees: [r] })
+  expect(to(done as Done, r)).toEqual([expect.stringContaining("Your workroom was assigned")])
+})
+
+test("完了で担当を外したときと、チケットを消したときは、担当の知らせを送らない", () => {
+  const b = board()
+  const admin = b.room("admin")
+  const r = b.room("r")
+  b.user("@matomezu/base:admin-set", { workroom: admin })
+  const t = b.ticket({ lane: "Doing", assignees: [r] })
+  const completed = b.user("ticket-complete", {}, { record: t })
+  expect((completed.hostMessages ?? []).filter(m => m.text.includes("assignees"))).toEqual([])
+  const t2 = b.ticket({ lane: "To do", assignees: [r] })
+  const removed = b.user("ticket-remove", {}, { record: t2 })
+  expect((removed.hostMessages ?? []).filter(m => m.text.includes("assign"))).toEqual([])
 })
 
 test("チケットの作業は、閉じた時点（completedAt）を持ったときだけ終わる（完了のレーンの中で直しても終わらない）", () => {

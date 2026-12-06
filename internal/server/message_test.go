@@ -327,8 +327,8 @@ func TestWatchAckOverHTTP(t *testing.T) {
 	}
 }
 
-// AI がほかのワークルームを担当にしてチケットを足すと、行った参加者から、そのワークルームの AI に AI 間メッセージが届く。
-// 担当の知らせは noRecipient が skip なので、参加の確定した AI のいないワークルームへの分は送らず、アクションは通る
+// AI がチケットの本文に足して notify でワークルームを名指すと、行った参加者から、そのワークルームの AI に AI 間メッセージが届く。
+// notify の知らせは noRecipient が report なので、参加の確定した AI のいないワークルームへの分は送らず、アクションは通る
 func TestActionSendsPayload(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -340,13 +340,21 @@ func TestActionSendsPayload(t *testing.T) {
 	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
 		project = id
 	}
-	got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"x","lane":"Doing","assignees":["からす","すずめ"]}}`, map[string]string{aiwire.ParticipantHeader: a})
-	if !strings.HasPrefix(got, `{"ok":true`) {
+	got, _ := call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"x","lane":"unsorted"}}`, map[string]string{aiwire.ParticipantHeader: a})
+	var added struct {
+		Result struct {
+			Ticket string `json:"ticket"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal([]byte(got), &added); err != nil || added.Result.Ticket == "" {
 		t.Fatalf("ticket-add = %s", got)
 	}
-	// 担当に入ったワークルームには、カレントチケットが変わった常駐メッセージも届く（ここでは AI 間メッセージだけを見る）
+	got, _ = call(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/taskboard:ticket-update","args":{"bodyAppend":"約束","notify":["からす","すずめ"]},"on":{"record":"`+added.Result.Ticket+`"}}`, map[string]string{aiwire.ParticipantHeader: a})
+	if !strings.HasPrefix(got, `{"ok":true`) {
+		t.Fatalf("ticket-update = %s", got)
+	}
 	woke := slices.DeleteFunc(wakes(hub, hub.OpenWakesWith("200", "", "", WakeLimits{})), func(w string) bool { return strings.HasPrefix(w, "matomezu (from plugin ") })
-	if len(woke) != 1 || !strings.Contains(woke[0], `matomezu from AI "ひよこ"`) || !strings.Contains(woke[0], `Your workroom was assigned to the ticket`) || strings.Contains(woke[0], "as its lead") {
+	if len(woke) != 1 || !strings.Contains(woke[0], `matomezu from AI "ひよこ"`) || !strings.Contains(woke[0], "約束") {
 		t.Fatalf("wakes = %q", woke)
 	}
 }
