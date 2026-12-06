@@ -31,7 +31,7 @@ import {
   useBookOpenChoice,
   useSubmitAnswers,
 } from "../../../base/ui"
-import { pressed, withImages, written } from "../answering"
+import { imageRemoved, imagesAdded, pressed, written } from "../answering"
 import { kit } from "../kit"
 import {
   ANSWER_IMAGES_MAX,
@@ -322,18 +322,8 @@ function Asked({
           onBlur={keepText}
           images={images}
           max={ANSWER_IMAGES_MAX}
-          onAdded={added => {
-            const now = latest.current
-            put(withImages(now, [...(now.images ?? []), ...added.filter(id => !now.images?.includes(id))]))
-          }}
-          onRemove={id =>
-            put(
-              withImages(
-                withText,
-                images.filter(i => i !== id),
-              ),
-            )
-          }
+          onAdded={added => put(imagesAdded(latest.current, added))}
+          onRemove={id => put(imageRemoved(withText, id))}
         />
         {open !== NO_ANSWER_SHEET && <p className={styles.hint}>{t("Answers are kept as you go")}</p>}
       </div>
