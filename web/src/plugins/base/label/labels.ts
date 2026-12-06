@@ -25,7 +25,7 @@ export function anchorLabel(
 ): AnchorLabel | null {
   if (!isIdAnchor(anchor)) {
     const on = pages.find(p => p.id === page)
-    return on ? spanLabel(on, anchor) : null
+    return on ? spanLabel(catalog, on, anchor) : null
   }
   const id = anchor
   for (const page of pages) {
@@ -52,8 +52,14 @@ export function anchorLabel(
   return null
 }
 
-// ページ page のスパンの名前: スパンの字（続く空白は 1 つに）。字に収まらなければ null
-function spanLabel(page: Page, span: Exclude<Anchor, string>): AnchorLabel | null {
+// 続く空白を 1 つにした 1 行
+const oneLine = (text: string) => text.replace(/\s+/g, " ").trim()
+
+// ページ page のスパンの名前: タイプの spanLabelOf が返す画面に見える字。書かないか空ならスパンの字（どちらも続く空白は 1 つに）。字に収まらなければ null
+function spanLabel(catalog: CoreCatalog, page: Page, span: Exclude<Anchor, string>): AnchorLabel | null {
   const text = textField(page, span.field)
-  return spanFits(span, text) ? plain(text.slice(span.start, span.end).replace(/\s+/g, " ")) : null
+  if (!spanFits(span, text)) return null
+  const name =
+    oneLine(pageType(catalog, page.type).spanLabelOf?.(page, span) ?? "") || oneLine(text.slice(span.start, span.end))
+  return name === "" ? null : { text: name }
 }
