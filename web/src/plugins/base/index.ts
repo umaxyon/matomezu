@@ -111,6 +111,7 @@ import {
   PAGE_CREATE,
   PAGE_CREATE_OVER,
   SHOW_UNREADABLE_FOLDER,
+  SHOWN_RECORDS_CHECK,
   SHOWN_UNDER_CHECK,
   TICKETS_HISTORY,
   TRASH_EMPTY,
@@ -306,9 +307,12 @@ import {
   SCRAP_FRAME_CHECK,
   type SCRAP_LOOK,
   SCRAP_LOOK_DIALOG,
+  SCRAP_LOOK_OPEN,
   SCRAP_LOOK_STATES,
   SCRAP_OPEN_ORIGINAL,
   SCRAP_REMOVE,
+  SCRAP_REMOVE_ASK,
+  SCRAP_REMOVE_DIALOG,
   SCRAP_TRAY,
 } from "./scrap"
 import { SCROLL_SURFACE_STATES, type SURFACE_ASK, type SURFACE_SEEN } from "./scroll-surface"
@@ -430,6 +434,7 @@ export {
   parseHtml,
   visibleTextOf,
 } from "./html"
+export type { ShownRecordsDef } from "./library"
 export {
   type BackyardBookEdit,
   MY_WORKDESK,
@@ -890,6 +895,7 @@ export const BASE = defineBuiltin(
       THEME_TYPES_CHECK,
       INBOX_SECTION_CHECK,
       SHOWN_UNDER_CHECK,
+      SHOWN_RECORDS_CHECK,
       AI_DRAWN_CHECK,
       SEARCH_REPLACE_CHECK,
     ],
@@ -964,6 +970,8 @@ export const BASE = defineBuiltin(
       LIBRARY_UNREADABLE_OPEN,
       LIBRARY_PLACE_OPEN,
       LIBRARY_SYSTEM_FOLDER_OPEN,
+      SCRAP_LOOK_OPEN,
+      SCRAP_REMOVE_ASK,
       LIBRARY_SCREEN_EXPAND,
       MAILBOX_OPEN,
       MAILBOX_PICK_MOVE,
@@ -1000,6 +1008,7 @@ export const BASE = defineBuiltin(
       BINDER_DELETE_DIALOG,
       SCRAP_CUT_DIALOG,
       SCRAP_LOOK_DIALOG,
+      SCRAP_REMOVE_DIALOG,
       OUTBOX_LETTER_WRITE_DIALOG,
       IMAGE_VIEW_DIALOG,
       PAGE_BOOK_SETTINGS_DIALOG,
@@ -1321,6 +1330,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-unreadable-open": typeof LIBRARY_UNREADABLE_OPEN
     "@matomezu/base:library-place-open": typeof LIBRARY_PLACE_OPEN
     "@matomezu/base:library-system-folder-open": typeof LIBRARY_SYSTEM_FOLDER_OPEN
+    "@matomezu/base:scrap-look-open": typeof SCRAP_LOOK_OPEN
+    "@matomezu/base:scrap-remove-ask": typeof SCRAP_REMOVE_ASK
     "@matomezu/base:text-assist-open": typeof TEXT_ASSIST_OPEN
     "@matomezu/base:library-screen-expand": typeof LIBRARY_SCREEN_EXPAND
     "@matomezu/base:library-folder-new": typeof LIBRARY_FOLDER_NEW
@@ -1476,6 +1487,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:binder-delete": typeof BINDER_DELETE_DIALOG
     "@matomezu/base:scrap-cut": typeof SCRAP_CUT_DIALOG
     "@matomezu/base:scrap-look": typeof SCRAP_LOOK_DIALOG
+    "@matomezu/base:scrap-remove": typeof SCRAP_REMOVE_DIALOG
     "@matomezu/base:outbox-letter-write": typeof OUTBOX_LETTER_WRITE_DIALOG
     "@matomezu/base:image-view": typeof IMAGE_VIEW_DIALOG
     "@matomezu/base:settings-dialog": typeof PAGE_BOOK_SETTINGS_DIALOG

@@ -115,6 +115,7 @@ import {
   type CommandActions,
   calledScreenIdOf,
   givenActions,
+  givenDefs,
   givenScreenResets,
   givenScreenWrites,
   givenWindowReads,
@@ -694,12 +695,16 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         if (screen !== null) updatePluginStateAt(screen, stateDef, change)
       }
       const resetPluginState = (stateDef: PluginStateDef<unknown>) => writeHere(stateDef, () => undefined)
-      // ほかのスクリーン screen の、スクリーンごとの宣言の値（base のコマンドだけが updatePluginStateAtOf で使う）
-      const updatePluginStateAt: UpdatePluginStateAt = (screen, stateDef, change) => {
+      // ほかの場所 to（スクリーンごとの宣言ならスクリーン、ステージごとの宣言ならステージ）の宣言の値（base のコマンドだけが updatePluginStateAtOf で使う）
+      const updatePluginStateAt: UpdatePluginStateAt = (to, stateDef, change) => {
         const own = ownedPluginState(owner, stateDef)
-        // 渡したスクリーンに書くのはスクリーンごとの宣言だけ（ステージ・窓の範囲の宣言を、呼ばれた場所に黙って書かない）
-        if (own.scope !== "screen") fail("E124", { id: own.id, scope: own.scope, need: "use updatePluginState" })
-        const at = placeOf(own.scope, { stage, screen })
+        // 渡した場所に書くのはスクリーンごとかステージごとの宣言だけ（窓の範囲の宣言を、渡した場所に書くと読み違えるため）
+        if (own.scope === "window") fail("E124", { id: own.id, scope: own.scope, need: "use updatePluginState" })
+        // 渡した id が宣言の範囲の場所（開いているスクリーンか、窓に在るステージ）でなければ、黙って書かずに落とす
+        const win = getState().window
+        const placed = own.scope === "screen" ? win.screens.some(s => s.id === to) : stageIn(win, to) !== undefined
+        if (!placed) fail("E124", { id: own.id, scope: own.scope, need: `give an open ${own.scope}` })
+        const at = to
         const next = storedOf(change(stateRead(stateDef, pluginValueOf(working(), at, own))))
         withPluginValue(working(), own.id, at, next)
         pending.push([own.id, at, next])
@@ -725,6 +730,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       givenScreenWrites.set(given, updatePluginStateAt)
       givenScreenResets.set(given, resetPluginStateAt)
       givenWindowReads.set(given, () => getState().window)
+      givenDefs.set(given, defs)
       const flush = () => {
         if (pending.length === 0) return
         const now = getState().pluginValues

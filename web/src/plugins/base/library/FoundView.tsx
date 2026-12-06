@@ -18,6 +18,7 @@ import styles from "./LibraryView.module.css"
 import type { LibraryRow } from "./library-rows"
 import { RowPressOf } from "./RowPress"
 import { type FoundRow, foundRowsOf, searchWord } from "./search"
+import { shownRecordsIn } from "./shown-records"
 import { libraryShownWithoutDesks } from "./shown-rows"
 import { LIBRARY_FOUND_PICKED } from "./state"
 import { tabStopOf } from "./tree"
@@ -46,7 +47,7 @@ export function FoundView({
   // biome-ignore lint/correctness/useExhaustiveDependencies: 外すのは作り直したときと閉じたときだけ
   useEffect(() => () => resetOpens(), [])
   const rows = useLibraryRows(`found:${query}`, (s, naming) =>
-    foundRowsOf(s, query, naming, libraryShownWithoutDesks(catalog)),
+    foundRowsOf(s, query, naming, libraryShownWithoutDesks(catalog, shownRecordsIn(catalog, s, naming))),
   )
   const workRows = useLibraryRows(`history:${query}`, (s, naming) =>
     workHistoryFoundOf(
@@ -103,9 +104,11 @@ export function FoundView({
                     onFocus={() => resetOpens()}
                     onClick={press.onClick}
                     onDoubleClick={press.onDoubleClick}
+                    data-record={row.kind === "record" || undefined}
                     onContextMenu={e => {
                       setPicked(row.id)
-                      onMenu(e, row)
+                      // システムフォルダの下に映すレコードの行には、右クリックのメニューが無い
+                      if (row.kind !== "record") onMenu(e, row)
                     }}
                   >
                     <RowIcon row={row} className={styles.icon} />

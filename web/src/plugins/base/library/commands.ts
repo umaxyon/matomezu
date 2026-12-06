@@ -17,6 +17,7 @@ import { inSight, referableTarget } from "../../../core/references"
 import type { OpenTo } from "../../../store/actions"
 import {
   type CommandActions,
+  enabledHereOf,
   type ScreenCommandContext,
   tryPerformOf,
   unreadableItemsIn,
@@ -25,7 +26,7 @@ import { BOOK_CREATE } from "../book-new/book-create"
 import { restoreSteps } from "../history"
 import { kit } from "../kit"
 import { duplicateRefusal } from "../pages/commands"
-import { workdesksOf, workdesksReadsOf } from "../participant/workdesks"
+import { workdesksOf } from "../participant/workdesks"
 import { refusalMessage } from "../utils/refusal"
 import { type Choosing, chooseLookOf, choosingNow } from "./choosing"
 import {
@@ -55,8 +56,10 @@ import { PAGE_CREATE } from "./page-create"
 import { LIBRARY_REFERENCE_ADD, LIBRARY_REFERENCE_REMOVE } from "./reference-actions"
 import { bookOfReference, referenceEntryOf } from "./reference-entries"
 import { LIBRARY_REVERT, libraryRevertArgs } from "./revert"
+import { runRecordCommand } from "./screen"
 import { unreadableShownIn } from "./show-unreadable"
-import { type LibraryShown, libraryShownOf } from "./shown-rows"
+import { recordFolderOf, type ShownRecordsDef, shownRecordRowsOf, shownRecordsDefsOf } from "./shown-records"
+import { type LibraryShown, libraryShownOf, libraryShownReadsOf } from "./shown-rows"
 import {
   LIBRARY_CHOOSING,
   LIBRARY_COLUMNS,
@@ -84,7 +87,7 @@ function restore(ctx: ScreenCommandContext, a: CommandActions, from: "undo" | "r
 
 export const LIBRARY_UNDO = kit.defineScreenCommand({
   id: "library-undo",
-  readsSubjects: workdesksReadsOf,
+  readsSubjects: libraryShownReadsOf,
   title: "Undo in the library",
   performs: [LIBRARY_REVERT.id],
   whileSent: "waits",
@@ -95,7 +98,7 @@ export const LIBRARY_UNDO = kit.defineScreenCommand({
 
 export const LIBRARY_REDO = kit.defineScreenCommand({
   id: "library-redo",
-  readsSubjects: workdesksReadsOf,
+  readsSubjects: libraryShownReadsOf,
   title: "Redo in the library",
   performs: [LIBRARY_REVERT.id],
   whileSent: "waits",
@@ -123,9 +126,9 @@ export const LIBRARY_CONTEXT_MENUS = [
 // 書庫の右クリックのメニューが受け取る物も、この形（pressed は、メニューを開いた画面の位置。続けてメニューを開くコマンドが使う）
 type Named = ({ entry: string } | { folder: string } | { at: "tree" } | { at: "found" }) & { pressed?: Point }
 
-// フォルダの下に映す物: 作業机（コマンドは readsSubjects に workdesksReadsOf を書き、その種類を読む）と、システムフォルダの下に映すバックヤード
+// フォルダの下に映す物: 作業机と映すレコード（コマンドは readsSubjects に libraryShownReadsOf を書き、その種類を読む）と、システムフォルダの下に映すバックヤード
 const shownIn = (ctx: ScreenCommandContext): LibraryShown =>
-  libraryShownOf(ctx.catalog, workdesksOf(ctx.catalog, ctx.read, ctx.folders))
+  libraryShownOf(ctx.catalog, workdesksOf(ctx.catalog, ctx.read, ctx.folders), shownRecordRowsOf(ctx.catalog, ctx.read))
 
 const openedIn = (ctx: ScreenCommandContext): string =>
   openedFolderOf(ctx.folders, ctx.pluginState(LIBRARY_FOLDER), shownIn(ctx))
@@ -187,6 +190,14 @@ const holder = (ctx: ScreenCommandContext, named?: Named): string | undefined =>
   const entry = entryOf(ctx, named)
   if (entry !== undefined && isDeskRow(entry)) return holderForNew(ctx.folders, createdIn(ctx.folders, entry))
   return entry !== undefined && !inBackyard(ctx.folders, entry) && holdsEntries(ctx.folders, entry) ? entry : undefined
+}
+
+// 扱う行が、システムフォルダの下に映すレコードの行なら、そのレコードの id と、行を映すシステムフォルダの名乗り（shown-records.ts。ほかの行なら undefined）
+function recordRowAt(ctx: ScreenCommandContext, named?: Named): { record: string; def: ShownRecordsDef } | undefined {
+  const id = named && "folder" in named ? undefined : entryOf(ctx, named)
+  const mark = id === undefined ? undefined : recordFolderOf(shownIn(ctx).records, id)
+  const def = mark === undefined ? undefined : shownRecordsDefsOf(ctx.catalog).get(mark)
+  return id !== undefined && def !== undefined ? { record: id, def } : undefined
 }
 
 // 開く行（行の id・種類・読めるか）。作業机とその下の行は、実の物の種類で開く（作業机・実の物が無い行は、フォルダとして）
@@ -251,7 +262,7 @@ function openWhileChoosing(ctx: ScreenCommandContext, a: CommandActions, choosin
 // 参照エントリを置くために選んでいる間に、選べる行を選んで置く（その行の吹き出しの［参照を置く］・［ここに置く］）。選べない行・参照エントリを置くために選んでいない間は何もしない
 export const LIBRARY_CHOOSE_PLACE = kit.defineScreenCommand({
   id: "library-choose-place",
-  readsSubjects: workdesksReadsOf,
+  readsSubjects: libraryShownReadsOf,
   title: "Add reference",
   performs: [LIBRARY_REFERENCE_ADD.id],
   run: (ctx, a, named: Named | undefined) => {
@@ -281,7 +292,7 @@ function placeable(ctx: ScreenCommandContext, named?: Named): Choosing | undefin
 // 参照を置く…: 受け取ったページかバインダを指す参照エントリを置くブックを、書庫で選び始める（選んでいる行は外す。書庫は開いたまま）
 export const LIBRARY_REFERENCE_PLACE = kit.defineScreenCommand({
   id: "library-reference-place",
-  readsSubjects: workdesksReadsOf,
+  readsSubjects: libraryShownReadsOf,
   title: "Place reference…",
   run: (ctx, a, named: Named | undefined) => {
     const choosing = placeable(ctx, named)
@@ -298,25 +309,28 @@ export const LIBRARY_REFERENCE_PLACE = kit.defineScreenCommand({
 export const LIBRARY_ENTRY_OPEN = kit.defineScreenCommand({
   id: "library-entry-open",
   shownToVisitors: true,
-  readsSubjects: workdesksReadsOf,
+  readsSubjects: libraryShownReadsOf,
   title: "Open",
   run: (ctx, a, named: Named | undefined) => {
     const choosing = choosingIn(ctx)
     if (choosing) return openWhileChoosing(ctx, a, choosing, named)
+    const row = recordRowAt(ctx, named)
+    if (row) return runRecordCommand(ctx, a, row.def.open, row.record)
     const target = opening(ctx, named)
     if (!target) return
     if (target.to === "folder") return goTo(ctx, a, { id: target.folder, holder: target.folder, holds: true })
     openFromLibrary(ctx, a, target)
   },
   when: ctx => choosingIn(ctx) === undefined || !ctx.contextMenuOpen,
-  accepts: (ctx, named) => choosingIn(ctx) !== undefined || opening(ctx, named) !== undefined,
+  accepts: (ctx, named) =>
+    choosingIn(ctx) !== undefined || recordRowAt(ctx, named) !== undefined || opening(ctx, named) !== undefined,
 })
 
 // 分割で開く: ブックとその中のページ・ワーカーブックを、呼ばれたスクリーンを起点に上下に分けて窓に出す（右クリックのメニューの「分割で開く」と Mod+Enter。窓が低ければ窓いっぱいに）
 export const LIBRARY_ENTRY_OPEN_SPLIT = kit.defineScreenCommand({
   id: "library-entry-open-split",
   shownToVisitors: true,
-  readsSubjects: workdesksReadsOf,
+  readsSubjects: libraryShownReadsOf,
   title: "Open split",
   run: (ctx, a, named: Named | undefined) => {
     const opens = splitOpening(ctx, named)
@@ -330,7 +344,7 @@ export const LIBRARY_ENTRY_OPEN_SPLIT = kit.defineScreenCommand({
 // 参照元へ移動: 参照エントリ reference の指す先を、書庫から開くのと同じく窓に出す（指す先がゴミ箱・読めない物のフォルダに居れば出さない）
 export const LIBRARY_REFERENCE_SOURCE = kit.defineScreenCommand({
   id: "library-reference-source",
-  readsSubjects: workdesksReadsOf,
+  readsSubjects: libraryShownReadsOf,
   title: "Go to source",
   run: (ctx, a, { reference }: { reference: string }) => {
     const target = sourceOf(ctx, reference)
@@ -351,7 +365,7 @@ function sourceOf(ctx: ScreenCommandContext, reference: string): OpenTo | undefi
 
 export const LIBRARY_BOOK_NEW = kit.defineScreenCommand({
   id: "library-book-new",
-  readsSubjects: workdesksReadsOf,
+  readsSubjects: libraryShownReadsOf,
   title: "New book…",
   performs: [BOOK_CREATE.id], // 開いたダイアログが行う
   run: (ctx, a, named: Named | undefined) => {
@@ -370,7 +384,7 @@ export const LIBRARY_BOOK_NEW = kit.defineScreenCommand({
 
 export const LIBRARY_FOLDER_NEW = kit.defineScreenCommand({
   id: "library-folder-new",
-  readsSubjects: workdesksReadsOf,
+  readsSubjects: libraryShownReadsOf,
   title: "New folder…",
   performs: [FOLDER_CREATE.id], // 開いたダイアログが行う
   run: (ctx, a, named: Named | undefined) => {
@@ -403,7 +417,7 @@ const pageHolder = (ctx: ScreenCommandContext, named?: Named): string | undefine
 // ページのタイプの一覧のメニューを、右クリックのメニューを開いた位置 pressed に開く（位置を受け取らなければ開かない。選んだタイプのページを作るダイアログは、メニューの行が開く）
 export const LIBRARY_PAGE_NEW = kit.defineScreenCommand({
   id: "library-page-new",
-  readsSubjects: workdesksReadsOf,
+  readsSubjects: libraryShownReadsOf,
   title: "New page…",
   performs: [PAGE_CREATE.id], // メニューの行が開くダイアログが行う
   run: (ctx, a, named: Named | undefined) => {
@@ -421,7 +435,7 @@ export const LIBRARY_PAGE_NEW = kit.defineScreenCommand({
 
 export const LIBRARY_ENTRY_RENAME = kit.defineScreenCommand({
   id: "library-entry-rename",
-  readsSubjects: workdesksReadsOf,
+  readsSubjects: libraryShownReadsOf,
   title: "Rename…",
   performs: [ENTRY_RENAME.id], // 開いたダイアログが行う
   run: (ctx, a, named: Named | undefined) => {
@@ -454,7 +468,7 @@ const duplicates: Handles = (folders, entry) => {
 // 写す: ページ・バインダ・ブックを、すぐ後ろに番号付きの名前で写す。断られたらトーストで知らせる
 export const LIBRARY_ENTRY_DUPLICATE = kit.defineScreenCommand({
   id: "library-entry-duplicate",
-  readsSubjects: workdesksReadsOf,
+  readsSubjects: libraryShownReadsOf,
   title: "Duplicate",
   performs: [ENTRY_DUPLICATE.id],
   run: (ctx, a, named: Named | undefined) => {
@@ -482,10 +496,13 @@ function trash(ctx: ScreenCommandContext, a: CommandActions, entry: string): voi
 // 名指した物（メニューの行）は直下の物だけ受け付け、キーの表示もこの行に出す）
 export const LIBRARY_ENTRY_TRASH = kit.defineScreenCommand({
   id: "library-entry-trash",
-  readsSubjects: workdesksReadsOf,
+  readsSubjects: libraryShownReadsOf,
   title: "Move to trash",
   performs: [ENTRY_TRASH.id, ENTRY_REMOVE.id, LIBRARY_REFERENCE_REMOVE.id], // 中の物は、開いたダイアログが entry-remove を行う
   run: (ctx, a, named: Named | undefined) => {
+    // 映すレコードの行は、名乗った消すコマンドに任せる（確かめはそのコマンドが出す）
+    const row = recordRowAt(ctx, named)
+    if (row) return row.def.remove === undefined ? undefined : runRecordCommand(ctx, a, row.def.remove, row.record)
     // 参照エントリの行は、確かめずに消す（Delete キーは、このコマンドにだけ結ぶ）
     const ref = referenceAt(ctx, entryOf(ctx, named))
     if (ref) return removeReferenceIn(ctx, a, ref)
@@ -504,10 +521,16 @@ export const LIBRARY_ENTRY_TRASH = kit.defineScreenCommand({
   },
   when: () => true,
   // 参照エントリはいつも（確かめずに消す）。ほかは、名指した物は直下の物だけ。キーからは中の物も（消す前に確かめる）
-  accepts: (ctx, named) =>
-    referenceAt(ctx, entryOf(ctx, named)) !== undefined ||
-    handled(ctx, trashes, named) !== undefined ||
-    (!(named && ("entry" in named || "folder" in named)) && handled(ctx, removes, named) !== undefined),
+  accepts: (ctx, named) => {
+    // 映すレコードの行は、名乗った消すコマンドを今押せるときだけ（行う人が消せなければ Delete を受けない）
+    const row = recordRowAt(ctx, named)
+    if (row) return row.def.remove !== undefined && enabledHereOf(ctx)(row.def.remove, { record: row.record })
+    return (
+      referenceAt(ctx, entryOf(ctx, named)) !== undefined ||
+      handled(ctx, trashes, named) !== undefined ||
+      (!(named && ("entry" in named || "folder" in named)) && handled(ctx, removes, named) !== undefined)
+    )
+  },
 })
 
 // 参照エントリ id と、それを置いたブック（id が参照エントリでなければ undefined）
@@ -533,7 +556,7 @@ function removeReferenceIn(
 // 参照エントリの行の右クリックの「削除」: 確かめずに消す（指す先は変わらない）
 export const LIBRARY_REFERENCE_DELETE = kit.defineScreenCommand({
   id: "library-reference-delete",
-  readsSubjects: workdesksReadsOf,
+  readsSubjects: libraryShownReadsOf,
   title: "Delete",
   performs: [LIBRARY_REFERENCE_REMOVE.id],
   run: (ctx, a, { reference }: { reference: string }) => {
@@ -550,7 +573,7 @@ export const LIBRARY_REFERENCE_DELETE = kit.defineScreenCommand({
 // 消す: ブックやバインダの中の物を、確かめるダイアログを開いてから消す（ダイアログが entry-remove を行う）
 export const LIBRARY_ENTRY_REMOVE = kit.defineScreenCommand({
   id: "library-entry-remove",
-  readsSubjects: workdesksReadsOf,
+  readsSubjects: libraryShownReadsOf,
   title: "Delete…",
   performs: [ENTRY_REMOVE.id], // 開いたダイアログが行う
   run: (ctx, a, named: Named | undefined) => {
@@ -570,7 +593,7 @@ export const LIBRARY_ENTRY_REMOVE = kit.defineScreenCommand({
 type Moving = { entry: string; to: Drop; how?: "number" | { replaces: string } }
 export const LIBRARY_ENTRY_MOVE = kit.defineScreenCommand({
   id: "library-entry-move",
-  readsSubjects: workdesksReadsOf,
+  readsSubjects: libraryShownReadsOf,
   title: "Move",
   performs: [ENTRY_MOVE.id, ENTRY_MOVE_OVER.id, ENTRY_TRASH.id],
   run: (ctx, a, { entry, to, how }: Moving) => {
@@ -625,7 +648,7 @@ function treeAt(ctx: ScreenCommandContext) {
 export const LIBRARY_TREE_MOVE = kit.defineScreenCommand({
   id: "library-tree-move",
   shownToVisitors: true,
-  readsSubjects: workdesksReadsOf,
+  readsSubjects: libraryShownReadsOf,
   title: "Move in the tree",
   run: (ctx, a, { to }: { to: "up" | "down" }) => {
     const { rows, i } = treeAt(ctx)
@@ -638,7 +661,7 @@ export const LIBRARY_TREE_MOVE = kit.defineScreenCommand({
 export const LIBRARY_TREE_FOLD_OR_PARENT = kit.defineScreenCommand({
   id: "library-tree-fold-or-parent",
   shownToVisitors: true,
-  readsSubjects: workdesksReadsOf,
+  readsSubjects: libraryShownReadsOf,
   title: "Fold or go to the parent",
   run: (ctx, a) => {
     const { rows, unfolded, i } = treeAt(ctx)
@@ -659,7 +682,7 @@ export const LIBRARY_TREE_FOLD_OR_PARENT = kit.defineScreenCommand({
 export const LIBRARY_TREE_UNFOLD_OR_NEXT = kit.defineScreenCommand({
   id: "library-tree-unfold-or-next",
   shownToVisitors: true,
-  readsSubjects: workdesksReadsOf,
+  readsSubjects: libraryShownReadsOf,
   title: "Unfold or go inside",
   run: (ctx, a) => {
     const { rows, unfolded, i } = treeAt(ctx)
@@ -675,7 +698,7 @@ export const LIBRARY_TREE_UNFOLD_OR_NEXT = kit.defineScreenCommand({
 export const LIBRARY_PICK_MOVE = kit.defineScreenCommand({
   id: "library-pick-move",
   shownToVisitors: true,
-  readsSubjects: workdesksReadsOf,
+  readsSubjects: libraryShownReadsOf,
   title: "Pick the neighbour",
   run: (ctx, a, { to }: { to: PickTo }) => {
     const ids = contentIdsOf(ctx.folders, unreadableItemsIn(ctx), openedIn(ctx), shownIn(ctx))

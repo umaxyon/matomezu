@@ -2,9 +2,10 @@
 import { z } from "zod"
 import { HOME_ID } from "../../../core/folders"
 import { kit } from "../kit"
-import { workdesksOf, workdesksReadsOf } from "../participant/workdesks"
+import { workdesksOf } from "../participant/workdesks"
 import type { Choosing } from "./choosing"
-import { libraryShownOf } from "./shown-rows"
+import { shownRecordRowsOf } from "./shown-records"
+import { libraryShownOf, libraryShownReadsOf } from "./shown-rows"
 import { AT_FIRST, openedFolderOf, shownFoldersOf } from "./tree"
 import { DEFAULT_TREE_WIDTH, TREE_MIN_WIDTH } from "./tree-width"
 
@@ -54,9 +55,9 @@ export const LIBRARY_TREE_WIDTH = kit.definePluginState({
 // LibraryView を置くスクリーンの定義が、libraryAppearances で名指す
 export const LIBRARY_APPEARANCE = kit.defineLibraryAppearance({
   id: "library",
-  readsSubjects: workdesksReadsOf,
+  readsSubjects: libraryShownReadsOf,
   shownFolders: (folders, read, records, catalog) => {
-    const shown = libraryShownOf(catalog, workdesksOf(catalog, records, folders))
+    const shown = libraryShownOf(catalog, workdesksOf(catalog, records, folders), shownRecordRowsOf(catalog, records))
     return shownFoldersOf(folders, openedFolderOf(folders, read(LIBRARY_FOLDER), shown), read(LIBRARY_UNFOLDED), shown)
   },
 })

@@ -14,6 +14,13 @@ export interface ScrapLookArgs {
 }
 export const SCRAP_LOOK_DIALOG = kit.defineDialogWith<ScrapLookArgs>()({ id: "scrap-look" })
 
+// スクラップルックを開くコマンドと、消す確かめを開くコマンドの id（look-open.ts。スクラップトレイの shownRecords が名乗る）
+export const LOOK_OPEN_ID = "scrap-look-open"
+export const REMOVE_ASK_ID = "scrap-remove-ask"
+
+// スクラップのレコード record をスクラップトレイから消す確かめのダイアログ（書庫の行の Delete が開く）
+export const SCRAP_REMOVE_DIALOG = kit.defineDialogWith<{ record: string }>()({ id: "scrap-remove" })
+
 // 置く先のステージの、スクラップルックを開いてから終えるまでの状態: スクラップのレコード record、開いた書庫のスクリーン library、開く前の見え方 back（置けたか、やめたら戻す）。
 // 掴んで運んでいる間は、ステージの「離したときに置く」印（toolbox/release.ts）も立てる
 export interface ScrapLook {

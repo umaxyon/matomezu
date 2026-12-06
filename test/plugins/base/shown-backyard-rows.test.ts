@@ -12,6 +12,7 @@ import { draggable, droppable } from "../../../web/src/plugins/base/library/drop
 import { contentIdsOf, rowsIn } from "../../../web/src/plugins/base/library/library-rows"
 import { entryPlaceOf, openTargetOf } from "../../../web/src/plugins/base/library/open-target"
 import { foundRowsOf } from "../../../web/src/plugins/base/library/search"
+import { NO_SHOWN_RECORDS } from "../../../web/src/plugins/base/library/shown-records"
 import { libraryShownWithoutDesks, NOTHING_SHOWN } from "../../../web/src/plugins/base/library/shown-rows"
 import { pathTo, shownFoldersOf, treeRowsOf } from "../../../web/src/plugins/base/library/tree"
 import { PROJECT_INFO_FOLDER } from "../../../web/src/plugins/taskboard/release-notes/project-info"
@@ -73,7 +74,7 @@ function setup() {
   return { store, center, folders, book, info, page, other, shown, library: () => state.getState() }
 }
 
-const SHOWN = libraryShownWithoutDesks(CORE_CATALOG)
+const SHOWN = libraryShownWithoutDesks(CORE_CATALOG, NO_SHOWN_RECORDS)
 const NAMING = namingOf(CORE_CATALOG, {})
 
 test("プロジェクト情報のシステムフォルダの直下に、映すバックヤードのブックを実の id のまま出す（映さなければ空）", () => {
