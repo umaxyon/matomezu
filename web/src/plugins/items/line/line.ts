@@ -4,7 +4,7 @@
 // 道筋は持たず、つないだ形の位置から描くたびに決める（route.ts）
 import { z } from "zod"
 import type { CoreCatalog, ItemId, ItemPage, MessageKey } from "../../../plugin-api"
-import { allowedItems, settingValue } from "../../base"
+import { allowedItems, richText, settingValue } from "../../base"
 import { CAPTION_OFFSET_MAX } from "./caption"
 import { linesBelongingPoints, linesBounds, linesMinimap } from "./drawn"
 import { HEADS } from "./heads"
@@ -28,7 +28,7 @@ const lineFields = () => ({
   exitAt: Frac, // 始点の固定の位置（無ければ自由）
   enterAt: Frac, // 終点の固定の位置
   via: z.array(z.number()).min(1), // 手で直した途中の区間の位置（両端が固定で、引けるときだけ）
-  caption: z.string(), // キャプション（空白だけなら無いのと同じ）
+  caption: richText("Caption, drawn on the line (only spaces: none)."), // キャプション（空白だけなら無いのと同じ）
   captionAt: Frac, // キャプションの、線の長さに対する位置（無ければ真ん中）
   captionOffset: z.number().min(-CAPTION_OFFSET_MAX).max(CAPTION_OFFSET_MAX), // キャプションを線から離す px（進む向きの左が正）
 })
@@ -63,10 +63,10 @@ export const LINE = kit.defineConnector({
   title: "Line",
   capabilities: [],
   labelOf: line => line.props.caption ?? "", // 名前はキャプション（base の labelOf）
-  // 探すのはキャプション（装飾を読まない。base の検索）で、line-update の searchReplace で替える
+  // 探すのはキャプション（文字の装飾を読む。base の検索）で、line-update の searchReplace で替える
   search: {
     piecesOf: line =>
-      line.props.caption ? [{ piece: "caption", text: line.props.caption, marks: "none" as const }] : [],
+      line.props.caption ? [{ piece: "caption", text: line.props.caption, marks: "rich" as const }] : [],
   },
   toolbox: false,
   props: z.strictObject(optional(lineFields())),

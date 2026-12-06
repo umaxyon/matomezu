@@ -4,7 +4,7 @@
 // 置くときは形ごとの追加のダイアログでキャプションと色を聞いてから置き、中身は 1 つの編集のダイアログで変える
 import { z } from "zod"
 import type { CoreCatalog, ItemPage, ShapeAddArgs, ShapeEditArgs } from "../../../plugin-api"
-import { AlignSchema, ColorSchema, pageContext, type SettingReader } from "../../base"
+import { AlignSchema, ColorSchema, pageContext, richText, type SettingReader } from "../../base"
 import { kit } from "./kit"
 import type { SHAPE_MESSAGES } from "./messages"
 import { shapeMinimap } from "./minimap"
@@ -22,7 +22,7 @@ export const SHAPE_TOKENS = [
 ] as const
 
 const ShapePropsSchema = z.strictObject({
-  caption: z.string().default(""),
+  caption: richText("Caption, one line drawn in bold.").default(""),
   captionAlign: AlignSchema.default("center"),
   color: ColorSchema.optional(), // 塗りの色（代表色の名前か #rrggbb。無ければテーマの塗り）
 })
