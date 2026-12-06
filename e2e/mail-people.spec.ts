@@ -40,9 +40,9 @@ async function ready(page: Page) {
   await expect(page.getByRole("button", { name: "taro へ郵便を書く" })).toBeVisible()
 }
 
-test("［書く］で送り先・題・画像を入れて送ると、送信箱にレターが並ぶ。届かなければ理由を添えて下書きに戻り、［直して送る］で同じ中身を開く", {
-  tag: "@net",
-}, async ({ page }) => {
+test("［書く］で送り先・題・画像を入れて送ると、送信箱にレターが並ぶ。届かなければ理由を添えて下書きに戻り、［直して送る］で同じ中身を開く", async ({
+  page,
+}) => {
   await ready(page)
   await page.getByRole("button", { name: "郵便箱", exact: true }).filter({ visible: true }).first().click()
   await visibleMailboxPane(page).getByRole("button", { name: "書く" }).click()
@@ -78,7 +78,7 @@ test("［書く］で送り先・題・画像を入れて送ると、送信箱�
   await expect(again.getByRole("list", { name: "画像" }).getByRole("listitem")).toHaveCount(1)
 })
 
-test("題も本文も無く画像だけでも送れて、題は「無題」になる", { tag: "@net" }, async ({ page }) => {
+test("題も本文も無く画像だけでも送れて、題は「無題」になる", async ({ page }) => {
   await ready(page)
   await page.getByRole("button", { name: "郵便箱", exact: true }).filter({ visible: true }).first().click()
   await visibleMailboxPane(page).getByRole("button", { name: "書く" }).click()
@@ -116,9 +116,9 @@ test("郵便箱を狭くしても、タブと［書く］の文字は 1 行の�
   await pane.screenshot({ path: "e2e/.results/mail-narrow.png" })
 })
 
-test("書くダイアログを［キャンセル］で閉じると、書いた物は送信箱に下書きで残る（送り先と題が無くてもよい）。開き直して変えずに閉じても増えない", {
-  tag: "@net",
-}, async ({ page }) => {
+test("書くダイアログを［キャンセル］で閉じると、書いた物は送信箱に下書きで残る（送り先と題が無くてもよい）。開き直して変えずに閉じても増えない", async ({
+  page,
+}) => {
   await ready(page)
   await page.getByRole("button", { name: "郵便箱", exact: true }).filter({ visible: true }).first().click()
   await visibleMailboxPane(page).getByRole("button", { name: "書く" }).click()
@@ -141,18 +141,18 @@ test("書くダイアログを［キャンセル］で閉じると、書いた�
   await expect(rows).toHaveCount(1)
 })
 
-test("参加者リストのほかのホストの行の封筒とペンのボタンで、そのホストを送り先に選んだ書くダイアログが開く", {
-  tag: "@net",
-}, async ({ page }) => {
+test("参加者リストのほかのホストの行の封筒とペンのボタンで、そのホストを送り先に選んだ書くダイアログが開く", async ({
+  page,
+}) => {
   await ready(page)
   await page.getByRole("button", { name: "taro へ郵便を書く" }).click()
   const dialog = page.getByRole("dialog", { name: "郵便を書く" })
   await expect(dialog.getByRole("radio", { name: /taro/ })).toBeChecked()
 })
 
-test("ペアリングしたホストの利用者から届いた郵便は、人のタブに送り手のアバターと名前で並ぶ。画像を並べ、［返信］で送り手を選んだ書くダイアログを開き、画像を郵便の題で「画像」のフォルダに保存する", {
-  tag: "@net",
-}, async ({ page }) => {
+test("ペアリングしたホストの利用者から届いた郵便は、人のタブに送り手のアバターと名前で並ぶ。画像を並べ、［返信］で送り手を選んだ書くダイアログを開き、画像を郵便の題で「画像」のフォルダに保存する", async ({
+  page,
+}) => {
   await ready(page)
   const put = await page.request.post("/api/assets", {
     headers: { "Content-Type": "application/octet-stream" },

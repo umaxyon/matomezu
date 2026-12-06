@@ -1,41 +1,27 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
-import { execFileSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, join } from "node:path"
+import { join } from "node:path"
+import { git } from "../../scripts/git-main"
 import { capUsable } from "../../scripts/mem-cap"
 import {
-  beyondNormal,
   bunComplete,
   bunFailures,
   e2eStep,
-  type Failure,
-  FULL_RUN,
-  FULL_RUN_EVERY_MS,
-  fastForward,
-  fullRunDue,
   GENERATED,
-  git,
   goFailures,
   lintFailures,
-  NET_SCREEN,
-  type NetTests,
-  type NetTouch,
-  netTouchOf,
   playwrightFailures,
-  pushMain,
   rebuildsFor,
   runStep,
   type Step,
   type StepResult,
   type Steps,
-  stepsFor,
   stoppedNote,
   testAll,
   typecheckFailures,
   UNREAD_BY_TESTS,
   unreadByTests,
-  withMainLock,
 } from "../../scripts/merge-queue"
 
 // このファイルのテストの多くは一時のリポジトリで git を何十回も呼び、時間は git の立ち上がりで決まる（ふだん 1 本 0.2〜0.3 秒）。
@@ -43,61 +29,9 @@ import {
 // 中身はこれ以上軽くできないので、このファイルだけ既定を延ばす（setDefaultTimeout はこのファイルの中だけに効く）
 setDefaultTimeout(20_000)
 
-// main を進めるロックは flock で取る。flock の無い所ではロックを使うテストを飛ばす
-const noFlock = !Bun.which("flock")
-
 const dirs: string[] = []
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true })
-})
-
-// main と、main を checkout した worktree と、取り込み専用の worktree を持つ一時のリポジトリ
-function repo() {
-  const root = mkdtempSync(join(tmpdir(), "merge-queue-"))
-  dirs.push(root)
-  const main = join(root, "main")
-  const queue = join(root, "queue")
-  execFileSync("git", ["init", "-q", "-b", "main", main])
-  for (const [k, v] of [
-    ["user.name", "t"],
-    ["user.email", "t@example.com"],
-  ] as const)
-    git(main, "config", k, v)
-  const commit = (file: string, text: string, message: string) => {
-    mkdirSync(dirname(join(main, file)), { recursive: true })
-    writeFileSync(join(main, file), text)
-    git(main, "add", file)
-    git(main, "commit", "-q", "-m", message)
-    return git(main, "rev-parse", "HEAD")
-  }
-  commit("a.txt", "a\n", "a")
-  const branch = (name: string, file: string, text: string) => {
-    git(main, "checkout", "-q", "-b", name, "main")
-    const sha = commit(file, text, name)
-    git(main, "checkout", "-q", "main")
-    return { name, sha }
-  }
-  git(main, "worktree", "add", "-q", "--detach", queue, "HEAD")
-  return { main, queue, commit, branch }
-}
-
-test("main が base から進んでいれば ff せず moved、追跡するファイルに未コミットがあれば dirty", () => {
-  const r = repo()
-  const base = git(r.main, "rev-parse", "HEAD")
-  const tip = r.branch("b1", "b1.txt", "1\n").sha
-  r.commit("m.txt", "m\n", "main moves")
-  expect(fastForward(r.main, base, tip)).toBe("moved")
-
-  const now = git(r.main, "rev-parse", "HEAD")
-  git(r.main, "checkout", "-q", "-b", "b2", tip)
-  git(r.main, "merge", "-q", "--no-edit", now)
-  const again = git(r.main, "rev-parse", "HEAD")
-  git(r.main, "checkout", "-q", "main")
-  writeFileSync(join(r.main, "a.txt"), "edited\n")
-  expect(fastForward(r.main, now, again)).toBe("dirty")
-  git(r.main, "checkout", "-q", "--", "a.txt")
-  expect(fastForward(r.main, now, again)).toBe("done")
-  expect(git(r.main, "rev-parse", "HEAD")).toBe(again)
 })
 
 test("bun test の出力から、落ちたテストとそのファイルを読む", () => {
@@ -265,24 +199,6 @@ test("流し直す手が無いか、落ちを全部は読み取れていなけ�
   }
 })
 
-test("main を origin へ push し、origin の main が進む", () => {
-  const { main, commit } = repo()
-  const origin = join(dirname(main), "origin.git")
-  execFileSync("git", ["init", "-q", "--bare", origin])
-  git(main, "remote", "add", "origin", origin)
-  const sha = commit("b.txt", "b\n", "b")
-  expect(pushMain(main)).toEqual({ ok: true })
-  expect(git(origin, "rev-parse", "refs/heads/main")).toBe(sha)
-})
-
-test("push できなければ理由の 1 行を返す", () => {
-  const { main } = repo()
-  git(main, "remote", "add", "origin", join(dirname(main), "missing.git"))
-  const r = pushMain(main)
-  expect(r.ok).toBe(false)
-  if (!r.ok) expect(r.why).not.toBe("")
-})
-
 test("テストの結果を変えない差分は、表のファイルの中身の直し（M）だけ", () => {
   const ignored = [
     "M\t.claude/shiteki-kaizen.md",
@@ -356,51 +272,6 @@ test("表のファイルを、テストが流すコードが読まない", () =>
   )
 })
 
-test("e2e は、どれも中身の直しで、テストの読まない md か e2e の読まない scripts/・test/ の物なら流さない", () => {
-  const reads = new Set(["scripts/e2e-build.ts", "test/lineup.ts"])
-  const none: NetTouch = () => false
-  const e2e = (diff: string) => stepsFor(diff, reads, none).e2e
-  expect(e2e("")).toBe(false)
-  expect(e2e("M\tscripts/merge-queue.ts\nM\ttest/scripts/merge-queue.test.ts\nM\tdocs/a.md")).toBe(false)
-  expect(e2e("M\tscripts/e2e-build.ts")).toBe(true)
-  expect(e2e("M\ttest/lineup.ts")).toBe(true)
-  expect(e2e("M\tweb/src/ui/a.ts")).toBe(true)
-  expect(e2e("M\tinternal/server/a.go")).toBe(true)
-  expect(e2e("M\te2e/a.spec.ts")).toBe(true)
-  expect(e2e("A\tscripts/new.ts")).toBe(true)
-  expect(e2e("R100\tscripts/a.ts\tscripts/b.ts")).toBe(true)
-})
-
-test("ホストをまたぐテストは、印の付いたテストか、その Go のテストのパッケージと import するパッケージのソースか、@net が確かめる画面が変わったら流す", () => {
-  const d = tmp()
-  const put = (rel: string, text: string) => {
-    mkdirSync(dirname(join(d, rel)), { recursive: true })
-    writeFileSync(join(d, rel), text)
-  }
-  put("go.mod", "module example.com/m\n\ngo 1.27\n")
-  put(
-    "internal/server/peer_test.go",
-    'import (\n\t"testing"\n\t"example.com/m/internal/peer"\n)\n\nfunc TestX(t *testing.T) {\n\tt.Parallel()\n\tcrossesHosts(t)\n}\n',
-  )
-  put("internal/server/book_test.go", "func TestY(t *testing.T) {\n\tt.Parallel()\n}\n")
-  put("internal/storage/storage_test.go", "func TestZ(t *testing.T) {\n\tt.Parallel()\n}\n")
-  put("e2e/pairing.spec.ts", 'test("a", { tag: "@net" }, async () => {})\n')
-  put("e2e/book.spec.ts", 'test("b", async () => {})\n')
-  const touch = netTouchOf(d)
-  const net = (diff: string) => stepsFor(diff, new Set(), touch).net
-  expect(net("M\tinternal/server/peer_test.go")).toBe(true)
-  expect(net("M\tinternal/server/book.go")).toBe(true)
-  expect(net("D\tinternal/peer/mdns.go")).toBe(true)
-  expect(net("M\te2e/pairing.spec.ts")).toBe(true)
-  expect(net(`M\t${NET_SCREEN}index.ts`)).toBe(true)
-  expect(net("R100\tinternal/storage/old.go\tinternal/server/peer.go")).toBe(true)
-  expect(
-    net(
-      "M\tinternal/server/book_test.go\nM\tinternal/storage/storage.go\nM\tinternal/engine/engine.js\nM\te2e/book.spec.ts\nM\tweb/src/plugins/base/index.ts",
-    ),
-  ).toBe(false)
-})
-
 // testAll の作り物の段: cmd を sh で流し、名前を ran に書く
 function fakeSteps(go: string, e2e: string): Steps {
   const step = (name: string, script: string): Step => ({
@@ -411,21 +282,24 @@ function fakeSteps(go: string, e2e: string): Steps {
   return {
     install: ["sh", "-c", "true"],
     light: [step("unit", "true")],
-    go: () => step("go", go),
-    e2e: () => step("e2e", e2e),
+    go: step("go", go),
+    e2e: step("e2e", e2e),
   }
 }
 const ranIn = (d: string) => readFileSync(join(d, "ran"), "utf8").split("\n").filter(Boolean).sort()
 const stepsOf = (rs: StepResult[]) => rs.map(r => `${r.step}:${r.ok}`)
-const plain = { net: false, full: false }
 
-test("go が通れば、go と e2e を同時に流して両方を返す。e2e を流さない回は go だけ", async () => {
+test("軽い段が通れば、go と e2e を同時に流して両方を返す。軽い段が落ちれば go だけ", async () => {
   const d = tmp()
-  const both = await testAll(d, join(d, "logs"), { e2e: true, ...plain }, fakeSteps("true", "true"))
+  const both = await testAll(d, join(d, "logs"), fakeSteps("true", "true"))
   expect(stepsOf(both)).toEqual(["unit:true", "go:true", "e2e:true"])
   const d2 = tmp()
-  const goOnly = await testAll(d2, join(d2, "logs"), { e2e: false, ...plain }, fakeSteps("true", "true"))
-  expect(stepsOf(goOnly)).toEqual(["unit:true", "go:true"])
+  const steps = fakeSteps("true", "true")
+  const goOnly = await testAll(d2, join(d2, "logs"), {
+    ...steps,
+    light: [{ step: "unit", cmd: ["sh", "-c", "echo unit >> ran; exit 1"], failures: () => [] }],
+  })
+  expect(stepsOf(goOnly)).toEqual(["unit:false", "go:true"])
   expect(ranIn(d2)).toEqual(["go", "unit"])
 })
 
@@ -434,64 +308,10 @@ test.skipIf(process.platform === "win32")("go が落ちたら e2e を止め、e2
   const d = tmp()
   const started = Date.now()
   const steps = fakeSteps("sleep 1; exit 1", "sleep 30; touch finished")
-  const rs = await testAll(d, join(d, "logs"), { e2e: true, ...plain }, steps)
+  const rs = await testAll(d, join(d, "logs"), steps)
   expect(stepsOf(rs)).toEqual(["unit:true", "go:false"])
   expect(Date.now() - started).toBeLessThan(20_000)
   expect(existsSync(join(d, "finished"))).toBe(false)
-})
-
-test("全部を流すのは、全部を流して通った記録が無いか、そこから 5 時間がたったあと", () => {
-  const d = tmp()
-  const at = new Date("2026-12-01T00:00:00Z")
-  expect(fullRunDue(d, at)).toBe(true)
-  writeFileSync(join(d, FULL_RUN), at.toISOString())
-  expect(fullRunDue(d, new Date(at.getTime() + FULL_RUN_EVERY_MS - 1))).toBe(false)
-  expect(fullRunDue(d, new Date(at.getTime() + FULL_RUN_EVERY_MS))).toBe(true)
-})
-
-test("ふだんは外すテストだけが落ちたかは、ふだんの回の選びと印の付いたテストで決める", () => {
-  const net: NetTests = { go: new Set(["TestPaired"]), e2e: new Set(["pairing.spec.ts"]) }
-  const failedWith = (...failures: Failure[]): StepResult[] => [
-    { step: "go", ok: true, failures: [], log: "", rerun: "none" },
-    ...failures.map((f): StepResult => ({ step: f.step, ok: false, failures: [f], log: "", rerun: "passed" })),
-  ]
-  const go = (title: string): Failure => ({ step: "go", where: "example.com/m/internal/server", title })
-  const e2e = (where: string): Failure => ({ step: "e2e", where, title: "t" })
-  const skipped = { e2e: false, net: false }
-  expect(beyondNormal(failedWith(go("TestPaired"), e2e("book.spec.ts:3")), skipped, net)).toHaveLength(2)
-  expect(beyondNormal(failedWith(e2e("pairing.spec.ts:9")), { e2e: true, net: false }, net)).toHaveLength(1)
-  expect(beyondNormal(failedWith(e2e("book.spec.ts:3")), { e2e: true, net: false }, net)).toBeUndefined()
-  expect(beyondNormal(failedWith(go("TestBook")), skipped, net)).toBeUndefined()
-  expect(beyondNormal(failedWith(go("TestPaired")), { e2e: false, net: true }, net)).toBeUndefined()
-  expect(beyondNormal(failedWith({ step: "unit", where: "a.test.ts", title: "x" }), skipped, net)).toBeUndefined()
-  expect(beyondNormal([{ step: "go", ok: false, failures: [], log: "", rerun: "none" }], skipped, net)).toBeUndefined()
-})
-
-test.skipIf(noFlock)("main を進めるロックは 1 本ずつで、先に持った物が放すまで次は待つ", async () => {
-  const { main } = repo()
-  const common = join(main, ".git")
-  const order: string[] = []
-  let release = () => {}
-  const held = new Promise<void>(res => {
-    release = res
-  })
-  let took = () => {}
-  const taken = new Promise<void>(res => {
-    took = res
-  })
-  const first = withMainLock(common, async () => {
-    order.push("first")
-    took()
-    await held
-    order.push("first done")
-  })
-  await taken
-  const second = withMainLock(common, () => order.push("second"))
-  await Bun.sleep(200)
-  expect(order).toEqual(["first"])
-  release()
-  await Promise.all([first, second])
-  expect(order).toEqual(["first", "first done", "second"])
 })
 
 test("e2e の落ちに、はじめの回で止まった所を添える。表に無い落ちには何も添えない", () => {
@@ -501,5 +321,5 @@ test("e2e の落ちに、はじめの回で止まった所を添える。表に�
 })
 
 test("テスターの e2e は --reporter を付けず、playwright.config.ts のレポーター（止まった所を書く物）で流す", () => {
-  for (const net of [true, false]) expect(e2eStep({ net }).cmd.some(a => a.startsWith("--reporter"))).toBe(false)
+  expect(e2eStep.cmd.some(a => a.startsWith("--reporter"))).toBe(false)
 })

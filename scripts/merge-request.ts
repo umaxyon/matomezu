@@ -20,6 +20,7 @@
 import { execFileSync, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
+import { commonDir, git, short, withLock } from "./git-main"
 import {
   type Addressee,
   addresseeRefusal,
@@ -37,12 +38,10 @@ import { capped } from "./mem-cap"
 import {
   appendHistory,
   bunFailures,
-  commonDir,
   describe,
   type Failure,
   GENERATED,
   GO_MEM_GB,
-  git,
   goFailures,
   LINT,
   lintFailures,
@@ -52,11 +51,9 @@ import {
   regenerateWith,
   requestsDir,
   run,
-  short,
   TYPECHECK,
   typecheckFailures,
   unreadByTests,
-  withLock,
 } from "./merge-queue"
 import { transcriptOf, workroomOf } from "./restart-subs"
 import { knownFailures, knownKey } from "./tester"

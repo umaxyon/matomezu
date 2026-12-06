@@ -43,7 +43,6 @@ func heldCount(h *Hub) int {
 // 受けるホストに窓が無ければ、送ったホストが持ち（delivers: host-returns）、あとから送った物も後ろに並べる。窓が開いたら（受けたホストがつながりを確かめ直し）、送った順に 1 通ずつ届く
 func TestAMessageWaitsForTheWindowAndArrivesInOrder(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	as, bs, a, b := pairedWorlds(t)
 	la, lb := aliasIn(t, b), aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
@@ -77,7 +76,6 @@ func TestAMessageWaitsForTheWindowAndArrivesInOrder(t *testing.T) {
 // 答えが無かったが実は届いていた 1 通を、同じ封筒で送り直しても、受けたホストでは 1 通になる
 func TestAResentMessageThatHadArrivedComesOnce(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	as, bs, a, b := pairedWorlds(t)
 	la, lb := aliasIn(t, b), aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
@@ -99,7 +97,6 @@ func TestAResentMessageThatHadArrivedComesOnce(t *testing.T) {
 // 送り直して断られた物と、期限を過ぎた物は捨て、送り手の AI に知らせる
 func TestARefusedOrExpiredHeldMessageIsDroppedAndTold(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	as, bs, a, b := pairedWorlds(t)
 	lb := aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
@@ -127,7 +124,6 @@ func TestARefusedOrExpiredHeldMessageIsDroppedAndTold(t *testing.T) {
 // ペアリングを解いたら、そのホストへの未配達のメッセージを捨てて知らせる
 func TestUnpairingDropsTheHeldMessages(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	as, bs, a, b := pairedWorlds(t)
 	lb := aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
@@ -170,7 +166,6 @@ func TestOnlyFailuresThatMayPassLaterAreHeld(t *testing.T) {
 // 未配達のメッセージは、ペアリングしたホストの様子に送った順で載り（キャンセルの知らせは載せない）、利用者が捨てると消え、送り手の AI に知らせる
 func TestTheUserDropsAHeldMessage(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	as, bs, a, b := pairedWorlds(t)
 	lb := aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
@@ -198,7 +193,6 @@ func TestTheUserDropsAHeldMessage(t *testing.T) {
 // 行列が外されていれば、続けて送らない。送り手がもう参加者でなければ知らせない
 func TestAHeldMessageDroppedWhileResendingIsSettledOnce(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	as, _, a, b := pairedWorlds(t)
 	lb := aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
@@ -243,7 +237,6 @@ func TestAHeldMessageDroppedWhileResendingIsSettledOnce(t *testing.T) {
 // 1 つのホストへ持つのは上限まで。超えた 1 通は持たずに断る
 func TestHeldMessagesHaveALimit(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	_, _, a, _ := pairedWorlds(t)
 	slowRetries(a)
 	unknown := strings.Repeat("c", 64) // ペアリングしていないホスト（送り直しても届かない）
@@ -266,7 +259,6 @@ func TestHeldMessagesHaveALimit(t *testing.T) {
 // ほかのホストとつながない設定にしたら、未配達のメッセージを捨てて送り手の AI に知らせる。キャンセルの知らせは画面に出さず、捨てても誰にも知らせない
 func TestTurningTheConnectionOffDropsTheHeldMessages(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	as, bs, a, b := pairedWorlds(t)
 	lb := aliasIn(t, a)
 	s1 := joinedIn(t, as.URL, "LA", "100", "SA", "s1")
