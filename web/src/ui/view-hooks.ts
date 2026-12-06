@@ -244,6 +244,22 @@ export function useAllowedOnRecords<Id extends ActionId>(
   return useMemo(() => new Set(allowed === "" ? [] : allowed.split("\n")), [allowed])
 }
 
+// アクションと引数と対象の組 asks のそれぞれを行えるか（同じ順の真偽の並び。数の決まらない組に useAllowedOn を問うとき用。組が変わらなければ同じ並びを返す）
+export function useAllowedEach(
+  asks: readonly { action: string; args: unknown; on?: ActionOn | undefined }[],
+): readonly boolean[] {
+  const catalog = useCatalog().core
+  const controlCenter = useControlCenter()
+  const actor = useActor()
+  const allowed = useMatomezuState(s => {
+    const world = worldOf(s)
+    return asks
+      .map(a => (permittedIn(world, a.action, a.args, a.on, { catalog, controlCenter, actor }).ok ? "1" : "0"))
+      .join("")
+  })
+  return useMemo(() => [...allowed].map(c => c === "1"), [allowed])
+}
+
 // 向け先のステージ（読むだけ。向け先がステージでなければ NO_STAGE。ステージの外で見るだけに描くページの中でも NO_STAGE）。紙をずらしただけでは描き直さない
 export function useStage(): StageView | typeof NO_STAGE {
   return useStageAt(useStageId())

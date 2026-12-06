@@ -5,6 +5,7 @@ import { browserMenuStopped } from "./helpers/browser-menu"
 import { addList, addRow } from "./helpers/list"
 import {
   chooseRecipient,
+  directTab,
   noteStand,
   noteText,
   openTell,
@@ -152,6 +153,7 @@ test("送り先の並びは参加中の AI のワークルームの名前で、�
   await addBox(page, 200, 150, "一")
   const box = items(page).filter({ hasText: "一" })
   await openTell(page, box)
+  await directTab(page)
   const recipients = tellStand(page).getByRole("group", { name: "送り先", exact: true })
   await expect(recipients.getByRole("radio")).toHaveCount(3) // テストの用意の口の AI（e2e）と、2 つ
   await expect(recipients).toContainText("東の部屋")
@@ -195,6 +197,7 @@ test("付けた伝言は、吹き出しの頭に送り先の鳥の顔（乗せ�
   await expect(noteStand(page).getByRole("radio")).toHaveCount(0)
   await page.keyboard.press("Escape")
   await openTell(page, items(page).filter({ hasText: "二" }))
+  await directTab(page)
   await expect(
     tellStand(page).getByRole("group", { name: "送り先", exact: true }).getByRole("radio", { name: "西の部屋" }),
   ).toBeChecked()
@@ -249,9 +252,7 @@ test("スタンドで選んでいる送り先の鳥が付ける先の上の辺�
   await expect(birds).toHaveCount(0)
 })
 
-test("スタンドを開いている間に AI がいなくなると、送り先の代わりに知らせを出し、示すも伝言も押せない", async ({
-  page,
-}) => {
+test("スタンドを開いている間に送り先の AI がいなくなると、知らせを出し、示すも伝言も押せない", async ({ page }) => {
   await openFirstBook(page)
   await addBox(page, 200, 150, "一")
   const box = items(page).filter({ hasText: "一" })
@@ -267,7 +268,7 @@ test("スタンドを開いている間に AI がいなくなると、送り先�
     { record: ai["X-Matomezu-Participant"] },
   )
   expect(left).toMatchObject({ ok: true })
-  await expect(tellStand(page).getByRole("status")).toHaveText("参加中の AI がいません")
+  await expect(tellStand(page).getByRole("status")).toHaveText(/AI がいません|空室なので伝言は送れません/)
   await expect(tellStand(page).getByRole("button", { name: "示す", exact: true })).toBeDisabled()
   await expect(tellStand(page).getByRole("button", { name: "伝言", exact: true })).toBeDisabled()
 })
@@ -823,6 +824,7 @@ test.describe("2 枚のページのブック", () => {
     await addBox(page, 200, 150, "一")
     const box = items(page).filter({ hasText: "一" })
     await openTell(page, box)
+    await directTab(page)
     const recipients = tellStand(page).getByRole("group", { name: "送り先", exact: true })
     await expect(recipients.getByRole("radio")).toHaveCount(7)
     // 並びの中で送れる（並びの見える高さより中身が高い）

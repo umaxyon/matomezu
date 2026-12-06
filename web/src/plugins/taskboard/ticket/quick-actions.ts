@@ -64,5 +64,6 @@ export function ticketQuickActions(
       },
     ]
   }
-  return { admin, record: [move], workroom }
+  const mark = (w: string) => (t.assignees.includes(w) ? kit.message("Assignee") : undefined)
+  return { admin, record: [move], workroom, mark }
 }
