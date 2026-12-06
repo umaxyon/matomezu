@@ -210,6 +210,10 @@ func TestAIReadsAnImageByID(t *testing.T) {
 	if code, body := send(t, "GET", s.URL+"/api/ai/assets/"+put.Asset+"/image", "", auth); code != 200 || !strings.Contains(body, `"ok":true`) || !strings.Contains(body, `"sentWidth":6`) {
 		t.Fatalf("image = %d %s", code, body)
 	}
+	// AI に届く id は先頭 8 文字なので、それでも引ける
+	if code, body := send(t, "GET", s.URL+"/api/ai/assets/"+put.Asset[:8]+"/image", "", auth); code != 200 || !strings.Contains(body, `"ok":true`) {
+		t.Fatalf("image by the first 8 characters = %d %s", code, body)
+	}
 	if done, err := h.Perform(Perform{Actions: []engine.BulkAction{{Action: "@matomezu/base:entry-trash", Args: json.RawMessage(`{"entry":"` + made.Page + `"}`)}}}); err != nil || !done.OK {
 		t.Fatalf("entry-trash: %v %+v", err, done)
 	}

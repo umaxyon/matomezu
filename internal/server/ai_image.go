@@ -104,28 +104,14 @@ func (o Options) aiAssetImage(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, imageForAI(a.Mime, a.Width, a.Height, a.Bytes))
 }
 
-// aiSeesAsset は、アセット id を、AI が読めるページ（ゴミ箱・読めない物のフォルダ・読めないブックの外の物）か、AI に見せる種類のレコードが指すか
+// aiSeesAsset は、アセット id を、AI が読めるページ（aiSeesPage）か、AI に見せる種類のレコードが指すか
 // （指す物はページのタイプ・レコードの種類が答える。答えられない物が在っても、答えた物の中に在れば指すとする）
 func (h *Hub) aiSeesAsset(id string) (bool, error) {
+	// 数えるのはエンジンに通すので重い（ページ千枚・レコード二千五百で 0.2 秒ほど）。集めるのだけ鍵を持ち、数える間はほかを止めない
 	h.mu.Lock()
-	pages := make([]json.RawMessage, 0, len(h.pages))
-	for page, p := range h.pages {
-		if h.bookOfPage(page) != "" || h.entryNotInBook(page) != "" {
-			pages = append(pages, p.body)
-		}
-	}
-	records := map[string]map[string]json.RawMessage{}
-	for subject, table := range h.recordTables {
-		if !h.kinds[subject].AI {
-			continue
-		}
-		records[subject] = make(map[string]json.RawMessage, len(table))
-		for rid, r := range table {
-			records[subject][rid] = r.body
-		}
-	}
+	bodies, records := h.pointingBodies(h.aiSeesPage, func(subject string) bool { return h.kinds[subject].AI })
 	h.mu.Unlock()
-	used, err := h.engine.AssetsInUse(pages, nil, records)
+	used, err := h.engine.AssetsInUse(bodies, nil, records)
 	if err != nil {
 		return false, err
 	}
