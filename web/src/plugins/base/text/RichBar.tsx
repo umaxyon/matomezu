@@ -53,7 +53,7 @@ export function RichBar({
       className={className ? `${styles.bar} ${className}` : styles.bar}
       style={style}
       role="toolbar"
-      aria-label={t("Body decoration")}
+      aria-label={t("Text decoration")}
       onPointerDown={keep}
       onMouseDown={keep}
     >

@@ -2,6 +2,7 @@
 // 文字の幅と折り返しは text.ts で計算する（画面でも常駐でも同じ行になる）
 import { z } from "zod"
 import { graphemes } from "./graphemes"
+import { joinedRich, plainOf } from "./rich"
 import { type Font, textWidth } from "./text"
 
 // 文の寄せ（左・中央・右）
@@ -22,18 +23,20 @@ export const TEXT_LOOK = {
   body: { size: 13, weight: 400 } satisfies Font,
 } as const
 
-// 本文の形（装飾の書き方を AI に見せる。本文を持つ形とページのタイプが共に使う）
-export const bodyText = () =>
+// 文字の装飾を読む文字の形（何の文字かを lead に書き、装飾の書き方を AI に見せる。文字の装飾を読む所が共に使う）
+export const richText = (lead: string) =>
   z
     .string()
-    .max(BODY_MAX)
     .describe(
-      "Text with line breaks. **bold** makes it bold and {name:text} colors it with a text color (name from textColors, such as {warn:text}); unpaired marks stay as they are, and a \\ before *, {, } or \\ keeps that character as it is",
+      `${lead} **bold** makes it bold and {name:text} colors it with a text color (name from textColors, such as {warn:text}); unpaired marks stay as they are, and a \\ before *, {, } or \\ keeps that character as it is. Other Markdown (headings, lists, tables, links) is not read: it shows as written`,
     )
+
+// 本文の形（本文を持つ形とページのタイプが共に使う）
+export const bodyText = () => richText("Text with line breaks.").max(BODY_MAX)
 
 // 文字の項目の形（既定を付ける前）。使う側が既定を付ける（キャプションの寄せの既定は形ごとに違う）
 const textFields = () => ({
-  caption: z.string(),
+  caption: richText("Caption, one line drawn in bold."),
   rule: z.boolean(), // キャプションの下の区切り線（本文が無くても引くかは形ごと。リストの行は本文があるときだけ）
   body: bodyText(),
   captionAlign: AlignSchema, // キャプションの寄せ
@@ -77,9 +80,11 @@ export const textNew = (): { [K in keyof TextFields]: z.ZodOptional<TextFields[K
   }
 }
 
-// キャプションが PLACE_CAPTION 字まで切れずに見える文字の幅（超えるなら、その字数と … の幅。余白は含まない）
+// キャプション（文字の装飾を読む）が PLACE_CAPTION 字まで切れずに見える文字の幅（超えるなら、その字数と … の幅。余白は含まない）。
+// キャプションは太字で描くので、装飾を外した字を太字の幅で測る
 export function captionTextWidth(caption: string): number {
-  const chars = graphemes(caption)
-  const shown = chars.length > PLACE_CAPTION ? `${chars.slice(0, PLACE_CAPTION).join("")}…` : caption
+  const plain = plainOf(joinedRich(caption))
+  const chars = graphemes(plain)
+  const shown = chars.length > PLACE_CAPTION ? `${chars.slice(0, PLACE_CAPTION).join("")}…` : plain
   return Math.ceil(textWidth(shown, TEXT_LOOK.caption))
 }

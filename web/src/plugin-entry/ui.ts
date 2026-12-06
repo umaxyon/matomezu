@@ -168,6 +168,8 @@ export {
   RichBody,
   RichInput,
   type RichInputHandle,
+  RichLineInput,
+  RichString,
   RichText,
   type RightSidePanelOpen,
   type RowChoice,

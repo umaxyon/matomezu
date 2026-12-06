@@ -2,3 +2,10 @@
 .newline {
   opacity: 0.5;
 }
+
+/* 空のときに薄く出す字（placeholder） */
+.input[data-placeholder]:empty::before {
+  content: attr(data-placeholder);
+  color: var(--skin-text-muted);
+  pointer-events: none;
+}

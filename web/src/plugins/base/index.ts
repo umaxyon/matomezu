@@ -680,6 +680,7 @@ export {
   plainText,
   type RichLine,
   type Run,
+  richText,
   richWidth,
   shapesText,
   stringifyRich,

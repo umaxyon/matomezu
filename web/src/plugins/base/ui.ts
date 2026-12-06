@@ -408,6 +408,8 @@ export {
   RichBody,
   RichInput,
   type RichInputHandle,
+  RichLineInput,
+  RichString,
   RichText,
   type Suggestion,
   type Suggestions,
