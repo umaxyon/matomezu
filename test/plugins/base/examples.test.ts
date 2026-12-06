@@ -55,7 +55,10 @@ test("ページを写せないタイプの作例（E148）と、アクション�
   const def = branch()
   const pageTypes = new Map(CORE_CATALOG.pageTypes)
   pageTypes.set(FLOWCHART as never, { ...pageTypes.get(FLOWCHART as never)!, duplicatesPages: undefined } as never)
-  expect(EXAMPLES_CHECK({ ...CORE_CATALOG, pageTypes } as CoreCatalog).map(p => p.code)).toEqual(["E148"])
+  const flowchartExamples = examplesOf(CORE_CATALOG).filter(e => e.type === FLOWCHART).length
+  expect(EXAMPLES_CHECK({ ...CORE_CATALOG, pageTypes } as CoreCatalog).map(p => p.code)).toEqual(
+    Array(flowchartExamples).fill("E148"),
+  )
   expect(codes(withExamples(DRAWING, [], [def.id]))).toEqual([])
   expect(codes(withExamples(DRAWING, [], ["@matomezu/flowchart:gone"]))).toEqual([
     ["E150", { id: PAGE_ADD, example: "@matomezu/flowchart:gone" }],

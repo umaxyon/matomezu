@@ -127,7 +127,7 @@ export const ERRORS = {
   E145: "systemFolder {id}: shownRecords names {command}, which is not a command called from a screen of the same plugin",
   E146: "systemFolder {id}: shownRecords opens rows with {command}, which is not shown to visitors, so the rows could not be opened in a visitor's window",
   E147: "example {id}: its id does not start with the plugin of its page type {type}",
-  E148: "example {id}: pages of its page type {type} cannot be duplicated (no duplicatesPages, a shape that does not survive renewed ids, or pages that go in a binder), so it could not be copied",
+  E148: "example {id}: pages of its page type {type} cannot be duplicated (no duplicatesPages, or a shape that does not survive renewed ids), so it could not be copied",
   E149: "example {id}: in language {lang}, it is not a page of its page type {type} (its shape, the type's rules or a page problem)",
   E150: "action {id}: examples names {example}, which no page type has",
 

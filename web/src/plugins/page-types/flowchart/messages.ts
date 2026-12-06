@@ -2,6 +2,16 @@
 import { defineMessages } from "../../../plugin-api"
 
 export const FLOWCHART_MESSAGES = defineMessages({
+  Loop: { en: "Loop", ja: "繰り返し" },
+  "To show steps that repeat until a condition is met": {
+    en: "To show steps that repeat until a condition is met",
+    ja: "条件を満たすまで同じ手順を回すとき",
+  },
+  "Write the draft": { en: "Write the draft", ja: "下書きを書く" },
+  "Check it": { en: "Check it", ja: "見直す" },
+  "Any mistakes?": { en: "Any mistakes?", ja: "間違いがある？" },
+  "Fix them": { en: "Fix them", ja: "直す" },
+  "Send it": { en: "Send it", ja: "送る" },
   Flowchart: { en: "Flowchart", ja: "フローチャート" },
   "Flow direction": { en: "Flow direction", ja: "流れの向き" },
   Down: { en: "Down", ja: "下へ" },

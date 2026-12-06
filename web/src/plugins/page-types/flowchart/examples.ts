@@ -1,4 +1,4 @@
-// フローチャートの作例: 条件で道が分かれる手順（分岐）
+// フローチャートの作例: 条件で道が分かれる手順（分岐）と、条件を満たすまで回る手順（繰り返し）
 import type { ExampleDef } from "../../base"
 import { kit } from "./kit"
 
@@ -48,6 +48,39 @@ export const BRANCH_EXAMPLE: ExampleDef = {
       line("l3", "ask", "high", t(kit.message("Yes"))),
       line("l4", "low", "end"),
       line("l5", "high", "end"),
+    ],
+  }),
+}
+
+// 繰り返し: 下書きを見直し、間違いがあれば直して見直しへ戻り、無ければ送る
+export const LOOP_EXAMPLE: ExampleDef = {
+  id: kit.name("loop"),
+  title: kit.message("Loop"),
+  whenToUse: kit.message("To show steps that repeat until a condition is met"),
+  aiDescription:
+    "Steps that repeat until a condition is met: a diamond asks whether to go round again, its Yes line leads to a step whose line goes back up to an earlier step, and its No line leads on.",
+  content: t => ({
+    paper: "@matomezu/base:a4",
+    orientation: "portrait",
+    items: [
+      rounded("draft", 287, 60, 220, t(kit.message("Write the draft"))),
+      rounded("check", 287, 180, 220, t(kit.message("Check it"))),
+      {
+        id: "ask",
+        item: "@matomezu/shape:shape-diamond",
+        x: 267,
+        y: 300,
+        w: 260,
+        h: 110,
+        props: { caption: t(kit.message("Any mistakes?")) },
+      },
+      rounded("fix", 540, 325, 200, t(kit.message("Fix them"))),
+      rounded("send", 287, 490, 220, t(kit.message("Send it"))),
+      line("l1", "draft", "check"),
+      line("l2", "check", "ask"),
+      line("l3", "ask", "fix", t(kit.message("Yes"))),
+      line("l4", "fix", "check"),
+      line("l5", "ask", "send", t(kit.message("No"))),
     ],
   }),
 }

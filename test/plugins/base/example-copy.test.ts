@@ -70,3 +70,15 @@ test("作例を写すと、日付フォルダに、利用者の言語の名前�
 test("無い作例は断る", () => {
   expect(act(withDocuments(), COPY, { example: "@matomezu/flowchart:gone" }, ctx()).ok).toBe(false)
 })
+
+test("バインダにまとまるタイプの作例は、そのページだけの新しいバインダに入れて置く", () => {
+  const done = act(withDocuments(), COPY, { example: "@matomezu/slide-page:three-points" }, ctx())
+  expect(done).toMatchObject({ ok: true })
+  const { page, folder } = done.result!
+  const day = done.next!.folders[folder] as unknown as { lineup: { kind: string; id: string }[] }
+  const [entry] = day.lineup
+  expect(entry?.kind).toBe("binder")
+  const binder = done.next!.folders[entry!.id] as unknown as { pageType: string; lineup: { id: string }[] }
+  expect(binder.pageType).toBe("@matomezu/slide-page:slide")
+  expect(binder.lineup.map(p => p.id)).toEqual([page])
+})
