@@ -10,8 +10,9 @@ import type { Page } from "../../../core/schema/book"
 
 export type FieldsOf = "add" | "update"
 
-// タイプの受け方の 1 つ: 受ける形 args（機能台帳で変わる形、たとえば別のプラグインが足す値から選ぶ形は、台帳から作る関数）と、受けた値 input をページ page に書いて、書き足すフィールドを返す書き方 write（断るなら null）。
-// 書けるのはタイプがページに足したフィールドだけ（ほかのフィールドを返せば断る）。新しい id は makeId で振る（そのページの中身と重ならない）。
+// タイプの受け方の 1 つ: 受ける形 args（機能台帳で変わる形、たとえば別のプラグインが足す値から選ぶ形は、台帳から作る関数）と、受けた値 input をページ page に書いて、書き足すフィールドを返す書き方 write
+// （断るなら、どの引数か状態が合わないかを言う AI 向けの英語の文 declined。page-add・page-update はそのまま断りにする）。
+// 書けるのはタイプがページに足したフィールドだけ（ほかのフィールドを返せば、タイプの誤りとして断る）。新しい id は makeId で振る（そのページの中身と重ならない）。
 // result は、アクションの結果の fields に入れて返す物（振った id など）。形と書き方の型を合わせるには pageFieldsWay で作る
 export interface PageFieldsWay<A extends z.ZodObject = z.ZodObject> {
   args: A | ((catalog: CoreCatalog) => A)
@@ -19,7 +20,7 @@ export interface PageFieldsWay<A extends z.ZodObject = z.ZodObject> {
     page: Readonly<Record<string, unknown>>,
     input: z.infer<A>,
     makeId: () => string,
-  ): { fields: Readonly<Record<string, unknown>>; result?: unknown } | null
+  ): { fields: Readonly<Record<string, unknown>>; result?: unknown } | { declined: string }
 }
 
 // 受ける形から書き方の input の型を決めて、受け方を作る
@@ -49,7 +50,7 @@ function fieldsArgsOf(catalog: CoreCatalog, type: string, of: FieldsOf): z.ZodOb
   return (typeof args === "function" ? args(catalog) : args) ?? defaultArgs(catalog, type)
 }
 
-// 渡したフィールド fields を受けて書いたページと、受け方の返した結果（形に合わない・フィールドの無いタイプ・受け方が断れば、どれかを添えた断り）
+// 渡したフィールド fields を受けて書いたページと、受け方の返した結果（形に合わない・フィールドの無いタイプ・受け方が断った・受け方がタイプのフィールドでない物を書いたなら、その断り）
 export function writeFields<P extends Page>(
   catalog: CoreCatalog,
   page: P,
@@ -65,9 +66,13 @@ export function writeFields<P extends Page>(
   const way = wayOf(catalog, page.type, of)
   if (!way) return { page: { ...page, ...parsed.data } }
   const written = way.write(page as Readonly<Record<string, unknown>>, parsed.data, makeId)
+  if ("declined" in written) return { declined: written.declined }
   const own = pageType(catalog, page.type).fields ?? {}
-  if (!written || !Object.keys(written.fields).every(k => k in own))
-    return { declined: `fields: the ${page.type} page type did not take them` }
+  const foreign = Object.keys(written.fields).filter(k => !(k in own))
+  if (foreign.length > 0)
+    return {
+      declined: `the ${page.type} page type wrote fields it does not hold (${foreign.join(", ")}); this is a fault of the action, not of the request: tell the user`,
+    }
   return { page: { ...page, ...written.fields }, result: written.result }
 }
 

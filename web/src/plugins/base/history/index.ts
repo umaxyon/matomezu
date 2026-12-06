@@ -56,7 +56,7 @@ export const HISTORY_REVERT = kit.defineAction({
   run: (library, args) => {
     const next = restoredLibrary(library, args.outermosts, args)
     if (next === UNCHANGED) return DECLINED_UNCHANGED
-    return next && { next, result: {} }
+    return "declined" in next ? next : { next, result: {} }
   },
 })
 

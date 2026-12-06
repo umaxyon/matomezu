@@ -273,7 +273,7 @@ describe("アクションを行う", () => {
       reason: "not-allowed",
     })
     // インスタンスに無い言語パックは断る
-    expect(perform(settings, "@matomezu/base:settings-set", lang("matomezu:fr"), ctx)).toEqual({
+    expect(perform(settings, "@matomezu/base:settings-set", lang("matomezu:fr"), ctx)).toMatchObject({
       ok: false,
       reason: "refused",
     })

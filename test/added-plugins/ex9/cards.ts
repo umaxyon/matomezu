@@ -52,7 +52,10 @@ export const SHELF_CLOSE = kit.defineAction({
   aiDescription: "Close the shelf named by on.record: no card can be added to it after that.",
   target: SHELF.id,
   args: z.strictObject({}),
-  run: now => (now === "none" ? null : { next: { ...now, closed: true }, result: {} }),
+  run: now =>
+    now === "none"
+      ? { declined: "name the shelf to close with on.record" }
+      : { next: { ...now, closed: true }, result: {} },
 })
 
 // カードのロックを掛ける・外す（ロック中のカードは、この 2 つのほかのアクションを断る。外せるのは利用者だけ）
@@ -64,7 +67,11 @@ export const CARD_LOCK = kit.defineAction({
   lockSwitch: true,
   target: CARD.id,
   args: z.strictObject({}),
-  run: now => (now === "none" || now.locked ? null : { next: { ...now, locked: true as const }, result: {} }),
+  run: now => {
+    if (now === "none") return { declined: "name the card to lock with on.record" }
+    if (now.locked) return { declined: "the card is locked already" }
+    return { next: { ...now, locked: true as const }, result: {} }
+  },
 })
 export const CARD_UNLOCK = kit.defineAction({
   id: "card-unlock",
@@ -75,7 +82,8 @@ export const CARD_UNLOCK = kit.defineAction({
   target: CARD.id,
   args: z.strictObject({}),
   run: now => {
-    if (now === "none" || !now.locked) return null
+    if (now === "none") return { declined: "name the card to unlock with on.record" }
+    if (!now.locked) return { declined: "the card is not locked" }
     const { locked: _, ...rest } = now
     return { next: rest, result: {} }
   },
@@ -109,7 +117,7 @@ export const CARD_ADD = kit.defineAction({
     const taken = Object.keys(ctx.keys?.[CARD.id] ?? {}).length > 0
     if (taken) return { declined: `a card named ${args.name} already exists` }
     const id = ctx.newId()
-    if (!ctx.number) return null // 番号を振る種類のアクションだけが受け取る
+    if (!ctx.number) return { declined: "no card number is given to this action" } // 番号を振る種類のアクションだけが受け取る
     const no = ctx.number("all")
     return { next: { id, name: args.name, no, ...(args.shelf ? { shelf: args.shelf } : {}) }, result: { card: id, no } }
   },
@@ -124,7 +132,7 @@ export const CARD_RENAME = kit.defineAction({
   reads: args => [SAME_NAME(args.name)],
   args: z.strictObject({ name: z.string().trim().min(1).max(40) }),
   run: (now, args, ctx) => {
-    if (now === "none") return null
+    if (now === "none") return { declined: "name the card to rename with on.record" }
     const taken = Object.keys(ctx.keys?.[CARD.id] ?? {}).some(id => id !== now.id)
     if (taken) return { declined: `a card named ${args.name} already exists` }
     return { next: { ...now, name: args.name }, result: {} }
@@ -138,5 +146,6 @@ export const CARD_REMOVE = kit.defineAction({
   aiDescription: "Remove the card named by on.record. Its number is not reused.",
   target: CARD.id,
   args: z.strictObject({}),
-  run: now => (now === "none" ? null : { next: "removed", result: {} }),
+  run: now =>
+    now === "none" ? { declined: "name the card to remove with on.record" } : { next: "removed", result: {} },
 })

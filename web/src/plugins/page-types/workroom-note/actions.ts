@@ -14,7 +14,7 @@ import {
   type RecordReader,
   workroomOfActor,
 } from "../../../plugin-api"
-import { CANNOT_WRITE, isWorkroomPage, withWorkroomBook, workerBookReadsOf } from "../../base"
+import { isWorkroomPage, withWorkroomBook, workerBookReadsOf } from "../../base"
 import { kit } from "./kit"
 import { ADMIN_ROLE, charsOf, linesOfPage, NOTE_LINE, type NoteLine, noteLineOf, overLimitOf } from "./line"
 import { isAdminKind, NOTE_KIND, type NoteKind, noteKindOf, WORKROOM_NOTE } from "./note"
@@ -147,7 +147,6 @@ export const NOTE_LINE_ADD = kit.defineAction({
     const room = roomOf(ctx, args.workroom)
     if (typeof room !== "string") return room
     const made = notePageIn(library, room, args.kind, ctx)
-    if (made === CANNOT_WRITE) return null
     if ("declined" in made) return made
     const line: NoteLine = { id: ctx.newId(), workroom: room, page: made.result, text: args.text, at: ctx.now }
     const over = overLimit(ctx, args.kind, linesOfPage(finderIn(ctx), made.result), line)
@@ -197,7 +196,7 @@ export const NOTE_LINE_UPDATE = kit.defineAction({
     const room = roomOf(ctx, line.workroom)
     if (typeof room !== "string") return room
     const to = args.kind === undefined ? { next: library, page: line.page } : moveTo(library, room, args.kind, ctx)
-    if (to === null || "declined" in to) return to
+    if ("declined" in to) return to
     const kind = args.kind ?? from
     const changed: NoteLine = { ...line, page: to.page, text: args.text ?? line.text, at: ctx.now }
     const over = kind && overLimit(ctx, kind, linesOfPage(finderIn(ctx), to.page), changed)
@@ -206,10 +205,9 @@ export const NOTE_LINE_UPDATE = kit.defineAction({
   },
 })
 
-// 区分 kind のノートへ移すときの、書いた書庫と移す先のページ（書けなければ null）
+// 区分 kind のノートへ移すときの、書いた書庫と移す先のページ（書けなければ断る）
 function moveTo(library: Library, room: string, kind: NoteKind, ctx: ActionContext) {
   const made = notePageIn(library, room, kind, ctx)
-  if (made === CANNOT_WRITE) return null
   return "declined" in made ? made : { next: made.next, page: made.result }
 }
 

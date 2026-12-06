@@ -4,6 +4,7 @@
 import { z } from "zod"
 import {
   type CoreCatalog,
+  type Declined,
   type ItemPage,
   type PlacedShape,
   pageType,
@@ -48,11 +49,21 @@ export const placeableOn = (catalog: CoreCatalog, page: ItemPage, item: string):
 
 const round = (n: number): number => Math.round(n * 100) / 100
 
-// slide の形 id を f で置き換えたページ。形が無いか、f が null か、合わなければ null
-function change(catalog: CoreCatalog, page: ItemPage, id: string, f: (shape: Shape) => Shape | null): ItemPage | null {
+// 断り（返す値の形を Declined に決め、run の結果の型に undefined を混ぜない）
+const refused = (declined: string): Declined => ({ declined })
+
+// slide の形 id を f で置き換えたページ。形が無いか、f が null か、合わなければ断る
+function change(
+  catalog: CoreCatalog,
+  page: ItemPage,
+  id: string,
+  f: (shape: Shape) => Shape | null,
+): ItemPage | Declined {
   const now = shapes(page).find(s => s.id === id)
-  const next = now && f(now)
-  if (!next || !fits(catalog, next)) return null
+  if (!now) return refused(`there is no item ${id} on the page's slide`)
+  const next = f(now)
+  if (!next) return refused(`item ${id} has no size to change`)
+  if (!fits(catalog, next)) return refused(`the result does not fit the props of item ${id} (${now.item})`)
   return withSlide(
     page,
     shapes(page).map(s => (s.id === id ? next : s)),
@@ -79,10 +90,16 @@ export const SLIDE_PLACE = kit.defineAction({
   permissionScope: "page",
   run: (page, args, ctx) => {
     const def = ctx.catalog.items.get(args.item)
-    if (def?.kind !== "shape" || !placeableOn(ctx.catalog, page, args.item)) return null
+    if (def?.kind !== "shape" || !placeableOn(ctx.catalog, page, args.item))
+      return refused(
+        def?.kind !== "shape"
+          ? `${args.item} is not an item drawn on a slide`
+          : `page type ${page.type} does not allow ${args.item} on its slide`,
+      )
     // 大きさが項目で決まる形（大きさを項目に写す形）は、w・h を受けず、書かない
     const writes = writesSize(ctx.catalog, args.item)
-    if (writes && (args.w !== undefined || args.h !== undefined)) return null
+    if (writes && (args.w !== undefined || args.h !== undefined))
+      return refused(`${args.item} takes its size from its props: give no w or h`)
     const shape: Shape = {
       id: nextItemId(page, ctx.newId),
       x: args.at?.x ?? 0,
@@ -91,7 +108,7 @@ export const SLIDE_PLACE = kit.defineAction({
       ...(writes ? {} : { w: args.w ?? def.size.w, h: args.h ?? def.size.h }),
       props: { ...(args.props ?? {}) },
     }
-    if (!fits(ctx.catalog, shape)) return null
+    if (!fits(ctx.catalog, shape)) return refused(`the props do not fit ${args.item} (see actions for the item)`)
     return { next: withSlide(page, [...shapes(page), shape]), result: { item: shape.id } }
   },
 })
@@ -111,7 +128,7 @@ export const SLIDE_MOVE = kit.defineAction({
   permissionScope: { item: "item" },
   run: (page, args, ctx) => {
     const next = change(ctx.catalog, page, args.item, s => ({ ...s, x: args.at.x, y: args.at.y }))
-    return next && { next, result: {} }
+    return "declined" in next ? next : { next, result: {} }
   },
 })
 
@@ -132,7 +149,7 @@ export const SLIDE_RESIZE = kit.defineAction({
   }),
   permissionScope: { item: "item" },
   run: (page, args, ctx) => {
-    if (args.w === undefined && args.h === undefined) return null
+    if (args.w === undefined && args.h === undefined) return refused("give w or h")
     const next = change(ctx.catalog, page, args.item, s => {
       const now = placedSize(ctx.catalog, s as PlacedShape)
       if (now === NO_SIZE) return null
@@ -153,7 +170,7 @@ export const SLIDE_RESIZE = kit.defineAction({
       const props = scaled ? { ...s.props, fontSize: scaledFontSize(fontSize, w, oldW) } : s.props
       return { ...s, ...at, w: round(w), h: round(h), props }
     })
-    return next && { next, result: {} }
+    return "declined" in next ? next : { next, result: {} }
   },
 })
 
@@ -181,7 +198,7 @@ export const SLIDE_UPDATE = kit.defineAction({
       }
       return { ...s, props }
     })
-    return next && { next, result: {} }
+    return "declined" in next ? next : { next, result: {} }
   },
 })
 
@@ -201,10 +218,13 @@ export const SLIDE_REORDER = kit.defineAction({
   run: (page, args) => {
     const list = shapes(page)
     const from = list.findIndex(s => s.id === args.item)
-    if (from < 0) return null
+    if (from < 0) return refused(`there is no item ${args.item} on the page's slide`)
     const last = list.length - 1
     const to = { front: last, back: 0, forward: Math.min(from + 1, last), backward: Math.max(from - 1, 0) }[args.to]
-    if (to === from) return null
+    if (to === from)
+      return refused(
+        `item ${args.item} is at the ${args.to === "front" || args.to === "forward" ? "front" : "back"} already`,
+      )
     const rest = list.filter((_, i) => i !== from)
     const item = list[from] as Shape
     return { next: withSlide(page, [...rest.slice(0, to), item, ...rest.slice(to)]), result: {} }
@@ -221,7 +241,7 @@ export const SLIDE_REMOVE = kit.defineAction({
   args: z.strictObject({ item: z.string().min(1) }),
   permissionScope: { item: "item" },
   run: (page, args) => {
-    if (!shapes(page).some(s => s.id === args.item)) return null
+    if (!shapes(page).some(s => s.id === args.item)) return refused(`there is no item ${args.item} on the page's slide`)
     return {
       next: withSlide(
         page,

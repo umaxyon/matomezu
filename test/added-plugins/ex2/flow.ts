@@ -37,7 +37,7 @@ export const ANSWER = kit.defineAction({
   permissionScope: { item: "item" },
   run: (page, args) => {
     const item = page.items?.find(i => i.id === args.item)
-    if (item?.item !== DIAMOND.id) return null
+    if (item?.item !== DIAMOND.id) return { declined: "item is not a decision on the page" }
     const items = page.items?.map(i => (i === item ? { ...item, props: { ...item.props, answer: args.answer } } : i))
     return { next: { ...page, items }, result: {} }
   },

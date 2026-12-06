@@ -91,24 +91,71 @@ export function holdsNewReference(folders: Folders, book: string): boolean {
 
 // of が、参照エントリで新しく指せる物か: フォルダの並びに of の種類で在り、書庫の見える所に居て、バックヤードの外に居て、
 // ページならバインダに入っていない（置くブックとの関係は見ない。フォルダの表だけで読む）
-export function referableTarget(folders: Folders, of: ReferenceEntry["of"]): boolean {
-  if (placeOf(folders, of.id)?.ref.kind !== of.kind || !inSight(folders, of.id) || inBackyard(folders, of.id))
-    return false
-  return of.kind === "binder" || foldersOver(folders, of.id)[0]?.folderRole !== "binder"
-}
+export const referableTarget = (folders: Folders, of: ReferenceEntry["of"]): boolean =>
+  targetCheck(folders, of) === REFERABLE
 
 // ブック book に、of を指す参照エントリを置けるか: 新しく置いた物に newReferencesHold が求める事を満たし、of を指す参照エントリをまだ持たない
-export function referable(library: Library, book: string, of: ReferenceEntry["of"]): boolean {
-  return referableIn(library.folders, book, of) && targetOf(library, { kind: "reference", id: "", of }) !== undefined
-}
+export const referable = (library: Library, book: string, of: ReferenceEntry["of"]): boolean =>
+  referenceCheck(library, book, of) === REFERABLE
 
 // referable を、フォルダの表だけで答える（書庫の画面のコマンドとビューが、参照エントリを置くために選んでいる間に選べる行を決める。ページの行を持たないので、
 // ページはフォルダの並びに在れば在ると見る）
-export function referableIn(folders: Folders, book: string, of: ReferenceEntry["of"]): boolean {
+export const referableIn = (folders: Folders, book: string, of: ReferenceEntry["of"]): boolean =>
+  referenceCheckIn(folders, book, of) === REFERABLE
+
+// referable などの答えの訳: 置ける（REFERABLE）か、置けない訳。
+// not-book は book がブックでない、book-out-of-sight は book がゴミ箱か読めない物のフォルダに居る、book-in-backyard は book がバックヤードに居る、
+// referred-already は book が of を指す参照エントリをもう持つ、no-target は of の種類でフォルダの並びに無い、target-out-of-sight は of がゴミ箱か読めない物のフォルダに居る、
+// target-in-backyard は of がバックヤードに居る、page-in-binder は of がバインダの中のページ、inside-book は of が book の中に居る、target-unread は of の行が書庫の表に無い
+export const REFERABLE = "referable"
+export type NotReferable =
+  | "not-book"
+  | "book-out-of-sight"
+  | "book-in-backyard"
+  | "referred-already"
+  | "no-target"
+  | "target-out-of-sight"
+  | "target-in-backyard"
+  | "page-in-binder"
+  | "inside-book"
+  | "target-unread"
+
+// referable と同じ決まりで、置けるなら REFERABLE、置けなければ当たった訳
+export function referenceCheck(
+  library: Library,
+  book: string,
+  of: ReferenceEntry["of"],
+): typeof REFERABLE | NotReferable {
+  const why = referenceCheckIn(library.folders, book, of)
+  if (why !== REFERABLE) return why
+  return targetOf(library, { kind: "reference", id: "", of }) === undefined ? "target-unread" : REFERABLE
+}
+
+// referableIn と同じ決まりで、置けるなら REFERABLE、置けなければ当たった訳
+export function referenceCheckIn(
+  folders: Folders,
+  book: string,
+  of: ReferenceEntry["of"],
+): typeof REFERABLE | NotReferable {
   const holder = folders[book]
-  if (holder?.folderRole !== "book" || !holdsNewReference(folders, book)) return false
-  if (holder.lineup.some(r => r.kind === "reference" && r.of.id === of.id)) return false
-  return referableTarget(folders, of) && liesApart(folders, book, of)
+  if (holder?.folderRole !== "book") return "not-book"
+  if (!inSight(folders, book)) return "book-out-of-sight"
+  if (inBackyard(folders, book)) return "book-in-backyard"
+  if (holder.lineup.some(r => r.kind === "reference" && r.of.id === of.id)) return "referred-already"
+  const target = targetCheck(folders, of)
+  if (target !== REFERABLE) return target
+  return foldersOver(folders, of.id).some(f => f.id === book) ? "inside-book" : REFERABLE
+}
+
+// referableTarget と同じ決まりで、指せるなら REFERABLE、指せなければ当たった訳
+function targetCheck(
+  folders: Folders,
+  of: ReferenceEntry["of"],
+): typeof REFERABLE | "no-target" | "target-out-of-sight" | "target-in-backyard" | "page-in-binder" {
+  if (placeOf(folders, of.id)?.ref.kind !== of.kind) return "no-target"
+  if (!inSight(folders, of.id)) return "target-out-of-sight"
+  if (inBackyard(folders, of.id)) return "target-in-backyard"
+  return of.kind === "binder" || foldersOver(folders, of.id)[0]?.folderRole !== "binder" ? REFERABLE : "page-in-binder"
 }
 
 // 参照エントリ ref を開いて見せるページの id: ページを指すならそのページ、バインダを指すなら、選んだページ chosen（そのバインダに無ければ最初のページ）。

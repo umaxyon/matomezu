@@ -41,7 +41,8 @@ export const REFRESH_REQUEST = kit.defineAction({
   args: z.strictObject({}),
   run: (library, _args, ctx) => {
     const room = workroomOfActor(ctx.actor)
-    if (room === NO_WORKROOM) return null
+    if (room === NO_WORKROOM)
+      return { declined: "you are not in a workroom: only an AI in a workroom has its conversation cleared" }
     const read = readerIn(ctx)
     const record = workroomIn(read, room)
     // レコードが無い引継ぎ対象チケット（作業のプラグインを止めた間など）は、無いのと同じに扱い、外す

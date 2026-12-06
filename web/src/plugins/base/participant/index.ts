@@ -11,6 +11,7 @@ import { z } from "zod"
 import type { ActionContext } from "../../../core/def/action"
 import { PARTICIPANT_STATES } from "../../../core/def/subject"
 import type { MessageKey } from "../../../core/i18n/i18n"
+import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import { BIRD_IDS } from "../birds"
 import { BIRD_PALETTE_IDS } from "../birds/colors"
@@ -151,7 +152,7 @@ export const PARTICIPANT_REQUEST = kit.defineAction({
   runsWhenAIJoins: "make-participant",
   args: REQUEST_ARGS,
   run: (now, args, ctx) => {
-    if (now !== "none") return null
+    if (now !== "none") return { declined: "this makes a new participant: leave on out" }
     const all = indexKeyRowsIn(ctx, PARTICIPANT.id)
     if (all.some(p => p.keys.link === args.link)) return { declined: "a participant has the link already" }
     if (all.filter(p => p.keys.state === "requested").length >= PARTICIPANTS_LIMIT)
@@ -185,7 +186,13 @@ export const PARTICIPANT_REJOIN = kit.defineAction({
   userOnly: true,
   args: REQUEST_ARGS.partial({ link: true }), // 参加の id で頼み直したときは link が無いことがある
   run: (now, args) => {
-    if (now === "none" || now.state === "requested") return null
+    if (now === "none" || now.state === "requested")
+      return {
+        declined:
+          now === "none"
+            ? "name the joined participant with on.record"
+            : `the participant ${idInText(now.id)} is requested, not joined: only a joined participant rejoins`,
+      }
     const next: Participant = {
       ...now,
       env: args.env,
@@ -256,7 +263,13 @@ export const PARTICIPANT_ACCEPT = kit.defineAction({
     }),
   ]),
   run: (now, args, ctx) => {
-    if (now === "none" || now.state !== "requested") return null
+    if (now === "none" || now.state !== "requested")
+      return {
+        declined:
+          now === "none"
+            ? "name the requested participant to accept with on.record"
+            : `the participant ${idInText(now.id)} has joined already: only a requested participant is accepted`,
+      }
     const { wantedName: _, adeWorkspace: _o, ...rest } = now
     const joined = (workroom: string): Participant => ({ ...rest, state: "joined", workroom, joinedAt: ctx.now })
     // 管理者がいなければ、入れたワークルームに管理者の印を付ける
@@ -317,7 +330,13 @@ export const PARTICIPANT_ACCEPT = kit.defineAction({
 
 // 断り・キャンセルの中身: 要求中の参加者だけを消す（痕跡は残さない）。どちらで終えたかは、常駐がアクションの役で見分ける
 const dropRequested = (now: Participant | "none") =>
-  now === "none" || now.state !== "requested" ? null : { next: "removed" as const, result: {} }
+  now === "none"
+    ? { declined: "name the requested participant with on.record" }
+    : now.state !== "requested"
+      ? {
+          declined: `the participant ${idInText(now.id)} has joined already: remove it with participant-remove`,
+        }
+      : { next: "removed" as const, result: {} }
 
 export const PARTICIPANT_DECLINE = kit.defineAction({
   id: "participant-decline",
@@ -351,7 +370,8 @@ export const PARTICIPANT_REMOVE = kit.defineAction({
   userOnly: true,
   runsWhenAIEnds: true,
   args: z.strictObject({}),
-  run: now => (now === "none" ? null : { next: "removed", result: {} }),
+  run: now =>
+    now === "none" ? { declined: "name the participant to remove with on.record" } : { next: "removed", result: {} },
 })
 
 export const WORKROOM_ADD = kit.defineAction({
@@ -364,7 +384,7 @@ export const WORKROOM_ADD = kit.defineAction({
   userOnly: true,
   args: z.strictObject({ name: NAME, ...BIRD_ARGS }),
   run: (now, args, ctx) => {
-    if (now !== "none") return null
+    if (now !== "none") return { declined: "this adds a new workroom: leave on out" }
     if (indexKeyRowsIn(ctx, WORKROOM.id).length > 0) return { declined: `a workroom named ${args.name} already exists` }
     const room: Workroom = {
       id: ctx.newId(),
@@ -388,7 +408,7 @@ export const WORKROOM_UPDATE = kit.defineAction({
   userOnly: true,
   args: z.strictObject({ name: NAME.optional(), bird: BIRD_ARGS.bird.optional(), palette: BIRD_ARGS.palette }),
   run: (now, args, ctx) => {
-    if (now === "none") return null
+    if (now === "none") return { declined: "name the workroom to change with on.record" }
     if (args.name !== undefined && indexKeyRowsIn(ctx, WORKROOM.id).some(w => w.id !== now.id))
       return { declined: `a workroom named ${args.name} already exists` }
     return {
@@ -415,7 +435,7 @@ export const WORKROOM_REMOVE = kit.defineAction({
   userOnly: true,
   args: z.strictObject({ occupant: OCCUPANT }),
   run: (now, args, ctx) => {
-    if (now === "none") return null
+    if (now === "none") return { declined: "name the workroom to remove with on.record" }
     const out = leaving(ctx, now.id, args.occupant)
     if (out === null) return { declined: "a participant is in the workroom" }
     return {

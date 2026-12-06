@@ -1,6 +1,6 @@
 // 郵便箱: 郵便のレコードの種類（対象の定義 mail）と、郵便を 1 通足すアクションが使う処理（上限を守って古い郵便を消す）
 import { type Actor, isAI, isPairedHost, NO_WORKROOM, workroomOfActor } from "../../../core/actor"
-import type { ActionContext, AIEditTicketChange, RecordRead } from "../../../core/def/action"
+import type { ActionContext, AIEditTicketChange, Declined, RecordRead } from "../../../core/def/action"
 import { idInText } from "../../../core/id-in-text"
 import { inOrder } from "../../../core/record-keys"
 import { NO_RECORD, RECORDS_MAX, type Records } from "../../../core/records"
@@ -133,17 +133,21 @@ function senderOf(ctx: ActionContext): Pick<Mail, "senderKind" | "fromHost"> | n
 
 // 郵便を 1 通足すアクション（mail-send・proposal-send・mail-receive）が返す物: 足す郵便（id と届いた順の番号を振り、送り手を行った者から決める〈senderOf〉）と、上限を守るために消す古い郵便と、
 // 消す郵便の種類が答えた AI 編集チケットの変え方（removed.ts。足す郵便のアクションが返す aiEditTickets に入れる）。
-// 郵便を writes に書いたアクションは、ctx の number を、郵便の番号を受け取る形（mailNumbered）にして渡す。今ある郵便は、索引キーだけを ctx.keys から読み（アクションの reads に READS_MAILBOX_KEYS を書く）、消す郵便だけ中身を ctx.record で読む。番号を受け取れないか、送り手が決まらなければ null
+// 郵便を writes に書いたアクションは、ctx の number を、郵便の番号を受け取る形（mailNumbered）にして渡す。今ある郵便は、索引キーだけを ctx.keys から読み（アクションの reads に READS_MAILBOX_KEYS を書く）、消す郵便だけ中身を ctx.record で読む。番号を受け取れないか、送り手が決まらなければ、何が無いかを添えて断る
 export function mailAdded(
   ctx: ActionContext,
   mail: Omit<Mail, "id" | "order" | "sender" | "senderKind" | "fromHost">,
-): {
-  next: Mail
-  others: readonly { id: string; record: "removed" }[]
-  aiEditTickets: readonly AIEditTicketChange[]
-} | null {
+):
+  | {
+      next: Mail
+      others: readonly { id: string; record: "removed" }[]
+      aiEditTickets: readonly AIEditTicketChange[]
+    }
+  | Declined {
   const from = senderOf(ctx)
-  if (!ctx.number || !from) return null
+  if (!ctx.number)
+    return { declined: "the mail got no number; this is a fault of the action, not of the request: tell the user" }
+  if (!from) return { declined: "a paired host sends mail only as its own user, and this did not come from its user" }
   const mailbox: MailKeys[] = inOrder(indexKeyRowsIn(ctx, MAIL.id), { key: "order", dir: "asc" }).map(m => ({
     id: m.id,
     seen: m.keys.seenAt !== undefined,

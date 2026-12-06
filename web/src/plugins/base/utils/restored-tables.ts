@@ -1,5 +1,6 @@
 // ページとフォルダの表を、行ごとの置き直す値（core/patch.ts の Patch）で確かめて置き直す: ほかの変更とぶつかれば断り、行った後にエントリとその中身の食い違いを落とす
 
+import type { Declined } from "../../../core/def/action"
 import {
   type AnyEntryRef,
   type Folder,
@@ -33,18 +34,22 @@ function toPutBackRows(
 }
 
 // 表 tables に、ページとフォルダごとの置き直す値 patches を行った表（中身が何も変わらなければ tables のまま）。置き直すのは、反対側の値のままの所だけ
-// （もう置き直す側の値の所は飛ばす）。どちらの値でもない所が 1 つでも在れば null（ほかの変更とぶつかった。上から置くと、その変更を消す）。
-// 無かった行を丸ごと置く値は、今 同じ中身の行が在れば済んでいるとして飛ばし、違う中身の行が在れば null。
+// （もう置き直す側の値の所は飛ばす）。どちらの値でもない所が 1 つでも在れば CLASH（ほかの変更とぶつかった。上から置くと、その変更を消す）。
+// 無かった行を丸ごと置く値は、今 同じ中身の行が在れば済んでいるとして飛ばし、違う中身の行が在れば CLASH。置き直した並びのエントリが、ほかの並びにも在れば PLACED_TWICE。
 // ページとフォルダは別々に置き直すので、行った後に、エントリとその中身が食い違う所を落とす: 中身が表に無いエントリは並びから外し、
-// どのフォルダ（ブックを含む）の並びからもたどれないページとバインダは表から外す。落とすのは patches の挙げた行の中だけで、ほかの行に及ぶなら null
-export function restoredTables(tables: Library, patches: RowPatches): Library | null {
+// どのフォルダ（ブックを含む）の並びからもたどれないページとバインダは表から外す。落とすのは patches の挙げた行の中だけで、ほかの行に及ぶなら TOUCHES_OTHERS
+const PLACED_TWICE = "placed-twice"
+const TOUCHES_OTHERS = "touches-others"
+export type NotRestored = typeof CLASH | typeof PLACED_TWICE | typeof TOUCHES_OTHERS
+export const isNotRestored = (v: Library | NotRestored): v is NotRestored => typeof v === "string"
+export function restoredTables(tables: Library, patches: RowPatches): Library | NotRestored {
   const pagesBack = toPutBackRows(tables.pages, patches.pages)
   const foldersBack = toPutBackRows(tables.folders, patches.folders)
-  if (pagesBack === CLASH || foldersBack === CLASH) return null
+  if (pagesBack === CLASH || foldersBack === CLASH) return CLASH
   const pages = patched(tables.pages, pagesBack)
   const folders = patched(tables.folders, foldersBack)
   if (pages === tables.pages && folders === tables.folders) return tables
-  if (placedTwice(folders, Object.keys(foldersBack))) return null
+  if (placedTwice(folders, Object.keys(foldersBack))) return PLACED_TWICE
   // 書庫ホーム・フォルダ・ブックからたどれるエントリだけを残す（中身の無いエントリは、並びから外す）
   const kept: Record<string, Folder> = {}
   const reached = new Set<string>()
@@ -87,8 +92,22 @@ export function restoredTables(tables: Library, patches: RowPatches): Library | 
   }
   // 落とすのが、置き直す値の挙げていない行（ほかの変更が動かした先の並びなど）に及ぶなら、ぶつかった
   if (touchesOthers(pages, next.pages, patches.pages) || touchesOthers(folders, next.folders, patches.folders))
-    return null
+    return TOUCHES_OTHERS
   return sameRows(tables.pages, next.pages) && sameRows(tables.folders, next.folders) ? tables : next
+}
+
+// 置き直せない訳 why（restoredTables の答え）の、AI に見せる断り
+export function notRestoredDeclined(why: NotRestored): Declined {
+  switch (why) {
+    case CLASH:
+      return { declined: "another change has changed what this step changed since, so it is not put back" }
+    case PLACED_TWICE:
+      return {
+        declined: "another change has put an entry this step puts back in another place since, so it is not put back",
+      }
+    case TOUCHES_OTHERS:
+      return { declined: "putting it back would also change entries this step did not change, so it is not put back" }
+  }
 }
 
 // フォルダ touched の並びのエントリのどれかが、表 folders のほかのフォルダの並びにも在るか（置き直した並びが、ほかの変更が動かした先と同じエントリを持つ）

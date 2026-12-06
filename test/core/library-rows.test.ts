@@ -24,7 +24,7 @@ const TRASH = defineAction({
   args: z.strictObject({ entry: z.string() }),
   run: (library, args, ctx) => {
     const next = trashedEntry(library, args.entry, ctx.now)
-    return isMoveRefusal(next) ? null : { next, result: {} }
+    return isMoveRefusal(next) ? { declined: `cannot trash: ${next}` } : { next, result: {} }
   },
 })
 const RESTORE = defineAction({
@@ -36,7 +36,7 @@ const RESTORE = defineAction({
   args: z.strictObject({ entry: z.string() }),
   run: (library, args) => {
     const next = restoredEntry(library, args.entry, HOME_ID)
-    return isMoveRefusal(next) ? null : { next, result: {} }
+    return isMoveRefusal(next) ? { declined: `cannot restore: ${next}` } : { next, result: {} }
   },
 })
 // ゴミ箱から出るブックを止める認可ステップ（受けた置き場所の変化を覚える）
@@ -132,7 +132,7 @@ test("置き場所が変わったブックは、値が変わらなくても認�
 })
 
 test("書庫が対象のアクションが、形に合わない書庫ホームの行を返したら断る", () => {
-  expect(run(library(b1), BREAK.id, {}, ctx)).toEqual({ ok: false, reason: "refused" })
+  expect(run(library(b1), BREAK.id, {}, ctx)).toMatchObject({ ok: false, reason: "refused" })
 })
 
 test("ゴミ箱の外で動いたブックは、値が変わらなくても認可ステップが moved を受ける（フォルダごと動かした中のブックも。動かなかったブックには問わない）", () => {

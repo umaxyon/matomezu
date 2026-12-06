@@ -482,7 +482,6 @@ export {
   type AiDrawnPage,
   addPageIn,
   aiDrawnOfPage,
-  CANNOT_WRITE,
   type NewPageArgs,
   type NewPageResult,
   NO_AI_DRAWN,

@@ -163,10 +163,10 @@ test("新しく足すページの id が、世界のほかのブックにもう�
       ctx(ids),
     )
   // b1 のページの id と重なる
-  expect(add(["p1"])).toEqual({ ok: false, reason: "refused" })
+  expect(add(["p1"])).toMatchObject({ ok: false, reason: "refused" })
   // b1 のバインダの id、ブックの id とも重ならない
-  expect(add(["f1"])).toEqual({ ok: false, reason: "refused" })
-  expect(add(["b1"])).toEqual({ ok: false, reason: "refused" })
+  expect(add(["f1"])).toMatchObject({ ok: false, reason: "refused" })
+  expect(add(["b1"])).toMatchObject({ ok: false, reason: "refused" })
   const done = add(["fresh"])
   expect(done).toMatchObject({ ok: true, result: { page: "fresh" } })
   if (!done.ok) return
