@@ -106,8 +106,8 @@ test("範囲は狭いものから引き、右クリックのメニュー・右�
   expect(keyScopes({ menu: false, dialog: false }, ["a:panel"])).toEqual(["a:panel", "stage", "global"])
   expect(keyScopes({ menu: false, dialog: true })).toEqual(["dialog"])
   expect(keyScopes({ menu: true, dialog: true })).toEqual(["menu"])
-  // 右プレスメニューが開いている間は picker だけ（プレゼンテーションの範囲・stage・global は見ない）
-  expect(keyScopes({ menu: false, picker: true, dialog: false }, ["a:panel"], "b:view")).toEqual(["a:panel", "picker"])
+  // 右プレスメニューが開いている間は picker だけ（焦点を取らないので、押した所の要素が名乗った範囲・プレゼンテーションの範囲・stage・global は見ない）
+  expect(keyScopes({ menu: false, picker: true, dialog: false }, ["a:panel"], "b:view")).toEqual(["picker"])
   // カレントのステージのプレゼンテーションが名乗った範囲は、押した所の範囲のあと、ステージの範囲の前（ダイアログ・メニューの間は探さない）
   expect(keyScopes({ menu: false, dialog: false }, ["a:panel"], "b:view")).toEqual([
     "a:panel",
