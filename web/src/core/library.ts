@@ -9,6 +9,7 @@ import {
   type Outermost,
   openableBookMetaIn,
   outermostOf,
+  outOfSight,
   outsideBinderIn,
   outsideBinderMetaIn,
   outsidePageIn,
@@ -28,7 +29,7 @@ export interface LibraryAndBooks extends Library {
 // ブックの外のページ 1 枚ならそのページ自身）。ゴミ箱の中・読めない物・無いページは undefined
 export function openablePage(from: LibraryAndBooks, id: string): { outermost: Outermost; page: ItemPage } | undefined {
   const outermost = outermostOf(from, id)
-  if (outermost === NO_OUTERMOST) return undefined
+  if (outermost === NO_OUTERMOST || outOfSight(from, id)) return undefined
   const book = outermost.kind === "book" ? from.books[outermost.id] : undefined
   const page =
     outermost.kind === "book"
@@ -42,7 +43,7 @@ export function openablePage(from: LibraryAndBooks, id: string): { outermost: Ou
 // openablePage と同じ決まりで、ページメタを引く（中身を持っていない物も。開くのは、これで足りる）
 export function openablePageMeta(from: Library, id: string): { outermost: Outermost; page: PageMeta } | undefined {
   const outermost = outermostOf(from, id)
-  if (outermost === NO_OUTERMOST) return undefined
+  if (outermost === NO_OUTERMOST || outOfSight(from, id)) return undefined
   const book = outermost.kind === "book" ? openableBookMetaIn(from, outermost.id) : undefined
   const found = book ? findPage(book, id) : NO_PAGE
   const page =

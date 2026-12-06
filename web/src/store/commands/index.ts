@@ -1,6 +1,7 @@
 // インスタンスのコマンドを引き、呼ばれた場所の様子からコマンドを出すか・押せるかを決める操作
 
 import { type Actor, isVisitor } from "../../core/actor"
+import { shownFoldersOf } from "../../core/book"
 import type { CommandId, CommandTable } from "../../core/catalog"
 import { windowClipOf } from "../../core/clipboard"
 import type { CoreCatalog } from "../../core/core-catalog"
@@ -146,6 +147,9 @@ export function screenCommandContext(
     toolUsable: toolUsableAt(catalog, controlCenter, state, at, actor),
     libraryHistory: state.history[LIBRARY_HISTORY] ?? NO_HISTORY,
     folders: state.folders,
+    get shownFolders() {
+      return shownFoldersOf(state)
+    },
     pageTitle: page => titleOf(state, "page", page, namingOf(catalog, settings)) ?? NO_NAME,
     pageOf: page => openablePage(state, page)?.page ?? NO_PAGE,
     pageMeta: page => openablePageMeta(state, page)?.page ?? NO_PAGE,

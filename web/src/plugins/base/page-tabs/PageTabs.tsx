@@ -6,7 +6,7 @@
 // タブはドラッグで並べ替えられる（useTabDrag。アクション page-move・binder-move・reference-move）。掴んだタブは元の所で薄くなり、写しがポインタに付き、落とす所に線が出る
 
 import { useLayoutEffect, useRef } from "react"
-import { lineupOf, NO_BINDER } from "../../../core/book"
+import { lineupOf, NO_BINDER, shownLineupOf } from "../../../core/book"
 import type { Library } from "../../../core/folders"
 import type { LineupEntry } from "../../../core/schema/book"
 import {
@@ -83,10 +83,11 @@ export function PageTabs() {
   const { pageTypeIcons, binderTypeIcons } = useUiCatalog()
   const t = useMessages(kit)
   const list = useRef<HTMLDivElement | null>(null)
-  const lineup = book ? lineupOf(book) : []
+  const lineup = book ? lineupOf(shownLineupOf(book)) : []
   const tabDrag = useTabDrag(
     list,
     lineup.map(e => e.id),
+    book ? lineupOf(book).map(e => e.id) : [],
     "x",
     new Set(lineup.flatMap(e => (e.kind === "binder" ? [e.id] : []))),
     new Set(lineup.flatMap(e => (e.kind === "reference" ? [e.id] : []))),

@@ -4,7 +4,7 @@
 
 import { type CoreCatalog, pageType } from "./core-catalog"
 import { placeOf } from "./entries"
-import { isOpenRole, type Library, type PageMeta } from "./folders"
+import { type Folders, isOpenRole, type Library, type PageMeta, type Pages } from "./folders"
 import { type ItemPage, pageHolds } from "./placed"
 import type {
   AnyPage,
@@ -25,9 +25,51 @@ export function lineupOf(book: Pick<BookMeta, "id" | "lineup">): BookMeta["lineu
   return book.lineup
 }
 
-// 並び entries の名前（並びの順。参照エントリは名前を持たないので入らない。名前の重なりは、これを比べる）
+// 並び entries の名前（並びの順。参照エントリは名前を持たないので入らない。隠しページは名前の重なりに数えないので入らない。名前の重なりは、これを比べる）
 export const ownTitlesOf = (entries: readonly (BookMeta["lineup"][number] | Page)[]): string[] =>
-  entries.flatMap(e => (e.kind === "reference" ? [] : [e.title]))
+  entries.flatMap(e => (e.kind === "reference" || (e.kind === "page" && e.hidden) ? [] : [e.title]))
+
+// 並べて見せる物: 並び lineup を持つ物 holder（ブック・バインダ、書庫のフォルダの行）から、隠しページ（ページメタの hidden）を除いた物（中のバインダからも除く。隠しページだけのバインダは、空のバインダとして残る）。
+// 並びがページでなく id だけを持つ物（書庫のフォルダの行）は、ページの表 pages で隠しページかを引く。
+// 並べて見せる所（ページタブ・書庫の並び・書庫の検索・最初に開くページ・隣のページ・印刷）はこれを通し、書く・確かめる所は元の並びを読む。
+// 隠しページが無ければ holder のまま（同じ物には同じ値）
+type Lined = { readonly kind: string; readonly id: string; readonly hidden?: true; readonly lineup?: readonly Lined[] }
+const NO_PAGES: Pages = {}
+const shownKept = new WeakMap<Pages, WeakMap<object, object>>()
+export function shownLineupOf<T extends { readonly lineup: readonly object[] }>(holder: T, pages: Pages = NO_PAGES): T {
+  const kept = shownKept.get(pages) ?? new WeakMap<object, object>()
+  shownKept.set(pages, kept)
+  const hit = kept.get(holder)
+  if (hit) return hit as T
+  const lineup = holder.lineup as readonly Lined[]
+  const next = lineup.flatMap((e): Lined[] =>
+    e.kind === "page" && (e.hidden === true || pages[e.id]?.hidden === true)
+      ? []
+      : e.kind === "binder" && e.lineup
+        ? [shownLineupOf(e as Lined & T, pages)]
+        : [e],
+  )
+  const same = next.length === lineup.length && next.every((e, i) => e === lineup[i])
+  const shown = same ? holder : { ...holder, lineup: next }
+  kept.set(holder, shown)
+  return shown
+}
+
+// 書庫 library の、どのフォルダの行（ブック・バインダも）の並びも shownLineupOf にしたフォルダの表（並べて見せる書庫の画面が読む。隠しページが無ければ library.folders のまま）
+const foldersKept = new WeakMap<Pages, WeakMap<Folders, Folders>>()
+export function shownFoldersOf({ pages, folders }: Library): Folders {
+  const kept = foldersKept.get(pages) ?? new WeakMap<Folders, Folders>()
+  foldersKept.set(pages, kept)
+  const hit = kept.get(folders)
+  if (hit) return hit
+  const changed = Object.values(folders).flatMap(f => {
+    const shown = shownLineupOf(f, pages)
+    return shown === f ? [] : [[f.id, shown] as const]
+  })
+  const shown = changed.length === 0 ? folders : { ...folders, ...Object.fromEntries(changed) }
+  kept.set(folders, shown)
+  return shown
+}
 
 // このブックが持つページを、並びの順に（バインダの中のページも、バインダの所に続けて）
 export function pagesOf(book: StageLineup): readonly ItemPage[]

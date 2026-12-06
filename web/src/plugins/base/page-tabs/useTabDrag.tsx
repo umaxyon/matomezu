@@ -7,7 +7,7 @@ import { PAGE_MOVE } from "../pages/page-move"
 import { REFERENCE_MOVE } from "../pages/references"
 import { NO_VIEW_AREA, within } from "../utils"
 import { NOT_DRAGGING, type PointerDrag, usePointerDrag } from "../utils/usePointerDrag"
-import { dropIndex } from "./tab-drop"
+import { dropIndex, wholeIndexOf } from "./tab-drop"
 
 const OUTSIDE = 24 // タブの並びの外へ出たと見る px
 const NO_BINDERS: ReadonlySet<string> = new Set()
@@ -21,10 +21,12 @@ interface TabDrag {
   index: number | null
 }
 
+// ids は見せる並び（隠しページを除いた並び）の id、whole は元の並びの id（アクションに渡す位置は、元の並びで数える）。
 // binders は ids のうちバインダの id（ページタブの並びに出るバインダ）、references は参照エントリの id
 export function useTabDrag(
   list: RefObject<HTMLElement | null>,
   ids: readonly string[],
+  whole: readonly string[],
   axis: "x" | "y" = "x",
   binders: ReadonlySet<string> = NO_BINDERS,
   references: ReadonlySet<string> = NO_BINDERS,
@@ -48,8 +50,9 @@ export function useTabDrag(
 
   const pointer = usePointerDrag<string>(
     d => {
-      const index = indexAt(d)
-      if (index === null || index === ids.indexOf(d.key)) return
+      const at = indexAt(d)
+      if (at === null || at === ids.indexOf(d.key)) return
+      const index = wholeIndexOf(whole, ids, d.key, at)
       if (binders.has(d.key)) perform(BINDER_MOVE.id, { binder: d.key, index })
       else if (references.has(d.key)) perform(REFERENCE_MOVE.id, { reference: d.key, index })
       else perform(PAGE_MOVE.id, { page: d.key, index })
