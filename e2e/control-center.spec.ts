@@ -288,7 +288,7 @@ test("プロジェクトの画面の間は、あなたの枠の横に選択と�
   const box = (await frame.boundingBox())!
   expect(Math.abs(box.height - me.height)).toBeLessThan(1)
   expect(Math.abs(box.y - me.y)).toBeLessThan(1)
-  // 乗せると、道具の名前に「(右プレス)」を添えた吹き出しが、枠の下に枠で切られずに出る
+  // 乗せると、道具の名前に「(右プレス)」を添えた吹き出しが、枠の下に出る
   await tools.hover()
   const tip = tools.locator("xpath=..").getByText("選択ツール(右プレス)", { exact: true })
   await expect(tip).toBeVisible()
