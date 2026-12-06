@@ -19,7 +19,7 @@ import { BUILTIN_CONTROL_CENTER } from "./plugins"
 import { BUILTIN_UI, DEFAULT_LAYOUT, STARTUP_ERROR_LAYOUT, UNKNOWN_BROWSER_LAYOUT } from "./plugins/ui"
 import { createMatomezu } from "./store/create"
 import type { StoreOptions } from "./store/state"
-import { type LayoutDef, placeAdded, placeAddedWithWarnings, shownLayout } from "./ui/layout"
+import { type LayoutDef, placeAdded, placeAddedWithWarnings, shownLayout, withPageMenus } from "./ui/layout"
 import { type AnyPluginUi, assembleUi, assembleUiOf, undeclaredUi, withoutUi } from "./ui/plugin"
 import { MatomezuProvider } from "./ui/store-context"
 import { WindowRoot } from "./ui/WindowRoot"
@@ -101,7 +101,11 @@ const placed = placeAddedWithWarnings(DEFAULT_LAYOUT, store.plugins)
 const layout = placed.layout
 // 画面が見つけた warning をホストに知らせる（ホストが集めてログと AI に出す）: 置く所が並びに無くて置かなかったウィジェット（W016）と、UI マッピングで飛ばした物（W010）
 const screenWarnings = placed.warnings
-client.reportWarnings([...screenWarnings, ...shownLayout(layout, store.plugins, assembleUiOf(store)).warnings])
+const ui = assembleUiOf(store)
+client.reportWarnings([
+  ...screenWarnings,
+  ...shownLayout(withPageMenus(layout, ui.pageMenus), store.plugins, ui).warnings,
+])
 client.connect(store)
 // 窓を開いたときのアクション（窓の言語を、まだ選ばれていなければ設定に書くなど）を行う
 store.startWindow()
