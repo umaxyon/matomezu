@@ -1,4 +1,4 @@
-// 左の列のワークルーム/参加者の一覧。管理者の行は高く、頭に王冠。空室の行は空の丸と（空室）、準備中は鳥を薄くして（準備中）。
+// 左の列のワークルーム/参加者の一覧。管理者の行は高く、頭に王冠。管理者の行（空室も）の名前の右に、管理者のブックの本（クリックで「開く／分割で開く」、ダブルクリックで全画面）。空室の行は空の丸と（空室）、準備中は鳥を薄くして（準備中）。
 // 名前の横に、承認待ちの吹き出しと、そのワークルームから届いた答えを待つ郵便の封筒を並べる。名前の下は、参加済みと空室ではスロット workroom-row-line に置かれたウィジェットが出す（今のタスクなど。空室かも渡す）。行を選ぶボタンは行の全体に敷き、
 // その上に見た目を重ねる（スロットの物が自分のボタンを持てるように。見た目のうちボタンだけが押しを受け、ほかの所の押しは下の選ぶボタンへ通す）。
 // 行のいちばん下に、参加者の会話の今のコンテキストの量を、行幅の細い棒と数（120k。k は千）で出す（利用者の設定の物差しの 9 割以上で赤。量が分からなければ出さない）。
@@ -9,11 +9,15 @@ import { Slot, useMessages, usePluginState, useSetPluginState } from "../../../p
 import { NO_CONTEXT_USE, NO_OCCUPANT, type WorkroomRow } from "../../base"
 import {
   Band,
+  BookIcon,
   CrownIcon,
   MailNotice,
   OneLineText,
   Panel,
   PendingBalloon,
+  Tip,
+  useAdminBook,
+  useBookOpenChoice,
   useContextGauge,
   useRowSlide,
   useWorkroomRows,
@@ -74,6 +78,7 @@ export function ParticipantListView() {
                 <span className={styles.who}>
                   <span className={styles.nameLine}>
                     <OneLineText className={styles.name} text={row.room.name} />
+                    {row.admin && row.state !== "unknown" ? <AdminBookMark /> : null}
                     {row.state === "unknown" && row.admin ? (
                       <span className={styles.crownMark} role="img" aria-label={t("Administrator")}>
                         <CrownIcon width={14} />
@@ -97,6 +102,33 @@ export function ParticipantListView() {
         })}
       </ul>
     </Panel>
+  )
+}
+
+// 管理者のブックの本（まだ無ければ出さない）
+function AdminBookMark() {
+  const book = useAdminBook()
+  return book === undefined ? null : <AdminBookButton book={book} />
+}
+
+function AdminBookButton({ book }: { book: string }) {
+  const t = useMessages(kit)
+  const choice = useBookOpenChoice({ book })
+  return (
+    <>
+      <Tip text={t("Administrator's book")}>
+        <button
+          type="button"
+          className={styles.adminBook}
+          aria-label={t("Administrator's book")}
+          data-admin-book
+          onClick={choice.onClick}
+        >
+          <BookIcon size={13} />
+        </button>
+      </Tip>
+      {choice.bubble}
+    </>
   )
 }
 

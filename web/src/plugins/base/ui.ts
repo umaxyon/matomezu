@@ -257,6 +257,7 @@ export {
   CrownIcon,
   OwnBookContentsView,
   PendingBalloon,
+  useAdminBook,
   useAliveNow,
   useAskRefresh,
   useContextGauge,

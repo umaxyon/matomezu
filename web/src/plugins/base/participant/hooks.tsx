@@ -2,6 +2,7 @@
 import { useCallback, useMemo } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { isVisitor } from "../../../core/actor"
+import { backyardBookOf } from "../../../core/entries"
 import type { WorkKey } from "../../../core/folders"
 import { readerOf, sourceOf } from "../../../core/record-source"
 import type { Records } from "../../../core/records"
@@ -25,6 +26,7 @@ import {
   type Workroom,
 } from "."
 import { workroomActivityOf } from "./activity"
+import { ADMIN_BOOK, ADMIN_BOOK_KEY } from "./admin-book"
 import { CONTEXT_SCALE, type ContextGauge, contextGauge, contextScaleOf, type NO_CONTEXT_USE } from "./context-gauge"
 import { REFRESH_ASK } from "./refresh-ask"
 import { adminRoomOf, NOT_STALLED, type WorkroomRow, workroomRows } from "./rows"
@@ -206,6 +208,11 @@ export function useWorkerBook(key: WorkKey): FoundWorkerBook | typeof NO_WORKER_
     }),
   )
   return useMemo(() => (book === NO_WORKER_BOOK ? NO_WORKER_BOOK : { book, pages }), [book, pages])
+}
+
+// 管理者のブックの id（まだ無ければ undefined）。管理者を置いていなくても在る
+export function useAdminBook(): string | undefined {
+  return useMatomezuState(s => backyardBookOf({ folders: s.folders }, ADMIN_BOOK.id, ADMIN_BOOK_KEY))
 }
 
 // ワークルーム room のワーカーブック（今の作業の物。作業が無いか、ワーカーブックを持てない作業なら、ワークルーム自身の物）
