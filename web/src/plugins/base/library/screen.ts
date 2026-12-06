@@ -22,12 +22,13 @@ import {
 } from "../../../store/commands/def"
 import { NO_STAGE } from "../../../store/dialogs"
 import { kit } from "../kit"
-import { workdesksOf, workdesksReadsOf } from "../participant/workdesks"
+import { workdesksOf } from "../participant/workdesks"
 import { closeInLowerRow, expandLowerRow, openInLowerRow, stageAboveLower } from "../window/lower-row"
 import { splitOf } from "../window/split"
 import { choosingNow } from "./choosing"
 import { entryPlaceOf, type LibraryPlace, NO_LIBRARY_PLACE } from "./open-target"
-import { libraryShownOf } from "./shown-rows"
+import { shownRecordRowsOf } from "./shown-records"
+import { libraryShownOf, libraryShownReadsOf } from "./shown-rows"
 import { LIBRARY_APPEARANCE, LIBRARY_CHOOSING, LIBRARY_FOLDER, LIBRARY_PICKED, LIBRARY_QUERY } from "./state"
 
 export const LIBRARY_SCREEN = kit.defineScreen({
@@ -80,7 +81,11 @@ const placeOf = (ctx: ScreenCommandContext, args: unknown): LibraryPlace | typeo
   const parsed = placeArgs.safeParse(args)
   return parsed.success
     ? entryPlaceOf(ctx.folders, parsed.data.entry, () =>
-        libraryShownOf(ctx.catalog, workdesksOf(ctx.catalog, ctx.read, ctx.folders)),
+        libraryShownOf(
+          ctx.catalog,
+          workdesksOf(ctx.catalog, ctx.read, ctx.folders),
+          shownRecordRowsOf(ctx.catalog, ctx.read),
+        ),
       )
     : NO_LIBRARY_PLACE
 }
@@ -88,7 +93,7 @@ const placeOf = (ctx: ScreenCommandContext, args: unknown): LibraryPlace | typeo
 export const LIBRARY_PLACE_OPEN = kit.defineScreenCommand({
   id: "library-place-open",
   shownToVisitors: true,
-  readsSubjects: workdesksReadsOf,
+  readsSubjects: libraryShownReadsOf,
   title: "Open the folder in the library",
   run: (ctx, a, args: z.infer<typeof placeArgs>) => {
     const place = placeOf(ctx, args)
