@@ -34,11 +34,6 @@ async function setup(page: Page, word: string) {
     other: other.result!.ticket!,
   })
 }
-// setup のあと、プロジェクトボードを見せる（絞る前からチケットカードを見る物）
-async function setupOnBoard(page: Page, word: string) {
-  const made = await setup(page, word)
-  return made
-}
 
 test("虫メガネで左サイドパネルに横断検索が開き、全文で打つと横断検索の当たりが並び、押すとチケットスクリーンが開いてもパネルは開いたまま", async ({
   page,
@@ -81,7 +76,7 @@ test("コントロールセンターで Ctrl+Shift+F を押すと横断検索が
 
 test("開き直すと、チケットモードが残した言葉が検索する言葉の入力に戻り、全部選ばれている", async ({ page }) => {
   const word = "えらぶ"
-  const { other } = await setupOnBoard(page, word)
+  const { other } = await setup(page, word)
   const words = leftSidePanel(page).getByRole("textbox", { name: "検索する言葉" })
   // ボードが出るまでは、画面がキーを受けていない
   await expect(page.locator(`[data-card="${other}"]`)).toBeVisible()
@@ -104,7 +99,7 @@ test("チケットモードは、パネルを開いたままボードを絞り�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   const word = "ちけっと"
-  const { hit, other } = await setupOnBoard(page, word)
+  const { hit, other } = await setup(page, word)
   await expect(page.locator(`[data-card="${other}"]`)).toBeVisible()
   await page.getByRole("button", { name: "横断検索" }).click()
   const side = leftSidePanel(page)
@@ -183,7 +178,7 @@ test("絞っている間だけ題の帯に押した状態のろうとが出て�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   const word = "ろうと"
-  const { hit, other } = await setupOnBoard(page, word)
+  const { hit, other } = await setup(page, word)
   const indicator = page.locator("[data-board]").first().getByRole("button", { name: "絞り込み中（押すと解除）" })
   await expect(indicator).toHaveCount(0)
   await page.getByRole("button", { name: "横断検索" }).click()
@@ -204,7 +199,7 @@ test("隠している未分類のチケットも、絞りに合えば未分類�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   const word = "みぶんるい"
-  const { project } = await setupOnBoard(page, word)
+  const { project } = await setup(page, word)
   const hidden = await aiPerform(page, {
     action: "@matomezu/taskboard:ticket-add",
     args: { project, name: `${word}のチケット`, lane: "unsorted" },
@@ -235,7 +230,7 @@ test("パネルを開いたまま、ろうとや「検索中」の × で絞り�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   const word = "けすことば"
-  const { hit, other } = await setupOnBoard(page, word)
+  const { hit, other } = await setup(page, word)
   const indicator = page.locator("[data-board]").first().getByRole("button", { name: "絞り込み中（押すと解除）" })
   const mark = page.getByRole("status").filter({ hasText: "検索中" })
   await page.getByRole("button", { name: "横断検索" }).click()
