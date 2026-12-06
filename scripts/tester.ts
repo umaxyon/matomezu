@@ -26,11 +26,11 @@
 //      期限を過ぎたら、待っている間でも overdue を 1 度だけ書き出す（main_manager に回す）
 // lint と typecheck は誤りをファイルと誤りの文で見分け、ほかは落ちたテストで見分ける（keyOf）。
 // 状態（前に流した先頭・red・main の側の落ち・揺れた数）は queueDir の tester/state.json に持つ。書き出しは tester/last.json にも残す。
-// HISTORY には、red（赤くなった）・green（戻った）・main（main を進めた）・reverted・stuck・undecided・flaky を足す（赤い時間を測るため）
+// HISTORY には、red（赤くなった）・green（戻った）・main（main を進めた）・reverted・stuck・undecided・unrun・overdue・flaky を足す（赤い時間を測るため）
 import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
-import { busy, commonDir, fastForward, git, type Pushed, pushMain, short, withLock, withMainLock } from "./git-main"
+import { commonDir, fastForward, git, type Pushed, pushMain, short, withLock, withMainLock } from "./git-main"
 import {
   type Addressee,
   advance,
@@ -60,6 +60,7 @@ import {
   STEPS,
   type Step,
   type StepResult,
+  type Steps,
   stepCmd,
   testAll,
   unrunOf,
@@ -70,7 +71,7 @@ export const DEADLINE_HOURS = 2
 export const DEADLINE_STACK = 6
 // 同じテストがこの回数揺れたら main_manager に回す
 export const FLAKY_AGAIN = 2
-// 流しきれなかった先頭を流し直すまでの分（全部のテストの 1 回は 10 分ほど）
+// 流しきれなかった先頭を流し直すまでの分（全部のテストの 1 回は 3〜9 分ほど。2026-12-06 のログ）
 export const RETRY_MINUTES = 10
 // テスターが流すスクリプト。main と integration の間でこれが変わっていれば、overdue に出す（直しは main に入るまで効かない）
 export const TESTER_SCRIPTS = [
@@ -311,21 +312,22 @@ export const knownFailures = (common: string): Failure[] => {
 type StepOf = { step: Step; rerunnable: boolean }
 
 // 段の名前から、流す段
-function stepOf(name: string): StepOf | undefined {
-  const light = STEPS.light.find(s => s.step === name)
-  const step = light ?? (name === "go" ? STEPS.go : name === "e2e" ? STEPS.e2e : undefined)
+function stepOf(name: string, steps: Steps = STEPS): StepOf | undefined {
+  const light = steps.light.find(s => s.step === name)
+  const step = light ?? (name === "go" ? steps.go : name === "e2e" ? steps.e2e : undefined)
   return step ? { step, rerunnable: step.rerun !== undefined } : undefined
 }
 
 // テストを流す worktree の point で、落ちたテストだけを流す Probe。failures は先頭で落ちた物（keyOf で引く）
-export function probeIn(queue: string, logs: string, failures: Map<string, Failure>): Probe {
+// steps は流す段（テストは作り物を渡す）
+export function probeIn(queue: string, logs: string, failures: Map<string, Failure>, steps: Steps = STEPS): Probe {
   return async (point, keys) => {
     const dir = join(logs, "bisect", short(point))
     mkdirSync(dir, { recursive: true })
     git(queue, "checkout", "-q", "-f", "--detach", point)
     const failed = new Set<string>()
     const installLog = join(dir, "install.log")
-    if ((await runFull(STEPS.install, queue, installLog)).code !== 0)
+    if ((await runFull(steps.install, queue, installLog)).code !== 0)
       return { unrun: "bun install が落ちた", step: "install", log: installLog }
     const byStep = new Map<string, string[]>()
     for (const k of keys) {
@@ -333,7 +335,7 @@ export function probeIn(queue: string, logs: string, failures: Map<string, Failu
       if (f) byStep.set(f.step, [...(byStep.get(f.step) ?? []), k])
     }
     for (const [name, ks] of byStep) {
-      const s = stepOf(name)
+      const s = stepOf(name, steps)
       if (!s) {
         for (const k of ks) failed.add(k)
         continue
@@ -369,6 +371,11 @@ export function sortFailures(results: StepResult[]): { real: Map<string, Failure
     if (r.ok) continue
     if (r.unrun !== undefined) {
       unrun.push({ step: r.step, why: r.unrun, log: r.log })
+      continue
+    }
+    // 落ちたのに落ちた物も理由も無い結果は、流しきれなかったとする（通ったとして main を進めない）
+    if (r.failures.length === 0) {
+      unrun.push({ step: r.step, why: "落ちたが、落ちたテストを読めない", log: r.log })
       continue
     }
     const rerunnable = stepOf(r.step)?.rerunnable ?? false
@@ -426,20 +433,10 @@ function culpritOf(r: Red, entries: Entry[]): Culprit {
 }
 
 // 1 回の区切りを流して書き出しを返す。待つ（期限か先頭の動き）→ 流す（テストと bisect）→ 決める（状態と書き出し）。状態は出口で 1 回だけ保存する。
-// ほかの回が動いていれば（testerLock を持っていれば）待たずに main-side を返す
+// 1 回は testerLock を持って流す（ほかの回が動いていれば、終わるまで待つ）
 export async function once(o: TesterOptions, deps: Partial<TesterDeps> = {}): Promise<TesterReport> {
   const d = { ...DEPS, ...deps }
-  const common = commonDir(o.main)
-  const r = await withLock(testerLock(common), () => onceLocked(o, d), { wait: false })
-  if (r !== busy) return r
-  return {
-    kind: "main-side",
-    at: d.now().toISOString(),
-    integration: refOf(o.main, INTEGRATION_REF) ?? "",
-    main: git(o.main, "rev-parse", "refs/heads/main"),
-    integrated: [],
-    why: "ほかのテスターの回が動いている（テスターの AI の回を止めてから流す）",
-  }
+  return withLock(testerLock(commonDir(o.main)), () => onceLocked(o, d))
 }
 
 async function onceLocked(o: TesterOptions, d: TesterDeps): Promise<TesterReport> {

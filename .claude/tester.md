@@ -64,7 +64,7 @@ tester.ts が json を出さずに終わったら（例外で落ちた・止め�
 
 ## main が止まったとき（main_manager）
 
-テスターから overdue を受けたら、ユーザーに郵便で知らせ、`mainSide` と `unrun` の `log` を読んで手当てする。
+テスターから overdue を受けたら、`mainSide` と `unrun` の `log` を読んで手当てする。
 
 `overdue.testerScripts` があれば、テスターのスクリプトの直しが integration にあり、main に入るまで効かない（tester.ts は main の worktree のコードで動く）。直しで抜けられるなら、テスターに回を止めてもらい、integration を checkout した worktree で次を 1 回流してから、テスターに回し直してもらう。
 
