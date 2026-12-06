@@ -2,7 +2,7 @@
 // 戻す entry-restore（元いたフォルダへ。無ければ、その上のフォルダをたどる）、消す entry-purge と、ゴミ箱を空にする trash-empty（書庫から消す。戻せない）。
 // 戻す・消す・空にするのは利用者だけ（userOnly）。ロック中のブック・ロック中のページを持つブックは（フォルダごとでも）、認可ステップ lock が止める
 import { z } from "zod"
-import { type Declined, declined } from "../../../core/def/action"
+import type { Declined } from "../../../core/def/action"
 import { CREATES_NOTHING, type LibraryTargets } from "../../../core/def/permission-scope"
 import { removedEntry } from "../../../core/entries"
 import type { Library } from "../../../core/folders"
@@ -10,6 +10,7 @@ import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import { kit } from "../kit"
 import { isMoveRefusal } from "../utils/placed-entry"
+import { declined } from "../utils/refusal"
 import {
   isNotOverwritten,
   moveDeclined,

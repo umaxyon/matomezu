@@ -2,10 +2,10 @@
 // 並びに直に入っているページはブックの並びの中、バインダの中のページはそのバインダの中で動く（ブックやバインダをまたいでは動かさない）
 import { z } from "zod"
 import { findPage, NO_PAGE } from "../../../core/book"
-import { declined } from "../../../core/def/action"
 import { idInText } from "../../../core/id-in-text"
 import { kit } from "../kit"
 import { moveEntry, siblingsOf } from "../utils/lineup"
+import { declined } from "../utils/refusal"
 
 const ARGS = z.strictObject({ page: z.string().min(1), index: z.number().int().min(0).optional() })
 

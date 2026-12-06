@@ -2,8 +2,8 @@
 // 中身ごと消す（根は消せない）・中身ごとほかのフォルダへ移す（付け替えと並びの入れ替え）・フォルダを開け閉めする・フォルダの直下を名前で並べる。
 // ページのフィールド root を書き換える。書き換えた行が紙に入らなければ断る。ディレクトリ構成図のプレゼンテーションについて来る
 import { z } from "zod"
-import { type CoreCatalog, type Declined, declined, type ItemPage } from "../../../plugin-api"
-import { contentIdMaker, growOf } from "../../base"
+import type { CoreCatalog, Declined, ItemPage } from "../../../plugin-api"
+import { contentIdMaker, declined, growOf } from "../../base"
 import { addNodes, buildPaths, changeNode, moveNode, nodeOf, pathTo, removeNode, setClosed, sortFolder } from "./edit"
 import { dirFits } from "./fit"
 import { kit } from "./kit"

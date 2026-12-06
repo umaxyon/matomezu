@@ -3,7 +3,7 @@
 import { z } from "zod"
 import { findReference, lineupOf } from "../../../core/book"
 import { REFERENCE_OF } from "../../../core/core-catalog"
-import { type Declined, declined } from "../../../core/def/action"
+import type { Declined } from "../../../core/def/action"
 import { CREATES_NOTHING, type LibraryTargets } from "../../../core/def/permission-scope"
 import { bookOf } from "../../../core/folders-books"
 import { idInText } from "../../../core/id-in-text"
@@ -12,6 +12,7 @@ import { type NotReferable, REFERABLE, referenceCheck } from "../../../core/refe
 import { kit } from "../kit"
 import { REFERENCE } from "../pages/references"
 import { addReference, removeReference } from "../utils/lineup"
+import { declined } from "../utils/refusal"
 import { withBook } from "../utils/with-book"
 
 // 置いたブック book だけを、ブック自身として変える（許可スコープの "book" と同じ所）

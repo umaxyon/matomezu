@@ -3,11 +3,11 @@
 import { z } from "zod"
 import { findReference, lineupOf } from "../../../core/book"
 import { REFERENCE_OF } from "../../../core/core-catalog"
-import { declined } from "../../../core/def/action"
 import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import { kit } from "../kit"
 import { addReference, moveEntry, removeReference } from "../utils/lineup"
+import { declined } from "../utils/refusal"
 
 // 参照エントリの id を受ける引数
 export const REFERENCE = idRef(z.string().min(1))
