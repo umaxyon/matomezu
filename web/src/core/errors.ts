@@ -176,6 +176,8 @@ export const ERRORS = {
   E332: "plugin {plugin}: only built-in plugins may mark {id} as drawn only in visitor windows",
   E333: "plugin {plugin}: command {id} borrows the key label of {command}, which is not its own command",
   E334: "plugin {plugin}: pageSettingsPanes has {id}, which is not its own page type",
+  E335: "plugin {plugin}: {id} names the right-press buttons as arrangeable, but {other} already does",
+  E336: "plugin {plugin}: only built-in plugins may name the right-press buttons as arrangeable ({id})",
 
   E401: "the server could not give the data: {status}",
   E402: "the server does not know this browser (run matomezu open in a terminal)",

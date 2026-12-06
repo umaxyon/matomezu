@@ -1,8 +1,9 @@
-// 右プレスメニューのビュー（ウィジェット tool-picker）: 道具の組のある所（ステージか、ステージを並べないスクリーン）で右ボタンを押し続けると、押している間はポインタの周りに輪が満ちていき、
+// 右プレスメニューのビュー（ウィジェット tool-picker）: 右プレスメニューを開ける所（ステージか、ステージを並べないスクリーン。store/picker.ts）で右ボタンを押し続けると、押している間はポインタの周りに輪が満ちていき、
 // 利用者の設定の長押しの時間（hold.ts）で、その所の道具の組の道具のアイコンをポインタのすぐ近くに並べて出す（store/picker.ts）。
 // 押し続けている間に MOVE_SLOP より動いたら取り消す。長押しで出したら、右クリックのメニューは出さない（右クリックのメニューと右プレスメニューは、片方を開くともう片方を閉じる）。Space（コマンド tool-picker）でも開く。
 // 出ている間は画面に薄い幕を掛けてほかの操作を止める。アイコンを押すとその道具にして閉じる。
-// ポインタを挟んで道具の並びの反対側には、メニュー picker-menu の右プレスボタンを同じ丸で並べる（押すと閉じてからそのコマンドを行う。置き方は layout.ts）。
+// ポインタを挟んで道具の並びの反対側には、UI マッピングの pickerMenu の右プレスボタンを同じ丸で並べる（押すと閉じてからそのコマンドを行う。置き方は layout.ts）。
+// 道具を並べない所（郵便・書庫の画面、ページを開いていないステージ、印刷プレビューのステージ）でも、右プレスボタンが出ていれば、ボタンだけをポインタの下に並べて開く。
 // アイコンの外を押す・閉じるキー（tool-picker-close。既定は Escape と Space）・並びから離れる・窓の大きさが変わる・窓から焦点が外れると、何もせずに閉じる。
 // アイコンはポインタの位置から回りながら広がり、乗るとポインタの側に名前を出す。並びの外側（ポインタと反対の側）には、ミニマップ（base/minimap の MinimapView）と、
 // その下に拡大縮小の帯（base/zoom の ZoomBar）を一緒に出し、少し遅れて浮かび上がらせる（紙が収まっていても出す。ミニマップを出さないステージ（base/minimap の minimapShown）と、入らないときは出さない。置き方は layout.ts）。
@@ -14,15 +15,16 @@ import type { Point } from "../../../core/geom"
 import { NO_STAGE } from "../../../core/stage"
 import { NO_TOOL, toolDef, toolsIn } from "../../../core/tools"
 import { bookScreenCurrent, screenOf, shownScreens, stageIn } from "../../../core/window"
-import { commandDef } from "../../../store/commands"
+import { commandDef, pickerOpenableAt } from "../../../store/commands"
 import { openedAt } from "../../../store/dialogs"
-import { toolAt, toolSetAt, toolUsableAt } from "../../../store/tools-at"
+import { pickerToolSetAt } from "../../../store/picker"
+import { toolAt, toolUsableAt } from "../../../store/tools-at"
 import { useCommand } from "../../../ui/commands"
 import { suppressContextMenu } from "../../../ui/context-menu"
 import { editableOf } from "../../../ui/editable"
 import { useMessages } from "../../../ui/i18n"
-import type { MenuCommandId } from "../../../ui/layout"
-import { useMenuCommands } from "../../../ui/menu"
+import type { PickerMenuCommandId } from "../../../ui/layout"
+import { usePickerButtons } from "../../../ui/menu"
 import { ActsOnScope } from "../../../ui/scope"
 import {
   useActor,
@@ -45,7 +47,6 @@ import { ZoomBar } from "../zoom/ZoomBar"
 import { TOOL_SET } from "."
 import { holdMsOf, TOOL_PICKER_HOLD } from "./hold"
 import { ICON, type Lay, leftPicker, NO_MAP, pickerSlots, withButtons } from "./layout"
-import { PICKER_MENU } from "./menu"
 import styles from "./ToolPickerView.module.css"
 
 const MOVE_SLOP = 5 // 長押しを取り消さない動きの遊び（px）
@@ -67,15 +68,16 @@ export function ToolPickerView() {
   const last = useRef<Point | null>(null)
   const press = useRef<Press | null>(null)
   const [ring, setRing] = useState<Point | null>(null)
-  // 長押しで開ける所（ダイアログも右プレスメニューも開いていないときの、道具の組がある所）: ブックスクリーンがカレントスクリーンなら、そのステージ。
+  // 長押しで開ける所（ダイアログも右プレスメニューも開いていないときの、右プレスメニューを開ける所: store/picker.ts）: ブックスクリーンがカレントスクリーンなら、そのステージ。
   // ほかに、見せているステージを並べないスクリーン。押したときに読むので ref に写す
   const catalog = useCatalog().core
+  const defs = useInstance()
   const pressable = useMatomezuState(
     useShallow(s => {
       if (s.dialog !== null || s.picker !== null) return []
       const stages = bookScreenCurrent(s.window) ? screenOf(s.window).stages.map(st => st.id) : []
       const plain = shownScreens(catalog, s.window).filter(id => s.window.screens.some(x => x.id === id && !x.stages))
-      return [...stages, ...plain].filter(at => toolSetAt(catalog, s, at) !== null)
+      return [...stages, ...plain].filter(at => pickerOpenableAt(defs, s, at))
     }),
   )
   const pressableRef = useRef(pressable)
@@ -197,7 +199,7 @@ function Picker({ last }: { last: { current: Point | null } }) {
   const actor = useActor()
   const controlCenter = useControlCenter()
   const toolIcons = useUiCatalog().toolIcons
-  const set = useMatomezuState(s => (place ? toolSetAt(catalog, s, place) : null))
+  const set = useMatomezuState(s => (place ? pickerToolSetAt(catalog, s, place) : null))
   const current = useMatomezuState(s => (place ? toolAt(catalog, controlCenter, s, place, actor) : null)) ?? NO_TOOL
   const picks: readonly ToolId[] = set ? toolsIn(catalog, set) : []
   // 使えない道具（ステージなら開いているページで、スクリーンなら道具を問うレコードで、行うアクションをどれも認可ステップに止められる）。並びを文字で比べて、変わったときだけ描き直す
@@ -208,11 +210,11 @@ function Picker({ last }: { last: { current: Point | null } }) {
   }).split("\n")
   const { closePicker } = useStoreActions()
   const setTool = useCommand(TOOL_SET.id)
-  // 右プレスボタン（メニュー picker-menu の、今出すコマンド）。並べる数は開いたときに決める
-  const buttons = useMenuCommands(PICKER_MENU)
+  // 右プレスボタン（UI マッピングの pickerMenu のうち、開いた所で今出すコマンド）。並べる数は開いたときに決める
   const defs = useInstance()
+  const buttons = usePickerButtons(place)
   // 名前を出す物（道具のアイコンの番号か、右プレスボタンのコマンド）
-  const [hover, setHover] = useState<number | MenuCommandId | null>(null)
+  const [hover, setHover] = useState<number | PickerMenuCommandId | null>(null)
   const faces = useRef<(HTMLSpanElement | null)[]>([])
   const mapRef = useRef<HTMLDivElement>(null)
   const stage = opened?.id
@@ -227,7 +229,8 @@ function Picker({ last }: { last: { current: Point | null } }) {
       at = inside ? p : r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: 0, y: 0 }
     }
     if (!at) at = last.current ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 }
-    const card = opened && minimapShown(catalog, opened, told) ? MAP_CARD : NO_MAP
+    // ミニマップは道具と一緒に出す（道具を並べない所では出さない）
+    const card = picks.length > 0 && opened && minimapShown(catalog, opened, told) ? MAP_CARD : NO_MAP
     const view = { w: window.innerWidth, h: window.innerHeight }
     return { at, layout: withButtons(pickerSlots(at, picks.length, card, view), at, buttons.length, view) }
   }, [place])
@@ -291,7 +294,7 @@ function Picker({ last }: { last: { current: Point | null } }) {
     closePicker()
     if (tool !== current) setTool.run(tool)
   }
-  const buttonAt = (id: MenuCommandId) => layout.buttons[buttons.indexOf(id)]
+  const buttonAt = (id: PickerMenuCommandId) => layout.buttons[buttons.indexOf(id)]
   const tip = hover === null ? null : ((typeof hover === "number" ? layout.slots[hover] : buttonAt(hover)) ?? null)
   const hovered = hover === null ? undefined : typeof hover === "number" ? picks[hover] : hover
   const hoveredTitle =
@@ -299,12 +302,13 @@ function Picker({ last }: { last: { current: Point | null } }) {
       ? undefined
       : typeof hover === "number"
         ? toolDef(catalog, hovered as ToolId).title
-        : commandDef(defs, hovered as MenuCommandId).title
+        : commandDef(defs, hovered as PickerMenuCommandId).title
   return (
     <div
       className={styles.overlay}
       role="toolbar"
       aria-label={t("Right-press menu")}
+      data-picker
       onPointerDown={e => {
         if (e.target !== e.currentTarget) return
         if (e.button === 2) suppressContextMenu()
@@ -387,7 +391,7 @@ function Picker({ last }: { last: { current: Point | null } }) {
 
 // 右プレスボタン 1 つ（道具のアイコンと同じ丸と色。押されている状態はコマンドの active、押せるかは enabled）。押すと右プレスメニューを閉じてからコマンドを行う
 function PickerButton(props: {
-  id: MenuCommandId
+  id: PickerMenuCommandId
   slot: Point
   face: (el: HTMLSpanElement | null) => void
   onHover: (over: boolean) => void
