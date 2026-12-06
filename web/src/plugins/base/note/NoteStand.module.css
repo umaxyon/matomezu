@@ -74,3 +74,65 @@
   color: var(--skin-text-muted);
   cursor: default;
 }
+/* スタンドのタブ（管理者経由・個別指示）: 下に線を引き、選んでいるタブはアクセントの色の下線と太字 */
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--skin-border);
+}
+.tab {
+  padding: 2px 8px 4px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--skin-text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.tab[aria-selected="true"] {
+  border-bottom-color: var(--skin-accent);
+  color: var(--skin-text);
+  font-weight: 600;
+}
+/* 宛先・レーンなど、ボタンの前に添える 1 行 */
+.line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+/* ワンタッチ操作のボタンの並び（折り返す）。押せないボタンは薄く */
+.quickGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.quick button:disabled,
+.choose button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+/* 押せない理由 */
+.reason {
+  margin: 0;
+  color: var(--skin-text-muted);
+  font-size: 11px;
+}
+/* 選ぶ物の並び（押したボタンの下に出す） */
+.choose {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--skin-text) 6%, transparent);
+}
+.chooseTitle {
+  color: var(--skin-text-muted);
+}

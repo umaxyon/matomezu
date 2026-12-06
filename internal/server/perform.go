@@ -193,6 +193,9 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	leaving, leavingRooms := h.leavingParticipants(out.Records)
 	h.applyWrites(plan, out, p, by, act)
 	h.noteDepartures(leaving, leavingRooms, p) // 消えた参加者を、その会話に伝えるまで覚える（departure.go。知らせの行列の stale より先）
+	// このアクションバルクから出た知らせを、同じ参加者へは 1 回の知らせにまとめて渡せるよう、配る間だけ印を付ける（watch.go の nextWake）
+	h.wakeAct = act
+	defer func() { h.wakeAct = "" }()
 	var toHosts []delivery
 	for _, e := range envelopes {
 		if e.toHost != "" {
