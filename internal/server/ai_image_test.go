@@ -8,6 +8,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
 
@@ -225,5 +226,61 @@ func TestAIReadsAnImageByID(t *testing.T) {
 	h.mu.Unlock()
 	if sheet || !receipt {
 		t.Errorf("shown to AI: answer sheet %v, answer receipt %v", sheet, receipt)
+	}
+}
+
+// 伝言（アノテーション）が指す画像も数える: AI が読めるページの伝言の画像は AI に渡し、起動の掃除でも消さない。
+// ビジターには、ビジターの窓に見せるページの伝言の画像だけを渡す。種類が機能台帳に無いアノテーションがあれば、掃除は消さない
+func TestAnnotationsPointAtAssets(t *testing.T) {
+	t.Parallel()
+	_, h := joinWorld(t, joinStore(t))
+	put, err := h.ImportAsset(rasterBytes(t, "png", 4, 4))
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := firstPageOfNewBook(t, h)
+	note := func(kind string) json.RawMessage {
+		return json.RawMessage(`[{"id":"n1","annotation":"` + kind + `","anchors":["x"],"props":{"workroom":"w1","text":"見て","bubble":true,"addedAt":"2026-12-06T00:00:00.000Z","removeOnRead":false,"images":["` + put.Asset + `"]}}]`)
+	}
+	kept := func() bool {
+		ids, err := h.store.AssetIDs()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return slices.Contains(ids, put.Asset)
+	}
+	for _, c := range []struct {
+		name          string
+		list          json.RawMessage
+		ai, kept      bool
+		visitorAsPage bool
+	}{
+		{name: "a note with an image", list: note("@matomezu/base:note"), ai: true, kept: true, visitorAsPage: true},
+		{name: "a kind not in the catalog", list: note("@ex/gone:pin"), kept: true},
+		{name: "no note", kept: false},
+	} {
+		h.mu.Lock()
+		if c.list == nil {
+			delete(h.annotations, page)
+		} else {
+			h.annotations[page] = c.list
+		}
+		visitor := c.visitorAsPage && h.visitorSees(page)
+		h.mu.Unlock()
+		if seen, err := h.aiSeesAsset(put.Asset); err != nil || seen != c.ai {
+			t.Errorf("%s: the AI sees it = %v, %v", c.name, seen, err)
+		}
+		h.mu.Lock()
+		h.visitorAssets = nil
+		h.mu.Unlock()
+		if seen, err := h.VisitorSeesAsset(put.Asset); err != nil || seen != visitor {
+			t.Errorf("%s: the visitor sees it = %v, %v (want %v)", c.name, seen, err, visitor)
+		}
+		h.mu.Lock()
+		h.dropUnusedAssets()
+		h.mu.Unlock()
+		if kept() != c.kept {
+			t.Errorf("%s: kept by the cleanup = %v", c.name, !c.kept)
+		}
 	}
 }

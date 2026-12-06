@@ -33,6 +33,7 @@ import { useHoldUnfinished } from "../../../ui/unfinished-hooks"
 import { usePage, useUserSetting } from "../../../ui/view-hooks"
 import { BirdWalk, birdClass } from "../birds/BirdWalk"
 import { type RowChoice, RowChoices } from "../dialog-host/FormParts"
+import { ImageThumbs } from "../image-attach/ImageThumbs"
 import { kit } from "../kit"
 import { useAnchorName } from "../label/anchor-name"
 import { MARK_ADD } from "../mark"
@@ -56,6 +57,8 @@ import { TextAround } from "../utils/TextAround"
 import { useAnnotationEditLock } from "../utils/useEditLock"
 import { useNow } from "../utils/useNow"
 import {
+  imageRemoved,
+  imagesAdded,
   isNewNote,
   isRecordOn,
   NO_RECIPIENT,
@@ -71,6 +74,7 @@ import {
   newNoteAnchors,
   noteSendOf,
   noteToOf,
+  sameImages,
   shownRecipient,
   shownTab,
   unfinishedOnOf,
@@ -223,7 +227,11 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
   const text = stand.text
   const setText = (text: string) => set({ ...stand, text })
   useHoldUnfinished(kit, { on: unfinishedOnOf(stand.on), form: "new-note" }, "", text, setText)
-  const written = text.trim() !== ""
+  const images = stand.images ?? []
+  // 画像は置き終えるまで待つので、置く間に書いた文を消さないよう、置き終えたときの状態に足す
+  const latest = useRef(stand)
+  latest.current = stand
+  const written = text.trim() !== "" || images.length > 0
   const ready = noteSendOf(stand, undefined, page) !== null
   const now = newNoteAnchors(stand, page)
   const anchors = now === GONE ? stand.anchors : now
@@ -337,7 +345,16 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
               {t("A note cannot be sent")}
             </p>
           )}
-          <GrowingText value={text} onChange={setText} placeholder={t("Note…")} label={t("Note")} autoFocus />
+          <GrowingText
+            value={text}
+            onChange={setText}
+            images={images}
+            onImagesAdded={added => set({ ...latest.current, images: imagesAdded(latest.current.images, added) })}
+            onImageRemove={asset => set({ ...latest.current, images: imageRemoved(latest.current.images, asset) })}
+            placeholder={t("Note…")}
+            label={t("Note")}
+            autoFocus
+          />
           <div className={styles.foot}>
             <RemoveOnRead
               checked={stand.removeOnRead}
@@ -456,7 +473,13 @@ function NoteEditor({
   const text = stand.text ?? props.text
   const setText = (v: string) => set({ ...stand, text: v })
   useHoldUnfinished(kit, { on: unfinishedOnOf(stand.on), form: `note:${id}` }, props.text, text, setText)
-  const edited = stand.text !== undefined
+  const images = stand.images ?? props.images ?? []
+  // 画像は置き終えるまで待つので、置く間に書いた文を消さないよう、置き終えたときの状態に足す
+  const latest = useRef(stand)
+  latest.current = stand
+  const imagesNow = () => latest.current.images ?? props.images
+  const edited = stand.text !== undefined || stand.images !== undefined
+  const written = edited && (text !== props.text || !sameImages(images, props.images))
   useAnnotationEditLock(to, edited ? [id] : [])
   const changed = updatable && send.enabled && noteSendOf(stand, note, page) !== null
   const remove = () => {
@@ -465,15 +488,21 @@ function NoteEditor({
   return (
     <>
       <AnchorFocus anchors={anchors} />
-      <StandBox anchor={lastAnchor(anchors)} written={edited && text !== props.text} label={t("Note")}>
+      <StandBox anchor={lastAnchor(anchors)} written={written} label={t("Note")}>
         <RecipientLine workroom={props.workroom} size={FACE} />
         {viewOnly ? (
-          <p className={styles.viewOnly}>{props.text}</p>
+          <>
+            <p className={styles.viewOnly}>{props.text}</p>
+            {props.images && <ImageThumbs images={props.images} />}
+          </>
         ) : (
           <>
             <GrowingText
               value={text}
               onChange={setText}
+              images={images}
+              onImagesAdded={added => set({ ...latest.current, images: imagesAdded(imagesNow(), added) })}
+              onImageRemove={asset => set({ ...latest.current, images: imageRemoved(imagesNow(), asset) })}
               placeholder={t("Note…")}
               label={t("Note")}
               readOnly={!updatable}

@@ -384,8 +384,15 @@ test("スタンドで送る物: 新しい伝言は文と送り先があれば付
   expect(noteSendOf({ on: { page: "p1" }, note: "n1", text: "" }, note, MD)).toBeNull() // 空の文
   expect(noteSendOf({ on: { page: "p1" }, note: "n1", text: "後" }, note, MD)).toEqual({
     action: "@matomezu/base:note-update",
-    args: { note: "n1", text: "後" },
+    args: { note: "n1", text: "後", images: [] },
   })
+  // 画像だけを変えても再送する（文はそのまま）。同じ並びなら変わらない
+  const photo = "e".repeat(64)
+  expect(noteSendOf({ on: { page: "p1" }, note: "n1", images: [photo] }, note, MD)).toEqual({
+    action: "@matomezu/base:note-update",
+    args: { note: "n1", text: "前", images: [photo] },
+  })
+  expect(noteSendOf({ on: { page: "p1" }, note: "n1", images: [] }, note, MD)).toBeNull()
 })
 
 test("新しい伝言のスパンは、選んだときから字が変われば今の字の位置で付け、選んだ字が無くなれば送れない", () => {

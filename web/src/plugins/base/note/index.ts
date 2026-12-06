@@ -62,8 +62,18 @@ const IMAGES = z
   .refine(ids => new Set(ids).size === ids.length, { message: "the same image twice" })
 
 // 画像の並び a と b が同じか（順も見る）
-const sameImages = (a: readonly string[] = [], b: readonly string[] = []) =>
+export const sameImages = (a: readonly string[] = [], b: readonly string[] = []) =>
   a.length === b.length && a.every((id, i) => id === b[i])
+
+// 書いている伝言の画像の並び images（無ければ無し）に、置き終えた画像 added を足した並び（もう在る物は重ねない）
+export const imagesAdded = (images: readonly string[] | undefined, added: readonly string[]): readonly string[] => [
+  ...(images ?? []),
+  ...added.filter(id => !images?.includes(id)),
+]
+
+// 書いている伝言の画像の並び images から、画像 image を外した並び
+export const imageRemoved = (images: readonly string[] | undefined, image: string): readonly string[] =>
+  (images ?? []).filter(id => id !== image)
 
 // 添えた画像 images を伝言の形に置く（無ければ省く）
 const withImages = <P extends object>(props: P, images: readonly string[] | undefined): P & { images?: string[] } => {
@@ -273,9 +283,9 @@ const actionOnOf = (on: NoteOn): ActionOn => (isRecordOn(on) ? { subject: on.sub
 
 // 近くのスタンドで書いている伝言（スクリーンごとに 1 つ。ブックのデータには入れない）: 付く所 on と、何を開いているか note。
 // 新しく書く伝言（note が NEW_NOTE）は、付ける先 anchors（スタンドは最後の物のそばに出す）・選んだ送り先 workroom（まだ選んでいなければ NO_RECIPIENT）・書いている文 text・
-// 読んだら消すか removeOnRead（開いたときはいつもオン）と、
+// 添えた画像 images（無ければ無し）・読んだら消すか removeOnRead（開いたときはいつもオン）と、
 // スパンを選んだときのそのフィールドの字 texts（フィールド → 字。書いている間に字が変われば、スパンをその字から今の字へ写す。newNoteAnchors）を持ち、
-// 付けた伝言は、書き直している文 text（直していなければ無い）だけを持つ。開いたページを離れても持ち続け、戻ると同じスタンドを出す
+// 付けた伝言は、書き直している文 text と画像の並び images（直していなければ無い）だけを持つ。開いたページを離れても持ち続け、戻ると同じスタンドを出す
 // （同じページを 2 つのステージで開いていれば、カレントのステージに出す）
 export type NoteStandState = { on: NoteOn } & (
   | {
@@ -284,11 +294,12 @@ export type NoteStandState = { on: NoteOn } & (
       texts: Readonly<Record<string, string>>
       workroom: string
       text: string
+      images?: readonly string[]
       removeOnRead: boolean
       landed?: string
       tab?: NoteTab
     }
-  | { note: string; text?: string }
+  | { note: string; text?: string; images?: readonly string[] }
 )
 export const NOTE_STAND = kit.definePluginStateOf<NoteStandState>()({ id: "note-stand", scope: "screen" })
 
@@ -429,14 +440,17 @@ export function newNoteAnchors(stand: NewNoteState, page: ItemPage | typeof NO_P
 type NewNoteState = Extract<NoteStandState, { note: typeof NEW_NOTE }>
 
 // スタンドの伝言 stand で送るときに行うアクションと引数（送れなければ null）。note は付けた伝言（新しく書く伝言なら無し）、page は開いたページ（レコードの伝言なら NO_PAGE でよい）。
-// 新しく書く伝言は、文が書けていて、送り先を選んでいて、選んだ字が無くなっていなければ（今の字の位置で）付ける。付けた伝言は、文が書けていて変わったら再送する
+// 新しく書く伝言は、文が書けていて、送り先を選んでいて、選んだ字が無くなっていなければ（今の字の位置で）付ける。付けた伝言は、文が書けていて、文か画像が変わったら再送する
 export function noteSendOf(
   stand: NoteStandState,
   note: Annotation | undefined,
   page: ItemPage | typeof NO_PAGE,
 ):
-  | { action: typeof NOTE_ADD.id; args: { workroom: string; anchors: Anchor[]; text: string; removeOnRead: boolean } }
-  | { action: typeof NOTE_UPDATE.id; args: { note: string; text: string } }
+  | {
+      action: typeof NOTE_ADD.id
+      args: { workroom: string; anchors: Anchor[]; text: string; images?: string[]; removeOnRead: boolean }
+    }
+  | { action: typeof NOTE_UPDATE.id; args: { note: string; text: string; images: string[] } }
   | null {
   if (isNewNote(stand)) {
     if (!NoteTextSchema.safeParse(stand.text).success || stand.workroom === NO_RECIPIENT) return null
@@ -444,13 +458,20 @@ export function noteSendOf(
     if (anchors === GONE) return null
     return {
       action: NOTE_ADD.id,
-      args: { workroom: stand.workroom, anchors: [...anchors], text: stand.text, removeOnRead: stand.removeOnRead },
+      args: withImages(
+        { workroom: stand.workroom, anchors: [...anchors], text: stand.text, removeOnRead: stand.removeOnRead },
+        stand.images,
+      ),
     }
   }
-  if (!note || stand.text === undefined || !NoteTextSchema.safeParse(stand.text).success) return null
-  return stand.text === (note.props as NoteProps).text
+  if (!note) return null
+  const props = note.props as NoteProps
+  const text = stand.text ?? props.text
+  const images = stand.images ?? props.images ?? []
+  if (!NoteTextSchema.safeParse(text).success) return null
+  return text === props.text && sameImages(images, props.images)
     ? null
-    : { action: NOTE_UPDATE.id, args: { note: note.id, text: stand.text } }
+    : { action: NOTE_UPDATE.id, args: { note: note.id, text, images: [...images] } }
 }
 
 // 個別指示のタブで選んでいるものとする送り先: 選んだワークルームが在ればそれ（空室でも）、選んでいないか無くなったら、空室でない先頭のワークルーム、それも無ければ先頭のワークルーム（無ければ NO_RECIPIENT）。
