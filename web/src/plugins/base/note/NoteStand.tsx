@@ -35,7 +35,7 @@ import { useAnchorName } from "../label/anchor-name"
 import { MARK_ADD } from "../mark"
 import type { Workroom } from "../participant"
 import { BirdFaceView } from "../participant/BirdFaceView"
-import { useWorkroomRows } from "../participant/hooks"
+import { useAdminRoom, useWorkroomRows } from "../participant/hooks"
 import { NO_OCCUPANT } from "../participant/rows"
 import { AnchorFocus, Stand, StandAt, useAnchoredRecords } from "../stand/anchors"
 import { inTextAssist } from "../text/text-target"
@@ -53,7 +53,9 @@ import { useNow } from "../utils/useNow"
 import {
   isNewNote,
   isRecordOn,
+  NO_RECIPIENT,
   NOTE,
+  NOTE_ADD,
   NOTE_LAST_RECIPIENT,
   NOTE_REMOVE,
   NOTE_SEND,
@@ -65,12 +67,14 @@ import {
   noteSendOf,
   noteToOf,
   shownRecipient,
+  shownTab,
   unfinishedOnOf,
 } from "."
 import { expiryOutlook, hoursAndMinutes, NOTE_EXPIRY } from "./expiry"
 import { GrowingText } from "./NoteForm"
 import form from "./NoteForm.module.css"
 import styles from "./NoteStand.module.css"
+import { AdminNoteButtons, NoteTabs, QuickPerformButtons, useQuickActions } from "./QuickTabs"
 import { RecipientLine } from "./Recipient"
 
 const FACE = 20 // 送り先の行の鳥の顔の大きさ
@@ -168,18 +172,44 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
   const t = useMessages(kit)
   const set = useSetPluginState(kit, NOTE_STAND)
   const setLast = useSetPluginState(kit, NOTE_LAST_RECIPIENT)
+  const last = usePluginState(kit, NOTE_LAST_RECIPIENT)
   const reset = useResetPluginState(kit, NOTE_STAND)
   const send = useCommand(NOTE_SEND.id)
   const run = usePerformOrToast(kit.message("The mark was refused"))
-  const rows = useWorkroomRows().filter(r => r.participant !== NO_OCCUPANT)
-  const occupied = rows.map(r => r.room.id)
-  const recipient = shownRecipient(stand.workroom, occupied)
+  const rows = useWorkroomRows()
+  const admin = useAdminRoom()
+  const quick = useQuickActions(stand.on)
+  const occupied = rows.filter(r => r.participant !== NO_OCCUPANT).map(r => r.room.id)
+  const tab = shownTab(stand.tab, admin !== undefined)
+  const recipient =
+    tab === "admin"
+      ? (admin ?? NO_RECIPIENT)
+      : shownRecipient(
+          stand.workroom,
+          rows.map(r => r.room.id),
+          occupied,
+        )
+  const vacant = !occupied.includes(recipient)
+  // 送り先に AI がいないときの理由（いれば undefined）
+  const vacancy =
+    tab === "admin"
+      ? admin === undefined
+        ? t("There is no administrator")
+        : vacant
+          ? t("No AI is in the administrator's workroom")
+          : undefined
+      : vacant && recipient !== NO_RECIPIENT
+        ? t("No AI is in this workroom: a note cannot be sent")
+        : undefined
   const to = noteToOf(stand.on)
   const markable = useAnnotationAllowed(MARK_ADD.id, { workroom: recipient, anchors: [...stand.anchors] }, to).ok
-  // 選んでいるものとして出す送り先を、送るコマンドが読む値に書いておく
+  // 選んでいるものとして出すタブと送り先（と、送れないか）を、送るコマンドが読む値に書いておく
   useEffect(() => {
-    if (recipient !== stand.workroom) set({ ...stand, workroom: recipient })
-  }, [recipient, stand, set])
+    if (recipient !== stand.workroom || tab !== stand.tab || vacant !== (stand.vacant === true)) {
+      const { vacant: _vacant, ...rest } = stand
+      set({ ...rest, workroom: recipient, tab, ...(vacant && { vacant: true as const }) })
+    }
+  }, [recipient, tab, vacant, stand, set])
   // スパンに書いている間は、そのページに掛ける（字が消えて付ける所が無くならない）。レコードの伝言は、付ける物がビューの物なので掛けない
   useAnnotationEditLock(to, isRecordTo(to) ? [] : [...new Set(stand.anchors.map(a => (isIdAnchor(a) ? a : to)))])
   // 文は書きかけ置き場にも預ける（読み直したあと、同じ所で新しい伝言を書き始めると戻る）
@@ -192,34 +222,85 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
   const anchors = now === GONE ? stand.anchors : now
   const point = () => {
     if (now === GONE || !run(MARK_ADD.id, { workroom: recipient, anchors: [...now] }, to)) return
-    setLast(recipient)
+    if (tab === "direct") setLast(recipient)
     reset()
   }
+  // 管理者経由のワンタッチ操作: その文言を文にした伝言を管理者へ付ける
+  const noteAdmin = (note: string) => {
+    if (now === GONE || admin === undefined) return
+    if (run(NOTE_ADD.id, { workroom: admin, anchors: [...now], text: note, removeOnRead: stand.removeOnRead }, to))
+      reset()
+  }
   const room = rows.find(r => r.room.id === recipient)?.room
+  // 送り先の行の名前: 空室・管理者・ワンタッチ操作が添える印（チケットの担当など）を括弧で添える
+  const nameOf = (r: (typeof rows)[number]) => {
+    const mark = quick.mark(r.room.id)
+    const name = mark ? t("{name} ({mark})", { name: r.room.name, mark: t(mark) }) : r.room.name
+    return r.participant === NO_OCCUPANT
+      ? t("{name} (vacant)", { name })
+      : r.room.id === admin
+        ? t("{name} (administrator)", { name })
+        : name
+  }
+  const adminRow = rows.find(r => r.room.id === admin)
   return (
     <>
-      {room && (
+      {room && !vacant && (
         <RecipientBird key={room.id} anchor={lastAnchor(anchors)} room={room} landed={stand.landed === room.id} />
       )}
       <AnchorFocus anchors={anchors} />
       <StandBox anchor={lastAnchor(anchors)} written={written} label={t("Tell AI")}>
-        {rows.length === 0 ? (
-          <p className={styles.none} role="status">
-            {t("No AI has joined")}
-          </p>
+        <NoteTabs
+          tab={tab}
+          onChange={next =>
+            // 個別指示へ移ると、この窓で前に選んだ送り先を選んでおく（管理者経由の間は、送り先に管理者を書いている）
+            set({ ...stand, tab: next, ...(next === "direct" && last !== NO_STATE && { workroom: last }) })
+          }
+        />
+        {tab === "admin" ? (
+          <>
+            {adminRow && (
+              <p className={styles.line}>
+                <BirdFaceView bird={adminRow.room.bird} palette={adminRow.room.palette} size={FACE} />
+                {t("To: {name}", { name: nameOf(adminRow) })}
+              </p>
+            )}
+            <AdminNoteButtons
+              labels={quick.admin.map(b => b.label)}
+              refused={vacancy ?? (now === GONE ? t("Not allowed now") : undefined)}
+              onNote={noteAdmin}
+            />
+          </>
         ) : (
-          <Recipients
-            value={recipient}
-            onChange={workroom => {
-              set({ ...stand, workroom })
-              setLast(workroom)
-            }}
-            options={rows.map(r => ({
-              value: r.room.id,
-              label: r.room.name,
-              icon: <BirdFaceView bird={r.room.bird} palette={r.room.palette} size={FACE} />,
-            }))}
-          />
+          <>
+            {isRecordOn(stand.on) && <QuickPerformButtons buttons={quick.record} record={stand.on.record} />}
+            {rows.length === 0 ? (
+              <p className={styles.none} role="status">
+                {t("No AI has joined")}
+              </p>
+            ) : (
+              <Recipients
+                value={recipient}
+                onChange={workroom => {
+                  set({ ...stand, workroom })
+                  setLast(workroom)
+                }}
+                options={rows.map(r => ({
+                  value: r.room.id,
+                  label: nameOf(r),
+                  icon: <BirdFaceView bird={r.room.bird} palette={r.room.palette} size={FACE} />,
+                }))}
+              />
+            )}
+            {isRecordOn(stand.on) && recipient !== NO_RECIPIENT && (
+              <QuickPerformButtons key={recipient} buttons={quick.workroom(recipient)} record={stand.on.record} />
+            )}
+          </>
+        )}
+        {vacancy && (
+          <p className={styles.none} role="status">
+            {vacancy}
+          </p>
         )}
         <GrowingText value={text} onChange={setText} placeholder={t("Note…")} label={t("Note")} autoFocus />
         <div className={styles.foot}>
@@ -232,7 +313,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
             <button
               type="button"
               className={form.primary}
-              disabled={written || !markable || rows.length === 0 || now === GONE}
+              disabled={written || !markable || vacancy !== undefined || now === GONE}
               onClick={point}
             >
               {t("Point out")}

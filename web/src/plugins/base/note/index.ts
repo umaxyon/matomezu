@@ -248,10 +248,19 @@ export type NoteStandState = { on: NoteOn } & (
       text: string
       removeOnRead: boolean
       landed?: string
+      tab?: NoteTab
+      vacant?: true
     }
   | { note: string; text?: string }
 )
 export const NOTE_STAND = kit.definePluginStateOf<NoteStandState>()({ id: "note-stand", scope: "screen" })
+
+// 新しく書く伝言の vacant: 送り先に AI がいない（空室・管理者がいない）印。スタンドが書いておき、送れない（Mod+Enter でも）。
+// 新しく書く伝言のスタンドのタブ: 管理者経由（送り先は管理者。ワンタッチ操作は管理者への伝言）と個別指示（送り先を選ぶ。ワンタッチ操作はアクションを行う）。
+// 開いたときは選んでおらず（tab が無い）、スタンドが、管理者がいれば管理者経由、いなければ個別指示を選んでいるものとして出し、それを tab に書いておく
+export const NOTE_TABS = ["admin", "direct"] as const
+export type NoteTab = (typeof NOTE_TABS)[number]
+export const shownTab = (tab: NoteTab | undefined, hasAdmin: boolean): NoteTab => tab ?? (hasAdmin ? "admin" : "direct")
 
 // 送り先をまだ選んでいない値（スタンドが、選べる行の先頭を選んでいるものとして出す）
 export const NO_RECIPIENT = ""
@@ -394,7 +403,7 @@ export function noteSendOf(
   | { action: typeof NOTE_UPDATE.id; args: { note: string; text: string } }
   | null {
   if (isNewNote(stand)) {
-    if (!NoteTextSchema.safeParse(stand.text).success || stand.workroom === NO_RECIPIENT) return null
+    if (!NoteTextSchema.safeParse(stand.text).success || stand.workroom === NO_RECIPIENT || stand.vacant) return null
     const anchors = newNoteAnchors(stand, page)
     if (anchors === GONE) return null
     return {
@@ -408,10 +417,10 @@ export function noteSendOf(
     : { action: NOTE_UPDATE.id, args: { note: note.id, text: stand.text } }
 }
 
-// 新しく書く伝言のスタンドで選んでいるものとする送り先: 選んだワークルームが空室でなければそれ、選んでいないか空室になったら、空室でない先頭のワークルーム（無ければ NO_RECIPIENT）。
-// occupied は空室でないワークルームの id（並べる順）。スタンドは、これを送り先に書いておく（送るコマンドは書いてある送り先で送る）
-export const shownRecipient = (workroom: string, occupied: readonly string[]): string =>
-  occupied.includes(workroom) ? workroom : (occupied[0] ?? NO_RECIPIENT)
+// 個別指示のタブで選んでいるものとする送り先: 選んだワークルームが在ればそれ（空室でも）、選んでいないか無くなったら、空室でない先頭のワークルーム、それも無ければ先頭のワークルーム（無ければ NO_RECIPIENT）。
+// rooms はワークルームの id（並べる順）、occupied はそのうち空室でない物。スタンドは、これを送り先に書いておく（送るコマンドは書いてある送り先で送る。空室には伝言を付けられない）
+export const shownRecipient = (workroom: string, rooms: readonly string[], occupied: readonly string[]): string =>
+  rooms.includes(workroom) ? workroom : (occupied[0] ?? rooms[0] ?? NO_RECIPIENT)
 
 // ctx のスクリーンのスタンドで書いている伝言を、送るときの物と宛先（送れなければ null）。page は呼ばれたステージで開いているページ（スクリーンなら NO_PAGE）、
 // pageNotes はそのページのアノテーション。ページの伝言は、そのページを開いているステージからだけ送る
@@ -433,7 +442,7 @@ const sendOnScreen = (ctx: ScreenCommandContext) => sendIn(ctx, NO_PAGE, [])
 const noteSubjects = (catalog: CoreCatalog): readonly string[] =>
   [...catalog.subjects.keys()].filter(subject => recordAnnotationAllowed(catalog, subject, NOTE.id))
 
-// 送ったあと: 付けたなら送り先を覚え、スタンドを閉じる。断られたらトーストで知らせる
+// 送ったあと: 個別指示のタブで付けたなら送り先を覚え（管理者経由のタブの送り先は覚えない）、スタンドを閉じる。断られたらトーストで知らせる
 function sent(
   ctx: ScreenCommandContext,
   a: CommandActions,
@@ -447,7 +456,9 @@ function sent(
     })
     return
   }
-  if (send.action === NOTE_ADD.id) a.updatePluginState(NOTE_LAST_RECIPIENT, () => send.args.workroom)
+  const stand = ctx.pluginState(NOTE_STAND)
+  const admin = stand !== NO_STATE && isNewNote(stand) && stand.tab === "admin"
+  if (send.action === NOTE_ADD.id && !admin) a.updatePluginState(NOTE_LAST_RECIPIENT, () => send.args.workroom)
   a.resetPluginState(NOTE_STAND)
 }
 

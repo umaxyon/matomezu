@@ -20,6 +20,8 @@ export interface QuickActions {
   record: readonly QuickPerform[]
   // 個別指示のタブの、選んだワークルーム workroom へのボタン
   workroom(workroom: string): readonly QuickPerform[]
+  // 個別指示のタブの送り先の行に、名前に添える印（チケットの担当など。無ければ undefined）
+  mark(workroom: string): MessageKey | undefined
 }
 
 export interface QuickNote {
@@ -40,4 +42,4 @@ export interface QuickChoose {
 }
 
 // 名乗らない種類・レコードでない物の、ボタンの無い物
-export const NO_QUICK_ACTIONS: QuickActions = { admin: [], record: [], workroom: () => [] }
+export const NO_QUICK_ACTIONS: QuickActions = { admin: [], record: [], workroom: () => [], mark: () => undefined }
