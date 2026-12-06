@@ -197,7 +197,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/control-center:projects-area-go",
     ],
   },
-  // 右クリックのメニューの一番上の右プレスメニューは leadMenu が置く。ページのメニューは、ページのタイプによらず pageMenu の同じ行を同じ順に並べる。
+  // 右クリックのメニューの一番上の右プレスメニューは leadMenu が置く。ページのメニュー（kind が page の物）は、ページのタイプによらず pageMenu の同じ行を同じ順に並べる。
   // 物のメニューは、そのタイプの編集・設定、区切って切り取り・コピー・貼り付け・複製、区切って重なり順、区切って削除の順
   leadMenu: ["@matomezu/base:tool-picker"],
   // ページのメニューの共通の行。上の行（leadMenu の右プレスメニューの下）: スクラップを切り抜く・ブックスクリーンを閉じる（ブックスクリーンが 2 つ以上のときだけ）、
