@@ -21,4 +21,23 @@ export const TICKET_MESSAGES = defineMessages({
   "volume m": { en: "M", ja: "M" },
   "volume l": { en: "L", ja: "L" },
   "volume xl": { en: "XL", ja: "XL" },
+  // ワンタッチ操作（伝言のスタンド）。管理者経由のボタンの文言は、そのまま管理者への伝言の文になる
+  "Please assign this ticket": { en: "Please assign this ticket", ja: "振ってください" },
+  "Please take the assignees off this ticket": {
+    en: "Please take the assignees off this ticket",
+    ja: "担当を外してください",
+  },
+  "Please move this ticket to another lane": {
+    en: "Please move this ticket to another lane",
+    ja: "レーンを移してください",
+  },
+  "Move to lane": { en: "Move to lane", ja: "レーンを移す" },
+  Assign: { en: "Assign", ja: "担当にする" },
+  Unassign: { en: "Unassign", ja: "担当から外す" },
+  "Lane to move the ticket to": { en: "Lane to move the ticket to", ja: "移すレーン" },
+  "Keep the lane": { en: "Keep the lane", ja: "このまま" },
+  "A completed ticket takes no assignees": {
+    en: "A completed ticket takes no assignees",
+    ja: "完了したチケットには担当を付けられません",
+  },
 })

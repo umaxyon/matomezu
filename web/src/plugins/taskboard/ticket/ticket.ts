@@ -10,6 +10,7 @@ import { PROJECT, type Project, UNSORTED } from "../project"
 import { STORY, storyLabelIn } from "../story"
 import { leadOf } from "./current"
 import { storyTicketLabel, ticketLabel } from "./label"
+import { ticketQuickActions } from "./quick-actions"
 
 export const TICKET_NAME_MAX = 50
 export const PRIORITIES = ["lowest", "low", "medium", "high", "highest"] as const
@@ -99,6 +100,9 @@ export const TICKET = kit.defineSubject({
   aiBrief: (t, ctx) =>
     `${storyTicketLabel(storyLabelOf(t, ctx.record), labelOf(t, ctx.record))} ${t.name} [${placeOf(t, ctx.record).join(", ")}]`,
   // 作業のレコードの名前: 短く呼ぶ名前は番号、名前はチケットの名前
+  // 伝言のスタンドのワンタッチ操作
+  quickActionsReads: [PROJECT.id],
+  quickActions: (record, read) => ticketQuickActions(record, read),
   workRecordNameReads: [PROJECT.id],
   workRecordName: (record, read) => {
     const t = record as TicketRecord
