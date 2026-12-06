@@ -19,6 +19,7 @@ import { whenPerformed } from "../utils/performed"
 import { refusalMessage } from "../utils/refusal"
 import { isAiWritten } from "./ai-written"
 import { BINDER_DUPLICATE, BINDER_REMOVE, BINDER_UPDATE } from "./binders"
+import { UNSEEN_REFERENCE } from "./book-duplicate"
 import { lineupIn, NO_LINEUP, showsPageDelete } from "./opened-lineup"
 import { PAGE_ADD } from "./page-add"
 import { PAGE_DUPLICATE, UNRENEWABLE_SHAPE } from "./page-duplicate"
@@ -221,11 +222,12 @@ export const PAGE_ADD_AFTER = kit.defineCommand({
 })
 
 // 複製を断られたときに知らせる文（認可ステップが止めたなら、そのステップの名前）
-function duplicateRefusal(
+export function duplicateRefusal(
   catalog: CoreCatalog,
   done: { reason: string; permission?: string; kind?: string },
 ): MessageKey {
   if (done.kind === UNRENEWABLE_SHAPE) return kit.message("Has a shape that cannot be copied")
+  if (done.kind === UNSEEN_REFERENCE) return kit.message("Has a reference to something in the trash or unreadable")
   return refusalMessage(catalog, done, kit.message("Cannot be duplicated"))
 }
 

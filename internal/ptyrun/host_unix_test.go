@@ -5,6 +5,7 @@ package ptyrun
 import (
 	"bytes"
 	"context"
+	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -269,5 +270,35 @@ func TestTypeAfterClearWaitsForTheAsker(t *testing.T) {
 	}
 	if out.String() != want {
 		t.Errorf("typed %q, want %q", out.String(), want)
+	}
+}
+
+// 許可を求めた端末の知らせを読んだら、そのあとの答えのキーを下書きに数えず、ターンが終わったら打てる。知らせは、フォーカスがあれば利用者の端末に書かない
+func TestOutputNotices(t *testing.T) {
+	h := &runner{opts: Options{Notice: func(body string) Event {
+		if body == "Approval requested: ls" {
+			return EventAsk
+		}
+		return EventOther
+	}}}
+	h.gate.Note(EventTurn, "s")
+	from, to := io.Pipe()
+	var screen lockedBuffer
+	done := make(chan struct{})
+	go func() {
+		h.output(from, &screen)
+		close(done)
+	}()
+	_, _ = to.Write([]byte("a\x1b]9;Approval requested: ls\x07b"))
+	_, _ = to.Write([]byte("c\x1b]9;"))
+	_ = to.Close()
+	<-done
+	if got := screen.String(); got != "abc\x1b]9;" {
+		t.Errorf("screen %q", got)
+	}
+	h.gate.Keys([]byte("3"), time.Unix(1000, 0))
+	h.gate.Note(EventIdle, "s")
+	if got := h.gate.Check("s", time.Unix(1000, 0).Add(Quiet)); got != VerdictType {
+		t.Errorf("after the answer: %v", got)
 	}
 }

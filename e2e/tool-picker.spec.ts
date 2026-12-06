@@ -11,10 +11,15 @@ async function longPress(page: Page, at: { x: number; y: number }) {
   await expect(picker(page)).toBeVisible()
 }
 
-test("紙の上で右ボタンを長押しすると、ポインタの近くに道具のアイコンが出て、右クリックのメニューは出ない。ハンドを押すとハンドになる", async ({
+test("ページの左下の道具の切り替えに乗せると吹き出しが上に出る。紙の上で右ボタンを長押しすると、ポインタの近くに道具のアイコンが出て、右クリックのメニューは出ない。ハンドを押すとハンドになる", async ({
   page,
 }) => {
   await openFirstBook(page)
+  const tools = page.locator('button[data-tool][data-fill="false"]')
+  await tools.hover()
+  const toolsTip = tools.locator("xpath=..").getByText("選択ツール(右プレス)", { exact: true })
+  await expect(toolsTip).toBeVisible()
+  expect((await toolsTip.boundingBox())!.y + 1).toBeLessThan((await tools.boundingBox())!.y)
   const at = await onPaper(page, 400, 300)
   await longPress(page, at)
   await expect(picker(page)).toBeVisible()

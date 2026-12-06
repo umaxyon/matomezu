@@ -83,6 +83,7 @@ export const LIBRARY_READERS: Record<string, readonly string[]> = {
     "micromark-extension-cjk-friendly",
     "micromark-extension-cjk-friendly-gfm-strikethrough",
   ],
+  "plugins/base/markdown/character-reference.ts": ["decode-named-character-reference"],
   "plugins/base/code-highlight/highlight.ts": ["hast", "refractor", "refractor/zig"],
   "plugins/base/html/parse.ts": ["parse5"],
 }
