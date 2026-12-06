@@ -228,7 +228,12 @@ export async function connected(server = fakeServer(), options: Parameters<typeo
   const loading = server.host.load()
   server.emit("hello", { client: "c1" })
   const saved = await loading
-  const store = newStore({ books: [], saved: saved.saved, observe: bulk => server.host.observe(bulk), ...options })
+  const store = newStore({
+    books: [],
+    saved: saved.saved,
+    observe: (bulk, answered) => server.host.observe(bulk, answered),
+    ...options,
+  })
   const stop = server.host.connect(store)
   return { ...server, store, stop }
 }

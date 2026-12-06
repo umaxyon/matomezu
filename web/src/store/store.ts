@@ -393,11 +393,13 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     nextSeq,
     options,
   })
-  // アクションを行い、入れる状態の差分を返す（入れるのは呼んだ側。ほかの変更と一度に入れられるように）
+  // アクションを行い、入れる状態の差分を返す（入れるのは呼んだ側。ほかの変更と一度に入れられるように）。
+  // answered は、常駐の断りを呼び手が答えで受けて知らせるか（performConfirmed）
   const run = (
     id: string,
     args: unknown,
-    on?: ActionOn,
+    on: ActionOn | undefined,
+    answered: boolean,
   ):
     | { ok: true; result: unknown; next: Partial<MatomezuState>; answer: Promise<HostAnswer> | undefined }
     | {
@@ -426,7 +428,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     // 画面が中身を持っていない行を読むなら、先に行わずに常駐へ送る
     if (!done.ok) return done.reason === "needs-rows" ? sendAhead(id, args, on) : done
     const sent: DoneAction = { action: id, args, ...(on ? { on } : {}), ids, lang: c.lang, now: c.now, today: c.today }
-    const answer = catalog.actions.get(id)?.bulk === "alone" ? sendAlone(sent) : joinBulk(sent)
+    const answer = catalog.actions.get(id)?.bulk === "alone" ? sendAlone(sent, answered) : joinBulk(sent, answered)
     const next: Partial<MatomezuState> = {}
     // 書き込んだあとのレコード（道具を比べるときに読ませる）
     const recordsNow = done.records ? withRecords(getState().records, done.records) : getState().records
@@ -518,7 +520,8 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     const alone = catalog.actions.get(id)?.bulk === "alone"
     const bulk = alone ? undefined : opened()
     const at = bulk ? bulk.done.length : 0
-    const answer = alone ? sendAlone(sent) : joinBulk(sent)
+    // 画面に出していないので、断りは呼び手が答え（confirmed）で受ける
+    const answer = alone ? sendAlone(sent, true) : joinBulk(sent, true)
     if (bulk && bulk.sentFrom === undefined) bulk.sentFrom = at
     // 常駐が行えたと答えても、そのアクションの結果が載らなければ、行った結果を知れないので書けなかったと同じに答える
     const confirmed = (answer ?? Promise.resolve<HostAnswer>({ ok: false, reason: "not-saved" })).then(
@@ -751,14 +754,14 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     perform: (id, ...[args, on]) => actions.performById(id, args, on) as Performed<typeof id>,
     performById: (id, args, on) => {
       runWaiting()
-      const done = run(id, args, on)
+      const done = run(id, args, on, false)
       if (!done.ok) return done
       commit(done.next)
       if ("confirmed" in done) return { ok: true, result: SENT_TO_HOST, confirmed: done.confirmed }
       return { ok: true, result: done.result }
     },
     performConfirmed: async (id, ...[args, on]) => {
-      const done = run(id, args, on)
+      const done = run(id, args, on, true)
       if (!done.ok) return done
       commit(done.next)
       if ("confirmed" in done) return (await done.confirmed) as Finished<typeof id> | HostRefused
@@ -1156,6 +1159,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       const refusedLocal = new Set<DoneBulk>()
       for (const bulk of [...localBulks, ...replay]) {
         // 読み直した世界の上で行い直して投げるアクションバルクは、断られたものと同じに落とし、あとの行い直しを続ける。
+        // ここでは知らせない（送る列には残り、常駐が断れば、その答えで列が知らせる。常駐が行えば、次の世界に戻ってくる）。
         // 画面が中身を持っていない行を読むアクション（先に行わずに送った物）で止まったら、その手前までを行い直す（手前は画面で先に行った物）
         const again = (steps: readonly DoneAction[]) => {
           try {

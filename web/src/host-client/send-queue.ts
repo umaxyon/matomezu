@@ -17,6 +17,7 @@ interface Pending {
   sentTo: number
   tries: number
   answer: (a: HostAnswer) => void // 常駐の答えを observe に返す
+  answered: boolean // 常駐が断ったら、呼び手が答えを受けて知らせる（observe の answered。でなければ、この列がトーストで知らせる）
 }
 
 export interface SendQueueDeps {
@@ -35,6 +36,7 @@ export function createSendQueue({ net, client, online, onlineWithin, link, insta
   let sending = false // 送っている途中か（1 つずつ順に送る）
   let retry: (() => void) | null = null // 送り直しの待ち（取り消す関数）
   let seq = 0
+  let told = false // 保存できなかった物をトーストで知らせ、まだ確かめられていない物が残っている（残りが断られても、もう知らせない）
   let aiEditTickets: AIEditTicketOutcome[] = [] // 常駐にまだ送っていない、AI の変更を見た・見られる前に消えたこと
   // 溜めた物を 1 つずつ常駐に送る。送れなかった・常駐が 5xx を返したら戻して、次に送るときに送る（4xx なら捨てる。一度きりの出来事なので、送れないまま捨てない）
   const tellAIEditTickets = async () => {
@@ -81,11 +83,26 @@ export function createSendQueue({ net, client, online, onlineWithin, link, insta
     tellLog()
   }
   // 番号 mark.seq までの自分のアクションを確かめ終える。ack なら、その番号のアクションに常駐の答え said を返す（ほかは行えた）
+  // 常駐が断った物は、呼び手が答えを受けないなら、画面から黙って消えないようにトーストで知らせる（ほかの窓や AI の変更と合わなかったときなど）
   const settle = (mark: { client?: string; seq?: number }, said?: HostAnswer) => {
     if (mark.client !== client() || mark.seq === undefined) return
     const upTo = mark.seq
-    for (const p of pending) if (p.seq <= upTo) p.answer(p.seq === upTo && said ? said : { ok: true })
+    let refused = false
+    for (const p of pending) {
+      if (p.seq > upTo) continue
+      const a = p.seq === upTo && said ? said : { ok: true as const }
+      if (!a.ok && !p.answered) refused = true
+      p.answer(a)
+    }
     pending = pending.filter(p => p.seq > upTo)
+    if (refused) tell()
+    if (pending.length === 0) told = false
+  }
+  // 保存できなかった物があったことをトーストで知らせる。まだ確かめられていない物を確かめ終えるまでに続けて起きた分は、1 つにまとめる
+  const tell = () => {
+    if (told) return
+    told = true
+    instance()?.actions.showToast({ kind: "warn", message: "An edit could not be saved" })
   }
   // 送り直しても届かなかったアクションバルクを外し、トーストで知らせる
   const drop = (p: Pending, why: string) => {
@@ -93,7 +110,8 @@ export function createSendQueue({ net, client, online, onlineWithin, link, insta
     pending = pending.filter(q => q !== p)
     p.answer({ ok: false, reason: "not-saved" })
     show()
-    instance()?.actions.showToast({ kind: "warn", message: "An edit could not be saved" })
+    tell()
+    if (pending.length === 0) told = false
   }
   const later = (ms: number) => {
     retry?.()
@@ -156,7 +174,7 @@ export function createSendQueue({ net, client, online, onlineWithin, link, insta
     restore: (bulks: readonly { key: string; done: DoneBulk }[]) => {
       for (const { key, done } of bulks) {
         seq += 1
-        pending.push({ seq, key, done, sentTo: 0, tries: 0, answer: () => {} })
+        pending.push({ seq, key, done, sentTo: 0, tries: 0, answer: () => {}, answered: false })
       }
     },
     // 窓が閉じても届くように（keepalive）、まだ送り届けていない最初のアクションバルクを送る（答えは待たない。送れなくても何もしない）。
@@ -167,17 +185,18 @@ export function createSendQueue({ net, client, online, onlineWithin, link, insta
       if (!onlineWithin(LEAVE_GRACE_MS) || !client() || !next) return
       void perform(next, client(), true).catch(() => {})
     },
-    // アクションバルク done を列に足して送る。常駐の答えを返す
-    add: (done: DoneBulk) =>
+    // アクションバルク done を列に足して送る。常駐の答えを返す（answered は observe の answered）
+    add: (done: DoneBulk, answered: boolean) =>
       new Promise<HostAnswer>(answer => {
         seq += 1
-        pending.push({ seq, key: net.newKey(), done, sentTo: 0, tries: 0, answer })
+        pending.push({ seq, key: net.newKey(), done, sentTo: 0, tries: 0, answer, answered })
         void pump()
       }),
     // まだ確かめられていないアクションバルクを送らずに捨て、その数を返す（データの形が違う常駐には送らない）
     discard: () => {
       const dropped = pending
       pending = []
+      told = false
       retry?.()
       retry = null
       for (const p of dropped) p.answer({ ok: false, reason: "not-saved" })
