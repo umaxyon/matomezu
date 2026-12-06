@@ -10,7 +10,7 @@ import { ReferenceIcon } from "../pages/ReferenceIcon"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { BookIcon, BookOpenIcon } from "../utils/book-icons"
 import { DocumentsFolderIcon, FolderIcon, FolderOpenIcon, WorkroomsFolderIcon } from "../utils/folder-icons"
-import { icon } from "../utils/icon"
+import { icon, LineIcon } from "../utils/icon"
 import { LIBRARY_REDO, LIBRARY_UNDO } from "./commands"
 import styles from "./LibraryView.module.css"
 import type { LibraryRow } from "./library-rows"
@@ -35,13 +35,11 @@ export const CHEVRON = icon(<path d="M9 6l6 6-6 6" />)
 export const CLOSE = icon(<path d="M6 6l12 12M18 6L6 18" />)
 export const CLOSE_RIGHT = icon(<path d="M5 12h14M13 6l6 6-6 6" />)
 export const EXPAND = icon(<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" />)
-// ツリーの「開いている所を示す」（検索の入力の横）: 的
-export const REVEAL = icon(
-  <>
-    <circle cx="12" cy="12" r="7" />
-    <circle cx="12" cy="12" r="2.5" />
-    <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-  </>,
+// ツリーの「開いている所を示す」（検索の入力の横）: 上下に並べた左右向きの矢印 2 本（⇄）。大きさと線の太さは書庫の戻る・進むのボタンと同じ
+export const RevealIcon = () => (
+  <LineIcon size={18} stroke={1.8}>
+    <path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" />
+  </LineIcon>
 )
 
 const ICONS = { folder: <FolderIcon />, book: <BookIcon />, binder: BINDER, page: PAGE } as const satisfies Record<

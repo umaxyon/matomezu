@@ -67,3 +67,11 @@ export const UNREADABLE_NOTICE_CLOSED = kit.definePluginStateOf<typeof NOTICE_CL
   id: "unreadable-notice-closed",
   scope: "window",
 })
+
+// ツリーで追うのを切ったか（検索の入力の横の ⇄ のボタンで入り切りする。窓ごと。読み直すと消える。値が無ければ追う）。
+// 追う間は、書庫で選んだ行と、ブックスクリーンで開いている物の行まで、ツリーを開き足す（reveal-opened.ts）
+export const FOLLOW_OFF = "off"
+export const LIBRARY_FOLLOW_OFF = kit.definePluginStateOf<typeof FOLLOW_OFF>()({
+  id: "library-follow-off",
+  scope: "window",
+})

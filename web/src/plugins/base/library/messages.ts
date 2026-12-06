@@ -21,7 +21,7 @@ export const LIBRARY_MESSAGES = defineMessages({
   "Open library": { en: "Open library", ja: "書庫を開く" },
   "Close library": { en: "Close", ja: "閉じる" },
   "Expand library": { en: "Expand", ja: "広げる" },
-  "Show the open one in the tree": { en: "Show the open one in the tree", ja: "開いている所をツリーで示す" },
+  "Follow in the tree": { en: "Follow in the tree", ja: "ツリーで追う" },
   "Reference…": { en: "Reference…", ja: "参照…" },
   "Place reference…": { en: "Place reference…", ja: "参照を置く…" },
   "Place here": { en: "Place here", ja: "ここに置く" },

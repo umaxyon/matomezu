@@ -1,12 +1,12 @@
-// 開いている所を示す: 書庫のスクリーンと上下に並んだブックスクリーンの、今のステージで開いている物（ブック・ページ・バインダ・参照エントリ）の行まで、
-// ツリーを開き直す（その行までの道だけを開き、ほかのフォルダは閉じる）。中身の一覧にはその行を持つフォルダを出し、その行を選ぶ（中へ入れる行なら、その中身を出す）
+// ツリーで追う: 書庫で選んだ行と、ブックスクリーンの今のステージで開いている物（ブック・ページ・バインダ・参照エントリ）の行まで、ツリーを開き足す
+// （その行までの道と、中を出せる行ならその行も。ほかのフォルダは開いたまま）。中身の一覧にはその行を持つフォルダを出し、その行を選ぶ（中へ入れる行なら、その中身を出す）
 
 import type { Folders } from "../../../core/folders"
 import { foldersOver } from "../../../core/folders-tree"
 import { NOTHING_OPENED, type Opened } from "../../../core/stage"
 import { entryPlaceOf, NO_LIBRARY_PLACE } from "./open-target"
 import type { LibraryShown } from "./shown-rows"
-import { arrivedAt } from "./tree"
+import { arrivedAt, unfoldable } from "./tree"
 import { deskEntryRowId, deskPlaceOf, GONE, realOf } from "./workdesk-rows"
 
 // 開いている物の、ツリーの行 1 つ: id は行の id（作業机の下なら作業机の行の id）、holder はそれを持つ行、holds は中へ入れる行か
@@ -67,12 +67,35 @@ export function openedRowOf(
   }
 }
 
-// 開いている物 opened の行へ移ったときの、書庫の画面の値（tree.ts の arrivedAt を、ツリーで中を出しているフォルダを空から始めて）。行が無ければ undefined
+// 行 row へ移ったときの書庫の画面の値（tree.ts の arrivedAt を、ツリーで中を出しているフォルダ now から）に、opens なら行そのものの中も出す（追う間の、中を出せる行）
+export function followedAt(
+  folders: Folders,
+  row: { id: string; holder: string; holds: boolean },
+  now: readonly string[],
+  shown: LibraryShown,
+  opens: boolean,
+): ReturnType<typeof arrivedAt> {
+  const next = arrivedAt(folders, row, now, shown)
+  return opens && !next.unfolded.includes(row.id) ? { ...next, unfolded: [...next.unfolded, row.id] } : next
+}
+
+// 開いている物 opened を追ったときのツリー: 送る行 row と、ツリーで中を出すフォルダ unfolded（now に、その行までの道と、中を出せる行ならその行を足した物。
+// 足す物が無ければ now のまま）。開くフォルダと選ぶ行は変えない（ブラウザの履歴を積まないため）。行が無ければ undefined
 export function revealedOf(
   folders: Folders,
   opened: Opened | typeof NOTHING_OPENED,
   shown: LibraryShown,
-): ReturnType<typeof arrivedAt> | undefined {
+  now: readonly string[],
+): { row: string; unfolded: readonly string[] } | undefined {
   const row = openedRowOf(folders, opened, shown)
-  return row === undefined ? undefined : arrivedAt(folders, row, [], shown)
+  if (row === undefined) return undefined
+  // 行を持つ行までの道（行が中を出せる行なら、その行も）を開く
+  const next = followedAt(folders, { ...row, holds: false }, now, shown, unfoldable(row.id, row.holds))
+  return { row: row.id, unfolded: next.unfolded }
+}
+
+// 開いている物 opened を見分ける文字（変わったときだけ追うため。何も開いていなければ undefined）
+export function openedKeyOf(opened: Opened | typeof NOTHING_OPENED): string | undefined {
+  if (opened === NOTHING_OPENED) return undefined
+  return `${opened.outermost.kind}:${opened.outermost.id}:${innerOf(opened) ?? ""}`
 }
