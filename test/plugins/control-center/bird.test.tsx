@@ -1,4 +1,5 @@
-// ワークルームの鳥（control-center/participants/Bird.tsx）: 参加済みで生きていない参加者の鳥は眠っている形（目を閉じ、zz の吹き出し）。準備中と、生きている参加者は眠らない
+// ワークルームの鳥（control-center/participants/Bird.tsx）: 参加済みで生きていない参加者の鳥は眠っている形（目を閉じ、zz の吹き出し）。準備中と、生きている参加者は眠らない。
+// 起きている空きの鳥は「…」の吹き出し（右上の吹き出しは 1 つだけで、眠っている・会話が終わった鳥は空きでも zz か ×）
 import { afterEach, expect, setSystemTime, test } from "bun:test"
 import { cleanup, render } from "@testing-library/react"
 import {
@@ -94,6 +95,42 @@ test("様子の分からない行（ビジターの窓）は、鳥も空室の�
     </MatomezuProvider>,
   )
   expect(container.innerHTML).toBe("")
+})
+
+// 鳥を描き、右上の吹き出しの中身（無ければ none）と data-idle
+function balloon(r: WorkroomRow): { text: string; idle: string | null } {
+  const store = createMatomezu({ controlCenter: CONTROL_CENTER.id, books: [], lang: "ja", plugins: BUILTIN_UI })
+  const { container } = render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <Bird row={r} />
+    </MatomezuProvider>,
+  )
+  const wrap = container.querySelector("[data-asleep]")
+  const text = wrap?.querySelector(":scope > [aria-hidden]")?.textContent ?? "none"
+  const idle = wrap?.getAttribute("data-idle") ?? null
+  cleanup()
+  return { text, idle }
+}
+
+test("起きている空きの鳥は「…」の吹き出し。作業中・様子の分からない鳥は吹き出しなし。眠っている・会話が終わった空きの鳥は zz か × だけ", () => {
+  setSystemTime(new Date(NOW))
+  const awake = { calledAt: "2026-11-25T11:50:00.000Z" }
+  expect(balloon(row({ ...awake, activity: "idle" }))).toEqual({ text: "…", idle: "true" })
+  expect(balloon(row({ ...awake, activity: "working" }))).toEqual({ text: "none", idle: "false" })
+  expect(balloon(row({ ...awake, activity: "unknown" }))).toEqual({ text: "none", idle: "false" })
+  expect(balloon(row({ activity: "idle" }))).toEqual({ text: "zz", idle: "false" })
+  expect(balloon(row({ ...awake, wake: "ended", activity: "idle" }))).toEqual({ text: "×", idle: "false" })
+  expect(balloon(row({ ...awake, state: "preparing", activity: "idle" }))).toEqual({ text: "none", idle: "false" })
+})
+
+test("空室の丸には「…」を付けない", () => {
+  const store = createMatomezu({ controlCenter: CONTROL_CENTER.id, books: [], lang: "ja", plugins: BUILTIN_UI })
+  const { container } = render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <Bird row={row({ state: "empty", activity: "idle" })} />
+    </MatomezuProvider>,
+  )
+  expect(container.textContent).toBe("")
 })
 
 test("停滞している生きた鳥は、眠っている鳥と同じに描き、乗せると動いていない分を出す。生きていない鳥は停滞の分を出さない", () => {
