@@ -208,3 +208,13 @@ func TestServeExeIsTheInstalledOneForReleasedBuilds(t *testing.T) {
 		}
 	}
 }
+
+// loopbackOnly は、MATOMEZU_LOOPBACK_ONLY が 1 のときだけ真
+func TestLoopbackOnly(t *testing.T) {
+	for v, want := range map[string]bool{"1": true, "": false, "0": false} {
+		t.Setenv(loopbackOnlyEnv, v)
+		if got := loopbackOnly(); got != want {
+			t.Errorf("%s=%q: loopbackOnly() = %v, want %v", loopbackOnlyEnv, v, got, want)
+		}
+	}
+}

@@ -11,7 +11,10 @@ import {
   joinedBriefingIn,
   myWorkdeskIn,
   READS_ADMIN,
+  type StallFacts,
   workroomActivitiesFrom,
+  workroomStallFrom,
+  workroomWorkFrom,
   workTitleIn,
 } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
@@ -47,6 +50,20 @@ export function handoffDue(of: Assembled, workroom: string): string {
 // engine.ts の matomezuWorkroomActivities の中身: ワークルームの id の並び workrooms（JSON）それぞれの作業の様子（id → working・idle・unknown の JSON）
 export function workroomActivities(of: Assembled, workrooms: string): string {
   return JSON.stringify(workroomActivitiesFrom(of.catalog.core, hostSourceOrEmpty(), JSON.parse(workrooms) as string[]))
+}
+
+// engine.ts の matomezuWorkroomStall の中身: ワークルーム workroom の参加者が時点 now（ミリ秒）に停滞しているか（StallAnswer の JSON）。
+// facts は常駐だけが知る様子（StallFacts の JSON）
+export function workroomStall(of: Assembled, workroom: string, facts: string, now: number): string {
+  return JSON.stringify(
+    workroomStallFrom(of.catalog.core, hostSourceOrEmpty(), workroom, JSON.parse(facts) as StallFacts, now),
+  )
+}
+
+// engine.ts の matomezuWorkroomWorkKey の中身: ワークルーム workroom の作業のレコード（WorkKey の JSON。作業中でなければ空の文字）
+export function workroomWorkKey(of: Assembled, workroom: string): string {
+  const work = workroomWorkFrom(of.catalog.core, hostSourceOrEmpty(), workroom)
+  return work !== "unknown" && work.kind === "working" ? JSON.stringify(work.key) : ""
 }
 
 // ホストが置いた、書庫のブックを引く口（常駐が参加の文を組む間だけ答える。組んだブックの JSON。無ければ空の文字）

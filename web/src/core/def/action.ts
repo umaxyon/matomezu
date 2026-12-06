@@ -174,6 +174,8 @@ export type AIEditTicketChange =
   | { book: string; key: string; outcome: "failed"; changed?: readonly string[] }
   | { book: string; key: string; outcome: "removed"; cause: AIEditTicketRemovedCause }
 export type AIEditTicketRemovedCause = "limit" | "user"
+// 書庫が対象のアクションが返す AI 編集チケットの変え方: 宛先の種類が無いので、チケットの種類 subject を添える（アクションの定義の writes に書いた種類だけ）
+export type LibraryAIEditTicketChange = AIEditTicketChange & { subject: SubjectId }
 
 // レコードが対象のアクションが、宛先の 1 件のほかに変えるレコード 1 件（record は新しいレコードか、消すなら removed）。
 // subject を省けば、対象の種類 T のレコード。別の種類のレコードは subject に種類の id を書く（アクションの定義の writes に書いた種類だけ）
@@ -191,10 +193,15 @@ export interface Done<T extends ActionTarget, R, Sc = "book", Tk = unknown> {
     : T extends "library"
       ? readonly Exclude<OtherRecord<never>, { subject?: undefined }>[]
       : never
-  // レコードが対象のアクションだけが書ける、AI 編集チケットの変え方の並び（宛先と others の変えたレコードと同じ 1 回の書き込みで、順に当てる）
-  aiEditTickets?: T extends SubjectId ? readonly AIEditTicketChange[] : never
-  // レコードが対象のアクションだけが書ける、送る matomezu ペイロードの並び（Payload）
-  payloads?: T extends SubjectId ? readonly Payload[] : never
+  // レコードか書庫が対象のアクションが書ける、AI 編集チケットの変え方の並び（宛先と others の変えたレコードと同じ 1 回の書き込みで、順に当てる。
+  // レコードが対象なら宛先の種類のチケット、書庫が対象なら変え方ごとに種類を書く）
+  aiEditTickets?: T extends SubjectId
+    ? readonly AIEditTicketChange[]
+    : T extends "library"
+      ? readonly LibraryAIEditTicketChange[]
+      : never
+  // レコードか書庫が対象のアクションが書ける、送る matomezu ペイロードの並び（Payload）
+  payloads?: T extends SubjectId | "library" ? readonly Payload[] : never
   // リフレッシュリクエスト（RefreshRequest）。書庫が対象のアクションとレコードが対象のアクションが書ける
   refreshRequest?: T extends SubjectId | "library" ? RefreshRequest : never
 }

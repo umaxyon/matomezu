@@ -7,9 +7,9 @@
 //   <サブ> は sub4（sub4_work の略）・sub4_work・main_manager などのワークルーム名、モデルを指定するなら sub6:claude-fable-5-2（無ければ最後の会話のモデル）
 // サブごとに並行して、次の順に進める。どこかで止まったサブは、そこで止めて理由を出す
 //   1. 出直しの準備（ノートを直し、未コミットを残さない）を頼み、手が空くのを待つ
-//   2. 最後の返事が READY_MARK で終わり、追跡するファイルに変更が無ければ、取り込みのキューのロックを取る。
-//      ロックは /reload-plugins と /mcp reconnect を送り終えるまで持つ（キューが入れたあとに常駐とプラグインのキャッシュを作り直している間に出直さない）。
-//      その worktree がキューに並んでいれば（merge-request.ts の印）、はじめとロックを取ったあとに止める（待っている結果がサブに届かなくなる）
+//   2. 最後の返事が READY_MARK で終わり、追跡するファイルに変更が無ければ、main を進めるロック（mainLock）を取る。
+//      ロックは /reload-plugins と /mcp reconnect を送り終えるまで持つ（テスターが main を進めたあとに常駐とプラグインのキャッシュを作り直している間に出直さない）。
+//      その worktree が merge-request.ts で確かめていれば（その印）、はじめとロックを取ったあとに止める（確かめの結果がサブに届かなくなる）
 //   clear で出直す型
 //   3a. /clear・/reload-plugins・/mcp reconnect を送り、ノートから続けるよう頼む（continuePrompt）。参加者は前の会話から新しい会話に移る（join し直さない）
 //   4a. そのターンのフックが、前の会話から同じワークルームの参加者を移したと伝えたか（CARRIED）を BOUND_WAIT_MS まで待つ。伝えなければ止める
@@ -30,7 +30,7 @@ import { existsSync, readdirSync, readFileSync, readlinkSync, statSync } from "n
 import { homedir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { promisify } from "node:util"
-import { commonDir, queuedRequests, queueLock } from "./merge-queue"
+import { commonDir, mainLock, queuedRequests } from "./merge-queue"
 
 export const READY_MARK = "再起動の準備OK"
 export const NG_MARK = "再起動の準備NG"
@@ -297,7 +297,7 @@ function terminalOf(pid: number): string | undefined {
 
 // claude のプロセスの会話の記録。Claude Code が ~/.claude/sessions/<pid>.json に書く sessionId から決める
 // （公式の口ではないので、ここだけで読む。無ければ作業フォルダの最新の記録）
-function transcriptOf(pid: number, cwd: string): string | undefined {
+export function transcriptOf(pid: number, cwd: string): string | undefined {
   try {
     const { sessionId } = JSON.parse(readFileSync(join(homedir(), ".claude", "sessions", `${pid}.json`), "utf8")) as {
       sessionId?: string
@@ -361,14 +361,14 @@ function queued(cwd: string): boolean {
   return queuedRequests(commonDir(cwd)).some(r => r.worktree === cwd)
 }
 
-// 取り込みのキューのロック（merge-queue.ts と同じ）を取る。返す関数で外す
-async function holdQueueLock(cwd: string): Promise<() => void> {
-  const child = spawn("flock", [queueLock(commonDir(cwd)), "sh", "-c", "echo locked; cat >/dev/null"], {
+// main を進めるロック（tester.ts と同じ）を取る。返す関数で外す
+async function holdMainLock(cwd: string): Promise<() => void> {
+  const child = spawn("flock", [mainLock(commonDir(cwd)), "sh", "-c", "echo locked; cat >/dev/null"], {
     stdio: ["pipe", "pipe", "inherit"],
   })
   await new Promise<void>((res, rej) => {
     child.stdout.once("data", () => res())
-    child.once("exit", code => rej(new Error(`キューのロックを取れなかった（${code}）`)))
+    child.once("exit", code => rej(new Error(`main を進めるロックを取れなかった（${code}）`)))
   })
   return () => child.stdin.end()
 }
@@ -411,7 +411,7 @@ async function waitIdle(handle: string, timeoutMs: number): Promise<void> {
   )
 }
 
-// キューが入れたあとに作り直したプラグインのキャッシュと MCP の常駐を、今の claude に読み直させる
+// テスターが main を進めたあとに作り直したプラグインのキャッシュと MCP の常駐を、今の claude に読み直させる
 async function reloadPlugins(handle: string, log: (s: string) => void): Promise<void> {
   for (const cmd of ["/reload-plugins", `/mcp reconnect ${MCP_SERVER}`]) {
     await send(handle, cmd)
@@ -445,7 +445,7 @@ async function refresh(target: Target, opts: Options): Promise<void> {
     `端末 ${term.handle}、${cwd}、モデル ${model ?? "不明"}、claude ${pids.join(",") || "なし"}、${opts.relaunch ? "起動し直す" : "clear で出直す"}`,
   )
   if (pids.length !== 1) throw new Error(`この worktree の claude が ${pids.length} 個`)
-  if (queued(cwd)) throw new Error("取り込みのキューに並んでいる")
+  if (queued(cwd)) throw new Error("merge-request.ts で確かめている")
   if (opts.dryRun) return
 
   const askedAt = Date.now()
@@ -483,10 +483,10 @@ async function relaunchAndRejoin(
   opts: Options,
   log: (s: string) => void,
 ): Promise<void> {
-  log("取り込みのキューのロックを待つ")
-  const release = await holdQueueLock(cwd)
+  log("main を進めるロックを待つ")
+  const release = await holdMainLock(cwd)
   try {
-    if (queued(cwd)) throw new Error("取り込みのキューに並んでいる")
+    if (queued(cwd)) throw new Error("merge-request.ts で確かめている")
     await send(handle, "/exit")
     await until("claude の終わり", 60_000, () => claudePids(cwd).length === 0)
     log("終えた")
@@ -548,10 +548,10 @@ async function clearAndContinue(
   workroom: string,
   log: (s: string) => void,
 ): Promise<void> {
-  log("取り込みのキューのロックを待つ")
-  const release = await holdQueueLock(cwd)
+  log("main を進めるロックを待つ")
+  const release = await holdMainLock(cwd)
   try {
-    if (queued(cwd)) throw new Error("取り込みのキューに並んでいる")
+    if (queued(cwd)) throw new Error("merge-request.ts で確かめている")
     await send(handle, "/clear")
     await sleep(3000)
     await waitIdle(handle, 120_000)

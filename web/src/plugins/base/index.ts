@@ -13,6 +13,8 @@ import {
   QUESTION_BY_AI,
   QUESTION_MAIL,
   QUESTION_TYPES,
+  RECEIPT_DIALOG,
+  SUBMITTED_SHOWN,
 } from "./answer-sheet"
 import {
   BOOK_SETTINGS,
@@ -257,6 +259,7 @@ import {
   REFRESH_ASK,
   REFRESH_REQUEST,
   SESSION_RENAME,
+  WAIT_ALLOW,
   WORK_SUBJECTS_CHECK,
   WORKER_BOOK,
   WORKER_PAGE_ADD,
@@ -394,11 +397,13 @@ export {
   type AnswerReceipt,
   type AnswerSheet,
   type AskedState,
+  askedPages,
   askedStateOf,
   isAnswerReceipt,
-  latestSheetOrReceipt,
+  latestSheet,
   NO_ANSWER,
   NO_ANSWER_SHEET,
+  NO_ASKED_PAGES,
   type SheetOrReceipt,
 } from "./answer-sheet"
 export { ASSET_ID, ASSET_MIME_TYPES, type PageFromFile, type PutAsset } from "./assets"
@@ -505,6 +510,7 @@ export {
   NO_WORKER_BOOK,
   NOT_CALLED,
   NOT_REQUESTED,
+  NOT_STALLED,
   type Presence,
   READS_ADMIN,
   READS_WORKROOM_KEYS,
@@ -517,6 +523,7 @@ export {
   withWorkroomBook,
   workerBookReadsOf,
   workroomActivitiesFrom,
+  workroomWorkFrom,
   workTitleIn,
 } from "./participant"
 // 置く計算と文字（ほかのプラグインが使う。追加プラグインには matomezu から出す）
@@ -621,6 +628,7 @@ export {
 export type { PieceEdits, SearchableDef, SearchChange, SearchEdit, SearchPiece } from "./search"
 export { type ItemSearchDef, innerOfPiece, itemsSearch, ownedPiece, ownerOfPiece, type PropsChange } from "./search"
 export { NO_AVATAR } from "./settings"
+export { type StallFacts, workroomStallFrom } from "./stall"
 export type { Font, Weight } from "./text"
 export {
   AlignSchema,
@@ -716,6 +724,7 @@ export const BASE = defineBuiltin(
       BOOK_CREATE,
       WORKER_PAGE_ADD,
       REFRESH_REQUEST,
+      WAIT_ALLOW,
       FOLDER_CREATE,
       ENTRY_MOVE,
       ENTRY_MOVE_OVER,
@@ -985,10 +994,12 @@ export const BASE = defineBuiltin(
       PARTICIPANT_JOIN_DIALOG,
       PARTICIPANT_WELCOME_DIALOG,
       PENDING_MESSAGE_DIALOG,
+      RECEIPT_DIALOG,
     ],
     libraryAppearances: [LIBRARY_APPEARANCE],
     pluginStates: [
       TOOL_BEFORE_BIRD,
+      SUBMITTED_SHOWN,
       ...SEARCH_STATES,
       ...RIGHT_SIDE_PANEL_STATES,
       ...LEFT_SIDE_PANEL_STATES,
@@ -1101,6 +1112,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:book-create": typeof BOOK_CREATE
     "@matomezu/base:worker-page-add": typeof WORKER_PAGE_ADD
     "@matomezu/base:refresh-request": typeof REFRESH_REQUEST
+    "@matomezu/base:wait-allow": typeof WAIT_ALLOW
     "@matomezu/base:page-add": typeof PAGE_ADD
     "@matomezu/base:book-update": typeof BOOK_UPDATE
     "@matomezu/base:page-update": typeof PAGE_UPDATE
@@ -1398,6 +1410,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:tool-before-bird": typeof TOOL_BEFORE_BIRD
     "@matomezu/base:print-areas-hidden": typeof PRINT_AREAS_HIDDEN
     "@matomezu/base:minimap-drawn": typeof MINIMAP_DRAWN
+    "@matomezu/base:submitted-shown": typeof SUBMITTED_SHOWN
     "@matomezu/base:scroll-surface-seen": typeof SURFACE_SEEN
     "@matomezu/base:scroll-surface-ask": typeof SURFACE_ASK
     "@matomezu/base:scrap-look": typeof SCRAP_LOOK
@@ -1427,6 +1440,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:participant-join": typeof PARTICIPANT_JOIN_DIALOG
     "@matomezu/base:participant-welcome": typeof PARTICIPANT_WELCOME_DIALOG
     "@matomezu/base:pending-message": typeof PENDING_MESSAGE_DIALOG
+    "@matomezu/base:answer-receipt": typeof RECEIPT_DIALOG
     "@matomezu/base:book-new": typeof NEW_BOOK_DIALOG
     "@matomezu/base:library-book-new": typeof LIBRARY_NEW_BOOK_DIALOG
     "@matomezu/base:library-folder-new": typeof LIBRARY_NEW_FOLDER_DIALOG

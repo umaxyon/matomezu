@@ -1,136 +1,147 @@
-// 平行作業の worktree のブランチを main へ入れ（テストの読まない md の直しだけなら並ばずに、ほかは取り込みのキューに並べて）、結果を返す。サブは Claude Code のバックグラウンドで流す
-//   bun scripts/merge-request.ts
+// 平行作業の worktree のブランチを、マージ用ブランチ integration へ入れる（main へ進めるのはテスター、scripts/tester.ts）。サブは Claude Code のバックグラウンドで流す
+//   bun scripts/merge-request.ts --ticket <M-xxxx|none> [--done] [--workroom <ワークルーム>] [--host <ホスト>]
+//   bun scripts/merge-request.ts --sync
+//   --ticket: このブランチのチケット。チケットの無い頼みは none（落ちたら main_manager に宛てる）
+//   --done: そのチケットの最後の頼み。テスターは、done の頼みが integration に入ればチケットをテスト中へ、main に入れば完了へ移す
+//           （done でない頼みはチケットを作業中のままにする）。--ticket none とは一緒に使えない
+//   --workroom: 頼んだワークルーム。この worktree の Claude Code から流すなら割り出す（渡した値と食い違えば断る）
+//   --host: ほかのホストのブランチを入れるとき、そのホストの名前（--workroom も渡す）
+//   --sync: integration をこのブランチに取り込む。取り込む中に、このブランチ（同じ名前）の頼みを戻した revert があれば、続けて戻し直す
 // 進め方
-//   1. この worktree のブランチの先（頼んだ時の sha）を決め、並べられるかを確かめる（refusal）
-//   2. main からの差分がテストの結果を変えない物（UNREAD_BY_TESTS の中身の直し）だけなら、並ばずに main を ff して push し、
-//      HISTORY に 1 行を足して終わる（direct）。キューに並んでいる候補と衝突するなら、入れずに 3 へ進む
-//   3. 並んでいる印（requestsDir の下の <pid>.json）を置く。restart-subs は印のある worktree のサブを起動し直さない
-//   4. main の worktree の scripts/merge-queue.ts を --push で流す。このスクリプトの子にせず切り離す（spawnDetached）ので、
-//      待つ間にこれが止められても、キューは終わりまで流れ、履歴（merge-queue.ts の HISTORY）に残り、印もキューが終わるまで残る。
-//      キューのロックで 1 本ずつ並ぶ。前の回がロックを取った時に並んでいれば、その回に一緒に重ねて流され、結果はその回が書く
-//   5. キューの結果を出し、外されたら次にする事を添える。印を消す。
-//      入った物（2 でも 4 でも）が指摘改善事例を変えていたら、main_manager に知らせるよう添える
-// 入れば 0、外されれば 1、並べなければ 2 で終わる
-import { execFileSync, spawn, spawnSync } from "node:child_process"
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+//   1. 頼める状態か（refusal）と宛先（addresseeRefusal）を確かめる。integration が無ければ main から作る
+//   2. 確かめのロック（precheckLock）を持ち、確かめの worktree（main の worktree の隣の matomezu-precheck）で、integration の先頭に
+//      ブランチをマージする（第 1 の親が integration。メッセージの trailer に宛先）。ソースから作る engine.js は作り直して入れる
+//   3. 差分がテストの読まない md だけでなければ、lint・typecheck と、差分に届く単体テスト（unit-select.ts）と、差分の Go のパッケージのテストを流す。
+//      テスターが落としたと決めたテスト（tester.ts の knownFailures）の落ちと、integration の先頭にもある lint と typecheck の誤り
+//      （ファイルと誤りの文で見分け、先頭の sha ごとに覚える）は数えず、「数えなかった物」に出す
+//   4. 通れば integration を進め（その間に動いていれば 2 からやり直す）、origin へ push し、HISTORY に 1 行を足す。待たずに終わる
+// 確かめの間は並んでいる印（requestsDir の下の <pid>.json）を置く。restart-subs は印のある worktree のサブを起動し直さない
+// 入れば 0、確かめで落ちた・衝突したら 1、頼めなければ 2 で終わる
+import { execFileSync, spawnSync } from "node:child_process"
+import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
 import {
-  type Candidate,
+  type Addressee,
+  addresseeRefusal,
+  advance,
+  ensureIntegration,
+  INTEGRATION,
+  INTEGRATION_REF,
+  integrateMessage,
+  isAncestor,
+  pushIntegration,
+  refOf,
+  revertsToRestore,
+} from "./integration"
+import { capped } from "./mem-cap"
+import {
+  appendHistory,
+  bunFailures,
   commonDir,
-  fastForward,
+  describe,
+  type Failure,
+  GENERATED,
+  GO_MEM_GB,
   git,
-  HISTORY,
-  historyLine,
-  type Outcome,
-  pushMain,
+  goFailures,
+  LINT,
+  lintFailures,
   queueDir,
   queuedRequests,
-  queueRunning,
-  type Report,
   type Request,
+  regenerateWith,
   requestsDir,
-  succeeded,
-  unreadByTestsBetween,
-  withMainLock,
+  run,
+  short,
+  TYPECHECK,
+  typecheckFailures,
+  unreadByTests,
+  withLock,
 } from "./merge-queue"
+import { transcriptOf, workroomOf } from "./restart-subs"
+import { knownFailures, knownKey } from "./tester"
+import { selectUnitTests } from "./unit-select"
 
 export type Situation = {
   branch: string | undefined
   changes: string
-  hasMain: boolean
-  inMain: boolean
+  inIntegration: boolean
+  mainOnIntegration: boolean
   sha: string
   queued: Request[]
 }
 
-// 並べない理由。並べるなら undefined
+// 頼めない理由。頼めるなら undefined
 export function refusal(s: Situation): string | undefined {
   if (!s.branch) return "ブランチを checkout していない"
-  if (s.branch === "main") return "main 自身は並べない"
+  if (s.branch === "main" || s.branch === INTEGRATION) return `${s.branch} 自身は頼めない`
   if (s.changes) return `未コミットの変更がある:\n${s.changes}`
-  if (s.inMain) return "この sha は main に入っている"
-  if (!s.hasMain) return "main の最新を取り込んでいない"
+  if (s.inIntegration) return "この sha は integration に入っている"
+  if (!s.mainOnIntegration) return "main が integration の祖先でない。main_manager に知らせる"
   const same = s.queued.find(r => r.sha === s.sha)
-  if (same) return `同じ sha が並んでいる（${same.worktree}）`
+  if (same) return `同じ sha を確かめている（${same.worktree}）`
   return undefined
 }
 
-// 外された物に添える次の事
-export function nextStep(o: Outcome): string | undefined {
-  if (o.kind === "failed")
-    return `次: main ${o.base.slice(0, 8)} を取り込み、落ちたテストを流して原因を調べ、直して並び直す（流し直しで通った物も、揺れの原因を直す）。組み合わせで迷えば、相手のブランチのサブか main_manager に相談する`
-  if (o.kind === "conflict") return "次: main を取り込んで衝突を解き、並び直す"
-  if (o.kind === "main-side") return "次: main の側の都合なので、main_manager に知らせる"
-  return undefined
-}
+// 確かめのロック。確かめはセッションの枠で流すので、同時に流さない
+export const precheckLock = (common: string) => join(common, "merge-request-precheck.lock")
 
-export type Direct =
-  | { kind: "direct"; pushed: { ok: true } | { ok: false; why: string } }
-  | { kind: "yield"; to: Request }
-  | { kind: "moved" | "dirty" | "failed" }
-
-// c を r の候補と重ねると衝突するか（キューは r を、c の入った main の上に重ねる）。試せなかったときも衝突とみなす
-const conflictsWith = (main: string, c: Candidate, r: Request) =>
-  spawnSync("git", ["merge-tree", "--write-tree", c.sha, r.sha], { cwd: main, stdio: "ignore" }).status !== 0
-
-// テストの結果を変えない物だけのブランチを、キューに並ばずに main へ入れる。base は差分を確かめた時の main。
-// main を進める所はキューと同じロック（mainLock）で 1 本ずつにし、入れば push して HISTORY に 1 行を足す。
-// キューに並んでいる候補と衝突するなら、テストを流し終えた候補を外させないよう、入れずに yield を返す（キューに並ぶ）
-export async function enterDirect(
-  main: string,
-  c: Candidate,
-  base: string,
-  queued: (common: string) => Request[] = queuedRequests,
-): Promise<Direct> {
-  const common = commonDir(main)
-  const r: Direct = await withMainLock(common, () => {
-    const to = queued(common).find(q => conflictsWith(main, c, q))
-    if (to) return { kind: "yield" as const, to }
-    const ff = fastForward(main, base, c.sha)
-    return ff === "done" ? { kind: "direct" as const, pushed: pushMain(main) } : { kind: ff }
-  })
-  if (r.kind === "direct") {
-    mkdirSync(queueDir(common), { recursive: true })
-    appendFileSync(join(queueDir(common), HISTORY), `${historyLine({ ...c, kind: "direct" }, new Date())}\n`)
+// 頼みを流した Claude Code の会話から、参加しているワークルーム（親のプロセスを辿って claude を探す）
+export function requesterWorkroom(pid = process.ppid): string | undefined {
+  for (let p = pid, hops = 0; p > 1 && hops < 20; hops++) {
+    let stat: string
+    try {
+      stat = readFileSync(`/proc/${p}/stat`, "utf8")
+    } catch {
+      return undefined
+    }
+    // comm は括弧の中で、空白を含みうる
+    const close = stat.lastIndexOf(")")
+    const comm = stat.slice(stat.indexOf("(") + 1, close)
+    if (comm === "claude") {
+      const transcript = transcriptOf(p, readlinkSync(`/proc/${p}/cwd`))
+      return transcript ? workroomOf(readFileSync(transcript, "utf8")) : undefined
+    }
+    p = Number(stat.slice(close + 2).split(" ")[1])
   }
-  return r
+  return undefined
 }
 
-// enterDirect で入れられなかったときの 1 行と次の事
-export const DIRECT_REFUSED = {
-  moved: "入れられなかった: 確かめた間に main が進んだ\n次: main を取り込み、並び直す",
-  dirty:
-    "入れられなかった: main の worktree の追跡するファイルに未コミットがある\n次: main の側の都合なので、main_manager に知らせる",
-  failed: "入れられなかった: main を fast-forward できなかった\n次: main の側の都合なので、main_manager に知らせる",
+export type Args = { sync: boolean; ticket?: string; workroom?: string; host?: string; done?: boolean }
+
+export function parseArgs(argv: string[]): Args | string {
+  const a: Args = { sync: false }
+  for (let i = 0; i < argv.length; i++) {
+    const v = argv[i]
+    if (v === "--sync") a.sync = true
+    else if (v === "--ticket") a.ticket = argv[++i]
+    else if (v === "--workroom") a.workroom = argv[++i]
+    else if (v === "--host") a.host = argv[++i]
+    else if (v === "--done") a.done = true
+    else return `知らない引数 ${v}`
+  }
+  if (a.sync && (a.ticket || a.workroom || a.host || a.done)) return "--sync はほかの引数と一緒に使えない"
+  if (a.host && !a.workroom) return "--host には --workroom も渡す"
+  return a
 }
 
-// 指摘改善事例のファイル。増えたら main_manager が判断の基準を直す（AGENT.md「指摘改善事例」）
-export const CASES = ".claude/shiteki-kaizen.md"
+export const USAGE = [
+  "bun scripts/merge-request.ts --ticket <M-xxxx|none> [--done] [--workroom <ワークルーム>] [--host <ホスト>]",
+  "bun scripts/merge-request.ts --sync",
+].join("\n")
 
-// main に入れた物が事例を変えていたときに添える次の事
-export const casesStep = (changed: string[]) =>
-  changed.includes(CASES)
-    ? "次: 指摘改善事例が main に入ったので、main_manager に send_message で知らせる（判断の基準を直すため）"
-    : undefined
-
-// cmd を、このプロセスの子にせずに起こし、その pid を返す。出力は log に書く。
-// Claude Code は止めたタスクのプロセスを親子の筋（ppid）で辿って止めるので、子なら detached でも一緒に止められる。
-// すぐ終わる sh を挟み、その sh が起こした孫にする（親の sh が終われば、孫は辿られない）
-export async function spawnDetached(cmd: string, args: string[], cwd: string, log: string): Promise<number> {
-  const sh = spawn("sh", ["-c", '"$@" >"$LOG" 2>&1 </dev/null & echo $!', "sh", cmd, ...args], {
-    cwd,
-    detached: true,
-    env: { ...process.env, LOG: log },
-    stdio: ["ignore", "pipe", "inherit"],
-  })
-  let out = ""
-  sh.stdout.on("data", d => {
-    out += d
-  })
-  const code = await new Promise<number>(res => sh.on("close", c => res(c ?? 1)))
-  const pid = Number(out.trim())
-  if (code !== 0 || !Number.isInteger(pid) || pid <= 0) throw new Error(`${cmd} を起こせなかった（${out.trim()}）`)
-  return pid
+// 宛先を決める。derived はこの頼みを流した会話のワークルーム
+export function addresseeFor(a: Args, branch: string, derived: string | undefined): Addressee | string {
+  if (a.workroom && derived && !a.host && a.workroom !== derived)
+    return `--workroom ${a.workroom} が、この会話のワークルーム ${derived} と違う`
+  const addressee: Partial<Addressee> = {
+    ticket: a.ticket,
+    workroom: a.host ? a.workroom : (a.workroom ?? derived),
+    branch,
+    ...(a.host ? { host: a.host } : {}),
+    ...(a.done ? { done: true as const } : {}),
+  }
+  return addresseeRefusal(addressee) ?? (addressee as Addressee)
 }
 
 function mainWorktree(dir: string): string | undefined {
@@ -139,16 +150,222 @@ function mainWorktree(dir: string): string | undefined {
   return main?.split("\n")[0]?.replace(/^worktree /, "")
 }
 
-const ok = (dir: string, ...args: string[]) => {
-  try {
-    git(dir, ...args)
-    return true
-  } catch {
-    return false
-  }
+const ok = (dir: string, ...args: string[]) => spawnSync("git", args, { cwd: dir, stdio: "ignore" }).status === 0
+
+// ---- 確かめ ----
+
+export type Check = { ok: boolean; failures: Failure[]; skipped: Failure[]; log: string }
+
+// 落ちのうち、テスターが落としたと決めた物（known）を数えない
+export function withoutKnown(failures: Failure[], known: Failure[]): { counted: Failure[]; skipped: Failure[] } {
+  const k = new Set(known.map(knownKey))
+  return { counted: failures.filter(f => !k.has(knownKey(f))), skipped: failures.filter(f => k.has(knownKey(f))) }
 }
 
-async function request(): Promise<number> {
+// 変わった Go のパッケージ（go.mod・go.sum が変われば全部）。消えたパッケージ（Go のファイルが残っていないフォルダ）は流さない
+export function goPackages(root: string, changed: string[]): string[] {
+  if (changed.some(f => f === "go.mod" || f === "go.sum")) return ["./..."]
+  const hasGo = (dir: string) =>
+    existsSync(join(root, dir)) && readdirSync(join(root, dir)).some(f => f.endsWith(".go"))
+  return [...new Set(changed.filter(f => f.endsWith(".go")).map(f => dirname(f)))]
+    .filter(hasGo)
+    .map(d => `./${d}`)
+    .sort()
+}
+
+// integration の先頭（base）の lint と typecheck の誤り。先頭の sha ごとに覚えて使い回す（覚えるのは今の先頭の分だけ）。
+// 確かめの worktree を base に切り替えて流し、head に戻す
+async function tipErrors(common: string, tree: string, base: string, head: string): Promise<Failure[]> {
+  const dir = join(queueDir(common), "precheck", "tip")
+  const file = join(dir, `${base}.json`)
+  if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8")) as Failure[]
+  const logs = join(dir, short(base))
+  mkdirSync(logs, { recursive: true })
+  git(tree, "checkout", "-q", "-f", "--detach", base)
+  const found: Failure[] = []
+  try {
+    if ((await run(LINT, tree, join(logs, "lint.log"))) !== 0)
+      found.push(...lintFailures(readFileSync(join(logs, "lint.log"), "utf8"), tree))
+    if ((await run(TYPECHECK, tree, join(logs, "typecheck.log"))) !== 0)
+      found.push(...typecheckFailures(readFileSync(join(logs, "typecheck.log"), "utf8")))
+  } finally {
+    git(tree, "checkout", "-q", "-f", "--detach", head)
+  }
+  for (const f of readdirSync(dir)) if (f.endsWith(".json")) rmSync(join(dir, f), { force: true })
+  writeFileSync(file, JSON.stringify(found))
+  return found
+}
+
+// known はテスターが落としたと決めた物。atTip は integration の先頭の lint と typecheck の誤り（落ちたときだけ読む）
+async function checks(
+  tree: string,
+  changed: string[],
+  logs: string,
+  known: Failure[],
+  atTip: () => Promise<Failure[]>,
+): Promise<Check[]> {
+  const out: Check[] = []
+  const step = async (name: string, cmd: string[], parse?: (log: string) => Failure[]): Promise<boolean> => {
+    const log = join(logs, `${name}.log`)
+    const code = await run(cmd, tree, log)
+    if (code === 0) {
+      out.push({ ok: true, failures: [], skipped: [], log })
+      return true
+    }
+    const text = readFileSync(log, "utf8")
+    const found = parse?.(text) ?? []
+    const light = name === "lint" || name === "typecheck"
+    const first = withoutKnown(found, known)
+    const { counted, skipped } =
+      light && first.counted.length > 0 ? withoutKnown(found, [...known, ...(await atTip())]) : first
+    // 読めた落ちが全部知っている物なら通す。読めなければ落ち
+    const passed = found.length > 0 && counted.length === 0
+    out.push({
+      ok: passed,
+      failures: found.length > 0 ? counted : [{ step: name, where: "", title: "" }],
+      skipped,
+      log,
+    })
+    return passed
+  }
+  mkdirSync(logs, { recursive: true })
+  if (!(await step("lint", LINT, text => lintFailures(text, tree)))) return out
+  if (!(await step("typecheck", TYPECHECK, typecheckFailures))) return out
+  const unit = selectUnitTests(tree, changed)
+  if (unit.kind === "all" || unit.tests.length > 0)
+    await step("unit", ["bun", "test", ...(unit.kind === "all" ? [] : unit.tests.map(t => `./${t}`))], bunFailures)
+  const pkgs = goPackages(tree, changed)
+  if (pkgs.length > 0) await step("go", capped(["go", "test", "-json", ...pkgs], GO_MEM_GB), goFailures)
+  return out
+}
+
+// ---- 入れる ----
+
+type Merge =
+  | { kind: "merged"; head: string }
+  | { kind: "conflict"; files: string[] }
+  | { kind: "unbuilt"; files: string[]; log: string }
+
+// 確かめの worktree で、base にブランチ sha をマージする。engine.js は作り直す（衝突がそれだけなら解く）
+function mergeIn(tree: string, base: string, sha: string, message: string, logs: string): Merge {
+  git(tree, "checkout", "-q", "-f", "--detach", base)
+  const clean = ok(tree, "merge", "--no-ff", "--no-edit", "-m", message, sha)
+  const files = clean ? [] : git(tree, "diff", "--name-only", "--diff-filter=U").split("\n").filter(Boolean)
+  if (!clean && !(files.length === 1 && files[0] === GENERATED.path)) {
+    git(tree, "merge", "--abort")
+    return { kind: "conflict", files }
+  }
+  const r = regenerateWith(logs)(tree)
+  if (!r.ok) {
+    if (clean) git(tree, "reset", "-q", "--hard", base)
+    else git(tree, "reset", "-q", "--hard")
+    return { kind: "unbuilt", files, log: r.log }
+  }
+  // 衝突したときは、作り直した物で解く
+  if (!clean) {
+    git(tree, "add", GENERATED.path)
+    git(tree, "commit", "-q", "-m", message)
+  } else if (git(tree, "status", "--porcelain", "--", GENERATED.path) !== "") {
+    git(tree, "add", GENERATED.path)
+    git(tree, "commit", "-q", "--amend", "--no-edit")
+  }
+  return { kind: "merged", head: git(tree, "rev-parse", "HEAD") }
+}
+
+function ensurePrecheck(main: string, tree: string): void {
+  if (existsSync(join(tree, ".git"))) return
+  git(main, "worktree", "add", "--detach", tree, "HEAD")
+}
+
+const SYNC = "bun scripts/merge-request.ts --sync"
+
+async function integrate(dir: string, main: string, branch: string, sha: string, a: Addressee): Promise<number> {
+  const common = commonDir(dir)
+  const tree = join(dirname(main), "matomezu-precheck")
+  return withLock(precheckLock(common), async () => {
+    ensurePrecheck(main, tree)
+    for (let round = 0; round < 3; round++) {
+      const base = refOf(dir, INTEGRATION_REF) ?? ""
+      const logs = join(queueDir(common), "precheck", short(sha))
+      const m = mergeIn(tree, base, sha, integrateMessage(a, sha), logs)
+      if (m.kind === "conflict") {
+        console.log(`integration と衝突した: ${m.files.join("、")}`)
+        console.log(`次: ${SYNC} で integration を取り込み、衝突を解いて流し直す`)
+        return 1
+      }
+      if (m.kind === "unbuilt") {
+        console.log(`integration に重ねた所で ${GENERATED.path} を作り直せなかった（${m.log}）`)
+        console.log(`次: ${SYNC} で integration を取り込み、作り直しを直して流し直す`)
+        return 1
+      }
+      const changed = git(tree, "diff", "--name-only", base, m.head).split("\n").filter(Boolean)
+      if (!unreadByTests(git(tree, "diff", "--name-status", base, m.head))) {
+        const results = await checks(tree, changed, logs, knownFailures(common), () =>
+          tipErrors(common, tree, base, m.head),
+        )
+        const skipped = results.flatMap(r => r.skipped)
+        if (skipped.length > 0)
+          console.log(
+            `数えなかった物（テスターが落としたと決めた物・integration の先頭にもある lint と typecheck の誤り）: ${skipped.map(describe).join("、")}`,
+          )
+        const failed = results.filter(r => !r.ok)
+        if (failed.length > 0) {
+          console.log("確かめで落ちた:")
+          for (const r of failed)
+            for (const f of r.failures) console.log(`  ${f.title || f.where ? describe(f) : `${f.step}: ${r.log}`}`)
+          console.log("次: 直して流し直す")
+          return 1
+        }
+      }
+      if (!advance(dir, m.head, base)) continue
+      const pushed = pushIntegration(dir)
+      appendHistory(common, new Date(), branch, sha, "integrated", short(m.head))
+      console.log(`integration に入った: ${branch} ${short(sha)}（${short(m.head)}）`)
+      if (!pushed.ok) console.log(`integration の push に失敗（${pushed.why}）。次の頼みか revert の push で追いつく`)
+      console.log(`次: 次の作業は integration から切る（git switch -c <ブランチ> ${INTEGRATION}）`)
+      return 0
+    }
+    console.log("integration が動き続けて入れられなかった\n次: 流し直す")
+    return 1
+  })
+}
+
+// integration をこのブランチに取り込み、このブランチの頼みを戻した revert を戻し直す
+function sync(dir: string, branch: string): number {
+  if (git(dir, "status", "--porcelain", "--untracked-files=no") !== "") {
+    console.error("未コミットの変更がある")
+    return 2
+  }
+  const head = git(dir, "rev-parse", "HEAD")
+  const tip = refOf(dir, INTEGRATION_REF)
+  if (!tip) {
+    console.error("integration が無い")
+    return 2
+  }
+  const restore = revertsToRestore(dir, head, tip, branch)
+  if (!ok(dir, "merge", "--no-edit", INTEGRATION)) {
+    console.log("integration を取り込むと衝突した。解いてコミットしてから、もう一度 --sync を流す")
+    return 1
+  }
+  for (const e of restore) {
+    if (!ok(dir, "revert", "--no-edit", e.sha)) {
+      console.log(
+        `戻されたこのブランチの頼みを戻し直せなかった（git revert ${short(e.sha)} が衝突）。解いて git revert --continue する`,
+      )
+      return 1
+    }
+    console.log(`戻されたこのブランチの頼みを戻し直した（${short(e.sha)} を revert）`)
+  }
+  console.log(`integration ${short(tip)} を取り込んだ`)
+  return 0
+}
+
+async function request(argv: string[]): Promise<number> {
+  const a = parseArgs(argv)
+  if (typeof a === "string") {
+    console.error(`${a}\n${USAGE}`)
+    return 2
+  }
   const dir = git(process.cwd(), "rev-parse", "--show-toplevel")
   const common = commonDir(dir)
   const main = mainWorktree(dir)
@@ -156,10 +373,17 @@ async function request(): Promise<number> {
     console.error("main を checkout している worktree が無い")
     return 2
   }
-  const sha = git(dir, "rev-parse", "HEAD")
-  // main の先は 1 回だけ読み、並べるかの確かめと、並ばずに入れるときの差分と ff に同じ物を使う
-  const base = git(dir, "rev-parse", "refs/heads/main")
   const branch = ok(dir, "symbolic-ref", "-q", "HEAD") ? git(dir, "symbolic-ref", "--short", "HEAD") : undefined
+  if (a.sync) {
+    if (!branch) {
+      console.error("ブランチを checkout していない")
+      return 2
+    }
+    return sync(dir, branch)
+  }
+  ensureIntegration(dir)
+  const sha = git(dir, "rev-parse", "HEAD")
+  const tip = refOf(dir, INTEGRATION_REF) ?? ""
   const why = refusal({
     branch,
     // git() は前後の空白を落とし、はじめの行の印の列がずれるので、末尾だけ落とす
@@ -167,76 +391,29 @@ async function request(): Promise<number> {
       cwd: dir,
       encoding: "utf8",
     }).trimEnd(),
-    hasMain: ok(dir, "merge-base", "--is-ancestor", base, sha),
-    inMain: ok(dir, "merge-base", "--is-ancestor", sha, base),
+    inIntegration: isAncestor(dir, sha, tip),
+    mainOnIntegration: isAncestor(dir, git(dir, "rev-parse", "refs/heads/main"), tip),
     sha,
     queued: queuedRequests(common),
   })
   if (why || !branch) {
-    console.error(`並べない: ${why}`)
+    console.error(`頼めない: ${why}`)
     return 2
   }
-
-  const cases = casesStep(git(dir, "diff", "--name-only", base, sha).split("\n"))
-  if (unreadByTestsBetween(dir, base, sha)) {
-    const r = await enterDirect(main, { name: branch, sha }, base)
-    if (r.kind === "yield")
-      console.log(
-        `キューに並んでいる ${r.to.branch} ${r.to.sha.slice(0, 8)} と衝突するので、テストを流さずには入れず、並ぶ`,
-      )
-    else if (r.kind !== "direct") {
-      console.log(DIRECT_REFUSED[r.kind])
-      return 1
-    } else {
-      console.log(`テストを流さずに入った: ${branch} ${sha.slice(0, 8)}`)
-      if (cases) console.log(cases)
-      if (r.pushed.ok) {
-        console.log("push 済み")
-        return 0
-      }
-      console.log(`push に失敗（${r.pushed.why}）\n次: main に入ったが push に失敗したので、main_manager に知らせる`)
-      return 1
-    }
+  const addressee = addresseeFor(a, branch, a.host ? undefined : requesterWorkroom())
+  if (typeof addressee === "string") {
+    console.error(`頼めない: ${addressee}`)
+    return 2
   }
-
   mkdirSync(requestsDir(common), { recursive: true })
   const mark = join(requestsDir(common), `${process.pid}.json`)
-  const result = join(requestsDir(common), `${process.pid}.result`)
-  const out = join(requestsDir(common), `${process.pid}.log`)
   const me: Request = { branch, sha, worktree: dir, pid: process.pid, at: new Date().toISOString() }
-  // pid が使い回されていれば、止められた前の頼みの結果が残っている。一緒に流された物と取り違えないよう、並ぶ前に消す
-  rmSync(result, { force: true })
   writeFileSync(mark, JSON.stringify(me))
   try {
-    console.log(`並んだ: ${branch} ${sha.slice(0, 8)}`)
-    const queuePid = await spawnDetached(
-      process.execPath,
-      [join(main, "scripts", "merge-queue.ts"), "--main", main, "--push", "--result", result, `${branch}:${sha}`],
-      main,
-      out,
-    )
-    const queued = { ...me, queuePid }
-    writeFileSync(mark, JSON.stringify(queued))
-    while (queueRunning(common, queued)) await Bun.sleep(1000)
-    console.log(readFileSync(out, "utf8").trimEnd())
-    if (!existsSync(result)) {
-      console.log(`キューが結果を書かずに終わった（ログ ${out}）。main_manager に知らせる`)
-      return 1
-    }
-    const report = JSON.parse(readFileSync(result, "utf8")) as Report
-    for (const o of report.outcomes) {
-      const next = nextStep(o)
-      if (next) console.log(next)
-    }
-    if (cases && report.outcomes.some(o => o.kind === "merged")) console.log(cases)
-    if (report.pushed && !report.pushed.ok)
-      console.log("次: main に入ったが push に失敗したので、main_manager に知らせる")
-    rmSync(out, { force: true })
-    return succeeded(report) ? 0 : 1
+    return await integrate(dir, main, branch, sha, addressee)
   } finally {
     rmSync(mark, { force: true })
-    rmSync(result, { force: true })
   }
 }
 
-if (import.meta.main) process.exit(await request())
+if (import.meta.main) process.exit(await request(process.argv.slice(2)))
