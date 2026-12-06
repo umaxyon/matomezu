@@ -56,11 +56,11 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
   const made = async (action: string, args: object) => {
     const done = await aiPerform(page, { action: action, args: args })
     expect(done).toMatchObject({ ok: true })
-    return done.result as { folder: string; book: string }
+    return (await fullIds(page, done.result)) as { folder: string; book: string }
   }
   const folder = (await made("@matomezu/base:folder-create", { title: "メニューの試しの所", into: "library-home" }))
     .folder
-  await made("@matomezu/base:book-create", { title: "メニューの試しのブック", into: folder })
+  const book = (await made("@matomezu/base:book-create", { title: "メニューの試しのブック", into: folder })).book
   await openLibraryScreen(page)
   // ツリーの開閉の印で中を出すのを見るので、ツリーで追うのを切る
   await stopFollowing(page)
@@ -93,6 +93,7 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
     "開くEnter",
     "新しいページ…",
     "名前の変更…F2",
+    "ロックする",
     "複製",
     "ゴミ箱に入れるDelete",
   ])
@@ -100,6 +101,15 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
   await page.getByRole("dialog").getByRole("textbox").fill("メニューで変えた名前")
   await page.keyboard.press("Enter")
   await expect(inside.getByRole("button", { name: "メニューで変えた名前" })).toBeVisible()
+  // ロックする・ロックを外す（行の今の状態に合う方だけが出る）
+  const renamed = inside.getByRole("button", { name: "メニューで変えた名前" })
+  await renamed.click({ button: "right" })
+  await menu.getByRole("menuitem", { name: "ロックする" }).click()
+  await expect.poll(async () => (await storedBook(page.request, book))?.locked).toBe(true)
+  await renamed.click({ button: "right" })
+  await expect(menu.getByRole("menuitem", { name: "ロックする" })).toHaveCount(0)
+  await menu.getByRole("menuitem", { name: "ロックを外す" }).click()
+  await expect.poll(async () => (await storedBook(page.request, book))?.locked).toBeUndefined()
   // 何も無い所: 作るだけ
   await inside.click({ button: "right", position: { x: 400, y: 300 } })
   await expect(menu.getByRole("menuitem")).toHaveText(["新しいブック…", "新しいフォルダ…", "新しいページ…"])
@@ -120,6 +130,7 @@ test("書庫の行の右クリックのメニューから、名前の変更・�
     "開くEnter",
     `分割で開く${keyLabel("Mod+Enter")}`,
     "名前の変更…F2",
+    "ロックする",
     "複製",
     "参照を置く…",
     "削除…",

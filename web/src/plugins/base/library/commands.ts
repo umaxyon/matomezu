@@ -4,6 +4,7 @@
 // 2 行目にそう出し、その画面の履歴の段を捨てる（次はその前の画面の履歴の段を置き直す）。認可ステップが止めた（ロック中など）なら、その画面の履歴の段は動かさない
 // キーとキーの範囲は library/keys.ts
 
+import { NO_PAGE } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { ANY_PAGE_TYPE } from "../../../core/def/action"
 import { NO_STATE } from "../../../core/def/plugin-state"
@@ -25,6 +26,7 @@ import {
 import { BOOK_CREATE } from "../book-new/book-create"
 import { restoreSteps } from "../history"
 import { kit } from "../kit"
+import { ENTRY_LOCK, ENTRY_UNLOCK } from "../lock"
 import { duplicateRefusal } from "../pages/commands"
 import { workdesksOf } from "../participant/workdesks"
 import { refusalMessage } from "../utils/refusal"
@@ -458,6 +460,60 @@ export const LIBRARY_ENTRY_RENAME = kit.defineScreenCommand({
   when: () => true,
   accepts: handlesNamed(renames),
 })
+
+// ロックを掛け外しするエントリ（ゴミ箱の外のブックかページ）の、今ロック中か（ブックとページのほかは undefined）
+function lockedOf(ctx: ScreenCommandContext, entry: string): boolean | undefined {
+  const kind = placedOutsideTrash(ctx.folders, entry)?.ref.kind
+  if (kind === "book") {
+    const book = ctx.folders[entry]
+    return book?.folderRole === "book" ? book.locked === true : undefined
+  }
+  if (kind !== "page") return undefined
+  const page = ctx.pageMeta(entry)
+  return page === NO_PAGE ? undefined : page.locked === true
+}
+
+// ロックを掛ける（locked が false）か外す（true）エントリ: 扱うエントリのうち、今その状態のブックかページ
+const lockSwitched = (ctx: ScreenCommandContext, named: Named | undefined, locked: boolean): string | undefined => {
+  const entry = handled(ctx, () => true, named)
+  return entry !== undefined && lockedOf(ctx, entry) === locked ? entry : undefined
+}
+
+// 書庫の行のロックを掛ける・外す（行の今の状態に合う方だけを出す）。断られたらトーストで知らせる
+const lockCommand = (
+  id: string,
+  title: "Lock" | "Unlock",
+  failed: "Could not lock" | "Could not unlock",
+  action: typeof ENTRY_LOCK.id | typeof ENTRY_UNLOCK.id,
+  locked: boolean,
+) =>
+  kit.defineScreenCommand({
+    id,
+    readsSubjects: libraryShownReadsOf,
+    title,
+    performs: [action],
+    run: (ctx, a, named: Named | undefined) => {
+      const entry = lockSwitched(ctx, named, locked)
+      if (entry === undefined) return
+      const done = a.perform(action, { entry })
+      if (!done.ok) a.showToast({ kind: "warn", message: refusalMessage(ctx.catalog, done, kit.message(failed)) })
+    },
+    performsWith: (ctx, named) => {
+      const entry = lockSwitched(ctx, named, locked)
+      return entry === undefined ? [] : [{ action, args: { entry } }]
+    },
+    when: () => true,
+    accepts: findsNamed((ctx, named) => lockSwitched(ctx, named, locked)),
+  })
+
+export const LIBRARY_ENTRY_LOCK = lockCommand("library-entry-lock", "Lock", "Could not lock", ENTRY_LOCK.id, false)
+export const LIBRARY_ENTRY_UNLOCK = lockCommand(
+  "library-entry-unlock",
+  "Unlock",
+  "Could not unlock",
+  ENTRY_UNLOCK.id,
+  true,
+)
 
 // 写す物: ブックかバインダの中か、書庫ホームかフォルダの直下に在るページ・バインダ・ブック（フォルダは写さない。読めない物のフォルダの中の物も写さない）
 const duplicates: Handles = (folders, entry) => {

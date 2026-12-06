@@ -7,11 +7,12 @@ import type { CatalogCheckDef } from "../../../core/core-catalog"
 import type { PermissionCheck } from "../../../core/def/permission"
 import type { Where } from "../../../core/def/permission-scope"
 import { problem } from "../../../core/errors"
+import type { Library } from "../../../core/folders"
 import { idInText } from "../../../core/id-in-text"
-import type { ItemPage } from "../../../core/placed"
 import { sameData } from "../../../core/same"
 import type { Book, BookMeta } from "../../../core/schema/book"
 import { kit } from "../kit"
+import { notPlacedDeclined, placedOutsideTrash } from "../library/entries"
 import { setField } from "../utils/fields"
 
 declare module "../../../core/catalog" {
@@ -39,7 +40,7 @@ export const LOCKABLE_CHECK: CatalogCheckDef = catalog => [
 const lockBook = (book: Book, on: boolean): Book | null =>
   !!book.locked === on ? null : setField(book, ["title"], "locked", on ? true : undefined)
 
-const lockPage = (page: ItemPage, on: boolean): ItemPage | null =>
+const lockPage = <P extends { locked?: true }>(page: P, on: boolean): P | null =>
   !!page.locked === on ? null : setField(page, ["orientation"], "locked", on ? true : undefined)
 
 const PAGE_ARGS = z.strictObject({})
@@ -110,11 +111,62 @@ export const PAGE_UNLOCK = kit.defineAction({
   },
 })
 
+// 書庫 library のエントリ entry（ブックか、ブックの中か外のページ）のロックを、on なら掛け、でなければ外した書庫。
+// そうなっていれば null、ゴミ箱の外に無いか、ブックとページのほか（フォルダ・バインダ）なら断り
+function lockedEntry(library: Library, entry: string, on: boolean): Library | null | { declined: string } {
+  const place = placedOutsideTrash(library.folders, entry)
+  if (!place) return notPlacedDeclined(entry)
+  const page = place.ref.kind === "page" ? library.pages[entry] : undefined
+  if (page) {
+    const next = lockPage(page, on)
+    return next && { pages: { ...library.pages, [entry]: next }, folders: library.folders }
+  }
+  const book = library.folders[entry]
+  if (book?.folderRole !== "book") return { declined: `entry: ${idInText(entry)} is not a book or a page` }
+  const next = !!book.locked === on ? null : setField(book, ["title"], "locked", on ? true : undefined)
+  return next && { pages: library.pages, folders: { ...library.folders, [entry]: next } }
+}
+
+const ENTRY_ARGS = z.strictObject({ entry: z.string().min(1) })
+
+// 書庫の画面から掛け外す（書庫の行の右クリック）。ステージの book-lock・page-lock と同じロック
+export const ENTRY_LOCK = kit.defineAction({
+  id: "entry-lock",
+  history: false,
+  aiDescription: `Lock an entry of the library, a book or a page (in a book or not): entry is its id (not in the trash). While locked, nothing in it can be changed and it cannot be moved to the trash, by the user or by AI (denied by ${kit.name("lock")}). Only the user can unlock it. Refused if it is already locked, for a folder or a binder, and for a page in a locked book.`,
+  title: "Lock",
+  target: "library",
+  permissionScope: { entry: "entry", where: "lock" },
+  args: ENTRY_ARGS,
+  run: (library, args) => {
+    const next = lockedEntry(library, args.entry, true)
+    if (next === null) return { declined: `entry: ${idInText(args.entry)} is locked already` }
+    return "declined" in next ? next : { next, result: {} }
+  },
+})
+
+export const ENTRY_UNLOCK = kit.defineAction({
+  id: "entry-unlock",
+  history: false,
+  userOnly: true,
+  aiDescription: "Unlock a book or a page of the library (only the user can).",
+  title: "Unlock",
+  target: "library",
+  permissionScope: { entry: "entry", where: "lock" },
+  args: ENTRY_ARGS,
+  run: (library, args) => {
+    const next = lockedEntry(library, args.entry, false)
+    if (next === null) return { declined: `entry: ${idInText(args.entry)} is not locked` }
+    return "declined" in next ? next : { next, result: {} }
+  },
+})
+
 // ロック中のブックで行えるのはブックのロックの掛け外しだけ、ロック中のページに対して行えるのはそのページのロックの掛け外しだけ
-const BOOK_SWITCHES: readonly string[] = [BOOK_LOCK.id, BOOK_UNLOCK.id]
-const PAGE_SWITCHES: readonly string[] = [PAGE_LOCK.id, PAGE_UNLOCK.id]
+// （書庫の entry-lock・entry-unlock は、名指したのがブックならブックの、ページならページの掛け外し）
+const BOOK_SWITCHES: readonly string[] = [BOOK_LOCK.id, BOOK_UNLOCK.id, ENTRY_LOCK.id, ENTRY_UNLOCK.id]
+const PAGE_SWITCHES: readonly string[] = [PAGE_LOCK.id, PAGE_UNLOCK.id, ENTRY_LOCK.id, ENTRY_UNLOCK.id]
 // ロックを掛けるアクション（バックヤードのブックとその中のページには、利用者も行えない）
-const LOCKS: readonly string[] = [BOOK_LOCK.id, PAGE_LOCK.id]
+const LOCKS: readonly string[] = [BOOK_LOCK.id, PAGE_LOCK.id, ENTRY_LOCK.id]
 
 // 前のブック before（無ければ新しく増えた）から後のブック after で、ブックかそのページに、新しくロックが掛かったか
 function lockedAnew(before: Book | undefined, after: Book): boolean {
@@ -198,7 +250,8 @@ export const LOCK = kit.definePermission({
     if (q.kind !== "folder") return false
     const { action, folder, where } = q
     if (where?.place) return false // 置き場所だけを変える（ロックした物も、動かせる）
-    if (folder.locked) return !BOOK_SWITCHES.includes(action.id)
+    // ロック中のブックの中のエントリを名指すなら、ブックの掛け外しのアクションでも止める（中のページのロックも掛け外せない）
+    if (folder.locked) return !BOOK_SWITCHES.includes(action.id) || where?.entries !== undefined
     if (where?.allPages) return pagesOf(folder).some(p => p.locked)
     // ロックしたページは、エントリとして動かせるが、名前は変えない
     if (where?.entriesChange === "title") return (where.entries ?? []).some(id => lockedIn(folder, id))

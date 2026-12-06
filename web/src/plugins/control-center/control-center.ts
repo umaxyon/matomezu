@@ -13,6 +13,8 @@ export const CONTROL_CENTER = kit.defineControlCenter({
     "@matomezu/base:entry-move",
     "@matomezu/base:entry-move-over",
     "@matomezu/base:entry-rename",
+    "@matomezu/base:entry-lock",
+    "@matomezu/base:entry-unlock",
     "@matomezu/base:entry-duplicate",
     "@matomezu/base:entry-remove",
     "@matomezu/base:library-reference-add",
