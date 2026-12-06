@@ -17,6 +17,7 @@ import { MENU_ICONS } from "../utils/menu-icons"
 import { LIBRARY_REDO, LIBRARY_UNDO } from "./commands"
 import styles from "./LibraryView.module.css"
 import type { LibraryRow } from "./library-rows"
+import { MENU_ROW_ICONS } from "./menu-icons"
 import { LIBRARY_OPEN, LIBRARY_REFERENCE_CHOOSE } from "./screen"
 import { DOCUMENTS, WORKROOMS } from "./system-folders"
 
@@ -109,14 +110,14 @@ export const LIBRARY_COMMAND_ICONS = {
   // ページタブの＋のメニューで、ページのタイプの行の絵とそろえる（絵の元の色で見せる）
   [LIBRARY_REFERENCE_CHOOSE.id]: <ReferenceIcon icon={<FileIcon />} />,
   // 書庫の行の右クリックのメニューの行
-  [kit.name("library-entry-open")]: MENU_ICONS.open,
-  [kit.name("library-entry-open-split")]: MENU_ICONS.openSplit,
+  [kit.name("library-entry-open")]: MENU_ROW_ICONS.open,
+  [kit.name("library-entry-open-split")]: MENU_ROW_ICONS.openSplit,
   [kit.name("library-book-new")]: MENU_ICONS.add,
   [kit.name("library-folder-new")]: MENU_ICONS.add,
   [kit.name("library-page-new")]: MENU_ICONS.add,
   [kit.name("library-entry-rename")]: MENU_ICONS.edit,
   [kit.name("library-entry-duplicate")]: MENU_ICONS.duplicate,
-  [kit.name("library-reference-place")]: MENU_ICONS.reference,
+  [kit.name("library-reference-place")]: MENU_ROW_ICONS.reference,
   [kit.name("library-entry-trash")]: MENU_ICONS.delete,
   [kit.name("library-entry-remove")]: MENU_ICONS.delete,
   [kit.name("library-reference-source")]: MENU_ICONS.source,

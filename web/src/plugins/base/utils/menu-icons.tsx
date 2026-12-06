@@ -1,5 +1,5 @@
 // メニューの行に添えるコマンドのアイコンの共通の絵 MENU_ICONS: 物のメニューの型（編集・設定 | 切り取り・コピー・貼り付け・複製 | 重なり順 | 削除）の行と、
-// 物のメニューによく出る行の絵。コマンドの持ち主のプラグインが、自分のコマンドに当てる（commandIcons）
+// いくつものプラグインのメニューに出る行の絵。コマンドの持ち主のプラグインが、自分のコマンドに当てる（commandIcons）。1 つのプラグインだけが使う絵は、そのプラグインに置く
 import { GEAR_ICON } from "./gear-icon"
 import { icon } from "./icon"
 
@@ -51,48 +51,8 @@ export const MENU_ICONS = {
       <path d="M20 8v12H8" strokeDasharray="2 2" />
     </>,
   ),
-  color: icon(<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z" />),
-  size: icon(<path d="M4 9V4h5M20 15v5h-5M4 4l7 7M20 20l-7-7" />),
-  sortAsc: icon(<path d="M7 4v16M3 8l4-4 4 4M14 8h7M14 13h5M14 18h3" />),
-  sortDesc: icon(<path d="M7 20V4M3 16l4 4 4-4M14 6h3M14 11h5M14 16h7" />),
-  // 開く・分割で開く
-  open: icon(<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" />),
-  openSplit: icon(
-    <>
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <path d="M12 4v16" />
-    </>,
-  ),
-  // 作る（新しいブック・フォルダ・ページ・行）
+  // 作る（新しいブック・フォルダ・ページ）
   add: icon(<path d="M12 5v14M5 12h14" />),
-  addAbove: icon(<path d="M4 15h16M4 20h16M12 3v8M8 7h8" />),
-  addBelow: icon(<path d="M4 4h16M4 9h16M12 13v8M8 17h8" />),
-  // 参照: 参照を置く・元を開く
-  reference: icon(
-    <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />,
-  ),
+  // 元を開く（参照・スクラップの元）
   source: icon(<path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" />),
-  // 取り込む
-  import: icon(<path d="M12 3v12M7 10l5 5 5-5M4 17v3h16v-3" />),
-  // 背景
-  background: icon(
-    <>
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <path d="M3 16l5-5 4 4 3-3 6 6" />
-      <circle cx="15.5" cy="8.5" r="1.5" />
-    </>,
-  ),
-  // 見せ方を替える（ボード・マップ）
-  board: icon(
-    <>
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <path d="M9 4v16M15 4v16" />
-    </>,
-  ),
-  map: icon(
-    <>
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <path d="M3 9h18M8 13h3M13 13h3M8 16h3" />
-    </>,
-  ),
 } as const

@@ -9,6 +9,7 @@ import { TREE_TOOL_ICONS } from "./icons"
 import { kit } from "./kit"
 import { LineShapeSetting } from "./LineShapeSetting"
 import { LINE_SHAPE } from "./line-shape"
+import { MENU_ROW_ICONS } from "./menu-icons"
 import { NewTreePageDialog } from "./NewTreePageDialog"
 import { NodeShapeSetting } from "./NodeShapeSetting"
 import { NodeSizeDialog } from "./NodeSizeDialog"
@@ -44,8 +45,8 @@ export const TREE_UI = definePluginUi(TREE_PLUGIN, {
   toolIcons: TREE_TOOL_ICONS,
   commandIcons: {
     [kit.name("node-edit")]: MENU_ICONS.edit,
-    [kit.name("node-color-edit")]: MENU_ICONS.color,
-    [kit.name("node-size-edit")]: MENU_ICONS.size,
+    [kit.name("node-color-edit")]: MENU_ROW_ICONS.color,
+    [kit.name("node-size-edit")]: MENU_ROW_ICONS.size,
     [kit.name("node-delete")]: MENU_ICONS.delete,
   },
 })

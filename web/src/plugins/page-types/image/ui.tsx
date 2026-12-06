@@ -4,6 +4,7 @@ import { MENU_ICONS } from "../../base/ui"
 import { IMAGE_PLUGIN } from "."
 import { IMAGE, IMAGE_CONTEXT, IMAGE_PRESENTATION, IMAGES, IMPORT_IMAGES_DIALOG } from "./image"
 import { kit } from "./kit"
+import { MENU_ROW_ICONS } from "./menu-icons"
 import { ImageIcon, ImagesFolderIcon } from "./type-icon"
 import { IMAGE_FROM_FILE, ImageScrap, ImageSheet, ImageView, ImportImagesDialog } from "./view/ui"
 
@@ -23,7 +24,7 @@ export const IMAGE_UI = definePluginUi(IMAGE_PLUGIN, {
   },
   dialogViews: { [IMPORT_IMAGES_DIALOG.id]: ImportImagesDialog },
   commandIcons: {
-    [kit.name("import-images")]: MENU_ICONS.import,
+    [kit.name("import-images")]: MENU_ROW_ICONS.import,
     [kit.name("scrap-make")]: MENU_ICONS.scrap,
   },
 })

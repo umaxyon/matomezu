@@ -15,6 +15,7 @@ import {
 } from "."
 import { BinderDeleteDialog } from "./BinderDeleteDialog"
 import { BinderSettingsDialog } from "./BinderSettingsDialog"
+import { MENU_ROW_ICONS } from "./menu-icons"
 import { NewPageDialog } from "./NewPageDialog"
 import { PageDeleteDialog } from "./PageDeleteDialog"
 import { PageSettingsDialog } from "./PageSettingsDialog"
@@ -28,7 +29,7 @@ export const PAGE_SETTINGS_ICONS = {
   [kit.name("page-duplicate")]: MENU_ICONS.duplicate,
   [kit.name("page-delete")]: MENU_ICONS.delete,
   [kit.name("page-add-after")]: MENU_ICONS.add,
-  [kit.name("background-edit")]: MENU_ICONS.background,
+  [kit.name("background-edit")]: MENU_ROW_ICONS.background,
   [kit.name("binder-settings")]: MENU_ICONS.settings,
   [kit.name("binder-duplicate")]: MENU_ICONS.duplicate,
   [kit.name("binder-delete")]: MENU_ICONS.delete,

@@ -7,6 +7,7 @@ import { DataItemView } from "./DataItemView"
 import { DATA, DATA_EDIT_DIALOG } from "./data"
 import { DATA_ROW_CONTEXT } from "./grid"
 import { kit } from "./kit"
+import { MENU_ROW_ICONS } from "./menu-icons"
 
 // ツールボックスのアイコン（見出しの行と罫線の表）
 const DATA_ICON = (
@@ -24,8 +25,8 @@ export const DATA_UI = definePluginUi(DATA_PLUGIN, {
   // データの編集の行番号が開く
   dialogContextMenus: { [DATA_EDIT_DIALOG.id]: [DATA_ROW_CONTEXT] },
   commandIcons: {
-    [kit.name("row-add-above")]: MENU_ICONS.addAbove,
-    [kit.name("row-add-below")]: MENU_ICONS.addBelow,
+    [kit.name("row-add-above")]: MENU_ROW_ICONS.addAbove,
+    [kit.name("row-add-below")]: MENU_ROW_ICONS.addBelow,
     [kit.name("row-remove")]: MENU_ICONS.delete,
   },
 })
