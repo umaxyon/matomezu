@@ -6,6 +6,7 @@ import { readerOf } from "../core/record-source"
 import type { Book } from "../core/schema/book"
 import { restoreSettings, userSetting } from "../core/settings"
 import {
+  type BranchFacts,
   type BriefingPart,
   handoffDueIn,
   isChosenAdminWorkroomIn,
@@ -14,6 +15,7 @@ import {
   READS_ADMIN,
   type StallFacts,
   workroomActivitiesFrom,
+  workroomMergeNudgeFrom,
   workroomStallFrom,
   workroomWorkFrom,
   workTitleIn,
@@ -58,6 +60,20 @@ export function workroomActivities(of: Assembled, workrooms: string): string {
 export function workroomStall(of: Assembled, workroom: string, facts: string, now: number): string {
   return JSON.stringify(
     workroomStallFrom(of.catalog.core, hostSourceOrEmpty(), workroom, JSON.parse(facts) as StallFacts, now),
+  )
+}
+
+// engine.ts の matomezuWorkroomMergeNudge の中身: ターンを終えたワークルーム workroom の参加者にマージを催促するか（MergeNudgeAnswer の JSON）。
+// facts は常駐だけが知る様子（StallFacts の JSON）、branch はフックが読んだブランチ（BranchFacts の JSON）
+export function workroomMergeNudge(of: Assembled, workroom: string, facts: string, branch: string): string {
+  return JSON.stringify(
+    workroomMergeNudgeFrom(
+      of.catalog.core,
+      hostSourceOrEmpty(),
+      workroom,
+      JSON.parse(facts) as StallFacts,
+      JSON.parse(branch) as BranchFacts,
+    ),
   )
 }
 
