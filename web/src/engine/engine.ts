@@ -79,6 +79,8 @@ import {
   joinedBriefing,
   myWorkdesk,
   workroomActivities,
+  workroomStall,
+  workroomWorkKey,
   workTitle,
 } from "./workrooms"
 
@@ -452,6 +454,15 @@ const UI_EXPORTS = uiExports()
 // ワークルームそれぞれの作業の様子（working・idle・unknown。常駐が、ほかのホストに見せるワークルームの一覧に使う）。作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
 ;(globalThis as { matomezuWorkroomActivities?: (workrooms: string) => string }).matomezuWorkroomActivities =
   workrooms => workroomActivities(assembled, workrooms)
+
+// ワークルームの参加者が停滞しているか（facts は常駐だけが知る様子の JSON、now はミリ秒。常駐が、停滞の知らせと参加者の様子に使う）。作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
+;(
+  globalThis as { matomezuWorkroomStall?: (workroom: string, facts: string, now: number) => string }
+).matomezuWorkroomStall = (workroom, facts, now) => workroomStall(assembled, workroom, facts, now)
+
+// ワークルームの作業のレコード（JSON。作業中でなければ空。常駐が、利用者トリガートークのときの作業を覚える）。常駐が読み口を置いている間に呼ぶ
+;(globalThis as { matomezuWorkroomWorkKey?: (workroom: string) => string }).matomezuWorkroomWorkKey = workroom =>
+  workroomWorkKey(assembled, workroom)
 
 // AI のワークルームの作業机（AI の read_folder と参加の文に出す。folders は書庫のフォルダの行の全部〈JSON の並び〉）。作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
 ;(globalThis as { matomezuMyWorkdesk?: (workroom: string, folders: string) => string }).matomezuMyWorkdesk = (

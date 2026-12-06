@@ -38,6 +38,7 @@ const row = (over: Partial<WorkroomRow>): WorkroomRow => ({
   contextUse: NO_CONTEXT_USE,
   refreshable: false,
   pendingUpdate: "none",
+  stalled: false,
   ...over,
 })
 
@@ -93,4 +94,23 @@ test("様子の分からない行（ビジターの窓）は、鳥も空室の�
     </MatomezuProvider>,
   )
   expect(container.innerHTML).toBe("")
+})
+
+test("停滞している生きた鳥は、眠っている鳥と同じに描き、乗せると動いていない分を出す。生きていない鳥は停滞の分を出さない", () => {
+  setSystemTime(new Date(NOW))
+  const store = createMatomezu({ controlCenter: CONTROL_CENTER.id, books: [], lang: "ja", plugins: BUILTIN_UI })
+  const { container } = render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <Bird row={row({ calledAt: "2026-11-25T11:47:00.000Z", wake: "reaches", stalled: true })} />
+    </MatomezuProvider>,
+  )
+  expect(container.querySelector("[data-asleep]")?.getAttribute("data-asleep")).toBe("true")
+  expect(container.textContent).toContain("13分動きなし")
+  cleanup()
+  expect(asleep(row({ stalled: true }))).toEqual({ marked: "true", zzz: true })
+  expect(asleep(row({ calledAt: "2026-11-25T11:50:00.000Z", wake: "ended", stalled: true }))).toEqual({
+    marked: "true",
+    zzz: false,
+    ended: true,
+  })
 })

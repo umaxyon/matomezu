@@ -36,13 +36,15 @@ export function SubmittedLayer() {
   if (value === NO_STATE) return null
   return (
     <div className={styles.cover}>
-      <div className={styles.body}>
-        <span className={styles.mark} aria-hidden="true">
-          ✓
-        </span>
-        <p className={styles.text}>{t("Answered")}</p>
-        {book === undefined ? null : <WorkRecordLink book={book} />}
-        <ActionButton onClick={() => reset()}>{t("Close")}</ActionButton>
+      <div className={styles.column}>
+        <div className={styles.body}>
+          <span className={styles.mark} aria-hidden="true">
+            ✓
+          </span>
+          <p className={styles.text}>{t("Answered")}</p>
+          {book === undefined ? null : <WorkRecordLink book={book} />}
+          <ActionButton onClick={() => reset()}>{t("Close")}</ActionButton>
+        </div>
       </div>
     </div>
   )

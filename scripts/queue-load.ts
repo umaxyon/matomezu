@@ -1,6 +1,7 @@
-// 取り込みのキューがテストを流す間の、機械の重さの記録と、e2e の落ちに添える一言。
+// テスターがテストを流す間の、機械の重さの記録と、e2e の落ちに添える一言。
 // 記録（startLoadRecord）は 5 秒ごとに load.log へ 1 行の json を足す: 1 分の loadavg・CPU の待ち（/proc/pressure/cpu の some avg10）・
 // steal（WSL などで外に取られた CPU の割合）・CPU を使った上位のプロセスと、それを worktree ごとに足した物。
+// メモリは、機械の空き（/proc/meminfo の MemAvailable）と、プロセスの RSS（/proc/<pid>/statm）を worktree ごとに足した物（多い順の上位）。
 // プロセスの CPU は /proc/<pid>/stat の utime+stime の前の回との差で測る（ps の %cpu は生きている間の平均で、その時の重さでない）。
 // 落ちに添える一言（loadNote）は、落ちたテストの間の遅れ（通った回の所要時間の中央値と比べた倍率）と、重かった worktree
 import { appendFileSync, existsSync, readdirSync, readFileSync, readlinkSync, statSync } from "node:fs"
@@ -10,7 +11,7 @@ export const SAMPLE_MS = 5000
 const CLK_TCK = 100
 const TOP = 8
 
-export type ProcTicks = { pid: number; comm: string; ticks: number; cwd: string }
+export type ProcTicks = { pid: number; comm: string; ticks: number; cwd: string; rssMB?: number }
 export type Sample = {
   at: string
   load: number
@@ -18,6 +19,9 @@ export type Sample = {
   steal?: number
   worktrees: { name: string; cpu: number }[]
   top: { pid: number; comm: string; where: string; cpu: number }[]
+  // 機械のメモリの空き（MB）と、worktree ごとの RSS の和（MB、多い順の上位）
+  memAvailMB?: number
+  mem?: { name: string; mb: number }[]
 }
 
 // cwd がどの worktree の中か（いちばん長く合う worktree の名前。どれにも無ければ other）
@@ -50,6 +54,28 @@ export function cpuShares(
     worktrees: [...by].map(([name, cpu]) => ({ name, cpu })).sort((a, b) => b.cpu - a.cpu),
     top: used.slice(0, TOP),
   }
+}
+
+// プロセスの RSS を worktree ごとに足した物（MB、多い順の上位 TOP 個）
+export function memShares(ps: ProcTicks[], worktrees: string[]): { name: string; mb: number }[] {
+  const by = new Map<string, number>()
+  for (const p of ps) if (p.rssMB) by.set(placeOf(p.cwd, worktrees), (by.get(placeOf(p.cwd, worktrees)) ?? 0) + p.rssMB)
+  return [...by]
+    .map(([name, mb]) => ({ name, mb: Math.round(mb) }))
+    .sort((a, b) => b.mb - a.mb)
+    .slice(0, TOP)
+}
+
+// /proc/meminfo の MemAvailable（MB）
+export function parseMemAvailable(meminfo: string): number | undefined {
+  const m = /^MemAvailable:\s+(\d+) kB/m.exec(meminfo)
+  return m ? Math.round(Number(m[1]) / 1024) : undefined
+}
+
+// /proc/<pid>/statm の RSS（2 つ目、ページの数。ページは 4KB）を MB で
+const rssOf = (statm: string | undefined) => {
+  const pages = Number(statm?.split(" ")[1])
+  return Number.isNaN(pages) ? undefined : (pages * 4096) / 1048576
 }
 
 // /proc/<pid>/stat の utime+stime と comm（読めなければ undefined）
@@ -91,7 +117,7 @@ function procs(): ProcTicks[] {
     try {
       cwd = readlinkSync(`/proc/${name}/cwd`)
     } catch {}
-    out.push({ pid: Number(name), cwd, ...s })
+    out.push({ pid: Number(name), cwd, rssMB: rssOf(read(`/proc/${name}/statm`)), ...s })
   }
   return out
 }
@@ -108,6 +134,7 @@ export function startLoadRecord(file: string, worktrees: string[]): () => void {
       const ps = procs()
       const nextCpu = parseCpuLine(read("/proc/stat") ?? "")
       const psi = /some avg10=([\d.]+)/.exec(read("/proc/pressure/cpu") ?? "")
+      const memAvailMB = parseMemAvailable(read("/proc/meminfo") ?? "")
       const sample: Sample = {
         at: new Date(now).toISOString(),
         load: Number((read("/proc/loadavg") ?? "0").split(" ")[0]),
@@ -116,6 +143,8 @@ export function startLoadRecord(file: string, worktrees: string[]): () => void {
           ? { steal: Math.round(((nextCpu.steal - cpu.steal) * 100) / (nextCpu.total - cpu.total)) }
           : {}),
         ...cpuShares(ticks, ps, now - last, worktrees),
+        ...(memAvailMB === undefined ? {} : { memAvailMB }),
+        mem: memShares(ps, worktrees),
       }
       appendFileSync(file, `${JSON.stringify(sample)}\n`)
       last = now
@@ -214,7 +243,7 @@ export function busiest(samples: Sample[], from: number, to: number): { name: st
 
 const AROUND_MS = 20_000
 
-// 落ちたテスト where に添える一言。落ちたテストの前後 20 秒の遅れと、重かった worktree（CPU は 100 で 1 スレッド）
+// 落ちたテスト where に添える一言。落ちたテストの前後 20 秒の遅れと、重かった worktree（CPU は 100 で 1 スレッド）と、機械のメモリの空きの最小
 export function loadNote(where: string, run: Ran[], base: Map<string, number>, samples: Sample[]): string {
   const r = run.find(x => x.where === where)
   if (!r) return ""
@@ -222,9 +251,13 @@ export function loadNote(where: string, run: Ran[], base: Map<string, number>, s
   const to = r.start + r.ms + AROUND_MS
   const slow = slowdown(run, base, from, to)
   const busy = busiest(samples, from, to)
+  const avail = samples
+    .filter(s => Date.parse(s.at) >= from && Date.parse(s.at) <= to && s.memAvailMB !== undefined)
+    .map(s => s.memAvailMB ?? 0)
   const parts = [
     ...(slow === undefined ? [] : [`遅れ ${slow.toFixed(1)} 倍`]),
     ...(busy.length === 0 ? [] : [`重かった所 ${busy.map(b => `${b.name} ${b.cpu}%`).join("・")}`]),
+    ...(avail.length === 0 ? [] : [`メモリの空き 最小 ${(Math.min(...avail) / 1024).toFixed(1)}GB`]),
   ]
   return parts.length === 0 ? "" : `（${parts.join("。")}）`
 }

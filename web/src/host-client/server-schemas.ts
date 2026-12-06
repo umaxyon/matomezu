@@ -217,6 +217,17 @@ export const HostPeersSchema = z.object({
 }) satisfies z.ZodType<HostPeers>
 // 参加者の会話の今のコンテキストの量と、AI の側の物差し（どちらもトークン。分からなければ常駐が省く）
 const CONTEXT_USE = z.object({ used: z.number(), aiScale: z.number().positive() })
+
+// 参加者 1 人の様子（store の ParticipantLive。/api/data の participantLive の値と、participant-live の知らせの中身）。どれも、無い・偽なら持たない
+export const ParticipantLiveFieldsSchema = z.object({
+  model: z.string().optional(),
+  branch: z.string().optional(),
+  wake: LIVE_WAKE.optional(),
+  contextUse: CONTEXT_USE.optional(),
+  refreshable: z.literal(true).optional(),
+  pendingUpdate: z.literal("restart").optional(),
+  stalled: z.literal(true).optional(),
+})
 // 常駐が知らせる warning 1 つ（core/warnings.ts の Warning。番号は表に在る物だけ）
 const WarningSchema = z.object({
   code: z.enum(Object.keys(WARNINGS) as [WarningCode, ...WarningCode[]]),
@@ -278,19 +289,7 @@ export const DataSchema = z.object({
   update: UpdateStatusSchema.optional(),
   host: HostStatusSchema.optional(),
   hostPeers: HostPeersSchema.optional(),
-  participantLive: z
-    .record(
-      z.string(),
-      z.object({
-        model: z.string().optional(),
-        branch: z.string().optional(),
-        wake: LIVE_WAKE.optional(),
-        contextUse: CONTEXT_USE.optional(),
-        refreshable: z.literal(true).optional(),
-        pendingUpdate: z.literal("restart").optional(),
-      }),
-    )
-    .optional(),
+  participantLive: z.record(z.string(), ParticipantLiveFieldsSchema).optional(),
 })
 // build は常駐の版とデータの形の番号（移し替えの数）。build の無い hello もある
 const BuildSchema = z.object({
@@ -352,15 +351,7 @@ export const AckSchema = z.object({
 })
 export const ParticipantCallSchema = z.object({ participant: z.string(), at: z.string() })
 export const ParticipantReadySchema = z.object({ participant: z.string() })
-export const ParticipantLiveSchema = z.object({
-  participant: z.string(),
-  model: z.string().optional(),
-  branch: z.string().optional(),
-  wake: LIVE_WAKE.optional(),
-  contextUse: CONTEXT_USE.optional(),
-  refreshable: z.literal(true).optional(),
-  pendingUpdate: z.literal("restart").optional(),
-})
+export const ParticipantLiveSchema = ParticipantLiveFieldsSchema.extend({ participant: z.string() })
 export const TouchedSchema = z.object({ book: z.string(), at: z.string() })
 export const AnnotationsSchema = z.object({ page: z.string(), annotations: z.unknown() })
 // record-annotations の知らせ: Perform の外でアノテーションが変わったレコードの新しい並び

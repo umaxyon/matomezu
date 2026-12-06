@@ -160,8 +160,8 @@ func TestModelHookSendsTheModel(t *testing.T) {
 	}
 }
 
-// コンテキストの量のフックは、読めた量と物差しを、読めなければ読めないと、セッション id と AI のプログラムのプロセス id を添えて送る。
-// サブエージェントの中のフックとセッション id の無い入力は読まずに送らない。常駐が立っていなければ何もしない
+// コンテキストの量のフックは、読めた量と物差しを、読めなければ読めないと、セッション id と AI のプログラムのプロセス id と、ツールを使い終えた・ターンが終わった印を添えて送る。
+// サブエージェントの中のフックは量を読まずにツールを使い終えた・許可を求めた印だけを送り、セッション id の無い入力は送らない。常駐が立っていなければ何もしない
 func TestContextUseHookSendsTheUse(t *testing.T) {
 	var sent []string
 	api := func(body []byte) ([]byte, error) { sent = append(sent, string(body)); return []byte("{}"), nil }
@@ -177,6 +177,8 @@ func TestContextUseHookSendsTheUse(t *testing.T) {
 		`{"session_id":"S1","transcript_path":"/t/S1.jsonl","hook_event_name":"PostToolUse","tool_name":"Bash"}`,
 		`{"session_id":"S1","hook_event_name":"Stop"}`,
 		`{"session_id":"S1","transcript_path":"/t/S1.jsonl","hook_event_name":"PostToolUse","agent_id":"a1"}`,
+		`{"session_id":"S1","transcript_path":"/t/S1.jsonl","hook_event_name":"PermissionRequest","agent_id":"a1","tool_name":"Bash"}`,
+		`{"session_id":"S1","transcript_path":"/t/S1.jsonl","hook_event_name":"UserPromptSubmit","agent_id":"a1"}`,
 		`{"hook_event_name":"PostToolUse","transcript_path":"/t/S1.jsonl"}`,
 	} {
 		hook := readHookInput(strings.NewReader(in))
@@ -185,9 +187,13 @@ func TestContextUseHookSendsTheUse(t *testing.T) {
 	}
 	sendContextUse(hookInput{SessionID: "S1"}, read, nil)
 	space, _ := json.Marshal(process.Space())
+	bash := toolKey(hookInput{ToolName: "Bash"})
+	sub := toolKey(hookInput{ToolName: "Bash", AgentID: "a1"})
 	want := []string{
-		`{"contextUse":{"used":120000,"aiScale":300000},"host":"100","hostSpace":` + string(space) + `,"sessionId":"S1"}`,
-		`{"contextUse":"unknown","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1"}`,
+		`{"contextUse":{"used":120000,"aiScale":300000},"event":"tool-used","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1","tool":"` + bash + `"}`,
+		`{"contextUse":"unknown","event":"turn-ended","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1"}`,
+		`{"event":"tool-used","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1"}`,
+		`{"event":"permission-asked","host":"100","hostSpace":` + string(space) + `,"sessionId":"S1","tool":"` + sub + `"}`,
 	}
 	if strings.Join(sent, "\n") != strings.Join(want, "\n") || reads != 2 {
 		t.Fatalf("sent = %v, reads = %d", sent, reads)
@@ -469,5 +475,26 @@ func TestTalkedTellsThePartMismatchWhenTheServerDoesNot(t *testing.T) {
 	talked(&out, hookInput{SessionID: "S1", PartMismatch: m}, "", formatHook, old)
 	if !strings.Contains(out.String(), "/old/matomezu update") {
 		t.Fatalf("an old server: %q", out.String())
+	}
+}
+
+// ツールの鍵は、許可を求めたフックと使い終えたフックで、同じサブエージェントの同じツール・同じ入力なら（キーの並びが違っても）同じになり、ほかは違う
+func TestToolKeyMatchesTheAskedToolWithTheUsedOne(t *testing.T) {
+	asked := readHookInput(strings.NewReader(`{"hook_event_name":"PermissionRequest","agent_id":"a1","tool_name":"Bash","tool_input":{"command":"ls","timeout":5}}`))
+	used := readHookInput(strings.NewReader(`{"hook_event_name":"PostToolUse","agent_id":"a1","tool_name":"Bash","tool_use_id":"x","tool_input":{"timeout":5, "command":"ls"}}`))
+	if toolKey(asked) == "" || toolKey(asked) != toolKey(used) {
+		t.Fatalf("asked %q, used %q", toolKey(asked), toolKey(used))
+	}
+	for _, other := range []string{
+		`{"agent_id":"a2","tool_name":"Bash","tool_input":{"command":"ls","timeout":5}}`,
+		`{"agent_id":"a1","tool_name":"Bash","tool_input":{"command":"pwd","timeout":5}}`,
+		`{"agent_id":"a1","tool_name":"Read","tool_input":{"command":"ls","timeout":5}}`,
+	} {
+		if toolKey(readHookInput(strings.NewReader(other))) == toolKey(asked) {
+			t.Fatalf("%s has the same key", other)
+		}
+	}
+	if toolKey(hookInput{}) != "" {
+		t.Fatal("a key without a tool name")
 	}
 }

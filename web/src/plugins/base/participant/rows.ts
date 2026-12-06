@@ -40,7 +40,11 @@ export interface WorkroomRow {
   contextUse: ContextUse | typeof NO_CONTEXT_USE // 参加者の会話の今のコンテキストの量（AI のフックが知らせた物。空室か、分からなければ NO_CONTEXT_USE）
   refreshable: boolean // 参加者の AI のプログラムが、会話を空にできると名乗ったか（空室なら偽）
   pendingUpdate: "restart" | "none" // 参加者の会話が、起動し直さないと AI ごとの部品の更新が入らないか（restart。ほかと空室は none）
+  stalled: boolean // 参加者が停滞しているか（常駐が決める。stall.ts。空室なら偽）
 }
+
+// 停滞していない参加者の、動いていない分の値（useStalledMinutes）
+export const NOT_STALLED = "none"
 
 // 管理者の印（ADMIN_MARK のレコード。無い・none・ワークルームが無ければ undefined）が指す、ワークルームの id
 export function adminRoomOf(
@@ -90,6 +94,7 @@ export function workroomRows(input: {
       contextUse: live?.contextUse ?? NO_CONTEXT_USE,
       refreshable: live?.refreshable === true,
       pendingUpdate: live?.pendingUpdate ?? "none",
+      stalled: live?.stalled === true,
     }
   })
   return [...rows.filter(r => r.admin), ...rows.filter(r => !r.admin)]

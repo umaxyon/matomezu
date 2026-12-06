@@ -88,7 +88,6 @@ func lanDo(t *testing.T, c *http.Client, method, url, host, body string, headers
 // 「ほかのマシンのブラウザから使う」が入なら、LAN の画面の入口を HTTPS（ECDSA の自前の証明書）で開き、切なら閉じる。ポートと証明書は覚え、開き直しても同じ物を使う
 func TestTheLANScreenFollowsTheSetting(t *testing.T) {
 	serial(t, "閉じたポートを誰も取らないことを当てにする（同じ番号で開き直すこと）")
-	crossesHosts(t)
 	l := newLANScreenHost(t, nil, 0)
 	if s := waitHost(t, l.hub, func(s HostStatus) bool { return s.HostID != "" }); s.Screen.Open {
 		t.Fatalf("before = %+v", s.Screen)
@@ -133,7 +132,6 @@ func TestTheLANScreenFollowsTheSetting(t *testing.T) {
 // 宛先がこの常駐の名前でない頼み・ほかのサイトのページからの頼みは断る。画面コードで受けた cookie は Secure で、その cookie で画面の口を使える
 func TestTheLANScreenPassesOnlyTheScreen(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	l := newLANScreenHost(t, nil, 0)
 	setHostSettings(t, l.hub, `{"@matomezu/network:lan-screen":true}`)
 	s := waitHost(t, l.hub, func(s HostStatus) bool { return s.Screen.Open })
@@ -226,7 +224,6 @@ var screenOnly = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 // あとでつなぐを入れても UAC を出さない。取り消せば閉じる
 func TestTheLANScreenOpensOnlyWhileTheFirewallAllows(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	h := emptyHub(t)
 	saved, screenPort := 0, 0
 	f := newFakeFirewall()
@@ -263,7 +260,6 @@ func TestTheLANScreenOpensOnlyWhileTheFirewallAllows(t *testing.T) {
 // つなぐが切なら、ホストどうしの入口の分は頼まない。つなぐが入のままほかのマシンのブラウザから使うを切れば、その分だけ待つのをやめるよう頼む
 func TestTheWSLProxyListensForTheLANScreen(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	f := newFakeWSLProxy()
 	h := emptyHub(t)
 	id, err := peer.LoadOrCreate(filepath.Join(t.TempDir(), "host.key"))
@@ -328,7 +324,6 @@ func TestTheWSLProxyListensForTheLANScreen(t *testing.T) {
 // LAN の画面の入口の覚えたポートが使われているとき、利用者が選び直すと、ホストどうしの入口のでない空いている番号で開いてその番号を覚える。使われていなければ断る
 func TestRepickingTheLANScreenPortOpensOnAFreeOne(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	taken, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -361,7 +356,6 @@ func TestRepickingTheLANScreenPortOpensOnAFreeOne(t *testing.T) {
 // Windows: 選び直すと、画面のポートの規則を空いている番号へ付け替え（UAC 1 回）、そろったらその番号で開く。断られたらポートは変えない
 func TestRepickingTheLANScreenPortMovesTheRule(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	taken, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

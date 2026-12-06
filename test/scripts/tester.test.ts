@@ -1,0 +1,429 @@
+import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
+import { execFileSync } from "node:child_process"
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { git } from "../../scripts/git-main"
+import {
+  type Addressee,
+  advance,
+  commitTree,
+  ensureIntegration,
+  INTEGRATION_REF,
+  integrateMessage,
+  mergeTree,
+  refOf,
+} from "../../scripts/integration"
+import { type Failure, HISTORY, queueDir, type StepResult } from "../../scripts/merge-queue"
+import {
+  bisect,
+  countFlaky,
+  DEADLINE_HOURS,
+  DEADLINE_STACK,
+  deadlineOf,
+  knownFailures,
+  MANAGER,
+  mainOf,
+  mainWorktree,
+  once,
+  overdue,
+  type Probe,
+  sentOf,
+  sortFailures,
+  type TesterOptions,
+  type TesterState,
+  unplacedReport,
+} from "../../scripts/tester"
+
+// 一時のリポジトリで git を何十回も呼ぶので、既定を延ばす
+setDefaultTimeout(30_000)
+
+const noFlock = !Bun.which("flock")
+
+const dirs: string[] = []
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true })
+})
+
+// points の各地点で、落ちるテストの表から落ちた物を返す作り物
+const fakeProbe =
+  (fails: Record<string, string[]>, calls: string[] = []): Probe =>
+  async (point, keys) => {
+    calls.push(point)
+    return new Set(keys.filter(k => (fails[point] ?? []).includes(k)))
+  }
+
+test("半分ずつ流し、テストごとにはじめて落ちたマージを決める", async () => {
+  const points = ["p0", "p1", "p2", "p3", "p4"]
+  // x は p1 から、y は p3 から落ちる
+  const fails = { p1: ["x"], p2: ["x"], p3: ["x", "y"], p4: ["x", "y"] }
+  const calls: string[] = []
+  const r = await bisect("base", points, ["x", "y"], fakeProbe(fails, calls))
+  expect([...r.culprits]).toEqual([
+    ["p1", ["x"]],
+    ["p3", ["y"]],
+  ])
+  expect(r.undecided).toEqual([])
+  // 全部を流し直さず、地点ごとに落ちたテストだけ（先頭 p4 は流さない）
+  expect(calls).not.toContain("p4")
+})
+
+test("はじめのマージで落ち、main でも落ちる物は決めずに返す", async () => {
+  const r = await bisect("base", ["p0", "p1"], ["x"], fakeProbe({ base: ["x"], p0: ["x"], p1: ["x"] }))
+  expect(r.culprits.size).toBe(0)
+  expect(r.undecided).toEqual([{ keys: ["x"], why: "main でも落ちる（main の側か環境）" }])
+  const ok = await bisect("base", ["p0", "p1"], ["x"], fakeProbe({ p0: ["x"], p1: ["x"] }))
+  expect([...ok.culprits]).toEqual([["p0", ["x"]]])
+})
+
+test("決めた所で流し直すと通る物と、メモリの上限で止められた物は決めずに返す", async () => {
+  let n = 0
+  // p1 で 1 回目は落ち、2 回目（決めた所で流し直す）は通る
+  const flaky: Probe = async (point, keys) => new Set(point === "p1" && n++ === 0 ? keys : point === "p2" ? keys : [])
+  const r = await bisect("base", ["p0", "p1", "p2"], ["x"], flaky)
+  expect(r.culprits.size).toBe(0)
+  expect(r.undecided).toEqual([{ keys: ["x"], why: "p1 で流し直すと通った（揺れの疑い）" }])
+  const stopped = await bisect("base", ["p0", "p1", "p2"], ["x"], async () => "stopped")
+  expect(stopped.undecided).toEqual([{ keys: ["x"], why: "メモリの上限で止められた" }])
+})
+
+test("期限は、決めてから決まった時間か、上に決まった数の、別のチケットの頼みが積まれたら", () => {
+  const red = { merge: "m", failures: [], decidedAt: "2026-12-06T00:00:00.000Z", logs: "/l" }
+  const req = (sha: string, ticket = "M-0002") => ({
+    sha,
+    parents: ["a", "b"],
+    addressee: { ticket, workroom: "w", branch: "b" },
+  })
+  const mine: Addressee = { ticket: "M-0001", workroom: "w", branch: "a" }
+  // 同じチケットの直しと revert は数えない。チケットの無い頼みは、どれとも同じでない
+  const d = deadlineOf(red, [req("1"), req("2", "M-0001"), { sha: "r", parents: ["a"], reverts: "x" }], mine)
+  expect(deadlineOf(red, [req("3", "none")], { ...mine, ticket: "none" }).stacked).toBe(1)
+  expect(d).toEqual({ at: "2026-12-06T02:00:00.000Z", stacked: 1, k: DEADLINE_STACK })
+  expect(DEADLINE_HOURS).toBe(2)
+  expect(overdue(d, new Date("2026-12-06T01:59:59Z"))).toBe(false)
+  expect(overdue(d, new Date("2026-12-06T02:00:00Z"))).toBe(true)
+  expect(overdue({ ...d, stacked: DEADLINE_STACK }, new Date("2026-12-06T00:00:00Z"))).toBe(true)
+})
+
+test("宛先は頼んだワークルームで、チケットの無い頼みと頼みでないコミットは main_manager", () => {
+  const a: Addressee = { ticket: "M-0001", workroom: "sub1_work", branch: "b" }
+  expect(sentOf({ sha: "m", parents: ["a", "b"], addressee: a }).to).toBe("sub1_work")
+  expect(sentOf({ sha: "m", parents: ["a", "b"], addressee: { ...a, ticket: "none" } }).to).toBe(MANAGER)
+  expect(sentOf({ sha: "m", parents: ["a"] }).to).toBe(MANAGER)
+})
+
+test("流し直して通った物は揺れ、ほかは本物。流し直せない段は、ファイルの読めた誤りごと、読めなければ段ごとに見分ける", () => {
+  const f = (step: string, title: string): Failure => ({ step, where: "w", title })
+  const results: StepResult[] = [
+    { step: "lint", ok: false, failures: [f("lint", "format x")], log: "", rerun: "none" },
+    { step: "typecheck", ok: false, failures: [{ step: "typecheck", where: "", title: "" }], log: "", rerun: "none" },
+    { step: "unit", ok: false, failures: [f("unit", "t1")], log: "", rerun: "failed" },
+    { step: "go", ok: false, failures: [f("go", "TestX")], log: "", rerun: "passed" },
+    { step: "e2e", ok: true, failures: [], log: "", rerun: "none" },
+  ]
+  const { real, flaky } = sortFailures(results)
+  expect([...real.keys()]).toEqual(["lint: w format x", "typecheck", "unit: w t1"])
+  expect(flaky).toEqual([f("go", "TestX")])
+})
+
+test("同じテストが 2 回揺れたら回し、数を 0 に戻す", () => {
+  const s: TesterState = { red: [], mainSide: [], flaky: {} }
+  const x: Failure = { step: "go", where: "p", title: "TestX" }
+  expect(countFlaky(s, [x])).toEqual([])
+  expect(countFlaky(s, [x])).toEqual([x])
+  expect(s.flaky).toEqual({})
+})
+
+// main・integration・origin を持つ一時のリポジトリ。テストは作り物で、地点の木に bad-<名前> のファイルがあれば unit の <名前> が落ちる
+function testerRepo() {
+  const root = mkdtempSync(join(tmpdir(), "tester-"))
+  dirs.push(root)
+  const main = join(root, "main")
+  const origin = join(root, "origin.git")
+  execFileSync("git", ["init", "-q", "-b", "main", main])
+  execFileSync("git", ["init", "-q", "--bare", origin])
+  git(main, "config", "user.name", "t")
+  git(main, "config", "user.email", "t@example.com")
+  git(main, "remote", "add", "origin", origin)
+  writeFileSync(join(main, "a.txt"), "a\n")
+  git(main, "add", "a.txt")
+  git(main, "commit", "-q", "-m", "a")
+  ensureIntegration(main)
+  let n = 0
+  // ticket を渡さなければ、頼みごとに別のチケット
+  const request = (name: string, file: string, ticket = `M-${String(n + 1).padStart(4, "0")}`) => {
+    const tip = refOf(main, INTEGRATION_REF) ?? ""
+    git(main, "checkout", "-q", "-b", name, tip)
+    writeFileSync(join(main, file), `${n++}\n`)
+    git(main, "add", file)
+    git(main, "commit", "-q", "-m", name)
+    const sha = git(main, "rev-parse", "HEAD")
+    git(main, "checkout", "-q", "main")
+    const m = mergeTree(main, tip, sha)
+    if (m.kind !== "clean") throw new Error("conflict")
+    const a: Addressee = { ticket, workroom: `${name}_work`, branch: name }
+    const merge = commitTree(main, m.tree, [tip, sha], integrateMessage(a, sha))
+    advance(main, merge, tip)
+    return merge
+  }
+  const o: TesterOptions = {
+    main,
+    queue: join(root, "queue"),
+    addr: "127.0.0.1:0",
+    logs: queueDir(join(main, ".git")),
+    rebuild: false,
+    push: true,
+    pollMs: 10,
+  }
+  const failing = (queue: string) => ["x", "y"].filter(name => existsSync(join(queue, `bad-${name}`)))
+  // bad-lint があれば、lint が落ちて unit は流れない（testAll が軽い段の落ちで止まるのと同じ）
+  const fakeTest = async (queue: string): Promise<StepResult[]> => {
+    if (existsSync(join(queue, "bad-lint")))
+      return [{ step: "lint", ok: false, failures: [{ step: "lint", where: "", title: "" }], log: "", rerun: "none" }]
+    const names = failing(queue)
+    return [
+      {
+        step: "unit",
+        ok: names.length === 0,
+        failures: names.map(t => ({ step: "unit", where: "t.test.ts", title: t })),
+        log: "",
+        rerun: names.length === 0 ? "none" : "failed",
+      },
+    ]
+  }
+  const fakeProbeOf = (queue: string) => async (point: string, keys: string[]) => {
+    git(queue, "checkout", "-q", "-f", "--detach", point)
+    const names = failing(queue)
+    const lint = existsSync(join(queue, "bad-lint"))
+    return new Set(keys.filter(k => (k === "lint" && lint) || names.some(t => k === `unit: t.test.ts ${t}`)))
+  }
+  const history = () => readFileSync(join(o.logs, HISTORY), "utf8").trim().split("\n")
+  const deps = (at?: Date) => ({ test: fakeTest, probeOf: fakeProbeOf, ...(at ? { now: () => at } : {}) })
+  // 先頭が動いた回は、テストの前に integrated だけを書き出す
+  const integrated = async (at?: Date) => {
+    const r = await once(o, deps(at))
+    expect(r.kind).toBe("integrated")
+    return r.integrated.map(s => s.merge)
+  }
+  return { main, origin, o, request, deps, integrated, history }
+}
+
+test.skipIf(noFlock)("通れば main を integration の先頭まで進めて push し、入った頼みを返す", async () => {
+  const r = testerRepo()
+  const m1 = r.request("b1", "b1.txt")
+  const m2 = r.request("b2", "b2.txt")
+  expect(await r.integrated()).toEqual([m1, m2])
+  expect(git(r.main, "rev-parse", "main")).not.toBe(m2)
+  const report = await once(r.o, r.deps())
+  expect(report.kind).toBe("passed")
+  expect(git(r.main, "rev-parse", "main")).toBe(m2)
+  expect(git(r.origin, "rev-parse", "main")).toBe(m2)
+  expect(report.integrated).toEqual([])
+  expect(report.entered?.map(s => [s.merge, s.to])).toEqual([
+    [m1, "b1_work"],
+    [m2, "b2_work"],
+  ])
+  expect(r.history().at(-1)?.split("\t").slice(3)).toEqual(["main", "2 件"])
+})
+
+test.skipIf(noFlock)(
+  "落ちたら落としたマージと宛先を返して main を止め、期限を過ぎれば戻し、戻った回は赤い時間の終わりを残す",
+  async () => {
+    const r = testerRepo()
+    const m1 = r.request("b1", "b1.txt")
+    const m2 = r.request("b2", "bad-x")
+    const m3 = r.request("b3", "b3.txt")
+    const t0 = new Date("2026-12-06T00:00:00Z")
+    expect(await r.integrated(t0)).toEqual([m1, m2, m3])
+    const failed = await once(r.o, r.deps(t0))
+    expect(failed.kind).toBe("failed")
+    expect(failed.culprits?.map(c => [c.merge, c.to, c.failures.map(f => f.title)])).toEqual([[m2, "b2_work", ["x"]]])
+    expect(failed.culprits?.[0]?.deadline).toEqual({ at: "2026-12-06T02:00:00.000Z", stacked: 1, k: DEADLINE_STACK })
+    expect(git(r.main, "rev-parse", "main")).not.toBe(m3)
+    // merge-request.ts の確かめは、この落ちを数えない
+    expect(knownFailures(join(r.main, ".git")).map(f => f.title)).toEqual(["x"])
+
+    // 期限を過ぎれば、integration で戻す
+    const later = new Date(t0.getTime() + DEADLINE_HOURS * 3600_000)
+    const reverted = await once(r.o, r.deps(later))
+    expect(reverted.kind).toBe("reverted")
+    expect(reverted.reverted?.map(x => [x.merge, x.to])).toEqual([[m2, "b2_work"]])
+    expect(reverted.integrated).toEqual([])
+    const revert = refOf(r.main, INTEGRATION_REF) ?? ""
+    expect(reverted.reverted?.[0]?.revert).toBe(revert)
+    expect(git(r.origin, "rev-parse", "integration")).toBe(revert)
+
+    // 戻した先頭は通り、main が進む
+    const passed = await once(r.o, r.deps(later))
+    expect(passed.kind).toBe("passed")
+    expect(git(r.main, "rev-parse", "main")).toBe(revert)
+    const kinds = r.history().map(l => l.split("\t")[3])
+    expect(kinds).toEqual(["red", "reverted", "green", "main"])
+  },
+)
+
+test.skipIf(noFlock)("main が integration の外で動いたら止める", async () => {
+  const r = testerRepo()
+  r.request("b1", "b1.txt")
+  writeFileSync(join(r.main, "m.txt"), "m\n")
+  git(r.main, "add", "m.txt")
+  git(r.main, "commit", "-q", "--no-verify", "-m", "outside")
+  const report = await once(r.o, r.deps())
+  expect(report.kind).toBe("main-side")
+  expect(report.why).toStartWith("main が integration の祖先でない")
+})
+
+test.skipIf(noFlock)("main を fast-forward できなければ、次の回に同じ先頭をまた流して進める", async () => {
+  const r = testerRepo()
+  const m1 = r.request("b1", "b1.txt")
+  await r.integrated()
+  writeFileSync(join(r.main, "a.txt"), "dirty\n")
+  const blocked = await once(r.o, r.deps())
+  expect(blocked.kind).toBe("main-side")
+  expect(blocked.why).toBe("main の worktree の追跡するファイルに未コミットがある")
+  git(r.main, "checkout", "-q", "--", "a.txt")
+  const passed = await once(r.o, r.deps())
+  expect(passed.kind).toBe("passed")
+  expect(git(r.main, "rev-parse", "main")).toBe(m1)
+})
+
+test.skipIf(noFlock)("落ちの段が流れなかった回（軽い段が落ちた）は、前からの red を直ったとしない", async () => {
+  const r = testerRepo()
+  r.request("b1", "b1.txt")
+  const m2 = r.request("b2", "bad-x")
+  const t0 = new Date("2026-12-06T00:00:00Z")
+  await r.integrated(t0)
+  expect((await once(r.o, r.deps(t0))).kind).toBe("failed")
+  const m3 = r.request("b3", "bad-lint")
+  await r.integrated(t0)
+  const report = await once(r.o, r.deps(t0))
+  expect(report.kind).toBe("failed")
+  expect(report.culprits?.map(c => [c.merge, c.failures.map(f => f.step)])).toEqual([[m3, ["lint"]]])
+  expect(report.red?.map(c => c.merge)).toEqual([m2])
+  expect(
+    knownFailures(join(r.main, ".git"))
+      .map(f => f.step)
+      .sort(),
+  ).toEqual(["lint", "unit"])
+})
+
+test("bisect で bun install が落ちた所は、決めずに返す", async () => {
+  const r = await bisect("base", ["p0", "p1", "p2"], ["x"], async () => "install")
+  expect(r.culprits.size).toBe(0)
+  expect(r.undecided).toEqual([{ keys: ["x"], why: "bun install が落ちた" }])
+})
+
+test.skipIf(noFlock)(
+  "期限を過ぎても戻せなければ stuck を 1 度だけ main_manager に出し、戻し直さず、落ちを決め直さない",
+  async () => {
+    const r = testerRepo()
+    const m1 = r.request("b1", "bad-x")
+    // 上の頼みが同じファイルを直したので、b1 を戻すと衝突する
+    r.request("b2", "bad-x")
+    const t0 = new Date("2026-12-06T00:00:00Z")
+    await r.integrated(t0)
+    expect((await once(r.o, r.deps(t0))).culprits?.map(c => c.merge)).toEqual([m1])
+    const later = new Date(t0.getTime() + DEADLINE_HOURS * 3600_000)
+    const stuck = await once(r.o, r.deps(later))
+    expect(stuck.kind).toBe("stuck")
+    expect(stuck.stuck?.map(c => [c.merge, c.to])).toEqual([[m1, MANAGER]])
+    expect(stuck.stuck?.[0]?.why).toStartWith("戻すと衝突する")
+
+    // 次の頼みが入っても、戻し直さず、x を決め直さない（red に残り、確かめも数えない）
+    r.request("b3", "b3.txt")
+    await r.integrated(later)
+    const again = await once(r.o, r.deps(new Date(later.getTime() + 3 * 3600_000)))
+    expect(again.kind).toBe("failed")
+    expect(again.culprits).toBeUndefined()
+    expect(again.red?.map(c => c.merge)).toEqual([m1])
+    expect(knownFailures(join(r.main, ".git")).map(f => f.title)).toEqual(["x"])
+  },
+)
+
+test.skipIf(noFlock)(
+  "決められなかった落ちは main の側の落ちとして 1 度だけ出して持ち、確かめでは数えず、先頭で通ったら消す",
+  async () => {
+    const r = testerRepo()
+    r.request("b1", "bad-x")
+    await r.integrated()
+    // どこで流しても落ちる（main でも落ちる）
+    const always = { probeOf: () => async (_point: string, keys: string[]) => new Set(keys) }
+    const first = await once(r.o, { ...r.deps(), ...always })
+    expect(first.kind).toBe("undecided")
+    expect(first.undecided?.map(u => u.why)).toEqual(["main でも落ちる（main の側か環境）"])
+    expect(knownFailures(join(r.main, ".git")).map(f => f.title)).toEqual(["x"])
+
+    r.request("b2", "b2.txt")
+    await r.integrated()
+    const again = await once(r.o, { ...r.deps(), ...always })
+    expect(again.kind).toBe("failed")
+    expect(again.undecided).toBeUndefined()
+
+    // 直した頼みが入り、先頭で通れば消える
+    git(r.main, "checkout", "-q", "-b", "fix", "integration")
+    git(r.main, "rm", "-q", "bad-x")
+    git(r.main, "commit", "-q", "--no-verify", "-m", "fix")
+    const fix = git(r.main, "rev-parse", "HEAD")
+    git(r.main, "checkout", "-q", "main")
+    const tip = refOf(r.main, INTEGRATION_REF) ?? ""
+    const m = mergeTree(r.main, tip, fix)
+    if (m.kind !== "clean") throw new Error("conflict")
+    const a: Addressee = { ticket: "M-0001", workroom: "fix_work", branch: "fix" }
+    advance(r.main, commitTree(r.main, m.tree, [tip, fix], integrateMessage(a, fix)), tip)
+    await r.integrated()
+    expect((await once(r.o, r.deps())).kind).toBe("passed")
+    expect(knownFailures(join(r.main, ".git"))).toEqual([])
+  },
+)
+
+test.skipIf(noFlock)(
+  "期限で戻すときは、落としたマージのあとに同じチケットで入った頼みも新しい方から一緒に戻し、その頼みは期限の数に入れない",
+  async () => {
+    const r = testerRepo()
+    const m1 = r.request("b1", "bad-x", "M-0100")
+    const fix = r.request("b1-fix", "fix.txt", "M-0100")
+    const m3 = r.request("b3", "b3.txt", "M-0200")
+    const t0 = new Date("2026-12-06T00:00:00Z")
+    await r.integrated(t0)
+    const failed = await once(r.o, r.deps(t0))
+    expect(failed.culprits?.map(c => [c.merge, c.deadline.stacked])).toEqual([[m1, 1]])
+
+    const later = new Date(t0.getTime() + DEADLINE_HOURS * 3600_000)
+    const reverted = await once(r.o, r.deps(later))
+    expect(reverted.kind).toBe("reverted")
+    expect(reverted.reverted?.map(x => [x.merge, x.also])).toEqual([[m1, [fix]]])
+    const tip = refOf(r.main, INTEGRATION_REF) ?? ""
+    const files = git(r.main, "ls-tree", "--name-only", tip).split("\n")
+    expect(files).toContain("b3.txt")
+    expect(files).not.toContain("bad-x")
+    expect(files).not.toContain("fix.txt")
+    // 新しい方から戻した（fix の revert が先、m1 の revert が先頭）
+    const reverts = git(r.main, "log", "--first-parent", "--format=%s", `${m3}..${tip}`).split("\n")
+    expect(reverts).toEqual(["Revert b1 (M-0100)", "Revert b1-fix (M-0100)"])
+  },
+)
+
+test("main の worktree は、--main が無ければ、どの worktree からでも main を checkout している物を探す。決められなければ理由を返し、落ちない", () => {
+  const root = mkdtempSync(join(tmpdir(), "tester-main-"))
+  dirs.push(root)
+  const main = join(root, "main")
+  const side = join(root, "side")
+  execFileSync("git", ["init", "-q", "-b", "main", main])
+  git(main, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "a")
+  git(main, "worktree", "add", "-q", "--detach", side, "HEAD")
+  expect(mainWorktree(side)).toBe(git(main, "rev-parse", "--show-toplevel"))
+  expect(mainOf(side)).toEqual({ main: git(main, "rev-parse", "--show-toplevel") })
+  // 渡された所が main でない（detached）
+  expect(mainOf(side, side)).toEqual({
+    why: `${side} は main を checkout していない（--main で main の worktree を渡す）`,
+  })
+  // main を checkout している worktree が無い
+  git(main, "checkout", "-q", "--detach")
+  expect(mainWorktree(side)).toBeUndefined()
+  const placed = mainOf(side)
+  expect("why" in placed).toBe(true)
+  if ("why" in placed) {
+    const r = unplacedReport(side, placed.why, new Date("2026-12-06T00:00:00Z"))
+    expect(r).toMatchObject({ kind: "main-side", integration: "", integrated: [], why: placed.why })
+  }
+})

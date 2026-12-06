@@ -125,7 +125,6 @@ func firewallHost(t *testing.T, h *Hub, port int, saved *int, f *fakeFirewall) {
 // ファイアウォールで許可するまで開かない。許可すれば覚えたポートで開き、取り消せば閉じる。つなぐが切なら様子を見せない
 func TestTheHostEntranceOpensOnlyWhileTheFirewallAllows(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	h := emptyHub(t)
 	saved := 0
 	f := newFakeFirewall()
@@ -165,7 +164,6 @@ func TestTheHostEntranceOpensOnlyWhileTheFirewallAllows(t *testing.T) {
 // 許可しようとして規則がそろわなければ（UAC が通らない・PC の設定で効かない）、効かない様子にして開かない。試し直して通れば開く
 func TestTheHostEntranceShowsWhenTheFirewallCannotAllow(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	h := emptyHub(t)
 	saved := 0
 	f := newFakeFirewall()
@@ -198,7 +196,6 @@ func TestTheHostEntranceShowsWhenTheFirewallCannotAllow(t *testing.T) {
 // 取り消せなければ、許可のまま開いている
 func TestTheHostEntranceStaysOpenWhenTheRulesCannotBeRemoved(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	h := emptyHub(t)
 	saved := 0
 	f := newFakeFirewall()
@@ -221,7 +218,6 @@ func TestTheHostEntranceStaysOpenWhenTheRulesCannotBeRemoved(t *testing.T) {
 // 許可したポートがほかに使われているとき、選び直すと規則を空いている番号へ付け替えて開く。付け替えが通らなければポートを変えず、効かない様子にする
 func TestRepickingTheHostPortMovesTheFirewallRules(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	taken, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -265,7 +261,6 @@ func waitReads(t *testing.T, f *fakeFirewall, n int) {
 // 規則を変える前に始まった読みが遅れて着いても、変えたあとの様子を上書きしない
 func TestAnOldReadingDoesNotOverwriteTheFirewallChange(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	h := emptyHub(t)
 	saved := 0
 	f := newFakeFirewall()
@@ -292,7 +287,6 @@ func TestAnOldReadingDoesNotOverwriteTheFirewallChange(t *testing.T) {
 // つなぐを切れば、ペアリングしたホストへも頼みに行かない（ファイアウォールで許可していない間も同じ印 lan で止める）
 func TestNothingGoesToPairedHostsWhileNotConnecting(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	_, _, a, b := pairedWorlds(t)
 	other := b.HostStatus().HostID
 	if _, _, ok := a.peerTarget(a.entrance.Load(), other); !ok {
@@ -308,7 +302,6 @@ func TestNothingGoesToPairedHostsWhileNotConnecting(t *testing.T) {
 // Mac のファイアウォールは、許可を待たずに開き、止めていると読めた間だけ様子に載せる。読むのは、LAN で待つ物が要るようになったときと、画面がネットワークを開いたとき（CheckPeers）だけ。つなぐが切なら載せない
 func TestTheHostEntranceShowsWhenTheMacFirewallBlocks(t *testing.T) {
 	t.Parallel()
-	crossesHosts(t)
 	h := emptyHub(t)
 	id, err := peer.LoadOrCreate(filepath.Join(t.TempDir(), "host.key"))
 	if err != nil {
