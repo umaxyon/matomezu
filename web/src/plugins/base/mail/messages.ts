@@ -41,11 +41,6 @@ export const MAIL_MESSAGES = defineMessages({
   "Send to": { en: "Send to", ja: "送り先" },
   "No paired host to send to": { en: "No paired host to send to", ja: "送れるペアリングしたホストがありません" },
   Body: { en: "Body", ja: "本文" },
-  "Images (paste, drop or choose a file)": {
-    en: "Images (paste, drop or choose a file)",
-    ja: "画像（貼り付ける・ドロップ・ファイルから選ぶ）",
-  },
-  "+ Add an image": { en: "+ Add an image", ja: "＋ 画像を足す" },
   "Could not send the letter": { en: "Could not send the letter", ja: "レターを送れませんでした" },
   "No letters": { en: "No letters", ja: "レターはありません" },
   "To {name}": { en: "To {name}", ja: "{name} へ" },
