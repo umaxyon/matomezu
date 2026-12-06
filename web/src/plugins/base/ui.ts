@@ -180,7 +180,9 @@ export {
   type Swatch,
   Switch,
   SwitchPanel,
-  useRefusalMessage,
+  useOnUnmount,
+  useRefusalText,
+  useToastRefused,
 } from "./dialog-host/ui"
 export { ImageTextArea, ImageThumbs } from "./image-attach/ui"
 export {
@@ -331,7 +333,7 @@ export { CopyButton, useCopied, useCopyText, useMatomezuCommand, useWindowTitle 
 
 import type { PrintSheetProps } from "./print-preview/ui"
 
-// ページの設定の項目とステージエントリが持つ設定の項目のコンポーネントの並び（ページのタイプの設定のダイアログが使う）
+// ページの設定の項目とステージエントリが持つ設定の項目のコンポーネントの並び（設定のダイアログが使う）
 export { useSettingControls } from "./book-settings/ui"
 export {
   type BrowserCode,

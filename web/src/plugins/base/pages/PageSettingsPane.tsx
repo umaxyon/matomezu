@@ -8,30 +8,30 @@ import { useState } from "react"
 import { NO_PAGE } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
 import { NO_REFUSAL } from "../../../ui/plugin"
-import { useCatalog, useUiCatalog } from "../../../ui/store-context"
+import { useUiCatalog } from "../../../ui/store-context"
 import { NO_PERMISSION, useAllowed, useBook, useOutsideBinder, usePageById, usePerform } from "../../../ui/view-hooks"
 import { useSettingControls } from "../book-settings/SettingControls"
 import { CommitTextField } from "../dialog-host/CommitTextField"
 import { Confirm } from "../dialog-host/Confirm"
 import { ActionButton, Fields, rowClass } from "../dialog-host/FormParts"
+import { useEmptyName, useRefusalText, useToastRefused } from "../dialog-host/refusal-hooks"
 import { kit } from "../kit"
 import { PAGE_LOCK, PAGE_UNLOCK } from "../lock"
 import { LockToggle } from "../lock/LockToggle"
-import { refusalMessage } from "../utils/refusal"
 import { showsPageDelete } from "./opened-lineup"
 import { PagePaperFields } from "./PaperControls"
 import { PAGE_REMOVE } from "./page-remove"
 import { PAGE_UPDATE } from "./page-update"
-import { useToastDenied } from "./useToastDenied"
 
 export function PageSettingsPane({ page: id, onClose }: { page: string; onClose(): void }) {
   const t = useMessages(kit)
-  const catalog = useCatalog().core
   const ui = useUiCatalog()
   const deletes = showsPageDelete(useBook(), useOutsideBinder())
   const found = usePageById(id)
   const perform = usePerform()
-  const denied = useToastDenied()
+  const toastRefused = useToastRefused()
+  const refusalText = useRefusalText()
+  const emptyName = useEmptyName()
   const update = useAllowed(PAGE_UPDATE.id, { page: id })
   const blocked = !update.ok && update.permission !== NO_PERMISSION
   const removable = useAllowed(PAGE_REMOVE.id, { page: id }).ok
@@ -41,14 +41,10 @@ export function PageSettingsPane({ page: id, onClose }: { page: string; onClose(
   const page = found
   const locked = page.locked === true
   const Pane = ui.pageSettingsPanes.get(page.type)
-  const lock = (on: boolean) => {
-    const done = perform(on ? PAGE_LOCK.id : PAGE_UNLOCK.id, {}, { page: page.id })
-    if (!done.ok) denied(done)
-  }
+  const lock = (on: boolean) => toastRefused(perform(on ? PAGE_LOCK.id : PAGE_UNLOCK.id, {}, { page: page.id }))
   const rename = (title: string) => {
-    if (title.trim() === "") return t("Enter a name")
-    const done = perform(PAGE_UPDATE.id, { title }, { page: page.id })
-    return done.ok ? NO_REFUSAL : t(refusalMessage(catalog, done, kit.message("Could not be changed")))
+    const empty = emptyName(title)
+    return empty !== NO_REFUSAL ? empty : refusalText(perform(PAGE_UPDATE.id, { title }, { page: page.id }))
   }
   const remove = () => {
     if (perform(PAGE_REMOVE.id, { page: page.id }).ok) onClose()
@@ -68,7 +64,7 @@ export function PageSettingsPane({ page: id, onClose }: { page: string; onClose(
         <CommitTextField label={t("Page name")} value={page.title} onCommit={rename} />
         <PagePaperFields page={page} />
         {settings}
-        {Pane && <Pane page={page} locked={blocked} />}
+        {Pane && <Pane page={page} disabled={blocked} />}
         {deletes && (
           <div className={rowClass}>
             <ActionButton danger disabled={!removable} onClick={() => setConfirming(true)}>

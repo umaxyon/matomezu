@@ -8,13 +8,12 @@ import type { Book, Page } from "../../../core/schema/book"
 import { NO_PAGE } from "../../../core/stage"
 import { NO_BOOK } from "../../../store/commands/def"
 import { useMessages } from "../../../ui/i18n"
-import { NO_REFUSAL } from "../../../ui/plugin"
 import { useCatalog, useUiCatalog } from "../../../ui/store-context"
-import { useActions, usePerform, useTryPerform } from "../../../ui/view-hooks"
+import { usePerform, useTryPerform } from "../../../ui/view-hooks"
+import { useRefusalText, useToastRefused } from "../dialog-host/refusal-hooks"
 import { kit } from "../kit"
 import { PAGE_UPDATE } from "../pages/page-update"
 import { helpOf } from "../settings/SettingRow"
-import { refusalMessage } from "../utils/refusal"
 import { BOOK_UPDATE, outermostSettingDefs, ownSettings, settingDefs } from "."
 
 // 項目を持つ所: ページ（変えるページ。無ければ NO_PAGE）か、ステージエントリのブック（無ければ NO_BOOK）
@@ -27,30 +26,24 @@ export function useSettingControls(at: SettingsAt, only?: readonly string[]) {
   const ui = useUiCatalog()
   const perform = usePerform()
   const tryPerform = useTryPerform()
-  const { showToast } = useActions()
+  const toastRefused = useToastRefused()
+  const refusalText = useRefusalText()
   const holder = at.of === "page" ? (at.page === NO_PAGE ? null : at.page) : at.book === NO_BOOK ? null : at.book
   if (!holder) return []
   const all = at.of === "page" ? settingDefs(catalog, (holder as Page).type) : outermostSettingDefs(catalog)
   const defs = all.filter(d => !only || only.includes(d.id))
   // 項目の値 settings（項目の id → 値。null は消す）を書く・書かずに確かめる
-  const write = (settings: Record<string, unknown>) => {
-    const done =
+  const write = (settings: Record<string, unknown>) =>
+    toastRefused(
       at.of === "page"
         ? perform(PAGE_UPDATE.id, { settings }, { page: holder.id })
-        : perform(BOOK_UPDATE.id, { settings })
-    if (!done.ok)
-      showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Could not be changed")) })
-  }
+        : perform(BOOK_UPDATE.id, { settings }),
+    )
   const probe = (settings: Record<string, unknown>) =>
     at.of === "page"
       ? tryPerform(PAGE_UPDATE.id, { settings }, { page: holder.id })
       : tryPerform(BOOK_UPDATE.id, { settings })
-  const refusedOf = (id: string) => (value: unknown) => {
-    const done = probe({ [id]: value })
-    // 確かめられない・認可ステップが止めた（並べる側がまとめて押せなくする）ときは、選択肢ごとには押せなくしない
-    if (done.ok || done.reason !== "refused") return NO_REFUSAL
-    return t(refusalMessage(catalog, done, kit.message("Could not be changed")))
-  }
+  const refusedOf = (id: string) => (value: unknown) => refusalText(probe({ [id]: value }), "probe")
   const page = at.of === "page" ? at.page : NO_PAGE
   return defs.flatMap(def => {
     const view = ui.settingViews.get(def.id)

@@ -9,12 +9,12 @@ import { NO_BOOK } from "../../../store/commands/def"
 import { useMessages } from "../../../ui/i18n"
 import { NO_REFUSAL } from "../../../ui/plugin"
 import { useCatalog } from "../../../ui/store-context"
-import { useActions, useBook, usePerform, useTryPerform } from "../../../ui/view-hooks"
+import { useBook, usePerform, useTryPerform } from "../../../ui/view-hooks"
 import { controlClass, Field, Note, rowClass, Switch } from "../dialog-host/FormParts"
+import { useRefusalText, useToastRefused } from "../dialog-host/refusal-hooks"
 import { kit } from "../kit"
 import { canGrow, growChoices } from "../place/grow"
 import { useRefusedLabel } from "../settings/ChoiceSetting"
-import { refusalMessage } from "../utils/refusal"
 import { PaperFields } from "./PaperFields"
 import { PAGE_UPDATE } from "./page-update"
 import {
@@ -172,12 +172,12 @@ export function usePaperControls(
 // ページの設定の紙の入力Form: 今あるページ page の紙・向き・可変ページか。変えたらすぐ page-update で書く（断られたらトーストで知らせる）。
 // 書けない値は、書かずに確かめて押せなくする（形が紙に入らないなど）。そろえる相手は、ページがブックに入っていればその中から引き、入っていなければ（ブックの外のページ）タイプの規定から選ぶ
 export function PagePaperFields({ page }: { page: Page }) {
-  const t = useMessages(kit)
   const catalog = useCatalog().core
   const book = useBook() // 確定したブック
   const perform = usePerform()
   const tryPerform = useTryPerform()
-  const { showToast } = useActions()
+  const toastRefused = useToastRefused()
+  const refusalText = useRefusalText()
   const choices = growChoices(catalog, page.type)
   const first = choices[0]
   const value: PaperValue = {
@@ -188,8 +188,6 @@ export function PagePaperFields({ page }: { page: Page }) {
   const options = book !== NO_BOOK ? paperChoicesFor(catalog, book, page) : typePaperChoices(catalog, page.type)
   const argsOf = (change: Partial<PaperValue>) =>
     "grows" in change ? { ...change, grows: change.grows ?? false } : change
-  const messageOf = (done: Parameters<typeof refusalMessage>[1]) =>
-    refusalMessage(catalog, done, kit.message("Could not be changed"))
   return (
     <PaperGrowFields
       type={page.type}
@@ -197,15 +195,8 @@ export function PagePaperFields({ page }: { page: Page }) {
       options={options}
       shared={pageType(catalog, page.type).grouping === "binder"}
       growChoicesOf={choices}
-      refused={change => {
-        const done = tryPerform(PAGE_UPDATE.id, argsOf(change), { page: page.id })
-        // 確かめられない・認可ステップが止めた（並べる側がまとめて押せなくする）ときは、押せなくしない
-        return done.ok || done.reason !== "refused" ? NO_REFUSAL : t(messageOf(done))
-      }}
-      onChange={change => {
-        const done = perform(PAGE_UPDATE.id, argsOf(change), { page: page.id })
-        if (!done.ok) showToast({ kind: "warn", message: messageOf(done) })
-      }}
+      refused={change => refusalText(tryPerform(PAGE_UPDATE.id, argsOf(change), { page: page.id }), "probe")}
+      onChange={change => toastRefused(perform(PAGE_UPDATE.id, argsOf(change), { page: page.id }))}
     />
   )
 }

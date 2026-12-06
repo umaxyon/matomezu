@@ -396,6 +396,17 @@ test("設定のダイアログのページの名前は、Enter か焦点が外�
   expect(within(dialog).queryByText("名前を入れてください")).toBeNull()
 })
 
+test("設定のダイアログを Esc で閉じても、打ちかけの名前を書く", () => {
+  const store = renderScreen()
+  fireEvent.contextMenu(screen.getByRole("img", { name: "紙" }))
+  fireEvent.click(screen.getByRole("menuitem", { name: "ページの設定" }))
+  const name = within(screen.getByRole("dialog", { name: "設定" })).getByLabelText("ページの名前")
+  fireEvent.change(name, { target: { value: "閉じて書く" } })
+  fireEvent.keyDown(name, { key: "Escape" })
+  expect(screen.queryByRole("dialog")).toBeNull()
+  expect(pagesOf(store.state.getState().books.b1!)[0]!.title).toBe("閉じて書く")
+})
+
 test("設定のダイアログは、タブが 1 つならタブの並びを出さない（ページを渡さなければブックのタブだけ）", () => {
   const store = renderScreen()
   act(() => store.actions.openDialog("s1", "@matomezu/base:settings-dialog", { tab: "book" }))

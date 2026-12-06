@@ -1,57 +1,50 @@
 // 設定のダイアログのページのタブに、ツリーが足す根の項目: 根のキャプション・本文・本文を紙に描くか（ページのフィールド root）。
 // 変えたらすぐ、変えた物だけをアクション page-update の fields.root に書く（キャプションは Enter か焦点が外れたとき、本文は本文の入力Formから焦点が外れたときとダイアログを閉じるとき）。
-// 木が紙に入らないなどで断られたら、キャプションは打った文字を残して理由を下に出し、ほかはトーストで知らせる
-import { useEffect, useRef, useState } from "react"
-import {
-  NO_REFUSAL,
-  type PageSettingsPaneProps,
-  useActions,
-  useMessages,
-  usePerform,
-  useT,
-} from "../../../plugin-api/ui"
+// 木が紙に入らないなどで断られたら、キャプションと本文は打った文字を残して理由を下に出し、本文を描くかはトーストで知らせる。disabled なら本文も書けなくする
+import { useState } from "react"
+import { NO_REFUSAL, type PageSettingsPaneProps, useMessages, usePerform } from "../../../plugin-api/ui"
 import { BODY_MAX } from "../../base"
-import { CommitTextField, Field, RichBody, rowClass, Switch, useRefusalMessage } from "../../base/ui"
+import {
+  CommitTextField,
+  Field,
+  Problem,
+  RichBody,
+  rowClass,
+  Switch,
+  useOnUnmount,
+  useRefusalText,
+  useToastRefused,
+} from "../../base/ui"
 import { kit } from "./kit"
 import { treeRootOf } from "./node"
 import { PAGE_UPDATE } from "./write"
 
-export function TreeRootSettings({ page }: PageSettingsPaneProps) {
+export function TreeRootSettings({ page, disabled }: PageSettingsPaneProps) {
   const t = useMessages(kit)
   const perform = usePerform()
-  const { showToast } = useActions()
-  const translate = useT()
-  const refusal = useRefusalMessage()
+  const toastRefused = useToastRefused()
+  const refusalText = useRefusalText()
   const root = treeRootOf(page)
   const saved = root?.body ?? ""
   const [body, setBody] = useState<string | null>(null) // 打っている本文（打っていなければ null）
-  // 根に patch を書く（断られたら理由の文言を返す）
-  const write = (patch: { caption?: string; body?: string | null; showBody?: boolean }) => {
-    const done = perform(PAGE_UPDATE, { fields: { root: patch } }, { page: page.id })
-    return done.ok ? NO_REFUSAL : refusal(done)
-  }
-  const toastIfRefused = (why: ReturnType<typeof write>) => {
-    if (why !== NO_REFUSAL) showToast({ kind: "warn", message: why })
-  }
+  const [bodyRefused, setBodyRefused] = useState<string | typeof NO_REFUSAL>(NO_REFUSAL)
+  // 根に patch を書く
+  const write = (patch: { caption?: string; body?: string | null; showBody?: boolean }) =>
+    perform(PAGE_UPDATE, { fields: { root: patch } }, { page: page.id })
   const commitBody = () => {
     if (body === null) return
-    setBody(null)
-    if (body !== saved) toastIfRefused(write({ body: body === "" ? null : body }))
+    const why = body === saved ? NO_REFUSAL : refusalText(write({ body: body === "" ? null : body }))
+    setBodyRefused(why)
+    if (why === NO_REFUSAL) setBody(null)
   }
-  // 閉じるときに打ちかけの本文を書く
-  const latest = useRef(commitBody)
-  latest.current = commitBody
-  useEffect(() => () => latest.current(), [])
+  useOnUnmount(commitBody)
   if (!root) return null
   return (
     <>
       <CommitTextField
         label={t("Root caption")}
         value={root.caption}
-        onCommit={caption => {
-          const why = write({ caption })
-          return why === NO_REFUSAL ? why : translate(why)
-        }}
+        onCommit={caption => refusalText(write({ caption }))}
       />
       <Field label={t("Root body")}>
         {fid => (
@@ -63,15 +56,17 @@ export function TreeRootSettings({ page }: PageSettingsPaneProps) {
             value={body ?? saved}
             onChange={setBody}
             onBlur={commitBody}
+            disabled={disabled}
           />
         )}
       </Field>
+      {bodyRefused !== NO_REFUSAL && <Problem>{bodyRefused}</Problem>}
       <div className={rowClass}>
         <span>{t("Show the body on the paper")}</span>
         <Switch
           label={t("Show the body on the paper")}
           checked={root.showBody === true}
-          onChange={showBody => toastIfRefused(write({ showBody }))}
+          onChange={showBody => toastRefused(write({ showBody }))}
         />
       </div>
     </>

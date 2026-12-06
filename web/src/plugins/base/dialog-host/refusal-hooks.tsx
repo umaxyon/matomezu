@@ -11,7 +11,7 @@ import { refusalMessage } from "../utils/refusal"
 type Done = { ok: boolean; reason?: string; permission?: string | symbol; message?: MessageKey }
 
 // 断り done の文言（トーストにはそのまま渡す）
-export function useRefusalMessage(): (done: Done) => MessageKey {
+function useRefusalMessage(): (done: Done) => MessageKey {
   const catalog = useCatalog().core
   return done => refusalMessage(catalog, { ...done, reason: done.reason ?? "" }, kit.message("Could not be changed"))
 }
