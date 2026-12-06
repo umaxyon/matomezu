@@ -230,7 +230,7 @@ export function trashRefsOf(folders: Folders): readonly TrashRef[] {
 export const trashRefOf = (folders: Folders, entry: string): TrashRef | undefined =>
   trashRefsOf(folders).find(r => r.id === entry)
 
-// フォルダ folder の直下で、名前が title のエントリ（except のエントリは除く。無ければ undefined）
+// フォルダ folder の直下で、名前が title のエントリ（except のエントリと、隠しページは除く。無ければ undefined）
 export const titledIn = (
   library: Library,
   folder: Folder,
@@ -238,4 +238,6 @@ export const titledIn = (
   naming: Naming,
   except?: string,
 ): AnyEntryRef | undefined =>
-  libraryReferencesOf(folder).find(r => r.id !== except && titleOf(library, r.kind, r.id, naming) === title)
+  libraryReferencesOf(folder).find(
+    r => r.id !== except && library.pages[r.id]?.hidden !== true && titleOf(library, r.kind, r.id, naming) === title,
+  )
