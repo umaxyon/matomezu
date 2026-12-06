@@ -196,13 +196,7 @@ import {
   TELL_AI,
 } from "./note"
 
-export {
-  NO_QUICK_ACTIONS,
-  type QuickActions,
-  type QuickChoose,
-  type QuickNote,
-  type QuickPerform,
-} from "./note/quick-actions"
+export type { QuickActions, QuickPerform } from "./note"
 
 // 拡張ポイントに書き足したフィールド listed の型（outbox/listed.ts の declare module）
 import type {} from "./outbox"
