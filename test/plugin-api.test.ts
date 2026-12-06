@@ -501,6 +501,7 @@ test("matomezu/ui が出す名前", () => {
     "MAIL_ACTIONS",
     "MAIL_MARK",
     "MARKDOWN_PANE_MODE_ICONS",
+    "MENU_ICONS",
     "MailMarkLabel",
     "MailNotice",
     "MailboxView",

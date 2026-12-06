@@ -107,12 +107,12 @@ test.describe("ロック中のブックの外のページ", () => {
     await expect(page.getByRole("img", { name: "ロック中" })).toBeVisible()
   })
 
-  test("紙の右クリックからページの設定を開き、鍵を外すとすぐロックが外れる。ブックの外のページには削除のボタンを出さない", async ({
+  test("紙の右クリックから設定を開き、鍵を外すとすぐロックが外れる。ブックの外のページには削除のボタンを出さない", async ({
     page,
   }) => {
     await page.goto(stagesUrl([{ book: null, page: "o1" }]))
     await page.getByRole("img", { name: "紙" }).click({ button: "right" })
-    await page.getByRole("menu").getByRole("menuitem", { name: "ページの設定" }).click()
+    await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
     const dialog = page.getByRole("dialog", { name: "設定" })
     await expect(dialog.getByRole("button", { name: "ページを削除" })).toHaveCount(0)
     await dialog.getByRole("button", { name: "ページのロックを外す" }).click()

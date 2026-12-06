@@ -631,7 +631,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
   // プラグイン状態の宣言 id の値を value にした値の組 values（plugin-state.ts の withPluginValueIn。今の台帳の宣言と今の窓で決める）
   const withPluginValue = (values: PluginValues, id: string, at: PluginPlace, value: unknown): PluginValues =>
     withPluginValueIn(defs.catalog.store.pluginStates, getState().window, values, id, at, value)
-  // プラグイン状態の値を next にする（開いた所が道具の組を使わなくなったら、道具のアイコンを閉じる: store/picker.ts）
+  // プラグイン状態の値を next にする（開いた所が道具の組を使わなくなったら、右プレスメニューを閉じる: store/picker.ts）
   const writePluginValues = (next: PluginValues) => {
     const { picker } = getState()
     const closes = picker && !pickerStays(defs.catalog.core, { ...getState(), pluginValues: next }, picker)
@@ -837,7 +837,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       }
       return false
     },
-    // 右クリックのメニューと道具のアイコンは同時に開かない（開くと、道具のアイコンを閉じる）
+    // 右クリックのメニューと右プレスメニューは同時に開かない（開くと、右プレスメニューを閉じる）
     openContextMenu: (from, id, target, at, opens = "down") => {
       const place = placeOpenedFrom(from)
       if (!place) return
@@ -1112,7 +1112,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     select: (id, ids) => withStageScreen(id, ws => mapStage(ws, id, s => select(s, ids))),
     setEditing: (id, editing) => withStageScreen(id, ws => mapStage(ws, id, s => setEditing(s, editing))),
     previewEditing: (id, draft) => withStageScreen(id, ws => mapStage(ws, id, s => previewEditing(s, draft))),
-    // 道具のアイコンを開けたら、右クリックのメニューを閉じる（同時に開かない）
+    // 右プレスメニューを開けたら、右クリックのメニューを閉じる（同時に開かない）
     openPicker: (id, at) => {
       const place = placeOpenedFrom(id)
       const picker = place && pickerOpenedAt(defs.catalog.core, getState(), place, at)

@@ -1,4 +1,4 @@
-// ステージを並べないスクリーンの道具: 定義が道具の組を名指せば、道具の 4 つのコマンドをそのスクリーンからも呼べ、Space で道具のアイコンを開き、Escape で閉じる。
+// ステージを並べないスクリーンの道具: 定義が道具の組を名指せば、道具の 4 つのコマンドをそのスクリーンからも呼べ、Space で右プレスメニューを開き、Escape で閉じる。
 // 定義の toolsOn が答えるレコードで、鳥（伝言・マーク）を使えるかを問う（行うときと同じに、そのレコードのアノテーションとして）
 import { expect, test } from "bun:test"
 import { z } from "zod"
@@ -65,7 +65,7 @@ test("道具を問うレコードを見せていなければ、道具を使わ�
   expect(m.state.getState().picker).toBeNull()
 })
 
-test("Space で道具のアイコンを開き、Escape・Space で閉じる。見せているレコードが替わる・無くなると閉じる", () => {
+test("Space で右プレスメニューを開き、Escape・Space で閉じる。見せているレコードが替わる・無くなると閉じる", () => {
   const { m, at, show, perform, project } = showing()
   expect(m.actions.pressKey("Space")).toBe(true)
   expect(m.state.getState().picker).toMatchObject({ stage: NO_STAGE, screen: at })
@@ -96,7 +96,7 @@ test("道具を替えるコマンドは、呼ばれたスクリーンの道具�
   m.actions.makeScreenCurrent(center)
   expect(m.actions.command(center, "@matomezu/base:tool-picker")).toBe(true)
   m.setPluginState("@matomezu/control-center:content-area", center, "@matomezu/control-center:library-area")
-  // 書庫を出すと、開いていた道具のアイコンも閉じる
+  // 書庫を出すと、開いていた右プレスメニューも閉じる
   expect(m.state.getState().picker).toBeNull()
   expect(m.actions.command(center, "@matomezu/base:tool-picker")).toBe(false)
   expect(m.actions.command(center, "@matomezu/base:tool-next")).toBe(false)

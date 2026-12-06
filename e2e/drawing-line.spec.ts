@@ -136,7 +136,7 @@ test("ロック中のページでは、箱にポインタを乗せても線を�
   await expect(ends).toHaveCount(2)
   // ページの設定の鍵でロックする（押せばすぐ）
   await page.mouse.click(empty.x, empty.y, { button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "ページの設定" }).click()
+  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
   const dialog = page.getByRole("dialog", { name: "設定" })
   await dialog.getByRole("button", { name: "ページをロックする" }).click()
   await dialog.getByRole("button", { name: "閉じる" }).click()
@@ -186,14 +186,14 @@ test("線をダブルクリックすると線の編集のダイアログが開�
   // 右クリックのメニューの「設定」でも開き、「線を消す」で消える
   await line.locator("polyline").last().dispatchEvent("contextmenu")
   const menu = page.getByRole("menu")
-  await expect(menu.getByRole("menuitem")).toHaveText(["設定", "削除Delete"])
+  await expect(menu.getByRole("menuitem")).toHaveText(["右プレスメニューSpace", "設定…", "削除Delete"])
   await menu.getByRole("menuitem", { name: "設定" }).click()
   await dialog.getByRole("button", { name: "線を消す" }).click()
   await expect(dialog).toBeHidden()
   await expect(line).toHaveCount(0)
 })
 
-test("紙の右クリックの「ページの設定」で、線の既定の通り方を直線にすると、すぐ斜めに離れた箱どうしの線が 2 点の直線になる", async ({
+test("紙の右クリックの「設定…」で、線の既定の通り方を直線にすると、すぐ斜めに離れた箱どうしの線が 2 点の直線になる", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -209,7 +209,7 @@ test("紙の右クリックの「ページの設定」で、線の既定の通�
   const points = page.locator("[data-item]:not([data-shape]) polyline").last()
   await expect.poll(async () => (await points.getAttribute("points"))!.split(" ").length).toBeGreaterThan(2)
   await page.mouse.click(empty.x, empty.y, { button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "ページの設定" }).click()
+  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
   const dialog = page.getByRole("dialog", { name: "設定" })
   // 既定は折れ線
   await expect(dialog.getByRole("radio", { name: "折れ線" })).toBeChecked()

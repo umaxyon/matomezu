@@ -1,12 +1,12 @@
-// 道具のアイコンの文言
+// 右プレスメニューの文言
 import { defineMessages } from "../../../core/i18n/messages"
 
 export const TOOL_PICKER_MESSAGES = defineMessages({
   "Set tool": { en: "Set tool", ja: "ツールを選ぶ" },
-  "Tool picker hold time (ms)": {
-    en: "Tool picker hold time (ms)",
-    ja: "ツールの切り替えを出す長押しの時間（ミリ秒）",
+  "Right-press menu hold time (ms)": {
+    en: "Right-press menu hold time (ms)",
+    ja: "右プレスメニューを出す長押しの時間（ミリ秒）",
   },
-  "Tool picker": { en: "Tool picker", ja: "ツールの切り替え" },
-  "Close tool picker": { en: "Close tool picker", ja: "ツールの切り替えを閉じる" },
+  "Right-press menu": { en: "Right-press menu", ja: "右プレスメニュー" },
+  "Close right-press menu": { en: "Close right-press menu", ja: "右プレスメニューを閉じる" },
 })

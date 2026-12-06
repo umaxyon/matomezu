@@ -2,7 +2,7 @@
 // iframe の中の要素・Range の画面の位置は、iframe の要素の位置と倍率で、いちばん外の窓の位置にする（screenRect）。要素を囲む物は、iframe の文書の外（iframe の要素の側）まで探す（closestOut）。
 // iframe の中の物は別の窓の物なので、instanceof では見分けない（nodeType で見る）。
 // iframe を描くビューは、文書を組んだら知らせる（addStageIframe）。知らせた iframe の中で押したキー・右クリック・右ボタンの押し続け
-// （押す・押している間の動き・離す）・Ctrl+ホイールは、iframe の要素で起きたことにしてステージへ渡す（キーバインド・右クリックのメニュー・長押しの道具のアイコン・拡大縮小が効く）。ステージの中で押したのを受ける物（鳥の道具など）は、知らせた iframe の文書でも受ける（onStageIframes）。
+// （押す・押している間の動き・離す）・Ctrl+ホイールは、iframe の要素で起きたことにしてステージへ渡す（キーバインド・右クリックのメニュー・長押しの右プレスメニュー・拡大縮小が効く）。ステージの中で押したのを受ける物（鳥の道具など）は、知らせた iframe の文書でも受ける（onStageIframes）。
 // 外を押したら閉じる物が、知らせた iframe の中の押しでも閉じるには onPressAnywhere で受ける（iframe の中の押しは外の文書へ届かないため）
 
 // node が要素か（どの窓の物でも）
@@ -167,8 +167,8 @@ function forwardEvents(frame: HTMLIFrameElement): () => void {
         : new MouseEvent(e.type, init)
     if (!frame.dispatchEvent(again)) e.preventDefault()
   }
-  // 右ボタンの押し続け（長押しの道具のアイコン・右クリックのメニューを離したときに開く）: 押す・離すも渡す。
-  // マウスの動きはいつも渡す（押し続けの間の動きと、Space で開く道具のアイコンの位置が、外の窓の最後のポインタの位置で決まるため）
+  // 右ボタンの押し続け（長押しの右プレスメニュー・右クリックのメニューを離したときに開く）: 押す・離すも渡す。
+  // マウスの動きはいつも渡す（押し続けの間の動きと、Space で開く右プレスメニューの位置が、外の窓の最後のポインタの位置で決まるため）
   const onRightDown = (e: PointerEvent) => {
     if (e.button === 2 && e.pointerType === "mouse") forwardMouse(e)
   }

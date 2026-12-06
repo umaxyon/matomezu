@@ -61,7 +61,7 @@ export interface MatomezuState {
   lang: Lang // 今の言語（設定の言語の項目が選んだ言語パックの言語。選んでいない・使えなければ、インスタンスを作ったときに決めた言語）
   dialog: OpenedDialog | null
   contextMenu: OpenedContextMenu | null
-  picker: OpenedPicker | null // 開いている道具のアイコン（store/picker.ts）
+  picker: OpenedPicker | null // 開いている右プレスメニュー（store/picker.ts）
   toasts: readonly Toast[] // 出しているトースト（古い順）
   windowClip: WindowClip | typeof NO_WINDOW_CLIP // matomezuクリップ置き場（core/clipboard.ts。読み込み直すと消える）
   // ブックの id → 触れた（開いたか書いた）時刻（ISO 8601 の UTC）。ホストが知らせたもの（receive）で、無ければ空

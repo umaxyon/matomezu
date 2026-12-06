@@ -72,7 +72,7 @@ export const BOOK_SETTINGS = kit.defineCommand({
   id: "book-settings",
   performs: [BOOK_UPDATE.id, PAGES_UPDATE.id, BOOK_LOCK.id, BOOK_UNLOCK.id],
   permissionScope: "book",
-  title: "Book settings",
+  title: "Book settings…",
   run: (ctx, a) =>
     a.openDialog(
       PAGE_BOOK_SETTINGS_DIALOG.id,

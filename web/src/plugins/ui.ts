@@ -54,6 +54,17 @@ export const BUILTIN_UI = [
   EMOJI_UI,
 ] as const
 
+// 紙（何も無い所）の右クリックのメニューの、ページのタイプによらない行。上から TOP_ROWS、区切って VIEW_ROWS（拡大縮小しないページは除く）・SPLIT_ROWS、
+// 区切ってそのタイプの行（貼り付けなど）、区切って SETTINGS_ROWS
+// 上の行（leadMenu の右プレスメニューの下）: スクラップを切り抜く・ブックスクリーンを閉じる（ブックスクリーンが 2 つ以上のときだけ）
+const TOP_ROWS = ["@matomezu/base:scrap-cut", "@matomezu/base:book-screen-close"] as const
+// 見え方: ページ全体を収める・初めの位置に戻す
+const VIEW_ROWS = ["@matomezu/base:zoom-fit", "@matomezu/base:zoom-reset"] as const
+// 画面の分割: 画面を分割（分割中は出さず、右クリックしたステージを閉じるを出す）
+const SPLIT_ROWS = ["@matomezu/base:stage-split", "@matomezu/base:stage-close"] as const
+// 設定: 設定のダイアログ（ページのタブで開き、ブックに入っていればブックのタブも出す）
+const SETTINGS_ROWS = ["@matomezu/base:page-book-settings"] as const
+
 // 既定の UI マッピング。インスタンスは MatomezuProvider にこれか、これを写して直したものを渡す
 export const DEFAULT_LAYOUT = defineLayout({
   id: "default",
@@ -187,41 +198,30 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:library-open",
       { either: ["@matomezu/base:binder-settings-opened", "@matomezu/base:page-settings"] },
     ],
-    // 道具のアイコンの右プレスボタン（ポインタを挟んで道具の並びの反対側に、横 1 列で並べる）
+    // 右プレスメニューの右プレスボタン（ポインタを挟んで道具の並びの反対側に、横 1 列で並べる）
     "@matomezu/base:picker-menu": [
       "@matomezu/control-center:mailbox-area-go",
       "@matomezu/control-center:library-area-go",
       "@matomezu/control-center:projects-area-go",
     ],
   },
-  // 紙（何も無い所）の右クリックのメニューは、一番上にページ全体を収める・初めの位置に戻す・画面の分割（分割中は、右クリックしたステージを閉じる）・ブックスクリーンを閉じるを置き、区切り線で分ける
+  // 右クリックのメニューの一番上の右プレスメニューは leadMenu が置く。紙（何も無い所）のメニューは、ページのタイプによらず同じ行を同じ順に並べる（TOP_ROWS・VIEW_ROWS・SPLIT_ROWS・SETTINGS_ROWS）。
+  // 物のメニューは、そのタイプの編集・設定、区切って切り取り・コピー・貼り付け・複製、区切って重なり順、区切って削除の順
+  leadMenu: ["@matomezu/base:tool-picker"],
   contextMenus: {
     "@matomezu/paper:paper-context": [
-      "@matomezu/base:zoom-fit",
-      "@matomezu/base:zoom-reset",
-      "@matomezu/base:stage-split",
-      "@matomezu/base:stage-close",
-      "@matomezu/base:book-screen-close",
+      ...TOP_ROWS,
+      "-",
+      ...VIEW_ROWS,
+      ...SPLIT_ROWS,
       "-",
       "@matomezu/paper:paper-paste-at",
       "-",
-      "@matomezu/base:scrap-cut",
-      "@matomezu/base:page-settings",
-      "@matomezu/base:book-settings",
-      "-",
       "@matomezu/flowchart:page-align",
-    ],
-    "@matomezu/dir:dir-context": [
-      "@matomezu/base:zoom-fit",
-      "@matomezu/base:zoom-reset",
-      "@matomezu/base:stage-split",
-      "@matomezu/base:stage-close",
-      "@matomezu/base:book-screen-close",
       "-",
-      "@matomezu/base:scrap-cut",
-      "@matomezu/base:page-settings",
-      "@matomezu/base:book-settings",
+      ...SETTINGS_ROWS,
     ],
+    "@matomezu/dir:dir-context": [...TOP_ROWS, "-", ...VIEW_ROWS, ...SPLIT_ROWS, "-", ...SETTINGS_ROWS],
     "@matomezu/dir:node-context": [
       "@matomezu/dir:node-settings",
       "@matomezu/dir:folder-sort-asc",
@@ -229,50 +229,18 @@ export const DEFAULT_LAYOUT = defineLayout({
       "-",
       "@matomezu/dir:node-delete",
     ],
-    "@matomezu/tree:tree-context": [
-      "@matomezu/base:zoom-fit",
-      "@matomezu/base:zoom-reset",
-      "@matomezu/base:stage-split",
-      "@matomezu/base:stage-close",
-      "@matomezu/base:book-screen-close",
-      "-",
-      "@matomezu/base:scrap-cut",
-      "@matomezu/base:page-settings",
-      "@matomezu/base:book-settings",
-    ],
+    "@matomezu/tree:tree-context": [...TOP_ROWS, "-", ...VIEW_ROWS, ...SPLIT_ROWS, "-", ...SETTINGS_ROWS],
     "@matomezu/image:image-context": [
-      "@matomezu/base:zoom-fit",
-      "@matomezu/base:zoom-reset",
-      "@matomezu/base:stage-split",
-      "@matomezu/base:stage-close",
-      "@matomezu/base:book-screen-close",
+      ...TOP_ROWS,
       "-",
-      "@matomezu/base:scrap-cut",
-      "@matomezu/base:page-settings",
-    ],
-    "@matomezu/question:question-context": [
-      "@matomezu/base:stage-split",
-      "@matomezu/base:stage-close",
-      "@matomezu/base:book-screen-close",
-    ],
-    "@matomezu/html:page-context": [
-      "@matomezu/base:stage-split",
-      "@matomezu/base:stage-close",
-      "@matomezu/base:book-screen-close",
+      ...VIEW_ROWS,
+      ...SPLIT_ROWS,
       "-",
-      "@matomezu/base:scrap-cut",
-      "@matomezu/base:page-settings",
-      "@matomezu/base:book-settings",
+      ...SETTINGS_ROWS, // 画像のページはブックに入らないので、設定のダイアログはページのタブだけ
     ],
-    "@matomezu/markdown:pane-context": [
-      "@matomezu/base:stage-split",
-      "@matomezu/base:stage-close",
-      "@matomezu/base:book-screen-close",
-      "-",
-      "@matomezu/base:scrap-cut",
-      "@matomezu/base:page-settings",
-      "@matomezu/base:book-settings",
-    ],
+    "@matomezu/question:question-context": ["@matomezu/base:book-screen-close", "-", ...SPLIT_ROWS],
+    "@matomezu/html:page-context": [...TOP_ROWS, "-", ...SPLIT_ROWS, "-", ...SETTINGS_ROWS],
+    "@matomezu/markdown:pane-context": [...TOP_ROWS, "-", ...SPLIT_ROWS, "-", ...SETTINGS_ROWS],
     "@matomezu/tree:node-context": [
       "@matomezu/tree:node-edit",
       "@matomezu/tree:node-color-edit",
@@ -291,38 +259,40 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/paper:paper-cut",
       "@matomezu/paper:paper-copy",
       "@matomezu/paper:paper-paste",
+      "@matomezu/paper:paper-duplicate",
       "-",
       "@matomezu/paper:paper-delete",
     ],
+    // 書庫の行も物のメニューの並び: 開く、区切って作る、区切って名前の変更、区切って複製・参照を置く、区切って削除、区切ってプラグインが足した行（画像）
     "@matomezu/base:library-entry-context": [
-      "@matomezu/image:import-images",
-      "-",
       "@matomezu/base:library-entry-open",
       "@matomezu/base:library-entry-open-split",
-      "-",
-      "@matomezu/image:scrap-make",
       "-",
       "@matomezu/base:library-book-new",
       "@matomezu/base:library-folder-new",
       "@matomezu/base:library-page-new",
       "-",
       "@matomezu/base:library-entry-rename",
+      "-",
       "@matomezu/base:library-entry-duplicate",
       "@matomezu/base:library-reference-place",
       "-",
       "@matomezu/base:library-entry-trash",
       "@matomezu/base:library-entry-remove",
+      "-",
+      "@matomezu/image:import-images",
+      "@matomezu/image:scrap-make",
     ],
     "@matomezu/base:library-reference-context": [
       "@matomezu/base:library-reference-source",
       "@matomezu/base:library-reference-delete",
     ],
     "@matomezu/base:library-folder-context": [
-      "@matomezu/image:import-images",
-      "-",
       "@matomezu/base:library-book-new",
       "@matomezu/base:library-folder-new",
       "@matomezu/base:library-page-new",
+      "-",
+      "@matomezu/image:import-images",
     ],
     // 行は、メニューが自分で並べる（ページのタイプの一覧）
     "@matomezu/base:library-add-page-menu": [],
@@ -332,6 +302,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:page-duplicate",
       "@matomezu/base:scrap-cut",
       "@matomezu/base:background-edit",
+      "@matomezu/base:page-settings-of",
       "-",
       "@matomezu/base:page-delete",
     ],
@@ -352,23 +323,19 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:page-delete",
     ],
     "@matomezu/slide:slide-context": [
-      "@matomezu/base:zoom-fit",
-      "@matomezu/base:zoom-reset",
-      "@matomezu/base:stage-split",
-      "@matomezu/base:stage-close",
-      "@matomezu/base:book-screen-close",
+      ...TOP_ROWS,
+      "-",
+      ...VIEW_ROWS,
+      ...SPLIT_ROWS,
       "-",
       "@matomezu/slide:slide-paste-at",
       "-",
-      "@matomezu/base:scrap-cut",
-      "@matomezu/base:page-settings",
-      "@matomezu/base:book-settings",
+      ...SETTINGS_ROWS,
     ],
     "@matomezu/slide:item-context": [
       "@matomezu/slide:slide-cut",
       "@matomezu/slide:slide-copy",
       "@matomezu/slide:slide-paste-at",
-      "-",
       "@matomezu/slide:slide-duplicate",
       "-",
       "@matomezu/slide:slide-to-front",

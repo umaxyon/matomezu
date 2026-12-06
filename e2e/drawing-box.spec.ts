@@ -155,7 +155,7 @@ test("選んだ箱は Delete で消える。書いている間の Delete は字�
   await expect(items(page)).toHaveCount(0)
 })
 
-test("箱を右クリックすると選ばれ、設定・区切り線・切り取り・コピー・貼り付け・区切り線・削除のメニューが出る。設定で編集のダイアログ、削除で消える", async ({
+test("箱を右クリックすると選ばれ、右プレスメニュー・区切り線・設定…・区切り線・切り取り・コピー・貼り付け・複製・区切り線・削除のメニューが出る。設定で編集のダイアログ、削除で消える", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -169,14 +169,16 @@ test("箱を右クリックすると選ばれ、設定・区切り線・切り�
   await items(page).filter({ hasText: "一" }).click({ button: "right" })
   const menu = page.getByRole("menu")
   await expect(menu.getByRole("menuitem")).toHaveText([
-    "設定",
+    "右プレスメニューSpace",
+    "設定…",
     `切り取り${keyLabel("Mod+X")}`,
     `コピー${keyLabel("Mod+C")}`,
     `貼り付け${keyLabel("Mod+V")}`,
+    `複製${keyLabel("Mod+D")}`,
     "削除Delete",
   ])
   await expect(menu.getByRole("menuitem", { name: "削除" }).locator("kbd")).toHaveText("Delete")
-  await expect(menu.locator("hr")).toHaveCount(2)
+  await expect(menu.locator("hr")).toHaveCount(3)
   await expect(items(page).filter({ hasText: "一" })).toHaveAttribute("data-selected", "true")
   await expect(second).toHaveAttribute("data-selected", "false")
   await menu.getByRole("menuitem", { name: "設定" }).click()

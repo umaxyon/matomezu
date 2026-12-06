@@ -118,7 +118,7 @@ export const CONTROL_CENTER_UI = definePluginUi(CONTROL_CENTER_PLUGIN, {
     [REFRESH_ASK_DIALOG.id]: RefreshAskDialog,
     [ADMIN_SET_DIALOG.id]: AdminSetDialog,
   },
-  // 道具のアイコンの右プレスボタンに出す絵（利用者パネルのボタンと同じ絵）
+  // 右プレスメニューの右プレスボタンに出す絵（利用者パネルのボタンと同じ絵）
   commandIcons: {
     [MAILBOX_AREA_GO.id]: <MailIcon />,
     [LIBRARY_AREA_GO.id]: <LibraryIcon />,

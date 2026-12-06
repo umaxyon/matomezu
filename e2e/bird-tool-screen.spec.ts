@@ -1,4 +1,4 @@
-// 道具を使うスクリーン（コントロールセンターのプロジェクトの所）の鳥の道具: 右の長押しの道具のアイコンから鳥ツールにし、チケットカードを押すと、
+// 道具を使うスクリーン（コントロールセンターのプロジェクトの所）の鳥の道具: 右の長押しの右プレスメニューから鳥ツールにし、チケットカードを押すと、
 // そのチケットに付ける伝言のスタンドが出て、付けた伝言はチケットカードのそばに出る。鳥の間も、Enter はチケットを開き、Space はスタンドを出す。ストーリーの地図のストーリーカードも同じ
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
@@ -31,7 +31,7 @@ async function boardWithTicket(page: Page) {
   return { board, card }
 }
 
-// 物の無い所 at で右ボタンを長押しし、道具のアイコンから鳥ツールにする
+// 物の無い所 at で右ボタンを長押しし、右プレスメニューから鳥ツールにする
 async function pickBird(page: Page, at: { x: number; y: number }) {
   await page.mouse.move(at.x, at.y)
   await page.mouse.down({ button: "right" })
@@ -41,7 +41,7 @@ async function pickBird(page: Page, at: { x: number; y: number }) {
   await expect(picker(page)).toHaveCount(0)
 }
 
-test("プロジェクトボードで Space を押すと、道具のアイコンがポインタの近くに出て、アイコンまで動いて押せる", async ({
+test("プロジェクトボードで Space を押すと、右プレスメニューがポインタの近くに出て、アイコンまで動いて押せる", async ({
   page,
 }) => {
   const { board, card } = await boardWithTicket(page)

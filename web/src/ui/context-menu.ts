@@ -7,7 +7,13 @@ import type { Point } from "../core/geom"
 import { isShown } from "../store/commands"
 import type { MenuOpens } from "../store/context-menus"
 import { editableOf } from "./editable"
-import { type AnchorMenuCommandId, type ContextMenuEntry, SEPARATOR, tidySeparators } from "./layout"
+import {
+  type AnchorMenuCommandId,
+  type ContextMenuEntry,
+  type LeadMenuCommandId,
+  SEPARATOR,
+  tidySeparators,
+} from "./layout"
 import { openOnRightRelease, rightPressSuppressed, suppressRightPress } from "./right-press"
 import { useAt } from "./scope"
 import { useInstance, useLayout, useMatomezuState, useStoreActions } from "./store-context"
@@ -102,8 +108,16 @@ export function useContextMenuItems<M extends ContextMenuId>(
 // UI マッピングの anchorMenu（押した物にアンカーがあるとき、どの右クリックのメニューにも足すコマンド）のうち、そのステージから見て出ているもの
 // （並びは UI マッピングの順。押した物のアンカー anchor が分かっていれば、その引数で問う）
 export function useAnchorMenuItems(stage: string, anchor: string | undefined): readonly AnchorMenuCommandId[] {
-  const items = useLayout().anchorMenu ?? []
+  return useShownOf(useLayout().anchorMenu ?? [], stage, anchor === undefined ? [] : [anchor])
+}
+
+// UI マッピングの leadMenu（ボタンから開くメニューを除く、どの右クリックのメニューにも先頭に置くコマンド）のうち、そのステージから見て出ているもの
+export function useLeadMenuItems(stage: string): readonly LeadMenuCommandId[] {
+  return useShownOf(useLayout().leadMenu ?? [], stage, [])
+}
+
+// コマンドの並び items のうち、ステージ stage から見て、引数 given で出ているもの
+function useShownOf<C extends string>(items: readonly C[], stage: string, given: [] | [string]): readonly C[] {
   const defs = useInstance()
-  const given: [] | [string] = anchor === undefined ? [] : [anchor]
-  return useMatomezuState(useShallow(s => items.filter(c => isShown(defs, s, stage, c, ...given))))
+  return useMatomezuState(useShallow(s => items.filter(c => isShown(defs, s, stage, c as never, ...given))))
 }

@@ -198,7 +198,7 @@ test("ブラウザの戻るでブックスクリーンへ戻っても、可変�
   await openFirstBook(page)
   const empty = await onPaper(page, 900, 600)
   await page.mouse.click(empty.x, empty.y, { button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "ページの設定" }).click()
+  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
   const dialog = page.getByRole("dialog", { name: "設定" })
   await dialog.getByRole("switch", { name: "可変ページにする" }).click()
   await dialog.getByLabel("増やす向き").selectOption({ label: "上下左右" })

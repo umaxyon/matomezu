@@ -34,9 +34,9 @@ test("「画像」のフォルダで画像を取り込むと、ファイルご�
   await expect(page.getByRole("menu").getByRole("menuitem", { name: "画像を取り込む…" })).toHaveCount(0)
   await page.keyboard.press("Escape")
 
-  // 「画像」の行の右クリックの先頭に出て、押すとファイルの窓が開く（いくつも選べる）
+  // 「画像」の行の右クリックの末尾（プラグインが足した行）に出て、押すとファイルの窓が開く（いくつも選べる）
   await home.getByRole("button", { name: "画像", exact: true }).click({ button: "right" })
-  await expect(page.getByRole("menu").getByRole("menuitem").first()).toHaveText("画像を取り込む…")
+  await expect(page.getByRole("menu").getByRole("menuitem").last()).toHaveText("画像を取り込む…")
   const picked = page.waitForEvent("filechooser")
   await page.getByRole("menu").getByRole("menuitem", { name: "画像を取り込む…" }).click()
   const chooser = await picked

@@ -51,6 +51,14 @@ kit.defineCommand({
   // @ts-expect-error アンカーの id（文字列）を取れないコマンドは anchorMenu に入れられない
   place: { anchorMenu: true },
 })
+kit.defineCommand({
+  id: "lead-bad",
+  title: "sayHello",
+  run: (_ctx, _a, _n: number) => {},
+  when: () => true,
+  // @ts-expect-error 引数を取るコマンドは leadMenu に入れられない
+  place: { leadMenu: true },
+})
 const SHOWN = kit.definePluginStateOf<"on">()({ id: "shown", scope: "stage" })
 kit.defineCommand({
   id: "state-in-when",

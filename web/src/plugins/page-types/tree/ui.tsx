@@ -1,6 +1,7 @@
 // ツリーのプラグインの見た目: ツリーのビュー・伸びる向き・節の大きさ・節の形・線の形の設定のコンポーネント・ページを作るダイアログ・節の大きさと色のダイアログ・編集の道具のアイコン。
 // 末尾で、ツリーのビューが開く右クリックのメニューを core/catalog.ts に書き足す
 import { definePluginUi } from "../../../plugin-api/ui"
+import { MENU_ICONS } from "../../base/ui"
 import { TREE_PLUGIN } from "."
 import { GrowSetting } from "./GrowSetting"
 import { GROW } from "./grow"
@@ -8,6 +9,7 @@ import { TREE_TOOL_ICONS } from "./icons"
 import { kit } from "./kit"
 import { LineShapeSetting } from "./LineShapeSetting"
 import { LINE_SHAPE } from "./line-shape"
+import { MENU_ROW_ICONS } from "./menu-icons"
 import { NewTreePageDialog } from "./NewTreePageDialog"
 import { NodeShapeSetting } from "./NodeShapeSetting"
 import { NodeSizeDialog } from "./NodeSizeDialog"
@@ -41,6 +43,15 @@ export const TREE_UI = definePluginUi(TREE_PLUGIN, {
     [NODE_SIZE_DIALOG.id]: NodeSizeDialog,
   },
   toolIcons: TREE_TOOL_ICONS,
+  commandIcons: {
+    [kit.name("node-edit")]: MENU_ICONS.edit,
+    [kit.name("node-color-edit")]: MENU_ROW_ICONS.color,
+    [kit.name("node-size-edit")]: MENU_ROW_ICONS.size,
+    [kit.name("node-cut")]: MENU_ICONS.cut,
+    [kit.name("node-copy")]: MENU_ICONS.copy,
+    [kit.name("node-paste")]: MENU_ICONS.paste,
+    [kit.name("node-delete")]: MENU_ICONS.delete,
+  },
 })
 
 declare module "../../../core/catalog" {

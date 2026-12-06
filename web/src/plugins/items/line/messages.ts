@@ -7,6 +7,7 @@ export const LINE_MESSAGES = defineMessages({
   "Update line": { en: "Update line", ja: "線を変える" },
   "Reconnect line": { en: "Reconnect line", ja: "線をつなぎ替える" },
   "Edit line": { en: "Edit line", ja: "線の編集" },
+  "Settings…": { en: "Settings…", ja: "設定…" },
   Route: { en: "Route", ja: "通り方" },
   Elbow: { en: "Elbow", ja: "折れ線" },
   Straight: { en: "Straight", ja: "直線" },
@@ -57,6 +58,5 @@ export const LINE_MESSAGES = defineMessages({
   Caption: { en: "Caption", ja: "キャプション" },
   Suggestions: { en: "Suggestions", ja: "候補" },
   "Does not fit on the paper": { en: "Does not fit on the paper", ja: "紙に収まりません" },
-  Settings: { en: "Settings", ja: "設定" },
   "Right-click: line": { en: "Right-click: line", ja: "線の右クリック" },
 })

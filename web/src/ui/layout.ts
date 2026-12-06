@@ -105,6 +105,9 @@ export type AnchorMenuCommandId = {
       : never
 }[CommandId]
 
+// ボタンから開くメニューを除く、どの右クリックのメニューにも先頭に置けるコマンド: 引数を取らないもの
+export type LeadMenuCommandId = { [K in CommandId]: CommandArgs<K> extends [] ? K : never }[CommandId]
+
 // 右クリックのメニューの区切り線（種類の違う項目の間に引く）
 export const SEPARATOR = "-"
 export type ContextMenuEntry<M extends ContextMenuId> = ContextMenuCommandId<M> | typeof SEPARATOR
@@ -124,6 +127,8 @@ export interface LayoutDef extends LayoutExtras {
   contextMenus?: { [M in ContextMenuId]?: readonly ContextMenuEntry<M>[] } // 区切り線は SEPARATOR
   // 右クリックで押した物にアンカーが付いていれば、どの右クリックのメニューにも、区切り線のあとの末尾に足すコマンド（押した物のアンカーの id を渡す）
   anchorMenu?: readonly AnchorMenuCommandId[]
+  // ボタンから開くメニューを除く、どの右クリックのメニューにも、先頭に区切り線を挟んで置くコマンド
+  leadMenu?: readonly LeadMenuCommandId[]
 }
 export const defineLayout = <const L extends LayoutDef>(def: L): L => def
 
@@ -157,6 +162,7 @@ export function placeAddedWithWarnings(
   const menus = { ...layout.menus } as Record<string, readonly MenuItem[]>
   const contextMenus = { ...layout.contextMenus } as Record<string, readonly string[]>
   let anchorMenu = (layout.anchorMenu ?? []) as readonly string[]
+  let leadMenu = (layout.leadMenu ?? []) as readonly string[]
   for (const p of plugins) {
     const own = ownScreenSlots(p)
     const widgets = ((p as { ui?: { widgets?: readonly AnyWidgetDef[] } }).ui?.widgets ?? []).flatMap(w => {
@@ -192,9 +198,10 @@ export function placeAddedWithWarnings(
         contextMenus[menu] = [...(contextMenus[menu] ?? []), ...before, c.id]
       }
       if (c.place?.anchorMenu && !anchorMenu.includes(c.id)) anchorMenu = [...anchorMenu, c.id]
+      if (c.place?.leadMenu && !leadMenu.includes(c.id)) leadMenu = [...leadMenu, c.id]
     }
   }
-  return { layout: { ...layout, slots, menus, contextMenus, anchorMenu } as LayoutDef, warnings }
+  return { layout: { ...layout, slots, menus, contextMenus, anchorMenu, leadMenu } as LayoutDef, warnings }
 }
 
 // 並びの中の入れる位置: before のすぐ前・after のすぐ後ろ・どちらも書かなければ末尾。書いたウィジェットが並びに無ければ null
@@ -204,7 +211,7 @@ function indexFor(ids: readonly string[], place: WidgetPlace): number | null {
   return ids.length
 }
 
-// UI マッピングから、持ち主のプラグイン（id の頭）が組み込まれていない物を除く（ウィジェット・コマンド・スロット・メニュー・右クリックのメニュー・anchorMenu）。
+// UI マッピングから、持ち主のプラグイン（id の頭）が組み込まれていない物を除く（ウィジェット・コマンド・スロット・メニュー・右クリックのメニュー・anchorMenu・leadMenu）。
 // 除いた物ごとに warning W010（plugin は無いプラグイン）。頭の無い名前（土台の言葉）と、持ち主がいる物は残す（無ければ checkLayout が error にする）
 export function skipAbsent(
   layout: LayoutDef,
@@ -237,12 +244,14 @@ export function skipAbsent(
     ([menu, ids]) => [menu, tidySeparators(ids.filter(id => id === SEPARATOR || keep("command", id)))] as const,
   )
   const anchorMenu = (layout.anchorMenu ?? []).filter(id => keep("command", id))
+  const leadMenu = (layout.leadMenu ?? []).filter(id => keep("command", id))
   const skipped = {
     ...layout,
     slots: Object.fromEntries(slots),
     menus: Object.fromEntries(menus),
     contextMenus: Object.fromEntries(contextMenus),
     anchorMenu,
+    leadMenu,
   } as LayoutDef
   return { layout: warnings.length > 0 ? skipped : layout, warnings }
 }
@@ -306,6 +315,8 @@ export function checkLayout(
         problems.push(problem("E209", { layout: layout.id, menu, command: id }))
   for (const id of layout.anchorMenu ?? [])
     if (!commands.has(id)) problems.push(problem("E209", { layout: layout.id, menu: "anchorMenu", command: id }))
+  for (const id of layout.leadMenu ?? [])
+    if (!commands.has(id)) problems.push(problem("E209", { layout: layout.id, menu: "leadMenu", command: id }))
   const { slots, menus, contextMenus: openedMenus } = opened(layout, widgets, named)
   for (const view of [...views.presentationViews.values(), ...views.connectors.values(), ...views.items.values()])
     for (const m of view.contextMenus ?? []) openedMenus.add(m)

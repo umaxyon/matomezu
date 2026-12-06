@@ -1,4 +1,4 @@
-// 道具のアイコンのウィジェット: 根に置き、右ボタンの長押しを見て、開いた道具のアイコンを描く（メニュー picker-menu の右プレスボタンも一緒に）
+// 右プレスメニューのウィジェット: 根に置き、右ボタンの長押しを見て、開いた右プレスメニューを描く（メニュー picker-menu の右プレスボタンも一緒に）
 import { defineWidget } from "../../../ui/layout"
 import { kit } from "../kit"
 import { PICKER_MENU } from "./menu"
@@ -10,3 +10,4 @@ export const TOOL_PICKER_WIDGET = defineWidget({
   menus: [PICKER_MENU],
   view: ToolPickerView,
 })
+export { TOOL_PICKER_ICONS } from "./icons"

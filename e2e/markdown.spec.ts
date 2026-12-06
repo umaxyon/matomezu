@@ -169,10 +169,10 @@ test("言語名の付いたコードの塊と生の HTML は、キーワード�
   await expect(preview.locator("pre").nth(2).locator('[data-code-color="tag"]').first()).toBeVisible()
 })
 
-test("プレビューのペインの右クリックで、ページの設定を開いてページの名前を変えられる", async ({ page }) => {
+test("プレビューのペインの右クリックで、設定を開いてページの名前を変えられる", async ({ page }) => {
   await newMarkdownBook(page)
   await pane(page, "プレビュー").click({ button: "right", position: { x: 60, y: 120 } })
-  await page.getByRole("menu").getByRole("menuitem", { name: "ページの設定" }).click()
+  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
   const dialog = page.getByRole("dialog", { name: "設定" })
   await dialog.getByLabel("ページの名前").fill("1 章")
   await dialog.getByRole("button", { name: "閉じる" }).click()
@@ -321,7 +321,7 @@ test("ページの設定のテーマは、マークダウンのページが選�
   const paragraph = pane(page, "プレビュー").locator("p")
   await expect(paragraph).toContainText("本文")
   await pane(page, "プレビュー").click({ button: "right", position: { x: 60, y: 120 } })
-  await page.getByRole("menu").getByRole("menuitem", { name: "ページの設定" }).click()
+  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
   const dialog = page.getByRole("dialog", { name: "設定" })
   const theme = dialog.getByLabel("テーマ")
   await expect(theme.locator("option")).toHaveText(["標準", "GitHub 風"])
@@ -401,13 +401,13 @@ test("スクロール位置は、初めて開いたページは先頭から。�
   await expect.poll(() => previewTop(page)).toBeCloseTo(kept, -1)
 })
 
-// 道具のアイコンの台のミニマップと、その見えている範囲の四角
+// 右プレスメニューの台のミニマップと、その見えている範囲の四角
 const map = (page: Page) => page.locator("[data-minimap=picker]")
 const mapSeen = (page: Page) => map(page).locator("[data-minimap-seen]")
 const previewScroller = (page: Page) => pane(page, "プレビュー").locator("[class*=scroll]")
 const sourceScroller = (page: Page) => pane(page, "ソース").locator("[class*=scroll]").first()
 
-// プレビューのペインの上（無ければ上の行の真ん中）で右ボタンを長押しして、道具のアイコンを出す（ソースのペインは字の右クリックのまま）
+// プレビューのペインの上（無ければ上の行の真ん中）で右ボタンを長押しして、右プレスメニューを出す（ソースのペインは字の右クリックのまま）
 async function openPicker(page: Page) {
   const shown = (await pane(page, "プレビュー").count()) > 0
   const box = (await (shown
@@ -443,7 +443,7 @@ test("ミニマップと拡大縮小は、プレビューを見せている間�
   await expect.poll(width).toBeCloseTo(w * 1.1, 0)
   expect(await fontSize()).toBe(sourceHeight)
   await page.keyboard.press("Escape")
-  // ソースだけ: ミニマップは出ない（道具のアイコンは出る）
+  // ソースだけ: ミニマップは出ない（右プレスメニューは出る）
   await page.getByRole("toolbar", { name: "ペイン" }).getByRole("button", { name: "ソースだけ" }).click()
   await openPicker(page)
   await expect(map(page)).toHaveCount(0)

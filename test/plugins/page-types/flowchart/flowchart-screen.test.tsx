@@ -157,7 +157,7 @@ test("紙の右クリックのメニューの「自動で整列」は、確認�
   chart(f)
   const before = f.page()
   fireEvent.contextMenu(screen.getByRole("img", { name: "紙" }), { clientX: 300, clientY: 300 })
-  fireEvent.click(screen.getByRole("menuitem", { name: "自動で整列" }))
+  fireEvent.click(screen.getByRole("menuitem", { name: "自動で整列…" }))
   const dialog = screen.getByRole("dialog", { name: "自動で整列" })
   expect(within(dialog).getByText("レイアウトを自動で整えてもよいですか？")).toBeTruthy()
   // 向きの違う台形が無いので、台形の向きを合わせる切り替えは出さない
@@ -165,7 +165,7 @@ test("紙の右クリックのメニューの「自動で整列」は、確認�
   fireEvent.click(within(dialog).getByRole("button", { name: "キャンセル" }))
   expect(f.page()).toBe(before)
   fireEvent.contextMenu(screen.getByRole("img", { name: "紙" }), { clientX: 300, clientY: 300 })
-  fireEvent.click(screen.getByRole("menuitem", { name: "自動で整列" }))
+  fireEvent.click(screen.getByRole("menuitem", { name: "自動で整列…" }))
   fireEvent.click(within(screen.getByRole("dialog", { name: "自動で整列" })).getByRole("button", { name: "実行" }))
   expect(screen.queryByRole("dialog")).toBeNull()
   const rects = rectsOf(f.store.catalog.core, f.page())

@@ -206,7 +206,7 @@ export function newStage(id: string, opened: Opened | typeof NOTHING_OPENED = NO
   }
 }
 
-// 開くものが変わったときに、置こうとしているアイテムと選択を捨てる（その場の編集も終える。道具のアイコンは store が閉じる: store/picker.ts）
+// 開くものが変わったときに、置こうとしているアイテムと選択を捨てる（その場の編集も終える。右プレスメニューは store が閉じる: store/picker.ts）
 function leave(stage: Stage): Stage {
   if (stage.placing === NO_PLACING && stage.selection.length === 0 && stage.editing === "none") return stage
   return { ...stage, placing: NO_PLACING, selection: NONE, editing: "none" }
@@ -240,7 +240,7 @@ export function extentOf(stage: Pick<Stage, "opened" | "mode">): Size | null {
   return area === NO_PAPER ? null : area
 }
 
-// 印刷プレビューの間か（間は、選ぶ・置く・その場の編集・道具のアイコンを始めず、ブックを変えるアクションを止める。stageBlocks）
+// 印刷プレビューの間か（間は、選ぶ・置く・その場の編集・右プレスメニューを始めず、ブックを変えるアクションを止める。stageBlocks）
 export const previewing = (stage: Pick<Stage, "mode">): boolean => stage.mode.kind === "print-preview"
 
 // 見え方が mode のステージから行うと止めるアクションか: 印刷プレビューの間の、ステージエントリの中の物を変えるアクション（ブック・ページ・ページのアノテーションが対象の物。
@@ -679,7 +679,7 @@ export function closeBook(stage: Stage): Stage {
 // 背景編集モードの間か（ステージが、ページの slide を背景として直している間）
 export const editingBackground = (stage: Pick<Stage, "edits">): boolean => stage.edits === "slide"
 
-// 背景編集モードに入る（背景を持つタイプのブックのページを開いていて、編集の間だけ）。置こうとしているアイテム・選択・その場の編集・道具のアイコンは捨てる
+// 背景編集モードに入る（背景を持つタイプのブックのページを開いていて、編集の間だけ）。置こうとしているアイテム・選択・その場の編集・右プレスメニューは捨てる
 export function startBackground(catalog: CoreCatalog, stage: Stage): Stage {
   const o = openedPage(stage.opened)
   if (o === NO_PAGE || previewing(stage) || editingBackground(stage)) return stage
@@ -688,12 +688,12 @@ export function startBackground(catalog: CoreCatalog, stage: Stage): Stage {
   return leave({ ...stage, edits: "slide" })
 }
 
-// 背景編集モードを終える（置こうとしているアイテム・選択・その場の編集・道具のアイコンは捨てる）
+// 背景編集モードを終える（置こうとしているアイテム・選択・その場の編集・右プレスメニューは捨てる）
 export function endBackground(stage: Stage): Stage {
   return editingBackground(stage) ? leave({ ...stage, edits: "items" }) : stage
 }
 
-// 印刷プレビューを開く（ステージエントリを開いていて、編集の間だけ）。置こうとしているアイテム・選択・その場の編集・道具のアイコンは捨てる。
+// 印刷プレビューを開く（ステージエントリを開いていて、編集の間だけ）。置こうとしているアイテム・選択・その場の編集・右プレスメニューは捨てる。
 // 並べた広さをプレゼンテーションが知らせるまで、ずらす量は収めない
 export function openPrintPreview(stage: Stage): Stage {
   if (stage.opened === NOTHING_OPENED || previewing(stage)) return stage

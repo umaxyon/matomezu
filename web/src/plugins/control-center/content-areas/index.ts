@@ -1,6 +1,6 @@
 // コントロールセンターのコンテンツエリアの画面を替えるコマンドとキー（郵便箱 M・書庫 B・プロジェクト P）。
 // 利用者パネルの画面のボタンと同じ事をする。コントロールセンターがカレントスクリーンの間だけ出す（キーの範囲は screen なので、ステージを並べるスクリーンでは効かない。テキストFormの中では、文字のキーはテキストFormに任せる）。
-// 道具のアイコンの右プレスボタンには、どこからでもコントロールセンターへ移ってその画面にするコマンドを別に置く（キー M・B・P は、ほかのスクリーンで効かせないため、コントロールセンターでだけ出すコマンドに付ける）
+// 右プレスメニューの右プレスボタンには、どこからでもコントロールセンターへ移ってその画面にするコマンドを別に置く（キー M・B・P は、ほかのスクリーンで効かせないため、コントロールセンターでだけ出すコマンドに付ける）
 import { CONTENT_AREA, CONTROL_CENTER_SCREEN } from "../control-center"
 import { kit } from "../kit"
 import { LIBRARY_AREA, MAILBOX_AREA, PROJECTS_AREA } from "../slots"
@@ -25,7 +25,7 @@ export const MAILBOX_AREA_SHOW = showArea("mailbox-area-show", "Show mailbox", M
 export const LIBRARY_AREA_SHOW = showArea("library-area-show", "Show library", LIBRARY_AREA, true)
 export const PROJECTS_AREA_SHOW = showArea("projects-area-show", "Show projects", PROJECTS_AREA, true)
 
-// どこからでも、コントロールセンターをカレントスクリーンにして、そのコンテンツエリアを画面 area にするコマンド（道具のアイコンの右プレスボタンに置く）。
+// どこからでも、コントロールセンターをカレントスクリーンにして、そのコンテンツエリアを画面 area にするコマンド（右プレスメニューの右プレスボタンに置く）。
 // コントロールセンターは閉じられない（窓を開いたときから開いているスクリーンの最後の 1 枚）ので、いつも出す。押された状態は、コントロールセンターでその画面を出している間
 const goToArea = <I extends string>(
   id: I,

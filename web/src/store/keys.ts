@@ -32,7 +32,7 @@ export const BASE_KEY_SCOPES = {
   stage: { title: "Stage", commandsFrom: "stage" },
   dialog: { title: "While a dialog is open", commandsFrom: "screen" },
   menu: { title: "While a context menu is open", commandsFrom: "screen" },
-  picker: { title: "While the tool icons are open", commandsFrom: "screen" },
+  picker: { title: "While the right-press menu is open", commandsFrom: "screen" },
   screen: { title: "Screens without stages", commandsFrom: "screen" },
   text: { title: "While writing text", commandsFrom: "screen" }, // テキストFormの中（テキストFormに任せたキーを、その要素の範囲の次に引く）
 } as const satisfies Readonly<Record<BaseKeyScope, { title: MessageKey; commandsFrom: KeyScopeCommandsFrom }>>
@@ -148,7 +148,7 @@ export function keyShownFor(
 // キーを引く範囲の広さ: 名乗った範囲から外へ土台の範囲まで（outward）か、名乗った範囲だけ（named。テキストFormの中で押したキーを、そのテキストFormが名乗った範囲だけで引く）
 export type KeyReach = "outward" | "named"
 
-// 押したキーを引く範囲の並び（狭いものから）。右クリックのメニュー・道具のアイコン・ダイアログは開いている間ほかを止める。カレントスクリーンがステージを並べないスクリーンの間は、土台の範囲として screen だけを引く。
+// 押したキーを引く範囲の並び（狭いものから）。右クリックのメニュー・右プレスメニュー・ダイアログは開いている間ほかを止める。カレントスクリーンがステージを並べないスクリーンの間は、土台の範囲として screen だけを引く。
 // scopes はプラグインの範囲（押した所の要素が名乗ったもの。狭いものから）、shown はカレントのステージのプレゼンテーションが名乗った範囲（ステージの範囲の前に探す）
 export function keyScopes(
   open: { menu: boolean; picker?: boolean; dialog: boolean; center?: boolean },
@@ -173,14 +173,14 @@ interface KeyTarget {
   shown: string | undefined
 }
 
-// 押したキーの宛先: 右クリックのメニューを開いた所（ステージか、ステージを並べないスクリーン）・道具のアイコンを開いた所・ダイアログを開いたステージ。
+// 押したキーの宛先: 右クリックのメニューを開いた所（ステージか、ステージを並べないスクリーン）・右プレスメニューを開いた所・ダイアログを開いたステージ。
 // 無ければ（ステージを並べないスクリーンで開いたダイアログも）、カレントスクリーンのカレントのステージ（ステージを並べなければ、そのスクリーン）
 export function keyTargetOf(
   state: Pick<MatomezuState, "contextMenu" | "dialog" | "window" | "picker">,
   catalog: Pick<CoreCatalog, "pageTypes" | "presentations">,
 ): KeyTarget {
   const { contextMenu, dialog, window } = state
-  // 道具のアイコンを開いた所（ステージか、ステージを並べないスクリーン）
+  // 右プレスメニューを開いた所（ステージか、ステージを並べないスクリーン）
   const picker = state.picker ? openedAt(state.picker) : undefined
   const opener = dialog && dialog.stage !== NO_STAGE ? dialog.stage : undefined
   const current = currentScreen(window)

@@ -78,7 +78,7 @@ test("フッタメニューの拡大縮小で倍率が変わる", async ({ page 
   await expect(level).toHaveText("110%")
 })
 
-test("右ボタンの長押しで、道具のアイコンと一緒にミニマップが出る。ドラッグで紙が動き、アイコンとミニマップから離れると閉じる", async ({
+test("右ボタンの長押しで、右プレスメニューと一緒にミニマップが出る。ドラッグで紙が動き、アイコンとミニマップから離れると閉じる", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -86,7 +86,7 @@ test("右ボタンの長押しで、道具のアイコンと一緒にミニマ�
   const at = { x: p.x + 400, y: p.y + 300 }
   await page.mouse.move(at.x, at.y)
   await page.mouse.down({ button: "right" })
-  const picker = page.getByRole("toolbar", { name: "ツールの切り替え" })
+  const picker = page.getByRole("toolbar", { name: "右プレスメニュー" })
   await expect(picker).toBeVisible()
   await page.mouse.up({ button: "right" })
   await expect(page.locator("[data-minimap=picker]")).toBeVisible()
@@ -116,7 +116,7 @@ test("右ボタンの長押しのミニマップの下の帯で拡大縮小す�
   const p = (await paper(page).boundingBox())!
   await page.mouse.move(p.x + 400, p.y + 300)
   await page.mouse.down({ button: "right" })
-  const picker = page.getByRole("toolbar", { name: "ツールの切り替え" })
+  const picker = page.getByRole("toolbar", { name: "右プレスメニュー" })
   await expect(picker).toBeVisible()
   await page.mouse.up({ button: "right" })
   const map = page.locator("[data-minimap=picker]")
