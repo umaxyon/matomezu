@@ -191,7 +191,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       { either: ["@matomezu/base:binder-settings-opened", "@matomezu/base:page-settings"] },
     ],
   },
-  // 右プレスメニューの右プレスボタン（ポインタを挟んで道具の並びの反対側に、横 1 列で並べる。道具の組が無い所では、ボタンだけをポインタの下に）
+  // 右プレスメニューの右プレスボタン（ポインタを挟んで道具の並びの反対側に、横 1 列で並べる。道具を並べない所では、ボタンだけをポインタの下に）
   pickerMenu: [
     "@matomezu/control-center:mailbox-area-go",
     "@matomezu/control-center:library-area-go",

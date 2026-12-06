@@ -144,7 +144,7 @@ export interface LayoutDef extends LayoutExtras {
   anchorMenu?: readonly AnchorMenuCommandId[]
   // ボタンから開くメニューを除く、どの右クリックのメニューにも、先頭に区切り線を挟んで置くコマンド
   leadMenu?: readonly LeadMenuCommandId[]
-  // 右プレスメニューに、ポインタを挟んで道具の並びの反対側に並べる右プレスボタンのコマンド。道具の組が無い所でも、このどれかが出ていれば右プレスメニューを開く（store/picker.ts）
+  // 右プレスメニューに、ポインタを挟んで道具の並びの反対側に並べる右プレスボタンのコマンド。道具を並べない所でも、このどれかが出ていれば右プレスメニューを開く（store/picker.ts）
   pickerMenu?: readonly PickerMenuCommandId[]
   // ページのメニュー（ContextMenuDef の kind が page）の共通の行: head をそのメニューの行の前に、tail を後ろに、区切り線を挟んで並べる（withPageMenus）
   pageMenu?: { head: readonly PageMenuEntry[]; tail: readonly PageMenuEntry[] }
