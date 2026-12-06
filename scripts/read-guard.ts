@@ -15,8 +15,8 @@ import { homedir } from "node:os"
 import { extname, isAbsolute, join, resolve } from "node:path"
 
 export const READ_OUTPUT_LIMIT_BYTES = 8 * 1024
-export const BINARY_SNIFF_BYTES = 4 * 1024
-export const UNCOUNTED_EXTENSIONS = new Set([".md"])
+const BINARY_SNIFF_BYTES = 4 * 1024
+const UNCOUNTED_EXTENSIONS = new Set([".md"])
 const READERS = new Set(["cat", "bat", "less", "nl", "sed", "head", "tail"])
 // ファイルの中身はここまで読んで数える。これより先の行は数えない
 const PEEK_LIMIT_BYTES = 32 * 1024 * 1024
@@ -27,7 +27,7 @@ const LINE_NUMBER_BYTES = 7
 export type FileView = { size: number; bytes: Uint8Array }
 export type OpenFile = (path: string) => FileView | undefined
 
-export const openOnDisk: OpenFile = path => {
+const openOnDisk: OpenFile = path => {
   try {
     const s = statSync(path)
     if (!s.isFile()) return undefined
