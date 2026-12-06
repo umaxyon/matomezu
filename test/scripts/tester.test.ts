@@ -23,6 +23,8 @@ import {
   deadlineOf,
   knownFailures,
   MANAGER,
+  mainOf,
+  mainWorktree,
   once,
   overdue,
   type Probe,
@@ -30,6 +32,7 @@ import {
   sortFailures,
   type TesterOptions,
   type TesterState,
+  unplacedReport,
 } from "../../scripts/tester"
 
 // 一時のリポジトリで git を何十回も呼ぶので、既定を延ばす
@@ -399,3 +402,28 @@ test.skipIf(noFlock)(
     expect(reverts).toEqual(["Revert b1 (M-0100)", "Revert b1-fix (M-0100)"])
   },
 )
+
+test("main の worktree は、--main が無ければ、どの worktree からでも main を checkout している物を探す。決められなければ理由を返し、落ちない", () => {
+  const root = mkdtempSync(join(tmpdir(), "tester-main-"))
+  dirs.push(root)
+  const main = join(root, "main")
+  const side = join(root, "side")
+  execFileSync("git", ["init", "-q", "-b", "main", main])
+  git(main, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "a")
+  git(main, "worktree", "add", "-q", "--detach", side, "HEAD")
+  expect(mainWorktree(side)).toBe(git(main, "rev-parse", "--show-toplevel"))
+  expect(mainOf(side)).toEqual({ main: git(main, "rev-parse", "--show-toplevel") })
+  // 渡された所が main でない（detached）
+  expect(mainOf(side, side)).toEqual({
+    why: `${side} は main を checkout していない（--main で main の worktree を渡す）`,
+  })
+  // main を checkout している worktree が無い
+  git(main, "checkout", "-q", "--detach")
+  expect(mainWorktree(side)).toBeUndefined()
+  const placed = mainOf(side)
+  expect("why" in placed).toBe(true)
+  if ("why" in placed) {
+    const r = unplacedReport(side, placed.why, new Date("2026-12-06T00:00:00Z"))
+    expect(r).toMatchObject({ kind: "main-side", integration: "", integrated: [], why: placed.why })
+  }
+})
