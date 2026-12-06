@@ -167,6 +167,7 @@ export {
   innerOfPiece,
   inPaper,
   isAdminActor,
+  isAdminActorIn,
   isAnswerReceipt,
   isChosenAdminWorkroomIn,
   isWorkroomPage,

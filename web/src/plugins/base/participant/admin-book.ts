@@ -2,14 +2,14 @@
 // 管理者の印に結ぶので、王冠を付け替えてもブックは動かない（書庫の画面と read_folder が、管理者のワークルームの作業机の下に映す）。
 // 作るのは base のフォローステップ（印が書かれたとき、無ければ作る）。変えられるのは利用者と管理者のワークルームの AI で、名乗ったページのほかは置けない（認可ステップ admin-book）
 
-import { isUser, workroomOfActor } from "../../../core/actor"
+import { isUser } from "../../../core/actor"
 import { pagesOf } from "../../../core/book"
 import type { FollowStepDef } from "../../../core/def/follow-step"
 import type { PermissionInput } from "../../../core/def/permission"
 import { translate } from "../../../core/i18n/i18n"
 import { kit } from "../kit"
 import { MY_WORKDESK } from "../library/system-folders"
-import { ADMIN_MARK, adminWorkroomIn } from "./admin-mark"
+import { ADMIN_MARK, isAdminActorIn } from "./admin-mark"
 import { WORKROOM } from "./workroom"
 import { isWorkroomPage, withBackyardPages } from "./workroom-pages"
 
@@ -28,7 +28,7 @@ export const FOLLOW_ADMIN_BOOK: FollowStepDef<typeof ADMIN_MARK.id> = {
   writes: [],
   backyards: [ADMIN_BOOK.id],
   follow: (change, ctx) => {
-    const key = { subject: ADMIN_MARK.id, id: change.id }
+    const key = ADMIN_BOOK_KEY
     if (change.after === "removed") return { backyard: [{ backyard: ADMIN_BOOK.id, key, does: "purge" }] }
     const title = translate(ctx.catalog.messages, ctx.naming.lang, kit.message("Administrator"))
     const book = withBackyardPages({ id: ctx.newId(), title, lineup: [] }, ADMIN_BOOK.id, ctx)
@@ -64,8 +64,7 @@ export const NOTIFY_ADMIN_CHANGE: FollowStepDef<typeof ADMIN_MARK.id> = {
 
 type Actor = Parameters<typeof isUser>[0]
 
-const writer = (actor: Actor, input: PermissionInput): boolean =>
-  isUser(actor) || workroomOfActor(actor) === adminWorkroomIn(input.read)
+const writer = (actor: Actor, input: PermissionInput): boolean => isUser(actor) || isAdminActorIn(actor, input.read)
 
 const inAdminBook = (entry: { backyard: string } | undefined) => entry?.backyard === ADMIN_BOOK.id
 

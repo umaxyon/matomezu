@@ -1,7 +1,7 @@
 // 管理者が替わっても渡るノート: 管理者ノートは管理者のブック（管理者の印を workKey にするブック）に、プロジェクトの管理者ノートはプロジェクト情報のブックに、
 // バックヤードの持ち主のフォローステップがページを入れて作る。行はページで書き、書けるのは管理者のワークルームの AI と利用者だけ（王冠を付け替えると書ける AI も替わる）
 import { expect, test } from "bun:test"
-import { type Actor, USER } from "../../../../web/src/core/actor"
+import { type Actor, AI_NOT_JOINED, USER } from "../../../../web/src/core/actor"
 import { backyardIdOf } from "../../../../web/src/core/folders"
 import { bookOf } from "../../../../web/src/core/folders-books"
 import { idInText } from "../../../../web/src/core/id-in-text"
@@ -228,4 +228,19 @@ test("利用者が王冠を付け替えると、新しい管理者に管理者�
   expect(sent(x.b)).toEqual([])
   expect(sent("none")).toEqual([[x.b, "The user made your workroom no longer th"]])
   expect(sent(x.a)).toEqual([[x.a, "The user made your workroom the administ"]])
+})
+
+test("管理者がいないときは、ワークルームの無い AI も、どのワークルームの AI も、管理者ノートの行も管理者のブックも書けない", () => {
+  const x = world()
+  firstAdmin(x, x.a)
+  setAdmin(x, "none")
+  const page = x.books(ADMIN_BOOK)[0]?.notes[0]?.page as string
+  const loose = AI_NOT_JOINED
+  for (const actor of [loose, ai(x.a)]) {
+    expect(x.act(actor, "@matomezu/workroom-note:note-line-add", { kind: "admin", text: "x", page })).toMatchObject({
+      ok: false,
+    })
+    expect(x.act(actor, "@matomezu/base:entry-rename", { entry: page, title: "y" })).toMatchObject({ ok: false })
+  }
+  expect(x.act(USER, "@matomezu/workroom-note:note-line-add", { kind: "admin", text: "x", page }).ok).toBe(true)
 })

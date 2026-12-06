@@ -238,7 +238,7 @@ func TestParticipantCallsAreNotedAndJoinedIsToldOnce(t *testing.T) {
 	// ワークルームを作ったときに現れたワークルーム自身のブック（ノートのページ 2 枚）
 	own := ""
 	// ひとりだけのワークルームは管理者なので、ワークルーム自身のブックの下に管理者のブックも出る
-	if books := hub.MyWorkerBooks(joined.Participant); len(books) == 2 {
+	if books := hub.MyWorkdeskBooks(joined.Participant); len(books) == 2 {
 		own = books[0].ID[:idHeadLen] // 文に埋めた id も、AI に出るときに先頭 8 文字に縮む
 	}
 	_, h := call(t, "GET", s.URL+"/api/ai/books", "", id)

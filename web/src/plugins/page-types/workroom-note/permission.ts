@@ -2,7 +2,7 @@
 // 管理者ノートとプロジェクトの管理者ノートの行を書けるのは、管理者のワークルームの AI（受け入れで自動に付いた印も数える）と利用者だけ（ほかの AI は読むだけ）。
 // 1 冊のブックに、同じ区分のノートのページは 1 枚だけ（写して増やすことも止める）
 import { isUser, type PermissionInput, pagesOf, workroomOfActor } from "../../../plugin-api"
-import { adminWorkroomIn, READS_ADMIN, READS_WORKROOM_KEYS } from "../../base"
+import { isAdminActorIn, READS_ADMIN, READS_WORKROOM_KEYS } from "../../base"
 import { kit } from "./kit"
 import { ADMIN_LINES, NOTE_LINE } from "./line"
 import { noteKindOf } from "./note"
@@ -13,8 +13,9 @@ type Actor = Parameters<typeof isUser>[0]
 function writes(actor: Actor, record: unknown, input: PermissionInput): boolean {
   const line = NOTE_LINE.record.safeParse(record)
   if (!line.success || isUser(actor)) return true
-  const room = workroomOfActor(actor)
-  return line.data.workroom === ADMIN_LINES ? room === adminWorkroomIn(input.read) : room === line.data.workroom
+  return line.data.workroom === ADMIN_LINES
+    ? isAdminActorIn(actor, input.read)
+    : workroomOfActor(actor) === line.data.workroom
 }
 
 // ページ pages に、同じ区分のノートのページが 2 枚以上あるか
