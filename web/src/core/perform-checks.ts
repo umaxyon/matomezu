@@ -6,8 +6,8 @@ import { pageChangeOf } from "./changes"
 import type { CoreCatalog } from "./core-catalog"
 import type { BackyardEntries, PlaceChange } from "./def/permission"
 import { backyardEntryOf, binnedBetween } from "./entries"
-import type { Folders, Library } from "./folders"
-import { bookIdOf, foldersOver, inTrash, permissionFoldersOf } from "./folders-tree"
+import type { Folders, Library, PageMeta } from "./folders"
+import { bookIdOf, foldersOver, outOfSight, permissionFoldersOf } from "./folders-tree"
 import type { Books } from "./library"
 import type { PageCheck } from "./mediator"
 import type { ItemPage } from "./placed"
@@ -58,10 +58,24 @@ export function outsidePagesSettle(catalog: CoreCatalog, was: Library, next: Lib
   })
 }
 
-// 書庫 library のページ id の、認可ステップに見せる値（ゴミ箱の中のページは無い物）
+// 行った後のページ next（その前は was。新しいページなら undefined）が、タイプが hideable を名乗っていないのに、隠しページになったか（前から隠しページなら見ない）
+const hidesUnclaimed = (catalog: CoreCatalog, was: PageMeta | undefined, next: PageMeta): boolean =>
+  next.hidden === true && was?.hidden !== true && catalog.pageTypes.get(next.type)?.hideable !== true
+
+// ページの表を was から next に変えたとき、hideable を名乗っていないタイプのページを隠しページにしたか（ブックの中でも外でも）
+export const hidesUnclaimedIn = (
+  catalog: CoreCatalog,
+  was: Readonly<Record<string, PageMeta>>,
+  next: Readonly<Record<string, PageMeta>>,
+): boolean => Object.entries(next).some(([id, page]) => page !== was[id] && hidesUnclaimed(catalog, was[id], page))
+
+// ページを隠しページにできるタイプの決まりの断りの文（AI への説明）
+export const UNHIDEABLE = "a page can be hidden only when its page type says it can (hideable)"
+
+// 書庫 library のページ id の、認可ステップに見せる値（無い物として扱うページ〈outOfSight〉は無い物）
 function checkedPage(library: Library, id: string): ItemPage | undefined {
   const row = library.pages[id]
-  return row && !inTrash(library.folders, id) ? row : undefined
+  return row && !outOfSight(library, id) ? row : undefined
 }
 
 // 書庫が was から now に変わる間の、ブックの外で変わったページと、ブックとの間を出入りしたページの確かめ（ブックの中だけに在ったページは入れない）。

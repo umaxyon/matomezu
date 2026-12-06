@@ -2,7 +2,7 @@
 // エントリの在る所と並びは core/entries.ts の物を読む（読む向きは、ここから entries.ts への一方向）
 
 import type { CoreCatalog } from "./core-catalog"
-import type { EntryKind } from "./entries"
+import { type EntryKind, placeOf } from "./entries"
 import {
   type AnyEntryRef,
   type Folder,
@@ -61,10 +61,14 @@ export function freeTitle(title: string, taken: readonly string[]): string {
   }
 }
 
-// フォルダ folder の直下のエントリの名前（並びの順。名前の無い物は入らない。except のエントリは除く）
+// 名前の重なりに数えるエントリ entry（種類 kind）の名前: titleOf の名前（隠しページは数えないので undefined）
+const countedTitle = (library: Library, kind: EntryKind, entry: string, naming: Naming): string | undefined =>
+  kind === "page" && library.pages[entry]?.hidden === true ? undefined : titleOf(library, kind, entry, naming)
+
+// フォルダ folder の直下のエントリの名前（並びの順。名前の無い物と、隠しページは入らない。except のエントリは除く）
 export function titlesIn(library: Library, folder: Folder, naming: Naming, except?: string): string[] {
   return libraryReferencesOf(folder).flatMap(r => {
-    const title = r.id === except ? undefined : titleOf(library, r.kind, r.id, naming)
+    const title = r.id === except ? undefined : countedTitle(library, r.kind, r.id, naming)
     return title === undefined ? [] : [title]
   })
 }
@@ -75,7 +79,7 @@ export function clashedSystemFolder(library: Library, clashes: readonly string[]
     const folder = library.folders[id]
     if (!folder) continue
     const refs = libraryReferencesOf(folder)
-    const titles = refs.map(r => titleOf(library, r.kind, r.id, naming))
+    const titles = refs.map(r => countedTitle(library, r.kind, r.id, naming))
     for (const [i, r] of refs.entries()) {
       const mark = r.kind === "page" ? undefined : systemFolderOf(library.folders[r.id])
       if (mark !== undefined && titles[i] !== undefined && titles.filter(t => t === titles[i]).length > 1) return mark
@@ -129,7 +133,7 @@ export interface FreedTitle {
 
 // 書庫 library の、直下の名前の重なりを番号で直した書庫と、番号を付けた物（付けた順。純粋。同じ入力なら同じ結果、2 回行っても 1 回と同じ）。
 // keepsTitlesApart のフォルダごとに、システムフォルダは名前を変えずに先に名前を取り、ほかは並びの先の物が名前を残して、後の物に「名前 2」から番号を付ける
-// （番号は、そのフォルダのほかの物の名前とも重ならない）。ロックの掛かった物にも付ける。名前は naming で引く
+// （番号は、そのフォルダのほかの物の名前とも重ならない）。ロックの掛かった物にも付ける。隠しページは数えず、番号も付けない。名前は naming で引く
 export function withFreeTitles(library: Library, naming: Naming): { next: Library; freed: FreedTitle[] } {
   let next = library
   const freed: FreedTitle[] = []
@@ -137,7 +141,7 @@ export function withFreeTitles(library: Library, naming: Naming): { next: Librar
     const folder = library.folders[id]
     if (!folder || !keepsTitlesApart(folder)) continue
     const isSystem = (r: AnyEntryRef) => r.kind !== "page" && systemFolderOf(library.folders[r.id]) !== undefined
-    const named = (r: AnyEntryRef) => titleOf(next, r.kind, r.id, naming)
+    const named = (r: AnyEntryRef) => countedTitle(next, r.kind, r.id, naming)
     const refs = libraryReferencesOf(folder)
     const kept = new Set(refs.filter(isSystem).flatMap(r => named(r) ?? []))
     for (const r of refs) {
@@ -157,4 +161,13 @@ export function withFreeTitles(library: Library, naming: Naming): { next: Librar
     }
   }
   return { next, freed }
+}
+
+// 隠しページ page を戻すときの名前: 入っているフォルダ（ブック・バインダを含む）の直下のほかの物と重ならなければ今の名前、重なれば番号を付けた名前
+// （戻すページの側に付け、ほかの物の名前は変えない。戻すアクションが、戻す書き込みの中で名前に使う）。page が名前を持つページでなければ undefined
+export function returnedTitle(library: Library, page: string, naming: Naming): string | undefined {
+  const title = titleOf(library, "page", page, naming)
+  const holder = placeOf(library.folders, page)?.holder
+  if (title === undefined || !holder) return undefined
+  return keepsTitlesApart(holder) ? freeTitle(title, titlesIn(library, holder, naming, page)) : title
 }

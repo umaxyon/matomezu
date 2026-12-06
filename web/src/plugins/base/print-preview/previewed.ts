@@ -1,6 +1,7 @@
 // 印刷プレビューで開いているステージエントリ（ステージで開いているブック・ブックの外のバインダ・ブックの外のページ 1 枚）の、
 // 並べるエントリと、印刷プレビューの設定の項目の値を持つ物、紙に入れる名前、右サイドパネルで切り替えるロック
 
+import { shownLineupOf } from "../../../core/book"
 import { NO_NAME } from "../../../core/entry-titles"
 import type { ItemPage } from "../../../core/placed"
 import type { AnyPage, BinderEntry, Book, LineupEntry } from "../../../core/schema/book"
@@ -18,7 +19,7 @@ export type PreviewedLock =
 
 export interface PreviewedEntry {
   id: string // ステージエントリの id（print-preview-update の entry・測った結果と右サイドパネルの鍵）
-  lineup: readonly LineupEntry[] // 並べるエントリ（ブックはその並び、ブックの外のバインダはそのバインダ 1 つ、ブックの外のページはその 1 枚）
+  lineup: readonly LineupEntry[] // 並べるエントリ（見せる並び shownLineupOf。ブックはその並び、ブックの外のバインダはそのバインダ 1 つ、ブックの外のページはその 1 枚）
   holder: Book | BinderEntry | ItemPage // 印刷プレビューの設定の項目の値を持つ物（ブック・バインダ・ページ。settingValue に渡す）
   name: string | typeof NO_NAME // 紙に入れる名前（ブック名・バインダ名。ブックの外のページ 1 枚は NO_NAME）
   lock: PreviewedLock
@@ -33,12 +34,13 @@ export function previewedOf(
   if (book)
     return {
       id: book.id,
-      lineup: book.lineup,
+      lineup: shownLineupOf(book).lineup,
       holder: book,
       name: book.title,
       lock: { of: "book", locked: book.locked === true },
     }
-  if (binder) return { id: binder.id, lineup: [binder], holder: binder, name: binder.title, lock: NO_LOCK }
+  if (binder)
+    return { id: binder.id, lineup: [shownLineupOf(binder)], holder: binder, name: binder.title, lock: NO_LOCK }
   if (page)
     return {
       id: page.id,

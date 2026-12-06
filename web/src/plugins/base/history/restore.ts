@@ -13,6 +13,7 @@ import { idInText } from "../../../core/id-in-text"
 import type { Books } from "../../../core/library"
 import { type ListPatch, type Patch, patchOf } from "../../../core/patch"
 import type { Book } from "../../../core/schema/book"
+import { PageSchema } from "../../../core/schema/page"
 import { kit } from "../kit"
 import { isNotRestored, notRestoredDeclined, restoredTables } from "../utils/restored-tables"
 
@@ -97,6 +98,13 @@ const standsIn = (library: Library, e: Outermost): boolean => {
   return (e.kind === "page" ? outsidePageIn(library, e.id) : outsideBinderIn(library, e.id)) !== undefined
 }
 
+// 置き直す値 patches が中身（ページメタでない所）を置き直す、書庫 library の隠しページの id（無ければ undefined。隠しページは無い物なので、中身を戻せない）
+const META_FIELDS = new Set(Object.keys(PageSchema.shape))
+function hiddenContentIn(library: Library, patches: RowPatches): string | undefined {
+  const content = (p: Patch) => !("fields" in p) || Object.keys(p.fields).some(k => !META_FIELDS.has(k))
+  return Object.entries(patches.pages).find(([id, p]) => library.pages[id]?.hidden === true && content(p))?.[0]
+}
+
 // 書庫 library のステージエントリ outermosts を、patches で置き直した書庫。置き直しても何も変わらなければ UNCHANGED。
 // outermosts のどれかが名指した種類のとおりに在らない（置き直す前・置き直したあと）・restoredTables が置き直せない・
 // outermosts のほかの物（どのステージエントリにも入らない行も）が変わるなら、その断り
@@ -108,6 +116,9 @@ export function restoredLibrary(
   const missing = outermosts.find(e => !standsIn(library, e))
   if (missing)
     return { declined: `outermosts: there is no ${missing.kind} ${idInText(missing.id)} to put back as named` }
+  const hidden = hiddenContentIn(library, patches)
+  if (hidden !== undefined)
+    return { declined: `pages: there is no page ${idInText(hidden)} to put back (it is hidden; no-page)` }
   const next = restoredTables(library, patches)
   if (next === library) return UNCHANGED
   if (isNotRestored(next)) return notRestoredDeclined(next)

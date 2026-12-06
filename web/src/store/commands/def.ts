@@ -113,6 +113,7 @@ export interface ScreenCommandContext {
   toolUsable(tool: string): boolean // この窓が、呼ばれた所で道具 tool を使えるか（ステージなら開いている物のページで）
   libraryHistory: History // 書庫の履歴
   folders: Folders // 書庫のフォルダの表（書庫ホーム・ゴミ箱・フォルダ・ブック・バインダの行と並び。読むだけ。ページの中身は pageOf で読む）
+  shownFolders: Folders // folders の並びから隠しページを除いたフォルダの表（並べて見せる所の順。書庫の画面の行など。core/book.ts の shownFoldersOf）
   pageTitle(page: string): string | typeof NO_NAME // ページ page の名前（名前の無いページ・表に無い物は NO_NAME）
   pageOf(page: string): ItemPage | typeof NO_PAGE // 開けるページ page の中身（読むだけ。ゴミ箱の中・表に無いページと、窓が中身を持たないページは NO_PAGE）
   pageMeta(page: string): PageMeta | typeof NO_PAGE // 開けるページ page のページメタ（窓が中身を持たないページも。ゴミ箱の中・表に無いページは NO_PAGE）

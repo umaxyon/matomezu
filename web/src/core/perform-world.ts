@@ -22,7 +22,15 @@ import { fail } from "./errors"
 import { isHeld, type Library, type PageRow, type TableChanges } from "./folders"
 import { bookMetaOf, bookOf, unheldIn } from "./folders-books"
 import { changesBetween, createdIn, noChanges, placedChanges, rowChanges, withChanges } from "./folders-changes"
-import { bookIdOf, inTrash, outsideBinderIn, outsideBinderMetaIn, permissionFoldersOf, treeHolds } from "./folders-tree"
+import {
+  bookIdOf,
+  inTrash,
+  outOfSight,
+  outsideBinderIn,
+  outsideBinderMetaIn,
+  permissionFoldersOf,
+  treeHolds,
+} from "./folders-tree"
 import { idInText } from "./id-in-text"
 import type { Books } from "./library"
 import {
@@ -116,7 +124,7 @@ export type PerformedIn =
 type NoBook = { ok: false; reason: "no-book"; detail?: string }
 
 // ページかアノテーションが対象のアクションの宛先（on のページ）と、そのページを持っているブック（どのブックにも入っていなければ、そのページと、認可ステップに見せるフォルダの列）。
-// performIn と permittedIn で同じ決まりを使う。ゴミ箱の中のページ（ゴミ箱のブックのページも）は、無いものとする
+// performIn と permittedIn で同じ決まりを使う。無い物として扱うページ（outOfSight。ゴミ箱のブックのページも）は、無いものとする
 // built はブックを組む関数（行うときは bookOf、行う前に問うだけなら、中身を持っていないブックも組む bookMetaOf）
 function targetPageIn(
   world: World,
@@ -125,7 +133,7 @@ function targetPageIn(
 ): PageAt | NoPage {
   const page = (on && "page" in on ? on.page : undefined) ?? ""
   const row = world.pages[page]
-  if (!row || inTrash(world.folders, page)) return noPage(page)
+  if (!row || outOfSight(world, page)) return noPage(page)
   const id = bookIdOf(world.folders, page)
   const book = id === undefined ? undefined : (built(world, id) as Book | undefined)
   if (id !== undefined && !book) return noPage(page)

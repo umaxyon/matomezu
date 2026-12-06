@@ -161,6 +161,11 @@ export function treeHolds({ pages, folders }: Library): boolean {
 export const inTrash = (folders: Folders, entry: string): boolean =>
   foldersOver(folders, entry).some(f => f.folderRole === "trash")
 
+// エントリ entry が、書庫 library で無い物として扱う物か: ゴミ箱の中に在るか、隠しページ（ページメタの hidden）か。
+// 読む・開く・宛先にする所はこれで決め、ゴミ箱に在るかだけを見る所（ゴミ箱の並び・ゴミ箱へ入れる・出す）は inTrash で決める
+export const outOfSight = (library: Library, entry: string): boolean =>
+  library.pages[entry]?.hidden === true || inTrash(library.folders, entry)
+
 // 置き場所から読んだままのフォルダの行の全部 rows（書庫ホーム・ゴミ箱・フォルダ・ブック・バインダ）と、ページの行の id の全部 pages が、木の決まり treeHolds を守るか。
 // 書庫ホーム・ゴミ箱・フォルダは形を確かめ（合わない行は入らない）、ブックとバインダは id と並びのエントリの id だけを読む（読めないブックも、行が在れば木に入る）。
 // 読めない物のフォルダの中の物（移ったブックなど）が持つ物は、外のフォルダか、先に数えた中の物も持つなら、持つとは数えない（ほかのブックと id を分け合う行。W006）
@@ -295,22 +300,20 @@ export function atOutsidePagePlace(folders: Folders, page: string): boolean {
   return !inTrash(folders, page)
 }
 
-// ステージで開ける、ブックの外のページ: id がページで、そのステージエントリがそのページ自身（ブックにもバインダにも入っていない）で、ゴミ箱の中でない。当たらなければ undefined
+// ステージで開ける、ブックの外のページ: id がページで、そのステージエントリがそのページ自身（ブックにもバインダにも入っていない）で、無い物でない（outOfSight）。当たらなければ undefined
 export function outsidePageIn(library: Library, id: string): ItemPage | undefined {
-  return atOutsidePagePlace(library.folders, id) ? pageIn(library.pages, id) : undefined
+  return atOutsidePagePlace(library.folders, id) && !outOfSight(library, id) ? pageIn(library.pages, id) : undefined
 }
 
 // ステージで開ける id のブックの、ブックメタ（ブックのフォルダで、ゴミ箱の中でない。中身を持っていないページが在っても組む。当たらなければ undefined）。開くのは、これで足りる
 export function openableBookMetaIn(library: Library, id: string): BookMeta | undefined {
-  return library.folders[id]?.folderRole === "book" && !inTrash(library.folders, id)
-    ? bookMetaOf(library, id)
-    : undefined
+  return library.folders[id]?.folderRole === "book" && !outOfSight(library, id) ? bookMetaOf(library, id) : undefined
 }
 
 // outsidePageIn のページの、ページメタ（中身を持っていないページも。当たらなければ undefined）。開くのは、これで足りる
 export function outsidePageMetaIn(library: Library, id: string): PageMeta | undefined {
   const row = library.pages[id]
-  return row && atOutsidePagePlace(library.folders, id) ? pageMetaOf(row) : undefined
+  return row && atOutsidePagePlace(library.folders, id) && !outOfSight(library, id) ? pageMetaOf(row) : undefined
 }
 
 // ステージで開ける、ブックの外のバインダ: id がバインダで、そのステージエントリがそのバインダ自身（ブックに入っていない）で、ゴミ箱の中でなく、中のページが全部表に在る。

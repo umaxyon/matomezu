@@ -37,9 +37,11 @@ export interface PageTypeDef extends PageTypeExtras {
   version: number // ページのデータの形の版
   title: MessageKey // タイプの名前
   paper: PaperRule
-  // そのタイプのページが土台のフィールドのほかに持つフィールド（ツリーの根など。土台のフィールド kind・id・type・title・paper・orientation・grows・shift・locked・items・slide・settings と、バインダの lineup とは別の名前）
+  // そのタイプのページが土台のフィールドのほかに持つフィールド（ツリーの根など。土台のフィールド kind・id・type・title・paper・orientation・grows・shift・locked・hidden・items・slide・settings と、バインダの lineup とは別の名前）
   fields?: Readonly<Record<string, z.ZodType>>
   dialogs?: PageDialogs
+  // このタイプのページを隠しページにできるか（ページの hidden を書けるのは、これを名乗ったタイプのページだけ）
+  hideable?: true
   grouping: PageGrouping
   items: ItemChoice
   // ページが持つ slide（items とは別の、形だけの並び）に置けるアイテム。形（shape）だけで、並べ方の決まりも線も使わない。無ければページは slide を持たない

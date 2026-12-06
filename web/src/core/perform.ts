@@ -6,7 +6,7 @@ import type { z } from "zod"
 import { isAI, NO_WORKROOM, workroomOfActor } from "./actor"
 import { type Annotation, annotationsSettle, type PageAnnotations, type RecordAnnotations } from "./annotation"
 import { ASSET_ID_PATTERN } from "./assets"
-import { findPage, foundPage, keepsPageTypes, keepsTypesIn, NO_PAGE, outsideHolds, putPage } from "./book"
+import { findPage, foundPage, keepsPageTypes, keepsTypesIn, NO_PAGE, outsideHolds, pagesOf, putPage } from "./book"
 import { pageSettles } from "./book-read"
 import type { ActionId, ActionTable } from "./catalog"
 import { pageChangeOf } from "./changes"
@@ -48,7 +48,15 @@ import { idInText } from "./id-in-text"
 import { idsIn, skipping } from "./ids"
 import { broken, brokenPage, brokenRecord, normalized, normalizedPage, receivesFromPlugin } from "./mediator"
 import { splitId } from "./names"
-import { isRecordTarget, librarySettles, outsidePagesSettle, recordSettles, settles } from "./perform-checks"
+import {
+  hidesUnclaimedIn,
+  isRecordTarget,
+  librarySettles,
+  outsidePagesSettle,
+  recordSettles,
+  settles,
+  UNHIDEABLE,
+} from "./perform-checks"
 import { backyardBreach, brokenIn, normalizedLibrary, systemFoldersKept } from "./perform-library"
 import { type Denied, delegateAllows, NOT_IN_BOOK, permits } from "./perform-permit"
 import { backyardEntryIn } from "./permission-input"
@@ -367,6 +375,8 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
     // ページのタイプは作ったあと変えない（アクションが替えていたら断る）
     if (!settles(ctx.catalog, done.next as Book)) return brokenResult(id, "the shape or the rules of the book")
     if (!keepsPageTypes(before, done.next as Book)) return refusedWith(PAGE_TYPE_KEPT)
+    const pagesIn = (book: Book) => Object.fromEntries(pagesOf(book).map(p => [p.id, p]))
+    if (hidesUnclaimedIn(ctx.catalog, pagesIn(before), pagesIn(done.next as Book))) return refusedWith(UNHIDEABLE)
   }
   if (action.target === "annotations") {
     const { page, annotations: next } = done.next as unknown as PageAnnotations
@@ -486,6 +496,7 @@ function libraryRefusal(ctx: ActionContext, action: ActionDef, was: Library, nex
   const clashes = titleClashes(next, ctx.naming)
   if (clashes.length > 0) return titleTaken(next, clashes, ctx.naming)
   if (!typesKept) return refusedWith(PAGE_TYPE_KEPT)
+  if (hidesUnclaimedIn(ctx.catalog, was.pages, next.pages)) return refusedWith(UNHIDEABLE)
   if (!librarySettles(ctx.catalog, before, after))
     return broke("the shape or the rules of a book, or ids repeated between books")
   if (!outsideHolds(ctx.catalog, was, next)) return broke("the rules of the pages and binders outside books")
@@ -600,6 +611,7 @@ function performOutsidePage(
   // ページのタイプは作ったあと変えない。ステージエントリが持つ設定の項目の値を受けるのは、バインダに入っていないページだけで、
   // その値は変えない（書庫が対象のアクションが変える）
   if (next.type !== held.type) return refusedWith(PAGE_TYPE_KEPT)
+  if (hidesUnclaimedIn(ctx.catalog, { [held.id]: held }, { [next.id]: next })) return refusedWith(UNHIDEABLE)
   if (!pageSettles(ctx.catalog, next, folders.length === 0))
     return brokenResult(action.id, "the shape or the rules of the page")
   if (!keepsOutermostSettings(ctx.catalog, held, next))
