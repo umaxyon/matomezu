@@ -1,5 +1,6 @@
 // 停滞（base の stall.ts）を、タスクボードのカレントワークで確かめる: 作業中のまま、最後に呼ばれてから 12 分を過ぎ、利用者を待っていなければ停滞。
-// 待つ許し（wait-allow）は、次のターンが始まるまで停滞を外し、作業が替わったら消える
+// 待つ許し（wait-allow）は、次のターンが始まるまで停滞を外し、作業が替わったら消える。
+// マージ催促は、停滞と同じ「作業中で利用者を待っていない」で、ブランチにだけあるコミットがあれば催促する（利用者を待つ場合分けは停滞のテストが見る）
 import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
 import type { CoreCatalog } from "../../../web/src/core/core-catalog"
@@ -12,7 +13,7 @@ import { QUESTION_MAIL } from "../../../web/src/plugins/base/answer-sheet/questi
 import type { Mail } from "../../../web/src/plugins/base/mail/mail"
 import { MAIL } from "../../../web/src/plugins/base/mail/subject"
 import { WORKROOM } from "../../../web/src/plugins/base/participant/workroom"
-import { type StallFacts, workroomStallFrom } from "../../../web/src/plugins/base/stall/stall"
+import { type StallFacts, workroomMergeNudgeFrom, workroomStallFrom } from "../../../web/src/plugins/base/stall/stall"
 import type { Project } from "../../../web/src/plugins/taskboard/project"
 import { CORE_CATALOG, libraryWith } from "../../support"
 
@@ -169,4 +170,27 @@ test("作業を答える種類が無い（ほかのホストのワークルー�
       Date.parse(at(30)),
     ).stalled,
   ).toBe(false)
+})
+
+test("マージ催促は、作業中で利用者を待たずにターンを終え、ブランチにだけあるコミットがあるときだけ。文はブランチと数と作業の名前を言う", () => {
+  const { act, room, ticket, world } = board()
+  const nudge = (only: number, facts: Partial<StallFacts> = {}) =>
+    workroomMergeNudgeFrom(
+      CORE_CATALOG,
+      sourceOf(world().records as Records),
+      room,
+      { alive: true, pendingApproval: false, askingPermission: false, ...facts },
+      { branch: "feat/x", only },
+    )
+  expect(nudge(2).nudge).toBe(false) // 空き
+  const t = ticket()
+  act(ai(room), "ticket-start", {}, { record: t })
+  expect(nudge(0).nudge).toBe(false)
+  expect(nudge(2, { pendingApproval: true }).nudge).toBe(false)
+  const answer = nudge(2)
+  expect(answer).toMatchObject({ nudge: true, plugin: "@matomezu/base", work: { subject: A("ticket"), id: t } })
+  if (!answer.nudge) return
+  expect(answer.notice).toContain("T-0001")
+  expect(answer.notice).toContain("feat/x has 2 commits")
+  expect(nudge(1)).toMatchObject({ notice: expect.stringContaining("has 1 commit that") })
 })

@@ -1283,6 +1283,7 @@ test("base の入口が出す名前は、どれもプラグイン API からも�
     "joinedBriefingIn",
     "handoffDueIn",
     "workroomActivitiesFrom",
+    "workroomMergeNudgeFrom",
     "workroomStallFrom",
     "workroomWorkFrom",
   ]
