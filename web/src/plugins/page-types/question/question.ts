@@ -11,6 +11,7 @@ import {
   PAPER_IDS,
   type Scrap,
   ScrapSchema,
+  type TourSpot,
 } from "../../base"
 import {
   CHOICES,
@@ -21,6 +22,7 @@ import {
   type QuestionChoices,
   type QuestionSnippets,
   SNIPPETS,
+  TOUR,
 } from "./fields"
 import { kit } from "./kit"
 
@@ -97,6 +99,12 @@ export const snippetsOf = (page: ItemPage): QuestionSnippets => {
   return parsed.success ? parsed.data : []
 }
 
+// ページ page のツアーのスポット（無いか形に合わなければ空）
+export const tourOf = (page: ItemPage): readonly TourSpot[] => {
+  const parsed = TOUR.safeParse((page as { tour?: unknown }).tour)
+  return parsed.success ? parsed.data : []
+}
+
 // 答え answer が、ページ page の今の選択肢に合わない理由（合えば null。答えが無くても送れる）
 function answerProblem(page: ItemPage, answer: unknown): string | null {
   if (answer === NO_ANSWER) return null
@@ -139,6 +147,7 @@ export const QUESTION = kit.definePageType({
     choices: CHOICES.describe("The choices, each with its id (none: the user only writes an answer)").optional(),
     snippets: SNIPPETS.optional(),
     detail: DETAIL.describe("The id of a page of the worker book with a longer explanation").optional(),
+    tour: TOUR.describe("The tour the user can take from a button under the question").optional(),
   },
   items: { allowed: [SCRAP_BOX] },
   holds,

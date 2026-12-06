@@ -35,6 +35,7 @@ export function Confirm({
   ok,
   cancel,
   others,
+  width,
   onOk,
   onCancel,
 }: {
@@ -43,11 +44,12 @@ export function Confirm({
   ok: string // する（ボタンの名前）
   cancel: string // やめる（ボタンの名前）
   others?: readonly ConfirmChoice[] // する・やめるのほかの選び方（やめるとするの間に並べる）
+  width?: number // 枠の幅（無ければ小さな枠の幅。ボタンの名前が長いときに広げる）
   onOk: () => void
   onCancel: () => void
 }) {
   return (
-    <Modal message={message} detail={detail} close={cancel} onClose={onCancel}>
+    <Modal message={message} detail={detail} close={cancel} onClose={onCancel} width={width}>
       {others?.map(o => (
         <button
           key={o.label}
@@ -87,12 +89,14 @@ function Modal({
   detail,
   close,
   onClose,
+  width,
   children,
 }: {
   message: string
   detail: readonly string[] | undefined
   close: string
   onClose: () => void
+  width?: number
   children?: ReactNode
 }) {
   const keep = useRef<HTMLButtonElement>(null)
@@ -103,6 +107,7 @@ function Modal({
       message={message}
       detail={detail}
       focus={keep}
+      width={width}
       onEscape={onClose}
       onPointerDown={e => {
         pressedOutside.current = e.target === e.currentTarget

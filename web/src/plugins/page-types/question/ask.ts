@@ -23,12 +23,21 @@ import {
   type Scrap,
   scrapAreaRange,
   scrapSize,
+  spotsRefused,
   WORKER_BOOK_OWNER,
   withWorkerBook,
   withWorkroomBook,
   workerBookReadsOf,
 } from "../../base"
-import { DETAIL_INPUT, NEW_CHOICES, QUESTION_TEXT_INPUT, QUESTION_TITLE_INPUT, SNIPPETS } from "./fields"
+import {
+  DETAIL_INPUT,
+  NEW_CHOICES,
+  QUESTION_TEXT_INPUT,
+  QUESTION_TITLE_INPUT,
+  SNIPPETS,
+  TOUR,
+  TOUR_DESCRIPTION,
+} from "./fields"
 import { kit } from "./kit"
 import { QUESTION, SCRAP_BOX } from "./question"
 
@@ -59,6 +68,7 @@ const QUESTION_ARGS = z.strictObject({
   snippets: SNIPPETS.optional(),
   detail: DETAIL_INPUT.optional(),
   scrap: SCRAP.optional(),
+  tour: TOUR.describe(TOUR_DESCRIPTION).optional(),
 })
 
 const ARGS = z.strictObject({
@@ -93,11 +103,14 @@ export const QUESTION_ASK = kit.defineAction({
         // 説明のページが、このワーカーブックに無ければ断る
         if (q.detail !== undefined && findPage(next, q.detail) === NO_PAGE)
           return { declined: `detail ${idInText(q.detail)} is not a page of that worker book` }
+        const tourRefused = q.tour ? spotsRefused(ctx.catalog, q.tour) : null
+        if (tourRefused) return { declined: `the tour of question ${pages.length + 1}: ${tourRefused}` }
         const fields = {
           question: q.question,
           ...(q.choices ? { choices: q.choices } : {}),
           ...(q.snippets ? { snippets: q.snippets } : {}),
           ...(q.detail ? { detail: q.detail } : {}),
+          ...(q.tour ? { tour: q.tour } : {}),
         }
         const made = pageAddedTo(ctx.catalog, next, { type: QUESTION.id, title: q.title, fields, into }, ctx)
         if ("declined" in made) return made

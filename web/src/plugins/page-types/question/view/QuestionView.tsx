@@ -29,6 +29,7 @@ import {
   OneLineText,
   pageTypeIconOf,
   useBookOpenChoice,
+  useStartTour,
   useSubmitAnswers,
 } from "../../../base/ui"
 import { imageRemoved, imagesAdded, pressed, written } from "../answering"
@@ -43,6 +44,7 @@ import {
   questionOf,
   scrapOf,
   snippetsOf,
+  tourOf,
 } from "../question"
 import { answered } from "./answered"
 import { FittedScrap } from "./FittedScrap"
@@ -281,6 +283,7 @@ function Asked({
         </h2>
         <QuestionText className={styles.text} text={questionOf(page)} of={page.id} />
         {detail !== undefined && <Detail book={book} page={detail} />}
+        <TourButton page={page} />
         <Snippets snippets={snippetsOf(page)} />
         {scrap && <Figure book={book} scrap={scrap} />}
         {choices && (
@@ -477,6 +480,38 @@ function useOpenablePage(
 }
 
 // 説明のページを開くリンク: ページのタイプのアイコンと題を札にして出す（押すと開く）。そのページが無ければ、無いと出す
+// 問いのツアーを始めるボタン（ツアーが無ければ出さない）。ツアーの終わりは、どこにも返さない
+function TourButton({ page }: { page: ItemPage }) {
+  const t = useMessages(kit)
+  const start = useStartTour()
+  const spots = tourOf(page)
+  if (spots.length === 0) return null
+  return (
+    <button type="button" className={styles.detail} onClick={() => start(`${kit.name("question")}:${page.id}`, spots)}>
+      <span className={styles.detailIcon}>
+        <svg
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        >
+          <path d="M6 21V4" strokeLinecap="round" />
+          <path d="M6 4h11l-2.5 4L17 12H6" />
+        </svg>
+      </span>
+      <span className={styles.detailText}>
+        <span className={styles.detailTitle}>{t("Take the tour")}</span>
+        <span className={styles.detailLead}>{t("{count} spots", { count: spots.length })}</span>
+      </span>
+      <span className={styles.detailArrow} aria-hidden="true">
+        →
+      </span>
+    </button>
+  )
+}
+
 function Detail({ book, page }: { book: string; page: string }) {
   const t = useMessages(kit)
   const ui = useUiCatalog()
