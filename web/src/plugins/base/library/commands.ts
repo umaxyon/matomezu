@@ -17,6 +17,7 @@ import { inSight, referableTarget } from "../../../core/references"
 import type { OpenTo } from "../../../store/actions"
 import {
   type CommandActions,
+  enabledHereOf,
   type ScreenCommandContext,
   tryPerformOf,
   unreadableItemsIn,
@@ -54,7 +55,7 @@ import { PAGE_CREATE } from "./page-create"
 import { LIBRARY_REFERENCE_ADD, LIBRARY_REFERENCE_REMOVE } from "./reference-actions"
 import { bookOfReference, referenceEntryOf } from "./reference-entries"
 import { LIBRARY_REVERT, libraryRevertArgs } from "./revert"
-import { callForRecord } from "./screen"
+import { runRecordCommand } from "./screen"
 import { unreadableShownIn } from "./show-unreadable"
 import { recordFolderOf, type ShownRecordsDef, shownRecordRowsOf, shownRecordsDefsOf } from "./shown-records"
 import { type LibraryShown, libraryShownOf, libraryShownReadsOf } from "./shown-rows"
@@ -313,7 +314,7 @@ export const LIBRARY_ENTRY_OPEN = kit.defineScreenCommand({
     const choosing = choosingIn(ctx)
     if (choosing) return openWhileChoosing(ctx, a, choosing, named)
     const row = recordRowAt(ctx, named)
-    if (row) return callForRecord(ctx, a, row.def.open, row.record)
+    if (row) return runRecordCommand(ctx, a, row.def.open, row.record)
     const target = opening(ctx, named)
     if (!target) return
     if (target.to === "folder") return goTo(ctx, a, { id: target.folder, holder: target.folder, holds: true })
@@ -501,7 +502,7 @@ export const LIBRARY_ENTRY_TRASH = kit.defineScreenCommand({
   run: (ctx, a, named: Named | undefined) => {
     // 映すレコードの行は、名乗った消すコマンドに任せる（確かめはそのコマンドが出す）
     const row = recordRowAt(ctx, named)
-    if (row) return row.def.remove === undefined ? undefined : callForRecord(ctx, a, row.def.remove, row.record)
+    if (row) return row.def.remove === undefined ? undefined : runRecordCommand(ctx, a, row.def.remove, row.record)
     // 参照エントリの行は、確かめずに消す（Delete キーは、このコマンドにだけ結ぶ）
     const ref = referenceAt(ctx, entryOf(ctx, named))
     if (ref) return removeReferenceIn(ctx, a, ref)
@@ -521,8 +522,9 @@ export const LIBRARY_ENTRY_TRASH = kit.defineScreenCommand({
   when: () => true,
   // 参照エントリはいつも（確かめずに消す）。ほかは、名指した物は直下の物だけ。キーからは中の物も（消す前に確かめる）
   accepts: (ctx, named) => {
+    // 映すレコードの行は、名乗った消すコマンドを今押せるときだけ（行う人が消せなければ Delete を受けない）
     const row = recordRowAt(ctx, named)
-    if (row) return row.def.remove !== undefined
+    if (row) return row.def.remove !== undefined && enabledHereOf(ctx)(row.def.remove, { record: row.record })
     return (
       referenceAt(ctx, entryOf(ctx, named)) !== undefined ||
       handled(ctx, trashes, named) !== undefined ||

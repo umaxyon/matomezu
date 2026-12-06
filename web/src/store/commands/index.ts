@@ -44,6 +44,7 @@ import {
   type CommandDef,
   calledScreenIdOf,
   commandScopeOf,
+  givenEnabled,
   NO_BOOK,
   NO_OUTSIDE_BINDER,
   NO_PAGE,
@@ -245,7 +246,14 @@ export function callableHere(defs: Defs, id: CommandId | string): boolean {
   return !isVisitor(defs.actor) || commandDef(defs, id).shownToVisitors === true
 }
 
+// 呼ぶコマンドと文脈。文脈には、同じ場所でほかのコマンドを今押せるかを問う口を添える（givenEnabled）
 function makeCalled(defs: Defs, state: MatomezuState, at: string, id: CommandId | string): Called | null {
+  const c = calledWithoutAsk(defs, state, at, id)
+  if (c) givenEnabled.set(c.ctx, (other, arg) => isEnabled(defs, state, at, other as CommandId, arg))
+  return c
+}
+
+function calledWithoutAsk(defs: Defs, state: MatomezuState, at: string, id: CommandId | string): Called | null {
   if (!callableHere(defs, id)) return null
   const def = commandDef(defs, id)
   if (def.from === "screen")

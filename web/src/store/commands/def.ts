@@ -290,11 +290,18 @@ export const givenWindowReads = new WeakMap<CommandActions, () => WindowState>()
 // コマンドが受け取った操作 a で、窓の今の値を読む口（操作で窓を変えた後の値も読める。store がコマンドに渡した操作だけが持つ）
 export const windowNowOf = (a: CommandActions): (() => WindowState) => givenWindowReads.get(a) ?? fail("E116")
 
-// コマンドに渡した操作ごとの、窓の機能台帳と行う人（画面の useInstance と同じ物。プラグイン API には出さない。base のコマンドが defsOf で読む）
+// コマンドに渡した操作ごとの、窓の機能台帳と行う人（画面の useInstance と同じ物。プラグイン API には出さない。base のコマンドが windowDefsOf で読む）
 export const givenDefs = new WeakMap<CommandActions, Defs>()
 
 // コマンドが受け取った操作 a の、窓の機能台帳と行う人（store がコマンドに渡した操作だけが持つ）
-export const defsOf = (a: CommandActions): Defs => givenDefs.get(a) ?? fail("E116")
+export const windowDefsOf = (a: CommandActions): Defs => givenDefs.get(a) ?? fail("E116")
+
+// コマンドに渡した文脈ごとの、同じ場所でほかのコマンド id を引数 arg で今押せるかを問う口（プラグイン API には出さない。base のコマンドが enabledHereOf で読む）
+export const givenEnabled = new WeakMap<ScreenCommandContext, (id: string, arg: unknown) => boolean>()
+
+// コマンドが受け取った文脈 ctx の場所で、ほかのコマンドを今押せるかを問う口（store がコマンドに渡した文脈だけが持つ）
+export const enabledHereOf = (ctx: ScreenCommandContext): ((id: string, arg: unknown) => boolean) =>
+  givenEnabled.get(ctx) ?? fail("E116")
 
 // コマンドが受け取った操作 a の、アクションを行わずに確かめる操作（store がコマンドに渡した操作だけが持つ。プラグイン API には出さない）
 export const tryPerformOf = (a: CommandActions): ProbeActions["tryPerform"] => storeActionsOf(a).tryPerform

@@ -6,9 +6,9 @@ import { NO_STAGE } from "../../../core/stage"
 import { screenOfStage, stageIn } from "../../../core/window"
 import {
   calledScreenIdOf,
-  defsOf,
   storeActionsOf,
   updatePluginStateAtOf,
+  windowDefsOf,
   windowNowOf,
 } from "../../../store/commands/def"
 import { kit } from "../kit"
@@ -39,7 +39,7 @@ export const SCRAP_LOOK_OPEN = kit.defineScreenCommand({
     )
     const now = stageIn(win, stage)
     const upper = screenOfStage(win, stage)?.id
-    if (!now || upper === undefined || scrapFrameOfStage(ctx.catalog, now) === null || !placesHere(defsOf(a))) {
+    if (!now || upper === undefined || scrapFrameOfStage(ctx.catalog, now) === null || !placesHere(windowDefsOf(a))) {
       store.openDialog(here, SCRAP_LOOK_DIALOG.id, { record, places: false })
       return
     }
