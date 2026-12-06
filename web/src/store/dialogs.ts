@@ -15,12 +15,6 @@ export interface DialogDef<A = undefined> extends DialogExtras<A> {
 // 値を渡さないダイアログ
 export const defineDialog = <const Id extends string>(def: { id: Id } & DialogExtras): DialogDef & { id: Id } => def
 
-// 開くときに A の値を渡すダイアログ（defineDialogWith<渡す値の型>()({ id })）
-export const defineDialogWith =
-  <A>() =>
-  <const Id extends string>(def: { id: Id } & DialogExtras<A>): DialogDef<A> & { id: Id } =>
-    def
-
 export type DialogArgsOf<Id extends DialogId> = DialogTable[Id] extends DialogDef<infer A> ? A : never
 // ダイアログを開くときに渡す値の並び（値を渡さないダイアログには何も渡さない）
 // 渡す値がちょうど A のダイアログの id
@@ -33,11 +27,6 @@ export interface NewPageDialogArgs {
   type: string
   binder?: string
   folder?: string
-}
-
-// ページの設定のダイアログが受ける値
-export interface PageSettingsArgs {
-  page: string
 }
 
 export type DialogArgs<Id extends DialogId> = [DialogArgsOf<Id>] extends [undefined] ? [] : [DialogArgsOf<Id>]

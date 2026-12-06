@@ -1,8 +1,9 @@
 // アセット（画像のバイト列。常駐がブックのデータとは別に、中身の sha256 を id にして持つ）を指す物を数える。
-// 指してよいのはページ（タイプの assetsOf が答える）と利用者の設定の値（項目の assetsOf が答える）とレコード（種類の assetsOf が答える）。
-// ページから指されず、利用者の設定の値かレコードだけが指すアセットがシステムアセット。
-// 常駐は、どのページ（ゴミ箱・読めない物のフォルダ・バックヤードの中も）からも、どの利用者の設定の値・レコードからも指されないアセットを消す。
-// 1 枚でも答えられないページ（タイプが機能台帳に無い・形が読めない・assetsOf が投げた）かレコード（種類が機能台帳に無い・assetsOf が投げた）か値があれば、
+// 指してよいのはページ（タイプの assetsOf が答える）と利用者の設定の値（項目の assetsOf が答える）とレコード（種類の assetsOf が答える）と
+// アノテーション（種類の assetsOf が答える）。
+// ページから指されず、利用者の設定の値かレコードかアノテーションだけが指すアセットがシステムアセット。
+// 常駐は、どのページ（ゴミ箱・読めない物のフォルダ・バックヤードの中も）からも、どの利用者の設定の値・レコード・アノテーションからも指されないアセットを消す。
+// 1 枚でも答えられないページ（タイプが機能台帳に無い・形が読めない・assetsOf が投げた）かレコード・アノテーション（種類が機能台帳に無い・assetsOf が投げた）か値があれば、
 // 数えきれていないとして sure を false にする（常駐は消さない。外した追加プラグインの種類のレコードが指す画像を、戻す前に消さないため）。
 // 機能台帳に無い利用者の設定の項目の値は数えない（値でアセットを指せるのはビルトインプラグインの項目だけで、ビルトインプラグインはいつも在る）
 
@@ -31,12 +32,14 @@ export interface AssetsInUse {
   sure: boolean
 }
 
-// ページの行の並び pages と利用者の設定 settings とレコード records（種類 → id → レコード）が指すアセットの id（重ねない）
+// ページの行の並び pages と利用者の設定 settings とレコード records（種類 → id → レコード）と、
+// アノテーションの並びの並び annotations（ページかレコードごとの並び）が指すアセットの id（重ねない）
 export function assetsInUse(
   catalog: CoreCatalog,
   pages: readonly unknown[],
   settings: Settings,
   records: Records,
+  annotations: readonly unknown[],
 ): AssetsInUse {
   const ids = new Set<string>()
   const pagesSure = eachAssets(catalog, pages, (_, used) => {
@@ -68,7 +71,34 @@ export function assetsInUse(
       }
     }
   }
-  return { ids: [...ids].sort(), sure: pagesSure && settingsSure && recordsSure }
+  const annotationsSure = eachAnnotationAssets(catalog, annotations, id => ids.add(id))
+  return { ids: [...ids].sort(), sure: pagesSure && settingsSure && recordsSure && annotationsSure }
+}
+
+// アノテーションの並びの並び lists が指すアセットの id を 1 つずつ f に渡す。答えられない物（並びでない・種類が機能台帳に無い・assetsOf が投げた）があれば false
+function eachAnnotationAssets(catalog: CoreCatalog, lists: readonly unknown[], f: (id: string) => void): boolean {
+  let sure = true
+  for (const list of lists) {
+    if (!Array.isArray(list)) {
+      sure = false
+      continue
+    }
+    for (const a of list as unknown[]) {
+      const kind = (a as { annotation?: unknown } | null)?.annotation
+      const def = typeof kind === "string" ? catalog.annotations.get(kind) : undefined
+      if (!def) {
+        sure = false
+        continue
+      }
+      if (!def.assetsOf) continue
+      try {
+        for (const id of def.assetsOf((a as { props?: unknown }).props)) f(id)
+      } catch {
+        sure = false
+      }
+    }
+  }
+  return sure
 }
 
 // ページの行の並び pages のうち、アセット asset を指すページの id（並びの順。答えられないページは入れない）

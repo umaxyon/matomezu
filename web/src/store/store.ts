@@ -9,7 +9,7 @@ import { NO_ASSET_URL, NO_PLUGIN_FILE_URL, pagesUsingAsset } from "../core/asset
 import { findReference } from "../core/book"
 import { readLibrary } from "../core/book-read"
 import { bulkActionOf, entersLibraryHistory, laterThan, localDateOf, performBulk } from "../core/bulk"
-import type { ActionId, CommandId } from "../core/catalog"
+import type { ActionId, CommandId, MessageKey } from "../core/catalog"
 import type { CoreCatalog } from "../core/core-catalog"
 import { type ActionContext, type ActionOn, NO_CONTROL_CENTER } from "../core/def/action"
 import { type PluginStateDef, stateRead, storedOf } from "../core/def/plugin-state"
@@ -63,6 +63,7 @@ import {
   closeScreen,
   followLibraryIn,
   issueStage,
+  latestScreenOf,
   makeCurrent,
   mapBookScreenOfStage,
   mapScreen,
@@ -160,10 +161,11 @@ const screenAt = (win: WindowState, at: string): OpenedScreen | undefined =>
   win.screens.find(s => s.id === at) ?? screenOfStage(win, at)
 
 // ホストの断り a を、呼び手に返す形にする
-const hostRefused = (a: { reason: string; kind?: string; permission?: string }): HostRefused => ({
+const hostRefused = (a: { reason: string; kind?: string; message?: string; permission?: string }): HostRefused => ({
   ok: false,
   reason: a.reason,
   kind: a.kind ?? NO_REFUSAL_KIND,
+  ...(a.message === undefined ? {} : { message: a.message as MessageKey }), // 常駐の engine が、この窓と同じカタログで添えた鍵
   permission: a.permission ?? NO_DENIED_BY,
   by: "host",
 })
@@ -683,8 +685,14 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         withPluginValue(working(), own.id, at, value) // 書く前に、範囲と形を確かめる
         pending.push([own.id, at, value])
       }
-      const updatePluginState: CommandActions["updatePluginState"] = (stateDef, change) =>
-        writeHere(stateDef, (own, at) => storedOf(change(stateRead(stateDef, pluginValueOf(working(), at, own)))))
+      const updatePluginState: CommandActions["updatePluginState"] = (stateDef, change, at) => {
+        if (at === undefined)
+          return writeHere(stateDef, (own, place) =>
+            storedOf(change(stateRead(stateDef, pluginValueOf(working(), place, own)))),
+          )
+        const screen = latestScreenOf(getState().window, at.screenDef)
+        if (screen !== null) updatePluginStateAt(screen, stateDef, change)
+      }
       const resetPluginState = (stateDef: PluginStateDef<unknown>) => writeHere(stateDef, () => undefined)
       // ほかのスクリーン screen の、スクリーンごとの宣言の値（base のコマンドだけが updatePluginStateAtOf で使う）
       const updatePluginStateAt: UpdatePluginStateAt = (screen, stateDef, change) => {
@@ -855,6 +863,12 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       return id
     },
     openScreen: (def, props) => actions.openScreenId(def, props) !== SCREEN_REFUSED,
+    showScreen: def => {
+      const id = latestScreenOf(getState().window, def)
+      if (id === null) return false
+      actions.makeScreenCurrent(id)
+      return true
+    },
     receivePastedFiles,
     receivePastedClip,
     showBookStage: (bookId, page) => {

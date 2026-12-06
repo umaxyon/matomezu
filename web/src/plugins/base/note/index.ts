@@ -33,6 +33,7 @@ import {
   NO_PAGE,
   type ScreenCommandContext,
 } from "../../../store/commands/def"
+import { ASSET_ID } from "../assets/kinds"
 import { kit } from "../kit"
 import { MARK_ADD } from "../mark"
 import { PARTICIPANT } from "../participant"
@@ -51,6 +52,35 @@ const NoteTextSchema = z
   .refine(s => s.trim() !== "")
 const TEXT = NoteTextSchema
 
+// 1 つの伝言に添えられる画像の数
+export const NOTE_IMAGES_MAX = 3
+
+// 添えた画像（アセットの id。重ねない）
+const IMAGES = z
+  .array(ASSET_ID)
+  .max(NOTE_IMAGES_MAX)
+  .refine(ids => new Set(ids).size === ids.length, { message: "the same image twice" })
+
+// 画像の並び a と b が同じか（順も見る）
+const sameImages = (a: readonly string[] = [], b: readonly string[] = []) =>
+  a.length === b.length && a.every((id, i) => id === b[i])
+
+// 書いている伝言の画像の並び images（無ければ無し）に、置き終えた画像 added を足した並び（もう在る物は重ねない）
+export const imagesAdded = (images: readonly string[] | undefined, added: readonly string[]): readonly string[] => [
+  ...(images ?? []),
+  ...added.filter(id => !images?.includes(id)),
+]
+
+// 書いている伝言の画像の並び images から、画像 image を外した並び
+export const imageRemoved = (images: readonly string[] | undefined, image: string): readonly string[] =>
+  (images ?? []).filter(id => id !== image)
+
+// 添えた画像 images を伝言の形に置く（無ければ省く）
+const withImages = <P extends object>(props: P, images: readonly string[] | undefined): P & { images?: string[] } => {
+  const { images: _, ...rest } = props as P & { images?: string[] }
+  return (images && images.length > 0 ? { ...rest, images: [...images] } : rest) as P & { images?: string[] }
+}
+
 const NoteSchema = z.strictObject({
   workroom: z.string().min(1), // 送り先のワークルームの id（その AI だけが読み、知らされる）
   text: TEXT, // 伝える文
@@ -59,6 +89,7 @@ const NoteSchema = z.strictObject({
   readAt: z.string().optional(), // AI が読んだ時点（無ければ未読）
   talkedAt: z.string().optional(), // 読まれたあと、利用者トリガートークがあった時点（無ければ、まだ無い）
   removeOnRead: z.boolean(), // 読まれたら消すか（消さなければ、伝言期限で消える）
+  images: IMAGES.min(1).optional(), // 添えた画像（無ければ省く）
 })
 export type NoteProps = z.output<typeof NoteSchema>
 
@@ -67,11 +98,13 @@ export const NOTE = kit.defineAnnotation({
   title: "Note",
   shownToVisitors: true,
   aiDescription:
-    "A note the user put on things of a page (anchors, the ids of things on that page) to tell AI something; its actions take on.page, the page it is on (page in read_book, read_page and view). workroom is the id of the workroom it is sent to: only the AI in that workroom is told of it and answers it (others are refused note-read). text is what the user wants AI to know. There is no reply: take it in (a note told at the user's talk may be cut short, ending with … and its length: read the page for the whole text before you answer it), then call note-read to tell the user it reached you (keep it in mind). addedAt is when the user put it on. readAt is when AI read it (none: unread; the user changing the text or the things it is on makes it unread again). removeOnRead true: the note is removed once it is read. Otherwise it stays, marked read: talkedAt is when the user talked to AI after it was read, and the note is removed when the user's note expiry has passed since then (unless it is set to never).",
+    "A note the user put on things of a page (anchors, the ids of things on that page) to tell AI something; its actions take on.page, the page it is on (page in read_book, read_page and view). workroom is the id of the workroom it is sent to: only the AI in that workroom is told of it and answers it (others are refused note-read). text is what the user wants AI to know; images (when there are some) are the ids of images the user put with it: see them with read_image. There is no reply: take it in (a note told at the user's talk may be cut short, ending with … and its length: read the page for the whole text before you answer it), then call note-read to tell the user it reached you (keep it in mind). addedAt is when the user put it on. readAt is when AI read it (none: unread; the user changing the text, the images or the things it is on makes it unread again). removeOnRead true: the note is removed once it is read. Otherwise it stays, marked read: talkedAt is when the user talked to AI after it was read, and the note is removed when the user's note expiry has passed since then (unless it is set to never).",
   props: NoteSchema,
   awaits: p => p.readAt === undefined,
   recipient: p => p.workroom,
-  aiBrief: p => p.text, // 利用者の文（長ければ core が切る）
+  // 利用者の文（長ければ core が切るので、画像の数を頭に置く）
+  aiBrief: p => (p.images ? `[${p.images.length} image${p.images.length === 1 ? "" : "s"}] ${p.text}` : p.text),
+  assetsOf: props => NoteSchema.parse(props).images ?? [],
   expiresAt: (p, setting) => noteExpiresAt(p, setting(NOTE_EXPIRY.id)),
   // 送信トレイでは文を出し、取消で消し、押すとそばのスタンドで開く
   listed: {
@@ -117,7 +150,7 @@ export const NOTE_ADD = kit.defineAction({
   id: "note-add",
   attach: { annotations: [NOTE.id] },
   aiDescription:
-    "Add a note to things in the book (only the user adds notes): workroom is the id of the workroom it is sent to (refused if no such workroom); anchors are the ids of the things it is about (items, lines, list rows, tree nodes, folder rows; one or more, not pages; the bubble stands by the last). bubble (default true) shows the start of the text in a bubble. removeOnRead: whether it is removed once it is read. Returns the new note's id.",
+    "Add a note to things in the book (only the user adds notes): workroom is the id of the workroom it is sent to (refused if no such workroom); anchors are the ids of the things it is about (items, lines, list rows, tree nodes, folder rows; one or more, not pages; the bubble stands by the last). bubble (default true) shows the start of the text in a bubble. images: ids of images the user put with it (up to 3). removeOnRead: whether it is removed once it is read. Returns the new note's id.",
   title: "Add note",
   target: "annotations",
   userOnly: true,
@@ -126,6 +159,7 @@ export const NOTE_ADD = kit.defineAction({
     anchors: AnchorsArg,
     text: TEXT,
     bubble: z.boolean().optional(),
+    images: IMAGES.optional(),
     removeOnRead: z.boolean(),
   }),
   run: ({ annotations, ...on }, args, ctx) => {
@@ -133,13 +167,16 @@ export const NOTE_ADD = kit.defineAction({
       ctx.newId,
       annotations.map(a => a.id),
     )
-    const props: NoteProps = {
-      workroom: args.workroom,
-      text: args.text,
-      bubble: args.bubble ?? true,
-      addedAt: ctx.now,
-      removeOnRead: args.removeOnRead,
-    }
+    const props: NoteProps = withImages(
+      {
+        workroom: args.workroom,
+        text: args.text,
+        bubble: args.bubble ?? true,
+        addedAt: ctx.now,
+        removeOnRead: args.removeOnRead,
+      },
+      args.images,
+    )
     const note: Annotation = { id, annotation: NOTE.id, anchors: args.anchors, props }
     return { next: { ...on, annotations: [...annotations, note] }, result: { note: id } }
   },
@@ -149,20 +186,21 @@ export const NOTE_UPDATE = kit.defineAction({
   id: "note-update",
   attach: { annotations: [NOTE.id] },
   aiDescription:
-    "Change a note's text, whether it shows a bubble or whether it is removed once it is read (only the user). Changing the text makes it unread again (sent again). Refused if nothing changes.",
+    "Change a note's text, its images (the whole list; empty removes them), whether it shows a bubble or whether it is removed once it is read (only the user). Changing the text or the images makes it unread again (sent again). Refused if nothing changes.",
   title: "Change note",
   target: "annotations",
   userOnly: true,
   args: z.strictObject({
     note: z.string().min(1),
     text: TEXT.optional(),
+    images: IMAGES.optional(),
     bubble: z.boolean().optional(),
     removeOnRead: z.boolean().optional(),
   }),
-  run: ({ annotations, ...on }, { note, ...change }) => {
+  run: ({ annotations, ...on }, { note, images, ...change }) => {
     const next = changeNote(annotations, note, p => {
-      const changed = { ...p, ...change }
-      if (changed.text === p.text)
+      const changed = withImages({ ...p, ...change }, images ?? p.images)
+      if (changed.text === p.text && sameImages(changed.images, p.images))
         return changed.bubble === p.bubble && changed.removeOnRead === p.removeOnRead ? null : changed
       const { readAt: _, talkedAt: __, ...unread } = changed
       return unread
@@ -245,9 +283,9 @@ const actionOnOf = (on: NoteOn): ActionOn => (isRecordOn(on) ? { subject: on.sub
 
 // 近くのスタンドで書いている伝言（スクリーンごとに 1 つ。ブックのデータには入れない）: 付く所 on と、何を開いているか note。
 // 新しく書く伝言（note が NEW_NOTE）は、付ける先 anchors（スタンドは最後の物のそばに出す）・選んだ送り先 workroom（まだ選んでいなければ NO_RECIPIENT）・書いている文 text・
-// 読んだら消すか removeOnRead（開いたときはいつもオン）と、
+// 添えた画像 images（無ければ無し）・読んだら消すか removeOnRead（開いたときはいつもオン）と、
 // スパンを選んだときのそのフィールドの字 texts（フィールド → 字。書いている間に字が変われば、スパンをその字から今の字へ写す。newNoteAnchors）を持ち、
-// 付けた伝言は、書き直している文 text（直していなければ無い）だけを持つ。開いたページを離れても持ち続け、戻ると同じスタンドを出す
+// 付けた伝言は、書き直している文 text と画像の並び images（直していなければ無い）だけを持つ。開いたページを離れても持ち続け、戻ると同じスタンドを出す
 // （同じページを 2 つのステージで開いていれば、カレントのステージに出す）
 export type NoteStandState = { on: NoteOn } & (
   | {
@@ -256,11 +294,12 @@ export type NoteStandState = { on: NoteOn } & (
       texts: Readonly<Record<string, string>>
       workroom: string
       text: string
+      images?: readonly string[]
       removeOnRead: boolean
       landed?: string
       tab?: NoteTab
     }
-  | { note: string; text?: string }
+  | { note: string; text?: string; images?: readonly string[] }
 )
 export const NOTE_STAND = kit.definePluginStateOf<NoteStandState>()({ id: "note-stand", scope: "screen" })
 
@@ -319,7 +358,7 @@ function newRecordStand(ctx: ScreenCommandContext, arg: RecordAnchors): NoteStan
 }
 
 // 伝言のコマンド: 結び付く物（押した物・選んだ字のスパン・四角で囲んだ物の並び）の最後の 1 つのそばに、AI に伝えるスタンドを出す（伝言を書くか、マークで示す）。
-// 鳥の道具のレイヤーが呼ぶ。参加中の AI がいなければ押せない（認可ステップ recipient-present）。
+// 鳥の道具のレイヤーが呼ぶ。ワークルームが無ければ押せない（認可ステップ recipient-present）。
 // レコードを名指した物（RecordAnchors）なら、伝言はそのレコードに付く。ステージでない所（道具を使うスクリーン）では、レコードを名指した物にだけ付ける
 export const TELL_AI = kit.defineCommand(
   {
@@ -401,14 +440,17 @@ export function newNoteAnchors(stand: NewNoteState, page: ItemPage | typeof NO_P
 type NewNoteState = Extract<NoteStandState, { note: typeof NEW_NOTE }>
 
 // スタンドの伝言 stand で送るときに行うアクションと引数（送れなければ null）。note は付けた伝言（新しく書く伝言なら無し）、page は開いたページ（レコードの伝言なら NO_PAGE でよい）。
-// 新しく書く伝言は、文が書けていて、送り先を選んでいて、選んだ字が無くなっていなければ（今の字の位置で）付ける。付けた伝言は、文が書けていて変わったら再送する
+// 新しく書く伝言は、文が書けていて、送り先を選んでいて、選んだ字が無くなっていなければ（今の字の位置で）付ける。付けた伝言は、文が書けていて、文か画像が変わったら再送する
 export function noteSendOf(
   stand: NoteStandState,
   note: Annotation | undefined,
   page: ItemPage | typeof NO_PAGE,
 ):
-  | { action: typeof NOTE_ADD.id; args: { workroom: string; anchors: Anchor[]; text: string; removeOnRead: boolean } }
-  | { action: typeof NOTE_UPDATE.id; args: { note: string; text: string } }
+  | {
+      action: typeof NOTE_ADD.id
+      args: { workroom: string; anchors: Anchor[]; text: string; images?: string[]; removeOnRead: boolean }
+    }
+  | { action: typeof NOTE_UPDATE.id; args: { note: string; text: string; images: string[] } }
   | null {
   if (isNewNote(stand)) {
     if (!NoteTextSchema.safeParse(stand.text).success || stand.workroom === NO_RECIPIENT) return null
@@ -416,13 +458,26 @@ export function noteSendOf(
     if (anchors === GONE) return null
     return {
       action: NOTE_ADD.id,
-      args: { workroom: stand.workroom, anchors: [...anchors], text: stand.text, removeOnRead: stand.removeOnRead },
+      args: withImages(
+        { workroom: stand.workroom, anchors: [...anchors], text: stand.text, removeOnRead: stand.removeOnRead },
+        stand.images,
+      ),
     }
   }
-  if (!note || stand.text === undefined || !NoteTextSchema.safeParse(stand.text).success) return null
-  return stand.text === (note.props as NoteProps).text
-    ? null
-    : { action: NOTE_UPDATE.id, args: { note: note.id, text: stand.text } }
+  if (!note) return null
+  const { text, images, changed } = noteEdit(stand, note.props as NoteProps)
+  if (!NoteTextSchema.safeParse(text).success || !changed) return null
+  return { action: NOTE_UPDATE.id, args: { note: note.id, text, images: [...images] } }
+}
+
+// 付けた伝言 props をスタンド stand で直している所: 出す文 text と画像 images（直していなければ伝言の物）と、伝言から変わったか changed
+export function noteEdit(
+  stand: { text?: string; images?: readonly string[] },
+  props: NoteProps,
+): { text: string; images: readonly string[]; changed: boolean } {
+  const text = stand.text ?? props.text
+  const images = stand.images ?? props.images ?? []
+  return { text, images, changed: text !== props.text || !sameImages(images, props.images) }
 }
 
 // 個別指示のタブで選んでいるものとする送り先: 選んだワークルームが在ればそれ（空室でも）、選んでいないか無くなったら、空室でない先頭のワークルーム、それも無ければ先頭のワークルーム（無ければ NO_RECIPIENT）。
@@ -441,8 +496,9 @@ function sendIn(ctx: ScreenCommandContext, page: ItemPage | typeof NO_PAGE, page
   const note = notes.find(a => a.id === stand.note && a.annotation === NOTE.id)
   if (!note && !isNewNote(stand)) return null
   const send = noteSendOf(stand, note, page)
-  // 空室へは送らない（送り先のワークルームに参加中の AI がいなければ）
-  if (send?.action === NOTE_ADD.id && !occupied(ctx, send.args.workroom)) return null
+  // 空室へは付けも送り直しもしない（送り先のワークルームに参加中の AI がいなければ）
+  const room = send?.action === NOTE_ADD.id ? send.args.workroom : (note?.props as NoteProps | undefined)?.workroom
+  if (room !== undefined && !occupied(ctx, room)) return null
   return send ? { ...send, on: actionOnOf(on) } : null
 }
 // ワークルーム workroom に参加中の AI がいるか（送るコマンドが参加者を読む）

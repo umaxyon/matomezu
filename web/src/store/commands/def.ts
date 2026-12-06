@@ -6,6 +6,7 @@ import type {
   ActionId,
   ActionTable,
   CommandExtras,
+  CommandId,
   ContextMenuId,
   ContextMenuTable,
   MenuId,
@@ -243,10 +244,12 @@ export function calledStageOf(ctx: CommandContext): Stage | undefined {
 // コマンドが受け取る store の操作: 窓の操作と、呼ばれた場所（ステージから呼ぶコマンドはそのステージ、スクリーンから呼ぶコマンドはそのスクリーン）に向けた操作に、
 // そのコマンドを持つプラグインのプラグイン状態を変える操作を足したもの
 export interface CommandActions extends WindowActions, BoundPlaceActions {
-  // このコマンドを持つプラグインが宣言したプラグイン状態 def の値を、今の値から change が返す値にする（NO_STATE を返せば消す。ステージごとの宣言は呼ばれた場所のステージの値）。1 回のコマンドで何度書いても、store には 1 回で書く。画面の場所に入れる宣言の形に合わなければ E123
+  // このコマンドを持つプラグインが宣言したプラグイン状態 def の値を、今の値から change が返す値にする（NO_STATE を返せば消す。ステージごとの宣言は呼ばれた場所のステージの値）。1 回のコマンドで何度書いても、store には 1 回で書く。画面の場所に入れる宣言の形に合わなければ E123。
+  // at.screenDef を渡すと、スクリーンごとの宣言を、呼ばれた場所でなく、その定義の開いているスクリーン（複数なら最後にカレントにした 1 枚）の値に書く（開いていなければ何もしない。スクリーンごとの宣言でなければ E124）
   updatePluginState<S, D extends PluginStateDef<S>>(
     def: D & PluginStateDef<S>,
     change: (now: StateRead<D>) => D extends { default: unknown } ? S : S | typeof NO_STATE,
+    at?: { screenDef: string },
   ): void
   // 同じく、def の値を消す（既定を持つ宣言は既定を、持たない宣言は NO_STATE を読むようになる）
   resetPluginState(def: PluginStateDef<unknown>): void
@@ -314,6 +317,9 @@ interface CommandDefBase<A, Tt extends string> extends CommandExtras {
   }
   // いつも出す物: パーツポジション（利用者の UI マッピングの差分）で隠させない（ビルトインプラグインだけが書ける。ui/arrangement.ts）
   alwaysShown?: true
+  // キーで呼ぶコマンドと分けたコマンド（右クリックのメニューから貼るコマンドなど）が、自分のキーとして表示するキーバインドのコマンド。
+  // 自分のキーバインドが無ければ、そのコマンドのキーバインドを表示だけに出す（そのキーでこのコマンドは呼ばれない）。借り先がさらに借りるのは error
+  keyLabelFrom?: CommandId
   // 文脈の read と recordAnnotations で読むレコードの種類（書かなければ、どの種類も読まない。スクリーンで呼ばれたときの定義 onScreen も同じ種類を読む）
   readsSubjects?(catalog: CoreCatalog): readonly string[]
 }

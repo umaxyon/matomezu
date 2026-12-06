@@ -56,6 +56,12 @@ export function isAdminActor(actor: Actor, ctx: Pick<ActionContext, "records" | 
   return id !== NO_WORKROOM && adminWorkroom(ctx) === id
 }
 
+// 行う者 actor が管理者のワークルームの AI か（読み口 read は adminWorkroomIn と同じ物。管理者がいなければ、どの AI も違う）
+export function isAdminActorIn(actor: Actor, read: RecordReader): boolean {
+  const id = workroomOfActor(actor)
+  return id !== NO_WORKROOM && adminWorkroomIn(read) === id
+}
+
 // 読み口 read（ADMIN_MARK を読める物）で、ワークルーム workroom が、利用者が王冠で選んだ管理者のワークルームか（受け入れで自動に付いた印は数えない。
 // 選んだ物だけが、同じホストの AI 間メッセージに利用者の頼みの印を付けるため）
 export function isChosenAdminWorkroomIn(read: RecordReader, workroom: string): boolean {

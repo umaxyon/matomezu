@@ -1,4 +1,4 @@
-// ブックを変える: ブックの設定のダイアログと、それを開くコマンド（ブックの名前と設定の項目を変えるアクション book-update は plugins/base/book-settings）と、
+// ブックを変える: 設定のダイアログをブックのタブで開くコマンド（ブックの名前と設定の項目を変えるアクション book-update は plugins/base/book-settings）と、
 // アクション pages-update（ブックのページの設定の項目を、まとめて変える）。テーマと紙の色はページの設定の項目（look.ts）で、選んだタイプのページだけが持つ
 
 import { z } from "zod"
@@ -7,8 +7,10 @@ import { idInText } from "../../../core/id-in-text"
 import { BOOK_UPDATE, settingsArgs, settleBook } from "../book-settings"
 import { kit } from "../kit"
 import { BOOK_LOCK, BOOK_UNLOCK } from "../lock"
+import { PAGE_BOOK_SETTINGS_DIALOG } from "../pages/commands"
 import { problemDeclined } from "../pages/page-declined"
 import { pageProblems } from "../pages/page-problems"
+import { hasOpenedPage } from "../utils/opened-page"
 import { withPageSettings } from "./page-settings"
 
 export { PAGE_PAPER_COLOR, PAGE_THEME, pageTheme } from "./look"
@@ -65,15 +67,17 @@ export const PAGES_UPDATE = kit.defineAction({
   },
 })
 
-export const BOOK_SETTINGS_DIALOG = kit.defineDialog({ id: "book-settings" })
-
-// ブックの設定のダイアログを開く
+// ブックの設定を、設定のダイアログのブックのタブで開く（ページを開いていれば、ページのタブも出す）
 export const BOOK_SETTINGS = kit.defineCommand({
   id: "book-settings",
   performs: [BOOK_UPDATE.id, PAGES_UPDATE.id, BOOK_LOCK.id, BOOK_UNLOCK.id],
   permissionScope: "book",
   title: "Book settings…",
-  run: (_ctx, a) => a.openDialog(BOOK_SETTINGS_DIALOG.id),
+  run: (ctx, a) =>
+    a.openDialog(
+      PAGE_BOOK_SETTINGS_DIALOG.id,
+      hasOpenedPage(ctx) ? { tab: "book", page: ctx.page.id } : { tab: "book" },
+    ),
   when: () => true,
 })
 export { DIAGRAM_THEME_TYPE, DOCUMENT_THEME_TYPE, THEME_TYPES_CHECK, themeFits, themesFor } from "./theme-types"

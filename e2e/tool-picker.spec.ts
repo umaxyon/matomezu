@@ -11,16 +11,21 @@ async function longPress(page: Page, at: { x: number; y: number }) {
   await expect(picker(page)).toBeVisible()
 }
 
-test("紙の上で右ボタンを長押しすると、ポインタの近くに右プレスメニューが出て、右クリックのメニューは出ない。ハンドを押すとハンドになる", async ({
+test("ページの左下の道具の切り替えに乗せると吹き出しが上に出る。紙の上で右ボタンを長押しすると、ポインタの近くに右プレスメニューが出て、右クリックのメニューは出ない。ハンドを押すとハンドになる", async ({
   page,
 }) => {
   await openFirstBook(page)
+  const tools = page.locator('button[data-tool][data-fill="false"]')
+  await tools.hover()
+  const toolsTip = tools.locator("xpath=..").getByText("選択ツール(右プレス)", { exact: true })
+  await expect(toolsTip).toBeVisible()
+  expect((await toolsTip.boundingBox())!.y + 1).toBeLessThan((await tools.boundingBox())!.y)
   const at = await onPaper(page, 400, 300)
   await longPress(page, at)
   await expect(picker(page)).toBeVisible()
   await page.mouse.up({ button: "right" })
   await expect(page.getByRole("menu")).toHaveCount(0)
-  await expect(picker(page).locator(":scope > button")).toHaveCount(3) // 道具 3 つ（ミニマップのボタンは無い）
+  await expect(picker(page).locator(":scope > button:not([data-menu-command])")).toHaveCount(3) // 道具 3 つ（ミニマップのボタンは無い）
   await expect(picker(page).getByRole("button", { name: "選択ツール" })).toHaveAttribute("aria-pressed", "true")
   // 横並びでポインタの上。組の初めの道具（選択）が真ん中で、ハンドが左、鳥が右
   const middle = (await picker(page).getByRole("button", { name: "選択ツール" }).boundingBox())!
@@ -126,7 +131,7 @@ test("Escape・離れる・外を押すと閉じる。Space で開いて、も�
 
   await longPress(page, at)
   await page.mouse.up({ button: "right" })
-  await page.mouse.click(at.x + 30, at.y + 30)
+  await page.mouse.click(at.x + 120, at.y + 30) // 右プレスボタン（ポインタの下）の外
   await expect(picker(page)).toHaveCount(0)
 
   await page.mouse.move(at.x, at.y)
@@ -172,4 +177,35 @@ test("設定で長押しの時間を 500 ミリ秒にすると、300 ミリ秒�
   await expect(picker(page)).toHaveCount(0)
   await page.clock.runFor(200)
   await expect(picker(page)).toBeVisible()
+})
+
+test("ブックの紙で長押しすると、ポインタの下に右プレスボタンが横に並び、郵便箱を押すとコントロールセンターの郵便箱になる。戻るとブックに戻る", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const at = await onPaper(page, 400, 300)
+  await longPress(page, at)
+  await page.mouse.up({ button: "right" })
+  const names = [
+    "コントロールセンターの郵便箱を開く",
+    "コントロールセンターの書庫を開く",
+    "コントロールセンターのプロジェクトを開く",
+  ]
+  const boxes = await Promise.all(
+    names.map(async name => (await picker(page).getByRole("button", { name }).boundingBox())!),
+  )
+  for (const b of boxes) {
+    expect(b.y).toBeGreaterThan(at.y)
+    expect(b.y).toBe(boxes[0]!.y)
+  }
+  for (const name of names)
+    await expect(picker(page).getByRole("button", { name })).toHaveAttribute("aria-pressed", "false")
+  expect(boxes[0]!.x).toBeLessThan(boxes[1]!.x)
+  await picker(page).getByRole("button", { name: names[0]! }).click()
+  await expect(picker(page)).toHaveCount(0)
+  await expect(page.getByRole("region", { name: "郵便箱" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "郵便箱", exact: true })).toHaveAttribute("aria-pressed", "true")
+  await page.goBack()
+  await expect(page.getByRole("img", { name: "紙" }).first()).toBeVisible()
+  await expect(page.getByRole("region", { name: "郵便箱" })).toBeHidden()
 })

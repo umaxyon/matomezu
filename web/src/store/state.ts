@@ -197,12 +197,12 @@ export interface DoneAction {
 // アクションバルク: 同期の 1 回の流れで行ったアクションの並び（画面の履歴の段と同じ区切り）。ホストは 1 回で書き、全部通すか全部断る
 export type DoneBulk = readonly DoneAction[]
 
-// ホストが、画面で行ったアクションバルクを確かめた答え（断ったなら reason と、あれば断りの種類 kind と止めた認可ステップ permission。届けられなかったものは not-saved）
+// ホストが、画面で行ったアクションバルクを確かめた答え（断ったなら reason と、あれば断りの種類 kind と画面に出す文言の鍵 message と止めた認可ステップ permission。届けられなかったものは not-saved）
 // results は、行えたときのアクションごとの結果（バルクの順。先に行わずに送ったアクションの結果を、ホストから受け取る）。
 // library は、そのバルクの書庫の履歴に入るアクションが変えたページとフォルダごとの、常駐が書く前と後（ForeignChange の library と同じ形。先に行わずに送ったバルクの、書庫の履歴の段にする）
 export type HostAnswer =
   | { ok: true; results?: readonly unknown[]; library?: ForeignLibraryRows }
-  | { ok: false; reason: string; kind?: string; permission?: string }
+  | { ok: false; reason: string; kind?: string; message?: string; permission?: string }
 
 export type ReadonlyStore = Pick<StoreApi<MatomezuState>, "getState" | "getInitialState" | "subscribe">
 

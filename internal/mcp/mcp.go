@@ -57,6 +57,7 @@ type conn struct {
 	host         string            // AI のプログラムのプロセス id
 	hostSpace    string            // host が通じる範囲の印（分からなければ空）
 	hostSession  string            // AI のプログラムが MCP を立てたときのセッション id（分からなければ空）
+	callSession  bool              // hostSession が無いとき、呼び出しの _meta のセッション id を代わりに添えるか
 	sessionPid   string            // セッションと同じだけ生きるプロセスの id（空は名乗らない）
 	pidSpace     string            // sessionPid が通じる範囲の印（sessionPid を名乗るとき）
 	meta         Meta              // _meta のセッション id とモデルの置き場所
@@ -81,8 +82,12 @@ func (c *conn) header() http.Header {
 		h.Set(aiwire.SessionPidHeader, c.sessionPid)
 		h.Set(aiwire.SessionPidSpaceHeader, c.pidSpace)
 	}
-	if c.hostSession != "" {
-		h.Set(aiwire.HostSessionHeader, c.hostSession)
+	hostSession := c.hostSession
+	if hostSession == "" && c.callSession {
+		hostSession = c.sessionID
+	}
+	if hostSession != "" {
+		h.Set(aiwire.HostSessionHeader, hostSession)
 	}
 	if c.joinedMax > 0 {
 		h.Set(aiwire.JoinedMaxHeader, strconv.Itoa(c.joinedMax))
@@ -92,7 +97,7 @@ func (c *conn) header() http.Header {
 	if p != "" {
 		h.Set(aiwire.ParticipantHeader, p)
 	}
-	if p != "" || c.hostSession != "" {
+	if p != "" || hostSession != "" {
 		h.Set(aiwire.BranchHeader, url.QueryEscape(c.branch()))
 		if c.model != "" {
 			h.Set(aiwire.ModelHeader, url.QueryEscape(c.model))
@@ -178,14 +183,17 @@ type Options struct {
 	Host, HostSpace, HostSession string
 	// SessionPid が空でなければ、それがセッションと同じだけ生きるプロセスだと名乗り（PidSpace はその印）、居なくなったら、常駐が退室させる
 	SessionPid, PidSpace string
-	Meta                 Meta   // 呼び出しの _meta のどこにセッション id とモデルがあるか
-	Note                 string // AI に渡す説明（instructions）の後ろに足す文（空なら足さない）
-	JoinedMax            int    // 呼び出しの返事に添える、参加を伝える文の字数の上限（常駐に名乗る。0 は上限なし）
+	Meta                 Meta // 呼び出しの _meta のどこにセッション id とモデルがあるか
+	// CallSession は、HostSession が無いとき、呼び出しの _meta のセッション id を代わりに添えるか（常駐がそれに結ばれた参加者を引き、
+	// 無ければ Host の参加者を引く。AI のプログラムのプロセスが会話を 1 つずつしか持たないときだけ。でないと、同じプロセス id のほかの会話の参加者を引く）
+	CallSession bool
+	Note        string // AI に渡す説明（instructions）の後ろに足す文（空なら足さない）
+	JoinedMax   int    // 呼び出しの返事に添える、参加を伝える文の字数の上限（常駐に名乗る。0 は上限なし）
 }
 
 // Serve は in から頼みを読み、out に答えを書く。in が終わると戻る
 func Serve(in io.Reader, out io.Writer, api API, o Options) error {
-	c := &conn{api: api, version: o.Version, ai: "unknown", joining: o.Joining, branch: o.Branch, host: o.Host, hostSpace: o.HostSpace, hostSession: o.HostSession, sessionPid: o.SessionPid, pidSpace: o.PidSpace, meta: o.Meta, note: o.Note, joinedMax: o.JoinedMax, participants: map[string]string{}}
+	c := &conn{api: api, version: o.Version, ai: "unknown", joining: o.Joining, branch: o.Branch, host: o.Host, hostSpace: o.HostSpace, hostSession: o.HostSession, callSession: o.CallSession, sessionPid: o.SessionPid, pidSpace: o.PidSpace, meta: o.Meta, note: o.Note, joinedMax: o.JoinedMax, participants: map[string]string{}}
 	var mu sync.Mutex
 	enc := json.NewEncoder(out)
 	write := func(r response) {

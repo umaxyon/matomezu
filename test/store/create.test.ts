@@ -13,7 +13,7 @@ import { BOX } from "../../web/src/plugins/items/box/box"
 import type { Actions } from "../../web/src/store/actions"
 import { defineCommand } from "../../web/src/store/commands/def"
 import { createMatomezu } from "../../web/src/store/create"
-import { defineDialog, defineDialogWith, type PageSettingsArgs } from "../../web/src/store/dialogs"
+import { defineDialog } from "../../web/src/store/dialogs"
 import { definePlugin } from "../../web/src/store/plugin"
 import { DRAWING } from "../lineup"
 import { BUILTIN_PARTS, pageTypeOf, showFirstBook } from "../support"
@@ -45,11 +45,8 @@ const notes = definePlugin({
   dialogs: [defineDialog({ id: "notes:shot" })],
 })
 
-// ページに自分のフィールド（根）を足し、ページを作るダイアログとページの設定のダイアログを自分のものにするタイプ
-const LEAF_DIALOGS = [
-  defineDialog({ id: "notes:leaf-new" }),
-  defineDialogWith<PageSettingsArgs>()({ id: "notes:leaf-settings" }),
-] as const
+// ページに自分のフィールド（根）を足し、ページを作るダイアログを自分のものにするタイプ
+const LEAF_DIALOGS = [defineDialog({ id: "notes:leaf-new" })] as const
 const LEAF = definePageType({
   id: "notes:leaf",
   version: 1,
@@ -58,7 +55,7 @@ const LEAF = definePageType({
   paper: { allowed: ["@matomezu/base:a4"], default: "@matomezu/base:a4", orientation: "landscape" },
   fields: { root: z.strictObject({ caption: z.string() }) },
   // core/catalog.ts に書き足していないダイアログは、型では名指せないので言い張る
-  dialogs: { add: "notes:leaf-new" as never, settings: "notes:leaf-settings" as never },
+  dialogs: { add: "notes:leaf-new" as never },
   items: { allowed: [] },
   actions: {},
   theme: "@matomezu/base:standard",
@@ -177,15 +174,11 @@ describe("インスタンスを作る", () => {
     definePlugin({ id: "notes", items: [shape({ edit: "@matomezu/list:list-add" })] })
   })
 
-  test("ページのタイプが名指すページのダイアログは、ページを作るなら NewPageDialogArgs を受け、ページの設定なら PageSettingsArgs を受けるものでなければ型の誤り", () => {
+  test("ページのタイプが名指すページを作るダイアログは、NewPageDialogArgs を受けるものでなければ型の誤り", () => {
     const paged = <const G>(dialogs: G) => ({ ...LEAF, dialogs })
-    const add = "@matomezu/base:page-new"
-    const settings = "@matomezu/base:page-settings"
-    definePlugin({ id: "notes", pageTypes: [paged({ add, settings })] })
-    // @ts-expect-error ページの設定のダイアログを、ページを作るダイアログに名指している
-    definePlugin({ id: "notes", pageTypes: [paged({ add: settings })] })
-    // @ts-expect-error ページを作るダイアログを、ページの設定のダイアログに名指している
-    definePlugin({ id: "notes", pageTypes: [paged({ settings: add })] })
+    definePlugin({ id: "notes", pageTypes: [paged({ add: "@matomezu/base:page-new" })] })
+    // @ts-expect-error 設定のダイアログを、ページを作るダイアログに名指している
+    definePlugin({ id: "notes", pageTypes: [paged({ add: "@matomezu/base:settings-dialog" })] })
   })
 
   test("ページのタイプは、ブック自身だけを変えるアクション（許可スコープが book）を足せも外せもしない（型の誤り。型の無い書き方は E066）。エントリや作るページのアクションは書ける", () => {
@@ -208,7 +201,7 @@ describe("インスタンスを作る", () => {
     ).toEqual(["E066"])
   })
 
-  test("ページのタイプがページのダイアログを名指すと、ページを作る・ページの設定のコマンドはそのダイアログを開く。ページは base の page-add・page-update で、タイプがページに足したフィールドごと作り変える", () => {
+  test("ページのタイプがページを作るダイアログを名指すと、ページを作るコマンドはそのダイアログを開く（ページの設定のコマンドは設定のダイアログを開く）。ページは base の page-add・page-update で、タイプがページに足したフィールドごと作り変える", () => {
     const plugin = definePlugin({ id: "notes", pageTypes: [LEAF], dialogs: LEAF_DIALOGS })
     // ブックの id は n1。断られる page-add も id を 1 つずつ使うので、作れたページの id は見て確かめる
     const ids = ["n1", "x1", "x2", "leaf"]
@@ -244,7 +237,10 @@ describe("インスタンスを作る", () => {
     expect(page()).toMatchObject({ title: "p", root: { caption: "幹" } })
     instance.actions.openPage("s1", made)
     expect(untyped(instance.actions).command("s1", "@matomezu/base:page-settings")).toBe(true)
-    expect(instance.state.getState().dialog).toMatchObject({ id: "notes:leaf-settings", args: { page: made } })
+    expect(instance.state.getState().dialog).toMatchObject({
+      id: "@matomezu/base:settings-dialog",
+      args: { tab: "page", page: made },
+    })
   })
 
   test("ページのタイプが名指すページのダイアログが無ければ E031 で作らない", () => {
@@ -253,7 +249,6 @@ describe("インスタンスを作る", () => {
     expect(e).toMatchObject({ name: "MatomezuError" })
     expect((e as MatomezuError).details.map(problemText)).toEqual([
       "E031 pageType notes:leaf: unknown dialog notes:leaf-new",
-      "E031 pageType notes:leaf: unknown dialog notes:leaf-settings",
     ])
   })
 

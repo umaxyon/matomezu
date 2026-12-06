@@ -90,6 +90,7 @@ test("コードは言語だけを持ち、言語の後ろの書き足しは落�
     kind: "code",
     lang: "ts",
     value: "let a",
+    runs: [{ at: 0, length: 5, range: { start: 14, end: 19 } }],
     range: { start: 0, end: 23 },
   })
   expect(only("```\nx\n```\n")).not.toHaveProperty("lang")
@@ -145,4 +146,63 @@ test("見出しのフラグメントは GitHub と同じ作り方で、同じフ
     b.kind === "heading" ? b.fragment : "",
   )
   expect(names).toEqual(["hello-world", "hello-world-1", "日本語-の-見出し"])
+})
+
+// 字を持つ物（文中の字・コード・コードの塊・生の HTML）の、見える字と原文の対応: [見える字, 原文] の並び
+const runsIn = (text: string): [string, string][][] => {
+  const out: [string, string][][] = []
+  const pairs = (
+    value: string,
+    runs: readonly { at: number; length: number; range: { start: number; end: number } }[],
+  ) => out.push(runs.map(r => [value.slice(r.at, r.at + r.length), at(text, r.range)]))
+  const inline = (i: MarkdownInline) => {
+    if (i.kind === "text" || i.kind === "inlineCode") pairs(i.value, i.runs)
+    else if ("children" in i) i.children.forEach(inline)
+  }
+  const block = (b: MarkdownBlock) => {
+    if (b.kind === "code" || b.kind === "html") pairs(b.value, b.runs)
+    else if (b.kind === "blockquote") b.children.forEach(block)
+    else if (b.kind === "list") for (const item of b.items) item.children.forEach(block)
+    else if (b.kind === "table") for (const c of [...b.head, ...b.body.flat()]) c.children.forEach(inline)
+    else inlines(b).forEach(inline)
+  }
+  blocks(text).forEach(block)
+  return out
+}
+
+test("字を持つ物は、見える字と原文の対応を持つ（同じ字の続きと、エスケープ・文字参照の置き換え。間の行の頭の記号や空白は入らない）", () => {
+  expect(runsIn("a\\*b &amp; &#x1F600;\n")).toEqual([
+    [
+      ["a", "a"],
+      ["*", "\\*"],
+      ["b ", "b "],
+      ["&", "&amp;"],
+      [" ", " "],
+      ["😀", "&#x1F600;"],
+    ],
+  ])
+  expect(runsIn("> one \n>   two\n")).toEqual([
+    [
+      ["one", "one"],
+      ["\n", "\n"],
+      ["two", "two"],
+    ],
+  ])
+  expect(runsIn("`` ` a ``\n")).toEqual([[["` a", "` a"]]])
+  expect(runsIn("`a\nb`\n")).toEqual([[["a\nb", "a\nb"]]])
+  expect(runsIn("| x |\n| - |\n| `a\\|b` |\n")).toEqual([
+    [["x", "x"]],
+    [
+      ["a", "a"],
+      ["|", "\\|"],
+      ["b", "b"],
+    ],
+  ])
+  expect(runsIn("- ```\n  x\n  y\n  ```\n")).toEqual([
+    [
+      ["x\n", "x\n"],
+      ["y", "y"],
+    ],
+  ])
+  expect(runsIn("<div>\n> x\n</div>\n")).toEqual([[["<div>\n> x\n</div>", "<div>\n> x\n</div>"]]])
 })

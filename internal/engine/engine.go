@@ -88,7 +88,7 @@ type Engine struct {
 	lapsesAt      func(string, string) float64
 	updateCheck   func(string) bool
 	hostSettings  func(string) string
-	assetsInUse   func(string, string, string) string
+	assetsInUse   func(string, string, string, string) string
 	assetPages    func(string, string) string
 	pageUsers     func(string, string, string) string
 	needs         func(string, string) string
@@ -108,7 +108,7 @@ type Engine struct {
 	leftTitle     func(string, string) string
 	isChosenAdmin func(string) bool
 	myWorkdesk    func(string, string) string
-	briefing      func(string, string, string, int) string
+	briefing      func(string, string, string, int, string) string
 	handoffDue    func(string) string
 	activities    func(string) string
 	stall         func(string, string, float64) string

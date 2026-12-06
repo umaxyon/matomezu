@@ -24,6 +24,7 @@ import (
 	"strconv"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -205,15 +206,14 @@ func (o Options) serveAsset(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(a.Bytes)
 }
 
-// dropUnusedAssets は、どのページ（ゴミ箱・読めない物のフォルダ・バックヤードの中も）からも、どの利用者の設定の値・レコードからも指されないアセットを消す（起動したときに 1 度。h.mu を持って呼ぶ）。
-// 数えきれないとき（読めない物のフォルダに物が在る・書庫を整えられていない・答えられないページか値かレコードが在る・エンジンが答えない）は消さない
+// dropUnusedAssets は、どのページ（ゴミ箱・読めない物のフォルダ・バックヤードの中も）からも、どの利用者の設定の値・レコード・アノテーションからも指されないアセットを消す（起動したときに 1 度。h.mu を持って呼ぶ）。
+// 数えきれないとき（読めない物のフォルダに物が在る・書庫を整えられていない・答えられないページか値かレコードかアノテーションが在る・エンジンが答えない）は消さない
 func (h *Hub) dropUnusedAssets() {
 	if h.unreadableWarning != "" || h.settleWarning != "" {
 		return
 	}
 	all := func(string) bool { return true }
-	bodies, records := h.pointingBodies(all, all)
-	used, err := h.engine.AssetsInUse(bodies, h.settings, records)
+	used, err := h.assetsInUse(h.pointingBodies(all, all, allNotes), h.settings)
 	if err != nil || !used.Sure {
 		return
 	}
@@ -235,23 +235,54 @@ func (h *Hub) dropUnusedAssets() {
 	}
 }
 
-// pointingBodies は、pageIn が通すページの本文と、kindIn が通す種類のレコード（種類の id → id → 本文）。アセットを指す物を数えるのに渡す（engine.AssetsInUse。h.mu を持って呼ぶ）
-func (h *Hub) pointingBodies(pageIn func(page string) bool, kindIn func(subject string) bool) ([]json.RawMessage, map[string]map[string]json.RawMessage) {
-	bodies := make([]json.RawMessage, 0, len(h.pages))
+// pointing は、アセットを指す物: ページの本文・レコード（種類の id → id → 本文）・アノテーションの並び（ページかレコードごと）。engine.AssetsInUse に渡す
+type pointing struct {
+	pages   []json.RawMessage
+	records map[string]map[string]json.RawMessage
+	notes   []json.RawMessage
+}
+
+// allNotes は、アノテーションの並びをそのまま通す（pointingBodies の notesOf）
+func allNotes(list json.RawMessage) (json.RawMessage, bool) { return list, true }
+
+// pointingBodies は、pageIn が通すページの本文と、kindIn が通す種類のレコードと、それらのページ・レコードのアノテーションの並びを notesOf で絞った物
+// （notesOf が ok を false で返した並びは入れない）。アセットを指す物を数えるのに渡す（engine.AssetsInUse。h.mu を持って呼ぶ）
+func (h *Hub) pointingBodies(pageIn func(page string) bool, kindIn func(subject string) bool, notesOf func(list json.RawMessage) (json.RawMessage, bool)) pointing {
+	out := pointing{pages: make([]json.RawMessage, 0, len(h.pages)), records: map[string]map[string]json.RawMessage{}}
 	for id, p := range h.pages {
 		if pageIn(id) {
-			bodies = append(bodies, p.body)
+			out.pages = append(out.pages, p.body)
 		}
 	}
-	records := map[string]map[string]json.RawMessage{}
 	for subject, table := range h.recordTables {
 		if !kindIn(subject) {
 			continue
 		}
-		records[subject] = make(map[string]json.RawMessage, len(table))
+		out.records[subject] = make(map[string]json.RawMessage, len(table))
 		for id, r := range table {
-			records[subject][id] = r.body
+			out.records[subject][id] = r.body
 		}
 	}
-	return bodies, records
+	for page, list := range h.annotations {
+		if !pageIn(page) {
+			continue
+		}
+		if shown, ok := notesOf(list); ok {
+			out.notes = append(out.notes, shown)
+		}
+	}
+	for key, list := range h.recordNotes {
+		if !kindIn(key.Subject) {
+			continue
+		}
+		if shown, ok := notesOf(list); ok {
+			out.notes = append(out.notes, shown)
+		}
+	}
+	return out
+}
+
+// assetsInUse は、指す物 p が指すアセット（利用者の設定 settings の値も。engine.AssetsInUse）
+func (h *Hub) assetsInUse(p pointing, settings json.RawMessage) (engine.AssetsInUse, error) {
+	return h.engine.AssetsInUse(p.pages, settings, p.records, p.notes)
 }

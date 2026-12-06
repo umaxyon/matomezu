@@ -40,9 +40,9 @@ test("バインダの設定で紙を変えると、中のページ全部の紙�
   fireEvent.contextMenu(tab("提案"))
   fireEvent.click(screen.getByRole("menuitem", { name: "設定…" }))
   const dialog = screen.getByRole("dialog", { name: "スライドの設定" })
-  fireEvent.change(within(dialog).getByLabelText("紙のサイズ"), { target: { value: A4.id } })
   const undos = store.state.getState().history.b1?.undo.length ?? 0
-  fireEvent.click(within(dialog).getByRole("button", { name: "確定" }))
+  fireEvent.change(within(dialog).getByLabelText("紙のサイズ"), { target: { value: A4.id } })
+  fireEvent.click(within(dialog).getByRole("button", { name: "閉じる" }))
   expect(dialog.isConnected).toBe(false)
   expect(pagesIn(book(), "f1").map(p => p.paper)).toEqual([A4.id, A4.id])
   await act(() => Promise.resolve()) // 画面の履歴の段は、処理が終わってから入る
@@ -76,11 +76,11 @@ test("フッタメニューの歯車は、スライドを開いていればス�
   fireEvent.click(tab("提案"))
   fireEvent.click(screen.getByRole("button", { name: "設定", hidden: true }))
   expect(screen.getByRole("dialog", { name: "スライドの設定" })).toBeTruthy()
-  fireEvent.click(screen.getByRole("button", { name: "キャンセル" }))
+  fireEvent.click(screen.getByRole("button", { name: "閉じる" }))
   fireEvent.click(tab("図"))
   expect(screen.queryByRole("button", { name: "設定", hidden: true })).toBeNull()
   fireEvent.click(screen.getByRole("button", { name: "ページの設定…", hidden: true }))
-  expect(screen.getByRole("dialog", { name: "ページの設定" })).toBeTruthy()
+  expect(screen.getByRole("dialog", { name: "設定" })).toBeTruthy()
 })
 
 test("ページ一覧のスライドの右クリックの「ページの設定」で、そのスライドの設定が開く。紙のサイズと向きは出ない", () => {
@@ -88,7 +88,7 @@ test("ページ一覧のスライドの右クリックの「ページの設定�
   act(() => store.actions.openPage("s1", "s-a"))
   fireEvent.contextMenu(screen.getByRole("button", { name: /二枚目/ }))
   fireEvent.click(screen.getByRole("menuitem", { name: "ページの設定…" }))
-  const dialog = screen.getByRole("dialog", { name: "ページの設定" })
+  const dialog = screen.getByRole("dialog", { name: "設定" })
   expect((within(dialog).getByLabelText("ページの名前") as HTMLInputElement).value).toBe("二枚目")
   expect(within(dialog).queryByLabelText("紙のサイズ")).toBeNull()
   expect(within(dialog).queryByLabelText("向き")).toBeNull()

@@ -32,7 +32,7 @@ export const BASE_KEY_SCOPES = {
   stage: { title: "Stage", commandsFrom: "stage" },
   dialog: { title: "While a dialog is open", commandsFrom: "screen" },
   menu: { title: "While a context menu is open", commandsFrom: "screen" },
-  picker: { title: "While the tool icons are open", commandsFrom: "screen" },
+  picker: { title: "While the right-press menu is open", commandsFrom: "screen" },
   screen: { title: "Screens without stages", commandsFrom: "screen" },
   text: { title: "While writing text", commandsFrom: "screen" }, // テキストFormの中（テキストFormに任せたキーを、その要素の範囲の次に引く）
 } as const satisfies Readonly<Record<BaseKeyScope, { title: MessageKey; commandsFrom: KeyScopeCommandsFrom }>>
@@ -131,6 +131,18 @@ export function findKey(table: KeyTable, scope: string, key: string): KeyEntry |
 // そのコマンドに効いている行（ほかの行に負けていないもの。並びは勝つ順）。メニューにキーを添えるのに使う
 export function keysOf(table: KeyTable, command: string): KeyEntry[] {
   return table.active.filter(e => e.binding.command === command && findKey(table, e.binding.scope, e.binding.key) === e)
+}
+
+// メニューやヒントにそのコマンドのキーとして出す行: そのコマンドに効いている行の先頭。無ければ、keyLabelFrom に書いたコマンドに効いている行の先頭（表示だけ借りる）
+export function keyShownFor(
+  table: KeyTable,
+  commands: ReadonlyMap<string, { keyLabelFrom?: string }>,
+  command: string,
+): KeyEntry | undefined {
+  const own = keysOf(table, command)[0]
+  if (own) return own
+  const from = commands.get(command)?.keyLabelFrom
+  return from === undefined ? undefined : keysOf(table, from)[0]
 }
 
 // キーを引く範囲の広さ: 名乗った範囲から外へ土台の範囲まで（outward）か、名乗った範囲だけ（named。テキストFormの中で押したキーを、そのテキストFormが名乗った範囲だけで引く）

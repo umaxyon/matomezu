@@ -391,13 +391,13 @@ test("右クリックの並べ替えで、直下を名前の昇順・降順に�
   expect(rowNames()).toEqual(["proj", "src", "ホゲ", "イヌ", "a.ts", "README.md"])
 })
 
-test("紙の右クリックの「ページの設定」で、ページ名と削除のほかに、説明の表示と、その下に開く枠の前の「・・・」・左の区切り線を切り替える（確定の前から見せる。表示を切ると枠を閉じる）", () => {
+test("紙の右クリックの「ページの設定」で、ページ名と削除のほかに、説明の表示と、その下に開く枠の前の「・・・」・左の区切り線を切り替える（押せばすぐ書く。表示を切ると枠を閉じる）", () => {
   const { book, perform } = setup()
   const ids = addProject(perform)
   perform(NODE_UPDATE.id, { node: ids.a, description: "説明" }, { page: ids.page })
   fireEvent.contextMenu(paper())
   fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "ページの設定…" }))
-  const dialog = screen.getByRole("dialog", { name: "ページの設定" })
+  const dialog = screen.getByRole("dialog", { name: "設定" })
   expect(within(dialog).getByLabelText("ページの名前")).toBeTruthy()
   expect(within(dialog).getByRole("button", { name: "ページを削除" })).toBeTruthy()
   const note = () => paper().querySelector(`[data-note="${ids.a}"]`)?.textContent
@@ -413,7 +413,6 @@ test("紙の右クリックの「ページの設定」で、ページ名と削�
   expect(note()).toBeUndefined()
   expect(paper().querySelector("[data-divider]")).toBeNull()
   expect(panel()?.getAttribute("data-open")).toBe("false")
-  fireEvent.click(within(dialog).getByRole("button", { name: "確定" }))
   expect(pagesOf(book())[0]).toMatchObject({
     settings: { "@matomezu/dir:notes": { shown: false, dots: true, divider: true } },
   })

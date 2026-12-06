@@ -81,7 +81,9 @@ func TestBooksInFoldersAreBooksOfTheHub(t *testing.T) {
 	_, hub := newServerOn(t, Options{}, libraryStore(t, true))
 	hub.mu.Lock()
 	defer hub.mu.Unlock()
-	if !slices.Equal(hub.order, []string{"b1", "b2"}) || len(hub.books) != 2 {
+	// 最初のプロジェクトのプロジェクト情報のブックは除いて見る
+	yard := yardBooksHeld(hub)
+	if !slices.Equal(withoutYardBooks(yard, hub.order), []string{"b1", "b2"}) || len(hub.books) != 2+len(yard) {
 		t.Fatalf("order = %v, books %v", hub.order, slices.Sorted(maps.Keys(hub.books)))
 	}
 	for page, book := range map[string]string{"p1": "b1", "s1": "b2", "f1": "b2", "b1": "", "d2": ""} {
@@ -89,7 +91,7 @@ func TestBooksInFoldersAreBooksOfTheHub(t *testing.T) {
 			t.Fatalf("book of %s = %q; want %q", page, got, book)
 		}
 	}
-	if got := slices.Sorted(maps.Keys(hub.touched)); !slices.Equal(got, []string{"b1", "b2"}) {
+	if got := withoutYardBooks(yard, slices.Sorted(maps.Keys(hub.touched))); !slices.Equal(got, []string{"b1", "b2"}) {
 		t.Fatalf("touched = %v", hub.touched)
 	}
 	folders := func(steps ...engine.BulkAction) []string {
@@ -114,7 +116,7 @@ func TestBooksInFoldersAreBooksOfTheHub(t *testing.T) {
 		t.Fatalf("pages in two books = %v", got)
 	}
 	// 一覧が対象なら、全部のブックと、書庫ホーム・ゴミ箱を先にした、書庫ホーム・ゴミ箱・フォルダの全部（起動したときに足したシステムフォルダも）と、最後にバックヤード
-	if got := folders(step("@matomezu/base:book-create", `{"title":"N"}`, nil)); len(got) < 5+len(builtinYards) || !slices.Equal(got[:5], []string{"b1", "b2", "f1", storage.HomeID, storage.TrashID}) ||
+	if got := withoutYardBooks(yard, folders(step("@matomezu/base:book-create", `{"title":"N"}`, nil))); len(got) < 5+len(builtinYards) || !slices.Equal(got[:5], []string{"b1", "b2", "f1", storage.HomeID, storage.TrashID}) ||
 		!slices.Equal(slices.Sorted(slices.Values(got[5:len(got)-len(builtinYards)])), slices.Sorted(slices.Values(append([]string{"d1", "d2"}, documentsOf(t, hub)...)))) ||
 		!endsWithYards(got) {
 		t.Fatalf("a list action = %v", got)
@@ -147,7 +149,9 @@ func TestASettingsBulkTakesTheLibraryWithPageMetaOnly(t *testing.T) {
 	}
 	settings := step("@matomezu/base:settings-set", `{"values":{"@matomezu/base:lang":"matomezu:ja"},"only":"unset"}`, nil)
 	names := inputs(settings)
-	if len(names.Pages) != 0 || len(names.Annotations) != 0 || !slices.Equal(ids(names.MetaPages), []string{"p1", "s1"}) || !slices.Equal(ids(names.MetaFolders), []string{"b1", "b2", "f1"}) {
+	// 最初のプロジェクトのプロジェクト情報のブックとそのページは除いて見る
+	yard := yardEntriesHeld(hub)
+	if len(names.Pages) != 0 || len(names.Annotations) != 0 || !slices.Equal(withoutYardBooks(yard, ids(names.MetaPages)), []string{"p1", "s1"}) || !slices.Equal(withoutYardBooks(yard, ids(names.MetaFolders)), []string{"b1", "b2", "f1"}) {
 		t.Fatalf("a settings bulk = pages %v, meta pages %v, meta folders %v, annotations %v", ids(names.Pages), ids(names.MetaPages), ids(names.MetaFolders), names.Annotations)
 	}
 	for _, p := range names.MetaPages {
@@ -159,7 +163,7 @@ func TestASettingsBulkTakesTheLibraryWithPageMetaOnly(t *testing.T) {
 		t.Fatalf("the folders of a settings bulk = %v", got)
 	}
 	mixed := inputs(settings, step("@matomezu/base:page-update", `{"title":"x"}`, &engine.On{Page: "p1"}))
-	if len(mixed.MetaPages) != 0 || !slices.Equal(ids(mixed.Pages), []string{"p1", "s1"}) || strings.Contains(string(mixed.Pages[0]), `"unheld"`) {
+	if len(mixed.MetaPages) != 0 || !slices.Equal(withoutYardBooks(yard, ids(mixed.Pages)), []string{"p1", "s1"}) || strings.Contains(string(mixed.Pages[0]), `"unheld"`) {
 		t.Fatalf("a mixed bulk = meta %v, pages %v", ids(mixed.MetaPages), ids(mixed.Pages))
 	}
 }
@@ -255,15 +259,17 @@ func TestAIEditTicketsLeaveOutTheLibrary(t *testing.T) {
 	if !strings.Contains(changed, `"id":"`+storage.HomeID+`"`) || strings.Contains(between(changed, `"books":`, `]`), storage.HomeID) {
 		t.Fatalf("changed = %s", changed)
 	}
+	yard := yardBooksOf(t, hub)
 	hub.mu.Lock()
 	defer hub.mu.Unlock()
 	last := hub.aiEditTickets[len(hub.aiEditTickets)-1]
 	if len(last.Unseen) == 0 || slices.Contains(last.Unseen, storage.HomeID) {
 		t.Fatalf("tickets = %+v", hub.aiEditTickets)
 	}
-	// 書庫の 2 冊と、作ったブックと、参加した AI のワークルーム自身のブック
-	if slices.Contains(hub.order, storage.HomeID) || len(hub.order) != 4 {
-		t.Fatalf("order = %v", hub.order)
+	// 書庫の 2 冊と、作ったブックと、参加した AI のワークルーム自身のブック（バックヤードのブックは除く）
+	order := withoutYardBooks(yard, hub.order)
+	if slices.Contains(hub.order, storage.HomeID) || len(order) != 4 {
+		t.Fatalf("order = %v, yard books %v", hub.order, yard)
 	}
 	if _, ok := hub.touched[storage.HomeID]; ok {
 		t.Fatalf("touched = %v", hub.touched)

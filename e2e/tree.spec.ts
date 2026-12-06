@@ -216,6 +216,26 @@ test("節のドラッグの間は 100% に戻り、ステージの端へ寄せ�
   await expect.poll(async () => Math.round((await paperAt(page)).width)).toBe(Math.round(zoomed.width))
 })
 
+test("節の右クリックのメニューで、節を切り取って、ほかの節の子に貼れる。貼った節が選ばれる", async ({ page }) => {
+  await treeBook(page)
+  const paperEl = paper(page)
+  const menuItem = (name: string) => page.getByRole("menu").getByRole("menuitem", { name: new RegExp(`^${name}`) })
+  for (const caption of ["甲", "乙"]) {
+    await paperEl.locator('[data-root="true"]').click()
+    await paperEl.getByRole("button", { name: "子を足す" }).first().click()
+    await page.keyboard.type(caption)
+    await page.keyboard.press("Enter")
+  }
+  const node = (caption: string) => paperEl.locator("[data-node]", { hasText: caption })
+  await node("甲").click({ button: "right" })
+  await menuItem("切り取り").click()
+  await expect(node("甲")).toHaveCount(0)
+  await node("乙").click({ button: "right" })
+  await menuItem("貼り付け").click()
+  await expect(node("甲")).toHaveCount(1)
+  await expect(node("甲")).toHaveAttribute("data-selected", "true")
+})
+
 test("節のメニューの「節の色」で、節のすぐ下に色のスタンドが出て、拡大縮小しても節に付いてくる。代表色を押すと塗って閉じる", async ({
   page,
 }) => {

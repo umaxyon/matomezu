@@ -1,4 +1,5 @@
 // 作業名: 参加しているワークルームの名前と作業から作る、AI のセッション名に書く名前（例「M-0167 名前 sub5_work」「sub5_work（空き）」。一覧で後ろが切れても作業が見えるよう、作業を先に）。
+// 管理者のワークルームは、作業が無くても空きと添えない（仕事を配る側なので）。
 // 書くのは AI のプログラムのフックと、ADE のワークスペースの表示名（どちらもホストが行う）。利用者の設定の項目で、書くのを止められる
 import { z } from "zod"
 import type { CoreCatalog } from "../../../core/core-catalog"
@@ -7,6 +8,8 @@ import { type RecordSource, readerOf } from "../../../core/record-source"
 import { langOf, type Settings, userSetting } from "../../../core/settings"
 import { kit } from "../kit"
 import { workRecordNameOf, workRecordNameReadsOf, workRecordTitleOf, workroomWorkFrom } from "./activity"
+import { ADMIN_MARK, adminWorkroomIn } from "./admin-mark"
+import { WORKROOM } from "./workroom"
 
 export const SESSION_RENAME = kit.defineSetting({
   id: "session-rename",
@@ -23,7 +26,7 @@ const LEFT_TITLE = kit.message("{name} (left)")
 export type WorkTitle = { kind: "title"; title: string } | { kind: "off" }
 
 // 利用者の設定 settings で、ワークルーム（id と名前 name）に参加しているセッションの作業名。
-// 作業中なら作業の題名と名前、作業が無ければ空きと添え、作業を答える種類が無ければ名前だけ
+// 作業中なら作業の題名と名前、作業が無ければ空きと添え（管理者のワークルームは名前だけ）、作業を答える種類が無ければ名前だけ
 export function workTitleIn(
   catalog: CoreCatalog,
   settings: Settings,
@@ -37,6 +40,8 @@ export function workTitleIn(
     const name = workRecordNameOf(catalog, readerOf(catalog, source, workRecordNameReadsOf(catalog)), work.key)
     return { kind: "title", title: name ? `${workRecordTitleOf(name)} ${workroom.name}` : workroom.name }
   }
+  if (adminWorkroomIn(readerOf(catalog, source, [ADMIN_MARK.id, WORKROOM.id])) === workroom.id)
+    return { kind: "title", title: workroom.name }
   return {
     kind: "title",
     title: translate(catalog.messages, langOf(catalog, settings, "en"), IDLE_TITLE, { name: workroom.name }),

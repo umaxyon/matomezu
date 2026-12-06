@@ -135,6 +135,14 @@ describe("見た目のプラグイン", () => {
     expect(catalog.pageTypeIcons.has("@matomezu/nothing:nothing")).toBe(false)
   })
 
+  test("設定のダイアログのページのタブに足す部分は、自分のタイプにだけ付けられる（ほかのプラグインのタイプなら E334）", () => {
+    const panes = definePluginUi(definePlugin({ id: "panes" }), {
+      pageSettingsPanes: { "@matomezu/drawing:drawing": () => null },
+    })
+    expect(thrown(() => assembleUi([...BUILTIN_UI, panes]))).toMatchObject({ code: "E334" })
+    expect(assembleUi(BUILTIN_UI).pageSettingsPanes.has("@matomezu/tree:tree")).toBe(true)
+  })
+
   test("システムフォルダのアイコンは、フォルダを定義したプラグインだけが名乗れる", () => {
     const icons = definePluginUi(definePlugin({ id: "icons" }), {
       systemFolderIcons: { "@matomezu/base:documents": <span /> },

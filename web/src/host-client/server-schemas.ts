@@ -352,6 +352,7 @@ export const AckSchema = z.object({
   results: z.array(z.unknown()).optional(),
   library: LibrarySides.optional(),
   kind: z.string().optional(),
+  message: z.string().optional(),
   permission: z.string().optional(),
 })
 export const ParticipantCallSchema = z.object({ participant: z.string(), at: z.string() })

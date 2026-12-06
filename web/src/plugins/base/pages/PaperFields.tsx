@@ -1,10 +1,12 @@
 // 紙のサイズと向きを選ぶ 2 つの入力Form（ページの設定・新しいページ・バインダの設定のダイアログで使う）。
-// 選べる紙 papers と向き orientations の中から選ぶ。選べる物が 1 つだけか、locked なら押せない
+// 選べる紙 papers と向き orientations の中から選ぶ。選べる物が 1 つだけか、locked なら押せない。refusedPaper・refusedOrientation が理由を返す物は、押せなくして名前に理由を添える
 import type { Orientation } from "../../../core/def/paper"
 import { useMessages } from "../../../ui/i18n"
+import { NO_REFUSAL } from "../../../ui/plugin"
 import { useCatalog } from "../../../ui/store-context"
 import { controlClass, Field } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { useRefusedLabel } from "../settings/ChoiceSetting"
 
 // 向きの名前
 const ORIENTATION_TITLES = { portrait: "Portrait", landscape: "Landscape" } as const satisfies Record<
@@ -18,6 +20,8 @@ interface Props {
   paper: string
   orientation: Orientation
   locked?: boolean
+  refusedPaper?: (paper: string) => string | typeof NO_REFUSAL
+  refusedOrientation?: (orientation: Orientation) => string | typeof NO_REFUSAL
   onPaper: (paper: string) => void
   onOrientation: (orientation: Orientation) => void
 }
@@ -28,11 +32,14 @@ export function PaperFields({
   paper,
   orientation,
   locked = false,
+  refusedPaper = () => NO_REFUSAL,
+  refusedOrientation = () => NO_REFUSAL,
   onPaper,
   onOrientation,
 }: Props) {
   const t = useMessages(kit)
   const catalog = useCatalog().core
+  const refusedLabel = useRefusedLabel()
   return (
     <>
       <Field label={t("Paper size")}>
@@ -46,9 +53,10 @@ export function PaperFields({
           >
             {papers.map(p => {
               const def = catalog.papers.get(p)
+              const why = p === paper ? NO_REFUSAL : refusedPaper(p)
               return (
-                <option key={p} value={p}>
-                  {def ? t(def.title) : t("Unknown paper")}
+                <option key={p} value={p} disabled={why !== NO_REFUSAL}>
+                  {refusedLabel(def ? t(def.title) : t("Unknown paper"), why)}
                 </option>
               )
             })}
@@ -64,11 +72,14 @@ export function PaperFields({
             disabled={locked || orientations.length < 2}
             onChange={e => onOrientation(orientations.find(o => o === e.target.value) ?? orientation)}
           >
-            {orientations.map(o => (
-              <option key={o} value={o}>
-                {t(ORIENTATION_TITLES[o])}
-              </option>
-            ))}
+            {orientations.map(o => {
+              const why = o === orientation ? NO_REFUSAL : refusedOrientation(o)
+              return (
+                <option key={o} value={o} disabled={why !== NO_REFUSAL}>
+                  {refusedLabel(t(ORIENTATION_TITLES[o]), why)}
+                </option>
+              )
+            })}
           </select>
         )}
       </Field>

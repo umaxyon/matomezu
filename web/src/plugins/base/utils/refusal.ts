@@ -8,13 +8,13 @@ import { TITLE_TAKEN } from "../../../core/entry-titles"
 export const deniedStep = (catalog: CoreCatalog, done: { reason: string; permission?: string | symbol }) =>
   done.reason === "denied" && typeof done.permission === "string" ? catalog.permissions.get(done.permission) : undefined
 
-// 認可ステップが止めたならそのステップの名前、ほかの理由なら fallback（呼ぶ側がその操作で断られるわけを言う文言）
+// 認可ステップが止めたならそのステップの名前、run が画面の文言を添えて断ったならその文言、ほかの理由なら fallback（呼ぶ側がその操作で断られるわけを言う文言）
 export function refusalMessage(
   catalog: CoreCatalog,
-  done: { reason: string; permission?: string | symbol },
+  done: { reason: string; permission?: string | symbol; message?: MessageKey },
   fallback: MessageKey,
 ): MessageKey {
-  return deniedStep(catalog, done)?.title ?? fallback
+  return deniedStep(catalog, done)?.title ?? done.message ?? fallback
 }
 
 // 同じフォルダの中に同じ名前の物が在って、断られたか

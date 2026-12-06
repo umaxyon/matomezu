@@ -100,6 +100,7 @@ type Output =
       reason: string
       permission?: string
       kind?: string
+      message?: string // run が添えた、画面に出す断りの文言の鍵（窓が、画面で行ったときと同じ文言を出す）
       systemFolder?: string // 名前が重なる断り（title-taken）で、重なった相手がシステムフォルダのときの、その印
       detail?: string
       at?: number
@@ -157,11 +158,13 @@ function refusal(
   }
   // 断りの種類（run が添えた名前か、土台の種類）は、そのまま添える
   const kind = "kind" in done && done.kind !== undefined ? { kind: done.kind } : {}
+  // 画面に出す断りの文言の鍵も、そのまま添える
+  const message = "message" in done && done.message !== undefined ? { message: done.message } : {}
   // 名前が重なった相手のシステムフォルダの印も、そのまま添える
   const mark = "systemFolder" in done && done.systemFolder !== undefined ? { systemFolder: done.systemFolder } : {}
   if (done.reason === "refused" || ("detail" in done && done.detail !== undefined))
-    return { ok: false, reason: done.reason, ...kind, ...mark, detail: done.detail }
-  return { ok: false, reason: done.reason, ...kind, detail: AI_REFUSALS[done.reason] }
+    return { ok: false, reason: done.reason, ...kind, ...message, ...mark, detail: done.detail }
+  return { ok: false, reason: done.reason, ...kind, ...message, detail: AI_REFUSALS[done.reason] }
 }
 
 export function perform(of: Assembled, input: Input): Output {

@@ -1,4 +1,4 @@
-/* 左にタブの並び、右に選んだタブの中身（右の中身だけがスクロールする） */
+/* 左にタブの並び、右に選んだタブの中身（中身だけがスクロールする）。data-place="top" なら上にタブの並び、下に中身 */
 .frame {
   display: flex;
   flex: 1;
@@ -49,4 +49,28 @@
   margin: 0 0 12px;
   font-size: 13px;
   font-weight: 600;
+}
+/* 上にタブを横に並べる形 */
+.frame[data-place="top"] {
+  flex-direction: column;
+  gap: 0;
+  height: auto;
+}
+.frame[data-place="top"] .tabs {
+  flex-direction: row;
+  width: auto;
+  margin-bottom: 12px;
+  padding-right: 0;
+  border-right: 0;
+  border-bottom: 1px solid var(--skin-border);
+}
+.frame[data-place="top"] .tab {
+  margin-bottom: -1px;
+  padding: 6px 14px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+.frame[data-place="top"] .tab[aria-selected="true"] {
+  border-bottom-color: var(--skin-accent);
+  background: none;
 }

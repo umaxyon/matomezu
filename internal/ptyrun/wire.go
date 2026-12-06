@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -18,17 +19,52 @@ import (
 // ソケットを使う（AI のプログラムは MCP に環境変数を継がないことがあり、共有の常駐の下のプロセスに継がれることもあるので、環境変数では渡さない）。
 // 1 本の接続で 1 往復（1 行の JSON）
 
-// request は、matomezu run に送る 1 行。Event か Text のどちらか
+// Options は、matomezu run を使う側（AI の種類を知る側）が差し込む物
+type Options struct {
+	// Noted は、中のフックが出来事を知らせるたびに呼ぶ（出来事 event・セッション id session・AI のプログラムのプロセス id host。分からない物は空）
+	Noted func(event Event, session, host string)
+	// Clears は、中の AI のプログラムの会話を空にするコマンド（利用者がこれを送ったあとは、起こす知らせを新しい会話に打つ）
+	Clears []string
+	// Watches は、使う側が中の AI のプログラムの起こす知らせの watch を持つか（Hello で CanWatch と答える）
+	Watches bool
+	// Notice は、中の AI のプログラムが書いた端末の知らせ（OSC 9）の本文を、出来事に読み替える（許可を求めた知らせなら EventAsk）。
+	// nil なら知らせは素通しする。nil でなければ、知らせは利用者の端末からフォーカスが外れているときだけ書く
+	// （AI のプログラムは、フォーカスによらず OSC 9 で知らせを書くように起動する）
+	Notice func(body string) Event
+}
+
+// request は、matomezu run に送る 1 行。Event・Text・Hello のどれか
 type request struct {
 	Event   Event  `json:"event,omitempty"`
+	Host    string `json:"host,omitempty"` // Event を知らせたフックがたどった AI のプログラムのプロセス id（分からなければ空）
 	Text    string `json:"text,omitempty"`
 	Session string `json:"session,omitempty"`
+	Clear   string `json:"clear,omitempty"`   // Text の前に打つ、会話を空にするコマンド（空なら空にしない）
+	ClearMs int    `json:"clearMs,omitempty"` // Clear を打ってから Text を打つまでに置く間（ミリ秒）
+	After   int    `json:"after,omitempty"`   // Clear を打つのは、このプロセス id のプロセスが終わってから（0 なら待たない）
+	Hello   bool   `json:"hello,omitempty"`
 }
 
 // reply は、matomezu run の答え
 type reply struct {
-	Result Result `json:"result,omitempty"`
+	Result   Result `json:"result,omitempty"`
+	Can      []Can  `json:"can,omitempty"`      // Hello への答え
+	Clearing bool   `json:"clearing,omitempty"` // Hello への答え: 会話を空にしてから打つ頼みを待っている
 }
+
+// HelloReply は、Hello の答え
+type HelloReply struct {
+	Can      []Can // できる事
+	Clearing bool  // 会話を空にしてから打つ頼み（TypeAfterClear）を受けて、まだ打ち終えていない（下書きが消えるのを待っているなど）
+}
+
+// Can は、matomezu run ができる事（Hello で訊く。matomezu run は長く動くので、中のフックや MCP より古い版のことがある）
+type Can string
+
+const (
+	CanClear Can = "clear" // 会話を空にしてから文を打てる
+	CanWatch Can = "watch" // 中の AI のプログラムの起こす知らせの watch を、matomezu run が持つ
+)
 
 // Result は、文を打つ頼みの結果
 type Result string
@@ -37,15 +73,36 @@ const (
 	Delivered Result = "delivered" // 打って送った
 	Held      Result = "held"      // 待っても打てなかった（入力を待っていない・下書きがある）
 	Absent    Result = "absent"    // その会話はここに無い
+	Accepted  Result = "accepted"  // 会話を空にしてから打つ頼みを受けた（打つのは裏で）
 )
 
-// TypeWait は、matomezu run が文を打てるようになるのを待つ上限（渡すコマンドの持ち時間より短く）
+// TypeWait は、matomezu run が文を打てるようになるのを待つ上限（渡すコマンドの持ち時間より短く。会話を空にしてから打つ頼みは上限なしで待つ）
 const TypeWait = 20 * time.Second
 
-// Notify は、ソケット socket の matomezu run に、フックの出来事 event（セッション id session）を知らせる
-func Notify(ctx context.Context, socket string, event Event, session string) error {
-	_, err := roundTrip(ctx, socket, request{Event: event, Session: session})
+// Notify は、ソケット socket の matomezu run に、フックの出来事 event（セッション id session、AI のプログラムのプロセス id host）を知らせる
+func Notify(ctx context.Context, socket string, event Event, session, host string) error {
+	_, err := roundTrip(ctx, socket, request{Event: event, Session: session, Host: host})
 	return err
+}
+
+// Hello は、ソケット socket の matomezu run ができる事と、会話を空にする頼みを待っているか
+func Hello(ctx context.Context, socket string) (HelloReply, error) {
+	got, err := roundTrip(ctx, socket, request{Hello: true})
+	return HelloReply{Can: got.Can, Clearing: got.Clearing}, err
+}
+
+// TypeAfterClear は、ソケット socket の matomezu run に、セッション id session の会話が入力を待ったら、会話を空にするコマンド clear を打ち、
+// 間 wait を置いてから、新しい会話に文 text を打つよう頼む。matomezu run は受けたらすぐ答え、裏で打つ（打てたかは答えない）。
+// clear は、プロセス id after のプロセスが終わってから打つ（ターンの終わりのフックは、AI のプログラムがターンを終える前に走り、ターンの中では会話を空にできない。0 なら待たない）
+func TypeAfterClear(ctx context.Context, socket, session, clear string, wait time.Duration, text string, after int) error {
+	got, err := roundTrip(ctx, socket, request{Text: text, Session: session, Clear: clear, ClearMs: int(wait / time.Millisecond), After: after})
+	if err != nil {
+		return err
+	}
+	if got.Result != Accepted {
+		return errors.New("not accepted: " + string(got.Result))
+	}
+	return nil
 }
 
 // Type は、ソケット socket の matomezu run に、セッション id session の会話へ文 text を打つよう頼む
@@ -90,7 +147,23 @@ func roundTrip(ctx context.Context, socket string, req request) (reply, error) {
 
 // SocketPath は、置き場 dir の、プロセス id pid の matomezu run のソケットのパス
 func SocketPath(dir string, pid int) string {
-	return filepath.Join(dir, strconv.Itoa(pid)+".sock")
+	return filepath.Join(dir, strconv.Itoa(pid)+socketExt)
+}
+
+// socketExt は、ソケットのファイル名の後ろ
+const socketExt = ".sock"
+
+// SocketPid は、ソケットのパス socket の matomezu run のプロセス id（SocketPath の名前でなければ 0）
+func SocketPid(socket string) int {
+	name, ok := strings.CutSuffix(filepath.Base(socket), socketExt)
+	if !ok {
+		return 0
+	}
+	pid, err := strconv.Atoi(name)
+	if err != nil || pid <= 0 {
+		return 0
+	}
+	return pid
 }
 
 // FindSocket は、置き場 dir で、親の列 ancestors（近い順のプロセス id）のうち、つながる matomezu run のソケットがある最初の物のパス（無ければ空）。

@@ -14,7 +14,7 @@
     "noEmit": true,
     "skipLibCheck": true,
     "paths": {
-      "decode-named-character-reference": ["./node_modules/decode-named-character-reference/index.js"]
+      "decode-named-character-reference": ["./node_modules/decode-named-character-reference/index"]
     }
   },
   "include": [

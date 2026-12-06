@@ -4,11 +4,15 @@ import { defineBuiltin } from "../../plugin-api/builtin"
 import {
   CONTENT_AREA_COMMANDS,
   CONTENT_AREA_KEYS,
+  type LIBRARY_AREA_GO,
   type LIBRARY_AREA_SHOW,
+  type MAILBOX_AREA_GO,
   type MAILBOX_AREA_SHOW,
+  type PROJECTS_AREA_GO,
   type PROJECTS_AREA_SHOW,
 } from "./content-areas"
 import {
+  ADMIN_SET_DIALOG,
   CONTENT_AREA,
   CONTROL_CENTER,
   CONTROL_CENTER_SCREEN,
@@ -31,7 +35,7 @@ export const CONTROL_CENTER_PLUGIN = defineBuiltin(
     controlCenters: [CONTROL_CENTER],
     screens: [CONTROL_CENTER_SCREEN],
     pluginStates: [CONTENT_AREA, PICKED, LIBRARY_MAXIMIZED, MAILBOX_MAXIMIZED],
-    dialogs: [WORKROOM_LEAVE_DIALOG, REFRESH_ASK_DIALOG],
+    dialogs: [WORKROOM_LEAVE_DIALOG, REFRESH_ASK_DIALOG, ADMIN_SET_DIALOG],
     commands: [...CONTENT_AREA_COMMANDS],
     keys: [...CONTENT_AREA_KEYS],
   }),
@@ -54,10 +58,14 @@ declare module "../../core/catalog" {
     "@matomezu/control-center:mailbox-area-show": typeof MAILBOX_AREA_SHOW
     "@matomezu/control-center:library-area-show": typeof LIBRARY_AREA_SHOW
     "@matomezu/control-center:projects-area-show": typeof PROJECTS_AREA_SHOW
+    "@matomezu/control-center:mailbox-area-go": typeof MAILBOX_AREA_GO
+    "@matomezu/control-center:library-area-go": typeof LIBRARY_AREA_GO
+    "@matomezu/control-center:projects-area-go": typeof PROJECTS_AREA_GO
   }
   interface DialogTable {
     "@matomezu/control-center:workroom-leave": typeof WORKROOM_LEAVE_DIALOG
     "@matomezu/control-center:refresh-ask": typeof REFRESH_ASK_DIALOG
+    "@matomezu/control-center:admin-set": typeof ADMIN_SET_DIALOG
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
 }

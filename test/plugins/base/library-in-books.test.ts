@@ -303,7 +303,7 @@ test("entry-rename: ブックの中のページ・バインダの名前を変え
   expect(titleOf(s.binder as string)).toBe("説明 改")
 })
 
-test("entry-duplicate: ページ・バインダを、番号付きの名前ですぐ後ろに写す。ブックとフォルダは写さない", () => {
+test("entry-duplicate: ページ・バインダを、番号付きの名前ですぐ後ろに写す（ブックの中の物は、そのブックの中に）", () => {
   const { lineup, titleOf, add, act } = setup()
   add("b1", { title: "A" })
   const done = act("entry-duplicate", { entry: "p1" })
@@ -316,7 +316,6 @@ test("entry-duplicate: ページ・バインダを、番号付きの名前です
   const made = (binder.ok && (binder.result as { entry: string }).entry) as string
   expect(titleOf(made)).toBe("説明 2")
   expect(lineup(made)).toHaveLength(1)
-  expect(act("entry-duplicate", { entry: "b1" }).ok).toBe(false)
 })
 
 test("entry-remove: ブックの中のページ・バインダと、ブックの外のバインダの中のページを消す。ブックとバインダの最後の 1 枚も消せる（ブックの外のバインダは除く）。直下の物は消さない", () => {

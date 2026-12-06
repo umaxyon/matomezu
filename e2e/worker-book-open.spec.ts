@@ -104,7 +104,7 @@ test("ワーカーブックは、番号の行のダブルクリックで全画�
   )
   expect(added, JSON.stringify(added)).toMatchObject({ ok: true })
   const line = page.locator("[data-workroom]").filter({ hasText: "ひま" }).locator("[data-current-line]")
-  await expect(line).toContainText("（空き）")
+  await expect(line).toContainText("（管理中）") // 1 人目のワーカーは受け入れで管理者になる
 
   // ダブルクリックは 2 択を出さずに全画面で開く
   await line.dblclick()
@@ -117,7 +117,7 @@ test("ワーカーブックは、番号の行のダブルクリックで全画�
   await openLibraryScreen(page)
   await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "ワークルーム" }).dblclick()
   await page.getByRole("list", { name: "ワークルーム の中身" }).getByRole("button", { name: "ひま" }).dblclick()
-  await page.getByRole("list", { name: "ひま の中身" }).getByRole("button").click()
+  await page.getByRole("list", { name: "ひま の中身" }).getByRole("button", { name: "ひま", exact: true }).click()
   await expect(page.getByRole("menuitem", { name: "分割で開く" })).toBeVisible()
   await page.keyboard.press("Escape")
 
@@ -211,7 +211,7 @@ test("ワーカーブックの下の行は、名前の枠の中の名前の前�
   await expect(page.locator("[data-book-place]")).toHaveCount(0)
   await birds.click()
   const desk = page.getByRole("list", { name: "とり の中身" })
-  await expect(desk.getByRole("button")).toHaveAttribute("aria-pressed", "true")
+  await expect(desk.getByRole("button", { name: "とり", exact: true })).toHaveAttribute("aria-pressed", "true")
 })
 
 test("チケットのワーカーブックのページの名前を、チケットの番号で始まる名前に変えようとすると、断りをトーストに出し、ダイアログは開いたまま", async ({
@@ -249,12 +249,14 @@ test("チケットのワーカーブックのページの名前を、チケッ�
   const empty = await onPaper(page, 300, 300)
   await page.mouse.click(empty.x, empty.y, { button: "right" })
   await page.getByRole("menu").getByRole("menuitem", { name: "ページの設定" }).click()
-  const dialog = page.getByRole("dialog", { name: "ページの設定" })
+  const dialog = page.getByRole("dialog", { name: "設定" })
   await dialog.getByLabel("名前").fill("N-0001 メモ")
-  await dialog.getByRole("button", { name: "確定" }).click()
+  await dialog.getByLabel("名前").press("Enter")
   await expect(page.getByText("ページ名をブック名で始めることは出来ません")).toBeVisible()
-  await expect(dialog).toBeVisible()
+  await expect(dialog.getByLabel("名前")).toHaveValue("N-0001 メモ")
   await dialog.getByLabel("名前").fill("[N-0001] メモ")
-  await dialog.getByRole("button", { name: "確定" }).click()
+  await dialog.getByLabel("名前").press("Enter")
+  await expect(page.getByText("ページ名をブック名で始めることは出来ません")).toHaveCount(0)
+  await dialog.getByRole("button", { name: "閉じる" }).click()
   await expect(dialog).toBeHidden()
 })

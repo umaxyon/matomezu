@@ -1,4 +1,4 @@
-// 描いているページのテーマの値（CSS 変数）。設定のダイアログの下書きを重ねたページで決める。ページを描いていなければ undefined
+// 描いているページのテーマの値（CSS 変数）。ダイアログの下書きを重ねたページで決める。ページを描いていなければ undefined
 
 import { type CSSProperties, useMemo } from "react"
 import { NO_PAGE } from "../../../core/stage"
