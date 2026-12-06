@@ -37,7 +37,7 @@ export const TILE_ADD = kit.defineAction({
   permissionScope: { item: "item" },
   run: (page, args, ctx) => {
     const item = page.items?.find(i => i.id === args.item)
-    if (item?.item !== TILES.id) return null
+    if (item?.item !== TILES.id) return { declined: "item is not tiles on the page" }
     const id = ctx.newId()
     const tiles = [...(item.tiles ?? []), { id, color: args.color }]
     const items = page.items?.map(i => (i === item ? { ...item, tiles } : i))

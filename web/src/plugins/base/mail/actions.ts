@@ -1,5 +1,6 @@
 // 郵便のアクションと base の郵便の種類（手紙）: 送る mail-send（AI も送れる）、見た・行き先を見た・消すは利用者だけ（on の record で郵便を指す）
 import { z } from "zod"
+import { idInText } from "../../../core/id-in-text"
 import { ASSET_ID } from "../assets/kinds"
 import { kit } from "../kit"
 import {
@@ -63,7 +64,7 @@ export const MAIL_SEND = kit.defineAction({
     to: PlaceArgSchema.optional(),
   }),
   run: (now, args, ctx) => {
-    if (now !== "none") return null
+    if (now !== "none") return { declined: "this sends a new mail: leave on out" }
     if (args.to && isRecordPlace(args.to) && !recordPlaceKinds(ctx.catalog).has(args.to.kind))
       return { declined: `to.kind ${args.to.kind} is not a kind of record a screen shows, so the user cannot open it` }
     const added = mailAdded(ctx, {
@@ -77,14 +78,13 @@ export const MAIL_SEND = kit.defineAction({
         ...(args.images?.length ? { images: args.images } : {}),
       } satisfies LetterProps,
     })
-    return (
-      added && {
-        next: added.next,
-        others: added.others,
-        result: { mail: added.next.id },
-        aiEditTickets: added.aiEditTickets,
-      }
-    )
+    if ("declined" in added) return added
+    return {
+      next: added.next,
+      others: added.others,
+      result: { mail: added.next.id },
+      aiEditTickets: added.aiEditTickets,
+    }
   },
 })
 
@@ -97,7 +97,12 @@ export const MAIL_SEEN = kit.defineAction({
   userOnly: true,
   bulk: "alone", // 見た事は、同じ処理のほかのアクションが断られても変わらない
   args: NO_ARGS,
-  run: (now, _, ctx) => (now === "none" || now.seenAt ? null : { next: { ...now, seenAt: ctx.now }, result: {} }),
+  run: (now, _, ctx) =>
+    now === "none"
+      ? { declined: "name the mail with on.record" }
+      : now.seenAt
+        ? { declined: `the mail ${idInText(now.id)} was seen already` }
+        : { next: { ...now, seenAt: ctx.now }, result: {} },
 })
 
 export const MAIL_VISITED = kit.defineAction({
@@ -110,7 +115,13 @@ export const MAIL_VISITED = kit.defineAction({
   bulk: "alone", // 見た事は、同じ処理のほかのアクションが断られても変わらない
   args: NO_ARGS,
   run: (now, _, ctx) =>
-    now === "none" || !now.to || now.visitedAt ? null : { next: { ...now, visitedAt: ctx.now }, result: {} },
+    now === "none"
+      ? { declined: "name the mail with on.record" }
+      : !now.to
+        ? { declined: `the mail ${idInText(now.id)} points at no place` }
+        : now.visitedAt
+          ? { declined: `the place of the mail ${idInText(now.id)} was shown already` }
+          : { next: { ...now, visitedAt: ctx.now }, result: {} },
 })
 
 export const MAIL_REMOVE = kit.defineAction({
@@ -123,6 +134,6 @@ export const MAIL_REMOVE = kit.defineAction({
   // 消す郵便の種類が答えた AI 編集チケットの変え方も返す（removed.ts）
   run: (now, _, ctx) =>
     now === "none"
-      ? null
+      ? { declined: "name the mail to remove with on.record" }
       : { next: "removed" as const, result: {}, aiEditTickets: ticketsOnRemoved(ctx.catalog, [now], "user") },
 })

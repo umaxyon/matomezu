@@ -106,51 +106,6 @@ const unmarkedPayloads = (done: object) => ({
   payloads: (done as { payloads?: { text: string }[] }).payloads?.map(p => ({ ...p, text: unmarked(p.text) })),
 })
 
-test("AI がほかのワークルームを担当に入れると、そのワークルームの AI に知らせる（いなければ送らないだけ）。自分・もういた担当・利用者が行ったときは知らせない", () => {
-  const { user, act, room, project } = completing()
-  const me = room("あ")
-  const other = room("い")
-  const third = room("う")
-  const added = act(ai(me), "ticket-add", { project, name: "x", lane: "作業中", assignees: [other, me] }) as Done & {
-    payloads?: unknown
-    result: { ticket: string }
-  }
-  expect(unmarkedPayloads(added)).toMatchObject({
-    ok: true,
-    payloads: [
-      {
-        to: { workroom: "い" },
-        text: `Your workroom was assigned to the ticket T-0002 "x" (${added.result.ticket}) as its lead.`,
-        noRecipient: "skip",
-      },
-    ],
-  })
-  const ticket = added.result.ticket
-  // もういる担当には送らず、新しく入った分だけ（主担当でなければ as its lead は付かない）
-  expect(
-    unmarkedPayloads(act(ai(me), "ticket-update", { assignees: [other, me, third] }, { record: ticket })),
-  ).toMatchObject({
-    ok: true,
-    payloads: [{ to: { workroom: "う" }, text: `Your workroom was assigned to the ticket T-0002 "x" (${ticket}).` }],
-  })
-  // 担当を変えないとき・自分だけを入れたときは送らない
-  expect(
-    (act(ai(me), "ticket-update", { name: "y" }, { record: ticket }) as { payloads?: unknown }).payloads,
-  ).toBeUndefined()
-  const mine = act(ai(me), "ticket-add", { project, name: "z", lane: "作業中", assignees: [me] }) as {
-    payloads?: unknown
-  }
-  expect(mine.payloads).toBeUndefined()
-  // 利用者が担当を付けても送らない（AI 間メッセージは AI が行うときだけ）
-  expect(user("ticket-update", { assignees: [] }, { record: ticket }).ok).toBe(true)
-  const byUser = user("ticket-update", { assignees: [other] }, { record: ticket }) as {
-    ok: boolean
-    payloads?: unknown
-  }
-  expect(byUser.ok).toBe(true)
-  expect(byUser.payloads).toBeUndefined()
-})
-
 // チケットの完了（ticket-complete）: レーン・担当・チケット履歴が 1 回で、全部そろって変わる。
 // store は利用者だけが行うので、AI としても行うここだけは、世界を自分で持って結果を当てていく
 function completing() {
@@ -338,7 +293,7 @@ test("行が関わるワークルームは、書いた AI と、行が名指す�
   expect(rowWorkrooms(line())).toEqual([])
 })
 
-test("本文に足すとき notify で名指したワークルームの AI に、足した文を知らせる（いなければ、その 1 通だけ送らずに結果の知らせに載せる。担当に入れた知らせと同じ送り先は 1 通にまとめる）", () => {
+test("本文に足すとき notify で名指したワークルームの AI に、足した文を知らせる（いなければ、その 1 通だけ送らずに結果の知らせに載せる。担当に入れた知らせは別の常駐メッセージ）", () => {
   const { user, act, room, project } = completing()
   const me = room("あ")
   const other = room("い")
@@ -360,24 +315,16 @@ test("本文に足すとき notify で名指したワークルームの AI に�
       { to: { workroom: "う" }, text: told(""), noRecipient: "report" },
     ],
   })
-  // 同じ書き込みで担当に入れたワークルームは、担当の知らせを頭に付けて 1 通に
+  // 同じ書き込みで担当に入れても、notify の文は足した文だけ（担当の知らせは常駐メッセージで別に届く）
   const both = act(
     ai(me),
     "ticket-update",
     { bodyAppend: "約束", notify: [other], assignees: [me, other, third] },
     { record: ticket },
   )
-  expect(both).toMatchObject({ ok: true })
-  expect((both as Done & { payloads: unknown[] }).payloads).toHaveLength(2)
   expect(unmarkedPayloads(both)).toMatchObject({
-    payloads: [
-      { to: { workroom: "う" }, text: `Your workroom was assigned to the ticket ${ref}.`, noRecipient: "skip" },
-      {
-        to: { workroom: "い" },
-        text: told(`Your workroom was assigned to the ticket ${ref}.\n`),
-        noRecipient: "report",
-      },
-    ],
+    ok: true,
+    payloads: [{ to: { workroom: "い" }, text: told(""), noRecipient: "report" }],
   })
   // ほかのホストのワークルームは名前とホストエイリアスの組で名指し、文にチケットの id を載せない（届かなければ matomezu が書いた AI に知らせるので、noRecipient は無い）
   const mixed = act(

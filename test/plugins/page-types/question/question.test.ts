@@ -31,7 +31,7 @@ import {
   snippetsOf,
 } from "../../../../web/src/plugins/page-types/question/question"
 import { yardWorld } from "../../../backyard"
-import { CORE_CATALOG, sequence } from "../../../support"
+import { CORE_CATALOG, sequence, unmarked } from "../../../support"
 
 const QUESTION = "@matomezu/question:question"
 const ASK = "@matomezu/question:question-ask"
@@ -233,6 +233,33 @@ test("答えは選んだ選択肢の id と書いた文。消えた選択肢・�
   expect(JSON.stringify(sent.payloads)).toContain(
     JSON.stringify(JSON.stringify({ chosen: [{ id: right.id, label: "右" }], text: "右がよい" })).slice(1, -1),
   )
+})
+
+test("答えに画像（アセットの id）を 3 枚まで添えられる。4 枚・同じ画像 2 度・id の形でない物は断る。AI には答えの外の images で届く", () => {
+  const { act, ai } = world()
+  const asked = act(ai, ASK, { title: "相談", questions: [NAME] }).result as {
+    book: string
+    binder: string
+    pages: [string]
+  }
+  const id = act(ai, "@matomezu/base:answer-sheet-open", { book: asked.book, binder: asked.binder }).result
+    ?.sheet as string
+  const answer = (value: unknown) =>
+    act(
+      USER,
+      "@matomezu/base:answer-sheet-answer",
+      { book: asked.book, page: asked.pages[0], answer: value },
+      { record: id },
+    )
+  const img = (c: string) => c.repeat(64)
+  expect(answer({ images: [img("a"), img("b"), img("c"), img("d")] }).ok).toBe(false)
+  expect(answer({ images: [img("a"), img("a")] }).ok).toBe(false)
+  expect(answer({ images: ["x"] }).ok).toBe(false)
+  expect(answer({ images: [img("a"), img("b"), img("c")] }).ok).toBe(true)
+  const sent = act(USER, "@matomezu/base:answer-sheet-settle", { sheet: id, book: asked.book, outcome: "submitted" })
+  expect(sent.ok).toBe(true)
+  const text = unmarked((sent.payloads as { text: string }[])[0]?.text ?? "")
+  expect(text).toContain(`"answer":{},"images":["${img("a")}","${img("b")}","${img("c")}"]`)
 })
 
 test("クエスチョンのページは page-add では AI も作れず（作るのは question-ask）、AI は page-update で質問文と選択肢を直せる（選択肢には新しい id が振られる）", () => {

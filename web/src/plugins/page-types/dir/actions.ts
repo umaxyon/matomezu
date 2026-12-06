@@ -2,27 +2,53 @@
 // 中身ごと消す（根は消せない）・中身ごとほかのフォルダへ移す（付け替えと並びの入れ替え）・フォルダを開け閉めする・フォルダの直下を名前で並べる。
 // ページのフィールド root を書き換える。書き換えた行が紙に入らなければ断る。ディレクトリ構成図のプレゼンテーションについて来る
 import { z } from "zod"
-import type { CoreCatalog, ItemPage } from "../../../plugin-api"
-import { contentIdMaker, growOf } from "../../base"
-import { addNodes, buildPaths, changeNode, moveNode, nodeOf, removeNode, setClosed, sortFolder } from "./edit"
+import type { CoreCatalog, Declined, ItemPage } from "../../../plugin-api"
+import { contentIdMaker, declined, growOf, richText } from "../../base"
+import { addNodes, buildPaths, changeNode, moveNode, nodeOf, pathTo, removeNode, setClosed, sortFolder } from "./edit"
 import { dirFits } from "./fit"
 import { kit } from "./kit"
-import { type DirFolder, descriptionText, dirRootOf, giveIds, NewNodeSchema, newNodeOf, newNodesProblem } from "./node"
+import {
+  type DirFolder,
+  descriptionText,
+  dirRootOf,
+  giveIds,
+  NewNodeSchema,
+  nameText,
+  newNodeOf,
+  newNodesProblem,
+} from "./node"
 import { iconProblem, iconsDescription } from "./node-icon-enum"
 
 const ON_DIRS = { presentations: [kit.name("dir")] }
 
-// ページ page の根と、根を替えたページを作る関数（ディレクトリ構成図のページでなければ null）
+// ページ page の根と、根を替えたページを作る関数（ディレクトリ構成図のページでなければ断る。替えた行が紙に入らなければ断る）
 function dirOf(page: ItemPage, catalog: CoreCatalog) {
   const root = dirRootOf(page)
-  if (!root) return null
+  if (!root) return declined("the page is not a directory page")
   return {
     root,
-    put: (next: DirFolder) => {
+    put: (next: DirFolder): ItemPage | Declined => {
       const written = { ...page, root: next }
-      return dirFits(catalog, written, growOf(catalog, written), next) ? written : null
+      return dirFits(catalog, written, growOf(catalog, written), next)
+        ? written
+        : { declined: "the rows would not fit on the paper" }
     },
   }
+}
+
+// 中身 id がフォルダでないわけ（フォルダなら undefined）
+function notFolder(root: DirFolder, id: string): string | undefined {
+  const node = nodeOf(root, id)
+  if (!node) return `there is no folder or file ${id} on the page`
+  return node.kind === "folder" ? undefined : `${id} is a file, not a folder`
+}
+
+// 中身 id をフォルダ parent の index の所へ移せないわけ（moveNode が断る場合）
+function moveProblem(root: DirFolder, id: string, parent: string, index: number | undefined): string {
+  if (root.id === id) return "the root cannot be moved"
+  if (!nodeOf(root, id)) return `there is no folder or file ${id} on the page`
+  if (id === parent || pathTo(root, parent)?.some(f => f.id === id)) return `${parent} is ${id} itself or inside it`
+  return notFolder(root, parent) ?? `index ${index} is past the end of ${parent} (counted without ${id})`
 }
 
 export const NODE_ADD = kit.defineAction({
@@ -46,13 +72,15 @@ export const NODE_ADD = kit.defineAction({
   permissionScope: "page",
   run: (page, args, ctx) => {
     const dir = dirOf(page, ctx.catalog)
-    if (!dir) return null
+    if ("declined" in dir) return dir
     const problem = newNodesProblem(args.nodes, (kind, icon) => iconProblem(ctx.catalog, kind, icon))
     if (problem) return { declined: problem }
     const given = giveIds(args.nodes, contentIdMaker(page, ctx.newId))
     const next = addNodes(dir.root, args.parent, given.nodes, args.index)
-    const written = next && dir.put(next)
-    return written && { next: written, result: { nodes: given.ids } }
+    if (!next)
+      return { declined: notFolder(dir.root, args.parent) ?? `index ${args.index} is past the end of ${args.parent}` }
+    const written = dir.put(next)
+    return "declined" in written ? written : { next: written, result: { nodes: given.ids } }
   },
 })
 
@@ -65,14 +93,16 @@ export const PATHS_ADD = kit.defineAction({
   target: "page",
   args: z.strictObject({
     parent: z.string().min(1),
-    paths: z.array(z.string().min(1)).min(1),
+    paths: z.array(richText("A path; each part is a name.").min(1)).min(1),
   }),
   permissionScope: "page",
   run: (page, args, ctx) => {
     const dir = dirOf(page, ctx.catalog)
-    const built = dir && buildPaths(dir.root, args.parent, args.paths, contentIdMaker(page, ctx.newId))
-    const written = built && dir?.put(built.root)
-    return written ? { next: written, result: { ids: built.ids } } : null
+    if ("declined" in dir) return dir
+    const built = buildPaths(dir.root, args.parent, args.paths, contentIdMaker(page, ctx.newId))
+    if (!built) return { declined: notFolder(dir.root, args.parent) ?? "a path has nothing but /" }
+    const written = dir.put(built.root)
+    return "declined" in written ? written : { next: written, result: { ids: built.ids } }
   },
 })
 
@@ -85,29 +115,30 @@ export const NODE_UPDATE = kit.defineAction({
   target: "page",
   args: z.strictObject({
     node: z.string().min(1),
-    name: z.string().optional(),
+    name: nameText().optional(),
     description: descriptionText().nullable().optional(),
     icon: z.string().min(1).nullable().optional(),
   }),
   describeArgs: catalog =>
     z.strictObject({
       node: z.string().min(1),
-      name: z.string().optional(),
+      name: nameText().optional(),
       description: descriptionText().nullable().optional(),
       icon: z.string().min(1).nullable().optional().describe(iconsDescription(catalog)),
     }),
   permissionScope: "page",
   run: (page, args, ctx) => {
     const dir = dirOf(page, ctx.catalog)
-    const target = dir && nodeOf(dir.root, args.node)
+    if ("declined" in dir) return dir
+    const target = nodeOf(dir.root, args.node)
     if (target && typeof args.icon === "string") {
       const problem = iconProblem(ctx.catalog, target.kind, args.icon)
       if (problem) return { declined: problem }
     }
-    const next =
-      dir && changeNode(dir.root, args.node, { name: args.name, description: args.description, icon: args.icon })
-    const written = next && dir?.put(next)
-    return written ? { next: written, result: {} } : null
+    const next = changeNode(dir.root, args.node, { name: args.name, description: args.description, icon: args.icon })
+    if (!next) return { declined: `there is no folder or file ${args.node} on the page` }
+    const written = dir.put(next)
+    return "declined" in written ? written : { next: written, result: {} }
   },
 })
 
@@ -122,9 +153,17 @@ export const NODE_REMOVE = kit.defineAction({
   permissionScope: "page",
   run: (page, args, ctx) => {
     const dir = dirOf(page, ctx.catalog)
-    const next = dir && removeNode(dir.root, args.node)
-    const written = next && dir?.put(next)
-    return written ? { next: written, result: {} } : null
+    if ("declined" in dir) return dir
+    const next = removeNode(dir.root, args.node)
+    if (!next)
+      return {
+        declined:
+          args.node === dir.root.id
+            ? "the root cannot be removed"
+            : `there is no folder or file ${args.node} on the page`,
+      }
+    const written = dir.put(next)
+    return "declined" in written ? written : { next: written, result: {} }
   },
 })
 
@@ -143,9 +182,11 @@ export const NODE_MOVE = kit.defineAction({
   permissionScope: "page",
   run: (page, args, ctx) => {
     const dir = dirOf(page, ctx.catalog)
-    const next = dir && moveNode(dir.root, args.node, args.parent, args.index)
-    const written = next && dir?.put(next)
-    return written ? { next: written, result: {} } : null
+    if ("declined" in dir) return dir
+    const next = moveNode(dir.root, args.node, args.parent, args.index)
+    if (!next) return { declined: moveProblem(dir.root, args.node, args.parent, args.index) }
+    const written = dir.put(next)
+    return "declined" in written ? written : { next: written, result: {} }
   },
 })
 
@@ -161,9 +202,11 @@ export const FOLDER_CLOSE = kit.defineAction({
   permissionScope: "page",
   run: (page, args, ctx) => {
     const dir = dirOf(page, ctx.catalog)
-    const next = dir && setClosed(dir.root, args.folder, args.closed)
-    const written = next && dir?.put(next)
-    return written ? { next: written, result: {} } : null
+    if ("declined" in dir) return dir
+    const next = setClosed(dir.root, args.folder, args.closed)
+    if (!next) return { declined: notFolder(dir.root, args.folder) ?? `${args.folder} cannot be opened or closed` }
+    const written = dir.put(next)
+    return "declined" in written ? written : { next: written, result: {} }
   },
 })
 
@@ -178,8 +221,10 @@ export const FOLDER_SORT = kit.defineAction({
   permissionScope: "page",
   run: (page, args, ctx) => {
     const dir = dirOf(page, ctx.catalog)
-    const next = dir && sortFolder(dir.root, args.folder, args.order)
-    const written = next && dir?.put(next)
-    return written ? { next: written, result: {} } : null
+    if ("declined" in dir) return dir
+    const next = sortFolder(dir.root, args.folder, args.order)
+    if (!next) return { declined: notFolder(dir.root, args.folder) ?? `${args.folder} cannot be sorted` }
+    const written = dir.put(next)
+    return "declined" in written ? written : { next: written, result: {} }
   },
 })

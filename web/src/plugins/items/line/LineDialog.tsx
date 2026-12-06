@@ -26,9 +26,9 @@ import {
   inlineClass,
   Problem,
   pairClass,
+  RichLineInput,
   rowClass,
   Section,
-  TextField,
   useOutermostOf,
 } from "../../base/ui"
 import { LINE_UPDATE } from "./actions"
@@ -163,13 +163,7 @@ export function EditLineDialog({ args, onClose }: DialogProps<{ page: string; it
       <Form id={form} ready onSubmit={submit}>
         <Field label={t("Caption")}>
           {id => (
-            <TextField
-              id={id}
-              className={controlClass}
-              value={caption}
-              placeholder={t("None")}
-              onChange={e => setCaption(e.target.value)}
-            />
+            <RichLineInput id={id} label={t("Caption")} value={caption} placeholder={t("None")} onChange={setCaption} />
           )}
         </Field>
         {words.length > 0 && (

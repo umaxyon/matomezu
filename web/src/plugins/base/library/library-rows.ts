@@ -43,6 +43,7 @@ export interface LibraryRow {
   systemFolder?: string // システムフォルダの定義の id
   referenceBinder?: true // バインダを指す参照エントリの行
   desk?: { bird: string; palette: string } // 作業机の行: そのワークルームの鳥と配色
+  adminBook?: true // ワークルームのフォルダの直下に映した管理者のブックの行
   nothingIn?: true // 作業机の下の、中に出す物も開く物も無い行（実のブックがまだ無いワーカーブック）。薄くしない
 }
 export const NO_TITLE = ""
@@ -93,7 +94,7 @@ function referenceRowOf(library: Library, r: ReferenceEntry): LibraryRow {
 }
 
 // フォルダ folder（書庫ホーム・ゴミ箱・フォルダ・ブック・バインダ。作業机とその下の行も）の直下の行（並びの順。フォルダが無ければ空）。
-// ワークルームのフォルダの直下は、作業机（shown.desks）。バックヤードを映すシステムフォルダの直下は、そのバックヤードの中のブック（shown.backyards）
+// ワークルームのフォルダの直下は、作業机（shown.desks）と、作業机が映さない管理者のブック（shown.backyards）。バックヤードを映すシステムフォルダの直下は、そのバックヤードの中のブック（shown.backyards）
 export function rowsIn(library: Library, folder: string, naming: Naming, shown: LibraryShown): readonly LibraryRow[] {
   const under = childrenOf(library.folders, folder, shown)
   if (under === undefined) {
@@ -118,14 +119,21 @@ interface DeskChild {
 // バックヤードを映すシステムフォルダなら、そのバックヤードの中のブックを実の id のまま）。ほかのフォルダなら undefined
 export function childrenOf(folders: Folders, folder: string, shown: LibraryShown): readonly DeskChild[] | undefined {
   const { desks } = shown
-  if (systemFolderOf(folders[folder]) === WORKROOMS.id) return desks.map(deskChild)
   const yard = shownBackyardUnder(shown, folders[folder])
-  if (yard !== undefined) return entriesIn(folders, backyardIdOf(yard)).map(r => shownChild(folders, r))
+  const yardChildren = yard === undefined ? [] : entriesIn(folders, backyardIdOf(yard)).map(r => shownChild(folders, r))
+  // ワークルームのフォルダの直下に映すのは、管理者のブックだけ
+  if (systemFolderOf(folders[folder]) === WORKROOMS.id)
+    return [...desks.map(deskChild), ...yardChildren.map(asAdminBook)]
+  if (yard !== undefined) return yardChildren
   const place = deskPlaceOf(desks, folders, folder)
   if (place === undefined) return undefined
   if (place === GONE) return []
   if (place.at === "desk")
-    return [bookChild(place.desk), ...(place.desk.own ? [ownChild(place.desk, place.desk.own)] : [])]
+    return [
+      bookChild(place.desk),
+      ...(place.desk.own ? [shownBookChild(place.desk, place.desk.own, "own")] : []),
+      ...(place.desk.admin ? [shownBookChild(place.desk, place.desk.admin, "admin")] : []),
+    ]
   const real = place.real
   if (real === undefined || place.id !== folder) return []
   return entriesIn(folders, real).map(r => ({
@@ -138,6 +146,12 @@ export function childrenOf(folders: Folders, folder: string, shown: LibraryShown
     }),
   }))
 }
+
+// 行 child を、ワークルームのフォルダの直下に映した管理者のブックの行にした物
+const asAdminBook = (child: DeskChild): DeskChild => ({
+  ...child,
+  row: (library, naming) => ({ ...child.row(library, naming), adminBook: true }),
+})
 
 // 映したバックヤードの中の物 r の行（実の id のまま。表に行の無い物は中へ入れない）
 const shownChild = (folders: Folders, r: AnyEntryRef): DeskChild => ({
@@ -177,15 +191,15 @@ const bookChild = (desk: Workdesk): DeskChild => ({
   }),
 })
 
-// 作業中に、ワーカーブックの下に映すワークルーム自身のブック own の行
-const ownChild = (desk: Workdesk, own: string): DeskChild => ({
-  id: deskBookRowId(desk.room, "own"),
+// ワーカーブックの下に映す、在るブック book の行（作業中のワークルーム自身のブック own か、管理者の作業机の管理者のブック admin）
+const shownBookChild = (desk: Workdesk, book: string, which: "own" | "admin"): DeskChild => ({
+  id: deskBookRowId(desk.room, which),
   kind: "book",
   holds: true,
   row: (library, naming) => ({
     kind: "book",
-    id: deskBookRowId(desk.room, "own"),
-    title: titleOf(library, "book", own, naming) || desk.title,
+    id: deskBookRowId(desk.room, which),
+    title: titleOf(library, "book", book, naming) || desk.title,
     type: NO_TYPE,
     readable: true,
     locked: false,

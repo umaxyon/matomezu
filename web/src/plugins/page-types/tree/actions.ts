@@ -3,28 +3,40 @@
 // 根のキャプションと本文は、ページのフィールドの受け方（page-fields.ts）で base の page-update が替える。
 // ページのフィールド root を書き換える。書き換えた木が紙に入らなければ断る。ツリーのプレゼンテーションについて来る
 import { z } from "zod"
-import type { CoreCatalog, ItemPage } from "../../../plugin-api"
-import { ColorSchema, contentIdMaker, growOf, pageContext } from "../../base"
-import { addNodes, changeNode, moveNode, nodeOf, removeNode } from "./edit"
+import type { CoreCatalog, Declined, ItemPage } from "../../../plugin-api"
+import { ColorSchema, contentIdMaker, declined, growOf, pageContext } from "../../base"
+import { addNodes, changeNode, moveNode, nodeOf, pathTo, removeNode } from "./edit"
 import { treeFits } from "./fit"
 import { kit } from "./kit"
-import { giveIds, NewNodeSchema, SIDE_NAMES, type TreeRoot, treeRootOf } from "./node"
+import { captionText, giveIds, NewNodeSchema, SIDE_NAMES, type TreeRoot, treeRootOf } from "./node"
 import { NODE_SIZES } from "./size"
 
 const ON_TREES = { presentations: [kit.name("tree")] }
 
-// ページ page の根と、根を替えたページを作る関数（ツリーのページでなければ null）
+// ページ page の根と、根を替えたページを作る関数（ツリーのページでなければ断る。替えた木が紙に入らなければ断る）
 function treeOf(page: ItemPage, catalog: CoreCatalog) {
   const root = treeRootOf(page)
-  if (!root) return null
+  if (!root) return declined("the page is not a tree page")
   return {
     root,
-    put: (next: TreeRoot) => {
+    put: (next: TreeRoot): ItemPage | Declined => {
       const written = { ...page, root: next }
       const fits = treeFits(catalog, written, pageContext(catalog, written).setting, growOf(catalog, written), next)
-      return fits ? written : null
+      return fits ? written : { declined: "the tree would not fit on the paper" }
     },
   }
+}
+
+// 根でない節 id を扱えないわけ（根か、無い節）。doing は断ったこと（removed・moved）
+const notChild = (root: TreeRoot, id: string, doing: string): string =>
+  id === root.id ? `the root cannot be ${doing}` : `there is no node ${id} on the page`
+
+// 節 id を節 parent の index の所へ移せないわけ（moveNode が断る場合）
+function moveProblem(root: TreeRoot, id: string, parent: string, index: number | undefined): string {
+  if (!nodeOf(root, id)) return notChild(root, id, "moved")
+  if (id === parent || pathTo(root, parent)?.some(n => n.id === id)) return `${parent} is ${id} itself or under it`
+  if (parent !== root.id && !nodeOf(root, parent)) return `there is no node ${parent} on the page`
+  return `index ${index} is past the end of the children of ${parent} (counted without ${id})`
 }
 
 export const NODE_ADD = kit.defineAction({
@@ -42,12 +54,18 @@ export const NODE_ADD = kit.defineAction({
   permissionScope: "page",
   run: (page, args, ctx) => {
     const tree = treeOf(page, ctx.catalog)
-    if (!tree) return null
+    if ("declined" in tree) return tree
     const parent = args.parent === tree.root.id ? tree.root : nodeOf(tree.root, args.parent)
     const given = giveIds(args.nodes, contentIdMaker(page, ctx.newId), parent?.color)
     const next = addNodes(tree.root, args.parent, given.nodes, args.index)
-    const written = next && tree.put(next)
-    return written && { next: written, result: { nodes: given.ids } }
+    if (!next)
+      return {
+        declined: parent
+          ? `index ${args.index} is past the end of the children of ${args.parent}`
+          : `there is no node ${args.parent} on the page`,
+      }
+    const written = tree.put(next)
+    return "declined" in written ? written : { next: written, result: { nodes: given.ids } }
   },
 })
 
@@ -60,16 +78,24 @@ export const NODE_UPDATE = kit.defineAction({
   target: "page",
   args: z.strictObject({
     node: z.string().min(1),
-    caption: z.string().optional(),
+    caption: captionText().optional(),
     size: z.enum(NODE_SIZES).nullable().optional(),
     color: ColorSchema.nullable().optional(),
   }),
   permissionScope: "page",
   run: (page, args, ctx) => {
     const tree = treeOf(page, ctx.catalog)
-    const next = tree && changeNode(tree.root, args.node, { caption: args.caption, size: args.size, color: args.color })
-    const written = next && tree?.put(next)
-    return written ? { next: written, result: {} } : null
+    if ("declined" in tree) return tree
+    const next = changeNode(tree.root, args.node, { caption: args.caption, size: args.size, color: args.color })
+    if (!next)
+      return {
+        declined:
+          args.node === tree.root.id
+            ? "not for the root: change its caption, body and color with @matomezu/base:page-update"
+            : `there is no node ${args.node} on the page`,
+      }
+    const written = tree.put(next)
+    return "declined" in written ? written : { next: written, result: {} }
   },
 })
 
@@ -84,9 +110,11 @@ export const NODE_REMOVE = kit.defineAction({
   permissionScope: "page",
   run: (page, args, ctx) => {
     const tree = treeOf(page, ctx.catalog)
-    const next = tree && removeNode(tree.root, args.node)
-    const written = next && tree?.put(next)
-    return written ? { next: written, result: {} } : null
+    if ("declined" in tree) return tree
+    const next = removeNode(tree.root, args.node)
+    if (!next) return { declined: notChild(tree.root, args.node, "removed") }
+    const written = tree.put(next)
+    return "declined" in written ? written : { next: written, result: {} }
   },
 })
 
@@ -106,8 +134,10 @@ export const NODE_MOVE = kit.defineAction({
   permissionScope: "page",
   run: (page, args, ctx) => {
     const tree = treeOf(page, ctx.catalog)
-    const next = tree && moveNode(tree.root, args.node, args.parent, args.index, args.side)
-    const written = next && tree?.put(next)
-    return written ? { next: written, result: {} } : null
+    if ("declined" in tree) return tree
+    const next = moveNode(tree.root, args.node, args.parent, args.index, args.side)
+    if (!next) return { declined: moveProblem(tree.root, args.node, args.parent, args.index) }
+    const written = tree.put(next)
+    return "declined" in written ? written : { next: written, result: {} }
   },
 })

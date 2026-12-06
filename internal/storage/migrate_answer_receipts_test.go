@@ -18,7 +18,8 @@ func TestSubmittedSheetsBecomeReceipts(t *testing.T) {
 			('s1', '{"id":"s1","book":"b1","binder":"q","workroom":"w1","state":"submitted","answers":{"p2":{"text":"なし"},"p1":{"chosen":["o2"],"text":"右"},"p9":{"text":"古い"}},"openedAt":"2026-12-01T00:00:00.000Z","settledAt":"2026-12-01T01:00:00.000Z"}', 1, 'x'),
 			('s2', '{"id":"s2","book":"b1","binder":"q9","workroom":"w1","state":"cancelled","answers":{},"openedAt":"2026-12-02T00:00:00.000Z"}', 1, 'x')`,
 		`INSERT INTO folders VALUES
-			('q', '{"folderRole":"binder","id":"q","title":"配置の相談","pageType":"@matomezu/question:question","lineup":[{"kind":"page","id":"p1"},{"kind":"page","id":"p2"}]}', 1, 'x')`,
+			('q', '{"folderRole":"binder","id":"q","title":"配置の相談","pageType":"@matomezu/question:question","lineup":[{"kind":"page","id":"p1"},{"kind":"page","id":"p2"}]}', 1, 'x'),
+			('q9', '{"folderRole":"binder","id":"q9","title":"名前の相談","pageType":"@matomezu/question:question","lineup":[]}', 1, 'x')`,
 		`INSERT INTO pages VALUES
 			('p1', '{"kind":"page","id":"p1","title":"配置","choices":{"pick":"one","options":[{"id":"o1","label":"左"},{"id":"o2","label":"右"}]}}', 1, 'x'),
 			('p2', '{"kind":"page","id":"p2","title":"名前"}', 1, 'x')`,

@@ -27,6 +27,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/engine"
 )
 
 // Welcome は、フックが利用者に伝える「参加しました」の 1 人分
@@ -79,15 +80,15 @@ func (h *Hub) joinedTextHeld(s participantRecord, rooms []workroomRecord, limit 
 		// 前の会話から移したときは頭に carriedText が付くので、それも数えて収める
 		budget = limit - utf8.RuneCountInString(carriedText+"\n"+text+"\n")
 	}
-	if b := h.joinedBriefingHeld(s.Workroom, budget); b != "" {
+	if b := h.joinedBriefingHeld(s.Workroom, budget, engine.BriefingAll); b != "" {
 		text += "\n" + b
 	}
 	return text
 }
 
 // joinedBriefingHeld は、ワークルーム room の AI に、参加を伝える文に続けて渡す文（engine.JoinedBriefing。ワークルーム自身のワーカーブックのノートなど）。
-// budget はこの文に使える字数。ワークルームに入っていない・エンジンが答えなければ空（h.mu を持って呼ぶ）
-func (h *Hub) joinedBriefingHeld(room string, budget int) string {
+// budget はこの文に使える字数、part は組む所。ワークルームに入っていない・エンジンが答えなければ空（h.mu を持って呼ぶ）
+func (h *Hub) joinedBriefingHeld(room string, budget int, part engine.BriefingPart) string {
 	if room == "" {
 		return ""
 	}
@@ -98,7 +99,7 @@ func (h *Hub) joinedBriefingHeld(room string, budget int) string {
 		}
 		return e.body, true
 	}
-	text, err := h.engine.JoinedBriefing(h.settings, room, h.folderRowsHeld(), max(budget, 0), recordSource{h}, bookOf)
+	text, err := h.engine.JoinedBriefing(h.settings, room, h.folderRowsHeld(), max(budget, 0), part, recordSource{h}, bookOf)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "could not tell the workroom", room, "what its own book holds:", err)
 		return ""

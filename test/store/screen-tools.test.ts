@@ -102,7 +102,7 @@ test("道具を替えるコマンドは、呼ばれたスクリーンの道具�
   expect(m.actions.command(center, "@matomezu/base:tool-next")).toBe(false)
 })
 
-test("鳥は、見せているレコードに伝言を付けられるときだけ使える: 参加中の AI がいなければ使えず、いれば使える。閉じたプロジェクトでも使える", () => {
+test("鳥は、見せているレコードに伝言を付けられるときだけ使える: ワークルームが無ければ使えず、在れば使える。閉じたプロジェクトでも使える", () => {
   const { m, at, perform, project, tools } = showing()
   m.actions.command(at, "@matomezu/base:tool-set", BIRD)
   expect(tools()?.[SET]).toBeUndefined()

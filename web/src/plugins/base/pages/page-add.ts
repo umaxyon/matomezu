@@ -141,9 +141,6 @@ export function withNewPage<B extends StageLineup>(
   }
 }
 
-// 書けなかったこと（ワーカーブックを変えられないなど。プラグイン API の関数が返す）
-export const CANNOT_WRITE = "cannot-write"
-
 // 書けなかったわけ（プラグイン API の関数が返す）: declined は AI への説明に載る英語の文。アクションの run は、そのまま断りとして返せる
 export interface NotWritten {
   declined: string

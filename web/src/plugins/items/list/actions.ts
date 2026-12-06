@@ -33,7 +33,8 @@ export const ROW_ADD = kit.defineAction({
   run: (page, args, ctx) => {
     const list = findList(page, args.list)
     const props = RowPropsSchema.safeParse(args.props ?? {})
-    if (!list || !props.success) return null
+    if (!list || !props.success)
+      return { declined: !list ? `there is no list ${args.list} on the page` : "the props do not fit a row of a list" }
     const row = { id: nextItemId(page, ctx.newId), item: ROW_ITEM, props: props.data }
     const next = withList(page, { ...list, children: [...rowsOf(list), row] })
     return { next, result: { row: row.id } }
@@ -64,10 +65,13 @@ export const ROW_UPDATE = kit.defineAction({
   run: (page, args) => {
     const list = findList(page, args.list)
     const now = list && rowsOf(list).find(r => r.id === args.row)
-    if (!list || !now) return null
+    if (!list || !now)
+      return {
+        declined: !list ? `there is no list ${args.list} on the page` : `list ${args.list} has no row ${args.row}`,
+      }
     const merged = Object.fromEntries(Object.entries({ ...now.props, ...args.props }).filter(([, v]) => v !== null))
     const props = RowPropsSchema.safeParse(merged)
-    if (!props.success) return null
+    if (!props.success) return { declined: "the props would not fit a row of a list" }
     const children = rowsOf(list).map(r => (r.id === args.row ? { ...r, props: props.data } : r))
     return { next: withList(page, { ...list, children }), result: {} }
   },
@@ -88,7 +92,12 @@ export const ROW_REMOVE = kit.defineAction({
   run: (page, args) => {
     const list = findList(page, args.list)
     const rows = list ? rowsOf(list) : []
-    if (!list || !args.rows.every(id => rows.some(r => r.id === id))) return null
+    if (!list || !args.rows.every(id => rows.some(r => r.id === id)))
+      return {
+        declined: !list
+          ? `there is no list ${args.list} on the page`
+          : `list ${args.list} has no row ${args.rows.filter(id => !rows.some(r => r.id === id)).join(", ")}`,
+      }
     const children = rows.filter(r => !args.rows.includes(r.id))
     return { next: withList(page, { ...list, children }), result: {} }
   },
@@ -110,7 +119,14 @@ export const ROW_CHECK = kit.defineAction({
   permissionScope: { item: "list" },
   run: (page, args) => {
     const list = findList(page, args.list)
-    if (!list?.props.checklist || !rowsOf(list).some(r => r.id === args.row)) return null
+    if (!list?.props.checklist || !rowsOf(list).some(r => r.id === args.row))
+      return {
+        declined: !list
+          ? `there is no list ${args.list} on the page`
+          : !list.props.checklist
+            ? `list ${args.list} is not a checklist (set its checklist prop to true first)`
+            : `list ${args.list} has no row ${args.row}`,
+      }
     const children = rowsOf(list).map(r =>
       r.id === args.row ? { ...r, props: { ...r.props, checked: args.checked } } : r,
     )
@@ -136,7 +152,12 @@ export const ROW_LINES = kit.defineAction({
   run: (page, args) => {
     const list = findList(page, args.list)
     const rows = list ? rowsOf(list) : []
-    if (!list || !(args.rows ?? []).every(id => rows.some(r => r.id === id))) return null
+    if (!list || !(args.rows ?? []).every(id => rows.some(r => r.id === id)))
+      return {
+        declined: !list
+          ? `there is no list ${args.list} on the page`
+          : `list ${args.list} has no row ${(args.rows ?? []).filter(id => !rows.some(r => r.id === id)).join(", ")}`,
+      }
     return { next: withList(page, withRowLines(list, args.lines, args.rows)), result: {} }
   },
 })
@@ -160,14 +181,21 @@ export const ROW_MOVE = kit.defineAction({
   run: (page, args) => {
     const from = findList(page, args.list)
     const moving = from && rowsOf(from).find(r => r.id === args.row)
-    if (!from || !moving || args.before === args.row) return null
+    if (!from || !moving || args.before === args.row)
+      return {
+        declined: !from
+          ? `there is no list ${args.list} on the page`
+          : !moving
+            ? `list ${args.list} has no row ${args.row}`
+            : "a row cannot be moved before itself",
+      }
     const rest = rowsOf(from).filter(r => r.id !== args.row)
     const left = withList(page, { ...from, children: rest })
     const to = findList(left, args.to ?? args.list)
-    if (!to) return null
+    if (!to) return { declined: `there is no list ${args.to ?? args.list} on the page` }
     const target = rowsOf(to)
     const at = args.before === undefined ? target.length : target.findIndex(r => r.id === args.before)
-    if (at < 0) return null
+    if (at < 0) return { declined: `list ${args.to ?? args.list} has no row ${args.before}` }
     const { checked, ...plain } = moving.props
     const row = to.props.checklist || checked === undefined ? moving : { ...moving, props: plain as RowProps }
     const children = [...target.slice(0, at), row, ...target.slice(at)]

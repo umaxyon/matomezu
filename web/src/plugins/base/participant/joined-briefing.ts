@@ -1,9 +1,11 @@
 // 参加した AI に、参加を伝える文に続けて渡す、ワークルーム自身のワーカーブックの中身（参加のときと、前の会話から移したときだけ常駐が引く。read_folder では引かない）:
 // タイプの定義の aiJoinedPage を書いたページはその文を（上限を超えていれば id と字数だけ）、ほかのページとバインダは名前と id を。
 // 対象の定義の aiJoinedWorkroom の文（そのワークルームが片付けた作業や、答えを待つ物など）も続ける。管理者のワークルームには、各ワークルームの作業と、
-// aiJoinedPage を書いたページの id と字数の一覧も添える
+// aiJoinedPage を書いたページの id と字数の一覧も添え、バックヤードの定義が aiJoinedAdmin を名乗ったバックヤードのブックの、aiJoinedPage を書いたページも
+// （whole なら中身ごと、listed なら名前・id・字数だけ）渡す（管理者ノートなど、管理者が替わっても渡る物）
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Folders } from "../../../core/folders"
+import { backyardIdOf } from "../../../core/folders"
 import { translate } from "../../../core/i18n/i18n"
 import { idInText } from "../../../core/id-in-text"
 import { type RecordReader, type RecordSource, readerOf } from "../../../core/record-source"
@@ -34,6 +36,10 @@ declare module "../../../core/catalog" {
   interface PageTypeExtras {
     // 参加した AI に、ワークルーム自身のワーカーブックのこのタイプのページを中身ごと渡す（無ければ名前と id だけ）
     aiJoinedPage?: AiJoinedPage
+  }
+  interface BackyardExtras {
+    // 管理者のワークルームの AI に、参加を伝える文で、中のブックの aiJoinedPage を書いたページを渡す形: 中身ごと（whole）か、ブックとページの名前・id・字数だけ（listed）
+    aiJoinedAdmin?: "whole" | "listed"
   }
   interface SubjectExtras {
     // 参加した AI に、ワークルーム workroom について添える英語の文（そのワークルームが片付けた作業や、出して利用者の答えを待つ物など。無ければ undefined）。
@@ -103,15 +109,30 @@ function fitted(units: readonly Unit[], budget: number): string {
 // 落とした区切りの代わりに置く文（what は何を落としたか、size はその字数）
 const leftOut = (what: string, size: number) => `(${what}: ${size} characters, left out here for length.)`
 
+// 参加の文のどこまでを組むか: all は全部、role はワークルームの役で変わる部分（管理者の部分）だけ（常駐メッセージの briefing に続ける物）
+export type BriefingPart = "all" | "role"
+
 // ワークルーム room の AI に、参加を伝える文に続けて渡す英語の文（ワークルーム自身のワーカーブックが無く、添える文も無ければ空）。
-// 字数 budget に収まるよう、長い区切りから中身を落とし、ページなら id と字数と「read_page で読む」だけにする
+// 字数 budget に収まるよう、長い区切りから中身を落とし、ページなら id と字数と「read_page で読む」だけにする。part が role なら、役で変わる部分だけ
 export function joinedBriefingIn(
   catalog: CoreCatalog,
   inputs: JoinedInputs,
   room: string,
   admin: boolean,
   budget: number = Number.POSITIVE_INFINITY,
+  part: BriefingPart = "all",
 ): string {
+  const units: Unit[] = part === "all" ? workroomUnits(catalog, inputs, room) : []
+  if (admin) units.push(...adminRoleUnits(catalog, inputs))
+  if (units.length === 0) return ""
+  units.push({
+    full: "All of this is already in your context: do not read it again, and do not repeat it to the user.",
+  })
+  return fitted(units, budget)
+}
+
+// ワークルーム room の、役に依らない区切り: ワークルーム自身のワーカーブックの物と、種類が aiJoinedWorkroom で添える文
+function workroomUnits(catalog: CoreCatalog, inputs: JoinedInputs, room: string): Unit[] {
   const units: Unit[] = []
   const own = ownBookOf(inputs, room)
   if (own) units.push(...ownBookUnits(catalog, inputs, own))
@@ -123,19 +144,19 @@ export function joinedBriefingIn(
         short: leftOut(`What ${translate(catalog.messages, "en", s.title)} tells`, lengthOf(text)),
       })
   }
-  if (admin) {
-    const rooms = workroomsText(catalog, inputs)
-    if (rooms)
-      units.push({
-        full: rooms,
-        short: leftOut("The list of the workrooms for you as the administrator", lengthOf(rooms)),
-      })
-  }
-  if (units.length === 0) return ""
-  units.push({
-    full: "All of this is already in your context: do not read it again, and do not repeat it to the user.",
-  })
-  return fitted(units, budget)
+  return units
+}
+
+// 管理者のワークルームに渡す区切り: 管理者に渡すページの物と、各ワークルームの作業の一覧
+function adminRoleUnits(catalog: CoreCatalog, inputs: JoinedInputs): Unit[] {
+  const units = adminUnits(catalog, inputs)
+  const rooms = workroomsText(catalog, inputs)
+  if (rooms)
+    units.push({
+      full: rooms,
+      short: leftOut("The list of the workrooms for you as the administrator", lengthOf(rooms)),
+    })
+  return units
 }
 
 // ワークルーム自身のワーカーブック own の区切り: 中身ごと渡すページと、ほかのページ・バインダの名前と id
@@ -174,6 +195,44 @@ function ownBookUnits(catalog: CoreCatalog, inputs: JoinedInputs, own: { id: str
     units.push({
       full: `Its other pages: ${others.join(", ")}.`,
       short: `It has ${others.length} other pages and binders: read the book with read_book.`,
+    })
+  return units
+}
+
+// 管理者のワークルームに渡す、aiJoinedAdmin を名乗ったバックヤードのブックのページの区切り（中身ごとの物と、名前・id・字数の一覧）
+function adminUnits(catalog: CoreCatalog, inputs: JoinedInputs): Unit[] {
+  const whole: Unit[] = []
+  const listed: string[] = []
+  for (const yard of catalog.backyards.values()) {
+    if (yard.aiJoinedAdmin === undefined) continue
+    const folder = inputs.folders[backyardIdOf(yard.id)]
+    for (const ref of folder?.lineup ?? []) {
+      const book = inputs.bookOf(ref.id)
+      if (!book) continue
+      for (const entry of book.lineup as readonly PageJson[]) {
+        if (entry.kind !== "page") continue
+        const joined = joinedPageOf(catalog, inputs, entry)
+        if (!joined) continue
+        const id = idInText(String(entry.id))
+        if (yard.aiJoinedAdmin === "listed") {
+          listed.push(`${book.title} / ${titleOf(entry)} ${id} (${joined.characters} characters)`)
+          continue
+        }
+        const bySize = (why: string) =>
+          `${titleOf(entry)} (page ${id}) has ${joined.characters} characters${why}: read it with read_page.`
+        whole.push(
+          joined.characters > joined.limit
+            ? { full: bySize(`, over its limit of ${joined.limit}`) }
+            : { full: joined.text, short: bySize("") },
+        )
+      }
+    }
+  }
+  const units: Unit[] = whole.length > 0 ? [{ full: "Kept for whoever is the administrator:" }, ...whole] : []
+  if (listed.length > 0)
+    units.push({
+      full: `Also kept for the administrator, as book / page (read one with read_page when you work on what its book is for): ${listed.join(", ")}.`,
+      short: leftOut("The list of the pages kept for the administrator", lengthOf(listed.join(", "))),
     })
   return units
 }

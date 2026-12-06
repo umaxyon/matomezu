@@ -7,6 +7,7 @@ import { LockIcon } from "../lock/LockIcon"
 import { FileIcon } from "../pages/FileIcon"
 import { pageTypeIconOf } from "../pages/page-type-icon"
 import { ReferenceIcon } from "../pages/ReferenceIcon"
+import { CrownIcon } from "../participant/AdminCrown"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { BookIcon, BookOpenIcon } from "../utils/book-icons"
 import { DocumentsFolderIcon, FolderIcon, FolderOpenIcon, WorkroomsFolderIcon } from "../utils/folder-icons"
@@ -55,13 +56,15 @@ export const LIBRARY_SYSTEM_FOLDER_ICONS = {
 }
 
 // 作業机はそのワークルームの鳥の顔、システムフォルダ・ページ・バインダはプラグインが名乗った絵。
-// 本と通常のフォルダはツリーの開閉で絵を替える。ロック中のページ・ブックは右上に小さな鍵を重ねる
+// 本と通常のフォルダはツリーの開閉で絵を替える。ロック中のページ・ブックは右上に小さな鍵を、ワークルームのフォルダの直下に映した管理者のブックは左上に薄い王冠を重ねる
 export function RowIcon({
   row,
   className,
   open = false,
 }: {
-  row: Pick<LibraryRow, "kind" | "type" | "systemFolder" | "desk" | "referenceBinder"> & { locked?: boolean }
+  row: Pick<LibraryRow, "kind" | "type" | "systemFolder" | "desk" | "referenceBinder" | "adminBook"> & {
+    locked?: boolean
+  }
   className: string | undefined
   open?: boolean
 }) {
@@ -90,6 +93,11 @@ export function RowIcon({
   return (
     <span className={picture === undefined ? className : `${className} ${styles.typed}`}>
       {picture ?? (row.kind === "reference" ? null : iconOf(row.kind))}
+      {row.adminBook && (
+        <span className={styles.rowCrown}>
+          <CrownIcon width={className === styles.bigIcon ? 18 : 9} gold />
+        </span>
+      )}
       {row.locked && (
         <span className={styles.lock}>
           <LockIcon />

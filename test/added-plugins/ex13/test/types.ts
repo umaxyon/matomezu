@@ -12,7 +12,7 @@ export const TYPE_CHECKS = [
     args: z.strictObject({}),
     // @ts-expect-error text は索引キーでない
     reads: () => [{ subject: MEMO.id, where: [{ key: "text", eq: "a" }] }],
-    run: () => null,
+    run: () => ({ declined: "this action only checks the types" }),
   }),
   kit.defineAction({
     id: "t2",
@@ -22,7 +22,7 @@ export const TYPE_CHECKS = [
     args: z.strictObject({}),
     // @ts-expect-error board は字の索引キー
     reads: () => [{ subject: MEMO.id, where: [{ key: "board", eq: 1 }] }],
-    run: () => null,
+    run: () => ({ declined: "this action only checks the types" }),
   }),
   kit.defineSubject({
     id: "t3",

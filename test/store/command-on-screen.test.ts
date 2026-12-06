@@ -122,7 +122,7 @@ test("同じ id を、ステージからはステージの定義で、スクリ�
 test("スクリーンの定義の問い: 名乗った引数はそのレコードで、分からなければ toolsOn の答えで問う。参加中の AI がいない・ビジターの窓では押せない", () => {
   const { m, at, lane, tellId } = world()
   const note = (workroom: string) => ({ workroom, anchors: [lane], text: "見て" })
-  // 参加中の AI がいなければ（recipient-present）、引数が分からなくても、名乗っても押せない
+  // ワークルームが無ければ（recipient-present）、引数が分からなくても、名乗っても押せない
   expect(call(m, at, tellId)).toBe(false)
   expect(call(m, at, tellId, note("nobody"))).toBe(false)
   const room = joinedWorkroom(m)

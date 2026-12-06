@@ -72,7 +72,7 @@ test("置くときに渡した項目を箱に入れ、書かなかった項目�
     { item: "@matomezu/box:shape-nest-box", at, props: { text: "x" } },
     { page: "p1" },
   )
-  expect(bad).toEqual({ ok: false, reason: "refused" })
+  expect(bad).toMatchObject({ ok: false, reason: "refused" })
 })
 
 test("紙から少しでもはみ出す所では置かず、置こうとしたままにする", () => {
@@ -113,7 +113,7 @@ test("ブックで使えないアイテムは置けない", () => {
     { item: "shape.nope", at: { x: 0, y: 0 } },
     { page: "p1" },
   )
-  expect(done).toEqual({ ok: false, reason: "refused" })
+  expect(done).toMatchObject({ ok: false, reason: "refused" })
 })
 
 test("動かすのは画面の上で動いた量を倍率で割った量。はみ出すなら、紙の端まで寄せて動かす", () => {

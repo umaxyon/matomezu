@@ -20,7 +20,8 @@ export const WAIT_ALLOW = kit.defineAction({
   args: z.strictObject({}),
   run: (library, _args, ctx) => {
     const room = workroomOfActor(ctx.actor)
-    if (room === NO_WORKROOM) return null
+    if (room === NO_WORKROOM)
+      return { declined: "you are not in a workroom: only an AI in a workroom waits with leave" }
     const record = workroomIn(readerIn(ctx), room)
     if (!record?.work) return { declined: "your workroom has no current work" }
     return {

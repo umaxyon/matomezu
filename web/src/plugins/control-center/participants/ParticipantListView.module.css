@@ -90,6 +90,15 @@
 .crownMark svg {
   stroke: var(--crown-line);
 }
+/* 管理者のブックの本（名前の右） */
+.adminBook {
+  display: flex;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
 .detail {
   font-size: 11px;
   color: var(--skin-text-muted);

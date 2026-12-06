@@ -12,6 +12,7 @@ import { MENU_MESSAGES } from "./context-menu/messages"
 import { CORNER_MESSAGES } from "./corner-status/messages"
 import { DIALOG_MESSAGES } from "./dialog-host/messages"
 import { HISTORY_MESSAGES } from "./history/messages"
+import { IMAGE_ATTACH_MESSAGES } from "./image-attach/messages"
 import { ITEM_PARTS_MESSAGES } from "./item-parts/messages"
 import { LEFT_SIDE_PANEL_MESSAGES } from "./left-side-panel/messages"
 import { LIBRARY_MESSAGES } from "./library/messages"
@@ -75,6 +76,7 @@ export const BASE_MESSAGES = joinMessages(
   MARK_MESSAGES,
   RIGHT_SIDE_PANEL_MESSAGES,
   LEFT_SIDE_PANEL_MESSAGES,
+  IMAGE_ATTACH_MESSAGES,
   MAIL_MESSAGES,
   ANSWER_SHEET_MESSAGES,
   CLOSE_REQUEST_MESSAGES,

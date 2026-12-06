@@ -56,7 +56,7 @@ test("一覧が対象のアクションのあとにも、ノーマライズス�
 test("一覧が対象のアクションでも、ページのタイプは作ったあと変えられない（refused）", () => {
   const { actions, page, at } = ready()
   const pages = { [page]: { fields: { type: { set: "@matomezu/flowchart:flowchart", was: at().type } } } }
-  expect(actions.perform(REVERT, { outermosts: [{ kind: "book", id: "b1" }], pages, folders: {} })).toEqual({
+  expect(actions.perform(REVERT, { outermosts: [{ kind: "book", id: "b1" }], pages, folders: {} })).toMatchObject({
     ok: false,
     reason: "refused",
   })
@@ -77,7 +77,7 @@ test("一覧が対象のアクションのあとに、ブックの外のバイ�
   const move = (entry: string, into: string) =>
     actions.perform("@matomezu/base:entry-move", { entry, into, onConflict: "refuse" })
   const refused = { ok: false, reason: "refused" } as const
-  expect(move("s1", "z")).toEqual(refused)
+  expect(move("s1", "z")).toMatchObject(refused)
   expect(move("s1", "y").ok).toBe(true)
   expect(state.getState().folders.y?.lineup.map(r => r.id)).toEqual(["t1", "s1"])
   expect(move("s2", "y").ok).toBe(true)
@@ -96,6 +96,6 @@ test("一覧が対象のアクションで、ブックの外のバインダの�
     pages: { s1: { fields: { orientation: { set: to, was } } } },
     folders: {},
   })
-  expect(store.actions.perform(REVERT, turned("portrait", "landscape"))).toEqual({ ok: false, reason: "refused" })
+  expect(store.actions.perform(REVERT, turned("portrait", "landscape"))).toMatchObject({ ok: false, reason: "refused" })
   expect(store.state.getState().pages.s1?.orientation).toBe("landscape")
 })

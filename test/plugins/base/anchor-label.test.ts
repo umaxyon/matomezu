@@ -104,3 +104,28 @@ test("スパンは、名指したページの字（続く空白は 1 つに）�
   expect(anchorLabel(CORE_CATALOG, pagesOf(book), { field: "text", start: 4, end: 6 }, "m1")).toEqual({ text: "ここ" })
   expect(anchorLabel(CORE_CATALOG, pagesOf(book), { field: "text", start: 4, end: 40 }, "m1")).toBeNull()
 })
+
+test("スパンは、タイプの spanLabelOf が返す画面に見える字。空ならスパンの字。書かないタイプはスパンの字のまま（文字の装飾も外さない）", () => {
+  const book = testBook("b1", "見本", [
+    testPage("@matomezu/markdown:markdown", "m1", { text: "# 見出し\n\n**太字** と {a:b} と \\*\n\n次の  段落" }),
+    testPage("@matomezu/html:html", "h1", { html: "<p>A &amp; <b>B</b></p>" }),
+  ])
+  const pages = pagesOf(book)
+  const md = "# 見出し\n\n**太字** と {a:b} と \\*\n\n次の  段落"
+  const at = (s: string) => ({ field: "text", start: md.indexOf(s), end: md.indexOf(s) + s.length })
+  expect(anchorLabel(CORE_CATALOG, pages, at("# 見出し\n\n**太字** と {a:b} と \\*"), "m1")).toEqual({
+    text: "見出し 太字 と {a:b} と *",
+  })
+  expect(anchorLabel(CORE_CATALOG, pages, at(" と {a:b} と \\*\n\n次の  段"), "m1")).toEqual({
+    text: "と {a:b} と * 次の 段",
+  })
+  // エスケープを含む字に一部だけかかれば、その字は入れない
+  expect(anchorLabel(CORE_CATALOG, pages, at("\\*\n\n次の"), "m1")).toEqual({ text: "次の" })
+  expect(anchorLabel(CORE_CATALOG, pages, at("**"), "m1")).toEqual({ text: "**" })
+  expect(anchorLabel(CORE_CATALOG, pages, { field: "html", start: 3, end: 18 }, "h1")).toEqual({ text: "A & B" })
+  const custom = { ...CORE_CATALOG, pageTypes: new Map(CORE_CATALOG.pageTypes) }
+  const markdown = custom.pageTypes.get("@matomezu/markdown:markdown")
+  if (!markdown) throw new Error("no markdown")
+  custom.pageTypes.set("@matomezu/markdown:markdown", { ...markdown, spanLabelOf: undefined })
+  expect(anchorLabel(custom, pages, at("**太字** と {a:b}"), "m1")).toEqual({ text: "**太字** と {a:b}" })
+})
