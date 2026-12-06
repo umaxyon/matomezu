@@ -17,7 +17,7 @@ import {
 } from "./edit"
 import { GROW } from "./grow"
 import { kit } from "./kit"
-import { treeRootOf } from "./node"
+import { type NewNode, treeRootOf } from "./node"
 import { EDIT_TOOL } from "./tools"
 import { NODE_SIZE_DIALOG, TREE_KEY_SCOPE, TREE_PAGE_SETTINGS_DIALOG } from "./tree"
 import { PAGE_UPDATE } from "./write"
@@ -31,7 +31,7 @@ export function treeAt(ctx: CommandContext) {
   return { page, root, grow: settingValue(ctx.catalog, page, GROW) }
 }
 
-const editingTree = (ctx: CommandContext) => ctx.stage.tool === EDIT_TOOL.id && hasOpenedPage(ctx)
+export const editingTree = (ctx: CommandContext) => ctx.stage.tool === EDIT_TOOL.id && hasOpenedPage(ctx)
 
 export const NODE_SELECT_MOVE = kit.defineCommand({
   id: "node-select-move",
@@ -74,7 +74,51 @@ export const NODE_EDIT = kit.defineCommand({
   when: editingTree,
 })
 
-// 選んでいる節に、空の子（kind child）か、すぐ後ろの兄弟（kind after）を足して選び、その場で書き始めるコマンド。紙に入らず断られたら、トーストで知らせる
+type CommandOps = Parameters<(typeof NODE_EDIT)["run"]>[1]
+type OpenedTree = NonNullable<ReturnType<typeof treeAt>>
+
+// 開いているツリーに、アクション node-add で節を足し、足した最初の節 added を受ける（常駐へ送ったなら、常駐が足したあとで）。紙に入らず断られたら、トーストで知らせる
+export function addNodesTo(
+  ctx: CommandContext,
+  a: CommandOps,
+  tree: OpenedTree,
+  args: { parent: string; index?: number; nodes: NewNode[] },
+  then: (added: string) => void,
+): void {
+  const done = a.perform(NODE_ADD.id, args, { page: tree.page.id })
+  const cannot = (why: { reason: string; permission?: string }) => {
+    a.showToast({
+      kind: "warn",
+      message: refusalMessage(ctx.catalog, why, kit.message("Does not fit on the paper")),
+    })
+  }
+  if (!done.ok) {
+    cannot(done)
+    return
+  }
+  whenPerformed(done, made => {
+    const added = made.nodes[0]?.id
+    if (added) then(added)
+    else cannot({ reason: "refused" })
+  })
+}
+
+// 選んでいる節を子孫ごと消し、前の兄弟（無ければ親）を選ぶ（根なら何もしない）。消せたか
+export function removeSelected(ctx: CommandContext, a: CommandOps, tree: OpenedTree): boolean {
+  const node = selectedIn(tree.root, ctx.stage.selection)
+  const next = afterRemove(tree.root, tree.grow, node)
+  if (!next || !a.perform(NODE_REMOVE.id, { node }, { page: tree.page.id }).ok) return false
+  a.select([next])
+  return true
+}
+
+// その場の編集中でなく、選んでいる節が根でない（根を選んでいるときは出さないコマンドの when）
+export const childSelected = (ctx: CommandContext) => {
+  const tree = editingTree(ctx) && ctx.stage.editing === "none" ? treeAt(ctx) : null
+  return tree !== null && selectedIn(tree.root, ctx.stage.selection) !== tree.root.id
+}
+
+// 選んでいる節に、空の子（kind child）か、すぐ後ろの兄弟（kind after）を足して選び、その場で書き始めるコマンド
 function addCommand<const Id extends string>(
   id: Id,
   title: "Add child" | "Add sibling after",
@@ -91,17 +135,7 @@ function addCommand<const Id extends string>(
       if (!tree) return
       const plus = keyPlus(tree.root, tree.grow, selectedIn(tree.root, ctx.stage.selection), kind)
       if (!plus) return
-      const done = a.perform(NODE_ADD.id, addArgs(plus), { page: tree.page.id })
-      const cannot = (why: { reason: string; permission?: string }) =>
-        a.showToast({
-          kind: "warn",
-          message: refusalMessage(ctx.catalog, why, kit.message("Does not fit on the paper")),
-        })
-      if (!done.ok) return cannot(done)
-      // 常駐へ送ったなら、常駐が足したあとで選ぶ
-      whenPerformed(done, made => {
-        const added = made.nodes[0]?.id
-        if (!added) return cannot({ reason: "refused" })
+      addNodesTo(ctx, a, tree, addArgs(plus), added => {
         a.select([added])
         a.setEditing(ADDED_EDIT)
       })
@@ -118,10 +152,7 @@ export const NODE_ADD_CHILD = addCommand(
 )
 
 // 根を選んでいるときは出さない
-export const NODE_ADD_SIBLING = addCommand("node-add-sibling", "Add sibling after", "after", ctx => {
-  const tree = editingTree(ctx) && ctx.stage.editing === "none" ? treeAt(ctx) : null
-  return tree !== null && selectedIn(tree.root, ctx.stage.selection) !== tree.root.id
-})
+export const NODE_ADD_SIBLING = addCommand("node-add-sibling", "Add sibling after", "after", childSelected)
 
 // 選んでいる節を子孫ごと消し、前の兄弟（無ければ親）を選ぶ（根を選んでいるときと、その場の編集中は出さない）
 export const NODE_DELETE = kit.defineCommand({
@@ -131,16 +162,9 @@ export const NODE_DELETE = kit.defineCommand({
   title: "Delete",
   run: (ctx, a) => {
     const tree = treeAt(ctx)
-    if (!tree) return
-    const node = selectedIn(tree.root, ctx.stage.selection)
-    const next = afterRemove(tree.root, tree.grow, node)
-    if (!next) return
-    if (a.perform(NODE_REMOVE.id, { node }, { page: tree.page.id }).ok) a.select([next])
+    if (tree) removeSelected(ctx, a, tree)
   },
-  when: ctx => {
-    const tree = editingTree(ctx) && ctx.stage.editing === "none" ? treeAt(ctx) : null
-    return tree !== null && selectedIn(tree.root, ctx.stage.selection) !== tree.root.id
-  },
+  when: childSelected,
 })
 
 // 選んでいる子の節の大きさの選び方を変えるダイアログを開く（根を選んでいるときと、その場の編集中は出さない。根はページの設定で変える）
@@ -157,10 +181,7 @@ export const NODE_SIZE_EDIT = kit.defineCommand({
       node: selectedIn(tree.root, ctx.stage.selection),
     })
   },
-  when: ctx => {
-    const tree = editingTree(ctx) && ctx.stage.editing === "none" ? treeAt(ctx) : null
-    return tree !== null && selectedIn(tree.root, ctx.stage.selection) !== tree.root.id
-  },
+  when: childSelected,
 })
 
 // 選んでいる節（根も）の色を選び始める（その場の編集 NODE_COLOR_PICK。節のそばに出す色のスタンドはビューが出す。その場の編集中は出さない）
