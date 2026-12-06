@@ -507,11 +507,13 @@ export function serverClient(net: Net = browserNet): HostClient {
   const carry = (notice?: UnreadableNotice) => {
     const unfinished = instance?.unfinishedToCarry() ?? carriedIn
     const bulks = queue.unconfirmed()
+    // データの形を知らせない常駐につないだ窓のバルクは、次の窓が形を比べられないので運ばず、数だけ運ぶ
+    const lost = dropped + (build ? 0 : bulks.length)
     const carried: Partial<Carried> = {
       ...(notice ? { notice } : {}),
       ...(unfinished.length ? { unfinished } : {}),
       ...(build && bulks.length ? { unconfirmed: { dataVersion: build.dataVersion, bulks } } : {}),
-      ...(dropped ? { dropped } : {}),
+      ...(lost ? { dropped: lost } : {}),
     }
     return Object.keys(carried).length > 0 ? JSON.stringify(carried) : undefined
   }

@@ -299,3 +299,15 @@ test("運ぶ物が置き場に入らなければ、アクションバルクを�
     { notice: carried.notice, dropped: 1 },
   ])
 })
+
+test("データの形を知らせない常駐につないだ窓は、アクションバルクを運ばずに数だけ運び、読み直した窓がトーストで知らせる", async () => {
+  const s = await connected()
+  s.answer.perform = () => null
+  place(s.store)
+  await flush()
+  const carried = s.leave()
+  expect(JSON.parse(carried ?? "{}")).toEqual({ dropped: 1 })
+  const after = await opened(carried)
+  expect(after.performs()).toEqual([])
+  expect(after.store.state.getState().toasts.map(t => t.message)).toEqual(["An edit could not be saved"])
+})
