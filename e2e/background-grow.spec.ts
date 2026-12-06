@@ -17,10 +17,10 @@ async function makeGrowing(page: Page, all: boolean) {
   const empty = await onPaper(page, 900, 600)
   await page.mouse.click(empty.x, empty.y, { button: "right" })
   await page.getByRole("menu").getByRole("menuitem", { name: "ページの設定" }).click()
-  const dialog = page.getByRole("dialog", { name: "ページの設定" })
+  const dialog = page.getByRole("dialog", { name: "設定" })
   await dialog.getByRole("switch", { name: "可変ページにする" }).click()
   if (all) await dialog.getByLabel("増やす向き").selectOption({ label: "上下左右" })
-  await dialog.getByRole("button", { name: "確定" }).click()
+  await dialog.getByRole("button", { name: "閉じる" }).click()
   await expect(dialog).toBeHidden()
   await settled(page)
 }

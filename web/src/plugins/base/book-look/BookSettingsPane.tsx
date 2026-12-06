@@ -6,44 +6,40 @@ import { inBackyard } from "../../../core/entries"
 import { NO_BOOK } from "../../../store/commands/def"
 import { useMessages } from "../../../ui/i18n"
 import { NO_REFUSAL } from "../../../ui/plugin"
-import { useCatalog, useMatomezuState } from "../../../ui/store-context"
+import { useMatomezuState } from "../../../ui/store-context"
 import { NO_PERMISSION, useAllowed, useBook, usePerform } from "../../../ui/view-hooks"
 import { BOOK_UPDATE } from "../book-settings"
 import { useSettingControls } from "../book-settings/SettingControls"
 import { CommitTextField } from "../dialog-host/CommitTextField"
 import { Fields, rowClass } from "../dialog-host/FormParts"
+import { useEmptyName, useRefusalText, useToastRefused } from "../dialog-host/refusal-hooks"
 import { kit } from "../kit"
-import { BOOK_LOCK, BOOK_UNLOCK } from "../lock"
+import { BOOK_LOCK, BOOK_UNLOCK, LOCK } from "../lock"
 import { LockToggle } from "../lock/LockToggle"
-import { useToastDenied } from "../pages/useToastDenied"
-import { refusalMessage, titleTaken } from "../utils/refusal"
+import { titleTaken } from "../utils/refusal"
 
 export function BookSettingsPane() {
   const t = useMessages(kit)
-  const catalog = useCatalog().core
   const book = useBook()
   const perform = usePerform()
-  const denied = useToastDenied()
+  const toastRefused = useToastRefused()
+  const refusalText = useRefusalText()
+  const emptyName = useEmptyName()
   const update = useAllowed(BOOK_UPDATE.id)
-  const blocked = !update.ok && update.permission !== NO_PERMISSION
+  // 問いは開いているページも見るので、ロックが止めていても、ブックがロック中でなければ（ページのロック）押せる
+  const bookLocked = book !== NO_BOOK && book.locked === true
+  const blocked = !update.ok && update.permission !== NO_PERMISSION && !(update.permission === LOCK.id && !bookLocked)
   const settings = useSettingControls({ of: "outermost", book })
   const id = book === NO_BOOK ? undefined : book.id
   const yard = useMatomezuState(s => id !== undefined && inBackyard(s.folders, id))
   if (book === NO_BOOK) return null
   const locked = book.locked === true
-  const lock = (on: boolean) => {
-    const done = perform(on ? BOOK_LOCK.id : BOOK_UNLOCK.id, {})
-    if (!done.ok) denied(done)
-  }
+  const lock = (on: boolean) => toastRefused(perform(on ? BOOK_LOCK.id : BOOK_UNLOCK.id, {}))
   const rename = (title: string) => {
-    if (title.trim() === "") return t("Enter a name")
+    const empty = emptyName(title)
+    if (empty !== NO_REFUSAL) return empty
     const done = perform(BOOK_UPDATE.id, { title })
-    if (done.ok) return NO_REFUSAL
-    return t(
-      titleTaken(done)
-        ? kit.message("The name is taken")
-        : refusalMessage(catalog, done, kit.message("Could not be changed")),
-    )
+    return titleTaken(done) ? t("The name is taken") : refusalText(done)
   }
   return (
     <Fields
