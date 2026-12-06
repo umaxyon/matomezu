@@ -22,6 +22,10 @@ export const PAGE_MESSAGES = defineMessages({
   Duplicate: { en: "Duplicate", ja: "複製" },
   "Cannot be duplicated": { en: "Cannot be duplicated", ja: "複製できません" },
   "Has a shape that cannot be copied": { en: "Has a shape that cannot be copied", ja: "コピーできない形があります" },
+  "Has a reference to something in the trash or unreadable": {
+    en: "Has a reference to something in the trash or unreadable",
+    ja: "ゴミ箱などに在る物を指す参照があります",
+  },
   "Delete page...": { en: "Delete page...", ja: "削除…" },
   "Move page": { en: "Move page", ja: "ページを動かす" },
   "Open binder": { en: "Open binder", ja: "バインダを開く" },

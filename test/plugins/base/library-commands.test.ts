@@ -219,7 +219,7 @@ test("扱う物: 何も受け取らなければ選んでいる行（無ければ
   expect(dialog()).toMatchObject({ id: "@matomezu/base:library-entry-rename", args: { entry: "p1" } })
 })
 
-test("右クリックのメニューの行: フォルダは開く・作る・名前の変更・ゴミ箱、ブックは開く・名前の変更・ゴミ箱、ブックの中のページは開く・名前の変更・複製・削除。何も無い所は、作るだけ（ブックの中なら、それを入れているフォルダに作る）", () => {
+test("右クリックのメニューの行: フォルダは開く・作る・名前の変更・ゴミ箱、ブックは開く・名前の変更・複製・ゴミ箱、ブックの中のページは開く・名前の変更・複製・削除。何も無い所は、作るだけ（ブックの中なら、それを入れているフォルダに作る）", () => {
   const { store, folder, run, shown, dialog } = setup()
   const a = folder("あ")
   const [open, book, fold, rename, copy, trash, remove] = [
@@ -234,7 +234,7 @@ test("右クリックのメニューの行: フォルダは開く・作る・名
   const rows = [open, book, fold, rename, copy, trash, remove]
   const menu = (_id: string, target: unknown) => rows.filter(r => shown(r, target))
   expect(menu("library-entry-context", { entry: a })).toEqual([open, book, fold, rename, trash])
-  expect(menu("library-entry-context", { entry: "b1" })).toEqual([open, rename, trash])
+  expect(menu("library-entry-context", { entry: "b1" })).toEqual([open, rename, copy, trash])
   expect(menu("library-entry-context", { entry: "p1" })).toEqual([open, rename, copy, remove])
   expect(menu("library-entry-context", { entry: HOME_ID })).toEqual([book, fold])
   expect(menu("library-folder-context", { folder: a })).toEqual([book, fold])
