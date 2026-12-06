@@ -2,6 +2,7 @@
 // 文書は作り直さず、持つのは一覧だけ。探すのはプラグインが渡す関数（WordFinder。文字 → 言葉の見つかった所）で、読んだ文書の普通の文字（text）だけを探す
 // （コード・既存のリンク・画像・脚注の参照の中は探さない。原文と同じ字の並びでない文字は、位置が決まらないので探さない）
 import type { MarkdownBlock, MarkdownDocument, MarkdownInline } from "./parse"
+import { isSourceText } from "./visible-text"
 
 // 見つかった所（文字の中の位置と長さ。target はプラグインが決める行き先で、押したときに返る）
 export interface WordMatch {
@@ -21,7 +22,7 @@ export function wordLinksOf(document: MarkdownDocument, find: WordFinder): WordL
   const inlines = (list: readonly MarkdownInline[]) => {
     for (const i of list) {
       if (i.kind === "text") {
-        if (i.range.end - i.range.start !== i.value.length) continue
+        if (!isSourceText(i)) continue
         for (const m of find(i.value)) found.push({ ...m, at: i.range.start + m.at })
       } else if (i.kind === "strong" || i.kind === "emphasis" || i.kind === "delete") inlines(i.children)
     }
