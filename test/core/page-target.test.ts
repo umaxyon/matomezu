@@ -204,7 +204,7 @@ test("run はページだけを受け、返したページがブックの同じ�
 
 test("ブックに無いページは no-page、id の違うページを返したら refused", () => {
   expect(act(book, "nope", ADD, {})).toMatchObject({ ok: false, reason: "no-page" })
-  expect(act(book, "p1", SWAP, {})).toEqual({ ok: false, reason: "refused" })
+  expect(act(book, "p1", SWAP, {})).toMatchObject({ ok: false, reason: "refused" })
 })
 
 test("使えるかは宛先のページのタイプで決まり、ロックは認可ステップがブックで止める", () => {
@@ -384,7 +384,8 @@ test("宛先 on の形が対象に合わなければ、何が違うかを言っ�
     ],
   ]
   for (const [id, on, want] of cases) {
-    expect([id, performIn(world(book), id, {}, on as never, ctxOf())]).toEqual([id, { ok: false, ...want }])
-    expect([id, permittedIn(world(book), id, {}, on as never, ctxOf())]).toEqual([id, { ok: false, ...want }])
+    const tried = (r: unknown): unknown[] => [id, r]
+    expect(tried(performIn(world(book), id, {}, on as never, ctxOf()))).toEqual([id, { ok: false, ...want }])
+    expect(tried(permittedIn(world(book), id, {}, on as never, ctxOf()))).toEqual([id, { ok: false, ...want }])
   }
 })

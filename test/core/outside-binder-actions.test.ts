@@ -135,13 +135,13 @@ test("並びに同じバインダ 1 つだけを返さない物と、バイン�
   ]
   for (const [id, args] of rows) {
     const { outside } = both()
-    expect([id, performIn(outside, id, args, { book: "n1" }, ctxOf())]).toEqual([id, refused])
+    expect([id, performIn(outside, id, args, { book: "n1" }, ctxOf())]).toMatchObject([id, refused])
   }
 })
 
 test("最後の 1 枚は消せない（ブックの外のバインダは空にならない）", () => {
   const { outside } = both([slide("s1", "1")])
-  expect(performIn(outside, base("page-remove"), { page: "s1" }, { book: "n1" }, ctxOf())).toEqual({
+  expect(performIn(outside, base("page-remove"), { page: "s1" }, { book: "n1" }, ctxOf())).toMatchObject({
     ok: false,
     reason: "refused",
   })

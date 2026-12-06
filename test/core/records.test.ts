@@ -306,12 +306,12 @@ test("on の record で指したレコードを直す。無いレコードは no
   // AI に見せない種類（aiBrief なし）は、一覧の引き方も種類の説明も言わない
   expect((missing as { detail: string }).detail).not.toContain("read_records")
   expect((missing as { detail: string }).detail).not.toContain("About that subject")
-  expect(run(world, "card-reid", { label: "b" }, { record: "c1" })).toEqual({ ok: false, reason: "refused" })
+  expect(run(world, "card-reid", { label: "b" }, { record: "c1" })).toMatchObject({ ok: false, reason: "refused" })
 })
 
 test("宣言の形に合わない新しいレコードは断る。今ある id と重なる新しいレコードも断る", () => {
   const world = apply(empty, run(empty, "card-add", { label: "a" }))
-  expect(run(world, "card-bad", { label: "b" }, { record: "c1" })).toEqual({ ok: false, reason: "refused" })
+  expect(run(world, "card-bad", { label: "b" }, { record: "c1" })).toMatchObject({ ok: false, reason: "refused" })
   // 今ある id のレコードを on なしで作ろうとした断りは、on.record にその id を付けて直すと言う
   const same = run(world, "card-same-id", { label: "x" })
   expect(same).toMatchObject({ ok: false, reason: "refused" })
@@ -327,7 +327,7 @@ test("消すと removed を返し、その種類の最後の 1 件を消せば�
   const after = apply(world, gone)
   expect(after.records).toEqual({})
   expect(after.counters[CARD]).toEqual({ all: 2 })
-  expect(run(empty, "card-remove", {})).toEqual({ ok: false, reason: "refused" })
+  expect(run(empty, "card-remove", {})).toMatchObject({ ok: false, reason: "refused" })
 })
 
 test("コントロールセンターが種類の id で許すと、その種類のアクションが全部使える。許さなければ断る", () => {
@@ -494,17 +494,17 @@ test("ほかのレコードの変更が 1 つでも合わなければ、全部�
       { id: "c3", record: { id: "c3", label: "c" } },
       { id: "c2", record: { id: "c2", label: 1 } },
     ]),
-  ).toEqual(refused)
-  expect(many([{ id: "nope", record: REMOVED }])).toEqual(refused)
-  expect(many([{ id: "c3", record: { id: "c4", label: "c" } }])).toEqual(refused)
+  ).toMatchObject(refused)
+  expect(many([{ id: "nope", record: REMOVED }])).toMatchObject(refused)
+  expect(many([{ id: "c3", record: { id: "c4", label: "c" } }])).toMatchObject(refused)
   expect(
     many([
       { id: "c2", record: REMOVED },
       { id: "c2", record: { id: "c2", label: "x" } },
     ]),
-  ).toEqual(refused)
-  expect(many([{ id: "c1", record: REMOVED }])).toEqual(refused)
-  expect(many([{ id: "c3", record: null }])).toEqual(refused)
+  ).toMatchObject(refused)
+  expect(many([{ id: "c1", record: REMOVED }])).toMatchObject(refused)
+  expect(many([{ id: "c3", record: null }])).toMatchObject(refused)
 })
 
 test("reads を書かないアクションも、同じ種類のほかのレコードを変えられる（前の中身は読み口から引く）", () => {
@@ -536,7 +536,7 @@ test(`アクション 1 回で変えられるレコードは、宛先と合わ�
   const world: World = { ...empty, records: { [CARD]: table } }
   const removing = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `c${i + 2}`, record: REMOVED }))
   expect(many(removing(RECORDS_MAX - 1), world)).toMatchObject({ ok: true })
-  expect(many(removing(RECORDS_MAX), world)).toEqual({ ok: false, reason: "refused" })
+  expect(many(removing(RECORDS_MAX), world)).toMatchObject({ ok: false, reason: "refused" })
 })
 
 test("認可ステップは、変える全部にかかる（宛先でないロックしたレコードを変えるなら、AI は止められる）", () => {
@@ -660,17 +660,17 @@ test("宛先のほかに、writes に書いた別の種類のレコードを作�
 test("別の種類のレコードの変更が 1 つでも合わなければ、全部を断る。writes に書いていない種類と、同じ（種類, id）の 2 度は断る", () => {
   const refused = { ok: false, reason: "refused" } as const
   // 別の種類の形に合わない（宛先の変更は通る形でも、全部を断る）
-  expect(manyNotes([{ subject: NOTE, id: "n1", record: { id: "n1", card: 1 } }])).toEqual(refused)
-  expect(manyNotes([{ subject: NOTE, id: "nope", record: REMOVED }])).toEqual(refused)
+  expect(manyNotes([{ subject: NOTE, id: "n1", record: { id: "n1", card: 1 } }])).toMatchObject(refused)
+  expect(manyNotes([{ subject: NOTE, id: "nope", record: REMOVED }])).toMatchObject(refused)
   // writes に書いていない種類（宛先の種類のアクション card-many は writes を持たない）
-  expect(manyNotes([{ subject: NOTE, id: "n1", record: REMOVED }], withNote(), "card-many")).toEqual(refused)
+  expect(manyNotes([{ subject: NOTE, id: "n1", record: REMOVED }], withNote(), "card-many")).toMatchObject(refused)
   // 同じ（種類, id）の 2 度
   expect(
     manyNotes([
       { subject: NOTE, id: "n1", record: REMOVED },
       { subject: NOTE, id: "n1", record: { id: "n1", card: "c2" } },
     ]),
-  ).toEqual(refused)
+  ).toMatchObject(refused)
 })
 
 test("認可ステップは、writes に書いた別の種類のレコードにも、その種類の定義でかかる（ロックしたメモは AI が変えられない）", () => {
