@@ -367,12 +367,15 @@ test("キャンセルすると、問うたワークルームの今の名前へ�
   ])
 })
 
-test("参加した AI に、そのワークルームが開いて答えを待つシートを添える。ほかのワークルームの物と、閉じた物は添えない", () => {
-  const { act, room, open, settle, joined } = world()
+test("参加した AI に、そのワークルームが開いて答えを待つシートを添える（直しを頼まれていれば、そう添える）。ほかのワークルームの物と、閉じた物は添えない", () => {
+  const { act, room, open, settle, joined, putSheet, sheet } = world()
   const id = open().result?.sheet as string
   const other = act(USER, "workroom-add", { name: "椿", bird: "inko" }).result?.workroom as string
   expect(unmarked(joined(room) ?? "")).toContain(`sheet ${id}: question binder q in book b1`)
+  expect(joined(room)).not.toContain("answer-sheet-fixed")
   expect(joined(other)).toBeUndefined()
+  putSheet({ ...sheet(id), fixRequested: true })
+  expect(joined(room)).toContain("the user asks you to fix it")
   settle(id, "cancelled")
   expect(joined(room)).toBeUndefined()
 })
