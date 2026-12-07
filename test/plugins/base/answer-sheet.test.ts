@@ -19,6 +19,7 @@ import {
   ANSWERING_BINDER,
   type AnswerReceipt,
   type AnswerSheet,
+  FOLLOW_FIX_REQUEST,
   latestSheet,
   NO_ANSWER,
   NO_ANSWER_SHEET,
@@ -543,4 +544,68 @@ test("機能台帳に無いタイプのシートは、答えの画像を数え�
   const id = open().result?.sheet as string
   putSheet({ ...sheet(id), pageType: "@foo/gone:gone", answers: { q1: "img:aaa" } })
   expect(assetsInUse(CATALOG, [], {}, records(), []).sure).toBe(false)
+})
+
+// 直しを頼まれている（fixRequested）ことにしたシート id
+const askFix = (t: ReturnType<typeof world>, id: string) => t.putSheet({ ...t.sheet(id), fixRequested: true })
+const refused = { ok: false, reason: "refused" }
+
+test("直しを頼まれている間は、利用者は答えられず、サブミットもできない（キャンセルはできる）", () => {
+  const t = world()
+  const id = t.open().result?.sheet as string
+  t.answer(id, "q1", "a")
+  askFix(t, id)
+  expect(t.answer(id, "q2", "b")).toMatchObject(refused)
+  t.putSheet({ ...t.sheet(id), answers: { q1: "a", q2: "b" } })
+  expect(t.settle(id, "submitted")).toMatchObject(refused)
+  expect(t.settle(id, "cancelled").ok).toBe(true)
+})
+
+test("直しを頼まれていても、問うた AI が変えられるのはページのタイプのフィールドだけ（名前・設定は変えられない）。ほかのワークルームの AI は何も変えられない", () => {
+  const t = world()
+  const id = t.open().result?.sheet as string
+  t.answer(id, "q1", "a")
+  const paint = (actor: Actor) =>
+    t.act(actor, "page-update", { settings: { "@matomezu/base:page-paper-color": "#ffeedd" } }, { page: "q1" })
+  const denied = { ok: false, reason: "denied", permission: ANSWERING_BINDER.id }
+  askFix(t, id)
+  const other = t.act(USER, "workroom-add", { name: "梅", bird: "inko" }).result?.workroom as string
+  expect(paint({ kind: "ai", workroom: { id: other } })).toMatchObject(denied)
+  expect(paint(t.ai)).toMatchObject(denied)
+  expect(t.act(t.ai, "page-update", { title: "AI" }, { page: "q1" })).toMatchObject(denied)
+})
+
+test("直し終わったと告げると下り、また答えられる。告げられるのは問うた AI と利用者だけで、頼まれていなければ断る", () => {
+  const t = world()
+  const id = t.open().result?.sheet as string
+  expect(t.act(t.ai, "answer-sheet-fixed", {}, { record: id })).toMatchObject(refused)
+  askFix(t, id)
+  const other = t.act(USER, "workroom-add", { name: "梅", bird: "inko" }).result?.workroom as string
+  expect(t.act({ kind: "ai", workroom: { id: other } }, "answer-sheet-fixed", {}, { record: id })).toMatchObject(
+    refused,
+  )
+  expect(t.act(t.ai, "answer-sheet-fixed", {}, { record: id }).ok).toBe(true)
+  expect(t.sheet(id).fixRequested).toBeUndefined()
+  expect(t.answer(id, "q1", "a").ok).toBe(true)
+  askFix(t, id)
+  expect(t.act(USER, "answer-sheet-fixed", {}, { record: id }).ok).toBe(true)
+})
+
+test("問うたワークルーム宛てのアノテーションをクエスチョンのページに送ると、答えているシートに fixRequested を立てる。ほかの宛先・AI が付けた物・閉じたシートには立てない", () => {
+  const t = world()
+  const id = t.open().result?.sheet as string
+  const on = { page: "q1", folder: "q" }
+  const follow = (workroom: string, sheet: AnswerSheet, by: Actor = USER) =>
+    FOLLOW_FIX_REQUEST.follow({ by, workroom, annotation: {} as never, on }, {
+      records: { [ANSWER_SHEET.id]: { [sheet.id]: sheet } },
+    } as never).records ?? []
+  expect(follow(t.room, t.sheet(id))).toEqual([
+    { subject: ANSWER_SHEET.id, id, record: { ...t.sheet(id), fixRequested: true } },
+  ])
+  expect(follow("other", t.sheet(id))).toEqual([])
+  expect(follow(t.room, t.sheet(id), t.ai)).toEqual([])
+  expect(follow(t.room, { ...t.sheet(id), state: "cancelled" })).toEqual([])
+  expect(FOLLOW_FIX_REQUEST.reads?.({ by: USER, workroom: t.room, annotation: {} as never, on }, CATALOG)).toEqual([
+    { subject: ANSWER_SHEET.id, where: [{ key: "binder", eq: "q" }] },
+  ])
 })

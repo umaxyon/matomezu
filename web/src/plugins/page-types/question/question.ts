@@ -72,6 +72,10 @@ export const scrapOf = (page: ItemPage): Scrap | undefined => {
   return parsed.success ? parsed.data : undefined
 }
 
+// ページ page の図を置いたスクラップボックスの id（無ければ undefined。鳥の道具で図に付けるアンカー）
+export const scrapBoxIdOf = (page: ItemPage): string | undefined =>
+  (page.items ?? []).find(i => i.item === SCRAP_BOX)?.id
+
 // ページ page の説明のページの id（無ければ undefined）
 export const detailOf = (page: ItemPage): string | undefined => {
   const parsed = DETAIL.safeParse((page as { detail?: unknown }).detail)
@@ -156,6 +160,9 @@ export const QUESTION = kit.definePageType({
     detail: DETAIL.describe("The id of a page of the worker book with a longer explanation").optional(),
   },
   items: { allowed: [SCRAP_BOX] },
+  // 利用者は鳥の道具で、問いの文の字・選択肢・図に伝言やマークを付けて、問うた AI に直しを頼める（base のアンサーシートの fixRequested）
+  annotations: { texts: ["question"] },
+  tools: "@matomezu/base:select-bird",
   holds,
   actions: { without: ["@matomezu/base:page-add"] }, // クエスチョンのページを作るのは question-ask（ページを足す一覧にも出さない）
   theme: "@matomezu/base:standard",

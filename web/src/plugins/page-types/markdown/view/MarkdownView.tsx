@@ -37,6 +37,8 @@ import {
   DragGhost,
   MarkdownDocumentView,
   NO_SPAN,
+  renderedRanges,
+  renderedSpan,
   SEARCH_CURRENT_HIGHLIGHT,
   SEARCH_HIGHLIGHT,
   SplitHandle,
@@ -70,7 +72,7 @@ import { type PageScroll, positionOf, remember, SCROLL_STATE, type Scrolls } fro
 import { followScroll, type PaneMarks } from "../scroll-sync"
 import styles from "./MarkdownView.module.css"
 import { SourcePane } from "./SourcePane"
-import { renderedRanges, renderedSpan, scrollToRange } from "./search-ranges"
+import { scrollToRange } from "./search-ranges"
 import { usePaneSwap } from "./usePaneSwap"
 
 const TITLES = { source: "Source", rendered: "Preview" } as const

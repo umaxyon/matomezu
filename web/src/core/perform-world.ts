@@ -357,6 +357,7 @@ function performOnRecord(
   if (next === annotations) return { ok: true, result: done.result }
   const key = recordKey({ subject, id: recordId })
   const sent = sentAnnotations(ctx.catalog, { [key]: annotations }, { [key]: next }).map(s => ({
+    by: ctx.actor,
     workroom: s.workroom,
     annotation: s.annotation,
     on: { subject, record: recordId },
@@ -425,6 +426,7 @@ function performed(
     if (next === annotations) return { ok: true, result: done.result }
     const folder = placeOf(world.folders, at.page)?.holder.id
     const sent = sentAnnotations(ctx.catalog, world.annotations, { [at.page]: next }).map(s => ({
+      by: ctx.actor,
       workroom: s.workroom,
       annotation: s.annotation,
       on: { page: at.page, ...(folder !== undefined ? { folder } : {}) },

@@ -5,6 +5,7 @@
 // 元に戻す・やり直すも、書庫のアクションなので同じに当たる）。
 // 応じる側は断れない（変わりを返すだけ）。応じた変わりは、きっかけのアクションを行った者の認可ステップには止められない（followed を持つ認可ステップだけがかかる）。
 // フォローステップが書く種類を、ほかのフォローステップが見てもよい（依る順に当てる）が、自分に返ってくる鎖は台帳アセンブルで断る
+import type { Actor } from "../actor"
 import type { Annotation } from "../annotation"
 import type { SubjectExtras, SubjectId } from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
@@ -85,7 +86,7 @@ export type FollowedEntryChange =
     }
 
 // ブック・ページを見るフォローステップ。書く物・返す物・読む物は FollowStepDef と同じ。
-// フォローステップがバックヤードの中に行った事（BackyardFollow）には応じない（きっかけは、アクションが変えたブック・ページだけ。アノテーションは見ない）
+// フォローステップがバックヤードの中に行った事（BackyardFollow）には応じない（きっかけは、アクションが変えたブック・ページだけ。アノテーションを送った事は SentFollowStepDef が見る）
 export interface EntryFollowStepDef {
   watches: EntryWatch
   writes: readonly SubjectId[]
@@ -99,9 +100,10 @@ export interface SentAnnotationsWatch {
   sentAnnotations: true
 }
 
-// 応じる、送ったアノテーション 1 つ: 送り先のワークルーム workroom と、送った後のアノテーション annotation と、付いている所 on
+// 応じる、送ったアノテーション 1 つ: 送った者 by（アクションを行った者）と、送り先のワークルーム workroom と、送った後のアノテーション annotation と、付いている所 on
 // （ページなら、そのページと、ページを直に入れているフォルダ folder（ブックかバインダ。どこにも入っていなければ無い）。レコードなら種類と id）
 export interface FollowedSent {
+  by: Actor
   workroom: string
   annotation: Annotation
   on: { page: string; folder?: string } | { subject: string; record: string }
