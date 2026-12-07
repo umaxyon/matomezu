@@ -6,7 +6,7 @@
 // 下の行から離れると下がる（フッタメニューは下の行の中に描くので、フッタメニューに乗っている間も下の行に乗っている）。
 // フッタメニューには、左から地図・履歴・基本・ブックの道具の 4 つのスロット（footer-menu.ts の FOOTER_MENU_SLOTS）を、仕切りの線で分けて並べる（何も描かれないスロットは詰める）。
 // 中のウィジェットは、項目を選んだらフッタメニューを下げられる（footer-menu-context.tsx）。
-// ツアーが中の部品（ランドマーク）を指す間は、開いたままにする
+// ツアーが中のランドマークを指す間は、開いたままにする
 
 import { useEffect, useRef, useState } from "react"
 import { NO_PAGE } from "../../../core/stage"
@@ -80,7 +80,7 @@ export function BookName() {
     leave.current = null
     setOpen(false)
   }, [hidden])
-  // ツアーがメニューの中の部品を指している間は、開いたままにする
+  // ツアーがメニューの中のランドマークを指している間は、開いたままにする
   const [held, setHeld] = useState(false)
   const open = (shownOpen || held) && !hidden
   const own = bottom === null ? { onMouseEnter: show, onMouseLeave: hide } : {}

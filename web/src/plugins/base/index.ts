@@ -733,6 +733,7 @@ export {
   TOUR_SPOTS_AI_DESCRIPTION,
   type TourSpot,
   TourSpotsSchema,
+  tourSpotsArgs,
   tourSpotsRefused,
 } from "./tour-run"
 

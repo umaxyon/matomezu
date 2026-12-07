@@ -11,6 +11,7 @@ import {
   TOUR_SPOTS_AI_DESCRIPTION,
   type TourSpot,
   TourSpotsSchema,
+  tourSpotsArgs,
   tourSpotsRefused,
 } from "../../base"
 
@@ -103,7 +104,7 @@ export const TOUR = TourSpotsSchema
 export const TOUR_DESCRIPTION = `A tour the user can take from a button under the question, pointing at what the question is about one spot at a time (such as the places in a book a change touches). ${TOUR_SPOTS_AI_DESCRIPTION}`
 // ツアーを受ける形（機能台帳に無いランドマークを指せば断る）
 const tourInput = (catalog: CoreCatalog) =>
-  TOUR.superRefine((spots, ctx) => {
+  tourSpotsArgs(catalog).superRefine((spots, ctx) => {
     const refused = tourSpotsRefused(catalog, spots)
     if (refused !== SPOTS_FIT) ctx.addIssue({ code: "custom", message: refused })
   })

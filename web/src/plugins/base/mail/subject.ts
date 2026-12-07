@@ -122,7 +122,7 @@ export function senderFits(actor: Actor, mail: Mail): boolean {
   return kind && (mail.sender === undefined || mail.sender.workroom === workroomOfActor(actor))
 }
 
-// 郵便を 1 通足すアクションが返す、足す郵便（id と届いた順の番号を振り、送り手を行った者から決める〈senderOf〉）。base の外のプラグインも使う
+// 郵便を 1 通足すアクションが返す、足す郵便（id と届いた順の番号を振り、送り手を行った者から決める〈senderOf〉）。base 以外のプラグインも使う
 // （郵便を writes に書き、自分のプラグインが定義した種類の郵便だけを足せる。owner.ts）。上限を超えた古い郵便は、base のフォローステップが同じ書き込みで消す（limit.ts）。
 // 郵便を writes に書いたアクションは、ctx の number を、郵便の番号を受け取る形（mailNumbered）にして渡す。重ならない id を決めるのに、今ある郵便の索引キーを
 // ctx.keys から読む（アクションの reads に READS_MAILBOX_KEYS を入れる）

@@ -48,7 +48,7 @@ function TourView({ run }: { run: TourRun }) {
     setStage(NO_STAGE)
     if (isBookSpot(spot)) showSpot(spot, setStage)
   }, [spot, showSpot])
-  // メニューの中の部品を指す間は、メニューを開いたままにする（スポットを離れたら離す）
+  // メニューの中のランドマークを指す間は、メニューを開いたままにする（スポットを離れたら離す）
   useEffect(() => (isLandmarkSpot(spot) ? holdLandmarkOpen(spot.landmark) : undefined), [spot])
 
   const target = useCallback((): WindowBox | null => {

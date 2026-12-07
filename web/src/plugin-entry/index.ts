@@ -314,6 +314,7 @@ export {
   tidyPage,
   toData,
   tooClose,
+  tourSpotsArgs,
   tourSpotsRefused,
   unpinPage,
   visiblePartOf,
