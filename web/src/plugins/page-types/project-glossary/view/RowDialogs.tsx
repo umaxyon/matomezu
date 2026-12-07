@@ -5,6 +5,7 @@ import { type MessageKey, NO_PAGE } from "../../../../plugin-api"
 import {
   type DialogProps,
   useCoreCatalog,
+  useHoldUnfinished,
   useMessages,
   usePageById,
   usePerform,
@@ -63,10 +64,24 @@ function TermForm({
   const perform = usePerform()
   const terms = termsOf(page)
   const editing = args.term === undefined ? undefined : terms.find(r => r.id === args.term)
-  const [term, setTerm] = useState(editing?.term ?? "")
-  const [category, setCategory] = useState(editing?.category ?? "")
-  const at = { on: { page: args.page }, form: `term:${args.term ?? "new"}` }
-  const [meaning, setMeaning, settle] = useUnfinishedText(kit, at, editing?.meaning ?? "")
+  const on = { page: args.page }
+  const row = args.term ?? "new"
+  const [term, setTerm, settleTerm] = useUnfinishedText(kit, { on, form: `term-name:${row}` }, editing?.term ?? "")
+  const [meaning, setMeaning, settleMeaning] = useUnfinishedText(
+    kit,
+    { on, form: `term:${row}` },
+    editing?.meaning ?? "",
+  )
+  const [category, setCategory, settleCategory] = useUnfinishedText(
+    kit,
+    { on, form: `term-category:${row}` },
+    editing?.category ?? "",
+  )
+  const settle = () => {
+    settleTerm()
+    settleMeaning()
+    settleCategory()
+  }
   const { refused, write } = useWrite(onClose)
   const ready = term.trim() !== ""
   const save = () =>
@@ -128,6 +143,12 @@ export function BannedDialog({ args, onClose }: DialogProps<BannedDialogArgs>) {
 // 直している一覧の 1 行（key は画面の中だけの印。id は今ある物の id で、足した行には無い）
 type BannedRow = { key: number; id?: string; word: string; instead: string }
 
+// 一覧を書きかけ置き場に預ける文字にした物（key は入れない）と、それを一覧に戻した物
+const bannedText = (rows: readonly Omit<BannedRow, "key">[]): string =>
+  JSON.stringify(rows.map(({ id, word, instead }) => ({ id, word, instead })))
+const bannedRows = (text: string): readonly BannedRow[] =>
+  (JSON.parse(text) as Omit<BannedRow, "key">[]).map((row, key) => ({ ...row, key }))
+
 function BannedForm({
   args,
   page,
@@ -140,10 +161,14 @@ function BannedForm({
   const t = useMessages(kit)
   const form = useId()
   const perform = usePerform()
-  const [rows, setRows] = useState<readonly BannedRow[]>(() =>
-    bannedOf(page).map((b, key) => ({ key, id: b.id, word: b.word, instead: b.instead })),
-  )
+  const [opened] = useState(() => bannedText(bannedOf(page)))
+  const [rows, setRows] = useState(() => bannedRows(opened))
   const [next, setNext] = useState(rows.length)
+  const settle = useHoldUnfinished(kit, { on: { page: args.page }, form: "banned" }, opened, bannedText(rows), text => {
+    const held = bannedRows(text)
+    setRows(held)
+    setNext(held.length)
+  })
   const { refused, write } = useWrite(onClose)
   const ready = rows.every(r => r.word.trim() !== "")
   const change = (key: number, row: Partial<BannedRow>) =>
@@ -159,6 +184,7 @@ function BannedForm({
         { banned: rows.map(r => ({ ...(r.id ? { id: r.id } : {}), word: r.word, instead: r.instead })) },
         { page: args.page },
       ),
+      settle,
     )
   return (
     <Dialog
