@@ -69,8 +69,8 @@ export const LIST = kit.defineShape({
   min: LIST_MIN,
   sizeOf: list => ({ w: list.w ?? placedListWidth(list.props.caption), h: list.h ?? LIST_SIZE.h }),
   captionWidth: list => listCaptionWidth(list.props.caption),
-  // 文字が全部は出ない所と要る大きさ（size.ts）
-  truncatedOf: (list, size) => listTruncated(list.props.caption, list.children ?? [], size, list.props.checklist),
+  // 文字が全部は出ない所と、直すアクション（size.ts）
+  truncatedOf: (list, size) => listTruncated(list, size),
   // AI に見せる描いた色（塗りは台紙。ビューの CSS と同じ変数で、台紙の色は paint.ts）
   aiPaint: {
     roles: { fill: LIST_MOUNT, text: "var(--list-text)", line: "var(--list-frame-line)" },

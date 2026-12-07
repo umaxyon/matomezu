@@ -22,7 +22,7 @@ import type { StageView } from "../web/src/core/workspace"
 import { stageView } from "../web/src/core/workspace"
 import * as api from "../web/src/plugin-entry/index"
 import * as ui from "../web/src/plugin-entry/ui"
-import type { AiColors, AiTruncated } from "../web/src/plugins/base"
+import type { AiColors, AiTruncated, Truncated } from "../web/src/plugins/base"
 import * as plugin from "../web/src/plugins/base"
 import type { MarkdownBlock } from "../web/src/plugins/base/markdown/parse"
 import type { PaperPatch } from "../web/src/plugins/base/pages/PaperControls"
@@ -349,6 +349,7 @@ test("matomezu が出す名前", () => {
     "replaceShape",
     "replaceShapePushing",
     "resizedBy",
+    "resizedTruncated",
     "resolveTokens",
     "richText",
     "richWidth",
@@ -917,7 +918,7 @@ test("コマンドの文脈とプラグインに見せるステージのフィ�
 // - 返す値のうち、プラグインのデータの形（ブック・ページ・アイテム・レコード・文字の並び）と定義（タイプ・テーマ・アイテムの定義）と、
 //   CSS の値・zod の形・台帳・マークダウンを読んだ形・ページのタイプが知らせる問題・紙の変えた項目: どれも任意のフィールドを、データや定義の形として持つ
 // - アクションの断り（Refused）と引数: AI にも同じ形の JSON で渡す結果と引数の形
-// - AI に見せる描いた結果（文字が全部は出ない物 AiTruncated・描いた色 AiColors）: read_page で AI に渡す JSON の形で、要らない項目は省く
+// - AI に見せる描いた結果（文字が全部は出ない物 AiTruncated と形 1 つの分 Truncated・描いた色 AiColors）: read_page で AI に渡す JSON の形で、要らない項目は省く
 // - 決まった形の入れ物（Map・Set）: get などが undefined を返すのは JavaScript の決まり
 // - React の要素を返す関数（コンポーネント）: 描かない null は無いことの値ではない
 type Fn = (...args: never[]) => unknown
@@ -942,6 +943,7 @@ type DataShape =
   | PaperPatch
   | Refused
   | AiTruncated
+  | Truncated
   | AiColors
   | ReadonlyMap<unknown, unknown>
   | ReadonlySet<unknown>
@@ -1309,6 +1311,7 @@ test("base の入口が出す名前は、どれもプラグイン API からも�
     "aiTruncatedOfPage",
     "NO_AI_COLORS",
     "NO_AI_TRUNCATED",
+    "AI_COLORS_CHECK",
   ]
   expect([...names(plugin), ...names(pluginUi)].filter(n => !own.includes(n) && !shown.has(n))).toEqual([])
 })

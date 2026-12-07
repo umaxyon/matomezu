@@ -62,19 +62,23 @@ const book = testBook("b1", "ブック", [
   testBinder("n1", "スライド", SLIDE, testPage(SLIDE, "s1", { title: "s1" }), testPage(SLIDE, "s2", { title: "s2" })),
 ])
 
+// 形の大きさを変えるアクション
+const RESIZE = "@matomezu/paper:item-resize"
+
 test("ページ 1 枚の placed は、どのタイプのページでも（バインダの中も）、ブックをまとめて読んだ placed のそのページの分と同じ", () => {
   const all = JSON.parse(engine.matomezuAiPlaced(JSON.stringify(book))) as Record<string, unknown>
   const pages = pagesOf(book)
   expect(pages.map(p => p.id)).toEqual(["p1", "p2", "p3", "p4", "p5", "p6", "s1", "s2"])
-  expect(Object.keys(all)).toEqual(pages.map(p => p.id))
+  // 答えないページ（紙でないタイプ）は載せない
+  expect(Object.keys(all)).toEqual(["p1", "p2", "p3"])
   for (const page of pages)
     expect(JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "", "")).placed).toEqual(all[page.id])
   expect(all.p1).toHaveLength(3)
 })
 
-test("読めないページの placed は null で、truncated と colors は添えない。AI に見せるページは渡したまま", () => {
+test("読めないページは placed・truncated・colors を添えない。AI に見せるページは渡したまま", () => {
   const broken = JSON.stringify({ ...drawingPage("x"), items: 1 })
-  const none = { placed: null }
+  const none = {}
   expect(JSON.parse(engine.matomezuAiPageLook(broken, "", ""))).toEqual(none)
   expect(JSON.parse(engine.matomezuAiPageLook(JSON.stringify({ id: "x", type: "nope" }), "", ""))).toEqual(none)
   expect(engine.matomezuAiPage(broken, "", "[]")).toBe(broken)
@@ -155,20 +159,22 @@ test("紙のページは、文字が全部は出ない物（キャプション�
   } as never)
   const look = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "", ""))
   expect(look.truncated).toEqual([
-    { id: "a", parts: ["a-b0", "a-b1", "a-b2"], h: 672 },
-    { id: "s", parts: ["caption"], w: 510 },
+    { id: "a", parts: ["a-b0", "a-b1", "a-b2"], fixes: [{ action: RESIZE, args: { item: "a", h: 672 } }] },
+    { id: "s", parts: ["caption"], fixes: [{ action: RESIZE, args: { item: "s", w: 510 } }] },
   ])
   expect(Object.keys(look.colors.defaults)).toEqual([FLOW_BOX, "@matomezu/shape:shape-rounded"])
-  expect(look.colors.shapes).toEqual({ b: { fill: "#ff0000", text: "#ffffff", line: expect.anything() } })
+  expect(look.colors.overrides).toEqual({ b: { fill: "#ff0000", text: "#ffffff", line: expect.anything() } })
   expect(look.colors.paper).not.toBe("unknown")
   // 物を指したとき（within）は、その物の分だけ: 既定と違う色も、既定もその物のアイテムだけ
   const one = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "", JSON.stringify(["s"])))
   expect(one.placed.map((p: { id: string }) => p.id)).toEqual(["s"])
-  expect(one.truncated).toEqual([{ id: "s", parts: ["caption"], w: 510 }])
+  expect(one.truncated).toEqual([
+    { id: "s", parts: ["caption"], fixes: [{ action: RESIZE, args: { item: "s", w: 510 } }] },
+  ])
   expect(Object.keys(one.colors.defaults)).toEqual(["@matomezu/shape:shape-rounded"])
-  expect(one.colors.shapes).toEqual({})
+  expect(one.colors.overrides).toEqual({})
   const red = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "", JSON.stringify(["b"])))
-  expect(Object.keys(red.colors.shapes)).toEqual(["b"])
+  expect(Object.keys(red.colors.overrides)).toEqual(["b"])
   expect(red.truncated).toEqual([])
 })
 
@@ -186,10 +192,19 @@ test("木のページは、キャプションが … で切れた節（最大で
     },
   })
   const look = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "", ""))
-  expect(look.truncated).toEqual([{ id: "k", parts: ["caption"] }])
+  // 直すのは、切れない一番狭い選び方（最大で固定の 30 字）にする node-update
+  expect(look.truncated).toEqual([
+    {
+      id: "k",
+      parts: ["caption"],
+      fixes: [{ action: "@matomezu/tree:node-update", args: { node: "k", size: "fixed-30" } }],
+    },
+  ])
+  const fix = look.truncated[0].fixes[0]
+  expect(CORE_CATALOG.actions.get(fix.action)?.args.safeParse(fix.args).success).toBe(true)
   expect(Object.keys(look.colors.defaults)).toEqual(["node", "line"])
-  expect(Object.keys(look.colors.shapes)).toEqual(["g"])
-  expect(look.colors.shapes.g.fill).toBe("#ff0000")
+  expect(Object.keys(look.colors.overrides)).toEqual(["g"])
+  expect(look.colors.overrides.g.fill).toBe("#ff0000")
 })
 
 test("ディレクトリのページは、紙の右で … で切れた説明と、行と罫線の描いた色を答える", () => {
@@ -208,7 +223,7 @@ test("ディレクトリのページは、紙の右で … で切れた説明と
   const look = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "", ""))
   expect(look.truncated).toEqual([{ id: "f", parts: ["description"] }])
   expect(Object.keys(look.colors.defaults)).toEqual(["row", "line"])
-  expect(look.colors.shapes).toEqual({})
+  expect(look.colors.overrides).toEqual({})
 })
 
 test("ページで使った文字の色は、利用者の設定の上書き（read_settings と同じ設定の形）を重ねて答える", () => {

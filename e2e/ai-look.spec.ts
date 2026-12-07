@@ -90,10 +90,10 @@ type Color = string | { light: string; dark: string }
 interface Look {
   colors: {
     defaults: Record<string, Record<string, Color>>
-    shapes: Record<string, Record<string, Color>>
+    overrides: Record<string, Record<string, Color>>
     paper: Color
   }
-  truncated: { id: string; parts: string[]; w?: number; h?: number }[]
+  truncated: { id: string; parts: string[]; fixes?: { action: string; args: Record<string, unknown> }[] }[]
 }
 
 const readPage = async (page: Page, id: string): Promise<Look> =>
@@ -124,17 +124,17 @@ test("箱の色は、既定の色・色を当てた箱・テーマを持つ箱�
   await expect(page.locator('[data-item="inner"]')).toBeVisible()
   const { colors } = await readPage(page, "p1")
   for (const id of ["plain", "red", "themed", "inner"]) {
-    const paint = colors.shapes[id] ?? colors.defaults[NEST] ?? {}
+    const paint = colors.overrides[id] ?? colors.defaults[NEST] ?? {}
     expect(await drawnBox(page, id), id).toEqual({
       fill: lightOf(paint.fill),
       text: lightOf(paint.text),
       line: lightOf(paint.line),
     })
   }
-  expect(Object.keys(colors.shapes).sort()).toEqual(["red", "themed"])
+  expect(Object.keys(colors.overrides).sort()).toEqual(["red", "themed"])
 })
 
-test("形のキャプションが切れていると答え、要る幅にすると画面でも … で切れない", async ({ page }) => {
+test("形のキャプションが切れていると答え、添えた直すアクションを行うと画面でも … で切れない", async ({ page }) => {
   await page.goto(bookScreenUrl("b1", "p2"))
   const caption = page.locator('[data-item="h"] [data-align]')
   const cut = () => caption.evaluate(e => e.scrollWidth > e.clientWidth)
@@ -142,11 +142,8 @@ test("形のキャプションが切れていると答え、要る幅にする�
   expect(await cut()).toBe(true)
   const [hexagon] = (await readPage(page, "p2")).truncated
   expect(hexagon).toMatchObject({ id: "h", parts: ["caption"] })
-  await aiPerform(page, {
-    action: "@matomezu/paper:item-resize",
-    args: { item: "h", w: hexagon?.w },
-    on: { page: "p2" },
-  })
+  expect(hexagon?.fixes?.map(f => f.action)).toEqual(["@matomezu/paper:item-resize"])
+  for (const fix of hexagon?.fixes ?? []) await aiPerform(page, { ...fix, on: { page: "p2" } })
   await expect.poll(async () => (await caption.boundingBox())?.width ?? 0).toBeGreaterThan(200)
   expect(await cut()).toBe(false)
   expect((await readPage(page, "p2")).truncated).toEqual([])
@@ -239,7 +236,7 @@ test("形・線・リスト・データ・木の節・ディレクトリの行�
     const paper = lightOf(colors.paper) as string
     for (const p of PAINTED.filter(p => p.page === id)) {
       await expect(page.locator(p.root).first()).toBeAttached()
-      const paint = colors.shapes[p.id] ?? colors.defaults[p.kind] ?? {}
+      const paint = colors.overrides[p.id] ?? colors.defaults[p.kind] ?? {}
       for (const [role, [inner, prop]] of Object.entries(p.probes)) {
         const selector = inner === "" ? p.root : `${p.root} ${inner}`
         expect(paint[role], `${p.id} ${role}`).toBeDefined()

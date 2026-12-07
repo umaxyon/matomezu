@@ -1,4 +1,4 @@
-// AI に見せる描いた色（base の itemAiColors）: ビルトインのテーマのどれで描いても、色を持つアイテムの役が、計算できない色（unknown）にならない
+// AI に見せる描いた色（base の itemAiColors と AI_COLORS_CHECK）: ビルトインのテーマのどれで描いても、色を持つアイテムの役が、計算できない色（unknown）にならない
 
 import { expect, test } from "bun:test"
 import { existsSync, readFileSync } from "node:fs"
@@ -6,7 +6,7 @@ import { join } from "node:path"
 import { Glob } from "bun"
 import { placeableOf } from "../../../../web/src/core/def/page-type"
 import { PAGE_THEME, themeFits } from "../../../../web/src/plugins/base"
-import { aiColorsOfPage, NO_AI_COLORS } from "../../../../web/src/plugins/base/ai-look"
+import { AI_COLORS_CHECK, aiColorsOfPage, NO_AI_COLORS } from "../../../../web/src/plugins/base/ai-look"
 import { CORE_CATALOG } from "../../../support"
 
 // 既定だけでは置けないアイテムの項目
@@ -66,4 +66,23 @@ test("アイテムの aiPaint が読む CSS 変数は、どれもそのプラグ
     checked++
   }
   expect(checked).toBeGreaterThan(5)
+})
+
+test("計算できない書き方の色を持つテーマでは、色が unknown になるアイテムとそのテーマの組を、テーマの持ち主の warning（W038）にする", () => {
+  expect(AI_COLORS_CHECK(CORE_CATALOG)).toEqual([])
+  const [first] = CORE_CATALOG.themes.values()
+  const id = "@test/hsl:hsl"
+  const hsl = {
+    ...first,
+    id,
+    themeTypes: "all",
+    base: Object.fromEntries(Object.keys(first?.base ?? {}).map(k => [k, "hsl(0 0% 50%)"])),
+    tokens: {},
+  }
+  const found = AI_COLORS_CHECK({
+    ...CORE_CATALOG,
+    themes: new Map([...CORE_CATALOG.themes, [id, hsl as never]]),
+  } as never)
+  expect(found.length).toBeGreaterThan(0)
+  expect(found.every(w => w.code === "W038" && w.plugin === "@test/hsl" && w.params.theme === id)).toBe(true)
 })
