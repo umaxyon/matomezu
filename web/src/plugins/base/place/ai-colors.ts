@@ -1,7 +1,7 @@
 // AI に見せる、描いた色（read_page に添える colors）: 利用者が「赤い箱」「灰色の線」と指した物を、AI が引けるように。
 // ページのタイプのプレゼンテーションの aiColors が決める（無ければ添えない）。置いたアイテムで描くプレゼンテーション（紙など）は itemAiColors を使う。
 // 形とつなぐものの色は、アイテムの定義の aiPaint（役ごとの描く色の CSS の書き方と、色を当てる CSS 変数）を、ビューと同じテーマの値で計算する。
-// アイテムの種類ごとの既定の色を 1 回と、既定と違う色で描く形（色やテーマを持つ形と、テーマを持つ形の中の形）だけを形ごとに。紙の色と、ページで使う文字の色も
+// アイテムの種類ごとの既定の色を 1 回と、既定と違う色で描く形（色やテーマを持つ形）だけを形ごとに。紙の色と、ページで使う文字の色も
 
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { pageType } from "../../../core/core-catalog"
@@ -138,10 +138,9 @@ const ownTokens = (catalog: CoreCatalog, def: ShapeItemDef): TokenDef[] => {
 }
 
 // 置いたアイテムで描くページ page の描いた色: どの深さの形も、つなぐものも。
-// 形の個別のテーマ（定義の themeProp）は、その形と中の形を描くテーマの値を上書きする（ビューが要素に CSS 変数を置き、中の要素が継ぐのと同じ）
+// 形の個別のテーマ（定義の themeProp）は、その形を描くテーマの値だけを上書きする（ビューはその形の枠の要素に CSS 変数を置き、中の形はその要素の外に描くので継がない）
 export function itemAiColors(catalog: CoreCatalog, page: ItemPage, setting: UserSetting): AiColors {
   const base = pageTokens(catalog, page)
-  const tokensOf = new Map<string, Tokens>() // 形の id → その形を描くテーマの値
   const defaults: Record<string, AiPaint> = {}
   const shapes: Record<string, AiPaint> = {}
   const add = (
@@ -156,15 +155,13 @@ export function itemAiColors(catalog: CoreCatalog, page: ItemPage, setting: User
     const paint = paintOf(def, owner, tokens, own ?? {})
     if (!samePaint(paint, defaults[item] as AiPaint)) shapes[id] = paint
   }
-  for (const { shape, parent } of walkShapes(page)) {
+  for (const { shape } of walkShapes(page)) {
     const def = shapeDefOf(catalog, shape.item)
     if (def === NO_SHAPE_DEF) continue
-    const outer = typeof parent === "string" ? (tokensOf.get(parent) ?? base) : base
     const theme = def.themeProp ? (shape.props as Record<string, unknown>)[def.themeProp] : undefined
     const own =
       typeof theme === "string" ? itemThemeTokens(catalog, page.type, theme, ownTokens(catalog, def)) : NO_ITEM_THEME
-    const tokens = own === NO_ITEM_THEME ? outer : { ...outer, ...own }
-    tokensOf.set(shape.id, tokens)
+    const tokens = own === NO_ITEM_THEME ? base : { ...base, ...own }
     if (def.aiPaint)
       add(shape.id, shape.item, def.aiPaint as AiPaintDef<never>, tokens, def.aiPaint.vars?.(shape) as never)
   }

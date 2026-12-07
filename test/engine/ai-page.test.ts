@@ -201,3 +201,15 @@ test("ディレクトリのページは、紙の右で … で切れた説明と
   expect(Object.keys(look.colors.defaults)).toEqual(["row", "line"])
   expect(look.colors.shapes).toEqual({})
 })
+
+test("ページで使った文字の色は、利用者の設定の上書き（read_settings と同じ設定の形）を重ねて答える", () => {
+  const page = drawingPage("w", {
+    title: "w",
+    items: [{ ...box("a", 10), blocks: blocksOf("a", "{warn:注意}") }],
+  } as never)
+  const settings = JSON.stringify({ "@matomezu/base:text-colors": { "@matomezu/base:warn": "#123456" } })
+  expect(JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), settings)).colors.textColors).toEqual({
+    warn: "#123456",
+  })
+  expect(JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "")).colors.textColors.warn).not.toBe("#123456")
+})
