@@ -39,6 +39,34 @@ func TestEscapedPrintsOneJSONLinePerNotice(t *testing.T) {
 	}
 }
 
+// 読む側が結果を返す watch は、知らせの番号を添えた 1 行を書き、結果は返さない。書けなければ失敗
+func TestReaderAcksPrintsTheIDAndLeavesTheResult(t *testing.T) {
+	var out bytes.Buffer
+	w := wakeOut{Line: 3, ID: "12", Session: "S", Text: "a\n\"b\"", With: []string{"13"}}
+	if got := (printDeliverer{out: &out, escaped: true, readerAcks: true}).deliver(w); got != deliverLater {
+		t.Fatalf("result = %q", got)
+	}
+	if out.String() != `{"line":3,"id":"12","text":"a\n\"b\"","with":["13"]}`+"\n" {
+		t.Fatalf("out = %q", out.String())
+	}
+	r, closed := io.Pipe()
+	r.Close()
+	if got := (printDeliverer{out: closed, readerAcks: true}).deliver(w); got != deliverFailed {
+		t.Fatalf("result = %q", got)
+	}
+}
+
+// watch-ack は、番号と結果を常駐に渡し、常駐が居なければ誤り（mod が返し直す）
+func TestWatchAckTellsTheServer(t *testing.T) {
+	var got string
+	if err := watchAck(3, "12", deliverFailed, func(body []byte) ([]byte, error) { got = string(body); return nil, nil }); err != nil || got != `{"id":"12","line":3,"result":"failed"}` {
+		t.Fatalf("%v %s", err, got)
+	}
+	if watchAck(3, "12", deliverFailed, nil) == nil {
+		t.Fatal("no error without a server")
+	}
+}
+
 // プロセス id のプロセスが居なければ、読むのをやめる。居るプロセス（自分）と、数でない id は居るとみなす
 func TestAliveAndReadWakesStops(t *testing.T) {
 	if !process.Alive(strconv.Itoa(os.Getpid())) || !process.Alive("x") || process.Alive("999999999") {
@@ -58,6 +86,9 @@ func TestWatchQueryCarriesTheLimits(t *testing.T) {
 		t.Fatalf("query = %s", got)
 	}
 	if got := (&watchCmd{Host: "42"}).query(); got != "host=42&hostSpace="+space+"&session=" {
+		t.Fatalf("query = %s", got)
+	}
+	if got := (&watchCmd{Host: "42", ReaderAcks: true}).query(); got != "ahead=1&host=42&hostSpace="+space+"&session=" {
 		t.Fatalf("query = %s", got)
 	}
 	if got := (&watchCmd{Host: "42", Escaped: true}).query(); got != "breaks=1&host=42&hostSpace="+space+"&session=" {
