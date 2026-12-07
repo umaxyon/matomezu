@@ -16,6 +16,7 @@ import { BANNED_SET, TERM_REMOVE, TERM_SET } from "../actions"
 import type { BannedDialogArgs, TermDialogArgs } from "../dialogs"
 import { bannedOf, categoriesOf, termsOf } from "../glossary"
 import { kit } from "../kit"
+import { CategoryField } from "./CategoryField"
 import styles from "./GlossaryView.module.css"
 
 // 用語集のページ page（無ければ undefined。無くなったら onClose で閉じる）
@@ -59,7 +60,6 @@ function TermForm({
 }) {
   const t = useMessages(kit)
   const form = useId()
-  const categories = useId()
   const perform = usePerform()
   const terms = termsOf(page)
   const editing = args.term === undefined ? undefined : terms.find(r => r.id === args.term)
@@ -113,24 +113,7 @@ function TermForm({
             />
           )}
         </Field>
-        <Field label={t("Category")}>
-          {id => (
-            <>
-              <TextField
-                id={id}
-                className={styles.field}
-                list={categories}
-                value={category}
-                onChange={e => setCategory(e.currentTarget.value)}
-              />
-              <datalist id={categories}>
-                {categoriesOf(terms).map(c => (
-                  <option key={c} value={c} />
-                ))}
-              </datalist>
-            </>
-          )}
-        </Field>
+        <CategoryField categories={categoriesOf(terms)} value={category} onChange={setCategory} />
         {refused && <Problem>{t(refused)}</Problem>}
       </Form>
     </Dialog>

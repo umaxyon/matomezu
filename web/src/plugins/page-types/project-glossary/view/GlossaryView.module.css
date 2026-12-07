@@ -17,7 +17,7 @@
   border-inline: 1px solid var(--theme-line);
   background: var(--theme-paper);
 }
-/* 題の行: 名前と、右にスイッチ */
+/* 題の行: 名前と、右にスイッチと確かめ待ちの数 */
 .head {
   display: flex;
   justify-content: space-between;
@@ -26,6 +26,12 @@
   padding-bottom: 6px;
   margin-bottom: 8px;
   border-bottom: 1px solid var(--theme-line);
+}
+.headRight {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
 }
 .title {
   margin: 0;
@@ -83,6 +89,7 @@
   text-align: center;
 }
 .edit button,
+.toDecide,
 .add {
   padding: 0 4px;
   border: none;
@@ -93,11 +100,15 @@
   cursor: pointer;
 }
 .edit button:hover,
+.toDecide:hover,
 .add:hover {
   background: var(--glossary-head-fill);
 }
 .add {
   margin-top: 8px;
+  color: var(--theme-accent);
+}
+.toDecide {
   color: var(--theme-accent);
 }
 /* 書くダイアログ */
@@ -138,4 +149,10 @@ textarea.field {
 .word {
   width: 10em;
   flex: none;
+}
+/* プロジェクトの設定の行の注記 */
+.note {
+  margin: 4px 0 0;
+  color: var(--skin-text-muted);
+  font-size: 12px;
 }

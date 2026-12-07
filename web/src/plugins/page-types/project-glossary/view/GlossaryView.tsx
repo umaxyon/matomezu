@@ -1,4 +1,4 @@
-// プロジェクト用語集のページのビュー: 題の行に名前と、見せている用語集を隠す（Off にする）スイッチ。続けて、分類ごとの用語の表（列は用語・意味）と、
+// プロジェクト用語集のページのビュー: 題の行に名前と、見せている用語集を隠す（Off にする）スイッチと、確かめ待ちの用語提案の数。続けて、分類ごとの用語の表（列は用語・意味）と、
 // 「使わない言葉」の一覧（語（代わりの案内）を「・」でつなぐ）。書ける者（利用者）には、用語の行ごとの ✎（直す・消すダイアログ）と用語を足すボタン、
 // 使わない言葉の見出しの右に一覧をまとめて直す ✎ を出す。出すかは、アクションに問う
 import { NO_BOOK } from "../../../../plugin-api"
@@ -8,6 +8,8 @@ import {
   useAllowedOn,
   useBackyardEntry,
   useMessages,
+  useRecords,
+  useScreens,
   useShownBook,
   useShownPage,
 } from "../../../../plugin-api/ui"
@@ -16,6 +18,8 @@ import { BANNED_SET, GLOSSARY_SWITCH, TERM_SET } from "../actions"
 import { BANNED_DIALOG, TERM_DIALOG } from "../dialogs"
 import { bannedOf, isGlossaryPage, NO_CATEGORY, PROJECT_SUBJECT, type Term, termGroupsOf, termsOf } from "../glossary"
 import { kit } from "../kit"
+import { TERM_PROPOSAL, waitingItems } from "../proposal"
+import { TERM_PROPOSALS_SCREEN } from "../screen"
 import styles from "./GlossaryView.module.css"
 
 export function GlossaryView() {
@@ -41,7 +45,10 @@ function Glossary({ page }: { page: Readonly<Record<string, unknown>> & { id: st
           <h2 className={styles.title}>
             <EmojiText text={page.title} />
           </h2>
-          <OffSwitch />
+          <div className={styles.headRight}>
+            <OffSwitch />
+            <ToDecide />
+          </div>
         </div>
         {terms.length === 0 ? <p className={styles.empty}>{t("No terms yet")}</p> : null}
         {termGroupsOf(terms).map(group => (
@@ -137,15 +144,33 @@ function EditCell({ label, onEdit }: { label: string; onEdit: () => void }) {
   )
 }
 
+// 見ているプロジェクト情報のブックのプロジェクト（ほかのブックでは「-」）
+function useShownProject(): string {
+  const book = useShownBook()
+  const entry = useBackyardEntry(book)
+  return book !== NO_BOOK && entry !== NO_BACKYARD_ENTRY && entry.workKey.subject === PROJECT_SUBJECT
+    ? entry.workKey.id
+    : "-"
+}
+
+// 題の行の「確かめ待ち N →」: 押すとスクリーン「用語提案」を開く。確かめ待ちの語が無ければ出さない（ビジターの窓には提案が届かないので出ない）
+function ToDecide() {
+  const t = useMessages(kit)
+  const project = useShownProject()
+  const { open } = useScreens()
+  const count = waitingItems(useRecords(TERM_PROPOSAL.id, { where: [{ key: "project", eq: project }] })).length
+  if (count === 0) return null
+  return (
+    <button type="button" className={styles.toDecide} onClick={() => open(TERM_PROPOSALS_SCREEN, { project })}>
+      {t("To decide {count}", { count })} →
+    </button>
+  )
+}
+
 // 題の行のスイッチ: 見えている用語集なので入っていて、押すと隠す（確かめない）。プロジェクト情報のブックのページで、切り替えられる者にだけ出す
 function OffSwitch() {
   const t = useMessages(kit)
-  const book = useShownBook()
-  const entry = useBackyardEntry(book)
-  const project =
-    book !== NO_BOOK && entry !== NO_BACKYARD_ENTRY && entry.workKey.subject === PROJECT_SUBJECT
-      ? entry.workKey.id
-      : "-"
+  const project = useShownProject()
   const allowed = useAllowedOn(GLOSSARY_SWITCH.id, { project, state: "off" }).ok && project !== "-"
   const { perform } = useActions()
   if (!allowed) return null
