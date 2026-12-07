@@ -79,6 +79,11 @@ export function UpdateCategory() {
 // 上げたときの出力: 見せていない・読めなかった・読んだ物
 type Log = { state: "hidden" } | { state: "failed" } | { state: "shown"; text: string }
 
+// 出力は、上げられなかった訳の出る終わりを見せる
+const toEnd = (log: HTMLPreElement | null) => {
+  if (log) log.scrollTop = log.scrollHeight
+}
+
 // 新しい版があるときの「更新」の行。run は画面から版を上げる様子
 function UpdateRow({ run }: { run: UpdateCheck["run"] }) {
   const t = useMessages(kit)
@@ -117,7 +122,9 @@ function UpdateRow({ run }: { run: UpdateCheck["run"] }) {
         )}
         {run === "failed" && log.state === "failed" && <span>{t("Could not read the log")}</span>}
         {run === "failed" && log.state === "shown" && (
-          <pre className={styles.log}>{log.text.trim() || t("The log is empty")}</pre>
+          <pre ref={toEnd} className={styles.log}>
+            {log.text.trim() || t("The log is empty")}
+          </pre>
         )}
         {(failed || run === NO_UPDATE_RUN) && (
           <>
