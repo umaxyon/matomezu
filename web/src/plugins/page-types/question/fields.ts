@@ -122,7 +122,7 @@ const choicesWithIds = (choices: z.output<typeof NEW_CHOICES>, makeId: () => str
   options: choices.options.map(o => ({ id: makeId(), ...o })),
 })
 
-// 作るときも直すときも、質問文と選択肢とスニペットと説明のページを受ける（直すときに choices を null にすると、選択肢を外して自由入力だけにする。snippets・detail を null にすると外す）
+// 作るときも直すときも、質問文と選択肢とスニペットと説明のページとツアーを受ける（直すときに choices を null にすると、選択肢を外して自由入力だけにする。snippets・detail・tour を null にすると外す）
 const write = (
   input: {
     question?: string
