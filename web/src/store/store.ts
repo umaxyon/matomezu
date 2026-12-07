@@ -61,6 +61,7 @@ import { NO_UNFINISHED, type UnfinishedOn, unfinishedKey } from "../core/unfinis
 import { NO_WIDE_SEARCH_HITS } from "../core/wide-search"
 import {
   closeScreen,
+  currentStageOf,
   followLibraryIn,
   issueStage,
   latestScreenOf,
@@ -68,6 +69,7 @@ import {
   mapBookScreenOfStage,
   mapScreen,
   mapScreenOfStage,
+  markedTransient,
   NO_SCREEN_DEF,
   type OpenedScreen,
   openScreen,
@@ -77,6 +79,7 @@ import {
   shownOutsideBinder,
   shownOutsidePage,
   stageIn,
+  stagesDefOf,
   type WindowState,
   withinLimits,
   withScreenProps,
@@ -872,6 +875,18 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       return id
     },
     openScreen: (def, props) => actions.openScreenId(def, props) !== SCREEN_REFUSED,
+    openTransientStage: () => {
+      const def = stagesDefOf(catalog)
+      if (def !== NO_SCREEN_DEF && !screenHere(def)) return NO_STAGE
+      const opened = openScreen(getState().window, catalog, def, {})
+      const win = markedTransient(opened.win, catalog, opened.id, true)
+      commit({ window: win })
+      return currentStageOf(win.screens.find(s => s.id === opened.id) ?? {})
+    },
+    keepScreen: at => {
+      const screen = screenAt(getState().window, at)
+      if (screen?.transient) withWindow(win => markedTransient(win, catalog, screen.id, false))
+    },
     showScreen: def => {
       const id = latestScreenOf(getState().window, def)
       if (id === null) return false

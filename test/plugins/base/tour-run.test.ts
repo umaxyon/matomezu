@@ -29,6 +29,7 @@ test("ツアーのスポットを移ると、見たスポットの数は見せ�
     at: 0,
     seen: 1,
     asking: false,
+    screen: "none",
     from: { screen: "s", stage: "none", to: "nothing" as const },
   }
   const forward = movedTo(movedTo(run, 1), 2)

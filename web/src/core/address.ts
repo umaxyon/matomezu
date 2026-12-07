@@ -77,22 +77,23 @@ export interface Address {
 
 const NO_STATES = (): Readonly<Record<string, unknown>> => ({})
 
-// 見ているものの場所。stageStates はステージの id ごと、screenStates はスクリーンの id ごとの、画面の場所に入れるプラグイン状態
+// 見ているものの場所（一時スクリーンは入れない）。stageStates はステージの id ごと、screenStates はスクリーンの id ごとの、画面の場所に入れるプラグイン状態
 export function addressOf(
   win: WindowState,
   stageStates: (stage: string) => Readonly<Record<string, unknown>> = NO_STATES,
   windowValues: Readonly<Record<string, unknown>> = {},
   screenStates: (screen: string) => Readonly<Record<string, unknown>> = NO_STATES,
 ): Address {
+  const lasting = win.screens.filter(s => !s.transient)
   return {
-    screens: win.screens.map(s => ({
+    screens: lasting.map(s => ({
       id: s.id,
       def: s.def,
       props: s.props,
       states: screenStates(s.id),
       ...(s.stages ? { stages: stagesPlaceOf(s.stages, stageStates) } : {}),
     })),
-    order: win.order,
+    order: win.order.filter(id => lasting.some(s => s.id === id)),
     arrangement: win.arrangement,
     arrangementValue: win.arrangementValue,
     window: windowValues,
@@ -275,7 +276,7 @@ export function placeAt(catalog: CoreCatalog, library: Library, win: WindowState
   // ステージを並べるスクリーンは、いちばん最近カレントにした物を残す
   const recent = recentBookScreen(win)
   for (const s of win.screens) {
-    if (screens.some(x => x.id === s.id)) continue
+    if (s.transient || screens.some(x => x.id === s.id)) continue
     const have = [...kept, ...screens]
     const needed = s.stages
       ? s.id === recent?.id && !have.some(x => x.stages)

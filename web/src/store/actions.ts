@@ -121,6 +121,11 @@ export type OpenTo =
 interface FrameActions {
   // スクリーンを 1 枚開いてカレントにし、開いた 1 枚の id を返す（開かなければ SCREEN_REFUSED）。ほかは openScreen と同じ
   openScreenId(def: string, props: unknown): string
+  // 一時スクリーンのブックスクリーン（何も開いていないステージ 1 つ）を 1 枚開いてカレントにし、そのステージの id を返す（開けなければ NO_STAGE）。
+  // 開いたままにする枚数を超えても、ほかのスクリーンを閉じない。閉じるのは closeScreen、ふつうのスクリーンにするのは keepScreen
+  openTransientStage(): string
+  // at のスクリーン（スクリーンの id か、そのステージを並べるスクリーン）の一時の印を外す（外したら、開いたままにする枚数を超えた分を閉じる。一時スクリーンでなければ何もしない）
+  keepScreen(at: string): void
   // ブックを窓に出し、出したステージの id を返す（無いブックなら何もせず NO_STAGE）。ほかは showBook と同じ
   showBookStage(book: string, page?: string): string
   // ブックの外のページを窓に出し、出したステージの id を返す（出し方は showBook と同じ。開ける外のページでなければ何もせず NO_STAGE）
