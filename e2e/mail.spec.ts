@@ -547,7 +547,7 @@ test("質問のタブは、答えている途中の問いの郵便を上に、�
   await expect(rows(page).last()).toContainText("古い相談")
 })
 
-test("参加者リストの封筒の吹き出しの［開く］でクエスチョンを開くと、郵便も行き先も見たことになり、封筒としおりが両方消える", async ({
+test("参加者リストの封筒は、クエスチョンを開いても答えるまで出し、郵便を消しても吹き出しの［開く］でクエスチョンへ戻れる", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" }) // 封筒の点滅を止めて押す
@@ -565,16 +565,40 @@ test("参加者リストの封筒の吹き出しの［開く］でクエスチ�
   const { book, binder } = asked.result as { book: string; binder: string }
   const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
   expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
+  const sheet = (opened.result as { sheet: string }).sheet
 
   const bookmark = page.getByRole("button", { name: "封筒の相談", exact: true })
   const notice = page.getByRole("listitem").filter({ hasText: "問う部屋" }).locator("[data-mail-notice]")
+  const bubble = page.getByRole("dialog", { name: "あなたの答えを待っています" })
   await expect(bookmark).toBeVisible()
   await notice.click()
-  await page.getByRole("dialog", { name: "答えを待つ郵便" }).getByRole("button", { name: "開く", exact: true }).click()
-  await expect(notice).toHaveCount(0)
+  await bubble.getByRole("button", { name: "開く", exact: true }).click()
+  await expect(page.getByText("一覧の列はどちらに？")).toBeVisible()
   await expect(bookmark).toHaveCount(0)
   const sent = (await mailbox(page)).find(m => m.brief === "封筒の相談")
   expect(sent).toMatchObject({ seenAt: expect.any(String), visitedAt: expect.any(String) })
+
+  // 開いても、答えるまで封筒は出す。郵便を消しても、吹き出しにクエスチョンの名前と［開く］が残る
+  await page.goto(CONTROL_CENTER_URL)
+  await expect(notice).toHaveCount(1)
+  const [mail] = (await fullIds(page, [sent!.id])) as [string]
+  expect(await userPerform(page, "@matomezu/base:mail-remove", {}, { record: mail })).toMatchObject({ ok: true })
+  await notice.click()
+  await expect(bubble.getByText("封筒の相談", { exact: true })).toBeVisible()
+  await expect(bubble.getByRole("button", { name: "封筒の相談" })).toHaveCount(0)
+  await bubble.getByRole("button", { name: "開く", exact: true }).click()
+  await expect(page.getByText("一覧の列はどちらに？")).toBeVisible()
+
+  // 答え終えたら（取り下げも）封筒は消える
+  await page.goto(CONTROL_CENTER_URL)
+  await expect(notice).toHaveCount(1)
+  const done = await aiPerform(
+    page,
+    { action: "@matomezu/base:answer-sheet-withdraw", args: {}, on: { record: sheet } },
+    ai,
+  )
+  expect(done, JSON.stringify(done)).toMatchObject({ ok: true })
+  await expect(notice).toHaveCount(0)
 })
 
 test("プロジェクトの一覧を開いたまま、コントロールセンターから開いたブックでしおりを押すと、上の行のブックの横に一覧が透けて出ない", async ({
@@ -601,7 +625,10 @@ test("プロジェクトの一覧を開いたまま、コントロールセン�
   const { book, binder } = asked.result as { book: string; binder: string }
   await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } }, ai)
   await page.getByRole("listitem").filter({ hasText: "問う部屋" }).locator("[data-mail-notice]").click()
-  await page.getByRole("dialog", { name: "答えを待つ郵便" }).getByRole("button", { name: "開く", exact: true }).click()
+  await page
+    .getByRole("dialog", { name: "あなたの答えを待っています" })
+    .getByRole("button", { name: "開く", exact: true })
+    .click()
   await expect(page.getByText("一覧の列はどちらに？")).toBeVisible()
   await aiPerform(page, { action: "@matomezu/base:mail-send", args: { from: "a", title: "あとの知らせ" } }, ai)
   await page.getByRole("button", { name: "あとの知らせ", exact: true }).click()
