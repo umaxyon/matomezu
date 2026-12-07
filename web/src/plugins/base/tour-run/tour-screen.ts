@@ -2,16 +2,17 @@
 // 終えて始めた場所に戻るなら閉じ、ここに留まるなら一時の印を外してふつうのスクリーンにする
 import { useCallback } from "react"
 import { NO_STAGE } from "../../../core/stage"
-import { screenOfStage, stageIn, stageListOf } from "../../../core/window"
+import { recentBookScreen, screenOfStage, stageIn, stageListOf, type WindowState } from "../../../core/window"
 import { useReadPluginState, useUpdatePluginState } from "../../../ui/plugin-state-hooks"
 import { useReadState, useStoreActions } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { type BookSpot, useShowSpotAt } from "../stand/show-place"
 import { sideOf, splitTour, type TourSpot } from "./spot"
-import { NO_TOUR_SCREEN, NOTHING_TO_REOPEN, type StartPlace, TOUR_RUN, type TourRun } from "./state"
+import { NO_TOUR_SCREEN, NOTHING_TO_REOPEN, openedIn, type StartPlace, TOUR_RUN, type TourRun } from "./state"
 
 // 見せているツアーの、ブックの中の場所 spot を、ツアーのスクリーンのステージに開いて見せ、中身が届いたらそのステージの id を then に渡す関数。
 // ツアーのスクリーンが無ければ（初めて・ブラウザの戻る・進むや書庫の変わりで閉じた）開く。分けて見せるツアーなら、左右 2 つのステージにし、左に始めたステージで開いていた物を開く
+// （ステージの無い所から始めたなら、いちばん最近カレントにしたブックスクリーンのカレントのステージで開いている物）
 export function useShowTourSpot(): (spot: TourSpot & BookSpot, then: (stage: string) => void) => void {
   const actions = useStoreActions()
   const read = useReadState()
@@ -24,13 +25,15 @@ export function useShowTourSpot(): (spot: TourSpot & BookSpot, then: (stage: str
       if (!run) return
       let stages = tourStages(read().window, run.tourScreen)
       if (stages.length === 0) {
+        const win = read().window
         const first = actions.openTransientStage()
         if (first === NO_STAGE) return
         stages = [first]
         if (splitTour(run.spots)) {
           const right = actions.splitStage(first)
           if (right !== NO_STAGE) stages = [first, right]
-          if (run.from.to !== NOTHING_TO_REOPEN) actions.openToStage(run.from.to, first)
+          const left = leftOf(run.from, win)
+          if (left !== NOTHING_TO_REOPEN) actions.openToStage(left, first)
         }
         const tourScreen = screenOfStage(read().window, first)?.id ?? NO_TOUR_SCREEN
         update(was => (was && was.key === run.key ? { ...was, tourScreen } : was))
@@ -40,6 +43,13 @@ export function useShowTourSpot(): (spot: TourSpot & BookSpot, then: (stage: str
     },
     [actions, read, readRun, update, showAt],
   )
+}
+
+// 分けて見せるツアーの左に初めに開く物: 始めたステージで開いていた物。ステージの無い所から始めたなら、窓 win でいちばん最近カレントにしたブックスクリーンのカレントのステージで開いている物
+function leftOf(from: StartPlace, win: WindowState) {
+  if (from.stage !== NO_STAGE) return from.to
+  const recent = recentBookScreen(win)
+  return recent ? openedIn(win, recent.stages.current) : NOTHING_TO_REOPEN
 }
 
 // ツアーのスクリーン screen のステージの id（左から。窓に無いか、同じ id でも一時スクリーンでなければ空）

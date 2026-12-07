@@ -121,7 +121,7 @@ test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・�
   await expect(title).toBeVisible()
 })
 
-test("AI が郵便で送ったツアーを、郵便箱の［ツアーで見る］で見て、最後まで見て終えると、終わり方が郵便に残る。もう一度見直せる", async ({
+test("AI が郵便で送ったツアーを、郵便箱の［ツアーで見る］で見て、最後まで見て終えると、終わり方が郵便に残る。もう一度見直せる。side を言えば、左には最近見ていたブックの物", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -140,7 +140,10 @@ test("AI が郵便で送ったツアーを、郵便箱の［ツアーで見る�
     action: "@matomezu/tour:tour-offer",
     args: {
       title: "見どころの案内",
-      spots: [{ text: "ここが見どころです", book: view.entry.id, page: view.page, ids: [box] }, { text: "以上です" }],
+      spots: [
+        { text: "ここが見どころです", book: view.entry.id, page: view.page, ids: [box], side: "right" },
+        { text: "以上です" },
+      ],
     },
   })
   expect(sent, JSON.stringify(sent)).toMatchObject({ ok: true })
@@ -152,6 +155,8 @@ test("AI が郵便で送ったツアーを、郵便箱の［ツアーで見る�
   await take.click()
   const tour = page.getByRole("dialog", { name: "ツアー" })
   await expect(tour.getByText("ここが見どころです")).toBeVisible()
+  // 分けたツアーをステージの無い郵便箱から始めると、左には最近見ていたブックスクリーンの物（同じ箱のページ）を開く
+  await expect(items(page).filter({ hasText: "見どころ", visible: true })).toHaveCount(2)
   await page.keyboard.press("ArrowRight")
   await tour.getByRole("button", { name: "終わる" }).click()
   await expect(tour).toHaveCount(0)

@@ -2,6 +2,8 @@
 import { z } from "zod"
 import type { ActionId } from "../../../core/catalog"
 import type { ArgsOf } from "../../../core/perform"
+import { NO_STAGE, NOTHING_OPENED, openedEntry } from "../../../core/stage"
+import { currentScreen, currentStageOf, stageIn, type WindowState } from "../../../core/window"
 import type { OpenTo } from "../../../store/actions"
 import { kit } from "../kit"
 import type { TourSpot } from "./spot"
@@ -67,3 +69,21 @@ export const movedTo = (run: TourRun, at: number): TourRun => ({ ...run, at, see
 // 見せているスポットを by だけ前か後ろへ移したツアー（最初より前・最後より後へは動かない）
 export const steppedBy = (run: TourRun, by: -1 | 1): TourRun =>
   movedTo(run, Math.min(Math.max(run.at + by, 0), run.spots.length - 1))
+
+// 窓 win の今の場所（カレントスクリーンと、そのカレントのステージと、そこで開いている物）
+export function startPlaceOf(win: WindowState): StartPlace {
+  const screen = currentScreen(win)
+  const stage = currentStageOf(screen)
+  return { screen: screen.id, stage, to: openedIn(win, stage) }
+}
+
+// 窓 win のステージ stage で開いている物（無い・何も開いていないステージなら NOTHING_TO_REOPEN）
+export function openedIn(win: WindowState, stage: string): OpenTo | typeof NOTHING_TO_REOPEN {
+  const opened = stage === NO_STAGE ? undefined : stageIn(win, stage)?.opened
+  const entry = openedEntry(opened)
+  if (!entry) return NOTHING_TO_REOPEN
+  const page = opened !== undefined && opened !== NOTHING_OPENED && opened.kind === "page" ? opened.page : undefined
+  if (entry.kind === "book") return { to: "book", book: entry.id, ...(page ? { page } : {}) }
+  if (entry.kind === "binder") return { to: "binder", binder: entry.id, ...(page ? { page } : {}) }
+  return { to: "page", page: entry.id }
+}
