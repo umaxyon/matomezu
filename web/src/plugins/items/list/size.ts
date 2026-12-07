@@ -7,6 +7,7 @@ import type { Size } from "../../../plugin-api"
 import {
   bodyHeight,
   bodyLines,
+  captionCut,
   captionTextWidth,
   clampRich,
   PLACE_LINES,
@@ -46,6 +47,7 @@ export interface RowLayout {
   body: RichLine[] // 描く本文の行（装飾の区切りの並び。行数で切る。本文が無ければ空）
   width: number // 本文を折り返した幅（画面は本文をこの幅で描く。縦のスクロールバーが場所を取っても、狭めない）
   rule: boolean // 区切り線を引くか
+  truncated: boolean // 本文が見せる行数に収まらず、全部は出ないか
 }
 
 export const MAX_ROW_LINES = 50 // 行に持たせる行数の上限
@@ -98,6 +100,7 @@ export function listLayout(rows: readonly ListRow[], w: number, checklist: boole
       body: body.length > 0 && lines > 0 ? clampRich(body, lines, inner, TEXT_LOOK.body) : [],
       rule: r.props.rule && body.length > 0 && lines > 0,
       width: inner,
+      truncated: body.length > lines,
     }
   })
 }
@@ -106,6 +109,10 @@ export function listLayout(rows: readonly ListRow[], w: number, checklist: boole
 export function listCaptionWidth(caption: string): number {
   return Math.max(LIST_MIN.w, captionTextWidth(caption) + 2 * (L.border + L.padX))
 }
+
+// 幅 w のリストのキャプション caption が、… で切れるか（枠と余白の内側の幅）
+export const listCaptionCut = (caption: string, w: number): boolean =>
+  caption !== "" && captionCut(caption, w - 2 * (L.border + L.padX))
 
 // 置いたときの幅: キャプションが見える幅（listCaptionWidth）と、LIST_SIZE の幅の大きい方
 export const placedListWidth = (caption: string): number => Math.max(LIST_SIZE.w, listCaptionWidth(caption))

@@ -40,6 +40,18 @@ export function pageTheme(catalog: CoreCatalog, page: Pick<Page, "type">): strin
   return own !== NOT_SET && themeFits(catalog, page.type, own) ? own : pageType(catalog, page.type).theme
 }
 
+// 個別のテーマ theme で描く形の、テーマの値（共通のテーマキー・代表色と、その形のアイテムのテーマキー defs）。
+// タイプ type のページで使えないテーマなら NO_ITEM_THEME（ページのテーマのまま描く）
+export const NO_ITEM_THEME = "none"
+export function itemThemeTokens(
+  catalog: CoreCatalog,
+  type: string,
+  theme: string,
+  defs: readonly TokenDef[],
+): Record<string, Shades> | typeof NO_ITEM_THEME {
+  return themeFits(catalog, type, theme) ? resolveTokens(catalog, theme, defs) : NO_ITEM_THEME
+}
+
 // ページを描くのに使うテーマの値（ページのタイプのテーマキー。tokenDefsOf）。紙の色があれば紙のテーマキーをその色にする
 export function pageTokens(catalog: CoreCatalog, page: Pick<Page, "type">): Record<string, Shades> {
   const type = pageType(catalog, page.type)

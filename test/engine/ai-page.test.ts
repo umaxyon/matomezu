@@ -20,10 +20,11 @@ import { CORE_CATALOG } from "../support"
 
 const engine = globalThis as unknown as {
   matomezuAiPlaced(book: string): string
-  matomezuAiPagePlaced(page: string): string
+  matomezuAiPageLook(page: string, settings: string): string
   matomezuAiPage(page: string, book: string, backyards: string): string
 }
 const BOX = "@matomezu/box:shape-nest-box"
+const FLOW_BOX = "@matomezu/box:shape-box"
 const box = (id: string, x: number, shapes: object[] = []) => ({
   id,
   x,
@@ -66,14 +67,16 @@ test("ページ 1 枚の placed は、どのタイプのページでも（バイ
   const pages = pagesOf(book)
   expect(pages.map(p => p.id)).toEqual(["p1", "p2", "p3", "p4", "p5", "p6", "s1", "s2"])
   expect(Object.keys(all)).toEqual(pages.map(p => p.id))
-  for (const page of pages) expect(JSON.parse(engine.matomezuAiPagePlaced(JSON.stringify(page)))).toEqual(all[page.id])
+  for (const page of pages)
+    expect(JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "")).placed).toEqual(all[page.id])
   expect(all.p1).toHaveLength(3)
 })
 
-test("読めないページの placed は null、AI に見せるページは渡したまま", () => {
+test("読めないページの placed・truncated・colors は null、AI に見せるページは渡したまま", () => {
   const broken = JSON.stringify({ ...drawingPage("x"), items: 1 })
-  expect(engine.matomezuAiPagePlaced(broken)).toBe("null")
-  expect(engine.matomezuAiPagePlaced(JSON.stringify({ id: "x", type: "nope" }))).toBe("null")
+  const none = { placed: null, truncated: null, colors: null }
+  expect(JSON.parse(engine.matomezuAiPageLook(broken, ""))).toEqual(none)
+  expect(JSON.parse(engine.matomezuAiPageLook(JSON.stringify({ id: "x", type: "nope" }), ""))).toEqual(none)
   expect(engine.matomezuAiPage(broken, "", "[]")).toBe(broken)
 })
 
@@ -136,4 +139,26 @@ test("アンサー控えの全文（aiFull）は、写したページを read_pa
   expect(full.pages[0].background).toEqual({ texts: ["社外秘"] })
   expect(full.answers).toEqual({})
   expect(fulls.matomezuAiFulls("@matomezu/base:mail", JSON.stringify([receipt]))).toBe("null")
+})
+
+test("紙のページは、文字が全部は出ない物（キャプションは項目の名前、箱はブロックの id）と、描いた色（既定と違う形だけ）も答える", () => {
+  const long = "とても長い文字がここに続いていて、この狭い形の中には決して収まりきらない"
+  const flowBox = (id: string, x: number) => ({ ...box(id, x), item: FLOW_BOX })
+  const page = testPage(FLOWCHART, "q", {
+    title: "q",
+    items: [
+      { ...flowBox("a", 10), blocks: blocksOf("a", long, long, long) },
+      { ...flowBox("b", 200), props: { color: "#ff0000" } },
+      { id: "s", item: "@matomezu/shape:shape-rounded", x: 400, y: 20, w: 80, h: 40, props: { caption: long } },
+      { id: "u", item: "@matomezu/shape:shape-rounded", x: 400, y: 120, w: 200, h: 40, props: { caption: "短い" } },
+    ],
+  } as never)
+  const look = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), ""))
+  expect(look.truncated).toEqual([
+    { id: "a", parts: ["a-b0", "a-b1", "a-b2"] },
+    { id: "s", parts: ["caption"] },
+  ])
+  expect(Object.keys(look.colors.defaults)).toEqual([FLOW_BOX, "@matomezu/shape:shape-rounded"])
+  expect(look.colors.shapes).toEqual({ b: { fill: "#ff0000", text: "#ffffff", line: expect.anything() } })
+  expect(look.colors.paper).not.toBe("unknown")
 })

@@ -162,9 +162,90 @@ func (h *Hub) AIPlaced(book json.RawMessage) (json.RawMessage, error) {
 	return h.engine.AIPlaced(book)
 }
 
-// AIPagePlaced は、ページ 1 枚の、形の描いた位置と大きさ（engine.AIPagePlaced。プレゼンテーションが答えなければ null）
-func (h *Hub) AIPagePlaced(page json.RawMessage) (json.RawMessage, error) {
-	return h.engine.AIPagePlaced(page)
+// pageLook は、ページ 1 枚の AI に見せる描いた結果（engine.AIPageLook。プレゼンテーションが答えない物は nil）
+type pageLook struct {
+	Placed    []placedShape   `json:"placed"`
+	Truncated []truncatedText `json:"truncated"`
+	Colors    *pageColors     `json:"colors"`
+}
+
+// placedShape は、形の描いた位置と大きさ（紙の上の左上から）
+type placedShape struct {
+	ID string  `json:"id"`
+	X  float64 `json:"x"`
+	Y  float64 `json:"y"`
+	W  float64 `json:"w"`
+	H  float64 `json:"h"`
+}
+
+// truncatedText は、文字が全部は出ない物と、その中の切れた所（検索単位の名前）
+type truncatedText struct {
+	ID    string   `json:"id"`
+	Parts []string `json:"parts"`
+}
+
+func (p placedShape) id() string   { return p.ID }
+func (t truncatedText) id() string { return t.ID }
+
+// keepIDs は、並び list のうち、id が keep の物だけ（nil は nil のまま）
+func keepIDs[T interface{ id() string }](list []T, keep func(string) bool) []T {
+	if list == nil {
+		return nil
+	}
+	out := []T{}
+	for _, one := range list {
+		if keep(one.id()) {
+			out = append(out, one)
+		}
+	}
+	return out
+}
+
+// pageColors は、ページの描いた色（engine.AIPageLook の colors）
+type pageColors struct {
+	Defaults   map[string]any `json:"defaults"`
+	Shapes     map[string]any `json:"shapes"`
+	Paper      any            `json:"paper"`
+	TextColors map[string]any `json:"textColors"`
+}
+
+// AIPageLook は、ページ 1 枚の、形の描いた位置と大きさ・文字が全部は出ない物・描いた色（engine.AIPageLook。利用者の設定で文字の色の上書きを読む）
+func (h *Hub) AIPageLook(page json.RawMessage) (pageLook, error) {
+	settings, _ := h.Data()
+	raw, err := h.engine.AIPageLook(page, settings)
+	if err != nil {
+		return pageLook{}, err
+	}
+	var look pageLook
+	err = json.Unmarshal(raw, &look)
+	return look, err
+}
+
+// added は、read_page の答え answer に描いた結果を足した物: placed はいつも（答えなければ null）、truncated と colors はプレゼンテーションが答えるときだけ
+func (l pageLook) added(answer map[string]any) map[string]any {
+	answer["placed"] = l.Placed
+	if l.Truncated != nil {
+		answer["truncated"] = l.Truncated
+	}
+	if l.Colors != nil {
+		answer["colors"] = l.Colors
+	}
+	return answer
+}
+
+// within は、描いた結果のうち、id が keep の物だけ（答えない物は nil のまま）
+func (l pageLook) within(keep func(string) bool) pageLook {
+	out := pageLook{Placed: keepIDs(l.Placed, keep), Truncated: keepIDs(l.Truncated, keep)}
+	if l.Colors != nil {
+		shapes := map[string]any{}
+		for id, paint := range l.Colors.Shapes {
+			if keep(id) {
+				shapes[id] = paint
+			}
+		}
+		out.Colors = &pageColors{Defaults: l.Colors.Defaults, Shapes: shapes, Paper: l.Colors.Paper, TextColors: l.Colors.TextColors}
+	}
+	return out
 }
 
 // pick は、並びのうち keep が真の物（読めない物は除く）
@@ -228,7 +309,7 @@ func bookIDOf(entry stageEntry) string {
 
 // aiPage は、1 ページ（{"entry", "folder", "page", "version", "annotations", "placed"}。entry はそのページのステージエントリ（そのページを持っているブックか、ブックの外のページならそのページ、ブックの外のバインダの中ならそのバインダ）、
 // folder はそのページが入っているフォルダ（ブックの直下ならブック、バインダの中ならバインダ、ブックの外のページなら書庫のフォルダ）の id、version はそのページの版、annotations はそのページの物に立つもの、
-// placed はそのページの形の描いた位置と大きさ。プレゼンテーションが答えなければ null）
+// placed はそのページの形の描いた位置と大きさ、truncated は文字が全部は出ない物、colors は描いた色。placed はプレゼンテーションが答えなければ null、truncated と colors は答えなければ無い。目次（outline）では placed も null）
 func (o Options) aiPage(w http.ResponseWriter, r *http.Request) {
 	want := r.PathValue("page")
 	entry, page := o.Hub.AIPageOf(want)
@@ -252,7 +333,7 @@ func (o Options) aiPage(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"entry": entry, "folder": folder, "page": outlined, "version": o.Hub.PageVersion(want), "annotations": onPage, "placed": nil})
 		return
 	}
-	placed, err := o.Hub.AIPagePlaced(page)
+	look, err := o.Hub.AIPageLook(page)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -271,15 +352,8 @@ func (o Options) aiPage(w http.ResponseWriter, r *http.Request) {
 		onItem := pick(list, func(a aiAnnotation) bool {
 			return a.Page != nil && *a.Page == want && slices.ContainsFunc(anchorIDs(a), within)
 		})
-		var boxes []map[string]any
-		_ = json.Unmarshal(placed, &boxes)
-		inside := []map[string]any{}
-		for _, box := range boxes {
-			if id, _ := box["id"].(string); within(id) {
-				inside = append(inside, box)
-			}
-		}
-		writeJSON(w, map[string]any{"entry": entry, "folder": folder, "page": want, "item": found, "version": o.Hub.PageVersion(want), "annotations": onItem, "placed": inside})
+		inside := look.within(within)
+		writeJSON(w, inside.added(map[string]any{"entry": entry, "folder": folder, "page": want, "item": found, "version": o.Hub.PageVersion(want), "annotations": onItem}))
 		return
 	}
 	shown, err := o.Hub.AIPage(page, bookIDOf(entry))
@@ -287,7 +361,7 @@ func (o Options) aiPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, map[string]any{"entry": entry, "folder": folder, "page": shown, "version": o.Hub.PageVersion(want), "annotations": onPage, "placed": placed})
+	writeJSON(w, look.added(map[string]any{"entry": entry, "folder": folder, "page": shown, "version": o.Hub.PageVersion(want), "annotations": onPage}))
 }
 
 // aiAwaiting は、AI の応えを待っているアノテーションの全部（{"awaiting": [{"entry", "title", "annotation", "brief"}]}。entry はステージエントリ（ブックか、ブックの外のページ・バインダ）、レコードに付いた物は entry の代わりに record（{"kind": レコードの種類, "id"}）、title はその名前（レコードなら一覧の題）。ブックを置いた順、続けてブックの外のステージエントリ、続けてレコード、

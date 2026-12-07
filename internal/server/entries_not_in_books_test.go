@@ -218,7 +218,7 @@ func TestReadPageTellsTheFolderOfThePage(t *testing.T) {
 	t.Parallel()
 	s, _ := newServerOn(t, Options{}, entriesStore(t))
 	for path, want := range map[string]string{
-		"/api/ai/pages/p1":           `{"annotations":[],"entry":{"kind":"book","id":"b1"},"folder":"b1",`,
+		"/api/ai/pages/p1":           `{"annotations":[],"colors":{"defaults":{},"shapes":{},"paper":"#ffffff","textColors":{}},"entry":{"kind":"book","id":"b1"},"folder":"b1",`,
 		"/api/ai/pages/p1?outline=1": `{"annotations":[],"entry":{"kind":"book","id":"b1"},"folder":"b1",`,
 		"/api/ai/pages/s1":           `{"annotations":[],"entry":{"kind":"book","id":"b2"},"folder":"f1",`,
 	} {
