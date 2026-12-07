@@ -75,19 +75,21 @@ function documentOf(page: string, text: string): MarkdownDocument {
 
 // 文書を描いた article el の中で、ブロックを測る（いちばん外のブロックは data-markdown-block の印の順に文書のブロックに当たり、脚注は最後に 1 つ）。
 // 位置は article の中身の上端（上の余白 top の下）から。行の途中で切ってよい所は、表は行の下端、ほかは字の行の下端（Range の行の四角）
+// 描いた所が縮めて見せる所（サンプルの縮図など）でも、紙の上の長さで測る（見えている四角を縮めの倍率で割る）
 function measureBlocks(el: HTMLElement, document: MarkdownDocument, top: number, end: number): MeasuredBlock[] {
-  const base = el.getBoundingClientRect().top + top
-  const at = (b: HTMLElement) => b.getBoundingClientRect().top - base
+  const scale = scaleOf(el)
+  const base = el.getBoundingClientRect().top / scale + top
+  const at = (b: HTMLElement) => b.getBoundingClientRect().top / scale - base
   // 字の行と中の要素の箱（表の行・セル・画像など）の四角から、どれにもまたがれていない下端（base の lineBreaks）
   const breaksOf = (b: HTMLElement, bottom: number): number[] => {
     const range = window.document.createRange()
     range.selectNodeContents(b)
-    const rects = [...range.getClientRects()].map(r => ({ top: r.top - base, bottom: r.bottom - base }))
+    const rects = [...range.getClientRects()].map(r => ({ top: r.top / scale - base, bottom: r.bottom / scale - base }))
     return lineBreaks(rects, bottom)
   }
   const blocks: MeasuredBlock[] = blockElements(el).map((b, i) => {
     const y = at(b)
-    const bottom = y + b.getBoundingClientRect().height
+    const bottom = y + b.getBoundingClientRect().height / scale
     const block = document.blocks[i]
     const kind = block?.kind === "heading" ? "heading" : block && isImageBlock(block) ? "image" : "other"
     return {
@@ -101,11 +103,14 @@ function measureBlocks(el: HTMLElement, document: MarkdownDocument, top: number,
   const notes = el.querySelector<HTMLElement>("[data-markdown-document] > section")
   if (notes) {
     const y = at(notes)
-    const bottom = y + notes.getBoundingClientRect().height
+    const bottom = y + notes.getBoundingClientRect().height / scale
     blocks.push({ top: y, bottom, kind: "other", breaks: breaksOf(notes, bottom), from: end })
   }
   return blocks
 }
+
+// 要素 el が見えている大きさと、紙の上の大きさの比（外で縮めて見せていなければ 1）
+const scaleOf = (el: HTMLElement): number => el.getBoundingClientRect().width / el.offsetWidth || 1
 
 const SHRINK_ROUNDS = 5 // 画像を縮めて測り直す回数の上限（縮めた画像は次には入るので、たいてい 1・2 回で済む）
 
@@ -135,7 +140,8 @@ export const MarkdownMeasure = memo(function MarkdownMeasure({ page, paper, repo
         for (const s of cut.shrinks) {
           const b = blockElements(el)[s.block]
           const img = b?.querySelector("img")
-          const gap = b && img ? b.getBoundingClientRect().height - img.getBoundingClientRect().height : 0
+          const gap =
+            b && img ? (b.getBoundingClientRect().height - img.getBoundingClientRect().height) / scaleOf(el) : 0
           shrinks.set(s.block, Math.max(1, s.height - gap))
         }
         applyShrinks(el, zooms, shrinks)
