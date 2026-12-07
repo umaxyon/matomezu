@@ -1,7 +1,7 @@
 // AI に伝えるスタンド: スクリーンのプラグイン状態 NOTE_STAND を、付けた物の最後の 1 つのそばに出す。
 // ページの伝言は、そのページを出しているカレントのステージにだけ出す（ほかのページでは隠し、書きかけは残す）。
 // レコードの伝言は、そのレコードを名指したアンカーのある所（道具を使うスクリーンか、カレントのステージ）に出す。
-// 新しく書く伝言は、上にスタンドのタブ（管理者経由・個別指示。開いたときは、管理者がいれば管理者経由）を出す。
+// 新しく書く伝言は、上にスタンドのタブ（管理者経由・個別指示。開いたときは、初めの送り先が決まっていれば個別指示、管理者がいれば管理者経由）を出す。
 // 管理者経由は、宛先の管理者の 1 行と、ワンタッチ操作の管理者への伝言のボタン（押すとその文言の伝言を管理者へ付ける）。
 // 個別指示は、レコードへのワンタッチ操作のボタン、送り先（ワークルームの鳥と名前の縦の並び。空室・管理者・ワンタッチ操作の印を添える。SHOWN_ROWS 行より多ければ並びの中で送り、
 // 選んだ行が見えるように開く）、選んだ送り先へのワンタッチ操作のボタン（QuickTabs.tsx）。
@@ -75,11 +75,10 @@ import {
   noteEdit,
   noteSendOf,
   noteToOf,
-  shownRecipient,
-  shownTab,
   unfinishedOnOf,
 } from "."
 import { expiryOutlook, hoursAndMinutes, NOTE_EXPIRY } from "./expiry"
+import { directChoice, useFirstRecipient } from "./first-recipient"
 import { GrowingText } from "./NoteForm"
 import form from "./NoteForm.module.css"
 import styles from "./NoteStand.module.css"
@@ -189,18 +188,18 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
   const admin = useAdminRoom()
   const quick = useQuickActions(stand.on)
   const occupied = rows.filter(r => r.participant !== NO_OCCUPANT).map(r => r.room.id)
-  const tab = shownTab(stand.tab, admin !== undefined)
   // 開いたときは、覚えた送り先が空室なら選ばない（空室でない先頭になる）。開いてから選び直した空室はそのまま
   const [opening, setOpening] = useState(true)
   useEffect(() => setOpening(false), [])
-  const recipient =
-    tab === "admin"
-      ? (admin ?? NO_RECIPIENT)
-      : shownRecipient(
-          opening && !occupied.includes(stand.workroom) ? NO_RECIPIENT : stand.workroom,
-          rows.map(r => r.room.id),
-          occupied,
-        )
+  const first = useFirstRecipient(stand.on)
+  const { tab, workroom: direct } = directChoice(stand, {
+    first,
+    hasAdmin: admin !== undefined,
+    opening,
+    rooms: rows.map(r => r.room.id),
+    occupied,
+  })
+  const recipient = tab === "admin" ? (admin ?? NO_RECIPIENT) : direct
   // 個別指示のワンタッチ操作を行えたら、鳥が飛び去ってからスタンドを閉じる（鳥がいなければすぐ閉じる）
   const [leaving, setLeaving] = useState(false)
   const vacant = !occupied.includes(recipient)
@@ -219,8 +218,9 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
   const markable = useAnnotationAllowed(MARK_ADD.id, { workroom: recipient, anchors: [...stand.anchors] }, to).ok
   // 選んでいるものとして出すタブと送り先を、送るコマンドが読む値に書いておく（空室へ送らないのはコマンドが参加者を読んで決める）
   useEffect(() => {
-    if (recipient !== stand.workroom || tab !== stand.tab) set({ ...stand, workroom: recipient, tab })
-  }, [recipient, tab, stand, set])
+    if (recipient !== stand.workroom || tab !== stand.tab || first !== stand.first)
+      set({ ...stand, workroom: recipient, tab, first })
+  }, [recipient, tab, first, stand, set])
   // スパンに書いている間は、そのページに掛ける（字が消えて付ける所が無くならない）。レコードの伝言は、付ける物がビューの物なので掛けない
   useAnnotationEditLock(to, isRecordTo(to) ? [] : [...new Set(stand.anchors.map(a => (isIdAnchor(a) ? a : to)))])
   // 文は書きかけ置き場にも預ける（読み直したあと、同じ所で新しい伝言を書き始めると戻る）
@@ -237,7 +237,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
   const anchors = now === GONE ? stand.anchors : now
   const point = () => {
     if (now === GONE || !run(MARK_ADD.id, { workroom: recipient, anchors: [...now] }, to)) return
-    if (tab === "direct") setLast(recipient)
+    if (tab === "direct" && recipient !== first) setLast(recipient)
     reset()
   }
   // 管理者経由のワンタッチ操作: その文言を文にした伝言を管理者へ付ける
@@ -277,13 +277,15 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
           <NoteTabs
             tab={tab}
             onChange={next =>
-              // 個別指示へ移ると、この窓で前に選んだ送り先を選んでおく（管理者経由の間は、送り先に管理者を書いている）
+              // 個別指示へ移ると、初めの送り先が決まっていればそれを、無ければこの窓で前に選んだ送り先を選んでおく（管理者経由の間は、送り先に管理者を書いている）
               // （空室なら選ばない）
               set({
                 ...stand,
                 tab: next,
-                ...(next === "direct" &&
-                  last !== NO_STATE && { workroom: occupied.includes(last) ? last : NO_RECIPIENT }),
+                ...(next === "direct" && first !== undefined
+                  ? { workroom: first }
+                  : next === "direct" &&
+                    last !== NO_STATE && { workroom: occupied.includes(last) ? last : NO_RECIPIENT }),
               })
             }
           />

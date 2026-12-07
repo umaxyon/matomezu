@@ -311,6 +311,7 @@ export type NoteStandState = { on: NoteOn } & (
       removeOnRead: boolean
       landed?: string
       tab?: NoteTab
+      first?: string | undefined // 決まっている初めの送り先（スタンドが書いておく。この送り先へ送っても、覚えた送り先を変えない）
     }
   | { note: string; text?: string; images?: readonly string[] }
 )
@@ -543,7 +544,9 @@ function sent(
   }
   const stand = ctx.pluginState(NOTE_STAND)
   const admin = stand !== NO_STATE && isNewNote(stand) && stand.tab === "admin"
-  if (send.action === NOTE_ADD.id && !admin) a.updatePluginState(NOTE_LAST_RECIPIENT, () => send.args.workroom)
+  const first = stand !== NO_STATE && isNewNote(stand) ? stand.first : undefined
+  if (send.action === NOTE_ADD.id && !admin && send.args.workroom !== first)
+    a.updatePluginState(NOTE_LAST_RECIPIENT, () => send.args.workroom)
   a.resetPluginState(NOTE_STAND)
 }
 
