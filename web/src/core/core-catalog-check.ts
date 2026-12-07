@@ -152,7 +152,7 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
   // 役ごとに 1 つのアクションだけが名乗り、利用者だけが行うアクションに限る（AI が知らない鍵を覚えさせられない・利用者の郵便箱に足すため）
   for (const [field, twice, notUserOnly] of [
     ["runsBetweenHosts", "E081", "E082"],
-    ["runsWhenAIWaitsLong", "E431", "E432"],
+    ["runsWhenAIWaitsLong", "E152", "E153"],
   ] as const) {
     const roles = new Map<string, string>()
     for (const a of parts.actions) {

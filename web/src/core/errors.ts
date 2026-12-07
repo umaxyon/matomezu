@@ -131,6 +131,8 @@ export const ERRORS = {
   E149: "example {id}: in language {lang}, it is not a page of its page type {type} (its shape, the type's rules or a page problem)",
   E150: "action {id}: examples names {example}, which no page type has",
   E151: "example {id}: its page type {type} leaves page-add out (pages of it are made only by its owner's actions), so it could not be copied",
+  E152: "action {id}: runsWhenAIWaitsLong {role} is named by {other} too",
+  E153: "action {id}: runsWhenAIWaitsLong needs userOnly (matomezu does it as the user)",
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",
@@ -213,8 +215,6 @@ export const ERRORS = {
   E428: "the server could not tell what uninstalling the plugin {id} changes: {status}",
   E429: "the server could not update matomezu: {status}",
   E430: "the server could not read the log of the update: {status}",
-  E431: "action {id}: runsWhenAIWaitsLong {role} is named by {other} too",
-  E432: "action {id}: runsWhenAIWaitsLong needs userOnly (matomezu does it as the user)",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS
