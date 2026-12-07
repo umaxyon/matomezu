@@ -10,7 +10,7 @@ import { CONTROL_CENTER_URL } from "./helpers/url"
 type Project = { id: string; name: string }
 // ページの名前は作ったときの言葉で付く（AI が作ったプロジェクトは英語）
 const GLOSSARY_TAB = /^(プロジェクト用語集|Project glossary)$/
-const ADMIN_NOTE_TAB = /^(管理者のノート|Administrator's note)$/
+const ADMIN_NOTE_TAB = /^(管理者ノート|Administrator's note)$/
 const PROJECT = "@matomezu/taskboard:project"
 
 // プロジェクトを 1 つ作り、その id と名前
@@ -106,4 +106,6 @@ test("On の用語集は、ビジターの窓の書庫のプロジェクト情�
   await expect(v.getByText("まだ用語がありません")).toBeVisible()
   // 書く物は出さない
   await expect(v.getByRole("button", { name: "＋ 用語を足す" })).toHaveCount(0)
+  await expect(v.getByRole("button", { name: "＋ 使わない言葉を足す" })).toHaveCount(0)
+  await expect(v.getByRole("switch", { name: "プロジェクト用語集" })).toHaveCount(0)
 })
