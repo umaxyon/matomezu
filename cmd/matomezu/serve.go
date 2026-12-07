@@ -378,18 +378,20 @@ func installedVersion() string {
 	return version
 }
 
-// installed は、配る版のとき、npm の入口が書いた印の実行ファイルと版（その実行ファイルがあるときだけ ok）
+// installed は、配る版のとき、今入っている実行ファイルと版（その実行ファイルがあるときだけ ok）。install.ps1 で入れた物は自分の隣の印、ほかは npm の入口が書いた印を見る
 func installed() (exe, v string, ok bool) {
 	if version == devVersion {
 		return "", "", false
 	}
-	dir, err := home.BinDir()
-	if err != nil {
-		return "", "", false
-	}
-	in, _ := home.ReadInstalled(dir)
+	_, in := home.AppOf(selfExecutable())
 	if in == nil {
-		return "", "", false
+		dir, err := home.BinDir()
+		if err != nil {
+			return "", "", false
+		}
+		if in, _ = home.ReadInstalled(dir); in == nil {
+			return "", "", false
+		}
 	}
 	if _, err := os.Stat(in.Exe); err != nil {
 		return "", "", false
@@ -409,6 +411,11 @@ func olderServer(running string) bool {
 // pruneBins は、配る版の常駐が立つときに、写した実行ファイルの古い版を消す（今入っている版・自分の版と、それ以外で一番新しく写した版は残す）
 func pruneBins() {
 	if version == devVersion {
+		return
+	}
+	// install.ps1 で入れた物は、置き直したときに残った古い実行ファイルを消す
+	if app, in := home.AppOf(selfExecutable()); in != nil {
+		home.DropOldExes(app)
 		return
 	}
 	dir, err := home.BinDir()

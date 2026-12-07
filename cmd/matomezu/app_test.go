@@ -1,0 +1,131 @@
+package main
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"context"
+	"crypto/sha512"
+	"encoding/base64"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+
+	"github.com/umaxyon/matomezu/internal/home"
+)
+
+// パッケージは、sha512 がレジストリの言う物と同じときだけ開き、フォルダの外を指す名前は断る
+func TestFetchApp(t *testing.T) {
+	for _, c := range []struct {
+		name, file   string
+		wrongSum, ok bool
+	}{
+		{"good", "package/bin/matomezu.exe", false, true},
+		{"wrong sum", "package/bin/matomezu.exe", true, false},
+		{"outside", "../outside", false, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var tgz bytes.Buffer
+			z := gzip.NewWriter(&tgz)
+			w := tar.NewWriter(z)
+			_ = w.WriteHeader(&tar.Header{Name: c.file, Typeflag: tar.TypeReg, Size: 3, Mode: 0o644})
+			_, _ = w.Write([]byte("exe"))
+			_ = w.Close()
+			_ = z.Close()
+			sum := sha512.Sum512(tgz.Bytes())
+			if c.wrongSum {
+				sum[0]++
+			}
+			var s *httptest.Server
+			s = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/" + appPackage + "/1.2.3":
+					fmt.Fprintf(w, `{"dist":{"tarball":"%s/a.tgz","integrity":"sha512-%s"}}`, s.URL, base64.StdEncoding.EncodeToString(sum[:]))
+				case "/a.tgz":
+					_, _ = w.Write(tgz.Bytes())
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			defer s.Close()
+			to := t.TempDir()
+			err := fetchApp(context.Background(), s.Client(), s.URL+"/", "1.2.3", to)
+			if (err == nil) != c.ok {
+				t.Fatalf("err = %v", err)
+			}
+			if _, err := os.Stat(filepath.Join(to, "package", "bin", "matomezu.exe")); (err == nil) != c.ok {
+				t.Fatalf("opened = %v", err)
+			}
+		})
+	}
+}
+
+func TestUserPathDir(t *testing.T) {
+	const dir = `C:\Users\a\.matomezu\app`
+	for _, c := range []struct{ path, with, without string }{
+		{"", dir, ""},
+		{`%USERPROFILE%\bin`, `%USERPROFILE%\bin;` + dir, `%USERPROFILE%\bin`},
+		{`C:\x;`, `C:\x;` + dir, `C:\x;`},
+		{`C:\x;c:\users\A\.matomezu\app\;C:\y`, `C:\x;c:\users\A\.matomezu\app\;C:\y`, `C:\x;C:\y`},
+	} {
+		if got := withPathDir(c.path, dir); got != c.with {
+			t.Errorf("withPathDir(%q) = %q; want %q", c.path, got, c.with)
+		}
+		if got := withoutPathDir(c.path, dir); got != c.without {
+			t.Errorf("withoutPathDir(%q) = %q; want %q", c.path, got, c.without)
+		}
+	}
+}
+
+// install.ps1 で入れた物は、npm の matomezu から継いだ環境変数があっても、自分の場所で見分ける（更新の道具も、プラグインのフォルダも）
+func TestAnAppIsToldByItsPlace(t *testing.T) {
+	const npm = "/usr/local/lib/node_modules/matomezu"
+	from, dir := t.TempDir(), t.TempDir()
+	for _, f := range []string{"bin/" + appExe, "plugin/a", "codex-plugin/a"} {
+		path := filepath.Join(from, f)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := home.PlaceApp(from, dir, appExe, "1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	exe := filepath.Join(dir, appExe)
+	if in, ok := installerOf(exe, npm); !ok || in.app != exe {
+		t.Fatalf("installer = %+v, %v", in, ok)
+	}
+	if in, ok := installerOf(filepath.Join(from, appExe), npm); !ok || in.name != "npm" {
+		t.Fatalf("installer of npm = %+v, %v", in, ok)
+	}
+	if got, err := pluginPath("claude", npm, exe); err != nil || got != filepath.Join(dir, "plugin") {
+		t.Fatalf("plugin = %q, %v", got, err)
+	}
+}
+
+func TestUpdateOfAnAppGoesOnWithThePlacedExecutable(t *testing.T) {
+	u, ran, _ := fakeUpdater(map[string]bool{"claude": true}, map[string]bool{"claude": true}, false)
+	u.updateApp = func(from string) error {
+		*ran = append(*ran, "update the app from "+from)
+		return nil
+	}
+	if err := u.update(installer{name: "install.ps1", app: "/app/matomezu.exe"}, true, "1.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"update the app from 1.0.0",
+		"/app/matomezu.exe version",
+		"/bin/matomezu version",
+		"/app/matomezu.exe plugin install claude",
+		"restart the server",
+	}
+	if !reflect.DeepEqual(*ran, want) {
+		t.Fatalf("ran %q; want %q", *ran, want)
+	}
+}

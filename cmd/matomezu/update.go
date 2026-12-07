@@ -1,6 +1,6 @@
 package main
 
-// 版を上げる（matomezu update）: 入れ方（npm・Volta・pnpm・bun）を本体のパッケージのフォルダから見分けて、その道具で新しい版を入れ、
+// 版を上げる（matomezu update）: 入れ方（npm・Volta・pnpm・bun）を本体のパッケージのフォルダから見分けて、その道具で新しい版を入れ（install.ps1 で入れた物は、自分で取って置き直す。app.go）、
 // AI に入れたプラグインを同じ版にし、古い常駐を新しい版で立て直す。見分けられない入れ方では、打つコマンドを見せて止まる
 
 import (
@@ -14,16 +14,31 @@ import (
 
 	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
 	"github.com/umaxyon/matomezu/internal/browser"
+	"github.com/umaxyon/matomezu/internal/home"
 )
 
 type updateCmd struct {
 	FromScreen bool `hidden:"" help:"The server started this for the screen: tell the server that runs at the end when something failed."`
 }
 
-// installer は、本体を入れた道具と、新しい版を入れるコマンド
+// installer は、本体を入れた道具と、新しい版を入れるコマンド。install.ps1 で入れた物は、コマンドの代わりに、置き場の実行ファイル app
 type installer struct {
 	name string
 	cmd  []string
+	app  string
+}
+
+// currentInstaller は、動いているこの本体を入れた道具
+func currentInstaller() (installer, bool) {
+	return installerOf(selfExecutable(), os.Getenv(packageDirEnv))
+}
+
+// installerOf は、実行ファイル exe を入れた道具。exe の場所を、入口の伝えたパッケージのフォルダ dir より先に見る（npm の matomezu の子から起動されると、その環境変数を継ぐ）
+func installerOf(exe, dir string) (installer, bool) {
+	if _, in := home.AppOf(exe); in != nil {
+		return installer{name: "install.ps1", app: exe}, true
+	}
+	return installerFor(dir)
 }
 
 // installerFor は、本体のパッケージのフォルダ dir から、入れた道具を見分ける。見分けられなければ ok が偽
@@ -34,13 +49,13 @@ func installerFor(dir string) (installer, bool) {
 		return installer{}, false
 	case strings.Contains(p, "/volta/tools/image/packages/") || strings.Contains(p, "/.volta/tools/image/packages/"):
 		// Volta は npm i -g を受けて自分で入れる
-		return installer{"Volta", []string{"npm", "install", "-g", "matomezu@latest"}}, true
+		return installer{name: "Volta", cmd: []string{"npm", "install", "-g", "matomezu@latest"}}, true
 	case strings.Contains(p, "/pnpm/") || strings.Contains(p, "/.pnpm/"):
-		return installer{"pnpm", []string{"pnpm", "add", "-g", "matomezu@latest"}}, true
+		return installer{name: "pnpm", cmd: []string{"pnpm", "add", "-g", "matomezu@latest"}}, true
 	case strings.Contains(p, "/.bun/install/global/"):
-		return installer{"bun", []string{"bun", "add", "-g", "matomezu@latest"}}, true
+		return installer{name: "bun", cmd: []string{"bun", "add", "-g", "matomezu@latest"}}, true
 	case strings.HasSuffix(p, "/node_modules/matomezu"):
-		return installer{"npm", []string{"npm", "install", "-g", "matomezu@latest"}}, true
+		return installer{name: "npm", cmd: []string{"npm", "install", "-g", "matomezu@latest"}}, true
 	}
 	return installer{}, false
 }
@@ -60,13 +75,16 @@ type updater struct {
 	opencodeHasPlugin func() bool
 	// restartServer は、古い常駐を新しい版で立て直す（立っていなければ何もしない）
 	restartServer func() error
+	// updateApp は、install.ps1 で入れた本体を、版 from より新しい版があれば置き直す
+	updateApp func(from string) error
 }
 
 func (c *updateCmd) Run() error {
 	if version == devVersion {
 		return errors.New("this matomezu is a development build: update it from its repository")
 	}
-	if in, ok := installerFor(os.Getenv(packageDirEnv)); ok && in.name == "Volta" {
+	in, ok := currentInstaller()
+	if ok && in.name == "Volta" {
 		leaveVolta()
 	}
 	u := updater{
@@ -95,7 +113,8 @@ func (c *updateCmd) Run() error {
 		opencodeHasPlugin: opencodeprogram.Installed,
 		restartServer:     restartOlderServer,
 	}
-	err := u.update(os.Getenv(packageDirEnv), version)
+	u.updateApp = func(from string) error { return updateApp(from, u.run) }
+	err := u.update(in, ok, version)
 	if err == nil {
 		tellUpdateEnded("done")
 	} else if c.FromScreen {
@@ -104,22 +123,18 @@ func (c *updateCmd) Run() error {
 	return err
 }
 
-func (u updater) update(packageDir, from string) error {
-	in, ok := installerFor(packageDir)
-	if !ok {
+// update は、版 from の本体を、入れた道具 in（known が偽なら、見分けられなかった）で上げる
+func (u updater) update(in installer, known bool, from string) error {
+	if !known {
 		fmt.Fprintln(u.out, "matomezu could not tell how it was installed. Update it with the tool you installed it with, for example:")
 		fmt.Fprintf(u.out, "  %s install -g matomezu@latest\n", typedName("npm"))
 		return errors.New("not updated")
 	}
-	fmt.Fprintf(u.out, "Updating matomezu with %s: %s\n", in.name, strings.Join(in.cmd, " "))
-	if err := u.run(in.cmd[0], in.cmd[1:]...); err != nil {
-		return fmt.Errorf("%s: %w", strings.Join(in.cmd, " "), err)
-	}
-	// 新しい版の入口を 1 度動かす（版を聞き、写した物と今入っている版の印を入口が書く）
-	self, err := u.findProgram("matomezu")
+	self, err := u.install(in, from)
 	if err != nil {
-		return fmt.Errorf("matomezu is not found on PATH after updating: %w", err)
+		return err
 	}
+	// 新しい版を 1 度動かす（版を聞く。npm の入口は、写した物と今入っている版の印を書く）
 	to, err := u.output(self, "version")
 	if err != nil {
 		return fmt.Errorf("matomezu version: %w", err)
@@ -165,6 +180,25 @@ func (u updater) update(packageDir, from string) error {
 		fmt.Fprintf(u.out, "matomezu is updated from %s to %s. Open Claude Code conversations load the update themselves after their next turn (the matomezu screen shows the ones that need a restart). Restart the other open AI conversations.\n", from, to)
 	}
 	return errors.Join(failures...)
+}
+
+// install は、入れた道具 in で新しい版を入れ、続きに使う matomezu を返す。
+// install.ps1 で入れた物は、PATH で探さない（画面から流す update は、PATH に足す前からの環境のことがある）
+func (u updater) install(in installer, from string) (string, error) {
+	if in.app != "" {
+		fmt.Fprintln(u.out, "Updating matomezu in", filepath.Dir(in.app))
+		return in.app, u.updateApp(from)
+	}
+	cmd := strings.Join(in.cmd, " ")
+	fmt.Fprintf(u.out, "Updating matomezu with %s: %s\n", in.name, cmd)
+	if err := u.run(in.cmd[0], in.cmd[1:]...); err != nil {
+		return "", fmt.Errorf("%s: %w", cmd, err)
+	}
+	self, err := u.findProgram("matomezu")
+	if err != nil {
+		return "", fmt.Errorf("matomezu is not found on PATH after updating: %w", err)
+	}
+	return self, nil
 }
 
 // foundMatomezu は、PATH にある matomezu の 1 つと、その版

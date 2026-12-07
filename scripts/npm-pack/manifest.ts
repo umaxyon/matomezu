@@ -37,13 +37,16 @@ export const publishTags = (targets: Target[]) => {
   return all ? { tag: "lab", latest: true } : { tag: "partial", latest: false }
 }
 
+/** 本体のパッケージに入れる、AI のプラグインのフォルダ。Windows の実行ファイルのパッケージにも入れる（install.ps1 は npm を使わず、そのパッケージだけを取る。Go の側の home の appPlugins と同じ） */
+export const PLUGIN_DIRS = ["plugin", "codex-plugin"]
+
 export const platformPackageJson = (t: Target, version: string) => ({
   name: platformPackageName(t),
   version,
   description: `matomezu executable (${t.os} ${t.cpu})`,
   os: [t.os],
   cpu: [t.cpu],
-  files: ["bin"],
+  files: t.os === "win32" ? ["bin", ...PLUGIN_DIRS] : ["bin"],
   preferUnplugged: true,
 })
 
@@ -52,7 +55,7 @@ export const mainPackageJson = (version: string, targets: Target[] = TARGETS) =>
   version,
   description: "A diagram editor where AI and people look at the same book and fix it together",
   bin: { matomezu: "bin/matomezu.js" },
-  files: ["bin", "plugin", "codex-plugin"],
+  files: ["bin", ...PLUGIN_DIRS],
   optionalDependencies: Object.fromEntries(targets.map(t => [platformPackageName(t), version])),
 })
 

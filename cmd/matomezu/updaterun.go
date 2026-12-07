@@ -19,7 +19,7 @@ const updateLogMax = 64 << 10
 
 // canRunUpdate は、常駐が版を上げられるか（入れた道具を見分けられるか）
 func canRunUpdate() bool {
-	_, ok := installerFor(os.Getenv(packageDirEnv))
+	_, ok := currentInstaller()
 	return ok
 }
 
