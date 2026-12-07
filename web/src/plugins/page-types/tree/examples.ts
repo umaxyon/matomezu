@@ -21,9 +21,9 @@ export const GOAL_EXAMPLE: ExampleDef = {
       paper: "@matomezu/base:a4",
       orientation: "landscape",
       settings: {
-        "@matomezu/tree:grow": "right",
-        "@matomezu/tree:node-size": "wrap-20",
-        "@matomezu/tree:line-shape": "elbow",
+        [kit.name("grow")]: "right",
+        [kit.name("node-size")]: "wrap-20",
+        [kit.name("line-shape")]: "elbow",
       },
       root: {
         id: "root",
@@ -69,9 +69,9 @@ export const ORGANIZATION_EXAMPLE: ExampleDef = {
       paper: "@matomezu/base:a4",
       orientation: "landscape",
       settings: {
-        "@matomezu/tree:node-size": "grow",
-        "@matomezu/tree:node-shape": "box",
-        "@matomezu/tree:line-shape": "elbow",
+        [kit.name("node-size")]: "grow",
+        [kit.name("node-shape")]: "box",
+        [kit.name("line-shape")]: "elbow",
       },
       root: {
         id: "root",
