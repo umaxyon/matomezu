@@ -48,7 +48,6 @@ import { createSendQueue, RETRY_MS } from "./send-queue"
 import {
   AckSchema,
   AnnotationsSchema,
-  ASK_UPDATE_ANSWER,
   ASSET_PAGES_ANSWER,
   ASSET_PUT,
   BrowserCodeSchema,
@@ -73,11 +72,13 @@ import {
   PluginsSchema,
   PURGE_ANSWER,
   RecordAnnotationsSchema,
+  RUN_UPDATE_ANSWER,
   SCREEN_PLUGINS_DISABLED,
   ShowSchema,
   TouchedSchema,
   UNINSTALL_ANSWER,
   UnconfirmedSchema,
+  UPDATE_LOG_ANSWER,
   UpdateStatusSchema,
 } from "./server-schemas"
 import { editLocksOf, recordLocksOf, recordNoteLocksOf, showIn, viewOf } from "./server-view"
@@ -920,16 +921,17 @@ export function serverClient(net: Net = browserNet): HostClient {
       updateStatus = UpdateStatusSchema.parse(await res.json())
       instance?.setUpdateStatus(updateStatus)
     },
-    askUpdate: async workroom => {
+    runUpdate: async () => {
       const res = await net
-        .fetch("api/update/ask", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ workroom }),
-        })
+        .fetch("api/update/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
         .catch(() => null)
-      if (!res?.ok) fail("E411", { workroom, status: res ? `${res.status}` : "no answer" })
-      return ASK_UPDATE_ANSWER.parse(await res.json()).ok
+      if (!res?.ok) fail("E429", { status: res ? `${res.status}` : "no answer" })
+      return RUN_UPDATE_ANSWER.parse(await res.json()).ok
+    },
+    updateLog: async () => {
+      const res = await net.fetch("api/update/log").catch(() => null)
+      if (!res?.ok) fail("E430", { status: res ? `${res.status}` : "no answer" })
+      return UPDATE_LOG_ANSWER.parse(await res.json()).log
     },
     askHosts: async request => {
       const { kind, ...body } = request

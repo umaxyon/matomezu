@@ -5,15 +5,20 @@ import { readablePage, restoreBooks } from "../core/book-read"
 import { rowsLibraryOf } from "../core/folders-tree"
 import { pageShownToAi } from "../core/page-for-ai"
 import { findShape, type ItemPage, NO_ITEM, pageItemsOf, walkShapes } from "../core/placed"
+import { restoreSettings, userSetting } from "../core/settings"
 import {
   type AiDrawn,
-  type AiPlaced,
+  aiColorsOfPage,
+  aiColorsWithin,
   aiDrawnOfPage,
   aiPlacedOf,
   aiPlacedOfPage,
+  aiTruncatedOfPage,
   fieldItemOf,
+  NO_AI_COLORS,
   NO_AI_DRAWN,
   NO_AI_PLACED,
+  NO_AI_TRUNCATED,
   withFieldsOutlined,
 } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
@@ -24,19 +29,30 @@ export function placedForAi(of: Assembled, book: string): string {
   const catalog = of.catalog.core
   const [read] = restoreBooks(catalog, [JSON.parse(book)])
   if (!read) return JSON.stringify(null)
-  const placed = Object.entries(aiPlacedOf(catalog, read)).map(([id, p]) => [id, forGo(p)])
+  // プレゼンテーションが答えないページは載せない
+  const placed = Object.entries(aiPlacedOf(catalog, read)).filter(([, p]) => p !== NO_AI_PLACED)
   return JSON.stringify(Object.fromEntries(placed))
 }
 
-// engine.ts の matomezuAiPagePlaced の中身
-export function pagePlacedForAi(of: Assembled, page: string): string {
+// engine.ts の matomezuAiPageLook の中身: read_page の答えに足す、ページ 1 枚の描いた位置と大きさ（placed）・文字が全部は出ない物（truncated）・描いた色（colors）。
+// settings は利用者の設定（JSON。空の文字なら既定）で、文字の色の上書きを読む。within は物を指したときの id の並び（JSON。空の文字ならページの全部）。
+// 読めないページか、プレゼンテーションが答えないときは、その物を添えない（どれも答えなければ空のオブジェクト）
+export function pageLookForAi(of: Assembled, page: string, settings: string, within: string): string {
   const catalog = of.catalog.core
-  const read = readablePage(catalog, JSON.parse(page), true)
-  return JSON.stringify(read ? forGo(aiPlacedOfPage(catalog, read as ItemPage)) : null)
+  const read = readablePage(catalog, JSON.parse(page), true) as ItemPage | undefined
+  if (!read) return JSON.stringify({})
+  const ids = within === "" ? undefined : new Set(JSON.parse(within) as string[])
+  const keep = (id: string) => ids === undefined || ids.has(id)
+  const restored = restoreSettings(settings === "" ? {} : JSON.parse(settings))
+  const placed = aiPlacedOfPage(catalog, read)
+  const truncated = aiTruncatedOfPage(catalog, read)
+  const colors = aiColorsOfPage(catalog, read, id => userSetting(catalog, restored, id))
+  return JSON.stringify({
+    ...(placed === NO_AI_PLACED ? {} : { placed: placed.filter(p => keep(p.id)) }),
+    ...(truncated === NO_AI_TRUNCATED ? {} : { truncated: truncated.filter(t => keep(t.id)) }),
+    ...(colors === NO_AI_COLORS ? {} : { colors: ids === undefined ? colors : aiColorsWithin(read, colors, keep) }),
+  })
 }
-
-// ホストへ渡す形: 答えないページは null
-const forGo = (placed: readonly AiPlaced[] | typeof NO_AI_PLACED) => (placed === NO_AI_PLACED ? null : placed)
 
 // ページの在る所: ページを持つブックの id（ブックの外のページなら空）と、そのブックが直に在るバックヤードの行（JSON の並び。無ければ空）。ビューが描く物（drawn）を引くのに使う
 export interface PageWhere {

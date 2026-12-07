@@ -2,7 +2,7 @@ package server
 
 // 利用者が端末で打つ matomezu の名前。Windows で npm が置いた matomezu.ps1 は PowerShell の既定の実行ポリシーで止まるので、
 // そこでは隣の matomezu.cmd を打ってもらう。名前は立てる側（cmd/matomezu）が見分けて渡し、常駐は入れ方の事情を知らない。
-// 画面には index.html の meta（commandMeta）で、AI には頼む文（askUpdateLine・joinRules）で渡す。画面 cookie の無い画面（開き方の案内）も読めるよう、meta にする
+// 画面には index.html の meta（commandMeta）で、AI には参加の決まり（joinRules）で渡す。画面 cookie の無い画面（開き方の案内）も読めるよう、meta にする
 
 import (
 	"bytes"

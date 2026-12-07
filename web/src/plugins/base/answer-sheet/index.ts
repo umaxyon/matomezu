@@ -4,7 +4,7 @@
 // クエスチョンのページは AI だけが書く（利用者は作れず、名前・中身も変えられない。置き場所だけ動かせる）。答えの形を書いたタイプは AI 書きのタイプ（pages/ai-written.ts）で、
 // 作る・中身を変えるは認可ステップ ai-written が、名前を変える・1 枚だけ消すは question-by-ai が守る（answering-binder と question-by-ai は permission.ts）
 import { z } from "zod"
-import { NO_WORKROOM, workroomOfActor } from "../../../core/actor"
+import { isAI, isUser, NO_WORKROOM, workroomOfActor } from "../../../core/actor"
 import { findBinder, NO_BINDER, pagesIn } from "../../../core/book"
 import type { CoreCatalog, IrreversibleTypeDef } from "../../../core/core-catalog"
 import type { ActionContext } from "../../../core/def/action"
@@ -16,7 +16,7 @@ import type { ItemPage } from "../../../core/placed"
 import type { Book, StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
 import type { Mail } from "../mail/mail"
-import { MAIL, mailAdded, readsMailSender } from "../mail/subject"
+import { MAIL, mailAdded, mailNumbered, readsMailSender } from "../mail/subject"
 import { WORKROOM } from "../participant"
 import { readerIn } from "../participant/activity"
 import { workroomIn } from "../participant/workroom"
@@ -24,8 +24,9 @@ import { indexKeyRowsIn } from "../utils/index-key-rows"
 import { withBook } from "../utils/with-book"
 import { QUESTION_MAIL, type QuestionMailProps, questionMailOf } from "./question-mail"
 import { ANSWER_RECEIPT, type AnswerReceipt, type SentAnswer } from "./receipt"
-import { ANSWER_SHEET, type AnswerSheet, answerAssets } from "./sheet"
+import { ANSWER_SHEET, type AnswerSheet, answerAssets, sheetTakesAnswers } from "./sheet"
 
+export { FOLLOW_FIX_REQUEST } from "./fix-request"
 export { ANSWERING_BINDER, QUESTION_BY_AI } from "./permission"
 export { INBOX_QUESTION, QUESTION_MAIL } from "./question-mail"
 export {
@@ -40,7 +41,7 @@ export {
   NO_ASKED_PAGES,
   type SheetOrReceipt,
 } from "./receipt"
-export { ANSWER_SHEET, type AnswerSheet } from "./sheet"
+export { ANSWER_SHEET, type AnswerSheet, sheetTakesAnswers } from "./sheet"
 
 declare module "../../../core/catalog" {
   interface PageTypeExtras {
@@ -98,10 +99,14 @@ const workroomName = (ctx: ActionContext, id: string): string | undefined => wor
 
 const BOOK = idRef(z.string().min(1))
 
+// 直しを頼んでいる間に、答える・サブミットするのを断る文
+const FIX_REQUESTED =
+  "the user asked the AI that asked to fix the question: the user cannot answer or submit it until that AI says it is fixed (answer-sheet-fixed) or the user stops asking"
+
 export const ANSWER_SHEET_OPEN = kit.defineAction({
   id: "answer-sheet-open",
   aiDescription:
-    "Open an answer sheet on a question, a binder of question pages (a binder whose page type takes answers) in book, for your workroom: the user answers the questions there and submits them, and the answers come to you as a message then (you cannot read the sheet; once submitted, the answers stay in an answer receipt with the sheet's id, which you can read with read_records); when the user cancels it instead, a message tells you so (do not ask it again unless the user asks you to). The user gets a question mail pointing at the first question page with it (you do not send a mail). While the sheet is open, the question cannot leave its book and you cannot change its pages. To change the questions, withdraw the sheet first (answer-sheet-withdraw, only until the user starts answering): you can withdraw it, change the pages and open a new sheet in one call. Returns the sheet's id. Refused while the binder has a sheet the user has not submitted or cancelled, and when you are not in a workroom.",
+    "Open an answer sheet on a question, a binder of question pages (a binder whose page type takes answers) in book, for your workroom: the user answers the questions there and submits them, and the answers come to you as a message then (you cannot read the sheet; once submitted, the answers stay in an answer receipt with the sheet's id, which you can read with read_records); when the user cancels it instead, a message tells you so (do not ask it again unless the user asks you to). The user gets a question mail pointing at the first question page with it (you do not send a mail). While the sheet is open, the question cannot leave its book and you cannot change its pages, except while the user asks you to fix it (a note or a mark to you on its pages: then fix it and say so with answer-sheet-fixed). To change the questions otherwise, withdraw the sheet first (answer-sheet-withdraw, only until the user starts answering): you can withdraw it, change the pages and open a new sheet in one call. Returns the sheet's id. Refused while the binder has a sheet the user has not submitted or cancelled, and when you are not in a workroom.",
   title: "Open an answer sheet",
   target: ANSWER_SHEET.id,
   // 同じバインダのシートの、索引キーだけ（答えている物があれば断る）と、クエスチョン郵便を足すのに読む物（郵便箱の索引キーと、送り手のワークルーム）
@@ -149,7 +154,7 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
     const from = workroomName(ctx, room)
     if (!first) return { declined: `the binder ${idInText(args.binder)} has no question pages` }
     if (!from) return { declined: `your workroom ${idInText(room)} is not there` }
-    const mail = mailAdded(ctx, {
+    const mail = mailAdded(mailNumbered(ctx), {
       mail: QUESTION_MAIL.id,
       from,
       sentAt: ctx.now,
@@ -159,9 +164,9 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
     if ("declined" in mail) return mail
     return {
       next,
-      others: mail.others,
+      others: [{ subject: MAIL.id, id: mail.next.id, record: mail.next }],
       result: { sheet: id },
-      aiEditTickets: [{ book: args.book, key: id, outcome: "open" as const }, ...mail.aiEditTickets],
+      aiEditTickets: [{ book: args.book, key: id, outcome: "open" as const }],
     }
   },
 })
@@ -199,6 +204,7 @@ export const ANSWER_SHEET_ANSWER = kit.defineAction({
             ? "name the answer sheet with on.record"
             : `the sheet ${idInText(now.id)} is ${now.state}, not answering`,
       }
+    if (!sheetTakesAnswers(sheet)) return { declined: FIX_REQUESTED }
     const found = sheetPages(ctx, sheet, args.book)
     if ("declined" in found) return found
     const page = found.pages.find(p => p.id === args.page)
@@ -269,6 +275,7 @@ export const ANSWER_SHEET_SETTLE = kit.defineAction({
       return { declined: `the question of the sheet is in book ${idInText(sheet.book)}, not ${idInText(args.book)}` }
     const name = workroomName(ctx, sheet.workroom)
     const closed = { subject: ANSWER_SHEET.id, book: sheet.book, key: sheet.id, outcome: "closed" as const }
+    if (args.outcome === "submitted" && !sheetTakesAnswers(sheet)) return { declined: FIX_REQUESTED }
     if (args.outcome === "cancelled")
       return {
         next: library,
@@ -352,6 +359,25 @@ export const ANSWER_SHEET_WITHDRAW = kit.defineAction({
       result: {},
       aiEditTickets: [{ book: sheet.book, key: sheet.id, outcome: "closed" as const }],
     }
+  },
+})
+
+export const ANSWER_SHEET_FIXED = kit.defineAction({
+  id: "answer-sheet-fixed",
+  aiDescription:
+    "Say that you have fixed the question of an answer sheet you opened (on.record), which the user asked you to fix by a note or a mark on its pages: the user can answer it again. While the user asks, the user cannot answer the question, and only you can change the contents of its pages (page-update: question, choices, snippets, callouts, detail and tour; not their names or figures, and no page added or removed). Fix all that was asked first, in one call with this if you can. The user's screen does this too when the user stops asking. Refused when the sheet is not being answered, when the user has not asked to fix it, and when you are not the AI that asked.",
+  title: "Say the question is fixed",
+  target: ANSWER_SHEET.id,
+  args: z.strictObject({}),
+  run: (now, _args, ctx) => {
+    if (now === "none") return { declined: "name the answer sheet with on.record" }
+    if (!isUser(ctx.actor) && !(isAI(ctx.actor) && workroomOfActor(ctx.actor) === now.workroom))
+      return { declined: "only the user and the AI that asked can say it is fixed" }
+    const sheet = answering(now)
+    if (!sheet) return { declined: `the sheet is ${now.state}, not answering` }
+    if (!sheet.fixRequested) return { declined: "the user has not asked to fix the question" }
+    const { fixRequested: _done, ...fixed } = sheet
+    return { next: fixed, result: {} }
   },
 })
 

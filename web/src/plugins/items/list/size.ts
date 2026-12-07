@@ -7,11 +7,16 @@ import type { Size } from "../../../plugin-api"
 import {
   bodyHeight,
   bodyLines,
+  captionFullWidth,
   captionTextWidth,
+  captionTruncated,
   clampRich,
+  NOT_TRUNCATED,
+  ownedPiece,
   PLACE_LINES,
   type RichLine,
   TEXT_LOOK,
+  type Truncated,
   wrapRich,
 } from "../../base"
 import type { ListRow } from "./list"
@@ -46,6 +51,7 @@ export interface RowLayout {
   body: RichLine[] // 描く本文の行（装飾の区切りの並び。行数で切る。本文が無ければ空）
   width: number // 本文を折り返した幅（画面は本文をこの幅で描く。縦のスクロールバーが場所を取っても、狭めない）
   rule: boolean // 区切り線を引くか
+  full: number // 本文を全部出す行数（MAX_ROW_LINES まで。本文が無ければ 0）
 }
 
 export const MAX_ROW_LINES = 50 // 行に持たせる行数の上限
@@ -98,6 +104,7 @@ export function listLayout(rows: readonly ListRow[], w: number, checklist: boole
       body: body.length > 0 && lines > 0 ? clampRich(body, lines, inner, TEXT_LOOK.body) : [],
       rule: r.props.rule && body.length > 0 && lines > 0,
       width: inner,
+      full: Math.min(body.length, MAX_ROW_LINES),
     }
   })
 }
@@ -105,6 +112,39 @@ export function listLayout(rows: readonly ListRow[], w: number, checklist: boole
 // キャプションが PLACE_CAPTION 字まで切れずに見える幅（超えるなら、その字数と … が見える幅。一番狭くて LIST_MIN の幅）
 export function listCaptionWidth(caption: string): number {
   return Math.max(LIST_MIN.w, captionTextWidth(caption) + 2 * (L.border + L.padX))
+}
+
+// 大きさ size で描いたリスト list の、文字が全部は出ない所（ビューと同じ並べ方）と、キャプションと行のキャプションを … で切らずに出す幅。
+// 行の本文は外の大きさでは直らない（row-lines の truncatedFix が、切れた行の高さを直す）
+export function listTruncated(
+  list: { props: { caption: string; checklist: boolean }; children?: readonly ListRow[] },
+  size: Size,
+): Truncated {
+  const { caption, checklist } = list.props
+  const rows = list.children ?? []
+  const frame = 2 * (L.border + L.padX)
+  const rowSides = size.w - textWidthOf(size.w, checklist)
+  const layout = listLayout(rows, size.w, checklist)
+  const captions = [
+    ...(caption !== "" && captionTruncated(caption, size.w - frame)
+      ? [{ part: "caption", w: captionFullWidth(caption) + frame }]
+      : []),
+    ...rows.flatMap(r =>
+      r.props.caption !== "" && captionTruncated(r.props.caption, size.w - rowSides)
+        ? [{ part: ownedPiece(r.id, "caption"), w: captionFullWidth(r.props.caption) + rowSides }]
+        : [],
+    ),
+  ]
+  const bodies = rows.filter((_, i) => {
+    const one = layout[i]
+    return one !== undefined && one.full > one.lines
+  })
+  if (captions.length + bodies.length === 0) return NOT_TRUNCATED
+  const w = Math.max(0, ...captions.map(c => c.w))
+  return {
+    parts: [...captions.map(c => c.part), ...bodies.map(r => ownedPiece(r.id, "body"))],
+    ...(w > size.w ? { w } : {}),
+  }
 }
 
 // 置いたときの幅: キャプションが見える幅（listCaptionWidth）と、LIST_SIZE の幅の大きい方

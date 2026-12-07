@@ -229,14 +229,15 @@ test("アクションバルクのあとのアクションは、前のアクシ�
   })
 })
 
-test("台帳アセンブルは、自分のでない種類・台帳に無い種類・番号を振る種類を書くフォローステップと、輪を断る。見る種類が無ければ warning", () => {
+test("台帳アセンブルは、自分のでない種類・台帳に無い種類を書くフォローステップと、輪を断る（自分が書く種類を自分で見るのは輪でない）。見る種類が無ければ warning", () => {
   const broken =
     (tally: Partial<Plugin>, echo: Partial<Plugin> = {}) =>
     () =>
       assemble(plugins(tally, echo), [], CENTER)
   expect(broken({ followSteps: [{ ...FOLLOW_CARD, writes: [ECHO as never] }] })).toThrow(/E078|not its own/)
   expect(broken({ followSteps: [{ ...FOLLOW_CARD, writes: ["@ex/tally:none" as never] }] })).toThrow(/E079/)
-  expect(broken({ subjects: [subject(TALLY, { numbered: true })], followSteps: [FOLLOW_CARD] })).toThrow(/E079/)
+  expect(broken({ subjects: [subject(TALLY, { numbered: true })], followSteps: [FOLLOW_CARD] })).not.toThrow()
+  expect(broken({ followSteps: [FOLLOW_CARD, { ...FOLLOW_CARD, watches: TALLY as never }] })).not.toThrow()
   // エコーがタリーの変わりにエコーを書き、タリーがエコーの変わりにタリーを書く輪
   expect(
     broken({ followSteps: [FOLLOW_CARD, { ...FOLLOW_CARD, watches: ECHO as never }] }, { followSteps: [FOLLOW_TALLY] }),
@@ -595,4 +596,52 @@ test("書庫が対象のアクションは、others の種類を省けば断る"
     catalog: filedCatalog(CLEAR_CARD, bare),
   })
   expect(done).toMatchObject({ ok: false, reason: "refused" })
+})
+
+// タリーの数を上限 1 件に保つ: タリーが変わったら、ほかのタリーを消す（自分が書く種類を自分で見る。自分が返した変わりには応じない）。
+// 消したタリーの AI 編集チケットを外す変え方も返す
+const TRIM_TALLY: FollowStepDef = {
+  watches: TALLY as never,
+  writes: [TALLY as never],
+  reads: () => [{ subject: TALLY, where: [] } as never],
+  follow: (c, ctx) => {
+    if (c.after === "removed") return {}
+    const others = Object.keys(ctx.records[TALLY] ?? {}).filter(id => id !== c.id)
+    return {
+      records: others.map(id => ({ subject: TALLY, id, record: "removed" }) as never),
+      aiEditTickets: others.map(id => ({
+        subject: TALLY as never,
+        book: "b",
+        key: id,
+        outcome: "removed" as const,
+        cause: "limit" as const,
+      })),
+    }
+  },
+}
+
+test("番号を振る種類を見て書くフォローステップは、自分の返した変わりに応じず、ほかのレコードを消せて、AI 編集チケットの変え方を返せる。作るのは断られる", () => {
+  const trim = (step: FollowStepDef) =>
+    assemble(
+      plugins({ subjects: [subject(TALLY, { numbered: true })], followSteps: [FOLLOW_CARD, step], permissions: [] }),
+      [],
+      CENTER,
+    ).catalog.core
+  const old = { "t-c1": { id: "t-c1", label: "a" }, t1: { id: "t1", label: "old" } }
+  const c = { ...ctx, catalog: trim(TRIM_TALLY) }
+  expect(
+    performIn(world({ [TALLY]: old }), "@ex/card:card-rename", { label: "b" }, { record: "c1" }, { ...c, ...at }),
+  ).toEqual({
+    ok: true,
+    result: {},
+    records: expect.anything(),
+    followed: expect.arrayContaining([
+      { subject: TALLY, id: "t-c1" },
+      { subject: TALLY, id: "t1" },
+    ]),
+    aiEditTickets: [{ subject: TALLY, book: "b", key: "t1", outcome: "removed", cause: "limit" }],
+  } as never)
+  // 番号を振る種類のレコードを作る（FOLLOW_CARD がタリーを作る）のは断る
+  const made = performIn(world(), "@ex/card:card-rename", { label: "b" }, { record: "c1" }, { ...c, ...at })
+  expect(made).toMatchObject({ ok: false, reason: "refused", detail: expect.stringMatching(/numbered/) })
 })

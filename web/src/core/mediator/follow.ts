@@ -1,11 +1,12 @@
 // フォローステップを当てる所（core/def/follow-step.ts）。アクションが変えたブック・ページとレコードに、台帳の並び（依る順）でフォローステップを応じさせ、
 // 応じた変わりを、アクションの変わりに重ねる（同じ種類と id は、あとの物）。バックヤードの中に行う事と常駐メッセージは、応じた順に集める
-import type { ActionContext, ActionDef, RecordRead } from "../def/action"
+import type { ActionContext, ActionDef, LibraryAIEditTicketChange, RecordRead } from "../def/action"
 import type {
   BackyardFollow,
   FollowContext,
   FollowedChange,
   FollowedEntryChange,
+  FollowedSentAnnotation,
   FollowOut,
   OwnedHostMessage,
 } from "../def/follow-step"
@@ -25,6 +26,7 @@ export type Followed =
       followed: readonly { subject: string; id: string }[]
       backyard: readonly BackyardFollow[]
       hostMessages: readonly OwnedHostMessage[]
+      aiEditTickets: readonly LibraryAIEditTicketChange[]
     }
   | { ok: false; reason: "refused"; detail: string }
   | { ok: false; reason: "denied"; permission: string }
@@ -32,7 +34,7 @@ export type Followed =
 const keyOf = (subject: string, id: string) => `${subject}\n${id}`
 
 // アクション action が変えたレコード changes（source はアクションの前の読み口）と、ブック・ページの変わり entries に、フォローステップを応じさせる。
-// ブック・ページを見るステップが先に応じ、レコードを見るステップは、アクションと、それまでに応じた変わりのレコードに応じる。
+// ブック・ページを見るステップが先に応じ、次に送ったアノテーション sent を見るステップが応じ、レコードを見るステップは、アクションと、それまでに応じた変わりのレコードに応じる。
 // 応じる側は、アクションのあとと、それまでに応じた変わりのあとの値を読む。応じた変わりは、きっかけのアクションの認可ステップのうち followed を持つ物だけで確かめる
 export function followChanges(
   ctx: ActionContext,
@@ -40,16 +42,19 @@ export function followChanges(
   source: RecordSource,
   changes: readonly RecordChange[],
   entries: readonly FollowedEntryChange[] = [],
+  sent: readonly FollowedSentAnnotation[] = [],
 ): Followed {
-  const { followSteps: steps, entryFollowSteps } = ctx.catalog
+  const { followSteps: steps, entryFollowSteps, sentFollowSteps } = ctx.catalog
   const watchedEntries = entryFollowSteps.map(({ step }) => entries.filter(e => entryWatched(step.watches, e)))
-  if ((steps.length === 0 || changes.length === 0) && watchedEntries.every(w => w.length === 0))
-    return { ok: true, records: changes, followed: [], backyard: [], hostMessages: [] }
+  const sentWatched = sentFollowSteps.length > 0 && sent.length > 0
+  if ((steps.length === 0 || changes.length === 0) && watchedEntries.every(w => w.length === 0) && !sentWatched)
+    return { ok: true, records: changes, followed: [], backyard: [], hostMessages: [], aiEditTickets: [] }
   // 種類と id → いちばん新しい変わり（並びは初めて変わった順）
   const latest = new Map<string, RecordChange>(changes.map(c => [keyOf(c.subject, c.id), c]))
   const followed = new Set<string>()
   const backyard: BackyardFollow[] = []
   const hostMessages: OwnedHostMessage[] = []
+  const aiEditTickets: LibraryAIEditTicketChange[] = []
   const written = () => {
     const out: Record<string, Record<string, unknown>> = {}
     for (const c of latest.values()) out[c.subject] = { ...(out[c.subject] ?? {}), [c.id]: c.record }
@@ -106,6 +111,10 @@ export function followChanges(
         plugin,
       })),
     )
+    for (const t of done.aiEditTickets ?? [])
+      if (!step.writes.includes(t.subject))
+        return refused(`returns an AI edit ticket of ${t.subject}, which it does not write`)
+    aiEditTickets.push(...(done.aiEditTickets ?? []))
     count.returned += out.length
     if (count.returned > RECORDS_MAX) return refused(`changes more than ${RECORDS_MAX} records`)
     const seen = new Set<string>()
@@ -121,6 +130,9 @@ export function followChanges(
       // 作るレコードは、変更の id と record の id が同じ
       if (was === NO_RECORD && (o.record as { id?: unknown }).id !== o.id)
         return refused(`makes ${o.subject} ${o.id} with another id in the record`)
+      // 番号を振る種類は、作れない（番号はアクションが振る。直す・消すはできる）
+      if (was === NO_RECORD && ctx.catalog.subjects.get(o.subject)?.numbered)
+        return refused(`makes ${o.subject} ${o.id}, a numbered kind, which only an action makes`)
       if (!recordSettles(ctx.catalog, o.subject, was, o.record))
         return refused(`gives ${o.subject} ${o.id} that does not fit the kind`)
       // 認可ステップの守らせることは、アクションの前の値から見る（応じる前の変わりを、アクションが変えていても）。指す先は、応じる前の世界で引く
@@ -145,6 +157,14 @@ export function followChanges(
     for (const change of watchedEntries[i] ?? []) {
       const { now, fctx } = contextOf(step.reads?.(change, ctx.catalog) ?? [])
       const no = take(plugin, step, `${change.entry} ${change.id}`, now, step.follow(change, fctx), count)
+      if (no) return no
+    }
+  }
+  for (const { plugin, step } of sentFollowSteps) {
+    const count = { returned: 0 }
+    for (const change of sent) {
+      const { now, fctx } = contextOf(step.reads?.(change, ctx.catalog) ?? [])
+      const no = take(plugin, step, `annotation ${change.annotation.id}`, now, step.follow(change, fctx), count)
       if (no) return no
     }
   }
@@ -175,5 +195,6 @@ export function followChanges(
     followed: records.filter(c => followed.has(keyOf(c.subject, c.id))).map(c => ({ subject: c.subject, id: c.id })),
     backyard,
     hostMessages,
+    aiEditTickets,
   }
 }

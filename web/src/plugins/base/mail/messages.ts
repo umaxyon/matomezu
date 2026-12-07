@@ -2,7 +2,12 @@
 import { defineMessages } from "../../../core/i18n/messages"
 
 export const MAIL_MESSAGES = defineMessages({
-  "Mail waiting for your answer": { en: "Mail waiting for your answer", ja: "答えを待つ郵便" },
+  "A plugin writes only its own kind of mail": {
+    en: "A plugin writes only its own kind of mail",
+    ja: "プラグインは自分の種類の郵便だけを書く",
+  },
+  "Waiting for your answer": { en: "Waiting for your answer", ja: "あなたの答えを待っています" },
+  "Question without mail": { en: "Question", ja: "クエスチョン" },
   "Open the mail": { en: "Open the mail", ja: "郵便を開く" },
   "Mail letter": { en: "Letter", ja: "手紙" },
   "Mail proposal": { en: "Change proposal", ja: "変更提案" },
@@ -20,10 +25,6 @@ export const MAIL_MESSAGES = defineMessages({
   Mailbox: { en: "Mailbox", ja: "郵便箱" },
   "No mail": { en: "No mail", ja: "郵便はありません" },
   "Send mail": { en: "Send mail", ja: "郵便を送る" },
-  "A plugin writes only its own kinds of mail": {
-    en: "A plugin writes only its own kinds of mail",
-    ja: "プラグインは自分の種類の郵便だけを書く",
-  },
   "Mark mail seen": { en: "Mark mail seen", ja: "郵便を見た" },
   "Mark mail place seen": { en: "Mark mail place seen", ja: "郵便の行き先を見た" },
   "Remove mail": { en: "Remove mail", ja: "郵便を消す" },

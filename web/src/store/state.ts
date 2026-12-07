@@ -333,8 +333,10 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   canRedeemCode(): boolean
   // 新しい版を今確かめるのをホストに頼む（結果はホストの知らせで入る）。base のフックを通して使う。ホストが無いか、頼めなければ投げる
   checkUpdate(): Promise<void>
-  // ワークルーム workroom（id）の AI に、版を上げるよう頼むのをホストに頼む。そこに参加の確定した AI がいなければ false。base のフックを通して使う。ホストが無いか、頼めなければ投げる
-  askUpdate(workroom: string): Promise<boolean>
+  // 版を上げ始めるのをホストに頼む（様子はホストの知らせで入る）。上げられないか、もう上げていれば false。base のフックを通して使う。ホストが無いか、頼めなければ投げる
+  runUpdate(): Promise<boolean>
+  // 最後に版を上げたときの出力をホストに聞く。base のフックを通して使う。ホストが無いか、頼めなければ投げる
+  updateLog(): Promise<string>
   // 窓を読み込み直す（画面の場所は URL に残る。書きかけ置き場の書きかけはホストクライアントが運ぶ）
   reloadWindow(): void
   // 書きかけ置き場（core/unfinished.ts）の、鍵 key（unfinishedKey）の書きかけ（無ければ NO_UNFINISHED）。描き直しを起こさない（打つたびに描き直さないため）。
@@ -511,8 +513,8 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   // プラグインが配るファイルの URL を作る口（プラグインの id と、そのプラグインのファイルの中の道から）。無ければ NO_PLUGIN_FILE_URL
   pluginFilesHost?: { url(plugin: string, path: string): string; read?(plugin: string, path: string): Promise<unknown> }
   command?: string // 利用者が端末で打つ matomezu の名前。無ければ matomezu
-  // 新しい版を確かめる・ワークルームの AI に更新を頼むのをホストに頼む口。無ければ、頼むと投げる（E409）
-  updateHost?: { check(): Promise<void>; ask(workroom: string): Promise<boolean> }
+  // 新しい版を確かめる・版を上げる・上げたときの出力を聞くのをホストに頼む口。無ければ、頼むと投げる（E409）
+  updateHost?: { check(): Promise<void>; run(): Promise<boolean>; log(): Promise<string> }
   // ほかのホストについてホストに頼む口。無ければ、頼むと投げる（E412）
   hostsHost?: { ask(request: HostRequest): Promise<void> }
   // ほかのマシンのブラウザについてホストに頼む口（画面コードを出す・画面 cookie を持つブラウザの一覧・取り消す）。無ければ、頼むと投げる（E421）

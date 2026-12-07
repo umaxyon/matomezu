@@ -5,7 +5,7 @@ import { ASSET_ID } from "../assets/kinds"
 import { kit } from "../kit"
 import { LETTER_BODY_MAX, LETTER_IMAGES_MAX, LETTER_TITLE_MAX, PlaceArgSchema, SENT_BODY_MAX } from "./mail"
 import { ticketsOnRemoved } from "./removed"
-import { MAIL, mailMade, readsMailSender } from "./subject"
+import { MAIL, mailAdded, readsMailSender } from "./subject"
 
 const LetterSchema = z.strictObject({
   title: z.string().trim().min(1).max(LETTER_TITLE_MAX), // 題（一覧・しおり・郵便箱の画面の見出し）
@@ -57,7 +57,7 @@ export const MAIL_SEND = kit.defineAction({
   }),
   run: (now, args, ctx) => {
     if (now !== "none") return { declined: "this sends a new mail: leave on out" }
-    const added = mailMade(ctx, {
+    const added = mailAdded(ctx, {
       mail: MAIL_LETTER.id,
       from: args.from,
       sentAt: ctx.now,
@@ -71,9 +71,7 @@ export const MAIL_SEND = kit.defineAction({
     if ("declined" in added) return added
     return {
       next: added.next,
-      others: added.others,
       result: { mail: added.next.id },
-      aiEditTickets: added.aiEditTickets,
     }
   },
 })

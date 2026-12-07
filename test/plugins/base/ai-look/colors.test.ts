@@ -1,0 +1,115 @@
+// AI に見せる描いた色（base の itemAiColors と AI_COLORS_CHECK）: ビルトインのテーマのどれで描いても、色を持つアイテムの役が、計算できない色（unknown）にならない
+
+import { expect, test } from "bun:test"
+import { existsSync, readFileSync } from "node:fs"
+import { join } from "node:path"
+import { Glob } from "bun"
+import { placeableOf } from "../../../../web/src/core/def/page-type"
+import type { Warning } from "../../../../web/src/core/warnings"
+import { PAGE_THEME, themeFits } from "../../../../web/src/plugins/base"
+import { aiColorsOfPage, AI_COLORS_CHECK as CHECK, NO_AI_COLORS } from "../../../../web/src/plugins/base/ai-look"
+import { CORE_CATALOG } from "../../../support"
+
+// 既定だけでは置けないアイテムの項目
+const NEEDS: Record<string, object> = {
+  "@matomezu/scrap:shape-scrap-box": { page: "q", area: { x: 0, y: 0, w: 100, h: 100 }, scale: 1 },
+}
+
+// 定義 id のアイテムを、項目の既定で置いた物（形は左上に、つなぐものは位置なしで。色の計算は位置を読まない）
+function placed(id: string) {
+  const def = CORE_CATALOG.items.get(id)
+  const parsed = def?.props.safeParse(NEEDS[id] ?? {})
+  const props = parsed?.success ? parsed.data : {}
+  return def?.kind === "shape" ? { id, item: id, x: 0, y: 0, w: 100, h: 100, props } : { id, item: id, props }
+}
+
+test("ページのタイプとテーマのどの組でも、置けるアイテムの描いた色に unknown が無い", () => {
+  let checked = 0
+  for (const type of CORE_CATALOG.pageTypes.values()) {
+    const items = placeableOf(type).filter(id => {
+      const def = CORE_CATALOG.items.get(id) as { aiPaint?: unknown } | undefined
+      return def?.aiPaint !== undefined
+    })
+    if (items.length === 0) continue
+    for (const theme of CORE_CATALOG.themes.keys()) {
+      if (!themeFits(CORE_CATALOG, type.id, theme)) continue
+      const page = { id: "p", type: type.id, settings: { [PAGE_THEME.id]: theme }, items: items.map(placed) }
+      const colors = aiColorsOfPage(CORE_CATALOG, page as never, () => undefined)
+      if (colors === NO_AI_COLORS) continue
+      expect(JSON.stringify(colors), `${type.id} × ${theme}`).not.toContain('"unknown"')
+      checked++
+    }
+  }
+  expect(checked).toBeGreaterThan(0)
+})
+
+// プラグイン owner（@matomezu/<名前>）のソースのフォルダ
+const folderOf = (owner: string) =>
+  ["items", "page-types", "."]
+    .map(group => join(import.meta.dir, "../../../../web/src/plugins", group, owner.replace("@matomezu/", "")))
+    .find(dir => existsSync(dir))
+
+test("アイテムの aiPaint が読む CSS 変数は、どれもそのプラグインのビューの CSS か、ビューと共に読む TS が使う（ビューの書き方を写した物が、ビューとずれない）", () => {
+  let checked = 0
+  for (const def of CORE_CATALOG.items.values()) {
+    const paint = (def as { aiPaint?: { roles: Record<string, string> } }).aiPaint
+    if (!paint) continue
+    const owner = def.id.slice(0, def.id.indexOf(":"))
+    const dir = folderOf(owner)
+    expect(dir, owner).toBeDefined()
+    const sources = [...new Glob("**/*.{module.css,ts,tsx}").scanSync({ cwd: dir as string })]
+      .map(f => readFileSync(join(dir as string, f), "utf8"))
+      .filter(text => !text.includes("aiPaint:")) // aiPaint を書いた定義そのものは除く
+      .join("\n")
+    for (const [role, text] of Object.entries(paint.roles))
+      for (const name of text.match(/--[a-z0-9-]+/g) ?? [])
+        expect(sources, `${def.id} ${role} ${name}`).toContain(`var(${name}`)
+    checked++
+  }
+  expect(checked).toBeGreaterThan(5)
+})
+
+// 色の確かめ（AI_COLORS_CHECK）の warning
+const check = (catalog: unknown) => CHECK(catalog as never) as Warning[]
+
+test("計算できない書き方の色を持つテーマでは、色が unknown になるアイテムとそのテーマの組を、値を書いたテーマの持ち主の warning（W038）にする", () => {
+  expect(check(CORE_CATALOG)).toEqual([])
+  const [first] = CORE_CATALOG.themes.values()
+  const id = "@test/hsl:hsl"
+  const hsl = {
+    ...first,
+    id,
+    themeTypes: "all",
+    base: Object.fromEntries(Object.keys(first?.base ?? {}).map(k => [k, "hsl(0 0% 50%)"])),
+    tokens: {},
+  }
+  const found = check({
+    ...CORE_CATALOG,
+    themes: new Map([...CORE_CATALOG.themes, [id, hsl as never]]),
+  } as never)
+  expect(found.length).toBeGreaterThan(0)
+  expect(found.filter(w => !(w.code === "W038" && w.plugin === "@test/hsl" && w.params.theme === id))).toEqual([])
+})
+
+test("アイテムのプラグインが宣言したテーマキーの値が計算できないなら、そのプラグインの warning（W038）。無い CSS 変数を名指す aiPaint はアイテムの持ち主の warning", () => {
+  const LIST = "@matomezu/list:shape-list"
+  const list = CORE_CATALOG.items.get(LIST) as unknown as { aiPaint: object; tokens: readonly { id: string }[] }
+  const hsl = {
+    ...list,
+    tokens: list.tokens.map(t => (t.id === "@matomezu/list:list-text" ? { id: t.id, value: "hsl(0 0% 0%)" } : t)),
+  }
+  expect(hsl.tokens).not.toEqual(list.tokens)
+  const byToken = check({
+    ...CORE_CATALOG,
+    items: new Map<string, unknown>([...CORE_CATALOG.items, [LIST, hsl]]),
+  } as never)
+  expect(byToken.length).toBeGreaterThan(0)
+  expect(byToken.every(w => w.plugin === "@matomezu/list")).toBe(true)
+  const missing = { ...list, aiPaint: { roles: { line: "var(--no-such-var)" } } }
+  const byItem = check({
+    ...CORE_CATALOG,
+    items: new Map<string, unknown>([...CORE_CATALOG.items, [LIST, missing]]),
+  } as never)
+  expect(byItem.length).toBeGreaterThan(0)
+  expect(byItem.every(w => w.plugin === "@matomezu/list" && w.params.item === LIST)).toBe(true)
+})

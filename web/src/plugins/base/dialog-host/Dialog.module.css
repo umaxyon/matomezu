@@ -560,3 +560,43 @@ textarea.control {
     animation-duration: 2.4s;
   }
 }
+/* 指す物を抜いて重ねるモーダル（CutoutModal）: 窓の全体を覆う透明な枠。幕は抜いた所の影か、抜かないときの幕が描く */
+.cutout {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  overflow: hidden;
+}
+.cutout::backdrop {
+  background: transparent;
+}
+.cutoutHole {
+  position: absolute;
+  border: 3px solid var(--skin-accent);
+  border-radius: 8px;
+  box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+.cutoutCurtain {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+}
+.cutoutBubble {
+  position: absolute;
+  width: min(320px, calc(100vw - 24px));
+  padding: 14px 16px;
+  border: 2px solid var(--skin-accent);
+  border-radius: 10px;
+  background: var(--skin-surface-raised);
+  color: var(--skin-text);
+  box-shadow: var(--skin-shadow-3);
+  font-size: 13px;
+}

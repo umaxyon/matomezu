@@ -4,7 +4,7 @@
 // 採用は提案を消し、元に戻しても提案は戻らないので、画面の履歴に入れない
 import { z } from "zod"
 import { type ActionContext, type Declined, idInText, idRef, NO_WORKROOM, workroomOfActor } from "../../../plugin-api"
-import { MAIL, MAIL_SENDER_SUBJECTS, mailAdded } from "../../base"
+import { MAIL, MAIL_SENDER_SUBJECTS, mailAdded, mailNumbered } from "../../base"
 import { bannedOf, glossaryIn, termsOf } from "./glossary"
 import { kit } from "./kit"
 import { plainWord } from "./match"
@@ -100,6 +100,9 @@ function workLabelIn(ctx: ActionContext, work: { subject: string; id: string } |
     : ctx.catalog.subjects.get(TICKET_SUBJECT)?.workRecordName?.(found, { record, find })?.label
 }
 
+// 確認待ちの語がもう在り、郵便を足さない
+const NO_MAIL = "no-mail"
+
 export const TERM_PROPOSE = kit.defineAction({
   id: "term-propose",
   title: "propose glossary terms",
@@ -155,19 +158,21 @@ export const TERM_PROPOSE = kit.defineAction({
     }
     const mail =
       before.length > 0
-        ? { others: [], aiEditTickets: [] }
-        : mailAdded(ctx, {
+        ? NO_MAIL
+        : mailAdded(mailNumbered(ctx), {
             mail: TERM_PROPOSAL_MAIL.id,
             from: room.name,
             sentAt: ctx.now,
             to: { book: glossary.book, page: glossary.page.id },
             props: { count: items.length, words: items.slice(0, MAIL_WORDS_MAX).map(wordOf) },
           })
-    if ("declined" in mail) return mail
+    if (mail !== NO_MAIL && "declined" in mail) return mail
     return {
       next: library,
-      others: [{ subject: TERM_PROPOSAL.id, id: proposal.id, record: proposal }, ...mail.others],
-      aiEditTickets: mail.aiEditTickets,
+      others: [
+        { subject: TERM_PROPOSAL.id, id: proposal.id, record: proposal },
+        ...(mail === NO_MAIL ? [] : [{ subject: MAIL.id, id: mail.next.id, record: mail.next }]),
+      ],
       result: { proposal: proposal.id, items: items.map(hitsAnswer) },
     }
   },

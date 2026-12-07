@@ -2,7 +2,17 @@
 // 文字の領域は textAt が top なら上、bottom なら下で、none のときとキャプションも本文も無いときは出さない。
 // 文字の領域の高さは本文を全部出した高さで、描く所が CONTENT_MIN より低くなるなら、本文を収まる行まで切る
 import type { Size } from "../../../plugin-api"
-import { captionBodyEmpty, captionBodyHeight, captionBodyLayout, captionTextWidth, TEXT_LOOK } from "../../base"
+import {
+  captionBodyEmpty,
+  captionBodyHeight,
+  captionBodyLayout,
+  captionBodyTruncated,
+  captionFullWidth,
+  captionTextWidth,
+  NOT_TRUNCATED,
+  TEXT_LOOK,
+  type Truncated,
+} from "../../base"
 import type { DataProps } from "./data"
 
 // 枠の寸法（px）。DataItemView.module.css と同じ値にする
@@ -47,3 +57,24 @@ export function areasOf(props: DataProps, size: Size): DataAreas {
 // 幅 w の枠で、本文を全部出した文字の領域の高さ（余白を含む。出さなければ 0）
 export const textAreaHeight = (props: DataProps, w: number): number =>
   textShown(props) ? captionBodyHeight(props, innerOf(w), LEAST) + 2 * F.padY : 0
+
+// 大きさ size のデータの、文字が全部は出ない所（キャプションと本文。ビューと同じ並べ方）と、全部を出すのに要る大きさ:
+// キャプションは … で切らずに出す幅、本文は今の幅で全部出し、表やグラフに一番狭い高さを残す高さ
+export function dataTruncated(props: DataProps, size: Size): Truncated {
+  if (!textShown(props)) return NOT_TRUNCATED
+  const inner = innerOf(size.w)
+  const truncated = captionBodyTruncated(
+    props,
+    inner,
+    LEAST,
+    Math.max(size.h - 2 * F.border - CONTENT_MIN - 2 * F.padY, 0),
+  )
+  if (!truncated.caption && !truncated.body) return NOT_TRUNCATED
+  const w = truncated.caption ? captionFullWidth(props.caption) + 2 * (F.border + F.padX) : 0
+  const h = truncated.body ? textAreaHeight(props, size.w) + CONTENT_MIN + 2 * F.border : 0
+  return {
+    parts: [...(truncated.caption ? ["caption"] : []), ...(truncated.body ? ["body"] : [])],
+    ...(w > size.w ? { w } : {}),
+    ...(h > size.h ? { h } : {}),
+  }
+}

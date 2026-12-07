@@ -1,10 +1,10 @@
 // アンサーシートの認可ステップ: 答えている間のクエスチョンを、ブックから無くさせず、AI にも中を変えさせない（answering-binder）。
 // 答えの形を書いたタイプのページ（クエスチョン）は、AI でない者が名前を変えられず、1 枚だけ消すこともできない（question-by-ai）。
 // 作る・中身を変えるのを止めるのは、AI 書きのタイプの認可ステップ（pages/ai-written.ts。答えの形を書いたタイプは AI 書きのタイプ）
-import { isAI } from "../../../core/actor"
+import { isAI, workroomOfActor } from "../../../core/actor"
 import { bindersOf, findBinder, findPage, NO_BINDER, NO_PAGE } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
-import type { PermissionCheck, PermissionInput, PermissionQuery } from "../../../core/def/permission"
+import type { PageChange, PermissionCheck, PermissionInput, PermissionQuery } from "../../../core/def/permission"
 import type { BinderEntry } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { ENTRY_REMOVE } from "../library/entry-remove"
@@ -14,12 +14,17 @@ import { ANSWER_SHEET } from "./sheet"
 // バインダ binder のページの id の並び
 const pageIds = (binder: BinderEntry): string => binder.lineup.map(p => p.id).join("\n")
 
+// 直しを頼まれている間に、問うた AI が直してよいページの変わり p か（ページのタイプのフィールド fields だけ。名前・紙・設定とアイテム（図）は変えない）
+const onlyFieldsChanged = (p: PageChange, fields: readonly string[]): boolean =>
+  p.change === "changed" && p.items.length === 0 && p.fields.every(f => fields.includes(f))
+
 // 確かめ c が、利用者が答えているシートのクエスチョンを、そのブックから無くして（ゴミ箱に入れる・消す・ほかへ動かす）いないか。
-// AI なら、そのページ（並びと中身）も変えていないか。答えているのは、行った後もそのシートが答えている物（同じ書き込みでシートを閉じたクエスチョンは、無くしてよい）
+// AI なら、そのページ（並びと中身）も変えていないか。ただし利用者が直しを頼んでいる（fixRequested）シートなら、問うたワークルームの AI は、並びを変えずにページの中身を直せる。
+// 答えているのは、行った後もそのシートが答えている物（同じ書き込みでシートを閉じたクエスチョンは、無くしてよい）
 function keepsAnswering(c: PermissionCheck, input: PermissionInput): boolean {
   if (c.kind !== "folder" || !c.before) return true
   const after = c.after && c.changes.place !== "trashed" ? c.after : undefined
-  const changed = new Set(c.changes.pages.map(p => p.id))
+  const changed = new Map(c.changes.pages.map(p => [p.id, p]))
   return bindersOf(c.before).every(before => {
     const open = input.readAfter.find(ANSWER_SHEET.id, [
       { key: "binder", eq: before.id },
@@ -29,7 +34,14 @@ function keepsAnswering(c: PermissionCheck, input: PermissionInput): boolean {
     const found = after ? findBinder(after, before.id) : NO_BINDER
     if (found === NO_BINDER) return false
     if (!isAI(c.actor)) return true
-    return pageIds(before) === pageIds(found) && !before.lineup.some(p => changed.has(p.id))
+    if (pageIds(before) !== pageIds(found)) return false
+    const sheet = ANSWER_SHEET.record.safeParse(open[0]).data
+    const asked = sheet?.fixRequested === true && sheet.workroom === workroomOfActor(c.actor)
+    const fields = Object.keys((sheet && input.catalog.pageTypes.get(sheet.pageType)?.fields) ?? {})
+    return before.lineup.every(p => {
+      const change = changed.get(p.id)
+      return change === undefined || (asked && onlyFieldsChanged(change, fields))
+    })
   })
 }
 
@@ -37,7 +49,7 @@ export const ANSWERING_BINDER = kit.definePermission({
   id: "answering-binder",
   title: "A question being answered stays as it is",
   aiDescription:
-    "the binder is a question with an answer sheet the user has not submitted or cancelled: it cannot leave its book, and you cannot change its pages. Withdraw the sheet first with answer-sheet-withdraw (only until the user starts answering), or wait for the answers",
+    "the binder is a question with an answer sheet the user has not submitted or cancelled: it cannot leave its book, and you cannot change its pages, except that while the user asks you to fix it (a note or a mark to you on its pages), you can change the contents of its pages (not their names or figures, and no page added, removed or moved), and then say so with answer-sheet-fixed. Otherwise withdraw the sheet first with answer-sheet-withdraw (only until the user starts answering), or wait for the answers",
   readsSubjects: () => [ANSWER_SHEET.id],
   denies: () => false,
   // フォローステップが応じた変わり（チケットやワークルームが消えてワーカーブックを消す）も、答えているクエスチョンを無くすならきっかけのアクションごと止める
