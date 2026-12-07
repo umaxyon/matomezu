@@ -128,8 +128,9 @@ export interface SubjectDef<
   aiList?: { order: Order<keyof Ks & string>; limit: number }
   // 一覧（read_records）の 1 行に、id と題のほかに添えるフィールド（見分けに要る物と、一覧から選ぶときに従う、利用者だけが書く AI への指示（プロンプト）だけ。aiList を書いた種類だけが書ける。E076）
   aiRow?(record: z.output<R>): Readonly<Record<string, unknown>>
-  // この種類を宛先か writes に書いてよい、ほかのプラグインの id の並び（持ち主が許す。書かなければ、ほかのどのプラグインにも許さない。同じプラグインのアクションは書かなくてよい）
-  writableBy?: readonly string[]
+  // この種類を宛先か writes に書いてよい、ほかのプラグインの id の並びか、どのプラグインにも許す "any"（持ち主が許す。書かなければ、ほかのどのプラグインにも許さない。
+  // 同じプラグインのアクションは書かなくてよい）。"any" で開いた種類を絞るのは、持ち主の認可ステップ
+  writableBy?: readonly string[] | "any"
   // この種類のレコードにアノテーション（伝言など）を付けられるか: anchors はレコード 1 件の、結び付けられる物の id（レコードそれ自身の id か、レコードの中の物の id。
   // レコードの状態しだいで増え減りしてよい。答えなくなった id に結び付くアノテーションは、同じ書き込みで core が外す）。without は使えないアノテーションの種類。
   // 書かない種類のレコードには付かない

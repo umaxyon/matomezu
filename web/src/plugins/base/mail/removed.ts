@@ -1,5 +1,5 @@
 // 郵便が消えたときの AI 編集チケットの直し: 郵便の種類の定義に、base が拡張ポイントで書き足すメソッド ticketOnRemoved。
-// 郵便を消すアクション（上限で古い郵便を消す mailAdded と、利用者が消す mail-remove）が、消す郵便ごとに種類に聞いて集める
+// 郵便を消す物（上限で古い郵便を消す base のフォローステップ〈limit.ts〉と、利用者が消す mail-remove）が、消す郵便ごとに種類に聞いて集める
 
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { AIEditTicketChange, AIEditTicketRemovedCause } from "../../../core/def/action"

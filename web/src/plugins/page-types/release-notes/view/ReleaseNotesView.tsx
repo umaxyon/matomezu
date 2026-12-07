@@ -10,10 +10,16 @@ import {
   useRecordReader,
   useShownBook,
 } from "../../../../plugin-api/ui"
-import { EmojiText, NO_RECORD_PARENT, NOT_IN_BOX, RecordOpenButton, useAnchorRef } from "../../../base/ui"
+import {
+  EmojiText,
+  NO_RECORD_PARENT,
+  NOT_IN_BOX,
+  RecordOpenButton,
+  TicketStubIcon,
+  useAnchorRef,
+} from "../../../base/ui"
 import { kit } from "../kit"
 import { notesReadsOf, type ReleaseNoteLine, releaseNoteDaysOf } from "../lines"
-import { TicketStubIcon } from "../type-icon"
 import styles from "./ReleaseNotesView.module.css"
 
 const NO_READS: readonly string[] = []

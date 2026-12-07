@@ -187,17 +187,14 @@ export const CLOSE_REQUEST_OPEN = kit.defineAction({
       state: "asking",
       openedAt: ctx.now,
     }
-    const dropped = new Set(mail.others.map(m => m.id))
-    const gone = requests.filter(r => !mails.has(r.mail) || dropped.has(r.mail))
+    const gone = requests.filter(r => !mails.has(r.mail))
     return {
       next,
       others: [
         { subject: MAIL.id, id: mail.next.id, record: mail.next },
-        ...mail.others.map(m => ({ subject: MAIL.id, ...m })),
         ...gone.map(r => ({ subject: CLOSE_REQUEST.id, id: r.id, record: "removed" as const })),
       ],
       result: { request: id },
-      aiEditTickets: mail.aiEditTickets,
     }
   },
 })

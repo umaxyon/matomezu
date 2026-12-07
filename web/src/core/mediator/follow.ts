@@ -1,6 +1,6 @@
 // フォローステップを当てる所（core/def/follow-step.ts）。アクションが変えたブック・ページとレコードに、台帳の並び（依る順）でフォローステップを応じさせ、
 // 応じた変わりを、アクションの変わりに重ねる（同じ種類と id は、あとの物）。バックヤードの中に行う事と常駐メッセージは、応じた順に集める
-import type { ActionContext, ActionDef, RecordRead } from "../def/action"
+import type { ActionContext, ActionDef, LibraryAIEditTicketChange, RecordRead } from "../def/action"
 import type {
   BackyardFollow,
   FollowContext,
@@ -26,6 +26,7 @@ export type Followed =
       followed: readonly { subject: string; id: string }[]
       backyard: readonly BackyardFollow[]
       hostMessages: readonly OwnedHostMessage[]
+      aiEditTickets: readonly LibraryAIEditTicketChange[]
     }
   | { ok: false; reason: "refused"; detail: string }
   | { ok: false; reason: "denied"; permission: string }
@@ -47,12 +48,13 @@ export function followChanges(
   const watchedEntries = entryFollowSteps.map(({ step }) => entries.filter(e => entryWatched(step.watches, e)))
   const sentWatched = sentFollowSteps.length > 0 && sent.length > 0
   if ((steps.length === 0 || changes.length === 0) && watchedEntries.every(w => w.length === 0) && !sentWatched)
-    return { ok: true, records: changes, followed: [], backyard: [], hostMessages: [] }
+    return { ok: true, records: changes, followed: [], backyard: [], hostMessages: [], aiEditTickets: [] }
   // 種類と id → いちばん新しい変わり（並びは初めて変わった順）
   const latest = new Map<string, RecordChange>(changes.map(c => [keyOf(c.subject, c.id), c]))
   const followed = new Set<string>()
   const backyard: BackyardFollow[] = []
   const hostMessages: OwnedHostMessage[] = []
+  const aiEditTickets: LibraryAIEditTicketChange[] = []
   const written = () => {
     const out: Record<string, Record<string, unknown>> = {}
     for (const c of latest.values()) out[c.subject] = { ...(out[c.subject] ?? {}), [c.id]: c.record }
@@ -109,6 +111,10 @@ export function followChanges(
         plugin,
       })),
     )
+    for (const t of done.aiEditTickets ?? [])
+      if (!step.writes.includes(t.subject))
+        return refused(`returns an AI edit ticket of ${t.subject}, which it does not write`)
+    aiEditTickets.push(...(done.aiEditTickets ?? []))
     count.returned += out.length
     if (count.returned > RECORDS_MAX) return refused(`changes more than ${RECORDS_MAX} records`)
     const seen = new Set<string>()
@@ -124,6 +130,9 @@ export function followChanges(
       // 作るレコードは、変更の id と record の id が同じ
       if (was === NO_RECORD && (o.record as { id?: unknown }).id !== o.id)
         return refused(`makes ${o.subject} ${o.id} with another id in the record`)
+      // 番号を振る種類は、作れない（番号はアクションが振る。直す・消すはできる）
+      if (was === NO_RECORD && ctx.catalog.subjects.get(o.subject)?.numbered)
+        return refused(`makes ${o.subject} ${o.id}, a numbered kind, which only an action makes`)
       if (!recordSettles(ctx.catalog, o.subject, was, o.record))
         return refused(`gives ${o.subject} ${o.id} that does not fit the kind`)
       // 認可ステップの守らせることは、アクションの前の値から見る（応じる前の変わりを、アクションが変えていても）。指す先は、応じる前の世界で引く
@@ -186,5 +195,6 @@ export function followChanges(
     followed: records.filter(c => followed.has(keyOf(c.subject, c.id))).map(c => ({ subject: c.subject, id: c.id })),
     backyard,
     hostMessages,
+    aiEditTickets,
   }
 }

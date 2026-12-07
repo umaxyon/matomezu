@@ -1,0 +1,38 @@
+/* ツアーの吹き出しの中身 */
+.bubble {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.close {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  padding: 2px 6px;
+  border: 0;
+  background: none;
+  color: var(--skin-text-muted);
+  font-size: 16px;
+  cursor: pointer;
+}
+.text {
+  margin: 0;
+  padding-right: 16px;
+  white-space: pre-wrap;
+}
+.missing {
+  margin: -4px 0 0;
+  color: var(--skin-text-muted);
+  font-size: 12px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.count {
+  color: var(--skin-text-muted);
+  font-variant-numeric: tabular-nums;
+}
