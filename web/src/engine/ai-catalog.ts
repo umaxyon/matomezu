@@ -1,23 +1,25 @@
 // MCP 公開ツールの actions の元になる物を、台帳アセンブルの結果（Assembled）の機能台帳から書き出す。台帳アセンブルの結果は、呼ぶたびに引数で受ける
 
+import type { z } from "zod"
 import { type AIListOrder, aiListsOf } from "../core/ai-list"
 import { PALETTE, PALETTE_MEANINGS } from "../core/color"
+import type { CoreCatalog } from "../core/core-catalog"
 import { slideIsBackground } from "../core/def/page-type"
 import { type SubjectDef, shownToAI } from "../core/def/subject"
 import { translate } from "../core/i18n/i18n"
 import { pageShownToAi } from "../core/page-for-ai"
 import { settingSchema } from "../core/settings"
-import { examplePage, examplesOf, growKindOf, textColorRef, themesFor } from "../plugins/base"
+import { examplePage, examplesOf, growKindOf, pageTypeShapes, textColorRef, themesFor } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
 import { aiSchema } from "./ai-schema"
 
 // MCP 公開ツールの actions の元になる物: 表ごとの全文（アクション・アイテム・設定などの args・props の JSON Schema まで）に、目次 index を添える。
 // 全文は、機能台帳から AI に見せる物（利用者だけのアクションと、利用者だけが変える設定の項目は除く）を書き出したもの。名前は英語。
-// 目次は、AI が最初に受け取る物: 大きい表（アクション・アイテム・設定）は id と題名だけにし、全文は id を渡して取る。小さい表は全文のまま入れる。
+// 目次は、AI が最初に受け取る物: 大きい表（アクション・アイテム・設定）は id と題名だけにし、全文は id を渡して取る。ページのタイプは、置き方を決める物と作例の id だけにする。小さい表は全文のまま入れる。
 // 作例は目次に出さず、ページのタイプが並べる id から全文を取る
 export function aiCatalog(of: Assembled) {
   const tables = aiTables(of)
-  const { actions, items, settings, subjects, examples, ...whole } = tables
+  const { actions, items, settings, subjects, pageTypes, examples, ...whole } = tables
   return {
     ...tables,
     index: {
@@ -25,6 +27,13 @@ export function aiCatalog(of: Assembled) {
       items: items.map(i => ({ id: i.id, kind: i.kind, title: i.title })),
       settings: settings.map(s => ({ id: s.id, title: s.title })),
       subjects: subjects.map(s => ({ id: s.id, title: s.title })),
+      pageTypes: pageTypes.map(t => ({
+        id: t.id,
+        title: t.title,
+        grouping: t.grouping,
+        grows: t.grows,
+        ...(t.examples ? { examples: t.examples } : {}),
+      })),
       ...whole,
     },
   }
@@ -56,6 +65,7 @@ function aiTables(of: Assembled) {
       slide: t.slide ? { items: t.slide.allowed, role: slideIsBackground(t) ? "background" : "body" } : null,
       themes: themesFor(catalog, t.id).map(th => th.id), // そのタイプのページと中の形に当てられるテーマ（テーマタイプの重なりは、ここで計算して出す）
       ...(t.aiDrawn ? { drawn: t.aiDrawn.aiDescription } : {}), // read_page の drawn（ビューが描く物）の形と引き方
+      ...pageTypeShapesForAI(catalog, t.id),
       ...(t.examples?.length ? { examples: t.examples.map(e => e.id) } : {}), // そのタイプの作例（examples の表の id）
     })),
     // 作例（ページのタイプが名乗る、そのタイプで書ける図の例）: いつ使うか（英語）と、英語で組んだページ（read_page と同じ見せ方）
@@ -126,6 +136,16 @@ function aiTables(of: Assembled) {
       name: textColorRef(c.id),
       meaning: c.aiDescription,
     })),
+  }
+}
+
+// ページのタイプ type のページが受ける形（ページを足す・直すアクションの settings と fields。無い物は null）
+function pageTypeShapesForAI(catalog: CoreCatalog, type: string) {
+  const shapes = pageTypeShapes(catalog, type)
+  const json = (s: z.ZodObject | null) => (s ? aiSchema(s) : null)
+  return {
+    settings: json(shapes.settings),
+    fields: { add: json(shapes.fields.add), update: json(shapes.fields.update) },
   }
 }
 
