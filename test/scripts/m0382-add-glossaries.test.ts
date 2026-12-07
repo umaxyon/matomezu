@@ -30,8 +30,16 @@ function vault(): Database {
     backyard: "@matomezu/taskboard:project-info",
     lineup: [book("b1"), book("b2"), book("b3")],
   })
-  folder("b1", { title: "P1", folderRole: "book", lineup: [{ kind: "page", id: "n1" }] })
-  page("n1", "@matomezu/workroom-note:workroom-note", "b1")
+  folder("b1", {
+    title: "P1",
+    folderRole: "book",
+    lineup: [
+      { kind: "page", id: "n1" },
+      { kind: "page", id: "r1" },
+    ],
+  })
+  page("n1", "@matomezu/workroom-note:workroom-note", "b1", { which: "project-admin" })
+  page("r1", "@matomezu/taskboard:release-notes", "b1")
   folder("b2", { title: "P2", folderRole: "book", lineup: [{ kind: "page", id: "g2" }] })
   page("g2", GLOSSARY, "b2", { hidden: true })
   folder("b3", { title: "P3", folderRole: "book", lineup: [{ kind: "binder", id: "d3" }] })
@@ -47,7 +55,7 @@ const glossariesIn = (db: Database, book: string) =>
     .map(r => JSON.parse(r.body) as { type: string })
     .filter(p => p.type === GLOSSARY)
 
-test("用語集の無いブックにだけ、隠しページで 1 枚を末尾に足し、ブックの版を上げる。2 回流しても 1 枚", () => {
+test("用語集の無いブックにだけ、隠しページで 1 枚をプロジェクトの管理者ノートのすぐ後ろに足し、ブックの版を上げる。2 回流しても 1 枚", () => {
   const db = vault()
   expect(addGlossaries(db, "2026-12-07T00:00:00.000Z")).toEqual(["b1"])
   const [added] = glossariesIn(db, "b1")
@@ -57,6 +65,7 @@ test("用語集の無いブックにだけ、隠しページで 1 枚を末尾�
   expect(JSON.parse(b1.body).lineup).toEqual([
     { kind: "page", id: "n1" },
     { kind: "page", id: (added as unknown as { id: string }).id },
+    { kind: "page", id: "r1" },
   ])
   expect(addGlossaries(db)).toEqual([])
   for (const book of ["b1", "b2"]) expect(glossariesIn(db, book)).toHaveLength(1)
