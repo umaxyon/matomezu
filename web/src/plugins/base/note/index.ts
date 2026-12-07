@@ -82,14 +82,27 @@ const withImages = <P extends object>(props: P, images: readonly string[] | unde
 }
 
 const NoteSchema = z.strictObject({
-  workroom: z.string().min(1), // 送り先のワークルームの id（その AI だけが読み、知らされる）
-  text: TEXT, // 伝える文
+  workroom: z
+    .string()
+    .min(1)
+    .describe("The id of the workroom it is sent to (the AIs of other workrooms are refused note-read)"),
+  text: TEXT.describe("What the user wants AI to know"),
   bubble: z.boolean(), // 吹き出しを出すか（出さなければ、たたんだ伝言の絵だけ）
-  addedAt: z.string(), // 付けた時点
-  readAt: z.string().optional(), // AI が読んだ時点（無ければ未読）
-  talkedAt: z.string().optional(), // 読まれたあと、利用者トリガートークがあった時点（無ければ、まだ無い）
-  removeOnRead: z.boolean(), // 読まれたら消すか（消さなければ、伝言期限で消える）
-  images: IMAGES.min(1).optional(), // 添えた画像（無ければ省く）
+  addedAt: z.string().describe("When the user put it on"),
+  readAt: z
+    .string()
+    .optional()
+    .describe(
+      "When AI read it (none: unread; the user changing the text, the images or the things it is on makes it unread again)",
+    ),
+  talkedAt: z
+    .string()
+    .optional()
+    .describe(
+      "When the user talked to AI after it was read: the note is removed when the user's note expiry has passed since then (unless it is set to never)",
+    ),
+  removeOnRead: z.boolean().describe("true: the note is removed once it is read; otherwise it stays, marked read"),
+  images: IMAGES.min(1).optional().describe("The ids of images the user put with it: see them with read_image"),
 })
 export type NoteProps = z.output<typeof NoteSchema>
 
@@ -98,7 +111,7 @@ export const NOTE = kit.defineAnnotation({
   title: "Note",
   shownToVisitors: true,
   aiDescription:
-    "A note the user put on things of a page (anchors, the ids of things on that page) to tell AI something; its actions take on.page, the page it is on (page in read_book, read_page and view). workroom is the id of the workroom it is sent to: only the AI in that workroom is told of it and answers it (others are refused note-read). text is what the user wants AI to know; images (when there are some) are the ids of images the user put with it: see them with read_image. There is no reply: take it in (a note told at the user's talk may be cut short, ending with … and its length: read the page for the whole text before you answer it), then call note-read to tell the user it reached you (keep it in mind). addedAt is when the user put it on. readAt is when AI read it (none: unread; the user changing the text, the images or the things it is on makes it unread again). removeOnRead true: the note is removed once it is read. Otherwise it stays, marked read: talkedAt is when the user talked to AI after it was read, and the note is removed when the user's note expiry has passed since then (unless it is set to never).",
+    "A note the user put on things of a page (anchors, the ids of things on that page) to tell AI something; its actions take on.page, the page it is on. Only the AI of its workroom is told of it and answers it. There is no reply: take it in (a note told at the user's talk may be cut short, ending with … and its length: read the page for the whole text before you answer it), then call note-read to tell the user it reached you (keep it in mind).",
   props: NoteSchema,
   awaits: p => p.readAt === undefined,
   recipient: p => p.workroom,
