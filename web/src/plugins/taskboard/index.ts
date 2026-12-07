@@ -37,6 +37,8 @@ import {
   STORY_ADD,
   STORY_CLOSE,
   STORY_LINK,
+  STORY_PROMPT,
+  STORY_PROMPT_DIALOG,
   STORY_REMOVE,
   STORY_REOPEN,
   STORY_UNLINK,
@@ -57,6 +59,7 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
       PROJECT_REOPEN,
       STORY_ADD,
       STORY_UPDATE,
+      STORY_PROMPT,
       STORY_CLOSE,
       STORY_REOPEN,
       STORY_REMOVE,
@@ -85,7 +88,7 @@ export const TASKBOARD_PLUGIN = defineBuiltin(
     ],
     backyards: [PROJECT_INFO],
     systemFolders: [PROJECT_INFO_FOLDER],
-    dialogs: [PROJECT_SETTINGS_DIALOG],
+    dialogs: [PROJECT_SETTINGS_DIALOG, STORY_PROMPT_DIALOG],
     screens: [TICKET_SCREEN],
     userSettings: [PROJECT_ORDER, SHOWN_PROJECTS],
     pluginStates: [
@@ -116,6 +119,7 @@ declare module "../../core/catalog" {
     "@matomezu/taskboard:project-reopen": typeof PROJECT_REOPEN
     "@matomezu/taskboard:story-add": typeof STORY_ADD
     "@matomezu/taskboard:story-update": typeof STORY_UPDATE
+    "@matomezu/taskboard:story-prompt": typeof STORY_PROMPT
     "@matomezu/taskboard:story-close": typeof STORY_CLOSE
     "@matomezu/taskboard:story-reopen": typeof STORY_REOPEN
     "@matomezu/taskboard:story-remove": typeof STORY_REMOVE
@@ -166,6 +170,7 @@ declare module "../../core/catalog" {
   }
   interface DialogTable {
     "@matomezu/taskboard:project-settings": typeof PROJECT_SETTINGS_DIALOG
+    "@matomezu/taskboard:story-prompt": typeof STORY_PROMPT_DIALOG
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
 }

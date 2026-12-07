@@ -99,4 +99,9 @@ test("ビジターの窓のタスクボードは、ストーリーの地図に�
   await expect(v.getByText("ログイン")).toBeVisible()
   await expect(v.getByRole("button", { name: "プロジェクトボード" })).toBeVisible()
   await expect(v.getByRole("button", { name: "ストーリー", exact: true })).toHaveCount(0)
+  // 右の枠のストーリー名は、直せないので鉛筆を出さない
+  await v.locator("[data-story-card]").first().click()
+  const side = v.getByRole("complementary", { name: "ストーリー" })
+  await expect(side.getByText("ログイン")).toBeVisible()
+  await expect(side.getByRole("button", { name: "名前を編集" })).toHaveCount(0)
 })
