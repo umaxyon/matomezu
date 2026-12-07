@@ -1,4 +1,4 @@
-// 名前の入力Form のキー（チケットの名前・レーンとタグの名前・ストーリー名）: Enter で決め、esc が "revert" なら Esc で直す前に戻す。
+// 名前の入力Form のキー: Enter で決め、esc が "revert" なら Esc で直す前に戻す。
 // どちらも入力Form を離れる（blur）ことで終え、終わり方は離れたときに endOf で受ける（終わり方を 1 か所にし、二度片付けない）。字を組んでいる間のキーは見ない
 import { type KeyboardEvent, useRef } from "react"
 
