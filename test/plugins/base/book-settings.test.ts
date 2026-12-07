@@ -124,6 +124,7 @@ test("AI に見せるページの settings の形は、ページのタイプの�
       "@matomezu/base:background-print",
     ],
     "@matomezu/workroom-note:workroom-note": null,
+    "@matomezu/project-glossary:project-glossary": null,
   })
 })
 

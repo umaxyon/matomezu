@@ -14,10 +14,12 @@ import {
   aiPlacedOf,
   aiPlacedOfPage,
   aiTruncatedOfPage,
+  fieldItemOf,
   NO_AI_COLORS,
   NO_AI_DRAWN,
   NO_AI_PLACED,
   NO_AI_TRUNCATED,
+  withFieldsOutlined,
 } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
 import { hostSourceOrEmpty } from "./records"
@@ -81,27 +83,30 @@ const withoutSlide = (of: Assembled, page: string): string => {
   return shown === body ? page : JSON.stringify(shown)
 }
 
-// engine.ts の matomezuAiPageOutline の中身: AI に見せるページ（pageForAi。背景は名前だけ）の items を、物ごとの id・item・size（JSON にしたときの文字数）にし、ビューが描く物があれば drawn にその目次を置いた物。ほかの項目はそのまま
+// engine.ts の matomezuAiPageOutline の中身: AI に見せるページ（pageForAi。背景は名前だけ）の items を、物ごとの id・item・size（JSON にしたときの文字数）にし、ビューが描く物があれば drawn にその目次を置き、タイプが名乗ったフィールド（aiFieldsOutline）をその目次にした物。ほかの項目はそのまま
 export function pageOutlineForAi(of: Assembled, page: string, at: PageWhere): string {
   const shown = withoutSlide(of, page)
   const body = JSON.parse(shown) as ItemPage
   const drawn = drawnAt(of, body, at)
+  const fields = withFieldsOutlined(of.catalog.core, body as ItemPage & Record<string, unknown>)
   const outlined =
     "items" in body
       ? {
-          ...body,
+          ...fields,
           items: pageItemsOf(body).map(i => ({ id: i.id, item: i.item, size: [...JSON.stringify(i)].length })),
         }
-      : body
+      : fields
   if (drawn !== NO_AI_DRAWN) return JSON.stringify({ ...outlined, drawn: drawn.outline })
-  return "items" in body ? JSON.stringify(outlined) : shown
+  return outlined === body ? shown : JSON.stringify(outlined)
 }
 
-// engine.ts の matomezuAiItem の中身: ページの中の物か、ビューが描く物の 1 つ（drawn の items）
+// engine.ts の matomezuAiItem の中身: ページの中の物か、ビューが描く物の 1 つ（drawn の items）か、目次で見せるフィールドの中の 1 つ（aiFieldsOutline）
 export function itemForAi(of: Assembled, page: string, id: string, at: PageWhere): string {
   const body = JSON.parse(page) as ItemPage
   const drawn = drawnAt(of, body, at)
-  const one = drawn === NO_AI_DRAWN ? undefined : drawn.items.get(id)
+  const one =
+    (drawn === NO_AI_DRAWN ? undefined : drawn.items.get(id)) ??
+    fieldItemOf(of.catalog.core, body as ItemPage & Record<string, unknown>, id)
   if (one !== undefined) return JSON.stringify({ item: one, ids: [id] })
   const found = findShape(body, id)
   const shape = found === NO_ITEM ? undefined : found.shape

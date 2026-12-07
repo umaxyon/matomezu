@@ -117,6 +117,7 @@ func (h *Hub) settleLeaversHeld(leaving map[string]participantRecord) {
 		}
 		for _, it := range carried {
 			it.participant, it.replyOnly, it.pointed, it.notBefore = successor, false, false, time.Time{}
+			it.heldBy, it.lentWith = 0, 0
 			h.enqueueWake(it)
 		}
 		for i := range h.pending {

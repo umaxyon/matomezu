@@ -132,6 +132,17 @@ export interface ActionContext {
   // 利用者トリガートークのときに行うアクション（runsWhenUserTalks）だけが受ける、利用者が話した AI の入っているワークルームの id
   // （話した AI がワークルームに入っていなければ NO_WORKROOM。ほかのアクションには無い）
   talkedWorkroom?: string
+  // 隠しページ抜きの書庫を受ける、書庫が対象のアクションだけが受ける: id のブックの隠しページ（run に渡す書庫には無い）に、タイプが wanted.type で、
+  // wanted.fields のどのフィールドも同じ値の物が在るか（いつも置くページの欠けを数えるときに使う）。答えは在るかだけで、隠しページの行は渡さない
+  hiddenPageIn?(book: string, wanted: HiddenPageWanted): boolean
+  // 許可スコープに backyardPage を名乗る、隠しページにする・戻すアクションだけが受ける: core が素の書庫で解いた、名乗ったページの id
+  namedPage?: string
+}
+
+// hiddenPageIn で在るかを問う隠しページ: タイプと、同じ値であってほしいフィールド（無ければタイプだけで見る）
+export interface HiddenPageWanted {
+  readonly type: string
+  readonly fields?: Readonly<Record<string, unknown>>
 }
 
 // run が受ける文脈: 行う文脈に、アクションデリゲート（delegate。run の中で、手元の値にほかのアクションを行う・使えるかを問う口。決まりは ActionDelegate）を core が足した物
@@ -303,6 +314,9 @@ export interface ActionDef<
   // ほかのアクションは、ビジターには断る。core/inspect.ts のステップと store）
   visitorLocal?: true
   history?: false // 画面の履歴（Undo）に入れない（図の内容でなくブックの扱いを変えるアクション。ロックの掛け外しや、戻す・やり直すの置き直しなど）
+  // 画面の履歴の戻す・やり直すの置き直し（書庫が対象）。消した物を在るように戻すので、足すページが隠しページでもよい（隠す・戻すの切り替えではない。perform-checks.ts の hidingDeclined）。
+  // ビルトインプラグインだけが書ける（追加プラグインが書けば台帳アセンブルの error。E337）
+  restores?: true
   // "alone" は、同じ同期の処理の中で行っても、ほかのアクションと別の、自分だけのアクションバルクにする（郵便の既読のように、ほかのアクションの成否と一緒に決めないレコードの変更。
   // 成否を共にすべき物〈変更提案郵便の反映と、反映したと郵便に残すアクションなど〉には書かない）。書かなければ、同じ処理のほかのアクションと 1 つのアクションバルクになる。種類が対象のアクションだけが書ける
   bulk?: T extends SubjectId ? "alone" : never

@@ -1,0 +1,158 @@
+/* ステージいっぱいの入れ物（中を上下にスクロールする） */
+.glossary {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: var(--theme-surface);
+  color: var(--theme-text);
+  cursor: default;
+}
+/* 読む幅の列: 最大の幅で真ん中に寄せ、紙の色の面に（ノート・リリースノートと同じ） */
+.column {
+  box-sizing: border-box;
+  max-width: 880px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 16px 28px 32px;
+  border-inline: 1px solid var(--theme-line);
+  background: var(--theme-paper);
+}
+/* 題の行: 名前と、右に確認待ちの数とスイッチ */
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--theme-line);
+}
+.headRight {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+}
+.title {
+  margin: 0;
+  font-size: 1.05em;
+  font-weight: 600;
+}
+.empty {
+  color: var(--theme-hint);
+}
+/* 分類ごとの表: 表どうしの間を空ける */
+.group {
+  margin-top: 20px;
+}
+.category,
+.section {
+  margin: 0 0 6px;
+  font-size: 1em;
+  font-weight: 600;
+}
+.section {
+  margin-top: 28px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--glossary-line);
+}
+/* 表: 見出しの行（用語・意味）と、縦横の罫、偶数の行の地 */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table th,
+.table td {
+  padding: 5px 10px;
+  vertical-align: top;
+  border: 1px solid var(--glossary-line);
+}
+.table th {
+  background: var(--glossary-head-fill);
+  font-weight: 600;
+  text-align: start;
+}
+.table tbody tr:nth-child(2n) td {
+  background: var(--glossary-stripe);
+}
+.term {
+  width: 30%;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.meaning {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.edit {
+  width: 1.6em;
+  text-align: center;
+}
+.edit button,
+.toDecide,
+.add {
+  padding: 0 4px;
+  border: none;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.edit button:hover,
+.toDecide:hover,
+.add:hover {
+  background: var(--glossary-head-fill);
+}
+.add {
+  margin-top: 8px;
+  color: var(--theme-accent);
+}
+.toDecide {
+  color: var(--theme-accent);
+}
+/* 書くダイアログ */
+.field {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+}
+textarea.field {
+  min-height: 9em;
+  resize: vertical;
+}
+/* 使わない言葉: 見出しの右の ✎ と、語（代わり）を「・」でつないだ一覧 */
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.sectionTitle {
+  margin: 0;
+  font-size: 1em;
+  font-weight: 600;
+}
+.bannedList {
+  margin: 4px 0 0;
+  line-height: 1.7;
+}
+.banned + .banned::before {
+  content: "・";
+}
+/* 使わない言葉のダイアログの 1 行: 語・代わり・× */
+.bannedRow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.word {
+  width: 10em;
+  flex: none;
+}
+/* プロジェクトの設定の行の注記 */
+.note {
+  margin: 4px 0 0;
+  color: var(--skin-text-muted);
+  font-size: 12px;
+}

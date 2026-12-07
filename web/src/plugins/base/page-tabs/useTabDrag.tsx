@@ -21,6 +21,7 @@ interface TabDrag {
   index: number | null
 }
 
+// ids は見せる並び（隠しページを除いた並び。アクションも、この並びで位置を数える）の id。
 // binders は ids のうちバインダの id（ページタブの並びに出るバインダ）、references は参照エントリの id
 export function useTabDrag(
   list: RefObject<HTMLElement | null>,

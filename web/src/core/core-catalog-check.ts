@@ -152,7 +152,7 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
   // 役ごとに 1 つのアクションだけが名乗り、利用者だけが行うアクションに限る（AI が知らない鍵を覚えさせられない・利用者の郵便箱に足すため）
   for (const [field, twice, notUserOnly] of [
     ["runsBetweenHosts", "E081", "E082"],
-    ["runsWhenAIWaitsLong", "E152", "E153"],
+    ["runsWhenAIWaitsLong", "E155", "E156"],
   ] as const) {
     const roles = new Map<string, string>()
     for (const a of parts.actions) {
@@ -216,6 +216,16 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
     if (a.receives && BASE_TARGETS.includes(a.target)) problems.push(problem("E083", { id: a.id }))
   for (const a of parts.actions)
     if (a.unattended && a.receives !== "messages") problems.push(problem("E085", { id: a.id }))
+  // 隠しページにする・戻す（許可スコープの where "hide"）アクションは、画面の履歴に入れない（関数の許可スコープは、行うときに perform が断る）
+  for (const a of parts.actions) {
+    const scope = a.permissionScope
+    const hides = typeof scope === "object" && scope !== null && "where" in scope && scope.where === "hide"
+    if (hides && a.history !== false) problems.push(problem("E152", { id: a.id }))
+  }
+  // 画面の履歴の置き直し（restores）は、隠しページ入りの素の書庫を受けるので、書庫が対象で画面の履歴に入れないアクションだけが名乗る
+  for (const a of parts.actions)
+    if (a.restores === true && (a.target !== "library" || a.history !== false))
+      problems.push(problem("E153", { id: a.id }))
   // アクションの writes は、台帳にある種類で、対象でない（書ける種類かは mediatedProblems が見る）
   for (const a of parts.actions) {
     for (const ref of a.writes ?? []) {

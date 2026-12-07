@@ -201,6 +201,16 @@ describe("UI マッピング", () => {
     ])
   })
 
+  test("ダイアログのビューが描くと名乗ったスロット（dialogSlots）は、画面に置いたウィジェットが開かなくても開くスロットと数える", () => {
+    expect(ui.dialogSlots.get("@matomezu/taskboard:project-settings")).toEqual([
+      "@matomezu/taskboard:project-settings-general",
+    ])
+    const without = { ...ui, dialogSlots: new Map() }
+    expect(checkLayout(DEFAULT_LAYOUT, without, commands, screens).map(problemText)).toEqual([
+      "E211 layout default: slot @matomezu/taskboard:project-settings-general is not opened by any placed widget",
+    ])
+  })
+
   test("anchorMenu のインスタンスに無いコマンドは error。置けるのは引数の無いコマンドとアンカーの id を引数に取れるコマンドだけ", () => {
     const bad = { ...DEFAULT_LAYOUT, id: "bad", anchorMenu: ["drawing.nope"] } as unknown as LayoutDef
     expect(checkLayout(bad, ui, commands, screens).map(problemText)).toEqual([

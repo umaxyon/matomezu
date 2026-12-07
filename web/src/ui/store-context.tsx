@@ -1,6 +1,6 @@
 // インスタンス（store・プラグインの見た目・UI マッピング）を画面の木に配る入れ物と、読む口・操作・表を取り出すフック
 
-import { createContext, type ReactNode, useContext, useLayoutEffect, useMemo } from "react"
+import { createContext, type ReactNode, useCallback, useContext, useLayoutEffect, useMemo } from "react"
 import { useStore } from "zustand"
 import type { Actor } from "../core/actor"
 import type { NO_CONTROL_CENTER } from "../core/def/action"
@@ -11,6 +11,7 @@ import type { Warning } from "../core/warnings"
 import type { Actions } from "../store/actions"
 import type { Catalog } from "../store/plugin"
 import type { MatomezuInstance, MatomezuState } from "../store/state"
+import { stateWithoutHiddenOf } from "../store/without-hidden"
 import { type AddedPlace, addedPlaces, alwaysShownIds, withMappingChanges, withOpeners } from "./arrangement"
 import {
   type LayoutDef,
@@ -114,8 +115,14 @@ function useMatomezuContext(): MatomezuContext {
   return useContext(Context) ?? fail("E201")
 }
 
-// 選んだ値が変わったときだけ描き直す。selector は新しいオブジェクトを作らず、状態の中の値をそのまま返す
+// 選んだ値が変わったときだけ描き直す。selector は新しいオブジェクトを作らず、状態の中の値をそのまま返す。
+// selector が受ける状態の、フォルダの表とブックの並びは、隠しページを除いた物（store/without-hidden.ts。プラグインに渡す並び）
 export function useMatomezuState<T>(selector: (s: MatomezuState) => T): T {
+  return useStore(useMatomezuContext().store.state, s => selector(stateWithoutHiddenOf(s)))
+}
+
+// useMatomezuState の、素の状態（隠しページ入りの並び）を選ぶ物。土台の、行えるかを問う所とコマンドの文脈を組む所だけが使う（プラグインは使わない）
+export function useStateWithHidden<T>(selector: (s: MatomezuState) => T): T {
   return useStore(useMatomezuContext().store.state, selector)
 }
 
@@ -129,9 +136,11 @@ export function useActor(): Actor {
   return useMatomezuContext().store.actor
 }
 
-// 今の状態を読む関数（描き直さない。イベントや effect の中で、その時点の値を読むのに使う）
+// 今の状態を読む関数（描き直さない。イベントや effect の中で、その時点の値を読むのに使う）。
+// 読む状態の、フォルダの表とブックの並びは、useMatomezuState と同じく隠しページを除いた物
 export function useReadState(): () => MatomezuState {
-  return useMatomezuContext().store.state.getState
+  const { getState } = useMatomezuContext().store.state
+  return useCallback(() => stateWithoutHiddenOf(getState()), [getState])
 }
 
 // 画面の操作（store が持つ素の形。場所に向ける操作は、場所を第 1 引数に取る）。土台と base の骨組みだけが使う。

@@ -53,7 +53,8 @@ func AiUi(entrypoint string) string {
 
 // mod の watch が渡す知らせの上限。mod は watch の 1 行（JSON の文字列にした知らせ 1 つ。--escaped）を 1 つのターンにするので、行は切らず、間も空けない。
 // 1 回の知らせの上限は monitor と同じ値にする。そのターンが知らせで始まったかは、常駐が渡した知らせと照らして決める（talked の prompt）
-// 知らせは JSON の文字列の 1 行で受け（ModEscaped。改行を含む知らせも 1 つのターンになる）、mod が読み戻す
+// 知らせは JSON の文字列の 1 行で受け（ModEscaped。改行を含む知らせも 1 つのターンになる）、mod が読み戻す。
+// --ack=mod なら、1 行は知らせの番号を添えた JSON で、会話に入ったかを mod が matomezu claude-code watch-ack で返す（付けない古い mod には JSON の文字列の行）
 const (
 	ModMaxLine   = 0
 	ModMaxNotice = MaxNotice

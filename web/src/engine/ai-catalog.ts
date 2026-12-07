@@ -15,11 +15,12 @@ import { aiSchema } from "./ai-schema"
 
 // MCP 公開ツールの actions の元になる物: 表ごとの全文（アクション・アイテム・設定などの args・props の JSON Schema まで）に、目次 index を添える。
 // 全文は、機能台帳から AI に見せる物（利用者だけのアクションと、利用者だけが変える設定の項目は除く）を書き出したもの。名前は英語。
-// 目次は、AI が最初に受け取る物: 大きい表（アクション・アイテム・設定）は id と題名だけにし、全文は id を渡して取る。ページのタイプは、置き方を決める物と作例の id だけにする。小さい表は全文のまま入れる。
+// 目次は、AI が最初に受け取る物: どの表も id と題名と、選ぶ・置き方を決めるのに要る物だけにし、全文は id を渡して取る。ページのタイプは、置き方を決める物と作例の id だけにする。
+// アノテーションと郵便の種類は、説明（何の物かと、AI がする事）までを載せ、props の形は全文にだけ置く。
 // 作例は目次に出さず、ページのタイプが並べる id から全文を取る
 export function aiCatalog(of: Assembled) {
   const tables = aiTables(of)
-  const { actions, items, settings, subjects, pageTypes, examples, ...whole } = tables
+  const { actions, items, settings, subjects, pageTypes, examples, annotations, mails, ...whole } = tables
   return {
     ...tables,
     index: {
@@ -34,6 +35,8 @@ export function aiCatalog(of: Assembled) {
         grows: t.grows,
         ...(t.examples ? { examples: t.examples } : {}),
       })),
+      annotations: annotations.map(a => ({ id: a.id, title: a.title, description: a.description })),
+      mails: mails.map(m => ({ id: m.id, title: m.title, description: m.description })),
       ...whole,
     },
   }
@@ -65,6 +68,7 @@ function aiTables(of: Assembled) {
       slide: t.slide ? { items: t.slide.allowed, role: slideIsBackground(t) ? "background" : "body" } : null,
       themes: themesFor(catalog, t.id).map(th => th.id), // そのタイプのページと中の形に当てられるテーマ（テーマタイプの重なりは、ここで計算して出す）
       ...(t.aiDrawn ? { drawn: t.aiDrawn.aiDescription } : {}), // read_page の drawn（ビューが描く物）の形と引き方
+      ...(t.aiFieldsOutline ? { fieldsOutline: t.aiFieldsOutline.aiDescription } : {}), // read_page の outline で目次になるフィールドの形と引き方
       ...pageTypeShapesForAI(catalog, t.id),
       ...(t.examples?.length ? { examples: t.examples.map(e => e.id) } : {}), // そのタイプの作例（examples の表の id）
     })),
