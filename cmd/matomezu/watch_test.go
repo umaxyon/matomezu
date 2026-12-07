@@ -42,11 +42,11 @@ func TestEscapedPrintsOneJSONLinePerNotice(t *testing.T) {
 // 読む側が結果を返す watch は、知らせの番号を添えた 1 行を書き、結果は返さない。書けなければ失敗
 func TestReaderAcksPrintsTheIDAndLeavesTheResult(t *testing.T) {
 	var out bytes.Buffer
-	w := wakeOut{Line: 3, ID: "12", Session: "S", Text: "a\n\"b\""}
+	w := wakeOut{Line: 3, ID: "12", Session: "S", Text: "a\n\"b\"", With: []string{"13"}}
 	if got := (printDeliverer{out: &out, escaped: true, readerAcks: true}).deliver(w); got != deliverLater {
 		t.Fatalf("result = %q", got)
 	}
-	if out.String() != `{"line":3,"id":"12","text":"a\n\"b\""}`+"\n" {
+	if out.String() != `{"line":3,"id":"12","text":"a\n\"b\"","with":["13"]}`+"\n" {
 		t.Fatalf("out = %q", out.String())
 	}
 	r, closed := io.Pipe()

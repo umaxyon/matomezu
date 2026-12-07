@@ -5,7 +5,7 @@ package main
 // 渡し方は 3 つ（AI の種類は見ない。どれを使うかは clients/<AI の名前> が引数で決める）:
 //   - 何も付けなければ、標準出力に書く。書けたら渡せた（Claude Code のプラグインの monitor。書いた行で AI のターンが始まる）。
 //     --escaped を付けると、知らせ 1 つを JSON の文字列の 1 行で書く（改行を含む知らせも 1 行で渡り、常駐は改行を受ける形で流す。Claude Desktop のプラグインの mod）。
-//     行を読む側が、渡せたかをあとで自分で常駐に返すなら（ReaderAcks）、知らせ 1 つを {"line", "id", "text"} の 1 行で書き、結果は返さない（watchAck）
+//     行を読む側が、渡せたかをあとで自分で常駐に返すなら（ReaderAcks）、知らせ 1 つを {"line", "id", "text", "with"}（with は一緒に渡す知らせの id。無ければ省く）の 1 行で書き、結果は返さない（watchAck）
 //   - -- のあとに渡すコマンドを付けると、知らせごとにそのコマンドを起動する。本文は標準入力、送り先エッジのセッション id は環境変数 MATOMEZU_SESSION、
 //     知らせの id は MATOMEZU_WAKE_ID で渡す。終わりの値が 0 なら渡せた、3 なら送り先エッジのセッションがその AI のプログラムに無い、ほかは失敗
 //   - --resident を付けると、渡すコマンドを 1 度だけ起動して立てたままにし、知らせごとに標準入力に 1 行の JSON {"id", "session", "text"} を書き、
@@ -48,10 +48,11 @@ type watchCmd struct {
 
 // wakeOut は、常駐が起こす知らせの通り道に流す知らせ 1 つ（server.WakeOut と同じ形）
 type wakeOut struct {
-	Line    int64  `json:"line"`
-	ID      string `json:"id"`
-	Session string `json:"session"`
-	Text    string `json:"text"`
+	Line    int64    `json:"line"`
+	ID      string   `json:"id"`
+	Session string   `json:"session"`
+	Text    string   `json:"text"`
+	With    []string `json:"with"`
 }
 
 // 渡した結果（常駐の WakeDelivered・WakeAbsent・WakeFailed と同じ名前）
@@ -288,16 +289,17 @@ type printDeliverer struct {
 
 // readerWake は、readerAcks で書く 1 行
 type readerWake struct {
-	Line int64  `json:"line"`
-	ID   string `json:"id"`
-	Text string `json:"text"`
+	Line int64    `json:"line"`
+	ID   string   `json:"id"`
+	Text string   `json:"text"`
+	With []string `json:"with,omitempty"`
 }
 
 func (p printDeliverer) deliver(w wakeOut) string {
 	text := w.Text
 	switch {
 	case p.readerAcks:
-		b, _ := json.Marshal(readerWake{Line: w.Line, ID: w.ID, Text: w.Text})
+		b, _ := json.Marshal(readerWake{Line: w.Line, ID: w.ID, Text: w.Text, With: w.With})
 		text = string(b)
 	case p.escaped:
 		b, _ := json.Marshal(text)

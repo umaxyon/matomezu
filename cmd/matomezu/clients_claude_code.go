@@ -187,7 +187,7 @@ func (claudePermissionCmd) Run() error {
 type claudeWatchCmd struct {
 	Via string `enum:"monitor,mod" default:"monitor" help:"Who reads the lines: monitor (the plugin's monitor) or mod (the plugin's mod, which runs this only where the monitor is not started; it prints nothing outside Claude Desktop)."`
 	// Ack は、知らせが会話に入ったかを常駐に返す側。mod の $.prompt.submit は、利用者が会話を中断したあとは知らせを捨てるので、行を書けたかでは渡せたか分からない
-	Ack string `enum:"watch,mod" default:"watch" help:"Who tells matomezu that a notice was delivered: watch (once the line is printed) or mod (with --via mod: each line is a JSON object {line, id, text}, and the mod answers with watch-ack)."`
+	Ack string `enum:"watch,mod" default:"watch" help:"Who tells matomezu that a notice was delivered: watch (once the line is printed) or mod (with --via mod: each line is a JSON object {line, id, text, with}, and the mod answers with watch-ack)."`
 }
 
 // Run は、このセッションへの起こす知らせを 1 行ずつ出す。送り先エッジは、たどった AI のプログラムと、Claude Code が立てたときのセッション id
@@ -211,7 +211,7 @@ func (c claudeWatchCmd) Run() error {
 type claudeWatchAckCmd struct {
 	Line   int64  `required:"" help:"The line of the notice, as watch printed it."`
 	ID     string `required:"" name:"id" help:"The id of the notice, as watch printed it."`
-	Result string `required:"" enum:"delivered,failed" help:"delivered when the notice entered the conversation, failed when it did not (matomezu sends it again)."`
+	Result string `required:"" enum:"delivered,failed,held" help:"delivered when the notice entered the conversation, failed when it did not (matomezu sends it again), held when it cannot enter until the conversation moves (the mod answers failed then)."`
 }
 
 // Run は、mod が受けた知らせが会話に入ったかを常駐に返す
