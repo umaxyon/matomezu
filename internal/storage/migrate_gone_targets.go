@@ -8,7 +8,7 @@ import (
 // adminSuccessor は、管理者の印の後任待ち（指していたワークルームが消えた印。base の ADMIN_SUCCESSOR の写し）
 const adminSuccessor = "successor"
 
-// dropGoneTargets は、消えたレコードを指したまま残った値を、消えた先の片付けと同じ形に直す（それまでは読む側が「無い」と読み替えていた）:
+// dropGoneTargets は、消えたレコードを指したまま残った値を、消えた先の片付けと同じ形に直す:
 // チケットの担当から無いワークルームを、チケットのストーリーから無いストーリーを外し、無いワークルームのカレントワーク（id がワークルームの id）を消し、
 // 無いワークルームを指す管理者の印を後任待ちにする（by は外す）。レコードは種類の表（rec_<n>）か、種類を伝えられる前の表 records に在る。索引キーは、起動で種類を伝えたときに常駐が作り直す
 func dropGoneTargets(tx *sql.Tx) error {
