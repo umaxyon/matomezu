@@ -7,19 +7,23 @@ import { kit } from "../kit"
 import { adminRoomOf } from "./rows"
 import { WORKROOM } from "./workroom"
 
+// 管理者の印の後任待ち: 指していたワークルームが消えた印（workroom-remove が同じ書き込みで書く）。次に受け入れたワークルームが管理者になる。利用者が選ぶ none とは別
+export const ADMIN_SUCCESSOR = "successor"
+
 export const ADMIN_MARK = kit.defineSubject({
   id: "admin-mark",
   shownToVisitors: true,
   title: "adminMark",
   aiDescription:
-    "The administrator's mark: which workroom is the administrator (the id, or none). There is one, with the id admin.",
+    "The administrator's mark: which workroom is the administrator (the id; none: the user chose to have no administrator; successor: the administrator's workroom was removed, and the next workroom accepted becomes the administrator). There is one, with the id admin.",
   // id は "admin"（admin-set が作る）。by は、利用者が王冠で選んだか（user）、受け入れで自動に付いたか（auto）。無い物は auto と同じに扱う
   record: z.strictObject({
     id: z.string().min(1),
     workroom: z.string().min(1),
     by: z.enum(["user", "auto"]).optional(),
   }),
-  refers: a => (a.workroom === "none" ? [] : [{ subject: WORKROOM.id, id: a.workroom }]),
+  refers: a =>
+    a.workroom === "none" || a.workroom === ADMIN_SUCCESSOR ? [] : [{ subject: WORKROOM.id, id: a.workroom }],
 })
 
 // 管理者の印を読むアクションが reads に足す物（印は全体に 1 件）

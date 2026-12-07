@@ -1,8 +1,8 @@
 // 参加者・ワークルーム・管理者の印: 参加者リストのデータ（対象の定義。レコード）。
 // ワークルームは名前・鳥・配色を持つ独立したデータ（id は振り直さない）。空室は、入っている参加者がいないワークルーム（ワークルームの側には持たない）。
 // 参加者は AI のセッションが入る記録で、要求中（requested）か、受け入れ済みでワークルームに入っている（joined。そのワークルームの id を持つ）。
-// 管理者の印（admin-mark.ts）は全体に 1 つ（id は "admin"。ワークルームの id か "none"）。アクションは READS_ADMIN と READS_WORKROOM_KEYS で読み、adminWorkroom・isAdminActor で引く。
-// 指す先のワークルームが無ければ「無い」として読む。書き換えるのは、管理者がいないときにワーカーを受け入れる participant-accept だけ。
+// 管理者の印（admin-mark.ts）は全体に 1 つ（id は "admin"。ワークルームの id か "none" か後任待ち）。アクションは READS_ADMIN と READS_WORKROOM_KEYS で読み、adminWorkroom・isAdminActor で引く。
+// 書き換えるのは、利用者の admin-set と、管理者がいないときにワーカーを受け入れる participant-accept と、管理者のワークルームを消す workroom-remove（後任待ちにする）。
 // 要求する participant-request は AI も行え、ほかは利用者だけ。要求中の参加者は、受け入れる participant-accept・断る participant-decline・キャンセルする participant-cancel で終わる
 // （断りとキャンセルは AI への知らせが違う。キャンセルは、言われたら頼み直してよい）。participant-accept は、入るワークルームを作る・いる参加者を外す・捨てるワークルームを消す・
 // 管理者がいなければ入れたワークルームを管理者にする、まで 1 つのアクションで行う。
@@ -17,7 +17,7 @@ import { BIRD_IDS } from "../birds"
 import { BIRD_PALETTE_IDS } from "../birds/colors"
 import { kit } from "../kit"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
-import { ADMIN_MARK, READS_ADMIN } from "./admin-mark"
+import { ADMIN_MARK, ADMIN_SUCCESSOR, READS_ADMIN } from "./admin-mark"
 import { WORKROOM, WORKROOM_NAME_MAX } from "./workroom"
 
 export { WORKROOM, WORKROOM_NAME_MAX }
@@ -226,8 +226,8 @@ const leaving = (ctx: Pick<ActionContext, "keys">, room: string, occupant: strin
 // 全部のワークルームの索引キー（名前が重ならないか、管理者の印の指す先が在るかを見る）
 export const READS_WORKROOM_KEYS = { subject: WORKROOM.id, where: [], keysOnly: true as const }
 
-// ワーカーを受け入れるとき、入れたワークルームを管理者にするか: 印が無いか、指す先のワークルームが無い（このトランザクションで消すワークルーム gone も無いと見る）とき。
-// 利用者が選んだ none は残す。ctx は READS_ADMIN と READS_WORKROOM_KEYS を読んだアクションの文脈
+// ワーカーを受け入れるとき、入れたワークルームを管理者にするか: 印が無いか、後任待ちか、指す先のワークルームが無い（このトランザクションで消すワークルーム gone も無いと見る。
+// 移し替えより前の印やほかの版から届いた印は、後任待ちと同じに扱う）とき。利用者が選んだ none は残す。ctx は READS_ADMIN と READS_WORKROOM_KEYS を読んだアクションの文脈
 function lacksAdmin(ctx: Pick<ActionContext, "records" | "keys">, gone: string | undefined): boolean {
   const marks = Object.values(ctx.records?.[ADMIN_MARK.id] ?? {}).flatMap(mark => {
     const read = ADMIN_MARK.record.safeParse(mark)
@@ -426,21 +426,29 @@ export const WORKROOM_UPDATE = kit.defineAction({
 export const WORKROOM_REMOVE = kit.defineAction({
   id: "workroom-remove",
   aiDescription:
-    "Remove the workroom named by on.record (only the user), in one transaction. args.occupant is the id of the participant in it, removed together. Refused when another participant is in it; nothing changes then.",
+    "Remove the workroom named by on.record (only the user), in one transaction. args.occupant is the id of the participant in it, removed together. Refused when another participant is in it; nothing changes then. When it is the administrator's workroom, the administrator's mark becomes successor.",
   title: "Remove a workroom",
   target: WORKROOM.id,
-  writes: [PARTICIPANT.id],
-  // このワークルームに入っている参加者の索引キー
-  reads: (_args, _actor, on) => (on === undefined ? [] : [readsParticipantsIn(on)]),
+  writes: [PARTICIPANT.id, ADMIN_MARK.id],
+  // このワークルームに入っている参加者の索引キーと、管理者の印
+  reads: (_args, _actor, on) => (on === undefined ? [] : [readsParticipantsIn(on), READS_ADMIN]),
   userOnly: true,
   args: z.strictObject({ occupant: OCCUPANT }),
   run: (now, args, ctx) => {
     if (now === "none") return { declined: "name the workroom to remove with on.record" }
     const out = leaving(ctx, now.id, args.occupant)
     if (out === null) return { declined: "a participant is in the workroom" }
+    // 管理者の印がこのワークルームを指していれば、後任待ちにする
+    const marks = Object.values(ctx.records?.[ADMIN_MARK.id] ?? {}).flatMap(m => {
+      const read = ADMIN_MARK.record.safeParse(m)
+      return read.success && read.data.workroom === now.id ? [{ ...read.data, workroom: ADMIN_SUCCESSOR }] : []
+    })
     return {
       next: "removed",
-      others: out.map(id => ({ subject: PARTICIPANT.id, id, record: "removed" as const })),
+      others: [
+        ...out.map(id => ({ subject: PARTICIPANT.id, id, record: "removed" as const })),
+        ...marks.map(m => ({ subject: ADMIN_MARK.id, id: m.id, record: m })),
+      ],
       result: {},
     }
   },

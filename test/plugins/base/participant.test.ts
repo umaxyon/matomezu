@@ -367,7 +367,7 @@ const ADMIN_MARK = "@matomezu/base:admin-mark"
 const adminOf = (store: ReturnType<typeof ready>["store"]) =>
   (store.state.getState().records[ADMIN_MARK]?.admin as { workroom: string } | undefined)?.workroom
 
-test("管理者がいなければ、受け入れたワーカーのワークルームが管理者になる（印が無い・指す先が無い・同じ受け入れで消すワークルームを指す）。none と、在るワークルームを指す印は変えない", () => {
+test("管理者がいなければ、受け入れたワーカーのワークルームが管理者になる（印が無い・後任待ち・同じ受け入れで消すワークルームを指す）。none と、在るワークルームを指す印は変えない", () => {
   // 印が無い: 1 人目のワーカーが管理者になり、2 人目は変えない
   const a = ready()
   const first = a.request().result.participant
@@ -389,11 +389,12 @@ test("管理者がいなければ、受け入れたワーカーのワークル�
   expect(b.perform(ACCEPT, { newWorkroom: { name: "A", bird: "inko" } }, { record: p }).ok).toBe(true)
   expect(adminOf(b.store)).toBe("none")
 
-  // 指す先が無い印は、入れたワークルームに付け替える
+  // 管理者のワークルームを消すと後任待ちになり、入れたワークルームに付け替える
   const c = ready()
   const gone = c.addRoom("G").result.workroom
   expect(c.perform(ADMIN_SET, { workroom: gone }).ok).toBe(true)
   expect(c.perform(ROOM_REMOVE, {}, { record: gone }).ok).toBe(true)
+  expect(adminOf(c.store)).toBe("successor")
   const q = c.request().result.participant
   const roomC = c.addRoom("C").result.workroom
   expect(c.perform(ACCEPT, { workroom: roomC }, { record: q }).ok).toBe(true)
