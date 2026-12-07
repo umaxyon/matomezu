@@ -5,7 +5,8 @@
 // 乗せるか押すと、下の行の真上に、行の幅いっぱいのフッタメニューが下から上がり、離れると下がる。下の行に置かれていれば、下の行のどこに乗せても出し、
 // 下の行から離れると下がる（フッタメニューは下の行の中に描くので、フッタメニューに乗っている間も下の行に乗っている）。
 // フッタメニューには、左から地図・履歴・基本・ブックの道具の 4 つのスロット（footer-menu.ts の FOOTER_MENU_SLOTS）を、仕切りの線で分けて並べる（何も描かれないスロットは詰める）。
-// 中のウィジェットは、項目を選んだらフッタメニューを下げられる（footer-menu-context.tsx）
+// 中のウィジェットは、項目を選んだらフッタメニューを下げられる（footer-menu-context.tsx）。
+// ツアーが中のランドマークを指す間は、開いたままにする
 
 import { useEffect, useRef, useState } from "react"
 import { NO_PAGE } from "../../../core/stage"
@@ -21,6 +22,7 @@ import { FOOTER_MENU_SLOTS } from "../footer-menu/footer-menu"
 import { FooterMenuContext } from "../footer-menu/footer-menu-context"
 import { kit } from "../kit"
 import { LockIcon } from "../lock/LockIcon"
+import { useRevealable } from "../stand/revealable"
 import { OneLineText } from "../text/OneLineText"
 import { useBottomHover } from "../workspace/bottom-hover"
 import styles from "./BookName.module.css"
@@ -78,7 +80,9 @@ export function BookName() {
     leave.current = null
     setOpen(false)
   }, [hidden])
-  const open = shownOpen && !hidden
+  // ツアーがメニューの中のランドマークを指している間は、開いたままにする
+  const [held, setHeld] = useState(false)
+  const open = (shownOpen || held) && !hidden
   const own = bottom === null ? { onMouseEnter: show, onMouseLeave: hide } : {}
   const title = (book ?? binder ?? page)?.title ?? ""
   const locked = !binder && (book ?? page)?.locked === true
@@ -106,6 +110,7 @@ export function BookName() {
       <FooterMenu
         open={open}
         own={own}
+        onHold={setHeld}
         onPick={() => {
           cancelLeave()
           setOpen(false)
@@ -119,14 +124,23 @@ export function BookName() {
 function FooterMenu({
   open,
   own,
+  onHold,
   onPick,
 }: {
   open: boolean
   own: { onMouseEnter?: () => void; onMouseLeave?: () => void }
+  onHold: (held: boolean) => void
   onPick: () => void
 }) {
+  // 中の物を見せたまま持つよう頼まれたら（Revealable の hold）、離されるまで開いたままにする
+  const revealable = useRevealable({
+    hold: () => {
+      onHold(true)
+      return () => onHold(false)
+    },
+  })
   return (
-    <div className={styles.footerMenu} data-open={open} aria-hidden={!open} inert={!open} {...own}>
+    <div ref={revealable} className={styles.footerMenu} data-open={open} aria-hidden={!open} inert={!open} {...own}>
       <FooterMenuContext.Provider value={onPick}>
         <div className={styles.row}>
           {FOOTER_MENU_SLOTS.map(name => (

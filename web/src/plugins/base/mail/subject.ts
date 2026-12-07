@@ -1,16 +1,15 @@
-// 郵便箱: 郵便のレコードの種類（対象の定義 mail）と、郵便を 1 通足すアクションが使う処理（上限を守って古い郵便を消す）
+// 郵便箱: 郵便のレコードの種類（対象の定義 mail）と、郵便を 1 通足すアクションが使う処理（上限で古い郵便を消すのは limit.ts）
 import { type Actor, isAI, isPairedHost, NO_WORKROOM, workroomOfActor } from "../../../core/actor"
-import type { ActionContext, AIEditTicketChange, Declined, RecordRead } from "../../../core/def/action"
+import type { ActionContext, Declined, RecordRead } from "../../../core/def/action"
+import { NO_NAME } from "../../../core/entry-titles"
 import { idInText } from "../../../core/id-in-text"
-import { inOrder } from "../../../core/record-keys"
-import { NO_RECORD, RECORDS_MAX, type Records } from "../../../core/records"
+import type { Records } from "../../../core/records"
 import { kit } from "../kit"
 import { PARTICIPANT, readsParticipantsIn, WORKROOM } from "../participant"
 import { freshId } from "../utils/ids"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
 import { checkMail, isRecordPlace, MAIL_ORDER_SCOPE, type Mail, MailSchema, mailsInOrder } from "./mail"
 import { proposalOf, unsettled } from "./proposal-props"
-import { ticketsOnRemoved } from "./removed"
 import { shownImagesOf } from "./shown"
 
 // 郵便のレコードの種類。AI は read_records で読む: 一覧は新しい順に 20 通（題と、種類・送り手・送り手が AI か人か・届いた時点・行き先・既読の 2 つ）、中身（props）は id を指して読む
@@ -20,6 +19,8 @@ export const MAIL = kit.defineSubject({
   aiDescription:
     "A letter in the user's mailbox (send one with mail-send). Its lines in the list have mail (the kind of letter), from, senderKind (ai: an AI sent it; user: a person did), fromHost (when the user of a paired host wrote it: that host's id; list_workrooms names the hosts), sentAt, to (the place it points at), seenAt (when the user opened the letter, or handled it from the notice beside its sender in the participant list; left out: not yet), visitedAt (when the user saw the place it points at; left out: not yet) and brief (a line that tells the letter apart). Its props (title and body, and more for some kinds) come with id or ids. Index keys: seenAt (where {seenAt: {is: absent}} lists the letters the user has neither opened nor handled from the notice yet), visitedAt, to (the id of the book or the record it points at; {to: {is: present}, visitedAt: {is: absent}} lists the letters whose place the user has not seen yet) and order (the number it arrived as).",
   numbered: true,
+  // どのプラグインのアクションも writes に書ける。足す・直すのは自分のプラグインが定義した種類の郵便だけ（認可ステップ mail-kind-owner。owner.ts）
+  writableBy: "any",
   record: MailSchema,
   // 郵便の種類が機能台帳にあり、その形にも合うか
   check: (record, catalog) => checkMail(catalog, record),
@@ -73,6 +74,13 @@ export function readsMailSender(actor: Actor): readonly RecordRead[] {
   return [...mailbox, readsParticipantsIn(roomId), { subject: WORKROOM.id, id: roomId }]
 }
 
+// 郵便の送り手のワークルームの今の名前を引くアクションが読む物（どのワークルームかは郵便の中身で決まるので、全部）
+export const READS_MAIL_SENDER_ROOMS = (): readonly RecordRead[] => [{ subject: WORKROOM.id, where: [] }]
+
+// ワークルーム id の今の名前（readsMailSender か READS_MAIL_SENDER_ROOMS で読んでいなければ NO_NAME）
+export const workroomNameIn = (ctx: ActionContext, id: string): string | typeof NO_NAME =>
+  WORKROOM.record.safeParse(ctx.records?.[WORKROOM.id]?.[id]).data?.name ?? NO_NAME
+
 function mailSender(ctx: ActionContext): Mail["sender"] {
   const roomId = workroomOfActor(ctx.actor)
   if (roomId === NO_WORKROOM) return undefined
@@ -86,12 +94,6 @@ function mailSender(ctx: ActionContext): Mail["sender"] {
   return { participant, workroom: roomId, bird, ...(palette ? { palette } : {}) }
 }
 
-// 郵便箱の 1 通の、索引キーから分かる所（届いた順に並べた物）
-interface MailKeys {
-  id: string
-  seen: boolean
-}
-
 // 郵便のレコードを届いた順に並べた郵便箱（画面のフックが読む）
 export const mailboxOf = (records: Records): readonly Mail[] => mailsInOrder(Object.values(records[MAIL.id] ?? {}))
 
@@ -99,26 +101,6 @@ export const mailboxOf = (records: Records): readonly Mail[] => mailsInOrder(Obj
 export function mailNumbered(ctx: ActionContext): ActionContext {
   const numberOf = ctx.numberOf
   return numberOf ? { ...ctx, number: scope => numberOf(MAIL.id, scope) } : ctx
-}
-
-// 郵便箱に残す、いちばん多い数。超えたら、見た郵便のうち古い物から消す（見ていない郵便しか無ければ、古い物から）
-const MAILBOX_LIMIT = 200
-
-// 郵便箱 mailbox（届いた順）を上限までにするために消す郵便の id（アクション 1 回で変えられる数を超えない）
-function overLimit(mailbox: readonly MailKeys[]): readonly string[] {
-  let over = Math.min(mailbox.length - MAILBOX_LIMIT, RECORDS_MAX - 1)
-  if (over <= 0) return []
-  const seen = mailbox.filter(m => m.seen)
-  const drop = new Set(seen.slice(0, over).map(m => m.id))
-  over -= drop.size
-  for (const m of mailbox) {
-    if (over <= 0) break
-    if (!drop.has(m.id)) {
-      drop.add(m.id)
-      over--
-    }
-  }
-  return mailbox.flatMap(m => (drop.has(m.id) ? [m.id] : []))
 }
 
 // 郵便の送り手: 行った者が AI か利用者か。ペアリングしたホストが行ったのは、そのホストの利用者が送った 1 通を受けたレシーバーだけで、送り手はそのホストの利用者（fromHost）。
@@ -131,30 +113,30 @@ function senderOf(ctx: ActionContext): Pick<Mail, "senderKind" | "fromHost"> | n
     : null
 }
 
-// 郵便を 1 通足すアクション（mail-send・proposal-send・mail-receive）が返す物: 足す郵便（id と届いた順の番号を振り、送り手を行った者から決める〈senderOf〉）と、上限を守るために消す古い郵便と、
-// 消す郵便の種類が答えた AI 編集チケットの変え方（removed.ts。足す郵便のアクションが返す aiEditTickets に入れる）。
-// 郵便を writes に書いたアクションは、ctx の number を、郵便の番号を受け取る形（mailNumbered）にして渡す。今ある郵便は、索引キーだけを ctx.keys から読み（アクションの reads に READS_MAILBOX_KEYS を書く）、消す郵便だけ中身を ctx.record で読む。番号を受け取れないか、送り手が決まらなければ、何が無いかを添えて断る
+// 行った者 actor が足した郵便 mail の送り手（senderKind・fromHost・sender のワークルーム）が、senderOf と mailSender が actor から決める物と合うか
+// （ペアリングしたホストは、受けた 1 通までは見ずに、そのホストの利用者からとだけ確かめる）
+export function senderFits(actor: Actor, mail: Mail): boolean {
+  const kind = isPairedHost(actor)
+    ? mail.senderKind === "user" && mail.fromHost === actor.hostId
+    : mail.senderKind === (isAI(actor) ? "ai" : "user") && mail.fromHost === undefined
+  return kind && (mail.sender === undefined || mail.sender.workroom === workroomOfActor(actor))
+}
+
+// 郵便を 1 通足すアクションが返す、足す郵便（id と届いた順の番号を振り、送り手を行った者から決める〈senderOf〉）。base 以外のプラグインも使う
+// （郵便を writes に書き、自分のプラグインが定義した種類の郵便だけを足せる。owner.ts）。上限を超えた古い郵便は、base のフォローステップが同じ書き込みで消す（limit.ts）。
+// 郵便を writes に書いたアクションは、ctx の number を、郵便の番号を受け取る形（mailNumbered）にして渡す。重ならない id を決めるのに、今ある郵便の索引キーを
+// ctx.keys から読む（アクションの reads に READS_MAILBOX_KEYS を入れる）
 export function mailAdded(
   ctx: ActionContext,
   mail: Omit<Mail, "id" | "order" | "sender" | "senderKind" | "fromHost">,
-):
-  | {
-      next: Mail
-      others: readonly { id: string; record: "removed" }[]
-      aiEditTickets: readonly AIEditTicketChange[]
-    }
-  | Declined {
+): { next: Mail } | Declined {
   const from = senderOf(ctx)
   if (!ctx.number)
     return { declined: "the mail got no number; this is a fault of the action, not of the request: tell the user" }
   if (!from) return { declined: "a paired host sends mail only as its own user, and this did not come from its user" }
-  const mailbox: MailKeys[] = inOrder(indexKeyRowsIn(ctx, MAIL.id), { key: "order", dir: "asc" }).map(m => ({
-    id: m.id,
-    seen: m.keys.seenAt !== undefined,
-  }))
   const id = freshId(
     ctx.newId,
-    mailbox.map(m => m.id),
+    indexKeyRowsIn(ctx, MAIL.id).map(m => m.id),
   )
   const sender = mailSender(ctx)
   const next: Mail = {
@@ -164,14 +146,5 @@ export function mailAdded(
     ...from,
     ...(sender ? { sender } : {}),
   }
-  const dropped = overLimit([...mailbox, { id, seen: false }])
-  const gone = dropped.flatMap(id => {
-    const mail = ctx.record?.(MAIL.id, id)
-    return mail === undefined || mail === NO_RECORD ? [] : [mail as Mail]
-  })
-  return {
-    next,
-    others: dropped.map(id => ({ id, record: "removed" as const })),
-    aiEditTickets: ticketsOnRemoved(ctx.catalog, gone, "limit"),
-  }
+  return { next }
 }

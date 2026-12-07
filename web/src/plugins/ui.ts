@@ -25,6 +25,7 @@ import { TREE_UI } from "./page-types/tree/ui"
 import { WORKROOM_NOTE_UI } from "./page-types/workroom-note/ui"
 import { PAPER_UI } from "./paper/ui"
 import { TASKBOARD_UI } from "./taskboard/ui"
+import { TOUR_UI } from "./tour/ui"
 
 export const BUILTIN_UI = [
   BASE_UI,
@@ -52,6 +53,7 @@ export const BUILTIN_UI = [
   TASKBOARD_UI,
   NETWORK_UI,
   EMOJI_UI,
+  TOUR_UI,
 ] as const
 
 // 画面の分割: 画面を分割（分割中は出さず、右クリックしたステージを閉じるを出す）
@@ -67,6 +69,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:dialog-host",
       "@matomezu/base:menu-host",
       "@matomezu/base:toast-host",
+      "@matomezu/base:tour-host",
       "@matomezu/base:stale-build",
       "@matomezu/base:offline-mark",
       "@matomezu/base:note-read-notice",

@@ -11,6 +11,7 @@ import {
   PAPER_IDS,
   type Scrap,
   ScrapSchema,
+  type TourSpot,
 } from "../../base"
 import {
   CALLOUTS,
@@ -23,6 +24,7 @@ import {
   type QuestionChoices,
   type QuestionSnippets,
   SNIPPETS,
+  TOUR,
 } from "./fields"
 import { kit } from "./kit"
 
@@ -105,6 +107,12 @@ export const snippetsOf = (page: ItemPage): QuestionSnippets => {
   return parsed.success ? parsed.data : []
 }
 
+// ページ page のツアーのスポット（無いか形に合わなければ空）
+export const tourOf = (page: ItemPage): readonly TourSpot[] => {
+  const parsed = TOUR.safeParse((page as { tour?: unknown }).tour)
+  return parsed.success ? parsed.data : []
+}
+
 // ページ page のコールアウト（無いか形に合わなければ空）
 export const calloutsOf = (page: ItemPage): QuestionCallouts => {
   const parsed = CALLOUTS.safeParse((page as { callouts?: unknown }).callouts)
@@ -154,6 +162,7 @@ export const QUESTION = kit.definePageType({
     snippets: SNIPPETS.describe("Texts for the user to copy, each in a box with a Copy button").optional(),
     callouts: CALLOUTS.describe("Texts the user only reads, each in a box with its title and kind").optional(),
     detail: DETAIL.describe("The id of a page of the worker book with a longer explanation").optional(),
+    tour: TOUR.describe("The tour the user can take from a button under the question").optional(),
   },
   items: { allowed: [SCRAP_BOX] },
   holds,
