@@ -42,6 +42,7 @@ function TourView({ run }: { run: TourRun }) {
   // 見せているスポットのブックを開いたステージ（ブックの中の場所でなければ NO_STAGE）
   const [stage, setStage] = useState(NO_STAGE)
   const next = useRef<HTMLButtonElement>(null)
+  const previous = useRef<HTMLButtonElement>(null)
   const spot = run.spots[run.at] as TourSpot
   const last = run.at === run.spots.length - 1
 
@@ -49,6 +50,12 @@ function TourView({ run }: { run: TourRun }) {
     setStage(NO_STAGE)
     if (isBookSpot(spot)) showSpot(spot, setStage)
   }, [spot, showSpot])
+  // キーはツアーの中に焦点があるときだけツアーが引くので、焦点を外へ落とさない（［前へ］が押せなくなった・確かめを閉じたときは［次へ］へ）
+  useEffect(() => {
+    if (asking) return
+    const at = document.activeElement
+    if (!at || at === document.body || (at === previous.current && run.at === 0)) next.current?.focus()
+  }, [run.at, asking])
   // 入れ物（メニューなど）の中のランドマークを指す間は、入れ物に見せたまま持ってもらう（スポットを離れたら離す）
   useEffect(() => (isLandmarkSpot(spot) ? holdLandmarkOpen(spot.landmark) : undefined), [spot])
 
@@ -94,7 +101,7 @@ function TourView({ run }: { run: TourRun }) {
               <p className={styles.missing}>{t("(What this points at is not on the screen now)")}</p>
             )}
             <div className={styles.row}>
-              <button type="button" className={dialog.plain} disabled={run.at === 0} onClick={prev}>
+              <button ref={previous} type="button" className={dialog.plain} disabled={run.at === 0} onClick={prev}>
                 {t("Previous spot")}
               </button>
               <span className={styles.count}>
