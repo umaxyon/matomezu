@@ -91,7 +91,7 @@ func (h *Hub) checkUpdate(ctx context.Context) (UpdateStatus, error) {
 	h.update.CheckedAt = storage.Stamp(time.Now())
 	s := h.update
 	h.updateMu.Unlock()
-	h.tellUpdateStatus(s)
+	h.tellUpdateStatus()
 	return s, nil
 }
 
@@ -119,9 +119,8 @@ func (h *Hub) RunUpdate() bool {
 		return false
 	}
 	h.update.Run = UpdateRunRunning
-	s := h.update
 	h.updateMu.Unlock()
-	h.tellUpdateStatus(s)
+	h.tellUpdateStatus()
 	go func() {
 		err := run.Run()
 		if err != nil {
@@ -134,9 +133,8 @@ func (h *Hub) RunUpdate() bool {
 		if err != nil || h.update.State == UpdateNewer {
 			h.update.Run = UpdateRunFailed
 		}
-		s := h.update
 		h.updateMu.Unlock()
-		h.tellUpdateStatus(s)
+		h.tellUpdateStatus()
 	}()
 	return true
 }
@@ -152,9 +150,9 @@ func (h *Hub) UpdateLog() (string, error) {
 	return run.Log()
 }
 
-// tellUpdateStatus は、更新の様子 s を全部の窓に知らせる（h.mu も h.updateMu も持たずに呼ぶ）
-func (h *Hub) tellUpdateStatus(s UpdateStatus) {
+// tellUpdateStatus は、今の更新の様子を全部の窓に知らせる（h.mu も h.updateMu も持たずに呼ぶ）。様子は h.mu を取ってから読む（重なった知らせで、古い様子があとから届かない）
+func (h *Hub) tellUpdateStatus() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.broadcast("update-status", s)
+	h.broadcast("update-status", h.UpdateStatus())
 }

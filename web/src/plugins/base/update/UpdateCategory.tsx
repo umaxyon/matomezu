@@ -94,11 +94,11 @@ function UpdateRow({ run }: { run: UpdateCheck["run"] }) {
   const [confirming, setConfirming] = useState(false)
   const [refused, setRefused] = useState(false) // 常駐に頼めなかった
   const [log, setLog] = useState<Log>({ state: "hidden" })
+  if (run === "running" && log.state !== "hidden") setLog({ state: "hidden" })
   const failed = run === "failed" || (refused && run !== "running")
   const onStart = () => {
     setConfirming(false)
     setRefused(false)
-    setLog({ state: "hidden" })
     start().catch(() => setRefused(true))
   }
   const onLog = () => {
