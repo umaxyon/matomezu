@@ -43,6 +43,8 @@ export interface OpenedScreen {
   props: unknown // 開くときに渡された値（定義の props の形）
   stages?: Workspace // ステージを並べるスクリーンの中（ステージの並び）
   tools?: Tools // 道具の組ごとの今の道具（core/tools.ts。無ければ、どの組もまだ替えていない）
+  // 一時スクリーンか（開いた側が付けた一時の印）: 開いたままにする枚数で数えず閉じない・ブックを出す先に選ばない・画面の場所に入れない
+  transient?: true
 }
 
 // ステージを並べるスクリーン（ブックスクリーン）
@@ -110,6 +112,17 @@ export function openScreen(
   }
 }
 
+// スクリーン id に一時の印を付ける（transient が true）か外す（false。外したら、開いたままにする枚数を超えた分を閉じる）。無いスクリーンなら何もしない
+export function markedTransient(win: WindowState, catalog: CoreCatalog, id: string, transient: boolean): WindowState {
+  if (!win.screens.some(s => s.id === id)) return win
+  const screens = win.screens.map(s => {
+    if (s.id !== id) return s
+    const { transient: _, ...rest } = s
+    return transient ? { ...rest, transient: true as const } : rest
+  })
+  return transient ? { ...win, screens } : withinLimits({ ...win, screens }, catalog)
+}
+
 // 開いているスクリーン id に渡した値を props に替える（スクリーンは積まず、その 1 枚の中身だけ替える。無いスクリーンなら何もしない）
 export function withScreenProps(win: WindowState, id: string, props: unknown): WindowState {
   if (!win.screens.some(s => s.id === id)) return win
@@ -137,6 +150,10 @@ export function recent(
 // いちばん最近カレントにした、ステージを並べるスクリーン（ほかのスクリーンがカレントの間も、残っている物。1 枚も無ければ undefined）
 export const recentBookScreen = (win: Pick<WindowState, "screens" | "order">): BookScreen | undefined =>
   recent(win, "stages") as BookScreen | undefined
+
+// いちばん最近カレントにした、一時スクリーンでないブックスクリーン（1 枚も無ければ undefined）
+export const recentLastingBookScreen = (win: Pick<WindowState, "screens" | "order">): BookScreen | undefined =>
+  recentBookScreen({ screens: win.screens.filter(s => !s.transient), order: win.order })
 
 // いちばん最近カレントにしたブックスクリーンの中（ステージの並び）。ブックスクリーンが 1 枚も無い窓では呼ばない（E117）
 export function screenOf(win: Pick<WindowState, "screens" | "order">): Workspace {
@@ -257,7 +274,7 @@ const NO_STAGE_LIST: readonly StageListed[] = []
 // スクリーン screen のカレントのステージの id（ステージを並べないスクリーンなら NO_STAGE）
 export const currentStageOf = (screen: Pick<OpenedScreen, "stages">): string => screen.stages?.current ?? NO_STAGE
 
-// 開いたままにする枚数を超えたスクリーンを閉じる（超えていなければ同じ窓を返す）: スクリーンの定義の maxOpen を超えた分を、カレントにしたのが古い物から閉じ、
+// 開いたままにする枚数を超えたスクリーンを閉じる（超えていなければ同じ窓を返す。一時スクリーンは数えず閉じない）: スクリーンの定義の maxOpen を超えた分を、カレントにしたのが古い物から閉じ、
 // 続けてスクリーンアレンジメントの定義の maxScreens（窓を開いたときから開いているスクリーンは数えない）を超えた分を、見えていない物のうち、カレントにしたのが古い物から閉じる。
 // before（開く前の窓）を渡せば、そのとき見えていた物も閉じない（並べ方を替える前に開いた物を数えるとき、並べる相手を閉じないため）
 export function withinLimits(win: WindowState, catalog: CoreCatalog, before?: WindowState): WindowState {
@@ -269,10 +286,11 @@ export function withinLimits(win: WindowState, catalog: CoreCatalog, before?: Wi
   if (max === undefined) return next
   const atStart = (id: string) => catalog.screens.get(next.screens.find(s => s.id === id)?.def ?? "")?.atStart === true
   const keep = new Set([...shownScreens(catalog, next), ...(before ? shownScreens(catalog, before) : [])])
-  let counted = next.screens.filter(s => !atStart(s.id)).length
+  const transient = (id: string) => next.screens.find(s => s.id === id)?.transient === true
+  let counted = next.screens.filter(s => !atStart(s.id) && !s.transient).length
   for (const id of next.order) {
     if (counted <= max) break
-    if (atStart(id) || keep.has(id)) continue
+    if (atStart(id) || transient(id) || keep.has(id)) continue
     const closed = closeScreen(next, catalog, id)
     if (closed !== next) counted--
     next = closed
@@ -280,17 +298,17 @@ export function withinLimits(win: WindowState, catalog: CoreCatalog, before?: Wi
   return next
 }
 
-// 定義 def のスクリーンを max 枚まで開いたままにするとき、閉じる物（カレントにしたのが古い順に、超えた枚数だけ。超えなければ空）
+// 定義 def のスクリーンを max 枚まで開いたままにするとき、閉じる物（カレントにしたのが古い順に、超えた枚数だけ。超えなければ空。一時スクリーンは数えない）
 export function overLimit(win: Pick<WindowState, "screens" | "order">, def: string, max: number): readonly string[] {
-  const opened = win.order.filter(id => win.screens.some(s => s.id === id && s.def === def))
+  const opened = win.order.filter(id => win.screens.some(s => s.id === id && s.def === def && !s.transient))
   return opened.slice(0, Math.max(0, opened.length - max))
 }
 
-// ステージエントリ book（ブックか、ブックの外のページの id）をステージに開いているブックスクリーン（いくつも在れば、いちばん最近カレントにした物。無ければ undefined）
+// ステージエントリ book（ブックか、ブックの外のページの id）をステージに開いているブックスクリーン（いくつも在れば、いちばん最近カレントにした物。無ければ undefined。一時スクリーンは選ばない）
 export function bookScreenShowing(win: Pick<WindowState, "screens" | "order">, book: string): BookScreen | undefined {
   for (let i = win.order.length - 1; i >= 0; i--) {
     const s = win.screens.find(x => x.id === win.order[i])
-    if (s && holdsStages(s) && s.stages.stages.some(st => openedEntry(st.opened)?.id === book)) return s
+    if (s && holdsStages(s) && !s.transient && s.stages.stages.some(st => openedEntry(st.opened)?.id === book)) return s
   }
   return undefined
 }

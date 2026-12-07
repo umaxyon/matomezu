@@ -6,10 +6,12 @@ import {
   ANSWER_RECEIPT,
   ANSWER_SHEET,
   ANSWER_SHEET_ANSWER,
+  ANSWER_SHEET_FIXED,
   ANSWER_SHEET_OPEN,
   ANSWER_SHEET_SETTLE,
   ANSWER_SHEET_WITHDRAW,
   ANSWERING_BINDER,
+  FOLLOW_FIX_REQUEST,
   INBOX_QUESTION,
   QUESTION_BY_AI,
   QUESTION_MAIL,
@@ -36,6 +38,7 @@ import { IMAGE_VIEW_DIALOG } from "./image-attach"
 import { kit } from "./kit"
 // 拡張ポイントに書き足したメソッド labelOf の型（label/index.ts の declare module）
 import type {} from "./label"
+import { LANDMARK, MAILBOX_LANDMARK } from "./landmark"
 import {
   LEFT_SIDE_PANEL_CLOSE,
   LEFT_SIDE_PANEL_KEY_SCOPE,
@@ -138,12 +141,14 @@ import {
 // 拡張ポイントに書き足したフィールド shown の型（mail/shown.ts の declare module）
 import type {} from "./mail"
 import {
+  FOLLOW_MAILBOX_LIMIT,
   INBOX_AI,
   INBOX_SECTION,
   INBOX_SECTION_CHECK,
   INBOX_USER,
   MAIL,
   type MAIL_BIRD_VISIT,
+  MAIL_KIND_OWNER,
   MAIL_LETTER,
   MAIL_PROPOSAL,
   MAIL_RECEIVE,
@@ -168,7 +173,6 @@ import {
   OUTBOX_LETTER_SEND,
   OUTBOX_LETTER_UNDELIVERED,
   OUTBOX_LETTER_WRITE_DIALOG,
-  OWN_MAIL,
   PROPOSAL_APPLY,
   PROPOSAL_SEND,
   PROPOSAL_SETTLE,
@@ -194,9 +198,11 @@ import {
   RECIPIENT_PRESENT,
   TELL_AI,
 } from "./note"
+import { TOUR_END_ASK, TOUR_KEY_SCOPE, TOUR_KEYS, TOUR_MOVE, TOUR_RUN } from "./tour-run"
 
 export type { QuickActions, QuickPerform } from "./note"
 
+import { AI_COLORS_CHECK, TRUNCATED_FIX_CHECK } from "./ai-look"
 // 拡張ポイントに書き足したフィールド listed の型（outbox/listed.ts の declare module）
 import type {} from "./outbox"
 import {
@@ -404,6 +410,24 @@ import {
 import { ZOOM_FIT, ZOOM_IN, ZOOM_KEYS, ZOOM_OUT, ZOOM_RESET, ZOOM_WHEEL } from "./zoom"
 
 export {
+  type AiColors,
+  type AiFix,
+  type AiTruncated,
+  aiColorsOfPage,
+  aiColorsWithin,
+  aiTruncatedOfPage,
+  itemAiColors,
+  itemAiTruncated,
+  NO_AI_COLORS,
+  NO_AI_TRUNCATED,
+  NO_TRUNCATED_FIX,
+  NOT_TRUNCATED,
+  type PaintRoles,
+  type PresentationPaint,
+  presentationAiColors,
+  type Truncated,
+} from "./ai-look"
+export {
   ANSWER_RECEIPT,
   ANSWER_SHEET,
   type AnswerReceipt,
@@ -417,6 +441,7 @@ export {
   NO_ANSWER_SHEET,
   NO_ASKED_PAGES,
   type SheetOrReceipt,
+  sheetTakesAnswers,
 } from "./answer-sheet"
 export { ASSET_ID, ASSET_MIME_TYPES, type PageFromFile, type PutAsset } from "./assets"
 export {
@@ -455,14 +480,19 @@ export {
   withBackyardBook,
 } from "./library"
 export { PAPER_IDS } from "./looks"
+// 郵便を 1 通足す（ほかのプラグインが、自分の種類の郵便を送るのに使う。MAIL を宛先か writes に書き、writes なら ctx を mailNumbered に通す。
+// 読む物は、レコードが対象なら reads に readsMailSender、書庫が対象なら readsSubjects に MAIL_SENDER_SUBJECTS）
 export {
   MAIL,
   MAIL_SENDER_SUBJECTS,
   type Mail,
   mailAdded,
+  mailNumbered,
   type NewMail,
   OUTBOX_LETTER_WRITE_DIALOG,
+  READS_MAIL_SENDER_ROOMS,
   readsMailSender,
+  workroomNameIn,
 } from "./mail"
 // Markdown の原文を読む・描いた文書が使う物（ほかのプラグインが使う。追加プラグインには matomezu から出す）
 export {
@@ -576,7 +606,6 @@ export {
 // 置く計算と文字（ほかのプラグインが使う。追加プラグインには matomezu から出す）
 export type { Axis, Edges, Frame, Gap, GrowFrom, PortArea, Ports, Stretch } from "./place"
 export {
-  type AiPlaced,
   adaptPage,
   aiPlacedOf,
   aiPlacedOfPage,
@@ -709,7 +738,10 @@ export {
   captionBodyLabel,
   captionBodyLayout,
   captionBodyText,
+  captionBodyTruncated,
+  captionFullWidth,
   captionTextWidth,
+  captionTruncated,
   clampLines,
   clampRich,
   type Decoration,
@@ -729,6 +761,7 @@ export {
   richText,
   richWidth,
   shapesText,
+  singleBlockWidth,
   stringifyRich,
   TEXT_LOOK,
   textAssistCommand,
@@ -741,6 +774,18 @@ export {
   wrap,
   wrapRich,
 } from "./text"
+export {
+  SPOTS_FIT,
+  TOUR_SPOTS_AI_DESCRIPTION,
+  type TourEndActionId,
+  type TourEndArgs,
+  TourEndArgsSchema,
+  type TourSpot,
+  TourSpotsSchema,
+  tourSpotsArgs,
+  tourSpotsRefused,
+} from "./tour-run"
+
 // プラグインに公開する共通の処理（utils。ビルトインプラグインもここから使う）
 export * from "./utils"
 // 巣箱のコマンド（ほかのプラグインが、その絵を巣箱のボタンに借りる）
@@ -815,6 +860,7 @@ export const BASE = defineBuiltin(
       ANSWER_SHEET_ANSWER,
       ANSWER_SHEET_SETTLE,
       ANSWER_SHEET_WITHDRAW,
+      ANSWER_SHEET_FIXED,
       CLOSE_REQUEST_OPEN,
       CLOSE_REQUEST_WITHDRAW,
       MARK_ADD,
@@ -864,9 +910,9 @@ export const BASE = defineBuiltin(
       UPDATE_CHECK,
     ],
     themes: [STANDARD, STICKY, SIMPLE, MATOMEZU_THEME],
-    enums: [EMOJI_SET, INBOX_SECTION],
+    enums: [EMOJI_SET, INBOX_SECTION, LANDMARK],
     // 受信トレイの区分は、この並びでタブに出る
-    enumValues: [EMOJI_SET_NOTO, INBOX_QUESTION, INBOX_AI, INBOX_USER],
+    enumValues: [EMOJI_SET_NOTO, INBOX_QUESTION, INBOX_AI, INBOX_USER, MAILBOX_LANDMARK],
     papers: PAPERS,
     textColors: TEXT_COLORS,
     skins: [DARK, LIGHT, MATOMEZU_LIGHT_SKIN, MATOMEZU_DARK_SKIN],
@@ -883,7 +929,7 @@ export const BASE = defineBuiltin(
       RECIPIENT_PRESENT,
       PAGE_STAYS,
       ADMIN_BOOK_PERMISSION,
-      OWN_MAIL,
+      MAIL_KIND_OWNER,
     ],
     annotations: [NOTE, MARK],
     systemFolders: [DOCUMENTS, WORKROOMS, SCRAP_TRAY, EXAMPLES_FOLDER],
@@ -897,6 +943,8 @@ export const BASE = defineBuiltin(
       FOLLOW_HANDOFF_GONE,
       FOLLOW_WORK_CHANGED,
       FOLLOW_CLOSE_REQUEST_SETTLED,
+      FOLLOW_MAILBOX_LIMIT,
+      FOLLOW_FIX_REQUEST,
     ],
     mails: [MAIL_LETTER, MAIL_PROPOSAL, QUESTION_MAIL, CLOSE_REQUEST_MAIL],
     subjects: [
@@ -930,6 +978,8 @@ export const BASE = defineBuiltin(
       AI_DRAWN_CHECK,
       AI_FIELDS_OUTLINE_CHECK,
       SEARCH_REPLACE_CHECK,
+      AI_COLORS_CHECK,
+      TRUNCATED_FIX_CHECK,
     ],
     normalizeSteps: [VARIABLE_PAGES],
     irreversibleTypes: [QUESTION_TYPES],
@@ -1008,6 +1058,8 @@ export const BASE = defineBuiltin(
       LIBRARY_SCREEN_EXPAND,
       MAILBOX_OPEN,
       MAILBOX_PICK_MOVE,
+      TOUR_MOVE,
+      TOUR_END_ASK,
       MAILBOX_SCREEN_CLOSE,
       MAILBOX_SCREEN_EXPAND,
       LIBRARY_FOLDER_NEW,
@@ -1068,6 +1120,7 @@ export const BASE = defineBuiltin(
       ...LEFT_SIDE_PANEL_STATES,
       MAXIMIZERS,
       COVERERS,
+      TOUR_RUN,
       SCREEN_FLASH,
       LIBRARY_FOLDER,
       LIBRARY_PICKED,
@@ -1108,9 +1161,11 @@ export const BASE = defineBuiltin(
       LIBRARY_CONTENTS_AROUND_KEY_SCOPE,
       LIBRARY_FOUND_KEY_SCOPE,
       MAILBOX_KEY_SCOPE,
+      TOUR_KEY_SCOPE,
     ],
     keys: [
       ...TOOLBOX_KEYS,
+      ...TOUR_KEYS,
       ...TOOL_PICKER_KEYS,
       ...ZOOM_KEYS,
       ...DIALOG_KEYS,
@@ -1165,11 +1220,13 @@ declare module "../../core/catalog" {
   interface EnumTable {
     "@matomezu/base:emoji-set": typeof EMOJI_SET
     "@matomezu/base:inbox-section": typeof INBOX_SECTION
+    "@matomezu/base:landmark": typeof LANDMARK
   }
   interface EnumValueTable {
     "@matomezu/base:emoji-set-noto": typeof EMOJI_SET_NOTO
     "@matomezu/base:inbox-question": typeof INBOX_QUESTION
     "@matomezu/base:inbox-ai": typeof INBOX_AI
+    "@matomezu/base:mailbox-button": typeof MAILBOX_LANDMARK
     "@matomezu/base:inbox-user": typeof INBOX_USER
   }
   interface ActionTable {
@@ -1239,6 +1296,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:answer-sheet-answer": typeof ANSWER_SHEET_ANSWER
     "@matomezu/base:answer-sheet-settle": typeof ANSWER_SHEET_SETTLE
     "@matomezu/base:answer-sheet-withdraw": typeof ANSWER_SHEET_WITHDRAW
+    "@matomezu/base:answer-sheet-fixed": typeof ANSWER_SHEET_FIXED
     "@matomezu/base:close-request-open": typeof CLOSE_REQUEST_OPEN
     "@matomezu/base:close-request-withdraw": typeof CLOSE_REQUEST_WITHDRAW
     "@matomezu/base:mark-add": typeof MARK_ADD
@@ -1274,7 +1332,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:recipient-present": typeof RECIPIENT_PRESENT
     "@matomezu/base:holds-nothing": typeof HOLDS_NOTHING
     "@matomezu/base:admin-book": typeof ADMIN_BOOK_PERMISSION
-    "@matomezu/base:own-mail": typeof OWN_MAIL
+    "@matomezu/base:mail-kind-owner": typeof MAIL_KIND_OWNER
   }
   interface AnnotationTable {
     "@matomezu/base:note": typeof NOTE
@@ -1366,6 +1424,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-screen-close": typeof LIBRARY_SCREEN_CLOSE
     "@matomezu/base:mailbox-open": typeof MAILBOX_OPEN
     "@matomezu/base:mailbox-pick-move": typeof MAILBOX_PICK_MOVE
+    "@matomezu/base:tour-move": typeof TOUR_MOVE
+    "@matomezu/base:tour-end-ask": typeof TOUR_END_ASK
     "@matomezu/base:mailbox-screen-close": typeof MAILBOX_SCREEN_CLOSE
     "@matomezu/base:mailbox-screen-expand": typeof MAILBOX_SCREEN_EXPAND
     "@matomezu/base:library-unreadable-open": typeof LIBRARY_UNREADABLE_OPEN
@@ -1468,6 +1528,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:left-side-panel": typeof LEFT_SIDE_PANEL_STATE
     "@matomezu/base:control-center-maximizers": typeof MAXIMIZERS
     "@matomezu/base:control-center-coverers": typeof COVERERS
+    "@matomezu/base:tour-run": typeof TOUR_RUN
     "@matomezu/base:screen-flash": typeof SCREEN_FLASH
     "@matomezu/base:library-folder": typeof LIBRARY_FOLDER
     "@matomezu/base:library-picked": typeof LIBRARY_PICKED
@@ -1512,6 +1573,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:library": typeof LIBRARY_KEY_SCOPE // 書庫の画面の中にフォーカスがある間のキー
     "@matomezu/base:library-screen": typeof LIBRARY_SCREEN_KEY_SCOPE // 書庫のスクリーンの中にフォーカスがある間のキー
     "@matomezu/base:mailbox": typeof MAILBOX_KEY_SCOPE // 郵便箱の画面の中にフォーカスがある間のキー
+    "@matomezu/base:tour": typeof TOUR_KEY_SCOPE // ツアーを出している間のキー
   }
   interface DialogTable {
     "@matomezu/base:join-request": typeof JOIN_REQUEST_DIALOG

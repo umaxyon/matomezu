@@ -70,8 +70,10 @@ export interface HostClient {
   assetPages(asset: string): Promise<readonly string[]>
   // 新しい版を今確かめるのを頼む（結果は知らせでも入る）。常駐が断るか（200 でない）つながらなければ E410 を投げる
   checkUpdate(): Promise<void>
-  // ワークルーム workroom（id）の AI に、版を上げるよう頼む（起こす知らせ）。そこに参加の確定した AI がいなければ false。常駐が断るか（200 でない）つながらなければ E411 を投げる
-  askUpdate(workroom: string): Promise<boolean>
+  // 版を上げ始めるのを頼む（様子は知らせで入る）。上げられないか、もう上げていれば false。常駐が断るか（200 でない）つながらなければ E429 を投げる
+  runUpdate(): Promise<boolean>
+  // 最後に版を上げたときの出力。常駐が断るか（200 でない）つながらなければ E430 を投げる
+  updateLog(): Promise<string>
   // ほかのホストについて頼む（様子は知らせで入る）。常駐が断るか（200 でない）つながらなければ E413 を投げる
   askHosts(request: HostRequest): Promise<void>
   // 画面コードを出してもらう（POST /api/screen/code）。常駐が断るか（200 でない）つながらなければ E422 を投げる

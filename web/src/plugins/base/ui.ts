@@ -84,7 +84,7 @@ import {
   PRINT_PREVIEW_SETTING_VIEWS,
   SHEET_CONTENT,
 } from "./print-preview/ui"
-import { RECORD_OPENER_CHECK, type RecordOpener } from "./record-open/ui"
+import { RECORD_OPENER_CHECK, type RecordOpener, WORK_RECORD_STUB } from "./record-open/ui"
 import { SEARCH_DIALOG } from "./search/ui"
 import {
   ARRANGEMENT_CATEGORY,
@@ -118,6 +118,7 @@ import { TOAST_HOST } from "./toast-host/ui"
 import { TOOL_PICKER_ICONS, TOOL_PICKER_WIDGET } from "./tool-picker/ui"
 import { TOOL_ICONS, TOOL_SWITCH } from "./tool-switch/ui"
 import { TOOLBOX } from "./toolbox/ui"
+import { TOUR_HOST } from "./tour-run/ui"
 import { STALE_BUILD, UPDATE_CATEGORY } from "./update/ui"
 import type { WideSearchModeProps } from "./wide-search/ui"
 import { FULL_TEXT_MODE, WIDE_SEARCH_TAB } from "./wide-search/ui"
@@ -200,6 +201,8 @@ export {
   useSwatches,
   useThemeVars,
 } from "./item-parts/ui"
+// ランドマーク: 自分の描く物の要素に、自分が足した列挙 landmark の値の名前を付ける ref
+export { useLandmarkRef } from "./landmark/ui"
 export type { LeftSidePanelEntry, LeftSidePanelOpen } from "./left-side-panel/ui"
 export {
   defineLeftSidePanelTab,
@@ -240,11 +243,14 @@ export {
   WriteMailIcon,
 } from "./mail/ui"
 export {
+  type CompactAnchor,
   CompactMarkdown,
   MARKDOWN_PANE_MODE_ICONS,
   MarkdownDocumentView,
   type MarkdownRead,
   markdownDocumentOnSkin,
+  renderedRanges,
+  renderedSpan,
   useMarkdownDocument,
   useMarkdownRead,
 } from "./markdown/ui"
@@ -322,6 +328,7 @@ export {
   useStandAway,
 } from "./stand/ui"
 export { usePlacesOnRelease } from "./toolbox/ui"
+export { useStartTour } from "./tour-run/ui"
 
 export {
   defineWideSearchMode,
@@ -430,7 +437,7 @@ export {
   useInPlaceInput,
 } from "./text/ui"
 export { ToolSwitch } from "./tool-switch/ui"
-export { NO_LATEST, NO_UPDATE_STATUS, NOT_ASKED, NOT_CHECKED, useUpdateStatus } from "./update/ui"
+export { NO_LATEST, NO_UPDATE_RUN, NO_UPDATE_STATUS, NOT_CHECKED, useUpdateStatus } from "./update/ui"
 export * from "./utils/ui"
 export { YouOrVisitor } from "./visitor/ui"
 export {
@@ -484,6 +491,7 @@ export const BASE_UI = definePluginUi(BASE, {
     DIALOG_HOST,
     MENU_HOST,
     TOAST_HOST,
+    TOUR_HOST,
     STALE_BUILD,
     OFFLINE_MARK,
     UPDATE_CATEGORY,
@@ -530,6 +538,7 @@ export const BASE_UI = definePluginUi(BASE, {
     PAGE_PLACE,
     BOOK_PLACE,
     WORKER_BIRDS,
+    WORK_RECORD_STUB,
     PROPOSAL_ACTIONS,
     PROPOSAL_MARK,
     QUESTION_MAIL_MARK,
@@ -606,6 +615,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:stage-bottom": Record<string, never>
     "@matomezu/base:stage-bottom-left": Record<string, never>
     "@matomezu/base:book-name-head": Record<string, never> // ブックの名前の枠の中、名前のボタンの前
+    "@matomezu/base:book-name-tail": Record<string, never> // ブックの名前の枠の中、名前のボタンの後ろ
     "@matomezu/base:stage-corner": Record<string, never>
     "@matomezu/base:footer-menu-map": Record<string, never>
     "@matomezu/base:footer-menu-history": Record<string, never>
@@ -645,6 +655,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:dialog-host": typeof DIALOG_HOST
     "@matomezu/base:menu-host": typeof MENU_HOST
     "@matomezu/base:toast-host": typeof TOAST_HOST
+    "@matomezu/base:tour-host": typeof TOUR_HOST
     "@matomezu/base:stale-build": typeof STALE_BUILD
     "@matomezu/base:offline-mark": typeof OFFLINE_MARK
     "@matomezu/base:settings-update": typeof UPDATE_CATEGORY
@@ -687,6 +698,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:page-place": typeof PAGE_PLACE
     "@matomezu/base:book-place": typeof BOOK_PLACE
     "@matomezu/base:worker-birds": typeof WORKER_BIRDS
+    "@matomezu/base:work-record-stub": typeof WORK_RECORD_STUB
     "@matomezu/base:proposal-actions": typeof PROPOSAL_ACTIONS
     "@matomezu/base:proposal-mark": typeof PROPOSAL_MARK
     "@matomezu/base:question-mail-mark": typeof QUESTION_MAIL_MARK

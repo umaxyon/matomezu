@@ -1,5 +1,5 @@
-// 郵便の種類を定義したプラグインの郵便: アクションの writes に郵便を書けば、自分の種類の郵便だけを書ける（認可ステップ own-mail）。
-// 郵便の種類を定義しないプラグインは、台帳アセンブルで断る。使うのはプラグイン API の mailAdded と readsMailSender だけ
+// プラグインの郵便を、アクションを行って確かめる: 郵便を writes に書いたアクション（レコードが対象の物も、書庫が対象の物も）は、自分の種類の郵便だけを書ける
+// （認可ステップ mail-kind-owner。1 つずつの決まりは mail-owner.test.ts）。使うのはプラグイン API の mailAdded・mailNumbered・readsMailSender・MAIL_SENDER_SUBJECTS だけ
 import { expect, test } from "bun:test"
 import { type Actor, AI, USER } from "../../../web/src/core/actor"
 import type { CoreCatalog } from "../../../web/src/core/core-catalog"
@@ -11,12 +11,13 @@ import {
   MAIL_SENDER_SUBJECTS,
   type Mail,
   mailAdded,
+  mailNumbered,
   type NewMail,
   readsMailSender,
   z,
 } from "../../../web/src/plugin-entry"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
-import { OWN_MAIL } from "../../../web/src/plugins/base/mail"
+import { MAIL_KIND_OWNER } from "../../../web/src/plugins/base/mail"
 import { assemble } from "../../../web/src/store/plugin"
 import { newStore } from "../../support"
 
@@ -43,13 +44,12 @@ const SEND = {
   reads: (_: unknown, actor: Actor) => readsMailSender(actor),
   args: z.strictObject({ send: z.unknown().optional(), others: z.array(z.unknown()).optional() }),
   run: (_: unknown, args: { send?: NewMail; others?: unknown[] }, ctx: never) => {
-    const mail = args.send ? mailAdded(ctx, args.send) : { others: [], aiEditTickets: [] }
-    if ("declined" in mail) return mail
+    const mail = args.send ? mailAdded(mailNumbered(ctx), args.send) : undefined
+    if (mail && "declined" in mail) return mail
     return {
       next: { id: "card" },
-      others: [...mail.others, ...(args.others ?? [])],
+      others: [...(mail ? [change(mail.next.id, mail.next)] : []), ...(args.others ?? [])],
       result: {},
-      aiEditTickets: mail.aiEditTickets,
     }
   },
 }
@@ -122,16 +122,16 @@ function send(args: object, mails: readonly Mail[] = [], actor: Actor = AI, acti
     actor,
   })
 }
-const REFUSED = { ok: false, reason: "denied", permission: OWN_MAIL.id }
+const REFUSED = { ok: false, reason: "denied", permission: MAIL_KIND_OWNER.id }
 const change = (id: string, record: unknown) => ({ subject: MAIL.id, id, record })
 
-test("自分の種類の郵便は足せて、届いた順の番号と送り手の種類が付く。変える・消すもできる", () => {
+test("自分の種類の郵便は足せて、届いた順の番号と送り手の種類が付く。中身（props）も直せるが、消せない", () => {
   const done = send({ send: mailOf(NEWS.id) })
   expect(done).toMatchObject({ ok: true, counters: { [MAIL.id]: { mail: 2 } } })
   expect(done.ok && done.records?.find(r => r.subject === MAIL.id)?.record).toEqual(stored("freshmail1", NEWS.id, 1))
   const mine = stored("m1", NEWS.id, 1, { seenAt: "t" })
   expect(send({ others: [change("m1", { ...mine, props: { text: "y" } })] }, [mine]).ok).toBe(true)
-  expect(send({ others: [change("m1", "removed")] }, [mine]).ok).toBe(true)
+  expect(send({ others: [change("m1", "removed")] }, [mine])).toMatchObject(REFUSED)
 })
 
 test("ほかのプラグインの種類の郵便は、足す・変える・消す・自分の種類に替えるのどれも断る", () => {
@@ -142,19 +142,19 @@ test("ほかのプラグインの種類の郵便は、足す・変える・消�
   expect(send({ others: [change("m1", stored("m1", NEWS.id, 1))] }, [letter])).toMatchObject(REFUSED)
 })
 
-test("郵便箱の上限を超えて消える郵便は、ほかのプラグインの種類でも同じ書き込みで消える。上限で消える物でない郵便は断る", () => {
+test("郵便箱の上限を超えて消える郵便は、ほかのプラグインの種類でも同じ書き込みで消える。アクションがほかの郵便を消すなら断る", () => {
   const full = Array.from({ length: 200 }, (_, i) => stored(`m${i}`, LETTER, i + 1, i === 5 ? { seenAt: "t" } : {}))
   const done = send({ send: mailOf(NEWS.id) }, full)
   expect(done.ok && done.records?.filter(r => r.record === "removed").map(r => r.id)).toEqual(["m5"])
   expect(send({ send: mailOf(NEWS.id), others: [change("m7", "removed")] }, full)).toMatchObject(REFUSED)
 })
 
-test("既読（見た時点と行き先を見た時点）を付けるのは利用者だけ", () => {
+test("プラグインのアクションは、既読（見た時点と行き先を見た時点）を付けられない（行うのが利用者でも）", () => {
   const mine = stored("m1", NEWS.id, 1)
   for (const read of [{ seenAt: "t" }, { visitedAt: "t" }]) {
     const args = { others: [change("m1", { ...mine, ...read })] }
     expect(send(args, [mine])).toMatchObject(REFUSED)
-    expect(send(args, [mine], USER).ok).toBe(true)
+    expect(send(args, [mine], USER)).toMatchObject(REFUSED)
   }
   expect(send({ send: mailOf(NEWS.id, { seenAt: "t" }) })).toMatchObject(REFUSED)
 })
@@ -165,10 +165,26 @@ test("行き先のレコードの種類をどのスクリーンも見せない�
   expect(JSON.stringify(done)).toContain("is not a kind of record a screen shows")
 })
 
-test("郵便の種類を定義しないプラグインは郵便を writes に書けず、定義したプラグインも対象には書けない（E058）", () => {
-  expect(() => catalogWith({})).not.toThrow()
-  expect(() => catalogWith({ mails: [] })).toThrow(/E058/)
-  expect(() => catalogWith({ actions: [{ ...SEND, target: MAIL.id, writes: [] }] })).toThrow(/E058/)
+test("writableBy に definersOf を書いた種類は、その種類の定義を足したプラグインが writes にだけ書ける（E058）", () => {
+  const box = { ...CARD, id: "box:card", writableBy: { definersOf: "mails" } }
+  const withBox = (over: object, action: object = {}) =>
+    assemble(
+      BUILTIN,
+      [
+        definePlugin({ id: "box", subjects: [box] } as never),
+        definePlugin({
+          id: "post",
+          subjects: [CARD],
+          mails: [NEWS],
+          actions: [{ ...SEND, writes: [box.id], ...action }],
+          ...over,
+        } as never),
+      ],
+      BUILTIN_CONTROL_CENTER,
+    )
+  expect(() => withBox({})).not.toThrow()
+  expect(() => withBox({ mails: [] })).toThrow(/E058/)
+  expect(() => withBox({}, { target: box.id, writes: [] })).toThrow(/E058/)
 })
 
 // ワークルーム r1 と、そこに入っている参加者 p1
@@ -210,10 +226,9 @@ test("レコードが対象でも書庫が対象でも、参加している AI �
   }
 })
 
-test("書庫が対象のアクションも、ほかの種類の郵便は断る。郵便を読むと書き忘れて上限を守れないなら断る", () => {
+test("書庫が対象のアクションも、ほかの種類の郵便は断る。郵便を読むと書き忘れて送り手の印が付かないなら断る", () => {
   expect(send({ send: mailOf(LETTER) }, [], AI, LIBRARY_SEND.id)).toMatchObject(REFUSED)
-  const full = Array.from({ length: 200 }, (_, i) => stored(`m${i}`, LETTER, i + 1))
-  expect(send({ send: mailOf(NEWS.id) }, full, AI, BLIND_SEND.id)).toMatchObject(REFUSED)
+  expect(send({ send: mailOf(NEWS.id) }, [], IN_R1, BLIND_SEND.id, JOINED)).toMatchObject(REFUSED)
 })
 
 test("足す郵便の送り手が行った者と合わない・今ある郵便より前に届く・あとから送り手か順番を変えるなら断る", () => {

@@ -9,8 +9,11 @@ import {
   MARKDOWN_DOCUMENT_TOKENS,
   NO_ANSWER,
   PAPER_IDS,
+  parseMarkdown,
   type Scrap,
   ScrapSchema,
+  type TourSpot,
+  visibleTextIn,
 } from "../../base"
 import {
   CALLOUTS,
@@ -23,8 +26,10 @@ import {
   type QuestionChoices,
   type QuestionSnippets,
   SNIPPETS,
+  TOUR,
 } from "./fields"
 import { kit } from "./kit"
+import { questionMarkdown, questionOffsets } from "./question-text"
 
 export const SCRAP_BOX = "@matomezu/scrap:shape-scrap-box"
 
@@ -72,6 +77,10 @@ export const scrapOf = (page: ItemPage): Scrap | undefined => {
   return parsed.success ? parsed.data : undefined
 }
 
+// ページ page の図を置いたスクラップボックスの id（無ければ undefined。鳥の道具で図に付けるアンカー）
+export const scrapBoxIdOf = (page: ItemPage): string | undefined =>
+  (page.items ?? []).find(i => i.item === SCRAP_BOX)?.id
+
 // ページ page の説明のページの id（無ければ undefined）
 export const detailOf = (page: ItemPage): string | undefined => {
   const parsed = DETAIL.safeParse((page as { detail?: unknown }).detail)
@@ -93,6 +102,21 @@ const QUESTION_TOKENS = [
   { id: "question-callout-warn", value: { light: "#d97706", dark: "#f59e0b" } },
 ]
 
+// 質問文 text の原文の [start, end) の、描いた文書に見える字
+export function questionSpanLabel(text: string, span: { start: number; end: number }): string {
+  const { toText } = questionOffsets(text)
+  return visibleTextIn(parseMarkdown(questionMarkdown(text)), toText(span.start), toText(span.end))
+}
+
+// ページ page の id の物の名前: 選択肢はラベル、スニペットは見出し（無ければ文）、コールアウトは題（どれでもなければ空）
+function partLabel(page: ItemPage, id: string): string {
+  const choice = choicesOf(page)?.options.find(o => o.id === id)
+  if (choice) return choice.label
+  const snippet = snippetsOf(page).find(s => s.id === id)
+  if (snippet) return snippet.label ?? snippet.text
+  return calloutsOf(page).find(c => c.id === id)?.title ?? ""
+}
+
 // ページ page の選択肢（無ければ undefined）
 export const choicesOf = (page: ItemPage): QuestionChoices | undefined => {
   const parsed = CHOICES.safeParse((page as { choices?: unknown }).choices)
@@ -102,6 +126,12 @@ export const choicesOf = (page: ItemPage): QuestionChoices | undefined => {
 // ページ page のスニペット（無いか形に合わなければ空）
 export const snippetsOf = (page: ItemPage): QuestionSnippets => {
   const parsed = SNIPPETS.safeParse((page as { snippets?: unknown }).snippets)
+  return parsed.success ? parsed.data : []
+}
+
+// ページ page のツアーのスポット（無いか形に合わなければ空）
+export const tourOf = (page: ItemPage): readonly TourSpot[] => {
+  const parsed = TOUR.safeParse((page as { tour?: unknown }).tour)
   return parsed.success ? parsed.data : []
 }
 
@@ -154,8 +184,14 @@ export const QUESTION = kit.definePageType({
     snippets: SNIPPETS.describe("Texts for the user to copy, each in a box with a Copy button").optional(),
     callouts: CALLOUTS.describe("Texts the user only reads, each in a box with its title and kind").optional(),
     detail: DETAIL.describe("The id of a page of the worker book with a longer explanation").optional(),
+    tour: TOUR.describe("The tour the user can take from a button under the question").optional(),
   },
   items: { allowed: [SCRAP_BOX] },
+  // 利用者は鳥の道具で、問いの文の字・選択肢・図に伝言やマークを付けて、問うた AI に直しを頼める（base のアンサーシートの fixRequested）
+  annotations: { texts: ["question"] },
+  tools: "@matomezu/base:select-bird",
+  labelOf: (page, id) => partLabel(page, id), // 選択肢・スニペット・コールアウトの名前（base の labelOf）
+  spanLabelOf: (page, span) => questionSpanLabel(questionOf(page), span), // 質問文のスパンの名前は描いた字（base の spanLabelOf）
   holds,
   actions: { without: ["@matomezu/base:page-add"] }, // クエスチョンのページを作るのは question-ask（ページを足す一覧にも出さない）
   theme: "@matomezu/base:standard",

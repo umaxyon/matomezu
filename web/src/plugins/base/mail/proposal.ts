@@ -29,7 +29,7 @@ import {
   SnapshotSchema,
   unsettled,
 } from "./proposal-props"
-import { MAIL, mailMade, readsMailSender } from "./subject"
+import { MAIL, mailAdded, readsMailSender } from "./subject"
 
 export const MAIL_PROPOSAL = kit.defineMail({
   id: PROPOSAL_KIND,
@@ -166,7 +166,7 @@ export const PROPOSAL_SEND = kit.defineAction({
     for (const t of touched) snapshot[t.within] = { ...snapshot[t.within], [t.id]: before.get(t.within)?.get(t.id) }
     // 郵便の行き先に添える物: 変えるページの中の、当たる物（ページそのものは除く）
     const things = touched.filter(t => t.within === args.page && t.id !== args.page).map(t => t.id)
-    const added = mailMade(ctx, {
+    const added = mailAdded(ctx, {
       mail: MAIL_PROPOSAL.id,
       from: args.from,
       sentAt: ctx.now,
@@ -187,9 +187,8 @@ export const PROPOSAL_SEND = kit.defineAction({
     if ("declined" in added) return added
     return {
       next: added.next,
-      others: added.others,
       result: { mail: added.next.id },
-      aiEditTickets: [{ book: book.id, key: added.next.id, outcome: "open" as const }, ...added.aiEditTickets],
+      aiEditTickets: [{ book: book.id, key: added.next.id, outcome: "open" as const }],
     }
   },
 })

@@ -1,7 +1,14 @@
 // 形の大きさ: 幅と高さは置いたアイテムの w・h（利用者が決める）。置いたときの幅は、キャプションが切れずに見える幅（20 字まで）。
 // キャプションは 1 行で、形の真ん中に置く。文字を置ける幅は形の種類で決まる（outline.ts の textRatio と inset）
 import type { Size } from "../../../plugin-api"
-import { captionTextWidth, TEXT_LOOK } from "../../base"
+import {
+  captionFullWidth,
+  captionTextWidth,
+  captionTruncated,
+  NOT_TRUNCATED,
+  TEXT_LOOK,
+  type Truncated,
+} from "../../base"
 import { type Outline, SHAPE_RULES, type ShapeKind, SLANT } from "./outline"
 
 // 形の見た目の寸法（px）。ShapeView.module.css と同じ値にする
@@ -17,11 +24,15 @@ function textInset(kind: ShapeKind, w: number): number {
   return (w - w * rule.textRatio) / 2 + rule.inset
 }
 
+// 文字の幅 text（余白は含まない）のキャプションを切らずに出す、形の幅（縦に並べる横向きの形なら高さ）
+function widthFor(kind: ShapeKind, text: number): number {
+  const rule = SHAPE_RULES[kind]
+  return Math.ceil((text + 2 * (L.border + L.padX) + 2 * rule.inset) / rule.textRatio)
+}
+
 // 置いたときの幅: キャプションが切れずに見える幅（20 字まで。一番狭くて形の size.w）
 export function placedWidth(kind: ShapeKind, caption: string): number {
-  const rule = SHAPE_RULES[kind]
-  const text = captionTextWidth(caption) + 2 * (L.border + L.padX)
-  return Math.max(rule.size.w, Math.ceil((text + 2 * rule.inset) / rule.textRatio))
+  return Math.max(SHAPE_RULES[kind].size.w, widthFor(kind, captionTextWidth(caption)))
 }
 
 // 形を描く値: 輪郭（線の太さの半分だけ内側に描くので、四角より 1px ずつ小さい）と、キャプションの両端の空き。
@@ -31,4 +42,15 @@ export function shapeLayout(kind: ShapeKind, size: Size, turned = false): { outl
   const rule = SHAPE_RULES[kind]
   const outline = turned && rule.turned ? rule.turned.outline(inner) : rule.outline(inner, SLANT)
   return { outline, inset: textInset(kind, turned && rule.turned ? size.h : size.w) }
+}
+
+// 大きさ size で描いた形のキャプション caption が … で切れるか（ビューと同じ幅: 両端の空きと、枠と余白の内側。turned なら高さから）と、
+// 切らずに出すのに要る幅（turned なら高さ）
+export function shapeTruncated(kind: ShapeKind, size: Size, turned: boolean, caption: string): Truncated {
+  const along = turned && SHAPE_RULES[kind].turned ? "h" : "w"
+  const { inset } = shapeLayout(kind, size, turned)
+  const room = size[along] - 2 * inset - 2 * (L.border + L.padX)
+  if (caption === "" || !captionTruncated(caption, room)) return NOT_TRUNCATED
+  const need = widthFor(kind, captionFullWidth(caption))
+  return { parts: ["caption"], ...(need > size[along] ? { [along]: need } : {}) }
 }

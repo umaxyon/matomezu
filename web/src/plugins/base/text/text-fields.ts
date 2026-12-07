@@ -3,7 +3,7 @@
 import { z } from "zod"
 import { graphemes } from "./graphemes"
 import { joinedRich, plainOf } from "./rich"
-import { type Font, textWidth } from "./text"
+import { type Font, SLACK, textWidth } from "./text"
 
 // 文の寄せ（左・中央・右）
 export const AlignSchema = z.enum(["left", "center", "right"])
@@ -79,6 +79,14 @@ export const textNew = (): { [K in keyof TextFields]: z.ZodOptional<TextFields[K
     bodyAlign: f.bodyAlign.optional(),
   }
 }
+
+// キャプション（文字の装飾を読む。改行は空白にしてつなぐ）を … で切らずに 1 行で出す文字の幅（px。余白は含まない。太字の幅で測り、切り上げる）
+export const captionFullWidth = (caption: string): number =>
+  Math.ceil(textWidth(plainOf(joinedRich(caption)), TEXT_LOOK.caption) - SLACK)
+
+// キャプションが、幅 width（px。余白は含まない）の 1 行に収まらず … で切れるか
+export const captionTruncated = (caption: string, width: number): boolean =>
+  textWidth(plainOf(joinedRich(caption)), TEXT_LOOK.caption) > width + SLACK
 
 // キャプション（文字の装飾を読む）が PLACE_CAPTION 字まで切れずに見える文字の幅（超えるなら、その字数と … の幅。余白は含まない）。
 // キャプションは太字で描くので、装飾を外した字を太字の幅で測る

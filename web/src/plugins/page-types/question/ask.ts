@@ -21,8 +21,11 @@ import {
   pageAddedTo,
   SCRAP_AREA_AI,
   type Scrap,
+  SPOTS_FIT,
   scrapAreaRange,
   scrapSize,
+  tourSpotsArgs,
+  tourSpotsRefused,
   WORKER_BOOK_OWNER,
   withWorkerBook,
   withWorkroomBook,
@@ -35,6 +38,8 @@ import {
   NEW_SNIPPETS,
   QUESTION_TEXT_INPUT,
   QUESTION_TITLE_INPUT,
+  TOUR,
+  TOUR_DESCRIPTION,
 } from "./fields"
 import { kit } from "./kit"
 import { QUESTION, SCRAP_BOX } from "./question"
@@ -59,21 +64,25 @@ const SCRAP = z
     "A figure for the question: a live view of a part of another page (nothing is copied, so change that page to change the figure)",
   )
 
-const QUESTION_ARGS = z.strictObject({
-  title: QUESTION_TITLE_INPUT.describe("A short heading of the question"),
-  question: QUESTION_TEXT_INPUT,
-  choices: NEW_CHOICES.optional(),
-  snippets: NEW_SNIPPETS.optional(),
-  callouts: NEW_CALLOUTS.optional(),
-  detail: DETAIL_INPUT.optional(),
-  scrap: SCRAP.optional(),
-})
+// tour は受ける形（AI に見せるときは、ランドマークの値を並べた形）
+const questionArgs = (tour: typeof TOUR) =>
+  z.strictObject({
+    title: QUESTION_TITLE_INPUT.describe("A short heading of the question"),
+    question: QUESTION_TEXT_INPUT,
+    choices: NEW_CHOICES.optional(),
+    snippets: NEW_SNIPPETS.optional(),
+    callouts: NEW_CALLOUTS.optional(),
+    detail: DETAIL_INPUT.optional(),
+    scrap: SCRAP.optional(),
+    tour: tour.describe(TOUR_DESCRIPTION).optional(),
+  })
 
-const ARGS = z.strictObject({
-  title: z.string().trim().min(1).describe("The name of the question (the binder of the question pages)"),
-  questions: z.array(QUESTION_ARGS).min(1).max(MAX_QUESTIONS),
-  owner: WORKER_BOOK_OWNER,
-})
+const argsWith = (tour: typeof TOUR) =>
+  z.strictObject({
+    title: z.string().trim().min(1).describe("The name of the question (the binder of the question pages)"),
+    questions: z.array(questionArgs(tour)).min(1).max(MAX_QUESTIONS),
+    owner: WORKER_BOOK_OWNER,
+  })
 
 // 参加した AI に、参加を伝える文で先に伝える（base の aiJoinedHint）: 利用者に問うときは、いつもこのアクションとアンサーシートで問う
 const JOINED_HINT = `Whenever you ask the user something (anything about your current work included, except whether it may be closed: @matomezu/base:close-request-open), ask with ${kit.name("question-ask")} and an answer sheet, not with your AI program's own tool for asking the user.`
@@ -81,12 +90,13 @@ const JOINED_HINT = `Whenever you ask the user something (anything about your cu
 export const QUESTION_ASK = kit.defineAction({
   id: "question-ask",
   aiJoinedHint: JOINED_HINT,
-  aiDescription: `Ask the user (always ask the user with this, except whether your current work may be closed: @matomezu/base:close-request-open; not with your AI program's own tool for asking the user): make a question (a binder of question pages, one for each of questions, ${MAX_QUESTIONS} at most) at the end of your worker book (owner chooses which), made with it when it does not exist yet. To have the user answer, open an answer sheet on it in the same call: put question-ask first and then @matomezu/base:answer-sheet-open with fill [{"into": "args.book", "result": 0, "path": "book"}, {"into": "args.binder", "result": 0, "path": "binder"}]; the user gets a mail pointing at the first question page with it (do not send one). When a question is about something seen (a screen, a layout, a flow, a shape), draw it first and show it with a figure (scrap), keeping the words short; use detail for what a figure cannot show (such as reasons or history). It is refused when a question's detail is not a page of that worker book. A figure (scrap) shows a part of another page of that worker book: draw it first (in the same call too, filling scrap.page). The figure is shrunk to fit about ${FIGURE_WIDTH} pixels wide (never enlarged): cut out only the part you ask about. It is refused when its area goes outside that page, or when area × scale is over ${FIGURE_MAX.w} pixels wide or ${FIGURE_MAX.h} high (split it into questions). To change a question later, withdraw its sheet first: page-update changes a question page's title and fields (question, choices, snippets, callouts, detail), and changing the page a scrap shows changes the figure. It also removes, in the same write, your questions in that book whose sheets were cancelled or withdrawn (unless a sheet on it is being answered): reopen a withdrawn question before you ask another. A submitted question goes from the book when it is submitted (its answer receipt keeps a copy of its pages). Returns book, binder and pages (the question pages' ids, in order).`,
+  aiDescription: `Ask the user (always ask the user with this, except whether your current work may be closed: @matomezu/base:close-request-open; not with your AI program's own tool for asking the user): make a question (a binder of question pages, one for each of questions, ${MAX_QUESTIONS} at most) at the end of your worker book (owner chooses which), made with it when it does not exist yet. To have the user answer, open an answer sheet on it in the same call: put question-ask first and then @matomezu/base:answer-sheet-open with fill [{"into": "args.book", "result": 0, "path": "book"}, {"into": "args.binder", "result": 0, "path": "binder"}]; the user gets a mail pointing at the first question page with it (do not send one). When a question is about something seen (a screen, a layout, a flow, a shape), draw it first and show it with a figure (scrap), keeping the words short; use detail for what a figure cannot show (such as reasons or history). It is refused when a question's detail is not a page of that worker book. A figure (scrap) shows a part of another page of that worker book: draw it first (in the same call too, filling scrap.page). The figure is shrunk to fit about ${FIGURE_WIDTH} pixels wide (never enlarged): cut out only the part you ask about. It is refused when its area goes outside that page, or when area × scale is over ${FIGURE_MAX.w} pixels wide or ${FIGURE_MAX.h} high (split it into questions). To change a question later, withdraw its sheet first (while the user asks you to fix it by a note or a mark to you on its pages, fix its fields instead and then call @matomezu/base:answer-sheet-fixed): page-update changes a question page's title and fields (question, choices, snippets, callouts, detail, tour), and changing the page a scrap shows changes the figure. It also removes, in the same write, your questions in that book whose sheets were cancelled or withdrawn (unless a sheet on it is being answered): reopen a withdrawn question before you ask another. A submitted question goes from the book when it is submitted (its answer receipt keeps a copy of its pages). Returns book, binder and pages (the question pages' ids, in order).`,
   title: "Ask the user",
   target: "library",
   permissionScope: "unknown",
   readsSubjects: catalog => [...workerBookReadsOf(catalog), ANSWER_SHEET.id],
-  args: ARGS,
+  args: argsWith(TOUR),
+  describeArgs: catalog => argsWith(tourSpotsArgs(catalog)),
   run: (library, args, ctx) => {
     const room = workroomOfActor(ctx.actor)
     if (room === NO_WORKROOM) return { declined: "join a workroom first: questions go in your workroom's worker book" }
@@ -101,12 +111,15 @@ export const QUESTION_ASK = kit.defineAction({
         // 説明のページが、このワーカーブックに無ければ断る
         if (q.detail !== undefined && findPage(next, q.detail) === NO_PAGE)
           return { declined: `detail ${idInText(q.detail)} is not a page of that worker book` }
+        const tourRefused = q.tour ? tourSpotsRefused(ctx.catalog, q.tour) : SPOTS_FIT
+        if (tourRefused !== SPOTS_FIT) return { declined: `the tour of question ${pages.length + 1}: ${tourRefused}` }
         const fields = {
           question: q.question,
           ...(q.choices ? { choices: q.choices } : {}),
           ...(q.snippets ? { snippets: q.snippets } : {}),
           ...(q.callouts ? { callouts: q.callouts } : {}),
           ...(q.detail ? { detail: q.detail } : {}),
+          ...(q.tour ? { tour: q.tour } : {}),
         }
         const made = pageAddedTo(ctx.catalog, next, { type: QUESTION.id, title: q.title, fields, into }, ctx)
         if ("declined" in made) return made

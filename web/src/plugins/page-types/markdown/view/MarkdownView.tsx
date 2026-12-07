@@ -37,6 +37,8 @@ import {
   DragGhost,
   MarkdownDocumentView,
   NO_SPAN,
+  renderedRanges,
+  renderedSpan,
   SEARCH_CURRENT_HIGHLIGHT,
   SEARCH_HIGHLIGHT,
   SplitHandle,
@@ -70,7 +72,7 @@ import { type PageScroll, positionOf, remember, SCROLL_STATE, type Scrolls } fro
 import { followScroll, type PaneMarks } from "../scroll-sync"
 import styles from "./MarkdownView.module.css"
 import { SourcePane } from "./SourcePane"
-import { renderedRanges, renderedSpan, scrollToRange } from "./search-ranges"
+import { scrollToRange } from "./search-ranges"
 import { usePaneSwap } from "./usePaneSwap"
 
 const TITLES = { source: "Source", rendered: "Preview" } as const
@@ -241,6 +243,7 @@ function Rendered({
   const [lit, setLit] = useState<{ all: Range[]; current: Range[] }>({ all: [], current: [] })
   useLayoutEffect(() => {
     const root = ref.current
+    if (!root) return setLit({ all: [], current: [] })
     const current = search.current === "none" ? [] : renderedRanges(root, document.blocks, [search.current])
     setLit({ all: renderedRanges(root, document.blocks, search.hits), current })
   }, [search, document, ref])
@@ -249,11 +252,11 @@ function Rendered({
     () => ({
       text: drawn,
       stands: "always" as const,
-      rangesOf: (span: { start: number; end: number }) => renderedRanges(ref.current, document.blocks, [span]),
+      rangesOf: (span: { start: number; end: number }) =>
+        ref.current ? renderedRanges(ref.current, document.blocks, [span]) : [],
       spanOf: (range: Range) => {
-        const root = ref.current
-        const at = root && renderedSpan(root, document.blocks, range)
-        return at ? { field: "text", ...at } : NO_SPAN
+        const at = ref.current ? renderedSpan(ref.current, document.blocks, range) : "none"
+        return at === "none" ? NO_SPAN : { field: "text", ...at }
       },
     }),
     [document, drawn, ref],

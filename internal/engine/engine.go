@@ -122,7 +122,7 @@ type Engine struct {
 	placed        func(string) string
 	aiPage        func(string, string, string) string
 	pageOutline   func(string, string, string) string
-	pagePlaced    func(string) string
+	pageLook      func(string, string, string) string
 	item          func(string, string, string, string) string
 	use           goja.Callable
 	disabledFor   goja.Callable
@@ -255,7 +255,7 @@ func New() (*Engine, error) {
 		{"matomezuAiPlaced", &e.placed},
 		{"matomezuAiPage", &e.aiPage},
 		{"matomezuAiPageOutline", &e.pageOutline},
-		{"matomezuAiPagePlaced", &e.pagePlaced},
+		{"matomezuAiPageLook", &e.pageLook},
 		{"matomezuAiItem", &e.item},
 		{"matomezuTalkActions", &e.talk},
 		{"matomezuPageMetaRow", &e.metaRow},

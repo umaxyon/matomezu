@@ -26,6 +26,7 @@ import { TREE_UI } from "./page-types/tree/ui"
 import { WORKROOM_NOTE_UI } from "./page-types/workroom-note/ui"
 import { PAPER_UI } from "./paper/ui"
 import { TASKBOARD_UI } from "./taskboard/ui"
+import { TOUR_UI } from "./tour/ui"
 
 export const BUILTIN_UI = [
   BASE_UI,
@@ -54,6 +55,7 @@ export const BUILTIN_UI = [
   TASKBOARD_UI,
   NETWORK_UI,
   EMOJI_UI,
+  TOUR_UI,
 ] as const
 
 // 画面の分割: 画面を分割（分割中は出さず、右クリックしたステージを閉じるを出す）
@@ -69,6 +71,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:dialog-host",
       "@matomezu/base:menu-host",
       "@matomezu/base:toast-host",
+      "@matomezu/base:tour-host",
       "@matomezu/base:stale-build",
       "@matomezu/base:offline-mark",
       "@matomezu/base:note-read-notice",
@@ -133,6 +136,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:footer-widen-button",
     ],
     "@matomezu/base:book-name-head": ["@matomezu/base:worker-birds", "@matomezu/base:book-place"],
+    "@matomezu/base:book-name-tail": ["@matomezu/base:work-record-stub"],
     "@matomezu/base:stage-corner": ["@matomezu/base:scrap-carry"],
     "@matomezu/base:footer-menu-map": ["@matomezu/base:footer-menu-minimap"],
     "@matomezu/base:footer-menu-history": ["@matomezu/base:history-buttons"],
