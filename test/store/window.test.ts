@@ -480,9 +480,16 @@ test("一時スクリーンがカレントでも、画面の場所のカレン�
   expect(address.order.at(-1)).toBe("c2")
   store.actions.closeTransientScreen("c2")
   expect(bookScreens(store).map(s => s.id)).toEqual(["c2", "c3"])
+  // AI の show が分けて出す先も、一時スクリーンでなくふつうの 1 枚
+  showIn(store, { to: "book", book: "b3", split: true })
+  expect(bookScreens(store)).toEqual([
+    { id: "c2", books: ["b1", "b3"] },
+    { id: "c3", books: ["b2"] },
+  ])
   // ブックスクリーンの無い場所（ブラウザで戻った先など）
+  store.actions.makeScreenCurrent("c3")
   store.locate({ ...address, screens: address.screens.filter(s => !s.stages), order: ["c1"] })
-  expect(bookScreens(store)).toEqual([{ id: "c2", books: ["b1"] }])
+  expect(bookScreens(store)).toEqual([{ id: "c2", books: ["b1", "b3"] }])
 })
 
 test("AI の show は、ステージも split も言わなければ窓に出す（showBook）。0 枚からでも出せる", () => {

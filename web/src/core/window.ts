@@ -151,6 +151,10 @@ export function recent(
 export const recentBookScreen = (win: Pick<WindowState, "screens" | "order">): BookScreen | undefined =>
   recent(win, "stages") as BookScreen | undefined
 
+// いちばん最近カレントにした、一時スクリーンでないブックスクリーン（1 枚も無ければ undefined）
+export const recentLastingBookScreen = (win: Pick<WindowState, "screens" | "order">): BookScreen | undefined =>
+  recentBookScreen({ screens: win.screens.filter(s => !s.transient), order: win.order })
+
 // いちばん最近カレントにしたブックスクリーンの中（ステージの並び）。ブックスクリーンが 1 枚も無い窓では呼ばない（E117）
 export function screenOf(win: Pick<WindowState, "screens" | "order">): Workspace {
   return (recentBookScreen(win) ?? fail("E117", { index: "none" })).stages
