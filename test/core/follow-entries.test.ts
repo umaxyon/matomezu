@@ -7,6 +7,7 @@ import { USER } from "../../web/src/core/actor"
 import { performBulk } from "../../web/src/core/bulk"
 import type { ActionDef, ActionOn } from "../../web/src/core/def/action"
 import type { EntryFollowStepDef, FollowedEntryChange, FollowStepDef } from "../../web/src/core/def/follow-step"
+import { BORN_HIDDEN } from "../../web/src/core/def/page-type"
 import type { SubjectDef } from "../../web/src/core/def/subject"
 import { HOME_ID, type Library } from "../../web/src/core/folders"
 import { performIn, type World } from "../../web/src/core/perform-world"
@@ -372,7 +373,7 @@ test("台帳に無いバックヤード・ページのタイプを見るステ�
   ])
 })
 
-test("フォローステップは、隠しページを作れない（バックヤードに置くブックのページも）", () => {
+test("フォローステップは、隠しページを作れない（バックヤードに置くブックのページも）。隠しページで生まれるタイプのページは、土台が隠しページにして入れ、応じた結果に見えるページとして返さない", () => {
   const made = (hidden: boolean) => testBook("m1", "M", [drawingPage("m2", hidden ? { hidden: true } : {})])
   const MAKE = (hidden: boolean): FollowStepDef => ({
     watches: CARD as never,
@@ -382,8 +383,8 @@ test("フォローステップは、隠しページを作れない（バック�
       backyard: [{ backyard: YARD, key: { subject: CARD, id: "c9" }, does: "make", book: made(hidden) }],
     }),
   })
-  const run = (hidden: boolean) => {
-    const c = assemble(
+  const run = (hidden: boolean, born = false) => {
+    const assembled = assemble(
       [
         ...BUILTIN,
         defineBuiltin({
@@ -398,6 +399,10 @@ test("フォローステップは、隠しページを作れない（バック�
       [],
       CENTER,
     ).catalog.core
+    const drawing = { ...assembled.pageTypes.get(DRAWING)!, hideable: BORN_HIDDEN }
+    const c = born
+      ? { ...assembled, pageTypes: new Map([...assembled.pageTypes, [DRAWING, drawing as never]]) }
+      : assembled
     return performIn(
       world(),
       RENAME.id,
@@ -406,6 +411,14 @@ test("フォローステップは、隠しページを作れない（バック�
       { catalog: c, controlCenter: CENTER, lang: "en", actor: USER, ...at },
     )
   }
-  expect(run(false)).toMatchObject({ ok: true })
+  const shown = run(false)
+  expect(shown).toMatchObject({ ok: true })
+  expect(shown.ok && shown.changes?.pages.m2).not.toHaveProperty("hidden")
   expect(run(true)).toMatchObject({ ok: false, reason: "refused", detail: expect.stringContaining("follow step") })
+  // 隠しページで生まれるタイプなら、作ったページ m2 は隠しページで入り、ブック m1 は置かれる
+  const born = run(false, true)
+  expect(born.ok && born.changes?.pages.m2).toMatchObject({ hidden: true })
+  expect(born.ok && born.changes?.folders.m1).toMatchObject({ folderRole: "book" })
+  // プラグインが自分で hidden を書くのは、隠しページで生まれるタイプでも断る
+  expect(run(true, true)).toMatchObject({ ok: false, reason: "refused" })
 })

@@ -134,6 +134,8 @@ export interface ActionContext {
   // 隠しページ抜きの書庫を受ける、書庫が対象のアクションだけが受ける: id のブックの隠しページ（run に渡す書庫には無い）に、タイプが wanted.type で、
   // wanted.fields のどのフィールドも同じ値の物が在るか（いつも置くページの欠けを数えるときに使う）。答えは在るかだけで、隠しページの行は渡さない
   hiddenPageIn?(book: string, wanted: HiddenPageWanted): boolean
+  // 許可スコープに backyardPage を名乗る、隠しページにする・戻すアクションだけが受ける: core が素の書庫で解いた、名乗ったページの id
+  namedPage?: string
 }
 
 // hiddenPageIn で在るかを問う隠しページ: タイプと、同じ値であってほしいフィールド（無ければタイプだけで見る）
