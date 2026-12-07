@@ -306,6 +306,8 @@ var migrations = []string{
 	`SELECT 1;`,
 	// ストーリーに、プロンプト（prompt）を戻す（Go の移し替え。migrate_story_prompt.go）
 	`SELECT 1;`,
+	// 消えたレコードを指したまま残った値を、消えた先の片付けと同じ形に直す（Go の移し替え。migrate_gone_targets.go）
+	`SELECT 1;`,
 }
 
 // goMigrations は、SQL だけでは書けない移し替え（JSON の中をたどる物）。鍵は migrations の番号（0 から）で、その SQL を行ったあと、同じトランザクションの中で行う
@@ -354,6 +356,7 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 	67: sheetsHoldPageType,
 	68: addAdminNotes,
 	69: addStoryPrompt,
+	70: dropGoneTargets,
 }
 
 // DataVersion は、この matomezu が書くデータの形の番号（移し替えの数）

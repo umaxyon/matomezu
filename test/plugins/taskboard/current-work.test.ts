@@ -217,6 +217,21 @@ test("完了・削除すると、そのチケットを指すカレントワー�
   expect(work(a)).toBe("none")
 })
 
+test("ワークルームを消すと、同じ書き込みでそのカレントワークを消し、ロック中のチケットも含めて担当から外す（消えた先の片付け）", () => {
+  const { user, room, doing, add, world, ticketRecord } = board()
+  const a = room("あ")
+  const b = room("い")
+  const t1 = add({ lane: doing, assignees: [a, b] })
+  const t2 = add({ assignees: [b, a] })
+  expect(user("ticket-lock", {}, { record: t2 }).ok).toBe(true)
+  const done = user("@matomezu/base:workroom-remove", {}, { record: a })
+  expect(done.ok).toBe(true)
+  expect(world().records[CURRENT_WORK.id]?.[a]).toBeUndefined()
+  expect(ticketRecord(t1).assignees).toEqual([b])
+  expect(ticketRecord(t2).assignees).toEqual([b])
+  expect(ticketRecord(t2).locked).toBe(true)
+})
+
 test("見せる側の判定: 作業中の印を外したレーンのチケットを指すカレントワークは、カレントチケットにも作業中にもならない", () => {
   const { user, room, project, doing, add, world } = board()
   const a = room("あ")

@@ -412,7 +412,7 @@ test("ticket-update の assigneeAdd と assigneeRemove は担当を 1 つ足し�
   expect(tickets()[0]?.assignees).toEqual([])
 })
 
-test("ticket-update は、今の値をそのまま送れば通る（消したレーン・有効でなくなったタグ・消したワークルームのままでも。タグは名前でも）。ticket-add は有効でないタグを名前で指すと断る", () => {
+test("ticket-update は、今の値をそのまま送れば通る（消したレーン・有効でなくなったタグのままでも。消したワークルームは担当から外れている。タグは名前でも）。ticket-add は有効でないタグを名前で指すと断る", () => {
   const { user, projects, tickets, store } = ready()
   const perform = store.actions.perform as unknown as (id: string, a: unknown, o?: { record: string }) => Done
   user("project-add", {})
@@ -434,9 +434,11 @@ test("ticket-update は、今の値をそのまま送れば通る（消したレ
   const tags = p.tags.map((x, i) => ({ ...x, prompt: "", enabled: i !== 0 }))
   expect(user("project-update", { lanes, tags }, { record: p.id }).ok).toBe(true)
   perform("@matomezu/base:workroom-remove", {}, { record: room })
-  expect(user("ticket-update", { lane, tags: [tag], assignees: [room], name: "b" }, { record: t }).ok).toBe(true)
+  // 消したワークルームは、消えた先の片付けで担当から外れている
+  expect(tickets()[0]?.assignees).toEqual([])
+  expect(user("ticket-update", { lane, tags: [tag], name: "b" }, { record: t }).ok).toBe(true)
   expect(user("ticket-update", { tags: ["タスク"] }, { record: t }).ok).toBe(true)
-  expect(tickets()[0]).toMatchObject({ name: "b", lane, tags: [tag], assignees: [room] })
+  expect(tickets()[0]).toMatchObject({ name: "b", lane, tags: [tag], assignees: [] })
   expect(user("ticket-add", { project: p.id, name: "c", lane: "unsorted", tags: ["タスク"] }).ok).toBe(false)
   // 外すと、使わないタグは付け直せない
   expect(user("ticket-update", { tags: [] }, { record: t }).ok).toBe(true)

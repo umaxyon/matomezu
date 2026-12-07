@@ -28,6 +28,7 @@ import { bookIdOf, inTrash, outsideBinderIn, outsideBinderMetaIn, permissionFold
 import { idInText } from "./id-in-text"
 import type { Books } from "./library"
 import {
+  boundRecordChanges,
   boundRemovals,
   brokenRecipient,
   entryChangesOf,
@@ -195,7 +196,11 @@ export function performIn(
 ): PerformedIn {
   const done = performed(world, id, args, on, given)
   if (!done.ok) return done
-  const bound = withRecordAnchorsGone(given.catalog, world, withBoundGone(given.catalog, world, done))
+  const bound = withRecordAnchorsGone(
+    given.catalog,
+    world,
+    withRecordsGone(given.catalog, world, withBoundGone(given.catalog, world, done)),
+  )
   return withWorkroomGone(given.catalog, world, withRecipientsKept(given, world, id, bound))
 }
 
@@ -316,6 +321,25 @@ function withBoundGone(catalog: CoreCatalog, world: World, done: Extract<Perform
     return removal ?? c
   })
   return { ...done, records: [...records, ...removed.values()] }
+}
+
+// 行った結果 done に、消えたレコードを指す値を直す変わり（消えた先の片付け。core/mediator/bound-records.ts）を足した物。
+// 同じ書き込みで直し、RECORDS_MAX に数えず、認可ステップにも止められず、フォローステップは応じない。直したレコードは followed に入れる（利用者が直していれば、編集ロックが書き込みごと断る）
+function withRecordsGone(catalog: CoreCatalog, world: World, done: PerformedIn): PerformedIn {
+  if (!done.ok || !(done.records ?? []).some(c => c.record === REMOVED)) return done
+  const out = boundRecordChanges(catalog, world.source ?? sourceOf(world.records), done.records ?? [])
+  if ("refused" in out) return { ok: false, reason: "refused", detail: out.refused }
+  if (out.changes.length === 0) return done
+  const fixed = new Map(out.changes.map(c => [`${c.subject}\n${c.id}`, c]))
+  // 同じ書き込みで直したレコードは、その位置で直した変わりに替え、ほかは後ろに足す
+  const records = (done.records ?? []).map(c => {
+    const key = `${c.subject}\n${c.id}`
+    const change = fixed.get(key)
+    fixed.delete(key)
+    return change ?? c
+  })
+  const followed = [...(done.followed ?? []), ...out.changes.map(c => ({ subject: c.subject, id: c.id }))]
+  return { ...done, records: [...records, ...fixed.values()], followed }
 }
 
 // アクションの対象 target に、宛先 on の形が合わなければ、その断り（合えば undefined）。performIn と permittedIn の頭で、行の足りなさを見る前に同じ決まりで確かめる。

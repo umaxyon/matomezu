@@ -216,6 +216,7 @@ const DEF_FIELDS = {
     annotations: p,
     assetsOf: p,
     boundEntry: m,
+    boundRecords: m,
     check: p,
     id: p,
     keys: p,

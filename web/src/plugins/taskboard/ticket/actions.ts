@@ -104,7 +104,7 @@ const readsStories = (project?: string) => ({
 // ストーリー無しにするときの、ticket-update の story の値
 export const NO_STORY = "none"
 
-// ストーリー ref（id・番号の見せ方〈S01〉・名前）を、プロジェクト project のストーリーの id に決める。今のストーリー current と同じ id ならそのまま通す（閉じた・消したストーリーのままでもよい）。
+// ストーリー ref（id・番号の見せ方〈S01〉・名前）を、プロジェクト project のストーリーの id に決める。今のストーリー current と同じ id ならそのまま通す（閉じたストーリーのままでもよい）。
 // 新しく入れられるのは閉じていないストーリーだけ
 function pickStory(ctx: Records, project: Project, ref: string, current?: string): Resolved {
   if (ref === current) return { id: ref }
@@ -120,12 +120,12 @@ function pickStory(ctx: Records, project: Project, ref: string, current?: string
     : found
 }
 
-// 担当 refs（ワークルームの id か名前の並び）を id の並びに決める（消したワークルームも、今の担当にあれば通す）
+// 担当 refs（ワークルームの id か名前の並び）を id の並びに決める（今の担当にある id はそのまま通す）
 const pickAssignees = (ctx: Records, refs: readonly string[], current: readonly string[]) =>
   pickAll(refs, current, ref => resolve(ref, workroomsOf(ctx), "workroom"), "an assignee is there twice")
 
 // ticket-update の担当の引数（担当の並びの全部 assignees か、1 つ足す assigneeAdd か、1 つ外す assigneeRemove）を、変えたあとの担当 refs の並びにした物（変えなければ undefined）。
-// current は今の担当。足すのは並びの最後へ。外すのは今の担当の 1 つ（消したワークルームも id で外せる）
+// current は今の担当。足すのは並びの最後へ。外すのは今の担当の 1 つ（今の担当の id でも外せる）
 function assigneeRefs(
   ctx: Records,
   args: {
