@@ -120,6 +120,7 @@ import { TOOL_ICONS, TOOL_SWITCH } from "./tool-switch/ui"
 import { TOOLBOX } from "./toolbox/ui"
 import { TOUR_HOST } from "./tour-run/ui"
 import { STALE_BUILD, UPDATE_CATEGORY } from "./update/ui"
+import { WAIT_NUDGE_ACTIONS } from "./wait-nudge/ui"
 import type { WideSearchModeProps } from "./wide-search/ui"
 import { FULL_TEXT_MODE, WIDE_SEARCH_TAB } from "./wide-search/ui"
 import { SCREENS_WIDGET, WINDOW, WINDOW_ICONS } from "./window/ui"
@@ -545,6 +546,7 @@ export const BASE_UI = definePluginUi(BASE, {
     QUESTION_MAIL_ACTIONS,
     CLOSE_REQUEST_ACTIONS,
     CLOSE_REQUEST_MARK,
+    WAIT_NUDGE_ACTIONS,
     FULL_TEXT_MODE,
     WIDE_SEARCH_TAB,
     MAIL_LAYER,
@@ -703,6 +705,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:proposal-mark": typeof PROPOSAL_MARK
     "@matomezu/base:question-mail-mark": typeof QUESTION_MAIL_MARK
     "@matomezu/base:close-request-actions": typeof CLOSE_REQUEST_ACTIONS
+    "@matomezu/base:wait-nudge-actions": typeof WAIT_NUDGE_ACTIONS
     "@matomezu/base:question-mail-actions": typeof QUESTION_MAIL_ACTIONS
     "@matomezu/base:close-request-mark": typeof CLOSE_REQUEST_MARK
     "@matomezu/base:wide-search-full-text": typeof FULL_TEXT_MODE

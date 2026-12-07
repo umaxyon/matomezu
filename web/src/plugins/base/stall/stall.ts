@@ -6,15 +6,18 @@ import type { CoreCatalog } from "../../../core/core-catalog"
 import { sameWorkKey, type WorkKey } from "../../../core/folders"
 import { type RecordReader, type RecordSource, readerOf } from "../../../core/record-source"
 import { kit } from "../kit"
-import { awaitingMailsFrom, awaitsUserReadsOf } from "../mail/awaits"
+import { awaitingMailsFrom, awaitingWithoutMailFrom, awaitsUserReadsOf } from "../mail/awaits"
 import { mailsInOrder } from "../mail/mail"
 import { MAIL } from "../mail/subject"
 import { workRecordNameReadsOf, workroomWorkIn, workroomWorkReadsOf, workTitleOf } from "../participant/activity"
 import { WAIT_ALLOW } from "../participant/wait-allow"
 import { WORKROOM, workroomIn } from "../participant/workroom"
+import { type UserWait, WAIT_NUDGE_MAIL, type WaitNudgeMailProps, waitNudgeMailOf } from "../wait-nudge/mail"
 
 // 最後に呼ばれてから停滞とするまでの長さ（ミリ秒）
 const STALL_AFTER_MS = 12 * 60_000
+// 利用者を待ったまま、最後に呼ばれてから待ち催促するまでの長さ（ミリ秒）
+const WAIT_NUDGE_AFTER_MS = 60 * 60_000
 
 // 常駐だけが知る、参加者 1 人の様子
 export interface StallFacts {
@@ -22,14 +25,14 @@ export interface StallFacts {
   readonly calledAt?: string
   // 生きているか（生きていない参加者は寝顔なので、停滞にしない）
   readonly alive: boolean
-  // その参加者へ届いた、承認待ちの AI 間メッセージがあるか
-  readonly pendingApproval: boolean
   // AI のプログラムがツールの使用の許可を利用者に求めていて、まだ答えが出ていないか（利用者を待っている）
   readonly askingPermission: boolean
   // 最後の利用者トリガートークのときの作業のレコード（無ければ無い）
   readonly talkedOn?: WorkKey
   // 最後にターンが始まった時刻（無ければ無い）
   readonly turnStartedAt?: string
+  // その参加者へ届いた、承認待ちの AI 間メッセージ（id と送り手のワークルームの名前。無ければ空）
+  readonly pendingMessages: readonly { readonly id: string; readonly senderRoom: string }[]
 }
 
 // ワークルーム workroom の停滞の答え: 停滞なら、知らせの文 notice と、文を書いたプラグイン plugin（常駐が AI に届く行の出どころに出す）
@@ -53,25 +56,64 @@ const stallReadsOf = (catalog: CoreCatalog): readonly string[] => [
 // 時刻の文字 at（読めなければ NaN）
 const msOf = (at: string | undefined): number => (at ? Date.parse(at) : Number.NaN)
 
-// 読み口 read から、ワークルーム workroom が作業中で、その参加者が利用者を待っていないなら、作業のレコード（ほかは undefined。facts は常駐だけが知る様子）。
-// 停滞とマージ催促が共に使う
+// ワークルームの参加者の待ちの様子: 作業中でない（not-working）・利用者が待たせている（held: 待つと答えた作業で利用者がまだ話しかけていない・待つ許しを名乗ってから次のターンが始まっていない）・
+// 利用者の答えを待っている（waiting-user: 待ちの並び waits）・利用者を待っていない（idle）。作業中なら work はその作業のレコード
+type WaitState =
+  | { readonly kind: "not-working" }
+  | { readonly kind: "held"; readonly work: WorkKey }
+  | { readonly kind: "waiting-user"; readonly work: WorkKey; readonly waits: readonly UserWait[] }
+  | { readonly kind: "idle"; readonly work: WorkKey }
+
+// 読み口 read から、ワークルーム workroom の参加者の利用者への待ちの並び（facts は常駐だけが知る様子）
+function userWaitsIn(catalog: CoreCatalog, read: RecordReader, workroom: string, facts: StallFacts): UserWait[] {
+  const mailbox = mailsInOrder(read.find(MAIL.id, []))
+  const waits: UserWait[] = [
+    ...awaitingMailsFrom(catalog, read, mailbox, workroom).map(m => ({
+      kind: "mail" as const,
+      key: `mail:${m.id}`,
+      mail: m.id,
+    })),
+    ...awaitingWithoutMailFrom(catalog, read, mailbox, workroom).map(a => ({
+      kind: "binder" as const,
+      key: `binder:${a.id}`,
+      book: a.book,
+      binder: a.binder,
+    })),
+    ...facts.pendingMessages.map(m => ({
+      kind: "message" as const,
+      key: `message:${m.id}`,
+      message: m.id,
+      senderRoom: m.senderRoom,
+    })),
+  ]
+  if (facts.askingPermission) waits.push({ kind: "permission", key: `permission:${facts.turnStartedAt ?? ""}` })
+  return waits
+}
+
+// 読み口 read から、ワークルーム workroom の参加者の待ちの様子（facts は常駐だけが知る様子）。停滞とマージ催促と待ち催促が共に使う
+function waitStateIn(catalog: CoreCatalog, read: RecordReader, workroom: string, facts: StallFacts): WaitState {
+  const work = workroomWorkIn(catalog, read, workroom)
+  if (work === "unknown" || work.kind !== "working") return { kind: "not-working" }
+  // 待つと答えた作業になってから、利用者がまだ話しかけていなければ、利用者の指示を待っている
+  if (work.afterSwitch === "wait" && !sameWorkKey(facts.talkedOn, work.key)) return { kind: "held", work: work.key }
+  // 利用者の許しで待っていると名乗ってから、まだ次のターンが始まっていない
+  const allowed = msOf(workroomIn(read, workroom)?.waitAllowedAt)
+  const turn = msOf(facts.turnStartedAt)
+  if (!Number.isNaN(allowed) && (Number.isNaN(turn) || turn < allowed)) return { kind: "held", work: work.key }
+  const waits = userWaitsIn(catalog, read, workroom, facts)
+  if (waits.length > 0) return { kind: "waiting-user", work: work.key, waits }
+  return { kind: "idle", work: work.key }
+}
+
+// 読み口 read から、ワークルーム workroom が作業中で、その参加者が利用者を待っていないなら、作業のレコード（ほかは undefined）
 function idleWorkIn(
   catalog: CoreCatalog,
   read: RecordReader,
   workroom: string,
   facts: StallFacts,
 ): WorkKey | undefined {
-  if (facts.pendingApproval || facts.askingPermission) return undefined
-  const work = workroomWorkIn(catalog, read, workroom)
-  if (work === "unknown" || work.kind !== "working") return undefined
-  // 待つと答えた作業になってから、利用者がまだ話しかけていなければ、利用者の指示を待っている
-  if (work.afterSwitch === "wait" && !sameWorkKey(facts.talkedOn, work.key)) return undefined
-  if (awaitingMailsFrom(catalog, read, mailsInOrder(read.find(MAIL.id, [])), workroom).length > 0) return undefined
-  // 利用者の許しで待っていると名乗ってから、まだ次のターンが始まっていない
-  const allowed = msOf(workroomIn(read, workroom)?.waitAllowedAt)
-  const turn = msOf(facts.turnStartedAt)
-  if (!Number.isNaN(allowed) && (Number.isNaN(turn) || turn < allowed)) return undefined
-  return work.key
+  const state = waitStateIn(catalog, read, workroom, facts)
+  return state.kind === "idle" ? state.work : undefined
 }
 
 // 読み口 read から、ワークルーム workroom の参加者が、時点 nowMs に停滞しているか（facts は常駐だけが知る様子）
@@ -145,3 +187,46 @@ const stallNoticeOf = (title: string, ms: number): string =>
   "Go on with it. If you are waiting for something matomezu does not know, such as a background task, keep waiting. " +
   "If you are waiting for another AI's reply, ask the user once with @matomezu/question:question-ask whether to keep waiting for it (to wait, or to write what to do instead): " +
   `when the user tells you to wait (or already did for this wait), perform ${WAIT_ALLOW.id} and keep waiting; otherwise do as the user writes.`
+
+// 待ち催促の答え: 送る待ち催促の郵便の中身 nudge（送らなければ無い）と、待ちに全部答えた待ち催促の郵便の id の並び answered（既読にする）
+export interface WaitNudgeAnswer {
+  readonly nudge?: WaitNudgeMailProps
+  readonly answered: readonly string[]
+}
+
+// 読み口 source から、時点 nowMs のワークルーム workroom の待ち催促（facts は常駐だけが知る様子）。
+// 送るのは、生きている参加者が作業中で利用者の答えを待ち（待たせている物は除く）、最後に呼ばれてから決まった長さが過ぎ、まだ催促していない待ちがあるとき。
+// 催促した待ちの鍵はワークルームのレコードの nudgedWaits に覚える（送るアクションが書く）。答えたかは、今の待ちに鍵が無くなったかで決める
+export function workroomWaitNudgeFrom(
+  catalog: CoreCatalog,
+  source: RecordSource | undefined,
+  workroom: string,
+  facts: StallFacts,
+  nowMs: number,
+): WaitNudgeAnswer {
+  const read = readerOf(catalog, source, stallReadsOf(catalog))
+  const keys = new Set(userWaitsIn(catalog, read, workroom, facts).map(w => w.key))
+  const answered = mailsInOrder(read.find(MAIL.id, [])).flatMap(m => {
+    if (m.mail !== WAIT_NUDGE_MAIL.id) return []
+    const p = waitNudgeMailOf(m.props)
+    return p && p.workroom === workroom && !p.answeredAt && p.waits.every(w => !keys.has(w.key)) ? [m.id] : []
+  })
+  const called = msOf(facts.calledAt)
+  if (!facts.alive || Number.isNaN(called) || nowMs - called < WAIT_NUDGE_AFTER_MS) return { answered }
+  const state = waitStateIn(catalog, read, workroom, facts)
+  if (state.kind !== "waiting-user") return { answered }
+  const record = workroomIn(read, workroom)
+  const nudged = new Set(record?.nudgedWaits ?? [])
+  if (!record || state.waits.every(w => nudged.has(w.key))) return { answered }
+  return {
+    answered,
+    nudge: {
+      workroom,
+      room: record.name,
+      work: state.work,
+      workTitle: workTitleOf(catalog, read, state.work),
+      minutes: Math.floor((nowMs - called) / 60_000),
+      waits: [...state.waits] as UserWait[],
+    },
+  }
+}

@@ -199,6 +199,7 @@ import {
   TELL_AI,
 } from "./note"
 import { TOUR_END_ASK, TOUR_KEY_SCOPE, TOUR_KEYS, TOUR_MOVE, TOUR_RUN } from "./tour-run"
+import { WAIT_NUDGE_MAIL } from "./wait-nudge/mail"
 
 export type { QuickActions, QuickPerform } from "./note"
 
@@ -934,7 +935,7 @@ export const BASE = defineBuiltin(
       FOLLOW_MAILBOX_LIMIT,
       FOLLOW_FIX_REQUEST,
     ],
-    mails: [MAIL_LETTER, MAIL_PROPOSAL, QUESTION_MAIL, CLOSE_REQUEST_MAIL],
+    mails: [MAIL_LETTER, MAIL_PROPOSAL, QUESTION_MAIL, CLOSE_REQUEST_MAIL, WAIT_NUDGE_MAIL],
     subjects: [
       WORKROOM,
       PARTICIPANT,
@@ -1360,6 +1361,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:proposal": typeof MAIL_PROPOSAL
     "@matomezu/base:question-mail": typeof QUESTION_MAIL
     "@matomezu/base:close-request-mail": typeof CLOSE_REQUEST_MAIL
+    "@matomezu/base:wait-nudge": typeof WAIT_NUDGE_MAIL
   }
   interface ToolTable {
     "@matomezu/base:select": typeof SELECT_TOOL
