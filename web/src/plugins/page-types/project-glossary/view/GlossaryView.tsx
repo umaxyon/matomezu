@@ -1,0 +1,152 @@
+// プロジェクト用語集のページのビュー: 題の行に名前と、見せている用語集を隠す（Off にする）スイッチ。続けて、分類ごとの用語の表（列は用語・意味）と、
+// 「使わない言葉」の一覧（語と代わりの案内）。書ける者（利用者）には、行ごとの ✎（直す・消すダイアログ）と、足すボタンを出す。出すかは、アクションに問う
+import { NO_BOOK } from "../../../../plugin-api"
+import {
+  NO_BACKYARD_ENTRY,
+  useActions,
+  useAllowedOn,
+  useBackyardEntry,
+  useMessages,
+  useSettings,
+  useShownBook,
+  useShownPage,
+} from "../../../../plugin-api/ui"
+import { EmojiText, Switch } from "../../../base/ui"
+import { BANNED_SET, GLOSSARY_SWITCH, TERM_SET } from "../actions"
+import { BANNED_DIALOG, TERM_DIALOG } from "../dialogs"
+import { bannedOf, isGlossaryPage, NO_CATEGORY, PROJECT_SUBJECT, type Term, termGroupsOf, termsOf } from "../glossary"
+import { kit } from "../kit"
+import styles from "./GlossaryView.module.css"
+
+export function GlossaryView() {
+  const page = useShownPage()
+  if (typeof page !== "object" || !isGlossaryPage(page)) return null
+  return <Glossary page={page as Readonly<Record<string, unknown>> & { id: string; title: string }} />
+}
+
+function Glossary({ page }: { page: Readonly<Record<string, unknown>> & { id: string; title: string } }) {
+  const t = useMessages(kit)
+  const { lang } = useSettings()
+  const { openDialog } = useActions()
+  const terms = termsOf(page)
+  const banned = bannedOf(page)
+  // 書けるか（中身はまだ決まらないので「-」で問う）
+  const termWritable = useAllowedOn(TERM_SET.id, { term: "-", meaning: "", category: "" }, { page: page.id }).ok
+  const bannedWritable = useAllowedOn(BANNED_SET.id, { word: "-", instead: "" }, { page: page.id }).ok
+  const editTerm = termWritable ? (term?: string) => openDialog(TERM_DIALOG.id, { page: page.id, term }) : undefined
+  const editBanned = bannedWritable
+    ? (one?: string) => openDialog(BANNED_DIALOG.id, { page: page.id, banned: one })
+    : undefined
+  return (
+    <div className={styles.glossary}>
+      <div className={styles.column}>
+        <div className={styles.head}>
+          <h2 className={styles.title}>
+            <EmojiText text={page.title} />
+          </h2>
+          <OffSwitch />
+        </div>
+        {terms.length === 0 ? <p className={styles.empty}>{t("No terms yet")}</p> : null}
+        {termGroupsOf(terms, lang).map(group => (
+          <TermGroup key={group.category} category={group.category} terms={group.terms} onEdit={editTerm} />
+        ))}
+        {editTerm ? (
+          <button type="button" className={styles.add} onClick={() => editTerm()}>
+            ＋ {t("Add a term")}
+          </button>
+        ) : null}
+        <h3 className={styles.section}>{t("Words not to use")}</h3>
+        {banned.length === 0 ? <p className={styles.empty}>{t("None")}</p> : null}
+        <table className={styles.table}>
+          <tbody>
+            {banned.map(b => (
+              <tr key={b.id}>
+                <td className={styles.term}>
+                  <EmojiText text={b.word} />
+                </td>
+                <td className={styles.meaning}>
+                  <EmojiText text={b.instead} />
+                </td>
+                <EditCell label={t("Edit word not to use")} onEdit={editBanned && (() => editBanned(b.id))} />
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {editBanned ? (
+          <button type="button" className={styles.add} onClick={() => editBanned()}>
+            ＋ {t("Add a word not to use")}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+// 分類 1 つの見出しと、その用語の表
+function TermGroup({
+  category,
+  terms,
+  onEdit,
+}: {
+  category: string
+  terms: readonly Term[]
+  onEdit: ((term: string) => void) | undefined
+}) {
+  const t = useMessages(kit)
+  return (
+    <section className={styles.group}>
+      <h3 className={styles.category}>{category === NO_CATEGORY ? t("No category") : <EmojiText text={category} />}</h3>
+      <table className={styles.table}>
+        <tbody>
+          {terms.map(term => (
+            <tr key={term.id}>
+              <td className={styles.term}>
+                <EmojiText text={term.term} />
+              </td>
+              <td className={styles.meaning}>
+                <EmojiText text={term.meaning} />
+              </td>
+              <EditCell label={t("Edit term")} onEdit={onEdit && (() => onEdit(term.id))} />
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  )
+}
+
+// 行の右の ✎（書けない者には空のセル）
+function EditCell({ label, onEdit }: { label: string; onEdit: (() => void) | undefined }) {
+  return (
+    <td className={styles.edit}>
+      {onEdit ? (
+        <button type="button" title={label} aria-label={label} onClick={onEdit}>
+          ✎
+        </button>
+      ) : null}
+    </td>
+  )
+}
+
+// 題の行のスイッチ: 見えている用語集なので入っていて、押すと隠す（確かめない）。プロジェクト情報のブックのページで、切り替えられる者にだけ出す
+function OffSwitch() {
+  const t = useMessages(kit)
+  const book = useShownBook()
+  const entry = useBackyardEntry(book)
+  const project =
+    book !== NO_BOOK && entry !== NO_BACKYARD_ENTRY && entry.workKey.subject === PROJECT_SUBJECT
+      ? entry.workKey.id
+      : "-"
+  const allowed = useAllowedOn(GLOSSARY_SWITCH.id, { project, state: "off" }).ok && project !== "-"
+  const { perform } = useActions()
+  if (!allowed) return null
+  return (
+    <Switch
+      label={t("Project glossary")}
+      checked
+      onChange={on => {
+        if (!on) perform(GLOSSARY_SWITCH.id, { project, state: "off" })
+      }}
+    />
+  )
+}

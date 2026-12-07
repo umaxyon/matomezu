@@ -121,10 +121,17 @@ export function hiddenNoLongerIn(was: Library, now: Library): ReadonlySet<string
 }
 
 // 書庫が was から now に変わるときの、隠しページを無い物にした前と後（どちらかで隠した物は、前と後のどちらからも除く。隠す・戻すのは、無い物の変わりなので見せない）。
-// 認可ステップの守らせること（keeps）と、ブック・ページを見るフォローステップには、これを渡す
+// 認可ステップの守らせること（keeps）と、ブック・ページを見るフォローステップには、これを渡す。
+// 前と後で同じ値のフォルダの行は、後でも前と同じ値にする（変わっていないブックを、変わった物として確かめない）
 export function shownBetween(was: Library, now: Library): [Library, Library] {
   const before = hiddenIdsOf(was)
   const after = hiddenIdsOf(now)
   const ids = after.size === 0 ? before : before.size === 0 ? after : new Set([...before, ...after])
-  return [withoutIds(was, ids), withoutIds(now, ids)]
+  const shownWas = withoutIds(was, ids)
+  const shownNow = withoutIds(now, ids)
+  if (shownNow === now) return [shownWas, shownNow]
+  const folders: Record<string, Folders[string]> = {}
+  for (const [id, row] of Object.entries(shownNow.folders))
+    folders[id] = now.folders[id] === was.folders[id] ? (shownWas.folders[id] ?? row) : row
+  return [shownWas, { pages: shownNow.pages, folders }]
 }

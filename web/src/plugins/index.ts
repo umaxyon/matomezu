@@ -17,6 +17,7 @@ import { FLOWCHART_PLUGIN } from "./page-types/flowchart"
 import { HTML_PLUGIN } from "./page-types/html"
 import { IMAGE_PLUGIN } from "./page-types/image"
 import { MARKDOWN_PLUGIN } from "./page-types/markdown"
+import { PROJECT_GLOSSARY_PLUGIN } from "./page-types/project-glossary"
 import { QUESTION_PLUGIN } from "./page-types/question"
 import { RELEASE_NOTES_PLUGIN } from "./page-types/release-notes"
 import { SLIDE_PAGE_PLUGIN } from "./page-types/slide-page"
@@ -48,6 +49,7 @@ export const BUILTIN = [
   IMAGE_PLUGIN,
   RELEASE_NOTES_PLUGIN,
   WORKROOM_NOTE_PLUGIN,
+  PROJECT_GLOSSARY_PLUGIN,
   TASKBOARD_PLUGIN,
   NETWORK_PLUGIN,
   EMOJI_PLUGIN,

@@ -1,0 +1,101 @@
+/* ステージいっぱいの入れ物（中を上下にスクロールする） */
+.glossary {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: var(--theme-surface);
+  color: var(--theme-text);
+  cursor: default;
+}
+/* 読む幅の列: 最大の幅で真ん中に寄せ、紙の色の面に（ノート・リリースノートと同じ） */
+.column {
+  box-sizing: border-box;
+  max-width: 880px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 16px 28px 32px;
+  border-inline: 1px solid color-mix(in srgb, var(--theme-text) 20%, transparent);
+  background: var(--theme-paper);
+}
+/* 題の行: 名前と、右にスイッチ */
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--theme-text) 20%, transparent);
+}
+.title {
+  margin: 0;
+  font-size: 1.05em;
+  font-weight: 600;
+}
+.empty {
+  color: color-mix(in srgb, var(--theme-text) 60%, transparent);
+}
+.group + .group {
+  margin-top: 12px;
+}
+.category,
+.section {
+  margin: 8px 0 4px;
+  font-size: 1em;
+  font-weight: 600;
+}
+.section {
+  margin-top: 24px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid color-mix(in srgb, var(--theme-text) 20%, transparent);
+}
+/* 表: 用語（語）・意味（代わりの案内）・✎ */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table td {
+  padding: 3px 4px;
+  vertical-align: top;
+  border-bottom: 1px solid color-mix(in srgb, var(--theme-text) 8%, transparent);
+}
+.table tr:hover td {
+  background: color-mix(in srgb, var(--theme-text) 6%, transparent);
+}
+.term {
+  width: 30%;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.meaning {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.edit {
+  width: 1.6em;
+  text-align: end;
+}
+.edit button,
+.add {
+  padding: 0 4px;
+  border: none;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.edit button:hover,
+.add:hover {
+  background: color-mix(in srgb, var(--theme-text) 10%, transparent);
+}
+.add {
+  margin-top: 8px;
+  color: var(--theme-accent);
+}
+/* 書くダイアログ */
+.field {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+}
