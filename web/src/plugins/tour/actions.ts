@@ -9,6 +9,7 @@ import {
   readsMailSender,
   SPOTS_FIT,
   TOUR_SPOTS_AI_DESCRIPTION,
+  tourSpotsArgs,
   tourSpotsRefused,
   workroomNameIn,
 } from "../base"
@@ -32,6 +33,7 @@ export const TOUR_OFFER = kit.defineAction({
   target: MAIL.id,
   reads: (_, actor) => readsMailSender(actor),
   args: z.strictObject({ title: TourMailSchema.shape.title, spots: TourMailSchema.shape.spots }),
+  describeArgs: catalog => z.strictObject({ title: TourMailSchema.shape.title, spots: tourSpotsArgs(catalog) }),
   run: (now, args, ctx) => {
     if (now !== "none") return { declined: "this sends a new tour mail: leave on out" }
     if (!isAI(ctx.actor) || workroomOfActor(ctx.actor) === NO_WORKROOM)

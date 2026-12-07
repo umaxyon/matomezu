@@ -1,4 +1,4 @@
-// ツアースポット: ツアーの 1 つ分。吹き出しの文 text と、指す物（ブックの中の場所か、画面の部品のランドマークか、指さない）。
+// ツアースポット: ツアーの 1 つ分。吹き出しの文 text と、指す物（ブックの中の場所か、matomezu 外観枠の物のランドマークか、指さない）。
 // ツアーはスポットの並びで、前から順に見せる。指す物が今の画面に無ければ、吹き出しだけを窓の真ん中に出して続ける
 import { z } from "zod"
 import type { CoreCatalog } from "../../../core/core-catalog"
@@ -18,8 +18,9 @@ const BOOK_SPOT = z.strictObject({
   page: idRef(z.string().min(1)).optional(),
   ids: z.array(z.string().min(1)).min(1).optional(),
 })
-// 画面の部品を、ランドマーク（列挙 landmark の値の id）で指す
-const LANDMARK_SPOT = z.strictObject({ text: TEXT, landmark: z.string().min(1) })
+// matomezu 外観枠の物を、ランドマーク（列挙 landmark の値の id）で指す
+const LANDMARK_NAME = z.string().min(1)
+const LANDMARK_SPOT = z.strictObject({ text: TEXT, landmark: LANDMARK_NAME })
 // 何も指さない（吹き出しだけを窓の真ん中に出す）
 const TEXT_SPOT = z.strictObject({ text: TEXT })
 
@@ -30,10 +31,21 @@ export type TourSpot = z.output<typeof TourSpotSchema>
 export const isLandmarkSpot = (s: TourSpot): s is z.output<typeof LANDMARK_SPOT> => "landmark" in s
 export const isBookSpot = (s: TourSpot): s is z.output<typeof BOOK_SPOT> => "book" in s
 
-// スポットの並び spots を受ける前に断る理由（受けてよければ null）: 物をページを言わずに指す・機能台帳に無いランドマークを指す。
-// ブックとページが在るか、物がページに在るかは、見せるときに確かめる（無ければ吹き出しだけで続ける）
 // スポットの並びに断る所が無いときの値
 export const SPOTS_FIT: unique symbol = Symbol("spots fit")
+
+// AI に見せるスポットの並びの形: ランドマークの説明に、機能台帳の値の id と aiDescription を並べる（スポットを受けるアクションの describeArgs）
+export function tourSpotsArgs(catalog: Pick<CoreCatalog, "enumValues" | "enums">) {
+  const values = enumValuesOf(catalog, LANDMARK.id).map(v => `${v.id}: ${v.aiDescription}`)
+  const landmark = LANDMARK_NAME.describe(`One of the landmarks:\n${values.join("\n")}`)
+  return z
+    .array(z.union([BOOK_SPOT, z.strictObject({ text: TEXT, landmark }), TEXT_SPOT]))
+    .min(1)
+    .max(MAX_SPOTS)
+}
+
+// スポットの並び spots を受ける前に断る理由（受けてよければ SPOTS_FIT）: 物をページを言わずに指す・機能台帳に無いランドマークを指す。
+// ブックとページが在るか、物がページに在るかは、見せるときに確かめる（無ければ吹き出しだけで続ける）
 
 export function tourSpotsRefused(
   catalog: Pick<CoreCatalog, "enumValues" | "enums">,

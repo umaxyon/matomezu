@@ -246,6 +246,7 @@ export {
   useHostStatus,
   useImportAsset,
   useInPlaceInput,
+  useLandmarkRef,
   useLeftSidePanel,
   useLoadedPluginFile,
   useMailboxScreen,

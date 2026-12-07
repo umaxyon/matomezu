@@ -1,6 +1,6 @@
 // ツアー郵便（@matomezu/tour）: AI が tour-offer でツアーを郵便で送り、利用者が初めて終えたとき tour-report が終わり方を残して送った AI に知らせる。
 // 送った AI は、初めて終えるまで利用者を待つ。tour-withdraw で取り下げると見られなくなる。郵便を書く決まり（自分の種類だけ・props だけ・消せない）と、
-// 外のプラグインが足しても郵便箱の上限を base のフォローステップが守ること
+// base 以外のプラグインが足しても郵便箱の上限を base のフォローステップが守ること
 import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
@@ -127,7 +127,7 @@ test("送った AI が取り下げると押せない今になり、待つのを�
   expect(props(id).state).toBe("withdrawn")
 })
 
-test("外のプラグインが足しても、郵便箱は 200 通まで（base のフォローステップが古い既読から消す）", () => {
+test("base 以外のプラグインが足しても、郵便箱は 200 通まで（base のフォローステップが古い既読から消す）", () => {
   const { offer, mails, get, set } = world()
   const old = Array.from({ length: 200 }, (_, i) => ({
     id: `m${i}`,

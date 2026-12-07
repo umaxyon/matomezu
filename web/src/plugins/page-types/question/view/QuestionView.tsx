@@ -479,7 +479,6 @@ function useOpenablePage(
   return { found: at === NO_PAGE ? NO_PAGE : at.page, choice }
 }
 
-// 説明のページを開くリンク: ページのタイプのアイコンと題を札にして出す（押すと開く）。そのページが無ければ、無いと出す
 // 問いのツアーを始めるボタン（ツアーが無ければ出さない）。ツアーの終わりは、どこにも返さない
 function TourButton({ page }: { page: ItemPage }) {
   const t = useMessages(kit)
@@ -512,6 +511,7 @@ function TourButton({ page }: { page: ItemPage }) {
   )
 }
 
+// 説明のページを開くリンク: ページのタイプのアイコンと題を札にして出す（押すと開く）。そのページが無ければ、無いと出す
 function Detail({ book, page }: { book: string; page: string }) {
   const t = useMessages(kit)
   const ui = useUiCatalog()

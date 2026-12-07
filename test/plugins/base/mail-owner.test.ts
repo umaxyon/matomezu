@@ -1,4 +1,4 @@
-// 郵便を書く決まり（認可ステップ mail-kind-owner）: base の外のプラグインのアクションは、自分のプラグインが定義した種類の郵便だけを足し、
+// 郵便を書く決まり（認可ステップ mail-kind-owner）: base 以外のプラグインのアクションは、自分のプラグインが定義した種類の郵便だけを足し、
 // その種類が決める中身（props）だけを直せる。消せない。base のアクションと、郵便でないレコードは問わない
 import { expect, test } from "bun:test"
 import { MAIL_KIND_OWNER } from "../../../web/src/plugins/base/mail/owner"
@@ -19,19 +19,19 @@ const AI = { kind: "ai", workroom: { id: "r1" } }
 const keeps = (action: string, before: unknown, after: unknown, subject: string = MAIL.id, actor: unknown = AI) =>
   MAIL_KIND_OWNER.keeps?.({ kind: "record", action: { id: action }, actor, subject, before, after } as never)
 
-test("外のプラグインは、自分の種類の郵便を足し、props だけを直せる", () => {
+test("base 以外のプラグインは、自分の種類の郵便を足し、props だけを直せる", () => {
   expect(keeps("@ex/tour:offer", "none", mail(OWN))).toBe(true)
   expect(keeps("@ex/tour:withdraw", mail(OWN), mail(OWN, { props: { n: 2 } }))).toBe(true)
 })
 
-test("外のプラグインは、ほかの種類の郵便を足せず、種類を替えられず、props の外を直せず、消せない", () => {
+test("base 以外のプラグインは、ほかの種類の郵便を足せず、種類を替えられず、props の外を直せず、消せない", () => {
   expect(keeps("@ex/tour:offer", "none", mail("@matomezu/base:letter"))).toBe(false)
   expect(keeps("@ex/tour:offer", mail("@matomezu/base:letter"), mail(OWN))).toBe(false)
   expect(keeps("@ex/tour:offer", mail(OWN), mail(OWN, { seenAt: "t2" }))).toBe(false)
   expect(keeps("@ex/tour:offer", mail(OWN), "removed")).toBe(false)
 })
 
-test("外のプラグインが足す郵便は、送り手が行った者と合い、見た印を持たない", () => {
+test("base 以外のプラグインが足す郵便は、送り手が行った者と合い、見た印を持たない", () => {
   expect(
     keeps("@ex/tour:offer", "none", mail(OWN, { sender: { participant: "p", workroom: "r1", bird: "inko" } })),
   ).toBe(true)
