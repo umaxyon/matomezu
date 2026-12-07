@@ -788,6 +788,7 @@ test("matomezu/ui が出す名前", () => {
     "useReadPluginState",
     "useReadStageView",
     "useRecord",
+    "useRecordAnnotationsOf",
     "useRecordEditLock",
     "useRecordReader",
     "useRecords",

@@ -3,12 +3,14 @@ import type { PresentationViewDef } from "../../../../plugin-api/ui"
 import { defineWidget } from "../../../../plugin-api/ui"
 import { kit } from "../kit"
 import { TERM_PROPOSALS_SCREEN } from "../screen"
+import { AdoptAllDialog } from "./AdoptAllDialog"
 import { GlossaryView } from "./GlossaryView"
 import { ProposalsScreen } from "./ProposalsScreen"
 import { BannedDialog, TermDialog } from "./RowDialogs"
 import { SettingsRow } from "./SettingsRow"
 
 export const GLOSSARY_VIEW = { view: GlossaryView } as const satisfies PresentationViewDef
+export const ADOPT_ALL_DIALOG_VIEW = AdoptAllDialog
 export const TERM_DIALOG_VIEW = TermDialog
 export const BANNED_DIALOG_VIEW = BannedDialog
 

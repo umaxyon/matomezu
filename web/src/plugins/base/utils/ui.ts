@@ -1,5 +1,6 @@
 // プラグインに公開する共通の処理のうち見た目の物（フックなど）: ここで書き出した物は、プラグイン API の入口 matomezu/ui からそのまま出る
 
+export { useRecordAnnotationsOf } from "./annotation-hooks"
 export { type MarqueeText, NO_MARQUEE, useArrivalMarquee } from "./arrival-marquee"
 export { Band } from "./Band"
 export { BookIcon, BookOpenIcon } from "./book-icons"
