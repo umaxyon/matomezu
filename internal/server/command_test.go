@@ -12,7 +12,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
-// 利用者が打つ名前は、画面の index.html の meta（画面 cookie が無くても読める）と、参加の手順・更新を頼む文に入る。渡されなければ matomezu
+// 利用者が打つ名前は、画面の index.html の meta（画面 cookie が無くても読める）と、参加の手順に入る。渡されなければ matomezu
 func TestTheCommandGoesToTheScreenAndTheAI(t *testing.T) {
 	t.Parallel()
 	eng, err := engine.New()

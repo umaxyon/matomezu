@@ -108,6 +108,11 @@ test("上げられなければ、その事とログとコマンドを出し、�
   expect(within(panel()).getByText("npm error E404")).toBeTruthy()
   await press("ログを見る")
   expect(within(panel()).queryByText("npm error E404")).toBeNull()
+  // 別の窓で更新し直しても、前のログは残らない
+  await press("ログを見る")
+  act(() => tell("running"))
+  act(() => tell("failed"))
+  expect(within(panel()).queryByText("npm error E404")).toBeNull()
 })
 
 test("常駐に頼めなければ、更新できなかったとコマンドを出す（ログは無い）", async () => {

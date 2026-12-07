@@ -16,7 +16,7 @@ export const NO_UPDATE_STATUS = "none"
 export const NO_LATEST = "none"
 // まだ確かめていないときの値
 export const NOT_CHECKED = "none"
-// まだ AI に版を上げるよう頼んでいないときの値（頼む道は無くなったので、askedAt はいつもこの値）
+// まだ AI に版を上げるよう頼んでいないときの値（askedAt の値）
 export const NOT_ASKED = "none"
 // 画面から版を上げられないときの値（入れた道具を見分けられない）
 export const NO_UPDATE_RUN = "none"
