@@ -53,12 +53,9 @@ export const ADMIN_SUCCESSOR = "successor"
 // 管理者の印の値 workroom がワークルームの id か（none と後任待ちは違う）
 export const pointsAtWorkroom = (workroom: string): boolean => workroom !== "none" && workroom !== ADMIN_SUCCESSOR
 
-// 管理者の印（ADMIN_MARK のレコード。無い・none・後任待ち・ワークルームが無ければ undefined）が指す、ワークルームの id
-export function adminRoomOf(
-  mark: { workroom: string } | undefined,
-  rooms: readonly Pick<Workroom, "id">[],
-): string | undefined {
-  return mark && pointsAtWorkroom(mark.workroom) && rooms.some(r => r.id === mark.workroom) ? mark.workroom : undefined
+// 管理者の印（ADMIN_MARK のレコード。無い・none・後任待ちなら undefined）が指す、ワークルームの id
+export function adminRoomOf(mark: { workroom: string } | undefined): string | undefined {
+  return mark && pointsAtWorkroom(mark.workroom) ? mark.workroom : undefined
 }
 
 export function workroomRows(input: {

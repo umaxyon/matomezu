@@ -3,7 +3,7 @@
 // 完了で未記入になる事と、完了のレーンから出して外れる事は止めない（ticket-complete・ticket-update は誰でも行える）。アノテーションはブックの中身ではないので止めない
 import { isUser, type PermissionInput, workroomOfActor } from "../../../plugin-api"
 
-import { adminWorkroomIn, READS_ADMIN, READS_WORKROOM_KEYS } from "../../base"
+import { adminWorkroomIn, READS_ADMIN } from "../../base"
 import { kit } from "../kit"
 import { TICKET } from "../ticket"
 import { PROJECT_INFO } from "./project-info"
@@ -31,7 +31,7 @@ export const RELEASE_NOTE_WRITERS = kit.definePermission({
   title: "Release note writers",
   aiDescription:
     "only the user and the administrator's workroom write the release notes (a ticket's line and the books of the project info folder); you can read them",
-  readsSubjects: () => [READS_ADMIN.subject, READS_WORKROOM_KEYS.subject],
+  readsSubjects: () => [READS_ADMIN.subject],
   denies: (q, input) =>
     (q.kind === "page" || q.kind === "folder") &&
     q.action.target !== "annotations" &&

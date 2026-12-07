@@ -39,34 +39,26 @@ export const ADMIN_MARK = kit.defineSubject({
 // 管理者の印を読むアクションが reads に足す物（印は全体に 1 件）
 export const READS_ADMIN: RecordRead = { subject: ADMIN_MARK.id, where: [] }
 
-// 管理者のワークルームの id（印が無い・none・指す先のワークルームが無ければ NO_WORKROOM。決め方は adminRoomOf）。
-// ctx は READS_ADMIN と READS_WORKROOM_KEYS を読んだアクションの文脈
-export function adminWorkroom(ctx: Pick<ActionContext, "records" | "keys">): string {
+// 管理者のワークルームの id（印が無い・none・後任待ちなら NO_WORKROOM。決め方は adminRoomOf）。ctx は READS_ADMIN を読んだアクションの文脈
+export function adminWorkroom(ctx: Pick<ActionContext, "records">): string {
   const mark = Object.values(ctx.records?.[ADMIN_MARK.id] ?? {}).flatMap(m => {
     const read = ADMIN_MARK.record.safeParse(m)
     return read.success ? [read.data] : []
   })[0]
-  return (
-    adminRoomOf(
-      mark,
-      Object.keys(ctx.keys?.[WORKROOM.id] ?? {}).map(id => ({ id })),
-    ) ?? NO_WORKROOM
-  )
+  return adminRoomOf(mark) ?? NO_WORKROOM
 }
 
-// 読み口 read（ADMIN_MARK と WORKROOM を読める物。認可ステップの input.read など）で、管理者のワークルームの id（決め方は adminWorkroom と同じ。無ければ NO_WORKROOM）
+// 読み口 read（ADMIN_MARK を読める物。認可ステップの input.read など）で、管理者のワークルームの id（決め方は adminWorkroom と同じ。無ければ NO_WORKROOM）
 export function adminWorkroomIn(read: RecordReader): string {
   const mark = read.find(ADMIN_MARK.id, []).flatMap(m => {
     const parsed = ADMIN_MARK.record.safeParse(m)
     return parsed.success ? [parsed.data] : []
   })[0]
-  if (!mark || !pointsAtWorkroom(mark.workroom) || read.record(WORKROOM.id, mark.workroom) === "none")
-    return NO_WORKROOM
-  return mark.workroom
+  return adminRoomOf(mark) ?? NO_WORKROOM
 }
 
-// actor が、管理者のワークルーム（adminWorkroom）に入っている AI か。ctx は READS_ADMIN と READS_WORKROOM_KEYS を読んだアクションの文脈
-export function isAdminActor(actor: Actor, ctx: Pick<ActionContext, "records" | "keys">): boolean {
+// actor が、管理者のワークルーム（adminWorkroom）に入っている AI か。ctx は READS_ADMIN を読んだアクションの文脈
+export function isAdminActor(actor: Actor, ctx: Pick<ActionContext, "records">): boolean {
   const id = workroomOfActor(actor)
   return id !== NO_WORKROOM && adminWorkroom(ctx) === id
 }

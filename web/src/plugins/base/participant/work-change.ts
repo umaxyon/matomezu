@@ -108,10 +108,6 @@ export const FOLLOW_WORK_CHANGED: FollowStepDef = {
         const mark = ADMIN_MARK.record.safeParse(m)
         return mark.success ? [mark.data] : []
       })[0],
-      read.find(WORKROOM.id, []).flatMap(r => {
-        const id = (r as { id?: unknown }).id
-        return typeof id === "string" ? [{ id }] : []
-      }),
     )
     const told = rooms.filter(r => r.id !== admin)
     if (admin !== undefined && told.length > 0)
