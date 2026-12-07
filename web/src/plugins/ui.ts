@@ -156,7 +156,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/network:settings",
       "@matomezu/base:settings-update",
     ],
-    "@matomezu/base:system-folder-view": ["@matomezu/base:scrap-tray-view"],
+    "@matomezu/base:system-folder-view": ["@matomezu/base:scrap-tray-view", "@matomezu/base:examples-view"],
     "@matomezu/base:mail-actions": [
       "@matomezu/base:proposal-actions",
       "@matomezu/base:close-request-actions",
@@ -218,6 +218,12 @@ export const DEFAULT_LAYOUT = defineLayout({
     tail: ["@matomezu/base:page-book-settings"],
   },
   contextMenus: {
+    "@matomezu/markdown:pane-context": [
+      "@matomezu/markdown:pane-show-source",
+      "@matomezu/markdown:pane-split-row",
+      "@matomezu/markdown:pane-split-column",
+      "@matomezu/markdown:pane-show-rendered",
+    ],
     "@matomezu/paper:paper-context": ["@matomezu/paper:paper-paste-at", "-", "@matomezu/flowchart:page-align"],
     "@matomezu/dir:node-context": [
       "@matomezu/dir:node-settings",

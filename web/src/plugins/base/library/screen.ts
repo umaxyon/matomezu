@@ -5,7 +5,6 @@
 import { z } from "zod"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { UNREADABLE_ID } from "../../../core/folders"
-import { systemFolderOf } from "../../../core/folders-tree"
 import { holdsNewReference } from "../../../core/references"
 import { type Actions, SCREEN_REFUSED } from "../../../store/actions"
 import {
@@ -27,9 +26,10 @@ import { closeInLowerRow, expandLowerRow, openInLowerRow, stageAboveLower } from
 import { splitOf } from "../window/split"
 import { choosingNow } from "./choosing"
 import { entryPlaceOf, type LibraryPlace, NO_LIBRARY_PLACE } from "./open-target"
-import { shownRecordRowsOf } from "./shown-records"
+import { shownRowsOf } from "./shown-row-defs"
 import { libraryShownOf, libraryShownReadsOf } from "./shown-rows"
 import { LIBRARY_APPEARANCE, LIBRARY_CHOOSING, LIBRARY_FOLDER, LIBRARY_PICKED, LIBRARY_QUERY } from "./state"
+import { systemFolderIdOf } from "./system-folders"
 
 export const LIBRARY_SCREEN = kit.defineScreen({
   shownToVisitors: true,
@@ -84,7 +84,7 @@ const placeOf = (ctx: ScreenCommandContext, args: unknown): LibraryPlace | typeo
         libraryShownOf(
           ctx.catalog,
           workdesksOf(ctx.catalog, ctx.read, ctx.folders),
-          shownRecordRowsOf(ctx.catalog, ctx.read),
+          shownRowsOf(ctx.catalog, ctx.read),
         ),
       )
     : NO_LIBRARY_PLACE
@@ -115,7 +115,7 @@ const systemFolderArgs = z.strictObject({ systemFolder: z.string().min(1) })
 const systemFolderRowOf = (ctx: ScreenCommandContext, args: unknown): string | undefined => {
   const parsed = systemFolderArgs.safeParse(args)
   if (!parsed.success) return undefined
-  return Object.values(ctx.folders).find(f => systemFolderOf(f) === parsed.data.systemFolder)?.id
+  return systemFolderIdOf(ctx.folders, parsed.data.systemFolder)
 }
 
 export const LIBRARY_SYSTEM_FOLDER_OPEN = kit.defineScreenCommand({
@@ -242,9 +242,9 @@ function expandLibrary(store: Store, screens: readonly Arranged[], value: unknow
   expandLowerRow(store, library)
 }
 
-// システムフォルダの下に映すレコードの行で、その持ち主が名乗ったコマンド command（開く・消す。shown-records.ts）を、呼ばれたスクリーンから呼ぶ
-export function runRecordCommand(ctx: ScreenCommandContext, a: CommandActions, command: string, record: string): void {
+// システムフォルダの下に映す行で、その持ち主が名乗ったコマンド command（開く・消す。shown-row-defs.ts）を、呼ばれたスクリーンから呼ぶ
+export function runShownRowCommand(ctx: ScreenCommandContext, a: CommandActions, command: string, row: string): void {
   // 名乗りの id は実行時に決まるので、引数の形はそのコマンドが accepts で確かめる
   const call = storeActionsOf(a).command as (at: string, id: string, args: unknown) => boolean
-  call(calledScreenIdOf(ctx), command, { record })
+  call(calledScreenIdOf(ctx), command, { record: row })
 }

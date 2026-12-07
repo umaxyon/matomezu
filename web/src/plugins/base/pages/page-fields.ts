@@ -1,7 +1,7 @@
 // タイプがページに足したフィールド（fields。ツリーの根など）: base のアクション page-add・page-update が fields（フィールドの名前 → 値）で受け付ける。
 // 受け方はタイプが決められる（pageFieldsInput。作るとき・直すときごとに、受ける形と、ページへの書き方）。決めていなければ、base は中身を解釈せず、
 // タイプのフィールドの形で確かめて、書いたフィールドを丸ごと替える。書いたあとのページがタイプの形に合うかは、ブックのデータの形が確かめる。
-// AI には、タイプごとの受ける形を引数の形に入れて見せる（fieldsArgs）
+// AI には、タイプごとの受ける形をページのタイプの全文で見せる（fieldsShapeOf。engine/ai-catalog.ts）。アクションの引数の id の入る所は、全部のタイプの形で辿る（fieldsIdShape）
 
 import { z } from "zod"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
@@ -45,7 +45,7 @@ function defaultArgs(catalog: CoreCatalog, type: string): z.ZodObject | null {
 const wayOf = (catalog: CoreCatalog, type: string, of: FieldsOf) => pageType(catalog, type).pageFieldsInput?.[of]
 
 // タイプ type のページの、作るとき・直すときに受ける形（フィールドの無いタイプは null）
-function fieldsArgsOf(catalog: CoreCatalog, type: string, of: FieldsOf): z.ZodObject | null {
+export function fieldsShapeOf(catalog: CoreCatalog, type: string, of: FieldsOf): z.ZodObject | null {
   const args = wayOf(catalog, type, of)?.args
   return (typeof args === "function" ? args(catalog) : args) ?? defaultArgs(catalog, type)
 }
@@ -59,10 +59,10 @@ export function writeFields<P extends Page>(
   makeId: () => string,
 ): { page: P; result?: unknown } | Declined {
   if (fields === undefined) return { page }
-  const args = fieldsArgsOf(catalog, page.type, of)
+  const args = fieldsShapeOf(catalog, page.type, of)
   if (!args) return { declined: `fields: ${page.type} pages have no fields` }
   const parsed = args.safeParse(fields)
-  if (!parsed.success) return fieldsDeclined(parsed.error.issues)
+  if (!parsed.success) return fieldsDeclined(parsed.error.issues, page.type, of)
   const way = wayOf(catalog, page.type, of)
   if (!way) return { page: { ...page, ...parsed.data } }
   const written = way.write(page as Readonly<Record<string, unknown>>, parsed.data, makeId)
@@ -76,22 +76,22 @@ export function writeFields<P extends Page>(
   return { page: { ...page, ...written.fields }, result: written.result }
 }
 
-// フィールドの形に合わなかった所 issues の、AI への断り
-function fieldsDeclined(issues: readonly z.core.$ZodIssue[]): Declined {
+// フィールドの形に合わなかった所 issues の、AI への断り。タイプ type の形を読む先を添える（AI がタイプの全文を読まずに送ったときも、次は読んでから送れる）
+function fieldsDeclined(issues: readonly z.core.$ZodIssue[], type: string, of: FieldsOf): Declined {
   const reasons = issues.map(issue => {
     const at = ["fields", ...issue.path.map(String)].join(".")
     return issue.code === "unrecognized_keys"
       ? `${at} does not take ${issue.keys.join(", ")}`
       : `${at}: ${issue.message}`
   })
-  return { declined: reasons.join("; ") }
+  return { declined: `${reasons.join("; ")} (fields.${of} of the page type: read with actions ids [${type}])` }
 }
 
-// AI に見せる fields の形: フィールドを足したタイプごとの、作るとき・直すときに受ける形のどれか（説明にタイプの id）
-export function fieldsArgs(catalog: CoreCatalog, of: FieldsOf): z.ZodType {
+// アクションの引数の fields の id の入る所を辿る形: フィールドを足したタイプごとの、作るとき・直すときに受ける形のどれか（AI には見せない）
+export function fieldsIdShape(catalog: CoreCatalog, of: FieldsOf): z.ZodType {
   const each = [...catalog.pageTypes.values()].flatMap(t => {
-    const args = fieldsArgsOf(catalog, t.id, of)
-    return args ? [args.describe(`page fields of ${t.id} pages`)] : []
+    const args = fieldsShapeOf(catalog, t.id, of)
+    return args ? [args] : []
   })
   const [first, ...rest] = each
   return first ? (rest.length ? z.union([first, ...rest]) : first) : z.strictObject({})

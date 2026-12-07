@@ -18,12 +18,16 @@ import { myWorkdeskIn } from "../../../../web/src/plugins/base/participant/my-wo
 import { MAX_QUESTIONS } from "../../../../web/src/plugins/page-types/question/ask"
 import {
   CHOICES,
+  MAX_CALLOUT_TEXT_LENGTH,
+  MAX_CALLOUT_TITLE_LENGTH,
   MAX_CHOICE_DESCRIPTION_LENGTH,
   MAX_QUESTION_LENGTH,
   MAX_QUESTION_TITLE_LENGTH,
+  MAX_SNIPPET_LENGTH,
   MAX_SNIPPETS,
 } from "../../../../web/src/plugins/page-types/question/fields"
 import {
+  calloutsOf,
   detailOf,
   QUESTION as QUESTION_TYPE,
   SCRAP_BOX,
@@ -333,6 +337,49 @@ test("スニペットは文字どおりに持つ（行頭の空白も文字ど�
   expect(snippetsOf(page())).toEqual([{ text: "pwd" }])
   expect(update(null).ok).toBe(true)
   expect(snippetsOf(page())).toEqual([])
+})
+
+test("スニペットの文は書くときだけ字数を絞り、ページのデータでは長くても読める", () => {
+  const { act, ai } = world()
+  const long = "a".repeat(MAX_SNIPPET_LENGTH + 1)
+  expect(act(ai, ASK, { title: "長い", questions: [{ ...NAME, snippets: [{ text: long }] }] }).ok).toBe(false)
+  expect(snippetsOf({ snippets: [{ text: long }] } as unknown as Parameters<typeof snippetsOf>[0])).toEqual([
+    { text: long },
+  ])
+})
+
+test("コールアウトは題と種類と文を持つ。2 つまで・同じ種類は 1 つ・題と文の字数（色なしは長め）を断り、page-update で替え、null で外す", () => {
+  const { act, ai, book } = world()
+  const plain = { kind: "plain", title: "id の案", text: "- プラグイン\n- アクション" } as const
+  const warn = { kind: "warn", title: "変えると困る所", text: "今の id は読み直さない" } as const
+  const asked = act(ai, ASK, { title: "相談", questions: [{ ...NAME, callouts: [plain, warn] }] }).result as {
+    book: string
+    pages: [string]
+  }
+  const page = () => {
+    const found = findPage(book(asked.book), asked.pages[0])
+    if (found === NO_PAGE) throw new Error("no page")
+    return found.page
+  }
+  expect(calloutsOf(page())).toEqual([plain, warn])
+  const refused = (callouts: unknown) =>
+    expect(act(ai, ASK, { title: "断り", questions: [{ ...NAME, callouts }] }).ok).toBe(false)
+  refused([plain, warn, { kind: "info", title: "三", text: "三" }])
+  refused([warn, { ...warn, title: "もう 1 つ" }])
+  refused([{ ...plain, title: " " }])
+  refused([{ ...plain, title: "a".repeat(MAX_CALLOUT_TITLE_LENGTH + 1) }])
+  refused([{ ...plain, kind: "error" }])
+  refused([{ ...warn, text: "a".repeat(MAX_CALLOUT_TEXT_LENGTH.warn + 1) }])
+  // 色なしは種類付きより長く書ける
+  const longPlain = { ...plain, text: "a".repeat(MAX_CALLOUT_TEXT_LENGTH.plain) }
+  expect(act(ai, ASK, { title: "長め", questions: [{ ...NAME, callouts: [longPlain] }] }).ok).toBe(true)
+  refused([{ ...plain, text: "a".repeat(MAX_CALLOUT_TEXT_LENGTH.plain + 1) }])
+  const update = (callouts: unknown) =>
+    act(ai, "@matomezu/base:page-update", { fields: { callouts } }, { page: asked.pages[0] })
+  expect(update([warn]).ok).toBe(true)
+  expect(calloutsOf(page())).toEqual([warn])
+  expect(update(null).ok).toBe(true)
+  expect(calloutsOf(page())).toEqual([])
 })
 
 test("答えている途中のクエスチョンが在るワーカーブックは、ワークルームを消しても消えず、きっかけの操作ごと断る。決着すれば消せる", () => {

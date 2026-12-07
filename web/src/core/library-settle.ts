@@ -53,9 +53,9 @@ export interface IfOff {
 export interface IfUninstalled extends IfOff {
   annotations: number
 }
-// 機能台帳が変わって、読めない物のフォルダへ移った物（訳ごとの数。訳は番号と、W027 なら無いタイプ）と、戻った物の数（窓が読み直したあとに利用者に知らせる。データには残さない）
+// 機能台帳が変わって、読めない物のフォルダへ移った物（訳ごとの数。訳は番号と、W027 なら無いタイプと、原因の定義のプラグイン owners）と、戻った物の数（窓が読み直したあとに利用者に知らせる。データには残さない）
 export interface UnreadableNotice {
-  moved: readonly { code: MovedCode; type?: string; count: number }[]
+  moved: readonly { code: MovedCode; type?: string; owners?: readonly string[]; count: number }[]
   returned: number
 }
 

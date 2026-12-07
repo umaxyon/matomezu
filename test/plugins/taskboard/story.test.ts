@@ -18,6 +18,7 @@ type Story = {
   id: string
   number: number
   name: string
+  prompt: string
   closed: boolean
   due?: string
   pos: { x: number; y: number }
@@ -95,6 +96,21 @@ test("AI はストーリーを直す・閉じる・消すができる", () => {
   for (const a of ["story-close", "story-remove"]) expect(ai(a, {}, { record: s.id }).ok).toBe(true)
   user("story-update", { due: "none" }, { record: s.id })
   expect(stories()[0]?.due).toBeUndefined()
+})
+
+test("プロンプトを書くのは利用者だけ。書いたプロンプトは一覧の行に添え、空なら添えない", () => {
+  const { ai, user, project, stories } = ready()
+  user("story-add", { project: project.id, name: "a" })
+  const s = stories()[0] as Story
+  expect(s.prompt).toBe("")
+  expect(STORY.aiRow?.(s as never)).toEqual({})
+  expect(ai("story-prompt", { prompt: "p" }, { record: s.id }).ok).toBe(false)
+  expect(user("story-add", { project: project.id, name: "b", prompt: "p" }).ok).toBe(false) // 足す・直すはプロンプトを持たない
+  expect(user("story-update", { prompt: "p" }, { record: s.id }).ok).toBe(false)
+  expect(user("story-prompt", { prompt: "バグはここへ" }, { record: s.id }).ok).toBe(true)
+  const written = stories()[0] as Story
+  expect(written.prompt).toBe("バグはここへ")
+  expect(STORY.aiRow?.(written as never)).toEqual({ prompt: "バグはここへ" })
 })
 
 test("チケットはストーリーを id・番号・名前で指せる。閉じたストーリーには新しく入れられず、入っている物はそのまま。none で外す", () => {

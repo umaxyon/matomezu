@@ -126,7 +126,7 @@ export interface SubjectDef<
   // 一覧（read_records）の既定の並び（索引キー）と件数。書いた種類の一覧は、索引キーで探して並べ、その件数だけ中身を読む
   // （続きは before で取る。条件に書けるのは索引キーだけ）。書かなければ、種類の全部を読んで aiOrder の順に並べる
   aiList?: { order: Order<keyof Ks & string>; limit: number }
-  // 一覧（read_records）の 1 行に、id と題のほかに添えるフィールド（見分けに要る物だけ。aiList を書いた種類だけが書ける。E076）
+  // 一覧（read_records）の 1 行に、id と題のほかに添えるフィールド（見分けに要る物と、一覧から選ぶときに従う、利用者だけが書く AI への指示（プロンプト）だけ。aiList を書いた種類だけが書ける。E076）
   aiRow?(record: z.output<R>): Readonly<Record<string, unknown>>
   // この種類を宛先か writes に書いてよい、ほかのプラグインの id の並びか、どのプラグインにも許す "any"（持ち主が許す。書かなければ、ほかのどのプラグインにも許さない。
   // 同じプラグインのアクションは書かなくてよい）。"any" で開いた種類を絞るのは、持ち主の認可ステップ

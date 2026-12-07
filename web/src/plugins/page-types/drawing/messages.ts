@@ -2,5 +2,19 @@
 import { defineMessages } from "../../../plugin-api"
 
 export const DRAWING_MESSAGES = defineMessages({
+  "How a system is built": { en: "How a system is built", ja: "仕組みの構成" },
+  "To show what a system is made of and what passes between its parts": {
+    en: "To show what a system is made of and what passes between its parts",
+    ja: "仕組みが何でできていて、部品のあいだで何をやり取りするかを見せるとき",
+  },
+  Company: { en: "Company", ja: "会社" },
+  Cloud: { en: "Cloud", ja: "クラウド" },
+  Staff: { en: "Staff", ja: "社員" },
+  Browser: { en: "Browser", ja: "ブラウザ" },
+  "Web server": { en: "Web server", ja: "Web サーバー" },
+  Database: { en: "Database", ja: "データベース" },
+  Uses: { en: "Uses", ja: "使う" },
+  Asks: { en: "Asks", ja: "問い合わせる" },
+  "Reads and writes": { en: "Reads and writes", ja: "読み書きする" },
   Drawing: { en: "Drawing", ja: "図面" },
 })
