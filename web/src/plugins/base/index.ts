@@ -194,7 +194,7 @@ import {
   RECIPIENT_PRESENT,
   TELL_AI,
 } from "./note"
-import { TOUR_RUN } from "./tour-run"
+import { TOUR_KEY_SCOPE, TOUR_KEYS, TOUR_MOVE, TOUR_RUN } from "./tour-run"
 
 export type { QuickActions, QuickPerform } from "./note"
 
@@ -1004,6 +1004,7 @@ export const BASE = defineBuiltin(
       LIBRARY_SCREEN_EXPAND,
       MAILBOX_OPEN,
       MAILBOX_PICK_MOVE,
+      TOUR_MOVE,
       MAILBOX_SCREEN_CLOSE,
       MAILBOX_SCREEN_EXPAND,
       LIBRARY_FOLDER_NEW,
@@ -1105,9 +1106,11 @@ export const BASE = defineBuiltin(
       LIBRARY_CONTENTS_AROUND_KEY_SCOPE,
       LIBRARY_FOUND_KEY_SCOPE,
       MAILBOX_KEY_SCOPE,
+      TOUR_KEY_SCOPE,
     ],
     keys: [
       ...TOOLBOX_KEYS,
+      ...TOUR_KEYS,
       ...TOOL_PICKER_KEYS,
       ...ZOOM_KEYS,
       ...DIALOG_KEYS,
@@ -1362,6 +1365,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-screen-close": typeof LIBRARY_SCREEN_CLOSE
     "@matomezu/base:mailbox-open": typeof MAILBOX_OPEN
     "@matomezu/base:mailbox-pick-move": typeof MAILBOX_PICK_MOVE
+    "@matomezu/base:tour-move": typeof TOUR_MOVE
     "@matomezu/base:mailbox-screen-close": typeof MAILBOX_SCREEN_CLOSE
     "@matomezu/base:mailbox-screen-expand": typeof MAILBOX_SCREEN_EXPAND
     "@matomezu/base:library-unreadable-open": typeof LIBRARY_UNREADABLE_OPEN
@@ -1509,6 +1513,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:library": typeof LIBRARY_KEY_SCOPE // 書庫の画面の中にフォーカスがある間のキー
     "@matomezu/base:library-screen": typeof LIBRARY_SCREEN_KEY_SCOPE // 書庫のスクリーンの中にフォーカスがある間のキー
     "@matomezu/base:mailbox": typeof MAILBOX_KEY_SCOPE // 郵便箱の画面の中にフォーカスがある間のキー
+    "@matomezu/base:tour": typeof TOUR_KEY_SCOPE // ツアーを出している間のキー
   }
   interface DialogTable {
     "@matomezu/base:join-request": typeof JOIN_REQUEST_DIALOG

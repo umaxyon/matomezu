@@ -1,8 +1,9 @@
 // Revealable: 物の要素を囲む、名乗り出た要素の実装に、内側から外側の順で頼む。名乗り出ていない要素と、外の端より外は頼まない。
 // リストは、頼まれた行を行の並びのスクロールの見える所へ動かす
 import { afterEach, expect, test } from "bun:test"
-import { cleanup, render } from "@testing-library/react"
-import { revealAround, useRevealable } from "../../../web/src/plugins/base/stand/revealable"
+import { act, cleanup, render } from "@testing-library/react"
+import { useState } from "react"
+import { holdAround, revealAround, useRevealable } from "../../../web/src/plugins/base/stand/revealable"
 import { rowScroll } from "../../../web/src/plugins/items/list/reveal"
 
 function Box({ name, calls, children }: { name: string; calls: string[]; children?: React.ReactNode }) {
@@ -38,4 +39,37 @@ test("リストの行は、見えていれば動かさず、上にはみ出す�
   expect(rowScroll(-30, 20, 100)).toBe(-30)
   expect(rowScroll(90, 20, 100)).toBe(10)
   expect(rowScroll(50, 300, 100)).toBe(50)
+})
+
+function Menu() {
+  const [held, setHeld] = useState(false)
+  const ref = useRevealable({
+    hold: () => {
+      setHeld(true)
+      return () => setHeld(false)
+    },
+  })
+  return (
+    <div ref={ref} data-held={held}>
+      <span id="inside" />
+    </div>
+  )
+}
+
+test("hold で見せたまま持たせた入れ物は、返した関数で離すと元に戻る。reveal だけの Revealable は hold を頼まれない", () => {
+  const calls: string[] = []
+  const { container } = render(
+    <Box name="outer" calls={calls}>
+      <Menu />
+    </Box>,
+  )
+  const menu = container.querySelector("[data-held]")!
+  let release = () => {}
+  act(() => {
+    release = holdAround(container.querySelector("#inside")!)
+  })
+  expect(menu.getAttribute("data-held")).toBe("true")
+  act(() => release())
+  expect(menu.getAttribute("data-held")).toBe("false")
+  expect(calls).toEqual([])
 })

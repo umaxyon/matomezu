@@ -9,9 +9,11 @@ import { currentScreen, screenOf } from "../../web/src/core/window"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { createBookIn } from "../../web/src/plugins/base"
 import { LIBRARY_PICKED } from "../../web/src/plugins/base/library/state"
+import { TOUR_RUN, type TourRun } from "../../web/src/plugins/base/tour-run/state"
 import { entriesIn } from "../../web/src/plugins/base/utils/entries-in"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../web/src/plugins/ui"
 import { createMatomezu } from "../../web/src/store/create"
+import { pluginValueOf, WINDOW_PLACE } from "../../web/src/store/plugin-state"
 import { KeyListener } from "../../web/src/ui/keys"
 import { MatomezuProvider } from "../../web/src/ui/store-context"
 import { showFirstBook } from "../support"
@@ -88,4 +90,42 @@ test("焦点のあるボタンの Enter は、ボタンが自分で名乗った�
   expect(press("親が名乗る", "Enter")).toBe(true)
   expect(press("Enter の無い範囲", "Enter")).toBe(true)
   expect(press("自分で名乗る", " ")).toBe(true)
+})
+
+test("キーを外へ渡さない要素（data-key-stop）の中では、そこまでに名乗った範囲だけで引き、その外の範囲は引かない（ツアーの範囲の → で次へ）", () => {
+  const store = createMatomezu({
+    controlCenter: BUILTIN_CONTROL_CENTER,
+    lang: "ja",
+    plugins: BUILTIN_UI,
+    partial: true,
+  })
+  showFirstBook(store)
+  const run = {
+    key: "k",
+    spots: [{ text: "一" }, { text: "二" }, { text: "三" }],
+    at: 0,
+    seen: 1,
+  } as unknown as TourRun
+  store.setPluginState(TOUR_RUN.id, WINDOW_PLACE, run)
+  render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <KeyListener />
+      <div data-key-scope="@matomezu/base:tour">
+        <input type="checkbox" aria-label="範囲の中" />
+        <div data-key-stop="">
+          <input type="checkbox" aria-label="止める要素の中" />
+        </div>
+      </div>
+    </MatomezuProvider>,
+  )
+  const press = (label: string, key: string) => fireEvent.keyDown(screen.getByLabelText(label), { key })
+  const at = () => (pluginValueOf(store.state.getState().pluginValues, WINDOW_PLACE, TOUR_RUN) as TourRun).at
+  expect(press("範囲の中", "ArrowRight")).toBe(false)
+  expect(at()).toBe(1)
+  expect(press("止める要素の中", "ArrowRight")).toBe(true)
+  expect(at()).toBe(1)
+  expect(press("範囲の中", "ArrowLeft")).toBe(false)
+  expect(at()).toBe(0)
+  expect(press("範囲の中", "ArrowLeft")).toBe(false)
+  expect(at()).toBe(0)
 })
