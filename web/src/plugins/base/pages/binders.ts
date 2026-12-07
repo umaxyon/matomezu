@@ -14,10 +14,10 @@ import { kit } from "../kit"
 import { renewedIds } from "../utils/ids"
 import { addBinder, addPage, moveEntry, putBinder, removeBinder } from "../utils/lineup"
 import { declined } from "../utils/refusal"
-import { problemDeclined } from "./page-declined"
+import { paperDeclined, problemDeclined } from "./page-declined"
 import { duplicateProblem, UNRENEWABLE_DECLINED } from "./page-duplicate"
 import { pageProblems } from "./page-problems"
-import { canPaperBinder } from "./pages"
+import { canChoose, typePaperChoices } from "./pages"
 
 const BINDER = z.string().min(1)
 
@@ -29,7 +29,7 @@ export const BINDER_UPDATE = kit.defineAction({
   id: "binder-update",
   attach: { books: true },
   aiDescription:
-    "Change a binder of a book (a binder holds the pages of one page type whose grouping is binder, and shows as one page tab named after it): its title, and paper and orientation, which are set on every page in it at once (the pages in a binder share one paper and orientation; among the page type's papers). Only what is given changes. Returns nothing. Refused for a binder not in the book, a title another entry of the book's lineup (a page outside binders, or a binder) has (title-taken), a paper or orientation the page type does not take, or when nothing is given. Not allowed (not-allowed) for a binder whose page type leaves this action out.",
+    "Change a binder of a book (a binder holds the pages of one page type whose grouping is binder, and shows as one page tab named after it): its title, and paper and orientation, which are set on every page in it at once (the pages in a binder share one paper and orientation). Only what is given changes. Returns nothing. Refused for a binder not in the book, a title another entry of the book's lineup (a page outside binders, or a binder) has (title-taken), a paper or orientation the page type does not take (the refusal lists the ones it takes), or when nothing is given. Not allowed (not-allowed) for a binder whose page type leaves this action out.",
   title: "Change binder",
   target: "book",
   args: z.strictObject({
@@ -58,10 +58,8 @@ export const BINDER_UPDATE = kit.defineAction({
     // 空のバインダは、紙を持つページが無い（次に足すページが、タイプの既定の紙になる）
     if (!first) return { declined: `paper: binder ${idInText(args.binder)} has no pages, so it has no paper to change` }
     const choice = { paper: paper ?? first.paper, orientation: orientation ?? first.orientation }
-    if (!canPaperBinder(ctx.catalog, book, args.binder, choice))
-      return {
-        declined: `paper: ${choice.paper} ${choice.orientation} cannot be chosen for the page type of binder ${idInText(args.binder)} (papers of the page type in actions)`,
-      }
+    const choices = typePaperChoices(ctx.catalog, binder.pageType)
+    if (!canChoose(choices, choice)) return paperDeclined(choice, choices)
     const next = pages.reduce((b, p) => putPage(b, { ...p, ...choice }), named)
     const [problem] = pageProblems(
       ctx.catalog,
