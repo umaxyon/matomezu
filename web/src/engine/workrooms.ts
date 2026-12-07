@@ -81,7 +81,7 @@ export function workroomMergeNudge(of: Assembled, workroom: string, facts: strin
 }
 
 // 常駐が利用者として行う 1 つ: アクション action を、引数 args で（record は宛先のレコード）
-export interface HostPerform {
+interface HostPerform {
   readonly action: string
   readonly args: unknown
   readonly record?: string

@@ -199,8 +199,7 @@ import {
   TELL_AI,
 } from "./note"
 import { TOUR_END_ASK, TOUR_KEY_SCOPE, TOUR_KEYS, TOUR_MOVE, TOUR_RUN } from "./tour-run"
-import { WAIT_NUDGE, WAIT_NUDGE_ANSWERED } from "./wait-nudge/actions"
-import { WAIT_NUDGE_MAIL } from "./wait-nudge/mail"
+import { WAIT_NUDGE, WAIT_NUDGE_ANSWERED, WAIT_NUDGE_MAIL } from "./wait-nudge"
 
 export type { QuickActions, QuickPerform } from "./note"
 
