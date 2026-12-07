@@ -98,5 +98,9 @@ test("HTML の作例を大きく出したあとにマークダウンの作例を
   await tree.locator("[data-shown-row]").filter({ hasText: "議事録" }).click()
   await expect(look).toContainText("議事録")
   await expect(look.locator("[data-example-drawn]")).toContainText("決まった事")
+  // 縮めて見せても、最後の節まで切り出す枠の中に描く（縮めた大きさで測ると、枠が縮めた分だけ短くなり、下の節が切れていた）
+  const clip = (await look.locator("[data-markdown-from]").first().boundingBox())!
+  const last = (await look.locator("[data-markdown-from]").getByText("残った作業").boundingBox())!
+  expect(last.y + last.height).toBeLessThanOrEqual(clip.y + clip.height)
   expect(errors).toEqual([])
 })
