@@ -1,10 +1,13 @@
 // フォローステップ: ある種類のレコード（ほかのプラグインの物でもよい）が変わったら、その前と後を受けて、自分のプラグインのレコードの変わりを返す口。
 // ブック・ページを見るフォローステップ（EntryFollowStepDef）は、アクションが変えたブック・ページ（あるバックヤードの物か、あるタイプのページ）の前と後を受ける。
+// 送ったアノテーションを見るフォローステップ（SentFollowStepDef）は、送り先を持つアノテーションを足した・送り直した・送り先を変えた事を 1 件ずつ受ける（アノテーションが対象のアクションでも当たる）。
 // perform が、レコード・ブック・ページを変えたアクションのあとに、同じアクションの変わりとして当てる（同じトランザクション。画面がその場で行うときも、常駐が行うときも同じ。
 // 元に戻す・やり直すも、書庫のアクションなので同じに当たる）。
 // 応じる側は断れない（変わりを返すだけ）。応じた変わりは、きっかけのアクションを行った者の認可ステップには止められない（followed を持つ認可ステップだけがかかる）。
 // フォローステップが書く種類を、ほかのフォローステップが見てもよい（依る順に当てる）が、自分に返ってくる鎖は台帳アセンブルで断る。
 // ステップは自分が返した変わりには応じない（自分が書く種類を自分で見てよい）
+import type { Actor } from "../actor"
+import type { Annotation } from "../annotation"
 import type { SubjectExtras, SubjectId } from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
 import type { BookFolder, WorkKey } from "../folders"
@@ -84,13 +87,37 @@ export type FollowedEntryChange =
     }
 
 // ブック・ページを見るフォローステップ。書く物・返す物・読む物は FollowStepDef と同じ。
-// フォローステップがバックヤードの中に行った事（BackyardFollow）には応じない（きっかけは、アクションが変えたブック・ページだけ。アノテーションは見ない）
+// フォローステップがバックヤードの中に行った事（BackyardFollow）には応じない（きっかけは、アクションが変えたブック・ページだけ。アノテーションを送った事は SentFollowStepDef が見る）
 export interface EntryFollowStepDef {
   watches: EntryWatch
   writes: readonly SubjectId[]
   backyards?: readonly string[]
   reads?(change: FollowedEntryChange, catalog: CoreCatalog): readonly RecordRead[]
   follow(change: FollowedEntryChange, ctx: FollowContext): FollowOut
+}
+
+// 送ったアノテーションを見る形（keepsRecipient にかける物と同じ物に応じる）
+export interface SentAnnotationsWatch {
+  sentAnnotations: true
+}
+
+// 応じる、送ったアノテーション 1 つ: 送った者 by（アクションを行った者）と、送り先のワークルーム workroom と、送った後のアノテーション annotation と、付いている所 on
+// （ページなら、そのページと、ページを直に入れているフォルダ folder（ブックかバインダ。どこにも入っていなければ無い）。レコードなら種類と id）
+export interface FollowedSentAnnotation {
+  by: Actor
+  workroom: string
+  annotation: Annotation
+  on: { page: string; folder?: string } | { subject: string; record: string }
+}
+
+// 送ったアノテーションを見るフォローステップ。書く物・返す物・読む物は FollowStepDef と同じ。
+// 応じるのは、アクション（アノテーションが対象の物も）が送った物だけ（読んだ・消えたアノテーションと、フォローステップが応じて変えたアノテーションには応じない）
+export interface SentFollowStepDef {
+  watches: SentAnnotationsWatch
+  writes: readonly SubjectId[]
+  backyards?: readonly string[]
+  reads?(change: FollowedSentAnnotation, catalog: CoreCatalog): readonly RecordRead[]
+  follow(change: FollowedSentAnnotation, ctx: FollowContext): FollowOut
 }
 
 // 応じる側が返す物（変えないなら空）。aiEditTickets は、writes に書いた種類の AI 編集チケットの変え方（種類を添える。書庫が対象のアクションと同じ形。

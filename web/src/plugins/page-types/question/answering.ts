@@ -8,6 +8,13 @@ export function pressed(answer: Answer, option: string, pick: "one" | "many"): A
   return tidy({ ...answer, chosen })
 }
 
+// 答え answer から、ページの今の選択肢 options に無い選択肢を外した物（問うた AI が選択肢を直したあと、残った答えを書けるようにする。options が無ければ選択を全部外す）
+export function withoutGone(answer: Answer, options: readonly { id: string }[] | undefined): Answer {
+  if (answer.chosen === undefined) return answer
+  const chosen = answer.chosen.filter(id => options?.some(o => o.id === id) === true)
+  return chosen.length === answer.chosen.length ? answer : (tidy({ ...answer, chosen }) ?? {})
+}
+
 // 書いた文を text にした答え
 export const written = (answer: Answer, text: string): Answer | undefined => tidy({ ...answer, text })
 

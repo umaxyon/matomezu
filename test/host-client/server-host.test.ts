@@ -260,6 +260,14 @@ test("新しい版を確かめる頼みは JSON の本文で送り、答えの�
   expect(sent).toEqual([{}])
 })
 
+test("版を上げる頼みは JSON の本文で送り、始めたかを返す。断られたら E429 を投げる", async () => {
+  const { host, sent } = askingScreen({ status: 200, body: { ok: true } }, "api/update/run")
+  expect(await host.runUpdate()).toBe(true)
+  expect(sent).toEqual([{}])
+  const refused = askingScreen({ status: 500, body: {} }, "api/update/run")
+  await expect(refused.host.runUpdate()).rejects.toThrow("E429")
+})
+
 test("常駐が組んだこのホストの有効のプラグインと追加プラグインの版を、つないだ store に入れる（常駐が組まなければ入れない）", async () => {
   const enabled = [
     { id: "@matomezu/base", version: "1.4.0" },
