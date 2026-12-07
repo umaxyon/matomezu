@@ -88,7 +88,8 @@ export const HtmlMeasure = memo(function HtmlMeasure({ page, paper, report }: Pr
         tree={tree}
         title={page.title}
         className={styles.frame}
-        minHeight={paper.h}
+        // 紙の中身の高さより短く測らない（紙の高さにすると、紙 1 枚に収まる文書も中身の高さを超え、最後の字の行で 2 枚に切れる）
+        minHeight={paper.h - 2 * SHEET_PADDING}
         onDrawn={(d: Drawn) => {
           doc.current = d.doc
         }}

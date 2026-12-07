@@ -61,7 +61,8 @@ export interface PrintSheetProps {
 
 // 測るだけのビュー（プレゼンテーションのビューの定義の printMeasure）が受け取る物: ページと、紙の大きさ paper、測った結果を知らせる report。
 // ページの中身を見えない所に描いて測り、印刷区画の数（rows。1 列に並べる）と、各印刷区画のビューに渡すデータ（data。印刷区画 1 つのビューの
-// measured に届く）を知らせる。測り直すたびに知らせてよい（同じ結果なら並べ直さない）。入力は受けない
+// measured に届く）を知らせる。測り直すたびに知らせてよい（同じ結果なら並べ直さない）。入力は受けない。
+// 縮めて見せる所（スクラップ・サンプルの縮図など。外の要素の transform）にも描くので、長さは紙の上の長さで知らせる（見えている四角を drawnScaleOf で割る）
 export interface PrintMeasureProps {
   page: Page
   paper: Size

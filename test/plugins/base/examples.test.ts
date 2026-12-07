@@ -31,7 +31,7 @@ test("組み込みの作例は、どれも確かめを通り、言語ごとに�
   expect(en.id).toBe(example.def.id)
   expect(en.type).toBe(FLOWCHART)
   expect([en.title, ja.title]).toEqual(["Branch", "分岐"])
-  expect(JSON.stringify(ja)).toContain("申請を受ける")
+  expect(JSON.stringify(ja)).toContain("申請を受け取る")
 })
 
 test("作例の id が同じ（E001）・タイプのプラグインの id で始まらない（E147）・ページとして読めない言語がある（E149）は error", () => {
