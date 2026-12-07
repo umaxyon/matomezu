@@ -151,3 +151,9 @@ test("全選択: 範囲の郵便を全部チェックしていれば全部外し
   expect([...checkAllToggled(page, new Set())].sort()).toEqual(["a", "b", "c"])
   expect([...checkAllToggled(page, new Set(["a", "b", "c", "x"]))]).toEqual(["x"])
 })
+
+test("送り手 matomezu の郵便（待ち催促）は AI の区分に入り、未読の数では AI からに入る", () => {
+  const withNudge = [...box, mail("m1", "matomezu", false, "@matomezu/base:wait-nudge")]
+  expect(inboxOf(CORE_CATALOG, withNudge, AI, waitsNone).map(m => m.id)).toEqual(["m1", "a3", "a2", "a1"])
+  expect([unreadOf(withNudge, "all"), unreadOf(withNudge, "ai"), unreadOf(withNudge, "user")]).toEqual([4, 3, 1])
+})

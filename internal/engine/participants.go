@@ -163,17 +163,28 @@ type HostPerform struct {
 	Record string          `json:"record,omitempty"`
 }
 
-// WorkroomWaitNudge は、ワークルーム workroom の参加者が時点 now に利用者を長く待つときに、常駐が利用者として行う物（待ち催促。待ちに全部答えた待ち催促の郵便に答えたと記す物と、
-// 催促する物。決めるのは base の stall.ts、アクションは定義が役 runsWhenAIWaitsLong で名乗る）。作業と郵便はレコードから決まるので、レコードを引く口 src を渡す
-func (e *Engine) WorkroomWaitNudge(workroom string, facts StallFacts, now time.Time, src Source) (out []HostPerform, err error) {
-	b, err := json.Marshal(facts)
+// WaitNudgeRoom は、待ち催促を確かめる、参加者の居るワークルーム 1 つと、その参加者の常駐だけが知る様子
+type WaitNudgeRoom struct {
+	Workroom string     `json:"workroom"`
+	Facts    StallFacts `json:"facts"`
+}
+
+// WaitNudges は、時点 now に待ち催促で常駐が利用者として行う物（待ちに全部答えた待ち催促の郵便に答えたと記す物と、参加者の居るワークルーム rooms ごとに催促する物。
+// 決めるのは base の stall.ts、アクションは定義が役 runsWhenAIWaitsLong で名乗る）。pending は承認待ちの AI 間メッセージの全部。
+// 作業と郵便はレコードから決まるので、レコードを引く口 src を渡す
+func (e *Engine) WaitNudges(rooms []WaitNudgeRoom, pending []PendingWait, now time.Time, src Source) (out []HostPerform, err error) {
+	r, err := json.Marshal(rooms)
+	if err != nil {
+		return nil, err
+	}
+	p, err := json.Marshal(pending)
 	if err != nil {
 		return nil, err
 	}
 	defer e.lock(&err)()
 	e.source = src
 	defer func() { e.source = nil }()
-	err = json.Unmarshal([]byte(e.waitNudge(workroom, string(b), float64(now.UnixMilli()))), &out)
+	err = json.Unmarshal([]byte(e.waitNudges(string(r), string(p), float64(now.UnixMilli()))), &out)
 	return out, err
 }
 

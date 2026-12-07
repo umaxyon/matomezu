@@ -78,10 +78,10 @@ import {
   isChosenAdminWorkroom,
   joinedBriefing,
   myWorkdesk,
+  waitNudges,
   workroomActivities,
   workroomMergeNudge,
   workroomStall,
-  workroomWaitNudge,
   workroomWorkKey,
   workTitle,
 } from "./workrooms"
@@ -468,11 +468,13 @@ const UI_EXPORTS = uiExports()
   globalThis as { matomezuWorkroomStall?: (workroom: string, facts: string, now: number) => string }
 ).matomezuWorkroomStall = (workroom, facts, now) => workroomStall(assembled, workroom, facts, now)
 
-// ワークルームの参加者が利用者を長く待つときに常駐が利用者として行う物（待ち催促。facts は常駐だけが知る様子の JSON、now は時点のミリ秒。常駐が停滞を確かめるたびに使う）。
-// 作業と郵便はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
-;(
-  globalThis as { matomezuWorkroomWaitNudge?: (workroom: string, facts: string, now: number) => string }
-).matomezuWorkroomWaitNudge = (workroom, facts, now) => workroomWaitNudge(assembled, workroom, facts, now)
+// 待ち催促で常駐が利用者として行う物（rooms は参加者の居るワークルームと常駐だけが知る様子の JSON、pending は承認待ちの AI 間メッセージの JSON、now は時点のミリ秒。
+// 常駐が停滞を確かめるたびに使う）。作業と郵便はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
+;(globalThis as { matomezuWaitNudges?: (rooms: string, pending: string, now: number) => string }).matomezuWaitNudges = (
+  rooms,
+  pending,
+  now,
+) => waitNudges(assembled, rooms, pending, now)
 
 // ターンを終えたワークルームの参加者にマージを催促するか（facts は常駐だけが知る様子の JSON、branch はフックが読んだブランチの JSON。常駐が、ターンの終わりの知らせで使う）。
 // 作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ

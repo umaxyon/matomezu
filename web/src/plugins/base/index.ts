@@ -697,6 +697,7 @@ export { NO_AVATAR } from "./settings"
 export {
   type BranchFacts,
   type StallFacts,
+  waitNudgesAnsweredFrom,
   workroomMergeNudgeFrom,
   workroomStallFrom,
   workroomWaitNudgeFrom,

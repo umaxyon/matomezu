@@ -202,45 +202,62 @@ const stallNoticeOf = (title: string, ms: number): string =>
   "If you are waiting for another AI's reply, ask the user once with @matomezu/question:question-ask whether to keep waiting for it (to wait, or to write what to do instead): " +
   `when the user tells you to wait (or already did for this wait), perform ${WAIT_ALLOW.id} and keep waiting; otherwise do as the user writes.`
 
-// 待ち催促の答え: 送る待ち催促の郵便の中身 nudge（送らなければ無い）と、待ちに全部答えた待ち催促の郵便の id の並び answered（answeredAt を書く。既読にはしない）
-export interface WaitNudgeAnswer {
-  readonly nudge?: WaitNudgeMailProps
-  readonly answered: readonly string[]
-}
-
-// 読み口 source から、時点 nowMs のワークルーム workroom の待ち催促（facts は常駐だけが知る様子）。
-// 送るのは、生きている参加者が作業中で利用者の答えを待ち（待たせている物は除く）、最後に呼ばれてから決まった長さが過ぎ、まだ催促していない待ちがあるとき。
-// 催促した待ちの鍵はワークルームのレコードの nudgedWaits に覚える（送るアクションが書く）。答えたかは、今の待ちに鍵が無くなったかで決める
+// 読み口 source から、時点 nowMs のワークルーム workroom に送る待ち催促の郵便の中身（送らなければ undefined。facts は常駐だけが知る様子）。
+// 送るのは、ワークルームの参加者が作業中で利用者の答えを待ち（待たせている物は除く）、最後に呼ばれてから決まった長さが過ぎ、まだ催促していない待ちがあるとき。
+// 参加者が生きているかは問わない（郵便・バインダ・AI 間メッセージの待ちは、AI が生きていなくても利用者を待つ）。ツールの許可は常駐の覚えだけにあるので、生きているときだけ数える。
+// 催促した待ちの鍵はワークルームのレコードの nudgedWaits に覚える（送るアクションが書く）
 export function workroomWaitNudgeFrom(
   catalog: CoreCatalog,
   source: RecordSource | undefined,
   workroom: string,
   facts: StallFacts,
   nowMs: number,
-): WaitNudgeAnswer {
-  const read = readerOf(catalog, source, stallReadsOf(catalog))
-  const keys = new Set(userWaitsIn(catalog, read, workroom, facts).map(w => w.key))
-  const answered = mailsInOrder(read.find(MAIL.id, [])).flatMap(m => {
-    if (m.mail !== WAIT_NUDGE_MAIL.id) return []
-    const p = waitNudgeMailOf(m.props)
-    return p && p.workroom === workroom && !p.answeredAt && p.waits.every(w => !keys.has(w.key)) ? [m.id] : []
-  })
+): WaitNudgeMailProps | undefined {
   const called = msOf(facts.calledAt)
-  if (!facts.alive || Number.isNaN(called) || nowMs - called < WAIT_NUDGE_AFTER_MS) return { answered }
-  const state = waitStateIn(catalog, read, workroom, facts)
-  if (state.kind !== "waiting-user") return { answered }
+  if (Number.isNaN(called) || nowMs - called < WAIT_NUDGE_AFTER_MS) return undefined
+  const read = readerOf(catalog, source, stallReadsOf(catalog))
+  const state = waitStateIn(catalog, read, workroom, {
+    ...facts,
+    askingPermission: facts.alive && facts.askingPermission,
+  })
+  if (state.kind !== "waiting-user") return undefined
   const record = workroomIn(read, workroom)
   const nudged = new Set(record?.nudgedWaits ?? [])
-  if (!record || state.waits.every(w => nudged.has(w.key))) return { answered }
+  if (!record || state.waits.every(w => nudged.has(w.key))) return undefined
   return {
-    answered,
-    nudge: {
-      workroom,
-      room: record.name,
-      work: state.work,
-      workTitle: workTitleOf(catalog, read, state.work),
-      minutes: Math.floor((nowMs - called) / 60_000),
-      waits: [...state.waits] as UserWait[],
-    },
+    workroom,
+    room: record.name,
+    work: state.work,
+    workTitle: workTitleOf(catalog, read, state.work),
+    minutes: Math.floor((nowMs - called) / 60_000),
+    waits: [...state.waits] as UserWait[],
   }
+}
+
+// 読み口 source から、待ちに全部答えた待ち催促の郵便の id の並び（まだ答えた時点を持たない物。参加者の居ないワークルームの物も）。pendingMessages は承認待ちの AI 間メッセージの全部。
+// 答えたかは、待ちの鍵が今の待ちに無くなったかで決める。ツールの許可の待ちは常駐の覚えだけにあり、起動し直すと消えるので数えない（許可の待ちだけの郵便は答えたにならない）
+export function waitNudgesAnsweredFrom(
+  catalog: CoreCatalog,
+  source: RecordSource | undefined,
+  pendingMessages: StallFacts["pendingMessages"],
+): string[] {
+  const read = readerOf(catalog, source, stallReadsOf(catalog))
+  const keysOf = new Map<string, ReadonlySet<string>>()
+  const keysIn = (workroom: string): ReadonlySet<string> => {
+    const known = keysOf.get(workroom)
+    if (known) return known
+    const keys = new Set(
+      userWaitsIn(catalog, read, workroom, { pendingMessages, askingPermission: false }).map(w => w.key),
+    )
+    keysOf.set(workroom, keys)
+    return keys
+  }
+  return mailsInOrder(read.find(MAIL.id, [])).flatMap(m => {
+    if (m.mail !== WAIT_NUDGE_MAIL.id) return []
+    const p = waitNudgeMailOf(m.props)
+    if (!p || p.answeredAt) return []
+    const counted = p.waits.filter(w => w.kind !== "permission")
+    const keys = keysIn(p.workroom)
+    return counted.length > 0 && counted.every(w => !keys.has(w.key)) ? [m.id] : []
+  })
 }
