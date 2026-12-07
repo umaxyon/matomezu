@@ -11,7 +11,7 @@ import { toolsIn } from "../../../../web/src/core/tools"
 import { screenOf } from "../../../../web/src/core/window"
 import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { addPageIn, createBookIn } from "../../../../web/src/plugins/base"
-import { fieldsArgs } from "../../../../web/src/plugins/base/pages/page-fields"
+import { pageTypeShapes } from "../../../../web/src/plugins/base/pages/page-shapes"
 import { keepsPan } from "../../../../web/src/plugins/base/tool-switch/tools"
 import { CAPTION_EDIT } from "../../../../web/src/plugins/page-types/tree/edit"
 import { layoutTree } from "../../../../web/src/plugins/page-types/tree/layout"
@@ -212,11 +212,12 @@ test("ページを直すとき、根は書いたキャプションと本文だ�
 
 test("AI に見せる fields は、作るときは id の無い入れ子の子を含み、直すときは根のキャプションと本文だけ", () => {
   const { store } = setup()
-  const add = JSON.stringify(z.toJSONSchema(fieldsArgs(store.catalog.core, "add"), { io: "input" }))
-  expect(add).toContain("page fields of @matomezu/tree:tree pages")
+  const { fields } = pageTypeShapes(store.catalog.core, "@matomezu/tree:tree")
+  if (!fields.add || !fields.update) throw new Error("tree pages take fields")
+  const add = JSON.stringify(z.toJSONSchema(fields.add, { io: "input" }))
   expect(add).toContain("children")
   expect(add).not.toContain('"id"')
-  const update = JSON.stringify(z.toJSONSchema(fieldsArgs(store.catalog.core, "update"), { io: "input" }))
+  const update = JSON.stringify(z.toJSONSchema(fields.update, { io: "input" }))
   expect(update).toContain("Child nodes change with @matomezu/tree:node-update")
   expect(update).not.toContain("children")
 })

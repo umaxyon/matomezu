@@ -506,6 +506,7 @@ export {
   type PageFieldsWay,
   pageAddedTo,
   pageFieldsWay,
+  pageTypeShapes,
   wholeTextFields,
 } from "./pages"
 export {

@@ -4,7 +4,7 @@
 import { z } from "zod"
 import { findPage, NO_PAGE, pagesOf, putPage } from "../../../core/book"
 import { idInText } from "../../../core/id-in-text"
-import { BOOK_UPDATE, settingsArgs, settleBook } from "../book-settings"
+import { BOOK_UPDATE, settingsIdShape, settleBook } from "../book-settings"
 import { kit } from "../kit"
 import { BOOK_LOCK, BOOK_UNLOCK } from "../lock"
 import { PAGE_BOOK_SETTINGS_DIALOG } from "../pages/commands"
@@ -19,7 +19,12 @@ export { resolveTokens } from "./tokens"
 
 const PAGES_ARGS = z.strictObject({
   pages: z.union([z.literal("all"), z.array(z.string().min(1)).min(1)]), // 変えるページ: ブックの全部（all）か、ページの id の並び
-  settings: z.record(z.string(), z.unknown()), // ページの設定の項目（項目の id → 値。null は消す）
+  // ページの設定の項目（項目の id → 値。null は消す。形はタイプが決め、AI にはページのタイプの全文で見せる）
+  settings: z
+    .record(z.string(), z.unknown())
+    .describe(
+      "The page settings (setting id → value; null resets one): the settings each page type has, and their shapes, are settings in the page type, read with actions ids [the page type's id]",
+    ),
 })
 
 // ブックのページの設定の項目を、まとめて変える。変えるのは、認可ステップにもページのタイプにも止められず（ctx.permittedPages。ロックしたページは認可ステップが止める）、
@@ -34,7 +39,7 @@ export const PAGES_UPDATE = kit.defineAction({
   target: "book",
   permissionScope: { pages: "pages", denied: "skip" },
   args: PAGES_ARGS,
-  describeArgs: catalog => PAGES_ARGS.extend({ settings: settingsArgs(catalog) }),
+  argsShapeFor: (_, catalog) => z.object({ settings: settingsIdShape(catalog) }),
   run: (book, args, ctx) => {
     const missing = args.pages === "all" ? [] : args.pages.filter(id => findPage(book, id) === NO_PAGE)
     if (missing.length > 0) return { declined: `no such page in the book: ${missing.map(idInText).join(", ")}` }

@@ -11,7 +11,7 @@ import type { Book } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { withDateFolder } from "../library/date-folder"
 import { holdsEntries, placeDeclined } from "../library/entries"
-import { describeNewPage, NEW_PAGE_ARGS, type NewPageResult, PAGE_ADD } from "../pages/page-add"
+import { NEW_PAGE_ARGS, type NewPageResult, newPageIdShape, PAGE_ADD } from "../pages/page-add"
 import { WRITE_IN_WORKER_BOOK } from "../participant/worker-page-add"
 import { isMoveRefusal, placedEntry } from "../utils/placed-entry"
 import { delegatedDeclined } from "../utils/refusal"
@@ -35,7 +35,8 @@ export const BOOK_CREATE = kit.defineAction({
     creates: [{ kind: "book", ...(args.into === undefined ? {} : { into: args.into }) }],
   }),
   args: ARGS,
-  describeArgs: catalog => ARGS.extend({ page: describeNewPage(catalog).optional() }),
+  argsShapeFor: (args, catalog) =>
+    z.object({ page: newPageIdShape(catalog, (args as { page?: unknown }).page).optional() }),
   run: (library, args, ctx) => {
     const empty: Book = { id: ctx.newId(), title: args.title, lineup: [] }
     if (empty.id in library.folders || empty.id in library.pages)
