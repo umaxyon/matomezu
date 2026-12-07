@@ -125,6 +125,7 @@ export {
   BlockSchema,
   type BlocksLayout,
   BODY_MAX,
+  backyardBookIn,
   blockColumn,
   blockSides,
   blocksHeight,

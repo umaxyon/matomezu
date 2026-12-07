@@ -201,6 +201,7 @@ test("matomezu が出す名前", () => {
     "areaOf",
     "askedPages",
     "askedStateOf",
+    "backyardBookIn",
     "binderOf",
     "bindersOf",
     "blockColumn",

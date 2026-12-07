@@ -41,7 +41,7 @@ const ITEM_BASE = {
   id: z.string().min(1),
   reason: z.string(),
   hits: z.array(HitSchema), // 出した時の字面の当たりの控え
-  more: z.number().int().min(0), // 控えなかった当たりの数
+  more: z.number().int().min(0), // 控えなかった字面の当たりの数
   outcome: OutcomeSchema.optional(), // 無ければ確かめ待ち
 }
 // 直す・外すは、用語の行の id（row）と出した時の用語（now）を持ち、直すは変える値だけを持つ

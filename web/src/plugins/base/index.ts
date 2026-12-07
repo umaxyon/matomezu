@@ -444,6 +444,7 @@ export {
 } from "./html"
 export {
   type BackyardBookEdit,
+  backyardBookIn,
   MY_WORKDESK,
   NO_ROW_TITLE,
   NOT_TITLED,

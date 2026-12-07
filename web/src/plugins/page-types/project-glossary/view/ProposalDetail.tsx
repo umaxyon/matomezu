@@ -41,10 +41,12 @@ export function ProposalDetail({
   item,
   page,
   shown,
+  allowed,
 }: {
   proposal: TermProposal
   item: ProposalItem
   shown: boolean
+  allowed: { adopt: boolean; decline: boolean } // この語の採用・断るを行えるか（見せていない間は使わない）
   page: Readonly<Record<string, unknown>> | undefined
 }) {
   const t = useMessages(kit)
@@ -61,7 +63,7 @@ export function ProposalDetail({
   const gone = page !== undefined && rowId !== undefined && row === undefined
   const value = adoptedValue(item, row)
   const at = { proposal: proposal.id, item: item.id }
-  const ready = page !== undefined && !gone && !sending
+  const ready = allowed.adopt && page !== undefined && !gone && !sending
 
   const failed = (done: Parameters<typeof refusalMessage>[1]) =>
     setRefused(refusalMessage(catalog, done, kit.message("Could not write")))
@@ -129,7 +131,7 @@ export function ProposalDetail({
           {value ? <Value value={value} /> : null}
           {below}
           {mode === "decline" ? (
-            <DeclineForm at={at} onDecline={decline} onStop={() => to("read")} />
+            <DeclineForm at={at} ready={allowed.decline} onDecline={decline} onStop={() => to("read")} />
           ) : (
             <div className={styles.buttons}>
               <ActionButton primary disabled={!ready} onClick={() => adopt()}>
@@ -140,7 +142,7 @@ export function ProposalDetail({
                   {t("Change")}
                 </ActionButton>
               )}
-              <ActionButton danger disabled={sending} onClick={() => to("decline")}>
+              <ActionButton danger disabled={!allowed.decline || sending} onClick={() => to("decline")}>
                 {t("Decline")}
               </ActionButton>
             </div>
@@ -289,10 +291,12 @@ function ChangeForm({
 // 断る理由の入力Form（onDecline は、断れたかを答える）
 function DeclineForm({
   at,
+  ready,
   onDecline,
   onStop,
 }: {
   at: { proposal: string; item: string }
+  ready: boolean
   onDecline: (reason: string) => boolean
   onStop: () => void
 }) {
@@ -304,7 +308,7 @@ function DeclineForm({
     if (onDecline(reason.trim())) settle()
   }
   return (
-    <Form id={form} ready onSubmit={decline}>
+    <Form id={form} ready={ready} onSubmit={decline}>
       <Field label={t("Reason (optional)")}>
         {id => (
           <TextField
@@ -317,7 +321,7 @@ function DeclineForm({
         )}
       </Field>
       <div className={styles.buttons}>
-        <ActionButton form={form} danger>
+        <ActionButton form={form} danger disabled={!ready}>
           {t("Decline")}
         </ActionButton>
         <ActionButton

@@ -91,14 +91,14 @@ const touched = (p: Proposed): string[] => [
   ...(p.change === "edit" || p.change === "remove" ? [`row ${p.now}`] : []),
 ]
 
-// 出したワークルームの今の作業の短い名前（チケットの番号。作業が無い・種類が名前を答えなければ undefined）
+// 出したワークルームの今の作業の短い名前（チケットの番号。作業が無い・チケットでない・名前を答えなければ undefined）
 function workLabelIn(ctx: ActionContext, work: { subject: string; id: string } | undefined): string | undefined {
   const { record, find } = ctx
-  if (!work || !record || !find) return undefined
-  const found = record(work.subject, work.id)
+  if (work?.subject !== TICKET_SUBJECT || !record || !find) return undefined
+  const found = record(TICKET_SUBJECT, work.id)
   return found === undefined || found === "none"
     ? undefined
-    : ctx.catalog.subjects.get(work.subject)?.workRecordName?.(found, { record, find })?.label
+    : ctx.catalog.subjects.get(TICKET_SUBJECT)?.workRecordName?.(found, { record, find })?.label
 }
 
 export const TERM_PROPOSE = kit.defineAction({
