@@ -4,7 +4,7 @@
 // 置き場所はキャプションの寄せに倣う。寸法は形の中の幅（枠と左右の余白の内側）で受け取る。画面（CaptionBodyView）はこの値のとおりに描く
 
 import { clampRich, plainText, type RichLine, wrapRich } from "./rich"
-import { type Align, captionTextWidth, TEXT_LOOK } from "./text-fields"
+import { type Align, captionTextWidth, captionTruncated, TEXT_LOOK } from "./text-fields"
 
 const L = TEXT_LOOK
 // キャプション 1 行の高さと、区切り線とその上下の間の高さ
@@ -117,4 +117,16 @@ export function captionBodyHeight(props: CaptionBodyProps, inner: number, least:
   if (props.body === "") return BLOCK_CAPTION + (props.rule ? BLOCK_RULE : 0)
   const lines = wrapRich(props.body, bodyColumn(props, inner, least).w, L.body).length
   return BLOCK_CAPTION + bodyHeight(Math.min(lines, maxLines), props.rule)
+}
+
+// 中の幅 inner・高さ maxH に収めたキャプションと本文のうち、全部は出ない物（キャプションは … で切れた、本文は行が切れたか出ない）
+export function captionBodyTruncated(
+  props: CaptionBodyProps,
+  inner: number,
+  least: number,
+  maxH: number,
+): { caption: boolean; body: boolean } {
+  const laid = captionBodyLayout(props, inner, least, maxH)
+  const all = props.body === "" ? 0 : wrapRich(props.body, laid.column.w, L.body).length
+  return { caption: props.caption !== "" && captionTruncated(props.caption, inner), body: all > laid.body.length }
 }

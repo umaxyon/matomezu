@@ -21,7 +21,8 @@ import {
   useSwatches,
 } from "../../base/ui"
 import { kit } from "./kit"
-import { NO_LINE, SCRAP_BOX, SCRAP_LINE } from "./scrap-box"
+import { NO_LINE } from "./paint"
+import { SCRAP_BOX, SCRAP_LINE } from "./scrap-box"
 
 type ScrapProps = ItemProps<typeof SCRAP_BOX.id>
 

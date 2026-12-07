@@ -10,7 +10,8 @@ import type { SHAPE_MESSAGES } from "./messages"
 import { shapeMinimap } from "./minimap"
 import type { ShapeKind } from "./outline"
 import { SHAPE_RULES } from "./outline"
-import { placedWidth, SHAPE_MIN } from "./size"
+import { paintVars } from "./paint"
+import { placedWidth, SHAPE_MIN, shapeTruncated } from "./size"
 
 export const SHAPE_FILL = { id: kit.name("shape-fill"), fallback: "fill" } as const
 // 8 つの形で共通のテーマキー（プラグインが持つ。形のアイテムは自分のテーマキーを持たない）
@@ -34,6 +35,12 @@ const TurnablePropsSchema = ShapePropsSchema.extend({ turned: z.boolean().defaul
 // 追加のダイアログが最初に選ぶ向きと、形をブックに合わせるとき（adapt）の向きに使う
 export interface ShapeOptions {
   turned?(setting: SettingReader): boolean
+}
+
+// AI に見せる描いた色（ビューの CSS と同じ変数。色を当てたときの上書きは paint.ts）
+const SHAPE_AI_PAINT = {
+  roles: { fill: "var(--shape-fill)", text: "var(--shape-text)", line: "var(--shape-line)" },
+  vars: (s: { props: { color?: string } }) => paintVars(s.props.color),
 }
 
 // 回せる形 item を、ページ page に置くときの最初の向き（タイプの指定 ShapeOptions の turned。ページの設定で決める）
@@ -69,8 +76,10 @@ function shape<const Id extends string, const Title extends keyof typeof SHAPE_M
     ports: rule.ports,
     sizeOf: s => ({ w: s.w ?? placedWidth(kind, s.props.caption), h: s.h ?? rule.size.h }),
     captionWidth: s => placedWidth(kind, s.props.caption),
+    truncatedOf: (s, size) => shapeTruncated(kind, size, false, s.props.caption),
     minimap: (_, r) => shapeMinimap(kind, r),
     dialogs: { add: add.id, edit: SHAPE_EDIT_DIALOG.id },
+    aiPaint: SHAPE_AI_PAINT,
     tokens: [],
   })
   return { item, add, kind }
@@ -118,6 +127,7 @@ function turnable<const Id extends string, const Title extends keyof typeof SHAP
     // 横向きはキャプションが縦に並ぶので、見える幅は一番小さい幅、見える高さがキャプションで決まる
     captionWidth: s => (s.props.turned ? SHAPE_MIN.h : placedWidth(kind, s.props.caption)),
     captionHeight: s => (s.props.turned ? placedWidth(kind, s.props.caption) : null),
+    truncatedOf: (s, size) => shapeTruncated(kind, size, s.props.turned, s.props.caption),
     "@matomezu/paper:settle": (s, before) => (before ? reshaped(s, before) : s),
     adapt: (s, option, setting) => {
       const want = (option as ShapeOptions | undefined)?.turned?.(setting) ?? false
@@ -125,6 +135,7 @@ function turnable<const Id extends string, const Title extends keyof typeof SHAP
     },
     minimap: (s, r) => shapeMinimap(kind, r, s.props.turned),
     dialogs: { add: add.id, edit: SHAPE_EDIT_DIALOG.id },
+    aiPaint: SHAPE_AI_PAINT,
     tokens: [],
   })
   return { item, add, kind }

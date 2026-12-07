@@ -1,8 +1,10 @@
 // ツリーのページのタイプ: ページごとに紙を置き、ページのフィールド root（根）から伸びる木を、自分のプレゼンテーション（tree）で紙に描く。紙に置けるアイテムは無い。
 // 伸びる向き・節の大きさの選び方・節の形・線の形は、ページの設定の項目（grow.ts・size.ts・shape.ts・line-shape.ts）。新しいページを作るダイアログは自分の物を名指し、根の項目は設定のダイアログのページのタブに足す（TreeRootSettings.tsx）。道具は自分の組（tools.ts。編集とハンド）。
 // 見た目（テーマと紙の色）は base の設定の項目で変えられる。根の本文は太字と文字の色で装飾できる
+
 import type { NewPageDialogArgs } from "../../../plugin-api"
 import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
+import { treeAiColors, treeAiTruncated } from "./ai"
 import { nodeOf } from "./edit"
 import { GOAL_EXAMPLE, ORGANIZATION_EXAMPLE } from "./examples"
 import { treeFits } from "./fit"
@@ -36,6 +38,8 @@ export const TREE_PRESENTATION = kit.definePresentation({
   minimap: treeMinimap, // ミニマップには、節を四角で、線を両端を結ぶ線で描く
   printSheets: treePrintSheets, // 印刷区画は、木を並べて節が入るだけ
   search: TREE_SEARCH, // 節の文字を探して替える（search.ts）
+  aiTruncated: treeAiTruncated, // AI には、キャプションが … で切れた節と、節と線の描いた色を見せる（ai.ts）
+  aiColors: treeAiColors,
 })
 
 // ツリーのページを作るダイアログ（ページ名・伸びる向き・根のキャプション）

@@ -22,6 +22,7 @@ import type { StageView } from "../web/src/core/workspace"
 import { stageView } from "../web/src/core/workspace"
 import * as api from "../web/src/plugin-entry/index"
 import * as ui from "../web/src/plugin-entry/ui"
+import type { AiColors, AiTruncated, Truncated } from "../web/src/plugins/base"
 import * as plugin from "../web/src/plugins/base"
 import type { MarkdownBlock } from "../web/src/plugins/base/markdown/parse"
 import type { PaperPatch } from "../web/src/plugins/base/pages/PaperControls"
@@ -94,6 +95,7 @@ test("matomezu が出す名前", () => {
     "NOT_SET",
     "NOT_STALLED",
     "NOT_TITLED",
+    "NOT_TRUNCATED",
     "NO_ADMIN_BOOK",
     "NO_AI_DRAWN",
     "NO_AI_PLACED",
@@ -146,6 +148,7 @@ test("matomezu が出す名前", () => {
     "NO_STAGE",
     "NO_STATE",
     "NO_TOOL",
+    "NO_TRUNCATED_FIX",
     "NO_VIEW_AREA",
     "NO_WORKER_BOOK",
     "NO_WORKROOM",
@@ -227,7 +230,10 @@ test("matomezu が出す名前", () => {
     "captionBodyLabel",
     "captionBodyLayout",
     "captionBodyText",
+    "captionBodyTruncated",
+    "captionFullWidth",
     "captionTextWidth",
+    "captionTruncated",
     "childOrigin",
     "clampLines",
     "clampRich",
@@ -284,7 +290,9 @@ test("matomezu が出す名前", () => {
     "isReceiverPayload",
     "isUser",
     "isWorkroomPage",
+    "itemAiColors",
     "itemAiPlaced",
+    "itemAiTruncated",
     "itemMinimapMarks",
     "itemPropsArgsShape",
     "itemSize",
@@ -331,6 +339,7 @@ test("matomezu が出す名前", () => {
     "plainText",
     "pluginKit",
     "portAreasOf",
+    "presentationAiColors",
     "printSheetsOf",
     "putBinder",
     "putPage",
@@ -378,6 +387,7 @@ test("matomezu が出す名前", () => {
     "shownType",
     "shrinkTo",
     "siblingsOf",
+    "singleBlockWidth",
     "sizedTo",
     "slideIsBackground",
     "slideOf",
@@ -926,6 +936,8 @@ test("コマンドの文脈とプラグインに見せるステージのフィ�
 //   CSS の値・zod の形・台帳・マークダウンを読んだ形・ページのタイプが知らせる問題・紙の変えた項目: どれも任意のフィールドを、データや定義の形として持つ
 // - DOM の Range（返す値も引数も）: ブラウザの型で、null のフィールドはブラウザの決まり
 // - アクションの断り（Refused）と引数: AI にも同じ形の JSON で渡す結果と引数の形
+// - AI に見せる描いた結果（文字が全部は出ない物 AiTruncated・描いた色 AiColors）: read_page で AI に渡す JSON の形で、無い項目は省く
+// - 形の定義の truncatedOf が返す Truncated: 定義オブジェクトのメソッドが返す値
 // - 決まった形の入れ物（Map・Set）: get などが undefined を返すのは JavaScript の決まり
 // - React の要素を返す関数（コンポーネント）: 描かない null は無いことの値ではない
 type Fn = (...args: never[]) => unknown
@@ -950,6 +962,9 @@ type DataShape =
   | PageProblem
   | PaperPatch
   | Refused
+  | AiTruncated
+  | Truncated
+  | AiColors
   | ReadonlyMap<unknown, unknown>
   | ReadonlySet<unknown>
 type Unwrapped<R> = R extends Promise<infer X> ? Unwrapped<X> : R extends readonly (infer E)[] ? Unwrapped<E> : R
@@ -1314,6 +1329,11 @@ test("base の入口が出す名前は、どれもプラグイン API からも�
     "workroomStallFrom",
     "workroomWorkFrom",
     "pageTypeShapes",
+    "aiColorsOfPage",
+    "aiColorsWithin",
+    "aiTruncatedOfPage",
+    "NO_AI_COLORS",
+    "NO_AI_TRUNCATED",
   ]
   expect([...names(plugin), ...names(pluginUi)].filter(n => !own.includes(n) && !shown.has(n))).toEqual([])
 })

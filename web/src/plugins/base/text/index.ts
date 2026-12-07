@@ -19,6 +19,7 @@ export {
   blocksText,
   blockWidthAfter,
   type LaidBlock,
+  singleBlockWidth,
 } from "./blocks"
 export {
   type BodyColumn,
@@ -34,6 +35,7 @@ export {
   captionBodyLabel,
   captionBodyLayout,
   captionBodyText,
+  captionBodyTruncated,
   FULL_WIDTH,
 } from "./caption-body"
 export { TEXT_COLORS } from "./colors"
@@ -66,7 +68,9 @@ export {
   AlignSchema,
   BODY_MAX,
   bodyText,
+  captionFullWidth,
   captionTextWidth,
+  captionTruncated,
   PLACE_LINES,
   richText,
   TEXT_LOOK,

@@ -4,7 +4,7 @@
 import { type Actor, actorOfWire, isAI, type WireActor, workroomOfActor } from "../core/actor"
 import { type Annotations, restoreAnnotations } from "../core/annotation"
 import { findPage, foundPage, pageById, pagesOf } from "../core/book"
-import { readLibrary } from "../core/book-read"
+import { readablePage, readLibrary } from "../core/book-read"
 import { type BulkFill, bulkActionOf, type LibraryRows, performBulk } from "../core/bulk"
 import type { CoreCatalog } from "../core/core-catalog"
 import { type ActionOn, type AIEditTicketChange, type RefreshRequest, stopsOnEditLock } from "../core/def/action"
@@ -20,10 +20,12 @@ import { idInText } from "../core/id-in-text"
 import { changedIn } from "../core/ids"
 import { type Awaited, newlyAwaiting, newlyAwaitingOnRecords, refusalOf } from "../core/mediator"
 import type { PerformedIn, World } from "../core/perform-world"
+import type { ItemPage } from "../core/placed"
 import type { RecordAnnotationsChange } from "../core/record-annotation"
 import { type Counters, type RecordChange, restoreCounters, restoreRecords } from "../core/records"
 import type { Book } from "../core/schema/book"
 import { langOf, restoreSettings } from "../core/settings"
+import { type AiTruncated, aiTruncatedOfPage, NO_AI_TRUNCATED } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
 import { aiSchema, badArgsText } from "./ai-schema"
 import { KEPT, withKeptRows } from "./kept-rows"
@@ -264,8 +266,10 @@ export function perform(of: Assembled, input: Input): Output {
   const restoring = binned.restored.filter(id => id in next)
   // ページメタだけの行で渡したブックは組めない（changed に入らない）ので、変わった行を持つブックを、行の置き場所からも引く
   const unbuilt = metaGiven ? booksHolding(after, done.changes) : []
+  const pages = changedPages(books, changed, tables, after)
   const notice = [
-    shiftNotice(books, changed, tables, after),
+    shiftNotice(pages),
+    isAI(actor) ? truncatedNotice(catalog, pages) : null, // 知らせは AI にだけ届くので、人の操作では測らない
     followedNotice(done.followed ?? []),
     ownHostNotice(done.hostMessages ?? [], actor),
   ]
@@ -339,35 +343,60 @@ function touchedIn(
   })
 }
 
-// 中身をずらした可変ページ（ページの shift が変わった）があれば、AI への知らせ（位置が変わったので読み直す）。
-// ブックの中のページは、前のブック before と変わったブック changed から、ブックの外のページは、前の表 was と後の表 now から見る
-function shiftNotice(
+// アクションで変わったページの、前 from（無かったページは undefined）と後 to と、知らせに書く場所 at。
+// ブックの中のページは、前のブック before と変わったブック changed から、ブックの外のページは、前の表 was と後の表 now から見る（変わらなかったページは入れない）
+function changedPages(
   before: Readonly<Record<string, Book>>,
   changed: readonly Book[],
   was: Library,
   now: Library,
-): string | null {
-  const NO_SHIFT = { x: 0, y: 0 }
-  const shiftOf = (b: Book | undefined, page: string) =>
-    (b ? foundPage(findPage(b, page))?.shift : undefined) ?? NO_SHIFT
-  const line = (from: { x: number; y: number }, to: { x: number; y: number }, at: string) => {
-    const dx = to.x - from.x
-    const dy = to.y - from.y
-    return dx || dy ? [`${at} by ${dx} paper(s) right and ${dy} down`] : []
-  }
-  const inBooks = changed.flatMap(b =>
-    pagesOf(b).flatMap(p =>
-      line(shiftOf(before[b.id], p.id), shiftOf(b, p.id), `page ${idInText(p.id)} of book ${idInText(b.id)}`),
-    ),
-  )
-  const outside = Object.keys(now.pages).flatMap(id => {
-    const page = now.pages[id]
-    if (page === was.pages[id] || page?.kind !== "page" || bookIdOf(now.folders, id) !== undefined) return []
-    return line(pageIn(was.pages, id)?.shift ?? NO_SHIFT, page.shift ?? NO_SHIFT, `page ${idInText(id)}`)
+): { from: ItemPage | undefined; to: ItemPage; at: string }[] {
+  const inBooks = changed.flatMap(b => {
+    const old = before[b.id]
+    return pagesOf(b).flatMap(to => {
+      const from = old ? foundPage(findPage(old, to.id)) : undefined
+      return from === to ? [] : [{ from, to, at: `page ${idInText(to.id)} of book ${idInText(b.id)}` }]
+    })
   })
-  const moved = [...inBooks, ...outside]
+  const outside = Object.keys(now.pages).flatMap(id => {
+    const to = now.pages[id]
+    if (to === was.pages[id] || to?.kind !== "page" || bookIdOf(now.folders, id) !== undefined) return []
+    return [{ from: pageIn(was.pages, id), to, at: `page ${idInText(id)}` }]
+  })
+  return [...inBooks, ...outside]
+}
+
+// 中身をずらした可変ページ（ページの shift が変わった）があれば、AI への知らせ（位置が変わったので読み直す）
+function shiftNotice(pages: ReturnType<typeof changedPages>): string | null {
+  const NO_SHIFT = { x: 0, y: 0 }
+  const moved = pages.flatMap(({ from, to, at }) => {
+    const a = from?.shift ?? NO_SHIFT
+    const b = to.shift ?? NO_SHIFT
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    return dx || dy ? [`${at} by ${dx} paper(s) right and ${dy} down`] : []
+  })
   return moved.length
     ? `The contents of a variable page were shifted by whole papers, so every position there changed (${moved.join("; ")}); read_page before using positions.`
+    : null
+}
+
+// 変えたページで、新しく文字が全部は出なくなった物（前は切れていなかった物か、切れた所が増えた物）。直すアクションも添える（read_page の truncated と同じ形）。
+// 読めないページ（知らないタイプなど）は測らない（知らせを作れなくても、アクションは失敗させない）
+function truncatedNotice(catalog: CoreCatalog, pages: ReturnType<typeof changedPages>): string | null {
+  const truncatedIn = (page: ItemPage | undefined): readonly AiTruncated[] => {
+    const read = page && readablePage(catalog, page, true)
+    if (!read) return []
+    const truncated = aiTruncatedOfPage(catalog, read as ItemPage)
+    return truncated === NO_AI_TRUNCATED ? [] : truncated
+  }
+  const lines = pages.flatMap(({ from, to, at }) => {
+    const old = new Map(truncatedIn(from).map(t => [t.id, t.parts]))
+    const fresh = truncatedIn(to).filter(t => t.parts.some(p => !(old.get(t.id) ?? []).includes(p)))
+    return fresh.length > 0 ? [`${at}: ${JSON.stringify(fresh)}`] : []
+  })
+  return lines.length
+    ? `Some text is no longer shown whole (… or left out), with the actions that show it all (fixes): ${lines.join("; ")}.`
     : null
 }
 

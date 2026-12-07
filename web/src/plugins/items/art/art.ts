@@ -7,6 +7,7 @@ import type { MessageKey, ShapeAddArgs, ShapeEditArgs } from "../../../plugin-ap
 import { ColorSchema, richText } from "../../base"
 import { kit } from "./kit"
 import type { ART_MESSAGES } from "./messages"
+import { paintVars } from "./paint"
 import { PICTURES, type PictureName } from "./pictures"
 import { ART_LOOK, artSize, minWidth } from "./size"
 
@@ -51,6 +52,11 @@ function art<const Name extends PictureName, const Title extends keyof typeof AR
     stretch: "width",
     "@matomezu/paper:settle": s => ({ ...s, h: artSize(picture, s.props.caption, s.w).h }),
     dialogs: { add: add.id, edit: ART_EDIT_DIALOG.id },
+    // AI に見せる描いた色（ビューの CSS と同じ変数。色を当てたときの上書きは paint.ts）
+    aiPaint: {
+      roles: { fill: "var(--art-fill)", text: "var(--art-text)", line: "var(--art-line)" },
+      vars: s => paintVars(s.props.color),
+    },
     tokens: [],
   })
   return { item, add, name, title: title as MessageKey }

@@ -81,6 +81,8 @@ export const LINE = kit.defineConnector({
   printBelongingPoints: (lines, areas, setting) => linesBelongingPoints(lines, areas, setting(LINE_ROUTE) === "elbow"),
   holds: linesHold,
   minimap: (lines, areas, setting) => linesMinimap(lines, areas, setting(LINE_ROUTE) === "elbow"),
+  // AI に見せる描いた色（ビューの CSS と同じ変数）
+  aiPaint: { roles: { line: "var(--line-color)", text: "var(--line-text)" } },
   tokens: [
     // 線と端の形の色: 灰色を紙の色に 4 割混ぜた色（紙の色に合わせて変わる。半透明にしないのは、線が重なった区間だけ濃く見えないように）
     // （明暗で分けない。紙の色はテーマが決め、利用者の明暗では変わらないため）
