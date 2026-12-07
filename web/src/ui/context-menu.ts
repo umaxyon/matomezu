@@ -16,7 +16,7 @@ import {
 } from "./layout"
 import { openOnRightRelease, rightPressSuppressed, suppressRightPress } from "./right-press"
 import { useAt } from "./scope"
-import { useInstance, useLayout, useMatomezuState, useStoreActions } from "./store-context"
+import { useInstance, useLayout, useStoreActions, useWholeState } from "./store-context"
 
 // 右クリック e のブラウザのメニューを止める（テキストFormの中は止めない）。画面の根と、知らせを外へ渡さない所（スタンドなど）が呼ぶ
 export const stopBrowserMenu = (e: Pick<MouseEvent, "target" | "preventDefault">): void => {
@@ -57,7 +57,7 @@ export function useToggledMenu<M extends ContextMenuId>(
   id: M,
 ): { opened: boolean; pressed: () => void; open: ReturnType<typeof useButtonMenu<M>> } {
   const openMenu = useButtonMenu(id)
-  const opened = useMatomezuState(s => s.contextMenu?.id === id)
+  const opened = useWholeState(s => s.contextMenu?.id === id)
   const wasOpened = useRef(false)
   return {
     opened,
@@ -100,7 +100,7 @@ export function useContextMenuItems<M extends ContextMenuId>(
   const menus = useLayout().contextMenus as { [K in ContextMenuId]?: readonly ContextMenuEntry<K>[] } | undefined
   const items = menus?.[id] ?? []
   const defs = useInstance()
-  return useMatomezuState(
+  return useWholeState(
     useShallow(s => tidySeparators(items.filter(c => c === SEPARATOR || isShown(defs, s, stage, c, target)))),
   )
 }
@@ -119,5 +119,5 @@ export function useLeadMenuItems(stage: string): readonly LeadMenuCommandId[] {
 // コマンドの並び items のうち、ステージ stage から見て、引数 given で出ているもの
 function useShownOf<C extends string>(items: readonly C[], stage: string, given: [] | [string]): readonly C[] {
   const defs = useInstance()
-  return useMatomezuState(useShallow(s => items.filter(c => isShown(defs, s, stage, c as never, ...given))))
+  return useWholeState(useShallow(s => items.filter(c => isShown(defs, s, stage, c as never, ...given))))
 }

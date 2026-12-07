@@ -9,7 +9,7 @@
 
 import { useRef, useState } from "react"
 import { useShallow } from "zustand/react/shallow"
-import { findBinder, findReference, NO_BINDER, shownLineupOf } from "../../../core/book"
+import { findBinder, findReference, NO_BINDER, pagesIn } from "../../../core/book"
 import { outermostOf } from "../../../core/folders-tree"
 import type { Size } from "../../../core/geom"
 import { referencePage, targetInSight, UNSEEN } from "../../../core/references"
@@ -117,7 +117,7 @@ function ReferencedPageList({ opened }: { opened: OpenedReference }) {
   )
   const rows = useMatomezuState(s => s.pages)
   const { outermost, lineup, shown } = found
-  const pages = lineup ? shownLineupOf({ lineup: lineup.flatMap(p => rows[p.id] ?? []) }).lineup : []
+  const pages = lineup ? lineup.flatMap(p => rows[p.id] ?? []) : []
   if (outermost === null || !openReference.enabled) return null
   return (
     <nav className={styles.list} aria-label={t("Page list")} data-page-list>
@@ -155,8 +155,7 @@ function LineupPageList() {
   const outside = shownBinder === NO_OUTSIDE_BINDER ? undefined : shownBinder
   const binderId = book ? binderOf(book, opened) : NO_BINDER
   const binder = outside ?? (book && binderId !== NO_BINDER ? findBinder(book, binderId) : NO_BINDER)
-  const holder = outside ?? (book && binder !== NO_BINDER ? binder : undefined)
-  const pages = holder ? shownLineupOf(holder).lineup : []
+  const pages = outside ? outside.lineup : book && binder !== NO_BINDER ? pagesIn(book, binder.id) : []
   const drag = useTabDrag(
     list,
     pages.map(p => p.id),

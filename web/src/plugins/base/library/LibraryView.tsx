@@ -4,7 +4,6 @@
 // ゴミ箱は、ツリーでは中を出さず、中身の一覧に捨てた物の一覧を出す（TrashView.tsx）。読めない物は、選べるだけ。開いているフォルダは画面の場所に入り、選んでいる行は入らない（state.ts）
 import { type CSSProperties, type MouseEvent, useCallback, useEffect, useId, useRef, useState } from "react"
 import { useShallow } from "zustand/react/shallow"
-import { shownFoldersOf } from "../../../core/book"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { namingOf } from "../../../core/entry-titles"
 import { HOME_ID, TRASH_ID, UNREADABLE_ID } from "../../../core/folders"
@@ -272,11 +271,11 @@ export function LibraryView({ className }: { className?: string } = {}) {
     if (!now.includes(id) && read().folders[id] !== undefined && id !== TRASH_ID) setUnfolded([...now, id])
   })
   // Tab で止まる行: ツリーは今いる行（出ていなければ書庫ホーム）、中身の一覧は選んでいる行（無ければ最初の行）
-  const current = useMatomezuState(st => treeCurrentOf(shownFoldersOf(st), opened, picked, libraryShown))
+  const current = useMatomezuState(st => treeCurrentOf(st.folders, opened, picked, libraryShown))
   const treeStop = useMatomezuState(
     st =>
       tabStopOf(
-        treeRowsOf(shownFoldersOf(st), unfolded, unreadableShown, libraryShown).map(r => r.id),
+        treeRowsOf(st.folders, unfolded, unreadableShown, libraryShown).map(r => r.id),
         current,
         HOME_ID,
       ) ?? HOME_ID,

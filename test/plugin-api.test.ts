@@ -1161,7 +1161,6 @@ test("コマンドが受け取る文脈（CommandContext）のフィールド（
     "recordAnnotations",
     "screen",
     "settings",
-    "shownFolders",
     "stage",
     "toPaper",
     "tool",

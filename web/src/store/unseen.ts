@@ -40,6 +40,7 @@ import {
 import { shownBookScreens, shownScreens } from "../core/window"
 import type { StoreCatalog } from "./plugin"
 import { ownedPluginState, pluginValueOf } from "./plugin-state"
+import { shownStateOf } from "./shown-state"
 import type { ForeignChange, ForeignLibraryRows, LostValue, MatomezuState, StoreOptions } from "./state"
 import { librarySidesOf } from "./state"
 
@@ -153,7 +154,8 @@ export function createUnseenChanges(deps: {
   // どちらも、聞かれたスクリーンの、持ち主のプラグイン状態だけを読む（書庫アピアランスは、readsSubjects に書いた種類のレコードも読む）
   const foldersShownNow = (): ReadonlySet<string> => {
     const catalog = deps.catalog()
-    const { window: win, pluginValues, folders, records } = getState()
+    // 書庫アピアランス（プラグイン）に渡すフォルダの表は、並びから隠しページを除いた物（shown-state.ts）
+    const { window: win, pluginValues, folders, records } = shownStateOf(getState())
     const shown = new Set<string>()
     const readFor =
       (owner: string | null, screen: string): PluginStateRead =>

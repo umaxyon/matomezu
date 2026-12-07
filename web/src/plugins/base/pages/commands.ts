@@ -146,7 +146,7 @@ export const REFERENCE_SOURCE = kit.defineCommand({
     if (!ref) return
     if (ref.of.kind === "page") return a.openPageById(ref.of.id)
     const binder = ctx.folders[ref.of.id]
-    const ids = binder?.folderRole === "binder" ? entriesIn(ctx.shownFolders, binder.id).map(p => p.id) : []
+    const ids = binder?.folderRole === "binder" ? entriesIn(ctx.folders, binder.id).map(p => p.id) : []
     const o = ctx.stage.opened
     const chosen = o !== "none" && o.kind === "reference" && o.reference === reference ? o.chosen : NO_PAGE
     const page = ids.includes(chosen) ? chosen : ids[0]

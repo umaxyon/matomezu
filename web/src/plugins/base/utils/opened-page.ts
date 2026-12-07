@@ -1,5 +1,5 @@
 // コマンドの文脈の、開いているページの決まり: 開いているかも中身も ctx.page だけで決める（ステージの開いている物から求め直さない）
-import { pagesOf, shownLineupOf } from "../../../core/book"
+import { pagesOf } from "../../../core/book"
 import type { ItemPage } from "../../../core/placed"
 import type { BinderEntry, Book, Page } from "../../../core/schema/book"
 import { NO_STAGE, shownPageId } from "../../../core/stage"
@@ -14,20 +14,14 @@ export const hasOpenedPage = <C extends Pick<CommandContext, "page">>(ctx: C): c
 export const stagePageId = (view: StageView | typeof NO_STAGE): string =>
   view === NO_STAGE ? NO_PAGE : shownPageId(view.opened)
 
-// ステージで開いている物のページの全部（見せる並び shownLineupOf の物で、隠しページは入らない）: ブック book を開いていれば、そのブックのページ。
-// ブックの外のバインダ binder を開いていれば、その中のページ。ブックの外のページ page を開いていれば、そのページだけ。何も開いていなければ空
+// ステージで開いている物のページの全部: ブック book を開いていれば、そのブックのページ。ブックの外のバインダ binder を開いていれば、その中のページ。
+// ブックの外のページ page を開いていれば、そのページだけ。何も開いていなければ空
 export const openedPagesFrom = (
   book: Book | typeof NO_BOOK,
   binder: BinderEntry | typeof NO_OUTSIDE_BINDER,
   page: Page | typeof NO_PAGE,
 ): readonly Page[] =>
-  book !== NO_BOOK
-    ? pagesOf(shownLineupOf(book))
-    : binder !== NO_OUTSIDE_BINDER
-      ? shownLineupOf(binder).lineup
-      : page !== NO_PAGE
-        ? [page]
-        : []
+  book !== NO_BOOK ? pagesOf(book) : binder !== NO_OUTSIDE_BINDER ? binder.lineup : page !== NO_PAGE ? [page] : []
 
 // ctx のステージで開いている物のページの全部（openedPagesFrom）
 export const openedPagesOf = (ctx: Pick<CommandContext, "book" | "outsideBinder" | "page">): readonly Page[] =>

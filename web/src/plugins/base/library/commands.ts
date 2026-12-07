@@ -148,7 +148,7 @@ function entryOf(ctx: ScreenCommandContext, named?: Named): string | undefined {
   if ("entry" in named) return named.entry
   if ("folder" in named) return named.folder
   const found = named.at === "found" ? ctx.pluginState(LIBRARY_FOUND_PICKED) : NO_STATE
-  return found !== NO_STATE ? found : treeCurrentOf(ctx.shownFolders, openedIn(ctx), picked, shownIn(ctx))
+  return found !== NO_STATE ? found : treeCurrentOf(ctx.folders, openedIn(ctx), picked, shownIn(ctx))
 }
 
 // コマンドが扱う、受け取ったエントリ（フォルダを受け取ったとき（何も無い所のメニュー）は、扱わない。そのフォルダは、右クリックした物でない）のうち、
@@ -695,8 +695,8 @@ function goTo(
 function treeAt(ctx: ScreenCommandContext) {
   const unfolded = ctx.pluginState(LIBRARY_UNFOLDED)
   const shown = shownIn(ctx)
-  const rows = treeRowsOf(ctx.shownFolders, unfolded, unreadableShownIn(ctx.catalog, ctx.settings), shown)
-  const at = treeCurrentOf(ctx.shownFolders, openedIn(ctx), pickedIn(ctx), shown)
+  const rows = treeRowsOf(ctx.folders, unfolded, unreadableShownIn(ctx.catalog, ctx.settings), shown)
+  const at = treeCurrentOf(ctx.folders, openedIn(ctx), pickedIn(ctx), shown)
   return { rows, unfolded, i: rows.findIndex(r => r.id === at) }
 }
 
@@ -757,7 +757,7 @@ export const LIBRARY_PICK_MOVE = kit.defineScreenCommand({
   readsSubjects: libraryShownReadsOf,
   title: "Pick the neighbour",
   run: (ctx, a, { to }: { to: PickTo }) => {
-    const ids = contentIdsOf(ctx.shownFolders, unreadableItemsIn(ctx), openedIn(ctx), shownIn(ctx))
+    const ids = contentIdsOf(ctx.folders, unreadableItemsIn(ctx), openedIn(ctx), shownIn(ctx))
     const picked = pickedIn(ctx)
     const i = picked === undefined ? -1 : ids.indexOf(picked)
     const next = i < 0 ? ids[0] : ids[pickedAfter(to, i, ids.length, ctx.pluginState(LIBRARY_COLUMNS))]

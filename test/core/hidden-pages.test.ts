@@ -17,6 +17,7 @@ import { REFERABLE, referenceCheck } from "../../web/src/core/references"
 import type { AnyPage, Book, StageLineup } from "../../web/src/core/schema/book"
 import { followBook, newStage, openBook, openPage, shownPageId } from "../../web/src/core/stage"
 import { REVERT_HIDDEN_PAGE, restoredLibrary } from "../../web/src/plugins/base/history/restore"
+import { indexBefore } from "../../web/src/plugins/base/library/drop"
 import { foundRowsOf } from "../../web/src/plugins/base/library/search"
 import { NOTHING_SHOWN } from "../../web/src/plugins/base/library/shown-rows"
 import { duplicatedBook } from "../../web/src/plugins/base/pages/book-duplicate"
@@ -156,10 +157,11 @@ test('隠しページかを変えてよいのは where "hide" を名乗るアク
   })
 })
 
-test("書庫の並びと検索は、隠しページを出さない", () => {
-  const titles = foundRowsOf(library(), "秘密", NAMING, NOTHING_SHOWN).map(r => r.title)
+test("書庫の並びと検索は、隠しページを出さない（画面は、隠しページを除いた並び shownFoldersOf を受ける）", () => {
+  const shown = { pages: library().pages, folders: shownFoldersOf(library()) }
+  const titles = foundRowsOf(shown, "秘密", NAMING, NOTHING_SHOWN).map(r => r.title)
   expect(titles).toEqual([])
-  expect(foundRowsOf(library(), "前", NAMING, NOTHING_SHOWN).map(r => r.title)).toEqual(["前"])
+  expect(foundRowsOf(shown, "前", NAMING, NOTHING_SHOWN).map(r => r.title)).toEqual(["前"])
   expect(lineupOf(shownLineupOf(book)).map(e => e.id)).toEqual(["p1", "p3"])
 })
 
@@ -339,4 +341,23 @@ test("中が隠しページだけのブックの外のバインダは、無い�
   // 1 枚でも見えるページが在れば、見える
   const one = libraryWith([], [testBinder("n1", "束", SLIDE, slide("s1", { hidden: true }), slide("s2"))])
   expect(isAbsent(one, "n1")).toBe(false)
+})
+
+test("書庫の画面のドラッグは、見せる並びで数えた index を entry-move に渡し、隠しページの隣でもずれない", () => {
+  // 書庫ホーム: o1・x1（隠しページ）・o2・o3。o3 を o1 の後ろ（見せる並びの次の行 o2 の前）へ落とす
+  const raw = libraryWith(
+    [],
+    [
+      drawingPage("o1", { title: "o1" }),
+      drawingPage("x1", { title: "x1", hidden: true }),
+      drawingPage("o2", { title: "o2" }),
+      drawingPage("o3", { title: "o3" }),
+    ],
+  )
+  const shown = { pages: raw.pages, folders: shownFoldersOf(raw) }
+  const index = indexBefore(CORE_CATALOG, shown, HOME_ID, "o3", "o2")
+  const moved = performIn(worldOf(raw), base("entry-move"), { entry: "o3", into: HOME_ID, index }, undefined, ctxOf())
+  if (!moved.ok) throw new Error(JSON.stringify(moved))
+  const after = withChanges(worldOf(raw), moved.changes ?? { pages: {}, folders: {} })
+  expect(after.folders[HOME_ID]!.lineup.map(e => e.id)).toEqual(["o1", "x1", "o3", "o2"])
 })

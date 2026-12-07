@@ -1,6 +1,6 @@
 // 印刷する並びの参照エントリを、指す先の物に置き換える
 
-import { findBinder, NO_BINDER, shownLineupOf } from "../../../core/book"
+import { findBinder, NO_BINDER } from "../../../core/book"
 import { outsideBinderIn } from "../../../core/folders-tree"
 import { type LibraryAndBooks, openablePage } from "../../../core/library"
 import { targetInSight, UNSEEN } from "../../../core/references"
@@ -30,9 +30,8 @@ export function referredLineup(
       return [at.page as AnyPage]
     }
     const book = at.outermost.kind === "book" ? from.books[at.outermost.id] : undefined
-    const whole = book ? findBinder(book, found.binder.id) : (outsideBinderIn(from, found.binder.id) ?? NO_BINDER)
-    if (whole === NO_BINDER) return []
-    const binder = shownLineupOf(whole)
+    const binder = book ? findBinder(book, found.binder.id) : (outsideBinderIn(from, found.binder.id) ?? NO_BINDER)
+    if (binder === NO_BINDER) return []
     for (const p of binder.lineup) mark(p.id)
     return [binder]
   })
