@@ -4,6 +4,7 @@ export {
   type StallFacts,
   userWaitReadsOf,
   userWaitsIn,
+  waitNudgesAnsweredFrom,
   workroomMergeNudgeFrom,
   workroomStallFrom,
   workroomWaitNudgeFrom,

@@ -4,7 +4,7 @@ import { NO_STATE } from "../../../core/def/plugin-state"
 import { awaitsUserFirstIn, INBOX_AI, inboxSectionOf, inboxSectionsOf } from "./inbox-section"
 import type { Mail } from "./mail"
 
-// 未読の数を数える送り手（設定 mailbox-unread の値）: AI と人の合計（all）か、どちらかだけ（送り手 matomezu は選べない）
+// 未読の数を数える送り手（設定 mailbox-unread の値）: AI と人の合計（all）か、どちらかだけ。送り手 matomezu（待ち催促）は AI のタブに入るので、AI に数える
 export type UnreadOf = "all" | "ai" | "user"
 
 type SectionCatalog = Pick<CoreCatalog, "enums" | "enumValues" | "mails">
@@ -39,7 +39,9 @@ export const unreadInSection = (catalog: SectionCatalog, mailbox: readonly Mail[
 
 // 郵便箱 mailbox の、まだ見ていない郵便のうち、送り手が of の物の数
 export const unreadOf = (mailbox: readonly Mail[], of: UnreadOf): number =>
-  mailbox.filter(m => !m.seenAt && (of === "all" || m.senderKind === of)).length
+  mailbox.filter(
+    m => !m.seenAt && (of === "all" || m.senderKind === of || (of === "ai" && m.senderKind === "matomezu")),
+  ).length
 
 type Picked = string | typeof NO_STATE
 

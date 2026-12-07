@@ -77,7 +77,7 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	var performs []engine.HostPerform
+	rooms := []engine.WaitNudgeRoom{}
 	occupant := h.occupants(records)
 	seen := map[string]bool{}
 	for room, p := range occupant {
@@ -92,11 +92,7 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 		if err != nil {
 			return nil, err
 		}
-		waits, err := h.engine.WorkroomWaitNudge(room, facts, now, recordSource{h})
-		if err != nil {
-			return nil, err
-		}
-		performs = append(performs, waits...)
+		rooms = append(rooms, engine.WaitNudgeRoom{Workroom: room, Facts: facts})
 		changed := stalled != st.stalled
 		st.stalled = stalled
 		if stalled && !st.noticed {
@@ -114,7 +110,11 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 			delete(h.stalls, p)
 		}
 	}
-	return performs, nil
+	pending := []engine.PendingWait{}
+	for _, m := range h.pending {
+		pending = append(pending, engine.PendingWait{ID: m.ID, SenderRoom: m.SenderRoom})
+	}
+	return h.engine.WaitNudges(rooms, pending, now, recordSource{h})
 }
 
 // HeardTurnBranch は、セッション sessionID のフックがターンの終わりに読んだブランチ b を受け、結ばれた参加者にマージを催促する（mergeNudgeLocked）

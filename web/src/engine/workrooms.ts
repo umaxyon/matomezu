@@ -15,6 +15,7 @@ import {
   myWorkdeskIn,
   READS_ADMIN,
   type StallFacts,
+  waitNudgesAnsweredFrom,
   workroomActivitiesFrom,
   workroomMergeNudgeFrom,
   workroomStallFrom,
@@ -86,16 +87,23 @@ export interface HostPerform {
   readonly record?: string
 }
 
-// engine.ts の matomezuWorkroomWaitNudge の中身: ワークルーム workroom の参加者について、時点 now に常駐が利用者として行う物（HostPerform の並びの JSON）。
-// 待ちに全部答えた待ち催促の郵便に答えたと記す物（役 settle）と、催促する物（役 nudge）。役を名乗るアクションが無ければ、その物は無い。
-// facts は常駐だけが知る様子（StallFacts の JSON）
-export function workroomWaitNudge(of: Assembled, workroom: string, facts: string, now: number): string {
+// engine.ts の matomezuWaitNudges の中身: 常駐が待ち催促で利用者として行う物（HostPerform の並びの JSON）。
+// 待ちに全部答えた待ち催促の郵便に答えたと記す物（役 settle。参加者の居ないワークルームの物も）と、参加者の居るワークルームごとに催促する物（役 nudge）。
+// 役を名乗るアクションが無ければ、その物は無い。rooms は参加者の居るワークルームとその常駐だけが知る様子（{workroom, facts: StallFacts} の並びの JSON）、
+// pending は承認待ちの AI 間メッセージの全部（StallFacts の pendingMessages の JSON）、now は時点のミリ秒
+export function waitNudges(of: Assembled, rooms: string, pending: string, now: number): string {
   const catalog = of.catalog.core
   const ids = waitLongActions(catalog)
-  const got = workroomWaitNudgeFrom(catalog, hostSourceOrEmpty(), workroom, JSON.parse(facts) as StallFacts, now)
+  const source = hostSourceOrEmpty()
   const out: HostPerform[] = []
-  if (ids.settle) for (const mail of got.answered) out.push({ action: ids.settle, args: {}, record: mail })
-  if (ids.nudge && got.nudge) out.push({ action: ids.nudge, args: got.nudge })
+  if (ids.settle)
+    for (const mail of waitNudgesAnsweredFrom(catalog, source, JSON.parse(pending) as StallFacts["pendingMessages"]))
+      out.push({ action: ids.settle, args: {}, record: mail })
+  if (ids.nudge)
+    for (const r of JSON.parse(rooms) as { workroom: string; facts: StallFacts }[]) {
+      const nudge = workroomWaitNudgeFrom(catalog, source, r.workroom, r.facts, now)
+      if (nudge) out.push({ action: ids.nudge, args: nudge })
+    }
   return JSON.stringify(out)
 }
 
