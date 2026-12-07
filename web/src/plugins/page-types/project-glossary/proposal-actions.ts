@@ -66,7 +66,7 @@ export const PROPOSED = z.discriminatedUnion("change", [
 ])
 export type Proposed = z.output<typeof PROPOSED>
 
-export type Glossary = Extract<ReturnType<typeof glossaryIn>, object>
+type Glossary = Extract<ReturnType<typeof glossaryIn>, object>
 
 // 出す語 p を、用語集 glossary の行に結んだ提案の 1 語。全く同じ語が在れば断る（全角・半角などの違いは、字面の当たりで見せる）
 export function itemOf(p: Proposed, id: string, glossary: Glossary): ProposalItem | Declined {

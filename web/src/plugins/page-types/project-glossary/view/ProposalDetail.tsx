@@ -1,20 +1,12 @@
-// スクリーン「用語提案」の右: 選んだ語のカード。上から、何をどうする提案か、だれから・どの課題、理由、変更（前と後の 2 段の差分。変わらない値は出さない）、今の用語集とほかの確認待ちの語との字面の当たり、「採用する」「修正」「断る」。
-// 「修正」で変更の下に入力Form が出て（外す提案には出さない）、「断る」で理由（任意）の入力Form が出る。見せて修正しているか断る理由を書いている間は、提案に編集ロックを掛ける。
+// スクリーン「用語提案」の右: 選んだ語のカード。上から、何をどうする提案か、だれから・どの課題、理由、変更（前と後の 2 段の差分。変わらない値は出さない）、今の用語集とほかの確認待ちの語との字面の当たり、「採用する」「書き換えて採用」「相談する」「断る」。相談のやり取りは変更の下に出す。
+// 「書き換えて採用」で変更の下に入力Form が出て（外す提案には出さない）、「断る」で理由（任意）の入力Form が出る。見せて修正しているか断る理由を書いている間は、提案に編集ロックを掛ける。
 // 選んでいない語（shown でない）は、修正か断る入力Form を出していれば隠して描き続け（書きかけを残す）、ほかは描かない
 import { type ReactNode, useId, useState } from "react"
 import type { MessageKey } from "../../../../plugin-api"
-import {
-  useActions,
-  useCommand,
-  useCoreCatalog,
-  useMessages,
-  useRecords,
-  useUnfinishedText,
-} from "../../../../plugin-api/ui"
+import { useActions, useCommand, useCoreCatalog, useMessages, useUnfinishedText } from "../../../../plugin-api/ui"
 import { refusalMessage } from "../../../base"
 import {
   ActionButton,
-  BirdFaceView,
   EmojiText,
   Field,
   Form,
@@ -36,7 +28,6 @@ import {
   type ProposalItem,
   TERM_PROPOSAL,
   type TermProposal,
-  WORKROOM_SUBJECT,
   wordOf,
 } from "../proposal"
 import { TERM_ADOPT, TERM_DECLINE } from "../proposal-actions"
@@ -45,34 +36,10 @@ import { Consults } from "./Consults"
 import { changedSpans } from "./diff"
 import fields from "./GlossaryView.module.css"
 import { ChangedText, MeaningText } from "./MeaningText"
+import { ChangeBadge, SourceFace } from "./ProposalMarks"
 import styles from "./ProposalsScreen.module.css"
 
 export type DetailMode = "read" | "change" | "decline"
-
-const CHANGE_TITLES = {
-  add: "change add",
-  edit: "change edit",
-  remove: "change remove",
-  ban: "change ban",
-} as const satisfies Record<ProposalItem["change"], string>
-
-// 提案の種類の札
-export function ChangeBadge({ change }: { change: ProposalItem["change"] }) {
-  const t = useMessages(kit)
-  return (
-    <span className={styles.badge} data-change={change}>
-      {t(CHANGE_TITLES[change])}
-    </span>
-  )
-}
-
-// 提案を出したワークルームの鳥の顔（ワークルームが消えていれば描かない）
-export function SourceFace({ proposal, size }: { proposal: TermProposal; size: number }) {
-  const room = useRecords(WORKROOM_SUBJECT, { where: [] }).find(r => r.id === proposal.workroom)
-  return room ? (
-    <BirdFaceView bird={room.bird} {...(room.palette ? { palette: room.palette } : {})} size={size} />
-  ) : null
-}
 
 // 採用すると書かれる値（外す提案と、直す行 row が無いときは undefined）
 function adoptedValue(item: ProposalItem, row: Term | undefined): Adopted | undefined {
@@ -102,7 +69,7 @@ export function ProposalDetail({
   onMode: (mode: DetailMode) => void
   writing: boolean // 同じ提案に、修正か断る理由を書いている途中の語が在るか（在る間は相談を始められない）
   draft: string // 書きかけの鍵に入れる、語の id と AI が答えた数
-  allowed: { adopt: boolean; adoptAll: boolean; decline: boolean } // この語の採用・断るを行えるか（見せていない間は使わない）
+  allowed: { adopt: boolean; decline: boolean } // この語の採用・断るを行えるか（見せていない間は使わない）
   page: Readonly<Record<string, unknown>> | undefined
 }) {
   const t = useMessages(kit)

@@ -166,7 +166,7 @@ function consultingText(workroom: string, read: RecordReader): string | undefine
       const asking = askingOf(i)
       return proposal && asking
         ? [
-            `- proposal ${idInText(proposal.id)}, item ${i.id} (${i.change} ${JSON.stringify(wordOf(i))}), note ${idInText(asking.note)}: ${JSON.stringify(asking.text)}`,
+            `- proposal ${idInText(proposal.id)}, item ${i.id} (${i.change} ${JSON.stringify(wordOf(i))}), note ${asking.note}: ${JSON.stringify(asking.text)}`,
           ]
         : []
     })

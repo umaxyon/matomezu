@@ -1,4 +1,4 @@
-// スクリーン「用語提案」を描く: 帯（題と閉じる）の下に、左は確認待ちの語の一覧（古い順。同じ提案の語を、出したワークルームと作業の下にまとめる）、右は選んだ語（ProposalDetail.tsx）。
+// スクリーン「用語提案」を描く: 帯（題・道具の切り替え・閉じる）の下に、左は確認待ちの語の一覧（古い順。同じ提案の語を、課題の題と全部採用のボタンの下にまとめる）、右は選んだ語（ProposalDetail.tsx）。
 // 選んだ語が決まって一覧から消えると、その場所に来た次の語を選ぶ（末尾だったら 1 つ前）。
 // そうして語が入れ替わった直後と、AI が相談に答えた直後は、右を押せなくする（二度押しの 2 回目で、次の語まで決めないため）
 import { useEffect, useState } from "react"
@@ -6,22 +6,37 @@ import { useActions, useAllowedOn, useMessages, useRecords, useScreen, useScreen
 import { ActionButton, EmojiText, IconButton, ToolSwitch } from "../../../base/ui"
 import { ADOPT_ALL_DIALOG } from "../dialogs"
 import { kit } from "../kit"
-import { consulting, TERM_PROPOSAL, waitingItems, wordOf } from "../proposal"
+import { consulting, TERM_PROPOSAL, type TermProposal, waitingItems, wordOf } from "../proposal"
 import { TERM_ADOPT, TERM_ADOPT_ALL, TERM_DECLINE } from "../proposal-actions"
 import { TERM_PROPOSALS_SCREEN } from "../screen"
 import { ConsultingBand } from "./Consults"
-import { ChangeBadge, type DetailMode, ProposalDetail, SourceFace } from "./ProposalDetail"
+import { type DetailMode, ProposalDetail } from "./ProposalDetail"
+import { ChangeBadge, SourceFace } from "./ProposalMarks"
 import styles from "./ProposalsScreen.module.css"
 import { useGlossaryOf } from "./use-glossary"
 
 // 語が入れ替わってから、右を押せなくしておく時間（ミリ秒。ダブルクリックの間隔）
 const PAUSE_MS = 500
 
+// 提案の確認待ちの count 語を全部採用するかを確かめるダイアログを開くボタン（相談中と、書いている途中の語が在る間は押せない）
+function AdoptAllButton({ proposal, count, writing }: { proposal: TermProposal; count: number; writing: boolean }) {
+  const t = useMessages(kit)
+  const { openDialog } = useActions()
+  const allowed = useAllowedOn(TERM_ADOPT_ALL.id, { proposal: proposal.id }).ok
+  return (
+    <ActionButton
+      disabled={!allowed || consulting(proposal) || writing}
+      onClick={() => openDialog(ADOPT_ALL_DIALOG.id, { project: proposal.project, proposal: proposal.id })}
+    >
+      {t("Adopt all {count}", { count })}
+    </ActionButton>
+  )
+}
+
 export function ProposalsScreen() {
   const t = useMessages(kit)
   const { project } = useScreen(TERM_PROPOSALS_SCREEN).props
   const { close } = useScreens()
-  const { openDialog } = useActions()
   const page = useGlossaryOf(project)
   const rows = waitingItems(useRecords(TERM_PROPOSAL.id, { where: [{ key: "project", eq: project }] })).map(r => ({
     ...r,
@@ -54,7 +69,6 @@ export function ProposalsScreen() {
   const item = selected?.item.id ?? "-"
   const allowed = {
     adopt: useAllowedOn(TERM_ADOPT.id, { proposal, item }).ok,
-    adoptAll: useAllowedOn(TERM_ADOPT_ALL.id, { proposal }).ok,
     decline: useAllowedOn(TERM_DECLINE.id, { item, reason: "" }, { record: proposal }).ok,
   }
   const { key, paused } = picked
@@ -90,12 +104,11 @@ export function ProposalsScreen() {
                   />
                 </div>
                 {group.rows.length > 1 ? (
-                  <ActionButton
-                    disabled={!allowed.adoptAll || consulting(group.proposal) || writingIn(group.proposal.id)}
-                    onClick={() => openDialog(ADOPT_ALL_DIALOG.id, { project, proposal: group.proposal.id })}
-                  >
-                    {t("Adopt all {count}", { count: group.rows.length })}
-                  </ActionButton>
+                  <AdoptAllButton
+                    proposal={group.proposal}
+                    count={group.rows.length}
+                    writing={writingIn(group.proposal.id)}
+                  />
                 ) : null}
                 <div className={styles.rows}>
                   {group.rows.map(r => (

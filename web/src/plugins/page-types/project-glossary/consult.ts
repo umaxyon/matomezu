@@ -1,7 +1,7 @@
 // 用語提案の相談: 利用者が、確認待ちの語に、提案したワークルーム宛ての伝言かマークを付けたら、同じ書き込みでその語に相談を足す（送ったアノテーションを見るフォローステップ）。
 // 答えを待つ間は、提案のどの語も決められない（proposal-actions.ts）。提案した AI が term-answer で答える（要れば語を差し替える）か、利用者が term-consult-stop でやめると、決められる形に戻る
 import { z } from "zod"
-import { idInText, idRef, isUser, type SentFollowStepDef, workroomOfActor } from "../../../plugin-api"
+import { idRef, isUser, type SentFollowStepDef, workroomOfActor } from "../../../plugin-api"
 import { glossaryIn } from "./glossary"
 import { kit } from "./kit"
 import {
@@ -30,6 +30,9 @@ function asked(item: ProposalItem, consult: Consult): ProposalItem {
   return { ...item, consults: [...before, consult] }
 }
 
+// 相談になるアノテーションの種類（伝言とマーク）
+const ASKS: readonly string[] = ["@matomezu/base:note", "@matomezu/base:mark"]
+
 export const FOLLOW_CONSULT: SentFollowStepDef = {
   watches: { sentAnnotations: true },
   writes: [TERM_PROPOSAL.id],
@@ -38,6 +41,7 @@ export const FOLLOW_CONSULT: SentFollowStepDef = {
       ? [{ subject: TERM_PROPOSAL.id, id: change.on.record }]
       : [],
   follow: (change, ctx) => {
+    if (!ASKS.includes(change.annotation.annotation)) return {}
     if (!isUser(change.by) || !("record" in change.on) || change.on.subject !== TERM_PROPOSAL.id) return {}
     const proposal = proposalIn(ctx.record(TERM_PROPOSAL.id, change.on.record))
     if (!proposal || proposal.workroom !== change.workroom) return {}
@@ -69,7 +73,7 @@ export const TERM_ANSWER = kit.defineAction({
       .array(
         z.strictObject({
           item: ITEM,
-          note: idRef(z.string().min(1)),
+          note: z.string().min(1),
           text: z.string().trim().min(1),
           replace: PROPOSED.optional(),
         }),
@@ -94,7 +98,7 @@ export const TERM_ANSWER = kit.defineAction({
         }
       if (asking.note !== note)
         return {
-          declined: `the user asked again about item ${id}: read note ${idInText(asking.note)} too and answer both with it`,
+          declined: `the user asked again about item ${id}: read note ${asking.note} too and answer both with it`,
         }
       const consults = (item.consults ?? []).map(
         (c): Consult =>

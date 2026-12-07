@@ -4,7 +4,7 @@ import { ActionButton, EmojiText, ImageThumbs, useRecordAnnotationsOf } from "..
 import { NoteCopy, TERM_CONSULT_STOP } from "../consult"
 import { kit } from "../kit"
 import { type ProposalItem, TERM_PROPOSAL, type TermProposal } from "../proposal"
-import { SourceFace } from "./ProposalDetail"
+import { SourceFace } from "./ProposalMarks"
 import styles from "./ProposalsScreen.module.css"
 
 export function Consults({ proposal, item }: { proposal: TermProposal; item: ProposalItem }) {
