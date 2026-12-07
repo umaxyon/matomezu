@@ -105,7 +105,7 @@ const BOX_BASE = {
     return { w, h: box.h ?? placedHeight(blocks, w) }
   },
   captionWidth: (box: BoxShape) => placedWidth(box.blocks ?? []),
-  // 文字が全部は出ないブロックと、大きさを変えて直すアクション（要る大きさは size.ts）
+  // 文字が全部は出ないブロックと、全部を出すのに要る大きさ（size.ts）
   truncatedOf: (box: BoxShape & { id: string }, size: Size) => boxTruncated(box.blocks ?? [], size),
 
   // 箱の名前は最初の空白だけでない行、ブロックの名前はそのブロックの最初の空白だけでない行（base の labelOf）

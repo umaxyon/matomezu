@@ -2,7 +2,12 @@
 import { expect, test } from "bun:test"
 import type { ActionId } from "../../../../web/src/core/catalog"
 import type { ShapeItemDef } from "../../../../web/src/core/def/item"
-import { type AiTruncated, itemAiTruncated, NOT_TRUNCATED } from "../../../../web/src/plugins/base/ai-look"
+import {
+  type AiTruncated,
+  itemAiTruncated,
+  NOT_TRUNCATED,
+  TRUNCATED_FIX_CHECK,
+} from "../../../../web/src/plugins/base/ai-look"
 import { shapePieces } from "../../../../web/src/plugins/base/search/items"
 import { withRowLines } from "../../../../web/src/plugins/items/list/rows"
 import { drawingPage } from "../../../lineup"
@@ -150,4 +155,14 @@ test("大きさを変えられない形には、item-resize を添えない", ()
   const fix = catalog.actions.get("@matomezu/paper:item-resize")?.truncatedFix
   expect(fix?.(catalog, c.item as never, { parts: ["caption"], w: 500 })).toBe("none")
   expect(fix?.(CORE_CATALOG, c.item as never, { parts: ["caption"], w: 500 })).toEqual({ item: "s", w: 500 })
+})
+
+test("ページが対象でないアクションに書いた truncatedFix は、そのアクションの持ち主の warning（W039）", () => {
+  expect(TRUNCATED_FIX_CHECK(CORE_CATALOG)).toEqual([])
+  const resize = CORE_CATALOG.actions.get("@matomezu/paper:item-resize")!
+  const id = "@test/fix:book-fix"
+  const actions = new Map<string, unknown>([...CORE_CATALOG.actions, [id, { ...resize, id, target: "book" }]])
+  expect(TRUNCATED_FIX_CHECK({ ...CORE_CATALOG, actions } as never)).toMatchObject([
+    { code: "W039", plugin: "@test/fix", params: { id } },
+  ])
 })

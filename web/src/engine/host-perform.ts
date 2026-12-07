@@ -381,7 +381,7 @@ function shiftNotice(pages: ReturnType<typeof changedPages>): string | null {
     : null
 }
 
-// 変えたページで、新しく文字が全部は出なくなった物（前は切れていなかった物か、切れた所が増えた物）。要る大きさも添える（read_page の truncated と同じ形）。
+// 変えたページで、新しく文字が全部は出なくなった物（前は切れていなかった物か、切れた所が増えた物）。直すアクションも添える（read_page の truncated と同じ形）。
 // 読めないページ（知らないタイプなど）は測らない（知らせを作れなくても、アクションは失敗させない）
 function truncatedNotice(catalog: CoreCatalog, pages: ReturnType<typeof changedPages>): string | null {
   const truncatedIn = (page: ItemPage | undefined): readonly AiTruncated[] => {
