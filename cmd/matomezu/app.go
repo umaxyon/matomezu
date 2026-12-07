@@ -20,6 +20,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gofrs/flock"
+
 	"github.com/umaxyon/matomezu/internal/home"
 )
 
@@ -35,7 +37,43 @@ const appDownloadTimeout = 10 * time.Minute
 // appDownloadMax は、パッケージの大きさの上限（バイト）
 const appDownloadMax = 500 << 20
 
-type installAppCmd struct{}
+// installAgain は、install.ps1 で入れた物を入れ直すコマンド（PowerShell で打つ。install.ps1 の頭と同じ）
+const installAgain = "irm https://raw.githubusercontent.com/umaxyon/matomezu/main/install.ps1 | iex"
+
+type installAppCmd struct {
+	Update bool `help:"Only replace a matomezu that is already there (matomezu update)."`
+}
+
+// appPlugins は、置き場に置く AI のプラグインのフォルダ（Windows の実行ファイルのパッケージの中と同じ名前）
+func appPlugins() []string {
+	var folders []string
+	for _, c := range aiClients {
+		if c.packageFolder != "" {
+			folders = append(folders, c.packageFolder)
+		}
+	}
+	return folders
+}
+
+// appLock は、置き場 dir に置く・外すのを順に行う鍵（置き場ごと消せるように、隣に置く）
+func appLock(dir string) *flock.Flock {
+	return flock.New(filepath.Join(filepath.Dir(dir), "app.lock"))
+}
+
+// withAppLock は、ほかの matomezu が置き場 dir に置くか外すのを終えるまで待ってから run を行う
+func withAppLock(dir string, run func() error) error {
+	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	lock := appLock(dir)
+	if ok, err := lock.TryLockContext(ctx, 100*time.Millisecond); err != nil || !ok {
+		return errors.Join(errors.New("another matomezu is being installed or removed: try again later"), err)
+	}
+	defer lock.Unlock()
+	return run()
+}
 
 // Run は、この実行ファイルの入ったパッケージを置き場に置き、利用者の PATH に足す。初めて入れるとき、ほかの入れ方の matomezu が PATH にあれば断る
 func (c *installAppCmd) Run() error {
@@ -46,21 +84,33 @@ func (c *installAppCmd) Run() error {
 	if err != nil {
 		return err
 	}
-	_, had := home.AppOf(filepath.Join(dir, appExe))
-	if had == nil {
+	return withAppLock(dir, func() error { return c.place(dir) })
+}
+
+// place は、置き場 dir に置く。待つ間に、もっと新しい版が入っていれば置かない
+func (c *installAppCmd) place(dir string) error {
+	_, err := os.Stat(filepath.Join(dir, appExe))
+	had := err == nil
+	if c.Update && !had {
+		return errors.New("matomezu was removed while updating")
+	}
+	if !had {
 		if others := outside(dir, findAllOnPath("matomezu")); len(others) > 0 {
 			name := typedName("matomezu")
 			return fmt.Errorf("matomezu is already installed another way: %s\nUpdate it with: %s update\nOr remove it first (%s plugin remove, then %s uninstall -g matomezu) and run this again", others[0], name, name, typedName("npm"))
 		}
 	}
-	from := filepath.Dir(filepath.Dir(selfExecutable()))
-	if err := home.PlaceApp(from, dir, appExe, version); err != nil {
-		return err
+	if in, _ := home.ReadInstalled(dir); !had || in == nil || !versionLess(version, in.Version) {
+		from := filepath.Dir(filepath.Dir(selfExecutable()))
+		if err := home.PlaceApp(from, dir, appExe, version, appPlugins()); err != nil {
+			return err
+		}
 	}
+	home.DropRemovedExes(dir, os.TempDir())
 	if err := changeUserPath(func(path string) string { return withPathDir(path, dir) }); err != nil {
 		return fmt.Errorf("matomezu is in %s, but the folder could not be added to your PATH: %w", dir, err)
 	}
-	if had == nil {
+	if !had {
 		fmt.Printf("matomezu %s is installed in %s.\nNext, add it to your AI program: matomezu plugin install claude (or codex)\nIf Claude Desktop is open, quit it completely and start it again.\n", version, dir)
 	}
 	return nil
@@ -77,8 +127,8 @@ func outside(dir string, paths []string) []string {
 	return out
 }
 
-// updateApp は、from より新しい版があれば取って、その実行ファイルの install-app を run で流す（新しい版が無ければ何もしない）
-func updateApp(from string, run func(name string, args ...string) error) error {
+// updateApp は、版 from より新しい版があれば取って、その実行ファイルの install-app を run で流す。無ければ、置き場 dir の印を確かめるだけ
+func updateApp(dir, from string, run func(name string, args ...string) error) error {
 	userHome, _ := os.UserHomeDir()
 	registry := registryURL(os.Getenv, userHome)
 	ctx, cancel := context.WithTimeout(context.Background(), appDownloadTimeout)
@@ -88,7 +138,7 @@ func updateApp(from string, run func(name string, args ...string) error) error {
 		return err
 	}
 	if !versionLess(from, to) {
-		return nil
+		return fixAppMark(dir, from)
 	}
 	tmp, err := os.MkdirTemp("", "matomezu-update-")
 	if err != nil {
@@ -98,7 +148,17 @@ func updateApp(from string, run func(name string, args ...string) error) error {
 	if err := fetchApp(ctx, http.DefaultClient, registry, to, tmp); err != nil {
 		return err
 	}
-	return run(filepath.Join(tmp, "package", "bin", appExe), "install-app")
+	return run(filepath.Join(tmp, "package", "bin", appExe), "install-app", "--update")
+}
+
+// fixAppMark は、前の更新が印を書く所で止まっていれば（印が無いか、動いている版 now より古い）、印を now にする（印が古いままだと、古い常駐が立て直されない）
+func fixAppMark(dir, now string) error {
+	return withAppLock(dir, func() error {
+		if in, _ := home.ReadInstalled(dir); in != nil && !versionLess(in.Version, now) {
+			return nil
+		}
+		return home.MarkApp(dir, appExe, now)
+	})
 }
 
 // fetchApp は、レジストリ registry の版 v のパッケージを取り、中身がレジストリの言う物（sha512）か確かめてから、フォルダ to に開く

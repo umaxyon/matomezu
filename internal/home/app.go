@@ -11,14 +11,18 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
-// appPlugins は、置き場に置く AI のプラグインのフォルダ（Windows の実行ファイルのパッケージの中と同じ名前）
-var appPlugins = []string{"plugin", "codex-plugin"}
-
 // oldExeMark は、置き直すときに名前を変えて残した古い実行ファイルの名前に付ける物（動いている実行ファイルは、Windows では消せず、名前だけ変えられる）
 const oldExeMark = ".old-"
+
+// removedExe は、外すときに、動いていて消せない実行ファイルを移した先の名前の頭
+const removedExe = "matomezu-removed-"
+
+// renameWait は、名前の変更を試し直す長さ（Windows では、誰かが読んでいる間や、ウイルス対策ソフトが調べている間は変えられない）
+const renameWait = 2 * time.Second
 
 // AppDir は、install.ps1 で入れた本体の置き場（ホームの下。EnvHome には左右されない）
 func AppDir() (string, error) {
@@ -29,19 +33,28 @@ func AppDir() (string, error) {
 	return filepath.Join(h, ".matomezu", "app"), nil
 }
 
-// AppOf は、実行ファイル exe が install.ps1 で入れた物（隣に印がある）なら、その置き場と印。そうでなければ空と nil
-func AppOf(exe string) (string, *Installed) {
-	dir := filepath.Dir(exe)
-	in, err := ReadInstalled(dir)
-	if err != nil || in == nil {
-		return "", nil
+// AppOf は、実行ファイル exe が install.ps1 で入れた物（AppDir の中）なら、その置き場。そうでなければ空。
+// 印の有る無しでは見分けない（印が壊れても入れ方は変わらず、よそに印があってもそこは置き場ではない）
+func AppOf(exe string) string {
+	app, err := AppDir()
+	if err != nil {
+		return ""
 	}
-	return dir, in
+	dir := filepath.Dir(exe)
+	if strings.EqualFold(filepath.Clean(dir), filepath.Clean(app)) {
+		return app
+	}
+	a, aerr := os.Stat(app)
+	d, derr := os.Stat(dir)
+	if aerr == nil && derr == nil && os.SameFile(a, d) {
+		return app
+	}
+	return ""
 }
 
-// PlaceApp は、開いたパッケージのフォルダ from の実行ファイル bin/<exe> と AI のプラグインを、版 version として置き場 dir に置く。印は最後に書く
-func PlaceApp(from, dir, exe, version string) error {
-	for _, p := range appPlugins {
+// PlaceApp は、開いたパッケージのフォルダ from の実行ファイル bin/<exe> と AI のプラグインのフォルダ plugins を、版 version として置き場 dir に置く。印は最後に書く
+func PlaceApp(from, dir, exe, version string, plugins []string) error {
+	for _, p := range plugins {
 		if _, err := os.Stat(filepath.Join(from, p)); err != nil {
 			return err
 		}
@@ -54,23 +67,32 @@ func PlaceApp(from, dir, exe, version string) error {
 	if err := copyFile(filepath.Join(from, "bin", exe), fresh, 0o755); err != nil {
 		return err
 	}
-	for _, p := range appPlugins {
+	for _, p := range plugins {
 		if err := mirror(filepath.Join(from, p), filepath.Join(dir, p)); err != nil {
 			return err
 		}
 	}
 	old := fmt.Sprintf("%s%s%d", to, oldExeMark, time.Now().UnixNano())
-	moved := os.Rename(to, old)
+	moved := rename(to, old)
 	if moved != nil && !errors.Is(moved, fs.ErrNotExist) {
 		return moved
 	}
-	if err := os.Rename(fresh, to); err != nil {
+	if err := rename(fresh, to); err != nil {
 		if moved == nil {
-			_ = os.Rename(old, to)
+			_ = rename(old, to)
 		}
 		return err
 	}
-	b, err := json.Marshal(Installed{Version: version, Exe: to})
+	if err := MarkApp(dir, exe, version); err != nil {
+		return err
+	}
+	DropOldExes(dir)
+	return nil
+}
+
+// MarkApp は、置き場 dir に、今入っている版 version の印を書く
+func MarkApp(dir, exe, version string) error {
+	b, err := json.Marshal(Installed{Version: version, Exe: filepath.Join(dir, exe)})
 	if err != nil {
 		return err
 	}
@@ -78,11 +100,17 @@ func PlaceApp(from, dir, exe, version string) error {
 	if err := os.WriteFile(mark+".new", b, 0o644); err != nil {
 		return err
 	}
-	if err := os.Rename(mark+".new", mark); err != nil {
-		return err
+	return rename(mark+".new", mark)
+}
+
+// rename は、名前を変える。ほかのプロセスが使っていて変えられなければ、renameWait まで試し直す
+func rename(from, to string) error {
+	for end := time.Now().Add(renameWait); ; time.Sleep(50 * time.Millisecond) {
+		err := os.Rename(from, to)
+		if err == nil || errors.Is(err, fs.ErrNotExist) || time.Now().After(end) {
+			return err
+		}
 	}
-	DropOldExes(dir)
-	return nil
 }
 
 // DropOldExes は、置き場 dir に残った古い実行ファイルを消す（動いている物は Windows では消せないので飛ばす）
@@ -93,20 +121,64 @@ func DropOldExes(dir string) {
 	}
 }
 
-// RemoveApp は、置き場 dir を消す。動いていて消せない実行ファイルは、フォルダ away に移す
-func RemoveApp(dir, away string) error {
+// RemoveApp は、置き場 dir を消す。動いていて消せない実行ファイルは、一時フォルダ temp に、移せなければ（別のドライブなど）置き場の隣に移す
+func RemoveApp(dir, temp string) error {
 	exes, _ := filepath.Glob(filepath.Join(dir, "*.exe*"))
 	for i, e := range exes {
-		if os.Remove(e) != nil {
-			_ = os.Rename(e, filepath.Join(away, fmt.Sprintf("matomezu-removed-%d-%d.exe", time.Now().UnixNano(), i)))
+		if os.Remove(e) == nil {
+			continue
+		}
+		name := fmt.Sprintf("%s%d-%d.exe", removedExe, time.Now().UnixNano(), i)
+		if os.Rename(e, filepath.Join(temp, name)) != nil {
+			_ = os.Rename(e, filepath.Join(filepath.Dir(dir), name))
 		}
 	}
 	return os.RemoveAll(dir)
 }
 
+// DropRemovedExes は、RemoveApp が一時フォルダ temp と置き場 dir の隣に移した実行ファイルを消す（動いている物は飛ばす）
+func DropRemovedExes(dir, temp string) {
+	for _, at := range []string{temp, filepath.Dir(dir)} {
+		exes, _ := filepath.Glob(filepath.Join(at, removedExe+"*.exe"))
+		for _, e := range exes {
+			_ = os.Remove(e)
+		}
+	}
+}
+
 // mirror は、フォルダ to の中身を from と同じにする。フォルダごと入れ替えない（AI のプログラムが中で動いていると、Windows ではフォルダの名前を変えられない）
 func mirror(from, to string) error {
-	err := filepath.WalkDir(from, func(path string, d fs.DirEntry, err error) error {
+	if err := os.MkdirAll(to, 0o755); err != nil {
+		return err
+	}
+	// 先に、from に無い物と、ファイルとフォルダの別が違う物を消す
+	err := filepath.WalkDir(to, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(to, path)
+		if err != nil {
+			return err
+		}
+		info, err := os.Stat(filepath.Join(from, rel))
+		if err == nil && info.IsDir() == d.IsDir() {
+			return nil
+		}
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		if err := os.RemoveAll(path); err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return fs.SkipDir
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	return filepath.WalkDir(from, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -118,28 +190,6 @@ func mirror(from, to string) error {
 			return os.MkdirAll(filepath.Join(to, rel), 0o755)
 		}
 		return copyFile(path, filepath.Join(to, rel), 0o644)
-	})
-	if err != nil {
-		return err
-	}
-	return filepath.WalkDir(to, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(to, path)
-		if err != nil {
-			return err
-		}
-		if _, err := os.Stat(filepath.Join(from, rel)); !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-		if err := os.RemoveAll(path); err != nil {
-			return err
-		}
-		if d.IsDir() {
-			return fs.SkipDir
-		}
-		return nil
 	})
 }
 

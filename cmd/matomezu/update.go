@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
@@ -18,6 +19,7 @@ import (
 )
 
 type updateCmd struct {
+	Placed     bool `hidden:"" help:"The new matomezu is already in its folder (install.ps1): only update the plugins and the server."`
 	FromScreen bool `hidden:"" help:"The server started this for the screen: tell the server that runs at the end when something failed."`
 }
 
@@ -35,7 +37,7 @@ func currentInstaller() (installer, bool) {
 
 // installerOf は、実行ファイル exe を入れた道具。exe の場所を、入口の伝えたパッケージのフォルダ dir より先に見る（npm の matomezu の子から起動されると、その環境変数を継ぐ）
 func installerOf(exe, dir string) (installer, bool) {
-	if _, in := home.AppOf(exe); in != nil {
+	if home.AppOf(exe) != "" {
 		return installer{name: "install.ps1", app: exe}, true
 	}
 	return installerFor(dir)
@@ -113,7 +115,12 @@ func (c *updateCmd) Run() error {
 		opencodeHasPlugin: opencodeprogram.Installed,
 		restartServer:     restartOlderServer,
 	}
-	u.updateApp = func(from string) error { return updateApp(from, u.run) }
+	u.updateApp = func(from string) error {
+		if c.Placed {
+			return nil
+		}
+		return updateApp(filepath.Dir(in.app), from, u.run)
+	}
 	err := u.update(in, ok, version)
 	if err == nil {
 		tellUpdateEnded("done")
@@ -141,7 +148,7 @@ func (u updater) update(in installer, known bool, from string) error {
 	}
 	// AI ごとの部品の行は PATH の matomezu を呼ぶ。版の違う matomezu がほかにもあれば、部品は入れない（新しい部品を古い本体が動かす組を作らない）。
 	// 全部を上げれば、最後に上げた物が、そろった版の部品を入れる
-	if found := u.versions(); len(found) > 1 {
+	if found := u.versions(in.app); len(found) > 1 {
 		fmt.Fprintln(u.out, "matomezu of different versions are found on this machine. Update all of them:")
 		for _, f := range found {
 			fmt.Fprintf(u.out, "  %s update   (%s)\n", f.path, f.version)
@@ -187,7 +194,10 @@ func (u updater) update(in installer, known bool, from string) error {
 func (u updater) install(in installer, from string) (string, error) {
 	if in.app != "" {
 		fmt.Fprintln(u.out, "Updating matomezu in", filepath.Dir(in.app))
-		return in.app, u.updateApp(from)
+		if err := u.updateApp(from); err != nil {
+			return "", fmt.Errorf("%w\nIf this goes on, run this in PowerShell: %s", err, installAgain)
+		}
+		return in.app, nil
 	}
 	cmd := strings.Join(in.cmd, " ")
 	fmt.Fprintf(u.out, "Updating matomezu with %s: %s\n", in.name, cmd)
@@ -206,11 +216,15 @@ type foundMatomezu struct {
 	path, version string
 }
 
-// versions は、PATH にある matomezu が 2 つ以上の版に分かれていれば、その全部を返す（そろっていれば 1 つ以下。版を言えない物は数えない）
-func (u updater) versions() []foundMatomezu {
+// versions は、PATH にある matomezu と、install.ps1 で入れた app（空なら無し。フルパスで打つと PATH に無いことがある）が 2 つ以上の版に分かれていれば、その全部を返す（そろっていれば 1 つ以下。版を言えない物は数えない）
+func (u updater) versions(app string) []foundMatomezu {
+	paths := u.findAll("matomezu")
+	if app != "" && !slices.ContainsFunc(paths, func(p string) bool { return samePathDir(p, app) }) {
+		paths = append(paths, app)
+	}
 	var found []foundMatomezu
 	seen := map[string]bool{}
-	for _, path := range u.findAll("matomezu") {
+	for _, path := range paths {
 		v, err := u.output(path, "version")
 		if err != nil || v == "" {
 			continue

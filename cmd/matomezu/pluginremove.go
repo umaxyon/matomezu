@@ -1,7 +1,8 @@
 package main
 
 // プラグインを外す（matomezu plugin remove）: npm で matomezu を消すと、AI のプログラムに入れたプラグインと置き場所の登録が残る（npm は消すときにパッケージの処理を走らせない）。
-// 消す前にこれを打ってもらい、常駐を止め、AI のプログラムごとの CLI でプラグインを外す。npm の入口が写した実行ファイルは消し、matomezu 本体と保管庫フォルダ（利用者のデータ）は消さない
+// 消す前にこれを打ってもらい、常駐を止め、AI のプログラムごとの CLI でプラグインを外す。npm の入口が写した実行ファイルは消し、matomezu 本体と保管庫フォルダ（利用者のデータ）は消さない。
+// install.ps1 で入れた物は、matomezu uninstall（uninstall.go）がこれも行い、本体まで消す
 
 import (
 	"errors"
@@ -53,7 +54,7 @@ func tellBooksStay() {
 
 func (c *pluginRemoveCmd) removeInstalled() error {
 	err := removePlugins(c.AI)
-	if _, in := home.AppOf(selfExecutable()); in != nil {
+	if home.AppOf(selfExecutable()) != "" {
 		fmt.Println("To remove matomezu itself: matomezu uninstall")
 		return err
 	}

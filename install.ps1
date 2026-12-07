@@ -13,6 +13,8 @@
     $version = (Invoke-RestMethod -UseBasicParsing "${registry}matomezu/latest").version
     $dist = (Invoke-RestMethod -UseBasicParsing "${registry}@matomezu%2fcli-win32-x64/$version").dist
 
+    $app = Join-Path $env:USERPROFILE '.matomezu\app'
+    $had = Test-Path (Join-Path $app 'matomezu.exe')
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ('matomezu-install-' + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory $tmp | Out-Null
     try {
@@ -29,6 +31,10 @@
     } finally {
         Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
     }
-    $app = Join-Path $env:USERPROFILE '.matomezu\app'
     if (($env:Path -split ';') -notcontains $app) { $env:Path = $env:Path.TrimEnd(';') + ';' + $app }
+    # Run again on a PC that has matomezu: the AI plugins and the server follow the new version
+    if ($had) {
+        & (Join-Path $app 'matomezu.exe') update --placed
+        if ($LASTEXITCODE -ne 0) { throw 'matomezu is in place, but not everything was updated.' }
+    }
 }

@@ -37,7 +37,8 @@ func pluginPath(ai, pkg, exe string) (string, error) {
 	}
 	ai = c.name
 	// install.ps1 で入れた物は、自分の隣（入口の環境変数は、npm の matomezu から継いだ物のことがある）
-	if app, in := home.AppOf(exe); in != nil {
+	app := home.AppOf(exe)
+	if app != "" {
 		pkg = app
 	}
 	if pkg != "" {
@@ -45,6 +46,9 @@ func pluginPath(ai, pkg, exe string) (string, error) {
 		if isDir(dir) {
 			return dir, nil
 		}
+	}
+	if app != "" {
+		return "", fmt.Errorf("the plugin folder was not found in %s. Run this in PowerShell: %s", app, installAgain)
 	}
 	if real, err := filepath.EvalSymlinks(exe); err == nil {
 		exe = real
