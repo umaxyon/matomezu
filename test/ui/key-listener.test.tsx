@@ -92,7 +92,7 @@ test("焦点のあるボタンの Enter は、ボタンが自分で名乗った�
   expect(press("自分で名乗る", " ")).toBe(true)
 })
 
-test("キーを外へ渡さない要素（data-key-stop）の中では、その要素までに名乗った範囲だけで引き、外の範囲は引かない（ツアーの → で次へ。外の郵便箱の ↓ は引かない）", () => {
+test("キーを外へ渡さない要素（data-key-stop）の中では、その要素までに名乗った範囲だけで引き、外の範囲は引かない（ツアーの → で次へ・Escape で終えるかを聞く。外の郵便箱の ↓ は引かない）", () => {
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
@@ -105,6 +105,7 @@ test("キーを外へ渡さない要素（data-key-stop）の中では、その�
     spots: [{ text: "一" }, { text: "二" }, { text: "三" }],
     at: 0,
     seen: 1,
+    asking: false,
   } as unknown as TourRun
   store.setPluginState(TOUR_RUN.id, WINDOW_PLACE, run)
   render(
@@ -127,4 +128,6 @@ test("キーを外へ渡さない要素（data-key-stop）の中では、その�
   expect(at()).toBe(0)
   expect(press("郵便箱の中", "ArrowDown")).toBe(false)
   expect(press("ツアーの中", "ArrowDown")).toBe(true)
+  expect(press("ツアーの中", "Escape")).toBe(false)
+  expect((pluginValueOf(store.state.getState().pluginValues, WINDOW_PLACE, TOUR_RUN) as TourRun).asking).toBe(true)
 })

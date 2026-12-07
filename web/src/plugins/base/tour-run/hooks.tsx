@@ -31,7 +31,15 @@ export function useStartTour(): (key: string, spots: readonly TourSpot[], report
       if (spots.length === 0) return
       const was = showing()
       if (was) reportEnd(was, "stopped")
-      set({ key, spots, at: 0, seen: 1, from: startPlaceOf(read().window), ...(report ? { report } : {}) })
+      set({
+        key,
+        spots,
+        at: 0,
+        seen: 1,
+        asking: false,
+        from: startPlaceOf(read().window),
+        ...(report ? { report } : {}),
+      })
     },
     [read, set, showing, reportEnd],
   )

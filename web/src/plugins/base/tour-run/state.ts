@@ -37,7 +37,7 @@ export interface TourReport {
 }
 
 // 見せているツアー: 始めた物が決めた名 key、スポットの並び spots、見せているスポット at、見たスポットの数 seen、始める前の場所 from、
-// 終わりを知らせるアクション report（無ければ知らせない）
+// 終わりを知らせるアクション report（無ければ知らせない）、「ツアーを終えますか？」と聞いている最中か asking
 export interface TourRun {
   key: string
   spots: readonly TourSpot[]
@@ -45,6 +45,7 @@ export interface TourRun {
   seen: number
   from: StartPlace
   report?: TourReport
+  asking: boolean
 }
 
 export const NO_TOUR = null

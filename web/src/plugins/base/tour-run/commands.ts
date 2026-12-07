@@ -1,4 +1,4 @@
-// ツアーのキー: ツアーを出している間だけの範囲（指す物を抜いて重ねるモーダルが名乗り、外の範囲へキーを渡さない）と、前へ・次へのコマンド
+// ツアーのキー: ツアーを出している間だけの範囲（指す物を抜いて重ねるモーダルが名乗り、外の範囲へキーを渡さない）と、前へ・次へ・終えるかを聞くコマンド
 import { kit } from "../kit"
 import { NO_TOUR, steppedBy, TOUR_RUN } from "./state"
 
@@ -15,7 +15,16 @@ export const TOUR_MOVE = kit.defineScreenCommand({
   when: ctx => ctx.pluginState(TOUR_RUN) !== NO_TOUR,
 })
 
+// 「ツアーを終えますか？」と聞く（吹き出しの × と同じ）
+export const TOUR_END_ASK = kit.defineScreenCommand({
+  id: "tour-end-ask",
+  title: "End tour",
+  run: (_ctx, a) => a.updatePluginState(TOUR_RUN, now => (now === NO_TOUR ? now : { ...now, asking: true })),
+  when: ctx => ctx.pluginState(TOUR_RUN) !== NO_TOUR,
+})
+
 export const TOUR_KEYS = [
+  kit.defineKey({ id: "tour-end-ask-escape", key: "Escape", command: TOUR_END_ASK.id, scope: TOUR_SCOPE }),
   kit.defineKey({
     id: "tour-previous",
     title: "Previous tour spot",
