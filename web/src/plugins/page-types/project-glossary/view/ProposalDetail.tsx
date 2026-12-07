@@ -8,7 +8,15 @@ import { ActionButton, EmojiText, Field, Form, Problem, TextArea, TextField, use
 import { categoriesOf, NO_CATEGORY, type Term, termsOf } from "../glossary"
 import { kit } from "../kit"
 import type { Hit } from "../match"
-import { type Adopted, editedRow, type ProposalItem, TERM_PROPOSAL, type TermProposal, wordOf } from "../proposal"
+import {
+  type Adopted,
+  editedRow,
+  type ProposalItem,
+  sourceOf,
+  TERM_PROPOSAL,
+  type TermProposal,
+  wordOf,
+} from "../proposal"
 import { TERM_ADOPT, TERM_DECLINE } from "../proposal-actions"
 import { CategoryField } from "./CategoryField"
 import fields from "./GlossaryView.module.css"
@@ -20,10 +28,6 @@ export const CHANGE_TITLES = {
   remove: "change remove",
   ban: "change ban",
 } as const satisfies Record<ProposalItem["change"], string>
-
-// 出したワークルームの名前と、その時の作業
-export const sourceOf = (proposal: TermProposal): string =>
-  proposal.work ? `${proposal.from}・${proposal.work}` : proposal.from
 
 // 採用すると書かれる値（外す提案と、直す行 row が無いときは undefined）
 function adoptedValue(item: ProposalItem, row: Term | undefined): Adopted | undefined {

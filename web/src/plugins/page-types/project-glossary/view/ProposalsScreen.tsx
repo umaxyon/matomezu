@@ -15,9 +15,9 @@ import {
 import { EmojiText, IconButton } from "../../../base/ui"
 import { isGlossaryPage, PROJECT_INFO_BACKYARD, PROJECT_SUBJECT } from "../glossary"
 import { kit } from "../kit"
-import { TERM_PROPOSAL, waitingItems, wordOf } from "../proposal"
+import { sourceOf, TERM_PROPOSAL, waitingItems, wordOf } from "../proposal"
 import { TERM_PROPOSALS_SCREEN } from "../screen"
-import { CHANGE_TITLES, ProposalDetail, sourceOf } from "./ProposalDetail"
+import { CHANGE_TITLES, ProposalDetail } from "./ProposalDetail"
 import styles from "./ProposalsScreen.module.css"
 
 // プロジェクト project の用語集のページ（中身が届くまでと、無ければ undefined）。描いている間、ブックの中身を持つ
