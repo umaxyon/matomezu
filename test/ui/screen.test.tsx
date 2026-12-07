@@ -542,8 +542,8 @@ test("読めないブックは読み込まない（データには手を付け�
   const gone = testBook("x1", "スタンプ帳", [
     { ...drawingPage("q1", { title: "1" }), type: "@foo/stamps:board" } as never,
   ])
-  // 並びに同じ名前のページが 2 つあるブックは、並びの決まりを守らない（W006）
-  const twins = testBook("x3", "双子", [drawingPage("q2", { title: "同じ" }), drawingPage("q3", { title: "同じ" })])
+  // 並びに同じ id のページが 2 つあるブックは、並びの決まりを守らない（W006。同じ名前なら、読めないのでなく番号を付ける）
+  const twins = testBook("x3", "双子", [drawingPage("q2", { title: "一" }), drawingPage("q2", { title: "二" })])
   const broken = { id: "x2", title: "壊れた図面", lineup: "?" }
   const store = renderScreen({ saved: savedRows([gone, twins, broken]) })
   expect(store.state.getState().books.x1).toBeUndefined()

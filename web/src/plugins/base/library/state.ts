@@ -4,7 +4,7 @@ import { HOME_ID } from "../../../core/folders"
 import { kit } from "../kit"
 import { workdesksOf } from "../participant/workdesks"
 import type { Choosing } from "./choosing"
-import { shownRecordRowsOf } from "./shown-records"
+import { shownRowsOf } from "./shown-row-defs"
 import { libraryShownOf, libraryShownReadsOf } from "./shown-rows"
 import { AT_FIRST, openedFolderOf, shownFoldersOf } from "./tree"
 import { DEFAULT_TREE_WIDTH, TREE_MIN_WIDTH } from "./tree-width"
@@ -57,7 +57,7 @@ export const LIBRARY_APPEARANCE = kit.defineLibraryAppearance({
   id: "library",
   readsSubjects: libraryShownReadsOf,
   shownFolders: (folders, read, records, catalog) => {
-    const shown = libraryShownOf(catalog, workdesksOf(catalog, records, folders), shownRecordRowsOf(catalog, records))
+    const shown = libraryShownOf(catalog, workdesksOf(catalog, records, folders), shownRowsOf(catalog, records))
     return shownFoldersOf(folders, openedFolderOf(folders, read(LIBRARY_FOLDER), shown), read(LIBRARY_UNFOLDED), shown)
   },
 })

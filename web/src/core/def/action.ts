@@ -214,7 +214,7 @@ export interface RefreshRequest {
 }
 
 // run が断るときに、断った理由を添える値。declined は AI への説明に載る英語の文（ぶつかった相手や、代わりに入る所など。画面には出さない）。
-// kind は断りの種類（プラグインの id の名前空間を付けた名前）。画面が種類で知らせ方を変えるときに書く。断るときはいつも理由を添える（null は返せない）
+// kind は断りの種類（プラグインの id の名前空間を付けた名前。土台の種類 title-taken など（TITLE_TAKEN）は名前空間を付けない）。画面が種類で知らせ方を変えるときに書く。断るときはいつも理由を添える（null は返せない）
 export interface Declined {
   declined: string
   kind?: string

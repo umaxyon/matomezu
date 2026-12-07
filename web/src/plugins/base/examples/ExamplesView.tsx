@@ -1,0 +1,192 @@
+// サンプルのフォルダを書庫の画面で開いたときに、中身の代わりに出す物: 作例を、ページのタイプを見出しにして、縮図・名前・いつ使うかで並べる。
+// 書庫のツリー・書庫の検索でタイプの行を選べば、そのタイプだけに絞る。作例の行を選ぶか縮図を押せば、その作例を大きく、見るだけに出し、
+// 「ドキュメントに写す」（example-copy-open）を置く。いつ使うかの横の (？) は、作例が AI の参考の図だと知らせる。
+// 作例は書庫に無いページなので、ストアを引かずに描く（GivenPageScope）。縮図の絵は、一覧の見える所の NEAR_PX の内に入ってから描く
+import { memo, type RefObject, useEffect, useRef, useState } from "react"
+import type { MessageKey } from "../../../core/catalog"
+import type { Lang } from "../../../core/i18n/i18n"
+import type { ItemPage } from "../../../core/placed"
+import { useCommand } from "../../../ui/commands"
+import { useMessages } from "../../../ui/i18n"
+import { GivenPageScope } from "../../../ui/scope"
+import { useCatalog, useMatomezuState } from "../../../ui/store-context"
+import { kit } from "../kit"
+import { LIBRARY_ENTRY_OPEN } from "../library/commands"
+import { useSystemFolderPicked } from "../library/folder-view"
+import { ScrapSheet } from "../scrap/ScrapView"
+import { scrapSpaceOf } from "../scrap/scrap"
+import { useCameNear } from "../utils/useCameNear"
+import { EXAMPLE_COPY_OPEN } from "./commands"
+import styles from "./ExamplesView.module.css"
+import { type Example, examplePage, examplesOf } from "./examples"
+import { typeOfRow } from "./examples-folder"
+
+// 縮図の大きさ（px）
+const THUMB_W = 240
+const THUMB_H = 170
+const NEAR_PX = 2 * THUMB_H
+
+export function ExamplesView() {
+  const t = useMessages(kit)
+  const catalog = useCatalog().core
+  const lang = useMatomezuState(s => s.lang)
+  const picked = useSystemFolderPicked()
+  const open = useCommand(LIBRARY_ENTRY_OPEN.id)
+  const list = useRef<HTMLDivElement>(null)
+  const typeTitle = (key: MessageKey | undefined) => (key === undefined ? "" : t(key))
+  const examples = examplesOf(catalog)
+  const opened = examples.find(e => e.def.id === picked)
+  if (opened) return <ExampleLook example={opened} lang={lang} />
+  // タイプの行を選んでいれば、そのタイプだけ
+  const type = typeOfRow(picked)
+  const shown = examples.some(e => e.type === type) ? examples.filter(e => e.type === type) : examples
+  const types = [...new Set(shown.map(e => e.type))]
+  return (
+    <div ref={list} className={styles.list}>
+      {types.map(type => (
+        <section key={type}>
+          <h3 className={styles.heading}>{typeTitle(catalog.pageTypes.get(type)?.title)}</h3>
+          <ul className={styles.grid}>
+            {shown
+              .filter(e => e.type === type)
+              .map(e => (
+                <Thumb key={e.def.id} example={e} lang={lang} list={list} onOpen={id => open.run({ entry: id })} />
+              ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  )
+}
+
+const Thumb = memo(function Thumb({
+  example,
+  lang,
+  list,
+  onOpen,
+}: {
+  example: Example
+  lang: Lang
+  list: RefObject<HTMLDivElement | null>
+  onOpen: (id: string) => void
+}) {
+  const t = useMessages(kit)
+  const catalog = useCatalog().core
+  const cell = useRef<HTMLLIElement>(null)
+  const near = useCameNear(cell, list, NEAR_PX)
+  const page = examplePage(catalog, example, lang)
+  // 紙を置かないタイプ（マークダウンなど、文書が上から流れる）は、幅に合わせて上の部分を切り出す（全体は大きく見る所で見せる）
+  const presentation = catalog.presentations.get(catalog.pageTypes.get(example.type)?.presentation ?? "")
+  const from = presentation?.paper === false ? "top" : "whole"
+  return (
+    <li ref={cell} className={styles.cell}>
+      <button
+        type="button"
+        className={styles.pick}
+        data-example={example.def.id}
+        onClick={() => onOpen(example.def.id)}
+      >
+        <span className={styles.thumb} style={{ width: THUMB_W, height: THUMB_H }}>
+          {near && <Drawn page={page} width={THUMB_W} height={THUMB_H} from={from} />}
+        </span>
+        <span className={styles.name}>{page.title}</span>
+      </button>
+      <WhenToUse text={t(example.def.whenToUse)} />
+    </li>
+  )
+})
+
+// 作例を大きく、見るだけに出す: 名前とタイプと「ドキュメントに写す」、ページ、いつ使うか
+function ExampleLook({ example, lang }: { example: Example; lang: Lang }) {
+  const t = useMessages(kit)
+  const catalog = useCatalog().core
+  const copy = useCommand(EXAMPLE_COPY_OPEN.id, { example: example.def.id })
+  const page = examplePage(catalog, example, lang)
+  const area = useRef<HTMLDivElement>(null)
+  const room = useRoom(area)
+  const type = catalog.pageTypes.get(example.type)
+  return (
+    <div className={styles.look} data-example-look={example.def.id}>
+      <div className={styles.lookHead}>
+        <span className={styles.lookName}>{page.title}</span>
+        <span className={styles.lookType}>{type ? t(type.title) : ""}</span>
+        {copy.shown && (
+          <button
+            type="button"
+            className={styles.copy}
+            disabled={!copy.enabled}
+            onClick={() => copy.run({ example: example.def.id })}
+          >
+            {t("Copy to documents")}
+          </button>
+        )}
+      </div>
+      <div ref={area} className={styles.lookPage}>
+        {room.w > 0 && room.h > 0 && <Drawn page={page} width={room.w} height={room.h} />}
+      </div>
+      <WhenToUse text={t(example.def.whenToUse)} />
+    </div>
+  )
+}
+
+// いつ使うかと、その横の (？)（作例が AI の参考の図だと、指を置くと出す）
+function WhenToUse({ text }: { text: string }) {
+  const t = useMessages(kit)
+  const note = t("Sample diagrams that an AI refers to when it draws")
+  return (
+    <p className={styles.when}>
+      <span>{text}</span>
+      <span className={styles.help} title={note} aria-label={note} role="img">
+        ?
+      </span>
+    </p>
+  )
+}
+
+// ページ page を、見るだけに描く。from が whole なら幅 width・高さ height に収まる倍率で全体を、top なら幅に合わせた倍率で上から高さ height までを
+function Drawn({
+  page,
+  width,
+  height,
+  from = "whole",
+}: {
+  page: ItemPage
+  width: number
+  height: number
+  from?: "whole" | "top"
+}) {
+  const catalog = useCatalog().core
+  const { size } = scrapSpaceOf(catalog, page)
+  const fit = from === "top" ? width / size.w : Math.min(width / size.w, height / size.h)
+  return (
+    <span
+      className={styles.fitted}
+      data-example-drawn
+      style={{ width: size.w * fit, height: Math.min(size.h * fit, height) }}
+    >
+      <span className={styles.scaled} style={{ transform: `scale(${fit})` }}>
+        <GivenPageScope page={page} zoom={fit}>
+          <ScrapSheet page={page} size={size} />
+        </GivenPageScope>
+      </span>
+    </span>
+  )
+}
+
+// 要素 ref の中の広さ（測れるまで 0, 0）
+function useRoom(ref: RefObject<HTMLElement | null>): { w: number; h: number } {
+  const [room, setRoom] = useState({ w: 0, h: 0 })
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const measure = () =>
+      setRoom(was =>
+        was.w === el.clientWidth && was.h === el.clientHeight ? was : { w: el.clientWidth, h: el.clientHeight },
+      )
+    const seen = new ResizeObserver(measure)
+    seen.observe(el)
+    measure()
+    return () => seen.disconnect()
+  }, [ref])
+  return room
+}

@@ -22,6 +22,7 @@ export const CONTROL_CENTER = kit.defineControlCenter({
     "@matomezu/base:print-preview-update",
     "@matomezu/base:page-create",
     "@matomezu/base:page-create-over",
+    "@matomezu/base:example-copy",
     "@matomezu/base:worker-page-add",
     "@matomezu/question:question-ask",
     "@matomezu/base:answer-sheet-settle",
