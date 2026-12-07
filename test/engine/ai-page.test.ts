@@ -3,6 +3,7 @@ import { expect, test } from "bun:test"
 import "../../web/src/engine/engine"
 import { pagesOf } from "../../web/src/core/book"
 import { itemForAi, pageOutlineForAi } from "../../web/src/engine/ai-page"
+import { searchableOf } from "../../web/src/plugins/base/search/search"
 import { blocksOf } from "../boxes"
 import {
   DIR,
@@ -61,6 +62,12 @@ const book = testBook("b1", "ブック", [
   testPage(MARKDOWN, "p6", { title: "p6" }),
   testBinder("n1", "スライド", SLIDE, testPage(SLIDE, "s1", { title: "s1" }), testPage(SLIDE, "s2", { title: "s2" })),
 ])
+
+// ページ page の検索単位の名前（truncated の parts と同じ名前で答える）
+function pieceNames(page: object): string[] {
+  const searchable = searchableOf(CORE_CATALOG, page as never)
+  return searchable === "none" ? [] : searchable.piecesOf(page as never, CORE_CATALOG).map(p => p.piece)
+}
 
 // 形の大きさを変えるアクション
 const RESIZE = "@matomezu/paper:item-resize"
@@ -196,10 +203,11 @@ test("木のページは、キャプションが … で切れた節（最大で
   expect(look.truncated).toEqual([
     {
       id: "k",
-      parts: ["caption"],
+      parts: ["k/caption"],
       fixes: [{ action: "@matomezu/tree:node-update", args: { node: "k", size: "fixed-30" } }],
     },
   ])
+  expect(pieceNames(page)).toContain("k/caption")
   const fix = look.truncated[0].fixes[0]
   expect(CORE_CATALOG.actions.get(fix.action)?.args.safeParse(fix.args).success).toBe(true)
   expect(Object.keys(look.colors.defaults)).toEqual(["node", "line"])
@@ -221,7 +229,8 @@ test("ディレクトリのページは、紙の右で … で切れた説明と
     },
   })
   const look = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "", ""))
-  expect(look.truncated).toEqual([{ id: "f", parts: ["description"] }])
+  expect(look.truncated).toEqual([{ id: "f", parts: ["f/description"] }])
+  expect(pieceNames(page)).toContain("f/description")
   expect(Object.keys(look.colors.defaults)).toEqual(["row", "line"])
   expect(look.colors.overrides).toEqual({})
 })

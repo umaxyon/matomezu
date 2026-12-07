@@ -345,7 +345,7 @@ const UI_EXPORTS = uiExports()
 ;(globalThis as { matomezuAiPlaced?: (book: string) => string }).matomezuAiPlaced = book => placedForAi(assembled, book)
 
 // ページ 1 枚（ブックの中のページでも、ブックの外のページでも）の、形の描いた位置と大きさ・文字が全部は出ない物・描いた色（ai-page.ts の pageLookForAi。AI の read_page に添える）。
-// settings は利用者の設定（JSON）。読めないページか、プレゼンテーションが答えない物は null
+// settings は利用者の設定（JSON）。読めないページか、プレゼンテーションが答えない物は添えない
 ;(
   globalThis as { matomezuAiPageLook?: (page: string, settings: string, within: string) => string }
 ).matomezuAiPageLook = (page, settings, within) => pageLookForAi(assembled, page, settings, within)
