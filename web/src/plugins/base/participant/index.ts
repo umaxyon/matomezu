@@ -227,7 +227,7 @@ const leaving = (ctx: Pick<ActionContext, "keys">, room: string, occupant: strin
 export const READS_WORKROOM_KEYS = { subject: WORKROOM.id, where: [], keysOnly: true as const }
 
 // ワーカーを受け入れるとき、入れたワークルームを管理者にするか: 印が無いか、後任待ちか、指す先のワークルームが無い（このトランザクションで消すワークルーム gone も無いと見る。
-// 移し替えより前の印やほかの版から届いた印は、後任待ちと同じに扱う）とき。利用者が選んだ none は残す。ctx は READS_ADMIN と READS_WORKROOM_KEYS を読んだアクションの文脈
+// 指す先の無い印も後任待ちと同じに扱う）とき。利用者が選んだ none は残す。ctx は READS_ADMIN と READS_WORKROOM_KEYS を読んだアクションの文脈
 function lacksAdmin(ctx: Pick<ActionContext, "records" | "keys">, gone: string | undefined): boolean {
   const marks = Object.values(ctx.records?.[ADMIN_MARK.id] ?? {}).flatMap(mark => {
     const read = ADMIN_MARK.record.safeParse(mark)
