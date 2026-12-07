@@ -6,10 +6,12 @@ import {
   ANSWER_RECEIPT,
   ANSWER_SHEET,
   ANSWER_SHEET_ANSWER,
+  ANSWER_SHEET_FIXED,
   ANSWER_SHEET_OPEN,
   ANSWER_SHEET_SETTLE,
   ANSWER_SHEET_WITHDRAW,
   ANSWERING_BINDER,
+  FOLLOW_FIX_REQUEST,
   INBOX_QUESTION,
   QUESTION_BY_AI,
   QUESTION_MAIL,
@@ -798,6 +800,7 @@ export const BASE = defineBuiltin(
       ANSWER_SHEET_ANSWER,
       ANSWER_SHEET_SETTLE,
       ANSWER_SHEET_WITHDRAW,
+      ANSWER_SHEET_FIXED,
       CLOSE_REQUEST_OPEN,
       CLOSE_REQUEST_WITHDRAW,
       MARK_ADD,
@@ -879,6 +882,7 @@ export const BASE = defineBuiltin(
       FOLLOW_HANDOFF_GONE,
       FOLLOW_WORK_CHANGED,
       FOLLOW_CLOSE_REQUEST_SETTLED,
+      FOLLOW_FIX_REQUEST,
     ],
     mails: [MAIL_LETTER, MAIL_PROPOSAL, QUESTION_MAIL, CLOSE_REQUEST_MAIL],
     subjects: [
@@ -1220,6 +1224,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:answer-sheet-answer": typeof ANSWER_SHEET_ANSWER
     "@matomezu/base:answer-sheet-settle": typeof ANSWER_SHEET_SETTLE
     "@matomezu/base:answer-sheet-withdraw": typeof ANSWER_SHEET_WITHDRAW
+    "@matomezu/base:answer-sheet-fixed": typeof ANSWER_SHEET_FIXED
     "@matomezu/base:close-request-open": typeof CLOSE_REQUEST_OPEN
     "@matomezu/base:close-request-withdraw": typeof CLOSE_REQUEST_WITHDRAW
     "@matomezu/base:mark-add": typeof MARK_ADD

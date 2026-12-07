@@ -64,7 +64,9 @@ export const QUESTION_TEXT_INPUT = upTo(
   QUESTION_TEXT,
   MAX_QUESTION_LENGTH,
   `too long: ${SHOW_OR_MOVE_TO_DETAIL}`,
-).describe(`The question, in Markdown, at most ${MAX_QUESTION_LENGTH} characters: ${SHOW_OR_MOVE_TO_DETAIL}`)
+).describe(
+  `The question, in Markdown, at most ${MAX_QUESTION_LENGTH} characters: ${SHOW_OR_MOVE_TO_DETAIL}. When you ask about several items, put them in a bulleted list, not in one paragraph`,
+)
 
 // 説明のページ: 同じワーカーブックのページの id
 export const DETAIL = idRef(z.string().min(1))

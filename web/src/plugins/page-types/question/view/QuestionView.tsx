@@ -28,10 +28,11 @@ import {
   ImageTextArea,
   OneLineText,
   pageTypeIconOf,
+  useAnchorRef,
   useBookOpenChoice,
   useSubmitAnswers,
 } from "../../../base/ui"
-import { imageRemoved, imagesAdded, pressed, written } from "../answering"
+import { imageRemoved, imagesAdded, pressed, withoutGone, written } from "../answering"
 import { kit } from "../kit"
 import {
   ANSWER_IMAGES_MAX,
@@ -42,6 +43,7 @@ import {
   detailOf,
   QUESTION_CONTEXT,
   questionOf,
+  scrapBoxIdOf,
   scrapOf,
   snippetsOf,
 } from "../question"
@@ -57,6 +59,7 @@ import { Snippets } from "./Snippets"
 const PAGE_OPEN = "@matomezu/base:page-open"
 const ANSWER = "@matomezu/base:answer-sheet-answer"
 const SETTLE = "@matomezu/base:answer-sheet-settle"
+const FIXED = "@matomezu/base:answer-sheet-fixed"
 
 // クエスチョン（バインダ）の id と、その中のページ（並びの順）
 interface BinderEntry {
@@ -233,9 +236,16 @@ function Asked({
     { book, page: page.id },
     answering === NO_ANSWER_SHEET ? undefined : { record: answering.id },
   ).ok
-  const open = allowed ? answering : NO_ANSWER_SHEET
-  const answer = answerIn(sheet === NO_ANSWER_SHEET ? undefined : sheet.answers[page.id])
+  // 問うた AI に直しを頼んでいる間は答えられないが、問いを見て回る・答えずに閉じるはできる
+  const asking = sheet !== NO_ANSWER_SHEET && sheet.fixRequested === true
+  const open = allowed && !asking ? answering : NO_ANSWER_SHEET
   const choices = choicesOf(page)
+  // 問うた AI が選択肢を直して、選んでいた物が無くなれば外して書く（選び直すよう出す）
+  const saved = answerIn(sheet === NO_ANSWER_SHEET ? undefined : sheet.answers[page.id])
+  const answer = withoutGone(saved, choices?.options)
+  const gone = answer !== saved
+  const anchor = useAnchorRef()
+  const figure = scrapBoxIdOf(page)
   const scrap = scrapOf(page)
   const detail = detailOf(page)
   const at = binder.pages.findIndex(p => p.id === page.id)
@@ -281,17 +291,23 @@ function Asked({
         <h2 className={styles.title}>
           <EmojiText text={page.title} />
         </h2>
-        <QuestionText className={styles.text} text={questionOf(page)} of={page.id} />
+        {asking && <FixAsked sheet={sheet} />}
+        <QuestionText className={styles.text} text={questionOf(page)} of={page.id} field="question" />
         {detail !== undefined && <Detail book={book} page={detail} />}
-        {scrap && <Figure book={book} scrap={scrap} />}
+        {scrap && (
+          <div ref={figure === undefined ? undefined : anchor(figure)}>
+            <Figure book={book} scrap={scrap} />
+          </div>
+        )}
         <CalloutsView callouts={calloutsOf(page)} of={page.id} />
         <Snippets snippets={snippetsOf(page)} />
+        {gone && <p className={styles.gone}>{t("⚠ A choice you picked is gone. Pick again")}</p>}
         {choices && (
           <ul className={styles.choices} aria-label={t(choices.pick === "one" ? "Pick one" : "Pick any")}>
             {choices.options.map(o => {
               const chosen = answer.chosen?.includes(o.id) === true
               return (
-                <li key={o.id}>
+                <li key={o.id} ref={anchor(o.id)}>
                   <button
                     type="button"
                     className={styles.choice}
@@ -330,9 +346,9 @@ function Asked({
         />
         {open !== NO_ANSWER_SHEET && <p className={styles.hint}>{t("Answers are kept as you go")}</p>}
       </div>
-      {open !== NO_ANSWER_SHEET && (
+      {sheet !== NO_ANSWER_SHEET && (open !== NO_ANSWER_SHEET || asking) && (
         <footer className={styles.buttons}>
-          <ActionButton danger onClick={() => actions.perform(SETTLE, { sheet: open.id, book, outcome: "cancelled" })}>
+          <ActionButton danger onClick={() => actions.perform(SETTLE, { sheet: sheet.id, book, outcome: "cancelled" })}>
             {t("Close without answering")}
           </ActionButton>
           <span className={styles.gap} />
@@ -369,10 +385,13 @@ function Review({
   const actions = useActions()
   const openPage = useCommand(PAGE_OPEN)
   const submit = useSubmitAnswers()
-  const canSettle = useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "submitted" }).ok
+  // 問うた AI に直しを頼んでいる間は、サブミットできない（答えずに閉じるはできる）
+  const canSubmit = useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "submitted" }).ok && !sheet.fixRequested
+  const canCancel = useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "cancelled" }).ok
   return (
     <>
       <div className={styles.main}>
+        {sheet.fixRequested && <FixAsked sheet={sheet} />}
         <h2 className={styles.title}>{t("Check your answers")}</h2>
         <p className={styles.hint}>{t("Press a row to go back to its question")}</p>
         <ul className={styles.review}>
@@ -416,7 +435,7 @@ function Review({
       <footer className={styles.buttons}>
         <ActionButton
           danger
-          disabled={!canSettle}
+          disabled={!canCancel}
           onClick={() => actions.perform(SETTLE, { sheet: sheet.id, book, outcome: "cancelled" })}
         >
           {t("Close without answering")}
@@ -425,7 +444,7 @@ function Review({
         <ActionButton onClick={back}>{t("Back")}</ActionButton>
         <ActionButton
           primary
-          disabled={!canSettle}
+          disabled={!canSubmit}
           onClick={() =>
             submit(
               sheet.id,
@@ -438,6 +457,26 @@ function Review({
         </ActionButton>
       </footer>
     </>
+  )
+}
+
+// 問うた AI に直しを頼んでいる間の帯: 直し終わるまで答えられないことと、頼むのをやめるボタン（押すと、すぐ答えられる形に戻る）
+function FixAsked({ sheet }: { sheet: AnswerSheet }) {
+  const t = useMessages(kit)
+  const actions = useActions()
+  return (
+    <p className={styles.fixAsked} role="status">
+      <span className={styles.fixAskedText}>
+        {t("🐦 You asked the AI to fix this. You can answer when it is fixed")}
+      </span>
+      <button
+        type="button"
+        className={styles.fixAskedStop}
+        onClick={() => actions.perform(FIXED, {}, { record: sheet.id })}
+      >
+        {t("Stop asking")}
+      </button>
+    </p>
   )
 }
 

@@ -2,7 +2,11 @@
 import { afterEach, expect, test } from "bun:test"
 import { cleanup, render } from "@testing-library/react"
 import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
-import { QuestionText, questionMarkdown } from "../../../../web/src/plugins/page-types/question/view/QuestionText"
+import {
+  QuestionText,
+  questionMarkdown,
+  questionOffsets,
+} from "../../../../web/src/plugins/page-types/question/view/QuestionText"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../../web/src/store/create"
 import { MatomezuProvider } from "../../../../web/src/ui/store-context"
@@ -31,4 +35,12 @@ test("**太字** は太字に、箇条書きはリストに描き、\\n の文�
   expect(container.querySelectorAll("li").length).toBe(2)
   expect(container.textContent).not.toContain("\\n")
   expect(container.textContent).not.toContain("**")
+})
+
+test("文字どおりの \\n を改行に直した字と、元の字の位置を写し合う（\\n の 2 字は改行 1 字に当たる）", () => {
+  const source = "ab\\ncd"
+  expect(questionMarkdown(source)).toBe("ab\ncd")
+  const { toSource, toText } = questionOffsets(source)
+  expect([0, 1, 2, 3, 4, 5].map(toSource)).toEqual([0, 1, 2, 4, 5, 6])
+  expect([0, 1, 2, 3, 4, 5, 6].map(toText)).toEqual([0, 1, 2, 3, 3, 4, 5])
 })

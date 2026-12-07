@@ -82,7 +82,7 @@ test("消しただけのアノテーションには応じない", () => {
     { page },
   )
   const note = done.ok ? (done.result as { note: string }).note : ""
-  store.state.setState({ records: { ...store.state.getState().records, [LOG]: {} } })
+  const before = logs()
   expect(store.actions.perform("@matomezu/base:note-remove", { note }, { page }).ok).toBe(true)
-  expect(logs()).toEqual([])
+  expect(logs()).toEqual(before)
 })

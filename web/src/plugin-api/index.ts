@@ -59,9 +59,12 @@ export type {
   FollowedChange,
   FollowedEntryChange,
   FollowedRecord,
+  FollowedSent,
   FollowOut,
   FollowStepDef,
   HostMessage,
+  SentAnnotationsWatch,
+  SentFollowStepDef,
   WatchesHaving,
 } from "../core/def/follow-step"
 export type {

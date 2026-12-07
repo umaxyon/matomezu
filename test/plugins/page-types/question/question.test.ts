@@ -53,6 +53,7 @@ function world() {
         ...w,
         ...(done.changes ? withChanges(w, done.changes) : {}),
         ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
+        ...(done.annotations ? { annotations: { ...w.annotations, ...done.annotations } } : {}),
         counters: withCounters(w.counters, done.counters),
       }
     return done
@@ -568,4 +569,42 @@ test("owner を省けば今の作業のブックに、workroom ならワーク�
   const detail = page.result?.page as string
   expect(act(ai, ASK, { title: "説明つき", questions: [{ ...NAME, detail }], owner: "workroom" }).ok).toBe(true)
   expect(act(ai, ASK, { title: "説明つき", questions: [{ ...NAME, detail }] })).toMatchObject({ ok: false })
+})
+
+test("利用者が問うたワークルーム宛ての伝言をクエスチョンのページに付けると、直しを頼んだことになり、問うた AI は質問文と選択肢を直してから直し終わったと告げられる", () => {
+  const { act, bulk, ai, room, book, sheet } = world()
+  const asked = act(ai, ASK, { title: "相談", questions: [ONE, NAME] }).result as {
+    book: string
+    binder: string
+    pages: [string, string]
+  }
+  const id = act(ai, "@matomezu/base:answer-sheet-open", { book: asked.book, binder: asked.binder }).result
+    ?.sheet as string
+  // 伝言は、AI が入っているワークルームにだけ送れる
+  const who = act(USER, "@matomezu/base:participant-request", {
+    ai: "claude",
+    model: "opus",
+    env: "wsl",
+    sessionName: "桜",
+    link: "link-桜",
+  }).result?.participant as string
+  expect(act(USER, "@matomezu/base:participant-accept", { workroom: room }, { record: who }).ok).toBe(true)
+  const first = findPage(book(asked.book), asked.pages[0])
+  if (first === NO_PAGE) throw new Error("no page")
+  const choice = (first.page as unknown as { choices: { options: { id: string }[] } }).choices.options[0]?.id as string
+  const noted = act(
+    USER,
+    "@matomezu/base:note-add",
+    { workroom: room, anchors: [choice], text: "箇条書きに", removeOnRead: false },
+    { page: asked.pages[0] },
+  )
+  expect(noted).toMatchObject({ ok: true })
+  expect(sheet(id).fixRequested).toBe(true)
+  const fix = { question: "次のどちら？\n- 左\n- 右", choices: ONE.choices }
+  const done = bulk(ai, [
+    { action: "@matomezu/base:page-update", args: { fields: fix }, on: { page: asked.pages[1] } },
+    { action: "@matomezu/base:answer-sheet-fixed", args: {}, on: { record: id } },
+  ])
+  expect(done.ok).toBe(true)
+  expect(sheet(id).fixRequested).toBeUndefined()
 })

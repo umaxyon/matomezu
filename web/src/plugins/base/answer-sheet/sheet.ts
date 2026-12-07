@@ -19,6 +19,9 @@ const AnswerSheetSchema = z.strictObject({
   workroom: z.string().min(1), // 問うたワークルームの id（サブミットするときに、今の名前で送る）
   state: z.enum(STATES),
   answers: z.record(z.string(), z.unknown()), // ページの id → 答え
+  // 利用者が問うた AI に問いの直しを頼んでいる（宛てた伝言かマークを付けた）。立っている間は、利用者は答えられず、問うた AI だけがクエスチョンの中身を直せる。
+  // 問うた AI が直し終わったと告げるか、利用者が頼むのをやめると下ろす（answer-sheet-fixed）
+  fixRequested: z.literal(true).optional(),
   openedAt: z.string(),
   settledAt: z.string().optional(),
 })

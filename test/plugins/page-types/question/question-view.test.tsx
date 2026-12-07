@@ -276,3 +276,28 @@ test("サブミットした直後の ✓ は［閉じる］で消える", () => 
   fireEvent.click(screen.getByRole("button", { name: "閉じる" }))
   expect(screen.queryByText("回答済み")).toBeNull()
 })
+
+test("問うた AI に直しを頼んでいる間は、帯を出して選択肢を押せず、サブミットもできない。［次へ］と［答えずに閉じる］はでき、［頼むのをやめる］で答えられる形に戻る", () => {
+  const { sheet } = setup({ s1: { ...answering.s1, fixRequested: true } }, BOOK, undefined, undefined, {}, ROOMS)
+  expect(screen.getByText("🐦 AI に直しを頼んでいます。直し終わるまで答えられません")).toBeTruthy()
+  expect((screen.getByRole("button", { name: /右/ }) as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.click(screen.getByRole("button", { name: "次へ" }))
+  fireEvent.click(screen.getByRole("button", { name: "次へ" }))
+  expect(screen.getByText("答えを確かめる")).toBeTruthy()
+  expect((screen.getByRole("button", { name: "サブミット" }) as HTMLButtonElement).disabled).toBe(true)
+  expect((screen.getByRole("button", { name: "答えずに閉じる" }) as HTMLButtonElement).disabled).toBe(false)
+  fireEvent.click(screen.getByRole("button", { name: "頼むのをやめる" }))
+  expect(sheet()).not.toHaveProperty("fixRequested")
+  expect(screen.queryByText("🐦 AI に直しを頼んでいます。直し終わるまで答えられません")).toBeNull()
+  expect((screen.getByRole("button", { name: "サブミット" }) as HTMLButtonElement).disabled).toBe(false)
+  expect(sheet().state).toBe("answering")
+})
+
+test("選んでいた選択肢が無くなっていれば（問うた AI が直した）、選び直すよう出し、押すと無くなった物を外して書く（書いた文は残る）", () => {
+  const sheets = { s1: { ...answering.s1, answers: { p1: { chosen: ["gone"], text: "メモ" } } } }
+  const { sheet } = setup(sheets)
+  expect(screen.getByText("⚠ 選んでいた選択肢が無くなりました。選び直してください")).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: /左/ }))
+  expect(sheet().answers).toEqual({ p1: { chosen: ["o1"], text: "メモ" } })
+  expect(screen.queryByText("⚠ 選んでいた選択肢が無くなりました。選び直してください")).toBeNull()
+})
