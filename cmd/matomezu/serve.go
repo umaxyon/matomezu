@@ -149,6 +149,12 @@ func (c *serveCmd) Run() error {
 		hub.SetUpdateCheck(version, nil)
 	} else {
 		hub.SetUpdateCheck(version, latestFor(version))
+		if canRunUpdate() {
+			hub.SetUpdateRun(server.UpdateRun{
+				Run: func() error { return runUpdate(h) },
+				Log: func() (string, error) { return updateLog(h) },
+			})
+		}
 		go func() {
 			hub.CheckUpdateIfOn(context.Background())
 			for range time.Tick(updateCheckEvery) {

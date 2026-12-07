@@ -24,11 +24,20 @@ export const UPDATE_MESSAGES = defineMessages({
   "Checking…": { en: "Checking…", ja: "確かめています…" },
   "Check for updates": { en: "Check for updates", ja: "更新を確認" },
   Update: { en: "Update", ja: "更新する" },
-  "Ask {name} (the administrator) to update": {
-    en: "Ask {name} (the administrator) to update",
-    ja: "管理者（{name}）に更新を頼む",
+  "Updating…": { en: "Updating…", ja: "更新しています…" },
+  "Update matomezu?": { en: "Update matomezu?", ja: "matomezu を更新しますか？" },
+  "The screen and the AIs are disconnected for a moment at the end of the update": {
+    en: "The screen and the AIs are disconnected for a moment at the end of the update",
+    ja: "更新の終わりに、画面と AI のつながりが少しの間切れます",
   },
-  "Asked {time}": { en: "Asked {time}", ja: "頼みました {time}" },
-  "Could not ask": { en: "Could not ask", ja: "頼めませんでした" },
+  "Do not update": { en: "Do not update", ja: "更新しない" },
+  "Could not update": { en: "Could not update", ja: "更新できませんでした" },
+  "Some steps of the update failed": {
+    en: "Some steps of the update failed",
+    ja: "更新の途中でできなかった事があります",
+  },
+  "Show the log": { en: "Show the log", ja: "ログを見る" },
+  "Could not read the log": { en: "Could not read the log", ja: "ログを読めませんでした" },
+  "The log is empty": { en: "The log is empty", ja: "ログは空です" },
   "Type this in a terminal to update": { en: "Type this in a terminal to update", ja: "端末で次を打つと更新します" },
 })

@@ -58,7 +58,7 @@ const store = createMatomezu({
   unreadableHost: { purge: id => client.purgeUnreadable(id), movedIfOff: ids => client.movedIfOff(ids) },
   pageUsers: ids => client.pageUsers(ids),
   uninstallHost: { uninstall: id => client.uninstallPlugin(id), ifUninstalled: id => client.ifUninstalled(id) },
-  updateHost: { check: () => client.checkUpdate(), ask: workroom => client.askUpdate(workroom) },
+  updateHost: { check: () => client.checkUpdate(), run: () => client.runUpdate(), log: () => client.updateLog() },
   hostsHost: { ask: request => client.askHosts(request) },
   browsersHost: {
     code: () => client.browserCode(),
