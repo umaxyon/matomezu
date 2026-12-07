@@ -89,7 +89,7 @@ export function patchesToward<T>(
 // books のどれかが無い・置き直す所がほかの変更とぶつかる・置き直すと組めなくなるか、books のほかのブックが変わる・ブックが増える・減るなら null
 export function restoredBooks(all: Books, books: readonly string[], patches: RowPatches): Books | null {
   if (!books.every(id => all[id] !== undefined)) return null
-  const next = withRowPatches(Object.values(all), patches)
+  const next = withRowPatches(Object.values(all), withoutHiding(patches))
   return next && onlyChanged(all, next, books) ? next : null
 }
 
@@ -97,6 +97,21 @@ export function restoredBooks(all: Books, books: readonly string[], patches: Row
 const standsIn = (library: Library, e: Outermost): boolean => {
   if (e.kind === "book") return library.folders[e.id]?.folderRole === "book" && !inTrash(library.folders, e.id)
   return (e.kind === "page" ? outsidePageIn(library, e.id) : outsideBinderIn(library, e.id)) !== undefined
+}
+
+// 置き直す値 patches から、ページメタの hidden を置き直す所を除いた物（隠しページにする・戻すのは、画面の履歴の戻しでは戻らない。
+// 隠しページかを変えてよいのは where "hide" を名乗るアクションだけで、置き直しは名乗らない。除いて何も残らないページは、置き直す値から外す）
+const HIDDEN_FIELD = "hidden"
+function withoutHiding(patches: RowPatches): RowPatches {
+  const hiding = Object.entries(patches.pages).filter(([, p]) => "fields" in p && HIDDEN_FIELD in p.fields)
+  if (hiding.length === 0) return patches
+  const pages: Record<string, Patch> = { ...patches.pages }
+  for (const [id, p] of hiding) {
+    const { [HIDDEN_FIELD]: _, ...fields } = (p as { fields: Readonly<Record<string, Patch>> }).fields
+    if (Object.keys(fields).length === 0) delete pages[id]
+    else pages[id] = { fields }
+  }
+  return { pages, folders: patches.folders }
 }
 
 // 置き直す値 patches が中身（ページメタでない所）を置き直す、書庫 library の隠しページの id（無ければ undefined。隠しページは無い物なので、中身を戻せない）
@@ -117,10 +132,11 @@ export function restoredLibrary(
   const missing = outermosts.find(e => !standsIn(library, e))
   if (missing)
     return { declined: `outermosts: there is no ${missing.kind} ${idInText(missing.id)} to put back as named` }
-  const hidden = hiddenContentIn(library, patches)
+  const kept = withoutHiding(patches)
+  const hidden = hiddenContentIn(library, kept)
   if (hidden !== undefined)
     return { declined: `pages: there is no page ${idInText(hidden)} to put back`, kind: REVERT_HIDDEN_PAGE }
-  const next = restoredTables(library, patches)
+  const next = restoredTables(library, kept)
   if (next === library) return UNCHANGED
   if (isNotRestored(next)) return notRestoredDeclined(next)
   const gone = outermosts.find(e => !standsIn(next, e))
