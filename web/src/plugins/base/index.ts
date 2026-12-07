@@ -559,6 +559,7 @@ export {
 // 置く計算と文字（ほかのプラグインが使う。追加プラグインには matomezu から出す）
 export type { Axis, Edges, Frame, Gap, GrowFrom, PortArea, Ports, Stretch } from "./place"
 export {
+  type AiColors,
   type AiPlaced,
   type AiTruncated,
   adaptPage,
@@ -574,6 +575,8 @@ export {
   CHILD_AREA,
   childOrigin,
   commitChildren,
+  type DrawnPaint,
+  drawnAiColors,
   evenGap,
   extentOf,
   followConnectors,
@@ -637,6 +640,7 @@ export {
   tidyPage,
   toData,
   tooClose,
+  type UserSetting,
   unpinPage,
   widenForCaption,
   writesSize,

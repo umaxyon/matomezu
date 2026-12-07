@@ -82,6 +82,13 @@ export function nodeSize(
   }
 }
 
+// 大きさの選び方 size の節のキャプションが … で切れるか（最大で固定で、N 字の幅の 1 行に収まらない。nodeSize と同じ測り方）
+export function captionClipped(caption: string, size: NodeSize): boolean {
+  const { mode, chars } = sizeRule(size)
+  if (mode !== "fixed" || chars === null) return false
+  return wrapRich(caption.replace(/\n/g, " "), textWidth(FULL_WIDTH.repeat(chars), FONT), FONT).length > 1
+}
+
 // 大きさの選び方 size の節を書いている間、入力Formで改行を ↵ の印にして 1 行で見せるか（折り返すは、紙と同じく改行で行を分けて見せる）
 export const marksNewlines = (size: NodeSize) => sizeRule(size).mode !== "wrap"
 

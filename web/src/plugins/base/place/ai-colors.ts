@@ -111,6 +111,10 @@ function paintOf(
   ) as AiPaint
 }
 
+// テーマの値 tokens の紙の色
+const paperOf = (tokens: Tokens): AiColor =>
+  colorOf(`var(${PAPER_VAR})`, { light: varsOf(tokens, {}, "", "light"), dark: varsOf(tokens, {}, "", "dark") })
+
 const samePaint = (a: AiPaint, b: AiPaint) => JSON.stringify(a) === JSON.stringify(b)
 
 // 利用者の設定の項目 id の値を引く口
@@ -169,9 +173,33 @@ export function itemAiColors(catalog: CoreCatalog, page: ItemPage, setting: User
     if (def?.kind !== "connector" || !def.aiPaint) continue
     add(c.id, c.item, def.aiPaint as AiPaintDef<never>, base, def.aiPaint.vars?.(c) as never)
   }
-  const paper = colorOf(`var(${PAPER_VAR})`, {
-    light: varsOf(base, {}, "", "light"),
-    dark: varsOf(base, {}, "", "dark"),
-  })
-  return { defaults, shapes, paper, textColors: usedTextColors(catalog, page, setting) }
+  return { defaults, shapes, paper: paperOf(base), textColors: usedTextColors(catalog, page, setting) }
+}
+
+// 置いたアイテムでなく、プレゼンテーションが描く物（木の節や線など）の 1 つ: id と、種類 kind（既定の色をまとめる名前）と、役ごとの描く色の CSS の書き方と、要素に置く CSS 変数
+export interface DrawnPaint {
+  id: string
+  kind: string
+  roles: Partial<Record<PaintRole, string>>
+  own?: Readonly<Record<string, string>> | undefined
+}
+
+// プラグイン owner のプレゼンテーションが描くページ page の描いた色: 種類ごとの既定の色（要素に CSS 変数を置かない色）を 1 回と、それと違う物だけを id ごとに。紙の色と、ページで使う文字の色も
+export function drawnAiColors(
+  catalog: CoreCatalog,
+  page: ItemPage,
+  setting: UserSetting,
+  owner: string,
+  drawn: readonly DrawnPaint[],
+): AiColors {
+  const base = pageTokens(catalog, page)
+  const defaults: Record<string, AiPaint> = {}
+  const shapes: Record<string, AiPaint> = {}
+  for (const d of drawn) {
+    const def = { roles: d.roles }
+    defaults[d.kind] ??= paintOf(def, owner, base, {})
+    const paint = paintOf(def, owner, base, d.own ?? {})
+    if (!samePaint(paint, defaults[d.kind] as AiPaint)) shapes[d.id] = paint
+  }
+  return { defaults, shapes, paper: paperOf(base), textColors: usedTextColors(catalog, page, setting) }
 }
