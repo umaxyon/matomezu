@@ -1,95 +1,12 @@
 // プロジェクト用語集: プロジェクトを作るとプロジェクト情報のブックに隠しページ（Off）で 1 枚出来、2 枚目は出来ない。行と使わない言葉を書くのは利用者だけ。
 // 見せる・隠す（glossary-switch）のは利用者と管理者のワークルームの AI だけ。隠れている間は書けない。分類ごとの並び
 import { expect, test } from "bun:test"
-import { type Actor, USER } from "../../../../web/src/core/actor"
-import { backyardIdOf } from "../../../../web/src/core/folders"
-import { type PerformedIn, performIn, type World } from "../../../../web/src/core/perform-world"
-import { REMOVED, withCounters, withRecords } from "../../../../web/src/core/records"
-import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
+import { USER } from "../../../../web/src/core/actor"
 import { withBackyardPages } from "../../../../web/src/plugins/base"
 import { PROJECT_GLOSSARY, termGroupsOf } from "../../../../web/src/plugins/page-types/project-glossary/glossary"
 import { ONE_GLOSSARY } from "../../../../web/src/plugins/page-types/project-glossary/permission"
-import { CORE_CATALOG, libraryWith, NAMING } from "../../../support"
-
-const PROJECT_INFO = "@matomezu/taskboard:project-info"
-const G = (id: string) => `@matomezu/project-glossary:${id}`
-const ai = (room: string): Actor => ({ kind: "ai", workroom: { id: room } })
-type Done = PerformedIn & { result?: Record<string, unknown> }
-
-const withRows = <T>(rows: Record<string, T>, changes: Record<string, unknown> | undefined) => {
-  const next = { ...rows }
-  for (const [id, row] of Object.entries(changes ?? {})) {
-    if (row === REMOVED) delete next[id]
-    else next[id] = row as T
-  }
-  return next
-}
-
-// プロジェクト情報のバックヤードの在る世界で、行って書いた物を重ねていく。ワークルーム a（管理者）・b と、プロジェクトを 1 つ作っておく
-function world() {
-  const library = libraryWith([])
-  const yards = Object.fromEntries(
-    [PROJECT_INFO, "@matomezu/base:admin-book", "@matomezu/base:tickets-history"].map(b => [
-      backyardIdOf(b),
-      { folderRole: "backyard" as const, id: backyardIdOf(b), backyard: b, lineup: [] },
-    ]),
-  )
-  let w: World = {
-    pages: library.pages,
-    folders: { ...library.folders, ...yards },
-    settings: {},
-    annotations: {},
-    records: {},
-    counters: {},
-  }
-  let n = 0
-  const act = (actor: Actor, action: string, args: unknown, on?: { record?: string; book?: string; page?: string }) => {
-    const done = performIn(w, action, args, on as never, {
-      catalog: CORE_CATALOG,
-      controlCenter: BUILTIN_CONTROL_CENTER as never,
-      lang: "ja",
-      newId: () => `n${++n}`,
-      now: "2026-12-07T00:00:00.000Z",
-      today: "2026-12-07",
-      actor,
-    }) as Done
-    if (done.ok)
-      w = {
-        ...w,
-        pages: withRows(w.pages, done.changes?.pages as Record<string, unknown> | undefined),
-        folders: withRows(w.folders, done.changes?.folders as Record<string, unknown> | undefined),
-        ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
-        counters: withCounters(w.counters, done.counters),
-      }
-    return done
-  }
-  const room = (name: string) =>
-    act(USER, "@matomezu/base:workroom-add", { name, bird: "inko" }).result?.workroom as string
-  const a = room("a")
-  const b = room("b")
-  expect(act(USER, "@matomezu/base:admin-set", { workroom: a }).ok).toBe(true)
-  const project = act(USER, "@matomezu/taskboard:project-add", {}).result?.project as string
-  // プロジェクト情報のブックの、用語集のページの行（隠しページも。expect が書き換えないよう写す）
-  const glossaries = () => {
-    const yard = w.folders[backyardIdOf(PROJECT_INFO)] as { lineup: readonly { id: string }[] }
-    return yard.lineup.flatMap(r =>
-      (w.folders[r.id] as { lineup: readonly { id: string }[] }).lineup.flatMap(e => {
-        const page = w.pages[e.id] as { type?: string; hidden?: boolean; terms?: unknown; banned?: unknown }
-        return page.type === PROJECT_GLOSSARY.id ? [structuredClone({ ...page, id: e.id })] : []
-      }),
-    )
-  }
-  const page = () => glossaries()[0]?.id as string
-  // 用語集のページの入っているブック
-  const book = () => {
-    const yard = w.folders[backyardIdOf(PROJECT_INFO)] as { lineup: readonly { id: string }[] }
-    return yard.lineup.find(r =>
-      (w.folders[r.id] as { lineup: readonly { id: string }[] }).lineup.some(e => e.id === page()),
-    )?.id as string
-  }
-  const turn = (actor: Actor, state: "on" | "off") => act(actor, G("glossary-switch"), { project, state })
-  return { act, a, b, project, glossaries, page, book, turn }
-}
+import { CORE_CATALOG, NAMING } from "../../../support"
+import { ai, G, PROJECT_INFO, world } from "./world"
 
 test("プロジェクトを作ると、プロジェクト情報のブックに用語集のページが隠しページで 1 枚出来、プロジェクトを直しても 2 枚目は出来ない", () => {
   const x = world()

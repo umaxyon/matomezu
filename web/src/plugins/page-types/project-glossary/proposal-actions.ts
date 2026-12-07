@@ -1,0 +1,294 @@
+// 用語提案のアクション: 出す term-propose（ワークルームの AI だけ。書庫が対象）、採用 term-adopt（利用者だけ。用語集のページも書くので書庫が対象）、
+// 断る term-decline（利用者だけ）、取り下げ term-withdraw（出したワークルームの AI だけ）。
+// 最後の語が決まった書き込みで、レコードを消し、出したワークルームの AI に全部の結果を 1 通で知らせる（ワークルームが無いか、AI が居なければ送らない）。
+// 採用は提案を消し、元に戻しても提案は戻らないので、画面の履歴に入れない
+import { z } from "zod"
+import { type ActionContext, type Declined, idInText, idRef, NO_WORKROOM, workroomOfActor } from "../../../plugin-api"
+import { MAIL, MAIL_SENDER_SUBJECTS, mailAdded } from "../../base"
+import { bannedOf, glossaryIn, termsOf } from "./glossary"
+import { kit } from "./kit"
+import { hitsOf, plainWord } from "./match"
+import {
+  type Adopted,
+  AdoptedSchema,
+  editedRow,
+  outcomeLines,
+  type ProposalItem,
+  proposalIn,
+  proposalsOf,
+  roomIn,
+  TERM_PROPOSAL,
+  type TermProposal,
+  TICKET_SUBJECT,
+  WORKROOM_SUBJECT,
+  waiting,
+  waitingItems,
+  wordOf,
+} from "./proposal"
+import { MAIL_WORDS_MAX, TERM_PROPOSAL_MAIL } from "./proposal-mail"
+import { bannedWritten, termRemoved, termWritten } from "./rows"
+
+// 1 回に出せる語の数
+const ITEMS_MAX = 50
+
+const TERM = z.string().trim().min(1)
+const TEXT = z.string().trim()
+const REASON = z.string().trim().min(1).describe("Why, in one short line for the user")
+const NOW = TERM.describe("The term as it is in the glossary")
+
+const PROPOSED = z.discriminatedUnion("change", [
+  z.strictObject({ change: z.literal("add"), term: TERM, meaning: TERM, category: TEXT.optional(), reason: REASON }),
+  z.strictObject({
+    change: z.literal("edit"),
+    now: NOW,
+    term: TERM.optional(),
+    meaning: TEXT.optional(),
+    category: TEXT.optional(),
+    reason: REASON,
+  }),
+  z.strictObject({ change: z.literal("remove"), now: NOW, reason: REASON }),
+  z.strictObject({
+    change: z.literal("ban"),
+    word: TERM,
+    instead: TEXT.optional().describe("What to say instead"),
+    reason: REASON,
+  }),
+])
+type Proposed = z.output<typeof PROPOSED>
+
+type Glossary = Extract<ReturnType<typeof glossaryIn>, object>
+
+// 出す語 p を、用語集 glossary の行に結び、ほかの確かめ待ちの語 proposed と照らした提案の 1 語
+function itemOf(
+  p: Proposed,
+  id: string,
+  glossary: Glossary,
+  proposed: readonly { word: string; from: string }[],
+): ProposalItem | Declined {
+  const terms = termsOf(glossary.page)
+  const known = { terms, banned: bannedOf(glossary.page), proposed }
+  if (p.change === "add")
+    return { ...p, id, category: p.category ?? "", ...hitsOf({ word: p.term, fresh: true, meaning: p.meaning }, known) }
+  if (p.change === "ban")
+    return { ...p, id, instead: p.instead ?? "", ...hitsOf({ word: p.word, fresh: true, meaning: "" }, known) }
+  const row = terms.find(t => t.term === p.now)
+  if (!row) return { declined: `the glossary has no term ${p.now}: give now as it is in the glossary` }
+  if (p.change === "remove")
+    return { ...p, id, row: row.id, ...hitsOf({ word: p.now, fresh: false, meaning: "" }, known) }
+  const next = { term: p.term ?? row.term, meaning: p.meaning ?? row.meaning, category: p.category ?? row.category }
+  if (next.term === row.term && next.meaning === row.meaning && next.category === row.category)
+    return { declined: `the proposal for ${p.now} changes nothing: give another term, meaning or category` }
+  const wanted = { word: next.term, fresh: next.term !== row.term, meaning: p.meaning ?? "", row: row.id }
+  return { ...p, id, row: row.id, ...hitsOf(wanted, known) }
+}
+
+// 出す語 p が触る語（足す・直した後の用語と使わない言葉は照らす形の語、直す・外す行は今の用語）。1 回の中で重なれば断る
+const touched = (p: Proposed): string[] => [
+  ...(p.change === "ban" ? [`word ${plainWord(p.word)}`] : []),
+  ...(p.change === "add" || (p.change === "edit" && p.term !== undefined && p.term !== p.now)
+    ? [`term ${plainWord(p.term ?? "")}`]
+    : []),
+  ...(p.change === "edit" || p.change === "remove" ? [`row ${p.now}`] : []),
+]
+
+// 出したワークルームの今の作業の短い名前（チケットの番号。作業が無い・種類が名前を答えなければ undefined）
+function workLabelIn(ctx: ActionContext, work: { subject: string; id: string } | undefined): string | undefined {
+  const { record, find } = ctx
+  if (!work || !record || !find) return undefined
+  const found = record(work.subject, work.id)
+  return found === undefined || found === "none"
+    ? undefined
+    : ctx.catalog.subjects.get(work.subject)?.workRecordName?.(found, { record, find })?.label
+}
+
+export const TERM_PROPOSE = kit.defineAction({
+  id: "term-propose",
+  title: "propose glossary terms",
+  aiDescription: `Propose changes to the project glossary of a project (project: its id): add a term, edit or remove one (now: the term as it is in the glossary; edit gives only what changes), or ban (add a word the project does not use). Do not propose each time you think of one: once your plan is made, gather the terms and propose them all in one go (up to ${ITEMS_MAX}). Write meaning and reason short, in the language of the project. The user adopts, changes or declines each one, and you are told all the results once, when the last one is decided: go on with your work meanwhile. Returns the proposal's id and, for each item in order, its id and hits: the terms, words not to use and other proposals not decided yet that are the same, are in it (contains) or have it in them (within), and the words not to use in its meaning (in meaning), with more, how many hits were left out. Look at the hits: when a term that is already there will do, take yours back with ${kit.name("term-withdraw")}. Refused when you are not in a workroom, when the project does not use a glossary, when the glossary has no term now, and when two items are for the same term.`,
+  target: "library",
+  history: false,
+  permissionScope: () => ({ books: [], creates: [] }),
+  readsSubjects: catalog => [
+    ...new Set([
+      TERM_PROPOSAL.id,
+      ...MAIL_SENDER_SUBJECTS,
+      ...[TICKET_SUBJECT, ...(catalog.subjects.get(TICKET_SUBJECT)?.workRecordNameReads ?? [])].filter(s =>
+        catalog.subjects.has(s),
+      ),
+    ]),
+  ],
+  writes: [TERM_PROPOSAL.id, MAIL.id],
+  args: z.strictObject({
+    project: idRef(z.string().min(1)),
+    items: z.array(PROPOSED).min(1).max(ITEMS_MAX),
+  }),
+  run: (library, args, ctx) => {
+    const workroom = workroomOfActor(ctx.actor)
+    const room = workroom === NO_WORKROOM ? undefined : roomIn(ctx.record?.(WORKROOM_SUBJECT, workroom))
+    if (!room) return { declined: "only an AI in a workroom proposes terms" }
+    const glossary = glossaryIn(library, args.project)
+    if (!glossary) return { declined: `the project ${idInText(args.project)} does not use a project glossary` }
+    const keys = args.items.flatMap(touched)
+    const twice = keys.find((k, i) => keys.indexOf(k) !== i)
+    if (twice !== undefined) return { declined: `two items are for the same ${twice}` }
+    const before = waitingItems(proposalsOf(ctx, args.project))
+    const proposed = before.map(w => ({ word: wordOf(w.item), from: w.proposal.from }))
+    const items: ProposalItem[] = []
+    for (const [i, p] of args.items.entries()) {
+      const item = itemOf(p, String(i + 1), glossary, proposed)
+      if ("declined" in item) return item
+      items.push(item)
+    }
+    const work = workLabelIn(ctx, room.work)
+    const proposal: TermProposal = {
+      id: ctx.newId(),
+      project: args.project,
+      book: glossary.book,
+      workroom: room.id,
+      from: room.name,
+      ...(work ? { work } : {}),
+      at: ctx.now,
+      items,
+    }
+    const mail =
+      before.length > 0
+        ? { others: [], aiEditTickets: [] }
+        : mailAdded(ctx, {
+            mail: TERM_PROPOSAL_MAIL.id,
+            from: room.name,
+            sentAt: ctx.now,
+            to: { book: glossary.book, page: glossary.page.id },
+            props: { count: items.length, words: items.slice(0, MAIL_WORDS_MAX).map(wordOf) },
+          })
+    if ("declined" in mail) return mail
+    return {
+      next: library,
+      others: [{ subject: TERM_PROPOSAL.id, id: proposal.id, record: proposal }, ...mail.others],
+      aiEditTickets: mail.aiEditTickets,
+      result: { proposal: proposal.id, items: items.map(({ id, hits, more }) => ({ id, hits, more })) },
+    }
+  },
+})
+
+// 確かめ待ちの語 item に結果 outcome を付けた提案 next と、全部決まったか done
+function settled(proposal: TermProposal, item: string, outcome: NonNullable<ProposalItem["outcome"]>) {
+  const items = proposal.items.map(i => (i.id === item ? { ...i, outcome } : i))
+  const next: TermProposal = { ...proposal, items }
+  return { next, done: !items.some(waiting) }
+}
+
+// 全部決まった提案 proposal を出したワークルーム（そのレコード room。無ければ送らない）の AI に、結果を知らせる 1 通
+function resultsTo(room: unknown, proposal: TermProposal) {
+  const found = roomIn(room)
+  return found
+    ? [
+        {
+          to: { workroom: found.name },
+          text: `The user decided all the terms you proposed for the project glossary:\n${outcomeLines(proposal)}\nUse the terms as adopted.`,
+          noRecipient: "skip" as const,
+        },
+      ]
+    : []
+}
+
+const GONE = (item: string): Declined => ({
+  declined: `the item ${item} is not waiting to be decided`,
+  message: kit.message("The proposal is gone"),
+})
+
+const waitingItemIn = (proposal: TermProposal | undefined, item: string): ProposalItem | undefined =>
+  proposal?.items.find(i => i.id === item && waiting(i))
+
+// 提案の語 item を、用語集のページ page に書いたページ。as は利用者が修正した値（無ければ提案のまま）
+function adoptedPage(page: Glossary["page"], item: ProposalItem, as: Adopted | undefined, newId: () => string) {
+  if (item.change === "remove")
+    return as ? { declined: "a removal is adopted as it is: leave as out" } : termRemoved(page, item.row)
+  if (item.change === "ban") {
+    const value = as ?? { word: item.word, instead: item.instead }
+    if (!("word" in value)) return { declined: "as is a word not to use: give word and instead" }
+    return bannedWritten(page, [...bannedOf(page), value], newId)
+  }
+  if (as && !("term" in as)) return { declined: "as is a term: give term, meaning and category" }
+  if (item.change === "add") {
+    const { term, meaning, category } = as ?? item
+    return termWritten(page, { term, meaning, category }, newId)
+  }
+  const row = termsOf(page).find(t => t.id === item.row)
+  const value = as ?? editedRow(item, row ?? { term: item.now, meaning: "", category: "" })
+  return termWritten(page, { ...value, id: item.row }, newId)
+}
+
+// ITEM は提案の中の語の id
+const ITEM = z.string().min(1)
+
+export const TERM_ADOPT = kit.defineAction({
+  id: "term-adopt",
+  title: "adopt proposed term",
+  aiDescription:
+    "Adopt an item of a term proposal (only the user): the glossary is written in the same write, with as when the user changed it.",
+  target: "library",
+  userOnly: true,
+  history: false,
+  permissionScope: "unknown",
+  readsSubjects: () => [TERM_PROPOSAL.id, WORKROOM_SUBJECT],
+  writes: [TERM_PROPOSAL.id],
+  args: z.strictObject({ proposal: idRef(z.string().min(1)), item: ITEM, as: AdoptedSchema.optional() }),
+  run: (library, args, ctx) => {
+    const proposal = proposalIn(ctx.record?.(TERM_PROPOSAL.id, args.proposal))
+    const item = waitingItemIn(proposal, args.item)
+    if (!proposal || !item) return GONE(args.item)
+    const glossary = glossaryIn(library, proposal.project)
+    if (!glossary) return { declined: "the project does not use a project glossary" }
+    const written = adoptedPage(glossary.page, item, args.as, ctx.newId)
+    if ("declined" in written) return written
+    const { next, done } = settled(proposal, item.id, { state: "adopted", ...(args.as ? { as: args.as } : {}) })
+    return {
+      next: {
+        folders: library.folders,
+        pages: { ...library.pages, [glossary.page.id]: written.page as (typeof library.pages)[string] },
+      },
+      others: [{ subject: TERM_PROPOSAL.id, id: next.id, record: done ? ("removed" as const) : next }],
+      ...(done ? { payloads: resultsTo(ctx.record?.(WORKROOM_SUBJECT, next.workroom), next) } : {}),
+      result: {},
+    }
+  },
+})
+
+export const TERM_DECLINE = kit.defineAction({
+  id: "term-decline",
+  title: "decline proposed term",
+  aiDescription: "Decline an item of a term proposal (only the user), with a reason or an empty one.",
+  target: TERM_PROPOSAL.id,
+  userOnly: true,
+  args: z.strictObject({ item: ITEM, reason: TEXT }),
+  run: (now, args, ctx) => {
+    if (now === "none" || !waitingItemIn(now, args.item)) return GONE(args.item)
+    const { next, done } = settled(now, args.item, { state: "declined", reason: args.reason })
+    if (!done) return { next, result: {} }
+    return {
+      next: "removed" as const,
+      payloads: resultsTo(ctx.record?.(WORKROOM_SUBJECT, now.workroom), next),
+      result: {},
+    }
+  },
+})
+
+export const TERM_WITHDRAW = kit.defineAction({
+  id: "term-withdraw",
+  title: "withdraw proposed terms",
+  aiDescription: `Take back terms your workroom proposed (on.record: the proposal's id) that the user has not decided yet: items are the ids of the items, all of those not decided when left out. When none is left to decide, the proposal is removed and results tells what the user decided of the others (you are not told again). Refused when your workroom did not propose them, when an item is decided already, and while the user is changing one of them.`,
+  target: TERM_PROPOSAL.id,
+  args: z.strictObject({ items: z.array(ITEM).min(1).optional() }),
+  run: (now, args, ctx): WithdrawDone | Declined => {
+    if (now === "none") return { declined: "name the proposal with on.record" }
+    if (workroomOfActor(ctx.actor) !== now.workroom)
+      return { declined: "only the workroom that proposed the terms takes them back" }
+    const taken = new Set(args.items ?? now.items.filter(waiting).map(i => i.id))
+    const wrong = [...taken].find(id => !waitingItemIn(now, id))
+    if (wrong !== undefined) return GONE(wrong)
+    const next: TermProposal = { ...now, items: now.items.filter(i => !taken.has(i.id)) }
+    if (next.items.some(waiting)) return { next, result: {} }
+    return { next: "removed", result: next.items.length > 0 ? { results: outcomeLines(next) } : {} }
+  },
+})
+type WithdrawDone = { next: TermProposal | "removed"; result: { results?: string } }

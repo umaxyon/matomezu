@@ -1,11 +1,15 @@
 // プロジェクト用語集のプラグイン: プロジェクトごとの用語と使わない言葉を持つページのタイプ（プロジェクト情報のブックに 1 枚）と、
-// その行を書くアクション（利用者だけ）、見せる・隠す切り替えのアクション、1 冊に 1 枚の認可ステップ、行を書くダイアログ
+// その行を書くアクション（利用者だけ）、見せる・隠す切り替えのアクション、AI が出す用語提案（レコード・アクション・郵便・確かめるスクリーン）、1 冊に 1 枚の認可ステップ、行を書くダイアログ
 import { defineBuiltin } from "../../../plugin-api/builtin"
 import { BANNED_SET, GLOSSARY_SWITCH, TERM_REMOVE, TERM_SET } from "./actions"
 import { BANNED_DIALOG, TERM_DIALOG } from "./dialogs"
 import { GLOSSARY_PRESENTATION, PROJECT_GLOSSARY } from "./glossary"
 import { kit } from "./kit"
 import { ONE_GLOSSARY } from "./permission"
+import { TERM_PROPOSAL } from "./proposal"
+import { TERM_ADOPT, TERM_DECLINE, TERM_PROPOSE, TERM_WITHDRAW } from "./proposal-actions"
+import { TERM_PROPOSAL_MAIL } from "./proposal-mail"
+import { TERM_PROPOSALS_SCREEN } from "./screen"
 
 export const PROJECT_GLOSSARY_PLUGIN = defineBuiltin(
   kit.plugin({
@@ -13,7 +17,19 @@ export const PROJECT_GLOSSARY_PLUGIN = defineBuiltin(
     description: "The terms of each project and the words it does not use",
     pageTypes: [PROJECT_GLOSSARY],
     presentations: [GLOSSARY_PRESENTATION],
-    actions: [TERM_SET, TERM_REMOVE, BANNED_SET, GLOSSARY_SWITCH],
+    actions: [
+      TERM_SET,
+      TERM_REMOVE,
+      BANNED_SET,
+      GLOSSARY_SWITCH,
+      TERM_PROPOSE,
+      TERM_ADOPT,
+      TERM_DECLINE,
+      TERM_WITHDRAW,
+    ],
+    subjects: [TERM_PROPOSAL],
+    mails: [TERM_PROPOSAL_MAIL],
+    screens: [TERM_PROPOSALS_SCREEN],
     permissions: [ONE_GLOSSARY],
     dialogs: [TERM_DIALOG, BANNED_DIALOG],
   }),
@@ -31,6 +47,19 @@ declare module "../../../core/catalog" {
     "@matomezu/project-glossary:term-remove": typeof TERM_REMOVE
     "@matomezu/project-glossary:banned-set": typeof BANNED_SET
     "@matomezu/project-glossary:glossary-switch": typeof GLOSSARY_SWITCH
+    "@matomezu/project-glossary:term-propose": typeof TERM_PROPOSE
+    "@matomezu/project-glossary:term-adopt": typeof TERM_ADOPT
+    "@matomezu/project-glossary:term-decline": typeof TERM_DECLINE
+    "@matomezu/project-glossary:term-withdraw": typeof TERM_WITHDRAW
+  }
+  interface SubjectTable {
+    "@matomezu/project-glossary:term-proposal": typeof TERM_PROPOSAL
+  }
+  interface MailTable {
+    "@matomezu/project-glossary:term-proposal-mail": typeof TERM_PROPOSAL_MAIL
+  }
+  interface ScreenTable {
+    "@matomezu/project-glossary:term-proposals": typeof TERM_PROPOSALS_SCREEN
   }
   interface PermissionTable {
     "@matomezu/project-glossary:one-glossary": typeof ONE_GLOSSARY
