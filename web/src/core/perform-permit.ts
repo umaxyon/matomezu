@@ -18,6 +18,7 @@ import {
 } from "./def/permission-scope"
 import type { Library, PageMeta } from "./folders"
 import { outsideBinderMetaIn, permissionFoldersOf } from "./folders-tree"
+import { shownLibraryOf } from "./hidden-library"
 import {
   type AskedOutermost,
   type AskedPage,
@@ -32,7 +33,7 @@ import {
   withoutPermissions,
 } from "./inspect"
 import type { BinderOutsideBook, NotAllowed, PageAt, RecordAnnotationsAt, Refused } from "./perform"
-import { isRecordTarget } from "./perform-checks"
+import { hidingNamed, isRecordTarget } from "./perform-checks"
 import { binderAsksOf, libraryAsksOf, NEW_BOOK } from "./perform-library"
 import { sourceIn, type WithSource } from "./record-source"
 import { annotationHolderAsked, referredRecordsOf } from "./refs"
@@ -96,7 +97,12 @@ export function permits(
   }
   if (action.target === "library") {
     const targets = args.success ? libraryScopeOf(action.permissionScope as AnyLibraryScope, args.data) : null
-    const found = targets ? libraryAsksOf(ctx.catalog, subject as Library, targets) : []
+    // run と同じく、隠しページを除いた書庫で問う（where "hide" を名乗るアクションは、隠れたページを名指せるよう、素の書庫で）
+    const library =
+      args.success && hidingNamed(action, args.data).size > 0
+        ? (subject as Library)
+        : shownLibraryOf(subject as Library)
+    const found = targets ? libraryAsksOf(ctx.catalog, library, targets) : []
     if (found.length === 0) return asked(undefined, undefined)
     for (const a of found) {
       if ("place" in a) {

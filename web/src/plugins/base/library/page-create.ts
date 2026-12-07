@@ -23,7 +23,7 @@ import {
   untitledAmong,
   withNewPage,
 } from "../pages/page-add"
-import { isMoveRefusal, shownIndexOf } from "../utils/placed-entry"
+import { isMoveRefusal } from "../utils/placed-entry"
 import { delegatedDeclined } from "../utils/refusal"
 import { withBook } from "../utils/with-book"
 import { withDateFolder } from "./date-folder"
@@ -159,7 +159,7 @@ function createdIn(library: Library, folder: string, args: Args, ctx: Ctx, repla
       declined: `index: the system folders come first in the library home, so index is at least ${pinnedCount(library.folders)}`,
     }
   const made = madeOutside(library, holder, rest, ctx)
-  const at = index ?? (replaces === REPLACES_NOTHING ? undefined : shownIndexOf(holder.lineup, replaces, library.pages))
+  const at = index ?? (replaces === REPLACES_NOTHING ? undefined : indexIn(holder, replaces))
   if ("declined" in made) return made
   const { entry } = made
   const placed = placedMade(library, entry, folder, at)
@@ -207,4 +207,10 @@ function createdInDateFolder(library: Library, args: Args, ctx: Ctx) {
   return isMoveRefusal(next)
     ? placeDeclined(next, made.entry.id, placed.folder)
     : { next, result: { ...made.result, folder: placed.folder } }
+}
+
+// フォルダ holder の直下の並びでの、エントリ id の位置（無ければ undefined で、末尾に入れる）
+function indexIn(holder: HomeOrFolder, id: string): number | undefined {
+  const at = holder.lineup.findIndex(r => r.id === id)
+  return at < 0 ? undefined : at
 }

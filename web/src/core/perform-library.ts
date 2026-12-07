@@ -9,6 +9,7 @@ import { binnedBetween, type EntryKind, isWithin } from "./entries"
 import { type Folder, type Folders, isOpenRole, type Library, type PageMeta, type PageRow } from "./folders"
 import { bookMetaOf, libraryOf } from "./folders-books"
 import { bookIdOf, foldersOver, inTrash, isKeptSystemFolder, permissionFoldersOf, systemFolderOf } from "./folders-tree"
+import { shownBetween } from "./hidden-library"
 import type { AskedPage, AskedPlace } from "./inspect"
 import { broken, brokenPage, brokenPlace, followedOnly, makesBookIn, normalizedPage } from "./mediator"
 import { backyardEntriesBetween, pageChecksBetween, placeChangeOf } from "./perform-checks"
@@ -202,15 +203,17 @@ const pagesOutsideTrash = (library: Library): Library["pages"] =>
 // 書庫が対象のアクションの結果で、変わったブック・無くなったブック・増えたブックと、ブックの外で変わったページ・ブックとの間を出入りしたページ（pageChecksBetween）の
 // どれかが守っていなければ、守らせたステップの id と、そのブックの id（増えたブックとページなら無い）
 // was と now は、行う前と後の書庫（置き場所が変わったブックは、値が変わらなくても確かめる。フォルダごとゴミ箱に出入りしたときの、中のブックも）。
-// by が "follow" なら、フォローステップが応じた変わり（バックヤードの中に行う事）で、followed を持つステップだけをかける
+// by が "follow" なら、フォローステップが応じた変わり（バックヤードの中に行う事）で、followed を持つステップだけをかける。
+// 認可ステップには、前と後のどちらかで隠しページの物を、どちらからも除いて見せる（shownBetween。隠す・戻すのは無い物の変わりで、守らせることの外）
 export function brokenIn(
   given: ActionContext,
   action: ActionDef,
-  was: Library,
-  now: Library,
+  wholeWas: Library,
+  wholeNow: Library,
   by: "action" | "follow" = "action",
 ): { permission: string; book?: string; page?: string } | null {
   const ctx = by === "action" ? given : followedOnly(given)
+  const [was, now] = shownBetween(wholeWas, wholeNow)
   const before = libraryOf(was)
   const after = libraryOf(now)
   const binned = binnedBetween(was, now)

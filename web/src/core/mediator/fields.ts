@@ -145,6 +145,7 @@ const DEF_FIELDS = {
     readsSubjects: p,
     receives: p,
     receivesFrom: m,
+    restores: p,
     run: p,
     runsAtWindowStart: p,
     runsBetweenHosts: p,

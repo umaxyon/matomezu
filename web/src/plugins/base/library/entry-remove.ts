@@ -18,15 +18,15 @@ import {
   bookHolding,
   inBackyardDeclined,
   notPlacedDeclined,
+  placedOutsideTrash,
   removeCheck,
-  shownPlaceOf,
   unreadHolderDeclined,
 } from "./entries"
 
 // 書庫 library から entry を消した書庫（消す物（removeCheck）でないか、ページのタイプが本体のアクションを外していれば、断り）。
 // ブックの中の物は、本体のアクションをアクションデリゲートで行う。ブックの外のバインダの中のページは、ページのタイプで page-remove を使えるかを問う
 function withoutEntry(library: Library, entry: string, ctx: RunContext): Library | Declined {
-  const holder = shownPlaceOf(library, entry)?.holder
+  const holder = placedOutsideTrash(library.folders, entry)?.holder
   const why = removeCheck(library.folders, entry)
   if (!holder || why === "not-placed") return notPlacedDeclined(entry)
   if (why === "directly-in-folder")

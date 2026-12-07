@@ -371,3 +371,41 @@ test("台帳に無いバックヤード・ページのタイプを見るステ�
     1, 1, 0,
   ])
 })
+
+test("フォローステップは、隠しページを作れない（バックヤードに置くブックのページも）", () => {
+  const made = (hidden: boolean) => testBook("m1", "M", [drawingPage("m2", hidden ? { hidden: true } : {})])
+  const MAKE = (hidden: boolean): FollowStepDef => ({
+    watches: CARD as never,
+    writes: [],
+    backyards: [YARD],
+    follow: () => ({
+      backyard: [{ backyard: YARD, key: { subject: CARD, id: "c9" }, does: "make", book: made(hidden) }],
+    }),
+  })
+  const run = (hidden: boolean) => {
+    const c = assemble(
+      [
+        ...BUILTIN,
+        defineBuiltin({
+          id: "@ex/card",
+          subjects: [subject(CARD)],
+          backyards: [{ id: YARD }],
+          actions: [RENAME],
+          followSteps: [MAKE(hidden)],
+          controlCenters: [{ id: CENTER, actions: [], subjects: "all" }],
+        } as never),
+      ],
+      [],
+      CENTER,
+    ).catalog.core
+    return performIn(
+      world(),
+      RENAME.id,
+      { label: "b" },
+      { record: "c1" },
+      { catalog: c, controlCenter: CENTER, lang: "en", actor: USER, ...at },
+    )
+  }
+  expect(run(false)).toMatchObject({ ok: true })
+  expect(run(true)).toMatchObject({ ok: false, reason: "refused", detail: expect.stringContaining("follow step") })
+})

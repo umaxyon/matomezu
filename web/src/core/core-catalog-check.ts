@@ -209,6 +209,12 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
     if (a.receives && BASE_TARGETS.includes(a.target)) problems.push(problem("E083", { id: a.id }))
   for (const a of parts.actions)
     if (a.unattended && a.receives !== "messages") problems.push(problem("E085", { id: a.id }))
+  // 隠しページにする・戻す（許可スコープの where "hide"）アクションは、画面の履歴に入れない（関数の許可スコープは、行うときに perform が断る）
+  for (const a of parts.actions) {
+    const scope = a.permissionScope
+    const hides = typeof scope === "object" && scope !== null && "where" in scope && scope.where === "hide"
+    if (hides && a.history !== false) problems.push(problem("E337", { id: a.id }))
+  }
   // アクションの writes は、台帳にある種類で、対象でない（書ける種類かは mediatedProblems が見る）
   for (const a of parts.actions) {
     for (const ref of a.writes ?? []) {

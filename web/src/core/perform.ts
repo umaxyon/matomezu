@@ -49,12 +49,12 @@ import {
   type SentPayload,
 } from "./def/payload"
 import type { BackyardEntries } from "./def/permission"
-import { type AnyLibraryScope, libraryScopeOf } from "./def/permission-scope"
 import { IN_BACKYARD } from "./entries"
 import { clashedSystemFolder, type Naming, TITLE_TAKEN, titleClashes } from "./entry-titles"
 import { type Folder, homeOrFolderHolds, isOpenRole, type Library, type PageMeta } from "./folders"
 import { bookMetaOf, libraryOf, withBinderEntry } from "./folders-books"
 import { outsideBinderIn } from "./folders-tree"
+import { shownLibraryOf, withHiddenRowsBack } from "./hidden-library"
 import type { MessageKey } from "./i18n/i18n"
 import { idInText } from "./id-in-text"
 import { idsIn, skipping } from "./ids"
@@ -62,6 +62,7 @@ import { broken, brokenPage, brokenRecord, normalized, normalizedPage, receivesF
 import { splitId } from "./names"
 import {
   hidingDeclined,
+  hidingNamed,
   isRecordTarget,
   librarySettles,
   outsidePagesSettle,
@@ -194,25 +195,28 @@ const rowIdsIn = (library: Library): string[] => [
 // ブックが対象なら、run には隠しページを除いた並び（shownLineupOf）を渡し、返った並びに隠しページを戻し入れる（withHiddenPagesBack。隠しページは並びの index にも数えず、名指せない）。
 // run が振る id は、ページが対象ならそのページの中のどの id とも、ブックが対象ならそのブックの並びの中のどの id とも（隠しページの中も）、書庫が対象なら書庫のどのページ・フォルダの行の id ともブックの並びの参照エントリの id とも重ならず、同じ値を 2 度渡さない
 // （そのままでも短い id にしても重なる newId の値を飛ばす。中身の id がページの中で重ならないことに、アノテーションのアンカーなどが頼っている）。
-// 行った結果が隠しページかを変えていれば、アクションが where "hide" を名乗っていなければ断り、タイプが hideable を名乗っていないページを隠しページにしていれば断る
-// （ページ・ブック・書庫が対象のどれも、ここで見る。perform-checks.ts の hidingDeclined）
+// 書庫が対象なら、run には隠しページを除いた書庫（shownLibraryOf）を渡し、返った書庫に隠しページを戻し入れる（withHiddenRowsBack）。
+// ただし、許可スコープに where "hide" を名乗るアクションは、隠れたページを名指せるよう、素の書庫を受ける。
+// 行った結果が隠しページかを変えていれば、アクションが where "hide" で名指したページでなければ断り、タイプが hideable を名乗っていないページを隠しページにしていれば断る
+// （ページ・ブック・書庫が対象のどれも、ここで見る。perform-checks.ts の hidingDeclined）。where "hide" を名乗るアクションが history: false でなければ断る
+// （隠す・戻すは画面の履歴に入れない。台帳アセンブルも、許可スコープの形で分かる物は E337 で断る）
 export function runAction(
   action: ActionDef,
   subject: unknown,
   args: unknown,
   ctx: ActionContext,
 ): Done<ActionTarget, unknown> | Declined | null {
-  const ran = runOwn(action, subject, args, ctx)
+  const named = hidingNamed(action, args)
+  if (named.size > 0 && action.history !== false) return { declined: HIDING_IN_HISTORY(action.id) }
+  const ran = runOwn(action, subject, args, ctx, named.size > 0)
   if (!isDone(ran)) return ran
   const [was, now] = pagesBetween(action.target, subject, ran.next)
-  const declined = hidingDeclined(ctx.catalog, was, now, claimsHiding(action, args))
+  const declined = hidingDeclined(ctx.catalog, was, now, named, action.target === "library" && action.restores === true)
   return declined === undefined ? ran : { declined }
 }
 
-// アクション action が、引数 args で、書庫のエントリを隠しページにする・戻す（許可スコープの where が "hide"）と名乗るか
-const claimsHiding = (action: ActionDef, args: unknown): boolean =>
-  action.target === "library" &&
-  (libraryScopeOf(action.permissionScope as AnyLibraryScope, args)?.entries?.some(e => e.where === "hide") ?? false)
+const HIDING_IN_HISTORY = (id: string) =>
+  `${id} names entries with where "hide", so it must not enter the history (history: false)`
 
 // 対象 subject を run が next に変えたときの、前と後のページ（id ごと。ページ・ブック・書庫が対象のときだけで、ほかは空。
 // ページが対象なら、ブックの中のページは next がそのブック、ブックの外のページは next がそのページ）
@@ -228,12 +232,13 @@ function pagesBetween(target: ActionTarget, subject: unknown, next: unknown): [P
   return [byId(pagesOf(at.book)), byId(pagesOf(next as Book))]
 }
 
-// runAction の、run を行う所（hideable の確かめの前）
+// runAction の、run を行う所（hideable の確かめの前）。hides は、アクションが where "hide" を名乗るか（書庫が対象なら、素の書庫を渡す）
 function runOwn(
   action: ActionDef,
   subject: unknown,
   args: unknown,
   ctx: ActionContext,
+  hides: boolean,
 ): Done<ActionTarget, unknown> | Declined | null {
   const own = action.run as (subject: unknown, args: unknown, ctx: RunContext) => ReturnType<ActionDef["run"]>
   const run = (subject: unknown, args: unknown, given: ActionContext) =>
@@ -248,8 +253,20 @@ function runOwn(
     // 並びを受けるアクションからは、並びだけを受け取る（run が返した、並びのほかのフィールドは見ない）
     return { ...ran, next: (back.lineup === given.lineup ? given : { ...given, lineup: back.lineup }) as never }
   }
-  if (action.target === "library")
-    return run(subject, args, { ...ctx, newId: skipping(ctx.newId, () => rowIdsIn(subject as Library)) })
+  if (action.target === "library") {
+    const given = subject as Library
+    const newId = skipping(ctx.newId, () => rowIdsIn(given))
+    if (hides) return run(given, args, { ...ctx, newId })
+    const ran = run(shownLibraryOf(given), args, { ...ctx, newId })
+    if (!ran || "declined" in ran) return ran
+    const back = withHiddenRowsBack(given, ran.next as Library)
+    return "taken" in back
+      ? {
+          declined: brokenResult(action.id, `the rule that ${idInText(back.taken)}, a hidden page, stays as it is`)
+            .detail,
+        }
+      : { ...ran, next: back as never }
+  }
   if (action.target !== "page" && action.target !== "annotations") return run(subject, args, ctx)
   if (onRecord(subject)) {
     const record = { subject: subject.holder.subject, id: subject.holder.id }
