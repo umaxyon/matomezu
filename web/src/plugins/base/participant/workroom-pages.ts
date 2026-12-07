@@ -38,15 +38,22 @@ export const isWorkroomPage = (page: Readonly<Record<string, unknown>>, type: st
 
 type PagesContext = Pick<ActionContext, "catalog" | "lang" | "naming" | "newId" | "hiddenPageIn">
 
-// ブック book に、機能台帳のタイプが workroomPages で名乗ったページのうち欠けている物を先頭に（名乗った順に）足したブック（足せなければ、page-add の断りのわけ）
+// ブック book に、機能台帳のタイプが workroomPages で名乗ったページのうち欠けている物を名乗った順の位置に足したブック（足せなければ、page-add の断りのわけ）
 export const withWorkroomPages = (book: Book, ctx: PagesContext): Book | NotWritten =>
   withNamedPages(book, ctx, type => type.workroomPages ?? [])
 
-// バックヤード backyard のブック book に、機能台帳のタイプが backyardPages で名乗ったページのうち欠けている物を先頭に足したブック（形は withWorkroomPages と同じ）
+// バックヤード backyard のブック book に、機能台帳のタイプが backyardPages で名乗ったページのうち欠けている物を名乗った順の位置に足したブック（形は withWorkroomPages と同じ）
 export const withBackyardPages = (book: Book, backyard: string, ctx: PagesContext): Book | NotWritten =>
   withNamedPages(book, ctx, type => (type.backyardPages ?? []).filter(p => p.backyard === backyard))
 
-// ブック book に、タイプごとに wantedOf が答えるページのうち欠けている物（隠しページも在ると数える。ctx.hiddenPageIn）を先頭に（名乗った順に）足したブック
+// ブック book の並びの、ページ page の入っている所（ブックの外のバインダの中なら、そのバインダの所）
+const lineupIndexOf = (book: Book, page: string): number =>
+  book.lineup.findIndex(
+    e => e.id === page || ("lineup" in e && (e.lineup as readonly { id: string }[]).some(p => p.id === page)),
+  )
+
+// ブック book に、タイプごとに wantedOf が答えるページのうち欠けている物（隠しページも在ると数える。ctx.hiddenPageIn）を、名乗った順の位置に足したブック
+// （先頭から並べ、在る物はその後ろへ進む。在る物を動かしはしない）
 function withNamedPages(
   book: Book,
   ctx: PagesContext,
@@ -57,9 +64,14 @@ function withNamedPages(
   for (const type of ctx.catalog.pageTypes.values())
     for (const wanted of wantedOf(type)) {
       const pages = pagesOf(next) as readonly Readonly<Record<string, unknown>>[]
-      // 隠しページも在ると数える（隠したページを、もう 1 枚足さない）
-      const present = (p: Readonly<Record<string, unknown>>) => isWorkroomPage(p, type.id, wanted.fields)
-      if (pages.some(present) || ctx.hiddenPageIn?.(book.id, { type: type.id, fields: wanted.fields })) continue
+      const found = pages.find(p => isWorkroomPage(p, type.id, wanted.fields))
+      if (found) {
+        // 在る物の後ろから足す（欠けた物が、名乗った順の位置に入る）
+        index = Math.max(index, lineupIndexOf(next, found.id as string) + 1)
+        continue
+      }
+      // 隠しページも在ると数える（隠したページを、もう 1 枚足さない。並びに無いので、足す位置は進めない）
+      if (ctx.hiddenPageIn?.(book.id, { type: type.id, fields: wanted.fields })) continue
       const title = translate(ctx.catalog.messages, ctx.naming.lang, wanted.title)
       const at = Math.min(index++, next.lineup.length)
       const made = pageAddedTo(

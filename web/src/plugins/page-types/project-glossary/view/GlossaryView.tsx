@@ -1,5 +1,6 @@
 // プロジェクト用語集のページのビュー: 題の行に名前と、見せている用語集を隠す（Off にする）スイッチ。続けて、分類ごとの用語の表（列は用語・意味）と、
-// 「使わない言葉」の一覧（語と代わりの案内）。書ける者（利用者）には、行ごとの ✎（直す・消すダイアログ）と、足すボタンを出す。出すかは、アクションに問う
+// 「使わない言葉」の一覧（語（代わりの案内）を「・」でつなぐ）。書ける者（利用者）には、用語の行ごとの ✎（直す・消すダイアログ）と用語を足すボタン、
+// 使わない言葉の見出しの右に一覧をまとめて直す ✎ を出す。出すかは、アクションに問う
 import { NO_BOOK } from "../../../../plugin-api"
 import {
   NO_BACKYARD_ENTRY,
@@ -32,11 +33,9 @@ function Glossary({ page }: { page: Readonly<Record<string, unknown>> & { id: st
   const banned = bannedOf(page)
   // 書けるか（中身はまだ決まらないので「-」で問う）
   const termWritable = useAllowedOn(TERM_SET.id, { term: "-", meaning: "", category: "" }, { page: page.id }).ok
-  const bannedWritable = useAllowedOn(BANNED_SET.id, { word: "-", instead: "" }, { page: page.id }).ok
+  const bannedWritable = useAllowedOn(BANNED_SET.id, { banned: [] }, { page: page.id }).ok
   const editTerm = termWritable ? (term?: string) => openDialog(TERM_DIALOG.id, { page: page.id, term }) : undefined
-  const editBanned = bannedWritable
-    ? (one?: string) => openDialog(BANNED_DIALOG.id, { page: page.id, banned: one })
-    : undefined
+  const editBanned = bannedWritable ? () => openDialog(BANNED_DIALOG.id, { page: page.id }) : undefined
   return (
     <div className={styles.glossary}>
       <div className={styles.column}>
@@ -55,28 +54,35 @@ function Glossary({ page }: { page: Readonly<Record<string, unknown>> & { id: st
             ＋ {t("Add a term")}
           </button>
         ) : null}
-        <h3 className={styles.section}>{t("Words not to use")}</h3>
-        {banned.length === 0 ? <p className={styles.empty}>{t("None")}</p> : null}
-        <table className={styles.table}>
-          <tbody>
+        <div className={`${styles.section} ${styles.sectionHead}`}>
+          <h3 className={styles.sectionTitle}>{t("Words not to use")}</h3>
+          {editBanned ? (
+            <span className={styles.edit}>
+              <button
+                type="button"
+                title={t("Edit words not to use")}
+                aria-label={t("Edit words not to use")}
+                onClick={editBanned}
+              >
+                ✎
+              </button>
+            </span>
+          ) : null}
+        </div>
+        {banned.length === 0 ? (
+          <p className={styles.empty}>{t("None")}</p>
+        ) : (
+          <p className={styles.bannedList}>
             {banned.map(b => (
-              <tr key={b.id}>
-                <td className={styles.term}>
+              <span key={b.id} className={styles.banned}>
+                <strong>
                   <EmojiText text={b.word} />
-                </td>
-                <td className={styles.meaning}>
-                  <EmojiText text={b.instead} />
-                </td>
-                <EditCell label={t("Edit word not to use")} onEdit={editBanned && (() => editBanned(b.id))} />
-              </tr>
+                </strong>
+                {b.instead === "" ? null : <EmojiText text={t("({instead})", { instead: b.instead })} />}
+              </span>
             ))}
-          </tbody>
-        </table>
-        {editBanned ? (
-          <button type="button" className={styles.add} onClick={() => editBanned()}>
-            ＋ {t("Add a word not to use")}
-          </button>
-        ) : null}
+          </p>
+        )}
       </div>
     </div>
   )

@@ -1,5 +1,5 @@
-// 用語集の行を書くダイアログ: 用語の行（用語・意味・分類。分類は今ある分類から選ぶか新しく書く）と、使わない言葉（語・代わりの案内）。
-// 保存で足すか直し、直すときは消すボタンも出す。断られたら閉じずに理由を出す。用語集のページが無くなったら閉じる
+// 用語集を書くダイアログ: 用語の行（用語・意味・分類。分類は今ある分類から選ぶか新しく書く。保存で足すか直し、直すときは消すボタンも出す）と、
+// 使わない言葉の一覧（語・代わりの案内の行を足す・直す・消して、保存でまとめて書く）。断られたら閉じずに理由を出す。用語集のページが無くなったら閉じる
 import { useEffect, useId, useState } from "react"
 import { type MessageKey, NO_PAGE } from "../../../../plugin-api"
 import {
@@ -12,7 +12,7 @@ import {
 } from "../../../../plugin-api/ui"
 import { refusalMessage } from "../../../base"
 import { ActionButton, Dialog, Field, Form, Problem, TextArea, TextField } from "../../../base/ui"
-import { BANNED_REMOVE, BANNED_SET, TERM_REMOVE, TERM_SET } from "../actions"
+import { BANNED_SET, TERM_REMOVE, TERM_SET } from "../actions"
 import type { BannedDialogArgs, TermDialogArgs } from "../dialogs"
 import { bannedOf, categoriesOf, termsOf } from "../glossary"
 import { kit } from "../kit"
@@ -142,6 +142,9 @@ export function BannedDialog({ args, onClose }: DialogProps<BannedDialogArgs>) {
   return page ? <BannedForm args={args} page={page} onClose={onClose} /> : null
 }
 
+// 直している一覧の 1 行（key は画面の中だけの印。id は今ある物の id で、足した行には無い）
+type BannedRow = { key: number; id?: string; word: string; instead: string }
+
 function BannedForm({
   args,
   page,
@@ -154,32 +157,33 @@ function BannedForm({
   const t = useMessages(kit)
   const form = useId()
   const perform = usePerform()
-  const editing = args.banned === undefined ? undefined : bannedOf(page).find(b => b.id === args.banned)
-  const [word, setWord] = useState(editing?.word ?? "")
-  const at = { on: { page: args.page }, form: `banned:${args.banned ?? "new"}` }
-  const [instead, setInstead, settle] = useUnfinishedText(kit, at, editing?.instead ?? "")
+  const [rows, setRows] = useState<readonly BannedRow[]>(() =>
+    bannedOf(page).map((b, key) => ({ key, id: b.id, word: b.word, instead: b.instead })),
+  )
+  const [next, setNext] = useState(rows.length)
   const { refused, write } = useWrite(onClose)
-  const ready = word.trim() !== ""
+  const ready = rows.every(r => r.word.trim() !== "")
+  const change = (key: number, row: Partial<BannedRow>) =>
+    setRows(rows.map(r => (r.key === key ? { ...r, ...row } : r)))
+  const add = () => {
+    setRows([...rows, { key: next, word: "", instead: "" }])
+    setNext(next + 1)
+  }
   const save = () =>
     write(
-      perform(BANNED_SET.id, { ...(editing ? { id: editing.id } : {}), word, instead }, { page: args.page }),
-      settle,
+      perform(
+        BANNED_SET.id,
+        { banned: rows.map(r => ({ ...(r.id ? { id: r.id } : {}), word: r.word, instead: r.instead })) },
+        { page: args.page },
+      ),
     )
   return (
     <Dialog
-      title={t(editing ? "Edit word not to use" : "Add a word not to use")}
-      width={520}
+      title={t("Edit words not to use")}
+      width={560}
       onClose={onClose}
       actions={
         <>
-          {editing ? (
-            <ActionButton
-              danger
-              onClick={() => write(perform(BANNED_REMOVE.id, { id: editing.id }, { page: args.page }))}
-            >
-              {t("Remove")}
-            </ActionButton>
-          ) : null}
           <ActionButton onClick={onClose}>{t("Cancel")}</ActionButton>
           <ActionButton form={form} primary disabled={!ready}>
             {t("Save")}
@@ -188,22 +192,37 @@ function BannedForm({
       }
     >
       <Form id={form} ready={ready} onSubmit={save}>
-        <Field label={t("Word")}>
-          {id => (
-            <TextField id={id} className={styles.field} value={word} onChange={e => setWord(e.currentTarget.value)} />
-          )}
-        </Field>
-        <Field label={t("Instead")}>
-          {id => (
-            <TextArea
-              id={id}
-              className={styles.field}
-              rows={2}
-              value={instead}
-              onChange={e => setInstead(e.currentTarget.value)}
+        {rows.length === 0 ? <p className={styles.empty}>{t("None")}</p> : null}
+        {rows.map(r => (
+          <div key={r.key} className={styles.bannedRow}>
+            <TextField
+              aria-label={t("Word")}
+              placeholder={t("Word")}
+              className={styles.word}
+              value={r.word}
+              onChange={e => change(r.key, { word: e.currentTarget.value })}
             />
-          )}
-        </Field>
+            <TextField
+              aria-label={t("Instead")}
+              placeholder={t("Instead")}
+              className={styles.field}
+              value={r.instead}
+              onChange={e => change(r.key, { instead: e.currentTarget.value })}
+            />
+            <button
+              type="button"
+              className={styles.add}
+              title={t("Remove")}
+              aria-label={t("Remove")}
+              onClick={() => setRows(rows.filter(x => x.key !== r.key))}
+            >
+              ×
+            </button>
+          </div>
+        ))}
+        <button type="button" className={styles.add} onClick={add}>
+          ＋ {t("Add a word")}
+        </button>
         {refused && <Problem>{t(refused)}</Problem>}
       </Form>
     </Dialog>
