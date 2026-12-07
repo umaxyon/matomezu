@@ -11,8 +11,8 @@ import { type Warning, warning } from "../../../core/warnings"
 import { BIRD_IDS } from "../birds"
 import { BIRD_PALETTE_IDS } from "../birds/colors"
 
-// 郵便の送り手の種類: 行った者の種類（core/actor.ts）と同じ値
-const SENDER_KINDS = ["ai", "user"] as const satisfies readonly Actor["kind"][]
+// 郵便の送り手の種類: 行った者の種類（core/actor.ts）の AI と利用者と、matomezu（base が常駐の行う役で足す待ち催促。wait-nudge）
+const SENDER_KINDS = ["ai", "user", "matomezu"] as const satisfies readonly (Actor["kind"] | "matomezu")[]
 
 // 行き先の 2 つの形: ブック・ページ・ページの中の物（見せる物）か、レコード（対象の定義の種類 kind と id）
 const BOOK_PLACE = {
@@ -42,7 +42,7 @@ export const MailSchema = z.object({
       palette: z.enum(BIRD_PALETTE_IDS).optional(),
     })
     .optional(), // 送信時に参加済みだった送り手と、そのワークルーム、その時の鳥と配色
-  senderKind: z.enum(SENDER_KINDS), // 送り手が AI か利用者か（送るアクションを行った者の種類）
+  senderKind: z.enum(SENDER_KINDS), // 送り手が AI か利用者か（送るアクションを行った者の種類）、matomezu か
   // ペアリングしたホストの利用者が送った郵便の、そのホストの id（名前とアバターは、見せるときにペアリングしたホストのレコードから引く。返信の受け手）
   fromHost: z.string().min(1).optional(),
 })

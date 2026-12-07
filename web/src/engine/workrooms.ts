@@ -3,6 +3,7 @@
 
 import { lineupWithoutHiddenOf } from "../core/book"
 import { rowsLibraryOf } from "../core/folders-tree"
+import { waitLongActions } from "../core/participant"
 import { readerOf } from "../core/record-source"
 import type { Book } from "../core/schema/book"
 import { restoreSettings, userSetting } from "../core/settings"
@@ -15,9 +16,11 @@ import {
   myWorkdeskIn,
   READS_ADMIN,
   type StallFacts,
+  waitNudgesAnsweredFrom,
   workroomActivitiesFrom,
   workroomMergeNudgeFrom,
   workroomStallFrom,
+  workroomWaitNudgeFrom,
   workroomWorkFrom,
   workTitleIn,
 } from "../plugins/base"
@@ -76,6 +79,33 @@ export function workroomMergeNudge(of: Assembled, workroom: string, facts: strin
       JSON.parse(branch) as BranchFacts,
     ),
   )
+}
+
+// 常駐が利用者として行う 1 つ: アクション action を、引数 args で（record は宛先のレコード）
+interface HostPerform {
+  readonly action: string
+  readonly args: unknown
+  readonly record?: string
+}
+
+// engine.ts の matomezuWaitNudges の中身: 常駐が待ち催促で利用者として行う物（HostPerform の並びの JSON）。
+// 待ちに全部答えた待ち催促の郵便に答えたと記す物（役 settle。参加者の居ないワークルームの物も）と、参加者の居るワークルームごとに催促する物（役 nudge）。
+// 役を名乗るアクションが無ければ、その物は無い。rooms は参加者の居るワークルームとその常駐だけが知る様子（{workroom, facts: StallFacts} の並びの JSON）、
+// pending は承認待ちの AI 間メッセージの全部（StallFacts の pendingMessages の JSON）、now は時点のミリ秒
+export function waitNudges(of: Assembled, rooms: string, pending: string, now: number): string {
+  const catalog = of.catalog.core
+  const ids = waitLongActions(catalog)
+  const source = hostSourceOrEmpty()
+  const out: HostPerform[] = []
+  if (ids.settle)
+    for (const mail of waitNudgesAnsweredFrom(catalog, source, JSON.parse(pending) as StallFacts["pendingMessages"]))
+      out.push({ action: ids.settle, args: {}, record: mail })
+  if (ids.nudge)
+    for (const r of JSON.parse(rooms) as { workroom: string; facts: StallFacts }[]) {
+      const nudge = workroomWaitNudgeFrom(catalog, source, r.workroom, r.facts, now)
+      if (nudge) out.push({ action: ids.nudge, args: nudge })
+    }
+  return JSON.stringify(out)
 }
 
 // engine.ts の matomezuWorkroomWorkKey の中身: ワークルーム workroom の作業のレコード（WorkKey の JSON。作業中でなければ空の文字）

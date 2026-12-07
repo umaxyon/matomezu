@@ -19,7 +19,7 @@ export const WORKROOM = kit.defineSubject({
   shownToVisitors: true,
   title: "workroom",
   aiDescription:
-    "A workroom: a name (up to 20 characters, not repeated), a bird and its palette. A workroom with no participant in it is empty. work is the record of its current work (none when idle); handoffTarget is the work it had before that (when there comes a handoffTarget, an AI that can have its conversation cleared is asked right after it is told that its work changed, and, until it does, at the end of each turn, to write what belongs to that work in its record and to have its conversation cleared with refresh-request; handoffTarget is cleared by refresh-request and when another participant enters the workroom); afterSwitch, kept with handoffTarget while the workroom has current work, tells what the AI does after its conversation is cleared, as its current work answers: start (read the current work and start it) or wait (wait for the user's instructions). waitAllowedAt is when its AI told matomezu (wait-allow) that the user allowed it to keep waiting for another AI's reply in its current work; it is cleared when its work changes.",
+    "A workroom: a name (up to 20 characters, not repeated), a bird and its palette. A workroom with no participant in it is empty. work is the record of its current work (none when idle); handoffTarget is the work it had before that (when there comes a handoffTarget, an AI that can have its conversation cleared is asked right after it is told that its work changed, and, until it does, at the end of each turn, to write what belongs to that work in its record and to have its conversation cleared with refresh-request; handoffTarget is cleared by refresh-request and when another participant enters the workroom); afterSwitch, kept with handoffTarget while the workroom has current work, tells what the AI does after its conversation is cleared, as its current work answers: start (read the current work and start it) or wait (wait for the user's instructions). waitAllowedAt is when its AI told matomezu (wait-allow) that the user allowed it to keep waiting for another AI's reply in its current work; it is cleared when its work changes. nudgedWaits are the keys of the waits matomezu has already sent the user a wait nudge mail for.",
   role: "workrooms",
   record: z.strictObject({
     id: z.string().min(1),
@@ -35,6 +35,7 @@ export const WORKROOM = kit.defineSubject({
     afterSwitch: z.enum(AFTER_SWITCH).optional(),
     // AI が、ほかの AI の返事を利用者の許しで待っていると名乗った時刻（wait-allow が書き、作業が替わったら外す。stall.ts）
     waitAllowedAt: z.string().optional(),
+    nudgedWaits: z.array(z.string().min(1)).optional(), // 待ち催促した待ちの鍵（待ち 1 つに 1 度だけ送る。送るときに今の待ちに絞る。wait-nudge）
   }),
   keys: {
     name: { type: "text", of: w => w.name },

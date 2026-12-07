@@ -50,6 +50,7 @@ import { UPDATE_MESSAGES } from "./update/messages"
 import { joinMessages } from "./utils/join-messages"
 import { UTILS_MESSAGES } from "./utils/messages"
 import { VISITOR_MESSAGES } from "./visitor/messages"
+import { WAIT_NUDGE_MESSAGES } from "./wait-nudge/messages"
 import { WIDE_SEARCH_MESSAGES } from "./wide-search/messages"
 import { WINDOW_MESSAGES } from "./window/messages"
 import { WINDOW_IO_MESSAGES } from "./window-io/messages"
@@ -110,4 +111,5 @@ export const BASE_MESSAGES = joinMessages(
   UPDATE_MESSAGES,
   OFFLINE_MESSAGES,
   WINDOW_IO_MESSAGES,
+  WAIT_NUDGE_MESSAGES,
 )

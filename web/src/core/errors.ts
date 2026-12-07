@@ -134,6 +134,8 @@ export const ERRORS = {
   E152: 'action {id}: its permission scope names entries with where "hide", so it needs history: false (hiding a page and showing it again do not enter the history)',
   E153: "action {id}: restores (putting back a step of the history) is only for an action on the library with history: false",
   E154: "page type {id}: its aiFieldsOutline names {field}, which is not one of its fields",
+  E155: "action {id}: runsWhenAIWaitsLong {role} is named by {other} too",
+  E156: "action {id}: runsWhenAIWaitsLong needs userOnly (matomezu does it as the user)",
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",

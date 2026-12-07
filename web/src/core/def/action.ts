@@ -11,6 +11,7 @@ import type { Library } from "../folders"
 import type { HostRole } from "../hosts"
 import type { Lang, MessageKey } from "../i18n/i18n"
 import type { Books } from "../library"
+import type { WaitLongRole } from "../participant"
 import type { ItemPage } from "../placed"
 import type { Condition, ConditionOf, KeyValuesOf } from "../record-keys"
 import type { Records } from "../records"
@@ -336,6 +337,9 @@ export interface ActionDef<
   // ペアリングと、ペアリングしたホストとのつながりについて（ペアリングの頼みが届いた・取り下げられた・時間切れ・起動し直した・受け入れの答えが届いた・相手がペアリングを解いた・つながったと確かめた など）、常駐が利用者として行う役（HOST_ROLES）。
   // 役ごとに 1 つのアクションだけが名乗る。利用者だけが行うアクション（userOnly）で、対象の定義の種類が対象のアクションだけが書ける
   runsBetweenHosts?: T extends SubjectId ? HostRole : never
+  // AI が利用者を長く待つとき（作業中の AI が利用者を待ったまま決まった長さ動かないと常駐が確かめたとき。待ち催促）に、常駐が利用者として行う役（WAIT_LONG_ROLES）。
+  // 引数は base の判定が返す。役ごとに 1 つのアクションだけが名乗る。利用者だけが行うアクション（userOnly）で、対象の定義の種類が対象のアクションだけが書ける
+  runsWhenAIWaitsLong?: T extends SubjectId ? WaitLongRole : never
   // 常駐が初めて起動したとき（その行ったという記録がまだ無いとき）に、利用者として 1 度だけ行う（引数は {}。最初の 1 件を作るなど。行えたら記録し、
   // 利用者があとで消しても作り直さない。行えなければ記録せず、次の起動でまた行う）
   runsOnceAtStart?: true

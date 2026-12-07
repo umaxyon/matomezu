@@ -119,14 +119,20 @@ func (e *Engine) WorkroomActivities(workrooms []string, src Source) (out map[str
 	return out, err
 }
 
+// PendingWait は、参加者へ届いた承認待ちの AI 間メッセージ 1 通（id と送り手のワークルームの名前）
+type PendingWait struct {
+	ID         string `json:"id"`
+	SenderRoom string `json:"senderRoom"`
+}
+
 // StallFacts は、停滞を決めるのに常駐だけが知る、参加者 1 人の様子（base の stall.ts の StallFacts）。時刻は RFC 3339 の文字（無ければ空）
 type StallFacts struct {
-	CalledAt         string   `json:"calledAt,omitempty"`
-	Alive            bool     `json:"alive"`
-	PendingApproval  bool     `json:"pendingApproval"`
-	AskingPermission bool     `json:"askingPermission"`
-	TalkedOn         *WorkKey `json:"talkedOn,omitempty"`
-	TurnStartedAt    string   `json:"turnStartedAt,omitempty"`
+	CalledAt         string        `json:"calledAt,omitempty"`
+	Alive            bool          `json:"alive"`
+	PendingMessages  []PendingWait `json:"pendingMessages"`
+	AskingPermission bool          `json:"askingPermission"`
+	TalkedOn         *WorkKey      `json:"talkedOn,omitempty"`
+	TurnStartedAt    string        `json:"turnStartedAt,omitempty"`
 }
 
 // WorkroomStall は、ワークルーム workroom の参加者が時点 now に停滞しているか（停滞なら、その AI に送る文 notice と、文を書いたプラグイン plugin。AI に届く行の出どころに出す）。
@@ -148,6 +154,38 @@ func (e *Engine) WorkroomStall(workroom string, facts StallFacts, now time.Time,
 		return false, "", "", err
 	}
 	return got.Stalled, got.Notice, got.Plugin, nil
+}
+
+// HostPerform は、常駐が利用者として行う 1 つ: アクション Action を、引数 Args で（Record は宛先のレコード。無ければ空）
+type HostPerform struct {
+	Action string          `json:"action"`
+	Args   json.RawMessage `json:"args"`
+	Record string          `json:"record,omitempty"`
+}
+
+// WaitNudgeRoom は、待ち催促を確かめる、参加者の居るワークルーム 1 つと、その参加者の常駐だけが知る様子
+type WaitNudgeRoom struct {
+	Workroom string     `json:"workroom"`
+	Facts    StallFacts `json:"facts"`
+}
+
+// WaitNudges は、時点 now に待ち催促で常駐が利用者として行う物（待ちに全部答えた待ち催促の郵便に答えたと記す物と、参加者の居るワークルーム rooms ごとに催促する物。
+// 決めるのは base の stall.ts、アクションは定義が役 runsWhenAIWaitsLong で名乗る）。pending は承認待ちの AI 間メッセージの全部。
+// 作業と郵便はレコードから決まるので、レコードを引く口 src を渡す
+func (e *Engine) WaitNudges(rooms []WaitNudgeRoom, pending []PendingWait, now time.Time, src Source) (out []HostPerform, err error) {
+	r, err := json.Marshal(rooms)
+	if err != nil {
+		return nil, err
+	}
+	p, err := json.Marshal(pending)
+	if err != nil {
+		return nil, err
+	}
+	defer e.lock(&err)()
+	e.source = src
+	defer func() { e.source = nil }()
+	err = json.Unmarshal([]byte(e.waitNudges(string(r), string(p), float64(now.UnixMilli()))), &out)
+	return out, err
 }
 
 // BranchFacts は、AI のフックがターンの終わりに読んだ、AI のプログラムが動くディレクトリの git のブランチ（base の stall.ts の BranchFacts）
