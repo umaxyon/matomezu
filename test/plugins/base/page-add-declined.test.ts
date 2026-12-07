@@ -43,6 +43,13 @@ test("withNewPage は、断るわけを 1 文で返す", () => {
     [{ type: MARKDOWN, fields: { html: "a" } }, "fields does not take html"],
   ]
   for (const [args, text] of cases) expect(declinedOf(args)).toStartWith(text)
+  // 形に合わない設定の項目とフィールドの断りは、そのタイプの形を読む先を言う（ページのタイプの全文を読まずに送った AI も、次は読んでから送れる）
+  expect(declinedOf({ type: DRAWING, settings: { c: 1 } })).toEndWith(
+    ` (settings of the page type: read with actions ids [${DRAWING}])`,
+  )
+  expect(declinedOf({ type: MARKDOWN, fields: { html: "a" } })).toBe(
+    `fields does not take html (fields.add of the page type: read with actions ids [${MARKDOWN}])`,
+  )
 })
 
 test("withNewPage は、バインダが違うタイプのページを持てば、どのタイプかを言って断る", () => {
@@ -59,7 +66,10 @@ test("page-add・page-create・book-create は、断るわけを detail で返�
   const store = newStore()
   const { perform } = store.actions
   const wrong = { type: DRAWING, settings: { c: 1 } }
-  const text = `settings.c is not a setting of ${DRAWING} pages`
+  // 断りは、そのタイプの項目の形を読む先を言う
+  const text = expect.stringContaining(
+    `settings.c is not a setting of ${DRAWING} pages (settings of the page type: read with actions ids [${DRAWING}])`,
+  )
   expect(perform("@matomezu/base:page-add", wrong, { book: "b1" })).toMatchObject({ detail: text })
   expect(perform("@matomezu/base:page-create", { ...wrong, folder: "b1" })).toMatchObject({ detail: text })
   expect(perform("@matomezu/base:page-create", { ...wrong, folder: HOME_ID })).toMatchObject({ detail: text })
@@ -101,7 +111,9 @@ test("page-update は、紙・増やす向き・設定の誤りを detail で返
   expect(update({ grows: "right" })).toMatchObject({
     detail: `grows: right cannot be chosen for ${MARKDOWN} pages (grows of the page type in actions)`,
   })
-  expect(update({ settings: { c: 1 } })).toMatchObject({ detail: `settings.c is not a setting of ${MARKDOWN} pages` })
+  expect(update({ settings: { c: 1 } })).toMatchObject({
+    detail: expect.stringContaining(`settings.c is not a setting of ${MARKDOWN} pages (`),
+  })
 })
 
 test("page-update は、文字のフィールドの置き換えの誤りを、どの引数かを言って断る", () => {

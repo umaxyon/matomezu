@@ -33,6 +33,13 @@ test("ボードの歯車でプロジェクト設定を開き、レーンを直�
   await name.fill("見直し")
   await name.press("Enter")
   await expect(dialog.locator('[title="見直し"]')).toBeVisible()
+  // Esc は直す前の名前に戻して終える（ダイアログは閉じない）
+  await dialog.locator('[title="見直し"]').locator("xpath=..").getByRole("button", { name: "名前を編集" }).click()
+  await name.fill("取りやめ")
+  await name.press("Escape")
+  await expect(name).toHaveCount(0)
+  await expect(dialog.locator('[title="見直し"]')).toBeVisible()
+  await expect(dialog.locator('[title="取りやめ"]')).toHaveCount(0)
   // 完了のレーンは、選んだレーンのプロンプトの上のスイッチで決める（最初のプロジェクトには完了のレーンがある）。
   // ほかのレーンが完了のレーンなら確かめる: やめると変わらず、変更すると移る。切ると完了のレーンは無し
   const doneSwitch = dialog.getByRole("switch", { name: "完了レーンにする" })

@@ -37,6 +37,7 @@ import {
   ANSWER_IMAGES_MAX,
   type Answer,
   answerIn,
+  calloutsOf,
   choicesOf,
   detailOf,
   QUESTION_CONTEXT,
@@ -45,6 +46,7 @@ import {
   snippetsOf,
 } from "../question"
 import { answered } from "./answered"
+import { CalloutsView } from "./CalloutsView"
 import { FittedScrap } from "./FittedScrap"
 import { QuestionAsker } from "./QuestionAsker"
 import { QuestionText } from "./QuestionText"
@@ -281,8 +283,9 @@ function Asked({
         </h2>
         <QuestionText className={styles.text} text={questionOf(page)} of={page.id} />
         {detail !== undefined && <Detail book={book} page={detail} />}
-        <Snippets snippets={snippetsOf(page)} />
         {scrap && <Figure book={book} scrap={scrap} />}
+        <CalloutsView callouts={calloutsOf(page)} of={page.id} />
+        <Snippets snippets={snippetsOf(page)} />
         {choices && (
           <ul className={styles.choices} aria-label={t(choices.pick === "one" ? "Pick one" : "Pick any")}>
             {choices.options.map(o => {

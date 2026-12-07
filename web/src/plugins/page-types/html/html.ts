@@ -13,6 +13,7 @@ import {
   visibleTextOf,
   wholeTextFields,
 } from "../../base"
+import { SCREEN_EXAMPLE, STATUS_REPORT_EXAMPLE } from "./examples"
 import { kit } from "./kit"
 
 // 原文の説明（AI 向け）
@@ -65,6 +66,7 @@ export const HTML = kit.definePageType({
   version: 1,
   title: "HTML",
   aiWritten: true, // AI だけが作り、中身を書く（base の拡張ポイント）
+  examples: [STATUS_REPORT_EXAMPLE, SCREEN_EXAMPLE],
   duplicatesPages: true, // ページの中の物は id を指す項目を持たないので、ページを複製できる
   grouping: "none",
   pageFieldsInput: wholeTextFields("html", "The page's whole document, in HTML, replacing what is there"),

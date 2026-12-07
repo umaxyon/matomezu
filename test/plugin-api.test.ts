@@ -92,6 +92,7 @@ test("matomezu が出す名前", () => {
     "NOT_REQUESTED",
     "NOT_SET",
     "NOT_STALLED",
+    "NOT_TITLED",
     "NO_ADMIN_BOOK",
     "NO_AI_DRAWN",
     "NO_AI_PLACED",
@@ -136,6 +137,7 @@ test("matomezu が出す名前", () => {
     "NO_PROPS",
     "NO_RECORD",
     "NO_REFUSAL_KIND",
+    "NO_ROW_TITLE",
     "NO_SHAPE_DEF",
     "NO_SHIFT",
     "NO_SIZE",
@@ -639,6 +641,7 @@ test("matomezu/ui が出す名前", () => {
     "defineWidget",
     "defineWorkspace",
     "dividerClass",
+    "drawnScaleOf",
     "highlightCode",
     "iframeScale",
     "inTextAssist",
@@ -1275,6 +1278,8 @@ test("base の入口が出す名前は、どれもプラグイン API からも�
   // base のプラグインそのものと、ホストのエンジンだけが読む名前（プラグイン API には出さない）
   const own = [
     "BASE",
+    "examplePage",
+    "examplesOf",
     "BASE_UI",
     "JOINED_MESSAGE",
     "workTitleIn",
@@ -1286,6 +1291,7 @@ test("base の入口が出す名前は、どれもプラグイン API からも�
     "workroomMergeNudgeFrom",
     "workroomStallFrom",
     "workroomWorkFrom",
+    "pageTypeShapes",
   ]
   expect([...names(plugin), ...names(pluginUi)].filter(n => !own.includes(n) && !shown.has(n))).toEqual([])
 })

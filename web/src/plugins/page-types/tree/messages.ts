@@ -2,6 +2,62 @@
 import { defineMessages } from "../../../plugin-api"
 
 export const TREE_MESSAGES = defineMessages({
+  "Break down a goal": { en: "Break down a goal", ja: "目標を分解する" },
+  "To break a goal or a theme down into its parts, level by level": {
+    en: "To break a goal or a theme down into its parts, level by level",
+    ja: "目標やテーマを段ごとに細かく分けて見せるとき",
+  },
+  "Start the new service in April": { en: "Start the new service in April", ja: "新しいサービスを 4 月に始める" },
+  "Development: finish building by the end of March": {
+    en: "Development: finish building by the end of March",
+    ja: "開発: 3 月末までに作り終える",
+  },
+  "Build the server's API by February": {
+    en: "Build the server's API by February",
+    ja: "サーバーの API を 2 月までに作る",
+  },
+  "Build the screens and have them tried in the company": {
+    en: "Build the screens and have them tried in the company",
+    ja: "画面を作り、社内で試してもらう",
+  },
+  "Sales: win the first 10 customers": {
+    en: "Sales: win the first 10 customers",
+    ja: "営業: 最初のお客様を 10 社つかむ",
+  },
+  "Make the price list and get it approved": {
+    en: "Make the price list and get it approved",
+    ja: "料金表を作り、上司の承認を得る",
+  },
+  "Visit our customers and hear them out": {
+    en: "Visit our customers and hear them out",
+    ja: "今のお客様を訪ねて話を聞く",
+  },
+  "Support: let people solve their problems themselves": {
+    en: "Support: let people solve their problems themselves",
+    ja: "サポート: 困った人が自分で解けるようにする",
+  },
+  "Write the user's manual": { en: "Write the user's manual", ja: "使い方のマニュアルを書く" },
+  "Organization chart": { en: "Organization chart", ja: "組織図" },
+  "To show who belongs where in an organization": {
+    en: "To show who belongs where in an organization",
+    ja: "組織の中で誰がどこに属するかを見せるとき",
+  },
+  President: { en: "President", ja: "社長" },
+  "Development department": { en: "Development department", ja: "開発部" },
+  "Screen team": { en: "Screen team", ja: "画面チーム" },
+  "Server team": { en: "Server team", ja: "サーバーチーム" },
+  "Administration department": { en: "Administration department", ja: "管理部" },
+  "General affairs": { en: "General affairs", ja: "総務" },
+  Accounting: { en: "Accounting", ja: "経理" },
+  "Sales department": { en: "Sales department", ja: "営業部" },
+  "East Japan": { en: "East Japan", ja: "東日本" },
+  "West Japan": { en: "West Japan", ja: "西日本" },
+  Sato: { en: "Sato", ja: "佐藤" },
+  Suzuki: { en: "Suzuki", ja: "鈴木" },
+  Takahashi: { en: "Takahashi", ja: "高橋" },
+  Tanaka: { en: "Tanaka", ja: "田中" },
+  Ito: { en: "Ito", ja: "伊藤" },
+  Watanabe: { en: "Watanabe", ja: "渡辺" },
   Tree: { en: "Tree", ja: "ツリー" },
   "Tree editing in place": { en: "Tree editing in place", ja: "ツリーのその場の編集" },
   "Edit tool": { en: "Edit tool", ja: "編集ツール" },

@@ -63,7 +63,7 @@ test("行えたアクションの画面の履歴の段は残し、performConfirm
 test("自分のバルクの changed に載った結果と書庫の前と後を、そのバルクの答えに渡す", async () => {
   const { host, emit } = await connected()
   const done = { action: "@matomezu/base:entry-trash", args: { entry: "b1" }, ids: [], lang: "ja", now: "", today: "" }
-  const answer = host.observe([done as never])
+  const answer = host.observe([done as never], false)
   await flush()
   const library = { pages: { p1: { before: { id: "p1" }, after: "none" } }, folders: {} }
   emit("changed", { pages: [], folders: [], books: [], client: "c1", seq: 1, results: [{}], library })
@@ -74,11 +74,11 @@ test("ack に載った書庫の前と後を行えた答えに、断りの種類�
   const { host, emit } = await connected()
   const done = { action: "@matomezu/base:entry-trash", args: { entry: "b1" }, ids: [], lang: "ja", now: "", today: "" }
   const library = { pages: {}, folders: { b1: { before: { id: "b1" }, after: "none" } } }
-  const ok = host.observe([done as never])
+  const ok = host.observe([done as never], false)
   await flush()
   emit("ack", { seq: 1, ok: true, reason: "", results: [{}], library })
   expect(await ok).toEqual({ ok: true, results: [{}], library })
-  const ng = host.observe([done as never])
+  const ng = host.observe([done as never], false)
   await flush()
   emit("ack", { seq: 2, ok: false, reason: "denied", kind: "k", message: "m", permission: "p" })
   expect(await ng).toEqual({ ok: false, reason: "denied", kind: "k", message: "m", permission: "p" })
@@ -194,6 +194,35 @@ test("常駐が 5xx を返したアクションは、しばらくして送り直
   expect(s.store.state.getState().toasts).toMatchObject([{ kind: "warn", message: "An edit could not be saved" }])
 })
 
+test("切れている間の編集を、つなぎ直して常駐が続けて断ったら、画面から消し、トーストを 1 つだけ出す", async () => {
+  const s = await connected()
+  s.fail()
+  place(s.store)
+  await flush()
+  place(s.store)
+  await flush()
+  s.emit("hello", { client: "c2" })
+  await flush()
+  s.emit("ack", { seq: 1, ok: false, reason: "refused" })
+  s.emit("ack", { seq: 2, ok: false, reason: "refused" })
+  await flush()
+  expect(itemsOf(s.store)).toEqual([])
+  expect(s.store.state.getState().toasts.map(t => t.message)).toEqual(["An edit could not be saved"])
+})
+
+test("常駐の答えを待つ呼び手がいる物（performConfirmed）が断られても、送る列はトーストを出さない", async () => {
+  const { store, emit } = await connected()
+  const answer = store.actions.performConfirmed(
+    "@matomezu/paper:item-place",
+    { item: "@matomezu/box:shape-nest-box", at: { x: 0, y: 0 }, crowd: "push" },
+    { page: "p1" },
+  )
+  await flush()
+  emit("ack", { seq: 1, ok: false, reason: "refused" })
+  expect(await answer).toMatchObject({ ok: false })
+  expect(store.state.getState().toasts).toEqual([])
+})
+
 test("断られたアクションは、つなぎ直しても送り直さない", async () => {
   const s = await connected()
   place(s.store)
@@ -225,7 +254,7 @@ async function opened(carried?: string, hello: Record<string, unknown> = {}, dat
   const loading = s.host.load()
   s.emit("hello", { client: "c2", build: { version: "v1", dataVersion }, ...hello })
   const saved = await loading
-  const store = newStore({ books: [], saved: saved.saved, observe: bulk => s.host.observe(bulk) })
+  const store = newStore({ books: [], saved: saved.saved, observe: (bulk, answered) => s.host.observe(bulk, answered) })
   s.host.connect(store)
   await flush()
   return { ...s, store }
@@ -237,7 +266,7 @@ async function leftWithTwo() {
   const loading = s.host.load()
   s.emit("hello", { client: "c1", build: { version: "v1", dataVersion: 3 } })
   const saved = await loading
-  const store = newStore({ books: [], saved: saved.saved, observe: bulk => s.host.observe(bulk) })
+  const store = newStore({ books: [], saved: saved.saved, observe: (bulk, answered) => s.host.observe(bulk, answered) })
   s.host.connect(store)
   s.answer.perform = () => null
   place(store)

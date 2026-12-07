@@ -1,6 +1,6 @@
 // 書庫が対象のアクションが使う、エントリの読み方と変え方: ゴミ箱の外に在るエントリ・動かせる先・名前を変える・重ならない名前にする・ゴミ箱から戻す先
 
-import { typesAndPaperHold } from "../../../core/book"
+import { binderHolds } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Declined } from "../../../core/def/action"
 import { type EntryKind, isWithin, type MoveRefusal, placeOf, removedEntry } from "../../../core/entries"
@@ -309,8 +309,8 @@ export function withNewFolder(
   return isMoveRefusal(next) ? null : next
 }
 
-// 書庫 library のバインダ binder が、ページ page を入れられるか（バインダの決まりのうち名前に依らない物 typesAndPaperHold を、
-// page を入れた並びが守るか。中に page が在れば、それを除いて比べる。名前の重なりは見ない）。入れられなければ、バインダのタイプが page のタイプと違う（binder-of-another-type）か、
+// 書庫 library のバインダ binder が、ページ page を入れられるか（バインダの決まり binderHolds を、
+// page を入れた並びが守るか。中に page が在れば、それを除いて比べる）。入れられなければ、バインダのタイプが page のタイプと違う（binder-of-another-type）か、
 // 紙か向きがそろわない（paper-differs）か
 function binderTakes(
   catalog: CoreCatalog,
@@ -321,7 +321,7 @@ function binderTakes(
   const to = folders[binder]
   if (to?.folderRole !== "binder" || to.pageType !== page.type) return "binder-of-another-type"
   const lineup = [...to.lineup.flatMap(r => (r.id === page.id ? [] : (pages[r.id] ?? []))), page]
-  return typesAndPaperHold(catalog, { pageType: to.pageType, lineup }) ? MOVES : "paper-differs"
+  return binderHolds(catalog, { pageType: to.pageType, lineup }) ? MOVES : "paper-differs"
 }
 
 // 書庫のバインダ binder が空か（中に 1 枚も無い。バインダでなければ false）

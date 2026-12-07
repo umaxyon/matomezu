@@ -1,14 +1,14 @@
-// スクラップトレイ（物を置かせないシステムフォルダ）が名乗る、書庫の下に映すレコードの行（shownRecords）: ツリーと書庫の検索に、スクラップを、指すページの名前で、
+// スクラップトレイ（物を置かせないシステムフォルダ）が名乗る、書庫の下に映す行（shownRows。レコードから組む）: ツリーと書庫の検索に、スクラップを、指すページの名前で、
 // 切り抜いた新しい順に並べる。行を開くとスクラップルック（scrap-look-open）を、Delete で消す確かめ（scrap-remove-ask）を、呼んだ書庫のスクリーンに開く
 import { expect, test } from "bun:test"
 import type { CommandId } from "../../../web/src/core/catalog"
 import { withSystemFolders } from "../../../web/src/core/entries"
 import { type Folders, HOME_ID } from "../../../web/src/core/folders"
 import { BUILTIN } from "../../../web/src/plugins"
-import { SHOWN_RECORDS_COMMANDS_CHECK } from "../../../web/src/plugins/base/library/folder-view"
+import { SHOWN_ROWS_COMMANDS_CHECK } from "../../../web/src/plugins/base/library/folder-view"
 import { rowsIn } from "../../../web/src/plugins/base/library/library-rows"
 import { foundRowsOf } from "../../../web/src/plugins/base/library/search"
-import { SHOWN_RECORDS_CHECK, shownRecordsIn } from "../../../web/src/plugins/base/library/shown-records"
+import { SHOWN_ROWS_CHECK, shownRowsIn } from "../../../web/src/plugins/base/library/shown-row-defs"
 import { libraryShownOf } from "../../../web/src/plugins/base/library/shown-rows"
 import { NOT_UNFOLDABLE, treeRowsOf } from "../../../web/src/plugins/base/library/tree"
 import { SCRAP, SCRAP_TRAY } from "../../../web/src/plugins/base/scrap/scrap"
@@ -45,7 +45,7 @@ function setup() {
     (actions.command as (at: string, id: string, args: unknown) => boolean)(center, `@matomezu/base:${id}`, args)
   const shown = () => {
     const s = state.getState()
-    return libraryShownOf(CORE_CATALOG, [], shownRecordsIn(CORE_CATALOG, s, NAMING))
+    return libraryShownOf(CORE_CATALOG, [], shownRowsIn(CORE_CATALOG, s, NAMING))
   }
   return { store, tray, run, shown, center }
 }
@@ -54,7 +54,7 @@ test("スクラップトレイの下に、スクラップを切り抜いた新�
   const { store, tray, shown } = setup()
   const s = store.state.getState()
   const rows = rowsIn(s, tray, NAMING, shown())
-  expect(rows.map(r => r.kind)).toEqual(["record", "record"])
+  expect(rows.map(r => r.kind)).toEqual(["shownRow", "shownRow"])
   const pageTitle = (id: string) => s.pages[id]?.title ?? ""
   expect(rows[0]!.title.endsWith(pageTitle("b2-p1"))).toBe(true)
   expect(rows[1]!.title.endsWith(pageTitle("p1"))).toBe(true)
@@ -69,7 +69,7 @@ test("書庫の検索は、スクラップの行を名前で見つけ、スク�
   const { store, tray, shown } = setup()
   const s = store.state.getState()
   const [newest] = rowsIn(s, tray, NAMING, shown())
-  const found = foundRowsOf(s, newest!.title, NAMING, shown()).filter(r => r.kind === "record")
+  const found = foundRowsOf(s, newest!.title, NAMING, shown()).filter(r => r.kind === "shownRow")
   expect(found.map(r => [r.id, r.holder])).toEqual([[newest!.id, tray]])
 })
 
@@ -90,27 +90,29 @@ test("スクラップの行を開くと、置く先のステージが無けれ�
   expect(store.state.getState().dialog).toMatchObject({ id: "@matomezu/base:scrap-remove", args: { record } })
 })
 
-test("shownRecords を名乗れるのは、物を置かせないシステムフォルダ（でなければ E099）で、読む種類が機能台帳に在る物（無ければ E144）だけ", () => {
-  expect(SHOWN_RECORDS_CHECK(CORE_CATALOG).map(p => p.code)).toEqual([])
-  const named = (subject: string) => ({ subject, idsOf: () => [], titleOf: () => "", open: "o" })
+test("shownRows を名乗れるのは、物を置かせないシステムフォルダ（でなければ E099）で、読む種類が機能台帳に在る物（無ければ E144）だけ", () => {
+  expect(SHOWN_ROWS_CHECK(CORE_CATALOG).map(p => p.code)).toEqual([])
+  const named = (reads?: string) => ({ ...(reads ? { reads } : {}), rowsOf: () => [], open: "o" })
   const systemFolders = new Map([
-    ["t:holds", { id: "t:holds", shownRecords: named(SCRAP.id) }],
-    ["t:unknown", { id: "t:unknown", holdsNothing: true, shownRecords: named("t:none") }],
-    ["t:fine", { id: "t:fine", holdsNothing: true, shownRecords: named(SCRAP.id) }],
+    ["t:holds", { id: "t:holds", shownRows: named(SCRAP.id) }],
+    ["t:unknown", { id: "t:unknown", holdsNothing: true, shownRows: named("t:none") }],
+    ["t:fine", { id: "t:fine", holdsNothing: true, shownRows: named(SCRAP.id) }],
+    // レコードを読まない（機能台帳から組む）行
+    ["t:catalog", { id: "t:catalog", holdsNothing: true, shownRows: named() }],
   ])
   const catalog = { ...CORE_CATALOG, systemFolders } as unknown as typeof CORE_CATALOG
-  expect(SHOWN_RECORDS_CHECK(catalog).map(p => [p.code, p.params])).toEqual([
+  expect(SHOWN_ROWS_CHECK(catalog).map(p => [p.code, p.params])).toEqual([
     ["E099", { id: "t:holds" }],
     ["E144", { id: "t:unknown", subject: "t:none" }],
   ])
 })
 
-test("shownRecords が名指す開く・消すコマンドは、名乗ったプラグインのスクリーンから呼ぶコマンド（でなければ E145）で、開くコマンドはビジターに見せる物（でなければ E146）", () => {
-  expect(SHOWN_RECORDS_COMMANDS_CHECK(BUILTIN, assembleUi(BUILTIN_UI)).map(p => p.code)).toEqual([])
-  const named = (open: string, remove?: string) => ({
+test("shownRows が名指す開く・消すコマンドは、名乗ったプラグインのスクリーンから呼ぶコマンド（でなければ E145）で、開くコマンドはビジターに見せる物（でなければ E146）。名指さなければ確かめない", () => {
+  expect(SHOWN_ROWS_COMMANDS_CHECK(BUILTIN, assembleUi(BUILTIN_UI)).map(p => p.code)).toEqual([])
+  const named = (open?: string, remove?: string) => ({
     id: "t:f",
     holdsNothing: true,
-    shownRecords: { subject: SCRAP.id, idsOf: () => [], titleOf: () => "", open, ...(remove ? { remove } : {}) },
+    shownRows: { reads: SCRAP.id, rowsOf: () => [], ...(open ? { open } : {}), ...(remove ? { remove } : {}) },
   })
   const plugin = (folder: ReturnType<typeof named>) => ({
     id: "t",
@@ -123,7 +125,7 @@ test("shownRecords が名指す開く・消すコマンドは、名乗ったプ�
     systemFolders: [folder],
   })
   const check = (folder: ReturnType<typeof named>) =>
-    SHOWN_RECORDS_COMMANDS_CHECK([plugin(folder)] as never, assembleUi(BUILTIN_UI)).map(p => [p.code, p.params])
+    SHOWN_ROWS_COMMANDS_CHECK([plugin(folder)] as never, assembleUi(BUILTIN_UI)).map(p => [p.code, p.params])
   expect(check(named("t:look", "t:hidden"))).toEqual([])
   // スクリーンで呼ばれたときの定義（onScreen）を持つステージのコマンドも、スクリーンから呼ぶコマンドとして数える
   expect(check(named("t:both"))).toEqual([])
@@ -132,4 +134,5 @@ test("shownRecords が名指す開く・消すコマンドは、名乗ったプ�
     ["E145", { id: "t:f", command: "t:gone" }],
   ])
   expect(check(named("t:hidden"))).toEqual([["E146", { id: "t:f", command: "t:hidden" }]])
+  expect(check(named())).toEqual([])
 })

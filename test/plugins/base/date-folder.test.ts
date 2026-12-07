@@ -85,7 +85,7 @@ test("page-create は、フォルダを言えばそこに入れ、入れた先�
   // 日付フォルダに作るページを page-add が断れば、そのわけを返す
   expect(refusal(withDocuments(), "page-create", { type: DRAWING, settings: { c: 1 } })).toMatchObject({
     ok: false,
-    detail: `settings.c is not a setting of ${DRAWING} pages`,
+    detail: expect.stringContaining(`settings.c is not a setting of ${DRAWING} pages (`),
   })
 })
 

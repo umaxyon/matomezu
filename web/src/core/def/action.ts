@@ -223,7 +223,7 @@ export interface RefreshRequest {
 }
 
 // run が断るときに、断った理由を添える値。declined は AI への説明に載る英語の文（ぶつかった相手や、代わりに入る所など。画面には出さない）。
-// kind は断りの種類（プラグインの id の名前空間を付けた名前）。画面が種類で知らせ方を変えるときに書く。断るときはいつも理由を添える（null は返せない）
+// kind は断りの種類（プラグインの id の名前空間を付けた名前。土台の種類 title-taken など（TITLE_TAKEN）は名前空間を付けない）。画面が種類で知らせ方を変えるときに書く。断るときはいつも理由を添える（null は返せない）
 export interface Declined {
   declined: string
   kind?: string
@@ -363,9 +363,9 @@ export interface ActionDef<
   // レコードが対象のアクションが読むだけのブックの id を、引数から答える（そのブックだけが ctx.books に入る。無ければブックを読まない）
   readsBooks?: T extends SubjectId ? BooksOfArgs<A> : never
   args: z.ZodType<A, I> // 引数の形（AI にもこの形で見せる）
-  // AI に見せる引数の形を、機能台帳から組み立てる（ページのタイプが足す項目など。無ければ args）。受け付けるかは run が確かめる
+  // AI に見せる引数の形を、機能台帳から組み立てる（設定の項目ごとの値の形・アイコンの一覧など。無ければ args）。受け付けるかは run が確かめる
   describeArgs?(catalog: CoreCatalog): z.ZodType
-  // 引数の形が値で変わる所（選んだアイテムの項目・乗せたアクションの引数など）の形を、引数の値 args（確かめる前の値）と機能台帳から組み立てる。
+  // 引数の形が値で変わる所（選んだアイテムの項目・乗せたアクションの引数・ページのタイプの設定の項目とフィールドなど）の形を、引数の値 args（確かめる前の値）と機能台帳から組み立てる。
   // 常駐が引数の中の id の入る所（idRef の印）を探すときだけ、args（describeArgs があればその形）に重ねて辿る。確かめにも AI に見せるのにも使わない
   argsShapeFor?(args: unknown, catalog: CoreCatalog): z.ZodType
   // 許可スコープ（ブックが対象・ページが対象・書庫が対象・利用者の設定が対象のアクションは必ず書く。どの形かは target で決まる）。

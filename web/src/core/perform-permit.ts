@@ -96,10 +96,12 @@ export function permits(
     return asked(undefined, undefined, { record: subject, refs })
   }
   if (action.target === "library") {
-    const targets = args.success ? libraryScopeOf(action.permissionScope as AnyLibraryScope, args.data) : null
+    const targets = args.success
+      ? libraryScopeOf(action.permissionScope as AnyLibraryScope, args.data, ctx.catalog)
+      : null
     // run と同じく、隠しページを除いた書庫で問う（素の書庫を受けるアクション〈takesWholeLibrary〉は、素の書庫で）
     const library =
-      args.success && takesWholeLibrary(action, args.data)
+      args.success && takesWholeLibrary(action, args.data, ctx.catalog)
         ? (subject as Library)
         : libraryWithoutHiddenOf(subject as Library)
     const found = targets ? libraryAsksOf(ctx.catalog, library, targets) : []

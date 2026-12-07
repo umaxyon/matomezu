@@ -92,6 +92,7 @@ export const STORY_ADD = kit.defineAction({
       number,
       name: args.name,
       body: args.body ?? "",
+      prompt: "",
       closed: false,
       ...(args.due === undefined ? {} : { due: args.due }),
       pos,
@@ -149,6 +150,21 @@ export const STORY_UPDATE = kit.defineAction({
     if (args.pos === undefined || !changed) return { next: written, result: {} }
     const after = unblocked([...others, written], written, ctx.now)
     return { next: after.self, result: {}, others: after.others }
+  },
+})
+
+// プロンプト（AI への指示）を書くのは利用者だけなので、ほかの直しと分けた、利用者だけのアクションにする（AI には見せない）
+export const STORY_PROMPT = kit.defineAction({
+  id: "story-prompt",
+  title: "write story prompt",
+  aiDescription: "Write the prompt of the story named by on.record (only the user).",
+  target: STORY.id,
+  userOnly: true,
+  args: zod.strictObject({ prompt: zod.string() }),
+  run: (now, args, ctx) => {
+    if (now === "none") return { declined: "name the story with on.record" }
+    if (args.prompt === now.prompt) return { next: now, result: {} }
+    return { next: { ...now, prompt: args.prompt, updatedAt: ctx.now }, result: {} }
   },
 })
 

@@ -230,23 +230,29 @@ export function withSettings<T extends object>(target: T, patch: Readonly<Record
 // - バインダの中のページは、紙と向きが同じ
 // - どのページも、タイプの決まり（holds）と、つなぐものの定義の決まりを守る
 export function holds(catalog: CoreCatalog, book: Book): boolean {
-  if (!lineupHolds(catalog, book)) return false
+  if (!lineupHolds(catalog, book) || !titlesHold(book)) return false
   return pagesOf(book).every(p => (pageType(catalog, p.type).holds?.(p, catalog) ?? true) && pageHolds(catalog, p))
 }
 
-// ブックの並びの決まり（ページ 1 枚の中身に依らない決まり。破ればブックごと読めない）を守っているか。読めないページは、id と名前だけを見る
-// （タイプが分からないので、並びに直に入るタイプか・バインダのタイプと同じか・紙と向きがそろうかは見ない。タイプが機能台帳に無いバインダは、中が読めないページだけで、空でなければ守っている）
+// ブックの並びの決まり（ページ 1 枚の中身に依らない決まり。破ればブックごと読めない）を守っているか: id が重ならない・参照エントリの決まり・
+// 並びに直に入るページはバインダの外に置けるタイプ・バインダは名前に依らないバインダの決まりを守る。読めないページは id だけを見る
+// （タイプが分からないので、並びに直に入るタイプか・バインダのタイプと同じか・紙と向きがそろうかは見ない。タイプが機能台帳に無いバインダは、中が読めないページだけで、空でなければ守っている）。
+// 名前の重なりは見ない（読んだときは書庫を整える所が番号で直し、アクションでは holds が断る）
 export function lineupHolds(catalog: CoreCatalog, book: Book): boolean {
   const ids = lineupIds(book)
   if (new Set(ids).size !== ids.length) return false
-  if (!distinctTitles(ownTitlesOf(book.lineup))) return false
   if (!referencesHold(book)) return false
   for (const e of book.lineup) {
     if (e.kind === "page") {
-      if (catalog.pageTypes.get(e.type)?.grouping !== "none") return false
+      if (!pageHoldsOutsideBinder(catalog, e)) return false
     } else if (e.kind === "binder" && !binderHolds(catalog, e)) return false
   }
   return true
+}
+
+// ブックの並びとその中のバインダで、名前が重ならないか
+export function titlesHold(book: Book): boolean {
+  return distinctTitles(ownTitlesOf(book.lineup)) && bindersOf(book).every(b => distinctTitles(ownTitlesOf(b.lineup)))
 }
 
 // 並びの参照エントリの決まり: 指す先が、同じブックの中の物でなく、同じ先を指す参照エントリが 2 つ無い
@@ -263,24 +269,19 @@ function distinctTitles(names: readonly string[]): boolean {
   return new Set(titles).size === titles.length
 }
 
-// バインダの決まり（ブックの中でも外でも同じ）を守っているか: 中の名前は重ならない／中のページは、入れるタイプのページ／入れるタイプは、まとまるタイプ
-// ／中のページは、紙と向きが同じ
-export function binderHolds(catalog: CoreCatalog, binder: BinderEntry): boolean {
-  return distinctTitles(ownTitlesOf(binder.lineup)) && typesAndPaperHold(catalog, binder)
-}
-
 // バインダの入れるタイプと、中のページのページメタ（名前に依らない決まりは、これだけで決まる）
 export type MetaBinder = { pageType: string; lineup: readonly PageMeta[] }
 
-// バインダの決まりのうち、名前に依らない物を守っているか: 入れるタイプは、まとまるタイプ／中のページは、入れるタイプのページ／中のページは、紙と向きが同じ
-export function typesAndPaperHold(catalog: CoreCatalog, binder: MetaBinder): boolean {
+// バインダの決まり（ブックの中でも外でも同じ）を守っているか: 入れるタイプは、まとまるタイプ／中のページは、入れるタイプのページ／中のページは、紙と向きが同じ。
+// 名前の重なりは見ない（lineupHolds と同じ。名前に依らないので、ページメタだけで決まる）
+export function binderHolds(catalog: CoreCatalog, binder: MetaBinder): boolean {
   if (binder.lineup.some(p => p.type !== binder.pageType)) return false
   if (catalog.pageTypes.get(binder.pageType)?.grouping !== "binder") return false
   return sharesPaper(binder)
 }
 
-// ブックの外（書庫ホーム・ゴミ箱・フォルダの直下）に、バインダに入らずに置けるページか: まとまるタイプ（grouping が binder）でない
-export const pageHoldsOutside = (catalog: CoreCatalog, page: Pick<PageMeta, "type">): boolean =>
+// バインダに入らずに（ブックの並びに直に・ブックの外に）置けるページか: まとまるタイプ（grouping が binder）でない
+export const pageHoldsOutsideBinder = (catalog: CoreCatalog, page: Pick<PageMeta, "type">): boolean =>
   catalog.pageTypes.get(page.type)?.grouping !== "binder"
 
 // ブックの外のバインダの決まりを守っているか: バインダの決まり（binderHolds）を守り、空でない
@@ -288,13 +289,13 @@ export const binderHoldsOutside = (catalog: CoreCatalog, binder: BinderEntry): b
   binder.lineup.length > 0 && binderHolds(catalog, binder)
 
 // 書庫 next のうち、書庫 was から変わったフォルダとページの行に関わる所が、ブックの外（書庫ホーム・ゴミ箱・フォルダの直下。ゴミ箱の中も）の決まりを守っているか:
-// 直下のページは pageHoldsOutside を、直下のバインダは binderHoldsOutside を守り、バインダの設定の項目の値は機能台帳の形に合う（読む側の readLibrary・unreadableUnitsOf と同じ決まり）
+// 直下のページは pageHoldsOutsideBinder を、直下のバインダは binderHoldsOutside を守り、バインダの設定の項目の値は機能台帳の形に合う（読む側の readLibrary・unreadableUnitsOf と同じ決まり）
 export function outsideHolds(catalog: CoreCatalog, was: Library, next: Library): boolean {
   const { pages, folders } = next
   const outside = (id: string) => isOpenRole(folders[id]?.folderRole)
   const looseOk = (id: string): boolean => {
     const page = pages[id]
-    return page === undefined || pageHoldsOutside(catalog, page)
+    return page === undefined || pageHoldsOutsideBinder(catalog, page)
   }
   const binderOk = (id: string): boolean => {
     const row = folders[id]

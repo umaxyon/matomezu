@@ -108,6 +108,7 @@ const SCROLL = definePageType({
   ...DRAWING,
   id: "notes:scroll",
   grow: { choices: ["down"] },
+  examples: [], // 図面の作例は図面のプラグインの id で名乗るので、借りない
 })
 
 test("可変ページは、伸びない向き（下へだけ伸びるなら横）だけ紙 1 枚に収まればよい。伸びるのをやめるのは、形が紙 1 枚に入るときだけ", () => {

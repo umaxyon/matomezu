@@ -117,6 +117,9 @@ export const LIBRARY_MESSAGES = defineMessages({
   "Nothing is unreadable": { en: "Nothing is unreadable", ja: "読めない物はありません" },
   "Its shape does not fit": { en: "Its shape does not fit", ja: "形が合いません" },
   "It breaks the rules": { en: "It breaks the rules", ja: "決まりに合いません" },
+  "Its shape does not fit: {plugins}": { en: "Its shape does not fit: {plugins}", ja: "形が合いません: {plugins}" },
+  "It breaks the rules: {plugins}": { en: "It breaks the rules: {plugins}", ja: "決まりに合いません: {plugins}" },
+  "List separator": { en: ", ", ja: "、" },
   "No plugin for it": { en: "No plugin for it", ja: "プラグインがありません" },
   "The plugin is disabled: {plugin}": {
     en: "The plugin is disabled: {plugin}",
