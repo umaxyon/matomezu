@@ -896,7 +896,7 @@ export function serverClient(net: Net = browserNet): HostClient {
         ...(unfinished.length ? { unfinished } : {}),
       }
     },
-    observe: done => queue.add(done),
+    observe: (done, answered) => queue.add(done, answered),
     log: logLine,
     reportWarnings: list => {
       warnings = list

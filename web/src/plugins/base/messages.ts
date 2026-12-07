@@ -11,6 +11,7 @@ import { CLOSE_REQUEST_MESSAGES } from "./close-request/messages"
 import { MENU_MESSAGES } from "./context-menu/messages"
 import { CORNER_MESSAGES } from "./corner-status/messages"
 import { DIALOG_MESSAGES } from "./dialog-host/messages"
+import { EXAMPLES_MESSAGES } from "./examples/messages"
 import { HISTORY_MESSAGES } from "./history/messages"
 import { IMAGE_ATTACH_MESSAGES } from "./image-attach/messages"
 import { ITEM_PARTS_MESSAGES } from "./item-parts/messages"
@@ -83,6 +84,7 @@ export const BASE_MESSAGES = joinMessages(
   CLOSE_REQUEST_MESSAGES,
   BOOKMARK_MESSAGES,
   SCRAP_MESSAGES,
+  EXAMPLES_MESSAGES,
   WIDE_SEARCH_MESSAGES,
   RECORD_OPEN_MESSAGES,
   PARTICIPANT_MESSAGES,

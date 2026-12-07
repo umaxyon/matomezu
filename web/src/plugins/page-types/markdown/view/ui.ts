@@ -1,4 +1,4 @@
-// マークダウンのビュー: ペインを並べて描く。印刷では、測るだけのビューと印刷区画 1 つのビューが描く（MarkdownPrint.tsx）。ペインのタブの右クリックでペインの分割のメニュー（pane-context）を開く
+// マークダウンのビュー: ペインを並べて描く。印刷では、測るだけのビューと印刷区画 1 つのビューが描く（MarkdownPrint.tsx）。上の行・ペインの見出し・プレビューのペインの右クリックでメニュー（pane-context。並べ方の 4 つを含む）を開く
 import type { PresentationViewDef } from "../../../../plugin-api/ui"
 import { PANE_CONTEXT } from "../markdown"
 import { MarkdownMeasure, MarkdownSheet } from "./MarkdownPrint"

@@ -170,7 +170,11 @@ async function connectedTo(version: string, dataVersion: number) {
   const loading = server.host.load()
   server.emit("hello", { client: "c1", build: { version, dataVersion } })
   const saved = await loading
-  const store = newStore({ books: [], saved: saved.saved, observe: bulk => server.host.observe(bulk) })
+  const store = newStore({
+    books: [],
+    saved: saved.saved,
+    observe: (bulk, answered) => server.host.observe(bulk, answered),
+  })
   const stop = server.host.connect(store)
   return { ...server, store, stop }
 }
@@ -222,7 +226,11 @@ test("つなぎ直した常駐が版もデータの形も同じで、配る画�
   const loading = server.host.load()
   server.emit("hello", { client: "c1", build: { version: "dev", dataVersion: 7, web: "aaa" } })
   const saved = await loading
-  const store = newStore({ books: [], saved: saved.saved, observe: bulk => server.host.observe(bulk) })
+  const store = newStore({
+    books: [],
+    saved: saved.saved,
+    observe: (bulk, answered) => server.host.observe(bulk, answered),
+  })
   server.host.connect(store)
   place(store)
   await flush()

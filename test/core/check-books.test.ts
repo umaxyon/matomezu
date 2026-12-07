@@ -9,13 +9,18 @@ test("読めるブックと、ブックごと読めないブックの warning（
   const ok = SAMPLE_BOOKS[0]!
   const noType = testBook("x1", "スタンプ帳", [{ ...drawingPage("q1"), type: "@foo/stamps:board" } as never])
   const misfit = { ...ok, id: "x2", title: "壊れた図面", lineup: "?" }
-  const twins = testBook("x3", "双子", [drawingPage("q2", { title: "同じ" }), drawingPage("q3", { title: "同じ" })])
-  const done = checkBooks(CORE_CATALOG, [ok, noType, misfit, twins])
-  expect(done.books.map(b => b.id)).toEqual([ok.id])
+  const twins = testBook("x3", "双子", [drawingPage("q2", { title: "一" }), drawingPage("q2", { title: "二" })])
+  // 名前の重なりは読める（書庫を整える所が番号で直す）
+  const sameTitles = testBook("x4", "同じ名前", [
+    drawingPage("q4", { title: "同じ" }),
+    drawingPage("q5", { title: "同じ" }),
+  ])
+  const done = checkBooks(CORE_CATALOG, [ok, noType, misfit, twins, sameTitles])
+  expect(done.books.map(b => b.id)).toEqual([ok.id, "x4"])
   expect(done.warnings.map(warningText)).toEqual([
     "W027 : book x1 (スタンプ帳): 1 page(s) are of type @foo/stamps:board, which is not in the catalog (kept as they are, not readable)",
     "W005 : book x2 (壊れた図面): it does not fit the shape of a book",
-    "W006 : book x3 (双子): it breaks the rules of its lineup or of a page type",
+    "W006 : book x3 (双子): it breaks the rules of its lineup",
   ])
 })
 

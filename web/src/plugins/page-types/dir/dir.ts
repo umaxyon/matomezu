@@ -4,6 +4,7 @@
 import type { NewPageDialogArgs } from "../../../plugin-api"
 import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
 import { nodeOf } from "./edit"
+import { PROJECT_EXAMPLE } from "./examples"
 import { dirFits } from "./fit"
 import { kit } from "./kit"
 import { dirMinimap } from "./minimap"
@@ -52,6 +53,7 @@ export const DIR = kit.definePageType({
   id: "dir",
   version: 1,
   title: "Directory",
+  examples: [PROJECT_EXAMPLE],
   duplicatesPages: true, // ページの中の物は id を指す項目を持たないので、ページを複製できる
   grouping: "none",
   pageFieldsInput, // 根は作るときに中身ごと受けて id を振る。直すときは受けない（中身はディレクトリ構成図のアクションで替える）

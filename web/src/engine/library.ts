@@ -187,13 +187,21 @@ function unreadableOwnersOf(
   folderRows: readonly unknown[],
 ): Record<string, string[]> {
   const pageOf = rowsById(pageRows)
+  const folderOf = rowsById(folderRows)
   const out: Record<string, string[]> = {}
   for (const item of outsideUnreadable(pageRows, folderRows).unreadable) {
     if (item.ref === BROKEN) continue
-    const owners = unreadableOwners(catalog, { kind: item.ref.entry.kind, code: item.ref.code, row: item.row }, id =>
-      pageOf.get(id),
-    )
-    if (owners.size > 0) out[item.id] = [...owners]
+    // ブックかバインダの中に在った物は、ステージエントリでない
+    const role = folderOf.get(item.ref.from[0] ?? "")?.folderRole
+    const unit = {
+      kind: item.ref.entry.kind,
+      code: item.ref.code,
+      row: item.row,
+      outermost: role !== "book" && role !== "binder",
+    }
+    const owners = unreadableOwners(catalog, unit, id => pageOf.get(id))
+    // 並びを決めておく（トーストと一覧は、同じ持ち主の物を 1 つの訳にまとめる）
+    if (owners.size > 0) out[item.id] = [...owners].sort()
   }
   return out
 }

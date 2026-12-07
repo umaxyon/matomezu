@@ -445,6 +445,21 @@ test("ex8 を読ませると、自分のプレゼンテーションのビュー�
   await expect(sheets.nth(1).locator("[data-ex8-card]")).toHaveText(["ぶどう"])
 })
 
+test("ex8 の単語帳が名乗った作例は、書庫のサンプルにタイプの見出しの下で並び、写すと利用者の言語のカードの単語帳として開く", async ({
+  page,
+}) => {
+  await link(page, "test/added-plugins/ex8")
+  await page.goto("/")
+  await openLibraryScreen(page)
+  await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "サンプル" }).dblclick()
+  await expect(page.getByRole("heading", { name: "単語帳" })).toBeVisible()
+  await page.locator("[data-example]").filter({ hasText: "果物" }).click()
+  const look = page.locator("[data-example-look]")
+  await expect(look.locator("[data-ex8-card]")).toHaveText(["りんご", "みかん", "ぶどう"])
+  await look.getByRole("button", { name: "ドキュメントに写す" }).click()
+  await expect(page.locator("[data-ex8-deck] [data-ex8-card]")).toHaveText(["りんご", "みかん", "ぶどう"])
+})
+
 test("ex10 のステージに結ばない宣言（address が push）は、変えると URL の w に入ってブラウザの履歴に積まれ、読み直しても戻り、戻ると前の値に戻る", async ({
   page,
 }) => {

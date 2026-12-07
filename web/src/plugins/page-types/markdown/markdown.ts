@@ -13,6 +13,7 @@ import {
   parseMarkdown,
   visibleTextIn,
 } from "../../base"
+import { MINUTES_EXAMPLE } from "./examples"
 import { kit } from "./kit"
 import { pageFieldsInput } from "./page-fields"
 import { sourceEdit } from "./source-edit"
@@ -67,6 +68,7 @@ export const MARKDOWN = kit.definePageType({
   id: "markdown",
   version: 1,
   title: "Markdown",
+  examples: [MINUTES_EXAMPLE],
   duplicatesPages: true, // ページの中の物は id を指す項目を持たないので、ページを複製できる
   grouping: "none",
   pageFieldsInput, // 直すときは、原文を丸ごとか、1 か所だけ置き換えて受ける

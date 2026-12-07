@@ -508,7 +508,7 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 		t.Fatalf("remove = %s", got)
 	}
 	// 知らせには、読めない物のフォルダへ移した物の訳ごとの数を添える
-	if got := next(t, screen); got != `plugins {"moved":[{"code":"W027","type":"ex2:flow","count":1}],"version":9}` {
+	if got := next(t, screen); got != `plugins {"moved":[{"code":"W027","type":"ex2:flow","owners":["ex2"],"count":1}],"version":9}` {
 		t.Fatalf("event = %s", got)
 	}
 	// 定義から消える（読めなくなったページは読めない物のフォルダへ移り、warning は件数と理由の番号の W032 だけ）

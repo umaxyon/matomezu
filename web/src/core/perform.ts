@@ -16,6 +16,7 @@ import {
   outsideHolds,
   pagesOf,
   putPage,
+  titlesHold,
   withHiddenPagesBack,
 } from "./book"
 import { pageSettles } from "./book-read"
@@ -219,9 +220,9 @@ export function runAction(
   args: unknown,
   ctx: ActionContext,
 ): Done<ActionTarget, unknown> | Declined | null {
-  const named = hidingNamed(action, args)
+  const named = hidingNamed(action, args, ctx.catalog)
   if (named.size > 0 && action.history !== false) return { declined: HIDING_IN_HISTORY(action.id) }
-  const ran = runOwn(action, subject, args, ctx, takesWholeLibrary(action, args))
+  const ran = runOwn(action, subject, args, ctx, takesWholeLibrary(action, args, ctx.catalog))
   if (!isDone(ran)) return ran
   const [was, now] = pagesBetween(action.target, subject, ran.next)
   const declined =
@@ -468,8 +469,12 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
     // アクションは、バックヤードに在るブックの名前を変えない（直すのは、持ち主のプラグインのフォローステップ）
     if (backyardEntryIn(ctx, before.id) && (done.next as Book).title !== before.title)
       return refusedInBackyard("a book in a backyard cannot be renamed")
+    // 同じ入れ物の中の名前の重なりは、ブックの決まりで断る前に、名前が重なる断りにする
+    if (!settles(ctx.catalog, done.next as Book))
+      return ctx.catalog.bookSchema.safeParse(done.next).success && !titlesHold(done.next as Book)
+        ? titleTakenInBook
+        : brokenResult(id, "the shape or the rules of the book")
     // ページのタイプは作ったあと変えない（アクションが替えていたら断る）
-    if (!settles(ctx.catalog, done.next as Book)) return brokenResult(id, "the shape or the rules of the book")
     if (!keepsPageTypes(before, done.next as Book)) return refusedWith(PAGE_TYPE_KEPT)
   }
   if (action.target === "annotations") {
@@ -734,6 +739,15 @@ export const titleTaken = (library: Library, clashes: readonly string[], naming:
     clashes,
     naming,
   )
+
+// ブックの並びかバインダの中で、名前が重なる断り
+const titleTakenInBook: Refused = {
+  ok: false,
+  reason: "refused",
+  kind: TITLE_TAKEN,
+  detail:
+    "a page or binder with the same title is already in the same book or binder (titles do not repeat there); use another title",
+}
 
 // 言語を変えると、その言語で引く名前（システムフォルダ）が、同じフォルダのほかの物と重なる断り
 export const languageTitleTaken = (library: Library, clashes: readonly string[], naming: Naming): Refused =>

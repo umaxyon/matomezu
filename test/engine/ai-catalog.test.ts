@@ -27,3 +27,64 @@ test("索引キーで探さない種類には付かない", () => {
   expect(plain.length).toBeGreaterThan(0)
   for (const s of plain) expect(described(s.id)).toBe(s.aiDescription)
 })
+
+// ページのタイプごとの形（設定の項目・フィールド）は、ページのタイプの全文にだけ見せる（目次とアクションの引数には無い）
+const CATALOG = aiCatalog(ASSEMBLED)
+const TREE = "@matomezu/tree:tree"
+
+test("ページのタイプの全文は、そのタイプの settings と fields（add・update）の形を JSON Schema で持ち、無い形は null。目次の行は id・title・grouping・grows と作例の id だけ", () => {
+  const markdown = CATALOG.pageTypes.find(t => t.id === "@matomezu/markdown:markdown")
+  expect(markdown?.fields.add).toMatchObject({ type: "object", properties: { text: { type: "string" } } })
+  expect(CATALOG.pageTypes.find(t => t.id === "@matomezu/drawing:drawing")?.fields).toEqual({ add: null, update: null })
+  for (const row of CATALOG.index.pageTypes)
+    expect(
+      Object.keys(row)
+        .filter(k => k !== "examples")
+        .sort(),
+    ).toEqual(["grouping", "grows", "id", "title"])
+})
+
+test("ページを足す・直すアクションの引数は、タイプごとの形を持たない（settings と fields は、ページのタイプを読むよう言うだけ）", () => {
+  // page-create-over は利用者だけのアクションで、AI に見せない
+  const keys: Record<string, string[]> = {
+    "page-add": ["settings", "fields"],
+    "page-create": ["settings", "fields"],
+    "worker-page-add": ["settings", "fields"],
+    "page-update": ["settings", "fields"],
+    "pages-update": ["settings"],
+  }
+  for (const [id, held] of Object.entries(keys)) {
+    const args = CATALOG.actions.find(a => a.id === `@matomezu/base:${id}`)?.args as {
+      properties: Record<string, object>
+    }
+    for (const key of held) {
+      const shown = args.properties[key]
+      expect(shown).toMatchObject({ type: "object", description: expect.stringContaining("actions ids") })
+      expect(JSON.stringify(shown)).not.toContain("@matomezu/")
+    }
+  }
+  const book = CATALOG.actions.find(a => a.id === "@matomezu/base:book-create")?.args as object
+  expect(JSON.stringify(book)).not.toContain(TREE)
+})
+
+test("作例は目次に出さず、目次のページのタイプが自分の作例の id を並べ、全文が名前・いつ使うか・英語で組んだページを持つ", () => {
+  const catalog = aiCatalog(ASSEMBLED)
+  const branch = "@matomezu/flowchart:branch"
+  expect("examples" in catalog.index).toBe(false)
+  const whole = catalog.examples.find(e => e.id === branch)!
+  expect(whole.description).toContain("diamond")
+  expect(whole.page).toMatchObject({ id: branch, type: "@matomezu/flowchart:flowchart", title: "Branch" })
+  expect(JSON.stringify(whole.page)).toContain("Receive the request")
+  expect(catalog.index.pageTypes.find(t => t.id === "@matomezu/flowchart:flowchart")?.examples).toEqual([
+    branch,
+    "@matomezu/flowchart:loop",
+  ])
+})
+
+test("物を置かせないシステムフォルダは、目次の行に holdsNothing をデータで持つ（置かせるフォルダは持たない）", () => {
+  const folders = aiCatalog(ASSEMBLED).systemFolders
+  const of = (id: string) => folders.find(f => f.id === id)
+  expect(of("@matomezu/base:scrap-tray")).toMatchObject({ holdsNothing: true })
+  expect(of("@matomezu/base:examples")).toMatchObject({ holdsNothing: true })
+  expect(of("@matomezu/base:documents")).not.toHaveProperty("holdsNothing")
+})
