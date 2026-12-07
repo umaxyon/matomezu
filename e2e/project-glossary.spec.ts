@@ -286,7 +286,7 @@ test("用語提案の書きかけは語ごとに残り、「採用する」「�
   await expect(list.getByRole("button")).toHaveText([/丙語/])
 })
 
-test("用語集のブックを開いていない窓で用語提案のスクリーンを開いても、今の行と、今の用語集との字面の当たりが出る", async ({
+test("用語集のブックを開いていない窓で用語提案のスクリーンを開いても、今の行との差分と、今の用語集との字面の当たりが出る", async ({
   page,
 }) => {
   const project = await newProject(page)
@@ -301,12 +301,19 @@ test("用語集のブックを開いていない窓で用語提案のスクリ�
       { page: glossary.id },
     )
   expect((await add("郵便")).ok).toBe(true)
-  await proposeTerms(page, project, [{ change: "edit", now: "郵便", meaning: "直す", reason: "r" }, added("手紙箱")])
+  await proposeTerms(page, project, [
+    { change: "edit", now: "郵便", meaning: "今の手紙と郵便", reason: "r" },
+    added("手紙箱"),
+  ])
   // 提案の後に足した用語とも照らす
   expect((await add("手紙")).ok).toBe(true)
   const screen = { i: "c9", d: "@matomezu/project-glossary:term-proposals", p: { project: project.id } }
   await page.goto(placeUrl([controlCenterScreen, screen], ["c1", "c9"]))
-  await expect(page.getByRole("region", { name: "郵便", exact: true })).toContainText("今の郵便")
+  const edited = page.getByRole("region", { name: "郵便", exact: true })
+  await expect(edited.getByRole("deletion")).toHaveText("今の郵便")
+  await expect(edited.getByRole("insertion")).toHaveText("今の手紙と郵便")
+  await expect(edited.locator("ins mark")).toHaveText("手紙と")
+  await page.screenshot({ path: "test-results/project-glossary-edit.png" })
   await page.getByRole("navigation", { name: "確認待ち 2" }).getByRole("button", { name: "手紙箱" }).click()
   await expect(page.getByRole("region", { name: "手紙箱" }).getByRole("listitem")).toHaveText(["手紙 — 今の手紙"])
 })

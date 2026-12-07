@@ -96,14 +96,14 @@ const touched = (p: Proposed): string[] => [
   ...(p.change === "edit" || p.change === "remove" ? [`row ${p.now}`] : []),
 ]
 
-// 出したワークルームの今の作業の短い名前（チケットの番号。作業が無い・チケットでない・名前を答えなければ undefined）
-function workLabelIn(ctx: ActionContext, work: { subject: string; id: string } | undefined): string | undefined {
+// 出したワークルームの今の作業の名前（label はチケットの番号、name は題。作業が無い・チケットでない・名前を答えなければ undefined）
+function workNameIn(ctx: ActionContext, work: { subject: string; id: string } | undefined) {
   const { record, find } = ctx
   if (work?.subject !== TICKET_SUBJECT || !record || !find) return undefined
   const found = record(TICKET_SUBJECT, work.id)
   return found === undefined || found === "none"
     ? undefined
-    : ctx.catalog.subjects.get(TICKET_SUBJECT)?.workRecordName?.(found, { record, find })?.label
+    : ctx.catalog.subjects.get(TICKET_SUBJECT)?.workRecordName?.(found, { record, find })
 }
 
 // 確認待ちの語がもう在り、郵便を足さない
@@ -151,14 +151,14 @@ export const TERM_PROPOSE = kit.defineAction({
       const hits = itemHits(item, glossary.page, proposed)
       return { id: item.id, hits: hits.slice(0, HITS_MAX), more: Math.max(0, hits.length - HITS_MAX) }
     }
-    const work = workLabelIn(ctx, room.work)
+    const work = workNameIn(ctx, room.work)
     const proposal: TermProposal = {
       id: ctx.newId(),
       project: args.project,
       book: glossary.book,
       workroom: room.id,
       from: room.name,
-      ...(work ? { work } : {}),
+      ...(work ? { work: work.label, workName: work.name } : {}),
       at: ctx.now,
       items,
     }

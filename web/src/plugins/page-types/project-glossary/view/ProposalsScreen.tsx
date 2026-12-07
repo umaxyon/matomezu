@@ -1,7 +1,7 @@
-// スクリーン「用語提案」を描く: 帯（題と閉じる）の下に、左は確認待ちの語の一覧（古い順）、右は選んだ語（ProposalDetail.tsx）。
+// スクリーン「用語提案」を描く: 帯（題と閉じる）の下に、左は確認待ちの語の一覧（古い順。同じ提案の語を、出したワークルームと作業の下にまとめる）、右は選んだ語（ProposalDetail.tsx）。
 // 選んだ語が決まって一覧から消えると、その場所に来た次の語を選ぶ（末尾だったら 1 つ前）。
 // そうして語が入れ替わった直後は、右を押せなくする（二度押しの 2 回目で、次の語まで決めないため）
-import { useEffect, useState } from "react"
+import { Fragment, useEffect, useState } from "react"
 import { NO_BOOK, pagesOf } from "../../../../plugin-api"
 import {
   NO_BACKYARD_BOOK,
@@ -20,7 +20,7 @@ import { kit } from "../kit"
 import { TERM_PROPOSAL, waitingItems, wordOf } from "../proposal"
 import { TERM_ADOPT, TERM_ADOPT_ALL, TERM_DECLINE } from "../proposal-actions"
 import { TERM_PROPOSALS_SCREEN } from "../screen"
-import { CHANGE_TITLES, type DetailMode, ProposalDetail, useSource } from "./ProposalDetail"
+import { ChangeBadge, type DetailMode, ProposalDetail, SourceFace } from "./ProposalDetail"
 import styles from "./ProposalsScreen.module.css"
 
 // 語が入れ替わってから、右を押せなくしておく時間（ミリ秒。ダブルクリックの間隔）
@@ -39,7 +39,6 @@ function useGlossaryOf(project: string): Readonly<Record<string, unknown>> | und
 
 export function ProposalsScreen() {
   const t = useMessages(kit)
-  const source = useSource()
   const { project } = useScreen(TERM_PROPOSALS_SCREEN).props
   const { close } = useScreens()
   const page = useGlossaryOf(project)
@@ -83,21 +82,31 @@ export function ProposalsScreen() {
           <nav className={styles.list} aria-label={t("To decide {count}", { count: rows.length })}>
             <h3 className={styles.heading}>{t("To decide {count}", { count: rows.length })}</h3>
             {rows.map((r, i) => (
-              <button
-                key={r.key}
-                type="button"
-                className={styles.row}
-                aria-current={r === selected}
-                onClick={() => setPicked({ key: r.key, index: i, paused: false })}
-              >
-                <span className={styles.rowWord}>
-                  <span className={styles.change}>{t(CHANGE_TITLES[r.item.change])}</span>
-                  <EmojiText text={wordOf(r.item)} />
-                </span>
-                <span className={styles.source}>
-                  <EmojiText text={source(r.proposal)} />
-                </span>
-              </button>
+              <Fragment key={r.key}>
+                {r.proposal.id === rows[i - 1]?.proposal.id ? null : (
+                  <div className={styles.group}>
+                    <SourceFace proposal={r.proposal} size={20} />
+                    <EmojiText
+                      text={
+                        r.proposal.work
+                          ? t("{from}, {work}", { from: r.proposal.from, work: r.proposal.work })
+                          : r.proposal.from
+                      }
+                    />
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className={styles.row}
+                  aria-current={r === selected}
+                  onClick={() => setPicked({ key: r.key, index: i, paused: false })}
+                >
+                  <ChangeBadge change={r.item.change} />
+                  <span className={styles.text}>
+                    <EmojiText text={wordOf(r.item)} />
+                  </span>
+                </button>
+              </Fragment>
             ))}
           </nav>
           <fieldset className={styles.details} disabled={paused}>

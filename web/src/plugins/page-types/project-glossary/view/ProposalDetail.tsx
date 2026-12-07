@@ -1,12 +1,13 @@
-// スクリーン「用語提案」の右: 選んだ語の値（意味・分類か代わり）・理由・今の行（直す・外すとき）・今の用語集とほかの確認待ちの語との字面の当たりと、「採用する」「修正」「断る」。
-// 「修正」で値の所だけが入力Form になり（外す提案には出さない）、「断る」で理由（任意）の入力Form が出る。見せて修正しているか断る理由を書いている間は、提案に編集ロックを掛ける。
+// スクリーン「用語提案」の右: 選んだ語のカード。上から、何をどうする提案か、だれから・どの課題、理由、変更（前と後の 2 段の差分。変わらない値は出さない）、今の用語集とほかの確認待ちの語との字面の当たり、「採用する」「修正」「断る」。
+// 「修正」で変更の下に入力Form が出て（外す提案には出さない）、「断る」で理由（任意）の入力Form が出る。見せて修正しているか断る理由を書いている間は、提案に編集ロックを掛ける。
 // 選んでいない語（shown でない）は、修正か断る入力Form を出していれば隠して描き続け（書きかけを残す）、ほかは描かない
 import { type ReactNode, useId, useState } from "react"
 import type { MessageKey } from "../../../../plugin-api"
-import { useActions, useCoreCatalog, useMessages, useUnfinishedText } from "../../../../plugin-api/ui"
+import { useActions, useCoreCatalog, useMessages, useRecords, useUnfinishedText } from "../../../../plugin-api/ui"
 import { refusalMessage } from "../../../base"
 import {
   ActionButton,
+  BirdFaceView,
   EmojiText,
   Field,
   Form,
@@ -31,23 +32,38 @@ import {
 } from "../proposal"
 import { TERM_ADOPT, TERM_ADOPT_ALL, TERM_DECLINE, unadoptableWord } from "../proposal-actions"
 import { CategoryField } from "./CategoryField"
+import { changedSpans } from "./diff"
 import fields from "./GlossaryView.module.css"
-import { MeaningText } from "./MeaningText"
+import { ChangedText, MeaningText } from "./MeaningText"
 import styles from "./ProposalsScreen.module.css"
 
 export type DetailMode = "read" | "change" | "decline"
 
-export const CHANGE_TITLES = {
+const CHANGE_TITLES = {
   add: "change add",
   edit: "change edit",
   remove: "change remove",
   ban: "change ban",
 } as const satisfies Record<ProposalItem["change"], string>
 
-// 出したワークルームの名前と、その時の作業を言う関数
-export function useSource(): (proposal: TermProposal) => string {
+const WORKROOM = "@matomezu/base:workroom"
+
+// 提案の種類の札
+export function ChangeBadge({ change }: { change: ProposalItem["change"] }) {
   const t = useMessages(kit)
-  return ({ from, work }) => (work ? t("{from}, {work}", { from, work }) : from)
+  return (
+    <span className={styles.badge} data-change={change}>
+      {t(CHANGE_TITLES[change])}
+    </span>
+  )
+}
+
+// 提案を出したワークルームの鳥の顔（ワークルームが消えていれば描かない）
+export function SourceFace({ proposal, size }: { proposal: TermProposal; size: number }) {
+  const room = useRecords(WORKROOM, { where: [] }).find(r => r.id === proposal.workroom)
+  return room ? (
+    <BirdFaceView bird={room.bird} {...(room.palette ? { palette: room.palette } : {})} size={size} />
+  ) : null
 }
 
 // 採用すると書かれる値（外す提案と、直す行 row が無いときは undefined）
@@ -80,7 +96,6 @@ export function ProposalDetail({
   page: Readonly<Record<string, unknown>> | undefined
 }) {
   const t = useMessages(kit)
-  const source = useSource()
   const catalog = useCoreCatalog()
   const { perform, performConfirmed } = useActions()
   const [refused, setRefused] = useState<{ key: MessageKey; word?: string } | null>(null)
@@ -133,15 +148,6 @@ export function ProposalDetail({
   if (!shown && mode === "read") return null
   const below = (
     <>
-      <Line label={t("Reason")} text={item.reason} />
-      {row ? (
-        <section className={styles.part}>
-          <h4 className={styles.heading}>{t("In the glossary")}</h4>
-          <Line label={t("Term")} text={row.term} />
-          <Line label={t("Meaning")} text={row.meaning} meaning />
-          <Line label={t("Category")} text={row.category === NO_CATEGORY ? t("No category") : row.category} />
-        </section>
-      ) : null}
       <Hits hits={page ? itemHits(item, page, others) : []} />
       {gone ? <Problem>{t("The term is gone")}</Problem> : null}
       {refused ? (
@@ -159,77 +165,148 @@ export function ProposalDetail({
   )
   return (
     <section className={styles.detail} hidden={!shown} aria-label={wordOf(item)}>
-      {left > 1 ? (
-        <div className={styles.adoptAll}>
+      <div className={styles.top}>
+        <h3 className={styles.word}>
+          <ChangeBadge change={item.change} />
+          <span className={styles.text}>
+            <EmojiText text={wordOf(item)} />
+          </span>
+        </h3>
+        {left > 1 ? (
           <ActionButton disabled={!allowed.adoptAll || !page || sending || writing} onClick={adoptAll}>
             {t("Adopt all {count}", { count: left })}
           </ActionButton>
-        </div>
-      ) : null}
-      <h3 className={styles.word}>
-        <span className={styles.change}>{t(CHANGE_TITLES[item.change])}</span>
-        <EmojiText text={wordOf(item)} />
-        <span className={styles.source}>
-          <EmojiText text={t("from {from}", { from: source(proposal) })} />
-        </span>
-      </h3>
-      {mode === "change" && value ? (
-        <ChangeForm
-          at={at}
-          value={value}
-          categories={categoriesOf(terms)}
-          ready={ready}
-          onAdopt={adopt}
-          onStop={() => to("read")}
-        >
-          {below}
-        </ChangeForm>
-      ) : (
-        <>
-          {value ? <Value value={value} /> : null}
-          {below}
-          {mode === "decline" ? (
-            <DeclineForm at={at} ready={allowed.decline} onDecline={decline} onStop={() => to("read")} />
-          ) : (
-            <div className={styles.buttons}>
-              <ActionButton primary disabled={!ready} onClick={() => adopt()}>
-                {t("Adopt")}
-              </ActionButton>
-              {item.change === "remove" ? null : (
-                <ActionButton disabled={!ready} onClick={() => to("change")}>
-                  {t("Change")}
+        ) : null}
+      </div>
+      <div className={styles.source}>
+        <SourceFace proposal={proposal} size={32} />
+        <Named label={t("From whom")} text={proposal.from} />
+        {proposal.work ? (
+          <Named label={t("For which work")} text={[proposal.work, proposal.workName ?? ""].join(" ").trim()} />
+        ) : null}
+      </div>
+      <div className={styles.content}>
+        <Part label={t("Reason")} text={item.reason} />
+        <Changes item={item} row={row} />
+        {mode === "change" && value ? (
+          <ChangeForm
+            at={at}
+            value={value}
+            categories={categoriesOf(terms)}
+            ready={ready}
+            onAdopt={adopt}
+            onStop={() => to("read")}
+          >
+            {below}
+          </ChangeForm>
+        ) : (
+          <>
+            {below}
+            {mode === "decline" ? (
+              <DeclineForm at={at} ready={allowed.decline} onDecline={decline} onStop={() => to("read")} />
+            ) : (
+              <div className={styles.buttons}>
+                <ActionButton primary disabled={!ready} onClick={() => adopt()}>
+                  {t("Adopt")}
                 </ActionButton>
-              )}
-              <ActionButton danger disabled={!allowed.decline || sending} onClick={() => to("decline")}>
-                {t("Decline")}
-              </ActionButton>
-            </div>
-          )}
-        </>
-      )}
+                {item.change === "remove" ? null : (
+                  <ActionButton disabled={!ready} onClick={() => to("change")}>
+                    {t("Change")}
+                  </ActionButton>
+                )}
+                <ActionButton danger disabled={!allowed.decline || sending} onClick={() => to("decline")}>
+                  {t("Decline")}
+                </ActionButton>
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </section>
   )
 }
 
-// 「名前: 文」の 1 行（空の文は出さない）。meaning は用語の意味の文か
-function Line({ label, text, meaning = false }: { label: string; text: string; meaning?: boolean }) {
-  if (text === "") return null
+// 小さな見出しと、その下の名前
+function Named({ label, text }: { label: string; text: string }) {
   return (
-    <p className={styles.line}>
+    <div className={styles.named}>
       <span className={styles.label}>{label}</span>
-      <span className={styles.text}>{meaning ? <MeaningText text={text} /> : <EmojiText text={text} />}</span>
-    </p>
+      <strong>
+        <EmojiText text={text} />
+      </strong>
+    </div>
   )
 }
 
-function Value({ value }: { value: Adopted }) {
+// 見出しと、その下の文（空の文は出さない）
+function Part({ label, text }: { label: string; text: string }) {
+  if (text === "") return null
+  return (
+    <div className={styles.part}>
+      <h4 className={styles.label}>{label}</h4>
+      <div className={styles.text}>
+        <EmojiText text={text} />
+      </div>
+    </div>
+  )
+}
+
+// 提案で変わる値（row は今の行。直す・外す提案で、行が無ければ何も出さない）
+function Changes({ item, row }: { item: ProposalItem; row: Term | undefined }) {
   const t = useMessages(kit)
-  if ("word" in value) return <Line label={t("Instead")} text={value.instead} />
+  const categoryOf = (category: string) => (category === NO_CATEGORY ? t("No category") : category)
+  if (item.change === "ban") return <Part label={t("Instead")} text={item.instead} />
+  if (item.change === "add")
+    return (
+      <>
+        <Diff label={t("Meaning")} after={item.meaning} meaning />
+        <Diff label={t("Category")} after={categoryOf(item.category)} />
+      </>
+    )
+  if (!row) return null
+  if (item.change === "remove") return <Diff label={t("Meaning")} before={row.meaning} meaning />
+  const next = editedRow(item, row)
+  const changed = (field: string) => t("Changed {field}", { field })
   return (
     <>
-      <Line label={t("Meaning")} text={value.meaning} meaning />
-      <Line label={t("Category")} text={value.category === NO_CATEGORY ? t("No category") : value.category} />
+      <Diff label={changed(t("Term"))} before={row.term} after={next.term} />
+      <Diff label={changed(t("Meaning"))} before={row.meaning} after={next.meaning} meaning />
+      <Diff label={changed(t("Category"))} before={categoryOf(row.category)} after={categoryOf(next.category)} />
     </>
+  )
+}
+
+// 前の文と後の文の 2 段の差分（空の文の段は出さず、同じ文なら何も出さない）。両方在れば、変わった所を濃くする。meaning は用語の意味の文か
+function Diff({
+  label,
+  before = "",
+  after = "",
+  meaning = false,
+}: {
+  label: string
+  before?: string
+  after?: string
+  meaning?: boolean
+}) {
+  if (before === after) return null
+  const spans = before === "" || after === "" ? { before: [], after: [] } : changedSpans(before, after)
+  const Text = meaning ? MeaningText : ChangedText
+  return (
+    <div className={styles.part}>
+      <h4 className={styles.label}>{label}</h4>
+      <div className={styles.diff}>
+        {before === "" ? null : (
+          <del className={styles.before}>
+            <Text text={before} changed={spans.before} />
+          </del>
+        )}
+        {after === "" ? null : (
+          <ins className={styles.after}>
+            <Text text={after} changed={spans.after} />
+          </ins>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -244,7 +321,7 @@ function Hits({ hits }: { hits: readonly Hit[] }) {
   }
   return (
     <section className={styles.part}>
-      <h4 className={styles.heading}>{t("Similar words")}</h4>
+      <h4 className={styles.label}>{t("Similar words")}</h4>
       <ul className={styles.hits}>
         {hits.map(hit => (
           <li key={`${hit.in} ${hit.word} ${hit.from ?? ""}`}>
