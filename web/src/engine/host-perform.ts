@@ -343,7 +343,7 @@ function touchedIn(
 }
 
 // アクションで変わったページの、前 from（無かったページは undefined）と後 to と、知らせに書く場所 at。
-// ブックの中のページは、前のブック before と変わったブック changed から、ブックの外のページは、前の表 was と後の表 now から見る（変わらなかったページは入れない）
+// ブックの中のページは、前のブック before と変わったブック changed から、ブックの外のページは、前の表 was と後の表 now から見る（変わらなかったページと隠しページは入れない）
 function changedPages(
   before: Readonly<Record<string, Book>>,
   changed: readonly Book[],
@@ -362,7 +362,7 @@ function changedPages(
     if (to === was.pages[id] || to?.kind !== "page" || bookIdOf(now.folders, id) !== undefined) return []
     return [{ from: pageIn(was.pages, id), to, at: `page ${idInText(id)}` }]
   })
-  return [...inBooks, ...outside]
+  return [...inBooks, ...outside].filter(({ to }) => !to.hidden)
 }
 
 // 中身をずらした可変ページ（ページの shift が変わった）があれば、AI への知らせ（位置が変わったので読み直す）

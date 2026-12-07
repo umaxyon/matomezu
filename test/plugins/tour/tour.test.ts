@@ -143,7 +143,7 @@ test("base 以外のプラグインが足しても、郵便箱は 200 通まで�
   set({
     ...w,
     records: { ...w.records, [MAIL.id]: Object.fromEntries(old.map(m => [m.id, m])) },
-    counters: { ...w.counters, [MAIL.id]: { mail: 200 } },
+    counters: { ...w.counters, [MAIL.id]: { mail: 201 } },
   })
   expect(offer()).toMatchObject({ ok: true })
   expect(mails()).toHaveLength(200)
