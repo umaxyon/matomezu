@@ -883,9 +883,15 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       commit({ window: win })
       return currentStageOf(win.screens.find(s => s.id === opened.id) ?? {})
     },
-    keepScreen: at => {
+    keepTransientScreen: at => {
       const screen = screenAt(getState().window, at)
       if (screen?.transient) withWindow(win => markedTransient(win, catalog, screen.id, false))
+    },
+    closeTransientScreen: at => {
+      const screen = screenAt(getState().window, at)
+      if (!screen?.transient) return
+      withWindow(win => closeScreen(win, catalog, screen.id))
+      actions.keepTransientScreen(screen.id)
     },
     showScreen: def => {
       const id = latestScreenOf(getState().window, def)

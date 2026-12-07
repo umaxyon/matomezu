@@ -273,8 +273,8 @@ export function placeAt(catalog: CoreCatalog, library: Library, win: WindowState
   }
   // 場所に無くても残すスクリーン: 最初から開いているスクリーンの定義の物が場所に 1 枚も無ければ今の物を、ステージを並べるスクリーンが場所に 1 枚も無ければ今の 1 枚を（開いていたブックを後ろに残す）
   const kept: OpenedScreen[] = []
-  // ステージを並べるスクリーンは、いちばん最近カレントにした物を残す
-  const recent = recentBookScreen(win)
+  // ステージを並べるスクリーンは、いちばん最近カレントにした物を残す（一時スクリーンは残さないので、選ばない）
+  const recent = recentBookScreen({ screens: win.screens.filter(s => !s.transient), order: win.order })
   for (const s of win.screens) {
     if (s.transient || screens.some(x => x.id === s.id)) continue
     const have = [...kept, ...screens]
