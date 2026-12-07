@@ -29,6 +29,7 @@ integration（main から生やした、取り込み用のブランチ）に入�
 - `integrated` があれば、integrated と同じにする
 - unrun 以外の kind で `unrun` があれば、unrun と同じにする
 - `flakyAgain` があれば、main_manager に送る
+- `unexported` があれば、main_manager に送る（プロジェクト用語集を `conventions/glossary.md` に書き出せていない）
 - passed で、`pushed.ok` が false か、`rebuilt` に失敗の行があれば、main_manager に送る（`rebuilt` が無いのは作り直す物が無かった回で、送らない）
 - passed で `cases` が true なら、main_manager に「指摘改善事例が増えた。判断の基準を直して」と送る
 
