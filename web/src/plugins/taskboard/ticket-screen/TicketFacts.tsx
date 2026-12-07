@@ -1,10 +1,11 @@
 // チケットスクリーンの左の枠の項目: 題と値の組・チケットの名前（鉛筆で直す）・段を選ぶスライダー（優先度・チケットボリューム）
-import { type KeyboardEvent, useState } from "react"
+import { useState } from "react"
 import { useMessages } from "../../../plugin-api/ui"
 import { IconButton, TextField } from "../../base/ui"
 import { PencilIcon } from "../icons"
 import { kit } from "../kit"
 import { TICKET_NAME_MAX } from "../ticket"
+import { useNameKeys } from "../useNameKeys"
 import styles from "./TicketScreen.module.css"
 
 export function Fact({ name, children }: { name: string; children: React.ReactNode }) {
@@ -17,7 +18,7 @@ export function Fact({ name, children }: { name: string; children: React.ReactNo
 }
 
 // チケットの名前: 鉛筆で直す。Enter かフォーカスが外れたら決め、Esc でやめる。空なら元の名前に戻す
-export function NameField({
+export function TicketNameField({
   name,
   canEdit,
   onEditing,
@@ -30,14 +31,11 @@ export function NameField({
 }) {
   const t = useMessages(kit)
   const [draft, setDraft] = useState<string | null>(null)
-  const finish = (save: boolean) => {
-    if (save && draft !== null && draft.trim() !== "" && draft.trim() !== name) onRename(draft.trim())
+  const { onKeyDown, endOf } = useNameKeys("revert")
+  const finish = () => {
+    if (endOf() === "commit" && draft !== null && draft.trim() !== "" && draft.trim() !== name) onRename(draft.trim())
     setDraft(null)
     onEditing(false)
-  }
-  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && !e.nativeEvent.isComposing) finish(true)
-    if (e.key === "Escape") finish(false)
   }
   return (
     <div className={styles.titleRow}>
@@ -66,8 +64,8 @@ export function NameField({
           maxLength={TICKET_NAME_MAX}
           value={draft}
           onChange={e => setDraft(e.target.value)}
-          onKeyDown={onKey}
-          onBlur={() => finish(true)}
+          onKeyDown={onKeyDown}
+          onBlur={finish}
         />
       )}
     </div>
