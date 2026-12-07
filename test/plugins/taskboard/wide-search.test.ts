@@ -94,6 +94,7 @@ test("ストーリーの選びは、そのストーリーのチケットに当�
     number: 1,
     name: id,
     body: "",
+    prompt: "",
     closed: false,
     pos: { x: 0, y: 0 },
     links: [],
