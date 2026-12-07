@@ -18,8 +18,12 @@
   -webkit-user-select: none;
   user-select: none;
 }
-.title {
+.tools {
   flex: 1;
+  margin-inline-start: 12px;
+}
+.title {
+  flex: none;
   margin: 0;
   font-size: 14px;
   font-weight: 600;

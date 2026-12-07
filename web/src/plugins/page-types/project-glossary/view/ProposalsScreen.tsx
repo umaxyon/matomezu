@@ -82,7 +82,10 @@ export function ProposalsScreen() {
     <div className={styles.screen}>
       <div className={styles.band}>
         <h2 className={styles.title}>{t("Term proposals")}</h2>
-        <ToolSwitch tipSide="below" tipAlign="end" />
+        {/* 右上にはしおりがぶら下がるので、切り替えは題の右に置く */}
+        <div className={styles.tools}>
+          <ToolSwitch tipSide="below" tipAlign="start" />
+        </div>
         <IconButton label={t("Close")} onClick={close}>
           ×
         </IconButton>
