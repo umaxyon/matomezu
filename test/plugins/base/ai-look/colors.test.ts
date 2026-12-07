@@ -5,8 +5,9 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { Glob } from "bun"
 import { placeableOf } from "../../../../web/src/core/def/page-type"
+import type { Warning } from "../../../../web/src/core/warnings"
 import { PAGE_THEME, themeFits } from "../../../../web/src/plugins/base"
-import { AI_COLORS_CHECK, aiColorsOfPage, NO_AI_COLORS } from "../../../../web/src/plugins/base/ai-look"
+import { aiColorsOfPage, AI_COLORS_CHECK as CHECK, NO_AI_COLORS } from "../../../../web/src/plugins/base/ai-look"
 import { CORE_CATALOG } from "../../../support"
 
 // 既定だけでは置けないアイテムの項目
@@ -68,8 +69,11 @@ test("アイテムの aiPaint が読む CSS 変数は、どれもそのプラグ
   expect(checked).toBeGreaterThan(5)
 })
 
-test("計算できない書き方の色を持つテーマでは、色が unknown になるアイテムとそのテーマの組を、テーマの持ち主の warning（W038）にする", () => {
-  expect(AI_COLORS_CHECK(CORE_CATALOG)).toEqual([])
+// 色の確かめ（AI_COLORS_CHECK）の warning
+const check = (catalog: unknown) => CHECK(catalog as never) as Warning[]
+
+test("計算できない書き方の色を持つテーマでは、色が unknown になるアイテムとそのテーマの組を、値を書いたテーマの持ち主の warning（W038）にする", () => {
+  expect(check(CORE_CATALOG)).toEqual([])
   const [first] = CORE_CATALOG.themes.values()
   const id = "@test/hsl:hsl"
   const hsl = {
@@ -79,10 +83,33 @@ test("計算できない書き方の色を持つテーマでは、色が unknown
     base: Object.fromEntries(Object.keys(first?.base ?? {}).map(k => [k, "hsl(0 0% 50%)"])),
     tokens: {},
   }
-  const found = AI_COLORS_CHECK({
+  const found = check({
     ...CORE_CATALOG,
     themes: new Map([...CORE_CATALOG.themes, [id, hsl as never]]),
   } as never)
   expect(found.length).toBeGreaterThan(0)
-  expect(found.every(w => w.code === "W038" && w.plugin === "@test/hsl" && w.params.theme === id)).toBe(true)
+  expect(found.filter(w => !(w.code === "W038" && w.plugin === "@test/hsl" && w.params.theme === id))).toEqual([])
+})
+
+test("アイテムのプラグインが宣言したテーマキーの値が計算できないなら、そのプラグインの warning（W038）。無い CSS 変数を名指す aiPaint はアイテムの持ち主の warning", () => {
+  const LIST = "@matomezu/list:shape-list"
+  const list = CORE_CATALOG.items.get(LIST) as unknown as { aiPaint: object; tokens: readonly { id: string }[] }
+  const hsl = {
+    ...list,
+    tokens: list.tokens.map(t => (t.id === "@matomezu/list:list-text" ? { id: t.id, value: "hsl(0 0% 0%)" } : t)),
+  }
+  expect(hsl.tokens).not.toEqual(list.tokens)
+  const byToken = check({
+    ...CORE_CATALOG,
+    items: new Map<string, unknown>([...CORE_CATALOG.items, [LIST, hsl]]),
+  } as never)
+  expect(byToken.length).toBeGreaterThan(0)
+  expect(byToken.every(w => w.plugin === "@matomezu/list")).toBe(true)
+  const missing = { ...list, aiPaint: { roles: { line: "var(--no-such-var)" } } }
+  const byItem = check({
+    ...CORE_CATALOG,
+    items: new Map<string, unknown>([...CORE_CATALOG.items, [LIST, missing]]),
+  } as never)
+  expect(byItem.length).toBeGreaterThan(0)
+  expect(byItem.every(w => w.plugin === "@matomezu/list" && w.params.item === LIST)).toBe(true)
 })

@@ -6,14 +6,14 @@
 import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
 import { pageType } from "../../../core/core-catalog"
 import type { ConnectorData, ShapeData, ShapeItemDef } from "../../../core/def/item"
-import { placeableOf } from "../../../core/def/page-type"
+import { type PageTypeDef, placeableOf } from "../../../core/def/page-type"
 import { ownTokenVarName, type TokenDef, tokenVarName } from "../../../core/def/theme"
 import { splitId } from "../../../core/names"
 import { connectorsOf, type ItemPage, walkShapes } from "../../../core/placed"
 import type { Page } from "../../../core/schema/book"
 import type { Shades } from "../../../core/theme"
-import { warning } from "../../../core/warnings"
-import { itemThemeTokens, NO_ITEM_THEME, PAGE_THEME, pageTokens } from "../book-look/look"
+import { type Warning, warning } from "../../../core/warnings"
+import { itemThemeTokens, NO_ITEM_THEME, PAGE_THEME, pageTokens, tokenDefsOf } from "../book-look/look"
 import { themeFits } from "../book-look/theme-types"
 import { NO_SHAPE_DEF, shapeDefOf } from "../place/placed"
 import { searchableOf } from "../search/search"
@@ -179,11 +179,11 @@ export function itemAiColors(catalog: CoreCatalog, page: ItemPage, setting: (id:
 // 役ごとの描く色の CSS の書き方（ビューと同じ）
 export type PaintRoles = Partial<Record<PaintRole, string>>
 
-// プレゼンテーションが描く物（木の節など）のうち、要素に CSS 変数 own を置いて既定と違う色で描くかもしれない物の 1 つ: id と、種類 kind（kinds の名前）
+// プレゼンテーションが描く物（木の節など）のうち、要素に CSS 変数 own（置かなければ空）を置いて既定と違う色で描くかもしれない物の 1 つ: id と、種類 kind（kinds の名前）
 export interface PresentationPaint {
   id: string
   kind: string
-  own: Readonly<Record<string, string>> | undefined
+  own: Readonly<Record<string, string>>
 }
 
 // プラグイン owner のプレゼンテーションが描くページ page の描いた色: ページに描く種類 kinds（名前 → 役ごとの描く色）の既定の色を 1 回と、
@@ -203,7 +203,7 @@ export function presentationAiColors(
   const overrides: Record<string, AiPaint> = {}
   for (const p of painted) {
     const roles = kinds[p.kind]
-    if (!roles || !p.own) continue
+    if (!roles) continue
     const paint = paintOf({ roles }, owner, base, p.own)
     if (!samePaint(paint, defaults[p.kind] as AiPaint)) overrides[p.id] = paint
   }
@@ -221,26 +221,70 @@ export function aiColorsWithin(page: ItemPage, colors: AiColors, keep: (id: stri
   return { ...colors, defaults, overrides }
 }
 
+// 役ごとの描く色の書き方 roles を、テーマの値 tokens（明暗の両方）で計算したとき、計算できない値を持つテーマキーの id（色の書き方でない値）。
+// 計算できないのに、そうした値が無いとき（代わりの無い var が無い CSS 変数を名指した）は NO_TOKEN
+const NO_TOKEN = ""
+function unreadableTokens(roles: PaintRoles, owner: string, tokens: Tokens): Set<string> {
+  const byVar = new Map<string, string>()
+  for (const id of Object.keys(tokens)) {
+    byVar.set(tokenVarName(id), id)
+    if (splitId(id).owner === owner) byVar.set(ownTokenVarName(id), id)
+  }
+  const found = new Set<string>()
+  for (const shade of SHADES) {
+    const vars = varsOf(tokens, {}, owner, shade)
+    for (const css of Object.values(roles)) {
+      const seen: string[] = []
+      const tracing: CssVars = name => {
+        seen.push(name)
+        return vars(name)
+      }
+      if (parseCssColor(css, tracing) !== COLOR_UNKNOWN) continue
+      const names = seen.filter(name => {
+        const value = vars(name)
+        if (value === undefined) return false // 代わりの書き方を持つ var もあるので、無い変数だけでは決めない
+        return (
+          !value.includes("var(") &&
+          !/^-?[\d.]+%$/.test(value.trim()) &&
+          parseCssColor(value, () => undefined) === COLOR_UNKNOWN
+        )
+      })
+      if (names.length === 0) found.add(NO_TOKEN)
+      for (const name of names) found.add(byVar.get(name) ?? NO_TOKEN)
+    }
+  }
+  return found
+}
+
+// テーマ theme で描くページのタイプ type の、テーマキー id の値を書いた者（値を引く順と同じ）: テーマの上書きか共通のテーマキーならテーマの持ち主、
+// 宣言の themeValues か既定の値なら宣言したプラグイン、共通のテーマキーに従う宣言（fallback）ならテーマの持ち主
+function tokenWriter(catalog: CoreCatalog, type: PageTypeDef, theme: string, id: string): string {
+  const def = catalog.themes.get(theme)
+  const decl = tokenDefsOf(catalog, type).find(t => t.id === id)
+  const byTheme =
+    def?.tokens?.[id] !== undefined ||
+    (def !== undefined && id in def.base) ||
+    (decl !== undefined && decl.themeValues?.[theme as never] === undefined && "fallback" in decl)
+  return splitId(byTheme ? theme : id).owner ?? ""
+}
+
 // AI に見せる色が計算できない（unknown）アイテムとテーマの組（W038）: ページのタイプに置けるアイテムの aiPaint を、そのタイプに合うテーマの値で既定の色にして確かめる。
-// どのテーマでも計算できないアイテムはアイテムの持ち主の warning、一部のテーマでだけ計算できないならテーマの持ち主の warning
+// warning は、計算できない値を書いた者（テーマの持ち主か、テーマキーを宣言したプラグイン）のもの。aiPaint が無い CSS 変数を名指すなら、アイテムの持ち主のもの
 export const AI_COLORS_CHECK: CatalogCheckDef = catalog => {
-  const failed = new Map<string, Set<string>>() // アイテムの id → 計算できないテーマ
-  const tried = new Map<string, Set<string>>() // アイテムの id → 確かめたテーマ
+  const found = new Map<string, Warning>()
   for (const type of catalog.pageTypes.values())
     for (const theme of catalog.themes.keys()) {
       if (!themeFits(catalog, type.id, theme)) continue
       const tokens = pageTokens(catalog, { type: type.id, settings: { [PAGE_THEME.id]: theme } } as unknown as Page)
-      for (const id of placeableOf(type)) {
-        const def = catalog.items.get(id)
+      for (const item of placeableOf(type)) {
+        const def = catalog.items.get(item)
         if (!def?.aiPaint) continue
-        tried.set(id, (tried.get(id) ?? new Set()).add(theme))
-        const paint = paintOf(def.aiPaint as AiPaintDef<never>, splitId(id).owner ?? "", tokens, {})
-        if (Object.values(paint).includes(COLOR_UNKNOWN)) failed.set(id, (failed.get(id) ?? new Set()).add(theme))
+        const owner = splitId(item).owner ?? ""
+        for (const token of unreadableTokens(def.aiPaint.roles, owner, tokens)) {
+          const plugin = token === NO_TOKEN ? owner : tokenWriter(catalog, type, theme, token)
+          found.set(`${plugin} ${item} ${theme}`, warning("W038", plugin, { item, theme }))
+        }
       }
     }
-  return [...failed].flatMap(([item, themes]) =>
-    themes.size === tried.get(item)?.size
-      ? [warning("W038", splitId(item).owner ?? "", { item, theme: "any theme" })]
-      : [...themes].map(theme => warning("W038", splitId(theme).owner ?? "", { item, theme })),
-  )
+  return [...found.values()]
 }

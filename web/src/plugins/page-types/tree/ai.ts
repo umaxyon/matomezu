@@ -1,7 +1,7 @@
 // AI に見せる、木の描いた結果（read_page に添える。base の aiTruncated と aiColors）: 文字が全部は出ない節と、節と線の描いた色。
 // 節の大きさは w・h でなく選び方（size.ts）で決まるので、直すアクションは node-update で選び方を替える（根は node-update で替えられないので添えない）
 import type { CoreCatalog, ItemPage } from "../../../plugin-api"
-import { type AiColors, type AiTruncated, pageContext, presentationAiColors } from "../../base"
+import { type AiColors, type AiTruncated, ownedPiece, pageContext, presentationAiColors } from "../../base"
 import { kit } from "./kit"
 import { nodeCaptionTruncated } from "./layout"
 import { type TreeNode, treeRootOf } from "./node"
@@ -31,10 +31,10 @@ export function treeAiTruncated(catalog: CoreCatalog, page: ItemPage): AiTruncat
     args: { node: n.id, size: sizeShowingAll(n.caption, own) },
   })
   return [
-    ...(nodeCaptionTruncated(root.caption, size) ? [{ id: root.id, parts: ["caption"] }] : []),
+    ...(nodeCaptionTruncated(root.caption, size) ? [{ id: root.id, parts: [ownedPiece(root.id, "caption")] }] : []),
     ...below(root).flatMap(n =>
       nodeCaptionTruncated(n.caption, n.size ?? size)
-        ? [{ id: n.id, parts: ["caption"], fixes: [fix(n, n.size ?? size)] }]
+        ? [{ id: n.id, parts: [ownedPiece(n.id, "caption")], fixes: [fix(n, n.size ?? size)] }]
         : [],
     ),
   ]
@@ -57,8 +57,8 @@ export function treeAiColors(catalog: CoreCatalog, page: ItemPage, setting: (id:
       : {}),
   }
   const painted = [
-    ...(root ? [{ id: root.id, kind: "node", own: nodePaint(root.color) }] : []),
-    ...nodes.map(n => ({ id: n.id, kind, own: nodePaint(n.color) })),
+    ...(root ? [{ id: root.id, kind: "node", own: nodePaint(root.color) ?? {} }] : []),
+    ...nodes.map(n => ({ id: n.id, kind, own: nodePaint(n.color) ?? {} })),
   ]
   return presentationAiColors(catalog, page, setting, kit.id, kinds, painted)
 }

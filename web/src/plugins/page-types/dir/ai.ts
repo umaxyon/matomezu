@@ -1,7 +1,7 @@
 // AI に見せる、ディレクトリ構成図の描いた結果（read_page に添える。base の aiTruncated と aiColors）: 説明が全部は出ない行と、行と罫線の描いた色。
 // 行の位置は中身の入れ子で決まり、形の大きさのように変えられないので、要る大きさは添えない
 import type { CoreCatalog, ItemPage } from "../../../plugin-api"
-import { type AiColors, type AiTruncated, growOf, pageContext, presentationAiColors } from "../../base"
+import { type AiColors, type AiTruncated, growOf, ownedPiece, pageContext, presentationAiColors } from "../../base"
 import { kit } from "./kit"
 import { laidPage } from "./layout"
 
@@ -12,7 +12,7 @@ const rowsOf = (catalog: CoreCatalog, page: ItemPage) =>
 // 説明が … で切れた行と、行が右へ伸びて説明を出さない行
 export function dirAiTruncated(catalog: CoreCatalog, page: ItemPage): AiTruncated[] {
   return (rowsOf(catalog, page)?.rows ?? []).flatMap(r =>
-    r.noteTruncated ? [{ id: r.id, parts: ["description"] }] : [],
+    r.noteTruncated ? [{ id: r.id, parts: [ownedPiece(r.id, "description")] }] : [],
   )
 }
 
