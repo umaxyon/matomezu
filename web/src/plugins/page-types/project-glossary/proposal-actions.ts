@@ -11,6 +11,7 @@ import { plainWord } from "./match"
 import {
   type Adopted,
   AdoptedSchema,
+  consulting,
   editedRow,
   itemHits,
   outcomeLines,
@@ -39,7 +40,7 @@ const TEXT = z.string().trim()
 const REASON = z.string().trim().min(1).describe("Why, in one short line for the user")
 const NOW = TERM.describe("The term as it is in the glossary")
 
-const PROPOSED = z.discriminatedUnion("change", [
+export const PROPOSED = z.discriminatedUnion("change", [
   z.strictObject({
     change: z.literal("add"),
     term: TERM,
@@ -63,12 +64,12 @@ const PROPOSED = z.discriminatedUnion("change", [
     reason: REASON,
   }),
 ])
-type Proposed = z.output<typeof PROPOSED>
+export type Proposed = z.output<typeof PROPOSED>
 
 type Glossary = Extract<ReturnType<typeof glossaryIn>, object>
 
 // 出す語 p を、用語集 glossary の行に結んだ提案の 1 語。全く同じ語が在れば断る（全角・半角などの違いは、字面の当たりで見せる）
-function itemOf(p: Proposed, id: string, glossary: Glossary): ProposalItem | Declined {
+export function itemOf(p: Proposed, id: string, glossary: Glossary): ProposalItem | Declined {
   const terms = termsOf(glossary.page)
   if (p.change === "add")
     return terms.some(t => t.term === p.term)
@@ -88,7 +89,7 @@ function itemOf(p: Proposed, id: string, glossary: Glossary): ProposalItem | Dec
 }
 
 // 出す語 p が触る語（足す・直した後の用語と使わない言葉は照らす形の語、直す・外す行は今の用語）。1 回の中で重なれば断る
-const touched = (p: Proposed): string[] => [
+export const touched = (p: Proposed): string[] => [
   ...(p.change === "ban" ? [`word ${plainWord(p.word)}`] : []),
   ...(p.change === "add" || (p.change === "edit" && p.term !== undefined && p.term !== p.now)
     ? [`term ${plainWord(p.term ?? "")}`]
@@ -205,12 +206,19 @@ function resultsTo(room: unknown, proposal: TermProposal) {
     : []
 }
 
+// 相談中の提案を決めようとしたときの断り
+const CONSULTING: Declined = {
+  declined:
+    "the user asked the AI that proposed the terms about them: they are decided after it answers or the user stops asking",
+  message: kit.message("Waiting for the AI's answer"),
+}
+
 const GONE = (item: string): Declined => ({
   declined: `the item ${item} is not waiting to be decided`,
   message: kit.message("The proposal is gone"),
 })
 
-const waitingItemIn = (proposal: TermProposal | undefined, item: string): ProposalItem | undefined =>
+export const waitingItemIn = (proposal: TermProposal | undefined, item: string): ProposalItem | undefined =>
   proposal?.items.find(i => i.id === item && waiting(i))
 
 // 提案の語 item を、用語集のページ page に書いたページ。as は利用者が修正した値（無ければ提案のまま）
@@ -255,7 +263,7 @@ export function unadoptableWord(page: Readonly<Record<string, unknown>>, proposa
 }
 
 // ITEM は提案の中の語の id
-const ITEM = z.string().min(1)
+export const ITEM = z.string().min(1)
 
 export const TERM_ADOPT = kit.defineAction({
   id: "term-adopt",
@@ -273,6 +281,7 @@ export const TERM_ADOPT = kit.defineAction({
     const proposal = proposalIn(ctx.record?.(TERM_PROPOSAL.id, args.proposal))
     const item = waitingItemIn(proposal, args.item)
     if (!proposal || !item) return GONE(args.item)
+    if (consulting(proposal)) return CONSULTING
     const glossary = glossaryIn(library, proposal.project)
     if (!glossary) return { declined: "the project does not use a project glossary" }
     const written = adoptedPage(glossary.page, item, args.as, ctx.newId)
@@ -306,6 +315,7 @@ export const TERM_ADOPT_ALL = kit.defineAction({
     const proposal = proposalIn(ctx.record?.(TERM_PROPOSAL.id, args.proposal))
     if (!proposal)
       return { declined: "the proposal is not there to be decided", message: kit.message("The proposal is gone") }
+    if (consulting(proposal)) return CONSULTING
     const glossary = glossaryIn(library, proposal.project)
     if (!glossary) return { declined: "the project does not use a project glossary" }
     const written = allAdoptedPage(glossary.page, proposal, ctx.newId)
@@ -333,6 +343,7 @@ export const TERM_DECLINE = kit.defineAction({
   args: z.strictObject({ item: ITEM, reason: TEXT }),
   run: (now, args, ctx) => {
     if (now === "none" || !waitingItemIn(now, args.item)) return GONE(args.item)
+    if (consulting(now)) return CONSULTING
     const { next, done } = settled(now, args.item, { state: "declined", reason: args.reason })
     if (!done) return { next, result: {} }
     return {
@@ -353,6 +364,10 @@ export const TERM_WITHDRAW = kit.defineAction({
     if (now === "none") return { declined: "name the proposal with on.record" }
     if (workroomOfActor(ctx.actor) !== now.workroom)
       return { declined: "only the workroom that proposed the terms takes them back" }
+    if (now.items.some(i => i.consults))
+      return {
+        declined: `the user asked you about these terms, so the user decides them: say with ${kit.name("term-answer")} why a term is better left out`,
+      }
     const taken = new Set(args.items ?? now.items.filter(waiting).map(i => i.id))
     const wrong = [...taken].find(id => !waitingItemIn(now, id))
     if (wrong !== undefined) return GONE(wrong)

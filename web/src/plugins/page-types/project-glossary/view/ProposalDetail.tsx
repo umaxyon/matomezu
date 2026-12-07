@@ -1,20 +1,19 @@
-// スクリーン「用語提案」の右: 選んだ語のカード。上から、何をどうする提案か、だれから・どの課題、理由、変更（前と後の 2 段の差分。変わらない値は出さない）、今の用語集とほかの確認待ちの語との字面の当たり、「採用する」「修正」「断る」。
-// 「修正」で変更の下に入力Form が出て（外す提案には出さない）、「断る」で理由（任意）の入力Form が出る。見せて修正しているか断る理由を書いている間は、提案に編集ロックを掛ける。
+// スクリーン「用語提案」の右: 選んだ語のカード。上から、何をどうする提案か、だれから・どの課題、理由、変更（前と後の 2 段の差分。変わらない値は出さない）、今の用語集とほかの確認待ちの語との字面の当たり、「採用する」「書き換えて採用」「相談する」「断る」。相談のやり取りは変更の下に出す。
+// 「書き換えて採用」で変更の下に入力Form が出て（外す提案には出さない）、「断る」で理由（任意）の入力Form が出る。見せて修正しているか断る理由を書いている間は、提案に編集ロックを掛ける。
 // 選んでいない語（shown でない）は、修正か断る入力Form を出していれば隠して描き続け（書きかけを残す）、ほかは描かない
 import { type ReactNode, useId, useState } from "react"
 import type { MessageKey } from "../../../../plugin-api"
-import { useActions, useCoreCatalog, useMessages, useRecords, useUnfinishedText } from "../../../../plugin-api/ui"
+import { useActions, useCommand, useCoreCatalog, useMessages, useUnfinishedText } from "../../../../plugin-api/ui"
 import { refusalMessage } from "../../../base"
 import {
   ActionButton,
-  BirdFaceView,
   EmojiText,
   Field,
   Form,
   Problem,
   TextArea,
-  TextAround,
   TextField,
+  useAnchorRef,
   useRecordEditLock,
 } from "../../../base/ui"
 import { categoriesOf, NO_CATEGORY, type Term, termsOf } from "../glossary"
@@ -22,48 +21,25 @@ import { kit } from "../kit"
 import type { Hit, Known } from "../match"
 import {
   type Adopted,
+  consulting,
   editedRow,
+  itemAnchor,
   itemHits,
   type ProposalItem,
   TERM_PROPOSAL,
   type TermProposal,
-  WORKROOM_SUBJECT,
-  waiting,
   wordOf,
 } from "../proposal"
-import { TERM_ADOPT, TERM_ADOPT_ALL, TERM_DECLINE, unadoptableWord } from "../proposal-actions"
+import { TERM_ADOPT, TERM_DECLINE } from "../proposal-actions"
 import { CategoryField } from "./CategoryField"
+import { Consults } from "./Consults"
 import { changedSpans } from "./diff"
 import fields from "./GlossaryView.module.css"
 import { ChangedText, MeaningText } from "./MeaningText"
+import { ChangeBadge, SourceFace } from "./ProposalMarks"
 import styles from "./ProposalsScreen.module.css"
 
 export type DetailMode = "read" | "change" | "decline"
-
-const CHANGE_TITLES = {
-  add: "change add",
-  edit: "change edit",
-  remove: "change remove",
-  ban: "change ban",
-} as const satisfies Record<ProposalItem["change"], string>
-
-// 提案の種類の札
-export function ChangeBadge({ change }: { change: ProposalItem["change"] }) {
-  const t = useMessages(kit)
-  return (
-    <span className={styles.badge} data-change={change}>
-      {t(CHANGE_TITLES[change])}
-    </span>
-  )
-}
-
-// 提案を出したワークルームの鳥の顔（ワークルームが消えていれば描かない）
-export function SourceFace({ proposal, size }: { proposal: TermProposal; size: number }) {
-  const room = useRecords(WORKROOM_SUBJECT, { where: [] }).find(r => r.id === proposal.workroom)
-  return room ? (
-    <BirdFaceView bird={room.bird} {...(room.palette ? { palette: room.palette } : {})} size={size} />
-  ) : null
-}
 
 // 採用すると書かれる値（外す提案と、直す行 row が無いときは undefined）
 function adoptedValue(item: ProposalItem, row: Term | undefined): Adopted | undefined {
@@ -83,6 +59,7 @@ export function ProposalDetail({
   mode,
   onMode,
   writing,
+  draft,
 }: {
   proposal: TermProposal
   item: ProposalItem
@@ -90,14 +67,15 @@ export function ProposalDetail({
   shown: boolean
   mode: DetailMode
   onMode: (mode: DetailMode) => void
-  writing: boolean // 同じ提案に、修正か断る理由を書いている途中の語が在るか（在る間は全部採用を押せない）
-  allowed: { adopt: boolean; adoptAll: boolean; decline: boolean } // この語の採用・断るを行えるか（見せていない間は使わない）
+  writing: boolean // 同じ提案に、修正か断る理由を書いている途中の語が在るか（在る間は相談を始められない）
+  draft: string // 書きかけの鍵に入れる、語の id と AI が答えた数
+  allowed: { adopt: boolean; decline: boolean } // この語の採用・断るを行えるか（見せていない間は使わない）
   page: Readonly<Record<string, unknown>> | undefined
 }) {
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
   const { perform, performConfirmed } = useActions()
-  const [refused, setRefused] = useState<{ key: MessageKey; word?: string } | null>(null)
+  const [refused, setRefused] = useState<MessageKey | null>(null)
   const [sending, setSending] = useState(false)
   useRecordEditLock(TERM_PROPOSAL.id, shown && mode !== "read" ? [proposal.id] : [])
   const terms = page ? termsOf(page) : []
@@ -105,11 +83,11 @@ export function ProposalDetail({
   const row = terms.find(r => r.id === rowId)
   const gone = page !== undefined && rowId !== undefined && row === undefined
   const value = adoptedValue(item, row)
-  const at = { proposal: proposal.id, item: item.id }
-  const ready = allowed.adopt && page !== undefined && !gone && !sending
+  const at = { proposal: proposal.id, item: draft }
+  const ready = allowed.adopt && page !== undefined && !gone && !sending && !consulting(proposal)
 
   const failed = (done: Parameters<typeof refusalMessage>[1]) =>
-    setRefused({ key: refusalMessage(catalog, done, kit.message("Could not write")) })
+    setRefused(refusalMessage(catalog, done, kit.message("Could not write")))
   const to = (next: DetailMode) => {
     setRefused(null)
     onMode(next)
@@ -127,18 +105,11 @@ export function ProposalDetail({
     if (!done.ok) failed(done)
     return done.ok
   }
-  // 同じ提案の残りの語を全部採用する。断られたら、採用できない語を添えて知らせる
-  const adoptAll = async () => {
-    setRefused(null)
-    setSending(true)
-    const done = await performConfirmed(TERM_ADOPT_ALL.id, { proposal: proposal.id })
-    setSending(false)
-    if (done.ok) return
-    const key = refusalMessage(catalog, done, kit.message("Could not write"))
-    const word = page ? unadoptableWord(page, proposal) : undefined
-    setRefused(word === undefined ? { key } : { key, word })
-  }
-  const left = proposal.items.filter(waiting).length
+  const anchor = useAnchorRef()
+  const asking = consulting(proposal)
+  const record = { subject: TERM_PROPOSAL.id, id: proposal.id }
+  const anchorId = itemAnchor(proposal.id, item.id)
+  const tell = useCommand("@matomezu/base:tell-ai")
   const decline = (reason: string): boolean => {
     const done = perform(TERM_DECLINE.id, { item: item.id, reason }, { record: proposal.id })
     if (!done.ok) failed(done)
@@ -149,44 +120,32 @@ export function ProposalDetail({
     <>
       <Hits hits={page ? itemHits(item, page, others) : []} />
       {gone ? <Problem>{t("The term is gone")}</Problem> : null}
-      {refused ? (
-        <Problem>
-          {refused.word === undefined ? (
-            t(refused.key)
-          ) : (
-            <TextAround text={t("{word}: {problem}", { problem: t(refused.key) })} part="word">
-              <EmojiText text={refused.word} />
-            </TextAround>
-          )}
-        </Problem>
-      ) : null}
+      {refused ? <Problem>{t(refused)}</Problem> : null}
     </>
   )
   return (
     <section className={styles.detail} hidden={!shown} aria-label={wordOf(item)}>
-      <div className={styles.top}>
+      <div ref={shown && !writing ? anchor(anchorId, record) : undefined}>
         <h3 className={styles.word}>
           <ChangeBadge change={item.change} />
           <span className={styles.text}>
             <EmojiText text={wordOf(item)} />
           </span>
         </h3>
-        {left > 1 ? (
-          <ActionButton disabled={!allowed.adoptAll || !page || sending || writing} onClick={adoptAll}>
-            {t("Adopt all {count}", { count: left })}
-          </ActionButton>
-        ) : null}
-      </div>
-      <div className={styles.source}>
-        <SourceFace proposal={proposal} size={32} />
-        <Named label={t("From whom")} text={proposal.from} />
-        {proposal.work ? (
-          <Named label={t("For which work")} text={[proposal.work, proposal.workName ?? ""].join(" ").trim()} />
-        ) : null}
+        <div className={styles.source}>
+          <SourceFace proposal={proposal} size={32} />
+          <Named label={t("From whom")} text={proposal.from} />
+          {proposal.work ? (
+            <Named label={t("For which work")} text={[proposal.work, proposal.workName ?? ""].join(" ").trim()} />
+          ) : null}
+        </div>
+        <div className={styles.content}>
+          <Part label={t("Reason")} text={item.reason} />
+          <Changes item={item} row={row} />
+          <Consults proposal={proposal} item={item} />
+        </div>
       </div>
       <div className={styles.content}>
-        <Part label={t("Reason")} text={item.reason} />
-        <Changes item={item} row={row} />
         {mode === "change" && value ? (
           <ChangeForm
             at={at}
@@ -213,7 +172,13 @@ export function ProposalDetail({
                     {t("Change")}
                   </ActionButton>
                 )}
-                <ActionButton danger disabled={!allowed.decline || sending} onClick={() => to("decline")}>
+                <ActionButton
+                  disabled={asking || writing || sending || !tell.enabled}
+                  onClick={() => tell.run({ anchors: [anchorId], record })}
+                >
+                  {t("Consult")}
+                </ActionButton>
+                <ActionButton danger disabled={!allowed.decline || sending || asking} onClick={() => to("decline")}>
                   {t("Decline")}
                 </ActionButton>
               </div>

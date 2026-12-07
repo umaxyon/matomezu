@@ -18,8 +18,12 @@
   -webkit-user-select: none;
   user-select: none;
 }
-.title {
+.tools {
   flex: 1;
+  margin-inline-start: 12px;
+}
+.title {
+  flex: none;
   margin: 0;
   font-size: 14px;
   font-weight: 600;
@@ -44,15 +48,22 @@
   font-size: 13px;
   font-weight: 600;
 }
-/* 同じ提案の語の上の、出したワークルームと作業 */
+/* 同じ提案の語: 出したワークルームの顔と課題の題、全部採用のボタン、語の枠 */
 .group {
+  margin: 14px 8px 0;
+}
+.groupTitle {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 14px 8px 4px;
-  color: var(--skin-text-muted);
-  font-size: 12px;
+  margin-bottom: 6px;
   overflow-wrap: anywhere;
+}
+.rows {
+  margin-top: 8px;
+  overflow: hidden;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
 }
 .row {
   display: flex;
@@ -63,12 +74,14 @@
   padding: 7px 8px;
   border: none;
   border-inline-start: 3px solid transparent;
-  border-radius: 5px;
   background: none;
   color: inherit;
   font: inherit;
   text-align: start;
   cursor: pointer;
+}
+.row + .row {
+  border-top: 1px solid var(--skin-border);
 }
 .row:hover {
   background: var(--skin-btn-hover);
@@ -104,7 +117,68 @@
   margin: 0;
   padding: 20px 24px;
   overflow: auto;
+}
+.cards {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
   border: none;
+}
+/* 相談中の帯 */
+.consulting {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 800px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--skin-warn);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--skin-warn) 12%, var(--skin-surface));
+}
+.consulting > button {
+  flex: none;
+}
+/* 相談 1 つ: 利用者の文は右、AI の答えは左 */
+.consult {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.asked,
+.answerText {
+  max-width: 80%;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--skin-accent-subtle);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.asked {
+  align-self: flex-end;
+}
+.answer {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.answerText {
+  background: var(--skin-surface-muted);
+}
+/* 全部採用の確認ダイアログの語の並び */
+.adopted {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.adopted > li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
 }
 .detail {
   box-sizing: border-box;
@@ -115,23 +189,14 @@
   background: var(--skin-surface-raised);
   box-shadow: var(--skin-shadow-2);
 }
-/* 何をどうする提案か。右端に全部採用 */
-.top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 20px;
-}
-.top > button {
-  flex: none;
-}
+/* 何をどうする提案か */
 .word {
   display: flex;
   align-items: center;
   gap: 12px;
   min-width: 0;
   margin: 0;
+  padding: 16px 20px;
   font-size: 20px;
   font-weight: 700;
   line-height: 1.4;

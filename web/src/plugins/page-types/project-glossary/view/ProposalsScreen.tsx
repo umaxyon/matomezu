@@ -1,40 +1,36 @@
-// スクリーン「用語提案」を描く: 帯（題と閉じる）の下に、左は確認待ちの語の一覧（古い順。同じ提案の語を、出したワークルームと作業の下にまとめる）、右は選んだ語（ProposalDetail.tsx）。
+// スクリーン「用語提案」を描く: 帯（題・道具の切り替え・閉じる）の下に、左は確認待ちの語の一覧（古い順。同じ提案の語を、課題の題と全部採用のボタンの下にまとめる）、右は選んだ語（ProposalDetail.tsx）。
 // 選んだ語が決まって一覧から消えると、その場所に来た次の語を選ぶ（末尾だったら 1 つ前）。
-// そうして語が入れ替わった直後は、右を押せなくする（二度押しの 2 回目で、次の語まで決めないため）
-import { Fragment, useEffect, useState } from "react"
-import { NO_BOOK, pagesOf } from "../../../../plugin-api"
-import {
-  NO_BACKYARD_BOOK,
-  useActions,
-  useAllowedOn,
-  useBackyardBook,
-  useBookById,
-  useMessages,
-  useRecords,
-  useScreen,
-  useScreens,
-} from "../../../../plugin-api/ui"
-import { EmojiText, IconButton } from "../../../base/ui"
-import { isGlossaryPage, PROJECT_INFO_BACKYARD, PROJECT_SUBJECT } from "../glossary"
+// そうして語が入れ替わった直後と、AI が相談に答えた直後は、右を押せなくする（二度押しの 2 回目で、次の語まで決めないため）
+import { useEffect, useState } from "react"
+import { useActions, useAllowedOn, useMessages, useRecords, useScreen, useScreens } from "../../../../plugin-api/ui"
+import { ActionButton, EmojiText, IconButton, ToolSwitch } from "../../../base/ui"
+import { ADOPT_ALL_DIALOG } from "../dialogs"
 import { kit } from "../kit"
-import { TERM_PROPOSAL, waitingItems, wordOf } from "../proposal"
+import { consulting, TERM_PROPOSAL, type TermProposal, waitingItems, wordOf } from "../proposal"
 import { TERM_ADOPT, TERM_ADOPT_ALL, TERM_DECLINE } from "../proposal-actions"
 import { TERM_PROPOSALS_SCREEN } from "../screen"
-import { ChangeBadge, type DetailMode, ProposalDetail, SourceFace } from "./ProposalDetail"
+import { ConsultingBand } from "./Consults"
+import { type DetailMode, ProposalDetail } from "./ProposalDetail"
+import { ChangeBadge, SourceFace } from "./ProposalMarks"
 import styles from "./ProposalsScreen.module.css"
+import { useGlossaryOf } from "./use-glossary"
 
 // 語が入れ替わってから、右を押せなくしておく時間（ミリ秒。ダブルクリックの間隔）
 const PAUSE_MS = 500
 
-// プロジェクト project の用語集のページ（中身が届くまでと、無ければ undefined）。描いている間、ブックの中身を持つ
-function useGlossaryOf(project: string): Readonly<Record<string, unknown>> | undefined {
-  const book = useBackyardBook(PROJECT_INFO_BACKYARD, { subject: PROJECT_SUBJECT, id: project })
-  const { holdContents } = useActions()
-  useEffect(() => (book === NO_BACKYARD_BOOK ? undefined : holdContents([book])), [book, holdContents])
-  const shown = useBookById(book)
-  return shown === NO_BOOK
-    ? undefined
-    : (pagesOf(shown).find(isGlossaryPage) as Readonly<Record<string, unknown>> | undefined)
+// 提案の確認待ちの count 語を全部採用するかを確かめるダイアログを開くボタン（相談中と、書いている途中の語が在る間は押せない）
+function AdoptAllButton({ proposal, count, writing }: { proposal: TermProposal; count: number; writing: boolean }) {
+  const t = useMessages(kit)
+  const { openDialog } = useActions()
+  const allowed = useAllowedOn(TERM_ADOPT_ALL.id, { proposal: proposal.id }).ok
+  return (
+    <ActionButton
+      disabled={!allowed || consulting(proposal) || writing}
+      onClick={() => openDialog(ADOPT_ALL_DIALOG.id, { project: proposal.project, proposal: proposal.id })}
+    >
+      {t("Adopt all {count}", { count })}
+    </ActionButton>
+  )
 }
 
 export function ProposalsScreen() {
@@ -45,21 +41,34 @@ export function ProposalsScreen() {
   const rows = waitingItems(useRecords(TERM_PROPOSAL.id, { where: [{ key: "project", eq: project }] })).map(r => ({
     ...r,
     key: `${r.proposal.id}:${r.item.id}`,
+    answers: (r.item.consults ?? []).filter(c => c.state === "answered").length,
   }))
+  type Row = (typeof rows)[number]
+  const groups = rows
+    .filter((r, i) => r.proposal.id !== rows[i - 1]?.proposal.id)
+    .map(({ proposal }) => ({ proposal, rows: rows.filter(r => r.proposal.id === proposal.id) }))
   const [modes, setModes] = useState<Readonly<Record<string, DetailMode>>>({})
-  const modeOf = (key: string): DetailMode => modes[key] ?? "read"
-  const [picked, setPicked] = useState({ key: "", index: 0, paused: false })
+  // AI が答えた語は、前の入力Form と書きかけを引き継がない（AI が語を差し替えることがある）。相談中は入力Form を出さない
+  const draftOf = (r: Row) => `${r.key}:${r.answers}`
+  const modeOf = (r: Row): DetailMode => (consulting(r.proposal) ? "read" : (modes[draftOf(r)] ?? "read"))
+  const writingIn = (proposal: string) => rows.some(r => r.proposal.id === proposal && modeOf(r) !== "read")
+  const [picked, setPicked] = useState({ key: "", index: 0, answers: 0, paused: false })
   const found = rows.findIndex(r => r.key === picked.key)
   const index = found >= 0 ? found : Math.min(picked.index, rows.length - 1)
   const selected = rows[index]
   // 選んでいる語とその場所を覚える（消えたときに、場所で次の語を選ぶ）
-  if (selected && (selected.key !== picked.key || index !== picked.index))
-    setPicked({ key: selected.key, index, paused: found >= 0 ? picked.paused : picked.key !== "" })
+  const answered = selected?.answers !== picked.answers
+  if (selected && (selected.key !== picked.key || index !== picked.index || answered))
+    setPicked({
+      key: selected.key,
+      index,
+      answers: selected.answers,
+      paused: found >= 0 ? picked.paused || answered : picked.key !== "",
+    })
   const proposal = selected?.proposal.id ?? "-"
   const item = selected?.item.id ?? "-"
   const allowed = {
     adopt: useAllowedOn(TERM_ADOPT.id, { proposal, item }).ok,
-    adoptAll: useAllowedOn(TERM_ADOPT_ALL.id, { proposal }).ok,
     decline: useAllowedOn(TERM_DECLINE.id, { item, reason: "" }, { record: proposal }).ok,
   }
   const { key, paused } = picked
@@ -73,6 +82,10 @@ export function ProposalsScreen() {
     <div className={styles.screen}>
       <div className={styles.band}>
         <h2 className={styles.title}>{t("Term proposals")}</h2>
+        {/* 右上にはしおりがぶら下がるので、切り替えは題の右に置く */}
+        <div className={styles.tools}>
+          <ToolSwitch tipSide="below" tipAlign="start" />
+        </div>
         <IconButton label={t("Close")} onClick={close}>
           ×
         </IconButton>
@@ -81,50 +94,66 @@ export function ProposalsScreen() {
         <div className={styles.body}>
           <nav className={styles.list} aria-label={t("To decide {count}", { count: rows.length })}>
             <h3 className={styles.heading}>{t("To decide {count}", { count: rows.length })}</h3>
-            {rows.map((r, i) => (
-              <Fragment key={r.key}>
-                {r.proposal.id === rows[i - 1]?.proposal.id ? null : (
-                  <div className={styles.group}>
-                    <SourceFace proposal={r.proposal} size={20} />
-                    <EmojiText
-                      text={
-                        r.proposal.work
-                          ? t("{from}, {work}", { from: r.proposal.from, work: r.proposal.work })
-                          : r.proposal.from
+            {groups.map(group => (
+              <section key={group.proposal.id} className={styles.group}>
+                <div className={styles.groupTitle}>
+                  <SourceFace proposal={group.proposal} size={20} />
+                  <EmojiText
+                    text={
+                      group.proposal.work
+                        ? [group.proposal.work, group.proposal.workName ?? ""].join(" ").trim()
+                        : group.proposal.from
+                    }
+                  />
+                </div>
+                {group.rows.length > 1 ? (
+                  <AdoptAllButton
+                    proposal={group.proposal}
+                    count={group.rows.length}
+                    writing={writingIn(group.proposal.id)}
+                  />
+                ) : null}
+                <div className={styles.rows}>
+                  {group.rows.map(r => (
+                    <button
+                      key={r.key}
+                      type="button"
+                      className={styles.row}
+                      aria-current={r === selected}
+                      onClick={() =>
+                        setPicked({ key: r.key, index: rows.indexOf(r), answers: r.answers, paused: false })
                       }
-                    />
-                  </div>
-                )}
-                <button
-                  type="button"
-                  className={styles.row}
-                  aria-current={r === selected}
-                  onClick={() => setPicked({ key: r.key, index: i, paused: false })}
-                >
-                  <ChangeBadge change={r.item.change} />
-                  <span className={styles.text}>
-                    <EmojiText text={wordOf(r.item)} />
-                  </span>
-                </button>
-              </Fragment>
+                    >
+                      <ChangeBadge change={r.item.change} />
+                      <span className={styles.text}>
+                        <EmojiText text={wordOf(r.item)} />
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </section>
             ))}
           </nav>
-          <fieldset className={styles.details} disabled={paused}>
-            {rows.map(r => (
-              <ProposalDetail
-                key={r.key}
-                proposal={r.proposal}
-                item={r.item}
-                page={page}
-                others={rows.filter(o => o !== r).map(o => ({ word: wordOf(o.item), from: o.proposal.from }))}
-                shown={r === selected}
-                allowed={allowed}
-                mode={modeOf(r.key)}
-                onMode={mode => setModes(now => ({ ...now, [r.key]: mode }))}
-                writing={rows.some(o => o.proposal.id === r.proposal.id && modeOf(o.key) !== "read")}
-              />
-            ))}
-          </fieldset>
+          <div className={styles.details}>
+            {consulting(selected.proposal) ? <ConsultingBand proposal={selected.proposal} /> : null}
+            <fieldset className={styles.cards} disabled={paused}>
+              {rows.map(r => (
+                <ProposalDetail
+                  key={r.key}
+                  proposal={r.proposal}
+                  item={r.item}
+                  page={page}
+                  others={rows.filter(o => o !== r).map(o => ({ word: wordOf(o.item), from: o.proposal.from }))}
+                  shown={r === selected}
+                  allowed={allowed}
+                  mode={modeOf(r)}
+                  onMode={mode => setModes(now => ({ ...now, [draftOf(r)]: mode }))}
+                  draft={`${r.item.id}:${r.answers}`}
+                  writing={writingIn(r.proposal.id)}
+                />
+              ))}
+            </fieldset>
+          </div>
         </div>
       ) : (
         <p className={styles.none}>{t("Nothing to decide")}</p>

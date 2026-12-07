@@ -37,9 +37,21 @@ const OutcomeSchema = z.discriminatedUnion("state", [
 ])
 type Outcome = z.output<typeof OutcomeSchema>
 
+// 語への相談 1 つ: 利用者が鳥の道具で付けた伝言かマークの id（note）と、送った時の文と画像の写し（伝言は読むと消えるため。マークの文は空）。
+// asking は答えを待っている、stopped は利用者が頼むのをやめた、answered は AI が答えた（続けて送った分は、最後の 1 つに answer を持つ）
+const ConsultSchema = z.strictObject({
+  note: z.string().min(1),
+  text: z.string(),
+  images: z.array(z.string()).min(1).optional(),
+  state: z.enum(["asking", "stopped", "answered"]),
+  answer: z.string().optional(),
+})
+export type Consult = z.output<typeof ConsultSchema>
+
 const ITEM_BASE = {
   id: z.string().min(1),
   reason: z.string(),
+  consults: z.array(ConsultSchema).min(1).optional(), // 古い順
   outcome: OutcomeSchema.optional(), // 無ければ確認待ち
 }
 // 直す・外すは、用語の行の id（row）と出した時の用語（now）を持ち、直すは変える値だけを持つ
@@ -103,6 +115,16 @@ export function itemHits(
 
 export const waiting = (item: ProposalItem): boolean => item.outcome === undefined
 
+// 語 item の、答えを待っている最後の相談（無ければ undefined）
+export const askingOf = (item: ProposalItem): Consult | undefined =>
+  item.consults?.filter(c => c.state === "asking").at(-1)
+
+// 提案 proposal が相談中か（1 語でも答えを待っていれば、全部の語を決められない）
+export const consulting = (proposal: TermProposal): boolean => proposal.items.some(i => askingOf(i) !== undefined)
+
+// 提案 proposal の語 item に伝言を結び付けるアンカーの id（語の id は提案の中でだけ 1 つなので、提案の id を添える）
+export const itemAnchor = (proposal: string, item: string): string => `${proposal}:${item}`
+
 // 確認待ちの語（出した古い順。同じ提案の中は並べた順）
 export const waitingItems = (
   proposals: readonly TermProposal[],
@@ -136,10 +158,28 @@ export function projectOfWork(
 export const glossaryLine = (project: string, page: Pick<ItemPage, "id">): string =>
   `This project has a project glossary (page ${idInText(page.id)}: the terms to use and the words not to use; read_page with outline lists the terms). When your work needs terms added, changed or removed, propose them all in one go, once your plan is made, with ${kit.name("term-propose")} (project ${idInText(project)}).`
 
+// 参加した AI に添える、ワークルーム workroom の相談中の提案の文（無ければ undefined）
+function consultingText(workroom: string, read: RecordReader): string | undefined {
+  const lines = read.find(kit.name("term-proposal"), [{ key: "workroom", eq: workroom }]).flatMap(r => {
+    const proposal = ProposalSchema.safeParse(r).data
+    return (proposal?.items ?? []).flatMap(i => {
+      const asking = askingOf(i)
+      return proposal && asking
+        ? [
+            `- proposal ${idInText(proposal.id)}, item ${i.id} (${i.change} ${JSON.stringify(wordOf(i))}), note ${asking.note}: ${JSON.stringify(asking.text)}`,
+          ]
+        : []
+    })
+  })
+  return lines.length > 0
+    ? `The user asks you about terms you proposed and cannot decide them until you answer with ${kit.name("term-answer")}:\n${lines.join("\n")}`
+    : undefined
+}
+
 export const TERM_PROPOSAL = kit.defineSubject({
   id: "term-proposal",
   title: "Term proposals",
-  aiDescription: `Terms an AI proposed in one go for a project's glossary with ${kit.name("term-propose")} (items: add, edit, remove a term, or ban: add a word not to use). The user decides each item (its outcome). When all are decided the record is removed and the AI that proposed them is told the results once.`,
+  aiDescription: `Terms an AI proposed in one go for a project's glossary with ${kit.name("term-propose")} (items: add, edit, remove a term, or ban: add a word not to use). The user decides each item (its outcome). When all are decided the record is removed and the AI that proposed them is told the results once. The user may ask the AI that proposed them about an item with a note or a mark to it (its anchor is the proposal's id, a colon and the item's id): the item's consults keep what was asked, and while one is asking, the user cannot decide the proposal until that AI answers with ${kit.name("term-answer")}.`,
   record: ProposalSchema,
   keys: {
     project: { type: "text", of: p => p.project },
@@ -147,6 +187,12 @@ export const TERM_PROPOSAL = kit.defineSubject({
     workroom: { type: "text", of: p => p.workroom },
   },
   boundEntry: "book",
+  annotations: { anchors: p => p.items.filter(waiting).map(i => itemAnchor(p.id, i.id)) },
+  // 語への相談は、提案したワークルームの AI に届ける
+  noteRecipient: record => proposalIn(record)?.workroom,
+  assetsOf: record => ProposalSchema.parse(record).items.flatMap(i => (i.consults ?? []).flatMap(c => c.images ?? [])),
+  aiJoinedWorkroomReads: [kit.name("term-proposal")],
+  aiJoinedWorkroom: consultingText,
   refers: p => [{ subject: WORKROOM_SUBJECT, id: p.workroom }],
   aiBrief: p => `${p.from}: ${p.items.map(i => `${i.change} ${wordOf(i)}`).join(", ")}`,
   aiOrder: p => Date.parse(p.at),

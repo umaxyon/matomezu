@@ -12,6 +12,7 @@ import type { Book } from "../../../web/src/core/schema/book"
 import { screenOfStage, stageToolOf } from "../../../web/src/core/window"
 import { NO_RECIPIENT, NOTE_STAND, noteSendOf, shownRecipient, shownTab } from "../../../web/src/plugins/base/note"
 import { expiryOutlook } from "../../../web/src/plugins/base/note/expiry"
+import { directChoice } from "../../../web/src/plugins/base/note/first-recipient"
 import { NEW_NOTE } from "../../../web/src/plugins/base/note/ids"
 import { pluginValueOf } from "../../../web/src/store/plugin-state"
 import { testPage } from "../../lineup"
@@ -522,4 +523,18 @@ test("参加中の AI がいなければ、「AIに伝える」は押せず、�
   expect(
     perform("@matomezu/base:note-add", { workroom: "w", anchors: [a], text: "x", removeOnRead: false }, ON).ok,
   ).toBe(false)
+})
+
+test("初めの送り先が決まっていれば、管理者がいても個別指示のタブで開き、空室でも無くなっていても替えない。利用者が選び直せば、その送り先", () => {
+  const now = { first: "b", hasAdmin: true, opening: true, rooms: ["a", "b"], occupied: ["a"] }
+  const opened = { workroom: "a" }
+  expect(directChoice(opened, now)).toEqual({ tab: "direct", workroom: "b" })
+  expect(directChoice(opened, { ...now, rooms: ["a"] })).toEqual({ tab: "direct", workroom: "b" })
+  expect(directChoice({ tab: "direct", workroom: "a" }, { ...now, opening: false })).toEqual({
+    tab: "direct",
+    workroom: "a",
+  })
+  expect(directChoice({ tab: "admin", workroom: "a" }, now).tab).toBe("admin")
+  expect(directChoice(opened, { ...now, first: undefined })).toEqual({ tab: "admin", workroom: "a" })
+  expect(directChoice({ workroom: "b" }, { ...now, first: undefined, hasAdmin: false }).workroom).toBe("a")
 })
