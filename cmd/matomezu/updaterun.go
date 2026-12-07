@@ -1,0 +1,84 @@
+package main
+
+// 画面から版を上げる: 常駐が、自分の実行ファイルの matomezu update を切り離して流す。流す中身はここに固定し、画面からは何も受け取らない。
+// update が古い常駐を止めても update は止まらず、出力はファイルに残り、できなかった事があれば、終わりに動いている常駐へ伝える
+
+import (
+	"errors"
+	"io/fs"
+	"net/http"
+	"os"
+	"os/exec"
+	"strings"
+
+	"github.com/umaxyon/matomezu/internal/home"
+)
+
+// updateLogMax は、画面に見せる出力の長さの上限（バイト。超えたら終わりの方を見せる）
+const updateLogMax = 64 << 10
+
+// canRunUpdate は、常駐が版を上げられるか（入れた道具を見分けられるか）
+func canRunUpdate() bool {
+	_, ok := installerFor(os.Getenv(packageDirEnv))
+	return ok
+}
+
+// runUpdate は、保管庫 h の常駐が版を上げる: 自分の実行ファイルの matomezu update を流し、終わりを待つ
+func runUpdate(h *home.Home) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	return runLogged(h.UpdateLogPath(), exe, "update", "--from-screen")
+}
+
+// tellUpdateEnded は、matomezu update の結果 result（done・failed）を、今動いているこの OS の常駐に伝える。常駐が無いか、もう一方の OS の常駐を使っているか、伝えられなければ何もしない
+func tellUpdateEnded(result string) {
+	h, err := openHome()
+	if err != nil {
+		return
+	}
+	if u, err := h.ReadCounterpart(); err != nil || u != nil {
+		return
+	}
+	if s, err := running(h); err == nil && s != nil {
+		_, _ = call(s, http.MethodPost, "api/update/"+result)
+	}
+}
+
+// updateLog は、保管庫 h の常駐が最後に版を上げたときの出力
+func updateLog(h *home.Home) (string, error) {
+	return logTail(h.UpdateLogPath(), updateLogMax)
+}
+
+// runLogged は、プログラムを切り離して起動し、出力をファイル path に書かせて（前の中身は消す）、終わりを待つ。起動できなければ、その訳を書く
+func runLogged(path, name string, args ...string) error {
+	log, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	defer log.Close()
+	cmd := exec.Command(name, args...)
+	cmd.Stdout, cmd.Stderr = log, log
+	cmd.SysProcAttr = detachedHidden()
+	if err := cmd.Start(); err != nil {
+		_, _ = log.WriteString(err.Error() + "\n")
+		return err
+	}
+	return cmd.Wait()
+}
+
+// logTail は、ファイル path の終わりの max バイトまで（無ければ空）
+func logTail(path string, max int) (string, error) {
+	b, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if len(b) > max {
+		b = b[len(b)-max:]
+	}
+	return strings.ToValidUTF8(string(b), ""), nil
+}

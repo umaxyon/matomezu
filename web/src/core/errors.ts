@@ -194,7 +194,6 @@ export const ERRORS = {
   E408: "the server could not tell what would move to the unreadable folder: {status}",
   E409: "this window has no server to ask about updates",
   E410: "the server could not check for updates: {status}",
-  E411: "the server could not ask the workroom {workroom} to update: {status}",
   E412: "this window has no server to ask about other hosts",
   E413: "the server could not do {request} for other hosts: {status}",
   E414: "this window has no server to answer messages waiting for approval",
@@ -212,6 +211,8 @@ export const ERRORS = {
   E426: "this window has no server to uninstall plugins",
   E427: "the server could not uninstall the plugin {id}: {status}",
   E428: "the server could not tell what uninstalling the plugin {id} changes: {status}",
+  E429: "the server could not update matomezu: {status}",
+  E430: "the server could not read the log of the update: {status}",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

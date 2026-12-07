@@ -5,6 +5,7 @@ import {
   imagesAdded,
   pressed,
   withImages,
+  withoutGone,
   written,
 } from "../../../../web/src/plugins/page-types/question/answering"
 
@@ -30,4 +31,13 @@ test("画像を足すと、もう添えている物は重ねずに後ろへ。�
   expect(imagesAdded({ text: "a", images: ["x"] }, ["x", "y"])).toEqual({ text: "a", images: ["x", "y"] })
   expect(imageRemoved({ text: "a", images: ["x", "y"] }, "x")).toEqual({ text: "a", images: ["y"] })
   expect(imageRemoved({ images: ["x"] }, "x")).toBeUndefined()
+})
+
+test("今の選択肢に無い選択肢を答えから外す（無ければ同じ答え。選択肢が無くなれば選択を全部外し、空になれば空の答え）", () => {
+  const options = [{ id: "a" }, { id: "b" }]
+  const kept = { chosen: ["a"], text: "x" }
+  expect(withoutGone(kept, options)).toBe(kept)
+  expect(withoutGone({ chosen: ["a", "z"], text: "x" }, options)).toEqual({ chosen: ["a"], text: "x" })
+  expect(withoutGone({ chosen: ["z"], text: "x" }, undefined)).toEqual({ text: "x" })
+  expect(withoutGone({ chosen: ["z"] }, options)).toEqual({})
 })
