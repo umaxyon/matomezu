@@ -131,6 +131,9 @@ export const ERRORS = {
   E149: "example {id}: in language {lang}, it is not a page of its page type {type} (its shape, the type's rules or a page problem)",
   E150: "action {id}: examples names {example}, which no page type has",
   E151: "example {id}: its page type {type} leaves page-add out (pages of it are made only by its owner's actions), so it could not be copied",
+  E152: 'action {id}: its permission scope names entries with where "hide", so it needs history: false (hiding a page and showing it again do not enter the history)',
+  E153: "action {id}: restores (putting back a step of the history) is only for an action on the library with history: false",
+  E154: "page type {id}: its aiFieldsOutline names {field}, which is not one of its fields",
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",
@@ -183,6 +186,8 @@ export const ERRORS = {
   E334: "plugin {plugin}: pageSettingsPanes has {id}, which is not its own page type",
   E335: "plugin {plugin}: {id} names the right-press buttons as arrangeable, but {other} already does",
   E336: "plugin {plugin}: only built-in plugins may name the right-press buttons as arrangeable ({id})",
+  E337: "plugin {plugin}: only built-in plugins may have actions that put back a step of the history (restores, {id})",
+  E338: "subject {subject}: boundRecords returned a record of the wrong shape",
 
   E401: "the server could not give the data: {status}",
   E402: "the server does not know this browser (run matomezu open in a terminal)",

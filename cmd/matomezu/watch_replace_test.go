@@ -41,3 +41,23 @@ func TestWatchIsReplacedByTheInstalledExecutable(t *testing.T) {
 		t.Fatalf("the same place = %q %v", got, ok)
 	}
 }
+
+// 一度も比べないうちに同じ場所に置き直されても、入れ替わる（常駐につながっている間に更新したとき）
+func TestWatchIsReplacedAtTheSamePlaceBeforeItLooks(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "matomezu")
+	if err := os.WriteFile(path, []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	running := executableAt(path)
+	// 動いている実行ファイルは Windows では上書きできないので、古い物は名前を変えて残す
+	if err := os.Rename(path, path+".old"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("new"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := running.replacedBy(path); !ok || got != path {
+		t.Fatalf("the same place = %q %v", got, ok)
+	}
+}

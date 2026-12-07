@@ -1,0 +1,10 @@
+.code {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.95em;
+}
+/* 濃くする色は、差分の行が --changed で渡す */
+.changed {
+  border-radius: 2px;
+  background: var(--changed);
+  color: inherit;
+}

@@ -3,7 +3,7 @@
 import type { Library, PageRow } from "../../../core/folders"
 import { atOutsidePagePlace, inTrash, NO_OUTERMOST, type Outermost, outermostOf } from "../../../core/folders-tree"
 
-// id のページの表の行を、openablePage（core/library.ts）と同じ決まりで、ページとフォルダの表だけから引く。ゴミ箱の中・並びの行がそろわない物・無いページは undefined
+// id のページの表の行を、openablePage（core/library.ts）と同じ決まりで、ページとフォルダの表だけから引く。ゴミ箱の中・並びの行がそろわない物・無いページは undefined（from は隠しページを除いた状態なので、隠しページは無いページ）
 export function openablePageRow(from: Library, id: string): { outermost: Outermost; row: PageRow } | undefined {
   const outermost = outermostOf(from, id)
   const row = from.pages[id]

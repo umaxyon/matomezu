@@ -127,7 +127,7 @@ test("リリースノートの状態と閉じた時点（completedAt）は、チ
 
 const ai = (workroom: string): Actor => ({ kind: "ai", workroom: { id: workroom } })
 const ADMIN_SET = "@matomezu/base:admin-set"
-// プロジェクト情報のバックヤードに在るブック（id → 名前とページのタイプ）
+// プロジェクト情報のバックヤードに在るブック（id → 名前と、見えるページのタイプ。隠しページで生まれる用語集は数えない）
 const projectInfoBooks = (w: World) => {
   const yard = Object.values(w.folders).find(
     f => f.folderRole === "backyard" && (f as { backyard?: string }).backyard === A("project-info"),
@@ -137,7 +137,10 @@ const projectInfoBooks = (w: World) => {
     return {
       id: r.id,
       title: book?.title,
-      types: (book?.lineup ?? []).map(p => (w.pages[p.id] as { type?: string } | undefined)?.type),
+      types: (book?.lineup ?? []).flatMap(p => {
+        const page = w.pages[p.id] as { type?: string; hidden?: boolean } | undefined
+        return page?.hidden ? [] : [page?.type]
+      }),
     }
   })
 }

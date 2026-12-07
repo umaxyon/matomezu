@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/umaxyon/matomezu/internal/home"
 )
 
 // packageDirEnv は、matomezu の npm の入口が、本体のパッケージのフォルダを子の実行ファイルに伝える環境変数
@@ -34,11 +36,19 @@ func pluginPath(ai, pkg, exe string) (string, error) {
 		return "", fmt.Errorf("unknown AI program %q (%s)", ai, aiClientNames(func(c aiClient) bool { return c.packageFolder != "" }))
 	}
 	ai = c.name
+	// install.ps1 で入れた物は、自分の隣（入口の環境変数は、npm の matomezu から継いだ物のことがある）
+	app := home.AppOf(exe)
+	if app != "" {
+		pkg = app
+	}
 	if pkg != "" {
 		dir := filepath.Join(pkg, c.packageFolder)
 		if isDir(dir) {
 			return dir, nil
 		}
+	}
+	if app != "" {
+		return "", fmt.Errorf("the plugin folder was not found in %s. Run this in PowerShell: %s", app, installAgain)
 	}
 	if real, err := filepath.EvalSymlinks(exe); err == nil {
 		exe = real

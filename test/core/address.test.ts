@@ -80,6 +80,25 @@ test("無いブックを名指すステージは開かない。全部がそう�
   expect(recentBookScreen(on(at([place("gone")])))).toBeUndefined()
 })
 
+test("隠しページを名指すステージは、無いページを名指すのと同じく開かない（ブックを名指さない場所でも、そのブックを開かない）", () => {
+  const { catalog, state } = newStore({ bookScreen: "none" })
+  const now = state.getState()
+  const p1 = now.pages.p1!
+  const library = { pages: { ...now.pages, p1: { ...p1, hidden: true as const } }, folders: now.folders }
+  const place = (page: string) => ({
+    outermost: NO_OUTERMOST,
+    page,
+    binder: null,
+    reference: null,
+    zoom: 1,
+    pan: { x: 0, y: 0 },
+    states: {},
+  })
+  const on = (page: string) => recentBookScreen(placeAt(catalog.core, library, now.window, at([place(page)])))
+  expect(recentBookScreen(placeAt(catalog.core, now, now.window, at([place("p1")])))).toBeDefined()
+  expect([on("gone"), on("p1")]).toEqual([undefined, undefined])
+})
+
 test("場所の倍率は、範囲に収める（URL から 0・負・極端な値・数でない値が来ても）", () => {
   const store = newStore()
   const { catalog, state } = store

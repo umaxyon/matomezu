@@ -51,10 +51,10 @@ test("直して消したレコードを指す物も続けて直し、指して�
   expect(out).toEqual({ changes: [removed("work", "a"), { subject: "memo", id: "m1", record: { id: "m1" } }] })
 })
 
-test("外した形が種類の形に合わなければ、断りの文を返す", () => {
+test("外した形が種類の形に合わなければ、その種類を返す（E338）", () => {
   const records: Records = { room: { a: { id: "a" } }, team: { t: { id: "t", rooms: ["a"] } } }
   const out = boundRecordChanges(catalogOf(ROOM, TEAM), sourceOf(records), [removed("room", "a")])
-  expect(out).toEqual({ refused: "team: boundRecords returned a record of the wrong shape" })
+  expect(out).toEqual({ wrongShape: "team" })
 })
 
 test("同じ書き込みで作った・直したレコードは、その後の値から直す", () => {

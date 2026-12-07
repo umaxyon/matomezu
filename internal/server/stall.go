@@ -69,7 +69,7 @@ func (h *Hub) CheckStalls(now time.Time) error {
 		st.stalled = stalled
 		if stalled && !st.noticed {
 			st.noticed = true
-			h.deliverHost(hostEnvelope{participant: p, text: notice, plugin: plugin})
+			h.deliverHost(hostEnvelope{participant: p, message: engine.HostMessage{Text: notice, Plugin: plugin}})
 		}
 		h.setStallLocked(p, st)
 		if changed {
@@ -122,7 +122,7 @@ func (h *Hub) mergeNudgeLocked(p string, b turnBranch) error {
 	st.mergeNudged = to
 	st.noticed = true
 	h.setStallLocked(p, st)
-	h.deliverHost(hostEnvelope{participant: p, text: notice, plugin: plugin})
+	h.deliverHost(hostEnvelope{participant: p, message: engine.HostMessage{Text: notice, Plugin: plugin}})
 	return nil
 }
 

@@ -22,14 +22,14 @@ import { BINDER_DUPLICATE, BINDER_REMOVE, BINDER_UPDATE } from "./binders"
 import { UNSEEN_REFERENCE } from "./book-duplicate"
 import { lineupIn, NO_LINEUP, showsPageDelete } from "./opened-lineup"
 import { PAGE_ADD } from "./page-add"
-import { PAGE_DUPLICATE, UNRENEWABLE_SHAPE } from "./page-duplicate"
+import { duplicatesPages, PAGE_DUPLICATE, UNRENEWABLE_SHAPE } from "./page-duplicate"
 import { PAGE_REMOVE } from "./page-remove"
 import { PAGE_UPDATE } from "./page-update"
 import { REFERENCE_REMOVE } from "./references"
 
 declare module "../../../core/catalog" {
   interface PageTypeExtras {
-    // ページを複製できるか（無ければ複製できない）。宣言できるのは、ページの中の物の id を指すフィールドが、つなぐものの端と、survivesRenewedIds: false の形の中だけのタイプ（その形のあるページは、複製を断る）
+    // ページを複製できるか（無ければ複製できず、複製のコマンドも出さない）。宣言できるのは、ページの中の物の id を指すフィールドが、つなぐものの端と、survivesRenewedIds: false の形の中だけのタイプ（その形のあるページは、複製を断る）
     duplicatesPages?: boolean
   }
 }
@@ -245,7 +245,7 @@ export function duplicateRefusal(
   return refusalMessage(catalog, done, kit.message("Cannot be duplicated"))
 }
 
-// ページ page を複製して、できたページを開く（断られたらトーストで知らせる）
+// ページ page を複製して、できたページを開く（断られたらトーストで知らせる）。複製を名乗るタイプ（duplicatesPages）のページでだけ出す
 export const PAGE_DUPLICATE_COMMAND = kit.defineCommand({
   id: "page-duplicate",
   performs: [PAGE_DUPLICATE.id],
@@ -260,6 +260,12 @@ export const PAGE_DUPLICATE_COMMAND = kit.defineCommand({
   // エントリとして複製する（ロックしたページも押せる。書庫の行の複製と同じ）
   permissionScope: { entry: "page" },
   when: ctx => lineupIn(ctx) !== NO_LINEUP,
+  accepts: (ctx, args) => {
+    const page = (args as { page: string } | undefined)?.page
+    const lineup = lineupIn(ctx)
+    const found = page === undefined || lineup === NO_LINEUP ? NO_PAGE : findPage(lineup, page)
+    return found === NO_PAGE || duplicatesPages(ctx.catalog, found.page.type)
+  },
 })
 
 // ページ page を消す前に確かめるダイアログを開く（ブックの外のバインダは空にならないので、その最後の 1 枚には出さない）
@@ -310,7 +316,7 @@ export const BINDER_SETTINGS_OPENED = kit.defineCommand({
   when: ctx => openedBinderIn(ctx) !== null,
 })
 
-// バインダ binder を中のページごと複製して、できたバインダを開く
+// バインダ binder を中のページごと複製して、できたバインダを開く。複製を名乗るタイプ（duplicatesPages）のバインダでだけ出す
 export const BINDER_DUPLICATE_COMMAND = kit.defineCommand({
   id: "binder-duplicate",
   performs: [BINDER_DUPLICATE.id],
@@ -323,6 +329,11 @@ export const BINDER_DUPLICATE_COMMAND = kit.defineCommand({
     else a.showToast({ kind: "warn", message: duplicateRefusal(ctx.catalog, done) })
   },
   when: ctx => ctx.book !== NO_BOOK,
+  accepts: (ctx, args) => {
+    const binder = (args as BinderSettingsArgs | undefined)?.binder
+    const found = binder === undefined || ctx.book === NO_BOOK ? NO_BINDER : findBinder(ctx.book, binder)
+    return found === NO_BINDER || duplicatesPages(ctx.catalog, found.pageType)
+  },
 })
 
 // バインダ binder を消す前に確かめるダイアログを開く

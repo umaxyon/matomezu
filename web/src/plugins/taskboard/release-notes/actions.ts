@@ -50,7 +50,10 @@ export const RELEASE_NOTE_WRITE = kit.defineAction({
       found => {
         const book = withBackyardPages(found, PROJECT_INFO.id, ctx)
         if ("declined" in book) return book
-        if (pagesOf(book).some(p => p.type === RELEASE_NOTES_TYPE)) return { book, result: {} }
+        // 隠しページも在ると数える（隠したページを、もう 1 枚足さない）
+        const isNotes = (p: Readonly<Record<string, unknown>>) => p.type === RELEASE_NOTES_TYPE
+        if (pagesOf(book).some(isNotes) || ctx.hiddenPageIn?.(book.id, { type: RELEASE_NOTES_TYPE }))
+          return { book, result: {} }
         const made = pageAddedTo(
           ctx.catalog,
           book,
