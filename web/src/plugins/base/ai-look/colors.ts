@@ -12,10 +12,11 @@ import { connectorsOf, type ItemPage, walkShapes } from "../../../core/placed"
 import type { Page } from "../../../core/schema/book"
 import type { Shades } from "../../../core/theme"
 import { itemThemeTokens, NO_ITEM_THEME, pageTokens } from "../book-look/look"
-import { textColorRef } from "../text/rich"
+import { NO_SHAPE_DEF, shapeDefOf } from "../place/placed"
+import { searchableOf } from "../search/search"
+import { parseRich, textColorRef } from "../text/rich"
 import { type TextColorValues, textColorsOf, USER_TEXT_COLORS } from "../text/text-colors"
-import { COLOR_UNKNOWN, type CssVars, hexOf, over, parseCssColor, type Rgba } from "../utils/css-color"
-import { NO_SHAPE_DEF, shapeDefOf } from "./placed"
+import { COLOR_UNKNOWN, type CssVars, hexOf, over, parseCssColor, type Rgba } from "./css-color"
 
 // 色の役: 塗り・文字・線
 const PAINT_ROLES = ["fill", "text", "line"] as const
@@ -35,7 +36,7 @@ export interface AiColors {
 // アイテムの定義が書く、AI に見せる色: 役ごとの描く色の CSS の書き方（ビューと同じ。var(--テーマキーの名前) や color-mix(…)）と、
 // 置いた物 item の要素に置く CSS 変数（色を当てるときの上書きと、いつも置く物。ビューと同じ関数）
 interface AiPaintDef<D> {
-  roles: Partial<Record<PaintRole, string>>
+  roles: PaintRoles
   vars?(item: D): Readonly<Record<string, string>> | undefined
 }
 
@@ -48,7 +49,7 @@ declare module "../../../core/catalog" {
   }
   interface PresentationExtras {
     // ページ page の描いた色（setting は利用者の設定の項目の値を引く口。無ければ添えない）
-    aiColors?(catalog: CoreCatalog, page: ItemPage, setting: UserSetting): AiColors
+    aiColors?(catalog: CoreCatalog, page: ItemPage, setting: (id: string) => unknown): AiColors
   }
 }
 
@@ -59,7 +60,7 @@ export const NO_AI_COLORS = "none"
 export function aiColorsOfPage(
   catalog: CoreCatalog,
   page: ItemPage,
-  setting: UserSetting,
+  setting: (id: string) => unknown,
 ): AiColors | typeof NO_AI_COLORS {
   const aiColors = catalog.presentations.get(pageType(catalog, page.type).presentation)?.aiColors
   return aiColors ? aiColors(catalog, page, setting) : NO_AI_COLORS
@@ -117,17 +118,16 @@ const paperOf = (tokens: Tokens): AiColor =>
 
 const samePaint = (a: AiPaint, b: AiPaint) => JSON.stringify(a) === JSON.stringify(b)
 
-// 利用者の設定の項目 id の値を引く口
-export type UserSetting = (id: string) => unknown
-
-// ページで使った文字の色（本文に書く名前 → #rrggbb。利用者の上書きを重ねる）: ページの中身に {名前: と書いた色だけ
-function usedTextColors(catalog: CoreCatalog, page: Page, setting: UserSetting): Record<string, string> {
+// ページで使った文字の色（本文に書く名前 → #rrggbb。利用者の上書きを重ねる）: ページの探す文字（プレゼンテーションの search）のうち、装飾を読む物の文字の色だけ
+function usedTextColors(catalog: CoreCatalog, page: Page, setting: (id: string) => unknown): Record<string, string> {
   const viewer = setting(USER_TEXT_COLORS.id) as TextColorValues
-  const written = JSON.stringify(page)
+  const searchable = searchableOf(catalog, page)
+  const pieces = searchable === "none" ? [] : searchable.piecesOf(page, catalog)
+  const used = new Set(
+    pieces.flatMap(p => (p.marks === "rich" ? parseRich(p.text).flatMap(line => line.map(r => r.color)) : [])),
+  )
   return Object.fromEntries(
-    [...textColorsOf(catalog, page, viewer)]
-      .map(([id, hex]) => [textColorRef(id), hex] as const)
-      .filter(([ref]) => written.includes(`{${ref}:`)),
+    [...textColorsOf(catalog, page, viewer)].filter(([id]) => used.has(id)).map(([id, hex]) => [textColorRef(id), hex]),
   )
 }
 
@@ -139,7 +139,7 @@ const ownTokens = (catalog: CoreCatalog, def: ShapeItemDef): TokenDef[] => {
 
 // 置いたアイテムで描くページ page の描いた色: どの深さの形も、つなぐものも。
 // 形の個別のテーマ（定義の themeProp）は、その形を描くテーマの値だけを上書きする（ビューはその形の枠の要素に CSS 変数を置き、中の形はその要素の外に描くので継がない）
-export function itemAiColors(catalog: CoreCatalog, page: ItemPage, setting: UserSetting): AiColors {
+export function itemAiColors(catalog: CoreCatalog, page: ItemPage, setting: (id: string) => unknown): AiColors {
   const base = pageTokens(catalog, page)
   const defaults: Record<string, AiPaint> = {}
   const shapes: Record<string, AiPaint> = {}
@@ -173,30 +173,47 @@ export function itemAiColors(catalog: CoreCatalog, page: ItemPage, setting: User
   return { defaults, shapes, paper: paperOf(base), textColors: usedTextColors(catalog, page, setting) }
 }
 
-// 置いたアイテムでなく、プレゼンテーションが描く物（木の節や線など）の 1 つ: id と、種類 kind（既定の色をまとめる名前）と、役ごとの描く色の CSS の書き方と、要素に置く CSS 変数
-export interface DrawnPaint {
+// 役ごとの描く色の CSS の書き方（ビューと同じ）
+export type PaintRoles = Partial<Record<PaintRole, string>>
+
+// プレゼンテーションが描く物（木の節など）のうち、要素に CSS 変数 own を置いて既定と違う色で描くかもしれない物の 1 つ: id と、種類 kind（kinds の名前）
+export interface PresentationPaint {
   id: string
   kind: string
-  roles: Partial<Record<PaintRole, string>>
-  own?: Readonly<Record<string, string>> | undefined
+  own: Readonly<Record<string, string>> | undefined
 }
 
-// プラグイン owner のプレゼンテーションが描くページ page の描いた色: 種類ごとの既定の色（要素に CSS 変数を置かない色）を 1 回と、それと違う物だけを id ごとに。紙の色と、ページで使う文字の色も
-export function drawnAiColors(
+// プラグイン owner のプレゼンテーションが描くページ page の描いた色: ページに描く種類 kinds（名前 → 役ごとの描く色）の既定の色を 1 回と、
+// painted のうち既定と違う物だけを id ごとに。紙の色と、ページで使う文字の色も
+export function presentationAiColors(
   catalog: CoreCatalog,
   page: ItemPage,
-  setting: UserSetting,
+  setting: (id: string) => unknown,
   owner: string,
-  drawn: readonly DrawnPaint[],
+  kinds: Readonly<Record<string, PaintRoles>>,
+  painted: readonly PresentationPaint[],
 ): AiColors {
   const base = pageTokens(catalog, page)
-  const defaults: Record<string, AiPaint> = {}
+  const defaults = Object.fromEntries(
+    Object.entries(kinds).map(([kind, roles]) => [kind, paintOf({ roles }, owner, base, {})]),
+  )
   const shapes: Record<string, AiPaint> = {}
-  for (const d of drawn) {
-    const def = { roles: d.roles }
-    defaults[d.kind] ??= paintOf(def, owner, base, {})
-    const paint = paintOf(def, owner, base, d.own ?? {})
-    if (!samePaint(paint, defaults[d.kind] as AiPaint)) shapes[d.id] = paint
+  for (const p of painted) {
+    const roles = kinds[p.kind]
+    if (!roles || !p.own) continue
+    const paint = paintOf({ roles }, owner, base, p.own)
+    if (!samePaint(paint, defaults[p.kind] as AiPaint)) shapes[p.id] = paint
   }
   return { defaults, shapes, paper: paperOf(base), textColors: usedTextColors(catalog, page, setting) }
+}
+
+// 描いた色 colors のうち、id が keep の物（read_page で物を指したとき）: 既定と違う物は keep の物だけ、既定は keep の物のアイテムの物だけ
+// （置いたアイテムで描かないページの既定は、物の id から種類を引けないので、そのまま）
+export function aiColorsWithin(page: ItemPage, colors: AiColors, keep: (id: string) => boolean): AiColors {
+  const shapes = Object.fromEntries(Object.entries(colors.shapes).filter(([id]) => keep(id)))
+  const kept = [...walkShapes(page).map(w => w.shape), ...connectorsOf(page)].filter(i => keep(i.id))
+  if (kept.length === 0) return { ...colors, shapes }
+  const items = new Set<string>(kept.map(i => i.item))
+  const defaults = Object.fromEntries(Object.entries(colors.defaults).filter(([item]) => items.has(item)))
+  return { ...colors, defaults, shapes }
 }

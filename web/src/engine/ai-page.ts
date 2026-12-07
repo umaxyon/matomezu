@@ -10,6 +10,7 @@ import {
   type AiDrawn,
   type AiPlaced,
   aiColorsOfPage,
+  aiColorsWithin,
   aiDrawnOfPage,
   aiPlacedOf,
   aiPlacedOfPage,
@@ -31,19 +32,23 @@ export function placedForAi(of: Assembled, book: string): string {
   return JSON.stringify(Object.fromEntries(placed))
 }
 
-// engine.ts の matomezuAiPageLook の中身: ページ 1 枚の、描いた位置と大きさ（placed）・文字が全部は出ない物（truncated）・描いた色（colors）。
-// settings は利用者の設定（JSON。空の文字なら既定）で、文字の色の上書きを読む。読めないページか、プレゼンテーションが答えない物は null
-export function pageLookForAi(of: Assembled, page: string, settings: string): string {
+// engine.ts の matomezuAiPageLook の中身: read_page の答えに足す、ページ 1 枚の描いた位置と大きさ（placed）・文字が全部は出ない物（truncated）・描いた色（colors）。
+// settings は利用者の設定（JSON。空の文字なら既定）で、文字の色の上書きを読む。within は物を指したときの id の並び（JSON。空の文字ならページの全部）。
+// 読めないページか、プレゼンテーションが答えないとき、placed は null、truncated と colors は添えない
+export function pageLookForAi(of: Assembled, page: string, settings: string, within: string): string {
   const catalog = of.catalog.core
   const read = readablePage(catalog, JSON.parse(page), true) as ItemPage | undefined
-  if (!read) return JSON.stringify({ placed: null, truncated: null, colors: null })
+  if (!read) return JSON.stringify({ placed: null })
+  const ids = within === "" ? undefined : new Set(JSON.parse(within) as string[])
+  const keep = (id: string) => ids === undefined || ids.has(id)
   const restored = restoreSettings(settings === "" ? {} : JSON.parse(settings))
+  const placed = aiPlacedOfPage(catalog, read)
   const truncated = aiTruncatedOfPage(catalog, read)
   const colors = aiColorsOfPage(catalog, read, id => userSetting(catalog, restored, id))
   return JSON.stringify({
-    placed: forGo(aiPlacedOfPage(catalog, read)),
-    truncated: truncated === NO_AI_TRUNCATED ? null : truncated,
-    colors: colors === NO_AI_COLORS ? null : colors,
+    placed: placed === NO_AI_PLACED ? null : placed.filter(p => keep(p.id)),
+    ...(truncated === NO_AI_TRUNCATED ? {} : { truncated: truncated.filter(t => keep(t.id)) }),
+    ...(colors === NO_AI_COLORS ? {} : { colors: ids === undefined ? colors : aiColorsWithin(read, colors, keep) }),
   })
 }
 

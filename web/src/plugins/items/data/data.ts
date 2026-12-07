@@ -6,7 +6,7 @@
 import { z } from "zod"
 import type { ShapeEditArgs } from "../../../plugin-api"
 import { captionBodyText, textProps } from "../../base"
-import { captionWidthOf, dataTextCut } from "./areas"
+import { captionWidthOf, dataTruncated } from "./areas"
 import { settleAxes } from "./axes"
 import { kit } from "./kit"
 import { type Table, TableSchema } from "./table"
@@ -232,7 +232,12 @@ export const DATA = kit.defineShape({
   themeProp: "theme", // 個別のテーマ（この形だけ別のテーマで描く）
   captionProp: "caption", // キャプション（変わったら見える幅まで広げる）
   captionWidth: data => captionWidthOf(data.props.caption),
-  truncatedOf: (data, size) => dataTextCut(data.props, size), // 文字が全部は出ない所と要る大きさ（areas.ts）
+  truncatedOf: (data, size) => dataTruncated(data.props, size), // 文字が全部は出ない所と要る大きさ（areas.ts）
+  // AI に見せる描いた色（DataItemView.module.css と同じ。表の無い間は塗らず、点線の枠は data-empty の色）
+  aiPaint: {
+    roles: { fill: "var(--data-fill)", text: "var(--data-text)", line: "var(--data-line)" },
+    vars: data => (data.table ? undefined : { "--data-fill": "transparent", "--data-line": "var(--data-empty)" }),
+  },
   toolbox: true,
   props: DataPropsSchema,
   content: { table: TableSchema },

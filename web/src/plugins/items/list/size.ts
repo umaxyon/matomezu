@@ -7,16 +7,16 @@ import type { Size } from "../../../plugin-api"
 import {
   bodyHeight,
   bodyLines,
-  captionCut,
   captionFullWidth,
   captionTextWidth,
+  captionTruncated,
   clampRich,
-  NO_CUT,
+  NOT_TRUNCATED,
   ownedPiece,
   PLACE_LINES,
   type RichLine,
   TEXT_LOOK,
-  type TextCut,
+  type Truncated,
   wrapRich,
 } from "../../base"
 import type { ListRow } from "./list"
@@ -116,16 +116,16 @@ export function listCaptionWidth(caption: string): number {
 
 // 幅 w（ほかは size の大きさ）のリストの、文字が全部は出ない所（ビューと同じ並べ方）と、全部を出すのに要る大きさ:
 // キャプションと行のキャプションは … で切らずに出す幅、行の本文は全部出す行数
-export function listTextCut(caption: string, rows: readonly ListRow[], size: Size, checklist: boolean): TextCut {
+export function listTruncated(caption: string, rows: readonly ListRow[], size: Size, checklist: boolean): Truncated {
   const frame = 2 * (L.border + L.padX)
   const rowSides = size.w - textWidthOf(size.w, checklist)
   const layout = listLayout(rows, size.w, checklist)
   const captions = [
-    ...(caption !== "" && captionCut(caption, size.w - frame)
+    ...(caption !== "" && captionTruncated(caption, size.w - frame)
       ? [{ part: "caption", w: captionFullWidth(caption) + frame }]
       : []),
     ...rows.flatMap(r =>
-      r.props.caption !== "" && captionCut(r.props.caption, size.w - rowSides)
+      r.props.caption !== "" && captionTruncated(r.props.caption, size.w - rowSides)
         ? [{ part: ownedPiece(r.id, "caption"), w: captionFullWidth(r.props.caption) + rowSides }]
         : [],
     ),
@@ -134,7 +134,7 @@ export function listTextCut(caption: string, rows: readonly ListRow[], size: Siz
     const one = layout[i]
     return one && one.full > one.lines ? [{ part: ownedPiece(r.id, "body"), lines: one.full }] : []
   })
-  if (captions.length + bodies.length === 0) return NO_CUT
+  if (captions.length + bodies.length === 0) return NOT_TRUNCATED
   const w = Math.max(0, ...captions.map(c => c.w))
   return {
     parts: [...captions.map(c => c.part), ...bodies.map(b => b.part)],

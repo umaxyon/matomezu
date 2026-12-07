@@ -122,7 +122,7 @@ type Engine struct {
 	placed        func(string) string
 	aiPage        func(string, string, string) string
 	pageOutline   func(string, string, string) string
-	pageLook      func(string, string) string
+	pageLook      func(string, string, string) string
 	item          func(string, string, string, string) string
 	use           goja.Callable
 	disabledFor   goja.Callable

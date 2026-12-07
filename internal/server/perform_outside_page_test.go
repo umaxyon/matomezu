@@ -84,7 +84,7 @@ func TestTheAIReadsAPageOutsideBooks(t *testing.T) {
 	reader := writerAI(t, s.URL) // 伝言の送り先のワークルームの AI
 	const waiting = `{"id":"c-h1","annotation":"@matomezu/base:note","anchors":["a"],"props":{"workroom":"` + aiRoom + `","text":"x","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z","removeOnRead":false},"page":"h1","awaits":true,"workroom":"` + aiRoom + `"}`
 	const where = `"entry":{"kind":"page","id":"h1"},"folder":"library-home",`
-	const head = `{"annotations":[` + waiting + `],` + boxPageColors + `,` + where
+	const head = `{"annotations":[` + waiting + `],` + where
 	const inBinder = `{"id":"c-n1b","annotation":"@matomezu/base:note","anchors":["s"],"props":{"workroom":"` + aiRoom + `","text":"y","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z","removeOnRead":false},"page":"n1b","awaits":true,"workroom":"` + aiRoom + `"}`
 	for path, want := range map[string]string{
 		"/api/ai/pages/h1":           head + `"page":` + outsideH1 + `,"placed":[{"id":"a","x":40,"y":40,"w":64,"h":64}],"truncated":[],"version":2}`,
@@ -92,10 +92,14 @@ func TestTheAIReadsAPageOutsideBooks(t *testing.T) {
 		"/api/ai/pages/h1?item=a":    head + `"item":{"id":"a",`,
 		"/api/ai/pages/n1a":          `{"annotations":[],"entry":{"kind":"binder","id":"n1"},"folder":"n1","page":{"kind":"page","id":"n1a",`,
 		"/api/ai/pages/n1b":          `{"annotations":[` + inBinder + `],"entry":{"kind":"binder","id":"n1"},"folder":"n1","page":{"kind":"page","id":"n1b",`,
-		"/api/ai/pages/g1":           `{"annotations":[{"id":"c-g1","annotation":"@matomezu/note:note","anchors":[],"props":{},"page":"g1","awaits":false}],"colors":{"defaults":{},"shapes":{},"paper":"#ffffff","textColors":{}},"entry":{"kind":"page","id":"g1"},"folder":"d2",`,
+		"/api/ai/pages/g1":           `{"annotations":[{"id":"c-g1","annotation":"@matomezu/note:note","anchors":[],"props":{},"page":"g1","awaits":false}],"entry":{"kind":"page","id":"g1"},"folder":"d2",`,
 	} {
-		if code, body := send(t, "GET", s.URL+path, "", reader); code != 200 || !strings.HasPrefix(body, want) {
-			t.Fatalf("%s = %d %s; want it to begin with %s", path, code, body, want)
+		code, body := send(t, "GET", s.URL+path, "", reader)
+		shown, colored := withoutColors(t, body)
+		// 描いた色は、紙のページの全体と物を指したときに添え、目次と、答えないプレゼンテーションのページには添えない
+		paper := path == "/api/ai/pages/h1" || path == "/api/ai/pages/h1?item=a" || path == "/api/ai/pages/g1"
+		if code != 200 || !strings.HasPrefix(shown, want) || colored != paper {
+			t.Fatalf("%s = %d %s; want it to begin with %s (colors %v)", path, code, body, want, paper)
 		}
 	}
 	for _, page := range []string{"t1", "tn1", "dt1", "none"} {

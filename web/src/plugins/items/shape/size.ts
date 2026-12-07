@@ -1,7 +1,14 @@
 // 形の大きさ: 幅と高さは置いたアイテムの w・h（利用者が決める）。置いたときの幅は、キャプションが切れずに見える幅（20 字まで）。
 // キャプションは 1 行で、形の真ん中に置く。文字を置ける幅は形の種類で決まる（outline.ts の textRatio と inset）
 import type { Size } from "../../../plugin-api"
-import { captionCut, captionFullWidth, captionTextWidth, NO_CUT, TEXT_LOOK, type TextCut } from "../../base"
+import {
+  captionFullWidth,
+  captionTextWidth,
+  captionTruncated,
+  NOT_TRUNCATED,
+  TEXT_LOOK,
+  type Truncated,
+} from "../../base"
 import { type Outline, SHAPE_RULES, type ShapeKind, SLANT } from "./outline"
 
 // 形の見た目の寸法（px）。ShapeView.module.css と同じ値にする
@@ -39,11 +46,11 @@ export function shapeLayout(kind: ShapeKind, size: Size, turned = false): { outl
 
 // 大きさ size で描いた形のキャプション caption が … で切れるか（ビューと同じ幅: 両端の空きと、枠と余白の内側。turned なら高さから）と、
 // 切らずに出すのに要る幅（turned なら高さ）
-export function shapeTextCut(kind: ShapeKind, size: Size, turned: boolean, caption: string): TextCut {
+export function shapeTruncated(kind: ShapeKind, size: Size, turned: boolean, caption: string): Truncated {
   const along = turned && SHAPE_RULES[kind].turned ? "h" : "w"
   const { inset } = shapeLayout(kind, size, turned)
   const room = size[along] - 2 * inset - 2 * (L.border + L.padX)
-  if (caption === "" || !captionCut(caption, room)) return NO_CUT
+  if (caption === "" || !captionTruncated(caption, room)) return NOT_TRUNCATED
   const need = widthFor(kind, captionFullWidth(caption))
   return { parts: ["caption"], ...(need > size[along] ? { [along]: need } : {}) }
 }

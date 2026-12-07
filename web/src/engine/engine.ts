@@ -346,10 +346,9 @@ const UI_EXPORTS = uiExports()
 
 // ページ 1 枚（ブックの中のページでも、ブックの外のページでも）の、形の描いた位置と大きさ・文字が全部は出ない物・描いた色（ai-page.ts の pageLookForAi。AI の read_page に添える）。
 // settings は利用者の設定（JSON）。読めないページか、プレゼンテーションが答えない物は null
-;(globalThis as { matomezuAiPageLook?: (page: string, settings: string) => string }).matomezuAiPageLook = (
-  page,
-  settings,
-) => pageLookForAi(assembled, page, settings)
+;(
+  globalThis as { matomezuAiPageLook?: (page: string, settings: string, within: string) => string }
+).matomezuAiPageLook = (page, settings, within) => pageLookForAi(assembled, page, settings, within)
 
 // AI に見せるページ（read_page の page）: 背景を持つタイプのページの slide（背景の形）は、図形の情報（位置・大きさ・形の種類など）を見せず、
 // 背景があることと、背景の形が持つ名前（形の定義の labelOf。文字枠なら書いた文字。重ねの順）だけを background に入れる。背景を持たないタイプと、背景の無いページはそのまま返す。

@@ -59,7 +59,8 @@ function substitute(s: string, vars: CssVars): string | typeof COLOR_UNKNOWN {
 const clamp255 = (n: number) => Math.min(255, Math.max(0, n))
 
 function hexColor(s: string): Rgba | typeof COLOR_UNKNOWN {
-  const m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(s)
+  const short = /^#([0-9a-f]{3,4})$/i.exec(s)?.[1] // #rgb・#rgba は、1 桁ずつ 2 つ重ねた #rrggbb・#rrggbbaa
+  const m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(short ? `#${[...short].map(c => c + c).join("")}` : s)
   if (!m) return COLOR_UNKNOWN
   const n = Number.parseInt(m[1] as string, 16)
   const a = m[2] === undefined ? 1 : Number.parseInt(m[2], 16) / 255
@@ -113,6 +114,7 @@ export function parseCssColor(text: string, vars: CssVars): Rgba | typeof COLOR_
   const s = substitute(text, vars)
   if (s === COLOR_UNKNOWN) return COLOR_UNKNOWN
   if (s.startsWith("#")) return hexColor(s)
+  if (s.toLowerCase() === "transparent") return { r: 0, g: 0, b: 0, a: 0 }
   const rgb = callArgs(s, "rgb") ?? callArgs(s, "rgba")
   if (rgb !== undefined) return rgbColor(rgb)
   const mix = callArgs(s, "color-mix")

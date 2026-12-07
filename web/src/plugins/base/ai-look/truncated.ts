@@ -7,10 +7,10 @@ import { type CoreCatalog, pageType } from "../../../core/core-catalog"
 import type { ShapeData } from "../../../core/def/item"
 import type { Size } from "../../../core/geom"
 import { type ItemPage, walkShapes } from "../../../core/placed"
-import { NO_SHAPE_DEF, NO_SIZE, placedSize, shapeDefOf } from "./placed"
+import { NO_SHAPE_DEF, NO_SIZE, placedSize, shapeDefOf } from "../place/placed"
 
 // 形 1 つの、文字が全部は出ない所と、全部を出すのに要る大きさ（大きさを変えて出せる物だけ。今より大きい値だけ）
-export interface TextCut {
+export interface Truncated {
   parts: readonly string[] // 切れた所（検索単位の名前。上から）
   w?: number // 要る外の幅（キャプションや 1 行のブロックを … で切らずに出す）
   h?: number // 要る外の高さ（今の幅で、本文を全部出す。横向きの形のキャプションも）
@@ -18,17 +18,17 @@ export interface TextCut {
 }
 
 // 切れた所が無い
-export const NO_CUT: TextCut = { parts: [] }
+export const NOT_TRUNCATED: Truncated = { parts: [] }
 
 // 文字が全部は出ない物 1 つ: 物の id と、その中の切れた所と要る大きさ
-export interface AiTruncated extends TextCut {
+export interface AiTruncated extends Truncated {
   id: string
 }
 
 declare module "../../../core/catalog" {
   interface ShapeItemExtras<D extends ShapeData = ShapeData> {
     // 大きさ size で描いた形 item の中の、文字が全部は出ない所と要る大きさ（ビューと同じ計算で）
-    truncatedOf?(item: D, size: Size): TextCut
+    truncatedOf?(item: D, size: Size): Truncated
   }
   interface PresentationExtras {
     // ページ page の、文字が全部は出ない物（無ければ添えない）
@@ -54,7 +54,7 @@ export function itemAiTruncated(catalog: CoreCatalog, page: ItemPage): AiTruncat
     const def = shapeDefOf(catalog, shape.item)
     const size = placedSize(catalog, shape)
     if (def === NO_SHAPE_DEF || !def.truncatedOf || size === NO_SIZE) return []
-    const cut = def.truncatedOf(shape, size)
-    return cut.parts.length > 0 ? [{ id: shape.id, ...cut }] : []
+    const truncated = def.truncatedOf(shape, size)
+    return truncated.parts.length > 0 ? [{ id: shape.id, ...truncated }] : []
   })
 }

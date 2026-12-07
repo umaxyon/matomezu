@@ -1,16 +1,9 @@
 // AI に見せる、木の描いた結果（read_page に添える。base の aiTruncated と aiColors）: 文字が全部は出ない節と、節と線の描いた色。
-// 節の大きさは選び方（size.ts）で決まり、形の大きさのように変えられないので、要る大きさは添えない（最大で固定の節は、選び方を変えれば出る）
+// 節の大きさは w・h でなく選び方（size.ts。node-update の size）で決まるので、要る大きさ（w・h）は添えない
 import type { CoreCatalog, ItemPage } from "../../../plugin-api"
-import {
-  type AiColors,
-  type AiTruncated,
-  type DrawnPaint,
-  drawnAiColors,
-  pageContext,
-  type UserSetting,
-} from "../../base"
+import { type AiColors, type AiTruncated, pageContext, presentationAiColors } from "../../base"
 import { kit } from "./kit"
-import { captionClipped } from "./layout"
+import { nodeCaptionTruncated } from "./layout"
 import { type TreeNode, treeRootOf } from "./node"
 import { nodePaint } from "./paint"
 import { NODE_SHAPE, type NodeShape } from "./shape"
@@ -25,8 +18,8 @@ export function treeAiTruncated(catalog: CoreCatalog, page: ItemPage): AiTruncat
   if (!root) return []
   const size = pageContext(catalog, page).setting(NODE_SIZE) as NodeSize
   const clipped = [
-    ...(captionClipped(root.caption, size) ? [root.id] : []),
-    ...below(root).flatMap(n => (captionClipped(n.caption, n.size ?? size) ? [n.id] : [])),
+    ...(nodeCaptionTruncated(root.caption, size) ? [root.id] : []),
+    ...below(root).flatMap(n => (nodeCaptionTruncated(n.caption, n.size ?? size) ? [n.id] : [])),
   ]
   return clipped.map(id => ({ id, parts: ["caption"] }))
 }
@@ -36,21 +29,20 @@ const BOX_ROLES = { fill: "var(--tree-node-fill)", text: "var(--tree-node-text)"
 const UNDERLINE_ROLES = { text: "var(--theme-text)", line: "var(--underline-color, var(--tree-node-line))" }
 
 // 節（根は箱、ほかは節の形で）と、親から子への線の描いた色
-export function treeAiColors(catalog: CoreCatalog, page: ItemPage, setting: UserSetting): AiColors {
+export function treeAiColors(catalog: CoreCatalog, page: ItemPage, setting: (id: string) => unknown): AiColors {
   const root = treeRootOf(page)
+  const nodes = root ? below(root) : []
   const shape = pageContext(catalog, page).setting(NODE_SHAPE) as NodeShape
-  const node = (n: { id: string; color?: string }, as: NodeShape): DrawnPaint => ({
-    id: n.id,
-    kind: as === "box" ? "node" : "node-underline",
-    roles: as === "box" ? BOX_ROLES : UNDERLINE_ROLES,
-    own: nodePaint(n.color),
-  })
-  const drawn: DrawnPaint[] = root
-    ? [
-        node(root, "box"),
-        ...below(root).map(n => node(n, shape)),
-        ...(below(root).length > 0 ? [{ id: "line", kind: "line", roles: { line: "var(--tree-line)" } }] : []),
-      ]
-    : []
-  return drawnAiColors(catalog, page, setting, kit.id, drawn)
+  const kind = shape === "box" ? "node" : "node-underline"
+  const kinds = {
+    ...(root ? { node: BOX_ROLES } : {}),
+    ...(nodes.length > 0
+      ? { [kind]: kind === "node" ? BOX_ROLES : UNDERLINE_ROLES, line: { line: "var(--tree-line)" } }
+      : {}),
+  }
+  const painted = [
+    ...(root ? [{ id: root.id, kind: "node", own: nodePaint(root.color) }] : []),
+    ...nodes.map(n => ({ id: n.id, kind, own: nodePaint(n.color) })),
+  ]
+  return presentationAiColors(catalog, page, setting, kit.id, kinds, painted)
 }

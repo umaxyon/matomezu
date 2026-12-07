@@ -83,7 +83,7 @@ export function nodeSize(
 }
 
 // 大きさの選び方 size の節のキャプションが … で切れるか（最大で固定で、N 字の幅の 1 行に収まらない。nodeSize と同じ測り方）
-export function captionClipped(caption: string, size: NodeSize): boolean {
+export function nodeCaptionTruncated(caption: string, size: NodeSize): boolean {
   const { mode, chars } = sizeRule(size)
   if (mode !== "fixed" || chars === null) return false
   return wrapRich(caption.replace(/\n/g, " "), textWidth(FULL_WIDTH.repeat(chars), FONT), FONT).length > 1
