@@ -466,9 +466,23 @@ test("一時スクリーンは上限で数えず閉じず、ブックを出す�
   store.actions.showBook("b1")
   expect(currentScreen(store.state.getState().window).id).toBe("c2")
   // 印を外すと上限を通り、見えていない物のうちカレントにしたのが古い c3 を閉じる
-  store.actions.keepScreen("c4")
+  store.actions.keepTransientScreen("c4")
   expect(bookScreens(store).map(s => s.id)).toEqual(["c2", "c4"])
   expect(addressOf(store.state.getState().window).screens.map(s => s.id)).toContain("c4")
+})
+
+test("一時スクリーンがカレントでも、画面の場所のカレントは前の物。ブックスクリーンの無い場所を当てはめると一時スクリーンを捨て、ふつうの 1 枚を残す。一時でないスクリーンは closeTransientScreen で閉じない", () => {
+  const store = newStore({ bookScreen: "none" })
+  store.actions.showBook("b1")
+  const stage = store.actions.openTransientStage()
+  store.actions.openBook(stage, "b2")
+  const address = store.address()
+  expect(address.order.at(-1)).toBe("c2")
+  store.actions.closeTransientScreen("c2")
+  expect(bookScreens(store).map(s => s.id)).toEqual(["c2", "c3"])
+  // ブックスクリーンの無い場所（ブラウザで戻った先など）
+  store.locate({ ...address, screens: address.screens.filter(s => !s.stages), order: ["c1"] })
+  expect(bookScreens(store)).toEqual([{ id: "c2", books: ["b1"] }])
 })
 
 test("AI の show は、ステージも split も言わなければ窓に出す（showBook）。0 枚からでも出せる", () => {

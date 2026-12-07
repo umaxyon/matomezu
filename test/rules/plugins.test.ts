@@ -249,7 +249,7 @@ const FRAMES = [
   "utils/open-dialog-in-recent-stage.tsx",
   "stand/reveal-request.tsx",
   "stand/show-place.tsx",
-  "tour-run/TourHost.tsx",
+  "tour-run/tour-screen.ts",
   "window/ScreensView.tsx",
   "window/WindowView.tsx",
   "window/lower-row.ts",

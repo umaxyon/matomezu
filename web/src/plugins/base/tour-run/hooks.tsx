@@ -5,7 +5,7 @@ import { NO_STAGE, NOTHING_OPENED, openedEntry } from "../../../core/stage"
 import { currentScreen, currentStageOf, stageIn } from "../../../core/window"
 import type { OpenTo } from "../../../store/actions"
 import { useReadPluginState, useSetPluginState } from "../../../ui/plugin-state-hooks"
-import { useReadState, useStoreActions } from "../../../ui/store-context"
+import { useReadState } from "../../../ui/store-context"
 import { useActions } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import type { TourSpot } from "./spot"
@@ -20,13 +20,13 @@ import {
   type TourReport,
   type TourRun,
 } from "./state"
-import { closeTourScreen } from "./tour-screen"
+import { useCloseTourScreen } from "./tour-screen"
 
 // ツアーを始める関数: 名 key（見せているツアーを見分ける）と、スポットの並び spots と、終わりを知らせるアクション report（無ければ知らせない）。
 // 今の場所を、戻る先として覚える
 export function useStartTour(): (key: string, spots: readonly TourSpot[], report?: TourReport) => void {
   const read = useReadState()
-  const actions = useStoreActions()
+  const closeTourScreen = useCloseTourScreen()
   const set = useSetPluginState(kit, TOUR_RUN)
   const showing = useReadPluginState(kit, TOUR_RUN)
   const reportEnd = useReportTourEnd()
@@ -36,7 +36,7 @@ export function useStartTour(): (key: string, spots: readonly TourSpot[], report
       const was = showing()
       if (was) {
         reportEnd(was, "stopped")
-        closeTourScreen(actions, was)
+        closeTourScreen(was)
       }
       set({
         key,
@@ -44,12 +44,12 @@ export function useStartTour(): (key: string, spots: readonly TourSpot[], report
         at: 0,
         seen: 1,
         asking: false,
-        screen: NO_TOUR_SCREEN,
+        tourScreen: NO_TOUR_SCREEN,
         from: was ? was.from : startPlaceOf(read().window),
         ...(report ? { report } : {}),
       })
     },
-    [read, actions, set, showing, reportEnd],
+    [read, closeTourScreen, set, showing, reportEnd],
   )
 }
 

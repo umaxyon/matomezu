@@ -11,7 +11,7 @@ import { sideOf, splitTour, type TourSpot } from "./spot"
 import { NO_TOUR_SCREEN, NOTHING_TO_REOPEN, type StartPlace, TOUR_RUN, type TourRun } from "./state"
 
 // 見せているツアーの、ブックの中の場所 spot を、ツアーのスクリーンのステージに開いて見せ、中身が届いたらそのステージの id を then に渡す関数。
-// ツアーのスクリーンが無ければ（初めて・読み直しなどで閉じた）開く。分けて見せるツアーなら、左右 2 つのステージにし、左に始めたステージで開いていた物を開く
+// ツアーのスクリーンが無ければ（初めて・ブラウザの戻る・進むや書庫の変わりで閉じた）開く。分けて見せるツアーなら、左右 2 つのステージにし、左に始めたステージで開いていた物を開く
 export function useShowTourSpot(): (spot: TourSpot & BookSpot, then: (stage: string) => void) => void {
   const actions = useStoreActions()
   const read = useReadState()
@@ -22,7 +22,7 @@ export function useShowTourSpot(): (spot: TourSpot & BookSpot, then: (stage: str
     (spot, then) => {
       const run = readRun()
       if (!run) return
-      let stages = tourStages(read().window, run.screen)
+      let stages = tourStages(read().window, run.tourScreen)
       if (stages.length === 0) {
         const first = actions.openTransientStage()
         if (first === NO_STAGE) return
@@ -32,8 +32,8 @@ export function useShowTourSpot(): (spot: TourSpot & BookSpot, then: (stage: str
           if (right !== NO_STAGE) stages = [first, right]
           if (run.from.to !== NOTHING_TO_REOPEN) actions.openToStage(run.from.to, first)
         }
-        const screen = screenOfStage(read().window, first)?.id ?? NO_TOUR_SCREEN
-        update(was => (was && was.key === run.key ? { ...was, screen } : was))
+        const tourScreen = screenOfStage(read().window, first)?.id ?? NO_TOUR_SCREEN
+        update(was => (was && was.key === run.key ? { ...was, tourScreen } : was))
       }
       const stage = (stages.length > 1 && sideOf(spot) === "right" ? stages[1] : stages[0]) as string
       showAt(stage, spot, () => then(stage))
@@ -42,10 +42,10 @@ export function useShowTourSpot(): (spot: TourSpot & BookSpot, then: (stage: str
   )
 }
 
-// ツアーのスクリーン screen のステージの id（左から。スクリーンが窓に無ければ空）
+// ツアーのスクリーン screen のステージの id（左から。窓に無いか、同じ id でも一時スクリーンでなければ空）
 function tourStages(win: Parameters<typeof screenOfStage>[0], screen: string): readonly string[] {
   const s = win.screens.find(x => x.id === screen)
-  return s ? stageListOf(s).map(st => st.id) : []
+  return s?.transient ? stageListOf(s).map(st => st.id) : []
 }
 
 // ツアー run を終えたあとのツアーのスクリーンを始末する関数: back なら閉じて始める前の場所に戻り、そうでなければふつうのスクリーンにして残す
@@ -55,7 +55,7 @@ export function useLeaveTourScreen(): (run: TourRun, back: boolean) => void {
   return useCallback(
     (run, back) => {
       if (!back) {
-        if (run.screen !== NO_TOUR_SCREEN) actions.keepScreen(run.screen)
+        if (run.tourScreen !== NO_TOUR_SCREEN) actions.keepTransientScreen(run.tourScreen)
         return
       }
       closeTourScreen(actions, run)
@@ -65,14 +65,14 @@ export function useLeaveTourScreen(): (run: TourRun, back: boolean) => void {
   )
 }
 
-// ツアー run のスクリーンを閉じる（開いていなければ何もしない。窓に残す決まりで閉じられなければ、ふつうのスクリーンにして残す）
-export function closeTourScreen(
-  actions: { closeScreen(at: string): void; keepScreen(at: string): void },
-  run: TourRun,
-): void {
-  if (run.screen === NO_TOUR_SCREEN) return
-  actions.closeScreen(run.screen)
-  actions.keepScreen(run.screen)
+// ツアー run のスクリーンを閉じる関数（開いていないか、同じ id でも一時スクリーンでなければ何もしない）
+export function useCloseTourScreen(): (run: TourRun) => void {
+  const actions = useStoreActions()
+  return useCallback(run => closeTourScreen(actions, run), [actions])
+}
+
+function closeTourScreen(actions: { closeTransientScreen(at: string): void }, run: TourRun): void {
+  if (run.tourScreen !== NO_TOUR_SCREEN) actions.closeTransientScreen(run.tourScreen)
 }
 
 // 始める前の場所 from に戻る関数: 覚えたステージが窓に在ればそれを見せ（ツアーは始めたスクリーンに触らないので、開き直さない）、
