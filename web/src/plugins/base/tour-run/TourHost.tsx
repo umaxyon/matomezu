@@ -1,6 +1,6 @@
 // 見せているツアーを描く: 指す物を抜いて重ねるモーダルに、スポットの吹き出し（文・前へ・n / m・次へか終わる・×）を出す。
 // スポットがブックの中の場所なら、次へ・前へで、窓に出したそのブックのステージに開いて見せる。指す物が今の画面に無ければ、吹き出しだけを真ん中に出す。
-// 出している間、後ろの操作は止める（キーはツアーの範囲だけで引く。← → で前へ・次へ。Escape は × と同じ）。× と Escape は「ツアーを終えますか？」と聞き、
+// 出している間、後ろの操作は止める（キーはツアーの範囲だけで引く。← → で前へ・次へ、Escape は × と同じで、どれもキーバインド）。× と Escape は「ツアーを終えますか？」と聞き、
 // 開始前の場所に戻る・ここに留まるで終え、やめれば続ける
 import { useCallback, useEffect, useRef, useState } from "react"
 import { NO_STAGE } from "../../../core/stage"
@@ -38,7 +38,8 @@ function TourView({ run }: { run: TourRun }) {
   const showSpot = useShowSpotInWindow()
   const goBack = useGoBack()
   const reportEnd = useReportTourEnd()
-  const [asking, setAsking] = useState(false)
+  const asking = run.asking
+  const setAsking = (now: boolean) => update(was => (was && was.key === run.key ? { ...was, asking: now } : was))
   // 見せているスポットのブックを開いたステージ（ブックの中の場所でなければ NO_STAGE）
   const [stage, setStage] = useState(NO_STAGE)
   const next = useRef<HTMLButtonElement>(null)
@@ -82,13 +83,7 @@ function TourView({ run }: { run: TourRun }) {
 
   return (
     <>
-      <CutoutModal
-        label={t("Tour")}
-        target={target}
-        focus={next}
-        onEscape={() => setAsking(true)}
-        keyScope={TOUR_SCOPE}
-      >
+      <CutoutModal label={t("Tour")} target={target} focus={next} keyScope={TOUR_SCOPE}>
         {pointed => (
           <div className={styles.bubble}>
             <button type="button" className={styles.close} aria-label={t("End tour")} onClick={() => setAsking(true)}>

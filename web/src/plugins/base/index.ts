@@ -194,7 +194,7 @@ import {
   RECIPIENT_PRESENT,
   TELL_AI,
 } from "./note"
-import { TOUR_KEY_SCOPE, TOUR_KEYS, TOUR_MOVE, TOUR_RUN } from "./tour-run"
+import { TOUR_END_ASK, TOUR_KEY_SCOPE, TOUR_KEYS, TOUR_MOVE, TOUR_RUN } from "./tour-run"
 
 export type { QuickActions, QuickPerform } from "./note"
 
@@ -1005,6 +1005,7 @@ export const BASE = defineBuiltin(
       MAILBOX_OPEN,
       MAILBOX_PICK_MOVE,
       TOUR_MOVE,
+      TOUR_END_ASK,
       MAILBOX_SCREEN_CLOSE,
       MAILBOX_SCREEN_EXPAND,
       LIBRARY_FOLDER_NEW,
@@ -1366,6 +1367,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:mailbox-open": typeof MAILBOX_OPEN
     "@matomezu/base:mailbox-pick-move": typeof MAILBOX_PICK_MOVE
     "@matomezu/base:tour-move": typeof TOUR_MOVE
+    "@matomezu/base:tour-end-ask": typeof TOUR_END_ASK
     "@matomezu/base:mailbox-screen-close": typeof MAILBOX_SCREEN_CLOSE
     "@matomezu/base:mailbox-screen-expand": typeof MAILBOX_SCREEN_EXPAND
     "@matomezu/base:library-unreadable-open": typeof LIBRARY_UNREADABLE_OPEN
