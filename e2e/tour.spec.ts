@@ -7,7 +7,7 @@ import { addBox, items } from "./helpers/paper"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { openFirstBook, stagesUrl } from "./helpers/url"
 
-test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・郵便箱のボタン（フッタメニューを開いて囲む）・文だけのスポットを順に見せ、← → で進み戻り、Escape で聞いて開始前の問いに戻る", async ({
+test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・郵便箱のボタン（フッタメニューを開いて囲む）・文だけのスポットを順に見せ、← → で進み戻り、Escape で聞いて開始前の問いに戻る。［終わる］でも戻る", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -108,6 +108,15 @@ test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・�
   await expect(tour.getByText("1 / 3")).toBeVisible()
   await page.keyboard.press("Escape")
   await ask.getByRole("button", { name: "開始前の場所に戻る" }).click()
+  await expect(tour).toHaveCount(0)
+  await expect(title).toBeVisible()
+
+  // 最後のスポットの［終わる］も、開始前の問いに戻る（最初のスポットは箱のページを開く）
+  await page.getByRole("button", { name: /ツアーで見る\s*3 スポット/ }).click()
+  await expect(title).toHaveCount(0)
+  await page.keyboard.press("ArrowRight")
+  await page.keyboard.press("ArrowRight")
+  await tour.getByRole("button", { name: "終わる" }).click()
   await expect(tour).toHaveCount(0)
   await expect(title).toBeVisible()
 })

@@ -1,7 +1,7 @@
 // 見せているツアーを描く: 指す物を抜いて重ねるモーダルに、スポットの吹き出し（文・前へ・n / m・次へか終わる・×）を出す。
 // スポットがブックの中の場所なら、次へ・前へで、窓に出したそのブックのステージに開いて見せる。指す物が今の画面に無ければ、吹き出しだけを真ん中に出す。
 // 出している間、後ろの操作は止める（キーはツアーの範囲だけで引く。← → で前へ・次へ、Escape は × と同じで、どれもキーバインド）。× と Escape は「ツアーを終えますか？」と聞き、
-// 開始前の場所に戻る・ここに留まるで終え、やめれば続ける
+// 開始前の場所に戻る・ここに留まるで終え、やめれば続ける。最後のスポットの［終わる］は、開始前の場所に戻って終える
 import { useCallback, useEffect, useRef, useState } from "react"
 import { NO_STAGE } from "../../../core/stage"
 import { stageIn } from "../../../core/window"
@@ -79,7 +79,7 @@ function TourView({ run }: { run: TourRun }) {
     if (back) goBack(run.from)
   }
   const prev = () => step(-1)
-  const forward = () => (last ? end(false, "finished") : step(1))
+  const forward = () => (last ? end(true, "finished") : step(1))
 
   return (
     <>
