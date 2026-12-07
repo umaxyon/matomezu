@@ -265,7 +265,7 @@ test("版を上げる頼みは JSON の本文で送り、始めたかを返す�
   expect(await host.runUpdate()).toBe(true)
   expect(sent).toEqual([{}])
   const refused = askingScreen({ status: 500, body: {} }, "api/update/run")
-  expect(refused.host.runUpdate()).rejects.toThrow("E429")
+  await expect(refused.host.runUpdate()).rejects.toThrow("E429")
 })
 
 test("常駐が組んだこのホストの有効のプラグインと追加プラグインの版を、つないだ store に入れる（常駐が組まなければ入れない）", async () => {
