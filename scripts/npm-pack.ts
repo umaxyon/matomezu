@@ -27,6 +27,7 @@ import {
   mainPackageJson,
   OPENCODE_FILES,
   opencodePackageJson,
+  PLUGIN_DIRS,
   PLUGIN_SDK_NAME,
   platformPackageJson,
   platformPackageName,
@@ -96,6 +97,8 @@ for (const pluginJson of [
 ])
   writeFileSync(pluginJson, withPluginVersion(readFileSync(pluginJson, "utf8"), version))
 writeJson(join(main, "package.json"), mainPackageJson(version, targets))
+for (const t of targets.filter(t => t.os === "win32"))
+  for (const d of PLUGIN_DIRS) cpSync(join(main, d), join(out, `cli-${t.os}-${t.cpu}`, d), { recursive: true })
 const opencode = join(out, "opencode")
 mkdirSync(opencode, { recursive: true })
 for (const f of OPENCODE_FILES) cpSync(join("clients/opencode", f), join(opencode, f))
