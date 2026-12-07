@@ -7,7 +7,7 @@ import { useMessages } from "../../../plugin-api/ui"
 import { ColorPicker, NO_COLOR, type Swatch } from "../../base/ui"
 import { kit } from "../kit"
 import { TAG_NAME_MAX } from "../project"
-import { NameField, PromptSplit, rowProps } from "./PromptSplit"
+import { PromptSplit, RowNameField, rowProps } from "./PromptSplit"
 import type { TagRow } from "./rows"
 import type { EditableRows } from "./useEditableRows"
 
@@ -42,7 +42,7 @@ export function TagSettings({ tags, repeated }: { tags: EditableRows<TagRow>; re
               if (role) change(tag.key, { color: role })
             }}
           />
-          <NameField
+          <RowNameField
             label={t("Tag name")}
             editLabel={t("Edit the name")}
             value={tag.name}
