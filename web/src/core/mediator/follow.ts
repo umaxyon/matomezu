@@ -6,6 +6,7 @@ import type {
   FollowContext,
   FollowedChange,
   FollowedEntryChange,
+  FollowedSent,
   FollowOut,
   OwnedHostMessage,
 } from "../def/follow-step"
@@ -32,7 +33,7 @@ export type Followed =
 const keyOf = (subject: string, id: string) => `${subject}\n${id}`
 
 // アクション action が変えたレコード changes（source はアクションの前の読み口）と、ブック・ページの変わり entries に、フォローステップを応じさせる。
-// ブック・ページを見るステップが先に応じ、レコードを見るステップは、アクションと、それまでに応じた変わりのレコードに応じる。
+// ブック・ページを見るステップが先に応じ、次に送ったアノテーション sent を見るステップが応じ、レコードを見るステップは、アクションと、それまでに応じた変わりのレコードに応じる。
 // 応じる側は、アクションのあとと、それまでに応じた変わりのあとの値を読む。応じた変わりは、きっかけのアクションの認可ステップのうち followed を持つ物だけで確かめる
 export function followChanges(
   ctx: ActionContext,
@@ -40,10 +41,12 @@ export function followChanges(
   source: RecordSource,
   changes: readonly RecordChange[],
   entries: readonly FollowedEntryChange[] = [],
+  sent: readonly FollowedSent[] = [],
 ): Followed {
-  const { followSteps: steps, entryFollowSteps } = ctx.catalog
+  const { followSteps: steps, entryFollowSteps, sentFollowSteps } = ctx.catalog
   const watchedEntries = entryFollowSteps.map(({ step }) => entries.filter(e => entryWatched(step.watches, e)))
-  if ((steps.length === 0 || changes.length === 0) && watchedEntries.every(w => w.length === 0))
+  const sentWatched = sentFollowSteps.length > 0 && sent.length > 0
+  if ((steps.length === 0 || changes.length === 0) && watchedEntries.every(w => w.length === 0) && !sentWatched)
     return { ok: true, records: changes, followed: [], backyard: [], hostMessages: [] }
   // 種類と id → いちばん新しい変わり（並びは初めて変わった順）
   const latest = new Map<string, RecordChange>(changes.map(c => [keyOf(c.subject, c.id), c]))
@@ -145,6 +148,14 @@ export function followChanges(
     for (const change of watchedEntries[i] ?? []) {
       const { now, fctx } = contextOf(step.reads?.(change, ctx.catalog) ?? [])
       const no = take(plugin, step, `${change.entry} ${change.id}`, now, step.follow(change, fctx), count)
+      if (no) return no
+    }
+  }
+  for (const { plugin, step } of sentFollowSteps) {
+    const count = { returned: 0 }
+    for (const change of sent) {
+      const { now, fctx } = contextOf(step.reads?.(change, ctx.catalog) ?? [])
+      const no = take(plugin, step, `annotation ${change.annotation.id}`, now, step.follow(change, fctx), count)
       if (no) return no
     }
   }

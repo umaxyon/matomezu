@@ -14,9 +14,10 @@ import {
   type RefreshRequest,
   takesBook,
 } from "./def/action"
-import type { FollowedEntryChange, OwnedHostMessage } from "./def/follow-step"
+import type { FollowedEntryChange, FollowedSent, OwnedHostMessage } from "./def/follow-step"
 import type { SentPayload } from "./def/payload"
 import { shownToAI } from "./def/subject"
+import { placeOf } from "./entries"
 import { type Naming, namingOf, titleClashes, withFreeTitles } from "./entry-titles"
 import { fail } from "./errors"
 import { isHeld, type Library, type PageRow, type TableChanges } from "./folders"
@@ -353,9 +354,37 @@ function performOnRecord(
   const done = performById({ holder: { subject, id: recordId, record }, annotations }, id, args, ctx)
   if (!done.ok) return done
   const next = (done.next as RecordAnnotations).annotations
-  return next === annotations
-    ? { ok: true, result: done.result }
-    : { ok: true, result: done.result, recordAnnotations: [{ subject, id: recordId, annotations: next }] }
+  if (next === annotations) return { ok: true, result: done.result }
+  const key = recordKey({ subject, id: recordId })
+  const sent = sentAnnotations(ctx.catalog, { [key]: annotations }, { [key]: next }).map(s => ({
+    workroom: s.workroom,
+    annotation: s.annotation,
+    on: { subject, record: recordId },
+  }))
+  const out = {
+    ok: true as const,
+    result: done.result,
+    recordAnnotations: [{ subject, id: recordId, annotations: next }],
+  }
+  return withSentFollowed(world, ctx, id, out, sent)
+}
+
+// アノテーションが対象のアクション id の結果 out に、送ったアノテーション sent にフォローステップを応じさせた変わりを足す（応じるステップが無ければ out のまま）
+function withSentFollowed(
+  world: World,
+  ctx: ActionContext,
+  id: string,
+  out: Extract<PerformedIn, { ok: true }>,
+  sent: readonly FollowedSent[],
+): PerformedIn {
+  if (sent.length === 0 || ctx.catalog.sentFollowSteps.length === 0) return out
+  const after: World = { ...world, annotations: { ...world.annotations, ...out.annotations } }
+  const source = world.source ?? sourceOf(world.records)
+  const followed = withFollowed(after, ctx, ctx.catalog.actions.get(id), source, [], [], sent)
+  if (!followed.ok) return followed
+  const { annotations, ...rest } = followedOut(followed)
+  const merged = { ...out.annotations, ...annotations }
+  return { ...out, ...rest, ...(Object.keys(merged).length > 0 ? { annotations: merged } : {}) }
 }
 
 // performIn の本体（結び付くレコードを足す前）
@@ -393,9 +422,14 @@ function performed(
     const done = performById({ ...at, annotations }, id, args, ctx)
     if (!done.ok) return done
     const next = (done.next as PageAnnotations).annotations
-    return next === annotations
-      ? { ok: true, result: done.result }
-      : { ok: true, result: done.result, annotations: { [at.page]: next } }
+    if (next === annotations) return { ok: true, result: done.result }
+    const folder = placeOf(world.folders, at.page)?.holder.id
+    const sent = sentAnnotations(ctx.catalog, world.annotations, { [at.page]: next }).map(s => ({
+      workroom: s.workroom,
+      annotation: s.annotation,
+      on: { page: at.page, ...(folder !== undefined ? { folder } : {}) },
+    }))
+    return withSentFollowed(world, ctx, id, { ok: true, result: done.result, annotations: { [at.page]: next } }, sent)
   }
   if (target === "page") {
     const at = targetPageIn(world, on)
@@ -667,7 +701,7 @@ type FollowedIn = {
   followedRows: readonly string[]
 }
 
-// アクション action が変えたレコード changes とブック・ページの変わり entries にフォローステップを当て、バックヤードの中に行う事を世界 world（アクションが変えた書庫を当てた後）に当てる。
+// アクション action が変えたレコード changes とブック・ページの変わり entries と送ったアノテーション sent にフォローステップを当て、バックヤードの中に行う事を世界 world（アクションが変えた書庫を当てた後）に当てる。
 // レコードが対象のアクションと書庫が対象のアクションで同じ決まりを使う
 function withFollowed(
   world: World,
@@ -676,9 +710,10 @@ function withFollowed(
   source: RecordSource,
   changes: readonly RecordChange[],
   entries: readonly FollowedEntryChange[] = [],
+  sent: readonly FollowedSent[] = [],
 ): FollowedIn | Exclude<PerformedIn, { ok: true }> {
   const followed = action
-    ? followChanges(ctx, action, source, changes, entries)
+    ? followChanges(ctx, action, source, changes, entries, sent)
     : { ok: true as const, records: changes, followed: [], backyard: [], hostMessages: [] }
   if (!followed.ok) return followed
   const yard = followedInBackyard(world, world.annotations, followed.backyard)
