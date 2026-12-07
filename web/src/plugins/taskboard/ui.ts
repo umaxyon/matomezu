@@ -11,6 +11,8 @@ import { PROJECT_SETTINGS_DIALOG } from "./project-settings"
 import { ProjectSettingsDialog } from "./project-settings/ui"
 import { PROJECT_INFO_FOLDER } from "./release-notes"
 import { PROJECT_INFO_ICON } from "./release-notes/ui"
+import { STORY_PROMPT_DIALOG } from "./story"
+import { StoryPromptDialog } from "./story/ui"
 import { TICKET_QUESTION_OPENER, TICKET_SCREEN_VIEW } from "./ticket-screen/ui"
 import { HISTORY_OPENER, TICKET_MODE, TICKET_OPENER } from "./wide-search/ui"
 
@@ -27,7 +29,7 @@ export const TASKBOARD_UI = definePluginUi(TASKBOARD_PLUGIN, {
     HISTORY_OPENER,
     TICKET_QUESTION_OPENER,
   ],
-  dialogViews: { [PROJECT_SETTINGS_DIALOG.id]: ProjectSettingsDialog },
+  dialogViews: { [PROJECT_SETTINGS_DIALOG.id]: ProjectSettingsDialog, [STORY_PROMPT_DIALOG.id]: StoryPromptDialog },
   commandIcons: {
     [kit.name("project-board-show")]: MENU_ROW_ICONS.board,
     [kit.name("story-board-show")]: MENU_ROW_ICONS.board,

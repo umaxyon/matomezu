@@ -305,6 +305,39 @@ test("右の枠: 本文は Markdown として描いたラベルで、鉛筆を�
     .toBe("## ねらい\n- **速く**出す")
 })
 
+test("右の枠: 本文の見出しの右の［プロンプト］でダイアログを開いて書き、保存すると印が付く。？で働きを出す", async ({
+  page,
+}) => {
+  const { project, board } = await ready(page)
+  await addStory(page, project.id, "プロンプトつき")
+  const story = (await storyNamed(page, "プロンプトつき"))!
+  await board.locator(`[data-story-card="${story.id}"]`).click()
+  const side = board.getByRole("complementary", { name: "ストーリー" })
+  const button = side.getByRole("button", { name: "ストーリープロンプトを書く" })
+  await expect(button.getByTitle("書いてある")).toHaveCount(0)
+  await side.getByRole("button", { name: "ストーリープロンプト", exact: true }).click()
+  await expect(page.getByRole("note")).toContainText("どんなチケットが属するのかを書いておくと")
+  await page.keyboard.press("Escape")
+  await button.click()
+  const dialog = page.getByRole("dialog")
+  await expect(dialog).toContainText("S")
+  await dialog.getByRole("textbox", { name: "ストーリープロンプト" }).fill("バグはここへ")
+  // 書きかけは、読み直したあとにダイアログを開き直すと戻る
+  await page.reload() // ストーリーの地図を見たまま
+  await board.locator(`[data-story-card="${story.id}"]`).click()
+  await button.click()
+  await expect(dialog.getByRole("textbox", { name: "ストーリープロンプト" })).toHaveValue("バグはここへ")
+  await dialog.getByRole("button", { name: "保存" }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect
+    .poll(
+      async () =>
+        (await storedRecords<Story & { prompt: string }>(page.request, STORY)).find(s => s.id === story.id)?.prompt,
+    )
+    .toBe("バグはここへ")
+  await expect(button.getByTitle("書いてある")).toHaveCount(1)
+})
+
 test("ストーリーの地図の下の帯の［全体を見せる］で、全部のストーリーカードが窓に収まる。プロジェクトボードへのボタンは無い", async ({
   page,
 }) => {
@@ -389,6 +422,8 @@ test("［＋ ストーリー］は名前を変えて離れるまで足さず、�
   // 置いただけでは足さない。ほかのカードを選ぶと消え、ごみ箱でも消える
   await plus.click()
   await expect(unregistered).toBeVisible()
+  // 未登録のストーリーカードには、プロンプトのボタンを出さない
+  await expect(board.getByRole("button", { name: "ストーリープロンプトを書く" })).toHaveCount(0)
   await board.locator(`[data-story-card="${(await storyNamed(page, "既存"))!.id}"]`).click()
   await expect(unregistered).toHaveCount(0)
   await plus.click()

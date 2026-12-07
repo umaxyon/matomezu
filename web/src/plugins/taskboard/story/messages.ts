@@ -45,6 +45,19 @@ export const STORY_MESSAGES = defineMessages({
   "Due date": { en: "Due date", ja: "期限" },
   "Pick the due date": { en: "Pick the due date", ja: "期限を選ぶ" },
   "Story body": { en: "Body", ja: "本文" },
+  "write story prompt": { en: "Write a story prompt", ja: "ストーリープロンプトを書く" },
+  "Story prompt": { en: "Story prompt", ja: "ストーリープロンプト" },
+  Prompt: { en: "Prompt", ja: "プロンプト" },
+  "Write the story prompt": { en: "Write the story prompt", ja: "ストーリープロンプトを書く" },
+  "The story has a prompt": { en: "Written", ja: "書いてある" },
+  "What the story prompt does": {
+    en: "Write what tickets belong to this story, and AIs take it into account when you ask them to make tickets.",
+    ja: "どんなチケットが属するのかを書いておくと、AIにチケット作成を頼んだ時に考慮されます",
+  },
+  "Changed elsewhere: open the prompt again": {
+    en: "Changed elsewhere. Open the prompt again",
+    ja: "ほかで直されました。プロンプトを開き直してください",
+  },
   "Edit the body": { en: "Edit the body", ja: "本文を編集" },
   "No body": { en: "(No body)", ja: "（本文なし）" },
 })
