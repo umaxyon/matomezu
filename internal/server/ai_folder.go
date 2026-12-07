@@ -100,7 +100,7 @@ func (h *Hub) folderTitle(body json.RawMessage) (title, systemFolder string) {
 }
 
 // AIFolder は、AI の MCP 公開ツールに出すフォルダ id（空なら書庫ホーム。ブックの外のバインダの id も受ける）と、その直下のエントリ。participant は呼んだ参加者（ワークルームのフォルダに、その作業机を出す）。
-// それでない id（ブック・ブックの中のバインダ・ページ・無い id）と、ゴミ箱と、ゴミ箱の中・読めない物のフォルダとバインダなら nil。直下の隠しページは並びに入れない
+// それでない id（ブック・ブックの中のバインダ・ページ・無い id）と、ゴミ箱と、ゴミ箱の中・読めない物のフォルダとバインダなら nil。直下の隠しページと、中が隠しページだけのバインダは並びに入れない
 func (h *Hub) AIFolder(id, participant string) *AIFolder {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -150,7 +150,7 @@ func (h *Hub) AIFolder(id, participant string) *AIFolder {
 		case inner.role == storage.RoleFolder:
 			title, mark := h.folderTitle(inner.body)
 			out.Lineup = append(out.Lineup, folderEntry{Kind: storage.KindFolder, ID: e, Title: title, SystemFolder: mark})
-		case inner.role == storage.RoleBinder:
+		case inner.role == storage.RoleBinder && !h.hiddenOnlyBinder(e):
 			out.Lineup = append(out.Lineup, folderEntry{Kind: storage.KindBinder, ID: e, Title: title, PageType: binderType})
 		case inner.isBook() && !h.bookWarnings[e].Unreadable:
 			out.Lineup = append(out.Lineup, folderEntry{Kind: storage.KindBook, ID: e, Title: title})

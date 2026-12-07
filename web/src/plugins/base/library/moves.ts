@@ -23,9 +23,9 @@ import {
 } from "../../../core/folders"
 import { foldersOver, inTrash, systemFolderIndex, systemFolderOf } from "../../../core/folders-tree"
 import type { LineupEntry } from "../../../core/schema/book"
-import { isMoveRefusal, placedEntry, withFolders } from "../utils/placed-entry"
+import { isMoveRefusal, lineupIndexOf, placedEntry, withFolders } from "../utils/placed-entry"
 
-// エントリ entry を、フォルダ into の index 番目（動かす物を除いて数える。言わなければ末尾）へ動かした書庫。
+// エントリ entry を、フォルダ into の index 番目（動かす物を除いて、見せる並びで数える。隠しページは数えない。言わなければ末尾）へ動かした書庫。
 // 同じフォルダの中の並べ替えも。動かせなければ、その訳（隠しページは無い物なので no-entry）
 export function movedEntry(library: Library, entry: string, into: string, index?: number): Library | MoveRefusal {
   const { folders } = library
@@ -40,8 +40,8 @@ export function movedEntry(library: Library, entry: string, into: string, index?
   const { holder } = place
   const ref = { kind: place.ref.kind, id: entry } as AnyEntryRef
   const others = to.lineup.filter(r => r.id !== entry)
-  const at = index ?? others.length
-  if (at > others.length) return "past-end"
+  const at = index === undefined ? others.length : lineupIndexOf(others, index, library.pages)
+  if (at === undefined) return "past-end"
   if (holder.id === to.id && holder.lineup.findIndex(r => r.id === entry) === at) return "same-place"
   const placed = { ...to, lineup: [...others.slice(0, at), ref, ...others.slice(at)] } as Folder
   if (holder.id === to.id) return withFolders(library, { [to.id]: placed })

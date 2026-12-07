@@ -11,7 +11,7 @@ import (
 )
 
 // hiddenPagesHub は、隠しページを持つ書庫を置いた Hub: 書庫ホームの直下に、ブック b（ページ shown・隠しページ hidden・バインダ bd〈ページ slide・隠しページ hslide〉）と、
-// ブックの外のページ out・隠しページ outhidden。ゴミ箱の中のページ trashed と、読めない物のフォルダの中のページ lost
+// ブックの外のページ out・隠しページ outhidden・中が隠しページ ohp だけのバインダ ob。ゴミ箱の中のページ trashed と、読めない物のフォルダの中のページ lost
 func hiddenPagesHub(t *testing.T) *Hub {
 	t.Helper()
 	h := emptyHub(t)
@@ -30,15 +30,16 @@ func hiddenPagesHub(t *testing.T) *Hub {
 			h.places[id] = at
 		}
 	}
-	folder(storage.HomeID, `{"folderRole":"home","id":"`+storage.HomeID+`","lineup":[{"kind":"book","id":"b"},{"kind":"page","id":"out"},{"kind":"page","id":"outhidden"}]}`, "")
+	folder(storage.HomeID, `{"folderRole":"home","id":"`+storage.HomeID+`","lineup":[{"kind":"book","id":"b"},{"kind":"page","id":"out"},{"kind":"page","id":"outhidden"},{"kind":"binder","id":"ob"}]}`, "")
+	folder("ob", `{"folderRole":"binder","id":"ob","title":"ob","pageType":"t","lineup":[{"kind":"page","id":"ohp"}]}`, storage.HomeID)
 	folder(storage.UnreadableID, `{"folderRole":"unreadable","id":"`+storage.UnreadableID+`","lineup":[]}`, "")
 	folder("b", `{"folderRole":"book","id":"b","title":"b","lineup":[{"kind":"page","id":"shown"},{"kind":"page","id":"hidden"},{"kind":"binder","id":"bd"}]}`, storage.HomeID)
 	folder("bd", `{"folderRole":"binder","id":"bd","title":"bd","pageType":"t","lineup":[{"kind":"page","id":"slide"},{"kind":"page","id":"hslide"}]}`, "b")
 	for id, at := range map[string]string{
-		"shown": "b", "hidden": "b", "slide": "bd", "hslide": "bd", "out": storage.HomeID, "outhidden": storage.HomeID,
+		"shown": "b", "hidden": "b", "slide": "bd", "hslide": "bd", "out": storage.HomeID, "outhidden": storage.HomeID, "ohp": "ob",
 		"trashed": storage.TrashID, "lost": storage.UnreadableID,
 	} {
-		h.pages[id] = newPageRow(json.RawMessage(page(id, id == "hidden" || id == "hslide" || id == "outhidden")), 1)
+		h.pages[id] = newPageRow(json.RawMessage(page(id, id == "hidden" || id == "hslide" || id == "outhidden" || id == "ohp")), 1)
 		h.places[id] = at
 	}
 	h.books["b"] = newEntry(json.RawMessage(`{"id":"b","title":"b","lineup":[`+page("shown", false)+`,`+page("hidden", true)+
@@ -46,8 +47,8 @@ func hiddenPagesHub(t *testing.T) *Hub {
 	return h
 }
 
-// AI と CLI に見せない物か（outOfSight）は、ゴミ箱の中・読めない物のフォルダの中の物と、隠しページ（バインダの中も。ブックの外も）。
-// 隠しページを持つブックとバインダは見せる
+// AI と CLI に見せない物か（outOfSight）は、ゴミ箱の中・読めない物のフォルダの中の物と、隠しページ（バインダの中も。ブックの外も）と、中が隠しページだけのブックの外のバインダ。
+// 隠しページを持つブックとバインダ（ブックの中なら、隠しページだけでも）は見せる
 func TestOutOfSightTellsWhatIsNotThere(t *testing.T) {
 	t.Parallel()
 	h := hiddenPagesHub(t)
@@ -55,7 +56,7 @@ func TestOutOfSightTellsWhatIsNotThere(t *testing.T) {
 	defer h.mu.Unlock()
 	for id, want := range map[string]bool{
 		"shown": false, "slide": false, "out": false, "b": false, "bd": false,
-		"hidden": true, "hslide": true, "outhidden": true, "trashed": true, "lost": true,
+		"hidden": true, "hslide": true, "outhidden": true, "trashed": true, "lost": true, "ob": true, "ohp": true,
 	} {
 		if got := h.outOfSight(id); got != want {
 			t.Errorf("outOfSight(%s) = %v, want %v", id, got, want)
@@ -128,7 +129,7 @@ func TestReadBookLeavesOutHiddenPages(t *testing.T) {
 	}
 }
 
-// read_folder の並びは、隠しページを除く
+// read_folder の並びは、隠しページと、中が隠しページだけのブックの外のバインダを除く
 func TestReadFolderLeavesOutHiddenPages(t *testing.T) {
 	t.Parallel()
 	h := hiddenPagesHub(t)
@@ -137,7 +138,7 @@ func TestReadFolderLeavesOutHiddenPages(t *testing.T) {
 		t.Fatal("no library home")
 	}
 	for _, e := range f.Lineup {
-		if e.ID == "outhidden" {
+		if e.ID == "outhidden" || e.ID == "ob" {
 			t.Errorf("read_folder lists the hidden page: %+v", f.Lineup)
 		}
 	}

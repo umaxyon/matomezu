@@ -29,9 +29,9 @@ func (h *Hub) unshown(id string) bool {
 }
 
 // outOfSight は、エントリ id が、AI と CLI に見せない物か: ゴミ箱の中か、読めない物のフォルダの中に在るか、確かめる関数が開けないとしたブック（読めないブック）か、その中に在るか、
-// 隠しページ（ページメタの hidden。中身は在るが、無い物として扱う）か（h.mu を持って呼ぶ）
+// 隠しページ（ページメタの hidden。中身は在るが、無い物として扱う）か、中が隠しページだけのブックの外のバインダ（hiddenOnlyBinder）か（h.mu を持って呼ぶ）
 func (h *Hub) outOfSight(id string) bool {
-	if h.bookWarnings[id].Unreadable || h.pages[id].hidden {
+	if h.bookWarnings[id].Unreadable || h.pages[id].hidden || h.hiddenOnlyBinder(id) {
 		return true
 	}
 	for _, at := range h.foldersAbove(id) {
@@ -40,6 +40,20 @@ func (h *Hub) outOfSight(id string) bool {
 		}
 	}
 	return false
+}
+
+// hiddenOnlyBinder は、id がブックの外のバインダ（書庫ホームかフォルダの直下）で、中が隠しページだけか（ブックの外のバインダは空にならないので、ページを全部消したときと同じく、無い物として扱う。h.mu を持って呼ぶ）
+func (h *Hub) hiddenOnlyBinder(id string) bool {
+	f, ok := h.folders[id]
+	if !ok || f.role != storage.RoleBinder || len(f.entries) == 0 || !h.folders[h.places[id]].isOpen() {
+		return false
+	}
+	for _, e := range f.entries {
+		if !h.pages[e].hidden {
+			return false
+		}
+	}
+	return true
 }
 
 // allRows は、置き場所の行の全部（ページとフォルダの本文。id の順。h.mu を持って呼ぶ）

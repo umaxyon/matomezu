@@ -5,6 +5,7 @@
 import { type CoreCatalog, pageType } from "./core-catalog"
 import { placeOf } from "./entries"
 import { type Folders, isHiddenPage, isOpenRole, type Library, type PageMeta, type Pages } from "./folders"
+import { hiddenOnlyBinder } from "./folders-tree"
 import { type ItemPage, pageHolds } from "./placed"
 import type {
   AnyPage,
@@ -96,16 +97,21 @@ export function withHiddenPagesBack<T extends { readonly lineup: readonly object
 // withHiddenPagesBack の、並びそのもの（ブックの並び）を指す入れ物の id（エントリの id と重ならない）
 const TOP = ""
 
-// 書庫 library の、どのフォルダの行（ブック・バインダも）の並びも shownLineupOf にしたフォルダの表（並べて見せる書庫の画面が読む。隠しページが無ければ library.folders のまま）
+// 書庫 library の、どのフォルダの行（ブック・バインダも）の並びも shownLineupOf にし、中が隠しページだけのブックの外のバインダ（hiddenOnlyBinder）を並びから除いたフォルダの表（並べて見せる書庫の画面が読む。隠しページが無ければ library.folders のまま）
 const foldersKept = new WeakMap<Pages, WeakMap<Folders, Folders>>()
 export function shownFoldersOf({ pages, folders }: Library): Folders {
   const kept = foldersKept.get(pages) ?? new WeakMap<Folders, Folders>()
   foldersKept.set(pages, kept)
   const hit = kept.get(folders)
   if (hit) return hit
+  // 中が隠しページだけのブックの外のバインダも、無い物として並びから除く
+  const gone = new Set(Object.keys(folders).filter(id => hiddenOnlyBinder({ pages, folders }, id)))
   const changed = Object.values(folders).flatMap(f => {
     const shown = shownLineupOf(f, pages)
-    return shown === f ? [] : [[f.id, shown] as const]
+    const kept = shown.lineup.some(r => gone.has(r.id))
+      ? { ...shown, lineup: shown.lineup.filter(r => !gone.has(r.id)) }
+      : shown
+    return kept === f ? [] : [[f.id, kept as typeof f] as const]
   })
   const shown = changed.length === 0 ? folders : { ...folders, ...Object.fromEntries(changed) }
   kept.set(folders, shown)
