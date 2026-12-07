@@ -35,6 +35,7 @@ export const HISTORY_REVERT = kit.defineAction({
   id: "history-revert",
   userOnly: true,
   history: false,
+  restores: true,
   aiDescription: "The screen's undo and redo: put back what one step of the user's history changed.",
   title: "Undo or redo",
   target: "library",

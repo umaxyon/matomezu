@@ -18,7 +18,7 @@ import { type StageView, stageView } from "../core/workspace"
 import type { PluginKit } from "../store/kit"
 import { ownedPluginState, type PluginPlace, placeAt, pluginValueOf } from "../store/plugin-state"
 import type { MatomezuState } from "../store/state"
-import { useActor, useCatalog, useInstance, useMatomezuState, useReadState } from "./store-context"
+import { useActor, useCatalog, useInstance, useMatomezuState, useReadState, useStateWithHidden } from "./store-context"
 
 // プラグイン状態の持ち主（プラグインの kit。kit の id が頭の宣言だけを読み書きする。id だけの物は受けない）
 // biome-ignore lint/suspicious/noExplicitAny: どのプラグインの kit も受ける（文言の表の型は見ない）
@@ -66,7 +66,7 @@ export function useStageAt(stage: string): StageView | typeof NO_STAGE {
         : null
     }),
   )
-  const tool = useMatomezuState(s => (found ? stageToolOf(catalog, s.window, found.id, s, actor) : null))
+  const tool = useStateWithHidden(s => (found ? stageToolOf(catalog, s.window, found.id, s, actor) : null))
   return useMemo(() => (found ? stageView(catalog, found, tool) : NO_STAGE), [catalog, found, tool])
 }
 

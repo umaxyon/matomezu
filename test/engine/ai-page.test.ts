@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test"
 import "../../web/src/engine/engine"
 import { pagesOf } from "../../web/src/core/book"
-import { itemForAi, pageOutlineForAi } from "../../web/src/engine/ai-page"
+import { itemForAi, pageForAi, pageOutlineForAi } from "../../web/src/engine/ai-page"
 import { searchableOf } from "../../web/src/plugins/base/search/search"
 import { blocksOf } from "../boxes"
 import {
@@ -130,6 +130,39 @@ test("items とビューが描く物（aiDrawn）を両方持つタイプの目�
   expect(JSON.parse(itemForAi(of, page, "d1", at))).toEqual({ item: "1 つ", ids: ["d1"] })
   // バックヤードに無いブックのページには置かない
   expect(JSON.parse(pageOutlineForAi(of, page, { book: "b2", backyards: "[]" })).drawn).toBeUndefined()
+})
+
+test("フィールドの目次（aiFieldsOutline）を名乗ったタイプは、目次ではそのフィールドの代わりに目次を、item では id で引いた 1 つを答える。全文とほかのフィールドは変わらない", () => {
+  const of = { catalog: { core: CORE_CATALOG } } as never
+  const row = (id: string, term: string, category: string) => ({ id, term, meaning: `${term}の意味`, category })
+  const page = {
+    id: "g1",
+    type: "@matomezu/project-glossary:project-glossary",
+    title: "用語集",
+    terms: [row("t1", "ブック", "本"), row("t2", "余り", ""), row("t3", "ページ", "本")],
+    banned: [{ id: "b1", word: "頁", instead: "ページ" }],
+  }
+  const json = JSON.stringify(page)
+  // ブックの外のページとしても引ける（バックヤードもレコードも要らない）
+  const at = { book: "", backyards: "[]" }
+  const outlined = JSON.parse(pageOutlineForAi(of, json, at))
+  expect(outlined).toMatchObject({ id: "g1", title: "用語集", banned: page.banned })
+  expect(outlined.terms).toEqual([
+    {
+      category: "本",
+      terms: [
+        { id: "t1", term: "ブック" },
+        { id: "t3", term: "ページ" },
+      ],
+    },
+    { category: "", terms: [{ id: "t2", term: "余り" }] },
+  ])
+  expect(JSON.parse(itemForAi(of, json, "t3", at))).toEqual({ item: page.terms[2], ids: ["t3"] })
+  expect(JSON.parse(itemForAi(of, json, "none", at))).toBeNull()
+  expect(JSON.parse(pageForAi(of, json, at))).toEqual(page)
+  // フィールドの無いページには、目次も置かない
+  const { terms: _, ...empty } = page
+  expect(JSON.parse(pageOutlineForAi(of, JSON.stringify(empty), at))).toEqual(empty)
 })
 
 test("アンサー控えの全文（aiFull）は、写したページを read_page と同じ形にする（背景は名前だけ）。aiFull を書かない種類は null", () => {

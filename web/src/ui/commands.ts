@@ -13,7 +13,7 @@ import {
   LOOK_SHOWN,
 } from "../store/commands"
 import { useAt } from "./scope"
-import { useInstance, useMatomezuState, useStoreActions } from "./store-context"
+import { useInstance, useStateWithHidden, useStoreActions } from "./store-context"
 
 export interface CommandHandle<Id extends CommandId> {
   title: MessageKey
@@ -29,7 +29,7 @@ export function useCommand<Id extends CommandId>(id: Id, ...given: [arg?: Comman
   const at = useAt()
   const def = commandDef(defs, id)
   // 出すか・押せるか・押されているかを 1 度に問い、その印が変わったときだけ描き直す
-  const look = useMatomezuState(s => (at === null ? 0 : commandLook(defs, s, at, id, ...given)))
+  const look = useStateWithHidden(s => (at === null ? 0 : commandLook(defs, s, at, id, ...given)))
   const shown = (look & LOOK_SHOWN) !== 0
   const enabled = (look & LOOK_ENABLED) !== 0
   const active = (look & LOOK_ACTIVE) !== 0
@@ -49,7 +49,7 @@ export function useCommand<Id extends CommandId>(id: Id, ...given: [arg?: Comman
 export function useCommandsShown(ids: readonly (CommandId | undefined)[]): boolean[] {
   const defs = useInstance()
   const at = useAt()
-  const marks = useMatomezuState(s =>
+  const marks = useStateWithHidden(s =>
     ids
       .map(id => (id === undefined || (at !== null && (commandLook(defs, s, at, id) & LOOK_SHOWN) !== 0) ? "1" : "0"))
       .join(""),

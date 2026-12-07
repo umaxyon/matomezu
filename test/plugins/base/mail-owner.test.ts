@@ -9,15 +9,24 @@ const mail = (kind: string, over: Record<string, unknown> = {}) => ({
   mail: kind,
   from: "a",
   sentAt: "t",
-  order: 1,
+  order: 2,
   senderKind: "ai",
   props: { n: 1 },
   ...over,
 })
 const OWN = "@ex/tour:tour"
-const AI = { kind: "ai", workroom: { id: "r1" } }
+const AI = { kind: "ai" }
+// ワークルーム r1 に参加者 p が入っていて、郵便箱に order が 1 の郵便がある
+const read = {
+  find: (subject: string) =>
+    subject === MAIL.id ? [mail("@matomezu/base:letter", { id: "m0", order: 1 })] : [{ id: "p", workroom: "r1" }],
+  record: () => ({ id: "r1", name: "r1", bird: "inko", createdAt: "t" }),
+}
 const keeps = (action: string, before: unknown, after: unknown, subject: string = MAIL.id, actor: unknown = AI) =>
-  MAIL_KIND_OWNER.keeps?.({ kind: "record", action: { id: action }, actor, subject, before, after } as never)
+  MAIL_KIND_OWNER.keeps?.(
+    { kind: "record", action: { id: action }, actor, subject, before, after } as never,
+    { read } as never,
+  )
 
 test("base 以外のプラグインは、自分の種類の郵便を足し、props だけを直せる", () => {
   expect(keeps("@ex/tour:offer", "none", mail(OWN))).toBe(true)
@@ -31,15 +40,17 @@ test("base 以外のプラグインは、ほかの種類の郵便を足せず、
   expect(keeps("@ex/tour:offer", mail(OWN), "removed")).toBe(false)
 })
 
-test("base 以外のプラグインが足す郵便は、送り手が行った者と合い、見た印を持たない", () => {
-  expect(
-    keeps("@ex/tour:offer", "none", mail(OWN, { sender: { participant: "p", workroom: "r1", bird: "inko" } })),
-  ).toBe(true)
+test("base 以外のプラグインが足す郵便は、送り手が行った者と合い、今ある郵便の後ろに届き、見た印を持たない", () => {
+  const inR1 = { kind: "ai", workroom: { id: "r1" } }
+  const sender = { participant: "p", workroom: "r1", bird: "inko" }
+  expect(keeps("@ex/tour:offer", "none", mail(OWN, { sender }), MAIL.id, inR1)).toBe(true)
+  expect(keeps("@ex/tour:offer", "none", mail(OWN), MAIL.id, inR1)).toBe(false)
   expect(keeps("@ex/tour:offer", "none", mail(OWN, { senderKind: "user" }))).toBe(false)
   expect(keeps("@ex/tour:offer", "none", mail(OWN, { fromHost: "h2" }))).toBe(false)
-  expect(
-    keeps("@ex/tour:offer", "none", mail(OWN, { sender: { participant: "p", workroom: "r2", bird: "inko" } })),
-  ).toBe(false)
+  expect(keeps("@ex/tour:offer", "none", mail(OWN, { sender: { ...sender, workroom: "r2" } }), MAIL.id, inR1)).toBe(
+    false,
+  )
+  expect(keeps("@ex/tour:offer", "none", mail(OWN, { order: 1 }))).toBe(false)
   expect(keeps("@ex/tour:offer", "none", mail(OWN, { seenAt: "t" }))).toBe(false)
   expect(keeps("@ex/tour:offer", "none", mail(OWN, { visitedAt: "t" }))).toBe(false)
   expect(keeps("@ex/tour:offer", "none", mail(OWN), MAIL.id, { kind: "user" })).toBe(false)

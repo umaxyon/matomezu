@@ -5,7 +5,6 @@ package server
 import (
 	"encoding/json"
 
-	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -36,7 +35,7 @@ func (h *Hub) binderNotInBook(id string) bool {
 	return ok && binder.role == storage.RoleBinder && h.folders[h.places[id]].isOpen() && !h.outOfSight(id)
 }
 
-// pagesNotInBooks は、ブックの外のページ（書庫ホームかフォルダの直下に在るページと、その直下のバインダの中のページ。ゴミ箱の中・読めない物は入れない）の id の全部
+// pagesNotInBooks は、ブックの外のページ（書庫ホームかフォルダの直下に在るページと、その直下のバインダの中のページ。ゴミ箱の中・読めない物・隠しページは入れない）の id の全部
 // （stageEntriesNotInBooks の順、バインダの中は並びの順。h.mu を持って呼ぶ）
 func (h *Hub) pagesNotInBooks() []string {
 	out := []string{}
@@ -46,7 +45,7 @@ func (h *Hub) pagesNotInBooks() []string {
 			continue
 		}
 		for _, page := range h.folders[e.ID].entries {
-			if _, ok := h.pages[page]; ok {
+			if _, ok := h.pages[page]; ok && !h.outOfSight(page) {
 				out = append(out, page)
 			}
 		}
@@ -66,16 +65,16 @@ func (h *Hub) StageEntriesNotInBooks() (entries []stageEntry, titles []string) {
 	return entries, titles
 }
 
-// aiSeesPage は、ページ page を AI に見せるか: ブックの中（bookOfPage）かブックの外のページ（entryNotInBook）で、ゴミ箱の中・読めない物・開けないとしたブックの物を除く（h.mu を持って呼ぶ。AIPageOf と同じ決まり）
+// aiSeesPage は、ページ page を AI に見せるか: ブックの中（bookShowingPage）かブックの外のページ（entryNotInBook）で、ゴミ箱の中・読めない物・開けないとしたブックの物・隠しページを除く（h.mu を持って呼ぶ。AIPageOf と同じ決まり）
 func (h *Hub) aiSeesPage(page string) bool {
-	return h.bookOfPage(page) != "" || h.entryNotInBook(page) != ""
+	return h.bookShowingPage(page) != "" || h.entryNotInBook(page) != ""
 }
 
 // AIPageOf は、AI に見せるページ want と、それを開くステージエントリ（ブックの中ならブック、外ならページかバインダ）。
-// 見せない所（ゴミ箱の中・読めない物・開けないとしたブック）のページと、無いページは nil
+// 見せない所（ゴミ箱の中・読めない物・開けないとしたブック）のページと、隠しページと、無いページは nil
 func (h *Hub) AIPageOf(want string) (stageEntry, json.RawMessage) {
 	entry, page := h.PageNotInBook(want)
-	if b := h.Book(h.BookOn(&engine.On{Page: want})); b != nil {
+	if b := h.Book(h.BookShowingPage(want)); b != nil {
 		entry = stageEntry{Kind: "book", ID: b.ID}
 		for _, p := range pagesOfBook(b.Body) {
 			var head struct {

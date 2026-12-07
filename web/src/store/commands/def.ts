@@ -112,10 +112,10 @@ export interface ScreenCommandContext {
   tool: ToolId | typeof NO_TOOL
   toolUsable(tool: string): boolean // この窓が、呼ばれた所で道具 tool を使えるか（ステージなら開いている物のページで）
   libraryHistory: History // 書庫の履歴
-  folders: Folders // 書庫のフォルダの表（書庫ホーム・ゴミ箱・フォルダ・ブック・バインダの行と並び。読むだけ。ページの中身は pageOf で読む）
+  folders: Folders // 書庫のフォルダの表（書庫ホーム・ゴミ箱・フォルダ・ブック・バインダの行と並び。並びは隠しページを除く。読むだけ。ページの中身は pageOf で読む）
   pageTitle(page: string): string | typeof NO_NAME // ページ page の名前（名前の無いページ・表に無い物は NO_NAME）
-  pageOf(page: string): ItemPage | typeof NO_PAGE // 開けるページ page の中身（読むだけ。ゴミ箱の中・表に無いページと、窓が中身を持たないページは NO_PAGE）
-  pageMeta(page: string): PageMeta | typeof NO_PAGE // 開けるページ page のページメタ（窓が中身を持たないページも。ゴミ箱の中・表に無いページは NO_PAGE）
+  pageOf(page: string): ItemPage | typeof NO_PAGE // 開けるページ page の中身（読むだけ。ゴミ箱の中・表に無いページ・隠しページと、窓が中身を持たないページは NO_PAGE）
+  pageMeta(page: string): PageMeta | typeof NO_PAGE // 開けるページ page のページメタ（窓が中身を持たないページも。ゴミ箱の中・表に無いページ・隠しページは NO_PAGE）
   // コマンドを持つプラグインが宣言したプラグイン状態 def の今の値（スクリーンごとの宣言は呼ばれた場所のスクリーンの値、ステージごとの宣言は呼ばれた場所のステージの値。
   // 無ければ、既定を持つ宣言は既定、持たない宣言は NO_STATE。ほかのプラグインの宣言は E125。変えるのは run が受け取る updatePluginState と resetPluginState）
   pluginState: PluginStateRead
@@ -135,8 +135,8 @@ export { NO_PAGE }
 // ステージから呼ぶコマンド（defineCommand）が受け取る、呼ばれた場所の様子
 export interface CommandContext extends ScreenCommandContext {
   stage: StageView // 呼ばれた場所のステージ（読むだけ。見た目の useStage と同じ）
-  book: Book | typeof NO_BOOK // そのステージで開いているブック（開いている物がブックでなければ NO_BOOK）
-  outsideBinder: BinderEntry | typeof NO_OUTSIDE_BINDER // そのステージで開いているブックの外のバインダ（中のページごと。開いている物がブックの外のバインダでなければ NO_OUTSIDE_BINDER）
+  book: Book | typeof NO_BOOK // そのステージで開いているブック（並びは隠しページを除く。開いている物がブックでなければ NO_BOOK）
+  outsideBinder: BinderEntry | typeof NO_OUTSIDE_BINDER // そのステージで開いているブックの外のバインダ（中のページごと。並びは隠しページを除く。開いている物がブックの外のバインダでなければ NO_OUTSIDE_BINDER）
   page: ItemPage | typeof NO_PAGE // そのステージで開いているページ（ブックの中でも外でも。ページを開いていなければ NO_PAGE）
   history: History // そのステージで開いているステージエントリ（ブックか、ブックの外のページ・バインダ）の、画面の履歴（何も開いていなければ空）
   annotations: readonly Annotation[] // 開いているページのアノテーション（読むだけ。ページを開いていなければ空）
