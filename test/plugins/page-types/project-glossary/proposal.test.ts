@@ -1,6 +1,6 @@
 // 用語提案: ワークルームの AI がまとめて出し、利用者が 1 語ずつ決め、全部決まった時に 1 回だけ出した AI に知らせて消える。取り下げ・行える者・Off・郵便・プロジェクトを消したとき・作業の行
 import { expect, test } from "bun:test"
-import { USER } from "../../../../web/src/core/actor"
+import { AI_NOT_JOINED, USER } from "../../../../web/src/core/actor"
 import {
   TERM_PROPOSAL,
   type TermProposal,
@@ -111,7 +111,7 @@ test("取り下げは出したワークルームの AI だけで、決まって�
 test("出せるのはワークルームの AI だけ。採用と断るは AI に行えず、Off・無い用語・1 回の中の重なり・変わらない直しは断る", () => {
   const x = on()
   expect(x.act(USER, G("term-propose"), { project: x.project, items: [ADD] }).ok).toBe(false)
-  expect(x.act({ kind: "ai" }, G("term-propose"), { project: x.project, items: [ADD] }).ok).toBe(false)
+  expect(x.act(AI_NOT_JOINED, G("term-propose"), { project: x.project, items: [ADD] }).ok).toBe(false)
   for (const items of [
     [{ change: "remove", now: "無い", reason: "r" }],
     [ADD, { ...ADD, term: "用語 提案" }],

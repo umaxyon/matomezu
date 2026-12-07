@@ -1,0 +1,86 @@
+// スクリーン「用語提案」を描く: 帯（題と閉じる）の下に、左は確かめ待ちの語の一覧（古い順）、右は選んだ語（ProposalDetail.tsx）。
+// 選んだ語が決まって一覧から消えると、その場所に来た次の語を選ぶ（末尾だったら 1 つ前）
+import { useEffect, useState } from "react"
+import { NO_BOOK, pagesOf } from "../../../../plugin-api"
+import {
+  NO_BACKYARD_BOOK,
+  useActions,
+  useBackyardBook,
+  useBookById,
+  useMessages,
+  useRecords,
+  useScreen,
+  useScreens,
+} from "../../../../plugin-api/ui"
+import { EmojiText, IconButton } from "../../../base/ui"
+import { isGlossaryPage, PROJECT_INFO_BACKYARD, PROJECT_SUBJECT } from "../glossary"
+import { kit } from "../kit"
+import { TERM_PROPOSAL, waitingItems, wordOf } from "../proposal"
+import { TERM_PROPOSALS_SCREEN } from "../screen"
+import { CHANGE_TITLES, ProposalDetail, sourceOf } from "./ProposalDetail"
+import styles from "./ProposalsScreen.module.css"
+
+// プロジェクト project の用語集のページ（中身が届くまでと、無ければ undefined）。描いている間、ブックの中身を持つ
+function useGlossaryOf(project: string): Readonly<Record<string, unknown>> | undefined {
+  const book = useBackyardBook(PROJECT_INFO_BACKYARD, { subject: PROJECT_SUBJECT, id: project })
+  const { holdContents } = useActions()
+  useEffect(() => (book === NO_BACKYARD_BOOK ? undefined : holdContents([book])), [book, holdContents])
+  const shown = useBookById(book)
+  return shown === NO_BOOK
+    ? undefined
+    : (pagesOf(shown).find(isGlossaryPage) as Readonly<Record<string, unknown>> | undefined)
+}
+
+export function ProposalsScreen() {
+  const t = useMessages(kit)
+  const { project } = useScreen(TERM_PROPOSALS_SCREEN).props
+  const { close } = useScreens()
+  const page = useGlossaryOf(project)
+  const rows = waitingItems(useRecords(TERM_PROPOSAL.id, { where: [{ key: "project", eq: project }] })).map(r => ({
+    ...r,
+    key: `${r.proposal.id}:${r.item.id}`,
+  }))
+  const [picked, setPicked] = useState({ key: "", index: 0 })
+  const found = rows.findIndex(r => r.key === picked.key)
+  const index = found >= 0 ? found : Math.min(picked.index, rows.length - 1)
+  const selected = rows[index]
+  // 選んでいる語とその場所を覚える（消えたときに、場所で次の語を選ぶ）
+  if (selected && (selected.key !== picked.key || index !== picked.index)) setPicked({ key: selected.key, index })
+  return (
+    <div className={styles.screen}>
+      <div className={styles.band}>
+        <h2 className={styles.title}>{t("Term proposals")}</h2>
+        <IconButton label={t("Close")} onClick={close}>
+          ×
+        </IconButton>
+      </div>
+      {selected ? (
+        <div className={styles.body}>
+          <nav className={styles.list} aria-label={t("To decide {count}", { count: rows.length })}>
+            <h3 className={styles.heading}>{t("To decide {count}", { count: rows.length })}</h3>
+            {rows.map((r, i) => (
+              <button
+                key={r.key}
+                type="button"
+                className={styles.row}
+                aria-current={r === selected}
+                onClick={() => setPicked({ key: r.key, index: i })}
+              >
+                <span className={styles.rowWord}>
+                  <span className={styles.change}>{t(CHANGE_TITLES[r.item.change])}</span>
+                  <EmojiText text={wordOf(r.item)} />
+                </span>
+                <span className={styles.source}>
+                  <EmojiText text={sourceOf(r.proposal)} />
+                </span>
+              </button>
+            ))}
+          </nav>
+          <ProposalDetail key={selected.key} proposal={selected.proposal} item={selected.item} page={page} />
+        </div>
+      ) : (
+        <p className={styles.none}>{t("Nothing to decide")}</p>
+      )}
+    </div>
+  )
+}

@@ -1,8 +1,9 @@
 // プロジェクト用語集: プロジェクトを作ると Off（隠しページ）で生まれ、プロジェクト設定の全般のタブの「プロジェクト用語集を使う」を On にすると（すぐ書く）、
 // 書庫のプロジェクト情報のそのプロジェクトのブックに出る。用語の行は足すボタンと行ごとの ✎ のダイアログで足す・直す・消し、使わない言葉は見出しの右の 1 つの ✎ で一覧をまとめて直す。
-// 題の行のスイッチで Off にすると消え、隣のページが開く。ビジターの窓にも見える
+// 題の行のスイッチで Off にすると消え、隣のページが開く。ビジターの窓にも見える。
+// AI の用語提案は、題の行の「確かめ待ち N →」から開くスクリーンで 1 語ずつ採用・修正・断る。ビジターの窓には出ない
 import { expect, type Page, test } from "./fixtures"
-import { aiPerform, userPerform } from "./helpers/ai"
+import { aiPerform, joinedAiIn, userPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { storedRecords } from "./helpers/stored"
 import { CONTROL_CENTER_URL } from "./helpers/url"
@@ -104,16 +105,69 @@ test("設定で On にすると書庫に出て、行と使わない言葉を足�
   await expect(page.getByRole("tab", { name: ADMIN_NOTE_TAB, selected: true })).toBeVisible()
 })
 
-test("On の用語集は、ビジターの窓の書庫のプロジェクト情報からも見える", async ({ page, newVisitorPage }) => {
-  const project = await newProject(page)
+// プロジェクト project の用語集を On にし、ワークルーム sub3 の AI が語 items を提案する
+async function proposeTerms(page: Page, project: Project, items: readonly object[]) {
   const on = await userPerform(page, "@matomezu/project-glossary:glossary-switch", { project: project.id, state: "on" })
   expect(on.ok, JSON.stringify(on)).toBe(true)
+  const action = "@matomezu/project-glossary:term-propose"
+  const made = await aiPerform(page, { action, args: { project: project.id, items } }, await joinedAiIn(page, "sub3"))
+  expect(made.ok, JSON.stringify(made)).toBe(true)
+}
+const added = (term: string) => ({
+  change: "add",
+  term,
+  meaning: `${term}の意味`,
+  category: "中身",
+  reason: "名前に使う",
+})
+
+test("題の行の確かめ待ちから用語提案のスクリーンを開き、採用・修正して採用・断ると次の語が選ばれ、用語集に入る", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const project = await newProject(page)
+  await proposeTerms(page, project, [added("郵便箱"), added("郵便"), added("手紙")])
+  const info = await openProjectInfo(page)
+  await info.getByRole("button", { name: project.name }).dblclick()
+  await page.getByRole("tab", { name: GLOSSARY_TAB }).click()
+  await page.getByRole("button", { name: "確かめ待ち 3 →" }).click()
+
+  const detail = (word: string) => page.getByRole("region", { name: word, exact: true })
+  await expect(page.getByRole("navigation", { name: "確かめ待ち 3" }).getByRole("button")).toHaveText([
+    /郵便箱/,
+    /郵便/,
+    /手紙/,
+  ])
+  await expect(detail("郵便箱")).toContainText("名前に使う")
+  await detail("郵便箱").getByRole("button", { name: "採用する" }).click()
+
+  await detail("郵便").getByRole("button", { name: "修正" }).click()
+  await detail("郵便").getByRole("textbox", { name: "意味" }).fill("直した意味")
+  await detail("郵便").getByRole("combobox", { name: "分類" }).fill("新しい分類")
+  await detail("郵便").getByRole("button", { name: "採用する" }).click()
+
+  await detail("手紙").getByRole("button", { name: "断る" }).click()
+  await detail("手紙").getByRole("textbox", { name: "理由（任意）" }).fill("郵便で足りる")
+  await detail("手紙").getByRole("button", { name: "断る" }).click()
+  await expect(page.getByText("確かめ待ちはありません")).toBeVisible()
+
+  await page.getByRole("button", { name: "閉じる", exact: true }).click()
+  await expect(page.getByRole("row").filter({ hasText: "郵便箱の意味" })).toBeVisible()
+  await expect(page.getByRole("row").filter({ hasText: "直した意味" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "新しい分類" })).toBeVisible()
+  await expect(page.getByRole("button", { name: /確かめ待ち/ })).toHaveCount(0)
+})
+
+test("On の用語集は、ビジターの窓の書庫のプロジェクト情報からも見える", async ({ page, newVisitorPage }) => {
+  const project = await newProject(page)
+  await proposeTerms(page, project, [added("郵便")])
   const v = await newVisitorPage()
   const info = await openProjectInfo(v)
   await info.getByRole("button", { name: project.name }).dblclick()
   await v.getByRole("tab", { name: GLOSSARY_TAB }).click()
   await expect(v.getByText("まだ用語がありません")).toBeVisible()
-  // 書く物は出さない
+  // 書く物と用語提案は出さない
+  await expect(v.getByRole("button", { name: /確かめ待ち/ })).toHaveCount(0)
   await expect(v.getByRole("button", { name: "＋ 用語を足す" })).toHaveCount(0)
   await expect(v.getByRole("button", { name: "使わない言葉を直す" })).toHaveCount(0)
   await expect(v.getByRole("switch", { name: "プロジェクト用語集" })).toHaveCount(0)
