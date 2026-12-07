@@ -27,6 +27,7 @@ import {
   type ProposalItem,
   TERM_PROPOSAL,
   type TermProposal,
+  WORKROOM_SUBJECT,
   waiting,
   wordOf,
 } from "../proposal"
@@ -46,8 +47,6 @@ const CHANGE_TITLES = {
   ban: "change ban",
 } as const satisfies Record<ProposalItem["change"], string>
 
-const WORKROOM = "@matomezu/base:workroom"
-
 // 提案の種類の札
 export function ChangeBadge({ change }: { change: ProposalItem["change"] }) {
   const t = useMessages(kit)
@@ -60,7 +59,7 @@ export function ChangeBadge({ change }: { change: ProposalItem["change"] }) {
 
 // 提案を出したワークルームの鳥の顔（ワークルームが消えていれば描かない）
 export function SourceFace({ proposal, size }: { proposal: TermProposal; size: number }) {
-  const room = useRecords(WORKROOM, { where: [] }).find(r => r.id === proposal.workroom)
+  const room = useRecords(WORKROOM_SUBJECT, { where: [] }).find(r => r.id === proposal.workroom)
   return room ? (
     <BirdFaceView bird={room.bird} {...(room.palette ? { palette: room.palette } : {})} size={size} />
   ) : null
