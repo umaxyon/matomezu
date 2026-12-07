@@ -520,6 +520,7 @@ export {
   AFTER_SWITCH,
   type AfterSwitch,
   type AiJoinedPage,
+  type AiWorkLibrary,
   adminWorkroom,
   adminWorkroomIn,
   aiUiText,
