@@ -87,6 +87,12 @@ export function useShowMailPlaceInWindow(): (mail: Mail) => void {
   )
 }
 
+// ブック book の中のバインダ binder を、窓に出したそのブックのステージに開く関数（郵便が消えても答えを待つ物を、参加者リストの知らせから開くとき）
+export function useShowBinderInWindow(): (book: string, binder: string) => void {
+  const actions = useStoreActions()
+  return useCallback((book, binder) => void actions.openToStage({ to: "book", book, binder }, NO_STAGE), [actions])
+}
+
 // 郵便箱を開く起点: 描いている場所のステージ here。ステージの外なら、カレントスクリーン current が郵便箱の画面を描いている（郵便箱のスクリーンか、
 // 郵便箱の画面を中に描く inside）ならそのスクリーン、ほかは、いちばん最近カレントにしたブックスクリーンのカレントのステージ recent（無ければカレントスクリーン）
 export function mailboxFromOf(
