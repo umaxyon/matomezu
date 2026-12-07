@@ -1,8 +1,15 @@
 // 郵便箱: 郵便のレコードの種類（対象の定義 mail）と、郵便を 1 通足すアクションが使う処理（上限を守って古い郵便を消す）
 import { type Actor, isAI, isPairedHost, NO_WORKROOM, workroomOfActor } from "../../../core/actor"
-import type { ActionContext, AIEditTicketChange, Declined, RecordRead } from "../../../core/def/action"
+import type {
+  ActionContext,
+  AIEditTicketChange,
+  Declined,
+  LibraryAIEditTicketChange,
+  RecordRead,
+} from "../../../core/def/action"
 import { idInText } from "../../../core/id-in-text"
 import { inOrder } from "../../../core/record-keys"
+import type { RecordReader } from "../../../core/record-source"
 import { NO_RECORD, RECORDS_MAX, type Records } from "../../../core/records"
 import { kit } from "../kit"
 import { PARTICIPANT, readsParticipantsIn, WORKROOM } from "../participant"
@@ -83,17 +90,41 @@ export function readsMailSender(actor: Actor): readonly RecordRead[] {
   return [...mailbox, readsParticipantsIn(roomId), { subject: WORKROOM.id, id: roomId }]
 }
 
-function mailSender(ctx: ActionContext): Mail["sender"] {
-  const roomId = workroomOfActor(ctx.actor)
-  if (roomId === NO_WORKROOM) return undefined
-  const participants = indexKeyRowsIn(ctx, PARTICIPANT.id).filter(
-    ({ keys }) => keys.workroom === roomId && keys.state === "joined",
-  )
-  const room = WORKROOM.record.safeParse(ctx.records?.[WORKROOM.id]?.[roomId])
-  const participant = participants[0]?.id
+// 書庫が対象のアクションが郵便を足すときに readsSubjects に書く種類: 郵便と、送り手を引く参加者とワークルーム
+export const MAIL_SENDER_SUBJECTS: readonly string[] = [MAIL.id, PARTICIPANT.id, WORKROOM.id]
+
+// ワークルーム roomId（そのレコード record）に入っている参加者 participants がちょうど 1 人なら、その送り手の印
+function senderMark(roomId: string, participants: readonly string[], record: unknown): Mail["sender"] {
+  const room = WORKROOM.record.safeParse(record)
+  const participant = participants[0]
   if (!participant || participants.length !== 1 || !room.success) return undefined
   const { bird, palette } = room.data
   return { participant, workroom: roomId, bird, ...(palette ? { palette } : {}) }
+}
+
+// 行った者 actor の送り手の印を、読み口 read（MAIL_SENDER_SUBJECTS の種類を読める物）から引く
+export function mailSenderIn(actor: Actor, read: RecordReader): Mail["sender"] {
+  const roomId = workroomOfActor(actor)
+  if (roomId === NO_WORKROOM) return undefined
+  const participants = read.find(PARTICIPANT.id, [
+    { key: "workroom", eq: roomId },
+    { key: "state", eq: "joined" },
+  ]) as readonly { id: string }[]
+  return senderMark(
+    roomId,
+    participants.map(p => p.id),
+    read.record(WORKROOM.id, roomId),
+  )
+}
+
+// 行った者の送り手の印を、アクションの reads（readsMailSender）が読んだ物から引く
+function mailSender(ctx: ActionContext): Mail["sender"] {
+  const roomId = workroomOfActor(ctx.actor)
+  if (roomId === NO_WORKROOM) return undefined
+  const participants = indexKeyRowsIn(ctx, PARTICIPANT.id).flatMap(({ id, keys }) =>
+    keys.workroom === roomId && keys.state === "joined" ? [id] : [],
+  )
+  return senderMark(roomId, participants, ctx.records?.[WORKROOM.id]?.[roomId])
 }
 
 // 郵便箱の 1 通の、索引キーから分かる所（届いた順に並べた物）
@@ -142,31 +173,37 @@ export type NewMail = Omit<Mail, "id" | "order" | "sender" | "senderKind" | "fro
 // 消す郵便の種類が答えた AI 編集チケットの変え方（removed.ts。足す郵便のアクションが返す aiEditTickets に入れる）。
 // 今ある郵便は、索引キーだけを ctx.keys から読み（アクションの reads に READS_MAILBOX_KEYS を書く）、消す郵便だけ中身を ctx.record で読む。
 // 番号を受け取れない・送り手が決まらない・行き先のレコードの種類をどのスクリーンも見せないなら、理由を添えて断る
-export function mailMade(
+export function mailMade(ctx: ActionContext, mail: NewMail): MadeMail | Declined {
+  const mailbox = inOrder(indexKeyRowsIn(ctx, MAIL.id), { key: "order", dir: "asc" }).map(m => ({
+    id: m.id,
+    seen: m.keys.seenAt !== undefined,
+  }))
+  return madeIn(ctx, mail, mailbox, mailSender(ctx))
+}
+
+interface MadeMail {
+  next: Mail
+  others: readonly { id: string; record: "removed" }[]
+  aiEditTickets: readonly AIEditTicketChange[]
+}
+
+// 郵便箱 mailbox（届いた順）に、送り手の印 sender の郵便 mail を足す（mailMade の中身）
+function madeIn(
   ctx: ActionContext,
   mail: NewMail,
-):
-  | {
-      next: Mail
-      others: readonly { id: string; record: "removed" }[]
-      aiEditTickets: readonly AIEditTicketChange[]
-    }
-  | Declined {
+  mailbox: readonly MailKeys[],
+  sender: Mail["sender"],
+): MadeMail | Declined {
   if (mail.to && isRecordPlace(mail.to) && !recordPlaceKinds(ctx.catalog).has(mail.to.kind))
     return { declined: `to.kind ${mail.to.kind} is not a kind of record a screen shows, so the user cannot open it` }
   const from = senderOf(ctx)
   if (!ctx.number)
     return { declined: "the mail got no number; this is a fault of the action, not of the request: tell the user" }
   if (!from) return { declined: "a paired host sends mail only as its own user, and this did not come from its user" }
-  const mailbox: MailKeys[] = inOrder(indexKeyRowsIn(ctx, MAIL.id), { key: "order", dir: "asc" }).map(m => ({
-    id: m.id,
-    seen: m.keys.seenAt !== undefined,
-  }))
   const id = freshId(
     ctx.newId,
     mailbox.map(m => m.id),
   )
-  const sender = mailSender(ctx)
   const next: Mail = {
     ...mail,
     id,
@@ -186,8 +223,8 @@ export function mailMade(
   }
 }
 
-// ほかの種類のレコードが対象のアクションが、writes に郵便を書いて郵便を 1 通足すときに返す物: 足した郵便の id と、others に足す変え方（足す郵便と、上限を守るために消す古い郵便）と、
-// aiEditTickets に足す変え方。アクションの reads には readsMailSender の答えを書く（writes か reads が欠けていれば断る）
+// ほかの種類のレコードか書庫が対象のアクションが、writes に郵便を書いて郵便を 1 通足すときに返す物: 足した郵便の id と、others に足す変え方（足す郵便と、上限を守るために消す古い郵便）と、
+// aiEditTickets に足す変え方（郵便の種類のチケット）。レコードが対象のアクションは reads に readsMailSender の答えを、書庫が対象のアクションは readsSubjects に MAIL_SENDER_SUBJECTS を書く
 export function mailAdded(
   ctx: ActionContext,
   mail: NewMail,
@@ -195,15 +232,24 @@ export function mailAdded(
   | {
       id: string
       others: readonly { subject: typeof MAIL.id; id: string; record: Mail | "removed" }[]
-      aiEditTickets: readonly AIEditTicketChange[]
+      aiEditTickets: readonly LibraryAIEditTicketChange[]
     }
   | Declined {
-  const numberOf = ctx.numberOf
-  if (!numberOf || !ctx.keys?.[MAIL.id])
+  const { numberOf, find, record } = ctx
+  if (!numberOf || (!ctx.keys?.[MAIL.id] && !(find && record)))
     return {
-      declined: `the action does not write and read ${MAIL.id} (writes, and reads with readsMailSender); this is a fault of the action, not of the request: tell the user`,
+      declined: `the action does not write and read ${MAIL.id} (writes, and reads with readsMailSender or readsSubjects with MAIL_SENDER_SUBJECTS); this is a fault of the action, not of the request: tell the user`,
     }
-  const made = mailMade({ ...ctx, number: scope => numberOf(MAIL.id, scope) }, mail)
+  const numbered = { ...ctx, number: (scope: string) => numberOf(MAIL.id, scope) }
+  const made =
+    find && record
+      ? madeIn(
+          numbered,
+          mail,
+          mailsInOrder(find(MAIL.id, [])).map(m => ({ id: m.id, seen: m.seenAt !== undefined })),
+          mailSenderIn(ctx.actor, { find, record }),
+        )
+      : mailMade(numbered, mail)
   if ("declined" in made) return made
   return {
     id: made.next.id,
@@ -211,6 +257,6 @@ export function mailAdded(
       { subject: MAIL.id, id: made.next.id, record: made.next },
       ...made.others.map(m => ({ subject: MAIL.id, ...m })),
     ],
-    aiEditTickets: made.aiEditTickets,
+    aiEditTickets: made.aiEditTickets.map(t => ({ ...t, subject: MAIL.id })),
   }
 }

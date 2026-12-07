@@ -16,7 +16,7 @@ export {
 } from "./outbox-letter"
 export { OWN_MAIL } from "./permission"
 export { MAIL_PROPOSAL, PROPOSAL_APPLY, PROPOSAL_SEND, PROPOSAL_SETTLE } from "./proposal"
-export { MAIL, mailAdded, mailboxOf, type NewMail, readsMailSender } from "./subject"
+export { MAIL, MAIL_SENDER_SUBJECTS, mailAdded, mailboxOf, type NewMail, readsMailSender } from "./subject"
 
 import type {} from "./awaits"
 import type {} from "./shown"

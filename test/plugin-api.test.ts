@@ -81,6 +81,7 @@ test("matomezu が出す名前", () => {
     "LEN",
     "LISTED_WORKROOMS",
     "MAIL",
+    "MAIL_SENDER_SUBJECTS",
     "MARKDOWN_DOCUMENT_TOKENS",
     "MARKDOWN_PANE_MODES",
     "MOTION_MS",

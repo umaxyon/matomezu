@@ -454,7 +454,15 @@ export {
   withBackyardBook,
 } from "./library"
 export { PAPER_IDS } from "./looks"
-export { MAIL, type Mail, mailAdded, type NewMail, OUTBOX_LETTER_WRITE_DIALOG, readsMailSender } from "./mail"
+export {
+  MAIL,
+  MAIL_SENDER_SUBJECTS,
+  type Mail,
+  mailAdded,
+  type NewMail,
+  OUTBOX_LETTER_WRITE_DIALOG,
+  readsMailSender,
+} from "./mail"
 // Markdown の原文を読む・描いた文書が使う物（ほかのプラグインが使う。追加プラグインには matomezu から出す）
 export {
   drawsMarkdownImage,
