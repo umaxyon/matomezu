@@ -23,12 +23,14 @@
   border-color: var(--skin-accent);
   color: var(--skin-accent);
 }
-/* 説明の吹き出し: ボタンの下（入らなければ上）に、窓の上に重ねて出す。見た目はほかの吹き出しと同じ */
+/* 説明の吹き出し: ボタンの下（入らなければ上）に、窓の上に重ねて出す。見た目はほかの吹き出しと同じ。
+   幅は中身で決め（窓の右端の近くでも縮まず、はみ出す分は置き場が左へずらす）、280px か窓の幅で折り返す */
 .bubble {
   position: fixed;
   z-index: 1000;
   box-sizing: border-box;
-  max-width: 280px;
+  width: max-content;
+  max-width: min(280px, 100vw);
   padding: 6px 10px;
   border: 1px solid var(--skin-border);
   border-radius: 8px;
