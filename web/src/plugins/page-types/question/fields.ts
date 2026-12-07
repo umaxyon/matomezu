@@ -1,10 +1,20 @@
 // クエスチョンのページのフィールド: 質問文 question と、選択肢 choices（無ければ自由入力だけ。pick は択一 one か複数 many）。選択肢は id で指し、推しの印は recommended。
-// 作るときも直すときも、選択肢は id なしで受けて振り直す（答えているクエスチョンは AI が変えられないので、id を保たなくてよい）。
+// 選択肢・スニペット・コールアウトは id なしで受けて id を振る（利用者は鳥の道具で、その id に伝言やマークを付ける）。直すときは、前と同じ物（選択肢はラベル、
+// スニペットは文、コールアウトは種類と文が同じ物）は前の id を継ぐ（直しを頼まれた間に AI が直しても、選んでいた選択肢と、変えなかった物に付けたアノテーションが残る）。
 // 目に見える物の話は図（scrap）で見せさせ、図で見せられない長い説明は、ワーカーブックのほかのページに書かせ、そのページを説明のページ detail で指す（問いの文の下に、そのページを開くリンクを出す）。
 // 字数の上限（問いの文・問いの名前・選択肢の説明）は、AI が書くときに受ける形だけに付け、ページのデータの形には付けない（上限より長い問いの文を持つページも読める）。字数は字（コードポイント）で数える
 import { z } from "zod"
-import { idRef } from "../../../plugin-api"
-import { type PageFieldsWay, pageFieldsWay } from "../../base"
+import { type CoreCatalog, idRef } from "../../../plugin-api"
+import {
+  type PageFieldsWay,
+  pageFieldsWay,
+  SPOTS_FIT,
+  TOUR_SPOTS_AI_DESCRIPTION,
+  type TourSpot,
+  TourSpotsSchema,
+  tourSpotsArgs,
+  tourSpotsRefused,
+} from "../../base"
 
 export const MAX_QUESTION_LENGTH = 300
 export const MAX_QUESTION_TITLE_LENGTH = 60
@@ -64,7 +74,9 @@ export const QUESTION_TEXT_INPUT = upTo(
   QUESTION_TEXT,
   MAX_QUESTION_LENGTH,
   `too long: ${SHOW_OR_MOVE_TO_DETAIL}`,
-).describe(`The question, in Markdown, at most ${MAX_QUESTION_LENGTH} characters: ${SHOW_OR_MOVE_TO_DETAIL}`)
+).describe(
+  `The question, in Markdown, at most ${MAX_QUESTION_LENGTH} characters: ${SHOW_OR_MOVE_TO_DETAIL}. When you ask about several items, put them in a bulleted list, not in one paragraph`,
+)
 
 // 説明のページ: 同じワーカーブックのページの id
 export const DETAIL = idRef(z.string().min(1))
@@ -81,7 +93,8 @@ const SNIPPET_SHAPE = {
   text: SNIPPET_TEXT,
   label: z.string().trim().min(1).describe("A short heading shown above it (to tell snippets apart)").optional(),
 }
-const SNIPPET = z.strictObject(SNIPPET_SHAPE)
+// id の無いスニペットもある（それには、鳥の道具で付けられない）
+const SNIPPET = z.strictObject({ ...SNIPPET_SHAPE, id: z.string().min(1).optional() })
 
 const NEW_SNIPPET = z.strictObject({
   ...SNIPPET_SHAPE,
@@ -114,7 +127,9 @@ export const MAX_CALLOUT_TITLE_LENGTH = MAX_QUESTION_TITLE_LENGTH
 export const MAX_CALLOUT_TEXT_LENGTH: Readonly<Record<CalloutKind, number>> = { plain: 300, info: 200, warn: 200 }
 
 const CALLOUT_TEXT = z.string().trim().min(1)
+// id の無いコールアウトもある（それには、鳥の道具で付けられない）
 const CALLOUT = z.strictObject({
+  id: z.string().min(1).optional(),
   kind: z.enum(CALLOUT_KINDS),
   title: z.string().trim().min(1),
   text: CALLOUT_TEXT,
@@ -161,6 +176,16 @@ export const NEW_CALLOUTS = z
     `What the user only reads but should notice (such as a list of the ideas you weigh, or a caution), each in a box with its title, shown under the question's figure, ${MAX_CALLOUTS} at most and each kind once. Its text is counted apart from the question's. What the user copies goes in snippets`,
   )
 
+// ツアー: 問いの下のボタンから利用者が見る、ツアースポットの並び（AI が問いの見どころを順に指す）
+export const TOUR = TourSpotsSchema
+export const TOUR_DESCRIPTION = `A tour the user can take from a button under the question, pointing at what the question is about one spot at a time (such as the places in a book a change touches). ${TOUR_SPOTS_AI_DESCRIPTION}`
+// ツアーを受ける形（機能台帳に無いランドマークを指せば断る）
+const tourInput = (catalog: CoreCatalog) =>
+  tourSpotsArgs(catalog).superRefine((spots, ctx) => {
+    const refused = tourSpotsRefused(catalog, spots)
+    if (refused !== SPOTS_FIT) ctx.addIssue({ code: "custom", message: refused })
+  })
+
 const OPTION = z.strictObject({ ...OPTION_SHAPE, id: z.string().min(1) })
 
 export const CHOICES = z
@@ -168,57 +193,109 @@ export const CHOICES = z
   .refine(c => distinctLabels(c.options) && new Set(c.options.map(o => o.id)).size === c.options.length)
 export type QuestionChoices = z.output<typeof CHOICES>
 
-// 受けた選択肢 choices に id を振った物
-const choicesWithIds = (choices: z.output<typeof NEW_CHOICES>, makeId: () => string): QuestionChoices => ({
-  pick: choices.pick,
-  options: choices.options.map(o => ({ id: makeId(), ...o })),
-})
+// 受けた物 next に id を振った物。前の物 before のうち keyOf が同じ物の id を継ぎ（前のどれか 1 つにだけ）、ほかは makeId で振る
+function withIds<T extends object>(
+  before: readonly (T & { id?: string })[],
+  next: readonly T[],
+  keyOf: (t: T) => string,
+  makeId: () => string,
+): (T & { id: string })[] {
+  const left = new Map<string, string>()
+  for (const b of [...before].reverse()) if (b.id !== undefined) left.set(keyOf(b), b.id)
+  return next.map(n => {
+    const kept = left.get(keyOf(n))
+    left.delete(keyOf(n))
+    return { ...n, id: kept ?? makeId() }
+  })
+}
 
-// 作るときも直すときも、質問文と選択肢とスニペットとコールアウトと説明のページを受ける（直すときに choices を null にすると、選択肢を外して自由入力だけにする。snippets・callouts・detail を null にすると外す）
+// ページ page の今の並び（無いか形に合わなければ空）
+const listOf = <T>(schema: z.ZodType<readonly T[]>, value: unknown): readonly T[] => schema.safeParse(value).data ?? []
+
+// 作るときも直すときも、質問文と選択肢とスニペットとコールアウトと説明のページとツアーを受ける（直すときに choices を null にすると、選択肢を外して自由入力だけにする。snippets・callouts・detail・tour を null にすると外す）
 const write = (
+  page: Readonly<Record<string, unknown>>,
   input: {
     question?: string
     choices?: z.output<typeof NEW_CHOICES> | null
     snippets?: QuestionSnippets | null
     callouts?: QuestionCallouts | null
     detail?: string | null
+    tour?: readonly TourSpot[] | null
   },
   makeId: () => string,
 ) => ({
   fields: {
+    ...(input.tour === undefined ? {} : { tour: input.tour ?? undefined }),
     ...(input.question === undefined ? {} : { question: input.question }),
-    ...(input.snippets === undefined ? {} : { snippets: input.snippets ?? undefined }),
-    ...(input.callouts === undefined ? {} : { callouts: input.callouts ?? undefined }),
+    ...(input.snippets === undefined
+      ? {}
+      : {
+          snippets:
+            input.snippets === null
+              ? undefined
+              : withIds(listOf(SNIPPETS, page.snippets), input.snippets, s => s.text, makeId),
+        }),
+    ...(input.callouts === undefined
+      ? {}
+      : {
+          callouts:
+            input.callouts === null
+              ? undefined
+              : withIds(listOf(CALLOUTS, page.callouts), input.callouts, c => `${c.kind}\n${c.text}`, makeId),
+        }),
     ...(input.detail === undefined ? {} : { detail: input.detail ?? undefined }),
     ...(input.choices === undefined
       ? {}
-      : { choices: input.choices === null ? undefined : choicesWithIds(input.choices, makeId) }),
+      : {
+          choices:
+            input.choices === null
+              ? undefined
+              : {
+                  pick: input.choices.pick,
+                  options: withIds(
+                    listOf(z.array(OPTION), (page.choices as { options?: unknown } | undefined)?.options),
+                    input.choices.options,
+                    o => o.label,
+                    makeId,
+                  ),
+                },
+        }),
   },
 })
 
 export const pageFieldsInput: { add: PageFieldsWay; update: PageFieldsWay } = {
   add: pageFieldsWay({
-    args: z.strictObject({
-      question: QUESTION_TEXT_INPUT,
-      choices: NEW_CHOICES.optional(),
-      snippets: NEW_SNIPPETS.optional(),
-      callouts: NEW_CALLOUTS.optional(),
-      detail: DETAIL_INPUT.optional(),
-    }),
-    write: (_page, input, makeId) => write(input, makeId),
+    args: (catalog: CoreCatalog) =>
+      z.strictObject({
+        question: QUESTION_TEXT_INPUT,
+        choices: NEW_CHOICES.optional(),
+        snippets: NEW_SNIPPETS.optional(),
+        callouts: NEW_CALLOUTS.optional(),
+        detail: DETAIL_INPUT.optional(),
+        tour: tourInput(catalog).describe(TOUR_DESCRIPTION).optional(),
+      }),
+    write: (page, input, makeId) => write(page, input, makeId),
   }),
   update: pageFieldsWay({
-    args: z.strictObject({
-      question: QUESTION_TEXT_INPUT.optional(),
-      choices: NEW_CHOICES.nullable()
-        .describe("The choices, replacing them (new ids are given); null removes them")
-        .optional(),
-      snippets: NEW_SNIPPETS.nullable().describe("The snippets, replacing them; null removes them").optional(),
-      callouts: NEW_CALLOUTS.nullable().describe("The callouts, replacing them; null removes them").optional(),
-      detail: DETAIL.nullable()
-        .describe("The id of a page of the same worker book with a longer explanation, replacing it; null removes it")
-        .optional(),
-    }),
-    write: (_page, input, makeId) => write(input, makeId),
+    args: (catalog: CoreCatalog) =>
+      z.strictObject({
+        tour: tourInput(catalog)
+          .nullable()
+          .describe(`${TOUR_DESCRIPTION} Replaces the tour; null removes it`)
+          .optional(),
+        question: QUESTION_TEXT_INPUT.optional(),
+        choices: NEW_CHOICES.nullable()
+          .describe(
+            "The choices, replacing them (a choice keeps its id when its label stays the same); null removes them",
+          )
+          .optional(),
+        snippets: NEW_SNIPPETS.nullable().describe("The snippets, replacing them; null removes them").optional(),
+        callouts: NEW_CALLOUTS.nullable().describe("The callouts, replacing them; null removes them").optional(),
+        detail: DETAIL.nullable()
+          .describe("The id of a page of the same worker book with a longer explanation, replacing it; null removes it")
+          .optional(),
+      }),
+    write: (page, input, makeId) => write(page, input, makeId),
   }),
 }

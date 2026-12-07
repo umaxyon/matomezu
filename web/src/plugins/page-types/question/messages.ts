@@ -12,6 +12,19 @@ export const QUESTION_MESSAGES = defineMessages({
   Recommended: { en: "Recommended", ja: "推し" },
   "Other answer or note": { en: "Other answer or note", ja: "ほかの答え・補足" },
   "Close without answering": { en: "Close without answering", ja: "答えずに閉じる" },
+  "🐦 You asked the AI to fix this. You can answer when it is fixed": {
+    en: "🐦 You asked the AI to fix this. You can answer when it is fixed",
+    ja: "🐦 AI に直しを頼んでいます。直し終わるまで答えられません",
+  },
+  "Stop asking": { en: "Stop asking", ja: "頼むのをやめる" },
+  "⚠ A choice you picked is gone. Pick again": {
+    en: "⚠ A choice you picked is gone. Pick again",
+    ja: "⚠ 選んでいた選択肢が無くなりました。選び直してください",
+  },
+  "⚠ Pick again": {
+    en: "⚠ Pick again",
+    ja: "⚠ 選び直してください",
+  },
   Back: { en: "Back", ja: "戻る" },
   Next: { en: "Next", ja: "次へ" },
   "Check your answers": { en: "Check your answers", ja: "答えを確かめる" },
@@ -38,6 +51,8 @@ export const QUESTION_MESSAGES = defineMessages({
   "Open the original page": { en: "Open the original page", ja: "元のページを開く" },
   "The original page is gone": { en: "The original page is gone", ja: "元のページは在りません" },
   "More in": { en: "More in", ja: "詳しくは" },
+  "Take the tour": { en: "Take the tour", ja: "ツアーで見る" },
+  "{count} spots": { en: "{count} spots", ja: "{count} スポット" },
   "The explanation page is gone": { en: "The explanation page is gone", ja: "説明のページは在りません" },
   "Right-click: question": { en: "Right-click: question", ja: "クエスチョンの右クリック" },
 })

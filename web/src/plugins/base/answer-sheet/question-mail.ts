@@ -1,6 +1,6 @@
 // クエスチョン郵便: アンサーシートを開くと、同じ書き込みで利用者に届く郵便の種類（answer-sheet-open が送る）。行き先はクエスチョンの最初のページ
 // （サブミットすると、クエスチョンと一緒に行き先を外す。開くのは、控えから決める種類ごとのボタン）。
-// 答えている途中の間は、利用者の答えを待つ（awaitsUser）。状態（まだ見ていない・答えている・サブミットした など）は郵便に持たず、郵便箱の行の印がシートか、サブミットしたあとのアンサー控えを読んで決める（questionMailState）
+// 答えている途中の間は、利用者の答えを待つ（awaitsUser。郵便が消えても、そのシートは awaitsUserWithoutMail で待つ）。状態（まだ見ていない・答えている・サブミットした など）は郵便に持たず、郵便箱の行の印がシートか、サブミットしたあとのアンサー控えを読んで決める（questionMailState）
 import { z } from "zod"
 import { kit } from "../kit"
 import { INBOX_SECTION } from "../mail/inbox-section"
@@ -23,6 +23,8 @@ export const INBOX_QUESTION = kit.defineEnumValue({
   data: { awaitsUserFirst: true },
 })
 
+const QUESTION_MAIL_ID = kit.name("question-mail")
+
 export const QUESTION_MAIL = kit.defineMail({
   id: "question-mail",
   title: "Mail question",
@@ -33,8 +35,17 @@ export const QUESTION_MAIL = kit.defineMail({
   aiBrief: (p: QuestionMailProps) => p.title,
   // 郵便箱の題は、クエスチョンの名前
   shown: { title: (p: QuestionMailProps) => p.title },
-  // シートが答えている途中の間は、利用者の答えを待つ
+  // シートが答えている途中の間は、利用者の答えを待つ。郵便が消えても、開くのはクエスチョン
   awaitsUserReads: [ANSWER_SHEET.id],
+  awaitsUserWithoutMail: (mailbox, read) => {
+    const mailed = new Set(mailbox.flatMap(m => (m.mail === QUESTION_MAIL_ID ? [questionMailOf(m.props)?.sheet] : [])))
+    return read.find(ANSWER_SHEET.id, [{ key: "state", eq: "answering" }]).flatMap(r => {
+      const sheet = ANSWER_SHEET.record.safeParse(r).data
+      return sheet && !mailed.has(sheet.id)
+        ? [{ id: sheet.id, workroom: sheet.workroom, book: sheet.book, binder: sheet.binder }]
+        : []
+    })
+  },
   awaitsUser: (mail, read) => {
     const p = questionMailOf(mail.props)
     if (!p) return false

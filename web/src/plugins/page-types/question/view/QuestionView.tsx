@@ -21,17 +21,26 @@ import {
   useUiCatalog,
   useUnfinishedText,
 } from "../../../../plugin-api/ui"
-import { ANSWER_SHEET, type AnswerSheet, latestSheet, NO_ANSWER_SHEET, type Scrap } from "../../../base"
+import {
+  ANSWER_SHEET,
+  type AnswerSheet,
+  latestSheet,
+  NO_ANSWER_SHEET,
+  type Scrap,
+  sheetTakesAnswers,
+} from "../../../base"
 import {
   ActionButton,
   EmojiText,
   ImageTextArea,
   OneLineText,
   pageTypeIconOf,
+  useAnchorRef,
   useBookOpenChoice,
+  useStartTour,
   useSubmitAnswers,
 } from "../../../base/ui"
-import { imageRemoved, imagesAdded, pressed, written } from "../answering"
+import { imageRemoved, imagesAdded, pressed, withoutGone, written } from "../answering"
 import { kit } from "../kit"
 import {
   ANSWER_IMAGES_MAX,
@@ -42,10 +51,12 @@ import {
   detailOf,
   QUESTION_CONTEXT,
   questionOf,
+  scrapBoxIdOf,
   scrapOf,
   snippetsOf,
+  tourOf,
 } from "../question"
-import { answered } from "./answered"
+import { answered, pickAgain } from "./answered"
 import { CalloutsView } from "./CalloutsView"
 import { FittedScrap } from "./FittedScrap"
 import { QuestionAsker } from "./QuestionAsker"
@@ -57,6 +68,7 @@ import { Snippets } from "./Snippets"
 const PAGE_OPEN = "@matomezu/base:page-open"
 const ANSWER = "@matomezu/base:answer-sheet-answer"
 const SETTLE = "@matomezu/base:answer-sheet-settle"
+const FIXED = "@matomezu/base:answer-sheet-fixed"
 
 // クエスチョン（バインダ）の id と、その中のページ（並びの順）
 interface BinderEntry {
@@ -162,7 +174,8 @@ function Outline({
 }) {
   const t = useMessages(kit)
   const openPage = useCommand(PAGE_OPEN)
-  const done = (p: ItemPage) => sheet !== NO_ANSWER_SHEET && answered(sheet.answers[p.id])
+  const done = (p: ItemPage) =>
+    sheet !== NO_ANSWER_SHEET && answered(sheet.answers[p.id]) && !pickAgain(p, sheet.answers[p.id])
   return (
     <>
       <nav className={styles.outline} aria-label={t("Questions")}>
@@ -233,9 +246,16 @@ function Asked({
     { book, page: page.id },
     answering === NO_ANSWER_SHEET ? undefined : { record: answering.id },
   ).ok
-  const open = allowed ? answering : NO_ANSWER_SHEET
-  const answer = answerIn(sheet === NO_ANSWER_SHEET ? undefined : sheet.answers[page.id])
+  // 問うた AI に直しを頼んでいる間は答えられないが、問いを見て回る・答えずに閉じるはできる
+  const asking = sheet !== NO_ANSWER_SHEET && sheet.fixRequested === true
+  const open = allowed && answering !== NO_ANSWER_SHEET && sheetTakesAnswers(answering) ? answering : NO_ANSWER_SHEET
   const choices = choicesOf(page)
+  // 問うた AI が選択肢を直して、選んでいた物が無くなれば外して書く（選び直すよう出す）
+  const saved = answerIn(sheet === NO_ANSWER_SHEET ? undefined : sheet.answers[page.id])
+  const answer = withoutGone(saved, choices?.options)
+  const gone = answer !== saved
+  const anchor = useAnchorRef()
+  const figure = scrapBoxIdOf(page)
   const scrap = scrapOf(page)
   const detail = detailOf(page)
   const at = binder.pages.findIndex(p => p.id === page.id)
@@ -281,17 +301,24 @@ function Asked({
         <h2 className={styles.title}>
           <EmojiText text={page.title} />
         </h2>
-        <QuestionText className={styles.text} text={questionOf(page)} of={page.id} />
+        {asking && <FixAsked sheet={sheet} />}
+        <QuestionText className={styles.text} text={questionOf(page)} of={page.id} field="question" />
         {detail !== undefined && <Detail book={book} page={detail} />}
-        {scrap && <Figure book={book} scrap={scrap} />}
+        <TourButton page={page} />
+        {scrap && (
+          <div ref={figure === undefined ? undefined : anchor(figure)}>
+            <Figure book={book} scrap={scrap} />
+          </div>
+        )}
         <CalloutsView callouts={calloutsOf(page)} of={page.id} />
         <Snippets snippets={snippetsOf(page)} />
+        {gone && <p className={styles.gone}>{t("⚠ A choice you picked is gone. Pick again")}</p>}
         {choices && (
           <ul className={styles.choices} aria-label={t(choices.pick === "one" ? "Pick one" : "Pick any")}>
             {choices.options.map(o => {
               const chosen = answer.chosen?.includes(o.id) === true
               return (
-                <li key={o.id}>
+                <li key={o.id} ref={anchor(o.id)}>
                   <button
                     type="button"
                     className={styles.choice}
@@ -330,9 +357,9 @@ function Asked({
         />
         {open !== NO_ANSWER_SHEET && <p className={styles.hint}>{t("Answers are kept as you go")}</p>}
       </div>
-      {open !== NO_ANSWER_SHEET && (
+      {sheet !== NO_ANSWER_SHEET && (open !== NO_ANSWER_SHEET || asking) && (
         <footer className={styles.buttons}>
-          <ActionButton danger onClick={() => actions.perform(SETTLE, { sheet: open.id, book, outcome: "cancelled" })}>
+          <ActionButton danger onClick={() => actions.perform(SETTLE, { sheet: sheet.id, book, outcome: "cancelled" })}>
             {t("Close without answering")}
           </ActionButton>
           <span className={styles.gap} />
@@ -369,10 +396,15 @@ function Review({
   const actions = useActions()
   const openPage = useCommand(PAGE_OPEN)
   const submit = useSubmitAnswers()
-  const canSettle = useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "submitted" }).ok
+  // 問うた AI に直しを頼んでいる間と、選び直す問いがある間は、サブミットできない（答えずに閉じるはできる）
+  const again = binder.pages.some(p => pickAgain(p, sheet.answers[p.id]))
+  const canSubmit =
+    useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "submitted" }).ok && sheetTakesAnswers(sheet) && !again
+  const canCancel = useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "cancelled" }).ok
   return (
     <>
       <div className={styles.main}>
+        {sheet.fixRequested && <FixAsked sheet={sheet} />}
         <h2 className={styles.title}>{t("Check your answers")}</h2>
         <p className={styles.hint}>{t("Press a row to go back to its question")}</p>
         <ul className={styles.review}>
@@ -380,6 +412,7 @@ function Review({
             const answer = answerIn(sheet.answers[p.id])
             const labels = (choicesOf(p)?.options ?? []).filter(o => answer.chosen?.includes(o.id)).map(o => o.label)
             const none = !answered(answer)
+            const gone = pickAgain(p, answer)
             const count = answer.images?.length ?? 0
             const said =
               answer.text && labels.length > 0
@@ -394,18 +427,19 @@ function Review({
                   type="button"
                   className={styles.row}
                   data-unanswered={none || undefined}
+                  data-pick-again={gone || undefined}
                   onClick={() => {
                     back()
                     openPage.run(p.id)
                   }}
                 >
                   <span className={styles.rowMark} aria-hidden="true">
-                    {none ? "" : "✓"}
+                    {none || gone ? "" : "✓"}
                   </span>
                   <span className={styles.rowTitle}>{p.title}</span>
                   <span className={styles.rowEdit}>{none ? t("Answer") : t("Edit")}</span>
                   <span className={styles.rowAnswer}>
-                    {none ? t("Not answered") : [said, images].filter(Boolean).join(t(", "))}
+                    {gone ? t("⚠ Pick again") : none ? t("Not answered") : [said, images].filter(Boolean).join(t(", "))}
                   </span>
                 </button>
               </li>
@@ -416,7 +450,7 @@ function Review({
       <footer className={styles.buttons}>
         <ActionButton
           danger
-          disabled={!canSettle}
+          disabled={!canCancel}
           onClick={() => actions.perform(SETTLE, { sheet: sheet.id, book, outcome: "cancelled" })}
         >
           {t("Close without answering")}
@@ -425,7 +459,7 @@ function Review({
         <ActionButton onClick={back}>{t("Back")}</ActionButton>
         <ActionButton
           primary
-          disabled={!canSettle}
+          disabled={!canSubmit}
           onClick={() =>
             submit(
               sheet.id,
@@ -438,6 +472,28 @@ function Review({
         </ActionButton>
       </footer>
     </>
+  )
+}
+
+// 問うた AI に直しを頼んでいる間の帯: 直し終わるまで答えられないことと、頼むのをやめるボタン（押すと、すぐ答えられる形に戻る）
+function FixAsked({ sheet }: { sheet: AnswerSheet }) {
+  const t = useMessages(kit)
+  const actions = useActions()
+  const canStop = useAllowedOn(FIXED, {}, { record: sheet.id }).ok
+  return (
+    <p className={styles.fixAsked} role="status">
+      <span className={styles.fixAskedText}>
+        {t("🐦 You asked the AI to fix this. You can answer when it is fixed")}
+      </span>
+      <button
+        type="button"
+        className={styles.fixAskedStop}
+        disabled={!canStop}
+        onClick={() => actions.perform(FIXED, {}, { record: sheet.id })}
+      >
+        {t("Stop asking")}
+      </button>
+    </p>
   )
 }
 
@@ -477,6 +533,38 @@ function useOpenablePage(
   const at = shown === NO_BOOK ? NO_PAGE : findPage(shown, page)
   const choice = useBookOpenChoice({ book, page })
   return { found: at === NO_PAGE ? NO_PAGE : at.page, choice }
+}
+
+// 問いのツアーを始めるボタン（ツアーが無ければ出さない）。ツアーの終わりは、どこにも返さない
+function TourButton({ page }: { page: ItemPage }) {
+  const t = useMessages(kit)
+  const start = useStartTour()
+  const spots = tourOf(page)
+  if (spots.length === 0) return null
+  return (
+    <button type="button" className={styles.detail} onClick={() => start(`${kit.name("question")}:${page.id}`, spots)}>
+      <span className={styles.detailIcon}>
+        <svg
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        >
+          <path d="M6 21V4" strokeLinecap="round" />
+          <path d="M6 4h11l-2.5 4L17 12H6" />
+        </svg>
+      </span>
+      <span className={styles.detailText}>
+        <span className={styles.detailTitle}>{t("Take the tour")}</span>
+        <span className={styles.detailLead}>{t("{count} spots", { count: spots.length })}</span>
+      </span>
+      <span className={styles.detailArrow} aria-hidden="true">
+        →
+      </span>
+    </button>
+  )
 }
 
 // 説明のページを開くリンク: ページのタイプのアイコンと題を札にして出す（押すと開く）。そのページが無ければ、無いと出す

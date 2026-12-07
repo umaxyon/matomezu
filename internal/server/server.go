@@ -27,7 +27,10 @@
 //	POST /api/screen-plugins/if-uninstalled {"id"} 入れた追加プラグイン id をアンインストールしたら読めない物のフォルダへ移る物と止まる物（if-off と同じ形）と、消えるアノテーションの数 annotations（書かない）。
 //	                      {"ok", "moved", "stops", "annotations"} か、読めない物のフォルダの行が形に合わなければ {"ok": false, "reason": "broken", "stops", "annotations"}  … 画面から
 //	POST /api/update/check   新しい版を今確かめ、結果（UpdateStatus）を返す（全部の窓にも update-status で知らせる）。聞けなければ 502 で、前の結果は変えない  … 画面から
-//	POST /api/update/ask {"workroom"} ワークルーム（id）の、参加が確定した AI に、版を上げるよう頼む（起こす知らせ）。{"ok": true} か、そこに AI がいなければ {"ok": false, "reason": "no-recipient"}  … 画面から
+//	POST /api/update/run     版を上げ始める（様子は update-status で知らせる）。{"ok": true} か、上げられない・もう上げているなら {"ok": false}  … 画面から
+//	GET  /api/update/log     最後に版を上げたときの出力 {"log"}  … 画面から
+//	POST /api/update/failed  画面から始めた matomezu update が、できなかった事を残して終わった  … 要合言葉
+//	POST /api/update/done    matomezu update が全部できて終わった  … 要合言葉
 //	POST /api/unreadable/purge {"id"} 読めない物のフォルダの直下の物 id を、中の物の行ごと完全に消す（アクションでなく、窓の履歴に入らない）。
 //	                      {"ok"} か、直下に無ければ {"ok": false, "reason": "not-inside"}（何も書かない）  … 画面から
 //	POST /api/unreadable/if-off {"ids"} 追加プラグイン ids を無効にしたら読めない物のフォルダへ移る物と、依存先が足りなくなって止まる、今動いている追加プラグイン（書かない）。
@@ -276,7 +279,25 @@ func Handler(o Options) http.Handler {
 		o.Hub.Discover()
 		writeJSON(w, map[string]bool{"ok": true})
 	}))
-	mux.Handle("POST /api/update/ask", o.screen(o.askUpdate))
+	mux.Handle("POST /api/update/run", o.screen(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, map[string]bool{"ok": o.Hub.RunUpdate()})
+	}))
+	mux.Handle("GET /api/update/log", o.screen(func(w http.ResponseWriter, _ *http.Request) {
+		log, err := o.Hub.UpdateLog()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, map[string]string{"log": log})
+	}))
+	mux.Handle("POST /api/update/failed", o.auth(func(w http.ResponseWriter, _ *http.Request) {
+		o.Hub.NoteUpdateEnded(true)
+		writeJSON(w, map[string]any{})
+	}))
+	mux.Handle("POST /api/update/done", o.auth(func(w http.ResponseWriter, _ *http.Request) {
+		o.Hub.NoteUpdateEnded(false)
+		writeJSON(w, map[string]any{})
+	}))
 	mux.Handle("POST /api/message/approve", o.screen(o.approveMessage))
 	mux.Handle("POST /api/message/cancel", o.screen(o.cancelMessage))
 	mux.Handle("POST /api/unreadable/if-off", o.screen(o.movedIfOff))
@@ -554,27 +575,6 @@ func (o Options) startPairing(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]bool{"ok": true})
-}
-
-// askUpdate は、画面の口: ワークルームの、参加が確定した AI に版を上げるよう頼む。AI がいなければ { ok: false, reason: "no-recipient" }
-func (o Options) askUpdate(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Workroom string `json:"workroom"`
-	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || req.Workroom == "" {
-		http.Error(w, "the body must be {\"workroom\"}", http.StatusBadRequest)
-		return
-	}
-	ok, err := o.Hub.AskUpdate(req.Workroom, time.Now())
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	if !ok {
-		writeJSON(w, map[string]any{"ok": false, "reason": reasonNoRecipient})
-		return
-	}
-	writeJSON(w, map[string]any{"ok": true})
 }
 
 // purgeUnreadable は、画面の口: 読めない物のフォルダの直下の物 id を完全に消す。直下に無ければ { ok: false, reason: "not-inside" }（何も書かない）

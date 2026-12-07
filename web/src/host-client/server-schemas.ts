@@ -107,7 +107,7 @@ export const UpdateStatusSchema = z.object({
   version: z.string(),
   latest: z.string().optional(),
   checkedAt: z.string().optional(),
-  askedAt: z.string().optional(),
+  run: z.enum(["ready", "running", "failed"]).optional(),
 }) satisfies z.ZodType<UpdateStatus>
 const WSL_PROXY_STATES = z.enum([
   "starting",
@@ -362,8 +362,9 @@ export const TouchedSchema = z.object({ book: z.string(), at: z.string() })
 export const AnnotationsSchema = z.object({ page: z.string(), annotations: z.unknown() })
 // record-annotations の知らせ: Perform の外でアノテーションが変わったレコードの新しい並び
 export const RecordAnnotationsSchema = z.object({ recordAnnotations: z.unknown() })
-// 更新を頼んだ答え（ok が偽なら、そのワークルームに参加の確定した AI がいない）
-export const ASK_UPDATE_ANSWER = z.object({ ok: z.boolean() })
+// 版を上げる頼みの答え（ok が偽なら、上げられないか、もう上げている）と、最後に版を上げたときの出力
+export const RUN_UPDATE_ANSWER = z.object({ ok: z.boolean() })
+export const UPDATE_LOG_ANSWER = z.object({ log: z.string() })
 
 // 承認待ちの AI 間メッセージ（常駐だけが持つ。知らせ pending-messages の中身は、その並び）。
 // 承認待ちは、ほかのホストから届いた物だけ（senderHost は送り手のホスト id、senderHostName はそのホストエイリアス）
