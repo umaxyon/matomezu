@@ -62,7 +62,7 @@ test("作例を写すと、日付フォルダに、利用者の言語の名前�
   expect(made.items.some(i => before.has(i.id))).toBe(false)
   const now = new Set(made.items.map(i => i.id))
   expect(made.items.filter(i => i.from !== undefined).every(i => now.has(i.from!))).toBe(true)
-  expect(JSON.stringify(made)).toContain("申請を受ける")
+  expect(JSON.stringify(made)).toContain("申請を受け取る")
   const second = act(first.next!, COPY, { example: BRANCH }, ctx())
   expect((second.next!.pages[second.result!.page] as unknown as { title: string }).title).toBe("分岐 2")
 })
