@@ -16,7 +16,7 @@ export const PageSchema = z.strictObject({
   // 上・左へも伸びる可変ページで、中身を右・下へずらした量の累計（印刷区画の数。詰めれば減る）。開いている画面は、変わった分だけパンを合わせる
   shift: z.strictObject({ x: z.number().int(), y: z.number().int() }).optional(),
   locked: z.literal(true).optional(), // ロック中（利用者も AI も中身を変えられない。外せるのは利用者だけ）
-  // 隠しページ（無い物として扱う。中身は消さない）。持てるのは、タイプの定義が hideable を名乗ったタイプのページだけ（perform が確かめる）
+  // 隠しページ（無い物として扱う。中身は消さない）。持てるのは、タイプの定義が hideable を名乗ったタイプのページだけ（行った後にメディエーターが確かめる）
   hidden: z.literal(true).optional(),
 })
 
