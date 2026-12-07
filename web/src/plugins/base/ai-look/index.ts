@@ -17,8 +17,7 @@ export {
   aiTruncatedOfPage,
   itemAiTruncated,
   NO_AI_TRUNCATED,
+  NO_TRUNCATED_FIX,
   NOT_TRUNCATED,
-  resizedTruncated,
   type Truncated,
-  type TruncatedSize,
 } from "./truncated"

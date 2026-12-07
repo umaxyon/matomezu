@@ -4,7 +4,7 @@
 // テーマと色は編集のダイアログ（box-edit）で変える
 import { z } from "zod"
 import type { ShapeEditArgs, Size } from "../../../plugin-api"
-import { type Block, BlockSchema, blocksLabel, ColorSchema, NEST_PADDING, resizedTruncated } from "../../base"
+import { type Block, BlockSchema, blocksLabel, ColorSchema, NEST_PADDING } from "../../base"
 import { kit } from "./kit"
 import { paintVars } from "./paint"
 import { BOX_MIN, BOX_SIZE, boxTruncated, headHeight, placedHeight, placedWidth, VALIGNS } from "./size"
@@ -106,8 +106,7 @@ const BOX_BASE = {
   },
   captionWidth: (box: BoxShape) => placedWidth(box.blocks ?? []),
   // 文字が全部は出ないブロックと、大きさを変えて直すアクション（要る大きさは size.ts）
-  truncatedOf: (box: BoxShape & { id: string }, size: Size) =>
-    resizedTruncated(box.id, boxTruncated(box.blocks ?? [], size)),
+  truncatedOf: (box: BoxShape & { id: string }, size: Size) => boxTruncated(box.blocks ?? [], size),
 
   // 箱の名前は最初の空白だけでない行、ブロックの名前はそのブロックの最初の空白だけでない行（base の labelOf）
   labelOf: (box: BoxShape & { id: string }, id: string) => {

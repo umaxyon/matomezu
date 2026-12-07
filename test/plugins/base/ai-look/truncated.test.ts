@@ -1,9 +1,11 @@
-// AI に見せる、文字が全部は出ない物（形の定義の truncatedOf）: 切れた所を答え、添えた直すアクション（大きさを変える・リストの行の高さを合わせる）を行えば切れが無くなる
+// AI に見せる、文字が全部は出ない物（形の定義の truncatedOf）と、アクションの定義の truncatedFix から集めた直すアクション（大きさを変える・リストの行の高さを合わせる）。直すアクションを行えば切れが無くなる
 import { expect, test } from "bun:test"
+import type { ActionId } from "../../../../web/src/core/catalog"
 import type { ShapeItemDef } from "../../../../web/src/core/def/item"
-import { NOT_TRUNCATED, type Truncated } from "../../../../web/src/plugins/base/ai-look"
+import { type AiTruncated, itemAiTruncated, NOT_TRUNCATED } from "../../../../web/src/plugins/base/ai-look"
 import { shapePieces } from "../../../../web/src/plugins/base/search/items"
 import { withRowLines } from "../../../../web/src/plugins/items/list/rows"
+import { drawingPage } from "../../../lineup"
 import { CORE_CATALOG } from "../../../support"
 
 const LONG = "とても長い文字がここに続いていて、この狭い形の中には決して収まりきらない"
@@ -15,7 +17,7 @@ function placed(id: string, props: object, size: { w: number; h: number }, rest:
 }
 
 // 直すアクションを順に行った形（アクションと同じ変え方で: 大きさを変えるのは w・h、行の高さは list の withRowLines）
-function fixed(item: { id: string; w: number; h: number }, cut: Truncated) {
+function fixed(item: { id: string; w: number; h: number }, cut: AiTruncated) {
   let now = item
   for (const fix of cut.fixes ?? []) {
     const args = fix.args as { w?: number; h?: number; rows?: string[]; lines?: "fit" }
@@ -26,6 +28,10 @@ function fixed(item: { id: string; w: number; h: number }, cut: Truncated) {
   }
   return { item: now, size: { w: now.w, h: now.h } }
 }
+
+// 形 item だけを置いた図面の、文字が全部は出ない物
+const truncatedOn = (item: object, catalog = CORE_CATALOG) =>
+  itemAiTruncated(catalog, drawingPage("p1", { items: [item] } as never))
 
 const row = (id: string, caption: string, body: string) => ({
   id,
@@ -86,7 +92,9 @@ const CASES = [
 
 for (const c of CASES) {
   test(c.name, () => {
-    const cut = c.def.truncatedOf?.(c.item as never, c.size) as Truncated
+    const [cut] = truncatedOn(c.item) as [AiTruncated]
+    // AI に渡すのは id・切れた所・直すアクションだけ（形の答えた要る大きさは、アクションの引数になる）
+    expect(Object.keys(cut)).toEqual(["id", "parts", "fixes"])
     expect(cut.parts).toEqual(c.parts)
     // 切れた所の名前は、検索の piece の名前（read_page の truncated と search の hits で同じ名前）
     const pieces = shapePieces(CORE_CATALOG, c.item as never).map(p => p.piece)
@@ -109,4 +117,37 @@ for (const c of CASES) {
 test("収まる形は切れを答えない", () => {
   const c = placed("@matomezu/shape:shape-hexagon", { caption: "短い" }, { w: 160, h: 48 })
   expect(c.def.truncatedOf?.(c.item as never, c.size)).toEqual(NOT_TRUNCATED)
+})
+
+const LIST_CASE = CASES.find(c => c.item.item === "@matomezu/list:shape-list")!
+
+test("直すアクションは、形の大きさを変える物が先で、ページのタイプが外した物は添えない", () => {
+  expect(truncatedOn(LIST_CASE.item)[0]?.fixes?.map(f => f.action)).toEqual([
+    "@matomezu/paper:item-resize",
+    "@matomezu/list:row-lines",
+  ])
+  const page = drawingPage()
+  const type = CORE_CATALOG.pageTypes.get(page.type)!
+  const without = (...ids: ActionId[]) =>
+    ({
+      ...CORE_CATALOG,
+      pageTypes: new Map([
+        ...CORE_CATALOG.pageTypes,
+        [page.type, { ...type, actions: { ...type.actions, without: ids } }],
+      ]),
+    }) as typeof CORE_CATALOG
+  const left = truncatedOn(LIST_CASE.item, without("@matomezu/paper:item-resize"))
+  expect(left[0]?.fixes?.map(f => f.action)).toEqual(["@matomezu/list:row-lines"])
+  // 直すアクションが 1 つも無ければ、切れた所だけ
+  const none = truncatedOn(LIST_CASE.item, without("@matomezu/paper:item-resize", "@matomezu/list:row-lines"))
+  expect(none).toEqual([{ id: "s", parts: LIST_CASE.parts }])
+})
+
+test("大きさを変えられない形には、item-resize を添えない", () => {
+  const c = placed("@matomezu/shape:shape-hexagon", { caption: LONG }, { w: 120, h: 48 })
+  const fixed = { ...c.def, capabilities: c.def.capabilities.filter(x => x !== "resizable") }
+  const catalog = { ...CORE_CATALOG, items: new Map([...CORE_CATALOG.items, [c.def.id, fixed]]) } as typeof CORE_CATALOG
+  const fix = catalog.actions.get("@matomezu/paper:item-resize")?.truncatedFix
+  expect(fix?.(catalog, c.item as never, { parts: ["caption"], w: 500 })).toBe("none")
+  expect(fix?.(CORE_CATALOG, c.item as never, { parts: ["caption"], w: 500 })).toEqual({ item: "s", w: 500 })
 })

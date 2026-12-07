@@ -9,7 +9,7 @@ import {
   NOT_TRUNCATED,
   singleBlockWidth,
   TEXT_LOOK,
-  type TruncatedSize,
+  type Truncated,
 } from "../../base"
 // ブロックの並びを置く縦の位置
 export const VALIGNS = ["top", "middle", "bottom"] as const
@@ -57,7 +57,7 @@ export const placedHeight = (blocks: readonly Block[], w: number): number => Mat
 
 // 大きさ size の箱の、文字が全部は出ないブロック（ビューと同じ並べ方）と、全部を出すのに要る大きさ:
 // 高さは今の幅でブロックを全部出す高さ、幅は … で切れた 1 行のブロック（自分の幅を持たない物）を切らずに出す幅
-export function boxTruncated(blocks: readonly Block[], size: Size): TruncatedSize {
+export function boxTruncated(blocks: readonly Block[], size: Size): Truncated {
   const { inner, least, maxH } = boxTextArea(size)
   const parts = blocksLayout(blocks, inner, least, maxH).truncated
   if (parts.length === 0) return NOT_TRUNCATED

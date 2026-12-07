@@ -21,6 +21,7 @@ import {
   itemPropsArgsShape,
   NO_SHAPE_DEF,
   NO_SIZE,
+  NO_TRUNCATED_FIX,
   nextItemId,
   placeChild,
   placedItemsShapes,
@@ -358,6 +359,14 @@ export const ITEM_RESIZE = kit.defineAction({
     y: z.number().optional(),
   }),
   permissionScope: { item: "item" },
+  // 文字の切れた形を、全部を出すのに要る大きさにする（base の、AI に見せる切れ）。高さが幅で決まる形は、幅だけを変える
+  truncatedFix: (catalog, item, { w, h }) => {
+    if (!catalog.items.get(item.item)?.capabilities.includes("resizable")) return NO_TRUNCATED_FIX
+    const stretch = stretchOf(catalog, item.item)
+    const tall = stretch === "width" || stretch === "ratio" ? undefined : h
+    if (w === undefined && tall === undefined) return NO_TRUNCATED_FIX
+    return { item: item.id, ...(w !== undefined ? { w } : {}), ...(tall !== undefined ? { h: tall } : {}) }
+  },
   run: (page, args, ctx) => {
     const found = findShape(page, args.item)
     if (found === NO_ITEM) return { declined: `there is no item ${args.item} on the page` }

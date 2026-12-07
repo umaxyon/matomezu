@@ -4,7 +4,7 @@
 // 置くときは形ごとの追加のダイアログでキャプションと色を聞いてから置き、中身は 1 つの編集のダイアログで変える
 import { z } from "zod"
 import type { CoreCatalog, ItemPage, ShapeAddArgs, ShapeEditArgs } from "../../../plugin-api"
-import { AlignSchema, ColorSchema, pageContext, resizedTruncated, richText, type SettingReader } from "../../base"
+import { AlignSchema, ColorSchema, pageContext, richText, type SettingReader } from "../../base"
 import { kit } from "./kit"
 import type { SHAPE_MESSAGES } from "./messages"
 import { shapeMinimap } from "./minimap"
@@ -76,7 +76,7 @@ function shape<const Id extends string, const Title extends keyof typeof SHAPE_M
     ports: rule.ports,
     sizeOf: s => ({ w: s.w ?? placedWidth(kind, s.props.caption), h: s.h ?? rule.size.h }),
     captionWidth: s => placedWidth(kind, s.props.caption),
-    truncatedOf: (s, size) => resizedTruncated(s.id, shapeTruncated(kind, size, false, s.props.caption)),
+    truncatedOf: (s, size) => shapeTruncated(kind, size, false, s.props.caption),
     minimap: (_, r) => shapeMinimap(kind, r),
     dialogs: { add: add.id, edit: SHAPE_EDIT_DIALOG.id },
     aiPaint: SHAPE_AI_PAINT,
@@ -127,7 +127,7 @@ function turnable<const Id extends string, const Title extends keyof typeof SHAP
     // 横向きはキャプションが縦に並ぶので、見える幅は一番小さい幅、見える高さがキャプションで決まる
     captionWidth: s => (s.props.turned ? SHAPE_MIN.h : placedWidth(kind, s.props.caption)),
     captionHeight: s => (s.props.turned ? placedWidth(kind, s.props.caption) : null),
-    truncatedOf: (s, size) => resizedTruncated(s.id, shapeTruncated(kind, size, s.props.turned, s.props.caption)),
+    truncatedOf: (s, size) => shapeTruncated(kind, size, s.props.turned, s.props.caption),
     "@matomezu/paper:settle": (s, before) => (before ? reshaped(s, before) : s),
     adapt: (s, option, setting) => {
       const want = (option as ShapeOptions | undefined)?.turned?.(setting) ?? false
