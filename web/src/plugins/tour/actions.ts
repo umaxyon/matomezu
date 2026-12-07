@@ -1,7 +1,17 @@
 // ツアー郵便のアクション: AI が送る tour-offer・取り下げる tour-withdraw と、利用者の窓がツアーを初めて終えたときに行う tour-report
 import { z } from "zod"
-import { type ActionContext, idInText, isAI, NO_WORKROOM, workroomOfActor } from "../../plugin-api"
-import { MAIL, type Mail, mailAdded, readsMailSender, SPOTS_AI_DESCRIPTION, spotsRefused, WORKROOM } from "../base"
+import { idInText, isAI, NO_NAME, NO_WORKROOM, workroomOfActor } from "../../plugin-api"
+import {
+  MAIL,
+  type Mail,
+  mailAdded,
+  READS_MAIL_SENDER_ROOMS,
+  readsMailSender,
+  SPOTS_FIT,
+  TOUR_SPOTS_AI_DESCRIPTION,
+  tourSpotsRefused,
+  workroomNameIn,
+} from "../base"
 import { kit } from "./kit"
 import { TOUR_MAIL, type TourMailProps, TourMailSchema, tourMailOf } from "./mail"
 
@@ -16,7 +26,7 @@ export const TOUR_OFFER = kit.defineAction({
   id: "tour-offer",
   aiDescription:
     "Send the user a tour in a mail (only an AI in a workroom): the user opens it from the mailbox when they like and walks through its spots, one speech bubble each, and can watch it again later. title names the tour in the mailbox. " +
-    SPOTS_AI_DESCRIPTION +
+    TOUR_SPOTS_AI_DESCRIPTION +
     " Until the user first ends the tour, you are waiting for the user. You are told once how it ended (finished or stopped, and how many spots the user saw). Take it back with tour-withdraw. Leave on out.",
   title: "Send a tour",
   target: MAIL.id,
@@ -26,11 +36,11 @@ export const TOUR_OFFER = kit.defineAction({
     if (now !== "none") return { declined: "this sends a new tour mail: leave on out" }
     if (!isAI(ctx.actor) || workroomOfActor(ctx.actor) === NO_WORKROOM)
       return { declined: "only an AI in a workroom sends a tour" }
-    const refused = spotsRefused(ctx.catalog, args.spots)
-    if (refused) return { declined: refused }
+    const refused = tourSpotsRefused(ctx.catalog, args.spots)
+    if (refused !== SPOTS_FIT) return { declined: refused }
     const added = mailAdded(ctx, {
       mail: TOUR_MAIL.id,
-      from: workroomName(ctx, workroomOfActor(ctx.actor)) ?? "AI",
+      from: fromName(workroomNameIn(ctx, workroomOfActor(ctx.actor))),
       sentAt: ctx.now,
       props: { title: args.title, spots: args.spots, state: "offered" } satisfies TourMailProps,
     })
@@ -64,7 +74,7 @@ export const TOUR_REPORT = kit.defineAction({
   target: MAIL.id,
   userOnly: true,
   bulk: "alone", // 終えた事は、同じ処理のほかのアクションが断られても変わらない
-  reads: () => [{ subject: WORKROOM.id, where: [] }],
+  reads: () => READS_MAIL_SENDER_ROOMS(),
   args: z.strictObject({ outcome: z.enum(["finished", "stopped"]), seen: z.number().int().min(1) }),
   run: (now, args, ctx) => {
     const on = tourOn(now)
@@ -74,12 +84,12 @@ export const TOUR_REPORT = kit.defineAction({
     const seen = Math.min(args.seen, on.props.spots.length)
     const next = { ...on.mail, props: { ...on.props, state: args.outcome, seen } satisfies TourMailProps }
     const room = on.mail.sender?.workroom
-    const name = room === undefined ? undefined : workroomName(ctx, room)
+    const name = room === undefined ? NO_NAME : workroomNameIn(ctx, room)
     const ended = args.outcome === "finished" ? "watched to the end" : "stopped partway"
     return {
       next,
       result: {},
-      ...(name
+      ...(name !== NO_NAME
         ? {
             payloads: [
               {
@@ -94,6 +104,5 @@ export const TOUR_REPORT = kit.defineAction({
   },
 })
 
-// ワークルーム id の名前（読んでいなければ undefined）
-const workroomName = (ctx: ActionContext, id: string): string | undefined =>
-  WORKROOM.record.safeParse(ctx.records?.[WORKROOM.id]?.[id]).data?.name
+// 送り手の名前（ワークルームの名前が引けなければ AI）
+const fromName = (name: string | typeof NO_NAME): string => (name === NO_NAME ? "AI" : name)

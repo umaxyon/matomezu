@@ -15,8 +15,9 @@ const mail = (kind: string, over: Record<string, unknown> = {}) => ({
   ...over,
 })
 const OWN = "@ex/tour:tour"
-const keeps = (action: string, before: unknown, after: unknown, subject: string = MAIL.id) =>
-  MAIL_KIND_OWNER.keeps?.({ kind: "record", action: { id: action }, subject, before, after } as never)
+const AI = { kind: "ai", workroom: { id: "r1" } }
+const keeps = (action: string, before: unknown, after: unknown, subject: string = MAIL.id, actor: unknown = AI) =>
+  MAIL_KIND_OWNER.keeps?.({ kind: "record", action: { id: action }, actor, subject, before, after } as never)
 
 test("外のプラグインは、自分の種類の郵便を足し、props だけを直せる", () => {
   expect(keeps("@ex/tour:offer", "none", mail(OWN))).toBe(true)
@@ -28,6 +29,21 @@ test("外のプラグインは、ほかの種類の郵便を足せず、種類�
   expect(keeps("@ex/tour:offer", mail("@matomezu/base:letter"), mail(OWN))).toBe(false)
   expect(keeps("@ex/tour:offer", mail(OWN), mail(OWN, { seenAt: "t2" }))).toBe(false)
   expect(keeps("@ex/tour:offer", mail(OWN), "removed")).toBe(false)
+})
+
+test("外のプラグインが足す郵便は、送り手が行った者と合い、見た印を持たない", () => {
+  expect(
+    keeps("@ex/tour:offer", "none", mail(OWN, { sender: { participant: "p", workroom: "r1", bird: "inko" } })),
+  ).toBe(true)
+  expect(keeps("@ex/tour:offer", "none", mail(OWN, { senderKind: "user" }))).toBe(false)
+  expect(keeps("@ex/tour:offer", "none", mail(OWN, { fromHost: "h2" }))).toBe(false)
+  expect(
+    keeps("@ex/tour:offer", "none", mail(OWN, { sender: { participant: "p", workroom: "r2", bird: "inko" } })),
+  ).toBe(false)
+  expect(keeps("@ex/tour:offer", "none", mail(OWN, { seenAt: "t" }))).toBe(false)
+  expect(keeps("@ex/tour:offer", "none", mail(OWN, { visitedAt: "t" }))).toBe(false)
+  expect(keeps("@ex/tour:offer", "none", mail(OWN), MAIL.id, { kind: "user" })).toBe(false)
+  expect(keeps("@ex/tour:offer", "none", mail(OWN, { senderKind: "user" }), MAIL.id, { kind: "user" })).toBe(true)
 })
 
 test("base のアクションと、郵便でないレコードは問わない", () => {

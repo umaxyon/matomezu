@@ -8,7 +8,7 @@ import type { ZodType } from "zod"
 import type { ActionId, SlotTable, SubjectId, WidgetTable } from "../web/src/core/catalog"
 import type { CoreCatalog } from "../web/src/core/core-catalog"
 import type { RecordOf } from "../web/src/core/def/action"
-import { NO_CONTROL_CENTER } from "../web/src/core/def/action"
+import { type AnyRecordRead, NO_CONTROL_CENTER } from "../web/src/core/def/action"
 import type { ItemDef } from "../web/src/core/def/item"
 import type { PageTypeDef } from "../web/src/core/def/page-type"
 import type { PluginStateDef } from "../web/src/core/def/plugin-state"
@@ -80,6 +80,7 @@ test("matomezu が出す名前", () => {
     "KEY_WAITS",
     "LEN",
     "LISTED_WORKROOMS",
+    "MAIL",
     "MARKDOWN_DOCUMENT_TOKENS",
     "MARKDOWN_PANE_MODES",
     "MOTION_MS",
@@ -161,6 +162,7 @@ test("matomezu が出す名前", () => {
     "PLACE_LINES",
     "PLACE_OFFSET",
     "READS_ADMIN",
+    "READS_MAIL_SENDER_ROOMS",
     "READS_WORKROOM_KEYS",
     "RESET_SETTING",
     "SCRAP_AREA_AI",
@@ -169,12 +171,15 @@ test("matomezu が出す名前", () => {
     "SCREEN_TOGGLE",
     "SENT_TO_HOST",
     "SOFT_BREAK",
+    "SPOTS_FIT",
     "STRETCH_BOTH",
     "ScrapSchema",
     "TEXT_LOOK",
     "TITLE_TAKEN",
     "TOOLS_ON_CONTROL_CENTER",
+    "TOUR_SPOTS_AI_DESCRIPTION",
     "TRASH_ID",
+    "TourSpotsSchema",
     "UNDELIVERED_ARGS",
     "WORKER_BOOK_OWNER",
     "actionsOfPage",
@@ -288,6 +293,7 @@ test("matomezu が出す名前", () => {
     "lineBreaks",
     "lineupOf",
     "linkTarget",
+    "mailAdded",
     "mayHaveEmoji",
     "minSize",
     "moveEntry",
@@ -326,6 +332,7 @@ test("matomezu が出す名前", () => {
     "putBinder",
     "putPage",
     "readCharacterReference",
+    "readsMailSender",
     "rectsOf",
     "reducedMotion",
     "refusalMessage",
@@ -394,6 +401,7 @@ test("matomezu が出す名前", () => {
     "toPaperDelta",
     "toggledSelection",
     "tooClose",
+    "tourSpotsRefused",
     "translate",
     "unpinPage",
     "visiblePartOf",
@@ -413,6 +421,7 @@ test("matomezu が出す名前", () => {
     "within",
     "wordLinksOf",
     "workerBookReadsOf",
+    "workroomNameIn",
     "workroomOfActor",
     "wrap",
     "wrapRich",
@@ -798,6 +807,7 @@ test("matomezu/ui が出す名前", () => {
     "useStagePick",
     "useStalledMinutes",
     "useStandAway",
+    "useStartTour",
     "useSubmitAnswers",
     "useSwatches",
     "useSystemFolderPicked",
@@ -916,6 +926,7 @@ type DataShape =
   | PlacedItem
   | Run
   | RecordOf<SubjectId>
+  | AnyRecordRead
   | ItemDef
   | PageTypeDef
   | ThemeDef

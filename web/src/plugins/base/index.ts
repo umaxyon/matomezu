@@ -449,7 +449,15 @@ export {
 } from "./library"
 export { PAPER_IDS } from "./looks"
 // 郵便を 1 通足す（ほかのプラグインが、自分の種類の郵便を送るのに使う。MAIL を宛先か writes に書き、reads に readsMailSender を入れる）
-export { MAIL, type Mail, mailAdded, OUTBOX_LETTER_WRITE_DIALOG, readsMailSender } from "./mail"
+export {
+  MAIL,
+  type Mail,
+  mailAdded,
+  OUTBOX_LETTER_WRITE_DIALOG,
+  READS_MAIL_SENDER_ROOMS,
+  readsMailSender,
+  workroomNameIn,
+} from "./mail"
 // Markdown の原文を読む・描いた文書が使う物（ほかのプラグインが使う。追加プラグインには matomezu から出す）
 export {
   drawsMarkdownImage,
@@ -540,7 +548,6 @@ export {
   READS_ADMIN,
   READS_WORKROOM_KEYS,
   WORKER_BOOK_OWNER,
-  WORKROOM,
   type WorkerBookEdit,
   type WorkroomPage,
   type WorkroomRow,
@@ -722,10 +729,11 @@ export {
   wrapRich,
 } from "./text"
 export {
-  SPOTS_AI_DESCRIPTION,
-  spotsRefused,
+  SPOTS_FIT,
+  TOUR_SPOTS_AI_DESCRIPTION,
   type TourSpot,
   TourSpotsSchema,
+  tourSpotsRefused,
 } from "./tour-run"
 
 // プラグインに公開する共通の処理（utils。ビルトインプラグインもここから使う）

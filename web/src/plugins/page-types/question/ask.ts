@@ -21,9 +21,10 @@ import {
   pageAddedTo,
   SCRAP_AREA_AI,
   type Scrap,
+  SPOTS_FIT,
   scrapAreaRange,
   scrapSize,
-  spotsRefused,
+  tourSpotsRefused,
   WORKER_BOOK_OWNER,
   withWorkerBook,
   withWorkroomBook,
@@ -103,8 +104,8 @@ export const QUESTION_ASK = kit.defineAction({
         // 説明のページが、このワーカーブックに無ければ断る
         if (q.detail !== undefined && findPage(next, q.detail) === NO_PAGE)
           return { declined: `detail ${idInText(q.detail)} is not a page of that worker book` }
-        const tourRefused = q.tour ? spotsRefused(ctx.catalog, q.tour) : null
-        if (tourRefused) return { declined: `the tour of question ${pages.length + 1}: ${tourRefused}` }
+        const tourRefused = q.tour ? tourSpotsRefused(ctx.catalog, q.tour) : SPOTS_FIT
+        if (tourRefused !== SPOTS_FIT) return { declined: `the tour of question ${pages.length + 1}: ${tourRefused}` }
         const fields = {
           question: q.question,
           ...(q.choices ? { choices: q.choices } : {}),

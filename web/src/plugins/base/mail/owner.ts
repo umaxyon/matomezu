@@ -1,6 +1,6 @@
 // 郵便の種類を定義したプラグインの書き込み: 郵便（対象の定義 mail）は writableBy: "any" で、どのプラグインのアクションも writes に書けるが、
 // base の外のプラグインのアクションが足せる・直せるのは、そのプラグインが定義した種類の郵便だけで、直せるのはその種類が決める中身（props）だけ。消せない。
-// 番号と送り手は、base の入口の mailAdded が振る（subject.ts）
+// 番号と送り手は、base の入口の mailAdded が振る（subject.ts）。足すときは、送り手が行った者と合い、見た印（seenAt・visitedAt）が無い事を確かめる（番号は見ない）
 import type { PermissionCheck } from "../../../core/def/permission"
 import { splitId } from "../../../core/names"
 import { NO_RECORD, REMOVED } from "../../../core/records"
@@ -8,7 +8,7 @@ import { sameData } from "../../../core/same"
 import { kit } from "../kit"
 import { BASE_ID } from "../utils/plugin-id"
 import type { Mail } from "./mail"
-import { MAIL } from "./subject"
+import { MAIL, senderFits } from "./subject"
 
 // 確かめ c が、行ったアクションのプラグインに許した郵便の書き込みか（base のアクションと、郵便でないレコードは問わない）
 function keepsOwnKind(c: PermissionCheck): boolean {
@@ -19,7 +19,8 @@ function keepsOwnKind(c: PermissionCheck): boolean {
   const after = c.after as Mail
   const own = (m: Mail) => splitId(m.mail).owner === plugin
   if (!own(after)) return false
-  if (c.before === NO_RECORD) return true
+  if (c.before === NO_RECORD)
+    return senderFits(c.actor, after) && after.seenAt === undefined && after.visitedAt === undefined
   const before = c.before as Mail
   return own(before) && sameData({ ...before, props: undefined }, { ...after, props: undefined })
 }
