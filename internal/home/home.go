@@ -233,6 +233,11 @@ func (h *Home) LogPath() string {
 	return filepath.Join(h.Dir, "server.log")
 }
 
+// UpdateLogPath は、画面から版を上げたときの出力を書くファイル（上げるたびに書き直す）
+func (h *Home) UpdateLogPath() string {
+	return filepath.Join(h.Dir, "update.log")
+}
+
 // NewToken は常駐ごとの合言葉を作る
 func NewToken() (string, error) {
 	b := make([]byte, 32)

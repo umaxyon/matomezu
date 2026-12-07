@@ -434,7 +434,7 @@ export {
   useInPlaceInput,
 } from "./text/ui"
 export { ToolSwitch } from "./tool-switch/ui"
-export { NO_LATEST, NO_UPDATE_STATUS, NOT_ASKED, NOT_CHECKED, useUpdateStatus } from "./update/ui"
+export { NO_LATEST, NO_UPDATE_RUN, NO_UPDATE_STATUS, NOT_ASKED, NOT_CHECKED, useUpdateStatus } from "./update/ui"
 export * from "./utils/ui"
 export { YouOrVisitor } from "./visitor/ui"
 export {

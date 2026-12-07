@@ -25,3 +25,20 @@
   border-radius: 4px;
   font-family: monospace;
 }
+
+.failed {
+  color: var(--skin-danger);
+}
+
+.log {
+  max-height: 200px;
+  margin: 0;
+  padding: 6px;
+  overflow: auto;
+  border: 1px solid var(--skin-border);
+  border-radius: 4px;
+  font-family: monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -1,13 +1,14 @@
 // 常駐だけが持つホストの様子の形: 新しい版の確かめ・ホストどうしの入口（ファイアウォール・WSLプロキシ・LAN の画面の入口）・画面 cookie を持つブラウザ・ペアリングしたホストと見つけたホスト・プラグインの版・承認待ちの AI 間メッセージと、ほかのホストについてホストに頼む事
 
 // 新しい版の確かめの結果: state は unchecked（まだ）・current（今の版が一番新しい）・newer（新しい版 latest がある）・dev（開発の版なので確かめない）。
-// checkedAt は最後に聞けた時刻、askedAt は管理者に更新を頼んだ時刻（ISO 8601 の UTC）
+// checkedAt は最後に聞けた時刻（ISO 8601 の UTC）。
+// run は画面から版を上げる様子: ready（上げられる）・running（上げている）・failed（上げられなかった。もう一度上げられる）。無ければ、画面から上げられない
 export interface UpdateStatus {
   state: "unchecked" | "current" | "newer" | "dev"
   version: string
   latest?: string
   checkedAt?: string
-  askedAt?: string
+  run?: "ready" | "running" | "failed"
 }
 
 // ホストどうしの入口の様子: hostId はこのホストの id（鍵の指紋）、name はホスト名（設定か、無ければ OS のホスト名 osHostName）、
