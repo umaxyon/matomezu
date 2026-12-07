@@ -195,6 +195,30 @@ test("スニペットは、見出し（あれば）と文を文字どおりに�
   expect(screen.getByRole("button", { name: "コピーしました" })).toBeTruthy()
 })
 
+test("コールアウトは、種類ごとに題と文（マークダウン）を枠に出し、［コピー］は無い。印は種類付きだけで、スニペットより上に並ぶ", () => {
+  const page = testPage(QUESTION, "p1", {
+    title: "id",
+    orientation: "portrait",
+    question: "どちらにそろえますか",
+    callouts: [
+      { kind: "plain", title: "id の案", text: "- **プラグイン**" },
+      { kind: "warn", title: "変えると困る所", text: "読み直さない" },
+    ],
+    snippets: [{ text: "ls" }],
+  } as never)
+  setup({}, testBook("b1", "相談", [testBinder("q1", "クエスチョン", QUESTION, page)]))
+  const plain = screen.getByText("id の案").closest("section")
+  const warn = screen.getByText("変えると困る所").closest("section")
+  if (!plain || !warn) throw new Error("no callout")
+  expect(plain.getAttribute("data-kind")).toBe("plain")
+  expect(plain.querySelector("strong")?.textContent).toBe("プラグイン")
+  expect(within(plain).queryByText("!")).toBeNull()
+  expect(within(warn).getByText("!")).toBeTruthy()
+  expect(screen.getAllByRole("button", { name: "コピー" })).toHaveLength(1)
+  const snippet = screen.getByText("ls")
+  expect(warn.compareDocumentPosition(snippet) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
 test("説明のページ（detail）があれば、問いの文の下に「詳しくは」とそのページの題の札が出る。指す先が無ければ「説明のページは在りません」", () => {
   const explained = testPage(QUESTION, "p1", {
     title: "配置",

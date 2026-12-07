@@ -73,22 +73,93 @@ export const DETAIL_INPUT = DETAIL.describe(
 )
 
 export const MAX_SNIPPETS = 5
+export const MAX_SNIPPET_LENGTH = 500
 
 // スニペット: 利用者に写させる文。文字どおりに見せて写すので、trim せず、\n も改行にしない
-const SNIPPET = z.strictObject({
-  text: z
-    .string()
-    .refine(t => t.trim() !== "", "a snippet must not be blank")
-    .describe("The text the user copies, exactly as written (kept as it is: a \\n stays a backslash and n)"),
+const SNIPPET_TEXT = z.string().refine(t => t.trim() !== "", "a snippet must not be blank")
+const SNIPPET_SHAPE = {
+  text: SNIPPET_TEXT,
   label: z.string().trim().min(1).describe("A short heading shown above it (to tell snippets apart)").optional(),
+}
+const SNIPPET = z.strictObject(SNIPPET_SHAPE)
+
+const NEW_SNIPPET = z.strictObject({
+  ...SNIPPET_SHAPE,
+  text: upTo(
+    SNIPPET_TEXT,
+    MAX_SNIPPET_LENGTH,
+    "too long for a snippet: a snippet is only what the user copies; show what is only to be read in callouts",
+  ).describe(
+    `The text the user copies, exactly as written (kept as it is: a \\n stays a backslash and n), at most ${MAX_SNIPPET_LENGTH} characters`,
+  ),
 })
 
-export const SNIPPETS = z
-  .array(SNIPPET)
+export const SNIPPETS = z.array(SNIPPET).min(1).max(MAX_SNIPPETS)
+export type QuestionSnippets = z.output<typeof SNIPPETS>
+
+export const NEW_SNIPPETS = z
+  .array(NEW_SNIPPET)
   .min(1)
   .max(MAX_SNIPPETS)
-  .describe(`Texts for the user to copy (such as a command), each in a box with a Copy button, ${MAX_SNIPPETS} at most`)
-export type QuestionSnippets = z.output<typeof SNIPPETS>
+  .describe(
+    `Texts for the user to copy and use (such as a command), each in a box with a Copy button, ${MAX_SNIPPETS} at most. What the user only reads goes in callouts`,
+  )
+
+// コールアウト: 利用者に見せて目立たせる、題と種類の付いた文（写させない）。種類は色なし plain・情報 info・注意 warn で、1 つの問いに 2 つまで、同じ種類は 1 つだけ
+export const CALLOUT_KINDS = ["plain", "info", "warn"] as const
+export type CalloutKind = (typeof CALLOUT_KINDS)[number]
+export const MAX_CALLOUTS = 2
+export const MAX_CALLOUT_TITLE_LENGTH = MAX_QUESTION_TITLE_LENGTH
+// 文の字数の上限: 色なしは長めに、種類付きは短く
+export const MAX_CALLOUT_TEXT_LENGTH: Readonly<Record<CalloutKind, number>> = { plain: 300, info: 200, warn: 200 }
+
+const CALLOUT_TEXT = z.string().trim().min(1)
+const CALLOUT = z.strictObject({
+  kind: z.enum(CALLOUT_KINDS),
+  title: z.string().trim().min(1),
+  text: CALLOUT_TEXT,
+})
+
+// 種類が重ならない
+const distinctKinds = (callouts: readonly { kind: CalloutKind }[]): boolean =>
+  new Set(callouts.map(c => c.kind)).size === callouts.length
+const KINDS_TWICE = "two callouts have the same kind"
+
+export const CALLOUTS = z.array(CALLOUT).min(1).max(MAX_CALLOUTS).refine(distinctKinds, KINDS_TWICE)
+export type QuestionCallouts = z.output<typeof CALLOUTS>
+
+const NEW_CALLOUT = z
+  .strictObject({
+    kind: z
+      .enum(CALLOUT_KINDS)
+      .describe(
+        `plain: no color (text up to ${MAX_CALLOUT_TEXT_LENGTH.plain} characters); info: something to know (up to ${MAX_CALLOUT_TEXT_LENGTH.info}); warn: something to take care of (up to ${MAX_CALLOUT_TEXT_LENGTH.warn})`,
+      ),
+    title: upTo(
+      z.string().trim().min(1),
+      MAX_CALLOUT_TITLE_LENGTH,
+      "the callout's title is too long: keep it a short heading",
+    ).describe("A short heading shown at its top"),
+    text: CALLOUT_TEXT.describe("What it shows, in Markdown"),
+  })
+  .superRefine((c, ctx) => {
+    const max = MAX_CALLOUT_TEXT_LENGTH[c.kind]
+    if ([...c.text].length > max)
+      ctx.addIssue({
+        code: "custom",
+        path: ["text"],
+        message: `too long for a ${c.kind} callout (at most ${max} characters): ${SHOW_OR_MOVE_TO_DETAIL}`,
+      })
+  })
+
+export const NEW_CALLOUTS = z
+  .array(NEW_CALLOUT)
+  .min(1)
+  .max(MAX_CALLOUTS)
+  .refine(distinctKinds, KINDS_TWICE)
+  .describe(
+    `What the user only reads but should notice (such as a list of the ideas you weigh, or a caution), each in a box with its title, shown under the question's figure, ${MAX_CALLOUTS} at most and each kind once. Its text is counted apart from the question's. What the user copies goes in snippets`,
+  )
 
 const OPTION = z.strictObject({ ...OPTION_SHAPE, id: z.string().min(1) })
 
@@ -103,12 +174,13 @@ const choicesWithIds = (choices: z.output<typeof NEW_CHOICES>, makeId: () => str
   options: choices.options.map(o => ({ id: makeId(), ...o })),
 })
 
-// 作るときも直すときも、質問文と選択肢とスニペットと説明のページを受ける（直すときに choices を null にすると、選択肢を外して自由入力だけにする。snippets・detail を null にすると外す）
+// 作るときも直すときも、質問文と選択肢とスニペットとコールアウトと説明のページを受ける（直すときに choices を null にすると、選択肢を外して自由入力だけにする。snippets・callouts・detail を null にすると外す）
 const write = (
   input: {
     question?: string
     choices?: z.output<typeof NEW_CHOICES> | null
     snippets?: QuestionSnippets | null
+    callouts?: QuestionCallouts | null
     detail?: string | null
   },
   makeId: () => string,
@@ -116,6 +188,7 @@ const write = (
   fields: {
     ...(input.question === undefined ? {} : { question: input.question }),
     ...(input.snippets === undefined ? {} : { snippets: input.snippets ?? undefined }),
+    ...(input.callouts === undefined ? {} : { callouts: input.callouts ?? undefined }),
     ...(input.detail === undefined ? {} : { detail: input.detail ?? undefined }),
     ...(input.choices === undefined
       ? {}
@@ -128,7 +201,8 @@ export const pageFieldsInput: { add: PageFieldsWay; update: PageFieldsWay } = {
     args: z.strictObject({
       question: QUESTION_TEXT_INPUT,
       choices: NEW_CHOICES.optional(),
-      snippets: SNIPPETS.optional(),
+      snippets: NEW_SNIPPETS.optional(),
+      callouts: NEW_CALLOUTS.optional(),
       detail: DETAIL_INPUT.optional(),
     }),
     write: (_page, input, makeId) => write(input, makeId),
@@ -139,7 +213,8 @@ export const pageFieldsInput: { add: PageFieldsWay; update: PageFieldsWay } = {
       choices: NEW_CHOICES.nullable()
         .describe("The choices, replacing them (new ids are given); null removes them")
         .optional(),
-      snippets: SNIPPETS.nullable().describe("The snippets, replacing them; null removes them").optional(),
+      snippets: NEW_SNIPPETS.nullable().describe("The snippets, replacing them; null removes them").optional(),
+      callouts: NEW_CALLOUTS.nullable().describe("The callouts, replacing them; null removes them").optional(),
       detail: DETAIL.nullable()
         .describe("The id of a page of the same worker book with a longer explanation, replacing it; null removes it")
         .optional(),

@@ -1,0 +1,51 @@
+/* コールアウトを縦に並べる */
+.callouts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+/* コールアウトの枠: 左の帯と、帯の色を薄めた地。色は種類のクラスが --callout に入れる */
+.callout {
+  padding: 10px 14px;
+  border-left: 4px solid var(--callout);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--callout) 10%, transparent);
+}
+.plain {
+  --callout: var(--question-callout-plain);
+}
+.info {
+  --callout: var(--question-callout-info);
+}
+.warn {
+  --callout: var(--question-callout-warn);
+}
+.title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: bold;
+  color: var(--callout);
+}
+.plain .title {
+  color: var(--theme-text);
+}
+/* 種類の印: 色の丸に白い字 */
+.mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--callout);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
+}
+.text {
+  min-width: 0;
+}
