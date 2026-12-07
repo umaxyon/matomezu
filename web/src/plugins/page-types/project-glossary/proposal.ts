@@ -1,0 +1,154 @@
+// 用語提案: AI が 1 回で出した、プロジェクトの用語集の行を足す・直す・外す・使わない言葉を足す頼み。1 レコードが 1 回分で、語を 1 つずつ決め（採用・断る）、
+// 決まった結果（outcome）は全部の語が決まるまで持つ。全部決まったらレコードを消し、出したワークルームの AI に結果を 1 回で知らせる（proposal-actions.ts）。
+// 用語集の在るプロジェクト情報のブックが完全に消えたら、core が同じ書き込みで消す（boundEntry）。
+// プロジェクトの用語集が見えている（On の）間、そのプロジェクトのチケットで作業中の AI に、用語集の在る事と提案の仕方を作業の行で伝える
+import { z } from "zod"
+import { type ActionContext, type ItemPage, idInText, type RecordReader } from "../../../plugin-api"
+import { isGlossaryPage, PROJECT_INFO_BACKYARD, PROJECT_SUBJECT, type Term } from "./glossary"
+import { kit } from "./kit"
+import { HitSchema } from "./match"
+
+// プロジェクトのチケット（taskboard の種類。id で名指す）
+export const TICKET_SUBJECT = "@matomezu/taskboard:ticket"
+
+// ワークルーム（base の種類。id で名指す）のレコードのうち、ここで読む所
+export const WORKROOM_SUBJECT = "@matomezu/base:workroom"
+const RoomSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  work: z.object({ subject: z.string(), id: z.string() }).optional(), // 今の作業
+})
+export const roomIn = (record: unknown) => RoomSchema.safeParse(record).data
+
+const TERM_VALUE = z.strictObject({
+  term: z.string().trim().min(1),
+  meaning: z.string().trim(),
+  category: z.string().trim(),
+})
+const WORD_VALUE = z.strictObject({ word: z.string().trim().min(1), instead: z.string().trim() })
+// 採用する値: 用語の行か、使わない言葉
+export const AdoptedSchema = z.union([TERM_VALUE, WORD_VALUE])
+export type Adopted = z.output<typeof AdoptedSchema>
+
+// 決まった結果: 採用（as は利用者が修正した値。提案のままなら無い）か、断った（reason は空でもよい）
+const OutcomeSchema = z.discriminatedUnion("state", [
+  z.strictObject({ state: z.literal("adopted"), as: AdoptedSchema.optional() }),
+  z.strictObject({ state: z.literal("declined"), reason: z.string() }),
+])
+type Outcome = z.output<typeof OutcomeSchema>
+
+const ITEM_BASE = {
+  id: z.string().min(1),
+  reason: z.string(),
+  hits: z.array(HitSchema), // 出した時の字面の当たりの控え
+  more: z.number().int().min(0), // 控えなかった当たりの数
+  outcome: OutcomeSchema.optional(), // 無ければ確かめ待ち
+}
+// 直す・外すは、用語の行の id（row）と出した時の用語（now）を持ち、直すは変える値だけを持つ
+const ItemSchema = z.discriminatedUnion("change", [
+  z.strictObject({ ...ITEM_BASE, change: z.literal("add"), ...TERM_VALUE.shape }),
+  z.strictObject({
+    ...ITEM_BASE,
+    change: z.literal("edit"),
+    row: z.string().min(1),
+    now: z.string(),
+    ...TERM_VALUE.partial().shape,
+  }),
+  z.strictObject({ ...ITEM_BASE, change: z.literal("remove"), row: z.string().min(1), now: z.string() }),
+  z.strictObject({ ...ITEM_BASE, change: z.literal("ban"), ...WORD_VALUE.shape }),
+])
+export type ProposalItem = z.output<typeof ItemSchema>
+
+const ProposalSchema = z.strictObject({
+  id: z.string().min(1),
+  project: z.string().min(1),
+  book: z.string().min(1), // 用語集の在るプロジェクト情報のブック
+  workroom: z.string().min(1), // 出したワークルーム
+  from: z.string(), // 出した時のワークルームの名前
+  work: z.string().optional(), // 出した時の今の作業の短い名前（チケットの番号。作業が無ければ無い）
+  at: z.string(),
+  items: z.array(ItemSchema).min(1),
+})
+export type TermProposal = z.output<typeof ProposalSchema>
+
+// 提案 item の語（足す・直した後の用語・外す用語・使わない言葉）
+export const wordOf = (item: ProposalItem): string =>
+  item.change === "ban"
+    ? item.word
+    : item.change === "add"
+      ? item.term
+      : ((item.change === "edit" ? item.term : undefined) ?? item.now)
+
+// 直す提案 item を、今の行 row に重ねた値
+export const editedRow = (item: Extract<ProposalItem, { change: "edit" }>, row: Omit<Term, "id">) => ({
+  term: item.term ?? row.term,
+  meaning: item.meaning ?? row.meaning,
+  category: item.category ?? row.category,
+})
+
+export const waiting = (item: ProposalItem): boolean => item.outcome === undefined
+
+// 確かめ待ちの語（出した古い順。同じ提案の中は並べた順）
+export const waitingItems = (
+  proposals: readonly TermProposal[],
+): readonly { proposal: TermProposal; item: ProposalItem }[] =>
+  [...proposals]
+    .sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id))
+    .flatMap(proposal => proposal.items.filter(waiting).map(item => ({ proposal, item })))
+
+// 語 item の結果を AI に言う句（決まっていなければ undecided）
+function outcomeText(outcome: Outcome | undefined, undecided: string): string {
+  if (outcome === undefined) return undecided
+  if (outcome.state === "adopted")
+    return outcome.as ? `adopted as the user changed it: ${JSON.stringify(outcome.as)}` : "adopted"
+  return outcome.reason === "" ? "declined" : `declined: ${JSON.stringify(outcome.reason)}`
+}
+
+// 提案 proposal の語ごとの結果を AI に言う行（決まっていない語は undecided と言う）
+export const outcomeLines = (proposal: TermProposal, undecided = "not decided"): string =>
+  proposal.items.map(i => `- ${i.change} ${JSON.stringify(wordOf(i))}: ${outcomeText(i.outcome, undecided)}`).join("\n")
+
+// 読み口 read から、作業 work（種類と id）がチケットなら、そのプロジェクトの id
+export function projectOfWork(
+  read: Pick<RecordReader, "record">,
+  work: { subject: string; id: string } | undefined,
+): string | undefined {
+  if (work?.subject !== TICKET_SUBJECT) return undefined
+  return z.object({ project: z.string() }).safeParse(read.record(work.subject, work.id)).data?.project
+}
+
+// 用語集の在る事と提案の仕方を AI に言う 1 行
+export const glossaryLine = (project: string, page: Pick<ItemPage, "id">): string =>
+  `This project has a project glossary (page ${idInText(page.id)}: the terms to use and the words not to use; read_page with outline lists the terms). When your work needs terms added, changed or removed, propose them all in one go, once your plan is made, with ${kit.name("term-propose")} (project ${idInText(project)}).`
+
+export const TERM_PROPOSAL = kit.defineSubject({
+  id: "term-proposal",
+  title: "Term proposals",
+  aiDescription: `Terms an AI proposed in one go for a project's glossary with ${kit.name("term-propose")} (items: add, edit, remove a term, or ban: add a word not to use). The user decides each item (its outcome); hits are the words it was like when it was proposed. When all are decided the record is removed and the AI that proposed them is told the results once.`,
+  record: ProposalSchema,
+  keys: {
+    project: { type: "text", of: p => p.project },
+    book: { type: "text", of: p => p.book },
+    workroom: { type: "text", of: p => p.workroom },
+  },
+  boundEntry: "book",
+  refers: p => [{ subject: WORKROOM_SUBJECT, id: p.workroom }],
+  aiBrief: p => `${p.from}: ${p.items.map(i => `${i.change} ${wordOf(i)}`).join(", ")}`,
+  aiOrder: p => Date.parse(p.at),
+  aiWorkLineReads: [TICKET_SUBJECT],
+  aiWorkLine: (work, read, library) => {
+    const project = projectOfWork(read, work)
+    if (project === undefined) return undefined
+    const page = library.pagesIn(PROJECT_INFO_BACKYARD, { subject: PROJECT_SUBJECT, id: project }).find(isGlossaryPage)
+    return page ? glossaryLine(project, page) : undefined
+  },
+})
+
+export const proposalIn = (record: unknown): TermProposal | undefined => ProposalSchema.safeParse(record).data
+
+// アクションの文脈 ctx で読める、プロジェクト project の用語提案
+export const proposalsOf = (ctx: ActionContext, project: string): readonly TermProposal[] =>
+  (ctx.find?.(TERM_PROPOSAL.id, [{ key: "project", eq: project }]) ?? []).flatMap(r => {
+    const proposal = proposalIn(r)
+    return proposal ? [proposal] : []
+  })

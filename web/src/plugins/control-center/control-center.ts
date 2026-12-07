@@ -31,6 +31,8 @@ export const CONTROL_CENTER = kit.defineControlCenter({
     "@matomezu/workroom-note:note-line-update",
     "@matomezu/workroom-note:note-line-remove",
     "@matomezu/project-glossary:glossary-switch",
+    "@matomezu/project-glossary:term-propose",
+    "@matomezu/project-glossary:term-adopt",
     "@matomezu/base:refresh-request",
     "@matomezu/base:wait-allow",
     "@matomezu/base:entry-trash",

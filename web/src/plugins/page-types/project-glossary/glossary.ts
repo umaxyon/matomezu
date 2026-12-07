@@ -4,8 +4,11 @@
 // 行と使わない言葉を書くのは利用者だけ（actions.ts の userOnly のアクション）で、base のフィールドのアクションは何も受けない
 import { z } from "zod"
 import type { ItemPage } from "../../../plugin-api"
-import { DOCUMENT_THEME_TYPE, PAPER_IDS, pageFieldsWay } from "../../base"
+import { DOCUMENT_THEME_TYPE, PAPER_IDS, pageFieldsWay, type withBackyardBook } from "../../base"
 import { kit } from "./kit"
+
+// 書庫（ページとフォルダの表）
+type Library = Parameters<typeof withBackyardBook>[0]
 
 // 用語集を置くバックヤード（taskboard のプロジェクト情報）と、その workKey のレコードの種類（プロジェクト）。id で名指す
 export const PROJECT_INFO_BACKYARD = "@matomezu/taskboard:project-info"
@@ -109,3 +112,17 @@ export const withTerms = (page: ItemPage, terms: readonly Term[]): ItemPage => (
 
 // 用語集のページ page の使わない言葉を banned に替えたページ
 export const withBanned = (page: ItemPage, banned: readonly Banned[]): ItemPage => ({ ...page, banned }) as ItemPage
+
+// 書庫 library の、プロジェクト project のプロジェクト情報のブックの id と、その中の用語集のページ（隠しページ抜きの書庫では、Off なら undefined）
+export function glossaryIn(library: Library, project: string): { book: string; page: ItemPage } | undefined {
+  const key = { subject: PROJECT_SUBJECT, id: project }
+  for (const yard of Object.values(library.folders)) {
+    if (yard.folderRole !== "backyard" || yard.backyard !== PROJECT_INFO_BACKYARD) continue
+    const book = yard.lineup.find(b => b.workKey.subject === key.subject && b.workKey.id === key.id)?.id
+    const row = book === undefined ? undefined : library.folders[book]
+    if (book === undefined || row?.folderRole !== "book") return undefined
+    const page = row.lineup.flatMap(e => library.pages[e.id] ?? []).find(isGlossaryPage)
+    return page ? { book, page: page as ItemPage } : undefined
+  }
+  return undefined
+}

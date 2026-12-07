@@ -1,33 +1,29 @@
 // プロジェクト用語集のアクション: 用語の行を書く term-set・消す term-remove、使わない言葉の一覧をまとめて書く banned-set（どれもページが対象で、利用者だけ）と、
 // 用語集を見せる（On）・隠す（Off）glossary-switch（書庫が対象。プロジェクトのプロジェクト情報のブックの用語集のページを、許可スコープの backyardPage で名乗る）。
-// 切り替えられる者は、プロジェクト情報のブックを変えられる者（taskboard の認可ステップ release-note-writers が、利用者と管理者のワークルームの AI に絞る）
+// 切り替えられる者は、プロジェクト情報のブックを変えられる者（taskboard の認可ステップ release-note-writers が、利用者と管理者のワークルームの AI に絞る）。
+// 切り替わったら、そのプロジェクトのチケットで作業中の AI に知らせ、Off では残る用語提案を同じ書き込みで消し、出した AI に知らせる
 import { z } from "zod"
-import { type Declined, type ItemPage, idInText } from "../../../plugin-api"
-import { contentIdMaker } from "../../base"
-import {
-  type Banned,
-  bannedOf,
-  isGlossaryPage,
-  NO_CATEGORY,
-  PROJECT_GLOSSARY,
-  PROJECT_INFO_BACKYARD,
-  PROJECT_SUBJECT,
-  type Term,
-  termsOf,
-  withBanned,
-  withTerms,
-} from "./glossary"
+import { type ActionContext, type Declined, type ItemPage, idInText, NO_RECORD } from "../../../plugin-api"
+import { isGlossaryPage, PROJECT_GLOSSARY, PROJECT_INFO_BACKYARD, PROJECT_SUBJECT } from "./glossary"
 import { kit } from "./kit"
+import {
+  glossaryLine,
+  outcomeLines,
+  projectOfWork,
+  proposalsOf,
+  roomIn,
+  TERM_PROPOSAL,
+  type TermProposal,
+  TICKET_SUBJECT,
+  WORKROOM_SUBJECT,
+} from "./proposal"
+import { bannedWritten, termRemoved, termWritten } from "./rows"
 
 const ON_GLOSSARIES = { presentations: [kit.name("project-glossary")] }
 
 // ページ page が用語集のページでなければ、その断り
 const notGlossary = (page: ItemPage): Declined | undefined =>
   isGlossaryPage(page) ? undefined : { declined: "the page is not a project glossary" }
-
-// 並び rows の id の行を row に替えた並び（id が無ければ末尾に足す。足すのに id を振るのは呼ぶ側）
-const withRow = <R extends { id: string }>(rows: readonly R[], row: R): readonly R[] =>
-  rows.some(r => r.id === row.id) ? rows.map(r => (r.id === row.id ? row : r)) : [...rows, row]
 
 export const TERM_SET = kit.defineAction({
   id: "term-set",
@@ -47,14 +43,8 @@ export const TERM_SET = kit.defineAction({
   run: (page, args, ctx) => {
     const wrong = notGlossary(page)
     if (wrong) return wrong
-    const terms = termsOf(page)
-    if (args.id !== undefined && !terms.some(t => t.id === args.id))
-      return { declined: `there is no term ${idInText(args.id)} in the glossary` }
-    if (terms.some(t => t.id !== args.id && t.term === args.term))
-      return { declined: `the glossary already has the term ${args.term}` }
-    const id = args.id ?? contentIdMaker(page, ctx.newId)()
-    const row: Term = { id, term: args.term, meaning: args.meaning, category: args.category || NO_CATEGORY }
-    return { next: withTerms(page, withRow(terms, row)), result: { id } }
+    const done = termWritten(page, args, ctx.newId)
+    return "declined" in done ? done : { next: done.page, result: { id: done.id } }
   },
 })
 
@@ -70,15 +60,8 @@ export const TERM_REMOVE = kit.defineAction({
   run: (page, args) => {
     const wrong = notGlossary(page)
     if (wrong) return wrong
-    const terms = termsOf(page)
-    if (!terms.some(t => t.id === args.id)) return { declined: `there is no term ${idInText(args.id)} in the glossary` }
-    return {
-      next: withTerms(
-        page,
-        terms.filter(t => t.id !== args.id),
-      ),
-      result: {},
-    }
+    const done = termRemoved(page, args.id)
+    return "declined" in done ? done : { next: done.page, result: {} }
   },
 })
 
@@ -99,16 +82,8 @@ export const BANNED_SET = kit.defineAction({
   run: (page, args, ctx) => {
     const wrong = notGlossary(page)
     if (wrong) return wrong
-    const known = new Set(bannedOf(page).map(b => b.id))
-    const unknown = args.banned.find(b => b.id !== undefined && !known.has(b.id))
-    if (unknown?.id !== undefined)
-      return { declined: `there is no word not to use ${idInText(unknown.id)} in the glossary` }
-    const words = args.banned.map(b => b.word)
-    const twice = words.find((w, i) => words.indexOf(w) !== i)
-    if (twice !== undefined) return { declined: `the word not to use ${twice} is given twice` }
-    const newId = contentIdMaker(page, ctx.newId)
-    const banned: Banned[] = args.banned.map(b => ({ id: b.id ?? newId(), word: b.word, instead: b.instead }))
-    return { next: withBanned(page, banned), result: {} }
+    const done = bannedWritten(page, args.banned, ctx.newId)
+    return "declined" in done ? done : { next: done.page, result: {} }
   },
 })
 
@@ -119,7 +94,7 @@ export const GLOSSARY_SWITCH = kit.defineAction({
   id: "glossary-switch",
   title: "switch project glossary",
   aiDescription:
-    "Turn the project glossary of a project on (state on: its page is shown in the project's book of the project info folder) or off (state off: the page is hidden, its terms are kept). Only the user and the administrator's workroom can.",
+    "Turn the project glossary of a project on (state on: its page is shown in the project's book of the project info folder) or off (state off: the page is hidden, its terms are kept, and the term proposals not decided yet are removed). The AIs working on the project's tickets, and those whose proposals are removed, are told. Only the user and the administrator's workroom can.",
   target: "library",
   history: false,
   permissionScope: {
@@ -130,15 +105,48 @@ export const GLOSSARY_SWITCH = kit.defineAction({
     },
     where: "hide",
   },
+  readsSubjects: catalog => [TERM_PROPOSAL.id, WORKROOM_SUBJECT, TICKET_SUBJECT].filter(s => catalog.subjects.has(s)),
+  writes: [TERM_PROPOSAL.id],
   args: z.strictObject({ project: z.string().min(1), state: z.enum(SWITCH_STATES) }),
   run: (library, args, ctx) => {
     const id = ctx.namedPage
     const page = id === undefined ? undefined : library.pages[id]
     if (id === undefined || page === undefined) return { declined: "the project has no glossary" }
-    const { hidden: _, ...shown } = page
+    const { hidden, ...shown } = page
     const next = args.state === "off" ? { ...shown, hidden: true as const } : shown
-    // 変えるのは、名乗ったページの行の hidden だけ
+    // 書庫で変えるのは、名乗ったページの行の hidden だけ
     const pages = { ...library.pages, [id]: next }
-    return { next: { folders: library.folders, pages }, result: {} }
+    const dropped = args.state === "off" ? proposalsOf(ctx, args.project) : []
+    const payloads = (hidden === true) === (args.state === "off") ? [] : switchNotices(ctx, args, page, dropped)
+    return {
+      next: { folders: library.folders, pages },
+      others: dropped.map(p => ({ subject: TERM_PROPOSAL.id, id: p.id, record: "removed" as const })),
+      ...(payloads.length > 0 ? { payloads } : {}),
+      result: {},
+    }
   },
 })
+
+// 切り替えを知らせる 1 通ずつ: そのプロジェクトのチケットで作業中のワークルームと、Off で消した提案 dropped を出したワークルームの AI に（両方なら 1 通にまとめる）
+function switchNotices(
+  ctx: ActionContext,
+  { project, state }: { project: string; state: (typeof SWITCH_STATES)[number] },
+  page: { id: string },
+  dropped: readonly TermProposal[],
+) {
+  const read = { record: ctx.record ?? (() => NO_RECORD) }
+  return (ctx.find?.(WORKROOM_SUBJECT, []) ?? []).flatMap(r => {
+    const room = roomIn(r)
+    if (!room) return []
+    const working = projectOfWork(read, room.work) === project
+    const lost = dropped.filter(p => p.workroom === room.id)
+    if (!working && lost.length === 0) return []
+    const text = [
+      state === "on"
+        ? `The project glossary was turned on. ${glossaryLine(project, page)}`
+        : `The glossary of project ${idInText(project)} was turned off: do not propose terms for it.`,
+      ...lost.map(p => `The terms you proposed were removed:\n${outcomeLines(p, "removed without being decided")}`),
+    ].join("\n")
+    return [{ to: { workroom: room.name }, text, noRecipient: "skip" as const }]
+  })
+}
