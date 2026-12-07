@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test"
 import { z } from "zod"
 import { USER } from "../../web/src/core/actor"
-import { lineupOf, pagesOf, shownFoldersOf, shownLineupOf } from "../../web/src/core/book"
+import { foldersWithoutHiddenOf, lineupOf, pagesOf, shownLineupOf } from "../../web/src/core/book"
 import type { CoreCatalog } from "../../web/src/core/core-catalog"
 import { defineAction } from "../../web/src/core/def/action"
 import { titleClashes } from "../../web/src/core/entry-titles"
@@ -157,8 +157,8 @@ test('隠しページかを変えてよいのは where "hide" を名乗るアク
   })
 })
 
-test("書庫の並びと検索は、隠しページを出さない（画面は、隠しページを除いた並び shownFoldersOf を受ける）", () => {
-  const shown = { pages: library().pages, folders: shownFoldersOf(library()) }
+test("書庫の並びと検索は、隠しページを出さない（画面は、隠しページを除いた並び foldersWithoutHiddenOf を受ける）", () => {
+  const shown = { pages: library().pages, folders: foldersWithoutHiddenOf(library()) }
   const titles = foundRowsOf(shown, "秘密", NAMING, NOTHING_SHOWN).map(r => r.title)
   expect(titles).toEqual([])
   expect(foundRowsOf(shown, "前", NAMING, NOTHING_SHOWN).map(r => r.title)).toEqual(["前"])
@@ -335,7 +335,7 @@ test("中が隠しページだけのブックの外のバインダは、無い�
   const binder = testBinder("n1", "束", SLIDE, slide("s1", { hidden: true }), slide("s2", { hidden: true }))
   const lib = libraryWith([testBook("b9", "別", [drawingPage("q9")])], [binder, drawingPage("o1")])
   expect(isAbsent(lib, "n1")).toBe(true)
-  expect(shownFoldersOf(lib)[HOME_ID]!.lineup.map(e => e.id)).not.toContain("n1")
+  expect(foldersWithoutHiddenOf(lib)[HOME_ID]!.lineup.map(e => e.id)).not.toContain("n1")
   expect(referenceCheck(lib, "b9", { kind: "binder", id: "n1" })).toBe("no-target")
   expect(performIn(worldOf(lib), base("binder-duplicate"), { binder: "n1" }, { book: "n1" }, ctxOf()).ok).toBe(false)
   // 1 枚でも見えるページが在れば、見える
@@ -354,7 +354,7 @@ test("書庫の画面のドラッグは、見せる並びで数えた index を 
       drawingPage("o3", { title: "o3" }),
     ],
   )
-  const shown = { pages: raw.pages, folders: shownFoldersOf(raw) }
+  const shown = { pages: raw.pages, folders: foldersWithoutHiddenOf(raw) }
   const index = indexBefore(CORE_CATALOG, shown, HOME_ID, "o3", "o2")
   const moved = performIn(worldOf(raw), base("entry-move"), { entry: "o3", into: HOME_ID, index }, undefined, ctxOf())
   if (!moved.ok) throw new Error(JSON.stringify(moved))
