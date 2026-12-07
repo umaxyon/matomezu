@@ -81,27 +81,57 @@ func TestUserPathDir(t *testing.T) {
 	}
 }
 
+// appHome は、ホームを使い捨てのフォルダにして、その中の本体の置き場を返す
+func appHome(t *testing.T) string {
+	h := t.TempDir()
+	t.Setenv("HOME", h)
+	t.Setenv("USERPROFILE", h)
+	dir, err := home.AppDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// 前の更新が印を書く所で止まっていても、次の更新で印が動いている版になる。新しい印は古くしない
+func TestFixAppMark(t *testing.T) {
+	dir := appHome(t)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ now, want string }{{"1.0.0", "1.0.0"}, {"1.1.0", "1.1.0"}, {"1.0.0", "1.1.0"}} {
+		if err := fixAppMark(dir, c.now); err != nil {
+			t.Fatal(err)
+		}
+		if in, err := home.ReadInstalled(dir); err != nil || in == nil || in.Version != c.want {
+			t.Fatalf("mark after %s = %+v, %v; want %s", c.now, in, err, c.want)
+		}
+	}
+}
+
+// 更新の間に外されていれば、入れ直さない
+func TestAnUpdateDoesNotBringBackARemovedApp(t *testing.T) {
+	dir := appHome(t)
+	if err := (&installAppCmd{Update: true}).place(dir); err == nil {
+		t.Fatal("placed")
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Fatalf("the folder is back: %v", err)
+	}
+}
+
 // install.ps1 で入れた物は、npm の matomezu から継いだ環境変数があっても、自分の場所で見分ける（更新の道具も、プラグインのフォルダも）
 func TestAnAppIsToldByItsPlace(t *testing.T) {
 	const npm = "/usr/local/lib/node_modules/matomezu"
-	from, dir := t.TempDir(), t.TempDir()
-	for _, f := range []string{"bin/" + appExe, "plugin/a", "codex-plugin/a"} {
-		path := filepath.Join(from, f)
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, nil, 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := home.PlaceApp(from, dir, appExe, "1.0.0"); err != nil {
+	dir := appHome(t)
+	if err := os.MkdirAll(filepath.Join(dir, "plugin"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	exe := filepath.Join(dir, appExe)
 	if in, ok := installerOf(exe, npm); !ok || in.app != exe {
 		t.Fatalf("installer = %+v, %v", in, ok)
 	}
-	if in, ok := installerOf(filepath.Join(from, appExe), npm); !ok || in.name != "npm" {
+	if in, ok := installerOf(filepath.Join(t.TempDir(), appExe), npm); !ok || in.name != "npm" {
 		t.Fatalf("installer of npm = %+v, %v", in, ok)
 	}
 	if got, err := pluginPath("claude", npm, exe); err != nil || got != filepath.Join(dir, "plugin") {
@@ -122,6 +152,7 @@ func TestUpdateOfAnAppGoesOnWithThePlacedExecutable(t *testing.T) {
 		"update the app from 1.0.0",
 		"/app/matomezu.exe version",
 		"/bin/matomezu version",
+		"/app/matomezu.exe version",
 		"/app/matomezu.exe plugin install claude",
 		"restart the server",
 	}
