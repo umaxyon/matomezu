@@ -2,17 +2,18 @@
 // Claude Code の $.prompt.submit は、次のように答える（2.1.335 で測った）:
 //   - 利用者が会話を中断してから次に話しかけるまでは、知らせを捨てる（drop）。AI が動いている間に並んだ知らせも、中断すると捨てる
 //   - AI が動いている間に並んだ知らせは、次のターンの 1 つの入力に改行でまとめ、最後の 1 つの submit だけが解ける。ほかは解けないので、ターンの入力の文で見る
-// 捨てられた知らせは、会話が次に動くまで failed を返さずに持つ（中断した会話に常駐が流し直し続けないように）。返すと、常駐が流し直すか、AI の呼び出しの返事で渡す。
+// 捨てられた知らせは held（会話が動くまで渡せない）と返し、会話が次に動いたら failed を返す。常駐は、held の間は後ろの知らせも流さずに持ち、failed を受けると流し直す。
 // 常駐が立て直されるか通り道が切れると、結果を返していない知らせは、新しい通り道でもう一度届く。会話にもう渡した物なら、二度は入れない
 
-// Lent は、watch の 1 行の知らせ（line と id は、結果を返すときに添える）
+// Lent は、watch の 1 行の知らせ（line と id は、結果を返すときに添える。with は一緒に届いた続きの知らせの id）
 export interface Lent {
   line: number
   id: string
   text: string
+  with?: string[]
 }
 
-type Result = "delivered" | "failed"
+type Result = "delivered" | "failed" | "held"
 
 export interface Ports {
   // submit は、文を会話に入れる（入らなければ drop に訳が入る）
@@ -31,7 +32,7 @@ interface Sent {
   text: string
   // lent は、この文で受けた知らせ（もう一度届いた物も足す）
   lent: Lent[]
-  state: "sent" | "dropped" | "delivered"
+  state: "sent" | "dropped" | "delivered" | "failed"
   ports: Ports
 }
 
@@ -45,7 +46,8 @@ export class Wakes {
     const again = this.sent.find(s => sameNotice(s, lent))
     if (again) {
       again.lent.push(lent)
-      if (again.state === "delivered") this.answer(lent, "delivered", ports)
+      if (again.state === "delivered") this.answer(again, lent, "delivered")
+      if (again.state === "dropped") this.answer(again, lent, "held")
       return
     }
     const s: Sent = { text: lent.text, lent: [lent], state: "sent", ports }
@@ -53,7 +55,7 @@ export class Wakes {
     ports.submit(s.text).then(
       r => {
         if (r.drop === undefined) this.delivered(s)
-        else if (s.state === "sent") s.state = "dropped"
+        else this.dropped(s)
       },
       () => this.failed(s),
     )
@@ -77,47 +79,55 @@ export class Wakes {
     for (const s of this.sent.filter(s => s.state === "dropped")) this.failed(s)
   }
 
+  private dropped(s: Sent) {
+    if (s.state !== "sent") return
+    s.state = "dropped"
+    for (const lent of s.lent) this.answer(s, lent, "held")
+  }
+
   private delivered(s: Sent) {
     if (s.state !== "sent") return
     s.state = "delivered"
-    for (const lent of s.lent) this.answer(lent, "delivered", s.ports)
+    for (const lent of s.lent) this.answer(s, lent, "delivered")
     void s.ports.wait(DELIVERED_KEPT).then(() => this.forget(s))
   }
 
   private failed(s: Sent) {
     if (s.state === "delivered") return
+    s.state = "failed"
     this.forget(s)
-    for (const lent of s.lent) this.answer(lent, "failed", s.ports)
+    for (const lent of s.lent) this.answer(s, lent, "failed")
   }
 
   private forget(s: Sent) {
     this.sent = this.sent.filter(x => x !== s)
   }
 
-  private answer(lent: Lent, result: Result, ports: Ports) {
+  private answer(s: Sent, lent: Lent, result: Result) {
     this.acks = this.acks.then(async () => {
-      if (await ports.ack(lent, result).catch(() => false)) return
-      void ports.wait(ACK_RETRY).then(() => this.answer(lent, result, ports))
+      // 返す前に会話が動いたら、failed を返す番なので held は返さない（返し直しが failed を追い越すと、待ったままになる）
+      if (result === "held" && s.state !== "dropped") return
+      if (await s.ports.ack(lent, result).catch(() => false)) return
+      void s.ports.wait(ACK_RETRY).then(() => this.answer(s, lent, result))
     })
   }
 }
 
-// sameNotice は、届いた知らせ lent が、会話に渡した s と同じ物か。常駐は、立て直されると知らせの番号を使い直すことがあるので、文も見る。
-// 一緒に届いた幾つかの知らせは、立て直されたあとは別々に届くので、まだ結果の出ていない物には、別の通り道から届いた、文の一部の行も同じ物と見る
+// sameNotice は、届いた知らせ lent が、会話に渡した s と同じ物か。一緒に届いた幾つかの知らせは、常駐が立て直されたあとは別々に届くので、続きの知らせの id とも照らす。
+// 常駐は、立て直されると知らせの id を使い直すことがあるので、文も見る
 function sameNotice(s: Sent, lent: Lent): boolean {
-  if (s.text === lent.text && s.lent.some(l => l.id === lent.id)) return true
-  return s.state !== "delivered" && s.lent[0]?.line !== lent.line && `\n${s.text}\n`.includes(`\n${lent.text}\n`)
+  return s.lent.some(l => l.id === lent.id || l.with?.includes(lent.id)) && `\n${s.text}\n`.includes(`\n${lent.text}\n`)
 }
 
-// readWake は、watch の 1 行を読み戻す。結果を返せる知らせ（{line, id, text}）か、番号の無い知らせ（--ack を知らない古い matomezu の、JSON の文字列）の文。読めない行は undefined
+// readWake は、watch の 1 行を読み戻す。結果を返せる知らせ（{line, id, text, with}）か、番号の無い知らせ（--ack を知らない古い matomezu の、JSON の文字列）の文。読めない行は undefined
 export function readWake(line: string): Lent | string | undefined {
   try {
     const got: unknown = JSON.parse(line)
     if (typeof got === "string") return got.trim() || undefined
-    const { line: wakeLine, id, text } = got as Partial<Lent>
+    const { line: wakeLine, id, text, with: more } = got as Partial<Lent>
     if (typeof wakeLine !== "number" || typeof id !== "string" || typeof text !== "string" || !text.trim())
       return undefined
-    return { line: wakeLine, id, text: text.trim() }
+    return { line: wakeLine, id, text: text.trim(), ...(Array.isArray(more) ? { with: more } : {}) }
   } catch {
     return undefined
   }
