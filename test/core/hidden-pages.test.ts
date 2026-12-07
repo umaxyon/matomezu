@@ -8,7 +8,7 @@ import { titleClashes } from "../../web/src/core/entry-titles"
 import { HOME_ID, type Library } from "../../web/src/core/folders"
 import { bookOf, tablesOf } from "../../web/src/core/folders-books"
 import { isAbsent, outsideBinderIn } from "../../web/src/core/folders-tree"
-import { libraryWithoutHiddenOf } from "../../web/src/core/hidden-library"
+import { libraryWithoutHiddenOf, shownBetween } from "../../web/src/core/hidden-library"
 import { openablePageMeta } from "../../web/src/core/library"
 import { performIn, type World } from "../../web/src/core/perform-world"
 import { REFERABLE, referenceCheck } from "../../web/src/core/references"
@@ -493,4 +493,12 @@ test("AI でない者も、バインダの中のクエスチョンのページ�
     const shown = performIn(after, HIDE, { entry, hidden: false }, undefined, { ...ctx, catalog })
     expect([entry, shown.ok ? true : shown]).toEqual([entry, true])
   }
+})
+
+test("認可ステップに見せる前と後（shownBetween）は、隠しページを入れたまま変わらなかったフォルダの行を、前と後で同じ値にする（変わっていないブックを確かめ直さない）", () => {
+  const was = libraryWith([testBook("h1", "H", [drawingPage("v1"), drawingPage("v2", { hidden: true })])])
+  const now = { ...was, pages: { ...was.pages, v9: drawingPage("v9") } } as Library
+  const [before, after] = shownBetween(was, now)
+  expect(before.folders.h1).toBe(after.folders.h1)
+  expect(lineupOf(after.folders.h1 as never).map(e => e.id)).toEqual(["v1"])
 })
