@@ -80,7 +80,9 @@ test("縮図は見える所の近くだけ描き、押すと大きく出す。�
   await expect(look).toContainText("分岐")
 })
 
-test("HTML の作例を大きく出したあとにマークダウンの作例を大きく出しても、描けずに止まらない", async ({ page }) => {
+test("HTML の作例は紙 1 枚に収まれば 1 枚に描き、大きく出したあとにマークダウンの作例を大きく出しても、描けずに止まらない", async ({
+  page,
+}) => {
   const errors: string[] = []
   page.on("pageerror", e => errors.push(e.message))
   await page.goto("/")
@@ -89,10 +91,12 @@ test("HTML の作例を大きく出したあとにマークダウンの作例を
   await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "サンプル" }).dblclick()
   const thumbs = page.locator("[data-example]")
   const look = page.locator("[data-example-look]")
-  await thumbs.filter({ hasText: "状況報告" }).click()
+  // 紙 1 枚に収まる HTML は 1 枚に描く（紙の高さで測ると、最後の字の行で 2 枚に切れ、窓の下の枠が 2 枚目に回っていた）
+  await thumbs.filter({ hasText: "画面の案" }).click()
   await expect(look.locator("[data-example-drawn] iframe").first().contentFrame().locator("body")).toContainText(
-    "分野ごとの様子",
+    "アカウントを作る",
   )
+  await expect(look.locator("[data-html-cut]")).toHaveCount(1)
   const tree = libraryTree(page)
   await tree.getByRole("button", { name: "マークダウン の中を出す" }).click()
   await tree.locator("[data-shown-row]").filter({ hasText: "議事録" }).click()
