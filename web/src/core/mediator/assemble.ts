@@ -52,23 +52,27 @@ export function mediatedProblems(parts: CoreCatalogParts): Problem[] {
   const problems: Problem[] = []
   const subjects = new Set<string>(parts.subjects.map(s => s.id))
   const subjectDefs = new Map(parts.subjects.map(s => [s.id, s]))
-  const numbered = new Set(parts.subjects.filter(s => s.numbered).map(s => s.id))
   // 送ってよいプラグインは、レシーバーだけが書く
   for (const a of parts.actions)
     if (a.receivesFrom !== undefined && !a.receives) problems.push(problem("E084", { id: a.id }))
-  // アクションの対象と writes に書ける種類は、アクションと同じプラグインの種類か、持ち主が writableBy に許した種類
+  // アクションの対象と writes に書ける種類は、アクションと同じプラグインの種類か、持ち主が writableBy に許した種類（"any" ならどのプラグインにも）
   for (const a of parts.actions) {
     const owner = splitId(a.id).owner
     for (const ref of [a.target, ...(a.writes ?? [])]) {
       const def = subjectDefs.get(ref)
-      if (def && splitId(ref).owner !== owner && !(owner !== null && def.writableBy?.includes(owner)))
+      if (
+        def &&
+        splitId(ref).owner !== owner &&
+        !(owner !== null && (def.writableBy === "any" || def.writableBy?.includes(owner)))
+      )
         problems.push(problem("E058", { id: a.id, ref }))
     }
   }
-  // フォローステップが書く種類は、台帳にある、自分のプラグインの、番号を振らない種類。自分に返ってくる鎖は作らない
+  // フォローステップが書く種類は、台帳にある、自分のプラグインの種類（番号を振る種類は、作れないが直す・消すはできる。作るのは行うときに断る）。
+  // 自分に返ってくる鎖は作らない（自分が返した変わりには応じないので、自分が書く種類を自分で見るのは鎖に数えない）
   for (const { plugin, step } of parts.followSteps)
     for (const ref of step.writes) {
-      if (!subjects.has(ref) || numbered.has(ref)) problems.push(problem("E079", { plugin, ref }))
+      if (!subjects.has(ref)) problems.push(problem("E079", { plugin, ref }))
       else if (splitId(ref).owner !== plugin) problems.push(problem("E078", { plugin, ref }))
     }
   // フォローステップが中を書くバックヤードは、台帳にある、自分のプラグインが定義したバックヤード
@@ -117,12 +121,14 @@ function watchedOf(parts: CoreCatalogParts, step: FollowStepDef | EntryFollowSte
   return parts.subjects.filter(d => d[watches.having] !== undefined).map(d => d.id)
 }
 
-// フォローステップの依る向き: ステップ i が書く種類を見るステップの並び（i が先に当たる）
+// フォローステップの依る向き: ステップ i が書く種類を見る、ほかのステップの並び（i が先に当たる。ステップは自分が返した変わりには応じないので、自分は入れない）
 function followNext(parts: CoreCatalogParts): number[][] {
   const steps = parts.followSteps
   const watched = steps.map(f => watchedOf(parts, f.step))
-  return steps.map(({ step }) =>
-    steps.flatMap((_, j) => (watched[j]?.some(w => (step.writes as readonly string[]).includes(w)) ? [j] : [])),
+  return steps.map(({ step }, i) =>
+    steps.flatMap((_, j) =>
+      j !== i && watched[j]?.some(w => (step.writes as readonly string[]).includes(w)) ? [j] : [],
+    ),
   )
 }
 

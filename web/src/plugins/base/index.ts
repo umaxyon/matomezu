@@ -137,12 +137,14 @@ import {
 // 拡張ポイントに書き足したフィールド shown の型（mail/shown.ts の declare module）
 import type {} from "./mail"
 import {
+  FOLLOW_MAILBOX_LIMIT,
   INBOX_AI,
   INBOX_SECTION,
   INBOX_SECTION_CHECK,
   INBOX_USER,
   MAIL,
   type MAIL_BIRD_VISIT,
+  MAIL_KIND_OWNER,
   MAIL_LETTER,
   MAIL_PROPOSAL,
   MAIL_RECEIVE,
@@ -865,6 +867,7 @@ export const BASE = defineBuiltin(
       RECIPIENT_PRESENT,
       PAGE_STAYS,
       ADMIN_BOOK_PERMISSION,
+      MAIL_KIND_OWNER,
     ],
     annotations: [NOTE, MARK],
     systemFolders: [DOCUMENTS, WORKROOMS, SCRAP_TRAY],
@@ -878,6 +881,7 @@ export const BASE = defineBuiltin(
       FOLLOW_HANDOFF_GONE,
       FOLLOW_WORK_CHANGED,
       FOLLOW_CLOSE_REQUEST_SETTLED,
+      FOLLOW_MAILBOX_LIMIT,
     ],
     mails: [MAIL_LETTER, MAIL_PROPOSAL, QUESTION_MAIL, CLOSE_REQUEST_MAIL],
     subjects: [
@@ -1254,6 +1258,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:recipient-present": typeof RECIPIENT_PRESENT
     "@matomezu/base:holds-nothing": typeof HOLDS_NOTHING
     "@matomezu/base:admin-book": typeof ADMIN_BOOK_PERMISSION
+    "@matomezu/base:mail-kind-owner": typeof MAIL_KIND_OWNER
   }
   interface AnnotationTable {
     "@matomezu/base:note": typeof NOTE
