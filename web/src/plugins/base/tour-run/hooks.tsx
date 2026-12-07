@@ -1,14 +1,16 @@
-// ツアーを始めるフック。始めると窓に 1 つだけ出す（見せている間に始めれば、前のツアーは見たところまでで、途中でやめたとして終わる）
+// ツアーを始めるフック。始めると窓に 1 つだけ出す（見せている間に始めれば、前のツアーは見たところまでで、途中でやめたとして終わり、
+// そのスクリーンを閉じる。戻る先は前のツアーのを継ぐ）
 import { useCallback } from "react"
 import { NO_STAGE, NOTHING_OPENED, openedEntry } from "../../../core/stage"
 import { currentScreen, currentStageOf, stageIn } from "../../../core/window"
 import type { OpenTo } from "../../../store/actions"
 import { useReadPluginState, useSetPluginState } from "../../../ui/plugin-state-hooks"
-import { useReadState } from "../../../ui/store-context"
+import { useReadState, useStoreActions } from "../../../ui/store-context"
 import { useActions } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import type { TourSpot } from "./spot"
 import {
+  NO_TOUR_SCREEN,
   NOTHING_TO_REOPEN,
   type StartPlace,
   TOUR_RUN,
@@ -18,11 +20,13 @@ import {
   type TourReport,
   type TourRun,
 } from "./state"
+import { closeTourScreen } from "./tour-screen"
 
 // ツアーを始める関数: 名 key（見せているツアーを見分ける）と、スポットの並び spots と、終わりを知らせるアクション report（無ければ知らせない）。
 // 今の場所を、戻る先として覚える
 export function useStartTour(): (key: string, spots: readonly TourSpot[], report?: TourReport) => void {
   const read = useReadState()
+  const actions = useStoreActions()
   const set = useSetPluginState(kit, TOUR_RUN)
   const showing = useReadPluginState(kit, TOUR_RUN)
   const reportEnd = useReportTourEnd()
@@ -30,18 +34,22 @@ export function useStartTour(): (key: string, spots: readonly TourSpot[], report
     (key, spots, report) => {
       if (spots.length === 0) return
       const was = showing()
-      if (was) reportEnd(was, "stopped")
+      if (was) {
+        reportEnd(was, "stopped")
+        closeTourScreen(actions, was)
+      }
       set({
         key,
         spots,
         at: 0,
         seen: 1,
         asking: false,
-        from: startPlaceOf(read().window),
+        screen: NO_TOUR_SCREEN,
+        from: was ? was.from : startPlaceOf(read().window),
         ...(report ? { report } : {}),
       })
     },
-    [read, set, showing, reportEnd],
+    [read, actions, set, showing, reportEnd],
   )
 }
 

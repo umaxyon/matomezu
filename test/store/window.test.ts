@@ -3,6 +3,7 @@
 
 import { expect, test } from "bun:test"
 import { z } from "zod"
+import { addressOf } from "../../web/src/core/address"
 import type { MatomezuError } from "../../web/src/core/errors"
 import { defineMessages } from "../../web/src/core/i18n/messages"
 import { openedEntry } from "../../web/src/core/stage"
@@ -446,6 +447,28 @@ test("窓のスクリーンは、コントロールセンターを数えずに 2
   // プラグインがスクリーンを開く道（openScreen）も、同じ上限を通る
   store.actions.openScreen("@matomezu/base:book-screen", {})
   expect(bookScreens(store).map(s => s.id)).toEqual(["c4", "c5"])
+})
+
+test("一時スクリーンは上限で数えず閉じず、ブックを出す先に選ばれず、画面の場所に入らない。印を外すと上限を通る", () => {
+  const store = newStore({ bookScreen: "none" })
+  store.actions.showBook("b1")
+  store.actions.showBook("b2")
+  const stage = store.actions.openTransientStage()
+  store.actions.openBook(stage, "b1")
+  // 3 枚目でも、裏の b1 は閉じない
+  expect(bookScreens(store)).toEqual([
+    { id: "c2", books: ["b1"] },
+    { id: "c3", books: ["b2"] },
+    { id: "c4", books: ["b1"] },
+  ])
+  expect(addressOf(store.state.getState().window).screens.map(s => s.id)).not.toContain("c4")
+  // b1 を窓に出すと、一時スクリーンでなく c2 へ
+  store.actions.showBook("b1")
+  expect(currentScreen(store.state.getState().window).id).toBe("c2")
+  // 印を外すと上限を通り、見えていない物のうちカレントにしたのが古い c3 を閉じる
+  store.actions.keepScreen("c4")
+  expect(bookScreens(store).map(s => s.id)).toEqual(["c2", "c4"])
+  expect(addressOf(store.state.getState().window).screens.map(s => s.id)).toContain("c4")
 })
 
 test("AI の show は、ステージも split も言わなければ窓に出す（showBook）。0 枚からでも出せる", () => {

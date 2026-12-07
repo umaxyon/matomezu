@@ -11,13 +11,18 @@ const MAX_SPOTS = 20
 const MAX_SPOT_TEXT = 300
 
 const TEXT = z.string().trim().min(1).max(MAX_SPOT_TEXT)
-// ブックの中の場所を指す: ブック book と、そのページ page と、ページの物 ids（物はページを言うときだけ）
+// ツアーを左右 2 つのステージに分けて見せるときに、ブックの中の場所を開く側
+const SIDE = z.enum(["left", "right"])
+// ブックの中の場所を指す: ブック book と、そのページ page と、ページの物 ids（物はページを言うときだけ）と、開く側 side。
+// どれかのスポットが side を言うツアーは、左右 2 つのステージに分けて見せる（side を言わないスポットは右。左は初め、始めたステージで開いていた物）
 const BOOK_SPOT = z.strictObject({
   text: TEXT,
   book: idRef(z.string().min(1)),
   page: idRef(z.string().min(1)).optional(),
   ids: z.array(z.string().min(1)).min(1).optional(),
+  side: SIDE.optional(),
 })
+export type TourSide = z.output<typeof SIDE>
 // matomezu 外観枠の物を、ランドマーク（列挙 landmark の値の id）で指す
 const LANDMARK_NAME = z.string().min(1)
 const LANDMARK_SPOT = z.strictObject({ text: TEXT, landmark: LANDMARK_NAME })
@@ -30,6 +35,11 @@ export type TourSpot = z.output<typeof TourSpotSchema>
 
 export const isLandmarkSpot = (s: TourSpot): s is z.output<typeof LANDMARK_SPOT> => "landmark" in s
 export const isBookSpot = (s: TourSpot): s is z.output<typeof BOOK_SPOT> => "book" in s
+
+// スポットの並び spots を、左右 2 つのステージに分けて見せるか（どれかのスポットが開く側を言うか）
+export const splitTour = (spots: readonly TourSpot[]): boolean => spots.some(s => isBookSpot(s) && s.side !== undefined)
+// ブックの中の場所 spot を開く側（分けて見せるツアーで、言わなければ右）
+export const sideOf = (spot: TourSpot): TourSide => (isBookSpot(spot) && spot.side) || "right"
 
 // スポットの並びに断る所が無いときの値
 export const SPOTS_FIT: unique symbol = Symbol("spots fit")
@@ -61,4 +71,4 @@ export function tourSpotsRefused(
 }
 
 // AI に見せるスポットの形の説明（スポットを受けるアクションの aiDescription に足す）
-export const TOUR_SPOTS_AI_DESCRIPTION = `A tour spot is {"text"} with one of: {"book", "page"?, "ids"?} (a place in a book: a page, and the things on it to frame; ids need page), {"landmark"} (a part of the screen, a value of the enum ${LANDMARK.id}), or nothing more (the text alone in the middle). Text is ${MAX_SPOT_TEXT} characters at most, ${MAX_SPOTS} spots at most. A spot whose place is not on the screen when shown shows its text alone in the middle.`
+export const TOUR_SPOTS_AI_DESCRIPTION = `A tour spot is {"text"} with one of: {"book", "page"?, "ids"?} (a place in a book: a page, and the things on it to frame; ids need page), {"landmark"} (a part of the screen, a value of the enum ${LANDMARK.id}), or nothing more (the text alone in the middle). Text is ${MAX_SPOT_TEXT} characters at most, ${MAX_SPOTS} spots at most. A spot whose place is not on the screen when shown shows its text alone in the middle. Places in books show in a screen of their own, one stage by default; when a spot says "side" ("left" or "right"), the tour shows two stages side by side: a spot without side shows on the right, and the left starts with what the user had open where the tour started.`
