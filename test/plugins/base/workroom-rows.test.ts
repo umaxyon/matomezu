@@ -77,6 +77,7 @@ test("管理者の印が指すワークルームが無い・印が無ければ�
   const rooms = [room("a")]
   expect(adminRoomOf({ workroom: "a" }, rooms)).toBe("a")
   expect(adminRoomOf({ workroom: "none" }, rooms)).toBeUndefined()
+  expect(adminRoomOf({ workroom: "successor" }, rooms)).toBeUndefined()
   expect(adminRoomOf({ workroom: "gone" }, rooms)).toBeUndefined()
   expect(adminRoomOf(undefined, rooms)).toBeUndefined()
 })

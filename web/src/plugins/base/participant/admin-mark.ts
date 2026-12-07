@@ -4,11 +4,10 @@ import { type Actor, NO_WORKROOM, workroomOfActor } from "../../../core/actor"
 import type { ActionContext, RecordRead } from "../../../core/def/action"
 import type { RecordReader } from "../../../core/record-source"
 import { kit } from "../kit"
-import { adminRoomOf } from "./rows"
+import { ADMIN_SUCCESSOR, adminRoomOf, pointsAtWorkroom } from "./rows"
 import { WORKROOM } from "./workroom"
 
-// 管理者の印の後任待ち: 指していたワークルームが消えた印（workroom-remove が同じ書き込みで書く）。次に受け入れたワークルームが管理者になる。利用者が選ぶ none とは別
-export const ADMIN_SUCCESSOR = "successor"
+export { ADMIN_SUCCESSOR, pointsAtWorkroom }
 
 export const ADMIN_MARK = kit.defineSubject({
   id: "admin-mark",
@@ -22,8 +21,19 @@ export const ADMIN_MARK = kit.defineSubject({
     workroom: z.string().min(1),
     by: z.enum(["user", "auto"]).optional(),
   }),
-  refers: a =>
-    a.workroom === "none" || a.workroom === ADMIN_SUCCESSOR ? [] : [{ subject: WORKROOM.id, id: a.workroom }],
+  refers: a => (pointsAtWorkroom(a.workroom) ? [{ subject: WORKROOM.id, id: a.workroom }] : []),
+  // 指していたワークルームが消えたら後任待ちにする（後任待ちは利用者が選んだ物でないので by は外す）
+  boundRecords: [
+    {
+      subject: WORKROOM.id,
+      reads: () => ({ id: "admin" }),
+      without: (mark, gone) => {
+        if (mark.workroom !== gone) return mark
+        const { by: _by, ...rest } = mark
+        return { ...rest, workroom: ADMIN_SUCCESSOR }
+      },
+    },
+  ],
 })
 
 // 管理者の印を読むアクションが reads に足す物（印は全体に 1 件）
@@ -50,7 +60,8 @@ export function adminWorkroomIn(read: RecordReader): string {
     const parsed = ADMIN_MARK.record.safeParse(m)
     return parsed.success ? [parsed.data] : []
   })[0]
-  if (!mark || mark.workroom === "none" || read.record(WORKROOM.id, mark.workroom) === "none") return NO_WORKROOM
+  if (!mark || !pointsAtWorkroom(mark.workroom) || read.record(WORKROOM.id, mark.workroom) === "none")
+    return NO_WORKROOM
   return mark.workroom
 }
 

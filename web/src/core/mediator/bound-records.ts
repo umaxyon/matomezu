@@ -1,9 +1,10 @@
 // 消えた先の片付け（対象の定義の boundRecords）: 消えたレコードを指す値を、消した書き込みと同じ書き込みで、指していた種類の定義が答える形に直す。
 // 直して消したレコードを指す物も、続けて直す
 import type { CoreCatalog } from "../core-catalog"
-import type { BoundRecords } from "../def/subject"
+import type { BoundRecord } from "../def/subject"
 import { find, type RecordSource } from "../record-source"
 import { REMOVED, type RecordChange } from "../records"
+import { boundRemovals } from "./bound-entry"
 
 const keyOf = (c: { subject: string; id: string }) => `${c.subject}\n${c.id}`
 
@@ -15,7 +16,7 @@ export function boundRecordChanges(
   records: readonly RecordChange[],
 ): { changes: readonly RecordChange[] } | { refused: string } {
   const bindings = [...catalog.subjects.values()].flatMap(s =>
-    (s.boundRecords ?? []).map(b => ({ owner: s.id, binding: b as BoundRecords<unknown> })),
+    (s.boundRecords ?? []).map(b => ({ owner: s.id, binding: b as BoundRecord<unknown> })),
   )
   if (bindings.length === 0) return { changes: [] }
   const written = new Map(records.map(c => [keyOf(c), c]))
@@ -54,4 +55,17 @@ export function boundRecordChanges(
     }
   }
   return { changes: [...out.values()] }
+}
+
+// 完全に消えるページ・フォルダ entries（id）に結び付くレコードを消す変わりと、それを指す値を直す変わり（boundRemovals のあとに boundRecordChanges。
+// 書き込みがほかにレコードを変えない、常駐が読めない物を完全に消す書き込みの物）
+export function entryGoneChanges(
+  catalog: CoreCatalog,
+  source: RecordSource,
+  entries: readonly string[],
+): { changes: readonly RecordChange[] } | { refused: string } {
+  const removed = boundRemovals(catalog, source, entries)
+  if (removed.length === 0) return { changes: [] }
+  const out = boundRecordChanges(catalog, source, removed)
+  return "refused" in out ? out : { changes: [...removed, ...out.changes] }
 }

@@ -109,7 +109,7 @@ export interface SubjectDef<
   boundEntry?: keyof Ks & string
   // このレコードの値が指す、ほかの種類のレコード（消えた先の片付け）。指す先（種類 subject）のレコードが消えると、消した書き込みと同じ書き込みで、
   // core が reads で引いたこの種類のレコードを without の形に直す（removed なら消す。指していなければ同じ物を返す）
-  boundRecords?: readonly BoundRecords<z.output<R>, keyof Ks & string>[]
+  boundRecords?: readonly BoundRecord<z.output<R>, keyof Ks & string>[]
   // AI に見せる種類（read_records）の目次の 1 行（id とともに並ぶ題）。書いた種類だけが AI に見える（書かなければ AI には見せない。AI がアクションの対象に出たその種類を read_records で読もうとしても、見せない種類だと断る。AI にレコードを読ませる種類は必ず書く）
   aiBrief?(record: z.output<R>, ctx: AIRecordContext): string
   // read_records の全文（id・ids）で AI に返すレコードの中身: AI に見せない物を抜いた形（書かなければレコードそのまま）。
@@ -150,7 +150,7 @@ export const shownToAI = (def: Pick<SubjectDef, "aiBrief">): boolean => def.aiBr
 
 // 対象の定義の boundRecords の 1 つ: 種類 subject のレコード（id gone）が消えたときに、それを指しているかもしれないこの種類のレコードを引く物（reads。
 // id: 同じ id の 1 件、where: 索引キーの条件に合う物）と、gone を外した形（without）
-export interface BoundRecords<T, K extends string = string> {
+export interface BoundRecord<T, K extends string = string> {
   subject: string
   reads(gone: string): { id: string } | { where: readonly Condition<K>[] }
   without(record: T, gone: string): T | "removed"
