@@ -43,6 +43,13 @@ test("実行ファイルのパッケージは、その OS と CPU のときだ�
   })
 })
 
+test("Windows の実行ファイルのパッケージだけが、AI のプラグインも持つ（install.ps1 はこれだけを取る）", () => {
+  for (const t of TARGETS)
+    expect(platformPackageJson(t, "1.2.3").files).toEqual(
+      t.os === "win32" ? ["bin", "plugin", "codex-plugin"] : ["bin"],
+    )
+})
+
 test("プラグインの版を本体の版に書き換える", () => {
   const out = withPluginVersion('{"name":"matomezu","version":"0.1.0"}', "9.9.9")
   expect(JSON.parse(out)).toEqual({ name: "matomezu", version: "9.9.9" })

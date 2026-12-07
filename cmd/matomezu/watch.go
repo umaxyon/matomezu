@@ -117,6 +117,8 @@ func executableAt(path string) executable {
 	if err != nil {
 		return executable{path: path}
 	}
+	// Windows の os.Stat は、ファイルの id を os.SameFile で初めて読む。あとで読むと、同じ場所に置き直された新しいファイルの id になるので、今読ませる
+	os.SameFile(info, info)
 	return executable{path: path, info: info}
 }
 
@@ -129,8 +131,8 @@ func startedExecutable() executable {
 	return executableAt(path)
 }
 
-// installedExecutable は、今入っている本体の場所（リリースは、npm の入口が写した今の版。開発は、起動した場所 started。
-// matomezu update は別の版のフォルダに、開発の取り込みは同じ場所に、新しい本体を置く）
+// installedExecutable は、今入っている本体の場所（リリースは、今入っている版の印の物。開発は、起動した場所 started。
+// npm で入れた物の更新は別の版のフォルダに、install.ps1 で入れた物の更新と開発の取り込みは同じ場所に、新しい本体を置く）
 func installedExecutable(started string) string {
 	if exe, _, ok := installed(); ok {
 		return exe
