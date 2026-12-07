@@ -8,15 +8,7 @@ import { ActionButton, EmojiText, Field, Form, Problem, TextArea, TextField, use
 import { categoriesOf, NO_CATEGORY, type Term, termsOf } from "../glossary"
 import { kit } from "../kit"
 import type { Hit } from "../match"
-import {
-  type Adopted,
-  editedRow,
-  type ProposalItem,
-  sourceOf,
-  TERM_PROPOSAL,
-  type TermProposal,
-  wordOf,
-} from "../proposal"
+import { type Adopted, editedRow, type ProposalItem, TERM_PROPOSAL, type TermProposal, wordOf } from "../proposal"
 import { TERM_ADOPT, TERM_DECLINE } from "../proposal-actions"
 import { CategoryField } from "./CategoryField"
 import fields from "./GlossaryView.module.css"
@@ -28,6 +20,12 @@ export const CHANGE_TITLES = {
   remove: "change remove",
   ban: "change ban",
 } as const satisfies Record<ProposalItem["change"], string>
+
+// 出したワークルームの名前と、その時の作業を言う関数
+export function useSource(): (proposal: TermProposal) => string {
+  const t = useMessages(kit)
+  return ({ from, work }) => (work ? t("{from}, {work}", { from, work }) : from)
+}
 
 // 採用すると書かれる値（外す提案と、直す行 row が無いときは undefined）
 function adoptedValue(item: ProposalItem, row: Term | undefined): Adopted | undefined {
@@ -47,6 +45,7 @@ export function ProposalDetail({
   page: Readonly<Record<string, unknown>> | undefined
 }) {
   const t = useMessages(kit)
+  const source = useSource()
   const catalog = useCoreCatalog()
   const { perform, performConfirmed } = useActions()
   const [mode, setMode] = useState<"read" | "change" | "decline">("read")
@@ -105,7 +104,7 @@ export function ProposalDetail({
         <span className={styles.change}>{t(CHANGE_TITLES[item.change])}</span>
         <EmojiText text={wordOf(item)} />
         <span className={styles.source}>
-          <EmojiText text={t("from {from}", { from: sourceOf(proposal) })} />
+          <EmojiText text={t("from {from}", { from: source(proposal) })} />
         </span>
       </h3>
       {mode === "change" && value ? (

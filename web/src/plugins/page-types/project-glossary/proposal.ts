@@ -86,10 +86,6 @@ export const editedRow = (item: Extract<ProposalItem, { change: "edit" }>, row: 
   category: item.category ?? row.category,
 })
 
-// 出したワークルームの名前と、その時の作業
-export const sourceOf = (proposal: TermProposal): string =>
-  proposal.work ? `${proposal.from}・${proposal.work}` : proposal.from
-
 export const waiting = (item: ProposalItem): boolean => item.outcome === undefined
 
 // 確かめ待ちの語（出した古い順。同じ提案の中は並べた順）
