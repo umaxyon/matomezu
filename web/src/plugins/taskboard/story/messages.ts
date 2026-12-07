@@ -41,6 +41,7 @@ export const STORY_MESSAGES = defineMessages({
     ja: "ストーリーを直せませんでした（ほかで直されたかもしれません）",
   },
   "Story name": { en: "Story name", ja: "ストーリー名" },
+  "Edit the name": { en: "Edit the name", ja: "名前を編集" },
   "Due date": { en: "Due date", ja: "期限" },
   "Pick the due date": { en: "Pick the due date", ja: "期限を選ぶ" },
   "Story body": { en: "Body", ja: "本文" },

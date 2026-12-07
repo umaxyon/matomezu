@@ -7,7 +7,7 @@
 // 入力している入力Formは、ほかで同じストーリーが直されても書き換えない（離れたときに、その入力Formの今の値を入れ直す）。断られたら枠の中に出す
 import { useEffect, useRef, useState } from "react"
 import { useActions, useAllowedOn, useHoldUnfinished, useMessages } from "../../../plugin-api/ui"
-import { ActionButton, controlClass, Field, IconButton, Problem, TextField, TrashIcon } from "../../base/ui"
+import { ActionButton, IconButton, Problem, TrashIcon } from "../../base/ui"
 import { CalendarIcon } from "../icons"
 import { kit } from "../kit"
 import { PROJECT, type Project } from "../project"
@@ -16,9 +16,10 @@ import { STORY_ADD, STORY_CLOSE, STORY_PROMPT, STORY_REMOVE, STORY_REOPEN, STORY
 import { STORY_PROMPT_DIALOG } from "./dialog"
 import { StoryBody } from "./StoryBody"
 import styles from "./StoryMap.module.css"
+import { StoryNameField } from "./StoryNameField"
 import { StoryProgress } from "./StoryProgress"
 import { finishable, laneCountsOf, type StoryState, storyStateOf } from "./shown"
-import { STORY, STORY_NAME_MAX, type Story, storyLabel } from "./story"
+import { STORY, type Story, storyLabel } from "./story"
 import type { Cell } from "./story-map"
 import { useStoryRefusal } from "./useStoryRefusal"
 
@@ -55,7 +56,6 @@ export function StorySide({
 }) {
   const t = useMessages(kit)
   const actions = useActions()
-  const nameInput = useRef<HTMLInputElement>(null)
   const story = shown.kind === "story" ? shown.story : undefined
   const tickets = shown.kind === "story" ? shown.tickets : []
   const values: Values = story ? valuesOf(story) : { name: t("New story"), due: "", body: "" }
@@ -81,10 +81,6 @@ export function StorySide({
       return next
     })
   }, [story, editing])
-  const isUnregistered = shown.kind === "unregistered-card"
-  useEffect(() => {
-    if (isUnregistered) nameInput.current?.select()
-  }, [isUnregistered])
 
   // 入力Form k を離れた（期限は選んだ）: 変わっていれば、ストーリーならその入力Formだけを直し、未登録のストーリーカードならその値で足す
   const leave = (k: FieldKey, v = draft[k]) => {
@@ -117,13 +113,6 @@ export function StorySide({
     draft.body,
     body => setDraft(d => ({ ...d, body })),
   )
-  const field = (k: FieldKey) => ({
-    value: draft[k],
-    disabled: !canEdit,
-    onFocus: () => setEditing(k),
-    onBlur: () => leave(k),
-    onChange: (e: { target: { value: string } }) => setDraft(d => ({ ...d, [k]: e.target.value })),
-  })
   const remove = () => {
     if (story) done(actions.perform(STORY_REMOVE.id, {}, on))
     else onDiscard()
@@ -144,11 +133,16 @@ export function StorySide({
           />
         ) : null}
       </div>
-      <Field label={t("Story name")}>
-        {id => (
-          <TextField ref={nameInput} id={id} className={controlClass} maxLength={STORY_NAME_MAX} {...field("name")} />
-        )}
-      </Field>
+      <StoryNameField
+        // 未登録のストーリーカードを移るたびに、初めから入力Form で出し直す
+        key={shown.kind === "unregistered-card" ? JSON.stringify(shown.pos) : "story"}
+        value={draft.name}
+        fresh={shown.kind === "unregistered-card"}
+        canEdit={canEdit}
+        onFocus={() => setEditing("name")}
+        onBlur={() => leave("name")}
+        onChange={name => setDraft(d => ({ ...d, name }))}
+      />
       <DueField
         value={draft.due}
         disabled={!canEdit}

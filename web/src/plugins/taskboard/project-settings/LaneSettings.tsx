@@ -10,7 +10,7 @@ import { kit } from "../kit"
 import { INHERIT_CARD_SIZE, LANE_NAME_MAX, NO_DONE_LANE } from "../project"
 import { LaneCardSizeChoices } from "./CardSizeChoices"
 import settings from "./ProjectSettingsDialog.module.css"
-import { NameField, PromptSplit, rowProps } from "./PromptSplit"
+import { PromptSplit, RowNameField, rowProps } from "./PromptSplit"
 import styles from "./PromptSplit.module.css"
 import { doneChoices, doneElsewhereOf, type LaneRow, sizedAsDone } from "./rows"
 import type { EditableRows } from "./useEditableRows"
@@ -144,7 +144,7 @@ export function LaneSettings({
           >
             <Grip {...gripProps(lane.key)} />
             {lane.kind === "lane" ? (
-              <NameField
+              <RowNameField
                 label={t("Lane name")}
                 editLabel={t("Edit the name")}
                 value={lane.name}

@@ -46,7 +46,7 @@ import { OpenChoiceHost } from "./OpenChoice"
 import { StoryPicker } from "./StoryPicker"
 import { sheetBubbles, timelineOf } from "./sheets"
 import { TagPicker } from "./TagPicker"
-import { Fact, NameField, StepSlider } from "./TicketFacts"
+import { Fact, StepSlider, TicketNameField } from "./TicketFacts"
 import { TicketHistoryTimeline } from "./TicketHistoryTimeline"
 import styles from "./TicketScreen.module.css"
 import { AnswerSheetSide, BodyPanes, Side } from "./TicketSide"
@@ -173,7 +173,12 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
               </span>
               <TagPicker tags={tags} choices={tagChoices} canEdit={canEdit} onChange={next => edit({ tags: next })} />
             </div>
-            <NameField name={ticket.name} canEdit={canEdit} onEditing={setEditing} onRename={name => edit({ name })} />
+            <TicketNameField
+              name={ticket.name}
+              canEdit={canEdit}
+              onEditing={setEditing}
+              onRename={name => edit({ name })}
+            />
             <div className={styles.dates}>
               <Fact name={t("Filed at")}>{whenOf(ticket.createdAt)}</Fact>
               <Fact name={t("Last changed")}>{whenOf(ticket.updatedAt)}</Fact>
