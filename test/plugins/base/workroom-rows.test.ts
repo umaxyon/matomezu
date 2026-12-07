@@ -6,7 +6,6 @@ import {
   adminWorkroom,
   isAdminActor,
   type Participant,
-  WORKROOM,
   type Workroom,
 } from "../../../web/src/plugins/base/participant"
 import {
@@ -73,23 +72,20 @@ test("受け入れていない参加者（要求中）はワークルームに�
   expect(rows.every(r => r.state === "empty")).toBe(true)
 })
 
-test("管理者の印が指すワークルームが無い・印が無ければ、管理者は無い", () => {
-  const rooms = [room("a")]
-  expect(adminRoomOf({ workroom: "a" }, rooms)).toBe("a")
-  expect(adminRoomOf({ workroom: "none" }, rooms)).toBeUndefined()
-  expect(adminRoomOf({ workroom: "successor" }, rooms)).toBeUndefined()
-  expect(adminRoomOf({ workroom: "gone" }, rooms)).toBeUndefined()
-  expect(adminRoomOf(undefined, rooms)).toBeUndefined()
+test("管理者の印が none・後任待ち・無いなら、管理者は無い", () => {
+  expect(adminRoomOf({ workroom: "a" })).toBe("a")
+  expect(adminRoomOf({ workroom: "none" })).toBeUndefined()
+  expect(adminRoomOf({ workroom: "successor" })).toBeUndefined()
+  expect(adminRoomOf(undefined)).toBeUndefined()
 })
 
-test("アクションは、読んだ管理者の印と全部のワークルームの索引キーから管理者のワークルームを引く（決め方は adminRoomOf と同じ）", () => {
+test("アクションは、読んだ管理者の印から管理者のワークルームを引く（決め方は adminRoomOf と同じ）", () => {
   const ctx = (workroom?: string) => ({
     records: workroom === undefined ? {} : { [ADMIN_MARK.id]: { admin: { id: "admin", workroom } } },
-    keys: { [WORKROOM.id]: { a: { name: "a" }, b: { name: "b" } } },
   })
   expect(adminWorkroom(ctx("a") as never)).toBe("a")
   expect(adminWorkroom(ctx("none") as never)).toBe(NO_WORKROOM)
-  expect(adminWorkroom(ctx("gone") as never)).toBe(NO_WORKROOM)
+  expect(adminWorkroom(ctx("successor") as never)).toBe(NO_WORKROOM)
   expect(adminWorkroom(ctx() as never)).toBe(NO_WORKROOM)
   // 管理者のワークルームに入っている AI だけが管理者
   expect(isAdminActor({ kind: "ai", workroom: { id: "a" } }, ctx("a") as never)).toBe(true)

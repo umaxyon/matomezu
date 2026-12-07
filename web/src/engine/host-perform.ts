@@ -211,7 +211,7 @@ export function perform(of: Assembled, input: Input): Output {
   const steps = input.actions.map(a => bulkActionOf(a, () => crypto.randomUUID(), at, langFor(a.lang)))
   // AI のアクションと、利用者でも編集ロックで断るアクションは、利用者が直している物を変えも消しもしない（あとでやり直す）。バルクの中のアクションごとに見る。
   // レコードか書庫が対象のアクションは、変えるレコードのどれかを直しているなら、同じように断る（作るレコードは新しい id なので、直してはいない）。
-  // フォローステップが応じて変えたレコードは、利用者のアクションでも断る
+  // フォローステップが応じて変えたレコードは、利用者のアクションでも断る（消えた先の片付けと boundEntry の消去は、アクションが自分で変えたレコードと同じ）
   const done = performBulk(
     world,
     steps,

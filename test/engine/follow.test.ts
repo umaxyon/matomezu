@@ -106,3 +106,51 @@ test("今の作業が替わった常駐メッセージは、行ったのが AI �
     expect(out.notice ?? "").not.toContain("Your current work is now")
   }
 })
+
+// ストーリーを消す（チケットに付けたストーリーを、消えた先の片付けが外す）。watched なら、利用者がそのチケットを直している
+const removeStory = (watched: boolean, byAi: boolean) => {
+  const { room, ticket, records } = board()
+  let n = 0
+  const at = (action: string, args: unknown, on?: { record: string }, rs = records) => {
+    const done = performIn(
+      { pages: {}, folders: {}, settings: {}, annotations: {}, records: rs, counters: {} },
+      action,
+      args,
+      on,
+      {
+        catalog: CORE_CATALOG,
+        controlCenter: BUILTIN_CONTROL_CENTER as never,
+        lang: "en",
+        newId: () => `s${++n}`,
+        now: "2026-11-22T00:00:00.000Z",
+        today: "2026-11-22",
+        actor: USER,
+      },
+    )
+    if (!done.ok) throw new Error(JSON.stringify(done))
+    return withRecords(rs, done.records ?? [])
+  }
+  const project = Object.keys(records[T("project")] ?? {})[0] as string
+  const withStory = at(T("story-add"), { project, name: "s" })
+  const story = Object.keys(withStory[T("story")] ?? {})[0] as string
+  const all = at(T("ticket-update"), { story }, { record: ticket }, withStory)
+  return JSON.parse(
+    engine.matomezuPerform(
+      JSON.stringify({
+        actions: [{ action: T("story-remove"), args: {}, on: { record: story }, now: "2026-11-22T01:00:00.000Z" }],
+        settings: {},
+        records: all,
+        ...(watched ? { watchedRecords: { [T("ticket")]: [ticket] } } : {}),
+        ...(byAi ? { actor: { kind: "ai", workroom: room } } : {}),
+      }),
+    ),
+  )
+}
+
+test("消えた先の片付けで直すレコードは、アクションが自分で変えた物と同じ: 直していれば AI のアクションだけを断り、知らせには書かない", () => {
+  expect(removeStory(true, true)).toEqual({ ok: false, reason: "being-edited", at: 0 })
+  const byUser = removeStory(true, false)
+  expect(byUser).toMatchObject({ ok: true })
+  expect(byUser.records).toEqual(expect.arrayContaining([expect.objectContaining({ subject: T("ticket") })]))
+  expect(unmarked(removeStory(false, true).notice ?? "")).not.toContain(T("ticket"))
+})

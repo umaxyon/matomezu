@@ -112,10 +112,10 @@ export function usePresenceOf(): (participant: string) => Presence {
   )
 }
 
-// 管理者のワークルームの id（管理者の印が指すワークルームが無ければ undefined）
+// 管理者のワークルームの id（管理者の印が無い・none・後任待ちなら undefined）
 export function useAdminRoom(): string | undefined {
   const mark = useMatomezuState(s => s.records[ADMIN_MARK.id]?.admin) as { workroom: string } | undefined
-  return adminRoomOf(mark, useWorkrooms())
+  return adminRoomOf(mark)
 }
 
 // ワークルームごとの行（管理者のワークルームが先頭）。生きているかは、行の calledAt と wake から決める
