@@ -30,9 +30,39 @@ func (h *Hub) VisitorData(data map[string]any) map[string]any {
 	return h.forVisitor(data, visitorDataKeys)
 }
 
-// changedForVisitor は、changed の知らせ event の、ビジターの窓に送る物（h.mu を持って呼ぶ）
+// changedForVisitor は、changed の知らせ event の、ビジターの窓に送る物（h.mu を持って呼ぶ）。
+// 隠しページになった・隠しページでなくなったページを入れているフォルダ（ブック・バインダを含む）の行も、並びを直すために添える
 func (h *Hub) changedForVisitor(event map[string]any) map[string]any {
-	return h.forVisitor(event, visitorChangedKeys)
+	return h.forVisitor(h.withHoldersOfFlipped(event), visitorChangedKeys)
+}
+
+// withHoldersOfFlipped は、知らせ event に、ビジターの窓に見せるかが変わるページ（前に渡したかと、今見せるかが違う物）を入れているフォルダの行を足した物
+// （足す物が無ければ event のまま。h.mu を持って呼ぶ）
+func (h *Hub) withHoldersOfFlipped(event map[string]any) map[string]any {
+	pages, _ := event["pages"].([]map[string]any)
+	folders, _ := event["folders"].([]map[string]any)
+	named := map[string]bool{}
+	for _, f := range folders {
+		if id, ok := f["id"].(string); ok {
+			named[id] = true
+		}
+	}
+	var added []map[string]any
+	for _, p := range pages {
+		id, _ := p["id"].(string)
+		holder, ok := h.folders[h.places[id]]
+		if removed, _ := p["removed"].(bool); removed || !ok || named[h.places[id]] || h.visitorHanded[id] == h.visitorSees(id) {
+			continue
+		}
+		named[h.places[id]] = true
+		added = append(added, map[string]any{"id": h.places[id], "folder": holder.body, "version": holder.version})
+	}
+	if len(added) == 0 {
+		return event
+	}
+	out := maps.Clone(event)
+	out["folders"] = append(slices.Clone(folders), added...)
+	return out
 }
 
 // forVisitor は、読み物か知らせ data の、項目 keys だけを、見せる種類のレコードと値を渡す設定の項目だけにした物。
@@ -102,9 +132,12 @@ func (h *Hub) loadVisitorShown() error {
 	return nil
 }
 
-// visitorSees は、エントリかフォルダ id を、ビジターの窓に見せるか: それ自身と上のフォルダが、見せないと決めた物でないか
+// visitorSees は、エントリかフォルダ id を、ビジターの窓に見せるか: 隠しページでなく、それ自身と上のフォルダが、見せないと決めた物でないか
 // （決められていなければ、バックヤード・ゴミ箱・読めない物のフォルダの中は見せない。h.mu を持って呼ぶ）
 func (h *Hub) visitorSees(id string) bool {
+	if h.pages[id].hidden {
+		return false
+	}
 	for _, at := range append([]string{id}, h.foldersAbove(id)...) {
 		if h.visitorHidden == nil {
 			if f, ok := h.folders[at]; ok && hidesFromVisitors(f.role) {
@@ -169,20 +202,21 @@ func (h *Hub) visitorRows(v any) any {
 	return nil
 }
 
-// visitorLineup は、ゴミ箱か読めない物のフォルダの行 body の、並びから見せない物を除いた行（ほかの役の行と、読めない行はそのまま。h.mu を持って呼ぶ）
+// visitorLineup は、フォルダの行 body の、並びから見せない物を除いた行: ゴミ箱と読めない物のフォルダは見せない物の全部、ほかの役は見せないページ（隠しページ）を除く（読めない行はそのまま。h.mu を持って呼ぶ）
 func (h *Hub) visitorLineup(body json.RawMessage) json.RawMessage {
 	role := storage.RoleOf(body)
-	if role != storage.RoleTrash && role != storage.RoleUnreadable {
-		return body
-	}
+	every := role == storage.RoleTrash || role == storage.RoleUnreadable
 	var fields map[string]json.RawMessage
 	var lineup []json.RawMessage
 	if json.Unmarshal(body, &fields) != nil || json.Unmarshal(fields["lineup"], &lineup) != nil {
 		return body
 	}
 	shown := slices.DeleteFunc(slices.Clone(lineup), func(e json.RawMessage) bool {
-		_, id, ok := entryRef(role, e)
-		return !ok || !h.visitorSees(id)
+		kind, id, ok := entryRef(role, e)
+		if every {
+			return !ok || !h.visitorSees(id)
+		}
+		return ok && kind == storage.KindPage && !h.visitorSees(id)
 	})
 	if len(shown) == len(lineup) {
 		return body

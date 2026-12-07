@@ -19,8 +19,11 @@ export { MAIL_KIND_OWNER } from "./owner"
 export { MAIL_PROPOSAL, PROPOSAL_APPLY, PROPOSAL_SEND, PROPOSAL_SETTLE } from "./proposal"
 export {
   MAIL,
+  MAIL_SENDER_SUBJECTS,
   mailAdded,
   mailboxOf,
+  mailNumbered,
+  type NewMail,
   READS_MAIL_SENDER_ROOMS,
   readsMailSender,
   workroomNameIn,

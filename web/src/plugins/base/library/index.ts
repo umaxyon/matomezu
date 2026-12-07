@@ -1,6 +1,6 @@
 // 書庫: ブックとフォルダの並び（エントリ）を作る・動かす・ゴミ箱へ入れるアクション、書庫のスクリーン、コマンドとキー、プラグイン状態、システムフォルダ
 
-export { type BackyardBookEdit, withBackyardBook } from "./backyard-book"
+export { type BackyardBookEdit, backyardBookIn, withBackyardBook } from "./backyard-book"
 export { TICKETS_HISTORY } from "./backyards"
 export {
   LIBRARY_BOOK_NEW,

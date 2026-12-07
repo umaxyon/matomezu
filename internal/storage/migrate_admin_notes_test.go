@@ -65,16 +65,17 @@ func TestAdminNotesAreAdded(t *testing.T) {
 		return out
 	}
 	// b1 の先頭に足し、b2 は在るので変えない。j3 にはブックを作る
-	if _, lineup, v := folder("b1"); len(lineup) != 2 || v != 2 {
+	// （あとの移し替え addProjectGlossaries が、どのブックにも管理者ノートの後ろに用語集のページを足し、版を 1 上げる）
+	if _, lineup, v := folder("b1"); len(lineup) != 3 || v != 3 {
 		t.Fatalf("b1 = %s (version %d)", lineup, v)
 	} else if _, which, title := page(lineup[0]); which != "project-admin" || title != "管理者ノート" {
 		t.Fatalf("b1's first page = %s %s", which, title)
 	}
-	if _, lineup, v := folder("b2"); len(lineup) != 1 || v != 1 {
+	if _, lineup, v := folder("b2"); len(lineup) != 2 || v != 2 {
 		t.Fatalf("b2 = %s (version %d)", lineup, v)
 	}
 	infoBooks := books(info)
-	if title, lineup, _ := folder(infoBooks["j3"]); len(infoBooks) != 3 || title != "三" || len(lineup) != 1 {
+	if title, lineup, _ := folder(infoBooks["j3"]); len(infoBooks) != 3 || title != "三" || len(lineup) != 2 {
 		t.Fatalf("j3's book = %s %s", title, lineup)
 	}
 	// 管理者のバックヤードの行を作り、管理者ノートだけのブックを置く

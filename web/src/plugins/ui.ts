@@ -18,6 +18,7 @@ import { FLOWCHART_UI } from "./page-types/flowchart/ui"
 import { HTML_UI } from "./page-types/html/ui"
 import { IMAGE_UI } from "./page-types/image/ui"
 import { MARKDOWN_UI } from "./page-types/markdown/ui"
+import { PROJECT_GLOSSARY_UI } from "./page-types/project-glossary/ui"
 import { QUESTION_UI } from "./page-types/question/ui"
 import { RELEASE_NOTES_UI } from "./page-types/release-notes/ui"
 import { SLIDE_PAGE_UI } from "./page-types/slide-page/ui"
@@ -50,6 +51,7 @@ export const BUILTIN_UI = [
   IMAGE_UI,
   RELEASE_NOTES_UI,
   WORKROOM_NOTE_UI,
+  PROJECT_GLOSSARY_UI,
   TASKBOARD_UI,
   NETWORK_UI,
   EMOJI_UI,
@@ -96,6 +98,7 @@ export const DEFAULT_LAYOUT = defineLayout({
     "@matomezu/control-center:projects": ["@matomezu/taskboard:taskboard"],
     "@matomezu/control-center:workroom-columns": ["@matomezu/taskboard:workroom-columns"],
     "@matomezu/control-center:workroom-row-line": ["@matomezu/taskboard:workroom-current-line"],
+    "@matomezu/taskboard:project-settings-general": ["@matomezu/project-glossary:project-settings-row"],
     "@matomezu/control-center:below-participants": ["@matomezu/network:other-hosts"],
     "@matomezu/control-center:picked-detail": ["@matomezu/network:paired-host-detail"],
     "@matomezu/base:one-screen": ["@matomezu/base:screens-view"],

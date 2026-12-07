@@ -322,7 +322,7 @@ export const ROOT_SLOT = "root" satisfies SlotId
 export const STOPPED_SLOT = "stopped" satisfies SlotId
 
 // UI マッピングの食い違い: 知らないウィジェット・置けないスロットに置いたウィジェット・インスタンスに無いコマンド・
-// 中身を書いたのに、置いたウィジェットのどれも開けないスロットとメニュー、置いたウィジェットとプレゼンテーション・アイテム・ダイアログのビューのどれも開かない右クリックのメニュー（無ければ空）
+// 中身を書いたのに、置いたウィジェットとダイアログのビューのどれも開けないスロットとメニュー、置いたウィジェットとプレゼンテーション・アイテム・ダイアログのビューのどれも開かない右クリックのメニュー（無ければ空）
 export function checkLayout(
   layout: LayoutDef,
   views: {
@@ -331,6 +331,7 @@ export function checkLayout(
     connectors: ReadonlyMap<string, { contextMenus?: readonly string[] }>
     items: ReadonlyMap<string, { contextMenus?: readonly string[] }>
     dialogContextMenus: ReadonlyMap<string, readonly string[]>
+    dialogSlots: ReadonlyMap<string, readonly string[]>
   },
   commands: ReadonlySet<string>,
   // 定義の id と同じ名前のスロットを持つ定義: スクリーンの定義と、スクリーンアレンジメントの定義の id
@@ -362,7 +363,11 @@ export function checkLayout(
   for (const id of [...(layout.pageMenu?.head ?? []), ...(layout.pageMenu?.tail ?? [])])
     if (id !== SEPARATOR && !commands.has(id))
       problems.push(problem("E209", { layout: layout.id, menu: "pageMenu", command: id }))
-  const { slots, menus, contextMenus: openedMenus } = opened(layout, widgets, named)
+  const {
+    slots,
+    menus,
+    contextMenus: openedMenus,
+  } = opened(layout, widgets, named, [...views.dialogSlots.values()].flat())
   for (const view of [...views.presentationViews.values(), ...views.connectors.values(), ...views.items.values()])
     for (const m of view.contextMenus ?? []) openedMenus.add(m)
   for (const menus of views.dialogContextMenus.values()) for (const m of menus) openedMenus.add(m)
@@ -375,17 +380,19 @@ export function checkLayout(
   return problems
 }
 
-// 画面に開くスロットとメニュー（右クリックのメニューも）: 土台が開けるスロットから、置いたウィジェットが開けるものをたどる。
+// 画面に開くスロットとメニュー（右クリックのメニューも）: 土台が開けるスロットと、ダイアログのビューが描くスロットから、置いたウィジェットが開けるものをたどる。
 // screens・screenArrangements を名乗るウィジェットは、その種類の定義 named の id と同じ名前のスロットを全部開ける
 function opened(
   layout: LayoutDef,
   widgets: ReadonlyMap<string, AnyWidgetDef>,
   named: { screens: ReadonlySet<string>; screenArrangements: ReadonlySet<string> },
+  // ダイアログのビューが描くスロット（ダイアログはどこからでも開けるので、根のスロットと同じく開いている）
+  dialogSlots: readonly string[],
 ) {
-  const slots = new Set<string>([ROOT_SLOT, STOPPED_SLOT])
+  const slots = new Set<string>([ROOT_SLOT, STOPPED_SLOT, ...dialogSlots])
   const menus = new Set<string>()
   const contextMenus = new Set<string>()
-  const next = [ROOT_SLOT, STOPPED_SLOT]
+  const next = [...slots]
   for (let slot = next.pop(); slot !== undefined; slot = next.pop())
     for (const id of (layout.slots as Record<string, readonly string[] | undefined>)[slot] ?? []) {
       const w = widgets.get(id)
