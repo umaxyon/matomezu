@@ -197,7 +197,7 @@ export function revertOnto(
 export const revertsToRestore = (repo: string, head: string, integration: string, branch: string): Entry[] =>
   entriesBetween(repo, head, integration).filter(e => e.reverts !== undefined && e.addressee?.branch === branch)
 
-// integration を origin へ push する（force はしない）。失敗は次に merge-request.ts か revert が push するときに追いつく
+// integration を origin へ push する（force はしない）。失敗は次に merge-request.ts か revert か用語集の書き出しが push するときに追いつく
 export function pushIntegration(repo: string): Pushed {
   const r = spawnSync("git", ["push", "-q", "origin", INTEGRATION_REF], { cwd: repo, encoding: "utf8" })
   if (r.status === 0) return { ok: true }

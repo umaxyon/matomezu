@@ -296,6 +296,7 @@ function ensurePrecheck(main: string, tree: string): void {
 
 const SYNC = "bun scripts/merge-request.ts --sync"
 
+// 用語集の md を変えた頼みと、衝突した頼み・--sync に出す文
 const GLOSSARY_REFUSAL = `${GLOSSARY} はプロジェクト用語集から書き出す物で、直接直せない。integration の物に戻し（git checkout ${INTEGRATION} -- ${GLOSSARY}）、言葉は @matomezu/project-glossary:term-propose で提案する`
 
 async function integrate(dir: string, main: string, branch: string, sha: string, a: Addressee): Promise<number> {
@@ -374,6 +375,7 @@ function sync(dir: string, branch: string): number {
   const restore = revertsToRestore(dir, head, tip, branch)
   if (!ok(dir, "merge", "--no-edit", INTEGRATION)) {
     console.log("integration を取り込むと衝突した。解いてコミットしてから、もう一度 --sync を流す")
+    if (git(dir, "diff", "--name-only", "--diff-filter=U").split("\n").includes(GLOSSARY)) console.log(GLOSSARY_REFUSAL)
     return 1
   }
   for (const e of restore) {
