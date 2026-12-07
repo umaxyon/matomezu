@@ -58,19 +58,33 @@ export function outsidePagesSettle(catalog: CoreCatalog, was: Library, next: Lib
   })
 }
 
-// 行った後のページ next（その前は was。新しいページなら undefined）が、タイプが hideable を名乗っていないのに、隠しページになったか（前から隠しページなら見ない）
-const hidesUnclaimed = (catalog: CoreCatalog, was: PageMeta | undefined, next: PageMeta): boolean =>
-  isHiddenPage(next) && !isHiddenPage(was) && catalog.pageTypes.get(next.type)?.hideable !== true
+// ページの表を was から next に変えたとき、隠しページかが変わったページ（隠しページにした・戻した物と、隠しページとして足した物。ブックの中でも外でも）の、行った後のページメタ
+const hidingChangedIn = (
+  was: Readonly<Record<string, PageMeta>>,
+  next: Readonly<Record<string, PageMeta>>,
+): PageMeta[] =>
+  Object.entries(next).flatMap(([id, page]) =>
+    page !== was[id] && isHiddenPage(page) !== isHiddenPage(was[id]) ? [page] : [],
+  )
 
-// ページの表を was から next に変えたとき、hideable を名乗っていないタイプのページを隠しページにしたか（ブックの中でも外でも）
-export const hidesUnclaimedIn = (
+// 隠しページの決まりの断りの文（AI への説明）: 名乗らないアクションが隠しページかを変えた・hideable を名乗っていないタイプのページを隠しページにした
+const HIDING_UNCLAIMED =
+  'only an action whose permission scope names its entries with where "hide" can hide a page or show it again'
+const UNHIDEABLE = "a page can be hidden only when its page type says it can (hideable)"
+
+// ページの表を was から next に変えたときの、隠しページの決まりの断りの文（決まりを守れば undefined）:
+// 隠しページかを変えてよいのは、書庫のエントリの許可スコープに where "hide" を名乗るアクション（claims）だけで、隠しページにできるのは、タイプが hideable を名乗ったページだけ
+export function hidingDeclined(
   catalog: CoreCatalog,
   was: Readonly<Record<string, PageMeta>>,
   next: Readonly<Record<string, PageMeta>>,
-): boolean => Object.entries(next).some(([id, page]) => page !== was[id] && hidesUnclaimed(catalog, was[id], page))
-
-// ページを隠しページにできるタイプの決まりの断りの文（AI への説明）
-export const UNHIDEABLE = "a page can be hidden only when its page type says it can (hideable)"
+  claims: boolean,
+): string | undefined {
+  const changed = hidingChangedIn(was, next)
+  if (changed.length === 0) return undefined
+  if (!claims) return HIDING_UNCLAIMED
+  return changed.some(p => isHiddenPage(p) && catalog.pageTypes.get(p.type)?.hideable !== true) ? UNHIDEABLE : undefined
+}
 
 // 書庫 library のページ id の、認可ステップに見せる値（無い物として扱うページ〈isAbsent〉は無い物）
 function checkedPage(library: Library, id: string): ItemPage | undefined {

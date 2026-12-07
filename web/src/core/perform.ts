@@ -49,6 +49,7 @@ import {
   type SentPayload,
 } from "./def/payload"
 import type { BackyardEntries } from "./def/permission"
+import { type AnyLibraryScope, libraryScopeOf } from "./def/permission-scope"
 import { IN_BACKYARD } from "./entries"
 import { clashedSystemFolder, type Naming, TITLE_TAKEN, titleClashes } from "./entry-titles"
 import { type Folder, homeOrFolderHolds, isOpenRole, type Library, type PageMeta } from "./folders"
@@ -60,13 +61,12 @@ import { idsIn, skipping } from "./ids"
 import { broken, brokenPage, brokenRecord, normalized, normalizedPage, receivesFromPlugin } from "./mediator"
 import { splitId } from "./names"
 import {
-  hidesUnclaimedIn,
+  hidingDeclined,
   isRecordTarget,
   librarySettles,
   outsidePagesSettle,
   recordSettles,
   settles,
-  UNHIDEABLE,
 } from "./perform-checks"
 import { backyardBreach, brokenIn, normalizedLibrary, systemFoldersKept } from "./perform-library"
 import { type Denied, delegateAllows, NOT_IN_BOOK, permits } from "./perform-permit"
@@ -194,7 +194,8 @@ const rowIdsIn = (library: Library): string[] => [
 // ブックが対象なら、run には隠しページを除いた並び（shownLineupOf）を渡し、返った並びに隠しページを戻し入れる（withHiddenPagesBack。隠しページは並びの index にも数えず、名指せない）。
 // run が振る id は、ページが対象ならそのページの中のどの id とも、ブックが対象ならそのブックの並びの中のどの id とも（隠しページの中も）、書庫が対象なら書庫のどのページ・フォルダの行の id ともブックの並びの参照エントリの id とも重ならず、同じ値を 2 度渡さない
 // （そのままでも短い id にしても重なる newId の値を飛ばす。中身の id がページの中で重ならないことに、アノテーションのアンカーなどが頼っている）。
-// 行った結果が、タイプが hideable を名乗っていないページを隠しページにしていれば断る（ページ・ブック・書庫が対象のどれも、ここで見る）
+// 行った結果が隠しページかを変えていれば、アクションが where "hide" を名乗っていなければ断り、タイプが hideable を名乗っていないページを隠しページにしていれば断る
+// （ページ・ブック・書庫が対象のどれも、ここで見る。perform-checks.ts の hidingDeclined）
 export function runAction(
   action: ActionDef,
   subject: unknown,
@@ -204,8 +205,14 @@ export function runAction(
   const ran = runOwn(action, subject, args, ctx)
   if (!isDone(ran)) return ran
   const [was, now] = pagesBetween(action.target, subject, ran.next)
-  return hidesUnclaimedIn(ctx.catalog, was, now) ? { declined: UNHIDEABLE } : ran
+  const declined = hidingDeclined(ctx.catalog, was, now, claimsHiding(action, args))
+  return declined === undefined ? ran : { declined }
 }
+
+// アクション action が、引数 args で、書庫のエントリを隠しページにする・戻す（許可スコープの where が "hide"）と名乗るか
+const claimsHiding = (action: ActionDef, args: unknown): boolean =>
+  action.target === "library" &&
+  (libraryScopeOf(action.permissionScope as AnyLibraryScope, args)?.entries?.some(e => e.where === "hide") ?? false)
 
 // 対象 subject を run が next に変えたときの、前と後のページ（id ごと。ページ・ブック・書庫が対象のときだけで、ほかは空。
 // ページが対象なら、ブックの中のページは next がそのブック、ブックの外のページは next がそのページ）
