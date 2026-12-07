@@ -1,5 +1,5 @@
 // AI に見せる、木の描いた結果（read_page に添える。base の aiTruncated と aiColors）: 文字が全部は出ない節と、節と線の描いた色。
-// 節の大きさは w・h でなく選び方（size.ts。node-update の size）で決まるので、要る大きさ（w・h）は添えない
+// 節の大きさは w・h でなく選び方（size.ts）で決まるので、直すアクションは node-update で選び方を替える（根は node-update で替えられないので添えない）
 import type { CoreCatalog, ItemPage } from "../../../plugin-api"
 import { type AiColors, type AiTruncated, pageContext, presentationAiColors } from "../../base"
 import { kit } from "./kit"
@@ -7,21 +7,37 @@ import { nodeCaptionTruncated } from "./layout"
 import { type TreeNode, treeRootOf } from "./node"
 import { nodePaint } from "./paint"
 import { NODE_SHAPE, type NodeShape } from "./shape"
-import { NODE_SIZE, type NodeSize } from "./size"
+import { NODE_SIZE, NODE_SIZES, type NodeSize, sizeRule } from "./size"
 
 // 根の下の節の並び（深さ優先で、根に近い順）
 const below = (node: { children?: TreeNode[] }): TreeNode[] => (node.children ?? []).flatMap(c => [c, ...below(c)])
 
-// キャプションが … で切れた節（根は、ページの選び方で測る）
+// 最大で固定の選び方 size で切れるキャプション caption を全部出す選び方: 切れない、より広い最大で固定のうち一番狭い物。無ければ同じ幅で折り返す
+function sizeShowingAll(caption: string, size: NodeSize): NodeSize {
+  const chars = sizeRule(size).chars ?? 0
+  const wider = NODE_SIZES.find(
+    s => sizeRule(s).mode === "fixed" && (sizeRule(s).chars ?? 0) > chars && !nodeCaptionTruncated(caption, s),
+  )
+  return wider ?? (`wrap-${chars}` as NodeSize)
+}
+
+// キャプションが … で切れた節（根は、ページの選び方で測る）と、根の下の節は選び方を替えて直すアクション
 export function treeAiTruncated(catalog: CoreCatalog, page: ItemPage): AiTruncated[] {
   const root = treeRootOf(page)
   if (!root) return []
   const size = pageContext(catalog, page).setting(NODE_SIZE) as NodeSize
-  const clipped = [
-    ...(nodeCaptionTruncated(root.caption, size) ? [root.id] : []),
-    ...below(root).flatMap(n => (nodeCaptionTruncated(n.caption, n.size ?? size) ? [n.id] : [])),
+  const fix = (n: TreeNode, own: NodeSize) => ({
+    action: kit.name("node-update"),
+    args: { node: n.id, size: sizeShowingAll(n.caption, own) },
+  })
+  return [
+    ...(nodeCaptionTruncated(root.caption, size) ? [{ id: root.id, parts: ["caption"] }] : []),
+    ...below(root).flatMap(n =>
+      nodeCaptionTruncated(n.caption, n.size ?? size)
+        ? [{ id: n.id, parts: ["caption"], fixes: [fix(n, n.size ?? size)] }]
+        : [],
+    ),
   ]
-  return clipped.map(id => ({ id, parts: ["caption"] }))
 }
 
 // 節の役ごとの描く色（TreeView.module.css と同じ。下線の形の節は塗らず、文字はテーマの文字の色、下線は節の色か枠線の色）

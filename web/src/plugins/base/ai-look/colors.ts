@@ -3,15 +3,18 @@
 // 形とつなぐものの色は、アイテムの定義の aiPaint（役ごとの描く色の CSS の書き方と、色を当てる CSS 変数）を、ビューと同じテーマの値で計算する。
 // アイテムの種類ごとの既定の色を 1 回と、既定と違う色で描く形（色やテーマを持つ形）だけを形ごとに。紙の色と、ページで使う文字の色も
 
-import type { CoreCatalog } from "../../../core/core-catalog"
+import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
 import { pageType } from "../../../core/core-catalog"
 import type { ConnectorData, ShapeData, ShapeItemDef } from "../../../core/def/item"
+import { placeableOf } from "../../../core/def/page-type"
 import { ownTokenVarName, type TokenDef, tokenVarName } from "../../../core/def/theme"
 import { splitId } from "../../../core/names"
 import { connectorsOf, type ItemPage, walkShapes } from "../../../core/placed"
 import type { Page } from "../../../core/schema/book"
 import type { Shades } from "../../../core/theme"
-import { itemThemeTokens, NO_ITEM_THEME, pageTokens } from "../book-look/look"
+import { warning } from "../../../core/warnings"
+import { itemThemeTokens, NO_ITEM_THEME, PAGE_THEME, pageTokens } from "../book-look/look"
+import { themeFits } from "../book-look/theme-types"
 import { NO_SHAPE_DEF, shapeDefOf } from "../place/placed"
 import { searchableOf } from "../search/search"
 import { parseRich, textColorRef } from "../text/rich"
@@ -28,7 +31,7 @@ type AiPaint = Partial<Record<PaintRole, AiColor>>
 
 export interface AiColors {
   defaults: Record<string, AiPaint> // アイテムの id ごとの既定の色（ページに置いたアイテムだけ）
-  shapes: Record<string, AiPaint> // 既定と違う色で描く形の id ごとの色
+  overrides: Record<string, AiPaint> // 既定と違う色で描く形の id ごとの色
   paper: AiColor // 紙の色
   textColors: Record<string, string> // ページの文字に使った文字の色（本文に書く名前 → #rrggbb）
 }
@@ -142,7 +145,7 @@ const ownTokens = (catalog: CoreCatalog, def: ShapeItemDef): TokenDef[] => {
 export function itemAiColors(catalog: CoreCatalog, page: ItemPage, setting: (id: string) => unknown): AiColors {
   const base = pageTokens(catalog, page)
   const defaults: Record<string, AiPaint> = {}
-  const shapes: Record<string, AiPaint> = {}
+  const overrides: Record<string, AiPaint> = {}
   const add = (
     id: string,
     item: string,
@@ -153,7 +156,7 @@ export function itemAiColors(catalog: CoreCatalog, page: ItemPage, setting: (id:
     const owner = splitId(item).owner ?? ""
     defaults[item] ??= paintOf(def, owner, base, {})
     const paint = paintOf(def, owner, tokens, own ?? {})
-    if (!samePaint(paint, defaults[item] as AiPaint)) shapes[id] = paint
+    if (!samePaint(paint, defaults[item] as AiPaint)) overrides[id] = paint
   }
   for (const { shape } of walkShapes(page)) {
     const def = shapeDefOf(catalog, shape.item)
@@ -170,7 +173,7 @@ export function itemAiColors(catalog: CoreCatalog, page: ItemPage, setting: (id:
     if (def?.kind !== "connector" || !def.aiPaint) continue
     add(c.id, c.item, def.aiPaint as AiPaintDef<never>, base, def.aiPaint.vars?.(c) as never)
   }
-  return { defaults, shapes, paper: paperOf(base), textColors: usedTextColors(catalog, page, setting) }
+  return { defaults, overrides, paper: paperOf(base), textColors: usedTextColors(catalog, page, setting) }
 }
 
 // 役ごとの描く色の CSS の書き方（ビューと同じ）
@@ -197,23 +200,47 @@ export function presentationAiColors(
   const defaults = Object.fromEntries(
     Object.entries(kinds).map(([kind, roles]) => [kind, paintOf({ roles }, owner, base, {})]),
   )
-  const shapes: Record<string, AiPaint> = {}
+  const overrides: Record<string, AiPaint> = {}
   for (const p of painted) {
     const roles = kinds[p.kind]
     if (!roles || !p.own) continue
     const paint = paintOf({ roles }, owner, base, p.own)
-    if (!samePaint(paint, defaults[p.kind] as AiPaint)) shapes[p.id] = paint
+    if (!samePaint(paint, defaults[p.kind] as AiPaint)) overrides[p.id] = paint
   }
-  return { defaults, shapes, paper: paperOf(base), textColors: usedTextColors(catalog, page, setting) }
+  return { defaults, overrides, paper: paperOf(base), textColors: usedTextColors(catalog, page, setting) }
 }
 
 // 描いた色 colors のうち、id が keep の物（read_page で物を指したとき）: 既定と違う物は keep の物だけ、既定は keep の物のアイテムの物だけ
 // （置いたアイテムで描かないページの既定は、物の id から種類を引けないので、そのまま）
 export function aiColorsWithin(page: ItemPage, colors: AiColors, keep: (id: string) => boolean): AiColors {
-  const shapes = Object.fromEntries(Object.entries(colors.shapes).filter(([id]) => keep(id)))
+  const overrides = Object.fromEntries(Object.entries(colors.overrides).filter(([id]) => keep(id)))
   const kept = [...walkShapes(page).map(w => w.shape), ...connectorsOf(page)].filter(i => keep(i.id))
-  if (kept.length === 0) return { ...colors, shapes }
+  if (kept.length === 0) return { ...colors, overrides }
   const items = new Set<string>(kept.map(i => i.item))
   const defaults = Object.fromEntries(Object.entries(colors.defaults).filter(([item]) => items.has(item)))
-  return { ...colors, defaults, shapes }
+  return { ...colors, defaults, overrides }
+}
+
+// AI に見せる色が計算できない（unknown）アイテムとテーマの組（W038）: ページのタイプに置けるアイテムの aiPaint を、そのタイプに合うテーマの値で既定の色にして確かめる。
+// どのテーマでも計算できないアイテムはアイテムの持ち主の warning、一部のテーマでだけ計算できないならテーマの持ち主の warning
+export const AI_COLORS_CHECK: CatalogCheckDef = catalog => {
+  const failed = new Map<string, Set<string>>() // アイテムの id → 計算できないテーマ
+  const tried = new Map<string, Set<string>>() // アイテムの id → 確かめたテーマ
+  for (const type of catalog.pageTypes.values())
+    for (const theme of catalog.themes.keys()) {
+      if (!themeFits(catalog, type.id, theme)) continue
+      const tokens = pageTokens(catalog, { type: type.id, settings: { [PAGE_THEME.id]: theme } } as unknown as Page)
+      for (const id of placeableOf(type)) {
+        const def = catalog.items.get(id)
+        if (!def?.aiPaint) continue
+        tried.set(id, (tried.get(id) ?? new Set()).add(theme))
+        const paint = paintOf(def.aiPaint as AiPaintDef<never>, splitId(id).owner ?? "", tokens, {})
+        if (Object.values(paint).includes(COLOR_UNKNOWN)) failed.set(id, (failed.get(id) ?? new Set()).add(theme))
+      }
+    }
+  return [...failed].flatMap(([item, themes]) =>
+    themes.size === tried.get(item)?.size
+      ? [warning("W038", splitId(item).owner ?? "", { item, theme: "any theme" })]
+      : [...themes].map(theme => warning("W038", splitId(theme).owner ?? "", { item, theme })),
+  )
 }

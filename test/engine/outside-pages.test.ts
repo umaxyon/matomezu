@@ -84,7 +84,7 @@ test("ブックの外の可変ページの中身をずらしたら、ブック�
   )
 })
 
-test("AI の操作で文字が全部は出なくなった物を、要る大きさを添えて知らせる（前から切れていた物と、人の操作では知らせない）", () => {
+test("AI の操作で文字が全部は出なくなった物を、直すアクションを添えて知らせる（前から切れていた物と、人の操作では知らせない）", () => {
   const long = "とても長い文字がここに続いていて、この狭い箱の中には決して収まりきらない"
   const page = drawingPage("x1", {
     title: "外",
@@ -95,7 +95,7 @@ test("AI の操作で文字が全部は出なくなった物を、要る大き�
   })
   const shrink = [{ action: "@matomezu/paper:item-resize", args: { item: "a", w: 80, h: 30 }, on: { page: "x1" } }]
   expect(unmarked(performOn(shrink, { actor: AI }, [page]).notice ?? "")).toBe(
-    'Some text is no longer shown whole (… or left out), with the size that shows it all (w, h; lines for list rows): page x1: [{"id":"a","parts":["t"],"h":190}].',
+    'Some text is no longer shown whole (… or left out), with the actions that show it all (fixes): page x1: [{"id":"a","parts":["t"],"fixes":[{"action":"@matomezu/paper:item-resize","args":{"item":"a","h":190}}]}].',
   )
   expect(performOn(shrink, {}, [page]).notice).toBeUndefined()
 })

@@ -1,6 +1,7 @@
 // AI に見せる描いた結果: 描いた色（colors）と、文字が全部は出ない物（truncated）。エンジンの matomezuAiPageLook が read_page に渡す
 
 export {
+  AI_COLORS_CHECK,
   type AiColors,
   aiColorsOfPage,
   aiColorsWithin,
@@ -11,10 +12,13 @@ export {
   presentationAiColors,
 } from "./colors"
 export {
+  type AiFix,
   type AiTruncated,
   aiTruncatedOfPage,
   itemAiTruncated,
   NO_AI_TRUNCATED,
   NOT_TRUNCATED,
+  resizedTruncated,
   type Truncated,
+  type TruncatedSize,
 } from "./truncated"

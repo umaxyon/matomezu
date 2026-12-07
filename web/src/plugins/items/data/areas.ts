@@ -11,7 +11,7 @@ import {
   captionTextWidth,
   NOT_TRUNCATED,
   TEXT_LOOK,
-  type Truncated,
+  type TruncatedSize,
 } from "../../base"
 import type { DataProps } from "./data"
 
@@ -60,7 +60,7 @@ export const textAreaHeight = (props: DataProps, w: number): number =>
 
 // 大きさ size のデータの、文字が全部は出ない所（キャプションと本文。ビューと同じ並べ方）と、全部を出すのに要る大きさ:
 // キャプションは … で切らずに出す幅、本文は今の幅で全部出し、表やグラフに一番狭い高さを残す高さ
-export function dataTruncated(props: DataProps, size: Size): Truncated {
+export function dataTruncated(props: DataProps, size: Size): TruncatedSize {
   if (!textShown(props)) return NOT_TRUNCATED
   const inner = innerOf(size.w)
   const truncated = captionBodyTruncated(

@@ -396,7 +396,7 @@ function truncatedNotice(catalog: CoreCatalog, pages: ReturnType<typeof changedP
     return fresh.length > 0 ? [`${at}: ${JSON.stringify(fresh)}`] : []
   })
   return lines.length
-    ? `Some text is no longer shown whole (… or left out), with the size that shows it all (w, h; lines for list rows): ${lines.join("; ")}.`
+    ? `Some text is no longer shown whole (… or left out), with the actions that show it all (fixes): ${lines.join("; ")}.`
     : null
 }
 

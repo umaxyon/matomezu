@@ -15,10 +15,12 @@ import {
   ownedPiece,
   PLACE_LINES,
   type RichLine,
+  resizedTruncated,
   TEXT_LOOK,
   type Truncated,
   wrapRich,
 } from "../../base"
+import { kit } from "./kit"
 import type { ListRow } from "./list"
 
 // リストの見た目の寸法（px。どのテーマでも同じ）。ListView.module.css と同じ値にする。文字の寸法は形で共通（base の TEXT_LOOK）
@@ -114,9 +116,17 @@ export function listCaptionWidth(caption: string): number {
   return Math.max(LIST_MIN.w, captionTextWidth(caption) + 2 * (L.border + L.padX))
 }
 
-// 幅 w（ほかは size の大きさ）のリストの、文字が全部は出ない所（ビューと同じ並べ方）と、全部を出すのに要る大きさ:
-// キャプションと行のキャプションは … で切らずに出す幅、行の本文は全部出す行数
-export function listTruncated(caption: string, rows: readonly ListRow[], size: Size, checklist: boolean): Truncated {
+// 行の高さを変えるアクション（actions.ts の ROW_LINES）
+const ROW_LINES = kit.name("row-lines")
+
+// 大きさ size で描いたリスト list の、文字が全部は出ない所（ビューと同じ並べ方）と、直すアクション:
+// キャプションと行のキャプションは … で切らずに出す幅に大きさを変え、そのあと本文の切れた行をその行の本文が全部見える高さ（fit）にする
+export function listTruncated(
+  list: { id: string; props: { caption: string; checklist: boolean }; children?: readonly ListRow[] },
+  size: Size,
+): Truncated {
+  const { caption, checklist } = list.props
+  const rows = list.children ?? []
   const frame = 2 * (L.border + L.padX)
   const rowSides = size.w - textWidthOf(size.w, checklist)
   const layout = listLayout(rows, size.w, checklist)
@@ -130,17 +140,22 @@ export function listTruncated(caption: string, rows: readonly ListRow[], size: S
         : [],
     ),
   ]
-  const bodies = rows.flatMap((r, i) => {
+  const bodies = rows.filter((_, i) => {
     const one = layout[i]
-    return one && one.full > one.lines ? [{ part: ownedPiece(r.id, "body"), lines: one.full }] : []
+    return one !== undefined && one.full > one.lines
   })
   if (captions.length + bodies.length === 0) return NOT_TRUNCATED
   const w = Math.max(0, ...captions.map(c => c.w))
-  return {
-    parts: [...captions.map(c => c.part), ...bodies.map(b => b.part)],
-    ...(w > size.w ? { w } : {}),
-    ...(bodies.length > 0 ? { lines: Object.fromEntries(bodies.map(b => [b.part, b.lines])) } : {}),
-  }
+  const fit =
+    bodies.length > 0 ? [{ action: ROW_LINES, args: { list: list.id, rows: bodies.map(r => r.id), lines: "fit" } }] : []
+  return resizedTruncated(
+    list.id,
+    {
+      parts: [...captions.map(c => c.part), ...bodies.map(r => ownedPiece(r.id, "body"))],
+      ...(w > size.w ? { w } : {}),
+    },
+    fit,
+  )
 }
 
 // 置いたときの幅: キャプションが見える幅（listCaptionWidth）と、LIST_SIZE の幅の大きい方
