@@ -1,6 +1,6 @@
 // 用語提案の字面の照らし: 語の当たり方の表と、どの提案を何と照らすか
 import { expect, test } from "bun:test"
-import { HITS_MAX, hitsOf, wayOf } from "../../../../web/src/plugins/page-types/project-glossary/match"
+import { hitsOf, wayOf } from "../../../../web/src/plugins/page-types/project-glossary/match"
 
 test.each([
   ["用語提案", "用語提案", "same"],
@@ -26,8 +26,7 @@ const known = {
   ],
   proposed: [{ word: "新書庫", from: "b" }],
 }
-const words = (wanted: Parameters<typeof hitsOf>[0]) =>
-  hitsOf(wanted, known).hits.map(h => `${h.in} ${h.how} ${h.word}`)
+const words = (wanted: Parameters<typeof hitsOf>[0]) => hitsOf(wanted, known).map(h => `${h.in} ${h.how} ${h.word}`)
 
 test("同じ語の字面の当たりが先で、意味の文に使わない言葉が 1 字でも出れば当たる", () => {
   expect(words({ word: "書庫", fresh: true, meaning: "名前の箱" })).toEqual([
@@ -39,13 +38,13 @@ test("同じ語の字面の当たりが先で、意味の文に使わない言�
   ])
 })
 
-test("直す行とは照らさず、用語の変わらない直しと外すは、ほかの確かめ待ちの語とだけ照らす", () => {
+test("直す行とは照らさず、用語の変わらない直しと外すは、ほかの確認待ちの語とだけ照らす", () => {
   expect(words({ word: "書庫ホーム", fresh: true, meaning: "", row: "1" })).toEqual(["term contains 書庫"])
   expect(words({ word: "書庫", fresh: false, meaning: "", row: "2" })).toEqual(["proposed within 新書庫"])
 })
 
-test("控える字面の当たりは上限までで、残りは数だけ", () => {
-  const terms = Array.from({ length: HITS_MAX + 3 }, (_, i) => term(`t${i}`, `書庫${i}`))
-  const found = hitsOf({ word: "書庫", fresh: true, meaning: "" }, { terms, banned: [], proposed: [] })
-  expect([found.hits.length, found.more]).toEqual([HITS_MAX, 3])
+test("同じワークルームが出した同じ語は 1 つにする", () => {
+  const proposed = ["a", "a", "b"].map(from => ({ word: "書庫", from }))
+  const found = hitsOf({ word: "書庫", fresh: true, meaning: "" }, { terms: [], banned: [], proposed })
+  expect(found.map(h => h.from)).toEqual(["a", "b"])
 })

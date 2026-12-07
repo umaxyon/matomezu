@@ -1,4 +1,4 @@
-// プロジェクト用語集のページのビュー: 題の行に名前と、見せている用語集を隠す（Off にする）スイッチと、確かめ待ちの用語提案の数。続けて、分類ごとの用語の表（列は用語・意味）と、
+// プロジェクト用語集のページのビュー: 題の行に名前と、見せている用語集を隠す（Off にする）スイッチと、その左に確認待ちの用語提案の数。続けて、分類ごとの用語の表（列は用語・意味）と、
 // 「使わない言葉」の一覧（語（代わりの案内）を「・」でつなぐ）。書ける者（利用者）には、用語の行ごとの ✎（直す・消すダイアログ）と用語を足すボタン、
 // 使わない言葉の見出しの右に一覧をまとめて直す ✎ を出す。出すかは、アクションに問う
 import { NO_BOOK } from "../../../../plugin-api"
@@ -46,8 +46,8 @@ function Glossary({ page }: { page: Readonly<Record<string, unknown>> & { id: st
             <EmojiText text={page.title} />
           </h2>
           <div className={styles.headRight}>
-            <OffSwitch />
             <ToDecide />
+            <OffSwitch />
           </div>
         </div>
         {terms.length === 0 ? <p className={styles.empty}>{t("No terms yet")}</p> : null}
@@ -153,7 +153,7 @@ function useShownProject(): string {
     : "-"
 }
 
-// 題の行の「確かめ待ち N →」: 押すとスクリーン「用語提案」を開く。確かめ待ちの語が無ければ出さない（ビジターの窓には提案が届かないので出ない）
+// 題の行の「確認待ち N →」: 押すとスクリーン「用語提案」を開く。確認待ちの語が無ければ出さない（ビジターの窓には提案が届かないので出ない）
 function ToDecide() {
   const t = useMessages(kit)
   const project = useShownProject()

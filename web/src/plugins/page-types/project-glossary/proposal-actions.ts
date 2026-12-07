@@ -7,11 +7,12 @@ import { type ActionContext, type Declined, idInText, idRef, NO_WORKROOM, workro
 import { MAIL, MAIL_SENDER_SUBJECTS, mailAdded } from "../../base"
 import { bannedOf, glossaryIn, termsOf } from "./glossary"
 import { kit } from "./kit"
-import { hitsOf, plainWord } from "./match"
+import { plainWord } from "./match"
 import {
   type Adopted,
   AdoptedSchema,
   editedRow,
+  itemHits,
   outcomeLines,
   type ProposalItem,
   proposalIn,
@@ -30,6 +31,8 @@ import { bannedWritten, termRemoved, termWritten } from "./rows"
 
 // 1 回に出せる語の数
 const ITEMS_MAX = 50
+// 1 語ごとに AI に答える字面の当たりの数の上限（残りは数だけ）
+export const HITS_MAX = 20
 
 const TERM = z.string().trim().min(1)
 const TEXT = z.string().trim()
@@ -58,28 +61,24 @@ type Proposed = z.output<typeof PROPOSED>
 
 type Glossary = Extract<ReturnType<typeof glossaryIn>, object>
 
-// 出す語 p を、用語集 glossary の行に結び、ほかの確かめ待ちの語 proposed と照らした提案の 1 語
-function itemOf(
-  p: Proposed,
-  id: string,
-  glossary: Glossary,
-  proposed: readonly { word: string; from: string }[],
-): ProposalItem | Declined {
+// 出す語 p を、用語集 glossary の行に結んだ提案の 1 語。全く同じ語が在れば断る（全角・半角などの違いは、字面の当たりで見せる）
+function itemOf(p: Proposed, id: string, glossary: Glossary): ProposalItem | Declined {
   const terms = termsOf(glossary.page)
-  const known = { terms, banned: bannedOf(glossary.page), proposed }
   if (p.change === "add")
-    return { ...p, id, category: p.category ?? "", ...hitsOf({ word: p.term, fresh: true, meaning: p.meaning }, known) }
+    return terms.some(t => t.term === p.term)
+      ? { declined: `the glossary already has the term ${p.term}: to change it, propose edit with now ${p.term}` }
+      : { ...p, id, category: p.category ?? "" }
   if (p.change === "ban")
-    return { ...p, id, instead: p.instead ?? "", ...hitsOf({ word: p.word, fresh: true, meaning: "" }, known) }
+    return bannedOf(glossary.page).some(b => b.word === p.word)
+      ? { declined: `${p.word} is already in the words not to use: leave it out` }
+      : { ...p, id, instead: p.instead ?? "" }
   const row = terms.find(t => t.term === p.now)
   if (!row) return { declined: `the glossary has no term ${p.now}: give now as it is in the glossary` }
-  if (p.change === "remove")
-    return { ...p, id, row: row.id, ...hitsOf({ word: p.now, fresh: false, meaning: "" }, known) }
+  if (p.change === "remove") return { ...p, id, row: row.id }
   const next = { term: p.term ?? row.term, meaning: p.meaning ?? row.meaning, category: p.category ?? row.category }
   if (next.term === row.term && next.meaning === row.meaning && next.category === row.category)
     return { declined: `the proposal for ${p.now} changes nothing: give another term, meaning or category` }
-  const wanted = { word: next.term, fresh: next.term !== row.term, meaning: p.meaning ?? "", row: row.id }
-  return { ...p, id, row: row.id, ...hitsOf(wanted, known) }
+  return { ...p, id, row: row.id }
 }
 
 // 出す語 p が触る語（足す・直した後の用語と使わない言葉は照らす形の語、直す・外す行は今の用語）。1 回の中で重なれば断る
@@ -104,7 +103,7 @@ function workLabelIn(ctx: ActionContext, work: { subject: string; id: string } |
 export const TERM_PROPOSE = kit.defineAction({
   id: "term-propose",
   title: "propose glossary terms",
-  aiDescription: `Propose changes to the project glossary of a project (project: its id): add a term, edit or remove one (now: the term as it is in the glossary; edit gives only what changes), or ban (add a word the project does not use). Do not propose each time you think of one: once your plan is made, gather the terms and propose them all in one go (up to ${ITEMS_MAX}). Write meaning and reason short, in the language of the project. The user adopts, changes or declines each one, and you are told all the results once, when the last one is decided: go on with your work meanwhile. Returns the proposal's id and, for each item in order, its id and hits: the terms, words not to use and other proposals not decided yet that are the same, are in it (contains) or have it in them (within), and the words not to use in its meaning (in meaning), with more, how many hits were left out. Look at the hits: when a term that is already there will do, take yours back with ${kit.name("term-withdraw")}. Refused when you are not in a workroom, when the project does not use a glossary, when the glossary has no term now, and when two items are for the same term.`,
+  aiDescription: `Propose changes to the project glossary of a project (project: its id): add a term, edit or remove one (now: the term as it is in the glossary; edit gives only what changes), or ban (add a word the project does not use). Do not propose each time you think of one: once your plan is made, gather the terms and propose them all in one go (up to ${ITEMS_MAX}). Write meaning and reason short, in the language of the project. The user adopts, changes or declines each one, and you are told all the results once, when the last one is decided: go on with your work meanwhile. Returns the proposal's id and, for each item in order, its id and hits: the terms, words not to use and other proposals not decided yet that are the same, are in it (contains) or have it in them (within), and the words not to use in its meaning (in meaning), with more, how many hits were left out. Look at the hits: when a term that is already there will do, take yours back with ${kit.name("term-withdraw")}. Refused when you are not in a workroom, when the project does not use a glossary, when the glossary has no term now, when a term to add or a word to ban is already there as it is (to change a term, propose edit), and when two items are for the same term.`,
   target: "library",
   history: false,
   permissionScope: () => ({ books: [], creates: [] }),
@@ -135,9 +134,13 @@ export const TERM_PROPOSE = kit.defineAction({
     const proposed = before.map(w => ({ word: wordOf(w.item), from: w.proposal.from }))
     const items: ProposalItem[] = []
     for (const [i, p] of args.items.entries()) {
-      const item = itemOf(p, String(i + 1), glossary, proposed)
+      const item = itemOf(p, String(i + 1), glossary)
       if ("declined" in item) return item
       items.push(item)
+    }
+    const hitsAnswer = (item: ProposalItem) => {
+      const hits = itemHits(item, glossary.page, proposed)
+      return { id: item.id, hits: hits.slice(0, HITS_MAX), more: Math.max(0, hits.length - HITS_MAX) }
     }
     const work = workLabelIn(ctx, room.work)
     const proposal: TermProposal = {
@@ -165,12 +168,12 @@ export const TERM_PROPOSE = kit.defineAction({
       next: library,
       others: [{ subject: TERM_PROPOSAL.id, id: proposal.id, record: proposal }, ...mail.others],
       aiEditTickets: mail.aiEditTickets,
-      result: { proposal: proposal.id, items: items.map(({ id, hits, more }) => ({ id, hits, more })) },
+      result: { proposal: proposal.id, items: items.map(hitsAnswer) },
     }
   },
 })
 
-// 確かめ待ちの語 item に結果 outcome を付けた提案 next と、全部決まったか done
+// 確認待ちの語 item に結果 outcome を付けた提案 next と、全部決まったか done
 function settled(proposal: TermProposal, item: string, outcome: NonNullable<ProposalItem["outcome"]>) {
   const items = proposal.items.map(i => (i.id === item ? { ...i, outcome } : i))
   const next: TermProposal = { ...proposal, items }

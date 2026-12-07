@@ -1,5 +1,5 @@
-// スクリーン「用語提案」の右: 選んだ語の値（意味・分類か代わり）・理由・今の行（直す・外すとき）・出した時の字面の当たりと、「採用する」「修正」「断る」。
-// 「修正」で値の所だけが入力Form になり（外す提案には出さない）、「断る」で理由（任意）の入力Form が出る。見せて修正している間は、提案に編集ロックを掛ける。
+// スクリーン「用語提案」の右: 選んだ語の値（意味・分類か代わり）・理由・今の行（直す・外すとき）・今の用語集とほかの確認待ちの語との字面の当たりと、「採用する」「修正」「断る」。
+// 「修正」で値の所だけが入力Form になり（外す提案には出さない）、「断る」で理由（任意）の入力Form が出る。見せて修正しているか断る理由を書いている間は、提案に編集ロックを掛ける。
 // 選んでいない語（shown でない）は、修正か断る入力Form を出していれば隠して描き続け（書きかけを残す）、ほかは描かない
 import { type ReactNode, useId, useState } from "react"
 import type { MessageKey } from "../../../../plugin-api"
@@ -8,8 +8,16 @@ import { refusalMessage } from "../../../base"
 import { ActionButton, EmojiText, Field, Form, Problem, TextArea, TextField, useRecordEditLock } from "../../../base/ui"
 import { categoriesOf, NO_CATEGORY, type Term, termsOf } from "../glossary"
 import { kit } from "../kit"
-import type { Hit } from "../match"
-import { type Adopted, editedRow, type ProposalItem, TERM_PROPOSAL, type TermProposal, wordOf } from "../proposal"
+import type { Hit, Known } from "../match"
+import {
+  type Adopted,
+  editedRow,
+  itemHits,
+  type ProposalItem,
+  TERM_PROPOSAL,
+  type TermProposal,
+  wordOf,
+} from "../proposal"
 import { TERM_ADOPT, TERM_DECLINE } from "../proposal-actions"
 import { CategoryField } from "./CategoryField"
 import fields from "./GlossaryView.module.css"
@@ -40,11 +48,13 @@ export function ProposalDetail({
   proposal,
   item,
   page,
+  others,
   shown,
   allowed,
 }: {
   proposal: TermProposal
   item: ProposalItem
+  others: Known["proposed"] // ほかの確認待ちの語
   shown: boolean
   allowed: { adopt: boolean; decline: boolean } // この語の採用・断るを行えるか（見せていない間は使わない）
   page: Readonly<Record<string, unknown>> | undefined
@@ -56,7 +66,7 @@ export function ProposalDetail({
   const [mode, setMode] = useState<"read" | "change" | "decline">("read")
   const [refused, setRefused] = useState<MessageKey | null>(null)
   const [sending, setSending] = useState(false)
-  useRecordEditLock(TERM_PROPOSAL.id, shown && mode === "change" ? [proposal.id] : [])
+  useRecordEditLock(TERM_PROPOSAL.id, shown && mode !== "read" ? [proposal.id] : [])
   const terms = page ? termsOf(page) : []
   const rowId = "row" in item ? item.row : undefined
   const row = terms.find(r => r.id === rowId)
@@ -101,7 +111,7 @@ export function ProposalDetail({
           <Line label={t("Category")} text={row.category === NO_CATEGORY ? t("No category") : row.category} />
         </section>
       ) : null}
-      <Hits hits={item.hits} more={item.more} />
+      <Hits hits={page ? itemHits(item, page, others) : []} />
       {gone ? <Problem>{t("The term is gone")}</Problem> : null}
       {refused ? <Problem>{t(refused)}</Problem> : null}
     </>
@@ -178,7 +188,7 @@ function Value({ value }: { value: Adopted }) {
 }
 
 // 字面の当たり（無ければ出さない）
-function Hits({ hits, more }: { hits: readonly Hit[]; more: number }) {
+function Hits({ hits }: { hits: readonly Hit[] }) {
   const t = useMessages(kit)
   if (hits.length === 0) return null
   const placeOf = (hit: Hit) => {
@@ -200,7 +210,6 @@ function Hits({ hits, more }: { hits: readonly Hit[]; more: number }) {
           </li>
         ))}
       </ul>
-      {more > 0 ? <p className={styles.source}>{t("{count} more", { count: more })}</p> : null}
     </section>
   )
 }

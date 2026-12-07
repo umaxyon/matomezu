@@ -6,6 +6,7 @@ import {
   type TermProposal,
   wordOf,
 } from "../../../../web/src/plugins/page-types/project-glossary/proposal"
+import { HITS_MAX } from "../../../../web/src/plugins/page-types/project-glossary/proposal-actions"
 import { ai, G, world } from "./world"
 
 const MAIL = "@matomezu/base:mail"
@@ -75,8 +76,9 @@ test("混ぜて出した語を 1 語ずつ決め、全部決まった時に 1 �
 
 test("採用は、今の用語集に同じ語が在るか、直す行がもう無ければ断り、提案は残る。断った語は使わない言葉に入らない", () => {
   const x = on()
-  x.propose([{ ...ADD, term: "書庫" }, { change: "edit", now: "紙", meaning: "m", reason: "r" }, BAN])
+  x.propose([{ ...ADD, term: "本棚" }, { change: "edit", now: "紙", meaning: "m", reason: "r" }, BAN])
   const id = x.proposals()[0]!.id
+  x.act(USER, G("term-set"), { term: "本棚", meaning: "", category: "" }, { page: x.page() })
   x.act(USER, G("term-remove"), { id: x.terms()[1]!.id }, { page: x.page() })
   x.act(USER, G("banned-set"), { banned: [{ word: "ドロワー", instead: "" }] }, { page: x.page() })
   for (const item of ["1", "2", "3"]) expect(x.adopt(id, item)).toMatchObject({ ok: false, reason: "refused" })
@@ -129,11 +131,35 @@ test("出せるのはワークルームの AI だけ。採用と断るは AI に
   })
 })
 
-test("字面の当たりは、ほかの回の確かめ待ちの語と用語集から出した時に控え、結果でも返す", () => {
+test("全く同じ用語の「足す」と、一覧に在る使わない言葉は断り、書き方の違いだけなら字面の当たりで答える", () => {
+  const x = on()
+  x.act(USER, G("banned-set"), { banned: [{ word: "ドロワー", instead: "" }] }, { page: x.page() })
+  expect(x.propose([{ ...ADD, term: "書庫" }])).toMatchObject({
+    ok: false,
+    detail: expect.stringContaining("propose edit with now 書庫"),
+  })
+  expect(x.propose([BAN])).toMatchObject({
+    ok: false,
+    detail: expect.stringContaining("already in the words not to use"),
+  })
+  expect(
+    x.propose([
+      { ...ADD, term: "書 庫" },
+      { ...BAN, word: "ﾄﾞﾛﾜｰ" },
+    ]),
+  ).toMatchObject({
+    ok: true,
+    result: {
+      items: [{ hits: [{ in: "term", how: "same" }] }, { hits: [{ in: "banned", how: "same" }] }],
+    },
+  })
+})
+
+test("字面の当たりは、用語集とほかの回の確認待ちの語から出し、上限までと残りの数を結果で返す。レコードには持たない", () => {
   const x = on()
   x.propose([{ ...ADD, term: "書庫室" }], x.a)
   const made = x.propose([
-    { ...ADD, term: "書庫" },
+    { ...ADD, term: "書 庫" },
     { ...ADD, term: "書庫番" },
   ])
   const hits = [
@@ -144,7 +170,10 @@ test("字面の当たりは、ほかの回の確かめ待ちの語と用語集�
     { id: "1", hits, more: 0 },
     { id: "2", hits: [{ ...hits[0], how: "contains" }], more: 0 },
   ])
-  expect(x.proposals().find(p => p.workroom === x.b)?.items[0]?.hits).toEqual(hits as never)
+  expect(x.proposals().flatMap(p => p.items.filter(i => "hits" in i))).toEqual([])
+  x.propose(Array.from({ length: HITS_MAX + 1 }, (_, i) => ({ ...ADD, term: `手紙${i}` })))
+  const many = x.propose([{ ...ADD, term: "手紙" }]).result?.items as { hits: unknown[]; more: number }[]
+  expect(many.map(i => [i.hits.length, i.more])).toEqual([[HITS_MAX, 1]])
 })
 
 test("Off にすると残る提案が同じ書き込みで消え、出した AI に決まった分も添えて知らせる。もう Off なら知らせない", () => {
@@ -170,7 +199,7 @@ test("On・Off の切り替えは、そのプロジェクトのチケットで�
   ])
 })
 
-test("用語提案郵便は、プロジェクトの確かめ待ちが 0 から増えた時だけ 1 通届き、行き先は用語集のページ", () => {
+test("用語提案郵便は、プロジェクトの確認待ちが 0 から増えた時だけ 1 通届き、行き先は用語集のページ", () => {
   const x = on()
   const mails = () => x.records<{ mail: string; to?: object }>(MAIL)
   x.propose([ADD, BAN])
@@ -202,7 +231,7 @@ test("出したワークルームが無くなっていても決められる。�
     expect(done.payloads ?? []).toEqual([])
   }
   expect(x.proposals()).toEqual([])
-  x.propose([ADD], x.a)
+  x.propose([{ ...ADD, term: "手紙" }], x.a)
   expect(TERM_PROPOSAL.boundEntry).toBe("book")
   expect(x.proposals()[0]?.book).toBe(x.book())
 })
