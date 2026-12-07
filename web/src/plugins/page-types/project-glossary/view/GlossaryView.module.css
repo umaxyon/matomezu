@@ -17,7 +17,7 @@
   border-inline: 1px solid var(--theme-line);
   background: var(--theme-paper);
 }
-/* 題の行: 名前と、右にスイッチと確かめ待ちの数 */
+/* 題の行: 名前と、右に確認待ちの数とスイッチ */
 .head {
   display: flex;
   justify-content: space-between;

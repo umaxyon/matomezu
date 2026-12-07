@@ -1,4 +1,4 @@
-// スクリーン「用語提案」を描く: 帯（題と閉じる）の下に、左は確かめ待ちの語の一覧（古い順）、右は選んだ語（ProposalDetail.tsx）。
+// スクリーン「用語提案」を描く: 帯（題と閉じる）の下に、左は確認待ちの語の一覧（古い順）、右は選んだ語（ProposalDetail.tsx）。
 // 選んだ語が決まって一覧から消えると、その場所に来た次の語を選ぶ（末尾だったら 1 つ前）。
 // そうして語が入れ替わった直後は、右を押せなくする（二度押しの 2 回目で、次の語まで決めないため）
 import { useEffect, useState } from "react"
@@ -104,6 +104,7 @@ export function ProposalsScreen() {
                 proposal={r.proposal}
                 item={r.item}
                 page={page}
+                others={rows.filter(o => o !== r).map(o => ({ word: wordOf(o.item), from: o.proposal.from }))}
                 shown={r === selected}
                 allowed={allowed}
               />

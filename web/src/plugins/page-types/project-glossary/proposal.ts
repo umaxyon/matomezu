@@ -4,9 +4,9 @@
 // プロジェクトの用語集が見えている（On の）間、そのプロジェクトのチケットで作業中の AI に、用語集の在る事と提案の仕方を作業の行で伝える
 import { z } from "zod"
 import { type ActionContext, type ItemPage, idInText, type RecordReader } from "../../../plugin-api"
-import { isGlossaryPage, PROJECT_INFO_BACKYARD, PROJECT_SUBJECT, type Term } from "./glossary"
+import { bannedOf, isGlossaryPage, PROJECT_INFO_BACKYARD, PROJECT_SUBJECT, type Term, termsOf } from "./glossary"
 import { kit } from "./kit"
-import { HitSchema } from "./match"
+import { type Hit, hitsOf, type Known } from "./match"
 
 // プロジェクトのチケット（taskboard の種類。id で名指す）
 export const TICKET_SUBJECT = "@matomezu/taskboard:ticket"
@@ -40,9 +40,7 @@ type Outcome = z.output<typeof OutcomeSchema>
 const ITEM_BASE = {
   id: z.string().min(1),
   reason: z.string(),
-  hits: z.array(HitSchema), // 出した時の字面の当たりの控え
-  more: z.number().int().min(0), // 控えなかった字面の当たりの数
-  outcome: OutcomeSchema.optional(), // 無ければ確かめ待ち
+  outcome: OutcomeSchema.optional(), // 無ければ確認待ち
 }
 // 直す・外すは、用語の行の id（row）と出した時の用語（now）を持ち、直すは変える値だけを持つ
 const ItemSchema = z.discriminatedUnion("change", [
@@ -86,9 +84,25 @@ export const editedRow = (item: Extract<ProposalItem, { change: "edit" }>, row: 
   category: item.category ?? row.category,
 })
 
+// 提案 item の、用語集のページ page と、ほかの確認待ちの語 proposed との字面の当たり
+export function itemHits(
+  item: ProposalItem,
+  page: Readonly<Record<string, unknown>>,
+  proposed: Known["proposed"],
+): readonly Hit[] {
+  const known = { terms: termsOf(page), banned: bannedOf(page), proposed }
+  const word = wordOf(item)
+  if (item.change === "add") return hitsOf({ word, fresh: true, meaning: item.meaning }, known)
+  if (item.change === "ban") return hitsOf({ word, fresh: true, meaning: "" }, known)
+  if (item.change === "remove") return hitsOf({ word, fresh: false, meaning: "" }, known)
+  const row = known.terms.find(t => t.id === item.row)
+  const fresh = item.term !== undefined && item.term !== row?.term
+  return hitsOf({ word, fresh, meaning: item.meaning ?? "", row: item.row }, known)
+}
+
 export const waiting = (item: ProposalItem): boolean => item.outcome === undefined
 
-// 確かめ待ちの語（出した古い順。同じ提案の中は並べた順）
+// 確認待ちの語（出した古い順。同じ提案の中は並べた順）
 export const waitingItems = (
   proposals: readonly TermProposal[],
 ): readonly { proposal: TermProposal; item: ProposalItem }[] =>
@@ -124,7 +138,7 @@ export const glossaryLine = (project: string, page: Pick<ItemPage, "id">): strin
 export const TERM_PROPOSAL = kit.defineSubject({
   id: "term-proposal",
   title: "Term proposals",
-  aiDescription: `Terms an AI proposed in one go for a project's glossary with ${kit.name("term-propose")} (items: add, edit, remove a term, or ban: add a word not to use). The user decides each item (its outcome); hits are the words it was like when it was proposed. When all are decided the record is removed and the AI that proposed them is told the results once.`,
+  aiDescription: `Terms an AI proposed in one go for a project's glossary with ${kit.name("term-propose")} (items: add, edit, remove a term, or ban: add a word not to use). The user decides each item (its outcome). When all are decided the record is removed and the AI that proposed them is told the results once.`,
   record: ProposalSchema,
   keys: {
     project: { type: "text", of: p => p.project },
