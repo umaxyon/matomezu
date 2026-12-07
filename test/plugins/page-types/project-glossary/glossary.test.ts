@@ -262,3 +262,19 @@ test("使わない言葉は一覧をまとめて書く: id の在る物は残し
   expect(set([]).ok).toBe(true)
   expect(x.glossaries()[0]?.banned).toEqual([])
 })
+
+test("新しいプロジェクトの用語集のページの形は、今あるプロジェクトに Go の移し替え（migrate_project_glossaries.go）が足す形と同じ", () => {
+  const x = world()
+  // internal/storage/migrate_project_glossaries_test.go の want と同じ（名前は利用者の言語で付く）
+  expect(x.glossaries()).toEqual([
+    {
+      kind: "page",
+      id: expect.any(String),
+      type: PROJECT_GLOSSARY.id,
+      title: expect.any(String),
+      paper: "@matomezu/base:a4",
+      orientation: "portrait",
+      hidden: true,
+    },
+  ])
+})
