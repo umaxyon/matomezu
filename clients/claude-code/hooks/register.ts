@@ -54,6 +54,12 @@ export const register: Register = on => {
     if (e.agentId === undefined) wakes.turnStarted(e.text)
     return next(e)
   })
+  on("command.run", async (_, e, next) => {
+    const ran = await next(e)
+    // /clear などのコマンドは、ターンを始めずに中断を解く。まだ中断したままなら、知らせはもう一度捨てられて待つだけ
+    wakes.returnDropped()
+    return ran
+  })
   on("turn.complete", async ($, e, next) => {
     const done = await next(e)
     // サブエージェントのターンは見ない
