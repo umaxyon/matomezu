@@ -17,7 +17,14 @@ export {
 } from "./outbox-letter"
 export { MAIL_KIND_OWNER } from "./owner"
 export { MAIL_PROPOSAL, PROPOSAL_APPLY, PROPOSAL_SEND, PROPOSAL_SETTLE } from "./proposal"
-export { MAIL, mailAdded, mailboxOf, readsMailSender } from "./subject"
+export {
+  MAIL,
+  mailAdded,
+  mailboxOf,
+  READS_MAIL_SENDER_ROOMS,
+  readsMailSender,
+  workroomNameIn,
+} from "./subject"
 
 import type {} from "./awaits"
 import type {} from "./shown"

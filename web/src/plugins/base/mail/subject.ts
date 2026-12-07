@@ -1,6 +1,7 @@
 // 郵便箱: 郵便のレコードの種類（対象の定義 mail）と、郵便を 1 通足すアクションが使う処理（上限で古い郵便を消すのは limit.ts）
 import { type Actor, isAI, isPairedHost, NO_WORKROOM, workroomOfActor } from "../../../core/actor"
 import type { ActionContext, Declined, RecordRead } from "../../../core/def/action"
+import { NO_NAME } from "../../../core/entry-titles"
 import { idInText } from "../../../core/id-in-text"
 import type { Records } from "../../../core/records"
 import { kit } from "../kit"
@@ -73,6 +74,13 @@ export function readsMailSender(actor: Actor): readonly RecordRead[] {
   return [...mailbox, readsParticipantsIn(roomId), { subject: WORKROOM.id, id: roomId }]
 }
 
+// 郵便の送り手のワークルームの今の名前を引くアクションが読む物（どのワークルームかは郵便の中身で決まるので、全部）
+export const READS_MAIL_SENDER_ROOMS = (): readonly RecordRead[] => [{ subject: WORKROOM.id, where: [] }]
+
+// ワークルーム id の今の名前（readsMailSender か READS_MAIL_SENDER_ROOMS で読んでいなければ NO_NAME）
+export const workroomNameIn = (ctx: ActionContext, id: string): string | typeof NO_NAME =>
+  WORKROOM.record.safeParse(ctx.records?.[WORKROOM.id]?.[id]).data?.name ?? NO_NAME
+
 function mailSender(ctx: ActionContext): Mail["sender"] {
   const roomId = workroomOfActor(ctx.actor)
   if (roomId === NO_WORKROOM) return undefined
@@ -103,6 +111,15 @@ function senderOf(ctx: ActionContext): Pick<Mail, "senderKind" | "fromHost"> | n
   return from?.kind === "user" && from.hostId === ctx.actor.hostId
     ? { senderKind: "user", fromHost: from.hostId }
     : null
+}
+
+// 行った者 actor が足した郵便 mail の送り手（senderKind・fromHost・sender のワークルーム）が、senderOf と mailSender が actor から決める物と合うか
+// （ペアリングしたホストは、受けた 1 通までは見ずに、そのホストの利用者からとだけ確かめる）
+export function senderFits(actor: Actor, mail: Mail): boolean {
+  const kind = isPairedHost(actor)
+    ? mail.senderKind === "user" && mail.fromHost === actor.hostId
+    : mail.senderKind === (isAI(actor) ? "ai" : "user") && mail.fromHost === undefined
+  return kind && (mail.sender === undefined || mail.sender.workroom === workroomOfActor(actor))
 }
 
 // 郵便を 1 通足すアクションが返す、足す郵便（id と届いた順の番号を振り、送り手を行った者から決める〈senderOf〉）。base の外のプラグインも使う

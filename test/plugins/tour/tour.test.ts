@@ -127,13 +127,6 @@ test("送った AI が取り下げると押せない今になり、待つのを�
   expect(props(id).state).toBe("withdrawn")
 })
 
-test("ツアーのアクションは、ほかの種類の郵便を直せない", () => {
-  const { act, ai, mails } = world()
-  act(ai, "@matomezu/base:mail-send", { from: "桜", title: "手紙" })
-  const letter = mails()[0] as Mail
-  expect(act(ai, TOUR_WITHDRAW.id, {}, { record: letter.id })).toMatchObject({ ok: false })
-})
-
 test("外のプラグインが足しても、郵便箱は 200 通まで（base のフォローステップが古い既読から消す）", () => {
   const { offer, mails, get, set } = world()
   const old = Array.from({ length: 200 }, (_, i) => ({

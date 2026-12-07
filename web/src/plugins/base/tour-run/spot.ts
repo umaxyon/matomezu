@@ -32,18 +32,21 @@ export const isBookSpot = (s: TourSpot): s is z.output<typeof BOOK_SPOT> => "boo
 
 // スポットの並び spots を受ける前に断る理由（受けてよければ null）: 物をページを言わずに指す・機能台帳に無いランドマークを指す。
 // ブックとページが在るか、物がページに在るかは、見せるときに確かめる（無ければ吹き出しだけで続ける）
-export function spotsRefused(
+// スポットの並びに断る所が無いときの値
+export const SPOTS_FIT: unique symbol = Symbol("spots fit")
+
+export function tourSpotsRefused(
   catalog: Pick<CoreCatalog, "enumValues" | "enums">,
   spots: readonly TourSpot[],
-): string | null {
+): string | typeof SPOTS_FIT {
   const landmarks = new Set(enumValuesOf(catalog, LANDMARK.id).map(v => v.id))
   for (const [i, s] of spots.entries()) {
     if (isBookSpot(s) && s.ids && !s.page) return `spot ${i + 1} points at ids without its page`
     if (isLandmarkSpot(s) && !landmarks.has(s.landmark))
       return `spot ${i + 1} points at landmark ${s.landmark}, which is not a value of the enum ${LANDMARK.id}`
   }
-  return null
+  return SPOTS_FIT
 }
 
 // AI に見せるスポットの形の説明（スポットを受けるアクションの aiDescription に足す）
-export const SPOTS_AI_DESCRIPTION = `A tour spot is {"text"} with one of: {"book", "page"?, "ids"?} (a place in a book: a page, and the things on it to frame; ids need page), {"landmark"} (a part of the screen, a value of the enum ${LANDMARK.id}), or nothing more (the text alone in the middle). Text is ${MAX_SPOT_TEXT} characters at most, ${MAX_SPOTS} spots at most. A spot whose place is not on the screen when shown shows its text alone in the middle.`
+export const TOUR_SPOTS_AI_DESCRIPTION = `A tour spot is {"text"} with one of: {"book", "page"?, "ids"?} (a place in a book: a page, and the things on it to frame; ids need page), {"landmark"} (a part of the screen, a value of the enum ${LANDMARK.id}), or nothing more (the text alone in the middle). Text is ${MAX_SPOT_TEXT} characters at most, ${MAX_SPOTS} spots at most. A spot whose place is not on the screen when shown shows its text alone in the middle.`

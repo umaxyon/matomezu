@@ -284,6 +284,7 @@ export {
   useShowControlCenter,
   useStalledMinutes,
   useStandAway,
+  useStartTour,
   useSubmitAnswers,
   useSwatches,
   useSystemFolderPicked,
