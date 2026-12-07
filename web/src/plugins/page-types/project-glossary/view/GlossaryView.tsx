@@ -8,7 +8,6 @@ import {
   useAllowedOn,
   useBackyardEntry,
   useMessages,
-  useSettings,
   useShownBook,
   useShownPage,
 } from "../../../../plugin-api/ui"
@@ -27,7 +26,6 @@ export function GlossaryView() {
 
 function Glossary({ page }: { page: Readonly<Record<string, unknown>> & { id: string; title: string } }) {
   const t = useMessages(kit)
-  const { lang } = useSettings()
   const { openDialog } = useActions()
   const terms = termsOf(page)
   const banned = bannedOf(page)
@@ -46,7 +44,7 @@ function Glossary({ page }: { page: Readonly<Record<string, unknown>> & { id: st
           <OffSwitch />
         </div>
         {terms.length === 0 ? <p className={styles.empty}>{t("No terms yet")}</p> : null}
-        {termGroupsOf(terms, lang).map(group => (
+        {termGroupsOf(terms).map(group => (
           <TermGroup key={group.category} category={group.category} terms={group.terms} onEdit={editTerm} />
         ))}
         {editTerm ? (

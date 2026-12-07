@@ -72,19 +72,12 @@ export const bannedOf = (page: Readonly<Record<string, unknown>>): readonly Bann
   return banned.success ? banned.data : []
 }
 
-// 分類ごとにまとめた用語の行: 分類は初めて出た順、分類の無い行は末尾。分類の中は用語の順（利用者の言語の並べ方）
-export function termGroupsOf(
-  terms: readonly Term[],
-  lang: string,
-): readonly { category: string; terms: readonly Term[] }[] {
+// 分類ごとにまとめた用語の行: 分類は初めて出た順、分類の無い行は末尾。分類の中は足した順（直しても動かない）
+export function termGroupsOf(terms: readonly Term[]): readonly { category: string; terms: readonly Term[] }[] {
   const order = [...new Set(terms.map(t => t.category))].sort(
     (a, b) => Number(a === NO_CATEGORY) - Number(b === NO_CATEGORY),
   )
-  const collator = new Intl.Collator(lang)
-  return order.map(category => ({
-    category,
-    terms: terms.filter(t => t.category === category).sort((a, b) => collator.compare(a.term, b.term)),
-  }))
+  return order.map(category => ({ category, terms: terms.filter(t => t.category === category) }))
 }
 
 // 用語の行で使う分類（初めて出た順。分類の無い物は除く）
