@@ -66,8 +66,9 @@ func TestMailSendOpensNoBodies(t *testing.T) {
 	}
 	store.bodies, store.keyRows = 0, 0
 	sendMail(have)
-	if store.bodies != 0 || store.keyRows != have {
-		t.Fatalf("one more letter with %d in the mailbox read %d bodies and %d key rows; want 0 and %d", have, store.bodies, store.keyRows, have)
+	// 索引キーだけを 2 回読む（アクションが重ならない id を決めるのと、base のフォローステップが郵便箱の上限を見るのと）
+	if store.bodies != 0 || store.keyRows != 2*have {
+		t.Fatalf("one more letter with %d in the mailbox read %d bodies and %d key rows; want 0 and %d", have, store.bodies, store.keyRows, 2*have)
 	}
 	if found, err := inner.Find("@matomezu/base:mail", storage.Query{Order: &storage.Order{Key: "order", Desc: true}, Limit: 1, KeysOnly: true}); err != nil || len(found) != 1 || found[0].Keys["order"] != float64(have+1) {
 		t.Fatalf("newest by the order key: %+v %v", found, err)

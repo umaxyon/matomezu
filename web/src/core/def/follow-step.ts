@@ -3,12 +3,13 @@
 // perform が、レコード・ブック・ページを変えたアクションのあとに、同じアクションの変わりとして当てる（同じトランザクション。画面がその場で行うときも、常駐が行うときも同じ。
 // 元に戻す・やり直すも、書庫のアクションなので同じに当たる）。
 // 応じる側は断れない（変わりを返すだけ）。応じた変わりは、きっかけのアクションを行った者の認可ステップには止められない（followed を持つ認可ステップだけがかかる）。
-// フォローステップが書く種類を、ほかのフォローステップが見てもよい（依る順に当てる）が、自分に返ってくる鎖は台帳アセンブルで断る
+// フォローステップが書く種類を、ほかのフォローステップが見てもよい（依る順に当てる）が、自分に返ってくる鎖は台帳アセンブルで断る。
+// ステップは自分が返した変わりには応じない（自分が書く種類を自分で見てよい）
 import type { SubjectExtras, SubjectId } from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
 import type { BookFolder, WorkKey } from "../folders"
 import type { AnyPage, Book } from "../schema/book"
-import type { ActionContext, OtherRecord, RecordOf, RecordRead } from "./action"
+import type { ActionContext, LibraryAIEditTicketChange, OtherRecord, RecordOf, RecordRead } from "./action"
 
 // 応じる変わり 1 つ: 種類 subject の id のレコードが、before（作ったなら none）から after（消したなら removed）に変わった
 export interface FollowedChange<W extends SubjectId = SubjectId> {
@@ -33,7 +34,7 @@ export interface WatchesHaving {
 
 export interface FollowStepDef<W extends SubjectId = SubjectId> {
   watches: W | WatchesHaving // 見る種類
-  // 書く種類（自分のプラグインの種類だけ。番号を振る種類は書けない）
+  // 書く種類（自分のプラグインの種類だけ。番号を振る種類は、作れないが、直す・消すはできる）
   writes: readonly SubjectId[]
   // 中を書くバックヤード（自分のプラグインが定義したバックヤードだけ。BackyardFollow）
   backyards?: readonly string[]
@@ -92,9 +93,11 @@ export interface EntryFollowStepDef {
   follow(change: FollowedEntryChange, ctx: FollowContext): FollowOut
 }
 
-// 応じる側が返す物（変えないなら空）
+// 応じる側が返す物（変えないなら空）。aiEditTickets は、writes に書いた種類の AI 編集チケットの変え方（種類を添える。書庫が対象のアクションと同じ形。
+// きっかけのアクションが返したチケットのあとに、応じた順に当てる）
 export interface FollowOut {
   records?: readonly FollowedRecord[]
+  aiEditTickets?: readonly LibraryAIEditTicketChange[]
   backyard?: readonly BackyardFollow[]
   hostMessages?: readonly HostMessage[]
 }
