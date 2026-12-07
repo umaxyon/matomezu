@@ -1275,11 +1275,14 @@ test("コマンドの run が受け取る操作（CommandActions）は、useActi
     names(got).filter(n => n !== "updatePluginState" && n !== "resetPluginState" && n !== "clipboard"),
   )
   expect(names(store.actions).filter(n => !names(given).includes(n))).toEqual([
+    "closeTransientScreen",
+    "keepTransientScreen",
     "makeScreenCurrent",
     "openOutsideBinder",
     "openOutsidePage",
     "openScreenId",
     "openToStage",
+    "openTransientStage",
     "receivePastedClip",
     "receivePastedFiles",
     "showBookStage",
