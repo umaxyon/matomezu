@@ -8,7 +8,7 @@ export function MeaningText({ text }: { text: string }) {
     i % 2 === 1 ? (
       // biome-ignore lint/suspicious/noArrayIndexKey: 区切りは文字の順の並びで、並べ替えない
       <code key={i} className={styles.code}>
-        {part}
+        <EmojiText text={part} />
       </code>
     ) : (
       // biome-ignore lint/suspicious/noArrayIndexKey: 区切りは文字の順の並びで、並べ替えない

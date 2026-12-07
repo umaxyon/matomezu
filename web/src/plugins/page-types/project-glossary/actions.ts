@@ -4,7 +4,7 @@
 // 切り替わったら、そのプロジェクトのチケットで作業中の AI に知らせ、Off では残る用語提案を同じ書き込みで消し、出した AI に知らせる
 import { z } from "zod"
 import { type ActionContext, type Declined, type ItemPage, idInText, NO_RECORD } from "../../../plugin-api"
-import { isGlossaryPage, PROJECT_GLOSSARY, PROJECT_INFO_BACKYARD, PROJECT_SUBJECT } from "./glossary"
+import { isGlossaryPage, MEANING_FORM, PROJECT_GLOSSARY, PROJECT_INFO_BACKYARD, PROJECT_SUBJECT } from "./glossary"
 import { kit } from "./kit"
 import {
   glossaryLine,
@@ -37,7 +37,7 @@ export const TERM_SET = kit.defineAction({
   args: z.strictObject({
     id: z.string().min(1).optional(),
     term: z.string().trim().min(1),
-    meaning: z.string().trim(),
+    meaning: z.string().trim().describe(MEANING_FORM),
     category: z.string().trim(),
   }),
   run: (page, args, ctx) => {
