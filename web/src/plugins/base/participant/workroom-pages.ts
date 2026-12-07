@@ -59,7 +59,7 @@ function withNamedPages(
       const pages = pagesOf(next) as readonly Readonly<Record<string, unknown>>[]
       // 隠しページも在ると数える（隠したページを、もう 1 枚足さない）
       const present = (p: Readonly<Record<string, unknown>>) => isWorkroomPage(p, type.id, wanted.fields)
-      if (pages.some(present) || ctx.hiddenPageIn?.(book.id, present)) continue
+      if (pages.some(present) || ctx.hiddenPageIn?.(book.id, { type: type.id, fields: wanted.fields })) continue
       const title = translate(ctx.catalog.messages, ctx.naming.lang, wanted.title)
       const at = Math.min(index++, next.lineup.length)
       const made = pageAddedTo(

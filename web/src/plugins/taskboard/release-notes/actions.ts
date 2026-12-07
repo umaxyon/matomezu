@@ -52,7 +52,8 @@ export const RELEASE_NOTE_WRITE = kit.defineAction({
         if ("declined" in book) return book
         // 隠しページも在ると数える（隠したページを、もう 1 枚足さない）
         const isNotes = (p: Readonly<Record<string, unknown>>) => p.type === RELEASE_NOTES_TYPE
-        if (pagesOf(book).some(isNotes) || ctx.hiddenPageIn?.(book.id, isNotes)) return { book, result: {} }
+        if (pagesOf(book).some(isNotes) || ctx.hiddenPageIn?.(book.id, { type: RELEASE_NOTES_TYPE }))
+          return { book, result: {} }
         const made = pageAddedTo(
           ctx.catalog,
           book,

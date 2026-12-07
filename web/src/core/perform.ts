@@ -32,6 +32,7 @@ import {
   type Delegated,
   type DelegatedSubject,
   type Done,
+  type HiddenPageWanted,
   type OtherRecord,
   type RefreshRequest,
   type RunContext,
@@ -268,8 +269,14 @@ function runOwn(
     const given = subject as Library
     const newId = skipping(ctx.newId, () => rowIdsIn(given))
     if (whole) return run(given, args, { ...ctx, newId })
-    const hiddenPageIn = (book: string, matches: (page: Readonly<Record<string, unknown>>) => boolean) =>
-      Object.values(given.pages).some(p => isHiddenPage(p) && bookIdOf(given.folders, p.id) === book && matches(p))
+    const hiddenPageIn = (book: string, { type, fields = {} }: HiddenPageWanted) =>
+      Object.values(given.pages).some(
+        p =>
+          isHiddenPage(p) &&
+          p.type === type &&
+          bookIdOf(given.folders, p.id) === book &&
+          Object.entries(fields).every(([k, v]) => (p as Readonly<Record<string, unknown>>)[k] === v),
+      )
     const ran = run(libraryWithoutHiddenOf(given), args, { ...ctx, newId, hiddenPageIn })
     if (!ran || "declined" in ran) return ran
     const back = withHiddenRowsBack(given, ran.next as Library)

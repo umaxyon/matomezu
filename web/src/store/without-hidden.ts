@@ -1,6 +1,6 @@
 // プラグインに渡す状態: プラグイン（base を含む）が読む書庫の表とブックの並びは、隠しページ（ページメタの hidden）を除いた物にする。
 // 渡す入口（ui/store-context.tsx の useMatomezuState・useReadState と、コマンドの文脈）がこれを通し、呼び手ごとには絞らない。
-// 素の状態（隠しページ入り）は、core の書く所・確かめる所と、土台の行えるかを問う所・コマンドの文脈を組む所だけが読む
+// 素の状態（隠しページ入り）は、core の書き込む所・確かめる所と、土台の行えるかを問う所・コマンドの文脈を組む所だけが読む
 
 import { lineupWithoutHiddenOf } from "../core/book"
 import { libraryWithoutHiddenOf } from "../core/hidden-library"
