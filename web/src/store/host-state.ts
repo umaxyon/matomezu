@@ -2,7 +2,7 @@
 
 // 新しい版の確かめの結果: state は unchecked（まだ）・current（今の版が一番新しい）・newer（新しい版 latest がある）・dev（開発の版なので確かめない）。
 // checkedAt は最後に聞けた時刻（ISO 8601 の UTC）。
-// run は画面から版を上げる様子: ready（上げられる）・running（上げている）・failed（上げられなかった。もう一度上げられる）。無ければ、画面から上げられない
+// run は画面から版を上げる様子: ready（上げられる）・running（上げている）・failed（上げられなかったか、上げる途中でできなかった事がある。もう一度上げられる）。無ければ、画面から上げられない
 export interface UpdateStatus {
   state: "unchecked" | "current" | "newer" | "dev"
   version: string
