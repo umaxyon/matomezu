@@ -139,6 +139,30 @@ test('where "hide" を名乗るアクションは、名指していないペー�
   })
 })
 
+test('where "hide" を名乗るアクションも、writes に書いた種類のレコードを変え、matomezu ペイロードを送れる', () => {
+  const MAIL = "@matomezu/base:mail"
+  // 名指したページを隠し、郵便 m1 を消して、ワークルームへ 1 通送る（種類を書けるよう base のアクションにする）
+  const telling = defineAction({
+    ...hide,
+    id: base("t-hide-telling"),
+    writes: [MAIL as never],
+    run: (library, args, ctx) => ({
+      ...(hide.run(library, args, ctx) as { next: Library; result: object }),
+      others: [{ subject: MAIL as never, id: "m1", record: "removed" as const }],
+      payloads: [{ to: { workroom: "桜" }, text: "hidden", noRecipient: "skip" as const }],
+    }),
+  }) as unknown as ActionDef
+  const mail = { id: "m1", mail: base("letter"), from: "a", sentAt: "", props: { title: "t", body: "" }, order: 1 }
+  const world: World = { ...worldOf(library()), records: { [MAIL]: { m1: { ...mail, senderKind: "ai" } } } }
+  const done = performWith(world, telling, { entry: "p1", hidden: true })
+  expect(done).toMatchObject({
+    ok: true,
+    records: [{ subject: MAIL, id: "m1", record: "removed" }],
+    payloads: [{ to: { workroom: "桜" }, text: "hidden" }],
+  })
+  expect(applied(world, done).pages.p1?.hidden).toBe(true)
+})
+
 test("隠しページを戻して名前が重なれば、戻した側に番号を付ける（並びの前に在っても、元から見えていた物の名前は変えない）", () => {
   const home = libraryWith([], [drawingPage("x0", { title: "A", hidden: true }), drawingPage("o1", { title: "A" })])
   const after = applied(
