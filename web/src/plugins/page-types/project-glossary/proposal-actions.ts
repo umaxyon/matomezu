@@ -5,7 +5,7 @@
 import { z } from "zod"
 import { type ActionContext, type Declined, idInText, idRef, NO_WORKROOM, workroomOfActor } from "../../../plugin-api"
 import { MAIL, MAIL_SENDER_SUBJECTS, mailAdded, mailNumbered } from "../../base"
-import { bannedOf, glossaryIn, termsOf } from "./glossary"
+import { bannedOf, glossaryIn, MEANING_FORM, termsOf } from "./glossary"
 import { kit } from "./kit"
 import { plainWord } from "./match"
 import {
@@ -40,12 +40,18 @@ const REASON = z.string().trim().min(1).describe("Why, in one short line for the
 const NOW = TERM.describe("The term as it is in the glossary")
 
 const PROPOSED = z.discriminatedUnion("change", [
-  z.strictObject({ change: z.literal("add"), term: TERM, meaning: TERM, category: TEXT.optional(), reason: REASON }),
+  z.strictObject({
+    change: z.literal("add"),
+    term: TERM,
+    meaning: TERM.describe(MEANING_FORM),
+    category: TEXT.optional(),
+    reason: REASON,
+  }),
   z.strictObject({
     change: z.literal("edit"),
     now: NOW,
     term: TERM.optional(),
-    meaning: TEXT.optional(),
+    meaning: TEXT.optional().describe(MEANING_FORM),
     category: TEXT.optional(),
     reason: REASON,
   }),
@@ -227,7 +233,7 @@ function adoptedPage(page: Glossary["page"], item: ProposalItem, as: Adopted | u
 }
 
 // 提案 proposal の確認待ちの語を、並んだ順に全部、用語集のページ page に書いたページ。1 語でも書けなければ、その語 item と断りのわけ
-export function allAdoptedPage(
+function allAdoptedPage(
   page: Glossary["page"],
   proposal: TermProposal,
   newId: () => string,
@@ -239,6 +245,13 @@ export function allAdoptedPage(
     now = written.page
   }
   return { page: now }
+}
+
+// 提案 proposal の確認待ちの語を全部採用するとき、用語集のページ page に書けない初めの語（全部書ければ undefined）
+export function unadoptableWord(page: Readonly<Record<string, unknown>>, proposal: TermProposal): string | undefined {
+  let made = 0 // 書かずに捨てるページなので、id は数で足りる
+  const tried = allAdoptedPage(page as Glossary["page"], proposal, () => `tried-${made++}`)
+  return "refused" in tried ? wordOf(tried.item) : undefined
 }
 
 // ITEM は提案の中の語の id

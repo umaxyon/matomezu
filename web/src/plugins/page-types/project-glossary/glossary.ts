@@ -14,10 +14,13 @@ export const PROJECT_SUBJECT = "@matomezu/taskboard:project"
 // 分類の無い行の分類
 export const NO_CATEGORY = ""
 
+// 意味の書き方を AI に見せる文（描くのは view/MeaningText.tsx）
+export const MEANING_FORM = "Plain text; only `code` in backticks is shown as monospace"
+
 const TermSchema = z.strictObject({
   id: z.string().min(1),
   term: z.string().min(1),
-  meaning: z.string(),
+  meaning: z.string().describe(MEANING_FORM),
   category: z.string().describe(`The category, free text; ${JSON.stringify(NO_CATEGORY)} for none`),
 })
 const BannedSchema = z.strictObject({

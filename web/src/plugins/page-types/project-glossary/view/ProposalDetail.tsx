@@ -2,10 +2,20 @@
 // 「修正」で値の所だけが入力Form になり（外す提案には出さない）、「断る」で理由（任意）の入力Form が出る。見せて修正しているか断る理由を書いている間は、提案に編集ロックを掛ける。
 // 選んでいない語（shown でない）は、修正か断る入力Form を出していれば隠して描き続け（書きかけを残す）、ほかは描かない
 import { type ReactNode, useId, useState } from "react"
-import type { ItemPage, MessageKey } from "../../../../plugin-api"
+import type { MessageKey } from "../../../../plugin-api"
 import { useActions, useCoreCatalog, useMessages, useUnfinishedText } from "../../../../plugin-api/ui"
 import { refusalMessage } from "../../../base"
-import { ActionButton, EmojiText, Field, Form, Problem, TextArea, TextField, useRecordEditLock } from "../../../base/ui"
+import {
+  ActionButton,
+  EmojiText,
+  Field,
+  Form,
+  Problem,
+  TextArea,
+  TextAround,
+  TextField,
+  useRecordEditLock,
+} from "../../../base/ui"
 import { categoriesOf, NO_CATEGORY, type Term, termsOf } from "../glossary"
 import { kit } from "../kit"
 import type { Hit, Known } from "../match"
@@ -19,7 +29,7 @@ import {
   waiting,
   wordOf,
 } from "../proposal"
-import { allAdoptedPage, TERM_ADOPT, TERM_ADOPT_ALL, TERM_DECLINE } from "../proposal-actions"
+import { TERM_ADOPT, TERM_ADOPT_ALL, TERM_DECLINE, unadoptableWord } from "../proposal-actions"
 import { CategoryField } from "./CategoryField"
 import fields from "./GlossaryView.module.css"
 import { MeaningText } from "./MeaningText"
@@ -111,8 +121,8 @@ export function ProposalDetail({
     setSending(false)
     if (done.ok) return
     const key = refusalMessage(catalog, done, kit.message("Could not write"))
-    const tried = page ? allAdoptedPage(page as ItemPage, proposal, () => crypto.randomUUID()) : undefined
-    setRefused(tried && "refused" in tried ? { key, word: wordOf(tried.item) } : { key })
+    const word = page ? unadoptableWord(page, proposal) : undefined
+    setRefused(word === undefined ? { key } : { key, word })
   }
   const left = proposal.items.filter(waiting).length
   const decline = (reason: string): boolean => {
@@ -136,9 +146,13 @@ export function ProposalDetail({
       {gone ? <Problem>{t("The term is gone")}</Problem> : null}
       {refused ? (
         <Problem>
-          {refused.word === undefined
-            ? t(refused.key)
-            : t("{word}: {problem}", { word: refused.word, problem: t(refused.key) })}
+          {refused.word === undefined ? (
+            t(refused.key)
+          ) : (
+            <TextAround text={t("{word}: {problem}", { problem: t(refused.key) })} part="word">
+              <EmojiText text={refused.word} />
+            </TextAround>
+          )}
         </Problem>
       ) : null}
     </>
