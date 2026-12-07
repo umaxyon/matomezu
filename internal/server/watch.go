@@ -72,6 +72,7 @@ type WakeLimits struct {
 	MaxNotice int           // 1 回の知らせの上限（字。分けた改行も数える）
 	Gap       time.Duration // 知らせと知らせの間
 	Breaks    bool          // 改行を含む知らせを 1 つの知らせで受ける（AI 間メッセージは、送り手の行と本文の行に分けて流す）
+	Ahead     bool          // 貸した知らせの結果を待たずに、続きの知らせも流す（受け取る側は、会話に入ったかが分かるまで結果を返さない。AI のターンの間は入らない）
 }
 
 // shape は、行 line を 1 行の上限で改行で分けた文
@@ -128,6 +129,9 @@ type wakeItem struct {
 	act string
 	// lentWith は、一緒に貸した知らせの頭の番号（頭そのものと、一緒に貸していない物は 0。結果は頭の番号で返る）
 	lentWith int64
+	// heldBy は、会話が動くまで渡せない（WakeHeld）と答えた通り道の番号（0 は無い）。貸しは外れているので、呼び出しの返事と、引き継いだ参加者には渡る。
+	// 通り道は、会話が動いたら failed を返す（一緒に貸した物も頭の番号で戻すので、それまで lentWith を残す）
+	heldBy int64
 }
 
 // WakeOut は、通り道に流す知らせ 1 つ
@@ -136,6 +140,8 @@ type WakeOut struct {
 	ID      string `json:"id"`
 	Session string `json:"session"`
 	Text    string `json:"text"`
+	// With は、一緒に貸した続きの知らせの番号（常駐を立て直すと別々に流れるので、受け取る側が同じ物と見分けるのに使う）
+	With []string `json:"with,omitempty"`
 }
 
 const (
@@ -166,6 +172,7 @@ const (
 	WakeDelivered = "delivered" // 渡せた
 	WakeAbsent    = "absent"    // その AI のプログラムに送り先エッジのセッションが無い
 	WakeFailed    = "failed"    // 渡せなかった（間を置いて流し直す）
+	WakeHeld      = "held"      // 会話が動くまで渡せない（利用者が中断した会話など。その通り道が failed を返すまで、後ろの物も流さない）
 )
 
 // wakeLineMax は、参加の知らせの 1 行の長さの上限（文字数）
@@ -252,8 +259,8 @@ func (h *Hub) closeWakesLocked(w *wakeLine) {
 	for id, q := range h.wakeQueue {
 		returned := false
 		for i := range q {
-			if q[i].lentTo == w.id {
-				q[i].lentTo, q[i].lentWith = 0, 0
+			if q[i].lentTo == w.id || q[i].heldBy == w.id {
+				q[i].lentTo, q[i].lentWith, q[i].heldBy = 0, 0, 0
 				returned = true
 				h.signalWakes(id)
 			}
@@ -539,7 +546,7 @@ func (h *Hub) joinedParticipants() map[string]bool {
 
 // nextWake は、通り道 l に流す知らせを 1 つ選んで l に貸し、流す形にして返す（無ければ false）。役目を終えた知らせは捨てる。
 // 参加者ごとに行列の先頭から見て、呼び出しの返事だけで渡す物と、1 回の知らせに入りきらず「届いた」を渡し済みの物は飛ばす。
-// 貸している物か、流し直しを待っている物に当たったら、その参加者の後ろの物も流さない（順を守る）。
+// 貸している物か、流し直しか会話が動くのを待っている物に当たったら、その参加者の後ろの物も流さない（順を守る）。結果を待たない通り道（Ahead）は、自分が借りている物を飛ばして続きを流す。
 // 1 回の知らせに入りきらない AI 間メッセージは、「届いた」だけの知らせにして貸す
 func (h *Hub) nextWake(l *wakeLine, now time.Time) (WakeOut, bool) {
 	joined := h.joinedParticipants()
@@ -570,7 +577,10 @@ func (h *Hub) nextWake(l *wakeLine, now time.Time) (WakeOut, bool) {
 			if it.replyOnly || (it.pointed && !l.limits.fits(it.line)) {
 				continue
 			}
-			if it.lentTo == 0 && !now.Before(it.notBefore) && (pick == nil || it.seq < pick.seq) {
+			if l.limits.Ahead && it.lentTo == l.id {
+				continue
+			}
+			if it.lentTo == 0 && it.heldBy == 0 && !now.Before(it.notBefore) && (pick == nil || it.seq < pick.seq) {
 				pick = it
 			}
 			break
@@ -582,14 +592,14 @@ func (h *Hub) nextWake(l *wakeLine, now time.Time) (WakeOut, bool) {
 	pick.lentTo = l.id
 	pick.lentPointer = !l.limits.fits(pick.line)
 	text := wakeText(*pick, l.limits)
-	with := 0
+	var with []string
 	if !pick.lentPointer && pick.act != "" && l.limits.Breaks {
 		// 同じアクションバルクから出た続きの知らせを、1 回の知らせに入るだけ一緒に貸す
 		q := h.wakeQueue[pick.participant]
 		at := slices.IndexFunc(q, func(it wakeItem) bool { return it.seq == pick.seq })
 		for i := at + 1; i < len(q); i++ {
 			it := &q[i]
-			if it.act != pick.act || it.lentTo != 0 || it.replyOnly || it.pointed || now.Before(it.notBefore) {
+			if it.act != pick.act || it.lentTo != 0 || it.heldBy != 0 || it.replyOnly || it.pointed || now.Before(it.notBefore) {
 				break
 			}
 			joined := text + "\n" + wakeText(*it, l.limits)
@@ -598,7 +608,7 @@ func (h *Hub) nextWake(l *wakeLine, now time.Time) (WakeOut, bool) {
 			}
 			text = joined
 			it.lentTo, it.lentWith = l.id, pick.seq
-			with++
+			with = append(with, strconv.FormatInt(it.seq, 10))
 		}
 	}
 	if pick.lentPointer {
@@ -610,11 +620,12 @@ func (h *Hub) nextWake(l *wakeLine, now time.Time) (WakeOut, bool) {
 	}
 	text = l.limits.shape(text)
 	h.rememberLent(text)
-	logWake("%d (%s) lent to line %d (with %d more)", pick.seq, pick.kind, l.id, with)
-	return WakeOut{Line: l.id, ID: strconv.FormatInt(pick.seq, 10), Session: h.participantNotes[pick.participant].SessionID, Text: text}, true
+	logWake("%d (%s) lent to line %d (with %d more)", pick.seq, pick.kind, l.id, len(with))
+	return WakeOut{Line: l.id, ID: strconv.FormatInt(pick.seq, 10), Session: h.participantNotes[pick.participant].SessionID, Text: text, With: with}, true
 }
 
-// AckWake は、通り道 line に貸した知らせ id の結果 result を受ける（一緒に貸した知らせにも同じに当てる）。貸した通り道からの結果だけを受け、ほかは何もしない
+// AckWake は、通り道 line に貸した知らせ id の結果 result を受ける（一緒に貸した知らせにも同じに当てる。頭が役目を終えて行列から外れていても当てる）。
+// 貸した通り道からの結果だけを受け、ほかは何もしない。会話が動くのを待つ知らせ（heldBy）には、待つと答えた通り道の failed だけを受ける
 func (h *Hub) AckWake(line int64, id, result string, now time.Time) {
 	seq, err := strconv.ParseInt(id, 10, 64)
 	if err != nil {
@@ -623,21 +634,25 @@ func (h *Hub) AckWake(line int64, id, result string, now time.Time) {
 	logWake("%d on line %d: %s", seq, line, result)
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	answered := func(it wakeItem) bool {
+		return (it.seq == seq || it.lentWith == seq) && (it.lentTo == line || (it.heldBy == line && result == WakeFailed))
+	}
 	for participant, q := range h.wakeQueue {
-		at := slices.IndexFunc(q, func(it wakeItem) bool { return it.seq == seq })
-		if at < 0 {
+		if !slices.ContainsFunc(q, answered) {
 			continue
-		}
-		if q[at].lentTo != line {
-			return
 		}
 		kept := q[:0:0]
 		for _, it := range q {
-			if it.lentTo != line || (it.seq != seq && it.lentWith != seq) {
+			if !answered(it) {
 				kept = append(kept, it)
 				continue
 			}
-			it.lentTo, it.lentWith = 0, 0
+			if result == WakeHeld {
+				it.lentTo, it.heldBy = 0, line
+				kept = append(kept, it)
+				continue
+			}
+			it.lentTo, it.lentWith, it.heldBy = 0, 0, 0
 			switch result {
 			case WakeDelivered:
 				if !it.lentPointer {
@@ -666,6 +681,7 @@ func (h *Hub) AckWake(line int64, id, result string, now time.Time) {
 			}
 			h.wakeAbsent[participant][line] = true
 			defer h.noteWakesLocked()
+		case WakeHeld:
 		default:
 			time.AfterFunc(wakeRetry, func() {
 				h.mu.Lock()
@@ -859,7 +875,7 @@ func (o Options) aiWatch(w http.ResponseWriter, r *http.Request) {
 		n, _ := strconv.Atoi(q.Get(name))
 		return max(n, 0)
 	}
-	line := o.Hub.OpenWakesWith(host, q.Get("hostSpace"), q.Get("session"), WakeLimits{MaxLine: number("maxLine"), MaxNotice: number("maxNotice"), Gap: time.Duration(number("gap")) * time.Millisecond, Breaks: q.Get("breaks") == "1"})
+	line := o.Hub.OpenWakesWith(host, q.Get("hostSpace"), q.Get("session"), WakeLimits{MaxLine: number("maxLine"), MaxNotice: number("maxNotice"), Gap: time.Duration(number("gap")) * time.Millisecond, Breaks: q.Get("breaks") == "1", Ahead: q.Get("ahead") == "1"})
 	defer o.Hub.CloseWakes(line)
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
@@ -917,9 +933,9 @@ func (o Options) aiWatchAck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch ack.Result {
-	case WakeDelivered, WakeAbsent, WakeFailed:
+	case WakeDelivered, WakeAbsent, WakeFailed, WakeHeld:
 	default:
-		http.Error(w, "result is delivered, absent or failed", http.StatusBadRequest)
+		http.Error(w, "result is delivered, absent, failed or held", http.StatusBadRequest)
 		return
 	}
 	o.Hub.AckWake(ack.Line, ack.ID, ack.Result, time.Now())
