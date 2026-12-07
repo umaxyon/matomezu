@@ -52,6 +52,9 @@ test("縮図は見える所の近くだけ描き、押すと大きく出す。�
   await expect(look).toContainText("繰り返し")
   await expect(look.locator("[data-example-drawn]")).toBeVisible()
   await expect(look.getByText("条件を満たすまで同じ手順を回すとき")).toBeInViewport()
+  // いつ使うかの横の「？」を押すと、作例が AI の参考の図だと吹き出しで出る（設定の画面と同じボタン）
+  await look.getByRole("button", { name: "繰り返し" }).click()
+  await expect(page.getByRole("note")).toHaveText("AIが図を書くときの参考にするサンプル図です")
   await page.screenshot({ path: "test-results/examples-look.png" })
 
   // ツリーでタイプの行を押すと、そのタイプの作例だけになる
@@ -75,4 +78,33 @@ test("縮図は見える所の近くだけ描き、押すと大きく出す。�
   await expect(tree.locator("[data-shown-row]").filter({ hasText: "分岐" })).toHaveAttribute("aria-pressed", "true")
   await found.dblclick()
   await expect(look).toContainText("分岐")
+})
+
+test("HTML の作例は紙 1 枚に収まれば 1 枚に描き、大きく出したあとにマークダウンの作例を大きく出しても、描けずに止まらない", async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on("pageerror", e => errors.push(e.message))
+  await page.goto("/")
+  await page.bringToFront()
+  await openLibraryScreen(page)
+  await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "サンプル" }).dblclick()
+  const thumbs = page.locator("[data-example]")
+  const look = page.locator("[data-example-look]")
+  // 紙 1 枚に収まる HTML は 1 枚に描く（窓の下の枠まで 1 枚目に入る）
+  await thumbs.filter({ hasText: "画面の案" }).click()
+  await expect(look.locator("[data-example-drawn] iframe").first().contentFrame().locator("body")).toContainText(
+    "アカウントを作る",
+  )
+  await expect(look.locator("[data-html-cut]")).toHaveCount(1)
+  const tree = libraryTree(page)
+  await tree.getByRole("button", { name: "マークダウン の中を出す" }).click()
+  await tree.locator("[data-shown-row]").filter({ hasText: "議事録" }).click()
+  await expect(look).toContainText("議事録")
+  await expect(look.locator("[data-example-drawn]")).toContainText("決まった事")
+  // 縮めて見せても、最後の節まで切り出す枠の中に描く（測るのは紙の上の長さ）
+  const clip = (await look.locator("[data-markdown-from]").first().boundingBox())!
+  const last = (await look.locator("[data-markdown-from]").getByText("残った作業").boundingBox())!
+  expect(last.y + last.height).toBeLessThanOrEqual(clip.y + clip.height)
+  expect(errors).toEqual([])
 })

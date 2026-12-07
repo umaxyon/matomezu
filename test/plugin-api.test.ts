@@ -641,6 +641,7 @@ test("matomezu/ui が出す名前", () => {
     "defineWidget",
     "defineWorkspace",
     "dividerClass",
+    "drawnScaleOf",
     "highlightCode",
     "iframeScale",
     "inTextAssist",

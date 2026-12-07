@@ -73,5 +73,5 @@ test("答えの形を書いたタイプは、aiWritten を書かなくても AI 
 test("AI でない者も、AI 書きのタイプの作例は写せる（写すのは複製と同じに扱い、新しく作るのとして止めない）", () => {
   const { act } = world(true)
   expect(CATALOG.pageTypes.get("@matomezu/html:html")?.aiWritten).toBe(true)
-  expect(act(USER, "example-copy", { example: "@matomezu/html:comparison" }).ok).toBe(true)
+  expect(act(USER, "example-copy", { example: "@matomezu/html:status-report" }).ok).toBe(true)
 })

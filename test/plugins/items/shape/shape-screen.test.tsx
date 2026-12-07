@@ -147,12 +147,12 @@ test("ひし形から出る線の編集のダイアログに、キャプショ�
   })
   const [out, back] = linesOf(page())
   act(() => store.actions.openDialog("s1", "@matomezu/line:line-edit", { page: page().id, item: back!.id }))
-  expect(screen.queryByRole("button", { name: "Yes" })).toBeNull()
+  expect(screen.queryByRole("button", { name: "はい" })).toBeNull()
   fireEvent.click(screen.getByRole("button", { name: "キャンセル" }))
   act(() => store.actions.openDialog("s1", "@matomezu/line:line-edit", { page: page().id, item: out!.id }))
   const dialog = screen.getByRole("dialog", { name: "線の編集" })
-  fireEvent.click(within(dialog).getByRole("button", { name: "No" }))
-  expect(within(dialog).getByLabelText("キャプション").textContent).toBe("No")
+  fireEvent.click(within(dialog).getByRole("button", { name: "いいえ" }))
+  expect(within(dialog).getByLabelText("キャプション").textContent).toBe("いいえ")
 })
 
 test("形は個別のテーマを持たない: 追加と編集のダイアログにテーマの入力Formは無く、テーマを書いて置くと断る", () => {
