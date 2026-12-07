@@ -243,6 +243,7 @@ function Rendered({
   const [lit, setLit] = useState<{ all: Range[]; current: Range[] }>({ all: [], current: [] })
   useLayoutEffect(() => {
     const root = ref.current
+    if (!root) return setLit({ all: [], current: [] })
     const current = search.current === "none" ? [] : renderedRanges(root, document.blocks, [search.current])
     setLit({ all: renderedRanges(root, document.blocks, search.hits), current })
   }, [search, document, ref])
@@ -251,11 +252,11 @@ function Rendered({
     () => ({
       text: drawn,
       stands: "always" as const,
-      rangesOf: (span: { start: number; end: number }) => renderedRanges(ref.current, document.blocks, [span]),
+      rangesOf: (span: { start: number; end: number }) =>
+        ref.current ? renderedRanges(ref.current, document.blocks, [span]) : [],
       spanOf: (range: Range) => {
-        const root = ref.current
-        const at = root && renderedSpan(root, document.blocks, range)
-        return at ? { field: "text", ...at } : NO_SPAN
+        const at = ref.current ? renderedSpan(ref.current, document.blocks, range) : "none"
+        return at === "none" ? NO_SPAN : { field: "text", ...at }
       },
     }),
     [document, drawn, ref],

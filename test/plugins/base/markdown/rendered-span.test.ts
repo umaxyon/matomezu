@@ -30,20 +30,20 @@ test("文中の字の中の Range は、その原文の位置。装飾をまた�
   r.setStart(text(root, 1), 1)
   r.setEnd(text(root, 2), 2)
   const span = renderedSpan(root, blocks, r)
-  expect(span && SOURCE.slice(span.start, span.end)).toBe("い**字の")
+  expect(span !== "none" && SOURCE.slice(span.start, span.end)).toBe("い**字の")
 })
 
-test("端が文中の字の外なら、内側の文中の字へ寄せる。文中の字に当たらなければ null", () => {
+test("端が文中の字の外なら、内側の文中の字へ寄せる。文中の字に当たらなければ none", () => {
   const root = drawn()
   const r = document.createRange()
   r.setStart(root.querySelector("p") as Node, 0)
   r.setEnd(root.querySelector("p") as Node, 2)
   const span = renderedSpan(root, blocks, r)
-  expect(span && SOURCE.slice(span.start, span.end)).toBe("太い**字の段落")
+  expect(span !== "none" && SOURCE.slice(span.start, span.end)).toBe("太い**字の段落")
   const none = document.createRange()
   none.setStart(root.querySelector("h1") as Node, 0)
   none.setEnd(root.querySelector("h1") as Node, 0)
-  expect(renderedSpan(root, blocks, none)).toBeNull()
+  expect(renderedSpan(root, blocks, none)).toBe("none")
 })
 
 test("原文の範囲から作った Range を逆に引くと、元の範囲に戻る", () => {

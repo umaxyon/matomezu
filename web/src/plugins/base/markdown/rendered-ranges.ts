@@ -20,11 +20,11 @@ function textSpot(el: HTMLElement, at: number): Spot | null {
 
 // 描いた文書 root の上の、当たり hits の Range（blocks は描いた文書のいちばん外のブロック。並びの順に data-markdown-block の要素に当たる）
 export function renderedRanges(
-  root: HTMLElement | null,
+  root: HTMLElement,
   blocks: readonly MarkdownBlock[],
   hits: readonly { start: number; end: number }[],
 ): Range[] {
-  if (!root || hits.length === 0) return []
+  if (hits.length === 0) return []
   const tops = [...root.querySelectorAll<HTMLElement>("[data-markdown-block]")]
   const texts = renderedTexts(root, blocks, tops)
   return hits.flatMap(hit => {
@@ -70,18 +70,18 @@ function renderedTexts(
   })
 }
 
-// 描いた文書 root の上の Range range の字の、原文の [start, end)（字に当たらなければ null）。
+// 描いた文書 root の上の Range range の字の、原文の [start, end)（字に当たらなければ none）。
 // 端が字の外（記号・画像など）にあれば、頭はその後ろの最初の字の頭へ、終わりはその前の最後の字の終わりへ寄せる。置き換え（エスケープ・文字参照など）の中の端は、頭は頭へ、終わりは終わりへ寄せる
 export function renderedSpan(
   root: HTMLElement,
   blocks: readonly MarkdownBlock[],
   range: Range,
-): { start: number; end: number } | null {
+): { start: number; end: number } | "none" {
   const tops = [...root.querySelectorAll<HTMLElement>("[data-markdown-block]")]
   const texts = renderedTexts(root, blocks, tops)
   const start = sourceAt(texts, range.startContainer, range.startOffset, "start")
   const end = sourceAt(texts, range.endContainer, range.endOffset, "end")
-  return start !== null && end !== null && start < end ? { start, end } : null
+  return start !== null && end !== null && start < end ? { start, end } : "none"
 }
 
 // 描いた文書の点（node の offset）の、原文の位置。side は、範囲の頭か終わりか（字の外なら、頭は後ろへ、終わりは前へ寄せる）
