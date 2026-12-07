@@ -22,10 +22,8 @@
   filter: var(--list-shadow);
 }
 /* リスト（台紙）。寸法は size.ts の LIST_LOOK と同じ値にする。
-   台紙の色は、色（--list-mount）を当てていればその色、無ければ塗りにテーマの台紙の色を混ぜた色。台紙の上の文字は --list-ink（無ければテーマの文字の色） */
+   台紙の色（--mount）と台紙の上の文字の色（--ink）は、要素に置いた変数（paint.ts） */
 .list {
-  --mount: var(--list-mount, color-mix(in srgb, var(--list-fill), var(--list-mount-tint) var(--list-mount-mix)));
-  --ink: var(--list-ink, var(--list-text));
   display: flex;
   flex-direction: column;
   box-sizing: border-box;

@@ -19,6 +19,9 @@ const boxed = `{"id":"b1","title":"T","lineup":[{"kind":"page","id":"p1","type":
 // aiRoom は、joinedAIForTest（writerAI）の AI が入るワークルームの id。伝言とマークの送り先に使う
 const aiRoom = "e2e-room"
 
+// 箱 1 つを置いた図面のページの、read_page の描いた色（colors）
+const boxPageColors = `"colors":{"defaults":{"@matomezu/box:shape-nest-box":{"fill":"#ffffff","line":"#cdcdd6","text":"#1b1b1f"}},"shapes":{},"paper":"#ffffff","textColors":{}}`
+
 // putRoom は、ワークルーム room のレコードを置き場所 store に置く（常駐を立てる前に、そこを送り先にしたアノテーションを置くテストの用意）
 func putRoom(t *testing.T, store storage.Storage, room string) {
 	t.Helper()
@@ -120,14 +123,14 @@ func TestAIReadsAnnotations(t *testing.T) {
 	if _, got := send(t, "GET", s.URL+"/api/ai/folder", "", ai); !strings.Contains(got, `{"kind":"book","id":"b1","title":"T","awaiting":1}`) {
 		t.Fatalf("read_folder = %s", got)
 	}
-	if _, got := send(t, "GET", s.URL+"/api/ai/pages/p1", "", ai); !strings.HasPrefix(got, `{"annotations":[`+waiting+`],"entry":{"kind":"book","id":"b1"},"folder":"b1","page":{"kind":"page","id":"p1"`) {
+	if _, got := send(t, "GET", s.URL+"/api/ai/pages/p1", "", ai); !strings.HasPrefix(got, `{"annotations":[`+waiting+`],`+boxPageColors+`,"entry":{"kind":"book","id":"b1"},"folder":"b1","page":{"kind":"page","id":"p1"`) {
 		t.Fatalf("read_page = %s", got)
 	}
-	// 形の描いた位置と大きさ（placed）も添える
+	// 形の描いた位置と大きさ（placed）と、文字が全部は出ない物（truncated）も添える
 	if _, got := send(t, "GET", s.URL+"/api/ai/books/b1", "", ai); !strings.Contains(got, `"placed":{"p1":[{"id":"a","x":40,"y":40,"w":64,"h":64}]}`) {
 		t.Fatalf("read_book placed = %s", got)
 	}
-	if _, got := send(t, "GET", s.URL+"/api/ai/pages/p1", "", ai); !strings.HasSuffix(got, `"placed":[{"id":"a","x":40,"y":40,"w":64,"h":64}],"version":1}`) {
+	if _, got := send(t, "GET", s.URL+"/api/ai/pages/p1", "", ai); !strings.HasSuffix(got, `"placed":[{"id":"a","x":40,"y":40,"w":64,"h":64}],"truncated":[],"version":1}`) {
 		t.Fatalf("read_page placed = %s", got)
 	}
 	if code, _ := send(t, "GET", s.URL+"/api/ai/pages/nothing", "", ai); code != 404 {

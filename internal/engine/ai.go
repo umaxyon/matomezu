@@ -11,11 +11,13 @@ func (e *Engine) AIPlaced(book json.RawMessage) (out json.RawMessage, err error)
 	return json.RawMessage(e.placed(string(book))), nil
 }
 
-// AIPagePlaced は、ページ 1 枚（ブックの中のページでも、ブックの外のページでも）の、形の描いた位置と大きさ（{id, x, y, w, h} の並び。紙の上の左上から）を返す。
-// プレゼンテーションが答えないページ・読めないページなら null（JSON の null）
-func (e *Engine) AIPagePlaced(page json.RawMessage) (out json.RawMessage, err error) {
+// AIPageLook は、ページ 1 枚（ブックの中のページでも、ブックの外のページでも）の、AI に見せる描いた結果を返す（{placed, truncated, colors}）。
+// placed は形の描いた位置と大きさ（{id, x, y, w, h} の並び。紙の上の左上から）、truncated は文字が全部は出ない物（{id, parts} の並び）、
+// colors は描いた色（{defaults, shapes, paper, textColors}）。settings は利用者の設定（文字の色の上書きを読む）。
+// プレゼンテーションが答えない物・読めないページなら、その物は null（JSON の null）
+func (e *Engine) AIPageLook(page, settings json.RawMessage) (out json.RawMessage, err error) {
 	defer e.lock(&err)()
-	return json.RawMessage(e.pagePlaced(string(page))), nil
+	return json.RawMessage(e.pageLook(string(page), string(settings))), nil
 }
 
 // PageWhere は、AI に見せるページの在る所: ページを持つブックの id（ブックの外のページなら空）と、そのブックが直に在るバックヤードの行（無ければ空）と、レコードを引く口。

@@ -158,10 +158,7 @@ export function joinedRich(text: string): RichLine {
   return runsOf(s, 0, s.chars.length)
 }
 
-// 本文を幅 width（px）の 1 行にする（改行は空白にしてつなぐ。収まらない分は … で切る）
-export const oneLineRich = (text: string, width: number, font: Font): RichLine => oneLineRichCut(text, width, font).line
-
-// oneLineRich の 1 行と、収まらずに … で切ったか
+// 本文を幅 width（px）の 1 行にした物（改行は空白にしてつなぐ。収まらない分は … で切る）と、… で切ったか
 export function oneLineRichCut(text: string, width: number, font: Font): { line: RichLine; cut: boolean } {
   const s = joinParagraphs(text)
   const widths = s.chars.map((ch, i) => charWidth(ch, fontOf(font, s.bold[i] as boolean)))

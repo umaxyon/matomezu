@@ -66,6 +66,7 @@ export {
   AlignSchema,
   BODY_MAX,
   bodyText,
+  captionCut,
   captionTextWidth,
   PLACE_LINES,
   richText,

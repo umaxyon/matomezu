@@ -14,8 +14,8 @@ import { openedOf, pageTypeOf, useScope } from "../../../ui/scope"
 import { useCatalog, useMatomezuState } from "../../../ui/store-context"
 import { themeVars } from "../../../ui/theme-vars"
 import { usePage, useShownPage } from "../../../ui/view-hooks"
-import { pageTheme } from "../book-look/look"
-import { themeFits, themesFor } from "../book-look/theme-types"
+import { itemThemeTokens, NO_ITEM_THEME, pageTheme } from "../book-look/look"
+import { themesFor } from "../book-look/theme-types"
 import { resolveTokens } from "../book-look/tokens"
 import { shadeOf, useDarkScheme } from "../book-look/use-dark-scheme"
 import { kit } from "../kit"
@@ -103,9 +103,11 @@ export function useThemeVars(theme: string | typeof NO_THEME, defs: readonly Tok
   const scope = useScope()
   const type = useMatomezuState(s => pageTypeOf(s, scope))
   return useMemo(() => {
-    if (theme === NO_THEME || type === undefined || !themeFits(catalog, type, theme)) return NO_VARS
+    if (theme === NO_THEME || type === undefined) return NO_VARS
+    const tokens = itemThemeTokens(catalog, type, theme, defs)
+    if (tokens === NO_ITEM_THEME) return NO_VARS
     const owners = new Set(defs.map(d => splitId(d.id).owner))
     const [owner] = owners // テーマキーの持ち主（アイテムのプラグイン）は 1 つ
-    return themeVars(resolveTokens(catalog, theme, defs), owners.size === 1 && owner ? owner : undefined)
+    return themeVars(tokens, owners.size === 1 && owner ? owner : undefined)
   }, [catalog, type, theme, defs])
 }
