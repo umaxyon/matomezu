@@ -246,7 +246,7 @@ test("図のページも複製できる: 中の物の id を振り直し、線�
   })
 })
 
-test("スライドのバインダの中は紙と向きがそろう: 足すページ・1 枚だけの変更は今の紙だけ、binder-update は全部のページに 1 回で付ける。別のバインダは別にそろう", () => {
+test("スライドのバインダの中は紙と向きがそろう: 足すページ・1 枚だけの変更は今の紙だけ、binder-update は全部のページに 1 回で付ける。別のバインダは別にそろう。タイプに無い紙の断りは選べる紙と向きを並べる", () => {
   const A4 = "@matomezu/base:a4"
   const paperOf = (b: Book, id: string) => pageOf(b, id)?.paper
   // 今のバインダと違う紙のページは足せず、1 枚だけ別の紙にもできない
@@ -268,8 +268,11 @@ test("スライドのバインダの中は紙と向きがそろう: 足すペー
   expect(other !== false && other.ok && paperOf(other.next, "n1")).toBe("@matomezu/base:ratio-16x9")
   // 何も渡さない・タイプに無い紙は断る
   expect(run(book, BINDER_UPDATE.id, { binder: "f1" })).toMatchObject({ ok: false, reason: "refused" })
-  expect(run(book, BINDER_UPDATE.id, { binder: "f1", paper: "@x:nope" })).toMatchObject({
+  // タイプに無い紙の断りは、選べる紙と向きを並べる
+  expect(run(book, BINDER_UPDATE.id, { binder: "f1", paper: "@x:nope" })).toEqual({
     ok: false,
     reason: "refused",
+    detail:
+      "paper: @x:nope landscape cannot be chosen here (papers: @matomezu/base:a5, @matomezu/base:a4, @matomezu/base:a3, @matomezu/base:letter, @matomezu/base:tabloid, @matomezu/base:ratio-16x9; orientations: portrait, landscape)",
   })
 })
