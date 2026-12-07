@@ -365,7 +365,7 @@ export const ANSWER_SHEET_WITHDRAW = kit.defineAction({
 export const ANSWER_SHEET_FIXED = kit.defineAction({
   id: "answer-sheet-fixed",
   aiDescription:
-    "Say that you have fixed the question of an answer sheet you opened (on.record), which the user asked you to fix by a note or a mark on its pages: the user can answer it again. While the user asks, the user cannot answer the question, and only you can change the contents of its pages (page-update: question, choices, snippets, callouts and detail; not their names or figures, and no page added or removed). Fix all that was asked first, in one call with this if you can. The user's screen does this too when the user stops asking. Refused when the sheet is not being answered, when the user has not asked to fix it, and when you are not the AI that asked.",
+    "Say that you have fixed the question of an answer sheet you opened (on.record), which the user asked you to fix by a note or a mark on its pages: the user can answer it again. While the user asks, the user cannot answer the question, and only you can change the contents of its pages (page-update: question, choices, snippets, callouts, detail and tour; not their names or figures, and no page added or removed). Fix all that was asked first, in one call with this if you can. The user's screen does this too when the user stops asking. Refused when the sheet is not being answered, when the user has not asked to fix it, and when you are not the AI that asked.",
   title: "Say the question is fixed",
   target: ANSWER_SHEET.id,
   args: z.strictObject({}),

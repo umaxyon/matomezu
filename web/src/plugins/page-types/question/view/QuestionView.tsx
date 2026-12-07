@@ -56,7 +56,7 @@ import {
   snippetsOf,
   tourOf,
 } from "../question"
-import { answered } from "./answered"
+import { answered, pickAgain } from "./answered"
 import { CalloutsView } from "./CalloutsView"
 import { FittedScrap } from "./FittedScrap"
 import { QuestionAsker } from "./QuestionAsker"
@@ -174,7 +174,8 @@ function Outline({
 }) {
   const t = useMessages(kit)
   const openPage = useCommand(PAGE_OPEN)
-  const done = (p: ItemPage) => sheet !== NO_ANSWER_SHEET && answered(sheet.answers[p.id])
+  const done = (p: ItemPage) =>
+    sheet !== NO_ANSWER_SHEET && answered(sheet.answers[p.id]) && !pickAgain(p, sheet.answers[p.id])
   return (
     <>
       <nav className={styles.outline} aria-label={t("Questions")}>
@@ -395,8 +396,10 @@ function Review({
   const actions = useActions()
   const openPage = useCommand(PAGE_OPEN)
   const submit = useSubmitAnswers()
-  // 問うた AI に直しを頼んでいる間は、サブミットできない（答えずに閉じるはできる）
-  const canSubmit = useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "submitted" }).ok && sheetTakesAnswers(sheet)
+  // 問うた AI に直しを頼んでいる間と、選び直す問いがある間は、サブミットできない（答えずに閉じるはできる）
+  const again = binder.pages.some(p => pickAgain(p, sheet.answers[p.id]))
+  const canSubmit =
+    useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "submitted" }).ok && sheetTakesAnswers(sheet) && !again
   const canCancel = useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "cancelled" }).ok
   return (
     <>
@@ -409,6 +412,7 @@ function Review({
             const answer = answerIn(sheet.answers[p.id])
             const labels = (choicesOf(p)?.options ?? []).filter(o => answer.chosen?.includes(o.id)).map(o => o.label)
             const none = !answered(answer)
+            const gone = pickAgain(p, answer)
             const count = answer.images?.length ?? 0
             const said =
               answer.text && labels.length > 0
@@ -423,18 +427,19 @@ function Review({
                   type="button"
                   className={styles.row}
                   data-unanswered={none || undefined}
+                  data-pick-again={gone || undefined}
                   onClick={() => {
                     back()
                     openPage.run(p.id)
                   }}
                 >
                   <span className={styles.rowMark} aria-hidden="true">
-                    {none ? "" : "✓"}
+                    {none || gone ? "" : "✓"}
                   </span>
                   <span className={styles.rowTitle}>{p.title}</span>
                   <span className={styles.rowEdit}>{none ? t("Answer") : t("Edit")}</span>
                   <span className={styles.rowAnswer}>
-                    {none ? t("Not answered") : [said, images].filter(Boolean).join(t(", "))}
+                    {gone ? t("⚠ Pick again") : none ? t("Not answered") : [said, images].filter(Boolean).join(t(", "))}
                   </span>
                 </button>
               </li>

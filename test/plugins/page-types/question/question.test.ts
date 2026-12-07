@@ -89,7 +89,7 @@ function world() {
     return found
   }
   const sheet = (id: string) => w.records[ANSWER_SHEET.id]?.[id] as AnswerSheet
-  return { act, bulk, ai, room, book, sheet, records: () => w.records }
+  return { act, bulk, ai, room, book, sheet, records: () => w.records, annotations: () => w.annotations }
 }
 
 const ONE = {
@@ -328,14 +328,17 @@ test("スニペットは文字どおりに持つ（行頭の空白も文字ど�
     if (found === NO_PAGE) throw new Error("no page")
     return found.page
   }
-  expect(snippetsOf(page())).toEqual([{ text: line, label: "Console に貼る 1 行" }, { text: "ls" }])
+  expect(snippetsOf(page())).toEqual([
+    { id: expect.any(String), text: line, label: "Console に貼る 1 行" },
+    { id: expect.any(String), text: "ls" },
+  ])
   expect(act(ai, ASK, { title: "空", questions: [{ ...NAME, snippets: [{ text: " \n " }] }] }).ok).toBe(false)
   const many = Array.from({ length: MAX_SNIPPETS + 1 }, (_, i) => ({ text: `${i}` }))
   expect(act(ai, ASK, { title: "多い", questions: [{ ...NAME, snippets: many }] }).ok).toBe(false)
   const update = (snippets: unknown) =>
     act(ai, "@matomezu/base:page-update", { fields: { snippets } }, { page: asked.pages[0] })
   expect(update([{ text: "pwd" }]).ok).toBe(true)
-  expect(snippetsOf(page())).toEqual([{ text: "pwd" }])
+  expect(snippetsOf(page())).toEqual([{ id: expect.any(String), text: "pwd" }])
   expect(update(null).ok).toBe(true)
   expect(snippetsOf(page())).toEqual([])
 })
@@ -362,7 +365,10 @@ test("コールアウトは題と種類と文を持つ。2 つまで・同じ種
     if (found === NO_PAGE) throw new Error("no page")
     return found.page
   }
-  expect(calloutsOf(page())).toEqual([plain, warn])
+  expect(calloutsOf(page())).toEqual([
+    { id: expect.any(String), ...plain },
+    { id: expect.any(String), ...warn },
+  ])
   const refused = (callouts: unknown) =>
     expect(act(ai, ASK, { title: "断り", questions: [{ ...NAME, callouts }] }).ok).toBe(false)
   refused([plain, warn, { kind: "info", title: "三", text: "三" }])
@@ -378,7 +384,7 @@ test("コールアウトは題と種類と文を持つ。2 つまで・同じ種
   const update = (callouts: unknown) =>
     act(ai, "@matomezu/base:page-update", { fields: { callouts } }, { page: asked.pages[0] })
   expect(update([warn]).ok).toBe(true)
-  expect(calloutsOf(page())).toEqual([warn])
+  expect(calloutsOf(page())).toEqual([{ id: expect.any(String), ...warn }])
   expect(update(null).ok).toBe(true)
   expect(calloutsOf(page())).toEqual([])
 })
@@ -572,8 +578,8 @@ test("owner を省けば今の作業のブックに、workroom ならワーク�
   expect(act(ai, ASK, { title: "説明つき", questions: [{ ...NAME, detail }] })).toMatchObject({ ok: false })
 })
 
-test("直しを頼まれている間、問うた AI はクエスチョンのフィールドを直し、直し終わったと告げるのを 1 回のバルクで行える", () => {
-  const { act, bulk, ai, room, book, sheet } = world()
+test("直しを頼まれている間、問うた AI はクエスチョンのフィールドを直し、直し終わったと告げるのを 1 回のバルクで行える。ラベルを変えなかった選択肢は id を継ぎ、付けた伝言も残る", () => {
+  const { act, bulk, ai, room, book, sheet, annotations } = world()
   const asked = act(ai, ASK, { title: "相談", questions: [ONE, NAME] }).result as {
     book: string
     binder: string
@@ -601,13 +607,22 @@ test("直しを頼まれている間、問うた AI はクエスチョンのフ�
   )
   expect(noted).toMatchObject({ ok: true })
   expect(sheet(id).fixRequested).toBe(true)
-  const fix = { question: "次のどちら？\n- 左\n- 右", choices: ONE.choices }
+  const fix = {
+    question: "次のどちら？\n- 左\n- 奥",
+    choices: { pick: "one", options: [{ label: "左" }, { label: "奥" }] },
+  }
   const done = bulk(ai, [
-    { action: "@matomezu/base:page-update", args: { fields: fix }, on: { page: asked.pages[1] } },
+    { action: "@matomezu/base:page-update", args: { fields: fix }, on: { page: asked.pages[0] } },
     { action: "@matomezu/base:answer-sheet-fixed", args: {}, on: { record: id } },
   ])
   expect(done.ok).toBe(true)
   expect(sheet(id).fixRequested).toBeUndefined()
+  const fixed = findPage(book(asked.book), asked.pages[0])
+  if (fixed === NO_PAGE) throw new Error("no page")
+  const options = (fixed.page as unknown as { choices: { options: { id: string; label: string }[] } }).choices.options
+  expect(options[0]).toMatchObject({ id: choice, label: "左" })
+  expect(options[1]?.id).not.toBe(choice)
+  expect(annotations()[asked.pages[0]]).toEqual([expect.objectContaining({ anchors: [choice] })])
 })
 
 test("問いにツアーを付けられる。機能台帳に無いランドマークと、ページを言わずに物を指すスポットは断る。page-update で替え、null で外す", () => {
@@ -642,4 +657,51 @@ test("問いにツアーを付けられる。機能台帳に無いランドマ�
   expect(update([{ text: "無い部品", landmark: "@matomezu/base:nothing" }]).ok).toBe(false)
   expect(update(null).ok).toBe(true)
   expect(tourOf(page())).toEqual([])
+})
+
+test("スニペットとコールアウトにも id を振り、直すときは同じ文（コールアウトは種類と文）の物が id を継ぐ。名前は、選択肢はラベル・スニペットは見出し（無ければ文）・コールアウトは題", () => {
+  const { act, ai, book } = world()
+  const asked = act(ai, ASK, {
+    title: "相談",
+    questions: [
+      {
+        ...ONE,
+        snippets: [{ text: "npm i", label: "入れる" }, { text: "npm t" }],
+        callouts: [{ kind: "warn", title: "注意", text: "消えます" }],
+      },
+    ],
+  }).result as { book: string; pages: [string] }
+  type Parts = {
+    choices: { options: { id: string }[] }
+    snippets: { id: string }[]
+    callouts: { id: string }[]
+  }
+  const parts = () => {
+    const found = findPage(book(asked.book), asked.pages[0])
+    if (found === NO_PAGE) throw new Error("no page")
+    return { page: found.page, ...(found.page as unknown as Parts) }
+  }
+  const before = parts()
+  const labelOf = CORE_CATALOG.pageTypes.get(QUESTION)?.labelOf
+  expect(
+    [before.choices.options[0]?.id, ...before.snippets.map(x => x.id), before.callouts[0]?.id].map(id =>
+      labelOf?.(before.page, id as string),
+    ),
+  ).toEqual(["左", "入れる", "npm t", "注意"])
+  const update = act(
+    ai,
+    "@matomezu/base:page-update",
+    {
+      fields: {
+        snippets: [{ text: "npm i", label: "入れ方" }, { text: "npm test" }],
+        callouts: [{ kind: "warn", title: "気を付けて", text: "消えます" }],
+      },
+    },
+    { page: asked.pages[0] },
+  )
+  expect(update.ok).toBe(true)
+  const after = parts()
+  expect(after.snippets[0]?.id).toBe(before.snippets[0]?.id)
+  expect(after.snippets[1]?.id).not.toBe(before.snippets[1]?.id)
+  expect(after.callouts[0]?.id).toBe(before.callouts[0]?.id)
 })

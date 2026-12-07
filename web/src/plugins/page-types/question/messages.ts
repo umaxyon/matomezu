@@ -21,6 +21,10 @@ export const QUESTION_MESSAGES = defineMessages({
     en: "⚠ A choice you picked is gone. Pick again",
     ja: "⚠ 選んでいた選択肢が無くなりました。選び直してください",
   },
+  "⚠ Pick again": {
+    en: "⚠ Pick again",
+    ja: "⚠ 選び直してください",
+  },
   Back: { en: "Back", ja: "戻る" },
   Next: { en: "Next", ja: "次へ" },
   "Check your answers": { en: "Check your answers", ja: "答えを確かめる" },

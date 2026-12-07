@@ -301,3 +301,13 @@ test("選んでいた選択肢が無くなっていれば（問うた AI が直�
   expect(sheet().answers).toEqual({ p1: { chosen: ["o1"], text: "メモ" } })
   expect(screen.queryByText("⚠ 選んでいた選択肢が無くなりました。選び直してください")).toBeNull()
 })
+
+test("確かめの画面では、選んでいた選択肢が無くなった問いの行は ✓ を外して「選び直してください」を出し、サブミットを押せない", () => {
+  setup({ s1: { ...answering.s1, answers: { p1: { chosen: ["gone"] } } } })
+  fireEvent.click(screen.getByRole("button", { name: "次へ" }))
+  fireEvent.click(screen.getByRole("button", { name: "次へ" }))
+  expect(screen.getByText("答えを確かめる")).toBeTruthy()
+  expect(screen.getByText("⚠ 選び直してください")).toBeTruthy()
+  expect(document.querySelector("[data-pick-again] [aria-hidden]")?.textContent).toBe("")
+  expect((screen.getByRole("button", { name: "サブミット" }) as HTMLButtonElement).disabled).toBe(true)
+})

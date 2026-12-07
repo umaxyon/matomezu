@@ -40,12 +40,18 @@ export const sheetAwaits = (sheet: Pick<AnswerSheet, "state">): boolean => sheet
 export const sheetTakesAnswers = (sheet: Pick<AnswerSheet, "state" | "fixRequested">): boolean =>
   sheetAwaits(sheet) && sheet.fixRequested !== true
 
+// 利用者が直しを頼んでいるシートの行に足す文
+const FIX_ASKED =
+  " (the user asks you to fix it: see the notes and marks to you on its pages, fix it and then call answer-sheet-fixed)"
+
 // 参加した AI に添える、ワークルーム workroom が開いて答えを待つシートの文（読み口 read から。無ければ undefined）
 function awaitingSheetsText(workroom: string, read: RecordReader): string | undefined {
   const lines = read.find(kit.name("answer-sheet"), [{ key: "workroom", eq: workroom }]).flatMap(r => {
     const sheet = AnswerSheetSchema.safeParse(r).data
     return sheet && sheetAwaits(sheet)
-      ? [`- sheet ${idInText(sheet.id)}: question binder ${idInText(sheet.binder)} in book ${idInText(sheet.book)}`]
+      ? [
+          `- sheet ${idInText(sheet.id)}: question binder ${idInText(sheet.binder)} in book ${idInText(sheet.book)}${sheet.fixRequested ? FIX_ASKED : ""}`,
+        ]
       : []
   })
   return lines.length > 0
