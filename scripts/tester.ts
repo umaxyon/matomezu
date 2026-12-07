@@ -10,7 +10,8 @@
 //   2. 落としたと決めたマージ（状態の red）が期限（決めてから DEADLINE_HOURS 時間か、上に DEADLINE_STACK 件積まれた）を過ぎていれば、
 //      integration にそのマージを戻すコミットを積み、reverted を書き出す。戻せなければ red に stuck の印を付けて残し、stuck を書き出す
 //      （戻し直さない。main_manager が直すか戻して、先頭で通れば消える）
-//   3. integration の先頭が前に流した先頭と同じなら、動くか期限が来るまで待つ
+//   3. プロジェクト用語集が変わっていれば、integration に書き出しを積む（glossary-export.ts）。書き出しだけではテストを流さず、bisect の地点にもしない。
+//      integration の先頭が前に流した先頭と同じなら、動くか期限が来るまで待つ
 //   4. 先頭が動いて新しい頼みが入っていれば、テストの前に integrated だけを書き出して終わる（チケットをテスト中へ）。テストは次の回
 //   5. テストのロック（queueLock）を持って、先頭で全部のテストを流す（merge-queue.ts の testAll。落ちたテストは 1 回流し直す）
 //   6. 流し直しても落ちた物（本物）が無ければ、mainLock を持って main を先頭まで ff し、push と作り直しをして passed を書き出す。
@@ -31,6 +32,7 @@ import { spawn, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { commonDir, fastForward, git, type Pushed, pushMain, short, withLock, withMainLock } from "./git-main"
+import { exportGlossary } from "./glossary-export"
 import {
   type Addressee,
   advance,
@@ -44,6 +46,7 @@ import {
   pushIntegration,
   refOf,
   revertOnto,
+  tipToTest,
 } from "./integration"
 import { adoptEvery, inSlice, inTestsSlice, sliceReady } from "./mem-cap"
 import {
@@ -119,6 +122,8 @@ export type TesterState = {
   ownerless?: { since: string; unrun: Unrun[]; told?: true }
   // 流しきれなかった先頭と、流し直す時刻
   retry?: { tip: string; at: string }
+  // プロジェクト用語集を書き出せない理由（書き出せるか、違いが無くなったら消す）。told は unexported を書き出した印
+  unexported?: { why: string; told?: true }
 }
 
 // 流しきれなかった段（step）と理由とログ
@@ -183,6 +188,8 @@ export type TesterReport = {
   flakyAgain?: Failure[]
   // main に入った物が指摘改善事例を変えた（main_manager に知らせる）
   cases?: boolean
+  // プロジェクト用語集を書き出せなかった理由（main_manager に回す。続く間は 1 度だけ出す）
+  unexported?: string
   pushed?: Pushed
   rebuilt?: string[]
   // main-side の理由
@@ -487,7 +494,9 @@ async function onceLocked(o: TesterOptions, d: TesterDeps): Promise<TesterReport
   // integrated の始まり。main はこの回で進むので、始めの main で決める
   const from = git(o.main, "rev-parse", "refs/heads/main")
   const integratedAt = (tip: string) => {
-    const since = state.reported && isAncestor(o.main, state.reported, tip) ? state.reported : from
+    // テストする先頭は、書き出し終えた先頭の下のことがある（上に用語集の書き出しが積まれたとき）。そのときは新しい頼みは無い
+    const told = state.reported
+    const since = told && (isAncestor(o.main, told, tip) || isAncestor(o.main, tip, told)) ? told : from
     return tip ? entriesBetween(o.main, since, tip).filter(isRequest).map(sentOf) : []
   }
   const waited = await waitTip(o, d, state)
@@ -499,6 +508,8 @@ async function onceLocked(o: TesterOptions, d: TesterDeps): Promise<TesterReport
   const tip = refOf(o.main, INTEGRATION_REF) ?? ""
   const integrated = integratedAt(tip)
   state.reported = tip || state.reported
+  const unexported = state.unexported && !state.unexported.told ? state.unexported.why : undefined
+  if (state.unexported) state.unexported.told = true
   saveState(common, state)
   return {
     kind: decided.kind,
@@ -506,6 +517,7 @@ async function onceLocked(o: TesterOptions, d: TesterDeps): Promise<TesterReport
     integration: tip,
     main: git(o.main, "rev-parse", "refs/heads/main"),
     integrated,
+    ...(unexported !== undefined ? { unexported } : {}),
     ...(state.mainSide.length > 0 && decided.kind !== "passed" ? { mainSide: state.mainSide } : {}),
     ...decided.rest,
   }
@@ -522,11 +534,18 @@ type Waited =
 // 流しきれなかった先頭は、流し直す時刻が来るまで待つ
 async function waitTip(o: TesterOptions, d: TesterDeps, state: TesterState): Promise<Waited> {
   for (;;) {
-    const tip = refOf(o.main, INTEGRATION_REF)
-    if (!tip) return { kind: "stop", why: "integration が無い（merge-request.ts が初めの頼みで作る）" }
+    try {
+      exportGlossary(o.main, o.push)
+      delete state.unexported
+    } catch (e) {
+      state.unexported ??= { why: e instanceof Error ? e.message : String(e) }
+    }
+    const head = refOf(o.main, INTEGRATION_REF)
+    if (!head) return { kind: "stop", why: "integration が無い（merge-request.ts が初めの頼みで作る）" }
     const main = git(o.main, "rev-parse", "refs/heads/main")
-    if (!isAncestor(o.main, main, tip))
+    if (!isAncestor(o.main, main, head))
       return { kind: "stop", why: "main が integration の祖先でない（main が integration の外で動いた）" }
+    const tip = tipToTest(o.main, main, head)
     const entries = entriesBetween(o.main, main, tip)
     const now = d.now()
     const due = state.red
@@ -586,7 +605,9 @@ async function decide(o: TesterOptions, d: TesterDeps, state: TesterState, w: Wa
       fresh.size > 0
         ? await bisect(
             base,
-            entriesBetween(o.main, base, tip).map(e => e.sha),
+            entriesBetween(o.main, base, tip)
+              .filter(e => !e.exported)
+              .map(e => e.sha),
             [...fresh.keys()],
             d.probeOf(o.queue, logs, fresh),
           )

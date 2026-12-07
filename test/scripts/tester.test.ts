@@ -9,6 +9,7 @@ import {
   advance,
   commitTree,
   ensureIntegration,
+  glossaryMessage,
   INTEGRATION_REF,
   integrateMessage,
   mergeTree,
@@ -357,6 +358,34 @@ test.skipIf(noFlock)("落ちの段が流れなかった回（軽い段が落ち�
       .sort(),
   ).toEqual(["lint", "unit"])
 })
+
+test.skipIf(noFlock)(
+  "用語集の書き出しは、落としたマージに決めず、上に積まれていてもテストする先頭にせず、次の頼みと main に入る",
+  async () => {
+    const r = testerRepo()
+    const exported = () => {
+      const tip = refOf(r.main, INTEGRATION_REF) ?? ""
+      const made = commitTree(r.main, git(r.main, "rev-parse", `${tip}^{tree}`), [tip], glossaryMessage)
+      advance(r.main, made, tip)
+      return made
+    }
+    const t0 = new Date("2026-12-06T00:00:00Z")
+    const first = exported()
+    const m1 = r.request("b1", "bad-x")
+    exported()
+    expect(await r.integrated(t0)).toEqual([m1])
+    const failed = await once(r.o, r.deps(t0))
+    expect(failed.culprits?.map(c => c.merge)).toEqual([m1])
+    // 戻すと、書き出しは残る
+    const later = new Date(t0.getTime() + DEADLINE_HOURS * 3600_000)
+    expect((await once(r.o, r.deps(later))).kind).toBe("reverted")
+    const revert = refOf(r.main, INTEGRATION_REF) ?? ""
+    exported()
+    expect((await once(r.o, r.deps(later))).kind).toBe("passed")
+    expect(git(r.main, "rev-parse", "main")).toBe(revert)
+    expect(git(r.main, "merge-base", "main", first)).toBe(first)
+  },
+)
 
 test("bisect で bun install が落ちた所は、決めずに unrun に返す", async () => {
   const r = await bisect("base", ["p0", "p1", "p2"], ["x"], async () => ({
