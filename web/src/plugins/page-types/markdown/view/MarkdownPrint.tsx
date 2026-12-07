@@ -7,7 +7,13 @@
 import { memo, useLayoutEffect, useMemo, useRef } from "react"
 import { useUserSetting } from "../../../../plugin-api/ui"
 import { lineBreaks, type MarkdownDocument, parseMarkdown, SOFT_BREAK, softBreakOf } from "../../../base"
-import { MarkdownDocumentView, NOT_MEASURED, type PrintMeasureProps, type PrintSheetProps } from "../../../base/ui"
+import {
+  drawnScaleOf,
+  MarkdownDocumentView,
+  NOT_MEASURED,
+  type PrintMeasureProps,
+  type PrintSheetProps,
+} from "../../../base/ui"
 import { cutSheets, isImageBlock, type MeasuredBlock, pageText, type SheetCut } from "../print"
 import styles from "./MarkdownView.module.css"
 
@@ -77,7 +83,7 @@ function documentOf(page: string, text: string): MarkdownDocument {
 // 位置は article の中身の上端（上の余白 top の下）から。行の途中で切ってよい所は、表は行の下端、ほかは字の行の下端（Range の行の四角）
 // 描いた所が縮めて見せる所（サンプルの縮図など）でも、紙の上の長さで測る（見えている四角を縮めの倍率で割る）
 function measureBlocks(el: HTMLElement, document: MarkdownDocument, top: number, end: number): MeasuredBlock[] {
-  const scale = scaleOf(el)
+  const scale = drawnScaleOf(el)
   const base = el.getBoundingClientRect().top / scale + top
   const at = (b: HTMLElement) => b.getBoundingClientRect().top / scale - base
   // 字の行と中の要素の箱（表の行・セル・画像など）の四角から、どれにもまたがれていない下端（base の lineBreaks）
@@ -109,9 +115,6 @@ function measureBlocks(el: HTMLElement, document: MarkdownDocument, top: number,
   return blocks
 }
 
-// 要素 el が見えている大きさと、紙の上の大きさの比（外で縮めて見せていなければ 1）
-const scaleOf = (el: HTMLElement): number => el.getBoundingClientRect().width / el.offsetWidth || 1
-
 const SHRINK_ROUNDS = 5 // 画像を縮めて測り直す回数の上限（縮めた画像は次には入るので、たいてい 1・2 回で済む）
 
 export const MarkdownMeasure = memo(function MarkdownMeasure({ page, paper, report }: PrintMeasureProps) {
@@ -141,7 +144,7 @@ export const MarkdownMeasure = memo(function MarkdownMeasure({ page, paper, repo
           const b = blockElements(el)[s.block]
           const img = b?.querySelector("img")
           const gap =
-            b && img ? (b.getBoundingClientRect().height - img.getBoundingClientRect().height) / scaleOf(el) : 0
+            b && img ? (b.getBoundingClientRect().height - img.getBoundingClientRect().height) / drawnScaleOf(el) : 0
           shrinks.set(s.block, Math.max(1, s.height - gap))
         }
         applyShrinks(el, zooms, shrinks)
