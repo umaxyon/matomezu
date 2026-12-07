@@ -79,7 +79,8 @@ function TourView({ run }: { run: TourRun }) {
         target={target}
         focus={next}
         onEscape={() => setAsking(true)}
-        keys={{ ArrowLeft: prev, ArrowRight: forward }}
+        onPrev={prev}
+        onNext={forward}
       >
         {pointed => (
           <div className={styles.bubble}>
