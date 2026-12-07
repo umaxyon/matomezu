@@ -1,5 +1,6 @@
 // スクリーン「用語提案」を描く: 帯（題と閉じる）の下に、左は確かめ待ちの語の一覧（古い順）、右は選んだ語（ProposalDetail.tsx）。
-// 選んだ語が決まって一覧から消えると、その場所に来た次の語を選ぶ（末尾だったら 1 つ前）
+// 選んだ語が決まって一覧から消えると、その場所に来た次の語を選ぶ（末尾だったら 1 つ前）。
+// そうして語が入れ替わった直後は、右を押せなくする（二度押しの 2 回目で、次の語まで決めないため）
 import { useEffect, useState } from "react"
 import { NO_BOOK, pagesOf } from "../../../../plugin-api"
 import {
@@ -19,6 +20,9 @@ import { TERM_PROPOSAL, waitingItems, wordOf } from "../proposal"
 import { TERM_PROPOSALS_SCREEN } from "../screen"
 import { CHANGE_TITLES, ProposalDetail, useSource } from "./ProposalDetail"
 import styles from "./ProposalsScreen.module.css"
+
+// 語が入れ替わってから、右を押せなくしておく時間（ミリ秒。ダブルクリックの間隔）
+const PAUSE_MS = 500
 
 // プロジェクト project の用語集のページ（中身が届くまでと、無ければ undefined）。描いている間、ブックの中身を持つ
 function useGlossaryOf(project: string): Readonly<Record<string, unknown>> | undefined {
@@ -41,12 +45,20 @@ export function ProposalsScreen() {
     ...r,
     key: `${r.proposal.id}:${r.item.id}`,
   }))
-  const [picked, setPicked] = useState({ key: "", index: 0 })
+  const [picked, setPicked] = useState({ key: "", index: 0, paused: false })
   const found = rows.findIndex(r => r.key === picked.key)
   const index = found >= 0 ? found : Math.min(picked.index, rows.length - 1)
   const selected = rows[index]
   // 選んでいる語とその場所を覚える（消えたときに、場所で次の語を選ぶ）
-  if (selected && (selected.key !== picked.key || index !== picked.index)) setPicked({ key: selected.key, index })
+  if (selected && (selected.key !== picked.key || index !== picked.index))
+    setPicked({ key: selected.key, index, paused: found >= 0 ? picked.paused : picked.key !== "" })
+  const { key, paused } = picked
+  // biome-ignore lint/correctness/useExhaustiveDependencies(key): 続けて入れ替わったら、測り直す
+  useEffect(() => {
+    if (!paused) return
+    const timer = setTimeout(() => setPicked(now => ({ ...now, paused: false })), PAUSE_MS)
+    return () => clearTimeout(timer)
+  }, [key, paused])
   return (
     <div className={styles.screen}>
       <div className={styles.band}>
@@ -65,7 +77,7 @@ export function ProposalsScreen() {
                 type="button"
                 className={styles.row}
                 aria-current={r === selected}
-                onClick={() => setPicked({ key: r.key, index: i })}
+                onClick={() => setPicked({ key: r.key, index: i, paused: false })}
               >
                 <span className={styles.rowWord}>
                   <span className={styles.change}>{t(CHANGE_TITLES[r.item.change])}</span>
@@ -77,7 +89,11 @@ export function ProposalsScreen() {
               </button>
             ))}
           </nav>
-          <ProposalDetail key={selected.key} proposal={selected.proposal} item={selected.item} page={page} />
+          <fieldset className={styles.details} disabled={paused}>
+            {rows.map(r => (
+              <ProposalDetail key={r.key} proposal={r.proposal} item={r.item} page={page} shown={r === selected} />
+            ))}
+          </fieldset>
         </div>
       ) : (
         <p className={styles.none}>{t("Nothing to decide")}</p>

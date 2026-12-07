@@ -1,5 +1,6 @@
 // スクリーン「用語提案」の右: 選んだ語の値（意味・分類か代わり）・理由・今の行（直す・外すとき）・出した時の字面の当たりと、「採用する」「修正」「断る」。
-// 「修正」で値の所だけが入力Form になり（外す提案には出さない）、「断る」で理由（任意）の入力Form が出る。修正している間は、提案に編集ロックを掛ける
+// 「修正」で値の所だけが入力Form になり（外す提案には出さない）、「断る」で理由（任意）の入力Form が出る。見せて修正している間は、提案に編集ロックを掛ける。
+// 選んでいない語（shown でない）は、修正か断る入力Form を出していれば隠して描き続け（書きかけを残す）、ほかは描かない
 import { type ReactNode, useId, useState } from "react"
 import type { MessageKey } from "../../../../plugin-api"
 import { useActions, useCoreCatalog, useMessages, useUnfinishedText } from "../../../../plugin-api/ui"
@@ -39,9 +40,11 @@ export function ProposalDetail({
   proposal,
   item,
   page,
+  shown,
 }: {
   proposal: TermProposal
   item: ProposalItem
+  shown: boolean
   page: Readonly<Record<string, unknown>> | undefined
 }) {
   const t = useMessages(kit)
@@ -51,12 +54,13 @@ export function ProposalDetail({
   const [mode, setMode] = useState<"read" | "change" | "decline">("read")
   const [refused, setRefused] = useState<MessageKey | null>(null)
   const [sending, setSending] = useState(false)
-  useRecordEditLock(TERM_PROPOSAL.id, mode === "change" ? [proposal.id] : [])
+  useRecordEditLock(TERM_PROPOSAL.id, shown && mode === "change" ? [proposal.id] : [])
   const terms = page ? termsOf(page) : []
   const rowId = "row" in item ? item.row : undefined
   const row = terms.find(r => r.id === rowId)
   const gone = page !== undefined && rowId !== undefined && row === undefined
   const value = adoptedValue(item, row)
+  const at = { proposal: proposal.id, item: item.id }
   const ready = page !== undefined && !gone && !sending
 
   const failed = (done: Parameters<typeof refusalMessage>[1]) =>
@@ -78,10 +82,12 @@ export function ProposalDetail({
     if (!done.ok) failed(done)
     return done.ok
   }
-  const decline = (reason: string) => {
+  const decline = (reason: string): boolean => {
     const done = perform(TERM_DECLINE.id, { item: item.id, reason }, { record: proposal.id })
     if (!done.ok) failed(done)
+    return done.ok
   }
+  if (!shown && mode === "read") return null
   const below = (
     <>
       <Line label={t("Reason")} text={item.reason} />
@@ -99,7 +105,7 @@ export function ProposalDetail({
     </>
   )
   return (
-    <section className={styles.detail} aria-label={wordOf(item)}>
+    <section className={styles.detail} hidden={!shown} aria-label={wordOf(item)}>
       <h3 className={styles.word}>
         <span className={styles.change}>{t(CHANGE_TITLES[item.change])}</span>
         <EmojiText text={wordOf(item)} />
@@ -109,7 +115,7 @@ export function ProposalDetail({
       </h3>
       {mode === "change" && value ? (
         <ChangeForm
-          at={{ proposal: proposal.id, item: item.id }}
+          at={at}
           value={value}
           categories={categoriesOf(terms)}
           ready={ready}
@@ -123,7 +129,7 @@ export function ProposalDetail({
           {value ? <Value value={value} /> : null}
           {below}
           {mode === "decline" ? (
-            <DeclineForm onDecline={decline} onStop={() => to("read")} />
+            <DeclineForm at={at} onDecline={decline} onStop={() => to("read")} />
           ) : (
             <div className={styles.buttons}>
               <ActionButton primary disabled={!ready} onClick={() => adopt()}>
@@ -218,11 +224,24 @@ function ChangeForm({
   const t = useMessages(kit)
   const form = useId()
   const banned = "word" in value
-  const [word, setWord] = useState(banned ? value.word : value.term)
-  const [category, setCategory] = useState(banned ? "" : value.category)
   const on = { record: { kind: TERM_PROPOSAL.id, id: at.proposal } }
   const saved = banned ? value.instead : value.meaning
-  const [text, setText, settle] = useUnfinishedText(kit, { on, form: `change:${at.item}` }, saved)
+  const [word, setWord, settleWord] = useUnfinishedText(
+    kit,
+    { on, form: `change-word:${at.item}` },
+    banned ? value.word : value.term,
+  )
+  const [text, setText, settleText] = useUnfinishedText(kit, { on, form: `change:${at.item}` }, saved)
+  const [category, setCategory, settleCategory] = useUnfinishedText(
+    kit,
+    { on, form: `change-category:${at.item}` },
+    banned ? "" : value.category,
+  )
+  const settle = () => {
+    settleWord()
+    settleText()
+    settleCategory()
+  }
   const filled = ready && word.trim() !== ""
   const adopt = async () => {
     const as: Adopted = banned
@@ -267,12 +286,25 @@ function ChangeForm({
   )
 }
 
-function DeclineForm({ onDecline, onStop }: { onDecline: (reason: string) => void; onStop: () => void }) {
+// 断る理由の入力Form（onDecline は、断れたかを答える）
+function DeclineForm({
+  at,
+  onDecline,
+  onStop,
+}: {
+  at: { proposal: string; item: string }
+  onDecline: (reason: string) => boolean
+  onStop: () => void
+}) {
   const t = useMessages(kit)
   const form = useId()
-  const [reason, setReason] = useState("")
+  const on = { record: { kind: TERM_PROPOSAL.id, id: at.proposal } }
+  const [reason, setReason, settle] = useUnfinishedText(kit, { on, form: `decline:${at.item}` }, "")
+  const decline = () => {
+    if (onDecline(reason.trim())) settle()
+  }
   return (
-    <Form id={form} ready onSubmit={() => onDecline(reason.trim())}>
+    <Form id={form} ready onSubmit={decline}>
       <Field label={t("Reason (optional)")}>
         {id => (
           <TextField
@@ -288,7 +320,14 @@ function DeclineForm({ onDecline, onStop }: { onDecline: (reason: string) => voi
         <ActionButton form={form} danger>
           {t("Decline")}
         </ActionButton>
-        <ActionButton onClick={onStop}>{t("Stop changing")}</ActionButton>
+        <ActionButton
+          onClick={() => {
+            settle()
+            onStop()
+          }}
+        >
+          {t("Stop changing")}
+        </ActionButton>
       </div>
     </Form>
   )

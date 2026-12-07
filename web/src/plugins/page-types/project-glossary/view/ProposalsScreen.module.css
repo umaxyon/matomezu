@@ -74,13 +74,18 @@
   font-size: 12px;
   font-weight: 400;
 }
-.detail {
-  box-sizing: border-box;
+.details {
   flex: 1;
   min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  border: none;
+}
+.detail {
+  box-sizing: border-box;
   max-width: 800px;
   padding: 16px 24px 32px;
-  overflow: auto;
 }
 .word {
   margin: 0 0 12px;

@@ -158,6 +158,59 @@ test("題の行の確かめ待ちから用語提案のスクリーンを開き�
   await expect(page.getByRole("button", { name: /確かめ待ち/ })).toHaveCount(0)
 })
 
+test("用語提案の書きかけは語ごとに残り、「採用する」「断る」を二度押ししても次の語は決まらない", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const project = await newProject(page)
+  await proposeTerms(page, project, ["甲語", "乙語", "丙語"].map(added))
+  const info = await openProjectInfo(page)
+  await info.getByRole("button", { name: project.name }).dblclick()
+  await page.getByRole("tab", { name: GLOSSARY_TAB }).click()
+  await page.getByRole("button", { name: "確かめ待ち 3 →" }).click()
+  const detail = (word: string) => page.getByRole("region", { name: word, exact: true })
+  const list = page.getByRole("navigation", { name: /確かめ待ち/ })
+  const button = (word: string, name: string) => detail(word).getByRole("button", { name })
+
+  // 別の語を見て戻っても、修正と断る理由の書きかけが残り、ほかの語には出ない
+  await button("甲語", "修正").click()
+  await detail("甲語").getByRole("textbox", { name: "用語" }).fill("直した語")
+  await detail("甲語").getByRole("combobox", { name: "分類" }).fill("直した分類")
+  await list.getByRole("button", { name: "乙語" }).click()
+  await button("乙語", "修正").click()
+  await expect(detail("乙語").getByRole("textbox", { name: "用語" })).toHaveValue("乙語")
+  await button("乙語", "やめる").click()
+  await button("乙語", "断る").click()
+  await detail("乙語").getByRole("textbox", { name: "理由（任意）" }).fill("書きかけ")
+  await list.getByRole("button", { name: "甲語" }).click()
+  await expect(detail("甲語").getByRole("textbox", { name: "用語" })).toHaveValue("直した語")
+  await expect(detail("甲語").getByRole("combobox", { name: "分類" })).toHaveValue("直した分類")
+  // 窓を読み直しても、入力Form を開くと戻る
+  await page.reload()
+  await button("甲語", "修正").click()
+  await expect(detail("甲語").getByRole("textbox", { name: "用語" })).toHaveValue("直した語")
+  await expect(detail("甲語").getByRole("combobox", { name: "分類" })).toHaveValue("直した分類")
+  await button("甲語", "やめる").click()
+  await list.getByRole("button", { name: "乙語" }).click()
+  await button("乙語", "断る").click()
+  await expect(detail("乙語").getByRole("textbox", { name: "理由（任意）" })).toHaveValue("書きかけ")
+  await button("乙語", "やめる").click()
+  await list.getByRole("button", { name: "甲語" }).click()
+
+  // 二度押し: 2 回目は、次の語が出た後に同じ場所を押す
+  const pressTwice = async (word: string, name: string, next: string) => {
+    const box = (await button(word, name).boundingBox())!
+    await button(word, name).hover()
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await expect(detail(next)).toBeVisible()
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    // 次の語が押せるようになっても、決まらず、入力Form も出ていない
+    await expect(button(next, "修正")).toBeEnabled()
+  }
+  await pressTwice("甲語", "採用する", "乙語")
+  await button("乙語", "断る").click()
+  await pressTwice("乙語", "断る", "丙語")
+  await expect(list.getByRole("button")).toHaveText([/丙語/])
+})
+
 test("On の用語集は、ビジターの窓の書庫のプロジェクト情報からも見える", async ({ page, newVisitorPage }) => {
   const project = await newProject(page)
   await proposeTerms(page, project, [added("郵便")])
