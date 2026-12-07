@@ -1,6 +1,6 @@
 // ブックの名前のボタン（ウィジェット book-name）: ステージのブックの名前（ブックの外のページを開いていれば、そのページの名前。ブックの外のバインダを開いていれば、そのバインダの名前）を出す。
 // ロック中のブック（ブックの外のページを開いていれば、ロック中のそのページ）は名前の左に鍵を出す（印だけ。外すのは設定のダイアログ）。
-// 鍵と名前の間に、スロット book-name-head に置いたウィジェット（作業しているワークルームの鳥など）を描く。
+// 鍵と名前の間に、スロット book-name-head に置いたウィジェット（作業しているワークルームの鳥など）を、名前の後ろに、スロット book-name-tail に置いたウィジェット（作業のレコードへの半券）を描く。
 // ブックの外のバインダはロックを持たないので、鍵を出さない（ロックしたページは、ページ一覧に鍵を出す）。
 // 乗せるか押すと、下の行の真上に、行の幅いっぱいのフッタメニューが下から上がり、離れると下がる。下の行に置かれていれば、下の行のどこに乗せても出し、
 // 下の行から離れると下がる（フッタメニューは下の行の中に描くので、フッタメニューに乗っている間も下の行に乗っている）。
@@ -24,7 +24,7 @@ import { LockIcon } from "../lock/LockIcon"
 import { OneLineText } from "../text/OneLineText"
 import { useBottomHover } from "../workspace/bottom-hover"
 import styles from "./BookName.module.css"
-import { BOOK_NAME_HEAD } from "./head"
+import { BOOK_NAME_HEAD, BOOK_NAME_TAIL } from "./head"
 
 // 離れてからメニューが下がるまで（ボタンとメニューの間を動く間に下がらないように）
 const LEAVE_MS = 250
@@ -102,6 +102,9 @@ export function BookName() {
         >
           <OneLineText className={styles.triggerText} text={title} />
         </button>
+        <span className={styles.tail}>
+          <Slot name={BOOK_NAME_TAIL} props={{}} />
+        </span>
       </div>
       <FooterMenu
         open={open}

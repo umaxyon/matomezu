@@ -3,7 +3,7 @@
 // 窓が低いと、番号の行のクリックで全画面で開く。書庫の行はクリックで 2 択を出す。「作業ブック」はクリックで右を本文からページの一覧に替え（もう一度押しても閉じない）、ダブルクリックで全画面で開く
 import { expect, test } from "./fixtures"
 import { aiPerform, joinParticipant, userPerform } from "./helpers/ai"
-import { expectHeadAligned } from "./helpers/book-name"
+import { expectHeadAligned, expectTailAligned } from "./helpers/book-name"
 import { openLibraryScreen } from "./helpers/library"
 import { animationsDone } from "./helpers/motion"
 import { onPaper } from "./helpers/paper"
@@ -187,7 +187,7 @@ test("書庫の検索は、チケットの番号と名前・ページの名前�
   await expect(page.getByText("見つける絵").first()).toBeVisible()
 })
 
-test("ワーカーブックの下の行は、名前の枠の中の名前の前に作業しているワークルームの鳥を出し、置き場所の本の絵は出さない。鳥を押すと書庫でその作業机を開いてワーカーブックを選ぶ。指になるのは鳥だけ", async ({
+test("ワーカーブックの下の行は、名前の枠の中の名前の前に作業しているワークルームの鳥を出し、置き場所の本の絵は出さない。鳥を押すと書庫でその作業机を開いてワーカーブックを選ぶ。指になるのは鳥だけ。ワークルーム自身のブックには半券を出さない", async ({
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
@@ -209,9 +209,46 @@ test("ワーカーブックの下の行は、名前の枠の中の名前の前�
   expect(await cursor(page.locator("[data-book-name] button[aria-haspopup]"))).toBe("default")
   await expectHeadAligned(page.locator("[data-book-name]"), birds)
   await expect(page.locator("[data-book-place]")).toHaveCount(0)
+  await expect(page.locator("[data-book-name]").getByRole("button", { name: /へ$/ })).toHaveCount(0)
   await birds.click()
   const desk = page.getByRole("list", { name: "とり の中身" })
   await expect(desk.getByRole("button", { name: "とり", exact: true })).toHaveAttribute("aria-pressed", "true")
+})
+
+test("チケットのワーカーブックの下の行は、名前の枠の中の名前のすぐ後ろに、そのチケットへの半券を出す。押すとチケットスクリーンでそのチケットを開く", async ({
+  page,
+}) => {
+  await page.goto(CONTROL_CENTER_URL)
+  const made = await userPerform(page, "@matomezu/taskboard:project-add", { prefix: "H-" }, undefined, AT_NOW)
+  const added = await userPerform(
+    page,
+    "@matomezu/taskboard:ticket-add",
+    { project: made.result?.project ?? "", name: "半券の行き先", lane: "unsorted", body: "" },
+    undefined,
+    AT_NOW,
+  )
+  const ai = (await joinParticipant(page, "はんけん", { now: NOW })).headers
+  await aiPerform(
+    page,
+    { action: "@matomezu/taskboard:ticket-start", args: {}, on: { record: added.result?.ticket ?? "" } },
+    ai,
+  )
+  const page1 = await aiPerform(
+    page,
+    { action: "@matomezu/base:worker-page-add", args: { type: "@matomezu/drawing:drawing", title: "メモ" } },
+    ai,
+  )
+  expect(page1, JSON.stringify(page1)).toMatchObject({ ok: true })
+  await page.locator("[data-workroom]").filter({ hasText: "はんけん" }).locator("[data-current-line]").dblclick()
+  await expect(page.getByText("メモ").first()).toBeVisible()
+  const frame = page.locator("[data-book-name]")
+  const stub = frame.getByRole("button", { name: "チケット「H-0001」へ", exact: true })
+  await expect(stub).toHaveAttribute("title", "チケット「H-0001」へ")
+  await animationsDone(page)
+  await expectTailAligned(frame, stub)
+  await stub.click()
+  await expect(page.getByRole("region", { name: "チケット" }).first()).toBeVisible()
+  await expect(page.getByText("半券の行き先").first()).toBeVisible()
 })
 
 test("チケットのワーカーブックのページの名前を、チケットの番号で始まる名前に変えようとすると、断りをトーストに出し、ダイアログは開いたまま", async ({
