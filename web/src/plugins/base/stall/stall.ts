@@ -70,7 +70,7 @@ export const userWaitReadsOf = (catalog: CoreCatalog): readonly string[] => [
 ]
 
 // 利用者への待ちを決めるのに要る、常駐だけが知る様子（画面は許可を知らないので askingPermission を false で渡す）
-export type UserWaitFacts = Pick<StallFacts, "pendingMessages" | "askingPermission" | "turnStartedAt">
+type UserWaitFacts = Pick<StallFacts, "pendingMessages" | "askingPermission" | "turnStartedAt">
 
 // 読み口 read から、ワークルーム workroom の参加者の利用者への待ちの並び（facts は常駐だけが知る様子）。待ちの鍵はここだけで作る。
 // 待ち催促の判定と、待ち催促の郵便の画面（今も待っているか）が共に使う
