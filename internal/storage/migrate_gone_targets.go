@@ -10,7 +10,7 @@ const adminSuccessor = "successor"
 
 // dropGoneTargets は、消えたレコードを指したまま残った値を、消えた先の片付けと同じ形に直す（それまでは読む側が「無い」と読み替えていた）:
 // チケットの担当から無いワークルームを、チケットのストーリーから無いストーリーを外し、無いワークルームのカレントワーク（id がワークルームの id）を消し、
-// 無いワークルームを指す管理者の印を後任待ちにする。レコードは種類の表（rec_<n>）か、種類を伝えられる前の表 records に在る。索引キーは、起動で種類を伝えたときに常駐が作り直す
+// 無いワークルームを指す管理者の印を後任待ちにする（by は外す）。レコードは種類の表（rec_<n>）か、種類を伝えられる前の表 records に在る。索引キーは、起動で種類を伝えたときに常駐が作り直す
 func dropGoneTargets(tx *sql.Tx) error {
 	workrooms, err := recordIDs(tx, workroomKind)
 	if err != nil {
@@ -55,7 +55,9 @@ func dropGoneTargets(tx *sql.Tx) error {
 		if json.Unmarshal(body["workroom"], &w) != nil || w == "none" || w == adminSuccessor || workrooms[w] {
 			return false
 		}
+		// 後任待ちは利用者が選んだ物でないので、選んだか（by）は外す
 		body["workroom"] = json.RawMessage(`"` + adminSuccessor + `"`)
+		delete(body, "by")
 		return true
 	})
 }

@@ -19,7 +19,7 @@ func TestGoneTargetsAreDropped(t *testing.T) {
 		`INSERT INTO records VALUES ('@matomezu/base:workroom', 'w2', '{"id":"w2"}', 1, 'x'), ('@matomezu/taskboard:story', 's1', '{"id":"s1"}', 1, 'x')`,
 		`INSERT INTO rec_2 VALUES ('t1', '{"id":"t1","assignees":["w1","gone","w2"],"story":"s1"}', 1, 'x'), ('t2', '{"id":"t2","assignees":["w1"],"story":"gone","locked":true}', 1, 'x'), ('t3', '{"id":"t3","assignees":[]}', 1, 'x')`,
 		`INSERT INTO rec_4 VALUES ('w1', '{"id":"w1","ticket":"t1"}', 1, 'x'), ('gone', '{"id":"gone","ticket":"t1"}', 1, 'x')`,
-		`INSERT INTO records VALUES ('@matomezu/taskboard:current-work', 'gone2', '{"id":"gone2"}', 1, 'x'), ('@matomezu/base:admin-mark', 'admin', '{"id":"admin","workroom":"gone"}', 1, 'x'), ('other', 'gone', '{"id":"gone"}', 1, 'x')`,
+		`INSERT INTO records VALUES ('@matomezu/taskboard:current-work', 'gone2', '{"id":"gone2"}', 1, 'x'), ('@matomezu/base:admin-mark', 'admin', '{"id":"admin","workroom":"gone","by":"user"}', 1, 'x'), ('other', 'gone', '{"id":"gone"}', 1, 'x')`,
 	)
 	db := open(t, path).(*sqliteStorage).db
 	want := map[string]string{

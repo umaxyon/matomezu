@@ -9,7 +9,7 @@ import { rowsHoldTree } from "../core/folders-tree"
 import { outsideUnreadable, rawBooksOf, rowsById } from "../core/folders-unreadable"
 import { translate } from "../core/i18n/i18n"
 import { purgedRows, type RowWrites, settleLibrary, unreadableWarning } from "../core/library-settle"
-import { boundRemovals } from "../core/mediator"
+import { entryGoneChanges } from "../core/mediator"
 import type { RecordChange } from "../core/records"
 import { restoreSettings, type Settings } from "../core/settings"
 import { unreadableOwners } from "../core/unreadable-owners"
@@ -158,11 +158,14 @@ export function purgedRowsOf(of: Assembled, pages: string, folders: string, id: 
   })
 }
 
-// 書く行の変わり writes で完全に消えるページ・フォルダに結び付くレコード（core/mediator/bound-entry.ts）を消す変わり（常駐が同じ書き込みで書く。無ければ空の組）
+// 書く行の変わり writes で完全に消えるページ・フォルダに結び付くレコードを消す変わりと、それを指す値を直す変わり（core/mediator の entryGoneChanges。
+// 常駐が同じ書き込みで書く。無ければ空の組）。直した形が種類の形に合わなければ投げる（その書き込みをしない）
 function boundRecordsOf(catalog: CoreCatalog, writes: RowWrites): { records?: readonly RecordChange[] } {
   const source = hostSource({})
-  const records = source ? boundRemovals(catalog, source, [...writes.removedPages, ...writes.removedFolders]) : []
-  return records.length === 0 ? {} : { records }
+  if (!source) return {}
+  const out = entryGoneChanges(catalog, source, [...writes.removedPages, ...writes.removedFolders])
+  if ("refused" in out) throw new Error(out.refused)
+  return out.changes.length === 0 ? {} : { records: out.changes }
 }
 
 // 書く行の変わり writes を、engine の Output の pages・folders の形にした物（id の順）
