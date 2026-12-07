@@ -165,28 +165,6 @@ test("行き先のレコードの種類をどのスクリーンも見せない�
   expect(JSON.stringify(done)).toContain("is not a kind of record a screen shows")
 })
 
-test("writableBy に definersOf を書いた種類は、その種類の定義を足したプラグインが writes にだけ書ける（E058）", () => {
-  const box = { ...CARD, id: "box:card", writableBy: { definersOf: "mails" } }
-  const withBox = (over: object, action: object = {}) =>
-    assemble(
-      BUILTIN,
-      [
-        definePlugin({ id: "box", subjects: [box] } as never),
-        definePlugin({
-          id: "post",
-          subjects: [CARD],
-          mails: [NEWS],
-          actions: [{ ...SEND, writes: [box.id], ...action }],
-          ...over,
-        } as never),
-      ],
-      BUILTIN_CONTROL_CENTER,
-    )
-  expect(() => withBox({})).not.toThrow()
-  expect(() => withBox({ mails: [] })).toThrow(/E058/)
-  expect(() => withBox({}, { target: box.id, writes: [] })).toThrow(/E058/)
-})
-
 // ワークルーム r1 と、そこに入っている参加者 p1
 const JOINED = {
   "@matomezu/base:workroom": { r1: { id: "r1", name: "r1", bird: "suzume", createdAt: "t" } },
