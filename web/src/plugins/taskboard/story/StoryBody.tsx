@@ -1,10 +1,12 @@
 // ストーリーの本文（ストーリーの地図の右の枠）: ふだんは Markdown として描いたラベルと鉛筆のボタンで、鉛筆を押すと原文の入力Form になる。
-// 入力Form を離れると、使う側が片付け（onBlur）、ラベルに戻る。直せないときは鉛筆を出さない
+// 入力Form を離れると、使う側が片付け（onBlur）、ラベルに戻る。直せないときは鉛筆を出さない。
+// 見出しの右に、プロンプトのボタン（書いてあれば印を付ける。押すとプロンプトのダイアログを開く）と、その働きを出す「？」を置く（prompt を渡したときだけ）
 import { useState } from "react"
 import { useMessages, useUserSetting } from "../../../plugin-api/ui"
 import {
   controlClass,
   Field,
+  HelpButton,
   IconButton,
   MarkdownDocumentView,
   markdownDocumentOnSkin,
@@ -22,6 +24,7 @@ export function StoryBody({
   onFocus,
   onBlur,
   onChange,
+  prompt,
 }: {
   of: string // 読んだ物を預ける先の名前（ストーリーの id など）
   value: string
@@ -29,6 +32,7 @@ export function StoryBody({
   onFocus: () => void
   onBlur: () => void
   onChange: (body: string) => void
+  prompt?: { written: boolean; onOpen: () => void } // 登録したストーリーで、プロンプトを書けるときだけ
 }) {
   const t = useMessages(kit)
   const [writing, setWriting] = useState(false)
@@ -41,7 +45,29 @@ export function StoryBody({
       </IconButton>
     ) : null
   return (
-    <Field label={t("Story body")} aside={pencil}>
+    <Field
+      label={t("Story body")}
+      aside={
+        <span className={styles.bodyAside}>
+          {prompt ? (
+            <>
+              <button
+                type="button"
+                className={styles.promptButton}
+                aria-label={t("Write the story prompt")}
+                onClick={prompt.onOpen}
+              >
+                <PencilIcon />
+                {t("Prompt")}
+                {prompt.written ? <span className={styles.promptMark} title={t("The story has a prompt")} /> : null}
+              </button>
+              <HelpButton text={t("What the story prompt does")} label={t("Story prompt")} />
+            </>
+          ) : null}
+          {pencil}
+        </span>
+      }
+    >
       {id =>
         writing ? (
           <TextArea

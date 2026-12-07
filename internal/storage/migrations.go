@@ -304,6 +304,8 @@ var migrations = []string{
 	`SELECT 1;`,
 	// 管理者のブック（管理者ノート）と、プロジェクトごとのプロジェクト情報のブックのプロジェクトの管理者ノートを足す（Go の移し替え。migrate_admin_notes.go）
 	`SELECT 1;`,
+	// ストーリーに、プロンプト（prompt）を戻す（Go の移し替え。migrate_story_prompt.go）
+	`SELECT 1;`,
 }
 
 // goMigrations は、SQL だけでは書けない移し替え（JSON の中をたどる物）。鍵は migrations の番号（0 から）で、その SQL を行ったあと、同じトランザクションの中で行う
@@ -351,6 +353,7 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 	66: receiptsHoldQuestionPages,
 	67: sheetsHoldPageType,
 	68: addAdminNotes,
+	69: addStoryPrompt,
 }
 
 // DataVersion は、この matomezu が書くデータの形の番号（移し替えの数）

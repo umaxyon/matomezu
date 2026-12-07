@@ -195,6 +195,45 @@
   border-color: var(--skin-success);
   color: var(--skin-success);
 }
+/* 本文の見出しの右（プロンプトのボタン・？・鉛筆） */
+.bodyAside {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.promptButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--skin-border);
+  border-radius: 4px;
+  background: var(--skin-surface);
+  color: var(--skin-text);
+  font-size: 12px;
+  cursor: pointer;
+}
+.promptButton:hover {
+  background: var(--skin-btn-hover);
+}
+/* プロンプトが書いてあるときの印 */
+.promptMark {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--skin-accent);
+}
+/* プロンプトのダイアログ */
+.promptLead {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--skin-text-muted);
+}
+.promptText {
+  width: 100%;
+  min-height: 180px;
+  resize: vertical;
+}
 .sideBody {
   min-height: 180px;
   resize: vertical;

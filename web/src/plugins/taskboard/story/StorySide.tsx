@@ -1,6 +1,7 @@
 // ストーリーの地図で選んだ物の枠（ストーリーの地図の右）。
 // ストーリーなら: 番号・様子（開始前・進行中・終了）と［終了させる］か［再開］・名前・期限・本文・進捗（レーンごとの枚数の円グラフと、完了の数）・［ボード表示］・消す（ごみ箱のアイコン）。
 // 未登録のストーリーカードなら: 名前・期限・本文・消す。
+// 本文の見出しの右に、ストーリープロンプトのボタン（ダイアログで書く。利用者だけ。未登録のストーリーカードには出さない）。
 // 期限は、名前の横のカレンダーで選び、選んだ日を右に出す（選んだときに直す。消すのはカレンダーの側で）。
 // ほかの入力Formは、離れたときに変わっていれば、ストーリーならその入力Formだけを直すアクションを、未登録のストーリーカードならその値でストーリーを足すアクションを 1 回行う（名前を空にして離れたら、元の名前に戻す）。
 // 入力している入力Formは、ほかで同じストーリーが直されても書き換えない（離れたときに、その入力Formの今の値を入れ直す）。断られたら枠の中に出す
@@ -11,7 +12,8 @@ import { CalendarIcon } from "../icons"
 import { kit } from "../kit"
 import { PROJECT, type Project } from "../project"
 import type { Ticket } from "../ticket"
-import { STORY_ADD, STORY_CLOSE, STORY_REMOVE, STORY_REOPEN, STORY_UPDATE } from "./actions"
+import { STORY_ADD, STORY_CLOSE, STORY_PROMPT, STORY_REMOVE, STORY_REOPEN, STORY_UPDATE } from "./actions"
+import { STORY_PROMPT_DIALOG } from "./dialog"
 import { StoryBody } from "./StoryBody"
 import styles from "./StoryMap.module.css"
 import { StoryProgress } from "./StoryProgress"
@@ -68,6 +70,7 @@ export function StorySide({
   const canSwitch = switching.ok
   const canRemove = removing.ok
   const canEdit = story ? canUpdate : canAdd
+  const canPrompt = useAllowedOn(STORY_PROMPT.id, { prompt: "" }, on).ok
 
   // 入力していない入力Formは、レコードの今の値にそろえる
   useEffect(() => {
@@ -161,6 +164,14 @@ export function StorySide({
         onFocus={() => setEditing("body")}
         onBlur={() => leave("body")}
         onChange={body => setDraft(d => ({ ...d, body }))}
+        prompt={
+          story && canPrompt
+            ? {
+                written: story.prompt.trim() !== "",
+                onOpen: () => actions.openDialog(STORY_PROMPT_DIALOG.id, { story: story.id }),
+              }
+            : undefined
+        }
       />
       {story ? <StoryProgress counts={laneCountsOf(tickets, project)} doneLane={project.doneLane} /> : null}
       {refused ? <Problem>{refused}</Problem> : null}
