@@ -248,6 +248,38 @@ test("右の枠: 期限はカレンダーで選んで右に日付を出し、境
   expect((await side.boundingBox())!.width).toBeCloseTo(before.width + 60, -1)
 })
 
+test("右の枠: ストーリー名はそのままの文字のラベルで、鉛筆を押すと入力Form になり、Enter か離れると直してラベルに戻る。Esc では何もしない", async ({
+  page,
+}) => {
+  const { project, board } = await ready(page)
+  await addStory(page, project.id, "**名前**")
+  const story = (await storyNamed(page, "**名前**"))!
+  await board.locator(`[data-story-card="${story.id}"]`).click()
+  const side = board.getByRole("complementary", { name: "ストーリー" })
+  const nameOf = async () => (await storedRecords<Story>(page.request, STORY)).find(s => s.id === story.id)?.name
+  await expect(side.getByText("**名前**")).toBeVisible()
+  await expect(side.getByRole("textbox", { name: "ストーリー名" })).toHaveCount(0)
+
+  // Enter で直してラベルに戻る
+  await side.getByRole("button", { name: "名前を編集" }).click()
+  const input = side.getByLabel("ストーリー名")
+  await expect(input).toBeFocused()
+  await input.fill("ログイン")
+  await input.press("Enter")
+  await expect(side.getByRole("textbox", { name: "ストーリー名" })).toHaveCount(0)
+  await expect(side.getByText("ログイン", { exact: true })).toBeVisible()
+  await expect.poll(nameOf).toBe("ログイン")
+
+  // Esc では何もしない（入力Form のまま）。離れると直す
+  await side.getByRole("button", { name: "名前を編集" }).click()
+  await input.fill("サインイン")
+  await input.press("Escape")
+  await expect(input).toBeFocused()
+  await input.blur()
+  await expect(side.getByText("サインイン", { exact: true })).toBeVisible()
+  await expect.poll(nameOf).toBe("サインイン")
+})
+
 test("右の枠: 本文は Markdown として描いたラベルで、鉛筆を押すと原文の入力Form になり、離れると直してラベルに戻る", async ({
   page,
 }) => {
@@ -364,12 +396,14 @@ test("［＋ ストーリー］は名前を変えて離れるまで足さず、�
   await expect(unregistered).toHaveCount(0)
   expect((await storedRecords<Story>(page.request, STORY)).length).toBe(before.length)
 
-  // 名前を変えて離れると、次の番号で足す
+  // 名前を変えて Enter で、次の番号で 1 つだけ足す
   await plus.click()
   const name = board.getByLabel("ストーリー名")
+  await expect(name).toBeFocused()
   await name.fill("新規")
-  await name.blur()
+  await name.press("Enter")
   await expect.poll(async () => (await storyNamed(page, "新規"))?.number).toBe(last + 1)
+  expect((await storedRecords<Story>(page.request, STORY)).length).toBe(before.length + 1)
   const made = (await storyNamed(page, "新規"))!
   const card = board.locator(`[data-story-card="${made.id}"]`)
   const side = board.getByRole("complementary", { name: "ストーリー" })
