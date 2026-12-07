@@ -1397,9 +1397,13 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       if (!options.updateHost) fail("E409")
       await options.updateHost.check()
     },
-    askUpdate: async workroom => {
+    runUpdate: async () => {
       if (!options.updateHost) fail("E409")
-      return await options.updateHost.ask(workroom)
+      return await options.updateHost.run()
+    },
+    updateLog: async () => {
+      if (!options.updateHost) fail("E409")
+      return await options.updateHost.log()
     },
     reloadWindow: () => options.reloadWindow?.(),
     unfinished: key => unfinished.get(key) ?? NO_UNFINISHED,

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
 	"testing"
 	"time"
 )
@@ -102,43 +101,60 @@ func TestTheServerChecksOnlyWhenTheSettingAllowsAndNotForDevBuilds(t *testing.T)
 	}
 }
 
-// roomOf は、参加者 participant が受け入れられたワークルームの id
-func roomOf(t *testing.T, url, participant string) string {
+// waitRun は、画面から版を上げる様子が want になるまで待つ
+func waitRun(t *testing.T, w <-chan event, want string) UpdateStatus {
 	t.Helper()
-	for _, body := range recordsOf(t, url, "@matomezu/base:participant") {
-		if body["id"] == participant {
-			room, _ := body["workroom"].(string)
-			return room
+	for {
+		select {
+		case e := <-w:
+			var s UpdateStatus
+			if e.name == "update-status" && json.Unmarshal(e.data, &s) == nil && s.Run == want {
+				return s
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("the windows were not told %q", want)
 		}
 	}
-	t.Fatalf("no participant %s", participant)
-	return ""
 }
 
-// 頼んだら、そのワークルームの AI に 1 つだけ流れ（渡せたと返っていない前の頼みがあれば足さない）、呼び出しの返事でも渡り、頼んだ時刻を知らせる。AI のいないワークルームは断る
-func TestAskUpdateWakesTheWorkroomsAI(t *testing.T) {
+// 口が無い・新しい版が無いと上げず、上げている間は重ねて上げない。上げられなければ failed を知らせ、もう一度上げられる
+func TestRunUpdateTellsTheWindowsAndRunsOnce(t *testing.T) {
 	t.Parallel()
-	s, hub := joinWorld(t, joinStore(t))
-	hub.SetUpdateCheck("1.0.0", nil)
-	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
-	noticeOf(t, s.URL, a)
-	room := roomOf(t, s.URL, a)
-	for range 2 {
-		if ok, err := hub.AskUpdate(room, time.Now()); !ok || err != nil {
-			t.Fatalf("AskUpdate = %v, %v", ok, err)
-		}
+	h := emptyHub(t)
+	latest, _ := fakeLatest("1.1.0", true, nil)
+	h.SetUpdateCheck("1.0.0", latest)
+	h.CheckUpdate(context.Background())
+	if h.RunUpdate() {
+		t.Fatal("ran without a way to update")
 	}
-	if hub.UpdateStatus().AskedAt == "" {
-		t.Fatal("the time is not kept")
+	end := make(chan error)
+	h.SetUpdateRun(UpdateRun{Run: func() error { return <-end }, Log: func() (string, error) { return "npm error", nil }})
+	w := h.Join("")
+	if !h.RunUpdate() || h.RunUpdate() {
+		t.Fatal("an update runs once at a time")
 	}
-	if n := noticeOf(t, s.URL, a); strings.Count(n, "matomezu update") != 1 {
-		t.Fatalf("notice = %q", n)
+	waitRun(t, w.ch, UpdateRunRunning)
+	end <- errors.New("npm failed")
+	waitRun(t, w.ch, UpdateRunFailed)
+	if log, err := h.UpdateLog(); log != "npm error" || err != nil {
+		t.Fatalf("log = %q, %v", log, err)
 	}
-	hub.AskUpdate(room, time.Now())
-	if got := wakes(hub, hub.OpenWakesWith("100", "", "", WakeLimits{})); len(got) != 1 || got[0] != askUpdateLine("matomezu") {
-		t.Fatalf("wakes = %q", got)
+	// 誤り無く終わっても、この常駐が動いたままで新しい版があるなら、上がっていない
+	if !h.RunUpdate() {
+		t.Fatal("cannot run again after a failure")
 	}
-	if ok, err := hub.AskUpdate("no-room", time.Now()); ok || err != nil {
-		t.Fatalf("a room without an AI = %v, %v", ok, err)
+	end <- nil
+	waitRun(t, w.ch, UpdateRunFailed)
+}
+
+func TestRunUpdateNeedsANewerVersion(t *testing.T) {
+	t.Parallel()
+	h := emptyHub(t)
+	latest, _ := fakeLatest("1.0.0", false, nil)
+	h.SetUpdateCheck("1.0.0", latest)
+	h.SetUpdateRun(UpdateRun{Run: func() error { return nil }, Log: func() (string, error) { return "", nil }})
+	h.CheckUpdate(context.Background())
+	if h.RunUpdate() {
+		t.Fatal("ran without a newer version")
 	}
 }

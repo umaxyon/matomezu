@@ -568,6 +568,7 @@ test("matomezu/ui が出す名前", () => {
     "NO_SWATCHES",
     "NO_TARGET",
     "NO_THEME",
+    "NO_UPDATE_RUN",
     "NO_UPDATE_STATUS",
     "NO_WRITING",
     "NO_WSL_PROXY",
