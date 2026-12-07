@@ -97,11 +97,9 @@ export function permits(
   }
   if (action.target === "library") {
     const targets = args.success ? libraryScopeOf(action.permissionScope as AnyLibraryScope, args.data) : null
-    // run と同じく、隠しページを除いた書庫で問う（where "hide" を名乗るアクションは、隠れたページを名指せるよう、素の書庫で）
-    const library =
-      args.success && hidingNamed(action, args.data).size > 0
-        ? (subject as Library)
-        : shownLibraryOf(subject as Library)
+    // run と同じく、隠しページを除いた書庫で問う（where "hide" を名乗るアクションと、画面の履歴の置き直し restores は、素の書庫で）
+    const whole = action.restores === true || (args.success && hidingNamed(action, args.data).size > 0)
+    const library = whole ? (subject as Library) : shownLibraryOf(subject as Library)
     const found = targets ? libraryAsksOf(ctx.catalog, library, targets) : []
     if (found.length === 0) return asked(undefined, undefined)
     for (const a of found) {
@@ -153,9 +151,13 @@ export function permits(
       : answer
   }
   const at = action.target === "page" || action.target === "annotations" ? (subject as PageAt) : undefined
-  // ブックが対象なら、run と同じく隠しページを除いたブックで問う（隠しページを名指す引数は、無いページを名指したのと同じに扱う）
+  // ブック（ページ・アノテーションが対象なら、宛先のページを入れたブック）は、run と同じく隠しページを除いたブックで問う（隠しページを名指す引数は、無いページを名指したのと同じに扱う）
   const book =
-    action.target === "book" ? shownLineupOf(subject as Book) : at && at.book !== NOT_IN_BOOK ? at.book : undefined
+    action.target === "book"
+      ? shownLineupOf(subject as Book)
+      : at && at.book !== NOT_IN_BOOK
+        ? shownLineupOf(at.book)
+        : undefined
   // ブックの外のページは、そのページそのもので問う
   const outside = at?.book === NOT_IN_BOOK ? at : undefined
   if (action.target === "page") {

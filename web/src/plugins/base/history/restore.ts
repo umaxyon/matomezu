@@ -3,7 +3,7 @@
 // （その間にほかで変わった所は、画面の履歴の段が変えた所に重ならなければ残し、重なれば断る。無かった行を丸ごと置く値は、同じ中身の行が今在れば飛ばし、違えば断る。base/utils/restored-tables.ts の restoredTables）
 import { z } from "zod"
 import type { Declined } from "../../../core/def/action"
-import type { Library } from "../../../core/folders"
+import { isHiddenPage, type Library, META_KEYS } from "../../../core/folders"
 import { libraryOf, tablesOf } from "../../../core/folders-books"
 import { rowChanges } from "../../../core/folders-changes"
 import type { RowPatches } from "../../../core/folders-restore"
@@ -26,6 +26,8 @@ function withRowPatches(books: readonly Book[], patches: RowPatches): Readonly<R
 export const UNCHANGED = "unchanged"
 export const REVERT_UNCHANGED = kit.name("revert-unchanged")
 export const DECLINED_UNCHANGED = { declined: "there is nothing to put back", kind: REVERT_UNCHANGED }
+// 置き直す値が、隠しページの中身を置き直す（隠しページは無い物なので、中身を戻せない）断りの種類
+export const REVERT_HIDDEN_PAGE = kit.name("revert-hidden-page")
 // アクションの答え result が、置き直しても何も変わらないという断りか
 export const isRevertUnchanged = (result: { ok: boolean; reason?: string; kind?: string | symbol }): boolean =>
   !result.ok && result.reason === "refused" && result.kind === REVERT_UNCHANGED
@@ -112,6 +114,15 @@ function withoutHiding(patches: RowPatches): RowPatches {
   return { pages, folders: patches.folders }
 }
 
+// 置き直す値 patches が中身（ページメタでない所）を置き直す、書庫 library の隠しページの id（無ければ undefined。隠しページは無い物なので、中身を戻せない。
+// 行ごと消すのは、入れ物ごと消す段のやり直しなので、断らない）
+const META_FIELDS: ReadonlySet<string> = new Set(META_KEYS)
+function hiddenContentIn(library: Library, patches: RowPatches): string | undefined {
+  const content = (p: Patch) =>
+    !("absent" in p) && (!("fields" in p) || Object.keys(p.fields).some(k => !META_FIELDS.has(k)))
+  return Object.entries(patches.pages).find(([id, p]) => isHiddenPage(library.pages[id]) && content(p))?.[0]
+}
+
 // 書庫 library のステージエントリ outermosts を、patches で置き直した書庫。置き直しても何も変わらなければ UNCHANGED。
 // outermosts のどれかが名指した種類のとおりに在らない（置き直す前・置き直したあと）・restoredTables が置き直せない・
 // outermosts のほかの物（どのステージエントリにも入らない行も）が変わるなら、その断り
@@ -123,7 +134,11 @@ export function restoredLibrary(
   const missing = outermosts.find(e => !standsIn(library, e))
   if (missing)
     return { declined: `outermosts: there is no ${missing.kind} ${idInText(missing.id)} to put back as named` }
-  const next = restoredTables(library, withoutHiding(patches))
+  const kept = withoutHiding(patches)
+  const hidden = hiddenContentIn(library, kept)
+  if (hidden !== undefined)
+    return { declined: `pages: there is no page ${idInText(hidden)} to put back`, kind: REVERT_HIDDEN_PAGE }
+  const next = restoredTables(library, kept)
   if (next === library) return UNCHANGED
   if (isNotRestored(next)) return notRestoredDeclined(next)
   const gone = outermosts.find(e => !standsIn(next, e))

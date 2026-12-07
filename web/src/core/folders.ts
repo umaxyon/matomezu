@@ -290,7 +290,7 @@ export const isHiddenPage = (row: { readonly hidden?: true } | undefined): boole
 export const isHeld = (row: PageRow): row is AnyPage => !("unheld" in row)
 
 // ページメタのフィールドの名前（常駐も、ページメタだけを窓に送るとき、ホストのエンジンからこれを読んで使う）
-const META_KEYS = Object.keys(PageSchema.shape) as (keyof PageMeta)[]
+export const META_KEYS = Object.keys(PageSchema.shape) as (keyof PageMeta)[]
 // ページ row のページメタ（中身と、持っていない印を落とした物。同じページには同じ値を返す）
 const metaKept = new WeakMap<object, PageMeta>()
 export function pageMetaOf(row: PageMeta): PageMeta {
