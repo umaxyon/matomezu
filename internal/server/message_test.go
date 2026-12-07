@@ -279,6 +279,41 @@ func TestLentWakeWaitsForItsResult(t *testing.T) {
 	}
 }
 
+// 結果を待たない通り道（Ahead）には、貸した知らせの続きも順に流す。失敗した知らせは間を置いて順に流し直し、その間は後ろの物を流さない
+func TestAheadLineTakesTheNextBeforeTheResult(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	noticeOf(t, s.URL, b)
+	l, other := hub.OpenWakesWith("200", "", "", WakeLimits{Ahead: true}), hub.OpenWakesWith("200", "", "", WakeLimits{Ahead: true})
+	now := time.Now()
+	next := func(at time.Time, want string) WakeOut {
+		t.Helper()
+		it, ok := hub.nextWake(l, at)
+		if ok != (want != "") || !strings.Contains(it.Text, want) {
+			t.Fatalf("next = %+v, want %q", it, want)
+		}
+		return it
+	}
+	sendMessage(t, s.URL, a, "すずめ", "one")
+	sendMessage(t, s.URL, a, "すずめ", "two")
+	one, two := next(now, `"one"`), next(now, `"two"`)
+	next(now, "")
+	sendMessage(t, s.URL, a, "すずめ", "three")
+	if _, ok := hub.nextWake(other, now); ok {
+		t.Fatal("another line took a notice past the lent ones")
+	}
+	hub.AckWake(l.id, one.ID, WakeFailed, now)
+	hub.AckWake(l.id, two.ID, WakeFailed, now)
+	next(now, "")
+	later := now.Add(wakeRetry)
+	next(later, `"one"`)
+	next(later, `"two"`)
+	next(later, `"three"`)
+	next(later, "")
+}
+
 // absent（その AI のプログラムに会話が無い）なら、通り道には二度と流さず、呼び出しの返事で渡す。failed なら間を置いて流し直す
 func TestAbsentGoesByCallAndFailedRetries(t *testing.T) {
 	t.Parallel()

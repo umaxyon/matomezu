@@ -13,6 +13,7 @@ type claudeCodeCmd struct {
 	MCP        claudeMCPCmd        `cmd:"" name:"mcp" help:"Serve the MCP tools for Claude Code (with the development server when the project is the matomezu repository)."`
 	Hook       claudeHookCmd       `cmd:"" hook:"" help:"Claude Code's hooks."`
 	Watch      claudeWatchCmd      `cmd:"" help:"Claude Code's monitor: print one line for each thing that should wake this session (with --via mod, for the plugin's mod in Claude Desktop, which submits each line as a prompt)."`
+	WatchAck   claudeWatchAckCmd   `cmd:"" name:"watch-ack" help:"For the plugin's mod that reads watch --via mod --ack=mod: tell matomezu whether a notice entered the conversation (exits with an error when matomezu could not be told)."`
 	RefreshDue claudeRefreshDueCmd `cmd:"" name:"refresh-due" help:"For the plugin's mod at the end of a turn: print the text to submit after clearing the conversation when the session's AI asked to have its conversation refreshed (refresh-request), or nothing."`
 	ReloadDue  claudeReloadDueCmd  `cmd:"" name:"reload-due" help:"For the plugin's mod at the end of a turn: print reload when the session's plugin is older than the installed one and /reload-plugins brings the update, or nothing."`
 }
@@ -185,6 +186,8 @@ func (claudePermissionCmd) Run() error {
 
 type claudeWatchCmd struct {
 	Via string `enum:"monitor,mod" default:"monitor" help:"Who reads the lines: monitor (the plugin's monitor) or mod (the plugin's mod, which runs this only where the monitor is not started; it prints nothing outside Claude Desktop)."`
+	// Ack は、知らせが会話に入ったかを常駐に返す側。mod の $.prompt.submit は、利用者が会話を中断したあとは知らせを捨てるので、行を書けたかでは渡せたか分からない
+	Ack string `enum:"watch,mod" default:"watch" help:"Who tells matomezu that a notice was delivered: watch (once the line is printed) or mod (with --via mod: each line is a JSON object {line, id, text}, and the mod answers with watch-ack)."`
 }
 
 // Run は、このセッションへの起こす知らせを 1 行ずつ出す。送り先エッジは、たどった AI のプログラムと、Claude Code が立てたときのセッション id
@@ -197,9 +200,22 @@ func (c claudeWatchCmd) Run() error {
 			return nil
 		}
 		w.MaxLine, w.MaxNotice, w.Gap, w.Escaped = claudeprogram.ModMaxLine, claudeprogram.ModMaxNotice, claudeprogram.ModGap, claudeprogram.ModEscaped
+		w.ReaderAcks = c.Ack == "mod"
 	}
 	if w.Host == "" && w.Session == "" {
 		return nil
 	}
 	return w.Run()
+}
+
+type claudeWatchAckCmd struct {
+	Line   int64  `required:"" help:"The line of the notice, as watch printed it."`
+	ID     string `required:"" name:"id" help:"The id of the notice, as watch printed it."`
+	Result string `required:"" enum:"delivered,failed" help:"delivered when the notice entered the conversation, failed when it did not (matomezu sends it again)."`
+}
+
+// Run は、mod が受けた知らせが会話に入ったかを常駐に返す
+func (c claudeWatchAckCmd) Run() error {
+	claudeDev()
+	return watchAck(c.Line, c.ID, c.Result, runningAPI(watchAckPath))
 }

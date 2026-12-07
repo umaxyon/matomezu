@@ -1,25 +1,38 @@
 // matomezu の Claude Code プラグインの mod: プラグインの monitor が起動されない会話（Claude Desktop の Code タブ）で、起こす知らせを渡す。
-// matomezu claude-code watch --via mod を会話の間だけ立て、出た 1 行（知らせ 1 つを JSON の文字列にした物）ごとに、読み戻した知らせを $.prompt.submit してターンを始める。
+// matomezu claude-code watch --via mod --ack=mod を会話の間だけ立て、出た 1 行（知らせ 1 つの JSON）ごとに、読み戻した知らせを $.prompt.submit してターンを始める。
+// 知らせが会話に入ったかは、matomezu claude-code watch-ack で返す（利用者が中断した会話では入らない。wakes.ts）。
 // asUser で送り主を名乗る包みの文を付けない。利用者の言葉でないことは、そのターンの UserPromptSubmit のフックが添える（matomezu claude-code hook prompt）。
 // フックは常駐が貸した文と照らすので、submit からフックが着くまでに常駐が起動し直したときと、常駐に届かないときは、包みも添え書きも無い入力になる
-// どの会話を起こすか・知らせの文は matomezu が決める。ここは行を読み戻して渡すだけ
+// どの会話を起こすか・知らせの文は matomezu が決める。ここは行を読み戻して渡し、入ったかを返すだけ
 // ターンの終わりには matomezu claude-code refresh-due で、このターンの AI がリフレッシュリクエストを受けさせたかを訊き、受けさせていれば
 // 会話を空にし（/clear。ターンが待っている hook の中からは打てないので、turn.complete から打つ）、常駐が渡した文を知らせと同じく asUser で打つ。
+// 利用者が中断したターンの終わりには訊かない（中断した会話には文が入らず、空になったまま止まる。次のターンの終わりに訊く）。
 // その文は常駐が貸した文として覚えるので、そのターンも利用者の話には数えない。打つ文は matomezu が決める。
 // その前に matomezu claude-code reload-due で、この会話が読み込んだプラグインを今読み直すかを訊き、読み直すなら /reload-plugins を打つ（フック・この mod・MCP が新しい版になる。
 // 話しかけのフックの --reloadable が、この mod が読み直すと名乗る）。読み直すかは matomezu が決める
 import type { Hook, Register } from "claude-code"
+import { type Ports, readWake, Wakes } from "./wakes"
 
-const WATCH = ["matomezu", "claude-code", "watch", "--via", "mod"]
+const WATCH = ["matomezu", "claude-code", "watch", "--via", "mod", "--ack=mod"]
+const WATCH_ACK = ["matomezu", "claude-code", "watch-ack"]
 const REFRESH_DUE = ["matomezu", "claude-code", "refresh-due", "--session"]
 const RELOAD_DUE = ["matomezu", "claude-code", "reload-due", "--session"]
 
 export const register: Register = on => {
+  const wakes = new Wakes()
   on("session.start", async ($, e, next) => {
     const started = await next(e)
     // 対話の会話はプラグインの monitor が起こす
     if (e.isInteractive) return started
     const env = await $.process.hookEnv()
+    const ports: Ports = {
+      submit: text => $.prompt.submit({ text, asUser: true }),
+      ack: async (lent, result) => {
+        const argv = [...WATCH_ACK, `--line=${lent.line}`, `--id=${lent.id}`, `--result=${result}`]
+        return (await $.process.run(argv, { env })).exitCode === 0
+      },
+      wait: ms => $.clock.sleep(ms),
+    }
     void (async () => {
       let rest = ""
       for await (const piece of $.process.spawn({ argv: WATCH, env })) {
@@ -28,21 +41,29 @@ export const register: Register = on => {
         for (let i = rest.indexOf("\n"); i >= 0; i = rest.indexOf("\n")) {
           const line = rest.slice(0, i).trim()
           rest = rest.slice(i + 1)
-          const text = notice(line)
-          if (text) void $.prompt.submit({ text, asUser: true })
+          const wake = readWake(line)
+          if (typeof wake === "string") void ports.submit(wake)
+          else if (wake) wakes.take(wake, ports)
         }
       }
     })()
     return started
   })
+  on("turn.start", async (_, e, next) => {
+    // サブエージェントのターンは見ない
+    if (e.agentId === undefined) wakes.turnStarted(e.text)
+    return next(e)
+  })
   on("turn.complete", async ($, e, next) => {
     const done = await next(e)
     // サブエージェントのターンは見ない
-    if (e.agentId === undefined)
-      void (async () => {
-        await reloadIfDue($)
-        await refreshIfDue($)
-      })()
+    if (e.agentId !== undefined) return done
+    const aborted = e.reason === "aborted"
+    if (!aborted) wakes.returnDropped()
+    void (async () => {
+      await reloadIfDue($)
+      if (!aborted) await refreshIfDue($)
+    })()
     return done
   })
 }
@@ -72,15 +93,5 @@ async function refreshIfDue($: Parameters<Hook<"turn.complete">>[0]) {
     await $.prompt.submit({ text, asUser: true })
   } catch {
     // 常駐に届かない・空にできない
-  }
-}
-
-// notice は、watch の 1 行を知らせに読み戻す（JSON の文字列でなければ、読めない行として捨てる）
-function notice(line: string): string {
-  try {
-    const text: unknown = JSON.parse(line)
-    return typeof text === "string" ? text.trim() : ""
-  } catch {
-    return ""
   }
 }

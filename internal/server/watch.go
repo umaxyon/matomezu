@@ -72,6 +72,7 @@ type WakeLimits struct {
 	MaxNotice int           // 1 回の知らせの上限（字。分けた改行も数える）
 	Gap       time.Duration // 知らせと知らせの間
 	Breaks    bool          // 改行を含む知らせを 1 つの知らせで受ける（AI 間メッセージは、送り手の行と本文の行に分けて流す）
+	Ahead     bool          // 貸した知らせの結果を待たずに、続きの知らせも流す（受け取る側は、会話に入ったかが分かるまで結果を返さない。AI のターンの間は入らない）
 }
 
 // shape は、行 line を 1 行の上限で改行で分けた文
@@ -539,7 +540,7 @@ func (h *Hub) joinedParticipants() map[string]bool {
 
 // nextWake は、通り道 l に流す知らせを 1 つ選んで l に貸し、流す形にして返す（無ければ false）。役目を終えた知らせは捨てる。
 // 参加者ごとに行列の先頭から見て、呼び出しの返事だけで渡す物と、1 回の知らせに入りきらず「届いた」を渡し済みの物は飛ばす。
-// 貸している物か、流し直しを待っている物に当たったら、その参加者の後ろの物も流さない（順を守る）。
+// 貸している物か、流し直しを待っている物に当たったら、その参加者の後ろの物も流さない（順を守る）。結果を待たない通り道（Ahead）は、自分が借りている物を飛ばして続きを流す。
 // 1 回の知らせに入りきらない AI 間メッセージは、「届いた」だけの知らせにして貸す
 func (h *Hub) nextWake(l *wakeLine, now time.Time) (WakeOut, bool) {
 	joined := h.joinedParticipants()
@@ -568,6 +569,9 @@ func (h *Hub) nextWake(l *wakeLine, now time.Time) (WakeOut, bool) {
 		for i := range kept {
 			it := &kept[i]
 			if it.replyOnly || (it.pointed && !l.limits.fits(it.line)) {
+				continue
+			}
+			if l.limits.Ahead && it.lentTo == l.id {
 				continue
 			}
 			if it.lentTo == 0 && !now.Before(it.notBefore) && (pick == nil || it.seq < pick.seq) {
@@ -859,7 +863,7 @@ func (o Options) aiWatch(w http.ResponseWriter, r *http.Request) {
 		n, _ := strconv.Atoi(q.Get(name))
 		return max(n, 0)
 	}
-	line := o.Hub.OpenWakesWith(host, q.Get("hostSpace"), q.Get("session"), WakeLimits{MaxLine: number("maxLine"), MaxNotice: number("maxNotice"), Gap: time.Duration(number("gap")) * time.Millisecond, Breaks: q.Get("breaks") == "1"})
+	line := o.Hub.OpenWakesWith(host, q.Get("hostSpace"), q.Get("session"), WakeLimits{MaxLine: number("maxLine"), MaxNotice: number("maxNotice"), Gap: time.Duration(number("gap")) * time.Millisecond, Breaks: q.Get("breaks") == "1", Ahead: q.Get("ahead") == "1"})
 	defer o.Hub.CloseWakes(line)
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
