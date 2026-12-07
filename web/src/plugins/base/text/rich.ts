@@ -158,12 +158,12 @@ export function joinedRich(text: string): RichLine {
   return runsOf(s, 0, s.chars.length)
 }
 
-// 本文を幅 width（px）の 1 行にする（改行は空白にしてつなぐ。収まらない分は … で切る）
-export function oneLineRich(text: string, width: number, font: Font): RichLine {
+// 本文を幅 width（px）の 1 行にした物（改行は空白にしてつなぐ。収まらない分は … で切る）と、… で切ったか
+export function oneLineRichTruncated(text: string, width: number, font: Font): { line: RichLine; truncated: boolean } {
   const s = joinParagraphs(text)
   const widths = s.chars.map((ch, i) => charWidth(ch, fontOf(font, s.bold[i] as boolean)))
   const lines = breakParagraph(s.chars, widths, width).map(([a, b]) => runsOf(s, a, b))
-  return clampRich(lines, 1, width, font)[0] ?? []
+  return { line: clampRich(lines, 1, width, font)[0] ?? [], truncated: lines.length > 1 }
 }
 
 const runWidth = (r: Run, font: Font) => graphemes(r.text).reduce((w, ch) => w + charWidth(ch, fontOf(font, r.bold)), 0)

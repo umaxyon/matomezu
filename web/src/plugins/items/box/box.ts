@@ -3,10 +3,11 @@
 // 色（color）はテーマの上の塗りの上書き: 代表色の名前ならそのテーマの色、#rrggbb ならどのテーマでもその色、無ければテーマの塗り（paint.ts）。
 // テーマと色は編集のダイアログ（box-edit）で変える
 import { z } from "zod"
-import type { ShapeEditArgs } from "../../../plugin-api"
+import type { ShapeEditArgs, Size } from "../../../plugin-api"
 import { type Block, BlockSchema, blocksLabel, ColorSchema, NEST_PADDING } from "../../base"
 import { kit } from "./kit"
-import { BOX_MIN, BOX_SIZE, headHeight, placedHeight, placedWidth, VALIGNS } from "./size"
+import { paintVars } from "./paint"
+import { BOX_MIN, BOX_SIZE, boxTruncated, headHeight, placedHeight, placedWidth, VALIGNS } from "./size"
 
 // 箱の塗りのテーマキー（色の見本の「なし」もこの色）
 export const BOX_FILL = {
@@ -104,6 +105,9 @@ const BOX_BASE = {
     return { w, h: box.h ?? placedHeight(blocks, w) }
   },
   captionWidth: (box: BoxShape) => placedWidth(box.blocks ?? []),
+  // 文字が全部は出ないブロックと、全部を出すのに要る大きさ（size.ts）
+  truncatedOf: (box: BoxShape & { id: string }, size: Size) => boxTruncated(box.blocks ?? [], size),
+
   // 箱の名前は最初の空白だけでない行、ブロックの名前はそのブロックの最初の空白だけでない行（base の labelOf）
   labelOf: (box: BoxShape & { id: string }, id: string) => {
     const blocks = box.blocks ?? []
@@ -113,6 +117,11 @@ const BOX_BASE = {
   // 箱の文字は、ブロックごとに探す（base の検索。base の textOf もこれから作る。替えるのは block-update の searchReplace）
   search: {
     piecesOf: (box: BoxShape) => (box.blocks ?? []).map(b => ({ piece: b.id, text: b.text, marks: "rich" as const })),
+  },
+  // AI に見せる描いた色（ビューの CSS と同じ変数。色を当てたときの上書きは paint.ts）
+  aiPaint: {
+    roles: { fill: "var(--box-fill)", text: "var(--box-text)", line: "var(--box-line)" },
+    vars: (box: BoxShape) => paintVars(box.props.color),
   },
   tokens: [],
 } as const

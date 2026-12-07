@@ -1,7 +1,7 @@
 // リストの行のアクション: 行を足す・変える・消す・チェックする・高さ（本文を見せる行数）を書き換える・動かす（並べ替えと、同じページの別のリストへ）。行の中身の形は RowPropsSchema（書かなかった項目は既定）
 
 import { z } from "zod"
-import { innerOfPiece, nextItemId, ownerOfPiece, textNew, textPatch } from "../../base"
+import { innerOfPiece, NO_TRUNCATED_FIX, nextItemId, ownerOfPiece, textNew, textPatch } from "../../base"
 import { kit } from "./kit"
 import { ROW_ITEM, type RowProps, RowPropsSchema } from "./list"
 import { findList, rowsOf, withList, withRowLines } from "./rows"
@@ -149,6 +149,11 @@ export const ROW_LINES = kit.defineAction({
     lines: z.union([z.number().int().min(0).max(MAX_ROW_LINES), z.literal("max"), z.literal("fit")]).nullable(),
   }),
   permissionScope: { item: "list" },
+  // 本文の切れた行（切れた所の名前は「行の id/body」）を、その行の本文が全部見える高さにする（base の、AI に見せる切れ）
+  truncatedFix: (_catalog, list, { parts }) => {
+    const rows = parts.filter(p => innerOfPiece(p) === "body").map(ownerOfPiece)
+    return rows.length > 0 ? { list: list.id, rows, lines: "fit" } : NO_TRUNCATED_FIX
+  },
   run: (page, args) => {
     const list = findList(page, args.list)
     const rows = list ? rowsOf(list) : []

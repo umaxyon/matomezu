@@ -10,7 +10,7 @@ import { graphemes } from "./graphemes"
 import {
   clampRich,
   joinedRich,
-  oneLineRich,
+  oneLineRichTruncated,
   parseRich,
   plainOf,
   plainText,
@@ -19,6 +19,7 @@ import {
   richWidth,
   wrapRich,
 } from "./rich"
+import { SLACK } from "./text"
 import { type Align, AlignSchema, bodyText, PLACE_CAPTION, TEXT_LOOK } from "./text-fields"
 
 const L = TEXT_LOOK
@@ -94,12 +95,15 @@ export interface BlocksLayout {
   blocks: LaidBlock[] // 1 行でも出るブロック（上から）
   rules: number[] // 区切り線の上からの位置（線の上の間の上から。高さは BLOCK_RULE）
   height: number // 並びの高さ
+  truncated: string[] // 全部は出ないブロックの id（… で切ったものと、高さに収まらず出さないもの。上から）
 }
 
-// ブロック b を列の幅で並べた行（空の文字は空の行 1 つ。1 行のブロックは、収まらない分を … で切った 1 行）
-function blockLines(b: BlockLook, column: BodyColumn): RichLine[] {
-  if (b.text === "") return [[]]
-  return b.lines === "single" ? [oneLineRich(b.text, column.w, L.body)] : wrapRich(b.text, column.w, L.body)
+// ブロック b を列の幅で並べた行（空の文字は空の行 1 つ。1 行のブロックは、収まらない分を … で切った 1 行）と、幅で切ったか
+function blockLines(b: BlockLook, column: BodyColumn): { lines: RichLine[]; truncated: boolean } {
+  if (b.text === "") return { lines: [[]], truncated: false }
+  if (b.lines !== "single") return { lines: wrapRich(b.text, column.w, L.body), truncated: false }
+  const { line, truncated } = oneLineRichTruncated(b.text, column.w, L.body)
+  return { lines: [line], truncated }
 }
 
 // 中の幅 inner・高さ maxH に収めたブロックの並び（収まる行まで。切れたブロックの最後の行に …、そのあとのブロックと区切り線は出さない）
@@ -111,20 +115,34 @@ export function blocksLayout(
 ): BlocksLayout {
   const laid: LaidBlock[] = []
   const rules: number[] = []
+  const truncated: string[] = []
   let y = 0
-  for (const b of blocks) {
+  for (const [i, b] of blocks.entries()) {
     const top = laid.length > 0 ? y + BLOCK_RULE : y
     const fits = Math.floor((maxH - top) / L.line)
-    if (fits <= 0) break
+    if (fits <= 0) {
+      truncated.push(...blocks.slice(i).map(rest => rest.id))
+      break
+    }
     if (laid.length > 0) rules.push(y)
     const column = blockColumn(b, inner, least)
-    const all = blockLines(b, column)
+    const { lines: all, truncated: single } = blockLines(b, column)
     const lines = clampRich(all, fits, column.w, L.body)
     laid.push({ id: b.id, align: b.align, column, y: top, lines })
     y = top + lines.length * L.line
-    if (lines.length < all.length) break
+    if (lines.length < all.length) {
+      truncated.push(...blocks.slice(i).map(rest => rest.id))
+      break
+    }
+    if (single) truncated.push(b.id)
   }
-  return { blocks: laid, rules, height: y }
+  return { blocks: laid, rules, height: y, truncated }
+}
+
+// 1 行のブロック b を … で切らずに出す列の幅（px）。折り返すブロックと、ブロックの幅を持つ物（中を広げても列は広がらない）は 0
+export function singleBlockWidth(b: BlockLook): number {
+  if (b.lines !== "single" || b.width !== undefined) return 0
+  return Math.ceil(richWidth(joinedRich(b.text), L.body) - SLACK)
 }
 
 // ブロックを全部出したときの並びの高さ（中の幅 inner で折り返す。ブロックが無ければ 0）

@@ -36,7 +36,7 @@ import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../plugins"
 import { scrapUsersOf } from "../plugins/base"
 import { assemble, type Plugin, warningsOf, withoutParts } from "../store/plugin"
 import { aiCatalog } from "./ai-catalog"
-import { itemForAi, pageForAi, pageOutlineForAi, pagePlacedForAi, placedForAi } from "./ai-page"
+import { itemForAi, pageForAi, pageLookForAi, pageOutlineForAi, placedForAi } from "./ai-page"
 import {
   aiAnnotationsOf,
   aiBriefsOf,
@@ -341,12 +341,14 @@ const UI_EXPORTS = uiExports()
 ;(globalThis as { matomezuAiRecordAnnotations?: (items: string) => string }).matomezuAiRecordAnnotations = items =>
   aiRecordAnnotationsOf(assembled, items)
 
-// ブックのページごとの、形の描いた位置と大きさ（base の aiPlacedOf。AI の read_page に添える）。読めないブックか、プレゼンテーションが答えなければ null
+// ブックのページごとの、形の描いた位置と大きさ（base の aiPlacedOf。AI の read_book に添える）。読めないブックは null、プレゼンテーションが答えないページは載せない
 ;(globalThis as { matomezuAiPlaced?: (book: string) => string }).matomezuAiPlaced = book => placedForAi(assembled, book)
 
-// ページ 1 枚（ブックの中のページでも、ブックの外のページでも）の、形の描いた位置と大きさ（base の aiPlacedOfPage。AI の read_page に添える）。読めないページか、プレゼンテーションが答えなければ null
-;(globalThis as { matomezuAiPagePlaced?: (page: string) => string }).matomezuAiPagePlaced = page =>
-  pagePlacedForAi(assembled, page)
+// ページ 1 枚（ブックの中のページでも、ブックの外のページでも）の、形の描いた位置と大きさ・文字が全部は出ない物・描いた色（ai-page.ts の pageLookForAi。AI の read_page に添える）。
+// settings は利用者の設定（JSON）。読めないページか、プレゼンテーションが答えない物は添えない
+;(
+  globalThis as { matomezuAiPageLook?: (page: string, settings: string, within: string) => string }
+).matomezuAiPageLook = (page, settings, within) => pageLookForAi(assembled, page, settings, within)
 
 // AI に見せるページ（read_page の page）: 背景を持つタイプのページの slide（背景の形）は、図形の情報（位置・大きさ・形の種類など）を見せず、
 // 背景があることと、背景の形が持つ名前（形の定義の labelOf。文字枠なら書いた文字。重ねの順）だけを background に入れる。背景を持たないタイプと、背景の無いページはそのまま返す。

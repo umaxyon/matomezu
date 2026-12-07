@@ -1,7 +1,16 @@
 // 箱の大きさと中身の並び: 幅と高さは置いたアイテムの w・h（利用者が決める）。中身はブロックの並び（base の blocksLayout）で、高さに収まる行だけ出す。
 // 箱は枠と余白の内側の大きさを渡す。文字の幅と折り返しは base の text で計算するので、画面でも常駐でも同じ行になる。画面（BoxView）はこの値のとおりに描く
 import type { Size } from "../../../plugin-api"
-import { type Block, blocksHeight, blocksPlaceWidth, TEXT_LOOK } from "../../base"
+import {
+  type Block,
+  blocksHeight,
+  blocksLayout,
+  blocksPlaceWidth,
+  NOT_TRUNCATED,
+  singleBlockWidth,
+  TEXT_LOOK,
+  type Truncated,
+} from "../../base"
 // ブロックの並びを置く縦の位置
 export const VALIGNS = ["top", "middle", "bottom"] as const
 export type VAlign = (typeof VALIGNS)[number]
@@ -45,3 +54,15 @@ export const headHeight = (blocks: readonly Block[], w: number): number =>
 
 // 置いたときの高さ: ブロックが全部見える高さ（一番低くて BOX_SIZE の高さ）
 export const placedHeight = (blocks: readonly Block[], w: number): number => Math.max(BOX_SIZE.h, headHeight(blocks, w))
+
+// 大きさ size の箱の、文字が全部は出ないブロック（ビューと同じ並べ方）と、全部を出すのに要る大きさ:
+// 高さは今の幅でブロックを全部出す高さ、幅は … で切れた 1 行のブロック（自分の幅を持たない物）を切らずに出す幅
+export function boxTruncated(blocks: readonly Block[], size: Size): Truncated {
+  const { inner, least, maxH } = boxTextArea(size)
+  const parts = blocksLayout(blocks, inner, least, maxH).truncated
+  if (parts.length === 0) return NOT_TRUNCATED
+  const h = headHeight(blocks, size.w)
+  const singles = blocks.filter(b => parts.includes(b.id)).map(singleBlockWidth)
+  const w = Math.max(0, ...singles) + 2 * (L.border + L.padX)
+  return { parts, ...(w > size.w ? { w } : {}), ...(h > size.h ? { h } : {}) }
+}

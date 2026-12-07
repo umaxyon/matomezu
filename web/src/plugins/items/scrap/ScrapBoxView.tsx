@@ -2,14 +2,10 @@
 // 中は見るだけで、押しても中の物は選ばれない（選ばれるのはこの形）
 import type { ItemProps } from "../../../plugin-api"
 import type { ItemViewProps } from "../../../plugin-api/ui"
-import { colorPaint } from "../../base"
 import { ScrapView } from "../../base/ui"
+import { lineColor } from "./paint"
 import styles from "./ScrapBoxView.module.css"
-import { NO_LINE, type SCRAP_BOX } from "./scrap-box"
-
-// 枠線の色（CSS の値。引かなければ null）: 無ければテーマの線の色、色ならその色
-export const lineColor = (line: string | undefined): string | null =>
-  line === undefined ? "var(--scrap-line)" : line === NO_LINE ? null : colorPaint(line).fill
+import type { SCRAP_BOX } from "./scrap-box"
 
 export function ScrapBoxView({ props, zoom }: ItemViewProps<ItemProps<typeof SCRAP_BOX.id>>) {
   const { line, ...scrap } = props

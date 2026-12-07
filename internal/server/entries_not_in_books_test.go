@@ -222,7 +222,8 @@ func TestReadPageTellsTheFolderOfThePage(t *testing.T) {
 		"/api/ai/pages/p1?outline=1": `{"annotations":[],"entry":{"kind":"book","id":"b1"},"folder":"b1",`,
 		"/api/ai/pages/s1":           `{"annotations":[],"entry":{"kind":"book","id":"b2"},"folder":"f1",`,
 	} {
-		if code, body := send(t, "GET", s.URL+path, "", ai); code != 200 || !strings.HasPrefix(body, want) {
+		code, body := send(t, "GET", s.URL+path, "", ai)
+		if shown, _ := withoutColors(t, body); code != 200 || !strings.HasPrefix(shown, want) {
 			t.Fatalf("%s = %d %s; want it to begin with %s", path, code, body, want)
 		}
 	}

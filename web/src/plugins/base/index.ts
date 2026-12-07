@@ -202,6 +202,7 @@ import { TOUR_END_ASK, TOUR_KEY_SCOPE, TOUR_KEYS, TOUR_MOVE, TOUR_RUN } from "./
 
 export type { QuickActions, QuickPerform } from "./note"
 
+import { AI_COLORS_CHECK, TRUNCATED_FIX_CHECK } from "./ai-look"
 // 拡張ポイントに書き足したフィールド listed の型（outbox/listed.ts の declare module）
 import type {} from "./outbox"
 import {
@@ -408,6 +409,24 @@ import {
 import { ZOOM_FIT, ZOOM_IN, ZOOM_KEYS, ZOOM_OUT, ZOOM_RESET, ZOOM_WHEEL } from "./zoom"
 
 export {
+  type AiColors,
+  type AiFix,
+  type AiTruncated,
+  aiColorsOfPage,
+  aiColorsWithin,
+  aiTruncatedOfPage,
+  itemAiColors,
+  itemAiTruncated,
+  NO_AI_COLORS,
+  NO_AI_TRUNCATED,
+  NO_TRUNCATED_FIX,
+  NOT_TRUNCATED,
+  type PaintRoles,
+  type PresentationPaint,
+  presentationAiColors,
+  type Truncated,
+} from "./ai-look"
+export {
   ANSWER_RECEIPT,
   ANSWER_SHEET,
   type AnswerReceipt,
@@ -575,7 +594,6 @@ export {
 // 置く計算と文字（ほかのプラグインが使う。追加プラグインには matomezu から出す）
 export type { Axis, Edges, Frame, Gap, GrowFrom, PortArea, Ports, Stretch } from "./place"
 export {
-  type AiPlaced,
   adaptPage,
   aiPlacedOf,
   aiPlacedOfPage,
@@ -708,7 +726,10 @@ export {
   captionBodyLabel,
   captionBodyLayout,
   captionBodyText,
+  captionBodyTruncated,
+  captionFullWidth,
   captionTextWidth,
+  captionTruncated,
   clampLines,
   clampRich,
   type Decoration,
@@ -728,6 +749,7 @@ export {
   richText,
   richWidth,
   shapesText,
+  singleBlockWidth,
   stringifyRich,
   TEXT_LOOK,
   textAssistCommand,
@@ -943,6 +965,8 @@ export const BASE = defineBuiltin(
       EXAMPLES_CHECK,
       AI_DRAWN_CHECK,
       SEARCH_REPLACE_CHECK,
+      AI_COLORS_CHECK,
+      TRUNCATED_FIX_CHECK,
     ],
     normalizeSteps: [VARIABLE_PAGES],
     irreversibleTypes: [QUESTION_TYPES],

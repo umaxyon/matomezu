@@ -40,16 +40,18 @@ test("ブロックはどれも列の幅で折り返し、間に区切り線を�
   expect(laid.blocks.map(x => x.lines.map(plainOf).join("")).join("")).toBe(blocks[0]?.text + LONG)
 })
 
-test("高さに収まらない分は、切れたブロックの最後の行に … を付け、そのあとのブロックと区切り線は出さない", () => {
+test("高さに収まらない分は、切れたブロックの最後の行に … を付け、そのあとのブロックと区切り線は出さない。全部は出ないブロックは切れたものと出さないもの", () => {
   const blocks = [b("a", LONG), b("b", "あと")]
   const laid = blocksLayout(blocks, INNER, LEAST, 3 * L.line + 5)
   expect(laid.blocks.map(x => x.id)).toEqual(["a"])
   expect(laid.blocks[0]?.lines.length).toBe(3)
   expect(plainOf(laid.blocks[0]?.lines[2] ?? []).endsWith("…")).toBe(true)
   expect(laid.rules).toEqual([])
+  expect(laid.truncated).toEqual(["a", "b"])
   // 区切り線の下に 1 行も入らなければ、次のブロックも区切り線も出さない
   const short = [b("a", "上"), b("b", "下")]
   expect(blocksLayout(short, INNER, LEAST, L.line + BLOCK_RULE + L.line - 1).blocks.map(x => x.id)).toEqual(["a"])
+  expect(blocksLayout(short, INNER, LEAST, L.line + BLOCK_RULE + L.line - 1).truncated).toEqual(["b"])
   expect(blocksLayout(short, INNER, LEAST, L.line + BLOCK_RULE + L.line).rules).toEqual([L.line])
 })
 
@@ -62,7 +64,7 @@ test("列は幅を書けばその幅（一番狭い幅より狭くせず、中�
   expect(blockColumn({ align: "left", width: 900 }, INNER, LEAST)).toEqual({ x: 0, w: INNER })
 })
 
-test("1 行のブロックは列に収まらない分を … で切った 1 行で、そのあとのブロックも並べる。改行は空白にして描き、記号は行をまたいで対にならない", () => {
+test("1 行のブロックは列に収まらない分を … で切った 1 行で、そのあとのブロックも並べる（全部は出ないのは切ったブロックだけ）。改行は空白にして描き、記号は行をまたいで対にならない", () => {
   const blocks = [
     { ...b("a", LONG), lines: "single" as const },
     b("b", "あと"),
@@ -80,6 +82,7 @@ test("1 行のブロックは列に収まらない分を … で切った 1 行�
   expect(plainOf(laid.blocks[2]?.lines[0] ?? [])).toBe("上 下")
   expect(laid.blocks[3]?.lines[0]).toEqual([{ text: "**上 下**", bold: false, color: null }])
   expect(laid.height).toBe(4 * L.line + 3 * BLOCK_RULE)
+  expect(laid.truncated).toEqual(["a"])
 })
 
 test("書いている間の空のブロックは空の行 1 つぶんの高さを取る", () => {

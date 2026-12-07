@@ -162,9 +162,21 @@ func (h *Hub) AIPlaced(book json.RawMessage) (json.RawMessage, error) {
 	return h.engine.AIPlaced(book)
 }
 
-// AIPagePlaced は、ページ 1 枚の、形の描いた位置と大きさ（engine.AIPagePlaced。プレゼンテーションが答えなければ null）
-func (h *Hub) AIPagePlaced(page json.RawMessage) (json.RawMessage, error) {
-	return h.engine.AIPagePlaced(page)
+// AIPageLook は、ページ 1 枚の AI に見せる描いた結果（engine.AIPageLook。利用者の設定で文字の色の上書きを読む。ids が nil でなければその id の物だけ）を、read_page の答え answer に足した物
+func (h *Hub) AIPageLook(page json.RawMessage, ids []string, answer map[string]any) (map[string]any, error) {
+	settings, _ := h.Data()
+	raw, err := h.engine.AIPageLook(page, settings, ids)
+	if err != nil {
+		return nil, err
+	}
+	var look map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &look); err != nil {
+		return nil, err
+	}
+	for key, value := range look {
+		answer[key] = value
+	}
+	return answer, nil
 }
 
 // pick は、並びのうち keep が真の物（読めない物は除く）
@@ -226,9 +238,9 @@ func bookIDOf(entry stageEntry) string {
 	return ""
 }
 
-// aiPage は、1 ページ（{"entry", "folder", "page", "version", "annotations", "placed"}。entry はそのページのステージエントリ（そのページを持っているブックか、ブックの外のページならそのページ、ブックの外のバインダの中ならそのバインダ）、
+// aiPage は、1 ページ（{"entry", "folder", "page", "version", "annotations"} と、答えるなら placed・truncated・colors。entry はそのページのステージエントリ（そのページを持っているブックか、ブックの外のページならそのページ、ブックの外のバインダの中ならそのバインダ）、
 // folder はそのページが入っているフォルダ（ブックの直下ならブック、バインダの中ならバインダ、ブックの外のページなら書庫のフォルダ）の id、version はそのページの版、annotations はそのページの物に立つもの、
-// placed はそのページの形の描いた位置と大きさ。プレゼンテーションが答えなければ null）
+// placed はそのページの形の描いた位置と大きさ、truncated は文字が全部は出ない物、colors は描いた色。どれもプレゼンテーションが答えなければ無い。目次（outline）では 3 つとも無い）
 func (o Options) aiPage(w http.ResponseWriter, r *http.Request) {
 	want := r.PathValue("page")
 	entry, page := o.Hub.AIPageOf(want)
@@ -249,12 +261,7 @@ func (o Options) aiPage(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		writeJSON(w, map[string]any{"entry": entry, "folder": folder, "page": outlined, "version": o.Hub.PageVersion(want), "annotations": onPage, "placed": nil})
-		return
-	}
-	placed, err := o.Hub.AIPagePlaced(page)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		writeJSON(w, map[string]any{"entry": entry, "folder": folder, "page": outlined, "version": o.Hub.PageVersion(want), "annotations": onPage})
 		return
 	}
 	if item := r.URL.Query().Get("item"); item != "" {
@@ -271,15 +278,12 @@ func (o Options) aiPage(w http.ResponseWriter, r *http.Request) {
 		onItem := pick(list, func(a aiAnnotation) bool {
 			return a.Page != nil && *a.Page == want && slices.ContainsFunc(anchorIDs(a), within)
 		})
-		var boxes []map[string]any
-		_ = json.Unmarshal(placed, &boxes)
-		inside := []map[string]any{}
-		for _, box := range boxes {
-			if id, _ := box["id"].(string); within(id) {
-				inside = append(inside, box)
-			}
+		answer, err := o.Hub.AIPageLook(page, ids, map[string]any{"entry": entry, "folder": folder, "page": want, "item": found, "version": o.Hub.PageVersion(want), "annotations": onItem})
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
 		}
-		writeJSON(w, map[string]any{"entry": entry, "folder": folder, "page": want, "item": found, "version": o.Hub.PageVersion(want), "annotations": onItem, "placed": inside})
+		writeJSON(w, answer)
 		return
 	}
 	shown, err := o.Hub.AIPage(page, bookIDOf(entry))
@@ -287,7 +291,12 @@ func (o Options) aiPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, map[string]any{"entry": entry, "folder": folder, "page": shown, "version": o.Hub.PageVersion(want), "annotations": onPage, "placed": placed})
+	answer, err := o.Hub.AIPageLook(page, nil, map[string]any{"entry": entry, "folder": folder, "page": shown, "version": o.Hub.PageVersion(want), "annotations": onPage})
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, answer)
 }
 
 // aiAwaiting は、AI の応えを待っているアノテーションの全部（{"awaiting": [{"entry", "title", "annotation", "brief"}]}。entry はステージエントリ（ブックか、ブックの外のページ・バインダ）、レコードに付いた物は entry の代わりに record（{"kind": レコードの種類, "id"}）、title はその名前（レコードなら一覧の題）。ブックを置いた順、続けてブックの外のステージエントリ、続けてレコード、
