@@ -5,7 +5,7 @@
 import { z } from "zod"
 import { idInText } from "../../../core/id-in-text"
 import { kit } from "../kit"
-import { MAIL, mailAdded, READS_MAILBOX_KEYS } from "../mail/subject"
+import { MAIL, matomezuMailAdded, READS_MAILBOX_KEYS } from "../mail/subject"
 import { WORKROOM } from "../participant/workroom"
 import { WAIT_NUDGE_MAIL, WaitNudgeMailSchema, waitNudgeMailOf } from "./mail"
 
@@ -29,10 +29,10 @@ export const WAIT_NUDGE = kit.defineAction({
     if (!room) return { declined: `no workroom ${idInText(args.workroom)}` }
     const nudged = new Set(room.nudgedWaits ?? [])
     if (args.waits.every(w => nudged.has(w.key))) return { declined: "every wait was nudged already" }
-    const added = mailAdded(ctx, { mail: WAIT_NUDGE_MAIL.id, from: MATOMEZU, sentAt: ctx.now, props: args })
+    const added = matomezuMailAdded(ctx, { mail: WAIT_NUDGE_MAIL.id, from: MATOMEZU, sentAt: ctx.now, props: args })
     if ("declined" in added) return added
     return {
-      next: { ...added.next, senderKind: "matomezu" as const },
+      next: added.next,
       result: { mail: added.next.id },
       others: [{ subject: WORKROOM.id, id: room.id, record: { ...room, nudgedWaits: args.waits.map(w => w.key) } }],
     }

@@ -7,12 +7,12 @@ import { useMatomezuState } from "../../../ui/store-context"
 import { useActions, useCoreCatalog } from "../../../ui/view-hooks"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
-import { awaitingMailsFrom, awaitingWithoutMailFrom, awaitsUserReadsOf } from "../mail/awaits"
 import { useMailboxScreen, useShowBinderInWindow } from "../mail/hooks"
 import { shownOf } from "../mail/shown"
 import type { MailActionsProps } from "../mail/slots"
 import { mailboxOf } from "../mail/subject"
 import { PENDING_MESSAGE_DIALOG } from "../participant/dialogs"
+import { userWaitReadsOf, userWaitsIn } from "../stall"
 import { OneLineText } from "../text/OneLineText"
 import { type UserWait, waitNudgeMailOf } from "./mail"
 import styles from "./WaitNudge.module.css"
@@ -36,16 +36,13 @@ function WaitRow({ wait, workroom, settled }: { wait: UserWait; workroom: string
   const mailbox = useMailboxScreen()
   const showBinder = useShowBinderInWindow()
   const { openDialog } = useActions()
-  // 今も待っているか（許可は画面が知らないので、郵便が答えた印を持つまで待っているとする）
+  // 今も待っているか（鍵が今の待ちにあるか。許可は画面が知らないので、郵便が回答済みになるまで待っているとする）
   const waiting = useMatomezuState(s => {
     if (settled) return false
     if (wait.kind === "permission") return true
-    if (wait.kind === "message") return s.pendingMessages.some(m => m.id === wait.message)
-    const read = readerOf(catalog, sourceOf(s.records), awaitsUserReadsOf(catalog))
-    const mails = mailboxOf(s.records)
-    return wait.kind === "mail"
-      ? awaitingMailsFrom(catalog, read, mails, workroom).some(m => m.id === wait.mail)
-      : awaitingWithoutMailFrom(catalog, read, mails, workroom).some(a => a.binder === wait.binder)
+    const read = readerOf(catalog, sourceOf(s.records), userWaitReadsOf(catalog))
+    const facts = { pendingMessages: s.pendingMessages, askingPermission: false }
+    return userWaitsIn(catalog, read, workroom, facts).some(w => w.key === wait.key)
   })
   const title = useMatomezuState(s => {
     if (wait.kind === "mail") {
