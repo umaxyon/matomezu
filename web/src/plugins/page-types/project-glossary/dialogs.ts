@@ -9,5 +9,12 @@ export interface BannedDialogArgs {
   page: string
 }
 
+// 提案 proposal（プロジェクト project の物）の確認待ちの語を全部採用するかを確かめる
+export interface AdoptAllDialogArgs {
+  project: string
+  proposal: string
+}
+
+export const ADOPT_ALL_DIALOG = kit.defineDialogWith<AdoptAllDialogArgs>()({ id: "adopt-all" })
 export const TERM_DIALOG = kit.defineDialogWith<TermDialogArgs>()({ id: "term" })
 export const BANNED_DIALOG = kit.defineDialogWith<BannedDialogArgs>()({ id: "banned" })

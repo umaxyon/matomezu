@@ -5,6 +5,7 @@
 import { expect, type Page, test } from "./fixtures"
 import { aiPerform, joinedAiIn, userPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
+import { noteText, tellStand } from "./helpers/note"
 import { storedBooks, storedRecords } from "./helpers/stored"
 import { CONTROL_CENTER_URL, controlCenterScreen, placeUrl } from "./helpers/url"
 
@@ -142,13 +143,15 @@ test("用語と使わない言葉のダイアログの書きかけは、窓を�
   await expect(banned.getByRole("textbox", { name: "語" })).toHaveCount(1)
 })
 
-// プロジェクト project の用語集を On にし、ワークルーム sub3 の AI が語 items を提案する
+// プロジェクト project の用語集を On にし、ワークルーム sub3 の AI が語 items を提案する。その AI として行うときのヘッダを返す
 async function proposeTerms(page: Page, project: Project, items: readonly object[]) {
   const on = await userPerform(page, "@matomezu/project-glossary:glossary-switch", { project: project.id, state: "on" })
   expect(on.ok, JSON.stringify(on)).toBe(true)
   const action = "@matomezu/project-glossary:term-propose"
-  const made = await aiPerform(page, { action, args: { project: project.id, items } }, await joinedAiIn(page, "sub3"))
+  const ai = await joinedAiIn(page, "sub3")
+  const made = await aiPerform(page, { action, args: { project: project.id, items } }, ai)
   expect(made.ok, JSON.stringify(made)).toBe(true)
+  return ai
 }
 const added = (term: string) => ({
   change: "add",
@@ -171,6 +174,7 @@ test("題の行の確認待ちから用語提案のスクリーンを開き、�
 
   const detail = (word: string) => page.getByRole("region", { name: word, exact: true })
   await expect(page.getByRole("navigation", { name: "確認待ち 3" }).getByRole("button")).toHaveText([
+    "3 語を全部採用",
     /郵便箱/,
     /郵便/,
     /手紙/,
@@ -178,7 +182,7 @@ test("題の行の確認待ちから用語提案のスクリーンを開き、�
   await expect(detail("郵便箱")).toContainText("名前に使う")
   await detail("郵便箱").getByRole("button", { name: "採用する" }).click()
 
-  await detail("郵便").getByRole("button", { name: "修正" }).click()
+  await detail("郵便").getByRole("button", { name: "書き換えて採用" }).click()
   await detail("郵便").getByRole("textbox", { name: "意味" }).fill("直した意味")
   await detail("郵便").getByRole("combobox", { name: "分類" }).fill("新しい分類")
   await detail("郵便").getByRole("button", { name: "採用する" }).click()
@@ -195,7 +199,7 @@ test("題の行の確認待ちから用語提案のスクリーンを開き、�
   await expect(page.getByRole("button", { name: /確認待ち/ })).toHaveCount(0)
 })
 
-test("「この提案の N 語を全部採用」は、書いている途中の語が在る間は押せず、採用できない語が在れば知らせて止め、断ったら残りを全部採用する。意味のバッククォートは等幅で見せる", async ({
+test("「N 語を全部採用」は確認ダイアログを出し、書いている途中の語が在る間は押せず、採用できない語が在れば知らせて止め、断ったら残りを全部採用する。意味のバッククォートは等幅で見せる", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -212,21 +216,25 @@ test("「この提案の N 語を全部採用」は、書いている途中の�
   await page.getByRole("button", { name: "確認待ち 3 →" }).click()
 
   const detail = (word: string) => page.getByRole("region", { name: word, exact: true })
-  const all = (word: string, count: number) =>
-    detail(word).getByRole("button", { name: `この提案の ${count} 語を全部採用` })
+  const all = (count: number) => page.getByRole("button", { name: `${count} 語を全部採用` })
+  const asked = page.getByRole("dialog", { name: /語を全部採用/ })
   await expect(detail("甲語").locator("code")).toHaveText("read_page")
   await page.screenshot({ path: "test-results/project-glossary-adopt-all.png" })
-  await all("甲語", 3).click()
-  await expect(detail("甲語").getByText("乙語: 同じ用語がもうあります")).toBeVisible()
+  await all(3).click()
+  await expect(asked.getByRole("listitem")).toHaveText([/甲語/, /乙語/, /丙語/])
+  await asked.getByRole("button", { name: "採用する" }).click()
+  await expect(asked.getByText("乙語: 同じ用語がもうあります")).toBeVisible()
+  await asked.getByRole("button", { name: "キャンセル" }).click()
 
   const list = page.getByRole("navigation", { name: "確認待ち 3" })
   await list.getByRole("button", { name: /乙語/ }).click()
   await detail("乙語").getByRole("button", { name: "断る" }).click()
   await list.getByRole("button", { name: /甲語/ }).click()
-  await expect(all("甲語", 3)).toBeDisabled()
+  await expect(all(3)).toBeDisabled()
   await list.getByRole("button", { name: /乙語/ }).click()
   await detail("乙語").getByRole("button", { name: "断る" }).click()
-  await all("丙語", 2).click()
+  await all(2).click()
+  await asked.getByRole("button", { name: "採用する" }).click()
   await expect(page.getByText("確認待ちはありません")).toBeVisible()
   await page.getByRole("button", { name: "閉じる", exact: true }).click()
   await expect(page.getByRole("row").filter({ hasText: "甲語" }).locator("code")).toHaveText("read_page")
@@ -246,11 +254,11 @@ test("用語提案の書きかけは語ごとに残り、「採用する」「�
   const button = (word: string, name: string) => detail(word).getByRole("button", { name })
 
   // 別の語を見て戻っても、修正と断る理由の書きかけが残り、ほかの語には出ない
-  await button("甲語", "修正").click()
+  await button("甲語", "書き換えて採用").click()
   await detail("甲語").getByRole("textbox", { name: "用語" }).fill("直した語")
   await detail("甲語").getByRole("combobox", { name: "分類" }).fill("直した分類")
   await list.getByRole("button", { name: "乙語" }).click()
-  await button("乙語", "修正").click()
+  await button("乙語", "書き換えて採用").click()
   await expect(detail("乙語").getByRole("textbox", { name: "用語" })).toHaveValue("乙語")
   await button("乙語", "やめる").click()
   await button("乙語", "断る").click()
@@ -260,7 +268,7 @@ test("用語提案の書きかけは語ごとに残り、「採用する」「�
   await expect(detail("甲語").getByRole("combobox", { name: "分類" })).toHaveValue("直した分類")
   // 窓を読み直しても、入力Form を開くと戻る
   await page.reload()
-  await button("甲語", "修正").click()
+  await button("甲語", "書き換えて採用").click()
   await expect(detail("甲語").getByRole("textbox", { name: "用語" })).toHaveValue("直した語")
   await expect(detail("甲語").getByRole("combobox", { name: "分類" })).toHaveValue("直した分類")
   await button("甲語", "やめる").click()
@@ -278,12 +286,76 @@ test("用語提案の書きかけは語ごとに残り、「採用する」「�
     await expect(detail(next)).toBeVisible()
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
     // 次の語が押せるようになっても、決まらず、入力Form も出ていない
-    await expect(button(next, "修正")).toBeEnabled()
+    await expect(button(next, "書き換えて採用")).toBeEnabled()
   }
   await pressTwice("甲語", "採用する", "乙語")
   await button("乙語", "断る").click()
   await pressTwice("乙語", "断る", "丙語")
   await expect(list.getByRole("button")).toHaveText([/丙語/])
+})
+
+test("「相談する」は提案した AI 宛てのスタンドを開き、送ると全部の語を決められず、AI が語を差し替えて答えると決められる。鳥の道具でも相談でき、頼むのをやめられる", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const project = await newProject(page)
+  const ai = await proposeTerms(page, project, [added("甲語"), added("乙語")])
+  const screen = { i: "c9", d: "@matomezu/project-glossary:term-proposals", p: { project: project.id } }
+  await page.goto(placeUrl([controlCenterScreen, screen], ["c1", "c9"]))
+  const detail = (word: string) => page.getByRole("region", { name: word, exact: true })
+  const button = (word: string, name: string) => detail(word).getByRole("button", { name })
+  const band = page.getByText("AI に相談しています")
+
+  // 書いている間は相談できない
+  await button("甲語", "断る").click()
+  await page.getByRole("navigation").getByRole("button", { name: /乙語/ }).click()
+  await expect(button("乙語", "相談する")).toBeDisabled()
+  await page.getByRole("navigation").getByRole("button", { name: /甲語/ }).click()
+  await button("甲語", "やめる").click()
+
+  await button("甲語", "相談する").click()
+  await expect(tellStand(page).getByRole("radio", { name: /^sub3/ })).toBeChecked()
+  await noteText(tellStand(page)).fill("短くできますか")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(band).toBeVisible()
+  await expect(detail("甲語")).toContainText("短くできますか")
+  for (const name of ["採用する", "書き換えて採用", "相談する", "断る"])
+    await expect(detail("甲語").getByRole("button", { name, exact: true })).toBeDisabled()
+  await expect(page.getByRole("button", { name: "2 語を全部採用" })).toBeDisabled()
+  await page.screenshot({ path: "test-results/project-glossary-consult.png" })
+
+  const read = async (id?: string) => {
+    const query = { kind: "@matomezu/project-glossary:term-proposal", ...(id ? { id } : {}) }
+    const res = await page.request.get(`/api/ai/records?${new URLSearchParams(query)}`, { headers: ai })
+    return (await res.json()) as {
+      records: { id: string }[]
+      record: { id: string; items: { consults?: { note: string }[] }[] }
+    }
+  }
+  const proposal = (await read()).records[0]!.id
+  const note = (await read(proposal)).record.items[0]!.consults![0]!.note
+  const answers = [{ item: "1", note, text: "短くしました", replace: added("丙") }]
+  const done = await aiPerform(
+    page,
+    { action: "@matomezu/project-glossary:term-answer", args: { proposal, answers } },
+    ai,
+  )
+  expect(done.ok, JSON.stringify(done)).toBe(true)
+  await expect(band).toHaveCount(0)
+  await expect(detail("丙")).toContainText("短くしました")
+  await page.screenshot({ path: "test-results/project-glossary-answered.png" })
+
+  // 後ろのコントロールセンターにも道具の輪が在るので、上のスクリーンの輪（後に並ぶ）を押す
+  const wheel = page.locator("button[data-tool]").last()
+  await wheel.click()
+  await detail("丙").getByText("名前に使う").click()
+  await tellStand(page).getByRole("button", { name: "示す", exact: true }).click()
+  await expect(band).toBeVisible()
+  await wheel.click()
+  await page.getByRole("button", { name: "頼むのをやめる" }).click()
+  await expect(band).toHaveCount(0)
+  await button("丙", "採用する").click()
+  await expect(detail("乙語")).toBeVisible()
 })
 
 test("用語集のブックを開いていない窓で用語提案のスクリーンを開いても、今の行との差分と、今の用語集との字面の当たりが出る", async ({
