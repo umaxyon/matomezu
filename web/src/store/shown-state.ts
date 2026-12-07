@@ -2,7 +2,7 @@
 // 渡す入口（ui/store-context.tsx の useMatomezuState・useReadState と、コマンドの文脈）がこれを通し、呼び手ごとには絞らない。
 // 素の並び（隠しページ入り）は、core の書く所・確かめる所と、土台の行えるかを問う所・コマンドの文脈を組む所だけが読む
 
-import { shownFoldersOf, shownLineupOf } from "../core/book"
+import { foldersWithoutHiddenOf, shownLineupOf } from "../core/book"
 import type { Books } from "../core/library"
 import type { MatomezuState } from "./state"
 
@@ -25,7 +25,7 @@ const statesKept = new WeakMap<MatomezuState, MatomezuState>()
 export function shownStateOf(state: MatomezuState): MatomezuState {
   const hit = statesKept.get(state)
   if (hit) return hit
-  const folders = shownFoldersOf(state)
+  const folders = foldersWithoutHiddenOf(state)
   const books = shownBooksOf(state.books)
   const shown = folders === state.folders && books === state.books ? state : { ...state, folders, books }
   statesKept.set(state, shown)

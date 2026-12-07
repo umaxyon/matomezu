@@ -99,7 +99,7 @@ const TOP = ""
 
 // 書庫 library の、どのフォルダの行（ブック・バインダも）の並びも shownLineupOf にし、中が隠しページだけのブックの外のバインダ（hiddenOnlyBinder）を並びから除いたフォルダの表（並べて見せる書庫の画面が読む。隠しページが無ければ library.folders のまま）
 const foldersKept = new WeakMap<Pages, WeakMap<Folders, Folders>>()
-export function shownFoldersOf({ pages, folders }: Library): Folders {
+export function foldersWithoutHiddenOf({ pages, folders }: Library): Folders {
   const kept = foldersKept.get(pages) ?? new WeakMap<Folders, Folders>()
   foldersKept.set(pages, kept)
   const hit = kept.get(folders)
