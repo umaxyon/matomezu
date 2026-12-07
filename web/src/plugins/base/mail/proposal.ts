@@ -187,9 +187,8 @@ export const PROPOSAL_SEND = kit.defineAction({
     if ("declined" in added) return added
     return {
       next: added.next,
-      others: added.others,
       result: { mail: added.next.id },
-      aiEditTickets: [{ book: book.id, key: added.next.id, outcome: "open" as const }, ...added.aiEditTickets],
+      aiEditTickets: [{ book: book.id, key: added.next.id, outcome: "open" as const }],
     }
   },
 })

@@ -650,7 +650,7 @@ function performRecord(
     result: done.result,
     ...followedOut(followed),
     ...(followed.records.length > 0 && Object.keys(used).length > 0 ? { counters: used } : {}),
-    ...(done.aiEditTickets ? { aiEditTickets: done.aiEditTickets } : {}),
+    ...ticketsAfter(done.aiEditTickets, followed.aiEditTickets),
     ...(done.payloads ? { payloads: done.payloads } : {}),
     ...(done.refreshRequest ? { refreshRequest: done.refreshRequest } : {}),
   }
@@ -662,9 +662,19 @@ type FollowedIn = {
   records: readonly RecordChange[]
   followed: readonly { subject: string; id: string }[]
   hostMessages: readonly OwnedHostMessage[]
+  aiEditTickets: readonly LibraryAIEditTicketChange[]
   changes?: TableChanges
   annotations: Annotations
   followedRows: readonly string[]
+}
+
+// アクションが返した AI 編集チケットの変え方 own と、フォローステップが返した物 followed を、当てる順（アクションの物が先）に並べた aiEditTickets（無ければ入れない）
+const ticketsAfter = (
+  own: readonly (AIEditTicketChange | LibraryAIEditTicketChange)[] | undefined,
+  followed: readonly LibraryAIEditTicketChange[],
+) => {
+  const all = [...(own ?? []), ...followed]
+  return all.length > 0 ? { aiEditTickets: all } : {}
 }
 
 // アクション action が変えたレコード changes とブック・ページの変わり entries にフォローステップを当て、バックヤードの中に行う事を世界 world（アクションが変えた書庫を当てた後）に当てる。
@@ -679,7 +689,7 @@ function withFollowed(
 ): FollowedIn | Exclude<PerformedIn, { ok: true }> {
   const followed = action
     ? followChanges(ctx, action, source, changes, entries)
-    : { ok: true as const, records: changes, followed: [], backyard: [], hostMessages: [] }
+    : { ok: true as const, records: changes, followed: [], backyard: [], hostMessages: [], aiEditTickets: [] }
   if (!followed.ok) return followed
   const yard = followedInBackyard(world, world.annotations, followed.backyard)
   if (!yard.ok) return { ok: false, reason: "needs-rows", books: yard.needs }
@@ -704,6 +714,7 @@ function withFollowed(
     records: followed.records,
     followed: followed.followed,
     hostMessages: followed.hostMessages,
+    aiEditTickets: followed.aiEditTickets,
     ...(yard.changes ? { changes: yard.changes } : {}),
     annotations: yard.annotations,
     followedRows,
@@ -771,6 +782,7 @@ function withOthersFollowed(
     ...(tables ? { changes: tables } : {}),
     ...(out.changes ? { actionChanges: changed.changes ?? NO_TABLE_CHANGES } : {}),
     ...(Object.keys(annotations).length > 0 ? { annotations } : {}),
+    ...ticketsAfter(changed.aiEditTickets, followed.aiEditTickets),
   }
 }
 

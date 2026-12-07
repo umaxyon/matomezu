@@ -759,8 +759,8 @@ test("定義の組の確かめ: writes が種類でない・宛先そのもの�
   expect(broken([w("a", { writes: [CARD] })])).toThrow(/E057/)
   expect(broken([w("a", { target: NOTE_ID, writes: [CARD] })])).not.toThrow()
   expect(broken([w("a", { target: "library", writes: [CARD] })])).not.toThrow()
-  expect(broken([w("a", { writes: ["@matomezu/base:mail"] })])).toThrow(/E058/)
-  expect(broken([w("a", { target: "@matomezu/base:mail", writes: [] })])).toThrow(/E058/)
+  expect(broken([w("a", { writes: ["@matomezu/base:workroom"] })])).toThrow(/E058/)
+  expect(broken([w("a", { target: "@matomezu/base:workroom", writes: [] })])).toThrow(/E058/)
   expect(broken([w("a", { writes: [NOTE_ID], lockSwitch: true })])).toThrow(/E060/)
   expect(broken([w("a", { writes: [NOTE_ID] })])).not.toThrow()
 })
@@ -801,4 +801,5 @@ test("別のプラグインの種類を宛先か writes にできるのは、持
   expect(build({}, [target])).toThrow(/E058/)
   expect(build({ writableBy: ["@ex/elsewhere"] }, [writes])).toThrow(/E058/) // 別のプラグインだけ許している
   expect(build({ writableBy: [OTHER] }, [writes, target])).not.toThrow()
+  expect(build({ writableBy: "any" }, [writes, target])).not.toThrow() // どのプラグインにも許す
 })

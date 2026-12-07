@@ -159,12 +159,9 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
     if ("declined" in mail) return mail
     return {
       next,
-      others: [
-        { subject: MAIL.id, id: mail.next.id, record: mail.next },
-        ...mail.others.map(m => ({ subject: MAIL.id, ...m })),
-      ],
+      others: [{ subject: MAIL.id, id: mail.next.id, record: mail.next }],
       result: { sheet: id },
-      aiEditTickets: [{ book: args.book, key: id, outcome: "open" as const }, ...mail.aiEditTickets],
+      aiEditTickets: [{ book: args.book, key: id, outcome: "open" as const }],
     }
   },
 })
