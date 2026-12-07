@@ -106,9 +106,9 @@ export const NEW_SNIPPETS = z
   )
 
 // コールアウト: 利用者に見せて目立たせる、題と種類の付いた文（写させない）。種類は色なし plain・情報 info・注意 warn で、1 つの問いに 2 つまで、同じ種類は 1 つだけ
-export const CALLOUT_KINDS = ["plain", "info", "warn"] as const
+const CALLOUT_KINDS = ["plain", "info", "warn"] as const
 export type CalloutKind = (typeof CALLOUT_KINDS)[number]
-export const MAX_CALLOUTS = 2
+const MAX_CALLOUTS = 2
 export const MAX_CALLOUT_TITLE_LENGTH = MAX_QUESTION_TITLE_LENGTH
 // 文の字数の上限: 色なしは長めに、種類付きは短く
 export const MAX_CALLOUT_TEXT_LENGTH: Readonly<Record<CalloutKind, number>> = { plain: 300, info: 200, warn: 200 }

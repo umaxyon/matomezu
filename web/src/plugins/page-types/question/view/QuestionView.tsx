@@ -46,7 +46,7 @@ import {
   snippetsOf,
 } from "../question"
 import { answered } from "./answered"
-import { Callouts } from "./Callouts"
+import { CalloutsView } from "./CalloutsView"
 import { FittedScrap } from "./FittedScrap"
 import { QuestionAsker } from "./QuestionAsker"
 import { QuestionText } from "./QuestionText"
@@ -284,7 +284,7 @@ function Asked({
         <QuestionText className={styles.text} text={questionOf(page)} of={page.id} />
         {detail !== undefined && <Detail book={book} page={detail} />}
         {scrap && <Figure book={book} scrap={scrap} />}
-        <Callouts callouts={calloutsOf(page)} of={page.id} />
+        <CalloutsView callouts={calloutsOf(page)} of={page.id} />
         <Snippets snippets={snippetsOf(page)} />
         {choices && (
           <ul className={styles.choices} aria-label={t(choices.pick === "one" ? "Pick one" : "Pick any")}>

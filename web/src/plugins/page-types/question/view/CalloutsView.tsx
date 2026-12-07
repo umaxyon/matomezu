@@ -8,7 +8,7 @@ import { QuestionText } from "./QuestionText"
 // 種類ごとの印の字（色なしは印なし）
 const MARK: Readonly<Record<CalloutKind, string | null>> = { plain: null, info: "i", warn: "!" }
 
-export function Callouts({ callouts, of }: { callouts: QuestionCallouts; of: string }) {
+export function CalloutsView({ callouts, of }: { callouts: QuestionCallouts; of: string }) {
   if (callouts.length === 0) return null
   return (
     <div className={styles.callouts}>
