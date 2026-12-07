@@ -4,9 +4,12 @@ package server
 // 常駐は StallCheckEvery ごとに確かめ、様子を窓に知らせ（participantLive の Stalled）、停滞した AI に 1 度だけ知らせる。
 // 知らせた覚えは、その AI がツールを使って動いたら消す（ターンが始まっただけでは消さない。知らせで起きて待つだけの AI に送り直さない）。
 // 停滞を決めるのに要る、常駐だけが知る様子（利用者トリガートークのときの作業・最後にターンが始まった時刻・利用者にツールの許可を求めているか）もここで持つ。
+// 待ち催促（作業中の AI が利用者を待ったまま決まった長さ動かなければ、利用者に郵便を 1 通足す。待ち 1 つに 1 度の覚えはワークルームのレコードにあるので、起動し直しても重ねない）もここで確かめる。
 // ターンの終わりのマージ催促（同じ判定で、作業中で利用者を待っていない AI のブランチにだけあるコミットがあれば 1 度催促する）と、催促した覚えもここで持つ。どれも常駐だけが持つ記録で、起動し直すと消える
 
 import (
+	"errors"
+	"fmt"
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/engine"
@@ -43,28 +46,57 @@ type turnBranch struct {
 	Head string `json:"head"` // ブランチの先頭のコミット
 }
 
-// CheckStalls は、時点 now の参加者それぞれの停滞を確かめ、変わった様子を窓に知らせ、停滞した AI にまだ知らせていなければ知らせる
+// CheckStalls は、時点 now の参加者それぞれの停滞を確かめ、変わった様子を窓に知らせ、停滞した AI にまだ知らせていなければ知らせる。
+// 続けて待ち催促で行う物を、利用者として行う（行うのは h.mu を外してから。断られたり失敗したりしても、ほかの物は行う）
 func (h *Hub) CheckStalls(now time.Time) error {
-	records, err := h.records()
+	performs, err := h.checkStallsLocked(now)
 	if err != nil {
 		return err
 	}
+	var errs []error
+	for _, p := range performs {
+		var on *engine.On
+		if p.Record != "" {
+			on = &engine.On{Record: p.Record}
+		}
+		done, err := h.Perform(performOne(p.Action, p.Args, on))
+		if err != nil {
+			errs = append(errs, err)
+		} else if !done.OK {
+			errs = append(errs, fmt.Errorf("%s was refused: %s %s", p.Action, done.Reason, done.Detail))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// checkStallsLocked は、CheckStalls の h.mu を持つ所: 停滞を確かめて知らせ、待ち催促で行う物を集めて返す
+func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
+	records, err := h.records()
+	if err != nil {
+		return nil, err
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	var performs []engine.HostPerform
 	occupant := h.occupants(records)
 	seen := map[string]bool{}
 	for room, p := range occupant {
 		seen[p] = true
 		alive, err := h.aliveLocked(p, now)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		st := h.stalls[p]
 		facts := engine.StallFacts{CalledAt: h.participantNotes[p].Called, Alive: alive, PendingMessages: h.pendingWaitsForLocked(p), AskingPermission: len(st.askingTools) > 0, TalkedOn: st.talkedOn, TurnStartedAt: st.turnStartedAt}
 		stalled, notice, plugin, err := h.engine.WorkroomStall(room, facts, now, recordSource{h})
 		if err != nil {
-			return err
+			return nil, err
 		}
+		waits, err := h.engine.WorkroomWaitNudge(room, facts, now, recordSource{h})
+		if err != nil {
+			return nil, err
+		}
+		performs = append(performs, waits...)
 		changed := stalled != st.stalled
 		st.stalled = stalled
 		if stalled && !st.noticed {
@@ -82,7 +114,7 @@ func (h *Hub) CheckStalls(now time.Time) error {
 			delete(h.stalls, p)
 		}
 	}
-	return nil
+	return performs, nil
 }
 
 // HeardTurnBranch は、セッション sessionID のフックがターンの終わりに読んだブランチ b を受け、結ばれた参加者にマージを催促する（mergeNudgeLocked）

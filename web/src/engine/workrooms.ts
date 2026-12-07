@@ -2,6 +2,7 @@
 // レコードはホストの読み口から引く（口が無ければ、レコードが無い物として答える）。台帳アセンブルの結果（Assembled）は、呼ぶたびに引数で受ける
 
 import { rowsLibraryOf } from "../core/folders-tree"
+import { waitLongActions } from "../core/participant"
 import { readerOf } from "../core/record-source"
 import type { Book } from "../core/schema/book"
 import { restoreSettings, userSetting } from "../core/settings"
@@ -17,6 +18,7 @@ import {
   workroomActivitiesFrom,
   workroomMergeNudgeFrom,
   workroomStallFrom,
+  workroomWaitNudgeFrom,
   workroomWorkFrom,
   workTitleIn,
 } from "../plugins/base"
@@ -75,6 +77,26 @@ export function workroomMergeNudge(of: Assembled, workroom: string, facts: strin
       JSON.parse(branch) as BranchFacts,
     ),
   )
+}
+
+// 常駐が利用者として行う 1 つ: アクション action を、引数 args で（record は宛先のレコード）
+export interface HostPerform {
+  readonly action: string
+  readonly args: unknown
+  readonly record?: string
+}
+
+// engine.ts の matomezuWorkroomWaitNudge の中身: ワークルーム workroom の参加者について、時点 now に常駐が利用者として行う物（HostPerform の並びの JSON）。
+// 待ちに全部答えた待ち催促の郵便に答えたと記す物（役 settle）と、催促する物（役 nudge）。役を名乗るアクションが無ければ、その物は無い。
+// facts は常駐だけが知る様子（StallFacts の JSON）
+export function workroomWaitNudge(of: Assembled, workroom: string, facts: string, now: number): string {
+  const catalog = of.catalog.core
+  const ids = waitLongActions(catalog)
+  const got = workroomWaitNudgeFrom(catalog, hostSourceOrEmpty(), workroom, JSON.parse(facts) as StallFacts, now)
+  const out: HostPerform[] = []
+  if (ids.settle) for (const mail of got.answered) out.push({ action: ids.settle, args: {}, record: mail })
+  if (ids.nudge && got.nudge) out.push({ action: ids.nudge, args: got.nudge })
+  return JSON.stringify(out)
 }
 
 // engine.ts の matomezuWorkroomWorkKey の中身: ワークルーム workroom の作業のレコード（WorkKey の JSON。作業中でなければ空の文字）

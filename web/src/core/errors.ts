@@ -213,6 +213,8 @@ export const ERRORS = {
   E428: "the server could not tell what uninstalling the plugin {id} changes: {status}",
   E429: "the server could not update matomezu: {status}",
   E430: "the server could not read the log of the update: {status}",
+  E431: "action {id}: runsWhenAIWaitsLong {role} is named by {other} too",
+  E432: "action {id}: runsWhenAIWaitsLong needs userOnly (matomezu does it as the user)",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

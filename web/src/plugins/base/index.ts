@@ -199,6 +199,7 @@ import {
   TELL_AI,
 } from "./note"
 import { TOUR_END_ASK, TOUR_KEY_SCOPE, TOUR_KEYS, TOUR_MOVE, TOUR_RUN } from "./tour-run"
+import { WAIT_NUDGE, WAIT_NUDGE_ANSWERED } from "./wait-nudge/actions"
 import { WAIT_NUDGE_MAIL } from "./wait-nudge/mail"
 
 export type { QuickActions, QuickPerform } from "./note"
@@ -693,7 +694,13 @@ export {
 export type { PieceEdits, SearchableDef, SearchChange, SearchEdit, SearchPiece } from "./search"
 export { type ItemSearchDef, innerOfPiece, itemsSearch, ownedPiece, ownerOfPiece, type PropsChange } from "./search"
 export { NO_AVATAR } from "./settings"
-export { type BranchFacts, type StallFacts, workroomMergeNudgeFrom, workroomStallFrom } from "./stall"
+export {
+  type BranchFacts,
+  type StallFacts,
+  workroomMergeNudgeFrom,
+  workroomStallFrom,
+  workroomWaitNudgeFrom,
+} from "./stall"
 export type { Font, Weight } from "./text"
 export {
   AlignSchema,
@@ -852,6 +859,8 @@ export const BASE = defineBuiltin(
       ANSWER_SHEET_FIXED,
       CLOSE_REQUEST_OPEN,
       CLOSE_REQUEST_WITHDRAW,
+      WAIT_NUDGE,
+      WAIT_NUDGE_ANSWERED,
       MARK_ADD,
       MARK_READ,
       MARK_REMOVE,
@@ -1287,6 +1296,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:answer-sheet-fixed": typeof ANSWER_SHEET_FIXED
     "@matomezu/base:close-request-open": typeof CLOSE_REQUEST_OPEN
     "@matomezu/base:close-request-withdraw": typeof CLOSE_REQUEST_WITHDRAW
+    "@matomezu/base:wait-nudge": typeof WAIT_NUDGE
+    "@matomezu/base:wait-nudge-answered": typeof WAIT_NUDGE_ANSWERED
     "@matomezu/base:mark-add": typeof MARK_ADD
     "@matomezu/base:mark-read": typeof MARK_READ
     "@matomezu/base:mark-remove": typeof MARK_REMOVE

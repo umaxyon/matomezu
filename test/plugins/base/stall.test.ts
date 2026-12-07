@@ -10,6 +10,7 @@ import { type Records, withCounters, withRecords } from "../../../web/src/core/r
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { ANSWER_SHEET, type AnswerSheet } from "../../../web/src/plugins/base/answer-sheet"
 import { QUESTION_MAIL } from "../../../web/src/plugins/base/answer-sheet/question-mail"
+import { INBOX_AI, inboxSectionOf } from "../../../web/src/plugins/base/mail/inbox-section"
 import type { Mail } from "../../../web/src/plugins/base/mail/mail"
 import { MAIL } from "../../../web/src/plugins/base/mail/subject"
 import { WORKROOM } from "../../../web/src/plugins/base/participant/workroom"
@@ -305,4 +306,38 @@ test("待ちに全部答えた、まだ答えていない待ち催促の郵便�
     Date.parse(at(1)),
   )
   expect(answer.answered).toEqual(["n1"])
+})
+
+test("wait-nudge は送り手 matomezu の待ち催促の郵便を AI のタブに足し、催促した待ちを覚える。同じ待ちは断り、AI は行えない。wait-nudge-answered は答えた時点だけを書く", () => {
+  const { act, room, ticket, world } = board()
+  const t = ticket()
+  act(ai(room), "ticket-start", {}, { record: t })
+  const props = {
+    workroom: room,
+    room: "あ",
+    work: { subject: A("ticket"), id: t },
+    workTitle: "T-0001 鳥",
+    minutes: 60,
+    waits: [{ kind: "permission", key: "permission:a" }],
+  }
+  expect(act(ai(room), "@matomezu/base:wait-nudge", props).ok).toBe(false)
+  const sent = act(USER, "@matomezu/base:wait-nudge", props)
+  expect(sent.ok).toBe(true)
+  const id = sent.result?.mail as string
+  const mail = world().records[MAIL.id]?.[id] as Mail
+  expect(mail).toMatchObject({ mail: WAIT_NUDGE_MAIL.id, from: "matomezu", senderKind: "matomezu", props })
+  expect(mail.sender).toBeUndefined()
+  expect(inboxSectionOf(CORE_CATALOG, mail)).toBe(INBOX_AI.id)
+  expect((world().records[WORKROOM.id]?.[room] as { nudgedWaits?: string[] } | undefined)?.nudgedWaits).toEqual([
+    "permission:a",
+  ])
+  expect(act(USER, "@matomezu/base:wait-nudge", props).ok).toBe(false)
+  // 待ち催促は利用者の答えを待つ郵便ではない
+  expect(CORE_CATALOG.mails.get(WAIT_NUDGE_MAIL.id)?.awaitsUser).toBeUndefined()
+  expect(act(ai(room), "@matomezu/base:wait-nudge-answered", {}, { record: id }).ok).toBe(false)
+  expect(act(USER, "@matomezu/base:wait-nudge-answered", {}, { record: id }, at(5)).ok).toBe(true)
+  const answered = world().records[MAIL.id]?.[id] as Mail
+  expect(answered.seenAt).toBeUndefined()
+  expect(answered.props).toMatchObject({ answeredAt: at(5) })
+  expect(act(USER, "@matomezu/base:wait-nudge-answered", {}, { record: id }).ok).toBe(false)
 })

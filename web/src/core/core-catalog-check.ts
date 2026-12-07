@@ -157,6 +157,15 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
     else hostRoles.set(a.runsBetweenHosts, a.id)
     if (!a.userOnly) problems.push(problem("E082", { id: a.id }))
   }
+  // AI が利用者を長く待つときの役（runsWhenAIWaitsLong）も、役ごとに 1 つのアクションだけが名乗り、利用者だけが行うアクションに限る
+  const waitRoles = new Map<string, string>()
+  for (const a of parts.actions) {
+    if (!a.runsWhenAIWaitsLong) continue
+    const other = waitRoles.get(a.runsWhenAIWaitsLong)
+    if (other !== undefined) problems.push(problem("E431", { id: a.id, role: a.runsWhenAIWaitsLong, other }))
+    else waitRoles.set(a.runsWhenAIWaitsLong, a.id)
+    if (!a.userOnly) problems.push(problem("E432", { id: a.id }))
+  }
   // 参加者のセッションが終わったときの役（runsWhenAIEnds）も、1 つのアクションだけが名乗る
   let ender: string | undefined
   for (const a of parts.actions) {
