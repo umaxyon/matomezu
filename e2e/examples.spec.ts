@@ -91,7 +91,7 @@ test("HTML の作例は紙 1 枚に収まれば 1 枚に描き、大きく出し
   await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "サンプル" }).dblclick()
   const thumbs = page.locator("[data-example]")
   const look = page.locator("[data-example-look]")
-  // 紙 1 枚に収まる HTML は 1 枚に描く（紙の高さで測ると、最後の字の行で 2 枚に切れ、窓の下の枠が 2 枚目に回っていた）
+  // 紙 1 枚に収まる HTML は 1 枚に描く（窓の下の枠まで 1 枚目に入る）
   await thumbs.filter({ hasText: "画面の案" }).click()
   await expect(look.locator("[data-example-drawn] iframe").first().contentFrame().locator("body")).toContainText(
     "アカウントを作る",
@@ -102,7 +102,7 @@ test("HTML の作例は紙 1 枚に収まれば 1 枚に描き、大きく出し
   await tree.locator("[data-shown-row]").filter({ hasText: "議事録" }).click()
   await expect(look).toContainText("議事録")
   await expect(look.locator("[data-example-drawn]")).toContainText("決まった事")
-  // 縮めて見せても、最後の節まで切り出す枠の中に描く（縮めた大きさで測ると、枠が縮めた分だけ短くなり、下の節が切れていた）
+  // 縮めて見せても、最後の節まで切り出す枠の中に描く（測るのは紙の上の長さ）
   const clip = (await look.locator("[data-markdown-from]").first().boundingBox())!
   const last = (await look.locator("[data-markdown-from]").getByText("残った作業").boundingBox())!
   expect(last.y + last.height).toBeLessThanOrEqual(clip.y + clip.height)
