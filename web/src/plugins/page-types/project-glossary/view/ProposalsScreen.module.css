@@ -27,7 +27,7 @@
   display: flex;
   flex: 1;
   min-height: 0;
-  font-size: 14px;
+  font-size: 13px;
 }
 .list {
   box-sizing: border-box;
@@ -134,6 +134,13 @@
   justify-content: flex-end;
   gap: 8px;
   margin-top: 16px;
+}
+/* 入力Form の中は、入力Form の行の間が空きになる */
+.detail form .buttons {
+  margin-top: 0;
+}
+.detail form .part:last-child {
+  margin-bottom: 0;
 }
 .none {
   margin: 24px;

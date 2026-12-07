@@ -246,7 +246,7 @@ function ChangeForm({
         )}
       </Field>
       {banned ? null : <CategoryField categories={categories} value={category} onChange={setCategory} />}
-      {children}
+      <div>{children}</div>
       <div className={styles.buttons}>
         <ActionButton form={form} primary disabled={!filled}>
           {t("Adopt")}
