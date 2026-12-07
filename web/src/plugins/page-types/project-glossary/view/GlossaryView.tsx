@@ -101,6 +101,13 @@ function TermGroup({
     <section className={styles.group}>
       <h3 className={styles.category}>{category === NO_CATEGORY ? t("No category") : <EmojiText text={category} />}</h3>
       <table className={styles.table}>
+        <thead>
+          <tr>
+            <th className={styles.term}>{t("Term")}</th>
+            <th>{t("Meaning")}</th>
+            {onEdit ? <th className={styles.edit} /> : null}
+          </tr>
+        </thead>
         <tbody>
           {terms.map(term => (
             <tr key={term.id}>
@@ -110,7 +117,7 @@ function TermGroup({
               <td className={styles.meaning}>
                 <EmojiText text={term.meaning} />
               </td>
-              <EditCell label={t("Edit term")} onEdit={onEdit && (() => onEdit(term.id))} />
+              {onEdit ? <EditCell label={t("Edit term")} onEdit={() => onEdit(term.id)} /> : null}
             </tr>
           ))}
         </tbody>
@@ -119,15 +126,13 @@ function TermGroup({
   )
 }
 
-// 行の右の ✎（書けない者には空のセル）
-function EditCell({ label, onEdit }: { label: string; onEdit: (() => void) | undefined }) {
+// 行の右の ✎（書けない者には列ごと出さない）
+function EditCell({ label, onEdit }: { label: string; onEdit: () => void }) {
   return (
     <td className={styles.edit}>
-      {onEdit ? (
-        <button type="button" title={label} aria-label={label} onClick={onEdit}>
-          ✎
-        </button>
-      ) : null}
+      <button type="button" title={label} aria-label={label} onClick={onEdit}>
+        ✎
+      </button>
     </td>
   )
 }

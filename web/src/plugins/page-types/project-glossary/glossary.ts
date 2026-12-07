@@ -51,7 +51,12 @@ export const PROJECT_GLOSSARY = kit.definePageType({
   themeTypes: [DOCUMENT_THEME_TYPE],
   presentation: GLOSSARY_PRESENTATION.id,
   tools: "@matomezu/base:select-bird",
-  tokens: [],
+  // 用語の表の見た目: 罫・見出しの行の地・偶数の行の地。既定はページのテーマの土台の色なので、テーマ（明暗も）に付いて変わる
+  tokens: [
+    { id: "glossary-line", fallback: "line" },
+    { id: "glossary-head-fill", fallback: "surface" },
+    { id: "glossary-stripe", fallback: "surface" },
+  ],
   stays: true,
   hideable: "born-hidden",
   backyardPages: [{ backyard: PROJECT_INFO_BACKYARD, title: kit.message("Project glossary"), fields: {} }],
