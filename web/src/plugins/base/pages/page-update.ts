@@ -6,12 +6,13 @@ import type { Declined } from "../../../core/def/action"
 import { GROW_CHOICES, ORIENTATIONS } from "../../../core/def/paper"
 import type { ItemPage } from "../../../core/placed"
 import { withPageSettings } from "../book-look/page-settings"
-import { settingsArgs, tidyPage } from "../book-settings"
+import { settingsIdShape, tidyPage } from "../book-settings"
 import { kit } from "../kit"
 import { growsValue, withGrows } from "../place/grow"
 import { contentIdMaker } from "../utils/ids"
+import { PAGE_SETTINGS_TEXT } from "./page-add"
 import { growsDeclined, paperDeclined, problemDeclined } from "./page-declined"
-import { fieldsArgs, writeFields } from "./page-fields"
+import { fieldsIdShape, writeFields } from "./page-fields"
 import { pageProblem } from "./page-problems"
 import { titleDeclined } from "./page-title"
 import { canChoose, typePaperChoices } from "./pages"
@@ -21,8 +22,14 @@ const ARGS = z.strictObject({
   paper: z.string().min(1).optional(), // 紙の id
   orientation: z.enum(ORIENTATIONS).optional(),
   grows: z.union([z.boolean(), z.enum(GROW_CHOICES)]).optional(), // 可変ページにするか、選んだ増やす向き（place/grow.ts の growsValue）
-  settings: z.record(z.string(), z.unknown()).optional(), // ページのタイプが足す項目（形はタイプが決める）
-  fields: z.record(z.string(), z.unknown()).optional(), // ページのタイプがページに足したフィールド（形はタイプが決める）
+  // ページのタイプが足す項目と、タイプがページに足したフィールド（形はタイプが決め、AI にはページのタイプの全文で見せる）
+  settings: z.record(z.string(), z.unknown()).optional().describe(PAGE_SETTINGS_TEXT),
+  fields: z
+    .record(z.string(), z.unknown())
+    .optional()
+    .describe(
+      "The fields its page type adds to its pages: their shape is fields.update in the page type, read with actions ids [the page type's id] before sending them",
+    ),
 })
 
 // ページ page の、渡した項目だけを変える。名前は前後の空白を除いて 1 字以上（空にはできない）。
@@ -35,15 +42,13 @@ export const PAGE_UPDATE = kit.defineAction({
   id: "page-update",
   attach: { pages: true },
   aiDescription:
-    "Change a page: title (not empty; its page type may limit the title an AI gives, refused with how), paper and orientation (among the page type's; refused if the page's shapes would not fit), grows (the ways to grow by whole papers or true, as in page-add; false keeps it to one paper; refused if the shapes would not fit), fields (the page's own fields its page type adds, each replaced whole unless its page type says otherwise; what the page type returns comes back in fields) and settings, the ones its page type has (keyed by the setting's id). Only what is given changes; null removes a setting (it then takes its default). The type of a page cannot be changed.",
+    "Change a page: title (not empty; its page type may limit the title an AI gives, refused with how), paper and orientation (among the page type's; refused if the page's shapes would not fit), grows (the ways to grow by whole papers or true, as in page-add; false keeps it to one paper; refused if the shapes would not fit), fields (the page's own fields its page type adds, each replaced whole unless its page type says otherwise; what the page type returns comes back in fields) and settings, the ones its page type has (keyed by the setting's id): their shapes are in the page type, so read it with actions ids [the page type's id] first. Only what is given changes; null removes a setting (it then takes its default). The type of a page cannot be changed.",
   title: "Update page",
   target: "page",
   args: ARGS,
-  describeArgs: catalog =>
-    ARGS.extend({
-      settings: settingsArgs(catalog).optional(),
-      fields: fieldsArgs(catalog, "update").optional(),
-    }),
+  // id の入る所は、タイプごとの形のどれかで辿る（ページのタイプは引数に無い）
+  argsShapeFor: (_, catalog) =>
+    z.object({ settings: settingsIdShape(catalog).optional(), fields: fieldsIdShape(catalog, "update").optional() }),
   permissionScope: "page",
   run: (found, args, ctx) => {
     const refused = titleDeclined(ctx.catalog, ctx.actor, found.type, args.title)

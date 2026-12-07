@@ -4,7 +4,7 @@
 // ステージエントリが持つ項目: holder が "outermost" の設定の定義で、タイプに依らず、どのステージエントリも持てる。ブックかバインダの中へ入った物は持たない。
 // 変える base のアクション（page-update・pages-update・book-update・print-preview-update）は、名前などの共通の項目に加えて、項目を settings（項目の id → 値）として受け付ける。書いた項目だけを変え、null は項目を消す（既定に戻す）。
 // 変えたあとはページを整える（settleBook）。値は、値があればその値、無ければ定義の既定（settingValue）。ページの項目がステージエントリの値を引き継ぐことは無い。
-// AI には、タイプごとの項目を引数の形に入れて見せる（settingsArgs）
+// AI には、タイプごとの項目をページのタイプの全文で見せる（settingsPatchOf。engine/ai-catalog.ts）。アクションの引数の id の入る所は、全部のタイプの形で辿る（settingsIdShape）
 import { z } from "zod"
 import { pagesOf, putPage, RESET_SETTING, withSettings } from "../../../core/book"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
@@ -83,9 +83,14 @@ export function parsedPageSettings(
   const patch = settingsPatchOf(catalog, type)
   if (!patch) return { declined: `settings: ${type} pages have no settings` }
   const parsed = patch.safeParse(settings)
-  return parsed.success
-    ? { values: parsed.data }
-    : settingsDeclined(parsed.error.issues, key => `settings.${key} is not a setting of ${type} pages`, "settings.")
+  if (parsed.success) return { values: parsed.data }
+  const refused = settingsDeclined(
+    parsed.error.issues,
+    key => `settings.${key} is not a setting of ${type} pages`,
+    "settings.",
+  )
+  // 形を読む先を添える（AI がタイプの全文を読まずに送ったときも、次は読んでから送れる）
+  return { ...refused, declined: `${refused.declined} (settings of the page type: read with actions ids [${type}])` }
 }
 
 // ステージエントリが持つ設定の項目（組 group の物）を変えるときに渡す形（項目が無ければ null）
@@ -94,11 +99,11 @@ export function outermostSettingsPatch(catalog: CoreCatalog, group: SettingGroup
   return defs.length > 0 ? settingsPatch(catalog, "outermost", defs) : null
 }
 
-// AI に見せる、ページの settings の形: 項目を選んだタイプごとの形のどれか（説明にタイプの id）
-export function settingsArgs(catalog: CoreCatalog): z.ZodType {
+// アクションの引数の settings の id の入る所を辿る形: 項目を選んだタイプごとの形のどれか（AI には見せない）
+export function settingsIdShape(catalog: CoreCatalog): z.ZodType {
   const each = [...catalog.pageTypes.values()].flatMap(t => {
     const patch = settingsPatchOf(catalog, t.id)
-    return patch ? [patch.describe(`settings of ${t.id} pages`)] : []
+    return patch ? [patch] : []
   })
   const [first, ...rest] = each
   return first ? (rest.length ? z.union([first, ...rest]) : first) : z.strictObject({})

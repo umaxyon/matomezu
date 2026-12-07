@@ -16,9 +16,9 @@ import { inspect } from "../../../core/inspect"
 import type { StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
 import {
-  describeNewPage,
   NEW_PAGE_ARGS,
   type NewPageResult,
+  newPageIdShape,
   PAGE_ADD,
   untitledAmong,
   withNewPage,
@@ -62,7 +62,7 @@ export const PAGE_CREATE = kit.defineAction({
     creates: CREATES_NOTHING,
   }),
   args: PAGE_CREATE_ARGS,
-  describeArgs: catalog => withFolder(describeNewPage(catalog) as typeof NEW_PAGE_ARGS),
+  argsShapeFor: (args, catalog) => newPageIdShape(catalog, args),
   run: (library, { folder, ...args }, ctx) =>
     folder === undefined ? createdInDateFolder(library, args, ctx) : createdIn(library, folder, args, ctx),
 })
@@ -83,7 +83,7 @@ export const PAGE_CREATE_OVER = kit.defineAction({
     creates: CREATES_NOTHING,
   }),
   args: PAGE_CREATE_OVER_ARGS,
-  describeArgs: catalog => withReplaced(describeNewPage(catalog) as typeof NEW_PAGE_ARGS),
+  argsShapeFor: (args, catalog) => newPageIdShape(catalog, args),
   run: (library, { folder, replaces, ...args }, ctx) => {
     if (!holdsEntries(library.folders, folder))
       return { declined: `folder: ${idInText(folder)} is not the library home or a folder outside the trash` }

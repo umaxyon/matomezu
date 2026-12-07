@@ -16,7 +16,7 @@ export interface AiDrawn {
 // 描く物を答えるときに渡すページ: ページの id とタイプと、タイプが足したフィールド（ページの JSON のまま）
 export type AiDrawnPage = Readonly<Record<string, unknown>> & { id: string; type: string }
 
-// ページのタイプの定義に書く物: AI 向けの説明（英語。drawn の形と、目次と item の引き方。actions のページのタイプの行に出す）と、
+// ページのタイプの定義に書く物: AI 向けの説明（英語。drawn の形と、目次と item の引き方。actions のページのタイプの全文に出す）と、
 // バックヤードのエントリ entry のページ page で読むレコードの種類と、読み口 read で答える描く物
 export interface AiDrawnDef {
   aiDescription: string
