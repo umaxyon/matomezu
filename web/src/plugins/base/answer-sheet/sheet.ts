@@ -19,6 +19,9 @@ const AnswerSheetSchema = z.strictObject({
   workroom: z.string().min(1), // 問うたワークルームの id（サブミットするときに、今の名前で送る）
   state: z.enum(STATES),
   answers: z.record(z.string(), z.unknown()), // ページの id → 答え
+  // 利用者が問うた AI に問いの直しを頼んでいる（宛てた伝言かマークを付けた）。立っている間は、利用者は答えられず、問うた AI だけがクエスチョンの中身を直せる。
+  // 問うた AI が直し終わったと告げるか、利用者が頼むのをやめると下ろす（answer-sheet-fixed）
+  fixRequested: z.literal(true).optional(),
   openedAt: z.string(),
   settledAt: z.string().optional(),
 })
@@ -33,12 +36,22 @@ export function answerAssets(catalog: CoreCatalog, pageType: string, answer: unk
 // シート sheet が、利用者の答えを待っているか（答えている途中か）
 export const sheetAwaits = (sheet: Pick<AnswerSheet, "state">): boolean => sheet.state === "answering"
 
+// シート sheet に、利用者が答えを書け、サブミットできるか（答えている途中で、問うた AI に直しを頼んでいない）
+export const sheetTakesAnswers = (sheet: Pick<AnswerSheet, "state" | "fixRequested">): boolean =>
+  sheetAwaits(sheet) && sheet.fixRequested !== true
+
+// 利用者が直しを頼んでいるシートの行に足す文
+const FIX_ASKED =
+  " (the user asks you to fix it: see the notes and marks to you on its pages, fix it and then call answer-sheet-fixed)"
+
 // 参加した AI に添える、ワークルーム workroom が開いて答えを待つシートの文（読み口 read から。無ければ undefined）
 function awaitingSheetsText(workroom: string, read: RecordReader): string | undefined {
   const lines = read.find(kit.name("answer-sheet"), [{ key: "workroom", eq: workroom }]).flatMap(r => {
     const sheet = AnswerSheetSchema.safeParse(r).data
     return sheet && sheetAwaits(sheet)
-      ? [`- sheet ${idInText(sheet.id)}: question binder ${idInText(sheet.binder)} in book ${idInText(sheet.book)}`]
+      ? [
+          `- sheet ${idInText(sheet.id)}: question binder ${idInText(sheet.binder)} in book ${idInText(sheet.book)}${sheet.fixRequested ? FIX_ASKED : ""}`,
+        ]
       : []
   })
   return lines.length > 0

@@ -266,8 +266,9 @@ test("上限で反映していない提案が消えると、送ったアクシ�
   ])
   expect(done.ok && done.aiEditTickets).toEqual([
     { book: "b1", key: "freshmail1", outcome: "open" },
-    { book: "b1", key: "old1", outcome: "removed", cause: "limit" },
-    { book: "b2", key: "old2", outcome: "removed", cause: "limit" },
+    // 上限で消すのは base のフォローステップで、チケットの種類（郵便）を添えて返す
+    { subject: MAIL.id, book: "b1", key: "old1", outcome: "removed", cause: "limit" },
+    { subject: MAIL.id, book: "b2", key: "old2", outcome: "removed", cause: "limit" },
   ])
 })
 

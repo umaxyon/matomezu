@@ -16,7 +16,9 @@ import (
 	"github.com/umaxyon/matomezu/internal/browser"
 )
 
-type updateCmd struct{}
+type updateCmd struct {
+	FromScreen bool `hidden:"" help:"The server started this for the screen: tell the server that runs at the end when something failed."`
+}
 
 // installer は、本体を入れた道具と、新しい版を入れるコマンド
 type installer struct {
@@ -93,7 +95,13 @@ func (c *updateCmd) Run() error {
 		opencodeHasPlugin: opencodeprogram.Installed,
 		restartServer:     restartOlderServer,
 	}
-	return u.update(os.Getenv(packageDirEnv), version)
+	err := u.update(os.Getenv(packageDirEnv), version)
+	if err == nil {
+		tellUpdateEnded("done")
+	} else if c.FromScreen {
+		tellUpdateEnded("failed")
+	}
+	return err
 }
 
 func (u updater) update(packageDir, from string) error {

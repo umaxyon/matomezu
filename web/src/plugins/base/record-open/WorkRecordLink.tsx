@@ -7,7 +7,7 @@ import { useCatalog, useMatomezuState } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { type BookWork, bookWorkOf } from "../participant/activity"
 import { EmojiText } from "../text/EmojiText"
-import { NO_RECORD_PARENT, useRecordOpener } from "./hooks"
+import { NO_RECORD_PARENT, type RecordRef, useRecordOpener } from "./hooks"
 import { RecordOpenButton } from "./RecordOpenButton"
 import styles from "./WorkRecordLink.module.css"
 
@@ -18,20 +18,26 @@ export function useBookWork(book: string): BookWork {
   return useMatomezuState(useShallow(s => bookWorkOf(catalog, s.folders, s.records, book)))
 }
 
-export function WorkRecordLink({ book }: { book: string }) {
+// ブック book の作業のレコードへのリンクの行き先 to と、行き先の札 label（「チケット「M-0106」へ」）。出さないなら undefined（上の 3 つの場合）
+export function useWorkRecordLink(book: string): { to: RecordRef; label: string } | undefined {
   const found = useBookWork(book)
   const t = useMessages(kit)
   const tt = useT()
   const kind = useCatalog().core.subjects.get(found.subject)
   const opener = useRecordOpener(found.subject)
-  if (found.subject === "" || !opener) return null
+  if (found.subject === "" || !opener) return undefined
+  return {
+    to: { kind: found.subject, id: found.id, of: NO_RECORD_PARENT },
+    label: t("Go to {kind} “{name}”", { kind: kind ? tt(kind.title) : "", name: found.label }),
+  }
+}
+
+export function WorkRecordLink({ book }: { book: string }) {
+  const link = useWorkRecordLink(book)
+  if (link === undefined) return null
   return (
-    <RecordOpenButton
-      to={{ kind: found.subject, id: found.id, of: NO_RECORD_PARENT }}
-      className={styles.link}
-      fallback={null}
-    >
-      <EmojiText text={t("Go to {kind} “{name}”", { kind: kind ? tt(kind.title) : "", name: found.label })} />
+    <RecordOpenButton to={link.to} className={styles.link} fallback={null}>
+      <EmojiText text={link.label} />
       <span aria-hidden="true"> →</span>
     </RecordOpenButton>
   )

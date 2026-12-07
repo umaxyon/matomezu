@@ -54,7 +54,7 @@ export const ERRORS = {
   E076: "subject {id}: aiRow needs aiList (it adds fields to the rows of that list)",
   E077: "subject {id}: aiOrder and aiList cannot be given together (aiList orders its list)",
   E078: "follow step of plugin {plugin}: it writes {ref}, which is not its own kind (a follow step writes only its plugin's kinds)",
-  E079: "follow step of plugin {plugin}: it writes {ref}, which is not in the catalog or is numbered (a follow step cannot write a numbered kind)",
+  E079: "follow step of plugin {plugin}: it writes {ref}, which is not in the catalog",
   E080: "follow steps make a loop ({loop}): a follow step cannot come back to a kind it changed",
   E081: "action {id}: runsBetweenHosts {role} is named by {other} too",
   E082: "action {id}: runsBetweenHosts needs userOnly (matomezu does it as the user)",
@@ -194,7 +194,6 @@ export const ERRORS = {
   E408: "the server could not tell what would move to the unreadable folder: {status}",
   E409: "this window has no server to ask about updates",
   E410: "the server could not check for updates: {status}",
-  E411: "the server could not ask the workroom {workroom} to update: {status}",
   E412: "this window has no server to ask about other hosts",
   E413: "the server could not do {request} for other hosts: {status}",
   E414: "this window has no server to answer messages waiting for approval",
@@ -212,6 +211,8 @@ export const ERRORS = {
   E426: "this window has no server to uninstall plugins",
   E427: "the server could not uninstall the plugin {id}: {status}",
   E428: "the server could not tell what uninstalling the plugin {id} changes: {status}",
+  E429: "the server could not update matomezu: {status}",
+  E430: "the server could not read the log of the update: {status}",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

@@ -97,7 +97,7 @@ func (lim WakeLimits) fits(line string) bool {
 type wakeItem struct {
 	seq         int64        // 行列の中で見分ける番号
 	participant string       // 送り先の参加者の id
-	kind        string       // wakeAccepted・wakeDeclined・wakeCancelled・wakeMessage・wakeUpdate・wakeHost・wakeRally・wakeMessageApproved・wakeMessageCancelled・wakeAwaiting・wakeHandoff
+	kind        string       // wakeAccepted・wakeDeclined・wakeCancelled・wakeMessage・wakeHost・wakeRally・wakeMessageApproved・wakeMessageCancelled・wakeAwaiting・wakeHandoff
 	line        string       // 流す 1 行
 	head        string       // AI 間メッセージの、送り手を名乗る頭（messageHead・remoteMessageHead）
 	peer        string       // ほかのホストから届いた AI 間メッセージの、送り手のホスト id
@@ -143,7 +143,6 @@ const (
 	wakeDeclined  = "declined"  // 参加の要求が断られた
 	wakeCancelled = "cancelled" // 参加の要求を利用者がキャンセルした
 	wakeMessage   = "message"   // AI 間メッセージと、利用者が送り手の matomezu ペイロード
-	wakeUpdate    = "update"    // 利用者が、matomezu の版を上げるよう頼んだ（update.go）
 	wakeHost      = "host"      // 常駐メッセージ（フォローステップが返した、常駐からの知らせ。message.go）
 	wakeRally     = "rally"     // AI ラリーを上限で止め、送り先に届けなかったという知らせ（rally.go）
 

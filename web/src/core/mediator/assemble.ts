@@ -1,11 +1,12 @@
 // メディエーターの、台帳アセンブルの入口: プラグインが書いたまたぐ決まりの並びを集め、追加プラグインが書けない物を止め、
 // core 台帳の表に入れる形にし、表どうしの食い違いを確かめる（store/plugin.ts の assemble と core-catalog.ts の buildCoreCatalog が呼ぶ）
 import type { CoreCatalogParts } from "../core-catalog"
-import type { EntryFollowStepDef, FollowStepDef } from "../def/follow-step"
+import type { EntryFollowStepDef, SentFollowStepDef } from "../def/follow-step"
 import { type Problem, problem } from "../errors"
 import { splitId } from "../names"
 import { type Warning, warning } from "../warnings"
 import {
+  type AnyFollowStepDef,
   type CatalogFollowStep,
   MEDIATED,
   MEDIATED_KEYS,
@@ -44,6 +45,7 @@ export const mediatedCatalogOf = (parts: CoreCatalogParts): MediatedCatalog => (
   normalizeSteps: parts.normalizeSteps,
   followSteps: followOrder(parts),
   entryFollowSteps: parts.followSteps.flatMap(({ plugin, step }) => (isEntryStep(step) ? [{ plugin, step }] : [])),
+  sentFollowSteps: parts.followSteps.flatMap(({ plugin, step }) => (isSentStep(step) ? [{ plugin, step }] : [])),
   irreversibleTypes: new Set(parts.pageTypes.filter(t => parts.irreversibleTypes.some(is => is(t))).map(t => t.id)),
 })
 
@@ -52,23 +54,27 @@ export function mediatedProblems(parts: CoreCatalogParts): Problem[] {
   const problems: Problem[] = []
   const subjects = new Set<string>(parts.subjects.map(s => s.id))
   const subjectDefs = new Map(parts.subjects.map(s => [s.id, s]))
-  const numbered = new Set(parts.subjects.filter(s => s.numbered).map(s => s.id))
   // 送ってよいプラグインは、レシーバーだけが書く
   for (const a of parts.actions)
     if (a.receivesFrom !== undefined && !a.receives) problems.push(problem("E084", { id: a.id }))
-  // アクションの対象と writes に書ける種類は、アクションと同じプラグインの種類か、持ち主が writableBy に許した種類
+  // アクションの対象と writes に書ける種類は、アクションと同じプラグインの種類か、持ち主が writableBy に許した種類（"any" ならどのプラグインにも）
   for (const a of parts.actions) {
     const owner = splitId(a.id).owner
     for (const ref of [a.target, ...(a.writes ?? [])]) {
       const def = subjectDefs.get(ref)
-      if (def && splitId(ref).owner !== owner && !(owner !== null && def.writableBy?.includes(owner)))
+      if (
+        def &&
+        splitId(ref).owner !== owner &&
+        !(owner !== null && (def.writableBy === "any" || def.writableBy?.includes(owner)))
+      )
         problems.push(problem("E058", { id: a.id, ref }))
     }
   }
-  // フォローステップが書く種類は、台帳にある、自分のプラグインの、番号を振らない種類。自分に返ってくる鎖は作らない
+  // フォローステップが書く種類は、台帳にある、自分のプラグインの種類（番号を振る種類は、作れないが直す・消すはできる。作るのは行うときに断る）。
+  // 自分に返ってくる鎖は作らない（自分が返した変わりには応じないので、自分が書く種類を自分で見るのは鎖に数えない）
   for (const { plugin, step } of parts.followSteps)
     for (const ref of step.writes) {
-      if (!subjects.has(ref) || numbered.has(ref)) problems.push(problem("E079", { plugin, ref }))
+      if (!subjects.has(ref)) problems.push(problem("E079", { plugin, ref }))
       else if (splitId(ref).owner !== plugin) problems.push(problem("E078", { plugin, ref }))
     }
   // フォローステップが中を書くバックヤードは、台帳にある、自分のプラグインが定義したバックヤード
@@ -92,7 +98,7 @@ export function mediatedWarnings(parts: CoreCatalogParts): Warning[] {
   const subjectIds = new Set(parts.subjects.map(d => d.id))
   const backyards = new Set(parts.backyards.map(d => d.id))
   const pageTypes = new Set(parts.pageTypes.map(t => t.id))
-  const missing = (step: FollowStepDef | EntryFollowStepDef): string | undefined => {
+  const missing = (step: AnyFollowStepDef): string | undefined => {
     const w = step.watches
     if (typeof w === "string") return subjectIds.has(w) ? undefined : w
     if ("booksIn" in w) return backyards.has(w.booksIn) ? undefined : w.booksIn
@@ -106,23 +112,29 @@ export function mediatedWarnings(parts: CoreCatalogParts): Warning[] {
 }
 
 // フォローステップ step が、ブック・ページを見る物か（ブック・ページを見るステップは、ほかのステップから応じられないので、依る向きの鎖の始まりにだけなる）
-const isEntryStep = (step: FollowStepDef | EntryFollowStepDef): step is EntryFollowStepDef =>
+const isEntryStep = (step: AnyFollowStepDef): step is EntryFollowStepDef =>
   typeof step.watches === "object" && ("booksIn" in step.watches || "pagesOfType" in step.watches)
 
+// フォローステップ step が、送ったアノテーションを見る物か（ほかのステップから応じられないので、ブック・ページを見るステップと同じく鎖の始まりにだけなる）
+const isSentStep = (step: AnyFollowStepDef): step is SentFollowStepDef =>
+  typeof step.watches === "object" && "sentAnnotations" in step.watches
+
 // フォローステップ step が見る種類の、台帳 parts にある物の id（名前で指したならその種類、メソッドで指したならそのメソッドを持つ種類の全部）
-function watchedOf(parts: CoreCatalogParts, step: FollowStepDef | EntryFollowStepDef): readonly string[] {
-  if (isEntryStep(step)) return []
+function watchedOf(parts: CoreCatalogParts, step: AnyFollowStepDef): readonly string[] {
+  if (isEntryStep(step) || isSentStep(step)) return []
   const { watches } = step
   if (typeof watches === "string") return parts.subjects.some(d => d.id === watches) ? [watches] : []
   return parts.subjects.filter(d => d[watches.having] !== undefined).map(d => d.id)
 }
 
-// フォローステップの依る向き: ステップ i が書く種類を見るステップの並び（i が先に当たる）
+// フォローステップの依る向き: ステップ i が書く種類を見る、ほかのステップの並び（i が先に当たる。ステップは自分が返した変わりには応じないので、自分は入れない）
 function followNext(parts: CoreCatalogParts): number[][] {
   const steps = parts.followSteps
   const watched = steps.map(f => watchedOf(parts, f.step))
-  return steps.map(({ step }) =>
-    steps.flatMap((_, j) => (watched[j]?.some(w => (step.writes as readonly string[]).includes(w)) ? [j] : [])),
+  return steps.map(({ step }, i) =>
+    steps.flatMap((_, j) =>
+      j !== i && watched[j]?.some(w => (step.writes as readonly string[]).includes(w)) ? [j] : [],
+    ),
   )
 }
 
@@ -168,7 +180,9 @@ function followOrder(parts: CoreCatalogParts): readonly CatalogFollowStep[] {
     .reverse()
     .flatMap(i => {
       const f = parts.followSteps[i]
-      return f && !isEntryStep(f.step) ? [{ plugin: f.plugin, step: f.step, watched: watchedOf(parts, f.step) }] : []
+      return f && !isEntryStep(f.step) && !isSentStep(f.step)
+        ? [{ plugin: f.plugin, step: f.step, watched: watchedOf(parts, f.step) }]
+        : []
     })
     .filter(f => f.watched.length > 0)
 }

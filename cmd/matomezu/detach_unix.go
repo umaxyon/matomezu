@@ -8,3 +8,8 @@ import "syscall"
 func detached() *syscall.SysProcAttr {
 	return &syscall.SysProcAttr{Setsid: true}
 }
+
+// detachedHidden は、常駐が起動するプログラムを常駐から切り離す（常駐が止まっても止まらない）
+func detachedHidden() *syscall.SysProcAttr {
+	return detached()
+}

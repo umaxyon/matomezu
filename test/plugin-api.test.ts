@@ -8,7 +8,7 @@ import type { ZodType } from "zod"
 import type { ActionId, SlotTable, SubjectId, WidgetTable } from "../web/src/core/catalog"
 import type { CoreCatalog } from "../web/src/core/core-catalog"
 import type { RecordOf } from "../web/src/core/def/action"
-import { NO_CONTROL_CENTER } from "../web/src/core/def/action"
+import { type AnyRecordRead, NO_CONTROL_CENTER } from "../web/src/core/def/action"
 import type { ItemDef } from "../web/src/core/def/item"
 import type { PageTypeDef } from "../web/src/core/def/page-type"
 import type { PluginStateDef } from "../web/src/core/def/plugin-state"
@@ -81,6 +81,7 @@ test("matomezu が出す名前", () => {
     "KEY_WAITS",
     "LEN",
     "LISTED_WORKROOMS",
+    "MAIL",
     "MARKDOWN_DOCUMENT_TOKENS",
     "MARKDOWN_PANE_MODES",
     "MOTION_MS",
@@ -166,6 +167,7 @@ test("matomezu が出す名前", () => {
     "PLACE_LINES",
     "PLACE_OFFSET",
     "READS_ADMIN",
+    "READS_MAIL_SENDER_ROOMS",
     "READS_WORKROOM_KEYS",
     "RESET_SETTING",
     "SCRAP_AREA_AI",
@@ -174,12 +176,16 @@ test("matomezu が出す名前", () => {
     "SCREEN_TOGGLE",
     "SENT_TO_HOST",
     "SOFT_BREAK",
+    "SPOTS_FIT",
     "STRETCH_BOTH",
     "ScrapSchema",
     "TEXT_LOOK",
     "TITLE_TAKEN",
     "TOOLS_ON_CONTROL_CENTER",
+    "TOUR_SPOTS_AI_DESCRIPTION",
     "TRASH_ID",
+    "TourEndArgsSchema",
+    "TourSpotsSchema",
     "UNDELIVERED_ARGS",
     "WORKER_BOOK_OWNER",
     "actionsOfPage",
@@ -298,6 +304,7 @@ test("matomezu が出す名前", () => {
     "lineBreaks",
     "lineupOf",
     "linkTarget",
+    "mailAdded",
     "mayHaveEmoji",
     "minSize",
     "moveEntry",
@@ -337,6 +344,7 @@ test("matomezu が出す名前", () => {
     "putBinder",
     "putPage",
     "readCharacterReference",
+    "readsMailSender",
     "rectsOf",
     "reducedMotion",
     "refusalMessage",
@@ -371,6 +379,7 @@ test("matomezu が出す名前", () => {
     "shapesOf",
     "shapesText",
     "sheetShapes",
+    "sheetTakesAnswers",
     "sheetsOfShape",
     "shownBackyardsOf",
     "shownPageId",
@@ -406,6 +415,8 @@ test("matomezu が出す名前", () => {
     "toPaperDelta",
     "toggledSelection",
     "tooClose",
+    "tourSpotsArgs",
+    "tourSpotsRefused",
     "translate",
     "unpinPage",
     "visiblePartOf",
@@ -425,6 +436,7 @@ test("matomezu が出す名前", () => {
     "within",
     "wordLinksOf",
     "workerBookReadsOf",
+    "workroomNameIn",
     "workroomOfActor",
     "wrap",
     "wrapRich",
@@ -520,7 +532,6 @@ test("matomezu/ui が出す名前", () => {
     "MaxButton",
     "ModalForm",
     "MultiChoices",
-    "NOT_ASKED",
     "NOT_AWAY",
     "NOT_CHECKED",
     "NOT_COMPOSING",
@@ -567,6 +578,7 @@ test("matomezu/ui が出す名前", () => {
     "NO_SWATCHES",
     "NO_TARGET",
     "NO_THEME",
+    "NO_UPDATE_RUN",
     "NO_UPDATE_STATUS",
     "NO_WRITING",
     "NO_WSL_PROXY",
@@ -616,6 +628,7 @@ test("matomezu/ui が出す名前", () => {
     "TextAround",
     "TextField",
     "TextSettingControl",
+    "TicketStubIcon",
     "Tip",
     "TitledArea",
     "TokenScope",
@@ -662,6 +675,8 @@ test("matomezu/ui が出す名前", () => {
     "opensOf",
     "pageTypeIconOf",
     "pairClass",
+    "renderedRanges",
+    "renderedSpan",
     "rowClass",
     "tabEntry",
     "themeVars",
@@ -731,6 +746,7 @@ test("matomezu/ui が出す名前", () => {
     "useInPlaceInput",
     "useItem",
     "useKindView",
+    "useLandmarkRef",
     "useLatestPan",
     "useLayoutWarnings",
     "useLeftSidePanel",
@@ -811,6 +827,7 @@ test("matomezu/ui が出す名前", () => {
     "useStagePick",
     "useStalledMinutes",
     "useStandAway",
+    "useStartTour",
     "useSubmitAnswers",
     "useSwatches",
     "useSystemFolderPicked",
@@ -917,6 +934,7 @@ test("コマンドの文脈とプラグインに見せるステージのフィ�
 // - プラグイン API が出すコンポーネント（名前が大文字で始まる）: 受け取る props は、プラグインが渡す値
 // - 返す値のうち、プラグインのデータの形（ブック・ページ・アイテム・レコード・文字の並び）と定義（タイプ・テーマ・アイテムの定義）と、
 //   CSS の値・zod の形・台帳・マークダウンを読んだ形・ページのタイプが知らせる問題・紙の変えた項目: どれも任意のフィールドを、データや定義の形として持つ
+// - DOM の Range（返す値も引数も）: ブラウザの型で、null のフィールドはブラウザの決まり
 // - アクションの断り（Refused）と引数: AI にも同じ形の JSON で渡す結果と引数の形
 // - AI に見せる描いた結果（文字が全部は出ない物 AiTruncated・描いた色 AiColors）: read_page で AI に渡す JSON の形で、無い項目は省く
 // - 形の定義の truncatedOf が返す Truncated: 定義オブジェクトのメソッドが返す値
@@ -931,6 +949,7 @@ type DataShape =
   | PlacedItem
   | Run
   | RecordOf<SubjectId>
+  | AnyRecordRead
   | ItemDef
   | PageTypeDef
   | ThemeDef
@@ -957,7 +976,7 @@ type Plain = string | number | boolean | symbol | bigint | null | undefined | Re
 // 値 X（ユニオンなら、そのどれか）の、段の数 D まで（D は長さで数える）の、決まりに合わない所の名前: オブジェクトはその NoneKeys と、
 // フィールドの中（オブジェクトのフィールドは 1 段下、関数のフィールドは返す値を 1 段下）。データの形・プリミティブは見ない
 type Deep<X, D extends readonly unknown[]> = D extends readonly [unknown, ...infer Rest extends unknown[]]
-  ? X extends DataShape | Plain
+  ? X extends DataShape | Plain | Range
     ? never
     : X extends readonly (infer E)[]
       ? Deep<E, D>
@@ -1015,7 +1034,7 @@ type ArgNone<V> = unknown extends V
       ? "(undefined)"
       : V extends Fn
         ? Named<"()", ReturnNoneOnly<V>> | CallbackParamsNone<V>
-        : V extends DataShape | Plain | readonly unknown[] | Element | RefObject<unknown> | Date
+        : V extends DataShape | Plain | readonly unknown[] | Element | Range | RefObject<unknown> | Date
           ? never
           : ArgFields<V>
 // 引数に渡す関数 F（onChange・updater の now・replaceShape の f など）を、API が呼ぶときに渡す値の、決まりに合わない所の名前（(0) は 1 番目の引数）。
@@ -1271,11 +1290,14 @@ test("コマンドの run が受け取る操作（CommandActions）は、useActi
     names(got).filter(n => n !== "updatePluginState" && n !== "resetPluginState" && n !== "clipboard"),
   )
   expect(names(store.actions).filter(n => !names(given).includes(n))).toEqual([
+    "closeTransientScreen",
+    "keepTransientScreen",
     "makeScreenCurrent",
     "openOutsideBinder",
     "openOutsidePage",
     "openScreenId",
     "openToStage",
+    "openTransientStage",
     "receivePastedClip",
     "receivePastedFiles",
     "showBookStage",

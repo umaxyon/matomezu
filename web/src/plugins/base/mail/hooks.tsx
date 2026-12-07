@@ -3,13 +3,12 @@
 import { useCallback } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { readerOf, sourceOf } from "../../../core/record-source"
-import { openedEntry } from "../../../core/stage"
-import { currentScreen, recentBookScreen, shownScreens, stageIn } from "../../../core/window"
+import { currentScreen, recentBookScreen, shownScreens } from "../../../core/window"
 import { NO_STAGE } from "../../../store/dialogs"
 import { useStageId } from "../../../ui/scope"
 import { useMatomezuState, useReadState, useStoreActions } from "../../../ui/store-context"
 import { useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks"
-import { useRequestReveal } from "../stand/reveal-request"
+import { useShowSpotAt } from "../stand/show-place"
 import { viewInsideOf } from "../window/views-inside"
 import { usePutViewAway, usePutViewInside } from "../window/views-inside-hooks"
 import { mailboxOf } from "."
@@ -47,25 +46,20 @@ let visits = 0 // 行き先を開いた回の番号（bird-visit.tsx の seq）
 // ステージ target に、郵便 mail の行き先（今の場所）を開く関数: そのステージを見せ（行き先のブックがもう開いていても、ブックスクリーンをカレントスクリーンにする）、
 // ブックとページを開き、行き先の物を見せて鳥を連れてくる。行き先の無い郵便・行き先がレコードの郵便（RecordPlaceButton が開く）なら何もしない
 export function useShowMailPlaceAt(): (target: string, mail: Mail) => void {
-  const actions = useStoreActions()
   const read = useReadState()
-  const reveal = useRequestReveal()
+  const showSpotAt = useShowSpotAt()
   const bringBird = useSetBirdVisitAt()
   return useCallback(
     (target, mail) => {
       const to = placeNow(mail, read())
       if (!to || isRecordPlace(to)) return
-      actions.showStage(target)
-      if (openedEntry(stageIn(read().window, target)?.opened)?.id !== to.book) actions.openBook(target, to.book)
-      if (to.page) actions.openPage(target, to.page)
       const ids = to.ids ?? []
-      // 見せるのは、物の在りかを読むので、そのページの中身が届いてから。物を指さない郵便は、鳥を紙に連れてくる（行き先がもう出ていても、開いたと分かる）
-      actions.whenContentsHeld(target, () => {
-        if (ids.length > 0) reveal(target, ids)
-        bringBird(target, { mail: mail.id, seq: ++visits, book: to.book, page: to.page ?? null, ids })
-      })
+      // 物を指さない郵便も、鳥を紙に連れてくる（行き先がもう出ていても、開いたと分かる）
+      showSpotAt(target, to, () =>
+        bringBird(target, { mail: mail.id, seq: ++visits, book: to.book, page: to.page ?? null, ids }),
+      )
     },
-    [actions, read, reveal, bringBird],
+    [read, showSpotAt, bringBird],
   )
 }
 
@@ -85,6 +79,12 @@ export function useShowMailPlaceInWindow(): (mail: Mail) => void {
     },
     [actions, read, showPlaceAt],
   )
+}
+
+// ブック book の中のバインダ binder を、窓に出したそのブックのステージに開く関数（郵便が消えても答えを待つ物を、参加者リストの知らせから開くとき）
+export function useShowBinderInWindow(): (book: string, binder: string) => void {
+  const actions = useStoreActions()
+  return useCallback((book, binder) => void actions.openToStage({ to: "book", book, binder }, NO_STAGE), [actions])
 }
 
 // 郵便箱を開く起点: 描いている場所のステージ here。ステージの外なら、カレントスクリーン current が郵便箱の画面を描いている（郵便箱のスクリーンか、

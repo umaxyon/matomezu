@@ -81,9 +81,7 @@ export const MAIL_SEND = kit.defineAction({
     if ("declined" in added) return added
     return {
       next: added.next,
-      others: added.others,
       result: { mail: added.next.id },
-      aiEditTickets: added.aiEditTickets,
     }
   },
 })
