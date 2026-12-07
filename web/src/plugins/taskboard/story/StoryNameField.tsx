@@ -3,7 +3,7 @@
 // Esc は本文と同じく何もしない。直せないときは鉛筆を出さない
 import { useRef, useState } from "react"
 import { useMessages } from "../../../plugin-api/ui"
-import { controlClass, Field, IconButton, TextField } from "../../base/ui"
+import { controlClass, EmojiText, Field, IconButton, TextField } from "../../base/ui"
 import { PencilIcon } from "../icons"
 import { kit } from "../kit"
 import { useNameKeys } from "../useNameKeys"
@@ -59,7 +59,7 @@ export function StoryNameField({
           />
         ) : (
           <div id={id} className={styles.sideNameView}>
-            {value}
+            <EmojiText text={value} />
           </div>
         )
       }
