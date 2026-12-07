@@ -5,7 +5,7 @@
 
 import { z } from "zod"
 import { findPage, NO_BINDER, NO_PAGE, ownTitlesOf } from "../../../core/book"
-import { type CoreCatalog, pageType } from "../../../core/core-catalog"
+import type { CoreCatalog } from "../../../core/core-catalog"
 import type { Declined } from "../../../core/def/action"
 import { freeTitle, TITLE_TAKEN } from "../../../core/entry-titles"
 import { idInText } from "../../../core/id-in-text"
@@ -18,9 +18,13 @@ import { addPage, siblingsOf } from "../utils/lineup"
 // 複製を断る種類: id を振り直すと壊れる形がページにある（画面は、この種類で知らせる）
 export const UNRENEWABLE_SHAPE = kit.name("unrenewable-shape")
 
+// タイプ type のページを複製できるか（タイプが duplicatesPages を宣言したときだけ。台帳に無いタイプは複製しない）。複製のコマンドを出すかもこれで決める
+export const duplicatesPages = (catalog: CoreCatalog, type: string): boolean =>
+  catalog.pageTypes.get(type)?.duplicatesPages === true
+
 // ページ page を複製できない理由（タイプが複製を宣言していなければ "type"、id を振り直すと壊れる形があれば "content"。複製できれば null）
 export function duplicateProblem(catalog: CoreCatalog, page: ItemPage): "type" | "content" | null {
-  if (!pageType(catalog, page.type).duplicatesPages) return "type"
+  if (!duplicatesPages(catalog, page.type)) return "type"
   const { id: _id, ...content } = page
   return survivesRenewedIds(catalog, content) ? null : "content"
 }
