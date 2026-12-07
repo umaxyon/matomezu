@@ -17,8 +17,9 @@ import { holdLandmarkOpen, landmarkElement } from "../landmark/landmarks"
 import { anchorElementIn } from "../stand/anchors"
 import { useShowSpotInWindow } from "../stand/show-place"
 import { EmojiText } from "../text/EmojiText"
+import { useReportTourEnd } from "./hooks"
 import { isBookSpot, isLandmarkSpot, type TourSpot } from "./spot"
-import { movedTo, NOTHING_TO_REOPEN, type StartPlace, TOUR_RUN, type TourRun } from "./state"
+import { movedTo, NOTHING_TO_REOPEN, type StartPlace, TOUR_RUN, type TourOutcome, type TourRun } from "./state"
 import styles from "./Tour.module.css"
 
 // 「ツアーを終えますか？」の枠の幅（3 つのボタンを 1 行に並べる）
@@ -35,6 +36,7 @@ function TourView({ run }: { run: TourRun }) {
   const reset = useResetPluginState(kit, TOUR_RUN)
   const showSpot = useShowSpotInWindow()
   const goBack = useGoBack()
+  const reportEnd = useReportTourEnd()
   const [asking, setAsking] = useState(false)
   // 見せているスポットのブックを開いたステージ（ブックの中の場所でなければ NO_STAGE）
   const [stage, setStage] = useState(NO_STAGE)
@@ -62,12 +64,13 @@ function TourView({ run }: { run: TourRun }) {
   const pointing = isLandmarkSpot(spot) || (isBookSpot(spot) && spot.ids !== undefined && stage !== NO_STAGE)
 
   const go = (at: number) => update(now => (now && now.key === run.key ? movedTo(now, at) : now))
-  const end = (back: boolean) => {
+  const end = (back: boolean, outcome: TourOutcome) => {
     reset()
+    reportEnd(run, outcome)
     if (back) goBack(run.from)
   }
   const prev = () => run.at > 0 && go(run.at - 1)
-  const forward = () => (last ? end(false) : go(run.at + 1))
+  const forward = () => (last ? end(false, "finished") : go(run.at + 1))
 
   return (
     <>
@@ -108,9 +111,9 @@ function TourView({ run }: { run: TourRun }) {
           message={t("End the tour?")}
           ok={t("Back to where you started")}
           cancel={t("Continue the tour")}
-          others={[{ label: t("Stay here"), onClick: () => end(false) }]}
+          others={[{ label: t("Stay here"), onClick: () => end(false, "stopped") }]}
           width={END_WIDTH}
-          onOk={() => end(true)}
+          onOk={() => end(true, "stopped")}
           onCancel={() => setAsking(false)}
         />
       )}

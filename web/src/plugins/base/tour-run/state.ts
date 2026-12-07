@@ -13,13 +13,25 @@ export interface StartPlace {
   to: OpenTo | typeof NOTHING_TO_REOPEN
 }
 
-// 見せているツアー: 始めた物が決めた名 key、スポットの並び spots、見せているスポット at、見たスポットの数 seen、始める前の場所 from
+// ツアーの終わりを知らせるアクション: 終えたら、アクション action を、レコード record に、引数 { outcome, seen } で行う
+// （outcome は終わり方: 最後まで見て終えた finished か、途中でやめた stopped。seen は見たスポットの数）。窓を読み直す・閉じたときは行わない
+export interface TourReport {
+  action: string
+  record: string
+}
+
+// ツアーの終わり方: 最後まで見て終えた・途中でやめた
+export type TourOutcome = "finished" | "stopped"
+
+// 見せているツアー: 始めた物が決めた名 key、スポットの並び spots、見せているスポット at、見たスポットの数 seen、始める前の場所 from、
+// 終わりを知らせるアクション report（無ければ知らせない）
 export interface TourRun {
   key: string
   spots: readonly TourSpot[]
   at: number
   seen: number
   from: StartPlace
+  report?: TourReport
 }
 
 export const NO_TOUR = null
