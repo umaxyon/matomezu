@@ -296,7 +296,7 @@ test("表のファイルを、テストが流すコードが読まない", () =>
       // 用語集の md の書き出しと、その名前との照合（中身は読まない）
       "scripts/integration.ts glossary.md",
       "scripts/glossary-export.ts glossary.md",
-      // 仮のリポジトリに作るフォルダ
+      // テストの中で作るリポジトリのフォルダ
       "test/scripts/glossary-export.test.ts folder",
     ].sort(),
   )
