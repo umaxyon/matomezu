@@ -1,6 +1,6 @@
 // サンプルのフォルダを書庫の画面で開いたときに、中身の代わりに出す物: 作例を、ページのタイプを見出しにして、縮図・名前・いつ使うかで並べる。
 // 書庫のツリー・書庫の検索でタイプの行を選べば、そのタイプだけに絞る。作例の行を選ぶか縮図を押せば、その作例を大きく、見るだけに出し、
-// 「ドキュメントに写す」（example-copy-open）を置く。いつ使うかの横の (？) は、作例が AI の参考の図だと知らせる。
+// 「ドキュメントに写す」（example-copy-open）を置く。いつ使うかの横の「？」のボタンは、作例が AI の参考の図だと知らせる。
 // 作例は書庫に無いページなので、ストアを引かずに描く（GivenPageScope）。縮図の絵は、一覧の見える所の NEAR_PX の内に入ってから描く
 import { memo, type RefObject, useEffect, useRef, useState } from "react"
 import type { MessageKey } from "../../../core/catalog"
@@ -15,6 +15,7 @@ import { LIBRARY_ENTRY_OPEN } from "../library/commands"
 import { useSystemFolderPicked } from "../library/folder-view"
 import { ScrapSheet } from "../scrap/ScrapView"
 import { scrapSpaceOf } from "../scrap/scrap"
+import { HelpButton } from "../utils/HelpButton"
 import { useCameNear } from "../utils/useCameNear"
 import { EXAMPLE_COPY_OPEN } from "./commands"
 import styles from "./ExamplesView.module.css"
@@ -91,7 +92,7 @@ const Thumb = memo(function Thumb({
         </span>
         <span className={styles.name}>{page.title}</span>
       </button>
-      <WhenToUse text={t(example.def.whenToUse)} />
+      <WhenToUse text={t(example.def.whenToUse)} name={page.title} />
     </li>
   )
 })
@@ -124,21 +125,18 @@ function ExampleLook({ example, lang }: { example: Example; lang: Lang }) {
       <div ref={area} className={styles.lookPage}>
         {room.w > 0 && room.h > 0 && <Drawn page={page} width={room.w} height={room.h} />}
       </div>
-      <WhenToUse text={t(example.def.whenToUse)} />
+      <WhenToUse text={t(example.def.whenToUse)} name={page.title} />
     </div>
   )
 }
 
-// いつ使うかと、その横の (？)（作例が AI の参考の図だと、指を置くと出す）
-function WhenToUse({ text }: { text: string }) {
+// いつ使うかと、その横の「？」のボタン（押すと、作例が AI の参考の図だと出す）。name は作例の名前（ボタンの読み上げの名前）
+function WhenToUse({ text, name }: { text: string; name: string }) {
   const t = useMessages(kit)
-  const note = t("Sample diagrams that an AI refers to when it draws")
   return (
     <p className={styles.when}>
       <span>{text}</span>
-      <span className={styles.help} title={note} aria-label={note} role="img">
-        ?
-      </span>
+      <HelpButton text={t("Sample diagrams that an AI refers to when it draws")} label={name} />
     </p>
   )
 }
