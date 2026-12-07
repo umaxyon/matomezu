@@ -1,6 +1,6 @@
 // ツアーのキー: ツアーを出している間だけの範囲（指す物を抜いて重ねるモーダルが名乗り、外の範囲へキーを渡さない）と、前へ・次へのコマンド
 import { kit } from "../kit"
-import { movedTo, NO_TOUR, TOUR_RUN } from "./state"
+import { NO_TOUR, steppedBy, TOUR_RUN } from "./state"
 
 // ツアーを出している間のキーの範囲
 export const TOUR_SCOPE = kit.name("tour")
@@ -11,9 +11,7 @@ export const TOUR_MOVE = kit.defineScreenCommand({
   id: "tour-move",
   title: "Move through the tour",
   run: (_ctx, a, { by }: { by: -1 | 1 }) =>
-    a.updatePluginState(TOUR_RUN, now =>
-      now === NO_TOUR ? now : movedTo(now, Math.min(Math.max(now.at + by, 0), now.spots.length - 1)),
-    ),
+    a.updatePluginState(TOUR_RUN, now => (now === NO_TOUR ? now : steppedBy(now, by))),
   when: ctx => ctx.pluginState(TOUR_RUN) !== NO_TOUR,
 })
 

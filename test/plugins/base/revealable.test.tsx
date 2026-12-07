@@ -56,7 +56,7 @@ function Menu() {
   )
 }
 
-test("hold で見せたまま持たせた入れ物は、返した関数で離すと元に戻る。reveal だけの Revealable は hold を頼まれない", () => {
+test("hold を重ねて頼まれた入れ物は、最後の 1 つが離されるまで開いたまま。同じ離す関数を 2 回呼んでも 1 回と数える。reveal だけの Revealable は hold で何も起きない", () => {
   const calls: string[] = []
   const { container } = render(
     <Box name="outer" calls={calls}>
@@ -64,12 +64,20 @@ test("hold で見せたまま持たせた入れ物は、返した関数で離す
     </Box>,
   )
   const menu = container.querySelector("[data-held]")!
-  let release = () => {}
+  const inside = container.querySelector("#inside")!
+  let first = () => {}
+  let second = () => {}
   act(() => {
-    release = holdAround(container.querySelector("#inside")!)
+    first = holdAround(inside)
+    second = holdAround(inside)
   })
   expect(menu.getAttribute("data-held")).toBe("true")
-  act(() => release())
+  act(() => {
+    first()
+    first()
+  })
+  expect(menu.getAttribute("data-held")).toBe("true")
+  act(() => second())
   expect(menu.getAttribute("data-held")).toBe("false")
   expect(calls).toEqual([])
 })

@@ -20,7 +20,7 @@ import { EmojiText } from "../text/EmojiText"
 import { TOUR_SCOPE } from "./commands"
 import { useReportTourEnd } from "./hooks"
 import { isBookSpot, isLandmarkSpot, type TourSpot } from "./spot"
-import { movedTo, NOTHING_TO_REOPEN, type StartPlace, TOUR_RUN, type TourOutcome, type TourRun } from "./state"
+import { NOTHING_TO_REOPEN, type StartPlace, steppedBy, TOUR_RUN, type TourOutcome, type TourRun } from "./state"
 import styles from "./Tour.module.css"
 
 // 「ツアーを終えますか？」の枠の幅（3 つのボタンを 1 行に並べる）
@@ -64,14 +64,14 @@ function TourView({ run }: { run: TourRun }) {
   // 指す物が無いと出すのは、ブックの中の場所なら、そのページを開き終えてから（開いている途中は出さない）
   const pointing = isLandmarkSpot(spot) || (isBookSpot(spot) && spot.ids !== undefined && stage !== NO_STAGE)
 
-  const go = (at: number) => update(now => (now && now.key === run.key ? movedTo(now, at) : now))
+  const step = (by: -1 | 1) => update(now => (now && now.key === run.key ? steppedBy(now, by) : now))
   const end = (back: boolean, outcome: TourOutcome) => {
     reset()
     reportEnd(run, outcome)
     if (back) goBack(run.from)
   }
-  const prev = () => run.at > 0 && go(run.at - 1)
-  const forward = () => (last ? end(false, "finished") : go(run.at + 1))
+  const prev = () => step(-1)
+  const forward = () => (last ? end(false, "finished") : step(1))
 
   return (
     <>

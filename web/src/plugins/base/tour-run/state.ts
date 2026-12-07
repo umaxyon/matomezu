@@ -57,3 +57,7 @@ export const TOUR_RUN = kit.definePluginStateOf<TourRun | typeof NO_TOUR>()({
 
 // ツアー run で、スポット at を見せるようにした物（見たスポットの数は、見せたうちで一番先のスポットまで）
 export const movedTo = (run: TourRun, at: number): TourRun => ({ ...run, at, seen: Math.max(run.seen, at + 1) })
+
+// 見せているスポットを by だけ前か後ろへ移したツアー（最初より前・最後より後へは動かない）
+export const steppedBy = (run: TourRun, by: -1 | 1): TourRun =>
+  movedTo(run, Math.min(Math.max(run.at + by, 0), run.spots.length - 1))
