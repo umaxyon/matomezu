@@ -40,7 +40,12 @@ export function world() {
     counters: {},
   }
   let n = 0
-  const act = (actor: Actor, action: string, args: unknown, on?: { record?: string; book?: string; page?: string }) => {
+  const act = (
+    actor: Actor,
+    action: string,
+    args: unknown,
+    on?: { record?: string; book?: string; page?: string; subject?: string },
+  ) => {
     const done = performIn(w, action, args, on as never, {
       catalog: CORE_CATALOG,
       controlCenter: BUILTIN_CONTROL_CENTER as never,
