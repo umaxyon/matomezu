@@ -2,7 +2,7 @@
 // 参照エントリは、指す先が書庫に在る限り残る（ゴミ箱・読めない物のフォルダに居る間も残り、描く所が無いと見せる）。
 // 指す先が完全に消されたときと、指す先が参照エントリを置いたブックの中に入ったとき、指す先のページがバインダに入ったときは、書庫を変えた書き込みと同じ書き込みで、仕組みが消す
 
-import { NO_PAGE, referencesOf } from "./book"
+import { lineupWithoutHiddenOf, NO_PAGE, referencesOf } from "./book"
 import { inBackyard, placeOf } from "./entries"
 import {
   type BinderFolder,
@@ -14,16 +14,19 @@ import {
   type Library,
   type PageRow,
 } from "./folders"
-import { foldersOver } from "./folders-tree"
+import { foldersOver, isAbsent, isHiddenEntry } from "./folders-tree"
 import type { ReferenceEntry, StageLineup } from "./schema/book"
 
-// 参照エントリ ref が指す物: 書庫に在り、見える所（ゴミ箱・読めない物のフォルダの外）に居る指す先（ページかバインダの行）。
-// 見えない所に居るか、無ければ UNSEEN（ゴミ箱の中なら戻り得るので、参照エントリは残る）
+// 参照エントリ ref が指す物: 書庫に在り、見える所（ゴミ箱・読めない物のフォルダの外）に居て、無い物（isAbsent。隠しページ・中が隠しページだけのブックの外のバインダ）でない指す先（ページかバインダの行。バインダの並びは見せる並び lineupWithoutHiddenOf）。
+// 見えない所に居るか、隠しページか、無ければ UNSEEN（ゴミ箱の中・隠しページなら戻り得るので、参照エントリは残る）
 export const UNSEEN = "unseen"
 export type ReferenceTarget = { kind: "page"; page: PageRow } | { kind: "binder"; binder: BinderFolder }
 export function targetInSight(library: Library, ref: ReferenceEntry): ReferenceTarget | typeof UNSEEN {
   const found = targetOf(library, ref)
-  return found === undefined || !inSight(library.folders, ref.of.id) ? UNSEEN : found
+  if (found === undefined || !inSight(library.folders, ref.of.id) || isAbsent(library, ref.of.id)) return UNSEEN
+  return found.kind === "binder"
+    ? { kind: "binder", binder: lineupWithoutHiddenOf(found.binder, library.pages) }
+    : found
 }
 
 // id の物が、書庫の見える所（ゴミ箱・読めない物のフォルダの外）に置かれているか（ページの中身を持たない所でも読める）
@@ -81,6 +84,7 @@ export function unreadTargets(library: Library, was: StageLineup, now: StageLine
 const placeable = (library: Library, book: string, ref: ReferenceEntry): boolean =>
   holdsNewReference(library.folders, book) &&
   referableTarget(library.folders, ref.of) &&
+  !isHiddenEntry(library, ref.of.id) &&
   liesApart(library.folders, book, ref.of) &&
   targetOf(library, ref) !== undefined
 
@@ -105,7 +109,7 @@ export const referableIn = (folders: Folders, book: string, of: ReferenceEntry["
 
 // referable などの答えの訳: 置ける（REFERABLE）か、置けない訳。
 // not-book は book がブックでない、book-out-of-sight は book がゴミ箱か読めない物のフォルダに居る、book-in-backyard は book がバックヤードに居る、
-// referred-already は book が of を指す参照エントリをもう持つ、no-target は of の種類でフォルダの並びに無い、target-out-of-sight は of がゴミ箱か読めない物のフォルダに居る、
+// referred-already は book が of を指す参照エントリをもう持つ、no-target は of の種類でフォルダの並びに無いか、隠しページ（referenceCheck だけが見る）、target-out-of-sight は of がゴミ箱か読めない物のフォルダに居る、
 // target-in-backyard は of がバックヤードに居る、page-in-binder は of がバインダの中のページ、inside-book は of が book の中に居る、target-unread は of の行が書庫の表に無い
 export const REFERABLE = "referable"
 export type NotReferable =
@@ -120,13 +124,18 @@ export type NotReferable =
   | "inside-book"
   | "target-unread"
 
-// referable と同じ決まりで、置けるなら REFERABLE、置けなければ当たった訳
+// referenceCheck の訳のうち、置く先のブックの訳
+const BOOK_REASONS: ReadonlySet<string> = new Set<NotReferable>(["not-book", "book-out-of-sight", "book-in-backyard"])
+
+// referable と同じ決まりで、置けるなら REFERABLE、置けなければ当たった訳（隠しページを指すなら、無い物と同じ no-target）
 export function referenceCheck(
   library: Library,
   book: string,
   of: ReferenceEntry["of"],
 ): typeof REFERABLE | NotReferable {
   const why = referenceCheckIn(library.folders, book, of)
+  // 隠しページは無い物なので、ブックの訳のほかは、無い物と同じ訳にする（隠しページが在ることを漏らさない）
+  if (isHiddenEntry(library, of.id) && !BOOK_REASONS.has(why)) return "no-target"
   if (why !== REFERABLE) return why
   return targetOf(library, { kind: "reference", id: "", of }) === undefined ? "target-unread" : REFERABLE
 }

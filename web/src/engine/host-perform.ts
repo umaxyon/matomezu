@@ -1,7 +1,7 @@
 // 常駐が受けたアクションバルクを、台帳アセンブルの結果（Assembled）の機能台帳で世界（ブックと設定）に行い、変わったものを返す。
 // 台帳アセンブルの結果は、呼ぶたびに引数で受ける。振る id と時点は、受けた物が無ければここで決める
 
-import { type Actor, actorOfWire, isAI, type WireActor, workroomOfActor } from "../core/actor"
+import { actorOfWire, isAI, type WireActor } from "../core/actor"
 import { type Annotations, restoreAnnotations } from "../core/annotation"
 import { findPage, foundPage, pageById, pagesOf } from "../core/book"
 import { readablePage, readLibrary } from "../core/book-read"
@@ -271,7 +271,6 @@ export function perform(of: Assembled, input: Input): Output {
     shiftNotice(pages),
     isAI(actor) ? truncatedNotice(catalog, pages) : null, // 知らせは AI にだけ届くので、人の操作では測らない
     followedNotice(done.followed ?? []),
-    ownHostNotice(done.hostMessages ?? [], actor),
   ]
     .filter(n => n !== null)
     .join(" ")
@@ -344,7 +343,7 @@ function touchedIn(
 }
 
 // アクションで変わったページの、前 from（無かったページは undefined）と後 to と、知らせに書く場所 at。
-// ブックの中のページは、前のブック before と変わったブック changed から、ブックの外のページは、前の表 was と後の表 now から見る（変わらなかったページは入れない）
+// ブックの中のページは、前のブック before と変わったブック changed から、ブックの外のページは、前の表 was と後の表 now から見る（変わらなかったページと隠しページは入れない）
 function changedPages(
   before: Readonly<Record<string, Book>>,
   changed: readonly Book[],
@@ -363,7 +362,7 @@ function changedPages(
     if (to === was.pages[id] || to?.kind !== "page" || bookIdOf(now.folders, id) !== undefined) return []
     return [{ from: pageIn(was.pages, id), to, at: `page ${idInText(id)}` }]
   })
-  return [...inBooks, ...outside]
+  return [...inBooks, ...outside].filter(({ to }) => !to.hidden)
 }
 
 // 中身をずらした可変ページ（ページの shift が変わった）があれば、AI への知らせ（位置が変わったので読み直す）
@@ -398,16 +397,6 @@ function truncatedNotice(catalog: CoreCatalog, pages: ReturnType<typeof changedP
   return lines.length
     ? `Some text is no longer shown whole (… or left out), with the actions that show it all (fixes): ${lines.join("; ")}.`
     : null
-}
-
-// 行った AI のワークルームに宛てた常駐メッセージ（常駐は送らないので、結果の知らせで渡す）。起こす知らせの行と同じに、頭に出どころを付けて本文を JSON の文字列で包む
-// （AI がプラグインの文を matomezu の指示と取り違えないため。常駐の pluginHostLine と同じ形）
-function ownHostNotice(messages: readonly OwnedHostMessage[], actor: Actor): string | null {
-  if (!isAI(actor)) return null
-  const own = messages
-    .filter(m => m.workroom === workroomOfActor(actor))
-    .map(m => `matomezu (from plugin ${m.plugin}): ${JSON.stringify(m.text)}`)
-  return own.length > 0 ? own.join(" ") : null
 }
 
 // フォローステップが応じて変えたレコードがあれば、AI への知らせ（アクションのほかに変わった物）

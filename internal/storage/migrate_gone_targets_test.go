@@ -10,7 +10,7 @@ import (
 func TestGoneTargetsAreDropped(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "data.db")
-	beforeMigration(t, path, 70,
+	beforeMigration(t, path, 71,
 		`INSERT INTO kinds (n, subject, spec) VALUES (2, '@matomezu/taskboard:ticket', '[]'), (3, '@matomezu/base:workroom', '[]'), (4, '@matomezu/taskboard:current-work', '[]')`,
 		`CREATE TABLE rec_2 (id TEXT PRIMARY KEY, body TEXT NOT NULL, version INTEGER NOT NULL, updated_at TEXT NOT NULL)`,
 		`CREATE TABLE rec_3 (id TEXT PRIMARY KEY, body TEXT NOT NULL, version INTEGER NOT NULL, updated_at TEXT NOT NULL)`,
@@ -48,7 +48,7 @@ func TestAdminMarkKeptWhenThere(t *testing.T) {
 	t.Parallel()
 	for _, w := range []string{"none", "w1", "successor"} {
 		path := filepath.Join(t.TempDir(), "data.db")
-		beforeMigration(t, path, 70,
+		beforeMigration(t, path, 71,
 			`INSERT INTO records VALUES ('@matomezu/base:workroom', 'w1', '{"id":"w1"}', 1, 'x'), ('@matomezu/base:admin-mark', 'admin', '{"id":"admin","workroom":"`+w+`"}', 1, 'x')`,
 		)
 		db := open(t, path).(*sqliteStorage).db

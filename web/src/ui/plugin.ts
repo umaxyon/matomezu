@@ -11,6 +11,7 @@ import type {
   DialogId,
   PresentationId,
   PresentationViewExtras,
+  SlotId,
   WidgetId,
   WidgetTable,
 } from "../core/catalog"
@@ -179,7 +180,8 @@ export type EnumValueIcon = ReactNode | { readonly closed: ReactNode; readonly o
 // systemFolderIcons は自分が定義したシステムフォルダのアイコン（無ければ通常のフォルダの絵）、
 // enumValueIcons は自分が足した列挙の値のアイコン（絵を使う列挙の宣言側が読む。無ければ宣言側が決めた絵）、
 // contextMenuRows は自分のメニューが自分で出す行（機能台帳から決まる一覧など。UI マッピングのコマンドの並びの前に出る）、
-// dialogContextMenus は自分のダイアログのビューが開く右クリックのメニュー（useContextMenu。ウィジェットと同じく全部書く）
+// dialogContextMenus は自分のダイアログのビューが開く右クリックのメニュー（useContextMenu。ウィジェットと同じく全部書く）、
+// dialogSlots は自分のダイアログのビューが描くスロット（<Slot>。ウィジェットの opens と同じく全部書く。ダイアログはどの画面からも開けるので、UI マッピングの確かめでは開ける物に数える）
 export type UiParts<P> = PluginViews<P> & {
   widgets?: readonly AnyWidgetDef[]
   // 利用者が並べ替え・隠せる自分のスロット・メニューと、隠せる自分の右クリックのメニュー（ui/arrangement.ts。並べ替えられる物だけ書く）。
@@ -197,6 +199,7 @@ export type UiParts<P> = PluginViews<P> & {
   enumValueIcons?: { [id in IdsOf<P, "enumValues">]?: EnumValueIcon }
   contextMenuRows?: { [M in OwnContextMenuId<P>]?: ContextMenuRows<M> }
   dialogContextMenus?: { [id in IdsOf<P, "dialogs">]?: readonly ContextMenuId[] }
+  dialogSlots?: { [id in IdsOf<P, "dialogs">]?: readonly SlotId[] }
   overrides?: Overrides
   checks?: readonly UiCatalogCheckDef[]
 }
@@ -254,6 +257,7 @@ export interface UiCatalog {
   enumValueIcons: ReadonlyMap<string, EnumValueIcon>
   contextMenuRows: ReadonlyMap<string, (target: never) => readonly ContextMenuRow[]>
   dialogContextMenus: ReadonlyMap<string, readonly ContextMenuId[]> // ダイアログの id → そのビューが開く右クリックのメニュー
+  dialogSlots: ReadonlyMap<string, readonly SlotId[]> // ダイアログの id → そのビューが描くスロット
   arrangeable: ReadonlyMap<string, ArrangeableEntry> // 並べ替え・隠せるスロット・メニューと、隠せる右クリックのメニュー（id → 種類・名前・持ち主）
   buttonMenus: ReadonlySet<string> // ボタンから開く右クリックのメニュー（ContextMenuDef の kind が button）
   pageMenus: ReadonlySet<string> // ページのメニュー（ContextMenuDef の kind が page）
@@ -281,6 +285,7 @@ interface LooseUi {
   enumValueIcons?: Record<string, EnumValueIcon>
   contextMenuRows?: Record<string, (target: never) => readonly ContextMenuRow[]>
   dialogContextMenus?: Record<string, readonly ContextMenuId[]>
+  dialogSlots?: Record<string, readonly SlotId[]>
   checks?: readonly UiCatalogCheckDef[]
   overrides?: {
     presentationViews?: Record<string, PresentationViewDef>
@@ -349,6 +354,7 @@ function buildUi(plugins: readonly Plugin[], builtin: ReadonlySet<Plugin>): UiCa
   const commandIconLooks = new Map<string, IconLook>()
   const contextMenuRows = new Map<string, (target: never) => readonly ContextMenuRow[]>()
   const dialogContextMenus = new Map<string, readonly ContextMenuId[]>()
+  const dialogSlots = new Map<string, readonly SlotId[]>()
   const toolIcons = new Map<string, ReactNode>()
   const pageTypeIcons = new Map<string, ReactNode>()
   const pageSettingsPanes = new Map<string, ComponentType<PageSettingsPaneProps>>()
@@ -403,6 +409,8 @@ function buildUi(plugins: readonly Plugin[], builtin: ReadonlySet<Plugin>): UiCa
     for (const d of p.dialogs ?? []) {
       const menus = ui.dialogContextMenus?.[d.id]
       if (menus) dialogContextMenus.set(d.id, menus)
+      const drawn = ui.dialogSlots?.[d.id]
+      if (drawn) dialogSlots.set(d.id, drawn)
     }
     need("tool", p.tools, ui.toolIcons, toolIcons, (v, o) => guardNode(o, v))
     for (const [kind, defs] of [
@@ -515,6 +523,7 @@ function buildUi(plugins: readonly Plugin[], builtin: ReadonlySet<Plugin>): UiCa
     enumValueIcons,
     contextMenuRows,
     dialogContextMenus,
+    dialogSlots,
     arrangeable,
     buttonMenus,
     pageMenus,

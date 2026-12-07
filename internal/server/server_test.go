@@ -937,8 +937,8 @@ func TestAddingAndRemovingAPageKeepsTheEntries(t *testing.T) {
 	if got := entries(); got != "map[b1:library-home p1:b1]" {
 		t.Fatalf("entries after page-remove = %s", got)
 	}
-	// ほかに在るのは、最初のプロジェクトのプロジェクト情報のブックのページ（プロジェクトの管理者ノート）だけ
-	if pages, _ := h.tablesForTest(); len(pages) != 2 || !slices.ContainsFunc(pages, func(p storage.Page) bool { return p.ID == "p1" }) {
+	// ほかに在るのは、最初のプロジェクトのプロジェクト情報のブックのページ（プロジェクトの管理者ノートと、隠しページのプロジェクト用語集）だけ
+	if pages, _ := h.tablesForTest(); len(pages) != 3 || !slices.ContainsFunc(pages, func(p storage.Page) bool { return p.ID == "p1" }) {
 		t.Fatalf("pages after page-remove = %+v", pages)
 	}
 }

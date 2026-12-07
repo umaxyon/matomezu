@@ -4,7 +4,7 @@
 
 import { type CoreCatalog, pageType } from "./core-catalog"
 import { placeOf } from "./entries"
-import { isOpenRole, type Library, type PageMeta } from "./folders"
+import { isHiddenPage, isOpenRole, type Library, type PageMeta, type Pages } from "./folders"
 import { type ItemPage, pageHolds } from "./placed"
 import type {
   AnyPage,
@@ -25,9 +25,91 @@ export function lineupOf(book: Pick<BookMeta, "id" | "lineup">): BookMeta["lineu
   return book.lineup
 }
 
-// 並び entries の名前（並びの順。参照エントリは名前を持たないので入らない。名前の重なりは、これを比べる）
+// 並び entries の名前（並びの順。参照エントリは名前を持たないので入らない。隠しページは名前の重なりに数えないので入らない。名前の重なりは、これを比べる）
 export const ownTitlesOf = (entries: readonly (BookMeta["lineup"][number] | Page)[]): string[] =>
-  entries.flatMap(e => (e.kind === "reference" ? [] : [e.title]))
+  entries.flatMap(e => (e.kind === "reference" || (e.kind === "page" && isHiddenPage(e)) ? [] : [e.title]))
+
+// 並べて見せる物: 並び lineup を持つ物 holder（ブック・バインダ、書庫のフォルダの行）から、隠しページ（ページメタの hidden）を除いた物（中のバインダからも除く。隠しページだけのバインダは、空のバインダとして残る）。
+// 並びがページでなく id だけを持つ物（書庫のフォルダの行）は、ページの表 pages で隠しページかを引く。
+// 並べて見せる所（ページタブ・書庫の並び・書庫の検索・最初に開くページ・隣のページ・印刷）はこれを通し、書く・確かめる所は元の並びを読む。
+// 隠しページが無ければ holder のまま（同じ物には同じ値）
+type Lined = { readonly kind: string; readonly id: string; readonly hidden?: true; readonly lineup?: readonly Lined[] }
+const NO_PAGES: Pages = {}
+// 並びの要素 e が隠しページか（並びがページでなく id だけを持つ物は、ページの表 pages で引く）
+const hiddenIn = (e: Lined, pages: Pages): boolean =>
+  e.kind === "page" && (isHiddenPage(e) || isHiddenPage(pages[e.id]))
+const shownKept = new WeakMap<Pages, WeakMap<object, object>>()
+export function lineupWithoutHiddenOf<T extends { readonly lineup: readonly object[] }>(
+  holder: T,
+  pages: Pages = NO_PAGES,
+): T {
+  const kept = shownKept.get(pages) ?? new WeakMap<object, object>()
+  shownKept.set(pages, kept)
+  const hit = kept.get(holder)
+  if (hit) return hit as T
+  const lineup = holder.lineup as readonly Lined[]
+  const next = lineup.flatMap((e): Lined[] =>
+    hiddenIn(e, pages) ? [] : e.kind === "binder" && e.lineup ? [lineupWithoutHiddenOf(e as Lined & T, pages)] : [e],
+  )
+  const same = next.length === lineup.length && next.every((e, i) => e === lineup[i])
+  const shown = same ? holder : { ...holder, lineup: next }
+  kept.set(holder, shown)
+  return shown
+}
+
+// 並び whole を持つ物（ブック・バインダ）から lineupWithoutHiddenOf で隠しページを除いて渡し、返った並びが next の物に、隠しページを戻し入れた物（next の並びのほかは next のまま）。
+// 隠しページは、元の並びで入っていた入れ物（ブックの並びか、バインダ。id で見る）に、元の並びで前に在った物のうち next のその入れ物に残る一番近い物の後ろへ戻る
+// （残る物が無ければ入れ物の先頭）。入れ物が next に無ければ（消えた）、中の隠しページも戻さない。入れ物が動いていれば、一緒に付いていく。
+// next がもう持つ隠しページは足さない。next が渡した物（lineupWithoutHiddenOf(whole)）のままなら whole、並びだけがそのままなら並びを whole の並びにした物を返す。隠しページが無ければ next のまま
+export function withHiddenPagesBack<T extends { readonly lineup: readonly object[] }>(whole: T, next: T): T {
+  const shown = lineupWithoutHiddenOf(whole)
+  if (next === shown) return whole
+  if (next.lineup === shown.lineup) return { ...next, lineup: whole.lineup }
+  const holders = new Map<string, readonly Lined[]>([[TOP, whole.lineup as readonly Lined[]]])
+  for (const e of whole.lineup as readonly Lined[]) if (e.kind === "binder" && e.lineup) holders.set(e.id, e.lineup)
+  const kept = new Set<string>()
+  const walk = (lineup: readonly Lined[]) => {
+    for (const e of lineup) {
+      kept.add(e.id)
+      if (e.kind === "binder" && e.lineup) walk(e.lineup)
+    }
+  }
+  walk(next.lineup as readonly Lined[])
+  const back = (holder: string, lineup: readonly Lined[]): readonly Lined[] => {
+    const was = holders.get(holder)
+    return was ? hiddenPutBack(was, lineup, e => hiddenIn(e, NO_PAGES), kept) : lineup
+  }
+  const top = back(TOP, next.lineup as readonly Lined[]).map(e => {
+    if (e.kind !== "binder" || !e.lineup) return e
+    const lineup = back(e.id, e.lineup)
+    return lineup === e.lineup ? e : { ...e, lineup }
+  })
+  const same = top.length === next.lineup.length && top.every((e, i) => e === next.lineup[i])
+  return same ? next : { ...next, lineup: top }
+}
+// withHiddenPagesBack の、並びそのもの（ブックの並び）を指す入れ物の id（エントリの id と重ならない）
+const TOP = ""
+
+// 入れ物の元の並び was から隠した物（hidden が当たる物）を除いて渡し、返った並びが lineup のとき、隠した物を lineup に戻し入れた並び:
+// 隠した物は、元の並びで前に在った物のうち lineup に残る一番近い物の後ろへ戻る（残る物が無ければ先頭）。kept の id の物（lineup のどこかがもう持つ物）は戻さない。
+// 戻す物が無ければ lineup のまま（withHiddenPagesBack と、書庫が対象のアクションの withHiddenRowsBack が使う）
+export function hiddenPutBack<E extends { readonly id: string }>(
+  was: readonly E[],
+  lineup: readonly E[],
+  hidden: (e: E) => boolean,
+  kept: ReadonlySet<string>,
+): readonly E[] {
+  if (!was.some(e => hidden(e) && !kept.has(e.id))) return lineup
+  const here = new Set(lineup.map(e => e.id))
+  const after = new Map<string, E[]>()
+  let anchor = TOP
+  for (const e of was) {
+    if (hidden(e)) {
+      if (!kept.has(e.id)) after.set(anchor, [...(after.get(anchor) ?? []), e])
+    } else if (here.has(e.id)) anchor = e.id
+  }
+  return [...(after.get(TOP) ?? []), ...lineup.flatMap(e => [e, ...(after.get(e.id) ?? [])])]
+}
 
 // このブックが持つページを、並びの順に（バインダの中のページも、バインダの所に続けて）
 export function pagesOf(book: StageLineup): readonly ItemPage[]

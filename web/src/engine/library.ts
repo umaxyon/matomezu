@@ -4,6 +4,7 @@
 import { checkBooks, checkOutsidePages } from "../core/book-read"
 import type { CoreCatalog } from "../core/core-catalog"
 import { namingOf } from "../core/entry-titles"
+import { fail } from "../core/errors"
 import { BROKEN, backyardIdOf, UNREADABLE_ID, unreadableFolderOf } from "../core/folders"
 import { rowsHoldTree } from "../core/folders-tree"
 import { outsideUnreadable, rawBooksOf, rowsById } from "../core/folders-unreadable"
@@ -164,7 +165,7 @@ function boundRecordsOf(catalog: CoreCatalog, writes: RowWrites): { records?: re
   const source = hostSource({})
   if (!source) return {}
   const out = entryGoneChanges(catalog, source, [...writes.removedPages, ...writes.removedFolders])
-  if ("refused" in out) throw new Error(out.refused)
+  if ("wrongShape" in out) fail("E338", { subject: out.wrongShape })
   return out.changes.length === 0 ? {} : { records: out.changes }
 }
 

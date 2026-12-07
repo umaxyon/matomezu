@@ -1,7 +1,8 @@
 package main
 
 // プラグインを外す（matomezu plugin remove）: npm で matomezu を消すと、AI のプログラムに入れたプラグインと置き場所の登録が残る（npm は消すときにパッケージの処理を走らせない）。
-// 消す前にこれを打ってもらい、常駐を止め、AI のプログラムごとの CLI でプラグインを外す。npm の入口が写した実行ファイルは消し、matomezu 本体と保管庫フォルダ（利用者のデータ）は消さない
+// 消す前にこれを打ってもらい、常駐を止め、AI のプログラムごとの CLI でプラグインを外す。npm の入口が写した実行ファイルは消し、matomezu 本体と保管庫フォルダ（利用者のデータ）は消さない。
+// install.ps1 で入れた物は、matomezu uninstall（uninstall.go）がこれも行い、本体まで消す
 
 import (
 	"errors"
@@ -31,7 +32,8 @@ func (c *pluginRemoveCmd) Run() error {
 	return withPluginLock(c.removeInstalled)
 }
 
-func (c *pluginRemoveCmd) removeInstalled() error {
+// removePlugins は、この OS の常駐を止めてから、名前 names の AI（空なら全部）のプラグインを外す
+func removePlugins(names []string) error {
 	if err := stopHere(); err != nil {
 		fmt.Printf("The matomezu server could not be stopped: %v\n", err)
 	}
@@ -40,16 +42,29 @@ func (c *pluginRemoveCmd) removeInstalled() error {
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 		return cmd.Run()
 	}}
-	err := r.remove(c.AI)
+	return r.remove(names)
+}
+
+// tellBooksStay は、保管庫フォルダのブックが残ることを知らせる
+func tellBooksStay() {
+	if h, err := openHome(); err == nil {
+		fmt.Printf("Your books stay in %s. Delete the folder yourself if you no longer need them.\n", residentDir(h))
+	}
+}
+
+func (c *pluginRemoveCmd) removeInstalled() error {
+	err := removePlugins(c.AI)
+	if home.AppOf(selfExecutable()) != "" {
+		fmt.Println("To remove matomezu itself: matomezu uninstall")
+		return err
+	}
 	// 写した実行ファイル（npm の入口が版ごとに写した物）も消す。Windows では動いている物が残る
 	if dir, derr := home.BinDir(); derr == nil {
 		if rerr := os.RemoveAll(dir); rerr != nil {
 			fmt.Printf("Some copies of matomezu are in use and stay in %s. Delete the folder after closing the AI programs.\n", dir)
 		}
 	}
-	if h, herr := openHome(); herr == nil {
-		fmt.Printf("Your books stay in %s. Delete the folder yourself if you no longer need them.\n", residentDir(h))
-	}
+	tellBooksStay()
 	fmt.Printf("Close Claude Code, Claude Desktop, Codex and opencode, then remove matomezu: %s uninstall -g matomezu\n", typedName("npm"))
 	return err
 }

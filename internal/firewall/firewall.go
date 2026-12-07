@@ -99,7 +99,7 @@ const (
 const scriptHead = "$ProgressPreference='SilentlyContinue'\n$ErrorActionPreference='Stop'\n"
 
 // exe を止める規則と、古い版の exe ごとの規則（ダイアログが作った物）。管理者として流すと $env:USERPROFILE が利用者のものとは限らないので、場所の形で探す
-const dropExeRules = "Get-NetFirewallApplicationFilter | Where-Object { $_.Program -like '*\\.matomezu\\bin\\*\\matomezu.exe' } | Get-NetFirewallRule | Remove-NetFirewallRule\n"
+const dropExeRules = "Get-NetFirewallApplicationFilter | Where-Object { $_.Program -like '*\\.matomezu\\bin\\*\\matomezu.exe' -or $_.Program -like '*\\.matomezu\\app\\matomezu.exe' } | Get-NetFirewallRule | Remove-NetFirewallRule\n"
 
 func allowScript(ports ...int) string {
 	var b strings.Builder

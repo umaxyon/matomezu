@@ -2,12 +2,17 @@
 // タイプの定義の aiJoinedPage を書いたページはその文を（上限を超えていれば id と字数だけ）、ほかのページとバインダは名前と id を。
 // 対象の定義の aiJoinedWorkroom の文（そのワークルームが片付けた作業や、答えを待つ物など）も続ける。管理者のワークルームには、各ワークルームの作業と、
 // aiJoinedPage を書いたページの id と字数の一覧も添え、バックヤードの定義が aiJoinedAdmin を名乗ったバックヤードのブックの、aiJoinedPage を書いたページも
-// （whole なら中身ごと、listed なら名前・id・字数だけ）渡す（管理者ノートなど、管理者が替わっても渡る物）
+// （whole なら中身ごと、listed なら名前・id・字数だけ）渡す（管理者ノートなど、管理者が替わっても渡る物）。
+// 作業中のワークルームには、対象の定義の aiWorkLine が答えた作業の行も渡す（今の作業が替わった知らせにも同じ行を続ける）
+import { pagesOf } from "../../../core/book"
 import type { CoreCatalog } from "../../../core/core-catalog"
-import type { Folders } from "../../../core/folders"
+import type { HostMessage } from "../../../core/def/follow-step"
+import { backyardBookOf } from "../../../core/entries"
+import type { Folders, WorkKey } from "../../../core/folders"
 import { backyardIdOf } from "../../../core/folders"
 import { translate } from "../../../core/i18n/i18n"
 import { idInText } from "../../../core/id-in-text"
+import type { ItemPage } from "../../../core/placed"
 import { type RecordReader, type RecordSource, readerOf } from "../../../core/record-source"
 import type { Book } from "../../../core/schema/book"
 import type { Workroom } from "."
@@ -32,6 +37,11 @@ export interface AiJoinedPage {
   ): { text: string; characters: number; limit: number }
 }
 
+// 作業の行が読む書庫: バックヤード backyard の中の、workKey が key のブックのページ（バインダの中も。隠しページは除く。ブックが無ければ空）
+export interface AiWorkLibrary {
+  pagesIn(backyard: string, key: WorkKey): readonly ItemPage[]
+}
+
 declare module "../../../core/catalog" {
   interface PageTypeExtras {
     // 参加した AI に、ワークルーム自身のワーカーブックのこのタイプのページを中身ごと渡す（無ければ名前と id だけ）
@@ -46,6 +56,10 @@ declare module "../../../core/catalog" {
     // read は aiJoinedWorkroomReads の種類だけを読める読み口
     aiJoinedWorkroom?(workroom: string, read: RecordReader): string | undefined
     aiJoinedWorkroomReads?: readonly string[]
+    // 作業の行: ワークルームの AI に、今の作業 work について添える英語の 1 行（その作業で読む物がどこに在るか、など。無ければ undefined）。
+    // 参加を伝える文と、今の作業が替わった知らせに続ける。read は aiWorkLineReads の種類だけを読める読み口
+    aiWorkLine?(work: WorkKey, read: RecordReader, library: AiWorkLibrary): string | undefined
+    aiWorkLineReads?: readonly string[]
   }
 }
 
@@ -53,7 +67,7 @@ declare module "../../../core/catalog" {
 export interface JoinedInputs {
   source: RecordSource
   folders: Folders
-  // 書庫のブック id の中身（無いか読めなければ undefined）
+  // 書庫のブック id の中身（隠しページは除く。無いか読めなければ undefined）
   bookOf: (id: string) => Book | undefined
   // 利用者の設定の項目 id の値
   setting: (id: string) => unknown
@@ -109,11 +123,11 @@ function fitted(units: readonly Unit[], budget: number): string {
 // 落とした区切りの代わりに置く文（what は何を落としたか、size はその字数）
 const leftOut = (what: string, size: number) => `(${what}: ${size} characters, left out here for length.)`
 
-// 参加の文のどこまでを組むか: all は全部、role はワークルームの役で変わる部分（管理者の部分）だけ（常駐メッセージの briefing に続ける物）
-export type BriefingPart = "all" | "role"
+// 参加の文のどこまでを組むか: all は全部、ほかは常駐メッセージの briefing に続ける部分だけ（role はワークルームの役で変わる管理者の部分、work は今の作業の行）
+export type BriefingPart = "all" | NonNullable<HostMessage["briefing"]>
 
 // ワークルーム room の AI に、参加を伝える文に続けて渡す英語の文（ワークルーム自身のワーカーブックが無く、添える文も無ければ空）。
-// 字数 budget に収まるよう、長い区切りから中身を落とし、ページなら id と字数と「read_page で読む」だけにする。part が role なら、役で変わる部分だけ
+// 字数 budget に収まるよう、長い区切りから中身を落とし、ページなら id と字数と「read_page で読む」だけにする。part はどこまでを組むか
 export function joinedBriefingIn(
   catalog: CoreCatalog,
   inputs: JoinedInputs,
@@ -122,13 +136,31 @@ export function joinedBriefingIn(
   budget: number = Number.POSITIVE_INFINITY,
   part: BriefingPart = "all",
 ): string {
+  const lines = part === "role" ? [] : workLineUnits(catalog, inputs, room)
   const units: Unit[] = part === "all" ? workroomUnits(catalog, inputs, room) : []
-  if (admin) units.push(...adminRoleUnits(catalog, inputs))
-  if (units.length === 0) return ""
-  units.push({
-    full: "All of this is already in your context: do not read it again, and do not repeat it to the user.",
+  if (admin && part !== "work") units.push(...adminRoleUnits(catalog, inputs))
+  if (units.length > 0)
+    units.push({
+      full: "All of this is already in your context: do not read it again, and do not repeat it to the user.",
+    })
+  return fitted([...lines, ...units], budget)
+}
+
+// ワークルーム room の今の作業の、種類が aiWorkLine で答えた行の区切り（作業中でなければ空）
+function workLineUnits(catalog: CoreCatalog, inputs: JoinedInputs, room: string): Unit[] {
+  const work = workroomWorkIn(catalog, readerOf(catalog, inputs.source, workroomWorkReadsOf(catalog)), room)
+  if (work === "unknown" || work.kind !== "working") return []
+  const library: AiWorkLibrary = {
+    pagesIn: (backyard, key) => {
+      const id = backyardBookOf(inputs, backyard, key)
+      const book = id === undefined ? undefined : inputs.bookOf(id)
+      return book ? pagesOf(book) : []
+    },
+  }
+  return [...catalog.subjects.values()].flatMap(s => {
+    const line = s.aiWorkLine?.(work.key, readerOf(catalog, inputs.source, s.aiWorkLineReads ?? []), library)
+    return line ? [{ full: line }] : []
   })
-  return fitted(units, budget)
 }
 
 // ワークルーム room の、役に依らない区切り: ワークルーム自身のワーカーブックの物と、種類が aiJoinedWorkroom で添える文

@@ -7,7 +7,7 @@ import { kit } from "../kit"
 import { ADMIN_SUCCESSOR, adminRoomOf, pointsAtWorkroom } from "./rows"
 import { WORKROOM } from "./workroom"
 
-export { ADMIN_SUCCESSOR, pointsAtWorkroom }
+export { ADMIN_SUCCESSOR }
 
 export const ADMIN_MARK = kit.defineSubject({
   id: "admin-mark",

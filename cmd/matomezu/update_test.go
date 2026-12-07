@@ -31,6 +31,8 @@ func TestInstallerFor(t *testing.T) {
 	}
 }
 
+var npmInstaller, _ = installerFor("/usr/local/lib/node_modules/matomezu")
+
 // fakeUpdater は、呼んだコマンドを並べて覚える updater。PATH には /bin/matomezu だけがあり、版を聞かれた物は 2.0.0 と答える
 func fakeUpdater(found map[string]bool, plugins map[string]bool, opencode bool) (*updater, *[]string, *bytes.Buffer) {
 	var ran []string
@@ -68,7 +70,7 @@ func TestUpdateRunsTheInstallerThenThePluginsThenTheServer(t *testing.T) {
 		map[string]bool{"claude": true},
 		true,
 	)
-	if err := u.update("/usr/local/lib/node_modules/matomezu", "1.0.0"); err != nil {
+	if err := u.update(npmInstaller, true, "1.0.0"); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{
@@ -89,7 +91,7 @@ func TestUpdateRunsTheInstallerThenThePluginsThenTheServer(t *testing.T) {
 
 func TestUpdateStopsWhenItCannotTellTheInstaller(t *testing.T) {
 	u, ran, out := fakeUpdater(map[string]bool{"matomezu": true}, nil, false)
-	if err := u.update("/somewhere/matomezu", "1.0.0"); err == nil {
+	if err := u.update(installer{}, false, "1.0.0"); err == nil {
 		t.Fatal("updated")
 	}
 	if len(*ran) != 0 || !strings.Contains(out.String(), "npm install -g matomezu@latest") {
@@ -118,7 +120,7 @@ func TestUpdateDoesNotInstallThePluginsWhileMatomezuOfOtherVersionsAreOnPath(t *
 		}
 		return output(name, args...)
 	}
-	if err := u.update("/usr/local/lib/node_modules/matomezu", "1.0.0"); err == nil {
+	if err := u.update(npmInstaller, true, "1.0.0"); err == nil {
 		t.Fatal("updated")
 	}
 	for _, r := range *ran {

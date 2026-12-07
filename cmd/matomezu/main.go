@@ -34,7 +34,9 @@ type cli struct {
 	InstallPlugin   installPluginCmd   `cmd:"" name:"install-plugin" help:"Install a matomezu plugin from its developer project folder: the server copies it into the vault and adds it turned off (turn it on in the screen's settings)."`
 	UninstallPlugin uninstallPluginCmd `cmd:"" name:"uninstall-plugin" help:"Uninstall a matomezu plugin installed with install-plugin, by its id."`
 	Use             useCmd             `cmd:"" help:"Use the matomezu server of the other OS of this machine (Windows and WSL) instead of starting one here."`
-	Update          updateCmd          `cmd:"" help:"Update matomezu with the tool it was installed with (npm, Volta, pnpm or bun), update the plugins of the AI programs to the same version, and start the server again with the new version."`
+	Update          updateCmd          `cmd:"" help:"Update matomezu the way it was installed (npm, Volta, pnpm, bun or install.ps1), update the plugins of the AI programs to the same version, and start the server again with the new version."`
+	Uninstall       uninstallCmd       `cmd:"" help:"Remove matomezu installed with install.ps1 (Windows): the server, the plugins of the AI programs, the PATH entry and matomezu itself. Your books stay. For matomezu installed with npm, print the steps."`
+	InstallApp      installAppCmd      `cmd:"" name:"install-app" hidden:"" help:"Put the matomezu of this unpacked package in its folder and add the folder to your PATH (install.ps1 and matomezu update run this)."`
 	Version         versionCmd         `cmd:"" help:"Print the version."`
 	WSLProxy        wslProxyCmd        `cmd:"" name:"wsl-proxy" hidden:"" help:"On Windows: for the server of WSL that started this, read and write the Windows firewall rules, and while asked, forward the entrance for other hosts to it and announce it with mDNS (the server of WSL with NAT networking starts it on stdin and stdout, and it ends when stdin closes)."`
 }

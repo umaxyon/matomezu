@@ -8,7 +8,13 @@
 import type { CoreCatalog } from "./core-catalog"
 import { arrangementValueOf } from "./def/screen-arrangement"
 import type { Library, PageMeta } from "./folders"
-import { NO_OUTERMOST, openableBookMetaIn, outermostOf, outsideBinderMetaIn, outsidePageMetaIn } from "./folders-tree"
+import {
+  NO_OUTERMOST,
+  openableBookMetaIn,
+  openableOutermostOf,
+  outsideBinderMetaIn,
+  outsidePageMetaIn,
+} from "./folders-tree"
 import type { Point } from "./geom"
 import { sameData } from "./same"
 import type { BinderMeta } from "./schema/book"
@@ -175,19 +181,19 @@ export function moved(a: Address, b: Address, pushes: ReadonlySet<string> = new 
 }
 
 // 場所 place が、書庫 library で開けるブックの外のページか、開けるブックの外のバインダの中のページを名指していれば、そのページか、そのバインダ
-// （ブックを名指す場所・ページを名指さない場所は undefined）
+// （ブックを名指す場所・ページを名指さない場所と、隠しページを名指す場所〈無いページを名指すのと同じ〉は undefined）
 function outsideAt(library: Library, place: StagePlace): PageMeta | BinderMeta | undefined {
   if (place.outermost !== NO_OUTERMOST || place.page === null) return undefined
-  const o = outermostOf(library, place.page)
+  const o = openableOutermostOf(library, place.page)
   if (o === NO_OUTERMOST || o.kind === "book") return undefined
   return o.kind === "page" ? outsidePageMetaIn(library, o.id) : outsideBinderMetaIn(library, o.id)
 }
 
 // ブックを名指さずページを名指す場所 place の、そのページが書庫 library でブックの中に在れば、そのブックを名指す場所（ブックの外のページだった物が、ブックの中へ移されたあと）。
-// ほかは place のまま
+// ほかは place のまま（隠しページは無いページと同じく、ブックを名指さない）
 function inBookNow(library: Library, place: StagePlace): StagePlace {
   if (place.outermost !== NO_OUTERMOST || place.page === null) return place
-  const o = outermostOf(library, place.page)
+  const o = openableOutermostOf(library, place.page)
   return o !== NO_OUTERMOST && o.kind === "book" ? { ...place, outermost: o.id } : place
 }
 

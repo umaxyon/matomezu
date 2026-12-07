@@ -61,7 +61,7 @@ export const NOTIFY_ADMIN_CHANGE: FollowStepDef<typeof ADMIN_MARK.id> = {
       messages.push({
         workroom: after,
         text: `The user made your workroom the administrator. What is kept for whoever is the administrator follows (the administrator's book is also on your workdesk: read_folder with folder "${MY_WORKDESK}").`,
-        briefing: true,
+        briefing: "role",
       })
     if (before !== "none")
       messages.push({

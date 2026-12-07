@@ -9,12 +9,12 @@ import { boundRemovals } from "./bound-entry"
 const keyOf = (c: { subject: string; id: string }) => `${c.subject}\n${c.id}`
 
 // 変わり records（その書き込みの物。読み口 source は書く前）で消えたレコードを指す値を直す変わりの並び（種類と id で重ならない。records が同じ書き込みで直したレコードは、その後の値から直す）。
-// 直した形が種類の形に合わなければ、断りの文を refused に返す
+// 直した形が種類の形に合わなければ、その種類の id を wrongShape に返す（E338）
 export function boundRecordChanges(
   catalog: CoreCatalog,
   source: RecordSource,
   records: readonly RecordChange[],
-): { changes: readonly RecordChange[] } | { refused: string } {
+): { changes: readonly RecordChange[] } | { wrongShape: string } {
   const bindings = [...catalog.subjects.values()].flatMap(s =>
     (s.boundRecords ?? []).map(b => ({ owner: s.id, binding: b as BoundRecord<unknown> })),
   )
@@ -48,8 +48,7 @@ export function boundRecordChanges(
           continue
         }
         if (JSON.stringify(next) === JSON.stringify(parsed.data)) continue
-        if (!def.record.safeParse(next).success)
-          return { refused: `${owner}: boundRecords returned a record of the wrong shape` }
+        if (!def.record.safeParse(next).success) return { wrongShape: owner }
         out.set(keyOf({ subject: owner, id }), { subject: owner, id, record: next })
       }
     }
@@ -63,9 +62,9 @@ export function entryGoneChanges(
   catalog: CoreCatalog,
   source: RecordSource,
   entries: readonly string[],
-): { changes: readonly RecordChange[] } | { refused: string } {
+): { changes: readonly RecordChange[] } | { wrongShape: string } {
   const removed = boundRemovals(catalog, source, entries)
   if (removed.length === 0) return { changes: [] }
   const out = boundRecordChanges(catalog, source, removed)
-  return "refused" in out ? out : { changes: [...removed, ...out.changes] }
+  return "wrongShape" in out ? out : { changes: [...removed, ...out.changes] }
 }
