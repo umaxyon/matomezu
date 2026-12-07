@@ -1,6 +1,5 @@
 // 書庫の画面が描く物を、書庫の表（ページの行とフォルダの行）から出す: フォルダの直下の行・ゴミ箱の行・読めない物の行。ツリーは library/tree.ts、行を開いたときの行き先は library/open-target.ts、参照エントリを置くために選ぶ間は library/choosing.ts
 
-import { shownFoldersOf } from "../../../core/book"
 import type { EntryKind } from "../../../core/entries"
 import { type Naming, rowTitle, titleOf } from "../../../core/entry-titles"
 import {
@@ -97,9 +96,7 @@ function referenceRowOf(library: Library, r: ReferenceEntry): LibraryRow {
 
 // フォルダ folder（書庫ホーム・ゴミ箱・フォルダ・ブック・バインダ。作業机とその下の行も）の直下の行（並びの順。フォルダが無ければ空）。
 // ワークルームのフォルダの直下は、作業机（shown.desks）と、作業机が映さない管理者のブック（shown.backyards）。バックヤードを映すシステムフォルダの直下は、そのバックヤードの中のブック（shown.backyards）
-// 並びは見せる並び（隠しページを除く。shownFoldersOf）
-export function rowsIn(whole: Library, folder: string, naming: Naming, shown: LibraryShown): readonly LibraryRow[] {
-  const library: Library = { pages: whole.pages, folders: shownFoldersOf(whole) }
+export function rowsIn(library: Library, folder: string, naming: Naming, shown: LibraryShown): readonly LibraryRow[] {
   const under = childrenOf(library.folders, folder, shown)
   if (under === undefined) {
     const lineup = bookLineupOf(library.folders, folder)

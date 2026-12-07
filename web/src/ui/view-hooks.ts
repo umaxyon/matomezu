@@ -63,6 +63,7 @@ import {
   useReadState,
   useStoreActions,
   useUiCatalog as useUi,
+  useWholeState,
 } from "./store-context"
 
 // 描くページのブック（開いている物がブックでなければ NO_BOOK）
@@ -171,7 +172,7 @@ export function useAllowed(action: ActionId, where?: Where | { settings: readonl
   const settings = where && "settings" in where ? where.settings.join("\n") : undefined
   const place = where && !("settings" in where) ? where : undefined
   const ids = place?.ids?.join("\n")
-  const answer = useMatomezuState(s => {
+  const answer = useWholeState(s => {
     if (at === null) return NOT_ALLOWED // 向け先が無い所からは、何も行わない
     const st = stageIn(s.window, at)
     if (st && stageBlocks(catalog, st.mode.kind, action)) return NOT_ALLOWED
@@ -213,7 +214,7 @@ export function useAllowedOn<Id extends ActionId>(action: Id, args: ArgsOf<Id>, 
   const catalog = useCatalog().core
   const controlCenter = useControlCenter()
   const actor = useActor()
-  const answer = useMatomezuState(s => {
+  const answer = useWholeState(s => {
     const done: Permitted | { ok: false; reason: string } = permittedIn(worldOf(s), action, args, on, {
       catalog,
       controlCenter,
@@ -235,7 +236,7 @@ export function useAllowedOnRecords<Id extends ActionId>(
   const catalog = useCatalog().core
   const controlCenter = useControlCenter()
   const actor = useActor()
-  const allowed = useMatomezuState(s => {
+  const allowed = useWholeState(s => {
     const world = worldOf(s)
     return records
       .filter(record => permittedIn(world, action, args, { record }, { catalog, controlCenter, actor }).ok)
@@ -251,7 +252,7 @@ export function useAllowedEach(
   const catalog = useCatalog().core
   const controlCenter = useControlCenter()
   const actor = useActor()
-  const answers = useMatomezuState(s => {
+  const answers = useWholeState(s => {
     const world = worldOf(s)
     return asks
       .map(a => {

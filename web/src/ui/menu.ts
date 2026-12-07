@@ -5,7 +5,7 @@ import type { MenuId } from "../core/catalog"
 import { isShown, pickerButtonsAt } from "../store/commands"
 import { type MenuCommandId, type MenuItem, menuCommands, type PickerMenuCommandId } from "./layout"
 import { useAt } from "./scope"
-import { useInstance, useLayout, useMatomezuState } from "./store-context"
+import { useInstance, useLayout, useWholeState } from "./store-context"
 
 export function useMenu(menu: MenuId): readonly MenuItem[] {
   return useLayout().menus[menu] ?? []
@@ -19,14 +19,14 @@ export function useMenuCommand(item: MenuItem): MenuCommandId | typeof NO_MENU_C
   const at = useAt()
   const defs = useInstance()
   const ids = menuCommands(item)
-  const found = useMatomezuState(s => (at === null ? -1 : ids.findIndex(id => isShown(defs, s, at, id))))
+  const found = useWholeState(s => (at === null ? -1 : ids.findIndex(id => isShown(defs, s, at, id))))
   return ids[found] ?? NO_MENU_COMMAND
 }
 
 // 右プレスメニューを開いた所 at（開いていなければ undefined）で出す右プレスボタン（UI マッピングの pickerMenu のうち、今出すコマンド。決めるのは store）
 export function usePickerButtons(at: string | undefined): readonly PickerMenuCommandId[] {
   const defs = useInstance()
-  return useMatomezuState(
+  return useWholeState(
     useShallow(s => (at === undefined ? [] : (pickerButtonsAt(defs, s, at) as PickerMenuCommandId[]))),
   )
 }
