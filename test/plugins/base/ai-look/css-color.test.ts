@@ -1,6 +1,6 @@
-// CSS の色の書き方の計算（base/utils/css-color.ts）: ブラウザと同じ色になること
+// CSS の色の書き方の計算（base/ai-look/css-color.ts）: ブラウザと同じ色になること
 import { expect, test } from "bun:test"
-import { COLOR_UNKNOWN, hexOf, over, parseCssColor } from "../../../web/src/plugins/base/utils/css-color"
+import { COLOR_UNKNOWN, hexOf, over, parseCssColor } from "../../../../web/src/plugins/base/ai-look/css-color"
 
 const VARS: Record<string, string> = {
   "--theme-paper": "#ffffff",

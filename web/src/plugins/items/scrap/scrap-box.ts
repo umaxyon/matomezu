@@ -14,6 +14,7 @@ import {
   scrapSize,
 } from "../../base"
 import { kit } from "./kit"
+import { lineColor, NO_LINE } from "./paint"
 
 const DEFAULT = { w: 240, h: 160 }
 // つまみで縮められる一番小さい大きさ（つかめて、見分けられる大きさ）
@@ -21,8 +22,6 @@ const MIN = { w: 24, h: 24 }
 
 // 枠線の色のテーマキー（テーマが決めなければ、紙の線の色）
 export const SCRAP_LINE = { id: kit.name("scrap-line"), fallback: "paper-line" } as const
-// 枠線を引かないときの値
-export const NO_LINE = "none"
 
 // 編集のダイアログ（見る範囲と倍率。開いている間、その形に編集ロックを掛ける）
 export const SCRAP_BOX_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({
@@ -50,5 +49,10 @@ export const SCRAP_BOX = kit.defineShape({
   sizeOf: s => scrapSize(s.props),
   resizedTo: (s, size) => ({ ...s, props: { ...s.props, scale: scrapScaleForWidth(s.props.area, size.w) } }),
   stretch: "ratio",
+  // AI に見せる描いた色（ビューと同じ枠線の色。引かない枠線は透けて紙の色）
+  aiPaint: {
+    roles: { line: "var(--scrap-line)" },
+    vars: s => (s.props.line === undefined ? undefined : { "--scrap-line": lineColor(s.props.line) ?? "transparent" }),
+  },
   tokens: [SCRAP_LINE],
 })

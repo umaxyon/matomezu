@@ -20,7 +20,7 @@ import { CORE_CATALOG } from "../support"
 
 const engine = globalThis as unknown as {
   matomezuAiPlaced(book: string): string
-  matomezuAiPageLook(page: string, settings: string): string
+  matomezuAiPageLook(page: string, settings: string, within: string): string
   matomezuAiPage(page: string, book: string, backyards: string): string
 }
 const BOX = "@matomezu/box:shape-nest-box"
@@ -68,15 +68,15 @@ test("ページ 1 枚の placed は、どのタイプのページでも（バイ
   expect(pages.map(p => p.id)).toEqual(["p1", "p2", "p3", "p4", "p5", "p6", "s1", "s2"])
   expect(Object.keys(all)).toEqual(pages.map(p => p.id))
   for (const page of pages)
-    expect(JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "")).placed).toEqual(all[page.id])
+    expect(JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "", "")).placed).toEqual(all[page.id])
   expect(all.p1).toHaveLength(3)
 })
 
-test("読めないページの placed・truncated・colors は null、AI に見せるページは渡したまま", () => {
+test("読めないページの placed は null で、truncated と colors は添えない。AI に見せるページは渡したまま", () => {
   const broken = JSON.stringify({ ...drawingPage("x"), items: 1 })
-  const none = { placed: null, truncated: null, colors: null }
-  expect(JSON.parse(engine.matomezuAiPageLook(broken, ""))).toEqual(none)
-  expect(JSON.parse(engine.matomezuAiPageLook(JSON.stringify({ id: "x", type: "nope" }), ""))).toEqual(none)
+  const none = { placed: null }
+  expect(JSON.parse(engine.matomezuAiPageLook(broken, "", ""))).toEqual(none)
+  expect(JSON.parse(engine.matomezuAiPageLook(JSON.stringify({ id: "x", type: "nope" }), "", ""))).toEqual(none)
   expect(engine.matomezuAiPage(broken, "", "[]")).toBe(broken)
 })
 
@@ -153,7 +153,7 @@ test("紙のページは、文字が全部は出ない物（キャプション�
       { id: "u", item: "@matomezu/shape:shape-rounded", x: 400, y: 120, w: 200, h: 40, props: { caption: "短い" } },
     ],
   } as never)
-  const look = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), ""))
+  const look = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "", ""))
   expect(look.truncated).toEqual([
     { id: "a", parts: ["a-b0", "a-b1", "a-b2"], h: 672 },
     { id: "s", parts: ["caption"], w: 510 },
@@ -161,6 +161,15 @@ test("紙のページは、文字が全部は出ない物（キャプション�
   expect(Object.keys(look.colors.defaults)).toEqual([FLOW_BOX, "@matomezu/shape:shape-rounded"])
   expect(look.colors.shapes).toEqual({ b: { fill: "#ff0000", text: "#ffffff", line: expect.anything() } })
   expect(look.colors.paper).not.toBe("unknown")
+  // 物を指したとき（within）は、その物の分だけ: 既定と違う色も、既定もその物のアイテムだけ
+  const one = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "", JSON.stringify(["s"])))
+  expect(one.placed.map((p: { id: string }) => p.id)).toEqual(["s"])
+  expect(one.truncated).toEqual([{ id: "s", parts: ["caption"], w: 510 }])
+  expect(Object.keys(one.colors.defaults)).toEqual(["@matomezu/shape:shape-rounded"])
+  expect(one.colors.shapes).toEqual({})
+  const red = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "", JSON.stringify(["b"])))
+  expect(Object.keys(red.colors.shapes)).toEqual(["b"])
+  expect(red.truncated).toEqual([])
 })
 
 test("木のページは、キャプションが … で切れた節（最大で固定）と、節と線の描いた色（色を持つ節だけ形ごとに）を答える", () => {
@@ -176,7 +185,7 @@ test("木のページは、キャプションが … で切れた節（最大で
       ],
     },
   })
-  const look = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), ""))
+  const look = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "", ""))
   expect(look.truncated).toEqual([{ id: "k", parts: ["caption"] }])
   expect(Object.keys(look.colors.defaults)).toEqual(["node", "line"])
   expect(Object.keys(look.colors.shapes)).toEqual(["g"])
@@ -196,7 +205,7 @@ test("ディレクトリのページは、紙の右で … で切れた説明と
       ],
     },
   })
-  const look = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), ""))
+  const look = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "", ""))
   expect(look.truncated).toEqual([{ id: "f", parts: ["description"] }])
   expect(Object.keys(look.colors.defaults)).toEqual(["row", "line"])
   expect(look.colors.shapes).toEqual({})
@@ -208,8 +217,8 @@ test("ページで使った文字の色は、利用者の設定の上書き（re
     items: [{ ...box("a", 10), blocks: blocksOf("a", "{warn:注意}") }],
   } as never)
   const settings = JSON.stringify({ "@matomezu/base:text-colors": { "@matomezu/base:warn": "#123456" } })
-  expect(JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), settings)).colors.textColors).toEqual({
+  expect(JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), settings, "")).colors.textColors).toEqual({
     warn: "#123456",
   })
-  expect(JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "")).colors.textColors.warn).not.toBe("#123456")
+  expect(JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "", "")).colors.textColors.warn).not.toBe("#123456")
 })

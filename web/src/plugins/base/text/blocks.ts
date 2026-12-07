@@ -10,7 +10,7 @@ import { graphemes } from "./graphemes"
 import {
   clampRich,
   joinedRich,
-  oneLineRichCut,
+  oneLineRichTruncated,
   parseRich,
   plainOf,
   plainText,
@@ -99,11 +99,11 @@ export interface BlocksLayout {
 }
 
 // ブロック b を列の幅で並べた行（空の文字は空の行 1 つ。1 行のブロックは、収まらない分を … で切った 1 行）と、幅で切ったか
-function blockLines(b: BlockLook, column: BodyColumn): { lines: RichLine[]; cut: boolean } {
-  if (b.text === "") return { lines: [[]], cut: false }
-  if (b.lines !== "single") return { lines: wrapRich(b.text, column.w, L.body), cut: false }
-  const { line, cut } = oneLineRichCut(b.text, column.w, L.body)
-  return { lines: [line], cut }
+function blockLines(b: BlockLook, column: BodyColumn): { lines: RichLine[]; truncated: boolean } {
+  if (b.text === "") return { lines: [[]], truncated: false }
+  if (b.lines !== "single") return { lines: wrapRich(b.text, column.w, L.body), truncated: false }
+  const { line, truncated } = oneLineRichTruncated(b.text, column.w, L.body)
+  return { lines: [line], truncated }
 }
 
 // 中の幅 inner・高さ maxH に収めたブロックの並び（収まる行まで。切れたブロックの最後の行に …、そのあとのブロックと区切り線は出さない）
@@ -126,7 +126,7 @@ export function blocksLayout(
     }
     if (laid.length > 0) rules.push(y)
     const column = blockColumn(b, inner, least)
-    const { lines: all, cut } = blockLines(b, column)
+    const { lines: all, truncated: single } = blockLines(b, column)
     const lines = clampRich(all, fits, column.w, L.body)
     laid.push({ id: b.id, align: b.align, column, y: top, lines })
     y = top + lines.length * L.line
@@ -134,14 +134,14 @@ export function blocksLayout(
       truncated.push(...blocks.slice(i).map(rest => rest.id))
       break
     }
-    if (cut) truncated.push(b.id)
+    if (single) truncated.push(b.id)
   }
   return { blocks: laid, rules, height: y, truncated }
 }
 
-// 1 行のブロック b を … で切らずに出す列の幅（px）。ブロックの幅を持てば、中を広げても列は広がらないので null
-export function singleBlockWidth(b: BlockLook): number | null {
-  if (b.lines !== "single" || b.width !== undefined) return null
+// 1 行のブロック b を … で切らずに出す列の幅（px）。折り返すブロックと、ブロックの幅を持つ物（中を広げても列は広がらない）は 0
+export function singleBlockWidth(b: BlockLook): number {
+  if (b.lines !== "single" || b.width !== undefined) return 0
   return Math.ceil(richWidth(joinedRich(b.text), L.body) - SLACK)
 }
 

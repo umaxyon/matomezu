@@ -3,15 +3,15 @@
 // 文字の領域の高さは本文を全部出した高さで、描く所が CONTENT_MIN より低くなるなら、本文を収まる行まで切る
 import type { Size } from "../../../plugin-api"
 import {
-  captionBodyCut,
   captionBodyEmpty,
   captionBodyHeight,
   captionBodyLayout,
+  captionBodyTruncated,
   captionFullWidth,
   captionTextWidth,
-  NO_CUT,
+  NOT_TRUNCATED,
   TEXT_LOOK,
-  type TextCut,
+  type Truncated,
 } from "../../base"
 import type { DataProps } from "./data"
 
@@ -60,15 +60,20 @@ export const textAreaHeight = (props: DataProps, w: number): number =>
 
 // 大きさ size のデータの、文字が全部は出ない所（キャプションと本文。ビューと同じ並べ方）と、全部を出すのに要る大きさ:
 // キャプションは … で切らずに出す幅、本文は今の幅で全部出し、表やグラフに一番狭い高さを残す高さ
-export function dataTextCut(props: DataProps, size: Size): TextCut {
-  if (!textShown(props)) return NO_CUT
+export function dataTruncated(props: DataProps, size: Size): Truncated {
+  if (!textShown(props)) return NOT_TRUNCATED
   const inner = innerOf(size.w)
-  const cut = captionBodyCut(props, inner, LEAST, Math.max(size.h - 2 * F.border - CONTENT_MIN - 2 * F.padY, 0))
-  if (!cut.caption && !cut.body) return NO_CUT
-  const w = cut.caption ? captionFullWidth(props.caption) + 2 * (F.border + F.padX) : 0
-  const h = cut.body ? textAreaHeight(props, size.w) + CONTENT_MIN + 2 * F.border : 0
+  const truncated = captionBodyTruncated(
+    props,
+    inner,
+    LEAST,
+    Math.max(size.h - 2 * F.border - CONTENT_MIN - 2 * F.padY, 0),
+  )
+  if (!truncated.caption && !truncated.body) return NOT_TRUNCATED
+  const w = truncated.caption ? captionFullWidth(props.caption) + 2 * (F.border + F.padX) : 0
+  const h = truncated.body ? textAreaHeight(props, size.w) + CONTENT_MIN + 2 * F.border : 0
   return {
-    parts: [...(cut.caption ? ["caption"] : []), ...(cut.body ? ["body"] : [])],
+    parts: [...(truncated.caption ? ["caption"] : []), ...(truncated.body ? ["body"] : [])],
     ...(w > size.w ? { w } : {}),
     ...(h > size.h ? { h } : {}),
   }

@@ -1,15 +1,7 @@
 // AI に見せる、ディレクトリ構成図の描いた結果（read_page に添える。base の aiTruncated と aiColors）: 説明が全部は出ない行と、行と罫線の描いた色。
 // 行の位置は中身の入れ子で決まり、形の大きさのように変えられないので、要る大きさは添えない
 import type { CoreCatalog, ItemPage } from "../../../plugin-api"
-import {
-  type AiColors,
-  type AiTruncated,
-  type DrawnPaint,
-  drawnAiColors,
-  growOf,
-  pageContext,
-  type UserSetting,
-} from "../../base"
+import { type AiColors, type AiTruncated, growOf, pageContext, presentationAiColors } from "../../base"
 import { kit } from "./kit"
 import { laidPage } from "./layout"
 
@@ -19,15 +11,17 @@ const rowsOf = (catalog: CoreCatalog, page: ItemPage) =>
 
 // 説明が … で切れた行と、行が右へ伸びて説明を出さない行
 export function dirAiTruncated(catalog: CoreCatalog, page: ItemPage): AiTruncated[] {
-  return (rowsOf(catalog, page)?.rows ?? []).flatMap(r => (r.noteCut ? [{ id: r.id, parts: ["description"] }] : []))
+  return (rowsOf(catalog, page)?.rows ?? []).flatMap(r =>
+    r.noteTruncated ? [{ id: r.id, parts: ["description"] }] : [],
+  )
 }
 
-// 行（名前と説明の字）と罫線の描いた色（DirView.module.css と同じ。アイコンは絵の決まった色で描く）
-export function dirAiColors(catalog: CoreCatalog, page: ItemPage, setting: UserSetting): AiColors {
+// 行（名前と説明の字）と罫線の描いた色（DirView.module.css と同じ。どの行も同じ色で、アイコンは絵の決まった色で描く）
+export function dirAiColors(catalog: CoreCatalog, page: ItemPage, setting: (id: string) => unknown): AiColors {
   const laid = rowsOf(catalog, page)
-  const drawn: DrawnPaint[] = [
-    ...(laid?.rows ?? []).map(r => ({ id: r.id, kind: "row", roles: { text: "var(--dir-text)" } })),
-    ...(laid && laid.lines.length > 0 ? [{ id: "line", kind: "line", roles: { line: "var(--dir-line)" } }] : []),
-  ]
-  return drawnAiColors(catalog, page, setting, kit.id, drawn)
+  const kinds = {
+    ...(laid && laid.rows.length > 0 ? { row: { text: "var(--dir-text)" } } : {}),
+    ...(laid && laid.lines.length > 0 ? { line: { line: "var(--dir-line)" } } : {}),
+  }
+  return presentationAiColors(catalog, page, setting, kit.id, kinds, [])
 }

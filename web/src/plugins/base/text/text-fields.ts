@@ -85,7 +85,7 @@ export const captionFullWidth = (caption: string): number =>
   Math.ceil(textWidth(plainOf(joinedRich(caption)), TEXT_LOOK.caption) - SLACK)
 
 // キャプションが、幅 width（px。余白は含まない）の 1 行に収まらず … で切れるか
-export const captionCut = (caption: string, width: number): boolean =>
+export const captionTruncated = (caption: string, width: number): boolean =>
   textWidth(plainOf(joinedRich(caption)), TEXT_LOOK.caption) > width + SLACK
 
 // キャプション（文字の装飾を読む）が PLACE_CAPTION 字まで切れずに見える文字の幅（超えるなら、その字数と … の幅。余白は含まない）。

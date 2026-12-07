@@ -1,0 +1,69 @@
+// AI に見せる描いた色（base の itemAiColors）: ビルトインのテーマのどれで描いても、色を持つアイテムの役が、計算できない色（unknown）にならない
+
+import { expect, test } from "bun:test"
+import { existsSync, readFileSync } from "node:fs"
+import { join } from "node:path"
+import { Glob } from "bun"
+import { placeableOf } from "../../../../web/src/core/def/page-type"
+import { PAGE_THEME, themeFits } from "../../../../web/src/plugins/base"
+import { aiColorsOfPage, NO_AI_COLORS } from "../../../../web/src/plugins/base/ai-look"
+import { CORE_CATALOG } from "../../../support"
+
+// 既定だけでは置けないアイテムの項目
+const NEEDS: Record<string, object> = {
+  "@matomezu/scrap:shape-scrap-box": { page: "q", area: { x: 0, y: 0, w: 100, h: 100 }, scale: 1 },
+}
+
+// 定義 id のアイテムを、項目の既定で置いた物（形は左上に、つなぐものは位置なしで。色の計算は位置を読まない）
+function placed(id: string) {
+  const def = CORE_CATALOG.items.get(id)
+  const parsed = def?.props.safeParse(NEEDS[id] ?? {})
+  const props = parsed?.success ? parsed.data : {}
+  return def?.kind === "shape" ? { id, item: id, x: 0, y: 0, w: 100, h: 100, props } : { id, item: id, props }
+}
+
+test("ページのタイプとテーマのどの組でも、置けるアイテムの描いた色に unknown が無い", () => {
+  let checked = 0
+  for (const type of CORE_CATALOG.pageTypes.values()) {
+    const items = placeableOf(type).filter(id => {
+      const def = CORE_CATALOG.items.get(id) as { aiPaint?: unknown } | undefined
+      return def?.aiPaint !== undefined
+    })
+    if (items.length === 0) continue
+    for (const theme of CORE_CATALOG.themes.keys()) {
+      if (!themeFits(CORE_CATALOG, type.id, theme)) continue
+      const page = { id: "p", type: type.id, settings: { [PAGE_THEME.id]: theme }, items: items.map(placed) }
+      const colors = aiColorsOfPage(CORE_CATALOG, page as never, () => undefined)
+      if (colors === NO_AI_COLORS) continue
+      expect(JSON.stringify(colors), `${type.id} × ${theme}`).not.toContain('"unknown"')
+      checked++
+    }
+  }
+  expect(checked).toBeGreaterThan(0)
+})
+
+// プラグイン owner（@matomezu/<名前>）のソースのフォルダ
+const folderOf = (owner: string) =>
+  ["items", "page-types", "."]
+    .map(group => join(import.meta.dir, "../../../../web/src/plugins", group, owner.replace("@matomezu/", "")))
+    .find(dir => existsSync(dir))
+
+test("アイテムの aiPaint が読む CSS 変数は、どれもそのプラグインのビューの CSS か、ビューと共に読む TS が使う（ビューの書き方を写した物が、ビューとずれない）", () => {
+  let checked = 0
+  for (const def of CORE_CATALOG.items.values()) {
+    const paint = (def as { aiPaint?: { roles: Record<string, string> } }).aiPaint
+    if (!paint) continue
+    const owner = def.id.slice(0, def.id.indexOf(":"))
+    const dir = folderOf(owner)
+    expect(dir, owner).toBeDefined()
+    const sources = [...new Glob("**/*.{module.css,ts,tsx}").scanSync({ cwd: dir as string })]
+      .map(f => readFileSync(join(dir as string, f), "utf8"))
+      .filter(text => !text.includes("aiPaint:")) // aiPaint を書いた定義そのものは除く
+      .join("\n")
+    for (const [role, text] of Object.entries(paint.roles))
+      for (const name of text.match(/--[a-z0-9-]+/g) ?? [])
+        expect(sources, `${def.id} ${role} ${name}`).toContain(`var(${name}`)
+    checked++
+  }
+  expect(checked).toBeGreaterThan(5)
+})

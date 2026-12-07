@@ -12,7 +12,7 @@ import type { ShapeAddArgs, ShapeEditArgs } from "../../../plugin-api"
 import { AlignSchema, ColorSchema, captionBodyLabel, ownedPiece, richText, textProps } from "../../base"
 import { kit } from "./kit"
 import { LIST_MOUNT, listPaintVars } from "./paint"
-import { LIST_MIN, LIST_SIZE, listCaptionWidth, listTextCut, MAX_ROW_LINES, placedListWidth } from "./size"
+import { LIST_MIN, LIST_SIZE, listCaptionWidth, listTruncated, MAX_ROW_LINES, placedListWidth } from "./size"
 
 // 行の項目（箱の項目と同じ並びに、チェックの印）
 export const RowPropsSchema = z.strictObject({
@@ -70,7 +70,7 @@ export const LIST = kit.defineShape({
   sizeOf: list => ({ w: list.w ?? placedListWidth(list.props.caption), h: list.h ?? LIST_SIZE.h }),
   captionWidth: list => listCaptionWidth(list.props.caption),
   // 文字が全部は出ない所と要る大きさ（size.ts）
-  truncatedOf: (list, size) => listTextCut(list.props.caption, list.children ?? [], size, list.props.checklist),
+  truncatedOf: (list, size) => listTruncated(list.props.caption, list.children ?? [], size, list.props.checklist),
   // AI に見せる描いた色（塗りは台紙。ビューの CSS と同じ変数で、台紙の色は paint.ts）
   aiPaint: {
     roles: { fill: LIST_MOUNT, text: "var(--list-text)", line: "var(--list-frame-line)" },
