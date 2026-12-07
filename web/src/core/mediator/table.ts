@@ -3,7 +3,7 @@
 
 import type { CorePart } from "../catalog"
 import type { CoreCatalogParts } from "../core-catalog"
-import type { EntryFollowStepDef, FollowStepDef } from "../def/follow-step"
+import type { EntryFollowStepDef, FollowStepDef, SentFollowStepDef } from "../def/follow-step"
 import type { NormalizeStepDef } from "../def/normalize-step"
 import type { PageTypeDef } from "../def/page-type"
 
@@ -29,10 +29,13 @@ export const MEDIATED_KEYS = Object.keys(MEDIATED.plugin) as MediatedKey[]
 // アクションバルクの変わりは、画面の履歴に入らない（メディエーターの irreversibleRowsIn）
 export type IrreversibleTypeDef = (type: PageTypeDef) => boolean
 
-// フォローステップ 1 つ（レコードを見る物か、ブック・ページを見る物）と、それを持つプラグインの id
+// フォローステップ 1 つ（レコードを見る物か、ブック・ページを見る物か、送ったアノテーションを見る物）
+export type AnyFollowStepDef = FollowStepDef | EntryFollowStepDef | SentFollowStepDef
+
+// フォローステップ 1 つと、それを持つプラグインの id
 export interface PluginFollowStep {
   plugin: string
-  step: FollowStepDef | EntryFollowStepDef
+  step: AnyFollowStepDef
 }
 
 // 台帳に並べた、レコードを見るフォローステップ: 見る種類を、台帳にある種類の id に解いた物 watched を添える
@@ -48,10 +51,16 @@ interface CatalogEntryFollowStep {
   step: EntryFollowStepDef
 }
 
+// 台帳に並べた、送ったアノテーションを見るフォローステップ
+interface CatalogSentFollowStep {
+  plugin: string
+  step: SentFollowStepDef
+}
+
 // プラグインが書く、またぐ決まりの並び
 export interface MediatedPluginParts {
   normalizeSteps?: readonly NormalizeStepDef[] // ノーマライズステップ（core/def/normalize-step.ts。ビルトインプラグインだけ）
-  followSteps?: readonly (FollowStepDef | EntryFollowStepDef)[] // フォローステップ（core/def/follow-step.ts。追加プラグインも持てる）
+  followSteps?: readonly AnyFollowStepDef[] // フォローステップ（core/def/follow-step.ts。追加プラグインも持てる）
   irreversibleTypes?: readonly IrreversibleTypeDef[] // 戻せないタイプの決め（ビルトインプラグインだけ）
 }
 
@@ -74,6 +83,8 @@ export interface MediatedCatalog {
   followSteps: readonly CatalogFollowStep[]
   // ブック・ページを見るフォローステップ（定義の並び。レコードを見るステップより先に当てる）
   entryFollowSteps: readonly CatalogEntryFollowStep[]
+  // 送ったアノテーションを見るフォローステップ（定義の並び。ブック・ページを見るステップのあと、レコードを見るステップより先に当てる）
+  sentFollowSteps: readonly CatalogSentFollowStep[]
   irreversibleTypes: ReadonlySet<string> // 戻せないタイプの id（どれかの戻せないタイプの決めが true と答えたページのタイプ）
 }
 
@@ -82,6 +93,7 @@ const CATALOG_KEYS: { readonly [K in keyof MediatedCatalog]-?: true } = {
   normalizeSteps: true,
   followSteps: true,
   entryFollowSteps: true,
+  sentFollowSteps: true,
   irreversibleTypes: true,
 }
 export const MEDIATED_CATALOG_KEYS = Object.keys(CATALOG_KEYS) as (keyof MediatedCatalog)[]

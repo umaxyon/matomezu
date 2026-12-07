@@ -1,11 +1,14 @@
-// 描いた文書の上の Range から、原文の位置を引く（markdown/view/search-ranges.tsx の renderedSpan）: 字（data-markdown-at）の中ならその位置、
+// 描いた文書の上の Range から、原文の位置を引く（base/markdown/rendered-ranges.ts の renderedSpan）: 字（data-markdown-at）の中ならその位置、
 // 端が字の外（記号など）なら、頭は後ろの最初の字へ、終わりは前の最後の字へ寄せる。置き換え（data-markdown-end の付く字）はまるごと。原文の範囲から Range を作って逆に引くと元に戻る
-import { expect, test } from "bun:test"
+import { afterEach, expect, test } from "bun:test"
 import type { MarkdownBlock } from "../../../../web/src/plugins/base"
-import { renderedRanges, renderedSpan } from "../../../../web/src/plugins/page-types/markdown/view/search-ranges"
+import { renderedRanges, renderedSpan } from "../../../../web/src/plugins/base/markdown/rendered-ranges"
 
 // 原文 "# 見出し\n\n**太い**字の段落\n\na\\*b `cd`" を描いた物: 見出しのブロックと段落のブロック 2 つ。段落の「太い」と「字の段落」は文中の字、** は描かない。
 // 3 つ目の段落の \* はエスケープの置き換えで、`cd` は文中のコード
+// 描いた物は body に置くので、ほかのテストのファイルに残さない
+afterEach(() => document.body.replaceChildren())
+
 const SOURCE = "# 見出し\n\n**太い**字の段落\n\na\\*b `cd`"
 function drawn() {
   const root = document.createElement("div")
@@ -30,20 +33,20 @@ test("文中の字の中の Range は、その原文の位置。装飾をまた�
   r.setStart(text(root, 1), 1)
   r.setEnd(text(root, 2), 2)
   const span = renderedSpan(root, blocks, r)
-  expect(span && SOURCE.slice(span.start, span.end)).toBe("い**字の")
+  expect(span !== "none" && SOURCE.slice(span.start, span.end)).toBe("い**字の")
 })
 
-test("端が文中の字の外なら、内側の文中の字へ寄せる。文中の字に当たらなければ null", () => {
+test("端が文中の字の外なら、内側の文中の字へ寄せる。文中の字に当たらなければ none", () => {
   const root = drawn()
   const r = document.createRange()
   r.setStart(root.querySelector("p") as Node, 0)
   r.setEnd(root.querySelector("p") as Node, 2)
   const span = renderedSpan(root, blocks, r)
-  expect(span && SOURCE.slice(span.start, span.end)).toBe("太い**字の段落")
+  expect(span !== "none" && SOURCE.slice(span.start, span.end)).toBe("太い**字の段落")
   const none = document.createRange()
   none.setStart(root.querySelector("h1") as Node, 0)
   none.setEnd(root.querySelector("h1") as Node, 0)
-  expect(renderedSpan(root, blocks, none)).toBeNull()
+  expect(renderedSpan(root, blocks, none)).toBe("none")
 })
 
 test("原文の範囲から作った Range を逆に引くと、元の範囲に戻る", () => {

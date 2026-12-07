@@ -370,6 +370,7 @@ test("matomezu が出す名前", () => {
     "shapesOf",
     "shapesText",
     "sheetShapes",
+    "sheetTakesAnswers",
     "sheetsOfShape",
     "shownBackyardsOf",
     "shownPageId",
@@ -664,6 +665,8 @@ test("matomezu/ui が出す名前", () => {
     "opensOf",
     "pageTypeIconOf",
     "pairClass",
+    "renderedRanges",
+    "renderedSpan",
     "rowClass",
     "tabEntry",
     "themeVars",
@@ -921,6 +924,7 @@ test("コマンドの文脈とプラグインに見せるステージのフィ�
 // - プラグイン API が出すコンポーネント（名前が大文字で始まる）: 受け取る props は、プラグインが渡す値
 // - 返す値のうち、プラグインのデータの形（ブック・ページ・アイテム・レコード・文字の並び）と定義（タイプ・テーマ・アイテムの定義）と、
 //   CSS の値・zod の形・台帳・マークダウンを読んだ形・ページのタイプが知らせる問題・紙の変えた項目: どれも任意のフィールドを、データや定義の形として持つ
+// - DOM の Range（返す値も引数も）: ブラウザの型で、null のフィールドはブラウザの決まり
 // - アクションの断り（Refused）と引数: AI にも同じ形の JSON で渡す結果と引数の形
 // - 決まった形の入れ物（Map・Set）: get などが undefined を返すのは JavaScript の決まり
 // - React の要素を返す関数（コンポーネント）: 描かない null は無いことの値ではない
@@ -957,7 +961,7 @@ type Plain = string | number | boolean | symbol | bigint | null | undefined | Re
 // 値 X（ユニオンなら、そのどれか）の、段の数 D まで（D は長さで数える）の、決まりに合わない所の名前: オブジェクトはその NoneKeys と、
 // フィールドの中（オブジェクトのフィールドは 1 段下、関数のフィールドは返す値を 1 段下）。データの形・プリミティブは見ない
 type Deep<X, D extends readonly unknown[]> = D extends readonly [unknown, ...infer Rest extends unknown[]]
-  ? X extends DataShape | Plain
+  ? X extends DataShape | Plain | Range
     ? never
     : X extends readonly (infer E)[]
       ? Deep<E, D>
@@ -1015,7 +1019,7 @@ type ArgNone<V> = unknown extends V
       ? "(undefined)"
       : V extends Fn
         ? Named<"()", ReturnNoneOnly<V>> | CallbackParamsNone<V>
-        : V extends DataShape | Plain | readonly unknown[] | Element | RefObject<unknown> | Date
+        : V extends DataShape | Plain | readonly unknown[] | Element | Range | RefObject<unknown> | Date
           ? never
           : ArgFields<V>
 // 引数に渡す関数 F（onChange・updater の now・replaceShape の f など）を、API が呼ぶときに渡す値の、決まりに合わない所の名前（(0) は 1 番目の引数）。
