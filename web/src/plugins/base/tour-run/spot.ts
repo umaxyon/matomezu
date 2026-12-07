@@ -14,7 +14,7 @@ const TEXT = z.string().trim().min(1).max(MAX_SPOT_TEXT)
 // ツアーを左右 2 つのステージに分けて見せるときに、ブックの中の場所を開く側
 const SIDE = z.enum(["left", "right"])
 // ブックの中の場所を指す: ブック book と、そのページ page と、ページの物 ids（物はページを言うときだけ）と、開く側 side。
-// どれかのスポットが side を言うツアーは、左右 2 つのステージに分けて見せる（side を言わないスポットは右。左は初め、始めたステージで開いていた物）
+// どれかのスポットが side を言うツアーは、左右 2 つのステージに分けて見せる（side を言わないスポットは右。左は初め、始めたステージで開いていた物。tour-screen.ts）
 const BOOK_SPOT = z.strictObject({
   text: TEXT,
   book: idRef(z.string().min(1)),
@@ -71,4 +71,4 @@ export function tourSpotsRefused(
 }
 
 // AI に見せるスポットの形の説明（スポットを受けるアクションの aiDescription に足す）
-export const TOUR_SPOTS_AI_DESCRIPTION = `A tour spot is {"text"} with one of: {"book", "page"?, "ids"?} (a place in a book: a page, and the things on it to frame; ids need page), {"landmark"} (a part of the screen, a value of the enum ${LANDMARK.id}), or nothing more (the text alone in the middle). Text is ${MAX_SPOT_TEXT} characters at most, ${MAX_SPOTS} spots at most. A spot whose place is not on the screen when shown shows its text alone in the middle. Places in books show in a screen of their own, one stage by default; when a spot says "side" ("left" or "right"), the tour shows two stages side by side: a spot without side shows on the right, and the left starts with what the user had open where the tour started.`
+export const TOUR_SPOTS_AI_DESCRIPTION = `A tour spot is {"text"} with one of: {"book", "page"?, "ids"?} (a place in a book: a page, and the things on it to frame; ids need page), {"landmark"} (a part of the screen, a value of the enum ${LANDMARK.id}), or nothing more (the text alone in the middle). Text is ${MAX_SPOT_TEXT} characters at most, ${MAX_SPOTS} spots at most. A spot whose place is not on the screen when shown shows its text alone in the middle. Places in books show in a screen of their own, one stage by default; when a spot says "side" ("left" or "right"), the tour shows two stages side by side: a spot without side shows on the right, and the left starts with what the user had open where the tour started (or in the book screen the user saw last). To keep that on the left and show every spot on the right, say "side": "right" on one spot.`
