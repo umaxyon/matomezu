@@ -28,6 +28,7 @@ import { restoreSteps } from "../history"
 import { kit } from "../kit"
 import { ENTRY_LOCK, ENTRY_UNLOCK } from "../lock"
 import { duplicateRefusal } from "../pages/commands"
+import { duplicatesPages } from "../pages/page-duplicate"
 import { workdesksOf } from "../participant/workdesks"
 import { refusalMessage } from "../utils/refusal"
 import { type Choosing, chooseLookOf, choosingNow } from "./choosing"
@@ -532,7 +533,16 @@ const duplicates: Handles = (folders, entry) => {
   return placedInBook(folders, entry) || kind === "page" || kind === "binder" || kind === "book"
 }
 
-// 写す: ページ・バインダ・ブックを、すぐ後ろに番号付きの名前で写す。断られたらトーストで知らせる
+// 写すコマンドを出す物か: 写すエントリ（duplicates）で、ページ・バインダなら、そのタイプが複製を名乗る（duplicatesPages）とき。
+// ブックは中のページを見ない（写せないページを持てば、押した時に断る）
+const typeDuplicates = (ctx: ScreenCommandContext, entry: string): boolean => {
+  const binder = ctx.folders[entry]
+  if (binder?.folderRole === "binder") return duplicatesPages(ctx.catalog, binder.pageType)
+  const page = ctx.pageMeta(entry)
+  return page === NO_PAGE || duplicatesPages(ctx.catalog, page.type)
+}
+
+// 写す: ページ・バインダ・ブックを、すぐ後ろに番号付きの名前で写す。断られたらトーストで知らせる。ページ・バインダは、そのタイプが複製を名乗るときだけ出す
 export const LIBRARY_ENTRY_DUPLICATE = kit.defineScreenCommand({
   id: "library-entry-duplicate",
   readsSubjects: libraryShownReadsOf,
@@ -549,7 +559,10 @@ export const LIBRARY_ENTRY_DUPLICATE = kit.defineScreenCommand({
     return entry === undefined ? [] : [{ action: ENTRY_DUPLICATE.id, args: { entry } }]
   },
   when: () => true,
-  accepts: handlesNamed(duplicates),
+  accepts: findsNamed((ctx, named) => {
+    const entry = handled(ctx, duplicates, named)
+    return entry !== undefined && typeDuplicates(ctx, entry) ? entry : undefined
+  }),
 })
 
 // エントリ entry をゴミ箱に入れる。断られたらトーストで知らせる。行えたら、それを選んでいれば外す
