@@ -89,9 +89,9 @@ test("HTML の作例を大きく出したあとにマークダウンの作例を
   await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "サンプル" }).dblclick()
   const thumbs = page.locator("[data-example]")
   const look = page.locator("[data-example-look]")
-  await thumbs.filter({ hasText: "比較表" }).click()
+  await thumbs.filter({ hasText: "状況報告" }).click()
   await expect(look.locator("[data-example-drawn] iframe").first().contentFrame().locator("body")).toContainText(
-    "プラン",
+    "分野ごとの様子",
   )
   const tree = libraryTree(page)
   await tree.getByRole("button", { name: "マークダウン の中を出す" }).click()
