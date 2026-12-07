@@ -70,18 +70,6 @@
   font-size: 12px;
   opacity: 0.8;
 }
-.help {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 14px;
-  height: 14px;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  font-size: 10px;
-  cursor: help;
-}
 .look {
   display: flex;
   flex: 1;

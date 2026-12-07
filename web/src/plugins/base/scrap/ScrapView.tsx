@@ -135,11 +135,20 @@ export function DrawnSheet({
   const Measure = views.get(pageType(catalog, page.type).presentation)?.printMeasure
   const paper = paperSize(catalog, page as ItemPage)
   const look = usePageLookStyle()
-  const [measured, setMeasured] = useState<PrintMeasured | null>(null)
+  // 測った結果は、測ったページの物だけ使う（ほかのページに替わったら、測り直すまで描かない。替わる前のページの測った値は、プレゼンテーションが違えば形も違う）
+  const [held, setHeld] = useState<{ page: string; measured: PrintMeasured } | null>(null)
+  const measured = held?.page === page.id ? held.measured : null
   const report = useCallback(
     (m: PrintMeasured) =>
-      setMeasured(was => (was && was.rows === m.rows && JSON.stringify(was.data) === JSON.stringify(m.data) ? was : m)),
-    [],
+      setHeld(was =>
+        was &&
+        was.page === page.id &&
+        was.measured.rows === m.rows &&
+        JSON.stringify(was.measured.data) === JSON.stringify(m.data)
+          ? was
+          : { page: page.id, measured: m },
+      ),
+    [page.id],
   )
   const shown = Measure && paper ? (measured ? { w: paper.w, h: paper.h * measured.rows } : null) : size
   const w = shown?.w
