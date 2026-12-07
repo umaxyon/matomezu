@@ -77,7 +77,7 @@ function TermForm({
   return (
     <Dialog
       title={t(editing ? "Edit term" : "Add a term")}
-      width={520}
+      width={640}
       onClose={onClose}
       actions={
         <>
@@ -107,7 +107,7 @@ function TermForm({
             <TextArea
               id={id}
               className={styles.field}
-              rows={3}
+              rows={6}
               value={meaning}
               onChange={e => setMeaning(e.currentTarget.value)}
             />

@@ -14,7 +14,7 @@
   min-height: 100%;
   margin: 0 auto;
   padding: 16px 28px 32px;
-  border-inline: 1px solid color-mix(in srgb, var(--theme-text) 20%, transparent);
+  border-inline: 1px solid var(--theme-line);
   background: var(--theme-paper);
 }
 /* 題の行: 名前と、右にスイッチ */
@@ -25,7 +25,7 @@
   gap: 12px;
   padding-bottom: 6px;
   margin-bottom: 8px;
-  border-bottom: 1px solid color-mix(in srgb, var(--theme-text) 20%, transparent);
+  border-bottom: 1px solid var(--theme-line);
 }
 .title {
   margin: 0;
@@ -33,34 +33,41 @@
   font-weight: 600;
 }
 .empty {
-  color: color-mix(in srgb, var(--theme-text) 60%, transparent);
+  color: var(--theme-hint);
 }
-.group + .group {
-  margin-top: 12px;
+/* 分類ごとの表: 表どうしの間を空ける */
+.group {
+  margin-top: 20px;
 }
 .category,
 .section {
-  margin: 8px 0 4px;
+  margin: 0 0 6px;
   font-size: 1em;
   font-weight: 600;
 }
 .section {
-  margin-top: 24px;
+  margin-top: 28px;
   padding-bottom: 4px;
-  border-bottom: 1px solid color-mix(in srgb, var(--theme-text) 20%, transparent);
+  border-bottom: 1px solid var(--glossary-line);
 }
-/* 表: 用語（語）・意味（代わりの案内）・✎ */
+/* 表: 見出しの行（用語・意味）と、縦横の罫、偶数の行の地 */
 .table {
   width: 100%;
   border-collapse: collapse;
 }
+.table th,
 .table td {
-  padding: 3px 4px;
+  padding: 5px 10px;
   vertical-align: top;
-  border-bottom: 1px solid color-mix(in srgb, var(--theme-text) 8%, transparent);
+  border: 1px solid var(--glossary-line);
 }
-.table tr:hover td {
-  background: color-mix(in srgb, var(--theme-text) 6%, transparent);
+.table th {
+  background: var(--glossary-head-fill);
+  font-weight: 600;
+  text-align: start;
+}
+.table tbody tr:nth-child(2n) td {
+  background: var(--glossary-stripe);
 }
 .term {
   width: 30%;
@@ -73,7 +80,7 @@
 }
 .edit {
   width: 1.6em;
-  text-align: end;
+  text-align: center;
 }
 .edit button,
 .add {
@@ -87,7 +94,7 @@
 }
 .edit button:hover,
 .add:hover {
-  background: color-mix(in srgb, var(--theme-text) 10%, transparent);
+  background: var(--glossary-head-fill);
 }
 .add {
   margin-top: 8px;
@@ -98,6 +105,10 @@
   box-sizing: border-box;
   width: 100%;
   font: inherit;
+}
+textarea.field {
+  min-height: 9em;
+  resize: vertical;
 }
 /* 使わない言葉: 見出しの右の ✎ と、語（代わり）を「・」でつないだ一覧 */
 .sectionHead {
