@@ -14,6 +14,8 @@ import { performIn, type World } from "../../web/src/core/perform-world"
 import { REFERABLE, referenceCheck } from "../../web/src/core/references"
 import type { StageLineup } from "../../web/src/core/schema/book"
 import { followBook, newStage, openBook, openPage, shownPageId } from "../../web/src/core/stage"
+import { BUILTIN } from "../../web/src/plugins"
+import { assemble, type Plugin } from "../../web/src/store/plugin"
 import {
   applied,
   base,
@@ -204,6 +206,11 @@ test('where "hide" を名乗るアクションは history: false が要り（台
     ok: false,
     detail: expect.stringContaining("history: false"),
   })
+})
+
+test("restores は、ビルトインプラグインだけが書ける（追加プラグインが書けば E337）", () => {
+  const extra = { id: "@ex/put", actions: [{ ...putBack, id: "@ex/put:put-back" }] } as unknown as Plugin
+  expect(() => assemble(BUILTIN, [extra])).toThrow("E337")
 })
 
 test("隠しページにする・戻すのは、ロック中の物も、答えの形を書いたタイプのページも、ブックの中でも外でも止めない", () => {
@@ -442,4 +449,48 @@ test("中が隠しページだけのブックの外のバインダは、無い�
   expect(performIn(worldOf(lib), base("entry-rename"), { entry: "o1", title: "束" }, undefined, ctxOf()).ok).toBe(true)
   const one = libraryWith([], [testBinder("n1", "束", SLIDE, slide("s1", { hidden: true }), slide("s2"))])
   expect(isAbsent(one, "n1")).toBe(false)
+})
+
+test("ブックの外のバインダの見える物 1 枚をフォルダへ出すと、1 枚のバインダに見えるのでバインダごと動き、隠しページも付いていく", () => {
+  const binder = testBinder("n1", "束", SLIDE, slide("a"), slide("h", { hidden: true }))
+  const lib = libraryWith([testBook("b1", "本", [drawingPage("q1")])], [binder])
+  const folder = { folderRole: "folder" as const, id: "f1", title: "棚", lineup: [] }
+  const world = worldOf({
+    ...lib,
+    folders: {
+      ...lib.folders,
+      f1: folder,
+      [HOME_ID]: { ...lib.folders[HOME_ID]!, lineup: [...lib.folders[HOME_ID]!.lineup, { kind: "folder", id: "f1" }] },
+    } as Library["folders"],
+  })
+  const after = applied(world, performIn(world, base("entry-move"), { entry: "a", into: "f1" }, undefined, ctxOf()))
+  expect([after.folders.f1?.lineup, after.folders.n1?.lineup.map(e => e.id), after.pages.h]).toMatchObject([
+    [{ kind: "binder", id: "n1" }],
+    ["a", "h"],
+    { hidden: true },
+  ])
+  expect(after.folders[HOME_ID]?.lineup.map(e => e.id)).toEqual(["b1", "f1"])
+})
+
+test("AI でない者も、バインダの中のクエスチョンのページを隠しページにして戻せる（ブックの中でも外でも。question-by-ai は止めない）", () => {
+  const ctx = ctxOf()
+  const slideType = ctx.catalog.pageTypes.get(SLIDE)!
+  const answers = { schema: z.string(), problem: () => null, aiAnswer: () => "" }
+  const catalog = {
+    ...ctx.catalog,
+    pageTypes: new Map(ctx.catalog.pageTypes).set(SLIDE, { ...slideType, answer: answers }),
+  }
+  const world = worldOf(
+    libraryWith(
+      [testBook("b1", "ブック", [testBinder("m1", "問い", SLIDE, slide("c1"), slide("c2")), drawingPage("q1")])],
+      [testBinder("n1", "問い", SLIDE, slide("d1"), slide("d2"))],
+    ),
+  )
+  for (const entry of ["c1", "d1"]) {
+    const hid = performIn(world, HIDE, { entry, hidden: true }, undefined, { ...ctx, catalog })
+    expect([entry, hid.ok ? true : hid]).toEqual([entry, true])
+    const after = worldOf(applied(world, hid))
+    const shown = performIn(after, HIDE, { entry, hidden: false }, undefined, { ...ctx, catalog })
+    expect([entry, shown.ok ? true : shown]).toEqual([entry, true])
+  }
 })

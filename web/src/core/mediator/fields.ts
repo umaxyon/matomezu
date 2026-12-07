@@ -96,7 +96,7 @@ const DEF_FIELDS = {
     dialogs: p,
     fields: p,
     grouping: p,
-    hideable: p,
+    hideable: m,
     holds: p,
     id: p,
     items: p,

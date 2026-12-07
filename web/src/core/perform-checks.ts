@@ -65,7 +65,7 @@ export function outsidePagesSettle(catalog: CoreCatalog, was: Library, next: Lib
 type PageTable = Readonly<Record<string, PageMeta>>
 
 // ページの表を was から next に変えたとき、隠しページかが変わったページ（隠しページにした・戻した物と、隠しページとして足した物。ブックの中でも外でも）の、行った後のページメタ
-const hidingChangedIn = (was: PageTable, next: PageTable): PageMeta[] =>
+export const hidingChangedIn = (was: PageTable, next: PageTable): PageMeta[] =>
   Object.entries(next).flatMap(([id, page]) =>
     page !== was[id] && isHiddenPage(page) !== isHiddenPage(was[id]) ? [page] : [],
   )
@@ -83,11 +83,10 @@ const hiddenContentChangedIn = (was: PageTable, next: PageTable): string | undef
   })
 
 // 隠しページの決まりの断りの文（AI への説明）: 名乗らないアクションが隠しページかを変えた・名乗ったアクションが名指していないページの隠しページかを変えた・
-// hideable を名乗っていないタイプのページを隠しページにした・隠しページの中身を変えた・名乗ったアクションが名指したページの hidden のほかを変えた
+// 隠しページの中身を変えた・名乗ったアクションが名指したページの hidden のほかを変えた（隠しページにできないタイプのページを隠しページにしたのは、メディエーターの brokenHiding）
 const HIDING_UNCLAIMED =
   'only an action whose permission scope names its entries with where "hide" can hide a page or show it again'
 const HIDING_UNNAMED = 'an action can hide or show again only the pages it names with where "hide"'
-const UNHIDEABLE = "a page can be hidden only when its page type says it can (hideable)"
 const HIDDEN_CONTENT = (id: string) => `${idInText(id)} is a hidden page, and what is on it stays as it is`
 const HIDING_ONLY =
   'an action that names entries with where "hide" changes nothing but whether the pages it names are hidden'
@@ -107,11 +106,10 @@ export const takesWholeLibrary = (action: ActionDef, args: unknown): boolean =>
   action.target === "library" && (action.restores === true || hidingNamed(action, args).size > 0)
 
 // ページの表を was から next に変えたときの、隠しページの決まりの断りの文（決まりを守れば undefined）:
-// 隠しページかを変えてよいのは、書庫のエントリの許可スコープに where "hide" を名乗るアクションが名指したページ（named）だけで、隠しページにできるのは、タイプが hideable を名乗ったページだけ。
+// 隠しページかを変えてよいのは、書庫のエントリの許可スコープに where "hide" を名乗るアクションが名指したページ（named）だけで、隠しページにできるタイプかは、呼ぶ所がこのあとメディエーターで確かめる（brokenHiding に hidingChangedIn を渡す）。
 // 名指すのはページそのもの（ブック・バインダを名指しても、中のページの隠しページかは変えられない）。前から在る隠しページの中身（ページメタでない所）は、だれも変えない（行ごと消すのは断らない）。
-// restores は、アクションが画面の履歴の置き直し（ActionDef の restores）か: 消した物を在るように戻すので、隠しページとして足すのは名指さなくてよい（hideable は要る）
+// restores は、アクションが画面の履歴の置き直し（ActionDef の restores）か: 消した物を在るように戻すので、隠しページとして足すのは名指さなくてよい（隠しページにできるタイプかは、ほかと同じく確かめる）
 export function hidingDeclined(
-  catalog: CoreCatalog,
   was: PageTable,
   next: PageTable,
   named: ReadonlySet<string>,
@@ -123,8 +121,7 @@ export function hidingDeclined(
   if (changed.length === 0) return undefined
   const switched = restores ? changed.filter(p => was[p.id] !== undefined) : changed
   if (switched.length > 0 && named.size === 0) return HIDING_UNCLAIMED
-  if (switched.some(p => !named.has(p.id))) return HIDING_UNNAMED
-  return changed.some(p => isHiddenPage(p) && catalog.pageTypes.get(p.type)?.hideable !== true) ? UNHIDEABLE : undefined
+  return switched.some(p => !named.has(p.id)) ? HIDING_UNNAMED : undefined
 }
 
 // where "hide" を名乗るアクションが書庫を was から next に変えたときの断りの文（決まりを守れば undefined）: 変えてよいのは、名指したページ named のページメタの hidden だけ

@@ -40,7 +40,7 @@ export interface PageTypeDef extends PageTypeExtras {
   // そのタイプのページが土台のフィールドのほかに持つフィールド（ツリーの根など。土台のフィールド kind・id・type・title・paper・orientation・grows・shift・locked・hidden・items・slide・settings と、バインダの lineup とは別の名前）
   fields?: Readonly<Record<string, z.ZodType>>
   dialogs?: PageDialogs
-  // このタイプのページを隠しページにできるか（ページの hidden を書けるのは、これを名乗ったタイプのページだけ）
+  // このタイプのページを隠しページにできるか（ページの hidden を書けるのは、これを名乗ったタイプのページだけ。プラグインをまたぐ決まりで、メディエーターが行った後に確かめる）
   hideable?: true
   grouping: PageGrouping
   items: ItemChoice

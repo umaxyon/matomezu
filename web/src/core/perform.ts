@@ -59,9 +59,18 @@ import { hiddenNoLongerIn, libraryWithoutHiddenOf, withHiddenRowsBack } from "./
 import type { MessageKey } from "./i18n/i18n"
 import { idInText } from "./id-in-text"
 import { idsIn, skipping } from "./ids"
-import { broken, brokenPage, brokenRecord, normalized, normalizedPage, receivesFromPlugin } from "./mediator"
+import {
+  broken,
+  brokenHiding,
+  brokenPage,
+  brokenRecord,
+  normalized,
+  normalizedPage,
+  receivesFromPlugin,
+} from "./mediator"
 import { splitId } from "./names"
 import {
+  hidingChangedIn,
   hidingDeclined,
   hidingNamed,
   hidingOnlyDeclined,
@@ -200,7 +209,7 @@ const rowIdsIn = (library: Library): string[] => [
 // （そのままでも短い id にしても重なる newId の値を飛ばす。中身の id がページの中で重ならないことに、アノテーションのアンカーなどが頼っている）。
 // 書庫が対象なら、run には隠しページを除いた書庫（libraryWithoutHiddenOf）を渡し、返った書庫に隠しページを戻し入れる（withHiddenRowsBack）。
 // ただし、where "hide" を名乗るアクションと画面の履歴の置き直し（restores）は、素の書庫を受ける（takesWholeLibrary）。
-// 行った結果が隠しページかを変えていれば、アクションが where "hide" で名指したページでなければ断り、タイプが hideable を名乗っていないページを隠しページにしていれば断り、
+// 行った結果が隠しページかを変えていれば、アクションが where "hide" で名指したページでなければ断り、タイプが hideable を名乗っていないページを隠しページにしていれば断り（メディエーターの brokenHiding）、
 // 前から在る隠しページの中身を変えていれば断る（ページ・ブック・書庫が対象のどれも、ここで見る。perform-checks.ts の hidingDeclined）。
 // where "hide" を名乗るアクションは、名指したページの hidden のほかを変えていれば断り（hidingOnlyDeclined）、history: false でなければ断る
 // （隠す・戻すは画面の履歴に入れない。台帳アセンブルも、許可スコープの形で分かる物は E152 で断る）。戻して名前が重なれば、戻した側に番号を付ける
@@ -216,7 +225,8 @@ export function runAction(
   if (!isDone(ran)) return ran
   const [was, now] = pagesBetween(action.target, subject, ran.next)
   const declined =
-    hidingDeclined(ctx.catalog, was, now, named, action.target === "library" && action.restores === true) ??
+    hidingDeclined(was, now, named, action.target === "library" && action.restores === true) ??
+    brokenHiding(ctx.catalog, hidingChangedIn(was, now)) ??
     (named.size > 0 ? hidingOnlyDeclined(subject as Library, ran.next as Library, named) : undefined)
   if (declined !== undefined) return { declined }
   if (named.size === 0) return ran

@@ -694,8 +694,7 @@ function withFollowed(
   const yard = followedInBackyard(world, world.annotations, followed.backyard)
   if (!yard.ok) return { ok: false, reason: "needs-rows", books: yard.needs }
   // フォローステップは、隠しページかを変えない（隠しページを作るのも。make で置くブックのページも）
-  const hiding =
-    yard.changes && hidingDeclined(ctx.catalog, world.pages, withChanges(world, yard.changes).pages, NO_HIDING)
+  const hiding = yard.changes && hidingDeclined(world.pages, withChanges(world, yard.changes).pages, NO_HIDING)
   if (hiding) return { ok: false, reason: "refused", detail: `a follow step: ${hiding}` }
   if (action && yard.changes) {
     const kept = brokenIn(ctx, action, world, withChanges(world, yard.changes), "follow")
