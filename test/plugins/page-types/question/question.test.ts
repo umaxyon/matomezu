@@ -349,8 +349,8 @@ test("スニペットの文は書くときだけ字数を絞り、ページの�
 
 test("コールアウトは題と種類と文を持つ。2 つまで・同じ種類は 1 つ・題と文の字数（色なしは長め）を断り、page-update で替え、null で外す", () => {
   const { act, ai, book } = world()
-  const plain = { kind: "plain", title: "id の案", text: "- プラグイン\n- アクション" }
-  const warn = { kind: "warn", title: "変えると困る所", text: "今の id は読み直さない" }
+  const plain = { kind: "plain", title: "id の案", text: "- プラグイン\n- アクション" } as const
+  const warn = { kind: "warn", title: "変えると困る所", text: "今の id は読み直さない" } as const
   const asked = act(ai, ASK, { title: "相談", questions: [{ ...NAME, callouts: [plain, warn] }] }).result as {
     book: string
     pages: [string]
