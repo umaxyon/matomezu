@@ -148,14 +148,21 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
     if (canceller !== undefined) problems.push(problem("E067", { id: a.id, other: canceller }))
     canceller ??= a.id
   }
-  // ペアリングと、ペアリングしたホストとのつながりについて常駐が行う役（runsBetweenHosts）は、役ごとに 1 つのアクションだけが名乗り、利用者だけが行うアクションに限る（AI が知らない鍵を覚えさせられないため）
-  const hostRoles = new Map<string, string>()
-  for (const a of parts.actions) {
-    if (!a.runsBetweenHosts) continue
-    const other = hostRoles.get(a.runsBetweenHosts)
-    if (other !== undefined) problems.push(problem("E081", { id: a.id, role: a.runsBetweenHosts, other }))
-    else hostRoles.set(a.runsBetweenHosts, a.id)
-    if (!a.userOnly) problems.push(problem("E082", { id: a.id }))
+  // 常駐が利用者として行う役（ペアリングとホストとのつながりの runsBetweenHosts、AI が利用者を長く待つときの runsWhenAIWaitsLong）は、
+  // 役ごとに 1 つのアクションだけが名乗り、利用者だけが行うアクションに限る（AI が知らない鍵を覚えさせられない・利用者の郵便箱に足すため）
+  for (const [field, twice, notUserOnly] of [
+    ["runsBetweenHosts", "E081", "E082"],
+    ["runsWhenAIWaitsLong", "E155", "E156"],
+  ] as const) {
+    const roles = new Map<string, string>()
+    for (const a of parts.actions) {
+      const role = a[field]
+      if (!role) continue
+      const other = roles.get(role)
+      if (other !== undefined) problems.push(problem(twice, { id: a.id, role, other }))
+      else roles.set(role, a.id)
+      if (!a.userOnly) problems.push(problem(notUserOnly, { id: a.id }))
+    }
   }
   // 参加者のセッションが終わったときの役（runsWhenAIEnds）も、1 つのアクションだけが名乗る
   let ender: string | undefined

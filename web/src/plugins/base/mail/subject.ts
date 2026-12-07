@@ -27,7 +27,7 @@ export const MAIL = kit.defineSubject({
   id: "mail",
   title: "Mail",
   aiDescription:
-    "A letter in the user's mailbox (send one with mail-send). Its lines in the list have mail (the kind of letter), from, senderKind (ai: an AI sent it; user: a person did), fromHost (when the user of a paired host wrote it: that host's id; list_workrooms names the hosts), sentAt, to (the place it points at), seenAt (when the user opened the letter, or handled it from the notice beside its sender in the participant list; left out: not yet), visitedAt (when the user saw the place it points at; left out: not yet) and brief (a line that tells the letter apart). Its props (title and body, and more for some kinds) come with id or ids. Index keys: seenAt (where {seenAt: {is: absent}} lists the letters the user has neither opened nor handled from the notice yet), visitedAt, to (the id of the book or the record it points at; {to: {is: present}, visitedAt: {is: absent}} lists the letters whose place the user has not seen yet) and order (the number it arrived as).",
+    "A letter in the user's mailbox (send one with mail-send). Its lines in the list have mail (the kind of letter), from, senderKind (ai: an AI sent it; user: a person did; matomezu: matomezu itself did, such as a wait nudge), fromHost (when the user of a paired host wrote it: that host's id; list_workrooms names the hosts), sentAt, to (the place it points at), seenAt (when the user opened the letter, or handled it from the notice beside its sender in the participant list; left out: not yet), visitedAt (when the user saw the place it points at; left out: not yet) and brief (a line that tells the letter apart). Its props (title and body, and more for some kinds) come with id or ids. Index keys: seenAt (where {seenAt: {is: absent}} lists the letters the user has neither opened nor handled from the notice yet), visitedAt, to (the id of the book or the record it points at; {to: {is: present}, visitedAt: {is: absent}} lists the letters whose place the user has not seen yet) and order (the number it arrived as).",
   numbered: true,
   // どのプラグインのアクションも writes に書ける。足す・直すのは自分のプラグインが定義した種類の郵便だけ（認可ステップ mail-kind-owner。owner.ts）
   writableBy: "any",
@@ -165,9 +165,23 @@ export type NewMail = Omit<Mail, "id" | "order" | "sender" | "senderKind" | "fro
 // レコードが対象のアクションなら reads に readsMailSender の答えを（行った者がワークルームの AI でなければ READS_MAILBOX_KEYS だけでよい）、書庫が対象のアクションなら readsSubjects に MAIL_SENDER_SUBJECTS を書く。
 // 番号を受け取れない・送り手が決まらない・行き先のレコードの種類をどのスクリーンも見せないなら、理由を添えて断る
 export function mailAdded(ctx: ActionContext, mail: NewMail): { next: Mail } | Declined {
+  return mailAddedFrom(ctx, mail, senderOf(ctx))
+}
+
+// 送り手が matomezu の郵便を 1 通足す（base の待ち催促だけが使う。行った者がこのホストの利用者のときだけ。ペアリングしたホストやAIが行えば断る）
+export function matomezuMailAdded(ctx: ActionContext, mail: NewMail): { next: Mail } | Declined {
+  if (isPairedHost(ctx.actor) || isAI(ctx.actor)) return { declined: "only matomezu itself sends this mail" }
+  return mailAddedFrom(ctx, mail, { senderKind: "matomezu" })
+}
+
+// 送り手 from（null なら断る）で郵便を 1 通足す。送り手を決めるのは mailAdded と matomezuMailAdded だけ
+function mailAddedFrom(
+  ctx: ActionContext,
+  mail: NewMail,
+  from: Pick<Mail, "senderKind" | "fromHost"> | null,
+): { next: Mail } | Declined {
   if (mail.to && isRecordPlace(mail.to) && !recordPlaceKinds(ctx.catalog).has(mail.to.kind))
     return { declined: `to.kind ${mail.to.kind} is not a kind of record a screen shows, so the user cannot open it` }
-  const from = senderOf(ctx)
   if (!ctx.number)
     return { declined: "the mail got no number; this is a fault of the action, not of the request: tell the user" }
   if (!from) return { declined: "a paired host sends mail only as its own user, and this did not come from its user" }
@@ -177,7 +191,12 @@ export function mailAdded(ctx: ActionContext, mail: NewMail): { next: Mail } | D
     ctx.newId,
     mailbox.map(m => m.id),
   )
-  const sender = find && record ? mailSenderIn(ctx.actor, { find, record }) : mailSender(ctx)
+  const sender =
+    from.senderKind === "matomezu"
+      ? undefined
+      : find && record
+        ? mailSenderIn(ctx.actor, { find, record })
+        : mailSender(ctx)
   const next: Mail = {
     ...mail,
     id,

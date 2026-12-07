@@ -3,7 +3,7 @@ import { z } from "zod"
 import { kit } from "../kit"
 import type { UnreadOf } from "./inbox"
 
-// 選べる値: AI と人の合計・AI からの郵便だけ・人からの郵便だけ
+// 選べる値: AI と人の合計・AI からの郵便だけ（matomezu からの待ち催促も、AI のタブに入るので数える）・人からの郵便だけ
 const UNREAD_CHOICES = ["all", "ai", "user"] as const satisfies readonly UnreadOf[]
 
 export const MAILBOX_UNREAD = kit.defineSetting({

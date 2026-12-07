@@ -272,3 +272,71 @@ func TestMergeNudgeIsToldOncePerHeadAndWork(t *testing.T) {
 		t.Fatalf("not nudged for a new work: %s", got)
 	}
 }
+
+// 作業中の AI が利用者を待ったまま 60 分動かなければ、待ち催促の郵便が 1 通だけ届き、ワークルームに催促した待ちを覚える（常駐の覚えが消えても重ねない）。
+// AI が生きていなくても（起こす知らせの通り道が無く有効時間を過ぎた）、承認待ちの AI 間メッセージの待ちは催促する。待ちに全部答えたら、郵便は既読にならずに答えた時点を持つ
+func TestWaitNudgeIsSentOnceAndAnswered(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	var project string
+	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
+		project = id
+	}
+	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"鳥","lane":"Doing","assignees":["ひよこ"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("ticket-add = %d %s", code, got)
+	}
+	check := func(at time.Time) {
+		t.Helper()
+		if err := hub.CheckStalls(at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	nudges := func() []map[string]any {
+		var out []map[string]any
+		for _, m := range recordsOf(t, s.URL, "@matomezu/base:mail") {
+			if m["mail"] == "@matomezu/base:wait-nudge" {
+				out = append(out, m)
+			}
+		}
+		return out
+	}
+	hub.mu.Lock()
+	hub.pending = append(hub.pending, pendingMessage{PendingMessage: PendingMessage{ID: "x", Receiver: a, SenderRoom: "からす"}})
+	hub.mu.Unlock()
+	t0 := time.Now()
+	check(t0.Add(59 * time.Minute))
+	if got := nudges(); len(got) != 0 {
+		t.Fatalf("nudged before 60 minutes: %v", got)
+	}
+	hub.mu.Lock()
+	alive, err := hub.aliveLocked(a, t0.Add(61*time.Minute))
+	hub.mu.Unlock()
+	if err != nil || alive {
+		t.Fatalf("alive after 61 minutes = %v, %v", alive, err)
+	}
+	check(t0.Add(61 * time.Minute))
+	got := nudges()
+	if len(got) != 1 || got[0]["senderKind"] != "matomezu" {
+		t.Fatalf("nudges after 60 minutes = %v", got)
+	}
+	// 常駐の覚えが消えても（起動し直したときと同じ）、同じ待ちには重ねない
+	hub.mu.Lock()
+	hub.stalls = nil
+	hub.mu.Unlock()
+	check(t0.Add(62 * time.Minute))
+	if got := nudges(); len(got) != 1 {
+		t.Fatalf("nudged again: %v", got)
+	}
+	// 待ちに答えたら、答えた時点を持つ（既読にはしない）
+	hub.mu.Lock()
+	hub.pending = nil
+	hub.mu.Unlock()
+	check(t0.Add(63 * time.Minute))
+	got = nudges()
+	props, _ := got[0]["props"].(map[string]any)
+	if len(got) != 1 || props["answeredAt"] == nil || got[0]["seenAt"] != nil {
+		t.Fatalf("after answering: %v", got)
+	}
+}

@@ -42,7 +42,11 @@ export const INBOX_USER = kit.defineEnumValue({
 })
 
 // 送り手の区分
-const SENDER_SECTIONS: Readonly<Record<MailSenderKind, string>> = { ai: INBOX_AI.id, user: INBOX_USER.id }
+const SENDER_SECTIONS: Readonly<Record<MailSenderKind, string>> = {
+  ai: INBOX_AI.id,
+  user: INBOX_USER.id,
+  matomezu: INBOX_AI.id,
+}
 
 // 受信トレイの区分の値の id（機能台帳に入った順）
 export const inboxSectionsOf = (catalog: Pick<CoreCatalog, "enums" | "enumValues">): readonly string[] =>
