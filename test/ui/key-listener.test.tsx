@@ -92,7 +92,7 @@ test("焦点のあるボタンの Enter は、ボタンが自分で名乗った�
   expect(press("自分で名乗る", " ")).toBe(true)
 })
 
-test("キーを外へ渡さない要素（data-key-stop）の中では、そこまでに名乗った範囲だけで引き、その外の範囲は引かない（ツアーの範囲の → で次へ）", () => {
+test("キーを外へ渡さない要素（data-key-stop）の中では、その要素までに名乗った範囲だけで引き、外の範囲は引かない（ツアーの → で次へ。外の郵便箱の ↓ は引かない）", () => {
   const store = createMatomezu({
     controlCenter: BUILTIN_CONTROL_CENTER,
     lang: "ja",
@@ -110,22 +110,21 @@ test("キーを外へ渡さない要素（data-key-stop）の中では、そこ�
   render(
     <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
       <KeyListener />
-      <div data-key-scope="@matomezu/base:tour">
-        <input type="checkbox" aria-label="範囲の中" />
-        <div data-key-stop="">
-          <input type="checkbox" aria-label="止める要素の中" />
+      <div data-key-scope="@matomezu/base:mailbox">
+        <input type="checkbox" aria-label="郵便箱の中" />
+        <div data-key-scope="@matomezu/base:tour" data-key-stop="">
+          <input type="checkbox" aria-label="ツアーの中" />
         </div>
       </div>
     </MatomezuProvider>,
   )
   const press = (label: string, key: string) => fireEvent.keyDown(screen.getByLabelText(label), { key })
   const at = () => (pluginValueOf(store.state.getState().pluginValues, WINDOW_PLACE, TOUR_RUN) as TourRun).at
-  expect(press("範囲の中", "ArrowRight")).toBe(false)
+  expect(press("ツアーの中", "ArrowRight")).toBe(false)
   expect(at()).toBe(1)
-  expect(press("止める要素の中", "ArrowRight")).toBe(true)
-  expect(at()).toBe(1)
-  expect(press("範囲の中", "ArrowLeft")).toBe(false)
+  expect(press("ツアーの中", "ArrowLeft")).toBe(false)
+  expect(press("ツアーの中", "ArrowLeft")).toBe(false)
   expect(at()).toBe(0)
-  expect(press("範囲の中", "ArrowLeft")).toBe(false)
-  expect(at()).toBe(0)
+  expect(press("郵便箱の中", "ArrowDown")).toBe(false)
+  expect(press("ツアーの中", "ArrowDown")).toBe(true)
 })

@@ -63,6 +63,12 @@ test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・�
     })
     .toBe(true)
   await page.screenshot({ path: "test-results/tour-1.png" })
+  // 吹き出しの文（焦点を取らない所）を押しても、キーは後ろのステージに渡らない（箱を消さない）
+  await tour.getByText("ここが見どころです").click()
+  expect(await page.evaluate(() => document.activeElement?.closest("[data-key-stop]") !== null)).toBe(true)
+  await page.keyboard.press("Delete")
+  await page.keyboard.press("Backspace")
+  await expect(items(page).filter({ hasText: "見どころ" })).toBeVisible()
 
   await page.keyboard.press("ArrowRight")
   await expect(tour.getByText("郵便はここから開きます")).toBeVisible()
