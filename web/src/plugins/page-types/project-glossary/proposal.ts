@@ -188,6 +188,8 @@ export const TERM_PROPOSAL = kit.defineSubject({
   },
   boundEntry: "book",
   annotations: { anchors: p => p.items.filter(waiting).map(i => itemAnchor(p.id, i.id)) },
+  // 語への相談は、提案したワークルームの AI に届ける
+  noteRecipient: record => proposalIn(record)?.workroom,
   assetsOf: record => ProposalSchema.parse(record).items.flatMap(i => (i.consults ?? []).flatMap(c => c.images ?? [])),
   aiJoinedWorkroomReads: [kit.name("term-proposal")],
   aiJoinedWorkroom: consultingText,
