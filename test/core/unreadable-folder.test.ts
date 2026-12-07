@@ -32,6 +32,13 @@ function without(...types: string[]): CoreCatalog {
 const NO_MARKDOWN = without(MARKDOWN)
 const NO_SLIDE = without(SLIDE)
 
+// タイプ type のまとまり方（grouping）を grouping に変えた機能台帳（そのタイプのプラグインを更新した所）
+function regrouped(type: string, grouping: "none" | "binder"): CoreCatalog {
+  const def = CORE_CATALOG.pageTypes.get(type)
+  if (!def) throw new Error(type)
+  return { ...CORE_CATALOG, pageTypes: new Map([...CORE_CATALOG.pageTypes, [type, { ...def, grouping }]]) }
+}
+
 const md = (id: string, title = id) => testPage(MARKDOWN, id, { title })
 const slide = (id: string, title = id) => testPage(SLIDE, id, { title } as never)
 
@@ -100,6 +107,21 @@ const CASES: { name: string; rows: () => Rows; less: CoreCatalog; moved: [string
       ]),
     less: without(SLIDE),
     moved: [["f1", "W027"]],
+  },
+  {
+    name: "ブックの並びに直に在るページのタイプが、まとまるタイプになった（ブックは残る）",
+    rows: () => worldRows([testBook("b1", "B", [drawingPage("p1"), md("m1"), drawingPage("p2", { title: "二" })])]),
+    less: regrouped(MARKDOWN, "binder"),
+    moved: [["m1", "W029"]],
+  },
+  {
+    name: "バインダの入れるタイプが、まとまるタイプでなくなった（ブックは残る）",
+    rows: () =>
+      worldRows([
+        testBook("b1", "B", [drawingPage("p1"), testBinder("f1", "束", SLIDE, slide("s1", "一"), slide("s2", "二"))]),
+      ]),
+    less: regrouped(SLIDE, "none"),
+    moved: [["f1", "W029"]],
   },
   {
     name: "ブックの外のページ",
@@ -667,7 +689,7 @@ describe("書庫を整える: 足りないシステムフォルダを足し、�
   const SCRAP_TRAY = "@matomezu/base:scrap-tray"
   // 足すシステムフォルダの行の id は、印の順に docs・scraps・rooms・images
   const full = (rows: Rows, now = NOW) => {
-    const ids = ["docs", "scraps", "rooms", "images", "info"]
+    const ids = ["docs", "examples", "scraps", "rooms", "images", "info"]
     return settleLibrary(CORE_CATALOG, rows.pages, rows.folders, {
       naming: NAMING,
       now,
@@ -694,6 +716,7 @@ describe("書庫を整える: 足りないシステムフォルダを足し、�
     const done = full(rows) as Settled
     expect(done.added).toEqual([
       { id: "docs", systemFolder: DOCUMENTS },
+      { id: "examples", systemFolder: "@matomezu/base:examples" },
       { id: "scraps", systemFolder: SCRAP_TRAY },
       { id: "rooms", systemFolder: WORKROOMS },
       { id: "images", systemFolder: IMAGES.id },
@@ -703,6 +726,7 @@ describe("書庫を整える: 足りないシステムフォルダを足し、�
     const after = applied(rows, done)
     expect(folderOf(after, HOME_ID).lineup.map(r => r.id)).toEqual([
       "docs",
+      "examples",
       "scraps",
       "rooms",
       "images",
@@ -791,4 +815,40 @@ test("読めない物のフォルダの物を完全に消すと、それを指�
   expect(folderOf(settled(CORE_CATALOG, moved, LATER), "b1").lineup.map(e => e.id)).toEqual(["p1", "r1"])
   const purge = purgedRows(moved.pages, moved.folders, "b2")
   expect((purge?.folders.b1 as { lineup: { id: string }[] } | undefined)?.lineup.map(e => e.id)).toEqual(["p1"])
+})
+
+test("ブックとバインダの中の名前の重なりは、読める物のまま、並びの後の物に番号を付ける（読んだデータの重なり）", () => {
+  const rows = worldRows([
+    testBook("b1", "B", [
+      drawingPage("p1", { title: "同じ" }),
+      drawingPage("p2", { title: "同じ" }),
+      testBinder("f1", "束", SLIDE, slide("s1", "一"), slide("s2", "一")),
+    ]),
+  ])
+  const done = settle(CORE_CATALOG, rows) as Settled
+  expect(done.moved).toEqual([])
+  expect(done.numbered).toEqual([
+    { kind: "page", id: "p2", title: "同じ 2" },
+    { kind: "page", id: "s2", title: "一 2" },
+  ])
+})
+
+test("読めない物のフォルダから戻るページが、ブックの中の同じ名前のページと当たれば、ブックの元の所へ戻り、並びの後の物に番号を付ける", () => {
+  const rows = worldRows([testBook("b1", "B", [drawingPage("p1", { title: "A" }), md("m1", "メモ")])])
+  const moved = settled(NO_MARKDOWN, rows)
+  // 移っている間に、同じ名前のページがブックに増えた
+  const crowded = {
+    pages: [...moved.pages, drawingPage("p2", { title: "メモ" })],
+    folders: moved.folders.map(f =>
+      (f as { id: string }).id === "b1"
+        ? { ...(f as object), lineup: [...(f as { lineup: object[] }).lineup, { kind: "page", id: "p2" }] }
+        : f,
+    ),
+  }
+  const done = settle(CORE_CATALOG, crowded, LATER) as Settled
+  expect(done.returned).toEqual(["m1"])
+  expect(done.numbered).toEqual([{ kind: "page", id: "p2", title: "メモ 2" }])
+  const back = applied(crowded, done)
+  expect(folderOf(back, "b1").lineup.map(r => r.id)).toEqual(["p1", "m1", "p2"])
+  expect(folderOf(back, HOME_ID).lineup.map(r => r.id)).toEqual(["b1"])
 })

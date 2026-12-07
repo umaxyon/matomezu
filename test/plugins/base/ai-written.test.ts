@@ -2,12 +2,13 @@
 import { expect, test } from "bun:test"
 import { type Actor, USER } from "../../../web/src/core/actor"
 import type { CoreCatalog } from "../../../web/src/core/core-catalog"
+import { withSystemFolders } from "../../../web/src/core/entries"
 import { withChanges } from "../../../web/src/core/folders-changes"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { AI_WRITTEN, isAiWritten } from "../../../web/src/plugins/base/pages"
 import { MARKDOWN, SLIDE, testBook, testPage } from "../../lineup"
-import { CORE_CATALOG, libraryWith } from "../../support"
+import { CORE_CATALOG, libraryWith, sequence } from "../../support"
 
 // マークダウンのタイプを AI 書きのタイプにした機能台帳
 const markdown = CORE_CATALOG.pageTypes.get(MARKDOWN)
@@ -18,9 +19,11 @@ const CATALOG: CoreCatalog = {
 }
 const AI: Actor = { kind: "ai", workroom: { id: "r" } }
 
-function world() {
+// systemFolders: システムフォルダ（ドキュメントなど）も足す
+function world(systemFolders = false) {
   const library = libraryWith([testBook("b1", "B", [testPage(MARKDOWN, "m1", { title: "M", text: "# AI" })])])
   let w: World = { ...library, settings: {}, annotations: {}, records: {}, counters: {} }
+  if (systemFolders) w = { ...w, folders: withSystemFolders(w, CATALOG, sequence("sf"))!.next.folders }
   let n = 0
   const act = (actor: Actor, action: string, args: unknown, on?: { book: string } | { page: string }) => {
     const done = performIn(w, `@matomezu/base:${action}`, args, on, {
@@ -65,4 +68,10 @@ test("答えの形を書いたタイプは、aiWritten を書かなくても AI 
   expect(isAiWritten(withAnswer, SLIDE)).toBe(true)
   expect(isAiWritten(CATALOG, MARKDOWN)).toBe(true)
   expect(isAiWritten(CORE_CATALOG, MARKDOWN)).toBe(false)
+})
+
+test("AI でない者も、AI 書きのタイプの作例は写せる（写すのは複製と同じに扱い、新しく作るのとして止めない）", () => {
+  const { act } = world(true)
+  expect(CATALOG.pageTypes.get("@matomezu/html:html")?.aiWritten).toBe(true)
+  expect(act(USER, "example-copy", { example: "@matomezu/html:comparison" }).ok).toBe(true)
 })

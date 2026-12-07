@@ -61,7 +61,14 @@ export {
 } from "./screen"
 export { LIBRARY_SCREEN_KEY_SCOPE, LIBRARY_SCREEN_KEYS } from "./screen-keys"
 export { SHOW_UNREADABLE_FOLDER } from "./show-unreadable"
-export { SHOWN_RECORDS_CHECK, type ShownRecordsDef } from "./shown-records"
+export {
+  NO_ROW_TITLE,
+  NOT_TITLED,
+  SHOWN_ROWS_CHECK,
+  type ShownChildRow,
+  type ShownRow,
+  type ShownRowsDef,
+} from "./shown-row-defs"
 export { SHOWN_UNDER_CHECK, shownBackyardsOf } from "./shown-under"
 export {
   LIBRARY_APPEARANCE,

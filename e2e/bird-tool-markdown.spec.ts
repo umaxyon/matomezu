@@ -91,7 +91,7 @@ test("付いた字は薄く塗る。ソースだけの並べ方では、付い�
   await expect.poll(() => page.evaluate(() => CSS.highlights.get("matomezu-span")?.size ?? 0)).toBe(1)
 
   await switchTool(page, "@matomezu/base:select")
-  await page.getByRole("toolbar", { name: "ペイン" }).getByRole("button", { name: "ソースだけ" }).click()
+  await page.getByRole("toolbar", { name: "ペイン" }).getByRole("button", { name: "ソース", exact: true }).click()
   await expect(page.getByRole("region", { name: "プレビュー" })).toHaveCount(0)
   await expect(bubble).toHaveCount(0)
   await expect.poll(() => page.evaluate(() => CSS.highlights.get("matomezu-span")?.size ?? 0)).toBe(1)

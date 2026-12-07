@@ -25,15 +25,15 @@ import { entriesIn } from "../utils/entries-in"
 import { referenceLook } from "../utils/reference-look"
 import { restoreTargetOf } from "./entries"
 import { trashRefsOf } from "./moves"
-import type { ShownRecordRow } from "./shown-records"
+import { childRowsOf, type ShownRow } from "./shown-row-defs"
 import { type LibraryShown, shownBackyardUnder } from "./shown-rows"
 import { WORKROOMS } from "./system-folders"
 import { type DeskPlace, deskBookRowId, deskEntryRowId, deskPlaceOf, deskRowId, GONE } from "./workdesk-rows"
 
 // 行 1 つ（描くのに要る物だけ）。title は名前（名前の無い物は NO_TITLE）、type はページのタイプの id（バインダなら入れるページのタイプ。無ければ NO_TYPE）、
 // readable は読めるか（表に無い物は false）。参照エントリの行（kind が reference。ブックの中身にだけ出る）は、id が参照エントリの id、名前とタイプが指す先の物
-// （指す先の行が無ければ NO_TITLE）。映すレコードの行（kind が record。システムフォルダの下に映す。shown-records.ts）は、id がレコードの id
-export type RowKind = EntryKind | "reference" | "record"
+// （指す先の行が無ければ NO_TITLE）。映す行（kind が record。システムフォルダの下に映す。shown-row-defs.ts）は、id が持ち主の決めた行の id
+export type RowKind = EntryKind | "reference" | "shownRow"
 export interface LibraryRow {
   kind: RowKind
   id: string
@@ -46,6 +46,7 @@ export interface LibraryRow {
   desk?: { bird: string; palette: string } // 作業机の行: そのワークルームの鳥と配色
   adminBook?: true // ワークルームのフォルダの直下に映した管理者のブックの行
   nothingIn?: true // 作業机の下の、中に出す物も開く物も無い行（実のブックがまだ無いワーカーブック）。薄くしない
+  childRows?: true // 子の行を持つ映す行（ツリーで開ける。中へは入らない。ブックの絵で描く）
 }
 export const NO_TITLE = ""
 export const NO_TYPE = ""
@@ -108,26 +109,30 @@ export function rowsIn(library: Library, folder: string, naming: Naming, shown: 
   return under.length === 0 ? NO_ROWS : under.map(c => c.row(library, naming))
 }
 
-// 作業机とその下の行・映したバックヤードの中のブック・映すレコードの行 1 つ: id と種類と、中へ入れるか holds、描く行 row
+// 作業机とその下の行・映したバックヤードの中のブック・映す行 1 つ: id と種類と、中へ入れるか holds、描く行 row
 interface DeskChild {
   id: string
   kind: RowKind
   holds: boolean
+  childRows?: true // 子の行を持つ映す行
   row(library: Library, naming: Naming): LibraryRow
 }
 
 // フォルダ folder の直下の、映す物の行（ワークルームのフォルダなら作業机、作業机とその下の行なら、その下の行、
-// バックヤードを映すシステムフォルダなら、そのバックヤードの中のブックを実の id のまま、レコードを映すシステムフォルダなら、そのレコードの行）。ほかのフォルダなら undefined
+// バックヤードを映すシステムフォルダなら、そのバックヤードの中のブックを実の id のまま、行を映すシステムフォルダなら、その行）。ほかのフォルダなら undefined
 export function childrenOf(folders: Folders, folder: string, shown: LibraryShown): readonly DeskChild[] | undefined {
+  // 子の行を持つ映す行なら、その子の行
+  const nested = childRowsOf(shown.rows, folder)
+  if (nested !== undefined) return nested.map(shownRowChild)
   const { desks } = shown
   const mark = systemFolderOf(folders[folder])
   const yard = shownBackyardUnder(shown, folders[folder])
   const yardChildren = yard === undefined ? [] : entriesIn(folders, backyardIdOf(yard)).map(r => shownChild(folders, r))
-  const records = mark === undefined ? undefined : shown.records.get(mark)
-  const recordChildren = records === undefined ? [] : records.map(recordChild)
+  const shownRows = mark === undefined ? undefined : shown.rows.get(mark)
+  const shownRowChildren = shownRows === undefined ? [] : shownRows.map(shownRowChild)
   // ワークルームのフォルダの直下に映すのは、管理者のブックだけ
-  if (mark === WORKROOMS.id) return [...desks.map(deskChild), ...yardChildren.map(asAdminBook), ...recordChildren]
-  if (yard !== undefined || records !== undefined) return [...yardChildren, ...recordChildren]
+  if (mark === WORKROOMS.id) return [...desks.map(deskChild), ...yardChildren.map(asAdminBook), ...shownRowChildren]
+  if (yard !== undefined || shownRows !== undefined) return [...yardChildren, ...shownRowChildren]
   const place = deskPlaceOf(desks, folders, folder)
   if (place === undefined) return undefined
   if (place === GONE) return []
@@ -164,12 +169,21 @@ const shownChild = (folders: Folders, r: AnyEntryRef): DeskChild => ({
   row: (library, naming) => rowOf(library, r, naming),
 })
 
-// 映すレコードの行 r（中へ入れない。ページの行と同じに、タイプに依らないページのアイコンで描く）
-const recordChild = (r: ShownRecordRow): DeskChild => ({
+// 映す行 r（中へ入れない。子の行があればツリーで開け、ブックの絵で描く。なければ、タイプのページの絵か、タイプに依らないページの絵で描く）
+const shownRowChild = (r: ShownRow): DeskChild => ({
   id: r.id,
-  kind: "record",
+  kind: "shownRow",
   holds: false,
-  row: () => ({ kind: "record", id: r.id, title: r.title, type: NO_TYPE, readable: true, locked: false }),
+  ...(r.rows === undefined ? {} : { childRows: true as const }),
+  row: () => ({
+    kind: "shownRow",
+    id: r.id,
+    title: r.title,
+    type: r.type ?? NO_TYPE,
+    readable: true,
+    locked: false,
+    ...(r.rows === undefined ? {} : { childRows: true as const }),
+  }),
 })
 
 const deskChild = (desk: Workdesk): DeskChild => ({
@@ -375,4 +389,4 @@ export function unreadableRowsOf(
 
 // 行の中へ入れるか（中身の一覧にその中身を出せるか）: フォルダ・ブック・バインダで、表に在る物
 export const holdsRows = (row: LibraryRow): boolean =>
-  row.kind !== "page" && row.kind !== "record" && row.readable && row.nothingIn !== true
+  row.kind !== "page" && row.kind !== "shownRow" && row.readable && row.nothingIn !== true

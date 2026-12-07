@@ -25,7 +25,7 @@ import { useCommand } from "../../web/src/ui/commands"
 import { useContextMenu } from "../../web/src/ui/context-menu"
 import { NO_MENU_COMMAND, useMenuCommand } from "../../web/src/ui/menu"
 import { usePluginState, useSetPluginState } from "../../web/src/ui/plugin-state-hooks"
-import { ActsOnScope, PageScope, StageScope, useStageId } from "../../web/src/ui/scope"
+import { ActsOnScope, GivenPageScope, PageScope, StageScope, useStageId } from "../../web/src/ui/scope"
 import { MatomezuProvider } from "../../web/src/ui/store-context"
 import {
   NO_PERMISSION,
@@ -133,6 +133,34 @@ test("ステージが別のブックを開いて物を選んでいても、ス�
     ),
   )
   expect(drawn.container.innerHTML).toBe(expected)
+  expect(drawn.container.querySelector('[data-selected="true"]')).toBeNull()
+})
+
+test("書庫に無い渡されたページ（作例など）は、ストアを引かずにそのページで描き、テーマなどを選んでいないブックのページと同じに描く", () => {
+  const { instance, wrap, bookOf } = setup()
+  const y = bookOf("y")
+  act(() => instance.actions.openBook("s1", "x"))
+  const fromLibrary = render(
+    wrap(
+      <PageScope outermost="y" page="py" zoom={1}>
+        <Sheet book={y} />
+      </PageScope>,
+    ),
+  )
+  const expected = fromLibrary.container.innerHTML
+  cleanup()
+  // y の 1 枚目と同じ中身の、書庫に無いページ
+  const given = { ...pagesOf(y)[0]!, id: "given-page" }
+  const drawn = render(
+    wrap(
+      <StageScope stage="s1">
+        <GivenPageScope page={given} zoom={1}>
+          <Sheet book={{ ...y, lineup: [given] } as Book} />
+        </GivenPageScope>
+      </StageScope>,
+    ),
+  )
+  expect(drawn.container.innerHTML.replaceAll("given-page", "py")).toBe(expected)
   expect(drawn.container.querySelector('[data-selected="true"]')).toBeNull()
 })
 

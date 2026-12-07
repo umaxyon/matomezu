@@ -6,7 +6,7 @@ import type { z } from "zod"
 import { isAI, NO_WORKROOM, workroomOfActor } from "./actor"
 import { type Annotation, annotationsSettle, type PageAnnotations, type RecordAnnotations } from "./annotation"
 import { ASSET_ID_PATTERN } from "./assets"
-import { findPage, foundPage, keepsPageTypes, keepsTypesIn, NO_PAGE, outsideHolds, putPage } from "./book"
+import { findPage, foundPage, keepsPageTypes, keepsTypesIn, NO_PAGE, outsideHolds, putPage, titlesHold } from "./book"
 import { pageSettles } from "./book-read"
 import type { ActionId, ActionTable } from "./catalog"
 import { pageChangeOf } from "./changes"
@@ -364,8 +364,12 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
     // アクションは、バックヤードに在るブックの名前を変えない（直すのは、持ち主のプラグインのフォローステップ）
     if (backyardEntryIn(ctx, before.id) && (done.next as Book).title !== before.title)
       return refusedInBackyard("a book in a backyard cannot be renamed")
+    // 同じ入れ物の中の名前の重なりは、ブックの決まりで断る前に、名前が重なる断りにする
+    if (!settles(ctx.catalog, done.next as Book))
+      return ctx.catalog.bookSchema.safeParse(done.next).success && !titlesHold(done.next as Book)
+        ? titleTakenInBook
+        : brokenResult(id, "the shape or the rules of the book")
     // ページのタイプは作ったあと変えない（アクションが替えていたら断る）
-    if (!settles(ctx.catalog, done.next as Book)) return brokenResult(id, "the shape or the rules of the book")
     if (!keepsPageTypes(before, done.next as Book)) return refusedWith(PAGE_TYPE_KEPT)
   }
   if (action.target === "annotations") {
@@ -630,6 +634,15 @@ export const titleTaken = (library: Library, clashes: readonly string[], naming:
     clashes,
     naming,
   )
+
+// ブックの並びかバインダの中で、名前が重なる断り
+const titleTakenInBook: Refused = {
+  ok: false,
+  reason: "refused",
+  kind: TITLE_TAKEN,
+  detail:
+    "a page or binder with the same title is already in the same book or binder (titles do not repeat there); use another title",
+}
 
 // 言語を変えると、その言語で引く名前（システムフォルダ）が、同じフォルダのほかの物と重なる断り
 export const languageTitleTaken = (library: Library, clashes: readonly string[], naming: Naming): Refused =>
