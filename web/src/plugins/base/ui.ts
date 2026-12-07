@@ -278,6 +278,7 @@ export {
 } from "./participant/ui"
 export { useClipPasteAt } from "./place/ui"
 export {
+  drawnScaleOf,
   NOT_MEASURED,
   type PrintMeasured,
   type PrintMeasureProps,
