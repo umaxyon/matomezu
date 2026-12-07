@@ -48,6 +48,7 @@ export const PROJECT_GLOSSARY_MESSAGES = defineMessages({
   same: { en: "Same", ja: "同じ" },
   "Not to use": { en: "Not to use", ja: "使わない言葉" },
   "In the meaning": { en: "In the meaning, not to use", ja: "意味に使わない言葉" },
+  "{from}, {work}": { en: "{from}, {work}", ja: "{from}・{work}" },
   "from {from}": { en: "from {from}", ja: "{from} から" },
   "to decide, {from}": { en: " (to decide, {from})", ja: "（確かめ待ち、{from}）" },
   "{count} more": { en: "{count} more", ja: "ほか {count} 件" },

@@ -15,9 +15,9 @@ import {
 import { EmojiText, IconButton } from "../../../base/ui"
 import { isGlossaryPage, PROJECT_INFO_BACKYARD, PROJECT_SUBJECT } from "../glossary"
 import { kit } from "../kit"
-import { sourceOf, TERM_PROPOSAL, waitingItems, wordOf } from "../proposal"
+import { TERM_PROPOSAL, waitingItems, wordOf } from "../proposal"
 import { TERM_PROPOSALS_SCREEN } from "../screen"
-import { CHANGE_TITLES, ProposalDetail } from "./ProposalDetail"
+import { CHANGE_TITLES, ProposalDetail, useSource } from "./ProposalDetail"
 import styles from "./ProposalsScreen.module.css"
 
 // プロジェクト project の用語集のページ（中身が届くまでと、無ければ undefined）。描いている間、ブックの中身を持つ
@@ -33,6 +33,7 @@ function useGlossaryOf(project: string): Readonly<Record<string, unknown>> | und
 
 export function ProposalsScreen() {
   const t = useMessages(kit)
+  const source = useSource()
   const { project } = useScreen(TERM_PROPOSALS_SCREEN).props
   const { close } = useScreens()
   const page = useGlossaryOf(project)
@@ -71,7 +72,7 @@ export function ProposalsScreen() {
                   <EmojiText text={wordOf(r.item)} />
                 </span>
                 <span className={styles.source}>
-                  <EmojiText text={sourceOf(r.proposal)} />
+                  <EmojiText text={source(r.proposal)} />
                 </span>
               </button>
             ))}

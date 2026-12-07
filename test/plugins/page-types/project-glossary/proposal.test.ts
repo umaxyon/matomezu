@@ -184,13 +184,24 @@ test("用語提案郵便は、プロジェクトの確かめ待ちが 0 から�
   expect(mails()).toHaveLength(2)
 })
 
-test("出したワークルームが無くなっていても決められる。提案はプロジェクト情報のブックに結び付き、ブックが消えると core が消す", () => {
+test("最後の語を採用で決めても、1 回だけ知らせて消える", () => {
   const x = on()
   x.propose([ADD])
+  const done = x.adopt(x.proposals()[0]!.id, "1")
+  expect(done.payloads).toMatchObject([{ to: { workroom: "b" }, text: expect.stringContaining('"用語提案": adopted') }])
+  expect(x.proposals()).toEqual([])
+})
+
+test("出したワークルームが無くなっていても決められる。提案はプロジェクト情報のブックに結び付き、ブックが消えると core が消す", () => {
+  const x = on()
+  x.propose([ADD, BAN, { ...ADD, term: "郵便" }])
   expect(x.act(USER, "@matomezu/base:workroom-remove", {}, { record: x.b }).ok).toBe(true)
-  const done = x.decline(x.proposals()[0]!.id, "1")
-  expect(done.ok).toBe(true)
-  expect(done.payloads ?? []).toEqual([])
+  const id = x.proposals()[0]!.id
+  for (const done of [x.adopt(id, "1"), x.decline(id, "2"), x.adopt(id, "3")]) {
+    expect(done).toMatchObject({ ok: true })
+    expect(done.payloads ?? []).toEqual([])
+  }
+  expect(x.proposals()).toEqual([])
   x.propose([ADD], x.a)
   expect(TERM_PROPOSAL.boundEntry).toBe("book")
   expect(x.proposals()[0]?.book).toBe(x.book())
