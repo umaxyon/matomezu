@@ -1,5 +1,5 @@
 // 鳥の配色: 外羽・内羽・旗の 3 色の組。鳥の絵は陰影と 3 つの領域のマスクで持つので、この組を渡せば鳥が何色にでもなる（色を塗るのは paint.tsx）。
-// 名前の付いた 20 個の配色（BIRD_PALETTES）が定数で、先頭の 5 つは 5 羽それぞれの元の配色。鳥を描く所は配色の id を渡す（渡さなければ、その鳥の元の配色）
+// 名前の付いた 32 個の配色（BIRD_PALETTES）が定数で、先頭の 5 つは 5 羽それぞれの元の配色。鳥を描く所は配色の id を渡す（渡さなければ、その鳥の元の配色）
 import type { Bird } from "."
 
 export interface BirdColors {
@@ -41,6 +41,18 @@ export const BIRD_PALETTES: readonly BirdPalette[] = [
   palette("turquoise", "#268C83", "#D0F0DA", "#31B9AF"),
   palette("chestnut", "#69432F", "#EED3AB", "#855236"),
   palette("charcoal", "#3A3C44", "#DCE3EB", "#454852"),
+  palette("kingfisher", "#006986", "#FFAA56", "#F7D981"),
+  palette("sakura-mochi", "#A44F69", "#FFDAE5", "#8CB66E"),
+  palette("moonlit-night", "#393658", "#F9DA78", "#AABAE8"),
+  palette("ramune", "#79CEC7", "#FFF7DC", "#31547B"),
+  palette("sunflower", "#E5AD24", "#FFF1AD", "#344B44"),
+  palette("strawberry-milk", "#E56871", "#FFF4DD", "#714254"),
+  palette("snow-glow", "#CFDFEF", "#FCFAEE", "#465E8E"),
+  palette("jade", "#167754", "#98E6A9", "#F3B9BC"),
+  palette("sunset", "#A34331", "#FFB991", "#555588"),
+  palette("black-sesame", "#383641", "#ACAAA9", "#EBD0A0"),
+  palette("wisteria", "#AA8DCD", "#FFF2B9", "#4A5069"),
+  palette("mint-chocolate", "#624235", "#96E0CC", "#EFCAB1"),
 ]
 
 export const BIRD_PALETTE_IDS = BIRD_PALETTES.map(p => p.id) as [string, ...string[]]
@@ -80,4 +92,16 @@ export const PALETTE_TITLES = {
   turquoise: "Turquoise",
   chestnut: "Chestnut",
   charcoal: "Charcoal",
+  kingfisher: "Kingfisher",
+  "sakura-mochi": "Sakura Mochi",
+  "moonlit-night": "Moonlit Night",
+  ramune: "Ramune",
+  sunflower: "Sunflower",
+  "strawberry-milk": "Strawberry Milk",
+  "snow-glow": "Snow Glow",
+  jade: "Jade",
+  sunset: "Sunset",
+  "black-sesame": "Black Sesame",
+  wisteria: "Wisteria",
+  "mint-chocolate": "Mint Chocolate",
 } as const
