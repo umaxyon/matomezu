@@ -10,7 +10,7 @@ import { kit } from "../kit"
 import { type BackyardBookEdit, withBackyardBook } from "../library/backyard-book"
 import { TICKETS_HISTORY } from "../library/backyards"
 import { MY_WORKDESK } from "../library/system-folders"
-import { describeNewPage, NEW_PAGE_ARGS, type NewPageResult, type NotWritten, PAGE_ADD } from "../pages/page-add"
+import { NEW_PAGE_ARGS, type NewPageResult, type NotWritten, newPageIdShape, PAGE_ADD } from "../pages/page-add"
 import { delegatedDeclined } from "../utils/refusal"
 import { readerIn } from "./activity"
 import { workerBookOf, workerBookReadsOf, workerBookTitleOf } from "./worker-book"
@@ -42,7 +42,7 @@ export const WORKER_PAGE_ADD = kit.defineAction({
   permissionScope: "unknown",
   readsSubjects: workerBookReadsOf,
   args: ARGS,
-  describeArgs: catalog => ARGS.extend(describeNewPage(catalog).omit({ index: true }).shape),
+  argsShapeFor: (args, catalog) => newPageIdShape(catalog, args),
   run: (library, args, ctx) => {
     const { workroom, owner, ...page } = args
     const room = workroom ?? workroomOfActor(ctx.actor)

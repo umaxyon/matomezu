@@ -1,16 +1,20 @@
 // ページのタイプが選ぶ設定の項目（plugins/base/book-settings）と、それを受け付ける base のアクション pages-update・page-update・page-add
 import { expect, test } from "bun:test"
-import { z } from "zod"
 import { pagesOf, RESET_SETTING } from "../../../web/src/core/book"
 import type { Book } from "../../../web/src/core/schema/book"
+import { aiCatalog } from "../../../web/src/engine/ai-catalog"
+import { BUILTIN } from "../../../web/src/plugins"
 import {
   ownSettings,
-  settingsArgs,
   settingsFromArgs,
   settingsPatchOf,
   settingsToArgs,
 } from "../../../web/src/plugins/base/book-settings"
+import { assemble } from "../../../web/src/store/plugin"
 import { CORE_CATALOG, newStore } from "../../support"
+
+// AI に見せるページのタイプの全文（actions に id を渡して読む物）
+const PAGE_TYPES = aiCatalog(assemble(BUILTIN)).pageTypes
 
 test("選んだ項目を、変えるときに渡す形にする: どれも書かなくてよく、null は消す。選んでいない項目は受け付けない", () => {
   const patch = settingsPatchOf(CORE_CATALOG, "@matomezu/drawing:drawing")
@@ -21,10 +25,9 @@ test("選んだ項目を、変えるときに渡す形にする: どれも書か
   expect(patch.safeParse({ c: 1 }).success).toBe(false)
 })
 
-test("AI に見せる page-update の settings の形に、項目の schema の説明が残る（意味は項目の持ち主が書く）", () => {
-  const shown = CORE_CATALOG.actions.get("@matomezu/base:page-update")?.describeArgs?.(CORE_CATALOG)
-  const json = JSON.stringify(z.toJSONSchema(shown as z.ZodType, { io: "input", unrepresentable: "any" }))
-  expect(json).toContain("How the page's lines run when they have no route of their own")
+test("AI に見せるページのタイプの settings の形に、項目の schema の説明が残る（意味は項目の持ち主が書く）", () => {
+  const drawing = PAGE_TYPES.find(t => t.id === "@matomezu/drawing:drawing")
+  expect(JSON.stringify(drawing?.settings)).toContain("How the page's lines run when they have no route of their own")
 })
 
 test("@matomezu/base:pages-update・@matomezu/base:page-update は、ページのタイプが選んだ項目だけを settings で受け付ける。選んでいない項目・無いページは断る", () => {
@@ -74,40 +77,44 @@ test("@matomezu/base:pages-update・@matomezu/base:page-update は、ページ�
   expect(ownSettings(pagesOf(book())[0]!)["@matomezu/line:line-route"]).toBe("elbow")
 })
 
-test("AI に見せるページの settings の形は、項目を選んだタイプごとの形（説明にタイプの id）。タイプがいくつもあれば、そのどれか。印刷プレビューの設定（ブックの項目）は見せない", () => {
-  const schema = z.toJSONSchema(settingsArgs(CORE_CATALOG), { io: "input" }) as {
-    anyOf?: { description?: string; properties?: object }[]
-  }
-  const byType = Object.fromEntries((schema.anyOf ?? []).map(s => [s.description, Object.keys(s.properties ?? {})]))
+test("AI に見せるページの settings の形は、ページのタイプの全文に、そのタイプが選んだ項目だけ。選んでいないタイプは null。印刷プレビューの設定（ブックの項目）は見せない", () => {
+  const byType = Object.fromEntries(
+    PAGE_TYPES.map(t => [
+      t.id,
+      t.settings ? Object.keys((t.settings as { properties?: object }).properties ?? {}) : null,
+    ]),
+  )
   expect(byType).toEqual({
-    "settings of @matomezu/dir:dir pages": [
+    "@matomezu/dir:dir": [
       "@matomezu/base:page-theme",
       "@matomezu/base:page-paper-color",
       "@matomezu/dir:notes",
       "@matomezu/base:background-print",
     ],
-    "settings of @matomezu/drawing:drawing pages": [
+    "@matomezu/drawing:drawing": [
       "@matomezu/base:page-theme",
       "@matomezu/base:page-paper-color",
       "@matomezu/line:line-route",
       "@matomezu/base:background-print",
     ],
-    "settings of @matomezu/flowchart:flowchart pages": [
+    "@matomezu/flowchart:flowchart": [
       "@matomezu/base:page-theme",
       "@matomezu/base:page-paper-color",
       "@matomezu/line:line-route",
       "@matomezu/flowchart:flow-direction",
       "@matomezu/base:background-print",
     ],
-    "settings of @matomezu/html:html pages": ["@matomezu/base:page-paper-color"],
-    "settings of @matomezu/image:image pages": ["@matomezu/base:page-paper-color"],
-    "settings of @matomezu/markdown:markdown pages": ["@matomezu/base:page-theme", "@matomezu/base:page-paper-color"],
-    "settings of @matomezu/slide-page:slide pages": [
+    "@matomezu/html:html": ["@matomezu/base:page-paper-color"],
+    "@matomezu/image:image": ["@matomezu/base:page-paper-color"],
+    "@matomezu/markdown:markdown": ["@matomezu/base:page-theme", "@matomezu/base:page-paper-color"],
+    "@matomezu/question:question": null,
+    "@matomezu/release-notes:release-notes": null,
+    "@matomezu/slide-page:slide": [
       "@matomezu/base:page-theme",
       "@matomezu/base:page-paper-color",
       "@matomezu/slide-page:slide-print",
     ],
-    "settings of @matomezu/tree:tree pages": [
+    "@matomezu/tree:tree": [
       "@matomezu/base:page-theme",
       "@matomezu/base:page-paper-color",
       "@matomezu/tree:grow",
@@ -116,6 +123,7 @@ test("AI に見せるページの settings の形は、項目を選んだタイ�
       "@matomezu/tree:line-shape",
       "@matomezu/base:background-print",
     ],
+    "@matomezu/workroom-note:workroom-note": null,
   })
 })
 
@@ -144,7 +152,8 @@ test("ページの設定の項目も、変えるときの値の形は機能台�
     ).ok
   expect(theme("@matomezu/base:sticky")).toBe(true)
   expect(theme("@ex/gone:theme")).toBe(false)
-  expect(JSON.stringify(z.toJSONSchema(settingsArgs(CORE_CATALOG)))).toContain("@matomezu/base:sticky")
+  const tree = PAGE_TYPES.find(t => t.id === "@matomezu/tree:tree")
+  expect(JSON.stringify(tree?.settings)).toContain("@matomezu/base:sticky")
 })
 
 test("アクションの引数の settings の null（消す）と、withSettings の RESET_SETTING を読み替える", () => {

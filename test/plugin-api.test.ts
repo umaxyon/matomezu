@@ -1286,6 +1286,7 @@ test("base の入口が出す名前は、どれもプラグイン API からも�
     "workroomMergeNudgeFrom",
     "workroomStallFrom",
     "workroomWorkFrom",
+    "pageTypeShapes",
   ]
   expect([...names(plugin), ...names(pluginUi)].filter(n => !own.includes(n) && !shown.has(n))).toEqual([])
 })
