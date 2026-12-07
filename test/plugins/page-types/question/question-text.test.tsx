@@ -2,11 +2,8 @@
 import { afterEach, expect, test } from "bun:test"
 import { cleanup, render } from "@testing-library/react"
 import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
-import {
-  QuestionText,
-  questionMarkdown,
-  questionOffsets,
-} from "../../../../web/src/plugins/page-types/question/view/QuestionText"
+import { questionMarkdown, questionOffsets } from "../../../../web/src/plugins/page-types/question/question-text"
+import { QuestionText } from "../../../../web/src/plugins/page-types/question/view/QuestionText"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../../web/src/store/create"
 import { MatomezuProvider } from "../../../../web/src/ui/store-context"

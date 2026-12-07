@@ -71,10 +71,12 @@ function Anchored({
       text: source,
       stands: "always" as const,
       rangesOf: (span: { start: number; end: number }) =>
-        renderedRanges(ref.current, document.blocks, [{ start: toText(span.start), end: toText(span.end) }]),
+        ref.current
+          ? renderedRanges(ref.current, document.blocks, [{ start: toText(span.start), end: toText(span.end) }])
+          : [],
       spanOf: (range: Range) => {
-        const at = ref.current && renderedSpan(ref.current, document.blocks, range)
-        return at ? { field, start: toSource(at.start), end: toSource(at.end) } : NO_SPAN
+        const at = ref.current ? renderedSpan(ref.current, document.blocks, range) : "none"
+        return at === "none" ? NO_SPAN : { field, start: toSource(at.start), end: toSource(at.end) }
       },
     }),
     [document, field, source, toSource, toText],
