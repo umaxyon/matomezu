@@ -6,6 +6,8 @@ import type { RecordReader } from "../../../core/record-source"
 
 declare module "../../../core/catalog" {
   interface SubjectExtras {
+    // レコード record に新しく書く伝言の、初めの送り先のワークルームの id（決まっていなければ undefined）
+    noteRecipient?(record: unknown): string | undefined
     // レコード record の伝言のスタンドのワンタッチ操作。read はレコードの読み口で、読めるのは quickActionsReads に書いた種類だけ
     quickActions?(record: unknown, read: RecordReader): QuickActions
     // quickActions が読む種類

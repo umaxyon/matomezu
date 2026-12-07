@@ -6,13 +6,6 @@ import { useCoreCatalog } from "../../../ui/view-hooks"
 import { ANSWER_SHEET, sheetAwaits } from "../answer-sheet/sheet"
 import { isRecordOn, type NoteOn, type NoteTab, shownRecipient, shownTab } from "."
 
-declare module "../../../core/catalog" {
-  interface SubjectExtras {
-    // レコード record に新しく書く伝言の、初めの送り先のワークルームの id（決まっていなければ undefined）
-    noteRecipient?(record: unknown): string | undefined
-  }
-}
-
 // 付く所 on に新しく書く伝言の、初めの送り先（決まっていなければ undefined）
 export function useFirstRecipient(on: NoteOn): string | undefined {
   const catalog = useCoreCatalog()
