@@ -1,5 +1,5 @@
-// 字面の照らし: 提案の語を、用語集の用語・使わない言葉・まだ決まっていないほかの提案の語と照らし、同じ・含む・含まれる物を当たりにする（含むと含まれるは、短い側が 2 字以上のときだけ）。
-// 提案の意味の文に使わない言葉が出ても当たり（1 字の語でも）。照らす前に、全角と半角・大文字と小文字をそろえ、空白を外す
+// 字面の照らし: 提案の語を、用語集の用語・使わない言葉・まだ決まっていないほかの提案の語と照らし、同じ・含む・含まれる物を字面の当たりにする（含むと含まれるは、短い側が 2 字以上のときだけ）。
+// 提案の意味の文に使わない言葉が出ても字面の当たり（1 字の語でも）。照らす前に、全角と半角・大文字と小文字をそろえ、空白を外す
 import { z } from "zod"
 import type { Banned, Term } from "./glossary"
 
@@ -18,7 +18,7 @@ export const HitSchema = z.strictObject({
 })
 export type Hit = z.output<typeof HitSchema>
 
-// 提案 1 語に控える当たりの数の上限（同じ語の当たりから控える）
+// 提案 1 語に控える字面の当たりの数の上限（同じ語の物から控える）
 export const HITS_MAX = 20
 
 // 照らす形にそろえた文字
@@ -50,7 +50,7 @@ export interface Known {
   proposed: readonly { word: string; from: string }[]
 }
 
-// 提案 wanted の当たり（同じ語が先）を上限まで控えた物と、控えなかった数 more
+// 提案 wanted の字面の当たり（同じ語が先）を上限まで控えた物と、控えなかった数 more
 export function hitsOf(wanted: Wanted, known: Known): { hits: Hit[]; more: number } {
   const of = (word: string, rest: Omit<Hit, "how" | "word">): Hit[] => {
     const how = wayOf(wanted.word, word)

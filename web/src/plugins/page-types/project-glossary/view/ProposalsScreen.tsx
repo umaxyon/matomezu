@@ -6,6 +6,7 @@ import { NO_BOOK, pagesOf } from "../../../../plugin-api"
 import {
   NO_BACKYARD_BOOK,
   useActions,
+  useAllowedOn,
   useBackyardBook,
   useBookById,
   useMessages,
@@ -17,6 +18,7 @@ import { EmojiText, IconButton } from "../../../base/ui"
 import { isGlossaryPage, PROJECT_INFO_BACKYARD, PROJECT_SUBJECT } from "../glossary"
 import { kit } from "../kit"
 import { TERM_PROPOSAL, waitingItems, wordOf } from "../proposal"
+import { TERM_ADOPT, TERM_DECLINE } from "../proposal-actions"
 import { TERM_PROPOSALS_SCREEN } from "../screen"
 import { CHANGE_TITLES, ProposalDetail, useSource } from "./ProposalDetail"
 import styles from "./ProposalsScreen.module.css"
@@ -52,6 +54,12 @@ export function ProposalsScreen() {
   // 選んでいる語とその場所を覚える（消えたときに、場所で次の語を選ぶ）
   if (selected && (selected.key !== picked.key || index !== picked.index))
     setPicked({ key: selected.key, index, paused: found >= 0 ? picked.paused : picked.key !== "" })
+  const proposal = selected?.proposal.id ?? "-"
+  const item = selected?.item.id ?? "-"
+  const allowed = {
+    adopt: useAllowedOn(TERM_ADOPT.id, { proposal, item }).ok,
+    decline: useAllowedOn(TERM_DECLINE.id, { item, reason: "" }, { record: proposal }).ok,
+  }
   const { key, paused } = picked
   // biome-ignore lint/correctness/useExhaustiveDependencies(key): 続けて入れ替わったら、測り直す
   useEffect(() => {
@@ -91,7 +99,14 @@ export function ProposalsScreen() {
           </nav>
           <fieldset className={styles.details} disabled={paused}>
             {rows.map(r => (
-              <ProposalDetail key={r.key} proposal={r.proposal} item={r.item} page={page} shown={r === selected} />
+              <ProposalDetail
+                key={r.key}
+                proposal={r.proposal}
+                item={r.item}
+                page={page}
+                shown={r === selected}
+                allowed={allowed}
+              />
             ))}
           </fieldset>
         </div>
