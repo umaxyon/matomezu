@@ -133,6 +133,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:footer-widen-button",
     ],
     "@matomezu/base:book-name-head": ["@matomezu/base:worker-birds", "@matomezu/base:book-place"],
+    "@matomezu/base:book-name-tail": ["@matomezu/base:work-record-stub"],
     "@matomezu/base:stage-corner": ["@matomezu/base:scrap-carry"],
     "@matomezu/base:footer-menu-map": ["@matomezu/base:footer-menu-minimap"],
     "@matomezu/base:footer-menu-history": ["@matomezu/base:history-buttons"],
