@@ -126,6 +126,7 @@ export const ERRORS = {
   E144: "systemFolder {id}: shownRecords reads subject {subject}, which is not in the catalog",
   E145: "systemFolder {id}: shownRecords names {command}, which is not a command called from a screen of the same plugin",
   E146: "systemFolder {id}: shownRecords opens rows with {command}, which is not shown to visitors, so the rows could not be opened in a visitor's window",
+  E147: 'action {id}: its permission scope names entries with where "hide", so it needs history: false (hiding a page and showing it again do not enter the history)',
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",
@@ -178,7 +179,6 @@ export const ERRORS = {
   E334: "plugin {plugin}: pageSettingsPanes has {id}, which is not its own page type",
   E335: "plugin {plugin}: {id} names the right-press buttons as arrangeable, but {other} already does",
   E336: "plugin {plugin}: only built-in plugins may name the right-press buttons as arrangeable ({id})",
-  E337: 'action {id}: its permission scope names entries with where "hide", so it needs history: false (hiding a page and showing it again do not enter the history)',
 
   E401: "the server could not give the data: {status}",
   E402: "the server does not know this browser (run matomezu open in a terminal)",

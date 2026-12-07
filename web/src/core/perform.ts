@@ -196,10 +196,11 @@ const rowIdsIn = (library: Library): string[] => [
 // run が振る id は、ページが対象ならそのページの中のどの id とも、ブックが対象ならそのブックの並びの中のどの id とも（隠しページの中も）、書庫が対象なら書庫のどのページ・フォルダの行の id ともブックの並びの参照エントリの id とも重ならず、同じ値を 2 度渡さない
 // （そのままでも短い id にしても重なる newId の値を飛ばす。中身の id がページの中で重ならないことに、アノテーションのアンカーなどが頼っている）。
 // 書庫が対象なら、run には隠しページを除いた書庫（shownLibraryOf）を渡し、返った書庫に隠しページを戻し入れる（withHiddenRowsBack）。
-// ただし、許可スコープに where "hide" を名乗るアクションは、隠れたページを名指せるよう、素の書庫を受ける。
+// ただし、許可スコープに where "hide" を名乗るアクションは、隠れたページを名指せるよう、素の書庫を受ける。画面の履歴の置き直し（restores）も、
+// 段が素の表から記した行を置き直すので、素の書庫を受ける（隠しページの扱いは base/history/restore.ts の restoredLibrary が決める）。
 // 行った結果が隠しページかを変えていれば、アクションが where "hide" で名指したページでなければ断り、タイプが hideable を名乗っていないページを隠しページにしていれば断る
 // （ページ・ブック・書庫が対象のどれも、ここで見る。perform-checks.ts の hidingDeclined）。where "hide" を名乗るアクションが history: false でなければ断る
-// （隠す・戻すは画面の履歴に入れない。台帳アセンブルも、許可スコープの形で分かる物は E337 で断る）
+// （隠す・戻すは画面の履歴に入れない。台帳アセンブルも、許可スコープの形で分かる物は E147 で断る）
 export function runAction(
   action: ActionDef,
   subject: unknown,
@@ -208,7 +209,7 @@ export function runAction(
 ): Done<ActionTarget, unknown> | Declined | null {
   const named = hidingNamed(action, args)
   if (named.size > 0 && action.history !== false) return { declined: HIDING_IN_HISTORY(action.id) }
-  const ran = runOwn(action, subject, args, ctx, named.size > 0)
+  const ran = runOwn(action, subject, args, ctx, named.size > 0 || action.restores === true)
   if (!isDone(ran)) return ran
   const [was, now] = pagesBetween(action.target, subject, ran.next)
   const declined = hidingDeclined(ctx.catalog, was, now, named, action.target === "library" && action.restores === true)
@@ -232,13 +233,13 @@ function pagesBetween(target: ActionTarget, subject: unknown, next: unknown): [P
   return [byId(pagesOf(at.book)), byId(pagesOf(next as Book))]
 }
 
-// runAction の、run を行う所（hideable の確かめの前）。hides は、アクションが where "hide" を名乗るか（書庫が対象なら、素の書庫を渡す）
+// runAction の、run を行う所（hideable の確かめの前）。whole は、書庫が対象なら素の書庫を渡すか（where "hide" を名乗るアクションと、画面の履歴の置き直し restores）
 function runOwn(
   action: ActionDef,
   subject: unknown,
   args: unknown,
   ctx: ActionContext,
-  hides: boolean,
+  whole: boolean,
 ): Done<ActionTarget, unknown> | Declined | null {
   const own = action.run as (subject: unknown, args: unknown, ctx: RunContext) => ReturnType<ActionDef["run"]>
   const run = (subject: unknown, args: unknown, given: ActionContext) =>
@@ -256,7 +257,7 @@ function runOwn(
   if (action.target === "library") {
     const given = subject as Library
     const newId = skipping(ctx.newId, () => rowIdsIn(given))
-    if (hides) return run(given, args, { ...ctx, newId })
+    if (whole) return run(given, args, { ...ctx, newId })
     const ran = run(shownLibraryOf(given), args, { ...ctx, newId })
     if (!ran || "declined" in ran) return ran
     const back = withHiddenRowsBack(given, ran.next as Library)

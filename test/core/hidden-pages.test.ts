@@ -16,7 +16,7 @@ import type { ItemPage } from "../../web/src/core/placed"
 import { REFERABLE, referenceCheck } from "../../web/src/core/references"
 import type { AnyPage, Book, StageLineup } from "../../web/src/core/schema/book"
 import { followBook, newStage, openBook, openPage, shownPageId } from "../../web/src/core/stage"
-import { patchesToward } from "../../web/src/plugins/base/history/restore"
+import { patchesToward, REVERT_HIDDEN_PAGE, restoredLibrary } from "../../web/src/plugins/base/history/restore"
 import { indexBefore } from "../../web/src/plugins/base/library/drop"
 import { foundRowsOf } from "../../web/src/plugins/base/library/search"
 import { NOTHING_SHOWN } from "../../web/src/plugins/base/library/shown-rows"
@@ -217,23 +217,23 @@ test("ブックの複製は隠しページを写さない", () => {
   expect(copy && pagesOf(copy).map(p => p.title)).toEqual(["前", "後"])
 })
 
-test("画面の履歴の戻しは、隠しページにする・戻すを戻さず、隠しページの所は無い物として断る", () => {
-  const revert = (outermost: { kind: string; id: string }, pages: object) =>
-    performIn(
-      worldOf(library()),
-      base("history-revert"),
-      { outermosts: [outermost], pages, folders: {} },
-      undefined,
-      ctxOf(),
-    )
-  // 隠す・戻すだけの段は、戻す物が無い
-  const only = { x1: { fields: { hidden: { absent: true, was: true } } } }
-  expect(revert({ kind: "page", id: "x1" }, only)).toMatchObject({ ok: false, reason: "refused" })
-  // 隠しページの名前・中身を戻す段は、無いページを戻すので断る
-  const title = { p2: { fields: { hidden: { set: undefined, was: true }, title: { set: "前の名", was: "秘密" } } } }
-  expect(revert({ kind: "book", id: "b1" }, title)).toMatchObject({ ok: false, reason: "refused" })
-  const items = { p2: { fields: { items: { set: [], was: [] } } } }
-  expect(revert({ kind: "book", id: "b1" }, items)).toMatchObject({ ok: false, reason: "refused" })
+test("画面の履歴の戻しは、隠しページにする・戻すを戻さない（ほかの所は戻す）", () => {
+  const was = drawingPage("p2", { title: "秘密" }) as { title: string }
+  const patches = {
+    pages: { p2: { fields: { hidden: { set: undefined, was: true }, title: { set: "前の名", was: was.title } } } },
+    folders: {},
+  }
+  const done = restoredLibrary(library(), [{ kind: "book", id: "b1" }], patches)
+  if (done === "unchanged" || "declined" in done) throw new Error(String(done))
+  expect(done.pages.p2).toMatchObject({ hidden: true, title: "前の名" })
+  const only = { pages: { x1: { fields: { hidden: { absent: true as const, was: true } } } }, folders: {} }
+  expect(restoredLibrary(library(), [{ kind: "page", id: "x1" }], only)).not.toMatchObject({ pages: expect.anything() })
+})
+
+test("画面の履歴の戻しで、隠しページの中身を戻す段は断る", () => {
+  const patches = { pages: { p2: { fields: { items: { set: [], was: [] } } } }, folders: {} }
+  const done = restoredLibrary(library(), [{ kind: "book", id: "b1" }], patches)
+  expect(done).toMatchObject({ kind: REVERT_HIDDEN_PAGE })
 })
 
 // 世界 world に、ブックが対象のアクション id を宛先 on（ブックか、ブックの外のバインダ）で行った後の書庫（行えなければ、その断り）
@@ -416,6 +416,17 @@ test("隠しページを入れたバインダを消して戻すと、隠しペ�
   expect(undone).toMatchObject({ ok: true })
   expect(idsOf(store.state.getState().books.b1)).toEqual([["n1", ["s1", "s2", "s3"]], "q1"])
   expect(store.state.getState().pages.s2).toMatchObject({ hidden: true })
+  // やり直す（消す）と、隠しページも行ごと消える
+  store.actions.moveHistory("b1", "undo")
+  const redo = store.state.getState().history.b1?.redo.at(-1)
+  if (!redo) throw new Error("no redo step")
+  const redone = perform(base("history-revert"), {
+    outermosts: redo.outermosts.map(id => ({ kind: "book" as const, id })),
+    pages: patchesToward(redo.pages, "after"),
+    folders: patchesToward(redo.folders, "after"),
+  })
+  expect(redone).toMatchObject({ ok: true })
+  expect([idsOf(store.state.getState().books.b1), "s2" in store.state.getState().pages]).toEqual([["q1"], false])
 })
 
 test('書庫が対象のアクションの run は隠しページ抜きの書庫を受け、隠しページは元の入れ物に戻る（where "hide" を名乗るアクションは素の書庫）', () => {
@@ -467,9 +478,9 @@ test('where "hide" を名乗るアクションは、名指していないペー�
   })
 })
 
-test('where "hide" を名乗るアクションは history: false が要る（台帳アセンブルは E337、関数の許可スコープは perform が断る）', () => {
+test('where "hide" を名乗るアクションは history: false が要る（台帳アセンブルは E147、関数の許可スコープは perform が断る）', () => {
   const inHistory = { ...hide, id: "test:hide-history", history: undefined }
-  expect(codesOf({ ...BUILTIN_PARTS, actions: [...BUILTIN_PARTS.actions, inHistory as never] })).toContain("E337")
+  expect(codesOf({ ...BUILTIN_PARTS, actions: [...BUILTIN_PARTS.actions, inHistory as never] })).toContain("E147")
   const scoped = {
     ...hide,
     id: "test:hide-scoped",
