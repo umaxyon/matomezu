@@ -57,6 +57,21 @@ export const PROJECT_GLOSSARY = kit.definePageType({
     { id: "glossary-head-fill", fallback: "surface" },
     { id: "glossary-stripe", fallback: "surface" },
   ],
+  // AI の read_page の目次では、用語の行の代わりに分類ごとの id と用語だけを見せ、item で 1 行を引く
+  aiFieldsOutline: {
+    aiDescription:
+      'With outline, terms is [{category, terms: [{id, term}]}] (category "" for the terms without one) instead of the whole rows; with item (an id from there), read_page answers that one row with its meaning. Read these rather than the whole page.',
+    fields: {
+      terms: {
+        outlineOf: page =>
+          termGroupsOf(termsOf(page)).map(g => ({
+            category: g.category,
+            terms: g.terms.map(({ id, term }) => ({ id, term })),
+          })),
+        itemOf: (page, id) => termsOf(page).find(t => t.id === id),
+      },
+    },
+  },
   stays: true,
   hideable: "born-hidden",
   backyardPages: [{ backyard: PROJECT_INFO_BACKYARD, title: kit.message("Project glossary"), fields: {} }],

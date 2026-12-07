@@ -65,6 +65,7 @@ function aiTables(of: Assembled) {
       slide: t.slide ? { items: t.slide.allowed, role: slideIsBackground(t) ? "background" : "body" } : null,
       themes: themesFor(catalog, t.id).map(th => th.id), // そのタイプのページと中の形に当てられるテーマ（テーマタイプの重なりは、ここで計算して出す）
       ...(t.aiDrawn ? { drawn: t.aiDrawn.aiDescription } : {}), // read_page の drawn（ビューが描く物）の形と引き方
+      ...(t.aiFieldsOutline ? { fieldsOutline: t.aiFieldsOutline.aiDescription } : {}), // read_page の outline で目次になるフィールドの形と引き方
       ...pageTypeShapesForAI(catalog, t.id),
       ...(t.examples?.length ? { examples: t.examples.map(e => e.id) } : {}), // そのタイプの作例（examples の表の id）
     })),

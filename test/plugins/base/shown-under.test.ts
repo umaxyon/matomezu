@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import type { CoreCatalog } from "../../../web/src/core/core-catalog"
 import { SHOWN_UNDER_CHECK, shownBackyardsOf } from "../../../web/src/plugins/base/library/shown-under"
 import { AI_DRAWN_CHECK } from "../../../web/src/plugins/base/pages/ai-drawn"
+import { AI_FIELDS_OUTLINE_CHECK } from "../../../web/src/plugins/base/pages/ai-fields-outline"
 import { RELEASE_NOTES } from "../../../web/src/plugins/page-types/release-notes"
 import { PROJECT_INFO, PROJECT_INFO_FOLDER } from "../../../web/src/plugins/taskboard/release-notes/project-info"
 import { CORE_CATALOG } from "../../support"
@@ -42,4 +43,14 @@ test("ビューが描く物を AI に見せる（aiDrawn）ページのタイプ
   const clashing = { ...notes, fields: { ...notes.fields, drawn: {} } } as never
   const catalog = { ...CORE_CATALOG, pageTypes: new Map([...CORE_CATALOG.pageTypes, [notes.id, clashing]]) }
   expect(AI_DRAWN_CHECK(catalog).map(p => p.code)).toEqual(["E090"])
+})
+
+test("フィールドの目次（aiFieldsOutline）に書けるのは、そのタイプのフィールドだけ。ほかの名前は台帳アセンブルで E154", () => {
+  const glossary = CORE_CATALOG.pageTypes.get("@matomezu/project-glossary:project-glossary")
+  const outlined = glossary?.aiFieldsOutline?.fields.terms
+  if (!glossary?.aiFieldsOutline || !outlined) throw new Error("no outline of the glossary's terms")
+  expect(AI_FIELDS_OUTLINE_CHECK(CORE_CATALOG)).toEqual([])
+  const wrong = { ...glossary, aiFieldsOutline: { ...glossary.aiFieldsOutline, fields: { nothing: outlined } } }
+  const catalog = { ...CORE_CATALOG, pageTypes: new Map([...CORE_CATALOG.pageTypes, [glossary.id, wrong]]) }
+  expect(AI_FIELDS_OUTLINE_CHECK(catalog).map(p => p.code)).toEqual(["E154"])
 })

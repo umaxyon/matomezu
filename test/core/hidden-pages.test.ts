@@ -142,16 +142,16 @@ test('where "hide" を名乗るアクションは、名指していないペー�
 test('where "hide" を名乗るアクションも、writes に書いた種類のレコードを変え、matomezu ペイロードを送れる', () => {
   const MAIL = "@matomezu/base:mail"
   // 名指したページを隠し、郵便 m1 を消して、ワークルームへ 1 通送る（種類を書けるよう base のアクションにする）
-  const telling = defineAction({
+  const telling = {
     ...hide,
     id: base("t-hide-telling"),
-    writes: [MAIL as never],
-    run: (library, args, ctx) => ({
-      ...(hide.run(library, args, ctx) as { next: Library; result: object }),
-      others: [{ subject: MAIL as never, id: "m1", record: "removed" as const }],
-      payloads: [{ to: { workroom: "桜" }, text: "hidden", noRecipient: "skip" as const }],
+    writes: [MAIL],
+    run: (...given: Parameters<typeof hide.run>) => ({
+      ...(hide.run(...given) as { next: Library; result: object }),
+      others: [{ subject: MAIL, id: "m1", record: "removed" }],
+      payloads: [{ to: { workroom: "桜" }, text: "hidden", noRecipient: "skip" }],
     }),
-  }) as unknown as ActionDef
+  } as unknown as ActionDef
   const mail = { id: "m1", mail: base("letter"), from: "a", sentAt: "", props: { title: "t", body: "" }, order: 1 }
   const world: World = { ...worldOf(library()), records: { [MAIL]: { m1: { ...mail, senderKind: "ai" } } } }
   const done = performWith(world, telling, { entry: "p1", hidden: true })

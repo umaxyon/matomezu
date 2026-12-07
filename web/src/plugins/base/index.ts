@@ -200,6 +200,7 @@ export type { QuickActions, QuickPerform } from "./note"
 import type {} from "./outbox"
 import {
   AI_DRAWN_CHECK,
+  AI_FIELDS_OUTLINE_CHECK,
   AI_WRITTEN,
   BINDER_DELETE,
   BINDER_DELETE_DIALOG,
@@ -494,8 +495,12 @@ export {
   type AiDrawn,
   type AiDrawnDef,
   type AiDrawnPage,
+  type AiFieldOutline,
+  type AiFieldsOutlineDef,
+  type AiOutlinedPage,
   addPageIn,
   aiDrawnOfPage,
+  fieldItemOf,
   type NewPageArgs,
   type NewPageResult,
   NO_AI_DRAWN,
@@ -508,6 +513,7 @@ export {
   pageFieldsWay,
   pageTypeShapes,
   wholeTextFields,
+  withFieldsOutlined,
 } from "./pages"
 export {
   AFTER_SWITCH,
@@ -910,6 +916,7 @@ export const BASE = defineBuiltin(
       SHOWN_ROWS_CHECK,
       EXAMPLES_CHECK,
       AI_DRAWN_CHECK,
+      AI_FIELDS_OUTLINE_CHECK,
       SEARCH_REPLACE_CHECK,
     ],
     normalizeSteps: [VARIABLE_PAGES],
