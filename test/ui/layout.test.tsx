@@ -101,7 +101,6 @@ describe("UI マッピング", () => {
       "E211 layout no-stages: slot @matomezu/control-center:projects is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/control-center:workroom-columns is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/control-center:workroom-row-line is not opened by any placed widget",
-      "E211 layout no-stages: slot @matomezu/taskboard:project-settings-general is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/control-center:below-participants is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/control-center:picked-detail is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:one-screen is not opened by any placed widget",
@@ -198,6 +197,16 @@ describe("UI マッピング", () => {
     const without = { ...ui, dialogContextMenus: new Map() }
     expect(checkLayout(DEFAULT_LAYOUT, without, commands, screens).map(problemText)).toEqual([
       "E213 layout default: context menu @matomezu/data:row-context is not opened by any placed widget or book view",
+    ])
+  })
+
+  test("ダイアログのビューが描くと名乗ったスロット（dialogSlots）は、画面に置いたウィジェットが開かなくても開くスロットと数える", () => {
+    expect(ui.dialogSlots.get("@matomezu/taskboard:project-settings")).toEqual([
+      "@matomezu/taskboard:project-settings-general",
+    ])
+    const without = { ...ui, dialogSlots: new Map() }
+    expect(checkLayout(DEFAULT_LAYOUT, without, commands, screens).map(problemText)).toEqual([
+      "E211 layout default: slot @matomezu/taskboard:project-settings-general is not opened by any placed widget",
     ])
   })
 

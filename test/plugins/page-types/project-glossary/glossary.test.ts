@@ -185,16 +185,13 @@ test("隠れている（Off の）間は、利用者も行を書けない。On �
   expect(x.glossaries()[0]?.terms).toEqual([expect.objectContaining({ term: "語" })])
 })
 
-test("用語の行は分類ごとに並べ、分類は初めて出た順、分類の無い行は末尾、分類の中は用語の順", () => {
+test("用語の行は分類ごとに並べ、分類は初めて出た順、分類の無い行は末尾、分類の中は足した順", () => {
   const row = (term: string, category: string) => ({ id: term, term, meaning: "", category })
-  const groups = termGroupsOf(
-    [row("い", ""), row("す", "画面"), row("か", "中身"), row("あ", "画面"), row("う", "")],
-    "ja",
-  )
+  const groups = termGroupsOf([row("う", ""), row("す", "画面"), row("か", "中身"), row("あ", "画面"), row("い", "")])
   expect(groups.map(g => [g.category, g.terms.map(t => t.term)])).toEqual([
-    ["画面", ["あ", "す"]],
+    ["画面", ["す", "あ"]],
     ["中身", ["か"]],
-    ["", ["い", "う"]],
+    ["", ["う", "い"]],
   ])
 })
 
@@ -266,7 +263,7 @@ test("使わない言葉は一覧をまとめて書く: id の在る物は残し
 test("新しいプロジェクトの用語集のページの形は、今あるプロジェクトに Go の移し替え（migrate_project_glossaries.go）が足す形と同じ", () => {
   const x = world()
   // internal/storage/migrate_project_glossaries_test.go の want と同じ（名前は利用者の言語で付く）
-  expect(x.glossaries()).toEqual([
+  expect(x.glossaries() as unknown[]).toEqual([
     {
       kind: "page",
       id: expect.any(String),

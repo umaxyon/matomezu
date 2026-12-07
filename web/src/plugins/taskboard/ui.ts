@@ -7,7 +7,7 @@ import { WORKROOM_CURRENT_LINE, WORKROOM_TASK_COLUMNS } from "./current-ticket/u
 import { kit } from "./kit"
 import { MENU_ROW_ICONS } from "./menu-icons"
 import { PROJECT_LIST } from "./project-list/ui"
-import { PROJECT_SETTINGS_DIALOG } from "./project-settings"
+import { PROJECT_SETTINGS_DIALOG, PROJECT_SETTINGS_GENERAL } from "./project-settings"
 import { ProjectSettingsDialog } from "./project-settings/ui"
 import { PROJECT_INFO_FOLDER } from "./release-notes"
 import { PROJECT_INFO_ICON } from "./release-notes/ui"
@@ -30,6 +30,7 @@ export const TASKBOARD_UI = definePluginUi(TASKBOARD_PLUGIN, {
     TICKET_QUESTION_OPENER,
   ],
   dialogViews: { [PROJECT_SETTINGS_DIALOG.id]: ProjectSettingsDialog, [STORY_PROMPT_DIALOG.id]: StoryPromptDialog },
+  dialogSlots: { [PROJECT_SETTINGS_DIALOG.id]: [PROJECT_SETTINGS_GENERAL] },
   commandIcons: {
     [kit.name("project-board-show")]: MENU_ROW_ICONS.board,
     [kit.name("story-board-show")]: MENU_ROW_ICONS.board,
