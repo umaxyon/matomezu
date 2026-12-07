@@ -12,7 +12,7 @@ import { indexKeyRowsIn } from "../utils/index-key-rows"
 import { LetterImagesSchema, type LetterProps, MAIL_LETTER } from "./actions"
 import { imagesIn } from "./image-ids"
 import { LETTER_BODY_MAX, LETTER_IMAGES_MAX, LETTER_TITLE_MAX } from "./mail"
-import { MAIL, mailAdded, READS_MAILBOX_KEYS } from "./subject"
+import { MAIL, mailMade, READS_MAILBOX_KEYS } from "./subject"
 
 // 送信箱に残す、送ったレターの数
 export const OUTBOX_SENT_MAX = 200
@@ -83,7 +83,7 @@ export const MAIL_RECEIVE = kit.defineAction({
   args: ReceivedLetterArgs,
   run: (now, args, ctx) => {
     if (now !== "none") return { declined: "this takes a new mail into the mailbox: leave on out" }
-    const added = mailAdded(ctx, {
+    const added = mailMade(ctx, {
       mail: MAIL_LETTER.id,
       from: "",
       sentAt: ctx.now,

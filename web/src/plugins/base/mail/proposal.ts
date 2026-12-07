@@ -29,7 +29,7 @@ import {
   SnapshotSchema,
   unsettled,
 } from "./proposal-props"
-import { MAIL, mailAdded, readsMailSender } from "./subject"
+import { MAIL, mailMade, readsMailSender } from "./subject"
 
 export const MAIL_PROPOSAL = kit.defineMail({
   id: PROPOSAL_KIND,
@@ -166,7 +166,7 @@ export const PROPOSAL_SEND = kit.defineAction({
     for (const t of touched) snapshot[t.within] = { ...snapshot[t.within], [t.id]: before.get(t.within)?.get(t.id) }
     // 郵便の行き先に添える物: 変えるページの中の、当たる物（ページそのものは除く）
     const things = touched.filter(t => t.within === args.page && t.id !== args.page).map(t => t.id)
-    const added = mailAdded(ctx, {
+    const added = mailMade(ctx, {
       mail: MAIL_PROPOSAL.id,
       from: args.from,
       sentAt: ctx.now,

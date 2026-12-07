@@ -16,7 +16,7 @@ import type { RecordReader } from "../../../core/record-source"
 import { readerOf, sourceOf } from "../../../core/record-source"
 import { kit } from "../kit"
 import { recordPlaceKinds, SENT_BODY_MAX } from "../mail/mail"
-import { MAIL, mailAdded, mailNumbered, readsMailSender } from "../mail/subject"
+import { MAIL, mailAdded, readsMailSender } from "../mail/subject"
 import { readerIn, workroomWorkIn, workroomWorkReadsOf } from "../participant/activity"
 import { workClosedIn, workClosedReadsOf } from "../participant/worker-book-follow"
 import { WORK_KEY, WORKROOM, workroomIn } from "../participant/workroom"
@@ -171,7 +171,7 @@ export const CLOSE_REQUEST_OPEN = kit.defineAction({
     const id = ctx.newId()
     // 郵便の行き先は、閉じてよいかを尋ねる作業のレコード（スクリーンが見せる種類のときだけ。見せない種類は、利用者が開けない）
     const work = room.work
-    const mail = mailAdded(mailNumbered(ctx), {
+    const mail = mailAdded(ctx, {
       mail: CLOSE_REQUEST_MAIL.id,
       from: room.name,
       sentAt: ctx.now,
@@ -182,20 +182,16 @@ export const CLOSE_REQUEST_OPEN = kit.defineAction({
     const next: CloseRequest = {
       id,
       workroom: roomId,
-      mail: mail.next.id,
+      mail: mail.id,
       work: room.work,
       state: "asking",
       openedAt: ctx.now,
     }
-    const dropped = new Set(mail.others.map(m => m.id))
+    const dropped = new Set(mail.others.flatMap(m => (m.record === "removed" ? [m.id] : [])))
     const gone = requests.filter(r => !mails.has(r.mail) || dropped.has(r.mail))
     return {
       next,
-      others: [
-        { subject: MAIL.id, id: mail.next.id, record: mail.next },
-        ...mail.others.map(m => ({ subject: MAIL.id, ...m })),
-        ...gone.map(r => ({ subject: CLOSE_REQUEST.id, id: r.id, record: "removed" as const })),
-      ],
+      others: [...mail.others, ...gone.map(r => ({ subject: CLOSE_REQUEST.id, id: r.id, record: "removed" as const }))],
       result: { request: id },
       aiEditTickets: mail.aiEditTickets,
     }

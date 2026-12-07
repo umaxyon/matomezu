@@ -16,7 +16,7 @@ import type { ItemPage } from "../../../core/placed"
 import type { Book, StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
 import type { Mail } from "../mail/mail"
-import { MAIL, mailAdded, mailNumbered, readsMailSender } from "../mail/subject"
+import { MAIL, mailAdded, readsMailSender } from "../mail/subject"
 import { WORKROOM } from "../participant"
 import { readerIn } from "../participant/activity"
 import { workroomIn } from "../participant/workroom"
@@ -149,7 +149,7 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
     const from = workroomName(ctx, room)
     if (!first) return { declined: `the binder ${idInText(args.binder)} has no question pages` }
     if (!from) return { declined: `your workroom ${idInText(room)} is not there` }
-    const mail = mailAdded(mailNumbered(ctx), {
+    const mail = mailAdded(ctx, {
       mail: QUESTION_MAIL.id,
       from,
       sentAt: ctx.now,
@@ -159,10 +159,7 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
     if ("declined" in mail) return mail
     return {
       next,
-      others: [
-        { subject: MAIL.id, id: mail.next.id, record: mail.next },
-        ...mail.others.map(m => ({ subject: MAIL.id, ...m })),
-      ],
+      others: mail.others,
       result: { sheet: id },
       aiEditTickets: [{ book: args.book, key: id, outcome: "open" as const }, ...mail.aiEditTickets],
     }
