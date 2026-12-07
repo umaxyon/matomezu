@@ -106,7 +106,7 @@ export class Wakes {
 // 一緒に届いた幾つかの知らせは、立て直されたあとは別々に届くので、まだ結果の出ていない物には、別の通り道から届いた、文の一部の行も同じ物と見る
 function sameNotice(s: Sent, lent: Lent): boolean {
   if (s.text === lent.text && s.lent.some(l => l.id === lent.id)) return true
-  return s.state !== "delivered" && s.lent[0].line !== lent.line && `\n${s.text}\n`.includes(`\n${lent.text}\n`)
+  return s.state !== "delivered" && s.lent[0]?.line !== lent.line && `\n${s.text}\n`.includes(`\n${lent.text}\n`)
 }
 
 // readWake は、watch の 1 行を読み戻す。結果を返せる知らせ（{line, id, text}）か、番号の無い知らせ（--ack を知らない古い matomezu の、JSON の文字列）の文。読めない行は undefined
