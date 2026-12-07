@@ -104,7 +104,7 @@ function senderMark(roomId: string, participants: readonly string[], record: unk
 }
 
 // 行った者 actor の送り手の印を、読み口 read（MAIL_SENDER_SUBJECTS の種類を読める物）から引く
-export function mailSenderIn(actor: Actor, read: RecordReader): Mail["sender"] {
+function mailSenderIn(actor: Actor, read: RecordReader): Mail["sender"] {
   const roomId = workroomOfActor(actor)
   if (roomId === NO_WORKROOM) return undefined
   const participants = read.find(PARTICIPANT.id, [
