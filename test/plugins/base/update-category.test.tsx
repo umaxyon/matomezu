@@ -45,9 +45,9 @@ function renderUpdates({
       log: async () => "npm error E404",
     },
   })
-  const tell = (run: UpdateStatus["run"]) =>
+  const tell = (run: UpdateStatus["run"], state: UpdateStatus["state"] = "newer") =>
     store.setUpdateStatus({
-      state: "newer",
+      state,
       version: "0.3.0",
       latest: "0.3.1",
       checkedAt: "2026-11-22T02:00:00Z",
@@ -113,6 +113,20 @@ test("上げられなければ、その事とログとコマンドを出し、�
   act(() => tell("running"))
   act(() => tell("failed"))
   expect(within(panel()).queryByText("npm error E404")).toBeNull()
+})
+
+test("新しい版で立ったあとも、できなかった事があれば、その事とログを出す。やり直せれば消える", async () => {
+  const { panel, tell } = renderUpdates({ run: "ready" })
+  act(() => tell("failed", "current"))
+  expect(panel().textContent).toContain("最新です")
+  expect(panel().textContent).toContain("更新の途中でできなかった事があります")
+  await press("ログを見る")
+  expect(within(panel()).getByText("npm error E404")).toBeTruthy()
+  act(() => tell("running", "current"))
+  expect(within(panel()).getByRole("button", { name: "更新しています…" })).toBeTruthy()
+  act(() => tell("ready", "current"))
+  expect(within(panel()).queryByRole("button", { name: "更新する" })).toBeNull()
+  expect(panel().textContent).not.toContain("できなかった事")
 })
 
 test("常駐に頼めなければ、更新できなかったとコマンドを出す（ログは無い）", async () => {

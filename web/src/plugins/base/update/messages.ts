@@ -32,6 +32,10 @@ export const UPDATE_MESSAGES = defineMessages({
   },
   "Do not update": { en: "Do not update", ja: "更新しない" },
   "Could not update": { en: "Could not update", ja: "更新できませんでした" },
+  "Some steps of the update failed": {
+    en: "Some steps of the update failed",
+    ja: "更新の途中でできなかった事があります",
+  },
   "Show the log": { en: "Show the log", ja: "ログを見る" },
   "Could not read the log": { en: "Could not read the log", ja: "ログを読めませんでした" },
   "The log is empty": { en: "The log is empty", ja: "ログは空です" },

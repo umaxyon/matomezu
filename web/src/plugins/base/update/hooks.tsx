@@ -16,19 +16,16 @@ export const NO_UPDATE_STATUS = "none"
 export const NO_LATEST = "none"
 // まだ確かめていないときの値
 export const NOT_CHECKED = "none"
-// まだ AI に版を上げるよう頼んでいないときの値（askedAt の値）
-export const NOT_ASKED = "none"
 // 画面から版を上げられないときの値（入れた道具を見分けられない）
 export const NO_UPDATE_RUN = "none"
 
 // プラグインに渡す、新しい版の確かめの結果（ホストが渡す UpdateStatus の、無い物を名前の付いた値にした物）。
-// latest は新しい版、checkedAt は確かめた時、run は画面から版を上げる様子（ready は上げられる、running は上げている、failed は上げられなかった）
+// latest は新しい版、checkedAt は確かめた時、run は画面から版を上げる様子（ready は上げられる、running は上げている、failed は上げられなかったか、途中でできなかった事がある）
 export interface UpdateCheck {
   state: UpdateStatus["state"]
   version: string
   latest: string | typeof NO_LATEST
   checkedAt: string | typeof NOT_CHECKED
-  askedAt: typeof NOT_ASKED
   run: NonNullable<UpdateStatus["run"]> | typeof NO_UPDATE_RUN
 }
 
@@ -38,7 +35,6 @@ const checkOf = (s: UpdateStatus): UpdateCheck => ({
   version: s.version,
   latest: s.latest ?? NO_LATEST,
   checkedAt: s.checkedAt ?? NOT_CHECKED,
-  askedAt: NOT_ASKED,
   run: s.run ?? NO_UPDATE_RUN,
 })
 

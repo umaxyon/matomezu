@@ -25,7 +25,7 @@ const (
 const (
 	UpdateRunReady   = "ready"   // 上げられる
 	UpdateRunRunning = "running" // 上げている
-	UpdateRunFailed  = "failed"  // 上げられなかった（もう一度上げられる）
+	UpdateRunFailed  = "failed"  // 上げられなかったか、上げる途中でできなかった事がある（もう一度上げられる）
 )
 
 // UpdateStatus は、新しい版の確かめの結果。CheckedAt は最後に聞けた時刻（無ければ空）、Run は画面から版を上げる様子
@@ -109,12 +109,12 @@ func (h *Hub) SetUpdateRun(run UpdateRun) {
 	h.update.Run = UpdateRunReady
 }
 
-// RunUpdate は、利用者が画面で押した更新: 新しい版があれば裏で版を上げ始め、様子を全部の窓に知らせる。口が無い・新しい版が無い・もう上げているときは偽。
+// RunUpdate は、利用者が画面で押した更新: 新しい版があるか、前に上げたときにできなかった事があれば、裏で版を上げ始め、様子を全部の窓に知らせる。口が無い・上げる物が無い・もう上げているときは偽。
 // 上がれば、終わる前にこの常駐が止められて新しい版で立つ。終わってもまだこの常駐が動いていて、確かめ直しても新しい版があるなら、上げられなかったと見る
 func (h *Hub) RunUpdate() bool {
 	h.updateMu.Lock()
 	run := h.updateRun
-	if run == nil || h.update.State != UpdateNewer || h.update.Run == UpdateRunRunning {
+	if run == nil || h.update.Run == UpdateRunRunning || h.update.State != UpdateNewer && h.update.Run != UpdateRunFailed {
 		h.updateMu.Unlock()
 		return false
 	}
@@ -137,6 +137,23 @@ func (h *Hub) RunUpdate() bool {
 		h.tellUpdateStatus()
 	}()
 	return true
+}
+
+// NoteUpdateEnded は、この常駐の外で終わった matomezu update の結果を覚えて、全部の窓に知らせる（版を上げた常駐は途中で止められるので、新しい版で立った常駐が受ける）。
+// 口が無いときと、この常駐が上げている間（終わりは RunUpdate が見る）は何もしない
+func (h *Hub) NoteUpdateEnded(failed bool) {
+	run := UpdateRunReady
+	if failed {
+		run = UpdateRunFailed
+	}
+	h.updateMu.Lock()
+	if h.updateRun == nil || h.update.Run == UpdateRunRunning || h.update.Run == run {
+		h.updateMu.Unlock()
+		return
+	}
+	h.update.Run = run
+	h.updateMu.Unlock()
+	h.tellUpdateStatus()
 }
 
 // UpdateLog は、最後に版を上げたときの出力（口が無ければ空）

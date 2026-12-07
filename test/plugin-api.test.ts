@@ -521,7 +521,6 @@ test("matomezu/ui が出す名前", () => {
     "MaxButton",
     "ModalForm",
     "MultiChoices",
-    "NOT_ASKED",
     "NOT_AWAY",
     "NOT_CHECKED",
     "NOT_COMPOSING",
