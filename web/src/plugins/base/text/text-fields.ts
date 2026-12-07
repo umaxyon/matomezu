@@ -80,7 +80,11 @@ export const textNew = (): { [K in keyof TextFields]: z.ZodOptional<TextFields[K
   }
 }
 
-// キャプション（文字の装飾を読む。改行は空白にしてつなぐ）が、幅 width（px。余白は含まない）の 1 行に収まらず … で切れるか。太字の幅で測る
+// キャプション（文字の装飾を読む。改行は空白にしてつなぐ）を … で切らずに 1 行で出す文字の幅（px。余白は含まない。太字の幅で測り、切り上げる）
+export const captionFullWidth = (caption: string): number =>
+  Math.ceil(textWidth(plainOf(joinedRich(caption)), TEXT_LOOK.caption) - SLACK)
+
+// キャプションが、幅 width（px。余白は含まない）の 1 行に収まらず … で切れるか
 export const captionCut = (caption: string, width: number): boolean =>
   textWidth(plainOf(joinedRich(caption)), TEXT_LOOK.caption) > width + SLACK
 

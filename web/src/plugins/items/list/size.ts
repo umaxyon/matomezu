@@ -8,11 +8,15 @@ import {
   bodyHeight,
   bodyLines,
   captionCut,
+  captionFullWidth,
   captionTextWidth,
   clampRich,
+  NO_CUT,
+  ownedPiece,
   PLACE_LINES,
   type RichLine,
   TEXT_LOOK,
+  type TextCut,
   wrapRich,
 } from "../../base"
 import type { ListRow } from "./list"
@@ -47,7 +51,7 @@ export interface RowLayout {
   body: RichLine[] // 描く本文の行（装飾の区切りの並び。行数で切る。本文が無ければ空）
   width: number // 本文を折り返した幅（画面は本文をこの幅で描く。縦のスクロールバーが場所を取っても、狭めない）
   rule: boolean // 区切り線を引くか
-  truncated: boolean // 本文が見せる行数に収まらず、全部は出ないか
+  full: number // 本文を全部出す行数（MAX_ROW_LINES まで。本文が無ければ 0）
 }
 
 export const MAX_ROW_LINES = 50 // 行に持たせる行数の上限
@@ -100,7 +104,7 @@ export function listLayout(rows: readonly ListRow[], w: number, checklist: boole
       body: body.length > 0 && lines > 0 ? clampRich(body, lines, inner, TEXT_LOOK.body) : [],
       rule: r.props.rule && body.length > 0 && lines > 0,
       width: inner,
-      truncated: body.length > lines,
+      full: Math.min(body.length, MAX_ROW_LINES),
     }
   })
 }
@@ -110,9 +114,34 @@ export function listCaptionWidth(caption: string): number {
   return Math.max(LIST_MIN.w, captionTextWidth(caption) + 2 * (L.border + L.padX))
 }
 
-// 幅 w のリストのキャプション caption が、… で切れるか（枠と余白の内側の幅）
-export const listCaptionCut = (caption: string, w: number): boolean =>
-  caption !== "" && captionCut(caption, w - 2 * (L.border + L.padX))
+// 幅 w（ほかは size の大きさ）のリストの、文字が全部は出ない所（ビューと同じ並べ方）と、全部を出すのに要る大きさ:
+// キャプションと行のキャプションは … で切らずに出す幅、行の本文は全部出す行数
+export function listTextCut(caption: string, rows: readonly ListRow[], size: Size, checklist: boolean): TextCut {
+  const frame = 2 * (L.border + L.padX)
+  const rowSides = size.w - textWidthOf(size.w, checklist)
+  const layout = listLayout(rows, size.w, checklist)
+  const captions = [
+    ...(caption !== "" && captionCut(caption, size.w - frame)
+      ? [{ part: "caption", w: captionFullWidth(caption) + frame }]
+      : []),
+    ...rows.flatMap(r =>
+      r.props.caption !== "" && captionCut(r.props.caption, size.w - rowSides)
+        ? [{ part: ownedPiece(r.id, "caption"), w: captionFullWidth(r.props.caption) + rowSides }]
+        : [],
+    ),
+  ]
+  const bodies = rows.flatMap((r, i) => {
+    const one = layout[i]
+    return one && one.full > one.lines ? [{ part: ownedPiece(r.id, "body"), lines: one.full }] : []
+  })
+  if (captions.length + bodies.length === 0) return NO_CUT
+  const w = Math.max(0, ...captions.map(c => c.w))
+  return {
+    parts: [...captions.map(c => c.part), ...bodies.map(b => b.part)],
+    ...(w > size.w ? { w } : {}),
+    ...(bodies.length > 0 ? { lines: Object.fromEntries(bodies.map(b => [b.part, b.lines])) } : {}),
+  }
+}
 
 // 置いたときの幅: キャプションが見える幅（listCaptionWidth）と、LIST_SIZE の幅の大きい方
 export const placedListWidth = (caption: string): number => Math.max(LIST_SIZE.w, listCaptionWidth(caption))

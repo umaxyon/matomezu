@@ -6,7 +6,7 @@
 import { z } from "zod"
 import type { ShapeEditArgs } from "../../../plugin-api"
 import { captionBodyText, textProps } from "../../base"
-import { captionWidthOf } from "./areas"
+import { captionWidthOf, dataTextCut } from "./areas"
 import { settleAxes } from "./axes"
 import { kit } from "./kit"
 import { type Table, TableSchema } from "./table"
@@ -232,6 +232,7 @@ export const DATA = kit.defineShape({
   themeProp: "theme", // 個別のテーマ（この形だけ別のテーマで描く）
   captionProp: "caption", // キャプション（変わったら見える幅まで広げる）
   captionWidth: data => captionWidthOf(data.props.caption),
+  truncatedOf: (data, size) => dataTextCut(data.props, size), // 文字が全部は出ない所と要る大きさ（areas.ts）
   toolbox: true,
   props: DataPropsSchema,
   content: { table: TableSchema },

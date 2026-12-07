@@ -1,6 +1,7 @@
 // AI に見せる、文字が全部は出ない物（read_page に添える truncated）: … で切ったキャプションや本文と、高さに収まらず出さない本文。
 // ページのタイプのプレゼンテーションの aiTruncated が決める（無ければ添えない）。置いたアイテムで描くプレゼンテーション（紙など）は itemAiTruncated を使う。
-// 物の中の切れた所は、検索単位の名前（形の定義の search の piece。キャプションは項目の名前、箱はブロックの id など）で答える
+// 物の中の切れた所は、検索単位の名前（形の定義の search の piece。キャプションは項目の名前、箱はブロックの id など）で答える。
+// 全部を出すのに要る大きさも添える（直す操作にそのまま渡す値: 形の外の幅 w・高さ h と、リストの行の本文の行数 lines）
 
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
 import type { ShapeData } from "../../../core/def/item"
@@ -8,16 +9,26 @@ import type { Size } from "../../../core/geom"
 import { type ItemPage, walkShapes } from "../../../core/placed"
 import { NO_SHAPE_DEF, NO_SIZE, placedSize, shapeDefOf } from "./placed"
 
-// 文字が全部は出ない物 1 つ: 物の id と、その中の切れた所（検索単位の名前。上から）
-export interface AiTruncated {
+// 形 1 つの、文字が全部は出ない所と、全部を出すのに要る大きさ（大きさを変えて出せる物だけ。今より大きい値だけ）
+export interface TextCut {
+  parts: readonly string[] // 切れた所（検索単位の名前。上から）
+  w?: number // 要る外の幅（キャプションや 1 行のブロックを … で切らずに出す）
+  h?: number // 要る外の高さ（今の幅で、本文を全部出す。横向きの形のキャプションも）
+  lines?: Readonly<Record<string, number>> // リストの行（本文の検索単位の名前）ごとの、要る本文の行数
+}
+
+// 切れた所が無い
+export const NO_CUT: TextCut = { parts: [] }
+
+// 文字が全部は出ない物 1 つ: 物の id と、その中の切れた所と要る大きさ
+export interface AiTruncated extends TextCut {
   id: string
-  parts: readonly string[]
 }
 
 declare module "../../../core/catalog" {
   interface ShapeItemExtras<D extends ShapeData = ShapeData> {
-    // 大きさ size で描いた形 item の中の、文字が全部は出ない所（検索単位の名前。ビューと同じ計算で）
-    truncatedOf?(item: D, size: Size): readonly string[]
+    // 大きさ size で描いた形 item の中の、文字が全部は出ない所と要る大きさ（ビューと同じ計算で）
+    truncatedOf?(item: D, size: Size): TextCut
   }
   interface PresentationExtras {
     // ページ page の、文字が全部は出ない物（無ければ添えない）
@@ -43,7 +54,7 @@ export function itemAiTruncated(catalog: CoreCatalog, page: ItemPage): AiTruncat
     const def = shapeDefOf(catalog, shape.item)
     const size = placedSize(catalog, shape)
     if (def === NO_SHAPE_DEF || !def.truncatedOf || size === NO_SIZE) return []
-    const parts = def.truncatedOf(shape, size)
-    return parts.length > 0 ? [{ id: shape.id, parts }] : []
+    const cut = def.truncatedOf(shape, size)
+    return cut.parts.length > 0 ? [{ id: shape.id, ...cut }] : []
   })
 }

@@ -141,7 +141,7 @@ test("アンサー控えの全文（aiFull）は、写したページを read_pa
   expect(fulls.matomezuAiFulls("@matomezu/base:mail", JSON.stringify([receipt]))).toBe("null")
 })
 
-test("紙のページは、文字が全部は出ない物（キャプションは項目の名前、箱はブロックの id）と、描いた色（既定と違う形だけ）も答える", () => {
+test("紙のページは、文字が全部は出ない物（キャプションは項目の名前、箱はブロックの id。要る大きさも）と、描いた色（既定と違う形だけ）も答える", () => {
   const long = "とても長い文字がここに続いていて、この狭い形の中には決して収まりきらない"
   const flowBox = (id: string, x: number) => ({ ...box(id, x), item: FLOW_BOX })
   const page = testPage(FLOWCHART, "q", {
@@ -155,8 +155,8 @@ test("紙のページは、文字が全部は出ない物（キャプション�
   } as never)
   const look = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), ""))
   expect(look.truncated).toEqual([
-    { id: "a", parts: ["a-b0", "a-b1", "a-b2"] },
-    { id: "s", parts: ["caption"] },
+    { id: "a", parts: ["a-b0", "a-b1", "a-b2"], h: 672 },
+    { id: "s", parts: ["caption"], w: 510 },
   ])
   expect(Object.keys(look.colors.defaults)).toEqual([FLOW_BOX, "@matomezu/shape:shape-rounded"])
   expect(look.colors.shapes).toEqual({ b: { fill: "#ff0000", text: "#ffffff", line: expect.anything() } })

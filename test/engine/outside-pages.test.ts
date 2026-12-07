@@ -1,4 +1,4 @@
-// 常駐のエンジンが、ブックの外のページ（どのブックにも入っていないページ）の行を受けたときの読み方と、編集ロック・ずらした知らせ。
+// 常駐のエンジンが、ブックの外のページ（どのブックにも入っていないページ）の行を受けたときの読み方と、編集ロック・ずらした知らせ・新しく切れた文字の知らせ。
 // 外のページは、テストの用意として書庫の表に直に置く（作るアクションは通さない）
 
 import { expect, test } from "bun:test"
@@ -82,6 +82,22 @@ test("ブックの外の可変ページの中身をずらしたら、ブック�
   expect(unmarked(out.notice ?? "")).toBe(
     "The contents of a variable page were shifted by whole papers, so every position there changed (page x1 by 1 paper(s) right and 1 down); read_page before using positions.",
   )
+})
+
+test("AI の操作で文字が全部は出なくなった物を、要る大きさを添えて知らせる（前から切れていた物と、人の操作では知らせない）", () => {
+  const long = "とても長い文字がここに続いていて、この狭い箱の中には決して収まりきらない"
+  const page = drawingPage("x1", {
+    title: "外",
+    items: [
+      { id: "a", item: BOX, x: 100, y: 100, w: 200, h: 200, props: {}, blocks: [{ id: "t", text: long }] },
+      { id: "b", item: BOX, x: 400, y: 100, w: 64, h: 30, props: {}, blocks: [{ id: "u", text: long }] },
+    ],
+  })
+  const shrink = [{ action: "@matomezu/paper:item-resize", args: { item: "a", w: 80, h: 30 }, on: { page: "x1" } }]
+  expect(unmarked(performOn(shrink, { actor: AI }, [page]).notice ?? "")).toBe(
+    'Some text is no longer shown whole (… or left out), with the size that shows it all (w, h; lines for list rows): page x1: [{"id":"a","parts":["t"],"h":190}].',
+  )
+  expect(performOn(shrink, {}, [page]).notice).toBeUndefined()
 })
 
 test("常駐のエンジンは、ブックの外の読めないページ（読めない物のフォルダへ移す前）を書庫に入れない: 宛先にすると no-page、書庫が対象のアクションは木の決まりが破れて見えるので断る", () => {

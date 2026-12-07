@@ -178,10 +178,14 @@ type placedShape struct {
 	H  float64 `json:"h"`
 }
 
-// truncatedText は、文字が全部は出ない物と、その中の切れた所（検索単位の名前）
+// truncatedText は、文字が全部は出ない物と、その中の切れた所（検索単位の名前）と、全部を出すのに要る大きさ
+// （外の幅 w・高さ h と、リストの行の本文の検索単位の名前ごとの行数 lines。大きさを変えて出せて、今より大きい物だけ）
 type truncatedText struct {
-	ID    string   `json:"id"`
-	Parts []string `json:"parts"`
+	ID    string         `json:"id"`
+	Parts []string       `json:"parts"`
+	W     *float64       `json:"w,omitempty"`
+	H     *float64       `json:"h,omitempty"`
+	Lines map[string]int `json:"lines,omitempty"`
 }
 
 func (p placedShape) id() string   { return p.ID }

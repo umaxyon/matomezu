@@ -19,6 +19,7 @@ import {
   richWidth,
   wrapRich,
 } from "./rich"
+import { SLACK } from "./text"
 import { type Align, AlignSchema, bodyText, PLACE_CAPTION, TEXT_LOOK } from "./text-fields"
 
 const L = TEXT_LOOK
@@ -136,6 +137,12 @@ export function blocksLayout(
     if (cut) truncated.push(b.id)
   }
   return { blocks: laid, rules, height: y, truncated }
+}
+
+// 1 行のブロック b を … で切らずに出す列の幅（px）。ブロックの幅を持てば、中を広げても列は広がらないので null
+export function singleBlockWidth(b: BlockLook): number | null {
+  if (b.lines !== "single" || b.width !== undefined) return null
+  return Math.ceil(richWidth(joinedRich(b.text), L.body) - SLACK)
 }
 
 // ブロックを全部出したときの並びの高さ（中の幅 inner で折り返す。ブロックが無ければ 0）
