@@ -12,6 +12,19 @@ export const QUESTION_MESSAGES = defineMessages({
   Recommended: { en: "Recommended", ja: "推し" },
   "Other answer or note": { en: "Other answer or note", ja: "ほかの答え・補足" },
   "Close without answering": { en: "Close without answering", ja: "答えずに閉じる" },
+  "🐦 You asked the AI to fix this. You can answer when it is fixed": {
+    en: "🐦 You asked the AI to fix this. You can answer when it is fixed",
+    ja: "🐦 AI に直しを頼んでいます。直し終わるまで答えられません",
+  },
+  "Stop asking": { en: "Stop asking", ja: "頼むのをやめる" },
+  "⚠ A choice you picked is gone. Pick again": {
+    en: "⚠ A choice you picked is gone. Pick again",
+    ja: "⚠ 選んでいた選択肢が無くなりました。選び直してください",
+  },
+  "⚠ Pick again": {
+    en: "⚠ Pick again",
+    ja: "⚠ 選び直してください",
+  },
   Back: { en: "Back", ja: "戻る" },
   Next: { en: "Next", ja: "次へ" },
   "Check your answers": { en: "Check your answers", ja: "答えを確かめる" },

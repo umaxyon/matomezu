@@ -1,15 +1,16 @@
-// クエスチョンのスニペット: 写させる文を 1 つずつ枠に入れ、見出し（あれば）と、文と［コピー］を並べる。文は文字どおりに見せて写す（\n も改行にしない）
-import { CopyButton, EmojiText } from "../../../base/ui"
+// クエスチョンのスニペット: 写させる文を 1 つずつ枠に入れ、見出し（あれば）と、文と［コピー］を並べる。文は文字どおりに見せて写す（\n も改行にしない）。
+// id を持つスニペットには、鳥の道具で伝言やマークを付けられる
+import { CopyButton, EmojiText, useAnchorRef } from "../../../base/ui"
 import type { QuestionSnippets } from "../fields"
 import styles from "./Snippets.module.css"
 
 export function Snippets({ snippets }: { snippets: QuestionSnippets }) {
+  const anchor = useAnchorRef()
   if (snippets.length === 0) return null
   return (
     <div className={styles.snippets}>
       {snippets.map((s, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: スニペットは id を持たず、AI が直すときは丸ごと替わる
-        <section key={i} className={styles.snippet}>
+        <section key={s.id ?? i} ref={s.id === undefined ? undefined : anchor(s.id)} className={styles.snippet}>
           {s.label && (
             <h3 className={styles.label}>
               <EmojiText text={s.label} />

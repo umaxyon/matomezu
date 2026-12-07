@@ -243,11 +243,14 @@ export {
   WriteMailIcon,
 } from "./mail/ui"
 export {
+  type CompactAnchor,
   CompactMarkdown,
   MARKDOWN_PANE_MODE_ICONS,
   MarkdownDocumentView,
   type MarkdownRead,
   markdownDocumentOnSkin,
+  renderedRanges,
+  renderedSpan,
   useMarkdownDocument,
   useMarkdownRead,
 } from "./markdown/ui"

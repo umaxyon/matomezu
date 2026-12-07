@@ -297,6 +297,7 @@ export {
   shapeThemeFits,
   sheetShapes,
   sheetsOfShape,
+  sheetTakesAnswers,
   shownBackyardsOf,
   shownRects,
   sizedTo,
