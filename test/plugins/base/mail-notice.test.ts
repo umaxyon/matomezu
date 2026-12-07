@@ -1,16 +1,17 @@
-// 答えを待つ郵便の知らせ（参加者リストの封筒）に出す郵便: 吹き出しで答える種類は答えるまで、行き先で答える種類（クエスチョン郵便）は行き先を見るまで
+// 答えを待つ郵便の知らせ（参加者リストの封筒）に出す物: 答えを待つ郵便は答えるまで（行き先を見ても出す）。郵便が消えても、答えている途中のシートは出す
 import { expect, test } from "bun:test"
 import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import { ANSWER_SHEET, type AnswerSheet } from "../../../web/src/plugins/base/answer-sheet"
 import { QUESTION_MAIL } from "../../../web/src/plugins/base/answer-sheet/question-mail"
 import { CLOSE_REQUEST, CLOSE_REQUEST_MAIL, type CloseRequest } from "../../../web/src/plugins/base/close-request"
-import { awaitingMailsFrom, awaitsUserReadsOf, shownInNotice } from "../../../web/src/plugins/base/mail/awaits"
+import {
+  awaitingMailsFrom,
+  awaitingWithoutMailFrom,
+  awaitsUserReadsOf,
+} from "../../../web/src/plugins/base/mail/awaits"
 import type { Mail } from "../../../web/src/plugins/base/mail/mail"
 import { MAIL_PROPOSAL } from "../../../web/src/plugins/base/mail/proposal"
 import { CORE_CATALOG } from "../../support"
-
-// 吹き出しで答えるボタン（スロット mail-actions のウィジェット）がある種類
-const ANSWERS_IN_NOTICE: ReadonlySet<string> = new Set([MAIL_PROPOSAL.id, CLOSE_REQUEST_MAIL.id])
 
 const sheet = (state: AnswerSheet["state"]): AnswerSheet => ({
   id: "s1",
@@ -54,12 +55,12 @@ const noticed = (m: Mail, s: AnswerSheet["state"] | "gone") => {
     readerOf(CORE_CATALOG, sourceOf(records), awaitsUserReadsOf(CORE_CATALOG)),
     [m],
     "w1",
-  ).filter(x => shownInNotice(x, k => ANSWERS_IN_NOTICE.has(k))).length
+  ).length
 }
 
 test.each([
   ["クエスチョン郵便: 答えている途中で、行き先を見ていない", question(false), "answering", 1],
-  ["クエスチョン郵便: 答えている途中で、行き先を見た", question(true), "answering", 0],
+  ["クエスチョン郵便: 答えている途中で、行き先を見た", question(true), "answering", 1],
   ["クエスチョン郵便: 郵便箱で見たが、行き先を見ていない", seen(question(false)), "answering", 1],
   ["クエスチョン郵便: サブミットした（シートが無い）", question(false), "gone", 0],
   [
@@ -80,4 +81,23 @@ test.each([
   ],
 ] as const)("%s", (_, m, s, count) => {
   expect(noticed(m, s)).toBe(count)
+})
+
+// 郵便箱 mailbox のときの、ワークルーム workroom の郵便の無い答え待ち（シート s1 の状態は state）
+const withoutMail = (mailbox: readonly Mail[], state: AnswerSheet["state"], workroom = "w1") =>
+  awaitingWithoutMailFrom(
+    CORE_CATALOG,
+    readerOf(CORE_CATALOG, sourceOf({ [ANSWER_SHEET.id]: { s1: sheet(state) } }), awaitsUserReadsOf(CORE_CATALOG)),
+    mailbox,
+    workroom,
+  )
+
+test("クエスチョン郵便が消えても、答えている途中のシートは、問うたワークルームの答え待ちに出て、バインダを開く", () => {
+  expect(withoutMail([], "answering")).toEqual([{ id: "s1", workroom: "w1", book: "b1", binder: "q" }])
+  expect(withoutMail([], "answering", "w2")).toEqual([])
+})
+
+test("クエスチョン郵便が在るシート・答え終えたシートは、郵便の無い答え待ちに出ない", () => {
+  expect(withoutMail([question(false)], "answering")).toEqual([])
+  expect(withoutMail([], "cancelled")).toEqual([])
 })
