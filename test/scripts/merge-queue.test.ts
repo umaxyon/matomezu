@@ -293,6 +293,11 @@ test("表のファイルを、テストが流すコードが読まない", () =>
       "scripts/integration.ts AGENT.md",
       "scripts/integration.ts folder",
       "scripts/integration.ts shiteki-kaizen.md",
+      // 用語集の md の書き出しと、その名前との照合（中身は読まない）
+      "scripts/integration.ts glossary.md",
+      "scripts/glossary-export.ts glossary.md",
+      // 仮のリポジトリに作るフォルダ
+      "test/scripts/glossary-export.test.ts folder",
     ].sort(),
   )
 })
