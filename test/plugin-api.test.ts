@@ -370,6 +370,7 @@ test("matomezu が出す名前", () => {
     "shapesOf",
     "shapesText",
     "sheetShapes",
+    "sheetTakesAnswers",
     "sheetsOfShape",
     "shownBackyardsOf",
     "shownPageId",

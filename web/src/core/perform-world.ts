@@ -1,5 +1,6 @@
 // 世界（World）から対象を選んでアクションを行い、変わった物だけの形にする。行う前の問い（permittedIn）も同じ対象の選び方で
 
+import type { Actor } from "./actor"
 import { type Annotation, type Annotations, type PageAnnotations, prune, type RecordAnnotations } from "./annotation"
 import { pagesOf } from "./book"
 import type { CoreCatalog } from "./core-catalog"
@@ -14,7 +15,7 @@ import {
   type RefreshRequest,
   takesBook,
 } from "./def/action"
-import type { FollowedEntryChange, FollowedSent, OwnedHostMessage } from "./def/follow-step"
+import type { FollowedEntryChange, FollowedSentAnnotation, OwnedHostMessage } from "./def/follow-step"
 import type { SentPayload } from "./def/payload"
 import { shownToAI } from "./def/subject"
 import { placeOf } from "./entries"
@@ -223,25 +224,42 @@ function withRecipientsKept(
   const action = given.catalog.actions.get(id)
   if (!action) return done
   const ctx = { ...given, ...inputsOf(world) }
-  const sent = [
-    ...sentAnnotations(given.catalog, world.annotations, done.annotations ?? {}).map(s => ({
-      ...s,
-      on: { page: s.page },
-    })),
-    ...(done.recordAnnotations ?? []).flatMap(c => {
-      const key = recordKey(c)
-      const was = { [key]: world.recordAnnotations?.(c.subject, c.id) ?? [] }
-      return sentAnnotations(given.catalog, was, { [key]: c.annotations }).map(s => ({
-        ...s,
-        on: { subject: c.subject, record: c.id },
-      }))
-    }),
-  ]
+  const sent = sentIn(given.catalog, world, done, given.actor)
   for (const { workroom, annotation, on } of sent) {
     const permission = brokenRecipient(ctx, action, { workroom, annotation, on })
     if (permission) return { ok: false, reason: "denied", permission }
   }
   return done
+}
+
+// 行った者 by が行った結果 done のうち、送り先を持つアノテーション（ページの物もレコードの物も）を足した・送り直した・送り先を変えた物（世界 world は行う前）。
+// keepsRecipient にかける物と、送ったアノテーションを見るフォローステップに渡す物は、これで同じ物にする
+function sentIn(
+  catalog: CoreCatalog,
+  world: World,
+  done: { annotations?: Annotations; recordAnnotations?: readonly RecordAnnotationsChange[] },
+  by: Actor,
+): FollowedSentAnnotation[] {
+  const onPages = sentAnnotations(catalog, world.annotations, done.annotations ?? {}).map(s => {
+    const folder = placeOf(world.folders, s.page)?.holder.id
+    return {
+      by,
+      workroom: s.workroom,
+      annotation: s.annotation,
+      on: { page: s.page, ...(folder !== undefined ? { folder } : {}) },
+    }
+  })
+  const onRecords = (done.recordAnnotations ?? []).flatMap(c => {
+    const key = recordKey(c)
+    const was = { [key]: world.recordAnnotations?.(c.subject, c.id) ?? [] }
+    return sentAnnotations(catalog, was, { [key]: c.annotations }).map(s => ({
+      by,
+      workroom: s.workroom,
+      annotation: s.annotation,
+      on: { subject: c.subject, record: c.id },
+    }))
+  })
+  return [...onPages, ...onRecords]
 }
 
 // レコードの種類と id の鍵
@@ -355,19 +373,12 @@ function performOnRecord(
   if (!done.ok) return done
   const next = (done.next as RecordAnnotations).annotations
   if (next === annotations) return { ok: true, result: done.result }
-  const key = recordKey({ subject, id: recordId })
-  const sent = sentAnnotations(ctx.catalog, { [key]: annotations }, { [key]: next }).map(s => ({
-    by: ctx.actor,
-    workroom: s.workroom,
-    annotation: s.annotation,
-    on: { subject, record: recordId },
-  }))
   const out = {
     ok: true as const,
     result: done.result,
     recordAnnotations: [{ subject, id: recordId, annotations: next }],
   }
-  return withSentFollowed(world, ctx, id, out, sent)
+  return withSentFollowed(world, ctx, id, out, sentIn(ctx.catalog, world, out, ctx.actor))
 }
 
 // アノテーションが対象のアクション id の結果 out に、送ったアノテーション sent にフォローステップを応じさせた変わりを足す（応じるステップが無ければ out のまま）
@@ -376,7 +387,7 @@ function withSentFollowed(
   ctx: ActionContext,
   id: string,
   out: Extract<PerformedIn, { ok: true }>,
-  sent: readonly FollowedSent[],
+  sent: readonly FollowedSentAnnotation[],
 ): PerformedIn {
   if (sent.length === 0) return out
   const after: World = { ...world, annotations: { ...world.annotations, ...out.annotations } }
@@ -429,14 +440,8 @@ function performed(
     if (!done.ok) return done
     const next = (done.next as PageAnnotations).annotations
     if (next === annotations) return { ok: true, result: done.result }
-    const folder = placeOf(world.folders, at.page)?.holder.id
-    const sent = sentAnnotations(ctx.catalog, world.annotations, { [at.page]: next }).map(s => ({
-      by: ctx.actor,
-      workroom: s.workroom,
-      annotation: s.annotation,
-      on: { page: at.page, ...(folder !== undefined ? { folder } : {}) },
-    }))
-    return withSentFollowed(world, ctx, id, { ok: true, result: done.result, annotations: { [at.page]: next } }, sent)
+    const out = { ok: true as const, result: done.result, annotations: { [at.page]: next } }
+    return withSentFollowed(world, ctx, id, out, sentIn(ctx.catalog, world, out, ctx.actor))
   }
   if (target === "page") {
     const at = targetPageIn(world, on)
@@ -727,7 +732,7 @@ function withFollowed(
   source: RecordSource,
   changes: readonly RecordChange[],
   entries: readonly FollowedEntryChange[] = [],
-  sent: readonly FollowedSent[] = [],
+  sent: readonly FollowedSentAnnotation[] = [],
 ): FollowedIn | Exclude<PerformedIn, { ok: true }> {
   const followed = action
     ? followChanges(ctx, action, source, changes, entries, sent)

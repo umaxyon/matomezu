@@ -36,6 +36,10 @@ export function answerAssets(catalog: CoreCatalog, pageType: string, answer: unk
 // シート sheet が、利用者の答えを待っているか（答えている途中か）
 export const sheetAwaits = (sheet: Pick<AnswerSheet, "state">): boolean => sheet.state === "answering"
 
+// シート sheet に、利用者が答えを書け、サブミットできるか（答えている途中で、問うた AI に直しを頼んでいない）
+export const sheetTakesAnswers = (sheet: Pick<AnswerSheet, "state" | "fixRequested">): boolean =>
+  sheetAwaits(sheet) && sheet.fixRequested !== true
+
 // 参加した AI に添える、ワークルーム workroom が開いて答えを待つシートの文（読み口 read から。無ければ undefined）
 function awaitingSheetsText(workroom: string, read: RecordReader): string | undefined {
   const lines = read.find(kit.name("answer-sheet"), [{ key: "workroom", eq: workroom }]).flatMap(r => {

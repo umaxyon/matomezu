@@ -3,7 +3,7 @@
 
 import { expect, test } from "bun:test"
 import { z } from "zod"
-import { type Actor, USER } from "../../../web/src/core/actor"
+import { type Actor, PAIRED_HOST, USER, VISITOR } from "../../../web/src/core/actor"
 import { assetsInUse } from "../../../web/src/core/assets"
 import type { CoreCatalog } from "../../../web/src/core/core-catalog"
 import { TRASH_ID } from "../../../web/src/core/folders"
@@ -73,7 +73,7 @@ function world() {
     args: unknown,
     on?: { record: string } | { book: string } | { page: string },
   ) => {
-    const done = performIn(w, `@matomezu/base:${action}`, args, on, {
+    const done = performIn(w, action.startsWith("@") ? action : `@matomezu/base:${action}`, args, on, {
       catalog: CATALOG,
       controlCenter: BUILTIN_CONTROL_CENTER as never,
       lang: "ja",
@@ -575,15 +575,14 @@ test("直しを頼まれていても、問うた AI が変えられるのはペ�
   expect(t.act(t.ai, "page-update", { title: "AI" }, { page: "q1" })).toMatchObject(denied)
 })
 
-test("直し終わったと告げると下り、また答えられる。告げられるのは問うた AI と利用者だけで、頼まれていなければ断る", () => {
+test("直し終わったと告げると下り、また答えられる。告げられるのは問うた AI と利用者だけ（ほかの AI・ビジター・ペアリングしたホストは断る）で、頼まれていなければ断る", () => {
   const t = world()
   const id = t.open().result?.sheet as string
   expect(t.act(t.ai, "answer-sheet-fixed", {}, { record: id })).toMatchObject(refused)
   askFix(t, id)
   const other = t.act(USER, "workroom-add", { name: "梅", bird: "inko" }).result?.workroom as string
-  expect(t.act({ kind: "ai", workroom: { id: other } }, "answer-sheet-fixed", {}, { record: id })).toMatchObject(
-    refused,
-  )
+  for (const actor of [{ kind: "ai", workroom: { id: other } } as const, VISITOR, PAIRED_HOST])
+    expect(t.act(actor, "answer-sheet-fixed", {}, { record: id }).ok).toBe(false)
   expect(t.act(t.ai, "answer-sheet-fixed", {}, { record: id }).ok).toBe(true)
   expect(t.sheet(id).fixRequested).toBeUndefined()
   expect(t.answer(id, "q1", "a").ok).toBe(true)

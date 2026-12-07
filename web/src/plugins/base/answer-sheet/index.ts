@@ -4,7 +4,7 @@
 // クエスチョンのページは AI だけが書く（利用者は作れず、名前・中身も変えられない。置き場所だけ動かせる）。答えの形を書いたタイプは AI 書きのタイプ（pages/ai-written.ts）で、
 // 作る・中身を変えるは認可ステップ ai-written が、名前を変える・1 枚だけ消すは question-by-ai が守る（answering-binder と question-by-ai は permission.ts）
 import { z } from "zod"
-import { isAI, NO_WORKROOM, workroomOfActor } from "../../../core/actor"
+import { isAI, isUser, NO_WORKROOM, workroomOfActor } from "../../../core/actor"
 import { findBinder, NO_BINDER, pagesIn } from "../../../core/book"
 import type { CoreCatalog, IrreversibleTypeDef } from "../../../core/core-catalog"
 import type { ActionContext } from "../../../core/def/action"
@@ -24,7 +24,7 @@ import { indexKeyRowsIn } from "../utils/index-key-rows"
 import { withBook } from "../utils/with-book"
 import { QUESTION_MAIL, type QuestionMailProps, questionMailOf } from "./question-mail"
 import { ANSWER_RECEIPT, type AnswerReceipt, type SentAnswer } from "./receipt"
-import { ANSWER_SHEET, type AnswerSheet, answerAssets } from "./sheet"
+import { ANSWER_SHEET, type AnswerSheet, answerAssets, sheetTakesAnswers } from "./sheet"
 
 export { FOLLOW_FIX_REQUEST } from "./fix-request"
 export { ANSWERING_BINDER, QUESTION_BY_AI } from "./permission"
@@ -41,7 +41,7 @@ export {
   NO_ASKED_PAGES,
   type SheetOrReceipt,
 } from "./receipt"
-export { ANSWER_SHEET, type AnswerSheet } from "./sheet"
+export { ANSWER_SHEET, type AnswerSheet, sheetTakesAnswers } from "./sheet"
 
 declare module "../../../core/catalog" {
   interface PageTypeExtras {
@@ -204,7 +204,7 @@ export const ANSWER_SHEET_ANSWER = kit.defineAction({
             ? "name the answer sheet with on.record"
             : `the sheet ${idInText(now.id)} is ${now.state}, not answering`,
       }
-    if (sheet.fixRequested) return { declined: FIX_REQUESTED }
+    if (!sheetTakesAnswers(sheet)) return { declined: FIX_REQUESTED }
     const found = sheetPages(ctx, sheet, args.book)
     if ("declined" in found) return found
     const page = found.pages.find(p => p.id === args.page)
@@ -275,7 +275,7 @@ export const ANSWER_SHEET_SETTLE = kit.defineAction({
       return { declined: `the question of the sheet is in book ${idInText(sheet.book)}, not ${idInText(args.book)}` }
     const name = workroomName(ctx, sheet.workroom)
     const closed = { subject: ANSWER_SHEET.id, book: sheet.book, key: sheet.id, outcome: "closed" as const }
-    if (args.outcome === "submitted" && sheet.fixRequested) return { declined: FIX_REQUESTED }
+    if (args.outcome === "submitted" && !sheetTakesAnswers(sheet)) return { declined: FIX_REQUESTED }
     if (args.outcome === "cancelled")
       return {
         next: library,
@@ -371,8 +371,8 @@ export const ANSWER_SHEET_FIXED = kit.defineAction({
   args: z.strictObject({}),
   run: (now, _args, ctx) => {
     if (now === "none") return { declined: "name the answer sheet with on.record" }
-    if (isAI(ctx.actor) && workroomOfActor(ctx.actor) !== now.workroom)
-      return { declined: "only the AI that asked can say it is fixed" }
+    if (!isUser(ctx.actor) && !(isAI(ctx.actor) && workroomOfActor(ctx.actor) === now.workroom))
+      return { declined: "only the user and the AI that asked can say it is fixed" }
     const sheet = answering(now)
     if (!sheet) return { declined: `the sheet is ${now.state}, not answering` }
     if (!sheet.fixRequested) return { declined: "the user has not asked to fix the question" }

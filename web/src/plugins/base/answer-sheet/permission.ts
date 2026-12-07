@@ -15,7 +15,7 @@ import { ANSWER_SHEET } from "./sheet"
 const pageIds = (binder: BinderEntry): string => binder.lineup.map(p => p.id).join("\n")
 
 // 直しを頼まれている間に、問うた AI が直してよいページの変わり p か（ページのタイプのフィールド fields だけ。名前・紙・設定とアイテム（図）は変えない）
-const fixes = (p: PageChange, fields: readonly string[]): boolean =>
+const onlyFieldsChanged = (p: PageChange, fields: readonly string[]): boolean =>
   p.change === "changed" && p.items.length === 0 && p.fields.every(f => fields.includes(f))
 
 // 確かめ c が、利用者が答えているシートのクエスチョンを、そのブックから無くして（ゴミ箱に入れる・消す・ほかへ動かす）いないか。
@@ -40,7 +40,7 @@ function keepsAnswering(c: PermissionCheck, input: PermissionInput): boolean {
     const fields = Object.keys((sheet && input.catalog.pageTypes.get(sheet.pageType)?.fields) ?? {})
     return before.lineup.every(p => {
       const change = changed.get(p.id)
-      return change === undefined || (asked && fixes(change, fields))
+      return change === undefined || (asked && onlyFieldsChanged(change, fields))
     })
   })
 }

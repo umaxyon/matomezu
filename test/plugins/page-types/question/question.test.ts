@@ -572,7 +572,7 @@ test("owner を省けば今の作業のブックに、workroom ならワーク�
   expect(act(ai, ASK, { title: "説明つき", questions: [{ ...NAME, detail }] })).toMatchObject({ ok: false })
 })
 
-test("利用者が問うたワークルーム宛ての伝言をクエスチョンのページに付けると、直しを頼んだことになり、問うた AI は質問文と選択肢を直してから直し終わったと告げられる", () => {
+test("直しを頼まれている間、問うた AI はクエスチョンのフィールドを直し、直し終わったと告げるのを 1 回のバルクで行える", () => {
   const { act, bulk, ai, room, book, sheet } = world()
   const asked = act(ai, ASK, { title: "相談", questions: [ONE, NAME] }).result as {
     book: string

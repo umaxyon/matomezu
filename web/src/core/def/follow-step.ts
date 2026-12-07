@@ -103,7 +103,7 @@ export interface SentAnnotationsWatch {
 
 // 応じる、送ったアノテーション 1 つ: 送った者 by（アクションを行った者）と、送り先のワークルーム workroom と、送った後のアノテーション annotation と、付いている所 on
 // （ページなら、そのページと、ページを直に入れているフォルダ folder（ブックかバインダ。どこにも入っていなければ無い）。レコードなら種類と id）
-export interface FollowedSent {
+export interface FollowedSentAnnotation {
   by: Actor
   workroom: string
   annotation: Annotation
@@ -116,8 +116,8 @@ export interface SentFollowStepDef {
   watches: SentAnnotationsWatch
   writes: readonly SubjectId[]
   backyards?: readonly string[]
-  reads?(change: FollowedSent, catalog: CoreCatalog): readonly RecordRead[]
-  follow(change: FollowedSent, ctx: FollowContext): FollowOut
+  reads?(change: FollowedSentAnnotation, catalog: CoreCatalog): readonly RecordRead[]
+  follow(change: FollowedSentAnnotation, ctx: FollowContext): FollowOut
 }
 
 // 応じる側が返す物（変えないなら空）。aiEditTickets は、writes に書いた種類の AI 編集チケットの変え方（種類を添える。書庫が対象のアクションと同じ形。
