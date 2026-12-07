@@ -98,7 +98,11 @@ test("通れば、応じて変えたレコードが records に載り、notice �
   expect(unmarked(out.notice ?? "")).toContain(`${CURRENT_WORK.id} ${room}`)
 })
 
-test("行った AI のワークルームに宛てた常駐メッセージ（常駐は送らない）は、notice に書く。利用者が行ったなら書かない", () => {
-  expect(move(false, true).out.notice).toContain("Your current work is now")
-  expect(move().out.notice).not.toContain("Your current work is now")
+test("今の作業が替わった常駐メッセージは、行ったのが AI でも利用者でも、作業の行を続ける印（briefing: work）を付けて常駐に渡し、notice には書かない", () => {
+  for (const { out } of [move(false, true), move()]) {
+    expect(out.hostMessages).toContainEqual(
+      expect.objectContaining({ text: expect.stringContaining("Your current work is now"), briefing: "work" }),
+    )
+    expect(out.notice ?? "").not.toContain("Your current work is now")
+  }
 })

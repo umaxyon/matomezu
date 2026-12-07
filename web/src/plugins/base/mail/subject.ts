@@ -3,12 +3,22 @@ import { type Actor, isAI, isPairedHost, NO_WORKROOM, workroomOfActor } from "..
 import type { ActionContext, Declined, RecordRead } from "../../../core/def/action"
 import { NO_NAME } from "../../../core/entry-titles"
 import { idInText } from "../../../core/id-in-text"
+import type { RecordReader } from "../../../core/record-source"
 import type { Records } from "../../../core/records"
+import { sameData } from "../../../core/same"
 import { kit } from "../kit"
 import { PARTICIPANT, readsParticipantsIn, WORKROOM } from "../participant"
 import { freshId } from "../utils/ids"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
-import { checkMail, isRecordPlace, MAIL_ORDER_SCOPE, type Mail, MailSchema, mailsInOrder } from "./mail"
+import {
+  checkMail,
+  isRecordPlace,
+  MAIL_ORDER_SCOPE,
+  type Mail,
+  MailSchema,
+  mailsInOrder,
+  recordPlaceKinds,
+} from "./mail"
 import { proposalOf, unsettled } from "./proposal-props"
 import { shownImagesOf } from "./shown"
 
@@ -74,6 +84,9 @@ export function readsMailSender(actor: Actor): readonly RecordRead[] {
   return [...mailbox, readsParticipantsIn(roomId), { subject: WORKROOM.id, id: roomId }]
 }
 
+// 書庫が対象のアクションが郵便を足すときに readsSubjects に書く種類: 郵便と、送り手を引く参加者とワークルーム
+export const MAIL_SENDER_SUBJECTS: readonly string[] = [MAIL.id, PARTICIPANT.id, WORKROOM.id]
+
 // 郵便の送り手のワークルームの今の名前を引くアクションが読む物（どのワークルームかは郵便の中身で決まるので、全部）
 export const READS_MAIL_SENDER_ROOMS = (): readonly RecordRead[] => [{ subject: WORKROOM.id, where: [] }]
 
@@ -81,17 +94,38 @@ export const READS_MAIL_SENDER_ROOMS = (): readonly RecordRead[] => [{ subject: 
 export const workroomNameIn = (ctx: ActionContext, id: string): string | typeof NO_NAME =>
   WORKROOM.record.safeParse(ctx.records?.[WORKROOM.id]?.[id]).data?.name ?? NO_NAME
 
-function mailSender(ctx: ActionContext): Mail["sender"] {
-  const roomId = workroomOfActor(ctx.actor)
-  if (roomId === NO_WORKROOM) return undefined
-  const participants = indexKeyRowsIn(ctx, PARTICIPANT.id).filter(
-    ({ keys }) => keys.workroom === roomId && keys.state === "joined",
-  )
-  const room = WORKROOM.record.safeParse(ctx.records?.[WORKROOM.id]?.[roomId])
-  const participant = participants[0]?.id
+// ワークルーム roomId（そのレコード record）に入っている参加者 participants がちょうど 1 人なら、その送り手の印
+function senderMark(roomId: string, participants: readonly string[], record: unknown): Mail["sender"] {
+  const room = WORKROOM.record.safeParse(record)
+  const participant = participants[0]
   if (!participant || participants.length !== 1 || !room.success) return undefined
   const { bird, palette } = room.data
   return { participant, workroom: roomId, bird, ...(palette ? { palette } : {}) }
+}
+
+// 行った者 actor の送り手の印を、読み口 read（MAIL_SENDER_SUBJECTS の種類を読める物）から引く
+function mailSenderIn(actor: Actor, read: RecordReader): Mail["sender"] {
+  const roomId = workroomOfActor(actor)
+  if (roomId === NO_WORKROOM) return undefined
+  const participants = read.find(PARTICIPANT.id, [
+    { key: "workroom", eq: roomId },
+    { key: "state", eq: "joined" },
+  ]) as readonly { id: string }[]
+  return senderMark(
+    roomId,
+    participants.map(p => p.id),
+    read.record(WORKROOM.id, roomId),
+  )
+}
+
+// 行った者の送り手の印を、アクションの reads（readsMailSender）が読んだ物から引く
+function mailSender(ctx: ActionContext): Mail["sender"] {
+  const roomId = workroomOfActor(ctx.actor)
+  if (roomId === NO_WORKROOM) return undefined
+  const participants = indexKeyRowsIn(ctx, PARTICIPANT.id).flatMap(({ id, keys }) =>
+    keys.workroom === roomId && keys.state === "joined" ? [id] : [],
+  )
+  return senderMark(roomId, participants, ctx.records?.[WORKROOM.id]?.[roomId])
 }
 
 // 郵便のレコードを届いた順に並べた郵便箱（画面のフックが読む）
@@ -113,31 +147,29 @@ function senderOf(ctx: ActionContext): Pick<Mail, "senderKind" | "fromHost"> | n
     : null
 }
 
-// 行った者 actor が足した郵便 mail の送り手（senderKind・fromHost・sender のワークルーム）が、senderOf と mailSender が actor から決める物と合うか
+// 行った者 actor が足した郵便 mail の送り手（senderKind・fromHost・sender）が、senderOf と mailSender が actor から決める物と合うか。read は MAIL_SENDER_SUBJECTS の種類を読める物
 // （ペアリングしたホストは、受けた 1 通までは見ずに、そのホストの利用者からとだけ確かめる）
-export function senderFits(actor: Actor, mail: Mail): boolean {
+export function senderFits(actor: Actor, mail: Mail, read: RecordReader): boolean {
   const kind = isPairedHost(actor)
     ? mail.senderKind === "user" && mail.fromHost === actor.hostId
     : mail.senderKind === (isAI(actor) ? "ai" : "user") && mail.fromHost === undefined
-  return kind && (mail.sender === undefined || mail.sender.workroom === workroomOfActor(actor))
+  return kind && sameData(mail.sender, mailSenderIn(actor, read))
 }
 
+// 足す郵便の中身（id・届いた順の番号・送り手の印は、足すときに決める）
+export type NewMail = Omit<Mail, "id" | "order" | "sender" | "senderKind" | "fromHost">
+
 // 郵便を 1 通足すアクションが返す、足す郵便（id と届いた順の番号を振り、送り手を行った者から決める〈senderOf〉）。base 以外のプラグインも使う
-// （郵便を writes に書き、自分のプラグインが定義した種類の郵便だけを足せる。owner.ts）。上限を超えた古い郵便は、base のフォローステップが同じ書き込みで消す（limit.ts）。
-// 郵便を writes に書いたアクションは、ctx の number を、郵便の番号を受け取る形（mailNumbered）にして渡す。重ならない id を決めるのに、今ある郵便の索引キーを
-// ctx.keys から読む（アクションの reads に READS_MAILBOX_KEYS を入れる）
-export function mailAdded(
-  ctx: ActionContext,
-  mail: Omit<Mail, "id" | "order" | "sender" | "senderKind" | "fromHost">,
-): { next: Mail } | Declined {
+// （郵便を宛先か writes に書き、自分のプラグインが定義した種類の郵便だけを足せる。owner.ts）。上限を超えた古い郵便は、base のフォローステップが同じ書き込みで消す（limit.ts）。
+// 郵便を writes に書いたアクションは、ctx の number を、郵便の番号を受け取る形（mailNumbered）にして渡す。重ならない id と送り手の印を決めるのに読む物は、
+// レコードが対象のアクションなら reads に readsMailSender の答えを（行った者がワークルームの AI でなければ READS_MAILBOX_KEYS だけでよい）、書庫が対象のアクションなら readsSubjects に MAIL_SENDER_SUBJECTS を書く。
+// 番号を受け取れない・送り手が決まらない・行き先のレコードの種類をどのスクリーンも見せないなら、理由を添えて断る
+export function mailAdded(ctx: ActionContext, mail: NewMail): { next: Mail } | Declined {
   return mailAddedFrom(ctx, mail, senderOf(ctx))
 }
 
 // 送り手が matomezu の郵便を 1 通足す（base の待ち催促だけが使う。行った者がこのホストの利用者のときだけ。ペアリングしたホストやAIが行えば断る）
-export function matomezuMailAdded(
-  ctx: ActionContext,
-  mail: Omit<Mail, "id" | "order" | "sender" | "senderKind" | "fromHost">,
-): { next: Mail } | Declined {
+export function matomezuMailAdded(ctx: ActionContext, mail: NewMail): { next: Mail } | Declined {
   if (isPairedHost(ctx.actor) || isAI(ctx.actor)) return { declined: "only matomezu itself sends this mail" }
   return mailAddedFrom(ctx, mail, { senderKind: "matomezu" })
 }
@@ -145,17 +177,26 @@ export function matomezuMailAdded(
 // 送り手 from（null なら断る）で郵便を 1 通足す。送り手を決めるのは mailAdded と matomezuMailAdded だけ
 function mailAddedFrom(
   ctx: ActionContext,
-  mail: Omit<Mail, "id" | "order" | "sender" | "senderKind" | "fromHost">,
+  mail: NewMail,
   from: Pick<Mail, "senderKind" | "fromHost"> | null,
 ): { next: Mail } | Declined {
+  if (mail.to && isRecordPlace(mail.to) && !recordPlaceKinds(ctx.catalog).has(mail.to.kind))
+    return { declined: `to.kind ${mail.to.kind} is not a kind of record a screen shows, so the user cannot open it` }
   if (!ctx.number)
     return { declined: "the mail got no number; this is a fault of the action, not of the request: tell the user" }
   if (!from) return { declined: "a paired host sends mail only as its own user, and this did not come from its user" }
+  const { find, record } = ctx
+  const mailbox = (find ? find(MAIL.id, []) : indexKeyRowsIn(ctx, MAIL.id)) as readonly { id: string }[]
   const id = freshId(
     ctx.newId,
-    indexKeyRowsIn(ctx, MAIL.id).map(m => m.id),
+    mailbox.map(m => m.id),
   )
-  const sender = from.senderKind === "matomezu" ? undefined : mailSender(ctx)
+  const sender =
+    from.senderKind === "matomezu"
+      ? undefined
+      : find && record
+        ? mailSenderIn(ctx.actor, { find, record })
+        : mailSender(ctx)
   const next: Mail = {
     ...mail,
     id,

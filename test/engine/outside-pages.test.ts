@@ -4,7 +4,11 @@
 import { expect, test } from "bun:test"
 import { HOME_ID } from "../../web/src/core/folders"
 import "../../web/src/engine/engine"
+import { BORN_HIDDEN } from "../../web/src/core/def/page-type"
 import type { AnyPage } from "../../web/src/core/schema/book"
+import { perform } from "../../web/src/engine/host-perform"
+import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
+import { assemble } from "../../web/src/store/plugin"
 import { drawingPage, testBook, testPage } from "../lineup"
 import { unmarked, worldRows } from "../support"
 
@@ -98,6 +102,33 @@ test("AI の操作で文字が全部は出なくなった物を、直すアク�
     'Some text is no longer shown whole (… or left out), with the actions that show it all (fixes): page x1: [{"id":"a","parts":["t"],"fixes":[{"action":"@matomezu/paper:item-resize","args":{"item":"a","h":190}}]}].',
   )
   expect(performOn(shrink, {}, [page]).notice).toBeUndefined()
+})
+
+test("隠しページで生まれたページは、ずらした知らせにも、文字が全部は出なくなった知らせにも出ない", () => {
+  const text = "とても長い文字がここに続いていて、この狭い箱の中には決して収まりきらない"
+  const page = drawingPage("p1", {
+    grows: "all",
+    shift: { x: 1, y: 1 },
+    items: [{ id: "a", item: BOX, x: 1523, y: 894, w: 64, h: 30, props: {}, blocks: [{ id: "t", text }] }],
+  })
+  const hiding = BUILTIN.map(p =>
+    "pageTypes" in p && Array.isArray(p.pageTypes)
+      ? { ...p, pageTypes: p.pageTypes.map(t => (t.id === page.type ? { ...t, hideable: BORN_HIDDEN } : t)) }
+      : p,
+  ) as unknown as typeof BUILTIN
+  const duplicated = (plugins: typeof BUILTIN) =>
+    perform(assemble(plugins, [], BUILTIN_CONTROL_CENTER), {
+      actions: [{ action: "@matomezu/base:page-duplicate", args: { page: "p1" }, on: { book: "b1" }, now: NOW }],
+      settings: {},
+      ...worldRows([testBook("b1", "ブック", [page])]),
+      actor: AI,
+    } as never) as { ok: boolean; notice?: string }
+  const shown = duplicated(BUILTIN)
+  expect(shown.notice).toContain("were shifted by whole papers")
+  expect(shown.notice).toContain("no longer shown whole")
+  const hidden = duplicated(hiding)
+  expect(hidden.ok).toBe(true)
+  expect(hidden.notice).toBeUndefined()
 })
 
 test("常駐のエンジンは、ブックの外の読めないページ（読めない物のフォルダへ移す前）を書庫に入れない: 宛先にすると no-page、書庫が対象のアクションは木の決まりが破れて見えるので断る", () => {

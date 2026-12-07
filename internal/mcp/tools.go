@@ -109,8 +109,8 @@ var tools = []tool{
 			"type": "object",
 			"properties": map[string]any{
 				"page":    map[string]any{"type": "string", "description": "The page's id (see read_book or view)."},
-				"outline": map[string]any{"type": "boolean", "description": "Answer the page's items as an outline (id, item, size in characters) instead of in full."},
-				"item":    map[string]any{"type": "string", "description": "The id of an item on the page (any depth): answer only that item and what is inside it."},
+				"outline": map[string]any{"type": "boolean", "description": "Answer the page's items as an outline (id, item, size in characters) instead of in full, and the fields its page type outlines (its fieldsOutline in actions) as their outline."},
+				"item":    map[string]any{"type": "string", "description": "The id of an item on the page (any depth), or of one thing in the outline of a field: answer only that item and what is inside it."},
 			},
 			"required":             []string{"page"},
 			"additionalProperties": false,
@@ -134,7 +134,7 @@ var tools = []tool{
 	},
 	{
 		"read_records",
-		"Read the records of a kind that plugins keep (such as the letters of the user's mailbox, or the projects and tickets of the task board). kind is a subject's id (the subjects in the index of actions, each with its index keys). " +
+		"Read the records of a kind that plugins keep (such as the letters of the user's mailbox, or the projects and tickets of the task board). kind is a subject's id (the subjects in the index of actions; a subject's whole entry tells its index keys). " +
 			"Without id or ids it lists the records as lines (id, a one-line brief and what the kind adds), in the order the kind decides: a kind with index keys lists the number it decides (limit: up to 100) with total, how many fit what you asked, " +
 			"and older, how many of them come after the last one listed (give that record's id as before to go on); where keeps only the records whose index keys have the values given, " +
 			"and {\"is\": \"absent\"} or {\"is\": \"present\"} in place of a value keeps the records that have no value, or some value, for that key. A kind that does not list by index keys lists up to 100 with total, and where takes only its index keys (a name that is not an index key is refused; a kind with no index keys takes no where). " +
@@ -257,10 +257,10 @@ var tools = []tool{
 	{
 		"actions",
 		"List what can be done now (it changes when plugins are added or removed). Without ids, it answers version (changes when the list changes: keep what you read while it stays the same) and index: " +
-			"the actions (id, target and title: target tells what an action is done on; an action with receives: messages only takes replies, by send_message replyTo, and perform refuses it), the items (shape or connector), the user settings, " +
-			"the page types (whether pages of the type go in a binder of their own, and how they grow), the kinds of annotations and mail, the subjects (kinds of records that actions work on, with the shape of a record; perform takes on.record for them), the themes, the colors by role, the language packs (the language setting takes a pack id), the skins, the text colors and the system folders (what each holds and how things are put in it; read_folder's systemFolder is one of their ids; holdsNothing: nothing can be put in it, and read_folder answers in it only what it shows from elsewhere, if anything: its description tells where to read the rest). " +
+			"the actions (id, target and title: target tells what an action is done on), the items (shape or connector), the user settings, " +
+			"the page types (whether pages of the type go in a binder of their own, and how they grow), the kinds of annotations and mail (what each is and what you do with it), the subjects (kinds of records that actions work on; perform takes on.record for them), the themes, the colors by role, the language packs (the language setting takes a pack id), the skins, the text colors and the system folders (what each holds and how things are put in it; read_folder's systemFolder is one of their ids; holdsNothing: nothing can be put in it, and read_folder answers in it only what it shows from elsewhere, if anything: its description tells where to read the rest). " +
 			"A page type (in the index) and an action (in its whole entry) list the ids of their examples: pages that show how the type is used. " +
-			"With ids (ids from the index), it answers the whole entry of each: an action's description and args (JSON Schema, for perform), an item's props (JSON Schema) and default size, a setting's schema, a page type's items, slide (the items of its shapes-only lineup and whether it is the page's background or body), themes, drawn (what read_page draws from records, when it does), settings (JSON Schema of the page settings it has) and fields (JSON Schema of the fields its pages take when added: add, and when changed: update; null when it has none), an example's title, when to use it and its page (as read_page shows a page); unknown lists ids it does not have. " +
+			"With ids (ids from the index), it answers the whole entry of each: an action's description and args (JSON Schema, for perform; an action with receives: messages only takes replies, by send_message replyTo, and perform refuses it), an item's props (JSON Schema) and default size, a setting's schema, an annotation kind's or a mail kind's props (JSON Schema), a subject's description, record (JSON Schema), unlisted and index keys, a page type's items, slide (the items of its shapes-only lineup and whether it is the page's background or body), themes, drawn (what read_page draws from records, when it does), fieldsOutline (the fields read_page outlines with outline and reads one by one with item, when it does), settings (JSON Schema of the page settings it has) and fields (JSON Schema of the fields its pages take when added: add, and when changed: update; null when it has none), an example's title, when to use it and its page (as read_page shows a page); unknown lists ids it does not have. " +
 			"A text in args or props whose description does not tell how it is written is plain text: it is shown as written, and Markdown or other marks in it are not read. " +
 			"warnings (only when there are some, without ids) lists the problems that hold now, one line each with its code (W and 3 digits), found by the host or by the user's screens: " +
 			"definitions that partly do not work, books that cannot be read.",

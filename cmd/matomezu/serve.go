@@ -361,7 +361,7 @@ func ensure(h *home.Home, f serverFlags) (*home.Server, error) {
 	}
 }
 
-// serveExe は、常駐を立てる実行ファイル: 配る版は、npm の入口が書いた今入っている版の印の物（古い版の会話が立て直しても、新しい版で立つ）。
+// serveExe は、常駐を立てる実行ファイル: 配る版は、今入っている版の印の物（古い版の会話が立て直しても、新しい版で立つ）。
 // 印が無い・その物が無い・開発の版は、自分
 func serveExe() (string, error) {
 	if exe, _, ok := installed(); ok {
@@ -370,7 +370,7 @@ func serveExe() (string, error) {
 	return os.Executable()
 }
 
-// installedVersion は、今入っている版: 配る版は npm の入口が書いた印の版（その実行ファイルがあるとき）、無ければ自分
+// installedVersion は、今入っている版: 配る版は印の版（その実行ファイルがあるとき）、無ければ自分
 func installedVersion() string {
 	if _, v, ok := installed(); ok {
 		return v
@@ -378,14 +378,18 @@ func installedVersion() string {
 	return version
 }
 
-// installed は、配る版のとき、npm の入口が書いた印の実行ファイルと版（その実行ファイルがあるときだけ ok）
+// installed は、配る版のとき、今入っている実行ファイルと版（その実行ファイルがあるときだけ ok）。install.ps1 で入れた物は自分の隣の印、ほかは npm の入口が書いた印を見る
 func installed() (exe, v string, ok bool) {
 	if version == devVersion {
 		return "", "", false
 	}
-	dir, err := home.BinDir()
-	if err != nil {
-		return "", "", false
+	dir := home.AppOf(selfExecutable())
+	if dir == "" {
+		bin, err := home.BinDir()
+		if err != nil {
+			return "", "", false
+		}
+		dir = bin
 	}
 	in, _ := home.ReadInstalled(dir)
 	if in == nil {
@@ -409,6 +413,15 @@ func olderServer(running string) bool {
 // pruneBins は、配る版の常駐が立つときに、写した実行ファイルの古い版を消す（今入っている版・自分の版と、それ以外で一番新しく写した版は残す）
 func pruneBins() {
 	if version == devVersion {
+		return
+	}
+	// install.ps1 で入れた物は、置き直したときに残った古い実行ファイルを消す（置き直している最中なら、次に立つときに）
+	if app := home.AppOf(selfExecutable()); app != "" {
+		lock := appLock(app)
+		if ok, err := lock.TryLock(); err == nil && ok {
+			home.DropOldExes(app)
+			_ = lock.Unlock()
+		}
 		return
 	}
 	dir, err := home.BinDir()

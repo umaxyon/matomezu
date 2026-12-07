@@ -268,7 +268,7 @@ func (h *Hub) shownOf(s Show) (shownTo, error) {
 		if _, ok := h.books[s.Book]; !ok || h.outOfSight(s.Book) {
 			return to, ErrNoBook
 		}
-		if s.Page != "" && h.bookOfPage(s.Page) != s.Book {
+		if s.Page != "" && h.bookShowingPage(s.Page) != s.Book {
 			return to, ErrNoPage
 		}
 		return to, nil
@@ -276,7 +276,7 @@ func (h *Hub) shownOf(s Show) (shownTo, error) {
 	if s.Page == "" {
 		return to, ErrNoBook
 	}
-	if book := h.bookOfPage(s.Page); book != "" {
+	if book := h.bookShowingPage(s.Page); book != "" {
 		to.Book = book
 		return to, nil
 	}

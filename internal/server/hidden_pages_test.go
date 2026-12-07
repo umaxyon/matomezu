@@ -1,0 +1,232 @@
+package server
+
+import (
+	"encoding/json"
+	"errors"
+	"slices"
+	"testing"
+
+	"github.com/umaxyon/matomezu/internal/engine"
+	"github.com/umaxyon/matomezu/internal/storage"
+)
+
+// hiddenPagesHub は、隠しページを持つ書庫を置いた Hub: 書庫ホームの直下に、ブック b（ページ shown・隠しページ hidden・バインダ bd〈ページ slide・隠しページ hslide〉）と、
+// ブックの外のページ out・隠しページ outhidden・中が隠しページ ohp だけのバインダ ob。ゴミ箱の中のページ trashed と、読めない物のフォルダの中のページ lost
+func hiddenPagesHub(t *testing.T) *Hub {
+	t.Helper()
+	h := emptyHub(t)
+	page := func(id string, hidden bool) string {
+		body := `{"kind":"page","id":"` + id + `","type":"t","title":"` + id + `"`
+		if hidden {
+			body += `,"hidden":true`
+		}
+		return body + `}`
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	folder := func(id, body, at string) {
+		h.folders[id] = newFolderRow(json.RawMessage(body), 1)
+		if at != "" {
+			h.places[id] = at
+		}
+	}
+	folder(storage.HomeID, `{"folderRole":"home","id":"`+storage.HomeID+`","lineup":[{"kind":"book","id":"b"},{"kind":"page","id":"out"},{"kind":"page","id":"outhidden"},{"kind":"binder","id":"ob"}]}`, "")
+	folder("ob", `{"folderRole":"binder","id":"ob","title":"ob","pageType":"t","lineup":[{"kind":"page","id":"ohp"}]}`, storage.HomeID)
+	folder(storage.UnreadableID, `{"folderRole":"unreadable","id":"`+storage.UnreadableID+`","lineup":[]}`, "")
+	folder("b", `{"folderRole":"book","id":"b","title":"b","lineup":[{"kind":"page","id":"shown"},{"kind":"page","id":"hidden"},{"kind":"binder","id":"bd"}]}`, storage.HomeID)
+	folder("bd", `{"folderRole":"binder","id":"bd","title":"bd","pageType":"t","lineup":[{"kind":"page","id":"slide"},{"kind":"page","id":"hslide"}]}`, "b")
+	for id, at := range map[string]string{
+		"shown": "b", "hidden": "b", "slide": "bd", "hslide": "bd", "out": storage.HomeID, "outhidden": storage.HomeID, "ohp": "ob",
+		"trashed": storage.TrashID, "lost": storage.UnreadableID,
+	} {
+		h.pages[id] = newPageRow(json.RawMessage(page(id, id == "hidden" || id == "hslide" || id == "outhidden" || id == "ohp")), 1)
+		h.places[id] = at
+	}
+	h.books["b"] = newEntry(json.RawMessage(`{"id":"b","title":"b","lineup":[`+page("shown", false)+`,`+page("hidden", true)+
+		`,{"kind":"binder","id":"bd","title":"bd","pageType":"t","lineup":[`+page("slide", false)+`,`+page("hslide", true)+`]}]}`), 1)
+	return h
+}
+
+// AI と CLI に見せない物か（outOfSight）は、ゴミ箱の中・読めない物のフォルダの中の物と、隠しページ（バインダの中も。ブックの外も）と、中が隠しページだけのブックの外のバインダ。
+// 隠しページを持つブックとバインダ（ブックの中なら、隠しページだけでも）は見せる
+func TestOutOfSightTellsWhatIsNotThere(t *testing.T) {
+	t.Parallel()
+	h := hiddenPagesHub(t)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for id, want := range map[string]bool{
+		"shown": false, "slide": false, "out": false, "b": false, "bd": false,
+		"hidden": true, "hslide": true, "outhidden": true, "trashed": true, "lost": true, "ob": true, "ohp": true,
+	} {
+		if got := h.outOfSight(id); got != want {
+			t.Errorf("outOfSight(%s) = %v, want %v", id, got, want)
+		}
+	}
+}
+
+// show は、隠しページを出さない（no-page）
+func TestShowRefusesAHiddenPage(t *testing.T) {
+	t.Parallel()
+	h := hiddenPagesHub(t)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if _, err := h.shownOf(Show{Page: "hidden"}); !errors.Is(err, ErrNoPage) {
+		t.Errorf("show a hidden page: %v, want no-page", err)
+	}
+}
+
+// read_page は、隠しページを読ませない（無いページ）
+func TestReadPageDoesNotFindAHiddenPage(t *testing.T) {
+	t.Parallel()
+	h := hiddenPagesHub(t)
+	if _, page := h.AIPageOf("hidden"); page != nil {
+		t.Errorf("read_page of a hidden page = %s, want nothing", page)
+	}
+}
+
+// 画像（read_image）が読むページは、AI に見せるページだけで、隠しページは入らない
+func TestTheImagesOfAHiddenPageAreNotShownToAI(t *testing.T) {
+	t.Parallel()
+	h := hiddenPagesHub(t)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.aiSeesPage("outhidden") {
+		t.Error("AI sees the hidden page outside books")
+	}
+}
+
+// 参照エントリが指す隠しページは見えない物にし、指すバインダの中のページの一覧からも除く
+func TestAReferredHiddenPageIsNotVisible(t *testing.T) {
+	t.Parallel()
+	h := hiddenPagesHub(t)
+	if found, ok := h.Referred(storage.KindPage, "hidden"); !ok || found.Visible {
+		t.Errorf("referred hidden page = %+v (%v), want there but not visible", found, ok)
+	}
+	found, _ := h.Referred(storage.KindBinder, "bd")
+	if len(found.Pages) != 1 || found.Pages[0].ID != "slide" {
+		t.Errorf("pages of the referred binder = %+v, want slide only", found.Pages)
+	}
+}
+
+// read_book のブックの並びは、隠しページを除く（バインダの中も）
+func TestReadBookLeavesOutHiddenPages(t *testing.T) {
+	t.Parallel()
+	h := hiddenPagesHub(t)
+	b := h.Book("b")
+	if b == nil {
+		t.Fatal("no book b")
+	}
+	var ids []string
+	for _, p := range pagesOfBook(b.Body) {
+		var head struct {
+			ID string `json:"id"`
+		}
+		_ = json.Unmarshal(p, &head)
+		ids = append(ids, head.ID)
+	}
+	if !slices.Equal(ids, []string{"shown", "slide"}) {
+		t.Errorf("pages of book b for AI = %v, want [shown slide]", ids)
+	}
+}
+
+// read_folder の並びは、隠しページと、中が隠しページだけのブックの外のバインダを除く
+func TestReadFolderLeavesOutHiddenPages(t *testing.T) {
+	t.Parallel()
+	h := hiddenPagesHub(t)
+	f := h.AIFolder("", "")
+	if f == nil {
+		t.Fatal("no library home")
+	}
+	for _, e := range f.Lineup {
+		if e.ID == "outhidden" || e.ID == "ob" {
+			t.Errorf("read_folder lists the hidden page: %+v", f.Lineup)
+		}
+	}
+}
+
+// 隠しページのアノテーションは残るが、AI の応えを待つ物には数えない
+func TestAnnotationsOfAHiddenPageDoNotAwait(t *testing.T) {
+	t.Parallel()
+	h := hiddenPagesHub(t)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.annotations["hidden"] = json.RawMessage(`[{"id":"n"}]`)
+	if _, kept := h.annotatedIn([]string{"b"}); len(kept) != 0 {
+		t.Errorf("annotated = %v, want nothing", kept)
+	}
+}
+
+// ビジターの窓には、隠しページの行を渡さず、ブックの並びからも除く
+func TestAVisitorDoesNotSeeAHiddenPage(t *testing.T) {
+	t.Parallel()
+	h := hiddenPagesHub(t)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.visitorSees("hidden") {
+		t.Error("a visitor sees the hidden page")
+	}
+	var book struct {
+		Lineup []struct {
+			ID string `json:"id"`
+		} `json:"lineup"`
+	}
+	_ = json.Unmarshal(h.visitorLineup(h.folders["b"].body), &book)
+	if len(book.Lineup) != 2 || book.Lineup[0].ID != "shown" || book.Lineup[1].ID != "bd" {
+		t.Errorf("lineup of book b for visitors = %+v, want [shown bd]", book.Lineup)
+	}
+}
+
+// 隠しページになった・隠しページでなくなったページは、ビジターの窓の知らせに、入れているフォルダの行を添えて並びを直させる（変わらないページには添えない）
+func TestAVisitorLineupFollowsPagesHiddenOrShownAgain(t *testing.T) {
+	t.Parallel()
+	h := hiddenPagesHub(t)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.visitorHanded["shown"] = true
+	h.visitorHanded["out"] = true
+	h.pages["shown"] = newPageRow(json.RawMessage(`{"kind":"page","id":"shown","type":"t","title":"shown","hidden":true}`), 2)
+	h.pages["outhidden"] = newPageRow(json.RawMessage(`{"kind":"page","id":"outhidden","type":"t","title":"outhidden"}`), 2)
+	notice := func(ids ...string) map[string]any {
+		pages := []map[string]any{}
+		for _, id := range ids {
+			pages = append(pages, map[string]any{"id": id, "version": int64(2)})
+		}
+		return map[string]any{"pages": pages, "folders": []map[string]any{}}
+	}
+	holders := func(event map[string]any) []string {
+		out := []string{}
+		for _, f := range event["folders"].([]map[string]any) {
+			out = append(out, f["id"].(string))
+		}
+		return out
+	}
+	if got := holders(h.withHoldersOfFlipped(notice("shown", "outhidden"))); !slices.Equal(got, []string{"b", storage.HomeID}) {
+		t.Errorf("folders added = %v, want [b %s]", got, storage.HomeID)
+	}
+	if got := holders(h.withHoldersOfFlipped(notice("out"))); len(got) != 0 {
+		t.Errorf("folders added for a page that did not flip = %v, want none", got)
+	}
+}
+
+// 隠しページでなくなったページ（ブックの中も）にアノテーションが在れば、書いたあとにアノテーションを確かめ直す
+func TestAnnotationsAreCheckedWhenAPageIsShownAgain(t *testing.T) {
+	t.Parallel()
+	h := hiddenPagesHub(t)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.annotations["hidden"] = json.RawMessage(`[{"id":"n"}]`)
+	write := func(body string) {
+		plan := &writePlan{pages: []rowPut{{id: "hidden", body: json.RawMessage(body), version: 2}}, quiet: true}
+		h.applyWrites(plan, engine.Output{}, Perform{}, "", "")
+	}
+	// 隠したまま書き直しても、確かめ直さない
+	h.annotationWarnings = map[string][]string{"hidden": {"stale"}}
+	write(`{"kind":"page","id":"hidden","type":"t","title":"renamed","hidden":true}`)
+	if !slices.Contains(h.annotationWarnings["hidden"], "stale") {
+		t.Error("the annotations were checked again though the page stayed hidden")
+	}
+	write(`{"kind":"page","id":"hidden","type":"t","title":"hidden"}`)
+	if slices.Contains(h.annotationWarnings["hidden"], "stale") {
+		t.Error("the annotations were not checked again after the page was shown again")
+	}
+}

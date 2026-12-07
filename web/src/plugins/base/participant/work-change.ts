@@ -95,6 +95,7 @@ export const FOLLOW_WORK_CHANGED: FollowStepDef = {
       hostMessages.push({
         workroom: room.data.id,
         text: workChangeText(now, from, to, idle, former("your workroom"), !!was && target === was),
+        ...(now.kind === "working" ? { briefing: "work" as const } : {}),
       })
       rooms.push({
         id: room.data.id,

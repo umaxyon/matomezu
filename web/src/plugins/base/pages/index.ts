@@ -2,6 +2,14 @@
 // ページ・バインダ・参照エントリを作る・開く・変える・消すコマンドと、そのダイアログ（commands.ts）。ページタブとページ一覧は page-tabs/
 export { addPageIn } from "./add-page"
 export { AI_DRAWN_CHECK, type AiDrawn, type AiDrawnDef, type AiDrawnPage, aiDrawnOfPage, NO_AI_DRAWN } from "./ai-drawn"
+export {
+  AI_FIELDS_OUTLINE_CHECK,
+  type AiFieldOutline,
+  type AiFieldsOutlineDef,
+  type AiOutlinedPage,
+  fieldItemOf,
+  withFieldsOutlined,
+} from "./ai-fields-outline"
 export { AI_WRITTEN, isAiWritten } from "./ai-written"
 export { BINDER_DUPLICATE, BINDER_MOVE, BINDER_REMOVE, BINDER_UPDATE } from "./binders"
 export {

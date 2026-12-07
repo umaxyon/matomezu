@@ -4,6 +4,7 @@
 // プラグインは、並びを直に組み直さず、base の関数を通す
 
 import type { CoreCatalog } from "./core-catalog"
+import type { HiddenPageWanted } from "./def/action"
 import {
   type AnyEntryRef,
   type BackyardEntry,
@@ -14,10 +15,11 @@ import {
   isOpenRole,
   type Library,
   libraryReferencesOf,
+  type PageMeta,
   sameWorkKey,
   type WorkKey,
 } from "./folders"
-import { foldersOver, inTrash, systemFolderIndex, systemFolderOf } from "./folders-tree"
+import { bookIdOf, foldersOver, inTrash, systemFolderIndex, systemFolderOf } from "./folders-tree"
 
 export type EntryKind = AnyEntryRef["kind"]
 
@@ -71,6 +73,16 @@ const withFolders = (library: Library, puts: Readonly<Record<string, Folder>>): 
   pages: library.pages,
   folders: { ...library.folders, ...puts },
 })
+
+// 書庫 library のブック book の中の（バインダの中も）、タイプが wanted.type で、wanted.fields のどのフィールドも同じ値のページ（隠しページも。
+// 文脈の hiddenPageIn と、隠しページにする・戻すアクションが許可スコープで名乗るページを解くのが、どちらもこれで当てる）
+export const pagesWantedIn = (library: Library, book: string, { type, fields = {} }: HiddenPageWanted): PageMeta[] =>
+  Object.values(library.pages).filter(
+    p =>
+      p.type === type &&
+      bookIdOf(library.folders, p.id) === book &&
+      Object.entries(fields).every(([k, v]) => (p as Readonly<Record<string, unknown>>)[k] === v),
+  )
 
 // 書庫 library のバックヤード（印 backyard）の中の、workKey が key のブックの id（無ければ undefined）。持ち主は、中のブックを名前でなくこれで引く
 export function backyardBookOf(library: Pick<Library, "folders">, backyard: string, key: WorkKey): string | undefined {

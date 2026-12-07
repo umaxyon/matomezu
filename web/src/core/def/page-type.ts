@@ -29,6 +29,9 @@ interface PageDialogs {
   add?: string
 }
 
+// PageTypeDef の hideable の値: 隠しページにできるうえ、このタイプのページは隠しページで生まれる
+export const BORN_HIDDEN = "born-hidden"
+
 // ページのまとまり方: none は 1 枚ずつ並びに入る。binder は、このタイプのページだけを入れるバインダにいつも入る（エントリ 1 つになるのはバインダ。スライド）
 type PageGrouping = "none" | "binder"
 
@@ -37,9 +40,12 @@ export interface PageTypeDef extends PageTypeExtras {
   version: number // ページのデータの形の版
   title: MessageKey // タイプの名前
   paper: PaperRule
-  // そのタイプのページが土台のフィールドのほかに持つフィールド（ツリーの根など。土台のフィールド kind・id・type・title・paper・orientation・grows・shift・locked・items・slide・settings と、バインダの lineup とは別の名前）
+  // そのタイプのページが土台のフィールドのほかに持つフィールド（ツリーの根など。土台のフィールド kind・id・type・title・paper・orientation・grows・shift・locked・hidden・items・slide・settings と、バインダの lineup とは別の名前）
   fields?: Readonly<Record<string, z.ZodType>>
   dialogs?: PageDialogs
+  // このタイプのページを隠しページにできるか（ページの hidden を書けるのは、これを名乗ったタイプのページだけ。プラグインをまたぐ決まりで、メディエーターが行った後に確かめる）。
+  // BORN_HIDDEN なら、そのうえ、このタイプのページは隠しページで生まれる（新しく出来たページを、メディエーターが隠しページにして入れる。プラグインは hidden を書かない）
+  hideable?: true | typeof BORN_HIDDEN
   grouping: PageGrouping
   items: ItemChoice
   // ページが持つ slide（items とは別の、形だけの並び）に置けるアイテム。形（shape）だけで、並べ方の決まりも線も使わない。無ければページは slide を持たない

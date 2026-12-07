@@ -279,6 +279,129 @@ func TestLentWakeWaitsForItsResult(t *testing.T) {
 	}
 }
 
+// 結果を待たない通り道（Ahead）には、貸した知らせの続きも順に流す。失敗した知らせは間を置いて順に流し直し、その間は後ろの物を流さない
+func TestAheadLineTakesTheNextBeforeTheResult(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	noticeOf(t, s.URL, b)
+	l, other := hub.OpenWakesWith("200", "", "", WakeLimits{Ahead: true}), hub.OpenWakesWith("200", "", "", WakeLimits{Ahead: true})
+	now := time.Now()
+	next := func(at time.Time, want string) WakeOut {
+		t.Helper()
+		it, ok := hub.nextWake(l, at)
+		if ok != (want != "") || !strings.Contains(it.Text, want) {
+			t.Fatalf("next = %+v, want %q", it, want)
+		}
+		return it
+	}
+	sendMessage(t, s.URL, a, "すずめ", "one")
+	sendMessage(t, s.URL, a, "すずめ", "two")
+	one, two := next(now, `"one"`), next(now, `"two"`)
+	next(now, "")
+	sendMessage(t, s.URL, a, "すずめ", "three")
+	if _, ok := hub.nextWake(other, now); ok {
+		t.Fatal("another line took a notice past the lent ones")
+	}
+	hub.AckWake(l.id, one.ID, WakeFailed, now)
+	hub.AckWake(l.id, two.ID, WakeFailed, now)
+	next(now, "")
+	later := now.Add(wakeRetry)
+	next(later, `"one"`)
+	next(later, `"two"`)
+	next(later, `"three"`)
+	next(later, "")
+}
+
+// 会話が動くまで渡せない（held）と答えた知らせは、後ろの物と一緒に待つ。同じ通り道の failed で流し直しに戻り、通り道が切れたらすぐ流せる。待つ間も呼び出しの返事では順に渡り、
+// 上限で捨てたら送り手に知らせる
+func TestHeldWakeWaitsUntilTheConversationMoves(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	noticeOf(t, s.URL, a)
+	noticeOf(t, s.URL, b)
+	l := hub.OpenWakesWith("200", "", "", WakeLimits{Ahead: true})
+	now := time.Now()
+	hold := func(text string) WakeOut {
+		t.Helper()
+		it, ok := hub.nextWake(l, now)
+		if !ok || !strings.Contains(it.Text, text) {
+			t.Fatalf("next = %+v, want %q", it, text)
+		}
+		hub.AckWake(l.id, it.ID, WakeHeld, now)
+		return it
+	}
+	none := func(at time.Time) {
+		t.Helper()
+		if it, ok := hub.nextWake(l, at); ok {
+			t.Fatalf("%q went out", it.Text)
+		}
+	}
+	sendMessage(t, s.URL, a, "すずめ", "one")
+	one := hold(`"one"`)
+	sendMessage(t, s.URL, a, "すずめ", "two")
+	none(now.Add(time.Hour))
+	hub.AckWake(l.id, one.ID, WakeFailed, now)
+	none(now)
+	now = now.Add(wakeRetry)
+	hold(`"one"`)
+	hub.CloseWakes(l)
+	l = hub.OpenWakesWith("200", "", "", WakeLimits{Ahead: true})
+	hold(`"one"`)
+	if n := noticeOf(t, s.URL, b); strings.Index(n, `"one"`) < 0 || strings.Index(n, `"two"`) < strings.Index(n, `"one"`) {
+		t.Fatalf("notice = %q", n)
+	}
+	sendMessage(t, s.URL, a, "すずめ", "three")
+	hold(`"three"`)
+	hub.mu.Lock()
+	for range wakeQueueMax {
+		hub.enqueueWake(wakeItem{participant: b, kind: wakeHost, line: "matomezu: host"})
+	}
+	hub.mu.Unlock()
+	if n := noticeOf(t, s.URL, a); !strings.Contains(n, "was dropped") || !strings.Contains(n, "three") {
+		t.Fatalf("the sender was told %q", n)
+	}
+}
+
+// 一緒に貸した知らせの結果は、頭の知らせが行列から外れていても、続きの物に当てる。held のあとの failed も、続きの物ごと戻す
+func TestTheResultSettlesTheRestWithoutTheHead(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	noticeOf(t, s.URL, b)
+	l := hub.OpenWakesWith("200", "", "", WakeLimits{Ahead: true, Breaks: true})
+	now := time.Now()
+	hub.mu.Lock()
+	hub.wakeAct = "x"
+	for _, line := range []string{"matomezu: one", "matomezu: two"} {
+		hub.enqueueWake(wakeItem{participant: b, kind: wakeHost, line: line})
+	}
+	hub.wakeAct = ""
+	hub.mu.Unlock()
+	it, _ := hub.nextWake(l, now)
+	if it.Text != "matomezu: one\nmatomezu: two" || len(it.With) != 1 {
+		t.Fatalf("lent %+v", it)
+	}
+	hub.AckWake(l.id, it.ID, WakeHeld, now)
+	hub.AckWake(l.id, it.ID, WakeFailed, now)
+	now = now.Add(wakeRetry)
+	if it, _ = hub.nextWake(l, now); it.Text != "matomezu: one\nmatomezu: two" {
+		t.Fatalf("lent again %+v", it)
+	}
+	hub.mu.Lock()
+	hub.putWakesLocked(b, hub.wakeQueue[b][1:])
+	hub.mu.Unlock()
+	hub.AckWake(l.id, it.ID, WakeDelivered, now)
+	hub.mu.Lock()
+	defer hub.mu.Unlock()
+	if left := hub.wakeQueue[b]; len(left) != 0 {
+		t.Fatalf("left %+v", left)
+	}
+}
+
 // absent（その AI のプログラムに会話が無い）なら、通り道には二度と流さず、呼び出しの返事で渡す。failed なら間を置いて流し直す
 func TestAbsentGoesByCallAndFailedRetries(t *testing.T) {
 	t.Parallel()

@@ -1,14 +1,22 @@
-// バックヤードのブックを変える: バックヤード backyard の、workKey のブック（無ければ名前を付けて同じ書き込みで作る）を変えた書庫。
+// バックヤードのブックを、作業のキーで読む・変える。変えるのは、バックヤード backyard の、workKey のブック（無ければ名前を付けて同じ書き込みで作る）を変えた書庫。
 // ワーカーブック（tickets-history）と、ほかのビルトインプラグインのバックヤードのブックが使う。空のブックは作らない
+
 import type { ActionContext } from "../../../core/def/action"
 import { backyardBookOf } from "../../../core/entries"
 import type { Library, WorkKey } from "../../../core/folders"
 import { bookOf } from "../../../core/folders-books"
 import { idInText } from "../../../core/id-in-text"
 import type { Book } from "../../../core/schema/book"
+import { NO_BOOK } from "../../../store/commands/def"
 import type { NotWritten } from "../pages/page-add"
 import { placedInBackyard } from "../participant/placed-in-backyard"
 import { withBook } from "../utils/with-book"
+
+// 書庫 library の、バックヤード backyard の workKey のブック（無い・中身を持っていなければ NO_BOOK）
+export function backyardBookIn(library: Library, backyard: string, workKey: WorkKey): Book | typeof NO_BOOK {
+  const found = backyardBookOf(library, backyard, workKey)
+  return (found === undefined ? undefined : bookOf(library, found)) ?? NO_BOOK
+}
 
 // バックヤードのブックを変える edit: ブック book を変えたブックと、アクションに返す結果（変えられなければ、わけ）
 export type BackyardBookEdit<R> = (book: Book) => { book: Book; result: R } | NotWritten

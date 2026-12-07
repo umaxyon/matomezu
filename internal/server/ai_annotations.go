@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"slices"
 
@@ -18,7 +19,7 @@ type aiAnnotation struct {
 }
 
 // annotated は、ステージエントリ（ids。ブックか、ブックの外のページ・バインダの id。ページとフォルダの id は世界の中で重ならないので、1 つの並びで受ける。nil なら全部: ブックの並び、続けてブックの外のステージエントリ）のうち、
-// アノテーションの有る物（ゴミ箱の中・読めない物は入れない）の、エンジンに渡す組と、その id
+// アノテーションの有る物（ゴミ箱の中・読めない物は入れない。隠しページのアノテーションは残っていても入れない）の、エンジンに渡す組と、その id
 func (h *Hub) annotated(ids []string) ([]engine.Annotated, []string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -37,7 +38,9 @@ func (h *Hub) annotatedIn(ids []string) ([]engine.Annotated, []string) {
 	}
 	for _, id := range ids {
 		if e, ok := h.books[id]; ok {
-			if lists := h.annotationsIn(id); !h.outOfSight(id) && len(lists) > 0 {
+			lists := h.annotationsIn(id)
+			maps.DeleteFunc(lists, func(page string, _ json.RawMessage) bool { return h.outOfSight(page) })
+			if !h.outOfSight(id) && len(lists) > 0 {
 				pairs = append(pairs, engine.AnnotatedBook(e.body, lists))
 				kept = append(kept, id)
 			}
@@ -54,7 +57,7 @@ func (h *Hub) annotatedIn(ids []string) ([]engine.Annotated, []string) {
 		bodies, lists := []json.RawMessage{}, map[string]json.RawMessage{}
 		for _, page := range h.folders[id].entries {
 			bodies = append(bodies, h.pages[page].body)
-			if list, ok := h.annotations[page]; ok {
+			if list, ok := h.annotations[page]; ok && !h.outOfSight(page) {
 				lists[page] = list
 			}
 		}

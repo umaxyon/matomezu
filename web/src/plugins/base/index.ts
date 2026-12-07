@@ -208,6 +208,7 @@ import { AI_COLORS_CHECK, TRUNCATED_FIX_CHECK } from "./ai-look"
 import type {} from "./outbox"
 import {
   AI_DRAWN_CHECK,
+  AI_FIELDS_OUTLINE_CHECK,
   AI_WRITTEN,
   BINDER_DELETE,
   BINDER_DELETE_DIALOG,
@@ -469,6 +470,7 @@ export {
 } from "./html"
 export {
   type BackyardBookEdit,
+  backyardBookIn,
   MY_WORKDESK,
   NO_ROW_TITLE,
   NOT_TITLED,
@@ -479,11 +481,15 @@ export {
   withBackyardBook,
 } from "./library"
 export { PAPER_IDS } from "./looks"
-// 郵便を 1 通足す（ほかのプラグインが、自分の種類の郵便を送るのに使う。MAIL を宛先か writes に書き、reads に readsMailSender を入れる）
+// 郵便を 1 通足す（ほかのプラグインが、自分の種類の郵便を送るのに使う。MAIL を宛先か writes に書き、writes なら ctx を mailNumbered に通す。
+// 読む物は、レコードが対象なら reads に readsMailSender、書庫が対象なら readsSubjects に MAIL_SENDER_SUBJECTS）
 export {
   MAIL,
+  MAIL_SENDER_SUBJECTS,
   type Mail,
   mailAdded,
+  mailNumbered,
+  type NewMail,
   OUTBOX_LETTER_WRITE_DIALOG,
   READS_MAIL_SENDER_ROOMS,
   readsMailSender,
@@ -530,8 +536,12 @@ export {
   type AiDrawn,
   type AiDrawnDef,
   type AiDrawnPage,
+  type AiFieldOutline,
+  type AiFieldsOutlineDef,
+  type AiOutlinedPage,
   addPageIn,
   aiDrawnOfPage,
+  fieldItemOf,
   type NewPageArgs,
   type NewPageResult,
   NO_AI_DRAWN,
@@ -544,11 +554,13 @@ export {
   pageFieldsWay,
   pageTypeShapes,
   wholeTextFields,
+  withFieldsOutlined,
 } from "./pages"
 export {
   AFTER_SWITCH,
   type AfterSwitch,
   type AiJoinedPage,
+  type AiWorkLibrary,
   adminWorkroom,
   adminWorkroomIn,
   aiUiText,
@@ -974,6 +986,7 @@ export const BASE = defineBuiltin(
       SHOWN_ROWS_CHECK,
       EXAMPLES_CHECK,
       AI_DRAWN_CHECK,
+      AI_FIELDS_OUTLINE_CHECK,
       SEARCH_REPLACE_CHECK,
       AI_COLORS_CHECK,
       TRUNCATED_FIX_CHECK,

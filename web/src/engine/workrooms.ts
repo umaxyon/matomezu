@@ -1,6 +1,7 @@
 // 常駐がワークルームについて引く物: 管理者のワークルームか・作業名・作業机・会話を空にする頼み・作業の様子。
 // レコードはホストの読み口から引く（口が無ければ、レコードが無い物として答える）。台帳アセンブルの結果（Assembled）は、呼ぶたびに引数で受ける
 
+import { lineupWithoutHiddenOf } from "../core/book"
 import { rowsLibraryOf } from "../core/folders-tree"
 import { waitLongActions } from "../core/participant"
 import { readerOf } from "../core/record-source"
@@ -117,7 +118,7 @@ export function workroomWorkKey(of: Assembled, workroom: string): string {
 const hostBookOf = globalThis as { matomezuHostBook?: (id: string) => string }
 
 // engine.ts の matomezuJoinedBriefing の中身: ワークルーム workroom の AI に、参加を伝える文に続けて渡す文（joinedBriefingIn。無ければ空）。
-// folders は書庫のフォルダの行の全部、budget はこの文に使える字数、part はどこまでを組むか。ブックは常駐が置いた口から引く
+// folders は書庫のフォルダの行の全部、budget はこの文に使える字数、part はどこまでを組むか。ブックは常駐が置いた口から引き、隠しページを除いて渡す
 export function joinedBriefing(
   of: Assembled,
   settings: string,
@@ -138,7 +139,10 @@ export function joinedBriefing(
     {
       source,
       folders: table,
-      bookOf: id => (book ? ((parseOr(book(id)) as Book | undefined) ?? undefined) : undefined),
+      bookOf: id => {
+        const found = book ? (parseOr(book(id)) as Book | null | undefined) : undefined
+        return found ? lineupWithoutHiddenOf(found) : undefined
+      },
       setting: id => userSetting(catalog, restored, id),
       now: new Date(),
     },
