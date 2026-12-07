@@ -32,13 +32,16 @@ func runUpdate(h *home.Home) error {
 	return runLogged(h.UpdateLogPath(), exe, "update", "--from-screen")
 }
 
-// tellUpdateEnded は、matomezu update の結果 result（done・failed）を、今動いているこの OS の常駐に伝える。常駐が無いか、伝えられなければ何もしない
+// tellUpdateEnded は、matomezu update の結果 result（done・failed）を、今動いているこの OS の常駐に伝える。常駐が無いか、もう一方の OS の常駐を使っているか、伝えられなければ何もしない
 func tellUpdateEnded(result string) {
 	h, err := openHome()
 	if err != nil {
 		return
 	}
-	if s, err := localRunning(h); err == nil && s != nil {
+	if u, err := h.ReadCounterpart(); err != nil || u != nil {
+		return
+	}
+	if s, err := running(h); err == nil && s != nil {
 		_, _ = call(s, http.MethodPost, "api/update/"+result)
 	}
 }
