@@ -3,7 +3,7 @@
 // ページは隠しページで生まれ（Off）、glossary-switch で見せる（On）・隠す（Off）。ページを足す一覧には出さず、消す・動かすは base の認可ステップ page-stays が止める（stays）。
 // 行と使わない言葉を書くのは利用者だけ（actions.ts の userOnly のアクション）で、base のフィールドのアクションは何も受けない
 import { z } from "zod"
-import { type ItemPage, type Library, pagesOf } from "../../../plugin-api"
+import { type ItemPage, type Library, NO_BOOK, pagesOf } from "../../../plugin-api"
 import { backyardBookIn, DOCUMENT_THEME_TYPE, PAPER_IDS, pageFieldsWay } from "../../base"
 import { kit } from "./kit"
 
@@ -113,6 +113,7 @@ export const withBanned = (page: ItemPage, banned: readonly Banned[]): ItemPage 
 // 書庫 library の、プロジェクト project のプロジェクト情報のブックの id と、その中の用語集のページ（隠しページ抜きの書庫では、Off なら undefined）
 export function glossaryIn(library: Library, project: string): { book: string; page: ItemPage } | undefined {
   const book = backyardBookIn(library, PROJECT_INFO_BACKYARD, { subject: PROJECT_SUBJECT, id: project })
-  const page = book && pagesOf(book).find(isGlossaryPage)
+  if (book === NO_BOOK) return undefined
+  const page = pagesOf(book).find(isGlossaryPage)
   return page ? { book: book.id, page } : undefined
 }
