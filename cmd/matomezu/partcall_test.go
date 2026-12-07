@@ -125,7 +125,7 @@ func TestPartLinesHaveTheCurrentLines(t *testing.T) {
 		}
 		return out
 	})
-	// mod が呼ぶ行（register.ts の const X = ["matomezu", ...]。--session の後ろには会話の id を入れる）
+	// mod が呼ぶ行（register.ts の const X = ["matomezu", ...]。--session の後ろには会話の id を、watch-ack の後ろには知らせの値を入れる）
 	commands("claude-code/hooks/register.ts", func(data []byte) []string {
 		var out []string
 		for _, m := range regexp.MustCompile(`(?m)^const \w+ = \[("matomezu".*)\]$`).FindAllStringSubmatch(string(data), -1) {
@@ -135,6 +135,9 @@ func TestPartLinesHaveTheCurrentLines(t *testing.T) {
 			}
 			if argv[len(argv)-1] == "--session" {
 				argv = append(argv, "<id>")
+			}
+			if argv[len(argv)-1] == "watch-ack" {
+				argv = append(argv, "--line=1", "--id=1", "--result=delivered")
 			}
 			out = append(out, strings.Join(argv, " "))
 		}

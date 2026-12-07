@@ -5,6 +5,8 @@ claude-code mcp
 claude-code mcp --reload-stamp=<stamp>
 claude-code watch
 claude-code watch --via mod
+claude-code watch --via mod --ack=mod
+claude-code watch-ack --line=1 --id=1 --result=delivered
 claude-code refresh-due --session <id>
 claude-code reload-due --session <id>
 claude-code hook permission

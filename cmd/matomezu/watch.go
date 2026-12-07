@@ -4,7 +4,8 @@ package main
 // ほかの AI からの AI 間メッセージを AI に渡し、渡せたかを常駐に返す（POST /api/ai/watch/ack）。
 // 渡し方は 3 つ（AI の種類は見ない。どれを使うかは clients/<AI の名前> が引数で決める）:
 //   - 何も付けなければ、標準出力に書く。書けたら渡せた（Claude Code のプラグインの monitor。書いた行で AI のターンが始まる）。
-//     --escaped を付けると、知らせ 1 つを JSON の文字列の 1 行で書く（改行を含む知らせも 1 行で渡り、常駐は改行を受ける形で流す。Claude Desktop のプラグインの mod）
+//     --escaped を付けると、知らせ 1 つを JSON の文字列の 1 行で書く（改行を含む知らせも 1 行で渡り、常駐は改行を受ける形で流す。Claude Desktop のプラグインの mod）。
+//     行を読む側が、渡せたかをあとで自分で常駐に返すなら（ReaderAcks）、知らせ 1 つを {"line", "id", "text"} の 1 行で書き、結果は返さない（watchAck）
 //   - -- のあとに渡すコマンドを付けると、知らせごとにそのコマンドを起動する。本文は標準入力、送り先エッジのセッション id は環境変数 MATOMEZU_SESSION、
 //     知らせの id は MATOMEZU_WAKE_ID で渡す。終わりの値が 0 なら渡せた、3 なら送り先エッジのセッションがその AI のプログラムに無い、ほかは失敗
 //   - --resident を付けると、渡すコマンドを 1 度だけ起動して立てたままにし、知らせごとに標準入力に 1 行の JSON {"id", "session", "text"} を書き、
@@ -39,8 +40,10 @@ type watchCmd struct {
 	MaxNotice int           `help:"The longest notice the host program takes at once (characters, counting the line breaks). A message too long for it comes as a short notice, and its text with the next matomezu call. 0 for no limit."`
 	Gap       time.Duration `help:"How long to wait after each notice before the next (so the host program does not join them into one notice)."`
 	Escaped   bool          `help:"Print each notice as one line, a JSON string (its line breaks escaped), so a reader that takes one line per notice gets notices with line breaks whole; then a message from another AI comes with its sender and its text on separate lines."`
-	Resident  bool          `help:"Start the command after -- once and keep it running: write one JSON line {id, session, text} to its stdin for each notice, and read one JSON line {id, result} (delivered, absent or failed) from its stdout."`
-	Deliver   []string      `arg:"" optional:"" passthrough:"" help:"A command (after --) that hands each notice to the AI, instead of printing it: started for each notice with the text on stdin, the session id of the conversation in MATOMEZU_SESSION and the notice id in MATOMEZU_WAKE_ID; exit 0 when delivered, 3 when the AI's program does not have that conversation, anything else when it failed."`
+	// ReaderAcks は、行を読む側が、渡せたかを自分で常駐に返す（AI ごとのコマンドが立てる。常駐は結果を待たずに次の知らせを流す）
+	ReaderAcks bool     `kong:"-"`
+	Resident   bool     `help:"Start the command after -- once and keep it running: write one JSON line {id, session, text} to its stdin for each notice, and read one JSON line {id, result} (delivered, absent or failed) from its stdout."`
+	Deliver    []string `arg:"" optional:"" passthrough:"" help:"A command (after --) that hands each notice to the AI, instead of printing it: started for each notice with the text on stdin, the session id of the conversation in MATOMEZU_SESSION and the notice id in MATOMEZU_WAKE_ID; exit 0 when delivered, 3 when the AI's program does not have that conversation, anything else when it failed."`
 }
 
 // wakeOut は、常駐が起こす知らせの通り道に流す知らせ 1 つ（server.WakeOut と同じ形）
@@ -57,6 +60,9 @@ const (
 	deliverAbsent    = "absent"
 	deliverFailed    = "failed"
 )
+
+// deliverLater は、結果をまだ返さない（行を読んだ側が、渡せたかが分かったときに返す。常駐には送らない）
+const deliverLater = ""
 
 // deliverAbsentExit は、知らせごとに起動する渡すコマンドが「送り先エッジのセッションがその AI のプログラムに無い」と答える終わりの値
 const deliverAbsentExit = 3
@@ -149,7 +155,7 @@ func (c *watchCmd) deliverer(out io.Writer) deliverer {
 	args := deliverCommand(c.Deliver)
 	switch {
 	case len(args) == 0:
-		return printDeliverer{out: out, escaped: c.Escaped}
+		return printDeliverer{out: out, escaped: c.Escaped, readerAcks: c.ReaderAcks}
 	case c.Resident:
 		return &residentDeliverer{args: args}
 	default:
@@ -196,6 +202,9 @@ func (c *watchCmd) query() string {
 	if c.Escaped {
 		q.Set("breaks", "1")
 	}
+	if c.ReaderAcks {
+		q.Set("ahead", "1")
+	}
 	return q.Encode()
 }
 
@@ -219,11 +228,32 @@ func watchOnce(s *home.Server, query string, alive func() bool, d deliverer) err
 		return fmt.Errorf("watch: %s", res.Status)
 	}
 	return readWakes(res.Body, alive, func(w wakeOut) {
-		body, _ := json.Marshal(map[string]any{"line": w.Line, "id": w.ID, "result": d.deliver(w)})
-		if r, err := request(s, http.MethodPost, "api/ai/watch/ack", body, 10*time.Second, nil); err == nil {
+		result := d.deliver(w)
+		if result == deliverLater {
+			return
+		}
+		if r, err := request(s, http.MethodPost, watchAckPath, ackBody(w.Line, w.ID, result), 10*time.Second, nil); err == nil {
 			r.Body.Close()
 		}
 	})
+}
+
+// watchAckPath は、知らせを渡せたかを受ける常駐の口
+const watchAckPath = "api/ai/watch/ack"
+
+// ackBody は、通り道 line の知らせ id の結果 result を常駐に返す本文
+func ackBody(line int64, id, result string) []byte {
+	body, _ := json.Marshal(map[string]any{"line": line, "id": id, "result": result})
+	return body
+}
+
+// watchAck は、通り道 line の知らせ id の結果 result を、行を読んだ側（ReaderAcks）に代わって常駐に返す。届かなければ誤りを返す（読んだ側が返し直す）
+func watchAck(line int64, id, result string, api hookAPI) error {
+	if api == nil {
+		return errors.New("matomezu is not running")
+	}
+	_, err := api(ackBody(line, id, result))
+	return err
 }
 
 // readWakes は、SSE の流れ r の wake の知らせを 1 つずつ on に渡す（ほかの知らせは読み捨てる）。行を読むたびに still を聞き、偽なら終える（keep が間を置いて届く）
@@ -248,20 +278,36 @@ func readWakes(r io.Reader, still func() bool, on func(wakeOut)) error {
 	return scan.Err()
 }
 
-// printDeliverer は、標準出力に書いて渡す（書けたら渡せた）。escaped なら知らせ 1 つを JSON の文字列の 1 行で書く
+// printDeliverer は、標準出力に書いて渡す（書けたら渡せた）。escaped なら知らせ 1 つを JSON の文字列の 1 行で書く。
+// readerAcks なら、読む側が結果を返すのに要る値を添えた 1 行で書き、結果は返さない
 type printDeliverer struct {
-	out     io.Writer
-	escaped bool
+	out        io.Writer
+	escaped    bool
+	readerAcks bool
+}
+
+// readerWake は、readerAcks で書く 1 行
+type readerWake struct {
+	Line int64  `json:"line"`
+	ID   string `json:"id"`
+	Text string `json:"text"`
 }
 
 func (p printDeliverer) deliver(w wakeOut) string {
 	text := w.Text
-	if p.escaped {
+	switch {
+	case p.readerAcks:
+		b, _ := json.Marshal(readerWake{Line: w.Line, ID: w.ID, Text: w.Text})
+		text = string(b)
+	case p.escaped:
 		b, _ := json.Marshal(text)
 		text = string(b)
 	}
 	if _, err := fmt.Fprintln(p.out, text); err != nil {
 		return deliverFailed
+	}
+	if p.readerAcks {
+		return deliverLater
 	}
 	return deliverDelivered
 }
