@@ -1,5 +1,6 @@
 // 設定カテゴリ「更新」: 今の版・新しい版（無ければ「最新です」）・確かめた時刻と［更新を確認］・自動で確かめるかのスイッチ。
 // 新しい版があれば［更新する］（確かめのダイアログを経て、常駐が版を上げる。できれば古い版の画面のダイアログが出る）。
+// 新しい版で立ったあとも、上げる途中でできなかった事があれば、その事とログを出す。
 // 上げられなかったときと、画面から上げられないとき（入れた道具を見分けられない）は、
 // 端末で打つと更新するコマンド matomezu update（Windows で npm から入れたなら matomezu.cmd update）を［コピー］付きで出す
 import { useState } from "react"
@@ -71,7 +72,9 @@ export function UpdateCategory() {
         {checking === "failed" && <span>{t("Could not check")}</span>}
       </SettingRow>
       <UserSettings settings={[UPDATE_CHECK.id]} />
-      {status.state === "newer" && <UpdateRow run={status.run} />}
+      {(status.state === "newer" || status.run === "failed" || status.run === "running") && (
+        <UpdateRow run={status.run} newer={status.state === "newer"} />
+      )}
     </div>
   )
 }
@@ -84,8 +87,8 @@ const toEnd = (log: HTMLPreElement | null) => {
   if (log) log.scrollTop = log.scrollHeight
 }
 
-// 新しい版があるときの「更新」の行。run は画面から版を上げる様子
-function UpdateRow({ run }: { run: UpdateCheck["run"] }) {
+// 「更新」の行。run は画面から版を上げる様子、newer は新しい版があるか（無ければ、版は上がったが、できなかった事がある）
+function UpdateRow({ run, newer }: { run: UpdateCheck["run"]; newer: boolean }) {
   const t = useMessages(kit)
   const { label: copyLabel, copy } = useCopied()
   const command = `${useMatomezuCommand()} update`
@@ -116,7 +119,11 @@ function UpdateRow({ run }: { run: UpdateCheck["run"] }) {
             <ActionButton primary disabled={run === "running"} onClick={() => setConfirming(true)}>
               {run === "running" ? t("Updating…") : t("Update")}
             </ActionButton>
-            {failed && <span className={styles.failed}>{t("Could not update")}</span>}
+            {failed && (
+              <span className={styles.failed}>
+                {newer ? t("Could not update") : t("Some steps of the update failed")}
+              </span>
+            )}
             {run === "failed" && <ActionButton onClick={onLog}>{t("Show the log")}</ActionButton>}
           </span>
         )}

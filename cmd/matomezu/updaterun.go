@@ -1,11 +1,12 @@
 package main
 
 // 画面から版を上げる: 常駐が、自分の実行ファイルの matomezu update を切り離して流す。流す中身はここに固定し、画面からは何も受け取らない。
-// update が古い常駐を止めても update は止まらず、出力はファイルに残る
+// update が古い常駐を止めても update は止まらず、出力はファイルに残り、できなかった事があれば、終わりに動いている常駐へ伝える
 
 import (
 	"errors"
 	"io/fs"
+	"net/http"
 	"os"
 	"os/exec"
 	"strings"
@@ -28,7 +29,18 @@ func runUpdate(h *home.Home) error {
 	if err != nil {
 		return err
 	}
-	return runLogged(h.UpdateLogPath(), exe, "update")
+	return runLogged(h.UpdateLogPath(), exe, "update", "--from-screen")
+}
+
+// tellUpdateEnded は、matomezu update の結果 result（done・failed）を、今動いているこの OS の常駐に伝える。常駐が無いか、伝えられなければ何もしない
+func tellUpdateEnded(result string) {
+	h, err := openHome()
+	if err != nil {
+		return
+	}
+	if s, err := localRunning(h); err == nil && s != nil {
+		_, _ = call(s, http.MethodPost, "api/update/"+result)
+	}
 }
 
 // updateLog は、保管庫 h の常駐が最後に版を上げたときの出力

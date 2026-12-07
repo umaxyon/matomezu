@@ -147,6 +147,36 @@ func TestRunUpdateTellsTheWindowsAndRunsOnce(t *testing.T) {
 	waitRun(t, w.ch, UpdateRunFailed)
 }
 
+// 新しい版で立った常駐は、update が伝えた失敗を窓に出し、最新でももう一度上げられる。update が全部できれば消える
+func TestAFailureToldAfterTheRestart(t *testing.T) {
+	t.Parallel()
+	h := emptyHub(t)
+	latest, _ := fakeLatest("1.1.0", false, nil)
+	h.SetUpdateCheck("1.1.0", latest)
+	h.CheckUpdate(context.Background())
+	h.NoteUpdateEnded(true)
+	if s := h.UpdateStatus(); s.Run != "" {
+		t.Fatalf("without a way to update = %+v", s)
+	}
+	end := make(chan error)
+	h.SetUpdateRun(UpdateRun{Run: func() error { return <-end }, Log: func() (string, error) { return "", nil }})
+	w := h.Join("")
+	h.NoteUpdateEnded(true)
+	waitRun(t, w.ch, UpdateRunFailed)
+	h.NoteUpdateEnded(false)
+	waitRun(t, w.ch, UpdateRunReady)
+	h.NoteUpdateEnded(true)
+	if !h.RunUpdate() {
+		t.Fatal("cannot run again after a failure")
+	}
+	h.NoteUpdateEnded(true)
+	if s := h.UpdateStatus(); s.Run != UpdateRunRunning {
+		t.Fatalf("while running = %+v", s)
+	}
+	end <- nil
+	waitRun(t, w.ch, UpdateRunReady)
+}
+
 func TestRunUpdateNeedsANewerVersion(t *testing.T) {
 	t.Parallel()
 	h := emptyHub(t)
