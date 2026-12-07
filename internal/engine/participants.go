@@ -248,6 +248,7 @@ type BriefingPart string
 const (
 	BriefingAll  BriefingPart = "all"  // 全部
 	BriefingRole BriefingPart = "role" // ワークルームの役で変わる部分だけ（常駐メッセージの Briefing に続ける物）
+	BriefingWork BriefingPart = "work" // 今の作業の行だけ（常駐メッセージの Briefing に続ける物）
 )
 
 // Handoff は、ワークルームの AI が、前の作業の事とノートを書いて会話を空にする頼み（base の handoffDueIn）

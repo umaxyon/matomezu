@@ -17,6 +17,7 @@ export type {
   AiFieldsOutlineDef,
   AiJoinedPage,
   AiOutlinedPage,
+  AiWorkLibrary,
   AnswerReceipt,
   AnswerSheet,
   AskedState,

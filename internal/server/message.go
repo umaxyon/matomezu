@@ -531,14 +531,11 @@ func (o Options) aiMessage(w http.ResponseWriter, r *http.Request) {
 // hostEnvelope は、常駐メッセージ 1 通の送り先の参加者と本文
 type hostEnvelope struct {
 	participant string
-	workroom    string
-	text        string
-	plugin      string // 文を書いたプラグイン（AI に届く行に出どころとして出す）
-	briefing    bool   // 送るときに、送り先のワークルームの参加の文の役の部分を続ける
+	message     engine.HostMessage
 }
 
 // hostEnvelopes は、アクションバルクのフォローステップが返した常駐メッセージ messages の送り先を決める（h.mu を持って呼ぶ）。
-// 送り先のワークルームに参加の確定した参加者がいないときと、送り先が行った参加者のワークルームのとき（行った AI には、エンジンが結果の notice で渡す）は、その 1 通を送らない
+// 送り先のワークルームに参加の確定した参加者がいないときと、送り先が行った参加者のワークルームのとき（行った AI には、ownHostNoticeHeld が結果の notice で渡す）は、その 1 通を送らない
 func (h *Hub) hostEnvelopes(messages []engine.HostMessage, actor *engine.Actor) ([]hostEnvelope, error) {
 	if len(messages) == 0 {
 		return nil, nil
@@ -554,20 +551,42 @@ func (h *Hub) hostEnvelopes(messages []engine.HostMessage, actor *engine.Actor) 
 		if to == "" || (actor != nil && actor.Kind == "ai" && actor.Workroom == m.Workroom) {
 			continue
 		}
-		out = append(out, hostEnvelope{participant: to, workroom: m.Workroom, text: m.Text, plugin: m.Plugin, briefing: m.Briefing})
+		out = append(out, hostEnvelope{participant: to, message: m})
 	}
 	return out, nil
 }
 
-// deliverHost は、常駐メッセージ e を送り先の参加者の行列に入れる（h.mu を持って呼ぶ。書き込みのあとに呼び、briefing ならその時点の参加の文の役の部分を続ける）
-func (h *Hub) deliverHost(e hostEnvelope) {
-	text := e.text
-	if e.briefing {
-		if b := h.joinedBriefingHeld(e.workroom, math.MaxInt32, engine.BriefingRole); b != "" {
+// hostMessageLineHeld は、常駐メッセージ m の届く 1 行（h.mu を持って呼ぶ。書き込みのあとに呼び、Briefing があれば、その時点の参加の文のその部分を本文に続ける）
+func (h *Hub) hostMessageLineHeld(m engine.HostMessage) string {
+	text := m.Text
+	if m.Briefing != "" {
+		if b := h.joinedBriefingHeld(m.Workroom, math.MaxInt32, m.Briefing); b != "" {
 			text += "\n" + b
 		}
 	}
-	h.enqueueWake(wakeItem{participant: e.participant, kind: wakeHost, line: pluginHostLine(e.plugin, text)})
+	return pluginHostLine(m.Plugin, text)
+}
+
+// deliverHost は、常駐メッセージ e を送り先の参加者の行列に入れる（h.mu を持って呼ぶ。書き込みのあとに呼ぶ）
+func (h *Hub) deliverHost(e hostEnvelope) {
+	h.enqueueWake(wakeItem{participant: e.participant, kind: wakeHost, line: h.hostMessageLineHeld(e.message)})
+}
+
+// ownHostNoticeHeld は、行った AI のワークルームに宛てた常駐メッセージ（行列には入れない）を、起こす知らせと同じ行にして、結果の知らせ notice に足す（h.mu を持って呼ぶ。書き込みのあとに呼ぶ）
+func (h *Hub) ownHostNoticeHeld(messages []engine.HostMessage, actor *engine.Actor, notice string) string {
+	if actor == nil || actor.Kind != "ai" || actor.Workroom == "" {
+		return notice
+	}
+	for _, m := range messages {
+		if m.Workroom != actor.Workroom {
+			continue
+		}
+		if notice != "" {
+			notice += " "
+		}
+		notice += h.hostMessageLineHeld(m)
+	}
+	return notice
 }
 
 // noticeHead は、matomezu が AI に届ける文の頭（aiwire.NoticeHead）

@@ -1,7 +1,7 @@
 // 常駐が受けたアクションバルクを、台帳アセンブルの結果（Assembled）の機能台帳で世界（ブックと設定）に行い、変わったものを返す。
 // 台帳アセンブルの結果は、呼ぶたびに引数で受ける。振る id と時点は、受けた物が無ければここで決める
 
-import { type Actor, actorOfWire, isAI, type WireActor, workroomOfActor } from "../core/actor"
+import { actorOfWire, type WireActor } from "../core/actor"
 import { type Annotations, restoreAnnotations } from "../core/annotation"
 import { findPage, foundPage, pageById, pagesOf } from "../core/book"
 import { readLibrary } from "../core/book-read"
@@ -264,11 +264,7 @@ export function perform(of: Assembled, input: Input): Output {
   const restoring = binned.restored.filter(id => id in next)
   // ページメタだけの行で渡したブックは組めない（changed に入らない）ので、変わった行を持つブックを、行の置き場所からも引く
   const unbuilt = metaGiven ? booksHolding(after, done.changes) : []
-  const notice = [
-    shiftNotice(books, changed, tables, after),
-    followedNotice(done.followed ?? []),
-    ownHostNotice(done.hostMessages ?? [], actor),
-  ]
+  const notice = [shiftNotice(books, changed, tables, after), followedNotice(done.followed ?? [])]
     .filter(n => n !== null)
     .join(" ")
   const changes = done.changes ?? NO_CHANGES
@@ -369,16 +365,6 @@ function shiftNotice(
   return moved.length
     ? `The contents of a variable page were shifted by whole papers, so every position there changed (${moved.join("; ")}); read_page before using positions.`
     : null
-}
-
-// 行った AI のワークルームに宛てた常駐メッセージ（常駐は送らないので、結果の知らせで渡す）。起こす知らせの行と同じに、頭に出どころを付けて本文を JSON の文字列で包む
-// （AI がプラグインの文を matomezu の指示と取り違えないため。常駐の pluginHostLine と同じ形）
-function ownHostNotice(messages: readonly OwnedHostMessage[], actor: Actor): string | null {
-  if (!isAI(actor)) return null
-  const own = messages
-    .filter(m => m.workroom === workroomOfActor(actor))
-    .map(m => `matomezu (from plugin ${m.plugin}): ${JSON.stringify(m.text)}`)
-  return own.length > 0 ? own.join(" ") : null
 }
 
 // フォローステップが応じて変えたレコードがあれば、AI への知らせ（アクションのほかに変わった物）

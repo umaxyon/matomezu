@@ -153,8 +153,8 @@ type HostMessage struct {
 	Workroom string `json:"workroom"`
 	Text     string `json:"text"`
 	Plugin   string `json:"plugin"` // 返したフォローステップのプラグイン（土台が付ける）
-	// Briefing なら、常駐が送るときに、送り先のワークルームの AI の参加の文の、ワークルームの役で変わる部分を本文に続ける
-	Briefing bool `json:"briefing,omitempty"`
+	// Briefing が空でなければ、常駐が書き込みのあとに、送り先のワークルームの AI の参加の文の、その部分（BriefingRole か BriefingWork）を本文に続ける
+	Briefing BriefingPart `json:"briefing,omitempty"`
 }
 
 // Destination は、matomezu ペイロードの送り先: ホスト HostID か、ホストエイリアスが Host のホスト（どちらも空ならこのホスト。Host は常駐が書き込みのときに HostID に引く）の、名前が Workroom のワークルーム（Participant を書けば、その参加者が今そこに入っているときだけ）か、
