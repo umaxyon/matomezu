@@ -9,4 +9,6 @@ export const TERM_PROPOSALS_SCREEN = kit.defineScreen({
     "The terms AIs proposed for the glossary of a project (project: its id) that the user has not decided yet, where the user adopts, changes or declines them.",
   props: z.strictObject({ project: z.string().min(1) }),
   maxOpen: 1,
+  // 選ぶ道具と鳥の道具（語のカードに付けた伝言は、その提案のレコードに付く。使えるかはコントロールセンターで問う）
+  tools: "@matomezu/base:select-bird",
 })

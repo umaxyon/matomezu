@@ -3,7 +3,7 @@
 import { defineBuiltin } from "../../../plugin-api/builtin"
 import { BANNED_SET, GLOSSARY_SWITCH, TERM_REMOVE, TERM_SET } from "./actions"
 import { FOLLOW_CONSULT, TERM_ANSWER, TERM_CONSULT_STOP } from "./consult"
-import { BANNED_DIALOG, TERM_DIALOG } from "./dialogs"
+import { ADOPT_ALL_DIALOG, BANNED_DIALOG, TERM_DIALOG } from "./dialogs"
 import { GLOSSARY_PRESENTATION, PROJECT_GLOSSARY } from "./glossary"
 import { kit } from "./kit"
 import { ONE_GLOSSARY } from "./permission"
@@ -36,7 +36,7 @@ export const PROJECT_GLOSSARY_PLUGIN = defineBuiltin(
     mails: [TERM_PROPOSAL_MAIL],
     screens: [TERM_PROPOSALS_SCREEN],
     permissions: [ONE_GLOSSARY],
-    dialogs: [TERM_DIALOG, BANNED_DIALOG],
+    dialogs: [ADOPT_ALL_DIALOG, TERM_DIALOG, BANNED_DIALOG],
   }),
 )
 
@@ -73,6 +73,7 @@ declare module "../../../core/catalog" {
     "@matomezu/project-glossary:one-glossary": typeof ONE_GLOSSARY
   }
   interface DialogTable {
+    "@matomezu/project-glossary:adopt-all": typeof ADOPT_ALL_DIALOG
     "@matomezu/project-glossary:term": typeof TERM_DIALOG
     "@matomezu/project-glossary:banned": typeof BANNED_DIALOG
   }

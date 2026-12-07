@@ -22,7 +22,7 @@ import {
 import { HITS_MAX, ITEM, itemOf, PROPOSED, type Proposed, touched, waitingItemIn } from "./proposal-actions"
 
 // 伝言の中身のうち、写す所（マークには無い）
-const NoteCopy = z.object({ text: z.string().default(""), images: z.array(z.string()).min(1).optional() })
+export const NoteCopy = z.object({ text: z.string().default(""), images: z.array(z.string()).min(1).optional() })
 
 // 語 item に相談 consult を足した語（答えを待っている同じ伝言なら置き換える）
 function asked(item: ProposalItem, consult: Consult): ProposalItem {
