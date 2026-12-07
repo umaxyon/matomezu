@@ -1,11 +1,14 @@
 // 描いた文書の上の Range から、原文の位置を引く（base/markdown/rendered-ranges.ts の renderedSpan）: 字（data-markdown-at）の中ならその位置、
 // 端が字の外（記号など）なら、頭は後ろの最初の字へ、終わりは前の最後の字へ寄せる。置き換え（data-markdown-end の付く字）はまるごと。原文の範囲から Range を作って逆に引くと元に戻る
-import { expect, test } from "bun:test"
+import { afterEach, expect, test } from "bun:test"
 import type { MarkdownBlock } from "../../../../web/src/plugins/base"
 import { renderedRanges, renderedSpan } from "../../../../web/src/plugins/base/markdown/rendered-ranges"
 
 // 原文 "# 見出し\n\n**太い**字の段落\n\na\\*b `cd`" を描いた物: 見出しのブロックと段落のブロック 2 つ。段落の「太い」と「字の段落」は文中の字、** は描かない。
 // 3 つ目の段落の \* はエスケープの置き換えで、`cd` は文中のコード
+// 描いた物は body に置くので、ほかのテストのファイルに残さない
+afterEach(() => document.body.replaceChildren())
+
 const SOURCE = "# 見出し\n\n**太い**字の段落\n\na\\*b `cd`"
 function drawn() {
   const root = document.createElement("div")
