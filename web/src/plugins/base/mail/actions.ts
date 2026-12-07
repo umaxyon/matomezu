@@ -16,9 +16,9 @@ import { ticketsOnRemoved } from "./removed"
 import { MAIL, mailAdded, readsMailSender } from "./subject"
 
 const LetterSchema = z.strictObject({
-  title: z.string().trim().min(1).max(LETTER_TITLE_MAX), // 題（一覧・しおり・郵便箱の画面の見出し）
-  body: z.string().max(LETTER_BODY_MAX), // 本文（空でもよい）
-  images: z.array(ASSET_ID).max(LETTER_IMAGES_MAX).optional(), // 添えた画像（アセットの id。並べた順）
+  title: z.string().trim().min(1).max(LETTER_TITLE_MAX).describe("The title"), // 一覧・しおり・郵便箱の画面の見出し
+  body: z.string().max(LETTER_BODY_MAX).describe("The body (may be empty)"),
+  images: z.array(ASSET_ID).max(LETTER_IMAGES_MAX).optional().describe("The ids of the images put with it, in order"),
 })
 
 // 手紙の画像の並び（重ならない）
@@ -31,7 +31,7 @@ export const MAIL_LETTER = kit.defineMail({
   id: "letter",
   title: "Mail letter",
   aiDescription:
-    "A letter to the user: title, an optional body, optional images, and an optional place it points at (to: a book, a page in it, things on the page, or a record). The user opens it from their mailbox and moves to the place from it. A letter from a person of a paired host has no place.",
+    "A letter to the user, which may point at a place (a book, a page in it, things on the page, or a record). The user opens it from their mailbox and moves to the place from it. A letter from a person of a paired host has no place.",
   props: LetterSchema,
   aiBrief: (p: LetterProps) => p.title,
   // 一覧・しおり・郵便箱の画面に出す題と本文と、郵便箱の画面に出す添えた画像
