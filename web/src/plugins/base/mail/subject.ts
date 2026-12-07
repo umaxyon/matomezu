@@ -130,7 +130,24 @@ export function mailAdded(
   ctx: ActionContext,
   mail: Omit<Mail, "id" | "order" | "sender" | "senderKind" | "fromHost">,
 ): { next: Mail } | Declined {
-  const from = senderOf(ctx)
+  return mailAddedFrom(ctx, mail, senderOf(ctx))
+}
+
+// 送り手が matomezu の郵便を 1 通足す（base の待ち催促だけが使う。行った者がこのホストの利用者のときだけ。ペアリングしたホストやAIが行えば断る）
+export function matomezuMailAdded(
+  ctx: ActionContext,
+  mail: Omit<Mail, "id" | "order" | "sender" | "senderKind" | "fromHost">,
+): { next: Mail } | Declined {
+  if (isPairedHost(ctx.actor) || isAI(ctx.actor)) return { declined: "only matomezu itself sends this mail" }
+  return mailAddedFrom(ctx, mail, { senderKind: "matomezu" })
+}
+
+// 送り手 from（null なら断る）で郵便を 1 通足す。送り手を決めるのは mailAdded と matomezuMailAdded だけ
+function mailAddedFrom(
+  ctx: ActionContext,
+  mail: Omit<Mail, "id" | "order" | "sender" | "senderKind" | "fromHost">,
+  from: Pick<Mail, "senderKind" | "fromHost"> | null,
+): { next: Mail } | Declined {
   if (!ctx.number)
     return { declined: "the mail got no number; this is a fault of the action, not of the request: tell the user" }
   if (!from) return { declined: "a paired host sends mail only as its own user, and this did not come from its user" }
@@ -138,7 +155,7 @@ export function mailAdded(
     ctx.newId,
     indexKeyRowsIn(ctx, MAIL.id).map(m => m.id),
   )
-  const sender = mailSender(ctx)
+  const sender = from.senderKind === "matomezu" ? undefined : mailSender(ctx)
   const next: Mail = {
     ...mail,
     id,

@@ -2,10 +2,10 @@
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { awaitsUserFirstIn, INBOX_AI, inboxSectionOf, inboxSectionsOf } from "./inbox-section"
-import type { Mail, MailSenderKind } from "./mail"
+import type { Mail } from "./mail"
 
-// 未読の数を数える送り手: AI と人の合計（all）か、どちらかだけ
-export type UnreadOf = MailSenderKind | "all"
+// 未読の数を数える送り手（設定 mailbox-unread の値）: AI と人の合計（all）か、どちらかだけ（送り手 matomezu は選べない）
+export type UnreadOf = "all" | "ai" | "user"
 
 type SectionCatalog = Pick<CoreCatalog, "enums" | "enumValues" | "mails">
 

@@ -64,8 +64,22 @@ type WaitState =
   | { readonly kind: "waiting-user"; readonly work: WorkKey; readonly waits: readonly UserWait[] }
   | { readonly kind: "idle"; readonly work: WorkKey }
 
-// 読み口 read から、ワークルーム workroom の参加者の利用者への待ちの並び（facts は常駐だけが知る様子）
-function userWaitsIn(catalog: CoreCatalog, read: RecordReader, workroom: string, facts: StallFacts): UserWait[] {
+// 利用者への待ちの並びを決めるのに読む種類（userWaitsIn）
+export const userWaitReadsOf = (catalog: CoreCatalog): readonly string[] => [
+  ...new Set([MAIL.id, ...awaitsUserReadsOf(catalog)]),
+]
+
+// 利用者への待ちを決めるのに要る、常駐だけが知る様子（画面は許可を知らないので askingPermission を false で渡す）
+export type UserWaitFacts = Pick<StallFacts, "pendingMessages" | "askingPermission" | "turnStartedAt">
+
+// 読み口 read から、ワークルーム workroom の参加者の利用者への待ちの並び（facts は常駐だけが知る様子）。待ちの鍵はここだけで作る。
+// 待ち催促の判定と、待ち催促の郵便の画面（今も待っているか）が共に使う
+export function userWaitsIn(
+  catalog: CoreCatalog,
+  read: RecordReader,
+  workroom: string,
+  facts: UserWaitFacts,
+): UserWait[] {
   const mailbox = mailsInOrder(read.find(MAIL.id, []))
   const waits: UserWait[] = [
     ...awaitingMailsFrom(catalog, read, mailbox, workroom).map(m => ({
@@ -188,7 +202,7 @@ const stallNoticeOf = (title: string, ms: number): string =>
   "If you are waiting for another AI's reply, ask the user once with @matomezu/question:question-ask whether to keep waiting for it (to wait, or to write what to do instead): " +
   `when the user tells you to wait (or already did for this wait), perform ${WAIT_ALLOW.id} and keep waiting; otherwise do as the user writes.`
 
-// 待ち催促の答え: 送る待ち催促の郵便の中身 nudge（送らなければ無い）と、待ちに全部答えた待ち催促の郵便の id の並び answered（既読にする）
+// 待ち催促の答え: 送る待ち催促の郵便の中身 nudge（送らなければ無い）と、待ちに全部答えた待ち催促の郵便の id の並び answered（answeredAt を書く。既読にはしない）
 export interface WaitNudgeAnswer {
   readonly nudge?: WaitNudgeMailProps
   readonly answered: readonly string[]
