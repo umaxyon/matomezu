@@ -6,7 +6,14 @@ import { findReference, NO_PAGE } from "../core/book"
 import type { CoreCatalog } from "../core/core-catalog"
 import { referencePage } from "../core/references"
 import { NOTHING_OPENED, type Stage } from "../core/stage"
-import { currentKindOf, recentBookScreen, screenOfStage, shownRecords, shownScreens } from "../core/window"
+import {
+  currentKindOf,
+  recentBookScreen,
+  recentLastingBookScreen,
+  screenOfStage,
+  shownRecords,
+  shownScreens,
+} from "../core/window"
 import { currentStage, MAX_STAGES } from "../core/workspace"
 import type { OpenTo } from "../store/actions"
 import { NO_STAGE } from "../store/dialogs"
@@ -120,7 +127,7 @@ export function showIn(instance: MatomezuInstance, show: z.infer<typeof ShowSche
 
 // 開く物 to を、言われたステージ（split なら、分けて右にできたステージ）に出して、出したステージを答える（出せなければ NO_STAGE）
 function placedStage({ actions, state }: MatomezuInstance, show: z.infer<typeof ShowSchema>, to: OpenTo): string {
-  const from = show.stage ?? recentBookScreen(state.getState().window)?.stages.current
+  const from = show.stage ?? recentLastingBookScreen(state.getState().window)?.stages.current
   if (from === undefined) return NO_STAGE
   if (!show.split) return actions.openToStage(to, from)
   const before = (screenOfStage(state.getState().window, from)?.stages.stages ?? []).map(s => s.id)
