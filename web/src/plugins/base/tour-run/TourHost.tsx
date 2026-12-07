@@ -1,6 +1,6 @@
 // 見せているツアーを描く: 指す物を抜いて重ねるモーダルに、スポットの吹き出し（文・前へ・n / m・次へか終わる・×）を出す。
 // スポットがブックの中の場所なら、次へ・前へで、窓に出したそのブックのステージに開いて見せる。指す物が今の画面に無ければ、吹き出しだけを真ん中に出す。
-// 出している間、後ろの操作は止める（← → で前へ・次へ、Escape は × と同じ）。× と Escape は「ツアーを終えますか？」と聞き、
+// 出している間、後ろの操作は止める（キーはツアーの範囲だけで引く。← → で前へ・次へ。Escape は × と同じ）。× と Escape は「ツアーを終えますか？」と聞き、
 // 開始前の場所に戻る・ここに留まるで終え、やめれば続ける
 import { useCallback, useEffect, useRef, useState } from "react"
 import { NO_STAGE } from "../../../core/stage"
@@ -17,6 +17,7 @@ import { holdLandmarkOpen, landmarkElement } from "../landmark/landmarks"
 import { anchorElementIn } from "../stand/anchors"
 import { useShowSpotInWindow } from "../stand/show-place"
 import { EmojiText } from "../text/EmojiText"
+import { TOUR_SCOPE } from "./commands"
 import { useReportTourEnd } from "./hooks"
 import { isBookSpot, isLandmarkSpot, type TourSpot } from "./spot"
 import { movedTo, NOTHING_TO_REOPEN, type StartPlace, TOUR_RUN, type TourOutcome, type TourRun } from "./state"
@@ -48,7 +49,7 @@ function TourView({ run }: { run: TourRun }) {
     setStage(NO_STAGE)
     if (isBookSpot(spot)) showSpot(spot, setStage)
   }, [spot, showSpot])
-  // メニューの中のランドマークを指す間は、メニューを開いたままにする（スポットを離れたら離す）
+  // 入れ物（メニューなど）の中のランドマークを指す間は、入れ物に見せたまま持ってもらう（スポットを離れたら離す）
   useEffect(() => (isLandmarkSpot(spot) ? holdLandmarkOpen(spot.landmark) : undefined), [spot])
 
   const target = useCallback((): WindowBox | null => {
@@ -79,8 +80,7 @@ function TourView({ run }: { run: TourRun }) {
         target={target}
         focus={next}
         onEscape={() => setAsking(true)}
-        onPrev={prev}
-        onNext={forward}
+        keyScope={TOUR_SCOPE}
       >
         {pointed => (
           <div className={styles.bubble}>

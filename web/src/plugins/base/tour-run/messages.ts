@@ -11,6 +11,9 @@ export const TOUR_RUN_MESSAGES = defineMessages({
   "Stay here": { en: "Stay here", ja: "ここに留まる" },
   "Continue the tour": { en: "Continue", ja: "続ける" },
   "End tour": { en: "End tour", ja: "ツアーを終える" },
+  "Move through the tour": { en: "Move through the tour", ja: "ツアーのスポットを移る" },
+  "Previous tour spot": { en: "Previous tour spot", ja: "ツアーの前のスポットへ" },
+  "Next tour spot": { en: "Next tour spot", ja: "ツアーの次のスポットへ" },
   "(What this points at is not on the screen now)": {
     en: "(What this points at is not on the screen now)",
     ja: "（指す物は今の画面に出ていません）",

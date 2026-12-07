@@ -21,8 +21,8 @@ import { useBook, useOutsideBinder, usePage } from "../../../ui/view-hooks"
 import { FOOTER_MENU_SLOTS } from "../footer-menu/footer-menu"
 import { FooterMenuContext } from "../footer-menu/footer-menu-context"
 import { kit } from "../kit"
-import { useLandmarkCover } from "../landmark/landmarks"
 import { LockIcon } from "../lock/LockIcon"
+import { useRevealable } from "../stand/revealable"
 import { OneLineText } from "../text/OneLineText"
 import { useBottomHover } from "../workspace/bottom-hover"
 import styles from "./BookName.module.css"
@@ -132,9 +132,15 @@ function FooterMenu({
   onHold: (held: boolean) => void
   onPick: () => void
 }) {
-  const cover = useLandmarkCover(onHold)
+  // 中の物を見せたまま持つよう頼まれたら（Revealable の hold）、離されるまで開いたままにする
+  const revealable = useRevealable({
+    hold: () => {
+      onHold(true)
+      return () => onHold(false)
+    },
+  })
   return (
-    <div ref={cover} className={styles.footerMenu} data-open={open} aria-hidden={!open} inert={!open} {...own}>
+    <div ref={revealable} className={styles.footerMenu} data-open={open} aria-hidden={!open} inert={!open} {...own}>
       <FooterMenuContext.Provider value={onPick}>
         <div className={styles.row}>
           {FOOTER_MENU_SLOTS.map(name => (

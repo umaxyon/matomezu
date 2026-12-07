@@ -1,6 +1,6 @@
 // 指す物を抜いて重ねるモーダル: 窓の全体を幕で暗くし、指す物（target が返す窓の中の四角。要素からは boxAround で測る）の所だけ幕を抜いて枠で囲み、そばに吹き出し（children）を出す。
 // 吹き出しの中身は children が、指す物が在るかを受けて描く。指す物が無ければ（target が null）、幕を抜かずに吹き出しを窓の真ん中に出す。指す物が動けば（スクロール・窓の大きさ）、抜いた所と吹き出しも付いて動く。
-// 出している間、後ろの操作は止め、どのキーも後ろのキーバインドには渡さない。Escape は onEscape、← は onPrev、→ は onNext に渡す。
+// 出している間、後ろの操作は止め、キーはキーの範囲 keyScope だけで引く（後ろのキーバインドには渡さない）。Escape は onEscape に渡す。
 // 開くと focus に焦点を当てる。確かめるモーダル（Confirm など）をこの上に重ねて出せる（あとから開いた物が上）
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { bubbleAt, type WindowBox } from "./cutout-place"
@@ -14,16 +14,14 @@ export function CutoutModal({
   target,
   focus,
   onEscape,
-  onPrev,
-  onNext,
+  keyScope,
   children,
 }: {
   label: string
   target: () => WindowBox | null
   focus: RefObject<HTMLElement | null>
   onEscape?: () => void
-  onPrev?: () => void
-  onNext?: () => void
+  keyScope: string
   children: (pointed: boolean) => ReactNode // 吹き出しの中身（pointed は、指す物が今の画面に在るか）
 }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -62,11 +60,13 @@ export function CutoutModal({
       ref={ref}
       className={styles.cutout}
       aria-label={label}
+      data-key-scope={keyScope}
+      data-key-stop=""
       onKeyDown={(e: KeyboardEvent) => {
+        if (e.key !== "Escape") return
         e.stopPropagation()
-        const run = { Escape: onEscape, ArrowLeft: onPrev, ArrowRight: onNext }[e.key]
-        if (e.key === "Escape" || run) e.preventDefault()
-        run?.()
+        e.preventDefault()
+        onEscape?.()
       }}
       onCancel={e => e.preventDefault()}
       onClick={e => e.stopPropagation()}
