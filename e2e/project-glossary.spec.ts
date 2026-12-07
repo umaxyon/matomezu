@@ -105,6 +105,43 @@ test("設定で On にすると書庫に出て、行と使わない言葉を足�
   await expect(page.getByRole("tab", { name: ADMIN_NOTE_TAB, selected: true })).toBeVisible()
 })
 
+test("用語と使わない言葉のダイアログの書きかけは、窓を読み直して開き直すと戻る", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const project = await newProject(page)
+  const on = await userPerform(page, "@matomezu/project-glossary:glossary-switch", { project: project.id, state: "on" })
+  expect(on.ok, JSON.stringify(on)).toBe(true)
+  const info = await openProjectInfo(page)
+  await info.getByRole("button", { name: project.name }).dblclick()
+  await page.getByRole("tab", { name: GLOSSARY_TAB }).click()
+
+  const term = page.getByRole("dialog", { name: "用語を足す" })
+  await page.getByRole("button", { name: "＋ 用語を足す" }).click()
+  await term.getByRole("textbox", { name: "用語" }).fill("郵便")
+  await term.getByRole("textbox", { name: "意味" }).fill("知らせ 1 通")
+  await term.getByRole("combobox", { name: "分類" }).fill("中身")
+  await page.reload()
+  await page.getByRole("button", { name: "＋ 用語を足す" }).click()
+  await expect(term.getByRole("textbox", { name: "用語" })).toHaveValue("郵便")
+  await expect(term.getByRole("textbox", { name: "意味" })).toHaveValue("知らせ 1 通")
+  await expect(term.getByRole("combobox", { name: "分類" })).toHaveValue("中身")
+  await term.getByRole("button", { name: "キャンセル" }).click()
+
+  const banned = page.getByRole("dialog", { name: "使わない言葉を直す" })
+  await page.getByRole("button", { name: "使わない言葉を直す" }).click()
+  await banned.getByRole("button", { name: "＋ 語を足す" }).click()
+  await banned.getByRole("textbox", { name: "語" }).fill("口")
+  await banned.getByRole("textbox", { name: "代わり" }).fill("フィールド")
+  await page.reload()
+  await page.getByRole("button", { name: "使わない言葉を直す" }).click()
+  await expect(banned.getByRole("textbox", { name: "語" })).toHaveValue("口")
+  await expect(banned.getByRole("textbox", { name: "代わり" })).toHaveValue("フィールド")
+  await banned.getByRole("button", { name: "保存" }).click()
+  await expect(page.getByText("口（フィールド）", { exact: true })).toBeVisible()
+  // 保存した書きかけは残らない
+  await page.getByRole("button", { name: "使わない言葉を直す" }).click()
+  await expect(banned.getByRole("textbox", { name: "語" })).toHaveCount(1)
+})
+
 // プロジェクト project の用語集を On にし、ワークルーム sub3 の AI が語 items を提案する
 async function proposeTerms(page: Page, project: Project, items: readonly object[]) {
   const on = await userPerform(page, "@matomezu/project-glossary:glossary-switch", { project: project.id, state: "on" })

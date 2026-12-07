@@ -1,4 +1,4 @@
-// プロジェクト用語集のページのアイコン（24 の四角の固定色。開いた本に「あ」の札）
+// プロジェクト用語集のページのアイコン（24 の四角の固定色。開いた本）
 export const GlossaryIcon = ({ size = 16 }: { size?: number }) => (
   <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
     <path d="M2 4.5C5 3.5 8.5 3.5 12 5.5v15c-3.5-2-7-2-10-1z" fill="#3F6E8C" />

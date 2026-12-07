@@ -46,7 +46,7 @@ export const withWorkroomPages = (book: Book, ctx: PagesContext): Book | NotWrit
 export const withBackyardPages = (book: Book, backyard: string, ctx: PagesContext): Book | NotWritten =>
   withNamedPages(book, ctx, type => (type.backyardPages ?? []).filter(p => p.backyard === backyard))
 
-// ブック book の並びの、ページ page の入っている所（ブックの外のバインダの中なら、そのバインダの所）
+// ブック book の並びの、ページ page の入っている所（ブックの中のバインダの中なら、そのバインダの所）
 const lineupIndexOf = (book: Book, page: string): number =>
   book.lineup.findIndex(
     e => e.id === page || ("lineup" in e && (e.lineup as readonly { id: string }[]).some(p => p.id === page)),
