@@ -19,6 +19,7 @@ export {
   blocksText,
   blockWidthAfter,
   type LaidBlock,
+  singleBlockWidth,
 } from "./blocks"
 export {
   type BodyColumn,
@@ -29,6 +30,7 @@ export {
   bodyWidthAfter,
   type CaptionBodyLayout,
   type CaptionBodyProps,
+  captionBodyCut,
   captionBodyEmpty,
   captionBodyHeight,
   captionBodyLabel,
@@ -67,6 +69,7 @@ export {
   BODY_MAX,
   bodyText,
   captionCut,
+  captionFullWidth,
   captionTextWidth,
   PLACE_LINES,
   richText,

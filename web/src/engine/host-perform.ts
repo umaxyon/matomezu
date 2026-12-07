@@ -20,10 +20,12 @@ import { idInText } from "../core/id-in-text"
 import { changedIn } from "../core/ids"
 import { type Awaited, newlyAwaiting, newlyAwaitingOnRecords, refusalOf } from "../core/mediator"
 import type { PerformedIn, World } from "../core/perform-world"
+import type { ItemPage } from "../core/placed"
 import type { RecordAnnotationsChange } from "../core/record-annotation"
 import { type Counters, type RecordChange, restoreCounters, restoreRecords } from "../core/records"
 import type { Book } from "../core/schema/book"
 import { langOf, restoreSettings } from "../core/settings"
+import { type AiTruncated, aiTruncatedOfPage, NO_AI_TRUNCATED } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
 import { aiSchema, badArgsText } from "./ai-schema"
 import { KEPT, withKeptRows } from "./kept-rows"
@@ -266,6 +268,7 @@ export function perform(of: Assembled, input: Input): Output {
   const unbuilt = metaGiven ? booksHolding(after, done.changes) : []
   const notice = [
     shiftNotice(books, changed, tables, after),
+    isAI(actor) ? cutNotice(catalog, books, changed, tables, after) : null, // 知らせは AI にだけ届くので、人の操作では測らない
     followedNotice(done.followed ?? []),
     ownHostNotice(done.hostMessages ?? [], actor),
   ]
@@ -368,6 +371,42 @@ function shiftNotice(
   const moved = [...inBooks, ...outside]
   return moved.length
     ? `The contents of a variable page were shifted by whole papers, so every position there changed (${moved.join("; ")}); read_page before using positions.`
+    : null
+}
+
+// 変えたページで、新しく文字が全部は出なくなった物（前は切れていなかった物か、切れた所が増えた物）。要る大きさも添える（read_page の truncated と同じ形）
+function cutNotice(
+  catalog: CoreCatalog,
+  before: Readonly<Record<string, Book>>,
+  changed: readonly Book[],
+  was: Library,
+  now: Library,
+): string | null {
+  const cutOf = (page: object | undefined): readonly AiTruncated[] => {
+    if (!page) return []
+    const cut = aiTruncatedOfPage(catalog, page as ItemPage)
+    return cut === NO_AI_TRUNCATED ? [] : cut
+  }
+  const newly = (from: object | undefined, to: object, at: string) => {
+    const old = new Map(cutOf(from).map(c => [c.id, c.parts]))
+    const fresh = cutOf(to).filter(c => c.parts.some(p => !(old.get(c.id) ?? []).includes(p)))
+    return fresh.length > 0 ? [`${at}: ${JSON.stringify(fresh)}`] : []
+  }
+  const inBooks = changed.flatMap(b => {
+    const old = before[b.id]
+    return pagesOf(b).flatMap(p => {
+      const from = old ? foundPage(findPage(old, p.id)) : undefined
+      return from === p ? [] : newly(from, p, `page ${idInText(p.id)} of book ${idInText(b.id)}`)
+    })
+  })
+  const outside = Object.keys(now.pages).flatMap(id => {
+    const page = now.pages[id]
+    if (page === was.pages[id] || page?.kind !== "page" || bookIdOf(now.folders, id) !== undefined) return []
+    return newly(pageIn(was.pages, id), page, `page ${idInText(id)}`)
+  })
+  const cut = [...inBooks, ...outside]
+  return cut.length
+    ? `Some text is no longer shown whole (… or left out), with the size that shows it all (w, h; lines for list rows): ${cut.join("; ")}.`
     : null
 }
 

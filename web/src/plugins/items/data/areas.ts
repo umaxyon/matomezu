@@ -2,7 +2,17 @@
 // 文字の領域は textAt が top なら上、bottom なら下で、none のときとキャプションも本文も無いときは出さない。
 // 文字の領域の高さは本文を全部出した高さで、描く所が CONTENT_MIN より低くなるなら、本文を収まる行まで切る
 import type { Size } from "../../../plugin-api"
-import { captionBodyEmpty, captionBodyHeight, captionBodyLayout, captionTextWidth, TEXT_LOOK } from "../../base"
+import {
+  captionBodyCut,
+  captionBodyEmpty,
+  captionBodyHeight,
+  captionBodyLayout,
+  captionFullWidth,
+  captionTextWidth,
+  NO_CUT,
+  TEXT_LOOK,
+  type TextCut,
+} from "../../base"
 import type { DataProps } from "./data"
 
 // 枠の寸法（px）。DataItemView.module.css と同じ値にする
@@ -47,3 +57,19 @@ export function areasOf(props: DataProps, size: Size): DataAreas {
 // 幅 w の枠で、本文を全部出した文字の領域の高さ（余白を含む。出さなければ 0）
 export const textAreaHeight = (props: DataProps, w: number): number =>
   textShown(props) ? captionBodyHeight(props, innerOf(w), LEAST) + 2 * F.padY : 0
+
+// 大きさ size のデータの、文字が全部は出ない所（キャプションと本文。ビューと同じ並べ方）と、全部を出すのに要る大きさ:
+// キャプションは … で切らずに出す幅、本文は今の幅で全部出し、表やグラフに一番狭い高さを残す高さ
+export function dataTextCut(props: DataProps, size: Size): TextCut {
+  if (!textShown(props)) return NO_CUT
+  const inner = innerOf(size.w)
+  const cut = captionBodyCut(props, inner, LEAST, Math.max(size.h - 2 * F.border - CONTENT_MIN - 2 * F.padY, 0))
+  if (!cut.caption && !cut.body) return NO_CUT
+  const w = cut.caption ? captionFullWidth(props.caption) + 2 * (F.border + F.padX) : 0
+  const h = cut.body ? textAreaHeight(props, size.w) + CONTENT_MIN + 2 * F.border : 0
+  return {
+    parts: [...(cut.caption ? ["caption"] : []), ...(cut.body ? ["body"] : [])],
+    ...(w > size.w ? { w } : {}),
+    ...(h > size.h ? { h } : {}),
+  }
+}

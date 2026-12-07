@@ -2,7 +2,14 @@
 
 export { aiColorsOfPage, itemAiColors, NO_AI_COLORS } from "./ai-colors"
 export { type AiPlaced, aiPlacedOf, aiPlacedOfPage, itemAiPlaced, NO_AI_PLACED } from "./ai-placed"
-export { aiTruncatedOfPage, itemAiTruncated, NO_AI_TRUNCATED } from "./ai-truncated"
+export {
+  type AiTruncated,
+  aiTruncatedOfPage,
+  itemAiTruncated,
+  NO_AI_TRUNCATED,
+  NO_CUT,
+  type TextCut,
+} from "./ai-truncated"
 export type { Frame } from "./frame"
 export {
   CHILD_AREA,

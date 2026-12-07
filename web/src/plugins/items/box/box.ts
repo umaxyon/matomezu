@@ -4,10 +4,10 @@
 // テーマと色は編集のダイアログ（box-edit）で変える
 import { z } from "zod"
 import type { ShapeEditArgs, Size } from "../../../plugin-api"
-import { type Block, BlockSchema, blocksLabel, blocksLayout, ColorSchema, NEST_PADDING } from "../../base"
+import { type Block, BlockSchema, blocksLabel, ColorSchema, NEST_PADDING } from "../../base"
 import { kit } from "./kit"
 import { paintVars } from "./paint"
-import { BOX_MIN, BOX_SIZE, boxTextArea, headHeight, placedHeight, placedWidth, VALIGNS } from "./size"
+import { BOX_MIN, BOX_SIZE, boxTextCut, headHeight, placedHeight, placedWidth, VALIGNS } from "./size"
 
 // 箱の塗りのテーマキー（色の見本の「なし」もこの色）
 export const BOX_FILL = {
@@ -105,11 +105,8 @@ const BOX_BASE = {
     return { w, h: box.h ?? placedHeight(blocks, w) }
   },
   captionWidth: (box: BoxShape) => placedWidth(box.blocks ?? []),
-  // 文字が全部は出ないブロック（ビューと同じ並べ方。base の blocksLayout）
-  truncatedOf: (box: BoxShape, size: Size) => {
-    const { inner, least, maxH } = boxTextArea(size)
-    return blocksLayout(box.blocks ?? [], inner, least, maxH).truncated
-  },
+  truncatedOf: (box: BoxShape, size: Size) => boxTextCut(box.blocks ?? [], size), // 文字が全部は出ないブロックと要る大きさ（size.ts）
+
   // 箱の名前は最初の空白だけでない行、ブロックの名前はそのブロックの最初の空白だけでない行（base の labelOf）
   labelOf: (box: BoxShape & { id: string }, id: string) => {
     const blocks = box.blocks ?? []
