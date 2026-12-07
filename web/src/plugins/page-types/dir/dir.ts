@@ -1,8 +1,10 @@
 // ディレクトリ構成図のページのタイプ: ページごとに紙を置き、ページのフィールド root（根のフォルダ）から下の中身を、自分のプレゼンテーション（dir）で上から下へ並べて描く。紙に置けるアイテムは無い。
 // 新しいページを作るダイアログは自分の物（根のフォルダの名前を聞く）、設定のダイアログは base の物（ページ名・削除と、説明の見せ方の設定の項目）。道具は自分の組（tools.ts。鉛筆とハンド）。
 // 見た目（テーマと紙の色）は base の設定の項目で変えられる。名前は太字と文字の色で装飾できる
+
 import type { NewPageDialogArgs } from "../../../plugin-api"
 import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
+import { dirAiColors, dirAiTruncated } from "./ai"
 import { nodeOf } from "./edit"
 import { PROJECT_EXAMPLE } from "./examples"
 import { dirFits } from "./fit"
@@ -34,6 +36,8 @@ export const DIR_PRESENTATION = kit.definePresentation({
   minimap: dirMinimap, // ミニマップには、行を四角で、罫線を線で描く
   printSheets: dirPrintSheets, // 印刷区画は、行と説明が入るだけ
   search: DIR_SEARCH, // 節の文字を探して替える（search.ts）
+  aiTruncated: dirAiTruncated, // AI には、説明が全部は出ない行と、行と罫線の描いた色を見せる（ai.ts）
+  aiColors: dirAiColors,
 })
 
 // ディレクトリ構成図のページを作るダイアログ（ページ名・根のフォルダの名前）

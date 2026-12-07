@@ -52,6 +52,7 @@ export interface LaidRow {
   h: number
   toggle: Point | null // 開け閉めの印の真ん中（フォルダだけ）
   note: RichLine | null // 見せる説明（装飾の区切りの並び。… で切った物。無い・出さないなら null）
+  noteCut: boolean // 説明を、紙の右で … で切ったか、行が右へ伸びて出さないか（説明を出さない設定なら切れていない）
 }
 
 export interface DirLayout {
@@ -107,6 +108,7 @@ export function layoutDir(
       h: ROW,
       toggle: folder ? { x: x - INDENT + ICON / 2, y: y + ROW / 2 } : null,
       note: null,
+      noteCut: false,
     }
   })
   const at = new Map(rows.map((r, i) => [r.node.id, i]))
@@ -132,14 +134,17 @@ export function layoutDir(
     return text ? (look.dots ? DOTS + text : text) : null
   })
   const notes = !look.shown ? null : variable ? wideNotes(laid, texts) : notesOf(laid, paper.w)
-  if (notes)
-    for (const [i, shown] of texts.entries()) {
-      const row = laid[i]
-      if (!row || !shown) continue
-      row.note = variable
-        ? (parseRich(shown)[0] ?? null)
-        : (clampRich(wrapRich(shown, notes.w, FONT), 1, notes.w, FONT)[0] ?? null)
+  for (const [i, shown] of texts.entries()) {
+    const row = laid[i]
+    if (!row || !shown || !look.shown) continue
+    if (!notes) {
+      row.noteCut = true
+      continue
     }
+    const wrapped = variable ? [] : wrapRich(shown, notes.w, FONT)
+    row.note = variable ? (parseRich(shown)[0] ?? null) : (clampRich(wrapped, 1, notes.w, FONT)[0] ?? null)
+    row.noteCut = wrapped.length > 1
+  }
   const x = notes ? notes.x - DIVIDER_GAP : 0
   const bottom = variable ? Math.max(paper.h - MARGIN, ...laid.map(r => r.y + r.h)) : paper.h - MARGIN
   const divider = notes && look.divider ? { from: { x, y: MARGIN }, to: { x, y: bottom } } : null

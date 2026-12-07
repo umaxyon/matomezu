@@ -162,3 +162,42 @@ test("紙のページは、文字が全部は出ない物（キャプション�
   expect(look.colors.shapes).toEqual({ b: { fill: "#ff0000", text: "#ffffff", line: expect.anything() } })
   expect(look.colors.paper).not.toBe("unknown")
 })
+
+test("木のページは、キャプションが … で切れた節（最大で固定）と、節と線の描いた色（色を持つ節だけ形ごとに）を答える", () => {
+  const long = "とても長いキャプションで十字を超えてしまう"
+  const page = testPage(TREE, "t", {
+    title: "t",
+    root: {
+      id: "r",
+      caption: "根",
+      children: [
+        { id: "k", caption: long, size: "fixed-10", children: [] },
+        { id: "g", caption: long, size: "grow", color: "#ff0000", children: [] },
+      ],
+    },
+  })
+  const look = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), ""))
+  expect(look.truncated).toEqual([{ id: "k", parts: ["caption"] }])
+  expect(Object.keys(look.colors.defaults)).toEqual(["node", "line"])
+  expect(Object.keys(look.colors.shapes)).toEqual(["g"])
+  expect(look.colors.shapes.g.fill).toBe("#ff0000")
+})
+
+test("ディレクトリのページは、紙の右で … で切れた説明と、行と罫線の描いた色を答える", () => {
+  const page = testPage(DIR, "d", {
+    title: "d",
+    root: {
+      id: "d",
+      kind: "folder",
+      name: "proj",
+      children: [
+        { id: "f", kind: "file", name: "a.ts", description: "とても長い説明".repeat(40) },
+        { id: "g", kind: "file", name: "b.ts", description: "短い" },
+      ],
+    },
+  })
+  const look = JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), ""))
+  expect(look.truncated).toEqual([{ id: "f", parts: ["description"] }])
+  expect(Object.keys(look.colors.defaults)).toEqual(["row", "line"])
+  expect(look.colors.shapes).toEqual({})
+})
