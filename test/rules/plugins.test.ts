@@ -1,4 +1,4 @@
-// 「プラグイン」の決まりを見張る: プラグインの中のファイルの役割、base の utils、core/catalog.ts への書き足し、見本、ステージ・スクリーンを id で名指すファイル
+// 「プラグイン」の決まりを見張る: プラグインの中のファイルの役割、base の utils、core/catalog.ts への書き足し、見本、ステージ・スクリーンを id で名指すファイル、隠しページ入りの状態を読む口
 import { expect, test } from "bun:test"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { basename, dirname, join, posix, resolve } from "node:path"
@@ -265,6 +265,17 @@ test("場所（ステージ・スクリーン）を id で名指すのは土台�
     .map(f => f.rel)
     .sort()
   expect(users).toEqual([...FRAMES].sort())
+})
+
+// プラグインが受け取る状態は隠しページを除いた物。隠しページ入りの状態を読む口（ui の useStateWithHidden）は、土台の行えるかを問う所・コマンドの文脈を組む所だけが使い、
+// プラグイン（base と見本も）は使わない
+test("プラグインは、隠しページ入りの状態を読む口（useStateWithHidden）を使わない", () => {
+  const reads = /\buseStateWithHidden\b/
+  const files = [
+    ...sources.filter(f => crateOf(f.rel) === "plugins"),
+    ...added.map(f => ({ ...f, rel: `added/${f.rel}` })),
+  ]
+  expect(files.filter(f => reads.test(f.text)).map(f => f.rel)).toEqual([])
 })
 
 // 文字を打つ入力Form（type の無い・text・search の input と textarea）は、base の TextField・TextArea で描く（入力補助パネルと入力サジェストが付く）。

@@ -1,13 +1,13 @@
 // 名前とタイプだけを読む所（スクラップトレイの行・ワーカーブックのページの一覧・郵便の行き先のページ）のための、ページの表の行の引き方: 中身を持っていない、ページメタだけの行でもよい
 
-import { isHiddenPage, type Library, type PageRow } from "../../../core/folders"
+import type { Library, PageRow } from "../../../core/folders"
 import { atOutsidePagePlace, inTrash, NO_OUTERMOST, type Outermost, outermostOf } from "../../../core/folders-tree"
 
-// id のページの表の行を、openablePage（core/library.ts）と同じ決まりで、ページとフォルダの表だけから引く。ゴミ箱の中・隠しページ・並びの行がそろわない物・無いページは undefined
+// id のページの表の行を、openablePage（core/library.ts）と同じ決まりで、ページとフォルダの表だけから引く。ゴミ箱の中・並びの行がそろわない物・無いページは undefined（from は隠しページを除いた状態なので、隠しページは無いページ）
 export function openablePageRow(from: Library, id: string): { outermost: Outermost; row: PageRow } | undefined {
   const outermost = outermostOf(from, id)
   const row = from.pages[id]
-  if (outermost === NO_OUTERMOST || !row || isHiddenPage(row)) return undefined
+  if (outermost === NO_OUTERMOST || !row) return undefined
   const opens =
     outermost.kind === "page"
       ? atOutsidePagePlace(from.folders, id)

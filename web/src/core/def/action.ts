@@ -131,10 +131,15 @@ export interface ActionContext {
   // 利用者トリガートークのときに行うアクション（runsWhenUserTalks）だけが受ける、利用者が話した AI の入っているワークルームの id
   // （話した AI がワークルームに入っていなければ NO_WORKROOM。ほかのアクションには無い）
   talkedWorkroom?: string
-  // 隠しページ抜きの書庫を受ける、書庫が対象のアクションだけが受ける: id のブックの隠しページ（run に渡す書庫には無い）のうち、matches に当たる物が在るか。
-  // 在るかの見分けだけに使う（いつも置くページ〈base の backyardPages・workroomPages など〉の欠けを数えるときは、隠しページも在ると数える）。
-  // matches は隠しページの行を受けるが、答えは在るかだけ（隠しページを並びや書庫に渡さない）
-  hiddenPageIn?(book: string, matches: (page: Readonly<Record<string, unknown>>) => boolean): boolean
+  // 隠しページ抜きの書庫を受ける、書庫が対象のアクションだけが受ける: id のブックの隠しページ（run に渡す書庫には無い）に、タイプが wanted.type で、
+  // wanted.fields のどのフィールドも同じ値の物が在るか（いつも置くページの欠けを数えるときに使う）。答えは在るかだけで、隠しページの行は渡さない
+  hiddenPageIn?(book: string, wanted: HiddenPageWanted): boolean
+}
+
+// hiddenPageIn で在るかを問う隠しページ: タイプと、同じ値であってほしいフィールド（無ければタイプだけで見る）
+export interface HiddenPageWanted {
+  readonly type: string
+  readonly fields?: Readonly<Record<string, unknown>>
 }
 
 // run が受ける文脈: 行う文脈に、アクションデリゲート（delegate。run の中で、手元の値にほかのアクションを行う・使えるかを問う口。決まりは ActionDelegate）を core が足した物
