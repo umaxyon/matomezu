@@ -90,6 +90,11 @@ test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・�
   await expect(mailbox).toBeHidden()
   await page.keyboard.press("ArrowLeft")
   await expect(tour.getByText("2 / 3")).toBeVisible()
+  // ［前へ］で最初に戻り、［前へ］が押せなくなっても、キーはツアーが引く（→ で次へ）
+  await tour.getByRole("button", { name: "前へ" }).click()
+  await expect(tour.getByText("1 / 3")).toBeVisible()
+  await page.keyboard.press("ArrowRight")
+  await expect(tour.getByText("2 / 3")).toBeVisible()
 
   await page.keyboard.press("Escape")
   const ask = page.getByRole("alertdialog", { name: "ツアーを終えますか？" })
@@ -98,6 +103,9 @@ test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・�
   await ask.getByRole("button", { name: "続ける" }).click()
   await expect(ask).toHaveCount(0)
   await expect(tour.getByText("2 / 3")).toBeVisible()
+  // 確かめを閉じたあとも、キーはツアーが引く
+  await page.keyboard.press("ArrowLeft")
+  await expect(tour.getByText("1 / 3")).toBeVisible()
   await page.keyboard.press("Escape")
   await ask.getByRole("button", { name: "開始前の場所に戻る" }).click()
   await expect(tour).toHaveCount(0)
