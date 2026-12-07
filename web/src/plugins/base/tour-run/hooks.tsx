@@ -1,24 +1,46 @@
-// ツアーを始めるフック。始めると窓に 1 つだけ出す（見せている間に始めれば、前のツアーは見たところまでで終わる）
+// ツアーを始めるフック。始めると窓に 1 つだけ出す（見せている間に始めれば、前のツアーは見たところまでで、途中でやめたとして終わる）
 import { useCallback } from "react"
 import { NO_STAGE, NOTHING_OPENED, openedEntry } from "../../../core/stage"
 import { currentScreen, currentStageOf, stageIn } from "../../../core/window"
 import type { OpenTo } from "../../../store/actions"
-import { useSetPluginState } from "../../../ui/plugin-state-hooks"
+import { useReadPluginState, useSetPluginState } from "../../../ui/plugin-state-hooks"
 import { useReadState } from "../../../ui/store-context"
+import { useActions } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import type { TourSpot } from "./spot"
-import { NOTHING_TO_REOPEN, type StartPlace, TOUR_RUN } from "./state"
+import { NOTHING_TO_REOPEN, type StartPlace, TOUR_RUN, type TourOutcome, type TourReport, type TourRun } from "./state"
 
-// ツアーを始める関数: 名 key（終わりを知るときに見分ける）と、スポットの並び spots。今の場所を、戻る先として覚える
-export function useStartTour(): (key: string, spots: readonly TourSpot[]) => void {
+// ツアーを始める関数: 名 key（見せているツアーを見分ける）と、スポットの並び spots と、終わりを知らせるアクション report（無ければ知らせない）。
+// 今の場所を、戻る先として覚える
+export function useStartTour(): (key: string, spots: readonly TourSpot[], report?: TourReport) => void {
   const read = useReadState()
   const set = useSetPluginState(kit, TOUR_RUN)
+  const showing = useReadPluginState(kit, TOUR_RUN)
+  const reportEnd = useReportTourEnd()
   return useCallback(
-    (key, spots) => {
+    (key, spots, report) => {
       if (spots.length === 0) return
-      set({ key, spots, at: 0, seen: 1, from: startPlaceOf(read().window) })
+      const was = showing()
+      if (was) reportEnd(was, "stopped")
+      set({ key, spots, at: 0, seen: 1, from: startPlaceOf(read().window), ...(report ? { report } : {}) })
     },
-    [read, set],
+    [read, set, showing, reportEnd],
+  )
+}
+
+// ツアー run の終わりを、終わり方 outcome で知らせる関数（知らせるアクションが無ければ何もしない）
+export function useReportTourEnd(): (run: TourRun, outcome: TourOutcome) => void {
+  const actions = useActions()
+  return useCallback(
+    (run, outcome) => {
+      if (run.report)
+        actions.perform(
+          run.report.action as never,
+          { outcome, seen: run.seen } as never,
+          { record: run.report.record } as never,
+        )
+    },
+    [actions],
   )
 }
 

@@ -6,6 +6,7 @@ export { MAIL_LETTER, MAIL_REMOVE, MAIL_SEEN, MAIL_SEND, MAIL_VISITED } from "./
 export { OUTBOX_LETTER_WRITE_DIALOG } from "./dialogs"
 export { INBOX_AI, INBOX_SECTION, INBOX_SECTION_CHECK, INBOX_USER } from "./inbox-section"
 export { FOLLOW_MAILBOX_LIMIT } from "./limit"
+export type { Mail } from "./mail"
 export {
   MAIL_RECEIVE,
   OUTBOX_LETTER,
@@ -16,7 +17,7 @@ export {
 } from "./outbox-letter"
 export { MAIL_KIND_OWNER } from "./owner"
 export { MAIL_PROPOSAL, PROPOSAL_APPLY, PROPOSAL_SEND, PROPOSAL_SETTLE } from "./proposal"
-export { MAIL, mailboxOf } from "./subject"
+export { MAIL, mailAdded, mailboxOf, readsMailSender } from "./subject"
 
 import type {} from "./awaits"
 import type {} from "./shown"

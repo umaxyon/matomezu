@@ -24,6 +24,7 @@ import { TREE_PLUGIN } from "./page-types/tree"
 import { WORKROOM_NOTE_PLUGIN } from "./page-types/workroom-note"
 import { PAPER_PLUGIN } from "./paper"
 import { TASKBOARD_PLUGIN } from "./taskboard"
+import { TOUR_PLUGIN } from "./tour"
 
 export const BUILTIN = [
   BASE,
@@ -51,6 +52,7 @@ export const BUILTIN = [
   TASKBOARD_PLUGIN,
   NETWORK_PLUGIN,
   EMOJI_PLUGIN,
+  TOUR_PLUGIN,
 ] as const
 
 // ビルトインのインスタンスの、コントロールセンター（画面とエンジンが同じものを使う）
