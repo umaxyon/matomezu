@@ -1,4 +1,4 @@
-// プロジェクト用語集のアクション: 用語の行を書く term-set・消す term-remove、使わない言葉を書く banned-set・消す banned-remove（どれもページが対象で、利用者だけ）と、
+// プロジェクト用語集のアクション: 用語の行を書く term-set・消す term-remove、使わない言葉の一覧をまとめて書く banned-set（どれもページが対象で、利用者だけ）と、
 // 用語集を見せる（On）・隠す（Off）glossary-switch（書庫が対象。プロジェクトのプロジェクト情報のブックの用語集のページを、許可スコープの backyardPage で名乗る）。
 // 切り替えられる者は、プロジェクト情報のブックを変えられる者（taskboard の認可ステップ release-note-writers が、利用者と管理者のワークルームの AI に絞る）
 import { z } from "zod"
@@ -85,53 +85,30 @@ export const TERM_REMOVE = kit.defineAction({
 export const BANNED_SET = kit.defineAction({
   id: "banned-set",
   attach: ON_GLOSSARIES,
-  title: "write word not to use",
+  title: "write words not to use",
   aiDescription:
-    "Write a word the project does not use, in a project glossary (only the user): with id, change that one; without it, add one. instead tells what to say instead. Refused when another has the same word.",
+    "Write the whole list of words the project does not use, in a project glossary (only the user): each with id keeps that one, without id adds one; those left out are removed. instead tells what to say instead. Refused when two have the same word or an id is not in the list.",
   target: "page",
   userOnly: true,
   permissionScope: "page",
   args: z.strictObject({
-    id: z.string().min(1).optional(),
-    word: z.string().trim().min(1),
-    instead: z.string().trim(),
+    banned: z.array(
+      z.strictObject({ id: z.string().min(1).optional(), word: z.string().trim().min(1), instead: z.string().trim() }),
+    ),
   }),
   run: (page, args, ctx) => {
     const wrong = notGlossary(page)
     if (wrong) return wrong
-    const banned = bannedOf(page)
-    if (args.id !== undefined && !banned.some(b => b.id === args.id))
-      return { declined: `there is no word not to use ${idInText(args.id)} in the glossary` }
-    if (banned.some(b => b.id !== args.id && b.word === args.word))
-      return { declined: `the glossary already has the word not to use ${args.word}` }
-    const id = args.id ?? contentIdMaker(page, ctx.newId)()
-    const row: Banned = { id, word: args.word, instead: args.instead }
-    return { next: withBanned(page, withRow(banned, row)), result: { id } }
-  },
-})
-
-export const BANNED_REMOVE = kit.defineAction({
-  id: "banned-remove",
-  attach: ON_GLOSSARIES,
-  title: "remove word not to use",
-  aiDescription: "Remove the word not to use (its id) from a project glossary (only the user).",
-  target: "page",
-  userOnly: true,
-  permissionScope: "page",
-  args: z.strictObject({ id: z.string().min(1) }),
-  run: (page, args) => {
-    const wrong = notGlossary(page)
-    if (wrong) return wrong
-    const banned = bannedOf(page)
-    if (!banned.some(b => b.id === args.id))
-      return { declined: `there is no word not to use ${idInText(args.id)} in the glossary` }
-    return {
-      next: withBanned(
-        page,
-        banned.filter(b => b.id !== args.id),
-      ),
-      result: {},
-    }
+    const known = new Set(bannedOf(page).map(b => b.id))
+    const unknown = args.banned.find(b => b.id !== undefined && !known.has(b.id))
+    if (unknown?.id !== undefined)
+      return { declined: `there is no word not to use ${idInText(unknown.id)} in the glossary` }
+    const words = args.banned.map(b => b.word)
+    const twice = words.find((w, i) => words.indexOf(w) !== i)
+    if (twice !== undefined) return { declined: `the word not to use ${twice} is given twice` }
+    const newId = contentIdMaker(page, ctx.newId)
+    const banned: Banned[] = args.banned.map(b => ({ id: b.id ?? newId(), word: b.word, instead: b.instead }))
+    return { next: withBanned(page, banned), result: {} }
   },
 })
 

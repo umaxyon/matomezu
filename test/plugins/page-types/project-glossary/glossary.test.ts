@@ -6,9 +6,10 @@ import { backyardIdOf } from "../../../../web/src/core/folders"
 import { type PerformedIn, performIn, type World } from "../../../../web/src/core/perform-world"
 import { REMOVED, withCounters, withRecords } from "../../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
+import { withBackyardPages } from "../../../../web/src/plugins/base"
 import { PROJECT_GLOSSARY, termGroupsOf } from "../../../../web/src/plugins/page-types/project-glossary/glossary"
 import { ONE_GLOSSARY } from "../../../../web/src/plugins/page-types/project-glossary/permission"
-import { CORE_CATALOG, libraryWith } from "../../../support"
+import { CORE_CATALOG, libraryWith, NAMING } from "../../../support"
 
 const PROJECT_INFO = "@matomezu/taskboard:project-info"
 const G = (id: string) => `@matomezu/project-glossary:${id}`
@@ -79,8 +80,15 @@ function world() {
     )
   }
   const page = () => glossaries()[0]?.id as string
+  // 用語集のページの入っているブック
+  const book = () => {
+    const yard = w.folders[backyardIdOf(PROJECT_INFO)] as { lineup: readonly { id: string }[] }
+    return yard.lineup.find(r =>
+      (w.folders[r.id] as { lineup: readonly { id: string }[] }).lineup.some(e => e.id === page()),
+    )?.id as string
+  }
   const turn = (actor: Actor, state: "on" | "off") => act(actor, G("glossary-switch"), { project, state })
-  return { act, a, b, project, glossaries, page, turn }
+  return { act, a, b, project, glossaries, page, book, turn }
 }
 
 test("プロジェクトを作ると、プロジェクト情報のブックに用語集のページが隠しページで 1 枚出来、プロジェクトを直しても 2 枚目は出来ない", () => {
@@ -104,17 +112,34 @@ test("用語集のページは書庫から作れず、1 冊のブックに 2 枚
   expect(keeps(folderOf([glossary, { ...glossary, id: "other" }]))).toBe(false)
 })
 
+test("On の用語集は、ページの複製でも書庫の複製（ページもブックも）でも 2 枚目が出来ない", () => {
+  const x = world()
+  x.turn(USER, "on")
+  // ページの複製は、タイプが複製を名乗らないので断る（ページでも書庫でも）
+  const notCopied = { ok: false, detail: expect.stringContaining("pages cannot be duplicated") }
+  expect(x.act(USER, "@matomezu/base:page-duplicate", { page: x.page() }, { book: x.book() })).toMatchObject(notCopied)
+  expect(x.act(USER, "@matomezu/base:entry-duplicate", { entry: x.page() })).toMatchObject(notCopied)
+  // ブックの複製は、バックヤードのブックなので断る
+  expect(x.act(USER, "@matomezu/base:entry-duplicate", { entry: x.book() })).toMatchObject({
+    ok: false,
+    detail: expect.stringContaining("is in a backyard"),
+  })
+  expect(x.glossaries()).toHaveLength(1)
+})
+
 test("行と使わない言葉を書けるのは利用者だけ（AI は管理者でも書けない）。base のページのフィールドでも書けない", () => {
   const x = world()
   x.turn(USER, "on")
   const on = { page: x.page() }
   const term = { term: "用語提案", meaning: "AI が用語集に言葉を足す頼み", category: "ブックの中身" }
   expect(x.act(ai(x.a), G("term-set"), term, on)).toMatchObject({ ok: false })
-  expect(x.act(ai(x.a), G("banned-set"), { word: "口", instead: "フィールド" }, on)).toMatchObject({ ok: false })
+  expect(x.act(ai(x.a), G("banned-set"), { banned: [{ word: "口", instead: "フィールド" }] }, on)).toMatchObject({
+    ok: false,
+  })
   const added = x.act(USER, G("term-set"), term, on)
   expect(added.ok).toBe(true)
   const id = added.result?.id as string
-  expect(x.act(USER, G("banned-set"), { word: "口", instead: "フィールド" }, on).ok).toBe(true)
+  expect(x.act(USER, G("banned-set"), { banned: [{ word: "口", instead: "フィールド" }] }, on).ok).toBe(true)
   expect(x.glossaries()[0]).toMatchObject({
     terms: [{ id, ...term }],
     banned: [{ id: expect.any(String), word: "口", instead: "フィールド" }],
@@ -171,4 +196,69 @@ test("用語の行は分類ごとに並べ、分類は初めて出た順、分�
     ["中身", ["か"]],
     ["", ["い", "う"]],
   ])
+})
+
+test("今あるプロジェクト情報のブックに欠けた用語集を足すと、名乗った順（プロジェクトの管理者ノートのすぐ後ろ）に入る", () => {
+  const page = (id: string, type: string, extra: object = {}) => ({
+    kind: "page" as const,
+    id,
+    type,
+    title: id,
+    paper: "@matomezu/base:a4",
+    orientation: "portrait" as const,
+    ...extra,
+  })
+  const book = {
+    id: "b",
+    title: "P",
+    lineup: [
+      page("note", "@matomezu/workroom-note:workroom-note", { which: "project-admin" }),
+      page("notes", "@matomezu/taskboard:release-notes"),
+    ],
+  }
+  let n = 0
+  const next = withBackyardPages(book as never, PROJECT_INFO, {
+    catalog: CORE_CATALOG,
+    lang: "ja",
+    naming: NAMING,
+    newId: () => `g${++n}`,
+  } as never)
+  expect("lineup" in next && next.lineup.map(e => (e as { type?: string }).type)).toEqual([
+    "@matomezu/workroom-note:workroom-note",
+    PROJECT_GLOSSARY.id,
+    "@matomezu/taskboard:release-notes",
+  ])
+})
+
+test("使わない言葉は一覧をまとめて書く: id の在る物は残し、無い物は足し、書かない物は消す。同じ語が 2 つと、知らない id は断る", () => {
+  const x = world()
+  x.turn(USER, "on")
+  const on = { page: x.page() }
+  const set = (banned: object[]) => x.act(USER, G("banned-set"), { banned }, on)
+  expect(
+    set([
+      { word: "口", instead: "" },
+      { word: "核", instead: "中心" },
+    ]).ok,
+  ).toBe(true)
+  const [mouth, core] = (x.glossaries()[0]?.banned ?? []) as { id: string }[]
+  expect(
+    set([
+      { id: core!.id, word: "核", instead: "芯" },
+      { word: "幹", instead: "" },
+    ]).ok,
+  ).toBe(true)
+  expect(x.glossaries()[0]?.banned).toEqual([
+    { id: core!.id, word: "核", instead: "芯" },
+    { id: expect.any(String), word: "幹", instead: "" },
+  ])
+  expect(
+    set([
+      { word: "幹", instead: "" },
+      { word: "幹", instead: "x" },
+    ]),
+  ).toMatchObject({ ok: false })
+  expect(set([{ id: mouth!.id, word: "口", instead: "" }])).toMatchObject({ ok: false })
+  expect(set([]).ok).toBe(true)
+  expect(x.glossaries()[0]?.banned).toEqual([])
 })

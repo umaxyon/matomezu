@@ -1,5 +1,5 @@
-// プロジェクト用語集: プロジェクトを作ると Off（隠しページ）で生まれ、プロジェクト設定の全般のタブの「用語集」を On にすると（すぐ書く）、
-// 書庫のプロジェクト情報のそのプロジェクトのブックに出る。行と使わない言葉は足すボタンと ✎ のダイアログで足す・直す・消す。
+// プロジェクト用語集: プロジェクトを作ると Off（隠しページ）で生まれ、プロジェクト設定の全般のタブの「プロジェクト用語集を使う」を On にすると（すぐ書く）、
+// 書庫のプロジェクト情報のそのプロジェクトのブックに出る。用語の行は足すボタンと行ごとの ✎ のダイアログで足す・直す・消し、使わない言葉は見出しの右の 1 つの ✎ で一覧をまとめて直す。
 // 題の行のスイッチで Off にすると消え、隣のページが開く。ビジターの窓にも見える
 import { expect, type Page, test } from "./fixtures"
 import { aiPerform, userPerform } from "./helpers/ai"
@@ -36,7 +36,7 @@ test("設定で On にすると書庫に出て、行と使わない言葉を足�
   const board = page.locator(`[data-board="${project.id}"]`)
   await board.getByRole("button", { name: "プロジェクト設定" }).click()
   const dialog = page.getByRole("dialog", { name: "プロジェクト設定" })
-  const toggle = dialog.getByRole("switch", { name: "用語集" })
+  const toggle = dialog.getByRole("switch", { name: "プロジェクト用語集を使う" })
   await expect(toggle).not.toBeChecked()
   await toggle.click()
   await expect(toggle).toBeChecked()
@@ -44,7 +44,7 @@ test("設定で On にすると書庫に出て、行と使わない言葉を足�
   await dialog.getByRole("button", { name: "キャンセル" }).click()
   await board.getByRole("button", { name: "プロジェクト設定" }).click()
   await expect(
-    page.getByRole("dialog", { name: "プロジェクト設定" }).getByRole("switch", { name: "用語集" }),
+    page.getByRole("dialog", { name: "プロジェクト設定" }).getByRole("switch", { name: "プロジェクト用語集を使う" }),
   ).toBeChecked()
   await page.getByRole("dialog", { name: "プロジェクト設定" }).getByRole("button", { name: "キャンセル" }).click()
 
@@ -80,13 +80,22 @@ test("設定で On にすると書庫に出て、行と使わない言葉を足�
   await page.getByRole("dialog", { name: "用語を直す" }).getByRole("button", { name: "消す" }).click()
   await expect(rows.filter({ hasText: "スクリーン" })).toHaveCount(0)
 
-  // 使わない言葉を足す
-  await page.getByRole("button", { name: "＋ 使わない言葉を足す" }).click()
-  const banned = page.getByRole("dialog", { name: "使わない言葉を足す" })
+  // 使わない言葉は、見出しの右の 1 つの ✎ で一覧をまとめて直す
+  await page.getByRole("button", { name: "使わない言葉を直す" }).click()
+  const banned = page.getByRole("dialog", { name: "使わない言葉を直す" })
+  await banned.getByRole("button", { name: "＋ 語を足す" }).click()
   await banned.getByRole("textbox", { name: "語" }).fill("口")
   await banned.getByRole("textbox", { name: "代わり" }).fill("フィールド")
+  await banned.getByRole("button", { name: "＋ 語を足す" }).click()
+  await banned.getByRole("textbox", { name: "語" }).nth(1).fill("核")
   await banned.getByRole("button", { name: "保存" }).click()
-  await expect(rows.filter({ hasText: "口" })).toContainText("フィールド")
+  await expect(banned).toHaveCount(0)
+  await expect(page.getByText("口（フィールド）核")).toBeVisible()
+  await page.getByRole("button", { name: "使わない言葉を直す" }).click()
+  await banned.getByRole("button", { name: "消す" }).nth(1).click()
+  await banned.getByRole("button", { name: "保存" }).click()
+  await expect(page.getByText("口（フィールド）", { exact: true })).toBeVisible()
+  await expect(page.getByText("核", { exact: true })).toHaveCount(0)
   await page.screenshot({ path: "test-results/project-glossary.png" })
 
   // 題の行のスイッチで Off にすると、ページが消えて隣のページ（管理者ノート）を開く
@@ -106,6 +115,6 @@ test("On の用語集は、ビジターの窓の書庫のプロジェクト情�
   await expect(v.getByText("まだ用語がありません")).toBeVisible()
   // 書く物は出さない
   await expect(v.getByRole("button", { name: "＋ 用語を足す" })).toHaveCount(0)
-  await expect(v.getByRole("button", { name: "＋ 使わない言葉を足す" })).toHaveCount(0)
+  await expect(v.getByRole("button", { name: "使わない言葉を直す" })).toHaveCount(0)
   await expect(v.getByRole("switch", { name: "プロジェクト用語集" })).toHaveCount(0)
 })

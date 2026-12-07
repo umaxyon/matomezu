@@ -99,3 +99,32 @@
   width: 100%;
   font: inherit;
 }
+/* 使わない言葉: 見出しの右の ✎ と、語（代わり）を「・」でつないだ一覧 */
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.sectionTitle {
+  margin: 0;
+  font-size: 1em;
+  font-weight: 600;
+}
+.bannedList {
+  margin: 4px 0 0;
+  line-height: 1.7;
+}
+.banned + .banned::before {
+  content: "・";
+}
+/* 使わない言葉のダイアログの 1 行: 語・代わり・× */
+.bannedRow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.word {
+  width: 10em;
+  flex: none;
+}
