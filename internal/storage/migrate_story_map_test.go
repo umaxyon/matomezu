@@ -8,6 +8,7 @@ import (
 
 // 位置の無いストーリーは、プロジェクトごとに番号の順に、位置を持つストーリーの目を避けて左上から行の順に置き、links の無い物には空の並びを足す。
 // もう値のある物とほかの種類は変えない。種類の表と、伝えられる前の records の行の両方を直す
+// （あとの addStoryPrompt が、どのストーリーにも空の prompt を足す）
 func TestStoryMapPlacesAreAdded(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "data.db")
@@ -30,11 +31,11 @@ func TestStoryMapPlacesAreAdded(t *testing.T) {
 		return b
 	}
 	want := map[string]string{
-		`SELECT body FROM rec_2 WHERE id = 'a1'`:   `{"id":"a1","project":"p","number":1,"pos":{"x":0,"y":0},"links":["a2"]}`,
-		`SELECT body FROM rec_2 WHERE id = 'a2'`:   `{"id":"a2","links":[],"number":2,"pos":{"x":1,"y":0},"project":"p"}`,
-		`SELECT body FROM rec_2 WHERE id = 'a3'`:   `{"id":"a3","links":[],"number":3,"pos":{"x":2,"y":0},"project":"p"}`,
-		`SELECT body FROM rec_2 WHERE id = 'b1'`:   `{"id":"b1","links":[],"number":1,"pos":{"x":0,"y":0},"project":"q"}`,
-		`SELECT body FROM records WHERE id = 'c1'`: `{"id":"c1","links":[],"number":1,"pos":{"x":0,"y":0},"project":"r"}`,
+		`SELECT body FROM rec_2 WHERE id = 'a1'`:   `{"id":"a1","links":["a2"],"number":1,"pos":{"x":0,"y":0},"project":"p","prompt":""}`,
+		`SELECT body FROM rec_2 WHERE id = 'a2'`:   `{"id":"a2","links":[],"number":2,"pos":{"x":1,"y":0},"project":"p","prompt":""}`,
+		`SELECT body FROM rec_2 WHERE id = 'a3'`:   `{"id":"a3","links":[],"number":3,"pos":{"x":2,"y":0},"project":"p","prompt":""}`,
+		`SELECT body FROM rec_2 WHERE id = 'b1'`:   `{"id":"b1","links":[],"number":1,"pos":{"x":0,"y":0},"project":"q","prompt":""}`,
+		`SELECT body FROM records WHERE id = 'c1'`: `{"id":"c1","links":[],"number":1,"pos":{"x":0,"y":0},"project":"r","prompt":""}`,
 		`SELECT body FROM records WHERE id = 'o1'`: `{"id":"o1"}`,
 	}
 	for q, w := range want {
@@ -61,7 +62,7 @@ func TestStoryMapPlacesWrapRows(t *testing.T) {
 	if err := db.QueryRow(`SELECT body FROM rec_2 WHERE id = 's13'`).Scan(&b); err != nil {
 		t.Fatal(err)
 	}
-	if w := `{"id":"s13","links":[],"number":13,"pos":{"x":0,"y":1},"project":"p"}`; b != w {
+	if w := `{"id":"s13","links":[],"number":13,"pos":{"x":0,"y":1},"project":"p","prompt":""}`; b != w {
 		t.Errorf("got %s, want %s", b, w)
 	}
 }

@@ -39,6 +39,7 @@ const STORY_RECORD = z.strictObject({
   number: z.number().int().min(1).max(STORY_NUMBER_MAX),
   name: z.string().trim().min(1).max(STORY_NAME_MAX),
   body: z.string(), // ねらい・受け入れ条件など（markdown）
+  prompt: z.string(), // AI への指示（どんなチケットが属するかなど。書けるのは利用者だけ）
   closed: z.boolean(),
   due: DUE.optional(), // 期限（無ければ持たない）
   pos: POS, // ストーリーの地図の上の位置（格子の目。同じプロジェクトのストーリーと重ならない）
@@ -65,7 +66,7 @@ export const STORY = kit.defineSubject({
   shownToVisitors: true,
   title: "story",
   aiDescription:
-    "A story: a group of tickets in a project, between the project and its tickets. It has the project's id, a number (counted for each project and never reused, 1 to 99; shown with the project's story prefix as two digits, such as S01), a name, a body (markdown: its aim and when it is done), closed (no ticket can be put into a closed story; the tickets in it stay), due (the date it is due, YYYY-MM-DD, when it has one), pos (its card's cell on the story map of the project: a grid of 12 columns x 0-11 and 9 rows y 0-8, one card in a cell), links (the ids of the stories of the same project its arrows point to on the story map; arrows only show an order or a relation and stop nothing) and who made it and when. A ticket belongs to no story or to one story of its project (the story of the ticket). A story has no lanes of its own: its tickets are on the lanes of the project. A story is not completed by itself: count its tickets in the done lane (read_records for tickets with where project and story). A closed story is left out of the list by default: the list says how many it left out.",
+    "A story: a group of tickets in a project, between the project and its tickets. It has the project's id, a number (counted for each project and never reused, 1 to 99; shown with the project's story prefix as two digits, such as S01), a name, a body (markdown: its aim and when it is done), a prompt (the user's instructions to AIs about its tickets, such as which tickets belong to it: follow it; only the user writes it), closed (no ticket can be put into a closed story; the tickets in it stay), due (the date it is due, YYYY-MM-DD, when it has one), pos (its card's cell on the story map of the project: a grid of 12 columns x 0-11 and 9 rows y 0-8, one card in a cell), links (the ids of the stories of the same project its arrows point to on the story map; arrows only show an order or a relation and stop nothing) and who made it and when. A ticket belongs to no story or to one story of its project (the story of the ticket). A story has no lanes of its own: its tickets are on the lanes of the project. A story is not completed by itself: count its tickets in the done lane (read_records for tickets with where project and story). The list shows each story's prompt when it has one. A closed story is left out of the list by default (the index key closed has a value only on closed stories, so give no closed in where to list the open ones): the list says how many it left out.",
   record: STORY_RECORD,
   // 伝言などは、ストーリーそれ自身に付く
   annotations: { anchors: s => [s.id] },
@@ -82,6 +83,8 @@ export const STORY = kit.defineSubject({
   numbered: true,
   // 一覧は作った順に 100 件ずつ（閉じた物も溜まり、プロジェクトが増えるだけ増える。続きは before で取る）
   aiList: { order: { key: "createdAt", dir: "asc" }, limit: 100 },
+  // 一覧の 1 行に、プロンプトを添える（起票する AI が、全文を開かずにストーリーを選べるように。空なら添えない）
+  aiRow: s => (s.prompt.trim() === "" ? {} : { prompt: s.prompt }),
   aiBrief: (s, ctx) => `${storyLabelIn(s, ctx.record)} ${s.name}${s.closed ? " (closed)" : ""}`,
   aiListed: { unlistedKey: "closed", unlisted: "closed stories (list them with unlisted include or only)" },
 })
