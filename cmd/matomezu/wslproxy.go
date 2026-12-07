@@ -44,7 +44,7 @@ const wslProxyDir = "/mnt/c"
 // 標準入力を閉じると終わる（WSL の側が閉じると、cmd.exe と npm などの .cmd の入口を通しても、Windows の matomezu の標準入力まで閉じが届く）。
 // Windows に matomezu が無い・古いときは、何か言って終わる（標準出力は最初の行の無いまま閉じる）
 func launchWSLProxy() (peer.WSLProxyProcess, error) {
-	cmd := exec.Command("cmd.exe", "/c", "matomezu", "wsl-proxy")
+	cmd := exec.Command("cmd.exe", windowsMatomezu("wsl-proxy")...)
 	if _, err := os.Stat(wslProxyDir); err == nil {
 		cmd.Dir = wslProxyDir
 	}

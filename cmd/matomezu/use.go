@@ -215,7 +215,14 @@ func counterpartCommand(u home.Counterpart, sub ...string) (name string, args []
 		}
 		return "wsl.exe", append(args, "--cd", "~", "--", "bash", "-lic", line), ""
 	}
-	return "cmd.exe", []string{"/c", line}, "/mnt/c"
+	return "cmd.exe", windowsMatomezu(sub...), "/mnt/c"
+}
+
+// windowsMatomezu は、WSL から Windows の matomezu のサブコマンド sub を動かす cmd.exe の引数。
+// WSL から起こした cmd.exe は、その WSL を開いたときの Windows の PATH を継ぐ。そのあとに install.ps1 で入れた matomezu は見えないので、置き場所（home.AppDir）を PATH の末尾に足して探す。
+// PATH は遅延展開（!PATH!）で読む（%PATH% だと、& などを含む PATH がコマンドとして読まれる）。PATH を足せなくても動かす（&& でなく &）
+func windowsMatomezu(sub ...string) []string {
+	return []string{"/v:on", "/c", `path !PATH!;!USERPROFILE!\.matomezu\app&matomezu ` + strings.Join(sub, " ")}
 }
 
 // shellDir は、フォルダ dir を sh の引数に書いた物（頭の ~ はホーム。ほかは単引用符で囲む）
