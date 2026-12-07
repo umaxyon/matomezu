@@ -162,10 +162,15 @@ export function treeHolds({ pages, folders }: Library): boolean {
 export const inTrash = (folders: Folders, entry: string): boolean =>
   foldersOver(folders, entry).some(f => f.folderRole === "trash")
 
-// エントリ entry が、書庫 library で無い物として扱う物か: ゴミ箱の中に在るか、隠しページ（ページメタの hidden）か、中が隠しページだけのブックの外のバインダ（hiddenOnlyBinder）か。
+// エントリ entry が、書庫 library で無い物として扱う物か: ゴミ箱の中に在るか、隠して無い物にした物（isHiddenEntry）か。
 // 読む・開く・宛先にする所はこれで決め、ゴミ箱に在るかだけを見る所（ゴミ箱の並び・ゴミ箱へ入れる・出す）は inTrash で決める
 export const isAbsent = (library: Library, entry: string): boolean =>
-  isHiddenPage(library.pages[entry]) || inTrash(library.folders, entry) || hiddenOnlyBinder(library, entry)
+  isHiddenEntry(library, entry) || inTrash(library.folders, entry)
+
+// エントリ entry が、書庫 library で隠して無い物にした物か: 隠しページ（ページメタの hidden）か、中が隠しページだけのブックの外のバインダ（hiddenOnlyBinder）か。
+// 隠して無い物にする物は、どこでもこれで決める（無い物の見分け isAbsent・名前の重なり・参照エントリの指す先・隠しページを除いた書庫）
+export const isHiddenEntry = (library: Library, entry: string): boolean =>
+  isHiddenPage(library.pages[entry]) || hiddenOnlyBinder(library, entry)
 
 // id のブックの外のバインダが、中が隠しページだけか（ブックの外のバインダは空にならないので、ページを全部消したときと同じく、無い物として扱う。
 // ブックの中のバインダは、空のバインダとして残る）
@@ -292,6 +297,14 @@ export function outermostOf({ pages, folders }: Library, id: string): OutermostO
   return Object.hasOwn(pages, id) ? entry : NO_OUTERMOST
 }
 
+// ステージで開ける所から引く、id の物のステージエントリ: outermostOf と同じだが、隠しページは無いページと同じく NO_OUTERMOST（id で開けない）。
+// id で開く所を引く側（開ける場所・開けるページ。outsidePageIn・outsidePageMetaIn も）は、隠しページかをここで見る（書く所は outermostOf を読む）
+export function openableOutermostOf(library: Library, id: string): OutermostOrNone {
+  return openableById(library, id) ? outermostOf(library, id) : NO_OUTERMOST
+}
+// id の物を、id で開いてよいか（隠しページでない）
+const openableById = (library: Library, id: string): boolean => !isHiddenPage(library.pages[id])
+
 // フォルダの表だけで決める、id の物のステージエントリ（id がブックでもバインダでもないとき、ページの行を持つかは見ず、ページとして引く。どのフォルダにも入っていなければ NO_OUTERMOST）
 function outermostByFolders(folders: Folders, id: string): OutermostOrNone {
   const row = folders[id]
@@ -315,9 +328,7 @@ export function atOutsidePagePlace(folders: Folders, page: string): boolean {
 
 // ステージで開ける、ブックの外のページ: id がページで、そのステージエントリがそのページ自身（ブックにもバインダにも入っていない）で、ゴミ箱の中でなく（atOutsidePagePlace）、隠しページでない。当たらなければ undefined
 export function outsidePageIn(library: Library, id: string): ItemPage | undefined {
-  return atOutsidePagePlace(library.folders, id) && !isHiddenPage(library.pages[id])
-    ? pageIn(library.pages, id)
-    : undefined
+  return atOutsidePagePlace(library.folders, id) && openableById(library, id) ? pageIn(library.pages, id) : undefined
 }
 
 // ステージで開ける id のブックの、ブックメタ（ブックのフォルダで、ゴミ箱の中でない。中身を持っていないページが在っても組む。当たらなければ undefined）。開くのは、これで足りる
@@ -330,7 +341,7 @@ export function openableBookMetaIn(library: Library, id: string): BookMeta | und
 // outsidePageIn のページの、ページメタ（中身を持っていないページも。当たらなければ undefined）。開くのは、これで足りる
 export function outsidePageMetaIn(library: Library, id: string): PageMeta | undefined {
   const row = library.pages[id]
-  return row && atOutsidePagePlace(library.folders, id) && !isHiddenPage(row) ? pageMetaOf(row) : undefined
+  return row && atOutsidePagePlace(library.folders, id) && openableById(library, id) ? pageMetaOf(row) : undefined
 }
 
 // ステージで開ける、ブックの外のバインダ: id がバインダで、そのステージエントリがそのバインダ自身（ブックに入っていない）で、ゴミ箱の中でなく、中のページが全部表に在る。

@@ -36,7 +36,7 @@ interface BackyardPage extends WorkroomPage {
 export const isWorkroomPage = (page: Readonly<Record<string, unknown>>, type: string, fields: WorkroomPage["fields"]) =>
   page.type === type && Object.entries(fields).every(([k, v]) => page[k] === v)
 
-type PagesContext = Pick<ActionContext, "catalog" | "lang" | "naming" | "newId">
+type PagesContext = Pick<ActionContext, "catalog" | "lang" | "naming" | "newId" | "hiddenPageIn">
 
 // ブック book に、機能台帳のタイプが workroomPages で名乗ったページのうち欠けている物を先頭に（名乗った順に）足したブック（足せなければ、page-add の断りのわけ）
 export const withWorkroomPages = (book: Book, ctx: PagesContext): Book | NotWritten =>
@@ -46,7 +46,7 @@ export const withWorkroomPages = (book: Book, ctx: PagesContext): Book | NotWrit
 export const withBackyardPages = (book: Book, backyard: string, ctx: PagesContext): Book | NotWritten =>
   withNamedPages(book, ctx, type => (type.backyardPages ?? []).filter(p => p.backyard === backyard))
 
-// ブック book に、タイプごとに wantedOf が答えるページのうち欠けている物を先頭に（名乗った順に）足したブック
+// ブック book に、タイプごとに wantedOf が答えるページのうち欠けている物（隠しページも在ると数える。ctx.hiddenPageIn）を先頭に（名乗った順に）足したブック
 function withNamedPages(
   book: Book,
   ctx: PagesContext,
@@ -57,7 +57,9 @@ function withNamedPages(
   for (const type of ctx.catalog.pageTypes.values())
     for (const wanted of wantedOf(type)) {
       const pages = pagesOf(next) as readonly Readonly<Record<string, unknown>>[]
-      if (pages.some(p => isWorkroomPage(p, type.id, wanted.fields))) continue
+      // 隠しページも在ると数える（隠したページを、もう 1 枚足さない）
+      const present = (p: Readonly<Record<string, unknown>>) => isWorkroomPage(p, type.id, wanted.fields)
+      if (pages.some(present) || ctx.hiddenPageIn?.(book.id, present)) continue
       const title = translate(ctx.catalog.messages, ctx.naming.lang, wanted.title)
       const at = Math.min(index++, next.lineup.length)
       const made = pageAddedTo(

@@ -4,8 +4,7 @@
 
 import { type CoreCatalog, pageType } from "./core-catalog"
 import { placeOf } from "./entries"
-import { type Folders, isHiddenPage, isOpenRole, type Library, type PageMeta, type Pages } from "./folders"
-import { hiddenOnlyBinder } from "./folders-tree"
+import { isHiddenPage, isOpenRole, type Library, type PageMeta, type Pages } from "./folders"
 import { type ItemPage, pageHolds } from "./placed"
 import type {
   AnyPage,
@@ -40,14 +39,17 @@ const NO_PAGES: Pages = {}
 const hiddenIn = (e: Lined, pages: Pages): boolean =>
   e.kind === "page" && (isHiddenPage(e) || isHiddenPage(pages[e.id]))
 const shownKept = new WeakMap<Pages, WeakMap<object, object>>()
-export function shownLineupOf<T extends { readonly lineup: readonly object[] }>(holder: T, pages: Pages = NO_PAGES): T {
+export function lineupWithoutHiddenOf<T extends { readonly lineup: readonly object[] }>(
+  holder: T,
+  pages: Pages = NO_PAGES,
+): T {
   const kept = shownKept.get(pages) ?? new WeakMap<object, object>()
   shownKept.set(pages, kept)
   const hit = kept.get(holder)
   if (hit) return hit as T
   const lineup = holder.lineup as readonly Lined[]
   const next = lineup.flatMap((e): Lined[] =>
-    hiddenIn(e, pages) ? [] : e.kind === "binder" && e.lineup ? [shownLineupOf(e as Lined & T, pages)] : [e],
+    hiddenIn(e, pages) ? [] : e.kind === "binder" && e.lineup ? [lineupWithoutHiddenOf(e as Lined & T, pages)] : [e],
   )
   const same = next.length === lineup.length && next.every((e, i) => e === lineup[i])
   const shown = same ? holder : { ...holder, lineup: next }
@@ -55,12 +57,12 @@ export function shownLineupOf<T extends { readonly lineup: readonly object[] }>(
   return shown
 }
 
-// 並び whole を持つ物（ブック・バインダ）から shownLineupOf で隠しページを除いて渡し、返った並びが next の物に、隠しページを戻し入れた物（next の並びのほかは next のまま）。
+// 並び whole を持つ物（ブック・バインダ）から lineupWithoutHiddenOf で隠しページを除いて渡し、返った並びが next の物に、隠しページを戻し入れた物（next の並びのほかは next のまま）。
 // 隠しページは、元の並びで入っていた入れ物（ブックの並びか、バインダ。id で見る）に、元の並びで前に在った物のうち next のその入れ物に残る一番近い物の後ろへ戻る
 // （残る物が無ければ入れ物の先頭）。入れ物が next に無ければ（消えた）、中の隠しページも戻さない。入れ物が動いていれば、一緒に付いていく。
-// next がもう持つ隠しページは足さない。next が渡した物（shownLineupOf(whole)）のままなら whole、並びだけがそのままなら並びを whole の並びにした物を返す。隠しページが無ければ next のまま
+// next がもう持つ隠しページは足さない。next が渡した物（lineupWithoutHiddenOf(whole)）のままなら whole、並びだけがそのままなら並びを whole の並びにした物を返す。隠しページが無ければ next のまま
 export function withHiddenPagesBack<T extends { readonly lineup: readonly object[] }>(whole: T, next: T): T {
-  const shown = shownLineupOf(whole)
+  const shown = lineupWithoutHiddenOf(whole)
   if (next === shown) return whole
   if (next.lineup === shown.lineup) return { ...next, lineup: whole.lineup }
   const holders = new Map<string, readonly Lined[]>([[TOP, whole.lineup as readonly Lined[]]])
@@ -107,27 +109,6 @@ export function hiddenPutBack<E extends { readonly id: string }>(
     } else if (here.has(e.id)) anchor = e.id
   }
   return [...(after.get(TOP) ?? []), ...lineup.flatMap(e => [e, ...(after.get(e.id) ?? [])])]
-}
-
-// 書庫 library の、どのフォルダの行（ブック・バインダも）の並びも shownLineupOf にし、中が隠しページだけのブックの外のバインダ（hiddenOnlyBinder）を並びから除いたフォルダの表（並べて見せる書庫の画面が読む。隠しページが無ければ library.folders のまま）
-const foldersKept = new WeakMap<Pages, WeakMap<Folders, Folders>>()
-export function foldersWithoutHiddenOf({ pages, folders }: Library): Folders {
-  const kept = foldersKept.get(pages) ?? new WeakMap<Folders, Folders>()
-  foldersKept.set(pages, kept)
-  const hit = kept.get(folders)
-  if (hit) return hit
-  // 中が隠しページだけのブックの外のバインダも、無い物として並びから除く
-  const gone = new Set(Object.keys(folders).filter(id => hiddenOnlyBinder({ pages, folders }, id)))
-  const changed = Object.values(folders).flatMap(f => {
-    const shown = shownLineupOf(f, pages)
-    const kept = shown.lineup.some(r => gone.has(r.id))
-      ? { ...shown, lineup: shown.lineup.filter(r => !gone.has(r.id)) }
-      : shown
-    return kept === f ? [] : [[f.id, kept as typeof f] as const]
-  })
-  const shown = changed.length === 0 ? folders : { ...folders, ...Object.fromEntries(changed) }
-  kept.set(folders, shown)
-  return shown
 }
 
 // このブックが持つページを、並びの順に（バインダの中のページも、バインダの所に続けて）

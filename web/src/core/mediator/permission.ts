@@ -1,6 +1,6 @@
 // 認可ステップ（core/def/permission.ts）を当てる所: 行う前に問う（止めるか）と、行った後に確かめる（守らせること keeps）。
 // 断った訳を AI に見せる所も、ここを通す
-import { shownLineupOf } from "../book"
+import { lineupWithoutHiddenOf } from "../book"
 import { changesOf, type LibraryPageRows } from "../changes"
 import type { CoreCatalog } from "../core-catalog"
 import type { ActionContext, ActionDef } from "../def/action"
@@ -52,7 +52,7 @@ export const followedOnly = (ctx: ActionContext): ActionContext => ({
 })
 
 // アクションの結果が、認可ステップの守らせること（keeps）を守っているか。守っていなければ、守らせたステップの id
-// backyardEntry は、前と後のブックのバックヤードの印と workKey。認可ステップには、隠しページを除いたブック（shownLineupOf）を見せる
+// backyardEntry は、前と後のブックのバックヤードの印と workKey。認可ステップには、隠しページを除いたブック（lineupWithoutHiddenOf）を見せる
 export function broken(
   ctx: ActionContext,
   action: ActionDef,
@@ -62,8 +62,8 @@ export function broken(
   place: PlaceChange = "same",
   rows?: LibraryPageRows,
 ): string | null {
-  const before = wholeBefore && shownLineupOf(wholeBefore)
-  const after = wholeAfter && shownLineupOf(wholeAfter)
+  const before = wholeBefore && lineupWithoutHiddenOf(wholeBefore)
+  const after = wholeAfter && lineupWithoutHiddenOf(wholeAfter)
   const changes = changesOf(before, after, { place, ...(rows ? { rows } : {}) })
   for (const p of ctx.catalog.permissions.values())
     if (

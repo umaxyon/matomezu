@@ -8,12 +8,14 @@ import type { ActionDef } from "./def/action"
 import type { BackyardEntries, PlaceChange } from "./def/permission"
 import { type AnyLibraryScope, libraryScopeOf } from "./def/permission-scope"
 import { backyardEntryOf, binnedBetween } from "./entries"
-import { type Folders, isHiddenPage, type Library, type PageMeta } from "./folders"
+import { type Folders, isHiddenPage, type Library, META_KEYS, type PageMeta } from "./folders"
 import { bookIdOf, foldersOver, isAbsent, permissionFoldersOf } from "./folders-tree"
+import { idInText } from "./id-in-text"
 import type { Books } from "./library"
 import type { PageCheck } from "./mediator"
 import type { ItemPage } from "./placed"
 import { NO_RECORD, REMOVED } from "./records"
+import { sameData } from "./same"
 import type { Book } from "./schema/book"
 import { settledAfter } from "./settle"
 
@@ -60,25 +62,35 @@ export function outsidePagesSettle(catalog: CoreCatalog, was: Library, next: Lib
   })
 }
 
-// ページの表を was から next に変えたとき、隠しページかが変わったページ（隠しページにした・戻した物と、隠しページとして足した物。ブックの中でも外でも）の、行った後のページメタ。
-// restores なら、足した物は入れない（消した物を在るように戻す置き直しは、隠しページを隠しページのまま戻す）
-const hidingChangedIn = (
-  was: Readonly<Record<string, PageMeta>>,
-  next: Readonly<Record<string, PageMeta>>,
-  restores: boolean,
-): PageMeta[] =>
+type PageTable = Readonly<Record<string, PageMeta>>
+
+// ページの表を was から next に変えたとき、隠しページかが変わったページ（隠しページにした・戻した物と、隠しページとして足した物。ブックの中でも外でも）の、行った後のページメタ
+const hidingChangedIn = (was: PageTable, next: PageTable): PageMeta[] =>
   Object.entries(next).flatMap(([id, page]) =>
-    page !== was[id] && isHiddenPage(page) !== isHiddenPage(was[id]) && !(restores && was[id] === undefined)
-      ? [page]
-      : [],
+    page !== was[id] && isHiddenPage(page) !== isHiddenPage(was[id]) ? [page] : [],
   )
 
+// ページの表を was から next に変えたとき、中身（ページメタでない所）が変わった、前から在る隠しページの id（行ごと消した物は入れない。入れ物ごと消すのは断らない）
+const META_FIELDS: ReadonlySet<string> = new Set([...META_KEYS, "unheld"])
+const contentOf = (row: PageMeta): Readonly<Record<string, unknown>> =>
+  Object.fromEntries(Object.entries(row).filter(([k]) => !META_FIELDS.has(k)))
+const hiddenContentChangedIn = (was: PageTable, next: PageTable): string | undefined =>
+  Object.keys(was).find(id => {
+    const before = was[id]
+    const after = next[id]
+    if (!before || !isHiddenPage(before) || after === undefined || after === before) return false
+    return !sameData(contentOf(before), contentOf(after))
+  })
+
 // 隠しページの決まりの断りの文（AI への説明）: 名乗らないアクションが隠しページかを変えた・名乗ったアクションが名指していないページの隠しページかを変えた・
-// hideable を名乗っていないタイプのページを隠しページにした
+// hideable を名乗っていないタイプのページを隠しページにした・隠しページの中身を変えた・名乗ったアクションが名指したページの hidden のほかを変えた
 const HIDING_UNCLAIMED =
   'only an action whose permission scope names its entries with where "hide" can hide a page or show it again'
 const HIDING_UNNAMED = 'an action can hide or show again only the pages it names with where "hide"'
 const UNHIDEABLE = "a page can be hidden only when its page type says it can (hideable)"
+const HIDDEN_CONTENT = (id: string) => `${idInText(id)} is a hidden page, and what is on it stays as it is`
+const HIDING_ONLY =
+  'an action that names entries with where "hide" changes nothing but whether the pages it names are hidden'
 
 // アクション action が、引数 args で、隠しページにする・戻すと名乗るエントリ（書庫の許可スコープの where が "hide" のエントリ）の id。名乗らなければ空
 export function hidingNamed(action: ActionDef, args: unknown): ReadonlySet<string> {
@@ -89,21 +101,48 @@ export function hidingNamed(action: ActionDef, args: unknown): ReadonlySet<strin
 }
 const NO_NAMED: ReadonlySet<string> = new Set()
 
+// 書庫が対象のアクション action が、引数 args で、隠しページ入りの素の書庫を受けるか: where "hide" を名乗るアクション（隠れたページを名指せるよう）と、
+// 画面の履歴の置き直し（restores。段が素の表から記した行を置き直す）。ほかは隠しページを除いた書庫を受ける（run も、行う前の問いも）
+export const takesWholeLibrary = (action: ActionDef, args: unknown): boolean =>
+  action.target === "library" && (action.restores === true || hidingNamed(action, args).size > 0)
+
 // ページの表を was から next に変えたときの、隠しページの決まりの断りの文（決まりを守れば undefined）:
 // 隠しページかを変えてよいのは、書庫のエントリの許可スコープに where "hide" を名乗るアクションが名指したページ（named）だけで、隠しページにできるのは、タイプが hideable を名乗ったページだけ。
-// 名指すのはページそのもの（ブック・バインダを名指しても、中のページの隠しページかは変えられない）。restores は、アクションが画面の履歴の置き直し（ActionDef の restores）か
+// 名指すのはページそのもの（ブック・バインダを名指しても、中のページの隠しページかは変えられない）。前から在る隠しページの中身（ページメタでない所）は、だれも変えない（行ごと消すのは断らない）。
+// restores は、アクションが画面の履歴の置き直し（ActionDef の restores）か: 消した物を在るように戻すので、隠しページとして足すのは名指さなくてよい（hideable は要る）
 export function hidingDeclined(
   catalog: CoreCatalog,
-  was: Readonly<Record<string, PageMeta>>,
-  next: Readonly<Record<string, PageMeta>>,
+  was: PageTable,
+  next: PageTable,
   named: ReadonlySet<string>,
   restores = false,
 ): string | undefined {
-  const changed = hidingChangedIn(was, next, restores)
+  const hidden = hiddenContentChangedIn(was, next)
+  if (hidden !== undefined) return HIDDEN_CONTENT(hidden)
+  const changed = hidingChangedIn(was, next)
   if (changed.length === 0) return undefined
-  if (named.size === 0) return HIDING_UNCLAIMED
-  if (changed.some(p => !named.has(p.id))) return HIDING_UNNAMED
+  const switched = restores ? changed.filter(p => was[p.id] !== undefined) : changed
+  if (switched.length > 0 && named.size === 0) return HIDING_UNCLAIMED
+  if (switched.some(p => !named.has(p.id))) return HIDING_UNNAMED
   return changed.some(p => isHiddenPage(p) && catalog.pageTypes.get(p.type)?.hideable !== true) ? UNHIDEABLE : undefined
+}
+
+// where "hide" を名乗るアクションが書庫を was から next に変えたときの断りの文（決まりを守れば undefined）: 変えてよいのは、名指したページ named のページメタの hidden だけ
+// （ほかのページ・フォルダの行も、名指したページの名前・タイプ・中身も変えない。hidingDeclined の隣で、名乗るアクションにだけ見る）
+export function hidingOnlyDeclined(was: Library, next: Library, named: ReadonlySet<string>): string | undefined {
+  const withoutHidden = (row: PageMeta | undefined) => {
+    if (row === undefined) return undefined
+    const { hidden: _, ...rest } = row
+    return rest
+  }
+  const pagesKept =
+    Object.keys(was.pages).length === Object.keys(next.pages).length &&
+    Object.entries(next.pages).every(
+      ([id, row]) =>
+        row === was.pages[id] || (named.has(id) && sameData(withoutHidden(was.pages[id]), withoutHidden(row))),
+    )
+  const foldersKept = next.folders === was.folders || sameData(next.folders, was.folders)
+  return pagesKept && foldersKept ? undefined : HIDING_ONLY
 }
 
 // 書庫 library のページ id の、認可ステップに見せる値（無い物として扱うページ〈isAbsent〉は無い物）

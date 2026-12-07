@@ -131,6 +131,9 @@ export interface ActionContext {
   // 利用者トリガートークのときに行うアクション（runsWhenUserTalks）だけが受ける、利用者が話した AI の入っているワークルームの id
   // （話した AI がワークルームに入っていなければ NO_WORKROOM。ほかのアクションには無い）
   talkedWorkroom?: string
+  // 隠しページ抜きの書庫を受ける、書庫が対象のアクションだけが受ける: id のブックの隠しページ（run に渡す書庫には無い）のうち、matches に当たる物が在るか。
+  // 在るかの見分けだけに使う（いつも置くページ〈base の backyardPages・workroomPages〉の欠けを数えるときは、隠しページも在ると数える）。隠しページそのものは渡さない
+  hiddenPageIn?(book: string, matches: (page: Readonly<Record<string, unknown>>) => boolean): boolean
 }
 
 // run が受ける文脈: 行う文脈に、アクションデリゲート（delegate。run の中で、手元の値にほかのアクションを行う・使えるかを問う口。決まりは ActionDelegate）を core が足した物
