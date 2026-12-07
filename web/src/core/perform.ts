@@ -51,11 +51,12 @@ import {
   type SentPayload,
 } from "./def/payload"
 import type { BackyardEntries } from "./def/permission"
-import { IN_BACKYARD } from "./entries"
+import { type AnyLibraryScope, backyardPagesNamed } from "./def/permission-scope"
+import { IN_BACKYARD, pagesWantedIn } from "./entries"
 import { clashedSystemFolder, type Naming, TITLE_TAKEN, titleClashes, withFreeTitles } from "./entry-titles"
 import { type Folder, homeOrFolderHolds, isHiddenPage, isOpenRole, type Library, type PageMeta } from "./folders"
 import { bookMetaOf, libraryOf, withBinderEntry } from "./folders-books"
-import { bookIdOf, outsideBinderIn } from "./folders-tree"
+import { outsideBinderIn } from "./folders-tree"
 import { hiddenNoLongerIn, libraryWithoutHiddenOf, withHiddenRowsBack } from "./hidden-library"
 import type { MessageKey } from "./i18n/i18n"
 import { idInText } from "./id-in-text"
@@ -193,6 +194,18 @@ export const noPage = (wanted: string): NoPage => ({
   detail: `there is no page with the id ${idInText(wanted)} (on.page is the id of a page; read_book and read_folder list pages)`,
 })
 
+// 許可スコープに backyardPage を名乗るアクション action が、引数 args で、素の書庫 library の当たるページを 1 枚に決められないときの断り
+// （無ければ無い物として no-page、2 枚以上なら refused。名乗らないアクションと、1 枚に決まるときは null）
+function backyardPageMissed(action: ActionDef, args: unknown, library: Library): NoPage | RefusedWith | null {
+  const found = backyardPagesNamed(action.permissionScope as AnyLibraryScope, args, library)
+  if (found === undefined || found.length === 1) return null
+  return found.length === 0
+    ? { ok: false, reason: "no-page", detail: `${action.id}: there is no page it names with these arguments` }
+    : refusedWith(
+        `${action.id}: more than one page matches what it names with these arguments, so it cannot tell which`,
+      )
+}
+
 // 書庫 library の、ページとフォルダの行の id と、ブックの並びの参照エントリ（行を持たない）の id
 const rowIdsIn = (library: Library): string[] => [
   ...Object.keys(library.pages),
@@ -220,9 +233,16 @@ export function runAction(
   args: unknown,
   ctx: ActionContext,
 ): Done<ActionTarget, unknown> | Declined | null {
-  const named = hidingNamed(action, args, ctx.catalog)
+  const named = hidingNamed(action, args, ctx.catalog, subject as Library)
   if (named.size > 0 && action.history !== false) return { declined: HIDING_IN_HISTORY(action.id) }
-  const ran = runOwn(action, subject, args, ctx, takesWholeLibrary(action, args, ctx.catalog))
+  // 許可スコープの backyardPage で名乗ったなら、解いたページの id を run に渡す（当たらない・2 枚以上当たるのは、perform が先に断っている）
+  const found =
+    action.target === "library"
+      ? backyardPagesNamed(action.permissionScope as AnyLibraryScope, args, subject as Library)
+      : undefined
+  const [namedPage, ...more] = found ?? []
+  const given = namedPage !== undefined && more.length === 0 ? { ...ctx, namedPage } : ctx
+  const ran = runOwn(action, subject, args, given, takesWholeLibrary(action, args, ctx.catalog, subject as Library))
   if (!isDone(ran)) return ran
   const [was, now] = pagesBetween(action.target, subject, ran.next)
   const declined =
@@ -280,14 +300,8 @@ function runOwn(
     const given = subject as Library
     const newId = skipping(ctx.newId, () => rowIdsIn(given))
     if (whole) return run(given, args, { ...ctx, newId })
-    const hiddenPageIn = (book: string, { type, fields = {} }: HiddenPageWanted) =>
-      Object.values(given.pages).some(
-        p =>
-          isHiddenPage(p) &&
-          p.type === type &&
-          bookIdOf(given.folders, p.id) === book &&
-          Object.entries(fields).every(([k, v]) => (p as Readonly<Record<string, unknown>>)[k] === v),
-      )
+    const hiddenPageIn = (book: string, wanted: HiddenPageWanted) =>
+      pagesWantedIn(given, book, wanted).some(isHiddenPage)
     const ran = run(libraryWithoutHiddenOf(given), args, { ...ctx, newId, hiddenPageIn })
     if (!ran || "declined" in ran) return ran
     const back = withHiddenRowsBack(given, ran.next as Library)
@@ -427,6 +441,9 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
   const before =
     action.target === "book" ? (subject as Book) : action.target === "page" ? (subject as PageInBook).book : undefined
   const parsed = action.args.safeParse(args)
+  const unnamed =
+    parsed.success && action.target === "library" ? backyardPageMissed(action, parsed.data, subject as Library) : null
+  if (unnamed) return unnamed
   const permitted = permits(ctx, action, subject, parsed)
   if (!permitted.ok) return permitted
   if (!parsed.success) return badArgs(parsed.error)

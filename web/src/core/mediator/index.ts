@@ -27,7 +27,7 @@ export {
 export { followChanges } from "./follow"
 export { followedInBackyard } from "./follow-backyard"
 export { entryChangesOf } from "./follow-entries"
-export { brokenHiding } from "./hiding"
+export { bornHiddenIn, brokenHiding } from "./hiding"
 export { anyIrreversible, type IrreversibleTable, isIrreversible } from "./irreversible"
 export { normalized, normalizedPage } from "./normalize"
 export {

@@ -36,6 +36,7 @@ import { shownBetween } from "./hidden-library"
 import { idInText } from "./id-in-text"
 import type { Books } from "./library"
 import {
+  bornHiddenIn,
   boundRemovals,
   brokenRecipient,
   entryChangesOf,
@@ -380,6 +381,7 @@ function performed(
   const naming = namingOf(given.catalog, world.settings)
   const ctx: ActionContext = { ...given, naming, ...settingIn(given.catalog, world.settings, id), ...inputsOf(world) }
   const target: ActionTarget | undefined = ctx.catalog.actions.get(id)?.target
+  const born = bornOf(ctx.catalog, world, ctx.catalog.actions.get(id))
   const wrongOn = onRefusal(ctx.catalog, target, on)
   if (wrongOn) return wrongOn
   if (target === "annotations" && on && "record" in on) return performOnRecord(world, on, id, args, ctx)
@@ -392,8 +394,8 @@ function performed(
     if (!at) return { ok: false, reason: "no-book" }
     const changed =
       "binder" in at
-        ? changedLibrary(naming, world, performById(at, id, args, ctx))
-        : changedBook(ctx.naming, world, at, id, performById(at, id, args, ctx))
+        ? changedLibrary(naming, world, performById(at, id, args, ctx), born)
+        : changedBook(ctx.naming, world, at, id, performById(at, id, args, ctx), born)
     return changed.ok ? withOthersFollowed(world, ctx, id, changed, []) : changed
   }
   if (target === "annotations") {
@@ -413,7 +415,7 @@ function performed(
     const changed =
       at.book === NOT_IN_BOOK
         ? changedPage(ctx.naming, world, at, performById(at, id, args, ctx))
-        : changedBook(ctx.naming, world, at.book, id, performById(at, id, args, ctx))
+        : changedBook(ctx.naming, world, at.book, id, performById(at, id, args, ctx), born)
     return changed.ok ? withOthersFollowed(world, ctx, id, changed, []) : changed
   }
   if (target === "library") {
@@ -426,7 +428,7 @@ function performed(
       ...(read ? { record: read.record, find: read.find } : {}),
       ...numberOf,
     })
-    const changed = changedLibrary(naming, world, done)
+    const changed = changedLibrary(naming, world, done, born)
     if (!changed.ok || !done.ok) return changed
     const followed = withOthersFollowed(world, ctx, id, changed, done.others ?? [])
     return followed.ok && (done.others ?? []).length > 0 && Object.keys(used).length > 0
@@ -453,15 +455,28 @@ function performed(
   return { ok: true, result: done.result, settings: next, ...(noChanges(changes) ? {} : { changes }) }
 }
 
+// 書庫の変わりに、隠しページで生まれるタイプの新しいページを隠しページにして入れる関数（メディエーターの bornHiddenIn。世界 world に id が無かったページ）。
+// アクション action の変わりと、フォローステップの変わりにかける。画面の履歴の置き直し（restores）は、段に記した hidden のまま入れるので、かけない
+type BornHidden = (changes: TableChanges) => TableChanges
+const bornOf =
+  (catalog: CoreCatalog, world: World, action: ActionDef | undefined): BornHidden =>
+  changes =>
+    action?.restores === true ? changes : bornHiddenIn(catalog, world.pages, changes)
+
 // 書庫を変えるアクション（書庫が対象か、ブックの外のバインダに行った、ブックが対象のアクション）の結果 done を、変わった物だけの形にする。
 // 足したブックと無くなったブックの置き場所を書き、木の決まりと名前の重なりを確かめ、無くなったページと、ゴミ箱に入ったページ（ゴミ箱に入った物の中のページも）のアノテーションは消し、
-// 変わったページでは、無くなった物をアノテーションのアンカーから外す（名前は naming で引く）
-function changedLibrary(naming: Naming, world: World, done: ReturnType<typeof performById>): PerformedIn {
+// 変わったページでは、無くなった物をアノテーションのアンカーから外す（名前は naming で引く）。新しいページを隠しページで生まれさせるのは born（名前の重なりを見る前に）
+function changedLibrary(
+  naming: Naming,
+  world: World,
+  done: ReturnType<typeof performById>,
+  born: BornHidden,
+): PerformedIn {
   if (!done.ok) return done
   const library: Library = { pages: world.pages, folders: world.folders }
   const made = rowChanges(library, done.next as Library)
   // 木の決まりを守っていた世界は、行った後も守る
-  const changes = placedChanges(world, made)
+  const changes = born(placedChanges(world, made))
   const after = withChanges(world, changes)
   if (!treeHolds(after))
     return refusedWith(
@@ -504,6 +519,7 @@ function changedBook(
   book: Book,
   id: string,
   done: ReturnType<typeof performById>,
+  born: BornHidden,
 ): PerformedIn {
   if (!done.ok) return done
   const next = done.next as Book
@@ -522,7 +538,7 @@ function changedBook(
   // ページやバインダを消して・入れ替えて、ほかのブックの参照エントリが残れなくなったら、同じ書き込みで外す
   // （残れなくなるのはフォルダの並びが変わったときだけなので、ページの中身だけの変わりでは確かめない）
   const dead = Object.keys(own.folders).length === 0 ? {} : deadReferences(after)
-  const changes = Object.keys(dead).length === 0 ? own : { ...own, folders: { ...own.folders, ...dead } }
+  const changes = born(Object.keys(dead).length === 0 ? own : { ...own, folders: { ...own.folders, ...dead } })
   if (next.title !== book.title) {
     const clashes = titleClashes(after, naming)
     if (clashes.length > 0) return titleTaken(after, clashes, naming)
@@ -700,6 +716,8 @@ function withFollowed(
     const kept = brokenIn(ctx, action, world, withChanges(world, yard.changes), "follow")
     if (kept) return { ok: false, reason: "denied", ...kept }
   }
+  // 隠しページで生まれるタイプの、フォローステップが作ったページは、確かめの後に土台が隠しページにして入れる
+  const tables = yard.changes && bornOf(ctx.catalog, world, undefined)(yard.changes)
   const removed = (rows: Readonly<Record<string, unknown>> = {}) =>
     Object.entries(rows).flatMap(([id, r]) => (r === REMOVED ? [id] : []))
   const retitled = (rows: TableChanges["folders"] = {}) =>
@@ -707,9 +725,9 @@ function withFollowed(
   const followedRows = [
     ...new Set([
       ...Object.keys(yard.annotations),
-      ...removed(yard.changes?.pages),
-      ...removed(yard.changes?.folders),
-      ...retitled(yard.changes?.folders),
+      ...removed(tables?.pages),
+      ...removed(tables?.folders),
+      ...retitled(tables?.folders),
     ]),
   ]
   return {
@@ -717,7 +735,7 @@ function withFollowed(
     records: followed.records,
     followed: followed.followed,
     hostMessages: followed.hostMessages,
-    ...(yard.changes ? { changes: yard.changes } : {}),
+    ...(tables ? { changes: tables } : {}),
     annotations: yard.annotations,
     followedRows,
   }

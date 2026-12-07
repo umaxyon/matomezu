@@ -4,6 +4,7 @@ import { z } from "zod"
 import { USER } from "../web/src/core/actor"
 import { buildCoreCatalog, type CoreCatalog } from "../web/src/core/core-catalog"
 import { type ActionDef, defineAction } from "../web/src/core/def/action"
+import { BORN_HIDDEN } from "../web/src/core/def/page-type"
 import { HOME_ID, type Library, TRASH_ID } from "../web/src/core/folders"
 import { withChanges } from "../web/src/core/folders-changes"
 import { type PerformedIn, performIn, type World } from "../web/src/core/perform-world"
@@ -53,12 +54,15 @@ export const codesOf = (parts: typeof BUILTIN_PARTS): string[] => {
   return []
 }
 
-// 図面とスライドのタイプが hideable を名乗るかを選べる機能台帳（テスト用のアクションも入れる）
-const catalogOf = (hideable: boolean, actions: readonly ActionDef[] = []): CoreCatalog => {
+// 図面とスライドのタイプが hideable を名乗るか（BORN_HIDDEN なら図面だけが隠しページで生まれ、スライドは true）を選べる機能台帳（テスト用のアクションも入れる）
+const catalogOf = (hideable: Hideable, actions: readonly ActionDef[] = []): CoreCatalog => {
   const added = [hide, unclaimed, ...actions] as ActionDef[]
   const hideableType = (id: string) => [
     id,
-    { ...CORE_CATALOG.pageTypes.get(id)!, ...(hideable ? { hideable: true as const } : {}) },
+    {
+      ...CORE_CATALOG.pageTypes.get(id)!,
+      ...(hideable === BORN_HIDDEN && id === DRAWING ? { hideable } : hideable ? { hideable: true as const } : {}),
+    },
   ]
   return {
     ...CORE_CATALOG,
@@ -72,7 +76,8 @@ const catalogOf = (hideable: boolean, actions: readonly ActionDef[] = []): CoreC
     pageTypes: new Map([...CORE_CATALOG.pageTypes, hideableType(DRAWING) as never, hideableType(SLIDE) as never]),
   }
 }
-export const ctxOf = (hideable = true, actions: readonly ActionDef[] = []) => ({
+type Hideable = boolean | typeof BORN_HIDDEN
+export const ctxOf = (hideable: Hideable = true, actions: readonly ActionDef[] = []) => ({
   catalog: catalogOf(hideable, actions),
   controlCenter: "@matomezu/control-center:control-center",
   lang: "en" as const,

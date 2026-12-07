@@ -1,6 +1,8 @@
 // 許可スコープ: アクションが変える所（Where）の宣言の形と、宣言と引数から所を出す関数。認可ステップとページのタイプは、行う前にこの所で問う
 import { z } from "zod"
 import type { CoreCatalog } from "../core-catalog"
+import { backyardBookOf, pagesWantedIn } from "../entries"
+import type { Library } from "../folders"
 import { idRef } from "../id-ref"
 
 // 変える所。中身を変える所: page はページの id、ids はそのページの中の id を持つ物（アイテム・形の中身・ページのフィールドの中の物）の id、allPages はどのページも変える。
@@ -93,6 +95,7 @@ export type AnySettingsScope = { settings: string } | ((args: never) => readonly
 // （名前だけ・複製だけ・ロックだけなら、どれにも問わない）。ブックの中のページ・バインダなら、そのブックのそのエントリに、動かす・名前を変える・ロックを掛け外しするなら印 entriesChange を添えて。
 // ブックの外のページならそのページに、ブックの外のバインダなら中のページの全部に（名前だけ・複製だけ・設定の項目の値だけ・ロックだけなら問わない）、ページへの問いとして、エントリの変え方を where の entry に添えて）。
 // entry の動かす先のフォルダの id が入っている引数の名前を into に書けば、先がほかのブックかその中のとき、そのブックにも入るエントリとして問う。
+// 隠しページにする・戻すアクション（where "hide"）は、entry の代わりに backyardPage に、バックヤードのブックの中のページを名乗れる（BackyardPageScope。core が素の書庫で解いて、解いたページを entry として扱う）。
 // 引数の名前で言えなければ、引数から変えるブックを返す関数を書く（機能台帳も受ける。作例の id から作るページのタイプを引くときなど）。行う前に変えるブックが分からなければ "unknown"（行った後の確かめだけで止める）
 export type LibraryScope<A = unknown> =
   | "unknown"
@@ -100,8 +103,44 @@ export type LibraryScope<A = unknown> =
   | { books: ArgsOfType<A, readonly string[]>; where?: "all-pages" }
   | { entry: ArgsOfType<A, string>; where: EntryWhere; into?: ArgsOfType<A, string> }
   | { entries: ArgsOfType<A, readonly string[]>; where: EntryWhere }
+  | { backyardPage: BackyardPageScope<A>; where: "hide" }
   | "create"
   | ((args: A, catalog: CoreCatalog) => LibraryTargets)
+
+// 隠しページにする・戻すアクションが、ページの id の代わりに名乗るページ: バックヤード backyard（定義の id）の、workKey のブックの中の、
+// タイプが type で、fields のどのフィールドも同じ値のページ（隠れていても見えていても）。workKey の subject（レコードの種類）と backyard・type は定数で、
+// workKey の id と fields の値は、その値が入っている引数の名前。当たるページがちょうど 1 枚でなければ、perform が断る（無ければ no-page）
+interface BackyardPageScope<A = unknown> {
+  backyard: string
+  workKey: { subject: string; id: ArgsOfType<A, string> }
+  type: string
+  fields?: Readonly<Record<string, ArgsOfType<A, unknown>>>
+}
+
+// 表に並べたアクションの、backyardPage（引数の形を問わない形）
+interface AnyBackyardPageScope {
+  backyard: string
+  workKey: { subject: string; id: string }
+  type: string
+  fields?: Readonly<Record<string, string>>
+}
+
+// 書庫の許可スコープ scope が backyardPage を名乗るなら、引数 args で、素の書庫 library の中の当たるページの id（名乗らなければ undefined）
+export function backyardPagesNamed(
+  scope: AnyLibraryScope | undefined,
+  args: unknown,
+  library: Library,
+): readonly string[] | undefined {
+  if (typeof scope !== "object" || !("backyardPage" in scope)) return undefined
+  const { backyard, workKey, type, fields = {} } = scope.backyardPage
+  const a = args as Record<string, unknown>
+  const id = a[workKey.id]
+  if (typeof id !== "string") return []
+  const book = backyardBookOf(library, backyard, { subject: workKey.subject, id })
+  if (book === undefined) return []
+  const values = Object.fromEntries(Object.entries(fields).map(([field, arg]) => [field, a[arg]]))
+  return pagesWantedIn(library, book, { type, fields: values }).map(p => p.id)
+}
 
 // 書庫が対象のアクションが、名指したエントリをどう変えるか
 // （"copy" は、複製して隣に足す。エントリそのものは変えない。"settings" は、ステージエントリが持つ設定の項目の値だけを変える。"lock" は、ロックだけを掛け外しする。"hide" は、隠しページにする・戻すだけ）
@@ -127,19 +166,29 @@ export type AnyLibraryScope =
   | { books: string; where?: "all-pages" }
   | { entry: string; where: EntryWhere; into?: string }
   | { entries: string; where: EntryWhere }
+  | { backyardPage: AnyBackyardPageScope; where: "hide" }
   | "create"
   | ((args: never, catalog: CoreCatalog) => LibraryTargets)
 
-// 書庫の許可スコープから、引数 args で変えるブック（"unknown" なら null）
+// 書庫の許可スコープから、引数 args で変えるブック（"unknown" なら null）。backyardPage は素の書庫 library で解き、当たるページがちょうど 1 枚ならそれを entry にする
 export function libraryScopeOf(
   scope: AnyLibraryScope | undefined,
   args: unknown,
   catalog: CoreCatalog,
+  library: Library,
 ): LibraryTargets | null {
   if (scope === undefined || scope === "unknown") return null
   if (typeof scope === "function")
     return (scope as (args: unknown, catalog: CoreCatalog) => LibraryTargets)(args, catalog)
   if (scope === "create") return { books: [], creates: [{ kind: "book" }] }
+  if ("backyardPage" in scope) {
+    const [entry, ...more] = backyardPagesNamed(scope, args, library) ?? []
+    return {
+      books: [],
+      entries: entry !== undefined && more.length === 0 ? [{ entry, where: "hide" }] : [],
+      creates: CREATES_NOTHING,
+    }
+  }
   const a = args as Record<string, unknown>
   const named = (one: unknown, many: unknown): string[] =>
     (many === undefined ? [one] : Array.isArray(many) ? many : []).filter((id): id is string => typeof id === "string")
@@ -197,9 +246,11 @@ export function settingsScopeOf(scope: AnySettingsScope | undefined, args: unkno
 const SCOPE_ID_KEYS = ["page", "pages", "item", "items", "entry", "entries", "book", "books", "into"] as const
 
 // 許可スコープ scope が名乗る、id の入る引数に印（idRef）を付けた形（名乗る引数が無ければ undefined）。値の文字と、並びの中の文字が id の入る所になる
+// （backyardPage は、workKey の id の入る引数）
 export function scopeIdArgsShape(scope: unknown): z.ZodType | undefined {
   if (typeof scope !== "object" || scope === null) return undefined
-  const names = SCOPE_ID_KEYS.map(key => (scope as Record<string, unknown>)[key]).filter(
+  const page = (scope as { backyardPage?: { workKey?: { id?: unknown } } }).backyardPage
+  const names = [...SCOPE_ID_KEYS.map(key => (scope as Record<string, unknown>)[key]), page?.workKey?.id].filter(
     (name): name is string => typeof name === "string",
   )
   return names.length > 0 ? z.looseObject(Object.fromEntries(names.map(n => [n, idRef(z.unknown())]))) : undefined

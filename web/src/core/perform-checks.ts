@@ -91,10 +91,15 @@ const HIDDEN_CONTENT = (id: string) => `${idInText(id)} is a hidden page, and wh
 const HIDING_ONLY =
   'an action that names entries with where "hide" changes nothing but whether the pages it names are hidden'
 
-// アクション action が、引数 args で、隠しページにする・戻すと名乗るエントリ（書庫の許可スコープの where が "hide" のエントリ）の id。名乗らなければ空
-export function hidingNamed(action: ActionDef, args: unknown, catalog: CoreCatalog): ReadonlySet<string> {
+// アクション action が、引数 args で、隠しページにする・戻すと名乗るエントリ（書庫の許可スコープの where が "hide" のエントリ。backyardPage は、素の書庫 library で解いたページ）の id。名乗らなければ空
+export function hidingNamed(
+  action: ActionDef,
+  args: unknown,
+  catalog: CoreCatalog,
+  library: Library,
+): ReadonlySet<string> {
   if (action.target !== "library") return NO_NAMED
-  const entries = libraryScopeOf(action.permissionScope as AnyLibraryScope, args, catalog)?.entries ?? []
+  const entries = libraryScopeOf(action.permissionScope as AnyLibraryScope, args, catalog, library)?.entries ?? []
   const named = entries.flatMap(e => (e.where === "hide" ? [e.entry] : []))
   return named.length === 0 ? NO_NAMED : new Set(named)
 }
@@ -102,8 +107,8 @@ const NO_NAMED: ReadonlySet<string> = new Set()
 
 // 書庫が対象のアクション action が、引数 args で、隠しページ入りの素の書庫を受けるか: where "hide" を名乗るアクション（隠れたページを名指せるよう）と、
 // 画面の履歴の置き直し（restores。段が素の表から記した行を置き直す）。ほかは隠しページを除いた書庫を受ける（run も、行う前の問いも）
-export const takesWholeLibrary = (action: ActionDef, args: unknown, catalog: CoreCatalog): boolean =>
-  action.target === "library" && (action.restores === true || hidingNamed(action, args, catalog).size > 0)
+export const takesWholeLibrary = (action: ActionDef, args: unknown, catalog: CoreCatalog, library: Library): boolean =>
+  action.target === "library" && (action.restores === true || hidingNamed(action, args, catalog, library).size > 0)
 
 // ページの表を was から next に変えたときの、隠しページの決まりの断りの文（決まりを守れば undefined）:
 // 隠しページかを変えてよいのは、書庫のエントリの許可スコープに where "hide" を名乗るアクションが名指したページ（named）だけで、隠しページにできるタイプかは、呼ぶ所がこのあとメディエーターで確かめる（brokenHiding に hidingChangedIn を渡す）。
