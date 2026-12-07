@@ -132,7 +132,8 @@ export interface ActionContext {
   // （話した AI がワークルームに入っていなければ NO_WORKROOM。ほかのアクションには無い）
   talkedWorkroom?: string
   // 隠しページ抜きの書庫を受ける、書庫が対象のアクションだけが受ける: id のブックの隠しページ（run に渡す書庫には無い）のうち、matches に当たる物が在るか。
-  // 在るかの見分けだけに使う（いつも置くページ〈base の backyardPages・workroomPages〉の欠けを数えるときは、隠しページも在ると数える）。隠しページそのものは渡さない
+  // 在るかの見分けだけに使う（いつも置くページ〈base の backyardPages・workroomPages など〉の欠けを数えるときは、隠しページも在ると数える）。
+  // matches は隠しページの行を受けるが、答えは在るかだけ（隠しページを並びや書庫に渡さない）
   hiddenPageIn?(book: string, matches: (page: Readonly<Record<string, unknown>>) => boolean): boolean
 }
 

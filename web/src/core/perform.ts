@@ -220,11 +220,9 @@ export function runAction(
   if (declined !== undefined) return { declined }
   if (named.size === 0) return ran
   // 戻して名前が重なれば、戻した側（隠しページでなくなったページと、中が隠しページだけでなくなったバインダ）に番号を付ける
-  const next = withFreeTitles(
-    ran.next as Library,
-    ctx.naming,
-    hiddenNoLongerIn(subject as Library, ran.next as Library),
-  ).next
+  const shownAgain = hiddenNoLongerIn(subject as Library, ran.next as Library)
+  if (shownAgain.size === 0) return ran
+  const next = withFreeTitles(ran.next as Library, ctx.naming, shownAgain).next
   return next === ran.next ? ran : { ...ran, next: next as never }
 }
 
