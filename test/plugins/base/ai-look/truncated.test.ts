@@ -148,6 +148,16 @@ test("直すアクションは、形の大きさを変える物が先で、ペ�
   expect(none).toEqual([{ id: "s", parts: LIST_CASE.parts }])
 })
 
+test("利用者だけが行うアクションは、直すアクションに添えない", () => {
+  const id = "@matomezu/list:row-lines"
+  const lines = { ...CORE_CATALOG.actions.get(id), userOnly: true }
+  const catalog = {
+    ...CORE_CATALOG,
+    actions: new Map<string, unknown>([...CORE_CATALOG.actions, [id, lines]]),
+  } as never
+  expect(truncatedOn(LIST_CASE.item, catalog)[0]?.fixes?.map(f => f.action)).toEqual(["@matomezu/paper:item-resize"])
+})
+
 test("大きさを変えられない形には、item-resize を添えない", () => {
   const c = placed("@matomezu/shape:shape-hexagon", { caption: LONG }, { w: 120, h: 48 })
   const fixed = { ...c.def, capabilities: c.def.capabilities.filter(x => x !== "resizable") }

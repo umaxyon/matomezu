@@ -73,12 +73,13 @@ export function aiTruncatedOfPage(
   return aiTruncated ? aiTruncated(catalog, page) : NO_AI_TRUNCATED
 }
 
-// ページ page のタイプで使える、切れを直すアクション。形の外の大きさを先に変え、そのあと中を直すように、付く先 attach に items を書かない物を先に並べる
+// ページ page のタイプで AI が使える、切れを直すアクション（利用者だけが行う userOnly は除く）。形の外の大きさを先に変え、そのあと中を直すように、付く先 attach に items を書かない物を先に並べる
 function truncatedFixers(catalog: CoreCatalog, page: ItemPage): ActionDef[] {
   const usable = [...catalog.actions.values()].filter(
     a =>
       a.truncatedFix &&
       a.target === "page" &&
+      !a.userOnly &&
       inspect(catalog, { kind: "type", action: a.id, type: page.type }).value === true,
   )
   return [...usable.filter(a => !a.attach?.items), ...usable.filter(a => a.attach?.items)]
