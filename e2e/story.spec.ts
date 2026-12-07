@@ -316,7 +316,12 @@ test("右の枠: 本文の見出しの右の［プロンプト］でダイアロ
   const button = side.getByRole("button", { name: "ストーリープロンプトを書く" })
   await expect(button.getByTitle("書いてある")).toHaveCount(0)
   await side.getByRole("button", { name: "ストーリープロンプト", exact: true }).click()
-  await expect(page.getByRole("note")).toContainText("どんなチケットが属するのかを書いておくと")
+  const help = page.getByRole("note")
+  await expect(help).toContainText("どんなチケットが属するのかを書いておくと")
+  // 窓の右端の近くでも、吹き出しはふだんの幅（280px）で出て、窓に収まる
+  const helpBox = (await help.boundingBox())!
+  expect(helpBox.width).toBeCloseTo(280, 0)
+  expect(helpBox.x + helpBox.width).toBeLessThanOrEqual(page.viewportSize()!.width)
   await page.keyboard.press("Escape")
   await button.click()
   const dialog = page.getByRole("dialog")
