@@ -413,13 +413,12 @@ export {
   itemAiTruncated,
   NO_AI_COLORS,
   NO_AI_TRUNCATED,
+  NO_TRUNCATED_FIX,
   NOT_TRUNCATED,
   type PaintRoles,
   type PresentationPaint,
   presentationAiColors,
-  resizedTruncated,
   type Truncated,
-  type TruncatedSize,
 } from "./ai-look"
 export {
   ANSWER_RECEIPT,

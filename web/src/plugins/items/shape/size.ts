@@ -7,7 +7,7 @@ import {
   captionTruncated,
   NOT_TRUNCATED,
   TEXT_LOOK,
-  type TruncatedSize,
+  type Truncated,
 } from "../../base"
 import { type Outline, SHAPE_RULES, type ShapeKind, SLANT } from "./outline"
 
@@ -46,7 +46,7 @@ export function shapeLayout(kind: ShapeKind, size: Size, turned = false): { outl
 
 // 大きさ size で描いた形のキャプション caption が … で切れるか（ビューと同じ幅: 両端の空きと、枠と余白の内側。turned なら高さから）と、
 // 切らずに出すのに要る幅（turned なら高さ）
-export function shapeTruncated(kind: ShapeKind, size: Size, turned: boolean, caption: string): TruncatedSize {
+export function shapeTruncated(kind: ShapeKind, size: Size, turned: boolean, caption: string): Truncated {
   const along = turned && SHAPE_RULES[kind].turned ? "h" : "w"
   const { inset } = shapeLayout(kind, size, turned)
   const room = size[along] - 2 * inset - 2 * (L.border + L.padX)
