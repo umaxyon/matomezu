@@ -2,7 +2,7 @@
 // core は中を読まず、種類ごとにレコードを入れ物として持つ。確かめは record の形（Zod）1 つ。レコードは 1 件ずつ版を持って保存される（ブックと同じ）。
 // アクションは target に種類の id を書き、on の record で 1 件を指して行う（指さなければ新しいレコードを作る）。ゴミ箱は無い（消したら無くなる）
 import type { z } from "zod"
-import type { SubjectExtras } from "../catalog"
+import type { CorePart, SubjectExtras } from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
 import type { MessageKey } from "../i18n/i18n"
 import type { Order } from "../record-keys"
@@ -128,8 +128,9 @@ export interface SubjectDef<
   aiList?: { order: Order<keyof Ks & string>; limit: number }
   // 一覧（read_records）の 1 行に、id と題のほかに添えるフィールド（見分けに要る物と、一覧から選ぶときに従う、利用者だけが書く AI への指示（プロンプト）だけ。aiList を書いた種類だけが書ける。E076）
   aiRow?(record: z.output<R>): Readonly<Record<string, unknown>>
-  // この種類を宛先か writes に書いてよい、ほかのプラグインの id の並び（持ち主が許す。書かなければ、ほかのどのプラグインにも許さない。同じプラグインのアクションは書かなくてよい）
-  writableBy?: readonly string[]
+  // この種類を書いてよい、ほかのプラグイン（持ち主が許す。書かなければ、ほかのどのプラグインにも許さない。同じプラグインのアクションは書かなくてよい）:
+  // プラグインの id の並びなら、宛先か writes に書ける。definersOf なら、その種類の定義を 1 つでも足したプラグインが、writes にだけ書ける
+  writableBy?: readonly string[] | { definersOf: CorePart }
   // この種類のレコードにアノテーション（伝言など）を付けられるか: anchors はレコード 1 件の、結び付けられる物の id（レコードそれ自身の id か、レコードの中の物の id。
   // レコードの状態しだいで増え減りしてよい。答えなくなった id に結び付くアノテーションは、同じ書き込みで core が外す）。without は使えないアノテーションの種類。
   // 書かない種類のレコードには付かない

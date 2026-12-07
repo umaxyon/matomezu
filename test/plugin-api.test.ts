@@ -7,7 +7,7 @@ import type { CSSProperties, ReactElement, ReactNode, RefObject, SyntheticEvent 
 import type { ZodType } from "zod"
 import type { ActionId, SlotTable, SubjectId, WidgetTable } from "../web/src/core/catalog"
 import type { CoreCatalog } from "../web/src/core/core-catalog"
-import type { RecordOf } from "../web/src/core/def/action"
+import type { RecordOf, RecordRead } from "../web/src/core/def/action"
 import { NO_CONTROL_CENTER } from "../web/src/core/def/action"
 import type { ItemDef } from "../web/src/core/def/item"
 import type { PageTypeDef } from "../web/src/core/def/page-type"
@@ -80,6 +80,7 @@ test("matomezu が出す名前", () => {
     "KEY_WAITS",
     "LEN",
     "LISTED_WORKROOMS",
+    "MAIL",
     "MARKDOWN_DOCUMENT_TOKENS",
     "MARKDOWN_PANE_MODES",
     "MOTION_MS",
@@ -290,6 +291,7 @@ test("matomezu が出す名前", () => {
     "lineBreaks",
     "lineupOf",
     "linkTarget",
+    "mailAdded",
     "mayHaveEmoji",
     "minSize",
     "moveEntry",
@@ -328,6 +330,7 @@ test("matomezu が出す名前", () => {
     "putBinder",
     "putPage",
     "readCharacterReference",
+    "readsMailSender",
     "rectsOf",
     "reducedMotion",
     "refusalMessage",
@@ -907,7 +910,7 @@ test("コマンドの文脈とプラグインに見せるステージのフィ�
 // - プラグイン API が出すコンポーネント（名前が大文字で始まる）: 受け取る props は、プラグインが渡す値
 // - 返す値のうち、プラグインのデータの形（ブック・ページ・アイテム・レコード・文字の並び）と定義（タイプ・テーマ・アイテムの定義）と、
 //   CSS の値・zod の形・台帳・マークダウンを読んだ形・ページのタイプが知らせる問題・紙の変えた項目: どれも任意のフィールドを、データや定義の形として持つ
-// - アクションの断り（Refused）と引数: AI にも同じ形の JSON で渡す結果と引数の形
+// - アクションの断り（Refused）と引数: AI にも同じ形の JSON で渡す結果と引数の形。アクションの reads が答える読む物（RecordRead）: 定義に書く形
 // - 決まった形の入れ物（Map・Set）: get などが undefined を返すのは JavaScript の決まり
 // - React の要素を返す関数（コンポーネント）: 描かない null は無いことの値ではない
 type Fn = (...args: never[]) => unknown
@@ -931,6 +934,7 @@ type DataShape =
   | PageProblem
   | PaperPatch
   | Refused
+  | RecordRead
   | ReadonlyMap<unknown, unknown>
   | ReadonlySet<unknown>
 type Unwrapped<R> = R extends Promise<infer X> ? Unwrapped<X> : R extends readonly (infer E)[] ? Unwrapped<E> : R

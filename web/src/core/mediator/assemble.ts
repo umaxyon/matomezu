@@ -2,6 +2,7 @@
 // core 台帳の表に入れる形にし、表どうしの食い違いを確かめる（store/plugin.ts の assemble と core-catalog.ts の buildCoreCatalog が呼ぶ）
 import type { CoreCatalogParts } from "../core-catalog"
 import type { EntryFollowStepDef, FollowStepDef } from "../def/follow-step"
+import type { SubjectDef } from "../def/subject"
 import { type Problem, problem } from "../errors"
 import { splitId } from "../names"
 import { type Warning, warning } from "../warnings"
@@ -56,12 +57,21 @@ export function mediatedProblems(parts: CoreCatalogParts): Problem[] {
   // 送ってよいプラグインは、レシーバーだけが書く
   for (const a of parts.actions)
     if (a.receivesFrom !== undefined && !a.receives) problems.push(problem("E084", { id: a.id }))
-  // アクションの対象と writes に書ける種類は、アクションと同じプラグインの種類か、持ち主が writableBy に許した種類
+  // アクションの対象と writes に書ける種類は、アクションと同じプラグインの種類か、持ち主が writableBy に許した種類（definersOf で許した種類は writes だけ）
+  const allows = (def: SubjectDef, owner: string | null, at: "target" | "writes"): boolean => {
+    const by = def.writableBy
+    if (owner === null || by === undefined) return false
+    if ("definersOf" in by) return at === "writes" && parts[by.definersOf].some(d => splitId(d.id).owner === owner)
+    return by.includes(owner)
+  }
   for (const a of parts.actions) {
     const owner = splitId(a.id).owner
-    for (const ref of [a.target, ...(a.writes ?? [])]) {
+    for (const [ref, at] of [[a.target, "target"], ...(a.writes ?? []).map(w => [w, "writes"])] as [
+      string,
+      "target" | "writes",
+    ][]) {
       const def = subjectDefs.get(ref)
-      if (def && splitId(ref).owner !== owner && !(owner !== null && def.writableBy?.includes(owner)))
+      if (def && splitId(ref).owner !== owner && !allows(def, owner, at))
         problems.push(problem("E058", { id: a.id, ref }))
     }
   }

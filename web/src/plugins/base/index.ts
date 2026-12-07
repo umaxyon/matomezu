@@ -168,6 +168,7 @@ import {
   OUTBOX_LETTER_SEND,
   OUTBOX_LETTER_UNDELIVERED,
   OUTBOX_LETTER_WRITE_DIALOG,
+  OWN_MAIL,
   PROPOSAL_APPLY,
   PROPOSAL_SEND,
   PROPOSAL_SETTLE,
@@ -453,7 +454,7 @@ export {
   withBackyardBook,
 } from "./library"
 export { PAPER_IDS } from "./looks"
-export { OUTBOX_LETTER_WRITE_DIALOG } from "./mail"
+export { MAIL, type Mail, mailAdded, type NewMail, OUTBOX_LETTER_WRITE_DIALOG, readsMailSender } from "./mail"
 // Markdown の原文を読む・描いた文書が使う物（ほかのプラグインが使う。追加プラグインには matomezu から出す）
 export {
   drawsMarkdownImage,
@@ -872,6 +873,7 @@ export const BASE = defineBuiltin(
       RECIPIENT_PRESENT,
       PAGE_STAYS,
       ADMIN_BOOK_PERMISSION,
+      OWN_MAIL,
     ],
     annotations: [NOTE, MARK],
     systemFolders: [DOCUMENTS, WORKROOMS, SCRAP_TRAY, EXAMPLES_FOLDER],
@@ -1262,6 +1264,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:recipient-present": typeof RECIPIENT_PRESENT
     "@matomezu/base:holds-nothing": typeof HOLDS_NOTHING
     "@matomezu/base:admin-book": typeof ADMIN_BOOK_PERMISSION
+    "@matomezu/base:own-mail": typeof OWN_MAIL
   }
   interface AnnotationTable {
     "@matomezu/base:note": typeof NOTE

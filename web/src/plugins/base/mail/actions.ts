@@ -3,17 +3,9 @@ import { z } from "zod"
 import { idInText } from "../../../core/id-in-text"
 import { ASSET_ID } from "../assets/kinds"
 import { kit } from "../kit"
-import {
-  isRecordPlace,
-  LETTER_BODY_MAX,
-  LETTER_IMAGES_MAX,
-  LETTER_TITLE_MAX,
-  PlaceArgSchema,
-  recordPlaceKinds,
-  SENT_BODY_MAX,
-} from "./mail"
+import { LETTER_BODY_MAX, LETTER_IMAGES_MAX, LETTER_TITLE_MAX, PlaceArgSchema, SENT_BODY_MAX } from "./mail"
 import { ticketsOnRemoved } from "./removed"
-import { MAIL, mailAdded, readsMailSender } from "./subject"
+import { MAIL, mailMade, readsMailSender } from "./subject"
 
 const LetterSchema = z.strictObject({
   title: z.string().trim().min(1).max(LETTER_TITLE_MAX), // 題（一覧・しおり・郵便箱の画面の見出し）
@@ -65,9 +57,7 @@ export const MAIL_SEND = kit.defineAction({
   }),
   run: (now, args, ctx) => {
     if (now !== "none") return { declined: "this sends a new mail: leave on out" }
-    if (args.to && isRecordPlace(args.to) && !recordPlaceKinds(ctx.catalog).has(args.to.kind))
-      return { declined: `to.kind ${args.to.kind} is not a kind of record a screen shows, so the user cannot open it` }
-    const added = mailAdded(ctx, {
+    const added = mailMade(ctx, {
       mail: MAIL_LETTER.id,
       from: args.from,
       sentAt: ctx.now,

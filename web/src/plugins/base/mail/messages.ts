@@ -20,6 +20,10 @@ export const MAIL_MESSAGES = defineMessages({
   Mailbox: { en: "Mailbox", ja: "郵便箱" },
   "No mail": { en: "No mail", ja: "郵便はありません" },
   "Send mail": { en: "Send mail", ja: "郵便を送る" },
+  "A plugin writes only its own kinds of mail": {
+    en: "A plugin writes only its own kinds of mail",
+    ja: "プラグインは自分の種類の郵便だけを書く",
+  },
   "Mark mail seen": { en: "Mark mail seen", ja: "郵便を見た" },
   "Mark mail place seen": { en: "Mark mail place seen", ja: "郵便の行き先を見た" },
   "Remove mail": { en: "Remove mail", ja: "郵便を消す" },
