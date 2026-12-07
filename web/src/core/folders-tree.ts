@@ -162,10 +162,22 @@ export function treeHolds({ pages, folders }: Library): boolean {
 export const inTrash = (folders: Folders, entry: string): boolean =>
   foldersOver(folders, entry).some(f => f.folderRole === "trash")
 
-// エントリ entry が、書庫 library で無い物として扱う物か: ゴミ箱の中に在るか、隠しページ（ページメタの hidden）か。
+// エントリ entry が、書庫 library で無い物として扱う物か: ゴミ箱の中に在るか、隠しページ（ページメタの hidden）か、中が隠しページだけのブックの外のバインダ（hiddenOnlyBinder）か。
 // 読む・開く・宛先にする所はこれで決め、ゴミ箱に在るかだけを見る所（ゴミ箱の並び・ゴミ箱へ入れる・出す）は inTrash で決める
 export const isAbsent = (library: Library, entry: string): boolean =>
-  isHiddenPage(library.pages[entry]) || inTrash(library.folders, entry)
+  isHiddenPage(library.pages[entry]) || inTrash(library.folders, entry) || hiddenOnlyBinder(library, entry)
+
+// id のブックの外のバインダが、中が隠しページだけか（ブックの外のバインダは空にならないので、ページを全部消したときと同じく、無い物として扱う。
+// ブックの中のバインダは、空のバインダとして残る）
+export function hiddenOnlyBinder({ pages, folders }: Library, id: string): boolean {
+  const row = folders[id]
+  return (
+    row?.folderRole === "binder" &&
+    row.lineup.length > 0 &&
+    row.lineup.every(r => isHiddenPage(pages[r.id])) &&
+    atOutsideBinderPlace(folders, id)
+  )
+}
 
 // 置き場所から読んだままのフォルダの行の全部 rows（書庫ホーム・ゴミ箱・フォルダ・ブック・バインダ）と、ページの行の id の全部 pages が、木の決まり treeHolds を守るか。
 // 書庫ホーム・ゴミ箱・フォルダは形を確かめ（合わない行は入らない）、ブックとバインダは id と並びのエントリの id だけを読む（読めないブックも、行が在れば木に入る）。

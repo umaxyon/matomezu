@@ -24,6 +24,7 @@ import { bookMetaOf, bookOf, unheldIn } from "./folders-books"
 import { changesBetween, createdIn, noChanges, placedChanges, rowChanges, withChanges } from "./folders-changes"
 import {
   bookIdOf,
+  hiddenOnlyBinder,
   inTrash,
   isAbsent,
   outsideBinderIn,
@@ -811,7 +812,7 @@ function settingIn(catalog: CoreCatalog, settings: Settings, id: string): Pick<A
 }
 
 // ブックが対象のアクション action（id）の宛先（on の book）: ブックか、ブックの外のバインダ（そのバインダの id と、それを持っている書庫）。
-// 無いか、ゴミ箱の中の物か、ブックの中のバインダか、ブックにだけ行えるアクション（takesBook）にバインダを名指したなら null。performIn と permittedIn で同じ決まりを使う
+// 無いか、ゴミ箱の中の物か、ブックの中のバインダか、中が隠しページだけのブックの外のバインダか、ブックにだけ行えるアクション（takesBook）にバインダを名指したなら null。performIn と permittedIn で同じ決まりを使う
 // built は targetPageIn と同じ
 function targetLineupIn(
   catalog: CoreCatalog,
@@ -826,6 +827,8 @@ function targetLineupIn(
   const def = catalog.actions.get(action)
   const library: Library = { pages: world.pages, folders: world.folders }
   if (!def || takesBook(def) || !(built === bookOf ? outsideBinderIn : outsideBinderMetaIn)(library, id)) return null
+  // 中が隠しページだけのバインダは、無い物
+  if (hiddenOnlyBinder(library, id)) return null
   return { book: NOT_IN_BOOK, binder: id, library }
 }
 

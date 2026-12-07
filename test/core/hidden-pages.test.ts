@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test"
 import { z } from "zod"
 import { USER } from "../../web/src/core/actor"
-import { lineupOf, pagesOf, shownLineupOf } from "../../web/src/core/book"
+import { lineupOf, pagesOf, shownFoldersOf, shownLineupOf } from "../../web/src/core/book"
 import type { CoreCatalog } from "../../web/src/core/core-catalog"
 import { defineAction } from "../../web/src/core/def/action"
 import { titleClashes } from "../../web/src/core/entry-titles"
@@ -24,10 +24,27 @@ import { DRAWING, drawingPage, SLIDE, testBinder, testBook, testPage } from "../
 import { CORE_CATALOG, libraryWith, NAMING, sequence } from "../support"
 
 const HIDE = "test:hide"
+const UNCLAIMED = "test:hide-unclaimed"
 
-// 宛先のページを隠しページにする
+// 書庫のエントリ entry（ページ）を、hidden のとおりに隠しページにする・戻す（許可スコープの where "hide" を名乗る）
 const hide = defineAction({
   id: HIDE,
+  title: "@matomezu/base:Change pages",
+  aiDescription: "",
+  target: "library",
+  permissionScope: { entry: "entry", where: "hide" },
+  history: false,
+  args: z.strictObject({ entry: z.string(), hidden: z.boolean() }),
+  run: (library, args) => {
+    const { hidden: _, ...page } = library.pages[args.entry]!
+    const next = args.hidden ? { ...page, hidden: true as const } : page
+    return { next: { ...library, pages: { ...library.pages, [args.entry]: next } }, result: {} }
+  },
+})
+
+// 宛先のページを隠しページにする（where "hide" を名乗らない）
+const unclaimed = defineAction({
+  id: UNCLAIMED,
   title: "@matomezu/base:Change pages",
   aiDescription: "",
   target: "page",
@@ -40,7 +57,10 @@ const hide = defineAction({
 // 図面のタイプが hideable を名乗るかを選べる機能台帳
 const catalogOf = (hideable: boolean): CoreCatalog => ({
   ...CORE_CATALOG,
-  actions: new Map([...CORE_CATALOG.actions, [HIDE, hide as never]]),
+  actions: new Map([...CORE_CATALOG.actions, [HIDE, hide as never], [UNCLAIMED, unclaimed as never]]),
+  controlCenters: new Map(
+    [...CORE_CATALOG.controlCenters].map(([id, c]) => [id, { ...c, actions: [...c.actions, HIDE as never] }]),
+  ),
   pageTypes: new Map([
     ...CORE_CATALOG.pageTypes,
     [DRAWING, { ...CORE_CATALOG.pageTypes.get(DRAWING)!, ...(hideable ? { hideable: true as const } : {}) }],
@@ -107,7 +127,7 @@ test("開いているページが隠れたら、見せる並びの隣のペー�
 })
 
 test("隠しページを宛先にした perform は no-page で断る", () => {
-  expect(performIn(worldOf(library()), HIDE, {}, { page: "p2" }, ctxOf())).toMatchObject({
+  expect(performIn(worldOf(library()), UNCLAIMED, {}, { page: "p2" }, ctxOf())).toMatchObject({
     ok: false,
     reason: "no-page",
   })
@@ -115,11 +135,24 @@ test("隠しページを宛先にした perform は no-page で断る", () => {
 
 test("hideable を名乗ったタイプのページだけを隠しページにでき、名乗らないタイプは perform が断る", () => {
   const shown = libraryWith([testBook("b1", "ブック", [drawingPage("p1")])])
-  expect(performIn(worldOf(shown), HIDE, {}, { page: "p1" }, ctxOf(true))).toMatchObject({ ok: true })
-  expect(performIn(worldOf(shown), HIDE, {}, { page: "p1" }, ctxOf(false))).toMatchObject({
+  const args = { entry: "p1", hidden: true }
+  expect(performIn(worldOf(shown), HIDE, args, undefined, ctxOf(true))).toMatchObject({ ok: true })
+  expect(performIn(worldOf(shown), HIDE, args, undefined, ctxOf(false))).toMatchObject({
     ok: false,
     reason: "refused",
     detail: expect.stringContaining("hideable"),
+  })
+})
+
+test('隠しページかを変えてよいのは where "hide" を名乗るアクションだけ（隠すのも戻すのも）', () => {
+  const shown = libraryWith([testBook("b1", "ブック", [drawingPage("p1")])])
+  expect(performIn(worldOf(shown), UNCLAIMED, {}, { page: "p1" }, ctxOf())).toMatchObject({
+    ok: false,
+    reason: "refused",
+    detail: expect.stringContaining('where "hide"'),
+  })
+  expect(performIn(worldOf(library()), HIDE, { entry: "p2", hidden: false }, undefined, ctxOf())).toMatchObject({
+    ok: true,
   })
 })
 
@@ -142,6 +175,19 @@ test("ブックの複製は隠しページを写さない", () => {
   const copy = duplicatedBook(CORE_CATALOG, book, "写し", sequence())
   if ("declined" in copy) throw new Error(copy.declined)
   expect(pagesOf(copy).map(p => p.title)).toEqual(["前", "後"])
+})
+
+test("画面の履歴の戻しは、隠しページにする・戻すを戻さない（ほかの所は戻す）", () => {
+  const was = drawingPage("p2", { title: "秘密" }) as { title: string }
+  const patches = {
+    pages: { p2: { fields: { hidden: { set: undefined, was: true }, title: { set: "前の名", was: was.title } } } },
+    folders: {},
+  }
+  const done = restoredLibrary(library(), [{ kind: "book", id: "b1" }], patches)
+  if (done === "unchanged" || "declined" in done) throw new Error(String(done))
+  expect(done.pages.p2).toMatchObject({ hidden: true, title: "前の名" })
+  const only = { pages: { x1: { fields: { hidden: { absent: true as const, was: true } } } }, folders: {} }
+  expect(restoredLibrary(library(), [{ kind: "page", id: "x1" }], only)).not.toMatchObject({ pages: expect.anything() })
 })
 
 test("画面の履歴の戻しで、隠しページの中身を戻す段は断る", () => {
@@ -224,8 +270,8 @@ test("新しい参照エントリは、ゴミ箱の中の物と同じく、隠�
   const libraryOf = (hidden: boolean) =>
     libraryWith([book, testBook("b9", "別", [drawingPage("q9")])], [drawingPage("x1", hidden ? { hidden } : {})])
   const two = libraryOf(true)
-  expect(referenceCheck(two, "b9", { kind: "page", id: "x1" })).toBe("target-out-of-sight")
-  expect(referenceCheck(two, "b9", { kind: "page", id: "p2" })).toBe("target-out-of-sight")
+  expect(referenceCheck(two, "b9", { kind: "page", id: "x1" })).toBe("no-target")
+  expect(referenceCheck(two, "b9", { kind: "page", id: "p2" })).toBe("no-target")
   expect(referenceCheck(two, "b9", { kind: "page", id: "p1" })).toBe(REFERABLE)
   // ブックが対象の reference-add も、書庫の library-reference-add も断り、隠していなければ置ける
   const of = { kind: "page", id: "x1" }
@@ -237,4 +283,60 @@ test("新しい参照エントリは、ゴミ箱の中の物と同じく、隠�
     ]
     expect([hidden, added]).toEqual([hidden, [!hidden, !hidden]])
   }
+})
+
+test("書庫が対象のアクションの index は、見せる並び（隠しページを除く）で数える", () => {
+  // 書庫ホーム: x1（隠しページ）・o1・o2。o2 を見せる並びの 0 番目へ動かすと、o1 の前に入る
+  const home = libraryWith(
+    [],
+    [
+      drawingPage("x1", { title: "x1", hidden: true }),
+      drawingPage("o1", { title: "o1" }),
+      drawingPage("o2", { title: "o2" }),
+    ],
+  )
+  const moved = performIn(
+    worldOf(home),
+    base("entry-move"),
+    { entry: "o2", into: HOME_ID, index: 0 },
+    undefined,
+    ctxOf(),
+  )
+  if (!moved.ok) throw new Error(JSON.stringify(moved))
+  const after = withChanges(worldOf(home), moved.changes ?? { pages: {}, folders: {} })
+  const shown = (l: Library) => shownLineupOf(l.folders[HOME_ID]!, l.pages).lineup.map(e => e.id)
+  expect(shown(after)).toEqual(["o2", "o1"])
+  // 見せる並びの長さを越える index は断る（隠しページの分は数えない）
+  const past = performIn(
+    worldOf(home),
+    base("entry-move"),
+    { entry: "o1", into: HOME_ID, index: 2 },
+    undefined,
+    ctxOf(),
+  )
+  expect(past.ok).toBe(false)
+  // ブックの並びに置く参照エントリも、見せる並びで数える（p1・p2〈隠しページ〉・p3 の 1 番目は p3 の前）
+  const two = libraryWith([book, testBook("b9", "別", [drawingPage("q9")])])
+  const added = performIn(
+    worldOf(two),
+    base("library-reference-add"),
+    { book: "b1", of: { kind: "page", id: "q9" }, index: 1 },
+    undefined,
+    ctxOf(),
+  )
+  if (!added.ok) throw new Error(JSON.stringify(added))
+  const ids = lineupOf(bookOf(withChanges(worldOf(two), added.changes!), "b1")!).map(e => e.kind)
+  expect(ids).toEqual(["page", "page", "reference", "page"])
+})
+
+test("中が隠しページだけのブックの外のバインダは、無い物として扱う", () => {
+  const binder = testBinder("n1", "束", SLIDE, slide("s1", { hidden: true }), slide("s2", { hidden: true }))
+  const lib = libraryWith([testBook("b9", "別", [drawingPage("q9")])], [binder, drawingPage("o1")])
+  expect(isAbsent(lib, "n1")).toBe(true)
+  expect(shownFoldersOf(lib)[HOME_ID]!.lineup.map(e => e.id)).not.toContain("n1")
+  expect(referenceCheck(lib, "b9", { kind: "binder", id: "n1" })).toBe("no-target")
+  expect(performIn(worldOf(lib), base("binder-duplicate"), { binder: "n1" }, { book: "n1" }, ctxOf()).ok).toBe(false)
+  // 1 枚でも見えるページが在れば、見える
+  const one = libraryWith([], [testBinder("n1", "束", SLIDE, slide("s1", { hidden: true }), slide("s2"))])
+  expect(isAbsent(one, "n1")).toBe(false)
 })
