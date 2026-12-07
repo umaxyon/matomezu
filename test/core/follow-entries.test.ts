@@ -354,6 +354,29 @@ test("バルクは、フォローステップだけがバックヤードの中�
   expect(reversed.ok && reversed.followOnly).toBeUndefined()
 })
 
+test("隠しページで生まれたページは、ブック・ページを見るフォローステップに作ったページとして渡らない", () => {
+  const bornIn = (steps: readonly EntryFollowStepDef[]) => {
+    const c = catalogOf(steps)
+    const drawing = { ...c.pageTypes.get(DRAWING)!, hideable: BORN_HIDDEN }
+    return { ...c, pageTypes: new Map([...c.pageTypes, [DRAWING, drawing as never]]) }
+  }
+  const run = (steps: readonly EntryFollowStepDef[], id: string, on: ActionOn | undefined) =>
+    performIn(world(), `@ex/card:${id}`, {}, on, {
+      catalog: bornIn(steps),
+      controlCenter: CENTER,
+      lang: "en",
+      actor: USER,
+      ...at,
+    })
+  const made = run([DRAWINGS], "page-made", undefined)
+  expect(made.ok && made.changes?.pages.p3).toMatchObject({ hidden: true })
+  expect(tallies(made)).toEqual([])
+  const grown = run([IN_YARD], "book-grown", { book: "b1" })
+  expect(grown.ok && grown.changes?.pages.p9).toMatchObject({ hidden: true })
+  // 隠しページを除けばブック b1 も変わっていないので、b1 の変わりも渡らない
+  expect(tallies(grown)).toEqual([])
+})
+
 test("コントロールセンターは、応じて書く種類を数えない。ロックしたレコード（認可ステップ）に応じる側が当たれば、ページの操作ごと断る", () => {
   expect(tallies(perform([IN_YARD], "page-retitle", { title: "X" }, { page: "p1" }, world(), [CARD]))).toEqual([
     "t-p1:title",
