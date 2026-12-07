@@ -179,6 +179,7 @@ test("matomezu が出す名前", () => {
     "TOOLS_ON_CONTROL_CENTER",
     "TOUR_SPOTS_AI_DESCRIPTION",
     "TRASH_ID",
+    "TourEndArgsSchema",
     "TourSpotsSchema",
     "UNDELIVERED_ARGS",
     "WORKER_BOOK_OWNER",

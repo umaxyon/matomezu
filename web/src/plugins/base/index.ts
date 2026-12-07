@@ -731,6 +731,9 @@ export {
 export {
   SPOTS_FIT,
   TOUR_SPOTS_AI_DESCRIPTION,
+  type TourEndActionId,
+  type TourEndArgs,
+  TourEndArgsSchema,
   type TourSpot,
   TourSpotsSchema,
   tourSpotsArgs,

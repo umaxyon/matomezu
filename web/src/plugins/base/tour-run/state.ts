@@ -1,4 +1,7 @@
 // 見せているツアーの持ち方（窓のプラグイン状態。読み直すと消える）。フックは hooks.tsx、描くのは TourHost.tsx
+import { z } from "zod"
+import type { ActionId } from "../../../core/catalog"
+import type { ArgsOf } from "../../../core/perform"
 import type { OpenTo } from "../../../store/actions"
 import { kit } from "../kit"
 import type { TourSpot } from "./spot"
@@ -13,15 +16,25 @@ export interface StartPlace {
   to: OpenTo | typeof NOTHING_TO_REOPEN
 }
 
-// ツアーの終わりを知らせるアクション: 終えたら、アクション action を、レコード record に、引数 { outcome, seen } で行う
-// （outcome は終わり方: 最後まで見て終えた finished か、途中でやめた stopped。seen は見たスポットの数）。窓を読み直す・閉じたときは行わない
+// ツアーの終わりを知らせるアクションが受ける引数（base が決める形）: 終わり方 outcome（最後まで見て終えた finished か、途中でやめた stopped）と、
+// 見たスポットの数 seen
+export const TourEndArgsSchema = z.strictObject({
+  outcome: z.enum(["finished", "stopped"]),
+  seen: z.number().int().min(1),
+})
+export type TourEndArgs = z.output<typeof TourEndArgsSchema>
+export type TourOutcome = TourEndArgs["outcome"]
+
+// 引数に TourEndArgs を受けるアクションの id（ほかを名指すと型が断る）
+export type TourEndActionId = {
+  [K in ActionId]: [TourEndArgs] extends [ArgsOf<K>] ? ([ArgsOf<K>] extends [TourEndArgs] ? K : never) : never
+}[ActionId]
+
+// ツアーの終わりを知らせるアクション: 終えたら、アクション action を、レコード record に、TourEndArgs で行う。窓を読み直す・閉じたときは行わない
 export interface TourReport {
-  action: string
+  action: TourEndActionId
   record: string
 }
-
-// ツアーの終わり方: 最後まで見て終えた・途中でやめた
-export type TourOutcome = "finished" | "stopped"
 
 // 見せているツアー: 始めた物が決めた名 key、スポットの並び spots、見せているスポット at、見たスポットの数 seen、始める前の場所 from、
 // 終わりを知らせるアクション report（無ければ知らせない）

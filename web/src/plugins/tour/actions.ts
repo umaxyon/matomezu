@@ -9,6 +9,7 @@ import {
   readsMailSender,
   SPOTS_FIT,
   TOUR_SPOTS_AI_DESCRIPTION,
+  TourEndArgsSchema,
   tourSpotsArgs,
   tourSpotsRefused,
   workroomNameIn,
@@ -77,7 +78,7 @@ export const TOUR_REPORT = kit.defineAction({
   userOnly: true,
   bulk: "alone", // 終えた事は、同じ処理のほかのアクションが断られても変わらない
   reads: () => READS_MAIL_SENDER_ROOMS(),
-  args: z.strictObject({ outcome: z.enum(["finished", "stopped"]), seen: z.number().int().min(1) }),
+  args: TourEndArgsSchema,
   run: (now, args, ctx) => {
     const on = tourOn(now)
     if ("declined" in on) return on
