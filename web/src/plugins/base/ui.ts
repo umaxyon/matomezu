@@ -84,7 +84,7 @@ import {
   PRINT_PREVIEW_SETTING_VIEWS,
   SHEET_CONTENT,
 } from "./print-preview/ui"
-import { RECORD_OPENER_CHECK, type RecordOpener } from "./record-open/ui"
+import { RECORD_OPENER_CHECK, type RecordOpener, WORK_RECORD_STUB } from "./record-open/ui"
 import { SEARCH_DIALOG } from "./search/ui"
 import {
   ARRANGEMENT_CATEGORY,
@@ -530,6 +530,7 @@ export const BASE_UI = definePluginUi(BASE, {
     PAGE_PLACE,
     BOOK_PLACE,
     WORKER_BIRDS,
+    WORK_RECORD_STUB,
     PROPOSAL_ACTIONS,
     PROPOSAL_MARK,
     QUESTION_MAIL_MARK,
@@ -606,6 +607,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:stage-bottom": Record<string, never>
     "@matomezu/base:stage-bottom-left": Record<string, never>
     "@matomezu/base:book-name-head": Record<string, never> // ブックの名前の枠の中、名前のボタンの前
+    "@matomezu/base:book-name-tail": Record<string, never> // ブックの名前の枠の中、名前のボタンの後ろ
     "@matomezu/base:stage-corner": Record<string, never>
     "@matomezu/base:footer-menu-map": Record<string, never>
     "@matomezu/base:footer-menu-history": Record<string, never>
@@ -687,6 +689,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:page-place": typeof PAGE_PLACE
     "@matomezu/base:book-place": typeof BOOK_PLACE
     "@matomezu/base:worker-birds": typeof WORKER_BIRDS
+    "@matomezu/base:work-record-stub": typeof WORK_RECORD_STUB
     "@matomezu/base:proposal-actions": typeof PROPOSAL_ACTIONS
     "@matomezu/base:proposal-mark": typeof PROPOSAL_MARK
     "@matomezu/base:question-mail-mark": typeof QUESTION_MAIL_MARK
