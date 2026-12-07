@@ -16,7 +16,7 @@ const mail = (kind: string, over: Record<string, unknown> = {}) => ({
 })
 const OWN = "@ex/tour:tour"
 const keeps = (action: string, before: unknown, after: unknown, subject: string = MAIL.id) =>
-  MAIL_KIND_OWNER.keeps?.({ kind: "record", action: { id: action }, subject, before, after } as never, {} as never)
+  MAIL_KIND_OWNER.keeps?.({ kind: "record", action: { id: action }, subject, before, after } as never)
 
 test("外のプラグインは、自分の種類の郵便を足し、props だけを直せる", () => {
   expect(keeps("@ex/tour:offer", "none", mail(OWN))).toBe(true)
