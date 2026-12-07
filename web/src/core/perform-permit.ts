@@ -1,6 +1,6 @@
 // アクションを行う前に、使えるかと認可ステップが止めるかを問う（perform の行う前の確かめと同じ答え。run は回さない）
 
-import { pagesOf, shownLineupOf } from "./book"
+import { lineupWithoutHiddenOf, pagesOf } from "./book"
 import type { CoreCatalog } from "./core-catalog"
 import { type ActionContext, type ActionDef, type Subjects, takesBook } from "./def/action"
 import type { ReferredRecord } from "./def/permission"
@@ -18,7 +18,7 @@ import {
 } from "./def/permission-scope"
 import type { Library, PageMeta } from "./folders"
 import { outsideBinderMetaIn, permissionFoldersOf } from "./folders-tree"
-import { shownLibraryOf } from "./hidden-library"
+import { libraryWithoutHiddenOf } from "./hidden-library"
 import {
   type AskedOutermost,
   type AskedPage,
@@ -33,7 +33,7 @@ import {
   withoutPermissions,
 } from "./inspect"
 import type { BinderOutsideBook, NotAllowed, PageAt, RecordAnnotationsAt, Refused } from "./perform"
-import { hidingNamed, isRecordTarget } from "./perform-checks"
+import { isRecordTarget, takesWholeLibrary } from "./perform-checks"
 import { binderAsksOf, libraryAsksOf, NEW_BOOK } from "./perform-library"
 import { sourceIn, type WithSource } from "./record-source"
 import { annotationHolderAsked, referredRecordsOf } from "./refs"
@@ -97,9 +97,11 @@ export function permits(
   }
   if (action.target === "library") {
     const targets = args.success ? libraryScopeOf(action.permissionScope as AnyLibraryScope, args.data) : null
-    // run と同じく、隠しページを除いた書庫で問う（where "hide" を名乗るアクションと、画面の履歴の置き直し restores は、素の書庫で）
-    const whole = action.restores === true || (args.success && hidingNamed(action, args.data).size > 0)
-    const library = whole ? (subject as Library) : shownLibraryOf(subject as Library)
+    // run と同じく、隠しページを除いた書庫で問う（素の書庫を受けるアクション〈takesWholeLibrary〉は、素の書庫で）
+    const library =
+      args.success && takesWholeLibrary(action, args.data)
+        ? (subject as Library)
+        : libraryWithoutHiddenOf(subject as Library)
     const found = targets ? libraryAsksOf(ctx.catalog, library, targets) : []
     if (found.length === 0) return asked(undefined, undefined)
     for (const a of found) {
@@ -129,7 +131,7 @@ export function permits(
     const whole = outsideBinderMetaIn(library, id)
     if (!whole) return { ok: false, reason: "not-allowed" }
     // run と同じく、隠しページを除いたバインダで問う
-    const binder = shownLineupOf(whole)
+    const binder = lineupWithoutHiddenOf(whole)
     const folders = permissionFoldersOf(library.folders, whole.lineup[0]?.id ?? id)
     const scope = action.permissionScope as AnyPermissionScope | undefined
     const ask = (page?: AskedPage) => asking(undefined, undefined, undefined, page)
@@ -154,9 +156,9 @@ export function permits(
   // ブック（ページ・アノテーションが対象なら、宛先のページを入れたブック）は、run と同じく隠しページを除いたブックで問う（隠しページを名指す引数は、無いページを名指したのと同じに扱う）
   const book =
     action.target === "book"
-      ? shownLineupOf(subject as Book)
+      ? lineupWithoutHiddenOf(subject as Book)
       : at && at.book !== NOT_IN_BOOK
-        ? shownLineupOf(at.book)
+        ? lineupWithoutHiddenOf(at.book)
         : undefined
   // ブックの外のページは、そのページそのもので問う
   const outside = at?.book === NOT_IN_BOOK ? at : undefined

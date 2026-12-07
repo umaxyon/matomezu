@@ -2,7 +2,7 @@
 // 台帳アセンブルの結果（Assembled）は、呼ぶたびに引数で受ける
 
 import { annotationBriefs, annotationsForAi, checkAnnotations, restoreAnnotations, unexpired } from "../core/annotation"
-import { pagesOf, shownLineupOf } from "../core/book"
+import { lineupWithoutHiddenOf, pagesOf } from "../core/book"
 import { readablePage, restoreBooks } from "../core/book-read"
 import type { CoreCatalog } from "../core/core-catalog"
 import { workroomRemovals } from "../core/mediator"
@@ -21,16 +21,16 @@ type Annotated = { annotations: Readonly<Record<string, unknown>> } & (
 )
 
 // 組 p のステージエントリのページ（ブックなら並びの全部、ブックの外のページならその 1 枚、ブックの外のバインダなら中のページのうち読める物。
-// どれも見せる並び shownLineupOf の物で、隠しページは入らない）。読めなければ null
+// どれも見せる並び lineupWithoutHiddenOf の物で、隠しページは入らない）。読めなければ null
 function pagesOfAnnotated(catalog: CoreCatalog, p: Annotated): readonly ItemPage[] | null {
   if (p.kind === "book") {
     const [book] = restoreBooks(catalog, [p.book])
-    return book ? pagesOf(shownLineupOf(book)) : null
+    return book ? pagesOf(lineupWithoutHiddenOf(book)) : null
   }
   const read = (page: unknown) =>
     typeof page === "object" && page !== null ? readablePage(catalog, page, p.kind === "page") : undefined
   const pages = (p.kind === "binder" ? p.pages : [p.page]).map(read).filter(page => page !== undefined)
-  return pages.length > 0 ? shownLineupOf({ lineup: pages as ItemPage[] }).lineup : null
+  return pages.length > 0 ? lineupWithoutHiddenOf({ lineup: pages as ItemPage[] }).lineup : null
 }
 
 // engine.ts の matomezuCheckAnnotations の中身

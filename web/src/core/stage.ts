@@ -11,12 +11,12 @@ import {
   findReference,
   foundPage,
   lineupOf,
+  lineupWithoutHiddenOf,
   NO_BINDER,
   NO_PAGE,
   pagesIn,
   pagesOf,
   referencesOf,
-  shownLineupOf,
 } from "./book"
 import type { ItemId } from "./catalog"
 import type { CoreCatalog, PageTypeId } from "./core-catalog"
@@ -406,17 +406,17 @@ const openedRef = (book: Pick<BookMeta, "id">, reference: string, chosen: string
   area: NO_AREA,
 })
 
-// ブック book の、見せる並び（shownLineupOf）の最初を開いた形: 最初がページならそのページ、バインダならその最初のページ（空のバインダならバインダ）、参照エントリならそれ。並びが空なら何も開かない
+// ブック book の、見せる並び（lineupWithoutHiddenOf）の最初を開いた形: 最初がページならそのページ、バインダならその最初のページ（空のバインダならバインダ）、参照エントリならそれ。並びが空なら何も開かない
 function openedFirst(catalog: CoreCatalog, book: BookMeta): Opened {
-  const [first] = lineupOf(shownLineupOf(book))
+  const [first] = lineupOf(lineupWithoutHiddenOf(book))
   if (!first) return { kind: "none", outermost: entryOf(book) }
   if (first.kind === "reference") return openedRef(book, first.id)
   return first.kind === "page" ? openedAt(catalog, entryOf(book), first) : openedIn(catalog, book, first.id)
 }
 
-// ブック book のバインダ binder を開いた形: 見せる並び（shownLineupOf）の中の最初のページ（空なら、バインダ。バインダが無ければ何も開かない）
+// ブック book のバインダ binder を開いた形: 見せる並び（lineupWithoutHiddenOf）の中の最初のページ（空なら、バインダ。バインダが無ければ何も開かない）
 function openedIn(catalog: CoreCatalog, book: BookMeta, binder: string): Opened {
-  const found = findBinder(shownLineupOf(book), binder)
+  const found = findBinder(lineupWithoutHiddenOf(book), binder)
   if (found === NO_BINDER) return { kind: "none", outermost: entryOf(book) }
   const [first] = found.lineup
   return first
@@ -439,7 +439,7 @@ export function openOutsidePage(catalog: CoreCatalog, stage: Stage, page: Page):
 // ブックの外のバインダ binder を開く: page のページ（名指さなければ最初のページ。そのバインダに無いページなら最初のページ）。ずらす量と印刷プレビューは openBook と同じ。
 // そのバインダをもう開いていれば、名指したページへ替えるだけ（名指さない・背景編集モードの間は、同じ値を返す。そのページをもう開いていれば、印刷プレビューを閉じるだけ）
 export function openOutsideBinder(catalog: CoreCatalog, stage: Stage, binder: BinderMeta, page?: string): Stage {
-  const { lineup } = shownLineupOf(binder)
+  const { lineup } = lineupWithoutHiddenOf(binder)
   const found = lineup.find(p => p.id === page) ?? lineup[0]
   if (!found) return stage
   const o = stage.opened
@@ -454,7 +454,7 @@ export function openOutsideBinder(catalog: CoreCatalog, stage: Stage, binder: Bi
 // 印刷プレビューの間なら閉じて、そのページの編集にする（開いていたページなら、閉じるのと同じ）
 export function openPage(catalog: CoreCatalog, stage: Stage, book: BookMeta, page: string): Stage {
   const o = stage.opened
-  const at = findPage(shownLineupOf(book), page)
+  const at = findPage(lineupWithoutHiddenOf(book), page)
   const found = at === NO_PAGE ? undefined : at.page
   if (o === NOTHING_OPENED || o.outermost.id !== book.id || !found) return stage
   if (shownPageId(o) === page) return closePrintPreview(stage)
@@ -494,13 +494,13 @@ export function binderOf(book: BookMeta, opened: Opened | typeof NOTHING_OPENED)
 }
 
 // 開いているブックが変わったときに合わせる。開いていたページが残っていればそのページ（タイプと紙は決め直す）、
-// 無くなっていれば（隠しページになったときも。見せる並び shownLineupOf で見る）隣（下の neighbourOf）。空のバインダを開いていて、バインダにページが入ったら、その最初のページ。
+// 無くなっていれば（隠しページになったときも。見せる並び lineupWithoutHiddenOf で見る）隣（下の neighbourOf）。空のバインダを開いていて、バインダにページが入ったら、その最初のページ。
 // 開くものが変わったときだけ、ずらす量を紙の左上に戻し（初めの位置が届いたらそこへ合わせる）、選択を捨てる。同じページで紙も同じまま中身をずらした（ページの shift が変わった）なら、
 // 中身が画面の同じ所に見えるよう、ずらした分だけパンを合わせ、プレゼンテーションが知らせた広さもその分だけ先に変える（知らせ直す前に範囲に収め直して打ち消さないように）。
 // 選択からは、開いているページに無くなった物（AI やほかの画面が消した物、Undo で無くなった物）を外す。
 // そのブックを開いていなければ、同じ値を返す
 export function followBook(catalog: CoreCatalog, stage: Stage, book: Book, before?: Book): Stage {
-  const next = followOpened(catalog, stage, shownLineupOf(book), before && shownLineupOf(before))
+  const next = followOpened(catalog, stage, lineupWithoutHiddenOf(book), before && lineupWithoutHiddenOf(before))
   if (next.opened === NOTHING_OPENED || next.opened.outermost.id !== book.id) return next
   return selectionKept(next, foundPage(findPage(book, shownPageId(next.opened))))
 }
@@ -524,11 +524,11 @@ export function followOutsideBinder(
   const o = stage.opened
   if (o === NOTHING_OPENED || o.kind !== "page" || o.outermost.kind !== "binder" || o.outermost.id !== binder.id)
     return stage
-  const { lineup } = shownLineupOf(binder)
+  const { lineup } = lineupWithoutHiddenOf(binder)
   const found = lineup.find(p => p.id === o.page)
   if (found) return selectionKept(followShown(catalog, stage, o, found), found)
   const left = new Map(lineup.map(p => [p.id, p]))
-  const next = nearIn(before ? shownLineupOf(before).lineup.map(p => p.id) : [], o.page, left) ?? lineup[0]
+  const next = nearIn(before ? lineupWithoutHiddenOf(before).lineup.map(p => p.id) : [], o.page, left) ?? lineup[0]
   if (!next) return stage
   return settle(leave(opening(stage, openedAt(catalog, o.outermost, next))), ORIGIN)
 }

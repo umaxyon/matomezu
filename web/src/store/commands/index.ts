@@ -1,7 +1,7 @@
 // インスタンスのコマンドを引き、呼ばれた場所の様子からコマンドを出すか・押せるかを決める操作
 
 import { type Actor, isVisitor } from "../../core/actor"
-import { foldersWithoutHiddenOf, shownLineupOf } from "../../core/book"
+import { lineupWithoutHiddenOf } from "../../core/book"
 import type { CommandId, CommandTable } from "../../core/catalog"
 import { windowClipOf } from "../../core/clipboard"
 import type { CoreCatalog } from "../../core/core-catalog"
@@ -12,6 +12,7 @@ import { NO_NAME, namingOf, titleOf } from "../../core/entry-titles"
 import { fail } from "../../core/errors"
 import { pageIn } from "../../core/folders"
 import { outsideBinderIn } from "../../core/folders-tree"
+import { libraryWithoutHiddenOf } from "../../core/hidden-library"
 import { LIBRARY_HISTORY, NO_HISTORY } from "../../core/history"
 import { actionQuery, type Inspected, inspect, openedQuery, withoutPermissions } from "../../core/inspect"
 import { openablePage, openablePageMeta } from "../../core/library"
@@ -36,9 +37,9 @@ import { NO_DIALOG } from "../dialogs"
 import { type PickerButtonShown, pickerOpenable } from "../picker"
 import type { Assembled } from "../plugin"
 import { ownedPluginState, placeOf, pluginValueOf } from "../plugin-state"
-import { shownBooksOf } from "../shown-state"
 import type { MatomezuState } from "../state"
 import { plainToolsAt, toolAt, toolSetAt, toolUsableAt } from "../tools-at"
+import { booksWithoutHiddenOf } from "../without-hidden"
 import { worldOf } from "../world"
 import {
   askedIn,
@@ -147,8 +148,8 @@ export function screenCommandContext(
     },
     toolUsable: toolUsableAt(catalog, controlCenter, state, at, actor),
     libraryHistory: state.history[LIBRARY_HISTORY] ?? NO_HISTORY,
-    // プラグインに渡す並びは、隠しページを除いた物（store/shown-state.ts）
-    folders: foldersWithoutHiddenOf(state),
+    // プラグインに渡す並びは、隠しページを除いた物（store/without-hidden.ts）
+    folders: libraryWithoutHiddenOf(state).folders,
     pageTitle: page => titleOf(state, "page", page, namingOf(catalog, settings)) ?? NO_NAME,
     pageOf: page => openablePage(state, page)?.page ?? NO_PAGE,
     pageMeta: page => openablePageMeta(state, page)?.page ?? NO_PAGE,
@@ -190,8 +191,8 @@ export function commandContext(
 ): CommandContext | null {
   const stage = stageIn(state.window, stageId)
   if (!stage) return null
-  // プラグインに渡す並びは、隠しページを除いた物（store/shown-state.ts）
-  const book = openedBook(shownBooksOf(state.books), stage.opened) ?? NO_BOOK
+  // プラグインに渡す並びは、隠しページを除いた物（store/without-hidden.ts）
+  const book = openedBook(booksWithoutHiddenOf(state.books), stage.opened) ?? NO_BOOK
   const page = shownPageId(stage.opened)
   const entry = openedEntry(stage.opened)
   const workspace = workspaceOf(state.window, stageId)
@@ -212,7 +213,7 @@ export function commandContext(
         },
         workspace,
         stageId,
-        shownBooksOf(state.books),
+        booksWithoutHiddenOf(state.books),
       ),
       frameOf(state.window, screen.id),
     ),
@@ -223,7 +224,7 @@ export function commandContext(
 // 状態 state の、ブックの外のバインダ id の、見せる並び（隠しページを除く）の形（無ければ undefined）
 function shownOutsideBinder(state: MatomezuState, id: string) {
   const binder = outsideBinderIn(state, id)
-  return binder && shownLineupOf(binder)
+  return binder && lineupWithoutHiddenOf(binder)
 }
 
 // コマンド id を at から呼ぶときの、定義と文脈の組（ステージから呼ぶコマンドは、at がステージでなければ null）
