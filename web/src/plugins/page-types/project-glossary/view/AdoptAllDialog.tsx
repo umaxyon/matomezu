@@ -2,14 +2,21 @@
 // 開いている間は提案に編集ロックを掛ける（見せた語と採用する語を同じにする）。提案が決まったか相談中になったら閉じる
 import { useEffect, useState } from "react"
 import type { MessageKey } from "../../../../plugin-api"
-import { type DialogProps, useActions, useCoreCatalog, useMessages, useRecords } from "../../../../plugin-api/ui"
+import {
+  type DialogProps,
+  useActions,
+  useAllowedOn,
+  useCoreCatalog,
+  useMessages,
+  useRecords,
+} from "../../../../plugin-api/ui"
 import { refusalMessage } from "../../../base"
 import { ActionButton, Dialog, EmojiText, Problem, TextAround, useRecordEditLock } from "../../../base/ui"
 import type { AdoptAllDialogArgs } from "../dialogs"
 import { kit } from "../kit"
 import { consulting, TERM_PROPOSAL, waiting, wordOf } from "../proposal"
 import { TERM_ADOPT_ALL, unadoptableWord } from "../proposal-actions"
-import { ChangeBadge } from "./ProposalDetail"
+import { ChangeBadge } from "./ProposalMarks"
 import styles from "./ProposalsScreen.module.css"
 import { useGlossaryOf } from "./use-glossary"
 
@@ -23,6 +30,7 @@ export function AdoptAllDialog({ args, onClose }: DialogProps<AdoptAllDialogArgs
   )
   const [refused, setRefused] = useState<{ key: MessageKey; word?: string } | null>(null)
   const [sending, setSending] = useState(false)
+  const allowed = useAllowedOn(TERM_ADOPT_ALL.id, { proposal: args.proposal }).ok
   const over = proposal === undefined || consulting(proposal)
   useRecordEditLock(TERM_PROPOSAL.id, over ? [] : [args.proposal])
   useEffect(() => {
@@ -51,7 +59,7 @@ export function AdoptAllDialog({ args, onClose }: DialogProps<AdoptAllDialogArgs
       actions={
         <>
           <ActionButton onClick={onClose}>{t("Cancel")}</ActionButton>
-          <ActionButton primary disabled={sending || !page} onClick={adopt}>
+          <ActionButton primary disabled={!allowed || sending || !page} onClick={adopt}>
             {t("Adopt")}
           </ActionButton>
         </>
