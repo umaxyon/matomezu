@@ -56,6 +56,7 @@ import { INBOX_SECTION } from "./inbox-section"
 import own from "./Mail.module.css"
 import { MailBody } from "./MailBody"
 import styles from "./MailboxView.module.css"
+import { MatomezuMark } from "./MatomezuMark"
 import { isRecordPlace, type Mail } from "./mail"
 import { OutboxLetterReader, OutboxLetterRows } from "./OutboxLetterView"
 import { type OpenChoice, type OpenChoices, openChoices, openStageOf } from "./open-choices"
@@ -279,6 +280,7 @@ function Row(p: {
           <span className={own.unread} data-unread={!m.seenAt} />
           {bird && <BirdFaceView bird={bird.bird} palette={bird.palette} size={ROW_BIRD} />}
           {person && <AvatarView asset={person.avatar} size={ROW_BIRD} />}
+          {m.senderKind === "matomezu" && <MatomezuMark size={ROW_BIRD} />}
           <OneLineText className={styles.from} text={person?.label ?? m.from} />
           <time className={styles.time}>{shownTime(m.sentAt, p.now)}</time>
         </span>
@@ -377,6 +379,7 @@ function Reader({ mail, participants }: { mail: Mail; participants: readonly Par
       <p className={styles.sender}>
         {bird && <BirdFaceView bird={bird.bird} palette={bird.palette} size={READER_BIRD} />}
         {person && <AvatarView asset={person.avatar} size={READER_BIRD} />}
+        {mail.senderKind === "matomezu" && <MatomezuMark size={READER_BIRD} />}
         <OneLineText className={styles.senderName} text={person?.label ?? mail.from} />
         <time className={styles.sentAt}>{new Date(mail.sentAt).toLocaleString()}</time>
         {person && (

@@ -119,14 +119,20 @@ func (e *Engine) WorkroomActivities(workrooms []string, src Source) (out map[str
 	return out, err
 }
 
+// PendingWait は、参加者へ届いた承認待ちの AI 間メッセージ 1 通（id と送り手のワークルームの名前）
+type PendingWait struct {
+	ID         string `json:"id"`
+	SenderRoom string `json:"senderRoom"`
+}
+
 // StallFacts は、停滞を決めるのに常駐だけが知る、参加者 1 人の様子（base の stall.ts の StallFacts）。時刻は RFC 3339 の文字（無ければ空）
 type StallFacts struct {
-	CalledAt         string   `json:"calledAt,omitempty"`
-	Alive            bool     `json:"alive"`
-	PendingApproval  bool     `json:"pendingApproval"`
-	AskingPermission bool     `json:"askingPermission"`
-	TalkedOn         *WorkKey `json:"talkedOn,omitempty"`
-	TurnStartedAt    string   `json:"turnStartedAt,omitempty"`
+	CalledAt         string        `json:"calledAt,omitempty"`
+	Alive            bool          `json:"alive"`
+	PendingMessages  []PendingWait `json:"pendingMessages"`
+	AskingPermission bool          `json:"askingPermission"`
+	TalkedOn         *WorkKey      `json:"talkedOn,omitempty"`
+	TurnStartedAt    string        `json:"turnStartedAt,omitempty"`
 }
 
 // WorkroomStall は、ワークルーム workroom の参加者が時点 now に停滞しているか（停滞なら、その AI に送る文 notice と、文を書いたプラグイン plugin。AI に届く行の出どころに出す）。

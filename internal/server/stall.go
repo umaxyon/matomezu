@@ -60,7 +60,7 @@ func (h *Hub) CheckStalls(now time.Time) error {
 			return err
 		}
 		st := h.stalls[p]
-		facts := engine.StallFacts{CalledAt: h.participantNotes[p].Called, Alive: alive, PendingApproval: h.hasPendingForLocked(p), AskingPermission: len(st.askingTools) > 0, TalkedOn: st.talkedOn, TurnStartedAt: st.turnStartedAt}
+		facts := engine.StallFacts{CalledAt: h.participantNotes[p].Called, Alive: alive, PendingMessages: h.pendingWaitsForLocked(p), AskingPermission: len(st.askingTools) > 0, TalkedOn: st.talkedOn, TurnStartedAt: st.turnStartedAt}
 		stalled, notice, plugin, err := h.engine.WorkroomStall(room, facts, now, recordSource{h})
 		if err != nil {
 			return err
@@ -110,7 +110,7 @@ func (h *Hub) mergeNudgeLocked(p string, b turnBranch) error {
 		return nil
 	}
 	st := h.stalls[p]
-	facts := engine.StallFacts{CalledAt: h.participantNotes[p].Called, Alive: true, PendingApproval: h.hasPendingForLocked(p), AskingPermission: len(st.askingTools) > 0, TalkedOn: st.talkedOn, TurnStartedAt: st.turnStartedAt}
+	facts := engine.StallFacts{CalledAt: h.participantNotes[p].Called, Alive: true, PendingMessages: h.pendingWaitsForLocked(p), AskingPermission: len(st.askingTools) > 0, TalkedOn: st.talkedOn, TurnStartedAt: st.turnStartedAt}
 	nudge, notice, plugin, work, err := h.engine.WorkroomMergeNudge(room, facts, b.BranchFacts, recordSource{h})
 	if err != nil || !nudge || work == nil {
 		return err
@@ -208,12 +208,13 @@ func (h *Hub) stalledLocked(p string) bool {
 	return h.stalls[p].stalled
 }
 
-// hasPendingForLocked は、参加者 p へ届いた承認待ちの AI 間メッセージがあるか（h.mu を持って呼ぶ）
-func (h *Hub) hasPendingForLocked(p string) bool {
+// pendingWaitsForLocked は、参加者 p へ届いた承認待ちの AI 間メッセージ（届いた順。h.mu を持って呼ぶ）
+func (h *Hub) pendingWaitsForLocked(p string) []engine.PendingWait {
+	out := []engine.PendingWait{}
 	for _, m := range h.pending {
 		if m.Receiver == p {
-			return true
+			out = append(out, engine.PendingWait{ID: m.ID, SenderRoom: m.SenderRoom})
 		}
 	}
-	return false
+	return out
 }

@@ -1,0 +1,36 @@
+/* 待ち催促の郵便の、待ちの並び: 待ちごとに、題（1 行で切る）と開く口か添え書き */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+  background: var(--skin-surface-muted);
+}
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.title {
+  min-width: 0;
+}
+.note {
+  color: var(--skin-text-muted);
+  font-size: 12px;
+}
+.answered {
+  flex: none;
+  color: var(--skin-text-muted);
+  font-size: 12px;
+}

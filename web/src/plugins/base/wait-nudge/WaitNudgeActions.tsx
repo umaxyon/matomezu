@@ -1,0 +1,84 @@
+// 待ち催促の郵便の、郵便箱の画面の選んだ郵便の下の行（スロット mail-actions）: 待ちごとに、題と開く口を並べる。ボタンは置かない（開く口だけ）。
+// 答えを待つ郵便は［郵便を開く］（郵便箱で選ぶ）、郵便が消えても答えを待つ物は［開く］（バインダを開く）、承認待ちの AI 間メッセージは［確認を開く］（確認のダイアログ）、
+// ツールの使用の許可は画面に開く所が無いので添え書きだけ。答えた待ち（今は待っていない物）と、待ちに全部答えた郵便（answeredAt）は、口の代わりに「答えた」を出す
+import { readerOf, sourceOf } from "../../../core/record-source"
+import { useMessages } from "../../../ui/i18n"
+import { useMatomezuState } from "../../../ui/store-context"
+import { useActions, useCoreCatalog } from "../../../ui/view-hooks"
+import { ActionButton } from "../dialog-host/FormParts"
+import { kit } from "../kit"
+import { awaitingMailsFrom, awaitingWithoutMailFrom, awaitsUserReadsOf } from "../mail/awaits"
+import { useMailboxScreen, useShowBinderInWindow } from "../mail/hooks"
+import { shownOf } from "../mail/shown"
+import type { MailActionsProps } from "../mail/slots"
+import { mailboxOf } from "../mail/subject"
+import { PENDING_MESSAGE_DIALOG } from "../participant/dialogs"
+import { OneLineText } from "../text/OneLineText"
+import { type UserWait, waitNudgeMailOf } from "./mail"
+import styles from "./WaitNudge.module.css"
+
+export function WaitNudgeActions({ mail }: MailActionsProps) {
+  const p = waitNudgeMailOf(mail.props)
+  if (!p) return null
+  return (
+    <ul className={styles.list}>
+      {p.waits.map(w => (
+        <WaitRow key={w.key} wait={w} workroom={p.workroom} settled={p.answeredAt !== undefined} />
+      ))}
+    </ul>
+  )
+}
+
+// 待ち 1 つの行。settled なら、どの待ちも答えた
+function WaitRow({ wait, workroom, settled }: { wait: UserWait; workroom: string; settled: boolean }) {
+  const t = useMessages(kit)
+  const catalog = useCoreCatalog()
+  const mailbox = useMailboxScreen()
+  const showBinder = useShowBinderInWindow()
+  const { openDialog } = useActions()
+  // 今も待っているか（許可は画面が知らないので、郵便が答えた印を持つまで待っているとする）
+  const waiting = useMatomezuState(s => {
+    if (settled) return false
+    if (wait.kind === "permission") return true
+    if (wait.kind === "message") return s.pendingMessages.some(m => m.id === wait.message)
+    const read = readerOf(catalog, sourceOf(s.records), awaitsUserReadsOf(catalog))
+    const mails = mailboxOf(s.records)
+    return wait.kind === "mail"
+      ? awaitingMailsFrom(catalog, read, mails, workroom).some(m => m.id === wait.mail)
+      : awaitingWithoutMailFrom(catalog, read, mails, workroom).some(a => a.binder === wait.binder)
+  })
+  const title = useMatomezuState(s => {
+    if (wait.kind === "mail") {
+      const m = mailboxOf(s.records).find(x => x.id === wait.mail)
+      return (m && shownOf(catalog, m, t)?.title) ?? t("Mail")
+    }
+    if (wait.kind === "binder") {
+      const folder = s.folders[wait.binder]
+      return folder?.folderRole === "binder" ? folder.title : t("Question without mail")
+    }
+    if (wait.kind === "message") return t("Message from {room} waiting for approval", { room: wait.senderRoom })
+    return t("Permission to use a tool")
+  })
+  const open = () => {
+    if (wait.kind === "mail") mailbox.show(wait.mail)
+    else if (wait.kind === "binder") showBinder(wait.book, wait.binder)
+    else if (wait.kind === "message") openDialog(PENDING_MESSAGE_DIALOG.id, { message: wait.message })
+  }
+  return (
+    <li className={styles.wait}>
+      <span className={styles.text}>
+        <OneLineText className={styles.title} text={title} />
+        {wait.kind === "permission" && waiting && (
+          <span className={styles.note}>{t("Answer it on the screen of the AI program")}</span>
+        )}
+      </span>
+      {!waiting ? (
+        <span className={styles.answered}>{t("Answered")}</span>
+      ) : wait.kind === "permission" ? null : (
+        <ActionButton onClick={open}>
+          {t(wait.kind === "mail" ? "Open the mail" : wait.kind === "message" ? "Open the confirmation" : "Open")}
+        </ActionButton>
+      )}
+    </li>
+  )
+}
