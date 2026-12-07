@@ -681,7 +681,7 @@ func TestAICatalogIndexListsEverythingAndEntriesGiveTheFullText(t *testing.T) {
 	if err := json.Unmarshal(raw, &idx); err != nil {
 		t.Fatal(err)
 	}
-	// 目次は、大きい表の物を全部、id と題名だけで並べる（引数の Schema・説明は無い）。郵便の種類のような小さい表は全文
+	// 目次は、どの表の物も全部、id と題名と選ぶのに要る物だけで並べる（引数・props の Schema は全文にだけ）
 	if len(idx.Index.Actions) == 0 || len(idx.Index.Items) == 0 || len(idx.Index.Settings) == 0 || len(idx.Index.Mails) == 0 {
 		t.Fatalf("the index misses a table: %s", raw)
 	}
@@ -693,11 +693,14 @@ func TestAICatalogIndexListsEverythingAndEntriesGiveTheFullText(t *testing.T) {
 	if _, has := idx.Index.Items[0]["props"]; has {
 		t.Fatalf("an item in the index has props: %v", idx.Index.Items[0])
 	}
-	if _, has := idx.Index.Mails[0]["props"]; !has {
-		t.Fatalf("a mail kind in the index is not whole: %v", idx.Index.Mails[0])
+	if _, has := idx.Index.Mails[0]["props"]; has || idx.Index.Mails[0]["description"] == nil {
+		t.Fatalf("a mail kind in the index = %v", idx.Index.Mails[0])
 	}
-	if len(raw) > 28000 || len(raw)*3 > len(e.AICatalogForTest()) {
-		t.Fatalf("the index is %d characters of %d", len(raw), len(e.AICatalogForTest()))
+	// 目次はどの AI もセッションの初めに 1 回読む。組み込みのプラグインの分で 25,000 バイト（約 7 千トークン）を超えない。
+	// 機能が増えて超えるときは、上限を上げずに目次を削る: 目次の行に全文の物（説明の長い文・形）が入っていないか、説明を縮められないか。
+	// 利用者が入れるプラグインの分と、本当の答えに足される warnings は測らない（目次の行の形で抑える）
+	if len(raw) > 25000 {
+		t.Fatalf("the index is %d bytes", len(raw))
 	}
 	if len(idx.Version) != 12 || idx.Version != strings.TrimSpace(idx.Version) {
 		t.Fatalf("version = %q", idx.Version)
