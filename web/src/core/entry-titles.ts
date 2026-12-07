@@ -63,7 +63,7 @@ export function freeTitle(title: string, taken: readonly string[]): string {
 }
 
 // 名前の重なりに数えるエントリ entry（種類 kind）の名前: titleOf の名前（隠しページは数えないので undefined）
-export const countedTitle = (library: Library, kind: EntryKind, entry: string, naming: Naming): string | undefined =>
+const countedTitle = (library: Library, kind: EntryKind, entry: string, naming: Naming): string | undefined =>
   kind === "page" && isHiddenPage(library.pages[entry]) ? undefined : titleOf(library, kind, entry, naming)
 
 // フォルダ folder の直下のエントリの名前（並びの順。名前の無い物と、隠しページは入らない。except のエントリは除く）

@@ -32,6 +32,7 @@ import {
   permissionFoldersOf,
   treeHolds,
 } from "./folders-tree"
+import { shownBetween } from "./hidden-library"
 import { idInText } from "./id-in-text"
 import type { Books } from "./library"
 import {
@@ -57,7 +58,7 @@ import {
   refusedWith,
   titleTaken,
 } from "./perform"
-import { isRecordTarget } from "./perform-checks"
+import { hidingDeclined, isRecordTarget } from "./perform-checks"
 import { brokenIn } from "./perform-library"
 import { NOT_IN_BOOK, type PermitContext, type Permitted, permitted } from "./perform-permit"
 import { FOLDERS, type WithFolders } from "./permission-input"
@@ -692,6 +693,10 @@ function withFollowed(
   if (!followed.ok) return followed
   const yard = followedInBackyard(world, world.annotations, followed.backyard)
   if (!yard.ok) return { ok: false, reason: "needs-rows", books: yard.needs }
+  // フォローステップは、隠しページかを変えない（隠しページを作るのも。make で置くブックのページも）
+  const hiding =
+    yard.changes && hidingDeclined(ctx.catalog, world.pages, withChanges(world, yard.changes).pages, NO_HIDING)
+  if (hiding) return { ok: false, reason: "refused", detail: `a follow step: ${hiding}` }
   if (action && yard.changes) {
     const kept = brokenIn(ctx, action, world, withChanges(world, yard.changes), "follow")
     if (kept) return { ok: false, reason: "denied", ...kept }
@@ -718,6 +723,9 @@ function withFollowed(
     followedRows,
   }
 }
+
+// フォローステップが名指す隠しページ（無い。フォローステップは隠しページかを変えない）
+const NO_HIDING: ReadonlySet<string> = new Set()
 
 // 書庫を変えないときの、ページとフォルダの変わり
 const NO_TABLE_CHANGES: TableChanges = { pages: {}, folders: {} }
@@ -750,7 +758,9 @@ function withOthersFollowed(
   const source = world.source ?? sourceOf(world.records)
   const changes = otherChanges(source, undefined, others)
   const applied = changed.changes ? withChanges(world, changed.changes) : undefined
-  const entries = changed.changes && applied ? entryChangesOf(ctx.catalog, world, applied, changed.changes) : []
+  // ブック・ページを見るフォローステップには、隠しページを無い物にした前と後を見せる（shownBetween。隠す・戻すのは見せない）
+  const entries =
+    changed.changes && applied ? entryChangesOf(ctx.catalog, ...shownBetween(world, applied), changed.changes) : []
   if (changes.length === 0 && entries.length === 0) return changed
   const after: World = {
     ...world,

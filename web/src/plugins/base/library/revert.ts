@@ -25,6 +25,7 @@ export const LIBRARY_REVERT = kit.defineAction({
   id: "library-revert",
   userOnly: true,
   history: false,
+  restores: true,
   aiDescription: "The library screen's undo and redo: put back what one step of the user's library history changed.",
   title: "Undo or redo",
   target: "library",

@@ -1,7 +1,7 @@
 // 書庫から参照エントリを置く・消す: 書庫の画面のコマンドが行う（書庫の画面のコマンドは、ブックが対象のアクションを行えない）。置く・消す中身は、ブックが対象の
 // reference-add・reference-remove と同じ（core/book.ts）。置けるか（指す先が描ける・同じ先を指す物がまだ無い）は referenceCheck で確かめる（土台の perform も、新しく置いた物が描けるかを確かめ直す）
 import { z } from "zod"
-import { findReference, lineupOf, shownLineupOf, withHiddenPagesBack } from "../../../core/book"
+import { findReference, lineupOf } from "../../../core/book"
 import { REFERENCE_OF } from "../../../core/core-catalog"
 import type { Declined } from "../../../core/def/action"
 import { CREATES_NOTHING, type LibraryTargets } from "../../../core/def/permission-scope"
@@ -66,12 +66,10 @@ export const LIBRARY_REFERENCE_ADD = kit.defineAction({
     if (!book) return declined(`book: there is no book ${idInText(args.book)} that can be read`)
     const why = referenceCheck(library, args.book, args.of)
     if (why !== REFERABLE) return notReferableDeclined(why, args.book, args.of)
-    // 位置は、ブックが対象の reference-add と同じく、見せる並び（隠しページを除く）で数える
-    const shown = shownLineupOf(book)
-    if (args.index !== undefined && args.index > lineupOf(shown).length)
-      return declined(`index: past the end (at most ${lineupOf(shown).length})`)
-    const done = addReference(shown, args.of, ctx.newId, args.index)
-    return { next: withBook(library, withHiddenPagesBack(book, done.book)), result: { reference: done.reference } }
+    if (args.index !== undefined && args.index > lineupOf(book).length)
+      return declined(`index: past the end (at most ${lineupOf(book).length})`)
+    const done = addReference(book, args.of, ctx.newId, args.index)
+    return { next: withBook(library, done.book), result: { reference: done.reference } }
   },
 })
 

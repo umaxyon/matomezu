@@ -75,16 +75,7 @@ export function withHiddenPagesBack<T extends { readonly lineup: readonly object
   walk(next.lineup as readonly Lined[])
   const back = (holder: string, lineup: readonly Lined[]): readonly Lined[] => {
     const was = holders.get(holder)
-    if (!was?.some(e => hiddenIn(e, NO_PAGES) && !kept.has(e.id))) return lineup
-    const here = new Set(lineup.map(e => e.id))
-    const after = new Map<string, Lined[]>()
-    let anchor = TOP
-    for (const e of was) {
-      if (hiddenIn(e, NO_PAGES)) {
-        if (!kept.has(e.id)) after.set(anchor, [...(after.get(anchor) ?? []), e])
-      } else if (here.has(e.id)) anchor = e.id
-    }
-    return [...(after.get(TOP) ?? []), ...lineup.flatMap(e => [e, ...(after.get(e.id) ?? [])])]
+    return was ? hiddenPutBack(was, lineup, e => hiddenIn(e, NO_PAGES), kept) : lineup
   }
   const top = back(TOP, next.lineup as readonly Lined[]).map(e => {
     if (e.kind !== "binder" || !e.lineup) return e
@@ -96,6 +87,27 @@ export function withHiddenPagesBack<T extends { readonly lineup: readonly object
 }
 // withHiddenPagesBack の、並びそのもの（ブックの並び）を指す入れ物の id（エントリの id と重ならない）
 const TOP = ""
+
+// 入れ物の元の並び was から隠した物（hidden が当たる物）を除いて渡し、返った並びが lineup のとき、隠した物を lineup に戻し入れた並び:
+// 隠した物は、元の並びで前に在った物のうち lineup に残る一番近い物の後ろへ戻る（残る物が無ければ先頭）。kept の id の物（lineup のどこかがもう持つ物）は戻さない。
+// 戻す物が無ければ lineup のまま（withHiddenPagesBack と、書庫が対象のアクションの withHiddenRowsBack が使う）
+export function hiddenPutBack<E extends { readonly id: string }>(
+  was: readonly E[],
+  lineup: readonly E[],
+  hidden: (e: E) => boolean,
+  kept: ReadonlySet<string>,
+): readonly E[] {
+  if (!was.some(e => hidden(e) && !kept.has(e.id))) return lineup
+  const here = new Set(lineup.map(e => e.id))
+  const after = new Map<string, E[]>()
+  let anchor = TOP
+  for (const e of was) {
+    if (hidden(e)) {
+      if (!kept.has(e.id)) after.set(anchor, [...(after.get(anchor) ?? []), e])
+    } else if (here.has(e.id)) anchor = e.id
+  }
+  return [...(after.get(TOP) ?? []), ...lineup.flatMap(e => [e, ...(after.get(e.id) ?? [])])]
+}
 
 // 書庫 library の、どのフォルダの行（ブック・バインダも）の並びも shownLineupOf にし、中が隠しページだけのブックの外のバインダ（hiddenOnlyBinder）を並びから除いたフォルダの表（並べて見せる書庫の画面が読む。隠しページが無ければ library.folders のまま）
 const foldersKept = new WeakMap<Pages, WeakMap<Folders, Folders>>()

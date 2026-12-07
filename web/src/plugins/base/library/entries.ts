@@ -11,7 +11,6 @@ import {
   type Folders,
   HOME_ID,
   type HomeOrFolder,
-  isHiddenPage,
   type Library,
   type PageMeta,
   type PlainFolder,
@@ -47,12 +46,7 @@ export function placedOutsideTrash(folders: Folders, entry: string): { holder: F
   return place
 }
 
-// 書庫が対象のアクションが、名指されたエントリ entry を引く入口: placedOutsideTrash に、隠しページを無い物とする決まりを足した物（隠しページかは、書庫 library のページの表で見る。
-// placedOutsideTrash はフォルダの表だけで引くので、隠しページも見つける）
-export const shownPlaceOf = (library: Library, entry: string): { holder: Folder; ref: AnyEntryRef } | undefined =>
-  isHiddenPage(library.pages[entry]) ? undefined : placedOutsideTrash(library.folders, entry)
-
-// エントリ entry がゴミ箱の外のどこにも入っていない（placedOutsideTrash・shownPlaceOf に無い）断り
+// エントリ entry がゴミ箱の外のどこにも入っていない（placedOutsideTrash に無い）断り
 export const notPlacedDeclined = (entry: string): Declined => ({
   declined: `entry: ${idInText(entry)} is not in the library home, a folder, a book or a binder outside the trash`,
 })
@@ -76,9 +70,9 @@ export const placedInBook = (folders: Folders, entry: string): boolean => {
   return role === "book" || role === "binder"
 }
 
-// ブックの中に在る（ゴミ箱の外の）エントリ entry を入れているブック（ブックの中に無いか、隠しページなら undefined）
+// ブックの中に在る（ゴミ箱の外の）エントリ entry を入れているブック（ブックの中に無ければ undefined）
 export function bookHolding(library: Library, entry: string): Book | undefined {
-  if (isHiddenPage(library.pages[entry]) || !placedInBook(library.folders, entry)) return undefined
+  if (!placedInBook(library.folders, entry)) return undefined
   const id = bookIdOf(library.folders, entry)
   return id === undefined ? undefined : bookOf(library, id)
 }
@@ -128,7 +122,7 @@ export const holdsEntries = (folders: Folders, id: string): boolean => {
 export const movesInto = (catalog: CoreCatalog, library: Library, entry: string, into: string): boolean =>
   moveIntoCheck(catalog, library, entry, into) === MOVES
 
-// movesInto の答えの訳: 扱う（MOVES）か、扱わない決まり。not-placed は entry がゴミ箱の外のどこにも入っていない（隠しページも）、no-folder は into がフォルダの表に無い、
+// movesInto の答えの訳: 扱う（MOVES）か、扱わない決まり。not-placed は entry がゴミ箱の外のどこにも入っていない、no-folder は into がフォルダの表に無い、
 // into-trash は into がゴミ箱かその中、loose-page-into-binder はまとまらないタイプのページをバインダへ、grouped-page-outside-binder はまとまるタイプのページがバインダに入っていない、
 // binder-of-another-type は into が別のタイプのバインダ、paper-differs は into のバインダと紙か向きがそろわない、empty-binder-leaves-book は空のバインダをブックの外へ、
 // into-book-or-binder はブック・フォルダをブックかバインダへ
@@ -151,7 +145,7 @@ export function moveIntoCheck(
   entry: string,
   into: string,
 ): typeof MOVES | NotMovedInto {
-  const place = shownPlaceOf({ pages, folders }, entry)
+  const place = placedOutsideTrash(folders, entry)
   const to = folders[into]
   if (!place) return "not-placed"
   if (!to) return "no-folder"

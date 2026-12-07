@@ -12,7 +12,7 @@ import { idInText } from "../../../core/id-in-text"
 import { sameData } from "../../../core/same"
 import type { Book, BookMeta } from "../../../core/schema/book"
 import { kit } from "../kit"
-import { notPlacedDeclined, shownPlaceOf } from "../library/entries"
+import { notPlacedDeclined, placedOutsideTrash } from "../library/entries"
 import { setField } from "../utils/fields"
 
 declare module "../../../core/catalog" {
@@ -114,7 +114,7 @@ export const PAGE_UNLOCK = kit.defineAction({
 // 書庫 library のエントリ entry（ブックか、ブックの中か外のページ）のロックを、on なら掛け、でなければ外した書庫。
 // そうなっていれば null、ゴミ箱の外に無いか、ブックとページのほか（フォルダ・バインダ）なら断り
 function lockedEntry(library: Library, entry: string, on: boolean): Library | null | { declined: string } {
-  const place = shownPlaceOf(library, entry)
+  const place = placedOutsideTrash(library.folders, entry)
   if (!place) return notPlacedDeclined(entry)
   const page = place.ref.kind === "page" ? library.pages[entry] : undefined
   if (page) {
@@ -241,6 +241,8 @@ export const LOCK = kit.definePermission({
     // バックヤードのブックとその中のページは、利用者もロックできない
     if (q.backyardEntry && LOCKS.includes(q.action.id)) return true
     if (q.kind === "page") {
+      // 隠しページにする・戻すのは、ロック中でも止めない（ロックは中身を守る物で、隠しページかは中身でない）
+      if (q.where?.entry === "hide") return false
       // ページを入れているブックがロック中なら、そのページのロックの掛け外しも止める
       if (q.folders.some(f => f.folderRole === "book" && f.locked)) return true
       // エントリとして動かす・複製するだけなら、ロックしたページも止めない（名前を変える・中身ごと変えるのは止める）
@@ -250,6 +252,7 @@ export const LOCK = kit.definePermission({
     if (q.kind !== "folder") return false
     const { action, folder, where } = q
     if (where?.place) return false // 置き場所だけを変える（ロックした物も、動かせる）
+    if (where?.entriesChange === "hide") return false // 隠しページにする・戻す（ロック中でも、切り替えられる）
     // ロック中のブックの中のエントリを名指すなら、ブックの掛け外しのアクションでも止める（中のページのロックも掛け外せない）
     if (folder.locked) return !BOOK_SWITCHES.includes(action.id) || where?.entries !== undefined
     if (where?.allPages) return pagesOf(folder).some(p => p.locked)
