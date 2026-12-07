@@ -5,12 +5,14 @@
 // 直す引数はアクションの定義の truncatedFix が作る（形の大きさを変える item-resize・リストの行の高さの row-lines など）。
 // 置いたアイテムで描かないプレゼンテーション（木など）は、自分のアクションを自分で添える
 
-import { type CoreCatalog, pageType } from "../../../core/core-catalog"
+import { type CatalogCheckDef, type CoreCatalog, pageType } from "../../../core/core-catalog"
 import type { ActionDef } from "../../../core/def/action"
 import type { ShapeData } from "../../../core/def/item"
 import type { Size } from "../../../core/geom"
 import { inspect } from "../../../core/inspect"
+import { splitId } from "../../../core/names"
 import { type ItemPage, walkShapes } from "../../../core/placed"
+import { warning } from "../../../core/warnings"
 import { NO_SHAPE_DEF, NO_SIZE, placedSize, shapeDefOf } from "../place/placed"
 
 // 直すアクション 1 つ: アクションの id と引数（perform に渡す形。対象のページは、その物のページ）
@@ -46,7 +48,7 @@ declare module "../../../core/catalog" {
   }
   interface ActionExtras {
     // 置いた形 item の切れ truncated（形の定義の truncatedOf の答え）を直すときの、このアクションの引数（直せなければ NO_TRUNCATED_FIX）。
-    // ページが対象のアクションに書く。付く先 attach に items を書いたアクションには、その種類の形だけを聞く
+    // ページが対象のアクションに書く（ほかに書けば聞かない。TRUNCATED_FIX_CHECK）。付く先 attach に items を書いたアクションには、その種類の形だけを聞く
     truncatedFix?(
       catalog: CoreCatalog,
       item: ShapeData,
@@ -102,3 +104,9 @@ export function itemAiTruncated(catalog: CoreCatalog, page: ItemPage): AiTruncat
     return { id: shape.id, parts: truncated.parts, ...(fixes.length > 0 ? { fixes } : {}) }
   })
 }
+
+// ページが対象でないアクションの truncatedFix は聞かないので、warning（W039）にする（台帳アセンブルのときの確かめ）
+export const TRUNCATED_FIX_CHECK: CatalogCheckDef = catalog =>
+  [...catalog.actions.values()]
+    .filter(a => a.truncatedFix && a.target !== "page")
+    .map(a => warning("W039", splitId(a.id).owner ?? "", { id: a.id }))

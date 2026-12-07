@@ -232,7 +232,7 @@ export const DATA = kit.defineShape({
   themeProp: "theme", // 個別のテーマ（この形だけ別のテーマで描く）
   captionProp: "caption", // キャプション（変わったら見える幅まで広げる）
   captionWidth: data => captionWidthOf(data.props.caption),
-  // 文字が全部は出ない所と、大きさを変えて直すアクション（要る大きさは areas.ts）
+  // 文字が全部は出ない所と、全部を出すのに要る大きさ（areas.ts）
   truncatedOf: (data, size) => dataTruncated(data.props, size),
   // AI に見せる描いた色（DataItemView.module.css と同じ。表の無い間は塗らず、点線の枠は data-empty の色）
   aiPaint: {

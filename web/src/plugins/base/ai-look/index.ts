@@ -19,5 +19,6 @@ export {
   NO_AI_TRUNCATED,
   NO_TRUNCATED_FIX,
   NOT_TRUNCATED,
+  TRUNCATED_FIX_CHECK,
   type Truncated,
 } from "./truncated"

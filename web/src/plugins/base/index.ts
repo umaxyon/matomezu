@@ -196,7 +196,7 @@ import {
 
 export type { QuickActions, QuickPerform } from "./note"
 
-import { AI_COLORS_CHECK } from "./ai-look"
+import { AI_COLORS_CHECK, TRUNCATED_FIX_CHECK } from "./ai-look"
 // 拡張ポイントに書き足したフィールド listed の型（outbox/listed.ts の declare module）
 import type {} from "./outbox"
 import {
@@ -934,6 +934,7 @@ export const BASE = defineBuiltin(
       AI_DRAWN_CHECK,
       SEARCH_REPLACE_CHECK,
       AI_COLORS_CHECK,
+      TRUNCATED_FIX_CHECK,
     ],
     normalizeSteps: [VARIABLE_PAGES],
     irreversibleTypes: [QUESTION_TYPES],
