@@ -156,6 +156,27 @@ func (e *Engine) WorkroomStall(workroom string, facts StallFacts, now time.Time,
 	return got.Stalled, got.Notice, got.Plugin, nil
 }
 
+// HostPerform は、常駐が利用者として行う 1 つ: アクション Action を、引数 Args で（Record は宛先のレコード。無ければ空）
+type HostPerform struct {
+	Action string          `json:"action"`
+	Args   json.RawMessage `json:"args"`
+	Record string          `json:"record,omitempty"`
+}
+
+// WorkroomWaitNudge は、ワークルーム workroom の参加者が時点 now に利用者を長く待つときに、常駐が利用者として行う物（待ち催促。待ちに全部答えた待ち催促の郵便に答えたと記す物と、
+// 催促する物。決めるのは base の stall.ts、アクションは定義が役 runsWhenAIWaitsLong で名乗る）。作業と郵便はレコードから決まるので、レコードを引く口 src を渡す
+func (e *Engine) WorkroomWaitNudge(workroom string, facts StallFacts, now time.Time, src Source) (out []HostPerform, err error) {
+	b, err := json.Marshal(facts)
+	if err != nil {
+		return nil, err
+	}
+	defer e.lock(&err)()
+	e.source = src
+	defer func() { e.source = nil }()
+	err = json.Unmarshal([]byte(e.waitNudge(workroom, string(b), float64(now.UnixMilli()))), &out)
+	return out, err
+}
+
 // BranchFacts は、AI のフックがターンの終わりに読んだ、AI のプログラムが動くディレクトリの git のブランチ（base の stall.ts の BranchFacts）
 type BranchFacts struct {
 	Branch string `json:"branch"` // ブランチの名前

@@ -3,6 +3,8 @@ import { defineMessages } from "../../../core/i18n/messages"
 
 export const WAIT_NUDGE_MESSAGES = defineMessages({
   "Wait nudge": { en: "Wait nudge", ja: "待ち催促" },
+  "Send a wait nudge": { en: "Send a wait nudge", ja: "待ち催促を送る" },
+  "Mark a wait nudge answered": { en: "Mark a wait nudge answered", ja: "待ち催促を回答済みにする" },
   "Message from {room} waiting for approval": {
     en: "Message from {room} waiting for approval",
     ja: "{room} からの承認待ちのメッセージ",
