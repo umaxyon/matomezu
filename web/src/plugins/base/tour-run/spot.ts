@@ -14,7 +14,7 @@ const TEXT = z.string().trim().min(1).max(MAX_SPOT_TEXT)
 // ツアーを左右 2 つのステージに分けて見せるときに、ブックの中の場所を開く側
 const SIDE = z.enum(["left", "right"])
 // ブックの中の場所を指す: ブック book と、そのページ page と、ページの物 ids（物はページを言うときだけ）と、開く側 side。
-// どれかのスポットが side を言うツアーは、左右 2 つのステージに分けて見せる（side を言わないスポットは右。左は初め、始めたステージで開いていた物。tour-screen.ts）
+// どれかのスポットが side を言うツアーは、左右 2 つのステージに分けて見せる（side を言わないスポットは右。左は初め、始めたステージで開いていた物。tour-screen.tsx）
 const BOOK_SPOT = z.strictObject({
   text: TEXT,
   book: idRef(z.string().min(1)),

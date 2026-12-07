@@ -187,7 +187,7 @@ test("ツアーは始めたスクリーンに触らず一時スクリーンで�
       args: { title, questions: [{ title: "分けた問い", question: "並べて見ますか", tour }] },
     })
   // 問いを置くワーカーブックは、問いを 1 つ作ってから分かる
-  const made = await ask("仮の相談", [{ text: "仮", book: view.entry.id }])
+  const made = await ask("下見の相談", [{ text: "下見", book: view.entry.id }])
   expect(made, JSON.stringify(made)).toMatchObject({ ok: true })
   const { book } = (await fullIds(page, made.result)) as { book: string }
   const split = await ask("分けた相談", [
