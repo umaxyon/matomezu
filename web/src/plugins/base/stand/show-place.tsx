@@ -3,7 +3,6 @@
 import { useCallback } from "react"
 import { openedEntry } from "../../../core/stage"
 import { stageIn } from "../../../core/window"
-import { NO_STAGE } from "../../../store/dialogs"
 import { useReadState, useStoreActions } from "../../../ui/store-context"
 import { useRequestReveal } from "./reveal-request"
 
@@ -32,19 +31,5 @@ export function useShowSpotAt(): (stage: string, to: BookSpot, then?: () => void
       })
     },
     [actions, read, reveal],
-  )
-}
-
-// 場所 to を、窓に出したそのブックのステージに開いて見せ、そのステージの id を返す関数（開けないブックなら何もせず NO_STAGE）。then は useShowSpotAt と同じ
-export function useShowSpotInWindow(): (to: BookSpot, then?: (stage: string) => void) => string {
-  const actions = useStoreActions()
-  const showAt = useShowSpotAt()
-  return useCallback(
-    (to, then) => {
-      const stage = actions.showBookStage(to.book)
-      if (stage !== NO_STAGE) showAt(stage, to, then && (() => then(stage)))
-      return stage
-    },
-    [actions, showAt],
   )
 }

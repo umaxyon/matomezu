@@ -2,12 +2,17 @@
 import { z } from "zod"
 import type { ActionId } from "../../../core/catalog"
 import type { ArgsOf } from "../../../core/perform"
+import { NO_STAGE, NOTHING_OPENED, openedEntry } from "../../../core/stage"
+import { currentScreen, currentStageOf, stageIn, type WindowState } from "../../../core/window"
 import type { OpenTo } from "../../../store/actions"
 import { kit } from "../kit"
 import type { TourSpot } from "./spot"
 
 // 始める前のステージが何も開いていなかった（ステージが無かった）
 export const NOTHING_TO_REOPEN = "nothing"
+
+// ツアーのスクリーンをまだ開いていない（閉じた）
+export const NO_TOUR_SCREEN = "none"
 
 // ツアーを始める前の場所: カレントスクリーン screen と、そのカレントのステージ stage（無ければ NO_STAGE）と、そこで開いていた物 to
 export interface StartPlace {
@@ -37,7 +42,8 @@ export interface TourReport {
 }
 
 // 見せているツアー: 始めた物が決めた名 key、スポットの並び spots、見せているスポット at、見たスポットの数 seen、始める前の場所 from、
-// 終わりを知らせるアクション report（無ければ知らせない）、「ツアーを終えますか？」と聞いている最中か asking
+// 終わりを知らせるアクション report（無ければ知らせない）、「ツアーを終えますか？」と聞いている最中か asking、
+// ブックの中の場所を見せる一時スクリーン tourScreen（最初にブックの中の場所を見せるときに開く。それまでは NO_TOUR_SCREEN）
 export interface TourRun {
   key: string
   spots: readonly TourSpot[]
@@ -46,6 +52,7 @@ export interface TourRun {
   from: StartPlace
   report?: TourReport
   asking: boolean
+  tourScreen: string
 }
 
 export const NO_TOUR = null
@@ -62,3 +69,21 @@ export const movedTo = (run: TourRun, at: number): TourRun => ({ ...run, at, see
 // 見せているスポットを by だけ前か後ろへ移したツアー（最初より前・最後より後へは動かない）
 export const steppedBy = (run: TourRun, by: -1 | 1): TourRun =>
   movedTo(run, Math.min(Math.max(run.at + by, 0), run.spots.length - 1))
+
+// 窓 win の今の場所（カレントスクリーンと、そのカレントのステージと、そこで開いている物）
+export function startPlaceOf(win: WindowState): StartPlace {
+  const screen = currentScreen(win)
+  const stage = currentStageOf(screen)
+  return { screen: screen.id, stage, to: openedIn(win, stage) }
+}
+
+// 窓 win のステージ stage で開いている物（無い・何も開いていないステージなら NOTHING_TO_REOPEN）
+export function openedIn(win: WindowState, stage: string): OpenTo | typeof NOTHING_TO_REOPEN {
+  const opened = stage === NO_STAGE ? undefined : stageIn(win, stage)?.opened
+  const entry = openedEntry(opened)
+  if (!entry) return NOTHING_TO_REOPEN
+  const page = opened !== undefined && opened !== NOTHING_OPENED && opened.kind === "page" ? opened.page : undefined
+  if (entry.kind === "book") return { to: "book", book: entry.id, ...(page ? { page } : {}) }
+  if (entry.kind === "binder") return { to: "binder", binder: entry.id, ...(page ? { page } : {}) }
+  return { to: "page", page: entry.id }
+}

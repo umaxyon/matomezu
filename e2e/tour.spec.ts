@@ -5,7 +5,7 @@ import { aiPerform, fullIds } from "./helpers/ai"
 import { letter, mailboxPane } from "./helpers/mail"
 import { addBox, items } from "./helpers/paper"
 import { pickFromMenu } from "./helpers/stage-menu"
-import { openFirstBook, stagesUrl } from "./helpers/url"
+import { bookScreen, controlCenterScreen, openFirstBook, placeUrl, stagesUrl, urlPlace } from "./helpers/url"
 
 test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・郵便箱のボタン（フッタメニューを開いて囲む）・文だけのスポットを順に見せ、← → で進み戻り、Escape で聞いて開始前の問いに戻る。［終わる］でも戻る", async ({
   page,
@@ -121,7 +121,7 @@ test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・�
   await expect(title).toBeVisible()
 })
 
-test("AI が郵便で送ったツアーを、郵便箱の［ツアーで見る］で見て、最後まで見て終えると、終わり方が郵便に残る。もう一度見直せる", async ({
+test("AI が郵便で送ったツアーを、郵便箱の［ツアーで見る］で見て、最後まで見て終えると、終わり方が郵便に残る。もう一度見直せる。side を言えば、左には最近見ていたブックの物", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -140,7 +140,10 @@ test("AI が郵便で送ったツアーを、郵便箱の［ツアーで見る�
     action: "@matomezu/tour:tour-offer",
     args: {
       title: "見どころの案内",
-      spots: [{ text: "ここが見どころです", book: view.entry.id, page: view.page, ids: [box] }, { text: "以上です" }],
+      spots: [
+        { text: "ここが見どころです", book: view.entry.id, page: view.page, ids: [box], side: "right" },
+        { text: "以上です" },
+      ],
     },
   })
   expect(sent, JSON.stringify(sent)).toMatchObject({ ok: true })
@@ -152,6 +155,8 @@ test("AI が郵便で送ったツアーを、郵便箱の［ツアーで見る�
   await take.click()
   const tour = page.getByRole("dialog", { name: "ツアー" })
   await expect(tour.getByText("ここが見どころです")).toBeVisible()
+  // 分けたツアーをステージの無い郵便箱から始めると、左には最近見ていたブックスクリーンの物（同じ箱のページ）を開く
+  await expect(items(page).filter({ hasText: "見どころ", visible: true })).toHaveCount(2)
   await page.keyboard.press("ArrowRight")
   await tour.getByRole("button", { name: "終わる" }).click()
   await expect(tour).toHaveCount(0)
@@ -159,4 +164,76 @@ test("AI が郵便で送ったツアーを、郵便箱の［ツアーで見る�
   await expect(mailboxPane(page).getByText("最後まで見ました")).toBeVisible()
   await page.screenshot({ path: "test-results/tour-mail-2.png" })
   await expect(take).toBeEnabled()
+})
+
+test("ツアーは始めたスクリーンに触らず一時スクリーンで見せ、side を言えば左右に分ける。［終わる］で閉じて元のまま戻り、裏のスクリーンも残る。留まればふつうのスクリーンになり、ブラウザの戻るで開始前に戻る", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const ai = await joinedAiAuth()
+  await openFirstBook(page)
+  await expect
+    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
+    .toHaveProperty("stage")
+  await addBox(page, 500, 400, "見どころ")
+  const box = (await items(page).filter({ hasText: "見どころ" }).getAttribute("data-item"))!
+  const view = (await (await page.request.get("/api/ai/view", { headers: ai })).json()) as {
+    entry: { id: string }
+    page: string
+  }
+  const ask = (title: string, tour: unknown[]) =>
+    aiPerform(page, {
+      action: "@matomezu/question:question-ask",
+      args: { title, questions: [{ title: "分けた問い", question: "並べて見ますか", tour }] },
+    })
+  // 問いを置くワーカーブックは、問いを 1 つ作ってから分かる
+  const made = await ask("下見の相談", [{ text: "下見", book: view.entry.id }])
+  expect(made, JSON.stringify(made)).toMatchObject({ ok: true })
+  const { book } = (await fullIds(page, made.result)) as { book: string }
+  const split = await ask("分けた相談", [
+    { text: "左は問いです", book, side: "left" },
+    { text: "右は見どころです", book: view.entry.id, page: view.page, ids: [box] },
+  ])
+  expect(split, JSON.stringify(split)).toMatchObject({ ok: true })
+  const { pages } = (await fullIds(page, split.result)) as { pages: string[] }
+  // 裏に箱のブックのスクリーン c3、前に問いと箱のページを分けて並べたスクリーン c2
+  const back = { ...bookScreen([{ book: view.entry.id, page: view.page }]), i: "c3" }
+  const front = bookScreen([
+    { book, page: pages[0] },
+    { book: view.entry.id, page: view.page },
+  ])
+  await page.goto(placeUrl([controlCenterScreen, back, front], ["c1", "c3", "c2"]))
+  const title = page.getByRole("heading", { name: "分けた問い" })
+  await expect(title).toBeVisible()
+  const before = urlPlace(page)
+
+  await page.getByRole("button", { name: /ツアーで見る\s*2 スポット/ }).click()
+  const tour = page.getByRole("dialog", { name: "ツアー" })
+  await expect(tour.getByText("左は問いです")).toBeVisible()
+  await page.keyboard.press("ArrowRight")
+  await expect(tour.getByText("右は見どころです")).toBeVisible()
+  // ツアーのスクリーンでは、左に問い・右に箱
+  await expect(title).toBeVisible()
+  await expect(items(page).filter({ hasText: "見どころ", visible: true })).toBeVisible()
+  await page.screenshot({ path: "test-results/tour-split.png" })
+  // 一時スクリーンは画面の場所に入らない
+  expect(urlPlace(page)).toEqual(before)
+  await tour.getByRole("button", { name: "終わる" }).click()
+  await expect(tour).toHaveCount(0)
+  await expect(title).toBeVisible()
+  expect(urlPlace(page)).toEqual(before)
+
+  // 留まれば、ツアーのスクリーンがふつうのスクリーンになって履歴に積まれ、戻るで開始前に戻る
+  await page.getByRole("button", { name: /ツアーで見る\s*2 スポット/ }).click()
+  await expect(tour.getByText("左は問いです")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await page
+    .getByRole("alertdialog", { name: "ツアーを終えますか？" })
+    .getByRole("button", { name: "ここに留まる" })
+    .click()
+  await expect(tour).toHaveCount(0)
+  await expect.poll(() => urlPlace(page)).not.toEqual(before)
+  await page.goBack()
+  await expect.poll(() => urlPlace(page)).toEqual(before)
+  await expect(title).toBeVisible()
 })
