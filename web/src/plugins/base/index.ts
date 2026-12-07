@@ -421,6 +421,7 @@ export {
   NO_ANSWER_SHEET,
   NO_ASKED_PAGES,
   type SheetOrReceipt,
+  sheetTakesAnswers,
 } from "./answer-sheet"
 export { ASSET_ID, ASSET_MIME_TYPES, type PageFromFile, type PutAsset } from "./assets"
 export {

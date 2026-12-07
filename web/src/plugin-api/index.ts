@@ -59,7 +59,7 @@ export type {
   FollowedChange,
   FollowedEntryChange,
   FollowedRecord,
-  FollowedSent,
+  FollowedSentAnnotation,
   FollowOut,
   FollowStepDef,
   HostMessage,

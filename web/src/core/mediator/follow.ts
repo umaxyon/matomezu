@@ -6,7 +6,7 @@ import type {
   FollowContext,
   FollowedChange,
   FollowedEntryChange,
-  FollowedSent,
+  FollowedSentAnnotation,
   FollowOut,
   OwnedHostMessage,
 } from "../def/follow-step"
@@ -42,7 +42,7 @@ export function followChanges(
   source: RecordSource,
   changes: readonly RecordChange[],
   entries: readonly FollowedEntryChange[] = [],
-  sent: readonly FollowedSent[] = [],
+  sent: readonly FollowedSentAnnotation[] = [],
 ): Followed {
   const { followSteps: steps, entryFollowSteps, sentFollowSteps } = ctx.catalog
   const watchedEntries = entryFollowSteps.map(({ step }) => entries.filter(e => entryWatched(step.watches, e)))

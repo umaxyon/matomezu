@@ -1,4 +1,4 @@
-// クエスチョンの直しの頼み: 答えている途中で、鳥の道具で問いの選択肢に問うた AI 宛ての伝言かマークを付けると、帯が出て答えられなくなる（問いを見て回る・答えずに閉じるはできる）。
+// クエスチョンの直しの頼み: 答えている途中で、鳥の道具で問いの選択肢に問うた AI 宛ての伝言かマークを付けると、帯が出て答えられなくなる（押せる・押せないの細かい所は question-view.test.tsx）。
 // 問うた AI が問いを直して直し終わったと告げるか、利用者が［頼むのをやめる］を押すと、答えられる形に戻る。選んでいた選択肢が直しで無くなれば、選び直すよう出す
 import { expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform, fullIds } from "./helpers/ai"
@@ -40,11 +40,6 @@ test("選択肢に伝言を付けると答えられなくなり、AI が直し�
   await writeNote(page, page.getByRole("button", { name: /左/ }), "箇条書きにして")
   await expect(page.getByText(BANNER)).toBeVisible()
   await expect(page.getByRole("button", { name: /左/ })).toBeDisabled()
-  await expect(page.getByRole("button", { name: "答えずに閉じる" })).toBeEnabled()
-  await page.getByRole("button", { name: "次へ" }).click()
-  await expect(page.getByText("この物の名前は？")).toBeVisible()
-  await expect(page.getByText(BANNER)).toBeVisible()
-  await page.getByRole("button", { name: "戻る" }).click()
 
   // 直しと、直し終わったと告げるのを、AI の入口で 1 回のバルクに
   const fixing = await page.request.post("/api/ai/perform", {

@@ -21,7 +21,14 @@ import {
   useUiCatalog,
   useUnfinishedText,
 } from "../../../../plugin-api/ui"
-import { ANSWER_SHEET, type AnswerSheet, latestSheet, NO_ANSWER_SHEET, type Scrap } from "../../../base"
+import {
+  ANSWER_SHEET,
+  type AnswerSheet,
+  latestSheet,
+  NO_ANSWER_SHEET,
+  type Scrap,
+  sheetTakesAnswers,
+} from "../../../base"
 import {
   ActionButton,
   EmojiText,
@@ -240,7 +247,7 @@ function Asked({
   ).ok
   // 問うた AI に直しを頼んでいる間は答えられないが、問いを見て回る・答えずに閉じるはできる
   const asking = sheet !== NO_ANSWER_SHEET && sheet.fixRequested === true
-  const open = allowed && !asking ? answering : NO_ANSWER_SHEET
+  const open = allowed && answering !== NO_ANSWER_SHEET && sheetTakesAnswers(answering) ? answering : NO_ANSWER_SHEET
   const choices = choicesOf(page)
   // 問うた AI が選択肢を直して、選んでいた物が無くなれば外して書く（選び直すよう出す）
   const saved = answerIn(sheet === NO_ANSWER_SHEET ? undefined : sheet.answers[page.id])
@@ -389,7 +396,7 @@ function Review({
   const openPage = useCommand(PAGE_OPEN)
   const submit = useSubmitAnswers()
   // 問うた AI に直しを頼んでいる間は、サブミットできない（答えずに閉じるはできる）
-  const canSubmit = useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "submitted" }).ok && !sheet.fixRequested
+  const canSubmit = useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "submitted" }).ok && sheetTakesAnswers(sheet)
   const canCancel = useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "cancelled" }).ok
   return (
     <>
@@ -467,6 +474,7 @@ function Review({
 function FixAsked({ sheet }: { sheet: AnswerSheet }) {
   const t = useMessages(kit)
   const actions = useActions()
+  const canStop = useAllowedOn(FIXED, {}, { record: sheet.id }).ok
   return (
     <p className={styles.fixAsked} role="status">
       <span className={styles.fixAskedText}>
@@ -475,6 +483,7 @@ function FixAsked({ sheet }: { sheet: AnswerSheet }) {
       <button
         type="button"
         className={styles.fixAskedStop}
+        disabled={!canStop}
         onClick={() => actions.perform(FIXED, {}, { record: sheet.id })}
       >
         {t("Stop asking")}

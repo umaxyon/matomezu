@@ -9,9 +9,11 @@ import {
   MARKDOWN_DOCUMENT_TOKENS,
   NO_ANSWER,
   PAPER_IDS,
+  parseMarkdown,
   type Scrap,
   ScrapSchema,
   type TourSpot,
+  visibleTextIn,
 } from "../../base"
 import {
   CALLOUTS,
@@ -27,6 +29,7 @@ import {
   TOUR,
 } from "./fields"
 import { kit } from "./kit"
+import { questionMarkdown, questionOffsets } from "./question-text"
 
 export const SCRAP_BOX = "@matomezu/scrap:shape-scrap-box"
 
@@ -100,6 +103,12 @@ const QUESTION_TOKENS = [
 ]
 
 // ページ page の選択肢（無ければ undefined）
+// 質問文 text の原文の [start, end) の、描いた文書に見える字
+export function questionSpanLabel(text: string, span: { start: number; end: number }): string {
+  const { toText } = questionOffsets(text)
+  return visibleTextIn(parseMarkdown(questionMarkdown(text)), toText(span.start), toText(span.end))
+}
+
 export const choicesOf = (page: ItemPage): QuestionChoices | undefined => {
   const parsed = CHOICES.safeParse((page as { choices?: unknown }).choices)
   return parsed.success ? parsed.data : undefined
@@ -172,6 +181,8 @@ export const QUESTION = kit.definePageType({
   // 利用者は鳥の道具で、問いの文の字・選択肢・図に伝言やマークを付けて、問うた AI に直しを頼める（base のアンサーシートの fixRequested）
   annotations: { texts: ["question"] },
   tools: "@matomezu/base:select-bird",
+  labelOf: (page, id) => choicesOf(page)?.options.find(o => o.id === id)?.label ?? "", // 選択肢の名前はラベル（base の labelOf）
+  spanLabelOf: (page, span) => questionSpanLabel(questionOf(page), span), // 質問文のスパンの名前は描いた字（base の spanLabelOf）
   holds,
   actions: { without: ["@matomezu/base:page-add"] }, // クエスチョンのページを作るのは question-ask（ページを足す一覧にも出さない）
   theme: "@matomezu/base:standard",
