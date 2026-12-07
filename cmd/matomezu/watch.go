@@ -110,6 +110,8 @@ func executableAt(path string) executable {
 	if err != nil {
 		return executable{path: path}
 	}
+	// Windows の os.Stat は、ファイルの id を os.SameFile で初めて読む。あとで読むと、同じ場所に置き直された新しいファイルの id になるので、今読ませる
+	os.SameFile(info, info)
 	return executable{path: path, info: info}
 }
 
