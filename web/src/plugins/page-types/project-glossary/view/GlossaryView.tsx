@@ -21,6 +21,7 @@ import { kit } from "../kit"
 import { TERM_PROPOSAL, waitingItems } from "../proposal"
 import { TERM_PROPOSALS_SCREEN } from "../screen"
 import styles from "./GlossaryView.module.css"
+import { MeaningText } from "./MeaningText"
 
 export function GlossaryView() {
   const page = useShownPage()
@@ -122,7 +123,7 @@ function TermGroup({
                 <EmojiText text={term.term} />
               </td>
               <td className={styles.meaning}>
-                <EmojiText text={term.meaning} />
+                <MeaningText text={term.meaning} />
               </td>
               {onEdit ? <EditCell label={t("Edit term")} onEdit={() => onEdit(term.id)} /> : null}
             </tr>

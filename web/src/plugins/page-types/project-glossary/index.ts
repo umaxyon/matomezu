@@ -7,7 +7,7 @@ import { GLOSSARY_PRESENTATION, PROJECT_GLOSSARY } from "./glossary"
 import { kit } from "./kit"
 import { ONE_GLOSSARY } from "./permission"
 import { TERM_PROPOSAL } from "./proposal"
-import { TERM_ADOPT, TERM_DECLINE, TERM_PROPOSE, TERM_WITHDRAW } from "./proposal-actions"
+import { TERM_ADOPT, TERM_ADOPT_ALL, TERM_DECLINE, TERM_PROPOSE, TERM_WITHDRAW } from "./proposal-actions"
 import { TERM_PROPOSAL_MAIL } from "./proposal-mail"
 import { TERM_PROPOSALS_SCREEN } from "./screen"
 
@@ -24,6 +24,7 @@ export const PROJECT_GLOSSARY_PLUGIN = defineBuiltin(
       GLOSSARY_SWITCH,
       TERM_PROPOSE,
       TERM_ADOPT,
+      TERM_ADOPT_ALL,
       TERM_DECLINE,
       TERM_WITHDRAW,
     ],
@@ -49,6 +50,7 @@ declare module "../../../core/catalog" {
     "@matomezu/project-glossary:glossary-switch": typeof GLOSSARY_SWITCH
     "@matomezu/project-glossary:term-propose": typeof TERM_PROPOSE
     "@matomezu/project-glossary:term-adopt": typeof TERM_ADOPT
+    "@matomezu/project-glossary:term-adopt-all": typeof TERM_ADOPT_ALL
     "@matomezu/project-glossary:term-decline": typeof TERM_DECLINE
     "@matomezu/project-glossary:term-withdraw": typeof TERM_WITHDRAW
   }

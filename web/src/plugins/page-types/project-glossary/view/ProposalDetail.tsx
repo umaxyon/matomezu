@@ -2,7 +2,7 @@
 // 「修正」で値の所だけが入力Form になり（外す提案には出さない）、「断る」で理由（任意）の入力Form が出る。見せて修正しているか断る理由を書いている間は、提案に編集ロックを掛ける。
 // 選んでいない語（shown でない）は、修正か断る入力Form を出していれば隠して描き続け（書きかけを残す）、ほかは描かない
 import { type ReactNode, useId, useState } from "react"
-import type { MessageKey } from "../../../../plugin-api"
+import type { ItemPage, MessageKey } from "../../../../plugin-api"
 import { useActions, useCoreCatalog, useMessages, useUnfinishedText } from "../../../../plugin-api/ui"
 import { refusalMessage } from "../../../base"
 import { ActionButton, EmojiText, Field, Form, Problem, TextArea, TextField, useRecordEditLock } from "../../../base/ui"
@@ -16,12 +16,16 @@ import {
   type ProposalItem,
   TERM_PROPOSAL,
   type TermProposal,
+  waiting,
   wordOf,
 } from "../proposal"
-import { TERM_ADOPT, TERM_DECLINE } from "../proposal-actions"
+import { allAdoptedPage, TERM_ADOPT, TERM_ADOPT_ALL, TERM_DECLINE } from "../proposal-actions"
 import { CategoryField } from "./CategoryField"
 import fields from "./GlossaryView.module.css"
+import { MeaningText } from "./MeaningText"
 import styles from "./ProposalsScreen.module.css"
+
+export type DetailMode = "read" | "change" | "decline"
 
 export const CHANGE_TITLES = {
   add: "change add",
@@ -43,7 +47,7 @@ function adoptedValue(item: ProposalItem, row: Term | undefined): Adopted | unde
   return item.change === "edit" && row ? editedRow(item, row) : undefined
 }
 
-// page は用語集のページ（中身が届くまでは undefined）
+// page は用語集のページ（中身が届くまでは undefined）。mode は読んでいるか、修正か断る理由を書いているか
 export function ProposalDetail({
   proposal,
   item,
@@ -51,20 +55,25 @@ export function ProposalDetail({
   others,
   shown,
   allowed,
+  mode,
+  onMode,
+  writing,
 }: {
   proposal: TermProposal
   item: ProposalItem
   others: Known["proposed"] // ほかの確認待ちの語
   shown: boolean
-  allowed: { adopt: boolean; decline: boolean } // この語の採用・断るを行えるか（見せていない間は使わない）
+  mode: DetailMode
+  onMode: (mode: DetailMode) => void
+  writing: boolean // 同じ提案に、修正か断る理由を書いている途中の語が在るか（在る間は全部採用を押せない）
+  allowed: { adopt: boolean; adoptAll: boolean; decline: boolean } // この語の採用・断るを行えるか（見せていない間は使わない）
   page: Readonly<Record<string, unknown>> | undefined
 }) {
   const t = useMessages(kit)
   const source = useSource()
   const catalog = useCoreCatalog()
   const { perform, performConfirmed } = useActions()
-  const [mode, setMode] = useState<"read" | "change" | "decline">("read")
-  const [refused, setRefused] = useState<MessageKey | null>(null)
+  const [refused, setRefused] = useState<{ key: MessageKey; word?: string } | null>(null)
   const [sending, setSending] = useState(false)
   useRecordEditLock(TERM_PROPOSAL.id, shown && mode !== "read" ? [proposal.id] : [])
   const terms = page ? termsOf(page) : []
@@ -76,10 +85,10 @@ export function ProposalDetail({
   const ready = allowed.adopt && page !== undefined && !gone && !sending
 
   const failed = (done: Parameters<typeof refusalMessage>[1]) =>
-    setRefused(refusalMessage(catalog, done, kit.message("Could not write")))
-  const to = (next: typeof mode) => {
+    setRefused({ key: refusalMessage(catalog, done, kit.message("Could not write")) })
+  const to = (next: DetailMode) => {
     setRefused(null)
-    setMode(next)
+    onMode(next)
   }
   // 採用して、書けたかを答える（as は修正した値）
   const adopt = async (as?: Adopted): Promise<boolean> => {
@@ -94,6 +103,18 @@ export function ProposalDetail({
     if (!done.ok) failed(done)
     return done.ok
   }
+  // 同じ提案の残りの語を全部採用する。断られたら、採用できない語を添えて知らせる
+  const adoptAll = async () => {
+    setRefused(null)
+    setSending(true)
+    const done = await performConfirmed(TERM_ADOPT_ALL.id, { proposal: proposal.id })
+    setSending(false)
+    if (done.ok) return
+    const key = refusalMessage(catalog, done, kit.message("Could not write"))
+    const tried = page ? allAdoptedPage(page as ItemPage, proposal, () => crypto.randomUUID()) : undefined
+    setRefused(tried && "refused" in tried ? { key, word: wordOf(tried.item) } : { key })
+  }
+  const left = proposal.items.filter(waiting).length
   const decline = (reason: string): boolean => {
     const done = perform(TERM_DECLINE.id, { item: item.id, reason }, { record: proposal.id })
     if (!done.ok) failed(done)
@@ -107,17 +128,30 @@ export function ProposalDetail({
         <section className={styles.part}>
           <h4 className={styles.heading}>{t("In the glossary")}</h4>
           <Line label={t("Term")} text={row.term} />
-          <Line label={t("Meaning")} text={row.meaning} />
+          <Line label={t("Meaning")} text={row.meaning} meaning />
           <Line label={t("Category")} text={row.category === NO_CATEGORY ? t("No category") : row.category} />
         </section>
       ) : null}
       <Hits hits={page ? itemHits(item, page, others) : []} />
       {gone ? <Problem>{t("The term is gone")}</Problem> : null}
-      {refused ? <Problem>{t(refused)}</Problem> : null}
+      {refused ? (
+        <Problem>
+          {refused.word === undefined
+            ? t(refused.key)
+            : t("{word}: {problem}", { word: refused.word, problem: t(refused.key) })}
+        </Problem>
+      ) : null}
     </>
   )
   return (
     <section className={styles.detail} hidden={!shown} aria-label={wordOf(item)}>
+      {left > 1 ? (
+        <div className={styles.adoptAll}>
+          <ActionButton disabled={!allowed.adoptAll || !page || sending || writing} onClick={adoptAll}>
+            {t("Adopt all {count}", { count: left })}
+          </ActionButton>
+        </div>
+      ) : null}
       <h3 className={styles.word}>
         <span className={styles.change}>{t(CHANGE_TITLES[item.change])}</span>
         <EmojiText text={wordOf(item)} />
@@ -163,15 +197,13 @@ export function ProposalDetail({
   )
 }
 
-// 「名前: 文」の 1 行（空の文は出さない）
-function Line({ label, text }: { label: string; text: string }) {
+// 「名前: 文」の 1 行（空の文は出さない）。meaning は用語の意味の文か
+function Line({ label, text, meaning = false }: { label: string; text: string; meaning?: boolean }) {
   if (text === "") return null
   return (
     <p className={styles.line}>
       <span className={styles.label}>{label}</span>
-      <span className={styles.text}>
-        <EmojiText text={text} />
-      </span>
+      <span className={styles.text}>{meaning ? <MeaningText text={text} /> : <EmojiText text={text} />}</span>
     </p>
   )
 }
@@ -181,7 +213,7 @@ function Value({ value }: { value: Adopted }) {
   if ("word" in value) return <Line label={t("Instead")} text={value.instead} />
   return (
     <>
-      <Line label={t("Meaning")} text={value.meaning} />
+      <Line label={t("Meaning")} text={value.meaning} meaning />
       <Line label={t("Category")} text={value.category === NO_CATEGORY ? t("No category") : value.category} />
     </>
   )
@@ -206,7 +238,8 @@ function Hits({ hits }: { hits: readonly Hit[] }) {
             <strong>
               <EmojiText text={hit.word} />
             </strong>
-            <EmojiText text={`${hit.note === "" ? "" : ` — ${hit.note}`}${placeOf(hit)}`} />
+            <MeaningText text={hit.note === "" ? "" : ` — ${hit.note}`} />
+            <EmojiText text={placeOf(hit)} />
           </li>
         ))}
       </ul>

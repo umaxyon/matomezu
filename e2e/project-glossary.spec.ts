@@ -195,6 +195,44 @@ test("題の行の確認待ちから用語提案のスクリーンを開き、�
   await expect(page.getByRole("button", { name: /確認待ち/ })).toHaveCount(0)
 })
 
+test("「この提案の N 語を全部採用」は、書いている途中の語が在る間は押せず、採用できない語が在れば知らせて止め、断ったら残りを全部採用する。意味のバッククォートは等幅で見せる", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const project = await newProject(page)
+  await proposeTerms(page, project, [{ ...added("甲語"), meaning: "`read_page` で読む" }, added("乙語"), added("丙語")])
+  const info = await openProjectInfo(page)
+  await info.getByRole("button", { name: project.name }).dblclick()
+  await page.getByRole("tab", { name: GLOSSARY_TAB }).click()
+  // 提案のあとに、利用者が同じ用語を足す
+  await page.getByRole("button", { name: "＋ 用語を足す" }).click()
+  const add = page.getByRole("dialog", { name: "用語を足す" })
+  await add.getByRole("textbox", { name: "用語" }).fill("乙語")
+  await add.getByRole("button", { name: "保存" }).click()
+  await page.getByRole("button", { name: "確認待ち 3 →" }).click()
+
+  const detail = (word: string) => page.getByRole("region", { name: word, exact: true })
+  const all = (word: string, count: number) =>
+    detail(word).getByRole("button", { name: `この提案の ${count} 語を全部採用` })
+  await expect(detail("甲語").locator("code")).toHaveText("read_page")
+  await page.screenshot({ path: "test-results/project-glossary-adopt-all.png" })
+  await all("甲語", 3).click()
+  await expect(detail("甲語").getByText("乙語: 同じ用語がもうあります")).toBeVisible()
+
+  const list = page.getByRole("navigation", { name: "確認待ち 3" })
+  await list.getByRole("button", { name: /乙語/ }).click()
+  await detail("乙語").getByRole("button", { name: "断る" }).click()
+  await list.getByRole("button", { name: /甲語/ }).click()
+  await expect(all("甲語", 3)).toBeDisabled()
+  await list.getByRole("button", { name: /乙語/ }).click()
+  await detail("乙語").getByRole("button", { name: "断る" }).click()
+  await all("丙語", 2).click()
+  await expect(page.getByText("確認待ちはありません")).toBeVisible()
+  await page.getByRole("button", { name: "閉じる", exact: true }).click()
+  await expect(page.getByRole("row").filter({ hasText: "甲語" }).locator("code")).toHaveText("read_page")
+  await expect(page.getByRole("row").filter({ hasText: "丙語の意味" })).toBeVisible()
+})
+
 test("用語提案の書きかけは語ごとに残り、「採用する」「断る」を二度押ししても次の語は決まらない", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   const project = await newProject(page)
