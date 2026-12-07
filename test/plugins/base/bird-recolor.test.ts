@@ -52,9 +52,9 @@ test("色は #RRGGBB から 3 つの値にする", () => {
   expect(parseHex("#0a1B2c")).toEqual([10, 27, 44])
 })
 
-test("鳥の配色: 20 個、id は重ならない。5 羽それぞれに元の配色があり、指定が無いか知らない id ではそれになる", () => {
-  expect(BIRD_PALETTES).toHaveLength(20)
-  expect(new Set(BIRD_PALETTES.map(p => p.id)).size).toBe(20)
+test("鳥の配色: 32 個、id は重ならない。5 羽それぞれに元の配色があり、指定が無いか知らない id ではそれになる", () => {
+  expect(BIRD_PALETTES).toHaveLength(32)
+  expect(new Set(BIRD_PALETTES.map(p => p.id)).size).toBe(BIRD_PALETTES.length)
   for (const bird of BIRD_IDS) {
     expect(birdColors(bird)).toEqual(BIRD_ORIGINAL[bird])
     expect(birdColors(bird, "nothing")).toEqual(BIRD_ORIGINAL[bird])
