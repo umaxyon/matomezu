@@ -52,6 +52,8 @@ export const PROJECT_GLOSSARY_MESSAGES = defineMessages({
   "from {from}": { en: "from {from}", ja: "{from} から" },
   "to decide, {from}": { en: " (to decide, {from})", ja: "（確認待ち、{from}）" },
   Adopt: { en: "Adopt", ja: "採用する" },
+  "Adopt all {count}": { en: "Adopt all {count} of this proposal", ja: "この提案の {count} 語を全部採用" },
+  "{word}: {problem}": { en: "{word}: {problem}", ja: "{word}: {problem}" },
   Change: { en: "Change", ja: "修正" },
   Decline: { en: "Decline", ja: "断る" },
   "Stop changing": { en: "Cancel", ja: "やめる" },
@@ -61,6 +63,7 @@ export const PROJECT_GLOSSARY_MESSAGES = defineMessages({
   "The proposal is gone": { en: "The proposal is gone", ja: "提案がもうありません" },
   "propose glossary terms": { en: "Propose terms for a project glossary", ja: "用語を提案する" },
   "adopt proposed term": { en: "Adopt a proposed term", ja: "提案された用語を採用する" },
+  "adopt all proposed terms": { en: "Adopt all the terms of a proposal", ja: "提案された用語を全部採用する" },
   "decline proposed term": { en: "Decline a proposed term", ja: "提案された用語を断る" },
   "withdraw proposed terms": { en: "Take back proposed terms", ja: "用語の提案を取り下げる" },
 })

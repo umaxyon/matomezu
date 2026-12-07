@@ -18,9 +18,9 @@ import { EmojiText, IconButton } from "../../../base/ui"
 import { isGlossaryPage, PROJECT_INFO_BACKYARD, PROJECT_SUBJECT } from "../glossary"
 import { kit } from "../kit"
 import { TERM_PROPOSAL, waitingItems, wordOf } from "../proposal"
-import { TERM_ADOPT, TERM_DECLINE } from "../proposal-actions"
+import { TERM_ADOPT, TERM_ADOPT_ALL, TERM_DECLINE } from "../proposal-actions"
 import { TERM_PROPOSALS_SCREEN } from "../screen"
-import { CHANGE_TITLES, ProposalDetail, useSource } from "./ProposalDetail"
+import { CHANGE_TITLES, type DetailMode, ProposalDetail, useSource } from "./ProposalDetail"
 import styles from "./ProposalsScreen.module.css"
 
 // 語が入れ替わってから、右を押せなくしておく時間（ミリ秒。ダブルクリックの間隔）
@@ -47,6 +47,8 @@ export function ProposalsScreen() {
     ...r,
     key: `${r.proposal.id}:${r.item.id}`,
   }))
+  const [modes, setModes] = useState<Readonly<Record<string, DetailMode>>>({})
+  const modeOf = (key: string): DetailMode => modes[key] ?? "read"
   const [picked, setPicked] = useState({ key: "", index: 0, paused: false })
   const found = rows.findIndex(r => r.key === picked.key)
   const index = found >= 0 ? found : Math.min(picked.index, rows.length - 1)
@@ -58,6 +60,7 @@ export function ProposalsScreen() {
   const item = selected?.item.id ?? "-"
   const allowed = {
     adopt: useAllowedOn(TERM_ADOPT.id, { proposal, item }).ok,
+    adoptAll: useAllowedOn(TERM_ADOPT_ALL.id, { proposal }).ok,
     decline: useAllowedOn(TERM_DECLINE.id, { item, reason: "" }, { record: proposal }).ok,
   }
   const { key, paused } = picked
@@ -107,6 +110,9 @@ export function ProposalsScreen() {
                 others={rows.filter(o => o !== r).map(o => ({ word: wordOf(o.item), from: o.proposal.from }))}
                 shown={r === selected}
                 allowed={allowed}
+                mode={modeOf(r.key)}
+                onMode={mode => setModes(now => ({ ...now, [r.key]: mode }))}
+                writing={rows.some(o => o.proposal.id === r.proposal.id && modeOf(o.key) !== "read")}
               />
             ))}
           </fieldset>

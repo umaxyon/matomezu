@@ -1,4 +1,4 @@
-// 用語提案のアクション: 出す term-propose（ワークルームの AI だけ。書庫が対象）、採用 term-adopt（利用者だけ。用語集のページも書くので書庫が対象）、
+// 用語提案のアクション: 出す term-propose（ワークルームの AI だけ。書庫が対象）、採用 term-adopt と、残りの語の全部の採用 term-adopt-all（利用者だけ。用語集のページも書くので書庫が対象）、
 // 断る term-decline（利用者だけ）、取り下げ term-withdraw（出したワークルームの AI だけ）。
 // 最後の語が決まった書き込みで、レコードを消し、出したワークルームの AI に全部の結果を 1 通で知らせる（ワークルームが無いか、AI が居なければ送らない）。
 // 採用は提案を消し、元に戻しても提案は戻らないので、画面の履歴に入れない
@@ -226,6 +226,21 @@ function adoptedPage(page: Glossary["page"], item: ProposalItem, as: Adopted | u
   return termWritten(page, { ...value, id: item.row }, newId)
 }
 
+// 提案 proposal の確認待ちの語を、並んだ順に全部、用語集のページ page に書いたページ。1 語でも書けなければ、その語 item と断りのわけ
+export function allAdoptedPage(
+  page: Glossary["page"],
+  proposal: TermProposal,
+  newId: () => string,
+): { page: Glossary["page"] } | { item: ProposalItem; refused: Declined } {
+  let now = page
+  for (const item of proposal.items.filter(waiting)) {
+    const written = adoptedPage(now, item, undefined, newId)
+    if ("declined" in written) return { item, refused: written }
+    now = written.page
+  }
+  return { page: now }
+}
+
 // ITEM は提案の中の語の id
 const ITEM = z.string().min(1)
 
@@ -257,6 +272,40 @@ export const TERM_ADOPT = kit.defineAction({
       },
       others: [{ subject: TERM_PROPOSAL.id, id: next.id, record: done ? ("removed" as const) : next }],
       ...(done ? { payloads: resultsTo(ctx.record?.(WORKROOM_SUBJECT, next.workroom), next) } : {}),
+      result: {},
+    }
+  },
+})
+
+export const TERM_ADOPT_ALL = kit.defineAction({
+  id: "term-adopt-all",
+  title: "adopt all proposed terms",
+  aiDescription:
+    "Adopt all the items of a term proposal that are not decided yet, as they are (only the user): all or none, the glossary is written in the same write.",
+  target: "library",
+  userOnly: true,
+  history: false,
+  permissionScope: "unknown",
+  readsSubjects: () => [TERM_PROPOSAL.id, WORKROOM_SUBJECT],
+  writes: [TERM_PROPOSAL.id],
+  args: z.strictObject({ proposal: idRef(z.string().min(1)) }),
+  run: (library, args, ctx) => {
+    const proposal = proposalIn(ctx.record?.(TERM_PROPOSAL.id, args.proposal))
+    if (!proposal)
+      return { declined: "the proposal is not there to be decided", message: kit.message("The proposal is gone") }
+    const glossary = glossaryIn(library, proposal.project)
+    if (!glossary) return { declined: "the project does not use a project glossary" }
+    const written = allAdoptedPage(glossary.page, proposal, ctx.newId)
+    if ("refused" in written)
+      return { ...written.refused, declined: `${wordOf(written.item)}: ${written.refused.declined}` }
+    const items = proposal.items.map(i => (waiting(i) ? { ...i, outcome: { state: "adopted" as const } } : i))
+    return {
+      next: {
+        folders: library.folders,
+        pages: { ...library.pages, [glossary.page.id]: written.page as (typeof library.pages)[string] },
+      },
+      others: [{ subject: TERM_PROPOSAL.id, id: proposal.id, record: "removed" as const }],
+      payloads: resultsTo(ctx.record?.(WORKROOM_SUBJECT, proposal.workroom), { ...proposal, items }),
       result: {},
     }
   },

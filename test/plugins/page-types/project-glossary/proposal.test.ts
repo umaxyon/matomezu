@@ -213,6 +213,31 @@ test("用語提案郵便は、プロジェクトの確認待ちが 0 から増�
   expect(mails()).toHaveLength(2)
 })
 
+test("全部採用は、確認待ちの語だけをまとめて書き、1 回だけ知らせて消える。1 語でも書けなければ、その語を言って全部止める。AI は行えない", () => {
+  const x = on()
+  x.propose([ADD, { ...ADD, term: "本棚" }, { change: "remove", now: "紙", reason: "r" }, BAN])
+  const { id } = x.proposals()[0]!
+  const all = (actor: Parameters<typeof x.act>[0]) => x.act(actor, G("term-adopt-all"), { proposal: id })
+  expect(all(ai(x.b)).ok).toBe(false)
+  x.act(USER, G("term-set"), { term: "本棚", meaning: "", category: "" }, { page: x.page() })
+  const before = x.rows()
+  expect(JSON.stringify(all(USER))).toContain("本棚: the glossary already has the term")
+  expect(x.rows()).toEqual(before)
+  expect(x.decline(id, "2", "もう在る").ok).toBe(true)
+  const done = all(USER)
+  expect(done.payloads).toHaveLength(1)
+  expect(done.payloads).toMatchObject([
+    {
+      to: { workroom: "b" },
+      text: expect.stringMatching(/"用語提案": adopted\n.*"本棚": declined: "もう在る"\n.*"紙": adopted/),
+    },
+  ])
+  expect(x.terms().map(t => t.term)).toEqual(["書庫", "本棚", "用語提案"])
+  expect(x.glossaries()[0]?.banned).toMatchObject([{ word: "ドロワー", instead: "パネル" }])
+  expect(x.proposals()).toEqual([])
+  expect(all(USER).ok).toBe(false)
+})
+
 test("最後の語を採用で決めても、1 回だけ知らせて消える", () => {
   const x = on()
   x.propose([ADD])

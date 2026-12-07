@@ -33,6 +33,7 @@ export const CONTROL_CENTER = kit.defineControlCenter({
     "@matomezu/project-glossary:glossary-switch",
     "@matomezu/project-glossary:term-propose",
     "@matomezu/project-glossary:term-adopt",
+    "@matomezu/project-glossary:term-adopt-all",
     "@matomezu/base:refresh-request",
     "@matomezu/base:wait-allow",
     "@matomezu/base:entry-trash",
