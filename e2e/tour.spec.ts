@@ -5,7 +5,7 @@ import { aiPerform, fullIds } from "./helpers/ai"
 import { addBox, items } from "./helpers/paper"
 import { openFirstBook, stagesUrl } from "./helpers/url"
 
-test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・郵便箱のボタン（画面に無いので吹き出しだけ）・文だけのスポットを順に見せ、← → で進み戻り、Escape で聞いて開始前の問いに戻る", async ({
+test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・郵便箱のボタン（フッタメニューを開いて囲む）・文だけのスポットを順に見せ、← → で進み戻り、Escape で聞いて開始前の問いに戻る", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -65,13 +65,21 @@ test("問いの［ツアーで見る］で、箱（幕を抜いて囲む）・�
   await page.keyboard.press("ArrowRight")
   await expect(tour.getByText("郵便はここから開きます")).toBeVisible()
   await expect(tour.getByText("2 / 3")).toBeVisible()
-  // 郵便箱のボタンはステージのメニューの中で、今の画面に出ていないので、吹き出しだけを出す
-  await expect(missing).toBeVisible()
+  // 郵便箱のボタンはフッタメニューの中にあるので、その間はメニューを開いたままにして指す
+  await expect(missing).toHaveCount(0)
+  const mailbox = page.getByRole("button", { name: "郵便箱", exact: true })
+  await expect
+    .poll(async () => {
+      const [b, h] = [(await mailbox.boundingBox())!, await holeRect()]
+      return h.x <= b.x && h.y <= b.y && h.x + h.width >= b.x + b.width && h.y + h.height >= b.y + b.height
+    })
+    .toBe(true)
   await page.screenshot({ path: "test-results/tour-2.png" })
 
   await tour.getByRole("button", { name: "次へ" }).click()
   await expect(tour.getByText("最後のひとことです")).toBeVisible()
   await expect(tour.getByRole("button", { name: "終わる" })).toBeVisible()
+  await expect(mailbox).toBeHidden()
   await page.keyboard.press("ArrowLeft")
   await expect(tour.getByText("2 / 3")).toBeVisible()
 
