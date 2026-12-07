@@ -45,7 +45,7 @@ test("参加者リストの行の封筒の吹き出しで［閉じてOK］を押
   await expect(bookmark).toBeVisible()
   await expect(notice).toBeVisible()
   await notice.click()
-  const bubble = page.getByRole("dialog", { name: "答えを待つ郵便" })
+  const bubble = page.getByRole("dialog", { name: "あなたの答えを待っています" })
   // 吹き出しは題とボタンだけで、本文は出さない
   await expect(bubble).toContainText("閉じる確かめ 済み")
   await expect(bubble).not.toContainText("長い話は郵便に")
@@ -94,7 +94,7 @@ test("クローズリクエスト郵便の行き先はそのチケットで、�
   })
 
   await page.getByRole("listitem").filter({ hasText: "ゆき" }).locator("[data-mail-notice]").click()
-  const bubble = page.getByRole("dialog", { name: "答えを待つ郵便" })
+  const bubble = page.getByRole("dialog", { name: "あなたの答えを待っています" })
   await bubble.getByRole("button", { name: "チケット表示", exact: true }).click()
   await expect(
     page.getByRole("region", { name: "チケット" }).first().getByRole("heading", { name: "行き先の確かめ" }),

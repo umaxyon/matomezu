@@ -62,6 +62,12 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+/* 郵便の無い物の題: 押せない（郵便箱に無い） */
+.plainTitle {
+  display: block;
+  font-weight: 600;
+  min-width: 0;
+}
 .titleText {
   display: block;
 }
