@@ -94,7 +94,7 @@ export const MAIL_RECEIVE = kit.defineAction({
       } satisfies LetterProps,
     })
     if ("declined" in added) return added
-    return { next: added.next, others: added.others, result: {}, aiEditTickets: added.aiEditTickets }
+    return { next: added.next, result: {} }
   },
 })
 

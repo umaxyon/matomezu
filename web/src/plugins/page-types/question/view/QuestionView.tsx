@@ -30,6 +30,7 @@ import {
   pageTypeIconOf,
   useAnchorRef,
   useBookOpenChoice,
+  useStartTour,
   useSubmitAnswers,
 } from "../../../base/ui"
 import { imageRemoved, imagesAdded, pressed, withoutGone, written } from "../answering"
@@ -46,6 +47,7 @@ import {
   scrapBoxIdOf,
   scrapOf,
   snippetsOf,
+  tourOf,
 } from "../question"
 import { answered } from "./answered"
 import { CalloutsView } from "./CalloutsView"
@@ -294,6 +296,7 @@ function Asked({
         {asking && <FixAsked sheet={sheet} />}
         <QuestionText className={styles.text} text={questionOf(page)} of={page.id} field="question" />
         {detail !== undefined && <Detail book={book} page={detail} />}
+        <TourButton page={page} />
         {scrap && (
           <div ref={figure === undefined ? undefined : anchor(figure)}>
             <Figure book={book} scrap={scrap} />
@@ -516,6 +519,38 @@ function useOpenablePage(
   const at = shown === NO_BOOK ? NO_PAGE : findPage(shown, page)
   const choice = useBookOpenChoice({ book, page })
   return { found: at === NO_PAGE ? NO_PAGE : at.page, choice }
+}
+
+// 問いのツアーを始めるボタン（ツアーが無ければ出さない）。ツアーの終わりは、どこにも返さない
+function TourButton({ page }: { page: ItemPage }) {
+  const t = useMessages(kit)
+  const start = useStartTour()
+  const spots = tourOf(page)
+  if (spots.length === 0) return null
+  return (
+    <button type="button" className={styles.detail} onClick={() => start(`${kit.name("question")}:${page.id}`, spots)}>
+      <span className={styles.detailIcon}>
+        <svg
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        >
+          <path d="M6 21V4" strokeLinecap="round" />
+          <path d="M6 4h11l-2.5 4L17 12H6" />
+        </svg>
+      </span>
+      <span className={styles.detailText}>
+        <span className={styles.detailTitle}>{t("Take the tour")}</span>
+        <span className={styles.detailLead}>{t("{count} spots", { count: spots.length })}</span>
+      </span>
+      <span className={styles.detailArrow} aria-hidden="true">
+        →
+      </span>
+    </button>
+  )
 }
 
 // 説明のページを開くリンク: ページのタイプのアイコンと題を札にして出す（押すと開く）。そのページが無ければ、無いと出す

@@ -4,7 +4,8 @@
 // テキストFormの中のほかのキーは、テキストFormが自分で名乗った範囲（data-key-scope）と、その次に土台の範囲 text だけで引く（入力の補助を開くキーなど）。
 // 焦点のあるボタン・リンクの Space と Enter は、それを押す動きに任せる。ただし、ボタン・リンクが自分で data-key-scope を名乗っていれば、その上の Enter は、
 // その範囲だけで引く（行えたら押す動きを止める。引けなければ押す動きに任せる）。
-// 押した所の要素から外側へたどり、data-key-scope で名乗った範囲（プラグインの範囲）を狭いものから渡す
+// 押した所の要素から外側へたどり、data-key-scope で名乗った範囲（プラグインの範囲）を狭いものから渡す。
+// キーを外へ渡さない要素（data-key-stop。指す物の所だけ幕を抜くモーダル CutoutModal だけが付ける）の中では、そこまでの範囲だけを引く（ステージ・全体の範囲も引かない）
 import { useEffect } from "react"
 import type { CommandId } from "../core/catalog"
 import { keyLabel, pressedKey, seenInText } from "../core/keys"
@@ -25,14 +26,19 @@ function textField(el: Element | null): { el: Element; lines: "line" | "multi" }
   return { el: field, lines: field.getAttribute("aria-multiline") === "false" ? "line" : "multi" }
 }
 
-// 押した所の要素から外側へ、名乗った範囲（狭いものから。続けて同じ範囲を名乗る要素は 1 つにまとめる）
-function scopesOf(el: Element | null): string[] {
+// 押した所の要素から外側へ、名乗った範囲（狭いものから。続けて同じ範囲を名乗る要素は 1 つにまとめる）と、キーを外へ渡さない要素で止めたか
+function scopesOf(el: Element | null): { scopes: string[]; stopped: boolean } {
   const scopes: string[] = []
-  for (let e = el?.closest("[data-key-scope]"); e; e = e.parentElement?.closest("[data-key-scope]")) {
+  for (
+    let e = el?.closest("[data-key-scope], [data-key-stop]");
+    e;
+    e = e.parentElement?.closest("[data-key-scope], [data-key-stop]")
+  ) {
     const scope = e.getAttribute("data-key-scope") ?? ""
     if (scope !== "" && scope !== scopes[scopes.length - 1]) scopes.push(scope)
+    if (e.hasAttribute("data-key-stop")) return { scopes, stopped: true }
   }
-  return scopes
+  return { scopes, stopped: false }
 }
 
 // 画面の根に 1 つ置く
@@ -60,7 +66,8 @@ export function KeyListener() {
         return
       }
       // クリップボードを使うコマンドを待たせたら（KEY_WAITS）、止めずに、ブラウザにクリップボードのイベントを起こさせる（ホストクライアントのクリップボードの受け口（host-client/clipboard.ts） が行う）
-      if (pressKey(key, scopesOf(target)) === true) e.preventDefault()
+      const { scopes, stopped } = scopesOf(target)
+      if (pressKey(key, scopes, stopped ? "named" : "outward") === true) e.preventDefault()
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)

@@ -33,6 +33,7 @@ import {
   SCRAP_BOX,
   scrapOf,
   snippetsOf,
+  tourOf,
 } from "../../../../web/src/plugins/page-types/question/question"
 import { yardWorld } from "../../../backyard"
 import { CORE_CATALOG, sequence, unmarked } from "../../../support"
@@ -607,4 +608,38 @@ test("利用者が問うたワークルーム宛ての伝言をクエスチョ�
   ])
   expect(done.ok).toBe(true)
   expect(sheet(id).fixRequested).toBeUndefined()
+})
+
+test("問いにツアーを付けられる。機能台帳に無いランドマークと、ページを言わずに物を指すスポットは断る。page-update で替え、null で外す", () => {
+  const { act, ai, book } = world()
+  const spots = [
+    { text: "ここを直します", book: "b1", page: "p1", ids: ["i1"] },
+    { text: "郵便はここから", landmark: "@matomezu/base:mailbox-button" },
+    { text: "おしまい" },
+  ]
+  const asked = act(ai, ASK, { title: "相談", questions: [{ ...NAME, tour: spots }] }).result as {
+    book: string
+    pages: [string]
+  }
+  const page = () => {
+    const found = findPage(book(asked.book), asked.pages[0])
+    if (found === NO_PAGE) throw new Error("no page")
+    return found.page
+  }
+  expect(tourOf(page())).toEqual(spots)
+  const refused = act(ai, ASK, {
+    title: "無い",
+    questions: [{ ...NAME, tour: [{ text: "無い部品", landmark: "@matomezu/base:nothing" }] }],
+  })
+  expect(refused.ok).toBe(false)
+  expect(
+    act(ai, ASK, { title: "頁なし", questions: [{ ...NAME, tour: [{ text: "物", book: "b1", ids: ["i1"] }] }] }).ok,
+  ).toBe(false)
+  const update = (tour: unknown) =>
+    act(ai, "@matomezu/base:page-update", { fields: { tour } }, { page: asked.pages[0] })
+  expect(update([{ text: "替えた" }]).ok).toBe(true)
+  expect(tourOf(page())).toEqual([{ text: "替えた" }])
+  expect(update([{ text: "無い部品", landmark: "@matomezu/base:nothing" }]).ok).toBe(false)
+  expect(update(null).ok).toBe(true)
+  expect(tourOf(page())).toEqual([])
 })
