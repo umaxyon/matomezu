@@ -64,6 +64,7 @@ const ProposalSchema = z.strictObject({
   workroom: z.string().min(1), // 出したワークルーム
   from: z.string(), // 出した時のワークルームの名前
   work: z.string().optional(), // 出した時の今の作業の短い名前（チケットの番号。作業が無ければ無い）
+  workName: z.string().optional(), // その作業の名前（チケットの題。作業が無ければ無い）
   at: z.string(),
   items: z.array(ItemSchema).min(1),
 })
