@@ -11,7 +11,7 @@ import (
 // aiIndexKey は、AI の一覧（web/src/engine/ai-catalog.ts の aiCatalog）の中の、目次の名前
 const aiIndexKey = "index"
 
-// AICatalogIndex は MCP 公開ツールの actions が、引数なしで返す物: 一覧の版 version と、目次 index（作るのは aiCatalog。大きい表は id と題名だけ、小さい表は全文）。
+// AICatalogIndex は MCP 公開ツールの actions が、引数なしで返す物: 一覧の版 version と、目次 index（作るのは aiCatalog。どの表も id と題名と選ぶのに要る物だけ）。
 // どの表がどの形かは知らず、JS の側が作った目次をそのまま返す
 func (e *Engine) AICatalogIndex() json.RawMessage {
 	e.mu.Lock()

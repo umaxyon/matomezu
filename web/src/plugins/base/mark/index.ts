@@ -11,9 +11,15 @@ import { AnchorsArg, hasAnchor } from "../utils/anchors"
 import { freshId } from "../utils/ids"
 
 const MarkSchema = z.strictObject({
-  workroom: z.string().min(1), // 送り先のワークルームの id（その AI だけが読み、知らされる。マークはそのワークルームの鳥と色で描く）
-  addedAt: z.string(), // 付けた時点
-  readAt: z.string().optional(), // AI が読んだ時点（無ければ未読）
+  // 送り先のワークルームの id（その AI だけが読み、知らされる。マークはそのワークルームの鳥と色で描く）
+  workroom: z
+    .string()
+    .min(1)
+    .describe(
+      "The id of the workroom it is sent to (the AIs of other workrooms are refused mark-read and mark-remove)",
+    ),
+  addedAt: z.string().describe("When the user put it on"),
+  readAt: z.string().optional().describe("When AI read it (none: unread)"),
 })
 export type MarkProps = z.output<typeof MarkSchema>
 
@@ -22,7 +28,7 @@ export const MARK = kit.defineAnnotation({
   title: "Mark",
   shownToVisitors: true,
   aiDescription:
-    "A mark the user put on things of a page (anchors, the ids of things on that page), with no text; its actions take on.page, the page it is on (page in read_book, read_page and view): the user points at them. workroom is the id of the workroom it is sent to: it is drawn with that workroom's bird, only the AI in that workroom is told of it, and others are refused mark-read and mark-remove. addedAt is when the user put it on. readAt is when AI read it (none: unread): mark it read with mark-read. Once the talk about it is done, remove it with mark-remove.",
+    "A mark the user put on things of a page (anchors, the ids of things on that page), with no text: the user points at them; its actions take on.page, the page it is on. It is drawn with its workroom's bird, and only the AI of that workroom is told of it: mark it read with mark-read, and once the talk about it is done, remove it with mark-remove.",
   props: MarkSchema,
   // 読まれていないもの
   awaits: p => p.readAt === undefined,
