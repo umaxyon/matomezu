@@ -63,6 +63,7 @@ export {
   defineWideSearchMode,
   defineWorkspace,
   dividerClass,
+  drawnScaleOf,
   Elapsed,
   EmojiSvgText,
   EmojiText,

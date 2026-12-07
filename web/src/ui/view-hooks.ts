@@ -54,7 +54,7 @@ import { worldOf } from "../store/world"
 import { stageViewIn, useStageAt } from "./at-hooks"
 import { useSettledPick } from "./pick-store"
 import type { UiCatalog } from "./plugin"
-import { bookOf, openedOf, outsideBinderOf, pageOf, useAt, useScope, useStageId } from "./scope"
+import { bookOf, openedOf, openedPageIn, outsideBinderOf, pageOf, useAt, useScope, useStageId } from "./scope"
 import {
   useActor,
   useCatalog,
@@ -91,10 +91,7 @@ export function usePage(): ItemPage | typeof NO_PAGE {
 // 描くページのステージが開いている物の中の、id のページ（開いている物に無いページ・何も開いていなければ NO_PAGE）
 export function usePageById(id: string): ItemPage | typeof NO_PAGE {
   const scope = useScope()
-  return useMatomezuState(s => {
-    const opened = openedOf(s, scope)
-    return (opened && openedPageById(s, opened, id)) ?? NO_PAGE
-  })
+  return useMatomezuState(s => openedPageIn(s, scope, id) ?? NO_PAGE)
 }
 
 // 描くページのステージが開いている物の中の、ページ page のアイテム item（どの深さの子の形も。無いか、id が Id のアイテムでなければ NO_ITEM）。
@@ -106,8 +103,7 @@ export function useItem<Id extends ItemId>(
 ): PlacedOf<Id> | typeof NO_ITEM {
   const scope = useScope()
   return useMatomezuState(s => {
-    const opened = openedOf(s, scope)
-    const p = opened ? openedPageById(s, opened, page) : null
+    const p = openedPageIn(s, scope, page)
     // ページのアイテムか、どの深さの子の形も
     const shape = p ? findShape(p, item) : NO_ITEM
     const found = p && (p.items?.find(i => i.id === item) ?? (shape === NO_ITEM ? undefined : shape.shape))

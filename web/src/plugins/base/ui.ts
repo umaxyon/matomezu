@@ -44,7 +44,7 @@ import {
   LibraryRemoveDialog,
   LibraryRenameDialog,
   PAGE_PLACE,
-  SHOWN_RECORDS_COMMANDS_CHECK,
+  SHOWN_ROWS_COMMANDS_CHECK,
   SYSTEM_FOLDER_VIEW_CHECK,
   UNREADABLE_NOTICE,
 } from "./library/ui"
@@ -281,6 +281,7 @@ export {
 } from "./participant/ui"
 export { useClipPasteAt } from "./place/ui"
 export {
+  drawnScaleOf,
   NOT_MEASURED,
   type PrintMeasured,
   type PrintMeasureProps,
@@ -454,6 +455,7 @@ export {
 } from "./window/ui"
 export { defineWorkspace, STAGE_BASE_SLOTS } from "./workspace/ui"
 
+import { EXAMPLES_FOLDER_VIEW } from "./examples/ui"
 import { SCRAP_CARRY, SCRAP_DIALOG_VIEWS, SCRAP_ICONS, SCRAP_TRAY_BUTTON, SCRAP_TRAY_FOLDER_VIEW } from "./scrap/ui"
 export const BASE_UI = definePluginUi(BASE, {
   systemFolderIcons: LIBRARY_SYSTEM_FOLDER_ICONS,
@@ -516,6 +518,7 @@ export const BASE_UI = definePluginUi(BASE, {
     OUTBOX_BUTTON,
     SCRAP_TRAY_BUTTON,
     SCRAP_TRAY_FOLDER_VIEW,
+    EXAMPLES_FOLDER_VIEW,
     SCRAP_CARRY,
     BOOKMARK_HOST,
     MAIL_BOOKMARKS,
@@ -563,7 +566,7 @@ export const BASE_UI = definePluginUi(BASE, {
     PLUGINS_CATEGORY,
   ],
   contextMenuRows: PAGE_CONTEXT_MENU_ROWS,
-  checks: [RECORD_OPENER_CHECK, SYSTEM_FOLDER_VIEW_CHECK, SHOWN_RECORDS_COMMANDS_CHECK],
+  checks: [RECORD_OPENER_CHECK, SYSTEM_FOLDER_VIEW_CHECK, SHOWN_ROWS_COMMANDS_CHECK],
   commandIcons: {
     ...STAGE_ICONS,
     ...ZOOM_ICONS,
@@ -673,6 +676,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:outbox-button": typeof OUTBOX_BUTTON
     "@matomezu/base:scrap-tray-button": typeof SCRAP_TRAY_BUTTON
     "@matomezu/base:scrap-tray-view": typeof SCRAP_TRAY_FOLDER_VIEW
+    "@matomezu/base:examples-view": typeof EXAMPLES_FOLDER_VIEW
     "@matomezu/base:scrap-carry": typeof SCRAP_CARRY
     "@matomezu/base:bookmark-host": typeof BOOKMARK_HOST
     "@matomezu/base:mail-bookmarks": typeof MAIL_BOOKMARKS

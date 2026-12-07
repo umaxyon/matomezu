@@ -64,3 +64,16 @@ test("proposal-send は、乗せた変更ごとに、そのアクションの引
     ].sort(),
   )
 })
+
+// ページのタイプのフィールドの形は AI にアクションの引数で見せないが、id の入る所は辿る（クエスチョンの detail）
+test("ページを足す・直すアクションは、ページのタイプのフィールドの id の入る所を辿る", () => {
+  const fields = { question: "q", detail: "aaaa1111" }
+  const page = { type: "@matomezu/question:question", fields }
+  const walked = [["fields", "detail"]]
+  for (const action of ["page-add", "worker-page-add", "page-create", "page-create-over"])
+    expect(pathsOf(`@matomezu/base:${action}`, page).filter((p: unknown[]) => p[0] === "fields")).toEqual(walked)
+  expect(pathsOf("@matomezu/base:book-create", { title: "b", page }).filter((p: unknown[]) => p[0] === "page")).toEqual(
+    walked.map(p => ["page", ...p]),
+  )
+  expect(pathsOf("@matomezu/base:page-update", { fields }).filter((p: unknown[]) => p[0] === "fields")).toEqual(walked)
+})

@@ -32,7 +32,10 @@ function UnreadableNoticeView() {
   const reasonOf = useReasonOf()
   const reasonText = useReasonText()
   const settable = !isVisitor(useActor())
-  const items = (notice?.moved ?? []).map(m => ({ reason: reasonOf(m.code, m.type ?? NO_TYPE), count: m.count }))
+  const items = (notice?.moved ?? []).map(m => ({
+    reason: reasonOf(m.code, m.type ?? NO_TYPE, m.owners ?? []),
+    count: m.count,
+  }))
   const disabled = pluginGuidesOf(items).filter(g => g.word === "disabled")
   const openSettings = useOpenSettings(PLUGINS_CATEGORY.id, disabled.length === 1 ? disabled[0]?.plugin : undefined)
   const run = useCommand(LIBRARY_UNREADABLE_OPEN.id).run

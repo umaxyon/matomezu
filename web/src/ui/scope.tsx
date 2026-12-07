@@ -12,7 +12,7 @@ import { pageIn } from "../core/folders"
 import { outsideBinderIn } from "../core/folders-tree"
 import type { ItemPage } from "../core/placed"
 import type { BinderEntry, Book } from "../core/schema/book"
-import { NO_PAGE, NO_STAGE, NOTHING_OPENED, type Stage, shownPageId } from "../core/stage"
+import { NO_PAGE, NO_STAGE, NOTHING_OPENED, openedPageById, type Stage, shownPageId } from "../core/stage"
 import { stageIn } from "../core/window"
 import type { MatomezuState } from "../store/state"
 import { useScreenIdHere } from "./screen-context"
@@ -26,8 +26,12 @@ type ActsOn =
   | { kind: "none" }
 
 // 描くページの在り処（中身は ui の中だけで解く。プラグイン API には出さない）:
-// ステージが開いている物か、ブック book のページ page を倍率 zoom（画面の 1px に描く紙の大きさの比）で描く物
-type PageRef = { from: "stage"; stage: string } | { from: "page"; outermost: string; page: string; zoom: number }
+// ステージが開いている物か、ブック book のページ page を倍率 zoom（画面の 1px に描く紙の大きさの比）で描く物か、
+// 書庫に無い、渡されたページ page（作例など。ストアを引かない）を倍率 zoom で描く物
+type PageRef =
+  | { from: "stage"; stage: string }
+  | { from: "page"; outermost: string; page: string; zoom: number }
+  | { from: "given"; page: ItemPage; zoom: number }
 
 export interface Scope {
   page: PageRef | null
@@ -60,6 +64,12 @@ export function PageScope({
     () => ({ page: { from: "page", outermost, page, zoom }, actsOn: NONE }),
     [outermost, page, zoom],
   )
+  return <ScopeContext.Provider value={scope}>{children}</ScopeContext.Provider>
+}
+
+// 書庫に無いページ page（作例など）を、見るだけに倍率 zoom で描く。ブックは無く（ブックの設定は既定で読む）、中からは何も行えない
+export function GivenPageScope({ page, zoom, children }: { page: ItemPage; zoom: number; children: ReactNode }) {
+  const scope = useMemo<Scope>(() => ({ page: { from: "given", page, zoom }, actsOn: NONE }), [page, zoom])
   return <ScopeContext.Provider value={scope}>{children}</ScopeContext.Provider>
 }
 
@@ -110,6 +120,8 @@ export function openedOf(s: MatomezuState, scope: Scope): { outermost: string; p
   const ref = scope.page
   if (!ref) return null
   if (ref.from === "page") return { outermost: ref.outermost, page: ref.page }
+  // 渡されたページは書庫に無いので、ストアのブック・ページのどれにも当たらない（ステージエントリは、そのページ自身）
+  if (ref.from === "given") return { outermost: ref.page.id, page: ref.page.id }
   const opened = stageIn(s.window, ref.stage)?.opened
   if (opened === undefined || opened === NOTHING_OPENED) return null
   const page = shownPageId(opened)
@@ -130,8 +142,16 @@ export function outsideBinderOf(s: MatomezuState, scope: Scope): BinderEntry | n
 
 // 描くページ（ページを開いていなければ null）
 export function pageOf(s: MatomezuState, scope: Scope): ItemPage | null {
+  if (scope.page?.from === "given") return scope.page.page
   const page = openedOf(s, scope)?.page
   return (page && pageIn(s.pages, page)) || null
+}
+
+// 描くページのステージが開いている物の中の、id のページ（無ければ null。渡されたページなら、その id のときだけそのページ）
+export function openedPageIn(s: MatomezuState, scope: Scope, id: string): ItemPage | null {
+  if (scope.page?.from === "given") return scope.page.page.id === id ? scope.page.page : null
+  const opened = openedOf(s, scope)
+  return (opened && openedPageById(s, opened, id)) ?? null
 }
 
 // 描くページのタイプ（描くページが無ければ undefined）
@@ -143,7 +163,7 @@ export function pageTypeOf(s: MatomezuState, scope: Scope): PageTypeId | undefin
 function zoomOf(s: MatomezuState, scope: Scope): number | null {
   const ref = scope.page
   if (!ref) return null
-  return ref.from === "page" ? ref.zoom : (stageIn(s.window, ref.stage)?.zoom ?? null)
+  return ref.from === "stage" ? (stageIn(s.window, ref.stage)?.zoom ?? null) : ref.zoom
 }
 
 // 描くページの今の倍率（描くページが無ければ 1）

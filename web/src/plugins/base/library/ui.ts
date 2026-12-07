@@ -11,7 +11,7 @@ export {
 export {
   defineSystemFolderView,
   NO_PICKED,
-  SHOWN_RECORDS_COMMANDS_CHECK,
+  SHOWN_ROWS_COMMANDS_CHECK,
   SYSTEM_FOLDER_VIEW_CHECK,
   useSystemFolderPicked,
 } from "./folder-view"

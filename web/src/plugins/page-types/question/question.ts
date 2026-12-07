@@ -14,11 +14,13 @@ import {
   type TourSpot,
 } from "../../base"
 import {
+  CALLOUTS,
   CHOICES,
   DETAIL,
   pageFieldsInput,
   QUESTION_TEXT,
   QUESTION_TITLE_INPUT,
+  type QuestionCallouts,
   type QuestionChoices,
   type QuestionSnippets,
   SNIPPETS,
@@ -78,14 +80,20 @@ export const detailOf = (page: ItemPage): string | undefined => {
   return parsed.success ? parsed.data : undefined
 }
 
-// 問いの文（マークダウンの文書）のテーマキー: base の並びの字の大きさと行の高さだけを、問いの画面の既定に替える
-const QUESTION_TOKENS = MARKDOWN_DOCUMENT_TOKENS.map(t =>
-  t.id === "markdown-font-size"
-    ? { ...t, value: "15px" }
-    : t.id === "markdown-line-height"
-      ? { ...t, value: "1.8" }
-      : t,
-)
+// 問いの文（マークダウンの文書）のテーマキー: base の並びの字の大きさと行の高さだけを、問いの画面の既定に替える。
+// コールアウトの種類ごとの色（帯・題・アイコン。地はこの色を薄めて塗る）
+const QUESTION_TOKENS = [
+  ...MARKDOWN_DOCUMENT_TOKENS.map(t =>
+    t.id === "markdown-font-size"
+      ? { ...t, value: "15px" }
+      : t.id === "markdown-line-height"
+        ? { ...t, value: "1.8" }
+        : t,
+  ),
+  { id: "question-callout-plain", value: { light: "#9ca3af", dark: "#6b7280" } },
+  { id: "question-callout-info", value: { light: "#2563eb", dark: "#60a5fa" } },
+  { id: "question-callout-warn", value: { light: "#d97706", dark: "#f59e0b" } },
+]
 
 // ページ page の選択肢（無ければ undefined）
 export const choicesOf = (page: ItemPage): QuestionChoices | undefined => {
@@ -102,6 +110,12 @@ export const snippetsOf = (page: ItemPage): QuestionSnippets => {
 // ページ page のツアーのスポット（無いか形に合わなければ空）
 export const tourOf = (page: ItemPage): readonly TourSpot[] => {
   const parsed = TOUR.safeParse((page as { tour?: unknown }).tour)
+  return parsed.success ? parsed.data : []
+}
+
+// ページ page のコールアウト（無いか形に合わなければ空）
+export const calloutsOf = (page: ItemPage): QuestionCallouts => {
+  const parsed = CALLOUTS.safeParse((page as { callouts?: unknown }).callouts)
   return parsed.success ? parsed.data : []
 }
 
@@ -145,7 +159,8 @@ export const QUESTION = kit.definePageType({
   fields: {
     question: QUESTION_TEXT.describe("The question"),
     choices: CHOICES.describe("The choices, each with its id (none: the user only writes an answer)").optional(),
-    snippets: SNIPPETS.optional(),
+    snippets: SNIPPETS.describe("Texts for the user to copy, each in a box with a Copy button").optional(),
+    callouts: CALLOUTS.describe("Texts the user only reads, each in a box with its title and kind").optional(),
     detail: DETAIL.describe("The id of a page of the worker book with a longer explanation").optional(),
     tour: TOUR.describe("The tour the user can take from a button under the question").optional(),
   },

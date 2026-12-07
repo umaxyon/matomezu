@@ -1,5 +1,6 @@
 // base（ほかのプラグインが読んでよいプラグイン）: ステージ（分割・閉じる）・道具の切り替え（回転ボタンと、長押しで出すアイコン）・置くのの取り消し・ダイアログと右クリックのメニューを閉じる・ブックを開く・ページ・紙・利用者の設定（言語・スキン・キーバインド・文字の色）・標準のテーマ・スキン（ダーク・ライト）と、その既定のキーバインド。
 // 機能ごとのフォルダの定義を集めて 1 つのプラグインにする。base の画面の物（base の ui）がここのコマンドを呼ぶ
+
 import { defineBuiltin } from "../../store/plugin"
 import {
   ANSWER_RECEIPT,
@@ -29,6 +30,7 @@ import {
 } from "./close-request"
 import { CONTEXT_MENU_STATES, MENU_CLOSE, MENU_KEYS, type PRESSED_ANCHOR } from "./context-menu"
 import { DIALOG_CLOSE, DIALOG_KEYS, DIALOG_SUBMIT } from "./dialog-host"
+import { EXAMPLE_COPY, EXAMPLE_COPY_OPEN, EXAMPLES_CHECK, EXAMPLES_FOLDER } from "./examples"
 import { HISTORY_KEYS, HISTORY_REVERT, REDO, UNDO } from "./history"
 import { IMAGE_VIEW_DIALOG } from "./image-attach"
 import { kit } from "./kit"
@@ -114,7 +116,7 @@ import {
   PAGE_CREATE,
   PAGE_CREATE_OVER,
   SHOW_UNREADABLE_FOLDER,
-  SHOWN_RECORDS_CHECK,
+  SHOWN_ROWS_CHECK,
   SHOWN_UNDER_CHECK,
   TICKETS_HISTORY,
   TRASH_EMPTY,
@@ -431,6 +433,8 @@ export {
 export { createBookIn } from "./book-new"
 export type { PageContext, SettingReader } from "./book-settings"
 export { NO_HOLDER, pageContext, settingValue } from "./book-settings"
+// 作例の形（ページのタイプのプラグインが、定義の examples に書く）
+export { type ExampleDef, examplePage, examplesOf } from "./examples"
 // HTML の原文を読む（HTML のページが使う。追加プラグインには matomezu から出す）
 export {
   type HtmlDocument,
@@ -440,10 +444,14 @@ export {
   parseHtml,
   visibleTextOf,
 } from "./html"
-export type { ShownRecordsDef } from "./library"
 export {
   type BackyardBookEdit,
   MY_WORKDESK,
+  NO_ROW_TITLE,
+  NOT_TITLED,
+  type ShownChildRow,
+  type ShownRow,
+  type ShownRowsDef,
   shownBackyardsOf,
   withBackyardBook,
 } from "./library"
@@ -511,6 +519,7 @@ export {
   type PageFieldsWay,
   pageAddedTo,
   pageFieldsWay,
+  pageTypeShapes,
   wholeTextFields,
 } from "./pages"
 export {
@@ -782,6 +791,7 @@ export const BASE = defineBuiltin(
       LIBRARY_REFERENCE_ADD,
       LIBRARY_REFERENCE_REMOVE,
       PAGE_CREATE,
+      EXAMPLE_COPY,
       PAGE_CREATE_OVER,
       ENTRY_TRASH,
       ENTRY_RESTORE,
@@ -884,7 +894,7 @@ export const BASE = defineBuiltin(
       MAIL_KIND_OWNER,
     ],
     annotations: [NOTE, MARK],
-    systemFolders: [DOCUMENTS, WORKROOMS, SCRAP_TRAY],
+    systemFolders: [DOCUMENTS, WORKROOMS, SCRAP_TRAY, EXAMPLES_FOLDER],
     backyards: [TICKETS_HISTORY, ADMIN_BOOK],
     followSteps: [
       FOLLOW_WORKROOM_BOOK,
@@ -924,7 +934,8 @@ export const BASE = defineBuiltin(
       THEME_TYPES_CHECK,
       INBOX_SECTION_CHECK,
       SHOWN_UNDER_CHECK,
-      SHOWN_RECORDS_CHECK,
+      SHOWN_ROWS_CHECK,
+      EXAMPLES_CHECK,
       AI_DRAWN_CHECK,
       SEARCH_REPLACE_CHECK,
     ],
@@ -932,6 +943,7 @@ export const BASE = defineBuiltin(
     irreversibleTypes: [QUESTION_TYPES],
     commands: [
       TEXT_ASSIST_OPEN,
+      EXAMPLE_COPY_OPEN,
       SCRAP_CUT_COMMAND,
       SCRAP_OPEN_ORIGINAL,
       BOOK_NEW,
@@ -1210,6 +1222,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-reference-add": typeof LIBRARY_REFERENCE_ADD
     "@matomezu/base:library-reference-remove": typeof LIBRARY_REFERENCE_REMOVE
     "@matomezu/base:page-create": typeof PAGE_CREATE
+    "@matomezu/base:example-copy": typeof EXAMPLE_COPY
     "@matomezu/base:page-create-over": typeof PAGE_CREATE_OVER
     "@matomezu/base:entry-trash": typeof ENTRY_TRASH
     "@matomezu/base:entry-restore": typeof ENTRY_RESTORE
@@ -1286,6 +1299,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:documents": typeof DOCUMENTS
     "@matomezu/base:workrooms": typeof WORKROOMS
     "@matomezu/base:scrap-tray": typeof SCRAP_TRAY
+    "@matomezu/base:examples": typeof EXAMPLES_FOLDER
   }
   interface BackyardTable {
     "@matomezu/base:tickets-history": typeof TICKETS_HISTORY
@@ -1354,6 +1368,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-undo": typeof LIBRARY_UNDO
     "@matomezu/base:library-redo": typeof LIBRARY_REDO
     "@matomezu/base:library-entry-open": typeof LIBRARY_ENTRY_OPEN
+    "@matomezu/base:example-copy-open": typeof EXAMPLE_COPY_OPEN
     "@matomezu/base:library-entry-open-split": typeof LIBRARY_ENTRY_OPEN_SPLIT
     "@matomezu/base:library-reference-source": typeof LIBRARY_REFERENCE_SOURCE
     "@matomezu/base:library-reference-delete": typeof LIBRARY_REFERENCE_DELETE
