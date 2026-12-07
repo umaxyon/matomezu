@@ -199,6 +199,13 @@
   min-height: 180px;
   resize: vertical;
 }
+/* ストーリー名のラベル（そのままの文字で、長い名前は折り返す） */
+.sideNameView {
+  font-size: 13px;
+  color: var(--skin-text);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
 /* 本文のラベル（Markdown として描く） */
 .sideBodyView {
   --markdown-font-size: 13px;
