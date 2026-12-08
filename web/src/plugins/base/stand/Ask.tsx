@@ -4,6 +4,7 @@ import { useMessages } from "../../../ui/i18n"
 import { kit } from "../kit"
 import { onPressAnywhere } from "../utils/iframes"
 import styles from "./Ask.module.css"
+import { STAND_LAYER_SELECTOR } from "./layer"
 import { STAND_MARGIN } from "./stand-place"
 
 const LEAVE_GRACE = 400 // ポインタが離れてから吹き出しを隠すまでの ms
@@ -49,7 +50,7 @@ export function Ask({
   useLayoutEffect(() => {
     if (!asking) return setShown(place)
     const box = bubble.current?.getBoundingClientRect()
-    const layer = bubble.current?.closest("[data-stand-layer]")?.getBoundingClientRect()
+    const layer = bubble.current?.closest(STAND_LAYER_SELECTOR)?.getBoundingClientRect()
     if (place === "aboveRight" && box && layer && box.top < layer.top + STAND_MARGIN) setShown("belowRight")
   }, [asking, place])
   // biome-ignore lint/correctness/useExhaustiveDependencies: 吹き出しを出し入れしたときだけ知らせる

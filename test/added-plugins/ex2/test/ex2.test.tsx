@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { addPageIn, createBookIn, pagesOf } from "matomezu"
+import { addPageIn, createBookIn, pagesOf, WRITTEN } from "matomezu"
 import {
   BUILTIN_CONTROL_CENTER,
   BUILTIN_UI,
@@ -145,7 +145,7 @@ test("追加のダイアログで置き、編集のダイアログで答える�
         page: page().id,
       },
     ).ok
-      ? null
+      ? WRITTEN
       : ("@matomezu/paper:Does not fit on the paper" as never)
   act(() => instance.actions.openDialog("s1", "ex2:diamond-add", { page: page().id, place }))
   const add = screen.getByRole("dialog", { name: "判断の追加" })
@@ -154,14 +154,18 @@ test("追加のダイアログで置き、編集のダイアログで答える�
   expect(screen.queryByRole("dialog")).toBeNull()
   const item = page().items![0]!
   expect(item.props).toMatchObject({ caption: "続ける？" })
-  act(() => instance.actions.openDialog("s1", "ex2:diamond-edit", { page: page().id, item: item.id }))
+  act(() =>
+    instance.actions.openDialog("s1", "ex2:diamond-edit", { page: page().id, item: item.id, update: () => WRITTEN }),
+  )
   expect(document.querySelector("[data-ex2-page]")?.textContent).toBe("p1")
   expect(screen.getByRole("button", { name: "いいえ" }).getAttribute("aria-pressed")).toBe("false")
   fireEvent.click(screen.getByRole("button", { name: "いいえ" }))
   expect(page().items![0]!.props).toMatchObject({ answer: "no" })
   expect(screen.queryByRole("dialog")).toBeNull()
   // 開き直すと、今の答えのボタンが押された見た目
-  act(() => instance.actions.openDialog("s1", "ex2:diamond-edit", { page: page().id, item: item.id }))
+  act(() =>
+    instance.actions.openDialog("s1", "ex2:diamond-edit", { page: page().id, item: item.id, update: () => WRITTEN }),
+  )
   expect(screen.getByRole("button", { name: "いいえ" }).getAttribute("aria-pressed")).toBe("true")
   expect(screen.getByRole("button", { name: "はい" }).getAttribute("aria-pressed")).toBe("false")
 })

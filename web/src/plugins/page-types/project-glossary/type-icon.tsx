@@ -11,3 +11,12 @@ export const GlossaryIcon = ({ size = 16 }: { size?: number }) => (
     />
   </svg>
 )
+
+// 用語の道具のアイコン（24 の四角の中に描く線。大学帽）
+export const TERM_TOOL_ICON = (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M2 9.5L12 5l10 4.5L12 14z" />
+    <path d="M6 11.5v4.5c0 1.6 2.7 3 6 3s6-1.4 6-3v-4.5" />
+    <path d="M22 9.5v5.5" />
+  </svg>
+)

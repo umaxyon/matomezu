@@ -119,7 +119,7 @@ test("ダイアログの下書きは開いているダイアログが持ち、�
   place(store, {})
   store.actions.previewDialog({ outermost: "b1", item: "n1", props: { theme: "@matomezu/base:sticky" } })
   expect(store.state.getState().dialog).toBeNull()
-  store.actions.openDialog("s1", "@matomezu/box:box-edit", { page: "p1", item: "n1" })
+  store.actions.command("s1", "@matomezu/paper:paper-edit", { item: "n1" })
   store.actions.previewDialog({ outermost: "b1", item: "n1", props: { theme: "@matomezu/base:sticky" } })
   expect(store.state.getState().dialog?.preview).toEqual({
     outermost: "b1",

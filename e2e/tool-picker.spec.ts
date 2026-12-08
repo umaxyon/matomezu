@@ -27,27 +27,33 @@ test("ページの左下の道具の切り替えに乗せると吹き出しが�
   await expect(picker(page)).toBeVisible()
   await page.mouse.up({ button: "right" })
   await expect(page.getByRole("menu")).toHaveCount(0)
-  await expect(picker(page).locator(":scope > button:not([data-menu-command])")).toHaveCount(3) // 道具 3 つ（ミニマップのボタンは無い）
+  await expect(picker(page).locator(":scope > button:not([data-menu-command])")).toHaveCount(4) // 道具 4 つ（ミニマップのボタンは無い）
   await expect(picker(page).getByRole("button", { name: "選択ツール" })).toHaveAttribute("aria-pressed", "true")
-  // 横並びでポインタの上。組の初めの道具（選択）が真ん中で、ハンドが左、鳥が右
-  const middle = (await picker(page).getByRole("button", { name: "選択ツール" }).boundingBox())!
-  expect(middle.y + middle.height).toBeLessThan(at.y)
-  expect(Math.abs(middle.x + middle.width / 2 - at.x)).toBeLessThan(30)
-  // ミニマップは最初から、並びの上（ポインタと反対の側）に出ている
+  // ポインタを真ん中にした輪の上側。組の初めの道具（選択）と鳥が上に並び、ハンドは選択の左下、用語は鳥の右下
+  const box = async (name: string) => (await picker(page).getByRole("button", { name }).boundingBox())!
+  const select = await box("選択ツール")
+  const bird = await box("鳥ツール")
+  const hand = await box("ハンドツール")
+  const term = await box("用語")
+  expect(select.y + select.height).toBeLessThan(at.y)
+  expect(Math.abs(select.y - bird.y)).toBeLessThan(1)
+  expect(select.x + select.width / 2).toBeLessThan(at.x)
+  expect(bird.x + bird.width / 2).toBeGreaterThan(at.x)
+  expect(hand.x).toBeLessThan(select.x)
+  expect(hand.y).toBeGreaterThan(select.y)
+  expect(term.x).toBeGreaterThan(bird.x)
+  expect(term.y).toBeGreaterThan(bird.y)
+  // ミニマップは最初から、輪の上に出ている
   const map = (await picker(page).locator("[data-minimap=picker]").boundingBox())!
-  expect(map.y + map.height).toBeLessThan(middle.y)
-  // 乗った道具の名前は、アイコンとポインタの間に出る（ミニマップに重ならない）
-  await page.mouse.move(middle.x + middle.width / 2, middle.y + middle.height / 2)
+  expect(map.y + map.height).toBeLessThan(select.y)
+  // 乗った道具の名前は、輪の外側の横に出る（ミニマップに重ならない）
+  await page.mouse.move(select.x + select.width / 2, select.y + select.height / 2)
   const tip = picker(page).getByText("選択ツール", { exact: true })
   await expect(tip).toBeVisible()
-  const icon = picker(page).getByRole("button", { name: "選択ツール" })
   await expect
-    .poll(async () => {
-      const b = (await icon.boundingBox())!
-      return (await tip.boundingBox())!.y - (b.y + b.height)
-    })
+    .poll(async () => select.x - ((await tip.boundingBox())!.x + (await tip.boundingBox())!.width))
     .toBeGreaterThanOrEqual(0)
-  expect((await tip.boundingBox())!.y).toBeLessThan(at.y)
+  expect((await tip.boundingBox())!.y).toBeGreaterThan(map.y + map.height)
   await pickTool(page, "ハンドツール")
   await expect(picker(page)).toHaveCount(0)
   await expect(page.getByRole("button", { name: "ハンドツール" })).toBeVisible()
@@ -181,7 +187,7 @@ test("設定で長押しの時間を 500 ミリ秒にすると、300 ミリ秒�
   await expect(picker(page)).toBeVisible()
 })
 
-test("ブックの紙で長押しすると、ポインタの下に右プレスボタンが横に並び、郵便箱を押すとコントロールセンターの郵便箱になる。戻るとブックに戻る", async ({
+test("ブックの紙で長押しすると、輪の下側に右プレスボタンが並び、郵便箱を押すとコントロールセンターの郵便箱になる。戻るとブックに戻る", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -196,10 +202,10 @@ test("ブックの紙で長押しすると、ポインタの下に右プレス�
   const boxes = await Promise.all(
     names.map(async name => (await picker(page).getByRole("button", { name }).boundingBox())!),
   )
-  for (const b of boxes) {
-    expect(b.y).toBeGreaterThan(at.y)
-    expect(b.y).toBe(boxes[0]!.y)
-  }
+  // 輪の下側に、真ん中のボタンがポインタの真下に来るよう並ぶ
+  for (const b of boxes) expect(b.y).toBeGreaterThan(at.y)
+  expect(boxes[1]!.y).toBeGreaterThan(boxes[0]!.y)
+  expect(Math.abs(boxes[1]!.x + boxes[1]!.width / 2 - at.x)).toBeLessThan(1)
   for (const name of names)
     await expect(picker(page).getByRole("button", { name })).toHaveAttribute("aria-pressed", "false")
   expect(boxes[0]!.x).toBeLessThan(boxes[1]!.x)

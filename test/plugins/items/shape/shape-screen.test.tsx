@@ -2,6 +2,7 @@
 
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
+import { WRITTEN } from "../../../../web/src/core/def/item"
 import { shapesOf } from "../../../../web/src/core/placed"
 import { screenOf } from "../../../../web/src/core/window"
 import { portAreasOf, rectsOf } from "../../../../web/src/plugins/base"
@@ -111,7 +112,7 @@ test("形の追加のダイアログでキャプションを決めて置き、�
       { item: "@matomezu/shape:shape-hexagon", at: { x: 40, y: 40 }, props } as never,
       { page: page().id },
     )
-    return done.ok ? null : ("Does not fit on the paper" as never)
+    return done.ok ? WRITTEN : ("Does not fit on the paper" as never)
   }
   act(() => store.actions.openDialog("s1", "@matomezu/shape:hexagon-add", { page: page().id, place }))
   const add = screen.getByRole("dialog", { name: "形の追加" })
@@ -119,7 +120,7 @@ test("形の追加のダイアログでキャプションを決めて置き、�
   fireEvent.click(screen.getByRole("button", { name: "追加" }))
   const hexagon = shapesOf(page()).find(i => i.item === "@matomezu/shape:shape-hexagon")!
   expect(hexagon.props).toMatchObject({ caption: "準備" })
-  act(() => store.actions.openDialog("s1", "@matomezu/shape:shape-edit", { page: page().id, item: hexagon.id }))
+  act(() => store.actions.command("s1", "@matomezu/paper:paper-edit", { item: hexagon.id }))
   const edit = screen.getByRole("dialog", { name: "形の編集" })
   writeRich(within(edit).getByLabelText("キャプション", { exact: true }), "準備する")
   fireEvent.click(screen.getByRole("button", { name: "確定" }))
@@ -171,7 +172,7 @@ test("ひし形から出る線の編集のダイアログに、キャプショ�
 
 test("形は個別のテーマを持たない: 追加と編集のダイアログにテーマの入力Formは無く、テーマを書いて置くと断る", () => {
   const { store, page } = flowchart()
-  act(() => store.actions.openDialog("s1", "@matomezu/shape:diamond-add", { page: page().id, place: () => null }))
+  act(() => store.actions.openDialog("s1", "@matomezu/shape:diamond-add", { page: page().id, place: () => WRITTEN }))
   const add = screen.getByRole("dialog", { name: "形の追加" })
   expect(within(add).queryByLabelText("テーマ")).toBeNull()
   fireEvent.click(within(add).getByRole("button", { name: "キャンセル" }))
@@ -261,7 +262,7 @@ test("台形の編集のダイアログで向きを切り替えると、幅と�
   const t = shapesOf(page())[0]!
   const size = () => rectsOf(store.catalog.core, page()).get(t.id)!
   const { w, h } = size()
-  act(() => store.actions.openDialog("s1", "@matomezu/shape:shape-edit", { page: page().id, item: t.id }))
+  act(() => store.actions.command("s1", "@matomezu/paper:paper-edit", { item: t.id }))
   const edit = screen.getByRole("dialog", { name: "形の編集" })
   expect(within(edit).getByText("90 度回転")).toBeTruthy()
   fireEvent.click(within(edit).getByRole("switch", { name: "90 度回転" }))
@@ -274,7 +275,7 @@ test("台形の編集のダイアログで向きを切り替えると、幅と�
       on,
     )
   })
-  act(() => store.actions.openDialog("s1", "@matomezu/shape:trapezoid-add", { page: page().id, place: () => null }))
+  act(() => store.actions.openDialog("s1", "@matomezu/shape:trapezoid-add", { page: page().id, place: () => WRITTEN }))
   const add = screen.getByRole("dialog", { name: "形の追加" })
   expect(within(add).getByRole("switch", { name: "90 度回転" }).getAttribute("aria-checked")).toBe("true")
 })

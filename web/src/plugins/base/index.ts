@@ -471,6 +471,8 @@ export {
 export {
   type BackyardBookEdit,
   backyardBookIn,
+  backyardEntryIn,
+  backyardPageMetasIn,
   MY_WORKDESK,
   NO_ROW_TITLE,
   NOT_TITLED,
@@ -666,6 +668,7 @@ export {
   STRETCH_BOTH,
   settleChildren,
   shapeDefOf,
+  shapeDialogsOf,
   shapePropsArgsShape,
   shapeThemeFits,
   shownRects,
