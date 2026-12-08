@@ -1,6 +1,8 @@
 // 鳥の道具のレイヤー（ウィジェット bird-tool-layer）: 開いた所（ステージか、道具を使うスクリーン）の道具が鳥の間だけ、その中で押したのを、中の物より先に（capture で）受ける。
 // 中の物は押されず（選ぶ・動かす・書く・範囲で囲むのどれもしない）、押して離した物か、その外側で一番近い、アンカーの付いた物 1 つのそばに AI に伝えるスタンドを出す。
-// 押したまま少し動かすと（物の上からでもよい）、四角で囲み、全部入ったアンカーの付いた物（入れ子なら一番外の物だけ）に付けるスタンドを出す。囲んでいる間は、入る物に枠を重ねる。
+// 押したまま少し動かすと（物の上からでもよい）、四角で囲み、全部入ったアンカーの付いた物（入れ子なら一番外の物だけ）に付けるスタンドを出す。
+// 全部入る物が無ければ、四角を丸ごと含む一番内側のアンカーの付いた物に付ける。囲んでいる間は、付ける物に枠を重ねる。
+// 四角で囲んだときは、四角の中の字（box-text.ts）を、伝言の本文の書き始めに引用で入れる。
 // 乗せている物のうちアンカーの付いた物には、枠を重ねる。スタンドのレイヤーの中（スタンド・吹き出し）は受けず、いつもどおり押せる。
 // 字のアンカー（ビューが字を描く要素。useAnchorTextRef）の中では、字を選ばせ（選び始めを止めない）、離したときに選んだ字があれば、そのスパンのそばにスタンドを出す（選んだ印は消す）。
 // 選んだ字が無ければ（押しただけ）、字のアンカーの外と同じく押した物のそばに出す。アンカーの付いた物そのものをキーで押したとき（キーから起きた click）も、その物のそばに出す。
@@ -12,6 +14,7 @@ import { useEffect, useRef, useState } from "react"
 import { useCommand } from "../../../ui/commands"
 import {
   AnchorFrame,
+  anchorAroundBox,
   anchorOf,
   anchorsInBox,
   inAnchorText,
@@ -26,6 +29,7 @@ import { GhostArea } from "../utils/GhostArea"
 import { elementOf } from "../utils/iframes"
 import { BIRD_TOOL, TELL_AI, tellArgOf } from "."
 import styles from "./BirdToolLayer.module.css"
+import { quoteOf, textInBox } from "./box-text"
 
 export function BirdToolLayer() {
   return (
@@ -58,6 +62,14 @@ const boxOf = (a: { x: number; y: number }, b: { x: number; y: number }): Screen
   bottom: Math.max(a.y, b.y),
 })
 
+// 四角 box で付ける物: 全部入った物か、無ければ四角を丸ごと含む一番内側の物
+function boxedAnchors(view: Element, box: ScreenBox): readonly string[] {
+  const inside = anchorsInBox(view, box)
+  if (inside.length > 0) return inside
+  const around = anchorAroundBox(view, box)
+  return around === undefined ? [] : [around]
+}
+
 function Catcher() {
   const tell = useCommand(TELL_AI.id)
   const recordOf = useRef(useAnchorRecordOf())
@@ -77,9 +89,9 @@ function Catcher() {
     let selecting: { anchor: string | null; doc: Document } | null = null
     // 字のアンカーの外で押し始めた所と物（離すまで）と、四角で囲んでいるか
     let pressing: { x: number; y: number; anchor: string | null; box: ScreenBox | null } | null = null
-    // 物 ids のそばに出す（1 つなら、レコードを名指した物でなければ id のまま渡す）
-    const tellAt = (ids: readonly string[]) => {
-      const arg = tellArgOf(ids, recordOf.current)
+    // 物 ids のそばに出す（1 つなら、レコードを名指した物でなければ id のまま渡す）。quote は書き始めの本文
+    const tellAt = (ids: readonly string[], quote = "") => {
+      const arg = tellArgOf(ids, recordOf.current, quote)
       if (arg === null || !press.current.enabled) return
       press.current.run(Array.isArray(arg) && arg.length === 1 ? (arg[0] as string) : arg)
     }
@@ -88,7 +100,7 @@ function Catcher() {
       const far = Math.hypot(e.clientX - pressing.x, e.clientY - pressing.y) > DRAG_FROM
       if (!pressing.box && !far) return
       pressing.box = boxOf(pressing, { x: e.clientX, y: e.clientY })
-      setBoxed({ box: pressing.box, ids: anchorsInBox(view, pressing.box) })
+      setBoxed({ box: pressing.box, ids: boxedAnchors(view, pressing.box) })
     }
     const onRelease = () => {
       const was = pressing
@@ -99,8 +111,8 @@ function Catcher() {
         if (was.anchor !== null) tellAt([was.anchor])
         return
       }
-      const ids = anchorsInBox(view, was.box)
-      if (ids.length > 0) tellAt(ids)
+      const ids = boxedAnchors(view, was.box)
+      if (ids.length > 0) tellAt(ids, quoteOf(textInBox(view, was.box)))
     }
     const onCancel = () => {
       pressing = null
