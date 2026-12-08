@@ -12,7 +12,8 @@ import {
   SLIDE_SPACE,
 } from "../../../../web/src/plugins/items/slide/actions"
 import { createMatomezu } from "../../../../web/src/store/create"
-import { sequence } from "../../../support"
+import { SLIDE, testBinder, testBook, testPage, withSlide } from "../../../lineup"
+import { newStore, sequence } from "../../../support"
 
 const RECTANGLE = "@matomezu/slide:slide-rectangle"
 const SCRAP_BOX = "@matomezu/scrap:shape-scrap-box"
@@ -172,7 +173,7 @@ test("決めた空きで並べる: 最初の物は動かさず、同じ所の物
   ])
 })
 
-test("断る: 同じ id が 2 度・slide に無い id・数が足りない・何も動かない", () => {
+test("断る: 同じ id が 2 度・slide に無い id・数が足りない。何も動かないときは、断らずに何も変えない", () => {
   const s = setup()
   const a = place(s, 0, 0, 10, 10)
   const b = place(s, 0, 20, 10, 10)
@@ -181,14 +182,59 @@ test("断る: 同じ id が 2 度・slide に無い id・数が足りない・�
     [SLIDE_ALIGN.id, { items: [a, a], align: "left" }],
     [SLIDE_ALIGN.id, { items: [a, "nothing"], align: "left" }],
     [SLIDE_ALIGN.id, { items: [a], align: "left" }],
-    [SLIDE_ALIGN.id, { items: [a, b], align: "left" }],
     [SLIDE_DISTRIBUTE.id, { items: [a, b], direction: "vertical" }],
-    [SLIDE_SPACE.id, { items: [a, b], direction: "vertical", gap: 10 }],
     [SLIDE_SPACE.id, { items: [a, b], direction: "vertical", gap: -1 }],
   ] as const
   for (const [id, args] of refusals) expect([id, s.perform(id, args, on).ok]).toEqual([id, false])
+  const before = s.slide()
+  expect(s.perform(SLIDE_ALIGN.id, { items: [a, b], align: "left" }, on).ok).toBe(true)
+  expect(s.perform(SLIDE_SPACE.id, { items: [a, b], direction: "vertical", gap: 10 }, on).ok).toBe(true)
+  expect(s.slide()).toBe(before)
   expect(at(s, [a, b])).toEqual([
     [0, 0],
     [0, 20],
+  ])
+})
+
+test("バーのコマンド: 選んでいる slide の物を渡して揃え・等間隔に並べる。等間隔は 3 つ以上選んだときだけ", () => {
+  const rect = (id: string, x: number, y: number) => ({ id, item: RECTANGLE, x, y, w: 100, h: 50, props: {} })
+  const store = newStore({
+    books: [
+      testBook("b1", "スライド", [
+        testBinder(
+          "b1-slides",
+          "スライド",
+          SLIDE,
+          withSlide(testPage(SLIDE, "p1", { title: "1" }), [rect("a", 10, 0), rect("b", 40, 100), rect("c", 300, 200)]),
+        ),
+      ]),
+    ],
+  })
+  const command = (id: string, args: object) =>
+    (store.actions.command as (stage: string, id: string, ...args: unknown[]) => boolean)(
+      "s1",
+      `@matomezu/slide:${id}`,
+      args,
+    )
+  const lefts = () =>
+    (pagesOf(store.state.getState().books.b1!)[0]!.slide as unknown as { id: string; x: number }[]).map(s => [
+      s.id,
+      s.x,
+    ])
+  store.actions.select("s1", ["a", "b"])
+  expect(command("slide-distribute", { direction: "vertical" })).toBe(false)
+  expect(command("slide-align", { align: "left" })).toBe(true)
+  expect(lefts()).toEqual([
+    ["a", 10],
+    ["b", 10],
+    ["c", 300],
+  ])
+  // a は 10〜110、c は 300 から: 間の空きは (300 - 110 - 100) / 2 = 45
+  store.actions.select("s1", ["a", "b", "c"])
+  expect(command("slide-distribute", { direction: "horizontal" })).toBe(true)
+  expect(lefts()).toEqual([
+    ["a", 10],
+    ["b", 155],
+    ["c", 300],
   ])
 })

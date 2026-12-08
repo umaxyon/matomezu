@@ -17,7 +17,17 @@ import {
 } from "../../../plugin-api"
 import { hasOpenedPage, paperSize, shapesText, slideOffsetOf, writesSize } from "../../base"
 
-import { SLIDE_MOVE, SLIDE_PLACE, SLIDE_REMOVE, SLIDE_REORDER, SLIDE_RESIZE, SLIDE_UPDATE } from "./actions"
+import {
+  SLIDE_ALIGN,
+  SLIDE_DISTRIBUTE,
+  SLIDE_MOVE,
+  SLIDE_PLACE,
+  SLIDE_REMOVE,
+  SLIDE_REORDER,
+  SLIDE_RESIZE,
+  SLIDE_UPDATE,
+} from "./actions"
+import type { Align, Direction } from "./align"
 import {
   clipAt,
   clipPlaceableOn,
@@ -395,6 +405,32 @@ export const SLIDE_TO_BACK = kit.defineCommand({
   title: "To back",
   run: (ctx, a) => reorder(ctx, a, "back"),
   when: ctx => hasOpenedPage(ctx) && selectedOnSlide(ctx).length > 0,
+})
+
+// 選んでいる物（2 つ以上）を、選んだ物の全体の外枠に揃える（バーの「揃える」から。args.align は揃える所）
+export const SLIDE_ALIGN_SELECTED = kit.defineCommand({
+  id: "slide-align",
+  performs: [SLIDE_ALIGN.id],
+  permissionScope: "selection",
+  title: "Align",
+  run: (ctx, a, args: { align: Align }) => {
+    if (hasOpenedPage(ctx))
+      a.perform(SLIDE_ALIGN.id, { items: selectedOnSlide(ctx), align: args.align }, { page: ctx.page.id })
+  },
+  when: ctx => hasOpenedPage(ctx) && selectedOnSlide(ctx).length > 1,
+})
+
+// 選んでいる物（3 つ以上）を、両端を動かさず同じ間隔で並べる（バーの「揃える」から。args.direction は並べる向き）
+export const SLIDE_DISTRIBUTE_SELECTED = kit.defineCommand({
+  id: "slide-distribute",
+  performs: [SLIDE_DISTRIBUTE.id],
+  permissionScope: "selection",
+  title: "Distribute",
+  run: (ctx, a, args: { direction: Direction }) => {
+    if (hasOpenedPage(ctx))
+      a.perform(SLIDE_DISTRIBUTE.id, { items: selectedOnSlide(ctx), direction: args.direction }, { page: ctx.page.id })
+  },
+  when: ctx => hasOpenedPage(ctx) && selectedOnSlide(ctx).length > 2,
 })
 
 export const SLIDE_KEYS = [

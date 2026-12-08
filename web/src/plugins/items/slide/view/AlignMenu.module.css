@@ -1,0 +1,65 @@
+/* バーの「揃える」と、その下に開くボタンの並び */
+.anchor {
+  position: relative;
+}
+.opener,
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.choice {
+  flex-direction: column;
+  width: 64px;
+  font-size: 11px;
+}
+.opener:hover:not(:disabled),
+.choice:hover:not(:disabled) {
+  background: var(--skin-btn-hover);
+}
+.opener:disabled,
+.choice:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.opener svg,
+.choice svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.caret {
+  font-size: 9px;
+  opacity: 0.7;
+}
+.menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--skin-border);
+  border-radius: 8px;
+  background: var(--skin-surface-raised);
+  box-shadow: var(--skin-shadow-2);
+  z-index: 1;
+}
+.row {
+  display: flex;
+}
+.row + .row {
+  border-top: 1px solid var(--skin-border);
+  padding-top: 2px;
+}
