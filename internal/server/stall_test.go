@@ -273,8 +273,8 @@ func TestMergeNudgeIsToldOncePerHeadAndWork(t *testing.T) {
 	}
 }
 
-// 作業中の AI が利用者を待ったまま 60 分動かなければ、待ち催促の郵便が 1 通だけ届き、ワークルームに催促した待ちを覚える（常駐の覚えが消えても重ねない）。
-// AI が生きていなくても（起こす知らせの通り道が無く有効時間を過ぎた）、承認待ちの AI 間メッセージの待ちは催促する。待ちに全部答えたら、郵便は既読にならずに答えた時点を持つ
+// 作業中の AI が利用者を待ったまま 60 分動かなければ、待ち催促の郵便が 1 通だけ届き、ワークルームに催促した AI待機対象を覚える（常駐の覚えが消えても重ねない）。
+// AI が生きていなくても（起こす知らせの通り道が無く有効時間を過ぎた）、承認待ちの AI 間メッセージの AI待機対象は催促する。AI待機対象に全部答えたら、郵便は既読にならずに答えた時点を持つ
 func TestWaitNudgeIsSentOnceAndAnswered(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -321,7 +321,7 @@ func TestWaitNudgeIsSentOnceAndAnswered(t *testing.T) {
 	if len(got) != 1 || got[0]["senderKind"] != "matomezu" {
 		t.Fatalf("nudges after 60 minutes = %v", got)
 	}
-	// 常駐の覚えが消えても（起動し直したときと同じ）、同じ待ちには重ねない
+	// 常駐の覚えが消えても（起動し直したときと同じ）、同じ AI待機対象には重ねない
 	hub.mu.Lock()
 	hub.stalls = nil
 	hub.mu.Unlock()
@@ -329,7 +329,7 @@ func TestWaitNudgeIsSentOnceAndAnswered(t *testing.T) {
 	if got := nudges(); len(got) != 1 {
 		t.Fatalf("nudged again: %v", got)
 	}
-	// 待ちに答えたら、答えた時点を持つ（既読にはしない）
+	// AI待機対象に答えたら、答えた時点を持つ（既読にはしない）
 	hub.mu.Lock()
 	hub.pending = nil
 	hub.mu.Unlock()
