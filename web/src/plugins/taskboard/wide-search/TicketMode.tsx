@@ -130,8 +130,8 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
   const active = isFiltering(filter)
   // 件数はボードに出るカードの数: 絞りが効いていれば開いているプロジェクト全部（合うチケットのボードは下で足す）、効いていなければ出しているボードのチケット
   const countable = ticketsOfProjects(tickets, isFiltering(f) ? projects : shown)
-  const matched = active ? filterTickets(countable, f, stories) : []
-  const count = filterTickets(countable, f, stories).length
+  const matched = active ? filterTickets(countable, f, stories, allProjects) : []
+  const count = filterTickets(countable, f, stories, allProjects).length
   // 絞りが有効になったら、コントロールセンターのコンテンツエリアをプロジェクトの表示（タスクボード）にする（書庫の表示なら引っ込む）。
   // コントロールセンターのコードは読まず、画面の場所に入れる宣言 content-area の id と値で土台に頼む。同じ値なら何も起きない。開き直しただけでは頼まない。
   // ストーリーの地図を見せているタスクボードは、絞ったチケットが見えるよう、プロジェクトボードにする（ストーリーのボードは、下の絞りの条件が変わったときに見る）
