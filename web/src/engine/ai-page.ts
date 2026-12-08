@@ -22,7 +22,7 @@ import {
   withFieldsOutlined,
 } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
-import { hostSourceOrEmpty } from "./records"
+import { hostPageLook, hostSourceOrEmpty } from "./records"
 
 // engine.ts の matomezuAiPlaced の中身
 export function placedForAi(of: Assembled, book: string): string {
@@ -46,7 +46,7 @@ export function pageLookForAi(of: Assembled, page: string, settings: string, wit
   const restored = restoreSettings(settings === "" ? {} : JSON.parse(settings))
   const placed = aiPlacedOfPage(catalog, read)
   const truncated = aiTruncatedOfPage(catalog, read)
-  const colors = aiColorsOfPage(catalog, read, id => userSetting(catalog, restored, id))
+  const colors = aiColorsOfPage(catalog, read, id => userSetting(catalog, restored, id), hostPageLook(catalog))
   return JSON.stringify({
     ...(placed === NO_AI_PLACED ? {} : { placed: placed.filter(p => keep(p.id)) }),
     ...(truncated === NO_AI_TRUNCATED ? {} : { truncated: truncated.filter(t => keep(t.id)) }),

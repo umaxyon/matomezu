@@ -860,6 +860,7 @@ test("matomezu/ui が出す名前", () => {
     "useUnfinishedText",
     "useUpdatePluginState",
     "useUpdateStatus",
+    "useUsedPage",
     "useUserName",
     "useUserNameGuard",
     "useUserSetting",

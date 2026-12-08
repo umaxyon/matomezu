@@ -159,7 +159,7 @@ func (h *Hub) HandoffDue(session string) (string, error) {
 	if room == "" {
 		return "", nil
 	}
-	due, _, err := h.engine.HandoffDue(room, recordSource{h})
+	due, _, err := h.engine.HandoffDue(room, hubSource{h})
 	return due.Text, err
 }
 
@@ -174,7 +174,7 @@ func (h *Hub) handoffAheadHeld(id string) (engine.Handoff, bool) {
 	if room == "" {
 		return engine.Handoff{}, false
 	}
-	due, ok, err := h.engine.HandoffDue(room, recordSource{h})
+	due, ok, err := h.engine.HandoffDue(room, hubSource{h})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%s could not read the handoff of %s: %v\n", stamp(), id, err)
 		return engine.Handoff{}, false

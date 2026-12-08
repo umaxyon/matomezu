@@ -277,7 +277,7 @@ func (h *Hub) myWorkdeskHeld(room string) (engine.MyWorkdesk, bool) {
 	if room == "" {
 		return engine.MyWorkdesk{}, false
 	}
-	d, err := h.engine.MyWorkdesk(room, h.folderRowsHeld(), recordSource{h})
+	d, err := h.engine.MyWorkdesk(room, h.folderRowsHeld(), hubSource{h})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "could not read the workdesk of workroom", room, ":", err)
 		return engine.MyWorkdesk{}, false
