@@ -220,6 +220,7 @@ export const ERRORS = {
   E428: "the server could not tell what uninstalling the plugin {id} changes: {status}",
   E429: "the server could not update matomezu: {status}",
   E430: "the server could not read the log of the update: {status}",
+  E431: "this window cannot download files",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

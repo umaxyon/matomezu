@@ -1,7 +1,7 @@
 // プロジェクト用語集のプラグイン: プロジェクトごとの用語と使わない言葉を持つページのタイプ（プロジェクト情報のブックに 1 枚）と、
 // その行を書くアクション（利用者だけ）、見せる・隠す切り替えのアクション、AI が出す用語提案（レコード・アクション・郵便・確かめるスクリーン）、1 冊に 1 枚の認可ステップ、行を書くダイアログ
 import { defineBuiltin } from "../../../plugin-api/builtin"
-import { BANNED_SET, GLOSSARY_SWITCH, TERM_REMOVE, TERM_SET } from "./actions"
+import { BANNED_SET, GLOSSARY_CLEAR, GLOSSARY_SWITCH, TERM_REMOVE, TERM_SET } from "./actions"
 import { FOLLOW_CONSULT, TERM_ANSWER, TERM_CONSULT_STOP } from "./consult"
 import { ADOPT_ALL_DIALOG, BANNED_DIALOG, TERM_DIALOG } from "./dialogs"
 import { GLOSSARY_PRESENTATION, PROJECT_GLOSSARY } from "./glossary"
@@ -23,6 +23,7 @@ export const PROJECT_GLOSSARY_PLUGIN = defineBuiltin(
       TERM_REMOVE,
       BANNED_SET,
       GLOSSARY_SWITCH,
+      GLOSSARY_CLEAR,
       TERM_PROPOSE,
       TERM_ADOPT,
       TERM_ADOPT_ALL,
@@ -52,6 +53,7 @@ declare module "../../../core/catalog" {
     "@matomezu/project-glossary:term-remove": typeof TERM_REMOVE
     "@matomezu/project-glossary:banned-set": typeof BANNED_SET
     "@matomezu/project-glossary:glossary-switch": typeof GLOSSARY_SWITCH
+    "@matomezu/project-glossary:glossary-clear": typeof GLOSSARY_CLEAR
     "@matomezu/project-glossary:term-propose": typeof TERM_PROPOSE
     "@matomezu/project-glossary:term-adopt": typeof TERM_ADOPT
     "@matomezu/project-glossary:term-adopt-all": typeof TERM_ADOPT_ALL
@@ -79,3 +81,5 @@ declare module "../../../core/catalog" {
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
 }
+
+export { glossaryMd } from "./glossary-md"
