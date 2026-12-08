@@ -152,9 +152,13 @@ type Options struct {
 	URL     string                 // 画面の URL
 	Open    func(url string) error // url をブラウザで開く（無ければ開かない）。cookie のコードを付けた url を渡す
 	Cookies *ScreenCookies         // 画面 cookie（無ければ、保存しない物を作る）
-	Wait    time.Duration          // ブラウザで開いた窓がつながるのを待つ長さ（0 なら windowWait）
-	Latest  time.Duration          // 最後にフォーカスされた窓が見ているものを知らせるのを待つ上限（0 なら latestWait）
-	Keep    time.Duration          // 窓に keep を送る間隔（0 なら keepAlive）
+	// Shoot は、見えない形で起こしたブラウザに url を width×height の窓で描かせて撮った PNG を返す（無ければページを描けない）。
+	// 見えない形で起こせるブラウザが無ければ ErrNoBrowser を包んで返す
+	Shoot    func(ctx context.Context, url string, width, height int) ([]byte, error)
+	Drawings *Drawings     // 描いている物（無ければ作る）
+	Wait     time.Duration // ブラウザで開いた窓がつながるのを待つ長さ（0 なら windowWait）
+	Latest   time.Duration // 最後にフォーカスされた窓が見ているものを知らせるのを待つ上限（0 なら latestWait）
+	Keep     time.Duration // 窓に keep を送る間隔（0 なら keepAlive）
 }
 
 // windowWait は、ブラウザで開いた窓がつながるのを待つ既定の長さ
@@ -180,6 +184,9 @@ func Handler(o Options) http.Handler {
 	if o.Cookies == nil {
 		o.Cookies = NewScreenCookies(nil, nil)
 	}
+	if o.Drawings == nil {
+		o.Drawings = NewDrawings()
+	}
 	mux := &lanRoutes{mux: http.NewServeMux(), lan: map[string]bool{}}
 	mux.Handle("GET /api/ping", o.auth(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, map[string]any{"version": o.Version, "pid": os.Getpid()})
@@ -190,12 +197,16 @@ func Handler(o Options) http.Handler {
 			go o.Stop()
 		}
 	}))
-	mux.Handle("GET /api/data", o.screenForVisitors(o.data))
+	mux.Handle("GET /api/data", o.screenForDrawing(o.data))
 	mux.Handle("GET /api/search", o.screenForVisitors(o.search(true)))
 	mux.Handle("GET /api/events", o.screenForVisitors(o.events))
-	mux.Handle("GET /api/plugins/{id}/{file}", o.screenForVisitors(o.pluginFile))
-	mux.Handle("GET /api/plugins/{id}/files/{path...}", o.screenForVisitors(o.pluginFolderFile))
+	mux.Handle("GET /api/plugins/{id}/{file}", o.screenForDrawing(o.pluginFile))
+	mux.Handle("GET /api/plugins/{id}/files/{path...}", o.screenForDrawing(o.pluginFolderFile))
 	mux.Handle("GET /cookie", http.HandlerFunc(o.giveCookie))
+	mux.Handle("GET /draw", http.HandlerFunc(o.giveDrawCookie))
+	mux.Handle("GET /api/draw/{shot}", o.drawOnly(o.drawSpecAPI))
+	mux.Handle("GET /api/draw/{shot}/hold", o.drawOnly(o.drawHold))
+	mux.Handle("POST /api/draw/{shot}/drawn", o.drawOnly(o.drawDone))
 	mux.HandleLAN("POST /cookie/code", sameOrigin(o.giveCookieByBrowserCode))
 	mux.Handle("POST /api/screen/code", o.screen(o.browserCodeAPI))
 	mux.Handle("GET /api/screen/browsers", o.screen(o.browsersAPI))
@@ -207,7 +218,7 @@ func Handler(o Options) http.Handler {
 	mux.Handle("POST /api/plugins/uninstall", o.auth(o.uninstallPlugin))
 	mux.Handle("POST /api/perform", o.screen(o.perform))
 	mux.Handle("POST /api/assets", o.screen(o.importAsset, octetStream))
-	mux.Handle("GET /api/assets/{id}", o.screenForVisitors(o.serveAsset))
+	mux.Handle("GET /api/assets/{id}", o.screenForDrawing(o.serveAsset))
 	mux.Handle("POST /api/view", o.screen(o.view))
 	mux.Handle("POST /api/hold", o.screenForVisitors(o.hold))
 	mux.Handle("POST /api/asset-pages", o.screen(o.assetPages))

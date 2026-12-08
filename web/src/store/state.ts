@@ -289,6 +289,8 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   unreadableNotice?: UnreadableNotice
   // 起動エラーの画面に出す物（作ったときに渡したもの。起動を止めた窓のほかは無い）。base のフック useStartupError を通して使う
   startupError?: StartupError
+  // 裏窓が描く物（作ったときに渡したもの。裏窓のほかは無い）。base のフック useDrawRequest を通して使う
+  drawRequest?: DrawRequest
   // 調べるための記録を残す（作ったときに渡した log。無ければコンソールにだけ出す）。土台だけが使う（プラグインに渡す actions には入れない）
   log(text: string, ...more: unknown[]): void
   // 今の画面の場所（開いているブック・ページ・倍率・ずらす量・分割と、画面の場所に入れるプラグイン状態。core/address.ts・plugin-state.ts）。ホストクライアントだけが使う
@@ -475,6 +477,19 @@ export interface StartupError {
   fix: (causes: readonly StartupCause[]) => Promise<StartupFixOutcome> // 直す手。今出している原因の一覧を渡す
 }
 
+// 裏窓（AI に頼まれてページを描くために常駐が見えない形で起こしたブラウザの窓）が描く物と、描き終えたことの知らせ先。
+// area が無ければページ全体を窓（width × height）に収まるよう縮めて描き、あればページのその所（ページの紙の左上からの px）だけを scale 倍で描く
+export interface DrawRequest {
+  page: string
+  area?: { x: number; y: number; w: number; h: number }
+  scale: number
+  width: number
+  height: number
+  // 描き終えた: 描いた矩形（窓の左上からの px）か、描けない理由
+  done(result: DrawResult): void
+}
+export type DrawResult = { x: number; y: number; w: number; h: number } | { error: string }
+
 export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> {
   plugins: Ps // ビルトインプラグイン（ビルトインだけが書ける部品を書ける。キーバインドで追加プラグインより先に扱う）
   added?: readonly Plugin[] // 作ったときから入れる追加プラグイン（use で足す物と同じに扱う。use で置き換わらない）
@@ -543,6 +558,7 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   reloadWindow?: () => void // 窓を読み込み直す。無ければ何もしない
   windowTitle?: () => string // 今の窓のタイトル。無ければ空
   startupError?: StartupError // 起動エラーの画面に出す物（起動を止めた窓だけが渡す）
+  drawRequest?: DrawRequest // 裏窓が描く物（裏窓だけが渡す）
   log?: (text: string, ...more: unknown[]) => void // 調べるための記録を、画面のコンソールに出し、常駐のログにも残す。無ければコンソールにだけ出す
   unreadableNotice?: UnreadableNotice // 窓を開く前に知らされた、読めない物のフォルダへ移った・戻った物（ホストクライアントが運んだ物）
   unfinished?: readonly Unfinished[] // 読み直す前の窓の書きかけ置き場にあった書きかけ（ホストクライアントが運んだ物）
