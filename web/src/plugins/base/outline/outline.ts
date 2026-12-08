@@ -125,3 +125,28 @@ export function outlineMinimapMark(o: Outline, r: Rect): MinimapMark {
   if (o.kind === "ellipse") return { kind: "ellipse", x: r.x, y: r.y, w: o.w, h: o.h }
   return { kind: "rect", x: r.x, y: r.y, w: o.w, h: o.h, rx: o.rx }
 }
+
+// 吹き出しの尻尾: 大きさ size の本体（左上が 0,0）から、本体の外の点 tip へ伸ばす三角（tip が本体の中なら空）。
+// 付け根は tip にいちばん近い辺に置き、幅は width（辺の端から corner だけ空ける）。付け根の 2 点は本体の中へ depth だけ入れた点で閉じる
+// （本体の枠と重ねて描いたとき、付け根の所で本体の枠を消し、本体の中の尻尾の枠を消すため）。点は tip・付け根・中の 2 点・付け根の順
+export function calloutTail(size: Size, tip: Point, width: number, corner: number, depth: number): Point[] {
+  const { w, h } = size
+  if (tip.x >= 0 && tip.x <= w && tip.y >= 0 && tip.y <= h) return []
+  const dx = w > 0 ? (tip.x - w / 2) / w : 0
+  const dy = h > 0 ? (tip.y - h / 2) / h : 0
+  const across = Math.abs(dx) > Math.abs(dy) // 左か右の辺
+  const length = across ? h : w
+  const half = Math.min(width, length / 2) / 2
+  const low = Math.min(corner + half, length / 2)
+  const along = Math.min(Math.max(across ? tip.y : tip.x, low), length - low)
+  const edge = across ? (dx < 0 ? 0 : w) : dy < 0 ? 0 : h
+  const inward = edge === 0 ? depth : -depth
+  const at = (a: number, e: number): Point => (across ? { x: e, y: a } : { x: a, y: e })
+  return [
+    tip,
+    at(along - half, edge),
+    at(along - half, edge + inward),
+    at(along + half, edge + inward),
+    at(along + half, edge),
+  ]
+}

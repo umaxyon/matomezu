@@ -8,7 +8,7 @@ import { Stand } from "../../../base/ui"
 import { SLIDE_ALIGN_SELECTED, SLIDE_SET } from "../commands"
 import { kit } from "../kit"
 import { normalizeAngle, pointsOnPaper } from "../rect"
-import { isLineKind, linePointsOf } from "../slide"
+import { handlePointsOf, isLineKind } from "../slide"
 import { AlignMenu } from "./AlignMenu"
 import styles from "./Selection.module.css"
 import { StyleFields, type StyleSubject, showsGroupBar } from "./StyleFields"
@@ -180,7 +180,7 @@ const MAX_HANDLES = 40
 
 // 選んだ線の点のつまみ（丸。枠の 8 つのつまみとは別）。ドラッグで点を動かす（動かす操作は SlideLayer が受ける）
 function PointHandles({ item }: { item: SelectedItem }) {
-  const points = linePointsOf(item.kind, item.props)
+  const { points } = handlePointsOf(item.kind, item.props)
   if (points.length === 0) return null
   const on = pointsOnPaper(item.rect, item.rotation, points)
   const every = Math.ceil(on.length / MAX_HANDLES)

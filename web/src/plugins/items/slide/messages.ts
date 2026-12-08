@@ -4,6 +4,7 @@ import { defineMessages } from "../../../plugin-api"
 export const SLIDE_MESSAGES = defineMessages({
   Slide: { en: "Slide", ja: "スライド" },
   "Text frame": { en: "Text frame", ja: "文字枠" },
+  Callout: { en: "Callout", ja: "吹き出し" },
   "Free line": { en: "Free line", ja: "自由な線" },
   "Straight line": { en: "Straight line", ja: "直線" },
   Ellipse: { en: "Ellipse", ja: "楕円" },

@@ -15,12 +15,14 @@ import {
   SLIDE_UPDATE,
 } from "../../../../web/src/plugins/items/slide/actions"
 import { SLIDE_DROP, SLIDE_SET } from "../../../../web/src/plugins/items/slide/commands"
+import { calloutLook } from "../../../../web/src/plugins/items/slide/slide"
 import { textFitSize } from "../../../../web/src/plugins/items/slide/text-fit"
 import { createMatomezu } from "../../../../web/src/store/create"
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../../../lineup"
 import { newStore, sequence } from "../../../support"
 
 const TEXT = "@matomezu/slide:slide-text"
+const CALLOUT = "@matomezu/slide:slide-callout"
 const ELLIPSE = "@matomezu/slide:slide-ellipse"
 const RECTANGLE = "@matomezu/slide:slide-rectangle"
 const LINE = "@matomezu/slide:slide-line"
@@ -267,4 +269,23 @@ test("文字枠の字が高さに収まらなければ AI に切れを見せ、�
   expect(fix?.action).toBe(SLIDE_RESIZE.id)
   expect(s.perform(SLIDE_RESIZE.id, fix?.args ?? {}, { page: s.page }).ok).toBe(true)
   expect(slideAiTruncated(s.catalog, s.pageNow())).toEqual([])
+})
+
+test("吹き出しは大きさを書かずに置けば、角丸の本体の余白と枠を足して字に寄せ、角のつまみで字の大きさも変わる", () => {
+  const s = setup()
+  const props = { text: "こんにちは", fontSize: 20 }
+  const fit = textFitSize(props.text, calloutLook(props), null)
+  expect(s.perform(SLIDE_PLACE.id, { item: CALLOUT, props }, { page: s.page }).ok).toBe(true)
+  const placed = s.slide()[0] as { id: string; w: number; h: number }
+  expect([placed.w, placed.h]).toEqual([fit.w, fit.h])
+  expect(fit.w).toBeGreaterThan(textFitSize(props.text, { fontSize: 20 }, null).w)
+  s.perform(SLIDE_RESIZE.id, { item: placed.id, w: placed.w * 2, withContent: true }, { page: s.page })
+  expect((s.slide()[0] as { props: { fontSize: number } }).props.fontSize).toBe(40)
+  // 尻尾の先は割合で書き、書ける範囲の外は断る
+  expect(
+    s.perform(SLIDE_UPDATE.id, { item: placed.id, props: { tail: { x: 1.5, y: -0.5 } } }, { page: s.page }).ok,
+  ).toBe(true)
+  expect(s.perform(SLIDE_UPDATE.id, { item: placed.id, props: { tail: { x: 9, y: 0 } } }, { page: s.page }).ok).toBe(
+    false,
+  )
 })

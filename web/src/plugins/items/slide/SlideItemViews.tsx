@@ -1,12 +1,16 @@
-// 描画シェイプのビュー: 文字枠・自由な線・直線・楕円・長方形。枠いっぱい（size）に描く。角度は見せ方が枠にかけるので、ここでは傾けない。
+// 描画シェイプのビュー: 文字枠・吹き出し・自由な線・直線・楕円・長方形。枠いっぱい（size）に描く。角度は見せ方が枠にかけるので、ここでは傾けない。
 // 線の点は枠の中の割合なので、枠の大きさを掛けて描く。色は代表色の名前か #rrggbb（base の colorPaint）で、無ければ SLIDE_INK（テーマの文字の色。描く要素のテーマキーの範囲 useTokenScope が要る）
 
-import type { ReactNode } from "react"
+import { type ReactNode, useId } from "react"
 import type { z } from "zod"
+import type { Point } from "../../../plugin-api"
 import type { ItemViewProps } from "../../../plugin-api/ui"
-import { colorPaint, themeVar } from "../../base"
+import { calloutTail, colorPaint, themeVar } from "../../base"
 import { OutlineShape, RichText } from "../../base/ui"
 import {
+  CALLOUT_TAIL,
+  type CalloutProps,
+  calloutLook,
   DEFAULT_FONT_SIZE,
   DEFAULT_STROKE_WIDTH,
   type FigurePaint,
@@ -23,6 +27,7 @@ import {
   type TextLook,
   textBoxInset,
   textBoxOutline,
+  textBoxPad,
 } from "./slide"
 import face from "./TextFace.module.css"
 import { textFrameLines } from "./text-fit"
@@ -33,16 +38,44 @@ const WIDTH = DEFAULT_STROKE_WIDTH
 
 // 文字は base が分けた行で描く（枠の大きさを決めたのと同じ行。ブラウザには折り返させない）。箱があれば、後ろに外形を描き、字は textBoxInset だけ内側に置く
 export function TextFrameView({ props, size }: ItemViewProps<z.output<typeof TextFrameProps>>) {
-  const fontSize = props.fontSize ?? DEFAULT_FONT_SIZE
-  const inset = textBoxInset(props)
+  return (
+    <TextLines props={props} look={props} size={size}>
+      {props.box && <TextBoxShape look={{ ...props, box: props.box }} size={size} />}
+    </TextLines>
+  )
+}
+
+// 吹き出し: 本体（calloutLook の箱）と尻尾を後ろに描き、字は文字枠と同じに置く
+export function CalloutView({ props, size }: ItemViewProps<z.output<typeof CalloutProps>>) {
+  const look = calloutLook(props)
+  return (
+    <TextLines props={props} look={look} size={size}>
+      <TextBoxShape look={look} size={size} tail={props.tail ?? CALLOUT_TAIL} />
+    </TextLines>
+  )
+}
+
+// 字の行（look の textBoxInset だけ内側）と、その後ろに描く物 children
+function TextLines({
+  props,
+  look,
+  size,
+  children,
+}: {
+  props: { text: string; color?: string; align?: "left" | "center" | "right" }
+  look: TextLook
+  size: { w: number; h: number }
+  children: ReactNode
+}) {
+  const fontSize = look.fontSize ?? DEFAULT_FONT_SIZE
   return (
     <div style={{ position: "relative", width: size.w, height: size.h }}>
-      {props.box && <TextBoxShape look={{ ...props, box: props.box }} size={size} />}
+      {children}
       <div
         className={face.face}
         style={{
           position: "absolute",
-          inset,
+          inset: textBoxInset(look),
           overflow: "hidden",
           whiteSpace: "pre",
           fontSize,
@@ -51,7 +84,7 @@ export function TextFrameView({ props, size }: ItemViewProps<z.output<typeof Tex
           color: paint(props.color),
         }}
       >
-        {textFrameLines(props.text, props, size.w).map((line, i) => (
+        {textFrameLines(props.text, look, size.w).map((line, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: 行は折り返した順の並びで、並べ替えない
           <div key={i} style={{ height: fontSize * TEXT_LINE_HEIGHT }}>
             <RichText line={line} />
@@ -62,18 +95,70 @@ export function TextFrameView({ props, size }: ItemViewProps<z.output<typeof Tex
   )
 }
 
-// 文字枠の箱の外形（slide.ts の textBoxOutline）。枠は太さの半分だけ内に寄せる
-export function TextBoxShape({ look, size }: { look: TextLook & { box: TextBox }; size: { w: number; h: number } }) {
+// 文字枠の箱・吹き出しの本体の外形（slide.ts の textBoxOutline）。枠は太さの半分だけ内に寄せる。
+// tail（枠に対する割合）があれば、本体の外へ尻尾を描く: 塗りは本体と尻尾を合わせ、本体の枠は尻尾の付け根で、尻尾の枠は本体の中で消す
+export function TextBoxShape({
+  look,
+  size,
+  tail,
+}: {
+  look: TextLook & { box: TextBox }
+  size: { w: number; h: number }
+  tail?: Point
+}) {
+  const id = useId()
   const { inset, ...paints } = figurePaint(look.box)
   const inner = { w: Math.max(size.w - inset * 2, 0), h: Math.max(size.h - inset * 2, 0) }
+  const body = <OutlineShape outline={textBoxOutline(look, inner)} />
+  const pad = textBoxPad(look)
+  const tailPoints = !tail
+    ? []
+    : calloutTail(
+        size,
+        { x: tail.x * size.w, y: tail.y * size.h },
+        look.fontSize ?? DEFAULT_FONT_SIZE,
+        pad,
+        Math.max(pad, paints.strokeWidth * 2 + 1),
+      )
+  if (tailPoints.length === 0)
+    return (
+      <svg width={size.w} height={size.h} style={BACKDROP} aria-hidden="true">
+        <g transform={`translate(${inset} ${inset})`} {...paints}>
+          {body}
+        </g>
+      </svg>
+    )
+  const polygon = tailPoints.map(p => `${p.x},${p.y}`).join(" ")
+  const far = { x: -size.w * 3, y: -size.h * 3, width: size.w * 7, height: size.h * 7 }
   return (
-    <svg width={size.w} height={size.h} style={{ position: "absolute", inset: 0, display: "block" }} aria-hidden="true">
-      <g transform={`translate(${inset} ${inset})`} {...paints}>
-        <OutlineShape outline={textBoxOutline(look, inner)} />
+    <svg width={size.w} height={size.h} style={{ ...BACKDROP, overflow: "visible" }} aria-hidden="true">
+      <defs>
+        <mask id={`${id}-body`} maskUnits="userSpaceOnUse" {...far}>
+          <rect {...far} fill="white" />
+          <polygon points={polygon} fill="black" />
+        </mask>
+        <mask id={`${id}-tail`} maskUnits="userSpaceOnUse" {...far}>
+          <rect {...far} fill="white" />
+          <g transform={`translate(${inset} ${inset})`} fill="black">
+            {body}
+          </g>
+        </mask>
+      </defs>
+      <g fill={paints.fill} stroke="none">
+        <polygon points={polygon} />
+        <g transform={`translate(${inset} ${inset})`}>{body}</g>
+      </g>
+      <g fill="none" stroke={paints.stroke} strokeWidth={paints.strokeWidth} strokeLinejoin="round">
+        <g mask={`url(#${id}-body)`}>
+          <g transform={`translate(${inset} ${inset})`}>{body}</g>
+        </g>
+        <polygon points={polygon} mask={`url(#${id}-tail)`} />
       </g>
     </svg>
   )
 }
+
+const BACKDROP = { position: "absolute", inset: 0, display: "block" } as const
 
 function Strokes({
   size,

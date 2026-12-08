@@ -120,6 +120,17 @@ export const textBoxInset = (look: TextLook): number => (look.box ? textBoxPad(l
 export const textBoxOutline = (look: TextLook & { box: TextBox }, size: Size): Outline =>
   OUTLINE_RULES[look.box.form ?? "rect"].outline(size, textBoxPad(look))
 
+// 吹き出しの字の置き方: 本体を、外形の既定が角丸の箱として読む
+export const calloutLook = (props: z.output<typeof CalloutProps>): TextLook & { box: TextBox } => ({
+  ...(props.fontSize === undefined ? {} : { fontSize: props.fontSize }),
+  box: {
+    form: props.form ?? "rounded",
+    ...(props.fill === undefined ? {} : { fill: props.fill }),
+    ...(props.stroke === undefined ? {} : { stroke: props.stroke }),
+    ...(props.width === undefined ? {} : { width: props.width }),
+  },
+})
+
 export const TextFrameProps = z.strictObject({
   text: bodyText(),
   fontSize: z.number().min(1).max(1000).optional().describe("Text size in pixels. Without it, 24"),
@@ -128,6 +139,28 @@ export const TextFrameProps = z.strictObject({
   box: TextBoxSchema.optional().describe(
     "A box drawn around the text, with a margin that follows the text size. Without it, no box. To change one of its fields, send the whole box",
   ),
+  ...FRAME,
+})
+
+// 吹き出しの尻尾の先（本体の枠に対する割合。枠の外も書ける）の既定: 本体の左下の少し外
+export const CALLOUT_TAIL = { x: 0.15, y: 1.6 } as const
+// 尻尾の先を書ける範囲（割合）
+const TAIL_MIN = -2
+const TAIL_MAX = 3
+
+export const CalloutProps = z.strictObject({
+  text: bodyText(),
+  fontSize: z.number().min(1).max(1000).optional().describe("Text size in pixels. Without it, 24"),
+  align: z.enum(["left", "center", "right"]).optional().describe("Without it, left"),
+  color: ColorSchema.optional().describe("Text color. Without it, the text color of the theme"),
+  form: z.enum(TEXT_BOX_FORMS).optional().describe("The body's outline. Without it, rounded"),
+  ...FIGURE_PAINT,
+  tail: z
+    .strictObject({ x: z.number().min(TAIL_MIN).max(TAIL_MAX), y: z.number().min(TAIL_MIN).max(TAIL_MAX) })
+    .optional()
+    .describe(
+      `The tail's tip, as a fraction of the frame (the body); outside the frame, as the tail points out of the body from its nearest side. Inside the frame, no tail. Without it, ${CALLOUT_TAIL.x}, ${CALLOUT_TAIL.y}`,
+    ),
   ...FRAME,
 })
 
@@ -173,6 +206,24 @@ export function movedLineProps(kind: string, points: readonly FractionPoint[]): 
   return { ...linePropsOf(kind, points), rotation: null }
 }
 
+// 選んだときにつまみを出す、項目の点（枠の中の割合）。reframes なら点を動かすと枠を点に合わせ直し（線）、そうでなければ枠はそのまま（吹き出しの尻尾の先）
+export function handlePointsOf(
+  kind: string,
+  props: Readonly<Record<string, unknown>>,
+): { points: readonly FractionPoint[]; reframes: boolean } {
+  if (kind === CALLOUT.id)
+    return { points: [(props.tail as FractionPoint | undefined) ?? CALLOUT_TAIL], reframes: false }
+  return { points: linePointsOf(kind, props), reframes: true }
+}
+
+// つまみで動かした点の項目（線は movedLineProps。吹き出しは尻尾の先を、書ける範囲に収めて）
+export function movedHandleProps(kind: string, points: readonly FractionPoint[]): Record<string, unknown> {
+  if (kind !== CALLOUT.id) return movedLineProps(kind, points)
+  const keep = (n: number) => Math.round(Math.min(Math.max(n, TAIL_MIN), TAIL_MAX) * 1000) / 1000
+  const tip = points[0] ?? CALLOUT_TAIL
+  return { tail: { x: keep(tip.x), y: keep(tip.y) } }
+}
+
 // 文字枠の行の高さ（文字の大きさに対する倍率）。文字枠の絵と書き換えの入力、置くときの大きさが同じ値を使う
 export const TEXT_LINE_HEIGHT = 1.3
 // 文字が空の文字枠の幅（px）: 1 文字より狭く、カーソルが 3 つ並ぶくらい。文字を打つと文字の幅に寄る
@@ -210,6 +261,34 @@ export const TEXT_FRAME = kit.defineShape({
     item.props.box ? [outlineMinimapMark(textBoxOutline({ ...item.props, box: item.props.box }, r), r)] : [],
   labelOf: item => item.props.text, // 名前は、書いた文字（文字の装飾を読む。base の labelOf）
   // 文字枠の文字は、書いた文字（文字の装飾を読む。base の検索。base の textOf もこれから作る）
+  search: {
+    piecesOf: item => [{ piece: "text", text: item.props.text, marks: "rich-heads" as const }],
+    props: ["text"],
+  },
+})
+
+// 吹き出し: 文字枠と同じ字に、外形のある本体と、本体の外へ伸ばす尻尾。アイテムの枠は本体だけ
+export const CALLOUT = kit.defineShape({
+  id: "slide-callout",
+  kind: "shape",
+  version: 1,
+  title: "Callout",
+  capabilities: DRAWING_CAPABILITIES,
+  toolbox: true,
+  props: CalloutProps,
+  tokens: [],
+  size: TEXT_FRAME_SIZE,
+  min: MIN,
+  sizeOf: item =>
+    item.w !== undefined && item.h !== undefined
+      ? { w: item.w, h: item.h }
+      : textFitSize(item.props.text, calloutLook(item.props), item.w ?? null),
+  truncatedOf: (item, size) => {
+    const need = textFitSize(item.props.text, calloutLook(item.props), size.w).h
+    return need > size.h + 1 ? { parts: ["text"], h: need } : NOT_TRUNCATED
+  },
+  minimap: (item, r): MinimapMark[] => [outlineMinimapMark(textBoxOutline(calloutLook(item.props), r), r)],
+  labelOf: item => item.props.text,
   search: {
     piecesOf: item => [{ piece: "text", text: item.props.text, marks: "rich-heads" as const }],
     props: ["text"],
@@ -280,7 +359,16 @@ export const RECTANGLE = kit.defineShape({
   minimap: (_, r): MinimapMark[] => [{ kind: "rect", x: r.x, y: r.y, w: r.w, h: r.h }],
 })
 
-export const SLIDE_ITEMS = [TEXT_FRAME, FREE_LINE, STRAIGHT_LINE, ELLIPSE, RECTANGLE] as const
+export const SLIDE_ITEMS = [TEXT_FRAME, CALLOUT, FREE_LINE, STRAIGHT_LINE, ELLIPSE, RECTANGLE] as const
+
+// 字を書くアイテム（文字枠と吹き出し）。置いてすぐ字を打ち、ダブルクリックで書き換え、角のつまみで字の大きさも変わる
+export const TEXT_ITEMS: readonly string[] = [TEXT_FRAME.id, CALLOUT.id]
+export const writesText = (kind: string): boolean => TEXT_ITEMS.includes(kind)
+
+// 字の置き方（文字枠は項目のまま、吹き出しは calloutLook）
+export function textLookOf(kind: string, props: Readonly<Record<string, unknown>>): TextLook {
+  return kind === CALLOUT.id ? calloutLook(props as z.output<typeof CalloutProps>) : (props as TextLook)
+}
 
 // 線（自由な線・直線）。線は角度を数字で入れ、ほかは「水平に戻す」
 export const isLineKind = (kind: string): boolean => kind === FREE_LINE.id || kind === STRAIGHT_LINE.id

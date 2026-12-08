@@ -36,7 +36,7 @@ import { ALIGN_TOS, ALIGNS, alignedBy, type Bounded, DIRECTIONS, distributedBy, 
 import { kit } from "./kit"
 import { ORDERS } from "./order"
 import { drawnBoundsOf, scaledFontSize, sizedShapes, unionOf } from "./rect"
-import { DEFAULT_FONT_SIZE, TEXT_FRAME } from "./slide"
+import { DEFAULT_FONT_SIZE, writesText } from "./slide"
 
 const ON_SLIDE = { slides: true } as const
 
@@ -239,8 +239,8 @@ export const SLIDE_RESIZE = kit.defineAction({
       const oldH = now.h
       const w = args.w ?? oldW
       const h = args.h ?? oldH
-      // 文字枠の文字の大きさ（無ければ既定の 24）を、幅の倍率で変える
-      const scaled = args.withContent && s.item === TEXT_FRAME.id && oldW > 0
+      // 字を書くアイテム（文字枠・吹き出し）の文字の大きさ（無ければ既定の 24）を、幅の倍率で変える
+      const scaled = args.withContent && writesText(s.item) && oldW > 0
       const fontSize = typeof s.props.fontSize === "number" ? s.props.fontSize : DEFAULT_FONT_SIZE
       const props = scaled ? { ...s.props, fontSize: scaledFontSize(fontSize, w, oldW) } : s.props
       return { ...s, ...at, w: round(w), h: round(h), props }

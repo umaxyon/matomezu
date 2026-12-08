@@ -1,4 +1,5 @@
 export {
+  calloutTail,
   OUTLINE_FORMS,
   OUTLINE_RULES,
   type Outline,

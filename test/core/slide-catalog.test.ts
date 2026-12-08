@@ -110,9 +110,11 @@ test("ミニマップと印刷区画の既定は、ページの slide の形も�
     h: 100,
     props: { to: { x: 1, y: 0.5 } },
   }
-  const text = { id: "t", item: TEXT, x: 5, y: 6, w: 40, h: 30, props: { text: "a" } }
+  // 文字枠は箱があるものだけを描く
+  const text = { id: "t", item: TEXT, x: 5, y: 6, w: 40, h: 30, props: { text: "a", box: { fill: "#ffffff" } } }
+  const bare = { id: "t2", item: TEXT, x: 50, y: 60, w: 40, h: 30, props: { text: "b" } }
   const rectangle = { id: "r", item: "@matomezu/slide:slide-rectangle", x: 30, y: 40, w: 60, h: 20, props: {} }
-  const p = { ...page, slide: [ellipse, line, text, rectangle] } as never
+  const p = { ...page, slide: [ellipse, line, text, bare, rectangle] } as never
   expect(
     itemMinimapMarks(CORE_CATALOG, p, { setting: () => undefined as never, grow: NO_GROW, drawn: () => NOT_DRAWN }),
   ).toEqual([
@@ -124,7 +126,7 @@ test("ミニマップと印刷区画の既定は、ページの slide の形も�
         { x: 200, y: 50 },
       ],
     },
-    { kind: "rect", x: 5, y: 6, w: 40, h: 30 },
+    { kind: "rect", x: 5, y: 6, w: 40, h: 30, rx: 0 },
     { kind: "rect", x: 30, y: 40, w: 60, h: 20 },
   ])
   expect(filledSheets(CORE_CATALOG, { ...page, slide: [text] } as never)?.size).toBe(1)

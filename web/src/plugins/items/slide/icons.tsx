@@ -4,6 +4,11 @@ export const TEXT_FRAME_ICON = (
     <path d="M6 7h12M12 7v10M9 17h6" />
   </svg>
 )
+export const CALLOUT_ICON = (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M6 4h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-4 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" fill="none" />
+  </svg>
+)
 export const FREE_LINE_ICON = (
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <path d="M4 16c3-8 5 4 8-3s5 2 8-4" fill="none" />
