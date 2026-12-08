@@ -73,7 +73,7 @@ export const RICH_BAR_BOLD = defineWidget({
     return (
       <button
         type="button"
-        className={styles.bold}
+        className={styles.toggle}
         title={t("Bold")}
         aria-label={t("Bold")}
         onClick={() => decorate({ bold: true })}
@@ -93,7 +93,7 @@ export const RICH_BAR_MARKER = defineWidget({
     return (
       <button
         type="button"
-        className={styles.bold}
+        className={styles.toggle}
         title={t("Marker")}
         aria-label={t("Marker")}
         onClick={() => decorate({ marker: true })}

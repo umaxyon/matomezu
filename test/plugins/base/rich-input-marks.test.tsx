@@ -20,12 +20,12 @@ const marks = () => document.querySelectorAll("[data-newline]")
 
 test("newlineMarks の 1 行の入力Formは、字の改行を ↵ の印にし、終わりの改行にも br を置かない。渡さない 1 行の入力Formは印を出さない", () => {
   const { rerender } = render(
-    inStore(<RichInput value={"上\n下\n"} onChange={() => {}} multiline={false} newlineMarks label="x" />),
+    inStore(<RichInput marks="rich" value={"上\n下\n"} onChange={() => {}} multiline={false} newlineMarks label="x" />),
   )
   expect(marks()).toHaveLength(2)
   expect(document.querySelector('[aria-label="x"] br')).toBeNull()
-  rerender(inStore(<RichInput value={"上\n下\n"} onChange={() => {}} multiline={false} label="x" />))
-  rerender(inStore(<RichInput value={"上\n下"} onChange={() => {}} multiline={false} label="x" />))
+  rerender(inStore(<RichInput marks="rich" value={"上\n下\n"} onChange={() => {}} multiline={false} label="x" />))
+  rerender(inStore(<RichInput marks="rich" value={"上\n下"} onChange={() => {}} multiline={false} label="x" />))
   expect(marks()).toHaveLength(0)
 })
 
@@ -36,6 +36,7 @@ test("1 行の入力Formに貼り付けた改行は、keepsPastedNewlines なら
     render(
       inStore(
         <RichInput
+          marks="rich"
           value=""
           onChange={t => pasted.push(t)}
           multiline={false}
