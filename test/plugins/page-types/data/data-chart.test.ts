@@ -1,7 +1,7 @@
 // データのグラフの計算: 目盛り・軸の合わせ方・項目の並べ方と飛ばし方・棒と折れ線・円・散布図の寸法・ダイアログの軸の下書き・動き
 import { expect, test } from "bun:test"
-import { AREA_LOOK, areasOf, CONTENT_MIN } from "../../../../web/src/plugins/items/data/areas"
-import { settleAxes } from "../../../../web/src/plugins/items/data/axes"
+import { AREA_LOOK, areasOf, CONTENT_MIN } from "../../../../web/src/plugins/page-types/data/areas"
+import { settleAxes } from "../../../../web/src/plugins/page-types/data/axes"
 import {
   barPath,
   CHART_LOOK,
@@ -12,16 +12,16 @@ import {
   labelAreaOf,
   labelSizeAfter,
   rowOrder,
-} from "../../../../web/src/plugins/items/data/cartesian"
-import { type DataProps, DataPropsSchema } from "../../../../web/src/plugins/items/data/data"
-import { axesProps, toAxesDraft, toggleValue, withView } from "../../../../web/src/plugins/items/data/draft"
-import { chartMotions, cssPx, motionOf, motionState } from "../../../../web/src/plugins/items/data/motion"
-import { MAX_SLICES, pieLayout } from "../../../../web/src/plugins/items/data/pie"
-import { formatNumber, niceTicks } from "../../../../web/src/plugins/items/data/scale"
-import { scatterLayout } from "../../../../web/src/plugins/items/data/scatter"
-import { fitTable } from "../../../../web/src/plugins/items/data/size"
-import type { Table } from "../../../../web/src/plugins/items/data/table"
-import { cartesianTip, pieTip, scatterTip, seriesNames } from "../../../../web/src/plugins/items/data/tips"
+} from "../../../../web/src/plugins/page-types/data/cartesian"
+import { type DataProps, DataPropsSchema } from "../../../../web/src/plugins/page-types/data/data"
+import { axesProps, toAxesDraft, toggleValue, withView } from "../../../../web/src/plugins/page-types/data/draft"
+import { chartMotions, cssPx, motionOf, motionState } from "../../../../web/src/plugins/page-types/data/motion"
+import { MAX_SLICES, pieLayout } from "../../../../web/src/plugins/page-types/data/pie"
+import { formatNumber, niceTicks } from "../../../../web/src/plugins/page-types/data/scale"
+import { scatterLayout } from "../../../../web/src/plugins/page-types/data/scatter"
+import { fitTable } from "../../../../web/src/plugins/page-types/data/size"
+import type { Table } from "../../../../web/src/plugins/page-types/data/table"
+import { cartesianTip, pieTip, scatterTip, seriesNames } from "../../../../web/src/plugins/page-types/data/tips"
 
 const props = (p: Record<string, unknown>): DataProps => DataPropsSchema.parse(p)
 

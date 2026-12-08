@@ -1,7 +1,7 @@
-// データの編集の格子（items/data/grid.ts）の動き: 選んだセルを動かす・端で行を足す・打って入る・F2 で入る・行を挿す・消す・キーのコマンドを出すか
+// データの編集の格子（page-types/data/grid.ts）の動き: 選んだセルを動かす・端で行を足す・打って入る・F2 で入る・行を挿す・消す・キーのコマンドを出すか
 
 import { expect, test } from "bun:test"
-import { DATA_EDIT_DIALOG } from "../../../../web/src/plugins/items/data/data"
+import { DATA_EDIT_DIALOG } from "../../../../web/src/plugins/page-types/data/data"
 import {
   DATA_GRID_CANCEL,
   DATA_GRID_LEFT,
@@ -16,8 +16,8 @@ import {
   typed,
   withoutRow,
   withRowAt,
-} from "../../../../web/src/plugins/items/data/grid"
-import { MAX_ROWS } from "../../../../web/src/plugins/items/data/table"
+} from "../../../../web/src/plugins/page-types/data/grid"
+import { MAX_ROWS } from "../../../../web/src/plugins/page-types/data/table"
 
 const grid = (rows = 2): GridState =>
   startGrid(
