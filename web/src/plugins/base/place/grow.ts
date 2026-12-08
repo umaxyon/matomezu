@@ -164,6 +164,19 @@ export function slideOffsetOf(catalog: CoreCatalog, page: ItemPage): Point {
   return origin ? { x: origin.x * paper.w, y: origin.y * paper.h } : { x: 0, y: 0 }
 }
 
+// 点 p（紙の座標）がある印刷区画の列と行（紙の大きさ paper で区切る。左・上に外れていれば端の区画。within を渡せば、その数の列・行に収める）
+export function sheetAt(
+  p: Point,
+  paper: Size,
+  within?: { columns: number; rows: number },
+): { column: number; row: number } {
+  const at = (n: number, len: number, count: number) => Math.min(count - 1, Math.max(0, Math.floor(n / len)))
+  return {
+    column: at(p.x, paper.w, within?.columns ?? Number.POSITIVE_INFINITY),
+    row: at(p.y, paper.h, within?.rows ?? Number.POSITIVE_INFINITY),
+  }
+}
+
 // ページ page の広さ: 可変ページでなければ紙 1 枚。可変ページは、形とつなぐものの外枠が入るだけ印刷区画を並べた広さ
 // （spare なら右・下へ増やす向きに空きの印刷区画を 1 つずつ足す。grow.ts の grownArea）
 export function pageArea(

@@ -12,7 +12,7 @@ import {
   blockWidthAfter,
 } from "../../../web/src/plugins/base/text/blocks"
 import { FULL_WIDTH } from "../../../web/src/plugins/base/text/caption-body"
-import { plainOf, richWidth, wrapRich } from "../../../web/src/plugins/base/text/rich"
+import { EMPTY_LINE, PLAIN_HEAD, plainOf, richWidth, wrapRich } from "../../../web/src/plugins/base/text/rich"
 import { textWidth } from "../../../web/src/plugins/base/text/text"
 import { TEXT_LOOK as L, PLACE_CAPTION } from "../../../web/src/plugins/base/text/text-fields"
 
@@ -29,8 +29,8 @@ const b = (id: string, text: string, align: "left" | "center" | "right" = "left"
 test("ブロックはどれも列の幅で折り返し、間に区切り線を引く。高さは行と区切り線の和", () => {
   const blocks = [b("a", "見出しが長くて一行に入らないときも折り返して全部見せる"), b("b", LONG)]
   const laid = blocksLayout(blocks, INNER, LEAST)
-  const a = wrapRich(blocks[0]?.text ?? "", INNER, L.body).length
-  const body = wrapRich(LONG, INNER, L.body).length
+  const a = wrapRich(blocks[0]?.text ?? "", INNER, L.body, "rich").length
+  const body = wrapRich(LONG, INNER, L.body, "rich").length
   expect(a).toBeGreaterThan(1)
   expect(laid.blocks.map(x => x.lines.length)).toEqual([a, body])
   expect(laid.rules).toEqual([a * L.line])
@@ -45,7 +45,7 @@ test("高さに収まらない分は、切れたブロックの最後の行に �
   const laid = blocksLayout(blocks, INNER, LEAST, 3 * L.line + 5)
   expect(laid.blocks.map(x => x.id)).toEqual(["a"])
   expect(laid.blocks[0]?.lines.length).toBe(3)
-  expect(plainOf(laid.blocks[0]?.lines[2] ?? []).endsWith("…")).toBe(true)
+  expect(plainOf(laid.blocks[0]?.lines[2] ?? EMPTY_LINE).endsWith("…")).toBe(true)
   expect(laid.rules).toEqual([])
   expect(laid.truncated).toEqual(["a", "b"])
   // 区切り線の下に 1 行も入らなければ、次のブロックも区切り線も出さない
@@ -78,16 +78,16 @@ test("1 行のブロックは列に収まらない分を … で切った 1 行�
     ["c", 1],
     ["d", 1],
   ])
-  expect(plainOf(laid.blocks[0]?.lines[0] ?? []).endsWith("…")).toBe(true)
-  expect(plainOf(laid.blocks[2]?.lines[0] ?? [])).toBe("上 下")
-  expect(laid.blocks[3]?.lines[0]).toEqual([{ text: "**上 下**", bold: false, color: null }])
+  expect(plainOf(laid.blocks[0]?.lines[0] ?? EMPTY_LINE).endsWith("…")).toBe(true)
+  expect(plainOf(laid.blocks[2]?.lines[0] ?? EMPTY_LINE)).toBe("上 下")
+  expect(laid.blocks[3]?.lines[0]?.runs).toEqual([{ text: "**上 下**", bold: false, marker: false, color: null }])
   expect(laid.height).toBe(4 * L.line + 3 * BLOCK_RULE)
   expect(laid.truncated).toEqual(["a"])
 })
 
 test("書いている間の空のブロックは空の行 1 つぶんの高さを取る", () => {
   const laid = blocksLayout([b("a", "上"), b("b", "")], INNER, LEAST)
-  expect(laid.blocks[1]?.lines).toEqual([[]])
+  expect(laid.blocks[1]?.lines).toEqual([EMPTY_LINE])
   expect(laid.height).toBe(2 * L.line + BLOCK_RULE)
   expect(blocksLayout([], INNER, LEAST).height).toBe(0)
 })
@@ -104,7 +104,11 @@ test("置いたときの幅は、最初のブロックの最初の行が 20 字�
   const long = "い".repeat(PLACE_CAPTION + 10)
   expect(blocksPlaceWidth([b("a", long)])).toBe(Math.ceil(textWidth("い".repeat(PLACE_CAPTION), L.body)))
   const bold = blocksPlaceWidth([b("a", "**太字**")])
-  expect(bold).toBe(Math.ceil(richWidth([{ text: "太字", bold: true, color: null }], L.body)))
+  expect(bold).toBe(
+    Math.ceil(
+      richWidth({ head: PLAIN_HEAD, runs: [{ text: "太字", bold: true, marker: false, color: null }] }, L.body),
+    ),
+  )
   expect(bold).toBeGreaterThanOrEqual(Math.ceil(textWidth("太字", L.body)))
 })
 

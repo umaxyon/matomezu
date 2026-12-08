@@ -1,13 +1,25 @@
-// slide プラグイン: ページの slide（背景・本体）に置く描画シェイプと、置く・動かす・大きさを変える・項目を変える・重ねを変える・消すアクション。
+// slide プラグイン: ページの slide（背景・本体）に置く描画シェイプと、置く・動かす・大きさを変える・項目を変える・重ねを変える・揃える・並べる・消すアクション。
 // 置き場はページの slide で、ページのタイプが選ぶ（タイプの slide.allowed）。描いて操作を受けるレイヤー（book-layers）と、そのコマンドとキーも持つ
 import { defineBuiltin } from "../../../plugin-api/builtin"
-import { SLIDE_MOVE, SLIDE_PLACE, SLIDE_REMOVE, SLIDE_REORDER, SLIDE_RESIZE, SLIDE_UPDATE } from "./actions"
+import {
+  SLIDE_ALIGN,
+  SLIDE_DISTRIBUTE,
+  SLIDE_MOVE,
+  SLIDE_PLACE,
+  SLIDE_REMOVE,
+  SLIDE_REORDER,
+  SLIDE_RESIZE,
+  SLIDE_SPACE,
+  SLIDE_UPDATE,
+} from "./actions"
 import { ON_SLIDE_CHECK } from "./check"
 import {
+  SLIDE_ALIGN_SELECTED,
   SLIDE_BACKWARD,
   SLIDE_COPY,
   SLIDE_CUT,
   SLIDE_DELETE,
+  SLIDE_DISTRIBUTE_SELECTED,
   SLIDE_DROP,
   SLIDE_DUPLICATE,
   SLIDE_EDIT,
@@ -39,7 +51,17 @@ export const SLIDE_PLUGIN = defineBuiltin(
   kit.plugin({
     items: [...SLIDE_ITEMS],
     tokens: [SLIDE_INK],
-    actions: [SLIDE_PLACE, SLIDE_MOVE, SLIDE_RESIZE, SLIDE_UPDATE, SLIDE_REORDER, SLIDE_REMOVE],
+    actions: [
+      SLIDE_PLACE,
+      SLIDE_MOVE,
+      SLIDE_RESIZE,
+      SLIDE_UPDATE,
+      SLIDE_REORDER,
+      SLIDE_ALIGN,
+      SLIDE_DISTRIBUTE,
+      SLIDE_SPACE,
+      SLIDE_REMOVE,
+    ],
     commands: [
       SLIDE_DROP,
       SLIDE_COPY,
@@ -58,6 +80,8 @@ export const SLIDE_PLUGIN = defineBuiltin(
       SLIDE_FORWARD,
       SLIDE_BACKWARD,
       SLIDE_TO_BACK,
+      SLIDE_ALIGN_SELECTED,
+      SLIDE_DISTRIBUTE_SELECTED,
     ],
     keys: SLIDE_KEYS,
     keyScopes: [SLIDE_KEY_SCOPE, SLIDE_TEXT_KEY_SCOPE],
@@ -79,6 +103,9 @@ declare module "../../../core/catalog" {
     "@matomezu/slide:slide-resize": typeof SLIDE_RESIZE
     "@matomezu/slide:slide-update": typeof SLIDE_UPDATE
     "@matomezu/slide:slide-reorder": typeof SLIDE_REORDER
+    "@matomezu/slide:slide-align": typeof SLIDE_ALIGN
+    "@matomezu/slide:slide-distribute": typeof SLIDE_DISTRIBUTE
+    "@matomezu/slide:slide-space": typeof SLIDE_SPACE
     "@matomezu/slide:slide-remove": typeof SLIDE_REMOVE
   }
   interface CommandTable {
@@ -99,6 +126,8 @@ declare module "../../../core/catalog" {
     "@matomezu/slide:slide-forward": typeof SLIDE_FORWARD
     "@matomezu/slide:slide-backward": typeof SLIDE_BACKWARD
     "@matomezu/slide:slide-to-back": typeof SLIDE_TO_BACK
+    "@matomezu/slide:slide-align": typeof SLIDE_ALIGN_SELECTED
+    "@matomezu/slide:slide-distribute": typeof SLIDE_DISTRIBUTE_SELECTED
   }
   interface KeyScopeTable {
     "@matomezu/slide:slide": typeof SLIDE_KEY_SCOPE // slide のレイヤーで操作している間のキー
