@@ -313,6 +313,23 @@ export function shownLayout(
   return skipped
 }
 
+// UI マッピングのうち、置いたウィジェットとダイアログのビューが開くスロットとメニューだけを残した物（根を置き換えた UI マッピングから、届かなくなった物を落とす）
+export function onlyOpened(layout: LayoutDef, plugins: readonly Plugin[], ui: UiCatalog): LayoutDef {
+  const named = {
+    screens: new Set(plugins.flatMap(p => (p.screens ?? []).map(s => s.id))),
+    screenArrangements: new Set(plugins.flatMap(p => (p.screenArrangements ?? []).map(s => s.id))),
+  }
+  const open = opened(layout, ui.widgets, named, [...ui.dialogSlots.values()].flat())
+  const keep = <T>(of: Record<string, T> | undefined, by: ReadonlySet<string>) =>
+    Object.fromEntries(Object.entries(of ?? {}).filter(([k]) => by.has(k)))
+  return {
+    ...layout,
+    slots: keep(layout.slots as Record<string, readonly string[]>, open.slots),
+    menus: keep(layout.menus as Record<string, readonly MenuItem[]>, open.menus),
+    contextMenus: keep(layout.contextMenus as Record<string, readonly unknown[]> | undefined, open.contextMenus),
+  }
+}
+
 export const menuCommands = (item: MenuItem): readonly MenuCommandId[] =>
   typeof item === "string" ? [item] : item.either
 

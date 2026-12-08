@@ -149,7 +149,7 @@ func TestTheLANScreenPassesOnlyTheScreen(t *testing.T) {
 		if !found {
 			method, path = "GET", pattern
 		}
-		path = strings.NewReplacer("{id}", "x", "{file}", "x", "{page}", "x", "{asset}", "x", "{n}", "0").Replace(path)
+		path = strings.NewReplacer("{id}", "x", "{file}", "x", "{page}", "x", "{asset}", "x", "{n}", "0", "{shot}", "x").Replace(path)
 		if strings.Contains(path, "{") {
 			t.Fatalf("give a value to the wildcard of %s", pattern)
 		}
@@ -173,6 +173,12 @@ func TestTheLANScreenPassesOnlyTheScreen(t *testing.T) {
 	headers := map[string]string{"Cookie": cookie, "Content-Type": "application/json", "Origin": url}
 	if code, body, _ := lanDo(t, c, "POST", url+"/api/screen/code", "", `{}`, headers); code != 403 || !strings.Contains(body, "visitor-refused") {
 		t.Errorf("a user key on the LAN screen = %d %s; want visitor-refused", code, body)
+	}
+	// 裏窓の役の鍵は、LAN の画面の入口では通さない
+	if drawKey, _, ok := l.cookies.RedeemDraw(l.cookies.NewDrawCode("x")); !ok {
+		t.Fatal("the draw code")
+	} else if code, _, _ := lanDo(t, c, "GET", url+"/api/data", "", "", map[string]string{"Cookie": "matomezu-" + strconv.Itoa(s.Screen.Port) + "=" + drawKey}); code == 200 {
+		t.Errorf("a draw key on the LAN screen = %d", code)
 	}
 	for name, h := range map[string]struct{ host, origin string }{
 		"another name": {"evil.example:" + strconv.Itoa(s.Screen.Port), ""},

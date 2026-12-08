@@ -15,6 +15,8 @@ import (
 	"math"
 	"net/http"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	xdraw "golang.org/x/image/draw"
@@ -23,7 +25,7 @@ import (
 
 const (
 	// aiImageEdge・aiImagePixels は、AI に渡す画像の長い辺（px）と画素の数の上限（どの AI にも同じ、matomezu の決まった上限。細かな字が読め、1 枚が重くなりすぎない大きさ）
-	aiImageEdge   = 1568
+	aiImageEdge   = aiwire.AIImageEdge
 	aiImagePixels = 1568 * 28 * 28
 	// aiImageBytes は、そのまま渡す画像のバイト数の上限（base64 にして 5MB に収まる）
 	aiImageBytes = 3_750_000
@@ -53,19 +55,27 @@ func (o Options) aiPageImage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no such page", http.StatusNotFound)
 		return
 	}
+	area, scale, ok := drawArgsOf(r)
+	if !ok {
+		http.Error(w, "bad area or scale", http.StatusBadRequest)
+		return
+	}
+	if area != nil && (area.W*scale > aiImageEdge || area.H*scale > aiImageEdge) {
+		writeJSON(w, aiImage{Reason: aiwire.ImageTooLarge})
+		return
+	}
 	used, err := o.Hub.engine.AssetsInUse([]json.RawMessage{page}, nil, nil, nil)
 	switch {
 	case err != nil:
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
-	case !used.Sure:
-		writeJSON(w, aiImage{Reason: aiwire.ImageUnsure})
-		return
-	case len(used.IDs) == 0:
-		writeJSON(w, aiImage{Reason: aiwire.ImageNone})
-		return
-	case len(used.IDs) > 1:
-		writeJSON(w, aiImage{Reason: aiwire.ImageSeveral})
+	// 範囲を名指さず、画像を 1 つ見せるページ（画像のページ）は、その画像を渡す。ほかは描いて渡す
+	case area != nil || !used.Sure || len(used.IDs) != 1:
+		var head struct {
+			ID string `json:"id"`
+		}
+		_ = json.Unmarshal(page, &head)
+		writeJSON(w, o.drawPage(r.Context(), head.ID, area, scale))
 		return
 	}
 	a, err := o.Hub.Asset(used.IDs[0])
@@ -78,6 +88,39 @@ func (o Options) aiPageImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, imageForAI(a.Mime, a.Width, a.Height, a.Bytes))
+}
+
+// drawArgsOf は、頼みの area（x,y,w,h。px）と scale（無ければ 1）。どちらも数で、area の幅と高さと scale は正、scale は上限まで
+func drawArgsOf(r *http.Request) (*DrawArea, float64, bool) {
+	q := r.URL.Query()
+	scale := 1.0
+	if s := q.Get("scale"); s != "" {
+		v, err := strconv.ParseFloat(s, 64)
+		if err != nil || !(v > 0) || v > drawMaxScale {
+			return nil, 0, false
+		}
+		scale = v
+	}
+	a := q.Get("area")
+	if a == "" {
+		return nil, scale, q.Get("scale") == ""
+	}
+	parts := strings.Split(a, ",")
+	if len(parts) != 4 {
+		return nil, 0, false
+	}
+	var n [4]float64
+	for i, p := range parts {
+		v, err := strconv.ParseFloat(p, 64)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+			return nil, 0, false
+		}
+		n[i] = v
+	}
+	if !(n[2] > 0) || !(n[3] > 0) {
+		return nil, 0, false
+	}
+	return &DrawArea{X: n[0], Y: n[1], W: n[2], H: n[3]}, scale, true
 }
 
 // aiAssetImage は、AI が読めるページかレコードが指すアセット（画像の id）の画像を AI に渡す形で答える口。どれからも指されない物は無い物とする（404）

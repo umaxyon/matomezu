@@ -1,9 +1,9 @@
-// スクリーン「用語提案」を描く: 帯（題・道具の切り替え・閉じる）の下に、左は確認待ちの語の一覧（古い順。同じ提案の語を、課題の題と全部採用のボタンの下にまとめる）、右は選んだ語（ProposalDetail.tsx）。
+// スクリーン「用語提案」を描く: 帯（題・道具の切り替え・閉じる）の下に、左は確認待ちの語の一覧（古い順。同じ提案の語を、課題の題と全部採用のボタンの下にまとめる）、右は選んだ語（ProposalDetail.tsx）。確認待ちが無ければ、その旨と用語集を開くリンク（用語集が Off なら出さない）。
 // 選んだ語が決まって一覧から消えると、その場所に来た次の語を選ぶ（末尾だったら 1 つ前）。
 // そうして語が入れ替わった直後と、AI が相談に答えた直後は、右を押せなくする（二度押しの 2 回目で、次の語まで決めないため）
 import { useEffect, useState } from "react"
 import { useActions, useAllowedOn, useMessages, useRecords, useScreen, useScreens } from "../../../../plugin-api/ui"
-import { ActionButton, EmojiText, IconButton, ToolSwitch } from "../../../base/ui"
+import { ActionButton, EmojiText, IconButton, ToolSwitch, useShowBook } from "../../../base/ui"
 import { ADOPT_ALL_DIALOG } from "../dialogs"
 import { kit } from "../kit"
 import { consulting, TERM_PROPOSAL, type TermProposal, waitingItems, wordOf } from "../proposal"
@@ -13,7 +13,7 @@ import { ConsultingBand } from "./Consults"
 import { type DetailMode, ProposalDetail } from "./ProposalDetail"
 import { ChangeBadge, SourceFace } from "./ProposalMarks"
 import styles from "./ProposalsScreen.module.css"
-import { useGlossaryOf } from "./use-glossary"
+import { useGlossaryPageOf } from "./use-glossary"
 
 // 語が入れ替わってから、右を押せなくしておく時間（ミリ秒。ダブルクリックの間隔）
 const PAUSE_MS = 500
@@ -37,7 +37,8 @@ export function ProposalsScreen() {
   const t = useMessages(kit)
   const { project } = useScreen(TERM_PROPOSALS_SCREEN).props
   const { close } = useScreens()
-  const page = useGlossaryOf(project)
+  const { book, page } = useGlossaryPageOf(project)
+  const shower = useShowBook()
   const rows = waitingItems(useRecords(TERM_PROPOSAL.id, { where: [{ key: "project", eq: project }] })).map(r => ({
     ...r,
     key: `${r.proposal.id}:${r.item.id}`,
@@ -156,7 +157,15 @@ export function ProposalsScreen() {
           </div>
         </div>
       ) : (
-        <p className={styles.none}>{t("Nothing to decide")}</p>
+        <div className={styles.none}>
+          <p className={styles.noneText}>{t("Nothing to decide")}</p>
+          {/* 決め終えたあと、用語集へ移るため。用語集が Off（隠しページ）なら出さない */}
+          {book !== undefined && page !== undefined && (
+            <button type="button" className={styles.link} onClick={() => shower.full(book, page.id)}>
+              {t("Project glossary")}
+            </button>
+          )}
+        </div>
       )}
     </div>
   )
