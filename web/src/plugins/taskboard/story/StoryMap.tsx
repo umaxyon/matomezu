@@ -7,8 +7,9 @@
 // 右の枠の入力Formを変えて離れたときに初めて足す（番号が決まる）。選びを外すと、何も足さずに消える（動かす・矢印・ボードへは無い）
 // 動かす・矢印を引く・外すは、行えるストーリーにだけ始めさせ、断られたら下の帯の上に出す
 import { type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { useActions, useAllowedOn, useAllowedOnRecords, useMessages } from "../../../plugin-api/ui"
+import { Slot, useActions, useAllowedOn, useAllowedOnRecords, useMessages } from "../../../plugin-api/ui"
 import {
+  BarButton,
   type DragEdge,
   IconButton,
   NO_DRAG_EDGE,
@@ -18,10 +19,10 @@ import {
   SplitHandle,
   usePointerDrag,
 } from "../../base/ui"
+import { STORY_MAP_FOOTER } from "../board/slots"
 import { FitIcon, MinusIcon, PlusIcon } from "../icons"
 import { kit } from "../kit"
 import type { Project } from "../project"
-import { ReleaseNotesButton } from "../release-notes/ReleaseNotesButton"
 import type { Ticket } from "../ticket"
 import { STORY_ADD, STORY_LINK, STORY_UNLINK, STORY_UPDATE } from "./actions"
 import {
@@ -379,12 +380,12 @@ export function StoryMap({
       <div className={styles.footer}>
         {/* ビジターの窓では出さない */}
         {canAdd || !adding.hidden ? (
-          <button type="button" className={styles.footerButton} disabled={!canAdd || !freeCell} onClick={add}>
+          <BarButton disabled={!canAdd || !freeCell} onClick={add}>
             <PlusIcon />
             {t("Story")}
-          </button>
+          </BarButton>
         ) : null}
-        <ReleaseNotesButton project={project.id} className={styles.footerButton} />
+        <Slot name={STORY_MAP_FOOTER} props={{ project: project.id }} />
         <span className={styles.spacer} />
         <IconButton small label={t("Zoom out")} disabled={zoom <= ZOOM_MIN} onClick={() => setZoom(z => zoomed(z, -1))}>
           <MinusIcon />
