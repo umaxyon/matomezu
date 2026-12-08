@@ -221,6 +221,7 @@ const FRAMES = [
   "book-new/useCreateBook.tsx",
   "context-menu/ContextMenuHost.tsx",
   "dialog-host/DialogHost.tsx",
+  "draw-page/ui.tsx",
   "left-side-panel/LeftSidePanel.tsx",
   "left-side-panel/hooks.tsx",
   "library/open-from.ts",

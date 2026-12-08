@@ -28,6 +28,7 @@ import { defineWidget } from "../../../ui/layout"
 import { useLayout, useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { NOT_AWAY, StandAt, useStandAway } from "../stand/anchors"
+import { STAND_LAYER_SELECTOR } from "../stand/layer"
 import { onPressAnywhere } from "../utils/iframes"
 import { KEEP_INSIDE } from "../utils/keep-inside"
 import { type PlaceInSlot, placeIn } from "../utils/place-in"
@@ -224,7 +225,7 @@ function Corner({ corners, group }: { corners: Corners; group: readonly PlacedCo
   }, [away, many, hide])
   useLayoutEffect(() => {
     const el = bubble.current
-    const layer = el?.closest("[data-stand-layer]")
+    const layer = el?.closest(STAND_LAYER_SELECTOR)
     if (!open || below || !el || !layer) return
     const box = el.getBoundingClientRect()
     if (box.top - layer.getBoundingClientRect().top < box.height) setBelow(true)

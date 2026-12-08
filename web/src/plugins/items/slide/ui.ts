@@ -42,6 +42,7 @@ export const SLIDE_UI = definePluginUi(SLIDE_PLUGIN, {
   widgets: [SLIDE_LAYER, SLIDE_SHEET],
   commandIcons: {
     [SLIDE_PASTE_AT.id]: MENU_ICONS.paste,
+    [kit.name("slide-edit")]: MENU_ICONS.settings,
     [kit.name("slide-cut")]: MENU_ICONS.cut,
     [kit.name("slide-copy")]: MENU_ICONS.copy,
     [kit.name("slide-duplicate")]: MENU_ICONS.duplicate,

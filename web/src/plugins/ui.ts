@@ -1,5 +1,5 @@
 // ビルトインプラグインの一覧（画面のあるインスタンス用。どのプラグインにも見た目を結んだもの）と、それを渡したインスタンスの既定の UI マッピング
-import { defineLayout } from "../plugin-api/ui"
+import { defineLayout, type LayoutDef } from "../plugin-api/ui"
 import { BASE_UI } from "./base/ui"
 import { CONTROL_CENTER_UI } from "./control-center/ui"
 import { EMOJI_UI } from "./emoji/ui"
@@ -118,6 +118,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:book-content",
       "@matomezu/base:reference-layer",
       "@matomezu/base:bird-tool-layer",
+      "@matomezu/project-glossary:term-tool-layer",
       "@matomezu/base:stand-layer",
       "@matomezu/base:note-layer",
       "@matomezu/base:mark-layer",
@@ -127,6 +128,7 @@ export const DEFAULT_LAYOUT = defineLayout({
     ],
     "@matomezu/base:screen-layers": [
       "@matomezu/base:bird-tool-layer",
+      "@matomezu/project-glossary:term-tool-layer",
       "@matomezu/base:stand-layer",
       "@matomezu/base:note-layer",
     ],
@@ -332,6 +334,8 @@ export const DEFAULT_LAYOUT = defineLayout({
     ],
     "@matomezu/slide:slide-context": ["@matomezu/slide:slide-paste-at"],
     "@matomezu/slide:item-context": [
+      "@matomezu/slide:slide-edit",
+      "-",
       "@matomezu/slide:slide-cut",
       "@matomezu/slide:slide-copy",
       "@matomezu/slide:slide-paste-at",
@@ -366,6 +370,13 @@ export const UNKNOWN_BROWSER_LAYOUT = defineLayout({
   slots: { root: ["@matomezu/base:open-guide"] },
   menus: {},
 })
+
+// 裏窓（AI に頼まれてページを描くために常駐が見えない形で起こしたブラウザの窓）の UI マッピング: 画面の UI マッピング placed の根を、描くページだけにする。
+// 押す人がいないので、ページのメニューの共通の行は置かない（描くページから届かなくなった物は、画面の入口が落とす。ui/layout の onlyOpened）
+export function drawPageLayout(placed: LayoutDef): LayoutDef {
+  const { pageMenu: _, ...rest } = placed
+  return { ...rest, id: "draw-page", slots: { ...placed.slots, root: ["@matomezu/base:draw-page"] } }
+}
 
 // 画面が起動を止めたとき（ホストが足した追加プラグインのどれかを組めない）の UI マッピング: 根に起動エラーの画面だけを置く
 export const STARTUP_ERROR_LAYOUT = defineLayout({

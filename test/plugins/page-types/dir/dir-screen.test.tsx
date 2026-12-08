@@ -78,12 +78,13 @@ test("ページタブの＋でディレクトリ構成図を選ぶとダイア�
   expect(rowNames()).toEqual(["proj"])
 })
 
-test("道具の組は鉛筆・ハンド・鳥（初めは鉛筆）", () => {
+test("道具の組は鉛筆・ハンド・鳥・用語（初めは鉛筆）", () => {
   const { store } = setup()
   expect(toolsIn(store.catalog.core, "@matomezu/dir:dir")).toEqual([
     "@matomezu/dir:pencil",
     "@matomezu/base:hand",
     "@matomezu/base:bird",
+    "@matomezu/project-glossary:term-lookup",
   ])
 })
 

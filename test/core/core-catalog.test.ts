@@ -410,12 +410,14 @@ test("スパンを付けられるフィールド（annotations.texts）がタイ
   ])
 })
 
-test("図面とフローチャートは、同じ紙の道具の組（選択・ハンド・鳥）を名指す", () => {
-  const toolsOf = (type: string) => {
-    const set = pageTypeOf(type).tools
-    return BUILTIN_PARTS.toolSets.find(s => s.id === set)!.tools
-  }
-  const set = ["@matomezu/base:select", "@matomezu/base:hand", "@matomezu/base:bird"]
+test("図面とフローチャートは、同じ紙の道具の組（選択・ハンド。どの組にも入る鳥と用語の道具が後ろに入る）を名指す", () => {
+  const toolsOf = (type: string) => CORE_CATALOG.toolSets.get(pageTypeOf(type).tools!)!.tools
+  const set = [
+    "@matomezu/base:select",
+    "@matomezu/base:hand",
+    "@matomezu/base:bird",
+    "@matomezu/project-glossary:term-lookup",
+  ]
   expect(toolsOf("@matomezu/drawing:drawing")).toEqual(set)
   expect(toolsOf("@matomezu/flowchart:flowchart")).toEqual(set)
   const setOf = (type: string) => pageTypeOf(type).tools
@@ -437,6 +439,34 @@ test("道具の組に無い道具を並べたら E032、道具の無い組は E0
     "E008 pageType @matomezu/tree:tree: unknown toolSet @matomezu/tree:none",
     "E032 toolSet @matomezu/paper:paper: unknown tool @matomezu/base:pencil",
     "E033 toolSet @matomezu/paper:empty: has no tools",
+  ])
+})
+
+test("道具は joins で入る組を名乗る: どの組にも（every）か、名指した組の、組が並べた道具の後ろに入る。組が並べた道具は二度入れず（組が並べた数は ownTools）、無い組を名指しても断らない", () => {
+  const bird = BUILTIN_PARTS.tools.find(t => t.id === "@matomezu/base:bird")!
+  const pen = { id: "@ex/t:pen", title: bird.title, joins: ["@matomezu/tree:tree", "@ex/t:nowhere"] }
+  // 組が並べた道具だけの組（BUILTIN_PARTS の組は、名乗った道具を足したあと）。紙の組だけは鳥を自分で並べる
+  const joined = new Set(BUILTIN_PARTS.tools.filter(t => t.joins !== undefined).map(t => t.id))
+  const own = BUILTIN_PARTS.toolSets.map(s => {
+    const tools = s.tools.filter(t => !joined.has(t))
+    return { ...s, tools: s.id === "@matomezu/paper:paper" ? [...tools, bird.id] : tools }
+  })
+  const named = own.find(s => s.id === "@matomezu/paper:paper")!
+  const catalog = buildCoreCatalog({ ...BUILTIN_PARTS, tools: [...BUILTIN_PARTS.tools, pen], toolSets: own })
+  const toolsOf = (set: string) => catalog.toolSets.get(set)!.tools
+  expect(toolsOf("@matomezu/tree:tree").slice(-3)).toEqual([
+    "@matomezu/base:bird",
+    "@matomezu/project-glossary:term-lookup",
+    "@ex/t:pen",
+  ])
+  expect(toolsOf("@matomezu/paper:paper")).toEqual([...named.tools, "@matomezu/project-glossary:term-lookup"])
+  // 組が自分で並べた道具の数（右プレスメニューが組の初めの道具を鳥の左に置くのに使う）は、名乗った道具を組が並べても数える
+  expect(catalog.ownTools.get("@matomezu/paper:paper")).toBe(named.tools.length)
+  expect(catalog.ownTools.get("@matomezu/tree:tree")).toBe(own.find(s => s.id === "@matomezu/tree:tree")!.tools.length)
+  expect(toolsOf("@matomezu/base:select-bird")).toEqual([
+    "@matomezu/base:select",
+    "@matomezu/base:bird",
+    "@matomezu/project-glossary:term-lookup",
   ])
 })
 
