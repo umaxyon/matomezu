@@ -9,12 +9,14 @@ import {
   bodyText,
   ColorSchema,
   type MinimapMark,
+  NOT_TRUNCATED,
   OUTLINE_RULES,
   type Outline,
   type OutlineForm,
   outlineMinimapMark,
 } from "../../base"
 import { kit } from "./kit"
+import { textFitSize } from "./text-fit"
 
 // slide に置ける形・slide の上で回せる形のケイパビリティ
 export const ON_SLIDE = kit.name("on-slide")
@@ -193,6 +195,16 @@ export const TEXT_FRAME = kit.defineShape({
   tokens: [],
   size: TEXT_FRAME_SIZE,
   min: MIN,
+  // 大きさを書かずに置いた文字枠は字に寄せる（幅だけ書けば、その幅で折り返した高さ）
+  sizeOf: item =>
+    item.w !== undefined && item.h !== undefined
+      ? { w: item.w, h: item.h }
+      : textFitSize(item.props.text, item.props, item.w ?? null),
+  // 字が枠の高さに収まらなければ、切れた所（字）と、今の幅で全部を出す高さ
+  truncatedOf: (item, size) => {
+    const need = textFitSize(item.props.text, item.props, size.w).h
+    return need > size.h + 1 ? { parts: ["text"], h: need } : NOT_TRUNCATED
+  },
   // ミニマップには箱のある文字枠だけを、箱の外形で描く
   minimap: (item, r): MinimapMark[] =>
     item.props.box ? [outlineMinimapMark(textBoxOutline({ ...item.props, box: item.props.box }, r), r)] : [],

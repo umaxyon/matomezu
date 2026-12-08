@@ -5,7 +5,7 @@ import { pagesOf } from "../../../../web/src/core/book"
 import { HOME_ID } from "../../../../web/src/core/folders"
 import { NO_PAPER } from "../../../../web/src/core/stage"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
-import { createBookIn } from "../../../../web/src/plugins/base"
+import { createBookIn, slideAiTruncated } from "../../../../web/src/plugins/base"
 import {
   SLIDE_MOVE,
   SLIDE_PLACE,
@@ -15,6 +15,7 @@ import {
   SLIDE_UPDATE,
 } from "../../../../web/src/plugins/items/slide/actions"
 import { SLIDE_DROP, SLIDE_SET } from "../../../../web/src/plugins/items/slide/commands"
+import { textFitSize } from "../../../../web/src/plugins/items/slide/text-fit"
 import { createMatomezu } from "../../../../web/src/store/create"
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../../../lineup"
 import { newStore, sequence } from "../../../support"
@@ -58,7 +59,13 @@ function setup() {
   const slide = () =>
     pagesOf(instance.state.getState().books[book]!)[0] as { id: string; slide?: Record<string, unknown>[] }
   const page = slide()?.id as string
-  return { perform, page, slide: () => slide()?.slide ?? [] }
+  return {
+    perform,
+    page,
+    slide: () => slide()?.slide ?? [],
+    catalog: instance.catalog.core,
+    pageNow: () => slide() as never,
+  }
 }
 
 test("置いた物は書いたとおりの位置に残り、押し合わず、紙の外でもよい", () => {
@@ -234,4 +241,30 @@ test("落としたか貼ったファイルの置く所が紙の上に無けれ�
   expect(ran).toBe(true)
   const slide = (pagesOf(store.state.getState().books.b1!)[0]!.slide ?? []) as unknown as { x: number; y: number }[]
   expect(slide.map(s => ({ x: s.x, y: s.y }))).toEqual([{ x: 30, y: 0 }])
+})
+
+test("文字枠を大きさを書かずに置けば字に寄せ、幅だけ書けばその幅で折り返した高さになる（箱があれば余白と枠も足す）", () => {
+  const s = setup()
+  const props = { text: "あいうえお かきくけこ", fontSize: 20, box: { fill: "#3366cc" } }
+  const fit = textFitSize(props.text, { fontSize: 20, box: { fill: "#3366cc" } }, null)
+  s.perform(SLIDE_PLACE.id, { item: TEXT, props }, { page: s.page })
+  expect(s.slide()[0]).toMatchObject({ w: fit.w, h: fit.h })
+  const wrapped = textFitSize(props.text, { fontSize: 20, box: { fill: "#3366cc" } }, 80)
+  s.perform(SLIDE_PLACE.id, { item: TEXT, w: 80, props }, { page: s.page })
+  expect(s.slide()[1]).toMatchObject({ w: 80, h: wrapped.h })
+  expect(wrapped.h).toBeGreaterThan(fit.h)
+})
+
+test("文字枠の字が高さに収まらなければ AI に切れを見せ、添えた大きさの変え方で直すと切れが無くなる", () => {
+  const s = setup()
+  s.perform(
+    SLIDE_PLACE.id,
+    { item: TEXT, w: 80, h: 30, props: { text: "あいうえお かきくけこ さしすせそ", fontSize: 20 } },
+    { page: s.page },
+  )
+  const [cut] = slideAiTruncated(s.catalog, s.pageNow())
+  const fix = cut?.fixes?.[0]
+  expect(fix?.action).toBe(SLIDE_RESIZE.id)
+  expect(s.perform(SLIDE_RESIZE.id, fix?.args ?? {}, { page: s.page }).ok).toBe(true)
+  expect(slideAiTruncated(s.catalog, s.pageNow())).toEqual([])
 })
