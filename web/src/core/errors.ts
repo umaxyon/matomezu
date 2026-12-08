@@ -35,6 +35,7 @@ export const ERRORS = {
   E041: "controlCenter {id}: unknown action {ref}",
   E042: "pageType {id}: slide has {ref}, which is not a shape item",
   E067: "action {id}: cancelsJoinRequest is named by {other} too",
+  E068: "theme {id}: markerColor {color} is not #rrggbb",
   E044: "action {id}: runsWhenAIJoins {role} is named by {other} too",
   E070: "action {id}: runsWhenAIEnds is named by {other} too",
   E071: "key {key} for {command}: neither its plugin nor the core has key scope {scope}",
@@ -221,7 +222,6 @@ export const ERRORS = {
   E429: "the server could not update matomezu: {status}",
   E430: "the server could not read the log of the update: {status}",
   E431: "this window cannot download files",
-  E432: "theme {id}: markerColor {color} is not #rrggbb",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

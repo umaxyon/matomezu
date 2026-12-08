@@ -17,10 +17,10 @@ export const MARKER_COLOR = "#ffe14d"
 const MARKER_VAR = "--text-marker"
 export const MARKER_BACKGROUND = `linear-gradient(transparent 55%, color-mix(in srgb, var(${MARKER_VAR}, ${MARKER_COLOR}) 75%, transparent) 55%)`
 
-// テーマの markerColor が #rrggbb か（E432）。台帳アセンブルのときの確かめ
+// テーマの markerColor が #rrggbb か（E068）。台帳アセンブルのときの確かめ
 export const THEME_MARKER_COLOR_CHECK: CatalogCheckDef = catalog =>
   [...catalog.themes.values()].flatMap(t =>
-    t.markerColor === undefined || HEX.test(t.markerColor) ? [] : [problem("E432", { id: t.id, color: t.markerColor })],
+    t.markerColor === undefined || HEX.test(t.markerColor) ? [] : [problem("E068", { id: t.id, color: t.markerColor })],
   )
 
 // ページ page のマーカーの色: テーマの markerColor か、既定の黄色

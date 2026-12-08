@@ -172,7 +172,7 @@ test("テーマの textColors の色が #rrggbb でなければ E038（base の�
   expect(found.map(p => p.code)).toEqual(["E038"])
 })
 
-test("テーマの markerColor が #rrggbb でなければ E432（base の台帳アセンブルのときの確かめ）", () => {
+test("テーマの markerColor が #rrggbb でなければ E068（base の台帳アセンブルのときの確かめ）", () => {
   const plugins = (BUILTIN as readonly Plugin[]).map(p =>
     p.id === "@matomezu/base"
       ? {
@@ -187,7 +187,7 @@ test("テーマの markerColor が #rrggbb でなければ E432（base の台帳
   } catch (e) {
     found = (e as { details?: { code: string }[] }).details ?? []
   }
-  expect(found.map(p => p.code)).toEqual(["E432"])
+  expect(found.map(p => p.code)).toEqual(["E068"])
 })
 
 test("テーマの textColors が機能台帳に無い文字の色を名指したら W014 を残し、台帳アセンブルは止めない（base の台帳アセンブルのときの確かめ）", () => {
