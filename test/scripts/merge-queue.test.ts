@@ -276,6 +276,8 @@ test("表のファイルを、テストが流すコードが読まない", () =>
       "test/plugins/page-types/dir/dir-screen.test.tsx README.md",
       // README.md はディレクトリ構成図の作例の中の名前
       "web/src/plugins/page-types/dir/examples.ts README.md",
+      // glossary.md は用語集をエクスポートするファイルの名前
+      "web/src/plugins/page-types/project-glossary/messages.ts glossary.md",
       // 会話の記録の文字の形
       "test/scripts/relay-log-claude.test.ts CLAUDE.md",
       // 規約の md の名前を、コメントで指すだけ
