@@ -15,8 +15,11 @@ export { NO_TOOL_PLACE }
 // 道具が押すのを受ける所（ステージのビューか、スクリーン）。レイヤーの中の要素から closest で探す
 export const TOOL_VIEW = "[data-stage], [data-screen]"
 
-// 道具が受けない所（スタンドのレイヤーの中。スタンド・吹き出しはいつもどおり押せる）
-export const STAND_LAYER = "[data-stand-layer]"
+// ビューの操作の所（ペインの切り替えのツールバーなど）
+const CONTROL = "button, a[href], [role=toolbar]"
+
+// 要素 el が、道具の間もいつもどおり押せる操作（ボタン・リンク・ツールバー）の中か
+export const pressesControl = (el: Element): boolean => el.closest(CONTROL) !== null
 
 // 開いた所の今の道具が tool の間だけ children を描く
 export function WhileTool({ tool, children }: { tool: string; children: ReactNode }) {
@@ -34,9 +37,12 @@ export function useToolPlace(): ToolPlace | typeof NO_TOOL_PLACE {
   return useToolPlaceAt(place ? openedAt(place) : null)
 }
 
-// ビュー view に CSS のクラス held（道具のカーソルなど）を付け、view と、その中の知らせた iframe の文書（あとから知らせた物にも）で listen を行う。
-// iframe の文書にはステージの CSS が届かないので、view のカーソルを写す。返した関数で外す
-export function onToolView(view: Element, held: string, listen: (at: EventTarget) => () => void): () => void {
+// 要素 inside を含むビュー（ステージのビューか、道具を使うスクリーン）に CSS のクラス held（道具のカーソルなど）を付け、
+// ビューと、その中の知らせた iframe の文書（あとから知らせた物にも）で listen を行う（初めはビュー）。
+// iframe の文書にはステージの CSS が届かないので、ビューのカーソルを写す。返した関数で外す。ビューの外なら何もしない
+export function onToolView(inside: Element, held: string, listen: (at: Element | Document) => () => void): () => void {
+  const view = inside.closest(TOOL_VIEW)
+  if (!view) return () => {}
   const unlisten = listen(view)
   view.classList.add(held)
   const cursor = getComputedStyle(view).cursor

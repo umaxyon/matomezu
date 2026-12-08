@@ -232,9 +232,8 @@ function Picker({ last }: { last: { current: Point | null } }) {
     // ミニマップは道具と一緒に出す（道具を並べない所では出さない）
     const card = picks.length > 0 && opened && minimapShown(catalog, opened, told) ? MAP_CARD : NO_MAP
     const view = { w: window.innerWidth, h: window.innerHeight }
-    // 組が並べた道具の数（どの組にも入る道具は、組の道具の後ろに足されている）
-    const joined = picks.findIndex(tool => toolDef(catalog, tool).joins !== undefined)
-    const tools = { n: picks.length, own: joined === -1 ? picks.length : joined }
+    // 組が自分で並べた道具の数（残りは joins で入った道具）
+    const tools = { n: picks.length, own: (set ? catalog.ownTools.get(set) : undefined) ?? picks.length }
     return { at, layout: pickerLayout(at, tools, buttons.length, card, view) }
   }, [place])
 

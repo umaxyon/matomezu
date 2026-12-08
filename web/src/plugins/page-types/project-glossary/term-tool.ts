@@ -44,11 +44,14 @@ export function projectAt(
 const glossaryShown = (library: Library, project: string): boolean =>
   backyardPageMetasIn(library, PROJECT_INFO_BACKYARD, { subject: PROJECT_SUBJECT, id: project }).some(isGlossaryPage)
 
+// 開いた所のプロジェクトを引くのに読むレコードの種類（チケットの workKey からプロジェクトを引く）
+export const TERM_TOOL_READS = [TICKET_SUBJECT]
+
 export const TERM_TOOL = kit.defineTool({
   id: "term-lookup",
   title: "Term tool",
   joins: EVERY_TOOL_SET,
-  readsSubjects: catalog => [TICKET_SUBJECT].filter(s => catalog.subjects.has(s)),
+  readsSubjects: catalog => TERM_TOOL_READS.filter(s => catalog.subjects.has(s)),
   usable: (place, { library, read }) => {
     const project = projectAt(book => backyardEntryIn(library, book), read, place)
     return project !== undefined && glossaryShown(library, project)

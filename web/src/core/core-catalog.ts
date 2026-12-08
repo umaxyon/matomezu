@@ -83,6 +83,7 @@ export type CoreCatalog = { readonly [K in CorePart]: ReadonlyMap<string, PartDe
   pageSchemas: ReadonlyMap<string, z.ZodObject> // ブックかバインダの中のページの形（タイプの id → 形）
   outermostPageSchemas: ReadonlyMap<string, z.ZodObject> // ブックの外のページ 1 枚の形（ステージエントリが持つ設定の項目の値も受ける）
   messageSets: ReadonlyMap<string, MessageSetDef> // 文言の組（土台の組を含む）
+  ownTools: ReadonlyMap<string, number> // 道具の組の id → 組が自分で並べた道具の数（並びの残りは joins で入った道具）
   languagePacks: ReadonlyMap<string, LanguagePackDef> // 言語パック（土台の言語を含む）
   messages: Messages // 文言の組と言語パックを重ねた、文言の鍵 → 言語ごとの訳
   languages: ReadonlyMap<Lang, string> // インスタンスで選べる言語 → 名前（土台の言語が先、あとはパックの順）
@@ -112,6 +113,7 @@ export function buildCoreCatalog(
   disabledPlugins: ReadonlySet<string> = new Set(),
 ): CoreCatalog {
   const parts = withJoinedTools(given)
+  const ownTools = new Map(given.toolSets.map(set => [set.id, set.tools.length]))
   const problems = checkCoreCatalog(parts)
   if (problems.length > 0) throw matomezuError(problem("E016", { count: problems.length }), problems)
   const pageSchemas = new Map(parts.pageTypes.map(t => [t.id, buildPageSchema(parts, t)]))
@@ -133,6 +135,7 @@ export function buildCoreCatalog(
       }),
     ),
     messageSets: byId(allMessages(parts)),
+    ownTools,
     languagePacks: byId(allLanguages(parts)),
     messages: mergeMessages(parts),
     languages: new Map(allLanguages(parts).map(p => [p.lang, p.name])),

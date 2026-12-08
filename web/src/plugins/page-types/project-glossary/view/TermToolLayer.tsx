@@ -8,20 +8,18 @@ import { useBackyardEntry, useRecordReader } from "../../../../plugin-api/ui"
 import {
   Bubble,
   type BubbleAt,
+  inStandLayer,
   NO_TOOL_PLACE,
-  onStageIframes,
   onToolView,
-  STAND_LAYER,
+  pressesControl,
   screenRect,
-  TOOL_VIEW,
   useHighlightRanges,
   useToolPlace,
   WhileTool,
 } from "../../../base/ui"
 import { NO_CATEGORY, type Term, termsOf } from "../glossary"
-import { TICKET_SUBJECT } from "../proposal"
 import { type TermFinder, termFinderOf } from "../term-spots"
-import { projectAt, TERM_TOOL } from "../term-tool"
+import { projectAt, TERM_TOOL, TERM_TOOL_READS } from "../term-tool"
 import { MeaningText } from "./MeaningText"
 import styles from "./TermToolLayer.module.css"
 import { useGlossaryOf } from "./use-glossary"
@@ -29,9 +27,8 @@ import { useGlossaryOf } from "./use-glossary"
 // 点線の名前（::highlight() の色は TermToolLayer.module.css）
 const TERM_HIGHLIGHT = "matomezu-term"
 
-// 点線を引かない字の所（操作の字と、吹き出しの中）
+// 点線を引かない字の所（スタンドのレイヤーの中と、操作の字と、吹き出しの中）
 const NOT_TEXT_OF_THINGS = [
-  STAND_LAYER,
   "button",
   "[role=button]",
   "[role=menu]",
@@ -46,13 +43,12 @@ const NOT_TEXT_OF_THINGS = [
   "[data-term-bubble]",
 ].join(", ")
 
-// 押しても受けない所（操作と吹き出しの中）
-const PASS_THROUGH = `${STAND_LAYER}, button, a[href], [role=toolbar], input, textarea, select, [data-term-bubble]`
+// 押しても受けない所（スタンドのレイヤーの中と、操作と、入力と、吹き出しの中）
+const passesThrough = (el: Element): boolean =>
+  inStandLayer(el) || pressesControl(el) || el.closest("input, textarea, select, [data-term-bubble]") !== null
 
 // 左ボタンで押したのと、その続き
 const PRESSES = ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "dblclick"] as const
-
-const READS = [TICKET_SUBJECT]
 
 export function TermToolLayer() {
   return (
@@ -67,7 +63,7 @@ function ProjectOfPlace() {
   const place = useToolPlace()
   const book = place !== NO_TOOL_PLACE && place.in === "stage" && place.book !== NO_BOOK ? { id: place.book } : NO_BOOK
   const entry = useBackyardEntry(book)
-  const read = useRecordReader(READS)
+  const read = useRecordReader(TERM_TOOL_READS)
   const project = place !== NO_TOOL_PLACE ? projectAt(() => entry, read, place) : undefined
   return project === undefined ? null : <TermSpots project={project} />
 }
@@ -97,25 +93,30 @@ function TermSpots({ project }: { project: string }) {
     useMemo(() => spots.map(s => s.range), [spots]),
   )
   useEffect(() => {
-    const view = marker.current?.closest(TOOL_VIEW)
+    const inside = marker.current
     const held = styles.held
-    if (!view || !held) return
-    const docs = new Set<Document>()
+    if (!inside || !held) return
+    // 字を見る所（ビューと、その中の iframe の文書。onToolView が listen に渡す）
+    const roots = new Set<Element | Document>()
     let frame = 0
     const scan = () => {
       frame = 0
-      setSpots([...spotsIn(view, finder), ...[...docs].flatMap(doc => spotsIn(doc.body ?? doc, finder))])
+      // iframe の文書は body の中だけ（head の title などは見えない字）
+      setSpots(
+        [...roots].flatMap(root =>
+          spotsIn(root.nodeType === Node.DOCUMENT_NODE ? ((root as Document).body ?? root) : root, finder),
+        ),
+      )
     }
     const later = () => {
       if (frame === 0) frame = requestAnimationFrame(scan)
     }
     const watching = { childList: true, subtree: true, characterData: true }
     const observer = new MutationObserver(later)
-    observer.observe(view, watching)
     const onPress = (e: Event) => {
       if ("button" in e && (e as MouseEvent).button !== 0) return
       const el = elementAt(e.target)
-      if (el === undefined || el.closest(PASS_THROUGH)) return
+      if (el === undefined || passesThrough(el)) return
       e.stopPropagation()
       if (e.type === "pointerdown" || e.type === "mousedown") e.preventDefault() // 文字を選び始めない
       if (e.type !== "click") return
@@ -130,28 +131,22 @@ function TermSpots({ project }: { project: string }) {
       const box = screenRect(spot.range)
       setOpened({ at: { x: box.left, y: box.top + box.height, above: box.top }, term: spot.term })
     }
-    const listen = (at: EventTarget) => {
+    const listen = (at: Element | Document) => {
       for (const type of PRESSES) at.addEventListener(type, onPress, true)
-      return () => {
-        for (const type of PRESSES) at.removeEventListener(type, onPress, true)
-      }
-    }
-    const unlisten = onToolView(view, held, listen)
-    const unlistenFrames = onStageIframes(view, doc => {
-      docs.add(doc)
-      observer.observe(doc, watching)
+      roots.add(at)
+      observer.observe(at, watching)
       later()
       return () => {
-        docs.delete(doc)
+        for (const type of PRESSES) at.removeEventListener(type, onPress, true)
+        roots.delete(at)
         later()
       }
-    })
-    scan()
+    }
+    const unlisten = onToolView(inside, held, listen)
     return () => {
       if (frame !== 0) cancelAnimationFrame(frame)
       observer.disconnect()
       unlisten()
-      unlistenFrames()
     }
   }, [finder])
   const close = useCallback(() => setOpened(null), [])
@@ -175,14 +170,15 @@ function TermSpots({ project }: { project: string }) {
   )
 }
 
-// 根 root の中の物の字の、用語の当たり
-function spotsIn(root: Node, finder: TermFinder): Spot[] {
+// 根 root（ビューか iframe の文書）の中の物の字の、用語の当たり
+function spotsIn(root: Element | Document, finder: TermFinder): Spot[] {
   const doc = root.ownerDocument ?? (root as Document)
   const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   const spots: Spot[] = []
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const text = node.nodeValue ?? ""
-    if (text.trim() === "" || node.parentElement?.closest(NOT_TEXT_OF_THINGS)) continue
+    const parent = node.parentElement
+    if (text.trim() === "" || !parent || inStandLayer(parent) || parent.closest(NOT_TEXT_OF_THINGS)) continue
     for (const found of finder(text)) {
       const range = doc.createRange()
       range.setStart(node, found.start)

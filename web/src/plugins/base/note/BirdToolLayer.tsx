@@ -20,7 +20,8 @@ import {
   useAnchorRecordOf,
   useSpanOfRange,
 } from "../stand/anchors"
-import { onToolView, STAND_LAYER, TOOL_VIEW, WhileTool } from "../tool-switch/tool-layer"
+import { inStandLayer } from "../stand/layer"
+import { onToolView, pressesControl, TOOL_VIEW, WhileTool } from "../tool-switch/tool-layer"
 import { GhostArea } from "../utils/GhostArea"
 import { elementOf } from "../utils/iframes"
 import { BIRD_TOOL, TELL_AI, tellArgOf } from "."
@@ -34,15 +35,13 @@ export function BirdToolLayer() {
   )
 }
 
-// ビューの操作の所（ペインの切り替えのツールバーなど）。アンカーの外にあれば、鳥の道具は受けず、いつもどおり押せる
-const CONTROL = "button, a[href], [role=toolbar]"
-
 // 押した要素 target が、鳥の道具の受ける所なら、その物のアンカーの id（アンカーの無い所なら null）。受けない所なら undefined
 function pressedAnchor(target: EventTarget | null): string | null | undefined {
   const el = elementOf(target)
-  if (!el || el.closest(STAND_LAYER)) return undefined
+  if (!el || inStandLayer(el)) return undefined
   const anchor = anchorOf(el)
-  if (anchor === undefined && el.closest(CONTROL)) return undefined
+  // アンカーの外の操作（ペインの切り替えのツールバーなど）は、鳥の道具は受けず、いつもどおり押せる
+  if (anchor === undefined && pressesControl(el)) return undefined
   return anchor ?? null
 }
 
