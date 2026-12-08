@@ -13,18 +13,18 @@ import {
   useRef,
   useState,
 } from "react"
-import type { Size } from "../../../plugin-api"
-import { useMessages } from "../../../plugin-api/ui"
-import { EmojiSvgText, EmojiText } from "../../base/ui"
+import type { Size } from "../../../../plugin-api"
+import { useMessages } from "../../../../plugin-api/ui"
+import { EmojiSvgText, EmojiText } from "../../../base/ui"
+import type { Table } from "../dataset/table"
+import { kit } from "../kit"
 import styles from "./ChartView.module.css"
 import { barPath, type CartesianLayout, CHART_LOOK, cartesianLayout } from "./cartesian"
 import { DATA_VIEW_TITLES, type DataProps } from "./data"
-import { kit } from "./kit"
 import { LabelGrip } from "./LabelGrip"
 import { type ChartMotions, chartMotions, cssPx, type MotionTrigger } from "./motion"
 import { type PieLayout, pieLayout } from "./pie"
 import { type ScatterLayout, scatterLayout } from "./scatter"
-import type { Table } from "./table"
 import { cartesianTip, pieTip, scatterTip, seriesNames, type TipContent } from "./tips"
 
 const L = CHART_LOOK

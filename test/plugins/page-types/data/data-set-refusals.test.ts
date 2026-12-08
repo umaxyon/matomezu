@@ -1,7 +1,7 @@
 // data-set の断りの文: 今の表に無い id・重ねて書いた id・props が名指す無い位置を、どの列・行・項目かで名指す
 
 import { expect, test } from "bun:test"
-import { DATA } from "../../../../web/src/plugins/page-types/data/data"
+import { DATA } from "../../../../web/src/plugins/page-types/data/chart/data"
 import { sizedStore } from "../../../support"
 
 type Store = ReturnType<typeof sizedStore>

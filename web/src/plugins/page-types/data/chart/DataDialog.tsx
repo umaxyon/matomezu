@@ -5,7 +5,7 @@
 // 数の列に数でない文字や空（空を 0 にしない列）のセルがあれば、確定を押せない。置けない（紙からはみ出すなど）ときは閉じずに理由を出す。
 // 書き換えたあとに格子で Escape を押すと、捨てて閉じるかを確かめる
 import { useEffect, useId, useState } from "react"
-import { NO_ITEM, NO_STATE, type UnfinishedOn } from "../../../plugin-api"
+import { NO_ITEM, NO_STATE, type UnfinishedOn } from "../../../../plugin-api"
 import {
   type DialogProps,
   useHoldUnfinished,
@@ -15,20 +15,20 @@ import {
   usePluginState,
   useResetPluginState,
   useSetPluginState,
-} from "../../../plugin-api/ui"
-import { ActionButton, Confirm, Dialog, Form, Problem } from "../../base/ui"
+} from "../../../../plugin-api/ui"
+import { ActionButton, Confirm, Dialog, Form, Problem } from "../../../base/ui"
+import { ColumnsModal } from "../dataset/ColumnsModal"
+import styles from "../dataset/DataDialog.module.css"
+import { DataGrid } from "../dataset/DataGrid"
+import { addRow, axesOk, axesProps, draftArgs, toAxesDraft, toDraft } from "../dataset/draft"
+import { DATA_GRID, edited, type GridState, startGrid } from "../dataset/grid"
+import { ImportModal } from "../dataset/ImportModal"
+import { MAX_ROWS } from "../dataset/table"
+import { kit } from "../kit"
 import { AxesFields } from "./AxesFields"
 import { DATA_SET } from "./actions"
-import { ColumnsModal } from "./ColumnsModal"
-import styles from "./DataDialog.module.css"
-import { DataGrid } from "./DataGrid"
 import { DATA, type DataTextDraft } from "./data"
-import { addRow, axesOk, axesProps, draftArgs, toAxesDraft, toDraft } from "./draft"
-import { DATA_GRID, edited, type GridState, startGrid } from "./grid"
-import { ImportModal } from "./ImportModal"
-import { kit } from "./kit"
 import { TextFields } from "./TextFields"
-import { MAX_ROWS } from "./table"
 
 export function EditDataDialog({ args, onClose }: DialogProps<{ page: string; item: string }>) {
   const placed = useItem(args.page, args.item, DATA.id)

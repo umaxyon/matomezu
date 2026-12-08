@@ -1,8 +1,8 @@
 // 列の型と、（数の列だけ）空を 0 にするか: 列の設定の行と、インポートのプレビューの列の頭で使う
-import { useMessages } from "../../../plugin-api/ui"
+import { useMessages } from "../../../../plugin-api/ui"
+import { kit } from "../kit"
 import styles from "./DataDialog.module.css"
 import type { ColumnKind } from "./draft"
-import { kit } from "./kit"
 import type { ColumnType } from "./table"
 
 export function ColumnTypeFields({

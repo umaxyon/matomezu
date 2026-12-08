@@ -1,7 +1,7 @@
 // データの枠の中の領域: 枠線の内側に、文字の領域（キャプションと本文。base のキャプションと本文）と、表やグラフを描く所を上下に並べる。
 // 文字の領域は textAt が top なら上、bottom なら下で、none のときとキャプションも本文も無いときは出さない。
 // 文字の領域の高さは本文を全部出した高さで、描く所が CONTENT_MIN より低くなるなら、本文を収まる行まで切る
-import type { Size } from "../../../plugin-api"
+import type { Size } from "../../../../plugin-api"
 import {
   captionBodyEmpty,
   captionBodyHeight,
@@ -12,7 +12,7 @@ import {
   NOT_TRUNCATED,
   TEXT_LOOK,
   type Truncated,
-} from "../../base"
+} from "../../../base"
 import type { DataProps } from "./data"
 
 // 枠の寸法（px）。DataItemView.module.css と同じ値にする

@@ -1,10 +1,11 @@
 // グラフの吹き出しの中身: ポインタを乗せた棒・点・扇の、見出しと、色の印・名前・値の行
+
+import type { Table } from "../dataset/table"
 import type { CartesianLayout } from "./cartesian"
 import type { DataProps } from "./data"
 import { type Slice, shareText } from "./pie"
 import { formatNumber } from "./scale"
 import type { Dot, ScatterLayout } from "./scatter"
-import type { Table } from "./table"
 
 export interface TipContent {
   title: string

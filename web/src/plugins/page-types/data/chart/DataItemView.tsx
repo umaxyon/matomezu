@@ -6,18 +6,18 @@
 // 表やグラフの動き（motion.ts）のきっかけは、ここで前の様子と比べて決める（表からグラフに変えたのも、見た目を変えたきっかけにする）。
 // データにテーマ（theme）を当てていれば、そのテーマのデータのテーマキーで描く。ページのタイプが使えないテーマならページのテーマのまま
 import { type ReactNode, useState } from "react"
-import { type ItemProps, NO_PAGE } from "../../../plugin-api"
-import { type ItemViewProps, useMessages, usePerform, useStagePick } from "../../../plugin-api/ui"
-import { FULL_WIDTH, stagePageId } from "../../base"
-import { CaptionBodyView, EmojiText, NO_THEME, useBodyGrips, useThemeVars } from "../../base/ui"
+import { type ItemProps, NO_PAGE } from "../../../../plugin-api"
+import { type ItemViewProps, useMessages, usePerform, useStagePick } from "../../../../plugin-api/ui"
+import { FULL_WIDTH, stagePageId } from "../../../base"
+import { CaptionBodyView, EmojiText, NO_THEME, useBodyGrips, useThemeVars } from "../../../base/ui"
+import type { Table } from "../dataset/table"
+import { kit } from "../kit"
 import { areasOf } from "./areas"
 import { ChartView } from "./ChartView"
 import styles from "./DataItemView.module.css"
 import { type DATA, DATA_TOKENS } from "./data"
-import { kit } from "./kit"
 import { type MotionState, type MotionTrigger, motionOf, motionState } from "./motion"
 import { cellText, columnWidths, ROW_HEIGHT, TABLE_LOOK } from "./size"
-import type { Table } from "./table"
 
 type DataProps = ItemProps<typeof DATA.id>
 

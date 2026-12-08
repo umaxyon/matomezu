@@ -1,8 +1,6 @@
 // データのプラグイン: 中に 2 次元の表を持ち、表かグラフで見せるアイテム（データ）と、その表を入れ替えるアクション、テーマキーの値の確かめ
 import { defineBuiltin } from "../../../plugin-api/builtin"
-import { DATA_SET } from "./actions"
-import { DATA_TOKENS_CHECK } from "./check"
-import { DATA, DATA_EDIT_DIALOG, DATA_TOKENS } from "./data"
+import { DATA, DATA_EDIT_DIALOG, DATA_SET, DATA_TOKENS, DATA_TOKENS_CHECK } from "./chart"
 import {
   DATA_GRID,
   type DATA_GRID_CANCEL,
@@ -22,7 +20,7 @@ import {
   type DATA_ROW_ADD_ABOVE,
   type DATA_ROW_ADD_BELOW,
   type DATA_ROW_REMOVE,
-} from "./grid"
+} from "./dataset"
 import { kit } from "./kit"
 
 export const DATA_PLUGIN = defineBuiltin(

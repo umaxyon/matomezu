@@ -2,7 +2,7 @@
 // タブ区切りの読み取り（表の文字 tableText と往復する）と貼り付け
 
 import { expect, test } from "bun:test"
-import { tableText } from "../../../../web/src/plugins/page-types/data/data"
+import { tableText } from "../../../../web/src/plugins/page-types/data/chart/data"
 import {
   type AxesDraft,
   applyColumns,
@@ -15,8 +15,8 @@ import {
   parseTsv,
   pasteCells,
   pasteInCell,
-} from "../../../../web/src/plugins/page-types/data/draft"
-import { MAX_CELL_CHARS, MAX_ROWS } from "../../../../web/src/plugins/page-types/data/table"
+} from "../../../../web/src/plugins/page-types/data/dataset/draft"
+import { MAX_CELL_CHARS, MAX_ROWS } from "../../../../web/src/plugins/page-types/data/dataset/table"
 
 const axes = (over: Partial<AxesDraft> = {}): AxesDraft => ({
   view: "bar",
