@@ -30,6 +30,7 @@ import {
   textOf,
 } from "./edit"
 import { bindTextTarget, newTextTargetKey, type TextTarget } from "./focus"
+import { MARKER_BACKGROUND } from "./marker"
 import styles from "./RichInput.module.css"
 import { NEWLINE_MARK } from "./rich"
 import { textColorVarName, textColorVars } from "./text-colors"
@@ -407,18 +408,22 @@ function paint(root: HTMLElement, chars: readonly StyledChar[], marks: boolean) 
       span = null
       continue
     }
-    if (!span || !last || last.bold !== c.bold || last.color !== c.color) {
+    if (!span || !last || last.bold !== c.bold || last.marker !== c.marker || last.color !== c.color) {
       span = document.createElement("span")
       if (c.bold) {
         span.dataset.bold = "true"
         span.style.fontWeight = "700"
+      }
+      if (c.marker) {
+        span.dataset.marker = "true"
+        span.style.backgroundImage = MARKER_BACKGROUND
       }
       if (c.color !== null) {
         span.dataset.color = c.color
         span.style.color = `var(${textColorVarName(c.color)}, inherit)`
       }
       root.append(span)
-      last = { bold: c.bold, color: c.color }
+      last = { bold: c.bold, marker: c.marker, color: c.color }
     }
     span.append(c.ch)
   }
@@ -426,11 +431,11 @@ function paint(root: HTMLElement, chars: readonly StyledChar[], marks: boolean) 
   if (!marks && chars.at(-1)?.ch === "\n") root.append(document.createElement("br"))
 }
 
-// 入力Form の字を読む（字の装飾は、囲む span の data-bold・data-color）。描き直す前にブラウザが入れた br と div・p も、複数行なら改行として読む。
+// 入力Form の字を読む（字の装飾は、囲む span の data-bold・data-marker・data-color）。描き直す前にブラウザが入れた br と div・p も、複数行なら改行として読む。
 // 全体を読むなら（tail）、終わりの br はブラウザが行を見せるために置くものなので読まない
 function readChars(root: Node, multiline: boolean, tail = true): StyledChar[] {
   const out: StyledChar[] = []
-  const newline = () => out.push({ ch: "\n", bold: false, color: null })
+  const newline = () => out.push({ ch: "\n", bold: false, marker: false, color: null })
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
   let last: Node | null = null
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -445,8 +450,13 @@ function readChars(root: Node, multiline: boolean, tail = true): StyledChar[] {
     if ((n as Text).parentElement?.closest("[data-newline]")) continue
     const span = (n as Text).parentElement?.closest("span")
     const inside = span && root.contains(span) ? span : null
-    const style: Style = { bold: inside?.dataset.bold === "true", color: inside?.dataset.color ?? null }
-    for (const ch of (n as Text).data) out.push({ ch, ...(ch === "\n" ? { bold: false, color: null } : style) })
+    const style: Style = {
+      bold: inside?.dataset.bold === "true",
+      marker: inside?.dataset.marker === "true",
+      color: inside?.dataset.color ?? null,
+    }
+    for (const ch of (n as Text).data)
+      out.push({ ch, ...(ch === "\n" ? { bold: false, marker: false, color: null } : style) })
   }
   if (tail && multiline && last instanceof HTMLElement && last.tagName === "BR") out.pop()
   return out

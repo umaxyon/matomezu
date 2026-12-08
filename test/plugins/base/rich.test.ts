@@ -13,7 +13,15 @@ import {
   styled,
   textOf,
 } from "../../../web/src/plugins/base/text/edit"
-import { clampRich, parseRich, plainOf, textColorRef, wrapRich } from "../../../web/src/plugins/base/text/rich"
+import {
+  clampRich,
+  parseRich,
+  plainOf,
+  plainText,
+  stringifyRich,
+  textColorRef,
+  wrapRich,
+} from "../../../web/src/plugins/base/text/rich"
 import {
   type TextColorValues as TextColors,
   textColorsOf,
@@ -27,22 +35,22 @@ const W = "@matomezu/base:warn"
 test("**太字** と {色:文字} を区切りに分ける。base の色は名前だけで書け、ほかのプラグインの色は id で書く", () => {
   expect(parseRich("a**b**c")).toEqual([
     [
-      { text: "a", bold: false, color: null },
-      { text: "b", bold: true, color: null },
-      { text: "c", bold: false, color: null },
+      { text: "a", bold: false, marker: false, color: null },
+      { text: "b", bold: true, marker: false, color: null },
+      { text: "c", bold: false, marker: false, color: null },
     ],
   ])
   expect(parseRich("{warn:注意}と{@ex/p:mark:印}")).toEqual([
     [
-      { text: "注意", bold: false, color: W },
-      { text: "と", bold: false, color: null },
-      { text: "印", bold: false, color: "@ex/p:mark" },
+      { text: "注意", bold: false, marker: false, color: W },
+      { text: "と", bold: false, marker: false, color: null },
+      { text: "印", bold: false, marker: false, color: "@ex/p:mark" },
     ],
   ])
   // 太字と色は重ねられる
   expect(parseRich("{warn:**強い**注意}")[0]).toEqual([
-    { text: "強い", bold: true, color: W },
-    { text: "注意", bold: false, color: W },
+    { text: "強い", bold: true, marker: false, color: W },
+    { text: "注意", bold: false, marker: false, color: W },
   ])
 })
 
@@ -83,7 +91,11 @@ test("選んだ範囲に太字・色を付け、もう付いていれば外す�
   expect(deco("**気をつ**ける所", 0, 3, { color: W })).toBe("**{warn:気をつ}**ける所")
   // 改行をまたいでも、段落ごとに記号を書く
   expect(deco("ab\ncd", 1, 4, { bold: true })).toBe("a**b**\n**c**d")
-  expect(styled({ bold: false, color: W }, { color: W })).toEqual({ bold: false, color: null })
+  expect(styled({ bold: false, marker: false, color: W }, { color: W })).toEqual({
+    bold: false,
+    marker: false,
+    color: null,
+  })
   const typed = insertChars(charsOf("**a**"), 1, 1, "b", styleAt(charsOf("**a**"), 1))
   expect(textOf(typed)).toBe("**ab**")
   expect(textColorRef(W)).toBe("warn")
@@ -94,15 +106,20 @@ test("記号の字の前の \\ でただの文字になり、戻すときは記�
   expect(parseRich("\\*\\*a\\*\\*").map(plainOf)).toEqual(["**a**"])
   expect(parseRich("\\{warn:a\\}").map(plainOf)).toEqual(["{warn:a}"])
   expect(parseRich("C:\\path\\\\x").map(plainOf)).toEqual(["C:\\path\\x"])
-  expect(parseRich("{warn:a\\}b}")[0]).toEqual([{ text: "a}b", bold: false, color: W }])
-  const plain = (text: string) => textOf([...text].map(ch => ({ ch, bold: false, color: null })))
+  expect(parseRich("{warn:a\\}b}")[0]).toEqual([{ text: "a}b", bold: false, marker: false, color: W }])
+  const plain = (text: string) => textOf([...text].map(ch => ({ ch, bold: false, marker: false, color: null })))
   expect(plain("2*3 {a} C:\\x")).toBe("2*3 {a} C:\\x")
   expect(plain("**a**")).toBe("\\*\\*a\\*\\*")
   expect(plain("{warn:a}")).toBe("\\{warn:a}")
   expect(plain("a\\")).toBe("a\\\\")
   // 読み直すと同じ字と装飾になる
-  for (const text of ["*a*", "a\\*b", "{x:}", "}", "\\", "**", "a{warn:b"]) {
-    const chars = [...text].map((ch, i) => ({ ch, bold: i % 2 === 0, color: i % 3 === 0 ? W : null }))
+  for (const text of ["*a*", "a\\*b", "{x:}", "}", "\\", "**", "a{warn:b", "=a=", "==", "a\\=b"]) {
+    const chars = [...text].map((ch, i) => ({
+      ch,
+      bold: i % 2 === 0,
+      marker: i % 4 < 2,
+      color: i % 3 === 0 ? W : null,
+    }))
     expect(charsOf(textOf(chars))).toEqual(chars)
   }
 })
@@ -148,4 +165,26 @@ test("文字の色の上書きの 1 色を変えると、ほかの色の上書�
   expect(withTextColor({ [W]: "#123456", x: "#000000" }, W, "#abcdef")).toEqual({ [W]: "#abcdef", x: "#000000" })
   expect(withTextColor({ [W]: "#123456", x: "#000000" }, W, undefined)).toEqual({ x: "#000000" })
   expect(withTextColor({ [W]: "#123456" }, W, undefined)).toBeUndefined()
+})
+
+test("マーカー: ==文字== は字の下に帯を引く装飾。太字・色と重ねられ、対にならない = は字のまま", () => {
+  expect(parseRich("a==b==c")[0]).toEqual([
+    { text: "a", bold: false, marker: false, color: null },
+    { text: "b", bold: false, marker: true, color: null },
+    { text: "c", bold: false, marker: false, color: null },
+  ])
+  expect(parseRich("**=={warn:x}==**")[0]).toEqual([{ text: "x", bold: true, marker: true, color: W }])
+  expect(plainText("a==b")).toBe("a==b")
+  expect(plainText("1 = 2")).toBe("1 = 2")
+  expect(plainText("\\==a==")).toBe("==a==")
+  // 戻すと読み直して同じ区切りになる
+  for (const text of ["**a==b==**", "==**a**b==", "x=={warn:y}==", "a=", "==a=b=="])
+    expect(parseRich(stringifyRich(parseRich(text)))).toEqual(parseRich(text))
+})
+
+test("マーカーを付け外しする: 範囲が全部マーカーなら外す", () => {
+  const chars = charsOf("ab")
+  expect(textOf(restyle(chars, 0, 2, { marker: true }))).toBe("==ab==")
+  expect(textOf(restyle(charsOf("==ab=="), 0, 1, { marker: true }))).toBe("a==b==")
+  expect(textOf(restyle(charsOf("==ab=="), 0, 2, { marker: true }))).toBe("ab")
 })

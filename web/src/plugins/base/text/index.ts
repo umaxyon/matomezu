@@ -40,6 +40,7 @@ export {
 } from "./caption-body"
 export { TEXT_COLORS } from "./colors"
 export type { Decoration } from "./edit"
+export { toggled } from "./edit"
 export { EMOJI_SET, EMOJI_SET_NOTO, USER_EMOJI_SET } from "./emoji-set"
 export { emojiFileName, emojiGlyph, graphemes, mayHaveEmoji } from "./graphemes"
 export {
