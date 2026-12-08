@@ -115,9 +115,9 @@ declare module "../../../core/catalog" {
     "@matomezu/data:sheet-replace": typeof DATASET_SHEET_REPLACE
     "@matomezu/data:sheet-select": typeof DATASET_SHEET_SELECT
     "@matomezu/data:sheet-paste": typeof DATASET_SHEET_PASTE
-    "@matomezu/data:dataset-row-add-above": typeof DATASET_ROW_ADD_ABOVE
-    "@matomezu/data:dataset-row-add-below": typeof DATASET_ROW_ADD_BELOW
-    "@matomezu/data:dataset-row-remove": typeof DATASET_ROW_REMOVE
+    "@matomezu/data:sheet-row-add-above": typeof DATASET_ROW_ADD_ABOVE
+    "@matomezu/data:sheet-row-add-below": typeof DATASET_ROW_ADD_BELOW
+    "@matomezu/data:sheet-row-remove": typeof DATASET_ROW_REMOVE
   }
   interface PluginStateTable {
     "@matomezu/data:grid": typeof DATA_GRID
