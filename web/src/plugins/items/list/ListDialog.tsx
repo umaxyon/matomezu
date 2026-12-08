@@ -1,16 +1,22 @@
 // リストのダイアログ: 追加と編集で同じ並び。キャプション（名前の右に左・中央・右の寄せ）、テーマ・色・行の色分けを横に並べた行、
 // チェックリストのスイッチと、入れたときだけ下に開く「チェック済みを」（グレーアウト・並べ替え）、行があるときの「行の高さ」。テーマと色は箱のダイアログと同じ。
 // 編集では、選んだ寄せ・テーマ・色・チェックリスト・行の色分け・チェック済みの見せ方・行の高さを決める前からリストに重ねて見せる（ダイアログの下書き。確定で書き、キャンセルでは元のまま）。
-// チェックの入った行があるリストのチェックリストを切ろうとしたら、切る前に上に重ねたモーダルで確かめる（「チェックの状態が消えます」と、消す・戻すのボタン。base の Confirm）。確定すると行のチェックは消える（item-update）。
+// チェックの入った行があるリストのチェックリストを切ろうとしたら、切る前に上に重ねたモーダルで確かめる（「チェックの状態が消えます」と、消す・戻すのボタン。base の Confirm）。確定すると行のチェックは消える（項目の書き換えで）。
 // 編集には「行の高さ」（どれも高さの書き換え。決まりではない）: 「中身が見える高さにそろえる」は行ごとにその行の本文が全部見える高さに（行ごとに違う）、
 // 「行にそろえる」は選んだ行数（「最大行」なら本文の一番長い行が全部見える行数）に、本文の量によらず全部の行を同じ高さにする。
 // これも下書きで見せ、確定で行の行数を書き換える（row-lines）。
-// 追加は決めた項目の値を、開いた側が渡した置き方（ShapeAddArgs の place）に渡す（置く・選ぶ・断りの文は開いた側が持つ）。編集はリストの項目を書き換える（item-update）
+// 追加は決めた項目の値を、開いた側が渡した置き方（ShapeAddArgs の place）に渡す（置く・選ぶ・断りの文は開いた側が持つ）。編集はリストの項目を、開いた側が渡した書き方（ShapeEditArgs の update）で書き換える
 
 import { useCallback, useEffect, useId, useState } from "react"
-import { type ItemProps, type MessageKey, NO_ITEM, NO_OUTERMOST, type ShapeAddArgs } from "../../../plugin-api"
-import { type DialogProps, useCoreCatalog, useItem, useMessages, usePerform } from "../../../plugin-api/ui"
-import { refusalMessage } from "../../base"
+import {
+  type ItemProps,
+  type MessageKey,
+  NO_ITEM,
+  NO_OUTERMOST,
+  type ShapeAddArgs,
+  type ShapeEditArgs,
+} from "../../../plugin-api"
+import { type DialogProps, useItem, useMessages, usePerform } from "../../../plugin-api/ui"
 import {
   ActionButton,
   CaptionField,
@@ -86,8 +92,7 @@ export function AddListDialog({ args, onClose }: DialogProps<ShapeAddArgs>) {
   )
 }
 
-export function EditListDialog({ args, onClose }: DialogProps<{ page: string; item: string }>) {
-  const catalog = useCoreCatalog()
+export function EditListDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
   const outermost = useOutermostOf()
   const pageTheme = usePageTheme()
   const item = useItem(args.page, args.item, LIST.id)
@@ -111,23 +116,16 @@ export function EditListDialog({ args, onClose }: DialogProps<{ page: string; it
   const rows: readonly ListRow[] = found.children ?? []
   const update = (props: ListProps, rowLines?: RowsLines) => {
     // 「ページのテーマ」・色の「なし」に戻したら、リストのテーマ・色の項目を消す
-    const done = perform(
-      "@matomezu/paper:item-update",
-      {
-        item: args.item,
-        props: {
-          ...props,
-          // テーマは変えたときだけ送る（使えないテーマが残っていても、ほかの項目は直せる）
-          ...(props.theme === found.props.theme ? {} : { theme: props.theme ?? null }),
-          color: props.color ?? null,
-        },
-      },
-      { page: args.page },
-    )
-    if (done.ok && rowLines !== undefined && rows.length > 0)
+    const refused = args.update({
+      ...props,
+      // テーマは変えたときだけ送る（使えないテーマが残っていても、ほかの項目は直せる）
+      ...(props.theme === found.props.theme ? {} : { theme: props.theme ?? null }),
+      color: props.color ?? null,
+    })
+    if (!refused && rowLines !== undefined && rows.length > 0)
       perform(ROW_LINES.id, { list: args.item, lines: rowLines }, { page: args.page })
-    if (done.ok) onClose()
-    return done.ok ? null : refusalMessage(catalog, done, kit.message("Does not fit on the paper"))
+    if (!refused) onClose()
+    return refused
   }
   return (
     <ListDialog

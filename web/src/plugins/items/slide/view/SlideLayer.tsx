@@ -5,7 +5,7 @@
 // 置こうとしている間は、紙の上でドラッグした四角（直線は線、自由な線はなぞった跡）に置く。押しただけなら、そのアイテムの置くときの大きさで押した所に置く。文字枠を置いたら、そのまま文字を打てる。
 // 大きさが項目で決まる形（スクラップトレイから置くスクラップ）は、なぞらずに、押した所にその項目のまま置く。
 // アイテムを押すと選び、ドラッグで動かす。何も無い所からのドラッグ枠と、Ctrl（Mac は Command）を押しながらの押しで複数を選び、選んだ物は全体を囲む点線の枠で一緒に動かす（大きさ・回すつまみは 1 つを選んだときだけ）。右クリックでメニュー（@matomezu/slide:item-context）を開く。選んだアイテムは 8 つのつまみで大きさを変え（角は枠と文字を一緒に、辺は幅か高さだけ）、
-// 右上の角の斜め外のつまみで回す（Shift で 15 度ずつ。回せる形だけ）。比を保つ形（base の stretch が ratio。スクラップ）は角のつまみだけで、比を保って大きさを変える。文字枠はダブルクリックで文字を書き換える（外を押すと決め、Escape でやめる）。
+// 右上の角の斜め外のつまみで回す（Shift で 15 度ずつ。回せる形だけ）。比を保つ形（base の stretch が ratio。スクラップ）は角のつまみだけで、比を保って大きさを変える。文字枠はダブルクリックで文字を書き換える（外を押すと決め、Escape でやめる）。編集のダイアログを持つアイテムは、ダブルクリックでそのダイアログを開く（slide-edit）。
 // ドラッグの途中の様子はビューに持ち、離したときに 1 回だけコマンドを呼ぶ（元に戻すのも 1 回）
 import { type PointerEvent, useEffect, useRef, useState } from "react"
 import {
@@ -48,6 +48,7 @@ import {
 import {
   SLIDE_DELETE,
   SLIDE_DROP,
+  SLIDE_EDIT,
   SLIDE_MOVE_TO,
   SLIDE_PASTE_AT,
   SLIDE_PASTE_CLIPBOARD,
@@ -119,6 +120,7 @@ function SlidePageView({
   const moveTo = useCommand(SLIDE_MOVE_TO.id)
   const reshape = useCommand(SLIDE_RESHAPE.id)
   const set = useCommand(SLIDE_SET.id)
+  const edit = useCommand(SLIDE_EDIT.id)
   const remove = useCommand(SLIDE_DELETE.id)
   const openMenu = useContextMenu(SLIDE_ITEM_CONTEXT)
   const openSlideMenu = useContextMenu(SLIDE_CONTEXT)
@@ -331,6 +333,10 @@ function SlidePageView({
     if (shape?.item === TEXT && set.enabled) {
       select([shape.id])
       setEditing(TEXT_EDIT)
+    } else if (shape) {
+      // 編集のダイアログを持つアイテムは、その 1 つを選んでダイアログを開く
+      select([shape.id])
+      edit.run({ item: shape.id })
     }
   }
 

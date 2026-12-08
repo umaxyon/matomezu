@@ -20,16 +20,14 @@ import {
   type StageView,
   shapesOf,
 } from "../../../plugin-api"
-import type { DialogTaking } from "../../../plugin-api/builtin"
 import {
   amongSelected,
   CANNOT_RESIZE,
   type Edges,
   hasOpenedPage,
-  NO_SHAPE_DEF,
   PLACE_OFFSET,
   refusalMessage,
-  shapeDefOf,
+  shapeDialogsOf,
   toPaperDelta,
   whenPerformed,
 } from "../../base"
@@ -40,17 +38,6 @@ import type { Came } from "./drag"
 import { nearestMove, stretchedBy } from "./items"
 import { placeTarget, placingShape } from "./place-target"
 import { leastPushReparent, nearestReparent } from "./reparent"
-
-// 形の定義 def が名指す追加と編集のダイアログ（定義が書いていないダイアログは NO_DIALOG）。受ける値が ShapeAddArgs・ShapeEditArgs であることは definePlugin が型で、
-// 名指したダイアログがあることは台帳アセンブルが確かめる。形の定義の dialogs は id の文字で、型の上で「その値を受けるダイアログ」とは書けないので、その確かめを根拠にここで言い張る
-// （ページのタイプが名指すダイアログを引く base の pageDialog も同じ作り）
-function shapeDialogs(def: { dialogs?: { add?: string; edit?: string } }): {
-  add: DialogTaking<ShapeAddArgs> | typeof NO_DIALOG
-  edit: DialogTaking<ShapeEditArgs> | typeof NO_DIALOG
-} {
-  const dialogs = (def.dialogs ?? {}) as { add?: DialogTaking<ShapeAddArgs>; edit?: DialogTaking<ShapeEditArgs> }
-  return { add: dialogs.add ?? NO_DIALOG, edit: dialogs.edit ?? NO_DIALOG }
-}
 
 // 置こうとしているアイテムの左上（紙の上）。ポインタ（表示領域の左上から）を PLACE_OFFSET だけ戻した所を、toPaperAt で紙の上の点に直す
 // 貼ったファイルを置く所: ステージの上の点 pointer が、ステージ stage の描く広さ（伸びるページなら印刷区画を並べた広さ）の紙の上なら pointer、外なら NO_PAPER（最初の空きに置く）
@@ -115,8 +102,7 @@ function placeItem(
     return null
   }
   // 形の定義が名指す追加のダイアログ（無ければそのまま置く。置こうとしている物が項目の値を持っていれば、聞かずにその値で置く）
-  const def = shapeDefOf(ctx.catalog, placing.item)
-  const dialog = def !== NO_SHAPE_DEF ? shapeDialogs(def).add : NO_DIALOG
+  const dialog = shapeDialogsOf(ctx.catalog, placing.item).add
   if (dialog !== NO_DIALOG && placing.props === NO_PROPS) {
     a.stopPlacing()
     const args: ShapeAddArgs = { page: page.id, place }
@@ -192,8 +178,7 @@ export const PAPER_DROP = kit.defineCommand({
 function editable(ctx: CommandContext, item: string): boolean {
   if (amongSelected(ctx.stage.selection, item)) return false
   const placed = hasOpenedPage(ctx) ? findShape(ctx.page, item) : NO_ITEM
-  const def = placed !== NO_ITEM ? shapeDefOf(ctx.catalog, placed.shape.item) : NO_SHAPE_DEF
-  return def !== NO_SHAPE_DEF && shapeDialogs(def).edit !== NO_DIALOG
+  return placed !== NO_ITEM && shapeDialogsOf(ctx.catalog, placed.shape.item).edit !== NO_DIALOG
 }
 
 // アイテムの中身を変えるダイアログを開く（アイテムの定義の dialogs.edit。どの深さの子の形も）。開いているページに無いアイテムなら何もしない。
@@ -206,10 +191,16 @@ export const PAPER_EDIT = kit.defineCommand({
   run: (ctx, a, { item }: { item: string }) => {
     if (!hasOpenedPage(ctx)) return
     const placed = findShape(ctx.page, item)
-    const def = placed !== NO_ITEM ? shapeDefOf(ctx.catalog, placed.shape.item) : NO_SHAPE_DEF
-    const dialog = def !== NO_SHAPE_DEF ? shapeDialogs(def).edit : NO_DIALOG
+    const dialog = placed !== NO_ITEM ? shapeDialogsOf(ctx.catalog, placed.shape.item).edit : NO_DIALOG
     if (dialog === NO_DIALOG) return
-    a.openDialog(dialog, { page: ctx.page.id, item })
+    const page = ctx.page.id
+    // 項目は item-update で書く（紙に収まらなければ断る）
+    const update = (props: Readonly<Record<string, unknown>>) => {
+      const done = a.perform(ITEM_UPDATE.id, { item, props: { ...props } }, { page })
+      return done.ok ? null : refusalMessage(ctx.catalog, done, kit.message("Does not fit on the paper"))
+    }
+    const args: ShapeEditArgs = { page, item, update }
+    a.openDialog(dialog, args)
   },
   when: hasOpenedPage,
   // 編集のダイアログを持つ形のときだけ出す

@@ -105,7 +105,7 @@ test("形の追加のダイアログでキャプションを決めて置き、�
   fireEvent.click(screen.getByRole("button", { name: "追加" }))
   const hexagon = shapesOf(page()).find(i => i.item === "@matomezu/shape:shape-hexagon")!
   expect(hexagon.props).toMatchObject({ caption: "準備" })
-  act(() => store.actions.openDialog("s1", "@matomezu/shape:shape-edit", { page: page().id, item: hexagon.id }))
+  act(() => store.actions.command("s1", "@matomezu/paper:paper-edit", { item: hexagon.id }))
   const edit = screen.getByRole("dialog", { name: "形の編集" })
   writeRich(within(edit).getByLabelText("キャプション", { exact: true }), "準備する")
   fireEvent.click(screen.getByRole("button", { name: "確定" }))
@@ -247,7 +247,7 @@ test("台形の編集のダイアログで向きを切り替えると、幅と�
   const t = shapesOf(page())[0]!
   const size = () => rectsOf(store.catalog.core, page()).get(t.id)!
   const { w, h } = size()
-  act(() => store.actions.openDialog("s1", "@matomezu/shape:shape-edit", { page: page().id, item: t.id }))
+  act(() => store.actions.command("s1", "@matomezu/paper:paper-edit", { item: t.id }))
   const edit = screen.getByRole("dialog", { name: "形の編集" })
   expect(within(edit).getByText("90 度回転")).toBeTruthy()
   fireEvent.click(within(edit).getByRole("switch", { name: "90 度回転" }))
