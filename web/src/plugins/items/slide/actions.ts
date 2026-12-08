@@ -25,6 +25,7 @@ import {
   sheetAt,
   sizedTo,
   slideOffsetOf,
+  slidePlaceSize,
   slideResized,
   slideScaleOf,
   slideTooSmall,
@@ -133,7 +134,7 @@ export const SLIDE_PLACE = kit.defineAction({
     const scale = args.scale ?? initial
     const parsed = def.props.safeParse(args.props ?? {})
     if (!parsed.success) return refused(`the props do not fit ${args.item} (see actions for the item)`)
-    const by = scale ?? 1
+    const size = slidePlaceSize(ctx.catalog, args.item, scale ?? 1)
     // 拡大して描く形のうち、幅だけを変える形（高さは中身から決まる）は、w だけを書く
     const widthOnly = scale !== undefined && stretchOf(ctx.catalog, args.item) === "width"
     const shape: Shape = {
@@ -144,8 +145,8 @@ export const SLIDE_PLACE = kit.defineAction({
       ...(writes
         ? {}
         : {
-            w: args.w ?? round(def.size.w * by),
-            ...(widthOnly ? {} : { h: args.h ?? round(def.size.h * by) }),
+            w: args.w ?? (size === NO_SIZE ? def.size.w : size.w),
+            ...(widthOnly ? {} : { h: args.h ?? (size === NO_SIZE ? def.size.h : size.h) }),
           }),
       ...(scale === undefined ? {} : { scale }),
       // 項目は、アイテムの項目の形で読んだ値（書いていない項目は既定の値）
@@ -175,7 +176,7 @@ export const SLIDE_MOVE = kit.defineAction({
   },
 })
 
-// 大きさを変える。w か h の一方だけ書けば、もう一方は今のまま。at を書けば左上もその場所にする（左や上の辺を引いたとき）。scale なら文字枠の文字の大きさも幅の倍率で変える（角のつまみ）
+// 大きさを変える。w か h の一方だけ書けば、もう一方は今のまま。at を書けば左上もその場所にする（左や上の辺を引いたとき）。withContent なら中身も幅の倍率で拡大する（文字枠の文字の大きさと、拡大率を持つ形の拡大率。角のつまみ）
 export const SLIDE_RESIZE = kit.defineAction({
   id: "slide-resize",
   attach: ON_SLIDE,

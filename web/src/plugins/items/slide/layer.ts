@@ -1,7 +1,7 @@
 // slide のレイヤーが描く物と、押したときと離したときに決める物: 押した所から始めるドラッグ、ドラッグの途中の様子を重ねた形、
 // 複数を選んだときの全体の四角、選んだ 1 つ、ドラッグ枠で選ぶ物、なぞった点から置く四角と項目
 import type { CoreCatalog, ItemId, PlacedShape, Point, Rect, Size } from "../../../plugin-api"
-import { NO_SIZE, placedSize, slideMinOf, slideResized, stretchOf, writesSize } from "../../base"
+import { NO_SIZE, placedSize, slideMinOf, slidePlaceSize, slideResized, stretchOf, writesSize } from "../../base"
 import {
   drawnBoundsOf,
   drawnRect,
@@ -55,8 +55,15 @@ function minSizeOf(catalog: CoreCatalog, item: string): number {
 
 // 選んだ形 selected の、つまみ grip で止める大きさ: 拡大率を持つ形の辺は、拡大率をかけた幅と高さ（base の slideMinOf）。ほかは minSizeOf
 function gripMinOf(catalog: CoreCatalog, selected: PlacedShape, grip: Grip): number | Size {
-  const min = selected.scale !== undefined && !isCorner(grip) ? slideMinOf(catalog, selected) : NO_SIZE
-  return min === NO_SIZE ? minSizeOf(catalog, selected.item) : min
+  return selected.scale !== undefined && !isCorner(grip)
+    ? scaledMinOf(catalog, selected.item, selected.scale)
+    : minSizeOf(catalog, selected.item)
+}
+
+// 拡大率 scale で描く形 item の、紙の上の一番小さい幅と高さ（base の slideMinOf。定義に無ければ minSizeOf に拡大率をかける）
+function scaledMinOf(catalog: CoreCatalog, item: string, scale: number): number | Size {
+  const min = slideMinOf(catalog, item, scale)
+  return min === NO_SIZE ? minSizeOf(catalog, item) * scale : min
 }
 
 // 大きさが項目で決まる形 item を、項目 props で置いたときの大きさ（決まらなければ NO_SIZE）
@@ -92,9 +99,10 @@ export function drawnPlacement(
     const props = linePropsOf(item, fractions)
     return { rect: roundRect(rect), props }
   }
+  const size = slidePlaceSize(catalog, item, scale)
   const rect = moved
-    ? drawnRect([from, to], minSizeOf(catalog, item) * scale).rect
-    : { x: from.x, y: from.y, w: def.size.w * scale, h: def.size.h * scale }
+    ? drawnRect([from, to], scaledMinOf(catalog, item, scale)).rect
+    : { x: from.x, y: from.y, ...(size === NO_SIZE ? def.size : size) }
   return { rect: roundRect(rect), props: item === TEXT ? { text: "" } : {} }
 }
 

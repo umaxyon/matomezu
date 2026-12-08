@@ -412,6 +412,7 @@ test("matomezu が出す名前", () => {
     "slideMinOf",
     "slideOf",
     "slideOffsetOf",
+    "slidePlaceSize",
     "slideResized",
     "slideScaleOf",
     "slideShapeSchema",

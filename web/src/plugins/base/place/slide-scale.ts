@@ -38,26 +38,29 @@ export function slideResized(catalog: CoreCatalog, shape: PlacedShape, outer: Si
   const scale = withContent ? round(now.scale * factor, 10000) : now.scale
   const size = withContent ? { w: now.drawn.w * scale, h: now.drawn.h * scale } : outer
   const widthOnly = stretchOf(catalog, shape.item) === "width"
-  const { h: _h, ...rest } = shape
-  return {
-    ...rest,
-    w: round(size.w),
-    ...(widthOnly ? {} : { h: round(size.h) }),
-    scale,
-  } as PlacedShape
+  // フィールドの並びは変えず、元の位置で書き換える（幅だけを変える形は h を書かない）
+  const next: Record<string, unknown> = { ...shape, w: round(size.w), h: round(size.h), scale }
+  if (widthOnly) delete next.h
+  return next as unknown as PlacedShape
 }
 
-// slide の形 shape の、紙の上の一番小さい幅と高さ（アイテムの一番小さい大きさ〈定義の min〉に拡大率をかける。定義に無ければ NO_SIZE）
-export function slideMinOf(catalog: CoreCatalog, shape: PlacedShape): Size | typeof NO_SIZE {
-  const def = shapeDefOf(catalog, shape.item)
+// 拡大率 scale で描く形 item を、slide に置くときの紙の上の大きさ（アイテムの大きさ〈定義の size〉に拡大率をかける。形でなければ NO_SIZE）
+export function slidePlaceSize(catalog: CoreCatalog, item: string, scale: number): Size | typeof NO_SIZE {
+  const def = shapeDefOf(catalog, item)
+  if (def === NO_SHAPE_DEF) return NO_SIZE
+  return { w: round(def.size.w * scale), h: round(def.size.h * scale) }
+}
+
+// 拡大率 scale で描く形 item の、紙の上の一番小さい幅と高さ（アイテムの一番小さい大きさ〈定義の min〉に拡大率をかける。定義に無ければ NO_SIZE）
+export function slideMinOf(catalog: CoreCatalog, item: string, scale: number): Size | typeof NO_SIZE {
+  const def = shapeDefOf(catalog, item)
   if (def === NO_SHAPE_DEF || !def.min) return NO_SIZE
-  const scale = shape.scale ?? 1
   return { w: def.min.w * scale, h: def.min.h * scale }
 }
 
 // slide の形 shape の紙の上の大きさが、一番小さい幅と高さ（slideMinOf）より小さいか（描く大きさがアイテムの一番小さい大きさより小さい）
 export function slideTooSmall(catalog: CoreCatalog, shape: PlacedShape): boolean {
-  const min = slideMinOf(catalog, shape)
+  const min = slideMinOf(catalog, shape.item, shape.scale ?? 1)
   const now = slideScaleOf(catalog, shape)
   if (min === NO_SIZE || now === NO_SIZE) return false
   // 外の大きさを丸めた分は許す

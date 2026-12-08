@@ -119,13 +119,14 @@ export function rotatedTo(from: number, center: Point, start: Point, now: Point,
 }
 
 // ドラッグで描いた点の並び points を入れる枠と、枠の中の割合にした点。枠は幅・高さが min 未満にならない（線が水平・垂直のとき）
-export function drawnRect(points: readonly Point[], min: number): { rect: Rect; fractions: Point[] } {
+export function drawnRect(points: readonly Point[], min: number | Size): { rect: Rect; fractions: Point[] } {
+  const least = typeof min === "number" ? { w: min, h: min } : min
   const xs = points.map(p => p.x)
   const ys = points.map(p => p.y)
   const x = Math.min(...xs)
   const y = Math.min(...ys)
-  const w = Math.max(Math.max(...xs) - x, min)
-  const h = Math.max(Math.max(...ys) - y, min)
+  const w = Math.max(Math.max(...xs) - x, least.w)
+  const h = Math.max(Math.max(...ys) - y, least.h)
   const clamp = (n: number) => Math.min(1, Math.max(0, Math.round(n * 1000) / 1000))
   return {
     rect: { x, y, w, h },
