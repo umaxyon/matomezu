@@ -23,7 +23,7 @@ export const SHAPE_TOKENS = [
 ] as const
 
 const ShapePropsSchema = z.strictObject({
-  caption: richText("Caption, one line drawn in bold.").default(""),
+  caption: richText("Caption, one line drawn in bold.", "rich").default(""),
   captionAlign: AlignSchema.default("center"),
   color: ColorSchema.optional(), // 塗りの色（代表色の名前か #rrggbb。無ければテーマの塗り）
 })

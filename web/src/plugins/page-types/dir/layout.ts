@@ -9,9 +9,11 @@
 import type { CoreCatalog, ItemPage, Point, Rect, Size } from "../../../plugin-api"
 import {
   clampRich,
+  EMPTY_LINE,
   type GrowSides,
   grownArea,
   NO_GROW,
+  PLAIN_HEAD,
   paperSize,
   parseRich,
   type RichLine,
@@ -68,8 +70,8 @@ const iconX = (depth: number) => MARGIN + INDENT + depth * INDENT
 
 // 名前の幅
 const nameWidth = (name: string): number => {
-  const [line] = parseRich(name.replace(/\n/g, " "))
-  return Math.ceil(richWidth(line ?? [], FONT))
+  const [line] = parseRich(name.replace(/\n/g, " "), "rich")
+  return Math.ceil(richWidth(line ?? EMPTY_LINE, FONT))
 }
 
 // 名前の行の左（アイコンの左 x から）
@@ -77,7 +79,9 @@ export const nameLeft = (x: number): number => x + ICON + NAME_GAP
 
 // その場の編集の入力Formの幅: 見せている名前の幅 shown か、書いた字 raw を 1 行で描いた幅（記号は外し、太字は太字の幅）の広いほうに、余白と入力Formの枠を足す
 export const editorWidth = (raw: string, shown: number): number =>
-  Math.max(shown, Math.ceil(richWidth(parseRich(raw).flat(), FONT))) + EDITOR_PAD * 2 + 16
+  Math.max(shown, Math.ceil(richWidth({ head: PLAIN_HEAD, runs: parseRich(raw, "rich").flatMap(l => l.runs) }, FONT))) +
+  EDITOR_PAD * 2 +
+  16
 const EDITOR_PAD = 4
 
 // 根 root を大きさ paper の紙に並べる（look は説明の見せ方。無ければ既定）。variable（可変ページ）なら右と下へ印刷区画が増えるので、
@@ -92,13 +96,13 @@ export function layoutDir(
   const laid = rows.map(({ node, depth }, i): LaidRow => {
     const x = iconX(depth)
     const y = MARGIN + i * ROW
-    const [line] = parseRich(node.name.replace(/\n/g, " "))
+    const [line] = parseRich(node.name.replace(/\n/g, " "), "rich")
     const folder = node.kind === "folder" ? node : null
     return {
       id: node.id,
       kind: node.kind,
       name: node.name,
-      line: line ?? [],
+      line: line ?? EMPTY_LINE,
       ...(node.icon ? { icon: node.icon } : {}),
       closed: folder?.closed === true,
       hasKids: (folder?.children?.length ?? 0) > 0,
@@ -141,8 +145,8 @@ export function layoutDir(
       row.noteTruncated = true
       continue
     }
-    const wrapped = variable ? [] : wrapRich(shown, notes.w, FONT)
-    row.note = variable ? (parseRich(shown)[0] ?? null) : (clampRich(wrapped, 1, notes.w, FONT)[0] ?? null)
+    const wrapped = variable ? [] : wrapRich(shown, notes.w, FONT, "rich")
+    row.note = variable ? (parseRich(shown, "rich")[0] ?? null) : (clampRich(wrapped, 1, notes.w, FONT)[0] ?? null)
     row.noteTruncated = wrapped.length > 1
   }
   const x = notes ? notes.x - DIVIDER_GAP : 0
@@ -161,7 +165,7 @@ function notesOf(rows: readonly LaidRow[], paperW: number): { x: number; w: numb
 
 // 可変ページの説明の列（いちばん右まで伸びた行の右から NOTE_GAP。幅はいちばん長い説明の 1 行の幅）。説明が無ければ null
 function wideNotes(rows: readonly LaidRow[], texts: readonly (string | null)[]): { x: number; w: number } | null {
-  const w = Math.max(0, ...texts.map(t => (t ? Math.ceil(richWidth(parseRich(t)[0] ?? [], FONT)) : 0)))
+  const w = Math.max(0, ...texts.map(t => (t ? Math.ceil(richWidth(parseRich(t, "rich")[0] ?? EMPTY_LINE, FONT)) : 0)))
   return w > 0 ? { x: Math.max(...rows.map(r => r.x + r.w)) + NOTE_GAP, w } : null
 }
 

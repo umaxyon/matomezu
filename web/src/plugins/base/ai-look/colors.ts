@@ -127,7 +127,9 @@ function usedTextColors(catalog: CoreCatalog, page: Page, setting: (id: string) 
   const searchable = searchableOf(catalog, page)
   const pieces = searchable === "none" ? [] : searchable.piecesOf(page, catalog)
   const used = new Set(
-    pieces.flatMap(p => (p.marks === "rich" ? parseRich(p.text).flatMap(line => line.map(r => r.color)) : [])),
+    pieces.flatMap(p =>
+      p.marks === "none" ? [] : parseRich(p.text, p.marks).flatMap(line => line.runs.map(r => r.color)),
+    ),
   )
   return Object.fromEntries(
     [...textColorsOf(catalog, page, viewer)].filter(([id]) => used.has(id)).map(([id, hex]) => [textColorRef(id), hex]),

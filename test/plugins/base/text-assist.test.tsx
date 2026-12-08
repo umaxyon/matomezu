@@ -253,7 +253,9 @@ test("入力サジェストを出している間に書く所を動かすと聞�
 function Rich({ blurs, values }: { blurs: string[]; values: string[] }) {
   const [value, setValue] = useState("ab")
   values.push(value)
-  return <RichInput label="本文" multiline value={value} onChange={setValue} onBlur={() => blurs.push(value)} />
+  return (
+    <RichInput marks="rich" label="本文" multiline value={value} onChange={setValue} onBlur={() => blurs.push(value)} />
+  )
 }
 
 test("見たまま編集の入力Form（RichInput）も、Alt+; でパネルを開き、挿した字を本文に入れる。パネルへ移っても onBlur は呼ばない", () => {
