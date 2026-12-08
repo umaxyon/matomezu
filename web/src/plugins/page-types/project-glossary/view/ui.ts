@@ -1,4 +1,5 @@
-// 用語集のページのビュー（GlossaryView.tsx）と、行を書くダイアログ（RowDialogs.tsx）と、プロジェクトの設定の全般のタブに置く切り替えの行（SettingsRow.tsx）と、ストーリーの地図の帯のボタン（StoryMapButton.tsx）と、スクリーン「用語提案」（ProposalsScreen.tsx）
+// 用語集のページのビュー（GlossaryView.tsx）と、行を書くダイアログ（RowDialogs.tsx）と、プロジェクトの設定の全般のタブに置く切り替えの行（SettingsRow.tsx）と、ストーリーの地図の帯のボタン（StoryMapButton.tsx）と、
+// スクリーン「用語提案」（ProposalsScreen.tsx）と、用語の道具のレイヤー（TermToolLayer.tsx）
 import type { PresentationViewDef } from "../../../../plugin-api/ui"
 import { defineWidget } from "../../../../plugin-api/ui"
 import { kit } from "../kit"
@@ -9,6 +10,7 @@ import { ProposalsScreen } from "./ProposalsScreen"
 import { BannedDialog, TermDialog } from "./RowDialogs"
 import { SettingsRow } from "./SettingsRow"
 import { StoryMapButton } from "./StoryMapButton"
+import { TermToolLayer } from "./TermToolLayer"
 
 export const GLOSSARY_VIEW = { view: GlossaryView } as const satisfies PresentationViewDef
 export const ADOPT_ALL_DIALOG_VIEW = AdoptAllDialog
@@ -33,4 +35,11 @@ export const TERM_PROPOSALS_VIEW = defineWidget({
   id: kit.name("term-proposals"),
   slots: [TERM_PROPOSALS_SCREEN.id],
   view: ProposalsScreen,
+})
+
+// 用語の道具の間、ブックの中身と道具を使うスクリーンの上で、用語に点線を引き、押すのを受ける（base のスロット。id で名指す）
+export const TERM_TOOL_LAYER = defineWidget({
+  id: kit.name("term-tool-layer"),
+  slots: ["@matomezu/base:book-layers", "@matomezu/base:screen-layers"],
+  view: TermToolLayer,
 })

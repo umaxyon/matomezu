@@ -16,7 +16,7 @@ import { deniedBy, NO_PERMISSION } from "../core/inspect"
 import { type ArgsOf, type NoPage, noPage, type TargetOf } from "../core/perform"
 import { openedAnswer, type Permitted } from "../core/perform-permit"
 import { permittedIn } from "../core/perform-world"
-import { findShape, type ItemPage, NO_ITEM, type PlacedOf } from "../core/placed"
+import { findShape, type ItemPage, NO_ITEM, type PlacedOf, slideOf } from "../core/placed"
 import type { RecordOn } from "../core/record-annotation"
 import { SOURCE, sourceOf } from "../core/record-source"
 import type { BinderEntry, Book } from "../core/schema/book"
@@ -95,7 +95,7 @@ export function usePageById(id: string): ItemPage | typeof NO_PAGE {
   return useMatomezuState(s => openedPageIn(s, scope, id) ?? NO_PAGE)
 }
 
-// 描くページのステージが開いている物の中の、ページ page のアイテム item（どの深さの子の形も。無いか、id が Id のアイテムでなければ NO_ITEM）。
+// 描くページのステージが開いている物の中の、ページ page のアイテム item（どの深さの子の形も、ページの slide の形も。無いか、id が Id のアイテムでなければ NO_ITEM）。
 // id には、同じダイアログで編集する何種類かのアイテムの id の並びも渡せる（並びのどれかのアイテムでなければ NO_ITEM）
 export function useItem<Id extends ItemId>(
   page: string,
@@ -105,9 +105,13 @@ export function useItem<Id extends ItemId>(
   const scope = useScope()
   return useMatomezuState(s => {
     const p = openedPageIn(s, scope, page)
-    // ページのアイテムか、どの深さの子の形も
+    // ページのアイテムか、どの深さの子の形か、ページの slide の形
     const shape = p ? findShape(p, item) : NO_ITEM
-    const found = p && (p.items?.find(i => i.id === item) ?? (shape === NO_ITEM ? undefined : shape.shape))
+    const found =
+      p &&
+      (p.items?.find(i => i.id === item) ??
+        (shape === NO_ITEM ? undefined : shape.shape) ??
+        slideOf(p).find(s => s.id === item))
     const wanted = id === undefined || (typeof id === "string" ? [id] : id).some(i => i === found?.item)
     return found && wanted ? (found as unknown as PlacedOf<Id>) : NO_ITEM
   })

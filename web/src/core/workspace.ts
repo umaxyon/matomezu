@@ -162,7 +162,7 @@ export function usableIn(catalog: CoreCatalog, stage: Stage, from: ToolWorld, ac
   const on = askedOutermostOf(from, stage.opened) ?? null
   const page = shownPageId(stage.opened)
   const source = sourceOf(from.records)
-  return tool => toolUsable(catalog, tool, on, page === NO_PAGE ? null : page, source, actor)
+  return tool => toolUsable(catalog, tool, on, page === NO_PAGE ? null : page, from, source, actor)
 }
 
 // ステージが使う道具の組の道具を替える。同じ組を使うステージは、全部その道具になる。組に無い道具には替えない。

@@ -118,6 +118,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:book-content",
       "@matomezu/base:reference-layer",
       "@matomezu/base:bird-tool-layer",
+      "@matomezu/project-glossary:term-tool-layer",
       "@matomezu/base:stand-layer",
       "@matomezu/base:note-layer",
       "@matomezu/base:mark-layer",
@@ -127,6 +128,7 @@ export const DEFAULT_LAYOUT = defineLayout({
     ],
     "@matomezu/base:screen-layers": [
       "@matomezu/base:bird-tool-layer",
+      "@matomezu/project-glossary:term-tool-layer",
       "@matomezu/base:stand-layer",
       "@matomezu/base:note-layer",
     ],
@@ -328,6 +330,8 @@ export const DEFAULT_LAYOUT = defineLayout({
     ],
     "@matomezu/slide:slide-context": ["@matomezu/slide:slide-paste-at"],
     "@matomezu/slide:item-context": [
+      "@matomezu/slide:slide-edit",
+      "-",
       "@matomezu/slide:slide-cut",
       "@matomezu/slide:slide-copy",
       "@matomezu/slide:slide-paste-at",
