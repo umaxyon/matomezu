@@ -3,6 +3,7 @@ import { defineMessages } from "../../../plugin-api"
 
 export const PROJECT_GLOSSARY_MESSAGES = defineMessages({
   "Project glossary": { en: "Project glossary", ja: "プロジェクト用語集" },
+  "Term tool": { en: "Terms", ja: "用語" },
   "The terms of each project and the words it does not use": {
     en: "The terms of each project and the words it does not use",
     ja: "プロジェクトごとの用語と、使わない言葉",

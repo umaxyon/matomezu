@@ -10,5 +10,5 @@ export const EDIT_TOOL = kit.defineTool({
 
 export const TREE_TOOLS = kit.defineToolSet({
   id: "tree",
-  tools: [EDIT_TOOL.id, "@matomezu/base:hand", "@matomezu/base:bird"],
+  tools: [EDIT_TOOL.id, "@matomezu/base:hand"],
 })

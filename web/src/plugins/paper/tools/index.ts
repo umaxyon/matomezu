@@ -3,6 +3,6 @@ import { kit } from "../kit"
 
 export const PAPER_TOOLS = kit.defineToolSet({
   id: "paper",
-  tools: ["@matomezu/base:select", "@matomezu/base:hand", "@matomezu/base:bird"],
+  tools: ["@matomezu/base:select", "@matomezu/base:hand"],
   places: "@matomezu/base:select",
 })

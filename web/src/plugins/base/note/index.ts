@@ -21,6 +21,7 @@ import {
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { ActionOn } from "../../../core/def/action"
 import { NO_STATE } from "../../../core/def/plugin-state"
+import { EVERY_TOOL_SET } from "../../../core/def/tool"
 import { idRef } from "../../../core/id-ref"
 import type { ItemPage } from "../../../core/placed"
 import { type AnnotatedRecord, type RecordOn, recordAnnotationAllowed } from "../../../core/record-annotation"
@@ -416,8 +417,13 @@ export const TELL_AI = kit.defineCommand(
 )
 
 // 鳥の道具: 押した物 1 つ（字なら選んだ字、四角で囲めば囲んだ物）のそばに、AI に伝えるスタンドを出す道具（押したのは鳥の道具のレイヤー BirdToolLayer が受ける）。
-// 組に入れるのは、道具を使うプレゼンテーションのプラグインと、道具を使うスクリーン。伝言もマークも付けられなければ使えない
-export const BIRD_TOOL = kit.defineTool({ id: "bird", title: "Bird tool", performs: [NOTE_ADD.id, MARK_ADD.id] })
+// どの組にも入る（joins）。伝言もマークも付けられなければ使えない
+export const BIRD_TOOL = kit.defineTool({
+  id: "bird",
+  title: "Bird tool",
+  performs: [NOTE_ADD.id, MARK_ADD.id],
+  joins: EVERY_TOOL_SET,
+})
 
 // 付けた伝言 note を、その伝言のそばのスタンドで開く（吹き出し・角の絵から）。page か subject と record は、伝言の付く所。同じ伝言を書き直している間は、書きかけを残す
 type OpenArg = { note: string } & NoteOn
