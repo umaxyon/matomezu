@@ -1,6 +1,6 @@
 // アイテムを置く処理: 置く・押しのける・枠・伸びの処理を集める
 
-export { aiPlacedOf, aiPlacedOfPage, itemAiPlaced, NO_AI_PLACED } from "./ai-placed"
+export { aiPlacedOf, aiPlacedOfPage, itemAiPlaced, NO_AI_PLACED, slideAiPlaced } from "./ai-placed"
 export { shapeDialogsOf } from "./dialogs"
 export type { Frame } from "./frame"
 export {
@@ -72,3 +72,4 @@ export {
 export type { Axis, Gap } from "./push"
 export { apart, evenGap, inPaper, LEN, newClash, tooClose } from "./push"
 export { CANNOT_RESIZE, type Edges, itemSize, minSize, resizedBy, sizedTo, widenForCaption, writesSize } from "./size"
+export { type SlideScale, slideMinOf, slidePlaceSize, slideResized, slideScaleOf, slideTooSmall } from "./slide-scale"

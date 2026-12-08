@@ -5,15 +5,17 @@ import { z } from "zod"
 import type { ItemTable } from "./catalog"
 import type { CoreCatalog } from "./core-catalog"
 import type { ConnectorData, ConnectorItemDef, ItemDef, ShapeData, ShapeItemDef } from "./def/item"
+import type { PageTypeDef } from "./def/page-type"
 import type { Point } from "./geom"
 import type { Page } from "./schema/page"
 
 // 子の形の形を渡されないときの子の形: id・item・位置だけを確かめ、ほかのフィールドはそのまま残す
 const LOOSE_SHAPE = z.looseObject({ id: z.string().min(1), item: z.string().min(1), x: z.number(), y: z.number() })
 
-// 置いた形のデータの形。フィールドの並びは id・x・y・item・w・h・props・中身・子の形（shapes）。
-// 子の形の並びを持てるのはケイパビリティ nests のある形だけで、空の並びは持たない。child は子の形 1 つの形（ブックの形を組み立てるときに、タイプが選んだ形を渡す）
-export function shapeSchema(def: ShapeItemDef, child: z.ZodType = LOOSE_SHAPE): z.ZodObject {
+// 置いた形のデータの形。フィールドの並びは id・x・y・item・w・h・scale・props・中身・子の形（shapes）。
+// 子の形の並びを持てるのはケイパビリティ nests のある形だけで、空の並びは持たない。child は子の形 1 つの形（ブックの形を組み立てるときに、タイプが選んだ形を渡す）。
+// 拡大率（scale）を持つのは、scaled の形（slide に置いた、中身ごと拡大して描く形。slideShapeSchema が渡す）だけ
+export function shapeSchema(def: ShapeItemDef, child: z.ZodType = LOOSE_SHAPE, scaled = false): z.ZodObject {
   const len = (min: number | undefined) => (min === undefined ? z.number() : z.number().min(min)).optional()
   return z.strictObject({
     id: z.string().min(1),
@@ -22,6 +24,7 @@ export function shapeSchema(def: ShapeItemDef, child: z.ZodType = LOOSE_SHAPE): 
     item: z.literal(def.id),
     w: len(def.min?.w),
     h: len(def.min?.h),
+    ...(scaled ? { scale: z.number().positive() } : {}),
     props: def.props,
     ...Object.fromEntries(Object.entries(def.content ?? {}).map(([k, v]) => [k, v.optional()])),
     ...(def.capabilities.includes("nests") ? { shapes: z.array(child).min(1).optional() } : {}),
@@ -41,6 +44,10 @@ export function connectorSchema(def: ConnectorItemDef): z.ZodObject {
 
 export const placedSchema = (def: ItemDef, child?: z.ZodType): z.ZodObject =>
   def.kind === "shape" ? shapeSchema(def, child) : connectorSchema(def)
+
+// ページのタイプ type の slide に置いた形のデータの形（タイプの slide.scaled の形は、拡大率を持つ）
+export const slideShapeSchema = (type: PageTypeDef, def: ShapeItemDef): z.ZodObject =>
+  shapeSchema(def, LOOSE_SHAPE, type.slide?.scaled?.[def.id] !== undefined)
 
 // アイテム K を置いたデータの型
 type ContentData<D> = D extends { content?: infer C }

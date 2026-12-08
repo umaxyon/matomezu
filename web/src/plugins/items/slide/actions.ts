@@ -11,10 +11,12 @@ import {
   type ShapeData,
   shapeSchema,
   slideOf,
+  slideShapeSchema,
 } from "../../../plugin-api"
 import {
   itemPropsArgsShape,
   NO_SIZE,
+  NO_TRUNCATED_FIX,
   nextItemId,
   pageArea,
   paperSize,
@@ -23,6 +25,11 @@ import {
   sheetAt,
   sizedTo,
   slideOffsetOf,
+  slidePlaceSize,
+  slideResized,
+  slideScaleOf,
+  slideTooSmall,
+  stretchOf,
   writesSize,
 } from "../../base"
 import { ALIGN_TOS, ALIGNS, alignedBy, type Bounded, DIRECTIONS, distributedBy, spacedBy } from "./align"
@@ -42,11 +49,25 @@ const withSlide = (page: ItemPage, next: readonly Shape[]): ItemPage => ({
   slide: next as unknown as PlacedShape[],
 })
 
-// 形が、そのアイテムの定義の形（項目・最小の大きさ）に合うか
-export function fits(catalog: CoreCatalog, shape: Shape): boolean {
+// 形が、そのアイテムの定義の形（項目・最小の大きさ。拡大率を持つ形は、拡大率も）に合うか（どのページのタイプの slide に置くかは見ない）
+export function fitsItem(catalog: CoreCatalog, shape: Shape): boolean {
   const def = catalog.items.get(shape.item)
-  return def?.kind === "shape" && shapeSchema(def).safeParse(shape).success
+  return def?.kind === "shape" && shapeSchema(def, undefined, shape.scale !== undefined).safeParse(shape).success
 }
+
+// 形が、ページ page の slide に置いた形として合うか（タイプの slide.scaled の形は拡大率を持ち、描く大きさも一番小さい大きさより小さくしない）
+function fits(catalog: CoreCatalog, page: ItemPage, shape: Shape): boolean {
+  const def = catalog.items.get(shape.item)
+  return (
+    def?.kind === "shape" &&
+    slideShapeSchema(pageType(catalog, page.type), def).safeParse(shape).success &&
+    !slideTooSmall(catalog, shape as unknown as PlacedShape)
+  )
+}
+
+// ページのタイプ type が、slide に置いたアイテム item を中身ごと拡大して描くなら、置いたときの拡大率（描かないなら undefined）
+export const initialScaleOf = (catalog: CoreCatalog, type: string, item: string): number | undefined =>
+  pageType(catalog, type).slide?.scaled?.[item]
 
 // アイテム item を、ページ page のタイプが slide に置けるか
 export const placeableOn = (catalog: CoreCatalog, page: ItemPage, item: string): boolean =>
@@ -68,7 +89,7 @@ function change(
   if (!now) return refused(`there is no item ${id} on the page's slide`)
   const next = f(now)
   if (!next) return refused(`item ${id} has no size to change`)
-  if (!fits(catalog, next)) return refused(`the result does not fit the props of item ${id} (${now.item})`)
+  if (!fits(catalog, page, next)) return refused(`the result does not fit the props of item ${id} (${now.item})`)
   return withSlide(
     page,
     shapes(page).map(s => (s.id === id ? next : s)),
@@ -80,7 +101,7 @@ export const SLIDE_PLACE = kit.defineAction({
   id: "slide-place",
   attach: ON_SLIDE,
   aiDescription:
-    "Place an item on a page's slide with its top-left at at (in paper pixels from the paper's top-left; it may be negative or outside the paper, which only shows what is inside). Items on a slide never push each other and are not joined by lines. item is one the page type allows on its slide (such as a text frame with props.text, a free line with props.points as fractions of the frame, a straight line, an ellipse, a rectangle, or a scrap box), and props are that item's props (see actions for the item). w and h set the frame (without them, the item's own size); an item whose size comes from its props (a scrap box) takes no w or h. Later items are drawn over earlier ones. Returns the new item's id.",
+    "Place an item on a page's slide with its top-left at at (in paper pixels from the paper's top-left; it may be negative or outside the paper, which only shows what is inside). Items on a slide never push each other and are not joined by lines. item is one the page type allows on its slide (such as a text frame with props.text, a free line with props.points as fractions of the frame, a straight line, an ellipse, a rectangle, or a scrap box), and props are that item's props (see actions for the item). w and h set the frame (without them, the item's own size); an item whose size comes from its props (a scrap box) takes no w or h. Some items (such as an art picture or a shape) are drawn enlarged with their content: they hold scale, how much the content is enlarged (the page type gives the starting scale, or give scale), and w and h are the enlarged frame (without them, the item's own size times scale; an art picture takes w only). Later items are drawn over earlier ones. Returns the new item's id.",
   title: "Place on slide",
   target: "page",
   args: z.strictObject({
@@ -89,6 +110,7 @@ export const SLIDE_PLACE = kit.defineAction({
     at: z.strictObject({ x: z.number(), y: z.number() }).optional(),
     w: z.number().positive().optional(),
     h: z.number().positive().optional(),
+    scale: z.number().positive().optional(),
   }),
   // props の中の id の入る所は、置くアイテムの項目の形で辿る
   argsShapeFor: (args, catalog) => itemPropsArgsShape(catalog, args),
@@ -105,15 +127,32 @@ export const SLIDE_PLACE = kit.defineAction({
     const writes = writesSize(ctx.catalog, args.item)
     if (writes && (args.w !== undefined || args.h !== undefined))
       return refused(`${args.item} takes its size from its props: give no w or h`)
+    // 中身ごと拡大して描く形は、拡大率を持つ（無ければタイプの置いたときの拡大率）。w・h は拡大した外の大きさで、無ければアイテムの大きさに拡大率をかける
+    const initial = initialScaleOf(ctx.catalog, page.type, args.item)
+    if (args.scale !== undefined && initial === undefined)
+      return refused(`${args.item} is not enlarged on this page's slide: give no scale`)
+    const scale = args.scale ?? initial
+    const parsed = def.props.safeParse(args.props ?? {})
+    if (!parsed.success) return refused(`the props do not fit ${args.item} (see actions for the item)`)
+    const size = slidePlaceSize(ctx.catalog, args.item, scale ?? 1)
+    // 拡大して描く形のうち、幅だけを変える形（高さは中身から決まる）は、w だけを書く
+    const widthOnly = scale !== undefined && stretchOf(ctx.catalog, args.item) === "width"
     const shape: Shape = {
       id: nextItemId(page, ctx.newId),
       x: args.at?.x ?? 0,
       y: args.at?.y ?? 0,
       item: args.item,
-      ...(writes ? {} : { w: args.w ?? def.size.w, h: args.h ?? def.size.h }),
-      props: { ...(args.props ?? {}) },
+      ...(writes
+        ? {}
+        : {
+            w: args.w ?? (size === NO_SIZE ? def.size.w : size.w),
+            ...(widthOnly ? {} : { h: args.h ?? (size === NO_SIZE ? def.size.h : size.h) }),
+          }),
+      ...(scale === undefined ? {} : { scale }),
+      // 項目は、アイテムの項目の形で読んだ値（書いていない項目は既定の値）
+      props: parsed.data as Record<string, unknown>,
     }
-    if (!fits(ctx.catalog, shape)) return refused(`the props do not fit ${args.item} (see actions for the item)`)
+    if (!fits(ctx.catalog, page, shape)) return refused(`the props do not fit ${args.item} (see actions for the item)`)
     return { next: withSlide(page, [...shapes(page), shape]), result: { item: shape.id } }
   },
 })
@@ -137,12 +176,12 @@ export const SLIDE_MOVE = kit.defineAction({
   },
 })
 
-// 大きさを変える。w か h の一方だけ書けば、もう一方は今のまま。at を書けば左上もその場所にする（左や上の辺を引いたとき）。scale なら文字枠の文字の大きさも幅の倍率で変える（角のつまみ）
+// 大きさを変える。w か h の一方だけ書けば、もう一方は今のまま。at を書けば左上もその場所にする（左や上の辺を引いたとき）。withContent なら中身も幅の倍率で拡大する（文字枠の文字の大きさと、拡大率を持つ形の拡大率。角のつまみ）
 export const SLIDE_RESIZE = kit.defineAction({
   id: "slide-resize",
   attach: ON_SLIDE,
   aiDescription:
-    "Change a slide item's frame: w and/or h in pixels (the top-left stays, or moves to at). scale: true also scales a text frame's fontSize by the width's change (a corner drag); without it only the frame changes and the text wraps again.",
+    "Change a slide item's frame: w and/or h in pixels (the top-left stays, or moves to at). withContent: true also enlarges the content by the width's change (a corner drag): a text frame's fontSize, or the scale of an item that holds scale (its height follows the width). Without it only the frame changes: the text wraps again, and an item that holds scale is drawn again at the frame's size divided by scale.",
   title: "Resize on slide",
   target: "page",
   args: z.strictObject({
@@ -150,15 +189,31 @@ export const SLIDE_RESIZE = kit.defineAction({
     w: z.number().positive().optional(),
     h: z.number().positive().optional(),
     at: z.strictObject({ x: z.number(), y: z.number() }).optional(),
-    scale: z.boolean().optional(),
+    withContent: z.boolean().optional(),
   }),
   permissionScope: { item: "item" },
+  // 文字の切れた形の枠を、全部を出すのに要る大きさにする（base の、AI に見せる切れ。要る大きさは拡大率をかけた外の大きさ）。高さが幅で決まる形は、幅だけを変える
+  truncatedFix: (catalog, item, { w, h }) => {
+    const stretch = stretchOf(catalog, item.item)
+    const tall = stretch === "width" || stretch === "ratio" ? undefined : h
+    if (w === undefined && tall === undefined) return NO_TRUNCATED_FIX
+    return { item: item.id, ...(w !== undefined ? { w } : {}), ...(tall !== undefined ? { h: tall } : {}) }
+  },
   run: (page, args, ctx) => {
     if (args.w === undefined && args.h === undefined) return refused("give w or h")
     const next = change(ctx.catalog, page, args.item, s => {
-      const now = placedSize(ctx.catalog, s as PlacedShape)
-      if (now === NO_SIZE) return null
+      const sized = slideScaleOf(ctx.catalog, s as PlacedShape)
+      if (sized === NO_SIZE) return null
+      const now = sized.outer
       const at = { x: args.at?.x ?? s.x, y: args.at?.y ?? s.y }
+      // 拡大率を持つ形は、中身ごと拡大するか、枠を変える
+      if (s.scale !== undefined)
+        return slideResized(
+          ctx.catalog,
+          { ...s, ...at } as PlacedShape,
+          { w: args.w ?? now.w, h: args.h ?? now.h },
+          args.withContent === true,
+        ) as unknown as Shape
       // 大きさを項目に写す形は、項目に写す（w・h は書かない）
       if (writesSize(ctx.catalog, s.item))
         return {
@@ -170,7 +225,7 @@ export const SLIDE_RESIZE = kit.defineAction({
       const w = args.w ?? oldW
       const h = args.h ?? oldH
       // 文字枠の文字の大きさ（無ければ既定の 24）を、幅の倍率で変える
-      const scaled = args.scale && s.item === TEXT_FRAME.id && oldW > 0
+      const scaled = args.withContent && s.item === TEXT_FRAME.id && oldW > 0
       const fontSize = typeof s.props.fontSize === "number" ? s.props.fontSize : DEFAULT_FONT_SIZE
       const props = scaled ? { ...s.props, fontSize: scaledFontSize(fontSize, w, oldW) } : s.props
       return { ...s, ...at, w: round(w), h: round(h), props }

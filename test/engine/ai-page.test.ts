@@ -76,8 +76,8 @@ test("ページ 1 枚の placed は、どのタイプのページでも（バイ
   const all = JSON.parse(engine.matomezuAiPlaced(JSON.stringify(book))) as Record<string, unknown>
   const pages = pagesOf(book)
   expect(pages.map(p => p.id)).toEqual(["p1", "p2", "p3", "p4", "p5", "p6", "s1", "s2"])
-  // 答えないページ（紙でないタイプ）は載せない
-  expect(Object.keys(all)).toEqual(["p1", "p2", "p3"])
+  // 答えないページ（紙とスライドでないタイプ）は載せない
+  expect(Object.keys(all)).toEqual(["p1", "p2", "p3", "s1", "s2"])
   for (const page of pages)
     expect(JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "", "")).placed).toEqual(all[page.id])
   expect(all.p1).toHaveLength(3)
