@@ -165,7 +165,7 @@ function pluginUsability(
 const pluginUsable = (catalog: CoreCatalog, def: ToolDef, place: ToolPlace, library: Library, source: RecordSource) =>
   pluginUsability(catalog, def, place, library, source) === TOOL_USABLE
 
-// 道具を並べて見せる所（道具の切替・右プレスメニュー）に出す、組 set の道具（回す順。usable がその所 place には無いと答えた道具を除く）と、
+// 道具を並べて見せる所（道具の切り替え・右プレスメニュー）に出す、組 set の道具（回す順。usable がその所 place には無いと答えた道具を除く）と、
 // そのうち組が自分で並べた道具の数（own。残りは joins で入った道具）
 export function shownToolsIn(
   catalog: CoreCatalog,

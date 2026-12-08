@@ -1,5 +1,5 @@
 // 道具を問う所（core/def/tool.ts の ToolPlace）と、道具を並べて見せる所に出す道具を、開いた所ごとに画面で読むフック。
-// 道具のレイヤー（base の tool-switch/tool-layer.tsx）と、道具の切替・右プレスメニューが使う
+// 道具のレイヤー（base の tool-switch/tool-layer.tsx）と、道具の切り替え・右プレスメニューが使う
 import { useMemo, useRef } from "react"
 import type { ToolId } from "../core/catalog"
 import type { ToolPlace } from "../core/def/tool"
