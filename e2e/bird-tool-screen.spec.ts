@@ -205,6 +205,11 @@ test("ストーリーの地図の右の詳細の中を鳥ツールで囲むと�
   await expect(noteText(stand)).toHaveValue(new RegExp(`^> .*${name}`))
   await stand.getByRole("button", { name: "伝言", exact: true }).click()
   await expect(stand).toHaveCount(0)
-  // 吹き出しは詳細のそばに出る
-  await expect(page.getByRole("button", { name: "伝言を開く" })).toContainText(name)
+  // 吹き出しは詳細のそばに出る（右に余地が無いので、窓の中へ寄せて詳細に重ねる）
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toContainText(name)
+  const at2 = (await bubble.boundingBox())!
+  const shown = (await side.boundingBox())!
+  expect(at2.x + at2.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+  expect(at2.x + at2.width).toBeGreaterThan(shown.x)
 })
