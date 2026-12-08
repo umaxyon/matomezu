@@ -7,6 +7,10 @@ export const LIBRARY_MESSAGES = defineMessages({
   "Create page": { en: "New page", ja: "ページ新規作成" },
   Documents: { en: "Documents", ja: "ドキュメント" },
   Workrooms: { en: "Workrooms", ja: "ワークルーム" },
+  "Pages stay in their system folder": {
+    en: "Pages stay in their system folder",
+    ja: "そのタイプのページはそのシステムフォルダの中だけ",
+  },
   "Nothing goes in this system folder": {
     en: "Nothing goes in this system folder",
     ja: "このシステムフォルダには入れられない",
