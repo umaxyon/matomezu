@@ -8,7 +8,7 @@
   border-radius: 6px;
   background: var(--skin-btn);
 }
-.bold {
+.toggle {
   all: unset;
   box-sizing: border-box;
   display: grid;
@@ -21,7 +21,7 @@
   color: var(--skin-text);
   cursor: pointer;
 }
-.bold:hover {
+.toggle:hover {
   background: var(--skin-btn-hover);
 }
 .gap {

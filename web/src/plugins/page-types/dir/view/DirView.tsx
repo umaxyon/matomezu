@@ -219,6 +219,7 @@ const Rows = memo(function Rows({
       )}
       {writing && at && (
         <RichInput
+          marks="rich"
           ref={editor}
           {...nameInput.input}
           className={styles.editor}
@@ -275,6 +276,7 @@ const Rows = memo(function Rows({
       )}
       {noting && notes && at && (
         <RichInput
+          marks="rich"
           ref={editor}
           {...noteInput.input}
           className={styles.editor}

@@ -21,7 +21,7 @@ export const TEXT_REPLACE = kit.defineAction({
   attach: { pages: true },
   aiDescription:
     "Replace the text find with replacement everywhere it is in a page's text, as the screen's search does (caseSensitive and regex default to false; with regex, ^ and $ match at each line and replacement can use $1). " +
-    "It searches the text as drawn: a Markdown page's source, and on other pages the texts of the shapes, rows, nodes and lines without their **bold** and {color:…} marks; a hit that crosses those marks, a data table's cell, and pages that cannot be searched or replaced are left as they are. " +
+    "It searches the text as drawn: a Markdown page's source, and on other pages the texts of the shapes, rows, nodes and lines without their **bold**, ==marker== and {color:…} marks and the bullets (- ) and numbers (1. ) that start the lines of a body; a hit that crosses those marks, a data table's cell, and pages that cannot be searched or replaced are left as they are. " +
     "Leave hit out (it is the screen's current hit). Returns replaced, the number of hits replaced (0 when none).",
   title: "Replace text",
   target: "page",

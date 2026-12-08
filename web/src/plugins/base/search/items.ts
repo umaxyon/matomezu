@@ -94,7 +94,7 @@ export const shapePieces = (catalog: CoreCatalog, shape: ShapeData): readonly Se
 // 探す文字の並び pieces を、装飾を外し、空の物を飛ばして改行でつないだ文字
 export const piecesText = (pieces: readonly SearchPiece[]): string =>
   pieces
-    .map(p => (p.marks === "rich" ? plainText(p.text) : p.text))
+    .map(p => (p.marks === "none" ? p.text : plainText(p.text, p.marks)))
     .filter(t => t !== "")
     .join("\n")
 

@@ -26,7 +26,7 @@ export function nodeClipOf(root: TreeRoot, id: string): NewNode | null {
 
 // 写しの字: 1 行に 1 つの節のキャプション（装飾を外し、行の中の改行は空白に）を、深さだけタブで字下げして並べる
 export function clipText(clip: NewNode, depth = 0): string {
-  const line = "\t".repeat(depth) + plainText(clip.caption).replace(/\n/g, " ")
+  const line = "\t".repeat(depth) + plainText(clip.caption, "rich").replace(/\n/g, " ")
   return [line, ...(clip.children ?? []).map(c => clipText(c, depth + 1))].join("\n")
 }
 

@@ -24,7 +24,7 @@ export interface TreeNode {
 export const sideOf = (node: { side?: Side }): Side => node.side ?? "right"
 
 // キャプションの形（標準は普通の太さ）
-export const captionText = () => richText("Caption, drawn in normal weight.")
+export const captionText = () => richText("Caption, drawn in normal weight.", "rich")
 
 const TreeNodeSchema: z.ZodType<TreeNode> = z.strictObject({
   id: z.string().min(1),

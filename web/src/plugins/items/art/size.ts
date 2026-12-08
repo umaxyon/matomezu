@@ -25,7 +25,7 @@ const placedWidth = (p: Picture, caption: string): number =>
 
 // 幅 w でのキャプションの行
 export const captionLines = (caption: string, w: number): RichLine[] =>
-  caption === "" ? [] : wrapRich(caption, Math.max(w - 2 * L.padX, 1), L.font)
+  caption === "" ? [] : wrapRich(caption, Math.max(w - 2 * L.padX, 1), L.font, "rich")
 
 // 幅 w の高さ
 export function artHeight(p: Picture, caption: string, w: number): number {
