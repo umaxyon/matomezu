@@ -15,22 +15,39 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
 } from "react"
 import { type ItemPage, NO_STATE } from "../../../../../plugin-api"
 import {
+  useActions,
   useAllowed,
   useCommand,
   useContextMenu,
+  useCoreCatalog,
   useMessages,
+  usePerform,
   usePluginState,
   useSetPluginState,
   useShownPage,
 } from "../../../../../plugin-api/ui"
+import { refusalMessage } from "../../../../base"
 import { EmojiText, OneLineText, TextField, useEditLock } from "../../../../base/ui"
 import { kit } from "../../kit"
+import { ColumnsModal } from "../ColumnsModal"
 import { DATASET, tableOf } from "../dataset"
-import { cellOk, type DraftColumn, parseTsv, pasteInCell } from "../draft"
 import {
+  cellOk,
+  columnsApplied,
+  type Draft,
+  type DraftColumn,
+  draftArgs,
+  parseTsv,
+  pasteInCell,
+  toDraft,
+} from "../draft"
+import { ImportModal } from "../ImportModal"
+import {
+  DATASET_ROW_ADD_ABOVE,
   DATASET_ROW_CONTEXT,
   DATASET_SHEET,
   DATASET_SHEET_EDIT,
@@ -65,20 +82,64 @@ function Dataset({ page }: { page: ItemPage }) {
     if (stored === NO_STATE || stored.page !== page.id) set(startSheet(page.id))
   }, [stored, page.id, set])
   const writable = useAllowed(PAGE_UPDATE, { page: page.id }).ok
-  const holding = sheet.entered !== "none" || sheet.added !== NO_ADDED
+  const perform = usePerform()
+  const catalog = useCoreCatalog()
+  const { showToast } = useActions()
+  const firstRow = useCommand(DATASET_ROW_ADD_ABOVE.id)
+  const [modal, setModal] = useState<"none" | "columns" | "importing">("none")
+  const holding = sheet.entered !== "none" || sheet.added !== NO_ADDED || modal !== "none"
   useEditLock(page.id, holding ? [page.id] : NO_LOCK)
   const table = tableOf(page)
+  const draft = toDraft(table)
+  // 列の設定とインポートは、表を丸ごと書く（書けたら、格子は左上から）
+  const writeWhole = (next: Draft) => {
+    const args = draftArgs(next)
+    if (!args) return
+    const done = perform(PAGE_UPDATE, { fields: args }, { page: page.id })
+    if (done.ok) set(startSheet(page.id))
+    else showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Could not write the cells")) })
+  }
   return (
     <div className={styles.dataset}>
       <div className={styles.head}>
         <h2 className={styles.title}>
           <EmojiText text={page.title} />
         </h2>
+        {writable && (
+          <div className={styles.tools}>
+            <button type="button" className={styles.tool} onClick={() => setModal("columns")}>
+              {t("Column settings…")}
+            </button>
+            <button type="button" className={styles.tool} onClick={() => setModal("importing")}>
+              {t("Import…")}
+            </button>
+          </div>
+        )}
       </div>
       {table.columns.length === 0 ? (
         <p className={styles.empty}>{t("No columns yet")}</p>
       ) : (
         <Sheet sheet={sheet} columns={table.columns} rows={shownRows(table, sheet.added)} writable={writable} />
+      )}
+      {writable && table.columns.length > 0 && table.rows.length === 0 && sheet.added === NO_ADDED && (
+        <button type="button" className={styles.tool} onClick={() => firstRow.run({ row: 0 })}>
+          ＋ {t("Add row")}
+        </button>
+      )}
+      {modal === "columns" && (
+        <ColumnsModal
+          columns={draft.columns}
+          onApply={plan => {
+            const done = columnsApplied(draft, plan)
+            if (typeof done === "number") return done
+            writeWhole(done)
+            return null
+          }}
+          onClose={() => setModal("none")}
+        />
+      )}
+      {modal === "importing" && (
+        <ImportModal before={draft} strict onApply={writeWhole} onClose={() => setModal("none")} />
       )}
     </div>
   )
@@ -181,7 +242,7 @@ function Sheet({
         data-entered={entered !== "none"}
         data-type={columns[cell.col]?.type}
         aria-invalid={bad}
-        aria-label={t("Data cells")}
+        aria-label={t("Dataset cells")}
         assists={entered !== "none"}
         readOnly={!writable}
         maxLength={MAX_CELL_CHARS}

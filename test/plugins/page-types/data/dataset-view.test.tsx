@@ -1,0 +1,102 @@
+// データセットのページのビュー: 格子でセルを選んで書き、Enter で決めるとその行をページに書く。読めない字は決められず印が付き、Escape で戻る。
+// 最後の行での Enter で画面だけの行を足し、空を許さない列を埋めるとページに足す
+import { afterEach, expect, test } from "bun:test"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
+import { DATASET } from "../../../../web/src/plugins/page-types/data/dataset"
+import type { DatasetTable } from "../../../../web/src/plugins/page-types/data/dataset/table"
+import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../../web/src/plugins/ui"
+import { createMatomezu } from "../../../../web/src/store/create"
+import { MatomezuProvider } from "../../../../web/src/ui/store-context"
+import { WindowRoot } from "../../../../web/src/ui/WindowRoot"
+import { testPage } from "../../../lineup"
+import { showFirstBook, worldRows } from "../../../support"
+
+afterEach(cleanup)
+
+const TABLE: DatasetTable = {
+  columns: [
+    { id: "c1", name: "月", type: "text" },
+    { id: "c2", name: "売上", type: "number", required: true },
+  ],
+  rows: [
+    { id: "r1", cells: ["1月", 10] },
+    { id: "r2", cells: ["2月", 20] },
+  ],
+}
+
+function setup() {
+  const store = createMatomezu({ controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja", plugins: BUILTIN_UI })
+  const page = testPage(DATASET.id, "d1", { title: "売上", table: TABLE } as never)
+  act(() => store.receive({ ...worldRows([], [page]), settings: {} }, []))
+  showFirstBook(store)
+  act(() => store.actions.openPageById("s1", "d1"))
+  render(
+    <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+      <WindowRoot />
+    </MatomezuProvider>,
+  )
+  const tableOf = () => (store.state.getState().pages.d1 as unknown as { table: DatasetTable }).table
+  return { store, tableOf }
+}
+
+const cell = (row: number, col: number) =>
+  document.querySelector(`td[data-row="${row}"][data-col="${col}"]`) as HTMLElement
+const input = () => screen.getByLabelText("データセットのセル") as HTMLInputElement
+
+test("セルを押して打ち、Enter で決めると、その行をページに書いて下へ動く", () => {
+  const { tableOf } = setup()
+  expect(screen.getByRole("heading", { name: "売上" })).toBeTruthy()
+  fireEvent.pointerDown(cell(0, 1), { button: 0 })
+  fireEvent.change(input(), { target: { value: "15" } })
+  fireEvent.keyDown(input(), { key: "Enter" })
+  expect(tableOf().rows[0]).toEqual({ id: "r1", cells: ["1月", 15] })
+  expect(input().style.getPropertyValue("--at-row")).toBe("1")
+})
+
+test("読めない字は決められず印が付き、Escape で戻る", () => {
+  const { tableOf } = setup()
+  fireEvent.pointerDown(cell(1, 1), { button: 0 })
+  fireEvent.change(input(), { target: { value: "abc" } })
+  fireEvent.keyDown(input(), { key: "Enter" })
+  expect(input().getAttribute("aria-invalid")).toBe("true")
+  expect(input().style.getPropertyValue("--at-row")).toBe("1")
+  fireEvent.keyDown(input(), { key: "Escape" })
+  expect(input().value).toBe("")
+  expect(tableOf()).toEqual(TABLE)
+})
+
+test("最後の行での Enter は画面だけの行を足し、空を許さない列を埋めるとページに足す", () => {
+  const { tableOf } = setup()
+  fireEvent.pointerDown(cell(1, 0), { button: 0 })
+  fireEvent.keyDown(input(), { key: "Enter" })
+  expect(document.querySelector('tr[data-added="true"]')).toBeTruthy()
+  fireEvent.change(input(), { target: { value: "3月" } })
+  fireEvent.keyDown(input(), { key: "Tab" })
+  expect(tableOf().rows).toHaveLength(2)
+  fireEvent.change(input(), { target: { value: "30" } })
+  fireEvent.keyDown(input(), { key: "Enter" })
+  expect(tableOf().rows.map(r => r.cells)).toEqual([
+    ["1月", 10],
+    ["2月", 20],
+    ["3月", 30],
+  ])
+})
+
+test("列の設定で列を足すと、表を丸ごと書く（今の列と行は id を保つ）", () => {
+  const { tableOf } = setup()
+  fireEvent.click(screen.getByRole("button", { name: "列の設定…" }))
+  fireEvent.click(screen.getByRole("button", { name: "＋ 列を足す" }))
+  fireEvent.click(screen.getByRole("button", { name: "確定" }))
+  const table = tableOf()
+  expect(table.columns.map(c => [c.name, c.type])).toEqual([
+    ["月", "text"],
+    ["売上", "number"],
+    ["列 3", "number"],
+  ])
+  expect(table.columns.slice(0, 2).map(c => c.id)).toEqual(["c1", "c2"])
+  expect(table.rows.map(r => [r.id, ...r.cells])).toEqual([
+    ["r1", "1月", 10, 0],
+    ["r2", "2月", 20, 0],
+  ])
+})

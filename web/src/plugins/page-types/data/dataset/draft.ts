@@ -105,6 +105,37 @@ export interface ColumnPlan {
   required?: true
 }
 
+// 下書きの表を、列の設定の並び plan にする（並べ替え・足す・消す・名前・型・空を許さないか）。足した列のセルは空（空を 0 にする数の列は 0）。
+// 文字の列を数の列にするのは、そのどのセルも数として読めるときだけ（読めない列があれば、その列の plan の位置を返す）
+export function columnsApplied(d: Draft, plan: readonly ColumnPlan[]): Draft | number {
+  const bad = plan.findIndex(
+    p =>
+      p.from !== null &&
+      p.type === "number" &&
+      d.columns[p.from]?.type !== "number" &&
+      !d.rows.every(r => parseNumber(r.cells[p.from as number] ?? "") !== null),
+  )
+  if (bad >= 0) return bad
+  const columns: DraftColumn[] = plan.map(p => {
+    const id = p.from === null ? undefined : d.columns[p.from]?.id
+    return {
+      ...(id ? { id } : {}),
+      name: p.name,
+      type: p.type,
+      ...(p.type === "number" && p.required === true ? { required: true as const } : {}),
+    }
+  })
+  // 列が無くなれば、行も無くす（列の無い表は持たない）
+  const rows =
+    columns.length === 0
+      ? []
+      : d.rows.map(r => ({
+          ...r,
+          cells: plan.map((p, i) => (p.from === null ? blank(columns[i]) : (r.cells[p.from] ?? ""))),
+        }))
+  return { columns, rows }
+}
+
 // 入っているセルに貼る文字: 文字 text の from から to までを貼った文字 pasted に替え、タブと改行は空白にする（セルにタブを入れると、表の文字のタブ区切りが崩れる）。
 // 貼ったあとの文字（MAX_CELL_CHARS 字まで）と、貼った物の後ろの位置
 export function pasteInCell(text: string, from: number, to: number, pasted: string): { text: string; caret: number } {

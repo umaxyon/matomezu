@@ -2,7 +2,6 @@
 // 1 行目を列の名前にするなら、列の定義は全部捨ててデータから作る。しないなら、今ある列の位置には今の列（id・名前・型・空を 0 にするか）を残し、
 // 足りない列は足し、余る列は消す。行は全部入れ替える
 
-import { type AxesDraft, withView } from "../chart/axes-draft"
 import { type Draft, type DraftColumn, parseNumber } from "./draft"
 import { type ColumnType, MAX_CELL_CHARS, MAX_COLUMNS, MAX_ROWS } from "./table"
 
@@ -63,29 +62,6 @@ export const importedDraft = (src: ImportSource, columns: readonly DraftColumn[]
   columns: columns.map(({ required, ...c }) => (c.type === "number" && required === true ? { ...c, required } : c)),
   rows: src.rows.map(cells => ({ cells })),
 })
-
-// 取り込んだあとの軸: 同じ位置に同じ列（id が同じ）が残る軸だけ保ち（値は数の列のまま残る物だけ）、ほかは外して、見た目に合う既定の列を選び直す。行の印は外す
-export function importedAxes(a: AxesDraft, before: Draft, after: Draft): AxesDraft {
-  const at = (i: number | null) => {
-    if (i === null) return null
-    const id = after.columns[i]?.id
-    return id !== undefined && id === before.columns[i]?.id ? i : null
-  }
-  const kept = a.values.flatMap((v, k) =>
-    at(v) !== null && after.columns[v]?.type === "number" ? [{ v, chart: a.charts[k] }] : [],
-  )
-  const values = kept.map(k => k.v)
-  const base: AxesDraft = {
-    ...a,
-    x: at(a.x),
-    values,
-    charts: kept.map(k => k.chart),
-    label: at(a.label),
-    sortBy: a.sortBy !== null && values.includes(a.sortBy) ? a.sortBy : null,
-    picked: [],
-  }
-  return withView(base, after, a.view)
-}
 
 // ファイルの文字: UTF-8 として読めなければ Shift_JIS（日本語の Excel が書く CSV）として読む。頭の BOM は除く
 export function decodeTableFile(bytes: ArrayBuffer): string {

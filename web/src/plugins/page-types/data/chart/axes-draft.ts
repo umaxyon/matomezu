@@ -1,5 +1,5 @@
 // 編集のダイアログで書き換えている軸（下書き）: 列は下書きの表の列の位置で持つ。列の設定で、表と一緒に付け直す
-import { blank, type ColumnPlan, type Draft, type DraftColumn, parseNumber } from "../dataset/draft"
+import { type ColumnPlan, columnsApplied, type Draft } from "../dataset/draft"
 import type { Table } from "../dataset/table"
 import { type DataProps, type DataViewKind, MAX_SERIES, type Series } from "./data"
 
@@ -127,31 +127,9 @@ export function applyColumns(
   a: AxesDraft,
   plan: readonly ColumnPlan[],
 ): { draft: Draft; axes: AxesDraft } | number {
-  const bad = plan.findIndex(
-    p =>
-      p.from !== null &&
-      p.type === "number" &&
-      d.columns[p.from]?.type !== "number" &&
-      !d.rows.every(r => parseNumber(r.cells[p.from as number] ?? "") !== null),
-  )
-  if (bad >= 0) return bad
-  const columns: DraftColumn[] = plan.map(p => {
-    const id = p.from === null ? undefined : d.columns[p.from]?.id
-    return {
-      ...(id ? { id } : {}),
-      name: p.name,
-      type: p.type,
-      ...(p.type === "number" && p.required === true ? { required: true as const } : {}),
-    }
-  })
-  // 列が無くなれば、行も無くす（列の無い表は持たない）
-  const rows =
-    columns.length === 0
-      ? []
-      : d.rows.map(r => ({
-          ...r,
-          cells: plan.map((p, i) => (p.from === null ? blank(columns[i]) : (r.cells[p.from] ?? ""))),
-        }))
+  const applied = columnsApplied(d, plan)
+  if (typeof applied === "number") return applied
+  const { columns } = applied
   // 軸: 前の列の位置 → 新しい列の位置（消した列と、数でなくなった列の値は外す）
   const at = (i: number | null) => {
     if (i === null) return null
@@ -165,7 +143,7 @@ export function applyColumns(
   const values = kept.map(k => k.j)
   const sortBy = at(a.sortBy)
   return {
-    draft: { columns, rows },
+    draft: applied,
     axes: {
       ...a,
       x: at(a.x),
@@ -176,4 +154,27 @@ export function applyColumns(
       picked: columns.length === 0 ? [] : a.picked,
     },
   }
+}
+
+// 取り込んだあとの軸: 同じ位置に同じ列（id が同じ）が残る軸だけ保ち（値は数の列のまま残る物だけ）、ほかは外して、見た目に合う既定の列を選び直す。行の印は外す
+export function importedAxes(a: AxesDraft, before: Draft, after: Draft): AxesDraft {
+  const at = (i: number | null) => {
+    if (i === null) return null
+    const id = after.columns[i]?.id
+    return id !== undefined && id === before.columns[i]?.id ? i : null
+  }
+  const kept = a.values.flatMap((v, k) =>
+    at(v) !== null && after.columns[v]?.type === "number" ? [{ v, chart: a.charts[k] }] : [],
+  )
+  const values = kept.map(k => k.v)
+  const base: AxesDraft = {
+    ...a,
+    x: at(a.x),
+    values,
+    charts: kept.map(k => k.chart),
+    label: at(a.label),
+    sortBy: a.sortBy !== null && values.includes(a.sortBy) ? a.sortBy : null,
+    picked: [],
+  }
+  return withView(base, after, a.view)
 }

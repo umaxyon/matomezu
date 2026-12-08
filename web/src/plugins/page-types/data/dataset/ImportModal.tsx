@@ -1,20 +1,27 @@
-// データの編集の表のインポート: データの編集の上に重ねるモーダル（base の ModalForm）。貼り付けの的に Ctrl+V するか、CSV・TSV のファイルを選ぶと、
-// すぐプレビューに出す（貼り直すと入れ替わる）。1 行目を列の名前にするか、列ごとの型と空を 0 にするかを選び、「取り込む」で編集中の下書きの列と行を入れ替える
-// （importing.ts。ブックに書くのはデータの編集の確定）。数の列で読めないセルと、空を 0 にしない列の空のセルは赤くする（取り込めて、データの編集の格子で直す）
+// 表のインポート: データセットのページかデータの編集の上に重ねるモーダル（base の ModalForm）。貼り付けの的に Ctrl+V するか、CSV・TSV のファイルを選ぶと、
+// すぐプレビューに出す（貼り直すと入れ替わる）。1 行目を列の名前にするか、列ごとの型と空を 0 にするかを選び、「取り込む」で開いた所が列と行を入れ替える（onApply。importing.ts）。
+// 数の列で読めないセルと、空を 0 にしない列の空のセルは赤くする（strict なら取り込めない。でなければ取り込めて、データの編集の格子で直す）
 import { type ClipboardEvent, useRef, useState } from "react"
 import { useMessages } from "../../../../plugin-api/ui"
 import { ModalForm, OneLineText, Problem, TextField } from "../../../base/ui"
 import { kit } from "../kit"
 import { ColumnTypeFields } from "./ColumnTypeFields"
 import styles from "./DataDialog.module.css"
-import { type ColumnKind, cellOk, type DraftColumn, kindOf, parseSeparated, parseTsv, withKind } from "./draft"
-import { type GridState, withColumns } from "./grid"
+import {
+  type ColumnKind,
+  cellOk,
+  type Draft,
+  type DraftColumn,
+  kindOf,
+  parseSeparated,
+  parseTsv,
+  withKind,
+} from "./draft"
 import {
   decodeTableFile,
   fileSeparator,
   type ImportSource,
   importColumns,
-  importedAxes,
   importedDraft,
   importSource,
 } from "./importing"
@@ -27,13 +34,22 @@ interface Loaded {
   columns: DraftColumn[]
 }
 
+// 取り込む表に、列の型で決められないセルがあるか
+function importedBad(l: Loaded): boolean {
+  const d = importedDraft(l.src, l.columns)
+  return !d.rows.every(r => r.cells.every((text, i) => cellOk(d.columns[i], text)))
+}
+
+// before は今の表（名前の同じ列は、その列の型を引き継ぐ）。onApply は取り込んだ表を当てはめる（閉じる）
 export function ImportModal({
-  grid,
-  set,
+  before,
+  strict,
+  onApply,
   onClose,
 }: {
-  grid: GridState
-  set: (g: GridState) => void
+  before: Draft
+  strict: boolean
+  onApply: (draft: Draft) => void
   onClose: () => void
 }) {
   const t = useMessages(kit)
@@ -44,9 +60,7 @@ export function ImportModal({
   // 表を読み直す（列の型と空を 0 にするかは、読み直した表から選び直す）
   const load = (cells: string[][], h: boolean) => {
     const src = importSource(cells, h)
-    setLoaded(
-      src.width > 0 ? { cells, src, columns: importColumns(grid.draft, src, n => t("Column {n}", { n })) } : null,
-    )
+    setLoaded(src.width > 0 ? { cells, src, columns: importColumns(before, src, n => t("Column {n}", { n })) } : null)
     setUnreadable(false)
   }
   const paste = (e: ClipboardEvent<HTMLInputElement>) => {
@@ -64,8 +78,7 @@ export function ImportModal({
   }
   const ok = () => {
     if (!loaded) return
-    const draft = importedDraft(loaded.src, loaded.columns)
-    set(withColumns(grid, { draft, axes: importedAxes(grid.axes, grid.draft, draft) }))
+    onApply(importedDraft(loaded.src, loaded.columns))
     onClose()
   }
   const dropped = loaded?.src.dropped
@@ -74,7 +87,7 @@ export function ImportModal({
       title={t("Import table")}
       ok={t("Import")}
       cancel={t("Cancel")}
-      ready={loaded !== null}
+      ready={loaded !== null && !(strict && importedBad(loaded))}
       onOk={ok}
       onCancel={onClose}
       width={720}
@@ -125,6 +138,7 @@ export function ImportModal({
           }
         />
       )}
+      {strict && loaded && importedBad(loaded) && <Problem>{t("Some cells are not numbers")}</Problem>}
       {dropped && (dropped.rows > 0 || dropped.columns > 0 || dropped.cells > 0) && (
         <p className={styles.dropped}>
           {t("Over the limits, left out:")}
