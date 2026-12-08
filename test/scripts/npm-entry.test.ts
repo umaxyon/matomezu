@@ -25,8 +25,11 @@ const installed = (version: string, opts: { cli?: boolean; optionalDependencies?
   return { entry: join(main, "bin", "matomezu.js"), home }
 }
 
+// node の実体は、HOME を替える前に引く（asdf のような版の切り替えの shim は、HOME の下の設定を読んで実体を探すため、替えた HOME では動かない）
+const nodeBin = Bun.spawnSync(["node", "-p", "process.execPath"]).stdout.toString().trim()
+
 const run = (entry: string, home: string) =>
-  Bun.spawn(["node", entry, "version"], { env: { ...process.env, HOME: home }, stdout: "pipe", stderr: "pipe" })
+  Bun.spawn([nodeBin, entry, "version"], { env: { ...process.env, HOME: home }, stdout: "pipe", stderr: "pipe" })
 
 test("入口は実行ファイルを版ごとの置き場に写してそこから動かし、今入っている版の印を書く", async () => {
   if (process.platform === "win32") return
