@@ -83,7 +83,7 @@ export function find(
   return out
 }
 
-// アクション action の読む物の宣言が、引数 args・行う者 actor・宛先のレコードの id（on。作るときは undefined）から答えた物を、読み口から引いた結果。
+// アクション action の読む物の宣言が、引数 args・行う者 actor・宛先のレコードの id（on。作るときは undefined）・機能台帳 catalog から答えた物を、読み口から引いた結果。
 // records は中身ごと読む物（種類の id → id → レコード）、keys は索引キーだけ読む物。引数が形に合わなければ、どちらも空。
 // referred は、宛先のレコードが指す先（対象の定義の refers）。record で、読む物に書いていない種類でも読める
 export function readFrom(
@@ -98,11 +98,14 @@ export function readFrom(
   const parsed = action.args.safeParse(args)
   const reads =
     parsed.success && action.reads
-      ? (action.reads as (args: unknown, actor: Actor, on: string | undefined) => readonly AnyRecordRead[])(
-          parsed.data,
-          actor,
-          on,
-        )
+      ? (
+          action.reads as (
+            args: unknown,
+            actor: Actor,
+            on: string | undefined,
+            catalog: CoreCatalog,
+          ) => readonly AnyRecordRead[]
+        )(parsed.data, actor, on, catalog)
       : []
   return readsFrom(catalog, source, reads, referred)
 }
