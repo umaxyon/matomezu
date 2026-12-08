@@ -21,13 +21,13 @@ import { ColumnsModal } from "../dataset/ColumnsModal"
 import styles from "../dataset/DataDialog.module.css"
 import { DataGrid } from "../dataset/DataGrid"
 import { addRow, draftArgs, toDraft } from "../dataset/draft"
-import { DATA_GRID, edited, type GridState, startGrid } from "../dataset/grid"
+import { DATA_GRID, edited, type GridState, startGrid, withColumns } from "../dataset/grid"
 import { ImportModal } from "../dataset/ImportModal"
 import { MAX_ROWS } from "../dataset/table"
 import { kit } from "../kit"
 import { AxesFields } from "./AxesFields"
 import { DATA_SET } from "./actions"
-import { axesOk, axesProps, toAxesDraft } from "./axes-draft"
+import { applyColumns, axesOk, axesProps, importedAxes, toAxesDraft } from "./axes-draft"
 import { DATA, type DataTextDraft } from "./data"
 import { TextFields } from "./TextFields"
 
@@ -151,8 +151,26 @@ function DataDialog({
         )}
         {problem && <Problem>{t("Does not fit on the paper")}</Problem>}
       </Form>
-      {columnsOpen && <ColumnsModal grid={grid} set={set} onClose={() => setColumnsOpen(false)} />}
-      {importOpen && <ImportModal grid={grid} set={set} onClose={() => setImportOpen(false)} />}
+      {columnsOpen && (
+        <ColumnsModal
+          columns={draft.columns}
+          onApply={plan => {
+            const done = applyColumns(draft, axes, plan)
+            if (typeof done === "number") return done
+            set(withColumns(grid, done))
+            return null
+          }}
+          onClose={() => setColumnsOpen(false)}
+        />
+      )}
+      {importOpen && (
+        <ImportModal
+          before={draft}
+          strict={false}
+          onApply={next => set(withColumns(grid, { draft: next, axes: importedAxes(axes, draft, next) }))}
+          onClose={() => setImportOpen(false)}
+        />
+      )}
       {grid.closing && (
         <Confirm
           message={t("Discard changes and close?")}

@@ -19,6 +19,26 @@
   margin-bottom: 8px;
   border-bottom: 1px solid var(--dataset-line);
 }
+.tools {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+/* 列の設定・インポート・行を足す */
+.tool {
+  align-self: flex-start;
+  padding: 2px 10px;
+  border: 1px solid var(--dataset-line);
+  border-radius: 4px;
+  background: var(--theme-paper);
+  color: var(--theme-text);
+  font: inherit;
+  font-size: 0.9em;
+  cursor: pointer;
+}
+.tool:hover {
+  background: var(--dataset-head-fill);
+}
 .title {
   margin: 0;
   font-size: 1.05em;
@@ -26,6 +46,9 @@
 }
 .empty {
   color: var(--theme-hint);
+}
+.grid + .tool {
+  margin-top: 8px;
 }
 /* 表の格子: 線 1 本の表。列はどれも同じ幅、行はどれも 1 行の高さで、入りきらなければ格子の中でスクロールする。
    見出しの行と行番号は残る（sticky）。罫線はセルごとに右と下に引く（collapse だと sticky のセルに線が付いてこない） */

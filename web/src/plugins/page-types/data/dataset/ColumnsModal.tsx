@@ -1,34 +1,33 @@
-// データの編集の列の設定: データの編集の上に重ねるモーダル（base の ModalForm）。列ごとの行に、並べ替えのつまみ（上下にドラッグ。base の useGripDrag）・名前・型・（数の列だけ）空を 0 にするか・消す ×、
-// 下に「＋ 列を足す」。決めると、編集中の下書きに当てはめる（draft.ts の applyColumns。ブックに書くのはデータの編集の確定）。
+// 表の列の設定: データセットのページかデータの編集の上に重ねるモーダル（base の ModalForm）。列ごとの行に、並べ替えのつまみ（上下にドラッグ。base の useGripDrag）・名前・型・（数の列だけ）空を 0 にするか・消す ×、
+// 下に「＋ 列を足す」。決めると、開いた所が列の並びを当てはめる（onApply）。
 // 文字の列を数の列にするのは、どのセルも数として読めるときだけ（読めなければ、その列に理由を出して決めない）
 import { useRef, useState } from "react"
 import { useMessages } from "../../../../plugin-api/ui"
 import { moved } from "../../../base"
 import { Grip, ModalForm, OneLineText, Problem, TextField, useGripDrag } from "../../../base/ui"
-import { applyColumns } from "../chart/axes-draft"
 import { kit } from "../kit"
 import { ColumnTypeFields } from "./ColumnTypeFields"
 import styles from "./DataDialog.module.css"
-import { type ColumnPlan, kindOf, withKind } from "./draft"
-import { type GridState, withColumns } from "./grid"
+import { type ColumnPlan, type DraftColumn, kindOf, withKind } from "./draft"
 import { MAX_COLUMNS } from "./table"
 
 // 並べている列 1 つ（key は並べ替えの間も変わらない、このモーダルの中の名前）
 type PlanRow = ColumnPlan & { key: number }
 
+// columns は今の列。onApply は列の並び plan を当てはめ、数の列にできない列があれば、その plan の位置を返す（当てはめたら null。閉じる）
 export function ColumnsModal({
-  grid,
-  set,
+  columns,
+  onApply,
   onClose,
 }: {
-  grid: GridState
-  set: (g: GridState) => void
+  columns: readonly DraftColumn[]
+  onApply: (plan: readonly ColumnPlan[]) => number | null
   onClose: () => void
 }) {
   const t = useMessages(kit)
-  const nextKey = useRef(grid.draft.columns.length)
+  const nextKey = useRef(columns.length)
   const [plan, setPlan] = useState<PlanRow[]>(() =>
-    grid.draft.columns.map((c, i) => ({
+    columns.map((c, i) => ({
       key: i,
       from: i,
       name: c.name,
@@ -54,12 +53,11 @@ export function ColumnsModal({
     if (key === bad) setBad(null)
   }
   const ok = () => {
-    const done = applyColumns(grid.draft, grid.axes, plan)
-    if (typeof done === "number") {
+    const done = onApply(plan)
+    if (done !== null) {
       setBad(plan[done]?.key ?? null)
       return
     }
-    set(withColumns(grid, done))
     onClose()
   }
   return (

@@ -2,13 +2,13 @@
 
 import { expect, test } from "bun:test"
 import type { AxesDraft } from "../../../../web/src/plugins/page-types/data/chart/axes-draft"
+import { importedAxes } from "../../../../web/src/plugins/page-types/data/chart/axes-draft"
 import { type Draft, parseSeparated } from "../../../../web/src/plugins/page-types/data/dataset/draft"
 import {
   decodeTableFile,
   fileSeparator,
   guessType,
   importColumns,
-  importedAxes,
   importedDraft,
   importSource,
 } from "../../../../web/src/plugins/page-types/data/dataset/importing"
