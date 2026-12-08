@@ -666,6 +666,7 @@ export {
   STRETCH_BOTH,
   settleChildren,
   shapeDefOf,
+  shapeDialogsOf,
   shapePropsArgsShape,
   shapeThemeFits,
   shownRects,

@@ -45,10 +45,12 @@ export interface ShapeAddArgs {
   page: string
   place(props: Readonly<Record<string, unknown>>): MessageKey | null
 }
-// 形の編集のダイアログに渡す値: ページと、置いた形の id
+// 形の編集のダイアログに渡す値: ページと、置いた形の id。update は、ダイアログが決めた項目の値 props（変える項目だけ。null の項目は消す）を形に書く
+// （書くアクションと断りの文は開いた側が持つ: 紙の上の形とページの slide の形で、書くアクションが違う）。書けたら null、断られたら断りの文を返す
 export interface ShapeEditArgs {
   page: string
   item: string
+  update(props: Readonly<Record<string, unknown>>): MessageKey | null
 }
 
 // 画面に置ける形。D は置いたデータの型（項目と中身の型が決まったもの）

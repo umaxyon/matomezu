@@ -1,12 +1,11 @@
 // 箱の編集のダイアログ（歯車）: テーマと色を選ぶ。文字はブロックをその場で書き、寄せと縦の位置はバーで変える。
 // テーマは「ページのテーマ」（箱に当てない）か、ページのタイプが使えるテーマから選ぶ。色は色を選ぶポップアップで、箱の（無ければページの）テーマの代表色か、好きな色を選ぶ。
 // 選んだテーマと色は、決める前から箱に重ねて見せる（ダイアログの下書き。確定で書き、キャンセルでは元のまま）。
-// 書き換えは、箱の項目を変えるアクション item-update。断られたら閉じずに理由を出す
+// 書き換えは、開いた側が渡した書き方（ShapeEditArgs の update）。断られたら閉じずに理由を出す
 
 import { useEffect, useId, useState } from "react"
-import { type ItemProps, type MessageKey, NO_ITEM, NO_OUTERMOST } from "../../../plugin-api"
-import { type DialogProps, useCoreCatalog, useItem, useMessages, usePerform } from "../../../plugin-api/ui"
-import { refusalMessage } from "../../base"
+import { type ItemProps, type MessageKey, NO_ITEM, NO_OUTERMOST, type ShapeEditArgs } from "../../../plugin-api"
+import { type DialogProps, useItem, useMessages } from "../../../plugin-api/ui"
 import {
   ActionButton,
   ColorPicker,
@@ -32,17 +31,15 @@ type BoxProps = ItemProps<typeof BOX.id>
 // 選んだそばから箱に見せる項目（テーマの undefined はページのテーマ、色の undefined はテーマの塗り）
 type Look = Pick<BoxProps, "theme" | "color">
 
-export function EditBoxDialog({ args, onClose }: DialogProps<{ page: string; item: string }>) {
+export function EditBoxDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
   const t = useMessages(kit)
   const form = useId()
-  const catalog = useCoreCatalog()
   const outermost = useOutermostOf()
   const pageTheme = usePageTheme()
   // 編集するのは箱か内包ボックス（項目は同じ）
   const box = useItem(args.page, args.item, BOX.id)
   const nestBox = useItem(args.page, args.item, NEST_BOX.id)
   const start = box !== NO_ITEM ? box.props : nestBox !== NO_ITEM ? nestBox.props : undefined
-  const perform = usePerform()
   const themes = usePageThemes() // ページのタイプが使えるテーマ
   // 始めのテーマ（使えないテーマが残っていれば「ページのテーマ」から始める。データのテーマは変えない限り残す）
   const startTheme = themes.some(th => th.id === start?.theme) ? (start?.theme ?? "") : ""
@@ -59,13 +56,9 @@ export function EditBoxDialog({ args, onClose }: DialogProps<{ page: string; ite
   if (outermost === NO_OUTERMOST || !start) return null
   const update = () => {
     // 「ページのテーマ」・色の「なし」に戻したら、箱のテーマ・色の項目を消す。テーマは変えたときだけ送る（使えないテーマが残っていても、色は直せる）
-    const done = perform(
-      "@matomezu/paper:item-update",
-      { item: args.item, props: { ...(theme === startTheme ? {} : { theme: theme || null }), color: color ?? null } },
-      { page: args.page },
-    )
-    if (done.ok) onClose()
-    setRefused(done.ok ? null : refusalMessage(catalog, done, kit.message("Does not fit on the paper")))
+    const refused = args.update({ ...(theme === startTheme ? {} : { theme: theme || null }), color: color ?? null })
+    if (!refused) onClose()
+    setRefused(refused)
   }
   return (
     <Dialog

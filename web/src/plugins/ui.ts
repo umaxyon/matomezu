@@ -324,6 +324,8 @@ export const DEFAULT_LAYOUT = defineLayout({
     ],
     "@matomezu/slide:slide-context": ["@matomezu/slide:slide-paste-at"],
     "@matomezu/slide:item-context": [
+      "@matomezu/slide:slide-edit",
+      "-",
       "@matomezu/slide:slide-cut",
       "@matomezu/slide:slide-copy",
       "@matomezu/slide:slide-paste-at",

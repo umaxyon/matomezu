@@ -6,16 +6,28 @@ import {
   type ItemId,
   NO_CLIP_DATA,
   NO_CLIP_EVENT,
+  NO_DIALOG,
   NO_PAPER,
   NO_PLACING,
+  NO_PROPS,
   NOTHING_OPENED,
   OTHER_HOST,
   type Point,
   type Rect,
   SENT_TO_HOST,
+  type ShapeAddArgs,
+  type ShapeEditArgs,
   slideOf,
 } from "../../../plugin-api"
-import { hasOpenedPage, paperSize, shapesText, slideOffsetOf, writesSize } from "../../base"
+import {
+  amongSelected,
+  hasOpenedPage,
+  paperSize,
+  shapeDialogsOf,
+  shapesText,
+  slideOffsetOf,
+  writesSize,
+} from "../../base"
 
 import { SLIDE_MOVE, SLIDE_PLACE, SLIDE_REMOVE, SLIDE_REORDER, SLIDE_RESIZE, SLIDE_UPDATE } from "./actions"
 import {
@@ -62,23 +74,34 @@ export const SLIDE_PUT = kit.defineCommand({
   title: "Place on slide",
   run: (ctx, a, args: { item: ItemId; rect: Rect; props: Record<string, unknown> }) => {
     if (!hasOpenedPage(ctx)) return
-    const done = a.perform(
-      PLACE,
-      {
-        item: args.item,
-        at: { x: args.rect.x, y: args.rect.y },
-        ...(writesSize(ctx.catalog, args.item) ? {} : { w: args.rect.w, h: args.rect.h }),
-        props: args.props,
-      },
-      { page: ctx.page.id },
-    )
-    if (!done.ok) {
-      a.showToast({ kind: "warn", message: kit.message("Cannot place here") })
+    const page = ctx.page.id
+    const place = (props: Readonly<Record<string, unknown>>) => {
+      const done = a.perform(
+        PLACE,
+        {
+          item: args.item,
+          at: { x: args.rect.x, y: args.rect.y },
+          ...(writesSize(ctx.catalog, args.item) ? {} : { w: args.rect.w, h: args.rect.h }),
+          props: { ...props },
+        },
+        { page },
+      )
+      if (!done.ok) return kit.message("Cannot place here")
+      a.stopPlacing()
+      // 開いているページは中身を持つので、常駐へ送らずに画面で行う（送ったなら、選ばない）
+      if (done.result !== SENT_TO_HOST) a.select([done.result.item])
+      return null
+    }
+    // 形の定義が名指す追加のダイアログ（無ければそのまま置く。置こうとしている物が項目の値を持っていれば、聞かずにその値で置く）
+    const dialog = shapeDialogsOf(ctx.catalog, args.item).add
+    if (dialog !== NO_DIALOG && (ctx.stage.placing === NO_PLACING || ctx.stage.placing.props === NO_PROPS)) {
+      a.stopPlacing()
+      const dialogArgs: ShapeAddArgs = { page, place }
+      a.openDialog(dialog, dialogArgs)
       return
     }
-    a.stopPlacing()
-    // 開いているページは中身を持つので、常駐へ送らずに画面で行う（送ったなら、選ばない）
-    if (done.result !== SENT_TO_HOST) a.select([done.result.item])
+    const refused = place(args.props)
+    if (refused) a.showToast({ kind: "warn", message: refused })
   },
   when: ctx => hasOpenedPage(ctx) && ctx.stage.placing !== NO_PLACING,
 })
@@ -307,6 +330,33 @@ export const SLIDE_SET = kit.defineCommand({
   },
   when: hasOpenedPage,
 })
+
+// アイテム item の中身を変えるダイアログを開く（アイテムの定義の dialogs.edit）。項目は slide-update で書く。開いているページの slide に無いアイテムなら何もしない。
+// 右クリックのメニューでは「設定」として出す
+export const SLIDE_EDIT = kit.defineCommand({
+  id: "slide-edit",
+  performs: [UPDATE],
+  permissionScope: "opened-page",
+  title: "Settings…",
+  run: (ctx, a, { item }: { item: string }) => {
+    const dialog = editDialogOf(ctx, item)
+    if (!hasOpenedPage(ctx) || dialog === NO_DIALOG) return
+    const page = ctx.page.id
+    const update = (props: Readonly<Record<string, unknown>>) =>
+      a.perform(UPDATE, { item, props: { ...props } }, { page }).ok ? null : kit.message("Cannot change this")
+    const args: ShapeEditArgs = { page, item, update }
+    a.openDialog(dialog, args)
+  },
+  when: hasOpenedPage,
+  // 編集のダイアログを持つアイテムで、いくつか選んだ中の物を右クリックしたのでないときだけ出す（メニューは選んだ物全部に向けるので）
+  accepts: (ctx, { item }) => editDialogOf(ctx, item) !== NO_DIALOG && !amongSelected(ctx.stage.selection, item),
+})
+
+// 開いているページの slide のアイテム item の、編集のダイアログ（無ければ NO_DIALOG）
+function editDialogOf(ctx: Ctx, item: string) {
+  const shape = hasOpenedPage(ctx) ? slideOf(ctx.page).find(s => s.id === item) : undefined
+  return shape ? shapeDialogsOf(ctx.catalog, shape.item).edit : NO_DIALOG
+}
 
 // 選んでいるアイテムを消し、選択を外す
 export const SLIDE_DELETE = kit.defineCommand({

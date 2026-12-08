@@ -376,6 +376,7 @@ test("matomezu が出す名前", () => {
     "settingValue",
     "settleChildren",
     "shapeDefOf",
+    "shapeDialogsOf",
     "shapePropsArgsShape",
     "shapeSchema",
     "shapeThemeFits",
