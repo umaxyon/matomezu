@@ -3,6 +3,7 @@
 export { useRecordAnnotationsOf } from "./annotation-hooks"
 export { type MarqueeText, NO_MARQUEE, useArrivalMarquee } from "./arrival-marquee"
 export { Band } from "./Band"
+export { BarButton } from "./BarButton"
 export { BookIcon, BookOpenIcon } from "./book-icons"
 export { Bubble, belowOf, type Choice, ChoiceBubble } from "./ChoiceBubble"
 export { DragGhost } from "./DragGhost"

@@ -124,7 +124,7 @@ test("出せるのはワークルームの AI だけ。採用と断るは AI に
   const id = x.proposals()[0]!.id
   expect(x.act(ai(x.a), G("term-adopt"), { proposal: id, item: "1" }).ok).toBe(false)
   expect(x.act(ai(x.a), G("term-decline"), { item: "1", reason: "" }, { record: id }).ok).toBe(false)
-  x.turn(USER, "off")
+  x.off()
   expect(x.propose([ADD])).toMatchObject({
     ok: false,
     detail: expect.stringContaining("does not use a project glossary"),
@@ -180,20 +180,18 @@ test("Off にすると残る提案が同じ書き込みで消え、出した AI 
   const x = on()
   x.propose([ADD, BAN])
   x.adopt(x.proposals()[0]!.id, "1")
-  const off = x.turn(USER, "off")
+  const off = x.off()
   expect(x.proposals()).toEqual([])
   expect(off.payloads).toMatchObject([{ to: { workroom: "b" }, noRecipient: "skip" }])
   expect(off.payloads?.[0]?.text).toContain('"用語提案": adopted\n- ban "ドロワー": removed without being decided')
-  expect(x.turn(USER, "off").payloads ?? []).toEqual([])
+  expect(x.off().payloads ?? []).toEqual([])
 })
 
 test("On・Off の切り替えは、そのプロジェクトのチケットで作業中のワークルームの AI だけに知らせる", () => {
   const x = on()
   const ticket = { project: x.project, name: "t", lane: "作業中", assignees: ["b"] }
   expect(x.act(USER, "@matomezu/taskboard:ticket-add", ticket)).toMatchObject({ ok: true })
-  expect(x.turn(USER, "off").payloads).toMatchObject([
-    { to: { workroom: "b" }, text: expect.stringContaining("turned off") },
-  ])
+  expect(x.off().payloads).toMatchObject([{ to: { workroom: "b" }, text: expect.stringContaining("turned off") }])
   expect(x.turn(USER, "on").payloads).toMatchObject([
     { to: { workroom: "b" }, text: expect.stringContaining("@matomezu/project-glossary:term-propose") },
   ])

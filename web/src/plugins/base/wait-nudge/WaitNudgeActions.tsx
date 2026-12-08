@@ -1,6 +1,6 @@
-// 待ち催促の郵便の、郵便箱の画面の選んだ郵便の下の行（スロット mail-actions）: 待ちごとに、題と開く口を並べる。ボタンは置かない（開く口だけ）。
+// 待ち催促の郵便の、郵便箱の画面の選んだ郵便の下の行（スロット mail-actions）: AI待機対象ごとに、題と開く口を並べる。ボタンは置かない（開く口だけ）。
 // 答えを待つ郵便は［郵便を開く］（郵便箱で選ぶ）、郵便が消えても答えを待つ物は［開く］（バインダを開く）、承認待ちの AI 間メッセージは［確認を開く］（確認のダイアログ）、
-// ツールの使用の許可は画面に開く所が無いので添え書きだけ。答えた待ち（今は待っていない物）と、待ちに全部答えた郵便（answeredAt）は、口の代わりに「答えた」を出す
+// ツールの使用の許可は画面に開く所が無いので添え書きだけ。答えた AI待機対象（今は待っていない物）と、AI待機対象に全部答えた郵便（answeredAt）は、口の代わりに「答えた」を出す
 import { readerOf, sourceOf } from "../../../core/record-source"
 import { useMessages } from "../../../ui/i18n"
 import { useMatomezuState } from "../../../ui/store-context"
@@ -29,14 +29,14 @@ export function WaitNudgeActions({ mail }: MailActionsProps) {
   )
 }
 
-// 待ち 1 つの行。settled なら、どの待ちも答えた
+// AI待機対象 1 つの行。settled なら、どの AI待機対象も答えた
 function WaitRow({ wait, workroom, settled }: { wait: UserWait; workroom: string; settled: boolean }) {
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
   const mailbox = useMailboxScreen()
   const showBinder = useShowBinderInWindow()
   const { openDialog } = useActions()
-  // 今も待っているか（鍵が今の待ちにあるか。許可は画面が知らないので、郵便が回答済みになるまで待っているとする）
+  // 今も待っているか（鍵が今の AI待機対象にあるか。許可は画面が知らないので、郵便が回答済みになるまで待っているとする）
   const waiting = useMatomezuState(s => {
     if (settled) return false
     if (wait.kind === "permission") return true

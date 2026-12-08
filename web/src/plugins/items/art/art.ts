@@ -1,4 +1,4 @@
-// シェイプのアイテム: 決まった大きさの絵（pictures.ts）と、その足元に折り返すキャプションを持つ形。15 の絵ごとに 1 つのアイテム。
+// シェイプのアイテム: 決まった大きさの絵（pictures.ts）と、その足元に折り返すキャプションを持つ形。絵ごとに 1 つのアイテム。
 // 項目はキャプションと色（代表色の名前か #rrggbb。無ければテーマの絵の色）。大きさは幅だけを利用者が変え、高さは中身から決まる（size.ts）。
 // ツールボックスではシェイプパネルに並べる。置くときは絵ごとの追加のダイアログでキャプションと色を聞いてから置き、中身は 1 つの編集のダイアログで変える。
 // 線は絵とキャプションを合わせた四角のふちにつなぐ
@@ -12,7 +12,7 @@ import { PICTURES, type PictureName } from "./pictures"
 import { ART_LOOK, artSize, minWidth } from "./size"
 
 export const ART_FILL = { id: kit.name("art-fill"), fallback: "fill" } as const
-// 15 の絵で共通のテーマキー（プラグインが持つ。シェイプのアイテムは自分のテーマキーを持たない）
+// どの絵も共通のテーマキー（プラグインが持つ。シェイプのアイテムは自分のテーマキーを持たない）
 export const ART_TOKENS = [
   ART_FILL,
   { id: kit.name("art-line"), value: "#5f5f6b" }, // 絵の線と印
@@ -77,6 +77,20 @@ export const DOG = art("dog", "Dog")
 export const FOREST = art("forest", "Forest")
 export const HOUSE = art("house", "House")
 export const FAMILY = art("family", "Family")
+export const KEY = art("key", "Key")
+export const LOCK = art("lock", "Lock")
+export const MAGNIFIER = art("magnifier", "Magnifying glass")
+export const CHECK = art("check", "Check mark")
+export const CLOCK = art("clock", "Clock")
+export const GEAR = art("gear", "Gear")
+export const STAR = art("star", "Star")
+export const CAUTION = art("caution", "Caution sign")
+export const MAIL = art("mail", "Mail")
+export const CALENDAR = art("calendar", "Calendar")
+export const FLAG = art("flag", "Flag")
+export const DYNAMITE = art("dynamite", "Dynamite")
+export const TRUMPET = art("trumpet", "Trumpet")
+export const FOOTPRINTS = art("footprints", "Footprints")
 
 export const ARTS = [
   PERSON,
@@ -94,4 +108,18 @@ export const ARTS = [
   FOREST,
   HOUSE,
   FAMILY,
+  KEY,
+  LOCK,
+  MAGNIFIER,
+  CHECK,
+  CLOCK,
+  GEAR,
+  STAR,
+  CAUTION,
+  MAIL,
+  CALENDAR,
+  FLAG,
+  DYNAMITE,
+  TRUMPET,
+  FOOTPRINTS,
 ] as const
