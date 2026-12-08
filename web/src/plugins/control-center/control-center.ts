@@ -1,7 +1,7 @@
 // コントロールセンター: ブックの一覧・利用者の設定・対象の定義の種類（郵便・参加者リストなどのレコード）を変えるアクションを許す。
 // コントロールセンターはビルトインプラグインだけが持つ（追加プラグインが持つと E311）
 import { z } from "zod"
-import { NO_RECORD, TOOLS_ON_CONTROL_CENTER } from "../../plugin-api"
+import { TOOLS_ON_CONTROL_CENTER } from "../../plugin-api"
 import { kit } from "./kit"
 import { LIBRARY_AREA, MAILBOX_AREA, PROJECTS_AREA } from "./slots"
 
@@ -69,10 +69,11 @@ export const CONTROL_CENTER_SCREEN = kit.defineScreen({
   props: z.strictObject({}),
   atStart: true,
   wideSearchToggle: true,
-  // 選ぶ道具と鳥の道具（プロジェクトの画面で、チケットカードなどに鳥の道具で伝言を付ける。伝言はその物のレコードに付く）。
-  // 道具を使うのはプロジェクトの画面を出している間だけで、使えるかはコントロールセンターで問う
+  // 選ぶ道具と鳥の道具（チケットカード・郵便箱の行などに鳥の道具で伝言を付ける。伝言はその物のレコードに付く）。
+  // どの画面を出していても道具を使い、使えるかはコントロールセンターで問う。道具の切り替えを出すのはプロジェクトの画面の間だけで、
+  // ほかの画面では右プレスメニューから選ぶ（UserPanel.tsx）
   tools: "@matomezu/base:select-bird",
-  toolsOn: read => (read(CONTENT_AREA) === PROJECTS_AREA ? TOOLS_ON_CONTROL_CENTER : NO_RECORD),
+  toolsOn: () => TOOLS_ON_CONTROL_CENTER,
   // 書庫の画面を出している間だけ、base の書庫（LibraryView）を見せている（プロジェクトの画面の間は、描いたまま隠している）
   libraryAppearances: ["@matomezu/base:library"],
   shownLibraryAppearances: read => (read(CONTENT_AREA) === LIBRARY_AREA ? ["@matomezu/base:library"] : []),
