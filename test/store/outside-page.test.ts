@@ -194,6 +194,7 @@ test("ロックしたブックの外のページでは、行うアクション�
       "@matomezu/tree:edit",
       askedOutermostOf(state, opened) ?? null,
       "o1",
+      state,
       sourceOf(state.records),
       USER,
     )
@@ -212,10 +213,11 @@ test("ビジターの窓では、行うアクションにビジターの行え�
   const catalog = store.catalog.core
   const tools = [...catalog.tools.values()]
   expect(tools.map(t => t.id)).toContain("@matomezu/base:bird")
-  for (const tool of tools) {
+  // usable で使えるかを答える道具（用語の道具など）は、その答えにもよるので除く
+  for (const tool of tools.filter(t => t.usable === undefined)) {
     const performs = tool.performs ?? []
     const local = performs.length === 0 || performs.some(a => catalog.actions.get(a)?.visitorLocal === true)
-    expect([tool.id, toolUsable(catalog, tool.id, on, "o1", sourceOf(state.records), VISITOR)]).toEqual([
+    expect([tool.id, toolUsable(catalog, tool.id, on, "o1", state, sourceOf(state.records), VISITOR)]).toEqual([
       tool.id,
       local,
     ])

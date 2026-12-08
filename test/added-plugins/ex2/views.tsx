@@ -1,5 +1,5 @@
 // 判断のひし形のビュー・追加と編集のダイアログ・流れの向きのコンポーネント
-import { type MessageKey, NO_ITEM, NO_PAGE, type ShapeAddArgs, settingOr, type z } from "matomezu"
+import { type MessageKey, NO_ITEM, NO_PAGE, type ShapeAddArgs, settingOr, WRITTEN, type z } from "matomezu"
 import {
   Dialog,
   type DialogProps,
@@ -45,8 +45,8 @@ export function AddDiamondDialog({ args, onClose }: DialogProps<ShapeAddArgs>) {
   const [refused, setRefused] = useState<MessageKey | null>(null)
   const add = () => {
     const no = args.place({ caption })
-    if (no === null) onClose()
-    setRefused(no)
+    if (no === WRITTEN) onClose()
+    else setRefused(no)
   }
   return (
     <Dialog title={t("addDecision")} onClose={onClose}>

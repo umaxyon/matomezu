@@ -2,6 +2,7 @@
 // データを変えるのはアクションで、コマンドは store の操作（ステージ・ダイアログ・アクション）を呼ぶだけ
 
 import type { Annotation } from "../../core/annotation"
+import { NO_BOOK } from "../../core/book"
 import type {
   ActionId,
   ActionTable,
@@ -125,8 +126,8 @@ export interface ScreenCommandContext {
   recordAnnotations: RecordAnnotationsOf
 }
 
-// CommandContext の book の、開いている物がブックでないとき（何も開いていないか、ブックの外のページ）の値
-export const NO_BOOK = "none"
+// CommandContext の book の、開いている物がブックでないとき（何も開いていないか、ブックの外のページ）の値（core/book.ts）
+export { NO_BOOK }
 // CommandContext の binder の、開いている物がブックの外のバインダでないときの値
 export const NO_OUTSIDE_BINDER = "none"
 // CommandContext の page の、ページを開いていないときの値は NO_PAGE（core/stage.ts）

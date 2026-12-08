@@ -2,12 +2,20 @@
 // 色は色を選ぶポップアップで、ページのテーマの代表色か、好きな色を選ぶ。
 // 編集では、選んだ寄せ・色を決める前から形に重ねて見せる（ダイアログの下書き。確定で書き、キャンセルでは元のまま）。
 // 置けない（紙からはみ出すなど）ときは閉じずに理由を出す。
-// 追加は決めた項目の値を、開いた側が渡した置き方（ShapeAddArgs の place）に渡す（置く・選ぶ・断りの文は開いた側が持つ）。編集は形の項目を書き換える（アクション item-update）
+// 追加は決めた項目の値を、開いた側が渡した置き方（ShapeAddArgs の place）に渡す（置く・選ぶ・断りの文は開いた側が持つ）。編集は形の項目を、開いた側が渡した書き方（ShapeEditArgs の update）で書き換える
 
 import { useEffect, useId, useState } from "react"
-import { type ItemProps, type MessageKey, NO_ITEM, NO_OUTERMOST, NO_PAGE, type ShapeAddArgs } from "../../../plugin-api"
-import { type DialogProps, useCoreCatalog, useItem, useMessages, usePageById, usePerform } from "../../../plugin-api/ui"
-import { refusalMessage } from "../../base"
+import {
+  type ItemProps,
+  type MessageKey,
+  NO_ITEM,
+  NO_OUTERMOST,
+  NO_PAGE,
+  type ShapeAddArgs,
+  type ShapeEditArgs,
+  WRITTEN,
+} from "../../../plugin-api"
+import { type DialogProps, useCoreCatalog, useItem, useMessages, usePageById } from "../../../plugin-api/ui"
 import {
   ActionButton,
   CaptionField,
@@ -47,8 +55,8 @@ export function addShapeDialog(item: string, turnable = false) {
     const turned = page !== NO_PAGE && startTurned(catalog, page, item)
     const add = (props: ShapeProps) => {
       const no = args.place(props)
-      if (no === null) onClose()
-      return no
+      if (no === WRITTEN) onClose()
+      return no === WRITTEN ? null : no
     }
     return (
       <ShapeDialog
@@ -64,8 +72,7 @@ export function addShapeDialog(item: string, turnable = false) {
   }
 }
 
-export function EditShapeDialog({ args, onClose }: DialogProps<{ page: string; item: string }>) {
-  const catalog = useCoreCatalog()
+export function EditShapeDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
   const outermost = useOutermostOf()
   const pageTheme = usePageTheme()
   const placed = useItem(args.page, args.item, SHAPE_IDS)
@@ -73,21 +80,13 @@ export function EditShapeDialog({ args, onClose }: DialogProps<{ page: string; i
   const props: ShapeProps | undefined = placed === NO_ITEM ? undefined : placed.props
   const start =
     props && placed !== NO_ITEM && TURNABLE.includes(placed.item) ? { ...props, turned: props.turned ?? false } : props
-  const perform = usePerform()
   const preview = useDialogPreview<Look>(args.item)
   if (outermost === NO_OUTERMOST || !start) return null
   const update = (props: ShapeProps) => {
     // 色の「なし」に戻したら、形の色の項目を消す
-    const done = perform(
-      "@matomezu/paper:item-update",
-      {
-        item: args.item,
-        props: { ...props, color: props.color ?? null },
-      },
-      { page: args.page },
-    )
-    if (done.ok) onClose()
-    return done.ok ? null : refusalMessage(catalog, done, kit.message("Does not fit on the paper"))
+    const refused = args.update({ ...props, color: props.color ?? null })
+    if (refused === WRITTEN) onClose()
+    return refused === WRITTEN ? null : refused
   }
   return (
     <ShapeDialog

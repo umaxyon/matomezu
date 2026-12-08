@@ -1,6 +1,7 @@
 // アイテムを置く処理: 置く・押しのける・枠・伸びの処理を集める
 
 export { aiPlacedOf, aiPlacedOfPage, itemAiPlaced, NO_AI_PLACED } from "./ai-placed"
+export { shapeDialogsOf } from "./dialogs"
 export type { Frame } from "./frame"
 export {
   CHILD_AREA,
