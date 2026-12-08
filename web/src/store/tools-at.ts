@@ -4,9 +4,20 @@ import type { Actor } from "../core/actor"
 import type { ToolId } from "../core/catalog"
 import type { CoreCatalog } from "../core/core-catalog"
 import { stateRead } from "../core/def/plugin-state"
+import type { ToolPlace } from "../core/def/tool"
 import { splitId } from "../core/names"
 import { sourceOf } from "../core/record-source"
-import { hasTool, type ScreenTools, screenToolsOf, screenToolUsable, toolSetOf, usableToolIn } from "../core/tools"
+import { askedOutermostOf, shownPageId } from "../core/stage"
+import {
+  hasTool,
+  type ScreenTools,
+  screenToolPlace,
+  screenToolsOf,
+  screenToolUsable,
+  stageToolPlace,
+  toolSetOf,
+  usableToolIn,
+} from "../core/tools"
 import { mapBookScreenOfStage, type OpenedScreen, stageIn, stageToolOf, type WindowState } from "../core/window"
 import { setTool, toolsOf, usableIn } from "../core/workspace"
 import { ownedPluginState, pluginValueOf } from "./plugin-state"
@@ -58,7 +69,17 @@ export function toolUsableAt(
   const tools = plainToolsAt(catalog, state, at)
   if (!tools) return () => false
   const source = sourceOf(state.records)
-  return tool => screenToolUsable(catalog, tool, tools.on, controlCenter, source, actor)
+  return tool => screenToolUsable(catalog, tool, tools, controlCenter, state, source, actor)
+}
+
+// 開いた所 at で道具を問う所（道具の usable に渡す物と同じ。道具を使わないスクリーンは null）
+export function toolPlaceAt(catalog: CoreCatalog, state: ToolWorldState, at: string): ToolPlace | null {
+  const stage = stageIn(state.window, at)
+  if (stage) {
+    return stageToolPlace(askedOutermostOf(state, stage.opened) ?? null, shownPageId(stage.opened))
+  }
+  const tools = plainToolsAt(catalog, state, at)
+  return tools ? screenToolPlace(tools) : null
 }
 
 // 開いた所 at の今の道具（道具を使わない所や、使える道具が無ければ null）

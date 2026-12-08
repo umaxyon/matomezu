@@ -91,7 +91,7 @@ test("設定のダイアログで伸びる向きを選ぶと、すぐ書いて�
   expect(top()).toBeGreaterThan(24)
 })
 
-test("ツリーの道具の組は編集・ハンド・鳥（初めは編集）。編集の道具の間は紙をずらさない", () => {
+test("ツリーの道具の組は編集・ハンド・鳥・用語（初めは編集）。編集の道具の間は紙をずらさない", () => {
   const { store } = setup()
   act(() => {
     expect(
@@ -106,6 +106,7 @@ test("ツリーの道具の組は編集・ハンド・鳥（初めは編集）�
     "@matomezu/tree:edit",
     "@matomezu/base:hand",
     "@matomezu/base:bird",
+    "@matomezu/project-glossary:term-lookup",
   ])
   expect(keepsPan(store.catalog.core, "@matomezu/tree:edit")).toBe(true)
   expect(keepsPan(store.catalog.core, "@matomezu/base:hand")).toBe(false)

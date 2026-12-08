@@ -437,7 +437,15 @@ export {
   useEndWhenBlocked,
   useInPlaceInput,
 } from "./text/ui"
-export { ToolSwitch } from "./tool-switch/ui"
+export {
+  NO_TOOL_PLACE,
+  onToolView,
+  STAND_LAYER,
+  TOOL_VIEW,
+  ToolSwitch,
+  useToolPlace,
+  WhileTool,
+} from "./tool-switch/ui"
 export { NO_LATEST, NO_UPDATE_RUN, NO_UPDATE_STATUS, NOT_CHECKED, useUpdateStatus } from "./update/ui"
 export * from "./utils/ui"
 export { YouOrVisitor } from "./visitor/ui"

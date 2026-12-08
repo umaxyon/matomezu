@@ -24,7 +24,7 @@ import type { SubjectDef } from "./def/subject"
 import type { SystemFolderDef } from "./def/system-folder"
 import type { TextColorDef } from "./def/text-color"
 import type { ThemeDef, TokenDef } from "./def/theme"
-import type { ToolDef, ToolSetDef } from "./def/tool"
+import { EVERY_TOOL_SET, type ToolDef, type ToolSetDef } from "./def/tool"
 import { fail, matomezuError, type Problem, problem } from "./errors"
 import type { Messages } from "./i18n/i18n"
 import type { Lang, LanguagePackDef, MessageSetDef } from "./i18n/messages"
@@ -108,9 +108,10 @@ export type CatalogCheckDef = (catalog: CoreCatalog) => readonly (Problem | Warn
 // 食い違いがあれば、直す所が分かる文を並べて error にする
 // disabledPlugins は、無効のプラグインの id（部品は parts に入っていない）
 export function buildCoreCatalog(
-  parts: CoreCatalogParts,
+  given: CoreCatalogParts,
   disabledPlugins: ReadonlySet<string> = new Set(),
 ): CoreCatalog {
+  const parts = withJoinedTools(given)
   const problems = checkCoreCatalog(parts)
   if (problems.length > 0) throw matomezuError(problem("E016", { count: problems.length }), problems)
   const pageSchemas = new Map(parts.pageTypes.map(t => [t.id, buildPageSchema(parts, t)]))
@@ -144,6 +145,18 @@ export function buildCoreCatalog(
     roles: new Map(parts.userSettings.flatMap(d => (d.role ? [[d.role, d] as const] : []))),
     disabledPlugins,
   }
+}
+
+// 道具の joins で入る道具を、組の並びの後ろに足した定義の組（道具の並びの順。組がもう並べた道具は足さない。名乗った組が無くても断らない）
+function withJoinedTools(parts: CoreCatalogParts): CoreCatalogParts {
+  const joining = parts.tools.filter(t => t.joins !== undefined)
+  if (joining.length === 0) return parts
+  const joins = (tool: ToolDef, set: string) => tool.joins === EVERY_TOOL_SET || (tool.joins?.includes(set) ?? false)
+  const toolSets = parts.toolSets.map(set => {
+    const added = joining.filter(t => joins(t, set.id) && !set.tools.includes(t.id)).map(t => t.id)
+    return added.length === 0 ? set : { ...set, tools: [...set.tools, ...added] }
+  })
+  return { ...parts, toolSets }
 }
 
 // 選んだ設定の項目を、項目の id を鍵にした settings のフィールドにする。

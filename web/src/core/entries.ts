@@ -45,6 +45,9 @@ export function canHold(holder: Folder, kind: EntryKind): boolean {
 export const inBackyard = (folders: Folders, entry: string): boolean =>
   folders[entry]?.folderRole === "backyard" || foldersOver(folders, entry).some(f => f.folderRole === "backyard")
 
+// ブックがバックヤードに直に無いときの、バックヤードのエントリの値（useBackyardEntry・base の backyardEntryIn の答え）
+export const NO_BACKYARD_ENTRY = "none"
+
 // ブック book がバックヤードに直に在るなら、そのバックヤードの印と、並びのエントリの workKey（無ければ undefined）
 export function backyardEntryOf(folders: Folders, book: string): BackyardEntry | undefined {
   for (const f of Object.values(folders)) {
