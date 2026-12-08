@@ -32,7 +32,7 @@ test("図面のツールボックスは箱とリストとデータのボタン�
     "@matomezu/data:shape-data",
   ])
   expect(panelOf(CORE_CATALOG, "@matomezu/drawing:drawing", "items")).toEqual(ARTS.map(a => a.item.id))
-  expect(ARTS.map(a => a.name).sort()).toEqual(Object.keys(PICTURES).sort())
+  expect(ARTS.map((a): string => a.name).sort()).toEqual(Object.keys(PICTURES).sort())
 })
 
 test("シェイプの高さは、絵と、幅で折り返したキャプションの行から決まる。置いたときの幅はキャプションが 1 行で見える幅（上限 160px）", () => {

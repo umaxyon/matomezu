@@ -266,6 +266,49 @@ export const PICTURES = {
       ["body", "path", { d: "M8 5C16 1 24 9 32 5S40 3 42 4V26C36 24 32 30 24 28S14 24 8 27Z" }],
     ],
   },
+  dynamite: {
+    size: { w: 48, h: 52 },
+    parts: [
+      ["line", "path", { d: "M24 15C24 9 28 7 32 6" }],
+      [
+        "dot",
+        "path",
+        { d: "M35 1 36.3 4.2 39.7 3.6 37.6 6.3 40 8.8 36.6 8.6 35.6 11.8 34.2 8.7 30.9 9.2 33.2 6.6 31 4 34.3 4.4Z" },
+      ],
+      ["body", "rect", { x: "7", y: "15", width: "11", height: "35", rx: "2" }],
+      ["body", "rect", { x: "29", y: "15", width: "11", height: "35", rx: "2" }],
+      ["body", "rect", { x: "18", y: "15", width: "11", height: "35", rx: "2" }],
+      ["dark", "rect", { x: "5", y: "27", width: "37", height: "6", rx: "1" }],
+    ],
+  },
+  trumpet: {
+    size: { w: 52, h: 40 },
+    parts: [
+      ["line", "path", { d: "M12 24C12 33 30 33 30 24" }],
+      ["light", "rect", { x: "14", y: "8", width: "4", height: "9" }],
+      ["light", "rect", { x: "20", y: "8", width: "4", height: "9" }],
+      ["light", "rect", { x: "26", y: "8", width: "4", height: "9" }],
+      ["body", "rect", { x: "6", y: "16", width: "28", height: "8" }],
+      ["dark", "path", { d: "M1.5 14H6V26H1.5Z" }],
+      ["body", "path", { d: "M33 16 47 4V36L33 24Z" }],
+      ["light", "ellipse", { cx: "47", cy: "20", rx: "3.5", ry: "16" }],
+    ],
+  },
+  footprints: {
+    size: { w: 44, h: 52 },
+    parts: [
+      ["body", "ellipse", { cx: "12", cy: "38", rx: "6.5", ry: "10", transform: "rotate(-12 12 38)" }],
+      ["body", "circle", { cx: "6.5", cy: "25.5", r: "2.3" }],
+      ["body", "circle", { cx: "11", cy: "23.5", r: "2.1" }],
+      ["body", "circle", { cx: "15", cy: "23.8", r: "1.9" }],
+      ["body", "circle", { cx: "18.3", cy: "25.8", r: "1.7" }],
+      ["body", "ellipse", { cx: "31", cy: "18", rx: "6.5", ry: "10", transform: "rotate(12 31 18)" }],
+      ["body", "circle", { cx: "25.2", cy: "5.6", r: "1.7" }],
+      ["body", "circle", { cx: "28.5", cy: "3.6", r: "1.9" }],
+      ["body", "circle", { cx: "32.5", cy: "3.4", r: "2.1" }],
+      ["body", "circle", { cx: "37", cy: "5.3", r: "2.3" }],
+    ],
+  },
 } as const satisfies Record<string, Picture>
 
 export type PictureName = keyof typeof PICTURES

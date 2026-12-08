@@ -88,6 +88,9 @@ export const CAUTION = art("caution", "Caution sign")
 export const MAIL = art("mail", "Mail")
 export const CALENDAR = art("calendar", "Calendar")
 export const FLAG = art("flag", "Flag")
+export const DYNAMITE = art("dynamite", "Dynamite")
+export const TRUMPET = art("trumpet", "Trumpet")
+export const FOOTPRINTS = art("footprints", "Footprints")
 
 export const ARTS = [
   PERSON,
@@ -116,4 +119,7 @@ export const ARTS = [
   MAIL,
   CALENDAR,
   FLAG,
+  DYNAMITE,
+  TRUMPET,
+  FOOTPRINTS,
 ] as const
