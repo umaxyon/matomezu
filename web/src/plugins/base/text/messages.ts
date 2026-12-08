@@ -7,6 +7,7 @@ export const TEXT_MESSAGES = defineMessages({
   Warning: { en: "Warning", ja: "注意" },
   Error: { en: "Error", ja: "エラー" },
   Bold: { en: "Bold", ja: "太字" },
+  Marker: { en: "Marker", ja: "マーカー" },
   "Open input assist panel": { en: "Open input assist panel", ja: "入力補助パネルを開く" },
   "Text decoration": { en: "Text decoration", ja: "文字の装飾" },
   "No color": { en: "No color", ja: "色なし" },

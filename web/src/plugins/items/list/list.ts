@@ -87,7 +87,7 @@ export const LIST = kit.defineShape({
       { piece: "caption", text: list.props.caption, marks: "rich" as const },
       ...(list.children ?? []).flatMap(r => [
         { piece: ownedPiece(r.id, "caption"), text: r.props.caption, marks: "rich" as const },
-        { piece: ownedPiece(r.id, "body"), text: r.props.body, marks: "rich" as const },
+        { piece: ownedPiece(r.id, "body"), text: r.props.body, marks: "rich-heads" as const },
       ]),
     ],
     props: ["caption"],
@@ -96,7 +96,7 @@ export const LIST = kit.defineShape({
   dialogs: { add: LIST_ADD_DIALOG.id, edit: LIST_EDIT_DIALOG.id },
   props: z
     .strictObject({
-      caption: richText("Caption, one line drawn in bold.").default(""),
+      caption: richText("Caption, one line drawn in bold.", "rich").default(""),
       captionAlign: AlignSchema.default("center"), // 見出しのキャプションの寄せ（箱と同じ）
       theme: z.string().min(1).optional(), // リストに当てるテーマの id（無ければページのテーマ）
       color: ColorSchema.optional(), // 塗りの色（箱と同じ）

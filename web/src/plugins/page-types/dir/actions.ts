@@ -93,7 +93,7 @@ export const PATHS_ADD = kit.defineAction({
   target: "page",
   args: z.strictObject({
     parent: z.string().min(1),
-    paths: z.array(richText("A path; each part is a name.").min(1)).min(1),
+    paths: z.array(richText("A path; each part is a name.", "rich").min(1)).min(1),
   }),
   permissionScope: "page",
   run: (page, args, ctx) => {

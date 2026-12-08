@@ -11,6 +11,7 @@ import type { CoreCatalog, ItemPage, Point, Rect, Size } from "../../../plugin-a
 import {
   bodyHeight,
   clampRich,
+  EMPTY_LINE,
   type GrowSides,
   grownArea,
   NEWLINE_MARK,
@@ -69,11 +70,11 @@ export function nodeSize(
   const one = caption.replace(/\n/g, " ")
   const lines =
     mode === "wrap"
-      ? wrapRich(caption, max, FONT)
+      ? wrapRich(caption, max, FONT, "rich")
       : mode === "fixed"
-        ? clampRich(wrapRich(one, max, FONT), 1, max, FONT)
-        : parseRich(one)
-  const shown = lines.length > 0 ? lines : [[]]
+        ? clampRich(wrapRich(one, max, FONT, "rich"), 1, max, FONT)
+        : parseRich(one, "rich")
+  const shown = lines.length > 0 ? lines : [EMPTY_LINE]
   const w = Math.min(max, Math.max(...shown.map(l => richWidth(l, FONT))))
   return {
     w: Math.max(MIN_W, Math.ceil(w) + TEXT_LOOK.padX * 2),
@@ -86,7 +87,7 @@ export function nodeSize(
 export function nodeCaptionTruncated(caption: string, size: NodeSize): boolean {
   const { mode, chars } = sizeRule(size)
   if (mode !== "fixed" || chars === null) return false
-  return wrapRich(caption.replace(/\n/g, " "), textWidth(FULL_WIDTH.repeat(chars), FONT), FONT).length > 1
+  return wrapRich(caption.replace(/\n/g, " "), textWidth(FULL_WIDTH.repeat(chars), FONT), FONT, "rich").length > 1
 }
 
 // 大きさの選び方 size の節を書いている間、入力Formで改行を ↵ の印にして 1 行で見せるか（折り返すは、紙と同じく改行で行を分けて見せる）
@@ -95,7 +96,7 @@ export const marksNewlines = (size: NodeSize) => sizeRule(size).mode !== "wrap"
 // その場の編集の入力Formの幅: 節の幅 w か、書いた字 raw を描いた幅（記号は外し、太字は太字の幅。余白と入力Formの枠を足す）の広いほう。
 // 描いた幅は、marks なら改行を ↵ の印にした 1 行の幅、そうでなければ改行で分けた行の一番長い幅
 export function editorWidth(raw: string, w: number, marks: boolean): number {
-  const widths = parseRich(raw).map(l => richWidth(l, FONT))
+  const widths = parseRich(raw, "rich").map(l => richWidth(l, FONT))
   const text = marks
     ? widths.reduce((sum, x) => sum + x, 0) + textWidth(NEWLINE_MARK, FONT) * (widths.length - 1)
     : Math.max(...widths)
@@ -191,7 +192,7 @@ export function rootBox(
   if (!root.showBody || !root.body) return head
   const chars = sizeRule(size).chars ?? BODY_GROWS_AT
   const max = textWidth(FULL_WIDTH.repeat(chars), BODY_FONT)
-  const body = wrapRich(root.body, max, BODY_FONT)
+  const body = wrapRich(root.body, max, BODY_FONT, "rich-heads")
   const widest = Math.max(...body.map(l => richWidth(l, BODY_FONT)))
   return {
     w: Math.max(head.w, Math.ceil(Math.min(max, widest)) + TEXT_LOOK.padX * 2),

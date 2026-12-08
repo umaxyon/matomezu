@@ -30,10 +30,11 @@ import {
   textOf,
 } from "./edit"
 import { bindTextTarget, newTextTargetKey, type TextTarget } from "./focus"
+import { MARKER_BACKGROUND, markerVars } from "./marker"
 import styles from "./RichInput.module.css"
-import { NEWLINE_MARK } from "./rich"
+import { NEWLINE_MARK, type RichMarks } from "./rich"
 import { textColorVarName, textColorVars } from "./text-colors"
-import { useTextColors } from "./use-text-colors"
+import { useMarkerColor, useTextColors } from "./use-text-colors"
 
 // 変換中の字が無いときの値（変換中の字はどんな文字列にもなるので、文字列でない定数）
 export const NOT_COMPOSING: unique symbol = Symbol("not composing")
@@ -57,6 +58,7 @@ export function RichInput({
   onChange,
   onCompose,
   multiline,
+  marks,
   newlineMarks = false,
   keepsPastedNewlines = false,
   maxLength = Number.POSITIVE_INFINITY,
@@ -80,6 +82,7 @@ export function RichInput({
   onChange: (text: string) => void
   onCompose?: (text: string | typeof NOT_COMPOSING) => void // 変換中の字（確定する前）。変換を終えたら NOT_COMPOSING
   multiline: boolean
+  marks: RichMarks // 読む文字の装飾（点・番号を読む本文は rich-heads。行の頭の記号は字のまま見せる）
   newlineMarks?: boolean // 1 行でも字の改行を残し、↵ の印で見せる
   keepsPastedNewlines?: boolean // 1 行でも、貼り付けた改行を空白にせずに残す（newlineMarks の入力Formで、印にして見せる）
   maxLength?: number
@@ -100,6 +103,7 @@ export function RichInput({
 }) {
   const el = useRef<HTMLDivElement>(null)
   const colors = useTextColors()
+  const marker = useMarkerColor()
   const emitted = useRef<string | null>(null) // 最後に描いた・渡した本文
   const chars = useRef<StyledChar[]>([])
   const before = useRef<Selection>({ start: 0, end: 0 }) // 書き換える前の範囲（超えて取り消すときに戻す）
@@ -121,19 +125,19 @@ export function RichInput({
   refresh.current = assist.refresh
 
   // 改行を ↵ の印で見せるか（1 行で newlineMarks のとき）
-  const marks = !multiline && newlineMarks
+  const newlines = !multiline && newlineMarks
   // 字の並びを描き、範囲を選び直す
   const draw = (next: StyledChar[], sel: Selection | null) => {
     const root = el.current
     if (!root) return
     chars.current = next
-    paint(root, next, marks)
+    paint(root, next, newlines)
     if (sel && document.activeElement === root) select(root, sel)
   }
 
   // 字の並びを決めて、本文が変わっていれば渡す（履歴に積む）
   const commit = (next: StyledChar[], sel: Selection, before: Selection) => {
-    const text = textOf(next)
+    const text = textOf(next, marks)
     if (text.length > maxLength || (text !== (emitted.current ?? "") && accepts?.(text) === false)) {
       draw(chars.current, before)
       return
@@ -157,22 +161,22 @@ export function RichInput({
     h[from] = h[from].slice(0, -1)
     h[other] = [...h[other], { chars: chars.current, sel: selectionOf(el.current) ?? snap.sel }]
     draw(snap.chars, snap.sel)
-    emitted.current = textOf(snap.chars)
+    emitted.current = textOf(snap.chars, marks)
     change.current(emitted.current)
   }
 
   // 外から value が変わったら描き直す（自分が渡した値なら描き直さない）。改行の見せ方が替わったら描き直す
-  const marked = useRef(marks)
+  const marked = useRef(newlines)
   useLayoutEffect(() => {
-    if (marked.current !== marks) {
-      marked.current = marks
+    if (marked.current !== newlines) {
+      marked.current = newlines
       if (value === emitted.current) draw(chars.current, selectionOf(el.current))
     }
     if (value === emitted.current) return
     emitted.current = value
     steps.current = { past: [], future: [] }
     pending.current = null
-    draw(charsOf(value), null)
+    draw(charsOf(value, marks), null)
   })
 
   useEffect(() => {
@@ -217,7 +221,7 @@ export function RichInput({
       end: chars.current.length,
     }
     root.focus()
-    const head = textOf(chars.current.slice(0, sel.start))
+    const head = textOf(chars.current.slice(0, sel.start), marks)
     const back = replaces && head.endsWith(replaces) ? [...replaces].length : 0
     select(root, { start: sel.start - back, end: sel.end })
     kept.current = null
@@ -234,7 +238,7 @@ export function RichInput({
           start: chars.current.length,
           end: chars.current.length,
         }
-        return textOf(chars.current.slice(0, sel.start))
+        return textOf(chars.current.slice(0, sel.start), marks)
       },
       insert: (text, replaces) => insertRef.current(text, replaces),
       caretRect: () => {
@@ -247,7 +251,7 @@ export function RichInput({
     }
     setTarget(t)
     return bindTextTarget(root, t)
-  }, [key, assists])
+  }, [key, assists, marks])
 
   useImperativeHandle(ref, () => ({
     textTarget: assists ? target : null,
@@ -286,7 +290,7 @@ export function RichInput({
     }
     const onInput = (e: Event) => {
       if (composing.current || (e as InputEvent).isComposing) {
-        compose.current?.(textOf(readChars(root, multiline)))
+        compose.current?.(textOf(readChars(root, multiline), marks))
         return
       }
       sync(before.current)
@@ -315,7 +319,7 @@ export function RichInput({
     root.addEventListener("compositionend", onCompositionEnd)
     // 改行を印で見せるときは、写す・切り取る字の印を改行にする
     const onCopy = (e: ClipboardEvent) => {
-      const sel = marks ? selectionOf(root) : null
+      const sel = newlines ? selectionOf(root) : null
       if (!sel || sel.start === sel.end) return
       e.preventDefault()
       e.clipboardData?.setData(
@@ -357,7 +361,12 @@ export function RichInput({
         spellCheck={false}
         className={className === undefined ? styles.input : `${styles.input} ${className}`}
         data-placeholder={placeholder}
-        style={{ whiteSpace: multiline ? "pre-wrap" : "pre", ...(colors ? textColorVars(colors) : {}), ...style }}
+        style={{
+          whiteSpace: multiline ? "pre-wrap" : "pre",
+          ...(colors ? textColorVars(colors) : {}),
+          ...(marker ? markerVars(marker) : {}),
+          ...style,
+        }}
         onKeyDown={e => {
           // 元に戻す・やり直しは自前の履歴で、修飾キー Mod（Mac は Cmd、ほかは Ctrl）と Z・Y で（描き直した字の並びはブラウザの履歴に無い）。
           // Mod でない側（Mac の Ctrl）と Z・Y は、ブラウザの取り消しを動かさないよう止めるだけ
@@ -407,18 +416,22 @@ function paint(root: HTMLElement, chars: readonly StyledChar[], marks: boolean) 
       span = null
       continue
     }
-    if (!span || !last || last.bold !== c.bold || last.color !== c.color) {
+    if (!span || !last || last.bold !== c.bold || last.marker !== c.marker || last.color !== c.color) {
       span = document.createElement("span")
       if (c.bold) {
         span.dataset.bold = "true"
         span.style.fontWeight = "700"
+      }
+      if (c.marker) {
+        span.dataset.marker = "true"
+        span.style.backgroundImage = MARKER_BACKGROUND
       }
       if (c.color !== null) {
         span.dataset.color = c.color
         span.style.color = `var(${textColorVarName(c.color)}, inherit)`
       }
       root.append(span)
-      last = { bold: c.bold, color: c.color }
+      last = { bold: c.bold, marker: c.marker, color: c.color }
     }
     span.append(c.ch)
   }
@@ -426,11 +439,11 @@ function paint(root: HTMLElement, chars: readonly StyledChar[], marks: boolean) 
   if (!marks && chars.at(-1)?.ch === "\n") root.append(document.createElement("br"))
 }
 
-// 入力Form の字を読む（字の装飾は、囲む span の data-bold・data-color）。描き直す前にブラウザが入れた br と div・p も、複数行なら改行として読む。
+// 入力Form の字を読む（字の装飾は、囲む span の data-bold・data-marker・data-color）。描き直す前にブラウザが入れた br と div・p も、複数行なら改行として読む。
 // 全体を読むなら（tail）、終わりの br はブラウザが行を見せるために置くものなので読まない
 function readChars(root: Node, multiline: boolean, tail = true): StyledChar[] {
   const out: StyledChar[] = []
-  const newline = () => out.push({ ch: "\n", bold: false, color: null })
+  const newline = () => out.push({ ch: "\n", bold: false, marker: false, color: null })
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
   let last: Node | null = null
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -445,8 +458,13 @@ function readChars(root: Node, multiline: boolean, tail = true): StyledChar[] {
     if ((n as Text).parentElement?.closest("[data-newline]")) continue
     const span = (n as Text).parentElement?.closest("span")
     const inside = span && root.contains(span) ? span : null
-    const style: Style = { bold: inside?.dataset.bold === "true", color: inside?.dataset.color ?? null }
-    for (const ch of (n as Text).data) out.push({ ch, ...(ch === "\n" ? { bold: false, color: null } : style) })
+    const style: Style = {
+      bold: inside?.dataset.bold === "true",
+      marker: inside?.dataset.marker === "true",
+      color: inside?.dataset.color ?? null,
+    }
+    for (const ch of (n as Text).data)
+      out.push({ ch, ...(ch === "\n" ? { bold: false, marker: false, color: null } : style) })
   }
   if (tail && multiline && last instanceof HTMLElement && last.tagName === "BR") out.pop()
   return out

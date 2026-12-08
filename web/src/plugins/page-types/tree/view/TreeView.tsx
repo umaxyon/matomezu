@@ -325,6 +325,7 @@ const Tree = memo(function Tree({
       {writing && at && <RichBar target={editor} className={styles.editorBar} style={{ left: at.x, top: at.y }} />}
       {writing && at && (
         <RichInput
+          marks="rich"
           ref={editor}
           {...caption.input}
           className={styles.editor}
