@@ -1,4 +1,4 @@
-// 用語の道具を使えるか: 開いている所のプロジェクトの用語集が見えている（On）ときだけ使える。プロジェクトの分からない所では使えない
+// 用語の道具を使えるか: 開いている所のプロジェクトの用語集が見えている（On）ときだけ使える。プロジェクトの分からない所では使えず、道具を並べて見せる所にも出さない
 import { expect, test } from "bun:test"
 import { USER } from "../../../../web/src/core/actor"
 import { NO_PAGE } from "../../../../web/src/core/book"
@@ -6,8 +6,17 @@ import { backyardIdOf } from "../../../../web/src/core/folders"
 import { bookMetaOf } from "../../../../web/src/core/folders-books"
 import type { World } from "../../../../web/src/core/perform-world"
 import { sourceOf } from "../../../../web/src/core/record-source"
-import { screenToolsOf, screenToolUsable, toolUsable } from "../../../../web/src/core/tools"
+import {
+  screenToolPlace,
+  screenToolsOf,
+  screenToolUsable,
+  shownToolsIn,
+  stageToolPlace,
+  toolUsable,
+} from "../../../../web/src/core/tools"
 import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
+import { CONTROL_CENTER_SCREEN } from "../../../../web/src/plugins/control-center/control-center"
+import { PROJECTS_AREA } from "../../../../web/src/plugins/control-center/slots"
 import { TERM_TOOL } from "../../../../web/src/plugins/page-types/project-glossary/term-tool"
 import { drawingPage, testBook } from "../../../lineup"
 import { CORE_CATALOG, libraryWith } from "../../../support"
@@ -86,4 +95,32 @@ test("チケットのワーカーブック（tickets-history）では、チケ�
   expect(onStage(x, "wb", withWorkerBook())).toBe(true)
   x.turn(USER, "off")
   expect(onStage(x, "wb", withWorkerBook())).toBe(false)
+})
+
+// 世界 x の、道具の組 set を問う所 place で並べて見せるときに、用語の道具が出るか
+const shownAt = (x: ReturnType<typeof world>, set: string, place: Parameters<typeof shownToolsIn>[2]) => {
+  const w = x.now()
+  return shownToolsIn(CORE_CATALOG, set, place, w, sourceOf(w.records)).tools.includes(TERM)
+}
+
+test("プロジェクトの分からない所（コントロールセンター・何も開いていないステージ）には出さず、用語集が Off の所には出す", () => {
+  const x = world()
+  const added = x.act(USER, "@matomezu/taskboard:ticket-add", { project: x.project, name: "t", lane: "作業中" })
+  const ticket = (added.result as { ticket: string }).ticket
+  const SET = "@matomezu/base:select-bird"
+  const screen = (def: string, props: unknown) => {
+    const tools = screenToolsOf(CORE_CATALOG, def, () => PROJECTS_AREA as never, props)
+    if (!tools) throw new Error(`${def} uses no tools`)
+    return screenToolPlace(tools)
+  }
+  const book = x.book()
+  const meta = bookMetaOf(x.now(), book)
+  expect(shownAt(x, SET, screen(CONTROL_CENTER_SCREEN.id, {}))).toBe(false)
+  expect(shownAt(x, SET, stageToolPlace(null, NO_PAGE))).toBe(false)
+  // 用語集が Off でも、プロジェクトが分かる所には出す（使えない道具として）
+  expect(shownAt(x, SET, screen("@matomezu/taskboard:ticket-screen", { ticket }))).toBe(true)
+  expect(shownAt(x, SET, stageToolPlace(meta ? { book: meta } : null, NO_PAGE))).toBe(true)
+  x.turn(USER, "on")
+  expect(shownAt(x, SET, screen(CONTROL_CENTER_SCREEN.id, {}))).toBe(false)
+  expect(shownAt(x, SET, screen("@matomezu/taskboard:ticket-screen", { ticket }))).toBe(true)
 })
