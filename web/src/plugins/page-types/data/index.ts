@@ -33,15 +33,16 @@ import {
   type DATASET_SHEET_COMMIT_UP,
   type DATASET_SHEET_DOWN,
   type DATASET_SHEET_EDIT,
-  type DATASET_SHEET_ENTER,
   DATASET_SHEET_KEY_SCOPE,
   DATASET_SHEET_KEYS,
   type DATASET_SHEET_LEFT,
   type DATASET_SHEET_NEXT,
   type DATASET_SHEET_PASTE,
   type DATASET_SHEET_PREVIOUS,
+  type DATASET_SHEET_REPLACE,
   type DATASET_SHEET_RIGHT,
   type DATASET_SHEET_SELECT,
+  type DATASET_SHEET_TYPE,
   type DATASET_SHEET_UP,
   DATASETS,
 } from "./dataset"
@@ -107,10 +108,11 @@ declare module "../../../core/catalog" {
     "@matomezu/data:sheet-previous": typeof DATASET_SHEET_PREVIOUS
     "@matomezu/data:sheet-commit-down": typeof DATASET_SHEET_COMMIT_DOWN
     "@matomezu/data:sheet-commit-up": typeof DATASET_SHEET_COMMIT_UP
-    "@matomezu/data:sheet-edit": typeof DATASET_SHEET_ENTER
+    "@matomezu/data:sheet-edit": typeof DATASET_SHEET_EDIT
     "@matomezu/data:sheet-clear": typeof DATASET_SHEET_CLEAR
     "@matomezu/data:sheet-cancel": typeof DATASET_SHEET_CANCEL
-    "@matomezu/data:sheet-type": typeof DATASET_SHEET_EDIT
+    "@matomezu/data:sheet-type": typeof DATASET_SHEET_TYPE
+    "@matomezu/data:sheet-replace": typeof DATASET_SHEET_REPLACE
     "@matomezu/data:sheet-select": typeof DATASET_SHEET_SELECT
     "@matomezu/data:sheet-paste": typeof DATASET_SHEET_PASTE
     "@matomezu/data:dataset-row-add-above": typeof DATASET_ROW_ADD_ABOVE

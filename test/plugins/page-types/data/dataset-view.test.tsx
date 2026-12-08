@@ -1,5 +1,5 @@
 // データセットのページのビュー: 格子でセルを選んで書き、Enter で決めるとその行をページに書く。読めない字は決められず印が付き、Escape で戻る。
-// 最後の行での Enter で画面だけの行を足し、空を許さない列を埋めるとページに足す
+// 列の設定は表を丸ごと書く（場合分けは dataset.test.ts）
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
@@ -64,23 +64,6 @@ test("読めない字は決められず印が付き、Escape で戻る", () => {
   fireEvent.keyDown(input(), { key: "Escape" })
   expect(input().value).toBe("")
   expect(tableOf()).toEqual(TABLE)
-})
-
-test("最後の行での Enter は画面だけの行を足し、空を許さない列を埋めるとページに足す", () => {
-  const { tableOf } = setup()
-  fireEvent.pointerDown(cell(1, 0), { button: 0 })
-  fireEvent.keyDown(input(), { key: "Enter" })
-  expect(document.querySelector('tr[data-added="true"]')).toBeTruthy()
-  fireEvent.change(input(), { target: { value: "3月" } })
-  fireEvent.keyDown(input(), { key: "Tab" })
-  expect(tableOf().rows).toHaveLength(2)
-  fireEvent.change(input(), { target: { value: "30" } })
-  fireEvent.keyDown(input(), { key: "Enter" })
-  expect(tableOf().rows.map(r => r.cells)).toEqual([
-    ["1月", 10],
-    ["2月", 20],
-    ["3月", 30],
-  ])
 })
 
 test("列の設定で列を足すと、表を丸ごと書く（今の列と行は id を保つ）", () => {

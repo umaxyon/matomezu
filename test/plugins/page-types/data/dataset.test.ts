@@ -170,7 +170,7 @@ describe("データセットの格子", () => {
     ])
   })
   test("行の消しは removeRows、足した行なら捨てる", () => {
-    expect(removeRowAt(at(1, 0), TABLE, 0).edits).toEqual({ removeRows: ["r1"] })
+    expect(removeRowAt(at(1, 0), TABLE, 0)).toMatchObject({ edits: { removeRows: ["r1"] } })
     const held = at(2, 0, { added: { at: 2, cells: ["", "", "0"], auto: false } })
     expect(removeRowAt(held, TABLE, 2)).toEqual({ sheet: { ...held, added: NO_ADDED, cell: { row: 1, col: 0 } } })
   })
@@ -189,5 +189,33 @@ describe("データセットの格子", () => {
       edits: { setRows: [{ id: "r2", cells: ["2月", 21, 3] }], addRows: [{ at: 2, cells: ["", 30, 4] }] },
     })
     expect(paste(at(0, 1), TABLE, [["x"]])).toBe(STUCK)
+  })
+  test("書きかけのセルがあるまま右クリックで行を足すと、決めた行と足す行を 1 回で書く", () => {
+    const loose: DatasetTable = {
+      columns: [TABLE.columns[0], TABLE.columns[2]] as DatasetTable["columns"],
+      rows: [{ id: "r1", cells: ["a", 1] }],
+    }
+    expect(addRowAt(typed(at(0, 0), "b"), loose, 1)).toMatchObject({
+      edits: { setRows: [{ id: "r1", cells: ["b", 1] }], addRows: [{ at: 1, cells: ["", 0] }] },
+    })
+  })
+  test("足した行より上の行を消すと、足した行も 1 つ上がる", () => {
+    const held = at(0, 0, { added: { at: 2, cells: ["3月", "", "0"], auto: false } })
+    const done = removeRowAt(held, TABLE, 0)
+    expect(done !== STUCK && [done.edits, done.sheet.added]).toEqual([
+      { removeRows: ["r1"] },
+      { at: 1, cells: ["3月", "", "0"], auto: false },
+    ])
+  })
+  test("書きかけの字は、行を消す前に決めて同じ 1 回で書く（決められなければ消さない）", () => {
+    expect(removeRowAt(typed(at(1, 1), "25"), TABLE, 0)).toMatchObject({
+      edits: { setRows: [{ id: "r2", cells: ["2月", 25, 2] }], removeRows: ["r1"] },
+    })
+    expect(removeRowAt(typed(at(1, 1), "x"), TABLE, 0)).toBe(STUCK)
+  })
+  test("貼っても何も変わらなければ書かない。埋まっていない足した行があれば貼らない", () => {
+    expect(paste(at(0, 1), TABLE, [["10"]])).toEqual({ sheet: at(0, 1) })
+    const held = at(0, 0, { added: { at: 2, cells: ["", "", "0"], auto: false } })
+    expect(paste(held, TABLE, [["x月"]])).toBe(STUCK)
   })
 })

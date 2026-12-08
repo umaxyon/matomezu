@@ -19,44 +19,34 @@ import {
 } from "react"
 import { type ItemPage, NO_STATE } from "../../../../../plugin-api"
 import {
-  useActions,
   useAllowed,
   useCommand,
   useContextMenu,
-  useCoreCatalog,
   useMessages,
-  usePerform,
   usePluginState,
   useSetPluginState,
   useShownPage,
 } from "../../../../../plugin-api/ui"
-import { refusalMessage } from "../../../../base"
 import { EmojiText, OneLineText, TextField, useEditLock } from "../../../../base/ui"
 import { kit } from "../../kit"
 import { ColumnsModal } from "../ColumnsModal"
 import { DATASET, tableOf } from "../dataset"
-import {
-  cellOk,
-  columnsApplied,
-  type Draft,
-  type DraftColumn,
-  draftArgs,
-  parseTsv,
-  pasteInCell,
-  toDraft,
-} from "../draft"
+import { cellOk, type DraftColumn, parseTsv, pasteInCell, toDraft } from "../draft"
 import { ImportModal } from "../ImportModal"
 import {
+  columnsReplaced,
   DATASET_ROW_ADD_ABOVE,
   DATASET_ROW_CONTEXT,
   DATASET_SHEET,
   DATASET_SHEET_EDIT,
-  DATASET_SHEET_ENTER,
   DATASET_SHEET_KEY_SCOPE,
   DATASET_SHEET_PASTE,
+  DATASET_SHEET_REPLACE,
   DATASET_SHEET_SELECT,
+  DATASET_SHEET_TYPE,
   NO_ADDED,
   type SheetState,
+  type ShownRow,
   shownRows,
   startSheet,
 } from "../sheet"
@@ -82,23 +72,13 @@ function Dataset({ page }: { page: ItemPage }) {
     if (stored === NO_STATE || stored.page !== page.id) set(startSheet(page.id))
   }, [stored, page.id, set])
   const writable = useAllowed(PAGE_UPDATE, { page: page.id }).ok
-  const perform = usePerform()
-  const catalog = useCoreCatalog()
-  const { showToast } = useActions()
   const firstRow = useCommand(DATASET_ROW_ADD_ABOVE.id)
+  const replace = useCommand(DATASET_SHEET_REPLACE.id)
   const [modal, setModal] = useState<"none" | "columns" | "importing">("none")
   const holding = sheet.entered !== "none" || sheet.added !== NO_ADDED || modal !== "none"
   useEditLock(page.id, holding ? [page.id] : NO_LOCK)
   const table = tableOf(page)
   const draft = toDraft(table)
-  // 列の設定とインポートは、表を丸ごと書く（書けたら、格子は左上から）
-  const writeWhole = (next: Draft) => {
-    const args = draftArgs(next)
-    if (!args) return
-    const done = perform(PAGE_UPDATE, { fields: args }, { page: page.id })
-    if (done.ok) set(startSheet(page.id))
-    else showToast({ kind: "warn", message: refusalMessage(catalog, done, kit.message("Could not write the cells")) })
-  }
   return (
     <div className={styles.dataset}>
       <div className={styles.head}>
@@ -130,16 +110,21 @@ function Dataset({ page }: { page: ItemPage }) {
         <ColumnsModal
           columns={draft.columns}
           onApply={plan => {
-            const done = columnsApplied(draft, plan)
+            const done = columnsReplaced(table, plan)
             if (typeof done === "number") return done
-            writeWhole(done)
+            replace.run({ draft: done })
             return null
           }}
           onClose={() => setModal("none")}
         />
       )}
       {modal === "importing" && (
-        <ImportModal before={draft} strict onApply={writeWhole} onClose={() => setModal("none")} />
+        <ImportModal
+          before={draft}
+          strict
+          onApply={next => replace.run({ draft: next })}
+          onClose={() => setModal("none")}
+        />
       )}
     </div>
   )
@@ -153,16 +138,16 @@ function Sheet({
 }: {
   sheet: SheetState
   columns: readonly DraftColumn[]
-  rows: readonly { id?: string; cells: readonly string[] }[]
+  rows: readonly ShownRow[]
   writable: boolean
 }) {
   const t = useMessages(kit)
   const input = useRef<HTMLInputElement>(null)
   const openMenu = useContextMenu(DATASET_ROW_CONTEXT)
   const select = useCommand(DATASET_SHEET_SELECT.id)
-  const type = useCommand(DATASET_SHEET_EDIT.id)
+  const type = useCommand(DATASET_SHEET_TYPE.id)
   const pasteCells = useCommand(DATASET_SHEET_PASTE.id)
-  const enter = useCommand(DATASET_SHEET_ENTER.id)
+  const enter = useCommand(DATASET_SHEET_EDIT.id)
   const menu = useRef(openMenu)
   menu.current = openMenu
   const openRowMenu = useCallback((e: MouseEvent, i: number) => menu.current(e, { row: i }), [])
@@ -224,11 +209,11 @@ function Sheet({
         >
           {rows.map((r, i) => (
             <SheetRow
-              key={r.id ?? "added"}
+              key={r.added ? "added" : r.id}
               row={i}
               cells={r.cells}
               columns={columns}
-              added={r.id === undefined}
+              added={r.added}
               onMenu={writable ? openRowMenu : undefined}
             />
           ))}

@@ -9,7 +9,18 @@ import { NO_PAGE, NO_STATE } from "../../../../plugin-api"
 import { refusalMessage } from "../../../base"
 import { kit } from "../kit"
 import { DATASET, tableOf } from "./dataset"
-import { blank, cellOk, type DraftColumn, parseNumber, pasteCells } from "./draft"
+import {
+  blank,
+  type ColumnPlan,
+  cellOk,
+  columnsApplied,
+  type Draft,
+  type DraftColumn,
+  draftArgs,
+  parseNumber,
+  pasteCells,
+  toDraft,
+} from "./draft"
 import type { RowEdits } from "./input"
 import { type Cell, cellText, type DatasetTable, MAX_ROWS } from "./table"
 
@@ -52,16 +63,15 @@ export const startSheet = (page: string): SheetState => ({
   added: NO_ADDED,
 })
 
-// 見せる行の 1 つ（足した行は id を持たない）
-export interface ShownRow {
-  id?: string
-  cells: readonly string[]
-}
+// 見せる行の 1 つ: 表の行（id）か、画面だけの足した行（added）
+export type ShownRow =
+  | { added: false; id: string; cells: readonly string[] }
+  | { added: true; cells: readonly string[] }
 
 // 見せる行: 表の行に、足した行を挿した物
 export function shownRows(table: DatasetTable, added: SheetState["added"]): ShownRow[] {
-  const rows: ShownRow[] = table.rows.map(r => ({ id: r.id, cells: r.cells.map(cellText) }))
-  if (added !== NO_ADDED) rows.splice(Math.min(added.at, rows.length), 0, { cells: added.cells })
+  const rows: ShownRow[] = table.rows.map(r => ({ added: false, id: r.id, cells: r.cells.map(cellText) }))
+  if (added !== NO_ADDED) rows.splice(Math.min(added.at, rows.length), 0, { added: true, cells: added.cells })
   return rows
 }
 
@@ -85,6 +95,23 @@ function flushAdded(s: SheetState, table: DatasetTable): Step {
   return { sheet: { ...s, added: NO_ADDED }, edits: { addRows: [{ at: a.at, cells }] } }
 }
 
+// 2 つの差分を 1 回の書き込みにまとめる（どちらも無ければ無し）
+function joined(a: RowEdits | undefined, b: RowEdits | undefined): RowEdits | undefined {
+  if (!a || !b) return a ?? b
+  const setRows = [...(a.setRows ?? []), ...(b.setRows ?? [])]
+  const addRows = [...(a.addRows ?? []), ...(b.addRows ?? [])]
+  const removeRows = [...(a.removeRows ?? []), ...(b.removeRows ?? [])]
+  const edits = {
+    ...(setRows.length ? { setRows } : {}),
+    ...(addRows.length ? { addRows } : {}),
+    ...(removeRows.length ? { removeRows } : {}),
+  }
+  return Object.keys(edits).length > 0 ? edits : undefined
+}
+
+// 差分 edits があれば添えた、格子の変わり
+const withEdits = (sheet: SheetState, edits: RowEdits | undefined): Step => (edits ? { sheet, edits } : { sheet })
+
 // 選んだセルの書いている字を決める（入っていなければそのまま。読めない字なら STUCK）
 export function settle(s: SheetState, table: DatasetTable): Step | typeof STUCK {
   if (s.entered === "none") return { sheet: s }
@@ -93,11 +120,11 @@ export function settle(s: SheetState, table: DatasetTable): Step | typeof STUCK 
   const out = { ...s, entered: "none" as const, text: "" }
   const row = shownRows(table, s.added)[s.cell.row]
   if (!row) return { sheet: out }
-  if (row.id === undefined && s.added !== NO_ADDED) {
+  if (row.added && s.added !== NO_ADDED) {
     const cells = s.added.cells.map((t, i) => (i === s.cell.col ? s.text : t))
     return flushAdded({ ...out, added: { ...s.added, cells, auto: false } }, table)
   }
-  const now = table.rows.find(r => r.id === row.id)
+  const now = row.added ? undefined : table.rows.find(r => r.id === row.id)
   if (!now || row.cells[s.cell.col] === s.text) return { sheet: out }
   const cells = now.cells.map((c, i) => (i === s.cell.col ? cellValue(column, s.text) : c))
   return { sheet: out, edits: { setRows: [{ id: now.id, cells }] } }
@@ -154,19 +181,25 @@ function toNewRow(s: SheetState, table: DatasetTable, col: number): Step | typeo
 // 行の位置 at に行を足す（行番号の右クリック）。どのセルも決められる字なら、すぐ書く
 export function addRowAt(s: SheetState, table: DatasetTable, at: number): Step | typeof STUCK {
   const done = settle(s, table)
-  if (done === STUCK || done.edits || done.sheet.added !== NO_ADDED || table.rows.length >= MAX_ROWS) return STUCK
+  if (done === STUCK || done.sheet.added !== NO_ADDED || table.rows.length >= MAX_ROWS) return STUCK
+  // 決めたセルの書き込み（setRows か、埋まった足した行の addRows）と、足す行を 1 回で書く（消し → 置き換え → 足しの順に、前から足す）
   const added = { at, cells: table.columns.map(blank), auto: false }
-  return flushAdded({ ...done.sheet, added, cell: { row: at, col: s.cell.col } }, table)
+  const next = flushAdded({ ...done.sheet, added, cell: { row: at, col: s.cell.col } }, table)
+  return withEdits(next.sheet, joined(done.edits, next.edits))
 }
 
-// 行 row を消す（足した行なら捨てる）
-export function removeRowAt(s: SheetState, table: DatasetTable, row: number): Step {
+// 選んだセルを決めてから、行 row を消す（足した行なら捨てる）。決めた書き込みと消すのは 1 回で書く。足した行より上を消したら、足した行も 1 つ上がる
+export function removeRowAt(s: SheetState, table: DatasetTable, row: number): Step | typeof STUCK {
   const shown = shownRows(table, s.added)[row]
-  const cell = { row: clamp(s.cell.row > row ? s.cell.row - 1 : s.cell.row, rowCount(s, table) - 2), col: s.cell.col }
-  const out = { ...s, entered: "none" as const, text: "", cell }
   if (!shown) return { sheet: s }
-  if (shown.id === undefined) return { sheet: { ...out, added: NO_ADDED } }
-  return { sheet: out, edits: { removeRows: [shown.id] } }
+  const done = settle(s, table)
+  if (done === STUCK) return STUCK
+  const kept = done.sheet
+  const below = kept.cell.row > row ? kept.cell.row - 1 : kept.cell.row
+  const cell = { row: clamp(below, rowCount(kept, table) - 2), col: kept.cell.col }
+  if (shown.added) return withEdits({ ...kept, added: NO_ADDED, cell }, done.edits)
+  const added = kept.added === NO_ADDED || kept.added.at < row ? kept.added : { ...kept.added, at: kept.added.at - 1 }
+  return withEdits({ ...kept, added, cell }, joined(done.edits, { removeRows: [shown.id] }))
 }
 
 // 選んだセルの字を text にする（入っていなければ、打って入る）
@@ -200,7 +233,10 @@ export function clear(s: SheetState, table: DatasetTable): Step {
 // 選んだセルから右下へ、セルの並び grid を貼る（読めない字が入る・足した行が決められないままなら STUCK）
 export function paste(s: SheetState, table: DatasetTable, grid: readonly (readonly string[])[]): Step | typeof STUCK {
   const rows = shownRows(table, s.added)
-  const draft = { columns: [...table.columns], rows: rows.map(r => ({ ...r, cells: [...r.cells] })) }
+  const draft = {
+    columns: [...table.columns],
+    rows: rows.map(r => ({ ...(r.added ? {} : { id: r.id }), cells: [...r.cells] })),
+  }
   const done = pasteCells(draft, s.cell, grid)
   if (done.rows === 0) return { sheet: s }
   if (!done.draft.rows.every(r => r.cells.every((text, i) => cellOk(table.columns[i], text)))) return STUCK
@@ -212,7 +248,7 @@ export function paste(s: SheetState, table: DatasetTable, grid: readonly (readon
   )
   // id の無い行は、足した行とはみ出した行。前から順に足すので、位置は見せる行の中の位置
   const addRows = done.draft.rows.flatMap((r, i) => (r.id === undefined ? [{ at: i, cells: values(r.cells) }] : []))
-  return { sheet: { ...s, added: NO_ADDED }, edits: { setRows, addRows } }
+  return withEdits({ ...s, added: NO_ADDED }, joined({ setRows }, { addRows }))
 }
 
 // 開いているデータセットのページの格子と表（無ければ null）
@@ -223,13 +259,17 @@ function sheetOf(ctx: CommandContext): { s: SheetState; table: DatasetTable; pag
   return { s, table: tableOf(ctx.page), page: ctx.page.id }
 }
 
-type Actions = Parameters<typeof DATASET_SHEET_EDIT.run>[1]
+type Actions = Parameters<typeof DATASET_SHEET_TYPE.run>[1]
 
 // 格子の変わり step を当てる: 書く差分があれば書き、書けたときだけ格子を変える（断られたらトースト）
 function apply(ctx: CommandContext, a: Actions, page: string, step: Step | typeof STUCK): void {
-  if (step === STUCK) return
-  if (step.edits) {
-    const done = a.perform(PAGE_UPDATE, { fields: step.edits }, { page })
+  if (step !== STUCK) write(ctx, a, page, step.edits, step.sheet)
+}
+
+// ページ page のフィールド fields を書き、書けたときだけ格子を next にする（書く物が無ければ格子だけ）
+function write(ctx: CommandContext, a: Actions, page: string, fields: object | undefined, next: SheetState): void {
+  if (fields) {
+    const done = a.perform(PAGE_UPDATE, { fields: fields as Record<string, unknown> }, { page })
     if (!done.ok) {
       a.showToast({
         kind: "warn",
@@ -238,7 +278,7 @@ function apply(ctx: CommandContext, a: Actions, page: string, step: Step | typeo
       return
     }
   }
-  a.updatePluginState(DATASET_SHEET, () => step.sheet)
+  a.updatePluginState(DATASET_SHEET, () => next)
 }
 
 type Title = Parameters<typeof kit.defineScreenCommand>[0]["title"]
@@ -294,7 +334,7 @@ export const DATASET_SHEET_COMMIT_DOWN = sheetCommand("sheet-commit-down", "Conf
 export const DATASET_SHEET_COMMIT_UP = sheetCommand("sheet-commit-up", "Confirm and go up", always, (s, t) =>
   moveDown(s, t, true),
 )
-export const DATASET_SHEET_ENTER = sheetCommand("sheet-edit", "Edit cell", outside, (s, t) => step(enterCell(s, t)))
+export const DATASET_SHEET_EDIT = sheetCommand("sheet-edit", "Edit cell", outside, (s, t) => step(enterCell(s, t)))
 export const DATASET_SHEET_CLEAR = sheetCommand("sheet-clear", "Clear cell", outside, clear)
 export const DATASET_SHEET_CANCEL = sheetCommand(
   "sheet-cancel",
@@ -304,7 +344,7 @@ export const DATASET_SHEET_CANCEL = sheetCommand(
 )
 
 // 選んだセルの字を書く（ビューの入力Form が、打つたびに呼ぶ。書くのはセルを決めたとき）
-export const DATASET_SHEET_EDIT = kit.defineCommand({
+export const DATASET_SHEET_TYPE = kit.defineCommand({
   id: "sheet-type",
   title: "Type in cell",
   run: (ctx, a, { text }: { text: string }) => {
@@ -344,6 +384,29 @@ export const DATASET_SHEET_PASTE = kit.defineCommand({
       return
     }
     apply(ctx, a, at.page, done)
+  },
+  when: ctx => sheetOf(ctx) !== null,
+})
+
+// 表 table に列の設定の並び plan を当てはめた表の下書き（数の列にできない列があれば、その plan の位置）
+export const columnsReplaced = (table: DatasetTable, plan: readonly ColumnPlan[]): Draft | number =>
+  columnsApplied(toDraft(table), plan)
+
+// 表を丸ごと draft に入れ替える（列の設定とインポート）。書けたら、格子は左上から
+export const DATASET_SHEET_REPLACE = kit.defineCommand({
+  id: "sheet-replace",
+  title: "Replace table",
+  performs: [PAGE_UPDATE],
+  permissionScope: "opened-page",
+  run: (ctx, a, { draft }: { draft: Draft }) => {
+    const at = sheetOf(ctx)
+    if (!at) return
+    const args = draftArgs(draft)
+    if (!args) {
+      a.showToast({ kind: "warn", message: kit.message("Could not write the cells") })
+      return
+    }
+    write(ctx, a, at.page, args, startSheet(at.page))
   },
   when: ctx => sheetOf(ctx) !== null,
 })
@@ -395,12 +458,13 @@ export const DATASET_SHEET_COMMANDS = [
   DATASET_SHEET_PREVIOUS,
   DATASET_SHEET_COMMIT_DOWN,
   DATASET_SHEET_COMMIT_UP,
-  DATASET_SHEET_ENTER,
+  DATASET_SHEET_EDIT,
   DATASET_SHEET_CLEAR,
   DATASET_SHEET_CANCEL,
-  DATASET_SHEET_EDIT,
+  DATASET_SHEET_TYPE,
   DATASET_SHEET_SELECT,
   DATASET_SHEET_PASTE,
+  DATASET_SHEET_REPLACE,
   DATASET_ROW_ADD_ABOVE,
   DATASET_ROW_ADD_BELOW,
   DATASET_ROW_REMOVE,
@@ -418,7 +482,7 @@ export const DATASET_SHEET_KEYS = [
   key("sheet-previous-shift-tab", "Shift+Tab", DATASET_SHEET_PREVIOUS.id),
   key("sheet-commit-down-enter", "Enter", DATASET_SHEET_COMMIT_DOWN.id),
   key("sheet-commit-up-shift-enter", "Shift+Enter", DATASET_SHEET_COMMIT_UP.id),
-  key("sheet-edit-f2", "F2", DATASET_SHEET_ENTER.id),
+  key("sheet-edit-f2", "F2", DATASET_SHEET_EDIT.id),
   key("sheet-clear-delete", "Delete", DATASET_SHEET_CLEAR.id),
   key("sheet-cancel-escape", "Escape", DATASET_SHEET_CANCEL.id),
 ]
