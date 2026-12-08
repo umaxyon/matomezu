@@ -1,11 +1,11 @@
 // 右プレスメニューのビュー（ウィジェット tool-picker）: 右プレスメニューを開ける所（ステージか、ステージを並べないスクリーン。store/picker.ts）で右ボタンを押し続けると、押している間はポインタの周りに輪が満ちていき、
-// 利用者の設定の長押しの時間（hold.ts）で、その所の道具の組の道具のアイコンをポインタのすぐ近くに並べて出す（store/picker.ts）。
+// 利用者の設定の長押しの時間（hold.ts）で、その所の道具の組の道具（その所には無い道具を除く）のアイコンを、ポインタを真ん中にした輪に並べて出す（store/picker.ts）。
 // 押し続けている間に MOVE_SLOP より動いたら取り消す。長押しで出したら、右クリックのメニューは出さない（右クリックのメニューと右プレスメニューは、片方を開くともう片方を閉じる）。Space（コマンド tool-picker）でも開く。
 // 出ている間は画面に薄い幕を掛けてほかの操作を止める。アイコンを押すとその道具にして閉じる。
-// ポインタを挟んで道具の並びの反対側には、UI マッピングの pickerMenu の右プレスボタンを同じ丸で並べる（押すと閉じてからそのコマンドを行う。置き方は layout.ts）。
+// 輪の下側には、UI マッピングの pickerMenu の右プレスボタンを同じ丸で並べる（押すと閉じてからそのコマンドを行う。置き方は layout.ts）。
 // 道具を並べない所（郵便・書庫の画面、ページを開いていないステージ、印刷プレビューのステージ）でも、右プレスボタンが出ていれば、ボタンだけをポインタの下に並べて開く。
 // アイコンの外を押す・閉じるキー（tool-picker-close。既定は Escape と Space）・並びから離れる・窓の大きさが変わる・窓から焦点が外れると、何もせずに閉じる。
-// アイコンはポインタの位置から回りながら広がり、乗るとポインタの側に名前を出す。並びの外側（ポインタと反対の側）には、ミニマップ（base/minimap の MinimapView）と、
+// アイコンはポインタの位置から回りながら広がり、乗ると輪の外側に名前を出す（tipSide）。輪の上（入らなければ下）には、ミニマップ（base/minimap の MinimapView）と、
 // その下に拡大縮小の帯（base/zoom の ZoomBar）を一緒に出し、少し遅れて浮かび上がらせる（紙が収まっていても出す。ミニマップを出さないステージ（base/minimap の minimapShown）と、入らないときは出さない。置き方は layout.ts）。
 // 離れたかはアイコンとミニマップを合わせた枠から測る（ボタンを押している間は、離れても閉じない。四角をドラッグするため）。押し続けの途中の様子と最後のポインタの位置だけはビューに持つ
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
@@ -13,7 +13,7 @@ import { useShallow } from "zustand/react/shallow"
 import type { ToolId } from "../../../core/catalog"
 import type { Point } from "../../../core/geom"
 import { NO_STAGE } from "../../../core/stage"
-import { NO_TOOL, toolDef, toolsIn } from "../../../core/tools"
+import { NO_TOOL, toolDef } from "../../../core/tools"
 import { bookScreenCurrent, screenOf, shownScreens, stageIn } from "../../../core/window"
 import { commandDef, pickerOpenableAt } from "../../../store/commands"
 import { openedAt } from "../../../store/dialogs"
@@ -35,6 +35,7 @@ import {
   useStoreActions,
   useUiCatalog,
 } from "../../../ui/store-context"
+import { useShownToolsAt } from "../../../ui/tool-place"
 import { useUserSetting } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { MINIMAP_SIZE } from "../minimap/geometry"
@@ -46,7 +47,7 @@ import { stageElement } from "../utils/stage-element"
 import { ZoomBar } from "../zoom/ZoomBar"
 import { TOOL_SET } from "."
 import { holdMsOf, TOOL_PICKER_HOLD } from "./hold"
-import { ICON, type Lay, leftPicker, NO_MAP, pickerSlots, withButtons } from "./layout"
+import { ICON, leftPicker, NO_MAP, type PickerLayout, pickerLayout } from "./layout"
 import styles from "./ToolPickerView.module.css"
 
 const MOVE_SLOP = 5 // 長押しを取り消さない動きの遊び（px）
@@ -201,8 +202,10 @@ function Picker({ last }: { last: { current: Point | null } }) {
   const toolIcons = useUiCatalog().toolIcons
   const set = useMatomezuState(s => (place ? pickerToolSetAt(catalog, s, place) : null))
   const current = useMatomezuState(s => (place ? toolAt(catalog, controlCenter, s, place, actor) : null)) ?? NO_TOOL
-  const picks: readonly ToolId[] = set ? toolsIn(catalog, set) : []
-  // 使えない道具（ステージなら開いているページで、スクリーンなら道具を問うレコードで、行うアクションをどれも認可ステップに止められる）。並びを文字で比べて、変わったときだけ描き直す
+  // 出す道具（その所には無い道具を除く）と、そのうち組が自分で並べた道具の数
+  const shownTools = useShownToolsAt((set && place) || null)
+  const picks = shownTools.tools
+  // 使えない道具（usable が使えないと答えるか、ステージなら開いているページで、スクリーンなら道具を問うレコードで、行うアクションをどれも認可ステップに止められる）。並びを文字で比べて、変わったときだけ描き直す
   const unusable = useMatomezuState(s => {
     if (!place) return ""
     const usable = toolUsableAt(catalog, controlCenter, s, place, actor)
@@ -232,14 +235,15 @@ function Picker({ last }: { last: { current: Point | null } }) {
     // ミニマップは道具と一緒に出す（道具を並べない所では出さない）
     const card = picks.length > 0 && opened && minimapShown(catalog, opened, told) ? MAP_CARD : NO_MAP
     const view = { w: window.innerWidth, h: window.innerHeight }
-    return { at, layout: withButtons(pickerSlots(at, picks.length, card, view), at, buttons.length, view) }
+    const tools = { n: picks.length, own: shownTools.own }
+    return { at, layout: pickerLayout(at, tools, buttons.length, card, view) }
   }, [place])
 
   useEffect(() => {
     if (!placed) return
     const onMove = (e: PointerEvent) => {
       if (e.buttons !== 0) return
-      if (leftPicker(placed.layout, placed.at, { x: e.clientX, y: e.clientY })) closePicker()
+      if (leftPicker(placed.layout, { x: e.clientX, y: e.clientY })) closePicker()
     }
     const onWheel = (e: WheelEvent) => e.preventDefault()
     window.addEventListener("pointermove", onMove)
@@ -379,8 +383,8 @@ function Picker({ last }: { last: { current: Point | null } }) {
       {tip && hoveredTitle !== undefined && (
         <div
           className={styles.tip}
-          data-side={tipSide(typeof hover === "number" ? layout.lay : "row", tip, placed.at)}
-          style={tipPlace(typeof hover === "number" ? layout.lay : "row", tip, placed.at)}
+          data-side={tipSide(layout, tip, placed.at)}
+          style={tipPlace(layout, tip, placed.at)}
         >
           {t(hoveredTitle)}
         </div>
@@ -423,17 +427,20 @@ function PickerButton(props: {
   )
 }
 
-// 名前を出す側: アイコンから見てポインタ at のある側（横並びなら上か下、縦並びなら左か右）
-function tipSide(lay: Lay, slot: Point, at: Point): "above" | "below" | "left" | "right" {
-  if (lay === "left") return "right"
-  if (lay === "right") return "left"
-  return slot.y < at.y ? "below" : "above"
+// 名前を出す側: 輪なら輪の外側で、真ん中から左右にずれたアイコンは横（上のミニマップに重ねない）、真上・真下のアイコンは上か下。
+// ボタンだけの横 1 列なら、ポインタ at のある側
+function tipSide(layout: PickerLayout, slot: Point, at: Point): "above" | "below" | "left" | "right" {
+  const center = layout.center
+  if (!center) return slot.y < at.y ? "below" : "above"
+  const dx = slot.x + ICON / 2 - center.x
+  if (Math.abs(dx) >= ICON / 2) return dx > 0 ? "right" : "left"
+  return slot.y + ICON / 2 < center.y ? "above" : "below"
 }
 
 // 名前の位置（出す側の、アイコンの辺の真ん中から間を空けた所）
-function tipPlace(lay: Lay, slot: Point, at: Point) {
+function tipPlace(layout: PickerLayout, slot: Point, at: Point) {
   const g = 6
-  switch (tipSide(lay, slot, at)) {
+  switch (tipSide(layout, slot, at)) {
     case "right":
       return { left: slot.x + ICON + g, top: slot.y + ICON / 2 }
     case "left":

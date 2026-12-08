@@ -1,5 +1,6 @@
 // プロジェクト用語集のプラグイン: プロジェクトごとの用語と使わない言葉を持つページのタイプ（プロジェクト情報のブックに 1 枚）と、
-// その行を書くアクション（利用者だけ）、見せる・隠す切り替えのアクション、AI が出す用語提案（レコード・アクション・郵便・確かめるスクリーン）、1 冊に 1 枚の認可ステップ、行を書くダイアログ
+// その行を書くアクション（利用者だけ）、見せる・隠す切り替えのアクション、AI が出す用語提案（レコード・アクション・郵便・確かめるスクリーン）、1 冊に 1 枚の認可ステップ、行を書くダイアログ、
+// 字の中の用語に点線を引いて意味を見せる用語の道具
 import { defineBuiltin } from "../../../plugin-api/builtin"
 import { BANNED_SET, GLOSSARY_CLEAR, GLOSSARY_SWITCH, TERM_REMOVE, TERM_SET } from "./actions"
 import { FOLLOW_CONSULT, TERM_ANSWER, TERM_CONSULT_STOP } from "./consult"
@@ -11,6 +12,7 @@ import { TERM_PROPOSAL } from "./proposal"
 import { TERM_ADOPT, TERM_ADOPT_ALL, TERM_DECLINE, TERM_PROPOSE, TERM_WITHDRAW } from "./proposal-actions"
 import { TERM_PROPOSAL_MAIL } from "./proposal-mail"
 import { TERM_PROPOSALS_SCREEN } from "./screen"
+import { TERM_TOOL } from "./term-tool"
 
 export const PROJECT_GLOSSARY_PLUGIN = defineBuiltin(
   kit.plugin({
@@ -38,6 +40,7 @@ export const PROJECT_GLOSSARY_PLUGIN = defineBuiltin(
     screens: [TERM_PROPOSALS_SCREEN],
     permissions: [ONE_GLOSSARY],
     dialogs: [ADOPT_ALL_DIALOG, TERM_DIALOG, BANNED_DIALOG],
+    tools: [TERM_TOOL],
   }),
 )
 
@@ -78,6 +81,9 @@ declare module "../../../core/catalog" {
     "@matomezu/project-glossary:adopt-all": typeof ADOPT_ALL_DIALOG
     "@matomezu/project-glossary:term": typeof TERM_DIALOG
     "@matomezu/project-glossary:banned": typeof BANNED_DIALOG
+  }
+  interface ToolTable {
+    "@matomezu/project-glossary:term-lookup": typeof TERM_TOOL
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
 }

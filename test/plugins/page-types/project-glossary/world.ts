@@ -116,5 +116,7 @@ export function world() {
       { action: G("glossary-switch"), args: { project, state: "off" } },
     ])
   const records = <T>(subject: string) => Object.values(w.records[subject] ?? {}) as T[]
-  return { act, a, b, project, glossaries, page, book, turn, off, bulk, records }
+  // 今の世界（行って書いた物を重ねたあと）
+  const now = () => w
+  return { act, a, b, project, glossaries, page, book, turn, off, bulk, records, now }
 }

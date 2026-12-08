@@ -74,6 +74,7 @@ export type {
   ShapeData,
   ShapeEditArgs,
 } from "../core/def/item"
+export { WRITTEN } from "../core/def/item"
 export type { LibraryAppearanceDef } from "../core/def/library-appearance"
 export type { PageTypeDef } from "../core/def/page-type"
 export { slideIsBackground } from "../core/def/page-type"
@@ -115,7 +116,18 @@ export {
 export type { SystemFolderDef } from "../core/def/system-folder"
 export type { TextColorDef } from "../core/def/text-color"
 export type { ThemeDef } from "../core/def/theme"
-export { IN_BACKYARD } from "../core/entries"
+// 道具の定義の joins（どの組にも入る）と、usable が受ける問う所と読む物
+export {
+  EVERY_TOOL_SET,
+  TOOL_ABSENT,
+  TOOL_UNUSABLE,
+  TOOL_USABLE,
+  type ToolPlace,
+  type ToolUsability,
+  type ToolUsableInput,
+} from "../core/def/tool"
+// ブックがバックヤードに直に無いときの、バックヤードのエントリの値（base の backyardEntryIn・useBackyardEntry の答え）
+export { IN_BACKYARD, NO_BACKYARD_ENTRY } from "../core/entries"
 export type { Naming } from "../core/entry-titles"
 export { freeTitle, NO_NAME, TITLE_TAKEN } from "../core/entry-titles"
 export { enumValuesOf } from "../core/enum"

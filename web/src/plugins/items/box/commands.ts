@@ -1,7 +1,7 @@
 // 箱のコマンドとキー: バーから縦の位置を変える・歯車で編集のダイアログを開く・ブロックの寄せと装飾を変える、
 // 選んだブロックを消す（ブロックの並びに焦点があるときの Delete・Backspace）
-import { type CommandContext, findShape, NO_ITEM } from "../../../plugin-api"
-import { type Block, type Decoration, hasOpenedPage, parseRich, stringifyRich } from "../../base"
+import { type CommandContext, findShape, NO_ITEM, WRITTEN } from "../../../plugin-api"
+import { type Block, type Decoration, hasOpenedPage, parseRich, refusalMessage, stringifyRich } from "../../base"
 import { BLOCK_REMOVE, BLOCK_UPDATE } from "./actions"
 import { BOX_BLOCKS_SCOPE, BOX_EDIT_DIALOG, type BoxShape } from "./box"
 import { kit } from "./kit"
@@ -42,10 +42,18 @@ export const BOX_SET_VALIGN = kit.defineCommand({
 // 箱 box の編集のダイアログ（テーマと色）を開く
 export const BOX_OPEN_SETTINGS = kit.defineCommand({
   id: "box-open-settings",
+  performs: [ITEM_UPDATE],
   permissionScope: "opened-page",
   title: "Edit box",
   run: (ctx, a, { box }: { box: string }) => {
-    if (hasOpenedPage(ctx)) a.openDialog(BOX_EDIT_DIALOG.id, { page: ctx.page.id, item: box })
+    if (!hasOpenedPage(ctx)) return
+    const page = ctx.page.id
+    // 項目は item-update で書く（紙に収まらなければ断る）
+    const update = (props: Readonly<Record<string, unknown>>) => {
+      const done = a.perform(ITEM_UPDATE, { item: box, props: { ...props } }, { page })
+      return done.ok ? WRITTEN : refusalMessage(ctx.catalog, done, kit.message("Does not fit on the paper"))
+    }
+    a.openDialog(BOX_EDIT_DIALOG.id, { page, item: box, update })
   },
   when: hasOpenedPage,
 })

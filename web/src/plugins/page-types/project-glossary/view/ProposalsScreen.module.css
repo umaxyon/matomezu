@@ -302,6 +302,24 @@
   background: var(--skin-surface-muted);
 }
 .none {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
   margin: 24px;
+}
+.noneText {
+  margin: 0;
   color: var(--skin-text-muted);
+}
+.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--skin-accent);
+  font: inherit;
+  cursor: pointer;
+}
+.link:hover {
+  text-decoration: underline;
 }
