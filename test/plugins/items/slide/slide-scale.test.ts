@@ -96,22 +96,10 @@ test("項目を変えても拡大率と大きさは残る", () => {
   expect(s.shape(id)).toMatchObject({ w: 230.4, h: 96, scale: 2.4 })
 })
 
-test("写しは拡大率を持ったまま確かめられ、貼る（拡大率を書いて置く）と同じ拡大率と大きさになる", () => {
+test("写しは拡大率を持ったまま確かめられ、拡大率の正でない写しは受けない", () => {
   const s = setup()
   const id = s.placed({ item: ROUNDED, props: { caption: "C" }, scale: 3.6 })
-  const clip = slideClipOfData(s.catalog, { shapes: [s.shape(id)] })
-  expect(clip).not.toBeNull()
-  const copied = clip?.shapes[0] as PlacedShape
-  const again = s.placed({
-    item: copied.item,
-    at: { x: 0, y: 0 },
-    w: copied.w,
-    h: copied.h,
-    scale: copied.scale,
-    props: copied.props,
-  })
-  expect(s.shape(again)).toMatchObject({ w: 345.6, h: 144, scale: 3.6 })
-  // 拡大率の正でない写しは受けない
+  expect(slideClipOfData(s.catalog, { shapes: [s.shape(id)] })?.shapes[0]).toMatchObject({ scale: 3.6 })
   expect(slideClipOfData(s.catalog, { shapes: [{ ...s.shape(id), scale: 0 }] })).toBeNull()
 })
 

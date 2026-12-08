@@ -45,10 +45,6 @@ export function cornersOf(f: Rect, rotation: number): readonly Point[] {
   })
 }
 
-export interface Resized extends Rect {
-  scaled: boolean // 角をつかんだ（文字枠の文字も一緒に拡大する）
-}
-
 // 角をつかんだときに揃える形: square は正方形（長い方に揃える）、ratio は元の枠の縦横の比（大きく変わった方に揃える）
 export type Keep = "free" | "square" | "ratio"
 
@@ -60,7 +56,7 @@ export function resizedRect(
   by: Point,
   min: number | Size,
   keep: Keep = "free",
-): Resized {
+): Rect {
   const minW = typeof min === "number" ? min : min.w
   const minH = typeof min === "number" ? min : min.h
   const d = turn(by, -rotation)
@@ -95,7 +91,7 @@ export function resizedRect(
   // 新しい中心は、古い中心から枠の中で動いた分を、角度をかけて紙の上に直した所
   const shift = turn({ x: (l + r) / 2 - f.w / 2, y: (t + b) / 2 - f.h / 2 }, rotation)
   const c = centerOf(f)
-  return { x: c.x + shift.x - w / 2, y: c.y + shift.y - h / 2, w, h, scaled: horizontal && vertical }
+  return { x: c.x + shift.x - w / 2, y: c.y + shift.y - h / 2, w, h }
 }
 
 // 枠 f を、幅 w・高さ h に合わせた枠（右と下が動き、左上の角は、角度をかけたあとの紙の上で動かない。広がることも縮むこともある）

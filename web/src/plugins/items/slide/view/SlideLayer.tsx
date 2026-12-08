@@ -71,6 +71,7 @@ import {
   sweptSelection,
 } from "../layer"
 import {
+  isCorner,
   movedPoint,
   pointsOnPaper,
   resizedRect,
@@ -258,7 +259,7 @@ function SlidePageView({
     } else if (d.kind === "grip") {
       const keep = d.keep === "square" && !(e.ctrlKey || e.metaKey) ? "free" : d.keep
       const to = resizedRect(d.rect, d.rotation, d.grip, by, d.min, keep)
-      setLive({ item: d.item, rect: to, withContent: to.scaled && d.content })
+      setLive({ item: d.item, rect: to, withContent: isCorner(d.grip) && d.withContent })
     } else if (d.kind === "rotate") {
       const rotation = rotatedTo(d.rotation, d.center, d.start, at, e.shiftKey ? 15 : undefined)
       setLive({ item: d.item, rect: d.rect, rotation })
@@ -345,7 +346,7 @@ function SlidePageView({
   }
 
   // 描く形（ドラッグの途中のアイテムは、動かした先の枠・角度で。角のつまみなら文字の大きさも）
-  const shown = shownShapes(shapes, shift, live)
+  const shown = shownShapes(catalog, shapes, shift, live)
   const current = selected && shown.find(s => s.id === selected.id)
   // 複数を選んでいるとき: 全体を囲む四角と、バーに渡す物
   const group = groupOf(shown, stage.selection)

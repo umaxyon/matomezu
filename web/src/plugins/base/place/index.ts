@@ -72,4 +72,4 @@ export {
 export type { Axis, Gap } from "./push"
 export { apart, evenGap, inPaper, LEN, newClash, tooClose } from "./push"
 export { CANNOT_RESIZE, type Edges, itemSize, minSize, resizedBy, sizedTo, widenForCaption, writesSize } from "./size"
-export { type SlideScale, slideResized, slideScaleOf, slideTooSmall } from "./slide-scale"
+export { type SlideScale, slideMinOf, slideResized, slideScaleOf, slideTooSmall } from "./slide-scale"

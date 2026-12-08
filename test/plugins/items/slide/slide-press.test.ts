@@ -51,9 +51,9 @@ test("置こうとしている間は、置き始める点からなぞる。置�
 test("選んだ 1 つのつまみは大きさを変え、楕円は角で縦横をそろえられ、文字枠は文字の大きさも変える", () => {
   const grip = { right: true, bottom: true }
   const onEllipse = dragOnPress(CORE_CATALOG, press({ grip }), scene(["a"])).drag
-  expect(onEllipse).toMatchObject({ kind: "grip", item: "a", grip, keep: "square", content: false })
+  expect(onEllipse).toMatchObject({ kind: "grip", item: "a", grip, keep: "square", withContent: false })
   const onText = dragOnPress(CORE_CATALOG, press({ grip }), scene(["b"])).drag
-  expect(onText).toMatchObject({ kind: "grip", item: "b", keep: "free", content: true })
+  expect(onText).toMatchObject({ kind: "grip", item: "b", keep: "free", withContent: true })
 })
 
 test("つまみ・線の点・回すつまみは、押せるコマンドが無ければ、その下の物の押しになる", () => {

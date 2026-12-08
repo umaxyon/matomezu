@@ -678,6 +678,7 @@ export {
   shownRects,
   sizedTo,
   slideAiPlaced,
+  slideMinOf,
   slideOffsetOf,
   slideResized,
   slideScaleOf,

@@ -87,7 +87,7 @@ test("置いた物は書いたとおりの位置に残り、押し合わず、�
   ).toBe(false)
 })
 
-test("大きさ: 書いた方だけ変わり、scale なら文字の大きさも幅の倍率で変わる。最小より小さくはできない", () => {
+test("大きさ: 書いた方だけ変わり、withContent なら文字の大きさも幅の倍率で変わる。最小より小さくはできない", () => {
   const s = setup()
   s.perform(SLIDE_PLACE.id, { item: TEXT, w: 200, h: 100, props: { text: "a", fontSize: 20 } }, { page: s.page })
   const id = s.slide()[0]?.id as string
@@ -96,7 +96,7 @@ test("大きさ: 書いた方だけ変わり、scale なら文字の大きさも
   // 幅だけ書けば、高さは今のまま
   expect(s.perform(SLIDE_RESIZE.id, { item: id, w: 300 }, { page: s.page }).ok).toBe(true)
   expect([box().w, box().h]).toEqual([300, 100])
-  // 幅と高さを書き、scale なら文字の大きさも幅の倍率で変わる
+  // 幅と高さを書き、withContent なら文字の大きさも幅の倍率で変わる
   expect(s.perform(SLIDE_RESIZE.id, { item: id, w: 600, h: 300, withContent: true }, { page: s.page }).ok).toBe(true)
   expect([box().w, box().h]).toEqual([600, 300])
   expect(prop("fontSize")).toBe(40)
