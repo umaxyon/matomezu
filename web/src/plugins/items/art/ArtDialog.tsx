@@ -10,6 +10,7 @@ import {
   NO_OUTERMOST,
   type ShapeAddArgs,
   type ShapeEditArgs,
+  WRITTEN,
 } from "../../../plugin-api"
 import { type DialogProps, useItem, useMessages } from "../../../plugin-api/ui"
 import {
@@ -41,8 +42,8 @@ export function AddArtDialog({ args, onClose }: DialogProps<ShapeAddArgs>) {
   const pageTheme = usePageTheme()
   const add = (props: ArtProps) => {
     const no = args.place(props)
-    if (no === null) onClose()
-    return no
+    if (no === WRITTEN) onClose()
+    return no === WRITTEN ? null : no
   }
   return (
     <ArtDialog
@@ -68,8 +69,8 @@ export function EditArtDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
   const update = (props: ArtProps) => {
     // 色の「なし」に戻したら、絵の色の項目を消す
     const refused = args.update({ ...props, color: props.color ?? null })
-    if (!refused) onClose()
-    return refused
+    if (refused === WRITTEN) onClose()
+    return refused === WRITTEN ? null : refused
   }
   return (
     <ArtDialog

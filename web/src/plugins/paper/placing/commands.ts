@@ -19,6 +19,7 @@ import {
   type ShapeParent,
   type StageView,
   shapesOf,
+  WRITTEN,
 } from "../../../plugin-api"
 import {
   amongSelected,
@@ -91,7 +92,7 @@ function placeItem(
     ...(target.parent === PAGE_ITSELF ? {} : { parent: target.parent }),
   }
   // 項目の値 props で置いて選ぶ。断られたら断りの文
-  const place = (props: Readonly<Record<string, unknown>> | typeof NO_PROPS): MessageKey | null => {
+  const place = (props: Readonly<Record<string, unknown>> | typeof NO_PROPS): MessageKey | typeof WRITTEN => {
     const given = props === NO_PROPS ? {} : { props }
     const done = a.perform(ITEM_PLACE.id, { ...where, item: placing.item, ...given, crowd: "push" }, { page: page.id })
     if (!done.ok) {
@@ -99,7 +100,7 @@ function placeItem(
       return refusalMessage(ctx.catalog, done, kit.message(fallback))
     }
     whenPerformed(done, placed => choosePlaced(ctx, a, placed.item, placing.item))
-    return null
+    return WRITTEN
   }
   // 形の定義が名指す追加のダイアログ（無ければそのまま置く。置こうとしている物が項目の値を持っていれば、聞かずにその値で置く）
   const dialog = shapeDialogsOf(ctx.catalog, placing.item).add
@@ -110,7 +111,7 @@ function placeItem(
     return true
   }
   const refused = place(placing.props)
-  if (refused) {
+  if (refused !== WRITTEN) {
     a.showToast({ kind: "warn", message: refused })
     return false
   }
@@ -197,7 +198,7 @@ export const PAPER_EDIT = kit.defineCommand({
     // 項目は item-update で書く（紙に収まらなければ断る）
     const update = (props: Readonly<Record<string, unknown>>) => {
       const done = a.perform(ITEM_UPDATE.id, { item, props: { ...props } }, { page })
-      return done.ok ? null : refusalMessage(ctx.catalog, done, kit.message("Does not fit on the paper"))
+      return done.ok ? WRITTEN : refusalMessage(ctx.catalog, done, kit.message("Does not fit on the paper"))
     }
     const args: ShapeEditArgs = { page, item, update }
     a.openDialog(dialog, args)

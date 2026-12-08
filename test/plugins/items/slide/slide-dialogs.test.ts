@@ -44,10 +44,10 @@ test("slide の形の「設定」は、その形の編集のダイアログを�
   expect(dialog?.id).toBe("@matomezu/scrap:scrap-box-edit" as never)
   const args = dialog?.args as ShapeEditArgs
   expect(args).toMatchObject({ page: "p1", item: "sb" })
-  expect(args.update({ line: "none" })).toBeNull()
+  expect(args.update({ line: "none" })).toBe("written")
   expect(slide(store).find(s => s.id === "sb")?.props).toMatchObject({ ...SCRAP, line: "none" })
   // 形の項目に合わない値は、slide-update が断り、断りの文を返す（形は変わらない）
-  expect(args.update({ line: 3 })).not.toBeNull()
+  expect(args.update({ line: 3 })).not.toBe("written")
   expect(slide(store).find(s => s.id === "sb")?.props).toMatchObject({ line: "none" })
 })
 

@@ -3,7 +3,7 @@
 // 紙に収まらないなど断られたら、閉じずに理由を出す。「元のページを開く」で、このステージで元のページを開いて閉じる
 import { useState } from "react"
 import type { ItemProps, ShapeEditArgs } from "../../../plugin-api"
-import { NO_ITEM } from "../../../plugin-api"
+import { NO_ITEM, WRITTEN } from "../../../plugin-api"
 import { type DialogProps, useItem, useMessages } from "../../../plugin-api/ui"
 import { scrapScaleMin } from "../../base"
 import {
@@ -61,7 +61,7 @@ function Editor({ args, start, onClose }: { args: ShapeEditArgs; start: ScrapPro
         ready
         onSubmit={() => {
           const refused = args.update(value)
-          if (!refused) {
+          if (refused === WRITTEN) {
             onClose()
             return
           }

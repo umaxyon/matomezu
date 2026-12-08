@@ -18,6 +18,7 @@ import {
   type ShapeAddArgs,
   type ShapeEditArgs,
   slideOf,
+  WRITTEN,
 } from "../../../plugin-api"
 import {
   amongSelected,
@@ -90,7 +91,7 @@ export const SLIDE_PUT = kit.defineCommand({
       a.stopPlacing()
       // 開いているページは中身を持つので、常駐へ送らずに画面で行う（送ったなら、選ばない）
       if (done.result !== SENT_TO_HOST) a.select([done.result.item])
-      return null
+      return WRITTEN
     }
     // 形の定義が名指す追加のダイアログ（無ければそのまま置く。置こうとしている物が項目の値を持っていれば、聞かずにその値で置く）
     const dialog = shapeDialogsOf(ctx.catalog, args.item).add
@@ -101,7 +102,7 @@ export const SLIDE_PUT = kit.defineCommand({
       return
     }
     const refused = place(args.props)
-    if (refused) a.showToast({ kind: "warn", message: refused })
+    if (refused !== WRITTEN) a.showToast({ kind: "warn", message: refused })
   },
   when: ctx => hasOpenedPage(ctx) && ctx.stage.placing !== NO_PLACING,
 })
@@ -343,7 +344,7 @@ export const SLIDE_EDIT = kit.defineCommand({
     if (!hasOpenedPage(ctx) || dialog === NO_DIALOG) return
     const page = ctx.page.id
     const update = (props: Readonly<Record<string, unknown>>) =>
-      a.perform(UPDATE, { item, props: { ...props } }, { page }).ok ? null : kit.message("Cannot change this")
+      a.perform(UPDATE, { item, props: { ...props } }, { page }).ok ? WRITTEN : kit.message("Cannot change this")
     const args: ShapeEditArgs = { page, item, update }
     a.openDialog(dialog, args)
   },
