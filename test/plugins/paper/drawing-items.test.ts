@@ -42,7 +42,7 @@ test("追加のダイアログを持つ形（リスト）を置こうとして�
   const { place } = dialog!.args as ShapeAddArgs
   expect(place({ caption: 1 })).toContain("Does not fit on the paper")
   expect(page(store).items).toBeUndefined()
-  expect(place({ caption: "買う物" })).toBeNull()
+  expect(place({ caption: "買う物" })).toBe("written")
   const [list] = page(store).items ?? []
   expect(list).toMatchObject({ x: 100, y: 50, props: { caption: "買う物" } })
   expect(screenOf(store.state.getState().window).stages[0]!.selection).toEqual([list!.id])
