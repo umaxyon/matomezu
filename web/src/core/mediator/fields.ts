@@ -191,7 +191,7 @@ const DEF_FIELDS = {
   papers: { id: p, title: p, size: p },
   textColors: { id: p, title: p, color: p, aiDescription: p },
   skins: { id: p, title: p, scheme: p, tokens: p, palette: p },
-  tools: { id: p, pans: p, performs: p, title: p },
+  tools: { id: p, pans: p, performs: p, joins: p, readsSubjects: p, usable: p, title: p },
   toolSets: { id: p, tools: p, places: p },
   annotations: {
     aiBrief: p,
