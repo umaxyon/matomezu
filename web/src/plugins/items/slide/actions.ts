@@ -137,36 +137,31 @@ export const SLIDE_PLACE = kit.defineAction({
     const size = slidePlaceSize(ctx.catalog, args.item, scale ?? 1)
     // 拡大して描く形のうち、幅だけを変える形（高さは中身から決まる）は、w だけを書く
     const widthOnly = scale !== undefined && stretchOf(ctx.catalog, args.item) === "width"
-    // 拡大しない形で大きさを省けば、項目から決まる大きさ（定義の sizeOf。文字枠なら字に寄せた大きさ）
-    const own =
-      scale === undefined && def.sizeOf
-        ? def.sizeOf({
-            id: "",
-            x: 0,
-            y: 0,
-            item: args.item,
-            ...(args.w === undefined ? {} : { w: args.w }),
-            ...(args.h === undefined ? {} : { h: args.h }),
-            props: parsed.data,
-          } as Shape)
-        : size === NO_SIZE
-          ? def.size
-          : size
-    const shape: Shape = {
+    const placed: Shape = {
       id: nextItemId(page, ctx.newId),
       x: args.at?.x ?? 0,
       y: args.at?.y ?? 0,
       item: args.item,
-      ...(writes
-        ? {}
-        : {
-            w: args.w ?? own.w,
-            ...(widthOnly ? {} : { h: args.h ?? own.h }),
-          }),
+      ...(args.w === undefined || writes ? {} : { w: args.w }),
+      ...(args.h === undefined || writes ? {} : { h: args.h }),
       ...(scale === undefined ? {} : { scale }),
       // 項目は、アイテムの項目の形で読んだ値（書いていない項目は既定の値）
       props: parsed.data as Record<string, unknown>,
     }
+    // 拡大する形は、拡大した大きさ。拡大しない形は、置いた大きさ（base の placedSize。文字枠なら字に寄せた大きさ）
+    const own = scale !== undefined ? size : placedSize(ctx.catalog, placed as unknown as PlacedShape)
+    const whole = own === NO_SIZE ? def.size : own
+    const { scale: _scale, props, ...head } = placed
+    // フィールドの並びは id・x・y・item・w・h・scale・props
+    const shape: Shape = writes
+      ? placed
+      : {
+          ...head,
+          w: args.w ?? whole.w,
+          ...(widthOnly ? {} : { h: args.h ?? whole.h }),
+          ...(scale === undefined ? {} : { scale }),
+          props,
+        }
     if (!fits(ctx.catalog, page, shape)) return refused(`the props do not fit ${args.item} (see actions for the item)`)
     return { next: withSlide(page, [...shapes(page), shape]), result: { item: shape.id } }
   },

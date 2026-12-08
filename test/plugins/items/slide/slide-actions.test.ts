@@ -190,6 +190,26 @@ test("続けている画面の履歴の段には、コマンド（slide-set）�
   expect(slide()[0]?.props.width).toBeUndefined()
 })
 
+test("コマンド slide-set の each は、アイテムごとに違う項目を 1 段で変え、元に戻すは 1 回で両方が戻る", async () => {
+  const store = newStore({ books: [slideBook()] })
+  const slide = () =>
+    (pagesOf(store.state.getState().books.b1!)[0]!.slide ?? []) as unknown as { id: string; props: { box?: unknown } }[]
+  for (const x of [10, 100])
+    store.actions.perform(SLIDE_PLACE.id, { item: TEXT, at: { x, y: 10 }, props: { text: "a" } }, { page: "p1" })
+  await Promise.resolve()
+  const [a, b] = slide().map(s => s.id) as [string, string]
+  store.actions.command("s1", SLIDE_SET.id, {
+    each: [
+      { item: a, props: { box: { fill: "#ffffff" } } },
+      { item: b, props: { box: { fill: "#000000" } } },
+    ],
+  })
+  await Promise.resolve()
+  expect(slide().map(s => s.props.box)).toEqual([{ fill: "#ffffff" }, { fill: "#000000" }])
+  store.actions.command("s1", "@matomezu/base:undo")
+  expect(slide().map(s => s.props.box)).toEqual([undefined, undefined])
+})
+
 test("ロック中のページでは、描画シェイプを動かせず消せない（土台が slide のアイテムの id を変化に入れる）", () => {
   const s = setup()
   s.perform(SLIDE_PLACE.id, { item: TEXT, at: { x: 10, y: 20 }, props: { text: "a" } }, { page: s.page })
@@ -245,13 +265,13 @@ test("落としたか貼ったファイルの置く所が紙の上に無けれ�
   expect(slide.map(s => ({ x: s.x, y: s.y }))).toEqual([{ x: 30, y: 0 }])
 })
 
-test("文字枠を大きさを書かずに置けば字に寄せ、幅だけ書けばその幅で折り返した高さになる（箱があれば余白と枠も足す）", () => {
+test("文字枠を大きさを書かずに置けば字に寄せ、幅だけ書けばその幅で折り返した高さになる", () => {
   const s = setup()
-  const props = { text: "あいうえお かきくけこ", fontSize: 20, box: { fill: "#3366cc" } }
-  const fit = textFitSize(props.text, { fontSize: 20, box: { fill: "#3366cc" } }, null)
+  const props = { text: "あいうえお かきくけこ", fontSize: 20 }
+  const fit = textFitSize(props.text, props, null)
   s.perform(SLIDE_PLACE.id, { item: TEXT, props }, { page: s.page })
   expect(s.slide()[0]).toMatchObject({ w: fit.w, h: fit.h })
-  const wrapped = textFitSize(props.text, { fontSize: 20, box: { fill: "#3366cc" } }, 80)
+  const wrapped = textFitSize(props.text, props, 80)
   s.perform(SLIDE_PLACE.id, { item: TEXT, w: 80, props }, { page: s.page })
   expect(s.slide()[1]).toMatchObject({ w: 80, h: wrapped.h })
   expect(wrapped.h).toBeGreaterThan(fit.h)
@@ -281,7 +301,12 @@ test("吹き出しは大きさを書かずに置けば、角丸の本体の余�
   expect(fit.w).toBeGreaterThan(textFitSize(props.text, { fontSize: 20 }, null).w)
   s.perform(SLIDE_RESIZE.id, { item: placed.id, w: placed.w * 2, withContent: true }, { page: s.page })
   expect((s.slide()[0] as { props: { fontSize: number } }).props.fontSize).toBe(40)
-  // 尻尾の先は割合で書き、書ける範囲の外は断る
+})
+
+test("吹き出しの尻尾の先は割合で書き、書ける範囲の外は断る", () => {
+  const s = setup()
+  s.perform(SLIDE_PLACE.id, { item: CALLOUT, props: { text: "a" } }, { page: s.page })
+  const placed = s.slide()[0] as { id: string }
   expect(
     s.perform(SLIDE_UPDATE.id, { item: placed.id, props: { tail: { x: 1.5, y: -0.5 } } }, { page: s.page }).ok,
   ).toBe(true)

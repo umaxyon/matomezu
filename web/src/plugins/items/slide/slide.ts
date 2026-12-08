@@ -4,7 +4,7 @@
 // 線の点は、枠（幅と高さ）の中の割合（0 から 1）で持つ。枠を拡大すれば線も一緒に拡大する。
 // 角度（rotation）は、描画シェイプのどれもが持つ
 import { z } from "zod"
-import type { Size } from "../../../plugin-api"
+import type { Rect, Size } from "../../../plugin-api"
 import {
   bodyText,
   ColorSchema,
@@ -43,7 +43,7 @@ const FRAME = {
 // 枠の中の点（枠の左上が 0, 0、右下が 1, 1）
 const PointSchema = z.strictObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) })
 
-// 文字枠の文字の大きさ（px）の既定
+// 字を書くアイテム（文字枠・吹き出し）の文字の大きさ（px）の既定
 export const DEFAULT_FONT_SIZE = 24
 
 // 線・楕円・長方形の枠の太さ（px）の既定と上限
@@ -87,7 +87,7 @@ export type FigurePaint = Pick<z.output<typeof FigureProps>, keyof typeof FIGURE
 // 文字枠の箱の外形（base の外形の表の一部）
 export const TEXT_BOX_FORMS = ["rect", "rounded"] as const satisfies readonly OutlineForm[]
 
-// 文字枠の箱: 字の周りの外形・塗り・枠。余白は外形と字の大きさで決まる（text-fit.ts の textBoxInset）
+// 文字枠の箱: 字の周りの外形・塗り・枠。余白は外形と字の大きさで決まる（textBoxInset）
 export const TextBoxSchema = z.strictObject({
   form: z
     .enum(TEXT_BOX_FORMS)
@@ -206,24 +206,6 @@ export function movedLineProps(kind: string, points: readonly FractionPoint[]): 
   return { ...linePropsOf(kind, points), rotation: null }
 }
 
-// 選んだときにつまみを出す、項目の点（枠の中の割合）。reframes なら点を動かすと枠を点に合わせ直し（線）、そうでなければ枠はそのまま（吹き出しの尻尾の先）
-export function handlePointsOf(
-  kind: string,
-  props: Readonly<Record<string, unknown>>,
-): { points: readonly FractionPoint[]; reframes: boolean } {
-  if (kind === CALLOUT.id)
-    return { points: [(props.tail as FractionPoint | undefined) ?? CALLOUT_TAIL], reframes: false }
-  return { points: linePointsOf(kind, props), reframes: true }
-}
-
-// つまみで動かした点の項目（線は movedLineProps。吹き出しは尻尾の先を、書ける範囲に収めて）
-export function movedHandleProps(kind: string, points: readonly FractionPoint[]): Record<string, unknown> {
-  if (kind !== CALLOUT.id) return movedLineProps(kind, points)
-  const keep = (n: number) => Math.round(Math.min(Math.max(n, TAIL_MIN), TAIL_MAX) * 1000) / 1000
-  const tip = points[0] ?? CALLOUT_TAIL
-  return { tail: { x: keep(tip.x), y: keep(tip.y) } }
-}
-
 // 文字枠の行の高さ（文字の大きさに対する倍率）。文字枠の絵と書き換えの入力、置くときの大きさが同じ値を使う
 export const TEXT_LINE_HEIGHT = 1.3
 // 文字が空の文字枠の幅（px）: 1 文字より狭く、カーソルが 3 つ並ぶくらい。文字を打つと文字の幅に寄る
@@ -234,6 +216,33 @@ const TEXT_FRAME_SIZE = { w: EMPTY_TEXT_WIDTH, h: Math.ceil(DEFAULT_FONT_SIZE * 
 // アイテムの幅・高さの下限（px）
 export const MIN_SIZE = 8
 const MIN = { w: MIN_SIZE, h: MIN_SIZE } as const
+
+// 字を書くアイテム（文字枠・吹き出し）の定義の共通の所。look は項目から字の置き方を出す
+//  - 大きさを書かずに置けば字に寄せる（幅だけ書けば、その幅で折り返した高さ）
+//  - 字が枠の高さに収まらなければ、切れた所（字）と、今の幅で全部を出す高さ
+//  - ミニマップには箱（吹き出しは本体）のあるものだけを、その外形で描く
+//  - 名前と検索は書いた字（文字の装飾を読む。base の labelOf・検索）
+function textItemParts<P extends { text: string }>(look: (props: P) => TextLook) {
+  return {
+    sizeOf: (item: { w?: number; h?: number; props: P }): Size =>
+      item.w !== undefined && item.h !== undefined
+        ? { w: item.w, h: item.h }
+        : textFitSize(item.props.text, look(item.props), item.w ?? null),
+    truncatedOf: (item: { props: P }, size: Size) => {
+      const need = textFitSize(item.props.text, look(item.props), size.w).h
+      return need > size.h + 1 ? { parts: ["text"], h: need } : NOT_TRUNCATED
+    },
+    minimap: (item: { props: P }, r: Rect): MinimapMark[] => {
+      const l = look(item.props)
+      return l.box ? [outlineMinimapMark(textBoxOutline({ ...l, box: l.box }, r), r)] : []
+    },
+    labelOf: (item: { props: P }) => item.props.text,
+    search: {
+      piecesOf: (item: { props: P }) => [{ piece: "text", text: item.props.text, marks: "rich-heads" as const }],
+      props: ["text"],
+    },
+  }
+}
 
 export const TEXT_FRAME = kit.defineShape({
   id: "slide-text",
@@ -246,25 +255,7 @@ export const TEXT_FRAME = kit.defineShape({
   tokens: [],
   size: TEXT_FRAME_SIZE,
   min: MIN,
-  // 大きさを書かずに置いた文字枠は字に寄せる（幅だけ書けば、その幅で折り返した高さ）
-  sizeOf: item =>
-    item.w !== undefined && item.h !== undefined
-      ? { w: item.w, h: item.h }
-      : textFitSize(item.props.text, item.props, item.w ?? null),
-  // 字が枠の高さに収まらなければ、切れた所（字）と、今の幅で全部を出す高さ
-  truncatedOf: (item, size) => {
-    const need = textFitSize(item.props.text, item.props, size.w).h
-    return need > size.h + 1 ? { parts: ["text"], h: need } : NOT_TRUNCATED
-  },
-  // ミニマップには箱のある文字枠だけを、箱の外形で描く
-  minimap: (item, r): MinimapMark[] =>
-    item.props.box ? [outlineMinimapMark(textBoxOutline({ ...item.props, box: item.props.box }, r), r)] : [],
-  labelOf: item => item.props.text, // 名前は、書いた文字（文字の装飾を読む。base の labelOf）
-  // 文字枠の文字は、書いた文字（文字の装飾を読む。base の検索。base の textOf もこれから作る）
-  search: {
-    piecesOf: item => [{ piece: "text", text: item.props.text, marks: "rich-heads" as const }],
-    props: ["text"],
-  },
+  ...textItemParts((props: z.output<typeof TextFrameProps>) => props),
 })
 
 // 吹き出し: 文字枠と同じ字に、外形のある本体と、本体の外へ伸ばす尻尾。アイテムの枠は本体だけ
@@ -279,20 +270,7 @@ export const CALLOUT = kit.defineShape({
   tokens: [],
   size: TEXT_FRAME_SIZE,
   min: MIN,
-  sizeOf: item =>
-    item.w !== undefined && item.h !== undefined
-      ? { w: item.w, h: item.h }
-      : textFitSize(item.props.text, calloutLook(item.props), item.w ?? null),
-  truncatedOf: (item, size) => {
-    const need = textFitSize(item.props.text, calloutLook(item.props), size.w).h
-    return need > size.h + 1 ? { parts: ["text"], h: need } : NOT_TRUNCATED
-  },
-  minimap: (item, r): MinimapMark[] => [outlineMinimapMark(textBoxOutline(calloutLook(item.props), r), r)],
-  labelOf: item => item.props.text,
-  search: {
-    piecesOf: item => [{ piece: "text", text: item.props.text, marks: "rich-heads" as const }],
-    props: ["text"],
-  },
+  ...textItemParts(calloutLook),
 })
 
 // 枠 r の中の割合の点 p の、紙の上の点
@@ -361,14 +339,58 @@ export const RECTANGLE = kit.defineShape({
 
 export const SLIDE_ITEMS = [TEXT_FRAME, CALLOUT, FREE_LINE, STRAIGHT_LINE, ELLIPSE, RECTANGLE] as const
 
-// 字を書くアイテム（文字枠と吹き出し）。置いてすぐ字を打ち、ダブルクリックで書き換え、角のつまみで字の大きさも変わる
-export const TEXT_ITEMS: readonly string[] = [TEXT_FRAME.id, CALLOUT.id]
-export const writesText = (kind: string): boolean => TEXT_ITEMS.includes(kind)
-
-// 字の置き方（文字枠は項目のまま、吹き出しは calloutLook）
-export function textLookOf(kind: string, props: Readonly<Record<string, unknown>>): TextLook {
-  return kind === CALLOUT.id ? calloutLook(props as z.output<typeof CalloutProps>) : (props as TextLook)
+// 字を書くアイテム（文字枠と吹き出し）の表。置いてすぐ字を打ち、ダブルクリックで書き換え、角のつまみで字の大きさも変わる。
+// look は字の置き方、tail は書き換えている間も描く尻尾の先（吹き出し）、title は書き換えの入力Form の名前
+export interface TextItemRule {
+  look(props: Readonly<Record<string, unknown>>): TextLook
+  tail?(props: Readonly<Record<string, unknown>>): FractionPoint
+  title: "Text frame" | "Callout"
 }
+const TEXT_ITEM_RULES: Readonly<Record<string, TextItemRule>> = {
+  [TEXT_FRAME.id]: { look: props => props as TextLook, title: "Text frame" },
+  [CALLOUT.id]: {
+    look: props => calloutLook(props as z.output<typeof CalloutProps>),
+    tail: props => (props.tail as FractionPoint | undefined) ?? CALLOUT_TAIL,
+    title: "Callout",
+  },
+}
+export const NOT_TEXT_ITEM = "not-text-item"
+export const textItemRuleOf = (kind: string): TextItemRule | typeof NOT_TEXT_ITEM =>
+  TEXT_ITEM_RULES[kind] ?? NOT_TEXT_ITEM
+export const writesText = (kind: string): boolean => kind in TEXT_ITEM_RULES
+
+// 選んだときにつまみを出す項目の点（枠の中の割合）の表。moved は動かした点の項目。
+// reframes なら点を動かすと枠を点に合わせ直し（線）、そうでなければ枠はそのまま（吹き出しの尻尾の先）
+interface HandlePointRule {
+  of(props: Readonly<Record<string, unknown>>): readonly FractionPoint[]
+  moved(points: readonly FractionPoint[]): Record<string, unknown>
+  reframes: boolean
+}
+const lineHandles = (kind: string): HandlePointRule => ({
+  of: props => linePointsOf(kind, props),
+  moved: points => movedLineProps(kind, points),
+  reframes: true,
+})
+// 尻尾の先は書ける範囲に収める
+const keepTail = (n: number) => Math.round(Math.min(Math.max(n, TAIL_MIN), TAIL_MAX) * 1000) / 1000
+const HANDLE_POINT_RULES: Readonly<Record<string, HandlePointRule>> = {
+  [FREE_LINE.id]: lineHandles(FREE_LINE.id),
+  [STRAIGHT_LINE.id]: lineHandles(STRAIGHT_LINE.id),
+  [CALLOUT.id]: {
+    of: props => [(props.tail as FractionPoint | undefined) ?? CALLOUT_TAIL],
+    moved: ([tip = CALLOUT_TAIL]) => ({ tail: { x: keepTail(tip.x), y: keepTail(tip.y) } }),
+    reframes: false,
+  },
+}
+export function handlePointsOf(
+  kind: string,
+  props: Readonly<Record<string, unknown>>,
+): { points: readonly FractionPoint[]; reframes: boolean } {
+  const rule = HANDLE_POINT_RULES[kind]
+  return rule ? { points: rule.of(props), reframes: rule.reframes } : { points: [], reframes: false }
+}
+export const movedHandleProps = (kind: string, points: readonly FractionPoint[]): Record<string, unknown> =>
+  HANDLE_POINT_RULES[kind]?.moved(points) ?? {}
 
 // 線（自由な線・直線）。線は角度を数字で入れ、ほかは「水平に戻す」
 export const isLineKind = (kind: string): boolean => kind === FREE_LINE.id || kind === STRAIGHT_LINE.id
