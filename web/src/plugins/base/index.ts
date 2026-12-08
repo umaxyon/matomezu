@@ -58,6 +58,8 @@ import {
   ENTRY_TRASH,
   FOLDER_CREATE,
   HOLDS_NOTHING,
+  HOLDS_PAGE_TYPE,
+  HOLDS_PAGE_TYPE_CHECK,
   LIBRARY_APPEARANCE,
   LIBRARY_BOOK_NEW,
   LIBRARY_CHOOSE_CANCEL,
@@ -935,6 +937,7 @@ export const BASE = defineBuiltin(
       WORKER_BOOK,
       WORKER_PAGE_TITLE,
       HOLDS_NOTHING,
+      HOLDS_PAGE_TYPE,
       ANSWERING_BINDER,
       QUESTION_BY_AI,
       AI_WRITTEN,
@@ -985,6 +988,7 @@ export const BASE = defineBuiltin(
       THEME_TYPES_CHECK,
       INBOX_SECTION_CHECK,
       SHOWN_UNDER_CHECK,
+      HOLDS_PAGE_TYPE_CHECK,
       SHOWN_ROWS_CHECK,
       EXAMPLES_CHECK,
       AI_DRAWN_CHECK,
@@ -1345,6 +1349,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:ai-written": typeof AI_WRITTEN
     "@matomezu/base:recipient-present": typeof RECIPIENT_PRESENT
     "@matomezu/base:holds-nothing": typeof HOLDS_NOTHING
+    "@matomezu/base:holds-page-type": typeof HOLDS_PAGE_TYPE
     "@matomezu/base:admin-book": typeof ADMIN_BOOK_PERMISSION
     "@matomezu/base:mail-kind-owner": typeof MAIL_KIND_OWNER
   }

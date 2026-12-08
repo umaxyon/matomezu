@@ -223,6 +223,8 @@ export const ERRORS = {
   E430: "the server could not read the log of the update: {status}",
   E431: "this window cannot download files",
   E432: "the server could not tell what to draw: {status}",
+  E433: "system folder {id}: holdsPageType {type} is not a page type of the same plugin",
+  E434: "system folder {id}: holdsPageType {type} is held by system folder {other} too",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS
