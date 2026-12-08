@@ -27,7 +27,7 @@ test("用語集が Off の間は押せず、On にすると用語の道具で本
 }) => {
   await page.goto(CONTROL_CENTER_URL)
   const project = (await userPerform(page, "@matomezu/taskboard:project-add", {})).result?.project ?? ""
-  const body = "郵便箱に届いた手紙を読む。\n\nもう一度 郵便箱 を開く。"
+  const body = "郵便箱に届いた手紙を読む。\n\nもう一度 郵便箱 を開く。\n\n**郵便**箱 は太字で分かれる。"
   const added = await userPerform(page, "@matomezu/taskboard:ticket-add", {
     project,
     name: "t",
@@ -51,7 +51,8 @@ test("用語集が Off の間は押せず、On にすると用語の道具で本
   await pickTool(page, "用語")
   await expect(picker(page)).toHaveCount(0)
 
-  await expect.poll(async () => (await termSpots(page)).count).toBe(2)
+  // 太字で分かれた語にも引く
+  await expect.poll(async () => (await termSpots(page)).count).toBe(3)
   const spot = await termSpots(page)
   expect(spot.text).toBe("郵便箱")
   await page.mouse.click(spot.x, spot.y)
@@ -59,9 +60,16 @@ test("用語集が Off の間は押せず、On にすると用語の道具で本
   await expect(bubble).toBeVisible()
   await expect(bubble).toContainText("画面")
   await expect(bubble).toContainText("届いた mail を置く所")
-  // 本文は書き始めない
+  // 点線の字を押しても本文は書き始めない
   await expect(page.getByRole("textbox")).toHaveCount(0)
   // 外を押すと閉じる
   await page.mouse.click(spot.x, spot.y + 200)
   await expect(bubble).toHaveCount(0)
+  // 点線の外の押しは中の物が受ける（ダブルクリックで字を選べる）
+  await page.getByText("太字で分かれる。").dblclick()
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString() ?? "")).not.toBe("")
+  // 点線の字の上で押し始めたのは受け、字は選ばない
+  await page.evaluate(() => window.getSelection()?.removeAllRanges())
+  await page.mouse.dblclick(spot.x, spot.y)
+  expect(await page.evaluate(() => window.getSelection()?.toString() ?? "")).toBe("")
 })
