@@ -308,6 +308,7 @@ export type NoteStandState = { on: NoteOn } & (
       texts: Readonly<Record<string, string>>
       workroom: string
       text: string
+      quote?: string // 四角で囲んだ字の引用（text の書き始め。text がこのままの間は、マークでも示せる）
       images?: readonly string[]
       removeOnRead: boolean
       landed?: string
@@ -382,8 +383,17 @@ function newRecordStand(ctx: ScreenCommandContext, arg: RecordAnchors): NoteStan
   const anchors = anchorsOf([...arg.anchors])
   if (anchors === NO_ANCHORS) return undefined
   const on = { subject: arg.record.subject, record: arg.record.id }
-  const text = arg.quote ?? ""
-  return { on, note: NEW_NOTE, anchors, texts: {}, workroom: lastRecipient(ctx), text, removeOnRead: true }
+  const quote = arg.quote ? { quote: arg.quote } : {}
+  return {
+    on,
+    note: NEW_NOTE,
+    anchors,
+    texts: {},
+    workroom: lastRecipient(ctx),
+    text: arg.quote ?? "",
+    ...quote,
+    removeOnRead: true,
+  }
 }
 
 // 伝言のコマンド: 結び付く物（押した物・選んだ字のスパン・四角で囲んだ物の並び）の最後の 1 つのそばに、AI に伝えるスタンドを出す（伝言を書くか、マークで示す）。
@@ -417,6 +427,7 @@ export const TELL_AI = kit.defineCommand(
         texts,
         workroom: lastRecipient(ctx),
         text: quoted?.quote ?? "",
+        ...(quoted?.quote ? { quote: quoted.quote } : {}),
         removeOnRead: true,
       }))
     },

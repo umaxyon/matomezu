@@ -477,7 +477,7 @@ export const useStandAway = (): StandAway | typeof NOT_AWAY => useContext(AwayCo
 // span なら、幅をアンカーの幅（画面の上の幅）にそろえる。edgePinned なら、アンカーの上の辺が見える所の外に出たとき、範囲の中へ寄せずに付いて行く。
 // プラグイン API の Stand は角（corner）に立てられない（角はコーナーステータスで出す）。角に立てるのは base の角のスタンドだけで、StandAt を使う。
 // StandAt の minRoom は、side のいつもの立ち位置から範囲の端までの余地（roomBeside）がそれより狭ければ、上の辺が外に出たのと同じにする（edgePinned のときだけ。範囲の端に押されて縮める吹き出しが、縮めきれないとき）。
-// ただしステージの外（スクリーン）では、物をずらして見せられないので、外に出たのと同じにせず、範囲の中へ寄せる（立ち位置の起点を範囲の端からずらす）。
+// ただしステージの外（スクリーン）では、物をずらして見せられないので、外に出たのと同じにせず、縮めさせずに（room を範囲の幅にする）範囲の中へ寄せる（立ち位置の起点を範囲の端からずらす）。
 // StandAt の turn は、side に入らないときに反対の側へ回すか（opposite）、回さずに範囲の端で止めるか（none）。
 // StandAt の through は、スタンドの箱そのものはポインタを受けず（下の物に届く）、中の物が自分で受けるとき（物の上の辺を歩く鳥など）に付ける
 export const Stand: (props: StandProps & { side?: StandSide; through?: boolean }) => ReactNode = props => (
@@ -541,8 +541,8 @@ export function StandAt({
     ? {
         anchor: { x: rect.x - at.x, y: rect.y - at.y, w: rect.w, h: rect.h },
         size,
-        // 範囲の中へ寄せたとき（ステージの外で余地が狭い）は、起点をずらすので、縮めずに範囲の幅まで使える
-        room: !pannable && room < minRoom ? area.w - 2 * STAND_MARGIN : room,
+        // ステージの外では、縮めずに起点をずらして範囲の中へ寄せるので、範囲の幅まで使える
+        room: pannable ? room : area.w - 2 * STAND_MARGIN,
       }
     : null
   const away: StandAway | typeof NOT_AWAY = out
