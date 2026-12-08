@@ -16,7 +16,7 @@ import { placingItemOf } from "../../../support"
 
 afterEach(cleanup)
 
-test("フローチャートのツールボックス（下の行のフッタメニュー）には箱と「形」のボタンが並び、「形」で開くパネルに 8 つの形と 15 のシェイプが並ぶ。形を押すとパネルを閉じてその形を置こうとする", () => {
+test("フローチャートのツールボックス（下の行のフッタメニュー）には箱と「形」のボタンが並び、「形」で開くパネルに 8 つの形と、どの絵のシェイプも並ぶ。形を押すとパネルを閉じてその形を置こうとする", () => {
   const { store } = flowchart()
   expect(screen.getByRole("button", { name: "箱", hidden: true })).toBeTruthy()
   expect(screen.queryByRole("button", { name: "角丸", hidden: true })).toBeNull()
@@ -39,6 +39,20 @@ test("フローチャートのツールボックス（下の行のフッタメ�
     "森",
     "家",
     "家族",
+    "鍵",
+    "錠前",
+    "虫眼鏡",
+    "チェックマーク",
+    "時計",
+    "歯車",
+    "星",
+    "注意マーク",
+    "メール",
+    "カレンダー",
+    "旗",
+    "ダイナマイト",
+    "ラッパ",
+    "足跡",
   ]
   const names = [...shapes, ...pictures]
   expect(
