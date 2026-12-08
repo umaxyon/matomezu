@@ -35,7 +35,7 @@ export const WORKROOM = kit.defineSubject({
     afterSwitch: z.enum(AFTER_SWITCH).optional(),
     // AI が、ほかの AI の返事を利用者の許しで待っていると名乗った時刻（wait-allow が書き、作業が替わったら外す。stall.ts）
     waitAllowedAt: z.string().optional(),
-    nudgedWaits: z.array(z.string().min(1)).optional(), // 待ち催促した待ちの鍵（待ち 1 つに 1 度だけ送る。送るときに今の待ちに絞る。wait-nudge）
+    nudgedWaits: z.array(z.string().min(1)).optional(), // 待ち催促した AI待機対象の鍵（AI待機対象 1 つに 1 度だけ送る。送るときに今の AI待機対象に絞る。wait-nudge）
   }),
   keys: {
     name: { type: "text", of: w => w.name },

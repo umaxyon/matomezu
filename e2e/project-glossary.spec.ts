@@ -1,18 +1,20 @@
 // プロジェクト用語集: プロジェクトを作ると Off（隠しページ）で生まれ、プロジェクト設定の全般のタブの「プロジェクト用語集を使う」を On にすると（すぐ書く）、
 // 書庫のプロジェクト情報のそのプロジェクトのブックに出る。用語の行は足すボタンと行ごとの ✎ のダイアログで足す・直す・消し、使わない言葉は見出しの右の 1 つの ✎ で一覧をまとめて直す。
-// 題の行のスイッチで Off にすると消え、隣のページが開く。ビジターの窓にも見える。
-// AI の用語提案は、題の行の「確認待ち N →」から開くスクリーンで 1 語ずつ採用・修正・断る。ビジターの窓には出ない
+// 題の行の［エクスポート］で md を落とし、ストーリーの地図の帯の［プロジェクト用語集］で開く。設定で Off にするときは、用語が在れば確かめ（そこからもエクスポートでき）、
+// 用語集を空にして隠す（帯のボタンも消え、On に戻すと空。元に戻すでも戻らない）。ビジターの窓にも見える。
+// AI の用語提案は、題の隣の「確認待ち N →」から開くスクリーンで 1 語ずつ採用・修正・断る。ビジターの窓には出ない
+import { readFileSync } from "node:fs"
 import { expect, type Page, test } from "./fixtures"
 import { aiPerform, joinedAiIn, userPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { noteText, tellStand } from "./helpers/note"
 import { storedBooks, storedRecords } from "./helpers/stored"
+import { showStoryMap } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL, controlCenterScreen, placeUrl } from "./helpers/url"
 
 type Project = { id: string; name: string }
 // ページの名前は作ったときの言葉で付く（AI が作ったプロジェクトは英語）
 const GLOSSARY_TAB = /^(プロジェクト用語集|Project glossary)$/
-const ADMIN_NOTE_TAB = /^(管理者ノート|Administrator's note)$/
 const PROJECT = "@matomezu/taskboard:project"
 
 // プロジェクトを 1 つ作り、その id と名前
@@ -30,7 +32,7 @@ async function openProjectInfo(page: Page) {
   return page.getByRole("list", { name: "プロジェクト情報 の中身" })
 }
 
-test("設定で On にすると書庫に出て、行と使わない言葉を足す・直す・消せ、題の行で Off にすると消えて隣のページを開く", async ({
+test("設定で On にすると書庫に出て、行と使わない言葉を足す・直す・消せ、エクスポートと帯のボタンが効き、設定で確かめて Off にすると空になって消える", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -100,10 +102,63 @@ test("設定で On にすると書庫に出て、行と使わない言葉を足�
   await expect(page.getByText("核", { exact: true })).toHaveCount(0)
   await page.screenshot({ path: "test-results/project-glossary.png" })
 
-  // 題の行のスイッチで Off にすると、ページが消えて隣のページ（管理者ノート）を開く
-  await page.getByRole("switch", { name: "プロジェクト用語集" }).click()
-  await expect(page.getByRole("tab", { name: GLOSSARY_TAB })).toHaveCount(0)
-  await expect(page.getByRole("tab", { name: ADMIN_NOTE_TAB, selected: true })).toBeVisible()
+  // 題の行の右の［エクスポート］で、md をダウンロードする
+  const mdOf = async (click: () => Promise<void>) => {
+    const download = page.waitForEvent("download")
+    await click()
+    const file = await download
+    expect(file.suggestedFilename()).toBe(`${project.name}-用語集.md`)
+    return readFileSync(await file.path(), "utf8")
+  }
+  const md = await mdOf(() => page.getByRole("button", { name: "エクスポート", exact: true }).click())
+  expect(md).toContain(`# ${project.name} 用語集`)
+  expect(md).toContain("| 用語提案 | 直した意味 |")
+  expect(md).toContain("口（フィールド）")
+
+  // ストーリーの地図の帯の［プロジェクト用語集］で開く
+  await page.goto(CONTROL_CENTER_URL)
+  await showStoryMap(board)
+  await board.getByRole("button", { name: "プロジェクト用語集" }).click()
+  await expect(page.getByRole("tab", { name: GLOSSARY_TAB, selected: true })).toBeVisible()
+
+  // 設定で Off にするときは確かめる。キャンセルなら On のまま、確かめからもエクスポートでき、Offにするで空にして隠す
+  await page.goto(CONTROL_CENTER_URL)
+  await board.getByRole("button", { name: "プロジェクト設定" }).click()
+  const settings = page.getByRole("dialog", { name: "プロジェクト設定" })
+  const confirm = page.getByRole("alertdialog", { name: "プロジェクト用語集機能をOffにしてもよいですか？" })
+  await settings.getByRole("switch", { name: "プロジェクト用語集を使う" }).click()
+  await expect(confirm).toContainText("※Offにすると用語集は削除されます")
+  await confirm.getByRole("button", { name: "キャンセル" }).click()
+  await expect(settings.getByRole("switch", { name: "プロジェクト用語集を使う" })).toBeChecked()
+  await settings.getByRole("switch", { name: "プロジェクト用語集を使う" }).click()
+  expect(await mdOf(() => confirm.getByRole("button", { name: "用語集のエクスポート" }).click())).toBe(md)
+  await expect(confirm).toBeVisible()
+  await confirm.getByRole("button", { name: "Offにする" }).click()
+  await expect(confirm).toHaveCount(0)
+  await expect(settings.getByRole("switch", { name: "プロジェクト用語集を使う" })).not.toBeChecked()
+  await settings.getByRole("button", { name: "キャンセル" }).click()
+  await showStoryMap(board)
+  await expect(board.getByRole("button", { name: "リリースノート" })).toBeVisible()
+  await expect(board.getByRole("button", { name: "プロジェクト用語集" })).toHaveCount(0)
+
+  // On に戻すと空の用語集。空なら確かめずに Off になる
+  await board.getByRole("button", { name: "プロジェクト設定" }).click()
+  await settings.getByRole("switch", { name: "プロジェクト用語集を使う" }).click()
+  await expect(settings.getByRole("switch", { name: "プロジェクト用語集を使う" })).toBeChecked()
+  await settings.getByRole("button", { name: "キャンセル" }).click()
+  await board.getByRole("button", { name: "プロジェクト用語集" }).click()
+  await expect(page.getByText("まだ用語がありません")).toBeVisible()
+  // 元に戻すでも、消した用語は戻らない
+  await page.getByText("まだ用語がありません").click()
+  await page.keyboard.press("ControlOrMeta+z")
+  await page.keyboard.press("ControlOrMeta+z")
+  await expect(page.getByText("まだ用語がありません")).toBeVisible()
+  await expect(page.getByRole("cell", { name: "用語提案" })).toHaveCount(0)
+  await page.goto(CONTROL_CENTER_URL)
+  await board.getByRole("button", { name: "プロジェクト設定" }).click()
+  await settings.getByRole("switch", { name: "プロジェクト用語集を使う" }).click()
+  await expect(confirm).toHaveCount(0)
+  await expect(settings.getByRole("switch", { name: "プロジェクト用語集を使う" })).not.toBeChecked()
 })
 
 test("用語と使わない言葉のダイアログの書きかけは、窓を読み直して開き直すと戻る", async ({ page }) => {
@@ -402,5 +457,4 @@ test("On の用語集は、ビジターの窓の書庫のプロジェクト情�
   await expect(v.getByRole("button", { name: /確認待ち/ })).toHaveCount(0)
   await expect(v.getByRole("button", { name: "＋ 用語を足す" })).toHaveCount(0)
   await expect(v.getByRole("button", { name: "使わない言葉を直す" })).toHaveCount(0)
-  await expect(v.getByRole("switch", { name: "プロジェクト用語集" })).toHaveCount(0)
 })

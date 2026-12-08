@@ -8,6 +8,7 @@ import {
   ADOPT_ALL_DIALOG_VIEW,
   BANNED_DIALOG_VIEW,
   GLOSSARY_SETTINGS_ROW,
+  GLOSSARY_STORY_MAP_BUTTON,
   GLOSSARY_VIEW,
   TERM_DIALOG_VIEW,
   TERM_PROPOSALS_VIEW,
@@ -21,12 +22,13 @@ export const PROJECT_GLOSSARY_UI = definePluginUi(PROJECT_GLOSSARY_PLUGIN, {
     [TERM_DIALOG.id]: TERM_DIALOG_VIEW,
     [BANNED_DIALOG.id]: BANNED_DIALOG_VIEW,
   },
-  widgets: [GLOSSARY_SETTINGS_ROW, TERM_PROPOSALS_VIEW],
+  widgets: [GLOSSARY_SETTINGS_ROW, GLOSSARY_STORY_MAP_BUTTON, TERM_PROPOSALS_VIEW],
 })
 
 declare module "../../../core/catalog" {
   interface WidgetTable {
     "@matomezu/project-glossary:project-settings-row": typeof GLOSSARY_SETTINGS_ROW
+    "@matomezu/project-glossary:story-map-button": typeof GLOSSARY_STORY_MAP_BUTTON
     "@matomezu/project-glossary:term-proposals": typeof TERM_PROPOSALS_VIEW
   }
 }

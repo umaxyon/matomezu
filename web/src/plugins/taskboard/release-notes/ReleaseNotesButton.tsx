@@ -3,12 +3,12 @@
 import { useEffect } from "react"
 import { NO_BOOK } from "../../../plugin-api"
 import { NO_BACKYARD_BOOK, useActions, useBackyardBook, useBookById, useMessages } from "../../../plugin-api/ui"
-import { useShowBook } from "../../base/ui"
+import { BarButton, useShowBook } from "../../base/ui"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
 import { PROJECT_INFO, releaseNotesPageOf } from "./project-info"
 
-export function ReleaseNotesButton({ project, className }: { project: string; className?: string }) {
+export function ReleaseNotesButton({ project }: { project: string }) {
   const t = useMessages(kit)
   const book = useBackyardBook(PROJECT_INFO.id, { subject: PROJECT.id, id: project })
   // 開いていないブックの中身は、描いている間だけ持つ（持たないとリリースノートのページが見えない）
@@ -18,13 +18,11 @@ export function ReleaseNotesButton({ project, className }: { project: string; cl
   const shower = useShowBook()
   const page = shown === NO_BOOK ? undefined : releaseNotesPageOf(shown)
   return (
-    <button
-      type="button"
-      className={className}
+    <BarButton
       disabled={book === NO_BACKYARD_BOOK || page === undefined}
       onClick={() => book !== NO_BACKYARD_BOOK && page !== undefined && shower.full(book, page)}
     >
       {t("Release notes")}
-    </button>
+    </BarButton>
   )
 }
