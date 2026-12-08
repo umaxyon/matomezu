@@ -1,4 +1,4 @@
-// インスタンスが受け取る、ブラウザの窓の口（クリップボードに書く・窓のタイトルを替える・利用者が端末で打つ matomezu の名前）
+// インスタンスが受け取る、ブラウザの窓の口（クリップボードに書く・ファイルをダウンロードする・窓のタイトルを替える・利用者が端末で打つ matomezu の名前）
 import { expect, test } from "bun:test"
 import { BUILTIN } from "../../web/src/plugins"
 import { createMatomezu } from "../../web/src/store/create"
@@ -14,6 +14,16 @@ test("copyText は渡した口に文字をそのまま渡し、口が無けれ�
   await store.copyText("matomezu open")
   expect(written).toEqual(["matomezu open"])
   await expect(createMatomezu({ plugins: BUILTIN }).copyText("x")).rejects.toMatchObject({ code: "E404" })
+})
+
+test("downloadText は渡した口にファイル名と文字をそのまま渡し、口が無ければ E431 で断る", () => {
+  const files: [string, string][] = []
+  const store = createMatomezu({ plugins: BUILTIN, downloadText: (name, text) => files.push([name, text]) })
+  store.downloadText("a.md", "# a\n")
+  expect(files).toEqual([["a.md", "# a\n"]])
+  expect(() => createMatomezu({ plugins: BUILTIN }).downloadText("a.md", "x")).toThrow(
+    expect.objectContaining({ code: "E431" }),
+  )
 })
 
 test("setWindowTitle は渡した口にタイトルを渡し、口が無ければ何もしない", () => {

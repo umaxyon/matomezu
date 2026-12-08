@@ -1,4 +1,4 @@
-// 画面がブラウザの窓に頼む物のうち、インスタンスに渡す口: クリップボードに文字を書く・窓のタイトルを読む・替える・
+// 画面がブラウザの窓に頼む物のうち、インスタンスに渡す口: クリップボードに文字を書く・文字をファイルにしてダウンロードする・窓のタイトルを読む・替える・
 // 利用者が端末で打つ matomezu の名前（常駐が index.html の meta に書く。Windows で npm の .cmd なら matomezu.cmd。画面 cookie が無くても読める）。
 // クリップボードの無い窓（安全でない所から開いたなど）には、書く口を渡さない（インスタンスは E404 で断る）
 import type { ClipboardUse } from "../core/clipboard"
@@ -8,6 +8,7 @@ const COMMAND_META = "matomezu-command"
 
 export interface WindowIo {
   copyText?: (text: string) => Promise<void>
+  downloadText?: (name: string, text: string) => void
   requestCopyEvent?: () => boolean
   clipboardEventOf?: (key: string) => ClipboardUse | undefined
   clipboardEventWaitMs?: number
@@ -22,6 +23,7 @@ export function browserWindowIo(): WindowIo {
   return {
     ...(command ? { command } : {}),
     ...(clipboard ? { copyText: (text: string) => clipboard.writeText(text) } : {}),
+    downloadText,
     // メニューから呼んだコピーにも copy のイベントを起こす（押した処理の中で呼べば、Chromium はイベントを起こす。古い口だが、代わりの口は独自の形式を書けない）
     requestCopyEvent: () => document.execCommand("copy"),
     clipboardEventOf: key => CLIPBOARD_KEYS[key],
@@ -31,6 +33,16 @@ export function browserWindowIo(): WindowIo {
     },
     windowTitle: () => document.title,
   }
+}
+
+// 文字 text を UTF-8 のファイル name にして、ブラウザのダウンロードで落とす
+function downloadText(name: string, text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }))
+  const a = document.createElement("a")
+  a.href = url
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url))
 }
 
 // ブラウザがクリップボードのイベントを起こすキーと、起こすイベント（Mac の Command は Mod。Windows の Insert・Delete の組も起こす）。

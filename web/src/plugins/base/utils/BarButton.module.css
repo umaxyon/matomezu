@@ -1,0 +1,16 @@
+.bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--skin-border);
+  border-radius: 4px;
+  background: var(--skin-surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.bar:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
