@@ -1,8 +1,9 @@
 // グラフの軸を表に合わせる: 表に無い列・型の合わない列を名指した軸と、表に無い選んだ行を外し、グラフの見た目で軸が無ければ既定の列を選ぶ。
 // 既定は、x が 1 列目、系列が x でない最初の数の列（散布図は、x が最初の数の列、系列が次の数の列）。
 // 表が無い間は、軸をそのままにする（表を入れたときに合わせる）
+
+import type { Column, Table } from "../dataset/table"
 import type { DataProps, Series } from "./data"
-import type { Column, Table } from "./table"
 
 const isNumber = (c: Column | undefined): boolean => c?.type === "number"
 

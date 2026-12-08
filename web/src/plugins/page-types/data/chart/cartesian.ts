@@ -4,12 +4,12 @@
 // 入りきらなければ間を飛ばす（等間隔・値の多い順・選んだ行だけ）。縦のグラフでは 45 度に傾けられ、傾けても入らなければ間を飛ばす。
 // どの文字も、使える長さに収まらなければ … で切る。
 // 文字の幅は base の text で計算する。画面（ChartView）はこの値のとおりに描く
-import type { Rect, Size } from "../../../plugin-api"
-import { type Font, graphemes, textWidth } from "../../base"
+import type { Rect, Size } from "../../../../plugin-api"
+import { type Font, graphemes, textWidth } from "../../../base"
+import type { Table } from "../dataset/table"
 import type { DataProps } from "./data"
 import { niceTicks, tickText } from "./scale"
 import { cellText } from "./size"
-import type { Table } from "./table"
 
 // グラフの寸法（px）。ChartView と同じ値にする
 export const CHART_LOOK = {

@@ -4,12 +4,12 @@
 // リストの行と同じキャプションと本文（文字の領域。base の CaptionBodyProps）を、表やグラフの上か下に置ける（出さないこともできる。areas.ts）。
 // 置くときはダイアログを開かずに、表の無いまま置く。表は編集のダイアログ（data-edit）で書き換える
 import { z } from "zod"
-import type { ShapeEditArgs } from "../../../plugin-api"
-import { captionBodyText, textProps } from "../../base"
+import type { ShapeEditArgs } from "../../../../plugin-api"
+import { captionBodyText, textProps } from "../../../base"
+import { type Table, TableSchema } from "../dataset/table"
+import { kit } from "../kit"
 import { captionWidthOf, dataTruncated } from "./areas"
 import { settleAxes } from "./axes"
-import { kit } from "./kit"
-import { type Table, TableSchema } from "./table"
 
 // 見た目: 表（table）・棒（bar）・折れ線（line）・円（pie）・散布図（scatter）
 export const DATA_VIEWS = ["table", "bar", "line", "pie", "scatter"] as const

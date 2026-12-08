@@ -15,8 +15,9 @@ import {
   useLayoutEffect,
   useRef,
 } from "react"
-import { useContextMenu, useMessages } from "../../../plugin-api/ui"
-import { OneLineText, TextField } from "../../base/ui"
+import { useContextMenu, useMessages } from "../../../../plugin-api/ui"
+import { OneLineText, TextField } from "../../../base/ui"
+import { kit } from "../kit"
 import styles from "./DataDialog.module.css"
 import { cellOk, type DraftColumn, parseTsv, pasteCells, pasteInCell } from "./draft"
 import {
@@ -29,7 +30,6 @@ import {
   typed,
   withPicked,
 } from "./grid"
-import { kit } from "./kit"
 import { MAX_CELL_CHARS } from "./table"
 
 export function DataGrid({

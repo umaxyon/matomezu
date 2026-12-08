@@ -1,9 +1,9 @@
 // 編集のダイアログの、文字の領域を決める所: キャプション（寄せ）・区切り線・本文（寄せ。装飾できる。base の文字の領域の入力Formのコンポーネント）と、
 // 文字の領域の置き場所（上・下・出さない）。箱のダイアログと同じ並び
-import { useMessages } from "../../../plugin-api/ui"
-import { BodyField, CaptionField, controlClass, DividerField, Field } from "../../base/ui"
+import { useMessages } from "../../../../plugin-api/ui"
+import { BodyField, CaptionField, controlClass, DividerField, Field } from "../../../base/ui"
+import { kit } from "../kit"
 import { type DataTextDraft, TEXT_ATS } from "./data"
-import { kit } from "./kit"
 
 const TEXT_AT_TITLES = { top: "Top", bottom: "Bottom", none: "Hidden" } as const
 

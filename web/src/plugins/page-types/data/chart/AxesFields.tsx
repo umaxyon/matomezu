@@ -2,12 +2,12 @@
 // 棒・折れ線は横軸と値の列（いくつでも。数の列だけ）、円はラベルと値の列 1 つ、散布図は X・Y（数の列）と点のラベル（任意）。
 // 棒と折れ線は、項目の文字が入りきらないときの扱い（飛ばす・傾ける。横の棒は飛ばすだけ）と出す文字（等間隔・多い順・選んだ行だけ。選んだ行は表の行の印）。
 // 棒は向き、棒と円は並べ方（表の順・多い順・少ない順）と、値が 2 つ以上なら並べる値も選ぶ
-import { useMessages } from "../../../plugin-api/ui"
-import { controlClass, Field } from "../../base/ui"
-import styles from "./DataDialog.module.css"
+import { useMessages } from "../../../../plugin-api/ui"
+import { controlClass, Field } from "../../../base/ui"
+import styles from "../dataset/DataDialog.module.css"
+import { type AxesDraft, type Draft, toggleValue, withView } from "../dataset/draft"
+import { kit } from "../kit"
 import { DATA_VIEW_TITLES, DATA_VIEWS, type DataViewKind } from "./data"
-import { type AxesDraft, type Draft, toggleValue, withView } from "./draft"
-import { kit } from "./kit"
 
 // 列の位置の select の値（選んでいなければ空）
 const indexValue = (i: number | null) => (i === null ? "" : String(i))

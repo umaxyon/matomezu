@@ -2,10 +2,9 @@
 import { definePluginUi } from "../../../plugin-api/ui"
 import { MENU_ICONS } from "../../base/ui"
 import { DATA_PLUGIN } from "."
-import { EditDataDialog } from "./DataDialog"
-import { DataItemView } from "./DataItemView"
-import { DATA, DATA_EDIT_DIALOG } from "./data"
-import { DATA_ROW_CONTEXT } from "./grid"
+import { DATA, DATA_EDIT_DIALOG } from "./chart"
+import { DataItemView, EditDataDialog } from "./chart/ui"
+import { DATA_ROW_CONTEXT } from "./dataset"
 import { kit } from "./kit"
 import { MENU_ROW_ICONS } from "./menu-icons"
 

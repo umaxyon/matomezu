@@ -1,7 +1,7 @@
 // データのテーマキーの値の確かめ（台帳アセンブルのとき）: テーマが印の動き方のテーマキーに決まった言葉でない値を書いたら、
 // 棒の先の丸みに px の長さでない値を書いたら W015（そのテーマのその値だけ効かず、動かさない・既定の丸みで描く）。warning は書いた者（テーマの上書きはテーマのプラグイン、宣言のテーマごとの値はデータのプラグイン）のもの
-import { type CatalogCheckDef, warning, writtenValues } from "../../../plugin-api/builtin"
-import { kit } from "./kit"
+import { type CatalogCheckDef, warning, writtenValues } from "../../../../plugin-api/builtin"
+import { kit } from "../kit"
 import { MOTION_TOKENS, pxOf } from "./motion"
 
 const RULES = [

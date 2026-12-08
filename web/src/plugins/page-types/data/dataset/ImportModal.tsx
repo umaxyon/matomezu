@@ -2,8 +2,9 @@
 // すぐプレビューに出す（貼り直すと入れ替わる）。1 行目を列の名前にするか、列ごとの型と空を 0 にするかを選び、「取り込む」で編集中の下書きの列と行を入れ替える
 // （importing.ts。ブックに書くのはデータの編集の確定）。数の列で読めないセルと、空を 0 にしない列の空のセルは赤くする（取り込めて、データの編集の格子で直す）
 import { type ClipboardEvent, useRef, useState } from "react"
-import { useMessages } from "../../../plugin-api/ui"
-import { ModalForm, OneLineText, Problem, TextField } from "../../base/ui"
+import { useMessages } from "../../../../plugin-api/ui"
+import { ModalForm, OneLineText, Problem, TextField } from "../../../base/ui"
+import { kit } from "../kit"
 import { ColumnTypeFields } from "./ColumnTypeFields"
 import styles from "./DataDialog.module.css"
 import { type ColumnKind, cellOk, type DraftColumn, kindOf, parseSeparated, parseTsv, withKind } from "./draft"
@@ -17,7 +18,6 @@ import {
   importedDraft,
   importSource,
 } from "./importing"
-import { kit } from "./kit"
 import { MAX_CELL_CHARS } from "./table"
 
 // 読んだ表と、プレビューで選んでいる列

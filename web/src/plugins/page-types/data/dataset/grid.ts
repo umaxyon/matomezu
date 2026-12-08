@@ -3,8 +3,9 @@
 // セルは 2 つの状態: 選んだだけ（矢印・Tab・Enter で動く）と、入った（そのセルだけ書ける）。入り方は、打って入った（typed。矢印で決めて移る）と、今の文字のまま入った（edit。F2・ダブルクリック。矢印は文字の中を動く）。
 // 最後の行で Enter・Tab を押すと行を足す。選んだセルの Delete は中を消す。入っている間の Escape は入る前の文字に戻し、入っていないときの Escape は、書き換えていれば閉じる前に確かめ、
 // 書き換えていなければダイアログを閉じる（土台の dialog の範囲の Escape に任せる）。Mod+Enter でダイアログを決める
-import { NO_DIALOG, NO_STATE, type ScreenCommandContext } from "../../../plugin-api"
-import { DATA_EDIT_DIALOG, type DataTextDraft } from "./data"
+import { NO_DIALOG, NO_STATE, type ScreenCommandContext } from "../../../../plugin-api"
+import { DATA_EDIT_DIALOG, type DataTextDraft } from "../chart/data"
+import { kit } from "../kit"
 import {
   type AxesDraft,
   axesWithoutRow,
@@ -15,7 +16,6 @@ import {
   setCell,
   togglePicked,
 } from "./draft"
-import { kit } from "./kit"
 import { MAX_ROWS } from "./table"
 
 // 入り方: 入っていない・打って入った・今の文字のまま入った

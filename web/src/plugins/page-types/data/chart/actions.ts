@@ -1,6 +1,6 @@
 // データのアクション: 中身の表を丸ごと入れ替える（data-set）。見た目・文字・軸も一緒に変えられる
 import { z } from "zod"
-import { type Declined, findShape, type ItemPage, NO_ITEM, type PlacedShape } from "../../../plugin-api"
+import { type Declined, findShape, type ItemPage, NO_ITEM, type PlacedShape } from "../../../../plugin-api"
 import {
   CANNOT_PLACE,
   contentIdMaker,
@@ -9,7 +9,9 @@ import {
   roomOf,
   textPatch,
   widenForCaption,
-} from "../../base"
+} from "../../../base"
+import { CellSchema, cellsFit, MAX_COLUMNS, MAX_ROWS, TableSchema } from "../dataset/table"
+import { kit } from "../kit"
 import { settleAxes } from "./axes"
 import {
   BAR_DIRECTIONS,
@@ -23,9 +25,7 @@ import {
   SORTS,
   TEXT_ATS,
 } from "./data"
-import { kit } from "./kit"
 import { fitTable } from "./size"
-import { CellSchema, cellsFit, MAX_COLUMNS, MAX_ROWS, TableSchema } from "./table"
 
 // 入れる列と行（id を書けば、今の表にあるその列・行の id を保つ。書かなければ新しく振る）
 // 空を許さない（required）のは数の列だけ

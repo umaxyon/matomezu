@@ -2,14 +2,14 @@
 // 下に「＋ 列を足す」。決めると、編集中の下書きに当てはめる（draft.ts の applyColumns。ブックに書くのはデータの編集の確定）。
 // 文字の列を数の列にするのは、どのセルも数として読めるときだけ（読めなければ、その列に理由を出して決めない）
 import { useRef, useState } from "react"
-import { useMessages } from "../../../plugin-api/ui"
-import { moved } from "../../base"
-import { Grip, ModalForm, OneLineText, Problem, TextField, useGripDrag } from "../../base/ui"
+import { useMessages } from "../../../../plugin-api/ui"
+import { moved } from "../../../base"
+import { Grip, ModalForm, OneLineText, Problem, TextField, useGripDrag } from "../../../base/ui"
+import { kit } from "../kit"
 import { ColumnTypeFields } from "./ColumnTypeFields"
 import styles from "./DataDialog.module.css"
 import { applyColumns, type ColumnPlan, kindOf, withKind } from "./draft"
 import { type GridState, withColumns } from "./grid"
-import { kit } from "./kit"
 import { MAX_COLUMNS } from "./table"
 
 // 並べている列 1 つ（key は並べ替えの間も変わらない、このモーダルの中の名前）

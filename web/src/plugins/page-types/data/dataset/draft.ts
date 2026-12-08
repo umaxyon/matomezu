@@ -1,7 +1,7 @@
 // 編集のダイアログで書き換えている表（下書き）: セルは書いたままの文字で持ち、確定するときに列の型の値にする。
 // 数の列のセルは、数として読める文字（空を 0 にする列なら空も）でなければ確定できない。列と行は、今の表から来た物だけが id を持つ（data-set がその id を保つ）
-import { type DataProps, type DataViewKind, MAX_SERIES, type Series } from "./data"
-import { cellText } from "./size"
+import { type DataProps, type DataViewKind, MAX_SERIES, type Series } from "../chart/data"
+import { cellText } from "../chart/size"
 import { type ColumnType, MAX_CELL_CHARS, MAX_ROWS, type Table } from "./table"
 
 export interface DraftColumn {
