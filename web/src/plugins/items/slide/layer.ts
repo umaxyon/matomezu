@@ -3,7 +3,7 @@
 import type { CoreCatalog, ItemId, PlacedShape, Point, Rect } from "../../../plugin-api"
 import { NO_SIZE, placedSize, stretchOf, writesSize } from "../../base"
 import {
-  boundsOf,
+  drawnBoundsOf,
   drawnRect,
   type Grip,
   rectOf,
@@ -99,7 +99,7 @@ export function movesBy(items: readonly { id: string; rect: Rect }[], by: Point)
 
 // ドラッグ枠 swept で選ぶ物: 前の選び base に、枠にかかったアイテム（回した外枠で見る）を足したもの
 export function sweptSelection(shapes: readonly PlacedShape[], base: readonly string[], swept: Rect): string[] {
-  const hit = shapes.filter(s => touches(boundsOf(rectOf(s), rotationOf(s)), swept)).map(s => s.id)
+  const hit = shapes.filter(s => touches(drawnBoundsOf(s), swept)).map(s => s.id)
   return [...base, ...hit.filter(id => !base.includes(id))]
 }
 
@@ -133,7 +133,7 @@ export function shownShapes(
 // 複数を選んでいるとき（描く形 shown のうち selection にある物が 2 つ以上）の、全体を囲む四角と、バーに渡す物。そうでなければ null
 export function groupOf(shown: readonly PlacedShape[], selection: readonly string[]) {
   const chosenShown = shown.filter(s => selection.includes(s.id))
-  const groupRect = chosenShown.length > 1 ? unionOf(chosenShown.map(s => boundsOf(rectOf(s), rotationOf(s)))) : null
+  const groupRect = chosenShown.length > 1 ? unionOf(chosenShown.map(drawnBoundsOf)) : null
   return (
     groupRect && {
       rect: groupRect,
@@ -156,13 +156,6 @@ export function selectedItemOf(catalog: CoreCatalog, current: PlacedShape | unde
       }
     : null
 }
-
-// 描く形の並び: どの形にも、描く大きさ（base の placedSize。大きさが項目で決まる形は項目から）を w・h に書く。データには戻さない
-export const sizedShapes = (catalog: CoreCatalog, shapes: readonly PlacedShape[]): PlacedShape[] =>
-  shapes.map(s => {
-    const size = placedSize(catalog, s)
-    return size === NO_SIZE ? s : { ...s, w: size.w, h: size.h }
-  })
 
 // ドラッグの途中で持つ物（押したときに決まり、離すまで持つ）
 export type Drag =
