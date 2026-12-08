@@ -45,8 +45,11 @@ type CookieRole string
 const (
 	// CookieRoleUser は、手元の画面と同じに使える役
 	CookieRoleUser CookieRole = "user"
-	// CookieRoleVisitor は、ビジターの役: ビジターにも開く口（screenForVisitors）だけを使え、何も書けない
+	// CookieRoleVisitor は、ビジターの役: ビジターにも開く口（screenForVisitors・screenForDrawing）だけを使え、何も書けない
 	CookieRoleVisitor CookieRole = "visitor"
+	// CookieRoleDraw は、裏窓の役: AI に頼まれてページを描くために常駐が見えない形で起こしたブラウザの役。
+	// 読む口（screenForDrawing）と描く口だけを使え、何も書けない。鍵は覚えず（保存も一覧もしない）、撮り終えたら消す
+	CookieRoleDraw CookieRole = "draw"
 )
 
 // maxCookieKeys は役ごとに持つ鍵の数の上限（最後に使った順に残す。知らない役は 0）
@@ -55,7 +58,7 @@ var maxCookieKeys = map[CookieRole]int{CookieRoleUser: 20, CookieRoleVisitor: 10
 // screenRoleKey は、画面からの頼みの context に、頼んだブラウザの画面 cookie の役を置くキー
 type screenRoleKey struct{}
 
-// roleOf は、screen・screenForVisitors で包んだ口の中で、頼んだブラウザの画面 cookie の役
+// roleOf は、画面 cookie で包んだ口（screen・screenForVisitors・screenForDrawing・drawOnly）の中で、頼んだブラウザの画面 cookie の役
 func roleOf(r *http.Request) CookieRole {
 	role, _ := r.Context().Value(screenRoleKey{}).(CookieRole)
 	return role
@@ -89,11 +92,19 @@ type ScreenCookies struct {
 	revoked     map[string]chan struct{} // ハッシュ → 取り消したら閉じる（その鍵でつないでいる知らせを切る）
 	save        func([]CookieKey) error
 	now         func() time.Time
+	drawCodes   map[string]drawGrant // 裏窓の役のコード → 描く物と期限
+	draws       map[string]drawGrant // 裏窓の役の鍵のハッシュ → 描く物と期限
+}
+
+// drawGrant は、裏窓の役のコードか鍵が名指す描く物（shot）と、使える期限
+type drawGrant struct {
+	shot    string
+	expires time.Time
 }
 
 // NewScreenCookies は、保存してあった鍵 keys を持つ画面 cookie を作る（役の無い鍵は、役ができる前に手元で作った物なので利用者の役）
 func NewScreenCookies(keys []CookieKey, save func([]CookieKey) error) *ScreenCookies {
-	p := &ScreenCookies{codes: map[string]time.Time{}, keys: append([]CookieKey(nil), keys...), saved: map[string]time.Time{}, revoked: map[string]chan struct{}{}, save: save, now: time.Now}
+	p := &ScreenCookies{codes: map[string]time.Time{}, keys: append([]CookieKey(nil), keys...), saved: map[string]time.Time{}, revoked: map[string]chan struct{}{}, save: save, now: time.Now, drawCodes: map[string]drawGrant{}, draws: map[string]drawGrant{}}
 	for i, k := range p.keys {
 		if k.Role == "" {
 			p.keys[i].Role = CookieRoleUser
@@ -136,6 +147,60 @@ func (p *ScreenCookies) DropCode(code string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	delete(p.codes, code)
+}
+
+// drawTTL は、裏窓の役のコードと鍵が使える長さ（撮り終えたら、それより前に消す）
+const drawTTL = time.Minute
+
+// NewDrawCode は、描く物 shot を裏窓に渡すコード（常駐が裏窓を開く URL にだけ載せる）
+func (p *ScreenCookies) NewDrawCode(shot string) string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	code := randomHex()
+	p.drawCodes[code] = drawGrant{shot: shot, expires: p.now().Add(drawTTL)}
+	return code
+}
+
+// RedeemDraw は、裏窓の役のコードを 1 度だけ受け付け、裏窓の役の鍵（覚えない）を作って返す
+func (p *ScreenCookies) RedeemDraw(code string) (secret, shot string, ok bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	now := p.now()
+	c, found := p.drawCodes[code]
+	delete(p.drawCodes, code)
+	if !found || !c.expires.After(now) {
+		return "", "", false
+	}
+	secret = randomHex()
+	p.draws[hashOf(secret)] = drawGrant{shot: c.shot, expires: now.Add(drawTTL)}
+	return secret, c.shot, true
+}
+
+// DropDraw は、描く物 shot のコードと鍵を消す（撮り終えたとき）
+func (p *ScreenCookies) DropDraw(shot string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for c, d := range p.drawCodes {
+		if d.shot == shot {
+			delete(p.drawCodes, c)
+		}
+	}
+	for h, d := range p.draws {
+		if d.shot == shot {
+			delete(p.draws, h)
+		}
+	}
+}
+
+// drawShotOf は、裏窓の役の鍵が名指す描く物（裏窓の役の鍵でなければ空）
+func (p *ScreenCookies) drawShotOf(secret string) string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	d, ok := p.draws[hashOf(secret)]
+	if !ok || !d.expires.After(p.now()) {
+		return ""
+	}
+	return d.shot
 }
 
 // Visit は、コードを受けたブラウザ（鍵に覚える名前と開いた所）
@@ -249,6 +314,9 @@ func (p *ScreenCookies) find(secret string, v Visit) (CookieKey, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := p.now()
+	if d, ok := p.draws[h]; ok {
+		return CookieKey{Hash: h, Role: CookieRoleDraw}, d.expires.After(now)
+	}
 	for i := range p.keys {
 		if subtle.ConstantTimeCompare([]byte(p.keys[i].Hash), []byte(h)) == 1 {
 			p.keys[i].Used = now
@@ -358,6 +426,10 @@ func (o Options) withCookie(h http.HandlerFunc, roles ...CookieRole) http.Handle
 		k, ok := o.Cookies.find(c.Value, visitOf(r))
 		role := k.Role
 		if lanScreenOf(r.Context()) != nil {
+			// 裏窓の役の鍵は、この PC の中のブラウザだけが使う
+			if role == CookieRoleDraw {
+				ok = false
+			}
 			role = CookieRoleVisitor
 		}
 		switch {
@@ -449,6 +521,17 @@ func (o Options) screen(h http.HandlerFunc, media ...string) http.Handler {
 // 包むのは、何も書かず、窓の様子（AI の view・show・warning）にも関わらない読み取りの口だけ
 func (o Options) screenForVisitors(h http.HandlerFunc) http.Handler {
 	return screenRoute{sameOrigin(o.withCookie(h, CookieRoleUser, CookieRoleVisitor))}
+}
+
+// screenForDrawing は、裏窓の役にも開く読み取りの口を包む（利用者・ビジター・裏窓の役の画面 cookie を持つブラウザから）。
+// 包むのは、screenForVisitors で包める口のうち、ページを描くのに読む物（データ・プラグインのファイル・アセット）だけ
+func (o Options) screenForDrawing(h http.HandlerFunc) http.Handler {
+	return screenRoute{sameOrigin(o.withCookie(h, CookieRoleUser, CookieRoleVisitor, CookieRoleDraw))}
+}
+
+// drawOnly は、裏窓の役のブラウザだけが使う口を包む（描く物を読む・描き終えたと知らせる）
+func (o Options) drawOnly(h http.HandlerFunc) http.Handler {
+	return screenRoute{sameOrigin(o.withCookie(h, CookieRoleDraw))}
 }
 
 // octetStream は、本文にバイト列を受ける口の本文の種類

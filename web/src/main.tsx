@@ -6,20 +6,22 @@ import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { USER, VISITOR } from "./core/actor"
 import { fail } from "./core/errors"
+import type { HostClient, Loaded } from "./host-client/client"
 import { followClipboard } from "./host-client/clipboard"
+import { drawRequestOf, drawShot } from "./host-client/draw"
 import { loadFonts } from "./host-client/fonts"
 import { followLocation } from "./host-client/location"
 import { openClient } from "./host-client/open"
 import { followPrint } from "./host-client/print"
-import { browserCodeRedeemer, reloadStoppedWindow } from "./host-client/server"
+import { browserCodeRedeemer, reloadStoppedWindow, serverClient } from "./host-client/server"
 import { pluginsNotAdded, pluginsNotAddedError } from "./host-client/startup-error"
 import { browserWindowIo } from "./host-client/window-io"
 import { UI_MODULES } from "./plugin-modules/ui"
 import { BUILTIN_CONTROL_CENTER } from "./plugins"
-import { BUILTIN_UI, DEFAULT_LAYOUT, STARTUP_ERROR_LAYOUT, UNKNOWN_BROWSER_LAYOUT } from "./plugins/ui"
+import { BUILTIN_UI, DEFAULT_LAYOUT, drawPageLayout, STARTUP_ERROR_LAYOUT, UNKNOWN_BROWSER_LAYOUT } from "./plugins/ui"
 import { createMatomezu } from "./store/create"
-import type { StoreOptions } from "./store/state"
-import { type LayoutDef, placeAdded, placeAddedWithWarnings, shownLayout, withPageMenus } from "./ui/layout"
+import type { MatomezuInstance, StartupCause, StoreOptions } from "./store/state"
+import { type LayoutDef, onlyOpened, placeAdded, placeAddedWithWarnings, shownLayout, withPageMenus } from "./ui/layout"
 import { type AnyPluginUi, assembleUi, assembleUiOf, undeclaredUi, withoutUi } from "./ui/plugin"
 import { MatomezuProvider } from "./ui/store-context"
 import { WindowRoot } from "./ui/WindowRoot"
@@ -29,6 +31,9 @@ loadFonts()
 ;(globalThis as { __matomezuModules?: unknown }).__matomezuModules = UI_MODULES
 const root = document.getElementById("root")
 if (!root) fail("E202")
+// 裏窓（AI に頼まれてページを描くために常駐が見えない形で起こしたブラウザの窓）は、知らせにつながらずにページ 1 枚を描いて止める
+const shot = drawShot()
+if (shot) await drawWith(root, shot)
 const opened = await openClient()
 // HTTPS で開いた窓（ほかのマシンのブラウザ）は、開き方の案内で画面コードを打てる
 const { client, loaded } =
@@ -44,16 +49,7 @@ const store = createMatomezu({
   aiEditTicket: change => client.reportAIEditTicket(change),
   visible: () => client.visible(),
   search: query => client.search(query),
-  pluginFilesHost: {
-    url: (plugin, path) => client.pluginFileUrl(plugin, path),
-    read: (plugin, path) => client.readPluginFile(plugin, path),
-  },
-  assetsHost: {
-    put: bytes => client.putAsset(bytes),
-    url: id => client.assetUrl(id),
-    pages: asset => client.assetPages(asset),
-    type: id => client.assetType(id),
-  },
+  ...filesHostsOf(client),
   ...(loaded.unreadableNotice ? { unreadableNotice: loaded.unreadableNotice } : {}),
   unreadableHost: { purge: id => client.purgeUnreadable(id), movedIfOff: ids => client.movedIfOff(ids) },
   pageUsers: ids => client.pageUsers(ids),
@@ -71,23 +67,7 @@ const store = createMatomezu({
   reloadWindow: () => client.reload(),
   ...(loaded.unfinished ? { unfinished: loaded.unfinished } : {}),
 })
-// 取り込んだ追加プラグインは、matomezu 本体の core/catalog.ts の型に入らないので、型では確かめず、台帳アセンブルで確かめる（見た目と、置いた UI マッピングも）。
-// 読み込めないもの・台帳アセンブルで食い違うもの・UI マッピングが食い違うものが 1 つでもあれば、起動を止めて起動エラーの画面を出す
-// 利用者が有効にしていない追加プラグインは、名乗りと文言だけで組む（ホストのエンジンも同じ。設定の「プラグイン」に並べる）
-const offered = (loaded.plugins as AnyPluginUi[]).map(p => (loaded.disabled.includes(p.id) ? withoutUi(p) : p))
-const broken = pluginsNotAdded(loaded.failed, () =>
-  store.use(offered, (builtin, added) => {
-    const all = [...builtin, ...added]
-    shownLayout(placeAdded(DEFAULT_LAYOUT, all), all, assembleUi(builtin, added))
-  }),
-)
-// 依存先に書いていない追加プラグインの見た目を差し替えている物も組めない物に入れる（相手が入っていれば組めてしまうので、依存先だけで組んで確かめる）
-const notAdded = [
-  ...broken,
-  ...undeclaredUi(BUILTIN_UI, loaded.plugins as AnyPluginUi[], loaded.closures)
-    .filter(u => !broken.some(b => b.name === u.plugin))
-    .map(u => ({ name: u.plugin, reason: u.reason })),
-]
+const notAdded = addPlugins(store, loaded)
 if (notAdded.length > 0) {
   for (const { name, reason } of notAdded) console.error(`plugin ${name} is not added:`, reason)
   client.closeEvents()
@@ -146,5 +126,86 @@ async function stopWith(
       </MatomezuProvider>
     </StrictMode>,
   )
+  return new Promise<never>(() => {})
+}
+
+// 取り込んだ追加プラグインを store に足し、組めない物を返す。
+// 取り込んだ追加プラグインは、matomezu 本体の core/catalog.ts の型に入らないので、型では確かめず、台帳アセンブルで確かめる（見た目と、置いた UI マッピングも）。
+// 読み込めないもの・台帳アセンブルで食い違うもの・UI マッピングが食い違うものが 1 つでもあれば、組めない物に入れる
+// 利用者が有効にしていない追加プラグインは、名乗りと文言だけで組む（ホストのエンジンも同じ。設定の「プラグイン」に並べる）
+function addPlugins(to: MatomezuInstance, loaded: Loaded): StartupCause[] {
+  const offered = (loaded.plugins as AnyPluginUi[]).map(p => (loaded.disabled.includes(p.id) ? withoutUi(p) : p))
+  const broken = pluginsNotAdded(loaded.failed, () =>
+    to.use(offered, (builtin, added) => {
+      const all = [...builtin, ...added]
+      shownLayout(placeAdded(DEFAULT_LAYOUT, all), all, assembleUi(builtin, added))
+    }),
+  )
+  // 依存先に書いていない追加プラグインの見た目を差し替えている物も組めない物に入れる（相手が入っていれば組めてしまうので、依存先だけで組んで確かめる）
+  return [
+    ...broken,
+    ...undeclaredUi(BUILTIN_UI, loaded.plugins as AnyPluginUi[], loaded.closures)
+      .filter(u => !broken.some(b => b.name === u.plugin))
+      .map(u => ({ name: u.plugin, reason: u.reason })),
+  ]
+}
+
+// プラグインのファイルと画像を、ホストクライアントから読む口
+function filesHostsOf(client: HostClient): Pick<StoreOptions, "pluginFilesHost" | "assetsHost"> {
+  return {
+    pluginFilesHost: {
+      url: (plugin, path) => client.pluginFileUrl(plugin, path),
+      read: (plugin, path) => client.readPluginFile(plugin, path),
+    },
+    assetsHost: {
+      put: bytes => client.putAsset(bytes),
+      url: id => client.assetUrl(id),
+      pages: asset => client.assetPages(asset),
+      type: id => client.assetType(id),
+    },
+  }
+}
+
+// 裏窓: ブックと設定とプラグインを読み（知らせにはつながらず、窓に数えられない）、名指されたページ 1 枚を描いて止める（戻らない）。
+// アクションは行わない。追加プラグインを組めない・読めないときは、描けないと知らせる
+async function drawWith(at: HTMLElement, shot: string): Promise<never> {
+  const client = serverClient()
+  const request = await drawRequestOf(shot)
+  try {
+    const loaded = await client.loadToDraw()
+    const store = createMatomezu({
+      plugins: BUILTIN_UI,
+      controlCenter: BUILTIN_CONTROL_CENTER,
+      saved: loaded.saved,
+      settings: loaded.settings,
+      lang: navigator.languages,
+      // 利用者の画面と同じ絵にするため、アクターは利用者（observe を渡さないので、行っても常駐には渡らない）
+      actor: USER,
+      ...filesHostsOf(client),
+      drawRequest: request,
+      ...browserWindowIo(),
+    })
+    const notAdded = addPlugins(store, loaded)
+    if (notAdded.length > 0) {
+      for (const { name, reason } of notAdded) console.error(`plugin ${name} is not added:`, reason)
+      request.done({ error: "cannot-draw" })
+    } else {
+      const layout = onlyOpened(
+        drawPageLayout(placeAdded(DEFAULT_LAYOUT, store.plugins)),
+        store.plugins,
+        assembleUiOf(store),
+      )
+      createRoot(at).render(
+        <StrictMode>
+          <MatomezuProvider instance={store} layout={layout} warnings={[]}>
+            <WindowRoot />
+          </MatomezuProvider>
+        </StrictMode>,
+      )
+    }
+  } catch (e) {
+    console.error(e)
+    request.done({ error: "cannot-draw" })
+  }
   return new Promise<never>(() => {})
 }
