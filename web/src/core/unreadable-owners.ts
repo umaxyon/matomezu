@@ -4,9 +4,10 @@
 
 import { unreadableCodeOf } from "./book-read"
 import { type CoreCatalog, outermostIds } from "./core-catalog"
+import type { PageTypeDef } from "./def/page-type"
 import type { MovedCode } from "./folders"
 import { splitId } from "./names"
-import { brokenConnectors, connectorSchema, type ItemPage, shapeSchema } from "./placed"
+import { brokenConnectors, connectorSchema, type ItemPage, shapeSchema, slideShapeSchema } from "./placed"
 
 type Row = Readonly<Record<string, unknown>>
 
@@ -62,7 +63,7 @@ function pageOwners(catalog: CoreCatalog, code: MovedCode, row: Row, stageIds: r
   if (code === "W028") {
     const misfits = [
       ...new Set([
-        ...misfitOwners(catalog, row, def.items.allowed, def.slide?.allowed ?? []),
+        ...misfitOwners(catalog, row, def),
         ...settingOwners(catalog, row.settings, [...(def.settings ?? []), ...stageIds], type),
       ]),
     ]
@@ -91,15 +92,10 @@ function parsedPage(catalog: CoreCatalog, row: Row): ItemPage | undefined {
 
 // 置いたアイテムのうち、自分の定義の形に合わない物と、タイプが選んでいない物の持ち主（items と slide、子の形も何段でも）。
 // 合わない物は、そのアイテムの持ち主。選ばれていない物は、選ぶタイプの持ち主
-function misfitOwners(
-  catalog: CoreCatalog,
-  row: Row,
-  allowed: readonly string[],
-  slideAllowed: readonly string[],
-): string[] {
+function misfitOwners(catalog: CoreCatalog, row: Row, type: PageTypeDef): string[] {
   const owners: string[] = []
   const typeOwner = ownerOf(row.type)
-  const walk = (items: readonly unknown[], choice: readonly string[]) => {
+  const walk = (items: readonly unknown[], choice: readonly string[], onSlide: boolean) => {
     for (const r of items) {
       if (!isRow(r) || typeof r.item !== "string") continue
       const def = catalog.items.get(r.item)
@@ -108,13 +104,14 @@ function misfitOwners(
         owners.push(...typeOwner)
         continue
       }
-      const schema = def.kind === "shape" ? shapeSchema(def) : connectorSchema(def)
+      const schema =
+        def.kind === "connector" ? connectorSchema(def) : onSlide ? slideShapeSchema(type, def) : shapeSchema(def)
       if (!schema.safeParse(r).success) owners.push(...ownerOf(def.id))
-      walk(listOf(r.shapes), choice)
+      walk(listOf(r.shapes), choice, false)
     }
   }
-  walk(listOf(row.items), allowed)
-  walk(listOf(row.slide), slideAllowed)
+  walk(listOf(row.items), type.items.allowed, false)
+  walk(listOf(row.slide), type.slide?.allowed ?? [], true)
   return [...new Set(owners)]
 }
 

@@ -426,6 +426,7 @@ export {
   type PaintRoles,
   type PresentationPaint,
   presentationAiColors,
+  slideAiTruncated,
   type Truncated,
 } from "./ai-look"
 export {
@@ -607,7 +608,7 @@ export {
   workTitleIn,
 } from "./participant"
 // 置く計算と文字（ほかのプラグインが使う。追加プラグインには matomezu から出す）
-export type { Axis, Edges, Frame, Gap, GrowFrom, PortArea, Ports, Stretch } from "./place"
+export type { Axis, Edges, Frame, Gap, GrowFrom, PortArea, Ports, SlideScale, Stretch } from "./place"
 export {
   adaptPage,
   aiPlacedOf,
@@ -673,7 +674,11 @@ export {
   shapeThemeFits,
   shownRects,
   sizedTo,
+  slideAiPlaced,
   slideOffsetOf,
+  slideResized,
+  slideScaleOf,
+  slideTooSmall,
   stretchOf,
   tidyPage,
   toData,

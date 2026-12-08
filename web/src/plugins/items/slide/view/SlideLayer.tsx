@@ -5,7 +5,7 @@
 // 置こうとしている間は、紙の上でドラッグした四角（直線は線、自由な線はなぞった跡）に置く。押しただけなら、そのアイテムの置くときの大きさで押した所に置く。文字枠を置いたら、そのまま文字を打てる。
 // 大きさが項目で決まる形（スクラップトレイから置くスクラップ）は、なぞらずに、押した所にその項目のまま置く。
 // アイテムを押すと選び、ドラッグで動かす。何も無い所からのドラッグ枠と、Ctrl（Mac は Command）を押しながらの押しで複数を選び、選んだ物は全体を囲む点線の枠で一緒に動かす（大きさ・回すつまみは 1 つを選んだときだけ）。右クリックでメニュー（@matomezu/slide:item-context）を開く。選んだアイテムは 8 つのつまみで大きさを変え（角は枠と文字を一緒に、辺は幅か高さだけ）、
-// 右上の角の斜め外のつまみで回す（Shift で 15 度ずつ。回せる形だけ）。比を保つ形（base の stretch が ratio。スクラップ）は角のつまみだけで、比を保って大きさを変える。文字枠はダブルクリックで文字を書き換える（外を押すと決め、Escape でやめる）。編集のダイアログを持つアイテムは、ダブルクリックでそのダイアログを開く（slide-edit）。
+// 右上の角の斜め外のつまみで回す（Shift で 15 度ずつ。回せる形だけ）。比を保つ形（base の stretch が ratio。スクラップ）は角のつまみだけで、比を保って大きさを変える。拡大率を持つ形（シェイプ・アート）は、角のつまみで中身ごと拡大し、辺のつまみで枠を変える。文字枠はダブルクリックで文字を書き換える（外を押すと決め、Escape でやめる）。編集のダイアログを持つアイテムは、ダブルクリックでそのダイアログを開く（slide-edit）。
 // ドラッグの途中の様子はビューに持ち、離したときに 1 回だけコマンドを呼ぶ（元に戻すのも 1 回）
 import { type PointerEvent, useEffect, useRef, useState } from "react"
 import {
@@ -45,6 +45,7 @@ import {
   useSearchLit,
   useSearchOpen,
 } from "../../../base/ui"
+import { initialScaleOf } from "../actions"
 import {
   SLIDE_DELETE,
   SLIDE_DROP,
@@ -257,7 +258,7 @@ function SlidePageView({
     } else if (d.kind === "grip") {
       const keep = d.keep === "square" && !(e.ctrlKey || e.metaKey) ? "free" : d.keep
       const to = resizedRect(d.rect, d.rotation, d.grip, by, d.min, keep)
-      setLive({ item: d.item, rect: to, scaled: to.scaled && d.text })
+      setLive({ item: d.item, rect: to, withContent: to.scaled && d.content })
     } else if (d.kind === "rotate") {
       const rotation = rotatedTo(d.rotation, d.center, d.start, at, e.shiftKey ? 15 : undefined)
       setLive({ item: d.item, rect: d.rect, rotation })
@@ -297,16 +298,19 @@ function SlidePageView({
       if (shape) {
         // 点と枠は、同じ離した所で続けて変える（画面の履歴は 1 段）
         set.run({ items: [d.item], props: movedLineProps(shape.item, l.points) })
-        reshape.run({ item: d.item, rect: roundRect(l.rect), scaled: false })
+        reshape.run({ item: d.item, rect: roundRect(l.rect), withContent: false })
       }
-    } else if (d.kind === "grip" && l) reshape.run({ item: d.item, rect: roundRect(l.rect), scaled: l.scaled === true })
+    } else if (d.kind === "grip" && l)
+      reshape.run({ item: d.item, rect: roundRect(l.rect), withContent: l.withContent === true })
     else if (d.kind === "rotate" && l && l.rotation !== undefined && l.rotation !== d.rotation)
       set.run({ items: [d.item], props: { rotation: l.rotation === 0 ? null : l.rotation } })
     else if (d.kind === "draw" && points) placeDrawn(d.item, points)
   }
   // なぞった点 points に、置こうとしているアイテム item を置く（なぞれていなければ、置くときの大きさで始めの点に置く）
   const placeDrawn = (item: ItemId, points: readonly Point[]) => {
-    const placed = drawnPlacement(catalog, item, points, stage.zoom, placingProps)
+    if (page === NO_PAGE) return
+    const scale = initialScaleOf(catalog, page.type, item) ?? 1
+    const placed = drawnPlacement(catalog, item, points, stage.zoom, scale, placingProps)
     if (!placed) return
     if (item === TEXT) typeNext.current = true
     put.run({ item, ...placed })
@@ -392,7 +396,7 @@ function SlidePageView({
                     }
                     // 書いた文字と、文字に合わせて広げた枠は、1 つの画面の履歴の段にする
                     if (text !== (shapeProps(shape).text ?? "")) set.run({ items: [shape.id], props: { text } })
-                    if (grown) reshape.run({ item: shape.id, rect: roundRect(grown), scaled: false })
+                    if (grown) reshape.run({ item: shape.id, rect: roundRect(grown), withContent: false })
                   },
                 }}
               />

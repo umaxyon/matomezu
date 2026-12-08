@@ -221,6 +221,9 @@ export const ERRORS = {
   E429: "the server could not update matomezu: {status}",
   E430: "the server could not read the log of the update: {status}",
   E431: "this window cannot download files",
+  E432: "pageType {id}: slide.scaled has {ref}, which is not in slide.allowed",
+  E433: "pageType {id}: slide.scaled gives {ref} a scale that is not positive",
+  E434: "pageType {id}: slide.scaled has {ref}, whose size comes from its props",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS
