@@ -27,9 +27,8 @@ const INSET_VERTICES: Ports = { midpoints: true, insetX: SLANT / 2 }
 
 interface ShapeRule {
   outline(size: Size, slant: number): Outline // slant は斜めの辺の食い込み（形は SLANT、アイコンは小さく）
-  // 文字を置ける幅の、形の幅に対する割合（ひし形・円は中に収まる四角が狭い）と、左右に空ける幅
-  textRatio: number
-  inset: number
+  form: OutlineForm // base の外形（文字を置ける幅は base の outlineTextInset で決まる）
+  pad: number // 外形の空きに足して、字の左右に空ける幅
   size: Size // 置いたときの一番小さい大きさ（キャプションが短いとき）
   ports: Ports // つなぎ口
   // 反時計回りに 90 度回して描くときの輪郭とつなぎ口（回せる形だけ。上の辺が左に、下の辺が右に来る）
@@ -46,7 +45,7 @@ const poly = (list: [number, number][]): Outline => ({ kind: "polygon", points: 
 // base の外形 form の形。pad は、斜めの辺の食い込みのほかに文字の左右に空ける幅
 function formRule(form: OutlineForm, size: Size, ports: Ports, pad = 0): ShapeRule {
   const r = OUTLINE_RULES[form]
-  return { outline: r.outline, textRatio: r.textRatio, inset: pad + (r.slanted ? SLANT : 0), size, ports }
+  return { outline: r.outline, form, pad, size, ports }
 }
 
 const WIDE: Size = { w: 96, h: 40 }

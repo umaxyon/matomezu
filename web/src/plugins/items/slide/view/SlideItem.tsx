@@ -1,7 +1,7 @@
 // 描画シェイプ 1 つの絵: 書いた位置と大きさに、角度（rotation）を枠の中心でかけて、アイテムのビューを描く。
 // 操作を受けるレイヤー（SlideLayer）は edit を渡す: アイテムに操作の印（data-item）とアンカーを付け、文字枠は書き換え中なら、文字の装飾を見たまま書く入力Form（base の RichInput）と、その上の装飾のボックス（RichBar）にする。
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import type { PlacedOf, PlacedShape, Rect } from "../../../../plugin-api"
+import type { PlacedShape, Rect } from "../../../../plugin-api"
 import { useMessages } from "../../../../plugin-api/ui"
 import {
   RichBar,
@@ -17,14 +17,12 @@ import { fittedRect, rotationOf } from "../rect"
 import { TextBoxShape } from "../SlideItemViews"
 import { SLIDE_TEXT_KEY_SCOPE } from "../scope"
 import {
-  CALLOUT,
-  CALLOUT_TAIL,
   DEFAULT_FONT_SIZE,
-  type TEXT_FRAME,
+  NOT_TEXT_ITEM,
   TEXT_LINE_HEIGHT,
+  type TextItemRule,
   textBoxInset,
-  textLookOf,
-  writesText,
+  textItemRuleOf,
 } from "../slide"
 import face from "../TextFace.module.css"
 import { textFitSize, wrapsIn } from "../text-fit"
@@ -42,6 +40,7 @@ export interface SlideItemEdit {
 export function SlideItem({ shape, zoom, edit }: { shape: PlacedShape; zoom: number; edit?: SlideItemEdit }) {
   const anchor = useAnchorRef()
   const { View, tokens } = useSlideItemView(shape.item)
+  const rule = textItemRuleOf(shape.item)
   const [grown, setGrown] = useState<Rect | null>(null) // 書き換えている間、文字に合わせた枠
   const editing = edit?.editing === true
   // 書き換えが終わったら、文字に合わせた枠を捨てる（決めたときのほか、やめたときと、書けなくなって捨てたときも）
@@ -61,8 +60,13 @@ export function SlideItem({ shape, zoom, edit }: { shape: PlacedShape; zoom: num
       cursor={edit ? undefined : "default"}
       found={edit?.found}
     >
-      {edit && editing && writesText(shape.item) ? (
-        <TextEditor shape={shape as TextShape} onGrow={setGrown} onCommit={text => edit.onCommit(text, grown)} />
+      {edit && editing && rule !== NOT_TEXT_ITEM ? (
+        <TextEditor
+          shape={shape as TextShape}
+          rule={rule}
+          onGrow={setGrown}
+          onCommit={text => edit.onCommit(text, grown)}
+        />
       ) : (
         View && <SlideShapeContent shape={editing && grown ? { ...shape, ...grown } : shape} View={View} zoom={zoom} />
       )}
@@ -70,8 +74,8 @@ export function SlideItem({ shape, zoom, edit }: { shape: PlacedShape; zoom: num
   )
 }
 
-// 字を書くアイテム（文字枠・吹き出し）
-type TextShape = PlacedOf<typeof TEXT_FRAME.id> | PlacedOf<typeof CALLOUT.id>
+// 字を書くアイテム（文字枠・吹き出し）。項目は字の所だけを読み、字の置き方などは textItemRuleOf の表から引く
+type TextShape = PlacedShape & { props: { text: string; align?: "left" | "center" | "right" } }
 
 // 文字枠・吹き出しの文字を書き換える入力Form（文字の装飾を見たまま書く。上に装飾のボックス。文字枠と同じ文字の大きさ・そろえ）。外へ出ると決める。やめるのは、入力Form が名乗る範囲 SLIDE_TEXT_KEY_SCOPE の
 // Escape のキーバインド（書き換えを終えて、この入力Form を外す。外したあとに焦点が外れても決めない）。書いている間に決められなくなったら（ロックなど）、字を捨てて終える。
@@ -79,15 +83,17 @@ type TextShape = PlacedOf<typeof TEXT_FRAME.id> | PlacedOf<typeof CALLOUT.id>
 // 始めから折り返している枠（狭くした枠）は幅を変えず、高さだけを文字に寄せる。文字を変えるまでは枠を変えない
 function TextEditor({
   shape,
+  rule,
   onGrow,
   onCommit,
 }: {
   shape: TextShape
+  rule: TextItemRule
   onGrow: (rect: Rect) => void
   onCommit: (text: string) => void
 }) {
   const props = shape.props
-  const look = textLookOf(shape.item, props)
+  const look = rule.look(props)
   const [text, setText] = useState(props.text)
   const [wraps, setWraps] = useState<boolean | null>(null) // 始めから折り返している枠か（始めに 1 度だけ測る）
   const ended = useRef(false) // 書き換えが外で終わり、この入力Form を外しているところ
@@ -132,18 +138,14 @@ function TextEditor({
   return (
     <>
       {look.box && (
-        <TextBoxShape
-          look={{ ...look, box: look.box }}
-          size={fit}
-          {...(shape.item === CALLOUT.id ? { tail: ("tail" in props ? props.tail : undefined) ?? CALLOUT_TAIL } : {})}
-        />
+        <TextBoxShape look={{ ...look, box: look.box }} size={fit} {...(rule.tail ? { tail: rule.tail(props) } : {})} />
       )}
       <RichBar target={editor} className={styles.editorBar} />
       <RichInput
         marks="rich-heads"
         ref={editor}
         className={`${styles.editor} ${face.face}`}
-        label={shape.item === CALLOUT.id ? t("Callout") : t("Text frame")}
+        label={t(rule.title)}
         multiline
         autoFocus
         value={text}

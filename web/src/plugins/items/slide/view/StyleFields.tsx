@@ -111,12 +111,12 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
   // 箱の項目を変える: 選んだ文字枠ごとに、それぞれの箱を直す
   const changeBox = (patch: Partial<Record<keyof TextBox, unknown>>, continues = false) => {
     if (continues && outermost !== NO_OUTERMOST) continueStep(outermost)
-    for (const s of subjects)
-      set.run({ items: [s.id], props: { box: changedBox(s.props.box as TextBox | undefined, patch) } })
+    set.run({
+      each: subjects.map(s => ({ item: s.id, props: { box: changedBox(s.props.box as TextBox | undefined, patch) } })),
+    })
   }
   const str = (key: string) => (typeof subject.props[key] === "string" ? (subject.props[key] as string) : undefined)
   const num = (key: string) => (typeof subject.props[key] === "number" ? (subject.props[key] as number) : undefined)
-  // outline: 枠の色。「なし」は枠なし（NO_OUTLINE）で、未設定（テーマの文字の色の枠）とは別
   // 外形のボタン（now が押した形。shown でなければどれも押していない）
   const formField = (field: StyleField, now: string, shown: boolean, change: (form: TextBoxForm) => void) => (
     <span key={field} className={styles.field} title={t("Outline form")}>
@@ -136,6 +136,7 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
       ))}
     </span>
   )
+  // outline: 枠の色。「なし」は枠なし（NO_OUTLINE）で、未設定（テーマの文字の色の枠）とは別
   const colorField = (field: StyleField, key: string, label: string, outline = false) =>
     swatches !== NO_SWATCHES && (
       <span key={field} className={styles.field}>

@@ -1,12 +1,14 @@
 // 形の大きさ: 幅と高さは置いたアイテムの w・h（利用者が決める）。置いたときの幅は、キャプションが切れずに見える幅（20 字まで）。
-// キャプションは 1 行で、形の真ん中に置く。文字を置ける幅は形の種類で決まる（outline.ts の textRatio と inset）
+// キャプションは 1 行で、形の真ん中に置く。文字を置ける幅は形の種類で決まる（base の外形の表の outlineTextInset と、outline.ts の pad）
 import type { Size } from "../../../plugin-api"
 import {
   captionFullWidth,
   captionTextWidth,
   captionTruncated,
   NOT_TRUNCATED,
+  OUTLINE_RULES,
   type Outline,
+  outlineTextInset,
   TEXT_LOOK,
   type Truncated,
 } from "../../base"
@@ -22,13 +24,13 @@ export const SHAPE_MIN: Size = { w: 64, h: 2 * (L.border + L.padY) + L.line }
 // 文字を置く幅（左右の端からの空き）: 形の幅 w のうち、文字を置ける幅の左右の余り
 function textInset(kind: ShapeKind, w: number): number {
   const rule = SHAPE_RULES[kind]
-  return (w - w * rule.textRatio) / 2 + rule.inset
+  return outlineTextInset(rule.form, w, SLANT) + rule.pad
 }
 
 // 文字の幅 text（余白は含まない）のキャプションを切らずに出す、形の幅（縦に並べる横向きの形なら高さ）
 function widthFor(kind: ShapeKind, text: number): number {
-  const rule = SHAPE_RULES[kind]
-  return Math.ceil((text + 2 * (L.border + L.padX) + 2 * rule.inset) / rule.textRatio)
+  const ratio = OUTLINE_RULES[SHAPE_RULES[kind].form].textRatio
+  return Math.ceil((text + 2 * (L.border + L.padX) + 2 * textInset(kind, 0)) / ratio)
 }
 
 // 置いたときの幅: キャプションが切れずに見える幅（20 字まで。一番狭くて形の size.w）
