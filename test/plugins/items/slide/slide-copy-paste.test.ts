@@ -175,5 +175,5 @@ test("文字枠の名前は、書いた文字（文字の装飾を読む）", ()
   const def = CORE_CATALOG.items.get(TEXT)
   const written = "**注意** {warn:x}\n2*3"
   const name = def?.kind === "shape" ? (def.labelOf?.({ ...shape("t", TEXT, 0, 0, { text: written }) }, "t") ?? "") : ""
-  expect(plainText(name)).toBe("注意 x\n2*3")
+  expect(plainText(name, "rich")).toBe("注意 x\n2*3")
 })

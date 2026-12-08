@@ -1,6 +1,7 @@
 // 道具（core/def/tool.ts）の組と、今の道具。今の道具は組ごとにスクリーン（core/window.ts の OpenedScreen の tools）が持つので、
 // 同じ組を使うステージどうしは、開いているブックやそのタイプが違っても同じ道具になる。道具の組は、ステージではページのタイプが、ステージを並べないスクリーンではスクリーンの定義が名指す。
-// 道具の行うアクション（performs）がどれも認可ステップに止められるか、道具の usable が使えないと答える所では、その道具は使えず、組の使える道具を使う（覚えている道具は変えない）
+// 道具の行うアクション（performs）がどれも認可ステップに止められるか、道具の usable が使えない・その所には無いと答える所では、その道具は使えず、組の使える道具を使う（覚えている道具は変えない）。
+// その所には無いと答えた道具は、道具を並べて見せる所に出さない（shownToolsIn）
 
 import type { Actor } from "./actor"
 import { NO_BOOK } from "./book"
@@ -9,7 +10,7 @@ import { type CoreCatalog, pageType } from "./core-catalog"
 import { NO_CONTROL_CENTER } from "./def/action"
 import type { PluginStateRead } from "./def/plugin-state"
 import { TOOLS_ON_CONTROL_CENTER, type ToolsOn } from "./def/screen-def"
-import type { ToolDef, ToolPlace, ToolSetDef } from "./def/tool"
+import { TOOL_ABSENT, TOOL_USABLE, type ToolDef, type ToolPlace, type ToolSetDef, type ToolUsability } from "./def/tool"
 import { fail } from "./errors"
 import type { Library } from "./folders"
 import { libraryWithoutHiddenOf } from "./hidden-library"
@@ -148,17 +149,37 @@ export const screenToolPlace = (tools: ScreenTools): ToolPlace => ({
   record: tools.on === NO_TOOLS_ON ? NO_RECORD : { kind: tools.on.kind, id: tools.on.id },
 })
 
-// 道具 def を、問う所 place で使えると usable が答えるか（usable が無ければ使える）。書庫は隠しページ抜きで、レコードは readsSubjects に書いた種類だけを読ませる
-function pluginUsable(
+// 道具 def の、問う所 place での usable の答え（usable が無ければ使える）。書庫は隠しページ抜きで、レコードは readsSubjects に書いた種類だけを読ませる
+function pluginUsability(
   catalog: CoreCatalog,
   def: ToolDef,
   place: ToolPlace,
   library: Library,
   source: RecordSource,
-): boolean {
-  if (!def.usable) return true
+): ToolUsability {
+  if (!def.usable) return TOOL_USABLE
   const read = readerOf(catalog, source, def.readsSubjects?.(catalog) ?? [])
   return def.usable(place, { library: libraryWithoutHiddenOf(library), read, catalog })
+}
+
+const pluginUsable = (catalog: CoreCatalog, def: ToolDef, place: ToolPlace, library: Library, source: RecordSource) =>
+  pluginUsability(catalog, def, place, library, source) === TOOL_USABLE
+
+// 道具を並べて見せる所（道具の切り替え・右プレスメニュー）に出す、組 set の道具（回す順。usable がその所 place には無いと答えた道具を除く）と、
+// そのうち組が自分で並べた道具の数（own。残りは joins で入った道具）
+export function shownToolsIn(
+  catalog: CoreCatalog,
+  set: string,
+  place: ToolPlace,
+  library: Library,
+  source: RecordSource,
+): { tools: readonly ToolId[]; own: number } {
+  const order = toolsIn(catalog, set)
+  const ownCount = catalog.ownTools.get(set) ?? order.length
+  const shown = order
+    .map((tool, i) => ({ tool, own: i < ownCount }))
+    .filter(({ tool }) => pluginUsability(catalog, toolDef(catalog, tool), place, library, source) !== TOOL_ABSENT)
+  return { tools: shown.map(s => s.tool), own: shown.filter(s => s.own).length }
 }
 
 // アクション performs のどれかを、ステージを並べないスクリーンで行えるか（screenToolUsable の問い方。スクリーンから呼ぶコマンドが、押す前に引数が分からないときも使う）

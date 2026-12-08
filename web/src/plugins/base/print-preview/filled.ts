@@ -9,7 +9,7 @@ import { slideIsBackground } from "../../../core/def/page-type"
 import type { Rect, Size } from "../../../core/geom"
 import { byConnector, type ItemPage, type PlacedShape, shapesOf, slideOf } from "../../../core/placed"
 import { settingsAt } from "../book-settings"
-import { type GrowSides, grownArea, type NO_EXTENT, NO_GROW, paperSize } from "../place/grow"
+import { type GrowSides, grownArea, type NO_EXTENT, NO_GROW, paperSize, sheetAt } from "../place/grow"
 import { NO_SIZE, placedSize, portAreasOf, rectsOf } from "../place/placed"
 import { placeableIn } from "../toolbox/toolbox"
 import type { PrintSheets } from "."
@@ -99,7 +99,9 @@ export function filledSheets(catalog: CoreCatalog, page: ItemPage): ReadonlySet<
   const areas = portAreasOf(catalog, page, rects)
   const setting = settingsAt(catalog, page)
   for (const [def, list] of byConnector(catalog, page))
-    for (const p of def.printBelongingPoints?.(list, areas, setting) ?? [])
-      filled.add(sheetKey(Math.max(0, Math.floor(p.x / paper.w)), Math.max(0, Math.floor(p.y / paper.h))))
+    for (const p of def.printBelongingPoints?.(list, areas, setting) ?? []) {
+      const at = sheetAt(p, paper)
+      filled.add(sheetKey(at.column, at.row))
+    }
   return filled
 }

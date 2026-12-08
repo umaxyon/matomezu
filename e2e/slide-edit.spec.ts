@@ -1,4 +1,4 @@
-// 描画シェイプの重なり順（右クリックのメニューとキー）・複数選択・線の端点
+// 描画シェイプの重なり順（右クリックのメニューとキー）・複数選択・揃える・線の端点
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
 import { expect, type Page, test } from "./fixtures"
 import { items, onPaper, paper } from "./helpers/paper"
@@ -211,4 +211,37 @@ test.describe("線の端点", () => {
     const z = (await paper(page).boundingBox())!.width / WIDE_WIDTH
     expect(box.height / z).toBeLessThan(12) // 水平なので、枠の高さは下限
   })
+})
+
+const leftOf = async (page: Page, id: string) => (await page.locator(`[data-item="${id}"]`).boundingBox())!.x
+test("複数を選んだバーの「揃える」から左揃えを押すと全部の左がそろい（元に戻すは 1 回）、等間隔は 3 つ以上で押せ、揃える先を紙にすると紙に揃う", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const before = await Promise.all(["e1", "e2", "e3"].map(id => leftOf(page, id)))
+  const from = await at(page, 50, 150)
+  const to = await at(page, 1250, 450)
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(to.x, to.y, { steps: 6 })
+  await page.mouse.up()
+  const bar = page.locator("[data-bar]")
+  await bar.getByRole("button", { name: "揃える" }).click()
+  await expect(page.getByRole("menuitem", { name: "横に等間隔" })).toBeEnabled()
+  await page.getByRole("menuitem", { name: "左揃え" }).click()
+  await expect(page.getByRole("menu", { name: "揃える" })).toHaveCount(0)
+  await expect.poll(() => Promise.all(["e2", "e3"].map(id => leftOf(page, id)))).toEqual([before[0], before[0]])
+  await page.keyboard.press("ControlOrMeta+z")
+  await expect.poll(() => Promise.all(["e1", "e2", "e3"].map(id => leftOf(page, id)))).toEqual(before)
+  // 揃える先を紙にすると紙の左に揃い、閉じて開き直しても紙のまま
+  const paperLeft = (await paper(page).boundingBox())!.x
+  await bar.getByRole("button", { name: "揃える" }).click()
+  await page.getByRole("group", { name: "揃える先" }).getByRole("button", { name: "紙" }).click()
+  await page.getByRole("menuitem", { name: "左揃え" }).click()
+  await expect.poll(async () => Math.round((await leftOf(page, "e1")) - paperLeft)).toBe(0)
+  await bar.getByRole("button", { name: "揃える" }).click()
+  await expect(page.getByRole("group", { name: "揃える先" }).getByRole("button", { name: "紙" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  )
 })

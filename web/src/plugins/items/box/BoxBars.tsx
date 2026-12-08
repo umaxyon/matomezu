@@ -1,11 +1,11 @@
 // 箱のバー（箱を選んでいる間、箱の上に立つ）: 縦の位置・歯車（テーマと色の編集のダイアログ）。
 // ブロックのバー（ブロックを選んでいる間、ブロックの上に立つ）: 装飾（太字・文字の色。ブロックの字の全部に付け、全部に付いていれば外す）・横の寄せ・1 行（押すたびに折り返すと 1 行を替える）。
 // 縦の位置と横の寄せは、今の値のアイコンを押すと選べる物が下に開く（選ぶか外を押すと閉じる。押しても焦点を移さず、ブロックを書いている間なら書き続ける）
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react"
+import { type ReactNode, type RefObject, useRef } from "react"
 import type { MessageKey } from "../../../plugin-api"
 import { useCommand, useMessages } from "../../../plugin-api/ui"
 import type { Block, Decoration } from "../../base"
-import { onPressAnywhere, RichBar, type RichInputHandle, Stand } from "../../base/ui"
+import { RichBar, type RichInputHandle, Stand, useOpenUntilPressOutside } from "../../base/ui"
 import styles from "./BoxBars.module.css"
 import { BOX_DECORATE_BLOCK, BOX_OPEN_SETTINGS, BOX_SET_BLOCK, BOX_SET_VALIGN } from "./commands"
 import { type BlockBarLook, BOX_ADD_WRITE } from "./in-place"
@@ -55,15 +55,8 @@ function Choice<V extends string>({
   onChoose(v: V): void
 }) {
   const t = useMessages(kit)
-  const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const down = (e: PointerEvent) => {
-      if (!(e.target instanceof Node && ref.current?.contains(e.target))) setOpen(false)
-    }
-    return onPressAnywhere(down)
-  }, [open])
+  const [open, setOpen] = useOpenUntilPressOutside(ref)
   return (
     <div ref={ref} className={styles.choice}>
       <button
