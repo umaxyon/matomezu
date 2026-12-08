@@ -47,7 +47,7 @@ import styles from "./anchors.module.css"
 import { glidePan } from "./glide-pan"
 import { inStandLayer } from "./layer"
 import { useClearRevealRequest, useRevealRequest } from "./reveal-request"
-import { revealAround, revealablesAround } from "./revealable"
+import { revealAround, revealablesAround, useRevealable } from "./revealable"
 import {
   intersectRect,
   pointInto,
@@ -314,6 +314,25 @@ function viewOf(ctx: StandContext): Element | null {
 function useDrawnAnchors(): Anchors | undefined {
   const anchors = useContext(Context)?.anchors
   return useFrameShown() ? anchors : undefined
+}
+
+// 行の並びのような、アンカーを付けた物をスクロールで見せる要素に付ける ref。その要素を Revealable として名乗り、
+// 頼まれた id のアンカーの物を、その要素のスクロールで見える所へ動かす（中の物のスタンドは、見える所の外では隠れ、四角で囲んでも拾わない）
+export function useAnchorsScroll(): (el: Element | null) => void {
+  const box = useRef<Element | null>(null)
+  const revealable = useRevealable({
+    reveal: id =>
+      box.current
+        ?.querySelector(`[${ANCHOR_ATTR}="${CSS.escape(id)}"]`)
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" }),
+  })
+  return useCallback(
+    (el: Element | null) => {
+      box.current = el
+      revealable(el)
+    },
+    [revealable],
+  )
 }
 
 // id のアンカーを付ける ref を返す関数（アンカーの表の外と、枠が描いたまま隠している中身の中では何もしない）。record を渡すと、その物はそのレコードの物（伝言などはレコードに付く。

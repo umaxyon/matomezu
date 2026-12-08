@@ -6,7 +6,7 @@
 // 送り手の鳥は、送り手が今も参加しているときだけ出す。
 // 行き先のボタンは、上下に並んでいるブックスクリーンのカレントのステージを起点に「開く／分割で開く／左に開く／右に開く」、並んでいなければ「開く」1 つ（ブックを窓に出す）。開いても閉じない
 
-import { useState } from "react"
+import { type ReactNode, useState } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { enumValuesOf } from "../../../core/enum"
@@ -27,7 +27,7 @@ import type { Participant } from "../participant"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { useParticipants } from "../participant/hooks"
 import { AvatarView } from "../settings/AvatarView"
-import { useAnchorRef } from "../stand/anchors"
+import { useAnchorRef, useAnchorsScroll } from "../stand/anchors"
 import { OneLineText } from "../text/OneLineText"
 import { clampChars } from "../text/text"
 import { IconButton } from "../utils/IconButton"
@@ -201,7 +201,7 @@ export function MailboxView({ className }: { className?: string }) {
         ) : rows.length === 0 ? (
           <p className={styles.empty}>{t("No mail")}</p>
         ) : (
-          <ul className={styles.rows}>
+          <RowsList>
             {shownRows.map(m => (
               <Row
                 key={m.id}
@@ -215,7 +215,7 @@ export function MailboxView({ className }: { className?: string }) {
                 onCheck={() => toggleCheck(m.id)}
               />
             ))}
-          </ul>
+          </RowsList>
         )}
         {!outbox && rows.length > INBOX_ROWS && (
           <div className={styles.range}>
@@ -463,4 +463,13 @@ function useOpenPlace(mail: Mail): { choices: OpenChoices; run: (choice: OpenCho
     if (!mail.visitedAt) actions.perform(MAIL_VISITED.id, {}, { record: mail.id })
   }
   return { choices, run }
+}
+
+// 手紙の行の並び（行のアンカーの物を、並びのスクロールで見せる）
+function RowsList({ children }: { children: ReactNode }) {
+  return (
+    <ul ref={useAnchorsScroll()} className={styles.rows}>
+      {children}
+    </ul>
+  )
 }

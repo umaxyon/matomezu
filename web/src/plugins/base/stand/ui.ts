@@ -8,6 +8,7 @@ export {
   type StandAway,
   useAnchorRef,
   useAnchorShapeRef,
+  useAnchorsScroll,
   useAnchorTextRef,
   useStandAway,
 } from "./anchors"
