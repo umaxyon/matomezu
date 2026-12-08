@@ -3,10 +3,32 @@
 import { Fragment } from "react"
 import { EmojiText } from "./EmojiText"
 import { MARKER_BACKGROUND } from "./marker"
-import { parseRich, type RichLine } from "./rich"
+import { type LineHead, parseRich, type RichLine } from "./rich"
 import { textColorVarName } from "./text-colors"
 
 export function RichText({ line }: { line: RichLine }) {
+  return (
+    <>
+      {line.head.kind !== "plain" && <LineHeadMark head={line.head} />}
+      <Runs line={line} />
+    </>
+  )
+}
+
+// 行の頭の印の列: 印と空白 1 つを、測ったのと同じ字で描く（rich.ts の headWidth）。折り返した続きの行は、同じ字を見えなくして字の頭をそろえる。
+// 印は本文の字でないので、選んで写す字に入れない
+function LineHeadMark({ head }: { head: Exclude<LineHead, { kind: "plain" }> }) {
+  return (
+    <span
+      aria-hidden={head.kind === "hang"}
+      style={{ whiteSpace: "pre", userSelect: "none", visibility: head.kind === "hang" ? "hidden" : undefined }}
+    >
+      {`${head.mark} `}
+    </span>
+  )
+}
+
+function Runs({ line }: { line: RichLine }) {
   return line.runs.map((r, i) =>
     !r.bold && !r.marker && r.color === null ? (
       // biome-ignore lint/suspicious/noArrayIndexKey: 区切りは本文の順の並びで、並べ替えない
