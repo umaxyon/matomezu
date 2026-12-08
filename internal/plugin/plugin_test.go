@@ -9,7 +9,7 @@ import (
 )
 
 // 例のプラグインが借りる名前（本物の一覧は engine.js が持つ。internal/engine と internal/server のテストが本物で変換する）
-var matomezuExports = []string{"addPageIn", "createBookIn", "defineMessages", "definePlugin", "NO_ITEM", "NO_PAGE", "pagesOf", "pluginKit", "settingOr", "z"}
+var matomezuExports = []string{"addPageIn", "createBookIn", "defineMessages", "definePlugin", "NO_ITEM", "NO_PAGE", "pagesOf", "pluginKit", "settingOr", "WRITTEN", "z"}
 
 var modules = Modules{
 	Engine: map[string][]string{"matomezu": matomezuExports},

@@ -15,6 +15,7 @@ import {
   defineLayout,
   defineWidget,
   type LayoutDef,
+  onlyOpened,
   placeAdded,
   placeAddedWithWarnings,
   shownLayout,
@@ -149,6 +150,32 @@ describe("UI マッピング", () => {
     // 中身を書かなければ、ステージの無い画面にできる
     const bare = defineLayout({ id: "bare", slots: { root: ["@matomezu/base:dialog-host"] }, menus: {} })
     expect(checkLayout(bare, ui, commands, screens)).toEqual([])
+  })
+
+  test("onlyOpened は、置いたウィジェットが開くスロットとメニューだけを残す（根を替えた UI マッピングから、届かなくなった物を落とす）", () => {
+    const plugins = instance().plugins
+    const noStages = defineLayout({
+      ...DEFAULT_LAYOUT,
+      id: "no-stages",
+      slots: { ...DEFAULT_LAYOUT.slots, root: ["@matomezu/base:dialog-host"] },
+    })
+    const kept = onlyOpened(noStages, plugins, ui)
+    expect(checkLayout(kept, ui, commands, screens)).toEqual([])
+    expect(kept.slots.root).toEqual(["@matomezu/base:dialog-host"])
+    expect(kept.slots["@matomezu/base:stage-body"]).toBeUndefined()
+    expect(kept.menus["@matomezu/base:stage-menu"]).toBeUndefined()
+    // 開くスロットの先に置いた物は、画面の UI マッピングと同じに残す
+    const draws = onlyOpened(
+      defineLayout({
+        ...DEFAULT_LAYOUT,
+        id: "draws",
+        slots: { ...DEFAULT_LAYOUT.slots, root: ["@matomezu/base:draw-page"] },
+      }),
+      plugins,
+      ui,
+    )
+    expect(draws.slots["@matomezu/base:sheet-layers"]).toEqual(DEFAULT_LAYOUT.slots["@matomezu/base:sheet-layers"])
+    expect(draws.slots["@matomezu/base:stage-body"]).toBeUndefined()
   })
 
   test("ステージの骨組みは defineWorkspace で差し替えられる（ステージごとに必ず開けるスロットを全部開ける）", () => {
