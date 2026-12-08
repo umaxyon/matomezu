@@ -28,8 +28,10 @@ export {
   growOf,
   NO_EXTENT,
   NO_GROW,
+  pageArea,
   paperSize,
   roomOf,
+  sheetAt,
   slideOffsetOf,
 } from "./grow"
 export { itemPropsArgsShape, placedItemsShapes, shapePropsArgsShape } from "./id-shapes"

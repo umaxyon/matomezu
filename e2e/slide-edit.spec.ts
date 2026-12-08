@@ -1,4 +1,4 @@
-// 描画シェイプの重なり順（右クリックのメニューとキー）・複数選択・線の端点
+// 描画シェイプの重なり順（右クリックのメニューとキー）・複数選択・揃える・線の端点
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
 import { expect, type Page, test } from "./fixtures"
 import { items, onPaper, paper } from "./helpers/paper"

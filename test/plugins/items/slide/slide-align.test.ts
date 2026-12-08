@@ -5,6 +5,7 @@ import { pagesOf } from "../../../../web/src/core/book"
 import { HOME_ID } from "../../../../web/src/core/folders"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { createBookIn } from "../../../../web/src/plugins/base"
+import { paperSize } from "../../../../web/src/plugins/base/place/grow"
 import {
   SLIDE_ALIGN,
   SLIDE_DISTRIBUTE,
@@ -13,7 +14,7 @@ import {
 } from "../../../../web/src/plugins/items/slide/actions"
 import { createMatomezu } from "../../../../web/src/store/create"
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../../../lineup"
-import { newStore, sequence } from "../../../support"
+import { CORE_CATALOG, newStore, sequence } from "../../../support"
 
 const RECTANGLE = "@matomezu/slide:slide-rectangle"
 const SCRAP_BOX = "@matomezu/scrap:shape-scrap-box"
@@ -237,4 +238,38 @@ test("バーのコマンド: 選んでいる slide の物を渡して揃え・�
     ["b", 155],
     ["c", 300],
   ])
+})
+
+test("可変ページで紙に揃えるときは、全体の外枠の中心がある印刷区画に揃え、ページの印刷区画から外れていれば端の区画に揃える", () => {
+  const { state, actions } = newStore()
+  const done = actions.perform(
+    "@matomezu/base:page-add",
+    { type: "@matomezu/drawing:drawing", title: "p", grows: "right" },
+    {
+      book: "b1",
+    },
+  ) as { ok: boolean; result?: { page: string } }
+  const page = done.result?.page as string
+  const now = () => pagesOf(state.getState().books.b1!).find(p => p.id === page) as never
+  const paper = paperSize(CORE_CATALOG, now())
+  // 箱を 2 つ目の印刷区画に置き、印刷区画を横に 2 つにする（slide の形は数えない）
+  const placed = actions.perform(
+    "@matomezu/paper:item-place",
+    { item: "@matomezu/box:shape-nest-box", at: { x: paper.w + 50, y: 50 } },
+    { page },
+  )
+  expect(placed.ok).toBe(true)
+  const put = (x: number) =>
+    (
+      actions.perform(SLIDE_PLACE.id, { item: RECTANGLE, at: { x, y: 300 }, w: 100, h: 50, props: {} }, { page }) as {
+        result?: { item: string }
+      }
+    ).result?.item as string
+  const xOf = (id: string) => (now() as { slide: { id: string; x: number }[] }).slide.find(s => s.id === id)!.x
+  const inSecond = [put(paper.w + 100), put(paper.w + 300)]
+  expect(actions.perform(SLIDE_ALIGN.id, { items: inSecond, align: "left", to: "paper" }, { page }).ok).toBe(true)
+  expect(inSecond.map(xOf)).toEqual([paper.w, paper.w])
+  const far = put(paper.w * 5)
+  expect(actions.perform(SLIDE_ALIGN.id, { items: [far], align: "left", to: "paper" }, { page }).ok).toBe(true)
+  expect(xOf(far)).toBe(paper.w)
 })

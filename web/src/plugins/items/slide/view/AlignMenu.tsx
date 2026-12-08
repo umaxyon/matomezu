@@ -1,9 +1,9 @@
 // 複数の描画シェイプを選んだときのバーの「揃える」: 押すと、揃える 6 つと同じ間隔で並べる 2 つのボタンが下に開く（選ぶか外を押すと閉じる）。
 // 揃えるのはコマンド slide-align、並べるのは slide-distribute（3 つ以上選んだときだけ押せる）
-import { type ReactNode, useEffect, useRef, useState } from "react"
+import { type ReactNode, useRef } from "react"
 import type { MessageKey } from "../../../../plugin-api"
 import { useCommand, useMessages } from "../../../../plugin-api/ui"
-import { onPressAnywhere } from "../../../base/ui"
+import { useOpenUntilPressOutside } from "../../../base/ui"
 import { ALIGNS, type Align, DIRECTIONS, type Direction } from "../align"
 import { SLIDE_ALIGN_SELECTED, SLIDE_DISTRIBUTE_SELECTED } from "../commands"
 import { ALIGN_ICONS, DISTRIBUTE_ICONS } from "../icons"
@@ -27,15 +27,8 @@ export function AlignMenu() {
   const t = useMessages(kit)
   const align = useCommand(SLIDE_ALIGN_SELECTED.id)
   const distribute = useCommand(SLIDE_DISTRIBUTE_SELECTED.id)
-  const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const down = (e: PointerEvent) => {
-      if (!(e.target instanceof Node && ref.current?.contains(e.target))) setOpen(false)
-    }
-    return onPressAnywhere(down)
-  }, [open])
+  const [open, setOpen] = useOpenUntilPressOutside(ref)
   if (!align.shown) return null
   const choice = (key: string, label: MessageKey, icon: ReactNode, enabled: boolean, run: () => void) => (
     <button

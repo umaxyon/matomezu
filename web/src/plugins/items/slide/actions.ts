@@ -13,14 +13,14 @@ import {
   slideOf,
 } from "../../../plugin-api"
 import {
-  growOf,
   itemPropsArgsShape,
-  NO_GROW,
   NO_SIZE,
   nextItemId,
+  pageArea,
   paperSize,
   placedSize,
   shapePropsArgsShape,
+  sheetAt,
   sizedTo,
   slideOffsetOf,
   writesSize,
@@ -263,14 +263,13 @@ function movedBy(page: ItemPage, moves: ReadonlyMap<string, { x: number; y: numb
   )
 }
 
-// 紙の印刷区画のうち、四角 r（slide の座標）の中心がある物（slide の座標。可変ページでなければ紙。外れていれば端の区画）
+// 紙の印刷区画のうち、四角 r（slide の座標）の中心がある物（slide の座標。可変ページでなければ紙。ページの印刷区画から外れていれば端の区画）
 function sectionOf(catalog: CoreCatalog, page: ItemPage, r: { x: number; y: number; w: number; h: number }) {
   const paper = paperSize(catalog, page)
   const offset = slideOffsetOf(catalog, page)
-  if (growOf(catalog, page) === NO_GROW) return { x: -offset.x, y: -offset.y, ...paper }
-  const column = Math.max(0, Math.floor((r.x + r.w / 2 + offset.x) / paper.w))
-  const row = Math.max(0, Math.floor((r.y + r.h / 2 + offset.y) / paper.h))
-  return { x: column * paper.w - offset.x, y: row * paper.h - offset.y, ...paper }
+  const center = { x: r.x + r.w / 2 + offset.x, y: r.y + r.h / 2 + offset.y }
+  const at = sheetAt(center, paper, pageArea(catalog, page))
+  return { x: at.column * paper.w - offset.x, y: at.row * paper.h - offset.y, ...paper }
 }
 
 const ItemsSchema = z.array(z.string().min(1))
