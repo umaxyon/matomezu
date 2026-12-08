@@ -1,6 +1,6 @@
 // 待ち催促: 作業中の AI が利用者を待ったまま長く動かないと、常駐が送り手 matomezu の郵便を 1 通足す（決めるのと送るのは Go と bun のテスト。ここでは送るアクションを利用者として行う）。
-// 郵便箱の AI のタブに入り、送り手の所に matomezu の印が出る。選ぶと待ちごとに題と開く口が並び、［郵便を開く］で待っている郵便を選ぶ。
-// ツールの許可は開く口が無く添え書きだけ。待ちに全部答えると、既読にならずに「回答済み」と出る
+// 郵便箱の AI のタブに入り、送り手の所に matomezu の印が出る。選ぶと AI待機対象ごとに題と開く口が並び、［郵便を開く］で待っている郵便を選ぶ。
+// ツールの許可は開く口が無く添え書きだけ。AI待機対象に全部答えると、既読にならずに「回答済み」と出る
 import { expect, test } from "./fixtures"
 import { aiPerform, fullIds, joinParticipant, userPerform } from "./helpers/ai"
 import { letter, mailboxPane } from "./helpers/mail"
@@ -11,7 +11,7 @@ type Project = { id: string; doneLane: string; lanes: { kind: string; id: string
 type Mail = { id: string; mail: string; seenAt?: string }
 const NOW = "2026-12-01T00:00:00.000Z"
 
-test("待ち催促の郵便は AI のタブに matomezu の印で入り、待ちごとの開く口で待っている郵便を開ける。答えると既読にならずに回答済みと出る", async ({
+test("待ち催促の郵便は AI のタブに matomezu の印で入り、AI待機対象ごとの開く口で待っている郵便を開ける。答えると既読にならずに回答済みと出る", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -71,7 +71,7 @@ test("待ち催促の郵便は AI のタブに matomezu の印で入り、待ち
   await expect(letter(page)).toContainText("待つ確かめ 済み")
   await expect(letter(page)).not.toContainText("ツールの使用の許可")
 
-  // 待ちに全部答えた（常駐が行う回答済みのアクション）。郵便は既読にならない
+  // AI待機対象に全部答えた（常駐が行う回答済みのアクション）。郵便は既読にならない
   expect((await userPerform(page, "@matomezu/base:wait-nudge-answered", {}, { record: nudge })).ok).toBe(true)
   await row.click()
   await expect(letter(page).getByText("回答済み")).toHaveCount(2)

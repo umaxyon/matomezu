@@ -108,3 +108,30 @@ test("補足のテキストエリアに画像を貼ると添わり、［添付�
   await expect(thumbs).toHaveCount(2)
   await expect(page.getByRole("button", { name: "添付＋" })).toBeVisible()
 })
+
+test("ステージが狭く列が左に寄っても、［答えずに閉じる］は左下に浮かぶ道具の切り替えと重ならない", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 700 })
+  await openFirstBook(page)
+  const asked = await aiPerform(page, {
+    action: "@matomezu/question:question-ask",
+    args: { title: "狭い所の相談", questions: [{ title: "問い", question: "どちらにしますか" }] },
+  })
+  expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
+  const { book, binder, pages } = (await fullIds(page, asked.result)) as {
+    book: string
+    binder: string
+    pages: string[]
+  }
+  const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } })
+  expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
+  await page.goto(stagesUrl([{ book, page: pages[0]! }]))
+  const close = page.getByRole("button", { name: "答えずに閉じる" })
+  const tool = page.getByRole("button", { name: "選択ツール" })
+  await expect(close).toBeVisible()
+  await expect(tool).toBeVisible()
+  const c = (await close.boundingBox())!
+  const s = (await tool.boundingBox())!
+  // 縦は重なる高さにあり、横で離れている
+  expect(c.y < s.y + s.height && s.y < c.y + c.height).toBe(true)
+  expect(c.x).toBeGreaterThanOrEqual(s.x + s.width)
+})

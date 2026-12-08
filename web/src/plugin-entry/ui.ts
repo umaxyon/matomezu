@@ -243,6 +243,7 @@ export {
   useCopyText,
   useCreatePageAsking,
   useDialogPreview,
+  useDownloadText,
   useDrawnMinimap,
   useEnabledPlugins,
   useEndWhenBlocked,

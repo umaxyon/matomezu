@@ -57,22 +57,22 @@ const stallReadsOf = (catalog: CoreCatalog): readonly string[] => [
 const msOf = (at: string | undefined): number => (at ? Date.parse(at) : Number.NaN)
 
 // ワークルームの参加者の待ちの様子: 作業中でない（not-working）・利用者が待たせている（held: 待つと答えた作業で利用者がまだ話しかけていない・待つ許しを名乗ってから次のターンが始まっていない）・
-// 利用者の答えを待っている（waiting-user: 待ちの並び waits）・利用者を待っていない（idle）。作業中なら work はその作業のレコード
+// 利用者の答えを待っている（waiting-user: AI待機対象の並び waits）・利用者を待っていない（idle）。作業中なら work はその作業のレコード
 type WaitState =
   | { readonly kind: "not-working" }
   | { readonly kind: "held"; readonly work: WorkKey }
   | { readonly kind: "waiting-user"; readonly work: WorkKey; readonly waits: readonly UserWait[] }
   | { readonly kind: "idle"; readonly work: WorkKey }
 
-// 利用者への待ちの並びを決めるのに読む種類（userWaitsIn）
+// 利用者への AI待機対象の並びを決めるのに読む種類（userWaitsIn）
 export const userWaitReadsOf = (catalog: CoreCatalog): readonly string[] => [
   ...new Set([MAIL.id, ...awaitsUserReadsOf(catalog)]),
 ]
 
-// 利用者への待ちを決めるのに要る、常駐だけが知る様子（画面は許可を知らないので askingPermission を false で渡す）
+// 利用者への AI待機対象を決めるのに要る、常駐だけが知る様子（画面は許可を知らないので askingPermission を false で渡す）
 type UserWaitFacts = Pick<StallFacts, "pendingMessages" | "askingPermission" | "turnStartedAt">
 
-// 読み口 read から、ワークルーム workroom の参加者の利用者への待ちの並び（facts は常駐だけが知る様子）。待ちの鍵はここだけで作る。
+// 読み口 read から、ワークルーム workroom の参加者の利用者への AI待機対象の並び（facts は常駐だけが知る様子）。AI待機対象の鍵はここだけで作る。
 // 待ち催促の判定と、待ち催促の郵便の画面（今も待っているか）が共に使う
 export function userWaitsIn(
   catalog: CoreCatalog,
@@ -203,9 +203,9 @@ const stallNoticeOf = (title: string, ms: number): string =>
   `when the user tells you to wait (or already did for this wait), perform ${WAIT_ALLOW.id} and keep waiting; otherwise do as the user writes.`
 
 // 読み口 source から、時点 nowMs のワークルーム workroom に送る待ち催促の郵便の中身（送らなければ undefined。facts は常駐だけが知る様子）。
-// 送るのは、ワークルームの参加者が作業中で利用者の答えを待ち（待たせている物は除く）、最後に呼ばれてから決まった長さが過ぎ、まだ催促していない待ちがあるとき。
-// 参加者が生きているかは問わない（郵便・バインダ・AI 間メッセージの待ちは、AI が生きていなくても利用者を待つ）。ツールの許可は常駐の覚えだけにあるので、生きているときだけ数える。
-// 催促した待ちの鍵はワークルームのレコードの nudgedWaits に覚える（送るアクションが書く）
+// 送るのは、ワークルームの参加者が作業中で利用者の答えを待ち（待たせている物は除く）、最後に呼ばれてから決まった長さが過ぎ、まだ催促していない AI待機対象があるとき。
+// 参加者が生きているかは問わない（郵便・バインダ・AI 間メッセージの AI待機対象は、AI が生きていなくても利用者を待つ）。ツールの許可は常駐の覚えだけにあるので、生きているときだけ数える。
+// 催促した AI待機対象の鍵はワークルームのレコードの nudgedWaits に覚える（送るアクションが書く）
 export function workroomWaitNudgeFrom(
   catalog: CoreCatalog,
   source: RecordSource | undefined,
@@ -234,8 +234,8 @@ export function workroomWaitNudgeFrom(
   }
 }
 
-// 読み口 source から、待ちに全部答えた待ち催促の郵便の id の並び（まだ答えた時点を持たない物。参加者の居ないワークルームの物も）。pendingMessages は承認待ちの AI 間メッセージの全部。
-// 答えたかは、待ちの鍵が今の待ちに無くなったかで決める。ツールの許可の待ちは常駐の覚えだけにあり、起動し直すと消えるので数えない（許可の待ちだけの郵便は答えたにならない）
+// 読み口 source から、AI待機対象に全部答えた待ち催促の郵便の id の並び（まだ答えた時点を持たない物。参加者の居ないワークルームの物も）。pendingMessages は承認待ちの AI 間メッセージの全部。
+// 答えたかは、AI待機対象の鍵が今の AI待機対象に無くなったかで決める。ツールの許可の AI待機対象は常駐の覚えだけにあり、起動し直すと消えるので数えない（許可の AI待機対象だけの郵便は答えたにならない）
 export function waitNudgesAnsweredFrom(
   catalog: CoreCatalog,
   source: RecordSource | undefined,

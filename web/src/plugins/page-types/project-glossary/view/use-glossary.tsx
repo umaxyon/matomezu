@@ -1,16 +1,66 @@
-// プロジェクトの用語集のページを、ブックを開いていない窓でも読むフック
+// プロジェクトの用語集のページを、ブックを開いていない窓でも読むフックと、確認待ちの数・エクスポート
 import { useEffect } from "react"
-import { NO_BOOK, pagesOf } from "../../../../plugin-api"
-import { NO_BACKYARD_BOOK, useActions, useBackyardBook, useBookById } from "../../../../plugin-api/ui"
-import { isGlossaryPage, PROJECT_INFO_BACKYARD, PROJECT_SUBJECT } from "../glossary"
+import { NO_BOOK, NO_RECORD, pagesOf } from "../../../../plugin-api"
+import {
+  NO_BACKYARD_BOOK,
+  useActions,
+  useBackyardBook,
+  useBookById,
+  useMessages,
+  useRecord,
+  useRecords,
+} from "../../../../plugin-api/ui"
+import { useDownloadText } from "../../../base/ui"
+import { bannedOf, isGlossaryPage, PROJECT_INFO_BACKYARD, PROJECT_SUBJECT, termsOf } from "../glossary"
+import { glossaryMd } from "../glossary-md"
+import { kit } from "../kit"
+import { TERM_PROPOSAL, waitingItems } from "../proposal"
 
-// プロジェクト project の用語集のページ（中身が届くまでと、無ければ undefined）。描いている間、ブックの中身を持つ
-export function useGlossaryOf(project: string): Readonly<Record<string, unknown>> | undefined {
+// プロジェクト project の用語集のページと、それの入ったプロジェクト情報のブック（中身が届くまでと、無いか隠れていれば page は undefined）。
+// 描いている間、ブックの中身を持つ
+export function useGlossaryPageOf(project: string): {
+  book: string | undefined
+  page: (Readonly<Record<string, unknown>> & { id: string }) | undefined
+} {
   const book = useBackyardBook(PROJECT_INFO_BACKYARD, { subject: PROJECT_SUBJECT, id: project })
   const { holdContents } = useActions()
   useEffect(() => (book === NO_BACKYARD_BOOK ? undefined : holdContents([book])), [book, holdContents])
   const shown = useBookById(book)
-  return shown === NO_BOOK
-    ? undefined
-    : (pagesOf(shown).find(isGlossaryPage) as Readonly<Record<string, unknown>> | undefined)
+  return {
+    book: book === NO_BACKYARD_BOOK ? undefined : book,
+    page:
+      shown === NO_BOOK
+        ? undefined
+        : (pagesOf(shown).find(isGlossaryPage) as (Readonly<Record<string, unknown>> & { id: string }) | undefined),
+  }
+}
+
+// プロジェクト project の用語集のページ（中身が届くまでと、無いか隠れていれば undefined）
+export const useGlossaryOf = (project: string) => useGlossaryPageOf(project).page
+
+// プロジェクト project の確認待ちの用語提案の語の数
+export const useWaitingCount = (project: string): number =>
+  waitingItems(useRecords(TERM_PROPOSAL.id, { where: [{ key: "project", eq: project }] })).length
+
+// 用語集のページ page（プロジェクト project の）を md にして「<プロジェクトの名前>-用語集.md」でダウンロードする関数（Windows で使えない字は _ に替える。プロジェクトが読めなければ「用語集.md」）
+export function useExportGlossary(project: string, page: Readonly<Record<string, unknown>> | undefined): () => void {
+  const t = useMessages(kit)
+  const download = useDownloadText()
+  const record = useRecord(PROJECT_SUBJECT, project)
+  // プロジェクトが読めなければ、名前を付けない
+  const name = record === NO_RECORD ? undefined : record.name.replace(/[\\/:*?"<>|]/g, "_")
+  return () => {
+    if (!page) return
+    const words = {
+      head: `# ${record === NO_RECORD ? t("Project glossary") : t("{project} glossary", { project: record.name })}\n`,
+      noCategory: t("No category"),
+      term: t("Term"),
+      meaning: t("Meaning"),
+      banned: t("Words not to use"),
+    }
+    download(
+      name === undefined ? t("glossary file") : t("{project} glossary file", { project: name }),
+      glossaryMd({ terms: termsOf(page), banned: bannedOf(page) }, words),
+    )
+  }
 }

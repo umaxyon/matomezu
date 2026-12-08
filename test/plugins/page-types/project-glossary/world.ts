@@ -1,6 +1,7 @@
 // 用語集のテストの世界: プロジェクトを 1 つ持ち、行って書いた物を重ねていく
 import { expect } from "bun:test"
 import { type Actor, USER } from "../../../../web/src/core/actor"
+import { performBulk } from "../../../../web/src/core/bulk"
 import { backyardIdOf } from "../../../../web/src/core/folders"
 import { type PerformedIn, performIn, type World } from "../../../../web/src/core/perform-world"
 import { REMOVED, withCounters, withRecords } from "../../../../web/src/core/records"
@@ -89,9 +90,33 @@ export function world() {
       (w.folders[r.id] as { lineup: readonly { id: string }[] }).lineup.some(e => e.id === page()),
     )?.id as string
   }
+  // actions を 1 つのアクションバルクで行う（全部通るか、全部断られる）
+  const bulk = (actor: Actor, actions: readonly { action: string; args: unknown }[]) => {
+    const at = { newId: () => `n${++n}`, now: "2026-12-07T00:00:00.000Z", today: "2026-12-07" }
+    const done = performBulk(
+      w,
+      actions.map(a => ({ ...a, ...at })),
+      { catalog: CORE_CATALOG, controlCenter: BUILTIN_CONTROL_CENTER as never, lang: "ja", actor },
+    )
+    if (done.ok)
+      w = {
+        ...w,
+        pages: withRows(w.pages, done.changes?.pages as Record<string, unknown> | undefined),
+        folders: withRows(w.folders, done.changes?.folders as Record<string, unknown> | undefined),
+        ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
+        counters: withCounters(w.counters, done.counters),
+      }
+    return done as { ok: boolean; payloads?: Done["payloads"] }
+  }
   const turn = (actor: Actor, state: "on" | "off") => act(actor, G("glossary-switch"), { project, state })
+  // 画面の Off: 用語集を空にして隠す（同じアクションバルクで）
+  const off = (actor: Actor = USER) =>
+    bulk(actor, [
+      { action: G("glossary-clear"), args: { project } },
+      { action: G("glossary-switch"), args: { project, state: "off" } },
+    ])
   const records = <T>(subject: string) => Object.values(w.records[subject] ?? {}) as T[]
   // 今の世界（行って書いた物を重ねたあと）
   const now = () => w
-  return { act, a, b, project, glossaries, page, book, turn, records, now }
+  return { act, a, b, project, glossaries, page, book, turn, off, bulk, records, now }
 }
