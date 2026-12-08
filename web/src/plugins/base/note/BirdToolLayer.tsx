@@ -9,10 +9,7 @@
 // レコードを名指したアンカーの付いた物なら、伝言はそのレコードに付ける。四角で囲んだ物にレコードを名指した物があれば、それが 1 つのレコードのときだけ、その物に付ける
 // （レコードを名指さない物は除く。2 つ以上のレコードにまたがれば出さない）
 import { useEffect, useRef, useState } from "react"
-import { openedAt } from "../../../store/dialogs"
-import { toolAt } from "../../../store/tools-at"
 import { useCommand } from "../../../ui/commands"
-import { useActor, useCatalog, useControlCenter, useMatomezuState } from "../../../ui/store-context"
 import {
   AnchorFrame,
   anchorOf,
@@ -21,28 +18,22 @@ import {
   isAnchored,
   type ScreenBox,
   useAnchorRecordOf,
-  useAnchorsPlace,
   useSpanOfRange,
 } from "../stand/anchors"
+import { onToolView, STAND_LAYER, TOOL_VIEW, WhileTool } from "../tool-switch/tool-layer"
 import { GhostArea } from "../utils/GhostArea"
-import { elementOf, onStageIframes } from "../utils/iframes"
+import { elementOf } from "../utils/iframes"
 import { BIRD_TOOL, TELL_AI, tellArgOf } from "."
 import styles from "./BirdToolLayer.module.css"
 
 export function BirdToolLayer() {
-  const place = useAnchorsPlace()
-  const catalog = useCatalog().core
-  const controlCenter = useControlCenter()
-  const actor = useActor()
-  const tool = useMatomezuState(s => (place ? toolAt(catalog, controlCenter, s, openedAt(place), actor) : null))
-  return tool === BIRD_TOOL.id ? <Catcher /> : null
+  return (
+    <WhileTool tool={BIRD_TOOL.id}>
+      <Catcher />
+    </WhileTool>
+  )
 }
 
-// 鳥の道具が押すのを受ける所（ステージのビューか、スクリーン）
-const VIEW = "[data-stage], [data-screen]"
-
-// 鳥の道具が受けない所（スタンドのレイヤーの中）
-const STAND_LAYER = "[data-stand-layer]"
 // ビューの操作の所（ペインの切り替えのツールバーなど）。アンカーの外にあれば、鳥の道具は受けず、いつもどおり押せる
 const CONTROL = "button, a[href], [role=toolbar]"
 
@@ -80,7 +71,7 @@ function Catcher() {
   const spanOf = useRef(useSpanOfRange())
   spanOf.current = useSpanOfRange()
   useEffect(() => {
-    const view = marker.current?.closest(VIEW)
+    const view = marker.current?.closest(TOOL_VIEW)
     const held = styles.held
     if (!view || !held) return
     // 字のアンカーの中で押し始めた物（離すまで。字のアンカーの外で離しても、選んだ字を読む）
@@ -176,20 +167,7 @@ function Catcher() {
         at.removeEventListener("pointermove", onMove, true)
       }
     }
-    const unlisten = listen(view)
-    view.classList.add(held)
-    // 枠の文書にはステージの CSS が届かないので、同じカーソルを鳥の間だけ使う
-    const cursor = getComputedStyle(view).cursor
-    const unlistenFrames = onStageIframes(view, doc => {
-      const style = doc.createElement("style")
-      style.textContent = `html, html * { cursor: ${cursor} !important }`
-      doc.head.append(style)
-      const stop = listen(doc)
-      return () => {
-        stop()
-        style.remove()
-      }
-    })
+    const unlisten = onToolView(view, held, listen)
     view.addEventListener("pointerleave", onLeave)
     // 囲んでいる間は、ステージの外へ動かしても・離しても受ける
     document.addEventListener("pointermove", onDrag, true)
@@ -200,9 +178,7 @@ function Catcher() {
       document.removeEventListener("pointerup", onRelease)
       document.removeEventListener("pointercancel", onCancel)
       unlisten()
-      unlistenFrames()
       view.removeEventListener("pointerleave", onLeave)
-      view.classList.remove(held)
     }
   }, [])
   return (

@@ -126,7 +126,9 @@ export interface ScreenCommandContext {
 }
 
 // CommandContext の book の、開いている物がブックでないとき（何も開いていないか、ブックの外のページ）の値
-export const NO_BOOK = "none"
+import { NO_BOOK } from "../../core/book"
+
+export { NO_BOOK }
 // CommandContext の binder の、開いている物がブックの外のバインダでないときの値
 export const NO_OUTSIDE_BINDER = "none"
 // CommandContext の page の、ページを開いていないときの値は NO_PAGE（core/stage.ts）

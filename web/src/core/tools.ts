@@ -1,18 +1,21 @@
 // 道具（core/def/tool.ts）の組と、今の道具。今の道具は組ごとにスクリーン（core/window.ts の OpenedScreen の tools）が持つので、
 // 同じ組を使うステージどうしは、開いているブックやそのタイプが違っても同じ道具になる。道具の組は、ステージではページのタイプが、ステージを並べないスクリーンではスクリーンの定義が名指す。
-// 道具の行うアクション（performs）がどれも認可ステップに止められるステージでは、その道具は使えず、組の使える道具を使う（覚えている道具は変えない）
+// 道具の行うアクション（performs）がどれも認可ステップに止められるか、道具の usable が使えないと答える所では、その道具は使えず、組の使える道具を使う（覚えている道具は変えない）
 
 import type { Actor } from "./actor"
+import { NO_BOOK } from "./book"
 import type { ToolId } from "./catalog"
 import { type CoreCatalog, pageType } from "./core-catalog"
 import { NO_CONTROL_CENTER } from "./def/action"
 import type { PluginStateRead } from "./def/plugin-state"
 import { TOOLS_ON_CONTROL_CENTER, type ToolsOn } from "./def/screen-def"
-import type { ToolDef, ToolSetDef } from "./def/tool"
+import type { ToolDef, ToolPlace, ToolSetDef } from "./def/tool"
 import { fail } from "./errors"
+import type { Library } from "./folders"
+import { libraryWithoutHiddenOf } from "./hidden-library"
 import { type AskedOutermost, actionQuery, deniedBy, inspect, type Query, refusedToVisitor } from "./inspect"
 import type { LibraryAndBooks } from "./library"
-import { type RecordSource, SOURCE } from "./record-source"
+import { type RecordSource, readerOf, SOURCE } from "./record-source"
 import { NO_RECORD, type Records } from "./records"
 import { annotationHolderAsked } from "./refs"
 import { NO_PAGE, openedPage, type Stage } from "./stage"
@@ -39,9 +42,12 @@ export function toolSetOf(catalog: CoreCatalog, stage: Pick<Stage, "opened">): s
 const NO_TOOLS_ON = "none"
 
 // ステージを並べないスクリーンで今使う道具: 組と、使えるかを問うレコード（スクリーンの定義の toolsOn の答え）
+// ステージを並べないスクリーンの道具: 組 set と、使えるかを問うレコード on と、スクリーンの定義 def と開いたときに渡された値 props
 export interface ScreenTools {
   set: string
   on: ToolsOn | typeof NO_TOOLS_ON
+  def: string
+  props: unknown
 }
 
 // ステージを並べないスクリーン（定義 def、開いたときに渡された値 props）で今使う道具（定義が組を名指さないか、toolsOn が NO_RECORD と答えれば null）。
@@ -54,10 +60,10 @@ export function screenToolsOf(
 ): ScreenTools | null {
   const screen = catalog.screens.get(def)
   if (screen?.tools === undefined || screen.stages) return null
-  if (!screen.toolsOn) return { set: screen.tools, on: NO_TOOLS_ON }
+  if (!screen.toolsOn) return { set: screen.tools, on: NO_TOOLS_ON, def, props }
   const on = screen.toolsOn(read, props as never)
   if (on === NO_RECORD) return null
-  return { set: screen.tools, on: on === TOOLS_ON_CONTROL_CENTER ? NO_TOOLS_ON : on }
+  return { set: screen.tools, on: on === TOOLS_ON_CONTROL_CENTER ? NO_TOOLS_ON : on, def, props }
 }
 
 // 組の道具（回す順。組の道具があることは台帳アセンブルが確かめるので、表の道具の id として返す）
@@ -73,18 +79,21 @@ export function toolIn(catalog: CoreCatalog, tools: Tools, set: string): ToolId 
 // 道具を使えるかを決める物: 開けるブック・書庫と、認可ステップが readsSubjects で読むレコード（参加中の AI など）
 export type ToolWorld = LibraryAndBooks & { records: Records }
 
-// 道具を、開いている物 on（ブックか、ブックの外のページ。core/stage.ts の askedOutermostOf）のページ page で使えるか:
-// 行うアクションが無いか、どれかを認可ステップが止めず、ビジターの窓なら行える（何も開いていなければ使える）。認可ステップには source のレコードを読ませる。
+// 道具を、開いている物 on（ブックか、ブックの外のページ。core/stage.ts の askedOutermostOf）のページ page で使えるか: usable が使えると答え、
+// 行うアクションが無いか、どれかを認可ステップが止めず、ビジターの窓なら行える（何も開いていなければ、usable の答え）。認可ステップには source のレコードを読ませる。
 // 道具が行うのはブック・ページ・アノテーションが対象のアクションなので、コントロールセンターは問わない
 export function toolUsable(
   catalog: CoreCatalog,
   tool: string,
   on: AskedOutermost | null,
   page: string | null,
+  library: Library,
   source: RecordSource,
   actor: Actor,
 ): boolean {
-  const performs = toolDef(catalog, tool).performs ?? []
+  const def = toolDef(catalog, tool)
+  if (!pluginUsable(catalog, def, stageToolPlace(on, page ?? NO_PAGE), library, source)) return false
+  const performs = def.performs ?? []
   if (!on || performs.length === 0) return true
   const asked = { controlCenter: NO_CONTROL_CENTER, [SOURCE]: source }
   return performs.some(action => {
@@ -106,19 +115,51 @@ export function usableToolIn(
   return usable(next) ? next : null
 }
 
-// 道具を、ステージを並べないスクリーンで使えるか: 行うアクションが無いか、どれかを認可ステップが止めず、ビジターの窓なら行える。
-// アノテーションが対象のアクションは、問うレコード on のアノテーションに行う物として問い（行うときと同じ形: core/refs.ts の annotationHolderAsked）、
+// 道具を、ステージを並べないスクリーンで使えるか: usable が使えると答え（書庫 library と source を読ませる）、行うアクションが無いか、どれかを認可ステップが止めず、ビジターの窓なら行える。
+// アノテーションが対象のアクションは、道具 tools の問うレコード on のアノテーションに行う物として問い（行うときと同じ形: core/refs.ts の annotationHolderAsked）、
 // ほかのアクションと、on が NO_TOOLS_ON のときは、スクリーンから呼ぶコマンドと同じにコントロールセンター controlCenter で問う
 export function screenToolUsable(
   catalog: CoreCatalog,
   tool: string,
-  on: ScreenTools["on"],
+  tools: ScreenTools,
   controlCenter: string,
+  library: Library,
   source: RecordSource,
   actor: Actor,
 ): boolean {
-  const performs = toolDef(catalog, tool).performs ?? []
+  const def = toolDef(catalog, tool)
+  const on = tools.on
+  if (!pluginUsable(catalog, def, screenToolPlace(tools), library, source)) return false
+  const performs = def.performs ?? []
   return performs.length === 0 || screenActionsUsable(catalog, performs, on, controlCenter, source, actor)
+}
+
+// ステージで道具を問う所: 開いている物 on（ブックか、ブックの外のページ）のブックとページ page
+export const stageToolPlace = (on: AskedOutermost | null, page: string): ToolPlace => ({
+  in: "stage",
+  book: on && "book" in on ? on.book.id : NO_BOOK,
+  page,
+})
+
+// ステージを並べないスクリーンで道具を問う所: スクリーンの定義と渡された値と、定義の toolsOn が答えるレコード
+export const screenToolPlace = (tools: ScreenTools): ToolPlace => ({
+  in: "screen",
+  screen: tools.def,
+  props: tools.props,
+  record: tools.on === NO_TOOLS_ON ? NO_RECORD : { kind: tools.on.kind, id: tools.on.id },
+})
+
+// 道具 def を、問う所 place で使えると usable が答えるか（usable が無ければ使える）。書庫は隠しページ抜きで、レコードは readsSubjects に書いた種類だけを読ませる
+function pluginUsable(
+  catalog: CoreCatalog,
+  def: ToolDef,
+  place: ToolPlace,
+  library: Library,
+  source: RecordSource,
+): boolean {
+  if (!def.usable) return true
+  const read = readerOf(catalog, source, def.readsSubjects?.(catalog) ?? [])
+  return def.usable(place, { library: libraryWithoutHiddenOf(library), read, catalog })
 }
 
 // アクション performs のどれかを、ステージを並べないスクリーンで行えるか（screenToolUsable の問い方。スクリーンから呼ぶコマンドが、押す前に引数が分からないときも使う）

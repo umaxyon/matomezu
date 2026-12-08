@@ -15,5 +15,5 @@ export const PENCIL_TOOL = kit.defineTool({
 
 export const DIR_TOOLS = kit.defineToolSet({
   id: "dir",
-  tools: [PENCIL_TOOL.id, "@matomezu/base:hand", "@matomezu/base:bird"],
+  tools: [PENCIL_TOOL.id, "@matomezu/base:hand"],
 })
