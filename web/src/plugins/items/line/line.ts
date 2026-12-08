@@ -28,7 +28,7 @@ const lineFields = () => ({
   exitAt: Frac, // 始点の固定の位置（無ければ自由）
   enterAt: Frac, // 終点の固定の位置
   via: z.array(z.number()).min(1), // 手で直した途中の区間の位置（両端が固定で、引けるときだけ）
-  caption: richText("Caption, drawn on the line (only spaces: none)."), // キャプション（空白だけなら無いのと同じ）
+  caption: richText("Caption, drawn on the line (only spaces: none).", "rich"), // キャプション（空白だけなら無いのと同じ）
   captionAt: Frac, // キャプションの、線の長さに対する位置（無ければ真ん中）
   captionOffset: z.number().min(-CAPTION_OFFSET_MAX).max(CAPTION_OFFSET_MAX), // キャプションを線から離す px（進む向きの左が正）
 })

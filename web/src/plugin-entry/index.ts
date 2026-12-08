@@ -71,6 +71,7 @@ export type {
   QuickActions,
   QuickPerform,
   RichLine,
+  RichMarks,
   RightSidePanelOpen,
   Run,
   Scrap,

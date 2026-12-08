@@ -61,7 +61,7 @@ export interface BlockLook {
 // ブロックの並びの名前（物の名前を出す所が使う。base の labelOf）: 最初の空白だけでないブロックの、最初の空白だけでない行（無ければ空）
 export function blocksLabel(blocks: readonly BlockLook[]): string {
   for (const b of blocks)
-    for (const line of parseRich(b.text)) {
+    for (const line of parseRich(b.text, "rich-lists")) {
       const plain = plainOf(line)
       if (plain.trim() !== "") return plain
     }
@@ -71,7 +71,7 @@ export function blocksLabel(blocks: readonly BlockLook[]): string {
 // ブロックの並びの文字（形の文字。base の textOf）: どのブロックの文字も装飾を外し、ブロックの間を改行でつなぐ（空のブロックは飛ばす）
 export function blocksText(blocks: readonly BlockLook[]): string {
   return blocks
-    .map(b => plainText(b.text))
+    .map(b => plainText(b.text, "rich-lists"))
     .filter(t => t !== "")
     .join("\n")
 }
@@ -102,8 +102,8 @@ export interface BlocksLayout {
 // ブロック b を列の幅で並べた行（空の文字は空の行 1 つ。1 行のブロックは、収まらない分を … で切った 1 行）と、幅で切ったか
 function blockLines(b: BlockLook, column: BodyColumn): { lines: RichLine[]; truncated: boolean } {
   if (b.text === "") return { lines: [EMPTY_LINE], truncated: false }
-  if (b.lines !== "single") return { lines: wrapRich(b.text, column.w, L.body), truncated: false }
-  const { line, truncated } = oneLineRichTruncated(b.text, column.w, L.body)
+  if (b.lines !== "single") return { lines: wrapRich(b.text, column.w, L.body, "rich-lists"), truncated: false }
+  const { line, truncated } = oneLineRichTruncated(b.text, column.w, L.body, "rich-lists")
   return { lines: [line], truncated }
 }
 
@@ -143,7 +143,7 @@ export function blocksLayout(
 // 1 行のブロック b を … で切らずに出す列の幅（px）。折り返すブロックと、ブロックの幅を持つ物（中を広げても列は広がらない）は 0
 export function singleBlockWidth(b: BlockLook): number {
   if (b.lines !== "single" || b.width !== undefined) return 0
-  return Math.ceil(richWidth(joinedRich(b.text), L.body) - SLACK)
+  return Math.ceil(richWidth(joinedRich(b.text, "rich-lists"), L.body) - SLACK)
 }
 
 // ブロックを全部出したときの並びの高さ（中の幅 inner で折り返す。ブロックが無ければ 0）
@@ -156,7 +156,10 @@ export function blocksPlaceWidth(blocks: readonly BlockLook[]): number {
   if (!first) return 0
   let left = PLACE_CAPTION
   const shown: Run[] = []
-  const line = first.lines === "single" ? joinedRich(first.text) : (parseRich(first.text)[0] ?? EMPTY_LINE)
+  const line =
+    first.lines === "single"
+      ? joinedRich(first.text, "rich-lists")
+      : (parseRich(first.text, "rich-lists")[0] ?? EMPTY_LINE)
   for (const r of line.runs) {
     const chars = graphemes(r.text).slice(0, left)
     if (chars.length === 0) break

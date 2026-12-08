@@ -72,7 +72,7 @@ const textWidthOf = (w: number, checklist: boolean) =>
 
 // 幅 w のリストの行ごとの本文の折り返し
 const wrapAll = (rows: readonly ListRow[], inner: number) =>
-  rows.map(r => (r.props.body === "" ? [] : wrapRich(r.props.body, inner, TEXT_LOOK.body)))
+  rows.map(r => (r.props.body === "" ? [] : wrapRich(r.props.body, inner, TEXT_LOOK.body, "rich-lists")))
 
 // 書き換え all を当てたときの、行ごとの行数（行数を持たない行は undefined。all が無ければ行の持つ行数のまま）
 export function rewrittenLines(

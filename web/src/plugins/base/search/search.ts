@@ -1,18 +1,18 @@
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { pageType } from "../../../core/core-catalog"
 import type { Page } from "../../../core/schema/book"
-import { plainText, richEdits } from "../text/rich"
+import { plainText, type RichMarks, richEdits } from "../text/rich"
 import { findAll, replacedText, replaceOne, type SearchHit, type SearchQuery } from "./find"
 import type { SearchOpen, SearchSpot } from "./state"
 
 // 探す文字の検索単位: ページの中の、続けて探す文字の 1 まとまり（当たりは検索単位をまたがない）。piece はページの中で一意な名前で、
 // 置き換えたあとも同じ物を指すように、プレゼンテーションが形・行・節の id やフィールドの名前から作る
-// marks は文字の書き方: none はただの字、rich は base の文字の装飾（**太字**・{色:文字}）を含む字（探すのは記号を外した字で、
+// marks は文字の書き方: none はただの字、rich・rich-lists は base の文字の装飾（**太字**・{色:文字} など。rich-lists は行頭の点・番号も）を含む字（探すのは記号を外した字で、
 // 当たりの位置も記号を外した字の中。替え方は base が本文の中の位置に戻して渡し、記号をまたぐ当たりは替えない）
 export interface SearchPiece {
   piece: string
   text: string
-  marks: "none" | "rich"
+  marks: "none" | RichMarks
 }
 
 // 検索単位の文字の [start, end) を text に替える
@@ -53,15 +53,17 @@ const withEdits = (text: string, edits: readonly SearchEdit[]): string => {
 }
 
 // 検索単位 p の探す字（装飾を含む字なら、記号を外した字）
-const searchedText = (p: SearchPiece): string => (p.marks === "rich" ? plainText(p.text) : p.text)
+const searchedText = (p: SearchPiece): string => (p.marks === "none" ? p.text : plainText(p.text, p.marks))
 
 // 検索単位 p の、探す字の中の替え方 edits を、検索単位の字の中の替え方にした物（装飾の記号をまたぐなど、替えると見える字が替え方のとおりにならなければ none）
 function pieceEdits(p: SearchPiece, edits: readonly SearchEdit[]): PieceEdits | "none" {
   if (p.marks === "none") return { piece: p.piece, edits, after: withEdits(p.text, edits) }
-  const mapped = richEdits(p.text, edits)
+  const mapped = richEdits(p.text, edits, p.marks)
   if (mapped === "none") return "none"
   const after = withEdits(p.text, mapped)
-  return plainText(after) === withEdits(plainText(p.text), edits) ? { piece: p.piece, edits: mapped, after } : "none"
+  return plainText(after, p.marks) === withEdits(plainText(p.text, p.marks), edits)
+    ? { piece: p.piece, edits: mapped, after }
+    : "none"
 }
 
 // プレゼンテーションのフィールド search の値（base が拡張ポイントに書き足す）: ページの探す文字の検索単位の並び（ページの中の順）と、検索単位を替えるアクション

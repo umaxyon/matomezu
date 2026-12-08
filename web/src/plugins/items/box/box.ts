@@ -116,7 +116,8 @@ const BOX_BASE = {
   },
   // 箱の文字は、ブロックごとに探す（base の検索。base の textOf もこれから作る。替えるのは block-update の searchReplace）
   search: {
-    piecesOf: (box: BoxShape) => (box.blocks ?? []).map(b => ({ piece: b.id, text: b.text, marks: "rich" as const })),
+    piecesOf: (box: BoxShape) =>
+      (box.blocks ?? []).map(b => ({ piece: b.id, text: b.text, marks: "rich-lists" as const })),
   },
   // AI に見せる描いた色（ビューの CSS と同じ変数。色を当てたときの上書きは paint.ts）
   aiPaint: {

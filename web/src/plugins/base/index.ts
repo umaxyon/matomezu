@@ -769,6 +769,7 @@ export {
   plainOf,
   plainText,
   type RichLine,
+  type RichMarks,
   type Run,
   richText,
   richWidth,

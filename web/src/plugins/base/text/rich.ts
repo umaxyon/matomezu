@@ -2,6 +2,8 @@
 // 対にならない記号・閉じていない記号は、ただの文字。色の id が機能台帳に無くても記号は外し、色を付けずに描く（プラグインを外しても文字は読める）。
 // 色の中に色は入れられない（中の { はただの文字）。太字・マーカー・色は重ねられる。記号は段落（改行まで）の中でだけ対にする。
 // 記号の字（* = { } と \）の前に \ を置くと、その字はただの文字（\ は描かない）。ほかの字の前の \ はただの文字。
+// 行頭の点・番号を読む項目（marks が rich-lists）では、段落の頭の「- 」を点（•）、「1. 」（数字とピリオドと空白）を番号（書いたままの 1.）にし、
+// 折り返した行は字の頭をそろえる。点・番号の記号はただの字に数えない。頭の「\- 」「1\. 」の \ は、その記号をただの字にする（\ は描かない）。
 // 太字の字は太字の幅で測って折り返す（text.ts）。HTML としては描かず、描く側が区切り（Run）ごとに文字として描く
 import { splitId } from "../../../core/names"
 import { kit } from "../kit"
@@ -15,6 +17,9 @@ export interface Run {
   marker: boolean
   color: string | null
 }
+// 文字の項目が読む装飾: rich は太字・マーカー・色、rich-lists はそれに加えて行頭の点・番号（何行も書ける本文が読む）
+export type RichMarks = "rich" | "rich-lists"
+
 // 行の頭: plain は印の無い行。item は行頭の点・番号の段落の 1 行目で、mark（描く印）を字の前の列に描く。
 // hang はその段落の折り返した続きの行で、印は描かず、字の頭を item の字の頭にそろえる
 export type LineHead = { kind: "plain" } | { kind: "item"; mark: string } | { kind: "hang"; mark: string }
@@ -42,10 +47,18 @@ export const NEWLINE_MARK = "↵"
 // 前に \ を置くとただの文字になる字
 const ESCAPED = "*={}\\"
 
+// 段落の頭の点・番号と、記号をただの字にする書き方（数字は 9 桁まで）
+const BULLET_HEAD = /^- /
+const NUMBER_HEAD = /^(\d{1,9})\. /
+const ESCAPED_BULLET_HEAD = /^\\- /
+const ESCAPED_NUMBER_HEAD = /^(\d{1,9})\\\. /
+const BULLET_MARK = "•"
+
 const COLOR_OPEN = /^\{((?:@[a-z0-9-]+\/[a-z0-9-]+:)?[a-z][a-z0-9-]*):/
 
 // 段落の字ごとの装飾
 interface Styled {
+  head: LineHead // 段落の頭（plain か item）
   chars: string[]
   bold: boolean[]
   marker: boolean[]
@@ -56,14 +69,39 @@ interface Styled {
 interface Mark {
   at: number // 字の位置
   len: number // 記号の字数
-  kind: "bold" | "marker" | "open" | "close" | "escape"
+  kind: "head" | "bold" | "marker" | "open" | "close" | "escape"
   color?: string
 }
 
-function parseParagraph(text: string): Styled {
+// 段落の頭: 点・番号の記号（head）か、記号をただの字にする \（escape）と、そのあと装飾の記号を探し始める字の位置
+function headOf(text: string, marks: RichMarks): { head: LineHead; mark: Mark | null; from: number } {
+  if (marks === "rich-lists") {
+    const number = NUMBER_HEAD.exec(text)
+    if (BULLET_HEAD.test(text))
+      return { head: { kind: "item", mark: BULLET_MARK }, mark: { at: 0, len: 2, kind: "head" }, from: 2 }
+    if (number) {
+      const len = (number[1] as string).length
+      return {
+        head: { kind: "item", mark: `${number[1]}.` },
+        mark: { at: 0, len: len + 2, kind: "head" },
+        from: len + 2,
+      }
+    }
+    const escapedNumber = ESCAPED_NUMBER_HEAD.exec(text)
+    if (ESCAPED_BULLET_HEAD.test(text)) return { head: PLAIN_HEAD, mark: { at: 0, len: 1, kind: "escape" }, from: 2 }
+    if (escapedNumber) {
+      const at = (escapedNumber[1] as string).length
+      return { head: PLAIN_HEAD, mark: { at, len: 1, kind: "escape" }, from: at + 2 }
+    }
+  }
+  return { head: PLAIN_HEAD, mark: null, from: 0 }
+}
+
+function parseParagraph(text: string, kinds: RichMarks): Styled {
   const src = graphemes(text)
-  const marks: Mark[] = []
-  for (let i = 0; i < src.length; i++) {
+  const lead = headOf(text, kinds)
+  const marks: Mark[] = lead.mark ? [lead.mark] : []
+  for (let i = lead.from; i < src.length; i++) {
     const ch = src[i]
     if (ch === "\\" && ESCAPED.includes(src[i + 1] ?? "")) {
       marks.push({ at: i, len: 1, kind: "escape" })
@@ -83,7 +121,7 @@ function parseParagraph(text: string): Styled {
     } else if (ch === "}") marks.push({ at: i, len: 1, kind: "close" })
   }
   // 対になる記号だけを残す: 太字とマーカーは前から 2 つずつ、色は開いたあとの最初の閉じ
-  const kept = new Set<Mark>(marks.filter(m => m.kind === "escape"))
+  const kept = new Set<Mark>(marks.filter(m => m.kind === "escape" || m.kind === "head"))
   for (const kind of ["bold", "marker"] as const) {
     const pairs = marks.filter(m => m.kind === kind)
     for (let i = 0; i + 1 < pairs.length; i += 2) {
@@ -100,7 +138,7 @@ function parseParagraph(text: string): Styled {
       open = null
     }
   }
-  const out: Styled = { chars: [], bold: [], marker: [], color: [], at: [] }
+  const out: Styled = { head: lead.head, chars: [], bold: [], marker: [], color: [], at: [] }
   const byAt = new Map([...kept].map(m => [m.at, m]))
   let bold = false
   let marker = false
@@ -111,7 +149,10 @@ function parseParagraph(text: string): Styled {
       if (m.kind === "bold") bold = !bold
       else if (m.kind === "marker") marker = !marker
       else if (m.kind === "escape") continue
-      else color = m.kind === "open" ? (m.color ?? null) : null
+      else if (m.kind === "head") {
+        i += m.len - 1
+        continue
+      } else color = m.kind === "open" ? (m.color ?? null) : null
       i += m.len - 1
       continue
     }
@@ -140,34 +181,41 @@ function runsOf(s: Styled, from: number, to: number): Run[] {
 
 const fontOf = (font: Font, bold: boolean): Font => (bold ? { ...font, weight: 700 } : font)
 
-// 本文を、装飾の区切りの並びにする（折り返さない。改行ごとに 1 行）
-export function parseRich(text: string): RichLine[] {
+// 本文を、装飾の区切りの並びにする（折り返さない。改行ごとに 1 行。点・番号の段落は item の行）
+export function parseRich(text: string, marks: RichMarks): RichLine[] {
   return text.split("\n").map(p => {
-    const s = parseParagraph(p)
-    return plainLine(runsOf(s, 0, s.chars.length))
+    const s = parseParagraph(p, marks)
+    return { head: s.head, runs: runsOf(s, 0, s.chars.length) }
   })
 }
 
-// 本文を幅 width（px）の行に分ける（太字は太字の幅で測る。改行はそのまま行を分ける）
-export function wrapRich(text: string, width: number, font: Font): RichLine[] {
+// 本文を幅 width（px）の行に分ける（太字は太字の幅で測る。改行はそのまま行を分ける）。点・番号の段落は、印の列の幅を除いた幅で折り返し、
+// 1 行目を item、続きを hang の行にする
+export function wrapRich(text: string, width: number, font: Font, marks: RichMarks): RichLine[] {
   return text.split("\n").flatMap(p => {
-    const s = parseParagraph(p)
+    const s = parseParagraph(p, marks)
     const widths = s.chars.map((ch, i) => charWidth(ch, fontOf(font, s.bold[i] as boolean)))
-    return breakParagraph(s.chars, widths, width).map(([a, b]) => plainLine(runsOf(s, a, b)))
+    const room = Math.max(1, width - headWidth(s.head, font))
+    return breakParagraph(s.chars, widths, room).map(([a, b], n): RichLine => {
+      const head: LineHead = s.head.kind === "item" && n > 0 ? { kind: "hang", mark: s.head.mark } : s.head
+      return { head, runs: runsOf(s, a, b) }
+    })
   })
 }
 
-// 本文の段落を空白でつないだ 1 つの並びにする（記号は改行までの中でだけ対にする）
-function joinParagraphs(text: string): Styled {
-  const s: Styled = { chars: [], bold: [], marker: [], color: [] }
+// 本文の段落を空白でつないだ 1 つの並びにする（記号は改行までの中でだけ対にする）。点・番号の段落は、印と空白を字の前に並べる
+function joinParagraphs(text: string, marks: RichMarks): Styled {
+  const s: Styled = { head: PLAIN_HEAD, chars: [], bold: [], marker: [], color: [] }
+  const push = (ch: string) => {
+    s.chars.push(ch)
+    s.bold.push(false)
+    s.marker.push(false)
+    s.color.push(null)
+  }
   text.split("\n").forEach((p, i) => {
-    const one = parseParagraph(p)
-    if (i > 0) {
-      s.chars.push(" ")
-      s.bold.push(false)
-      s.marker.push(false)
-      s.color.push(null)
-    }
+    const one = parseParagraph(p, marks)
+    if (i > 0) push(" ")
+    if (one.head.kind !== "plain") for (const ch of graphemes(`${one.head.mark} `)) push(ch)
     s.chars.push(...one.chars)
     s.bold.push(...one.bold)
     s.marker.push(...one.marker)
@@ -176,15 +224,20 @@ function joinParagraphs(text: string): Styled {
   return s
 }
 
-// 本文の改行を空白にしてつないだ 1 行（幅で切らない）
-export function joinedRich(text: string): RichLine {
-  const s = joinParagraphs(text)
+// 本文の改行を空白にしてつないだ 1 行（幅で切らない。点・番号は印を字の前に並べる）
+export function joinedRich(text: string, marks: RichMarks): RichLine {
+  const s = joinParagraphs(text, marks)
   return plainLine(runsOf(s, 0, s.chars.length))
 }
 
 // 本文を幅 width（px）の 1 行にした物（改行は空白にしてつなぐ。収まらない分は … で切る）と、… で切ったか
-export function oneLineRichTruncated(text: string, width: number, font: Font): { line: RichLine; truncated: boolean } {
-  const s = joinParagraphs(text)
+export function oneLineRichTruncated(
+  text: string,
+  width: number,
+  font: Font,
+  marks: RichMarks,
+): { line: RichLine; truncated: boolean } {
+  const s = joinParagraphs(text, marks)
   const widths = s.chars.map((ch, i) => charWidth(ch, fontOf(font, s.bold[i] as boolean)))
   const lines = breakParagraph(s.chars, widths, width).map(([a, b]) => plainLine(runsOf(s, a, b)))
   return { line: clampRich(lines, 1, width, font)[0] ?? plainLine([]), truncated: lines.length > 1 }
@@ -233,12 +286,27 @@ export function clampRich(lines: readonly RichLine[], max: number, width: number
 export const plainOf = (line: RichLine) => line.runs.map(r => r.text).join("")
 
 // 本文から装飾を外した、ただの文字（改行は残す）
-export const plainText = (text: string): string => parseRich(text).map(plainOf).join("\n")
+export const plainText = (text: string, marks: RichMarks): string => parseRich(text, marks).map(plainOf).join("\n")
 
 // 区切りの並びを、本文の文字列に戻す（parseRich の逆。読み直すと同じ区切りになる）。太字の記号を外に、マーカーの記号をその中に、色の記号を中に書き、
 // 記号と読まれる字の前に \ を置く（読み直して記号にならない字には置かない）
-export function stringifyRich(lines: readonly RichLine[]): string {
-  return lines.map(stringifyLine).join("\n")
+// 点・番号を読む項目（marks が rich-lists）では、item の行の頭に点・番号の記号を書き、ほかの行の頭の点・番号に読める字の前に \ を置く
+export function stringifyRich(lines: readonly RichLine[], marks: RichMarks): string {
+  return lines.map(line => headSource(line.head) + guardedHead(stringifyLine(line), line.head, marks)).join("\n")
+}
+
+// item の行の頭に書く記号（点は「- 」、番号は書いた番号と「. 」）
+const headSource = (head: LineHead): string =>
+  head.kind !== "item" ? "" : head.mark === BULLET_MARK ? "- " : `${head.mark} `
+
+// 印の無い行の字が点・番号の記号に読めるなら、記号をただの字にする \ を置く
+function guardedHead(text: string, head: LineHead, marks: RichMarks): string {
+  if (marks !== "rich-lists" || head.kind === "item") return text
+  if (BULLET_HEAD.test(text)) return `\\${text}`
+  const number = NUMBER_HEAD.exec(text)
+  if (!number) return text
+  const at = (number[1] as string).length
+  return `${text.slice(0, at)}\\${text.slice(at)}`
 }
 
 function stringifyLine(line: RichLine): string {
@@ -290,6 +358,7 @@ function escaped(text: string, colored: boolean): string {
 export function richEdits(
   text: string,
   edits: readonly { start: number; end: number; text: string }[],
+  marks: RichMarks,
 ): { start: number; end: number; text: string }[] | "none" {
   // 外した字の書記素ごとの、外した字の中の頭（UTF-16）と、本文の中の頭と終わり（UTF-16）
   const plainStarts: number[] = []
@@ -301,7 +370,7 @@ export function richEdits(
     const src = graphemes(paragraph)
     const offsets = [0]
     for (const g of src) offsets.push((offsets.at(-1) as number) + g.length)
-    const s = parseParagraph(paragraph)
+    const s = parseParagraph(paragraph, marks)
     s.chars.forEach((ch, k) => {
       const i = s.at?.[k] as number
       plainStarts.push(plain)

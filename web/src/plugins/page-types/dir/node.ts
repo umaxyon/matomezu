@@ -36,12 +36,13 @@ export interface DirFolder {
 export type DirNode = DirFile | DirFolder
 
 // 名前の形
-export const nameText = () => richText("Name.")
+export const nameText = () => richText("Name.", "rich")
 
 // 説明の形（行の右に並べて見せる 1 行）
 export const descriptionText = () =>
   richText(
     "Description, one line drawn to the right of the rows (all descriptions start at the same x; cut with … when the paper is too narrow, hidden when the rows reach 80% of the paper's width).",
+    "rich",
   )
 
 const FileSchema = z.strictObject({

@@ -39,10 +39,7 @@ export const captionBodyLabel = (props: Pick<CaptionBodyProps, "caption" | "body
 
 // キャプションと本文の文字（形の文字。base の textOf）: 装飾を外したキャプションと本文を、改行でつなぐ（空の物は飛ばす）
 export const captionBodyText = (props: Pick<CaptionBodyProps, "caption" | "body">): string =>
-  [props.caption, props.body]
-    .map(plainText)
-    .filter(t => t !== "")
-    .join("\n")
+  [plainText(props.caption, "rich"), plainText(props.body, "rich-lists")].filter(t => t !== "").join("\n")
 
 // キャプションと本文が空か（キャプションも本文も無い。空白だけの文字は空とは見ない。描く側もそう見る）
 export const captionBodyEmpty = (props: Pick<CaptionBodyProps, "caption" | "body">): boolean =>
@@ -108,14 +105,14 @@ export function captionBodyLayout(
   if (props.body === "") return { body: [], rule, column, height: head }
   const fits = Math.floor((maxH - head) / L.line)
   if (fits <= 0) return { body: [], rule, column, height: head }
-  const body = clampRich(wrapRich(props.body, column.w, L.body), fits, column.w, L.body)
+  const body = clampRich(wrapRich(props.body, column.w, L.body, "rich-lists"), fits, column.w, L.body)
   return { body, rule: props.rule, column, height: BLOCK_CAPTION + bodyHeight(body.length, props.rule) }
 }
 
 // 本文を全部出したとき（maxLines があれば、本文をその行数までにしたとき）のキャプションと本文の高さ（中の幅 inner で折り返す。区切り線は本文が無くても数える）
 export function captionBodyHeight(props: CaptionBodyProps, inner: number, least: number, maxLines = Infinity): number {
   if (props.body === "") return BLOCK_CAPTION + (props.rule ? BLOCK_RULE : 0)
-  const lines = wrapRich(props.body, bodyColumn(props, inner, least).w, L.body).length
+  const lines = wrapRich(props.body, bodyColumn(props, inner, least).w, L.body, "rich-lists").length
   return BLOCK_CAPTION + bodyHeight(Math.min(lines, maxLines), props.rule)
 }
 
@@ -127,6 +124,6 @@ export function captionBodyTruncated(
   maxH: number,
 ): { caption: boolean; body: boolean } {
   const laid = captionBodyLayout(props, inner, least, maxH)
-  const all = props.body === "" ? 0 : wrapRich(props.body, laid.column.w, L.body).length
+  const all = props.body === "" ? 0 : wrapRich(props.body, laid.column.w, L.body, "rich-lists").length
   return { caption: props.caption !== "" && captionTruncated(props.caption, inner), body: all > laid.body.length }
 }
