@@ -680,6 +680,7 @@ export {
   slideAiPlaced,
   slideMinOf,
   slideOffsetOf,
+  slidePlaceSize,
   slideResized,
   slideScaleOf,
   slideTooSmall,

@@ -78,6 +78,8 @@ test("withContent なら中身ごと拡大し（拡大率が幅の倍率で変�
   const sized = slideScaleOf(s.catalog, s.shape(id))
   if (sized === NO_SIZE) throw new Error("no size")
   expect(sized.drawn.w).toBeCloseTo(200)
+  // 書き換えてもフィールドの並びは変わらない
+  expect(Object.keys(s.shape(id))).toEqual(["id", "x", "y", "item", "w", "h", "scale", "props"])
 })
 
 test("枠を変えて、描く大きさがアイテムの一番小さい大きさより小さくなるなら断る", () => {

@@ -338,6 +338,7 @@ export {
   slideAiTruncated,
   slideMinOf,
   slideOffsetOf,
+  slidePlaceSize,
   slideResized,
   slideScaleOf,
   slideTooSmall,
