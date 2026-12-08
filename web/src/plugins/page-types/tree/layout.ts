@@ -192,7 +192,7 @@ export function rootBox(
   if (!root.showBody || !root.body) return head
   const chars = sizeRule(size).chars ?? BODY_GROWS_AT
   const max = textWidth(FULL_WIDTH.repeat(chars), BODY_FONT)
-  const body = wrapRich(root.body, max, BODY_FONT, "rich-lists")
+  const body = wrapRich(root.body, max, BODY_FONT, "rich-heads")
   const widest = Math.max(...body.map(l => richWidth(l, BODY_FONT)))
   return {
     w: Math.max(head.w, Math.ceil(Math.min(max, widest)) + TEXT_LOOK.padX * 2),

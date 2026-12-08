@@ -30,11 +30,11 @@ import {
   textOf,
 } from "./edit"
 import { bindTextTarget, newTextTargetKey, type TextTarget } from "./focus"
-import { MARKER_BACKGROUND } from "./marker"
+import { MARKER_BACKGROUND, markerVars } from "./marker"
 import styles from "./RichInput.module.css"
 import { NEWLINE_MARK, type RichMarks } from "./rich"
 import { textColorVarName, textColorVars } from "./text-colors"
-import { useTextColors } from "./use-text-colors"
+import { useMarkerColor, useTextColors } from "./use-text-colors"
 
 // 変換中の字が無いときの値（変換中の字はどんな文字列にもなるので、文字列でない定数）
 export const NOT_COMPOSING: unique symbol = Symbol("not composing")
@@ -82,7 +82,7 @@ export function RichInput({
   onChange: (text: string) => void
   onCompose?: (text: string | typeof NOT_COMPOSING) => void // 変換中の字（確定する前）。変換を終えたら NOT_COMPOSING
   multiline: boolean
-  marks: RichMarks // 読む文字の装飾（点・番号を読む本文は rich-lists。行の頭の記号は字のまま見せる）
+  marks: RichMarks // 読む文字の装飾（点・番号を読む本文は rich-heads。行の頭の記号は字のまま見せる）
   newlineMarks?: boolean // 1 行でも字の改行を残し、↵ の印で見せる
   keepsPastedNewlines?: boolean // 1 行でも、貼り付けた改行を空白にせずに残す（newlineMarks の入力Formで、印にして見せる）
   maxLength?: number
@@ -103,6 +103,7 @@ export function RichInput({
 }) {
   const el = useRef<HTMLDivElement>(null)
   const colors = useTextColors()
+  const marker = useMarkerColor()
   const emitted = useRef<string | null>(null) // 最後に描いた・渡した本文
   const chars = useRef<StyledChar[]>([])
   const before = useRef<Selection>({ start: 0, end: 0 }) // 書き換える前の範囲（超えて取り消すときに戻す）
@@ -360,7 +361,12 @@ export function RichInput({
         spellCheck={false}
         className={className === undefined ? styles.input : `${styles.input} ${className}`}
         data-placeholder={placeholder}
-        style={{ whiteSpace: multiline ? "pre-wrap" : "pre", ...(colors ? textColorVars(colors) : {}), ...style }}
+        style={{
+          whiteSpace: multiline ? "pre-wrap" : "pre",
+          ...(colors ? textColorVars(colors) : {}),
+          ...(marker ? markerVars(marker) : {}),
+          ...style,
+        }}
         onKeyDown={e => {
           // 元に戻す・やり直しは自前の履歴で、修飾キー Mod（Mac は Cmd、ほかは Ctrl）と Z・Y で（描き直した字の並びはブラウザの履歴に無い）。
           // Mod でない側（Mac の Ctrl）と Z・Y は、ブラウザの取り消しを動かさないよう止めるだけ

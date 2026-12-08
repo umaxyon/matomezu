@@ -42,6 +42,7 @@ export { TEXT_COLORS } from "./colors"
 export type { Decoration } from "./edit"
 export { EMOJI_SET, EMOJI_SET_NOTO, USER_EMOJI_SET } from "./emoji-set"
 export { emojiFileName, emojiGlyph, graphemes, mayHaveEmoji } from "./graphemes"
+export { markerColorOf, markerVars, THEME_MARKER_COLOR_CHECK } from "./marker"
 export {
   clampRich,
   EMPTY_LINE,

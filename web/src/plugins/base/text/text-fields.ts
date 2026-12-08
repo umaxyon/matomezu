@@ -24,18 +24,18 @@ export const TEXT_LOOK = {
 } as const
 
 // 文字の装飾を読む文字の形（何の文字かを lead に書き、読む装飾 marks の書き方を AI に見せる。文字の装飾を読む所が共に使う）。
-// marks が rich-lists なら、行頭の点・番号も読む（何行も書ける本文）
+// marks が rich-heads なら、行頭の点・番号も読む（何行も書ける本文）
 export const richText = (lead: string, marks: RichMarks) =>
   z
     .string()
     .describe(
-      marks === "rich-lists"
+      marks === "rich-heads"
         ? `${lead} **bold** makes it bold, ==marked== draws a marker under it and {name:text} colors it with a text color (name from textColors, such as {warn:text}); a line that starts with "- " is a bullet and one that starts with a number, a period and a space (such as "1. ") is numbered, drawn with the number as written (one level, no nesting). Unpaired marks stay as they are, and a \\ before *, =, {, } or \\ keeps that character as it is, as does "\\- " or "1\\. " at the start of a line. Other Markdown (headings, tables, links) is not read: it shows as written`
         : `${lead} **bold** makes it bold, ==marked== draws a marker under it and {name:text} colors it with a text color (name from textColors, such as {warn:text}); unpaired marks stay as they are, and a \\ before *, =, {, } or \\ keeps that character as it is. Other Markdown (headings, lists, tables, links) is not read: it shows as written`,
     )
 
 // 本文の形（本文を持つ形とページのタイプが共に使う）
-export const bodyText = () => richText("Text with line breaks.", "rich-lists").max(BODY_MAX)
+export const bodyText = () => richText("Text with line breaks.", "rich-heads").max(BODY_MAX)
 
 // 文字の項目の形（既定を付ける前）。使う側が既定を付ける（キャプションの寄せの既定は形ごとに違う）
 const textFields = () => ({

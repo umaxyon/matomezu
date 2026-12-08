@@ -7,7 +7,7 @@ import { NO_PAGE } from "../../../core/stage"
 import { useCatalog } from "../../../ui/store-context"
 import { tokenScopeOf } from "../../../ui/theme-vars"
 import { useShownPage } from "../../../ui/view-hooks"
-import { textColorVars } from "../text"
+import { markerColorOf, markerVars, textColorVars } from "../text"
 import { useTextColors } from "../text/use-text-colors"
 import { usePageThemeVars } from "./use-page-theme-vars"
 
@@ -28,7 +28,9 @@ export function usePageLookStyle(): CSSProperties {
     () =>
       ({
         ...(colors ? { ...theme, ...textColorVars(colors), ...SEARCH_LOOK } : {}),
-        ...(type === undefined ? {} : tokenScopeOf(catalog, type)),
+        ...(type === undefined
+          ? {}
+          : { ...markerVars(markerColorOf(catalog, { type })), ...tokenScopeOf(catalog, type) }),
       }) as CSSProperties,
     [theme, colors, catalog, type],
   )

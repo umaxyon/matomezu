@@ -2,7 +2,7 @@
 // 対にならない記号・閉じていない記号は、ただの文字。色の id が機能台帳に無くても記号は外し、色を付けずに描く（プラグインを外しても文字は読める）。
 // 色の中に色は入れられない（中の { はただの文字）。太字・マーカー・色は重ねられる。記号は段落（改行まで）の中でだけ対にする。
 // 記号の字（* = { } と \）の前に \ を置くと、その字はただの文字（\ は描かない）。ほかの字の前の \ はただの文字。
-// 行頭の点・番号を読む項目（marks が rich-lists）では、段落の頭の「- 」を点（•）、「1. 」（数字とピリオドと空白）を番号（書いたままの 1.）にし、
+// 行頭の点・番号を読む項目（marks が rich-heads）では、段落の頭の「- 」を点（•）、「1. 」（数字とピリオドと空白）を番号（書いたままの 1.）にし、
 // 折り返した行は字の頭をそろえる。点・番号の記号はただの字に数えない。頭の「\- 」「1\. 」の \ は、その記号をただの字にする（\ は描かない）。
 // 太字の字は太字の幅で測って折り返す（text.ts）。HTML としては描かず、描く側が区切り（Run）ごとに文字として描く
 import { splitId } from "../../../core/names"
@@ -17,8 +17,8 @@ export interface Run {
   marker: boolean
   color: string | null
 }
-// 文字の項目が読む装飾: rich は太字・マーカー・色、rich-lists はそれに加えて行頭の点・番号（何行も書ける本文が読む）
-export type RichMarks = "rich" | "rich-lists"
+// 文字の項目が読む装飾: rich は太字・マーカー・色、rich-heads はそれに加えて行頭の点・番号（何行も書ける本文が読む）
+export type RichMarks = "rich" | "rich-heads"
 
 // 行の頭: plain は印の無い行。item は行頭の点・番号の段落の 1 行目で、mark（描く印）を字の前の列に描く。
 // hang はその段落の折り返した続きの行で、印は描かず、字の頭を item の字の頭にそろえる
@@ -75,7 +75,7 @@ interface Mark {
 
 // 段落の頭: 点・番号の記号（head）か、記号をただの字にする \（escape）と、そのあと装飾の記号を探し始める字の位置
 function headOf(text: string, marks: RichMarks): { head: LineHead; mark: Mark | null; from: number } {
-  if (marks === "rich-lists") {
+  if (marks === "rich-heads") {
     const number = NUMBER_HEAD.exec(text)
     if (BULLET_HEAD.test(text))
       return { head: { kind: "item", mark: BULLET_MARK }, mark: { at: 0, len: 2, kind: "head" }, from: 2 }
@@ -290,7 +290,7 @@ export const plainText = (text: string, marks: RichMarks): string => parseRich(t
 
 // 区切りの並びを、本文の文字列に戻す（parseRich の逆。読み直すと同じ区切りになる）。太字の記号を外に、マーカーの記号をその中に、色の記号を中に書き、
 // 記号と読まれる字の前に \ を置く（読み直して記号にならない字には置かない）
-// 点・番号を読む項目（marks が rich-lists）では、item の行の頭に点・番号の記号を書き、ほかの行の頭の点・番号に読める字の前に \ を置く
+// 点・番号を読む項目（marks が rich-heads）では、item の行の頭に点・番号の記号を書き、ほかの行の頭の点・番号に読める字の前に \ を置く
 export function stringifyRich(lines: readonly RichLine[], marks: RichMarks): string {
   return lines.map(line => headSource(line.head) + guardedHead(stringifyLine(line), line.head, marks)).join("\n")
 }
@@ -301,7 +301,7 @@ const headSource = (head: LineHead): string =>
 
 // 印の無い行の字が点・番号の記号に読めるなら、記号をただの字にする \ を置く
 function guardedHead(text: string, head: LineHead, marks: RichMarks): string {
-  if (marks !== "rich-lists" || head.kind === "item") return text
+  if (marks !== "rich-heads" || head.kind === "item") return text
   const at = headEscapeAt(text)
   return at < 0 ? text : `${text.slice(0, at)}\\${text.slice(at)}`
 }
@@ -314,13 +314,13 @@ export function headEscapeAt(text: string): number {
 }
 
 // 字 text の頭にある、点・番号の記号（head。その字数 len）か、記号をただの字にする \（escape。その位置 at）。
-// 見たまま書く入力Form は、点・番号を読む本文（rich-lists）の頭の記号を字のまま見せ、本文に戻すときにこれで読み分ける
+// 見たまま書く入力Form は、点・番号を読む本文（rich-heads）の頭の記号を字のまま見せ、本文に戻すときにこれで読み分ける
 export type SourceHead =
   | { kind: "head"; head: LineHead; len: number }
   | { kind: "escape"; at: number }
   | { kind: "none" }
 export function sourceHeadOf(text: string): SourceHead {
-  const lead = headOf(text, "rich-lists")
+  const lead = headOf(text, "rich-heads")
   if (lead.mark?.kind === "head") return { kind: "head", head: lead.head, len: lead.mark.len }
   if (lead.mark?.kind === "escape") return { kind: "escape", at: lead.mark.at }
   return { kind: "none" }

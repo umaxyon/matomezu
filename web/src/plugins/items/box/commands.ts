@@ -12,7 +12,7 @@ const ITEM_UPDATE = "@matomezu/paper:item-update"
 
 // 本文 text の字の全部に装飾 d を付けた本文。全部にもう付いていれば外す（太字・マーカー・同じ色）。違う色なら替える（装飾のボックスで範囲に付けるのと同じ）
 export function decoratedAll(text: string, d: Decoration): string {
-  const lines = parseRich(text, "rich-lists")
+  const lines = parseRich(text, "rich-heads")
   const runs = lines.flatMap(line => line.runs).filter(r => r.text !== "")
   if (runs.length === 0) return text
   const to =
@@ -23,7 +23,7 @@ export function decoratedAll(text: string, d: Decoration): string {
         : { color: d.color !== null && runs.every(r => r.color === d.color) ? null : d.color }
   return stringifyRich(
     lines.map(line => ({ ...line, runs: line.runs.map(r => ({ ...r, ...to })) })),
-    "rich-lists",
+    "rich-heads",
   )
 }
 

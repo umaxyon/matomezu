@@ -250,7 +250,7 @@ export const DATA = kit.defineShape({
   search: {
     piecesOf: data => [
       { piece: "caption", text: data.props.caption, marks: "rich" as const },
-      { piece: "body", text: data.props.body, marks: "rich-lists" as const },
+      { piece: "body", text: data.props.body, marks: "rich-heads" as const },
       ...(data.table?.columns ?? []).map(c => ({ piece: `column/${c.id}`, text: c.name, marks: "none" as const })),
       ...(data.table?.rows ?? []).flatMap(r =>
         r.cells.map((cell, i) => ({

@@ -145,7 +145,7 @@ export const TEXT_FRAME = kit.defineShape({
   labelOf: item => item.props.text, // 名前は、書いた文字（文字の装飾を読む。base の labelOf）
   // 文字枠の文字は、書いた文字（文字の装飾を読む。base の検索。base の textOf もこれから作る）
   search: {
-    piecesOf: item => [{ piece: "text", text: item.props.text, marks: "rich-lists" as const }],
+    piecesOf: item => [{ piece: "text", text: item.props.text, marks: "rich-heads" as const }],
     props: ["text"],
   },
 })
