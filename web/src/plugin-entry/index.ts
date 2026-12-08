@@ -315,6 +315,7 @@ export {
   settingValue,
   settleChildren,
   shapeDefOf,
+  shapeDialogsOf,
   shapePropsArgsShape,
   shapesText,
   shapeThemeFits,

@@ -29,10 +29,11 @@ func TestReadImage(t *testing.T) {
 		t.Errorf("svg = %v", content)
 	}
 	for page, want := range map[string]string{
-		"doc":         "no-image: the page shows no image",
 		"none":        "no-page: there is no page none you can read",
-		"unsure":      "no-image: the page's image cannot be found",
-		"several":     "no-image: the page's image cannot be found",
+		"no-asset":    "no-image: the page's image cannot be found",
+		"no-browser":  "no-browser: there is no Chrome or Edge on this computer to draw the page with; tell the user to install Microsoft Edge or Google Chrome",
+		"cannot-draw": "cannot-draw: the page cannot be drawn (its kind of page does not draw as it prints, or a plugin it needs cannot be added)",
+		"not-drawn":   "not-drawn: the drawing did not finish; try again later",
 		"too-large":   "too-large: the image is too large to open",
 		"cannot-read": "cannot-read: the image cannot be opened to make it smaller",
 		"long-svg":    "too-large: the SVG is over 60000 characters",
@@ -65,6 +66,25 @@ func TestReadImageByAsset(t *testing.T) {
 	} {
 		content, failed := readImageWith(t, args)
 		if failed || len(content) != 1 || content[0].(map[string]any)["text"] != want {
+			t.Errorf("%s = %v (%v)", args, content, failed)
+		}
+	}
+}
+
+// 描くページは area（ページの座標）と scale で一部だけを大きく見られる。引数が違えば・大きすぎれば、常駐に頼まずに断る
+func TestReadImageArea(t *testing.T) {
+	for args, want := range map[string]string{
+		`{"page":"doc","area":{"x":10,"y":20.5,"w":100,"h":50},"scale":2}`: `{"height":100,"mime":"image/png","sent":{"height":100,"width":200},"width":200}`,
+		`{"page":"doc","area":{"x":0,"y":0,"w":10,"h":10}}`:                `{"height":100,"mime":"image/png","sent":{"height":100,"width":200},"width":200}`,
+		`{"page":"doc","scale":2}`:                                         "bad-args: scale goes with area",
+		`{"image":"a1","area":{"x":0,"y":0,"w":10,"h":10}}`:                "bad-args: area and scale go with page, not with image",
+		`{"page":"doc","area":{"x":0,"y":0,"w":0,"h":10}}`:                 "bad-args: area's w and h must be more than 0",
+		`{"page":"doc","area":{"x":0,"y":0,"w":10,"h":10},"scale":0}`:      "bad-args: scale must be more than 0",
+		`{"page":"doc","area":{"x":0,"y":0,"w":10,"h":10},"scale":5}`:      "bad-args: scale must be at most 4",
+		`{"page":"doc","area":{"x":0,"y":0,"w":800,"h":10},"scale":2}`:     "too-large: area × scale is over 1568 pixels wide or high: cut a smaller part or lower scale",
+	} {
+		content, failed := readImageWith(t, args)
+		if failed || len(content) == 0 || content[0].(map[string]any)["text"] != want {
 			t.Errorf("%s = %v (%v)", args, content, failed)
 		}
 	}
