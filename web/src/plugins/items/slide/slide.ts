@@ -4,7 +4,7 @@
 // 線の点は、枠（幅と高さ）の中の割合（0 から 1）で持つ。枠を拡大すれば線も一緒に拡大する。
 // 角度（rotation）は、描画シェイプのどれもが持つ
 import { z } from "zod"
-import { ColorSchema, type MinimapMark, richText } from "../../base"
+import { bodyText, ColorSchema, type MinimapMark } from "../../base"
 import { kit } from "./kit"
 
 // slide に置ける形・slide の上で回せる形のケイパビリティ
@@ -49,7 +49,7 @@ const STROKE = {
 }
 
 export const TextFrameProps = z.strictObject({
-  text: richText("Text with line breaks, drawn in normal weight.", "rich-lists").max(2000),
+  text: bodyText(),
   fontSize: z.number().min(1).max(1000).optional().describe("Text size in pixels. Without it, 24"),
   align: z.enum(["left", "center", "right"]).optional().describe("Without it, left"),
   color: ColorSchema.optional().describe("Text color. Without it, the text color of the theme"),
