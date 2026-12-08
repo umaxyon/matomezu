@@ -14,8 +14,9 @@ import {
 import { SLIDE_SET } from "../commands"
 import { kit } from "../kit"
 import { fittedRect, rotationOf } from "../rect"
+import { TextBoxShape } from "../SlideItemViews"
 import { SLIDE_TEXT_KEY_SCOPE } from "../scope"
-import { DEFAULT_FONT_SIZE, TEXT_FRAME, TEXT_LINE_HEIGHT } from "../slide"
+import { DEFAULT_FONT_SIZE, TEXT_FRAME, TEXT_LINE_HEIGHT, textBoxInset } from "../slide"
 import face from "../TextFace.module.css"
 import { textFitSize, wrapsIn } from "../text-fit"
 import { SlideShapeContent, useSlideItemView } from "./item-view"
@@ -93,25 +94,31 @@ function TextEditor({
   const last = useRef<{ w: number; h: number }>({ w: base.current.w, h: base.current.h })
   const size = props.fontSize ?? DEFAULT_FONT_SIZE
   const style = {
+    position: "relative" as const, // 箱の絵より上に重ねる
+    padding: textBoxInset(props),
     fontSize: size,
     lineHeight: TEXT_LINE_HEIGHT,
     textAlign: props.align ?? "left",
     whiteSpace: wraps === true ? ("pre-wrap" as const) : ("pre" as const),
   }
-  // biome-ignore lint/correctness/useExhaustiveDependencies: text が変わるたびと、折り返す枠かが決まったときに寄せる
+  // 今の字に寄せた枠の大きさ（文字を変えるまでと、折り返す枠かを測る前は、始めの大きさ）
+  const fit =
+    wraps === null || text === first.current
+      ? { w: base.current.w, h: base.current.h }
+      : textFitSize(text, props, wraps ? base.current.w : null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 寄せた大きさが変わったときと、折り返す枠かが決まったときに寄せる
   useLayoutEffect(() => {
     if (wraps === null) {
-      setWraps(wrapsIn(text, size, base.current.w))
+      setWraps(wrapsIn(text, props, base.current.w))
       return
     }
-    if (text === first.current) return
-    const fit = textFitSize(text, size, wraps ? base.current.w : null)
     if (fit.w === last.current.w && fit.h === last.current.h) return
     last.current = fit
     onGrow(fittedRect(base.current, rotation, fit))
-  }, [text, wraps])
+  }, [fit.w, fit.h, wraps])
   return (
     <>
+      {props.box && <TextBoxShape look={{ ...props, box: props.box }} size={fit} />}
       <RichBar target={editor} className={styles.editorBar} />
       <RichInput
         marks="rich-heads"

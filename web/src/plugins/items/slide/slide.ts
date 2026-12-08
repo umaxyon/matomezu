@@ -4,7 +4,16 @@
 // 線の点は、枠（幅と高さ）の中の割合（0 から 1）で持つ。枠を拡大すれば線も一緒に拡大する。
 // 角度（rotation）は、描画シェイプのどれもが持つ
 import { z } from "zod"
-import { bodyText, ColorSchema, type MinimapMark } from "../../base"
+import type { Size } from "../../../plugin-api"
+import {
+  bodyText,
+  ColorSchema,
+  type MinimapMark,
+  OUTLINE_RULES,
+  type Outline,
+  type OutlineForm,
+  outlineMinimapMark,
+} from "../../base"
 import { kit } from "./kit"
 
 // slide に置ける形・slide の上で回せる形のケイパビリティ
@@ -32,6 +41,9 @@ const FRAME = {
 // 枠の中の点（枠の左上が 0, 0、右下が 1, 1）
 const PointSchema = z.strictObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) })
 
+// 文字枠の文字の大きさ（px）の既定
+export const DEFAULT_FONT_SIZE = 24
+
 // 線・楕円・長方形の枠の太さ（px）の既定と上限
 export const DEFAULT_STROKE_WIDTH = 1
 export const MAX_STROKE_WIDTH = 200
@@ -48,11 +60,72 @@ const STROKE = {
   dash: z.enum(["solid", "dashed"]).optional().describe("Without it, solid"),
 }
 
+// 枠の色が「枠なし」を表す値（未設定は、文字色の枠）
+export const NO_OUTLINE = "none"
+
+// 塗り・枠の色・枠の太さ（楕円・長方形と、文字枠の箱）
+const FIGURE_PAINT = {
+  fill: ColorSchema.optional().describe("Fill color. Without it, no fill"),
+  stroke: z
+    .union([ColorSchema, z.literal(NO_OUTLINE)])
+    .optional()
+    .describe(`Outline color, or "${NO_OUTLINE}" for no outline. Without it, the text color`),
+  width: z
+    .number()
+    .min(0)
+    .max(MAX_STROKE_WIDTH)
+    .optional()
+    .describe(`Outline width in pixels (0 for none). Without it, ${DEFAULT_STROKE_WIDTH}`),
+}
+
+// 楕円と長方形の項目（塗り・枠の色・枠の太さ）
+export const FigureProps = z.strictObject({ ...FIGURE_PAINT, ...FRAME })
+export type FigurePaint = Pick<z.output<typeof FigureProps>, keyof typeof FIGURE_PAINT>
+
+// 文字枠の箱の外形（base の外形の表の一部）
+export const TEXT_BOX_FORMS = ["rect", "rounded"] as const satisfies readonly OutlineForm[]
+
+// 文字枠の箱: 字の周りの外形・塗り・枠。余白は外形と字の大きさで決まる（text-fit.ts の textBoxInset）
+export const TextBoxSchema = z.strictObject({
+  form: z
+    .enum(TEXT_BOX_FORMS)
+    .optional()
+    .describe("The box's outline form: rect, or rounded corners. Without it, rect"),
+  ...FIGURE_PAINT,
+})
+export type TextBox = z.output<typeof TextBoxSchema>
+
+// 文字枠の、字の置き方を決める項目
+export interface TextLook {
+  fontSize?: number
+  box?: TextBox
+}
+
+// 箱の余白と角丸の丸み（字の大きさに対する倍率）。角のつまみで文字枠を広げると字の大きさと一緒に広がる
+const BOX_PAD = 0.5
+
+// 箱の枠の太さ（枠を描かなければ 0）
+export const boxStrokeWidth = (box: TextBox): number =>
+  box.stroke === NO_OUTLINE ? 0 : (box.width ?? DEFAULT_STROKE_WIDTH)
+
+// 箱の余白（角丸の丸みも同じ）
+export const textBoxPad = (look: TextLook): number => (look.box ? (look.fontSize ?? DEFAULT_FONT_SIZE) * BOX_PAD : 0)
+
+// 字を置く所の、文字枠の端からの空き（箱が無ければ 0。箱は余白と枠の太さ）。描く・書く・寄せる・折り返しを測る所が使う
+export const textBoxInset = (look: TextLook): number => (look.box ? textBoxPad(look) + boxStrokeWidth(look.box) : 0)
+
+// 箱の輪郭（大きさ size の文字枠いっぱい）
+export const textBoxOutline = (look: TextLook & { box: TextBox }, size: Size): Outline =>
+  OUTLINE_RULES[look.box.form ?? "rect"].outline(size, textBoxPad(look))
+
 export const TextFrameProps = z.strictObject({
   text: bodyText(),
   fontSize: z.number().min(1).max(1000).optional().describe("Text size in pixels. Without it, 24"),
   align: z.enum(["left", "center", "right"]).optional().describe("Without it, left"),
   color: ColorSchema.optional().describe("Text color. Without it, the text color of the theme"),
+  box: TextBoxSchema.optional().describe(
+    "A box drawn around the text, with a margin that follows the text size. Without it, no box. To change one of its fields, send the whole box",
+  ),
   ...FRAME,
 })
 
@@ -67,25 +140,6 @@ export const StraightLineProps = z.strictObject({
   to: PointSchema.optional().describe("End, as a fraction of the frame. Without it, the bottom-right corner"),
   endHead: z.enum(["none", "arrow"]).optional().describe("A head at the end. Without it, none"),
   ...STROKE,
-  ...FRAME,
-})
-
-// 枠の色が「枠なし」を表す値（未設定は、文字色の枠）
-export const NO_OUTLINE = "none"
-
-// 楕円と長方形の項目（塗り・枠の色・枠の太さ）
-export const FigureProps = z.strictObject({
-  fill: ColorSchema.optional().describe("Fill color. Without it, no fill"),
-  stroke: z
-    .union([ColorSchema, z.literal(NO_OUTLINE)])
-    .optional()
-    .describe(`Outline color, or "${NO_OUTLINE}" for no outline. Without it, the text color`),
-  width: z
-    .number()
-    .min(0)
-    .max(MAX_STROKE_WIDTH)
-    .optional()
-    .describe(`Outline width in pixels (0 for none). Without it, ${DEFAULT_STROKE_WIDTH}`),
   ...FRAME,
 })
 
@@ -117,9 +171,6 @@ export function movedLineProps(kind: string, points: readonly FractionPoint[]): 
   return { ...linePropsOf(kind, points), rotation: null }
 }
 
-// 文字枠の文字の大きさ（px）の既定
-export const DEFAULT_FONT_SIZE = 24
-
 // 文字枠の行の高さ（文字の大きさに対する倍率）。文字枠の絵と書き換えの入力、置くときの大きさが同じ値を使う
 export const TEXT_LINE_HEIGHT = 1.3
 // 文字が空の文字枠の幅（px）: 1 文字より狭く、カーソルが 3 つ並ぶくらい。文字を打つと文字の幅に寄る
@@ -142,6 +193,9 @@ export const TEXT_FRAME = kit.defineShape({
   tokens: [],
   size: TEXT_FRAME_SIZE,
   min: MIN,
+  // ミニマップには箱のある文字枠だけを、箱の外形で描く
+  minimap: (item, r): MinimapMark[] =>
+    item.props.box ? [outlineMinimapMark(textBoxOutline({ ...item.props, box: item.props.box }, r), r)] : [],
   labelOf: item => item.props.text, // 名前は、書いた文字（文字の装飾を読む。base の labelOf）
   // 文字枠の文字は、書いた文字（文字の装飾を読む。base の検索。base の textOf もこれから作る）
   search: {
