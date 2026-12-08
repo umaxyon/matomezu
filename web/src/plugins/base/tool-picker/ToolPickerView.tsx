@@ -13,7 +13,7 @@ import { useShallow } from "zustand/react/shallow"
 import type { ToolId } from "../../../core/catalog"
 import type { Point } from "../../../core/geom"
 import { NO_STAGE } from "../../../core/stage"
-import { NO_TOOL, toolDef, toolsIn } from "../../../core/tools"
+import { NO_TOOL, toolDef } from "../../../core/tools"
 import { bookScreenCurrent, screenOf, shownScreens, stageIn } from "../../../core/window"
 import { commandDef, pickerOpenableAt } from "../../../store/commands"
 import { openedAt } from "../../../store/dialogs"
@@ -35,6 +35,7 @@ import {
   useStoreActions,
   useUiCatalog,
 } from "../../../ui/store-context"
+import { useShownToolsAt } from "../../../ui/tool-place"
 import { useUserSetting } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { MINIMAP_SIZE } from "../minimap/geometry"
@@ -201,7 +202,9 @@ function Picker({ last }: { last: { current: Point | null } }) {
   const toolIcons = useUiCatalog().toolIcons
   const set = useMatomezuState(s => (place ? pickerToolSetAt(catalog, s, place) : null))
   const current = useMatomezuState(s => (place ? toolAt(catalog, controlCenter, s, place, actor) : null)) ?? NO_TOOL
-  const picks: readonly ToolId[] = set ? toolsIn(catalog, set) : []
+  // 出す道具（その所には無い道具を除く）と、そのうち組が自分で並べた道具の数
+  const shownTools = useShownToolsAt((set && place) || null)
+  const picks = shownTools.tools
   // 使えない道具（ステージなら開いているページで、スクリーンなら道具を問うレコードで、行うアクションをどれも認可ステップに止められる）。並びを文字で比べて、変わったときだけ描き直す
   const unusable = useMatomezuState(s => {
     if (!place) return ""
@@ -232,8 +235,7 @@ function Picker({ last }: { last: { current: Point | null } }) {
     // ミニマップは道具と一緒に出す（道具を並べない所では出さない）
     const card = picks.length > 0 && opened && minimapShown(catalog, opened, told) ? MAP_CARD : NO_MAP
     const view = { w: window.innerWidth, h: window.innerHeight }
-    // 組が自分で並べた道具の数（残りは joins で入った道具）
-    const tools = { n: picks.length, own: (set ? catalog.ownTools.get(set) : undefined) ?? picks.length }
+    const tools = { n: picks.length, own: shownTools.own }
     return { at, layout: pickerLayout(at, tools, buttons.length, card, view) }
   }, [place])
 

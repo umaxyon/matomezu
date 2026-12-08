@@ -7,12 +7,13 @@
 
 import { useEffect, useRef } from "react"
 import type { ToolId } from "../../../core/catalog"
-import { toolDef, toolsIn } from "../../../core/tools"
+import { toolDef } from "../../../core/tools"
 import { toolAt, toolSetAt, toolUsableAt } from "../../../store/tools-at"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { useAt } from "../../../ui/scope"
 import { useActor, useCatalog, useControlCenter, useMatomezuState, useUiCatalog } from "../../../ui/store-context"
+import { useShownToolsAt } from "../../../ui/tool-place"
 import { kit } from "../kit"
 import { Tip } from "../utils/Tip"
 import { TOOL_NEXT } from "."
@@ -55,7 +56,8 @@ export function ToolSwitch({
   const toolIcons = useUiCatalog().toolIcons
   const at = useAt()
   const set = useMatomezuState(s => (at === null ? null : toolSetAt(catalog, s, at)))
-  const order: readonly ToolId[] = set ? toolsIn(catalog, set) : []
+  // 出す道具（その所には無い道具を除く）
+  const order = useShownToolsAt(at).tools
   // 使える道具が無ければ、組の最初の道具を見せる
   const now = useMatomezuState(s => (at === null ? null : toolAt(catalog, controlCenter, s, at, actor)))
   const tool = now ?? order[0] ?? null
@@ -63,9 +65,7 @@ export function ToolSwitch({
   const unusable = useMatomezuState(s => {
     if (at === null || !set) return ""
     const usable = toolUsableAt(catalog, controlCenter, s, at, actor)
-    return toolsIn(catalog, set)
-      .filter(id => !usable(id))
-      .join("\n")
+    return order.filter(id => !usable(id)).join("\n")
   }).split("\n")
   const ring = order.length > 2
   const icons = useRef<(HTMLSpanElement | null)[]>([])
