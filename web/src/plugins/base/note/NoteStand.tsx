@@ -5,7 +5,7 @@
 // 管理者経由は、宛先の管理者の 1 行と、ワンタッチ操作の管理者への伝言のボタン（押すとその文言の伝言を管理者へ付ける）。
 // 個別指示は、レコードへのワンタッチ操作のボタン、送り先（ワークルームの鳥と名前の縦の並び。空室・管理者・ワンタッチ操作の印を添える。SHOWN_ROWS 行より多ければ並びの中で送り、
 // 選んだ行が見えるように開く）、選んだ送り先へのワンタッチ操作のボタン（QuickTabs.tsx）。
-// その下に、どちらのタブでも、文のテキストForm、「読んだら消す」（開いたときはオン。文を書くと押せる）、「示す」（文が空の間だけ押せ、マークを付ける）と「伝言」（文を書くと押せ、伝言を付ける。Mod+Enter と同じコマンド note-send）を並べる。
+// その下に、どちらのタブでも、文のテキストForm、「読んだら消す」（開いたときはオン。文を書くと押せる）、「示す」（文が空か、四角で囲んだ字の引用のままの間だけ押せ、マークを付ける）と「伝言」（文を書くと押せ、伝言を付ける。Mod+Enter と同じコマンド note-send）を並べる。
 // 送り先が空室か、管理者経由で管理者がいなければ、理由を出し、示すも伝言も押せない。
 // 選んでいる送り先の鳥が、付ける先の最後の 1 つへ飛んできて上の辺を歩く（選び直すと前の鳥は消えて新しい鳥が飛んでくる。降りた送り先は landed に覚え、ほかのページから戻っても飛ばない）。
 // 「示す」で付けたマークは、その鳥が降りた所から歩く。「伝言」で付けたときと閉じたときは消える。
@@ -232,6 +232,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
   const latest = useRef(stand)
   latest.current = stand
   const written = text.trim() !== "" || images.length > 0
+  const pointable = !written || (images.length === 0 && text === stand.quote) // 文が空か、囲んだ字の引用のまま
   const ready = noteSendOf(stand, undefined, page) !== null
   const now = newNoteAnchors(stand, page)
   const anchors = now === GONE ? stand.anchors : now
@@ -367,7 +368,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
               <button
                 type="button"
                 className={form.primary}
-                disabled={written || !markable || vacancy !== undefined || now === GONE}
+                disabled={!pointable || !markable || vacancy !== undefined || now === GONE}
                 onClick={point}
               >
                 {t("Point out")}
