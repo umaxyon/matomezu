@@ -340,41 +340,55 @@ const lastRecipient = (ctx: ScreenCommandContext): string => {
   return last === NO_STATE ? NO_RECIPIENT : last
 }
 
-// 鳥の道具が、レコードを名指したアンカーの付いた物に付けるときの引数: 付ける物の id と、その物のレコード（伝言はそのレコードに付く）
+// 鳥の道具が、レコードを名指したアンカーの付いた物に付けるときの引数: 付ける物の id と、その物のレコード（伝言はそのレコードに付く）。
+// quote は書き始めの本文（四角で囲んだ字の引用。無ければ空から書く）
 export interface RecordAnchors {
   anchors: readonly string[]
   record: AnnotatedRecord
+  quote?: string
 }
-// 付ける物 ids を、伝えるコマンドの引数にした物（recordOf はアンカーが名指したレコード。2 つ以上のレコードにまたがれば null）
+// 鳥の道具が、ページの物に、書き始めの本文 quote を添えて付けるときの引数
+export interface QuotedAnchors {
+  anchors: readonly Anchor[]
+  quote: string
+}
+// 付ける物 ids を、伝えるコマンドの引数にした物（recordOf はアンカーが名指したレコード。2 つ以上のレコードにまたがれば null）。
+// quote は書き始めの本文（空なら添えない）
 export function tellArgOf(
   ids: readonly string[],
   recordOf: (id: string) => AnnotatedRecord | undefined,
-): readonly string[] | RecordAnchors | null {
+  quote = "",
+): readonly string[] | RecordAnchors | QuotedAnchors | null {
   const recorded = ids.flatMap(id => {
     const record = recordOf(id)
     return record ? [{ id, record }] : []
   })
   const first = recorded[0]
-  if (!first) return ids
+  if (!first) return quote === "" ? ids : { anchors: ids, quote }
   const same = recorded.every(r => r.record.subject === first.record.subject && r.record.id === first.record.id)
-  return same ? { anchors: recorded.map(r => r.id), record: first.record } : null
+  if (!same) return null
+  const anchors = recorded.map(r => r.id)
+  return quote === "" ? { anchors, record: first.record } : { anchors, record: first.record, quote }
 }
 
-type TellArg = Anchor | readonly Anchor[] | RecordAnchors
+type TellArg = Anchor | readonly Anchor[] | RecordAnchors | QuotedAnchors
 const isRecordArg = (arg: TellArg | undefined): arg is RecordAnchors =>
   typeof arg === "object" && arg !== null && !Array.isArray(arg) && "record" in arg
+const isQuotedArg = (arg: TellArg | undefined): arg is QuotedAnchors =>
+  typeof arg === "object" && arg !== null && !Array.isArray(arg) && "quote" in arg && !("record" in arg)
 
 // レコードに付ける、新しく書く伝言のスタンド（付ける物が無ければ undefined）
 function newRecordStand(ctx: ScreenCommandContext, arg: RecordAnchors): NoteStandState | undefined {
   const anchors = anchorsOf([...arg.anchors])
   if (anchors === NO_ANCHORS) return undefined
   const on = { subject: arg.record.subject, record: arg.record.id }
-  return { on, note: NEW_NOTE, anchors, texts: {}, workroom: lastRecipient(ctx), text: "", removeOnRead: true }
+  const text = arg.quote ?? ""
+  return { on, note: NEW_NOTE, anchors, texts: {}, workroom: lastRecipient(ctx), text, removeOnRead: true }
 }
 
 // 伝言のコマンド: 結び付く物（押した物・選んだ字のスパン・四角で囲んだ物の並び）の最後の 1 つのそばに、AI に伝えるスタンドを出す（伝言を書くか、マークで示す）。
 // 鳥の道具のレイヤーが呼ぶ。ワークルームが無ければ押せない（認可ステップ recipient-present）。
-// レコードを名指した物（RecordAnchors）なら、伝言はそのレコードに付く。ステージでない所（道具を使うスクリーン）では、レコードを名指した物にだけ付ける
+// レコードを名指した物（RecordAnchors）なら、伝言はそのレコードに付く。四角で囲んだ字を添えれば（quote）、伝言の本文はその引用から書き始める。ステージでない所（道具を使うスクリーン）では、レコードを名指した物にだけ付ける
 export const TELL_AI = kit.defineCommand(
   {
     id: "tell-ai",
@@ -388,7 +402,9 @@ export const TELL_AI = kit.defineCommand(
         return
       }
       const page = ctx.page.id
-      const anchors = anchorsOf(Array.isArray(arg) ? [...(arg as readonly Anchor[])] : [arg as Anchor])
+      const quoted = isQuotedArg(arg) ? arg : undefined
+      const listed = quoted ? quoted.anchors : Array.isArray(arg) ? (arg as readonly Anchor[]) : [arg as Anchor]
+      const anchors = anchorsOf([...listed])
       if (anchors === NO_ANCHORS) return
       const opened = ctx.page
       const texts = Object.fromEntries(
@@ -400,7 +416,7 @@ export const TELL_AI = kit.defineCommand(
         anchors,
         texts,
         workroom: lastRecipient(ctx),
-        text: "",
+        text: quoted?.quote ?? "",
         removeOnRead: true,
       }))
     },

@@ -226,6 +226,18 @@ export function anchorsInBox(view: Element, box: ScreenBox): string[] {
   return [...new Set(outer.map(el => el.getAttribute(ANCHOR_ATTR) ?? "").filter(id => id !== ""))]
 }
 
+// ステージのビュー view の中で、四角 box を丸ごと含む、アンカーの付いた物のうち一番内側の物の id（無ければ undefined。押したときの anchorOf の四角版）。
+// スタンドのレイヤーの中は除く。四角で拾わない物（NOT_IN_BOX）も、含む物としては拾う（その物の中だけを囲んだのだから）
+export function anchorAroundBox(view: Element, box: ScreenBox): string | undefined {
+  const around = [...view.querySelectorAll(`[${ANCHOR_ATTR}]`)].filter(el => {
+    if (inStandLayer(el)) return false
+    const r = el.getBoundingClientRect()
+    return r.left <= box.left && r.right >= box.right && r.top <= box.top && r.bottom >= box.bottom
+  })
+  const inner = around.find(el => !around.some(other => other !== el && el.contains(other)))
+  return inner?.getAttribute(ANCHOR_ATTR) ?? undefined
+}
+
 // ステージ stage の表示領域（ステージのビューの要素）と、その中で id のアンカーが付いた要素（どちらか無ければ null。
 // アンカーの表はステージの中にあるので、ステージの外の物は、付けた属性で探す）
 export function anchorElementIn(stage: string, id: string): { view: Element; el: Element } | null {
