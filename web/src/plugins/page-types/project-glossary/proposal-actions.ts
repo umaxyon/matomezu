@@ -170,8 +170,7 @@ export const TERM_PROPOSE = kit.defineAction({
             mail: TERM_PROPOSAL_MAIL.id,
             from: room.name,
             sentAt: ctx.now,
-            to: { book: glossary.book, page: glossary.page.id },
-            props: { count: items.length, words: items.slice(0, MAIL_WORDS_MAX).map(wordOf) },
+            props: { project: args.project, count: items.length, words: items.slice(0, MAIL_WORDS_MAX).map(wordOf) },
           })
     if (mail !== NO_MAIL && "declined" in mail) return mail
     return {
