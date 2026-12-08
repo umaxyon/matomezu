@@ -1,6 +1,6 @@
 // プロジェクト用語集のページのタイプ: プロジェクトごとに、用語の行（用語・意味・分類）と使わない言葉（語・代わりの案内）を持つ。
 // プロジェクト情報のブック（taskboard のバックヤード project-info。id で名指す）に 1 枚在り、バックヤードの持ち主がブックを作る・変える書き込みで足す（backyardPages）。
-// ページは隠しページで生まれ（Off）、glossary-switch で見せる（On）・隠す（Off）。ページを足す一覧には出さず、消す・動かすは base の認可ステップ page-stays が止める（stays）。
+// ページは隠しページで生まれ（Off）、glossary-switch（プロジェクトの設定の行）で見せる（On）・隠す（Off。隠れた用語集はいつも空で、Off の前に glossary-clear で消す）。ページを足す一覧には出さず、消す・動かすは base の認可ステップ page-stays が止める（stays）。
 // 行と使わない言葉を書くのは利用者だけ（actions.ts の userOnly のアクション）で、base のフィールドのアクションは何も受けない
 import { z } from "zod"
 import { type ItemPage, type Library, NO_BOOK, pagesOf } from "../../../plugin-api"

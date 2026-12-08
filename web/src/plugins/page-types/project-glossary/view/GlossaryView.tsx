@@ -1,4 +1,4 @@
-// プロジェクト用語集のページのビュー: 題の行に名前と、見せている用語集を隠す（Off にする）スイッチと、その左に確認待ちの用語提案の数。続けて、分類ごとの用語の表（列は用語・意味）と、
+// プロジェクト用語集のページのビュー: 題の行に名前と、その隣に確認待ちの用語提案の数、右にエクスポート（md をダウンロード。ビジターの窓でも）。続けて、分類ごとの用語の表（列は用語・意味）と、
 // 「使わない言葉」の一覧（語（代わりの案内）を「・」でつなぐ）。書ける者（利用者）には、用語の行ごとの ✎（直す・消すダイアログ）と用語を足すボタン、
 // 使わない言葉の見出しの右に一覧をまとめて直す ✎ を出す。出すかは、アクションに問う
 import { NO_BOOK } from "../../../../plugin-api"
@@ -8,20 +8,19 @@ import {
   useAllowedOn,
   useBackyardEntry,
   useMessages,
-  useRecords,
   useScreens,
   useShownBook,
   useShownPage,
 } from "../../../../plugin-api/ui"
-import { EmojiText, Switch } from "../../../base/ui"
-import { BANNED_SET, GLOSSARY_SWITCH, TERM_SET } from "../actions"
+import { BarButton, EmojiText } from "../../../base/ui"
+import { BANNED_SET, TERM_SET } from "../actions"
 import { BANNED_DIALOG, TERM_DIALOG } from "../dialogs"
 import { bannedOf, isGlossaryPage, NO_CATEGORY, PROJECT_SUBJECT, type Term, termGroupsOf, termsOf } from "../glossary"
 import { kit } from "../kit"
-import { TERM_PROPOSAL, waitingItems } from "../proposal"
 import { TERM_PROPOSALS_SCREEN } from "../screen"
 import styles from "./GlossaryView.module.css"
 import { MeaningText } from "./MeaningText"
+import { useExportGlossary, useWaitingCount } from "./use-glossary"
 
 export function GlossaryView() {
   const page = useShownPage()
@@ -43,13 +42,13 @@ function Glossary({ page }: { page: Readonly<Record<string, unknown>> & { id: st
     <div className={styles.glossary}>
       <div className={styles.column}>
         <div className={styles.head}>
-          <h2 className={styles.title}>
-            <EmojiText text={page.title} />
-          </h2>
-          <div className={styles.headRight}>
+          <div className={styles.headLeft}>
+            <h2 className={styles.title}>
+              <EmojiText text={page.title} />
+            </h2>
             <ToDecide />
-            <OffSwitch />
           </div>
+          <ExportButton page={page} />
         </div>
         {terms.length === 0 ? <p className={styles.empty}>{t("No terms yet")}</p> : null}
         {termGroupsOf(terms).map(group => (
@@ -154,12 +153,12 @@ function useShownProject(): string {
     : "-"
 }
 
-// 題の行の「確認待ち N →」: 押すとスクリーン「用語提案」を開く。確認待ちの語が無ければ出さない（ビジターの窓には提案が届かないので出ない）
+// 題の隣の「確認待ち N →」: 押すとスクリーン「用語提案」を開く。確認待ちの語が無ければ出さない（ビジターの窓には提案が届かないので出ない）
 function ToDecide() {
   const t = useMessages(kit)
   const project = useShownProject()
   const { open } = useScreens()
-  const count = waitingItems(useRecords(TERM_PROPOSAL.id, { where: [{ key: "project", eq: project }] })).length
+  const count = useWaitingCount(project)
   if (count === 0) return null
   return (
     <button type="button" className={styles.toDecide} onClick={() => open(TERM_PROPOSALS_SCREEN, { project })}>
@@ -168,20 +167,9 @@ function ToDecide() {
   )
 }
 
-// 題の行のスイッチ: 見えている用語集なので入っていて、押すと隠す（確かめない）。プロジェクト情報のブックのページで、切り替えられる者にだけ出す
-function OffSwitch() {
+// 題の行の右の［エクスポート］: 見ている用語集を md にしてダウンロードする
+function ExportButton({ page }: { page: Readonly<Record<string, unknown>> }) {
   const t = useMessages(kit)
-  const project = useShownProject()
-  const allowed = useAllowedOn(GLOSSARY_SWITCH.id, { project, state: "off" }).ok && project !== "-"
-  const { perform } = useActions()
-  if (!allowed) return null
-  return (
-    <Switch
-      label={t("Project glossary")}
-      checked
-      onChange={on => {
-        if (!on) perform(GLOSSARY_SWITCH.id, { project, state: "off" })
-      }}
-    />
-  )
+  const exportGlossary = useExportGlossary(useShownProject(), page)
+  return <BarButton onClick={exportGlossary}>{t("Export")}</BarButton>
 }

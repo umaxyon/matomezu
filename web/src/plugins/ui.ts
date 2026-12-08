@@ -99,6 +99,10 @@ export const DEFAULT_LAYOUT = defineLayout({
     "@matomezu/control-center:workroom-columns": ["@matomezu/taskboard:workroom-columns"],
     "@matomezu/control-center:workroom-row-line": ["@matomezu/taskboard:workroom-current-line"],
     "@matomezu/taskboard:project-settings-general": ["@matomezu/project-glossary:project-settings-row"],
+    "@matomezu/taskboard:story-map-footer": [
+      "@matomezu/taskboard:release-notes-button",
+      "@matomezu/project-glossary:story-map-button",
+    ],
     "@matomezu/control-center:below-participants": ["@matomezu/network:other-hosts"],
     "@matomezu/control-center:picked-detail": ["@matomezu/network:paired-host-detail"],
     "@matomezu/base:one-screen": ["@matomezu/base:screens-view"],

@@ -1,5 +1,5 @@
 // プロジェクト用語集: プロジェクトを作るとプロジェクト情報のブックに隠しページ（Off）で 1 枚出来、2 枚目は出来ない。行と使わない言葉を書くのは利用者だけ。
-// 見せる・隠す（glossary-switch）のは利用者と管理者のワークルームの AI だけ。隠れている間は書けない。分類ごとの並び
+// 見せる（glossary-switch の On）のは利用者と管理者のワークルームの AI、隠す（Off）のは利用者だけで、Off は同じアクションバルクで用語集を空にして（glossary-clear）から。隠れている間は書けない。分類ごとの並び
 import { expect, test } from "bun:test"
 import { USER } from "../../../../web/src/core/actor"
 import { withBackyardPages } from "../../../../web/src/plugins/base"
@@ -76,14 +76,14 @@ test("行と使わない言葉を書けるのは利用者だけ（AI は管理�
   ).toBe(false)
 })
 
-test("見せる・隠すのは利用者と管理者のワークルームの AI だけ。ほかの AI はプロジェクト情報の認可ステップに止められる", () => {
+test("見せるのは利用者と管理者のワークルームの AI だけ。ほかの AI はプロジェクト情報の認可ステップに止められる", () => {
   const x = world()
   expect(x.turn(ai(x.b), "on")).toMatchObject({ ok: false, permission: "@matomezu/taskboard:release-note-writers" })
   expect(x.glossaries()[0]?.hidden).toBe(true)
   expect(x.turn(ai(x.a), "on").ok).toBe(true)
   expect(x.glossaries()[0]).not.toHaveProperty("hidden")
   expect(x.turn(ai(x.b), "off")).toMatchObject({ ok: false, permission: "@matomezu/taskboard:release-note-writers" })
-  expect(x.turn(USER, "off").ok).toBe(true)
+  expect(x.off().ok).toBe(true)
   expect(x.glossaries()[0]?.hidden).toBe(true)
   expect(x.act(USER, G("glossary-switch"), { project: "none", state: "on" })).toMatchObject({
     ok: false,
@@ -91,15 +91,43 @@ test("見せる・隠すのは利用者と管理者のワークルームの AI �
   })
 })
 
-test("隠れている（Off の）間は、利用者も行を書けない。On に戻すと行が残っている", () => {
+test("Off は用語の行と使わない言葉を空にしてから隠し、隠れている間は利用者も行を書けない。On に戻すと空の用語集", () => {
   const x = world()
   x.turn(USER, "on")
   const on = { page: x.page() }
   expect(x.act(USER, G("term-set"), { term: "語", meaning: "", category: "" }, on).ok).toBe(true)
-  x.turn(USER, "off")
+  expect(x.act(USER, G("banned-set"), { banned: [{ word: "否", instead: "" }] }, on).ok).toBe(true)
+  // 行が残ったまま隠すのは断る（隠れた用語集はいつも空）
+  expect(x.turn(USER, "off")).toMatchObject({ ok: false, detail: expect.stringContaining("glossary-clear") })
+  expect(x.off().ok).toBe(true)
+  expect(x.glossaries()[0]).toMatchObject({ hidden: true })
+  expect(x.glossaries()[0]).not.toHaveProperty("terms")
+  expect(x.glossaries()[0]).not.toHaveProperty("banned")
   expect(x.act(USER, G("term-set"), { term: "別", meaning: "", category: "" }, on)).toMatchObject({ ok: false })
   x.turn(USER, "on")
+  expect(x.glossaries()[0]).not.toHaveProperty("terms")
+})
+
+test("Off にできるのは利用者だけ（管理者の AI も断る）。空の用語集も同じバルクで Off にでき、Off が断られたら空にした分も残らない", () => {
+  const x = world()
+  x.turn(USER, "on")
+  expect(x.off(ai(x.a)).ok).toBe(false)
+  expect(x.glossaries()[0]).not.toHaveProperty("hidden")
+  expect(x.act(USER, G("term-set"), { term: "語", meaning: "", category: "" }, { page: x.page() }).ok).toBe(true)
+  // 空にするのはできても、同じバルクの Off が断られれば、行も残る
+  expect(
+    x.bulk(USER, [
+      { action: G("glossary-clear"), args: { project: x.project } },
+      { action: G("glossary-switch"), args: { project: "none", state: "off" } },
+    ]).ok,
+  ).toBe(false)
   expect(x.glossaries()[0]?.terms).toEqual([expect.objectContaining({ term: "語" })])
+  expect(x.off().ok).toBe(true)
+  // 生まれてすぐの空の用語集を On にしてすぐ Off
+  const y = world()
+  y.turn(USER, "on")
+  expect(y.off().ok).toBe(true)
+  expect(y.glossaries()[0]?.hidden).toBe(true)
 })
 
 test("用語の行は分類ごとに並べ、分類は初めて出た順、分類の無い行は末尾、分類の中は足した順", () => {

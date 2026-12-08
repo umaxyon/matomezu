@@ -18,7 +18,7 @@ export function drawShot(): string | undefined {
   return new URLSearchParams(location.search).get("draw") ?? undefined
 }
 
-// 描く物を読み、撮るのを待たせる。描く物を読めなければ E431
+// 描く物を読み、撮るのを待たせる。描く物を読めなければ E432
 export async function drawRequestOf(shot: string): Promise<DrawRequest> {
   const base = `api/draw/${encodeURIComponent(shot)}`
   const hold = document.createElement("img")
@@ -28,7 +28,7 @@ export async function drawRequestOf(shot: string): Promise<DrawRequest> {
   document.body.append(hold)
   document.body.style.margin = "0"
   const res = await fetch(base)
-  if (!res.ok) fail("E431", { status: `${res.status}` })
+  if (!res.ok) fail("E432", { status: `${res.status}` })
   const spec = SpecSchema.parse(await res.json())
   return {
     page: spec.page,

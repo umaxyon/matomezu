@@ -1257,6 +1257,10 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       if (!options.copyText) fail("E404")
       await options.copyText(text)
     },
+    downloadText: (name, text) => {
+      if (!options.downloadText) fail("E431")
+      options.downloadText(name, text)
+    },
     putAsset: async bytes => {
       if (!options.assetsHost) fail("E416")
       return await options.assetsHost.put(bytes)
