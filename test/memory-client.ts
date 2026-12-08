@@ -83,6 +83,14 @@ export function memoryClient(books: readonly Book[] = [], settings?: Settings): 
       disabled: [],
       closures: {},
     }),
+    loadToDraw: async () => ({
+      saved: worldRows([...kept.values()]),
+      settings: host.settings,
+      plugins: [],
+      failed: [],
+      disabled: [],
+      closures: {},
+    }),
     observe: async () => ({ ok: true }), // ホストがいないので、断る物もいない
     reportWarnings: () => {}, // ホストがいないので、知らせる先が無い（warning は画面の中で見る）
     reportAIEditTicket: () => {}, // ホストがいないので、AI もいない
