@@ -71,6 +71,7 @@ import {
   sweptSelection,
 } from "../layer"
 import {
+  fractionIn,
   isCorner,
   movedPoint,
   pointsOnPaper,
@@ -84,7 +85,7 @@ import {
   squaredEnd,
 } from "../rect"
 import { ADDED_EDIT, SLIDE_CONTEXT, SLIDE_ITEM_CONTEXT, SLIDE_KEY_SCOPE, TEXT_EDIT } from "../scope"
-import { FREE_LINE, movedLineProps, STRAIGHT_LINE, squarable, TEXT_FRAME } from "../slide"
+import { FREE_LINE, movedHandleProps, STRAIGHT_LINE, squarable, TEXT_FRAME, writesText } from "../slide"
 import { useSlideItemView } from "./item-view"
 import { GRIPS, GroupSelection, type SelectedItem, Selection } from "./Selection"
 import { SlideItem } from "./SlideItem"
@@ -150,9 +151,9 @@ function SlidePageView({
   const placingProps =
     stage.placing !== NO_PLACING && stage.placing.props !== NO_PROPS ? stage.placing.props : undefined
 
-  // 置いたばかりの文字枠が選ばれたら、そのまま文字を書く
+  // 置いたばかりの字を書くアイテム（文字枠・吹き出し）が選ばれたら、そのまま文字を書く
   useEffect(() => {
-    if (typeNext.current && selected && selected.item === TEXT) {
+    if (typeNext.current && selected && writesText(selected.item)) {
       typeNext.current = false
       setEditing(ADDED_EDIT)
     }
@@ -254,8 +255,13 @@ function SlidePageView({
       const around = pointsOnPaper(d.rect, d.rotation, d.points)
       const neighbour = around[d.index === 0 ? 1 : d.index - 1]
       const to = e.shiftKey && neighbour ? snappedTo45(neighbour, at) : at
-      const moved = movedPoint(d.rect, d.rotation, d.points, d.index, to, d.min)
-      setLive({ item: d.item, rect: moved.rect, points: moved.points, rotation: 0 })
+      if (d.reframes) {
+        const moved = movedPoint(d.rect, d.rotation, d.points, d.index, to, d.min)
+        setLive({ item: d.item, rect: moved.rect, points: moved.points, rotation: 0 })
+      } else {
+        const points = d.points.map((p, i) => (i === d.index ? fractionIn(d.rect, d.rotation, to) : p))
+        setLive({ item: d.item, rect: d.rect, points })
+      }
     } else if (d.kind === "grip") {
       const keep = d.keep === "square" && !(e.ctrlKey || e.metaKey) ? "free" : d.keep
       const to = resizedRect(d.rect, d.rotation, d.grip, by, d.min, keep)
@@ -298,8 +304,8 @@ function SlidePageView({
       const shape = shapes.find(s => s.id === d.item)
       if (shape) {
         // 点と枠は、同じ離した所で続けて変える（画面の履歴は 1 段）
-        set.run({ items: [d.item], props: movedLineProps(shape.item, l.points) })
-        reshape.run({ item: d.item, rect: roundRect(l.rect), withContent: false })
+        set.run({ items: [d.item], props: movedHandleProps(shape.item, l.points) })
+        if (d.reframes) reshape.run({ item: d.item, rect: roundRect(l.rect), withContent: false })
       }
     } else if (d.kind === "grip" && l)
       reshape.run({ item: d.item, rect: roundRect(l.rect), withContent: l.withContent === true })
@@ -313,7 +319,7 @@ function SlidePageView({
     const scale = initialScaleOf(catalog, page.type, item) ?? 1
     const placed = drawnPlacement(catalog, item, points, stage.zoom, scale, placingProps)
     if (!placed) return
-    if (item === TEXT) typeNext.current = true
+    if (writesText(item)) typeNext.current = true
     put.run({ item, ...placed })
   }
   // アイテムを右クリックしたら、そのアイテムを選んで（選んだ物の 1 つなら選びはそのまま）メニューを開く。操作を受けている間の空き所なら、slide の空き所のメニューを開く
@@ -335,7 +341,7 @@ function SlidePageView({
       .elementsFromPoint(e.clientX, e.clientY)
       .find((n): n is HTMLElement => n instanceof HTMLElement && n.dataset.item !== undefined)
     const shape = el && shapes.find(s => s.id === el.dataset.item)
-    if (shape?.item === TEXT && set.enabled) {
+    if (shape && writesText(shape.item) && set.enabled) {
       select([shape.id])
       setEditing(TEXT_EDIT)
     } else if (shape) {
@@ -448,12 +454,12 @@ function Ghost({ ghost, zoom }: { ghost: { item: ItemId; points: readonly Point[
   const x = Math.min(a.x, b.x)
   const y = Math.min(a.y, b.y)
   if (item !== TEXT && View) {
-    // その種類のビュー（項目は既定のまま）。線の色はプラグインのテーマキーなので、その範囲 tokens の中に描く
+    // その種類のビュー（項目は既定のまま。字を書くアイテムは空の字）。線の色はプラグインのテーマキーなので、その範囲 tokens の中に描く
     return (
       <div style={{ position: "absolute", left: x, top: y, pointerEvents: "none", ...tokens }} data-ghost>
         <View
           id=""
-          props={{}}
+          props={writesText(item) ? { text: "" } : {}}
           content={{}}
           zoom={zoom}
           hasChildren={false}

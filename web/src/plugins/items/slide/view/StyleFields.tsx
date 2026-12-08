@@ -1,4 +1,4 @@
-// バーに並ぶ、選んだアイテムの見た目の入力Form: 文字枠=文字色と箱（塗り・枠の色・枠の太さ・外形）、線=色・太さ・点線（直線だけ矢印）、楕円・長方形=塗り・枠の色・枠の太さ。
+// バーに並ぶ、選んだアイテムの見た目の入力Form: 文字枠=文字色と箱（塗り・枠の色・枠の太さ・外形）、吹き出し=文字色と本体の塗り・枠の色・枠の太さ・外形、線=色・太さ・点線（直線だけ矢印）、楕円・長方形=塗り・枠の色・枠の太さ。
 // アイテムの種類に合う物だけを出し、変えるのはコマンド slide-set（行えなければ押せない）。色は「なし」（塗りは塗らない。枠の色は枠なし）か、テーマの代表色か、好きな色
 import { useRef, useState } from "react"
 import { NO_OUTERMOST } from "../../../../plugin-api"
@@ -16,6 +16,7 @@ import {
 import { SLIDE_SET } from "../commands"
 import { kit } from "../kit"
 import {
+  CALLOUT,
   DEFAULT_STROKE_WIDTH,
   ELLIPSE,
   FREE_LINE,
@@ -51,9 +52,12 @@ export type StyleField =
   | "box-outline"
   | "box-outline-width"
   | "box-form"
+  | "form"
 
 // 楕円と長方形
 const FIGURE_FIELDS: readonly StyleField[] = ["fill", "outline", "outline-width"]
+// 吹き出し（本体の外形の既定は角丸）
+const CALLOUT_FIELDS: readonly StyleField[] = ["text-color", "fill", "outline", "outline-width", "form"]
 // 文字枠（箱は項目 box の中）
 const TEXT_FIELDS: readonly StyleField[] = ["text-color", "box-fill", "box-outline", "box-outline-width", "box-form"]
 
@@ -72,6 +76,7 @@ export function changedBox(box: TextBox | undefined, patch: Partial<Record<keyof
 
 export function fieldsOf(item: string): readonly StyleField[] {
   if (item === TEXT_FRAME.id) return TEXT_FIELDS
+  if (item === CALLOUT.id) return CALLOUT_FIELDS
   if (item === FREE_LINE.id) return ["color", "width", "dashed"]
   if (item === STRAIGHT_LINE.id) return ["color", "width", "dashed", "arrow"]
   if (item === ELLIPSE.id || item === RECTANGLE.id) return FIGURE_FIELDS
@@ -112,6 +117,25 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
   const str = (key: string) => (typeof subject.props[key] === "string" ? (subject.props[key] as string) : undefined)
   const num = (key: string) => (typeof subject.props[key] === "number" ? (subject.props[key] as number) : undefined)
   // outline: 枠の色。「なし」は枠なし（NO_OUTLINE）で、未設定（テーマの文字の色の枠）とは別
+  // 外形のボタン（now が押した形。shown でなければどれも押していない）
+  const formField = (field: StyleField, now: string, shown: boolean, change: (form: TextBoxForm) => void) => (
+    <span key={field} className={styles.field} title={t("Outline form")}>
+      {TEXT_BOX_FORMS.map(form => (
+        <button
+          key={form}
+          type="button"
+          className={styles.button}
+          aria-label={t(FORM_TITLES[form])}
+          title={t(FORM_TITLES[form])}
+          aria-pressed={shown && now === form}
+          disabled={!set.enabled}
+          onClick={() => change(form)}
+        >
+          <FormIcon form={form} />
+        </button>
+      ))}
+    </span>
+  )
   const colorField = (field: StyleField, key: string, label: string, outline = false) =>
     swatches !== NO_SWATCHES && (
       <span key={field} className={styles.field}>
@@ -184,23 +208,12 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
               />
             )
           case "box-form":
-            return (
-              <span key={field} className={styles.field} title={t("Outline form")}>
-                {TEXT_BOX_FORMS.map(form => (
-                  <button
-                    key={form}
-                    type="button"
-                    className={styles.button}
-                    aria-label={t(FORM_TITLES[form])}
-                    title={t(FORM_TITLES[form])}
-                    aria-pressed={(box?.form ?? "rect") === form && box !== undefined}
-                    disabled={!set.enabled}
-                    onClick={() => changeBox({ form: form === "rect" ? null : form })}
-                  >
-                    <FormIcon form={form} />
-                  </button>
-                ))}
-              </span>
+            return formField(field, box?.form ?? "rect", box !== undefined, form =>
+              changeBox({ form: form === "rect" ? null : form }),
+            )
+          case "form":
+            return formField(field, str("form") ?? "rounded", true, form =>
+              change({ form: form === "rounded" ? null : form }),
             )
           case "width":
             return (
@@ -258,10 +271,12 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
   )
 }
 
+type TextBoxForm = (typeof TEXT_BOX_FORMS)[number]
+
 // 箱の外形の名前と、ボタンの絵（base の外形の表で描く）
 const FORM_TITLES = { rect: "Rectangle", rounded: "Rounded" } as const
 
-function FormIcon({ form }: { form: (typeof TEXT_BOX_FORMS)[number] }) {
+function FormIcon({ form }: { form: TextBoxForm }) {
   return (
     <svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true">
       <g transform="translate(1 1)" fill="none" stroke="currentColor" strokeWidth="1.5">

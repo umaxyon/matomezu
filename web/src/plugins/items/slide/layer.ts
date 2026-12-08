@@ -20,21 +20,20 @@ import {
 import {
   DEFAULT_FONT_SIZE,
   FREE_LINE,
-  linePointsOf,
+  handlePointsOf,
   linePropsOf,
   MIN_SIZE,
-  movedLineProps,
+  movedHandleProps,
   ROTATES,
   STRAIGHT_LINE,
   squarable,
-  TEXT_FRAME,
+  writesText,
 } from "./slide"
 
 // 押しただけとみなす動き（紙の上の px）と、自由な線の点の間引きの間
 export const CLICK = 4
 const THIN = 3
 
-const TEXT = TEXT_FRAME.id
 const FREE = FREE_LINE.id
 const LINE = STRAIGHT_LINE.id
 
@@ -44,7 +43,7 @@ export interface Live {
   rect: Rect
   rotation?: number
   withContent?: boolean // 角を引いて、中身も拡大している
-  points?: Point[] // 点を動かしている途中の線の点（枠の中の割合）
+  points?: Point[] // つまみで動かしている途中の点（枠の中の割合。handlePointsOf）
 }
 
 // アイテム item の一番小さい大きさ（幅と高さの大きい方。定義に無ければ MIN_SIZE）
@@ -103,7 +102,7 @@ export function drawnPlacement(
   const rect = moved
     ? drawnRect([from, to], scaledMinOf(catalog, item, scale)).rect
     : { x: from.x, y: from.y, ...(size === NO_SIZE ? def.size : size) }
-  return { rect: roundRect(rect), props: item === TEXT ? { text: "" } : {} }
+  return { rect: roundRect(rect), props: writesText(item) ? { text: "" } : {} }
 }
 
 // 動かす物 items（動かす前の四角）を、紙の上で by だけ動かした先（位置は丸める）
@@ -132,7 +131,7 @@ export function shownShapes(
     if (!live || live.item !== s.id) return s
     const props = shapeProps(s)
     const scaledSize =
-      live.withContent && s.item === TEXT && s.w
+      live.withContent && writesText(s.item) && s.w
         ? { fontSize: scaledFontSize((props.fontSize as number | undefined) ?? DEFAULT_FONT_SIZE, live.rect.w, s.w) }
         : {}
     // 拡大率を持つ形は、中身も拡大するなら拡大率を変える（base の slideResized）
@@ -148,7 +147,7 @@ export function shownShapes(
         ...props,
         ...scaledSize,
         ...(live.rotation === undefined ? {} : { rotation: live.rotation }),
-        ...(live.points ? movedLineProps(s.item, live.points) : {}),
+        ...(live.points ? movedHandleProps(s.item, live.points) : {}),
       },
     } as PlacedShape
   })
@@ -202,6 +201,7 @@ export type Drag =
       rect: Rect
       rotation: number
       points: readonly Point[] // 動かす前の点（枠の中の割合）
+      reframes: boolean // 点を動かすと枠を点に合わせ直す（線）。そうでなければ枠はそのまま（吹き出しの尻尾の先）
       min: number
     }
   | {
@@ -271,7 +271,7 @@ export function dragOnPress(
         grip: press.grip,
         // 拡大率を持つ形の辺は枠を変える（中身を描く大きさが一番小さい大きさより小さくならないよう、base の slideMinOf の幅と高さで止める）
         min: gripMinOf(catalog, selected, press.grip),
-        withContent: selected.item === TEXT || selected.scale !== undefined,
+        withContent: writesText(selected.item) || selected.scale !== undefined,
         keep:
           stretchOf(catalog, selected.item) === "ratio" || selected.scale !== undefined
             ? "ratio"
@@ -290,7 +290,7 @@ export function dragOnPress(
         index: press.point,
         rect: rectOf(selected),
         rotation: rotationOf(selected),
-        points: linePointsOf(selected.item, shapeProps(selected)),
+        ...handlePointsOf(selected.item, shapeProps(selected)),
         min: minSizeOf(catalog, selected.item),
       },
     }

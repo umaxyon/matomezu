@@ -16,7 +16,16 @@ import { kit } from "../kit"
 import { fittedRect, rotationOf } from "../rect"
 import { TextBoxShape } from "../SlideItemViews"
 import { SLIDE_TEXT_KEY_SCOPE } from "../scope"
-import { DEFAULT_FONT_SIZE, TEXT_FRAME, TEXT_LINE_HEIGHT, textBoxInset } from "../slide"
+import {
+  CALLOUT,
+  CALLOUT_TAIL,
+  DEFAULT_FONT_SIZE,
+  type TEXT_FRAME,
+  TEXT_LINE_HEIGHT,
+  textBoxInset,
+  textLookOf,
+  writesText,
+} from "../slide"
 import face from "../TextFace.module.css"
 import { textFitSize, wrapsIn } from "../text-fit"
 import { SlideShapeContent, useSlideItemView } from "./item-view"
@@ -52,8 +61,8 @@ export function SlideItem({ shape, zoom, edit }: { shape: PlacedShape; zoom: num
       cursor={edit ? undefined : "default"}
       found={edit?.found}
     >
-      {edit && editing && shape.item === TEXT_FRAME.id ? (
-        <TextEditor shape={shape} onGrow={setGrown} onCommit={text => edit.onCommit(text, grown)} />
+      {edit && editing && writesText(shape.item) ? (
+        <TextEditor shape={shape as TextShape} onGrow={setGrown} onCommit={text => edit.onCommit(text, grown)} />
       ) : (
         View && <SlideShapeContent shape={editing && grown ? { ...shape, ...grown } : shape} View={View} zoom={zoom} />
       )}
@@ -61,7 +70,10 @@ export function SlideItem({ shape, zoom, edit }: { shape: PlacedShape; zoom: num
   )
 }
 
-// 文字枠の文字を書き換える入力Form（文字の装飾を見たまま書く。上に装飾のボックス。文字枠と同じ文字の大きさ・そろえ）。外へ出ると決める。やめるのは、入力Form が名乗る範囲 SLIDE_TEXT_KEY_SCOPE の
+// 字を書くアイテム（文字枠・吹き出し）
+type TextShape = PlacedOf<typeof TEXT_FRAME.id> | PlacedOf<typeof CALLOUT.id>
+
+// 文字枠・吹き出しの文字を書き換える入力Form（文字の装飾を見たまま書く。上に装飾のボックス。文字枠と同じ文字の大きさ・そろえ）。外へ出ると決める。やめるのは、入力Form が名乗る範囲 SLIDE_TEXT_KEY_SCOPE の
 // Escape のキーバインド（書き換えを終えて、この入力Form を外す。外したあとに焦点が外れても決めない）。書いている間に決められなくなったら（ロックなど）、字を捨てて終える。
 // 書いている間、枠を文字の幅と高さに寄せる（増えれば広がり、減れば縮む。左上の角は動かない）。
 // 始めから折り返している枠（狭くした枠）は幅を変えず、高さだけを文字に寄せる。文字を変えるまでは枠を変えない
@@ -70,11 +82,12 @@ function TextEditor({
   onGrow,
   onCommit,
 }: {
-  shape: PlacedOf<typeof TEXT_FRAME.id>
+  shape: TextShape
   onGrow: (rect: Rect) => void
   onCommit: (text: string) => void
 }) {
   const props = shape.props
+  const look = textLookOf(shape.item, props)
   const [text, setText] = useState(props.text)
   const [wraps, setWraps] = useState<boolean | null>(null) // 始めから折り返している枠か（始めに 1 度だけ測る）
   const ended = useRef(false) // 書き換えが外で終わり、この入力Form を外しているところ
@@ -92,10 +105,10 @@ function TextEditor({
   const base = useRef<Rect>({ x: shape.x, y: shape.y, w: shape.w ?? 0, h: shape.h ?? 0 })
   const first = useRef(props.text ?? "")
   const last = useRef<{ w: number; h: number }>({ w: base.current.w, h: base.current.h })
-  const size = props.fontSize ?? DEFAULT_FONT_SIZE
+  const size = look.fontSize ?? DEFAULT_FONT_SIZE
   const style = {
     position: "relative" as const, // 箱の絵より上に重ねる
-    padding: textBoxInset(props),
+    padding: textBoxInset(look),
     fontSize: size,
     lineHeight: TEXT_LINE_HEIGHT,
     textAlign: props.align ?? "left",
@@ -105,11 +118,11 @@ function TextEditor({
   const fit =
     wraps === null || text === first.current
       ? { w: base.current.w, h: base.current.h }
-      : textFitSize(text, props, wraps ? base.current.w : null)
+      : textFitSize(text, look, wraps ? base.current.w : null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: 寄せた大きさが変わったときと、折り返す枠かが決まったときに寄せる
   useLayoutEffect(() => {
     if (wraps === null) {
-      setWraps(wrapsIn(text, props, base.current.w))
+      setWraps(wrapsIn(text, look, base.current.w))
       return
     }
     if (fit.w === last.current.w && fit.h === last.current.h) return
@@ -118,13 +131,19 @@ function TextEditor({
   }, [fit.w, fit.h, wraps])
   return (
     <>
-      {props.box && <TextBoxShape look={{ ...props, box: props.box }} size={fit} />}
+      {look.box && (
+        <TextBoxShape
+          look={{ ...look, box: look.box }}
+          size={fit}
+          {...(shape.item === CALLOUT.id ? { tail: ("tail" in props ? props.tail : undefined) ?? CALLOUT_TAIL } : {})}
+        />
+      )}
       <RichBar target={editor} className={styles.editorBar} />
       <RichInput
         marks="rich-heads"
         ref={editor}
         className={`${styles.editor} ${face.face}`}
-        label={t("Text frame")}
+        label={shape.item === CALLOUT.id ? t("Callout") : t("Text frame")}
         multiline
         autoFocus
         value={text}

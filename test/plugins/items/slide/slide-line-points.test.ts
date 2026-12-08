@@ -1,9 +1,14 @@
-// 線の点と項目の変換（items/slide/slide.ts）: 項目から出した点を項目に戻すと、同じ物に戻る
+// 線の点・吹き出しの尻尾の先と項目の変換（items/slide/slide.ts）: 項目から出した点を項目に戻すと、同じ物に戻る
 import { expect, test } from "bun:test"
+import { fractionIn, pointsOnPaper } from "../../../../web/src/plugins/items/slide/rect"
 import {
+  CALLOUT,
+  CALLOUT_TAIL,
   FREE_LINE,
+  handlePointsOf,
   linePointsOf,
   linePropsOf,
+  movedHandleProps,
   movedLineProps,
   STRAIGHT_LINE,
 } from "../../../../web/src/plugins/items/slide/slide"
@@ -37,4 +42,18 @@ test("点を動かしたときの項目は、点と一緒に角度を外す", ()
     to: points[1],
     rotation: null,
   })
+})
+
+test("吹き出しの尻尾の先はつまみの点で、動かしても枠は変えず、書ける範囲に収める", () => {
+  const props = { text: "a" }
+  expect(handlePointsOf(CALLOUT.id, props)).toEqual({ points: [CALLOUT_TAIL], reframes: false })
+  expect(handlePointsOf(CALLOUT.id, { ...props, tail: { x: 2, y: 0.5 } }).points).toEqual([{ x: 2, y: 0.5 }])
+  expect(movedHandleProps(CALLOUT.id, [{ x: 5, y: -0.3333333 }])).toEqual({ tail: { x: 3, y: -0.333 } })
+  // 線は枠を点に合わせ直す
+  expect(handlePointsOf(STRAIGHT_LINE.id, {}).reframes).toBe(true)
+  // 枠の中の割合と紙の上の点は行き来できる（回した枠でも）
+  const rect = { x: 10, y: 20, w: 100, h: 50 }
+  const [on] = pointsOnPaper(rect, 30, [{ x: 1.5, y: -0.5 }])
+  const back = fractionIn(rect, 30, on ?? { x: 0, y: 0 })
+  expect([Math.round(back.x * 1000) / 1000, Math.round(back.y * 1000) / 1000]).toEqual([1.5, -0.5])
 })
