@@ -130,6 +130,9 @@ export const NO_BINDER = "none"
 // ページが無いときの値（開いているページが無い・ページを開いていない・id のページが無い）
 export const NO_PAGE = "none"
 
+// 開いている物がブックでないとき（何も開いていないか、ブックの外のページ）の、ブックの値（コマンドの文脈の book・道具を問う所の book）
+export const NO_BOOK = "none"
+
 // id のページと、それが入っているバインダ（並びに直に入っているページは binder が NO_BINDER。無ければ NO_PAGE）
 export function findPage(
   book: StageLineup,

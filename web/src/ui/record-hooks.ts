@@ -4,7 +4,7 @@ import { useMemo } from "react"
 import { useShallow } from "zustand/react/shallow"
 import type { SubjectId } from "../core/catalog"
 import type { RecordOf } from "../core/def/action"
-import { backyardBookOf, backyardEntryOf } from "../core/entries"
+import { backyardBookOf, backyardEntryOf, NO_BACKYARD_ENTRY } from "../core/entries"
 import type { BackyardEntry, WorkKey } from "../core/folders"
 import { type Condition, type ConditionOf, inOrder, type Order, type OrderOf, unknownKey } from "../core/record-keys"
 import { find, type RecordReader, readerOf, sourceOf } from "../core/record-source"
@@ -53,7 +53,7 @@ export function useRecord<const T extends SubjectId>(subject: T, id: string): Re
 }
 
 // ブックがバックヤードに直に無いときの、useBackyardEntry の答え
-export const NO_BACKYARD_ENTRY = "none"
+export { NO_BACKYARD_ENTRY }
 
 // ブック book（ブックでなければ NO_BOOK）がバックヤードに直に在れば、そのバックヤードの印と workKey（無ければ NO_BACKYARD_ENTRY）
 export function useBackyardEntry(book: { id: string } | typeof NO_BOOK): BackyardEntry | typeof NO_BACKYARD_ENTRY {

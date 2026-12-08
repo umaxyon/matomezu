@@ -132,6 +132,8 @@ export {
   type BlocksLayout,
   BODY_MAX,
   backyardBookIn,
+  backyardEntryIn,
+  backyardPageMetasIn,
   blockColumn,
   blockSides,
   blocksHeight,
