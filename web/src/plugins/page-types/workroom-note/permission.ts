@@ -2,7 +2,7 @@
 // 管理者ノートとプロジェクトの管理者ノートの行を書けるのは、管理者のワークルームの AI（受け入れで自動に付いた印も数える）と利用者だけ（ほかの AI は読むだけ）。
 // 1 冊のブックに、同じ区分のノートのページは 1 枚だけ（写して増やすことも止める）
 import { isUser, type PermissionInput, pagesOf, workroomOfActor } from "../../../plugin-api"
-import { isAdminActorIn, READS_ADMIN, READS_WORKROOM_KEYS } from "../../base"
+import { isAdminActorIn, READS_ADMIN } from "../../base"
 import { kit } from "./kit"
 import { ADMIN_ROLE, NOTE_LINE, noteLineOf } from "./line"
 import { noteKindOf } from "./note"
@@ -30,7 +30,7 @@ export const NOTE_WRITERS = kit.definePermission({
   title: "Workroom note writers",
   aiDescription:
     "only the workroom's own AI and the user write the lines of a workroom's workroom note and operations note, only the administrator's AI and the user write the lines of the administrator's note and the projects' administrator's notes (you can read them), and a book has one page of each",
-  readsSubjects: () => [READS_ADMIN.subject, READS_WORKROOM_KEYS.subject],
+  readsSubjects: () => [READS_ADMIN.subject],
   denies: () => false,
   keeps: (c, input) => {
     if (c.kind === "record" && c.subject === NOTE_LINE.id)

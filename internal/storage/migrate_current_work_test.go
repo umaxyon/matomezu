@@ -22,6 +22,10 @@ func TestCurrentWorksAreFilled(t *testing.T) {
 			('@matomezu/taskboard:project', 'p1', '{"id":"p1","lanes":[{"kind":"lane","id":"todo"},{"kind":"lane","id":"doing","working":true},{"kind":"unsorted","shown":true}]}', 1, 'x'),
 			('@matomezu/taskboard:project', 'p2', '{"id":"p2","lanes":[{"kind":"lane","id":"doing"}]}', 1, 'x'),
 			('@matomezu/taskboard:current-work', 'e', '{"id":"e","ticket":"none"}', 1, 'x')`,
+		// カレントワークのワークルーム（無いと、71 の移し替えがそのカレントワークを消す）
+		`INSERT INTO records VALUES
+			('@matomezu/base:workroom', 'a', '{"id":"a"}', 1, 'x'), ('@matomezu/base:workroom', 'b', '{"id":"b"}', 1, 'x'),
+			('@matomezu/base:workroom', 'e', '{"id":"e"}', 1, 'x')`,
 	)
 	db := open(t, path).(*sqliteStorage).db
 	rows, err := db.Query(`SELECT id, body FROM records WHERE subject = '@matomezu/taskboard:current-work' ORDER BY id`)

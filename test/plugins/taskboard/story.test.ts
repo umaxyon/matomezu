@@ -69,6 +69,19 @@ test("新しいプロジェクトのストーリープレフィクスは S。ス
   expect(user("story-add", { project: project.id, name: "b" }).result).toMatchObject({ number: 2, label: "S02" })
 })
 
+test("ストーリーを消すと、同じ書き込みでそれを指すチケット（ロック中も）からストーリーを外す（消えた先の片付け）", () => {
+  const { user, project, stories, tickets } = ready()
+  user("story-add", { project: project.id, name: "a" })
+  const story = stories()[0]?.id as string
+  user("ticket-add", { project: project.id, name: "t", lane: "unsorted", story })
+  const ticket = tickets()[0] as Ticket
+  expect(ticket.story).toBe(story)
+  expect(user("ticket-lock", {}, { record: ticket.id }).ok).toBe(true)
+  expect(user("story-remove", {}, { record: story }).ok).toBe(true)
+  expect(tickets()[0]?.story).toBeUndefined()
+  expect((tickets()[0] as { locked?: true } | undefined)?.locked).toBe(true)
+})
+
 test("ストーリープレフィクスは、どのプロジェクトのチケットプレフィクスとも重ならない（大文字小文字を分けない）", () => {
   const { user, project, projects } = ready()
   expect(user("project-add", { prefix: "s" }).ok).toBe(false) // ほかのプロジェクトのストーリープレフィクス S と重なる

@@ -4,7 +4,7 @@
 // チケットのリリースノートが未記入になったら（ticket-complete で完了した）、管理者のワークルームに常駐メッセージで知らせる
 import type { BackyardFollow, FollowStepDef } from "../../../plugin-api"
 import { NO_WORKROOM, pagesOf } from "../../../plugin-api"
-import { adminWorkroom, READS_ADMIN, READS_WORKROOM_KEYS, withBackyardPages } from "../../base"
+import { adminWorkroom, READS_ADMIN, withBackyardPages } from "../../base"
 import { ticketText } from "../current-work/work"
 import { PROJECT, type Project } from "../project"
 import { TICKET } from "../ticket"
@@ -30,10 +30,7 @@ export const FOLLOW_PROJECT_INFO: FollowStepDef<typeof PROJECT.id> = {
 export const NOTICE_RELEASE_NOTE: FollowStepDef<typeof TICKET.id> = {
   watches: TICKET.id,
   writes: [],
-  reads: change =>
-    change.after === "removed"
-      ? []
-      : [READS_ADMIN, READS_WORKROOM_KEYS, { subject: PROJECT.id, id: change.after.project }],
+  reads: change => (change.after === "removed" ? [] : [READS_ADMIN, { subject: PROJECT.id, id: change.after.project }]),
   follow: (change, ctx) => {
     const { before, after } = change
     if (after === "removed" || after.releaseNote?.state !== "pending") return {}

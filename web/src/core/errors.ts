@@ -189,6 +189,7 @@ export const ERRORS = {
   E335: "plugin {plugin}: {id} names the right-press buttons as arrangeable, but {other} already does",
   E336: "plugin {plugin}: only built-in plugins may name the right-press buttons as arrangeable ({id})",
   E337: "plugin {plugin}: only built-in plugins may have actions that put back a step of the history (restores, {id})",
+  E338: "subject {subject}: boundRecords returned a record of the wrong shape",
 
   E401: "the server could not give the data: {status}",
   E402: "the server does not know this browser (run matomezu open in a terminal)",
