@@ -17,7 +17,7 @@ test("鳥の道具で箱を押すと、箱は選ばれず、そばに AI に伝�
   await page.mouse.click(at.x, at.y) // 置いた箱を選ばないでおく
   await expect(box).toHaveAttribute("data-selected", "false")
   await page.keyboard.press("Space")
-  await expect(picker(page).locator(":scope > button:not([data-menu-command])")).toHaveCount(4)
+  await expect(picker(page).locator(":scope > button:not([data-menu-command])")).toHaveCount(3)
   await pickTool(page, "鳥ツール")
   await expect(picker(page)).toHaveCount(0)
 
