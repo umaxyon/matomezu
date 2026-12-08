@@ -1,7 +1,7 @@
-// 表のインポート（items/data/importing.ts）: 取り込む表の上限と埋め、型の推し量り、列の初め（1 行目を列の名前にするか）、取り込んだ下書きと軸、CSV の読み
+// 表のインポート（page-types/data/importing.ts）: 取り込む表の上限と埋め、型の推し量り、列の初め（1 行目を列の名前にするか）、取り込んだ下書きと軸、CSV の読み
 
 import { expect, test } from "bun:test"
-import { type AxesDraft, type Draft, parseSeparated } from "../../../../web/src/plugins/items/data/draft"
+import { type AxesDraft, type Draft, parseSeparated } from "../../../../web/src/plugins/page-types/data/draft"
 import {
   decodeTableFile,
   fileSeparator,
@@ -10,8 +10,8 @@ import {
   importedAxes,
   importedDraft,
   importSource,
-} from "../../../../web/src/plugins/items/data/importing"
-import { MAX_CELL_CHARS, MAX_COLUMNS, MAX_ROWS } from "../../../../web/src/plugins/items/data/table"
+} from "../../../../web/src/plugins/page-types/data/importing"
+import { MAX_CELL_CHARS, MAX_COLUMNS, MAX_ROWS } from "../../../../web/src/plugins/page-types/data/table"
 
 const untitled = (n: number) => `列 ${n}`
 const axes = (over: Partial<AxesDraft> = {}): AxesDraft => ({

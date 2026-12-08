@@ -1,8 +1,8 @@
-// データの編集の下書き（items/data/draft.ts）のうち、表計算のように打つ所: 数の読み方（3 桁の区切り）・空を 0 にする列・行の挿し込み・列の設定の当てはめ・
+// データの編集の下書き（page-types/data/draft.ts）のうち、表計算のように打つ所: 数の読み方（3 桁の区切り）・空を 0 にする列・行の挿し込み・列の設定の当てはめ・
 // タブ区切りの読み取り（表の文字 tableText と往復する）と貼り付け
 
 import { expect, test } from "bun:test"
-import { tableText } from "../../../../web/src/plugins/items/data/data"
+import { tableText } from "../../../../web/src/plugins/page-types/data/data"
 import {
   type AxesDraft,
   applyColumns,
@@ -15,8 +15,8 @@ import {
   parseTsv,
   pasteCells,
   pasteInCell,
-} from "../../../../web/src/plugins/items/data/draft"
-import { MAX_CELL_CHARS, MAX_ROWS } from "../../../../web/src/plugins/items/data/table"
+} from "../../../../web/src/plugins/page-types/data/draft"
+import { MAX_CELL_CHARS, MAX_ROWS } from "../../../../web/src/plugins/page-types/data/table"
 
 const axes = (over: Partial<AxesDraft> = {}): AxesDraft => ({
   view: "bar",
