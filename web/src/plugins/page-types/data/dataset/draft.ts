@@ -1,8 +1,6 @@
-// 編集のダイアログで書き換えている表（下書き）: セルは書いたままの文字で持ち、確定するときに列の型の値にする。
+// 書き換えている表（下書き）: セルは書いたままの文字で持ち、確定するときに列の型の値にする。
 // 数の列のセルは、数として読める文字（空を 0 にする列なら空も）でなければ確定できない。列と行は、今の表から来た物だけが id を持つ（data-set がその id を保つ）
-import { type DataProps, type DataViewKind, MAX_SERIES, type Series } from "../chart/data"
-import { cellText } from "../chart/size"
-import { type ColumnType, MAX_CELL_CHARS, MAX_ROWS, type Table } from "./table"
+import { type ColumnType, cellText, MAX_CELL_CHARS, MAX_ROWS, type Table } from "./table"
 
 export interface DraftColumn {
   id?: string
@@ -51,7 +49,7 @@ export function toDraft(table: Table | undefined): Draft {
 }
 
 // 足した列・行のセルの初め: 空を 0 にする数の列は 0、ほかは空の文字
-const blank = (c: DraftColumn | undefined): string => (c?.type === "number" && c.required !== true ? "0" : "")
+export const blank = (c: DraftColumn | undefined): string => (c?.type === "number" && c.required !== true ? "0" : "")
 
 // 空のセルを 0 として決める列か（空を 0 にしない数の列でなければ）
 const zeroWhenEmpty = (c: DraftColumn | undefined): boolean => c?.required !== true
@@ -99,186 +97,12 @@ export function draftArgs(
   }
 }
 
-// 下書きの軸: 列は下書きの列の位置で持つ（足したばかりの列は id を持たないため）。確定のときに、data-set が返した列の id に直す
-export interface AxesDraft {
-  view: DataViewKind
-  x: number | null
-  values: number[] // 値の列（系列の順）
-  charts: (Series["chart"] | undefined)[] // 系列ごとの描き方（values と同じ順。ダイアログでは変えず、そのまま保つ）
-  label: number | null // 散布図の点のラベル
-  bar: DataProps["bar"]
-  sort: DataProps["sort"]
-  sortBy: number | null
-  crowd: DataProps["crowd"]
-  skip: DataProps["skip"]
-  picked: number[] // 項目の文字を出す行（skip が picked のとき。下書きの行の位置）
-}
-
-// 項目の軸の下書き（表に無い列を名指す軸と、表に無い行は外す）
-export function toAxesDraft(props: DataProps, table: Table | undefined): AxesDraft {
-  const rows = new Set(props.picked ?? [])
-  const index = (id: string | undefined) => {
-    const i = table?.columns.findIndex(c => c.id === id) ?? -1
-    return i >= 0 ? i : null
-  }
-  const kept = props.series.filter(s => index(s.column) !== null)
-  return {
-    view: props.view,
-    x: index(props.x),
-    values: kept.map(s => index(s.column) as number),
-    charts: kept.map(s => s.chart),
-    label: index(props.label),
-    bar: props.bar,
-    sort: props.sort,
-    sortBy: index(props.sortBy),
-    crowd: props.crowd,
-    skip: props.skip,
-    picked: (table?.rows ?? []).flatMap((r, i) => (rows.has(r.id) ? [i] : [])),
-  }
-}
-
-// 行の位置 at に行を挿したときの軸（後ろの行の印を 1 つずつ下げる）
-export const axesWithRow = (a: AxesDraft, at: number): AxesDraft => ({
-  ...a,
-  picked: a.picked.map(i => (i >= at ? i + 1 : i)),
-})
-
-// 行を消したときの軸（消した行の印を外し、後ろの行の位置を詰める）
-export const axesWithoutRow = (a: AxesDraft, row: number): AxesDraft => ({
-  ...a,
-  picked: a.picked.flatMap(i => (i === row ? [] : [i > row ? i - 1 : i])),
-})
-
-// 行 row の項目の文字を出すかを入れ替える
-export const togglePicked = (a: AxesDraft, row: number): AxesDraft => ({
-  ...a,
-  picked: a.picked.includes(row) ? a.picked.filter(i => i !== row) : [...a.picked, row].sort((x, y) => x - y),
-})
-
-// 軸が見た目に足りているか（表なら軸は要らない。散布図の X と値は数の列）
-export function axesOk(a: AxesDraft, d: Draft): boolean {
-  if (a.view === "table") return true
-  const isNumber = (i: number | null) => i !== null && d.columns[i]?.type === "number"
-  if (a.x === null || a.values.length === 0 || !a.values.every(isNumber)) return false
-  return a.view !== "scatter" || isNumber(a.x)
-}
-
-// 確定のときに data-set の props に渡す軸（列と行は、data-set に渡す列と行の位置のまま）。外した軸は null で消す。
-// 円と散布図の値は 1 つ目だけ
-export function axesProps(a: AxesDraft) {
-  const one = a.view === "pie" || a.view === "scatter"
-  const values = one ? a.values.slice(0, 1) : a.values
-  const series = values.map((column, j) => {
-    const chart = a.charts[j]
-    return { column, ...(chart ? { chart } : {}) }
-  })
-  return {
-    view: a.view,
-    x: a.x,
-    series,
-    label: a.view === "scatter" ? a.label : null,
-    bar: a.bar,
-    sort: a.sort,
-    sortBy: a.sortBy !== null && values.includes(a.sortBy) ? a.sortBy : null,
-    crowd: a.crowd,
-    skip: a.skip,
-    picked: a.skip === "picked" ? a.picked : null,
-  }
-}
-
-// 値の列 col を足す・外す（足せば系列の最後に。系列は MAX_SERIES まで）
-export function toggleValue(a: AxesDraft, col: number): AxesDraft {
-  const at = a.values.indexOf(col)
-  if (at >= 0)
-    return {
-      ...a,
-      values: a.values.filter((_, j) => j !== at),
-      charts: a.charts.filter((_, j) => j !== at),
-      sortBy: a.sortBy === col ? null : a.sortBy,
-    }
-  if (a.values.length >= MAX_SERIES) return a
-  return { ...a, values: [...a.values, col], charts: [...a.charts, undefined] }
-}
-
-// 見た目を view にした軸。グラフで、軸が無いか見た目に合わない（散布図の X が文字の列）なら、既定の列を選び直す
-// （x は 1 列目、散布図なら値でない最初の数の列。値は x でない最初の数の列。x も値も無いときは、axes.ts の settleAxes と同じ既定）
-export function withView(a: AxesDraft, d: Draft, view: DataViewKind): AxesDraft {
-  const next = { ...a, view }
-  if (view === "table") return next
-  const numbers = d.columns.flatMap((c, i) => (c.type === "number" ? [i] : []))
-  let x = a.x
-  if (view === "scatter" && (x === null || !numbers.includes(x)))
-    x = numbers.find(i => i !== a.values[0]) ?? numbers[0] ?? null
-  if (x === null) x = d.columns.length > 0 ? 0 : null
-  if (a.values.length > 0) return { ...next, x }
-  const value = numbers.find(i => i !== x)
-  return { ...next, x, values: value === undefined ? [] : [value], charts: value === undefined ? [] : [undefined] }
-}
-
-// 列の設定で並べた列: from は下書きの列の位置（足した列は null）
+// 列の設定の 1 行: 元の列の位置（足す列は null）・名前・型・空を許さないか
 export interface ColumnPlan {
   from: number | null
   name: string
   type: ColumnType
   required?: true
-}
-
-// 下書きの列を、列の設定の並び plan にする（並べ替え・足す・消す・名前・型・空を 0 にするか）。軸は列の位置を付け直し、消した列の軸と文字の列にした値の列を外す。
-// 文字の列を数の列にするのは、そのどのセルも数として読めるときだけ（読めない列があれば、その列の plan の位置を返す）
-export function applyColumns(
-  d: Draft,
-  a: AxesDraft,
-  plan: readonly ColumnPlan[],
-): { draft: Draft; axes: AxesDraft } | number {
-  const bad = plan.findIndex(
-    p =>
-      p.from !== null &&
-      p.type === "number" &&
-      d.columns[p.from]?.type !== "number" &&
-      !d.rows.every(r => parseNumber(r.cells[p.from as number] ?? "") !== null),
-  )
-  if (bad >= 0) return bad
-  const columns: DraftColumn[] = plan.map(p => {
-    const id = p.from === null ? undefined : d.columns[p.from]?.id
-    return {
-      ...(id ? { id } : {}),
-      name: p.name,
-      type: p.type,
-      ...(p.type === "number" && p.required === true ? { required: true as const } : {}),
-    }
-  })
-  // 列が無くなれば、行も無くす（列の無い表は持たない）
-  const rows =
-    columns.length === 0
-      ? []
-      : d.rows.map(r => ({
-          ...r,
-          cells: plan.map((p, i) => (p.from === null ? blank(columns[i]) : (r.cells[p.from] ?? ""))),
-        }))
-  // 軸: 前の列の位置 → 新しい列の位置（消した列と、数でなくなった列の値は外す）
-  const at = (i: number | null) => {
-    if (i === null) return null
-    const j = plan.findIndex(p => p.from === i)
-    return j >= 0 ? j : null
-  }
-  const kept = a.values.flatMap((v, k) => {
-    const j = at(v)
-    return j !== null && columns[j]?.type === "number" ? [{ j, chart: a.charts[k] }] : []
-  })
-  const values = kept.map(k => k.j)
-  const sortBy = at(a.sortBy)
-  return {
-    draft: { columns, rows },
-    axes: {
-      ...a,
-      x: at(a.x),
-      values,
-      charts: kept.map(k => k.chart),
-      label: at(a.label),
-      sortBy: sortBy !== null && values.includes(sortBy) ? sortBy : null,
-      picked: columns.length === 0 ? [] : a.picked,
-    },
-  }
 }
 
 // 入っているセルに貼る文字: 文字 text の from から to までを貼った文字 pasted に替え、タブと改行は空白にする（セルにタブを入れると、表の文字のタブ区切りが崩れる）。

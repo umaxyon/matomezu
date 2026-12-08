@@ -4,18 +4,10 @@
 // 最後の行で Enter・Tab を押すと行を足す。選んだセルの Delete は中を消す。入っている間の Escape は入る前の文字に戻し、入っていないときの Escape は、書き換えていれば閉じる前に確かめ、
 // 書き換えていなければダイアログを閉じる（土台の dialog の範囲の Escape に任せる）。Mod+Enter でダイアログを決める
 import { NO_DIALOG, NO_STATE, type ScreenCommandContext } from "../../../../plugin-api"
+import { type AxesDraft, axesWithoutRow, axesWithRow, togglePicked } from "../chart/axes-draft"
 import { DATA_EDIT_DIALOG, type DataTextDraft } from "../chart/data"
 import { kit } from "../kit"
-import {
-  type AxesDraft,
-  axesWithoutRow,
-  axesWithRow,
-  type Draft,
-  insertRow,
-  removeRow,
-  setCell,
-  togglePicked,
-} from "./draft"
+import { type Draft, insertRow, removeRow, setCell } from "./draft"
 import { MAX_ROWS } from "./table"
 
 // 入り方: 入っていない・打って入った・今の文字のまま入った

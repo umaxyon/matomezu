@@ -20,24 +20,60 @@ import {
   type DATA_ROW_ADD_ABOVE,
   type DATA_ROW_ADD_BELOW,
   type DATA_ROW_REMOVE,
+  DATASET,
+  DATASET_PRESENTATION,
+  type DATASET_ROW_ADD_ABOVE,
+  type DATASET_ROW_ADD_BELOW,
+  type DATASET_ROW_REMOVE,
+  DATASET_SHEET,
+  type DATASET_SHEET_CANCEL,
+  type DATASET_SHEET_CLEAR,
+  DATASET_SHEET_COMMANDS,
+  type DATASET_SHEET_COMMIT_DOWN,
+  type DATASET_SHEET_COMMIT_UP,
+  type DATASET_SHEET_DOWN,
+  type DATASET_SHEET_EDIT,
+  type DATASET_SHEET_ENTER,
+  DATASET_SHEET_KEY_SCOPE,
+  DATASET_SHEET_KEYS,
+  type DATASET_SHEET_LEFT,
+  type DATASET_SHEET_NEXT,
+  type DATASET_SHEET_PASTE,
+  type DATASET_SHEET_PREVIOUS,
+  type DATASET_SHEET_RIGHT,
+  type DATASET_SHEET_SELECT,
+  type DATASET_SHEET_UP,
+  DATASETS,
 } from "./dataset"
 import { kit } from "./kit"
 
 export const DATA_PLUGIN = defineBuiltin(
   kit.plugin({
+    pageTypes: [DATASET],
+    presentations: [DATASET_PRESENTATION],
+    systemFolders: [DATASETS],
     items: [DATA],
     actions: [DATA_SET],
     dialogs: [DATA_EDIT_DIALOG],
     tokens: DATA_TOKENS,
     checks: [DATA_TOKENS_CHECK],
-    commands: DATA_GRID_COMMANDS,
-    keyScopes: [DATA_GRID_KEY_SCOPE],
-    keys: DATA_GRID_KEYS,
-    pluginStates: [DATA_GRID],
+    commands: [...DATA_GRID_COMMANDS, ...DATASET_SHEET_COMMANDS],
+    keyScopes: [DATA_GRID_KEY_SCOPE, DATASET_SHEET_KEY_SCOPE],
+    keys: [...DATA_GRID_KEYS, ...DATASET_SHEET_KEYS],
+    pluginStates: [DATA_GRID, DATASET_SHEET],
   }),
 )
 
 declare module "../../../core/catalog" {
+  interface PageTypeTable {
+    "@matomezu/data:dataset": typeof DATASET
+  }
+  interface PresentationTable {
+    "@matomezu/data:dataset": typeof DATASET_PRESENTATION
+  }
+  interface SystemFolderTable {
+    "@matomezu/data:datasets": typeof DATASETS
+  }
   interface ItemTable {
     "@matomezu/data:shape-data": typeof DATA
   }
@@ -63,11 +99,30 @@ declare module "../../../core/catalog" {
     "@matomezu/data:row-add-above": typeof DATA_ROW_ADD_ABOVE
     "@matomezu/data:row-add-below": typeof DATA_ROW_ADD_BELOW
     "@matomezu/data:row-remove": typeof DATA_ROW_REMOVE
+    "@matomezu/data:sheet-up": typeof DATASET_SHEET_UP
+    "@matomezu/data:sheet-down": typeof DATASET_SHEET_DOWN
+    "@matomezu/data:sheet-left": typeof DATASET_SHEET_LEFT
+    "@matomezu/data:sheet-right": typeof DATASET_SHEET_RIGHT
+    "@matomezu/data:sheet-next": typeof DATASET_SHEET_NEXT
+    "@matomezu/data:sheet-previous": typeof DATASET_SHEET_PREVIOUS
+    "@matomezu/data:sheet-commit-down": typeof DATASET_SHEET_COMMIT_DOWN
+    "@matomezu/data:sheet-commit-up": typeof DATASET_SHEET_COMMIT_UP
+    "@matomezu/data:sheet-edit": typeof DATASET_SHEET_ENTER
+    "@matomezu/data:sheet-clear": typeof DATASET_SHEET_CLEAR
+    "@matomezu/data:sheet-cancel": typeof DATASET_SHEET_CANCEL
+    "@matomezu/data:sheet-type": typeof DATASET_SHEET_EDIT
+    "@matomezu/data:sheet-select": typeof DATASET_SHEET_SELECT
+    "@matomezu/data:sheet-paste": typeof DATASET_SHEET_PASTE
+    "@matomezu/data:dataset-row-add-above": typeof DATASET_ROW_ADD_ABOVE
+    "@matomezu/data:dataset-row-add-below": typeof DATASET_ROW_ADD_BELOW
+    "@matomezu/data:dataset-row-remove": typeof DATASET_ROW_REMOVE
   }
   interface PluginStateTable {
     "@matomezu/data:grid": typeof DATA_GRID
+    "@matomezu/data:sheet": typeof DATASET_SHEET
   }
   interface KeyScopeTable {
     "@matomezu/data:grid": typeof DATA_GRID_KEY_SCOPE // データの編集の選んだセルの入力Form
+    "@matomezu/data:sheet": typeof DATASET_SHEET_KEY_SCOPE // データセットの選んだセルの入力Form
   }
 }

@@ -3,6 +3,8 @@ import { defineMessages } from "../../../plugin-api"
 
 export const DATA_MESSAGES = defineMessages({
   Data: { en: "Data", ja: "データ" },
+  Dataset: { en: "Dataset", ja: "データセット" },
+  Datasets: { en: "Datasets", ja: "データセット" },
   "No Data": { en: "No Data", ja: "No Data" },
   "Set data": { en: "Set data", ja: "データを入れ替える" },
   "Edit data": { en: "Edit data", ja: "データの編集" },
@@ -72,6 +74,17 @@ export const DATA_MESSAGES = defineMessages({
   "Add row above": { en: "Add row above", ja: "上に行を足す" },
   "Add row below": { en: "Add row below", ja: "下に行を足す" },
   "Right-click: data row": { en: "Right-click: data row", ja: "右クリック: データの行" },
+  "Right-click: dataset row": { en: "Right-click: dataset row", ja: "右クリック: データセットの行" },
+  "Dataset cells": { en: "Dataset cells", ja: "データセットのセル" },
+  "No columns yet": { en: "No columns yet", ja: "列がまだありません" },
+  "Could not write the cells": { en: "Could not write the cells", ja: "セルを書けませんでした" },
+  "Some pasted cells are not numbers": {
+    en: "Some pasted cells are not numbers",
+    ja: "数の列に数でない字を貼ろうとしました",
+  },
+  "Type in cell": { en: "Type in cell", ja: "セルに書く" },
+  "Select cell": { en: "Select cell", ja: "セルを選ぶ" },
+  "Paste cells": { en: "Paste cells", ja: "セルに貼る" },
   "Column settings": { en: "Column settings", ja: "列の設定" },
   "Column settings…": { en: "Column settings…", ja: "列の設定…" },
   "Empty is 0": { en: "Empty is 0", ja: "空を 0 にする" },

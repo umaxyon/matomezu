@@ -3,10 +3,10 @@
 import type { Rect, Size } from "../../../../plugin-api"
 import { textWidth } from "../../../base"
 import type { Table } from "../dataset/table"
+import { cellText } from "../dataset/table"
 import { CHART_LOOK, type Tick } from "./cartesian"
 import type { DataProps } from "./data"
 import { niceTicks, tickText } from "./scale"
-import { cellText } from "./size"
 
 const L = CHART_LOOK
 

@@ -4,10 +4,10 @@
 import type { Rect, Size } from "../../../../plugin-api"
 import { sectorPath, textWidth } from "../../../base"
 import type { Table } from "../dataset/table"
+import { cellText } from "../dataset/table"
 import { CHART_LOOK, fitText, rowOrder } from "./cartesian"
 import type { DataProps } from "./data"
 import { formatNumber } from "./scale"
-import { cellText } from "./size"
 
 const L = CHART_LOOK
 // 扇の数の上限（これより多ければ「その他」にまとめる）
