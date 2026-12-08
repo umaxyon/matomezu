@@ -101,6 +101,7 @@ describe("UI マッピング", () => {
       "E211 layout no-stages: slot @matomezu/control-center:projects is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/control-center:workroom-columns is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/control-center:workroom-row-line is not opened by any placed widget",
+      "E211 layout no-stages: slot @matomezu/taskboard:story-map-footer is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/control-center:below-participants is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/control-center:picked-detail is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:one-screen is not opened by any placed widget",
