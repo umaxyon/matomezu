@@ -179,12 +179,12 @@ test("チケットを 2 枚並べている間の帯の巣箱は、2 枚とも閉
   await expect(page.locator(`[data-card="${a}"]`)).toHaveAttribute("data-open", "false")
 })
 
-// チケットスクリーンが枠より高い中身でも、枠に収まる: 外側はスクロールせず、上の帯はいつも見え、左右の欄は中のスクロールで一番下まで見える（M-0531）
+// チケットスクリーンが枠より高い中身でも、枠に収まる: 外側はスクロールせず、上の帯はいつも見え、チケットの枠と右の領域は中のスクロールで一番下まで見える（M-0531）
 for (const [where, height, bandButton] of [
   ["下の半分", 900, "閉じる"],
   ["全画面（窓が低い）", 600, "戻る"],
 ] as const) {
-  test(`${where}に出したチケットスクリーンは枠に収まり、左右の欄の中のスクロールで一番下まで見える`, async ({
+  test(`${where}に出したチケットスクリーンは枠に収まり、チケットの枠と右の領域の中のスクロールで一番下まで見える`, async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" })
@@ -214,7 +214,7 @@ for (const [where, height, bandButton] of [
     })
     expect(outer).not.toBeNull()
     expect(outer!.scroll).toBeLessThanOrEqual(outer!.client)
-    // 左右の欄を一番下までスクロールしても、上の帯と欄の一番下が窓の中に見える
+    // チケットの枠と右の領域を一番下までスクロールしても、上の帯とそれぞれの一番下が窓の中に見える
     const box = (await screen.boundingBox())!
     expect(box.y + box.height).toBeLessThanOrEqual(height)
     await screen.getByText("本文の最後の行").scrollIntoViewIfNeeded()
