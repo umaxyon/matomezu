@@ -31,12 +31,12 @@ test("複数を選んだとき、共通の入力Formが無い組み合わせ（�
 })
 
 test("文字枠の箱: 無い箱に塗りを付けると枠なしの箱になり、塗りも枠も無く長方形に戻れば箱を外す", () => {
-  expect(changedBox(undefined, { fill: "blue" })).toEqual({ fill: "blue", stroke: "none" })
-  expect(changedBox(undefined, { stroke: "red" })).toEqual({ stroke: "red" })
+  expect(changedBox(undefined, { fill: "#3366cc" })).toEqual({ fill: "#3366cc", stroke: "none" })
+  expect(changedBox(undefined, { stroke: "#cc3333" })).toEqual({ stroke: "#cc3333" })
   expect(changedBox(undefined, { form: "rounded" })).toEqual({ form: "rounded" }) // 枠は文字の色
-  expect(changedBox({ fill: "blue", stroke: "none" }, { fill: null })).toBeNull()
-  expect(changedBox({ fill: "blue", stroke: "none", form: "rounded" }, { form: null })).toEqual({
-    fill: "blue",
+  expect(changedBox({ fill: "#3366cc", stroke: "none" }, { fill: null })).toBeNull()
+  expect(changedBox({ fill: "#3366cc", stroke: "none", form: "rounded" }, { form: null })).toEqual({
+    fill: "#3366cc",
     stroke: "none",
   })
   expect(changedBox({ stroke: "none", form: "rounded" }, { form: null })).toBeNull()

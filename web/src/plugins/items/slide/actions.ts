@@ -101,7 +101,7 @@ export const SLIDE_PLACE = kit.defineAction({
   id: "slide-place",
   attach: ON_SLIDE,
   aiDescription:
-    "Place an item on a page's slide with its top-left at at (in paper pixels from the paper's top-left; it may be negative or outside the paper, which only shows what is inside). Items on a slide never push each other and are not joined by lines. item is one the page type allows on its slide (such as a text frame with props.text, a free line with props.points as fractions of the frame, a straight line, an ellipse, a rectangle, or a scrap box), and props are that item's props (see actions for the item). w and h set the frame (without them, the item's own size); an item whose size comes from its props (a scrap box) takes no w or h. Some items (such as an art picture or a shape) are drawn enlarged with their content: they hold scale, how much the content is enlarged (the page type gives the starting scale, or give scale), and w and h are the enlarged frame (without them, the item's own size times scale; an art picture takes w only). Later items are drawn over earlier ones. Returns the new item's id.",
+    "Place an item on a page's slide with its top-left at at (in paper pixels from the paper's top-left; it may be negative or outside the paper, which only shows what is inside). Items on a slide never push each other and are not joined by lines. item is one the page type allows on its slide (such as a text frame with props.text, a free line with props.points as fractions of the frame, a straight line, an ellipse, a rectangle, or a scrap box), and props are that item's props (see actions for the item). w and h set the frame (without them, the item's own size: a text frame fits its text, and with w only it wraps the text in that width and takes the height the text needs); an item whose size comes from its props (a scrap box) takes no w or h. Some items (such as an art picture or a shape) are drawn enlarged with their content: they hold scale, how much the content is enlarged (the page type gives the starting scale, or give scale), and w and h are the enlarged frame (without them, the item's own size times scale; an art picture takes w only). Later items are drawn over earlier ones. Returns the new item's id.",
   title: "Place on slide",
   target: "page",
   args: z.strictObject({
@@ -137,6 +137,21 @@ export const SLIDE_PLACE = kit.defineAction({
     const size = slidePlaceSize(ctx.catalog, args.item, scale ?? 1)
     // 拡大して描く形のうち、幅だけを変える形（高さは中身から決まる）は、w だけを書く
     const widthOnly = scale !== undefined && stretchOf(ctx.catalog, args.item) === "width"
+    // 拡大しない形で大きさを省けば、項目から決まる大きさ（定義の sizeOf。文字枠なら字に寄せた大きさ）
+    const own =
+      scale === undefined && def.sizeOf
+        ? def.sizeOf({
+            id: "",
+            x: 0,
+            y: 0,
+            item: args.item,
+            ...(args.w === undefined ? {} : { w: args.w }),
+            ...(args.h === undefined ? {} : { h: args.h }),
+            props: parsed.data,
+          } as Shape)
+        : size === NO_SIZE
+          ? def.size
+          : size
     const shape: Shape = {
       id: nextItemId(page, ctx.newId),
       x: args.at?.x ?? 0,
@@ -145,8 +160,8 @@ export const SLIDE_PLACE = kit.defineAction({
       ...(writes
         ? {}
         : {
-            w: args.w ?? (size === NO_SIZE ? def.size.w : size.w),
-            ...(widthOnly ? {} : { h: args.h ?? (size === NO_SIZE ? def.size.h : size.h) }),
+            w: args.w ?? own.w,
+            ...(widthOnly ? {} : { h: args.h ?? own.h }),
           }),
       ...(scale === undefined ? {} : { scale }),
       // 項目は、アイテムの項目の形で読んだ値（書いていない項目は既定の値）
