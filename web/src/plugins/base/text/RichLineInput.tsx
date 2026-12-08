@@ -24,6 +24,7 @@ export function RichLineInput({
     <div>
       <RichBar target={ref} />
       <RichInput
+        marks="rich"
         ref={ref}
         id={id}
         label={label}

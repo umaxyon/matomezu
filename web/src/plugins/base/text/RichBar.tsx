@@ -10,6 +10,7 @@ import { kit } from "../kit"
 import { TextAssistButtons } from "./assist"
 import { RICH_BAR } from "./assist-slots"
 import type { Decoration } from "./edit"
+import { MARKER_BACKGROUND } from "./marker"
 import styles from "./RichBar.module.css"
 import type { RichInputHandle } from "./RichInput"
 import { bindAssistArea } from "./text-target"
@@ -72,12 +73,32 @@ export const RICH_BAR_BOLD = defineWidget({
     return (
       <button
         type="button"
-        className={styles.bold}
+        className={styles.toggle}
         title={t("Bold")}
         aria-label={t("Bold")}
         onClick={() => decorate({ bold: true })}
       >
         B
+      </button>
+    )
+  },
+})
+
+// マーカーのボタン（字の下半分に帯を引いた A）
+export const RICH_BAR_MARKER = defineWidget({
+  id: kit.name("rich-bar-marker"),
+  slots: [RICH_BAR],
+  view: ({ decorate }: RichBarProps) => {
+    const t = useMessages(kit)
+    return (
+      <button
+        type="button"
+        className={styles.toggle}
+        title={t("Marker")}
+        aria-label={t("Marker")}
+        onClick={() => decorate({ marker: true })}
+      >
+        <span style={{ backgroundImage: MARKER_BACKGROUND }}>A</span>
       </button>
     )
   },

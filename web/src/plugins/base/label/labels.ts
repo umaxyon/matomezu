@@ -12,7 +12,7 @@ export type AnchorLabel = { text: string } | { title: string }
 // 本文の書き方の名前から、装飾を外した 1 行（空白だけなら null）
 function plain(text: string | null | undefined): { text: string } | null {
   if (typeof text !== "string") return null
-  const line = plainText(text).replaceAll("\n", " ").trim()
+  const line = plainText(text, "rich").replaceAll("\n", " ").trim()
   return line === "" ? null : { text: line }
 }
 

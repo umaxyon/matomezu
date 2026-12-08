@@ -270,7 +270,7 @@ export function editEnd(root: TreeRoot, id: string, text: string | null): EditEn
   const isRoot = root.id === id
   // 記号だけで字の無いキャプション（**** など）は空とみなす
   const written = text ?? old
-  const next = parseRich(written).every(l => plainOf(l) === "") ? "" : written
+  const next = parseRich(written, "rich").every(l => plainOf(l) === "") ? "" : written
   if (next === "") return !isRoot && old === "" ? { kind: "remove" } : { kind: "none" }
   if (next === old) return { kind: "none" }
   return { kind: isRoot ? "root" : "child", caption: next }

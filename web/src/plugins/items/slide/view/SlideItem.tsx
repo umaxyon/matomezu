@@ -115,6 +115,7 @@ function TextEditor({
     <>
       <RichBar target={editor} className={styles.editorBar} />
       <RichInput
+        marks="rich-heads"
         ref={editor}
         className={`${styles.editor} ${face.face}`}
         label={t("Text frame")}
