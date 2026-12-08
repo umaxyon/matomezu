@@ -7,9 +7,9 @@
 import type { Rect, Size } from "../../../../plugin-api"
 import { type Font, graphemes, textWidth } from "../../../base"
 import type { Table } from "../dataset/table"
+import { cellText } from "../dataset/table"
 import type { DataProps } from "./data"
 import { niceTicks, tickText } from "./scale"
-import { cellText } from "./size"
 
 // グラフの寸法（px）。ChartView と同じ値にする
 export const CHART_LOOK = {

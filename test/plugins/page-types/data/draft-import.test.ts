@@ -1,7 +1,8 @@
 // 表のインポート（page-types/data/importing.ts）: 取り込む表の上限と埋め、型の推し量り、列の初め（1 行目を列の名前にするか）、取り込んだ下書きと軸、CSV の読み
 
 import { expect, test } from "bun:test"
-import { type AxesDraft, type Draft, parseSeparated } from "../../../../web/src/plugins/page-types/data/dataset/draft"
+import type { AxesDraft } from "../../../../web/src/plugins/page-types/data/chart/axes-draft"
+import { type Draft, parseSeparated } from "../../../../web/src/plugins/page-types/data/dataset/draft"
 import {
   decodeTableFile,
   fileSeparator,

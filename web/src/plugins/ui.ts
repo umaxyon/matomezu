@@ -34,7 +34,6 @@ export const BUILTIN_UI = [
   PAPER_UI,
   BOX_UI,
   LIST_UI,
-  DATA_UI,
   LINE_UI,
   SHAPE_UI,
   ART_UI,
@@ -49,6 +48,7 @@ export const BUILTIN_UI = [
   QUESTION_UI,
   SLIDE_PAGE_UI,
   IMAGE_UI,
+  DATA_UI,
   RELEASE_NOTES_UI,
   WORKROOM_NOTE_UI,
   PROJECT_GLOSSARY_UI,
@@ -350,6 +350,12 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/data:row-add-below",
       "-",
       "@matomezu/data:row-remove",
+    ],
+    "@matomezu/data:dataset-row-context": [
+      "@matomezu/data:dataset-row-add-above",
+      "@matomezu/data:dataset-row-add-below",
+      "-",
+      "@matomezu/data:dataset-row-remove",
     ],
     "@matomezu/taskboard:ticket-context": [
       "@matomezu/taskboard:project-board-show",

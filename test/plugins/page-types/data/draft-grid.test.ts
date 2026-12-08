@@ -2,11 +2,9 @@
 // タブ区切りの読み取り（表の文字 tableText と往復する）と貼り付け
 
 import { expect, test } from "bun:test"
+import { type AxesDraft, applyColumns, axesWithRow } from "../../../../web/src/plugins/page-types/data/chart/axes-draft"
 import { tableText } from "../../../../web/src/plugins/page-types/data/chart/data"
 import {
-  type AxesDraft,
-  applyColumns,
-  axesWithRow,
   cellOk,
   type Draft,
   draftArgs,

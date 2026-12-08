@@ -3,6 +3,12 @@ import { expect, test } from "bun:test"
 import { AREA_LOOK, areasOf, CONTENT_MIN } from "../../../../web/src/plugins/page-types/data/chart/areas"
 import { settleAxes } from "../../../../web/src/plugins/page-types/data/chart/axes"
 import {
+  axesProps,
+  toAxesDraft,
+  toggleValue,
+  withView,
+} from "../../../../web/src/plugins/page-types/data/chart/axes-draft"
+import {
   barPath,
   CHART_LOOK,
   cartesianLayout,
@@ -20,12 +26,6 @@ import { formatNumber, niceTicks } from "../../../../web/src/plugins/page-types/
 import { scatterLayout } from "../../../../web/src/plugins/page-types/data/chart/scatter"
 import { fitTable } from "../../../../web/src/plugins/page-types/data/chart/size"
 import { cartesianTip, pieTip, scatterTip, seriesNames } from "../../../../web/src/plugins/page-types/data/chart/tips"
-import {
-  axesProps,
-  toAxesDraft,
-  toggleValue,
-  withView,
-} from "../../../../web/src/plugins/page-types/data/dataset/draft"
 import type { Table } from "../../../../web/src/plugins/page-types/data/dataset/table"
 
 const props = (p: Record<string, unknown>): DataProps => DataPropsSchema.parse(p)

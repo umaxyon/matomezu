@@ -5,8 +5,9 @@
 import { useMessages } from "../../../../plugin-api/ui"
 import { controlClass, Field } from "../../../base/ui"
 import styles from "../dataset/DataDialog.module.css"
-import { type AxesDraft, type Draft, toggleValue, withView } from "../dataset/draft"
+import type { Draft } from "../dataset/draft"
 import { kit } from "../kit"
+import { type AxesDraft, toggleValue, withView } from "./axes-draft"
 import { DATA_VIEW_TITLES, DATA_VIEWS, type DataViewKind } from "./data"
 
 // 列の位置の select の値（選んでいなければ空）

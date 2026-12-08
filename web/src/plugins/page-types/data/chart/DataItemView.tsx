@@ -11,13 +11,14 @@ import { type ItemViewProps, useMessages, usePerform, useStagePick } from "../..
 import { FULL_WIDTH, stagePageId } from "../../../base"
 import { CaptionBodyView, EmojiText, NO_THEME, useBodyGrips, useThemeVars } from "../../../base/ui"
 import type { Table } from "../dataset/table"
+import { cellText } from "../dataset/table"
 import { kit } from "../kit"
 import { areasOf } from "./areas"
 import { ChartView } from "./ChartView"
 import styles from "./DataItemView.module.css"
 import { type DATA, DATA_TOKENS } from "./data"
 import { type MotionState, type MotionTrigger, motionOf, motionState } from "./motion"
-import { cellText, columnWidths, ROW_HEIGHT, TABLE_LOOK } from "./size"
+import { columnWidths, ROW_HEIGHT, TABLE_LOOK } from "./size"
 
 type DataProps = ItemProps<typeof DATA.id>
 

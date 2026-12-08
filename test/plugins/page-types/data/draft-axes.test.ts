@@ -1,17 +1,16 @@
 // データのダイアログの下書きの軸（page-types/data/draft.ts）のうち、data-chart.test が確かめていない所: 行を消したときの印の詰め直し、系列の上限、確定できる軸か
 
 import { expect, test } from "bun:test"
-import { MAX_SERIES } from "../../../../web/src/plugins/page-types/data/chart/data"
 import {
   type AxesDraft,
   axesOk,
   axesWithoutRow,
-  type Draft,
-  parseNumber,
   togglePicked,
   toggleValue,
   withView,
-} from "../../../../web/src/plugins/page-types/data/dataset/draft"
+} from "../../../../web/src/plugins/page-types/data/chart/axes-draft"
+import { MAX_SERIES } from "../../../../web/src/plugins/page-types/data/chart/data"
+import { type Draft, parseNumber } from "../../../../web/src/plugins/page-types/data/dataset/draft"
 
 const axes = (over: Partial<AxesDraft> = {}): AxesDraft => ({
   view: "bar",

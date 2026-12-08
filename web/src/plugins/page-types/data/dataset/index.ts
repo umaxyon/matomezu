@@ -1,4 +1,5 @@
-// データセット: 表（列と行）と、それを表計算のように打つ格子のコマンド・キー
+// データセット: 表（列と行）を持つページのタイプとそのプレゼンテーション、データセットのフォルダ（システムフォルダ）と、表を表計算のように打つ格子のコマンド・キー
+export { DATASET, DATASET_PRESENTATION, DATASETS } from "./dataset"
 export {
   DATA_GRID,
   type DATA_GRID_CANCEL,
@@ -20,3 +21,27 @@ export {
   DATA_ROW_CONTEXT,
   DATA_ROW_REMOVE,
 } from "./grid"
+export {
+  type DATASET_ROW_ADD_ABOVE,
+  type DATASET_ROW_ADD_BELOW,
+  DATASET_ROW_CONTEXT,
+  type DATASET_ROW_REMOVE,
+  DATASET_SHEET,
+  type DATASET_SHEET_CANCEL,
+  type DATASET_SHEET_CLEAR,
+  DATASET_SHEET_COMMANDS,
+  type DATASET_SHEET_COMMIT_DOWN,
+  type DATASET_SHEET_COMMIT_UP,
+  type DATASET_SHEET_DOWN,
+  type DATASET_SHEET_EDIT,
+  type DATASET_SHEET_ENTER,
+  DATASET_SHEET_KEY_SCOPE,
+  DATASET_SHEET_KEYS,
+  type DATASET_SHEET_LEFT,
+  type DATASET_SHEET_NEXT,
+  type DATASET_SHEET_PASTE,
+  type DATASET_SHEET_PREVIOUS,
+  type DATASET_SHEET_RIGHT,
+  type DATASET_SHEET_SELECT,
+  type DATASET_SHEET_UP,
+} from "./sheet"

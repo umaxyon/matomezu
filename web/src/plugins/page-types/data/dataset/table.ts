@@ -27,6 +27,9 @@ export const MAX_CELL_CHARS = 200
 export const CellSchema = z.union([z.number().finite(), z.string().max(MAX_CELL_CHARS)])
 export type Cell = z.infer<typeof CellSchema>
 
+// セルを文字にした物（数は JavaScript の書き方の数）
+export const cellText = (cell: Cell): string => (typeof cell === "number" ? String(cell) : cell)
+
 const TableRowSchema = z.strictObject({
   id: z.string().min(1),
   cells: z.array(CellSchema), // 列の順に、列の数だけ
