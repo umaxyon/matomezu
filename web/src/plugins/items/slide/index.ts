@@ -1,7 +1,17 @@
 // slide プラグイン: ページの slide（背景・本体）に置く描画シェイプと、置く・動かす・大きさを変える・項目を変える・重ねを変える・消すアクション。
 // 置き場はページの slide で、ページのタイプが選ぶ（タイプの slide.allowed）。描いて操作を受けるレイヤー（book-layers）と、そのコマンドとキーも持つ
 import { defineBuiltin } from "../../../plugin-api/builtin"
-import { SLIDE_MOVE, SLIDE_PLACE, SLIDE_REMOVE, SLIDE_REORDER, SLIDE_RESIZE, SLIDE_UPDATE } from "./actions"
+import {
+  SLIDE_ALIGN,
+  SLIDE_DISTRIBUTE,
+  SLIDE_MOVE,
+  SLIDE_PLACE,
+  SLIDE_REMOVE,
+  SLIDE_REORDER,
+  SLIDE_RESIZE,
+  SLIDE_SPACE,
+  SLIDE_UPDATE,
+} from "./actions"
 import { ON_SLIDE_CHECK } from "./check"
 import {
   SLIDE_BACKWARD,
@@ -38,7 +48,17 @@ export const SLIDE_PLUGIN = defineBuiltin(
   kit.plugin({
     items: [...SLIDE_ITEMS],
     tokens: [SLIDE_INK],
-    actions: [SLIDE_PLACE, SLIDE_MOVE, SLIDE_RESIZE, SLIDE_UPDATE, SLIDE_REORDER, SLIDE_REMOVE],
+    actions: [
+      SLIDE_PLACE,
+      SLIDE_MOVE,
+      SLIDE_RESIZE,
+      SLIDE_UPDATE,
+      SLIDE_REORDER,
+      SLIDE_ALIGN,
+      SLIDE_DISTRIBUTE,
+      SLIDE_SPACE,
+      SLIDE_REMOVE,
+    ],
     commands: [
       SLIDE_DROP,
       SLIDE_COPY,
@@ -77,6 +97,9 @@ declare module "../../../core/catalog" {
     "@matomezu/slide:slide-resize": typeof SLIDE_RESIZE
     "@matomezu/slide:slide-update": typeof SLIDE_UPDATE
     "@matomezu/slide:slide-reorder": typeof SLIDE_REORDER
+    "@matomezu/slide:slide-align": typeof SLIDE_ALIGN
+    "@matomezu/slide:slide-distribute": typeof SLIDE_DISTRIBUTE
+    "@matomezu/slide:slide-space": typeof SLIDE_SPACE
     "@matomezu/slide:slide-remove": typeof SLIDE_REMOVE
   }
   interface CommandTable {
