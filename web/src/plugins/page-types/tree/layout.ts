@@ -11,6 +11,7 @@ import type { CoreCatalog, ItemPage, Point, Rect, Size } from "../../../plugin-a
 import {
   bodyHeight,
   clampRich,
+  EMPTY_LINE,
   type GrowSides,
   grownArea,
   NEWLINE_MARK,
@@ -73,7 +74,7 @@ export function nodeSize(
       : mode === "fixed"
         ? clampRich(wrapRich(one, max, FONT), 1, max, FONT)
         : parseRich(one)
-  const shown = lines.length > 0 ? lines : [[]]
+  const shown = lines.length > 0 ? lines : [EMPTY_LINE]
   const w = Math.min(max, Math.max(...shown.map(l => richWidth(l, FONT))))
   return {
     w: Math.max(MIN_W, Math.ceil(w) + TEXT_LOOK.padX * 2),

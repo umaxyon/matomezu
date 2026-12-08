@@ -26,7 +26,7 @@ test("キャプションの幅は、記号を外した字を太字の幅で測�
 
 test("絵のキャプションは、文字の装飾を読んで折り返す", () => {
   const lines = captionLines("**猫**と犬", 200)
-  expect(lines).toEqual([
+  expect(lines.map(l => l.runs)).toEqual([
     [
       { text: "猫", bold: true, marker: false, color: null },
       { text: "と犬", bold: false, marker: false, color: null },

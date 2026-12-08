@@ -7,7 +7,7 @@ import { parseRich, type RichLine } from "./rich"
 import { textColorVarName } from "./text-colors"
 
 export function RichText({ line }: { line: RichLine }) {
-  return line.map((r, i) =>
+  return line.runs.map((r, i) =>
     !r.bold && !r.marker && r.color === null ? (
       // biome-ignore lint/suspicious/noArrayIndexKey: 区切りは本文の順の並びで、並べ替えない
       <EmojiText key={i} text={r.text} />

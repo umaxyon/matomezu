@@ -33,14 +33,14 @@ import { CORE_CATALOG, newStore } from "../../support"
 const W = "@matomezu/base:warn"
 
 test("**太字** と {色:文字} を区切りに分ける。base の色は名前だけで書け、ほかのプラグインの色は id で書く", () => {
-  expect(parseRich("a**b**c")).toEqual([
+  expect(parseRich("a**b**c").map(l => l.runs)).toEqual([
     [
       { text: "a", bold: false, marker: false, color: null },
       { text: "b", bold: true, marker: false, color: null },
       { text: "c", bold: false, marker: false, color: null },
     ],
   ])
-  expect(parseRich("{warn:注意}と{@ex/p:mark:印}")).toEqual([
+  expect(parseRich("{warn:注意}と{@ex/p:mark:印}").map(l => l.runs)).toEqual([
     [
       { text: "注意", bold: false, marker: false, color: W },
       { text: "と", bold: false, marker: false, color: null },
@@ -48,7 +48,7 @@ test("**太字** と {色:文字} を区切りに分ける。base の色は名�
     ],
   ])
   // 太字と色は重ねられる
-  expect(parseRich("{warn:**強い**注意}")[0]).toEqual([
+  expect(parseRich("{warn:**強い**注意}")[0]?.runs).toEqual([
     { text: "強い", bold: true, marker: false, color: W },
     { text: "注意", bold: false, marker: false, color: W },
   ])
@@ -72,7 +72,7 @@ test("装飾の無い本文は、今までの折り返しと同じ行。太字�
   const two = clampRich(lines, 2, 40, TEXT_LOOK.body)
   expect(two).toHaveLength(2)
   expect(plainOf(two[1]!)).toMatch(/…$/)
-  expect(two[1]!.at(-1)!.color).toBe(W)
+  expect(two[1]!.runs.at(-1)!.color).toBe(W)
 })
 
 test("選んだ範囲に太字・色を付け、もう付いていれば外す。違う色なら替える。位置は記号を数えない字の位置", () => {
@@ -106,7 +106,7 @@ test("記号の字の前の \\ でただの文字になり、戻すときは記�
   expect(parseRich("\\*\\*a\\*\\*").map(plainOf)).toEqual(["**a**"])
   expect(parseRich("\\{warn:a\\}").map(plainOf)).toEqual(["{warn:a}"])
   expect(parseRich("C:\\path\\\\x").map(plainOf)).toEqual(["C:\\path\\x"])
-  expect(parseRich("{warn:a\\}b}")[0]).toEqual([{ text: "a}b", bold: false, marker: false, color: W }])
+  expect(parseRich("{warn:a\\}b}")[0]?.runs).toEqual([{ text: "a}b", bold: false, marker: false, color: W }])
   const plain = (text: string) => textOf([...text].map(ch => ({ ch, bold: false, marker: false, color: null })))
   expect(plain("2*3 {a} C:\\x")).toBe("2*3 {a} C:\\x")
   expect(plain("**a**")).toBe("\\*\\*a\\*\\*")
@@ -168,12 +168,12 @@ test("文字の色の上書きの 1 色を変えると、ほかの色の上書�
 })
 
 test("マーカー: ==文字== は字の下に帯を引く装飾。太字・色と重ねられ、対にならない = は字のまま", () => {
-  expect(parseRich("a==b==c")[0]).toEqual([
+  expect(parseRich("a==b==c")[0]?.runs).toEqual([
     { text: "a", bold: false, marker: false, color: null },
     { text: "b", bold: false, marker: true, color: null },
     { text: "c", bold: false, marker: false, color: null },
   ])
-  expect(parseRich("**=={warn:x}==**")[0]).toEqual([{ text: "x", bold: true, marker: true, color: W }])
+  expect(parseRich("**=={warn:x}==**")[0]?.runs).toEqual([{ text: "x", bold: true, marker: true, color: W }])
   expect(plainText("a==b")).toBe("a==b")
   expect(plainText("1 = 2")).toBe("1 = 2")
   expect(plainText("\\==a==")).toBe("==a==")
