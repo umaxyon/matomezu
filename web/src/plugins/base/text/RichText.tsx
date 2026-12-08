@@ -51,7 +51,7 @@ function Runs({ line }: { line: RichLine }) {
 
 // 文字の装飾を読む文字 text を、改行を残して描く（行をどう並べるかは、呼ぶ側の white-space に任せる。EmojiText と同じ）
 export function RichString({ text }: { text: string }) {
-  return parseRich(text).map((line, i) => (
+  return parseRich(text, "rich").map((line, i) => (
     // biome-ignore lint/suspicious/noArrayIndexKey: 行は文字の順の並びで、並べ替えない
     <Fragment key={i}>
       {i > 0 && "\n"}

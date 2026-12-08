@@ -53,6 +53,7 @@ export {
   plainOf,
   plainText,
   type RichLine,
+  type RichMarks,
   type Run,
   richWidth,
   stringifyRich,

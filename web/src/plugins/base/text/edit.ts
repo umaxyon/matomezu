@@ -24,7 +24,7 @@ function toggled(styles: readonly Style[], d: Decoration): Partial<Style> {
 }
 
 export function charsOf(text: string): StyledChar[] {
-  return parseRich(text).flatMap((line, i) => [
+  return parseRich(text, "rich").flatMap((line, i) => [
     ...(i > 0 ? [{ ch: "\n", ...PLAIN }] : []),
     ...line.runs.flatMap(r => [...r.text].map(ch => ({ ch, bold: r.bold, marker: r.marker, color: r.color }))),
   ])
@@ -36,7 +36,10 @@ export function textOf(chars: readonly StyledChar[]): string {
     if (c.ch === "\n") lines.push([])
     else (lines.at(-1) as Run[]).push({ text: c.ch, bold: c.bold, marker: c.marker, color: c.color })
   }
-  return stringifyRich(lines.map(runs => ({ head: PLAIN_HEAD, runs })))
+  return stringifyRich(
+    lines.map(runs => ({ head: PLAIN_HEAD, runs })),
+    "rich",
+  )
 }
 
 // 装飾を付けたあとの装飾: 太字とマーカーは裏返し、色は同じ色か色なしなら外し、違う色なら替える

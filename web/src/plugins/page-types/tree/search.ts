@@ -16,7 +16,7 @@ export const TREE_SEARCH: SearchableDef = {
       ])
     return [
       { piece: ownedPiece(root.id, "caption"), text: root.caption, marks: "rich" },
-      ...(root.body ? [{ piece: ownedPiece(root.id, "body"), text: root.body, marks: "rich" as const }] : []),
+      ...(root.body ? [{ piece: ownedPiece(root.id, "body"), text: root.body, marks: "rich-lists" as const }] : []),
       ...below(root.children ?? []),
     ]
   },

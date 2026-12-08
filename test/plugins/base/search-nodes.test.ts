@@ -34,13 +34,15 @@ const dir = testPage(DIR, "d1", {
 } as never)
 
 test("装飾を含む字の替え方は、記号を外した字の位置を本文の位置に戻し、記号をまたぐ当たりは替えない", () => {
-  expect(richEdits("a**bc**d", [{ start: 1, end: 3, text: "X" }])).toEqual([{ start: 3, end: 5, text: "X" }])
-  expect(richEdits("a**bc**d", [{ start: 2, end: 4, text: "X" }])).toBe("none")
-  expect(richEdits("{red:猫}たち", [{ start: 0, end: 1, text: "犬" }])).toEqual([{ start: 5, end: 6, text: "犬" }])
+  expect(richEdits("a**bc**d", [{ start: 1, end: 3, text: "X" }], "rich")).toEqual([{ start: 3, end: 5, text: "X" }])
+  expect(richEdits("a**bc**d", [{ start: 2, end: 4, text: "X" }], "rich")).toBe("none")
+  expect(richEdits("{red:猫}たち", [{ start: 0, end: 1, text: "犬" }], "rich")).toEqual([
+    { start: 5, end: 6, text: "犬" },
+  ])
   // 替える字の記号はただの字にする
-  expect(richEdits("ab", [{ start: 0, end: 1, text: "*" }])).toEqual([{ start: 0, end: 1, text: "\\*" }])
+  expect(richEdits("ab", [{ start: 0, end: 1, text: "*" }], "rich")).toEqual([{ start: 0, end: 1, text: "\\*" }])
   // 改行をまたいでも、記号が無ければ替える
-  expect(richEdits("a\nb", [{ start: 0, end: 3, text: "x" }])).toEqual([{ start: 0, end: 3, text: "x" }])
+  expect(richEdits("a\nb", [{ start: 0, end: 3, text: "x" }], "rich")).toEqual([{ start: 0, end: 3, text: "x" }])
 })
 
 test("ツリーは根のキャプションと本文、子の節のキャプションを、深さ優先の順に探す", () => {

@@ -20,7 +20,7 @@ export const ART_TOKENS = [
 ] as const
 
 const ArtPropsSchema = z.strictObject({
-  caption: richText("Caption under the picture, drawn in bold and wrapped to the width.").default(""),
+  caption: richText("Caption under the picture, drawn in bold and wrapped to the width.", "rich").default(""),
   color: ColorSchema.optional(), // 絵の色（代表色の名前か #rrggbb。無ければテーマの絵の色）
 })
 

@@ -12,7 +12,7 @@ export type WriteEnd =
   | { kind: "remove"; block: string }
   | { kind: "none" }
 
-const isEmpty = (text: string) => parseRich(text).every(l => plainOf(l) === "")
+const isEmpty = (text: string) => parseRich(text, "rich-lists").every(l => plainOf(l) === "")
 
 // 箱のブロック blocks のうち target を、字 text（書き換えていなければ null）で書き終えたときにすること
 export function writeEnd(blocks: readonly Block[], target: WriteTarget, text: string | null): WriteEnd {

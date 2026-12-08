@@ -42,5 +42,5 @@ test("スライドの文字枠の幅は、記号を外し、太字は太字の�
 test("線のキャプションは、文字の装飾を読む文字として探す", () => {
   const pieces = LINE.search?.piecesOf({ props: { caption: "**犬**へ" } } as never) ?? []
   expect(pieces).toEqual([{ piece: "caption", text: "**犬**へ", marks: "rich" }])
-  expect(plainText(LINE.labelOf?.({ props: { caption: "**犬**へ" } } as never) ?? "")).toBe("犬へ")
+  expect(plainText(LINE.labelOf?.({ props: { caption: "**犬**へ" } } as never) ?? "", "rich")).toBe("犬へ")
 })

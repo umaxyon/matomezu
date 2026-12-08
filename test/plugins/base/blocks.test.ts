@@ -29,8 +29,8 @@ const b = (id: string, text: string, align: "left" | "center" | "right" = "left"
 test("ブロックはどれも列の幅で折り返し、間に区切り線を引く。高さは行と区切り線の和", () => {
   const blocks = [b("a", "見出しが長くて一行に入らないときも折り返して全部見せる"), b("b", LONG)]
   const laid = blocksLayout(blocks, INNER, LEAST)
-  const a = wrapRich(blocks[0]?.text ?? "", INNER, L.body).length
-  const body = wrapRich(LONG, INNER, L.body).length
+  const a = wrapRich(blocks[0]?.text ?? "", INNER, L.body, "rich").length
+  const body = wrapRich(LONG, INNER, L.body, "rich").length
   expect(a).toBeGreaterThan(1)
   expect(laid.blocks.map(x => x.lines.length)).toEqual([a, body])
   expect(laid.rules).toEqual([a * L.line])

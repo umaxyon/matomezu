@@ -15,9 +15,14 @@ import {
 } from "../../../web/src/plugins/base/text/edit"
 import {
   clampRich,
+  headWidth,
+  joinedRich,
+  PLAIN_HEAD,
   parseRich,
   plainOf,
   plainText,
+  richEdits,
+  richWidth,
   stringifyRich,
   textColorRef,
   wrapRich,
@@ -33,14 +38,14 @@ import { CORE_CATALOG, newStore } from "../../support"
 const W = "@matomezu/base:warn"
 
 test("**太字** と {色:文字} を区切りに分ける。base の色は名前だけで書け、ほかのプラグインの色は id で書く", () => {
-  expect(parseRich("a**b**c").map(l => l.runs)).toEqual([
+  expect(parseRich("a**b**c", "rich").map(l => l.runs)).toEqual([
     [
       { text: "a", bold: false, marker: false, color: null },
       { text: "b", bold: true, marker: false, color: null },
       { text: "c", bold: false, marker: false, color: null },
     ],
   ])
-  expect(parseRich("{warn:注意}と{@ex/p:mark:印}").map(l => l.runs)).toEqual([
+  expect(parseRich("{warn:注意}と{@ex/p:mark:印}", "rich").map(l => l.runs)).toEqual([
     [
       { text: "注意", bold: false, marker: false, color: W },
       { text: "と", bold: false, marker: false, color: null },
@@ -48,27 +53,27 @@ test("**太字** と {色:文字} を区切りに分ける。base の色は名�
     ],
   ])
   // 太字と色は重ねられる
-  expect(parseRich("{warn:**強い**注意}")[0]?.runs).toEqual([
+  expect(parseRich("{warn:**強い**注意}", "rich")[0]?.runs).toEqual([
     { text: "強い", bold: true, marker: false, color: W },
     { text: "注意", bold: false, marker: false, color: W },
   ])
 })
 
 test("対にならない記号はただの文字。色の中の色・改行をまたぐ記号も対にしない", () => {
-  expect(parseRich("**a").map(plainOf)).toEqual(["**a"])
-  expect(parseRich("a**b**c**").map(plainOf)).toEqual(["abc**"])
-  expect(parseRich("{warn:a").map(plainOf)).toEqual(["{warn:a"])
-  expect(parseRich('{"a":1} }').map(plainOf)).toEqual(['{"a":1} }'])
-  expect(parseRich("{warn:{info:a}b}").map(plainOf)).toEqual(["{info:ab}"])
-  expect(parseRich("**a\nb**").map(plainOf)).toEqual(["**a", "b**"])
+  expect(parseRich("**a", "rich").map(plainOf)).toEqual(["**a"])
+  expect(parseRich("a**b**c**", "rich").map(plainOf)).toEqual(["abc**"])
+  expect(parseRich("{warn:a", "rich").map(plainOf)).toEqual(["{warn:a"])
+  expect(parseRich('{"a":1} }', "rich").map(plainOf)).toEqual(['{"a":1} }'])
+  expect(parseRich("{warn:{info:a}b}", "rich").map(plainOf)).toEqual(["{info:ab}"])
+  expect(parseRich("**a\nb**", "rich").map(plainOf)).toEqual(["**a", "b**"])
 })
 
 test("装飾の無い本文は、今までの折り返しと同じ行。太字は太字の幅で測り、… も付く", () => {
   const text = "あいうえおかきくけこ abc def ghi\n次の段落"
-  expect(wrapRich(text, 80, TEXT_LOOK.body).map(plainOf)).toEqual(wrap(text, 80, TEXT_LOOK.body))
-  const plain = wrapRich("W".repeat(20), 100, TEXT_LOOK.body).length
-  expect(wrapRich(`**${"W".repeat(20)}**`, 100, TEXT_LOOK.body).length).toBeGreaterThanOrEqual(plain)
-  const lines = wrapRich("{warn:あいうえおかきくけこさしすせそ}", 40, TEXT_LOOK.body)
+  expect(wrapRich(text, 80, TEXT_LOOK.body, "rich").map(plainOf)).toEqual(wrap(text, 80, TEXT_LOOK.body))
+  const plain = wrapRich("W".repeat(20), 100, TEXT_LOOK.body, "rich").length
+  expect(wrapRich(`**${"W".repeat(20)}**`, 100, TEXT_LOOK.body, "rich").length).toBeGreaterThanOrEqual(plain)
+  const lines = wrapRich("{warn:あいうえおかきくけこさしすせそ}", 40, TEXT_LOOK.body, "rich")
   const two = clampRich(lines, 2, 40, TEXT_LOOK.body)
   expect(two).toHaveLength(2)
   expect(plainOf(two[1]!)).toMatch(/…$/)
@@ -103,10 +108,10 @@ test("選んだ範囲に太字・色を付け、もう付いていれば外す�
 })
 
 test("記号の字の前の \\ でただの文字になり、戻すときは記号に読める字にだけ \\ を置く", () => {
-  expect(parseRich("\\*\\*a\\*\\*").map(plainOf)).toEqual(["**a**"])
-  expect(parseRich("\\{warn:a\\}").map(plainOf)).toEqual(["{warn:a}"])
-  expect(parseRich("C:\\path\\\\x").map(plainOf)).toEqual(["C:\\path\\x"])
-  expect(parseRich("{warn:a\\}b}")[0]?.runs).toEqual([{ text: "a}b", bold: false, marker: false, color: W }])
+  expect(parseRich("\\*\\*a\\*\\*", "rich").map(plainOf)).toEqual(["**a**"])
+  expect(parseRich("\\{warn:a\\}", "rich").map(plainOf)).toEqual(["{warn:a}"])
+  expect(parseRich("C:\\path\\\\x", "rich").map(plainOf)).toEqual(["C:\\path\\x"])
+  expect(parseRich("{warn:a\\}b}", "rich")[0]?.runs).toEqual([{ text: "a}b", bold: false, marker: false, color: W }])
   const plain = (text: string) => textOf([...text].map(ch => ({ ch, bold: false, marker: false, color: null })))
   expect(plain("2*3 {a} C:\\x")).toBe("2*3 {a} C:\\x")
   expect(plain("**a**")).toBe("\\*\\*a\\*\\*")
@@ -168,18 +173,18 @@ test("文字の色の上書きの 1 色を変えると、ほかの色の上書�
 })
 
 test("マーカー: ==文字== は字の下に帯を引く装飾。太字・色と重ねられ、対にならない = は字のまま", () => {
-  expect(parseRich("a==b==c")[0]?.runs).toEqual([
+  expect(parseRich("a==b==c", "rich")[0]?.runs).toEqual([
     { text: "a", bold: false, marker: false, color: null },
     { text: "b", bold: false, marker: true, color: null },
     { text: "c", bold: false, marker: false, color: null },
   ])
-  expect(parseRich("**=={warn:x}==**")[0]?.runs).toEqual([{ text: "x", bold: true, marker: true, color: W }])
-  expect(plainText("a==b")).toBe("a==b")
-  expect(plainText("1 = 2")).toBe("1 = 2")
-  expect(plainText("\\==a==")).toBe("==a==")
+  expect(parseRich("**=={warn:x}==**", "rich")[0]?.runs).toEqual([{ text: "x", bold: true, marker: true, color: W }])
+  expect(plainText("a==b", "rich")).toBe("a==b")
+  expect(plainText("1 = 2", "rich")).toBe("1 = 2")
+  expect(plainText("\\==a==", "rich")).toBe("==a==")
   // 戻すと読み直して同じ区切りになる
   for (const text of ["**a==b==**", "==**a**b==", "x=={warn:y}==", "a=", "==a=b=="])
-    expect(parseRich(stringifyRich(parseRich(text)))).toEqual(parseRich(text))
+    expect(parseRich(stringifyRich(parseRich(text, "rich"), "rich"), "rich")).toEqual(parseRich(text, "rich"))
 })
 
 test("マーカーを付け外しする: 範囲が全部マーカーなら外す", () => {
@@ -187,4 +192,67 @@ test("マーカーを付け外しする: 範囲が全部マーカーなら外す
   expect(textOf(restyle(chars, 0, 2, { marker: true }))).toBe("==ab==")
   expect(textOf(restyle(charsOf("==ab=="), 0, 1, { marker: true }))).toBe("a==b==")
   expect(textOf(restyle(charsOf("==ab=="), 0, 2, { marker: true }))).toBe("ab")
+})
+
+test("行頭の点・番号: rich-lists の項目だけが、段落の頭の「- 」を点、「1. 」を書いたままの番号にする。記号はただの字に数えない", () => {
+  const lists = parseRich("- 目的\n12. 手順\n普通の行\n-なし\n1.なし", "rich-lists")
+  expect(lists.map(l => l.head)).toEqual([
+    { kind: "item", mark: "•" },
+    { kind: "item", mark: "12." },
+    PLAIN_HEAD,
+    PLAIN_HEAD,
+    PLAIN_HEAD,
+  ])
+  expect(lists.map(plainOf)).toEqual(["目的", "手順", "普通の行", "-なし", "1.なし"])
+  expect(plainText("- **太字**\n1. ==印==", "rich-lists")).toBe("太字\n印")
+  // 読まない項目では書いたとおりの字
+  expect(parseRich("- 目的", "rich")[0]).toEqual({
+    head: PLAIN_HEAD,
+    runs: [{ text: "- 目的", bold: false, marker: false, color: null }],
+  })
+  // 頭の \ は点・番号の記号をただの字にする（\ は描かない）
+  expect(plainText("\\- 目的\n3\\. 手順", "rich-lists")).toBe("- 目的\n3. 手順")
+  expect(parseRich("\\- 目的", "rich-lists")[0]?.head).toEqual(PLAIN_HEAD)
+})
+
+test("行頭の点・番号を文字列に戻すと、読み直して同じ行になる（ただの字の頭の点・番号には \\ を置く）", () => {
+  for (const text of ["- a\n2. **b**\nc", "\\- a", "10\\. a", "- - a", "- ", "1. ==x=="])
+    expect(stringifyRich(parseRich(text, "rich-lists"), "rich-lists")).toBe(text)
+  const plain = [{ head: PLAIN_HEAD, runs: [{ text: "- a", bold: false, marker: false, color: null }] }]
+  expect(stringifyRich(plain, "rich-lists")).toBe("\\- a")
+  expect(stringifyRich(plain, "rich")).toBe("- a")
+})
+
+test("行頭の点・番号の段落は、印の列の幅を除いて折り返し、続きの行は字の頭をそろえる（hang）", () => {
+  const font = TEXT_LOOK.body
+  const text = `- ${"あ".repeat(30)}`
+  const lines = wrapRich(text, 120, font, "rich-lists")
+  expect(lines.length).toBeGreaterThan(1)
+  expect(lines[0]?.head).toEqual({ kind: "item", mark: "•" })
+  for (const l of lines.slice(1)) expect(l.head).toEqual({ kind: "hang", mark: "•" })
+  for (const l of lines) expect(richWidth(l, font)).toBeLessThanOrEqual(120 + 1)
+  expect(headWidth({ kind: "hang", mark: "•" }, font)).toBe(headWidth({ kind: "item", mark: "•" }, font))
+  // 印の列を含めて … で切る
+  const cut = clampRich(lines, 1, 120, font)[0]!
+  expect(cut.head.kind).toBe("item")
+  expect(richWidth(cut, font)).toBeLessThanOrEqual(120 + 1)
+})
+
+test("1 行につなぐ所では、点・番号の印を字の前に並べる", () => {
+  expect(plainOf(joinedRich("- 目的\n- 相手\n3. 条件", "rich-lists"))).toBe("• 目的 • 相手 3. 条件")
+  expect(plainOf(joinedRich("- 目的", "rich"))).toBe("- 目的")
+})
+
+test("行頭の点・番号の本文での置き換え: 位置は記号を数えない字の中。替えたあとの字は、字の中で替えたのと同じ", () => {
+  const text = "- 目的を書く\n2. 相手"
+  const plain = plainText(text, "rich-lists")
+  const at = plain.indexOf("目的")
+  const edits = [{ start: at, end: at + 2, text: "狙い" }]
+  const mapped = richEdits(text, edits, "rich-lists")
+  expect(mapped).not.toBe("none")
+  let after = text
+  for (const e of [...(mapped as { start: number; end: number; text: string }[])].reverse())
+    after = after.slice(0, e.start) + e.text + after.slice(e.end)
+  expect(after).toBe("- 狙いを書く\n2. 相手")
+  expect(plainText(after, "rich-lists")).toBe(`${plain.slice(0, at)}狙い${plain.slice(at + 2)}`)
 })
