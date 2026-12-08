@@ -40,6 +40,39 @@ test("ブロックを書いている間、ブロックのバーで選んだ範�
   expect((await page.locator("[data-item] [data-line]").allTextContents()).join("")).toBe("気をつける所")
 })
 
+test("ブロックのバーのマーカーで選んだ範囲の下に帯を引き、書き終えた箱でも帯で描く。行の頭の「- 」「1. 」は、箱では点と番号にし、折り返した続きは字の頭にそろえる", async ({
+  page,
+}) => {
+  const { writer, bar } = await placeAndWrite(page)
+  await page.keyboard.type("大事な所")
+  await selectText(writer, 0, 3)
+  await bar.getByRole("button", { name: "マーカー" }).click()
+  await expect(writer.locator("[data-marker]")).toHaveText("大事な")
+  await page.keyboard.press("End")
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("- 目的を書く。長い文は折り返して、字の頭にそろう")
+  await page.keyboard.press("Enter")
+  await page.keyboard.type("2. 開く")
+  await page.keyboard.press("Escape")
+  await expect(writer).toBeHidden()
+  const lines = page.locator("[data-item] [data-line]")
+  await expect(lines.first().locator("span").first()).toHaveText("大事な")
+  await expect(lines.first().locator("span").first()).toHaveCSS("background-image", /linear-gradient/)
+  const texts = await lines.allTextContents()
+  expect(texts[1]?.startsWith("• 目的")).toBe(true)
+  expect(texts.at(-1)).toBe("2. 開く")
+  // 折り返した続きの行は、点の幅だけ空けて字の頭をそろえる
+  expect(texts.length).toBeGreaterThan(3)
+  // 点の後ろの字（印の span の次の字）の左の端
+  const textLeft = (i: number) =>
+    lines.nth(i).evaluate(line => {
+      const range = document.createRange()
+      range.selectNode(line.childNodes[1] as Node)
+      return range.getBoundingClientRect().x
+    })
+  expect(Math.abs((await textLeft(1)) - (await textLeft(2)))).toBeLessThan(1)
+})
+
 test("範囲を囲んだ色の中で色なしを押すと色が外れ、太字を押し直すと太字が外れる。範囲を選ばずに太字を押すと、次に書く字が太字", async ({
   page,
 }) => {

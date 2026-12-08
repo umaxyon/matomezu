@@ -185,7 +185,11 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/taskboard:wide-search-ticket",
       "@matomezu/base:wide-search-full-text",
     ],
-    "@matomezu/base:rich-bar": ["@matomezu/base:rich-bar-bold", "@matomezu/base:rich-bar-colors"],
+    "@matomezu/base:rich-bar": [
+      "@matomezu/base:rich-bar-bold",
+      "@matomezu/base:rich-bar-marker",
+      "@matomezu/base:rich-bar-colors",
+    ],
     "@matomezu/base:text-assists": ["@matomezu/emoji:panel"],
     "@matomezu/base:text-suggesters": ["@matomezu/emoji:suggest"],
     "@matomezu/base:record-openers": [
