@@ -1,4 +1,4 @@
-// 描画シェイプの四角の計算（紙の上の px。角度は度で、時計回り、四角の中心まわり）。つまみで大きさを変えたときの新しい四角と、回すつまみで決まる角度、ドラッグで描いた線の四角。
+// 描画シェイプの四角の計算（紙の上の px。角度は度で、時計回り、四角の中心まわり）。つまみで大きさを変えたときの新しい四角と、回すつまみで決まる角度、ドラッグで描いた線の四角、描く大きさと描いた外枠。
 // 大きさを変えるときは、つかんでいない側の辺（角なら向かいの角）が紙の上で動かないようにする
 import type { CoreCatalog, PlacedShape, Point, Rect } from "../../../plugin-api"
 import { NO_SIZE, placedSize } from "../../base"
@@ -216,7 +216,7 @@ export function movedPoint(
   return { rect: next, points: fractions }
 }
 
-// 形のアイテムの四角（書いていない幅・高さは 0。描く形は layer.ts の sizedShapes で大きさを書いてから渡す）
+// 形のアイテムの四角（書いていない幅・高さは 0。描く形は sizedShapes で大きさを書いてから渡す）
 export const rectOf = (shape: PlacedShape): Rect => ({ x: shape.x, y: shape.y, w: shape.w ?? 0, h: shape.h ?? 0 })
 
 // 描く形の並び: どの形にも、描く大きさ（base の placedSize。大きさが項目で決まる形は項目から）を w・h に書く。データには戻さない
@@ -228,6 +228,7 @@ export const sizedShapes = (catalog: CoreCatalog, shapes: readonly PlacedShape[]
 
 // 描いた外枠: 描く大きさを書いた形（sizedShapes）を、回したあとに囲む、軸に沿った四角
 export const drawnBoundsOf = (sized: PlacedShape): Rect => boundsOf(rectOf(sized), rotationOf(sized))
+
 // 始めの点 start から今の点 at への縦横を、長い方に揃えた終わりの点
 export function squaredEnd(start: Point, at: Point): Point {
   const side = Math.max(Math.abs(at.x - start.x), Math.abs(at.y - start.y))
