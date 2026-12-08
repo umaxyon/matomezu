@@ -3,6 +3,7 @@
 import { expect, test } from "bun:test"
 import { pagesOf } from "../../../../web/src/core/book"
 import type { ShapeEditArgs } from "../../../../web/src/core/def/item"
+import { SLIDE_EDIT } from "../../../../web/src/plugins/items/slide/commands"
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../../../lineup"
 import { newStore } from "../../../support"
 
@@ -30,11 +31,7 @@ const ready = () =>
 type Store = ReturnType<typeof ready>
 const slide = (store: Store) => pagesOf(store.state.getState().books.b1!)[0]!.slide ?? []
 const command = (store: Store, args: { item: string }) =>
-  (store.actions.command as (stage: string, id: string, ...args: unknown[]) => boolean)(
-    "s1",
-    "@matomezu/slide:slide-edit",
-    args,
-  )
+  (store.actions.command as (stage: string, id: string, ...args: unknown[]) => boolean)("s1", SLIDE_EDIT.id, args)
 
 test("slide の形の「設定」は、その形の編集のダイアログを開き、ダイアログの書き方は slide-update で slide の形を変える", () => {
   const store = ready()
