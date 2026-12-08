@@ -14,9 +14,11 @@ import {
   type DB,
   type DOCUMENT,
   type DOG,
+  type DYNAMITE,
   type FACTORY,
   type FAMILY,
   type FLAG,
+  type FOOTPRINTS,
   type FOREST,
   type GEAR,
   type HEART,
@@ -31,6 +33,7 @@ import {
   type SERVER,
   type STAR,
   type TRASH,
+  type TRUMPET,
 } from "./art"
 import { kit } from "./kit"
 
@@ -70,6 +73,9 @@ declare module "../../../core/catalog" {
     "@matomezu/art:shape-mail": typeof MAIL.item
     "@matomezu/art:shape-calendar": typeof CALENDAR.item
     "@matomezu/art:shape-flag": typeof FLAG.item
+    "@matomezu/art:shape-dynamite": typeof DYNAMITE.item
+    "@matomezu/art:shape-trumpet": typeof TRUMPET.item
+    "@matomezu/art:shape-footprints": typeof FOOTPRINTS.item
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
   interface DialogTable {
@@ -99,6 +105,9 @@ declare module "../../../core/catalog" {
     "@matomezu/art:mail-add": typeof MAIL.add
     "@matomezu/art:calendar-add": typeof CALENDAR.add
     "@matomezu/art:flag-add": typeof FLAG.add
+    "@matomezu/art:dynamite-add": typeof DYNAMITE.add
+    "@matomezu/art:trumpet-add": typeof TRUMPET.add
+    "@matomezu/art:footprints-add": typeof FOOTPRINTS.add
     "@matomezu/art:art-edit": typeof ART_EDIT_DIALOG
   }
 }
