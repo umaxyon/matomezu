@@ -1,11 +1,11 @@
-// スクラップボックスの編集のダイアログ: 見る範囲を base の ScrapForm で直し、その右の列で枠線（引くか・色）を決め、アクション item-update で書く（指すページは変えない）。
+// スクラップボックスの編集のダイアログ: 見る範囲を base の ScrapForm で直し、その右の列で枠線（引くか・色）を決め、開いた側が渡した書き方（ShapeEditArgs の update）で書く（指すページは変えない）。
 // 枠線の色の「なし」は、テーマの線の色（項目を持たない）。
 // 紙に収まらないなど断られたら、閉じずに理由を出す。「元のページを開く」で、このステージで元のページを開いて閉じる
 import { useState } from "react"
 import type { ItemProps, ShapeEditArgs } from "../../../plugin-api"
-import { NO_ITEM } from "../../../plugin-api"
-import { type DialogProps, useCoreCatalog, useItem, useMessages, usePerform } from "../../../plugin-api/ui"
-import { refusalMessage, scrapScaleMin } from "../../base"
+import { NO_ITEM, WRITTEN } from "../../../plugin-api"
+import { type DialogProps, useItem, useMessages } from "../../../plugin-api/ui"
+import { scrapScaleMin } from "../../base"
 import {
   ActionButton,
   ColorPicker,
@@ -34,8 +34,6 @@ export function EditScrapBoxDialog({ args, onClose }: DialogProps<ShapeEditArgs>
 
 function Editor({ args, start, onClose }: { args: ShapeEditArgs; start: ScrapProps; onClose: () => void }) {
   const t = useMessages(kit)
-  const catalog = useCoreCatalog()
-  const perform = usePerform()
   const [value, setValue] = useState(start)
   const { line, ...scrap } = value
   const swatches = useSwatches(usePageTheme(), SCRAP_LINE)
@@ -62,12 +60,12 @@ function Editor({ args, start, onClose }: { args: ShapeEditArgs; start: ScrapPro
         fill
         ready
         onSubmit={() => {
-          const done = perform("@matomezu/paper:item-update", { item: args.item, props: value }, { page: args.page })
-          if (done.ok) {
+          const refused = args.update(value)
+          if (refused === WRITTEN) {
             onClose()
             return
           }
-          setRefused(t(refusalMessage(catalog, done, kit.message("Does not fit on the paper"))))
+          setRefused(t(refused))
         }}
       >
         <ScrapForm

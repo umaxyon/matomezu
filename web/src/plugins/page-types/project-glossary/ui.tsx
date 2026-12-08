@@ -1,9 +1,11 @@
-// プロジェクト用語集のプラグインの見た目: 用語集のページのビューと、行を書くダイアログと、プロジェクトの設定の切り替えの行と、スクリーン「用語提案」と、タイプのアイコン
+// プロジェクト用語集のプラグインの見た目: 用語集のページのビューと、行を書くダイアログと、プロジェクトの設定の切り替えの行と、スクリーン「用語提案」と、タイプのアイコンと、
+// 用語の道具のアイコンとレイヤー
 import { definePluginUi } from "../../../plugin-api/ui"
 import { PROJECT_GLOSSARY_PLUGIN } from "."
 import { ADOPT_ALL_DIALOG, BANNED_DIALOG, TERM_DIALOG } from "./dialogs"
 import { GLOSSARY_PRESENTATION, PROJECT_GLOSSARY } from "./glossary"
-import { GlossaryIcon } from "./type-icon"
+import { TERM_TOOL } from "./term-tool"
+import { GlossaryIcon, TERM_TOOL_ICON } from "./type-icon"
 import {
   ADOPT_ALL_DIALOG_VIEW,
   BANNED_DIALOG_VIEW,
@@ -12,6 +14,7 @@ import {
   GLOSSARY_VIEW,
   TERM_DIALOG_VIEW,
   TERM_PROPOSALS_VIEW,
+  TERM_TOOL_LAYER,
 } from "./view/ui"
 
 export const PROJECT_GLOSSARY_UI = definePluginUi(PROJECT_GLOSSARY_PLUGIN, {
@@ -22,7 +25,8 @@ export const PROJECT_GLOSSARY_UI = definePluginUi(PROJECT_GLOSSARY_PLUGIN, {
     [TERM_DIALOG.id]: TERM_DIALOG_VIEW,
     [BANNED_DIALOG.id]: BANNED_DIALOG_VIEW,
   },
-  widgets: [GLOSSARY_SETTINGS_ROW, GLOSSARY_STORY_MAP_BUTTON, TERM_PROPOSALS_VIEW],
+  toolIcons: { [TERM_TOOL.id]: TERM_TOOL_ICON },
+  widgets: [GLOSSARY_SETTINGS_ROW, GLOSSARY_STORY_MAP_BUTTON, TERM_PROPOSALS_VIEW, TERM_TOOL_LAYER],
 })
 
 declare module "../../../core/catalog" {
@@ -30,5 +34,6 @@ declare module "../../../core/catalog" {
     "@matomezu/project-glossary:project-settings-row": typeof GLOSSARY_SETTINGS_ROW
     "@matomezu/project-glossary:story-map-button": typeof GLOSSARY_STORY_MAP_BUTTON
     "@matomezu/project-glossary:term-proposals": typeof TERM_PROPOSALS_VIEW
+    "@matomezu/project-glossary:term-tool-layer": typeof TERM_TOOL_LAYER
   }
 }

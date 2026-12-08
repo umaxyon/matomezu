@@ -1,16 +1,30 @@
 // バックヤードのブックを、作業のキーで読む・変える。変えるのは、バックヤード backyard の、workKey のブック（無ければ名前を付けて同じ書き込みで作る）を変えた書庫。
 // ワーカーブック（tickets-history）と、ほかのビルトインプラグインのバックヤードのブックが使う。空のブックは作らない
 
+import { pagesOf } from "../../../core/book"
 import type { ActionContext } from "../../../core/def/action"
-import { backyardBookOf } from "../../../core/entries"
-import type { Library, WorkKey } from "../../../core/folders"
-import { bookOf } from "../../../core/folders-books"
+import { backyardBookOf, backyardEntryOf, NO_BACKYARD_ENTRY } from "../../../core/entries"
+import type { BackyardEntry, Library, PageMeta, WorkKey } from "../../../core/folders"
+import { bookMetaOf, bookOf } from "../../../core/folders-books"
 import { idInText } from "../../../core/id-in-text"
 import type { Book } from "../../../core/schema/book"
 import { NO_BOOK } from "../../../store/commands/def"
 import type { NotWritten } from "../pages/page-add"
 import { placedInBackyard } from "../participant/placed-in-backyard"
 import { withBook } from "../utils/with-book"
+
+// 書庫 library で、ブック book がバックヤードに直に在れば、そのバックヤードの印と workKey（無ければ NO_BACKYARD_ENTRY）
+export const backyardEntryIn = (
+  library: Pick<Library, "folders">,
+  book: string,
+): BackyardEntry | typeof NO_BACKYARD_ENTRY => backyardEntryOf(library.folders, book) ?? NO_BACKYARD_ENTRY
+
+// 書庫 library の、バックヤード backyard の workKey のブックのページメタ（バインダの中も。中身を持っていなくても読む。ブックが無ければ空）
+export function backyardPageMetasIn(library: Library, backyard: string, workKey: WorkKey): readonly PageMeta[] {
+  const id = backyardBookOf(library, backyard, workKey)
+  const meta = id === undefined ? undefined : bookMetaOf(library, id)
+  return meta ? pagesOf(meta) : []
+}
 
 // 書庫 library の、バックヤード backyard の workKey のブック（無い・中身を持っていなければ NO_BOOK）
 export function backyardBookIn(library: Library, backyard: string, workKey: WorkKey): Book | typeof NO_BOOK {

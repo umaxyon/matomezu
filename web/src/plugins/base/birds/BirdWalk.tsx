@@ -7,6 +7,7 @@
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { Point } from "../../../core/geom"
 import { NOT_AWAY, useStandAway, useStandShape } from "../stand/anchors"
+import { STAND_LAYER_SELECTOR } from "../stand/layer"
 import { STAND_MARGIN } from "../stand/stand-place"
 import { reducedMotion } from "../utils/reduced-motion"
 import type { Bird } from "."
@@ -241,7 +242,7 @@ function fromElement(el: HTMLElement, origin: Element, foot: Point | null): Poin
 
 // 歩く所の右端の足元から見た、ステージ（スタンドのレイヤー）の外の、どこか 1 点（左・右・上のどれか）
 function offscreen(el: HTMLElement, land: Point | null): Point {
-  const layer = el.closest("[data-stand-layer]") ?? document.body
+  const layer = el.closest(STAND_LAYER_SELECTOR) ?? document.body
   const box = layer.getBoundingClientRect()
   const at = el.getBoundingClientRect()
   const foot = land ?? { x: at.right, y: at.bottom }

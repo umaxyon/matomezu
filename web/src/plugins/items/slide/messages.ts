@@ -29,6 +29,8 @@ export const SLIDE_MESSAGES = defineMessages({
   Cancel: { en: "Cancel", ja: "キャンセル" },
   "Slide text editing in place": { en: "Slide text editing in place", ja: "文字枠のその場の編集" },
   "Cannot place here": { en: "Cannot place here", ja: "ここには置けません" },
+  "Cannot change this": { en: "Cannot change this", ja: "この値には変えられません" },
+  "Settings…": { en: "Settings…", ja: "設定…" },
   Level: { en: "Level", ja: "水平に戻す" },
   Angle: { en: "Angle", ja: "角度" },
   Rotate: { en: "Rotate", ja: "回す" },

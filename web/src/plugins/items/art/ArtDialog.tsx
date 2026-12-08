@@ -1,11 +1,18 @@
 // シェイプのダイアログ: 追加と編集で同じ並び（キャプション・色）。絵は聞かない（置く絵はツールボックスで決まっている）。
 // 色は色を選ぶポップアップで、ページのテーマの代表色か、好きな色を選ぶ。編集では、選んだ色を決める前から絵に重ねて見せる（ダイアログの下書き）。
 // 置けない（紙からはみ出すなど）ときは閉じずに理由を出す。
-// 追加は決めた項目の値を、開いた側が渡した置き方（ShapeAddArgs の place）に渡す（置く・選ぶ・断りの文は開いた側が持つ）。編集は絵の項目を書き換える（アクション item-update）
+// 追加は決めた項目の値を、開いた側が渡した置き方（ShapeAddArgs の place）に渡す（置く・選ぶ・断りの文は開いた側が持つ）。編集は絵の項目を、開いた側が渡した書き方（ShapeEditArgs の update）で書き換える
 import { useCallback, useEffect, useId, useState } from "react"
-import { type ItemProps, type MessageKey, NO_ITEM, NO_OUTERMOST, type ShapeAddArgs } from "../../../plugin-api"
-import { type DialogProps, useCoreCatalog, useItem, useMessages, usePerform } from "../../../plugin-api/ui"
-import { refusalMessage } from "../../base"
+import {
+  type ItemProps,
+  type MessageKey,
+  NO_ITEM,
+  NO_OUTERMOST,
+  type ShapeAddArgs,
+  type ShapeEditArgs,
+  WRITTEN,
+} from "../../../plugin-api"
+import { type DialogProps, useItem, useMessages } from "../../../plugin-api/ui"
 import {
   ActionButton,
   ColorPicker,
@@ -35,8 +42,8 @@ export function AddArtDialog({ args, onClose }: DialogProps<ShapeAddArgs>) {
   const pageTheme = usePageTheme()
   const add = (props: ArtProps) => {
     const no = args.place(props)
-    if (no === null) onClose()
-    return no
+    if (no === WRITTEN) onClose()
+    return no === WRITTEN ? null : no
   }
   return (
     <ArtDialog
@@ -51,28 +58,19 @@ export function AddArtDialog({ args, onClose }: DialogProps<ShapeAddArgs>) {
   )
 }
 
-export function EditArtDialog({ args, onClose }: DialogProps<{ page: string; item: string }>) {
-  const catalog = useCoreCatalog()
+export function EditArtDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
   const outermost = useOutermostOf()
   const pageTheme = usePageTheme()
   const placed = useItem(args.page, args.item, ART_IDS)
   const start: ArtProps | undefined = placed === NO_ITEM ? undefined : placed.props
   const show = useDialogPreview<Pick<ArtProps, "color">>(args.item)
-  const perform = usePerform()
   const preview = useCallback((color: ArtProps["color"] | null) => show(color === null ? null : { color }), [show])
   if (outermost === NO_OUTERMOST || !start) return null
   const update = (props: ArtProps) => {
     // 色の「なし」に戻したら、絵の色の項目を消す
-    const done = perform(
-      "@matomezu/paper:item-update",
-      {
-        item: args.item,
-        props: { ...props, color: props.color ?? null },
-      },
-      { page: args.page },
-    )
-    if (done.ok) onClose()
-    return done.ok ? null : refusalMessage(catalog, done, kit.message("Does not fit on the paper"))
+    const refused = args.update({ ...props, color: props.color ?? null })
+    if (refused === WRITTEN) onClose()
+    return refused === WRITTEN ? null : refused
   }
   return (
     <ArtDialog
