@@ -474,7 +474,7 @@ test("スクリーンの道具の組: 無い組は E093、置く道具を名指�
   const screen = BUILTIN_PARTS.screens.find(s => !s.stages)!
   const lost = { ...screen, id: "@ex/s:lost", tools: "@ex/s:none" }
   const placing = { ...screen, id: "@ex/s:placing", tools: "@matomezu/paper:paper" }
-  const loose = { ...screen, id: "@ex/s:loose", toolsOn: () => "none" }
+  const loose = { ...screen, id: "@ex/s:loose", tools: undefined, toolsOn: () => "none" }
   const birds = { ...screen, id: "@ex/s:birds", tools: "@matomezu/base:select-bird" }
   const parts = { ...BUILTIN_PARTS, screens: [...BUILTIN_PARTS.screens, lost, placing, loose, birds] } as never
   expect(checkCoreCatalog(parts).map(problemText)).toEqual([

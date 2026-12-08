@@ -1,8 +1,8 @@
 // 鳥の道具のレイヤー（ウィジェット bird-tool-layer）: 開いた所（ステージか、道具を使うスクリーン）の道具が鳥の間だけ、その中で押したのを、中の物より先に（capture で）受ける。
 // 中の物は押されず（選ぶ・動かす・書く・範囲で囲むのどれもしない）、押して離した物か、その外側で一番近い、アンカーの付いた物 1 つのそばに AI に伝えるスタンドを出す。
 // 押したまま少し動かすと（物の上からでもよい）、四角で囲み、全部入ったアンカーの付いた物（入れ子なら一番外の物だけ）に付けるスタンドを出す。
-// 全部入る物が無ければ、四角を丸ごと含む一番内側のアンカーの付いた物に付ける。囲んでいる間は、付ける物に枠を重ねる。
-// 四角で囲んだときは、四角の中の字（box-text.ts）を、伝言の本文の書き始めに引用で入れる。
+// 全部入る物が無ければ、四角を丸ごと含む一番内側のアンカーの付いた物に付け、四角の中の字（box-text.ts）を、伝言の本文の書き始めに引用で入れる
+// （全部入る物があれば、付ける物が囲んだ所を指すので入れない。字が無ければマークでも示せる）。囲んでいる間は、付ける物に枠を重ねる。
 // 乗せている物のうちアンカーの付いた物には、枠を重ねる。スタンドのレイヤーの中（スタンド・吹き出し）は受けず、いつもどおり押せる。
 // 字のアンカー（ビューが字を描く要素。useAnchorTextRef）の中では、字を選ばせ（選び始めを止めない）、離したときに選んだ字があれば、そのスパンのそばにスタンドを出す（選んだ印は消す）。
 // 選んだ字が無ければ（押しただけ）、字のアンカーの外と同じく押した物のそばに出す。アンカーの付いた物そのものをキーで押したとき（キーから起きた click）も、その物のそばに出す。
@@ -111,8 +111,13 @@ function Catcher() {
         if (was.anchor !== null) tellAt([was.anchor])
         return
       }
-      const ids = boxedAnchors(view, was.box)
-      if (ids.length > 0) tellAt(ids, quoteOf(textInBox(view, was.box)))
+      const inside = anchorsInBox(view, was.box)
+      if (inside.length > 0) {
+        tellAt(inside)
+        return
+      }
+      const around = anchorAroundBox(view, was.box)
+      if (around !== undefined) tellAt([around], quoteOf(textInBox(view, was.box)))
     }
     const onCancel = () => {
       pressing = null
