@@ -28,8 +28,8 @@ test("絵のキャプションは、文字の装飾を読んで折り返す", ()
   const lines = captionLines("**猫**と犬", 200)
   expect(lines).toEqual([
     [
-      { text: "猫", bold: true, color: null },
-      { text: "と犬", bold: false, color: null },
+      { text: "猫", bold: true, marker: false, color: null },
+      { text: "と犬", bold: false, marker: false, color: null },
     ],
   ])
 })

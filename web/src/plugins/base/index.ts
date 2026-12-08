@@ -779,6 +779,7 @@ export {
   textPatch,
   textProps,
   textWidth,
+  toggled,
   wrap,
   wrapRich,
 } from "./text"

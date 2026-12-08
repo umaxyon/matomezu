@@ -1,7 +1,7 @@
-// 文字の装飾: 本文の文字列の中に書く Markdown の一部。**太字** と、{色:文字}（色は文字の色の id。base の色は名前だけで書ける: {warn:注意}）。
+// 文字の装飾: 本文の文字列の中に書く Markdown の一部。**太字** と、==マーカー== と、{色:文字}（色は文字の色の id。base の色は名前だけで書ける: {warn:注意}）。
 // 対にならない記号・閉じていない記号は、ただの文字。色の id が機能台帳に無くても記号は外し、色を付けずに描く（プラグインを外しても文字は読める）。
-// 色の中に色は入れられない（中の { はただの文字）。太字と色は重ねられる。記号は段落（改行まで）の中でだけ対にする。
-// 記号の字（* { } と \）の前に \ を置くと、その字はただの文字（\ は描かない）。ほかの字の前の \ はただの文字。
+// 色の中に色は入れられない（中の { はただの文字）。太字・マーカー・色は重ねられる。記号は段落（改行まで）の中でだけ対にする。
+// 記号の字（* = { } と \）の前に \ を置くと、その字はただの文字（\ は描かない）。ほかの字の前の \ はただの文字。
 // 太字の字は太字の幅で測って折り返す（text.ts）。HTML としては描かず、描く側が区切り（Run）ごとに文字として描く
 import { splitId } from "../../../core/names"
 import { kit } from "../kit"
@@ -12,6 +12,7 @@ import { breakParagraph, charWidth, ELLIPSIS, type Font, SLACK } from "./text"
 export interface Run {
   text: string
   bold: boolean
+  marker: boolean
   color: string | null
 }
 export type RichLine = readonly Run[]
@@ -28,7 +29,7 @@ export const textColorRef = (id: string): string => {
 export const NEWLINE_MARK = "↵"
 
 // 前に \ を置くとただの文字になる字
-const ESCAPED = "*{}\\"
+const ESCAPED = "*={}\\"
 
 const COLOR_OPEN = /^\{((?:@[a-z0-9-]+\/[a-z0-9-]+:)?[a-z][a-z0-9-]*):/
 
@@ -36,6 +37,7 @@ const COLOR_OPEN = /^\{((?:@[a-z0-9-]+\/[a-z0-9-]+:)?[a-z][a-z0-9-]*):/
 interface Styled {
   chars: string[]
   bold: boolean[]
+  marker: boolean[]
   color: (string | null)[]
   at?: number[] // 字ごとの、段落の中の字（書記素）の番号（richEdits だけが読む）
 }
@@ -43,7 +45,7 @@ interface Styled {
 interface Mark {
   at: number // 字の位置
   len: number // 記号の字数
-  kind: "bold" | "open" | "close" | "escape"
+  kind: "bold" | "marker" | "open" | "close" | "escape"
   color?: string
 }
 
@@ -58,6 +60,9 @@ function parseParagraph(text: string): Styled {
     } else if (ch === "*" && src[i + 1] === "*") {
       marks.push({ at: i, len: 2, kind: "bold" })
       i++
+    } else if (ch === "=" && src[i + 1] === "=") {
+      marks.push({ at: i, len: 2, kind: "marker" })
+      i++
     } else if (ch === "{") {
       const m = COLOR_OPEN.exec(src.slice(i, i + 80).join(""))
       if (m) {
@@ -66,12 +71,14 @@ function parseParagraph(text: string): Styled {
       }
     } else if (ch === "}") marks.push({ at: i, len: 1, kind: "close" })
   }
-  // 対になる記号だけを残す: 太字は前から 2 つずつ、色は開いたあとの最初の閉じ
+  // 対になる記号だけを残す: 太字とマーカーは前から 2 つずつ、色は開いたあとの最初の閉じ
   const kept = new Set<Mark>(marks.filter(m => m.kind === "escape"))
-  const bolds = marks.filter(m => m.kind === "bold")
-  for (let i = 0; i + 1 < bolds.length; i += 2) {
-    kept.add(bolds[i] as Mark)
-    kept.add(bolds[i + 1] as Mark)
+  for (const kind of ["bold", "marker"] as const) {
+    const pairs = marks.filter(m => m.kind === kind)
+    for (let i = 0; i + 1 < pairs.length; i += 2) {
+      kept.add(pairs[i] as Mark)
+      kept.add(pairs[i + 1] as Mark)
+    }
   }
   let open: Mark | null = null
   for (const m of marks) {
@@ -82,14 +89,16 @@ function parseParagraph(text: string): Styled {
       open = null
     }
   }
-  const out: Styled = { chars: [], bold: [], color: [], at: [] }
+  const out: Styled = { chars: [], bold: [], marker: [], color: [], at: [] }
   const byAt = new Map([...kept].map(m => [m.at, m]))
   let bold = false
+  let marker = false
   let color: string | null = null
   for (let i = 0; i < src.length; i++) {
     const m = byAt.get(i)
     if (m) {
       if (m.kind === "bold") bold = !bold
+      else if (m.kind === "marker") marker = !marker
       else if (m.kind === "escape") continue
       else color = m.kind === "open" ? (m.color ?? null) : null
       i += m.len - 1
@@ -97,6 +106,7 @@ function parseParagraph(text: string): Styled {
     }
     out.chars.push(src[i] as string)
     out.bold.push(bold)
+    out.marker.push(marker)
     out.color.push(color)
     out.at?.push(i)
   }
@@ -109,9 +119,10 @@ function runsOf(s: Styled, from: number, to: number): Run[] {
   for (let i = from; i < to; i++) {
     const last = runs.at(-1)
     const bold = s.bold[i] as boolean
+    const marker = s.marker[i] as boolean
     const color = s.color[i] ?? null
-    if (last && last.bold === bold && last.color === color) last.text += s.chars[i]
-    else runs.push({ text: s.chars[i] as string, bold, color })
+    if (last && last.bold === bold && last.marker === marker && last.color === color) last.text += s.chars[i]
+    else runs.push({ text: s.chars[i] as string, bold, marker, color })
   }
   return runs
 }
@@ -137,16 +148,18 @@ export function wrapRich(text: string, width: number, font: Font): RichLine[] {
 
 // 本文の段落を空白でつないだ 1 つの並びにする（記号は改行までの中でだけ対にする）
 function joinParagraphs(text: string): Styled {
-  const s: Styled = { chars: [], bold: [], color: [] }
+  const s: Styled = { chars: [], bold: [], marker: [], color: [] }
   text.split("\n").forEach((p, i) => {
     const one = parseParagraph(p)
     if (i > 0) {
       s.chars.push(" ")
       s.bold.push(false)
+      s.marker.push(false)
       s.color.push(null)
     }
     s.chars.push(...one.chars)
     s.bold.push(...one.bold)
+    s.marker.push(...one.marker)
     s.color.push(...one.color)
   })
   return s
@@ -176,7 +189,7 @@ export function clampRich(lines: readonly RichLine[], max: number, width: number
   if (lines.length <= max) return [...lines]
   const kept = lines.slice(0, max)
   const runs = (kept[max - 1] as RichLine).map(r => ({ ...r }))
-  const styleOf = () => runs.at(-1) ?? { text: "", bold: false, color: null }
+  const styleOf = () => runs.at(-1) ?? { text: "", bold: false, marker: false, color: null }
   const total = () => runs.reduce((w, r) => w + runWidth(r, font), 0)
   const ellipsis = () => charWidth(ELLIPSIS, fontOf(font, styleOf().bold))
   const pop = () => {
@@ -193,7 +206,7 @@ export function clampRich(lines: readonly RichLine[], max: number, width: number
   }
   const last = styleOf()
   if (runs.length > 0) (runs.at(-1) as Run).text += ELLIPSIS
-  else runs.push({ text: ELLIPSIS, bold: last.bold, color: last.color })
+  else runs.push({ text: ELLIPSIS, bold: last.bold, marker: last.marker, color: last.color })
   kept[max - 1] = runs
   return kept
 }
@@ -204,7 +217,7 @@ export const plainOf = (line: RichLine) => line.map(r => r.text).join("")
 // 本文から装飾を外した、ただの文字（改行は残す）
 export const plainText = (text: string): string => parseRich(text).map(plainOf).join("\n")
 
-// 区切りの並びを、本文の文字列に戻す（parseRich の逆。読み直すと同じ区切りになる）。太字の記号を外に、色の記号を中に書き、
+// 区切りの並びを、本文の文字列に戻す（parseRich の逆。読み直すと同じ区切りになる）。太字の記号を外に、マーカーの記号をその中に、色の記号を中に書き、
 // 記号と読まれる字の前に \ を置く（読み直して記号にならない字には置かない）
 export function stringifyRich(lines: readonly RichLine[]): string {
   return lines.map(stringifyLine).join("\n")
@@ -216,23 +229,28 @@ function stringifyLine(line: RichLine): string {
   for (const r of line) {
     const last = runs.at(-1)
     if (r.text === "") continue
-    if (last && last.bold === r.bold && last.color === r.color) last.text += r.text
+    if (last && last.bold === r.bold && last.marker === r.marker && last.color === r.color) last.text += r.text
     else runs.push({ ...r })
   }
   let out = ""
   for (let i = 0; i < runs.length; ) {
     const bold = (runs[i] as Run).bold
-    let inner = ""
-    for (; i < runs.length && (runs[i] as Run).bold === bold; i++) {
-      const r = runs[i] as Run
-      inner += r.color === null ? escaped(r.text, false) : `{${textColorRef(r.color)}:${escaped(r.text, true)}}`
+    let inBold = ""
+    while (i < runs.length && (runs[i] as Run).bold === bold) {
+      const marker = (runs[i] as Run).marker
+      let inMarker = ""
+      for (; i < runs.length && (runs[i] as Run).bold === bold && (runs[i] as Run).marker === marker; i++) {
+        const r = runs[i] as Run
+        inMarker += r.color === null ? escaped(r.text, false) : `{${textColorRef(r.color)}:${escaped(r.text, true)}}`
+      }
+      inBold += marker ? `==${inMarker}==` : inMarker
     }
-    out += bold ? `**${inner}**` : inner
+    out += bold ? `**${inBold}**` : inBold
   }
   return out
 }
 
-// 区切りの字に \ を置く: \ は記号の字の前と区切りの終わり、* は隣が * か区切りの端、{ は色の記号の始まりに読めるとき、} は色の中
+// 区切りの字に \ を置く: \ は記号の字の前と区切りの終わり、* と = は隣が同じ字か区切りの端、{ は色の記号の始まりに読めるとき、} は色の中
 function escaped(text: string, colored: boolean): string {
   const src = graphemes(text)
   return src
@@ -241,7 +259,7 @@ function escaped(text: string, colored: boolean): string {
       const next = src[k + 1]
       const marked =
         (ch === "\\" && (next === undefined || ESCAPED.includes(next))) ||
-        (ch === "*" && (prev === undefined || next === undefined || prev === "*" || next === "*")) ||
+        ((ch === "*" || ch === "=") && (prev === undefined || next === undefined || prev === ch || next === ch)) ||
         (ch === "{" && COLOR_OPEN.test(src.slice(k, k + 80).join(""))) ||
         (ch === "}" && colored)
       return marked ? `\\${ch}` : ch
@@ -250,7 +268,7 @@ function escaped(text: string, colored: boolean): string {
 }
 
 // 本文 text の装飾を外した字（plainText）の中の替え方 edits（[start, end) を text に。重ならず頭の順。位置は UTF-16）を、本文の中の替え方にする。
-// 当たりの字の間に記号があれば（装飾の記号をまたげば）none。替える字の記号の字（* { } と \）は、前に \ を置いてただの字にする
+// 当たりの字の間に記号があれば（装飾の記号をまたげば）none。替える字の記号の字（* = { } と \）は、前に \ を置いてただの字にする
 export function richEdits(
   text: string,
   edits: readonly { start: number; end: number; text: string }[],
@@ -280,7 +298,7 @@ export function richEdits(
     plain += 1
     base += paragraph.length + 1
   }
-  const escaped = (t: string) => t.replace(/[*{}\\]/g, "\\$&")
+  const escaped = (t: string) => t.replace(/[*={}\\]/g, "\\$&")
   const out: { start: number; end: number; text: string }[] = []
   for (const e of edits) {
     const first = plainStarts.indexOf(e.start)

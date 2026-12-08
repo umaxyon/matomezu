@@ -6,19 +6,27 @@ import { parseRich, type Run, stringifyRich } from "./rich"
 export interface StyledChar {
   ch: string
   bold: boolean
+  marker: boolean
   color: string | null
 }
 export type Style = Omit<StyledChar, "ch">
 
-// 付ける装飾: 太字、文字の色（文字の色の id）、色を外す
-export type Decoration = { bold: true } | { color: string } | { color: null }
+// 付ける装飾: 太字、マーカー、文字の色（文字の色の id）、色を外す
+export type Decoration = { bold: true } | { marker: true } | { color: string } | { color: null }
 
-const PLAIN: Style = { bold: false, color: null }
+const PLAIN: Style = { bold: false, marker: false, color: null }
+
+// 字の並び styles の全部に装飾 d を付けるときの、付け替える装飾。全部にもう付いていれば外す（太字・マーカー・同じ色）。違う色なら替える
+export function toggled(styles: readonly Style[], d: Decoration): Partial<Style> {
+  if ("bold" in d) return { bold: !styles.every(c => c.bold) }
+  if ("marker" in d) return { marker: !styles.every(c => c.marker) }
+  return { color: d.color !== null && styles.every(c => c.color === d.color) ? null : d.color }
+}
 
 export function charsOf(text: string): StyledChar[] {
   return parseRich(text).flatMap((line, i) => [
     ...(i > 0 ? [{ ch: "\n", ...PLAIN }] : []),
-    ...line.flatMap(r => [...r.text].map(ch => ({ ch, bold: r.bold, color: r.color }))),
+    ...line.flatMap(r => [...r.text].map(ch => ({ ch, bold: r.bold, marker: r.marker, color: r.color }))),
   ])
 }
 
@@ -26,23 +34,23 @@ export function textOf(chars: readonly StyledChar[]): string {
   const lines: Run[][] = [[]]
   for (const c of chars) {
     if (c.ch === "\n") lines.push([])
-    else (lines.at(-1) as Run[]).push({ text: c.ch, bold: c.bold, color: c.color })
+    else (lines.at(-1) as Run[]).push({ text: c.ch, bold: c.bold, marker: c.marker, color: c.color })
   }
   return stringifyRich(lines)
 }
 
-// 装飾を付けたあとの装飾: 太字は裏返し、色は同じ色か色なしなら外し、違う色なら替える
+// 装飾を付けたあとの装飾: 太字とマーカーは裏返し、色は同じ色か色なしなら外し、違う色なら替える
 export function styled(base: Style, d: Decoration): Style {
   if ("bold" in d) return { ...base, bold: !base.bold }
+  if ("marker" in d) return { ...base, marker: !base.marker }
   return { ...base, color: d.color === null || d.color === base.color ? null : d.color }
 }
 
-// 範囲 [start, end) の字に装飾を付ける。範囲の字が全部もう付いていれば外す（太字・同じ色）。違う色なら替える。改行には付けない
+// 範囲 [start, end) の字に装飾を付ける。範囲の字が全部もう付いていれば外す（太字・マーカー・同じ色）。違う色なら替える。改行には付けない
 export function restyle(chars: readonly StyledChar[], start: number, end: number, d: Decoration): StyledChar[] {
   const inside = chars.slice(start, end).filter(c => c.ch !== "\n")
   if (inside.length === 0) return [...chars]
-  const all = "bold" in d ? inside.every(c => c.bold) : d.color !== null && inside.every(c => c.color === d.color)
-  const to: Partial<Style> = "bold" in d ? { bold: !all } : { color: all ? null : d.color }
+  const to = toggled(inside, d)
   return chars.map((c, i) => (i >= start && i < end && c.ch !== "\n" ? { ...c, ...to } : c))
 }
 
@@ -62,5 +70,5 @@ export function insertChars(
 export function styleAt(chars: readonly StyledChar[], at: number): Style {
   const prev = chars[at - 1]
   const c = prev && prev.ch !== "\n" ? prev : chars[at]
-  return c && c.ch !== "\n" ? { bold: c.bold, color: c.color } : PLAIN
+  return c && c.ch !== "\n" ? { bold: c.bold, marker: c.marker, color: c.color } : PLAIN
 }

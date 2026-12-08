@@ -28,7 +28,7 @@ export const richText = (lead: string) =>
   z
     .string()
     .describe(
-      `${lead} **bold** makes it bold and {name:text} colors it with a text color (name from textColors, such as {warn:text}); unpaired marks stay as they are, and a \\ before *, {, } or \\ keeps that character as it is. Other Markdown (headings, lists, tables, links) is not read: it shows as written`,
+      `${lead} **bold** makes it bold, ==marked== draws a marker under it and {name:text} colors it with a text color (name from textColors, such as {warn:text}); unpaired marks stay as they are, and a \\ before *, =, {, } or \\ keeps that character as it is. Other Markdown (headings, lists, tables, links) is not read: it shows as written`,
     )
 
 // 本文の形（本文を持つ形とページのタイプが共に使う）

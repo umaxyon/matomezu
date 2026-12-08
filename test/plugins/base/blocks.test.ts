@@ -80,7 +80,7 @@ test("1 行のブロックは列に収まらない分を … で切った 1 行�
   ])
   expect(plainOf(laid.blocks[0]?.lines[0] ?? []).endsWith("…")).toBe(true)
   expect(plainOf(laid.blocks[2]?.lines[0] ?? [])).toBe("上 下")
-  expect(laid.blocks[3]?.lines[0]).toEqual([{ text: "**上 下**", bold: false, color: null }])
+  expect(laid.blocks[3]?.lines[0]).toEqual([{ text: "**上 下**", bold: false, marker: false, color: null }])
   expect(laid.height).toBe(4 * L.line + 3 * BLOCK_RULE)
   expect(laid.truncated).toEqual(["a"])
 })
@@ -104,7 +104,7 @@ test("置いたときの幅は、最初のブロックの最初の行が 20 字�
   const long = "い".repeat(PLACE_CAPTION + 10)
   expect(blocksPlaceWidth([b("a", long)])).toBe(Math.ceil(textWidth("い".repeat(PLACE_CAPTION), L.body)))
   const bold = blocksPlaceWidth([b("a", "**太字**")])
-  expect(bold).toBe(Math.ceil(richWidth([{ text: "太字", bold: true, color: null }], L.body)))
+  expect(bold).toBe(Math.ceil(richWidth([{ text: "太字", bold: true, marker: false, color: null }], L.body)))
   expect(bold).toBeGreaterThanOrEqual(Math.ceil(textWidth("太字", L.body)))
 })
 
