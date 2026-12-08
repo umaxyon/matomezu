@@ -65,7 +65,6 @@ import {
   movesBy,
   selectedItemOf,
   shownShapes,
-  sizedShapes,
   stampSize,
   sweptSelection,
 } from "../layer"
@@ -76,6 +75,7 @@ import {
   rotatedTo,
   roundRect,
   shapeProps,
+  sizedShapes,
   snappedTo45,
   spanOf,
   squaredEnd,

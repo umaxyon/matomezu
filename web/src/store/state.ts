@@ -250,6 +250,8 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   search(query: WideSearchQuery): Promise<WideSearchAnswer>
   // ブラウザのクリップボードに文字を書く。base のフック useCopyText を通して使う（プラグインに渡す actions には入れない）。書けなければ投げる
   copyText(text: string): Promise<void>
+  // 文字 text をファイル name にしてブラウザのダウンロードで落とす。base のフック useDownloadText を通して使う（プラグインに渡す actions には入れない）。落とせなければ投げる
+  downloadText(name: string, text: string): void
   // 画像のバイト列をホストのアセットの置き場に置く（アクションの外。答えの id をページが指す）。base のフック useImportAsset を通して使う（プラグインに渡す actions には入れない）。
   // ホストが無いか、頼めなければ投げる
   putAsset(bytes: Blob): Promise<AssetPut>
@@ -510,6 +512,7 @@ export interface StoreOptions<Ps extends readonly Plugin[] = readonly Plugin[]> 
   visible?: () => boolean // 窓が見えているか（裏のタブなどで見えていない間は、まだ見ていない変更を見えたとしない。無ければいつも見えている）
   search?: (query: WideSearchQuery) => Promise<WideSearchAnswer> // ホストの言葉の検索（横断検索）。無ければ、どの言葉にも横断検索の当たりなし
   copyText?: (text: string) => Promise<void> // ブラウザのクリップボードに文字を書く。無ければ、書けないとして投げる（E404）
+  downloadText?: (name: string, text: string) => void // 文字をファイルにしてブラウザのダウンロードで落とす。無ければ、落とせないとして投げる（E431）
   // ブラウザに copy のイベントを起こしてもらう（メニューから呼んだコピーを、キーと同じクリップボードの道で行うため）。起きたか返す。無ければ起こせない
   requestCopyEvent?: () => boolean
   // キー key でブラウザが起こすクリップボードのイベント（起こさなければ undefined）。無ければ、どのキーも起こさないとして、クリップボードを使うコマンドもその場で行う
