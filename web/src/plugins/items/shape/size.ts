@@ -6,10 +6,11 @@ import {
   captionTextWidth,
   captionTruncated,
   NOT_TRUNCATED,
+  type Outline,
   TEXT_LOOK,
   type Truncated,
 } from "../../base"
-import { type Outline, SHAPE_RULES, type ShapeKind, SLANT } from "./outline"
+import { SHAPE_RULES, type ShapeKind, SLANT } from "./outline"
 
 // 形の見た目の寸法（px）。ShapeView.module.css と同じ値にする
 const SHAPE_LOOK = { border: 1, ...TEXT_LOOK } as const

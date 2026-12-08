@@ -265,6 +265,7 @@ export {
 } from "./markdown/ui"
 export { blockMinimapMarks, KEEP_DRAWN, useDrawnMinimap } from "./minimap/ui"
 export { ANNOTATION_ICON, type AnnotationIconProps, defineAnnotationIcon } from "./outbox/ui"
+export { OutlineShape } from "./outline/ui"
 export {
   NO_LINEUP,
   type PaperValue,

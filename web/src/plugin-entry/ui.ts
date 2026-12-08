@@ -144,6 +144,7 @@ export {
   Notice,
   ON_THIS_MACHINE,
   OneLineText,
+  OutlineShape,
   OwnBookContentsView,
   onToolView,
   opensOf,

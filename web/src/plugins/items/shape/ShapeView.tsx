@@ -5,8 +5,9 @@
 import type { CSSProperties } from "react"
 import type { ItemProps } from "../../../plugin-api"
 import type { ItemViewProps } from "../../../plugin-api/ui"
-import { OneLineText } from "../../base/ui"
-import type { Outline, ShapeKind } from "./outline"
+import type { Outline } from "../../base"
+import { OutlineShape as BaseOutlineShape, OneLineText } from "../../base/ui"
+import type { ShapeKind } from "./outline"
 import { paintVars } from "./paint"
 import styles from "./ShapeView.module.css"
 import type { ROUNDED } from "./shapes"
@@ -15,16 +16,10 @@ import { shapeLayout } from "./size"
 type ShapeProps = ItemProps<typeof ROUNDED.item.id>
 
 // 輪郭の図形（線の太さの半分だけ内側に描き、四角からはみ出さない）
-export function OutlineShape({ outline: o }: { outline: Outline }) {
+export function OutlineShape({ outline }: { outline: Outline }) {
   return (
     <g transform="translate(1 1)">
-      {o.kind === "polygon" ? (
-        <polygon points={o.points} />
-      ) : o.kind === "rect" ? (
-        <rect width={o.w} height={o.h} rx={o.rx} />
-      ) : (
-        <ellipse cx={o.w / 2} cy={o.h / 2} rx={o.w / 2} ry={o.h / 2} />
-      )}
+      <BaseOutlineShape outline={outline} />
     </g>
   )
 }
