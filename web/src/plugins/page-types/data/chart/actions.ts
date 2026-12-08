@@ -10,7 +10,8 @@ import {
   textPatch,
   widenForCaption,
 } from "../../../base"
-import { CellSchema, cellsFit, MAX_COLUMNS, MAX_ROWS, TableSchema } from "../dataset/table"
+import { builtTable, NewColumnsSchema, NewRowsSchema } from "../dataset/input"
+import { EMPTY_TABLE, type Table } from "../dataset/table"
 import { kit } from "../kit"
 import { settleAxes } from "./axes"
 import {
@@ -26,19 +27,6 @@ import {
   TEXT_ATS,
 } from "./data"
 import { fitTable } from "./size"
-
-// 入れる列と行（id を書けば、今の表にあるその列・行の id を保つ。書かなければ新しく振る）
-// 空を許さない（required）のは数の列だけ
-const NewColumnSchema = z.discriminatedUnion("type", [
-  z.strictObject({
-    id: z.string().min(1).optional(),
-    name: z.string(),
-    type: z.literal("number"),
-    required: z.literal(true).optional(),
-  }),
-  z.strictObject({ id: z.string().min(1).optional(), name: z.string(), type: z.literal("text") }),
-])
-const NewRowSchema = z.strictObject({ id: z.string().min(1).optional(), cells: z.array(CellSchema) })
 
 // 表と一緒に変える項目（書いた項目だけを変え、null は消して既定に戻す）。軸の列と選んだ行は、columns・rows の位置（0 から）で書く
 // （足したばかりの列と行は、まだ id を持たないため）
@@ -98,23 +86,6 @@ function patchedProps(now: Record<string, unknown>, patch: Record<string, unknow
   return parsed.success ? parsed.data : null
 }
 
-// 書いた id がどれも今の表の id で、重ならない
-const IDS_KEPT = "kept"
-
-// 書いた id（kind は列か行か）がどれも今の表の id で重ならなければ IDS_KEPT。そうでなければ、無い id か重ねて書いた id かを名指す断り
-function keptIds(
-  kind: "column" | "row",
-  now: readonly { id: string }[] | undefined,
-  given: readonly (string | undefined)[],
-): typeof IDS_KEPT | Declined {
-  const known = new Set((now ?? []).map(x => x.id))
-  const ids = given.filter((id): id is string => id !== undefined)
-  const unknown = ids.find(id => !known.has(id))
-  if (unknown !== undefined) return declined(`${kind} ${unknown} is not in the table now`)
-  const twice = ids.find((id, i) => ids.indexOf(id) !== i)
-  return twice !== undefined ? declined(`${kind} ${twice} is given twice`) : IDS_KEPT
-}
-
 // 形の候補 shapes を順に put で置き、最初に置けたページ（どれも置けなければ CANNOT_PLACE）
 function firstPlaced(
   shapes: readonly PlacedShape[],
@@ -140,8 +111,8 @@ export const DATA_SET = kit.defineAction({
   target: "page",
   args: z.strictObject({
     item: z.string().min(1),
-    columns: z.array(NewColumnSchema).max(MAX_COLUMNS),
-    rows: z.array(NewRowSchema).max(MAX_ROWS),
+    columns: NewColumnsSchema,
+    rows: NewRowsSchema,
     props: PropsSchema.optional(),
   }),
   permissionScope: { item: "item" },
@@ -172,29 +143,10 @@ export const DATA_SET = kit.defineAction({
         ? { next, result: { columns: [], rows: [] } }
         : { declined: `${args.item} cannot be placed: the items it would push cannot move` }
     }
-    const columnIds = args.columns.map(c => c.id)
-    const rowIds = args.rows.map(r => r.id)
-    const columnsKept = keptIds("column", before?.columns, columnIds)
-    if (columnsKept !== IDS_KEPT) return columnsKept
-    const rowsKept = keptIds("row", before?.rows, rowIds)
-    if (rowsKept !== IDS_KEPT) return rowsKept
-    if (!args.rows.every(r => cellsFit(args.columns, r.cells)))
-      return {
-        declined: `row ${args.rows.findIndex(r => !cellsFit(args.columns, r.cells))} (from 0) does not fit the columns: one cell per column, a number in a number column and a string in a text column`,
-      }
-    const newId = contentIdMaker(page, ctx.newId)
-    const table = TableSchema.safeParse({
-      columns: args.columns.map(c => ({
-        id: c.id ?? newId(),
-        name: c.name,
-        type: c.type,
-        ...(c.type === "number" && c.required ? { required: true as const } : {}),
-      })),
-      rows: args.rows.map(r => ({ id: r.id ?? newId(), cells: r.cells })),
-    })
-    if (!table.success) return { declined: "the table does not fit a data item's table" }
-    const columns = table.data.columns.map(c => c.id)
-    const rows = table.data.rows.map(r => r.id)
+    const built = builtTable(before ?? EMPTY_TABLE, args.columns, args.rows, contentIdMaker(page, ctx.newId))
+    if ("declined" in built) return built
+    const { columns, rows } = built
+    const table = { data: built.table as Table }
     const byIds = args.props ? propsByIds(args.props, columns, rows) : { patch: {} }
     if ("declined" in byIds) return byIds
     const patched = patchedProps(now.props, byIds.patch)

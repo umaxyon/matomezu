@@ -1,5 +1,5 @@
 // データの表: 型の決まった列と、列の数だけセルを持つ行の 2 次元の表。数の列のセルはどれも数、文字の列のセルはどれも文字で、空のセルは無い。
-// 列と行は id を持ち（ブックの中で重ならない）、グラフの軸は列を id で名指す。列の名前を変えても軸は外れない
+// 列と行は id を持ち（ページの中で重ならない）、グラフの軸は列を id で名指す。列の名前を変えても軸は外れない
 import { z } from "zod"
 
 // 列の型: 数（number）か文字（text）
@@ -54,3 +54,19 @@ export const TableSchema = z
   })
   .refine(uniqueIds, { message: "Column and row ids are all different" })
 export type Table = z.infer<typeof TableSchema>
+
+// データセットのページの表: 列の無い表も持つ（作ったばかりのデータセット。列が無ければ行も無い）
+export const DatasetTableSchema = z
+  .strictObject({
+    columns: z.array(ColumnSchema).max(MAX_COLUMNS),
+    rows: z.array(TableRowSchema).max(MAX_ROWS),
+  })
+  .refine(t => t.columns.length > 0 || t.rows.length === 0, { message: "Rows need columns" })
+  .refine(t => t.rows.every(r => cellsFit(t.columns, r.cells)), {
+    message: "Every row has one cell per column, a number in a number column and a string in a text column",
+  })
+  .refine(uniqueIds, { message: "Column and row ids are all different" })
+export type DatasetTable = z.infer<typeof DatasetTableSchema>
+
+// 列の無い表
+export const EMPTY_TABLE: DatasetTable = { columns: [], rows: [] }
