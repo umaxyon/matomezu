@@ -336,6 +336,7 @@ export {
   sizedTo,
   slideAiPlaced,
   slideAiTruncated,
+  slideMinOf,
   slideOffsetOf,
   slideResized,
   slideScaleOf,

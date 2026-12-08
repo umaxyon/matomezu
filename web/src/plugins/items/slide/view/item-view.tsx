@@ -20,7 +20,7 @@ export function SlideShapeContent({ shape, View, zoom }: { shape: PlacedShape; V
   const sized = slideScaleOf(catalog, shape)
   const outer = { w: shape.w ?? 0, h: shape.h ?? 0 }
   const scale = sized === NO_SIZE ? 1 : sized.scale
-  const size = sized === NO_SIZE || scale === 1 ? outer : sized.drawn
+  const size = sized === NO_SIZE ? outer : sized.drawn
   return (
     <ScaledContent scale={scale} size={size}>
       <View props={shape.props} size={size} id={shape.id} content={{}} zoom={zoom * scale} hasChildren={false} />

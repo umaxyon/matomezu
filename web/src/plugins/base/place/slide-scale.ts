@@ -47,12 +47,19 @@ export function slideResized(catalog: CoreCatalog, shape: PlacedShape, outer: Si
   } as PlacedShape
 }
 
-// slide の形 shape の描く大きさが、アイテムの一番小さい大きさ（定義の min）より小さいか
-export function slideTooSmall(catalog: CoreCatalog, shape: PlacedShape): boolean {
+// slide の形 shape の、紙の上の一番小さい幅と高さ（アイテムの一番小さい大きさ〈定義の min〉に拡大率をかける。定義に無ければ NO_SIZE）
+export function slideMinOf(catalog: CoreCatalog, shape: PlacedShape): Size | typeof NO_SIZE {
   const def = shapeDefOf(catalog, shape.item)
+  if (def === NO_SHAPE_DEF || !def.min) return NO_SIZE
+  const scale = shape.scale ?? 1
+  return { w: def.min.w * scale, h: def.min.h * scale }
+}
+
+// slide の形 shape の紙の上の大きさが、一番小さい幅と高さ（slideMinOf）より小さいか（描く大きさがアイテムの一番小さい大きさより小さい）
+export function slideTooSmall(catalog: CoreCatalog, shape: PlacedShape): boolean {
+  const min = slideMinOf(catalog, shape)
   const now = slideScaleOf(catalog, shape)
-  if (def === NO_SHAPE_DEF || !def.min || now === NO_SIZE) return false
+  if (min === NO_SIZE || now === NO_SIZE) return false
   // 外の大きさを丸めた分は許す
-  const slack = 0.01 / now.scale
-  return now.drawn.w + slack < def.min.w || now.drawn.h + slack < def.min.h
+  return now.outer.w + 0.01 < min.w || now.outer.h + 0.01 < min.h
 }
