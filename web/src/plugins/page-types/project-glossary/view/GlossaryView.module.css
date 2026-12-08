@@ -27,9 +27,8 @@
   margin-bottom: 8px;
   border-bottom: 1px solid var(--theme-line);
 }
-.headRight {
+.headLeft {
   display: flex;
-  flex: none;
   align-items: center;
   gap: 16px;
 }
