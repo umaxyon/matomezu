@@ -1,4 +1,4 @@
-// シェイプのプラグイン: 決まった大きさの絵と足元のキャプションを持つ 15 のシェイプ（スティックマン・DB・サーバー・パソコン・工場・書類・ゴミ箱・ロボット・猫・ハート・電球・犬・森・家・家族）と、その追加と編集のダイアログ。
+// シェイプのプラグイン: 決まった大きさの絵と足元のキャプションを持つシェイプ（絵は pictures.ts）と、その追加と編集のダイアログ。
 // 形は使われる所を知らない。使うかはページのタイプが選ぶ
 import { defineBuiltin } from "../../../plugin-api/builtin"
 import {
@@ -6,19 +6,30 @@ import {
   ART_TOKENS,
   ARTS,
   type BULB,
+  type CALENDAR,
   type CAT,
+  type CAUTION,
+  type CHECK,
+  type CLOCK,
   type DB,
   type DOCUMENT,
   type DOG,
   type FACTORY,
   type FAMILY,
+  type FLAG,
   type FOREST,
+  type GEAR,
   type HEART,
   type HOUSE,
+  type KEY,
+  type LOCK,
+  type MAGNIFIER,
+  type MAIL,
   type PC,
   type PERSON,
   type ROBOT,
   type SERVER,
+  type STAR,
   type TRASH,
 } from "./art"
 import { kit } from "./kit"
@@ -48,6 +59,17 @@ declare module "../../../core/catalog" {
     "@matomezu/art:shape-forest": typeof FOREST.item
     "@matomezu/art:shape-house": typeof HOUSE.item
     "@matomezu/art:shape-family": typeof FAMILY.item
+    "@matomezu/art:shape-key": typeof KEY.item
+    "@matomezu/art:shape-lock": typeof LOCK.item
+    "@matomezu/art:shape-magnifier": typeof MAGNIFIER.item
+    "@matomezu/art:shape-check": typeof CHECK.item
+    "@matomezu/art:shape-clock": typeof CLOCK.item
+    "@matomezu/art:shape-gear": typeof GEAR.item
+    "@matomezu/art:shape-star": typeof STAR.item
+    "@matomezu/art:shape-caution": typeof CAUTION.item
+    "@matomezu/art:shape-mail": typeof MAIL.item
+    "@matomezu/art:shape-calendar": typeof CALENDAR.item
+    "@matomezu/art:shape-flag": typeof FLAG.item
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
   interface DialogTable {
@@ -66,6 +88,17 @@ declare module "../../../core/catalog" {
     "@matomezu/art:forest-add": typeof FOREST.add
     "@matomezu/art:house-add": typeof HOUSE.add
     "@matomezu/art:family-add": typeof FAMILY.add
+    "@matomezu/art:key-add": typeof KEY.add
+    "@matomezu/art:lock-add": typeof LOCK.add
+    "@matomezu/art:magnifier-add": typeof MAGNIFIER.add
+    "@matomezu/art:check-add": typeof CHECK.add
+    "@matomezu/art:clock-add": typeof CLOCK.add
+    "@matomezu/art:gear-add": typeof GEAR.add
+    "@matomezu/art:star-add": typeof STAR.add
+    "@matomezu/art:caution-add": typeof CAUTION.add
+    "@matomezu/art:mail-add": typeof MAIL.add
+    "@matomezu/art:calendar-add": typeof CALENDAR.add
+    "@matomezu/art:flag-add": typeof FLAG.add
     "@matomezu/art:art-edit": typeof ART_EDIT_DIALOG
   }
 }

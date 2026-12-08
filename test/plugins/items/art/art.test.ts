@@ -25,14 +25,14 @@ const resize = (store: Store, item: string, size: { w?: number; h?: number; y?: 
 const update = (store: Store, item: string, props: Record<string, unknown>) =>
   store.actions.perform("@matomezu/paper:item-update", { item, props }, { page: "p1" })
 
-test("図面のツールボックスは箱とリストとデータのボタンで、シェイプ 15 はシェイプパネルに並ぶ（8 つの形は図面には無い）", () => {
+test("図面のツールボックスは箱とリストとデータのボタンで、どの絵のシェイプもシェイプパネルに並ぶ（8 つの形は図面には無い）", () => {
   expect(toolboxOf(CORE_CATALOG, "@matomezu/drawing:drawing", "items")).toEqual([
     "@matomezu/box:shape-nest-box",
     "@matomezu/list:shape-list",
     "@matomezu/data:shape-data",
   ])
   expect(panelOf(CORE_CATALOG, "@matomezu/drawing:drawing", "items")).toEqual(ARTS.map(a => a.item.id))
-  expect(ARTS).toHaveLength(15)
+  expect(ARTS.map(a => a.name).sort()).toEqual(Object.keys(PICTURES).sort())
 })
 
 test("シェイプの高さは、絵と、幅で折り返したキャプションの行から決まる。置いたときの幅はキャプションが 1 行で見える幅（上限 160px）", () => {
