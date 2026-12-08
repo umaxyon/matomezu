@@ -332,6 +332,7 @@ export {
   type StandSide,
   useAnchorRef,
   useAnchorShapeRef,
+  useAnchorsScroll,
   useAnchorTextRef,
   useRevealable,
   useStandAway,

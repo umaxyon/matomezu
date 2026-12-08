@@ -18,6 +18,7 @@ import {
   Tip,
   useAdminBook,
   useAnchorRef,
+  useAnchorsScroll,
   useBookOpenChoice,
   useContextGauge,
   useRowSlide,
@@ -60,6 +61,7 @@ export function ParticipantListView() {
       return r
     }
   }, [anchor])
+  const rowsScroll = useAnchorsScroll() // 行のアンカーの物を、並びのスクロールで見せる
   const picked = usePluginState(kit, PICKED)
   const setPicked = useSetPluginState(kit, PICKED)
   const isPicked = (kind: string, id: string) => picked !== NO_STATE && picked.kind === kind && picked.id === id
@@ -70,7 +72,7 @@ export function ParticipantListView() {
         <h2 className={text.heading}>{t("Workrooms")}</h2>
       </Band>
       {rows.length === 0 ? <p className={text.note}>{t("No workrooms")}</p> : null}
-      <ul className={styles.rows} onPointerEnter={hold} onPointerLeave={() => setHeld(null)}>
+      <ul ref={rowsScroll} className={styles.rows} onPointerEnter={hold} onPointerLeave={() => setHeld(null)}>
         {rows.map(row => {
           const kind = rowDetail(row)
           const detail = detailText(kind)
