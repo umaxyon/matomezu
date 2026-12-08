@@ -74,6 +74,7 @@ export type {
   ShapeData,
   ShapeEditArgs,
 } from "../core/def/item"
+export { WRITTEN } from "../core/def/item"
 export type { LibraryAppearanceDef } from "../core/def/library-appearance"
 export type { PageTypeDef } from "../core/def/page-type"
 export { slideIsBackground } from "../core/def/page-type"
