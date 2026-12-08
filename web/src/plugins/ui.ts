@@ -351,11 +351,11 @@ export const DEFAULT_LAYOUT = defineLayout({
       "-",
       "@matomezu/data:row-remove",
     ],
-    "@matomezu/data:dataset-row-context": [
-      "@matomezu/data:dataset-row-add-above",
-      "@matomezu/data:dataset-row-add-below",
+    "@matomezu/data:sheet-row-context": [
+      "@matomezu/data:sheet-row-add-above",
+      "@matomezu/data:sheet-row-add-below",
       "-",
-      "@matomezu/data:dataset-row-remove",
+      "@matomezu/data:sheet-row-remove",
     ],
     "@matomezu/taskboard:ticket-context": [
       "@matomezu/taskboard:project-board-show",

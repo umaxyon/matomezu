@@ -21,7 +21,7 @@ export const DATA_UI = definePluginUi(DATA_PLUGIN, {
   // 利用者がパーツポジションで項目を隠せる右クリックのメニュー
   contextMenus: [
     { id: kit.name("row-context"), title: kit.message("Right-click: data row") },
-    { id: kit.name("dataset-row-context"), title: kit.message("Right-click: dataset row") },
+    { id: kit.name("sheet-row-context"), title: kit.message("Right-click: dataset row") },
   ],
   pageTypeIcons: { [DATASET.id]: DATA_ICON },
   systemFolderIcons: { [DATASETS.id]: DATA_ICON },
@@ -34,15 +34,15 @@ export const DATA_UI = definePluginUi(DATA_PLUGIN, {
     [kit.name("row-add-above")]: MENU_ROW_ICONS.addAbove,
     [kit.name("row-add-below")]: MENU_ROW_ICONS.addBelow,
     [kit.name("row-remove")]: MENU_ICONS.delete,
-    [kit.name("dataset-row-add-above")]: MENU_ROW_ICONS.addAbove,
-    [kit.name("dataset-row-add-below")]: MENU_ROW_ICONS.addBelow,
-    [kit.name("dataset-row-remove")]: MENU_ICONS.delete,
+    [kit.name("sheet-row-add-above")]: MENU_ROW_ICONS.addAbove,
+    [kit.name("sheet-row-add-below")]: MENU_ROW_ICONS.addBelow,
+    [kit.name("sheet-row-remove")]: MENU_ICONS.delete,
   },
 })
 
 declare module "../../../core/catalog" {
   interface ContextMenuTable {
     "@matomezu/data:row-context": { row: number } // データの編集の行（右クリックした行番号の、下書きの行の位置）
-    "@matomezu/data:dataset-row-context": { row: number } // データセットの行（右クリックした行番号の、見せる行の中の位置）
+    "@matomezu/data:sheet-row-context": { row: number } // データセットの行（右クリックした行番号の、見せる行の中の位置）
   }
 }

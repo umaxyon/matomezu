@@ -412,7 +412,7 @@ export const DATASET_SHEET_REPLACE = kit.defineCommand({
 })
 
 // 行番号の右クリックのメニュー（引数は右クリックした行の位置）
-export const DATASET_ROW_CONTEXT = kit.name("dataset-row-context")
+export const DATASET_ROW_CONTEXT = kit.name("sheet-row-context")
 const rowCommand = <const Id extends string>(
   id: Id,
   title: Title,
@@ -436,18 +436,18 @@ const rowCommand = <const Id extends string>(
   })
 const roomForRow = (s: SheetState, table: DatasetTable) => s.added === NO_ADDED && table.rows.length < MAX_ROWS
 export const DATASET_ROW_ADD_ABOVE = rowCommand(
-  "dataset-row-add-above",
+  "sheet-row-add-above",
   "Add row above",
   (s, t, row) => addRowAt(s, t, row),
   roomForRow,
 )
 export const DATASET_ROW_ADD_BELOW = rowCommand(
-  "dataset-row-add-below",
+  "sheet-row-add-below",
   "Add row below",
   (s, t, row) => addRowAt(s, t, row + 1),
   roomForRow,
 )
-export const DATASET_ROW_REMOVE = rowCommand("dataset-row-remove", "Remove row", removeRowAt, () => true)
+export const DATASET_ROW_REMOVE = rowCommand("sheet-row-remove", "Remove row", removeRowAt, () => true)
 
 export const DATASET_SHEET_COMMANDS = [
   DATASET_SHEET_UP,
