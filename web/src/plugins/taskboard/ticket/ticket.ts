@@ -2,9 +2,9 @@
 // 番号（number）はプロジェクトごとの連番で、使い回さない（番号の表の区切りがプロジェクトの id）。
 // レーン（lane。レーンの id か未分類）・タグ（tags。タグの id の並び。空ならタグなし）は id を書いたまま残し、読む側が「無い物は未分類・付いていない」とする。
 // タグは付けた順のまま持ち、見せるときはプロジェクトのタグの順に並べる（tagsOf）。
-// ストーリー（story。同じプロジェクトのストーリーの id）は 0 か 1 つで、無いストーリーを指していれば読む側が「ストーリー無し」とする（storyOf）
+// ストーリー（story。同じプロジェクトのストーリーの id）は 0 か 1 つで、ストーリーを消すと同じ書き込みで外れる（消えた先の片付け。boundRecords）
 import { z } from "zod"
-import { BY } from "../by"
+import { BY, WORKROOM_SUBJECT } from "../by"
 import { kit } from "../kit"
 import { PROJECT, type Project, UNSORTED } from "../project"
 import { STORY, storyLabelIn } from "../story"
@@ -39,13 +39,13 @@ const TICKET_RECORD = z.strictObject({
   lane: z.string().min(1),
   priority: z.enum(PRIORITIES),
   volume: z.enum(VOLUMES),
-  assignees: z.array(z.string().min(1)), // 担当のワークルームの id（順序つき。消したワークルームの id は書いたまま残し、読む側が外す）
+  assignees: z.array(z.string().min(1)), // 担当のワークルームの id（順序つき。ワークルームを消すと同じ書き込みで外れる）
   createdAt: z.string(),
   createdBy: BY, // 起票した者（起票は履歴の行にせず、ここと createdAt から見せる）
   updatedAt: z.string(),
   locked: z.literal(true).optional(), // ロックの印（base の lockable）
   tags: z.array(z.string().min(1)).refine(ids => new Set(ids).size === ids.length), // 付けたタグの id（付けた順。重ならない。消したタグの id は書いたまま残し、読む側が外す）
-  story: z.string().min(1).optional(), // ストーリーの id（無ければストーリー無し。消したストーリーの id は書いたまま残し、読む側が外す）
+  story: z.string().min(1).optional(), // ストーリーの id（無ければストーリー無し）
   releaseNote: RELEASE_NOTE.optional(), // リリースノートの状態（無ければリリースノートに載せない）
   completedAt: z.string().optional(), // 閉じた時点（完了のレーンにあるチケットだけが持つ。ticket-complete が付け、完了のレーンから出すと外す）
 })
@@ -58,7 +58,7 @@ export const TICKET = kit.defineSubject({
   shownToVisitors: true,
   title: "ticket",
   aiDescription:
-    "A ticket: one card of a project's task board. It has the project's id, a number (counted for each project and never reused), a name, a body (markdown), the lane (a lane's id of the project, or unsorted), the tags (tags' ids of the project, none or more, no tag twice), the priority (lowest, low, medium, high or highest), the volume (how much work it is: xs, s, m, l or xl, or none while it is not estimated) and the times it was filed and last changed. The assignees are workrooms' ids, in order: the first is the lead (the index key lead), and a ticket in a working lane of its project (a lane with working: true) can be the current ticket of its assignees' workrooms (see current-work). A lane that is not there any more reads as unsorted; a tag or assignee that is not there any more is left out. story is the id of the story of the project the ticket belongs to (left out: no story; a story that is not there any more reads as no story); its label is shown before the ticket's as S01#M-0001. It also has who filed it and when. A locked ticket cannot be changed or removed. A completed ticket (one in the done lane of its project) has completedAt, the time it was completed (ticket-complete sets it; taking the ticket out of the done lane removes it). Completed tickets are left out of the list by default (the list says how many it left out). A ticket's line in the list ends with the names of its lane (unsorted for no lane; the id for a lane named unsorted) and its tags. releaseNote is the ticket's line of the release notes of its project: ticket-complete makes it pending (not written yet), release-note-write writes it (written, with its text) or marks it skipped (not shown in the release notes), and taking the ticket out of the done lane removes it; list the pending ones with where releaseNote pending (the index key releaseNote is pending, written or skipped).",
+    "A ticket: one card of a project's task board. It has the project's id, a number (counted for each project and never reused), a name, a body (markdown), the lane (a lane's id of the project, or unsorted), the tags (tags' ids of the project, none or more, no tag twice), the priority (lowest, low, medium, high or highest), the volume (how much work it is: xs, s, m, l or xl, or none while it is not estimated) and the times it was filed and last changed. The assignees are workrooms' ids, in order: the first is the lead (the index key lead), and a ticket in a working lane of its project (a lane with working: true) can be the current ticket of its assignees' workrooms (see current-work). A lane that is not there any more reads as unsorted; a tag that is not there any more is left out (an assignee or a story is taken off the ticket when its workroom or story is removed). story is the id of the story of the project the ticket belongs to (left out: no story); its label is shown before the ticket's as S01#M-0001. It also has who filed it and when. A locked ticket cannot be changed or removed. A completed ticket (one in the done lane of its project) has completedAt, the time it was completed (ticket-complete sets it; taking the ticket out of the done lane removes it). Completed tickets are left out of the list by default (the list says how many it left out). A ticket's line in the list ends with the names of its lane (unsorted for no lane; the id for a lane named unsorted) and its tags. releaseNote is the ticket's line of the release notes of its project: ticket-complete makes it pending (not written yet), release-note-write writes it (written, with its text) or marks it skipped (not shown in the release notes), and taking the ticket out of the done lane removes it; list the pending ones with where releaseNote pending (the index key releaseNote is pending, written or skipped).",
   record: TICKET_RECORD,
   // 伝言などは、チケットそれ自身と、リリースノートの行（文を書いた間だけ在る）に付く
   annotations: { anchors: t => [t.id, ...(t.releaseNote?.state === "written" ? [releaseNoteLineIdOf(t.id)] : [])] },
@@ -72,10 +72,27 @@ export const TICKET = kit.defineSubject({
     assigned: { type: "number", of: t => t.assignees.length },
     lead: { type: "text", of: t => leadOf(t) },
     number: { type: "number", of: t => t.number }, // 番号（プロジェクトごとの連番。プロジェクトと合わせて 1 枚を引く）
-    story: { type: "text", of: t => t.story }, // ストーリーの id（ストーリー無しなら値なし。消したストーリーの id も残る）
+    story: { type: "text", of: t => t.story }, // ストーリーの id（ストーリー無しなら値なし）
     releaseNote: { type: "text", of: t => t.releaseNote?.state }, // リリースノートの状態（pending・written・skipped。完了していないチケットは値なし）
     completedAt: { type: "text", of: t => t.completedAt }, // 閉じた時点（完了していないチケットは値なし）
   },
+  // 担当のワークルームとストーリーが消えたら、同じ書き込みで外す（消えた先の片付け。ロック中のチケットも）
+  boundRecords: [
+    {
+      subject: WORKROOM_SUBJECT,
+      reads: () => ({ where: [{ key: "assigned", gt: 0 }] }),
+      without: (t, gone) => ({ ...t, assignees: t.assignees.filter(w => w !== gone) }),
+    },
+    {
+      subject: STORY.id,
+      reads: gone => ({ where: [{ key: "story", eq: gone }] }),
+      without: (t, gone) => {
+        if (t.story !== gone) return t
+        const { story: _, ...rest } = t
+        return rest
+      },
+    },
+  ],
   numbered: true,
   lockable: true,
   // 番号と名前が題（チケットプレフィクスは別のレコードなので入れない）、本文が本文

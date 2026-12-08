@@ -17,6 +17,10 @@ func TestCurrentWorkAfterSwitchIsAdded(t *testing.T) {
 			('w3', '{"id":"w3","ticket":"t3","afterSwitch":"wait"}', 1, 'x')`,
 		`INSERT INTO records VALUES
 			('@matomezu/taskboard:current-work', 'w4', '{"id":"w4","ticket":"t4"}', 1, 'x')`,
+		// カレントワークのワークルーム（無いと、71 の移し替えがそのカレントワークを消す）
+		`INSERT INTO records VALUES
+			('@matomezu/base:workroom', 'w1', '{"id":"w1"}', 1, 'x'), ('@matomezu/base:workroom', 'w2', '{"id":"w2"}', 1, 'x'),
+			('@matomezu/base:workroom', 'w3', '{"id":"w3"}', 1, 'x'), ('@matomezu/base:workroom', 'w4', '{"id":"w4"}', 1, 'x')`,
 	)
 	db := open(t, path).(*sqliteStorage).db
 	body := func(q string) string {

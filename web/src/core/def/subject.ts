@@ -5,7 +5,7 @@ import type { z } from "zod"
 import type { SubjectExtras } from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
 import type { MessageKey } from "../i18n/i18n"
-import type { Order } from "../record-keys"
+import type { Condition, Order } from "../record-keys"
 import type { Warning } from "../warnings"
 
 // 常駐が種類で引く役。参加者（participants）とワークルーム（workrooms）は常駐（join・話しかけのフック）が読む。ペアリングしたホスト（paired-hosts）とペアリングの頼み（pairing-requests）は、ホストどうしの入口が読む。定義が役を名乗り、常駐は役で種類を引く。
@@ -107,6 +107,9 @@ export interface SubjectDef<
   // このレコードが結び付く書庫のエントリ（ページ・バインダ・ブック）の id を値に持つ索引キーの名前（keys に宣言した物。E135）。
   // そのエントリが完全に消えると、消した書き込みと同じ書き込みで core がこのレコードを消す（ゴミ箱・ほかのブック・読めない物のフォルダへ動くだけなら残る）
   boundEntry?: keyof Ks & string
+  // このレコードの値が指す、ほかの種類のレコード（消えた先の片付け）。指す先（種類 subject）のレコードが消えると、消した書き込みと同じ書き込みで、
+  // core が reads で引いたこの種類のレコードを without の形に直す（removed なら消す。指していなければ同じ物を返す）
+  boundRecords?: readonly BoundRecord<z.output<R>, keyof Ks & string>[]
   // AI に見せる種類（read_records）の目次の 1 行（id とともに並ぶ題）。書いた種類だけが AI に見える（書かなければ AI には見せない。AI がアクションの対象に出たその種類を read_records で読もうとしても、見せない種類だと断る。AI にレコードを読ませる種類は必ず書く）
   aiBrief?(record: z.output<R>, ctx: AIRecordContext): string
   // read_records の全文（id・ids）で AI に返すレコードの中身: AI に見せない物を抜いた形（書かなければレコードそのまま）。
@@ -144,3 +147,11 @@ export interface SubjectDef<
 
 // AI に見せる種類か（aiBrief を書いた種類。read_records の一覧・アクションの一覧・断りの直し方に出す）
 export const shownToAI = (def: Pick<SubjectDef, "aiBrief">): boolean => def.aiBrief !== undefined
+
+// 対象の定義の boundRecords の 1 つ: 種類 subject のレコード（id gone）が消えたときに、それを指しているかもしれないこの種類のレコードを引く物（reads。
+// id: 同じ id の 1 件、where: 索引キーの条件に合う物）と、gone を外した形（without）
+export interface BoundRecord<T, K extends string = string> {
+  subject: string
+  reads(gone: string): { id: string } | { where: readonly Condition<K>[] }
+  without(record: T, gone: string): T | "removed"
+}

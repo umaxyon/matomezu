@@ -50,7 +50,7 @@ export function workdesksOf(catalog: CoreCatalog, read: RecordReader, folders: F
     const r = workroomIn(read, room)
     return r ? [r] : []
   })
-  const admin = adminRoomOf(read.record(ADMIN_MARK.id, "admin") as { workroom: string } | undefined, rooms)
+  const admin = adminRoomOf(read.record(ADMIN_MARK.id, "admin") as { workroom: string } | undefined)
   const ordered = [...rooms.filter(r => r.id === admin), ...rooms.filter(r => r.id !== admin)]
   const adminBook = admin === undefined ? undefined : adminBookIn(folders)
   return [...new Map(ordered.map(r => [r.id, r])).values()].map(room => {
