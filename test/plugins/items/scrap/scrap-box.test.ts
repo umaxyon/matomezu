@@ -20,7 +20,7 @@ import { floorsOf } from "../../../../web/src/plugins/base/place/size"
 import { SCRAP } from "../../../../web/src/plugins/base/scrap/scrap"
 import { SCRAP_BOX } from "../../../../web/src/plugins/items/scrap"
 import { lineColor } from "../../../../web/src/plugins/items/scrap/paint"
-import { sizedShapes } from "../../../../web/src/plugins/items/slide/layer"
+import { sizedShapes } from "../../../../web/src/plugins/items/slide/rect"
 import { placingShape } from "../../../../web/src/plugins/paper/placing/place-target"
 import { placedOf, sizedStore } from "../../../support"
 
