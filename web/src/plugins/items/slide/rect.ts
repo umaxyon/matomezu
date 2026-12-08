@@ -1,7 +1,7 @@
 // 描画シェイプの四角の計算（紙の上の px。角度は度で、時計回り、四角の中心まわり）。つまみで大きさを変えたときの新しい四角と、回すつまみで決まる角度、ドラッグで描いた線の四角、描く大きさと描いた外枠。
 // 大きさを変えるときは、つかんでいない側の辺（角なら向かいの角）が紙の上で動かないようにする
-import type { CoreCatalog, PlacedShape, Point, Rect } from "../../../plugin-api"
-import { NO_SIZE, placedSize } from "../../base"
+import type { CoreCatalog, PlacedShape, Point, Rect, Size } from "../../../plugin-api"
+import { NO_SIZE, slideScaleOf } from "../../base"
 
 // 形のアイテムの props（描画シェイプの項目を名前で読む）
 export const shapeProps = (shape: PlacedShape): Record<string, unknown> => shape.props as Record<string, unknown>
@@ -15,6 +15,10 @@ export interface Grip {
   top?: boolean
   bottom?: boolean
 }
+
+// 角のつまみか（横の辺と縦の辺を一緒に動かす）
+export const isCorner = (grip: Grip): boolean =>
+  (grip.left === true || grip.right === true) && (grip.top === true || grip.bottom === true)
 
 const rad = (deg: number): number => (deg * Math.PI) / 180
 
@@ -41,22 +45,20 @@ export function cornersOf(f: Rect, rotation: number): readonly Point[] {
   })
 }
 
-export interface Resized extends Rect {
-  scaled: boolean // 角をつかんだ（文字枠の文字も一緒に拡大する）
-}
-
 // 角をつかんだときに揃える形: square は正方形（長い方に揃える）、ratio は元の枠の縦横の比（大きく変わった方に揃える）
 export type Keep = "free" | "square" | "ratio"
 
-// grip をつかんで、紙の上で by だけ引いたあとの枠。min は幅・高さの下限。keep は、角をつかんだときに揃える形
+// grip をつかんで、紙の上で by だけ引いたあとの枠。min は幅・高さの下限（数なら幅も高さも同じ下限）。keep は、角をつかんだときに揃える形
 export function resizedRect(
   f: Rect,
   rotation: number,
   grip: Grip,
   by: Point,
-  min: number,
+  min: number | Size,
   keep: Keep = "free",
-): Resized {
+): Rect {
+  const minW = typeof min === "number" ? min : min.w
+  const minH = typeof min === "number" ? min : min.h
   const d = turn(by, -rotation)
   const horizontal = grip.left === true || grip.right === true
   const vertical = grip.top === true || grip.bottom === true
@@ -65,13 +67,13 @@ export function resizedRect(
   let t = grip.top ? d.y : 0
   let b = f.h + (grip.bottom ? d.y : 0)
   // 下限より小さくならないよう、つかんだ辺を止める
-  if (r - l < min) {
-    if (grip.left) l = r - min
-    else r = l + min
+  if (r - l < minW) {
+    if (grip.left) l = r - minW
+    else r = l + minW
   }
-  if (b - t < min) {
-    if (grip.top) t = b - min
-    else b = t + min
+  if (b - t < minH) {
+    if (grip.top) t = b - minH
+    else b = t + minH
   }
   // 角をつかんで揃えるなら、正方形は縦横の長い方に、比は大きく変わった方の倍率に揃える（つかんだ角の反対側の角を動かさない）
   if (keep !== "free" && horizontal && vertical) {
@@ -89,7 +91,7 @@ export function resizedRect(
   // 新しい中心は、古い中心から枠の中で動いた分を、角度をかけて紙の上に直した所
   const shift = turn({ x: (l + r) / 2 - f.w / 2, y: (t + b) / 2 - f.h / 2 }, rotation)
   const c = centerOf(f)
-  return { x: c.x + shift.x - w / 2, y: c.y + shift.y - h / 2, w, h, scaled: horizontal && vertical }
+  return { x: c.x + shift.x - w / 2, y: c.y + shift.y - h / 2, w, h }
 }
 
 // 枠 f を、幅 w・高さ h に合わせた枠（右と下が動き、左上の角は、角度をかけたあとの紙の上で動かない。広がることも縮むこともある）
@@ -117,13 +119,14 @@ export function rotatedTo(from: number, center: Point, start: Point, now: Point,
 }
 
 // ドラッグで描いた点の並び points を入れる枠と、枠の中の割合にした点。枠は幅・高さが min 未満にならない（線が水平・垂直のとき）
-export function drawnRect(points: readonly Point[], min: number): { rect: Rect; fractions: Point[] } {
+export function drawnRect(points: readonly Point[], min: number | Size): { rect: Rect; fractions: Point[] } {
+  const least = typeof min === "number" ? { w: min, h: min } : min
   const xs = points.map(p => p.x)
   const ys = points.map(p => p.y)
   const x = Math.min(...xs)
   const y = Math.min(...ys)
-  const w = Math.max(Math.max(...xs) - x, min)
-  const h = Math.max(Math.max(...ys) - y, min)
+  const w = Math.max(Math.max(...xs) - x, least.w)
+  const h = Math.max(Math.max(...ys) - y, least.h)
   const clamp = (n: number) => Math.min(1, Math.max(0, Math.round(n * 1000) / 1000))
   return {
     rect: { x, y, w, h },
@@ -219,11 +222,11 @@ export function movedPoint(
 // 形のアイテムの四角（書いていない幅・高さは 0。描く形は sizedShapes で大きさを書いてから渡す）
 export const rectOf = (shape: PlacedShape): Rect => ({ x: shape.x, y: shape.y, w: shape.w ?? 0, h: shape.h ?? 0 })
 
-// 描く形の並び: どの形にも、描く大きさ（base の placedSize。大きさが項目で決まる形は項目から）を w・h に書く。データには戻さない
+// 描く形の並び: どの形にも、紙の上の大きさ（base の slideScaleOf の外の大きさ。大きさが項目で決まる形は項目から）を w・h に書く。データには戻さない
 export const sizedShapes = (catalog: CoreCatalog, shapes: readonly PlacedShape[]): PlacedShape[] =>
   shapes.map(s => {
-    const size = placedSize(catalog, s)
-    return size === NO_SIZE ? s : { ...s, w: size.w, h: size.h }
+    const size = slideScaleOf(catalog, s)
+    return size === NO_SIZE ? s : { ...s, w: size.outer.w, h: size.outer.h }
   })
 
 // 描いた外枠: 描く大きさを書いた形（sizedShapes）を、回したあとに囲む、軸に沿った四角
