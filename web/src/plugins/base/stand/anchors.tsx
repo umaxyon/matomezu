@@ -45,6 +45,7 @@ import { useFrameShown } from "../window/maximize"
 import { type AnchorText, type HeldText, heldText, NO_CARET, NO_SPAN } from "./anchor-text"
 import styles from "./anchors.module.css"
 import { glidePan } from "./glide-pan"
+import { inStandLayer } from "./layer"
 import { useClearRevealRequest, useRevealRequest } from "./reveal-request"
 import { revealAround, revealablesAround } from "./revealable"
 import {
@@ -209,7 +210,7 @@ export function anchorsInBox(view: Element, box: ScreenBox): string[] {
   const within = (r: { left: number; top: number; right: number; bottom: number }, b: ScreenBox) =>
     r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom
   const inside = [...view.querySelectorAll(`[${ANCHOR_ATTR}]`)].filter(el => {
-    if (el.closest("[data-stand-layer]") || el.hasAttribute(NOT_IN_BOX_ATTR)) return false
+    if (inStandLayer(el) || el.hasAttribute(NOT_IN_BOX_ATTR)) return false
     const r = el.getBoundingClientRect()
     if (r.width + r.height === 0 || !within(r, box)) return false
     return revealablesAround(el, view).every(at => {

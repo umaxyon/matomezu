@@ -438,10 +438,10 @@ export {
   useInPlaceInput,
 } from "./text/ui"
 export {
+  inStandLayer,
   NO_TOOL_PLACE,
   onToolView,
-  STAND_LAYER,
-  TOOL_VIEW,
+  pressesControl,
   ToolSwitch,
   useToolPlace,
   WhileTool,
