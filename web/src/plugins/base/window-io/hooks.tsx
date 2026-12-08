@@ -10,6 +10,11 @@ export function useCopyText(): (text: string) => Promise<void> {
   return useInstance().copyText
 }
 
+// 文字をファイルにしてブラウザのダウンロードで落とす関数（name はファイル名）。落とせなければ投げる
+export function useDownloadText(): (name: string, text: string) => void {
+  return useInstance().downloadText
+}
+
 // 写した結果を見せる間（ミリ秒）
 const COPIED_MS = 1500
 

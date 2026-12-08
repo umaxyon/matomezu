@@ -1,3 +1,15 @@
+import { defineWidget } from "../../../plugin-api/ui"
+import { STORY_MAP_FOOTER } from "../board/slots"
+import { kit } from "../kit"
+import { ReleaseNotesButton } from "./ReleaseNotesButton"
+
+// ストーリーの地図の帯に置く、［リリースノート］のボタン
+export const RELEASE_NOTES_BUTTON = defineWidget({
+  id: kit.name("release-notes-button"),
+  slots: [STORY_MAP_FOOTER],
+  view: ReleaseNotesButton,
+})
+
 // 書庫のプロジェクト情報に使う仕事鞄。小さいツリーの行でも持ち手と留め金が見える配色。
 export const PROJECT_INFO_ICON = (
   <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none">
