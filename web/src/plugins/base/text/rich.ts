@@ -15,7 +15,18 @@ export interface Run {
   marker: boolean
   color: string | null
 }
-export type RichLine = readonly Run[]
+// 行の頭: plain は印の無い行。item は行頭の点・番号の段落の 1 行目で、mark（描く印）を字の前の列に描く。
+// hang はその段落の折り返した続きの行で、印は描かず、字の頭を item の字の頭にそろえる
+export type LineHead = { kind: "plain" } | { kind: "item"; mark: string } | { kind: "hang"; mark: string }
+export const PLAIN_HEAD: LineHead = { kind: "plain" }
+// 装飾した 1 行: 行の頭と、同じ装飾の続きの並び
+export interface RichLine {
+  readonly head: LineHead
+  readonly runs: readonly Run[]
+}
+const plainLine = (runs: readonly Run[]): RichLine => ({ head: PLAIN_HEAD, runs })
+// 字の無い行
+export const EMPTY_LINE: RichLine = plainLine([])
 
 // 本文に書いた色の名前を、文字の色の id にする（頭の無い名前は base の色）
 export const textColorId = (ref: string): string => (ref.startsWith("@") ? ref : kit.name(ref))
@@ -133,7 +144,7 @@ const fontOf = (font: Font, bold: boolean): Font => (bold ? { ...font, weight: 7
 export function parseRich(text: string): RichLine[] {
   return text.split("\n").map(p => {
     const s = parseParagraph(p)
-    return runsOf(s, 0, s.chars.length)
+    return plainLine(runsOf(s, 0, s.chars.length))
   })
 }
 
@@ -142,7 +153,7 @@ export function wrapRich(text: string, width: number, font: Font): RichLine[] {
   return text.split("\n").flatMap(p => {
     const s = parseParagraph(p)
     const widths = s.chars.map((ch, i) => charWidth(ch, fontOf(font, s.bold[i] as boolean)))
-    return breakParagraph(s.chars, widths, width).map(([a, b]) => runsOf(s, a, b))
+    return breakParagraph(s.chars, widths, width).map(([a, b]) => plainLine(runsOf(s, a, b)))
   })
 }
 
@@ -168,27 +179,34 @@ function joinParagraphs(text: string): Styled {
 // 本文の改行を空白にしてつないだ 1 行（幅で切らない）
 export function joinedRich(text: string): RichLine {
   const s = joinParagraphs(text)
-  return runsOf(s, 0, s.chars.length)
+  return plainLine(runsOf(s, 0, s.chars.length))
 }
 
 // 本文を幅 width（px）の 1 行にした物（改行は空白にしてつなぐ。収まらない分は … で切る）と、… で切ったか
 export function oneLineRichTruncated(text: string, width: number, font: Font): { line: RichLine; truncated: boolean } {
   const s = joinParagraphs(text)
   const widths = s.chars.map((ch, i) => charWidth(ch, fontOf(font, s.bold[i] as boolean)))
-  const lines = breakParagraph(s.chars, widths, width).map(([a, b]) => runsOf(s, a, b))
-  return { line: clampRich(lines, 1, width, font)[0] ?? [], truncated: lines.length > 1 }
+  const lines = breakParagraph(s.chars, widths, width).map(([a, b]) => plainLine(runsOf(s, a, b)))
+  return { line: clampRich(lines, 1, width, font)[0] ?? plainLine([]), truncated: lines.length > 1 }
 }
 
 const runWidth = (r: Run, font: Font) => graphemes(r.text).reduce((w, ch) => w + charWidth(ch, fontOf(font, r.bold)), 0)
 
-// 1 行の幅（px。太字は太字の幅）
-export const richWidth = (line: RichLine, font: Font) => line.reduce((w, r) => w + runWidth(r, font), 0)
+// 行の頭の印の列の幅（px。印と空白 1 つ分。印の無い行は 0）
+export const headWidth = (head: LineHead, font: Font): number =>
+  head.kind === "plain" ? 0 : graphemes(`${head.mark} `).reduce((w, ch) => w + charWidth(ch, font), 0)
+
+// 1 行の幅（px。行の頭の印の列を含む。太字は太字の幅）
+export const richWidth = (line: RichLine, font: Font) =>
+  line.runs.reduce((w, r) => w + runWidth(r, font), headWidth(line.head, font))
 
 // 行を max 行までにする。超えたら最後の行を、… を足して幅 width に収まるまで縮める（… は最後に残った字の装飾）
 export function clampRich(lines: readonly RichLine[], max: number, width: number, font: Font): RichLine[] {
   if (lines.length <= max) return [...lines]
   const kept = lines.slice(0, max)
-  const runs = (kept[max - 1] as RichLine).map(r => ({ ...r }))
+  const cut = kept[max - 1] as RichLine
+  const runs = cut.runs.map(r => ({ ...r }))
+  const room = width - headWidth(cut.head, font)
   const styleOf = () => runs.at(-1) ?? { text: "", bold: false, marker: false, color: null }
   const total = () => runs.reduce((w, r) => w + runWidth(r, font), 0)
   const ellipsis = () => charWidth(ELLIPSIS, fontOf(font, styleOf().bold))
@@ -198,7 +216,7 @@ export function clampRich(lines: readonly RichLine[], max: number, width: number
     last.text = graphemes(last.text).slice(0, -1).join("")
     if (last.text === "") runs.pop()
   }
-  while (runs.length > 0 && total() + ellipsis() > width + SLACK) pop()
+  while (runs.length > 0 && total() + ellipsis() > room + SLACK) pop()
   while (runs.length > 0 && styleOf().text.endsWith(" ")) {
     const last = styleOf() as Run
     last.text = last.text.replace(/ +$/, "")
@@ -207,12 +225,12 @@ export function clampRich(lines: readonly RichLine[], max: number, width: number
   const last = styleOf()
   if (runs.length > 0) (runs.at(-1) as Run).text += ELLIPSIS
   else runs.push({ text: ELLIPSIS, bold: last.bold, marker: last.marker, color: last.color })
-  kept[max - 1] = runs
+  kept[max - 1] = { head: cut.head, runs }
   return kept
 }
 
 // 区切りの並びの文字だけ（記号を外したもの）
-export const plainOf = (line: RichLine) => line.map(r => r.text).join("")
+export const plainOf = (line: RichLine) => line.runs.map(r => r.text).join("")
 
 // 本文から装飾を外した、ただの文字（改行は残す）
 export const plainText = (text: string): string => parseRich(text).map(plainOf).join("\n")
@@ -226,7 +244,7 @@ export function stringifyRich(lines: readonly RichLine[]): string {
 function stringifyLine(line: RichLine): string {
   // 同じ装飾の続きをまとめる（隣の区切りとの間には、いつも記号が入る）
   const runs: Run[] = []
-  for (const r of line) {
+  for (const r of line.runs) {
     const last = runs.at(-1)
     if (r.text === "") continue
     if (last && last.bold === r.bold && last.marker === r.marker && last.color === r.color) last.text += r.text

@@ -1,7 +1,7 @@
 // 箱のコマンドとキー: バーから縦の位置を変える・歯車で編集のダイアログを開く・ブロックの寄せと装飾を変える、
 // 選んだブロックを消す（ブロックの並びに焦点があるときの Delete・Backspace）
 import { type CommandContext, findShape, NO_ITEM } from "../../../plugin-api"
-import { type Block, type Decoration, hasOpenedPage, parseRich, stringifyRich, toggled } from "../../base"
+import { type Block, type Decoration, hasOpenedPage, parseRich, stringifyRich } from "../../base"
 import { BLOCK_REMOVE, BLOCK_UPDATE } from "./actions"
 import { BOX_BLOCKS_SCOPE, BOX_EDIT_DIALOG, type BoxShape } from "./box"
 import { kit } from "./kit"
@@ -13,10 +13,15 @@ const ITEM_UPDATE = "@matomezu/paper:item-update"
 // 本文 text の字の全部に装飾 d を付けた本文。全部にもう付いていれば外す（太字・マーカー・同じ色）。違う色なら替える（装飾のボックスで範囲に付けるのと同じ）
 export function decoratedAll(text: string, d: Decoration): string {
   const lines = parseRich(text)
-  const runs = lines.flat().filter(r => r.text !== "")
+  const runs = lines.flatMap(line => line.runs).filter(r => r.text !== "")
   if (runs.length === 0) return text
-  const to = toggled(runs, d)
-  return stringifyRich(lines.map(line => line.map(r => ({ ...r, ...to }))))
+  const to =
+    "bold" in d
+      ? { bold: !runs.every(r => r.bold) }
+      : "marker" in d
+        ? { marker: !runs.every(r => r.marker) }
+        : { color: d.color !== null && runs.every(r => r.color === d.color) ? null : d.color }
+  return stringifyRich(lines.map(line => ({ ...line, runs: line.runs.map(r => ({ ...r, ...to })) })))
 }
 
 // 箱 box の縦の位置を vAlign にする（null は消して自動に戻す）

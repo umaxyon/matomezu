@@ -9,6 +9,7 @@ import { type BodyColumn, FULL_WIDTH } from "./caption-body"
 import { graphemes } from "./graphemes"
 import {
   clampRich,
+  EMPTY_LINE,
   joinedRich,
   oneLineRichTruncated,
   parseRich,
@@ -100,7 +101,7 @@ export interface BlocksLayout {
 
 // ブロック b を列の幅で並べた行（空の文字は空の行 1 つ。1 行のブロックは、収まらない分を … で切った 1 行）と、幅で切ったか
 function blockLines(b: BlockLook, column: BodyColumn): { lines: RichLine[]; truncated: boolean } {
-  if (b.text === "") return { lines: [[]], truncated: false }
+  if (b.text === "") return { lines: [EMPTY_LINE], truncated: false }
   if (b.lines !== "single") return { lines: wrapRich(b.text, column.w, L.body), truncated: false }
   const { line, truncated } = oneLineRichTruncated(b.text, column.w, L.body)
   return { lines: [line], truncated }
@@ -155,14 +156,14 @@ export function blocksPlaceWidth(blocks: readonly BlockLook[]): number {
   if (!first) return 0
   let left = PLACE_CAPTION
   const shown: Run[] = []
-  const line = first.lines === "single" ? joinedRich(first.text) : (parseRich(first.text)[0] ?? [])
-  for (const r of line) {
+  const line = first.lines === "single" ? joinedRich(first.text) : (parseRich(first.text)[0] ?? EMPTY_LINE)
+  for (const r of line.runs) {
     const chars = graphemes(r.text).slice(0, left)
     if (chars.length === 0) break
     shown.push({ ...r, text: chars.join("") })
     left -= chars.length
   }
-  return Math.ceil(richWidth(shown, L.body))
+  return Math.ceil(richWidth({ head: line.head, runs: shown }, L.body))
 }
 
 // ブロックの列の端のうち、つかんで動かせる側（寄せの側の端は動かさない）

@@ -217,11 +217,11 @@ test("可変ページでは右と下へ増えるので、行はどれほど下�
   const noted = { ...dir, children: [{ id: "f", kind: "file" as const, name: "a", description: long }] }
   expect(
     layoutDir(noted, { w: 794, h: 1123 })
-      .rows[1]?.note?.map(r => r.text)
+      .rows[1]?.note?.runs.map(r => r.text)
       .join(""),
   ).not.toBe(long)
   const wide = layoutDir(noted, { w: 794, h: 1123 }, undefined, true)
-  expect(wide.rows[1]?.note?.map(r => r.text).join("")).toBe(long)
+  expect(wide.rows[1]?.note?.runs.map(r => r.text).join("")).toBe(long)
   expect(laidRight(wide)).toBeGreaterThan(794 * 2)
 })
 
@@ -258,7 +258,7 @@ test("説明は、いちばん右まで伸びた行の右から 70 空けた所�
   const note = (id: string) =>
     laid.rows
       .find(r => r.id === id)
-      ?.note?.map(r => r.text)
+      ?.note?.runs.map(r => r.text)
       .join("")
   expect(note("a")).toBe("説明です")
   expect(note("r")?.endsWith("…")).toBe(true)
@@ -280,7 +280,7 @@ test("説明の見せ方: 出さないなら列も無い。「・・・」を付
   expect(
     laid.rows
       .find(r => r.id === "a")
-      ?.note?.map(r => r.text)
+      ?.note?.runs.map(r => r.text)
       .join(""),
   ).toBe("・・・ 説明です")
   const x = laid.notes!.x - DIVIDER_GAP
