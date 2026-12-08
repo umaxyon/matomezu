@@ -1,10 +1,10 @@
-// ページを使っている所のうち、スクラップの分（scrapUsersOf）: 常駐が書庫の全部の行から、消すページを指すスクラップを持つ見える所のページを引く
+// ページを使っている所（pageUsersOf）: 常駐が書庫の全部の行から、消すページを描くのに使う形（drawsFrom）を持つ見える所のページを引く
 
 import { expect, test } from "bun:test"
-import { HOME_ID, TRASH_ID } from "../../../web/src/core/folders"
-import { scrapUsersOf } from "../../../web/src/plugins/base"
-import { DRAWING, SLIDE } from "../../lineup"
-import { newStore } from "../../support"
+import { HOME_ID, TRASH_ID } from "../../web/src/core/folders"
+import { pageUsersOf } from "../../web/src/core/page-users"
+import { DRAWING, SLIDE } from "../lineup"
+import { newStore } from "../support"
 
 const SCRAP = "@matomezu/scrap:shape-scrap-box"
 const NEST = "@matomezu/box:shape-nest-box"
@@ -67,7 +67,7 @@ function library() {
 
 test("消すページを指すスクラップを持つ見える所のページを、消すページごとに返す（図面の入れ子・スライドの並び・バックヤードの中も。ゴミ箱の中と自分は数えない）", () => {
   const { catalog, pages, folders } = library()
-  expect(scrapUsersOf(catalog, pages, folders, ["t1", "t2"])).toEqual({
+  expect(pageUsersOf(catalog, pages, folders, ["t1", "t2"])).toEqual({
     users: { t1: ["p1", "s1", "wp"] },
     sure: true,
   })
@@ -82,8 +82,8 @@ test("見える所に、タイプが機能台帳に無いページがあれば s
         ? { ...f, lineup: [...f.lineup, { kind: "page", id: "u1", trashed: "2026-11-28T00:00:00Z", from: [HOME_ID] }] }
         : f,
     )
-  expect(scrapUsersOf(catalog, unknown, into("b1"), ["t1"]).sure).toBe(false)
-  expect(scrapUsersOf(catalog, unknown, into(TRASH_ID), ["t1"])).toEqual({
+  expect(pageUsersOf(catalog, unknown, into("b1"), ["t1"]).sure).toBe(false)
+  expect(pageUsersOf(catalog, unknown, into(TRASH_ID), ["t1"])).toEqual({
     users: { t1: ["p1", "s1", "wp"] },
     sure: true,
   })
