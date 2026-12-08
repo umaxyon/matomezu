@@ -1,10 +1,21 @@
 // プロジェクト用語集のアクション: 用語の行を書く term-set・消す term-remove、使わない言葉の一覧をまとめて書く banned-set（どれもページが対象で、利用者だけ）と、
+// 用語の行と使わない言葉を全部消す glossary-clear（書庫が対象で、利用者だけ。戻せない）と、
 // 用語集を見せる（On）・隠す（Off）glossary-switch（書庫が対象。プロジェクトのプロジェクト情報のブックの用語集のページを、許可スコープの backyardPage で名乗る）。
-// 切り替えられる者は、プロジェクト情報のブックを変えられる者（taskboard の認可ステップ release-note-writers が、利用者と管理者のワークルームの AI に絞る）。
+// 切り替えられる者は、プロジェクト情報のブックを変えられる者（taskboard の認可ステップ release-note-writers が、利用者と管理者のワークルームの AI に絞る）で、Off は利用者だけ。
+// Off は用語か使わない言葉が残っていれば断る（隠れた用語集はいつも空。画面は glossary-clear と同じアクションバルクで行う）。
 // 切り替わったら、そのプロジェクトのチケットで作業中の AI に知らせ、Off では残る用語提案を同じ書き込みで消し、出した AI に知らせる
 import { z } from "zod"
-import { type ActionContext, type Declined, type ItemPage, idInText, NO_RECORD } from "../../../plugin-api"
-import { isGlossaryPage, MEANING_FORM, PROJECT_GLOSSARY, PROJECT_INFO_BACKYARD, PROJECT_SUBJECT } from "./glossary"
+import { type ActionContext, type Declined, type ItemPage, idInText, isUser, NO_RECORD } from "../../../plugin-api"
+import {
+  bannedOf,
+  glossaryIn,
+  isGlossaryPage,
+  MEANING_FORM,
+  PROJECT_GLOSSARY,
+  PROJECT_INFO_BACKYARD,
+  PROJECT_SUBJECT,
+  termsOf,
+} from "./glossary"
 import { kit } from "./kit"
 import {
   glossaryLine,
@@ -87,6 +98,31 @@ export const BANNED_SET = kit.defineAction({
   },
 })
 
+// 変えるのは用語集のページ 1 枚だが、書庫を対象にして画面の履歴に入れない（ページが対象だと、On に戻してから元に戻すで消した用語が戻る。Off で消した用語は戻さない）
+export const GLOSSARY_CLEAR = kit.defineAction({
+  id: "glossary-clear",
+  title: "clear project glossary",
+  aiDescription:
+    "Remove all the terms and all the words not to use of the project glossary of a project (only the user). It cannot be undone.",
+  target: "library",
+  userOnly: true,
+  history: false,
+  permissionScope: "unknown",
+  args: z.strictObject({ project: z.string().min(1) }),
+  run: (library, args) => {
+    const glossary = glossaryIn(library, args.project)
+    if (!glossary) return { declined: "the project does not use a project glossary" }
+    const { terms: _terms, banned: _banned, ...emptied } = glossary.page as Readonly<Record<string, unknown>>
+    return {
+      next: {
+        folders: library.folders,
+        pages: { ...library.pages, [glossary.page.id]: emptied as (typeof library.pages)[string] },
+      },
+      result: {},
+    }
+  },
+})
+
 // 切り替えの値: 見せる（On）か隠す（Off）か
 const SWITCH_STATES = ["on", "off"] as const
 
@@ -94,7 +130,7 @@ export const GLOSSARY_SWITCH = kit.defineAction({
   id: "glossary-switch",
   title: "switch project glossary",
   aiDescription:
-    "Turn the project glossary of a project on (state on: its page is shown in the project's book of the project info folder) or off (state off: the page is hidden, its terms are kept, and the term proposals not decided yet are removed). The AIs working on the project's tickets, and those whose proposals are removed, are told. Only the user and the administrator's workroom can.",
+    "Turn the project glossary of a project on (state on: its page is shown in the project's book of the project info folder) or off (state off: the page is hidden and the term proposals not decided yet are removed; refused while it has terms or words not to use, which glossary-clear removes). The AIs working on the project's tickets, and those whose proposals are removed, are told. Only the user and the administrator's workroom can turn it on, and only the user can turn it off.",
   target: "library",
   history: false,
   permissionScope: {
@@ -112,6 +148,9 @@ export const GLOSSARY_SWITCH = kit.defineAction({
     const id = ctx.namedPage
     const page = id === undefined ? undefined : library.pages[id]
     if (id === undefined || page === undefined) return { declined: "the project has no glossary" }
+    if (args.state === "off" && !isUser(ctx.actor)) return { declined: "only the user can turn a project glossary off" }
+    if (args.state === "off" && (termsOf(page).length > 0 || bannedOf(page).length > 0))
+      return { declined: "the project glossary still has terms or words not to use (remove them with glossary-clear)" }
     const { hidden, ...shown } = page
     const next = args.state === "off" ? { ...shown, hidden: true as const } : shown
     // 書庫で変えるのは、名乗ったページの行の hidden だけ

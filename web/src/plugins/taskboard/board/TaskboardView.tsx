@@ -39,7 +39,7 @@ export function TaskboardView() {
   const shownBoards = usePluginState(kit, SHOWN_BOARD)
   const updateShownBoards = useUpdatePluginState(kit, SHOWN_BOARD)
   const filter = useTicketFilter()
-  const tickets = filterTickets(allTickets, filter, stories)
+  const tickets = filterTickets(allTickets, filter, stories, projects)
   const workrooms = useRecords(WORKROOM_SUBJECT, { where: [] })
   const settings = useBoardSettings()
   const [root, setRoot] = useState<HTMLDivElement | null>(null)

@@ -214,7 +214,7 @@ const nudgeMail = (id: string, props: Record<string, unknown>): Mail => ({
   props,
 })
 
-test("待ち催促は、作業中で利用者を待ったまま最後に呼ばれてから 60 分で、まだ催促していない待ちがあるときだけ。待たせている物・作業が無いときは送らない。生きていない AI は、ツールの許可だけを数えない", () => {
+test("待ち催促は、作業中で利用者を待ったまま最後に呼ばれてから 60 分で、まだ催促していない AI待機対象があるときだけ。待たせている物・作業が無いときは送らない。生きていない AI は、ツールの許可だけを数えない", () => {
   const { act, room, ticket, world } = board()
   const ask = (facts: Partial<StallFacts>, minutes: number, records = world().records as Records) =>
     workroomWaitNudgeFrom(
@@ -245,7 +245,7 @@ test("待ち催促は、作業中で利用者を待ったまま最後に呼ば�
   expect(sent?.workTitle).toContain("T-0001")
   const messages = { pendingMessages: [{ id: "x1", senderRoom: "い" }] }
   expect(ask(messages, 61)?.waits).toEqual([{ kind: "message", key: "message:x1", message: "x1", senderRoom: "い" }])
-  // 催促した待ちは送り直さない。新しい待ちが足されたら送る
+  // 催促した AI待機対象は送り直さない。新しい AI待機対象が足されたら送る
   const records = world().records as Records
   const nudged = {
     ...records,
@@ -261,7 +261,7 @@ test("待ち催促は、作業中で利用者を待ったまま最後に呼ば�
   expect(ask(asking, 90)).toBeUndefined()
 })
 
-test("郵便が消えても答えを待つ問い（答えている途中のシート）も、利用者を待つ物として停滞にせず、待ち催促の待ちに数える", () => {
+test("郵便が消えても答えを待つ問い（答えている途中のシート）も、利用者を待つ物として停滞にせず、待ち催促の AI待機対象に数える", () => {
   const { act, room, ticket, world, stall } = board()
   act(ai(room), "ticket-start", {}, { record: ticket() })
   const sheet: AnswerSheet = {
@@ -283,7 +283,7 @@ test("郵便が消えても答えを待つ問い（答えている途中のシ�
   ])
 })
 
-test("待ちに全部答えた、まだ答えていない待ち催促の郵便を返す（参加者の居ないワークルームの物も。答え済み・待ちが残る物・許可の待ちだけの物は返さない）", () => {
+test("AI待機対象に全部答えた、まだ答えていない待ち催促の郵便を返す（参加者の居ないワークルームの物も。答え済み・AI待機対象が残る物・許可の AI待機対象だけの物は返さない）", () => {
   const { act, room, ticket, world } = board()
   act(ai(room), "ticket-start", {}, { record: ticket() })
   const base = { workroom: room, room: "あ", work: { subject: A("ticket"), id: "t" }, workTitle: "T", minutes: 60 }
@@ -310,7 +310,7 @@ test("待ちに全部答えた、まだ答えていない待ち催促の郵便�
   expect(waitNudgesAnsweredFrom(CORE_CATALOG, sourceOf(records), [])).toEqual(["n2", "n5"])
 })
 
-test("wait-nudge は送り手 matomezu の待ち催促の郵便を AI のタブに足し、催促した待ちを覚える。同じ待ちは断り、AI は行えない。wait-nudge-answered は答えた時点だけを書く", () => {
+test("wait-nudge は送り手 matomezu の待ち催促の郵便を AI のタブに足し、催促した AI待機対象を覚える。同じ AI待機対象は断り、AI は行えない。wait-nudge-answered は答えた時点だけを書く", () => {
   const { act, room, ticket, world } = board()
   const t = ticket()
   act(ai(room), "ticket-start", {}, { record: t })

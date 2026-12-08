@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process"
 import { existsSync, mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { glossaryMd as projectGlossaryMd } from "../web/src/plugins/page-types/project-glossary"
 import { advance, commitTree, GLOSSARY, glossaryMessage, INTEGRATION_REF, pushIntegration, refOf } from "./integration"
 
 // プロジェクト「matomezu作成」の用語集のページ
@@ -23,22 +24,9 @@ const HEAD = `# 言葉
 この md はプロジェクト用語集の写し。直接直さない（「作業の進め方」の「用語提案」）。
 `
 
-const line = (text: string) => text.trim().replace(/\s*\n\s*/g, " ")
-const cell = (text: string) => line(text).replaceAll("|", "\\|")
-
-// 用語集 g の md。分類は初めの語の順に節にし、分類の無い語は「分類なし」の節に置く
-export function glossaryMd(g: Glossary): string {
-  const sections = new Map<string, string[]>()
-  for (const t of g.terms) {
-    const name = line(t.category) || "分類なし"
-    sections.set(name, [...(sections.get(name) ?? []), `| ${cell(t.term)} | ${cell(t.meaning)} |`])
-  }
-  const tables = [...sections].map(([name, rows]) =>
-    [`## ${name}`, "", "| 言葉 | 意味 |", "|---|---|", ...rows, ""].join("\n"),
-  )
-  const banned = g.banned.map(b => line(b.word) + (b.instead.trim() ? `（${line(b.instead)}）` : "")).join("・")
-  return [HEAD, ...tables, `## 使わない言葉\n\n${banned}\n`].join("\n")
-}
+// 用語集 g の md（形はプロジェクト用語集のプラグインの glossaryMd。見出しは開発の用語集の日本語）
+export const glossaryMd = (g: Glossary): string =>
+  projectGlossaryMd(g, { head: HEAD, noCategory: "分類なし", term: "言葉", meaning: "意味", banned: "使わない言葉" })
 
 // 保管庫フォルダ home の用語集。常駐のブックが無いか Off なら undefined、読めなければ throw
 export function readGlossary(home: string, page = GLOSSARY_PAGE): Glossary | undefined {

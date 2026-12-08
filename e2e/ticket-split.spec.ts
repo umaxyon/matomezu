@@ -178,3 +178,51 @@ test("チケットを 2 枚並べている間の帯の巣箱は、2 枚とも閉
   await expect(page.locator(`[data-card="${a}"]`)).toBeVisible()
   await expect(page.locator(`[data-card="${a}"]`)).toHaveAttribute("data-open", "false")
 })
+
+// チケットスクリーンが枠より高い中身でも、枠に収まる: 外側はスクロールせず、上の帯はいつも見え、チケットの枠と右の領域は中のスクロールで一番下まで見える（M-0531）
+for (const [where, height, bandButton] of [
+  ["下の半分", 900, "閉じる"],
+  ["全画面（窓が低い）", 600, "戻る"],
+] as const) {
+  test(`${where}に出したチケットスクリーンは枠に収まり、チケットの枠と右の領域の中のスクロールで一番下まで見える`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await page.setViewportSize({ width: 1280, height })
+    await page.goto(CONTROL_CENTER_URL)
+    await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })
+    const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
+    const lane = first.lanes!.find(l => l.kind === "lane")!.id
+    const added = await aiPerform(page, {
+      action: "@matomezu/taskboard:ticket-add",
+      args: {
+        project: first.id,
+        name: "長い本文",
+        lane,
+        body: [...Array.from({ length: 80 }, (_, i) => `行 ${i}`), "本文の最後の行"].join("\n\n"),
+      },
+    })
+    const { a } = await fullIds(page, { a: added.result?.ticket ?? "" })
+    await page.locator(`[data-card="${a}"]`).click()
+    const screen = tickets(page)
+    await expect(screen.getByText("本文の最後の行")).toBeAttached()
+    // 外側（スクリーンの箱）はスクロールしない
+    const outer = await screen.evaluate(el => {
+      let n = el.parentElement
+      while (n && getComputedStyle(n).overflowY !== "auto") n = n.parentElement
+      return n ? { client: n.clientHeight, scroll: n.scrollHeight } : null
+    })
+    expect(outer).not.toBeNull()
+    expect(outer!.scroll).toBeLessThanOrEqual(outer!.client)
+    // チケットの枠と右の領域を一番下までスクロールしても、上の帯とそれぞれの一番下が窓の中に見える
+    const box = (await screen.boundingBox())!
+    expect(box.y + box.height).toBeLessThanOrEqual(height)
+    await screen.getByText("本文の最後の行").scrollIntoViewIfNeeded()
+    await expect(screen.getByText("本文の最後の行")).toBeInViewport()
+    const lastHistory = screen.getByRole("listitem").last()
+    await lastHistory.scrollIntoViewIfNeeded()
+    await expect(lastHistory).toBeInViewport()
+    await expect(screen.getByRole("button", { name: bandButton }).first()).toBeInViewport()
+    expect((await screen.boundingBox())!.y).toBe(box.y)
+  })
+}
