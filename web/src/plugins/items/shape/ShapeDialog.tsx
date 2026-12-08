@@ -13,6 +13,7 @@ import {
   NO_PAGE,
   type ShapeAddArgs,
   type ShapeEditArgs,
+  WRITTEN,
 } from "../../../plugin-api"
 import { type DialogProps, useCoreCatalog, useItem, useMessages, usePageById } from "../../../plugin-api/ui"
 import {
@@ -54,8 +55,8 @@ export function addShapeDialog(item: string, turnable = false) {
     const turned = page !== NO_PAGE && startTurned(catalog, page, item)
     const add = (props: ShapeProps) => {
       const no = args.place(props)
-      if (no === null) onClose()
-      return no
+      if (no === WRITTEN) onClose()
+      return no === WRITTEN ? null : no
     }
     return (
       <ShapeDialog
@@ -84,8 +85,8 @@ export function EditShapeDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
   const update = (props: ShapeProps) => {
     // 色の「なし」に戻したら、形の色の項目を消す
     const refused = args.update({ ...props, color: props.color ?? null })
-    if (!refused) onClose()
-    return refused
+    if (refused === WRITTEN) onClose()
+    return refused === WRITTEN ? null : refused
   }
   return (
     <ShapeDialog

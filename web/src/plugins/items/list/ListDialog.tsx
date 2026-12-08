@@ -15,6 +15,7 @@ import {
   NO_OUTERMOST,
   type ShapeAddArgs,
   type ShapeEditArgs,
+  WRITTEN,
 } from "../../../plugin-api"
 import { type DialogProps, useItem, useMessages, usePerform } from "../../../plugin-api/ui"
 import {
@@ -75,8 +76,8 @@ export function AddListDialog({ args, onClose }: DialogProps<ShapeAddArgs>) {
   const pageTheme = usePageTheme()
   const add = (props: ListProps) => {
     const no = args.place(props)
-    if (no === null) onClose()
-    return no
+    if (no === WRITTEN) onClose()
+    return no === WRITTEN ? null : no
   }
   return (
     <ListDialog
@@ -122,10 +123,10 @@ export function EditListDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
       ...(props.theme === found.props.theme ? {} : { theme: props.theme ?? null }),
       color: props.color ?? null,
     })
-    if (!refused && rowLines !== undefined && rows.length > 0)
+    if (refused === WRITTEN && rowLines !== undefined && rows.length > 0)
       perform(ROW_LINES.id, { list: args.item, lines: rowLines }, { page: args.page })
-    if (!refused) onClose()
-    return refused
+    if (refused === WRITTEN) onClose()
+    return refused === WRITTEN ? null : refused
   }
   return (
     <ListDialog

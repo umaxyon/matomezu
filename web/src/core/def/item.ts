@@ -40,18 +40,20 @@ export interface ConnectorData<P = unknown> {
 }
 
 // 形の追加のダイアログに渡す値: page は置くページ。place は、ダイアログが決めた項目の値 props で形を置いて選ぶ（置く所と、置く・選ぶ・断りの文は開いた側が持つ）。
-// 置けたら null、断られたら断りの文を返す（ダイアログは閉じずにその文を出す）
+// 置けたら WRITTEN、断られたら断りの文を返す（ダイアログは閉じずにその文を出す）
 export interface ShapeAddArgs {
   page: string
-  place(props: Readonly<Record<string, unknown>>): MessageKey | null
+  place(props: Readonly<Record<string, unknown>>): MessageKey | typeof WRITTEN
 }
 // 形の編集のダイアログに渡す値: ページと、置いた形の id。update は、ダイアログが決めた項目の値 props（変える項目だけ。null の項目は消す）を形に書く
-// （書くアクションと断りの文は開いた側が持つ: 紙の上の形とページの slide の形で、書くアクションが違う）。書けたら null、断られたら断りの文を返す
+// （書くアクションと断りの文は開いた側が持つ: 紙の上の形とページの slide の形で、書くアクションが違う）。書けたら WRITTEN、断られたら断りの文を返す
 export interface ShapeEditArgs {
   page: string
   item: string
-  update(props: Readonly<Record<string, unknown>>): MessageKey | null
+  update(props: Readonly<Record<string, unknown>>): MessageKey | typeof WRITTEN
 }
+// 追加・編集のダイアログに渡す place・update が、書けたときに返す値（断りの文の代わり）
+export const WRITTEN = "written" as const
 
 // 画面に置ける形。D は置いたデータの型（項目と中身の型が決まったもの）
 export interface ShapeItemDef<D extends ShapeData = ShapeData, Tt extends string = MessageKey>

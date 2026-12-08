@@ -1,6 +1,6 @@
 // 箱のコマンドとキー: バーから縦の位置を変える・歯車で編集のダイアログを開く・ブロックの寄せと装飾を変える、
 // 選んだブロックを消す（ブロックの並びに焦点があるときの Delete・Backspace）
-import { type CommandContext, findShape, NO_ITEM } from "../../../plugin-api"
+import { type CommandContext, findShape, NO_ITEM, WRITTEN } from "../../../plugin-api"
 import { type Block, type Decoration, hasOpenedPage, parseRich, refusalMessage, stringifyRich } from "../../base"
 import { BLOCK_REMOVE, BLOCK_UPDATE } from "./actions"
 import { BOX_BLOCKS_SCOPE, BOX_EDIT_DIALOG, type BoxShape } from "./box"
@@ -44,7 +44,7 @@ export const BOX_OPEN_SETTINGS = kit.defineCommand({
     // 項目は item-update で書く（紙に収まらなければ断る）
     const update = (props: Readonly<Record<string, unknown>>) => {
       const done = a.perform(ITEM_UPDATE, { item: box, props: { ...props } }, { page })
-      return done.ok ? null : refusalMessage(ctx.catalog, done, kit.message("Does not fit on the paper"))
+      return done.ok ? WRITTEN : refusalMessage(ctx.catalog, done, kit.message("Does not fit on the paper"))
     }
     a.openDialog(BOX_EDIT_DIALOG.id, { page, item: box, update })
   },

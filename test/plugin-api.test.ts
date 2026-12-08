@@ -189,6 +189,7 @@ test("matomezu が出す名前", () => {
     "TourSpotsSchema",
     "UNDELIVERED_ARGS",
     "WORKER_BOOK_OWNER",
+    "WRITTEN",
     "actionsOfPage",
     "adaptPage",
     "addBinder",

@@ -4,7 +4,14 @@
 // 書き換えは、開いた側が渡した書き方（ShapeEditArgs の update）。断られたら閉じずに理由を出す
 
 import { useEffect, useId, useState } from "react"
-import { type ItemProps, type MessageKey, NO_ITEM, NO_OUTERMOST, type ShapeEditArgs } from "../../../plugin-api"
+import {
+  type ItemProps,
+  type MessageKey,
+  NO_ITEM,
+  NO_OUTERMOST,
+  type ShapeEditArgs,
+  WRITTEN,
+} from "../../../plugin-api"
 import { type DialogProps, useItem, useMessages } from "../../../plugin-api/ui"
 import {
   ActionButton,
@@ -57,8 +64,8 @@ export function EditBoxDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
   const update = () => {
     // 「ページのテーマ」・色の「なし」に戻したら、箱のテーマ・色の項目を消す。テーマは変えたときだけ送る（使えないテーマが残っていても、色は直せる）
     const refused = args.update({ ...(theme === startTheme ? {} : { theme: theme || null }), color: color ?? null })
-    if (!refused) onClose()
-    setRefused(refused)
+    if (refused === WRITTEN) onClose()
+    else setRefused(refused)
   }
   return (
     <Dialog
