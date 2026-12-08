@@ -13,7 +13,7 @@ import { useCoreCatalog } from "../../../../plugin-api/ui"
 import { BACKGROUND_PRINT, settingValue, slideOffsetOf } from "../../../base"
 import type { PrintSheetProps } from "../../../base/ui"
 import { rotationOf, sizedShapes } from "../rect"
-import { useSlideItemView } from "./item-view"
+import { SlideShapeContent, useSlideItemView } from "./item-view"
 import { SlideItemBox } from "./SlideItemBox"
 import styles from "./SlideSheet.module.css"
 
@@ -43,7 +43,7 @@ function SheetShape({ shape, offset, zoom }: { shape: PlacedShape; offset: Point
       tokens={tokens}
       className={styles.item}
     >
-      {View && <View props={shape.props} size={size} id={shape.id} content={{}} zoom={zoom} hasChildren={false} />}
+      {View && <SlideShapeContent shape={shape} View={View} zoom={zoom} />}
     </SlideItemBox>
   )
 }

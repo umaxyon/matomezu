@@ -18,7 +18,7 @@ import { SLIDE_TEXT_KEY_SCOPE } from "../scope"
 import { DEFAULT_FONT_SIZE, TEXT_FRAME, TEXT_LINE_HEIGHT } from "../slide"
 import face from "../TextFace.module.css"
 import { textFitSize, wrapsIn } from "../text-fit"
-import { useSlideItemView } from "./item-view"
+import { SlideShapeContent, useSlideItemView } from "./item-view"
 import { SlideItemBox } from "./SlideItemBox"
 import styles from "./SlideLayer.module.css"
 
@@ -39,7 +39,6 @@ export function SlideItem({ shape, zoom, edit }: { shape: PlacedShape; zoom: num
     if (!editing) setGrown(null)
   }, [editing])
   const rect = editing && grown ? grown : { x: shape.x, y: shape.y, w: shape.w ?? 0, h: shape.h ?? 0 }
-  const size = { w: rect.w, h: rect.h }
   const rotation = rotationOf(shape)
   return (
     <SlideItemBox
@@ -55,7 +54,7 @@ export function SlideItem({ shape, zoom, edit }: { shape: PlacedShape; zoom: num
       {edit && editing && shape.item === TEXT_FRAME.id ? (
         <TextEditor shape={shape} onGrow={setGrown} onCommit={text => edit.onCommit(text, grown)} />
       ) : (
-        View && <View props={shape.props} size={size} id={shape.id} content={{}} zoom={zoom} hasChildren={false} />
+        View && <SlideShapeContent shape={editing && grown ? { ...shape, ...grown } : shape} View={View} zoom={zoom} />
       )}
     </SlideItemBox>
   )

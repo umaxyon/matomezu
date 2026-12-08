@@ -283,7 +283,7 @@ export {
   WorkerBookPages,
   type WorkroomActions,
 } from "./participant/ui"
-export { useClipPasteAt } from "./place/ui"
+export { ScaledContent, useClipPasteAt } from "./place/ui"
 export {
   drawnScaleOf,
   NOT_MEASURED,

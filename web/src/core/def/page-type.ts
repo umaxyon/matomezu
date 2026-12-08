@@ -49,8 +49,9 @@ export interface PageTypeDef extends PageTypeExtras {
   grouping: PageGrouping
   items: ItemChoice
   // ページが持つ slide（items とは別の、形だけの並び）に置けるアイテム。形（shape）だけで、並べ方の決まりも線も使わない。無ければページは slide を持たない
-  // background を書くと、slide はページの背景（items の下に敷き、背景編集モードで直す）。書かなければ slide がページの本体（スライド）
-  slide?: { allowed: readonly string[]; background?: true }
+  // background を書くと、slide はページの背景（items の下に敷き、背景編集モードで直す）。書かなければ slide がページの本体（スライド）。
+  // scaled は、allowed のうち中身ごと拡大して描く形と、置いたときの拡大率（形の id から）。その形を置いた物は拡大率（scale）を持つ
+  slide?: { allowed: readonly string[]; background?: true; scaled?: Readonly<Record<string, number>> }
   // 使えるアクションは、タイプが選んだ物に付いて来る（アクションの attach）。add はそのタイプだけのアクション、without は使わせないアクション
   actions: ActionChoice
   theme: string // 既定のテーマ

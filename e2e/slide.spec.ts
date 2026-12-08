@@ -594,3 +594,58 @@ test.describe("スライドの印刷の設定", () => {
     await expect(page.locator("[data-sheet]")).toHaveCount(1)
   })
 })
+
+// 中身ごと拡大して描く形（中に文字を書く形）を 1 つ置いたスライド: 枠 230.4 × 96 を、描く大きさ 96 × 40 の 2.4 倍で描く
+const SCALED = testBook("b3", "拡大のスライド", [
+  testBinder(
+    "b3-slides",
+    "拡大のスライド",
+    SLIDE,
+    withSlide(testPage(SLIDE, "p1", { title: "1", paper: "@matomezu/base:ratio-16x9" }), [
+      {
+        id: "r",
+        item: "@matomezu/shape:shape-rounded",
+        x: 100,
+        y: 100,
+        w: 230.4,
+        h: 96,
+        scale: 2.4,
+        props: { caption: "A" },
+      },
+    ]),
+  ),
+])
+
+test.describe("中身ごと拡大して描く形", () => {
+  test.use({ books: [SCALED] })
+
+  test("拡大率をかけて描き、角のつまみで中身ごと拡大し、辺のつまみで枠だけを変える", async ({ page }) => {
+    await openFirstBook(page)
+    const r = page.locator('[data-item="r"]')
+    const content = r.locator(":scope > div").first()
+    const z = (await paper(page).boundingBox())!.width / WIDE_WIDTH
+    await expect.poll(async () => Math.round((await r.boundingBox())!.width / z)).toBe(230)
+    await expect(content).toHaveCSS("transform", "matrix(2.4, 0, 0, 2.4, 0, 0)")
+    const box = (await r.boundingBox())!
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await expect(page.locator("[data-grip]")).toHaveCount(8)
+    // 右下の角で、幅を 2 倍に: 比を保ち、拡大率も 2 倍
+    const grip = (await page.locator('[data-grip="bottom-right"]').boundingBox())!
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(grip.x + grip.width / 2 + 230.4 * z, grip.y + grip.height / 2 + 96 * z, { steps: 5 })
+    await page.mouse.up()
+    await expect.poll(async () => Math.round((await r.boundingBox())!.width / z)).toBe(461)
+    await expect.poll(async () => Math.round((await r.boundingBox())!.height / z)).toBe(192)
+    await expect(content).toHaveCSS("transform", "matrix(4.8, 0, 0, 4.8, 0, 0)")
+    // 右の辺で広げると、枠だけが変わる（拡大率はそのまま）
+    const right = (await page.locator('[data-grip="right"]').boundingBox())!
+    await page.mouse.move(right.x + right.width / 2, right.y + right.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(right.x + right.width / 2 + 100 * z, right.y + right.height / 2, { steps: 5 })
+    await page.mouse.up()
+    await expect.poll(async () => Math.round((await r.boundingBox())!.width / z)).toBe(561)
+    await expect.poll(async () => Math.round((await r.boundingBox())!.height / z)).toBe(192)
+    await expect(content).toHaveCSS("transform", "matrix(4.8, 0, 0, 4.8, 0, 0)")
+  })
+})

@@ -97,7 +97,7 @@ test("大きさ: 書いた方だけ変わり、scale なら文字の大きさも
   expect(s.perform(SLIDE_RESIZE.id, { item: id, w: 300 }, { page: s.page }).ok).toBe(true)
   expect([box().w, box().h]).toEqual([300, 100])
   // 幅と高さを書き、scale なら文字の大きさも幅の倍率で変わる
-  expect(s.perform(SLIDE_RESIZE.id, { item: id, w: 600, h: 300, scale: true }, { page: s.page }).ok).toBe(true)
+  expect(s.perform(SLIDE_RESIZE.id, { item: id, w: 600, h: 300, withContent: true }, { page: s.page }).ok).toBe(true)
   expect([box().w, box().h]).toEqual([600, 300])
   expect(prop("fontSize")).toBe(40)
   // 最小より小さくはできない

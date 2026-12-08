@@ -30,7 +30,15 @@ import {
   writesSize,
 } from "../../base"
 
-import { SLIDE_MOVE, SLIDE_PLACE, SLIDE_REMOVE, SLIDE_REORDER, SLIDE_RESIZE, SLIDE_UPDATE } from "./actions"
+import {
+  initialScaleOf,
+  SLIDE_MOVE,
+  SLIDE_PLACE,
+  SLIDE_REMOVE,
+  SLIDE_REORDER,
+  SLIDE_RESIZE,
+  SLIDE_UPDATE,
+} from "./actions"
 import {
   clipAt,
   clipPlaceableOn,
@@ -159,6 +167,10 @@ function pasteClip(ctx: Ctx, a: Actions, clip: SlideClip): void {
         item: s.item,
         at: { x: s.x, y: s.y },
         ...(writesSize(ctx.catalog, s.item) ? {} : { w: s.w, h: s.h }),
+        // 拡大率は、貼るページのタイプも中身ごと拡大して描く形のときだけ写す
+        ...(s.scale !== undefined && initialScaleOf(ctx.catalog, page.type, s.item) !== undefined
+          ? { scale: s.scale }
+          : {}),
         props: s.props as Record<string, unknown>,
       },
       { page: page.id },
@@ -295,13 +307,13 @@ export const SLIDE_MOVE_TO = kit.defineCommand({
   when: hasOpenedPage,
 })
 
-// アイテムの枠を rect にする。scaled なら文字枠の文字も幅の倍率で変える
+// アイテムの枠を rect にする。withContent なら中身も幅の倍率で拡大する（文字枠の文字と、拡大率を持つ形の拡大率）
 export const SLIDE_RESHAPE = kit.defineCommand({
   id: "slide-reshape",
   performs: [RESIZE],
   permissionScope: "opened-page",
   title: "Resize on slide",
-  run: (ctx, a, args: { item: string; rect: Rect; scaled: boolean }) => {
+  run: (ctx, a, args: { item: string; rect: Rect; withContent: boolean }) => {
     if (!hasOpenedPage(ctx)) return
     const { rect } = args
     a.perform(
@@ -311,7 +323,7 @@ export const SLIDE_RESHAPE = kit.defineCommand({
         at: { x: rect.x, y: rect.y },
         w: rect.w,
         h: rect.h,
-        scale: args.scaled,
+        withContent: args.withContent,
       },
       { page: ctx.page.id },
     )
