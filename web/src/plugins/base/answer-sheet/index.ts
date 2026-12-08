@@ -7,7 +7,7 @@ import { z } from "zod"
 import { isAI, isUser, NO_WORKROOM, workroomOfActor } from "../../../core/actor"
 import { findBinder, NO_BINDER, pagesIn } from "../../../core/book"
 import type { CoreCatalog, IrreversibleTypeDef } from "../../../core/core-catalog"
-import type { ActionContext } from "../../../core/def/action"
+import type { ActionContext, AnyRecordRead, RecordRead } from "../../../core/def/action"
 import type { Library } from "../../../core/folders"
 import { bookOf } from "../../../core/folders-books"
 import { idInText } from "../../../core/id-in-text"
@@ -18,7 +18,7 @@ import { kit } from "../kit"
 import type { Mail } from "../mail/mail"
 import { MAIL, mailAdded, mailNumbered, readsMailSender } from "../mail/subject"
 import { WORKROOM } from "../participant"
-import { readerIn } from "../participant/activity"
+import { readerIn, workRecordNameOf, workRecordNameReadsOf, workRecordTitleOf } from "../participant/activity"
 import { workroomIn } from "../participant/workroom"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
 import { withBook } from "../utils/with-book"
@@ -110,10 +110,13 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
   title: "Open an answer sheet",
   target: ANSWER_SHEET.id,
   // 同じバインダのシートの、索引キーだけ（答えている物があれば断る）と、クエスチョン郵便を足すのに読む物（郵便箱の索引キーと、送り手のワークルーム）
-  reads: (args, actor) => [
-    { subject: ANSWER_SHEET.id, where: [{ key: "binder", eq: args.binder }], keysOnly: true },
-    ...readsMailSender(actor),
-  ],
+  // 郵便の本文に出す、送り手のワークルームの今の作業の名前を引くのに読む種類も
+  reads: (args, actor, _on, catalog) =>
+    [
+      { subject: ANSWER_SHEET.id, where: [{ key: "binder", eq: args.binder }], keysOnly: true },
+      ...readsMailSender(actor),
+      ...workRecordNameReadsOf(catalog).map((subject): AnyRecordRead => ({ subject, where: [] })),
+    ] as readonly RecordRead[],
   readsBooks: args => [args.book],
   writes: [MAIL.id],
   args: z.strictObject({ book: BOOK, binder: idRef(z.string().min(1)) }),
@@ -154,12 +157,19 @@ export const ANSWER_SHEET_OPEN = kit.defineAction({
     const from = workroomName(ctx, room)
     if (!first) return { declined: `the binder ${idInText(args.binder)} has no question pages` }
     if (!from) return { declined: `your workroom ${idInText(room)} is not there` }
+    const read = readerIn(ctx)
+    const work = workroomIn(read, room)?.work
+    const workName = work ? workRecordNameOf(ctx.catalog, read, work) : undefined
     const mail = mailAdded(mailNumbered(ctx), {
       mail: QUESTION_MAIL.id,
       from,
       sentAt: ctx.now,
       to: { book: args.book, page: first.id },
-      props: { sheet: id, title: binder.title } satisfies QuestionMailProps,
+      props: {
+        sheet: id,
+        title: binder.title,
+        ...(workName ? { workTitle: workRecordTitleOf(workName) } : {}),
+      } satisfies QuestionMailProps,
     })
     if ("declined" in mail) return mail
     return {
