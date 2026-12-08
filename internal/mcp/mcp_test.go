@@ -63,9 +63,10 @@ func (f *fakeAPI) Get(path string, header http.Header) (json.RawMessage, http.He
 		return json.RawMessage(`{"ok":true,"mime":"image/svg+xml","width":8,"height":4,"svg":"<svg/>"}`), f.replied, nil
 	case "api/ai/pages/none/image":
 		return nil, nil, &HostError{Code: http.StatusNotFound, Text: "no such page"}
-	case "api/ai/pages/doc/image":
-		return json.RawMessage(`{"ok":false,"reason":"no-image"}`), f.replied, nil
-	case "api/ai/pages/unsure/image", "api/ai/pages/several/image", "api/ai/pages/too-large/image", "api/ai/pages/cannot-read/image":
+	case "api/ai/pages/doc/image?area=10%2C20.5%2C100%2C50&scale=2", "api/ai/pages/doc/image?area=0%2C0%2C10%2C10&scale=1":
+		return json.RawMessage(`{"ok":true,"mime":"image/png","width":200,"height":100,"sentWidth":200,"sentHeight":100,"data":"UE5H"}`), f.replied, nil
+	case "api/ai/pages/no-asset/image", "api/ai/pages/too-large/image", "api/ai/pages/cannot-read/image",
+		"api/ai/pages/no-browser/image", "api/ai/pages/cannot-draw/image", "api/ai/pages/not-drawn/image":
 		return json.RawMessage(`{"ok":false,"reason":"` + strings.TrimSuffix(strings.TrimPrefix(path, "api/ai/pages/"), "/image") + `"}`), f.replied, nil
 	case "api/ai/pages/long-svg/image":
 		return json.RawMessage(`{"ok":true,"mime":"image/svg+xml","width":8,"height":4,"svg":"<svg>` + strings.Repeat("あ", maxAnswer) + `</svg>"}`), f.replied, nil

@@ -151,6 +151,7 @@ export const ERRORS = {
   E212: "layout {layout}: menu {menu} is not shown by any placed widget",
   E213: "layout {layout}: context menu {menu} is not opened by any placed widget or book view",
   E214: "widget {widget}: the window has no startup error to show",
+  E215: "widget {widget}: the window has no page to draw",
 
   E301: 'plugin {plugin}: {kind} {id} must be "{plugin}:<name>" (a name of a-z, 0-9 and -, starting with a-z)',
   E302: "plugin {plugin}: key {key} binds {command}, which is not its own command",
@@ -220,6 +221,7 @@ export const ERRORS = {
   E428: "the server could not tell what uninstalling the plugin {id} changes: {status}",
   E429: "the server could not update matomezu: {status}",
   E430: "the server could not read the log of the update: {status}",
+  E431: "the server could not tell what to draw: {status}",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

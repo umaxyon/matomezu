@@ -25,6 +25,7 @@ import { CLOSE_REQUEST_ACTIONS, CLOSE_REQUEST_MARK } from "./close-request/ui"
 import { MENU_HOST } from "./context-menu/ui"
 import type { CornerStatusProps } from "./corner-status/ui"
 import { DIALOG_HOST } from "./dialog-host/ui"
+import { DRAW_PAGE } from "./draw-page/ui"
 import { EDIT_LOCK } from "./edit-lock/ui"
 import { FOOTER_MENU_MINIMAP, HISTORY_BUTTONS, STAGE_MENU_BUTTONS } from "./footer-menu/ui"
 import { HISTORY_ICONS } from "./history/ui"
@@ -534,6 +535,7 @@ export const BASE_UI = definePluginUi(BASE, {
     RICH_BAR_COLORS,
     OPEN_GUIDE,
     STARTUP_ERROR,
+    DRAW_PAGE,
     STOPPED_MARK,
     UNREADABLE_NOTICE,
     PAGE_PLACE,
@@ -695,6 +697,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:rich-bar-colors": typeof RICH_BAR_COLORS
     "@matomezu/base:open-guide": typeof OPEN_GUIDE
     "@matomezu/base:startup-error": typeof STARTUP_ERROR
+    "@matomezu/base:draw-page": typeof DRAW_PAGE
     "@matomezu/base:stopped-mark": typeof STOPPED_MARK
     "@matomezu/base:unreadable-notice": typeof UNREADABLE_NOTICE
     "@matomezu/base:page-place": typeof PAGE_PLACE

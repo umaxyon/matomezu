@@ -54,14 +54,21 @@ const (
 	AssetNotImage = "not-image" // 受ける種類の画像として読めない
 )
 
+// AI に渡す画像の長い辺（px）の上限と、ページを描くときに切り抜いた所を大きくする倍率の上限（常駐が断り、MCP も先に断る）
+const (
+	AIImageEdge  = 1568
+	DrawMaxScale = 4
+)
+
 // AI に画像のページの画像を見せる口（/api/ai/pages/{page}/image）の、見せない理由（答えの reason）
 const (
-	ImageNone     = "no-image"    // ページのタイプが指す画像が無い
-	ImageSeveral  = "several"     // ページのタイプが画像をいくつも指す（見せるのは 1 つを指すページだけ）
-	ImageUnsure   = "unsure"      // ページのタイプが答えられない
 	ImageMissing  = "no-asset"    // 指す画像が置き場に無い
 	ImageTooLarge = "too-large"   // 開くには大きすぎる
 	ImageUnread   = "cannot-read" // 縮めるために開けない（動く WebP など）
+	// ページを描いて見せるときの理由
+	ImageNoBrowser  = "no-browser"  // 見えない形で起こせる Chrome・Edge が無い
+	ImageCannotDraw = "cannot-draw" // ページの見せ方が描けない（印刷の形で描かない・要る追加プラグインを組めない）
+	ImageNotDrawn   = "not-drawn"   // 描き終えなかった（ブラウザが止まった・時間を超えた）
 )
 
 // フックが POST /api/ai/context-use で知らせる値

@@ -234,7 +234,7 @@ func (c *serveCmd) Run() error {
 	}
 	handler := server.Handler(server.Options{
 		Web: webFS, Token: token, Version: version, Stop: stop, Hub: hub,
-		URL: url, Open: browser.Open, Cookies: server.NewScreenCookies(cookieKeys, saveCookieKeys),
+		URL: url, Open: browser.Open, Shoot: shootPage, Cookies: server.NewScreenCookies(cookieKeys, saveCookieKeys),
 	})
 	if !loopback {
 		if err := setLANScreen(hub, h, handler); err != nil {
@@ -597,4 +597,13 @@ func openBrowser(s *home.Server) error {
 		return fmt.Errorf("the browser could not be opened: %s %s", done.Reason, done.Detail)
 	}
 	return nil
+}
+
+// shootPage は、見えない形で起こしたブラウザに url を描かせて撮る（AI に頼まれてページを描く。見つからなければ server.ErrNoBrowser を包む）
+func shootPage(ctx context.Context, url string, width, height int) ([]byte, error) {
+	png, err := browser.Shoot(ctx, url, width, height)
+	if errors.Is(err, browser.ErrNoHeadless) {
+		return nil, fmt.Errorf("%w: %v", server.ErrNoBrowser, err)
+	}
+	return png, err
 }
