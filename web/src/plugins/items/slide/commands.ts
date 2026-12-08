@@ -334,15 +334,23 @@ export const SLIDE_RESHAPE = kit.defineCommand({
   when: hasOpenedPage,
 })
 
-// アイテムの項目を変える（null の項目は消す）。複数のアイテムを一度に変える（画面の履歴は 1 段）
+// アイテムの項目を変える（null の項目は消す）。複数のアイテムを一度に変える（画面の履歴は 1 段）。
+// items と props は、どのアイテムも同じ項目に変える。each は、アイテムごとに変える項目
 export const SLIDE_SET = kit.defineCommand({
   id: "slide-set",
   performs: [UPDATE],
   permissionScope: "opened-page",
   title: "Change on slide",
-  run: (ctx, a, args: { items: readonly string[]; props: Record<string, unknown> }) => {
+  run: (
+    ctx,
+    a,
+    args:
+      | { items: readonly string[]; props: Record<string, unknown> }
+      | { each: readonly { item: string; props: Record<string, unknown> }[] },
+  ) => {
     if (!hasOpenedPage(ctx)) return
-    for (const item of args.items) a.perform(UPDATE, { item, props: args.props }, { page: ctx.page.id })
+    const changes = "each" in args ? args.each : args.items.map(item => ({ item, props: args.props }))
+    for (const { item, props } of changes) a.perform(UPDATE, { item, props }, { page: ctx.page.id })
   },
   when: hasOpenedPage,
 })

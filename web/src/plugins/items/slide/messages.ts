@@ -38,6 +38,8 @@ export const SLIDE_MESSAGES = defineMessages({
   Color: { en: "Color", ja: "色" },
   Fill: { en: "Fill", ja: "塗り" },
   "Outline color": { en: "Outline color", ja: "枠の色" },
+  "Outline form": { en: "Outline form", ja: "外形" },
+  Rounded: { en: "Rounded", ja: "角丸" },
   Width: { en: "Width", ja: "太さ" },
   Dashed: { en: "Dashed", ja: "点線" },
   Arrow: { en: "Arrow", ja: "矢印" },

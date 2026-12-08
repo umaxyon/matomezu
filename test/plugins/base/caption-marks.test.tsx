@@ -35,8 +35,12 @@ test("絵のキャプションは、文字の装飾を読んで折り返す", ()
 })
 
 test("スライドの文字枠の幅は、記号を外し、太字は太字の幅で測る", () => {
-  expect(textFitSize("**mmmm**", 24, null).w).toBeGreaterThan(textFitSize("mmmm", 24, null).w)
-  expect(textFitSize("**mmmm**", 24, null).w).toBeLessThan(textFitSize("\\*\\*mmmm\\*\\*", 24, null).w)
+  expect(textFitSize("**mmmm**", { fontSize: 24 }, null).w).toBeGreaterThan(
+    textFitSize("mmmm", { fontSize: 24 }, null).w,
+  )
+  expect(textFitSize("**mmmm**", { fontSize: 24 }, null).w).toBeLessThan(
+    textFitSize("\\*\\*mmmm\\*\\*", { fontSize: 24 }, null).w,
+  )
 })
 
 test("線のキャプションは、文字の装飾を読む文字として探す", () => {
