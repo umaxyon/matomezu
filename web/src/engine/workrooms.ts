@@ -89,7 +89,7 @@ interface HostPerform {
 }
 
 // engine.ts の matomezuWaitNudges の中身: 常駐が待ち催促で利用者として行う物（HostPerform の並びの JSON）。
-// 待ちに全部答えた待ち催促の郵便に答えたと記す物（役 settle。参加者の居ないワークルームの物も）と、参加者の居るワークルームごとに催促する物（役 nudge）。
+// AI待機対象に全部答えた待ち催促の郵便に答えたと記す物（役 settle。参加者の居ないワークルームの物も）と、参加者の居るワークルームごとに催促する物（役 nudge）。
 // 役を名乗るアクションが無ければ、その物は無い。rooms は参加者の居るワークルームとその常駐だけが知る様子（{workroom, facts: StallFacts} の並びの JSON）、
 // pending は承認待ちの AI 間メッセージの全部（StallFacts の pendingMessages の JSON）、now は時点のミリ秒
 export function waitNudges(of: Assembled, rooms: string, pending: string, now: number): string {
