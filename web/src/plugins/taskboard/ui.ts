@@ -10,7 +10,7 @@ import { PROJECT_LIST } from "./project-list/ui"
 import { PROJECT_SETTINGS_DIALOG, PROJECT_SETTINGS_GENERAL } from "./project-settings"
 import { ProjectSettingsDialog } from "./project-settings/ui"
 import { PROJECT_INFO_FOLDER } from "./release-notes"
-import { PROJECT_INFO_ICON } from "./release-notes/ui"
+import { PROJECT_INFO_ICON, RELEASE_NOTES_BUTTON } from "./release-notes/ui"
 import { STORY_PROMPT_DIALOG } from "./story"
 import { StoryPromptDialog } from "./story/ui"
 import { TICKET_QUESTION_OPENER, TICKET_SCREEN_VIEW } from "./ticket-screen/ui"
@@ -21,6 +21,7 @@ export const TASKBOARD_UI = definePluginUi(TASKBOARD_PLUGIN, {
   widgets: [
     PROJECT_LIST,
     TASKBOARD,
+    RELEASE_NOTES_BUTTON,
     WORKROOM_TASK_COLUMNS,
     WORKROOM_CURRENT_LINE,
     TICKET_SCREEN_VIEW,
@@ -44,11 +45,13 @@ declare module "../../core/catalog" {
   }
   interface SlotTable {
     "@matomezu/taskboard:plugin-frames": { project: string } // プロジェクトのレーンの右に並べる、プラグインフレーム（そのボードのプロジェクトの id を受け取る）
+    "@matomezu/taskboard:story-map-footer": { project: string } // ストーリーの地図の帯の、［＋ ストーリー］の右に並べるボタン（そのストーリーの地図のプロジェクトの id を受け取る）
     "@matomezu/taskboard:project-settings-general": { project: string } // プロジェクトの設定の全般のタブの末尾の行（直すプロジェクトの id を受け取る）
   }
   interface WidgetTable {
     "@matomezu/taskboard:project-list": typeof PROJECT_LIST
     "@matomezu/taskboard:taskboard": typeof TASKBOARD
+    "@matomezu/taskboard:release-notes-button": typeof RELEASE_NOTES_BUTTON
     "@matomezu/taskboard:workroom-columns": typeof WORKROOM_TASK_COLUMNS
     "@matomezu/taskboard:workroom-current-line": typeof WORKROOM_CURRENT_LINE
     "@matomezu/taskboard:ticket-screen-view": typeof TICKET_SCREEN_VIEW

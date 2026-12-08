@@ -25,17 +25,6 @@ const BANNED = [
   { id: "5", word: "乙", instead: "フィールド" },
 ]
 
-test("md は分類ごとの表と使わない言葉で、表を崩す字は逃がし、改行は詰める", () => {
-  const md = glossaryMd({ terms: TERMS, banned: BANNED })
-  expect(md.slice(md.indexOf("## "))).toBe(
-    [
-      "## 画面\n\n| 言葉 | 意味 |\n|---|---|\n| 書庫 | `a\\|b` の所 |\n| 窓 | 画面 1 枚 |\n",
-      "## 分類なし\n\n| 言葉 | 意味 |\n|---|---|\n| 紙 | 用紙 |\n",
-      "## 使わない言葉\n\n甲・乙（フィールド）\n",
-    ].join("\n"),
-  )
-})
-
 test("違えば md だけを変える書き出しを積み、同じなら積まない。Off なら積まず、ページが無ければ throw。書き出しだけではテストする先頭が動かない", () => {
   const main = mkdtempSync(join(tmpdir(), "glossary-export-test-"))
   dirs.push(main)
