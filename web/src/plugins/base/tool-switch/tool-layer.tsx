@@ -7,11 +7,10 @@ import { openedAt } from "../../../store/dialogs"
 import { toolAt } from "../../../store/tools-at"
 import { useActor, useCatalog, useControlCenter, useMatomezuState } from "../../../ui/store-context"
 import { NO_TOOL_PLACE, useToolPlaceAt } from "../../../ui/tool-place"
-
-export { NO_TOOL_PLACE }
-
 import { useAnchorsPlace } from "../stand/anchors"
 import { onStageIframes } from "../utils/iframes"
+
+export { NO_TOOL_PLACE }
 
 // 道具が押すのを受ける所（ステージのビューか、スクリーン）。レイヤーの中の要素から closest で探す
 export const TOOL_VIEW = "[data-stage], [data-screen]"
