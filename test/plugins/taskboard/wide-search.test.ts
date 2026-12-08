@@ -42,7 +42,11 @@ const all = [
   ticket("c", { project: "p2", tags: ["bug"], volume: "m" }),
   ticket("d", { project: "p2", priority: "high", volume: "xl" }),
 ]
-const ids = (f: Parameters<typeof filterTickets>[1]) => filterTickets(all, f, []).map(t => t.id)
+const projects = [
+  { id: "p1", tags: [{ id: "bug" }] },
+  { id: "p2", tags: [{ id: "bug" }] },
+]
+const ids = (f: Parameters<typeof filterTickets>[1]) => filterTickets(all, f, [], projects).map(t => t.id)
 
 test("当たりは、チケットの当たりは自分の id、履歴の当たりは親のチケットの id になり、重ならない", () => {
   const hit = (kind: string, id: string, of?: { kind: string; id: string }) => ({
@@ -76,7 +80,9 @@ test("絞りが無いか効いていなければ全部、言葉の当たりと�
   expect(ids({ ...NO_FILTER, tags: ["bug"] })).toEqual(["b", "c"])
   expect(ids({ ...NO_FILTER, tags: [NO_TAGS] })).toEqual(["a", "d"])
   expect(ids({ ...NO_FILTER, tags: [NO_TAGS, "bug"] })).toEqual(["a", "b", "c", "d"])
-  expect(filterTickets([ticket("e", { tags: ["x", "bug"] })], { ...NO_FILTER, tags: ["bug"] }, [])).toHaveLength(1)
+  expect(
+    filterTickets([ticket("e", { tags: ["x", "bug"] })], { ...NO_FILTER, tags: ["bug"] }, [], projects),
+  ).toHaveLength(1)
   expect(ids({ ...NO_FILTER, priorities: ["high"] })).toEqual(["b", "d"])
   expect(ids({ ...NO_FILTER, projects: ["p2"], tags: ["bug"], priorities: ["medium"], hits: ["c", "d"] })).toEqual([
     "c",
@@ -85,6 +91,17 @@ test("絞りが無いか効いていなければ全部、言葉の当たりと�
   expect(isFiltering({ ...NO_FILTER, volumes: ["none"] })).toBe(true)
   expect(ids({ ...NO_FILTER, volumes: ["none"] })).toEqual(["a", "b"])
   expect(ids({ ...NO_FILTER, volumes: ["m", "xl"], priorities: ["high"] })).toEqual(["d"])
+})
+
+test("タグなしは、付けたタグが全部消えたチケットにも当たる。消えたタグと今在るタグが付いていれば、今在るタグで読む", () => {
+  const tickets = [
+    ticket("gone", { tags: ["x"] }),
+    ticket("mixed", { tags: ["x", "bug"] }),
+    ticket("noProject", { project: "p9", tags: ["bug"] }),
+  ]
+  const of = (chosen: string[]) => filterTickets(tickets, { ...NO_FILTER, tags: chosen }, [], projects).map(t => t.id)
+  expect(of([NO_TAGS])).toEqual(["gone", "noProject"])
+  expect(of(["bug"])).toEqual(["mixed"])
 })
 
 test("ストーリーの選びは、そのストーリーのチケットに当たる。ストーリー無しは、ストーリーの無いチケットと、無いストーリー・ほかのプロジェクトのストーリーを指すチケットに当たる", () => {
@@ -109,7 +126,8 @@ test("ストーリーの選びは、そのストーリーのチケットに当�
     ticket("c", { story: "gone" }),
     ticket("d", { story: "s2" }), // p1 のチケットが p2 のストーリーを指している
   ]
-  const of = (chosen: string[]) => filterTickets(tickets, { ...NO_FILTER, stories: chosen }, stories).map(t => t.id)
+  const of = (chosen: string[]) =>
+    filterTickets(tickets, { ...NO_FILTER, stories: chosen }, stories, projects).map(t => t.id)
   expect(isFiltering({ ...NO_FILTER, stories: ["s1"] })).toBe(true)
   expect(of(["s1"])).toEqual(["a"])
   expect(of([NO_STORY])).toEqual(["b", "c", "d"])
