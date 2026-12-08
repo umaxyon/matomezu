@@ -83,7 +83,7 @@ test("装飾の無い本文は、今までの折り返しと同じ行。太字�
 test("選んだ範囲に太字・色を付け、もう付いていれば外す。違う色なら替える。位置は記号を数えない字の位置", () => {
   const I = "@matomezu/base:info"
   const deco = (text: string, start: number, end: number, d: Decoration) =>
-    textOf(restyle(charsOf(text), start, end, d))
+    textOf(restyle(charsOf(text, "rich"), start, end, d), "rich")
   expect(deco("abc", 1, 2, { bold: true })).toBe("a**b**c")
   expect(deco("a**b**c", 1, 2, { bold: true })).toBe("abc")
   expect(deco("a**b**c", 0, 2, { bold: true })).toBe("**ab**c")
@@ -101,8 +101,8 @@ test("選んだ範囲に太字・色を付け、もう付いていれば外す�
     marker: false,
     color: null,
   })
-  const typed = insertChars(charsOf("**a**"), 1, 1, "b", styleAt(charsOf("**a**"), 1))
-  expect(textOf(typed)).toBe("**ab**")
+  const typed = insertChars(charsOf("**a**", "rich"), 1, 1, "b", styleAt(charsOf("**a**", "rich"), 1))
+  expect(textOf(typed, "rich")).toBe("**ab**")
   expect(textColorRef(W)).toBe("warn")
   expect(textColorRef("@ex/p:mark")).toBe("@ex/p:mark")
 })
@@ -112,7 +112,11 @@ test("記号の字の前の \\ でただの文字になり、戻すときは記�
   expect(parseRich("\\{warn:a\\}", "rich").map(plainOf)).toEqual(["{warn:a}"])
   expect(parseRich("C:\\path\\\\x", "rich").map(plainOf)).toEqual(["C:\\path\\x"])
   expect(parseRich("{warn:a\\}b}", "rich")[0]?.runs).toEqual([{ text: "a}b", bold: false, marker: false, color: W }])
-  const plain = (text: string) => textOf([...text].map(ch => ({ ch, bold: false, marker: false, color: null })))
+  const plain = (text: string) =>
+    textOf(
+      [...text].map(ch => ({ ch, bold: false, marker: false, color: null })),
+      "rich",
+    )
   expect(plain("2*3 {a} C:\\x")).toBe("2*3 {a} C:\\x")
   expect(plain("**a**")).toBe("\\*\\*a\\*\\*")
   expect(plain("{warn:a}")).toBe("\\{warn:a}")
@@ -125,7 +129,7 @@ test("記号の字の前の \\ でただの文字になり、戻すときは記�
       marker: i % 4 < 2,
       color: i % 3 === 0 ? W : null,
     }))
-    expect(charsOf(textOf(chars))).toEqual(chars)
+    expect(charsOf(textOf(chars, "rich"), "rich")).toEqual(chars)
   }
 })
 
@@ -188,10 +192,10 @@ test("マーカー: ==文字== は字の下に帯を引く装飾。太字・色�
 })
 
 test("マーカーを付け外しする: 範囲が全部マーカーなら外す", () => {
-  const chars = charsOf("ab")
-  expect(textOf(restyle(chars, 0, 2, { marker: true }))).toBe("==ab==")
-  expect(textOf(restyle(charsOf("==ab=="), 0, 1, { marker: true }))).toBe("a==b==")
-  expect(textOf(restyle(charsOf("==ab=="), 0, 2, { marker: true }))).toBe("ab")
+  const chars = charsOf("ab", "rich")
+  expect(textOf(restyle(chars, 0, 2, { marker: true }), "rich")).toBe("==ab==")
+  expect(textOf(restyle(charsOf("==ab==", "rich"), 0, 1, { marker: true }), "rich")).toBe("a==b==")
+  expect(textOf(restyle(charsOf("==ab==", "rich"), 0, 2, { marker: true }), "rich")).toBe("ab")
 })
 
 test("行頭の点・番号: rich-lists の項目だけが、段落の頭の「- 」を点、「1. 」を書いたままの番号にする。記号はただの字に数えない", () => {
@@ -255,4 +259,29 @@ test("行頭の点・番号の本文での置き換え: 位置は記号を数え
     after = after.slice(0, e.start) + e.text + after.slice(e.end)
   expect(after).toBe("- 狙いを書く\n2. 相手")
   expect(plainText(after, "rich-lists")).toBe(`${plain.slice(0, at)}狙い${plain.slice(at + 2)}`)
+})
+
+test("点・番号を読む本文を入力Formの字にすると、頭の記号は字のまま見せ、字のままの行には \\ を見せる。字から戻すと同じ本文になる", () => {
+  for (const text of ["- a\n2. **b**\nc", "\\- a", "10\\. a", "- - a", "**- a**", "1. ==x==\n- {warn:y}"]) {
+    const chars = charsOf(text, "rich-lists")
+    expect(textOf(chars, "rich-lists")).toBe(text)
+  }
+  expect(
+    charsOf("- a\n\\- b", "rich-lists")
+      .map(c => c.ch)
+      .join(""),
+  ).toBe("- a\n\\- b")
+})
+
+test("点・番号の行を頭の記号ごと選んで太字・マーカーにしても、点・番号のまま、字だけに装飾が付く", () => {
+  const text = "- 目的\n2. 開く"
+  for (const d of [{ bold: true }, { marker: true }] as const) {
+    const chars = charsOf(text, "rich-lists")
+    const after = textOf(restyle(chars, 0, chars.length, d), "rich-lists")
+    expect(parseRich(after, "rich-lists").map(l => l.head)).toEqual(parseRich(text, "rich-lists").map(l => l.head))
+    expect(plainText(after, "rich-lists")).toBe(plainText(text, "rich-lists"))
+  }
+  // 字のままの行（\-）は、入力Formを通しても字のまま
+  const literal = "\\- a\n3\\. b"
+  expect(plainText(textOf(charsOf(literal, "rich-lists"), "rich-lists"), "rich-lists")).toBe("- a\n3. b")
 })

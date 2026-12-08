@@ -1,6 +1,16 @@
 // 文字の装飾を書き換える: 本文を字ごとの装飾の並びにし、平文の位置（記号を数えない字の位置。改行も 1 字）で字を書き足し・装飾を付け替え、
 // 本文の文字列（rich.ts の記号の形）に戻す。見たまま編集する入力Form（RichInput）が使う
-import { PLAIN_HEAD, parseRich, type Run, stringifyRich } from "./rich"
+import {
+  headEscapeAt,
+  headSourceOf,
+  PLAIN_HEAD,
+  parseRich,
+  type RichLine,
+  type RichMarks,
+  type Run,
+  sourceHeadOf,
+  stringifyRich,
+} from "./rich"
 
 // 字 1 つと、その装飾（color は文字の色の id。改行は装飾なし）
 export interface StyledChar {
@@ -23,23 +33,45 @@ function toggled(styles: readonly Style[], d: Decoration): Partial<Style> {
   return { color: d.color !== null && styles.every(c => c.color === d.color) ? null : d.color }
 }
 
-export function charsOf(text: string): StyledChar[] {
-  return parseRich(text, "rich").flatMap((line, i) => [
+// 本文 text を字ごとの装飾の並びにする。点・番号を読む本文（marks が rich-lists）では、行の頭の点・番号の記号を装飾の無い字のまま並べ、
+// 点・番号に読める字のままの行には、記号をただの字にする \ を見せる（textOf で同じ本文に戻る）
+export function charsOf(text: string, marks: RichMarks): StyledChar[] {
+  return parseRich(text, marks).flatMap((line, i) => [
     ...(i > 0 ? [{ ch: "\n", ...PLAIN }] : []),
-    ...line.runs.flatMap(r => [...r.text].map(ch => ({ ch, bold: r.bold, marker: r.marker, color: r.color }))),
+    ...[...headSourceOf(line.head)].map(ch => ({ ch, ...PLAIN })),
+    ...lineChars(line, marks),
   ])
 }
 
-export function textOf(chars: readonly StyledChar[]): string {
-  const lines: Run[][] = [[]]
+function lineChars(line: RichLine, marks: RichMarks): StyledChar[] {
+  const chars = line.runs.flatMap(r => [...r.text].map(ch => ({ ch, bold: r.bold, marker: r.marker, color: r.color })))
+  if (marks !== "rich-lists" || line.head.kind === "item") return chars
+  const at = headEscapeAt(chars.map(c => c.ch).join(""))
+  return at < 0 ? chars : [...chars.slice(0, at), { ch: "\\", ...PLAIN }, ...chars.slice(at)]
+}
+
+// 字の並びを本文の文字列に戻す（charsOf の逆）。点・番号を読む本文では、行の頭の点・番号の記号は装飾を付けても記号のまま読む
+export function textOf(chars: readonly StyledChar[], marks: RichMarks): string {
+  const lines: StyledChar[][] = [[]]
   for (const c of chars) {
     if (c.ch === "\n") lines.push([])
-    else (lines.at(-1) as Run[]).push({ text: c.ch, bold: c.bold, marker: c.marker, color: c.color })
+    else (lines.at(-1) as StyledChar[]).push(c)
   }
   return stringifyRich(
-    lines.map(runs => ({ head: PLAIN_HEAD, runs })),
-    "rich",
+    lines.map(line => lineOf(line, marks)),
+    marks,
   )
+}
+
+function lineOf(chars: readonly StyledChar[], marks: RichMarks): RichLine {
+  const runs = (cs: readonly StyledChar[]): Run[] =>
+    cs.map(c => ({ text: c.ch, bold: c.bold, marker: c.marker, color: c.color }))
+  if (marks !== "rich-lists") return { head: PLAIN_HEAD, runs: runs(chars) }
+  const lead = sourceHeadOf(chars.map(c => c.ch).join(""))
+  if (lead.kind === "head") return { head: lead.head, runs: runs(chars.slice(lead.len)) }
+  if (lead.kind === "escape")
+    return { head: PLAIN_HEAD, runs: runs([...chars.slice(0, lead.at), ...chars.slice(lead.at + 1)]) }
+  return { head: PLAIN_HEAD, runs: runs(chars) }
 }
 
 // 装飾を付けたあとの装飾: 太字とマーカーは裏返し、色は同じ色か色なしなら外し、違う色なら替える

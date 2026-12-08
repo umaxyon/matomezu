@@ -302,12 +302,32 @@ const headSource = (head: LineHead): string =>
 // 印の無い行の字が点・番号の記号に読めるなら、記号をただの字にする \ を置く
 function guardedHead(text: string, head: LineHead, marks: RichMarks): string {
   if (marks !== "rich-lists" || head.kind === "item") return text
-  if (BULLET_HEAD.test(text)) return `\\${text}`
-  const number = NUMBER_HEAD.exec(text)
-  if (!number) return text
-  const at = (number[1] as string).length
-  return `${text.slice(0, at)}\\${text.slice(at)}`
+  const at = headEscapeAt(text)
+  return at < 0 ? text : `${text.slice(0, at)}\\${text.slice(at)}`
 }
+
+// 字 text の頭が点・番号の記号に読めるとき、それをただの字にする \ を置く位置（読めなければ -1）
+export function headEscapeAt(text: string): number {
+  if (BULLET_HEAD.test(text)) return 0
+  const number = NUMBER_HEAD.exec(text)
+  return number ? (number[1] as string).length : -1
+}
+
+// 字 text の頭にある、点・番号の記号（head。その字数 len）か、記号をただの字にする \（escape。その位置 at）。
+// 見たまま書く入力Form は、点・番号を読む本文（rich-lists）の頭の記号を字のまま見せ、本文に戻すときにこれで読み分ける
+export type SourceHead =
+  | { kind: "head"; head: LineHead; len: number }
+  | { kind: "escape"; at: number }
+  | { kind: "none" }
+export function sourceHeadOf(text: string): SourceHead {
+  const lead = headOf(text, "rich-lists")
+  if (lead.mark?.kind === "head") return { kind: "head", head: lead.head, len: lead.mark.len }
+  if (lead.mark?.kind === "escape") return { kind: "escape", at: lead.mark.at }
+  return { kind: "none" }
+}
+
+// item の行の頭の記号の字（点は「- 」、番号は書いた番号と「. 」。ほかの行は空）
+export const headSourceOf = (head: LineHead): string => headSource(head)
 
 function stringifyLine(line: RichLine): string {
   // 同じ装飾の続きをまとめる（隣の区切りとの間には、いつも記号が入る）
