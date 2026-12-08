@@ -1,4 +1,4 @@
-// ページの slide（形だけの並び）の土台の扱い: 台帳アセンブルの誤り（E042・E043・E432・E433・slide の E134・E434）、拡大率、読み込み（W007・W028）、置けるアイテムの一本化（attach・テーマキー・ツールボックス）
+// ページの slide（形だけの並び）の土台の扱い: 台帳アセンブルの誤り（E042・E043・E433・E434・slide の E134・E435）、拡大率、読み込み（W007・W028）、置けるアイテムの一本化（attach・テーマキー・ツールボックス）
 
 import { expect, test } from "bun:test"
 import { checkBooks } from "../../web/src/core/book-read"
@@ -29,20 +29,20 @@ test("slide に置けるのは形だけ（E042）", () => {
   expect(checkCoreCatalog(parts(withLine)).map(p => p.code)).toContain("E042")
 })
 
-test("slide.scaled に書けるのは allowed の形で、拡大率は正（E432・E433）。大きさを項目に写す形は書けない（slide の E434）", () => {
+test("slide.scaled に書けるのは allowed の形で、拡大率は正（E433・E434）。大きさを項目に写す形は書けない（slide の E435）", () => {
   const parts = (t: typeof slideType) => ({
     ...BUILTIN_PARTS,
     pageTypes: BUILTIN_PARTS.pageTypes.map(b => (b === slideType ? t : b)),
   })
   const slide = slideType.slide!
   const outside = { ...slideType, slide: { ...slide, scaled: { "@matomezu/box:shape-box": 2 } } }
-  expect(checkCoreCatalog(parts(outside)).map(p => p.code)).toContain("E432")
+  expect(checkCoreCatalog(parts(outside)).map(p => p.code)).toContain("E433")
   const zero = { ...slideType, slide: { ...slide, scaled: { [TEXT]: 0 } } }
-  expect(checkCoreCatalog(parts(zero)).map(p => p.code)).toContain("E433")
+  expect(checkCoreCatalog(parts(zero)).map(p => p.code)).toContain("E434")
   const scrap = "@matomezu/scrap:shape-scrap-box"
   const writes = { ...slideType, slide: { ...slide, scaled: { [scrap]: 2 } } }
   const catalog = { ...CORE_CATALOG, pageTypes: new Map([[SLIDE, writes]]) } as unknown as typeof CORE_CATALOG
-  expect(ON_SLIDE_CHECK(catalog).map(p => p.code)).toEqual(["E434"])
+  expect(ON_SLIDE_CHECK(catalog).map(p => p.code)).toEqual(["E435"])
 })
 
 test("slide.scaled の形は拡大率を持ち、持たなければ形に合わない読めないページ。ほかの形は拡大率を持てない（W028）", () => {

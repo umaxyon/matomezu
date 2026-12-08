@@ -1,5 +1,5 @@
 // 右プレスメニューのビュー（ウィジェット tool-picker）: 右プレスメニューを開ける所（ステージか、ステージを並べないスクリーン。store/picker.ts）で右ボタンを押し続けると、押している間はポインタの周りに輪が満ちていき、
-// 利用者の設定の長押しの時間（hold.ts）で、その所の道具の組の道具のアイコンを、ポインタを真ん中にした輪に並べて出す（store/picker.ts）。
+// 利用者の設定の長押しの時間（hold.ts）で、その所の道具の組の道具（その所には無い道具を除く）のアイコンを、ポインタを真ん中にした輪に並べて出す（store/picker.ts）。
 // 押し続けている間に MOVE_SLOP より動いたら取り消す。長押しで出したら、右クリックのメニューは出さない（右クリックのメニューと右プレスメニューは、片方を開くともう片方を閉じる）。Space（コマンド tool-picker）でも開く。
 // 出ている間は画面に薄い幕を掛けてほかの操作を止める。アイコンを押すとその道具にして閉じる。
 // 輪の下側には、UI マッピングの pickerMenu の右プレスボタンを同じ丸で並べる（押すと閉じてからそのコマンドを行う。置き方は layout.ts）。
@@ -13,7 +13,7 @@ import { useShallow } from "zustand/react/shallow"
 import type { ToolId } from "../../../core/catalog"
 import type { Point } from "../../../core/geom"
 import { NO_STAGE } from "../../../core/stage"
-import { NO_TOOL, toolDef, toolsIn } from "../../../core/tools"
+import { NO_TOOL, toolDef } from "../../../core/tools"
 import { bookScreenCurrent, screenOf, shownScreens, stageIn } from "../../../core/window"
 import { commandDef, pickerOpenableAt } from "../../../store/commands"
 import { openedAt } from "../../../store/dialogs"
@@ -35,6 +35,7 @@ import {
   useStoreActions,
   useUiCatalog,
 } from "../../../ui/store-context"
+import { useShownToolsAt } from "../../../ui/tool-place"
 import { useUserSetting } from "../../../ui/view-hooks"
 import { kit } from "../kit"
 import { MINIMAP_SIZE } from "../minimap/geometry"
@@ -201,8 +202,10 @@ function Picker({ last }: { last: { current: Point | null } }) {
   const toolIcons = useUiCatalog().toolIcons
   const set = useMatomezuState(s => (place ? pickerToolSetAt(catalog, s, place) : null))
   const current = useMatomezuState(s => (place ? toolAt(catalog, controlCenter, s, place, actor) : null)) ?? NO_TOOL
-  const picks: readonly ToolId[] = set ? toolsIn(catalog, set) : []
-  // 使えない道具（ステージなら開いているページで、スクリーンなら道具を問うレコードで、行うアクションをどれも認可ステップに止められる）。並びを文字で比べて、変わったときだけ描き直す
+  // 出す道具（その所には無い道具を除く）と、そのうち組が自分で並べた道具の数
+  const shownTools = useShownToolsAt((set && place) || null)
+  const picks = shownTools.tools
+  // 使えない道具（usable が使えないと答えるか、ステージなら開いているページで、スクリーンなら道具を問うレコードで、行うアクションをどれも認可ステップに止められる）。並びを文字で比べて、変わったときだけ描き直す
   const unusable = useMatomezuState(s => {
     if (!place) return ""
     const usable = toolUsableAt(catalog, controlCenter, s, place, actor)
@@ -232,8 +235,7 @@ function Picker({ last }: { last: { current: Point | null } }) {
     // ミニマップは道具と一緒に出す（道具を並べない所では出さない）
     const card = picks.length > 0 && opened && minimapShown(catalog, opened, told) ? MAP_CARD : NO_MAP
     const view = { w: window.innerWidth, h: window.innerHeight }
-    // 組が自分で並べた道具の数（残りは joins で入った道具）
-    const tools = { n: picks.length, own: (set ? catalog.ownTools.get(set) : undefined) ?? picks.length }
+    const tools = { n: picks.length, own: shownTools.own }
     return { at, layout: pickerLayout(at, tools, buttons.length, card, view) }
   }, [place])
 

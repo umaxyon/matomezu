@@ -1,6 +1,6 @@
 // 用語の道具: 開いている所の字のうち、そのプロジェクトの用語集の用語に点線を引き、押すと意味を吹き出しで見せる（点線と押したのは view/TermToolLayer.tsx が受ける）。
 // どの組にも入る（joins）。開いている所のプロジェクトは、ブックならバックヤードの workKey（チケットならそのプロジェクト、プロジェクトならそれ）、
-// ステージを並べないスクリーンなら、用語提案は渡された値の project、ほかは toolsOn が答えるチケットのプロジェクト。プロジェクトが分からないか、用語集が Off なら使えない
+// ステージを並べないスクリーンなら、用語提案は渡された値の project、ほかは toolsOn が答えるチケットのプロジェクト。プロジェクトが分からない所には無く（道具の切り替えなどに出さない）、用語集が Off なら使えない
 import {
   type BackyardEntry,
   EVERY_TOOL_SET,
@@ -9,6 +9,9 @@ import {
   NO_BOOK,
   NO_RECORD,
   type RecordReader,
+  TOOL_ABSENT,
+  TOOL_UNUSABLE,
+  TOOL_USABLE,
   type ToolPlace,
   type WorkKey,
 } from "../../../plugin-api"
@@ -54,6 +57,7 @@ export const TERM_TOOL = kit.defineTool({
   readsSubjects: catalog => TERM_TOOL_READS.filter(s => catalog.subjects.has(s)),
   usable: (place, { library, read }) => {
     const project = projectAt(book => backyardEntryIn(library, book), read, place)
-    return project !== undefined && glossaryShown(library, project)
+    if (project === undefined) return TOOL_ABSENT
+    return glossaryShown(library, project) ? TOOL_USABLE : TOOL_UNUSABLE
   },
 })
