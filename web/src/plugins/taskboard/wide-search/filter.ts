@@ -57,11 +57,13 @@ export const isInitialChoice = (f: TicketFilter, shownIds: readonly string[]): b
   f.projects.length === shownIds.length &&
   f.projects.every(id => shownIds.includes(id))
 
-// 絞りに合うチケットだけを残す（絞りが無いか効いていなければ、そのまま）。stories はストーリー全部（チケットのストーリーが今在るかを見る）
+// 絞りに合うチケットだけを残す（絞りが無いか効いていなければ、そのまま）。stories はストーリー全部（チケットのストーリーが今在るかを見る）、
+// projects はプロジェクト全部（チケットのタグがプロジェクトに今在るかを見る）
 export function filterTickets(
   tickets: readonly Ticket[],
   filter: TicketFilter | typeof NO_STATE,
   stories: readonly Story[],
+  projects: readonly ProjectTags[],
 ): readonly Ticket[] {
   if (!isFiltering(filter)) return tickets
   const hits = filter.hits === null ? null : new Set(filter.hits)
@@ -70,14 +72,23 @@ export function filterTickets(
     t =>
       (hits === null || hits.has(t.id)) &&
       has(filter.projects, t.project) &&
-      hasTag(filter.tags, t.tags) &&
+      hasTag(filter.tags, tagsNow(t, projects)) &&
       has(filter.stories, storyOf(t, stories)?.id ?? NO_STORY) &&
       has(filter.priorities, t.priority) &&
       has(filter.volumes, t.volume),
   )
 }
 
-// タグの選びに合うか（選びが空なら合う。付けたタグのどれかが選びに入っていれば合う。タグなしの選びは、タグを付けていないチケットに合う）
+// プロジェクトとそのタグ（タグは id だけ見る）
+type ProjectTags = { id: string; tags: readonly { id: string }[] }
+
+// チケットに付いたタグのうち、プロジェクトに今在る物（消えたタグは付いていない物として読む）
+const tagsNow = (t: Ticket, projects: readonly ProjectTags[]): string[] => {
+  const known = projects.find(p => p.id === t.project)?.tags ?? []
+  return t.tags.filter(id => known.some(tag => tag.id === id))
+}
+
+// タグの選びに合うか（選びが空なら合う。付けたタグのどれかが選びに入っていれば合う。タグなしの選びは、今在るタグを付けていないチケットに合う）
 const hasTag = (chosen: readonly string[], tags: readonly string[]) =>
   chosen.length === 0 || (tags.length === 0 ? chosen.includes(NO_TAGS) : tags.some(tag => chosen.includes(tag)))
 
