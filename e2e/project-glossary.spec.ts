@@ -216,7 +216,7 @@ const added = (term: string) => ({
   reason: "名前に使う",
 })
 
-test("題の行の確認待ちから用語提案のスクリーンを開き、採用・修正して採用・断ると次の語が選ばれ、用語集に入る", async ({
+test("題の行の確認待ちから用語提案のスクリーンを開き、採用・修正して採用・断ると次の語が選ばれ、用語集に入る。決め終えたらリンクで用語集に移る", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -247,7 +247,8 @@ test("題の行の確認待ちから用語提案のスクリーンを開き、�
   await detail("手紙").getByRole("button", { name: "断る" }).click()
   await expect(page.getByText("確認待ちはありません")).toBeVisible()
 
-  await page.getByRole("button", { name: "閉じる", exact: true }).click()
+  await page.getByRole("button", { name: "プロジェクト用語集", exact: true }).click()
+  await expect(page.getByRole("tab", { name: GLOSSARY_TAB, selected: true })).toBeVisible()
   await expect(page.getByRole("row").filter({ hasText: "郵便箱の意味" })).toBeVisible()
   await expect(page.getByRole("row").filter({ hasText: "直した意味" })).toBeVisible()
   await expect(page.getByRole("heading", { name: "新しい分類" })).toBeVisible()
