@@ -221,6 +221,7 @@ export const ERRORS = {
   E429: "the server could not update matomezu: {status}",
   E430: "the server could not read the log of the update: {status}",
   E431: "this window cannot download files",
+  E432: "theme {id}: markerColor {color} is not #rrggbb",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

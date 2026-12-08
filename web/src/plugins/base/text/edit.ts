@@ -33,7 +33,7 @@ function toggled(styles: readonly Style[], d: Decoration): Partial<Style> {
   return { color: d.color !== null && styles.every(c => c.color === d.color) ? null : d.color }
 }
 
-// 本文 text を字ごとの装飾の並びにする。点・番号を読む本文（marks が rich-lists）では、行の頭の点・番号の記号を装飾の無い字のまま並べ、
+// 本文 text を字ごとの装飾の並びにする。点・番号を読む本文（marks が rich-heads）では、行の頭の点・番号の記号を装飾の無い字のまま並べ、
 // 点・番号に読める字のままの行には、記号をただの字にする \ を見せる（textOf で同じ本文に戻る）
 export function charsOf(text: string, marks: RichMarks): StyledChar[] {
   return parseRich(text, marks).flatMap((line, i) => [
@@ -45,7 +45,7 @@ export function charsOf(text: string, marks: RichMarks): StyledChar[] {
 
 function lineChars(line: RichLine, marks: RichMarks): StyledChar[] {
   const chars = line.runs.flatMap(r => [...r.text].map(ch => ({ ch, bold: r.bold, marker: r.marker, color: r.color })))
-  if (marks !== "rich-lists" || line.head.kind === "item") return chars
+  if (marks !== "rich-heads" || line.head.kind === "item") return chars
   const at = headEscapeAt(chars.map(c => c.ch).join(""))
   return at < 0 ? chars : [...chars.slice(0, at), { ch: "\\", ...PLAIN }, ...chars.slice(at)]
 }
@@ -66,7 +66,7 @@ export function textOf(chars: readonly StyledChar[], marks: RichMarks): string {
 function lineOf(chars: readonly StyledChar[], marks: RichMarks): RichLine {
   const runs = (cs: readonly StyledChar[]): Run[] =>
     cs.map(c => ({ text: c.ch, bold: c.bold, marker: c.marker, color: c.color }))
-  if (marks !== "rich-lists") return { head: PLAIN_HEAD, runs: runs(chars) }
+  if (marks !== "rich-heads") return { head: PLAIN_HEAD, runs: runs(chars) }
   const lead = sourceHeadOf(chars.map(c => c.ch).join(""))
   if (lead.kind === "head") return { head: lead.head, runs: runs(chars.slice(lead.len)) }
   if (lead.kind === "escape")

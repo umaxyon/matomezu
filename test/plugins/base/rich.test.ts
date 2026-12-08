@@ -13,6 +13,7 @@ import {
   styled,
   textOf,
 } from "../../../web/src/plugins/base/text/edit"
+import { MARKER_BACKGROUND, MARKER_COLOR, markerColorOf, markerVars } from "../../../web/src/plugins/base/text/marker"
 import {
   clampRich,
   headWidth,
@@ -198,8 +199,8 @@ test("マーカーを付け外しする: 範囲が全部マーカーなら外す
   expect(textOf(restyle(charsOf("==ab==", "rich"), 0, 2, { marker: true }), "rich")).toBe("ab")
 })
 
-test("行頭の点・番号: rich-lists の項目だけが、段落の頭の「- 」を点、「1. 」を書いたままの番号にする。記号はただの字に数えない", () => {
-  const lists = parseRich("- 目的\n12. 手順\n普通の行\n-なし\n1.なし", "rich-lists")
+test("行頭の点・番号: rich-heads の項目だけが、段落の頭の「- 」を点、「1. 」を書いたままの番号にする。記号はただの字に数えない", () => {
+  const lists = parseRich("- 目的\n12. 手順\n普通の行\n-なし\n1.なし", "rich-heads")
   expect(lists.map(l => l.head)).toEqual([
     { kind: "item", mark: "•" },
     { kind: "item", mark: "12." },
@@ -208,29 +209,29 @@ test("行頭の点・番号: rich-lists の項目だけが、段落の頭の「-
     PLAIN_HEAD,
   ])
   expect(lists.map(plainOf)).toEqual(["目的", "手順", "普通の行", "-なし", "1.なし"])
-  expect(plainText("- **太字**\n1. ==印==", "rich-lists")).toBe("太字\n印")
+  expect(plainText("- **太字**\n1. ==印==", "rich-heads")).toBe("太字\n印")
   // 読まない項目では書いたとおりの字
   expect(parseRich("- 目的", "rich")[0]).toEqual({
     head: PLAIN_HEAD,
     runs: [{ text: "- 目的", bold: false, marker: false, color: null }],
   })
   // 頭の \ は点・番号の記号をただの字にする（\ は描かない）
-  expect(plainText("\\- 目的\n3\\. 手順", "rich-lists")).toBe("- 目的\n3. 手順")
-  expect(parseRich("\\- 目的", "rich-lists")[0]?.head).toEqual(PLAIN_HEAD)
+  expect(plainText("\\- 目的\n3\\. 手順", "rich-heads")).toBe("- 目的\n3. 手順")
+  expect(parseRich("\\- 目的", "rich-heads")[0]?.head).toEqual(PLAIN_HEAD)
 })
 
 test("行頭の点・番号を文字列に戻すと、読み直して同じ行になる（ただの字の頭の点・番号には \\ を置く）", () => {
   for (const text of ["- a\n2. **b**\nc", "\\- a", "10\\. a", "- - a", "- ", "1. ==x=="])
-    expect(stringifyRich(parseRich(text, "rich-lists"), "rich-lists")).toBe(text)
+    expect(stringifyRich(parseRich(text, "rich-heads"), "rich-heads")).toBe(text)
   const plain = [{ head: PLAIN_HEAD, runs: [{ text: "- a", bold: false, marker: false, color: null }] }]
-  expect(stringifyRich(plain, "rich-lists")).toBe("\\- a")
+  expect(stringifyRich(plain, "rich-heads")).toBe("\\- a")
   expect(stringifyRich(plain, "rich")).toBe("- a")
 })
 
 test("行頭の点・番号の段落は、印の列の幅を除いて折り返し、続きの行は字の頭をそろえる（hang）", () => {
   const font = TEXT_LOOK.body
   const text = `- ${"あ".repeat(30)}`
-  const lines = wrapRich(text, 120, font, "rich-lists")
+  const lines = wrapRich(text, 120, font, "rich-heads")
   expect(lines.length).toBeGreaterThan(1)
   expect(lines[0]?.head).toEqual({ kind: "item", mark: "•" })
   for (const l of lines.slice(1)) expect(l.head).toEqual({ kind: "hang", mark: "•" })
@@ -243,31 +244,31 @@ test("行頭の点・番号の段落は、印の列の幅を除いて折り返�
 })
 
 test("1 行につなぐ所では、点・番号の印を字の前に並べる", () => {
-  expect(plainOf(joinedRich("- 目的\n- 相手\n3. 条件", "rich-lists"))).toBe("• 目的 • 相手 3. 条件")
+  expect(plainOf(joinedRich("- 目的\n- 相手\n3. 条件", "rich-heads"))).toBe("• 目的 • 相手 3. 条件")
   expect(plainOf(joinedRich("- 目的", "rich"))).toBe("- 目的")
 })
 
 test("行頭の点・番号の本文での置き換え: 位置は記号を数えない字の中。替えたあとの字は、字の中で替えたのと同じ", () => {
   const text = "- 目的を書く\n2. 相手"
-  const plain = plainText(text, "rich-lists")
+  const plain = plainText(text, "rich-heads")
   const at = plain.indexOf("目的")
   const edits = [{ start: at, end: at + 2, text: "狙い" }]
-  const mapped = richEdits(text, edits, "rich-lists")
+  const mapped = richEdits(text, edits, "rich-heads")
   expect(mapped).not.toBe("none")
   let after = text
   for (const e of [...(mapped as { start: number; end: number; text: string }[])].reverse())
     after = after.slice(0, e.start) + e.text + after.slice(e.end)
   expect(after).toBe("- 狙いを書く\n2. 相手")
-  expect(plainText(after, "rich-lists")).toBe(`${plain.slice(0, at)}狙い${plain.slice(at + 2)}`)
+  expect(plainText(after, "rich-heads")).toBe(`${plain.slice(0, at)}狙い${plain.slice(at + 2)}`)
 })
 
 test("点・番号を読む本文を入力Formの字にすると、頭の記号は字のまま見せ、字のままの行には \\ を見せる。字から戻すと同じ本文になる", () => {
   for (const text of ["- a\n2. **b**\nc", "\\- a", "10\\. a", "- - a", "**- a**", "1. ==x==\n- {warn:y}"]) {
-    const chars = charsOf(text, "rich-lists")
-    expect(textOf(chars, "rich-lists")).toBe(text)
+    const chars = charsOf(text, "rich-heads")
+    expect(textOf(chars, "rich-heads")).toBe(text)
   }
   expect(
-    charsOf("- a\n\\- b", "rich-lists")
+    charsOf("- a\n\\- b", "rich-heads")
       .map(c => c.ch)
       .join(""),
   ).toBe("- a\n\\- b")
@@ -276,12 +277,27 @@ test("点・番号を読む本文を入力Formの字にすると、頭の記号�
 test("点・番号の行を頭の記号ごと選んで太字・マーカーにしても、点・番号のまま、字だけに装飾が付く", () => {
   const text = "- 目的\n2. 開く"
   for (const d of [{ bold: true }, { marker: true }] as const) {
-    const chars = charsOf(text, "rich-lists")
-    const after = textOf(restyle(chars, 0, chars.length, d), "rich-lists")
-    expect(parseRich(after, "rich-lists").map(l => l.head)).toEqual(parseRich(text, "rich-lists").map(l => l.head))
-    expect(plainText(after, "rich-lists")).toBe(plainText(text, "rich-lists"))
+    const chars = charsOf(text, "rich-heads")
+    const after = textOf(restyle(chars, 0, chars.length, d), "rich-heads")
+    expect(parseRich(after, "rich-heads").map(l => l.head)).toEqual(parseRich(text, "rich-heads").map(l => l.head))
+    expect(plainText(after, "rich-heads")).toBe(plainText(text, "rich-heads"))
   }
   // 字のままの行（\-）は、入力Formを通しても字のまま
   const literal = "\\- a\n3\\. b"
-  expect(plainText(textOf(charsOf(literal, "rich-lists"), "rich-lists"), "rich-lists")).toBe("- a\n3. b")
+  expect(plainText(textOf(charsOf(literal, "rich-heads"), "rich-heads"), "rich-heads")).toBe("- a\n3. b")
+})
+
+test("マーカーの色は、ページのテーマの markerColor（無ければ既定の黄色）。帯はその色を CSS 変数で受ける", () => {
+  const themed = drawingPage("p1", { settings: { "@matomezu/base:page-theme": "@matomezu/base:matomezu" } })
+  expect(markerColorOf(CORE_CATALOG, themed)).toBe(MARKER_COLOR)
+  const id = "@matomezu/base:matomezu"
+  const theme = CORE_CATALOG.themes.get(id)!
+  const catalog = {
+    ...CORE_CATALOG,
+    themes: new Map([...CORE_CATALOG.themes, [id, { ...theme, markerColor: "#88ddff" }]]),
+  }
+  expect(markerColorOf(catalog, themed)).toBe("#88ddff")
+  expect(markerColorOf(catalog, drawingPage("p1"))).toBe(MARKER_COLOR)
+  expect(markerVars("#88ddff")).toEqual({ "--text-marker": "#88ddff" })
+  expect(MARKER_BACKGROUND).toContain("var(--text-marker, #ffe14d)")
 })

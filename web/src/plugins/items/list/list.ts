@@ -87,7 +87,7 @@ export const LIST = kit.defineShape({
       { piece: "caption", text: list.props.caption, marks: "rich" as const },
       ...(list.children ?? []).flatMap(r => [
         { piece: ownedPiece(r.id, "caption"), text: r.props.caption, marks: "rich" as const },
-        { piece: ownedPiece(r.id, "body"), text: r.props.body, marks: "rich-lists" as const },
+        { piece: ownedPiece(r.id, "body"), text: r.props.body, marks: "rich-heads" as const },
       ]),
     ],
     props: ["caption"],

@@ -105,7 +105,7 @@ export function BlockWriter({
   return (
     <div ref={field} className={styles.writer}>
       <RichInput
-        marks="rich-lists"
+        marks="rich-heads"
         {...input.input}
         {...(editor ? { ref: editor } : {})}
         value={text}

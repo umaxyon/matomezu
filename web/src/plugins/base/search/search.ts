@@ -7,7 +7,7 @@ import type { SearchOpen, SearchSpot } from "./state"
 
 // 探す文字の検索単位: ページの中の、続けて探す文字の 1 まとまり（当たりは検索単位をまたがない）。piece はページの中で一意な名前で、
 // 置き換えたあとも同じ物を指すように、プレゼンテーションが形・行・節の id やフィールドの名前から作る
-// marks は文字の書き方: none はただの字、rich・rich-lists は base の文字の装飾（**太字**・{色:文字} など。rich-lists は行頭の点・番号も）を含む字（探すのは記号を外した字で、
+// marks は文字の書き方: none はただの字、rich・rich-heads は base の文字の装飾（**太字**・{色:文字} など。rich-heads は行頭の点・番号も）を含む字（探すのは記号を外した字で、
 // 当たりの位置も記号を外した字の中。替え方は base が本文の中の位置に戻して渡し、記号をまたぐ当たりは替えない）
 export interface SearchPiece {
   piece: string

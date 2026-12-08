@@ -29,7 +29,7 @@ export function RichBody({
     <div className={styles.joined}>
       <RichBar target={ref} className={styles.top} />
       <RichInput
-        marks="rich-lists"
+        marks="rich-heads"
         ref={ref}
         id={id}
         label={label}
