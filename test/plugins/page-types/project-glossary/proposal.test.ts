@@ -197,13 +197,12 @@ test("On・Off の切り替えは、そのプロジェクトのチケットで�
   ])
 })
 
-test("用語提案郵便は、プロジェクトの確認待ちが 0 から増えた時だけ 1 通届き、行き先は用語集のページ", () => {
+test("用語提案郵便は、プロジェクトの確認待ちが 0 から増えた時だけ 1 通届き、行き先は持たずにプロジェクトを持つ", () => {
   const x = on()
   const mails = () => x.records<{ mail: string; to?: object }>(MAIL)
   x.propose([ADD, BAN])
-  expect(mails()).toMatchObject([
-    { mail: G("term-proposal-mail"), from: "b", to: { book: x.book(), page: x.page() }, props: { count: 2 } },
-  ])
+  expect(mails()).toMatchObject([{ mail: G("term-proposal-mail"), from: "b", props: { project: x.project, count: 2 } }])
+  expect(mails()[0]?.to).toBeUndefined()
   x.propose([{ ...ADD, term: "郵便" }], x.a)
   expect(mails()).toHaveLength(1)
   for (const p of x.proposals()) for (const i of p.items) x.decline(p.id, i.id)

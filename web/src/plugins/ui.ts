@@ -172,6 +172,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:close-request-actions",
       "@matomezu/base:question-mail-actions",
       "@matomezu/base:wait-nudge-actions",
+      "@matomezu/project-glossary:term-proposal-mail-actions",
     ],
     "@matomezu/base:mail-mark": [
       "@matomezu/base:proposal-mark",
