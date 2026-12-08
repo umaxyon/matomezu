@@ -1,7 +1,7 @@
 // 待ち催促のアクション: 常駐が、AI が利用者を長く待つときに利用者として行う 2 つ（runsWhenAIWaitsLong。引数は base の判定 workroomWaitNudgeFrom が返す）。
-// wait-nudge は待ち催促の郵便を足し、催促した待ちの鍵をワークルームのレコードの nudgedWaits に覚える（同じ書き込み。今の待ちに絞る）。
-// まだ催促していない待ちが無ければ断る（常駐が 30 秒ごとに確かめて重ねても、待ち 1 つに 1 度）。
-// wait-nudge-answered は、待ちに全部答えた待ち催促の郵便に、答えた時点 answeredAt を書く（既読にはしない）
+// wait-nudge は待ち催促の郵便を足し、催促した AI待機対象の鍵をワークルームのレコードの nudgedWaits に覚える（同じ書き込み。今の AI待機対象に絞る）。
+// まだ催促していない AI待機対象が無ければ断る（常駐が 30 秒ごとに確かめて重ねても、AI待機対象 1 つに 1 度）。
+// wait-nudge-answered は、AI待機対象に全部答えた待ち催促の郵便に、答えた時点 answeredAt を書く（既読にはしない）
 import { z } from "zod"
 import { idInText } from "../../../core/id-in-text"
 import { kit } from "../kit"

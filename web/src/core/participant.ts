@@ -23,7 +23,7 @@ export function endActions(catalog: CoreCatalog): { leave: string } | null {
   return null
 }
 
-// AI が利用者を長く待つときに常駐が利用者として行う役: 待ち催促の郵便を足す（nudge）・待ちに全部答えた待ち催促の郵便に答えたと記す（settle）
+// AI が利用者を長く待つときに常駐が利用者として行う役: 待ち催促の郵便を足す（nudge）・AI待機対象に全部答えた待ち催促の郵便に答えたと記す（settle）
 export const WAIT_LONG_ROLES = ["nudge", "settle"] as const
 export type WaitLongRole = (typeof WAIT_LONG_ROLES)[number]
 

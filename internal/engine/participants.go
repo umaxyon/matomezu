@@ -169,7 +169,7 @@ type WaitNudgeRoom struct {
 	Facts    StallFacts `json:"facts"`
 }
 
-// WaitNudges は、時点 now に待ち催促で常駐が利用者として行う物（待ちに全部答えた待ち催促の郵便に答えたと記す物と、参加者の居るワークルーム rooms ごとに催促する物。
+// WaitNudges は、時点 now に待ち催促で常駐が利用者として行う物（AI待機対象に全部答えた待ち催促の郵便に答えたと記す物と、参加者の居るワークルーム rooms ごとに催促する物。
 // 決めるのは base の stall.ts、アクションは定義が役 runsWhenAIWaitsLong で名乗る）。pending は承認待ちの AI 間メッセージの全部。
 // 作業と郵便はレコードから決まるので、レコードを引く口 src を渡す
 func (e *Engine) WaitNudges(rooms []WaitNudgeRoom, pending []PendingWait, now time.Time, src Source) (out []HostPerform, err error) {
