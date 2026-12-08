@@ -702,7 +702,6 @@ export {
   scrapScaleForWidth,
   scrapScaleMin,
   scrapSize,
-  scrapUsersOf,
   wholeScrapOf,
 } from "./scrap"
 export type { PieceEdits, SearchableDef, SearchChange, SearchEdit, SearchPiece } from "./search"

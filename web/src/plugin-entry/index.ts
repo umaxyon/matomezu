@@ -311,7 +311,6 @@ export {
   scrapScaleForWidth,
   scrapScaleMin,
   scrapSize,
-  scrapUsersOf,
   settingValue,
   settleChildren,
   shapeDefOf,
