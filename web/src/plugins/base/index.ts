@@ -534,6 +534,15 @@ export {
 } from "./markdown"
 // 拡張ポイントに書き足した物の型（定義を書くプラグインが使う。追加プラグインには matomezu から出す）
 export { itemMinimapMarks, type MinimapMark, NOT_DRAWN } from "./minimap"
+export {
+  OUTLINE_FORMS,
+  OUTLINE_RULES,
+  type Outline,
+  type OutlineForm,
+  type OutlineRule,
+  outlineMinimapMark,
+  outlineTextInset,
+} from "./outline"
 export type { PageProblem } from "./pages"
 export {
   AI_WRITTEN,
