@@ -12,7 +12,7 @@ import type { ControlCenterDef } from "./def/control-center"
 import type { EnumDef, EnumValueDef } from "./def/enum"
 import type { ItemDef } from "./def/item"
 import type { MailDef } from "./def/mail"
-import type { PageTypeDef } from "./def/page-type"
+import type { ItemPick, PageTypeDef } from "./def/page-type"
 import type { PaperDef } from "./def/paper"
 import type { PermissionDef } from "./def/permission"
 import type { PresentationDef } from "./def/presentation"
@@ -44,7 +44,7 @@ export type ItemProps<K extends ItemId> = z.infer<ItemTable[K]["props"]>
 // core 台帳の定義の種類の、定義の型（スキンは matomezu 外観枠の色や形で、利用者の設定で選ぶ）
 declare module "./catalog" {
   interface PartDefTable {
-    pageTypes: PageTypeDef
+    pageTypes: PageTypeDef<ItemPick> // プラグインが書く定義（ケイパビリティの印も書ける）。組み上がった機能台帳では PageTypeDef（id の並び）
     controlCenters: ControlCenterDef
     items: ItemDef
     actions: ActionDef
@@ -70,15 +70,19 @@ declare module "./catalog" {
   }
 }
 
-// 表を作るもとの、定義の組: core 台帳の種類ごとの定義の並びと、文言・言語
-export type CoreCatalogParts = { readonly [K in CorePart]: readonly PartDefTable[K][] } & {
+// プラグインが渡す定義の組: core 台帳の種類ごとの定義の並びと、文言・言語
+export type CoreCatalogInput = { readonly [K in CorePart]: readonly PartDefTable[K][] } & {
   messages: readonly MessageSetDef[] // 土台の文言（CORE_MESSAGES）は、いつも表に入る
   languages: readonly LanguagePackDef[] // 土台の言語（LANGUAGES: 英語と日本語）は、いつも表に入る
   tokens: readonly TokenDef[] // プラグインが持つテーマキー（そのプラグインのいくつものアイテムやタイプが共に使う）
 } & MediatedParts // プラグインをまたぐ決まりの並び（core/mediator）
 
+// 表を作るもとの、定義の組: 渡された組の、ページのタイプのケイパビリティの印を id の並びに広げた物
+export type CoreCatalogParts = Omit<CoreCatalogInput, "pageTypes"> & { readonly pageTypes: readonly PageTypeDef[] }
+
 // 作った表。種類ごとに id で引く。pageSchemas は、ページのタイプごとに組み立てたページのデータの形。bookSchema は、ブックのデータの形（並びのページは、タイプごとの形のどれか）
-export type CoreCatalog = { readonly [K in CorePart]: ReadonlyMap<string, PartDefTable[K]> } & {
+export type CoreCatalog = { readonly [K in Exclude<CorePart, "pageTypes">]: ReadonlyMap<string, PartDefTable[K]> } & {
+  pageTypes: ReadonlyMap<string, PageTypeDef> // ケイパビリティの印を広げたタイプ
   parts: CoreCatalogParts
   pageSchemas: ReadonlyMap<string, z.ZodObject> // ブックかバインダの中のページの形（タイプの id → 形）
   outermostPageSchemas: ReadonlyMap<string, z.ZodObject> // ブックの外のページ 1 枚の形（ステージエントリが持つ設定の項目の値も受ける）
@@ -109,19 +113,21 @@ export type CatalogCheckDef = (catalog: CoreCatalog) => readonly (Problem | Warn
 // 食い違いがあれば、直す所が分かる文を並べて error にする
 // disabledPlugins は、無効のプラグインの id（部品は parts に入っていない）
 export function buildCoreCatalog(
-  given: CoreCatalogParts,
+  given: CoreCatalogInput,
   disabledPlugins: ReadonlySet<string> = new Set(),
 ): CoreCatalog {
-  const parts = withJoinedTools(given)
+  const picked = withPickedItems(given)
+  const parts = withJoinedTools(picked.parts)
   const ownTools = new Map(given.toolSets.map(set => [set.id, set.tools.length]))
-  const problems = checkCoreCatalog(parts)
+  const problems = [...picked.problems, ...checkCoreCatalog(parts)]
   if (problems.length > 0) throw matomezuError(problem("E016", { count: problems.length }), problems)
   const pageSchemas = new Map(parts.pageTypes.map(t => [t.id, buildPageSchema(parts, t)]))
   if (pageSchemas.size === 0) return fail("E015")
   // 種類ごとの表（Object.fromEntries はフィールドの型を残さないので、種類ごとの定義の型を言い張る）
-  const tables = Object.fromEntries(partsOf("core").map(k => [k, byId<{ id: string }>(parts[k])])) as unknown as {
-    [K in CorePart]: ReadonlyMap<string, PartDefTable[K]>
-  }
+  const tables = Object.fromEntries(partsOf("core").map(k => [k, byId<{ id: string }>(parts[k])])) as unknown as Pick<
+    CoreCatalog,
+    CorePart
+  >
   return {
     ...tables,
     parts,
@@ -148,6 +154,40 @@ export function buildCoreCatalog(
     roles: new Map(parts.userSettings.flatMap(d => (d.role ? [[d.role, d] as const] : []))),
     disabledPlugins,
   }
+}
+
+// ページのタイプの items.allowed と slide.allowed のケイパビリティの印を、その場所で、そのケイパビリティを持つアイテムの id に広げた定義の組
+// （機能台帳の並びの順: ビルトインプラグイン、追加プラグインは取り込んだ順。並びに在る物は二度入れない）。印が選ぶのは形だけで、形でない物を選べば E069
+function withPickedItems(given: CoreCatalogInput): { parts: CoreCatalogParts; problems: readonly Problem[] } {
+  const problems: Problem[] = []
+  const expand = (type: PageTypeDef<ItemPick>, picks: readonly ItemPick[]): readonly string[] => {
+    const out: string[] = []
+    const put = (id: string) => {
+      if (!out.includes(id)) out.push(id)
+    }
+    for (const pick of picks) {
+      if (typeof pick === "string") put(pick)
+      else
+        for (const item of given.items.filter(i => i.capabilities.includes(pick.capability))) {
+          if (item.kind !== "shape")
+            problems.push(problem("E069", { id: type.id, capability: pick.capability, ref: item.id }))
+          else put(item.id)
+        }
+    }
+    return out
+  }
+  const picks = (list: readonly ItemPick[]) => list.some(p => typeof p !== "string")
+  const pageTypes = given.pageTypes.map((t): PageTypeDef => {
+    // 印の無いタイプは、渡された定義のまま
+    if (!picks(t.items.allowed) && !picks(t.slide?.allowed ?? [])) return t as PageTypeDef
+    const { items, slide, ...rest } = t
+    return {
+      ...rest,
+      items: { ...items, allowed: expand(t, items.allowed) },
+      ...(slide && { slide: { ...slide, allowed: expand(t, slide.allowed) } }),
+    }
+  })
+  return { parts: { ...given, pageTypes }, problems }
 }
 
 // 道具の joins で入る道具を、組の並びの後ろに足した定義の組（道具の並びの順。組がもう並べた道具は足さない。名乗った組が無くても断らない）

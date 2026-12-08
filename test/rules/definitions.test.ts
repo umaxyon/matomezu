@@ -216,10 +216,16 @@ test("ビルトインプラグインと画面の CSS とビューが書いた --
   expect(unknown).toEqual([])
 })
 
-// テーマキーの持ち主のビルトインプラグインのフォルダ（web/src から見た、アイテムかブックのプラグイン）。知らない持ち主なら落とす（見張る範囲から黙って抜けないように）
+// テーマキーの持ち主のビルトインプラグインのフォルダ（web/src から見た、アイテムかブックのプラグイン。base のテーマキーは、名前の頭の機能のフォルダ: art-fill なら plugins/base/art）。
+// 知らない持ち主なら落とす（見張る範囲から黙って抜けないように）
 const tokenOwnerDir = (id: string) => {
-  const name = id.split(":")[0]!.replace(/^@matomezu\//, "")
-  const dir = ["items", "page-types"].map(kind => `plugins/${kind}/${name}`).find(d => existsSync(join(SRC, d)))
+  const [owner, short] = id.split(":") as [string, string]
+  const name = owner.replace(/^@matomezu\//, "")
+  const dirs =
+    name === "base"
+      ? [`plugins/base/${short.split("-")[0]}`]
+      : ["items", "page-types"].map(kind => `plugins/${kind}/${name}`)
+  const dir = dirs.find(d => existsSync(join(SRC, d)))
   if (!dir) throw new Error(`テーマキーの持ち主のフォルダが無い: ${id}`)
   return `${dir}/`
 }

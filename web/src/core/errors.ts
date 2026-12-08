@@ -36,6 +36,7 @@ export const ERRORS = {
   E042: "pageType {id}: slide has {ref}, which is not a shape item",
   E067: "action {id}: cancelsJoinRequest is named by {other} too",
   E068: "theme {id}: markerColor {color} is not #rrggbb",
+  E069: "pageType {id}: the capability {capability} it picks items by is held by {ref}, which is not a shape item",
   E044: "action {id}: runsWhenAIJoins {role} is named by {other} too",
   E070: "action {id}: runsWhenAIEnds is named by {other} too",
   E071: "key {key} for {command}: neither its plugin nor the core has key scope {scope}",

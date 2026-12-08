@@ -204,6 +204,7 @@ import { WAIT_NUDGE, WAIT_NUDGE_ANSWERED, WAIT_NUDGE_MAIL } from "./wait-nudge"
 export type { QuickActions, QuickPerform } from "./note"
 
 import { AI_COLORS_CHECK, TRUNCATED_FIX_CHECK } from "./ai-look"
+import { ART_EDIT_DIALOG, ART_TOKENS } from "./art"
 // 拡張ポイントに書き足したフィールド listed の型（outbox/listed.ts の declare module）
 import type {} from "./outbox"
 import {
@@ -445,6 +446,7 @@ export {
   type SheetOrReceipt,
   sheetTakesAnswers,
 } from "./answer-sheet"
+export { type ArtProps, defineArt, type Picture, type PictureElement, type PicturePart } from "./art"
 export { ASSET_ID, ASSET_MIME_TYPES, type PageFromFile, type PutAsset } from "./assets"
 export {
   DIAGRAM_THEME_TYPE,
@@ -931,6 +933,7 @@ export const BASE = defineBuiltin(
       UPDATE_CHECK,
     ],
     themes: [STANDARD, STICKY, SIMPLE, MATOMEZU_THEME],
+    tokens: ART_TOKENS, // どのシェイプも共に使うテーマキー（シェイプを作ったプラグインの要素にも置く。art）
     enums: [EMOJI_SET, INBOX_SECTION, LANDMARK],
     // 受信トレイの区分は、この並びでタブに出る
     enumValues: [EMOJI_SET_NOTO, INBOX_QUESTION, INBOX_AI, INBOX_USER, MAILBOX_LANDMARK],
@@ -1112,6 +1115,7 @@ export const BASE = defineBuiltin(
     ],
     dialogs: [
       NEW_PAGE_DIALOG,
+      ART_EDIT_DIALOG,
       PAGE_DELETE_DIALOG,
       BINDER_SETTINGS_DIALOG,
       BINDER_DELETE_DIALOG,
@@ -1601,6 +1605,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:tour": typeof TOUR_KEY_SCOPE // ツアーを出している間のキー
   }
   interface DialogTable {
+    "@matomezu/base:art-edit": typeof ART_EDIT_DIALOG
     "@matomezu/base:join-request": typeof JOIN_REQUEST_DIALOG
     "@matomezu/base:participant-join": typeof PARTICIPANT_JOIN_DIALOG
     "@matomezu/base:participant-welcome": typeof PARTICIPANT_WELCOME_DIALOG

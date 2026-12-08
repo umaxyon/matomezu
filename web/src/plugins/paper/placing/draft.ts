@@ -1,5 +1,5 @@
 // 下書き（ダイアログとその場の編集）を重ねたページの整え: 下書きで変わった形（どの深さの子の形も）を、
-// 形の整え（@matomezu/paper:settle。項目を変えるアクションがかけるもの）に通し、育った形が近づきすぎる形を、確定したときと同じく押して見せる
+// 形の整え（settle.ts。項目を変えるアクションがかけるもの）に通し、育った形が近づきすぎる形を、確定したときと同じく押して見せる
 // （replaceAnywhere。押せなければ押さずに重ねて見せる）。キャプションで広げる所（widenForCaption）は通さない
 import {
   type CoreCatalog,
@@ -11,7 +11,7 @@ import {
   walkShapes,
 } from "../../../plugin-api"
 import { CANNOT_PLACE, NO_SHAPE_DEF, replaceAnywhere, shapeDefOf } from "../../base"
-import { kit } from "../kit"
+import { settledShape } from "./settle"
 
 export function settledDraft(catalog: CoreCatalog, page: ItemPage, draft: ItemPage): ItemPage {
   if (draft === page) return draft
@@ -22,9 +22,8 @@ export function settledDraft(catalog: CoreCatalog, page: ItemPage, draft: ItemPa
     if (before === NO_ITEM || !ownChanged(shape, before.shape)) continue
     changed.push(shape.id)
     const def = shapeDefOf(catalog, shape.item)
-    const settle = def !== NO_SHAPE_DEF ? def[kit.name("settle")] : undefined
-    if (!settle) continue
-    const next = replaceShape(settled, shape.id, s => settle(s as never, before.shape as never) as PlacedShape)
+    if (def === NO_SHAPE_DEF) continue
+    const next = replaceShape(settled, shape.id, s => settledShape(def, s, before.shape))
     if (next !== NO_ITEM) settled = next
   }
   return changed.length > 0 ? (pushed(catalog, page, settled, changed) ?? settled) : settled

@@ -3,8 +3,8 @@
 import { afterEach, expect, test } from "bun:test"
 import { cleanup, render } from "@testing-library/react"
 import { captionTextWidth, plainText, TEXT_LOOK, textWidth } from "../../../web/src/plugins/base"
+import { captionLines } from "../../../web/src/plugins/base/art/size"
 import { OneLineText } from "../../../web/src/plugins/base/text/OneLineText"
-import { captionLines } from "../../../web/src/plugins/items/art/size"
 import { LINE } from "../../../web/src/plugins/items/line/line"
 import { textFitSize } from "../../../web/src/plugins/items/slide/text-fit"
 

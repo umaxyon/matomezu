@@ -13,6 +13,7 @@ import { connectorsOf, type ItemPage, walkShapes } from "../../../core/placed"
 import type { Page } from "../../../core/schema/book"
 import type { Shades } from "../../../core/theme"
 import { type Warning, warning } from "../../../core/warnings"
+import { artVarsOf } from "../art/art"
 import { itemThemeTokens, NO_ITEM_THEME, PAGE_THEME, pageTokens, tokenDefsOf } from "../book-look/look"
 import { themeFits } from "../book-look/theme-types"
 import { NO_SHAPE_DEF, shapeDefOf } from "../place/placed"
@@ -156,8 +157,9 @@ export function itemAiColors(catalog: CoreCatalog, page: ItemPage, setting: (id:
     own: Record<string, string> | undefined,
   ) => {
     const owner = splitId(item).owner ?? ""
-    defaults[item] ??= paintOf(def, owner, base, {})
-    const paint = paintOf(def, owner, tokens, own ?? {})
+    const scope = artVarsOf(catalog.items.get(item))
+    defaults[item] ??= paintOf(def, owner, base, scope)
+    const paint = paintOf(def, owner, tokens, { ...scope, ...own })
     if (!samePaint(paint, defaults[item] as AiPaint)) overrides[id] = paint
   }
   for (const { shape } of walkShapes(page)) {
@@ -226,7 +228,12 @@ export function aiColorsWithin(page: ItemPage, colors: AiColors, keep: (id: stri
 // 役ごとの描く色の書き方 roles を、テーマの値 tokens（明暗の両方）で計算したとき、計算できない値を持つテーマキーの id（色の書き方でない値）。
 // 計算できないのに、そうした値が無いとき（代わりの無い var が無い CSS 変数を名指した）は NO_TOKEN
 const NO_TOKEN = ""
-function unreadableTokens(roles: PaintRoles, owner: string, tokens: Tokens): Set<string> {
+function unreadableTokens(
+  roles: PaintRoles,
+  owner: string,
+  tokens: Tokens,
+  own: Readonly<Record<string, string>>,
+): Set<string> {
   const byVar = new Map<string, string>()
   for (const id of Object.keys(tokens)) {
     byVar.set(tokenVarName(id), id)
@@ -234,7 +241,7 @@ function unreadableTokens(roles: PaintRoles, owner: string, tokens: Tokens): Set
   }
   const found = new Set<string>()
   for (const shade of SHADES) {
-    const vars = varsOf(tokens, {}, owner, shade)
+    const vars = varsOf(tokens, own, owner, shade)
     for (const css of Object.values(roles)) {
       const seen: string[] = []
       const tracing: CssVars = name => {
@@ -282,7 +289,7 @@ export const AI_COLORS_CHECK: CatalogCheckDef = catalog => {
         const def = catalog.items.get(item)
         if (!def?.aiPaint) continue
         const owner = splitId(item).owner ?? ""
-        for (const token of unreadableTokens(def.aiPaint.roles, owner, tokens)) {
+        for (const token of unreadableTokens(def.aiPaint.roles, owner, tokens, artVarsOf(def))) {
           const plugin = token === NO_TOKEN ? owner : tokenWriter(catalog, type, theme, token)
           found.set(`${plugin} ${item} ${theme}`, warning("W038", plugin, { item, theme }))
         }
