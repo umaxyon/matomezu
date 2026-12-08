@@ -6,6 +6,10 @@ import { round } from "./rect"
 export const ALIGNS = ["left", "center", "right", "top", "middle", "bottom"] as const
 export type Align = (typeof ALIGNS)[number]
 
+// 揃える先: 選んだ物の全体の外枠か、紙
+export const ALIGN_TOS = ["items", "paper"] as const
+export type AlignTo = (typeof ALIGN_TOS)[number]
+
 export const DIRECTIONS = ["horizontal", "vertical"] as const
 export type Direction = (typeof DIRECTIONS)[number]
 

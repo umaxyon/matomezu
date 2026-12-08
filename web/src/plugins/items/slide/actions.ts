@@ -25,7 +25,7 @@ import {
   slideOffsetOf,
   writesSize,
 } from "../../base"
-import { ALIGNS, alignedBy, type Bounded, DIRECTIONS, distributedBy, spacedBy } from "./align"
+import { ALIGN_TOS, ALIGNS, alignedBy, type Bounded, DIRECTIONS, distributedBy, spacedBy } from "./align"
 import { kit } from "./kit"
 import { ORDERS } from "./order"
 import { drawnBoundsOf, scaledFontSize, sizedShapes, unionOf } from "./rect"
@@ -285,7 +285,7 @@ export const SLIDE_ALIGN = kit.defineAction({
   args: z.strictObject({
     items: ItemsSchema.min(1),
     align: z.enum(ALIGNS),
-    to: z.enum(["items", "paper"]).optional(),
+    to: z.enum(ALIGN_TOS).optional(),
   }),
   permissionScope: { items: "items" },
   run: (page, args, ctx) => {
