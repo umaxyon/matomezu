@@ -18,10 +18,6 @@ import (
 // （口は server.go の登録から読むので、口を足したら、ここに書き足さなくても確かめられる）
 func TestVisitorsUseOnlyTheRoutesOpenToThem(t *testing.T) {
 	t.Parallel()
-	src, err := os.ReadFile("server.go")
-	if err != nil {
-		t.Fatal(err)
-	}
 	p := NewScreenCookies(nil, nil)
 	s := newServerWith(t, Options{Cookies: p})
 	code, _ := p.NewBrowserCode()
@@ -31,15 +27,14 @@ func TestVisitorsUseOnlyTheRoutesOpenToThem(t *testing.T) {
 	}
 	visitor := map[string]string{"Cookie": strings.Split(testCookie(s.URL), "=")[0] + "=" + secret}
 	var open []string
-	placeholder := regexp.MustCompile(`\{[a-z]+\}`)
-	for _, m := range regexp.MustCompile(`mux\.Handle\("(GET|POST) (/api/[^"]+)", o\.(screen|screenForVisitors)\(`).FindAllStringSubmatch(string(src), -1) {
-		method, path, wrap := m[1], placeholder.ReplaceAllString(m[2], "x"), m[3]
+	for _, rt := range screenRoutes(t) {
+		method, path, wrap := rt.method, rt.path, rt.wrap
 		body := ""
 		if method == "POST" {
 			body = `{}`
 		}
-		if wrap == "screenForVisitors" {
-			open = append(open, m[1]+" "+m[2])
+		if wrap == "screenForVisitors" || wrap == "screenForDrawing" {
+			open = append(open, rt.pattern)
 			if path == "/api/events" {
 				continue // つながったまま返らない（つながることは TestAVisitorWindowIsNotAWindow が確かめる）
 			}
@@ -61,6 +56,27 @@ func TestVisitorsUseOnlyTheRoutesOpenToThem(t *testing.T) {
 	if !slices.Equal(open, want) {
 		t.Errorf("routes open to visitors = %v; want %v", open, want)
 	}
+}
+
+// routeOfScreen は、server.go に登録した画面の口（/api/ の下）の 1 つ: パターン・メソッド・道（ワイルドカードは x）・包み
+type routeOfScreen struct{ pattern, method, path, wrap string }
+
+// screenRoutes は、server.go に登録した画面の口を、登録から読む（口を足したら、テストに書き足さなくても確かめられる）
+func screenRoutes(t *testing.T) []routeOfScreen {
+	t.Helper()
+	src, err := os.ReadFile("server.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	placeholder := regexp.MustCompile(`\{[a-z]+\}`)
+	var out []routeOfScreen
+	for _, m := range regexp.MustCompile(`mux\.Handle\("(GET|POST) (/api/[^"]+)", o\.(screen|screenForVisitors|screenForDrawing|drawOnly)\(`).FindAllStringSubmatch(string(src), -1) {
+		out = append(out, routeOfScreen{m[1] + " " + m[2], m[1], placeholder.ReplaceAllString(m[2], "x"), m[3]})
+	}
+	if len(out) < 10 {
+		t.Fatalf("read only %d screen routes from server.go", len(out))
+	}
+	return out
 }
 
 // ビジターの窓は窓に数えない: hello で役を知らせ、ビジターの窓にも見せる物の知らせは届くが、承認待ちの AI 間メッセージは届かず、AI の view・show の先にも、窓の数にもならない

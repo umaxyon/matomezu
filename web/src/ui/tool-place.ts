@@ -1,7 +1,9 @@
-// 道具を問う所（core/def/tool.ts の ToolPlace）を、開いた所ごとに画面で読むフック。道具のレイヤー（base の tool-switch/tool-layer.tsx）が使う
-import { useRef } from "react"
+// 道具を問う所（core/def/tool.ts の ToolPlace）と、道具を並べて見せる所に出す道具を、開いた所ごとに画面で読むフック。
+// 道具のレイヤー（base の tool-switch/tool-layer.tsx）と、道具の切り替え・右プレスメニューが使う
+import { useMemo, useRef } from "react"
+import type { ToolId } from "../core/catalog"
 import type { ToolPlace } from "../core/def/tool"
-import { toolPlaceAt } from "../store/tools-at"
+import { shownToolsAt, toolPlaceAt } from "../store/tools-at"
 import { useCatalog, useMatomezuState } from "./store-context"
 
 // useToolPlaceAt の、道具を使わない所での答え
@@ -20,4 +22,27 @@ export function useToolPlaceAt(at: string | null): Answer {
     if (key !== last.current.key) last.current = { key, place }
     return last.current.place
   })
+}
+
+// 道具を並べて見せる所に出す道具（回す順）と、そのうち組が自分で並べた道具の数（残りは joins で入った道具）
+export interface ShownTools {
+  tools: readonly ToolId[]
+  own: number
+}
+
+const NO_SHOWN_TOOLS: ShownTools = { tools: [], own: 0 }
+
+// 開いた所 at（無ければ null）で、道具を並べて見せる所に出す道具（道具を使わない所は、何も無い。store/tools-at.ts の shownToolsAt）
+export function useShownToolsAt(at: string | null): ShownTools {
+  const catalog = useCatalog().core
+  // 並びを文字で比べて、変わったときだけ組み直す
+  const key = useMatomezuState(s => {
+    const shown = at === null ? null : shownToolsAt(catalog, s, at)
+    return shown ? [shown.own, ...shown.tools].join("\n") : ""
+  })
+  return useMemo(() => {
+    if (key === "") return NO_SHOWN_TOOLS
+    const [own, ...tools] = key.split("\n")
+    return { tools: tools as ToolId[], own: Number(own) }
+  }, [key])
 }

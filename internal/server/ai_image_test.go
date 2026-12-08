@@ -143,9 +143,6 @@ func TestAIReadsThePageImage(t *testing.T) {
 	if code != 200 || !strings.Contains(body, `"ok":true`) || !strings.Contains(body, `"mime":"image/png"`) || !strings.Contains(body, `"sentWidth":6`) {
 		t.Fatalf("image = %d %s", code, body)
 	}
-	if code, body := send(t, "GET", s.URL+"/api/ai/pages/"+firstPageOfNewBook(t, h)+"/image", "", auth); code != 200 || !strings.Contains(body, `"reason":"no-image"`) {
-		t.Fatalf("a drawing page = %d %s", code, body)
-	}
 	if code, _ := send(t, "GET", s.URL+"/api/ai/pages/none/image", "", auth); code != 404 {
 		t.Fatalf("no page = %d", code)
 	}

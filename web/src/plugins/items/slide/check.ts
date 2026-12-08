@@ -15,6 +15,6 @@ export const ON_SLIDE_CHECK: CatalogCheckDef = catalog =>
       .concat(
         Object.keys(t.slide?.scaled ?? {})
           .filter(id => writesSize(catalog, id))
-          .map(id => problem("E434", { id: t.id, ref: id })),
+          .map(id => problem("E435", { id: t.id, ref: id })),
       ),
   )

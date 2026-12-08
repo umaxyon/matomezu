@@ -1,4 +1,4 @@
-// 道具の切り替えのボタン: 描いた所（ステージか、道具を使うスクリーン。ui/scope.tsx の useAt）の道具の組の道具を並べ、押すとコマンド tool-next を呼ぶ。
+// 道具の切り替えのボタン: 描いた所（ステージか、道具を使うスクリーン。ui/scope.tsx の useAt）の道具の組の道具（その所には無い道具を除く）を並べ、押すとコマンド tool-next を呼ぶ。
 // 道具が 3 つ以上なら輪に並べ、今の道具を手前に大きく、残りを奥に小さく薄く、少し下げて控えさせる（3 つなら左右の奥に）。
 // 右が次（押すと来る）、左が前。道具が変わると、輪を近い向きへ 1 つ分回して入れ替える。
 // 道具が 2 つなら横に並べ、今の道具の下に丸を敷く。道具が変わると、丸が横へ動き、絵は大きさと濃さを入れ替える。道具を使わない所では描かない。
@@ -7,12 +7,13 @@
 
 import { useEffect, useRef } from "react"
 import type { ToolId } from "../../../core/catalog"
-import { toolDef, toolsIn } from "../../../core/tools"
+import { toolDef } from "../../../core/tools"
 import { toolAt, toolSetAt, toolUsableAt } from "../../../store/tools-at"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { useAt } from "../../../ui/scope"
 import { useActor, useCatalog, useControlCenter, useMatomezuState, useUiCatalog } from "../../../ui/store-context"
+import { useShownToolsAt } from "../../../ui/tool-place"
 import { kit } from "../kit"
 import { Tip } from "../utils/Tip"
 import { TOOL_NEXT } from "."
@@ -55,7 +56,8 @@ export function ToolSwitch({
   const toolIcons = useUiCatalog().toolIcons
   const at = useAt()
   const set = useMatomezuState(s => (at === null ? null : toolSetAt(catalog, s, at)))
-  const order: readonly ToolId[] = set ? toolsIn(catalog, set) : []
+  // 出す道具（その所には無い道具を除く）
+  const order = useShownToolsAt(at).tools
   // 使える道具が無ければ、組の最初の道具を見せる
   const now = useMatomezuState(s => (at === null ? null : toolAt(catalog, controlCenter, s, at, actor)))
   const tool = now ?? order[0] ?? null
@@ -63,9 +65,7 @@ export function ToolSwitch({
   const unusable = useMatomezuState(s => {
     if (at === null || !set) return ""
     const usable = toolUsableAt(catalog, controlCenter, s, at, actor)
-    return toolsIn(catalog, set)
-      .filter(id => !usable(id))
-      .join("\n")
+    return order.filter(id => !usable(id)).join("\n")
   }).split("\n")
   const ring = order.length > 2
   const icons = useRef<(HTMLSpanElement | null)[]>([])
