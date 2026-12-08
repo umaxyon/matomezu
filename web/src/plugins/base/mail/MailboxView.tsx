@@ -27,6 +27,7 @@ import type { Participant } from "../participant"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { useParticipants } from "../participant/hooks"
 import { AvatarView } from "../settings/AvatarView"
+import { useAnchorRef } from "../stand/anchors"
 import { OneLineText } from "../text/OneLineText"
 import { clampChars } from "../text/text"
 import { IconButton } from "../utils/IconButton"
@@ -67,6 +68,7 @@ import { MAILBOX_SCOPE } from "./screen"
 import { shownOf } from "./shown"
 import { MAIL_ACTIONS, MAIL_MARK } from "./slots"
 import { MAILBOX_PICKED, MAILBOX_TAB } from "./states"
+import { MAIL } from "./subject"
 import { WriteMailIcon } from "./WriteMailIcon"
 
 const TITLE_CHARS = 60 // 行に出す題の字数
@@ -265,8 +267,14 @@ function Row(p: {
   const Mark = markView === NO_KIND_VIEW ? undefined : markView
   const bird = mailSenderBird(m, p.participants)
   const person = usePersonSender(m)
+  const anchor = useAnchorRef() // 行にアンカーを付ける（鳥の道具で押すと、伝言はその手紙に付く）
   return (
-    <li className={styles.row} data-picked={p.picked} data-read={!!m.seenAt}>
+    <li
+      ref={anchor(m.id, { subject: MAIL.id, id: m.id })}
+      className={styles.row}
+      data-picked={p.picked}
+      data-read={!!m.seenAt}
+    >
       <input
         type="checkbox"
         className={styles.check}
