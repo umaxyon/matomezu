@@ -251,9 +251,9 @@ function boundedOf(catalog: CoreCatalog, page: ItemPage, ids: readonly string[])
   return bounded
 }
 
-// 物ごとの動かす量 moves を足したページ。どれも動かなければ断る
-function movedBy(page: ItemPage, moves: ReadonlyMap<string, { x: number; y: number }>): ItemPage | Declined {
-  if ([...moves.values()].every(by => by.x === 0 && by.y === 0)) return refused("the items are so already")
+// 物ごとの動かす量 moves を足したページ。どれも動かなければ、ページをそのまま返す（何も変えず、画面の履歴の段も増えない）
+function movedBy(page: ItemPage, moves: ReadonlyMap<string, { x: number; y: number }>): ItemPage {
+  if ([...moves.values()].every(by => by.x === 0 && by.y === 0)) return page
   return withSlide(
     page,
     shapes(page).map(s => {
@@ -280,7 +280,7 @@ export const SLIDE_ALIGN = kit.defineAction({
   id: "slide-align",
   attach: ON_SLIDE,
   aiDescription:
-    "Line up slide items on one side or center, moving each along one axis only (sizes and angles stay): left / center / right move them sideways, top / middle / bottom up or down. Each item is measured by the box it is drawn in (a rotated item, after rotation). to: items (the default) lines them up within the box around all of them (give 2 or more); paper, within the paper (on a page that grows, the print section holding the center of that box; give 1 or more). Refused when nothing would move. Not the flowchart's auto align.",
+    "Line up slide items on one side or center, moving each along one axis only (sizes and angles stay): left / center / right move them sideways, top / middle / bottom up or down. Each item is measured by the box it is drawn in (a rotated item, after rotation). to: items (the default) lines them up within the box around all of them (give 2 or more); paper, within the paper (on a page that grows, the print section holding the center of that box; give 1 or more). Not the flowchart's auto align.",
   title: "Align on slide",
   target: "page",
   args: z.strictObject({
@@ -296,8 +296,7 @@ export const SLIDE_ALIGN = kit.defineAction({
     if ("declined" in bounded) return bounded
     const all = unionOf(bounded.map(b => b.bounds)) as NonNullable<ReturnType<typeof unionOf>>
     const to = toPaper ? sectionOf(ctx.catalog, page, all) : all
-    const next = movedBy(page, alignedBy(bounded, args.align, to))
-    return "declined" in next ? next : { next, result: {} }
+    return { next: movedBy(page, alignedBy(bounded, args.align, to)), result: {} }
   },
 })
 
@@ -306,7 +305,7 @@ export const SLIDE_DISTRIBUTE = kit.defineAction({
   id: "slide-distribute",
   attach: ON_SLIDE,
   aiDescription:
-    "Space slide items evenly in a row (horizontal) or a column (vertical): the first and the last stay, and the ones between move so the gaps between neighbours are equal (they overlap when there is not room). Give 3 or more. The order is by each item's left (top for vertical) edge, then by the order given; each is measured by the box it is drawn in (a rotated item, after rotation). Only that axis moves. Refused when nothing would move. To set the gap yourself, use slide-space.",
+    "Space slide items evenly in a row (horizontal) or a column (vertical): the first and the last stay, and the ones between move so the gaps between neighbours are equal (they overlap when there is not room). Give 3 or more. The order is by each item's left (top for vertical) edge, then by the order given; each is measured by the box it is drawn in (a rotated item, after rotation). Only that axis moves. To set the gap yourself, use slide-space.",
   title: "Distribute on slide",
   target: "page",
   args: z.strictObject({
@@ -317,8 +316,7 @@ export const SLIDE_DISTRIBUTE = kit.defineAction({
   run: (page, args, ctx) => {
     const bounded = boundedOf(ctx.catalog, page, args.items)
     if ("declined" in bounded) return bounded
-    const next = movedBy(page, distributedBy(bounded, args.direction))
-    return "declined" in next ? next : { next, result: {} }
+    return { next: movedBy(page, distributedBy(bounded, args.direction)), result: {} }
   },
 })
 
@@ -327,7 +325,7 @@ export const SLIDE_SPACE = kit.defineAction({
   id: "slide-space",
   attach: ON_SLIDE,
   aiDescription:
-    "Lay slide items in a row (horizontal) or a column (vertical) with gap pixels between neighbours: the first stays, and each next one is put gap after the one before it. Give 2 or more. The order is by each item's left (top for vertical) edge, then by the order given; each is measured by the box it is drawn in (a rotated item, after rotation). Only that axis moves: line them up on the other axis with slide-align. Refused when nothing would move.",
+    "Lay slide items in a row (horizontal) or a column (vertical) with gap pixels between neighbours: the first stays, and each next one is put gap after the one before it. Give 2 or more. The order is by each item's left (top for vertical) edge, then by the order given; each is measured by the box it is drawn in (a rotated item, after rotation). Only that axis moves: line them up on the other axis with slide-align.",
   title: "Space on slide",
   target: "page",
   args: z.strictObject({
@@ -339,8 +337,7 @@ export const SLIDE_SPACE = kit.defineAction({
   run: (page, args, ctx) => {
     const bounded = boundedOf(ctx.catalog, page, args.items)
     if ("declined" in bounded) return bounded
-    const next = movedBy(page, spacedBy(bounded, args.direction, args.gap))
-    return "declined" in next ? next : { next, result: {} }
+    return { next: movedBy(page, spacedBy(bounded, args.direction, args.gap)), result: {} }
   },
 })
 

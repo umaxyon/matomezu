@@ -14,10 +14,12 @@ import {
 } from "./actions"
 import { ON_SLIDE_CHECK } from "./check"
 import {
+  SLIDE_ALIGN_SELECTED,
   SLIDE_BACKWARD,
   SLIDE_COPY,
   SLIDE_CUT,
   SLIDE_DELETE,
+  SLIDE_DISTRIBUTE_SELECTED,
   SLIDE_DROP,
   SLIDE_DUPLICATE,
   SLIDE_FORWARD,
@@ -76,6 +78,8 @@ export const SLIDE_PLUGIN = defineBuiltin(
       SLIDE_FORWARD,
       SLIDE_BACKWARD,
       SLIDE_TO_BACK,
+      SLIDE_ALIGN_SELECTED,
+      SLIDE_DISTRIBUTE_SELECTED,
     ],
     keys: SLIDE_KEYS,
     keyScopes: [SLIDE_KEY_SCOPE, SLIDE_TEXT_KEY_SCOPE],
@@ -119,6 +123,8 @@ declare module "../../../core/catalog" {
     "@matomezu/slide:slide-forward": typeof SLIDE_FORWARD
     "@matomezu/slide:slide-backward": typeof SLIDE_BACKWARD
     "@matomezu/slide:slide-to-back": typeof SLIDE_TO_BACK
+    "@matomezu/slide:slide-align": typeof SLIDE_ALIGN_SELECTED
+    "@matomezu/slide:slide-distribute": typeof SLIDE_DISTRIBUTE_SELECTED
   }
   interface KeyScopeTable {
     "@matomezu/slide:slide": typeof SLIDE_KEY_SCOPE // slide のレイヤーで操作している間のキー

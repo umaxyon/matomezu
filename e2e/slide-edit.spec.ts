@@ -212,3 +212,25 @@ test.describe("線の端点", () => {
     expect(box.height / z).toBeLessThan(12) // 水平なので、枠の高さは下限
   })
 })
+
+const leftOf = async (page: Page, id: string) => (await page.locator(`[data-item="${id}"]`).boundingBox())!.x
+test("複数を選んだバーの「揃える」から左揃えを押すと全部の左がそろい（元に戻すは 1 回）、等間隔は 3 つ以上で押せる", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const before = await Promise.all(["e1", "e2", "e3"].map(id => leftOf(page, id)))
+  const from = await at(page, 50, 150)
+  const to = await at(page, 1250, 450)
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(to.x, to.y, { steps: 6 })
+  await page.mouse.up()
+  const bar = page.locator("[data-bar]")
+  await bar.getByRole("button", { name: "揃える" }).click()
+  await expect(page.getByRole("menuitem", { name: "横に等間隔" })).toBeEnabled()
+  await page.getByRole("menuitem", { name: "左揃え" }).click()
+  await expect(page.getByRole("menu", { name: "揃える" })).toHaveCount(0)
+  await expect.poll(() => Promise.all(["e2", "e3"].map(id => leftOf(page, id)))).toEqual([before[0], before[0]])
+  await page.keyboard.press("ControlOrMeta+z")
+  await expect.poll(() => Promise.all(["e1", "e2", "e3"].map(id => leftOf(page, id)))).toEqual(before)
+})
