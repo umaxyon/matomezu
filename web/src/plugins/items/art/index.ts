@@ -1,9 +1,7 @@
-// シェイプのプラグイン: 決まった大きさの絵と足元のキャプションを持つシェイプ（絵は pictures.ts）と、その追加と編集のダイアログ。
+// シェイプのプラグイン: 決まった大きさの絵と足元のキャプションを持つシェイプ（絵は pictures.ts。作りと編集のダイアログは base の部品）と、その追加のダイアログ。
 // 形は使われる所を知らない。使うかはページのタイプが選ぶ
 import { defineBuiltin } from "../../../plugin-api/builtin"
 import {
-  ART_EDIT_DIALOG,
-  ART_TOKENS,
   ARTS,
   type BULB,
   type CALENDAR,
@@ -40,8 +38,7 @@ import { kit } from "./kit"
 export const ART_PLUGIN = defineBuiltin(
   kit.plugin({
     items: ARTS.map(a => a.item),
-    tokens: ART_TOKENS,
-    dialogs: [...ARTS.map(a => a.add), ART_EDIT_DIALOG],
+    dialogs: ARTS.map(a => a.add),
   }),
 )
 
@@ -108,6 +105,5 @@ declare module "../../../core/catalog" {
     "@matomezu/art:dynamite-add": typeof DYNAMITE.add
     "@matomezu/art:trumpet-add": typeof TRUMPET.add
     "@matomezu/art:footprints-add": typeof FOOTPRINTS.add
-    "@matomezu/art:art-edit": typeof ART_EDIT_DIALOG
   }
 }

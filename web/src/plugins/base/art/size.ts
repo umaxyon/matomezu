@@ -1,8 +1,9 @@
 // シェイプの大きさ: 絵は決まった大きさで上の真ん中に置き、キャプション（文字の装飾を読む）は絵の足元に、形の幅で折り返して真ん中に置く。
 // 変えられるのは幅だけ（キャプションを折り返す幅）。高さは絵とキャプションの行数から決まる
-import type { Size } from "../../../plugin-api"
-import { captionTextWidth, type RichLine, TEXT_LOOK, wrapRich } from "../../base"
-import type { Picture } from "./pictures"
+import type { Size } from "../../../core/geom"
+import { type RichLine, wrapRich } from "../text/rich"
+import { captionTextWidth, TEXT_LOOK } from "../text/text-fields"
+import type { Picture } from "./picture"
 
 // 寸法（px）。ArtView.module.css と同じ値にする
 export const ART_LOOK = {

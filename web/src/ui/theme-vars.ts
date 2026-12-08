@@ -2,7 +2,7 @@
 // 明暗で違う色は light-dark() にし、ブックの中身の明暗は利用者の OS の明暗に合わせる（color-scheme: light dark。スキンの明暗には従わない）
 import { type CSSProperties, createElement, type ReactNode, useMemo } from "react"
 import type { CoreCatalog } from "../core/core-catalog"
-import { ownTokenVarName, tokenVarName } from "../core/def/theme"
+import { ownTokenVarName, ownTokenVarsOf, tokenVarName } from "../core/def/theme"
 import { splitId } from "../core/names"
 import type { Shades } from "../core/theme"
 import { useCatalog } from "./store-context"
@@ -24,7 +24,7 @@ export function themeVars(tokens: Readonly<Record<string, Shades>>, own?: string
 // プラグイン owner のテーマキーを、そのプラグインの見た目で --<名前> で読めるようにする値（描く要素の style に置く。ほかのプラグインのテーマキーは置かない）
 export function ownTokenVars(tokens: Iterable<string>, owner: string): CSSProperties {
   const own = [...tokens].filter(id => splitId(id).owner === owner)
-  return Object.fromEntries(own.map(id => [ownTokenVarName(id), `var(${tokenVarName(id)})`])) as CSSProperties
+  return ownTokenVarsOf(own) as CSSProperties
 }
 
 // 定義 def（アイテム・ページのタイプなど。本当の id）のプラグインのテーマキーを、--<名前> で読めるようにする値。

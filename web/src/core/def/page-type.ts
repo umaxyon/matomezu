@@ -1,7 +1,7 @@
 // ページのタイプの定義: ページのデータの形・並べ方の決まり・使えるアイテムとアクションの規定・既定のテーマ。
-// アイテム・アクション・テーマは id で参照する（アイテムとアクションはページのタイプを知らない）。ブックはタイプを持たず、タイプの違うページを並べる
+// アイテムは id かケイパビリティの印で、アクション・テーマは id で参照する（アイテムとアクションはページのタイプを知らない）。ブックはタイプを持たず、タイプの違うページを並べる
 import type { z } from "zod"
-import type { ActionId, AnnotationId, ItemOptionTable, PageTypeExtras } from "../catalog"
+import type { ActionId, AnnotationId, CapabilityTable, ItemOptionTable, PageTypeExtras } from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
 import type { MessageKey } from "../i18n/i18n"
 import type { PaperRule } from "../paper"
@@ -11,9 +11,17 @@ import type { TokenDef } from "./theme"
 // タイプが選んだアイテムに渡す指定（アイテムの id → 指定。指定の形は、アイテムを作ったプラグインが ItemOptionTable に書き足して決める）
 type ItemOptions = { readonly [K in keyof ItemOptionTable]?: ItemOptionTable[K] }
 
+// ケイパビリティの印: 並びのその場所に、そのケイパビリティを持つ形を全部入れる（台帳アセンブルが機能台帳の順で id に広げる。並べた物は二度入れない）
+export interface CapabilityPick {
+  capability: keyof CapabilityTable & string
+}
+
+// タイプがアイテムを選ぶ書き方: アイテムの id か、ケイパビリティの印。組み上がった機能台帳のタイプは id だけ（Picked が string）
+export type ItemPick = string | CapabilityPick
+
 // 使えるアイテム（allowed。データに置け、画面からも AI からも置ける物）と、アイテムへの指定（渡せるのは allowed のアイテムだけ）
-interface ItemChoice {
-  allowed: readonly string[]
+interface ItemChoice<Picked extends ItemPick> {
+  allowed: readonly Picked[]
   options?: ItemOptions
 }
 
@@ -35,7 +43,8 @@ export const BORN_HIDDEN = "born-hidden"
 // ページのまとまり方: none は 1 枚ずつ並びに入る。binder は、このタイプのページだけを入れるバインダにいつも入る（エントリ 1 つになるのはバインダ。スライド）
 type PageGrouping = "none" | "binder"
 
-export interface PageTypeDef extends PageTypeExtras {
+// Picked は、アイテムを選ぶ書き方: プラグインが書く定義は ItemPick（印も書ける）、組み上がった機能台帳は string（広げた id の並び）
+export interface PageTypeDef<Picked extends ItemPick = string> extends PageTypeExtras {
   id: string // ページのデータの type の値
   version: number // ページのデータの形の版
   title: MessageKey // タイプの名前
@@ -47,10 +56,10 @@ export interface PageTypeDef extends PageTypeExtras {
   // BORN_HIDDEN なら、そのうえ、このタイプのページは隠しページで生まれる（新しく出来たページを、メディエーターが隠しページにして入れる。プラグインは hidden を書かない）
   hideable?: true | typeof BORN_HIDDEN
   grouping: PageGrouping
-  items: ItemChoice
+  items: ItemChoice<Picked>
   // ページが持つ slide（items とは別の、形だけの並び）に置けるアイテム。形（shape）だけで、並べ方の決まりも線も使わない。無ければページは slide を持たない
   // background を書くと、slide はページの背景（items の下に敷き、背景編集モードで直す）。書かなければ slide がページの本体（スライド）
-  slide?: { allowed: readonly string[]; background?: true }
+  slide?: { allowed: readonly Picked[]; background?: true }
   // 使えるアクションは、タイプが選んだ物に付いて来る（アクションの attach）。add はそのタイプだけのアクション、without は使わせないアクション
   actions: ActionChoice
   theme: string // 既定のテーマ
@@ -82,6 +91,6 @@ export const slideIsBackground = (type: Pick<PageTypeDef, "slide">): boolean => 
 // ステージが直している並び: ページの items か、ページの slide（背景のタイプでは背景。本体のタイプでは、いつも items のまま）
 export type EditList = "items" | "slide"
 
-export function definePageType<const T extends PageTypeDef>(def: T): T {
+export function definePageType<const T extends PageTypeDef<ItemPick>>(def: T): T {
   return def
 }
