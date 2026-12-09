@@ -22,7 +22,11 @@ const LOG_SUBJECT = {
 
 // 応じたアノテーションごとに、送り先と、後が残っているか（kept）消えたか（removed）と、付いている所を書き残す
 const where = (c: FollowedAwaitingEnded) =>
-  "page" in c.on ? `${c.on.page}/${c.on.folder ?? "-"}` : `${c.on.subject}/${c.on.record}`
+  "page" in c.on
+    ? `${c.on.page}/${c.on.folder ?? "-"}`
+    : "book" in c.on
+      ? `book/${c.on.book}`
+      : `${c.on.subject}/${c.on.record}`
 const STEP: AwaitingEndedFollowStepDef = {
   watches: { awaitingEnded: true },
   writes: [LOG as never],

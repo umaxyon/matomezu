@@ -114,8 +114,9 @@ export const NOTE = kit.defineAnnotation({
   id: "note",
   title: "Note",
   shownToVisitors: true,
+  onBooks: true,
   aiDescription:
-    "A note the user put on things of a page (anchors, the ids of things on that page) to tell AI something; its actions take on.page, the page it is on. Only the AI of its workroom is told of it and answers it. There is no reply: take it in (a note told at the user's talk may be cut short, ending with … and its length: read the page for the whole text before you answer it), then call note-read to tell the user it reached you (keep it in mind).",
+    "A note the user put on things of a page (anchors, the ids of things on that page) to tell AI something; its actions take on.page, the page it is on. A note on a book itself, or on a binder that is not in a book (its anchors are that id; read_book and read_folder show them as bookAnnotations), takes on.book, that id. Only the AI of its workroom is told of it and answers it. There is no reply: take it in (a note told at the user's talk may be cut short, ending with … and its length: read the page for the whole text before you answer it), then call note-read to tell the user it reached you (keep it in mind).",
   props: NoteSchema,
   awaits: p => p.readAt === undefined,
   recipient: p => p.workroom,

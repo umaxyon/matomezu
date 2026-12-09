@@ -212,6 +212,7 @@ const DEF_FIELDS = {
     awaits: p,
     expiresAt: p,
     id: p,
+    onBooks: p,
     props: p,
     recipient: m,
     shownToVisitors: p,

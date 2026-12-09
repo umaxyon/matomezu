@@ -4,6 +4,7 @@
 
 import { type Actor, canAct, isUser, isVisitor } from "./actor"
 import { findBinder, findPage, foundPage, NO_BINDER, NO_PAGE, pagesOf } from "./book"
+import { bookAnnotationAllowed } from "./book-annotation"
 import type { ActionId, SubjectId } from "./catalog"
 import { type CoreCatalog, pageType } from "./core-catalog"
 import {
@@ -40,6 +41,7 @@ export type Source =
   | { source: "subject"; id: string; field: "annotations" } // レコードの種類の対象の定義が、アクションの付く先のアノテーションを受けるか
   | { source: "action"; id: string; field: "attach"; pageType: string } // アクションの付く先が、そのタイプのページに当てはまるか
   | { source: "action"; id: string; field: "attach.books" | "attach.pages" } // アクションが、どのブック・どのページにも付くか（ページを名指さないとき）
+  | { source: "action"; id: string; field: "attach.annotations" } // アクションの付く先の種類が、どれもブックに付けられるか（種類の定義の onBooks。ブックのアノテーションのとき）
   | { source: "action"; id: string; field: "run" } // 名指した所がブックに無い: ここでは止めず、行う側（run）が断る
   | { source: "action"; id: string; field: "userOnly" } // 利用者だけが行うアクションを、AI が頼んだ
   | { source: "action"; id: string; field: "visitorLocal" } // ビジターが、その窓の中だけで行えるアクションのほかを頼んだ
@@ -86,6 +88,9 @@ export type Query =
       page?: AskedPage
       // 書庫のフォルダに入れる・作る物で問うときの、入れる先と物。認可ステップには kind "place" で問う
       place?: AskedPlace
+      // ブックのアノテーションに行うアクションか（book のブックか、page に問うブックの外のバインダのページの、それ自身のアノテーション）。
+      // 使えるかは、ページのタイプでなく、アクションの付く先の種類がブックに付けられるかで決める
+      annotated?: true
     }
   // ページのタイプ type のページで、アクション action を使えるか（タイプが外す・足す物とアクションの付く先だけで決まる。行う者・コントロールセンター・認可ステップは見ない）。
   // ブック自身だけを変えるアクション（許可スコープが "book"）は、タイプでは決まらないので、タイプに依らない付く先（attach の books）で決める。
@@ -184,6 +189,17 @@ function recordSteps(catalog: CoreCatalog, def: ActionDef, record: { subject?: s
     {
       from: { source: "subject", id: subject, field: "annotations" },
       value: attached.length > 0 && attached.every(a => recordAnnotationAllowed(catalog, subject, a)),
+    },
+  ]
+}
+
+// ブックのアノテーションに行うアクションを使えるかのステップ: アクションの付く先の種類が、どれもブックに付けられる（種類の定義の onBooks）
+function bookSteps(catalog: CoreCatalog, def: ActionDef): Step<boolean>[] {
+  const attached = def.attach?.annotations ?? []
+  return [
+    {
+      from: { source: "action", id: def.id, field: "attach.annotations" },
+      value: attached.length > 0 && attached.every(a => bookAnnotationAllowed(catalog, a)),
     },
   ]
 }
@@ -395,6 +411,8 @@ function action(
               ctx,
             )
           : []
+  if (q.annotated && (book || page))
+    return decide([known, visitorLocal, userOnly, participation, ...permitted, ...bookSteps(catalog, def)])
   if (isInOutermost(def.target))
     return book
       ? decide([known, visitorLocal, userOnly, participation, ...permitted, ...placeSteps(catalog, def, book, where)])

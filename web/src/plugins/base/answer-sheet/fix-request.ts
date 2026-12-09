@@ -4,14 +4,12 @@
 // 「読んだ」の間に消えても変えない（読んだら消す伝言や、AI が話し終えて消すマークで、直している途中に下りないように）。ほかに無くすのは answer-sheet-fixed（index.ts）
 import { isUser } from "../../../core/actor"
 import type { RecordRead } from "../../../core/def/action"
-import type { AwaitingEndedFollowStepDef, SentFollowStepDef } from "../../../core/def/follow-step"
+import type { AnnotatedOn, AwaitingEndedFollowStepDef, SentFollowStepDef } from "../../../core/def/follow-step"
 import { recipientOf } from "../../../core/mediator"
 import { ANSWER_SHEET, type AnswerSheet, sheetAwaits } from "./sheet"
 
 // 付いているページ on を入れているバインダのシートを読む物
-const sheetsOn = (
-  on: { page: string; folder?: string } | { subject: string; record: string },
-): readonly RecordRead[] =>
+const sheetsOn = (on: AnnotatedOn): readonly RecordRead[] =>
   "page" in on && on.folder !== undefined
     ? [{ subject: ANSWER_SHEET.id, where: [{ key: "binder", eq: on.folder }] }]
     : []
