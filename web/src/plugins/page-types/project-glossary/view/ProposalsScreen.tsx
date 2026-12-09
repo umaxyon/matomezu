@@ -165,6 +165,10 @@ export function ProposalsScreen() {
               {t("Project glossary")}
             </button>
           )}
+          {/* 決め終えたあと、帯の × まで手を動かさずに閉じるため。用語集が Off でも出す */}
+          <button type="button" className={styles.link} onClick={close}>
+            {t("Close")}
+          </button>
         </div>
       )}
     </div>
