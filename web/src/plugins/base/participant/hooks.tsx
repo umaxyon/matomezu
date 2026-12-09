@@ -22,6 +22,7 @@ import {
   type Participant,
   WORKROOM,
   WORKROOM_REMOVE,
+  WORKROOM_UPDATE,
   type Workroom,
 } from "."
 import { workroomActivityOf } from "./activity"
@@ -145,12 +146,13 @@ type Do = (
   on?: { record: string },
 ) => { ok: boolean; result?: unknown; reason?: string; permission?: string }
 
-// ワークルームを動かす関数（ワークルームを出る・消す・管理者にする）。どれも 1 つのアクションで行って、断られたら断りをトーストで知らせ、行えたかを返す。
+// ワークルームを動かす関数（ワークルームを出る・消す・管理者にする・鳥の配色を変える）。どれも 1 つのアクションで行って、断られたら断りをトーストで知らせ、行えたかを返す。
 // 消すときは、いる参加者 occupant も同じアクションで外す
 export interface WorkroomActions {
   leave: (occupant: string) => boolean
   remove: (room: string, occupant?: string) => boolean
   makeAdmin: (room: string) => boolean
+  setPalette: (room: string, palette: string) => boolean
 }
 
 export function useWorkroomActions(): WorkroomActions {
@@ -177,6 +179,7 @@ export function useWorkroomActions(): WorkroomActions {
       remove: (room, occupant) =>
         settle(doing(WORKROOM_REMOVE.id, occupant === undefined ? {} : { occupant }, { record: room })),
       makeAdmin: room => settle(doing(ADMIN_SET.id, { workroom: room }, ...(marked ? [{ record: "admin" }] : []))),
+      setPalette: (room, palette) => settle(doing(WORKROOM_UPDATE.id, { palette }, { record: room })),
     }
   }, [perform, showToast, catalog, marked])
 }
