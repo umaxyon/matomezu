@@ -328,6 +328,7 @@ import {
   SCRAP_REMOVE_DIALOG,
   SCRAP_TRAY,
 } from "./scrap"
+import { SCREEN_RECORD, SCREEN_RECORD_ADD } from "./screen-record"
 import { SCROLL_SURFACE_STATES, type SURFACE_ASK, type SURFACE_SEEN } from "./scroll-surface"
 import {
   type SEARCH_AT_STATE,
@@ -889,6 +890,7 @@ export const BASE = defineBuiltin(
       ANSWER_SHEET_FIXED,
       CLOSE_REQUEST_OPEN,
       CLOSE_REQUEST_WITHDRAW,
+      SCREEN_RECORD_ADD,
       WAIT_NUDGE,
       WAIT_NUDGE_ANSWERED,
       MARK_ADD,
@@ -985,6 +987,7 @@ export const BASE = defineBuiltin(
       ANSWER_SHEET,
       ANSWER_RECEIPT,
       CLOSE_REQUEST,
+      SCREEN_RECORD,
     ],
     screens: [BOOK_SCREEN_DEF, LIBRARY_SCREEN, MAILBOX_SCREEN],
     screenArrangements: [ONE_SCREEN, SPLIT_ROWS],
@@ -1328,6 +1331,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:answer-sheet-fixed": typeof ANSWER_SHEET_FIXED
     "@matomezu/base:close-request-open": typeof CLOSE_REQUEST_OPEN
     "@matomezu/base:close-request-withdraw": typeof CLOSE_REQUEST_WITHDRAW
+    "@matomezu/base:screen-record-add": typeof SCREEN_RECORD_ADD
     "@matomezu/base:wait-nudge": typeof WAIT_NUDGE
     "@matomezu/base:wait-nudge-answered": typeof WAIT_NUDGE_ANSWERED
     "@matomezu/base:mark-add": typeof MARK_ADD
@@ -1398,6 +1402,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:answer-sheet": typeof ANSWER_SHEET
     "@matomezu/base:answer-receipt": typeof ANSWER_RECEIPT
     "@matomezu/base:close-request": typeof CLOSE_REQUEST
+    "@matomezu/base:screen-record": typeof SCREEN_RECORD
   }
   interface MailTable {
     "@matomezu/base:letter": typeof MAIL_LETTER
