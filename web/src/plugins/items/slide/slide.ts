@@ -398,6 +398,33 @@ const FIT_POINTS: Reframe = (frame, points, index, to, min) => ({
   rotation: 0,
 })
 
+// 枠の左右の辺の真ん中の 2 点（根元と先）
+export const AXIS_ENDS: readonly FractionPoint[] = [
+  { x: 0, y: 0.5 },
+  { x: 1, y: 0.5 },
+]
+// 根元か先を動かすと、もう一方の端を紙に留めて、2 点を結ぶ向きに枠を回し、幅を 2 点の間の長さにする（高さはそのまま。幅は min で止める）
+export const ALONG_AXIS: Reframe = (frame, _points, index, to, min) => {
+  const [base, tip] = pointsOnPaper(frame.rect, frame.rotation, AXIS_ENDS)
+  const fixed = (index === 0 ? tip : base) ?? to
+  const [from, end] = index === 0 ? [to, fixed] : [fixed, to]
+  const angle = Math.atan2(end.y - from.y, end.x - from.x)
+  const length = Math.max(Math.hypot(end.x - from.x, end.y - from.y), min)
+  // 留めた端から、長さの半分だけ向きに沿って戻った所が真ん中
+  const sign = index === 0 ? -1 : 1
+  const center = {
+    x: fixed.x + (sign * Math.cos(angle) * length) / 2,
+    y: fixed.y + (sign * Math.sin(angle) * length) / 2,
+  }
+  const h = frame.rect.h
+  const degrees = Math.round((((angle * 180) / Math.PI + 360) % 360) * 100) / 100
+  return {
+    rect: { x: center.x - length / 2, y: center.y - h / 2, w: length, h },
+    rotation: degrees === 360 ? 0 : degrees,
+    points: [...AXIS_ENDS],
+  }
+}
+
 // 選んだときにつまみを出す項目の点（枠の中の割合）の表。moved は動かした点の項目、reframe は点を動かしたときの枠の出し直し
 interface HandlePointRule {
   of(props: Readonly<Record<string, unknown>>): readonly FractionPoint[]
