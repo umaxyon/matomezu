@@ -3,7 +3,17 @@
 // reveal は画面の上の見え方だけを変え、ブックのデータは変えない。reveal から返ったときには、物の位置が決まっていること。
 // 中の物を隠す入れ物（下から上がるメニューなど）は hold で、離されるまで中の要素を見せたまま持つ（ツアーがメニューの中のランドマークを指す間など）
 import { useCallback, useRef } from "react"
-import { REVEALABLE_ATTR, revealablesAround } from "./revealable-dom"
+
+// 名乗り出た要素の印（物の要素から外側へたどって探すため）
+const REVEALABLE_ATTR = "data-revealable"
+
+// 要素 el を囲む、名乗り出た要素（outer の内側だけ。内側から外側の順）
+export function revealablesAround(el: Element, outer: Element): Element[] {
+  const found: Element[] = []
+  for (let at = nextRevealable(el); at && at !== outer && outer.contains(at); at = nextRevealable(at)) found.push(at)
+  return found
+}
+const nextRevealable = (at: Element) => at.parentElement?.closest(`[${REVEALABLE_ATTR}]`) ?? null
 
 // reveal と hold の少なくとも一方を実装する。reveal は自分の中の id の物を見えるようにし（自分の中に無ければ何もしない）、
 // hold は自分の中の要素 el を、返した関数で離されるまで見せたまま持つ（重ねて頼まれても、土台が数えて、最初の 1 つで持ち、最後の 1 つで離す）

@@ -3,7 +3,7 @@
 // スタンドのレイヤーの中と iframe の中（別の文書）も拾わない。長さには上限がある
 import type { ScreenBox } from "../stand/bird-range"
 import { inStandLayer } from "../stand/layer"
-import { revealablesAround } from "../stand/revealable-dom"
+import { revealablesAround } from "../stand/revealable"
 
 // 集める字の上限（字の数）
 const BOX_TEXT_MAX = 2000
