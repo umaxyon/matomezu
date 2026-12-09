@@ -11,7 +11,7 @@ import { ANGLE_ICON, LEVEL_ICON } from "../icons"
 import { kit } from "../kit"
 import { normalizeAngle, pointsOnPaper } from "../rect"
 import { handlePointsOf, selectionRuleOf } from "../slide"
-import { turnGripRoom } from "../turn-grip"
+import { TURN_GRIP, turnGripRoom } from "../turn-grip"
 import { AlignMenu } from "./AlignMenu"
 import styles from "./Selection.module.css"
 import { StyleFields, type StyleSubject, showsGroupBar } from "./StyleFields"
@@ -60,6 +60,7 @@ export function Selection({ item, zoom }: { item: SelectedItem; zoom: number }) 
           width: rect.w,
           height: rect.h,
           transform: rotation ? `rotate(${rotation}deg)` : undefined,
+          ...TURN_GRIP_VARS,
         }}
       >
         {/* 点で形を変える物（線）は、枠のつまみを出さない */}
@@ -88,6 +89,13 @@ export function Selection({ item, zoom }: { item: SelectedItem; zoom: number }) 
     </>
   )
 }
+
+// 回すつまみの置き場所を .rotate へ渡す
+const TURN_GRIP_VARS = {
+  "--turn-grip-gap": `${TURN_GRIP.gap}px`,
+  "--turn-grip-rise": `${TURN_GRIP.rise}px`,
+  "--turn-grip-size": `${TURN_GRIP.size}px`,
+} as CSSProperties
 
 // バー: 右の端を枠の右の端にそろえて上に立てる。gripRoom は、回すつまみがバーの下に入るときに、バーを上げる画面の px
 function Bar({ item, gripRoom }: { item: SelectedItem; gripRoom: number }) {
@@ -170,7 +178,7 @@ export function GroupSelection({ rect, subjects }: { rect: Rect; subjects: reado
         ))}
       </div>
       {(hasTools || aligns) && (
-        <Stand anchor={subjects.map(s => s.id)} side="above" label={t("Change on slide")}>
+        <Stand anchor={subjects.map(s => s.id)} side="above" align="end" label={t("Change on slide")}>
           <div className={styles.bar} data-bar role="toolbar" aria-label={t("Change on slide")}>
             <StyleFields subjects={subjects} />
             {hasTools && aligns && <span className={styles.divider} aria-hidden="true" />}

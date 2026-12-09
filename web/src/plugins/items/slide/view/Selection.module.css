@@ -42,9 +42,9 @@
   left: 100%;
   top: 0;
   box-sizing: border-box;
-  width: calc(18px / var(--paper-zoom));
-  height: calc(18px / var(--paper-zoom));
-  margin: calc(-24px / var(--paper-zoom)) 0 0 calc(6px / var(--paper-zoom));
+  width: calc(var(--turn-grip-size) / var(--paper-zoom));
+  height: calc(var(--turn-grip-size) / var(--paper-zoom));
+  margin: calc(-1 * var(--turn-grip-rise) / var(--paper-zoom)) 0 0 calc(var(--turn-grip-gap) / var(--paper-zoom));
   display: grid;
   place-items: center;
   border: calc(1.5px / var(--paper-zoom)) solid var(--skin-accent);
@@ -109,21 +109,8 @@
   background: color-mix(in srgb, var(--skin-accent) 30%, transparent);
   border-color: var(--skin-accent);
 }
-.button svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-/* 絵と数字の入力（角度・太さ） */
-.numberField {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
+/* 絵（太さの絵は線ごとに太さを持つので、ボタンの絵だけ太さをそろえる） */
+.button svg,
 .numberField svg {
   width: 14px;
   height: 14px;
@@ -131,6 +118,15 @@
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+.button svg {
+  stroke-width: 1.8;
+}
+/* 絵と数字の入力（角度・太さ） */
+.numberField {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
 }
 .numberField input {
   box-sizing: border-box;

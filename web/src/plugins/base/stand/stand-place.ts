@@ -11,7 +11,7 @@ export type StandTurn = "opposite" | "none"
 // 上下に立てるときの横のそろえ方: start は左の端を、end は右の端をアンカーにそろえる（左右・角・辺に立てるときは見ない）
 export type StandAlign = "start" | "end"
 
-const GAP = 6 // アンカーとのすき間
+export const STAND_GAP = 6 // アンカーとのすき間
 export const STAND_MARGIN = 4 // 置ける範囲の端とのすき間
 
 const OPPOSITE: Record<StandPlace, StandPlace> = {
@@ -54,13 +54,13 @@ export function standAt(
 export function roomBeside(anchor: Rect, area: Size, side: StandPlace): number {
   switch (side) {
     case "right":
-      return area.w - STAND_MARGIN - (anchor.x + anchor.w + GAP)
+      return area.w - STAND_MARGIN - (anchor.x + anchor.w + STAND_GAP)
     case "left":
-      return anchor.x - GAP - STAND_MARGIN
+      return anchor.x - STAND_GAP - STAND_MARGIN
     case "below":
-      return area.h - STAND_MARGIN - (anchor.y + anchor.h + GAP)
+      return area.h - STAND_MARGIN - (anchor.y + anchor.h + STAND_GAP)
     case "above":
-      return anchor.y - GAP - STAND_MARGIN
+      return anchor.y - STAND_GAP - STAND_MARGIN
     case "corner":
     case "edge":
       return area.w - STAND_MARGIN - anchor.x
@@ -112,13 +112,13 @@ export function standBeside(a: Rect, size: Size, side: StandPlace, align: StandA
   const x = align === "end" ? a.x + a.w - size.w : a.x
   switch (side) {
     case "below":
-      return { x, y: a.y + a.h + GAP }
+      return { x, y: a.y + a.h + STAND_GAP }
     case "above":
-      return { x, y: a.y - GAP - size.h }
+      return { x, y: a.y - STAND_GAP - size.h }
     case "right":
-      return { x: a.x + a.w + GAP, y: a.y }
+      return { x: a.x + a.w + STAND_GAP, y: a.y }
     case "left":
-      return { x: a.x - GAP - size.w, y: a.y }
+      return { x: a.x - STAND_GAP - size.w, y: a.y }
     case "corner":
       return { x: a.x + a.w - size.w / 2, y: a.y - size.h / 2 }
     case "edge":
