@@ -1,7 +1,9 @@
 // 描いた文書（MarkdownDocumentView）が CSS 変数で受けるテーマキーの並び（短い id と既定）: 色・線のほか、字の大きさ・字体・余白も持つ（マークダウンの文書は並べ方の計算を持たず、描いたあとに測るだけなので、テーマが変えてよい）。
-// 宣言するのは、この文書を使うページのタイプ（マークダウンのページのタイプが tokens に並べる。id はそのプラグインの物になる）。ブックの外で文書を描く所は、同じ名前の CSS 変数（--markdown-…）を自分で置く。
+// base が持ち（kit.plugin の tokens）、この文書を使うページのタイプが名指す（borrowedTokens）。ブックの外で文書を描く所は、同じ名前の CSS 変数（--markdown-…）を自分で置く。
 // 既定はどれも、どのテーマも上書きしないときの見た目。em の値は文書の字の大きさに合わせて伸び縮みする。ソースのペインは使わない（色でないテーマキーは明暗で同じ値だけ。shades: "one"）
-export const MARKDOWN_DOCUMENT_TOKENS = [
+import { kit } from "../kit"
+
+const DOCUMENT_TOKENS = [
   { id: "markdown-text", fallback: "text" }, // 文書の字
   { id: "markdown-hint", fallback: "hint" }, // 引用の字・読み込まない画像の代わりの説明
   { id: "markdown-rule", fallback: "line" }, // 区切り線
@@ -54,3 +56,6 @@ export const MARKDOWN_DOCUMENT_TOKENS = [
   { id: "markdown-code-color-added", value: "#116329" }, // コードの色: diff の足した行
   { id: "markdown-code-color-removed", value: "#82071e" }, // コードの色: diff の消した行
 ] as const
+
+// id は base の物（@matomezu/base:markdown-…）
+export const MARKDOWN_DOCUMENT_TOKENS = DOCUMENT_TOKENS.map(t => ({ ...t, id: kit.name(t.id) }))

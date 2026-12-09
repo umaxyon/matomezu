@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test"
 import { buildCoreCatalog } from "../../web/src/core/core-catalog"
-import { defineTheme, tokenVarName } from "../../web/src/core/def/theme"
+import { defineTheme, ownTokenVarsOf, tokenVarName } from "../../web/src/core/def/theme"
 import { resolveTokens, shades } from "../../web/src/plugins/base/book-look/tokens"
 import { STANDARD } from "../../web/src/plugins/base/looks/standard"
 import { LIST_FILL } from "../../web/src/plugins/items/list/list"
 import { NODE_FILL } from "../../web/src/plugins/page-types/tree/tree"
-import { ownTokenVars, themeVars } from "../../web/src/ui/theme-vars"
+import { themeVars } from "../../web/src/ui/theme-vars"
 import { BUILTIN_PARTS } from "../support"
 
 test("テーマキーの値は、色 1 つか片方だけなら明暗どちらでもその色、両方なら明暗ごとの色", () => {
@@ -33,10 +33,8 @@ test("テーマキーの CSS 変数の名前: 土台のテーマキーは --them
   expect(tokenVarName("@matomezu/box:box-fill")).toBe("--theme-_40matomezu_2fbox_3abox-fill")
   expect(tokenVarName("a.b:fill")).not.toBe(tokenVarName("a-b:fill"))
   expect(Object.keys(themeVars({ "ex3:star-fill": shades("#ffd34d") }))).toContain(tokenVarName("ex3:star-fill"))
-  // プラグインの見た目に置くのは、そのプラグインのテーマキーだけ
-  expect(ownTokenVars(["ex3:star-fill", "ex2:diamond-fill", "accent"], "ex3") as Record<string, string>).toEqual({
-    "--star-fill": `var(${tokenVarName("ex3:star-fill")})`,
-  })
+  // 短い名前は、渡したテーマキーのものだけ
+  expect(ownTokenVarsOf(["ex3:star-fill"])).toEqual({ "--star-fill": `var(${tokenVarName("ex3:star-fill")})` })
 })
 
 test("色の候補に使うテーマキーの定義（ダイアログが持つ物）は長い id で宣言する", () => {
