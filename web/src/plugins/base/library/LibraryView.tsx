@@ -583,8 +583,6 @@ const dragMarks = (drag: LibraryDrag | null, zone: string, row: string) => ({
   "data-drop": drag?.aim?.zone === zone && drag.aim.row === row ? drag.aim.where : undefined,
 })
 
-// 中身の一覧の 1 つ（大きなアイコンと名前）。押して選び、ダブルクリックで開く（ページの在るワーカーブックは RowPressOf）
-
 // ツリーの本の行の角の印: その本に伝言が在れば出す
 function BookNoteDot({ book }: { book: string }) {
   const t = useMessages(kit)
@@ -593,6 +591,7 @@ function BookNoteDot({ book }: { book: string }) {
   return <span className={styles.noteDot} role="img" aria-label={t("Has notes")} />
 }
 
+// 中身の一覧の 1 つ（大きなアイコンと名前）。押して選び、ダブルクリックで開く（ページの在るワーカーブックは RowPressOf）
 function ContentEntry({
   row,
   pressProps,
