@@ -59,16 +59,28 @@ export function boxOfRange(range: RangePlace, chain: readonly RegionMeasure[]): 
 // 描いている画面区画 1 つ: 名前と、画面を名乗る区画なら about、すぐ外の区画 parent（無ければ無し）
 export interface RegionNode<N> {
   name: string
-  about?: ScreenAbout
+  screen?: ScreenNamed
   parent?: N
 }
 
+// 鳥レンジの中身の鍵（囲んだときにその画面に出ていた物。中身を持たない画面は NO_CONTENT）
+export type BirdContent = BirdRange["content"]
+// 画面を名乗る区画が持つ物: 画面 about と、今出している中身の鍵 content
+export interface ScreenNamed {
+  about: ScreenAbout
+  content: BirdContent
+}
+
+// 中身の鍵 a と b が同じ物か
+export const sameContent = (a: BirdContent, b: BirdContent): boolean =>
+  typeof a === "string" || typeof b === "string" ? a === b : a.kind === b.kind && a.id === b.id
+
 // 区画 inner から外へ、画面を名乗る区画までたどった並び（外から内。画面を名乗る区画に着かなければ undefined）
-export function chainUp<N extends RegionNode<N>>(inner: N): { about: ScreenAbout; chain: N[] } | undefined {
+export function chainUp<N extends RegionNode<N>>(inner: N): { screen: ScreenNamed; chain: N[] } | undefined {
   const chain: N[] = []
   for (let at: N | undefined = inner; at; at = at.parent) {
     chain.unshift(at)
-    if (at.about) return { about: at.about, chain }
+    if (at.screen) return { screen: at.screen, chain }
   }
   return undefined
 }
@@ -82,12 +94,22 @@ export function innermost<N extends RegionNode<N>>(holding: readonly N[]): N | u
   return holding.find(n => !holding.some(o => o !== n && outside(n, o)))
 }
 
-// 名前の並び regions（外から内。一番外は画面を名乗る区画）と同じ区画の連なり（同じ並びが描かれていないか、2 つ以上描かれていれば undefined）
-export function chainNamed<N extends RegionNode<N>>(nodes: readonly N[], regions: readonly string[]): N[] | undefined {
+// 鳥レンジ range の名前の並び（外から内。一番外は画面を名乗る区画）と同じ区画の連なりのうち、画面を名乗る区画が同じ中身を出している物
+// （無いか、2 つ以上描かれていれば undefined。中身が違えば描かれていないのと同じ）
+export function chainNamed<N extends RegionNode<N>>(
+  nodes: readonly N[],
+  range: Pick<BirdRange, "regions" | "content">,
+): N[] | undefined {
+  const { regions } = range
   const found = nodes.flatMap(n => {
     if (n.name !== regions[regions.length - 1]) return []
     const up = chainUp(n)
-    return up && up.chain.length === regions.length && up.chain.every((c, i) => c.name === regions[i]) ? [up.chain] : []
+    return up &&
+      sameContent(up.screen.content, range.content) &&
+      up.chain.length === regions.length &&
+      up.chain.every((c, i) => c.name === regions[i])
+      ? [up.chain]
+      : []
   })
   return found.length === 1 ? found[0] : undefined
 }

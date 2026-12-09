@@ -97,7 +97,10 @@ export function MailboxView({ className }: { className?: string }) {
   const t = useMessages(kit)
   const titleOf = useT()
   // 郵便箱の画面を名乗る（コントロールセンターの中に描いても、囲んだ所は郵便箱のスクリーンの物）
-  const screenRef = useScreenRootRegionRef({ kind: "screen", id: MAILBOX_SCREEN.id }, kit.name("mailbox-view"))
+  const screenRef = useScreenRootRegionRef(
+    { kind: "screen", id: MAILBOX_SCREEN.id },
+    { name: kit.name("mailbox-view") },
+  )
   const catalog = useCoreCatalog()
   const mailbox = useMailbox()
   const tab = usePluginState(kit, MAILBOX_TAB)

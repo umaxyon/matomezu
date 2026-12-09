@@ -7,6 +7,7 @@
 // docked なら、窓の右の端に寄せて後ろを暗くせず、ほかの操作を止めない（ダイアログを見ながら図を動かせるように）。
 // ダイアログに結んだビュー（dialogViews）の中だけで描く（外で描くと E137。スクリーンやコンテンツエリアの中に重ねるのは AreaModal）
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react"
+import { NO_CONTENT } from "../../../core/annotation"
 import { fail } from "../../../core/errors"
 import { NO_STAGE } from "../../../core/stage"
 import { stageIn } from "../../../core/window"
@@ -155,7 +156,9 @@ export function Dialog({
 // ダイアログの中身: 開いているダイアログの定義の画面を名乗る一番外の画面区画（囲んだ所を鳥レンジで持つ）
 function DialogContent({ children }: { children: ReactNode }) {
   const id = useMatomezuState(s => s.dialog?.id ?? "")
-  const screenRef = useScreenRootRegionRef({ kind: "dialog", id })
+  const args = useMatomezuState(s => s.dialog?.args)
+  const def = useCatalog().store.dialogs.get(id)
+  const screenRef = useScreenRootRegionRef({ kind: "dialog", id }, { content: def?.content?.(args) ?? NO_CONTENT })
   return (
     <div className={styles.content} ref={id === "" ? undefined : screenRef}>
       {children}

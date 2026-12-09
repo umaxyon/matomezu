@@ -204,7 +204,11 @@ export interface SystemFolderExtras {}
 export interface BackyardExtras {}
 export interface MailExtras {}
 export interface SubjectExtras {}
-export interface ScreenExtras {}
+// スクリーンの拡張ポイントは、書き足すフィールドが開くときに渡す値（props を通した物）の型 P を使えるように型引数を持つ（propsOf は P を結ぶためだけの型の印）
+declare const propsOf: unique symbol
+export interface ScreenExtras<P = unknown> {
+  readonly [propsOf]?: P
+}
 export interface ScreenArrangementExtras {}
 export interface EnumExtras {}
 export interface EnumValueExtras {}

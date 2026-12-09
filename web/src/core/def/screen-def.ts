@@ -15,7 +15,8 @@ export interface ToolsOn {
 // スクリーンの定義の toolsOn の答えの、レコードで問わずに道具を使い、どのアクションもコントロールセンターで問うときの値（toolsOn を書かないのと同じ問い方）
 export const TOOLS_ON_CONTROL_CENTER = "control-center"
 
-export interface ScreenDef<P extends z.ZodObject = z.ZodObject, Tt extends string = MessageKey> extends ScreenExtras {
+export interface ScreenDef<P extends z.ZodObject = z.ZodObject, Tt extends string = MessageKey>
+  extends ScreenExtras<z.output<P>> {
   id: string // 本当の id（例: @matomezu/taskboard:ticket-screen）
   title: Tt
   aiDescription: string // AI 向けの説明（英語。何を見せるスクリーンで、渡す値が何か）

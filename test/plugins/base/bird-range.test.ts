@@ -1,5 +1,6 @@
 // 鳥レンジと画面の四角の行き来: 四角を含む一番内の区画の中身に対する割合にし、今の区画の並びで画面の四角に戻す
 import { expect, test } from "bun:test"
+import { NO_CONTENT } from "../../../web/src/core/annotation"
 import {
   boxOfRange,
   chainNamed,
@@ -7,6 +8,8 @@ import {
   innermost,
   type RegionMeasure,
   rangeOfBox,
+  type ScreenNamed,
+  sameContent,
 } from "../../../web/src/plugins/base/stand/bird-range"
 
 // 区画を測った値（中身はスクロールしていなければ見えている大きさ）
@@ -64,20 +67,38 @@ test("戻すときにスクロールしていれば、中身と一緒に動い�
 })
 
 // 描いている区画の木: 画面 a を名乗る区画の中に、中身の区画 rows
-type Node = { name: string; about?: { kind: "screen" | "dialog"; id: string }; parent?: Node }
-const screenA: Node = { name: "screen:a", about: { kind: "screen", id: "a" } }
+type Node = { name: string; screen?: ScreenNamed; parent?: Node }
+const SCREEN_A: ScreenNamed = { about: { kind: "screen", id: "a" }, content: { kind: "folder", id: "f1" } }
+const screenA: Node = { name: "screen:a", screen: SCREEN_A }
 const rows: Node = { name: "x:rows", parent: screenA }
 
 test("一番内の区画から、画面を名乗る区画までたどる。名乗る区画に着かなければ無し", () => {
   expect(innermost([screenA, rows])).toBe(rows)
-  expect(chainUp(rows)).toEqual({ about: { kind: "screen", id: "a" }, chain: [screenA, rows] })
+  expect(chainUp(rows)).toEqual({ screen: SCREEN_A, chain: [screenA, rows] })
   expect(chainUp({ name: "x:loose" })).toBeUndefined()
 })
 
-test("同じ名前の並びが 1 つだけ描かれていれば、その連なり。2 つ描かれていれば無し", () => {
-  expect(chainNamed([screenA, rows], ["screen:a", "x:rows"])).toEqual([screenA, rows])
-  expect(chainNamed([screenA, rows], ["screen:a", "x:other"])).toBeUndefined()
-  const again: Node = { name: "screen:a", about: { kind: "screen", id: "a" } }
+const named = (regions: [string, ...string[]], content: ScreenNamed["content"] = SCREEN_A.content) => ({
+  regions,
+  content,
+})
+
+test("同じ名前の並びで同じ中身を出している連なりが 1 つだけ描かれていれば、その連なり。中身が違うか、2 つ描かれていれば無し", () => {
+  expect(chainNamed([screenA, rows], named(["screen:a", "x:rows"]))).toEqual([screenA, rows])
+  expect(chainNamed([screenA, rows], named(["screen:a", "x:other"]))).toBeUndefined()
+  expect(chainNamed([screenA, rows], named(["screen:a", "x:rows"], { kind: "folder", id: "f2" }))).toBeUndefined()
+  expect(chainNamed([screenA, rows], named(["screen:a", "x:rows"], NO_CONTENT))).toBeUndefined()
+  const again: Node = { name: "screen:a", screen: SCREEN_A }
   const rowsAgain: Node = { name: "x:rows", parent: again }
-  expect(chainNamed([screenA, rows, again, rowsAgain], ["screen:a", "x:rows"])).toBeUndefined()
+  expect(chainNamed([screenA, rows, again, rowsAgain], named(["screen:a", "x:rows"]))).toBeUndefined()
+})
+
+test.each([
+  ["中身を持たないどうし", NO_CONTENT, NO_CONTENT, true],
+  ["同じ物", { kind: "folder", id: "f1" }, { kind: "folder", id: "f1" }, true],
+  ["id が違う", { kind: "folder", id: "f1" }, { kind: "folder", id: "f2" }, false],
+  ["kind が違う", { kind: "folder", id: "f1" }, { kind: "book", id: "f1" }, false],
+  ["片方だけ中身を持たない", NO_CONTENT, { kind: "folder", id: "f1" }, false],
+] as const)("中身の鍵を比べる: %s", (_name, a, b, same) => {
+  expect(sameContent(a, b)).toBe(same)
 })

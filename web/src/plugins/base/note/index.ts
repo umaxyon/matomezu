@@ -14,9 +14,9 @@ import {
   type Anchors,
   type Annotation,
   anchorsOf,
+  type BirdRange,
   isSpanAnchor,
   NO_ANCHORS,
-  NO_CONTENT,
   textField,
 } from "../../../core/annotation"
 import type { CoreCatalog } from "../../../core/core-catalog"
@@ -42,7 +42,6 @@ import { MARK_ADD } from "../mark"
 import { PARTICIPANT } from "../participant"
 import { aboutKey, SCREEN_RECORD, SCREEN_RECORD_ADD, type ScreenAbout, screenRecordIn } from "../screen-record"
 import { carrySpan } from "../stand/anchor-text"
-import type { RangePlace } from "../stand/bird-range"
 import { AnchorsArg } from "../utils/anchors"
 import { freshId } from "../utils/ids"
 import { hasOpenedPage } from "../utils/opened-page"
@@ -416,11 +415,11 @@ export function tellArgOf(
 }
 
 // 鳥の道具が、物の無い所を囲んだときの引数: 囲んだ所を含む画面 screen（スクリーンかダイアログの定義）とその題名 title（画面レコードを作るときに渡す。
-// 送るコマンドの文脈からはダイアログの定義を引けないので、囲んだ画面で引いて渡す）、囲んだ所 range（画面区画の並びと割合）、書き始めの本文 quote
+// 送るコマンドの文脈からはダイアログの定義を引けないので、囲んだ画面で引いて渡す）、囲んだ所 range（画面区画の並びと割合と、囲んだときに出ていた中身の鍵）、書き始めの本文 quote
 export interface ScreenAnchors {
   screen: ScreenAbout
   title: string
-  range: RangePlace
+  range: BirdRange
   quote?: string
 }
 type TellArg = Anchor | readonly Anchor[] | RecordAnchors | QuotedAnchors | ScreenAnchors
@@ -449,9 +448,9 @@ function newRecordStand(ctx: ScreenCommandContext, arg: RecordAnchors): NoteStan
   }
 }
 
-// 画面に付ける、新しく書く伝言のスタンド（囲んだ所は、まだ中身の鍵を持たない鳥レンジ）
+// 画面に付ける、新しく書く伝言のスタンド
 function newScreenStand(ctx: ScreenCommandContext, arg: ScreenAnchors): NoteStandState | undefined {
-  const anchors = anchorsOf([{ ...arg.range, content: NO_CONTENT }])
+  const anchors = anchorsOf([arg.range])
   if (anchors === NO_ANCHORS) return undefined
   return {
     on: { screen: arg.screen, title: arg.title },
