@@ -1,4 +1,4 @@
-// 郵便の送り手の鳥: 送り手のワークルームに今 joined の参加者がいる（再 join で引き継いだ参加者も含む）ときだけ、送り手のワークルームの今の鳥と配色を出す。しおりの色も、そのワークルームの今の色
+// 郵便の送り手の鳥: 送り手のワークルームに今入っている参加者がいる（再 join で引き継いだ参加者も含む）ときだけ、送り手のワークルームの今の鳥と配色を出す。しおりの色も、そのワークルームの今の色
 import { expect, test } from "bun:test"
 import { birdColors } from "../../../web/src/plugins/base/birds/colors"
 import { mailBookmarksOf, mailSenderBird } from "../../../web/src/plugins/base/mail/bookmark-display"
@@ -15,7 +15,7 @@ const mail = (sender?: Mail["sender"]): Mail => ({
   senderKind: "ai",
   ...(sender ? { sender } : {}),
 })
-// 参加を頼んでいるだけの参加者はワークルームを持たない
+// 要求中の参加者はワークルームを持たない
 const participant = (id: string, state: Participant["state"], workroom = "w1") =>
   (state === "joined" ? { id, state, workroom } : { id, state }) as Participant
 const room = (palette?: Workroom["palette"]): Workroom =>
@@ -36,7 +36,7 @@ test("再 join で同じワークルームを引き継いだ参加者がいれ�
   expect(mailBookmarksOf([mail(sender)], rejoined, [room()])[0]?.bird?.bird).toBe("suzume")
 })
 
-test("ワークルームに誰もいない・参加を頼んでいるだけ・ほかのワークルームの参加者だけ・ワークルームが消えたなら、鳥は無い", () => {
+test("ワークルームが空室・要求中の参加者だけ・ほかのワークルームの参加者だけ・ワークルームが消えたなら、鳥は無い", () => {
   expect(mailSenderBird(mail(sender), [], [room()])).toBeNull()
   expect(mailSenderBird(mail(sender), [participant("p2", "joined", "w2")], [room()])).toBeNull()
   expect(mailSenderBird(mail(sender), [participant("p1", "requested")], [room()])).toBeNull()
@@ -47,7 +47,7 @@ test("送り手の無い郵便（利用者が送った物など）には、鳥�
   expect(mailSenderBird(mail(), [participant("p1", "joined")], [room()])).toBeNull()
 })
 
-test("しおりの色は、ワークルームに誰もいなくてもワークルームの今の色。ワークルームが消えたら色は無い", () => {
+test("しおりの色は、ワークルームが空室でもワークルームの今の色。ワークルームが消えたら色は無い", () => {
   const [left] = mailBookmarksOf([mail(sender)], [], [room()])
   expect(left?.bird).toBeNull()
   expect(left?.color).toBe(birdColors("suzume").flag)
