@@ -1,4 +1,4 @@
-// データの見た目: データのビューとアイコン、編集のダイアログ、データセットのページのビューとアイコン。末尾で、編集のダイアログの行番号が開く右クリックのメニューを core/catalog.ts に書き足す
+// データの見た目: データのビューとアイコン、編集のダイアログ、データセットのページのビューとアイコン。末尾で、データセットの行番号が開く右クリックのメニューを core/catalog.ts に書き足す
 import { definePluginUi } from "../../../plugin-api/ui"
 import { MENU_ICONS } from "../../base/ui"
 import { DATA_PLUGIN } from "."
@@ -19,10 +19,7 @@ const DATA_ICON = (
 
 export const DATA_UI = definePluginUi(DATA_PLUGIN, {
   // 利用者がパーツポジションで項目を隠せる右クリックのメニュー
-  contextMenus: [
-    { id: kit.name("row-context"), title: kit.message("Right-click: data row") },
-    { id: kit.name("sheet-row-context"), title: kit.message("Right-click: dataset row") },
-  ],
+  contextMenus: [{ id: kit.name("sheet-row-context"), title: kit.message("Right-click: dataset row") }],
   pageTypeIcons: { [DATASET.id]: DATA_ICON },
   systemFolderIcons: { [DATASETS.id]: DATA_ICON },
   presentationViews: { [DATASET_PRESENTATION.id]: { view: DatasetView, contextMenus: [DATASET_ROW_CONTEXT] } },
@@ -37,7 +34,6 @@ export const DATA_UI = definePluginUi(DATA_PLUGIN, {
 
 declare module "../../../core/catalog" {
   interface ContextMenuTable {
-    "@matomezu/data:row-context": { row: number } // データの編集の行（右クリックした行番号の、下書きの行の位置）
     "@matomezu/data:sheet-row-context": { row: number } // データセットの行（右クリックした行番号の、見せる行の中の位置）
   }
 }

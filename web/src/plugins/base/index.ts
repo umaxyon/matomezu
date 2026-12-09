@@ -484,13 +484,16 @@ export {
   backyardBookIn,
   backyardEntryIn,
   backyardPageMetasIn,
+  freePageTitleIn,
   MY_WORKDESK,
   NO_ROW_TITLE,
+  NO_SYSTEM_FOLDER,
   NOT_TITLED,
   type ShownChildRow,
   type ShownRow,
   type ShownRowsDef,
   shownBackyardsOf,
+  systemFolderIn,
   withBackyardBook,
 } from "./library"
 export { PAPER_IDS } from "./looks"

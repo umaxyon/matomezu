@@ -119,8 +119,8 @@ export const PLAIN_STORE_FIELDS = {
   readonly keys: { readonly [F in OwnFields<KeyDef, KeyExtras>]: true }
 }
 
-// 台帳アセンブルのときの確かめ: 組み立てた中核の台帳 catalog と、組み込むプラグインの並び plugins（中核の台帳に無い物。コマンドなど）を見る。
-// 中核の台帳だけを見る確かめ（CatalogCheckDef）もこの形で書ける
+// 台帳アセンブルのときの確かめ: 組み立てたcore 台帳 catalog と、組み込むプラグインの並び plugins（core 台帳に無い物。コマンドなど）を見る。
+// core 台帳だけを見る確かめ（CatalogCheckDef）もこの形で書ける
 export type PluginsCheckDef = (catalog: CoreCatalog, plugins: readonly Plugin[]) => readonly (Problem | Warning)[]
 
 export type Plugin = PluginParts & {

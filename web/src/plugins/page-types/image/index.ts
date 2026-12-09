@@ -25,7 +25,6 @@ declare module "../../../core/catalog" {
   interface SystemFolderTable {
     "@matomezu/image:images": typeof IMAGES
   }
-  interface PermissionTable {}
   interface CommandTable {
     "@matomezu/image:import-images": typeof IMPORT_IMAGES
     "@matomezu/image:scrap-make": typeof SCRAP_MAKE
