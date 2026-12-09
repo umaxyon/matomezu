@@ -48,7 +48,14 @@ test("選ぶ: 書庫をデータセットのフォルダで開いて選び始め
   const on = { page: "p1", item: chart }
   expect(command(stage, PAGE_CHOOSE, { command: SET, args: on })).toBe(true)
   const screen = library() as string
-  expect(choosingAt(screen)).toEqual({ choose: "page", pageType: DATASET.id, stage, command: SET, args: on })
+  expect(choosingAt(screen)).toEqual({
+    choose: "page",
+    pageType: DATASET.id,
+    stage,
+    opened: "p1",
+    command: SET,
+    args: on,
+  })
   const opened = (store.state.getState().pluginValues.screens[screen] as Record<string, unknown>)[
     "@matomezu/base:library-folder"
   ]

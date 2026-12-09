@@ -22,6 +22,7 @@ import {
   openOutsideBinder,
   openOutsidePage,
   type Stage,
+  shownPageId,
 } from "./stage"
 import type { Tools, ToolWorld } from "./tools"
 import {
@@ -262,12 +263,17 @@ export function followLibraryIn(
   return next
 }
 
-// スクリーン screen のステージの並び（左から。何かを開いているか付き。ステージを並べないスクリーンなら空）
+// スクリーン screen のステージの並び（左から。何かを開いているか・開いているページ付き。ステージを並べないスクリーンなら空）
 export const stageListOf = (screen: Pick<OpenedScreen, "stages">): readonly StageListed[] =>
-  screen.stages?.stages.map(st => ({ id: st.id, opened: st.opened !== NOTHING_OPENED })) ?? NO_STAGE_LIST
+  screen.stages?.stages.map(st => ({
+    id: st.id,
+    opened: st.opened !== NOTHING_OPENED,
+    page: shownPageId(st.opened),
+  })) ?? NO_STAGE_LIST
 export interface StageListed {
   id: string
   opened: boolean // 何かを開いているか
+  page: string // 開いているページの id（ページを開いていなければ NO_PAGE）
 }
 const NO_STAGE_LIST: readonly StageListed[] = []
 

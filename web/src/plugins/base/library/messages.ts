@@ -40,7 +40,7 @@ export const LIBRARY_MESSAGES = defineMessages({
   "Could not place the reference": { en: "Could not place the reference", ja: "参照を置けません" },
   "Could not use the chosen page": { en: "Could not use the chosen page", ja: "選んだページを使えません" },
   "Choose a page": { en: "Choose a page", ja: "ページを選ぶ" },
-  "Choose {type}": { en: "Choose a {type}", ja: "{type}を選ぶ" },
+  "Choose {type}": { en: "Choose {type}", ja: "{type}を選ぶ" },
   "Placed a reference in {book}": { en: "Placed a reference in {book}", ja: "{book} に参照を置きました" },
   "Cancel choosing": { en: "Cancel", ja: "取消" },
   "Library screen": { en: "Library screen", ja: "書庫のスクリーン" },

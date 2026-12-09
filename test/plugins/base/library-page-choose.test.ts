@@ -6,7 +6,7 @@ import { recentBookScreen } from "../../../web/src/core/window"
 import { BUILTIN } from "../../../web/src/plugins"
 import { kit } from "../../../web/src/plugins/base/kit"
 import { CHOOSES_PAGE_CHECK, LIBRARY_SCREEN } from "../../../web/src/plugins/base/library"
-import { chooseLookOf, chosenBy } from "../../../web/src/plugins/base/library/choosing"
+import { chooseLookOf, choosingNow, chosenBy } from "../../../web/src/plugins/base/library/choosing"
 import { NOTHING_SHOWN } from "../../../web/src/plugins/base/library/shown-rows"
 import { DOCUMENTS } from "../../../web/src/plugins/base/library/system-folders"
 import { DRAWING } from "../../../web/src/plugins/page-types/drawing/drawing"
@@ -65,7 +65,11 @@ function setup() {
   const library = () => state.getState().window.screens.find(s => s.def === LIBRARY_SCREEN.id)?.id
   const valueAt = (screen: string, id: string) =>
     (state.getState().pluginValues.screens[screen] as Record<string, unknown> | undefined)?.[id]
-  return { state, command, folders, documents, made, stage, library, valueAt }
+  // ブック b1 に足した 2 枚目のページ
+  const second = () =>
+    (perform("@matomezu/base:page-add", { type: DRAWING.id, title: "2" }, { book: "b1" }).result as { page: string })
+      .page
+  return { state, actions, second, command, folders, documents, made, stage, library, valueAt }
 }
 
 test("名乗ったシステムフォルダで書庫を開いて選び始め、ページを選ぶと始めたステージからコマンドに渡し、書庫を閉じる", () => {
@@ -74,7 +78,14 @@ test("名乗ったシステムフォルダで書庫を開いて選び始め、�
   const args = { note: "a" }
   expect(command(stage, PAGE_CHOOSE, { command: TAKE.id, args })).toBe(true)
   const screen = library() as string
-  expect(valueAt(screen, CHOOSING)).toEqual({ choose: "page", pageType: DRAWING.id, stage, command: TAKE.id, args })
+  expect(valueAt(screen, CHOOSING)).toEqual({
+    choose: "page",
+    pageType: DRAWING.id,
+    stage,
+    opened: "p1",
+    command: TAKE.id,
+    args,
+  })
   expect(valueAt(screen, "@matomezu/base:library-folder")).toBe(documents)
   expect(command(screen, CHOOSE_PLACE, { entry: page })).toBe(true)
   expect(taken).toEqual([page])
@@ -95,6 +106,24 @@ test("コマンドが受けなければ、トーストで知らせて選んで�
   expect(library()).toBeUndefined()
 })
 
+test("始めたステージで別のページを開くか、ステージを閉じると、選ぶのをやめる（選んでも渡さない）", () => {
+  const { actions, second, command, folders, made, stage, library } = setup()
+  const page = made("図")
+  const other = second()
+  expect(command(stage, PAGE_CHOOSE, { command: TAKE.id, args: {} })).toBe(true)
+  const screen = library() as string
+  actions.openPage(stage, other)
+  expect(command(screen, CHOOSE_PLACE, { entry: page })).toBe(false)
+  expect(taken).toEqual([])
+  actions.openPage(stage, "p1")
+  expect(command(screen, CHOOSE_PLACE, { entry: page })).toBe(true)
+  expect(taken).toEqual([page])
+  // ステージが並びに無ければ続けない
+  const choosing = { choose: "page" as const, pageType: DRAWING.id, stage, opened: "p1", command: TAKE.id, args: {} }
+  expect(choosingNow(folders(), [{ id: stage, opened: true, page: "p1" }], choosing)).toBe(choosing)
+  expect(choosingNow(folders(), [{ id: "other", opened: true, page: "p1" }], choosing)).toBeUndefined()
+})
+
 test("名乗らないコマンド・無いタイプや無いシステムフォルダを名乗るコマンド・形の合わない引数・ステージでない所からは受けず、書庫を開かない", () => {
   const { state, command, stage, library } = setup()
   for (const id of [UNNAMED.id, NO_TYPE.id, NO_FOLDER.id])
@@ -109,7 +138,14 @@ test("名乗らないコマンド・無いタイプや無いシステムフォ�
 test("選べる行は、名乗ったタイプのページだけ（ほかのタイプのページ・フォルダは選べず、フォルダは中へ入れる）", () => {
   const { folders, documents, made } = setup()
   const page = made("図")
-  const choosing = { choose: "page" as const, pageType: DRAWING.id, stage: "s1", command: TAKE.id, args: {} }
+  const choosing = {
+    choose: "page" as const,
+    pageType: DRAWING.id,
+    stage: "s1",
+    opened: "p1",
+    command: TAKE.id,
+    args: {},
+  }
   const typeOf = (id: string) => (id === page ? DRAWING.id : id === "p2" ? "@matomezu/slide:slide" : undefined)
   expect(chosenBy(folders(), choosing, page, NOTHING_SHOWN, typeOf)).toEqual({ page, choosing })
   expect(chosenBy(folders(), choosing, "p2", NOTHING_SHOWN, typeOf)).toBeUndefined()

@@ -1,6 +1,6 @@
 // チャートの編集のダイアログから呼ぶ、指すデータセットのコマンド（受け取るのは、開いているページのチャートの id item）。
 // 開く: 指すデータセットのページを、このステージで開く（指していないか、読めなければ何もしない）。
-// 新しく作る: データセットのフォルダに空のデータセットを作り、チャートがそれを指すようにして、作ったページを開く。
+// 新しく作る: データセットのフォルダに空のデータセットを作り、チャートがそれを指すようにして、作ったページを開く（チャートに書けなければ、作ったデータセットはゴミ箱へ入れる）。
 // 選んだ物を指す: 書庫で選んだデータセット（chosen）をチャートが指すようにする（choosesPage を名乗り、base の library-page-choose が書庫で選ばせて呼ぶ）
 import { type CommandContext, findShape, freeTitle, NO_ITEM, NO_NAME, NO_PAGE } from "../../../../plugin-api"
 import { hasOpenedPage, refusalMessage, whenAnswered } from "../../../base"
@@ -10,6 +10,7 @@ import { DATA, type DataProps } from "./data"
 
 const PAGE_CREATE = "@matomezu/base:page-create"
 const ITEM_UPDATE = "@matomezu/paper:item-update"
+const ENTRY_TRASH = "@matomezu/base:entry-trash"
 
 type On = { page: string; item: string }
 
@@ -50,7 +51,7 @@ type NewOn = On & { name: string }
 export const CHART_DATASET_NEW = kit.defineCommand({
   id: "chart-dataset-new",
   title: "New dataset",
-  performs: [PAGE_CREATE, ITEM_UPDATE],
+  performs: [PAGE_CREATE, ITEM_UPDATE, ENTRY_TRASH],
   permissionScope: "opened-page",
   run: (ctx, a, on: NewOn) => {
     const folder = datasetsFolderIn(ctx)
@@ -66,6 +67,8 @@ export const CHART_DATASET_NEW = kit.defineCommand({
       const page = done.result.page
       const set = a.perform(ITEM_UPDATE, { item: on.item, props: { dataset: page } }, { page: on.page })
       if (!set.ok) {
+        // チャートに書けなければ、どこからも指されない空のデータセットを残さない（ゴミ箱へ入れる）
+        a.perform(ENTRY_TRASH, { entry: page })
         a.showToast({ kind: "warn", message: refusalMessage(ctx.catalog, set, kit.message("New dataset")) })
         return
       }
@@ -89,7 +92,7 @@ const isDataset = (ctx: CommandContext, chosen: unknown): chosen is string => {
 
 export const CHART_DATASET_SET = kit.defineCommand({
   id: "chart-dataset-set",
-  title: "Choose another dataset…",
+  title: "Point to dataset",
   performs: [ITEM_UPDATE],
   permissionScope: "opened-page",
   choosesPage: { pageType: DATASET.id, systemFolder: DATASETS.id },
@@ -99,7 +102,7 @@ export const CHART_DATASET_SET = kit.defineCommand({
     if (!done.ok)
       a.showToast({
         kind: "warn",
-        message: refusalMessage(ctx.catalog, done, kit.message("Choose another dataset…")),
+        message: refusalMessage(ctx.catalog, done, kit.message("Point to dataset")),
       })
   },
   when: () => true,
