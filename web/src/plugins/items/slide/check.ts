@@ -13,7 +13,7 @@ export const ON_SLIDE_CHECK: CatalogCheckDef = catalog =>
       })
       .map(id => problem("E134", { id: t.id, ref: id, capability: ON_SLIDE }))
       .concat(
-        Object.keys(t.slide?.scaled ?? {})
+        (t.slide?.scaled?.items ?? [])
           .filter(id => writesSize(catalog, id))
           .map(id => problem("E435", { id: t.id, ref: id })),
       ),

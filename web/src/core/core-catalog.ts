@@ -12,7 +12,7 @@ import type { ControlCenterDef } from "./def/control-center"
 import type { EnumDef, EnumValueDef } from "./def/enum"
 import type { ItemDef } from "./def/item"
 import type { MailDef } from "./def/mail"
-import type { ItemPick, PageTypeDef } from "./def/page-type"
+import { type ItemPick, type PageTypeDef, slideScaledOf } from "./def/page-type"
 import type { PaperDef } from "./def/paper"
 import type { PermissionDef } from "./def/permission"
 import type { PresentationDef } from "./def/presentation"
@@ -157,7 +157,7 @@ export function buildCoreCatalog(
   }
 }
 
-// ページのタイプの items.allowed と slide.allowed のケイパビリティの印を、その場所で、そのケイパビリティを持つアイテムの id に広げた定義の組
+// ページのタイプの items.allowed・slide.allowed・slide.scaled のケイパビリティの印を、その場所で、そのケイパビリティを持つアイテムの id に広げた定義の組
 // （機能台帳の並びの順: ビルトインプラグイン、追加プラグインは取り込んだ順。並びに在る物は二度入れない）。印が選ぶのは形だけで、形でない物を選べば E069
 function withPickedItems(given: CoreCatalogInput): { parts: CoreCatalogParts; problems: readonly Problem[] } {
   const problems: Problem[] = []
@@ -178,14 +178,31 @@ function withPickedItems(given: CoreCatalogInput): { parts: CoreCatalogParts; pr
     return out
   }
   const picks = (list: readonly ItemPick[]) => list.some(p => typeof p !== "string")
+  // slide.scaled の形: 印は広げた slide.allowed の中から選び、allowed の順にそろえる。id で書いた物は allowed に無くても後ろに残す（台帳の確かめが E433 で断る）
+  const scaledOf = (
+    scaled: { items: readonly ItemPick[]; scale: number },
+    allowed: readonly string[],
+  ): { items: readonly string[]; scale: number } => {
+    const named = scaled.items.filter((p): p is string => typeof p === "string")
+    const caps = scaled.items.flatMap(p => (typeof p === "string" ? [] : [p.capability]))
+    const picked = (id: string) =>
+      named.includes(id) || caps.some(c => given.items.find(i => i.id === id)?.capabilities.includes(c))
+    return { ...scaled, items: [...allowed.filter(picked), ...named.filter(id => !allowed.includes(id))] }
+  }
   const pageTypes = given.pageTypes.map((t): PageTypeDef => {
     // 印の無いタイプは、渡された定義のまま
-    if (!picks(t.items.allowed) && !picks(t.slide?.allowed ?? [])) return t as PageTypeDef
+    if (!picks(t.items.allowed) && !picks(t.slide?.allowed ?? []) && !picks(t.slide?.scaled?.items ?? []))
+      return t as PageTypeDef
     const { items, slide, ...rest } = t
+    const expandSlide = (s: NonNullable<typeof slide>) => {
+      const { scaled, ...kept } = s
+      const allowed = expand(t, s.allowed)
+      return { ...kept, allowed, ...(scaled && { scaled: scaledOf(scaled, allowed) }) }
+    }
     return {
       ...rest,
       items: { ...items, allowed: expand(t, items.allowed) },
-      ...(slide && { slide: { ...slide, allowed: expand(t, slide.allowed) } }),
+      ...(slide && { slide: expandSlide(slide) }),
     }
   })
   return { parts: { ...given, pageTypes }, problems }
@@ -297,7 +314,7 @@ function slideField(
   const shapes = t.slide.allowed.flatMap(id => {
     const def = items.get(id)
     if (def?.kind !== "shape") return []
-    const key = `${id} ${t.slide?.scaled?.[id] !== undefined}`
+    const key = `${id} ${slideScaledOf(t, id) !== undefined}`
     const schema = slideShapes.get(key) ?? slideShapeSchema(t, def)
     slideShapes.set(key, schema)
     return [schema]
