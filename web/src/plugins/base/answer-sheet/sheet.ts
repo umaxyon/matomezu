@@ -16,7 +16,6 @@ const FixRequestSchema = z.discriminatedUnion("stage", [
   z.strictObject({ stage: z.literal("asked"), awaiting: z.array(z.string().min(1)).min(1) }),
   z.strictObject({ stage: z.literal("seen") }),
 ])
-export type FixRequest = z.output<typeof FixRequestSchema>
 
 const AnswerSheetSchema = z.strictObject({
   id: z.string().min(1),
