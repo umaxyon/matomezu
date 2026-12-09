@@ -124,9 +124,13 @@ test("伝えるコマンドに画面と囲んだ所を渡すと、その画面�
   const store = newStore()
   joinedWorkroom(store)
   const screen = screenOfStage(store.state.getState().window, "s1")?.id ?? ""
-  const { content: _content, ...range } = RANGE
   expect(
-    store.actions.command("s1", "@matomezu/base:tell-ai", { screen: ABOUT, title: "設定", range, quote: "> 見出し" }),
+    store.actions.command("s1", "@matomezu/base:tell-ai", {
+      screen: ABOUT,
+      title: "設定",
+      range: RANGE,
+      quote: "> 見出し",
+    }),
   ).toBe(true)
   expect(pluginValueOf(store.state.getState().pluginValues, screen, NOTE_STAND)).toMatchObject({
     on: { screen: ABOUT, title: "設定" },

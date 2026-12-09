@@ -135,7 +135,7 @@ function RecordStand({ stand, on }: { stand: NoteStandState; on: RecordOn }) {
 function ScreenStand({ stand, on }: { stand: NoteStandState; on: ScreenOn }) {
   const current = useStandsHere()
   const key = aboutKey(on.screen)
-  const drawn = useHeldRegions().some(r => r.about !== undefined && aboutKey(r.about) === key)
+  const drawn = useHeldRegions().some(r => r.screen !== undefined && aboutKey(r.screen.about) === key)
   if (!current || !drawn || !isNewNote(stand)) return null
   return <NewNote stand={stand} page={NO_PAGE} />
 }

@@ -47,7 +47,7 @@ export function useNotedRecordsHere(): readonly AnnotatedRecord[] {
   const read = useRecordReader(SCREEN_RECORD_ONLY)
   const screenRecords = useMemo(
     () =>
-      [...new Set(regions.flatMap(r => (r.about ? [screenRecordIn(read, r.about)] : [])))].filter(
+      [...new Set(regions.flatMap(r => (r.screen ? [screenRecordIn(read, r.screen.about)] : [])))].filter(
         id => id !== undefined,
       ),
     [regions, read],

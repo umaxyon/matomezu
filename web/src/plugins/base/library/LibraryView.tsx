@@ -139,7 +139,10 @@ export function LibraryView({ className }: { className?: string } = {}) {
   const root = useRef<HTMLDivElement>(null)
   useKeepFocusIn(root)
   // 書庫の画面を名乗る（コントロールセンターの中に描いても、囲んだ所は書庫のスクリーンの物）
-  const screenRef = useScreenRootRegionRef({ kind: "screen", id: LIBRARY_SCREEN.id }, kit.name("library-view"))
+  const screenRef = useScreenRootRegionRef(
+    { kind: "screen", id: LIBRARY_SCREEN.id },
+    { name: kit.name("library-view") },
+  )
   const t = useMessages(kit)
   const nameOf = useNameOf()
   const read = useReadState()

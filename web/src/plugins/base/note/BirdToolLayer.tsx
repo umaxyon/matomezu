@@ -138,9 +138,9 @@ function Catcher() {
       const at = screenRangeIn(view, regions.current, was.box)
       if (at)
         press.current.run({
-          screen: at.about,
-          title: titleOf.current(at.about),
-          range: at.range,
+          screen: at.screen.about,
+          title: titleOf.current(at.screen.about),
+          range: { ...at.range, content: at.screen.content },
           ...(quote === "" ? {} : { quote }),
         })
     }

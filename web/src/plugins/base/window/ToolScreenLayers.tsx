@@ -7,6 +7,7 @@ import { Slot } from "../../../ui/Slot"
 import { useInstance, useMatomezuState } from "../../../ui/store-context"
 import { CornersProvider } from "../corner-status/corner"
 import { AnchorsProvider, useScreenRootRegionRef } from "../stand/anchors"
+import { screenContentOf } from "./screen-content"
 import { SCREEN_LAYERS } from "./slots"
 import styles from "./ToolScreenLayers.module.css"
 
@@ -44,8 +45,13 @@ export function useToolScreenAround(
 // 中身のビューが自分で画面を名乗れば、囲んだ所はそちらの画面になる）
 // （閉じたあとも描き続ける間は、名乗りを外す）
 function ToolScreenContent({ screen, children }: { screen: string; children: ReactNode }) {
-  const def = useMatomezuState(s => s.window.screens.find(x => x.id === screen)?.def ?? "")
-  const screenRef = useScreenRootRegionRef({ kind: "screen", id: def })
+  const opened = useMatomezuState(s => s.window.screens.find(x => x.id === screen))
+  const def = opened?.def ?? ""
+  const catalog = useInstance().catalog.core
+  const screenRef = useScreenRootRegionRef(
+    { kind: "screen", id: def },
+    { content: screenContentOf(catalog.screens.get(def), opened?.props) },
+  )
   return (
     <div className={styles.content} ref={def === "" ? undefined : screenRef}>
       {children}
