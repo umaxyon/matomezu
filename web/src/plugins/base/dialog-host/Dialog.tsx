@@ -1,5 +1,5 @@
 // ダイアログ: 描いている間、画面の上に出し、ほかの操作を止める。Esc か外側を押すと閉じる（onClose）。
-// aside は見出しのすぐ右に置く物、actions は見出しの行の右に並べる物（ボタンなど。何を置くかは使う側が決める）。開くと、中身の最初の入力Form（選択肢のボタンは除く）に焦点を当てる。
+// headless なら見出しの行を描かない（title は読み上げの名前にだけ使う）。aside は見出しのすぐ右に置く物、actions は見出しの行の右に並べる物（ボタンなど。何を置くかは使う側が決める）。開くと、中身の最初の入力Form（選択肢のボタンは除く）に焦点を当てる。
 // 開いたときの上辺の位置を保ち、中身が増えたり減ったりしても下へ伸び縮みする（画面の下に入らなければ、入るだけ上へずらす）。
 // height を渡すと、ダイアログの高さをその高さ（画面に収まらなければ画面の高さ）に決め、中身が増えても大きさを変えない（入らない分は中身だけスクロール。見出しの行は動かない）。
 // large なら、幅も高さも窓の 90% に決める（大きな絵の上で操作するダイアログ。width・height より先）。
@@ -24,6 +24,7 @@ export function Dialog({
   width,
   large = false,
   docked = false,
+  headless = false,
   onClose,
   children,
 }: {
@@ -33,6 +34,7 @@ export function Dialog({
   height?: number // ダイアログの高さ（px）
   large?: boolean // 幅も高さも窓の 90% にする
   docked?: boolean // 窓の右の端に寄せ、ほかの操作を止めない
+  headless?: boolean // 見出しの行を描かない
   width?: number // ダイアログの幅（px。無ければ 360。画面に収まらなければ画面の幅）
   onClose: () => void
   children: ReactNode
@@ -117,13 +119,15 @@ export function Dialog({
               }
         }
       >
-        <div className={styles.head}>
-          <h2 className={styles.title}>
-            <EmojiText text={title} />
-          </h2>
-          {aside}
-          {actions && <div className={styles.headActions}>{actions}</div>}
-        </div>
+        {headless ? null : (
+          <div className={styles.head}>
+            <h2 className={styles.title}>
+              <EmojiText text={title} />
+            </h2>
+            {aside}
+            {actions && <div className={styles.headActions}>{actions}</div>}
+          </div>
+        )}
         <div className={styles.content}>{children}</div>
       </div>
     </dialog>
