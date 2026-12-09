@@ -474,7 +474,7 @@ function useOpenPlace(mail: Mail): { choices: OpenChoices; run: (choice: OpenCho
 // 手紙の行の並び（行のアンカーの物を、並びのスクロールで見せる）
 function RowsList({ children }: { children: ReactNode }) {
   return (
-    <ul ref={useAnchorsScroll()} className={styles.rows}>
+    <ul ref={useAnchorsScroll(kit.name("mailbox-rows"))} className={styles.rows}>
       {children}
     </ul>
   )

@@ -85,6 +85,33 @@ test("コントロールセンターの中の書庫の物の無い所を囲む�
   await expect(page.getByRole("button", { name: "伝言を開く" })).toContainText("書庫のここ")
 })
 
+test("書庫で囲んで付けた伝言の吹き出しは、ほかのフォルダを開くと消え、元のフォルダに戻ると出る", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  await joinedAiAuth()
+  await openLibraryScreen(page)
+  // どのフォルダを開いても残る、場所の並びの右の空いた所を囲む（区画は書庫のビュー）
+  const path = (await page.getByRole("navigation", { name: "場所" }).boundingBox())!
+  const empty = { x: path.x + path.width - 30, y: path.y + path.height / 2 - 4 }
+  await pickBird(page, empty)
+  await drag(page, empty, { x: empty.x + 8, y: empty.y + 8 })
+  await noteText(tellStand(page)).fill("書庫のここ")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  const records = await storedRecords<{ about: { kind: string; id: string } }>(
+    page.request,
+    "@matomezu/base:screen-record",
+  )
+  expect(records.map(r => r.about)).toEqual([{ kind: "screen", id: "@matomezu/base:library-screen" }])
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toContainText("書庫のここ")
+  const tree = page.getByRole("navigation", { name: "フォルダ" })
+  await tree.getByRole("button", { name: "ゴミ箱", exact: true }).click()
+  await expect(page.getByRole("navigation", { name: "場所" })).toContainText("ゴミ箱")
+  await expect(bubble).toHaveCount(0)
+  await tree.getByRole("button", { name: "書庫", exact: true }).click()
+  await expect(bubble).toContainText("書庫のここ")
+})
+
 test("高さを決めたダイアログの中身を囲んで付けた伝言の吹き出しは、中身をスクロールすると一緒に動く", async ({
   page,
 }) => {

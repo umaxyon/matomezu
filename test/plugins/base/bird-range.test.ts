@@ -99,6 +99,8 @@ test.each([
   ["id が違う", { kind: "folder", id: "f1" }, { kind: "folder", id: "f2" }, false],
   ["kind が違う", { kind: "folder", id: "f1" }, { kind: "book", id: "f1" }, false],
   ["片方だけ中身を持たない", NO_CONTENT, { kind: "folder", id: "f1" }, false],
-] as const)("中身の鍵を比べる: %s", (_name, a, b, same) => {
+  ["同じページの同じ item", { kind: "item", id: "i1", page: "p1" }, { kind: "item", id: "i1", page: "p1" }, true],
+  ["ページが違う item", { kind: "item", id: "i1", page: "p1" }, { kind: "item", id: "i1", page: "p2" }, false],
+] as const)("表示対象を比べる: %s", (_name, a, b, same) => {
   expect(sameContent(a, b)).toBe(same)
 })

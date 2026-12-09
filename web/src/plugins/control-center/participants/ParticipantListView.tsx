@@ -61,7 +61,7 @@ export function ParticipantListView() {
       return r
     }
   }, [anchor])
-  const rowsScroll = useAnchorsScroll() // 行のアンカーの物を、並びのスクロールで見せる
+  const rowsScroll = useAnchorsScroll(kit.name("participant-rows")) // 行のアンカーの物を、並びのスクロールで見せる（並びは画面区画）
   const picked = usePluginState(kit, PICKED)
   const setPicked = useSetPluginState(kit, PICKED)
   const isPicked = (kind: string, id: string) => picked !== NO_STATE && picked.kind === kind && picked.id === id

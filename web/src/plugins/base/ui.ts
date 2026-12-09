@@ -336,6 +336,7 @@ export {
   useAnchorsScroll,
   useAnchorTextRef,
   useRevealable,
+  useScreenRegionRef,
   useStandAway,
 } from "./stand/ui"
 export { usePlacesOnRelease } from "./toolbox/ui"

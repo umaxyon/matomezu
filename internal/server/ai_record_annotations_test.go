@@ -119,3 +119,31 @@ func TestAwaitedWhereNamesTheRecords(t *testing.T) {
 		}
 	}
 }
+
+// AI に見せる鳥レンジの表示対象には名前を添える: レコードは一覧の題、ページの中の物はページの名前（引けなければ添えない）。鳥レンジの無い物は変えない
+func TestShownNamedAddsNames(t *testing.T) {
+	t.Parallel()
+	hub, _ := hubAt(t, filepath.Join(t.TempDir(), "data.db"))
+	c := hub.Join("")
+	if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
+		step("@matomezu/taskboard:project-add", `{"name":"P","prefix":"P-"}`, nil, "p1"),
+		step("@matomezu/taskboard:ticket-add", `{"project":"p1","name":"widget","lane":"unsorted"}`, nil, "t1"),
+	}, Client: c.id, Seq: 1}); err != nil || !done.OK {
+		t.Fatalf("ticket = %+v, %v", done, err)
+	}
+	ranged := func(content string) json.RawMessage {
+		return json.RawMessage(`{"id":"a","anchors":[{"regions":["screen:x"],"x":0,"y":0,"w":1,"h":1,"content":` + content + `}]}`)
+	}
+	if got := string(hub.shownNamed(ranged(`{"kind":"@matomezu/taskboard:ticket","id":"t1"}`))); !strings.Contains(got, `"name":"`) || !strings.Contains(got, "widget") {
+		t.Fatalf("record = %s", got)
+	}
+	for _, same := range []json.RawMessage{
+		ranged(`"none"`),
+		ranged(`{"kind":"item","id":"i1","page":"nowhere"}`),
+		json.RawMessage(`{"id":"a","anchors":["i1"]}`),
+	} {
+		if got := hub.shownNamed(same); string(got) != string(same) {
+			t.Fatalf("shownNamed(%s) = %s", same, got)
+		}
+	}
+}

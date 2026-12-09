@@ -111,7 +111,7 @@ interface Anchors {
   paper(): Element | undefined
   regionRef(name: string, about?: ScreenAbout): RegionRef // 画面区画を名乗る ref（about は画面を名乗る一番外の区画だけ。名前と about ごとに同じ関数）
   regions(): readonly HeldRegion[] // 描いている画面区画
-  setContent(name: string, about: ScreenAbout, content: BirdContent): void // 画面を名乗る区画が出している中身の鍵を差し替える（ref は替えない）
+  setContent(name: string, about: ScreenAbout, content: BirdContent): void // 画面を名乗る区画が見せている表示対象を差し替える（ref は替えない）
   subscribe(listener: () => void): () => void
   snapshot(): number // 変わるたびに増える数
 }
@@ -120,7 +120,7 @@ interface Anchors {
 export type RegionRef = (el: Element | null) => (() => void) | undefined
 const NO_REGION_REF: RegionRef = () => undefined
 
-// 描いている画面区画: 名前と要素と、画面を名乗る区画なら、その画面と今出している中身の鍵
+// 描いている画面区画: 名前と要素と、画面を名乗る区画なら、その画面と今見せている表示対象
 export interface HeldRegion {
   name: string
   el: Element
@@ -472,9 +472,12 @@ function useDrawnAnchors(): Anchors | undefined {
 }
 
 // 行の並びのような、アンカーを付けた物をスクロールで見せる要素に付ける ref。その要素を Revealable として名乗り、
-// 頼まれた id のアンカーの物を、その要素のスクロールで見える所へ動かす（中の物のスタンドは、見える所の外では隠れ、四角で囲んでも拾わない）
-export function useAnchorsScroll(): (el: Element | null) => void {
+// 頼まれた id のアンカーの物を、その要素のスクロールで見える所へ動かす（中の物のスタンドは、見える所の外では隠れ、四角で囲んでも拾わない）。
+// region を渡すと、その要素は region の名前の画面区画も名乗る（鳥の道具で囲んだ所が中身と一緒にスクロールする。名前は kit.name で頭を付け、版をまたいで変えない）
+export function useAnchorsScroll(region?: string): (el: Element | null) => (() => void) | undefined {
   const box = useRef<Element | null>(null)
+  const anchors = useDrawnAnchors()
+  const regionRef = region !== undefined ? anchors?.regionRef(region) : undefined
   const revealable = useRevealable({
     reveal: id =>
       box.current
@@ -485,8 +488,16 @@ export function useAnchorsScroll(): (el: Element | null) => void {
     (el: Element | null) => {
       box.current = el
       revealable(el)
+      if (!el || !regionRef) return undefined
+      // 外す関数を返すと、外すときに null で呼ばれないので、ここで外す
+      const leave = regionRef(el)
+      return () => {
+        leave?.()
+        box.current = null
+        revealable(null)
+      }
     },
-    [revealable],
+    [revealable, regionRef],
   )
 }
 
@@ -553,14 +564,14 @@ export function useScreenRegionRef(name: string): RegionRef {
 // 名前の決まり: スクリーンやダイアログの枠が名乗るなら、渡さずに about から作る（screen:<id>・dialog:<id>）。ほかのスクリーンの中にも描くビュー（書庫・郵便箱）は、
 // kit.name で頭を付けたビューの名前を渡し、どこに描いても同じ名前と about で名乗る（枠と同じ名前にすると、道具を使うスクリーンの中で同じ名前の区画が入れ子になり、囲んだ所を描けない）。
 // 囲んだ所は、四角を含む一番内の、画面を名乗る区画までで持つ
-// content は、その画面が今出している中身の鍵（変わっても ref は替えず、区画の持つ値だけを差し替える）
+// content は、その画面が今見せている表示対象（変わっても ref は替えず、区画の持つ値だけを差し替える）
 export function useScreenRootRegionRef(
   about: ScreenAbout,
   { name = aboutKey(about), content = NO_CONTENT }: { name?: string; content?: BirdContent } = {},
 ): RegionRef {
   const anchors = useDrawnAnchors()
-  const contentKey = typeof content === "string" ? content : `${content.kind}\n${content.id}`
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 中身の鍵は値（contentKey）で比べる
+  const contentKey = typeof content === "string" ? content : `${content.kind}\n${content.id}\n${content.page ?? ""}`
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 表示対象は値（contentKey）で比べる
   useLayoutEffect(() => anchors?.setContent(name, about, content), [anchors, name, about.kind, about.id, contentKey])
   return anchors?.regionRef(name, about) ?? NO_REGION_REF
 }
