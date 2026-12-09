@@ -2,7 +2,7 @@
 // 受け入れるは、ワークルームの名前・鳥・配色を決めるダイアログを開き、決めるとコントロールセンターの参加者リストに出る。断ると何も残さず、AI の次の呼び出しで断られたと分かる。
 // 受け入れのダイアログの［キャンセル］は要求を終え、AI はキャンセルされたと分かる
 import { aiAuth, expect, type Page, test } from "./fixtures"
-import { userPerform } from "./helpers/ai"
+import { joinParticipant, userPerform } from "./helpers/ai"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { storedParticipantCalls, storedRecords, storedRecordTable } from "./helpers/stored"
 import { openFirstBook } from "./helpers/url"
@@ -519,4 +519,34 @@ test("参加者リストの鳥を押すと、行を選ばずに鳥の配色を�
       await storedRecordTable<{ name: string; palette?: string }>(page.request, "@matomezu/base:workroom"),
     ).find(r => r.name === "あいう")?.palette
   await expect.poll(palette).toBe("ramune")
+})
+
+test("起こす通り道の無い AI に知らせが溜まると、鳥の右下に数の丸が出て、乗せると最後の行でも窓の中に吹き出しが出る。AI が呼ぶと渡って消える", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const sender = await joinParticipant(page, "おくりて")
+  const receiver = await joinParticipant(page, "うけて", { aiUi: "desktop" })
+  for (const text of ["one", "two", "three"]) {
+    const sent = await page.request.post("/api/ai/message", { headers: sender.headers, data: { to: "うけて", text } })
+    expect(await sent.json()).toMatchObject({ ok: true })
+  }
+  await pickFromMenu(page, "コントロールセンター")
+  const row = page.locator("[data-workroom]", { hasText: "うけて" })
+  const badge = row.getByText("3", { exact: true })
+  await badge.hover()
+  const tip = row.getByText("AI のアプリに声をかけてください")
+  await expect(tip).toBeVisible()
+  // 参加者リストの枠に切られず、吹き出しそのものが見えている
+  const box = await tip.boundingBox()
+  expect(box).not.toBeNull()
+  if (box) {
+    const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.textContent ?? "", {
+      x: box.x + box.width / 2,
+      y: box.y + box.height / 2,
+    })
+    expect(hit).toContain("AI のアプリに声をかけてください")
+  }
+  await page.request.get("/api/ai/books", { headers: receiver.headers })
+  await expect(badge).toHaveCount(0)
 })

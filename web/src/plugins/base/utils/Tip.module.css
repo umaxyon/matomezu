@@ -30,8 +30,8 @@
   visibility: hidden;
   pointer-events: none;
 }
-.tip:hover .bubble,
-.tip:has(:focus-visible) .bubble {
+.tip:hover > .bubble,
+.tip:has(:focus-visible) > .bubble {
   visibility: visible;
 }
 /* 題に添えるキー */
@@ -86,4 +86,13 @@
 .tip[data-align="start"] .bubble::before {
   right: auto;
   left: 9px;
+}
+/* 吹き出しの中に入れた吹き出しは、乗せた方だけを出す（中の物に乗せたら外の物は隠す。外の物に乗せても中の物は出さない） */
+.tip:has(.tip:hover) > .bubble {
+  visibility: hidden;
+}
+/* 窓に固定した位置に出す（置き場は乗せたときに Tip が style で決める）。箱に切られないので、行を省かずに出す */
+.bubble[data-unclipped="true"] {
+  position: fixed;
+  max-width: none;
 }

@@ -51,6 +51,10 @@ export const CONTROL_CENTER_MESSAGES = defineMessages({
   "Environment:": { en: "Environment:", ja: "os:" },
   "Interface:": { en: "Interface:", ja: "インターフェース:" },
   "No movement for {minutes} min": { en: "No movement for {minutes} min", ja: "{minutes}分動きなし" },
+  "Notices not delivered: {count}": { en: "Notices not delivered: {count}", ja: "届いていない知らせ {count} 件" },
+  "Talk to the AI in its terminal": { en: "Talk to the AI in its terminal", ja: "AI のターミナルに声をかけてください" },
+  "Talk to the AI in its app": { en: "Talk to the AI in its app", ja: "AI のアプリに声をかけてください" },
+  "Talk to the AI": { en: "Talk to the AI", ja: "AI に声をかけてください" },
   "matomezu update, AI session restart needed": {
     en: "matomezu update\nAI session restart needed",
     ja: "matomezu更新\n要AIセッション再起動",
