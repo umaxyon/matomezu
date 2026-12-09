@@ -26,19 +26,12 @@ interface Piece {
   left: number
 }
 
-// 要素 el が見えている所（ビュー view の中で el を囲む物で切られずに見える所。own なら el 自身が中の字を切る所も重ねる）と box の重なり。el が見えなければ null
-function seenBox(el: Element, view: Element, box: ScreenBox, own = false): ScreenBox | null {
-  if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return null
-  const at = seenBoxIn(el, view, own)
-  if (!at) return null
-  const seen = {
-    left: Math.max(box.left, at.left),
-    top: Math.max(box.top, at.top),
-    right: Math.min(box.right, at.right),
-    bottom: Math.min(box.bottom, at.bottom),
-  }
-  return seen.left < seen.right && seen.top < seen.bottom ? seen : null
-}
+// 要素 el の、四角 box の中で見えている所（visibility・opacity で隠れず、囲む物で切られずに見える所。own なら el 自身が中の字を切る所も重ねる。
+// 見えなければ null）
+const seenPartOf = (el: Element, view: Element, box: ScreenBox, own = false): ScreenBox | null =>
+  el.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+    ? seenBoxIn(el, view, { own, within: box })
+    : null
 
 // 字の要素 node が四角 box にかかるか
 function textHits(node: Text, box: ScreenBox): boolean {
@@ -86,7 +79,7 @@ export function textInBox(view: Element, box: ScreenBox): string {
       // 書く所（textarea）の中の字は、値として拾う
       const parent = n.parentElement
       if (n.data.trim() === "" || !parent || parent instanceof HTMLTextAreaElement || !textHits(n, box)) continue
-      const seen = seenBox(parent, view, box, true)
+      const seen = seenPartOf(parent, view, box, true)
       if (seen) pieces.push(...piecesOfText(n, seen))
       continue
     }
@@ -94,7 +87,7 @@ export function textInBox(view: Element, box: ScreenBox): string {
     if (value === null || value.trim() === "") continue
     const el = n as Element
     const r = el.getBoundingClientRect()
-    const seen = hits(r, box) ? seenBox(el, view, box) : null
+    const seen = hits(r, box) ? seenPartOf(el, view, box) : null
     if (seen && hits(r, seen)) pieces.push({ text: value, top: r.top, left: r.left })
   }
   pieces.sort((a, b) => (Math.abs(a.top - b.top) < 4 ? a.left - b.left : a.top - b.top))
