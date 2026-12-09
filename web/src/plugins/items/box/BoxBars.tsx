@@ -196,7 +196,7 @@ export function BlockBar({
           {...{ [BOX_BAR_ATTR]: "" }}
           {...keepFocus}
         >
-          {decorate.enabled && <RichBar target={target} className={styles.rich} />}
+          {decorate.enabled && <RichBar target={target} plate={false} />}
           <Choice
             label={t("Horizontal align")}
             value={block.align}
