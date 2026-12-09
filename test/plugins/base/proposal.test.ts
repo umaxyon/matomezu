@@ -310,7 +310,7 @@ test("利用者が消すと、反映していない提案だけが removed（cau
 })
 
 test("参加した AI に、そのワークルームが送り、反映も失敗もしていない変更提案郵便を添える。ほかのワークルームの物・反映した物・手紙は添えない", () => {
-  const sender = (workroom: string) => ({ sender: { participant: "p", workroom, bird: "inko" as const } })
+  const sender = (workroom: string) => ({ sender: { participant: "p", workroom } })
   const records = {
     [MAIL.id]: {
       m1: { ...mailRecord("m1", 1, PROPOSAL, proposalProps("b1")), ...sender("w1") },
