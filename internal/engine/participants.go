@@ -220,9 +220,9 @@ func (e *Engine) WorkroomMergeNudge(workroom string, facts StallFacts, branch Br
 	return got.Nudge, got.Notice, got.Plugin, got.Work, nil
 }
 
-// WorkroomStartNudge は、ターンを終えようとするワークルーム workroom の参加者に、今の作業を続けるよう促すか（促すなら、その AI に渡す文 notice と、
+// WorkroomGoOnNudge は、ターンを終えようとするワークルーム workroom の参加者に、今の作業を続けるよう促すか（促すなら、その AI に渡す文 notice と、
 // 文を書いたプラグイン plugin と、促した作業のレコード work）。作業はレコードから決まるので、レコードを引く口 src を渡す
-func (e *Engine) WorkroomStartNudge(workroom string, facts StallFacts, src Source) (nudge bool, notice, plugin string, work *WorkKey, err error) {
+func (e *Engine) WorkroomGoOnNudge(workroom string, facts StallFacts, src Source) (nudge bool, notice, plugin string, work *WorkKey, err error) {
 	f, err := json.Marshal(facts)
 	if err != nil {
 		return false, "", "", nil, err
@@ -236,7 +236,7 @@ func (e *Engine) WorkroomStartNudge(workroom string, facts StallFacts, src Sourc
 		Plugin string   `json:"plugin"`
 		Work   *WorkKey `json:"work"`
 	}
-	if err := json.Unmarshal([]byte(e.startNudge(workroom, string(f))), &got); err != nil {
+	if err := json.Unmarshal([]byte(e.goOnNudge(workroom, string(f))), &got); err != nil {
 		return false, "", "", nil, err
 	}
 	return got.Nudge, got.Notice, got.Plugin, got.Work, nil

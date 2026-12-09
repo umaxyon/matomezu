@@ -246,7 +246,7 @@ func TestMergeNudgeIsToldOncePerHeadAndWork(t *testing.T) {
 			t.Fatalf("ticket-add = %d %s", code, got)
 		}
 		lines()
-		// 今の作業を続けるよう促すまでは、マージを催促しない（TestStartNudgeIsGivenOncePerWork）
+		// 今の作業を続けるよう促すまでは、マージを催促しない（TestGoOnNudgeIsGivenOncePerWork）
 		if got, err := hub.TurnEndDue("SA"); err != nil || got == "" {
 			t.Fatalf("no nudge to go on: %q %v", got, err)
 		}
@@ -279,7 +279,7 @@ func TestMergeNudgeIsToldOncePerHeadAndWork(t *testing.T) {
 
 // 作業中で利用者を待っていない AI がターンを終えようとすると、ターンの終わりのフックへの答え（TurnEndDue）で、作業ごとに 1 度だけ今の作業を続けるよう促す。
 // 促したら停滞の知らせを重ねない。促すまでは、その作業にマージを催促しない
-func TestStartNudgeIsGivenOncePerWork(t *testing.T) {
+func TestGoOnNudgeIsGivenOncePerWork(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
 	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
