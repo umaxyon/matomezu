@@ -696,7 +696,7 @@ test("ワークルームの枠の履歴に、そのワークルームが問う�
   // 行の真ん中には郵便とチケットの番号のボタンがあるので、左上を押す
   await page
     .locator(`[data-workroom="${room}"]`)
-    .getByRole("button", { name: "たずね" })
+    .getByRole("button", { name: "たずね", exact: true })
     .click({ position: { x: 4, y: 4 } })
   await expect(page.locator("[data-workroom-panel]")).toBeVisible()
   const history = page.locator('[data-column="history"]')
