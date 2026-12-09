@@ -43,6 +43,7 @@ import {
   DATASET_SHEET_PASTE,
   DATASET_SHEET_REPLACE,
   DATASET_SHEET_SELECT,
+  DATASET_SHEET_SETTLE,
   DATASET_SHEET_TYPE,
   NO_ADDED,
   type SheetState,
@@ -146,6 +147,7 @@ function Sheet({
   const openMenu = useContextMenu(DATASET_ROW_CONTEXT)
   const select = useCommand(DATASET_SHEET_SELECT.id)
   const type = useCommand(DATASET_SHEET_TYPE.id)
+  const settleCell = useCommand(DATASET_SHEET_SETTLE.id)
   const pasteCells = useCommand(DATASET_SHEET_PASTE.id)
   const enter = useCommand(DATASET_SHEET_EDIT.id)
   const menu = useRef(openMenu)
@@ -234,6 +236,7 @@ function Sheet({
         value={entered === "none" ? "" : text}
         onChange={e => type.run({ text: e.target.value })}
         onPaste={writable ? paste : undefined}
+        onBlur={() => settleCell.run()}
       />
     </div>
   )

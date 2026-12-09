@@ -43,6 +43,7 @@ export {
   type DATASET_SHEET_REPLACE,
   type DATASET_SHEET_RIGHT,
   type DATASET_SHEET_SELECT,
+  type DATASET_SHEET_SETTLE,
   type DATASET_SHEET_TYPE,
   type DATASET_SHEET_UP,
 } from "./sheet"

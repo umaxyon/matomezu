@@ -42,6 +42,7 @@ import {
   type DATASET_SHEET_REPLACE,
   type DATASET_SHEET_RIGHT,
   type DATASET_SHEET_SELECT,
+  type DATASET_SHEET_SETTLE,
   type DATASET_SHEET_TYPE,
   type DATASET_SHEET_UP,
   DATASETS,
@@ -113,6 +114,7 @@ declare module "../../../core/catalog" {
     "@matomezu/data:sheet-cancel": typeof DATASET_SHEET_CANCEL
     "@matomezu/data:sheet-type": typeof DATASET_SHEET_TYPE
     "@matomezu/data:sheet-replace": typeof DATASET_SHEET_REPLACE
+    "@matomezu/data:sheet-settle": typeof DATASET_SHEET_SETTLE
     "@matomezu/data:sheet-select": typeof DATASET_SHEET_SELECT
     "@matomezu/data:sheet-paste": typeof DATASET_SHEET_PASTE
     "@matomezu/data:sheet-row-add-above": typeof DATASET_ROW_ADD_ABOVE
