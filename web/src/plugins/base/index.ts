@@ -12,6 +12,7 @@ import {
   ANSWER_SHEET_WITHDRAW,
   ANSWERING_BINDER,
   FOLLOW_FIX_REQUEST,
+  FOLLOW_FIX_SEEN,
   INBOX_QUESTION,
   QUESTION_BY_AI,
   QUESTION_MAIL,
@@ -536,6 +537,15 @@ export {
 } from "./markdown"
 // 拡張ポイントに書き足した物の型（定義を書くプラグインが使う。追加プラグインには matomezu から出す）
 export { itemMinimapMarks, type MinimapMark, NOT_DRAWN } from "./minimap"
+export {
+  OUTLINE_FORMS,
+  OUTLINE_RULES,
+  type Outline,
+  type OutlineForm,
+  type OutlineRule,
+  outlineMinimapMark,
+  outlineTextInset,
+} from "./outline"
 export type { PageProblem } from "./pages"
 export {
   AI_WRITTEN,
@@ -977,6 +987,7 @@ export const BASE = defineBuiltin(
       FOLLOW_CLOSE_REQUEST_SETTLED,
       FOLLOW_MAILBOX_LIMIT,
       FOLLOW_FIX_REQUEST,
+      FOLLOW_FIX_SEEN,
     ],
     mails: [MAIL_LETTER, MAIL_PROPOSAL, QUESTION_MAIL, CLOSE_REQUEST_MAIL, WAIT_NUDGE_MAIL],
     subjects: [

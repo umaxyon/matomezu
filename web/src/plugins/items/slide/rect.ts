@@ -194,6 +194,13 @@ export function pointsOnPaper(rect: Rect, rotation: number, points: readonly Poi
   })
 }
 
+// 紙の上の点 at を、角度 rotation の枠 rect の中の割合にする（pointsOnPaper の逆。枠の外なら 0〜1 の外）
+export function fractionIn(rect: Rect, rotation: number, at: Point): Point {
+  const c = centerOf(rect)
+  const t = turn({ x: at.x - c.x, y: at.y - c.y }, -rotation)
+  return { x: rect.w > 0 ? t.x / rect.w + 0.5 : 0.5, y: rect.h > 0 ? t.y / rect.h + 0.5 : 0.5 }
+}
+
 // 点 to を、点 from から見て 45 度ずつの向きに丸める（長さは保つ。水平・垂直・斜め）
 export function snappedTo45(from: Point, to: Point): Point {
   const dx = to.x - from.x
