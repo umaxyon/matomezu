@@ -18,6 +18,7 @@ export {
   artUiOf,
   artView,
   BirdFaceView,
+  BirdPalettePicks,
   BirdWalk,
   BlocksView,
   BOOK_SCREEN,

@@ -13,6 +13,7 @@ import { createMatomezu } from "../../../web/src/store/create"
 import { defineDialog } from "../../../web/src/store/dialogs"
 import { pluginKit } from "../../../web/src/store/kit"
 import { definePlugin } from "../../../web/src/store/plugin"
+import { DialogViewScope } from "../../../web/src/ui/dialog-view-scope"
 import { definePluginUi } from "../../../web/src/ui/plugin"
 import { usePluginState, useSetPluginState } from "../../../web/src/ui/plugin-state-hooks"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
@@ -93,6 +94,26 @@ test("ダイアログに結んだビューの外で Dialog を描くと E137 で
   } finally {
     console.error = quiet
   }
+})
+
+test("headless の Dialog は見出しの行を描かず、title はダイアログの読み上げの名前になる", () => {
+  const instance = createMatomezu({ controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja", plugins: BUILTIN_UI })
+  const draw = (headless: boolean) =>
+    render(
+      <MatomezuProvider instance={instance} layout={DEFAULT_LAYOUT}>
+        <DialogViewScope>
+          <Dialog title="終局" headless={headless} onClose={() => {}}>
+            <span>盤</span>
+          </Dialog>
+        </DialogViewScope>
+      </MatomezuProvider>,
+    )
+  draw(true)
+  expect(screen.getByRole("dialog", { name: "終局", hidden: true })).toBeTruthy()
+  expect(screen.queryByRole("heading", { hidden: true })).toBeNull()
+  cleanup()
+  draw(false)
+  expect(screen.getByRole("heading", { name: "終局", hidden: true })).toBeTruthy()
 })
 
 test("ステージから開いたダイアログは、そのステージを並べているスクリーンの範囲のプラグイン状態を読み書きする", () => {
