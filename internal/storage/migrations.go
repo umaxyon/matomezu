@@ -318,6 +318,8 @@ var migrations = []string{
 		body TEXT NOT NULL,
 		updated_at TEXT NOT NULL
 	);`,
+	// 郵便の送り手から、送ったときの鳥と配色を外す（Go の移し替え。migrate_mail_sender_bird.go）
+	`SELECT 1;`,
 }
 
 // goMigrations は、SQL だけでは書けない移し替え（JSON の中をたどる物）。鍵は migrations の番号（0 から）で、その SQL を行ったあと、同じトランザクションの中で行う
@@ -369,6 +371,7 @@ var goMigrations = map[int]func(tx *sql.Tx) error{
 	70: addProjectGlossaries,
 	71: dropGoneTargets,
 	72: chartsToDatasets,
+	74: dropMailSenderBird,
 }
 
 // DataVersion は、この matomezu が書くデータの形の番号（移し替えの数）

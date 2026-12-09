@@ -1,6 +1,6 @@
-// 吹き出しの尾（callout-tail.ts の calloutTail）: 先にいちばん近い辺に付け根を置き、付け根は本体の中へ閉じる
+// 吹き出しの尾（callout-tail.ts の calloutTail）: 先にいちばん近い辺に付け根を置き、付け根は本体の中へ閉じる。tailMaskRegion は尾の先まで線を描ける範囲
 import { expect, test } from "bun:test"
-import { calloutTail } from "../../../../web/src/plugins/items/slide/callout-tail"
+import { calloutTail, tailMaskRegion } from "../../../../web/src/plugins/items/slide/callout-tail"
 
 const SIZE = { w: 200, h: 80 }
 
@@ -27,4 +27,10 @@ test("付け根は辺の端から corner だけ空ける（角丸の丸みに掛
   // 左下の外は、縦横の比で下の辺。付け根の中心は端から corner + 幅の半分
   expect(corner[1]).toEqual({ x: 10, y: 80 })
   expect(corner[4]).toEqual({ x: 30, y: 80 })
+})
+
+test("線を分ける範囲は、本体の何倍も遠くへ伸ばした尾の先まで囲み、線の太さの分だけ広げる", () => {
+  const points = calloutTail(SIZE, { x: -1000, y: 300 }, 20, 10, 12)
+  expect(tailMaskRegion(SIZE, points, 2)).toEqual({ x: -1005, y: -5, width: 1210, height: 310 })
+  expect(tailMaskRegion(SIZE, [], 1)).toEqual({ x: -3, y: -3, width: 206, height: 86 })
 })

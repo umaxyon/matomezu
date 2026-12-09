@@ -147,7 +147,7 @@ test("ワークルームからの、利用者の答えを待つ郵便（答え�
     mail: QUESTION_MAIL.id,
     from: room,
     senderKind: "ai",
-    sender: { participant: "p", workroom: room, bird: "inko" },
+    sender: { participant: "p", workroom: room },
     sentAt: NOW,
     order: 1,
     to: { book: "b1" },

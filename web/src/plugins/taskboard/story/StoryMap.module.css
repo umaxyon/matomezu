@@ -166,10 +166,21 @@
   border-left: 1px solid var(--skin-border);
   overflow-y: auto;
 }
+/* 上の帯: 左に番号、右に期限・様子のラベル・［終了させる］（狭ければ右の物を折り返す） */
 .sideHead {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
+}
+.sideHeadEnd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
 }
 .sideLabel {
   font-size: 13px;
@@ -238,12 +249,37 @@
   min-height: 180px;
   resize: vertical;
 }
-/* ストーリー名のラベル（そのままの文字で、長い名前は折り返す） */
+/* ストーリー名: 見出しか入力Form と、右に鉛筆 */
+.sideName {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+/* ストーリー名の見出し（そのままの文字で、長い名前は折り返す） */
 .sideNameView {
-  font-size: 13px;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
   color: var(--skin-text);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+/* ストーリー名の入力Form: 見出しと同じ字の大きさ */
+.sideName > .sideNameInput {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 8px;
+  font-size: 18px;
+  font-weight: 600;
+}
+/* 本文: 小見出しと、その下のラベルか入力Form */
+.sideSection {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 /* 本文のラベル（Markdown として描く） */
 .sideBodyView {
@@ -264,6 +300,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  font-size: 12px;
 }
 .duePicker {
   position: relative;
@@ -283,22 +320,31 @@
 .dueDate {
   font-variant-numeric: tabular-nums;
 }
-/* 進捗: 上に完了の数、下に円グラフとレーンごとの行 */
+/* 進捗: 上に小見出しと完了の数、下に円グラフとレーンごとの行（枠が狭ければ行は円の下） */
 .progress {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  container-type: inline-size;
   font-size: 12px;
   color: var(--skin-text-muted);
 }
-.progressHead {
-  display: flex;
-  justify-content: space-between;
+.progressCount {
+  font-weight: 400;
 }
 .progressBody {
   display: flex;
   align-items: flex-start;
   gap: 12px;
+}
+@container (max-width: 279px) {
+  .progressBody {
+    flex-direction: column;
+    align-items: center;
+  }
+  .progressBody .legend {
+    align-self: stretch;
+  }
 }
 .pie {
   flex: none;

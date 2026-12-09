@@ -209,3 +209,14 @@ test("下の段の郵便箱から別のブックを開き、郵便箱を閉じ�
     page.getByRole("button", { name: "プロジェクト", exact: true }).filter({ visible: true }).first(),
   ).toHaveAttribute("aria-pressed", "true")
 })
+
+test("「画面を分割」では、下の段のスクリーンの上の縁に境目の線を引き、上の段には引かない", async ({ page }) => {
+  await openFirstBook(page)
+  await (await fromMenu(page, "画面を分割")).click()
+  const lower = page.locator('section [data-row="true"]')
+  await expect(lower).toHaveAttribute("data-below", "true")
+  await expect(page.locator(BOOK)).toHaveAttribute("data-below", "false")
+  const borderTop = (sel: string) => page.locator(sel).evaluate(e => getComputedStyle(e).borderTopWidth)
+  expect(await borderTop('section [data-row="true"]')).toBe("1px")
+  expect(await borderTop(BOOK)).toBe("0px")
+})

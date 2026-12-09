@@ -77,14 +77,6 @@
   overflow: hidden;
   cursor: text;
 }
-/* 書き換えている文字枠の上の装飾のボックス（枠の左上の上に出す） */
-.editorBar {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform: translateY(calc(-100% - 4px));
-  white-space: nowrap;
-}
 /* ドラッグ枠の四角 */
 .dragFrame {
   position: absolute;

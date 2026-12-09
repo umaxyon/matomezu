@@ -384,6 +384,7 @@ function BookScreenView({
       data-current={current}
       data-shown={shown}
       data-row={inRow}
+      data-below={row !== null && row.index > 0}
       data-in={entered}
       data-late={waits}
       data-over={over}
@@ -504,6 +505,7 @@ function PlainScreenView({
       data-in={entered}
       data-top={top}
       data-row={at !== null}
+      data-below={at !== null && at.index > 0}
       data-late={waits}
       data-out={out !== null}
       data-closed={closed !== undefined}

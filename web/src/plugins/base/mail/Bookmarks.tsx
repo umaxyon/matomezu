@@ -8,7 +8,7 @@ import { LETTER_ICON } from "../bookmarks/letter-icon"
 import { type Bookmark, useShowBookmarks } from "../bookmarks/ui"
 import { kit } from "../kit"
 import { BirdFaceView } from "../participant/BirdFaceView"
-import { useParticipants } from "../participant/hooks"
+import { useParticipants, useWorkrooms } from "../participant/hooks"
 import { mailBookmarksOf } from "./bookmark-display"
 import { useMailbox, useMailboxScreen } from "./hooks"
 import { shownOf } from "./shown"
@@ -18,12 +18,14 @@ export function MailBookmarks() {
   const catalog = useCoreCatalog()
   const mailbox = useMailbox()
   const participants = useParticipants()
+  const workrooms = useWorkrooms()
   const { show } = useMailboxScreen()
   const bookmarks = useMemo(
     (): Bookmark[] =>
       mailBookmarksOf(
         mailbox.filter(m => !m.seenAt),
         participants,
+        workrooms,
       ).map(({ mail, bird, tone, color, ink }) => ({
         key: mail.id,
         at: mail.sentAt,
@@ -33,7 +35,7 @@ export function MailBookmarks() {
         ...(color ? { color, ink } : {}),
         open: () => show(mail.id),
       })),
-    [mailbox, participants, catalog, t, show],
+    [mailbox, participants, workrooms, catalog, t, show],
   )
   const openRest = useCallback(() => show(), [show])
   useShowBookmarks(bookmarks, openRest)

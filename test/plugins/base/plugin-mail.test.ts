@@ -187,7 +187,7 @@ const JOINED = {
   },
 } as Records
 const IN_R1: Actor = { kind: "ai", workroom: { id: "r1" } }
-const mark = { participant: "p1", workroom: "r1", bird: "suzume" } as const
+const mark = { participant: "p1", workroom: "r1" } as const
 
 test("レコードが対象でも書庫が対象でも、参加している AI の送り手の印が付き、上限で消える変更提案郵便の AI 編集チケットは郵便の種類で直す", () => {
   const proposal = stored("m0", "@matomezu/base:proposal", 1, {

@@ -42,9 +42,9 @@
   left: 100%;
   top: 0;
   box-sizing: border-box;
-  width: calc(18px / var(--paper-zoom));
-  height: calc(18px / var(--paper-zoom));
-  margin: calc(-24px / var(--paper-zoom)) 0 0 calc(6px / var(--paper-zoom));
+  width: calc(var(--turn-grip-size) / var(--paper-zoom));
+  height: calc(var(--turn-grip-size) / var(--paper-zoom));
+  margin: calc(-1 * var(--turn-grip-rise) / var(--paper-zoom)) 0 0 calc(var(--turn-grip-gap) / var(--paper-zoom));
   display: grid;
   place-items: center;
   border: calc(1.5px / var(--paper-zoom)) solid var(--skin-accent);
@@ -64,33 +64,35 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-/* バーの下の余白: 枠の右上の外にある回すつまみの高さの分だけバーを上へ上げる（余白はポインタを通す） */
+/* バーの箱: 回したつまみがバーの下に入るときだけ、その分の余白を下に空ける（--grip-room。余白はポインタを通す） */
 .barBox {
-  padding-bottom: 20px;
+  padding-bottom: var(--grip-room, 0px);
   pointer-events: none;
 }
-/* バー: スタンドの中に立ち、画面の上で一定の大きさ */
+/* バー: スタンドの中に立ち、画面の上で一定の大きさ。文字のバー（base の RichBar）と同じ色つきの小さな板 */
 .bar {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px;
+  gap: 3px;
+  padding: 2px 4px;
   white-space: nowrap;
   border: 1px solid var(--skin-border);
-  border-radius: 8px;
-  background: var(--skin-surface-raised);
-  box-shadow: var(--skin-shadow-2);
-  font-size: 12px;
+  border-radius: 6px;
+  background: var(--skin-btn);
+  font-size: 11px;
   color: var(--skin-text);
   pointer-events: auto;
 }
+/* 絵のボタン */
 .button {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 3px;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: 4px;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -107,41 +109,47 @@
   background: color-mix(in srgb, var(--skin-accent) 30%, transparent);
   border-color: var(--skin-accent);
 }
-.button svg {
+/* 絵（太さの絵は線ごとに太さを持つので、ボタンの絵だけ太さをそろえる） */
+.button svg,
+.numberField svg {
   width: 14px;
   height: 14px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.button svg {
+  stroke-width: 1.8;
+}
+/* 絵と数字の入力（角度・太さ） */
 .numberField {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 0 6px;
+  gap: 2px;
 }
 .numberField input {
-  width: 52px;
-  padding: 3px 4px;
+  box-sizing: border-box;
+  width: 34px;
+  height: 18px;
+  padding: 0 3px;
   border: 1px solid var(--skin-border);
-  border-radius: 4px;
+  border-radius: 3px;
   background: var(--skin-surface-muted);
   color: inherit;
   font: inherit;
+  text-align: right;
 }
 .divider {
   align-self: stretch;
   width: 1px;
-  margin: 2px 2px;
+  margin: 3px 2px;
   background: var(--skin-border);
 }
 .field {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 0 6px;
+  gap: 1px;
 }
 
 /* 複数を選んだときの、全体を囲む点線の枠。縁（太さ 10px の押せる帯）を押してドラッグすると、選んだ物を一緒に動かす */
