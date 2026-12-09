@@ -30,6 +30,7 @@ export const SLIDE_PRESENTATION = kit.definePresentation({
 
 const SLIDE_ITEMS = [
   "@matomezu/slide:slide-text",
+  "@matomezu/slide:slide-callout",
   "@matomezu/slide:slide-free-line",
   "@matomezu/slide:slide-line",
   "@matomezu/slide:slide-ellipse",

@@ -3,6 +3,7 @@ import { defineMessages } from "matomezu"
 
 export const EX2_MESSAGES = defineMessages({
   flow: { en: "Flow", ja: "フロー" },
+  kite: { en: "Kite", ja: "凧" },
   decision: { en: "Decision", ja: "判断" },
   addDecision: { en: "Add decision", ja: "判断の追加" },
   editDecision: { en: "Edit decision", ja: "判断の編集" },

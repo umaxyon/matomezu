@@ -101,9 +101,13 @@ function allowing(catalog: CoreCatalog): CoreCatalog {
   return { ...catalog, controlCenters: new Map([[center.id, { ...center, actions }]]) }
 }
 
+// send が使う台帳と土台の状態は、組むのが重いので 1 回だけ組む（1 つのテストで何度も send を呼ぶ）
+let sendBase: { catalog: CoreCatalog; state: ReturnType<ReturnType<typeof newStore>["state"]["getState"]> } | undefined
+const sendBaseOf = () => (sendBase ??= { catalog: allowing(catalogWith({})), state: newStore().state.getState() })
+
 // 郵便 mails の在る世界で SEND を行う
 function send(args: object, mails: readonly Mail[] = [], actor: Actor = AI, action = SEND.id, records: Records = {}) {
-  const s = newStore().state.getState()
+  const { catalog, state: s } = sendBaseOf()
   const world: World = {
     pages: s.pages,
     folders: s.folders,
@@ -113,7 +117,7 @@ function send(args: object, mails: readonly Mail[] = [], actor: Actor = AI, acti
     counters: { [MAIL.id]: { mail: mails.length + 1 } },
   }
   return performIn(world, action, args, undefined, {
-    catalog: allowing(catalogWith({})),
+    catalog,
     controlCenter: BUILTIN_CONTROL_CENTER as never,
     lang: "en",
     newId: () => "freshmail1",

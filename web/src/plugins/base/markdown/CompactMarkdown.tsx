@@ -1,5 +1,5 @@
 // 短い文のマークダウン（郵便の本文・クエスチョンの問いの文など）: 見出しを、まわりの題より小さく抑えて描く。段落の中の改行 1 つは利用者の設定（SOFT_BREAK）で描く。
-// ページの上で描く所は、そのページのタイプが MARKDOWN_DOCUMENT_TOKENS を tokens に並べ、テーマの値で描く。ページの外で描く所は onSkin で、スキンの値の CSS 変数を当てる（on-skin.tsx）
+// ページの上で描く所は、base が持つ MARKDOWN_DOCUMENT_TOKENS をそのページのタイプが名指し（borrowedTokens）、テーマの値で描く。ページの外で描く所は onSkin で、スキンの値の CSS 変数を当てる（on-skin.tsx）
 import { type CSSProperties, useCallback, useMemo, useRef } from "react"
 import { useUserSetting } from "../../../ui/view-hooks"
 import { NO_SPAN } from "../stand/anchor-text"
@@ -36,13 +36,13 @@ export function CompactMarkdown({
 }: {
   text: string
   of: string
-  onSkin?: boolean
+  onSkin?: boolean | "colors"
   className?: string
   anchor?: CompactAnchor
 }) {
   const document = useMarkdownDocument(text, of)
   const softBreak = softBreakOf(useUserSetting(SOFT_BREAK.id))
-  const style = onSkin ? { ...markdownDocumentOnSkin(), ...SMALL_HEADINGS } : SMALL_HEADINGS
+  const style = onSkin ? { ...markdownDocumentOnSkin(onSkin === "colors"), ...SMALL_HEADINGS } : SMALL_HEADINGS
   if (anchor) return <Anchored className={className} style={style} document={document} anchor={anchor} />
   return (
     <div className={className} style={style}>

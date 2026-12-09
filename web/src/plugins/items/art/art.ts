@@ -1,65 +1,16 @@
 // シェイプのアイテム: 決まった大きさの絵（pictures.ts）と、その足元に折り返すキャプションを持つ形。絵ごとに 1 つのアイテム。
-// 項目はキャプションと色（代表色の名前か #rrggbb。無ければテーマの絵の色）。大きさは幅だけを利用者が変え、高さは中身から決まる（size.ts）。
-// ツールボックスではシェイプパネルに並べる。置くときは絵ごとの追加のダイアログでキャプションと色を聞いてから置き、中身は 1 つの編集のダイアログで変える。
-// 線は絵とキャプションを合わせた四角のふちにつなぐ
-import { z } from "zod"
-import type { MessageKey, ShapeAddArgs, ShapeEditArgs } from "../../../plugin-api"
-import { ColorSchema, richText } from "../../base"
+// 作りは base の部品（defineArt）で、このプラグインは絵と名前を渡すだけ（追加プラグインのシェイプと同じ道）
+import type { MessageKey } from "../../../plugin-api"
+import { defineArt } from "../../base"
 import { kit } from "./kit"
 import type { ART_MESSAGES } from "./messages"
-import { paintVars } from "./paint"
 import { PICTURES, type PictureName } from "./pictures"
-import { ART_LOOK, artSize, minWidth } from "./size"
 
-export const ART_FILL = { id: kit.name("art-fill"), fallback: "fill" } as const
-// どの絵も共通のテーマキー（プラグインが持つ。シェイプのアイテムは自分のテーマキーを持たない）
-export const ART_TOKENS = [
-  ART_FILL,
-  { id: kit.name("art-line"), value: "#5f5f6b" }, // 絵の線と印
-  { id: kit.name("art-text"), fallback: "text" }, // キャプションと、色の無いスティックマン
-] as const
-
-const ArtPropsSchema = z.strictObject({
-  caption: richText("Caption under the picture, drawn in bold and wrapped to the width.", "rich").default(""),
-  color: ColorSchema.optional(), // 絵の色（代表色の名前か #rrggbb。無ければテーマの絵の色）
-})
-
-// 編集のダイアログ（どの絵も同じ）
-export const ART_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({ id: "art-edit", edits: a => [a.item] })
-
-// 絵 1 つの定義と、その追加のダイアログ（置く絵はツールボックスで決まっているので、絵ごとに 1 つ）
 function art<const Name extends PictureName, const Title extends keyof typeof ART_MESSAGES & string>(
   name: Name,
   title: Title,
 ) {
-  const picture = PICTURES[name]
-  const add = kit.defineDialogWith<ShapeAddArgs>()({ id: `${name}-add` })
-  const item = kit.defineShape({
-    id: `shape-${name}`,
-    kind: "shape",
-    version: 1,
-    title,
-    capabilities: ["connectable", "resizable", "@matomezu/slide:on-slide"], // 形だけの並び（slide）にも置ける（回せない）
-    captionProp: "caption",
-    toolbox: "panel",
-    props: ArtPropsSchema,
-    size: artSize(picture, "", undefined),
-    min: { w: minWidth(picture), h: 2 * ART_LOOK.padY + picture.size.h },
-    sizeOf: s => artSize(picture, s.props.caption, s.w),
-    // キャプションで幅は広げず（折り返す）、行が増えたら縦に広げる
-    captionWidth: () => minWidth(picture),
-    captionHeight: s => artSize(picture, s.props.caption, s.w).h,
-    stretch: "width",
-    "@matomezu/paper:settle": s => ({ ...s, h: artSize(picture, s.props.caption, s.w).h }),
-    dialogs: { add: add.id, edit: ART_EDIT_DIALOG.id },
-    // AI に見せる描いた色（ビューの CSS と同じ変数。色を当てたときの上書きは paint.ts）
-    aiPaint: {
-      roles: { fill: "var(--art-fill)", text: "var(--art-text)", line: "var(--art-line)" },
-      vars: s => paintVars(s.props.color),
-    },
-    tokens: [],
-  })
-  return { item, add, name, title: title as MessageKey }
+  return { ...defineArt(kit, name, title, PICTURES[name]), name, title: title as MessageKey }
 }
 
 export const PERSON = art("person", "Stick figure")

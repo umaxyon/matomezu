@@ -56,7 +56,10 @@ test("アイテムの aiPaint が読む CSS 変数は、どれもそのプラグ
     const paint = (def as { aiPaint?: { roles: Record<string, string> } }).aiPaint
     if (!paint) continue
     const owner = def.id.slice(0, def.id.indexOf(":"))
-    const dir = folderOf(owner)
+    // シェイプ（base の部品 defineArt で作った形）のビューは base の art
+    const dir = def.capabilities.includes("@matomezu/base:art")
+      ? join(import.meta.dir, "../../../../web/src/plugins/base/art")
+      : folderOf(owner)
     expect(dir, owner).toBeDefined()
     const sources = [...new Glob("**/*.{module.css,ts,tsx}").scanSync({ cwd: dir as string })]
       .map(f => readFileSync(join(dir as string, f), "utf8"))
