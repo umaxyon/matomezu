@@ -1,4 +1,4 @@
-// シェイプの文言
+// シェイプの文言（絵の名前。ダイアログの文言は base が持つ）
 import { defineMessages } from "../../../plugin-api"
 
 export const ART_MESSAGES = defineMessages({
@@ -31,11 +31,4 @@ export const ART_MESSAGES = defineMessages({
   Dynamite: { en: "Dynamite", ja: "ダイナマイト" },
   Trumpet: { en: "Trumpet", ja: "ラッパ" },
   Footprints: { en: "Footprints", ja: "足跡" },
-  "Add picture": { en: "Add picture", ja: "絵の追加" },
-  "Edit picture": { en: "Edit picture", ja: "絵の編集" },
-  Caption: { en: "Caption", ja: "キャプション" },
-  Color: { en: "Color", ja: "色" },
-  Cancel: { en: "Cancel", ja: "キャンセル" },
-  Add: { en: "Add", ja: "追加" },
-  OK: { en: "OK", ja: "確定" },
 })

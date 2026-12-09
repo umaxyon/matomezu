@@ -40,5 +40,5 @@ export const stageShownOf = (stage: Stage | undefined): Shown | typeof NO_CONTEN
 // 定義（kind は dialog か screen、id はその id）の content が返した鳥レンジ表示対象 content を確かめた物（item だけが page を持つ。合わなければプラグインの誤り）
 export function checkedShown(kind: string, id: string, content: Shown | typeof NO_CONTENT): Shown | typeof NO_CONTENT {
   if (content === NO_CONTENT || ShownSchema.safeParse(content).success) return content
-  return fail("E339", { kind, id, content: JSON.stringify(content) })
+  return fail("E340", { kind, id, content: JSON.stringify(content) })
 }

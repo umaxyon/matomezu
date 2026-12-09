@@ -350,11 +350,11 @@ func (h *Hub) syncSearch(kinds []engine.Kind) error {
 	return h.store.SyncSearch(keep, texts)
 }
 
-// recordSource は、アクションを行っている間にエンジンがレコードを引く口（engine.Source）。置き場所から引き、条件は索引キーの列で絞る
+// hubSource は、アクションを行っている間と AI に見せる間にエンジンがレコードとページを引く口（engine.Source）。置き場所から引き、条件は索引キーの列で絞る
 // （中身を開けずに探す。索引キーだけを読むなら、中身は置き場所からも読まない）。Perform が h.mu を持ったまま呼ぶ
-type recordSource struct{ h *Hub }
+type hubSource struct{ h *Hub }
 
-func (s recordSource) Record(subject, id string) (json.RawMessage, bool) {
+func (s hubSource) Record(subject, id string) (json.RawMessage, bool) {
 	r, err := s.h.store.Record(subject, id)
 	if err != nil || r == nil {
 		return nil, false
@@ -362,18 +362,27 @@ func (s recordSource) Record(subject, id string) (json.RawMessage, bool) {
 	return r.Body, true
 }
 
+// Page は、書庫のページ id の本文（h.mu を持って呼ばれる）
+func (s hubSource) Page(id string) (json.RawMessage, bool) {
+	r, ok := s.h.pages[id]
+	if !ok {
+		return nil, false
+	}
+	return r.body, true
+}
+
 // Annotations は、全部のページのアノテーション（読めない物のフォルダの中のページも。h.mu を持って呼ばれる）
-func (s recordSource) Annotations() map[string]json.RawMessage {
+func (s hubSource) Annotations() map[string]json.RawMessage {
 	return maps.Clone(s.h.annotations)
 }
 
 // RecordAnnotations は、レコード 1 件のアノテーション（h.mu を持って呼ばれる）
-func (s recordSource) RecordAnnotations(subject, id string) json.RawMessage {
+func (s hubSource) RecordAnnotations(subject, id string) json.RawMessage {
 	return s.h.recordNotes[storage.RecordKey{Subject: subject, Record: id}]
 }
 
 // AllRecordAnnotations は、アノテーションの有るレコードの全部（h.mu を持って呼ばれる）
-func (s recordSource) AllRecordAnnotations() []engine.RecordAnnotations {
+func (s hubSource) AllRecordAnnotations() []engine.RecordAnnotations {
 	out := make([]engine.RecordAnnotations, 0, len(s.h.recordNotes))
 	for k, body := range s.h.recordNotes {
 		out = append(out, engine.RecordAnnotations{Subject: k.Subject, ID: k.Record, Annotations: body})
@@ -390,7 +399,7 @@ type sourceCond struct {
 	Is  string `json:"is"`
 }
 
-func (s recordSource) Find(subject string, where json.RawMessage, keysOnly bool) map[string]engine.SourceFound {
+func (s hubSource) Find(subject string, where json.RawMessage, keysOnly bool) map[string]engine.SourceFound {
 	out := map[string]engine.SourceFound{}
 	var conds []sourceCond
 	if err := json.Unmarshal(where, &conds); err != nil {

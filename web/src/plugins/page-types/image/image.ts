@@ -1,7 +1,7 @@
 // 画像のページのタイプ: ページ 1 枚が画像 1 枚で、ページのフィールド asset に、アセット（画像のバイト列。常駐がブックのデータとは別に、中身の sha256 を id にして持つ）の id を、
 // width・height にその画像の幅と高さ（px。取り込んだときに常駐が答えた値）を持つ。どれも作るときに決まり、あとから替えない（直すときのフィールドは受けない）。紙に置けるアイテムは無い。紙は A4 で、向きは作るときに画像の縦横から決める。
 // 画像は紙の余白の内側に収めて真ん中に描き、小さな画像は大きくしない。アセットが無ければ「画像がありません」と描く（アセットが無いのは、あってよい形）。
-// 画像のページは画像のフォルダ（システムフォルダ）とその下にだけ置ける（in-images）。作るのは base の page-create で、作るダイアログは、ファイルを選ぶ窓を開いて取り込む物
+// 画像のページは画像のフォルダ（システムフォルダ）とその下にだけ置ける（base の holds-page-type）。作るのは base の page-create で、作るダイアログは、ファイルを選ぶ窓を開いて取り込む物
 import { z } from "zod"
 import { type CoreCatalog, foldersOver, type ItemPage, type NewPageDialogArgs } from "../../../plugin-api"
 import {
@@ -99,10 +99,11 @@ export const IMAGE = kit.definePageType({
   },
 })
 
-// 画像のフォルダ: 書庫ホームのシステムフォルダ。画像のページは、この中とその下のフォルダにだけ置ける
+// 画像のフォルダ: 書庫ホームのシステムフォルダ。画像のページは、この中とその下のフォルダにだけ置ける（base の holds-page-type が守る）
 export const IMAGES = kit.defineSystemFolder({
   id: "images",
   title: "Images",
+  holdsPageType: IMAGE.id,
   aiDescription: `The images folder: image pages are only in it and in its folders, and nothing else goes in. Import an image with import_image, then make its page here with @matomezu/base:page-create (type ${IMAGE.id}, fields {asset, width, height} as import_image answers them). To see what an image shows, call read_image with its page's id.`,
 })
 
@@ -114,7 +115,7 @@ const isImagesFolder = (f: Folder | object): boolean =>
   "folderRole" in f && f.folderRole === "folder" && "systemFolder" in f && f.systemFolder === IMAGES.id
 
 // 書庫のフォルダの列 over（近い順）の、どれかが画像のフォルダか（none は書庫のフォルダの中でない）
-export const underImages = (over: readonly object[] | "none"): boolean => over !== "none" && over.some(isImagesFolder)
+const underImages = (over: readonly object[] | "none"): boolean => over !== "none" && over.some(isImagesFolder)
 
 // 書庫 folders のフォルダ id が、画像のフォルダかその下のフォルダか
 export const inImages = (folders: Folders, id: string): boolean => {

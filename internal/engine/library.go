@@ -222,7 +222,7 @@ type PageUsers struct {
 	Sure  bool                `json:"sure"`
 }
 
-// PageUsers は、書庫の行の全部 pages・folders から、ページ targets のそれぞれを使っているページ（スクラップで指しているページ。core/page-users.ts）
+// PageUsers は、書庫の行の全部 pages・folders から、ページ targets のそれぞれを使っているページ（描くのに使う形を持つページ。core/page-users.ts）
 func (e *Engine) PageUsers(pages, folders []json.RawMessage, targets []string) (out PageUsers, err error) {
 	f, err := json.Marshal(folders)
 	if err != nil {

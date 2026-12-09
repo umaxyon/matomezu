@@ -12,6 +12,7 @@ import {
   ANSWER_SHEET_WITHDRAW,
   ANSWERING_BINDER,
   FOLLOW_FIX_REQUEST,
+  FOLLOW_FIX_SEEN,
   INBOX_QUESTION,
   QUESTION_BY_AI,
   QUESTION_MAIL,
@@ -47,6 +48,7 @@ import {
   LEFT_SIDE_PANEL_STATES,
 } from "./left-side-panel"
 import {
+  CHOOSES_PAGE_CHECK,
   DOCUMENTS,
   ENTRY_DUPLICATE,
   ENTRY_MOVE,
@@ -58,6 +60,8 @@ import {
   ENTRY_TRASH,
   FOLDER_CREATE,
   HOLDS_NOTHING,
+  HOLDS_PAGE_TYPE,
+  HOLDS_PAGE_TYPE_CHECK,
   LIBRARY_APPEARANCE,
   LIBRARY_BOOK_NEW,
   LIBRARY_CHOOSE_CANCEL,
@@ -85,6 +89,7 @@ import {
   LIBRARY_NEW_BOOK_DIALOG,
   LIBRARY_NEW_FOLDER_DIALOG,
   LIBRARY_OPEN,
+  LIBRARY_PAGE_CHOOSE,
   LIBRARY_PAGE_NEW,
   LIBRARY_PICK_MOVE,
   LIBRARY_PICKED,
@@ -119,6 +124,7 @@ import {
   PAGE_CREATE_OVER,
   SHOW_UNREADABLE_FOLDER,
   SHOWN_ROWS_CHECK,
+  SHOWN_ROWS_COMMANDS_CHECK,
   SHOWN_UNDER_CHECK,
   TICKETS_HISTORY,
   TRASH_EMPTY,
@@ -178,7 +184,7 @@ import {
   PROPOSAL_SETTLE,
 } from "./mail"
 import { MARK, MARK_ADD, MARK_READ, MARK_REMOVE } from "./mark"
-import { SOFT_BREAK } from "./markdown"
+import { MARKDOWN_DOCUMENT_TOKENS, SOFT_BREAK } from "./markdown"
 import { type MINIMAP_DRAWN, MINIMAP_STATES } from "./minimap"
 import {
   BIRD_TOOL,
@@ -204,6 +210,7 @@ import { WAIT_NUDGE, WAIT_NUDGE_ANSWERED, WAIT_NUDGE_MAIL } from "./wait-nudge"
 export type { QuickActions, QuickPerform } from "./note"
 
 import { AI_COLORS_CHECK, TRUNCATED_FIX_CHECK } from "./ai-look"
+import { ART_EDIT_DIALOG, ART_TOKENS } from "./art"
 // 拡張ポイントに書き足したフィールド listed の型（outbox/listed.ts の declare module）
 import type {} from "./outbox"
 import {
@@ -418,6 +425,7 @@ export {
   type AiTruncated,
   aiColorsOfPage,
   aiColorsWithin,
+  aiDrawnPropsOfPage,
   aiTruncatedOfPage,
   itemAiColors,
   itemAiTruncated,
@@ -447,6 +455,7 @@ export {
   type SheetOrReceipt,
   sheetTakesAnswers,
 } from "./answer-sheet"
+export { type ArtProps, defineArt, type Picture, type PictureElement, type PicturePart } from "./art"
 export { ASSET_ID, ASSET_MIME_TYPES, type PageFromFile, type PutAsset } from "./assets"
 export {
   DIAGRAM_THEME_TYPE,
@@ -476,13 +485,16 @@ export {
   backyardBookIn,
   backyardEntryIn,
   backyardPageMetasIn,
+  freePageTitleIn,
   MY_WORKDESK,
   NO_ROW_TITLE,
+  NO_SYSTEM_FOLDER,
   NOT_TITLED,
   type ShownChildRow,
   type ShownRow,
   type ShownRowsDef,
   shownBackyardsOf,
+  systemFolderIn,
   withBackyardBook,
 } from "./library"
 export { PAPER_IDS } from "./looks"
@@ -535,6 +547,15 @@ export {
 } from "./markdown"
 // 拡張ポイントに書き足した物の型（定義を書くプラグインが使う。追加プラグインには matomezu から出す）
 export { itemMinimapMarks, type MinimapMark, NOT_DRAWN } from "./minimap"
+export {
+  OUTLINE_FORMS,
+  OUTLINE_RULES,
+  type Outline,
+  type OutlineForm,
+  type OutlineRule,
+  outlineMinimapMark,
+  outlineTextInset,
+} from "./outline"
 export type { PageProblem } from "./pages"
 export {
   AI_WRITTEN,
@@ -713,7 +734,6 @@ export {
   scrapScaleForWidth,
   scrapScaleMin,
   scrapSize,
-  scrapUsersOf,
   wholeScrapOf,
 } from "./scrap"
 export type { PieceEdits, SearchableDef, SearchChange, SearchEdit, SearchPiece } from "./search"
@@ -940,6 +960,8 @@ export const BASE = defineBuiltin(
       UPDATE_CHECK,
     ],
     themes: [STANDARD, STICKY, SIMPLE, MATOMEZU_THEME],
+    // いくつものプラグインの物が名指して（borrowedTokens）共に使うテーマキー: シェイプの絵（art）と、描いたマークダウンの文書（markdown）
+    tokens: [...ART_TOKENS, ...MARKDOWN_DOCUMENT_TOKENS],
     enums: [EMOJI_SET, INBOX_SECTION, LANDMARK],
     // 受信トレイの区分は、この並びでタブに出る
     enumValues: [EMOJI_SET_NOTO, INBOX_QUESTION, INBOX_AI, INBOX_USER, MAILBOX_LANDMARK],
@@ -953,6 +975,7 @@ export const BASE = defineBuiltin(
       WORKER_BOOK,
       WORKER_PAGE_TITLE,
       HOLDS_NOTHING,
+      HOLDS_PAGE_TYPE,
       ANSWERING_BINDER,
       QUESTION_BY_AI,
       AI_WRITTEN,
@@ -975,6 +998,7 @@ export const BASE = defineBuiltin(
       FOLLOW_CLOSE_REQUEST_SETTLED,
       FOLLOW_MAILBOX_LIMIT,
       FOLLOW_FIX_REQUEST,
+      FOLLOW_FIX_SEEN,
     ],
     mails: [MAIL_LETTER, MAIL_PROPOSAL, QUESTION_MAIL, CLOSE_REQUEST_MAIL, WAIT_NUDGE_MAIL],
     subjects: [
@@ -992,6 +1016,7 @@ export const BASE = defineBuiltin(
     screens: [BOOK_SCREEN_DEF, LIBRARY_SCREEN, MAILBOX_SCREEN],
     screenArrangements: [ONE_SCREEN, SPLIT_ROWS],
     checks: [
+      CHOOSES_PAGE_CHECK,
       PROP_NAMES_CHECK,
       SCRAP_FRAME_CHECK,
       FAMILY_TITLE_CHECK,
@@ -1005,7 +1030,9 @@ export const BASE = defineBuiltin(
       THEME_TYPES_CHECK,
       INBOX_SECTION_CHECK,
       SHOWN_UNDER_CHECK,
+      HOLDS_PAGE_TYPE_CHECK,
       SHOWN_ROWS_CHECK,
+      SHOWN_ROWS_COMMANDS_CHECK,
       EXAMPLES_CHECK,
       AI_DRAWN_CHECK,
       AI_FIELDS_OUTLINE_CHECK,
@@ -1077,6 +1104,7 @@ export const BASE = defineBuiltin(
       LIBRARY_REFERENCE_DELETE,
       LIBRARY_REFERENCE_PLACE,
       LIBRARY_REFERENCE_CHOOSE,
+      LIBRARY_PAGE_CHOOSE,
       LIBRARY_CHOOSE_PLACE,
       LIBRARY_CHOOSE_CANCEL,
       LIBRARY_BOOK_NEW,
@@ -1122,6 +1150,7 @@ export const BASE = defineBuiltin(
     ],
     dialogs: [
       NEW_PAGE_DIALOG,
+      ART_EDIT_DIALOG,
       PAGE_DELETE_DIALOG,
       BINDER_SETTINGS_DIALOG,
       BINDER_DELETE_DIALOG,
@@ -1366,6 +1395,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:ai-written": typeof AI_WRITTEN
     "@matomezu/base:recipient-present": typeof RECIPIENT_PRESENT
     "@matomezu/base:holds-nothing": typeof HOLDS_NOTHING
+    "@matomezu/base:holds-page-type": typeof HOLDS_PAGE_TYPE
     "@matomezu/base:admin-book": typeof ADMIN_BOOK_PERMISSION
     "@matomezu/base:mail-kind-owner": typeof MAIL_KIND_OWNER
   }
@@ -1454,6 +1484,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-reference-delete": typeof LIBRARY_REFERENCE_DELETE
     "@matomezu/base:library-reference-place": typeof LIBRARY_REFERENCE_PLACE
     "@matomezu/base:library-reference-choose": typeof LIBRARY_REFERENCE_CHOOSE
+    "@matomezu/base:library-page-choose": typeof LIBRARY_PAGE_CHOOSE
     "@matomezu/base:library-choose-place": typeof LIBRARY_CHOOSE_PLACE
     "@matomezu/base:library-choose-cancel": typeof LIBRARY_CHOOSE_CANCEL
     "@matomezu/base:library-book-new": typeof LIBRARY_BOOK_NEW
@@ -1613,6 +1644,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:tour": typeof TOUR_KEY_SCOPE // ツアーを出している間のキー
   }
   interface DialogTable {
+    "@matomezu/base:art-edit": typeof ART_EDIT_DIALOG
     "@matomezu/base:join-request": typeof JOIN_REQUEST_DIALOG
     "@matomezu/base:participant-join": typeof PARTICIPANT_JOIN_DIALOG
     "@matomezu/base:participant-welcome": typeof PARTICIPANT_WELCOME_DIALOG

@@ -76,7 +76,7 @@ export type {
 } from "../core/def/item"
 export { WRITTEN } from "../core/def/item"
 export type { LibraryAppearanceDef } from "../core/def/library-appearance"
-export type { PageTypeDef } from "../core/def/page-type"
+export type { CapabilityPick, ItemPick, PageTypeDef } from "../core/def/page-type"
 export { slideIsBackground } from "../core/def/page-type"
 export type { PaperDef } from "../core/def/paper"
 export type {
@@ -197,6 +197,7 @@ export {
 } from "../core/stage"
 export { NO_TOOL } from "../core/tools"
 export type { UnfinishedOn } from "../core/unfinished"
+export type { UsedPages } from "../core/used-pages"
 export type { WideSearchAnswer, WideSearchHit, WideSearchQuery } from "../core/wide-search"
 export type { StageView } from "../core/workspace"
 export { KEY_WAITS, NO_DENIED_BY, NO_REFUSAL_KIND, SENT_TO_HOST } from "../store/actions"

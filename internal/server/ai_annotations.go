@@ -115,7 +115,7 @@ func (h *Hub) pageWhereHeld(book string) engine.PageWhere {
 	if f, ok := h.folders[h.places[book]]; book != "" && ok && f.role == storage.RoleBackyard {
 		rows = append(rows, f.body)
 	}
-	return engine.PageWhere{Book: book, Backyards: rows, Src: recordSource{h}}
+	return engine.PageWhere{Book: book, Backyards: rows, Src: hubSource{h}}
 }
 
 // AIPage は、ブック book（ブックの外のページなら空）の、AI に見せるページ（engine.AIPage。背景の図形の情報は見せず、ビューが描く物を drawn に置く）
@@ -168,7 +168,9 @@ func (h *Hub) AIPlaced(book json.RawMessage) (json.RawMessage, error) {
 // AIPageLook は、ページ 1 枚の AI に見せる描いた結果（engine.AIPageLook。利用者の設定で文字の色の上書きを読む。ids が nil でなければその id の物だけ）を、read_page の答え answer に足した物
 func (h *Hub) AIPageLook(page json.RawMessage, ids []string, answer map[string]any) (map[string]any, error) {
 	settings, _ := h.Data()
-	raw, err := h.engine.AIPageLook(page, settings, ids)
+	h.mu.Lock()
+	raw, err := h.engine.AIPageLook(page, settings, ids, engine.PageWhere{Src: hubSource{h}})
+	h.mu.Unlock()
 	if err != nil {
 		return nil, err
 	}

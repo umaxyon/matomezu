@@ -46,14 +46,14 @@ test("ステージの鳥レンジ表示対象は、開いている一番外の�
   ).toEqual({ kind: "binder", id: "b1" })
 })
 
-test("content が item に page を付けない・ほかに page を付けると E339 で止める", () => {
+test("content が item に page を付けない・ほかに page を付けると E340 で止める", () => {
   expect(checkedShown("dialog", "d", { kind: "item", id: "i", page: "p" })).toEqual({
     kind: "item",
     id: "i",
     page: "p",
   })
-  expect(() => checkedShown("dialog", "d", { kind: "item", id: "i" })).toThrow("E339")
-  expect(() => checkedShown("dialog", "d", { kind: "page", id: "p", page: "p" })).toThrow("E339")
+  expect(() => checkedShown("dialog", "d", { kind: "item", id: "i" })).toThrow("E340")
+  expect(() => checkedShown("dialog", "d", { kind: "page", id: "p", page: "p" })).toThrow("E340")
 })
 
 test("鳥レンジ表示対象の種類の言葉は、ホストが名前を添えるときの写し（ai_record_annotations.go）とそろう", () => {

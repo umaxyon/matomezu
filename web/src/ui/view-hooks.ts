@@ -8,11 +8,13 @@ import { withSettings } from "../core/book"
 import type { ActionId, CommandId, ItemId } from "../core/catalog"
 import type { CoreCatalog } from "../core/core-catalog"
 import { type ActionOn, isInOutermost, isOnPage, type PageTarget } from "../core/def/action"
+import type { ShapeData } from "../core/def/item"
 import type { Where } from "../core/def/permission-scope"
 import { holdsContents } from "../core/folders-books"
 import type { Point, Size } from "../core/geom"
 import type { Lang } from "../core/i18n/i18n"
 import { deniedBy, NO_PERMISSION } from "../core/inspect"
+import { openablePage, openablePageMeta } from "../core/library"
 import { type ArgsOf, type NoPage, noPage, type TargetOf } from "../core/perform"
 import { openedAnswer, type Permitted } from "../core/perform-permit"
 import { permittedIn } from "../core/perform-world"
@@ -20,6 +22,7 @@ import { findShape, type ItemPage, NO_ITEM, type PlacedOf, slideOf } from "../co
 import type { RecordOn } from "../core/record-annotation"
 import { SOURCE, sourceOf } from "../core/record-source"
 import type { BinderEntry, Book } from "../core/schema/book"
+import type { Page } from "../core/schema/page"
 import { type Settings, userSetting } from "../core/settings"
 import { pageWithDraft } from "../core/shown-draft"
 import {
@@ -38,6 +41,7 @@ import {
   stageBlocks,
   toPaper,
 } from "../core/stage"
+import { usedPageIds, usedPagesOf } from "../core/used-pages"
 import { stageIn } from "../core/window"
 import type { StageView } from "../core/workspace"
 import {
@@ -93,6 +97,18 @@ export function usePage(): ItemPage | typeof NO_PAGE {
 export function usePageById(id: string): ItemPage | typeof NO_PAGE {
   const scope = useScope()
   return useMatomezuState(s => openedPageIn(s, scope, id) ?? NO_PAGE)
+}
+
+// 置いた形 shape が描くのに使うほかのページ id（定義の drawsFrom が答えた物だけ。ほかの id・書庫に無い・届いていなければ NO_PAGE）。
+// 描いている間は、そのページを入れているステージエントリの中身を持つ
+export function useUsedPage(shape: ShapeData, id: string): Page | typeof NO_PAGE {
+  const catalog = useCatalog().core
+  const page = useMatomezuState(s => usedPagesOf(catalog, shape, p => openablePage(s, p)?.page ?? NO_PAGE).page(id))
+  const used = usedPageIds(catalog, shape).has(id)
+  const entry = useMatomezuState(s => (used ? (openablePageMeta(s, id)?.outermost.id ?? null) : null))
+  const { holdContents } = useActions()
+  useEffect(() => (entry ? holdContents([entry]) : undefined), [entry, holdContents])
+  return page
 }
 
 // 描くページのステージが開いている物の中の、ページ page のアイテム item（どの深さの子の形も、ページの slide の形も。無いか、id が Id のアイテムでなければ NO_ITEM）。

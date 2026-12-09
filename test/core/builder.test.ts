@@ -263,9 +263,9 @@ test("テーマが明暗で同じ値だけのテーマキー（shades: one）に
                   ...t,
                   tokens: {
                     ...t.tokens,
-                    "@matomezu/markdown:markdown-font-size": { light: "14px", dark: "16px" },
-                    "@matomezu/markdown:markdown-h1-size": { light: "2em", dark: "2em" },
-                    "@matomezu/markdown:markdown-link": { light: "#0969da", dark: "#4493f8" },
+                    "@matomezu/base:markdown-font-size": { light: "14px", dark: "16px" },
+                    "@matomezu/base:markdown-h1-size": { light: "2em", dark: "2em" },
+                    "@matomezu/base:markdown-link": { light: "#0969da", dark: "#4493f8" },
                     "@matomezu/box:box-radius": { light: "8px", dark: "0px" },
                   },
                 }
@@ -277,8 +277,8 @@ test("テーマが明暗で同じ値だけのテーマキー（shades: one）に
   const warnings = warningsOf(assemble(plugins).catalog).filter(w => w.code === "W020")
   expect(warnings.map(w => [w.plugin, w.params.token, w.params.light, w.params.dark]).sort()).toEqual([
     ["@foo/stars", "@foo/stars:star-size", "4px", "6px"],
+    ["@matomezu/base", "@matomezu/base:markdown-font-size", "14px", "16px"],
     ["@matomezu/base", "@matomezu/box:box-radius", "8px", "0px"],
-    ["@matomezu/base", "@matomezu/markdown:markdown-font-size", "14px", "16px"],
   ])
 })
 

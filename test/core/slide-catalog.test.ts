@@ -2,6 +2,7 @@
 
 import { expect, test } from "bun:test"
 import { checkBooks } from "../../web/src/core/book-read"
+import { buildCoreCatalog } from "../../web/src/core/core-catalog"
 import { checkCoreCatalog } from "../../web/src/core/core-catalog-check"
 import { attachedTo } from "../../web/src/core/def/action"
 import { placeableOf } from "../../web/src/core/def/page-type"
@@ -35,12 +36,12 @@ test("slide.scaled に書けるのは allowed の形で、拡大率は正（E433
     pageTypes: BUILTIN_PARTS.pageTypes.map(b => (b === slideType ? t : b)),
   })
   const slide = slideType.slide!
-  const outside = { ...slideType, slide: { ...slide, scaled: { "@matomezu/box:shape-box": 2 } } }
+  const outside = { ...slideType, slide: { ...slide, scaled: { items: ["@matomezu/box:shape-box"], scale: 2 } } }
   expect(checkCoreCatalog(parts(outside)).map(p => p.code)).toContain("E433")
-  const zero = { ...slideType, slide: { ...slide, scaled: { [TEXT]: 0 } } }
+  const zero = { ...slideType, slide: { ...slide, scaled: { items: [TEXT], scale: 0 } } }
   expect(checkCoreCatalog(parts(zero)).map(p => p.code)).toContain("E434")
   const scrap = "@matomezu/scrap:shape-scrap-box"
-  const writes = { ...slideType, slide: { ...slide, scaled: { [scrap]: 2 } } }
+  const writes = { ...slideType, slide: { ...slide, scaled: { items: [scrap], scale: 2 } } }
   const catalog = { ...CORE_CATALOG, pageTypes: new Map([[SLIDE, writes]]) } as unknown as typeof CORE_CATALOG
   expect(ON_SLIDE_CHECK(catalog).map(p => p.code)).toEqual(["E435"])
 })
@@ -51,6 +52,17 @@ test("slide.scaled の形は拡大率を持ち、持たなければ形に合わ�
   expect(checkBooks(CORE_CATALOG, [bookWith([rounded])]).warnings.map(w => w.code)).toEqual(["W028"])
   const text = { id: "t", item: TEXT, x: 0, y: 0, w: 100, h: 40, scale: 2, props: { text: "a" } }
   expect(checkBooks(CORE_CATALOG, [bookWith([text])]).warnings.map(w => w.code)).toEqual(["W028"])
+})
+
+test("同じ形を、片方のタイプだけが slide.scaled に書いたら、拡大率を持つかはタイプごとに決まる", () => {
+  const { scaled: _, ...unscaled } = slideType.slide!
+  const plain = { ...slideType, id: "@matomezu/slide-page:slide-plain", slide: unscaled }
+  const catalog = buildCoreCatalog({ ...BUILTIN_PARTS, pageTypes: [...BUILTIN_PARTS.pageTypes, plain] })
+  const rounded = { id: "r", item: "@matomezu/shape:shape-rounded", x: 0, y: 0, w: 230.4, h: 96, props: {} }
+  const reads = (type: string, shape: object) =>
+    catalog.pageSchemas.get(type)!.safeParse({ ...page, type, slide: [shape] }).success
+  expect([reads(SLIDE, { ...rounded, scale: 2.4 }), reads(SLIDE, rounded)]).toEqual([true, false])
+  expect([reads(plain.id, { ...rounded, scale: 2.4 }), reads(plain.id, rounded)]).toEqual([false, true])
 })
 
 test("slide のアイテムは、機能台帳に無ければ W007 で残し、allowed に無い形を持つページは形に合わない読めないページ（W028。ブックごと読めない）", () => {
@@ -83,7 +95,7 @@ test("置けるアイテムは items.allowed と slide.allowed の合わせ: ア
   const ids = tokenDefsOf(CORE_CATALOG, onlySlide).map(d => d.id)
   for (const t of box.tokens) expect(ids).toContain(t.id)
   // ツールボックスに出すのは、ツールボックスに出す形だけ（スクラップボックスはスクラップトレイから置き、シェイプとアートはシェイプパネルに並ぶ）
-  const scaled = Object.keys(slideType.slide!.scaled ?? {})
+  const scaled = slideType.slide!.scaled?.items ?? []
   expect(scaled.length).toBeGreaterThan(0)
   expect(toolboxOf(CORE_CATALOG, SLIDE, "items")).toEqual(
     slideType.slide!.allowed.filter(id => id !== "@matomezu/scrap:shape-scrap-box" && !scaled.includes(id)) as never,
@@ -110,9 +122,11 @@ test("ミニマップと印刷区画の既定は、ページの slide の形も�
     h: 100,
     props: { to: { x: 1, y: 0.5 } },
   }
-  const text = { id: "t", item: TEXT, x: 5, y: 6, w: 40, h: 30, props: { text: "a" } }
+  // 文字枠は箱があるものだけを描く
+  const text = { id: "t", item: TEXT, x: 5, y: 6, w: 40, h: 30, props: { text: "a", box: { fill: "#ffffff" } } }
+  const bare = { id: "t2", item: TEXT, x: 50, y: 60, w: 40, h: 30, props: { text: "b" } }
   const rectangle = { id: "r", item: "@matomezu/slide:slide-rectangle", x: 30, y: 40, w: 60, h: 20, props: {} }
-  const p = { ...page, slide: [ellipse, line, text, rectangle] } as never
+  const p = { ...page, slide: [ellipse, line, text, bare, rectangle] } as never
   expect(
     itemMinimapMarks(CORE_CATALOG, p, { setting: () => undefined as never, grow: NO_GROW, drawn: () => NOT_DRAWN }),
   ).toEqual([
@@ -124,11 +138,17 @@ test("ミニマップと印刷区画の既定は、ページの slide の形も�
         { x: 200, y: 50 },
       ],
     },
-    { kind: "rect", x: 5, y: 6, w: 40, h: 30 },
+    { kind: "rect", x: 5, y: 6, w: 40, h: 30, rx: 0 },
     { kind: "rect", x: 30, y: 40, w: 60, h: 20 },
   ])
   expect(filledSheets(CORE_CATALOG, { ...page, slide: [text] } as never)?.size).toBe(1)
   expect(filledSheets(CORE_CATALOG, { ...page, slide: [] } as never)?.size).toBe(0)
+  // 紙の左か上の外に丸ごと出た形だけのスライドは、何も載っていない（白紙を刷らない）
+  const outside = [
+    { ...text, id: "l", x: -1500, w: 200 },
+    { ...text, id: "u", y: -500, h: 40 },
+  ]
+  expect(filledSheets(CORE_CATALOG, { ...page, slide: outside } as never)?.size).toBe(0)
 })
 
 test("slide のアクション（attach.slides）は、slide を持つタイプに付く", () => {
@@ -137,4 +157,19 @@ test("slide のアクション（attach.slides）は、slide を持つタイプ�
   const { slide: _, ...noSlide } = drawing
   expect(attachedTo(place, drawing)).toBe(true)
   expect(attachedTo(place, noSlide)).toBe(false)
+})
+
+test("吹き出しは、文字枠を置けるページのタイプのどれにも置ける", () => {
+  const CALLOUT = "@matomezu/slide:slide-callout"
+  const types = [
+    "@matomezu/slide-page:slide",
+    "@matomezu/drawing:drawing",
+    "@matomezu/flowchart:flowchart",
+    "@matomezu/tree:tree",
+    "@matomezu/dir:dir",
+  ]
+  for (const type of types) {
+    const placeable = placeableOf(pageTypeOf(type as never))
+    expect([type, placeable.includes(TEXT), placeable.includes(CALLOUT)]).toEqual([type, true, true])
+  }
 })
