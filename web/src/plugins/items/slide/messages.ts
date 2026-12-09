@@ -44,6 +44,7 @@ export const SLIDE_MESSAGES = defineMessages({
   Width: { en: "Width", ja: "太さ" },
   Dashed: { en: "Dashed", ja: "点線" },
   Arrow: { en: "Arrow", ja: "矢印" },
+  "Fix the callout's tail": { en: "Fix the callout's tail", ja: "吹き出しの尾の固定" },
   "Reorder on slide": { en: "Reorder on slide", ja: "スライドで重ねを変える" },
   "Align on slide": { en: "Align on slide", ja: "スライドで揃える" },
   "Distribute on slide": { en: "Distribute on slide", ja: "スライドで等間隔に並べる" },

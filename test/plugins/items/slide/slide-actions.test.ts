@@ -7,6 +7,7 @@ import { NO_PAPER } from "../../../../web/src/core/stage"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { createBookIn, slideAiTruncated } from "../../../../web/src/plugins/base"
 import {
+  SLIDE_ALIGN,
   SLIDE_MOVE,
   SLIDE_PLACE,
   SLIDE_REMOVE,
@@ -313,4 +314,39 @@ test("吹き出しの尻尾の先は割合で書き、書ける範囲の外は�
   expect(s.perform(SLIDE_UPDATE.id, { item: placed.id, props: { tail: { x: 9, y: 0 } } }, { page: s.page }).ok).toBe(
     false,
   )
+})
+
+test("尻尾の先を紙に固定した吹き出しは、動かす・大きさを変える・回す・揃えるで先が紙の上に残り、固定しなければ本体に付いてくる", () => {
+  const s = setup()
+  const on = { page: s.page }
+  const tail = { x: 0.5, y: 2 }
+  s.perform(
+    SLIDE_PLACE.id,
+    { item: CALLOUT, at: { x: 100, y: 100 }, w: 200, h: 100, props: { text: "a", tail, tailFixed: true } },
+    on,
+  )
+  s.perform(SLIDE_PLACE.id, { item: CALLOUT, at: { x: 100, y: 400 }, w: 200, h: 100, props: { text: "b", tail } }, on)
+  const [fixed, follows] = s.slide().map(x => (x as { id: string }).id) as [string, string]
+  const tailOf = (id: string) =>
+    (s.slide().find(x => (x as { id: string }).id === id) as { props: { tail: unknown } }).props.tail
+  // 先は紙の (200, 300)
+  expect(s.perform(SLIDE_MOVE.id, { item: fixed, at: { x: 150, y: 100 } }, on).ok).toBe(true)
+  expect(tailOf(fixed)).toEqual({ x: 0.25, y: 2 })
+  expect(s.perform(SLIDE_RESIZE.id, { item: fixed, w: 100, h: 50, at: { x: 150, y: 150 } }, on).ok).toBe(true)
+  expect(tailOf(fixed)).toEqual({ x: 0.5, y: 3 })
+  expect(s.perform(SLIDE_UPDATE.id, { item: fixed, props: { rotation: 180 } }, on).ok).toBe(true)
+  expect(tailOf(fixed)).toEqual({ x: 0.5, y: -2 })
+  // 同じ書き込みで先を書けば、書いたまま
+  expect(s.perform(SLIDE_UPDATE.id, { item: fixed, props: { rotation: null, tail: { x: 1.5, y: 0.5 } } }, on).ok).toBe(
+    true,
+  )
+  expect(tailOf(fixed)).toEqual({ x: 1.5, y: 0.5 })
+  // 遠くへ動かしても断らず、書ける範囲に収める
+  expect(s.perform(SLIDE_MOVE.id, { item: fixed, at: { x: -5000, y: 150 } }, on).ok).toBe(true)
+  expect(tailOf(fixed)).toEqual({ x: 3, y: 0.5 })
+  // 揃える（固定しない方は先の割合が変わらない）
+  expect(s.perform(SLIDE_ALIGN.id, { items: [fixed, follows], align: "right" }, on).ok).toBe(true)
+  expect(tailOf(fixed)).toEqual({ x: -2, y: 0.5 })
+  s.perform(SLIDE_MOVE.id, { item: follows, at: { x: 300, y: 400 } }, on)
+  expect(tailOf(follows)).toEqual(tail)
 })

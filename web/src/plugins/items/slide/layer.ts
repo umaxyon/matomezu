@@ -17,6 +17,7 @@ import {
   touches,
   unionOf,
 } from "./rect"
+import { reframed } from "./reframe"
 import {
   DEFAULT_FONT_SIZE,
   FREE_LINE,
@@ -119,7 +120,7 @@ export function sweptSelection(shapes: readonly PlacedShape[], base: readonly st
   return [...base, ...hit.filter(id => !base.includes(id))]
 }
 
-// 描く形（ドラッグの途中のアイテムは、動かした先の枠・角度で。角のつまみなら文字の大きさも）。shift は動かしている途中の、動かす物と動いた量
+// 描く形（ドラッグの途中のアイテムは、動かした先の枠・角度で。角のつまみなら文字の大きさも。枠で直す項目も、アクションと同じに直す）。shift は動かしている途中の、動かす物と動いた量
 export function shownShapes(
   catalog: CoreCatalog,
   shapes: readonly PlacedShape[],
@@ -127,7 +128,7 @@ export function shownShapes(
   live: Live | null,
 ): PlacedShape[] {
   return shapes.map(s => {
-    if (shift?.ids.has(s.id)) return { ...s, x: s.x + shift.by.x, y: s.y + shift.by.y } as PlacedShape
+    if (shift?.ids.has(s.id)) return reframed(catalog, s, { ...s, x: s.x + shift.by.x, y: s.y + shift.by.y })
     if (!live || live.item !== s.id) return s
     const props = shapeProps(s)
     const scaledSize =
@@ -139,7 +140,7 @@ export function shownShapes(
       s.scale !== undefined && live.withContent
         ? { scale: slideResized(catalog, s, live.rect, true).scale ?? s.scale }
         : {}
-    return {
+    return reframed(catalog, s, {
       ...s,
       ...live.rect,
       ...scale,
@@ -149,7 +150,7 @@ export function shownShapes(
         ...(live.rotation === undefined ? {} : { rotation: live.rotation }),
         ...(live.points ? movedHandleProps(s.item, live.points) : {}),
       },
-    } as PlacedShape
+    } as PlacedShape)
   })
 }
 

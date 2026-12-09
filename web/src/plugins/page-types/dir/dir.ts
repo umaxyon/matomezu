@@ -19,6 +19,7 @@ import { DIR_TOOLS } from "./tools"
 // 背景に置く形（ページの slide。背景編集モードで置く。ケイパビリティ on-slide を持つ形のうち、描画シェイプとスクラップボックス）
 const BACKGROUND_ITEMS = [
   "@matomezu/slide:slide-text",
+  "@matomezu/slide:slide-callout",
   "@matomezu/slide:slide-free-line",
   "@matomezu/slide:slide-line",
   "@matomezu/slide:slide-ellipse",

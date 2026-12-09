@@ -36,6 +36,7 @@ import { ALIGN_TOS, ALIGNS, alignedBy, type Bounded, DIRECTIONS, distributedBy, 
 import { kit } from "./kit"
 import { ORDERS } from "./order"
 import { drawnBoundsOf, scaledFontSize, sizedShapes, unionOf } from "./rect"
+import { reframed } from "./reframe"
 import { DEFAULT_FONT_SIZE, writesText } from "./slide"
 
 const ON_SLIDE = { slides: true } as const
@@ -87,8 +88,9 @@ function change(
 ): ItemPage | Declined {
   const now = shapes(page).find(s => s.id === id)
   if (!now) return refused(`there is no item ${id} on the page's slide`)
-  const next = f(now)
-  if (!next) return refused(`item ${id} has no size to change`)
+  const changed = f(now)
+  if (!changed) return refused(`item ${id} has no size to change`)
+  const next = reframed(catalog, now as PlacedShape, changed as PlacedShape) as unknown as Shape
   if (!fits(catalog, page, next)) return refused(`the result does not fit the props of item ${id} (${now.item})`)
   return withSlide(
     page,
@@ -172,7 +174,7 @@ export const SLIDE_MOVE = kit.defineAction({
   id: "slide-move",
   attach: ON_SLIDE,
   aiDescription:
-    "Move a slide item so its top-left is at at (paper pixels; may be outside the paper). Nothing else moves.",
+    "Move a slide item so its top-left is at at (paper pixels; may be outside the paper). Nothing else moves (a callout with tailFixed keeps its tail's tip where it is on the paper).",
   title: "Move on slide",
   target: "page",
   args: z.strictObject({
@@ -317,13 +319,15 @@ function boundedOf(catalog: CoreCatalog, page: ItemPage, ids: readonly string[])
 }
 
 // 物ごとの動かす量 moves を足したページ。どれも動かなければ、ページをそのまま返す（何も変えず、画面の履歴の段も増えない）
-function movedBy(page: ItemPage, moves: ReadonlyMap<string, { x: number; y: number }>): ItemPage {
+function movedBy(catalog: CoreCatalog, page: ItemPage, moves: ReadonlyMap<string, { x: number; y: number }>): ItemPage {
   if ([...moves.values()].every(by => by.x === 0 && by.y === 0)) return page
   return withSlide(
     page,
     shapes(page).map(s => {
       const by = moves.get(s.id)
-      return by ? { ...s, x: round(s.x + by.x), y: round(s.y + by.y) } : s
+      if (!by) return s
+      const moved = { ...s, x: round(s.x + by.x), y: round(s.y + by.y) }
+      return reframed(catalog, s as PlacedShape, moved as PlacedShape) as unknown as Shape
     }),
   )
 }
@@ -360,7 +364,7 @@ export const SLIDE_ALIGN = kit.defineAction({
     if ("declined" in bounded) return bounded
     const all = unionOf(bounded.map(b => b.bounds)) as NonNullable<ReturnType<typeof unionOf>>
     const to = toPaper ? sectionOf(ctx.catalog, page, all) : all
-    return { next: movedBy(page, alignedBy(bounded, args.align, to)), result: {} }
+    return { next: movedBy(ctx.catalog, page, alignedBy(bounded, args.align, to)), result: {} }
   },
 })
 
@@ -380,7 +384,7 @@ export const SLIDE_DISTRIBUTE = kit.defineAction({
   run: (page, args, ctx) => {
     const bounded = boundedOf(ctx.catalog, page, args.items)
     if ("declined" in bounded) return bounded
-    return { next: movedBy(page, distributedBy(bounded, args.direction)), result: {} }
+    return { next: movedBy(ctx.catalog, page, distributedBy(bounded, args.direction)), result: {} }
   },
 })
 
@@ -401,7 +405,7 @@ export const SLIDE_SPACE = kit.defineAction({
   run: (page, args, ctx) => {
     const bounded = boundedOf(ctx.catalog, page, args.items)
     if ("declined" in bounded) return bounded
-    return { next: movedBy(page, spacedBy(bounded, args.direction, args.gap)), result: {} }
+    return { next: movedBy(ctx.catalog, page, spacedBy(bounded, args.direction, args.gap)), result: {} }
   },
 })
 
