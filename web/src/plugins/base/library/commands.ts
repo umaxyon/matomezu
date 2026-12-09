@@ -31,7 +31,7 @@ import { duplicateRefusal } from "../pages/commands"
 import { duplicatesPages } from "../pages/page-duplicate"
 import { workdesksOf } from "../participant/workdesks"
 import { refusalMessage } from "../utils/refusal"
-import { type Choosing, chooseLookOf, choosingNow } from "./choosing"
+import { type Choosing, type Chosen, chooseLookOf, choosingNow } from "./choosing"
 import {
   LIBRARY_NEW_BOOK_DIALOG,
   LIBRARY_NEW_FOLDER_DIALOG,
@@ -59,7 +59,7 @@ import { PAGE_CREATE } from "./page-create"
 import { LIBRARY_REFERENCE_ADD, LIBRARY_REFERENCE_REMOVE } from "./reference-actions"
 import { bookOfReference, referenceEntryOf } from "./reference-entries"
 import { LIBRARY_REVERT, libraryRevertArgs } from "./revert"
-import { runShownRowCommand } from "./screen"
+import { runChosen, runShownRowCommand } from "./screen"
 import { unreadableShownIn } from "./show-unreadable"
 import { rowFolderOf, type ShownRowsDef, shownRowsDefsOf, shownRowsOf } from "./shown-row-defs"
 import { type LibraryShown, libraryShownOf, libraryShownReadsOf } from "./shown-rows"
@@ -246,17 +246,34 @@ function choosingIn(ctx: ScreenCommandContext): Choosing | undefined {
 // 選んでいる物 choosing での、扱う行の扱い（chooseLookOf。行が無ければ undefined）
 function lookIn(ctx: ScreenCommandContext, choosing: Choosing, named?: Named) {
   const entry = named && "folder" in named ? undefined : entryOf(ctx, named)
-  return entry === undefined ? undefined : chooseLookOf(ctx.folders, choosing, entry, shownIn(ctx))
+  return entry === undefined ? undefined : chooseLookOf(ctx.folders, choosing, entry, shownIn(ctx), typeIn(ctx))
 }
 
-// 選んでいる物 choosing で、扱う行を選んで置くときの置き先と指す先（選べない行なら undefined）
+// ページ id のタイプを引く口（読めないページは undefined）
+const typeIn =
+  (ctx: ScreenCommandContext) =>
+  (page: string): string | undefined => {
+    const meta = ctx.pageMeta(page)
+    return meta === NO_PAGE ? undefined : meta.type
+  }
+
+// 選んでいる物 choosing で、扱う行を選んだときの物（選べない行なら undefined）
 const chosenIn = (ctx: ScreenCommandContext, choosing: Choosing, named?: Named) => lookIn(ctx, choosing, named)?.chosen
 
-// 参照エントリを置くために選んでいる間の開く: 選べる行は、選んで置く。中へ入れる行（chooseLookOf）は中身の一覧で中へ入る（窓には開かない）。ほかの行は何もしない
+// 選んだ物 chosen を使う: 参照エントリを置くか（placeChosen）、ページを選んで始めたコマンドに渡す（runChosen）
+function applyChosen(ctx: ScreenCommandContext, a: CommandActions, choosing: Choosing, chosen: Chosen): void {
+  if ("page" in chosen) {
+    if (choosing.choose === "page") runChosen(ctx, a, choosing, chosen.page)
+    return
+  }
+  placeChosen(ctx, a, choosing, chosen)
+}
+
+// 書庫で選んでいる間の開く: 選べる行は、選んで使う（applyChosen）。中へ入れる行（chooseLookOf）は中身の一覧で中へ入る（窓には開かない）。ほかの行は何もしない
 function openWhileChoosing(ctx: ScreenCommandContext, a: CommandActions, choosing: Choosing, named?: Named): void {
   const look = lookIn(ctx, choosing, named)
   if (look?.chosen) {
-    placeChosen(ctx, a, choosing, look.chosen)
+    applyChosen(ctx, a, choosing, look.chosen)
     return
   }
   if (!look?.enters) return
@@ -267,7 +284,7 @@ function openWhileChoosing(ctx: ScreenCommandContext, a: CommandActions, choosin
   else if (target.to === "book") goTo(ctx, a, { id: target.book, holder: target.book, holds: true })
 }
 
-// 参照エントリを置くために選んでいる間に、選べる行を選んで置く（その行の吹き出しの［参照を置く］・［ここに置く］）。選べない行・参照エントリを置くために選んでいない間は何もしない
+// 書庫で選んでいる間に、選べる行を選んで使う（applyChosen。参照エントリを置くために選んでいる間は、その行の吹き出しの［参照を置く］・［ここに置く］）。選べない行・選んでいない間は何もしない
 export const LIBRARY_CHOOSE_PLACE = kit.defineScreenCommand({
   id: "library-choose-place",
   readsSubjects: libraryShownReadsOf,
@@ -276,12 +293,12 @@ export const LIBRARY_CHOOSE_PLACE = kit.defineScreenCommand({
   run: (ctx, a, named: Named | undefined) => {
     const choosing = choosingIn(ctx)
     const chosen = choosing && chosenIn(ctx, choosing, named)
-    if (choosing && chosen) placeChosen(ctx, a, choosing, chosen)
+    if (choosing && chosen) applyChosen(ctx, a, choosing, chosen)
   },
   performsWith: (ctx, named) => {
     const choosing = choosingIn(ctx)
     const chosen = choosing && chosenIn(ctx, choosing, named)
-    return chosen ? [{ action: LIBRARY_REFERENCE_ADD.id, args: chosen }] : []
+    return chosen && !("page" in chosen) ? [{ action: LIBRARY_REFERENCE_ADD.id, args: chosen }] : []
   },
   when: ctx => choosingIn(ctx) !== undefined,
 })

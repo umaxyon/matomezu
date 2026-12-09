@@ -1377,6 +1377,7 @@ test("base の入口が出す名前は、どれもプラグイン API からも�
     "aiColorsOfPage",
     "aiColorsWithin",
     "aiTruncatedOfPage",
+    "aiDrawnPropsOfPage",
     "NO_AI_COLORS",
     "NO_AI_TRUNCATED",
   ]

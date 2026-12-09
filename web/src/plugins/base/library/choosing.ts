@@ -1,4 +1,4 @@
-// 書庫で参照エントリを置くために選んでいる間: 選んでいる物が続けられるか・行の扱い・行を選んだときに置く参照エントリ
+// 書庫で選んでいる間: 参照エントリを置くために選ぶか、コマンドに渡すページを選ぶ（choosesPage を名乗ったコマンド）。選んでいる物が続けられるか・行の扱い・行を選んだときの物
 
 import { placeOf } from "../../../core/entries"
 import type { Folders } from "../../../core/folders"
@@ -8,24 +8,42 @@ import type { LibraryShown } from "./shown-rows"
 import { realOf } from "./workdesk-rows"
 
 // 書庫で参照エントリを置くために選んでいる間の物: ブック book に置く参照エントリの指す先を選ぶ（referred。ページタブの＋の「参照…」から）か、of を指す参照エントリを置くブックを選ぶ（book。書庫の右クリックの「参照を置く…」から）
-export type Choosing = { choose: "referred"; book: string } | { choose: "book"; of: ReferenceEntry["of"] }
+// または、コマンドに渡すページを選ぶ（page。ステージ stage から呼んだコマンド command に、引数 args と選んだページの id chosen を渡す。選べるのはタイプ pageType のページ）
+export type Choosing =
+  | { choose: "referred"; book: string }
+  | { choose: "book"; of: ReferenceEntry["of"] }
+  | ChoosingPage
+export interface ChoosingPage {
+  choose: "page"
+  pageType: string
+  stage: string
+  command: string
+  args: Readonly<Record<string, unknown>>
+}
+
+// 選んだ物: 置く参照エントリの置き先と指す先か、コマンドに渡すページ
+export type Chosen = { book: string; of: ReferenceEntry["of"] } | { page: string }
+
+// ページ id のタイプを引く口（読めないページは undefined）
+export type TypeOf = (page: string) => string | undefined
 
 // 選んでいる物 choosing が今も続けられるか（置く先のブック・指す先が、書庫の見える所に在る）。続けられなければ undefined（参照エントリを置くために選んでいない間と同じに扱う）
 export function choosingNow(folders: Folders, choosing: Choosing | undefined): Choosing | undefined {
-  if (choosing === undefined) return undefined
+  if (choosing === undefined || choosing.choose === "page") return choosing
   if (choosing.choose === "referred") return holdsNewReference(folders, choosing.book) ? choosing : undefined
   return referableTarget(folders, choosing.of) ? choosing : undefined
 }
 
-// 選んでいる物 choosing での行 id の扱い: 選べるなら chosen に置き先と指す先。選べないとき、中へ入れる行なら enters（フォルダと、置く参照エントリを置くために選んでいるときのブック）。
+// 選んでいる物 choosing での行 id の扱い: 選べるなら chosen に選んだ物。選べないとき、中へ入れる行なら enters（フォルダと、置く参照エントリを置くために選んでいるときのブック）。
 // どちらでもない行は薄く描き、押しても何もしない
 export function chooseLookOf(
   folders: Folders,
   choosing: Choosing,
   id: string,
   shown: LibraryShown,
-): { chosen: { book: string; of: ReferenceEntry["of"] } | undefined; enters: boolean } {
-  const chosen = chosenBy(folders, choosing, id, shown)
+  typeOf: TypeOf,
+): { chosen: Chosen | undefined; enters: boolean } {
+  const chosen = chosenBy(folders, choosing, id, shown, typeOf)
   const kind = placeOf(folders, realOf(shown.desks, folders, id))?.ref.kind
   return {
     chosen,
@@ -33,15 +51,18 @@ export function chooseLookOf(
   }
 }
 
-// 選んでいる物 choosing で、行 id を選べるか（作業机の下の行は実の物で）。選べるなら、置く参照エントリの置き先と指す先
+// 選んでいる物 choosing で、行 id を選べるか（作業机の下の行は実の物で）。選べるなら、置く参照エントリの置き先と指す先か、コマンドに渡すページ
 export function chosenBy(
   folders: Folders,
   choosing: Choosing,
   id: string,
   shown: LibraryShown,
-): { book: string; of: ReferenceEntry["of"] } | undefined {
+  typeOf: TypeOf,
+): Chosen | undefined {
   const real = realOf(shown.desks, folders, id)
   const kind = placeOf(folders, real)?.ref.kind
+  if (choosing.choose === "page")
+    return kind === "page" && typeOf(real) === choosing.pageType ? { page: real } : undefined
   if (choosing.choose === "referred") {
     if (kind !== "page" && kind !== "binder") return undefined
     const of = { kind, id: real }

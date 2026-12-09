@@ -95,6 +95,5 @@ export {
   HOLDS_PAGE_TYPE,
   HOLDS_PAGE_TYPE_CHECK,
   MY_WORKDESK,
-  systemFolderIdOf,
   WORKROOMS,
 } from "./system-folders"

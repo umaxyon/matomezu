@@ -3,6 +3,7 @@
 // 書庫のスクリーンを閉じる・広げる道（帯のボタン・書庫のスクリーンの外の操作・「書庫を開く」・選んで開いたあと）は、どれもここの関数を通り、ステージを分けて足した空のステージを閉じる
 
 import { z } from "zod"
+import type { CommandId } from "../../../core/catalog"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { UNREADABLE_ID } from "../../../core/folders"
 import { holdsNewReference } from "../../../core/references"
@@ -24,7 +25,7 @@ import { kit } from "../kit"
 import { workdesksOf } from "../participant/workdesks"
 import { closeInLowerRow, expandLowerRow, openInLowerRow, stageAboveLower } from "../window/lower-row"
 import { splitOf } from "../window/split"
-import { choosingNow } from "./choosing"
+import { type ChoosingPage, choosingNow } from "./choosing"
 import { entryPlaceOf, type LibraryPlace, NO_LIBRARY_PLACE } from "./open-target"
 import { shownRowsOf } from "./shown-row-defs"
 import { libraryShownOf, libraryShownReadsOf } from "./shown-rows"
@@ -148,7 +149,7 @@ export const LIBRARY_REFERENCE_CHOOSE = kit.defineCommand({
   when: ctx => ctx.book !== NO_BOOK && holdsNewReference(ctx.folders, ctx.book.id),
 })
 
-// 選ぶのをやめる（選んでいる間の帯の［取消］と、書庫の画面の中の Esc）。置く参照エントリの指す先を選んでいた（ページタブの＋から始めた）なら、書庫のスクリーンも閉じる
+// 選ぶのをやめる（選んでいる間の帯の［取消］と、書庫の画面の中の Esc）。置く参照エントリの指す先を選んでいた（ページタブの＋から始めた）か、コマンドに渡すページを選んでいたなら、書庫のスクリーンも閉じる
 export const LIBRARY_CHOOSE_CANCEL = kit.defineScreenCommand({
   id: "library-choose-cancel",
   title: "Cancel choosing",
@@ -156,7 +157,7 @@ export const LIBRARY_CHOOSE_CANCEL = kit.defineScreenCommand({
     const now = ctx.pluginState(LIBRARY_CHOOSING)
     if (now === NO_STATE) return
     a.resetPluginState(LIBRARY_CHOOSING)
-    if (now.choose === "referred" && ctx.screen.def === LIBRARY_SCREEN.id)
+    if (now.choose !== "book" && ctx.screen.def === LIBRARY_SCREEN.id)
       closeLibrary(storeActionsOf(a), screensOf(ctx), arrangementValueIn(ctx), calledScreenIdOf(ctx))
   },
   when: ctx => {
@@ -164,6 +165,22 @@ export const LIBRARY_CHOOSE_CANCEL = kit.defineScreenCommand({
     return choosingNow(ctx.folders, now === NO_STATE ? undefined : now) !== undefined
   },
 })
+
+// コマンドに渡すページを選んでいる間 choosing に選んだページ page を、始めたステージからそのコマンドに渡して呼ぶ（引数に chosen を足す）。
+// 呼べたら、選ぶのをやめて書庫のスクリーンを閉じる。呼べなければ（ステージが無い・コマンドが受けない）トーストで知らせ、選んでいるまま
+export function runChosen(ctx: ScreenCommandContext, a: CommandActions, choosing: ChoosingPage, page: string): void {
+  const store = storeActionsOf(a)
+  // 呼ぶコマンドは choosesPage を名乗った物で、引数の形はそのコマンドの accepts が確かめる
+  const command = store.command as (stage: string, id: CommandId, args: unknown) => boolean
+  if (!command(choosing.stage, choosing.command as CommandId, { ...choosing.args, chosen: page })) {
+    a.showToast({ kind: "warn", message: kit.message("Could not use the chosen page") })
+    return
+  }
+  a.resetPluginState(LIBRARY_CHOOSING)
+  a.resetPluginState(LIBRARY_PICKED)
+  if (ctx.screen.def === LIBRARY_SCREEN.id)
+    closeLibrary(store, screensOf(ctx), arrangementValueIn(ctx), calledScreenIdOf(ctx))
+}
 
 // 書庫のスクリーンを出して、その id を返す（出せなければ SCREEN_REFUSED）。開いていれば、新しく開かずにそれを使う
 const openLibrary = (ctx: ScreenCommandContext, a: CommandActions): string | typeof SCREEN_REFUSED =>
