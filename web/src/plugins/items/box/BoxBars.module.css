@@ -72,7 +72,3 @@
   box-shadow: var(--skin-shadow-2);
   z-index: 1;
 }
-.rich {
-  border: none;
-  background: transparent;
-}

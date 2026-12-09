@@ -9,6 +9,8 @@ import {
   NO_COLOR,
   NO_SWATCHES,
   OutlineShape,
+  StandBarButton,
+  StandBarDivider,
   useOutermostOf,
   usePageTheme,
   useSwatches,
@@ -127,10 +129,8 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
   const formField = (field: StyleField, now: string, shown: boolean, change: (form: TextBoxForm) => void) => (
     <span key={field} className={styles.field} title={t("Outline form")}>
       {TEXT_BOX_FORMS.map(form => (
-        <button
+        <StandBarButton
           key={form}
-          type="button"
-          className={styles.button}
           aria-label={t(FORM_TITLES[form])}
           title={t(FORM_TITLES[form])}
           aria-pressed={shown && now === form}
@@ -138,7 +138,7 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
           onClick={() => change(form)}
         >
           <FormIcon form={form} />
-        </button>
+        </StandBarButton>
       ))}
     </span>
   )
@@ -160,7 +160,7 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
   if (fields.length === 0) return null
   return (
     <>
-      <span className={styles.divider} aria-hidden="true" />
+      <StandBarDivider />
       {fields.map(field => {
         switch (field) {
           case "text-color":
@@ -246,10 +246,8 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
             )
           case "dashed":
             return (
-              <button
+              <StandBarButton
                 key={field}
-                type="button"
-                className={styles.button}
                 aria-label={t("Dashed")}
                 title={t("Dashed")}
                 aria-pressed={str("dash") === "dashed"}
@@ -257,14 +255,12 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
                 onClick={() => change({ dash: str("dash") === "dashed" ? null : "dashed" })}
               >
                 {DASHED_ICON}
-              </button>
+              </StandBarButton>
             )
           case "arrow":
             return (
-              <button
+              <StandBarButton
                 key={field}
-                type="button"
-                className={styles.button}
                 aria-label={t("Arrow")}
                 title={t("Arrow")}
                 aria-pressed={str("endHead") === "arrow"}
@@ -272,16 +268,14 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
                 onClick={() => change({ endHead: str("endHead") === "arrow" ? null : "arrow" })}
               >
                 {ARROW_ICON}
-              </button>
+              </StandBarButton>
             )
           case "arrow-heads":
             return (
               <span key={field} className={styles.field} title={t("Arrowheads")}>
                 {ARROW_HEADS.map(heads => (
-                  <button
+                  <StandBarButton
                     key={heads}
-                    type="button"
-                    className={styles.button}
                     aria-label={t(HEADS_TITLES[heads])}
                     title={t(HEADS_TITLES[heads])}
                     aria-pressed={(str("heads") ?? "tip") === heads}
@@ -289,16 +283,14 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
                     onClick={() => change({ heads: heads === "tip" ? null : heads })}
                   >
                     {HEADS_MARKS[heads]}
-                  </button>
+                  </StandBarButton>
                 ))}
               </span>
             )
           case "tail-fixed":
             return (
-              <button
+              <StandBarButton
                 key={field}
-                type="button"
-                className={styles.button}
                 aria-label={t("Fix the callout's tail")}
                 title={t("Fix the callout's tail")}
                 aria-pressed={subject.props.tailFixed === true}
@@ -306,7 +298,7 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
                 onClick={() => change({ tailFixed: subject.props.tailFixed === true ? null : true })}
               >
                 {TAIL_PIN_ICON}
-              </button>
+              </StandBarButton>
             )
           default:
             return null

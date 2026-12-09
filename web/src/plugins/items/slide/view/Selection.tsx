@@ -5,7 +5,7 @@ import { type CSSProperties, useState } from "react"
 import type { Rect } from "../../../../plugin-api"
 import { useCommand, useMessages } from "../../../../plugin-api/ui"
 import type { STRETCH_BOTH, Stretch } from "../../../base"
-import { Stand } from "../../../base/ui"
+import { StandBar, StandBarButton, StandBarDivider } from "../../../base/ui"
 import { SLIDE_ALIGN_SELECTED, SLIDE_SET } from "../commands"
 import { ANGLE_ICON, LEVEL_ICON } from "../icons"
 import { kit } from "../kit"
@@ -102,30 +102,21 @@ function Bar({ item, gripRoom }: { item: SelectedItem; gripRoom: number }) {
   const t = useMessages(kit)
   const set = useCommand(SLIDE_SET.id)
   return (
-    <Stand anchor={item.id} side="above" align="end" through label={t("Change on slide")}>
-      <div className={styles.barBox} style={{ "--grip-room": `${gripRoom}px` } as CSSProperties}>
-        <div className={styles.bar} data-bar role="toolbar" aria-label={t("Change on slide")}>
-          {!item.rotates ? null : selectionRuleOf(item.kind).angle === "level" ? (
-            <button
-              type="button"
-              className={styles.button}
-              aria-label={t("Level")}
-              title={t("Level")}
-              disabled={!set.enabled || item.rotation === 0}
-              onClick={() => set.run({ items: [item.id], props: { rotation: null } })}
-            >
-              {LEVEL_ICON}
-            </button>
-          ) : (
-            <AngleField key={`${item.id}:${item.rotation}`} item={item} />
-          )}
-          <StyleFields
-            key={`${item.id}:${item.kind}`}
-            subjects={[{ id: item.id, item: item.kind, props: item.props }]}
-          />
-        </div>
-      </div>
-    </Stand>
+    <StandBar anchor={item.id} align="end" room={gripRoom} label={t("Change on slide")} data-bar>
+      {!item.rotates ? null : selectionRuleOf(item.kind).angle === "level" ? (
+        <StandBarButton
+          aria-label={t("Level")}
+          title={t("Level")}
+          disabled={!set.enabled || item.rotation === 0}
+          onClick={() => set.run({ items: [item.id], props: { rotation: null } })}
+        >
+          {LEVEL_ICON}
+        </StandBarButton>
+      ) : (
+        <AngleField key={`${item.id}:${item.rotation}`} item={item} />
+      )}
+      <StyleFields key={`${item.id}:${item.kind}`} subjects={[{ id: item.id, item: item.kind, props: item.props }]} />
+    </StandBar>
   )
 }
 
@@ -178,13 +169,11 @@ export function GroupSelection({ rect, subjects }: { rect: Rect; subjects: reado
         ))}
       </div>
       {(hasTools || aligns) && (
-        <Stand anchor={subjects.map(s => s.id)} side="above" align="end" label={t("Change on slide")}>
-          <div className={styles.bar} data-bar role="toolbar" aria-label={t("Change on slide")}>
-            <StyleFields subjects={subjects} />
-            {hasTools && aligns && <span className={styles.divider} aria-hidden="true" />}
-            <AlignMenu />
-          </div>
-        </Stand>
+        <StandBar anchor={subjects.map(s => s.id)} align="end" label={t("Change on slide")} data-bar>
+          <StyleFields subjects={subjects} />
+          {hasTools && aligns && <StandBarDivider />}
+          <AlignMenu />
+        </StandBar>
       )}
     </>
   )

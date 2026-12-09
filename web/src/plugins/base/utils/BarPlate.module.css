@@ -1,0 +1,11 @@
+.row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 4px;
+}
+.plate {
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+  background: var(--skin-btn);
+}
