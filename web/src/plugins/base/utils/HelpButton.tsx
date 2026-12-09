@@ -6,6 +6,7 @@ import { belowOf } from "./ChoiceBubble"
 import type { BubbleAt } from "./fit"
 import styles from "./HelpButton.module.css"
 import { onPressAnywhere } from "./iframes"
+import { layerOf } from "./layer"
 import { usePlacedBubble } from "./use-placed-bubble"
 
 // label はボタンの読み上げの名前（「？」だけでは何の説明か分からないので、説明する物の名前を添える）。
@@ -75,7 +76,6 @@ function HelpBubble({
     <div ref={box} id={id} role="note" className={styles.bubble} style={{ left: placed.x, top: placed.y }}>
       {text}
     </div>,
-    // モーダルのダイアログはいちばん手前に描くので、その中で押したときはダイアログの中に出す（外に出すとダイアログの下に隠れる）
-    anchor.current?.closest("dialog") ?? document.body,
+    anchor.current ? layerOf(anchor.current) : document.body,
   )
 }
