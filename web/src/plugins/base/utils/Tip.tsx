@@ -19,10 +19,11 @@ import type { CommandId } from "../../../core/catalog"
 import type { Point } from "../../../core/geom"
 import { useKeyLabel } from "../../../ui/keys"
 import { placeBubbleBy } from "./fit"
+import { layerOf, useLayerOrigin } from "./layer"
 import styles from "./Tip.module.css"
 
 // 外の吹き出しに、中の吹き出しが出ているかを知らせる（中の物に乗せたら外の物は隠す）
-const Inner = createContext<((shown: boolean) => void) | null>(null)
+const InnerTipShown = createContext<((shown: boolean) => void) | null>(null)
 
 // side は吹き出しを出す側（既定は下。画面の下の端に近い物は上に出す）。align はそろえる端（既定は右端。画面の左の端に近い物は左端）。command を渡すと、そのコマンドに効いているキー（右クリックのメニューと同じ名前）を題の右に添える。
 // fill なら、包む箱を置いたフレックスボックスいっぱいに広げる（中の押す物も広がる物のとき）。
@@ -48,29 +49,9 @@ export function Tip({
   children: ReactNode
 }) {
   const box = useRef<HTMLSpanElement>(null)
-  const bubble = useRef<HTMLSpanElement>(null)
-  const outer = useContext(Inner)
+  const outer = useContext(InnerTipShown)
   const [shown, setShown] = useState(false)
   const [innerShown, setInnerShown] = useState(false)
-  const [placed, setPlaced] = useState<(Point & { side: "below" | "above" }) | null>(null)
-  const visible = shown && !innerShown
-  const place = useCallback(() => {
-    const r = box.current?.getBoundingClientRect()
-    const b = bubble.current?.getBoundingClientRect()
-    if (!r || !b) return
-    const view = { w: window.innerWidth, h: window.innerHeight }
-    setPlaced(placeBubbleBy(r, { w: b.width, h: b.height }, view, side, align, BUBBLE_GAP))
-  }, [side, align])
-  // 描いてから測って置く（置くまでは隠す）
-  useLayoutEffect(() => {
-    if (visible) place()
-    else setPlaced(null)
-  }, [visible, place])
-  useEffect(() => {
-    if (!visible) return
-    window.addEventListener("scroll", place, true)
-    return () => window.removeEventListener("scroll", place, true)
-  }, [visible, place])
   useEffect(() => {
     if (!outer) return
     outer(shown)
@@ -79,47 +60,80 @@ export function Tip({
   const onFocus = (e: FocusEvent) => {
     if ((e.target as Element).matches(":focus-visible")) setShown(true)
   }
-  const style: CSSProperties = placed ? { top: placed.y, left: placed.x } : { visibility: "hidden" }
-  const host = box.current?.closest("dialog") ?? document.body
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: 乗せた・焦点が来たときに吹き出しを出すだけで、操作は受けない
     <span
       ref={box}
       className={styles.tip}
-      data-side={placed?.side ?? side}
-      data-align={align}
       data-fill={fill}
       onPointerEnter={() => setShown(true)}
       onFocus={onFocus}
       onPointerLeave={() => setShown(false)}
       onBlur={() => setShown(false)}
     >
-      <Inner.Provider value={setInnerShown}>{children}</Inner.Provider>
-      {visible &&
-        createPortal(
-          // モーダルのダイアログはいちばん手前に描くので、その中の物はダイアログの中に出す（外に出すとダイアログの下に隠れる）
-          <span
-            ref={bubble}
-            className={styles.bubble}
-            aria-hidden="true"
-            data-side={placed?.side ?? side}
-            data-align={align}
-            data-whole={whole}
-            style={style}
-          >
-            <span className={styles.text}>
-              {text.split("\n").map((line, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: 行は題から作り直すだけで、並べ替えない
-                <span key={i} className={styles.line}>
-                  {lineView(line)}
-                </span>
-              ))}
-            </span>
-            {command ? <TipKey command={command} /> : null}
-          </span>,
-          host,
-        )}
+      <InnerTipShown.Provider value={setInnerShown}>{children}</InnerTipShown.Provider>
+      {shown && !innerShown && box.current ? (
+        <TipBubble anchor={box.current} side={side} align={align} whole={whole}>
+          <span className={styles.text}>
+            {text.split("\n").map((line, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: 行は題から作り直すだけで、並べ替えない
+              <span key={i} className={styles.line}>
+                {lineView(line)}
+              </span>
+            ))}
+          </span>
+          {command ? <TipKey command={command} /> : null}
+        </TipBubble>
+      ) : null}
     </span>
+  )
+}
+
+// 出ている間の吹き出し: 押す物 anchor の上に重ねる所に描き、描いてから測って置く（置くまでは隠す）。出ている間にスクロールしたら置き直す
+function TipBubble({
+  anchor,
+  side,
+  align,
+  whole,
+  children,
+}: {
+  anchor: Element
+  side: "below" | "above"
+  align: "end" | "start"
+  whole: boolean
+  children: ReactNode
+}) {
+  const bubble = useRef<HTMLSpanElement>(null)
+  const layer = layerOf(anchor)
+  const origin = useLayerOrigin(layer)
+  const [placed, setPlaced] = useState<(Point & { side: "below" | "above" }) | null>(null)
+  const place = useCallback(() => {
+    const b = bubble.current?.getBoundingClientRect()
+    if (!b) return
+    const view = { w: window.innerWidth, h: window.innerHeight }
+    setPlaced(placeBubbleBy(anchor.getBoundingClientRect(), { w: b.width, h: b.height }, view, side, align, BUBBLE_GAP))
+  }, [anchor, side, align])
+  useLayoutEffect(place, [place])
+  useEffect(() => {
+    window.addEventListener("scroll", place, true)
+    return () => window.removeEventListener("scroll", place, true)
+  }, [place])
+  const style: CSSProperties = placed
+    ? { top: placed.y - origin.y, left: placed.x - origin.x }
+    : { visibility: "hidden" }
+  return createPortal(
+    <span
+      ref={bubble}
+      className={styles.bubble}
+      aria-hidden="true"
+      data-side={placed?.side ?? side}
+      data-align={align}
+      data-whole={whole}
+      style={style}
+    >
+      {children}
+    </span>,
+    layer,
   )
 }
 
