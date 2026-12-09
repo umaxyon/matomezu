@@ -669,14 +669,16 @@ test("問いをサブミットすると、そのステージを覆って ✓「�
   expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
   await page.goto(stagesUrl([{ book, page: pages[0] }]))
   // 回答中と送信後の背景は、どちらも選んだスキンの面の色になる
-  const surface = await page.getByRole("button", { name: "次へ" }).evaluate(el => {
-    const context = document.createElement("canvas").getContext("2d")!
-    context.fillStyle = getComputedStyle(el).getPropertyValue("--skin-surface").trim()
-    context.fillRect(0, 0, 1, 1)
-    const [r, g, b] = context.getImageData(0, 0, 1, 1).data
-    return `rgb(${r}, ${g}, ${b})`
+  const next = page.getByRole("button", { name: "次へ" })
+  const surface = await next.evaluate(el => {
+    const probe = document.createElement("span")
+    probe.style.backgroundColor = "var(--skin-surface)"
+    el.append(probe)
+    const color = getComputedStyle(probe).backgroundColor
+    probe.remove()
+    return color
   })
-  await expect(page.getByRole("contentinfo")).toHaveCSS("background-color", surface)
+  await expect(page.locator("footer").filter({ has: next }).locator("..")).toHaveCSS("background-color", surface)
   await page.getByRole("textbox", { name: "ほかの答え・補足" }).fill("左の上")
   await page.getByRole("button", { name: "次へ" }).click()
   await page.getByRole("button", { name: "サブミット" }).click()
