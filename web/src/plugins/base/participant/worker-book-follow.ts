@@ -18,7 +18,7 @@ import { withWorkroomPages } from "./workroom-pages"
 declare module "../../../core/catalog" {
   interface SubjectExtras {
     // 作業のレコード record が閉じているか（例: チケットが完了のレーンにある）。workroomWork が答えるレコードの種類が書く。
-    // 閉じていない物から閉じた物に変わる（作ったときに閉じていても）と作業が終わり、そのレコードのワーカーブックのページのアノテーションを消す。
+    // 閉じていない物から閉じた物に変わる（作ったときに閉じていても）と作業が終わり、そのレコードのワーカーブックのページとブックそれ自身のアノテーションを消す。
     // read はレコードの読み口で、読めるのは workClosedReads に書いた種類だけ（ほかは none と空）
     workClosed?(record: unknown, read: RecordReader): boolean
     // workClosed が読む種類
@@ -135,7 +135,7 @@ export function workEnded(
   )
 }
 
-// 作業のレコード（workClosed を持つ種類）が消えたらそのブックを完全に消し、作業が終わったらそのブックのページのアノテーションを消す
+// 作業のレコード（workClosed を持つ種類）が消えたらそのブックを完全に消し、作業が終わったらそのブックのページとブックそれ自身のアノテーションを消す
 export const FOLLOW_WORK_ENDED: FollowStepDef = {
   watches: { having: "workClosed" },
   writes: [],
