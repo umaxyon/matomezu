@@ -137,7 +137,8 @@ export interface SubjectDef<
   // この種類のレコードにアノテーション（伝言など）を付けられるか: anchors はレコード 1 件の、結び付けられる物の id（レコードそれ自身の id か、レコードの中の物の id。
   // レコードの状態しだいで増え減りしてよい。答えなくなった id に結び付くアノテーションは、同じ書き込みで core が外す）。without は使えないアノテーションの種類。
   // 書かない種類のレコードには付かない
-  annotations?: { anchors(record: z.output<R>): readonly string[]; without?: readonly string[] }
+  // ranges は鳥レンジ（core/annotation.ts の BirdRange）にも結び付けられる種類（画面区画が無くなっても外さない）
+  annotations?: { anchors(record: z.output<R>): readonly string[]; without?: readonly string[]; ranges?: true }
   shownToVisitors?: true // ビジターの窓に見せる種類（書かない種類のレコードは、常駐がビジターの窓に渡さない）
   numbered?: true // レコードに番号を振る種類。アクションは ctx.number(区切り)（writes に書いたアクションは ctx.numberOf(種類, 区切り)）で次の番号を受け取る（常駐が決める。区切りごとに連番で、使い回さない）
   // レコード 1 件が指すアセットの id（レコードがアセットを指す種類だけが書く。追加プラグインの種類も持てる。core/assets.ts）。

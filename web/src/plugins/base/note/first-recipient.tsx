@@ -4,7 +4,7 @@
 import { useMatomezuState } from "../../../ui/store-context"
 import { useCoreCatalog } from "../../../ui/view-hooks"
 import { ANSWER_SHEET, sheetAwaits } from "../answer-sheet/sheet"
-import { isRecordOn, type NoteOn, type NoteTab, shownRecipient, shownTab } from "."
+import { isRecordOn, isScreenOn, type NoteOn, type NoteTab, shownRecipient, shownTab } from "."
 
 // 付く所 on に新しく書く伝言の、初めの送り先（決まっていなければ undefined）
 export function useFirstRecipient(on: NoteOn): string | undefined {
@@ -14,6 +14,7 @@ export function useFirstRecipient(on: NoteOn): string | undefined {
       const record = s.records[on.subject]?.[on.record]
       return record === undefined ? undefined : catalog.subjects.get(on.subject)?.noteRecipient?.(record)
     }
+    if (isScreenOn(on)) return undefined
     for (const record of Object.values(s.records[ANSWER_SHEET.id] ?? {})) {
       const sheet = ANSWER_SHEET.record.safeParse(record).data
       if (!sheet || !sheetAwaits(sheet)) continue

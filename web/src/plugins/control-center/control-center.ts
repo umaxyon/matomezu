@@ -1,7 +1,7 @@
 // コントロールセンター: ブックの一覧・利用者の設定・対象の定義の種類（郵便・参加者リストなどのレコード）を変えるアクションを許す。
 // コントロールセンターはビルトインプラグインだけが持つ（追加プラグインが持つと E311）
 import { z } from "zod"
-import { NO_RECORD, TOOLS_ON_CONTROL_CENTER } from "../../plugin-api"
+import { TOOLS_ON_CONTROL_CENTER } from "../../plugin-api"
 import { kit } from "./kit"
 import { LIBRARY_AREA, MAILBOX_AREA, PROJECTS_AREA } from "./slots"
 
@@ -69,10 +69,13 @@ export const CONTROL_CENTER_SCREEN = kit.defineScreen({
   props: z.strictObject({}),
   atStart: true,
   wideSearchToggle: true,
-  // 選ぶ道具と鳥の道具（プロジェクトの画面で、チケットカードなどに鳥の道具で伝言を付ける。伝言はその物のレコードに付く）。
-  // 道具を使うのはプロジェクトの画面を出している間だけで、使えるかはコントロールセンターで問う
+  // 選ぶ道具と鳥の道具（チケットカード・郵便箱の行などに鳥の道具で伝言を付ける。伝言はその物のレコードに付く）。
+  // どの画面を出していても道具を使い、使えるかはコントロールセンターで問う。道具の切り替えを出すのはプロジェクトの画面の間だけで、
+  // ほかの画面では右プレスメニューから選ぶ（UserPanel.tsx）
   tools: "@matomezu/base:select-bird",
-  toolsOn: read => (read(CONTENT_AREA) === PROJECTS_AREA ? TOOLS_ON_CONTROL_CENTER : NO_RECORD),
+  // 道具を使わない所から開いたダイアログは、コントロールセンターの道具を使う
+  dialogTools: true,
+  toolsOn: () => TOOLS_ON_CONTROL_CENTER,
   // 書庫の画面を出している間だけ、base の書庫（LibraryView）を見せている（プロジェクトの画面の間は、描いたまま隠している）
   libraryAppearances: ["@matomezu/base:library"],
   shownLibraryAppearances: read => (read(CONTENT_AREA) === LIBRARY_AREA ? ["@matomezu/base:library"] : []),
@@ -87,7 +90,7 @@ export const CONTROL_CENTER_SCREEN = kit.defineScreen({
 // ワークルーム（base の workroom）はフッタフレームのワークルームの詳しい所にコントロールセンターが描き、ほかの種類はスロット picked-detail のその種類の物が描く。
 // ほかのプラグインは、宣言の id で書く（ほかのホストの行など）。選んだ物が無くなれば、選んでいないのと同じ
 // フッタフレームのワークルームの詳しい所にコントロールセンターが描く種類（base の物。別のプラグインの定義は id で選ぶ）
-export const WORKROOM_KIND = "@matomezu/base:workroom"
+export const WORKROOM_SUBJECT = "@matomezu/base:workroom"
 const PICKED_SCHEMA = z.object({ kind: z.string().min(1), id: z.string().min(1) })
 export type Picked = z.infer<typeof PICKED_SCHEMA>
 export const PICKED = kit.definePluginState({
@@ -112,12 +115,22 @@ export const MAILBOX_MAXIMIZED = kit.definePluginStateOf<boolean>()({
 })
 
 // 退室の確認のダイアログ（「部屋を出る」・「部屋を削除する」）。退室するワークルームの id を受け取る
-export const WORKROOM_LEAVE_DIALOG = kit.defineDialogWith<{ workroom: string }>()({ id: "workroom-leave" })
+export const WORKROOM_LEAVE_DIALOG = kit.defineDialogWith<{ workroom: string }>()({
+  id: "workroom-leave",
+  title: "Leave the workroom",
+  content: a => ({ kind: WORKROOM_SUBJECT, id: a.workroom }),
+})
 
 // 王冠を押したときの、管理者を付け替える・置かないようにする確認のダイアログ。押した王冠のワークルームの id を受け取る
-export const ADMIN_SET_DIALOG = kit.defineDialogWith<{ workroom: string }>()({ id: "admin-set" })
+export const ADMIN_SET_DIALOG = kit.defineDialogWith<{ workroom: string }>()({
+  id: "admin-set",
+  title: "Change administrator",
+  content: a => ({ kind: WORKROOM_SUBJECT, id: a.workroom }),
+})
 
 // ノートを直して会話を空にするよう AI に頼む確認のダイアログ。送る先のワークルームの id と、そこに入っている参加者の id を受け取る
 export const REFRESH_ASK_DIALOG = kit.defineDialogWith<{ workroom: string; participant: string }>()({
   id: "refresh-ask",
+  title: "Send the instruction to clear the context?",
+  content: a => ({ kind: WORKROOM_SUBJECT, id: a.workroom }),
 })

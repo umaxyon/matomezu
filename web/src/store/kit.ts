@@ -262,7 +262,9 @@ export interface PluginKit<P extends string, M extends MessageMap> {
     } & ScreenPerformsWith<Ps, A>,
   ): Omit<ScreenCommandDef<A>, "id"> & { id: Owned<P, Id> }
 
-  defineDialog<const Id extends string>(def: { id: Id } & DialogExtras): DialogDef & { id: Owned<P, Id> }
+  defineDialog<const Id extends string>(
+    def: { id: Id; title: keyof M & string } & DialogExtras,
+  ): DialogDef & { id: Owned<P, Id> }
 
   // キーの範囲（title は自分の文言の短い鍵）
   defineKeyScope<const Id extends string, const F extends KeyScopeCommandsFrom>(
@@ -313,9 +315,9 @@ export interface PluginKit<P extends string, M extends MessageMap> {
   // 言語パック: id は言語から付ける（「プラグインの id:言語」）
   defineLanguagePack<const L extends Omit<LanguagePackDef, "id">>(def: L): L & { id: Owned<P, L["lang"]> }
 
-  // 開くときに A の値を渡すダイアログ（kit.defineDialogWith<渡す値の型>()({ id })）
-  defineDialogWith<A>(): <const Id extends string>(
-    def: { id: Id } & DialogExtras<A>,
+  // 開くときに A の値を渡すダイアログ（kit.defineDialogWith<渡す値の型>()({ id, title })。title は自分の文言の短い鍵）
+  defineDialogWith<A>(): <const Id extends string, const T extends keyof M & string>(
+    def: { id: Id; title: T } & DialogExtras<A>,
   ) => DialogDef<A> & { id: Owned<P, Id> }
 }
 

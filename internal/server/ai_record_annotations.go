@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -43,9 +44,101 @@ func (h *Hub) recordNotesForAI(keys []storage.RecordKey) (map[storage.RecordKey]
 		return nil, err
 	}
 	for i, l := range lists {
+		for j, a := range l.Annotations {
+			l.Annotations[j] = h.shownNamed(a)
+		}
 		out[kept[i]] = l
 	}
 	return out, nil
+}
+
+// shownNamed は、AI に見せるアノテーション a の、鳥レンジ表示対象に名前を添えた物（レコードは AI に見せる一覧の題、書庫の物はその名前、
+// ページの中の物 item はページの名前を pageName に。AI 間メッセージ message と、引けない物には添えない。鳥レンジが無ければ a のまま。h.mu を持たずに呼ぶ）
+func (h *Hub) shownNamed(a json.RawMessage) json.RawMessage {
+	if !bytes.Contains(a, []byte(`"regions"`)) {
+		return a
+	}
+	var m map[string]any
+	if json.Unmarshal(a, &m) != nil {
+		return a
+	}
+	anchors, _ := m["anchors"].([]any)
+	changed := false
+	for _, x := range anchors {
+		r, ok := x.(map[string]any)
+		if !ok {
+			continue
+		}
+		c, ok := r["content"].(map[string]any)
+		if !ok {
+			continue
+		}
+		kind, _ := c["kind"].(string)
+		id, _ := c["id"].(string)
+		if kind == shownItem {
+			page, _ := c["page"].(string)
+			if name := h.libraryTitle(shownPage, page); name != "" {
+				c["pageName"] = name
+				changed = true
+			}
+			continue
+		}
+		if kind == shownMessage {
+			continue
+		}
+		name := h.libraryTitle(kind, id)
+		if !shownInLibrary(kind) {
+			name = h.recordTitle(storage.RecordKey{Subject: kind, Record: id})
+		}
+		if name != "" {
+			c["name"] = name
+			changed = true
+		}
+	}
+	if !changed {
+		return a
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		return a
+	}
+	return b
+}
+
+// 鳥レンジ表示対象の種類のうち、レコードでない物（core/annotation.ts の SHOWN_KINDS と同じ言葉）
+const (
+	shownBook    = "book"
+	shownPage    = "page"
+	shownBinder  = "binder"
+	shownFolder  = "folder"
+	shownItem    = "item"
+	shownMessage = "message"
+)
+
+// shownInLibrary は、鳥レンジ表示対象の種類 kind が書庫の物か
+func shownInLibrary(kind string) bool {
+	return kind == shownBook || kind == shownPage || kind == shownBinder || kind == shownFolder
+}
+
+// libraryTitle は、鳥レンジ表示対象の種類 kind の書庫の物 id の名前（書庫の物でないか、無ければ空）
+func (h *Hub) libraryTitle(kind, id string) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	switch kind {
+	case shownBook:
+		if b, ok := h.books[id]; ok {
+			return bodyTitle(b.body)
+		}
+	case shownPage:
+		if p, ok := h.pages[id]; ok {
+			return bodyTitle(p.body)
+		}
+	case shownBinder, shownFolder:
+		if f, ok := h.folders[id]; ok {
+			return bodyTitle(f.body)
+		}
+	}
+	return ""
 }
 
 // annotatedRecords は、アノテーションの有るレコードの全部（種類、続けて id の順）

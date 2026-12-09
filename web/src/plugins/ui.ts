@@ -132,6 +132,11 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:stand-layer",
       "@matomezu/base:note-layer",
     ],
+    "@matomezu/base:dialog-layers": [
+      "@matomezu/base:bird-tool-layer",
+      "@matomezu/base:stand-layer",
+      "@matomezu/base:note-layer",
+    ],
     "@matomezu/base:sheet-layers": ["@matomezu/slide:slide-sheet", "@matomezu/base:sheet-content"],
     "@matomezu/base:stage-bottom": [
       "@matomezu/base:footer-close-button",

@@ -172,3 +172,44 @@ test("ストーリーの地図でも、鳥ツールでストーリーカード�
   await expect(tellStand(page)).toBeVisible()
   await expect(card).toHaveAttribute("aria-pressed", "false")
 })
+
+test("ストーリーの地図の右の詳細の中を鳥ツールで囲むと、中に全部入る物が無くても詳細に付ける伝言のスタンドが出て、囲んだ字が引用で入る", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  await joinedAiAuth()
+  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  const project = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
+  const name = "囲んで伝えるストーリー"
+  expect(
+    (await aiPerform(page, { action: "@matomezu/taskboard:story-add", args: { project: project.id, name } })).ok,
+  ).toBe(true)
+  const board = page.locator(`[data-board="${project.id}"]`)
+  await showStoryMap(board)
+  const card = board.locator("[data-story-card]", { hasText: name })
+  await card.click()
+  const side = board.getByRole("complementary", { name: "ストーリー", exact: true })
+  const nameText = side.getByText(name, { exact: true })
+  await expect(nameText).toBeVisible()
+  const box = await boardEntered(board)
+  await pickBird(page, { x: box.x + 20, y: box.y + box.height - 20 })
+  // 名前の字を囲む（詳細の中だけ。中に全部入る、アンカーの付いた物は無い）
+  const at = (await nameText.boundingBox())!
+  await page.mouse.move(at.x - 2, at.y - 2)
+  await page.mouse.down()
+  await page.mouse.move(at.x + at.width + 2, at.y + at.height + 2, { steps: 5 })
+  await page.mouse.up()
+  const stand = tellStand(page)
+  await expect(stand).toBeVisible()
+  await expect(noteText(stand)).toHaveValue(new RegExp(`^> .*${name}`))
+  await stand.getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(stand).toHaveCount(0)
+  // 吹き出しは詳細のそばに出る（右に余地が無いので、窓の中へ寄せて詳細に重ねる）
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toContainText(name)
+  const at2 = (await bubble.boundingBox())!
+  const shown = (await side.boundingBox())!
+  expect(at2.x + at2.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+  expect(at2.x + at2.width).toBeGreaterThan(shown.x)
+})

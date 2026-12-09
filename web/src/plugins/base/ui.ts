@@ -328,13 +328,16 @@ export {
   NOT_AWAY,
   NOT_IN_BOX,
   type Revealable,
+  ScreenRegion,
   Stand,
   type StandAway,
   type StandSide,
   useAnchorRef,
   useAnchorShapeRef,
+  useAnchorsScroll,
   useAnchorTextRef,
   useRevealable,
+  useScreenRegionRef,
   useStandAway,
 } from "./stand/ui"
 export { usePlacesOnRelease } from "./toolbox/ui"
@@ -634,6 +637,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:stage-body": Record<string, never>
     "@matomezu/base:book-layers": Record<string, never>
     "@matomezu/base:screen-layers": Record<string, never> // 道具を使うスクリーンの中身に重ねるレイヤー
+    "@matomezu/base:dialog-layers": Record<string, never> // ダイアログの中身に重ねるレイヤー
     "@matomezu/base:sheet-layers": PrintSheetProps // 印刷区画 1 つの中のレイヤー
     "@matomezu/base:stage-bottom": Record<string, never>
     "@matomezu/base:stage-bottom-left": Record<string, never>

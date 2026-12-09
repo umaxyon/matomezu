@@ -4,14 +4,24 @@
 // 中の物を隠す入れ物（下から上がるメニューなど）は hold で、離されるまで中の要素を見せたまま持つ（ツアーがメニューの中のランドマークを指す間など）
 import { useCallback, useRef } from "react"
 
+// 名乗り出た要素の印（物の要素から外側へたどって探すため）
+const REVEALABLE_ATTR = "data-revealable"
+
+// 要素 el を囲む、名乗り出た要素（outer の内側だけ。内側から外側の順）
+export function revealablesAround(el: Element, outer: Element): Element[] {
+  const found: Element[] = []
+  for (let at = nextRevealable(el); at && at !== outer && outer.contains(at); at = nextRevealable(at)) found.push(at)
+  return found
+}
+const nextRevealable = (at: Element) => at.parentElement?.closest(`[${REVEALABLE_ATTR}]`) ?? null
+
 // reveal と hold の少なくとも一方を実装する。reveal は自分の中の id の物を見えるようにし（自分の中に無ければ何もしない）、
 // hold は自分の中の要素 el を、返した関数で離されるまで見せたまま持つ（重ねて頼まれても、土台が数えて、最初の 1 つで持ち、最後の 1 つで離す）
 export type Revealable =
   | { reveal(id: string): void; hold?(el: Element): () => void }
   | { reveal?(id: string): void; hold(el: Element): () => void }
 
-// 名乗り出た要素の印（物の要素から外側へたどって探すため）と、要素ごとの実装
-const REVEALABLE_ATTR = "data-revealable"
+// 要素ごとの実装（名乗り出た要素の印は revealable-dom.ts）
 const registered = new WeakMap<Element, { current: Revealable }>()
 // 見せたまま持っている要素ごとの、頼まれている数と離す関数
 const holding = new WeakMap<Element, { count: number; release: () => void }>()
@@ -33,14 +43,6 @@ export function useRevealable(revealable: Revealable): (el: Element | null) => v
     }
   }, [])
 }
-
-// 要素 el を囲む、名乗り出た要素（outer の内側だけ。内側から外側の順）
-export function revealablesAround(el: Element, outer: Element): Element[] {
-  const found: Element[] = []
-  for (let at = nextRevealable(el); at && at !== outer && outer.contains(at); at = nextRevealable(at)) found.push(at)
-  return found
-}
-const nextRevealable = (at: Element) => at.parentElement?.closest(`[${REVEALABLE_ATTR}]`) ?? null
 
 // 要素 el を囲む Revealable（outer の内側だけ）に、内側から外側の順で、id の物を見えるようにと頼む
 export function revealAround(el: Element, outer: Element, id: string): void {
