@@ -177,7 +177,8 @@ func inCycles(byID map[string]Manifest) []string {
 
 // Closures は、確かめる追加プラグインごとの依存先（推移的。足されている物だけ、id の順）: 追加プラグインを、ビルトインプラグインとこの依存先だけで組めるかを
 // 確かめるのに使う（宣言していないほかの追加プラグインの定義を名指していれば組めない）。自分か依存先のどれかの依存先が、入っていない・版が合わない・輪になっている物は、
-// その組では確かめられないので入れない（足りない事は Unsatisfied が知らせる）。利用者が無効にした物も確かめる（有効にしたときに初めて組めない、にしない）
+// その組では確かめられないので入れない（足りない事は Unsatisfied が知らせる）。利用者が無効にした物も入れる: 画面は無効の物の見た目も確かめる（有効にしたときに初めて組めない、にしない）。
+// エンジンは、有効で組む物だけを確かめる（無効の物は名乗りだけで組むので、確かめても必ず通る）
 func Closures(manifests []Manifest) map[string][]string {
 	unmet := Unsatisfied(manifests, func(string) bool { return false })
 	byID := map[string]Manifest{}

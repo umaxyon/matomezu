@@ -476,7 +476,10 @@ test("ワークルームの枠の王冠は、押すと確かめてから管理�
   await pickFromMenu(page, "コントロールセンター")
   const panel = page.locator("[data-workroom-panel]")
   const crown = panel.getByRole("button", { name: "管理者" })
-  await page.locator("[data-workroom]", { hasText: "かきく" }).getByRole("button", { name: "かきく" }).click()
+  await page
+    .locator("[data-workroom]", { hasText: "かきく" })
+    .getByRole("button", { name: "かきく", exact: true })
+    .click()
   // やめるなら何も変わらない
   await crown.click()
   const move = page.getByRole("dialog", { name: "かきく を管理者にしますか（今の管理者: あいう）" })
@@ -493,4 +496,27 @@ test("ワークルームの枠の王冠は、押すと確かめてから管理�
   await none.getByRole("button", { name: "はい" }).click()
   await expect.poll(admin).toBe("none")
   await expect(crown).toHaveAttribute("aria-pressed", "false")
+})
+
+test("参加者リストの鳥を押すと、行を選ばずに鳥の配色を変えるダイアログが開き、配色を選んで OK を押すとワークルームの配色が替わる", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  await join(page, "e2e-link-palette", "palette", "", "S-palette")
+  await acceptAs(page, "あいう")
+  await pickFromMenu(page, "コントロールセンター")
+  const row = page.locator("[data-workroom]", { hasText: "あいう" })
+  await row.getByRole("button", { name: "あいう の鳥の配色を変える" }).click()
+  const dialog = page.getByRole("dialog", { name: "あいう の鳥の配色" })
+  await expect(dialog).toBeVisible()
+  await expect(row).toHaveAttribute("data-selected", "false")
+  await dialog.getByRole("radio", { name: "ラムネ" }).check({ force: true })
+  await expect(dialog.getByText("ラムネ", { exact: true })).toBeVisible()
+  await dialog.getByRole("button", { name: "OK" }).click()
+  await expect(dialog).toHaveCount(0)
+  const palette = async () =>
+    Object.values(
+      await storedRecordTable<{ name: string; palette?: string }>(page.request, "@matomezu/base:workroom"),
+    ).find(r => r.name === "あいう")?.palette
+  await expect.poll(palette).toBe("ramune")
 })

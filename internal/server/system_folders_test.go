@@ -88,8 +88,8 @@ func documentsRef(t *testing.T, h *Hub) string {
 	return refs
 }
 
-// baseSystemFolders は、ビルトインが定義するシステムフォルダの数（base のドキュメント・サンプル・スクラップトレイ・ワークルーム、画像のプラグインの画像、タスクボードのプロジェクト情報）
-const baseSystemFolders = 6
+// baseSystemFolders は、ビルトインが定義するシステムフォルダの数（base のドキュメント・サンプル・スクラップトレイ・ワークルーム、データのプラグインのデータセット、画像のプラグインの画像、タスクボードのプロジェクト情報）
+const baseSystemFolders = 7
 
 // systemFolderRow は、/api/data の folders の、システムフォルダの行 1 つ（中身の無い物）
 var systemFolderRow = regexp.MustCompile(`\{"id":"([^"]+)","folder":\{"folderRole":"folder","id":"[^"]+","systemFolder":"[^"]+","lineup":\[\]\},"version":\d+\},?`)
@@ -327,7 +327,7 @@ func TestReadFolderShowsTheBooksOfTheBackyardShownUnderTheSystemFolder(t *testin
 	}
 }
 
-// 映したブックのアノテーションも、read_folder の待つ数と、AI の応えを待つ物（/api/ai/awaiting）に出る
+// 映したブックのページのアノテーションも、read_folder の待つ数と、AI の応えを待つ物（/api/ai/awaiting）に出る
 func TestTheAIAwaitsTheAnnotationsOfAShownBackyardBook(t *testing.T) {
 	t.Parallel()
 	store := joinStore(t)

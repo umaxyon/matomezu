@@ -149,20 +149,39 @@ type RecordAnnotated struct {
 	Annotations json.RawMessage `json:"annotations"`
 }
 
-// AIRecordNotes は、レコード 1 件の、AI に見せるアノテーションの並び（付いているレコード・awaits・送り先を添えた物）と、待っている物を知らせる 1 行（アノテーションの id → 1 行）
-type AIRecordNotes struct {
+// AIHeldNotes は、レコード 1 件かブック（ブックの外のバインダも）1 つの、AI に見せるアノテーションの並び（付いている所・awaits・送り先を添えた物）と、待っている物を知らせる 1 行（アノテーションの id → 1 行）
+type AIHeldNotes struct {
 	Annotations []json.RawMessage `json:"annotations"`
 	Briefs      map[string]string `json:"briefs"`
 }
 
 // AIRecordAnnotations は、レコードとそのアノテーションの組ごとに、AI に見せる並びと 1 行を返す（並びは items と同じ順）
-func (e *Engine) AIRecordAnnotations(items []RecordAnnotated) (out []AIRecordNotes, err error) {
+func (e *Engine) AIRecordAnnotations(items []RecordAnnotated) (out []AIHeldNotes, err error) {
 	b, err := json.Marshal(items)
 	if err != nil {
 		return nil, err
 	}
 	defer e.lock(&err)()
 	if err := json.Unmarshal([]byte(e.forAIRecords(string(b))), &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// BookAnnotated は、AI に見せるブックかブックの外のバインダ id と、そのアノテーションの並び
+type BookAnnotated struct {
+	ID          string          `json:"id"`
+	Annotations json.RawMessage `json:"annotations"`
+}
+
+// AIBookAnnotations は、ブック・ブックの外のバインダとそのアノテーションの組ごとに、AI に見せる並び（付いているブックかバインダ book・awaits・送り先を添えた物）と 1 行を返す（並びは items と同じ順）
+func (e *Engine) AIBookAnnotations(items []BookAnnotated) (out []AIHeldNotes, err error) {
+	b, err := json.Marshal(items)
+	if err != nil {
+		return nil, err
+	}
+	defer e.lock(&err)()
+	if err := json.Unmarshal([]byte(e.forAIBooks(string(b))), &out); err != nil {
 		return nil, err
 	}
 	return out, nil

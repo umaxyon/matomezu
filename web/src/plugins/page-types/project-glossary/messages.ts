@@ -72,6 +72,7 @@ export const PROJECT_GLOSSARY_MESSAGES = defineMessages({
   "to decide, {from}": { en: " (to decide, {from})", ja: "（確認待ち、{from}）" },
   Adopt: { en: "Adopt", ja: "採用する" },
   "Adopt all {count}": { en: "Adopt all {count} terms", ja: "{count} 語を全部採用" },
+  "Adopt all terms": { en: "Adopt all terms", ja: "用語を全部採用" },
   "{word}: {problem}": { en: "{word}: {problem}", ja: "{word}: {problem}" },
   Change: { en: "Rewrite and adopt", ja: "書き換えて採用" },
   Consult: { en: "Ask the AI", ja: "相談する" },

@@ -101,5 +101,6 @@ export {
   useStagePick,
   useToPaper,
   useUiCatalog,
+  useUsedPage,
   useUserSetting,
 } from "../ui/view-hooks"

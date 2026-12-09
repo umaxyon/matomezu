@@ -26,7 +26,7 @@ import { QUESTION_MAIL, type QuestionMailProps, questionMailOf } from "./questio
 import { ANSWER_RECEIPT, type AnswerReceipt, type SentAnswer } from "./receipt"
 import { ANSWER_SHEET, type AnswerSheet, answerAssets, sheetTakesAnswers } from "./sheet"
 
-export { FOLLOW_FIX_REQUEST } from "./fix-request"
+export { FOLLOW_FIX_REQUEST, FOLLOW_FIX_SEEN } from "./fix-request"
 export { ANSWERING_BINDER, QUESTION_BY_AI } from "./permission"
 export { INBOX_QUESTION, QUESTION_MAIL } from "./question-mail"
 export {
@@ -106,7 +106,7 @@ const FIX_REQUESTED =
 export const ANSWER_SHEET_OPEN = kit.defineAction({
   id: "answer-sheet-open",
   aiDescription:
-    "Open an answer sheet on a question, a binder of question pages (a binder whose page type takes answers) in book, for your workroom: the user answers the questions there and submits them, and the answers come to you as a message then (you cannot read the sheet; once submitted, the answers stay in an answer receipt with the sheet's id, which you can read with read_records); when the user cancels it instead, a message tells you so (do not ask it again unless the user asks you to). The user gets a question mail pointing at the first question page with it (you do not send a mail). While the sheet is open, the question cannot leave its book and you cannot change its pages, except while the user asks you to fix it (a note or a mark to you on its pages: then fix it and say so with answer-sheet-fixed). To change the questions otherwise, withdraw the sheet first (answer-sheet-withdraw, only until the user starts answering): you can withdraw it, change the pages and open a new sheet in one call. Returns the sheet's id. Refused while the binder has a sheet the user has not submitted or cancelled, and when you are not in a workroom.",
+    "Open an answer sheet on a question, a binder of question pages (a binder whose page type takes answers) in book, for your workroom: the user answers the questions there and submits them, and the answers come to you as a message then (you cannot read the sheet; once submitted, the answers stay in an answer receipt with the sheet's id, which you can read with read_records); when the user cancels it instead, a message tells you so (do not ask it again unless the user asks you to). The user gets a question mail pointing at the first question page with it (you do not send a mail). While the sheet is open, the question cannot leave its book and you cannot change its pages, except while the user asks you to fix it (a note or a mark to you on its pages: mark it read, fix it and then say so with answer-sheet-fixed, also when you only answered: marking it read does not end the asking). To change the questions otherwise, withdraw the sheet first (answer-sheet-withdraw, only until the user starts answering): you can withdraw it, change the pages and open a new sheet in one call. Returns the sheet's id. Refused while the binder has a sheet the user has not submitted or cancelled, and when you are not in a workroom.",
   title: "Open an answer sheet",
   target: ANSWER_SHEET.id,
   // 同じバインダのシートの、索引キーだけ（答えている物があれば断る）と、クエスチョン郵便を足すのに読む物（郵便箱の索引キーと、送り手のワークルーム）
@@ -375,7 +375,7 @@ export const ANSWER_SHEET_WITHDRAW = kit.defineAction({
 export const ANSWER_SHEET_FIXED = kit.defineAction({
   id: "answer-sheet-fixed",
   aiDescription:
-    "Say that you have fixed the question of an answer sheet you opened (on.record), which the user asked you to fix by a note or a mark on its pages: the user can answer it again. While the user asks, the user cannot answer the question, and only you can change the contents of its pages (page-update: question, choices, snippets, callouts, detail and tour; not their names or figures, and no page added or removed). Fix all that was asked first, in one call with this if you can. The user's screen does this too when the user stops asking. Refused when the sheet is not being answered, when the user has not asked to fix it, and when you are not the AI that asked.",
+    "Say that you have fixed the question of an answer sheet you opened (on.record), which the user asked you to fix by a note or a mark on its pages: the user can answer it again. While the user asks, the user cannot answer the question, and only you can change the contents of its pages (page-update: question, choices, snippets, callouts, detail and tour; not their names or figures, and no page added or removed). Call it also when you only answered the note or the mark without fixing anything: marking them read shows the user you read them, but the user cannot answer until you call this. Fix all that was asked first, in one call with this if you can. The user's screen does this too when the user stops asking. Refused when the sheet is not being answered, when the user has not asked to fix it, and when you are not the AI that asked.",
   title: "Say the question is fixed",
   target: ANSWER_SHEET.id,
   args: z.strictObject({}),
@@ -385,8 +385,8 @@ export const ANSWER_SHEET_FIXED = kit.defineAction({
       return { declined: "only the user and the AI that asked can say it is fixed" }
     const sheet = answering(now)
     if (!sheet) return { declined: `the sheet is ${now.state}, not answering` }
-    if (!sheet.fixRequested) return { declined: "the user has not asked to fix the question" }
-    const { fixRequested: _done, ...fixed } = sheet
+    if (!sheet.fixRequest) return { declined: "the user has not asked to fix the question" }
+    const { fixRequest: _done, ...fixed } = sheet
     return { next: fixed, result: {} }
   },
 })

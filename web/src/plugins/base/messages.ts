@@ -1,6 +1,7 @@
 // base の文言（各フォルダの文言を集めたもの）
 import { ANSWER_SHEET_MESSAGES } from "./answer-sheet/messages"
 import { ARRANGED_MESSAGES } from "./arranged/messages"
+import { ART_MESSAGES } from "./art/messages"
 import { ASSETS_MESSAGES } from "./assets/messages"
 import { BIRDS_MESSAGES } from "./birds/messages"
 import { BOOK_LOOK_MESSAGES } from "./book-look/messages"
@@ -27,7 +28,6 @@ import { MINIMAP_MESSAGES } from "./minimap/messages"
 import { NOTE_MESSAGES } from "./note/messages"
 import { OFFLINE_MESSAGES } from "./offline/messages"
 import { OPEN_GUIDE_MESSAGES } from "./open-guide/messages"
-import { OUTBOX_MESSAGES } from "./outbox/messages"
 import { PAGE_TABS_MESSAGES } from "./page-tabs/messages"
 import { PAGE_MESSAGES } from "./pages/messages"
 import { PARTICIPANT_MESSAGES } from "./participant/messages"
@@ -35,6 +35,7 @@ import { PRINT_PREVIEW_MESSAGES } from "./print-preview/messages"
 import { RECORD_OPEN_MESSAGES } from "./record-open/messages"
 import { RIGHT_SIDE_PANEL_MESSAGES } from "./right-side-panel/messages"
 import { SCRAP_MESSAGES } from "./scrap/messages"
+import { SCREEN_RECORD_MESSAGES } from "./screen-record/messages"
 import { SEARCH_MESSAGES } from "./search/messages"
 import { SETTINGS_MESSAGES } from "./settings/messages"
 import { STAGE_MESSAGES } from "./stage/messages"
@@ -87,6 +88,7 @@ export const BASE_MESSAGES = joinMessages(
   MAIL_MESSAGES,
   ANSWER_SHEET_MESSAGES,
   CLOSE_REQUEST_MESSAGES,
+  SCREEN_RECORD_MESSAGES,
   BOOKMARK_MESSAGES,
   SCRAP_MESSAGES,
   EXAMPLES_MESSAGES,
@@ -95,10 +97,10 @@ export const BASE_MESSAGES = joinMessages(
   PARTICIPANT_MESSAGES,
   BIRDS_MESSAGES,
   MARKDOWN_DOCUMENT_MESSAGES,
-  OUTBOX_MESSAGES,
   SETTINGS_MESSAGES,
   LOOKS_MESSAGES,
   ITEM_PARTS_MESSAGES,
+  ART_MESSAGES,
   TEXT_MESSAGES,
   UTILS_MESSAGES,
   CORNER_MESSAGES,

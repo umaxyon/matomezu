@@ -10,7 +10,16 @@ import { addBox, items } from "./helpers/paper"
 import { fromMenu, menuOf, menuTrigger, pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks } from "./helpers/stored"
 import { dragSelect } from "./helpers/text-drag"
-import { CONTROL_CENTER_URL, openFirstBook, stagesUrl, urlPlace, urlStages } from "./helpers/url"
+import {
+  BOOK_SCREEN_DEF,
+  CONTROL_CENTER_SCREEN_DEF,
+  CONTROL_CENTER_URL,
+  openFirstBook,
+  stagesUrl,
+  urlCurrentScreen,
+  urlPlace,
+  urlStages,
+} from "./helpers/url"
 
 // 郵便箱の画面の受信トレイの行
 const rows = (page: Page) => mailboxPane(page).getByRole("listitem")
@@ -149,6 +158,7 @@ test("行き先のページをもう見せているステージで「左に開�
 test("しおりは古い順に 5 つまで並べ、残りは「ほか n 件」にまとめ、押すと郵便箱が開く。片づけば次が出る。受信トレイは新しい順で、チェックした郵便をゴミ箱から確かめてまとめて消す", async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
   await ready(page)
   for (const n of [1, 2, 3, 4, 5])
     await aiPerform(page, {
@@ -668,10 +678,23 @@ test("問いをサブミットすると、そのステージを覆って ✓「�
   const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } })
   expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
   await page.goto(stagesUrl([{ book, page: pages[0] }]))
+  // 回答中と送信後の背景は、どちらも選んだスキンの面の色になる
+  const next = page.getByRole("button", { name: "次へ" })
+  const surface = await next.evaluate(el => {
+    const probe = document.createElement("span")
+    probe.style.backgroundColor = "var(--skin-surface)"
+    el.append(probe)
+    const color = getComputedStyle(probe).backgroundColor
+    probe.remove()
+    return color
+  })
+  await expect(page.locator("footer").filter({ has: next }).locator("..")).toHaveCSS("background-color", surface)
   await page.getByRole("textbox", { name: "ほかの答え・補足" }).fill("左の上")
   await page.getByRole("button", { name: "次へ" }).click()
   await page.getByRole("button", { name: "サブミット" }).click()
-  await expect(page.getByText("回答済み", { exact: true })).toBeVisible()
+  const answered = page.getByText("回答済み", { exact: true })
+  await expect(answered).toBeVisible()
+  await expect(answered.locator("../..")).toHaveCSS("background-color", surface)
   await page.reload()
   await expect(page.getByRole("button", { name: "閉じる", exact: true })).toHaveCount(0)
   await expect(page.getByText("回答済み", { exact: true })).toHaveCount(0)
@@ -683,4 +706,39 @@ test("問いをサブミットすると、そのステージを覆って ✓「�
   const dialog = page.getByRole("dialog", { name: "「配置の相談」" })
   await expect(dialog.getByText("一覧の列はどちらに？")).toBeVisible()
   await expect(dialog.getByText("左の上")).toBeVisible()
+})
+
+test("✓「回答済み」の［閉じる］は、ステージを分けていればそのステージを閉じ、分けていなければブックスクリーンを閉じる", async ({
+  page,
+}) => {
+  await ready(page)
+  const answer = async (url: string) => {
+    const asked = await aiPerform(page, {
+      action: "@matomezu/question:question-ask",
+      args: { title: "配置の相談", questions: [{ title: "配置", question: "一覧の列はどちらに？" }] },
+    })
+    expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
+    const { book, binder, pages } = await fullIds(
+      page,
+      asked.result as { book: string; binder: string; pages: string[] },
+    )
+    const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } })
+    expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
+    await page.goto(url.replace("BOOK", book).replace("PAGE", pages[0] ?? ""))
+    await page.getByRole("textbox", { name: "ほかの答え・補足" }).fill("左の上")
+    await page.getByRole("button", { name: "次へ" }).click()
+    await page.getByRole("button", { name: "サブミット" }).click()
+    await expect(page.getByText("回答済み", { exact: true })).toBeVisible()
+    await page.getByRole("button", { name: "閉じる", exact: true }).click()
+    await expect(page.getByText("回答済み", { exact: true })).toHaveCount(0)
+  }
+
+  // 分けていれば、答えたステージだけを閉じ、ブックスクリーンは残る
+  await answer(stagesUrl([{ book: "BOOK", page: "PAGE" }, { book: null }]))
+  await expect.poll(() => urlStages(page).length).toBe(1)
+  expect(urlCurrentScreen(page)).toBe(BOOK_SCREEN_DEF)
+
+  // 分けていなければ、ブックスクリーンを閉じ、後ろのコントロールセンターへ戻る
+  await answer(stagesUrl([{ book: "BOOK", page: "PAGE" }]))
+  await expect.poll(() => urlCurrentScreen(page)).toBe(CONTROL_CENTER_SCREEN_DEF)
 })

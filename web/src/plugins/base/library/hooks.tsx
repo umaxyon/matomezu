@@ -1,6 +1,7 @@
 // 書庫の画面のビューが共に使うフック: 書庫の表から出した行を同じ値のまま保つ・行の名前・焦点を中に保つ
 
-import { type RefObject, useEffect, useRef } from "react"
+import { type RefObject, useCallback, useEffect, useRef } from "react"
+import { annotatableIn } from "../../../core/book-annotation"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import type { EntryKind } from "../../../core/entries"
 import { type Naming, namingOf } from "../../../core/entry-titles"
@@ -9,7 +10,7 @@ import type { IfOff, Purged, UnreadableNotice } from "../../../core/library-sett
 import type { PageUsers } from "../../../core/page-users"
 import { sameData } from "../../../core/same"
 import { NO_STAGE, type NOTHING_OPENED, type Opened } from "../../../core/stage"
-import { recentBookScreen, stageIn } from "../../../core/window"
+import { recentBookScreen, stageIn, stageListOf } from "../../../core/window"
 import type { MatomezuState } from "../../../store/state"
 import { useMessages } from "../../../ui/i18n"
 import { usePluginState } from "../../../ui/plugin-state-hooks"
@@ -23,7 +24,7 @@ import { type LibraryRow, NO_TITLE, rowsIn } from "./library-rows"
 import { shownRowsIn } from "./shown-row-defs"
 import { type LibraryShown, libraryShownOf, NOTHING_SHOWN } from "./shown-rows"
 import { LIBRARY_CHOOSING } from "./state"
-import { workdesksIn } from "./workdesk-rows"
+import { realOf, workdesksIn } from "./workdesk-rows"
 
 // 書庫の表から rowsOf で出した行（名前は、利用者の設定の言語で引く naming で引く。読めない物のフォルダの直下の物 unreadableFolder と、レコード records と、フォルダの下に映す物 shown も読める）。
 // 表と設定と読めない物のフォルダとレコードと映す物が変わっても、行の中身が同じなら同じ値のまま（ページの中身が変わるたびに描き直さない）。
@@ -79,11 +80,13 @@ export function useLibraryRows<R>(
 // この書庫の画面で選んでいる物（選んでいない・続けられなければ undefined）
 export function useChoosing(): Choosing | undefined {
   const now = usePluginState(kit, LIBRARY_CHOOSING)
-  return useMatomezuState(s => choosingNow(s.folders, now === NO_STATE ? undefined : now))
+  return useMatomezuState(s =>
+    choosingNow(s.folders, s.window.screens.flatMap(stageListOf), now === NO_STATE ? undefined : now),
+  )
 }
 
-// 参照エントリを置くために選んでいる間の、行 row の選ばれ方: 選べるか（chosen）と、薄く描くか（faded。選べず、中へも入らない行。置く参照エントリの指す先を選ぶ間はブックとフォルダ、
-// 置くブックを選ぶ間はフォルダが中へ入る）。選んでいなければ undefined
+// 書庫で選んでいる間の、行 row の選ばれ方: 選べるか（chosen）と、薄く描くか（faded。選べず、中へも入らない行。置く参照エントリの指す先を選ぶ間はブックとフォルダ、
+// 置くブックを選ぶ間とコマンドに渡すページを選ぶ間はフォルダが中へ入る）。選んでいなければ undefined
 export function useChooseOf(
   row: Pick<LibraryRow, "id" | "kind">,
 ): { choosing: Choosing; chosen: boolean; faded: boolean } | undefined {
@@ -91,7 +94,7 @@ export function useChooseOf(
   const shown = useLibraryShown()
   const look = useMatomezuState(s => {
     if (choosing === undefined) return 0
-    const { chosen, enters } = chooseLookOf(s.folders, choosing, row.id, shown)
+    const { chosen, enters } = chooseLookOf(s.folders, choosing, row.id, shown, page => s.pages[page]?.type)
     return chosen ? 1 : enters ? 2 : 3
   })
   if (choosing === undefined) return undefined
@@ -114,6 +117,20 @@ export function useLibraryShown(): LibraryShown {
     )
     return kept.current
   })
+}
+
+// 行 id が伝言などを付けるブックかブックの外のバインダの、実の id を引く関数（作業机の下の行は実の物の id。付けられない行は undefined）。
+// 書庫の行は、これが答えた id を名指すアンカーを付ける（鳥の道具で押すと、伝言はその本に付く）
+export function useNotedBookOf(): (id: string) => string | undefined {
+  const { desks } = useLibraryShown()
+  const folders = useMatomezuState(s => s.folders)
+  return useCallback(
+    (id: string) => {
+      const real = realOf(desks, folders, id)
+      return annotatableIn(folders, real) ? real : undefined
+    },
+    [desks, folders],
+  )
 }
 
 // 今の書庫の名前を引く決まり（利用者の設定の言語）を、呼んだときに読む関数

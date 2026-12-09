@@ -16,12 +16,17 @@ func (o Options) aiBooks(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	bookNotes, err := o.Hub.AIBookNotes(nil)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 	type head struct {
 		ID      string `json:"id"`
 		Title   string `json:"title"`
 		Version int64  `json:"version"`
 		Warning string `json:"warning,omitempty"`  // 読めるが、機能台帳に無いアイテムや設定の項目（W007 の 1 行。そのまま残っている）
-		Awaits  int    `json:"awaiting,omitempty"` // AI の応えを待つアノテーションの数
+		Awaits  int    `json:"awaiting,omitempty"` // AI の応えを待つアノテーションの数（ページの物とブックそのものの物）
 	}
 	heads := make([]head, 0, len(books))
 	for _, b := range books {
@@ -30,7 +35,7 @@ func (o Options) aiBooks(w http.ResponseWriter, r *http.Request) {
 			Title string `json:"title"`
 		}
 		_ = json.Unmarshal(b.Body, &body)
-		h := head{ID: b.ID, Title: body.Title, Version: b.Version, Awaits: len(pick(annotations[b.ID], awaiting))}
+		h := head{ID: b.ID, Title: body.Title, Version: b.Version, Awaits: len(pick(annotations[b.ID], awaiting)) + len(pick(bookNotes[b.ID].Annotations, awaiting))}
 		if n, ok := warnings[b.ID]; ok {
 			h.Warning = n.Warning
 		}
@@ -50,8 +55,14 @@ func (o Options) aiBook(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	// ブックそのもののアノテーション（無ければ空の並び）
+	notes, err := o.bookNotesOf(b.ID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 	if r.URL.Query().Get("outline") != "" {
-		writeJSON(w, map[string]any{"id": b.ID, "book": outlineBook(b.Body, o.Hub.PageVersion, o.Hub.Referred, o.Hub.AIPageSizes(b.ID)), "version": b.Version, "annotations": list})
+		writeJSON(w, map[string]any{"id": b.ID, "book": outlineBook(b.Body, o.Hub.PageVersion, o.Hub.Referred, o.Hub.AIPageSizes(b.ID)), "version": b.Version, "annotations": list, "bookAnnotations": notes})
 		return
 	}
 	placed, err := o.Hub.AIPlaced(b.Body)
@@ -64,5 +75,5 @@ func (o Options) aiBook(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, map[string]any{"id": b.ID, "book": shown, "version": b.Version, "annotations": list, "placed": placed})
+	writeJSON(w, map[string]any{"id": b.ID, "book": shown, "version": b.Version, "annotations": list, "bookAnnotations": notes, "placed": placed})
 }

@@ -77,7 +77,7 @@ func (h *Hub) allRows() (pages, folders []json.RawMessage) {
 // （h.mu を持って呼ぶか、起動の途中で呼ぶ）
 func (h *Hub) settleLibrary(quiet bool) (moved []MovedCount, returned int) {
 	pages, folders := h.allRows()
-	done, err := h.engine.SettleLibrary(pages, folders, h.settings, stamp(), recordSource{h})
+	done, err := h.engine.SettleLibrary(pages, folders, h.settings, stamp(), hubSource{h})
 	if err != nil {
 		h.holdSettleFailure("engine", err)
 		return nil, 0
@@ -181,6 +181,11 @@ func (h *Hub) IfUninstalled(id string) (moved []engine.MovedUnit, broken bool, s
 	if err == nil {
 		annotations, err = h.annotationsGone(kept)
 	}
+	if err == nil {
+		var onBooks int
+		onBooks, err = h.bookNotesGone(id)
+		annotations += onBooks
+	}
 	var ifOff ifOffInputs
 	if err == nil {
 		ifOff, err = h.ifOffInputs([]string{id})
@@ -197,14 +202,43 @@ func (h *Hub) IfUninstalled(id string) (moved []engine.MovedUnit, broken bool, s
 func (h *Hub) annotationsGone(kept map[string]json.RawMessage) (int, error) {
 	gone := 0
 	for page, without := range kept {
-		var before, after []json.RawMessage
-		if err := json.Unmarshal(h.annotations[page], &before); err != nil {
+		n, err := goneFrom(h.annotations[page], without)
+		if err != nil {
 			return 0, err
 		}
-		if err := json.Unmarshal(without, &after); err != nil {
+		gone += n
+	}
+	return gone, nil
+}
+
+// goneFrom は、アノテーションの並び before を after にしたら消える数
+func goneFrom(before, after json.RawMessage) (int, error) {
+	var b, a []json.RawMessage
+	if err := json.Unmarshal(before, &b); err != nil {
+		return 0, err
+	}
+	if err := json.Unmarshal(after, &a); err != nil {
+		return 0, err
+	}
+	return len(b) - len(a), nil
+}
+
+// bookNotesGone は、プラグイン id が足した種類のアノテーションを除いたら、ブック・ブックの外のバインダから消える数（h.mu を持って呼ぶ）
+func (h *Hub) bookNotesGone(id string) (int, error) {
+	gone := 0
+	for _, body := range h.bookNotes {
+		without, changed, err := h.engine.AnnotationsWithout(id, body)
+		if err != nil {
 			return 0, err
 		}
-		gone += len(before) - len(after)
+		if !changed {
+			continue
+		}
+		n, err := goneFrom(body, without)
+		if err != nil {
+			return 0, err
+		}
+		gone += n
 	}
 	return gone, nil
 }
@@ -255,7 +289,7 @@ func (h *Hub) PageUsers(ids []string) (engine.PageUsers, error) {
 // 直下に無ければ false（h.mu を持って呼ぶ）
 func (h *Hub) purgeUnreadable(id string) (bool, error) {
 	pages, folders := h.allRows()
-	done, found, err := h.engine.PurgedRows(pages, folders, id, recordSource{h})
+	done, found, err := h.engine.PurgedRows(pages, folders, id, hubSource{h})
 	if err != nil || !found {
 		return false, err
 	}

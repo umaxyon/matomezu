@@ -132,7 +132,6 @@ describe("UI マッピング", () => {
       "E211 layout no-stages: slot @matomezu/base:text-suggesters is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:record-openers is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:question-openers is not opened by any placed widget",
-      "E211 layout no-stages: slot @matomezu/base:annotation-icon is not opened by any placed widget",
       "E211 layout no-stages: slot @matomezu/base:corner-statuses is not opened by any placed widget",
       "E212 layout no-stages: menu @matomezu/base:stage-menu is not shown by any placed widget",
       "E213 layout no-stages: context menu @matomezu/base:library-entry-context is not opened by any placed widget or book view",
@@ -222,10 +221,16 @@ describe("UI マッピング", () => {
   })
 
   test("ダイアログのビューが開くと名乗った右クリックのメニュー（dialogContextMenus）は、開くメニューと数える", () => {
-    expect(ui.dialogContextMenus.get("@matomezu/data:data-edit")).toEqual(["@matomezu/data:row-context"])
+    // ダイアログだけが開く右クリックのメニューを、既定のレイアウトに足して試す（行はほかのメニューの物を借りる）
+    const [first] = Object.values(DEFAULT_LAYOUT.contextMenus as Record<string, readonly string[]>).filter(
+      ids => ids.length > 0,
+    )
+    const layout = { ...DEFAULT_LAYOUT, contextMenus: { ...DEFAULT_LAYOUT.contextMenus, "x:dialog-context": first } }
+    const named = { ...ui, dialogContextMenus: new Map([["x:dialog", ["x:dialog-context"]]]) }
+    expect(checkLayout(layout as never, named, commands, screens).map(problemText)).toEqual([])
     const without = { ...ui, dialogContextMenus: new Map() }
-    expect(checkLayout(DEFAULT_LAYOUT, without, commands, screens).map(problemText)).toEqual([
-      "E213 layout default: context menu @matomezu/data:row-context is not opened by any placed widget or book view",
+    expect(checkLayout(layout as never, without, commands, screens).map(problemText)).toEqual([
+      "E213 layout default: context menu x:dialog-context is not opened by any placed widget or book view",
     ])
   })
 

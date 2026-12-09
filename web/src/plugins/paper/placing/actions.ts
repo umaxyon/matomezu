@@ -7,11 +7,11 @@ import {
   findShape,
   NO_ITEM,
   PAGE_ITSELF,
-  type PlacedShape,
   type Point,
   replaceShape,
   type ShapeData,
   type ShapeParent,
+  walkShapes,
 } from "../../../plugin-api"
 import {
   allowedItems,
@@ -33,6 +33,7 @@ import {
   shapePropsArgsShape,
   shapeThemeFits,
   sizedTo,
+  startPropsOf,
   stretchOf,
   widenForCaption,
 } from "../../base"
@@ -43,9 +44,10 @@ import { DIRS } from "./drag"
 import { MOVABLE_TOGETHER, movableOrDeclined, moveItems } from "./items"
 import { freeAt, HOLDS_CHILDREN, holdsChildren, isDeclined, parsePlaced, placedOrDeclined } from "./place-target"
 import { nests, subtreeOf } from "./reparent"
+import { settledShape } from "./settle"
 
 // 定義オブジェクトの拡張ポイントに、紙のプラグインの id を頭に付けて書き足す項目:
-// - settle: 項目を変えたあとに形が中身を整えるメソッド。before は変える前の形。無ければそのまま
+// - settle: 項目を変えたあとに形が中身を整えるメソッド。before は変える前の形。無ければ、データに持つ大きさを sizeOf に写す（settle.ts）
 // - in-place: 形をその場で書く（中身を形の上で書く）なら、その書き方。added は、置いた形を選んで始めるその場の編集の名前。
 //   その場で書く形は、ダブルクリックで編集のダイアログを開かない（書き始めは形のビューが決める。ダイアログは右クリックの「設定」から）
 declare module "../../../core/catalog" {
@@ -92,7 +94,10 @@ export const ITEM_PLACE = kit.defineAction({
       return { declined: `page type ${page.type} does not allow item ${args.item}` }
     const props = ctx.catalog.items.get(args.item)?.props.safeParse(args.props ?? {})
     if (!props?.success) return { declined: `the props do not fit ${args.item} (see actions for the item)` }
-    const base = { id: nextItemId(page, ctx.newId), item: args.item, x: 0, y: 0, props: props.data }
+    // 置くときの項目は、同じページの紙の形を見て整える（番号の丸の次の番号など。base の startPropsOf）
+    const lineup = walkShapes(page).map(({ shape }) => shape)
+    const start = startPropsOf(ctx.catalog, args.item, props.data, lineup)
+    const base = { id: nextItemId(page, ctx.newId), item: args.item, x: 0, y: 0, props: start }
     // 大きさを w・h に持つ形か（大きさを項目に写す形〈定義の resizedTo〉は、w・h を書かない。大きさは項目から決まる）
     const def = shapeDefOf(ctx.catalog, args.item)
     const resizable = def !== NO_SHAPE_DEF && def.capabilities.includes("resizable") && !def.resizedTo
@@ -328,8 +333,7 @@ export const ITEM_UPDATE = kit.defineAction({
           : `the theme in props is not one page type ${page.type} can use`,
       }
     const def = shapeDefOf(ctx.catalog, parsed.item)
-    const settle = def !== NO_SHAPE_DEF ? def[kit.name("settle")] : undefined
-    const item = (settle?.(parsed, now) as PlacedShape | undefined) ?? parsed
+    const item = def !== NO_SHAPE_DEF ? settledShape(def, parsed, now) : parsed
     const wide = widenForCaption(ctx.catalog, page, now, item)
     // 広げて置けなければ、広げずに置く
     const widened = replaceAnywhere(ctx.catalog, page, wide, false)

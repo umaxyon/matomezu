@@ -50,6 +50,7 @@ import {
   AnnotationsSchema,
   ASSET_PAGES_ANSWER,
   ASSET_PUT,
+  BookAnnotationsSchema,
   BrowserCodeSchema,
   BrowsersInUseSchema,
   ChangedSchema,
@@ -81,7 +82,7 @@ import {
   UPDATE_LOG_ANSWER,
   UpdateStatusSchema,
 } from "./server-schemas"
-import { editLocksOf, recordLocksOf, recordNoteLocksOf, showIn, viewOf } from "./server-view"
+import { bookNoteLocksOf, editLocksOf, recordLocksOf, recordNoteLocksOf, showIn, viewOf } from "./server-view"
 
 // 常駐が答えなかった（常駐から開いていない）
 export class NoServer {}
@@ -321,6 +322,7 @@ export function serverClient(net: Net = browserNet): HostClient {
   let unreadableBooks: readonly Warning[] | undefined // 常駐が読めないと決めたブック（読んだか知らされた物。行と組で store に渡す）
   let annotations: Record<string, unknown> = {} // ページの id → アノテーションの並び
   let recordAnnotations: RecordAnnotations = {} // 種類の id → レコードの id → アノテーションの並び
+  let bookAnnotations: Record<string, unknown> = {} // ブック・ブックの外のバインダの id → アノテーションの並び
   let records: unknown = {} // 対象の定義が足した種類のレコード（種類の id → id → レコード）
   let counters: unknown = {} // 番号を振る種類の、区切りごとの次の番号
   let touched: Record<string, string> = {} // ブックの id → 触れた（開いたか書いた）時刻
@@ -393,6 +395,7 @@ export function serverClient(net: Net = browserNet): HostClient {
         settings,
         annotations,
         recordAnnotations: recordAnnotationsList(recordAnnotations),
+        bookAnnotations,
         records,
         counters,
         touched,
@@ -404,9 +407,14 @@ export function serverClient(net: Net = browserNet): HostClient {
       change,
     )
   // ページ page のアノテーションを list にした、ページごとのアノテーション（空の並びなら、そのページを持たない）
-  const withPageAnnotations = (page: string, list: unknown) => {
-    const { [page]: _, ...rest } = annotations
-    return Array.isArray(list) && list.length === 0 ? rest : { ...rest, [page]: list }
+  // id → アノテーションの並びの all に、id の新しい並び list を当てた物（空の並びなら外す）
+  const withListOf = (all: Record<string, unknown>, id: string, list: unknown) => {
+    const { [id]: _, ...rest } = all
+    return Array.isArray(list) && list.length === 0 ? rest : { ...rest, [id]: list }
+  }
+  const withPageAnnotations = (page: string, list: unknown) => withListOf(annotations, page, list)
+  const withBookAnnotations = (changed: Record<string, unknown> | undefined) => {
+    for (const [id, list] of Object.entries(changed ?? {})) bookAnnotations = withListOf(bookAnnotations, id, list)
   }
   // 読んでいる間に届いた知らせ（読むごとに 1 つ）: ids は知らせで変わった・消えたページとフォルダの id、
   // replays は版を比べずに当てる物（設定・アノテーション・レコード・番号・ホストとほかのホストの様子）を当てる処理で、読んだ世界の上に届いた順に当て直す
@@ -473,6 +481,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     if (data.unreadableBooks) unreadableBooks = data.unreadableBooks
     annotations = data.annotations ?? {}
     recordAnnotations = withRecordAnnotations({}, restoreRecordAnnotationsChanges(data.recordAnnotations))
+    bookAnnotations = data.bookAnnotations ?? {}
     records = data.records ?? {}
     counters = data.counters ?? {}
     if (data.host) {
@@ -700,6 +709,7 @@ export function serverClient(net: Net = browserNet): HostClient {
           recordAnnotations,
           restoreRecordAnnotationsChanges(e.recordAnnotations),
         )
+        withBookAnnotations(e.bookAnnotations)
         if (e.records && e.records.length > 0) records = withRecords(restoreRecords(records), e.records)
         if (e.counters) counters = withCounters(restoreCounters(counters), e.counters)
       })
@@ -764,6 +774,11 @@ export function serverClient(net: Net = browserNet): HostClient {
           restoreRecordAnnotationsChanges(e.recordAnnotations),
         )
       })
+      show()
+    })
+    on("book-annotations", data => {
+      const e = BookAnnotationsSchema.parse(JSON.parse(data))
+      noticed(() => withBookAnnotations(e.bookAnnotations))
       show()
     })
     on("show", data => {
@@ -1088,6 +1103,7 @@ export function serverClient(net: Net = browserNet): HostClient {
           editLocks: editLocksOf(state),
           recordLocks: recordLocksOf(state),
           recordNoteLocks: recordNoteLocksOf(state),
+          bookNoteLocks: bookNoteLocksOf(state),
         })
         if (now === told && !focused) return
         told = now

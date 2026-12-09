@@ -5,14 +5,17 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import { type Actor, isVisitor } from "../core/actor"
 import { withSettings } from "../core/book"
+import type { BookOn } from "../core/book-annotation"
 import type { ActionId, CommandId, ItemId } from "../core/catalog"
 import type { CoreCatalog } from "../core/core-catalog"
 import { type ActionOn, isInOutermost, isOnPage, type PageTarget } from "../core/def/action"
+import type { ShapeData } from "../core/def/item"
 import type { Where } from "../core/def/permission-scope"
 import { holdsContents } from "../core/folders-books"
 import type { Point, Size } from "../core/geom"
 import type { Lang } from "../core/i18n/i18n"
 import { deniedBy, NO_PERMISSION } from "../core/inspect"
+import { openablePage, openablePageMeta } from "../core/library"
 import { type ArgsOf, type NoPage, noPage, type TargetOf } from "../core/perform"
 import { openedAnswer, type Permitted } from "../core/perform-permit"
 import { permittedIn } from "../core/perform-world"
@@ -20,6 +23,7 @@ import { findShape, type ItemPage, NO_ITEM, type PlacedOf, slideOf } from "../co
 import type { RecordOn } from "../core/record-annotation"
 import { SOURCE, sourceOf } from "../core/record-source"
 import type { BinderEntry, Book } from "../core/schema/book"
+import type { Page } from "../core/schema/page"
 import { type Settings, userSetting } from "../core/settings"
 import { pageWithDraft } from "../core/shown-draft"
 import {
@@ -38,6 +42,7 @@ import {
   stageBlocks,
   toPaper,
 } from "../core/stage"
+import { usedPageIds, usedPagesOf } from "../core/used-pages"
 import { stageIn } from "../core/window"
 import type { StageView } from "../core/workspace"
 import {
@@ -93,6 +98,18 @@ export function usePage(): ItemPage | typeof NO_PAGE {
 export function usePageById(id: string): ItemPage | typeof NO_PAGE {
   const scope = useScope()
   return useMatomezuState(s => openedPageIn(s, scope, id) ?? NO_PAGE)
+}
+
+// 置いた形 shape が描くのに使うほかのページ id（定義の drawsFrom が答えた物だけ。ほかの id・書庫に無い・届いていなければ NO_PAGE）。
+// 描いている間は、そのページを入れているステージエントリの中身を持つ
+export function useUsedPage(shape: ShapeData, id: string): Page | typeof NO_PAGE {
+  const catalog = useCatalog().core
+  const page = useMatomezuState(s => usedPagesOf(catalog, shape, p => openablePage(s, p)?.page ?? NO_PAGE).page(id))
+  const used = usedPageIds(catalog, shape).has(id)
+  const entry = useMatomezuState(s => (used ? (openablePageMeta(s, id)?.outermost.id ?? null) : null))
+  const { holdContents } = useActions()
+  useEffect(() => (entry ? holdContents([entry]) : undefined), [entry, holdContents])
+  return page
 }
 
 // 描くページのステージが開いている物の中の、ページ page のアイテム item（どの深さの子の形も、ページの slide の形も。無いか、id が Id のアイテムでなければ NO_ITEM）。
@@ -444,7 +461,7 @@ export type AnnotationActionId = { [K in ActionId]: TargetOf<K> extends "annotat
 // （型引数のままの id でも、ページが対象のアクションだと言えれば on を渡せるよう、呼び方を分ける）
 export interface PerformInStage {
   <Id extends PageActionId>(action: Id, args: ArgsOf<Id>, on: { page: string }): Performed<Id>
-  <Id extends AnnotationActionId>(action: Id, args: ArgsOf<Id>, on: RecordOn): Performed<Id>
+  <Id extends AnnotationActionId>(action: Id, args: ArgsOf<Id>, on: RecordOn | BookOn): Performed<Id>
   <Id extends Exclude<ActionId, PageActionId>>(action: Id, args: ArgsOf<Id>): Performed<Id>
 }
 
@@ -462,7 +479,7 @@ export function usePerform(): PerformInStage {
       <Id extends ActionId>(
         action: Id,
         args: ArgsOf<Id>,
-        ...[on]: [on?: { page: string } | RecordOn]
+        ...[on]: [on?: { page: string } | RecordOn | BookOn]
       ): Performed<Id> => {
         const loose = perform as (id: string, args: unknown, on?: ActionOn) => Performed<Id>
         const aimed = aim(action, on)
@@ -490,7 +507,7 @@ export function useTryPerform() {
 
 // usePerform と useTryPerform の向け先: 向け先のステージから、アクション action を宛先 on に向けたときの、store に渡す宛先（行えなければ、その断り）
 type Aimed = { on: ActionOn | undefined } | { refused: NoPage | { ok: false; reason: "no-book" | "print-preview" } }
-function useAim(): (action: ActionId, on: { page: string } | RecordOn | undefined) => Aimed {
+function useAim(): (action: ActionId, on: { page: string } | RecordOn | BookOn | undefined) => Aimed {
   const at = useAt()
   const read = useReadState()
   const catalog = useCatalog().core
@@ -503,6 +520,7 @@ function useAim(): (action: ActionId, on: { page: string } | RecordOn | undefine
       if (stageBlocks(catalog, mode, action)) return { refused: { ok: false, reason: "print-preview" } }
       const target = catalog.actions.get(action)?.target
       if (on && "record" in on) return { on: { subject: on.subject, record: on.record } }
+      if (on && "book" in on) return { on: { book: on.book } }
       if (!isInOutermost(target)) return { on: undefined }
       if (entry === undefined) return { refused: { ok: false, reason: "no-book" } }
       // ブックが対象のアクションは、ブックの外のページを開いたステージからは行えない

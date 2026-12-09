@@ -4,10 +4,10 @@ import { expect, test } from "bun:test"
 import { pagesOf } from "../../../../web/src/core/book"
 import { shapesOf } from "../../../../web/src/core/placed"
 import type { Book } from "../../../../web/src/core/schema/book"
+import { ART_LOOK, artHeight, minWidth } from "../../../../web/src/plugins/base/art/size"
 import { panelOf, toolboxOf } from "../../../../web/src/plugins/base/toolbox/toolbox"
 import { ARTS, DB, PERSON } from "../../../../web/src/plugins/items/art/art"
 import { PICTURES } from "../../../../web/src/plugins/items/art/pictures"
-import { ART_LOOK, artHeight, minWidth } from "../../../../web/src/plugins/items/art/size"
 import { CORE_CATALOG, sizedStore } from "../../../support"
 
 const ready = () => sizedStore()

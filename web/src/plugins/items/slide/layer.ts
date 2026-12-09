@@ -2,11 +2,13 @@
 // 複数を選んだときの全体の四角、選んだ 1 つ、ドラッグ枠で選ぶ物、なぞった点から置く四角と項目
 import type { CoreCatalog, ItemId, PlacedShape, Point, Rect, Size } from "../../../plugin-api"
 import { NO_SIZE, placedSize, slideMinOf, slidePlaceSize, slideResized, stretchOf, writesSize } from "../../base"
+import { withFrameFollowed } from "./frame-follow"
 import {
   drawnBoundsOf,
   drawnRect,
   type Grip,
   isCorner,
+  type Keep,
   rectOf,
   rotationOf,
   round,
@@ -18,23 +20,27 @@ import {
   unionOf,
 } from "./rect"
 import {
-  DEFAULT_FONT_SIZE,
   FREE_LINE,
-  linePointsOf,
+  handlePointsOf,
   linePropsOf,
   MIN_SIZE,
-  movedLineProps,
+  movedHandleProps,
+  NOT_PLACED_ALONG,
+  placedAlong,
+  type Reframe,
   ROTATES,
   STRAIGHT_LINE,
+  scalesText,
+  selectionRuleOf,
   squarable,
-  TEXT_FRAME,
+  writesText,
 } from "./slide"
+import { DEFAULT_FONT_SIZE } from "./text-fit"
 
 // 押しただけとみなす動き（紙の上の px）と、自由な線の点の間引きの間
 export const CLICK = 4
 const THIN = 3
 
-const TEXT = TEXT_FRAME.id
 const FREE = FREE_LINE.id
 const LINE = STRAIGHT_LINE.id
 
@@ -44,7 +50,7 @@ export interface Live {
   rect: Rect
   rotation?: number
   withContent?: boolean // 角を引いて、中身も拡大している
-  points?: Point[] // 点を動かしている途中の線の点（枠の中の割合）
+  points?: Point[] // つまみで動かしている途中の点（枠の中の割合。handlePointsOf）
 }
 
 // アイテム item の一番小さい大きさ（幅と高さの大きい方。定義に無ければ MIN_SIZE）
@@ -92,6 +98,12 @@ export function drawnPlacement(
     return size === NO_SIZE ? null : { rect: roundRect({ x: from.x, y: from.y, ...size }), props }
   }
   const moved = Math.hypot(to.x - from.x, to.y - from.y) >= CLICK / zoom
+  // 根元から先へ引いて置くアイテム（矢印）は、引いた向きに回した枠（押しただけなら右向き）
+  const along = placedAlong(item, from, to, moved, minSizeOf(catalog, item))
+  if (along !== NOT_PLACED_ALONG) {
+    const text = writesText(item) ? { text: "" } : {}
+    return { rect: roundRect(along.rect), props: along.rotation ? { ...text, rotation: along.rotation } : text }
+  }
   if (item === LINE || item === FREE) {
     if (!moved) return null
     const dense = item === FREE ? thinned(points, THIN / zoom) : [from, to]
@@ -103,7 +115,7 @@ export function drawnPlacement(
   const rect = moved
     ? drawnRect([from, to], scaledMinOf(catalog, item, scale)).rect
     : { x: from.x, y: from.y, ...(size === NO_SIZE ? def.size : size) }
-  return { rect: roundRect(rect), props: item === TEXT ? { text: "" } : {} }
+  return { rect: roundRect(rect), props: writesText(item) ? { text: "" } : {} }
 }
 
 // 動かす物 items（動かす前の四角）を、紙の上で by だけ動かした先（位置は丸める）
@@ -120,7 +132,7 @@ export function sweptSelection(shapes: readonly PlacedShape[], base: readonly st
   return [...base, ...hit.filter(id => !base.includes(id))]
 }
 
-// 描く形（ドラッグの途中のアイテムは、動かした先の枠・角度で。角のつまみなら文字の大きさも）。shift は動かしている途中の、動かす物と動いた量
+// 描く形（ドラッグの途中のアイテムは、動かした先の枠・角度で。角のつまみなら文字の大きさも。枠で直す項目も、アクションと同じに直す）。shift は動かしている途中の、動かす物と動いた量
 export function shownShapes(
   catalog: CoreCatalog,
   shapes: readonly PlacedShape[],
@@ -128,11 +140,11 @@ export function shownShapes(
   live: Live | null,
 ): PlacedShape[] {
   return shapes.map(s => {
-    if (shift?.ids.has(s.id)) return { ...s, x: s.x + shift.by.x, y: s.y + shift.by.y } as PlacedShape
+    if (shift?.ids.has(s.id)) return withFrameFollowed(catalog, s, { ...s, x: s.x + shift.by.x, y: s.y + shift.by.y })
     if (!live || live.item !== s.id) return s
     const props = shapeProps(s)
     const scaledSize =
-      live.withContent && s.item === TEXT && s.w
+      live.withContent && scalesText(s.item) && s.w
         ? { fontSize: scaledFontSize((props.fontSize as number | undefined) ?? DEFAULT_FONT_SIZE, live.rect.w, s.w) }
         : {}
     // 拡大率を持つ形は、中身も拡大するなら拡大率を変える（base の slideResized）
@@ -140,7 +152,7 @@ export function shownShapes(
       s.scale !== undefined && live.withContent
         ? { scale: slideResized(catalog, s, live.rect, true).scale ?? s.scale }
         : {}
-    return {
+    return withFrameFollowed(catalog, s, {
       ...s,
       ...live.rect,
       ...scale,
@@ -148,9 +160,9 @@ export function shownShapes(
         ...props,
         ...scaledSize,
         ...(live.rotation === undefined ? {} : { rotation: live.rotation }),
-        ...(live.points ? movedLineProps(s.item, live.points) : {}),
+        ...(live.points ? movedHandleProps(s.item, live.points) : {}),
       },
-    } as PlacedShape
+    } as PlacedShape)
   })
 }
 
@@ -202,6 +214,7 @@ export type Drag =
       rect: Rect
       rotation: number
       points: readonly Point[] // 動かす前の点（枠の中の割合）
+      reframe: Reframe // 点を動かしたときの枠の出し直し（線は点に合わせ直し、吹き出しの尾の先は枠はそのまま）
       min: number
     }
   | {
@@ -214,7 +227,7 @@ export type Drag =
       grip: Grip
       min: number | Size
       withContent: boolean // 角を引くと中身も拡大する（文字枠の文字と、拡大率を持つ形の拡大率）
-      keep: "ratio" | "square" | "free" // 角を引くとき: ratio は比を保つ形（スクラップ・拡大率を持つ形）、square は楕円・長方形（Ctrl か Command で縦横をそろえられる）
+      keep: Keep // 角を引くとき: ratio は比を保つ形（スクラップ・拡大率を持つ形）、square は楕円・長方形（Ctrl か Command で縦横をそろえられる）。across は上下の辺で真ん中の線を留める（矢印）
     }
   | { kind: "rotate"; pointer: number; item: string; start: Point; center: Point; rotation: number; rect: Rect }
   | { kind: "draw"; pointer: number; item: ItemId; start: Point }
@@ -271,13 +284,15 @@ export function dragOnPress(
         grip: press.grip,
         // 拡大率を持つ形の辺は枠を変える（中身を描く大きさが一番小さい大きさより小さくならないよう、base の slideMinOf の幅と高さで止める）
         min: gripMinOf(catalog, selected, press.grip),
-        withContent: selected.item === TEXT || selected.scale !== undefined,
+        withContent: scalesText(selected.item) || selected.scale !== undefined,
         keep:
           stretchOf(catalog, selected.item) === "ratio" || selected.scale !== undefined
             ? "ratio"
-            : squarable(selected.item)
-              ? "square"
-              : "free",
+            : selectionRuleOf(selected.item).grips === "height"
+              ? "across"
+              : squarable(selected.item)
+                ? "square"
+                : "free",
       },
     }
   if (press.point !== null && selected && can.reshape && can.set)
@@ -290,7 +305,7 @@ export function dragOnPress(
         index: press.point,
         rect: rectOf(selected),
         rotation: rotationOf(selected),
-        points: linePointsOf(selected.item, shapeProps(selected)),
+        ...handlePointsOf(selected.item, shapeProps(selected)),
         min: minSizeOf(catalog, selected.item),
       },
     }

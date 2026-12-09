@@ -1,5 +1,5 @@
 // ダイアログ: 描いている間、画面の上に出し、ほかの操作を止める。Esc か外側を押すと閉じる（onClose）。
-// aside は見出しのすぐ右に置く物、actions は見出しの行の右に並べる物（ボタンなど。何を置くかは使う側が決める）。開くと、中身の最初の入力Form（選択肢のボタンは除く）に焦点を当てる。
+// headless なら見出しの行を描かない（title は読み上げの名前にだけ使う）。aside は見出しのすぐ右に置く物、actions は見出しの行の右に並べる物（ボタンなど。何を置くかは使う側が決める）。開くと、中身の最初の入力Form（選択肢のボタンは除く）に焦点を当てる。
 // 開いたときの上辺の位置を保ち、中身が増えたり減ったりしても下へ伸び縮みする（画面の下に入らなければ、入るだけ上へずらす）。
 // height を渡すと、ダイアログの高さをその高さ（画面に収まらなければ画面の高さ）に決め、中身が増えても大きさを変えない（入らない分は中身だけスクロール。見出しの行は動かない）。
 // large なら、幅も高さも窓の 90% に決める（大きな絵の上で操作するダイアログ。width・height より先）。
@@ -7,11 +7,19 @@
 // docked なら、窓の右の端に寄せて後ろを暗くせず、ほかの操作を止めない（ダイアログを見ながら図を動かせるように）。
 // ダイアログに結んだビュー（dialogViews）の中だけで描く（外で描くと E137。スクリーンやコンテンツエリアの中に重ねるのは AreaModal）
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react"
+import { NO_CONTENT } from "../../../core/annotation"
 import { fail } from "../../../core/errors"
+import { NO_STAGE } from "../../../core/stage"
+import { stageIn } from "../../../core/window"
+import { dialogToolAt } from "../../../store/picker"
 import { useInDialogView } from "../../../ui/dialog-view-scope"
-import { useMatomezuState } from "../../../ui/store-context"
+import { Slot } from "../../../ui/Slot"
+import { useCatalog, useMatomezuState } from "../../../ui/store-context"
+import { AnchorsProvider, useScreenRootRegionRef } from "../stand/anchors"
 import { EmojiText } from "../text/EmojiText"
+import { checkedShown, stageShownOf } from "../utils/shown"
 import styles from "./Dialog.module.css"
+import { DIALOG_LAYERS } from "./slots"
 
 // 上辺をずらすときに残す、画面の上下の端との間
 const EDGE = 16
@@ -24,6 +32,7 @@ export function Dialog({
   width,
   large = false,
   docked = false,
+  headless = false,
   onClose,
   children,
 }: {
@@ -33,6 +42,7 @@ export function Dialog({
   height?: number // ダイアログの高さ（px）
   large?: boolean // 幅も高さも窓の 90% にする
   docked?: boolean // 窓の右の端に寄せ、ほかの操作を止めない
+  headless?: boolean // 見出しの行を描かない
   width?: number // ダイアログの幅（px。無ければ 360。画面に収まらなければ画面の幅）
   onClose: () => void
   children: ReactNode
@@ -41,6 +51,12 @@ export function Dialog({
   const ref = useRef<HTMLDialogElement>(null)
   const unmounting = useRef(false) // 描くのをやめるときに自分で閉じている間
   const submitted = useMatomezuState(s => s.dialog?.submitted ?? 0)
+  // ダイアログの中で道具を問う所（開いた所か、代わりのスクリーン。中のアンカーの表とレイヤーは、その所の道具で動く。無ければ null）
+  const catalog = useCatalog().core
+  const toolAt = useMatomezuState(s => (s.dialog ? dialogToolAt(catalog, s, s.dialog) : null))
+  const stage = useMatomezuState(s => (toolAt !== null && stageIn(s.window, toolAt) ? toolAt : NO_STAGE))
+  const screen = useMatomezuState(s => (stage === NO_STAGE ? (toolAt ?? "") : (s.dialog?.screen ?? "")))
+  const bodyRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (submitted > 0) ref.current?.querySelector("form")?.requestSubmit()
   }, [submitted])
@@ -90,6 +106,7 @@ export function Dialog({
       ref={ref}
       className={styles.dialog}
       data-docked={docked}
+      data-dialog-frame
       aria-label={title}
       // 自分で閉じたときの知らせは、閉じたことにしない。知らせはすぐ届くことも後から届くこともあり、
       // 後から届いたときにもう開き直していれば（StrictMode が描き直したときなど）それも閉じたことにしない
@@ -106,7 +123,9 @@ export function Dialog({
       onCancel={e => e.preventDefault()}
     >
       <div
+        ref={bodyRef}
         className={styles.body}
+        data-dialog-body
         data-fixed={large || height !== undefined}
         style={
           large
@@ -117,15 +136,42 @@ export function Dialog({
               }
         }
       >
-        <div className={styles.head}>
-          <h2 className={styles.title}>
-            <EmojiText text={title} />
-          </h2>
-          {aside}
-          {actions && <div className={styles.headActions}>{actions}</div>}
-        </div>
-        <div className={styles.content}>{children}</div>
+        {headless ? null : (
+          <div className={styles.head}>
+            <h2 className={styles.title}>
+              <EmojiText text={title} />
+            </h2>
+            {aside}
+            {actions && <div className={styles.headActions}>{actions}</div>}
+          </div>
+        )}
+        <AnchorsProvider place={{ stage, screen }} frame={bodyRef}>
+          <DialogContent>{children}</DialogContent>
+          {toolAt !== null && (
+            <div className={styles.layers}>
+              <Slot name={DIALOG_LAYERS} props={{}} />
+            </div>
+          )}
+        </AnchorsProvider>
       </div>
     </dialog>
+  )
+}
+
+// ダイアログの中身: 開いているダイアログの定義の画面を名乗る一番外の画面区画（囲んだ所を鳥レンジで持つ）
+function DialogContent({ children }: { children: ReactNode }) {
+  const id = useMatomezuState(s => s.dialog?.id ?? "")
+  const args = useMatomezuState(s => s.dialog?.args)
+  const def = useCatalog().store.dialogs.get(id)
+  const folders = useMatomezuState(s => s.folders)
+  const stage = useMatomezuState(s => stageIn(s.window, s.dialog?.stage ?? NO_STAGE))
+  const content = def?.content
+    ? checkedShown("dialog", id, def.content(args, { folders, stage: stageShownOf(stage) }))
+    : NO_CONTENT
+  const screenRef = useScreenRootRegionRef({ kind: "dialog", id }, { content })
+  return (
+    <div className={styles.content} ref={id === "" ? undefined : screenRef}>
+      {children}
+    </div>
   )
 }

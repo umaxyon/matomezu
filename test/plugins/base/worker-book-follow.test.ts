@@ -1,5 +1,5 @@
 // ワーカーブックの片付けと名前（base のフォローステップ）: ワークルームが消えたらそのワークルーム自身のブックを完全に消す。
-// 作業のレコード（workClosed を持つ種類。ここではテスト用の種類）が消えたらそのブックを完全に消し、作業が終わったらそのブックのアノテーションを消す
+// 作業のレコード（workClosed を持つ種類。ここではテスト用の種類）が消えたらそのブックを完全に消し、作業が終わったらそのブックのページのアノテーションを消す
 import { expect, test } from "bun:test"
 import { z } from "zod"
 import { USER } from "../../../web/src/core/actor"
@@ -82,6 +82,7 @@ function yardWorld(): World {
     } as never,
     settings: {},
     annotations: { "own-p": [note], "jb-p": [note] } as never,
+    bookAnnotations: (id: string) => (id === "jb" || id === "own" ? [note] : []) as never,
     records: {
       [WORKROOM.id]: { r1: { id: "r1", name: "r1", bird: "inko", createdAt: "t" } },
       [JOB]: { j1: { id: "j1", done: false } },
@@ -127,11 +128,12 @@ test("ワークルームを消すと、そのワークルーム自身のブッ�
   expect(done.changes?.folders.own).toBe(REMOVED)
   expect(done.changes?.folders.jb).toBeUndefined()
   expect(done.annotations).toEqual({ "own-p": [] })
+  expect(done.bookAnnotations).toEqual({ own: [] })
 })
 
-test("作業が終わるとそのブックのアノテーションだけを消し、作業のレコードを消すとそのブックを完全に消す。終わらない変わりでは何もしない", () => {
+test("作業が終わるとそのブックのページとブックそれ自身のアノテーションだけを消し、作業のレコードを消すとそのブックを完全に消す。終わらない変わりでは何もしない", () => {
   const ended = act("@ex/job:job-done", "j1")
-  expect([ended.changes, ended.annotations]).toEqual([undefined, { "jb-p": [] }])
+  expect([ended.changes, ended.annotations, ended.bookAnnotations]).toEqual([undefined, { "jb-p": [] }, { jb: [] }])
   const removed = act("@ex/job:job-remove", "j1")
   expect(removed.changes?.folders.jb).toBe(REMOVED)
   expect(removed.changes?.folders.own).toBeUndefined()

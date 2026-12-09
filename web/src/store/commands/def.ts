@@ -3,6 +3,7 @@
 
 import type { Annotation } from "../../core/annotation"
 import { NO_BOOK } from "../../core/book"
+import type { BookAnnotationsOf, BookOn } from "../../core/book-annotation"
 import type {
   ActionId,
   ActionTable,
@@ -124,6 +125,8 @@ export interface ScreenCommandContext {
   read: RecordReader
   // readsSubjects に書いた種類のレコード id のアノテーション（ほかの種類は空）
   recordAnnotations: RecordAnnotationsOf
+  // ブックかブックの外のバインダ id のアノテーション
+  bookAnnotations: BookAnnotationsOf
 }
 
 // CommandContext の book の、開いている物がブックでないとき（何も開いていないか、ブックの外のページ）の値（core/book.ts）
@@ -311,6 +314,12 @@ export const windowDefsOf = (a: CommandActions): Defs => givenDefs.get(a) ?? fai
 // コマンドに渡した文脈ごとの、同じ場所でほかのコマンド id を引数 arg で今押せるかを問う口（プラグイン API には出さない。base のコマンドが下の口で読む）
 export const givenEnabled = new WeakMap<ScreenCommandContext, (id: string, arg: unknown) => boolean>()
 
+// コマンドに渡した文脈ごとの、窓の機能台帳と行う人（コマンドに渡した操作から読める物と同じ。accepts・when から読むため。プラグイン API には出さない。base のコマンドが下の口で読む）
+export const givenContextDefs = new WeakMap<ScreenCommandContext, Defs>()
+
+// コマンドが受け取った文脈 ctx の、窓の機能台帳と行う人（store がコマンドに渡した文脈だけが持つ）
+export const contextDefsOf = (ctx: ScreenCommandContext): Defs => givenContextDefs.get(ctx) ?? fail("E116")
+
 // コマンドが受け取った文脈 ctx の場所で、ほかのコマンドを今押せるかを問う口（store がコマンドに渡した文脈だけが持つ）
 export const enabledHereOf = (ctx: ScreenCommandContext): ((id: string, arg: unknown) => boolean) =>
   givenEnabled.get(ctx) ?? fail("E116")
@@ -399,13 +408,13 @@ type NamedTarget<Id extends ActionId> = {
 type AnnotationTarget<Id extends ActionId> = {
   [K in Id]: ActionTable[K] extends { target: "annotations" } ? K : never
 }[Id]
-// スクリーンから呼ぶコマンドが名乗る、行うアクション 1 つとその引数（アノテーションが対象のアクションは、行うレコードのアノテーション on も）
+// スクリーンから呼ぶコマンドが名乗る、行うアクション 1 つとその引数（アノテーションが対象のアクションは、行うレコードかブックのアノテーション on も）
 type PerformedWith<Id extends ActionId = ActionId> =
   | {
       [K in NamedTarget<Id>]: { action: K; args: ArgsOf<K> }
     }[NamedTarget<Id>]
   | {
-      [K in AnnotationTarget<Id>]: { action: K; args: ArgsOf<K>; on: RecordOn }
+      [K in AnnotationTarget<Id>]: { action: K; args: ArgsOf<K>; on: RecordOn | BookOn }
     }[AnnotationTarget<Id>]
 // performsWith の、引数がまだ分からないときの答え
 export const UNKNOWN_PERFORMED = "unknown"

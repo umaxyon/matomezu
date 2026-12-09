@@ -214,6 +214,17 @@ test("fill は、前のアクションの結果（path をたどった値）を�
   expect(filled(args, undefined, [], results)).toEqual({ args, on: undefined })
 })
 
+test("on.record に入れるときは、宛先に書いた subject（レコードのアノテーションの種類）を残す", () => {
+  const results = [{ made: "r1" }]
+  const fill = [{ into: "on.record", result: 0, path: "made" }]
+  expect(filled({}, { record: "x", subject: "s" }, fill, results)).toEqual({
+    args: {},
+    on: { record: "r1", subject: "s" },
+  })
+  expect(filled({}, { record: "x" }, fill, results)).toEqual({ args: {}, on: { record: "r1" } })
+  expect(filled({}, undefined, fill, results)).toEqual({ args: {}, on: { record: "r1" } })
+})
+
 test("前に無い番号、たどれない path、結果を返さなかったアクション、入れられない場所、宛先に id でない値は断る", () => {
   const results = [{ page: "np", n: 3 }, undefined]
   const refusedBy = (into: string, result: number, path?: string) =>

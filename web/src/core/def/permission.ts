@@ -178,12 +178,12 @@ export interface PlacePermissionCheck {
 export type PermissionCheck = FolderPermissionCheck | PagePermissionCheck | RecordPermissionCheck | PlacePermissionCheck
 
 // keepsRecipient の確かめ（行った後。kind は無く、keeps と別）: 送り先（種類の定義の recipient）を持つアノテーション annotation を、足した・送り直した（AI の応えを新しく待つ）・
-// 送り先を変えたアクション action の結果の 1 件ごと。workroom はその送り先のワークルームの id、on は付いているページか、レコード（種類 subject と id）
+// 送り先を変えたアクション action の結果の 1 件ごと。workroom はその送り先のワークルームの id、on は付いているページか、レコード（種類 subject と id）か、ブックかブックの外のバインダ（book）
 export interface RecipientCheck {
   action: ActionDef
   workroom: string
   annotation: Annotation
-  on: { page: string } | { subject: string; record: string }
+  on: { page: string } | { subject: string; record: string } | { book: string }
   actor: Actor
 }
 

@@ -1,5 +1,6 @@
 // 窓のスクリーンの定義（ブックスクリーン）と、窓のコマンド: カレントスクリーン（ステージを並べないスクリーンかブックスクリーン）の切り替え
 import { z } from "zod"
+import type { NO_CONTENT, Shown } from "../../../core/annotation"
 import {
   arrangementValueIn,
   calledScreenIdOf,
@@ -10,8 +11,17 @@ import {
 } from "../../../store/commands/def"
 import { kit } from "../kit"
 import { backFromBird, onBird } from "../tool-switch/bird-back"
+import type { ShownContext } from "../utils/shown"
 import { applySplitFrom } from "./apply-split"
 import { planClose, planCloseAll, shownSplit, splitOf } from "./split"
+
+// スクリーンの定義の content（base が拡張ポイントに書き足したメソッド。書かなくてよい）: 開いた 1 枚が見せている物（鳥レンジ表示対象）。
+// 読み方は screen-content.ts
+declare module "../../../core/catalog" {
+  interface ScreenExtras<P = unknown> {
+    content?(props: P, ctx: ShownContext): Shown | typeof NO_CONTENT
+  }
+}
 
 // ブックスクリーン: ステージを並べて、ブックを見る・直すスクリーン。渡す値は無い
 export const BOOK_SCREEN_DEF = kit.defineScreen({

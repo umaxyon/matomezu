@@ -176,7 +176,7 @@ func TestTheAIReadsAFolderOneLevelDeep(t *testing.T) {
 	s, hub := newServerOn(t, Options{}, store)
 	hub.mu.Lock()
 	home := hub.folders[storage.HomeID].entries
-	moved, docs, samples, scraps, rooms, images, info := hub.inUnreadable("bx"), home[0], home[1], home[2], home[3], home[4], home[5]
+	moved, docs, samples, scraps, rooms, datasets, images, info := hub.inUnreadable("bx"), home[0], home[1], home[2], home[3], home[4], home[5], home[6]
 	hub.mu.Unlock()
 	if !moved {
 		t.Fatal("the unreadable book bx is not in the unreadable folder")
@@ -186,6 +186,7 @@ func TestTheAIReadsAFolderOneLevelDeep(t *testing.T) {
 		`{"kind":"folder","id":"` + samples + `","title":"Samples","systemFolder":"@matomezu/base:examples"},` +
 		`{"kind":"folder","id":"` + scraps + `","title":"Scrap tray","systemFolder":"@matomezu/base:scrap-tray"},` +
 		`{"kind":"folder","id":"` + rooms + `","title":"Workrooms","systemFolder":"@matomezu/base:workrooms"},` +
+		`{"kind":"folder","id":"` + datasets + `","title":"Datasets","systemFolder":"@matomezu/data:datasets"},` +
 		`{"kind":"folder","id":"` + images + `","title":"Images","systemFolder":"@matomezu/image:images"},` +
 		`{"kind":"folder","id":"` + info + `","title":"Project info","systemFolder":"@matomezu/taskboard:project-info"},` +
 		`{"kind":"folder","id":"d1","title":"D1"},{"kind":"page","id":"h1","title":"H1","type":"@matomezu/drawing:drawing"}]}`
@@ -346,10 +347,7 @@ func TestRowsKeepTheirSettings(t *testing.T) {
 	if err := store.Apply(batch); err != nil {
 		t.Fatal(err)
 	}
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	annotations, err := store.Annotations()
 	if err != nil {
 		t.Fatal(err)

@@ -22,14 +22,22 @@ import { type Awaited, newlyAwaiting, newlyAwaitingOnRecords, refusalOf } from "
 import type { PerformedIn, World } from "../core/perform-world"
 import type { ItemPage } from "../core/placed"
 import type { RecordAnnotationsChange } from "../core/record-annotation"
-import { type Counters, type RecordChange, restoreCounters, restoreRecords } from "../core/records"
+import { type Counters, REMOVED, type RecordChange, restoreCounters, restoreRecords } from "../core/records"
 import type { Book } from "../core/schema/book"
 import { langOf, restoreSettings } from "../core/settings"
-import { type AiTruncated, aiTruncatedOfPage, NO_AI_TRUNCATED } from "../plugins/base"
+import { type AiTruncated, aiTruncatedOfPage, NO_AI_TRUNCATED, pageTextOf } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
 import { aiSchema, badArgsText } from "./ai-schema"
 import { KEPT, withKeptRows } from "./kept-rows"
-import { hostAllRecordAnnotations, hostAnnotations, hostRecordAnnotations, hostSource, withKeys } from "./records"
+import {
+  hostAllBookAnnotations,
+  hostAllRecordAnnotations,
+  hostAnnotations,
+  hostBookAnnotations,
+  hostRecordAnnotations,
+  hostSource,
+  withKeys,
+} from "./records"
 import { type RowChange, rowChanges } from "./wire"
 
 // 受けるもの。pages と folders は対象のアクションが要るブックのページとフォルダ（置き場所から読んだまま。一覧のアクションなら全部、レコードが対象のアクションなら readsBooks が答えたブックの分。matomezuActionNeeds の books）、
@@ -67,12 +75,18 @@ export interface Input {
   watchedRecords?: Readonly<Record<string, readonly string[]>> // 利用者が直しているレコード（対象の種類の id → レコードの id。編集ロック）
   // 利用者が直しているレコードのアノテーション（対象の種類の id → レコードの id → アノテーションの id。編集ロック）
   watchedRecordNotes?: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>
+  // 利用者が直しているブックのアノテーション（ブックかブックの外のバインダの id → アノテーションの id。編集ロック）
+  watchedBookNotes?: Readonly<Record<string, readonly string[]>>
+  // AI が添えた、読んだページの版（ページの id → AI が読んだ版 read と、常駐が持つ今の版 now）。AI のアクションが、バルクの前から在るページを自分で変えるとき、
+  // 添えたページは read が now と違えば page-changed で断り、添えていないページは文字が変わるなら version-needed で断る（消すだけなら断らない）
+  versions?: Readonly<Record<string, { read: number; now: number }>>
 }
 
 // 返すもの。aiEditTickets はレコードが対象のアクションが返した AI 編集チケットの変え方の並び、pages と folders は変わった・足した・無くなったページとフォルダ（無くなった物は removed）、
 // created はそのうち新しく足した物の id（常駐が、世界のどこにも無い id かを確かめる）、books は変わったブックの id（変わったページ・フォルダを持つブック。無くなったブックと、ゴミ箱に出入りしたブックも）、trashing は新しくゴミ箱に入るステージエントリ（ブックと、ブックの外のページ・バインダ）の id、annotations はアノテーションが変わったページの id → 新しい並び（空なら全部無くなった）、
 // records は変わったレコードの並び（1 つのトランザクションで書く）、counters は進めた番号（種類の id → 区切り → 次の番号。進めた区切りだけ）。
-// AI のアクションと lockedForUser のアクションが、受けた watched の物（ページの中の物・そのページのアノテーション・ページそのもの、ブックのバインダ・ブックそのもの）か watchedRecords のレコードか watchedRecordNotes のレコードのアノテーションを変えるか消すなら、何も変えずに being-edited で断る。
+// AI のアクションと lockedForUser のアクションが、受けた watched の物（ページの中の物・そのページのアノテーション・ページそのもの、ブックのバインダ・ブックそのもの）か watchedRecords のレコードか
+// watchedRecordNotes のレコードのアノテーションか watchedBookNotes のブックのアノテーションを変えるか消すなら、何も変えずに being-edited で断る。
 // 断ったら、detail に AI への説明（MCP 公開ツールが理由に添えて AI に返す）。認可ステップが止めたら（denied）、permission にそのステップの id
 type Output =
   | {
@@ -88,6 +102,7 @@ type Output =
       settings?: unknown
       annotations?: Annotations
       recordAnnotations?: readonly RecordAnnotationsChange[] // アノテーションが変わったレコードの新しい並び（空なら全部無くなった）
+      bookAnnotations?: Annotations // アノテーションが変わったブック・ブックの外のバインダの id → 新しい並び（空なら全部無くなった）
       records?: readonly RecordChange[] // 変わったレコード（消したなら record は removed）
       counters?: Counters
       notice?: string
@@ -195,6 +210,8 @@ export function perform(of: Assembled, input: Input): Output {
   const allAnnotations = hostAnnotations()
   const recordAnnotations = hostRecordAnnotations()
   const allRecordAnnotations = hostAllRecordAnnotations()
+  const bookAnnotations = hostBookAnnotations()
+  const allBookAnnotations = hostAllBookAnnotations()
   const world = {
     ...tables,
     settings,
@@ -205,6 +222,8 @@ export function perform(of: Assembled, input: Input): Output {
     ...(allAnnotations ? { allAnnotations } : {}),
     ...(recordAnnotations ? { recordAnnotations } : {}),
     ...(allRecordAnnotations ? { allRecordAnnotations } : {}),
+    ...(bookAnnotations ? { bookAnnotations } : {}),
+    ...(allBookAnnotations ? { allBookAnnotations } : {}),
   }
   // 時点が渡されなかったアクションの時点（その日付も、bulkActionOf がこの同じ時点から決める）
   const at = new Date().toISOString()
@@ -228,7 +247,10 @@ export function perform(of: Assembled, input: Input): Output {
       if ((one.followed ?? []).some(edited)) return { ok: false as const, reason: "being-edited" as const }
       if ((one.followedRows ?? []).some(id => id in (input.watched ?? {})))
         return { ok: false as const, reason: "being-edited" as const }
-      if (!stopsOnEditLock(catalog.actions.get(input.actions[i]?.action ?? ""), actor)) return undefined
+      // 編集ロックに当たるなら being-edited が先（読み直しても、利用者が直し終えるまで書けない）
+      const stale = () =>
+        isAI(actor) ? versionRefusal(catalog, tables, before, after, one, input.versions) : undefined
+      if (!stopsOnEditLock(catalog.actions.get(input.actions[i]?.action ?? ""), actor)) return stale()
       const editedRecord = (one.records ?? []).some(edited)
       const editedNotes = (one.recordAnnotations ?? []).some(c => {
         const list = input.watchedRecordNotes?.[c.subject]?.[c.id] ?? []
@@ -237,16 +259,25 @@ export function perform(of: Assembled, input: Input): Output {
           changedIn(before.recordAnnotations?.(c.subject, c.id) ?? [], c.annotations, list).length > 0
         )
       })
-      return editedRecord || editedNotes || touchedIn(before, after, one.annotations, input.watched).length > 0
+      const editedBookNotes = Object.entries(one.bookAnnotations ?? {}).some(([book, now]) => {
+        const list = input.watchedBookNotes?.[book] ?? []
+        return list.length > 0 && changedIn(before.bookAnnotations?.(book) ?? [], now, list).length > 0
+      })
+      return editedRecord ||
+        editedNotes ||
+        editedBookNotes ||
+        touchedIn(before, after, one.annotations, input.watched).length > 0
         ? { ok: false as const, reason: "being-edited" as const }
-        : undefined
+        : stale()
     },
   )
   if (!done.ok)
     return {
       ...(done.reason === "being-edited"
         ? { ok: false, reason: done.reason }
-        : refusal(catalog, done, input.actions[done.at]?.action)),
+        : isVersionRefusal(done)
+          ? { ok: false, reason: done.reason, detail: done.detail }
+          : refusal(catalog, done, input.actions[done.at]?.action)),
       at: done.at,
     }
   // 変わったブック（組み直した値）と、無くなったブック
@@ -280,6 +311,13 @@ export function perform(of: Assembled, input: Input): Output {
     ...(done.recordAnnotations
       ? newlyAwaitingOnRecords(catalog, recordAnnotations ?? (() => []), done.recordAnnotations)
       : []),
+    ...(done.bookAnnotations
+      ? newlyAwaiting(
+          catalog,
+          Object.fromEntries(Object.keys(done.bookAnnotations).map(id => [id, bookAnnotations?.(id) ?? []])),
+          done.bookAnnotations,
+        ).map(({ page, ...a }) => ({ ...a, page: "", book: page }))
+      : []),
   ]
   return {
     ok: true,
@@ -296,6 +334,7 @@ export function perform(of: Assembled, input: Input): Output {
     ...(done.settings ? { settings: done.settings } : {}),
     ...(done.annotations ? { annotations: done.annotations } : {}),
     ...(done.recordAnnotations ? { recordAnnotations: done.recordAnnotations } : {}),
+    ...(done.bookAnnotations ? { bookAnnotations: done.bookAnnotations } : {}),
     ...(awaited.length > 0 ? { awaited } : {}),
     ...(done.records ? { records: done.records.map(c => withKeys(catalog, c)) } : {}),
     ...(done.counters ? { counters: done.counters } : {}),
@@ -307,6 +346,52 @@ export function perform(of: Assembled, input: Input): Output {
     ...(done.refreshRequest ? { refreshRequest: done.refreshRequest } : {}),
     ...(done.hostMessages ? { hostMessages: done.hostMessages } : {}),
   }
+}
+
+// 読んだ版の断り（Input の versions）
+type VersionRefusal = { ok: false; reason: "page-changed" | "version-needed"; detail: string }
+
+const isVersionRefusal = (r: { reason: string }): r is VersionRefusal =>
+  r.reason === "page-changed" || r.reason === "version-needed"
+
+// アクション one が自分で変えた、バルクの前の表 was に在るページのうち、AI が添えた版 versions で断る物の断り（無ければ undefined）。
+// before と after はそのアクションの前と後の世界
+function versionRefusal(
+  catalog: CoreCatalog,
+  was: Library,
+  before: World,
+  after: World,
+  one: Extract<PerformedIn, { ok: true }>,
+  versions: Input["versions"],
+): VersionRefusal | undefined {
+  for (const [id, row] of Object.entries((one.actionChanges ?? one.changes)?.pages ?? {})) {
+    if (!(id in was.pages)) continue
+    const given = versions?.[id]
+    if (given) {
+      if (given.read === given.now) continue
+      return {
+        ok: false,
+        reason: "page-changed",
+        detail: `the page ${idInText(id)} changed after you read it (you read version ${given.read}; it is now version ${given.now}), so nothing was changed: read it again with read_page and do it on what it is now, with that version in versions`,
+      }
+    }
+    if (row === REMOVED || !textChanged(catalog, pageIn(before.pages, id), pageIn(after.pages, id))) continue
+    return {
+      ok: false,
+      reason: "version-needed",
+      detail: `this changes the text of the page ${idInText(id)}, so nothing was changed: give in versions the version of the page you read (read_page answers it), and it is done only when nobody changed the page after you read it`,
+    }
+  }
+  return undefined
+}
+
+// ページの文字が was から now に変わったか（中身を持っていない・探せないタイプで文字が分からなければ、変わったとみなす）
+function textChanged(catalog: CoreCatalog, was: ItemPage | undefined, now: ItemPage | undefined): boolean {
+  if (!was || !now) return true
+  const a = pageTextOf(catalog, was)
+  const b = pageTextOf(catalog, now)
+  if (a === "unknown" || b === "unknown") return true
+  return a.length !== b.length || a.some((t, i) => t !== b[i])
 }
 
 // アクション 1 つが、利用者が直している物 watched（ブックの中の物・ブックの外のバインダ・ページの中の物とそのページのアノテーション。ページはブックの中でも外でも）を変えたか消した所（before と after はそのアクションの前と後の世界、changedAnnotations はそのアクションが変えたアノテーション）

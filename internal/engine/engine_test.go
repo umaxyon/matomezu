@@ -2,9 +2,11 @@ package engine
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -444,6 +446,36 @@ func TestTheSharedBuiltinCatalogIsNotChangedByUseFor(t *testing.T) {
 	}
 	if got := string(before.AICatalogForTest()); got != want {
 		t.Fatalf("an earlier engine's catalog changed after another engine used ex2")
+	}
+}
+
+// 組をビルトインプラグインだけに戻したエンジンは、新しいエンジンと同じに見える（internal/server のテストが、使い終えたエンジンを戻して使い回す）
+func TestAnEngineBackToTheBuiltinsLooksNew(t *testing.T) {
+	t.Parallel()
+	fresh := newEngine(t)
+	e := newEngine(t)
+	b, err := plugin.Build("../../test/added-plugins/ex2", e.Modules())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.UseFor([]*plugin.Bundle{b}, json.RawMessage(`{}`), nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.UseFor(nil, nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	same := func(what string, got, want []string) {
+		t.Helper()
+		if !slices.Equal(got, want) {
+			t.Fatalf("%s = %v, want %v", what, got, want)
+		}
+	}
+	same("warnings", e.Warnings(), fresh.Warnings())
+	same("disabled", e.Disabled(), fresh.Disabled())
+	same("warned", e.Warned(), fresh.Warned())
+	same("enabled", e.Enabled(), fresh.Enabled())
+	if string(e.AICatalogForTest()) != string(fresh.AICatalogForTest()) {
+		t.Fatal("the AI catalog differs from a new engine's")
 	}
 }
 
@@ -974,5 +1006,49 @@ func TestLockTurnsAPanicIntoAnErrorAndFreesTheEngine(t *testing.T) {
 	}
 	if !e.mu.TryLock() {
 		t.Fatal("the engine is still locked")
+	}
+}
+
+// 追加プラグインを外して 0 個にすると、ビルトインプラグインだけの組に戻る（AI の一覧・warning・無効の物・warning のあるプラグインが、作ったばかりのエンジンと同じ）
+func TestUsingNoAddedPluginsGoesBackToTheBuiltinAssembly(t *testing.T) {
+	t.Parallel()
+	e := newEngine(t)
+	ai, warnings, disabled, warned := string(e.AICatalogForTest()), e.Warnings(), e.Disabled(), e.Warned()
+	if ids := usePlugin(t, e, "../../test/added-plugins/ex2"); len(ids) != 1 {
+		t.Fatalf("ids = %v", ids)
+	}
+	if _, err := e.UseFor(nil, json.RawMessage(`{}`), nil, map[string][]string{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(e.AICatalogForTest()); got != ai {
+		t.Fatalf("the AI catalog differs from the builtin one")
+	}
+	if !slices.Equal(e.Warnings(), warnings) || len(e.Disabled()) != len(disabled) || !slices.Equal(e.Warned(), warned) {
+		t.Fatalf("warnings = %v, disabled = %v, warned = %v; want %v, %v, %v", e.Warnings(), e.Disabled(), e.Warned(), warnings, disabled, warned)
+	}
+}
+
+// 依存先だけで組めると確かめが通った物も、依存先の顔ぶれが変われば確かめ直す（通った物を覚えるのは、同じ依存先と同じコードの組だけ）
+func TestACheckedPluginIsCheckedAgainWhenItsDependenciesChange(t *testing.T) {
+	t.Parallel()
+	e := newEngine(t)
+	var bundles []*plugin.Bundle
+	for _, name := range []string{"ex9", "ex14"} {
+		b, err := plugin.Build("../../test/added-plugins/"+name, e.Modules())
+		if err != nil {
+			t.Fatal(err)
+		}
+		bundles = append(bundles, b)
+	}
+	declared := map[string][]string{"ex9": {}, "ex14": {"ex9"}}
+	for range 2 {
+		if _, err := e.UseFor(bundles, nil, nil, declared); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err := e.UseFor(bundles, nil, nil, map[string][]string{"ex9": {}, "ex14": {}})
+	var undeclared *UndeclaredError
+	if !errors.As(err, &undeclared) || undeclared.Plugin != "ex14" || !strings.Contains(err.Error(), "E326 plugin ex14:") {
+		t.Fatalf("UseFor without ex9 in the dependencies of ex14 = %v", err)
 	}
 }

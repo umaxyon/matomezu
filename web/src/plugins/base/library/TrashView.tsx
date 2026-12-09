@@ -1,7 +1,7 @@
 // 書庫の画面でゴミ箱を開いている間の中身の一覧: 上に「ゴミ箱を空にする」、下にゴミ箱の直下の物の一覧（種類のアイコン・名前・元の場所・捨てた日時。新しい順）。
 // 選んだ行に、戻すボタン（entry-restore）と完全に消すボタン（entry-purge）を出す。捨てたフォルダ・ブックの中身は開けない（戻してから見る）。
 // 戻すとき、元いたフォルダへ戻れなければ（無い・ゴミ箱の中）入る先を確かめ、入る先に同じ名前の物が在れば、番号を付けるかを確かめる。消すのは、戻せないので確かめてから。
-// 完全に消す・ゴミ箱を空にするときは、消えるページを使っている所（スクラップで指しているページ）を常駐に引いてもらい、答えが来てから確かめに並べる（引いている間は、消すボタンを押せない）
+// 完全に消す・ゴミ箱を空にするときは、消えるページを使っている所（描くのに使う形〈スクラップ・チャートなど〉を持つページ）を常駐に引いてもらい、答えが来てから確かめに並べる（引いている間は、消すボタンを押せない）
 
 import { useState } from "react"
 import { titleOf } from "../../../core/entry-titles"
@@ -80,7 +80,7 @@ export function TrashView({ picked, onPick }: { picked: string | undefined; onPi
       ...(uses.lines.length === 0
         ? []
         : [
-            t("Used by scraps in {count} places", { count: uses.lines.length }),
+            t("Used in {count} places", { count: uses.lines.length }),
             t("They will be drawn as No Data"),
             ...shownPlaces(
               uses.lines.map(l => (each ? t("{page} ← {place}", { page: l.target, place: where(l) }) : where(l))),

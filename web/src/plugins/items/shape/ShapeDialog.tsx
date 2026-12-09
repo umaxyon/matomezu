@@ -1,4 +1,4 @@
-// 形のダイアログ: 追加と編集で同じ並び（キャプション・色、回せる形は 90 度回転の切り替え。キャプションの名前の右に、左・中央・右の寄せ）。形は聞かない（置く形は道具箱で決まっている）。
+// 形のダイアログ: 追加と編集で同じ並び（キャプション・色、回せる形は 90 度回転の切り替え、星形は字の大きさ。キャプションの名前の右に、左・中央・右の寄せ）。形は聞かない（置く形は道具箱で決まっている）。
 // 色は色を選ぶポップアップで、ページのテーマの代表色か、好きな色を選ぶ。
 // 編集では、選んだ寄せ・色を決める前から形に重ねて見せる（ダイアログの下書き。確定で書き、キャンセルでは元のまま）。
 // 置けない（紙からはみ出すなど）ときは閉じずに理由を出す。
@@ -16,6 +16,7 @@ import {
   WRITTEN,
 } from "../../../plugin-api"
 import { type DialogProps, useCoreCatalog, useItem, useMessages, usePageById } from "../../../plugin-api/ui"
+import { TEXT_LOOK } from "../../base"
 import {
   ActionButton,
   CaptionField,
@@ -33,10 +34,11 @@ import {
   useSwatches,
 } from "../../base/ui"
 import { kit } from "./kit"
-import { type ROUNDED, SHAPE_FILL, SHAPES, startTurned, TURNABLE } from "./shapes"
+import { CAPTION_SIZE, type ROUNDED, SHAPE_FILL, SHAPES, SIZED_CAPTION, startTurned, TURNABLE } from "./shapes"
 
-// 形の項目（回せる形は向き turned も持つ）
-type ShapeProps = ItemProps<typeof ROUNDED.item.id> & { turned?: boolean }
+// 形の項目（回せる形は向き turned も、星形は字の大きさ captionSize も持ち、寄せ captionAlign は持たない）
+type ShapeProps = Omit<ItemProps<typeof ROUNDED.item.id>, "captionAlign"> &
+  Partial<Pick<ItemProps<typeof ROUNDED.item.id>, "captionAlign">> & { turned?: boolean; captionSize?: number }
 
 // 選んだそばから形に見せる項目（寄せ・色）
 type Look = Pick<ShapeProps, "captionAlign" | "color">
@@ -46,6 +48,7 @@ const SHAPE_IDS = SHAPES.map(s => s.item.id)
 const EMPTY: ShapeProps = { caption: "", captionAlign: "center" }
 
 // 形 item を置く追加のダイアログ。回せる形（turnable）は、ページのタイプが渡す指定（ShapeOptions の turned）で最初の向きを選ぶ
+// 字の大きさを持つ形（星形。SIZED_CAPTION）は、字の大きさの入力を出す
 export function addShapeDialog(item: string, turnable = false) {
   return function AddShapeDialog({ args, onClose }: DialogProps<ShapeAddArgs>) {
     const outermost = useOutermostOf()
@@ -63,6 +66,7 @@ export function addShapeDialog(item: string, turnable = false) {
         title={kit.message("Add shape")}
         submit={kit.message("Add")}
         start={turnable ? { ...EMPTY, turned } : EMPTY}
+        sized={SIZED_CAPTION.includes(item)}
         pageTheme={pageTheme}
         ready={outermost !== NO_OUTERMOST}
         onSubmit={add}
@@ -78,8 +82,9 @@ export function EditShapeDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
   const placed = useItem(args.page, args.item, SHAPE_IDS)
   // 回せる形は、向きの切り替えを出す（向きを書いていないデータは縦向き）
   const props: ShapeProps | undefined = placed === NO_ITEM ? undefined : placed.props
-  const start =
+  const turnedStart =
     props && placed !== NO_ITEM && TURNABLE.includes(placed.item) ? { ...props, turned: props.turned ?? false } : props
+  const start = turnedStart
   const preview = useDialogPreview<Look>(args.item)
   if (outermost === NO_OUTERMOST || !start) return null
   const update = (props: ShapeProps) => {
@@ -93,6 +98,7 @@ export function EditShapeDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
       title={kit.message("Edit shape")}
       submit={kit.message("OK")}
       start={start}
+      sized={placed !== NO_ITEM && SIZED_CAPTION.includes(placed.item)}
       pageTheme={pageTheme}
       ready
       onSubmit={update}
@@ -106,6 +112,7 @@ function ShapeDialog({
   title,
   submit,
   start,
+  sized,
   pageTheme,
   ready,
   onSubmit,
@@ -115,6 +122,7 @@ function ShapeDialog({
   title: MessageKey
   submit: MessageKey
   start: ShapeProps
+  sized: boolean // 字の大きさの入力を出し、寄せは出さない（字を切らずにはみ出す星形。SIZED_CAPTION）
   pageTheme: string // ページのテーマの id（色の見本に使う）
   ready: boolean
   onSubmit: (props: ShapeProps) => MessageKey | null // 断られたわけの文言（決められたら null）
@@ -123,13 +131,19 @@ function ShapeDialog({
 }) {
   const t = useMessages(kit)
   const form = useId()
-  const [head, setHead] = useState({ caption: start.caption, captionAlign: start.captionAlign }) // キャプションと寄せ
+  const [head, setHead] = useState({ caption: start.caption, captionAlign: start.captionAlign ?? "center" }) // キャプションと寄せ
   const { caption, captionAlign } = head
   const [color, setColor] = useState(start.color)
   const [turned, setTurned] = useState(start.turned)
+  // 字の大きさ: 打っている間は文字で持ち、数として読めて範囲の中なら size に取る。外へ出たら取った数に戻す。
+  // 書くのは、もとから書いてあるか、既定の大きさから変えたときだけ
+  const [size, setSize] = useState(start.captionSize ?? TEXT_LOOK.caption.size)
+  const [sizeText, setSizeText] = useState(String(size))
+  const writesSize = sized && (start.captionSize !== undefined || size !== TEXT_LOOK.caption.size)
+  const sizeId = useId()
   // 色の見本: ページのテーマの代表色と塗り
   const swatches = useSwatches(pageTheme, SHAPE_FILL)
-  const changed = captionAlign !== start.captionAlign || color !== start.color
+  const changed = captionAlign !== (start.captionAlign ?? "center") || color !== start.color
   useEffect(() => {
     onPreview?.(changed ? { captionAlign, color } : null)
   }, [changed, captionAlign, color, onPreview])
@@ -153,14 +167,15 @@ function ShapeDialog({
         onSubmit={() => {
           const no = onSubmit({
             caption,
-            captionAlign,
+            ...(sized ? {} : { captionAlign }),
             ...(color ? { color } : {}),
             ...(turned === undefined ? {} : { turned }),
+            ...(writesSize ? { captionSize: size } : {}),
           })
           setRefused(no)
         }}
       >
-        <CaptionField text={head} onChange={setHead} />
+        <CaptionField text={head} onChange={setHead} alignable={!sized} />
         {swatches !== NO_SWATCHES && (
           <div className={rowClass}>
             <span>{t("Color")}</span>
@@ -177,6 +192,25 @@ function ShapeDialog({
           <div className={rowClass}>
             <span>{t("Rotate 90°")}</span>
             <Switch label={t("Rotate 90°")} checked={turned} onChange={setTurned} />
+          </div>
+        )}
+        {sized && (
+          <div className={rowClass}>
+            <label htmlFor={sizeId}>{t("Caption size")}</label>
+            <input
+              id={sizeId}
+              type="number"
+              min={CAPTION_SIZE.min}
+              max={CAPTION_SIZE.max}
+              step={1}
+              value={sizeText}
+              onChange={e => {
+                setSizeText(e.target.value)
+                const n = Number(e.target.value)
+                if (e.target.value.trim() !== "" && n >= CAPTION_SIZE.min && n <= CAPTION_SIZE.max) setSize(n)
+              }}
+              onBlur={() => setSizeText(String(size))}
+            />
           </div>
         )}
         {refused && <Problem>{t(refused)}</Problem>}

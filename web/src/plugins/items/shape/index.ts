@@ -1,4 +1,4 @@
-// 形のプラグイン: キャプションを 1 行持つ 8 つの形（角丸・ひし形・平行四辺形とその逆・台形とその逆・六角形・円）と、その追加と編集のダイアログ。
+// 形のプラグイン: キャプションを 1 行持つ形（角丸・ひし形・平行四辺形とその逆・台形とその逆・六角形・円・星形・番号の丸）と、その追加と編集のダイアログ。
 // 形は使われる所を知らない。使うかはページのタイプが選ぶ
 import { defineBuiltin } from "../../../plugin-api/builtin"
 import { kit } from "./kit"
@@ -6,6 +6,7 @@ import {
   type CIRCLE,
   type DIAMOND,
   type HEXAGON,
+  type NUMBER_CIRCLE,
   type PARALLELOGRAM,
   type PARALLELOGRAM_REVERSED,
   type ROUNDED,
@@ -13,6 +14,7 @@ import {
   SHAPE_TOKENS,
   SHAPES,
   type ShapeOptions,
+  type STAR,
   type TRAPEZOID,
   type TRAPEZOID_REVERSED,
 } from "./shapes"
@@ -35,6 +37,8 @@ declare module "../../../core/catalog" {
     "@matomezu/shape:shape-trapezoid-reversed": typeof TRAPEZOID_REVERSED.item
     "@matomezu/shape:shape-hexagon": typeof HEXAGON.item
     "@matomezu/shape:shape-circle": typeof CIRCLE.item
+    "@matomezu/shape:shape-star": typeof STAR.item
+    "@matomezu/shape:shape-number-circle": typeof NUMBER_CIRCLE.item
   }
   interface ItemOptionTable {
     "@matomezu/shape:shape-trapezoid": ShapeOptions
@@ -50,6 +54,8 @@ declare module "../../../core/catalog" {
     "@matomezu/shape:trapezoid-reversed-add": typeof TRAPEZOID_REVERSED.add
     "@matomezu/shape:hexagon-add": typeof HEXAGON.add
     "@matomezu/shape:circle-add": typeof CIRCLE.add
+    "@matomezu/shape:star-add": typeof STAR.add
+    "@matomezu/shape:number-circle-add": typeof NUMBER_CIRCLE.add
     "@matomezu/shape:shape-edit": typeof SHAPE_EDIT_DIALOG
   }
 }

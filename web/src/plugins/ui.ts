@@ -5,13 +5,13 @@ import { CONTROL_CENTER_UI } from "./control-center/ui"
 import { EMOJI_UI } from "./emoji/ui"
 import { ART_UI } from "./items/art/ui"
 import { BOX_UI } from "./items/box/ui"
-import { DATA_UI } from "./items/data/ui"
 import { LINE_UI } from "./items/line/ui"
 import { LIST_UI } from "./items/list/ui"
 import { SCRAP_BOX_UI } from "./items/scrap/ui"
 import { SHAPE_UI } from "./items/shape/ui"
 import { SLIDE_UI } from "./items/slide/ui"
 import { NETWORK_UI } from "./network/ui"
+import { DATA_UI } from "./page-types/data/ui"
 import { DIR_UI } from "./page-types/dir/ui"
 import { DRAWING_UI } from "./page-types/drawing/ui"
 import { FLOWCHART_UI } from "./page-types/flowchart/ui"
@@ -34,7 +34,6 @@ export const BUILTIN_UI = [
   PAPER_UI,
   BOX_UI,
   LIST_UI,
-  DATA_UI,
   LINE_UI,
   SHAPE_UI,
   ART_UI,
@@ -49,6 +48,7 @@ export const BUILTIN_UI = [
   QUESTION_UI,
   SLIDE_PAGE_UI,
   IMAGE_UI,
+  DATA_UI,
   RELEASE_NOTES_UI,
   WORKROOM_NOTE_UI,
   PROJECT_GLOSSARY_UI,
@@ -132,6 +132,11 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:stand-layer",
       "@matomezu/base:note-layer",
     ],
+    "@matomezu/base:dialog-layers": [
+      "@matomezu/base:bird-tool-layer",
+      "@matomezu/base:stand-layer",
+      "@matomezu/base:note-layer",
+    ],
     "@matomezu/base:sheet-layers": ["@matomezu/slide:slide-sheet", "@matomezu/base:sheet-content"],
     "@matomezu/base:stage-bottom": [
       "@matomezu/base:footer-close-button",
@@ -153,7 +158,6 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:background-print-control",
       "@matomezu/base:print-preview-button",
       "@matomezu/base:mailbox-button",
-      "@matomezu/base:outbox-button",
     ],
     "@matomezu/base:footer-menu-book-tools": ["@matomezu/base:toolbox", "@matomezu/base:scrap-tray-button"],
     "@matomezu/base:right-side-panel": ["@matomezu/base:print-preview-panel", "@matomezu/base:print-check-panel"],
@@ -200,7 +204,6 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/taskboard:wide-search-open-history",
     ],
     "@matomezu/base:question-openers": ["@matomezu/taskboard:ticket-question-opener"],
-    "@matomezu/base:annotation-icon": ["@matomezu/base:note-icon", "@matomezu/base:mark-icon"],
     "@matomezu/base:corner-statuses": ["@matomezu/base:folded-note-status", "@matomezu/base:read-note-status"],
   },
   menus: {
@@ -350,11 +353,11 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/slide:slide-delete",
     ],
     "@matomezu/list:row-context": ["@matomezu/list:list-edit-row", "-", "@matomezu/list:list-delete-row"],
-    "@matomezu/data:row-context": [
-      "@matomezu/data:row-add-above",
-      "@matomezu/data:row-add-below",
+    "@matomezu/data:sheet-row-context": [
+      "@matomezu/data:sheet-row-add-above",
+      "@matomezu/data:sheet-row-add-below",
       "-",
-      "@matomezu/data:row-remove",
+      "@matomezu/data:sheet-row-remove",
     ],
     "@matomezu/taskboard:ticket-context": [
       "@matomezu/taskboard:project-board-show",

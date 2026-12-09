@@ -5,9 +5,8 @@ import { aiPerform } from "./helpers/ai"
 import { TO_TEXT_END } from "./helpers/keys"
 import { openLibraryScreen } from "./helpers/library"
 import { pointOut, writeNote } from "./helpers/note"
-import { openOutbox } from "./helpers/outbox"
 import { addBox, items } from "./helpers/paper"
-import { leftSidePanel, rightSidePanel } from "./helpers/side-panel"
+import { rightSidePanel } from "./helpers/side-panel"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { BOOK_SCREEN_DEF, openFirstBook, stagesUrl, urlCurrentScreen, urlStages } from "./helpers/url"
 
@@ -82,7 +81,7 @@ test("ブックの外のページを開いたステージの下の行は、名�
   await expect(page.getByRole("img", { name: "紙" })).toHaveCount(1)
 })
 
-test("ブックの外のページの物に付けた伝言とマークは、送信トレイに並び、マークは付けた物の名前を出す", async ({
+test("ブックの外のページの物にも、伝言とマークを付けられる（伝言は吹き出し、マークは鳥の印で出る）", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -91,11 +90,8 @@ test("ブックの外のページの物に付けた伝言とマークは、送�
   await addBox(page, 500, 150, "二")
   await writeNote(page, items(page).filter({ hasText: "一" }), "一つ目を見て")
   await pointOut(page, items(page).filter({ hasText: "二" }))
-  await openOutbox(page)
-  const rows = leftSidePanel(page).getByRole("listitem")
-  await expect(rows).toHaveCount(2)
-  await expect(rows.nth(0)).toContainText("二")
-  await expect(rows.nth(1)).toContainText("一つ目を見て")
+  await expect(page.getByRole("button", { name: "伝言を開く" })).toHaveText("一つ目を見て")
+  await expect(page.getByRole("button", { name: /へのマーク$/ })).toHaveCount(1)
 })
 
 test.describe("ロック中のブックの外のページ", () => {

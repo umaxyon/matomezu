@@ -8,17 +8,12 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-
-	"github.com/umaxyon/matomezu/internal/engine"
 )
 
 // 利用者が打つ名前は、画面の index.html の meta（画面 cookie が無くても読める）と、参加の手順に入る。渡されなければ matomezu
 func TestTheCommandGoesToTheScreenAndTheAI(t *testing.T) {
 	t.Parallel()
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	hub, err := NewHub(joinStore(t), eng)
 	if err != nil {
 		t.Fatal(err)

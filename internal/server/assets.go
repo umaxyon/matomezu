@@ -213,7 +213,7 @@ func (h *Hub) dropUnusedAssets() {
 		return
 	}
 	all := func(string) bool { return true }
-	used, err := h.assetsInUse(h.pointingBodies(all, all, allNotes), h.settings)
+	used, err := h.assetsInUse(h.pointingBodies(all, all, all, allNotes), h.settings)
 	if err != nil || !used.Sure {
 		return
 	}
@@ -235,7 +235,7 @@ func (h *Hub) dropUnusedAssets() {
 	}
 }
 
-// pointing は、アセットを指す物: ページの本文・レコード（種類の id → id → 本文）・アノテーションの並び（ページかレコードごと）。engine.AssetsInUse に渡す
+// pointing は、アセットを指す物: ページの本文・レコード（種類の id → id → 本文）・アノテーションの並び（ページかレコードかブックごと）。engine.AssetsInUse に渡す
 type pointing struct {
 	pages   []json.RawMessage
 	records map[string]map[string]json.RawMessage
@@ -245,9 +245,9 @@ type pointing struct {
 // allNotes は、アノテーションの並びをそのまま通す（pointingBodies の notesOf）
 func allNotes(list json.RawMessage) (json.RawMessage, bool) { return list, true }
 
-// pointingBodies は、pageIn が通すページの本文と、kindIn が通す種類のレコードと、それらのページ・レコードのアノテーションの並びを notesOf で絞った物
+// pointingBodies は、pageIn が通すページの本文と、kindIn が通す種類のレコードと、それらのページ・レコードと bookIn が通すブック・ブックの外のバインダのアノテーションの並びを notesOf で絞った物
 // （notesOf が ok を false で返した並びは入れない）。アセットを指す物を数えるのに渡す（engine.AssetsInUse。h.mu を持って呼ぶ）
-func (h *Hub) pointingBodies(pageIn func(page string) bool, kindIn func(subject string) bool, notesOf func(list json.RawMessage) (json.RawMessage, bool)) pointing {
+func (h *Hub) pointingBodies(pageIn, bookIn func(id string) bool, kindIn func(subject string) bool, notesOf func(list json.RawMessage) (json.RawMessage, bool)) pointing {
 	out := pointing{pages: make([]json.RawMessage, 0, len(h.pages)), records: map[string]map[string]json.RawMessage{}}
 	for id, p := range h.pages {
 		if pageIn(id) {
@@ -273,6 +273,14 @@ func (h *Hub) pointingBodies(pageIn func(page string) bool, kindIn func(subject 
 	}
 	for key, list := range h.recordNotes {
 		if !kindIn(key.Subject) {
+			continue
+		}
+		if shown, ok := notesOf(list); ok {
+			out.notes = append(out.notes, shown)
+		}
+	}
+	for id, list := range h.bookNotes {
+		if !bookIn(id) {
 			continue
 		}
 		if shown, ok := notesOf(list); ok {

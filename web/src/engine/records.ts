@@ -3,6 +3,9 @@
 
 import { aiListsOf, listAIRecords, recordContext, UNLISTED_MODES } from "../core/ai-list"
 import { type Annotations, restoreAllAnnotations, restoreAnnotations } from "../core/annotation"
+import { NO_PAGE } from "../core/book"
+import type { BookAnnotationsOf } from "../core/book-annotation"
+import { readablePage } from "../core/book-read"
 import { briefLine } from "../core/brief"
 import type { CoreCatalog } from "../core/core-catalog"
 import { type SubjectDef, shownToAI } from "../core/def/subject"
@@ -17,6 +20,8 @@ import {
 import { type Condition, type KeyValues, keyValuesOf } from "../core/record-keys"
 import { type RecordSource, sourceOf } from "../core/record-source"
 import { REMOVED, type RecordChange, restoreRecords } from "../core/records"
+import type { Page } from "../core/schema/page"
+import { NO_PAGE_LOOK, type PageLook } from "../core/used-pages"
 import type { Assembled } from "../store/plugin"
 import { parseOr } from "./wire"
 
@@ -25,6 +30,20 @@ import { parseOr } from "./wire"
 const hostRecords = globalThis as {
   matomezuHostRecord?: (subject: string, id: string) => string
   matomezuHostFind?: (subject: string, where: string, keysOnly: boolean) => string
+}
+
+// ホストが置いた、書庫のページ 1 枚を引く口（常駐が行う間と AI に見せる間だけ答える。ページの JSON。無ければ空の文字）
+const hostPageOf = globalThis as { matomezuHostPage?: (id: string) => string }
+
+// 書庫のページの読み口（形が描くのに使うほかのページを引く。ホストが口を置いていない・無い・読めないページは NO_PAGE）
+export function hostPageLook(catalog: CoreCatalog): PageLook {
+  const page = hostPageOf.matomezuHostPage
+  if (!page) return NO_PAGE_LOOK
+  return id => {
+    const body = page(id)
+    if (body === "") return NO_PAGE
+    return (readablePage(catalog, parseOr(body) as object, true) as Page | undefined) ?? NO_PAGE
+  }
 }
 
 // ホストが置いた、全部のページのアノテーションを引く口（常駐が行う間だけ答える。ページの id → 並びの JSON）
@@ -49,6 +68,24 @@ export function hostAllRecordAnnotations(): (() => RecordAnnotationsChange[]) | 
   const all = hostAllRecordAnnotationsOf.matomezuHostAllRecordAnnotations
   if (!all) return null
   return () => restoreRecordAnnotationsChanges(parseOr(all()))
+}
+
+// ホストが置いた、ブック（ブックの外のバインダも）1 つのアノテーションを引く口（常駐が行う間だけ答える。並びの JSON。無ければ空の文字）
+const hostBookAnnotationsOf = globalThis as { matomezuHostBookAnnotations?: (book: string) => string }
+
+// ホストが置いた、アノテーションの有るブック（ブックの外のバインダも）の全部を引く口（常駐が行う間だけ答える。id → 並びの JSON）
+const hostAllBookAnnotationsOf = globalThis as { matomezuHostAllBookAnnotations?: () => string }
+
+// ブックのアノテーションの読み口（ホストが口を置いていなければ null。形の合わない物は restoreAnnotations が外す）
+export function hostBookAnnotations(): BookAnnotationsOf | null {
+  const one = hostBookAnnotationsOf.matomezuHostBookAnnotations
+  return one ? book => restoreAnnotations(parseOr(one(book))) : null
+}
+
+// アノテーションの有るブックの全部の読み口（ホストが口を置いていなければ null。形の合わない並びは、restoreAllAnnotations が外す）
+export function hostAllBookAnnotations(): (() => Annotations) | null {
+  const all = hostAllBookAnnotationsOf.matomezuHostAllBookAnnotations
+  return all ? () => restoreAllAnnotations(parseOr(all())) : null
 }
 
 // レコードのアノテーションの読み口（ホストが口を置いていなければ null。形の合わない物は restoreAnnotations が外す）

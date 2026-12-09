@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { Glob } from "bun"
 import { placeableOf } from "../../../../web/src/core/def/page-type"
+import { NO_PAGE_LOOK } from "../../../../web/src/core/used-pages"
 import type { Warning } from "../../../../web/src/core/warnings"
 import { PAGE_THEME, themeFits } from "../../../../web/src/plugins/base"
 import { aiColorsOfPage, AI_COLORS_CHECK as CHECK, NO_AI_COLORS } from "../../../../web/src/plugins/base/ai-look"
@@ -34,7 +35,7 @@ test("ページのタイプとテーマのどの組でも、置けるアイテ�
     for (const theme of CORE_CATALOG.themes.keys()) {
       if (!themeFits(CORE_CATALOG, type.id, theme)) continue
       const page = { id: "p", type: type.id, settings: { [PAGE_THEME.id]: theme }, items: items.map(placed) }
-      const colors = aiColorsOfPage(CORE_CATALOG, page as never, () => undefined)
+      const colors = aiColorsOfPage(CORE_CATALOG, page as never, () => undefined, NO_PAGE_LOOK)
       if (colors === NO_AI_COLORS) continue
       expect(JSON.stringify(colors), `${type.id} × ${theme}`).not.toContain('"unknown"')
       checked++
@@ -55,7 +56,10 @@ test("アイテムの aiPaint が読む CSS 変数は、どれもそのプラグ
     const paint = (def as { aiPaint?: { roles: Record<string, string> } }).aiPaint
     if (!paint) continue
     const owner = def.id.slice(0, def.id.indexOf(":"))
-    const dir = folderOf(owner)
+    // シェイプ（base の部品 defineArt で作った形）のビューは base の art
+    const dir = def.capabilities.includes("@matomezu/base:art")
+      ? join(import.meta.dir, "../../../../web/src/plugins/base/art")
+      : folderOf(owner)
     expect(dir, owner).toBeDefined()
     const sources = [...new Glob("**/*.{module.css,ts,tsx}").scanSync({ cwd: dir as string })]
       .map(f => readFileSync(join(dir as string, f), "utf8"))

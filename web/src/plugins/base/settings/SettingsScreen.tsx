@@ -5,6 +5,7 @@
 import { type ReactNode, useState } from "react"
 import { useT } from "../../../ui/i18n"
 import { useLayout, useUiCatalog } from "../../../ui/store-context"
+import { ScreenRegion } from "../stand/ScreenRegion"
 import { SideTabs } from "../utils/SideTabs"
 import { CategoryFocusProvider } from "./category-focus"
 import { SETTINGS_CATEGORIES } from "./settings-screen"
@@ -42,7 +43,10 @@ export function SettingsScreen({ initial, focus: initialFocus }: { initial?: str
           setCurrent(id)
         }}
       >
-        <shown.View />
+        {/* 選んだカテゴリの中身は、カテゴリごとの画面区画（名前はカテゴリの定義の id。データに残るので変えない） */}
+        <ScreenRegion name={shown.id}>
+          <shown.View />
+        </ScreenRegion>
       </SideTabs>
     </CategoryFocusProvider>
   )

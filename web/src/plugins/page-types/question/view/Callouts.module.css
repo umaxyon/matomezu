@@ -12,13 +12,13 @@
   background: color-mix(in srgb, var(--callout) 10%, transparent);
 }
 .plain {
-  --callout: var(--question-callout-plain);
+  --callout: var(--skin-border-strong);
 }
 .info {
-  --callout: var(--question-callout-info);
+  --callout: var(--skin-info);
 }
 .warn {
-  --callout: var(--question-callout-warn);
+  --callout: var(--skin-warn);
 }
 .title {
   display: flex;
@@ -30,9 +30,9 @@
   color: var(--callout);
 }
 .plain .title {
-  color: var(--theme-text);
+  color: var(--skin-text);
 }
-/* 種類の印: 色の丸に白い字 */
+/* 種類の印: 色の丸にスキンの面の色で字を描く */
 .mark {
   display: inline-flex;
   flex: none;
@@ -42,7 +42,7 @@
   height: 17px;
   border-radius: 50%;
   background: var(--callout);
-  color: #fff;
+  color: var(--skin-surface);
   font-size: 11px;
   line-height: 1;
 }

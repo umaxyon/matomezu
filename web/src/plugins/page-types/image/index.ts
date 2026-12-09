@@ -4,14 +4,12 @@ import { defineBuiltin } from "../../../plugin-api/builtin"
 import { IMPORT_IMAGES, SCRAP_MAKE } from "./commands"
 import { IMAGE, IMAGE_PRESENTATION, IMAGES, IMPORT_IMAGES_DIALOG } from "./image"
 import { kit } from "./kit"
-import { IN_IMAGES } from "./permission"
 
 export const IMAGE_PLUGIN = defineBuiltin(
   kit.plugin({
     pageTypes: [IMAGE],
     presentations: [IMAGE_PRESENTATION],
     systemFolders: [IMAGES],
-    permissions: [IN_IMAGES],
     commands: [IMPORT_IMAGES, SCRAP_MAKE],
     dialogs: [IMPORT_IMAGES_DIALOG],
   }),
@@ -26,9 +24,6 @@ declare module "../../../core/catalog" {
   }
   interface SystemFolderTable {
     "@matomezu/image:images": typeof IMAGES
-  }
-  interface PermissionTable {
-    "@matomezu/image:in-images": typeof IN_IMAGES
   }
   interface CommandTable {
     "@matomezu/image:import-images": typeof IMPORT_IMAGES

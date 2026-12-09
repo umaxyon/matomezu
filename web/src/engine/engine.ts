@@ -10,6 +10,7 @@ import { assetsInUse, pagesUsingAsset } from "../core/assets"
 import { causedText, matomezuError, problem } from "../core/errors"
 import { type PageRow, pageMetaRowOf } from "../core/folders"
 import { hostActions, unattendedReceivers } from "../core/hosts"
+import { pageUsersOf } from "../core/page-users"
 import { endActions, joinActions } from "../core/participant"
 import { checkRecords, restoreRecords } from "../core/records"
 import {
@@ -33,12 +34,12 @@ import { warningText } from "../core/warnings"
 import { MODULES } from "../plugin-modules"
 import { uiExports } from "../plugin-modules/exports" with { type: "macro" }
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../plugins"
-import { scrapUsersOf } from "../plugins/base"
 import { assemble, type Plugin, warningsOf, withoutParts } from "../store/plugin"
 import { aiCatalog } from "./ai-catalog"
 import { itemForAi, pageForAi, pageLookForAi, pageOutlineForAi, placedForAi } from "./ai-page"
 import {
   aiAnnotationsOf,
+  aiBookAnnotationsOf,
   aiBriefsOf,
   aiRecordAnnotationsOf,
   annotationsWithout,
@@ -88,13 +89,18 @@ import {
 
 ;(globalThis as { __matomezuModules?: unknown }).__matomezuModules = MODULES
 
-let assembled = assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER)
+// ビルトインプラグインだけで組んだ物（組むのは重いので 1 度だけ。use が有効の設定の項目を読むのにも、追加プラグインが無いときの組にも使う）
+const builtinAssembled = assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER)
+let assembled = builtinAssembled
+// builtinAssembled の MCP 公開ツールの actions が返す物（追加プラグインが無いときに使い回す。作るのは要るときに 1 度）
+let builtinAi: ReturnType<typeof aiCatalog> | undefined
 
 // 追加プラグインを足して組み直す。新しい組で MCP 公開ツールの actions が返す物まで作り終えてから入れ替える（途中で投げれば、前の組のまま）。
 // 返すのは JSON: warnings は warning の 1 行ずつ（常駐がログに書く）、ai は新しい組の MCP 公開ツールの actions が返す物
 // settings（利用者の設定の JSON）を渡すと、利用者が有効にしていない追加プラグインは、名乗りと文言だけで組む（無効のプラグイン。disabledPluginsOf）。渡さなければ、全部有効で組む。
 // alsoOff（id の並びの JSON）は、それに加えて無効で組む物（常駐が決めた、依存先が足りない物）。
 // closures（追加プラグインの id から依存先の id の並びへの JSON。常駐が決める）の物は、ビルトインプラグインと依存先だけで組めるかを先に確かめる（undeclaredReferences）。
+// 常駐は、有効で組む物のうち、まだ確かめが通っていない物だけを渡す（無効の物は名乗りだけなので、確かめても必ず通る）。
 // 返す disabled は、無効で組んだプラグインの id
 function use(added: readonly Plugin[], settings?: string, alsoOff?: string, closures?: string): string {
   if (closures !== undefined) undeclaredReferences(added, JSON.parse(closures) as Record<string, string[]>)
@@ -102,10 +108,9 @@ function use(added: readonly Plugin[], settings?: string, alsoOff?: string, clos
   let disabled: string[] = []
   if (settings !== undefined) {
     // 有効の設定の項目はビルトインプラグインの物なので、ビルトインプラグインだけで組んだ台帳で読む（無効にする物の定義を入れて組むと、それが名指す依存先が無いときに組めない）
-    const builtin = assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER)
     const off = new Set(
       disabledPluginsOf(
-        builtin.catalog.core,
+        builtinAssembled.catalog.core,
         restoreSettings(JSON.parse(settings)),
         added.map(p => p.id),
       ),
@@ -114,8 +119,13 @@ function use(added: readonly Plugin[], settings?: string, alsoOff?: string, clos
     disabled = added.map(p => p.id).filter(id => off.has(id))
     used = added.map(p => (off.has(p.id) ? withoutParts(p) : p))
   }
-  const next = assemble(BUILTIN, used, BUILTIN_CONTROL_CENTER)
-  const ai = aiCatalog(next)
+  const next = used.length === 0 ? builtinAssembled : assemble(BUILTIN, used, BUILTIN_CONTROL_CENTER)
+  let ai: ReturnType<typeof aiCatalog>
+  if (next !== builtinAssembled) ai = aiCatalog(next)
+  else {
+    builtinAi ??= aiCatalog(builtinAssembled)
+    ai = builtinAi
+  }
   assembled = next
   lastAdded = added
   return JSON.stringify({
@@ -127,7 +137,7 @@ function use(added: readonly Plugin[], settings?: string, alsoOff?: string, clos
 }
 
 // 追加プラグイン id ごとに、ビルトインプラグインと依存先 closures[id] だけで（どれも有効で）組む。組めなければ、依存先に書いていないほかの追加プラグインの
-// 定義を名指しているので、E326 を投げる（組めない訳を添える）。有効・無効にかかわらず確かめる（有効にしたときに初めて組めない、にしない）
+// 定義を名指しているので、E326 を投げる（組めない訳を添える。常駐は params の plugin で、組めない物を見分ける）
 function undeclaredReferences(added: readonly Plugin[], closures: Record<string, string[]>) {
   const byId = new Map(added.map(p => [p.id, p]))
   for (const [id, deps] of Object.entries(closures)) {
@@ -241,11 +251,11 @@ const UI_EXPORTS = uiExports()
 ) => JSON.stringify(pagesUsingAsset(assembled.catalog.core, JSON.parse(pages) as unknown[], asset))
 
 // ページを使っている所（core/page-users.ts）: ページ targets（JSON の並び）のそれぞれを使っている、見える所のページ。書庫の行の全部 pages・folders から引く。
-// 使っている物はスクラップ（base の scrapUsersOf）。常駐が、完全に消す前の確かめに画面から頼まれて呼ぶ
+// 常駐が、完全に消す前の確かめに画面から頼まれて呼ぶ
 ;(globalThis as { matomezuPageUsers?: (pages: string, folders: string, targets: string) => string }).matomezuPageUsers =
   (pages, folders, targets) =>
     JSON.stringify(
-      scrapUsersOf(
+      pageUsersOf(
         assembled.catalog.core,
         JSON.parse(pages) as unknown[],
         JSON.parse(folders) as unknown[],
@@ -261,7 +271,7 @@ const UI_EXPORTS = uiExports()
 ) => checkLibraryLine(folders, pages)
 
 // 残したアノテーションを今の機能台帳で確かめ、効かないもの（種類が無い W018・形が合わない W019）の warning の 1 行ずつを返す（常駐がログに書く）。
-// 受けるのは、ブックと、そのページごとのアノテーション（ページの id → 並び）の組。読めないブックのアノテーションは確かめない
+// 受けるのは、ブックと、そのページごとのアノテーション（ページの id → 並び）の組。読めないブックのページのアノテーションは確かめない
 ;(globalThis as { matomezuCheckAnnotations?: (pairs: string) => string }).matomezuCheckAnnotations = pairs =>
   checkAnnotationLines(assembled, pairs)
 
@@ -330,7 +340,7 @@ const UI_EXPORTS = uiExports()
   JSON.stringify(checkRecords(assembled.catalog.core, restoreRecords(JSON.parse(records))).map(warningText))
 
 // ステージエントリ（ブックか、ブックの外のページ）とそのページごとのアノテーションの組ごとに、AI に見せる並び（annotationsForAi。付いているページと、AI の応えを待っているか。ブックのページの順）を返す。
-// 読めないブックのアノテーションは、待たないものとして返す
+// 読めないブックのページのアノテーションは、待たないものとして返す
 ;(globalThis as { matomezuAiAnnotations?: (pairs: string) => string }).matomezuAiAnnotations = pairs =>
   aiAnnotationsOf(assembled, pairs)
 
@@ -341,6 +351,10 @@ const UI_EXPORTS = uiExports()
 // レコードとそのアノテーションの組（{subject, id, record, annotations} の並び）ごとに、AI に見せる並び（付いているレコードと、AI の応えを待っているか）と、待っている物を知らせる 1 行を返す
 ;(globalThis as { matomezuAiRecordAnnotations?: (items: string) => string }).matomezuAiRecordAnnotations = items =>
   aiRecordAnnotationsOf(assembled, items)
+
+// ブック・ブックの外のバインダの id とそのアノテーションの組（{id, annotations} の並び）ごとに、AI に見せる並び（付いているブックかバインダと、AI の応えを待っているか）と、待っている物を知らせる 1 行を返す
+;(globalThis as { matomezuAiBookAnnotations?: (items: string) => string }).matomezuAiBookAnnotations = items =>
+  aiBookAnnotationsOf(assembled, items)
 
 // ブックのページごとの、形の描いた位置と大きさ（base の aiPlacedOf。AI の read_book に添える）。読めないブックは null、プレゼンテーションが答えないページは載せない
 ;(globalThis as { matomezuAiPlaced?: (book: string) => string }).matomezuAiPlaced = book => placedForAi(assembled, book)
