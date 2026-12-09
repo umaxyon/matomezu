@@ -1,7 +1,7 @@
 // 道具を使うスクリーン（コントロールセンターのプロジェクトの所）の鳥の道具: 右の長押しの右プレスメニューから鳥ツールにし、チケットカードを押すと、
 // そのチケットに付ける伝言のスタンドが出て、付けた伝言はチケットカードのそばに出る。鳥の間も、Enter はチケットを開き、Space はスタンドを出す。ストーリーの地図のストーリーカードも同じ
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
-import { aiPerform } from "./helpers/ai"
+import { aiPerform, joinParticipant } from "./helpers/ai"
 import { noteStand, noteText, tellStand } from "./helpers/note"
 import { storedRecords } from "./helpers/stored"
 import { boardEntered, showStoryMap } from "./helpers/taskboard"
@@ -212,4 +212,93 @@ test("ストーリーの地図の右の詳細の中を鳥ツールで囲むと�
   const shown = (await side.boundingBox())!
   expect(at2.x + at2.width).toBeLessThanOrEqual(page.viewportSize()!.width)
   expect(at2.x + at2.width).toBeGreaterThan(shown.x)
+})
+
+// 物の無い所 from から to まで、押したまま動かして囲む
+async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(to.x, to.y, { steps: 8 })
+  await page.mouse.up()
+}
+
+// 一番左のレーンに、列からはみ出るだけのチケットを足したプロジェクトボードと、そのプロジェクトのチケットを今の作業に持つワークルーム「とじ」
+async function boardOverflowing(page: Page) {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  await joinedAiAuth()
+  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  const project = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
+  const [first, second] = project.lanes!.filter(l => l.kind === "lane")
+  for (let i = 0; i < 14; i++)
+    expect(
+      (
+        await aiPerform(page, {
+          action: "@matomezu/taskboard:ticket-add",
+          args: { project: project.id, name: `並ぶカード${i}`, lane: first!.id },
+        })
+      ).ok,
+    ).toBe(true)
+  const { room, headers } = await joinParticipant(page, "とじ", { bird: "inko", ids: ["room-とじ"] })
+  const added = await aiPerform(
+    page,
+    {
+      action: "@matomezu/taskboard:ticket-add",
+      args: { project: project.id, name: "今の作業のチケット", lane: second!.id, assignees: [room] },
+    },
+    headers,
+  )
+  expect(added.ok).toBe(true)
+  const board = page.locator(`[data-board="${project.id}"]`)
+  await expect(board.locator("[data-card]")).toHaveCount(15)
+  await boardEntered(board)
+}
+
+test("ワークルームの枠を鳥ツールで囲むと、枠の後ろへスクロールで隠れたチケットカードは拾わず、引用は枠の字だけで、伝言はワークルームに付く", async ({
+  page,
+}) => {
+  await boardOverflowing(page)
+  const row = page.locator("[data-workroom]", { hasText: "とじ" })
+  await expect(row).toContainText("今の作業のチケット")
+  await row.click({ position: { x: 200, y: 20 } })
+  const access = page.getByText("最終アクセス:").last()
+  await expect(access).toBeVisible()
+  const at = (await access.boundingBox())!
+  const from = { x: at.x - 10, y: at.y - 30 }
+  const to = { x: from.x + 520, y: from.y + 100 }
+  // 列の中をスクロールすると見えるカードが、囲む四角の中の、ワークルームの枠の後ろにある
+  const hidden = page.locator("[data-card]", { hasText: "並ぶカード4" })
+  const behind = (await hidden.boundingBox())!
+  expect(behind.y).toBeGreaterThan(from.y)
+  expect(behind.y + behind.height).toBeLessThan(to.y)
+  await pickBird(page, { x: 1200, y: 780 })
+  await drag(page, from, to)
+  await expect(tellStand(page)).toBeVisible()
+  const quote = await noteText(tellStand(page)).inputValue()
+  expect(quote).toContain("今の作業のチケット")
+  expect(quote).toContain("> 最終アクセス:")
+  expect(quote).not.toContain("並ぶカード")
+  // 伝言はワークルームに付き、隠れたカードには付かない（隠れたカードに枠を付けない）
+  await expect(tellStand(page)).toContainText("とじ")
+  await expect(tellStand(page).getByRole("button", { name: "レーンを移す" })).toHaveCount(0)
+  for (const frame of await page.locator("[data-anchor-frame]").all()) {
+    const b = (await frame.boundingBox())!
+    expect(b.y).toBeGreaterThanOrEqual(from.y - 1)
+    expect(b.y + b.height).toBeLessThanOrEqual(to.y + 1)
+  }
+})
+
+test("プロジェクトボードのカードを鳥ツールで囲むと、引用に後ろに重なった隠れた画面（書庫）の字は入らない", async ({
+  page,
+}) => {
+  await boardOverflowing(page)
+  const card = page.locator("[data-card]", { hasText: "並ぶカード13" })
+  const a = (await card.boundingBox())!
+  await pickBird(page, { x: 1200, y: 400 })
+  await drag(page, { x: a.x - 4, y: a.y - 4 }, { x: a.x + a.width + 4, y: a.y + a.height + 4 })
+  await expect(tellStand(page)).toBeVisible()
+  const quote = await noteText(tellStand(page)).inputValue()
+  expect(quote).toContain("> 並ぶカード13")
+  expect(quote).not.toContain("書庫")
+  expect(quote).not.toContain("ドキュメント")
 })

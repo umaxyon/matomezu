@@ -73,6 +73,7 @@ import { glidePan } from "./glide-pan"
 import { inStandLayer } from "./layer"
 import { useClearRevealRequest, useRevealRequest } from "./reveal-request"
 import { revealAround, revealablesAround, useRevealable } from "./revealable"
+import { centerCovered, coveringBoxes, floatingWindowsIn, seenBoxIn } from "./seen-box"
 import {
   intersectRect,
   pointInto,
@@ -309,18 +310,23 @@ export function anchorOf(el: Element | null): string | undefined {
 export type { ScreenBox }
 
 // ステージのビュー view の中で、四角 box に全部入った、アンカーの付いた物の id（入れ子なら一番外の物だけ）。
-// 物を囲む Revealable（中のスクロールなど）で隠れた所は入らない。スタンドのレイヤーの中と、四角で拾わない物（NOT_IN_BOX）は除く
+// 隠れた物（物を囲むはみ出しを切る要素・Revealable（中のスクロールなど）の外にかかる物・inert の中の物・上に浮いた窓が真ん中を覆う物）は入らない。
+// スタンドのレイヤーの中と、四角で拾わない物（NOT_IN_BOX）は除く
 export function anchorsInBox(view: Element, box: ScreenBox): string[] {
+  const windows = floatingWindowsIn(view)
   const within = (r: { left: number; top: number; right: number; bottom: number }, b: ScreenBox) =>
     r.left >= b.left && r.right <= b.right && r.top >= b.top && r.bottom <= b.bottom
   const inside = [...view.querySelectorAll(`[${ANCHOR_ATTR}]`)].filter(el => {
     if (inStandLayer(el) || el.hasAttribute(NOT_IN_BOX_ATTR)) return false
     const r = el.getBoundingClientRect()
     if (r.width + r.height === 0 || !within(r, box)) return false
-    return revealablesAround(el, view).every(at => {
-      const seen = at.getBoundingClientRect()
-      return within(r, { left: seen.left - 1, top: seen.top - 1, right: seen.right + 1, bottom: seen.bottom + 1 })
-    })
+    const seen = seenBoxIn(el, view)
+    if (
+      seen === null ||
+      !within(r, { left: seen.left - 1, top: seen.top - 1, right: seen.right + 1, bottom: seen.bottom + 1 })
+    )
+      return false
+    return !centerCovered(r, coveringBoxes(el, windows))
   })
   const outer = inside.filter(el => {
     for (let up = el.parentElement?.closest(`[${ANCHOR_ATTR}]`); up; up = up.parentElement?.closest(`[${ANCHOR_ATTR}]`))
@@ -331,12 +337,21 @@ export function anchorsInBox(view: Element, box: ScreenBox): string[] {
 }
 
 // ステージのビュー view の中で、四角 box を丸ごと含む、アンカーの付いた物のうち一番内側の物の id（無ければ undefined。押したときの anchorOf の四角版）。
-// スタンドのレイヤーの中は除く。四角で拾わない物（NOT_IN_BOX）も、含む物としては拾う（その物の中だけを囲んだのだから）
+// スタンドのレイヤーの中と、四角がその物の隠れた所（はみ出しを切る要素・Revealable の外・inert の中・上に浮いた窓が覆う所。四角の真ん中で見る）にかかる物は除く。
+// 四角で拾わない物（NOT_IN_BOX）も、含む物としては拾う（その物の中だけを囲んだのだから）
 export function anchorAroundBox(view: Element, box: ScreenBox): string | undefined {
+  const windows = floatingWindowsIn(view)
+  const covers = (r: ScreenBox) =>
+    r.left <= box.left && r.right >= box.right && r.top <= box.top && r.bottom >= box.bottom
   const around = [...view.querySelectorAll(`[${ANCHOR_ATTR}]`)].filter(el => {
-    if (inStandLayer(el)) return false
-    const r = el.getBoundingClientRect()
-    return r.left <= box.left && r.right >= box.right && r.top <= box.top && r.bottom >= box.bottom
+    if (inStandLayer(el) || !covers(el.getBoundingClientRect())) return false
+    const seen = seenBoxIn(el, view)
+    if (
+      seen === null ||
+      !covers({ left: seen.left - 1, top: seen.top - 1, right: seen.right + 1, bottom: seen.bottom + 1 })
+    )
+      return false
+    return !centerCovered(box, coveringBoxes(el, windows))
   })
   const inner = around.find(el => !around.some(other => other !== el && el.contains(other)))
   return inner?.getAttribute(ANCHOR_ATTR) ?? undefined
