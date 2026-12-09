@@ -18,10 +18,10 @@ import (
 // 読み物（GET /api/data）と変わりの知らせ（changed）は、ここで削る。ほかの知らせは、broadcastAll で送る物だけがビジターの窓に届く
 
 // visitorDataKeys は、ビジターの窓が読む GET /api/data の項目
-var visitorDataKeys = []string{"pages", "folders", "settings", "annotations", "recordAnnotations", "records", "counters", "plugins", "enabledPlugins", "pluginClosures", "touched", "unreadableBooks"}
+var visitorDataKeys = []string{"pages", "folders", "settings", "annotations", "recordAnnotations", "bookAnnotations", "records", "counters", "plugins", "enabledPlugins", "pluginClosures", "touched", "unreadableBooks"}
 
 // visitorChangedKeys は、ビジターの窓に送る changed の項目（行った窓だけに要る物と、AI の変わりを知らせる物は渡さない）
-var visitorChangedKeys = []string{"pages", "folders", "books", "annotations", "recordAnnotations", "records", "counters", "settings", "unreadableBooks"}
+var visitorChangedKeys = []string{"pages", "folders", "books", "annotations", "recordAnnotations", "bookAnnotations", "records", "counters", "settings", "unreadableBooks"}
 
 // VisitorData は、GET /api/data の読み物 data から、ビジターの窓に渡す物だけにした物
 func (h *Hub) VisitorData(data map[string]any) map[string]any {

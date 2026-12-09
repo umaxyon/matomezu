@@ -327,7 +327,7 @@ func TestReadFolderShowsTheBooksOfTheBackyardShownUnderTheSystemFolder(t *testin
 	}
 }
 
-// 映したブックのアノテーションも、read_folder の待つ数と、AI の応えを待つ物（/api/ai/awaiting）に出る
+// 映したブックのページのアノテーションも、read_folder の待つ数と、AI の応えを待つ物（/api/ai/awaiting）に出る
 func TestTheAIAwaitsTheAnnotationsOfAShownBackyardBook(t *testing.T) {
 	t.Parallel()
 	store := joinStore(t)

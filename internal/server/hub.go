@@ -9,7 +9,7 @@ package server
 //
 //	hello     {"client", "build"} この接続の id と、常駐の版とデータの形と配る画面の印（{"version", "dataVersion", "web"?}。SetBuild の前は無い）。窓はアクションバルクにこの id と、自分で振った順の番号 seq を添えて送る
 //	changed   {"pages": [{"id", "page"（消したなら "removed": true）, "version"}], "folders": [{"id", "folder"（同じ）, "version"}], "books", "library"?, "actionRows"?, "client", "seq", "by", "act", "actions",
-//	          "settings"?, "annotations", "records": [{"subject", "id", "record"（消したなら "removed"）, "version"（消したなら 0）}], "counters"?, "recordAnnotations"?, "window", "unreadableBooks", "results"}
+//	          "settings"?, "annotations", "records": [{"subject", "id", "record"（消したなら "removed"）, "version"（消したなら 0）}], "counters"?, "recordAnnotations"?, "bookAnnotations"?, "window", "unreadableBooks", "results"}
 //	          results は行ったアクションごとの結果（バルクの順。送った窓が、先に行わなかったアクションの結果を受け取る）。unreadableBooks は、この書き込みを確かめた後の読めないブックの全部（/api/data と同じ。毎回、全部）。1 回の Perform が変えた物の全部（何か変わったときだけ 1 つ）。pages・folders は変えた・足した・消したページとフォルダ（書庫ホームとフォルダも）、
 //	          中身を持つ物を名乗った窓（POST /api/hold）には、その中に無いページを、ページメタだけの行（"page" がページメタと "unheld": true）にして送る。
 //	          books はそれらを持つブックの id（書庫ホームとフォルダは入らない）。library は、書庫の履歴に入るアクションが変えたページとフォルダごとの前と後（{"pages": {id: {"before", "after"}}, "folders": 同じ}。無い側は "none"）。送った窓は、先に行わなかったアクションを持つバルクの、書庫の履歴の段にする。
@@ -20,6 +20,7 @@ package server
 //	          recordAnnotations はアノテーションが変わったレコードの新しい並び（[{"subject", "id", "annotations"}]。空の並びなら全部無くなった。変わったときだけ。ビジターの窓には、見せる種類のレコードの見せる種類の物だけ）
 //	annotations {"page", "annotations"} Perform の外でページのアノテーションが変わった（並びが空なら全部無くなった）
 //	record-annotations {"recordAnnotations"} Perform の外でレコードのアノテーションが変わった（changed の recordAnnotations と同じ形。ビジターの窓にも同じく絞って）
+//	book-annotations {"bookAnnotations"} Perform の外でブック・ブックの外のバインダのアノテーションが変わった（changed の bookAnnotations と同じ形: id → 新しい並び。ビジターの窓には、見せるブックの見せる種類の物だけ）
 //	ack       {"seq", "ok", "reason", "results"?, "library"?, "kind"?, "permission"?} 送った窓にだけ（results は行えたときの、アクションごとの結果。バルクの順。library は行えたときの、changed と同じ書庫の前と後。
 //	          kind と permission は断ったときの、断りの種類と止めた認可ステップ）。そのアクションバルクを行い終えた（断ったなら ok が false）。そのバルクの changed のあとに届く
 //	show      {"book", "page", "stage", "split"} 最後にフォーカスされた窓にだけ。そのブックを出す（Show）

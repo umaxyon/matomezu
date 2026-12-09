@@ -1,5 +1,5 @@
 // ワーカーブックの片付けと名前（base のフォローステップ）: ワークルームが消えたらそのワークルーム自身のブックを完全に消す。
-// 作業のレコード（workClosed を持つ種類。ここではテスト用の種類）が消えたらそのブックを完全に消し、作業が終わったらそのブックのアノテーションを消す
+// 作業のレコード（workClosed を持つ種類。ここではテスト用の種類）が消えたらそのブックを完全に消し、作業が終わったらそのブックのページのアノテーションを消す
 import { expect, test } from "bun:test"
 import { z } from "zod"
 import { USER } from "../../../web/src/core/actor"
@@ -129,7 +129,7 @@ test("ワークルームを消すと、そのワークルーム自身のブッ�
   expect(done.annotations).toEqual({ "own-p": [] })
 })
 
-test("作業が終わるとそのブックのアノテーションだけを消し、作業のレコードを消すとそのブックを完全に消す。終わらない変わりでは何もしない", () => {
+test("作業が終わるとそのブックのページのアノテーションだけを消し、作業のレコードを消すとそのブックを完全に消す。終わらない変わりでは何もしない", () => {
   const ended = act("@ex/job:job-done", "j1")
   expect([ended.changes, ended.annotations]).toEqual([undefined, { "jb-p": [] }])
   const removed = act("@ex/job:job-remove", "j1")
