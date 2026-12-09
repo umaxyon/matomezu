@@ -120,7 +120,7 @@ func TestAwaitedWhereNamesTheRecords(t *testing.T) {
 	}
 }
 
-// AI に見せる鳥レンジの表示対象には名前を添える: レコードは一覧の題、ページの中の物はページの名前（引けなければ添えない）。鳥レンジの無い物は変えない
+// AI に見せる鳥レンジ表示対象には名前を添える: レコードは一覧の題、ページの中の物はページの名前（引けなければ添えない）。鳥レンジの無い物は変えない
 func TestShownNamedAddsNames(t *testing.T) {
 	t.Parallel()
 	hub, _ := hubAt(t, filepath.Join(t.TempDir(), "data.db"))

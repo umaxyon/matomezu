@@ -14,10 +14,10 @@ import { type Settings, userSetting } from "./settings"
 import { followSpan, GONE, spanFits, type TextSpan, TextSpanSchema, textChanges } from "./text-span"
 import { type Warning, warning } from "./warnings"
 
-// 鳥レンジの表示対象が無いときの値（何も見せていない画面）
+// 鳥レンジ表示対象が無いときの値（何も見せていない画面）
 export const NO_CONTENT = "none"
 
-// 表示対象の種類のうち、レコードでない物の言葉（レコードは、その対象の定義の id）。データに残り AI にも見えるので変えない。
+// 鳥レンジ表示対象の種類のうち、レコードでない物の言葉（レコードは、その対象の定義の id）。データに残り AI にも見えるので変えない。
 // folder は役が folder の物とシステムフォルダ（書庫ホーム・ゴミ箱など）。item はページの中の物（アイテム・節・ディレクトリの行）で、id はページの中でしか重ならないので、ページの id も持つ。message は承認待ちの AI 間メッセージ（レコードでない）
 export const SHOWN_KINDS = {
   book: "book",
@@ -28,7 +28,7 @@ export const SHOWN_KINDS = {
   message: "message",
 } as const
 
-// 表示対象: 画面が見せている物の種類と id（item ならページの id page も）
+// 鳥レンジ表示対象: 画面が見せている物の種類と id（item ならページの id page も）
 export const ShownSchema = z
   .strictObject({ kind: z.string().min(1), id: z.string().min(1), page: z.string().min(1).optional() })
   .refine(s => (s.kind === SHOWN_KINDS.item) === (s.page !== undefined))
@@ -41,7 +41,7 @@ const RATIO_SLACK = 1e-9
 const RatioSchema = z.number().min(0).max(1)
 
 // 鳥レンジ: 画面区画の中を鳥の道具で囲んだ所。regions は画面区画の名前の並び（外から内）、x・y・w・h は一番内の画面区画の中の割合（左上と大きさ）、
-// content は囲んだときにその画面が見せていた表示対象（何も見せていない画面は NO_CONTENT）。結び付けられるのは、対象の定義が annotations.ranges で受けたレコードだけ（ページには付かない）
+// content は囲んだときにその画面が見せていた鳥レンジ表示対象（何も見せていない画面は NO_CONTENT）。結び付けられるのは、対象の定義が annotations.ranges で受けたレコードだけ（ページには付かない）
 export const BirdRangeSchema = z
   .strictObject({
     regions: z.tuple([z.string().min(1)], z.string().min(1)),

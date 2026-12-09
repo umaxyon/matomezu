@@ -1,4 +1,4 @@
-// スクリーンの定義の content（base が拡張ポイントに書き足したフィールド）: スクリーンが見せている物（鳥の道具で囲んだ所の表示対象）。
+// スクリーンの定義の content（base が拡張ポイントに書き足したフィールド）: スクリーンが見せている物（鳥の道具で囲んだ所の鳥レンジ表示対象）。
 // 書かなければ、showsRecord を名乗るスクリーンはそのレコード、どちらも無ければ中身を持たない
 import { NO_CONTENT, type Shown } from "../../../core/annotation"
 import type { ScreenDef } from "../../../core/def/screen-def"
@@ -11,7 +11,7 @@ declare module "../../../core/catalog" {
   }
 }
 
-// 定義 def のスクリーンを値 props で開いたときの表示対象（props が定義の形に合わなければ NO_CONTENT）
+// 定義 def のスクリーンを値 props で開いたときの鳥レンジ表示対象（props が定義の形に合わなければ NO_CONTENT）
 export function screenContentOf(def: ScreenDef | undefined, props: unknown, ctx: ShownContext): BirdContent {
   if (!def || (!def.content && !def.showsRecord)) return NO_CONTENT
   const parsed = def.props.safeParse(props)

@@ -34,7 +34,7 @@ function ShowDialog() {
     </button>
   )
 }
-// 表示対象の文脈を受け取ったら覚えるダイアログ（受けた文脈と同じ、開いたステージの物を表示対象に返す）
+// 鳥レンジ表示対象の文脈を受け取ったら覚えるダイアログ（受けた文脈と同じ、開いたステージの物を鳥レンジ表示対象に返す）
 let shownCtx: ShownContext | undefined
 const SHOWN = defineDialog({
   id: "probe:shown",
