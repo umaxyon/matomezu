@@ -15,13 +15,20 @@ const ROUNDED = "@matomezu/shape:shape-rounded" // 置くときの大きさ 96 �
 const PERSON = "@matomezu/art:shape-person"
 const ELLIPSE = "@matomezu/slide:slide-ellipse"
 
-function setup() {
+// background なら図面のページ（slide は背景）、無ければスライドのページ
+function setup(background = false) {
   const instance = createMatomezu({ plugins: BUILTIN, controlCenter: BUILTIN_CONTROL_CENTER, newId: sequence() })
-  createBookIn(instance, "s1", {
-    into: HOME_ID,
-    title: "スライド",
-    page: { type: "@matomezu/slide-page:slide", title: "1", into: { newBinder: "スライド" } },
-  })
+  createBookIn(
+    instance,
+    "s1",
+    background
+      ? { into: HOME_ID, title: "図面", page: { type: "@matomezu/drawing:drawing", title: "1" } }
+      : {
+          into: HOME_ID,
+          title: "スライド",
+          page: { type: "@matomezu/slide-page:slide", title: "1", into: { newBinder: "スライド" } },
+        },
+  )
   const book = Object.keys(instance.state.getState().books).at(-1) as string
   const perform = (id: string, args: object, on: { page: string }) =>
     (
@@ -65,6 +72,18 @@ test("拡大率を書いて置け、拡大して描かない形には拡大率�
   const s = setup()
   const id = s.placed({ item: ROUNDED, props: {}, scale: 3.6 })
   expect(s.shape(id)).toMatchObject({ w: 345.6, h: 144, scale: 3.6 })
+  expect(s.place({ item: ELLIPSE, props: {}, scale: 2 }).ok).toBe(false)
+})
+
+test("図面の背景では、シェイプとアートは等倍（拡大率 1）で置き、角のつまみで中身ごと拡大する", () => {
+  const s = setup(true)
+  const id = s.placed({ item: ROUNDED, at: { x: 10, y: 20 }, props: { caption: "A" } })
+  expect(s.shape(id)).toMatchObject({ w: 96, h: 40, scale: 1 })
+  const art = s.placed({ item: PERSON, props: {} })
+  expect(s.shape(art).scale).toBe(1)
+  expect(s.shape(art).h).toBeUndefined()
+  expect(s.perform(SLIDE_RESIZE.id, { item: id, w: 192, h: 80, withContent: true }, { page: s.page }).ok).toBe(true)
+  expect(s.shape(id)).toMatchObject({ w: 192, h: 80, scale: 2 })
   expect(s.place({ item: ELLIPSE, props: {}, scale: 2 }).ok).toBe(false)
 })
 
