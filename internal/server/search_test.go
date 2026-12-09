@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -131,10 +130,7 @@ func TestStartingRebuildsTheSearchTexts(t *testing.T) {
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	hub, err := NewHub(store, eng)
 	if err != nil {
 		t.Fatal(err)

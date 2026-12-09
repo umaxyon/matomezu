@@ -25,10 +25,7 @@ func TestDroppedPluginsAreRemembered(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, plugin.ManifestFile), []byte(manifest), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	_, buildErr := plugin.Build(dir, eng.Modules())
 	if buildErr == nil {
 		t.Fatal("a manifest with a bad version was built")
@@ -62,10 +59,7 @@ func TestDroppedPluginsAreRemembered(t *testing.T) {
 func TestDroppedPluginOfTheSameIDStaysDropped(t *testing.T) {
 	t.Parallel()
 	const dir = "../../test/added-plugins/ex13"
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	b, err := plugin.Build(dir, eng.Modules())
 	if err != nil {
 		t.Fatal(err)
