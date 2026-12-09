@@ -245,21 +245,54 @@ export function aiColorsWithin(page: ItemPage, colors: AiColors, keep: (id: stri
   return { ...colors, defaults, overrides }
 }
 
-// テーマの値 tokens を、短い名前 short のテーマキーも置いた要素で引く口（明暗ごと）と、CSS 変数の名前からテーマキーの id を引く表
-type TokenVars = { readonly vars: Record<"light" | "dark", CssVars>; readonly byVar: ReadonlyMap<string, string> }
-function tokenVarsOf(tokens: Tokens, short: ReadonlySet<string>): TokenVars {
+// テーマの値 tokens を、ビューの要素に置かれる名前（--theme-…）で引く表（明暗ごと）と、その名前からテーマキーの id を引く表
+type ThemeVars = {
+  readonly values: Record<"light" | "dark", ReadonlyMap<string, string>>
+  readonly byVar: ReadonlyMap<string, string>
+}
+function themeVarsOf(tokens: Tokens): ThemeVars {
+  const values = { light: new Map<string, string>(), dark: new Map<string, string>() }
   const byVar = new Map<string, string>()
-  for (const id of Object.keys(tokens)) {
-    byVar.set(tokenVarName(id), id)
-    if (short.has(id)) byVar.set(ownTokenVarName(id), id)
+  for (const [id, v] of Object.entries(tokens)) {
+    const name = tokenVarName(id)
+    values.light.set(name, v.light)
+    values.dark.set(name, v.dark)
+    byVar.set(name, id)
   }
-  return { vars: { light: varsOf(tokens, {}, short, "light"), dark: varsOf(tokens, {}, short, "dark") }, byVar }
+  return { values, byVar }
+}
+
+// テーマの値（themeVarsOf）を、短い名前 short のテーマキーも置いた要素で引く口（明暗ごと）と、CSS 変数の名前からテーマキーの id を引く口
+// （varsOf と同じ引き方を、ページのタイプとテーマごとの表に、アイテムの持ち主の短い名前だけを重ねて組む）
+type TokenVars = {
+  readonly vars: Record<"light" | "dark", CssVars>
+  readonly idOf: (name: string) => string | undefined
+}
+function tokenVarsOf(tokens: Tokens, theme: ThemeVars, short: ReadonlySet<string>): TokenVars {
+  const own = { light: new Map<string, string>(), dark: new Map<string, string>() }
+  const ownIds = new Map<string, string>()
+  for (const id of short) {
+    const v = tokens[id]
+    if (v === undefined) continue
+    const name = ownTokenVarName(id)
+    own.light.set(name, v.light)
+    own.dark.set(name, v.dark)
+    ownIds.set(name, id)
+  }
+  const layered =
+    (shade: "light" | "dark"): CssVars =>
+    name =>
+      own[shade].get(name) ?? theme.values[shade].get(name)
+  return {
+    vars: { light: layered("light"), dark: layered("dark") },
+    idOf: name => ownIds.get(name) ?? theme.byVar.get(name),
+  }
 }
 
 // 役ごとの描く色の書き方 roles を、テーマの値（明暗の両方。tokenVarsOf）で計算したとき、計算できない値を持つテーマキーの id（色の書き方でない値）。
 // 計算できないのに、そうした値が無いとき（代わりの無い var が無い CSS 変数を名指した）は NO_TOKEN
 const NO_TOKEN = ""
-function unreadableTokens(roles: PaintRoles, { vars: byShade, byVar }: TokenVars): Set<string> {
+function unreadableTokens(roles: PaintRoles, { vars: byShade, idOf }: TokenVars): Set<string> {
   const found = new Set<string>()
   for (const shade of SHADES) {
     const vars = byShade[shade]
@@ -280,7 +313,7 @@ function unreadableTokens(roles: PaintRoles, { vars: byShade, byVar }: TokenVars
         )
       })
       if (names.length === 0) found.add(NO_TOKEN)
-      for (const name of names) found.add(byVar.get(name) ?? NO_TOKEN)
+      for (const name of names) found.add(idOf(name) ?? NO_TOKEN)
     }
   }
   return found
@@ -308,6 +341,7 @@ export const AI_COLORS_CHECK: CatalogCheckDef = catalog => {
     for (const theme of catalog.themes.keys()) {
       if (!themeFits(catalog, type.id, theme)) continue
       const tokens = pageTokens(catalog, { type: type.id, settings: { [PAGE_THEME.id]: theme } } as unknown as Page)
+      const themeVars = themeVarsOf(tokens)
       const varsByOwner = new Map<string, TokenVars>()
       for (const item of placeableOf(type)) {
         const def = catalog.items.get(item)
@@ -315,7 +349,7 @@ export const AI_COLORS_CHECK: CatalogCheckDef = catalog => {
         const owner = splitId(item).owner ?? ""
         const short = shorts.get(owner) ?? shortOf(catalog, item)
         shorts.set(owner, short)
-        const vars = varsByOwner.get(owner) ?? tokenVarsOf(tokens, short)
+        const vars = varsByOwner.get(owner) ?? tokenVarsOf(tokens, themeVars, short)
         varsByOwner.set(owner, vars)
         for (const token of unreadableTokens(def.aiPaint.roles, vars)) {
           const plugin = token === NO_TOKEN ? owner : tokenWriter(catalog, type, theme, token)
