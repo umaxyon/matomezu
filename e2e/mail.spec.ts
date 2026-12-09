@@ -149,6 +149,7 @@ test("行き先のページをもう見せているステージで「左に開�
 test("しおりは古い順に 5 つまで並べ、残りは「ほか n 件」にまとめ、押すと郵便箱が開く。片づけば次が出る。受信トレイは新しい順で、チェックした郵便をゴミ箱から確かめてまとめて消す", async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
   await ready(page)
   for (const n of [1, 2, 3, 4, 5])
     await aiPerform(page, {
