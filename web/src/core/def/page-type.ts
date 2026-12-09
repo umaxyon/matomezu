@@ -59,8 +59,9 @@ export interface PageTypeDef<Picked extends ItemPick = string> extends PageTypeE
   items: ItemChoice<Picked>
   // ページが持つ slide（items とは別の、形だけの並び）に置けるアイテム。形（shape）だけで、並べ方の決まりも線も使わない。無ければページは slide を持たない
   // background を書くと、slide はページの背景（items の下に敷き、背景編集モードで直す）。書かなければ slide がページの本体（スライド）。
-  // scaled は、allowed のうち中身ごと拡大して描く形と、置いたときの拡大率（形の id から）。その形を置いた物は拡大率（scale）を持つ
-  slide?: { allowed: readonly Picked[]; background?: true; scaled?: Readonly<Record<string, number>> }
+  // scaled は、allowed のうち中身ごと拡大して描く形（items。allowed と同じ書き方で、印は allowed の中から選ぶ）と、置いたときの拡大率（scale）。
+  // その形を置いた物は拡大率（scale）を持つ
+  slide?: { allowed: readonly Picked[]; background?: true; scaled?: { items: readonly Picked[]; scale: number } }
   // 使えるアクションは、タイプが選んだ物に付いて来る（アクションの attach）。add はそのタイプだけのアクション、without は使わせないアクション
   actions: ActionChoice
   theme: string // 既定のテーマ
@@ -87,6 +88,12 @@ export const placeableOf = (type: Pick<PageTypeDef, "items" | "slide">): readonl
   ...type.items.allowed,
   ...(type.slide?.allowed ?? []),
 ]
+
+// タイプ type が、slide に置いたアイテム item を中身ごと拡大して描くなら、置いたときの拡大率（描かないなら undefined）
+export const slideScaledOf = (type: Pick<PageTypeDef, "slide">, item: string): number | undefined => {
+  const scaled = type.slide?.scaled
+  return scaled?.items.includes(item) ? scaled.scale : undefined
+}
 
 // ページの slide が、そのタイプでは背景か（タイプが slide に background を書いていれば背景。書いていなければ、slide はページの本体）
 export const slideIsBackground = (type: Pick<PageTypeDef, "slide">): boolean => type.slide?.background === true

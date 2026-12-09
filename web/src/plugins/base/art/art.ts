@@ -4,6 +4,7 @@
 // 線は絵とキャプションを合わせた四角のふちにつなぐ。作った形はケイパビリティ @matomezu/base:art を持ち、図面などはこれでシェイプを選ぶ。
 // 色は base のシェイプのテーマキー（ART_TOKENS）を名指して（borrowedTokens）塗る
 import { z } from "zod"
+import { SHOWN_KINDS } from "../../../core/annotation"
 import type { ItemDef, ShapeAddArgs, ShapeEditArgs } from "../../../core/def/item"
 import type { MessageMap } from "../../../core/i18n/messages"
 import type { PluginKit } from "../../../store/kit"
@@ -36,7 +37,12 @@ const ART_CAPABILITIES = ["connectable", "resizable", "@matomezu/slide:on-slide"
 export const isArt = (def: Pick<ItemDef, "capabilities">): boolean => def.capabilities.includes(kit.name("art"))
 
 // 編集のダイアログ（どのシェイプも同じ）
-export const ART_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({ id: "art-edit", edits: a => [a.item] })
+export const ART_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({
+  id: "art-edit",
+  title: "Edit picture",
+  content: a => ({ kind: SHOWN_KINDS.item, id: a.item, page: a.page }),
+  edits: a => [a.item],
+})
 
 // シェイプ 1 つの定義と、その追加のダイアログ（置く絵はツールボックスで決まっているので、絵ごとに 1 つ）。
 // owner は作るプラグインの定義の関数の組、name は絵の名前（形の id は shape-<name>、追加のダイアログは <name>-add）、title は owner の文言の短い鍵
@@ -46,7 +52,12 @@ export function defineArt<
   const Name extends string,
   const Title extends keyof M & string,
 >(owner: PluginKit<P, M>, name: Name, title: Title, picture: Picture) {
-  const add = owner.defineDialogWith<ShapeAddArgs>()({ id: `${name}-add` })
+  // 追加のダイアログの題は、シェイプの題（owner の文言）
+  const add = owner.defineDialogWith<ShapeAddArgs>()({
+    id: `${name}-add`,
+    title,
+    content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
+  })
   const item = owner.defineShape({
     id: `shape-${name}`,
     kind: "shape",

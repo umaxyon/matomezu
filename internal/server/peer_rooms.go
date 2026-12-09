@@ -218,7 +218,7 @@ func (h *Hub) roomsNow(at time.Time) (roomList, error) {
 			ids = append(ids, r.ID)
 		}
 	}
-	activity, err := h.engine.WorkroomActivities(ids, recordSource{h})
+	activity, err := h.engine.WorkroomActivities(ids, hubSource{h})
 	if err != nil {
 		return roomList{}, err
 	}

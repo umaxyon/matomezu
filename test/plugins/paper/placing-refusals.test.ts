@@ -10,7 +10,6 @@ import { CORE_CATALOG, newStore } from "../../support"
 
 const NEST = "@matomezu/box:shape-nest-box"
 const BOX = "@matomezu/art:shape-pc"
-const DATA = "@matomezu/data:shape-data"
 const LINE = "@matomezu/line:connector-line"
 const NOT_ON_DRAWING = "@matomezu/shape:shape-trapezoid"
 const NOT_A_DRAWING_THEME = "@matomezu/markdown:github-like"
@@ -89,9 +88,6 @@ test("貼る: 写しの形が使えないわけを、その形を名指して断
       shapes: [{ id: "a", item: NEST, x: 0, y: 0, w: 200, h: 200, props: { theme: NOT_A_DRAWING_THEME } }],
     }),
   ).toBe("the theme of shape a is not one page type @matomezu/drawing:drawing can use")
-  expect(pasteRefusal(store, { shapes: [{ id: "a", item: DATA, x: 0, y: 0, w: 200, h: 200, props: {} }] })).toBe(
-    `shape a cannot be copied: ${DATA} does not keep its data under new ids`,
-  )
 })
 
 test("貼る: 子の形が使えなければ、その子を名指して断る", () => {

@@ -88,7 +88,7 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 		}
 		st := h.stalls[p]
 		facts := engine.StallFacts{CalledAt: h.participantNotes[p].Called, Alive: alive, PendingMessages: h.pendingWaitsForLocked(p), AskingPermission: len(st.askingTools) > 0, TalkedOn: st.talkedOn, TurnStartedAt: st.turnStartedAt}
-		stalled, notice, plugin, err := h.engine.WorkroomStall(room, facts, now, recordSource{h})
+		stalled, notice, plugin, err := h.engine.WorkroomStall(room, facts, now, hubSource{h})
 		if err != nil {
 			return nil, err
 		}
@@ -114,7 +114,7 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 	for _, m := range h.pending {
 		pending = append(pending, engine.PendingWait{ID: m.ID, SenderRoom: m.SenderRoom})
 	}
-	return h.engine.WaitNudges(rooms, pending, now, recordSource{h})
+	return h.engine.WaitNudges(rooms, pending, now, hubSource{h})
 }
 
 // HeardTurnBranch は、セッション sessionID のフックがターンの終わりに読んだブランチ b を受け、結ばれた参加者にマージを催促する（mergeNudgeLocked）
@@ -143,7 +143,7 @@ func (h *Hub) mergeNudgeLocked(p string, b turnBranch) error {
 	}
 	st := h.stalls[p]
 	facts := engine.StallFacts{CalledAt: h.participantNotes[p].Called, Alive: true, PendingMessages: h.pendingWaitsForLocked(p), AskingPermission: len(st.askingTools) > 0, TalkedOn: st.talkedOn, TurnStartedAt: st.turnStartedAt}
-	nudge, notice, plugin, work, err := h.engine.WorkroomMergeNudge(room, facts, b.BranchFacts, recordSource{h})
+	nudge, notice, plugin, work, err := h.engine.WorkroomMergeNudge(room, facts, b.BranchFacts, hubSource{h})
 	if err != nil || !nudge || work == nil {
 		return err
 	}
@@ -226,7 +226,7 @@ func (h *Hub) permissionAnsweredLocked(p, tool string) {
 
 // userTalkedOnLocked は、ワークルーム room の参加者 p に利用者トリガートークがあったので、そのときの作業のレコードを覚える（h.mu を持って呼ぶ）
 func (h *Hub) userTalkedOnLocked(p, room string) {
-	key, err := h.engine.WorkroomWorkKey(room, recordSource{h})
+	key, err := h.engine.WorkroomWorkKey(room, hubSource{h})
 	if err != nil {
 		return
 	}

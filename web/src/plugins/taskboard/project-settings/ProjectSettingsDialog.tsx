@@ -17,7 +17,18 @@ import {
   useRecords,
 } from "../../../plugin-api/ui"
 import { refusalMessage } from "../../base"
-import { ActionButton, controlClass, Dialog, Field, Form, Problem, SideTabs, Switch, TextField } from "../../base/ui"
+import {
+  ActionButton,
+  controlClass,
+  Dialog,
+  Field,
+  Form,
+  Problem,
+  ScreenRegion,
+  SideTabs,
+  Switch,
+  TextField,
+} from "../../base/ui"
 import { kit } from "../kit"
 import { NO_DONE_LANE, PREFIX_PATTERN, PROJECT, PROJECT_NAME_MAX, STORY_PREFIX_PATTERN, sameName } from "../project"
 import { PROJECT_UPDATE } from "../project/actions"
@@ -140,101 +151,104 @@ function Settings({
             selected={tab}
             onSelect={id => setTab(id as Tab)}
           >
-            <div className={styles.section} hidden={tab !== "general"}>
-              <Field label={t("Project name")} aside={nameMissing && <Required text={t("Required")} />}>
-                {id => (
-                  <TextField
-                    id={id}
-                    className={controlClass}
-                    aria-invalid={nameMissing}
-                    maxLength={PROJECT_NAME_MAX}
-                    value={name}
-                    onChange={e => setName(e.target.value)}
-                  />
-                )}
-              </Field>
-              <Field
-                label={t("Ticket prefix")}
-                aside={
-                  prefixMissing ? (
-                    <Required text={t("Required")} />
-                  ) : prefixTaken ? (
-                    <Required text={t("Used by another project")} />
-                  ) : null
-                }
-              >
-                {id => (
-                  <TextField
-                    id={id}
-                    className={`${controlClass} ${styles.prefixInput}`}
-                    aria-invalid={prefixMissing || prefixTaken}
-                    placeholder={t("Up to 3 letters and a hyphen")}
-                    value={prefix}
-                    onChange={e => PREFIX_TYPING.test(e.target.value) && setPrefix(e.target.value)}
-                  />
-                )}
-              </Field>
-              <Field
-                label={t("Story prefix")}
-                aside={
-                  storyPrefixMissing ? (
-                    <Required text={t("Required")} />
-                  ) : storyPrefixTaken ? (
-                    <Required text={t("Used as a ticket prefix")} />
-                  ) : null
-                }
-              >
-                {id => (
-                  <TextField
-                    id={id}
-                    className={`${controlClass} ${styles.prefixInput}`}
-                    aria-invalid={storyPrefixMissing || storyPrefixTaken}
-                    placeholder={t("One letter")}
-                    value={storyPrefix}
-                    onChange={e => STORY_PREFIX_TYPING.test(e.target.value) && setStoryPrefix(e.target.value)}
-                  />
-                )}
-              </Field>
-              <Field label={t("Ticket size")}>
-                {() => <ProjectCardSizeChoices value={cardSize} onChange={setCardSize} />}
-              </Field>
-              <Field label={t("Show priority")}>
-                {id => (
-                  <Switch
-                    id={id}
-                    label={t("Show priority")}
-                    checked={cardShows.priority}
-                    onChange={priority => setCardShows({ ...cardShows, priority })}
-                  />
-                )}
-              </Field>
-              <Field label={t("Show volume")}>
-                {id => (
-                  <Switch
-                    id={id}
-                    label={t("Show volume")}
-                    checked={cardShows.volume}
-                    onChange={volume => setCardShows({ ...cardShows, volume })}
-                  />
-                )}
-              </Field>
-              <Slot name={PROJECT_SETTINGS_GENERAL} props={{ project: project.id }} />
-            </div>
-            <div className={styles.fill} hidden={tab !== "tags"}>
-              <TagSettings tags={tags} repeated={repeatedTags} />
-            </div>
-            <div className={styles.fill} hidden={tab !== "lanes"}>
-              <LaneSettings
-                lanes={lanes}
-                repeated={repeatedLanes}
-                hides={hidesTickets(project, lanes.rows, tickets)}
-                done={doneKey}
-                onDone={setDoneKey}
-                doneBlocked={doneBlocked}
-                count={laneShows.count}
-                onCount={count => setLaneShows({ ...laneShows, count })}
-              />
-            </div>
+            {/* 選んだタブの中身は、タブごとの画面区画（名前はタブの id から。データに残るので変えない） */}
+            <ScreenRegion name={kit.name(`project-settings-tab-${tab}`)}>
+              <div className={styles.section} hidden={tab !== "general"}>
+                <Field label={t("Project name")} aside={nameMissing && <Required text={t("Required")} />}>
+                  {id => (
+                    <TextField
+                      id={id}
+                      className={controlClass}
+                      aria-invalid={nameMissing}
+                      maxLength={PROJECT_NAME_MAX}
+                      value={name}
+                      onChange={e => setName(e.target.value)}
+                    />
+                  )}
+                </Field>
+                <Field
+                  label={t("Ticket prefix")}
+                  aside={
+                    prefixMissing ? (
+                      <Required text={t("Required")} />
+                    ) : prefixTaken ? (
+                      <Required text={t("Used by another project")} />
+                    ) : null
+                  }
+                >
+                  {id => (
+                    <TextField
+                      id={id}
+                      className={`${controlClass} ${styles.prefixInput}`}
+                      aria-invalid={prefixMissing || prefixTaken}
+                      placeholder={t("Up to 3 letters and a hyphen")}
+                      value={prefix}
+                      onChange={e => PREFIX_TYPING.test(e.target.value) && setPrefix(e.target.value)}
+                    />
+                  )}
+                </Field>
+                <Field
+                  label={t("Story prefix")}
+                  aside={
+                    storyPrefixMissing ? (
+                      <Required text={t("Required")} />
+                    ) : storyPrefixTaken ? (
+                      <Required text={t("Used as a ticket prefix")} />
+                    ) : null
+                  }
+                >
+                  {id => (
+                    <TextField
+                      id={id}
+                      className={`${controlClass} ${styles.prefixInput}`}
+                      aria-invalid={storyPrefixMissing || storyPrefixTaken}
+                      placeholder={t("One letter")}
+                      value={storyPrefix}
+                      onChange={e => STORY_PREFIX_TYPING.test(e.target.value) && setStoryPrefix(e.target.value)}
+                    />
+                  )}
+                </Field>
+                <Field label={t("Ticket size")}>
+                  {() => <ProjectCardSizeChoices value={cardSize} onChange={setCardSize} />}
+                </Field>
+                <Field label={t("Show priority")}>
+                  {id => (
+                    <Switch
+                      id={id}
+                      label={t("Show priority")}
+                      checked={cardShows.priority}
+                      onChange={priority => setCardShows({ ...cardShows, priority })}
+                    />
+                  )}
+                </Field>
+                <Field label={t("Show volume")}>
+                  {id => (
+                    <Switch
+                      id={id}
+                      label={t("Show volume")}
+                      checked={cardShows.volume}
+                      onChange={volume => setCardShows({ ...cardShows, volume })}
+                    />
+                  )}
+                </Field>
+                <Slot name={PROJECT_SETTINGS_GENERAL} props={{ project: project.id }} />
+              </div>
+              <div className={styles.fill} hidden={tab !== "tags"}>
+                <TagSettings tags={tags} repeated={repeatedTags} />
+              </div>
+              <div className={styles.fill} hidden={tab !== "lanes"}>
+                <LaneSettings
+                  lanes={lanes}
+                  repeated={repeatedLanes}
+                  hides={hidesTickets(project, lanes.rows, tickets)}
+                  done={doneKey}
+                  onDone={setDoneKey}
+                  doneBlocked={doneBlocked}
+                  count={laneShows.count}
+                  onCount={count => setLaneShows({ ...laneShows, count })}
+                />
+              </div>
+            </ScreenRegion>
           </SideTabs>
         </div>
         {refused && <Problem>{refused}</Problem>}

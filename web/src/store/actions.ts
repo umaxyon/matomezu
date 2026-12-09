@@ -2,6 +2,7 @@
 // 操作の名前の並びと、場所に向けた形・窓に向ける物だけを選んだ形を作る関数も持つ（中身を行うのは store.ts のインスタンス）
 
 import type { NO_PAGE } from "../core/book"
+import type { BulkFill } from "../core/bulk"
 import type { ActionId, DialogId, ItemId, MessageKey, SubjectId, ToolId } from "../core/catalog"
 import type { ActionOn, PageTarget } from "../core/def/action"
 import type { Point, Size } from "../core/geom"
@@ -52,6 +53,22 @@ export interface HostRefused {
   by: "host"
 }
 
+// runBulk に渡すアクション 1 つ: id と引数と宛先（宛先の要らないアクションは NO_ON）と、行う前に前のアクションの結果を入れる fill（入れなければ空の並び）
+export interface BulkStep {
+  action: string
+  args: unknown
+  on: ActionOn | typeof NO_ON
+  fill: readonly BulkFill[]
+}
+
+// 宛先の要らないアクションの、BulkStep の宛先
+export const NO_ON = "none"
+
+// runBulk の答え: 通れば、アクションごとの結果。断られれば、何番目（0 から）のアクションか（at）と断り
+export type RanBulk =
+  | { ok: true; results: readonly unknown[] }
+  | (Exclude<Finished<ActionId>, { ok: true }> & { at: number })
+
 // 画面の操作のうち、窓に向ける物（呼ぶ場所によらない）
 export interface WindowActions {
   // アクションを行い、結果を状態に入れる（ビルトインプラグインのアクションも追加プラグインのアクションも、画面と AI から同じ入口を通る）。
@@ -64,6 +81,9 @@ export interface WindowActions {
   // perform と同じく行い、ホストが確かめた答えを待って返す（ホストが断ったら、その reason。ホストが無ければ行った結果をそのまま返す。
   // 先に行わずに送ったアクションなら、常駐が行った結果）。ほかの窓だけが知る事（ほかの窓の編集ロックなど）で断られたことを、利用者に知らせたいときに使う
   performConfirmed<Id extends ActionId>(id: Id, ...args: PerformArgs<Id>): Promise<Finished<Id> | HostRefused>
+  // アクションの並び steps を 1 つのアクションバルクとして行う: 前のアクションの結果を fill で、あとのアクションの引数か宛先に入れ（core/bulk.ts の BulkFill）、
+  // 全部通るか全部断られる（画面で 1 つでも断られれば、どれも行わず送らない。常駐が断れば、perform と同じに知らせる）。通れば、アクションごとの結果
+  runBulk(steps: readonly BulkStep[]): RanBulk
   // ステージエントリ entries（ブック・ブックの外のページ・ブックの外のバインダの id）の中身を、開かずに一時に持ち、全部持ったら run を行って手放す（持っていれば今すぐ）。
   // run には、その時のページの中身を読む pageOf を渡す（コマンドの ctx.pageOf と同じ。呼んだ時の ctx は、届く前の写し）。
   // 開いていない物の中身を読む事（書庫の行から作るスクラップ・ブックの外のページを動かす前の確かめなど）に使う
@@ -283,6 +303,7 @@ export const REFUSED_WINDOW_ACTIONS: WindowActions = {
   perform: () => ({ ok: false, reason: "no-book" }),
   performById: () => ({ ok: false, reason: "no-book" }),
   performConfirmed: async () => ({ ok: false, reason: "no-book" }),
+  runBulk: () => ({ ok: false, reason: "no-book", at: 0 }),
   withContentsOf: NOTHING,
   holdContents: () => NOTHING,
   closeDialog: NOTHING,
@@ -322,6 +343,7 @@ const WINDOW_ACTIONS: { readonly [K in keyof WindowActions]: true } = {
   perform: true,
   performById: true,
   performConfirmed: true,
+  runBulk: true,
   withContentsOf: true,
   holdContents: true,
   closeDialog: true,

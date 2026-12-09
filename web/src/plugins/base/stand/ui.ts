@@ -8,8 +8,11 @@ export {
   type StandAway,
   useAnchorRef,
   useAnchorShapeRef,
+  useAnchorsScroll,
   useAnchorTextRef,
+  useScreenRegionRef,
   useStandAway,
 } from "./anchors"
 export { type Revealable, useRevealable } from "./revealable"
+export { ScreenRegion } from "./ScreenRegion"
 export type { StandSide } from "./stand-place"

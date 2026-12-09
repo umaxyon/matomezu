@@ -2,7 +2,7 @@
 // 一覧は外を押すか Esc で閉じる
 import { useEffect, useRef, useState } from "react"
 import { useMessages } from "../../../plugin-api/ui"
-import { onPressAnywhere } from "../../base/ui"
+import { FLOATING_WINDOW, onPressAnywhere } from "../../base/ui"
 import type { TagRecord } from "../board/shown"
 import { TagBadge } from "../board/TagBadge"
 import { PlusIcon } from "../icons"
@@ -70,7 +70,7 @@ export function TagPicker({
         </button>
       ) : null}
       {open ? (
-        <span className={styles.list} role="dialog" aria-label={t("Attach a tag")}>
+        <span className={styles.list} {...FLOATING_WINDOW} role="dialog" aria-label={t("Attach a tag")}>
           {choices.map(tag => (
             <button
               key={tag.id}

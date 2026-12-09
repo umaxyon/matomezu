@@ -9,6 +9,7 @@ import {
   type ItemPage,
   type MessageKey,
   type Rect,
+  SHOWN_KINDS,
   shapesOf,
 } from "../../../plugin-api"
 import {
@@ -185,7 +186,11 @@ export const PAGE_ALIGN = kit.defineAction({
 })
 
 // 自動で整列の確認のダイアログ（ページ page を整える）
-export const PAGE_ALIGN_DIALOG = kit.defineDialogWith<{ page: string }>()({ id: "page-align" })
+export const PAGE_ALIGN_DIALOG = kit.defineDialogWith<{ page: string }>()({
+  id: "page-align",
+  title: "Auto align",
+  content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
+})
 
 // 開いているページを自動で整列する確認のダイアログを開く（紙の右クリックのメニュー）
 export const PAGE_ALIGN_COMMAND = kit.defineCommand({

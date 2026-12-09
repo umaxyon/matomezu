@@ -14,7 +14,8 @@ import {
   type Anchors,
   type Annotation,
   anchorsOf,
-  isIdAnchor,
+  type BirdRange,
+  isSpanAnchor,
   NO_ANCHORS,
   textField,
 } from "../../../core/annotation"
@@ -28,6 +29,7 @@ import { type AnnotatedRecord, type RecordOn, recordAnnotationAllowed } from "..
 import { GONE } from "../../../core/text-span"
 import { NO_TOOL_SET } from "../../../core/tools"
 import type { UnfinishedOn } from "../../../core/unfinished"
+import { type BulkStep, NO_ON, type RanBulk } from "../../../store/actions"
 import {
   type CommandActions,
   type CommandContext,
@@ -38,6 +40,7 @@ import { ASSET_ID } from "../assets/kinds"
 import { kit } from "../kit"
 import { MARK_ADD } from "../mark"
 import { PARTICIPANT } from "../participant"
+import { aboutKey, SCREEN_RECORD, SCREEN_RECORD_ADD, type ScreenAbout, screenRecordIn } from "../screen-record"
 import { carrySpan } from "../stand/anchor-text"
 import { AnchorsArg } from "../utils/anchors"
 import { freshId } from "../utils/ids"
@@ -284,16 +287,55 @@ export const NOTE_REMOVE = kit.defineAction({
 })
 export { NOTE_EXPIRY } from "./expiry"
 
-// スタンドの伝言が付く所: ページ page か、レコード（種類 subject の id record）
-export type NoteOn = { page: string } | RecordOn
+// 物の無い所を囲んだ画面: スクリーンかダイアログの定義 screen と、その題名 title（画面レコードを作るときに渡す）。
+// 伝言はその画面の画面レコードに付く。画面レコードが在るかは、送るときに引く（スタンドを開いてから、ほかの窓が作ることがある）
+export interface ScreenOn {
+  screen: ScreenAbout
+  title: string
+}
+// スタンドの伝言が付く所: ページ page か、レコード（種類 subject の id record）か、画面（新しく書く伝言だけ）
+export type NoteOn = { page: string } | RecordOn | ScreenOn
 export const isRecordOn = (on: NoteOn): on is RecordOn => "record" in on
-// 伝言の宛先 on の、アノテーションの宛先（ページならその id）
-export const noteToOf = (on: NoteOn): string | RecordOn => (isRecordOn(on) ? on : on.page)
-// 伝言の書きかけの向け先（伝言を付けるページかレコード）
+export const isScreenOn = (on: NoteOn): on is ScreenOn => "screen" in on
+// 伝言の宛先 on の、アノテーションの宛先（ページならその id、画面ならその画面レコード。画面レコードがまだ無ければ undefined）。
+// screenRecord は、画面の画面レコードの id（無ければ undefined）
+export const noteToOf = (on: NoteOn, screenRecord?: string): string | RecordOn | undefined =>
+  isScreenOn(on)
+    ? screenRecord === undefined
+      ? undefined
+      : { subject: SCREEN_RECORD.id, record: screenRecord }
+    : isRecordOn(on)
+      ? on
+      : on.page
+// 伝言の書きかけの向け先（伝言を付けるページかレコード。画面は、画面レコードが在っても無くても同じ向け先）
 export const unfinishedOnOf = (on: NoteOn): UnfinishedOn =>
-  isRecordOn(on) ? { record: { kind: on.subject, id: on.record } } : { page: on.page }
-// on を、アクションの宛先（perform の on）にした物
-const actionOnOf = (on: NoteOn): ActionOn => (isRecordOn(on) ? { subject: on.subject, record: on.record } : on)
+  isScreenOn(on)
+    ? { record: { kind: SCREEN_RECORD.id, id: aboutKey(on.screen) } }
+    : isRecordOn(on)
+      ? { record: { kind: on.subject, id: on.record } }
+      : { page: on.page }
+
+// 伝言の宛先 on にアノテーションのアクション action を引数 args で行う、アクションバルクの並び（runBulk に渡す）。screenRecord は、画面の画面レコードの id（無ければ undefined）。
+// 画面で画面レコードがまだ無ければ、作るアクションのあとに、作った画面レコードへ行う（fill）
+export function noteStepsOf(on: NoteOn, screenRecord: string | undefined, action: string, args: unknown): BulkStep[] {
+  if (!isScreenOn(on)) return [{ action, args, on: actionOnOf(on), fill: [] }]
+  if (screenRecord !== undefined)
+    return [{ action, args, on: { subject: SCREEN_RECORD.id, record: screenRecord }, fill: [] }]
+  return [
+    { action: SCREEN_RECORD_ADD.id, args: { about: on.screen, title: on.title }, on: NO_ON, fill: [] },
+    {
+      action,
+      args,
+      on: { subject: SCREEN_RECORD.id, record: NO_SCREEN_RECORD },
+      fill: [{ into: "on.record", result: 0, path: "screenRecord" }],
+    },
+  ]
+}
+// 作る前の画面レコードの id の代わり（fill が作った画面レコードの id に置き換える）
+const NO_SCREEN_RECORD = "none"
+// ページかレコードの on を、アクションの宛先（perform の on）にした物
+const actionOnOf = (on: { page: string } | RecordOn): ActionOn =>
+  isRecordOn(on) ? { subject: on.subject, record: on.record } : on
 
 // 近くのスタンドで書いている伝言（スクリーンごとに 1 つ。ブックのデータには入れない）: 付く所 on と、何を開いているか note。
 // 新しく書く伝言（note が NEW_NOTE）は、付ける先 anchors（スタンドは最後の物のそばに出す）・選んだ送り先 workroom（まだ選んでいなければ NO_RECIPIENT）・書いている文 text・
@@ -308,6 +350,7 @@ export type NoteStandState = { on: NoteOn } & (
       texts: Readonly<Record<string, string>>
       workroom: string
       text: string
+      quote?: string // 四角で囲んだ字の引用（text の書き始め。text がこのままの間は、マークでも示せる）
       images?: readonly string[]
       removeOnRead: boolean
       landed?: string
@@ -340,47 +383,101 @@ const lastRecipient = (ctx: ScreenCommandContext): string => {
   return last === NO_STATE ? NO_RECIPIENT : last
 }
 
-// 鳥の道具が、レコードを名指したアンカーの付いた物に付けるときの引数: 付ける物の id と、その物のレコード（伝言はそのレコードに付く）
+// 鳥の道具が、レコードを名指したアンカーの付いた物に付けるときの引数: 付ける物の id と、その物のレコード（伝言はそのレコードに付く）。
+// quote は書き始めの本文（四角で囲んだ字の引用。無ければ空から書く）
 export interface RecordAnchors {
   anchors: readonly string[]
   record: AnnotatedRecord
+  quote?: string
 }
-// 付ける物 ids を、伝えるコマンドの引数にした物（recordOf はアンカーが名指したレコード。2 つ以上のレコードにまたがれば null）
+// 鳥の道具が、ページの物に、書き始めの本文 quote を添えて付けるときの引数
+export interface QuotedAnchors {
+  anchors: readonly Anchor[]
+  quote: string
+}
+// 付ける物 ids を、伝えるコマンドの引数にした物（recordOf はアンカーが名指したレコード。2 つ以上のレコードにまたがれば null）。
+// quote は書き始めの本文（空なら添えない）
 export function tellArgOf(
   ids: readonly string[],
   recordOf: (id: string) => AnnotatedRecord | undefined,
-): readonly string[] | RecordAnchors | null {
+  quote = "",
+): readonly string[] | RecordAnchors | QuotedAnchors | null {
   const recorded = ids.flatMap(id => {
     const record = recordOf(id)
     return record ? [{ id, record }] : []
   })
   const first = recorded[0]
-  if (!first) return ids
+  if (!first) return quote === "" ? ids : { anchors: ids, quote }
   const same = recorded.every(r => r.record.subject === first.record.subject && r.record.id === first.record.id)
-  return same ? { anchors: recorded.map(r => r.id), record: first.record } : null
+  if (!same) return null
+  const anchors = recorded.map(r => r.id)
+  return quote === "" ? { anchors, record: first.record } : { anchors, record: first.record, quote }
 }
 
-type TellArg = Anchor | readonly Anchor[] | RecordAnchors
+// 鳥の道具が、物の無い所を囲んだときの引数: 囲んだ所を含む画面 screen（スクリーンかダイアログの定義）とその題名 title（画面レコードを作るときに渡す。
+// 送るコマンドの文脈からはダイアログの定義を引けないので、囲んだ画面で引いて渡す）、囲んだ所 range（画面区画の並びと割合と、囲んだときの鳥レンジ表示対象）、書き始めの本文 quote
+export interface ScreenAnchors {
+  screen: ScreenAbout
+  title: string
+  range: BirdRange
+  quote?: string
+}
+type TellArg = Anchor | readonly Anchor[] | RecordAnchors | QuotedAnchors | ScreenAnchors
+const isScreenArg = (arg: TellArg | undefined): arg is ScreenAnchors =>
+  typeof arg === "object" && arg !== null && !Array.isArray(arg) && "screen" in arg && "range" in arg
 const isRecordArg = (arg: TellArg | undefined): arg is RecordAnchors =>
   typeof arg === "object" && arg !== null && !Array.isArray(arg) && "record" in arg
+const isQuotedArg = (arg: TellArg | undefined): arg is QuotedAnchors =>
+  typeof arg === "object" && arg !== null && !Array.isArray(arg) && "quote" in arg && !("record" in arg)
 
 // レコードに付ける、新しく書く伝言のスタンド（付ける物が無ければ undefined）
 function newRecordStand(ctx: ScreenCommandContext, arg: RecordAnchors): NoteStandState | undefined {
   const anchors = anchorsOf([...arg.anchors])
   if (anchors === NO_ANCHORS) return undefined
   const on = { subject: arg.record.subject, record: arg.record.id }
-  return { on, note: NEW_NOTE, anchors, texts: {}, workroom: lastRecipient(ctx), text: "", removeOnRead: true }
+  const quote = arg.quote ? { quote: arg.quote } : {}
+  return {
+    on,
+    note: NEW_NOTE,
+    anchors,
+    texts: {},
+    workroom: lastRecipient(ctx),
+    text: arg.quote ?? "",
+    ...quote,
+    removeOnRead: true,
+  }
+}
+
+// 画面に付ける、新しく書く伝言のスタンド
+function newScreenStand(ctx: ScreenCommandContext, arg: ScreenAnchors): NoteStandState | undefined {
+  const anchors = anchorsOf([arg.range])
+  if (anchors === NO_ANCHORS) return undefined
+  return {
+    on: { screen: arg.screen, title: arg.title },
+    note: NEW_NOTE,
+    anchors,
+    texts: {},
+    workroom: lastRecipient(ctx),
+    text: arg.quote ?? "",
+    ...(arg.quote ? { quote: arg.quote } : {}),
+    removeOnRead: true,
+  }
 }
 
 // 伝言のコマンド: 結び付く物（押した物・選んだ字のスパン・四角で囲んだ物の並び）の最後の 1 つのそばに、AI に伝えるスタンドを出す（伝言を書くか、マークで示す）。
 // 鳥の道具のレイヤーが呼ぶ。ワークルームが無ければ押せない（認可ステップ recipient-present）。
-// レコードを名指した物（RecordAnchors）なら、伝言はそのレコードに付く。ステージでない所（道具を使うスクリーン）では、レコードを名指した物にだけ付ける
+// レコードを名指した物（RecordAnchors）なら、伝言はそのレコードに付き、物の無い所を囲んだ画面（ScreenAnchors）なら、その画面の画面レコードに付く。四角で囲んだ字を添えれば（quote）、伝言の本文はその引用から書き始める。ステージでない所（道具を使うスクリーン）では、レコードを名指した物にだけ付ける
 export const TELL_AI = kit.defineCommand(
   {
     id: "tell-ai",
     title: "Tell AI",
     performs: [NOTE_ADD.id, MARK_ADD.id],
     run: (ctx, a, arg: TellArg) => {
+      if (isScreenArg(arg)) {
+        const stand = newScreenStand(ctx, arg)
+        if (stand) a.updatePluginState(NOTE_STAND, () => stand)
+        return
+      }
       if (ctx.page === NO_PAGE) return
       if (isRecordArg(arg)) {
         const stand = newRecordStand(ctx, arg)
@@ -388,11 +485,13 @@ export const TELL_AI = kit.defineCommand(
         return
       }
       const page = ctx.page.id
-      const anchors = anchorsOf(Array.isArray(arg) ? [...(arg as readonly Anchor[])] : [arg as Anchor])
+      const quoted = isQuotedArg(arg) ? arg : undefined
+      const listed = quoted ? quoted.anchors : Array.isArray(arg) ? (arg as readonly Anchor[]) : [arg as Anchor]
+      const anchors = anchorsOf([...listed])
       if (anchors === NO_ANCHORS) return
       const opened = ctx.page
       const texts = Object.fromEntries(
-        anchors.flatMap(x => (isIdAnchor(x) ? [] : [[x.field, textField(opened, x.field)]])),
+        anchors.flatMap(x => (isSpanAnchor(x) ? [[x.field, textField(opened, x.field)]] : [])),
       )
       a.updatePluginState(NOTE_STAND, () => ({
         on: { page },
@@ -400,7 +499,8 @@ export const TELL_AI = kit.defineCommand(
         anchors,
         texts,
         workroom: lastRecipient(ctx),
-        text: "",
+        text: quoted?.quote ?? "",
+        ...(quoted?.quote ? { quote: quoted.quote } : {}),
         removeOnRead: true,
       }))
     },
@@ -408,11 +508,15 @@ export const TELL_AI = kit.defineCommand(
   },
   {
     run: (ctx, a, arg) => {
-      const stand = isRecordArg(arg) ? newRecordStand(ctx, arg) : undefined
+      const stand = isScreenArg(arg)
+        ? newScreenStand(ctx, arg)
+        : isRecordArg(arg)
+          ? newRecordStand(ctx, arg)
+          : undefined
       if (stand) a.updatePluginState(NOTE_STAND, () => stand)
     },
     when: ctx => ctx.toolSet !== NO_TOOL_SET,
-    accepts: (_ctx, arg) => isRecordArg(arg),
+    accepts: (_ctx, arg) => isRecordArg(arg) || isScreenArg(arg),
   },
 )
 
@@ -452,7 +556,7 @@ export const NOTE_OPEN = kit.defineCommand(
 // 新しく書く伝言 stand の付ける先を、ページ page の今の字の位置にした物（選んだときから字が変わっていればスパンを写す。選んだ字が無くなっているか、ページが無ければ GONE）
 export function newNoteAnchors(stand: NewNoteState, page: ItemPage | typeof NO_PAGE): Anchors | typeof GONE {
   const now = stand.anchors.map(x =>
-    isIdAnchor(x) ? x : page === NO_PAGE ? GONE : carrySpan(x, stand.texts[x.field] ?? "", textField(page, x.field)),
+    !isSpanAnchor(x) ? x : page === NO_PAGE ? GONE : carrySpan(x, stand.texts[x.field] ?? "", textField(page, x.field)),
   )
   return now.includes(GONE) ? GONE : (now as Anchors)
 }
@@ -505,21 +609,28 @@ export function noteEdit(
 export const shownRecipient = (workroom: string, rooms: readonly string[], occupied: readonly string[]): string =>
   rooms.includes(workroom) ? workroom : (occupied[0] ?? rooms[0] ?? NO_RECIPIENT)
 
-// ctx のスクリーンのスタンドで書いている伝言を、送るときの物と宛先（送れなければ null）。page は呼ばれたステージで開いているページ（スクリーンなら NO_PAGE）、
-// pageNotes はそのページのアノテーション。ページの伝言は、そのページを開いているステージからだけ送る
+// ctx のスクリーンのスタンドで書いている伝言を、送るときの物と、行うアクションバルクの並び steps（送れなければ null）。page は呼ばれたステージで開いているページ（スクリーンなら NO_PAGE）、
+// pageNotes はそのページのアノテーション。ページの伝言は、そのページを開いているステージからだけ送る。画面の伝言は、画面レコードが無ければ作ってから付ける
 function sendIn(ctx: ScreenCommandContext, page: ItemPage | typeof NO_PAGE, pageNotes: readonly Annotation[]) {
   const stand = ctx.pluginState(NOTE_STAND)
   if (stand === NO_STATE) return null
   const on = stand.on
-  if (!isRecordOn(on) && (page === NO_PAGE || page.id !== on.page)) return null
-  const notes = isRecordOn(on) ? ctx.recordAnnotations(on.subject, on.record) : pageNotes
+  if (!isRecordOn(on) && !isScreenOn(on) && (page === NO_PAGE || page.id !== on.page)) return null
+  const screenRecord = isScreenOn(on) ? screenRecordIn(ctx.read, on.screen) : undefined
+  const notes = isRecordOn(on)
+    ? ctx.recordAnnotations(on.subject, on.record)
+    : isScreenOn(on)
+      ? screenRecord === undefined
+        ? []
+        : ctx.recordAnnotations(SCREEN_RECORD.id, screenRecord)
+      : pageNotes
   const note = notes.find(a => a.id === stand.note && a.annotation === NOTE.id)
   if (!note && !isNewNote(stand)) return null
   const send = noteSendOf(stand, note, page)
   // 空室へは付けも送り直しもしない（送り先のワークルームに参加中の AI がいなければ）
   const room = send?.action === NOTE_ADD.id ? send.args.workroom : (note?.props as NoteProps | undefined)?.workroom
   if (room !== undefined && !occupied(ctx, room)) return null
-  return send ? { ...send, on: actionOnOf(on) } : null
+  return send ? { ...send, steps: noteStepsOf(on, screenRecord, send.action, send.args) } : null
 }
 // ワークルーム workroom に参加中の AI がいるか（送るコマンドが参加者を読む）
 const occupied = (ctx: ScreenCommandContext, workroom: string) =>
@@ -556,31 +667,45 @@ function sent(
   a.resetPluginState(NOTE_STAND)
 }
 
+// ctx で引いた、画面 on の画面レコードの宛先（無ければ undefined）
+const screenRecordOnOf = (ctx: ScreenCommandContext, on: ScreenOn): RecordOn | undefined => {
+  const id = screenRecordIn(ctx.read, on.screen)
+  return id === undefined ? undefined : { subject: SCREEN_RECORD.id, record: id }
+}
+
+// アクションバルクの並び steps を行う（1 つなら perform。画面が中身を持たない行を読むときは常駐へ先に送れる）
+const runSteps = (a: CommandActions, steps: readonly BulkStep[]): RanBulk | { ok: boolean } => {
+  const [only, ...rest] = steps
+  if (only === undefined || rest.length > 0) return a.runBulk(steps)
+  return a.perform(only.action as never, only.args as never, (only.on === NO_ON ? undefined : only.on) as never)
+}
+
 // スタンドで書いている伝言を送る（新しく書く伝言は付け、付けた伝言は再送する）。送れたら閉じ、断られたらトーストで知らせる
 export const NOTE_SEND = kit.defineCommand(
   {
     id: "note-send",
     title: "Send",
-    performs: [NOTE_ADD.id, NOTE_UPDATE.id],
+    performs: [NOTE_ADD.id, NOTE_UPDATE.id, SCREEN_RECORD_ADD.id],
     readsSubjects: catalog => [...noteSubjects(catalog), PARTICIPANT.id],
     run: (ctx, a) => {
       const send = sendOnStage(ctx)
-      if (send) sent(ctx, a, send, a.perform(send.action, send.args as never, send.on as never))
+      if (send) sent(ctx, a, send, runSteps(a, send.steps))
     },
     when: ctx => sendOnStage(ctx) !== null,
   },
   {
     run: (ctx, a) => {
       const send = sendOnScreen(ctx)
-      if (send) sent(ctx, a, send, a.perform(send.action, send.args as never, send.on as never))
+      if (send) sent(ctx, a, send, runSteps(a, send.steps))
     },
     when: ctx => sendOnScreen(ctx) !== null,
-    // 送る先のレコードで問う（スクリーンで送れるのはレコードの伝言だけ）
+    // 送る先のレコードで問う（スクリーンで送れるのはレコードと画面の伝言だけ。画面レコードがまだ無ければ問わず、送るときに並び全体を確かめる）
     performsWith: ctx => {
       const send = sendOnScreen(ctx)
       const stand = ctx.pluginState(NOTE_STAND)
-      if (!send || stand === NO_STATE || !isRecordOn(stand.on)) return []
-      const on = stand.on
+      if (!send || stand === NO_STATE || (!isRecordOn(stand.on) && !isScreenOn(stand.on))) return []
+      const on = isScreenOn(stand.on) ? screenRecordOnOf(ctx, stand.on) : stand.on
+      if (on === undefined) return []
       return [
         send.action === NOTE_ADD.id
           ? { action: send.action, args: send.args, on }

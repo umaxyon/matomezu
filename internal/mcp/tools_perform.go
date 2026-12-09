@@ -26,7 +26,7 @@ var performOnSchema = map[string]any{
 var fillSchema = map[string]any{
 	"type":        "array",
 	"minItems":    1,
-	"description": "Before this action is done, put what an earlier action of this list returned into its args or on. Each: result, the number of that action (counted from 0, before this one); path, where in its result (keys joined by dots, a number for a place in a list; without it, the whole result), such as page for {\"page\": …}; into, where to put it: args. and the place in args (keys joined by dots; the places on the way are made), or on.book, on.page or on.record (an id). For example {\"into\": \"on.page\", \"result\": 0, \"path\": \"page\"} does this action on the page action 0 made.",
+	"description": "Before this action is done, put what an earlier action of this list returned into its args or on. Each: result, the number of that action (counted from 0, before this one); path, where in its result (keys joined by dots, a number for a place in a list; without it, the whole result), such as page for {\"page\": …}; into, where to put it: args. and the place in args (keys joined by dots; the places on the way are made), or on.book, on.page or on.record (an id; on.record keeps the on.subject written for this action). For example {\"into\": \"on.page\", \"result\": 0, \"path\": \"page\"} does this action on the page action 0 made.",
 	"items": map[string]any{
 		"type": "object",
 		"properties": map[string]any{

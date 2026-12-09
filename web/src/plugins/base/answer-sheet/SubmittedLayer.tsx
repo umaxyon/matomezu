@@ -1,8 +1,11 @@
 // サブミットした直後の ✓ のレイヤー（スロット book-layers に置くウィジェット）: サブミットを押したステージを覆い、真ん中に ✓ と「回答済み」と、
-// 問うたワーカーブックの作業のレコードへのリンク（WorkRecordLink）と［閉じる］を出す。ステージのページが替わったら消す（submitted.ts）
+// 問うたワーカーブックの作業のレコードへのリンク（WorkRecordLink）と［閉じる］を出す。ステージのページが替わったら消す（submitted.ts）。
+// ［閉じる］は、ステージを分けていればこのステージを閉じ、分けていなければブックスクリーンを閉じる（ステージの下の行の閉じると同じ）。
+// どちらも出せない（窓の最後の 1 枚）ときは ✓ だけを消す
 import { useCallback, useEffect } from "react"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { NO_STAGE, shownPageId } from "../../../core/stage"
+import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { usePluginState, useResetPluginState, useSetPluginState } from "../../../ui/plugin-state-hooks"
 import { useMatomezuState } from "../../../ui/store-context"
@@ -10,6 +13,8 @@ import { useActions, useStage } from "../../../ui/view-hooks"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { WorkRecordLink } from "../record-open/WorkRecordLink"
+import { STAGE_CLOSE } from "../stage"
+import { BOOK_SCREEN_CLOSE } from "../window"
 import { ANSWER_SHEET_SETTLE } from "./index"
 import { ANSWER_RECEIPT } from "./receipt"
 import styles from "./SubmittedLayer.module.css"
@@ -21,6 +26,8 @@ export function SubmittedLayer() {
   const value = usePluginState(kit, SUBMITTED_SHOWN)
   const set = useSetPluginState(kit, SUBMITTED_SHOWN)
   const reset = useResetPluginState(kit, SUBMITTED_SHOWN)
+  const closeStage = useCommand(STAGE_CLOSE.id)
+  const closeScreen = useCommand(BOOK_SCREEN_CLOSE.id)
   const shown = stage === NO_STAGE ? NOT_SEEN : shownPageId(stage.opened)
   const book = useMatomezuState(s =>
     value === NO_STATE
@@ -34,6 +41,11 @@ export function SubmittedLayer() {
     else if (next !== value) set(next)
   }, [value, shown, set, reset])
   if (value === NO_STATE) return null
+  const close = () => {
+    reset()
+    if (closeStage.shown) closeStage.run()
+    else if (closeScreen.shown) closeScreen.run()
+  }
   return (
     <div className={styles.cover}>
       <div className={styles.column}>
@@ -43,7 +55,7 @@ export function SubmittedLayer() {
           </span>
           <p className={styles.text}>{t("Answered")}</p>
           {book === undefined ? null : <WorkRecordLink book={book} />}
-          <ActionButton onClick={() => reset()}>{t("Close")}</ActionButton>
+          <ActionButton onClick={close}>{t("Close")}</ActionButton>
         </div>
       </div>
     </div>

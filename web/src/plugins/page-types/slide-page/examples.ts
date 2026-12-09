@@ -1,9 +1,7 @@
 // スライドの作例: 要点を 3 つ並べる 1 枚と、手順を流れで見せる 1 枚
 import type { ExampleDef } from "../../base"
 import { kit } from "./kit"
-
-// 中身ごと拡大して描く形（シェイプと、中に文字を書く形）を置いたときの拡大率（タイプの slide.scaled と同じ）
-const SCALE = 2.4
+import { PLACED_SCALE } from "./scale"
 
 const text = (
   id: string,
@@ -38,8 +36,8 @@ const picture = (id: string, name: string, x: number, y: number) => ({
   item: `@matomezu/art:shape-${name}`,
   x,
   y,
-  w: 64 * SCALE,
-  scale: SCALE,
+  w: 64 * PLACED_SCALE,
+  scale: PLACED_SCALE,
   props: { caption: "" },
 })
 
@@ -54,7 +52,7 @@ export const THREE_POINTS_EXAMPLE: ExampleDef = {
     const m = (key: string) => t(kit.message(key as never))
     const point = (n: number, name: string, heading: string, body: string) => [
       card(`card${n}`, 60 + n * 400),
-      picture(`picture${n}`, name, 60 + n * 400 + 180 - 32 * SCALE, 220),
+      picture(`picture${n}`, name, 60 + n * 400 + 180 - 32 * PLACED_SCALE, 220),
       text(`point${n}`, 80 + n * 400, 370, 320, 210, `**${m(heading)}**\n\n${m(body)}`, 24, "center"),
     ]
     return {
@@ -78,7 +76,7 @@ const step = (id: string, x: number, caption: string) => ({
   y: 240,
   w: 300,
   h: 120,
-  scale: SCALE,
+  scale: PLACED_SCALE,
   props: { caption },
 })
 const arrow = (id: string, x: number) => ({

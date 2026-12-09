@@ -1,4 +1,4 @@
-// AI に見せる描いた結果: 描いた色（colors）と、文字が全部は出ない物（truncated）。エンジンの matomezuAiPageLook が read_page に渡す
+// AI に見せる描いた結果: 描いた色（colors）と、文字が全部は出ない物（truncated）と、データと違って描いた項目（drawnProps）。エンジンの matomezuAiPageLook が read_page に渡す
 
 export {
   AI_COLORS_CHECK,
@@ -11,6 +11,7 @@ export {
   type PresentationPaint,
   presentationAiColors,
 } from "./colors"
+export { aiDrawnPropsOfPage } from "./drawn-props"
 export {
   type AiFix,
   type AiTruncated,
