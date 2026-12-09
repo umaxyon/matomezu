@@ -77,7 +77,50 @@ test("書庫の画面で鳥の道具にして本の行を押すと、その本�
       ok: true,
     },
   )
+  await expect(page.getByRole("status").filter({ hasText: "AIが伝言を読みました" })).toBeVisible()
   // 読まれた伝言は、吹き出しから行の角の緑のチェックに替わる
   await expect(page.getByTitle("AI既読: 表紙を直して")).toBeVisible()
   await expect(page.getByText("表紙を直して")).toHaveCount(0)
+})
+
+test("書庫の検索の結果の本の行も、鳥の道具で押すとその本に伝言が付く", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto("/")
+  await page.bringToFront()
+  const ai = await joinedAiAuth()
+  const made = await aiPerform(page, {
+    action: "@matomezu/base:book-create",
+    args: { title: "検索で付ける本", into: "library-home" },
+  })
+  expect(made).toMatchObject({ ok: true })
+  const book = ((await fullIds(page, made.result)) as { book: string }).book
+
+  await openLibraryScreen(page)
+  await page.getByRole("textbox", { name: "名前で検索" }).fill("検索で付ける")
+  await page.keyboard.press("Enter")
+  const head = page.getByRole("status").filter({ hasText: "を含む名前" })
+  await expect(head).toHaveText("「検索で付ける」を含む名前: 1 件")
+  // 結果の見出しの上で右ボタンを長押しし、鳥ツールにする
+  const box = (await head.boundingBox())!
+  await page.mouse.move(box.x + box.width - 10, box.y + box.height / 2)
+  await page.mouse.down({ button: "right" })
+  await expect(picker(page)).toBeVisible()
+  await page.mouse.up({ button: "right" })
+  await pickTool(page, "鳥ツール")
+  await expect(picker(page)).toHaveCount(0)
+
+  await page
+    .getByRole("list", { name: "見つかった物" })
+    .getByRole("button", { name: /検索で付ける本/ })
+    .click()
+  await expect(tellStand(page)).toBeVisible()
+  await noteText(tellStand(page)).fill("索引を足して")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "伝言を開く" })).toHaveCount(1)
+  const read = (await fullIds(
+    page,
+    await (await page.request.get(`/api/ai/books/${book}`, { headers: ai })).json(),
+  )) as { bookAnnotations?: { props: { text: string } }[] }
+  expect(read.bookAnnotations?.map(a => a.props.text)).toEqual(["索引を足して"])
 })
