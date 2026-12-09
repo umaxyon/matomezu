@@ -44,6 +44,7 @@ export const IMAGE_CONTEXT = kit.name("image-context")
 // 画像を取り込むダイアログ（受けたフォルダに、選んだファイルを 1 枚 1 ページで取り込む。base の新しいページの値を受ける）
 export const IMPORT_IMAGES_DIALOG = kit.defineDialogWith<NewPageDialogArgs>()({
   id: "import-images",
+  title: "Import images",
 })
 
 // ページの asset（無いか形が違えば空）

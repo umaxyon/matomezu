@@ -10,4 +10,4 @@ export interface LineDialogArgs {
   line?: string
 }
 
-export const NOTE_LINE_DIALOG = kit.defineDialogWith<LineDialogArgs>()({ id: "note-line" })
+export const NOTE_LINE_DIALOG = kit.defineDialogWith<LineDialogArgs>()({ id: "note-line", title: "Workroom note line" })

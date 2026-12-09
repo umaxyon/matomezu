@@ -98,9 +98,12 @@ describe("描くときに投げたプラグインの物", () => {
 
   test("投げたダイアログはすぐ閉じる", () => {
     const instance = renderWith(
-      definePluginUi(definePlugin({ id: "w", dialogs: [defineDialog({ id: "w:shot" })] }), {
-        dialogViews: { "w:shot": Boom },
-      }),
+      definePluginUi(
+        definePlugin({ id: "w", dialogs: [defineDialog({ id: "w:shot", title: "@matomezu/base:Settings" })] }),
+        {
+          dialogViews: { "w:shot": Boom },
+        },
+      ),
     )
     act(() => instance.actions.openDialog("s1", "w:shot" as never, undefined as never))
     expect(instance.state.getState().dialog).toBeNull()

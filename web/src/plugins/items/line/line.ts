@@ -117,6 +117,7 @@ export const captionWordsOf = (
 // 線の編集のダイアログ。開いたステージのブックの、ページ page の線 item の項目を変える
 export const LINE_EDIT_DIALOG = kit.defineDialogWith<{ page: string; item: string }>()({
   id: "line-edit",
+  title: "Edit line",
   edits: a => [a.item],
 })
 

@@ -25,7 +25,11 @@ const ArtPropsSchema = z.strictObject({
 })
 
 // 編集のダイアログ（どの絵も同じ）
-export const ART_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({ id: "art-edit", edits: a => [a.item] })
+export const ART_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({
+  id: "art-edit",
+  title: "Edit picture",
+  edits: a => [a.item],
+})
 
 // 絵 1 つの定義と、その追加のダイアログ（置く絵はツールボックスで決まっているので、絵ごとに 1 つ）
 function art<const Name extends PictureName, const Title extends keyof typeof ART_MESSAGES & string>(
@@ -33,7 +37,7 @@ function art<const Name extends PictureName, const Title extends keyof typeof AR
   title: Title,
 ) {
   const picture = PICTURES[name]
-  const add = kit.defineDialogWith<ShapeAddArgs>()({ id: `${name}-add` })
+  const add = kit.defineDialogWith<ShapeAddArgs>()({ id: `${name}-add`, title: "Add picture" })
   const item = kit.defineShape({
     id: `shape-${name}`,
     kind: "shape",

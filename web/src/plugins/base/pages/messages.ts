@@ -51,6 +51,8 @@ export const PAGE_MESSAGES = defineMessages({
   "Delete…": { en: "Delete…", ja: "削除…" },
   "Settings…": { en: "Settings…", ja: "設定…" },
   "{type} settings": { en: "{type} settings", ja: "{type}の設定" },
+  "Binder settings": { en: "Binder settings", ja: "バインダの設定" },
+  "Delete binder": { en: "Delete binder", ja: "バインダを削除" },
   "Delete {type}": { en: "Delete {type}", ja: "{type}を削除" },
   "The {type} and its pages will be deleted": {
     en: "The {type} and its pages will be deleted",
