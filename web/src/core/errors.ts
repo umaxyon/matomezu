@@ -197,6 +197,7 @@ export const ERRORS = {
   E337: "plugin {plugin}: only built-in plugins may have actions that put back a step of the history (restores, {id})",
   E338: "subject {subject}: boundRecords returned a record of the wrong shape",
   E339: "command {id}: choosesPage is written on a command called from a screen (only a command called from a stage is given a chosen page)",
+  E340: "{kind} {id}: content returned {content}, which is not a shown thing (item needs page, the others take no page)",
 
   E401: "the server could not give the data: {status}",
   E402: "the server does not know this browser (run matomezu open in a terminal)",
@@ -269,15 +270,16 @@ export function causedText(p: Problem, cause: unknown): string {
   return `${problemText(p)}\n${why}`
 }
 
-// 投げる error。code で見分け、details は束ねた error（定義の組の食い違いの一覧など）
+// 投げる error。code で見分け、params はその文の差し込み（常駐が、E326 の plugin などを読む）、details は束ねた error（定義の組の食い違いの一覧など）
 export interface MatomezuError extends Error {
   code: ErrorCode
+  params: Problem["params"]
   details: readonly Problem[]
 }
 
 export function matomezuError(p: Problem, details: readonly Problem[] = []): MatomezuError {
   const lines = [problemText(p), ...details.map(d => `  ${problemText(d)}`)]
-  return Object.assign(new Error(lines.join("\n")), { name: "MatomezuError", code: p.code, details })
+  return Object.assign(new Error(lines.join("\n")), { name: "MatomezuError", code: p.code, params: p.params, details })
 }
 
 // その場で投げる

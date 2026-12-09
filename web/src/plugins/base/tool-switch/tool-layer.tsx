@@ -13,7 +13,7 @@ import { onStageIframes } from "../utils/iframes"
 export { NO_TOOL_PLACE }
 
 // 道具が押すのを受ける所（ステージのビューか、スクリーン）。レイヤーの中の要素から closest で探す
-export const TOOL_VIEW = "[data-stage], [data-screen]"
+export const TOOL_VIEW = "[data-dialog-body], [data-stage], [data-screen]"
 
 // ビューの操作の所（ペインの切り替えのツールバーなど）
 const CONTROL = "button, a[href], [role=toolbar]"

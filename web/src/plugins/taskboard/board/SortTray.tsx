@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react"
 import { useMessages } from "../../../plugin-api/ui"
 import { moved } from "../../base"
-import { Grip, onPressAnywhere, useGripDrag } from "../../base/ui"
+import { FLOATING_WINDOW, Grip, onPressAnywhere, useGripDrag } from "../../base/ui"
 import { kit } from "../kit"
 import styles from "./SortTray.module.css"
 import type { SortKey, SortRule, SortRules } from "./sort"
@@ -63,7 +63,7 @@ export function SortTray({
   }, [opener, onClose])
 
   return (
-    <div ref={ref} className={styles.tray} role="dialog" aria-label={t("Sort cards")}>
+    <div ref={ref} className={styles.tray} {...FLOATING_WINDOW} role="dialog" aria-label={t("Sort cards")}>
       {rules.map(r => (
         <div key={r.key} className={`${styles.row} ${markClass}`} data-on={r.on} {...dragRowProps(r.key)}>
           <Grip {...gripProps(r.key)} />

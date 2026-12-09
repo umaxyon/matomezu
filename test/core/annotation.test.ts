@@ -8,8 +8,11 @@ import {
   anchorsOf,
   annotationBriefs,
   annotationsForAi,
+  type BirdRange,
+  BirdRangeSchema,
   checkAnnotations,
   NO_ANCHORS,
+  NO_CONTENT,
   prune,
   unexpired,
 } from "../../web/src/core/annotation"
@@ -186,4 +189,31 @@ test("タイプの混ざるブックでは、付いているページのタイ�
   expect(codes("p1", on("n1", ["a"]))).toEqual([])
   expect(codes("p2", on("n2", ["b"]))).toEqual(["W019"])
   expect(codes("p1", on("n3", ["a", "b"]))).toEqual(["W019"])
+})
+
+// 設定のダイアログの中身の右上を囲んだ鳥レンジ
+const RANGE: BirdRange = {
+  regions: ["@matomezu/base:dialog-content"],
+  x: 0.5,
+  y: 0,
+  w: 0.5,
+  h: 0.25,
+  content: NO_CONTENT,
+}
+
+test("鳥レンジは割合が 0〜1 で、区画の外にはみ出さない物だけ。画面区画は 1 つ以上", () => {
+  expect(BirdRangeSchema.safeParse(RANGE).success).toBe(true)
+  expect(BirdRangeSchema.safeParse({ ...RANGE, content: { kind: "page", id: "p" } }).success).toBe(true)
+  expect(BirdRangeSchema.safeParse({ ...RANGE, x: 0.6 }).success).toBe(false)
+  expect(BirdRangeSchema.safeParse({ ...RANGE, h: 1.5 }).success).toBe(false)
+  expect(BirdRangeSchema.safeParse({ ...RANGE, regions: [] }).success).toBe(false)
+  expect(BirdRangeSchema.safeParse({ ...RANGE, content: undefined }).success).toBe(false)
+})
+
+test("鳥レンジはページに結び付かない（決まりを守らない物になり、prune は外す）", () => {
+  const ranged: Annotation = { ...GOOD, id: "r1", anchors: [RANGE] }
+  expect(checkAnnotations(CORE_CATALOG, page, [ranged]).map(w => w.code)).toEqual(["W019"])
+  expect(prune([ranged, { ...GOOD, id: "r2", anchors: ["a", RANGE] }], page, page).map(a => [a.id, a.anchors])).toEqual(
+    [["r2", ["a"]]],
+  )
 })

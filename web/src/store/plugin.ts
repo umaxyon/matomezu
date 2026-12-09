@@ -105,7 +105,7 @@ export const PLAIN_STORE_FIELDS = {
     when: true,
     whileSent: true,
   },
-  dialogs: { id: true },
+  dialogs: { id: true, title: true },
   keyScopes: { id: true, title: true, commandsFrom: true },
   pluginStates: { address: true, default: true, id: true, schema: true, scope: true },
   libraryAppearances: { id: true, readsSubjects: true, shownFolders: true },

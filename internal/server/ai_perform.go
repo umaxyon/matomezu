@@ -20,6 +20,7 @@ func (o Options) aiPerform(w http.ResponseWriter, r *http.Request) {
 		On         *engine.On          `json:"on,omitempty"`
 		Actions    []engine.BulkAction `json:"actions,omitempty"`
 		TimeoutSec int                 `json:"timeoutSec,omitempty"`
+		Versions   map[string]int64    `json:"versions,omitempty"`
 	}
 	if !readJSON(w, r, &p) {
 		return
@@ -29,6 +30,15 @@ func (o Options) aiPerform(w http.ResponseWriter, r *http.Request) {
 		if on != nil {
 			ons = append(ons, &on.Book, &on.Page, &on.Record)
 		}
+	}
+	// 読んだ版のページの id も、AI に見せた先頭 8 文字から完全な id にする
+	read := make([]int64, 0, len(p.Versions))
+	pages := make([]string, 0, len(p.Versions))
+	for id, v := range p.Versions {
+		pages, read = append(pages, id), append(read, v)
+	}
+	for i := range pages {
+		ons = append(ons, &pages[i])
 	}
 	if refusal := o.Hub.fullStrings(ons...); refusal != "" {
 		writeJSON(w, Performed{OK: false, Reason: "ambiguous-id", Detail: refusal})
@@ -61,6 +71,12 @@ func (o Options) aiPerform(w http.ResponseWriter, r *http.Request) {
 		bulk = Perform{Actions: aiBulkActions(p.Actions)}
 	}
 	bulk.By, bulk.Participant, bulk.TimeoutSec = "ai", participantOf(r), p.TimeoutSec
+	if len(p.Versions) > 0 {
+		bulk.Versions = make(map[string]int64, len(pages))
+		for i, id := range pages {
+			bulk.Versions[id] = read[i]
+		}
+	}
 	done, err := o.Hub.Perform(bulk)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)

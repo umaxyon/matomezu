@@ -79,6 +79,7 @@ export function bulkActionOf(
 
 // fill の 1 つ: バルクの中のアクションの引数か宛先に、行う前に、前のアクションの結果を入れる指図。result 番目（0 から。そのアクションより前）のアクションが返した結果
 // （path が有れば、そこを . で区切ってたどった値。並びの中は番号で指す）を、into（args. のあとに . で区切った場所か、on.book・on.page・on.record）に入れる。
+// on.record に入れるときは、そのアクションの on に書いた subject（レコードのアノテーションの種類）を残す。
 // 行うときに振る id（作ったバインダなど）を、あとのアクションに渡すため
 export interface BulkFill {
   into: string
@@ -144,7 +145,8 @@ export function filled(
       if (key === undefined) return { refused: `fill: into on takes on.book, on.page or on.record, not ${fill.into}` }
       if (typeof v !== "string")
         return { refused: `fill: on.${key} takes an id (a string), not what ${fill.result} gave` }
-      out = { ...out, on: { [key]: v } as ActionOn }
+      const subject = key === "record" && out.on !== undefined && "subject" in out.on ? out.on.subject : undefined
+      out = { ...out, on: (subject === undefined ? { [key]: v } : { record: v, subject }) as ActionOn }
       continue
     }
     if (head !== "args" || keys.length === 0 || keys.includes(""))

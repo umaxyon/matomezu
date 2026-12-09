@@ -1,16 +1,21 @@
 // レコードのアノテーション（対象の定義の annotations）: レコードが変わって答える id が無くなると、その id を結び付く物から外し、レコードが消えると全部消す（同じ書き込みで）
 import { expect, test } from "bun:test"
 import { USER } from "../../web/src/core/actor"
-import type { Annotation } from "../../web/src/core/annotation"
+import { type Anchor, type Annotation, type BirdRange, NO_CONTENT } from "../../web/src/core/annotation"
 import type { CoreCatalog } from "../../web/src/core/core-catalog"
 import { performIn, type World } from "../../web/src/core/perform-world"
-import { pruneRecord, recordAnnotationsIn } from "../../web/src/core/record-annotation"
+import {
+  pruneRecord,
+  recordAnnotationsForAi,
+  recordAnnotationsIn,
+  recordAnnotationsSettle,
+} from "../../web/src/core/record-annotation"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { WORKROOM } from "../../web/src/plugins/base/participant/workroom"
 import { CORE_CATALOG, newStore } from "../support"
 
 const NOTE = "@matomezu/base:note"
-const note = (id: string, anchors: readonly string[]): Annotation =>
+const note = (id: string, anchors: readonly Anchor[]): Annotation =>
   ({ id, annotation: NOTE, anchors, props: {} }) as unknown as Annotation
 
 // ワークルームのレコードに、それ自身と、名前が A のときだけ在る中の物（`${id}:a`）を結び付けられるようにした機能台帳
@@ -76,6 +81,40 @@ test("レコードが消えると、そのレコードのアノテーション�
 
 test("pruneRecord は、変わらなければ同じ並びを返す", () => {
   const list = [note("n1", ["r"])]
-  expect(pruneRecord(list, new Set(["r"]))).toBe(list)
-  expect(pruneRecord(list, new Set())).toEqual([])
+  expect(pruneRecord(list, x => x === "r")).toBe(list)
+  expect(pruneRecord(list, () => false)).toEqual([])
+})
+
+// 鳥レンジ: 対象の定義が annotations.ranges を書いた種類のレコードにだけ結び付く
+const RANGE: BirdRange = { regions: ["@matomezu/base:dialog-content"], x: 0, y: 0, w: 0.5, h: 0.5, content: NO_CONTENT }
+const withRanges = (ranges: boolean): CoreCatalog => {
+  const def = catalog.subjects.get(WORKROOM.id)!
+  const annotations = { ...def.annotations!, ...(ranges ? { ranges: true as const } : {}) }
+  return { ...catalog, subjects: new Map([...catalog.subjects, [WORKROOM.id, { ...def, annotations }]]) } as never
+}
+
+test("鳥レンジは、受ける種類のレコードには付けられ、受けない種類には付けられない", () => {
+  const { room, world } = ready()
+  const record = world.records[WORKROOM.id]?.[room]
+  const ranged = {
+    ...note("r1", [RANGE]),
+    props: { workroom: "w", removeOnRead: false, text: "x", bubble: true, addedAt: "t" },
+  }
+  expect(record).toBeDefined()
+  expect(recordAnnotationsSettle(withRanges(true), WORKROOM.id, record, [], [ranged])).toBe(true)
+  expect(recordAnnotationsSettle(withRanges(false), WORKROOM.id, record, [], [ranged])).toBe(false)
+  // AI には、決まりを守る物として見せる
+  const ai = recordAnnotationsForAi(withRanges(true), { subject: WORKROOM.id, id: room }, record, [ranged])
+  expect((ai.annotations[0] as { anchors: unknown }).anchors).toEqual([RANGE])
+})
+
+test("鳥レンジは、レコードが変わっても外さず、レコードが消えると外す", () => {
+  const { room, world } = ready()
+  const ranged = note("r1", [RANGE])
+  const at = { ...world, recordAnnotations: recordAnnotationsIn({ [WORKROOM.id]: { [room]: [ranged] } }) }
+  const c = { ...ctx, catalog: withRanges(true), ...one }
+  const changed = performIn(at, "@matomezu/base:workroom-update", { name: "B" }, { record: room }, c)
+  expect(changed.ok && changed.recordAnnotations).toBeUndefined()
+  const removed = performIn(at, "@matomezu/base:workroom-remove", {}, { record: room }, c)
+  expect(removed.ok && removed.recordAnnotations).toEqual([{ subject: WORKROOM.id, id: room, annotations: [] }])
 })

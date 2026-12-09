@@ -5,4 +5,5 @@ import { kit } from "../kit"
 // 受け手 addressee（ペアリングしたホストの id。省けばまだ選んでいない）か、直して送る下書き draft（送信箱のレターの id）
 export const OUTBOX_LETTER_WRITE_DIALOG = kit.defineDialogWith<{ addressee?: string; draft?: string }>()({
   id: "outbox-letter-write",
+  title: "Write mail",
 })

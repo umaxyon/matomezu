@@ -27,8 +27,10 @@ type Perform struct {
 	Seq     int64               `json:"seq,omitempty"`
 	Key     string              `json:"key,omitempty"`
 	// TimeoutSec は、バルクを待つ秒数（省略は 5、上限 60）
-	TimeoutSec int    `json:"timeoutSec,omitempty"`
-	By         string `json:"-"` // 頼んだのが AI なら "ai"（AI の口だけが入れる。窓からは受けない）
+	TimeoutSec int `json:"timeoutSec,omitempty"`
+	// Versions は、AI が添えた読んだページの版（ページの id → 版。AI の口だけが入れる。窓からは受けない）
+	Versions map[string]int64 `json:"-"`
+	By       string           `json:"-"` // 頼んだのが AI なら "ai"（AI の口だけが入れる。窓からは受けない）
 	// Participant は、AI の口が受け取った参加者の id（窓からは受けない）
 	Participant string `json:"-"`
 	// ended は、常駐がセッションが終わったと見て参加者を外す頼みか（leave だけが入れる。外れた記録の訳。departure.go）
@@ -39,6 +41,33 @@ type Perform struct {
 	pairedHost string
 	// talkedWorkroom は、利用者トリガートークのときに行う頼みの、話した AI のワークルームの id（入っていなければ noWorkroom。ほかの頼みでは空）
 	talkedWorkroom string
+}
+
+// readVersions は、AI が添えた読んだ版 read に、常駐が持つそのページの今の版を添えた物（無いページの今の版は 0。h.mu を持って呼ぶ）
+func (h *Hub) readVersions(read map[string]int64) map[string]engine.ReadVersion {
+	if len(read) == 0 {
+		return nil
+	}
+	out := make(map[string]engine.ReadVersion, len(read))
+	for id, v := range read {
+		out[id] = engine.ReadVersion{Read: v, Now: h.pages[id].version}
+	}
+	return out
+}
+
+// writtenVersions は、書いたページの新しい版（消したページは入れない。無ければ nil）
+func writtenVersions(plan *writePlan) map[string]int64 {
+	var out map[string]int64
+	for _, w := range plan.pages {
+		if w.removed {
+			continue
+		}
+		if out == nil {
+			out = map[string]int64{}
+		}
+		out[w.id] = w.version
+	}
+	return out
 }
 
 // performOne は、アクション 1 つのバルクの頼み
@@ -67,6 +96,8 @@ type Performed struct {
 	// At は、断られたアクションがバルクの何番目か（0 から。分からなければ無い）
 	At     *int   `json:"-"`
 	Notice string `json:"notice,omitempty"` // AI への知らせ（可変ページの中身をずらして位置が変わったなど）
+	// Versions は、AI のバルクが書いたページの新しい版（ページの id → 版。消したページは入れない。AI が次の書き込みの versions に添える）
+	Versions map[string]int64 `json:"versions,omitempty"`
 }
 
 // Perform はアクションバルクを行い、変わったものを 1 回で書いて知らせる。行い終えた番号（Key）がまた届いたら、行わずに前の結果を返す（ack も送る）。
@@ -100,6 +131,7 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	in.Watched = h.watched()
 	in.WatchedRecords = h.watchedRecords()
 	in.WatchedRecordNotes = h.watchedRecordNotes()
+	in.Versions = h.readVersions(p.Versions)
 	out, err := h.engine.PerformWith(in, hubSource{h})
 	// フォローステップがバックヤードの中に行う事の先のブックか、ブックが新しく置いた参照エントリの指す先を渡していなければ、その行を足して行い直す
 	// （どちらもアクションのあとに決まるので、先には渡せない。1 回ごとに足りない物が減るので、ブックの数で止まる）。足せる行が無ければ断る
@@ -193,6 +225,9 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	h.acts++
 	leaving, leavingRooms := h.leavingParticipants(out.Records)
 	h.applyWrites(plan, out, p, by, act)
+	if by == "ai" {
+		done.Versions = writtenVersions(plan)
+	}
 	h.noteDepartures(leaving, leavingRooms, p) // 消えた参加者を、その会話に伝えるまで覚える（departure.go。知らせの行列の stale より先）
 	// このアクションバルクから出た知らせを、同じ参加者へは 1 回の知らせにまとめて渡せるよう、配る間だけ印を付ける（watch.go の nextWake）
 	h.wakeAct = act

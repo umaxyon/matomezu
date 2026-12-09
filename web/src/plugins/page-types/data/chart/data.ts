@@ -5,7 +5,7 @@
 // 置くときはダイアログを開かずに、データセットを指さないまま置く。指す先と見せ方は編集のダイアログ（data-edit）で選ぶ
 import { z } from "zod"
 import type { ShapeEditArgs } from "../../../../plugin-api"
-import { idRef } from "../../../../plugin-api"
+import { idRef, SHOWN_KINDS } from "../../../../plugin-api"
 import { textProps } from "../../../base"
 import { kit } from "../kit"
 import { captionWidthOf, dataTruncated } from "./areas"
@@ -128,7 +128,12 @@ export type DataProps = z.infer<typeof DataPropsSchema>
 export type DataTextDraft = Pick<DataProps, "caption" | "rule" | "body" | "captionAlign" | "bodyAlign" | "textAt">
 
 // 編集のダイアログ。開いたステージのブックの、ページ page のデータ item の表を書き換える
-export const DATA_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({ id: "data-edit", edits: a => [a.item] })
+export const DATA_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({
+  id: "data-edit",
+  title: "Edit data",
+  content: a => ({ kind: SHOWN_KINDS.item, id: a.item, page: a.page }),
+  edits: a => [a.item],
+})
 
 // 置いたときの大きさと、一番小さい大きさ
 export const DATA_SIZE = { w: 160, h: 96 } as const
