@@ -495,7 +495,6 @@ test("ビルトインプラグインを書く入口（defineBuiltin）は外に�
 test("matomezu/ui が出す名前", () => {
   expect(names(ui)).toEqual([
     "ALIGN_ICONS",
-    "ANNOTATION_ICON",
     "ActionButton",
     "AddArtDialog",
     "AdminCrown",
@@ -694,7 +693,6 @@ test("matomezu/ui が出す名前", () => {
     "belowOf",
     "blockMinimapMarks",
     "controlClass",
-    "defineAnnotationIcon",
     "defineBookmarks",
     "defineCornerStatus",
     "defineLayout",

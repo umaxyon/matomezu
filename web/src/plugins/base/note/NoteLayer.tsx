@@ -388,8 +388,8 @@ function ReadCheckIcon() {
   )
 }
 
-// 伝言の絵（たたんだ伝言と、送信トレイの行に出す）
-export function NoteIcon() {
+// 伝言の絵
+function NoteIcon() {
   return (
     <svg viewBox="0 0 16 16" aria-hidden="true">
       <path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" />
