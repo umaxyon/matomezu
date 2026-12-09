@@ -1,4 +1,5 @@
-// 色を選ぶ入力Form: 今の色の丸いボタン（「なし」のときは、テーマに任せている印に縁を点線にする）。押すと下に色を選ぶポップアップを出す（Figma の形）:
+// 色を選ぶ入力Form: 今の色の丸いボタン（「なし」のときは、テーマに任せている印に縁を点線にする）。icon を渡せば、丸の代わりに、その絵と下に今の色の帯を並べたボタン（「なし」の帯は点線の枠）。
+// 押すと下に色を選ぶポップアップを出す（Figma の形）:
 //   上: 見本（代表色など、使う側が渡す）と「なし」（none を渡したときだけ）。押すとその色になる
 //   中: 四角（横が濃さ、縦が明るさ）と、色合いのスライダー、灰色のスライダー（どの色合いでも灰色を選べる）
 //   下: 値のテキストForm（#rrggbb。Enter かテキストFormを離れたら決める。読めない値なら元に戻す）
@@ -9,6 +10,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
+  type ReactNode,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -41,6 +43,7 @@ export function ColorPicker({
   palette,
   none,
   swatchesOnly = false,
+  icon,
   disabled,
   onChange,
 }: {
@@ -50,6 +53,7 @@ export function ColorPicker({
   palette: readonly Swatch[]
   none?: string // 「なし」のときの見た目の色（#rrggbb）。渡さなければ「なし」を選べない
   swatchesOnly?: boolean // 見本（と「なし」）だけから選ぶ
+  icon?: ReactNode // ボタンの絵（無ければ今の色の丸）
   disabled?: boolean
   onChange: (value: string | typeof NO_COLOR) => void
 }) {
@@ -65,15 +69,23 @@ export function ColorPicker({
         ref={button}
         id={id}
         type="button"
-        className={styles.button}
+        className={icon === undefined ? styles.button : styles.iconButton}
         aria-label={label}
+        title={icon === undefined ? undefined : label}
         aria-haspopup="dialog"
         aria-expanded={open}
         data-none={value === NO_COLOR && none !== undefined}
         disabled={disabled}
         style={{ "--color": shown } as CSSProperties}
         onClick={() => setOpen(o => !o)}
-      />
+      >
+        {icon !== undefined && (
+          <>
+            {icon}
+            <span className={styles.strip} />
+          </>
+        )}
+      </button>
       {open && button.current && (
         <Popup
           opener={button.current}

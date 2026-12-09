@@ -18,6 +18,10 @@ describe("スタンドの置き場所", () => {
   test("アンカーの下に、左端をそろえて少し離して立てる", () => {
     expect(standAt({ x: 50, y: 50, w: 80, h: 30 }, size, area, "below")).toEqual({ x: 50, y: 86 })
   })
+  test("右の端をそろえる（end）と、アンカーの右の端にスタンドの右の端を合わせ、左の端からはみ出すなら範囲の中へ寄せる", () => {
+    expect(standAt({ x: 150, y: 100, w: 80, h: 30 }, size, area, "above", "opposite", "end")).toEqual({ x: 130, y: 54 })
+    expect(standAt({ x: 10, y: 100, w: 40, h: 30 }, size, area, "above", "opposite", "end")).toEqual({ x: 4, y: 54 })
+  })
   test("下に入らなければ上に回す", () => {
     expect(standAt({ x: 50, y: 250, w: 80, h: 30 }, size, area, "below")).toEqual({ x: 50, y: 204 })
   })

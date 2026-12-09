@@ -384,6 +384,37 @@ test.describe("スライドの操作", () => {
     await expect(items(page)).toHaveCount(0)
   })
 
+  test("選んだ文字枠のバーは枠のすぐ上に右の端をそろえて立ち、書き直している間は文字のバーだけが出る。文字のバーを押しても書き続けられる", async ({
+    page,
+  }) => {
+    await openFirstBook(page)
+    await putTextAt(page, 200, 200)
+    await page.keyboard.type("ab")
+    await page.mouse.click(1, 1)
+    const item = items(page).first()
+    const box = (await item.boundingBox())!
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    const bar = page.locator("[data-bar]")
+    const b = (await bar.boundingBox())!
+    expect(Math.abs(b.x + b.width - (box.x + box.width))).toBeLessThan(3)
+    expect(box.y - (b.y + b.height)).toBeGreaterThanOrEqual(0)
+    expect(box.y - (b.y + b.height)).toBeLessThan(12)
+    await expect(bar.getByRole("button", { name: "文字色" })).toBeVisible()
+    // 書き直す: 描画シェイプの枠・つまみ・バーは消え、文字のバーだけ
+    await item.dblclick()
+    const editor = page.getByRole("textbox", { name: "文字枠", includeHidden: true })
+    await expect(editor).toBeFocused()
+    await expect(bar).toHaveCount(0)
+    await expect(page.locator("[data-grip]")).toHaveCount(0)
+    const textBar = page.getByRole("toolbar", { name: "文字の装飾" })
+    await expect(textBar).toBeVisible()
+    await textBar.getByRole("button", { name: "太字" }).click()
+    await expect(editor).toBeFocused()
+    await page.keyboard.type("c")
+    await page.mouse.click(1, 1)
+    await expect(item).toHaveText("abc")
+  })
+
   test("書き直しの途中でブックがロックされると、書いた字を捨てて書き直しを終え、トーストで 1 回知らせる", async ({
     page,
   }) => {

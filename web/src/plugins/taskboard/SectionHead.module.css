@@ -1,0 +1,13 @@
+/* 下に線を引いた小見出し: 名前を左に、aside を右に */
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--skin-border);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--skin-text-muted);
+}
