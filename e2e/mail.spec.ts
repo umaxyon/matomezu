@@ -10,7 +10,16 @@ import { addBox, items } from "./helpers/paper"
 import { fromMenu, menuOf, menuTrigger, pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks } from "./helpers/stored"
 import { dragSelect } from "./helpers/text-drag"
-import { CONTROL_CENTER_URL, openFirstBook, stagesUrl, urlPlace, urlStages } from "./helpers/url"
+import {
+  BOOK_SCREEN_DEF,
+  CONTROL_CENTER_SCREEN_DEF,
+  CONTROL_CENTER_URL,
+  openFirstBook,
+  stagesUrl,
+  urlCurrentScreen,
+  urlPlace,
+  urlStages,
+} from "./helpers/url"
 
 // 郵便箱の画面の受信トレイの行
 const rows = (page: Page) => mailboxPane(page).getByRole("listitem")
@@ -697,4 +706,39 @@ test("問いをサブミットすると、そのステージを覆って ✓「�
   const dialog = page.getByRole("dialog", { name: "「配置の相談」" })
   await expect(dialog.getByText("一覧の列はどちらに？")).toBeVisible()
   await expect(dialog.getByText("左の上")).toBeVisible()
+})
+
+test("✓「回答済み」の［閉じる］は、ステージを分けていればそのステージを閉じ、分けていなければブックスクリーンを閉じる", async ({
+  page,
+}) => {
+  await ready(page)
+  const answer = async (url: string) => {
+    const asked = await aiPerform(page, {
+      action: "@matomezu/question:question-ask",
+      args: { title: "配置の相談", questions: [{ title: "配置", question: "一覧の列はどちらに？" }] },
+    })
+    expect(asked, JSON.stringify(asked)).toMatchObject({ ok: true })
+    const { book, binder, pages } = await fullIds(
+      page,
+      asked.result as { book: string; binder: string; pages: string[] },
+    )
+    const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } })
+    expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
+    await page.goto(url.replace("BOOK", book).replace("PAGE", pages[0] ?? ""))
+    await page.getByRole("textbox", { name: "ほかの答え・補足" }).fill("左の上")
+    await page.getByRole("button", { name: "次へ" }).click()
+    await page.getByRole("button", { name: "サブミット" }).click()
+    await expect(page.getByText("回答済み", { exact: true })).toBeVisible()
+    await page.getByRole("button", { name: "閉じる", exact: true }).click()
+    await expect(page.getByText("回答済み", { exact: true })).toHaveCount(0)
+  }
+
+  // 分けていれば、答えたステージだけを閉じ、ブックスクリーンは残る
+  await answer(stagesUrl([{ book: "BOOK", page: "PAGE" }, { book: null }]))
+  await expect.poll(() => urlStages(page).length).toBe(1)
+  expect(urlCurrentScreen(page)).toBe(BOOK_SCREEN_DEF)
+
+  // 分けていなければ、ブックスクリーンを閉じ、後ろのコントロールセンターへ戻る
+  await answer(stagesUrl([{ book: "BOOK", page: "PAGE" }]))
+  await expect.poll(() => urlCurrentScreen(page)).toBe(CONTROL_CENTER_SCREEN_DEF)
 })
