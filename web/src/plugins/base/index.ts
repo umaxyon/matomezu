@@ -785,6 +785,7 @@ export {
   FULL_WIDTH,
   graphemes,
   headWidth,
+  joinedRich,
   type LaidBlock,
   type LineHead,
   mayHaveEmoji,

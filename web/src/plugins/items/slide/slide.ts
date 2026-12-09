@@ -15,6 +15,15 @@ import {
   type OutlineForm,
   outlineMinimapMark,
 } from "../../base"
+import {
+  ARROW_HEADS,
+  arrowFitLength,
+  arrowFontSize,
+  arrowOutline,
+  arrowTextArea,
+  arrowTextCut,
+  BLOCK_ARROW_SIZE,
+} from "./block-arrow"
 import { kit } from "./kit"
 import { fractionIn, movedPoint, pointsOnPaper } from "./rect"
 import {
@@ -168,6 +177,24 @@ export const CalloutProps = z.strictObject({
       "Whether the tail's tip stays on the paper when the body moves. Without it, false: the tip moves with the body",
     ),
   ...FRAME,
+})
+
+// 矢印: 字は 1 行で胴の中に書き、字の大きさは高さで決まる。塗り・枠・字の色は文字枠の箱と同じ
+export const BlockArrowProps = z.strictObject({
+  text: bodyText().describe(
+    "One line inside the shaft; the text size follows the height. What does not fit is cut with … (widen the arrow to show it all)",
+  ),
+  color: ColorSchema.optional().describe("Text color. Without it, the text color of the theme"),
+  ...FIGURE_PAINT,
+  heads: z
+    .enum(ARROW_HEADS)
+    .optional()
+    .describe(
+      "Which ends have an arrowhead: tip (the end the direction points to), base (the other end), or both. Without it, tip",
+    ),
+  rotation: FRAME.rotation.describe(
+    "The arrow's direction in degrees, clockwise: 0 points right, 90 down, 180 left. The text turns with the arrow. Without it, 0",
+  ),
 })
 
 export const FreeLineProps = z.strictObject({
@@ -334,7 +361,35 @@ export const RECTANGLE = kit.defineShape({
   minimap: (_, r): MinimapMark[] => [{ kind: "rect", x: r.x, y: r.y, w: r.w, h: r.h }],
 })
 
-export const SLIDE_ITEMS = [TEXT_FRAME, CALLOUT, FREE_LINE, STRAIGHT_LINE, ELLIPSE, RECTANGLE] as const
+// 矢印: 枠は矢印全体（幅＝長さ、高さ＝矢じりの幅）。長さを書かずに置けば字に合わせる。線とはつながらない
+export const BLOCK_ARROW = kit.defineShape({
+  id: "slide-block-arrow",
+  kind: "shape",
+  version: 1,
+  title: "Block arrow",
+  capabilities: DRAWING_CAPABILITIES,
+  toolbox: true,
+  props: BlockArrowProps,
+  tokens: [],
+  size: BLOCK_ARROW_SIZE,
+  min: { w: MIN_SIZE * 3, h: MIN_SIZE * 2 },
+  sizeOf: item => {
+    const h = item.h ?? BLOCK_ARROW_SIZE.h
+    return { w: item.w ?? arrowFitLength(item.props.text, h, item.props.heads), h }
+  },
+  truncatedOf: (item, size) =>
+    arrowTextCut(item.props.text, size, item.props.heads)
+      ? { parts: ["text"], w: arrowFitLength(item.props.text, size.h, item.props.heads) }
+      : NOT_TRUNCATED,
+  minimap: (item, r): MinimapMark[] => [outlineMinimapMark(arrowOutline(r, item.props.heads), r)],
+  labelOf: item => item.props.text,
+  search: {
+    piecesOf: item => [{ piece: "text", text: item.props.text, marks: "rich-heads" as const }],
+    props: ["text"],
+  },
+})
+
+export const SLIDE_ITEMS = [TEXT_FRAME, CALLOUT, FREE_LINE, STRAIGHT_LINE, ELLIPSE, RECTANGLE, BLOCK_ARROW] as const
 
 // 線の点と項目の変換の表: 直線は両端（from・to）、自由な線はすべての点（points）。線でないアイテムは行が無い
 interface LinePointRule {
@@ -359,7 +414,7 @@ const LINE_POINT_RULES: Readonly<Record<string, LinePointRule>> = {
 const tailOf = (props: Readonly<Record<string, unknown>>): FractionPoint =>
   (props.tail as FractionPoint | undefined) ?? CALLOUT_TAIL
 
-// 字を書くアイテム（文字枠と吹き出し）の表。置いてすぐ字を打ち、ダブルクリックで書き換え、角のつまみで字の大きさも変わる。
+// 枠を字に寄せて書くアイテム（文字枠と吹き出し）の表。置いてすぐ字を打ち、ダブルクリックで書き換え、角のつまみで字の大きさも変わる。
 // look は字の置き方、tail は書き換えている間も描く尾の先（吹き出し）、title は書き換えの入力Form の名前
 export interface TextItemRule {
   look(props: Readonly<Record<string, unknown>>): TextLook
@@ -377,7 +432,28 @@ const TEXT_ITEM_RULES: Readonly<Record<string, TextItemRule>> = {
 export const NOT_TEXT_ITEM = "not-text-item"
 export const textItemRuleOf = (kind: string): TextItemRule | typeof NOT_TEXT_ITEM =>
   TEXT_ITEM_RULES[kind] ?? NOT_TEXT_ITEM
-export const writesText = (kind: string): boolean => kind in TEXT_ITEM_RULES
+
+// 胴の中に 1 行の字を書くアイテム（矢印）の表。置いてすぐ字を打ち、ダブルクリックで書き換える。枠は字で変わらず、字の大きさは枠の大きさで決まる。
+// area は項目 props と大きさ size の枠の中の字の置き場、fontSize は字の大きさ、title は書き換えの入力Form の名前
+export interface LineTextRule {
+  area(props: Readonly<Record<string, unknown>>, size: Size): Rect
+  fontSize(size: Size): number
+  title: "Block arrow"
+}
+const LINE_TEXT_RULES: Readonly<Record<string, LineTextRule>> = {
+  [BLOCK_ARROW.id]: {
+    area: (props, size) => arrowTextArea(size, (props as z.output<typeof BlockArrowProps>).heads),
+    fontSize: size => arrowFontSize(size.h),
+    title: "Block arrow",
+  },
+}
+export const lineTextRuleOf = (kind: string): LineTextRule | typeof NOT_TEXT_ITEM =>
+  LINE_TEXT_RULES[kind] ?? NOT_TEXT_ITEM
+
+// 字を書くアイテム: 置いてすぐ字を打ち、ダブルクリックで書き換え、空の字で置く
+export const writesText = (kind: string): boolean => kind in TEXT_ITEM_RULES || kind in LINE_TEXT_RULES
+// 角のつまみで、枠と一緒に字の大きさも変わるアイテム（文字枠・吹き出し）
+export const scalesText = (kind: string): boolean => kind in TEXT_ITEM_RULES
 
 // つまみの点 index を紙の上の点 to へ動かしたときの、枠・角度と枠の中の割合の点（min は枠の幅・高さの下限）
 export type Reframe = (
@@ -403,26 +479,56 @@ export const AXIS_ENDS: readonly FractionPoint[] = [
   { x: 0, y: 0.5 },
   { x: 1, y: 0.5 },
 ]
-// 根元か先を動かすと、もう一方の端を紙に留めて、2 点を結ぶ向きに枠を回し、幅を 2 点の間の長さにする（高さはそのまま。幅は min で止める）
-export const ALONG_AXIS: Reframe = (frame, _points, index, to, min) => {
-  const [base, tip] = pointsOnPaper(frame.rect, frame.rotation, AXIS_ENDS)
-  const fixed = (index === 0 ? tip : base) ?? to
-  const [from, end] = index === 0 ? [to, fixed] : [fixed, to]
-  const angle = Math.atan2(end.y - from.y, end.x - from.x)
-  const length = Math.max(Math.hypot(end.x - from.x, end.y - from.y), min)
-  // 留めた端から、長さの半分だけ向きに沿って戻った所が真ん中
-  const sign = index === 0 ? -1 : 1
+// 紙の上の 2 点（根元 from・先 to）を左右の辺の真ん中に置く、高さ h の枠と角度（0〜360 度）。幅は 2 点の間の長さで、min で止める（止めたら fixed の端を留める）
+function frameAlong(
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  h: number,
+  min: number,
+  fixed: "from" | "to" = "from",
+): PaperFrame {
+  const angle = Math.atan2(to.y - from.y, to.x - from.x)
+  const length = Math.max(Math.hypot(to.x - from.x, to.y - from.y), min)
+  // 留めた端から、長さの半分だけ向きに沿って進んだ（先を留めたなら戻った）所が真ん中
+  const kept = fixed === "from" ? from : to
+  const sign = fixed === "from" ? 1 : -1
   const center = {
-    x: fixed.x + (sign * Math.cos(angle) * length) / 2,
-    y: fixed.y + (sign * Math.sin(angle) * length) / 2,
+    x: kept.x + (sign * Math.cos(angle) * length) / 2,
+    y: kept.y + (sign * Math.sin(angle) * length) / 2,
   }
-  const h = frame.rect.h
   const degrees = Math.round((((angle * 180) / Math.PI + 360) % 360) * 100) / 100
   return {
     rect: { x: center.x - length / 2, y: center.y - h / 2, w: length, h },
     rotation: degrees === 360 ? 0 : degrees,
-    points: [...AXIS_ENDS],
   }
+}
+// 根元か先を動かすと、もう一方の端を紙に留めて、2 点を結ぶ向きに枠を回し、幅を 2 点の間の長さにする（高さはそのまま。幅は min で止める）
+export const ALONG_AXIS: Reframe = (frame, _points, index, to, min) => {
+  const [base, tip] = pointsOnPaper(frame.rect, frame.rotation, AXIS_ENDS)
+  const moved =
+    index === 0
+      ? frameAlong(to, tip ?? to, frame.rect.h, min, "to")
+      : frameAlong(base ?? to, to, frame.rect.h, min, "from")
+  return { ...moved, points: [...AXIS_ENDS] }
+}
+
+// 根元から先へ引いて置くアイテム（矢印）の、押しただけで置く大きさ（右向き）。引いて置けば、引いた 2 点を根元と先にし、高さはこの大きさ
+const PLACED_ALONG: Readonly<Record<string, Size>> = {
+  [BLOCK_ARROW.id]: BLOCK_ARROW_SIZE,
+}
+export const NOT_PLACED_ALONG = "not-placed-along"
+// kind を、紙の上の点 from から to へ引いて置く枠と角度（moved でなければ from を左上に右向き）。引いて置くアイテムでなければ NOT_PLACED_ALONG
+export function placedAlong(
+  kind: string,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  moved: boolean,
+  min: number,
+): PaperFrame | typeof NOT_PLACED_ALONG {
+  const size = PLACED_ALONG[kind]
+  if (!size) return NOT_PLACED_ALONG
+  if (!moved) return { rect: { x: from.x, y: from.y, w: size.w, h: size.h }, rotation: 0 }
+  return frameAlong(from, to, size.h, min)
 }
 
 // 選んだときにつまみを出す項目の点（枠の中の割合）の表。moved は動かした点の項目、reframe は点を動かしたときの枠の出し直し
@@ -447,6 +553,8 @@ const HANDLE_POINT_RULES: Readonly<Record<string, HandlePointRule>> = {
     moved: ([tip = CALLOUT_TAIL]) => ({ tail: { x: keepTail(tip.x, HANDLE_RANGE), y: keepTail(tip.y, HANDLE_RANGE) } }),
     reframe: KEEP_FRAME,
   },
+  // 矢印の根元と先: 動かすと、枠を回して伸ばす（項目は変えない）
+  [BLOCK_ARROW.id]: { of: () => AXIS_ENDS, moved: () => ({}), reframe: ALONG_AXIS },
 }
 export function handlePointsOf(
   kind: string,
@@ -503,21 +611,26 @@ const sameFrame = (a: PaperFrame, b: PaperFrame) =>
   a.rect.w === b.rect.w &&
   a.rect.h === b.rect.h
 
-// 選んだときの出し方の表: grips は枠のつまみ（frame: 8 つ・none: 出さずに点で形を変える）、angle はバーの角度（number: 数字で入れる・level: 水平に戻す）、
-// squarable は Ctrl（Mac は Command）で、置くときと角のつまみを引くときに縦横をそろえる（正円・正方形）。行の無い種類は、枠のつまみ 8 つと「水平に戻す」
+// 選んだときの出し方の表: grips は枠のつまみ（frame: 8 つ・height: 上下の辺だけで、真ん中の線を留めて両側に広げる・none: 出さずに点で形を変える）、
+// angle はバーの角度（number: 数字で入れる・level: 水平に戻す）、turnGrip は回すつまみを出すか（回せる物だけ）、
+// squarable は Ctrl（Mac は Command）で、置くときと角のつまみを引くときに縦横をそろえる（正円・正方形）。行の無い種類は、枠のつまみ 8 つ・「水平に戻す」・回すつまみ
 export interface SelectionRule {
-  grips: "frame" | "none"
+  grips: "frame" | "height" | "none"
   angle: "number" | "level"
+  turnGrip: boolean
   squarable: boolean
 }
-const FRAME_SELECTION: SelectionRule = { grips: "frame", angle: "level", squarable: false }
-const LINE_SELECTION: SelectionRule = { grips: "none", angle: "number", squarable: false }
+const FRAME_SELECTION: SelectionRule = { grips: "frame", angle: "level", turnGrip: true, squarable: false }
+const LINE_SELECTION: SelectionRule = { grips: "none", angle: "number", turnGrip: true, squarable: false }
+// 矢印は根元と先で回すので、回すつまみは出さない
+const ARROW_SELECTION: SelectionRule = { grips: "height", angle: "number", turnGrip: false, squarable: false }
 const SQUARABLE_SELECTION: SelectionRule = { ...FRAME_SELECTION, squarable: true }
 const SELECTION_RULES: Readonly<Record<string, SelectionRule>> = {
   [FREE_LINE.id]: LINE_SELECTION,
   [STRAIGHT_LINE.id]: LINE_SELECTION,
   [ELLIPSE.id]: SQUARABLE_SELECTION,
   [RECTANGLE.id]: SQUARABLE_SELECTION,
+  [BLOCK_ARROW.id]: ARROW_SELECTION,
 }
 export const selectionRuleOf = (kind: string): SelectionRule => SELECTION_RULES[kind] ?? FRAME_SELECTION
 export const squarable = (kind: string): boolean => selectionRuleOf(kind).squarable

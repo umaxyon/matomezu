@@ -47,6 +47,7 @@ export {
   clampRich,
   EMPTY_LINE,
   headWidth,
+  joinedRich,
   type LineHead,
   NEWLINE_MARK,
   PLAIN_HEAD,

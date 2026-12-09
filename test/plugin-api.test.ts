@@ -314,6 +314,7 @@ test("matomezu が出す名前", () => {
     "itemSize",
     "itemsSearch",
     "joinMessages",
+    "joinedRich",
     "keepApart",
     "lastAnchor",
     "latestSheet",

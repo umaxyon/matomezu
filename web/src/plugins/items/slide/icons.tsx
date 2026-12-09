@@ -36,6 +36,12 @@ export const RECTANGLE_ICON = (
   </svg>
 )
 
+export const BLOCK_ARROW_ICON = (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M3 9.5h10V5.5l8 6.5-8 6.5v-4H3z" />
+  </svg>
+)
+
 // 揃える・同じ間隔で並べるのアイコン（線は揃える所、四角は揃える物）
 const alignIcon = (line: string, boxes: string) => (
   <svg viewBox="0 0 24 24" aria-hidden="true">

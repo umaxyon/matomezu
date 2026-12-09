@@ -45,8 +45,9 @@ export function cornersOf(f: Rect, rotation: number): readonly Point[] {
   })
 }
 
-// 角をつかんだときに揃える形: square は正方形（長い方に揃える）、ratio は元の枠の縦横の比（大きく変わった方に揃える）
-export type Keep = "free" | "square" | "ratio"
+// 角をつかんだときに揃える形: square は正方形（長い方に揃える）、ratio は元の枠の縦横の比（大きく変わった方に揃える）。
+// across は、上下の辺をつかんだとき、反対の辺も同じだけ動かして真ん中の線を留める（矢印の太さ）
+export type Keep = "free" | "square" | "ratio" | "across"
 
 // grip をつかんで、紙の上で by だけ引いたあとの枠。min は幅・高さの下限（数なら幅も高さも同じ下限）。keep は、角をつかんだときに揃える形
 export function resizedRect(
@@ -66,17 +67,24 @@ export function resizedRect(
   let r = f.w + (grip.right ? d.x : 0)
   let t = grip.top ? d.y : 0
   let b = f.h + (grip.bottom ? d.y : 0)
-  // 下限より小さくならないよう、つかんだ辺を止める
+  if (keep === "across") {
+    if (grip.top) b = f.h - d.y
+    if (grip.bottom) t = -d.y
+  }
+  // 下限より小さくならないよう、つかんだ辺を止める（真ん中の線を留めるなら、両方の辺を止める）
   if (r - l < minW) {
     if (grip.left) l = r - minW
     else r = l + minW
   }
   if (b - t < minH) {
-    if (grip.top) t = b - minH
+    if (keep === "across") {
+      t = (f.h - minH) / 2
+      b = t + minH
+    } else if (grip.top) t = b - minH
     else b = t + minH
   }
   // 角をつかんで揃えるなら、正方形は縦横の長い方に、比は大きく変わった方の倍率に揃える（つかんだ角の反対側の角を動かさない）
-  if (keep !== "free" && horizontal && vertical) {
+  if ((keep === "square" || keep === "ratio") && horizontal && vertical) {
     const scale = Math.max((r - l) / f.w, (b - t) / f.h)
     const side = Math.max(r - l, b - t)
     const w = keep === "square" ? side : f.w * scale
