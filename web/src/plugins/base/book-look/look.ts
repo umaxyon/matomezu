@@ -9,7 +9,6 @@ import type { TokenDef } from "../../../core/def/theme"
 import { splitId } from "../../../core/names"
 import type { Page } from "../../../core/schema/book"
 import type { Shades } from "../../../core/theme"
-import { ART_TOKENS, isArt } from "../art/art"
 import { settingValue } from "../book-settings"
 import { kit } from "../kit"
 import { themeFits, themesFor } from "./theme-types"
@@ -61,8 +60,14 @@ export function pageTokens(catalog: CoreCatalog, page: Pick<Page, "type">): Reco
   return paper === NOT_SET ? values : { ...values, paper: shades(paper) }
 }
 
+// 定義 def が名指したテーマキー（borrowedTokens）の宣言（機能台帳に無い id は除く。台帳アセンブルが断る）
+export const borrowedTokenDefs = (
+  catalog: Pick<CoreCatalog, "tokens">,
+  def: { borrowedTokens?: readonly string[] },
+): TokenDef[] => (def.borrowedTokens ?? []).flatMap(id => catalog.tokens.get(id) ?? [])
+
 // ページのタイプ type のブックを描くのに使うテーマキーの宣言: タイプのテーマキーと、タイプが置けるアイテム（allowed）のテーマキー、
-// そのアイテムの持ち主のプラグインが持つテーマキー（いくつものアイテムが共に使うもの）、シェイプが置けるなら base のシェイプのテーマキー（ART_TOKENS）。同じ id は 1 つにまとめる
+// そのアイテムの持ち主のプラグインが持つテーマキー（いくつものアイテムが共に使うもの）、タイプとそのアイテムが名指したテーマキー（borrowedTokens）。同じ id は 1 つにまとめる
 export function tokenDefsOf(catalog: CoreCatalog, type: PageTypeDef): TokenDef[] {
   const items = placeableOf(type).flatMap(id => catalog.items.get(id) ?? [])
   const owners = new Set(items.map(i => splitId(i.id).owner))
@@ -70,7 +75,7 @@ export function tokenDefsOf(catalog: CoreCatalog, type: PageTypeDef): TokenDef[]
     ...type.tokens,
     ...items.flatMap(i => i.tokens),
     ...[...catalog.tokens.values()].filter(t => owners.has(splitId(t.id).owner)),
-    ...(items.some(isArt) ? ART_TOKENS : []),
+    ...[type, ...items].flatMap(d => borrowedTokenDefs(catalog, d)),
   ]
   return [...new Map(defs.map(d => [d.id, d])).values()]
 }

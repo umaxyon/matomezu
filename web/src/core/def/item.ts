@@ -16,6 +16,8 @@ interface ItemBase<Tt extends string = MessageKey> {
   capabilities: readonly Capability[]
   props: z.ZodType // 置いたアイテムが持つ項目の形
   tokens: readonly TokenDef[] // 描くのに使うテーマキー
+  // ほかのプラグインが持つテーマキー（kit.plugin の tokens）の id。名指して、自分のテーマキーと同じに使う（core/token-scope.ts）
+  borrowedTokens?: readonly string[]
 }
 
 // 置いた形のデータ（外枠の id・左上・大きさ・子の形と、項目 props と中身のフィールド）

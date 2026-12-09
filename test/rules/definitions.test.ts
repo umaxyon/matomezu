@@ -2,6 +2,8 @@
 import { expect, test } from "bun:test"
 import { existsSync, readFileSync } from "node:fs"
 import { basename, join } from "node:path"
+import { MARKDOWN_DOCUMENT_TOKENS } from "../../web/src/plugins/base"
+import { ART_TOKENS } from "../../web/src/plugins/base/art"
 import {
   ADDED,
   added,
@@ -167,7 +169,7 @@ test("base のテーマは、ほかのプラグインのテーマキーを名指
       expect({ theme: t.id, owner: splitId(key).owner }).toEqual({ theme: t.id, owner: BASE })
 })
 
-test("ビルトインプラグインと画面の CSS とビューが書いた --theme-… は土台のテーマキー、var(--…) は自分のテーマキーか自分で置く変数", async () => {
+test("ビルトインプラグインと画面の CSS とビューが書いた --theme-… は土台のテーマキー、var(--…) は自分が宣言したか名指したテーマキーか自分で置く変数", async () => {
   const { BUILTIN_PARTS } = await import("../support")
   const { PALETTE } = await import("../../web/src/core/color")
   const { THEME_TOKENS, tokenVarName } = await import("../../web/src/core/def/theme")
@@ -182,6 +184,12 @@ test("ビルトインプラグインと画面の CSS とビューが書いた --
     const dir = tokenOwnerDir(t.id)
     own.set(dir, (own.get(dir) ?? new Set()).add(`--${t.id.split(":")[1]}`))
   }
+  // アイテムとタイプが名指したテーマキー（borrowedTokens）も、そのプラグインのフォルダの自分のテーマキー
+  for (const d of [...BUILTIN_PARTS.pageTypes, ...BUILTIN_PARTS.items])
+    for (const id of d.borrowedTokens ?? []) {
+      const dir = tokenOwnerDir(d.id)
+      own.set(dir, (own.get(dir) ?? new Set()).add(`--${id.split(":")[1]}`))
+    }
   const inView = (rel: string) => rel.startsWith("plugins/") || rel.startsWith("ui/")
   const files = [
     ...sources.filter(f => inView(f.rel)),
@@ -216,16 +224,20 @@ test("ビルトインプラグインと画面の CSS とビューが書いた --
   expect(unknown).toEqual([])
 })
 
-// テーマキーの持ち主のビルトインプラグインのフォルダ（web/src から見た、アイテムかブックのプラグイン。base のテーマキーは、名前の頭の機能のフォルダ: art-fill なら plugins/base/art）。
+// base のテーマキーを宣言した機能のフォルダ（web/src から見た）。base にテーマキーを足したら、ここに足す
+const BASE_TOKEN_DIRS: ReadonlyMap<string, string> = new Map([
+  ...ART_TOKENS.map(t => [t.id, "plugins/base/art"] as const),
+  ...MARKDOWN_DOCUMENT_TOKENS.map(t => [t.id, "plugins/base/markdown"] as const),
+])
+
+// テーマキーの持ち主のビルトインプラグインのフォルダ（web/src から見た、アイテムかブックのプラグイン。base のテーマキーは BASE_TOKEN_DIRS）。
 // 知らない持ち主なら落とす（見張る範囲から黙って抜けないように）
 const tokenOwnerDir = (id: string) => {
-  const [owner, short] = id.split(":") as [string, string]
-  const name = owner.replace(/^@matomezu\//, "")
-  const dirs =
+  const name = id.split(":")[0]!.replace(/^@matomezu\//, "")
+  const dir =
     name === "base"
-      ? [`plugins/base/${short.split("-")[0]}`]
-      : ["items", "page-types"].map(kind => `plugins/${kind}/${name}`)
-  const dir = dirs.find(d => existsSync(join(SRC, d)))
-  if (!dir) throw new Error(`テーマキーの持ち主のフォルダが無い: ${id}`)
+      ? BASE_TOKEN_DIRS.get(id)
+      : ["items", "page-types"].map(kind => `plugins/${kind}/${name}`).find(d => existsSync(join(SRC, d)))
+  if (!dir) throw new Error(`テーマキーの持ち主のフォルダが無い: ${id}（base のテーマキーなら BASE_TOKEN_DIRS に足す）`)
   return `${dir}/`
 }

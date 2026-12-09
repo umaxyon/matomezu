@@ -97,3 +97,36 @@ export const drawingArt: ItemOn<"@matomezu/drawing:drawing"> = "@matomezu/art:sh
 export const flowchartArt: ItemOn<"@matomezu/flowchart:flowchart"> = "@matomezu/art:shape-cat"
 // @ts-expect-error 図面は描画シェイプ（slide の文字）を選んでいない
 export const drawingRow: ItemOn<"@matomezu/drawing:drawing"> = "@matomezu/slide:slide-text"
+
+// ほかのプラグインが持つテーマキーを名指す（borrowedTokens）: 台帳アセンブルが確かめる。追加プラグイン @ex/pic の形で試す
+const exItem = (id: string, more: Pick<Partial<ItemDef>, "borrowedTokens" | "tokens">): ItemDef =>
+  ({
+    ...(BUILTIN_PARTS.items.find(i => i.id === CAT) as ItemDef),
+    id,
+    borrowedTokens: [],
+    tokens: [],
+    ...more,
+  }) as ItemDef
+const withItems = (...items: ItemDef[]) => problemsOf({ ...BUILTIN_PARTS, items: [...BUILTIN_PARTS.items, ...items] })
+const ITEM_TOKEN = (BUILTIN_PARTS.items.find(i => i.tokens.length > 0) as ItemDef).tokens[0]?.id as string
+
+test("名指せるのはプラグインが持つテーマキーだけ（E157）、自分のプラグインの物は名指さない（E158）", () => {
+  expect(withItems(exItem("@ex/pic:a", { borrowedTokens: ["@matomezu/base:art-fill"] }))).toEqual([])
+  expect(withItems(exItem("@ex/pic:a", { borrowedTokens: ["@matomezu/base:nothing"] }))).toEqual(["E157"])
+  // アイテムが宣言したテーマキーは、プラグインが持つ物でない
+  expect(withItems(exItem("@ex/pic:a", { borrowedTokens: [ITEM_TOKEN] }))).toEqual(["E157"])
+  const parts = { ...BUILTIN_PARTS, tokens: [...BUILTIN_PARTS.tokens, { id: "@ex/pic:ink", value: "#000" }] }
+  expect(
+    problemsOf({ ...parts, items: [...parts.items, exItem("@ex/pic:a", { borrowedTokens: ["@ex/pic:ink"] })] }),
+  ).toEqual(["E158"])
+})
+
+test("名指したテーマキーの短い名前は、同じプラグインのテーマキーとも、同じプラグインのほかの定義が名指した別の物ともぶつけない（E159）", () => {
+  const borrows = exItem("@ex/pic:a", { borrowedTokens: ["@matomezu/base:art-fill"] })
+  // 同じプラグインのほかのアイテムが、同じ短い名前を宣言している
+  expect(withItems(borrows, exItem("@ex/pic:b", { tokens: [{ id: "@ex/pic:art-fill", value: "#000" }] }))).toEqual([
+    "E159",
+  ])
+  // 同じ id を名指すのはぶつからない
+  expect(withItems(borrows, exItem("@ex/pic:b", { borrowedTokens: ["@matomezu/base:art-fill"] }))).toEqual([])
+})
