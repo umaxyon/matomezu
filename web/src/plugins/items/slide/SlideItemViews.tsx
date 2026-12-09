@@ -8,7 +8,7 @@ import type { ItemViewProps } from "../../../plugin-api/ui"
 import { colorPaint, themeVar } from "../../base"
 import { OneLineText, OutlineShape, RichText } from "../../base/ui"
 import { arrowFontSize, arrowOutline, arrowTextArea } from "./block-arrow"
-import { calloutTail } from "./callout-tail"
+import { calloutTail, tailMaskRegion } from "./callout-tail"
 import {
   type BlockArrowProps,
   CALLOUT_TAIL,
@@ -134,16 +134,16 @@ export function TextBoxShape({
       </svg>
     )
   const polygon = tailPoints.map(p => `${p.x},${p.y}`).join(" ")
-  const far = { x: -size.w * 3, y: -size.h * 3, width: size.w * 7, height: size.h * 7 }
+  const region = tailMaskRegion(size, tailPoints, paints.strokeWidth)
   return (
     <svg width={size.w} height={size.h} style={{ ...BACKDROP, overflow: "visible" }} aria-hidden="true">
       <defs>
-        <mask id={`${id}-body`} maskUnits="userSpaceOnUse" {...far}>
-          <rect {...far} fill="white" />
+        <mask id={`${id}-body`} maskUnits="userSpaceOnUse" {...region}>
+          <rect {...region} fill="white" />
           <polygon points={polygon} fill="black" />
         </mask>
-        <mask id={`${id}-tail`} maskUnits="userSpaceOnUse" {...far}>
-          <rect {...far} fill="white" />
+        <mask id={`${id}-tail`} maskUnits="userSpaceOnUse" {...region}>
+          <rect {...region} fill="white" />
           <g transform={`translate(${inset} ${inset})`} fill="black">
             {body}
           </g>
