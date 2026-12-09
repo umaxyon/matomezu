@@ -328,6 +328,7 @@ export {
   NOT_AWAY,
   NOT_IN_BOX,
   type Revealable,
+  ScreenRegion,
   Stand,
   type StandAway,
   type StandSide,

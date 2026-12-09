@@ -58,6 +58,35 @@ test("ダイアログの物の無い所を鳥ツールで囲むと、ダイア�
   expect(records.map(r => r.about.kind)).toEqual(["dialog"])
 })
 
+test("タブのあるダイアログで囲んで付けた伝言の吹き出しは、ほかのタブでは消え、元のタブに戻ると出る", async ({
+  page,
+}) => {
+  await joinedAiAuth()
+  await openFirstBook(page)
+  const at = await onPaper(page, 600, 400)
+  await page.mouse.click(at.x, at.y, { button: "right" })
+  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
+  const dialog = page.getByRole("dialog", { name: "設定" })
+  const tabs = dialog.getByRole("tab")
+  await expect(tabs).toHaveCount(2)
+  const first = (await tabs.nth(0).textContent())!
+  const head = (await dialog.getByRole("heading").boundingBox())!
+  await pickBird(page, { x: head.x + head.width + 40, y: head.y + head.height / 2 })
+  // タブの中身の下の空いた所（右上はページをロックするボタン）
+  const panel = (await dialog.getByRole("tabpanel").boundingBox())!
+  const from = { x: panel.x + panel.width - 30, y: panel.y + panel.height - 16 }
+  await drag(page, from, { x: from.x + 8, y: from.y + 8 })
+  await noteText(tellStand(page)).fill("タブの中")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toContainText("タブの中")
+  await tabs.nth(1).click()
+  await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true")
+  await expect(bubble).toHaveCount(0)
+  await dialog.getByRole("tab", { name: first }).click()
+  await expect(bubble).toContainText("タブの中")
+})
+
 test("コントロールセンターの中の書庫の物の無い所を囲むと、書庫のスクリーンの画面レコードに伝言が付き、開き直しても吹き出しが出る", async ({
   page,
 }) => {
