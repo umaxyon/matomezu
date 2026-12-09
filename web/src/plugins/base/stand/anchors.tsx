@@ -52,7 +52,7 @@ import { ZOOM_MS } from "../utils/useZoomMotion"
 import { useFrameShown } from "../window/maximize"
 import { type AnchorText, type HeldText, heldText, NO_CARET, NO_SPAN } from "./anchor-text"
 import styles from "./anchors.module.css"
-import { boxOfRange, type RegionMeasure } from "./bird-range"
+import { boxOfRange, type RangePlace, type RegionMeasure, rangeOfBox } from "./bird-range"
 import { glidePan } from "./glide-pan"
 import { inStandLayer } from "./layer"
 import { useClearRevealRequest, useRevealRequest } from "./reveal-request"
@@ -348,6 +348,33 @@ export function regionChainOf(
     at = up ? held.find(h => h.el === up) : undefined
   }
   return undefined
+}
+
+// ビュー view の中で四角 box を囲んだ所: box を丸ごと含む一番内の画面区画から外へ、画面を名乗る区画までの鳥レンジと、その画面（無ければ undefined）。
+// スタンドのレイヤーの中の区画と、view の中に浮いた窓（role が dialog か alertdialog の物。ダイアログの枠は除く）に掛かる四角は拾わない
+export function screenRangeIn(
+  view: Element,
+  held: readonly HeldRegion[],
+  box: ScreenBox,
+): { about: ScreenAbout; range: RangePlace } | undefined {
+  const floating = [...view.querySelectorAll('[role="dialog"], [role="alertdialog"]')].filter(
+    el => !el.hasAttribute("data-dialog-frame"),
+  )
+  const overlaps = (r: DOMRect) => r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top
+  if (floating.some(el => overlaps(el.getBoundingClientRect()))) return undefined
+  const holding = held.filter(h => {
+    if (!view.contains(h.el) || inStandLayer(h.el)) return false
+    const m = measureRegion(h.el, h.name)
+    return box.left >= m.left && box.top >= m.top && box.right <= m.left + m.width && box.bottom <= m.top + m.height
+  })
+  const inner = holding.find(h => !holding.some(o => o !== h && h.el.contains(o.el)))
+  const up = inner && regionChainOf(held, inner)
+  if (!up) return undefined
+  const range = rangeOfBox(
+    box,
+    up.chain.map(c => measureRegion(c.el, c.name)),
+  )
+  return range && range.regions.length === up.chain.length ? { about: up.about, range } : undefined
 }
 
 // 鳥レンジ range を描いた所: 名前の並びが regions と同じ区画の連なりが 1 つだけ描かれていれば、その一番内の区画の中の四角（無いか 2 つ以上なら undefined）

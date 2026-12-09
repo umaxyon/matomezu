@@ -12,6 +12,9 @@
 // （レコードを名指さない物は除く。2 つ以上のレコードにまたがれば出さない）
 import { useEffect, useRef, useState } from "react"
 import { useCommand } from "../../../ui/commands"
+import { useT } from "../../../ui/i18n"
+import { useCatalog } from "../../../ui/store-context"
+import type { ScreenAbout } from "../screen-record"
 import {
   AnchorFrame,
   anchorAroundBox,
@@ -20,7 +23,9 @@ import {
   inAnchorText,
   isAnchored,
   type ScreenBox,
+  screenRangeIn,
   useAnchorRecordOf,
+  useHeldRegions,
   useSpanOfRange,
 } from "../stand/anchors"
 import { inStandLayer } from "../stand/layer"
@@ -70,6 +75,17 @@ function boxedAnchors(view: Element, box: ScreenBox): readonly string[] {
   return around === undefined ? [] : [around]
 }
 
+// 画面（スクリーンかダイアログの定義）の題名を、利用者の言語で引く関数（画面レコードの題名にする）
+function useScreenTitleOf(): (about: ScreenAbout) => string {
+  const catalog = useCatalog()
+  const t = useT()
+  return about => {
+    const title =
+      about.kind === "screen" ? catalog.core.screens.get(about.id)?.title : catalog.store.dialogs.get(about.id)?.title
+    return title === undefined ? about.id : t(title)
+  }
+}
+
 function Catcher() {
   const tell = useCommand(TELL_AI.id)
   const recordOf = useRef(useAnchorRecordOf())
@@ -81,6 +97,10 @@ function Catcher() {
   press.current = tell
   const spanOf = useRef(useSpanOfRange())
   spanOf.current = useSpanOfRange()
+  const regions = useRef(useHeldRegions())
+  regions.current = useHeldRegions()
+  const titleOf = useRef(useScreenTitleOf())
+  titleOf.current = useScreenTitleOf()
   useEffect(() => {
     const view = marker.current?.closest(TOOL_VIEW)
     const held = styles.held
@@ -112,7 +132,17 @@ function Catcher() {
         return
       }
       const ids = boxedAnchors(view, was.box)
-      if (ids.length > 0) tellAt(ids, quoteOf(textInBox(view, was.box)))
+      const quote = quoteOf(textInBox(view, was.box))
+      if (ids.length > 0) return tellAt(ids, quote)
+      // 物の無い所を囲めば、囲んだ所を含む画面に付ける
+      const at = screenRangeIn(view, regions.current, was.box)
+      if (at)
+        press.current.run({
+          screen: at.about,
+          title: titleOf.current(at.about),
+          range: at.range,
+          ...(quote === "" ? {} : { quote }),
+        })
     }
     const onCancel = () => {
       pressing = null

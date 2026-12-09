@@ -27,9 +27,7 @@ export function useToolScreenAround(
         return (
           <AnchorsProvider place={{ stage: NO_STAGE, screen }}>
             <CornersProvider>
-              <ToolScreenContent screen={screen} closed={closed}>
-                {children}
-              </ToolScreenContent>
+              <ToolScreenContent screen={screen}>{children}</ToolScreenContent>
               <div className={styles.layers}>
                 <Slot name={SCREEN_LAYERS} props={{}} />
               </div>
@@ -37,23 +35,16 @@ export function useToolScreenAround(
           </AnchorsProvider>
         )
       },
-    [screen, closed],
+    [screen],
   )
   return usesTools ? around : undefined
 }
 
 // 道具を使うスクリーンの中身: そのスクリーンの定義の画面を名乗る一番外の画面区画（囲んだ所を鳥レンジで持つ。
 // 中身のビューが自分で画面を名乗れば、囲んだ所はそちらの画面になる）
-function ToolScreenContent({
-  screen,
-  closed,
-  children,
-}: {
-  screen: string
-  closed: OpenedScreen | undefined
-  children: ReactNode
-}) {
-  const def = useMatomezuState(s => s.window.screens.find(x => x.id === screen)?.def ?? closed?.def ?? "")
+// （閉じたあとも描き続ける間は、名乗りを外す）
+function ToolScreenContent({ screen, children }: { screen: string; children: ReactNode }) {
+  const def = useMatomezuState(s => s.window.screens.find(x => x.id === screen)?.def ?? "")
   const screenRef = useScreenRef({ kind: "screen", id: def })
   return (
     <div className={styles.content} ref={def === "" ? undefined : screenRef}>

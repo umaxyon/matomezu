@@ -16,6 +16,7 @@ import {
   anchorsOf,
   isSpanAnchor,
   NO_ANCHORS,
+  NO_CONTENT,
   textField,
 } from "../../../core/annotation"
 import type { CoreCatalog } from "../../../core/core-catalog"
@@ -41,6 +42,7 @@ import { MARK_ADD } from "../mark"
 import { PARTICIPANT } from "../participant"
 import { aboutKey, SCREEN_RECORD, SCREEN_RECORD_ADD, type ScreenAbout, screenRecordIn } from "../screen-record"
 import { carrySpan } from "../stand/anchor-text"
+import type { RangePlace } from "../stand/bird-range"
 import { AnchorsArg } from "../utils/anchors"
 import { freshId } from "../utils/ids"
 import { hasOpenedPage } from "../utils/opened-page"
@@ -413,7 +415,17 @@ export function tellArgOf(
   return quote === "" ? { anchors, record: first.record } : { anchors, record: first.record, quote }
 }
 
-type TellArg = Anchor | readonly Anchor[] | RecordAnchors | QuotedAnchors
+// 鳥の道具が、物の無い所を囲んだときの引数: 囲んだ所を含む画面 screen（スクリーンかダイアログの定義）とその題名 title（画面レコードを作るときに渡す。
+// 送るコマンドの文脈からはダイアログの定義を引けないので、囲んだ画面で引いて渡す）、囲んだ所 range（画面区画の並びと割合）、書き始めの本文 quote
+export interface ScreenAnchors {
+  screen: ScreenAbout
+  title: string
+  range: RangePlace
+  quote?: string
+}
+type TellArg = Anchor | readonly Anchor[] | RecordAnchors | QuotedAnchors | ScreenAnchors
+const isScreenArg = (arg: TellArg | undefined): arg is ScreenAnchors =>
+  typeof arg === "object" && arg !== null && !Array.isArray(arg) && "screen" in arg && "range" in arg
 const isRecordArg = (arg: TellArg | undefined): arg is RecordAnchors =>
   typeof arg === "object" && arg !== null && !Array.isArray(arg) && "record" in arg
 const isQuotedArg = (arg: TellArg | undefined): arg is QuotedAnchors =>
@@ -437,15 +449,36 @@ function newRecordStand(ctx: ScreenCommandContext, arg: RecordAnchors): NoteStan
   }
 }
 
+// 画面に付ける、新しく書く伝言のスタンド（囲んだ所は、まだ中身の鍵を持たない鳥レンジ）
+function newScreenStand(ctx: ScreenCommandContext, arg: ScreenAnchors): NoteStandState | undefined {
+  const anchors = anchorsOf([{ ...arg.range, content: NO_CONTENT }])
+  if (anchors === NO_ANCHORS) return undefined
+  return {
+    on: { screen: arg.screen, title: arg.title },
+    note: NEW_NOTE,
+    anchors,
+    texts: {},
+    workroom: lastRecipient(ctx),
+    text: arg.quote ?? "",
+    ...(arg.quote ? { quote: arg.quote } : {}),
+    removeOnRead: true,
+  }
+}
+
 // 伝言のコマンド: 結び付く物（押した物・選んだ字のスパン・四角で囲んだ物の並び）の最後の 1 つのそばに、AI に伝えるスタンドを出す（伝言を書くか、マークで示す）。
 // 鳥の道具のレイヤーが呼ぶ。ワークルームが無ければ押せない（認可ステップ recipient-present）。
-// レコードを名指した物（RecordAnchors）なら、伝言はそのレコードに付く。四角で囲んだ字を添えれば（quote）、伝言の本文はその引用から書き始める。ステージでない所（道具を使うスクリーン）では、レコードを名指した物にだけ付ける
+// レコードを名指した物（RecordAnchors）なら、伝言はそのレコードに付き、物の無い所を囲んだ画面（ScreenAnchors）なら、その画面の画面レコードに付く。四角で囲んだ字を添えれば（quote）、伝言の本文はその引用から書き始める。ステージでない所（道具を使うスクリーン）では、レコードを名指した物にだけ付ける
 export const TELL_AI = kit.defineCommand(
   {
     id: "tell-ai",
     title: "Tell AI",
     performs: [NOTE_ADD.id, MARK_ADD.id],
     run: (ctx, a, arg: TellArg) => {
+      if (isScreenArg(arg)) {
+        const stand = newScreenStand(ctx, arg)
+        if (stand) a.updatePluginState(NOTE_STAND, () => stand)
+        return
+      }
       if (ctx.page === NO_PAGE) return
       if (isRecordArg(arg)) {
         const stand = newRecordStand(ctx, arg)
@@ -476,11 +509,15 @@ export const TELL_AI = kit.defineCommand(
   },
   {
     run: (ctx, a, arg) => {
-      const stand = isRecordArg(arg) ? newRecordStand(ctx, arg) : undefined
+      const stand = isScreenArg(arg)
+        ? newScreenStand(ctx, arg)
+        : isRecordArg(arg)
+          ? newRecordStand(ctx, arg)
+          : undefined
       if (stand) a.updatePluginState(NOTE_STAND, () => stand)
     },
     when: ctx => ctx.toolSet !== NO_TOOL_SET,
-    accepts: (_ctx, arg) => isRecordArg(arg),
+    accepts: (_ctx, arg) => isRecordArg(arg) || isScreenArg(arg),
   },
 )
 

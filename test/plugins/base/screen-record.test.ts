@@ -4,6 +4,7 @@ import { type BirdRange, NO_CONTENT } from "../../../web/src/core/annotation"
 import { screenOfStage } from "../../../web/src/core/window"
 import { NOTE_STAND } from "../../../web/src/plugins/base/note"
 import { NEW_NOTE } from "../../../web/src/plugins/base/note/ids"
+import { pluginValueOf } from "../../../web/src/store/plugin-state"
 import type { DoneBulk } from "../../../web/src/store/state"
 import { joinedWorkroom, newStore, sizedStore } from "../../support"
 
@@ -117,4 +118,20 @@ test("画面のスタンドで送ると、画面レコードが無ければ作�
   expect(records.map(r => r.title)).toEqual(["設定"])
   const notes = store.state.getState().recordAnnotations?.[SUBJECT]?.[records[0]!.id] ?? []
   expect(notes.map(n => (n.props as { text: string }).text)).toEqual(["ここ", "そこ"])
+})
+
+test("伝えるコマンドに画面と囲んだ所を渡すと、その画面に付ける新しい伝言のスタンドを開く（書き始めは引用から）", () => {
+  const store = newStore()
+  joinedWorkroom(store)
+  const screen = screenOfStage(store.state.getState().window, "s1")?.id ?? ""
+  const { content: _content, ...range } = RANGE
+  expect(
+    store.actions.command("s1", "@matomezu/base:tell-ai", { screen: ABOUT, title: "設定", range, quote: "> 見出し" }),
+  ).toBe(true)
+  expect(pluginValueOf(store.state.getState().pluginValues, screen, NOTE_STAND)).toMatchObject({
+    on: { screen: ABOUT, title: "設定" },
+    note: NEW_NOTE,
+    anchors: [RANGE],
+    text: "> 見出し",
+  })
 })
