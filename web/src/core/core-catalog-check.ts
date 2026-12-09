@@ -50,6 +50,32 @@ const tokenDefs = (parts: CoreCatalogParts) => [
   ...parts.tokens.map(k => ({ owner: splitId(k.id).owner ?? k.id, ...k })),
 ]
 
+// アイテムとページのタイプが名指したテーマキー（borrowedTokens）の食い違い: プラグインが持つテーマキーでない（E157）、自分のプラグインの物（E158）、
+// 短い名前が、同じプラグインが宣言した物か、同じプラグインのほかの定義が名指した別の物とぶつかる（E159。土台は短い名前をプラグインごとに置く）
+const borrowProblems = (parts: CoreCatalogParts): Problem[] => {
+  const held = new Set(parts.tokens.map(t => t.id))
+  const named = new Map<string, Map<string, string>>() // プラグイン → 短い名前 → テーマキーの id
+  const nameIn = (plugin: string) =>
+    named.get(plugin) ?? (named.set(plugin, new Map()).get(plugin) as Map<string, string>)
+  for (const d of tokenDefs(parts)) nameIn(splitId(d.id).owner ?? "").set(splitId(d.id).name, d.id)
+  const problems: Problem[] = []
+  for (const d of [...parts.pageTypes, ...parts.items]) {
+    const plugin = splitId(d.id).owner ?? ""
+    for (const token of d.borrowedTokens ?? []) {
+      if (!held.has(token)) problems.push(problem("E157", { id: d.id, token }))
+      else if (splitId(token).owner === plugin) problems.push(problem("E158", { id: d.id, token }))
+      else {
+        const names = nameIn(plugin)
+        const name = splitId(token).name
+        const other = names.get(name)
+        if (other !== undefined && other !== token) problems.push(problem("E159", { id: d.id, token, name, other }))
+        else names.set(name, token)
+      }
+    }
+  }
+  return problems
+}
+
 // 明暗で同じ値だけのテーマキー（shades: "one"）に、明暗で違う値を書いたテーマ（warning は書いた者のもの。writtenValues の by）
 const shadeWarnings = (parts: CoreCatalogParts): Warning[] => {
   const one = tokenDefs(parts).filter(d => "value" in d && d.shades === "one")
@@ -294,9 +320,11 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
       if (!def) problems.push(problem("E008", { id: t.id, kind: "item", ref: id }))
       else if (def.kind !== "shape") problems.push(problem("E042", { id: t.id, ref: id }))
     }
-    for (const [id, scale] of Object.entries(t.slide?.scaled ?? {})) {
-      if (!t.slide?.allowed.includes(id)) problems.push(problem("E433", { id: t.id, ref: id }))
-      if (!(scale > 0)) problems.push(problem("E434", { id: t.id, ref: id }))
+    const scaled = t.slide?.scaled
+    if (scaled) {
+      for (const id of scaled.items)
+        if (!t.slide?.allowed.includes(id)) problems.push(problem("E433", { id: t.id, ref: id }))
+      if (!(scaled.scale > 0)) problems.push(problem("E434", { id: t.id }))
     }
     for (const id of Object.keys(t.items.options ?? {}))
       if (!t.items.allowed.includes(id)) problems.push(problem("E029", { id: t.id, ref: id }))
@@ -331,6 +359,7 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
     if ("fallback" in d && !(THEME_TOKENS as readonly string[]).includes(d.fallback))
       problems.push(problem("E012", { owner: d.owner, token: d.id, fallback: d.fallback }))
   }
+  problems.push(...borrowProblems(parts))
   for (const p of parts.papers) if (p.size.w > p.size.h) problems.push(problem("E014", { id: p.id }))
   for (const c of parts.textColors) if (!HEX.test(c.color)) problems.push(problem("E034", { id: c.id, color: c.color }))
   for (const s of parts.skins)

@@ -16,6 +16,10 @@ export const QUESTION_MESSAGES = defineMessages({
     en: "🐦 You asked the AI to fix this. You can answer when it is fixed",
     ja: "🐦 AI に直しを頼んでいます。直し終わるまで答えられません",
   },
+  "🐦 The AI read it. You can answer when it is fixed": {
+    en: "🐦 The AI read it. You can answer when it is fixed",
+    ja: "🐦 AI が読みました。直し終わるまで答えられません",
+  },
   "Stop asking": { en: "Stop asking", ja: "頼むのをやめる" },
   "⚠ A choice you picked is gone. Pick again": {
     en: "⚠ A choice you picked is gone. Pick again",

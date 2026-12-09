@@ -9,7 +9,7 @@ import type { IfOff, Purged, UnreadableNotice } from "../../../core/library-sett
 import type { PageUsers } from "../../../core/page-users"
 import { sameData } from "../../../core/same"
 import { NO_STAGE, type NOTHING_OPENED, type Opened } from "../../../core/stage"
-import { recentBookScreen, stageIn } from "../../../core/window"
+import { recentBookScreen, stageIn, stageListOf } from "../../../core/window"
 import type { MatomezuState } from "../../../store/state"
 import { useMessages } from "../../../ui/i18n"
 import { usePluginState } from "../../../ui/plugin-state-hooks"
@@ -79,11 +79,13 @@ export function useLibraryRows<R>(
 // この書庫の画面で選んでいる物（選んでいない・続けられなければ undefined）
 export function useChoosing(): Choosing | undefined {
   const now = usePluginState(kit, LIBRARY_CHOOSING)
-  return useMatomezuState(s => choosingNow(s.folders, now === NO_STATE ? undefined : now))
+  return useMatomezuState(s =>
+    choosingNow(s.folders, s.window.screens.flatMap(stageListOf), now === NO_STATE ? undefined : now),
+  )
 }
 
-// 参照エントリを置くために選んでいる間の、行 row の選ばれ方: 選べるか（chosen）と、薄く描くか（faded。選べず、中へも入らない行。置く参照エントリの指す先を選ぶ間はブックとフォルダ、
-// 置くブックを選ぶ間はフォルダが中へ入る）。選んでいなければ undefined
+// 書庫で選んでいる間の、行 row の選ばれ方: 選べるか（chosen）と、薄く描くか（faded。選べず、中へも入らない行。置く参照エントリの指す先を選ぶ間はブックとフォルダ、
+// 置くブックを選ぶ間とコマンドに渡すページを選ぶ間はフォルダが中へ入る）。選んでいなければ undefined
 export function useChooseOf(
   row: Pick<LibraryRow, "id" | "kind">,
 ): { choosing: Choosing; chosen: boolean; faded: boolean } | undefined {
@@ -91,7 +93,7 @@ export function useChooseOf(
   const shown = useLibraryShown()
   const look = useMatomezuState(s => {
     if (choosing === undefined) return 0
-    const { chosen, enters } = chooseLookOf(s.folders, choosing, row.id, shown)
+    const { chosen, enters } = chooseLookOf(s.folders, choosing, row.id, shown, page => s.pages[page]?.type)
     return chosen ? 1 : enters ? 2 : 3
   })
   if (choosing === undefined) return undefined

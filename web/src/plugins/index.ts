@@ -4,13 +4,13 @@ import { CONTROL_CENTER, CONTROL_CENTER_PLUGIN } from "./control-center"
 import { EMOJI_PLUGIN } from "./emoji"
 import { ART_PLUGIN } from "./items/art"
 import { BOX_PLUGIN } from "./items/box"
-import { DATA_PLUGIN } from "./items/data"
 import { LINE_PLUGIN } from "./items/line"
 import { LIST_PLUGIN } from "./items/list"
 import { SCRAP_BOX_PLUGIN } from "./items/scrap"
 import { SHAPE_PLUGIN } from "./items/shape"
 import { SLIDE_PLUGIN } from "./items/slide"
 import { NETWORK_PLUGIN } from "./network"
+import { DATA_PLUGIN } from "./page-types/data"
 import { DIR_PLUGIN } from "./page-types/dir"
 import { DRAWING_PLUGIN } from "./page-types/drawing"
 import { FLOWCHART_PLUGIN } from "./page-types/flowchart"
@@ -33,7 +33,6 @@ export const BUILTIN = [
   PAPER_PLUGIN,
   BOX_PLUGIN,
   LIST_PLUGIN,
-  DATA_PLUGIN,
   LINE_PLUGIN,
   SHAPE_PLUGIN,
   ART_PLUGIN,
@@ -48,6 +47,7 @@ export const BUILTIN = [
   QUESTION_PLUGIN,
   SLIDE_PAGE_PLUGIN,
   IMAGE_PLUGIN,
+  DATA_PLUGIN,
   RELEASE_NOTES_PLUGIN,
   WORKROOM_NOTE_PLUGIN,
   PROJECT_GLOSSARY_PLUGIN,

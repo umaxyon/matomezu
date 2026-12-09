@@ -171,7 +171,7 @@ describe("機能台帳", () => {
 
   test("作った表は id で引け、ブックのデータの形を持つ", () => {
     const catalog = buildCoreCatalog(BUILTIN_PARTS)
-    expect(catalog.pageTypes.get("@matomezu/drawing:drawing")).toBe(pageTypeOf(DRAWING))
+    expect(catalog.pageTypes.get("@matomezu/flowchart:flowchart")).toBe(pageTypeOf(FLOWCHART))
     expect(catalog.items.get("nope")).toBeUndefined()
     expect(catalog.bookSchema.safeParse(SAMPLE_BOOKS[0]).success).toBe(true)
     expect(catalog.bookSchema.safeParse({ type: "nope", id: "x" }).success).toBe(false)

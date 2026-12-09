@@ -10,6 +10,7 @@ import { assetsInUse, pagesUsingAsset } from "../core/assets"
 import { causedText, matomezuError, problem } from "../core/errors"
 import { type PageRow, pageMetaRowOf } from "../core/folders"
 import { hostActions, unattendedReceivers } from "../core/hosts"
+import { pageUsersOf } from "../core/page-users"
 import { endActions, joinActions } from "../core/participant"
 import { checkRecords, restoreRecords } from "../core/records"
 import {
@@ -33,7 +34,6 @@ import { warningText } from "../core/warnings"
 import { MODULES } from "../plugin-modules"
 import { uiExports } from "../plugin-modules/exports" with { type: "macro" }
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../plugins"
-import { scrapUsersOf } from "../plugins/base"
 import { assemble, type Plugin, warningsOf, withoutParts } from "../store/plugin"
 import { aiCatalog } from "./ai-catalog"
 import { itemForAi, pageForAi, pageLookForAi, pageOutlineForAi, placedForAi } from "./ai-page"
@@ -88,7 +88,9 @@ import {
 
 ;(globalThis as { __matomezuModules?: unknown }).__matomezuModules = MODULES
 
-let assembled = assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER)
+// ビルトインプラグインだけで組んだ物（組むのは重いので 1 度だけ。use が有効の設定の項目を読むのにも使う）
+const builtinAssembled = assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER)
+let assembled = builtinAssembled
 
 // 追加プラグインを足して組み直す。新しい組で MCP 公開ツールの actions が返す物まで作り終えてから入れ替える（途中で投げれば、前の組のまま）。
 // 返すのは JSON: warnings は warning の 1 行ずつ（常駐がログに書く）、ai は新しい組の MCP 公開ツールの actions が返す物
@@ -102,10 +104,9 @@ function use(added: readonly Plugin[], settings?: string, alsoOff?: string, clos
   let disabled: string[] = []
   if (settings !== undefined) {
     // 有効の設定の項目はビルトインプラグインの物なので、ビルトインプラグインだけで組んだ台帳で読む（無効にする物の定義を入れて組むと、それが名指す依存先が無いときに組めない）
-    const builtin = assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER)
     const off = new Set(
       disabledPluginsOf(
-        builtin.catalog.core,
+        builtinAssembled.catalog.core,
         restoreSettings(JSON.parse(settings)),
         added.map(p => p.id),
       ),
@@ -241,11 +242,11 @@ const UI_EXPORTS = uiExports()
 ) => JSON.stringify(pagesUsingAsset(assembled.catalog.core, JSON.parse(pages) as unknown[], asset))
 
 // ページを使っている所（core/page-users.ts）: ページ targets（JSON の並び）のそれぞれを使っている、見える所のページ。書庫の行の全部 pages・folders から引く。
-// 使っている物はスクラップ（base の scrapUsersOf）。常駐が、完全に消す前の確かめに画面から頼まれて呼ぶ
+// 常駐が、完全に消す前の確かめに画面から頼まれて呼ぶ
 ;(globalThis as { matomezuPageUsers?: (pages: string, folders: string, targets: string) => string }).matomezuPageUsers =
   (pages, folders, targets) =>
     JSON.stringify(
-      scrapUsersOf(
+      pageUsersOf(
         assembled.catalog.core,
         JSON.parse(pages) as unknown[],
         JSON.parse(folders) as unknown[],
