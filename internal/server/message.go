@@ -559,12 +559,19 @@ func (h *Hub) hostEnvelopes(messages []engine.HostMessage, actor *engine.Actor, 
 }
 
 // actorSpeaksForUserHeld は、行った者の頼みを、利用者の頼みとして AI に伝えてよいか: 窓から行ったか、窓から始まり AI を挟まずに利用者のままの鎖（byWindow）か、
-// 行った者 actor が利用者の選んだ管理者のワークルームの AI（常駐が利用者として行う物は当たらない。h.mu を持って呼ぶ）
+// 行った者 actor が利用者の選んだ管理者のワークルームの AI か、利用者の頼みとして受けるペアリングしたホスト（matomezu ペイロードの印と同じ。常駐が利用者として行う物は当たらない。h.mu を持って呼ぶ）
 func (h *Hub) actorSpeaksForUserHeld(actor *engine.Actor, byWindow bool) bool {
-	if byWindow {
+	switch {
+	case byWindow:
 		return true
+	case actor == nil:
+		return false
+	case actor.Kind == "ai":
+		return h.chosenAdminWorkroomHeld(actor.Workroom)
+	case actor.Kind == "paired-host":
+		return h.pairedAsUserHeld(actor.HostID)
 	}
-	return actor != nil && actor.Kind == "ai" && h.chosenAdminWorkroomHeld(actor.Workroom)
+	return false
 }
 
 // hostMessageLineHeld は、常駐メッセージ m の届く 1 行（h.mu を持って呼ぶ。書き込みのあとに呼び、Briefing があれば、その時点の参加の文のその部分を本文に続ける。

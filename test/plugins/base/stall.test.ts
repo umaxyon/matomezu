@@ -204,7 +204,7 @@ test("マージ催促は、作業中で利用者を待たずにターンを終�
   expect(nudge(1)).toMatchObject({ notice: expect.stringContaining("has 1 commit that") })
 })
 
-test("始めの催促は、作業中で利用者を待たずにターンを終えるときだけ。待つと答えた作業では、利用者が話しかけるまで促さない。文は作業の名前を言う", () => {
+test("始めの催促は、作業中で利用者を待たずにターンを終え、利用者がその作業でまだ話しかけていないときだけ。待つと答えた作業でも促さない。文は作業の名前を言う", () => {
   const { act, room, ticket, world } = board()
   const nudge = (facts: Partial<StallFacts> = {}) =>
     workroomStartNudgeFrom(CORE_CATALOG, sourceOf(world().records as Records), room, {
@@ -220,6 +220,8 @@ test("始めの催促は、作業中で利用者を待たずにターンを終�
   expect(answer).toMatchObject({ nudge: true, plugin: "@matomezu/base", work: { subject: A("ticket"), id: t } })
   if (!answer.nudge) return
   expect(answer.notice).toContain("T-0001")
+  expect(nudge({ talkedOn: { subject: A("ticket"), id: t } }).nudge).toBe(false)
+  expect(nudge({ talkedOn: { subject: A("ticket"), id: "other" } }).nudge).toBe(true)
 
   const { act: act2, room: room2, ticket: ticket2, world: world2 } = board()
   const held = ticket2({ assignees: [room2], waitingAssignees: [room2] })
@@ -232,7 +234,7 @@ test("始めの催促は、作業中で利用者を待たずにターンを終�
       ...facts,
     }).nudge
   expect(nudge2()).toBe(false)
-  expect(nudge2({ talkedOn: { subject: A("ticket"), id: held } })).toBe(true)
+  expect(nudge2({ talkedOn: { subject: A("ticket"), id: held } })).toBe(false)
 })
 
 // 待ち催促の郵便（送ったときの中身）を、郵便のレコードにする
