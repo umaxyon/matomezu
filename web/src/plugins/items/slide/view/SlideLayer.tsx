@@ -429,7 +429,7 @@ function SlidePageView({
           </div>
         </div>
         <div className={styles.shifted} style={{ left: offset.x, top: offset.y }}>
-          {operable && item && !placing && !searching && <Selection item={item} hidden={editing !== null} />}
+          {operable && item && !placing && !searching && editing === null && <Selection item={item} />}
           {operable && group && !placing && !searching && (
             <GroupSelection rect={group.rect} subjects={group.subjects} />
           )}

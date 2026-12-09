@@ -43,44 +43,42 @@ const TOP_BOTTOM = GRIPS.filter(g => g.at[0] === 50)
 const gripsFor = (stretch: Stretch | typeof STRETCH_BOTH, scaled: boolean) =>
   stretch === "width" ? (scaled ? [...CORNERS, ...SIDES] : SIDES) : stretch === "ratio" ? CORNERS : GRIPS
 
-export function Selection({ item, hidden }: { item: SelectedItem; hidden: boolean }) {
+export function Selection({ item }: { item: SelectedItem }) {
   const { rect, rotation } = item
   const t = useMessages(kit)
   const rule = selectionRuleOf(item.kind)
   return (
     <>
-      {!hidden && (
-        <div
-          className={styles.frame}
-          style={{
-            left: rect.x,
-            top: rect.y,
-            width: rect.w,
-            height: rect.h,
-            transform: rotation ? `rotate(${rotation}deg)` : undefined,
-          }}
-        >
-          {/* 点で形を変える物（線）は、枠のつまみを出さない */}
-          {rule.grips !== "none" &&
-            (rule.grips === "height" ? TOP_BOTTOM : gripsFor(item.stretch, item.scaled)).map(g => (
-              <div
-                key={g.id}
-                className={styles.grip}
-                data-grip={g.id}
-                data-edge={g.at[0] === 50 || g.at[1] === 50}
-                style={{ left: `${g.at[0]}%`, top: `${g.at[1]}%` }}
-              />
-            ))}
-          {item.rotates && rule.turnGrip && (
-            <div className={styles.rotate} data-rotate title={t("Rotate")}>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M19 12a7 7 0 1 1-2.1-5M19 4v4h-4" />
-              </svg>
-            </div>
-          )}
-        </div>
-      )}
-      {!hidden && <PointHandles item={item} />}
+      <div
+        className={styles.frame}
+        style={{
+          left: rect.x,
+          top: rect.y,
+          width: rect.w,
+          height: rect.h,
+          transform: rotation ? `rotate(${rotation}deg)` : undefined,
+        }}
+      >
+        {/* 点で形を変える物（線）は、枠のつまみを出さない */}
+        {rule.grips !== "none" &&
+          (rule.grips === "height" ? TOP_BOTTOM : gripsFor(item.stretch, item.scaled)).map(g => (
+            <div
+              key={g.id}
+              className={styles.grip}
+              data-grip={g.id}
+              data-edge={g.at[0] === 50 || g.at[1] === 50}
+              style={{ left: `${g.at[0]}%`, top: `${g.at[1]}%` }}
+            />
+          ))}
+        {item.rotates && rule.turnGrip && (
+          <div className={styles.rotate} data-rotate title={t("Rotate")}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M19 12a7 7 0 1 1-2.1-5M19 4v4h-4" />
+            </svg>
+          </div>
+        )}
+      </div>
+      <PointHandles item={item} />
       {(item.rotates || showsGroupBar([item.kind])) && <Bar item={item} />}
     </>
   )
