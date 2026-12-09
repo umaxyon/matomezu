@@ -47,7 +47,7 @@ const uniqueIds = (table: { columns: readonly { id: string }[]; rows: readonly {
 }
 
 // 表: 列は 1 つ以上（列の無い表は持たない）、行は 0 個以上。どの行のセルも列に合う
-export const TableSchema = z
+const TableSchema = z
   .strictObject({
     columns: z.array(ColumnSchema).min(1).max(MAX_COLUMNS),
     rows: z.array(TableRowSchema).max(MAX_ROWS),

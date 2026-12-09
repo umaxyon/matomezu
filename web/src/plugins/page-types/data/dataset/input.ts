@@ -1,5 +1,5 @@
 // 表を受ける形と組み立て: 列と行を受け、id を書いた物は今の表のその列・行の id を保ち、書かない物には新しい id を振る。
-// データセットのページのフィールドの受け方（page-add・page-update）と、チャートの data-set が使う
+// データセットのページのフィールドの受け方（page-add・page-update）が使う
 import { z } from "zod"
 import type { Declined } from "../../../../plugin-api"
 import { declined } from "../../../base"

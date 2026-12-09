@@ -197,6 +197,7 @@ export {
 } from "../core/stage"
 export { NO_TOOL } from "../core/tools"
 export type { UnfinishedOn } from "../core/unfinished"
+export type { UsedPages } from "../core/used-pages"
 export type { WideSearchAnswer, WideSearchHit, WideSearchQuery } from "../core/wide-search"
 export type { StageView } from "../core/workspace"
 export { KEY_WAITS, NO_DENIED_BY, NO_REFUSAL_KIND, SENT_TO_HOST } from "../store/actions"

@@ -1,14 +1,13 @@
-// グラフの軸を表に合わせる: 表に無い列・型の合わない列を名指した軸と、表に無い選んだ行を外し、グラフの見た目で軸が無ければ既定の列を選ぶ。
+// 描く軸: 表に無い列・型の合わない列を名指した軸と、表に無い選んだ行を外し、グラフの見た目で軸が無ければ既定の列を選ぶ（描くときに毎回。データには残さない）。
 // 既定は、x が 1 列目、系列が x でない最初の数の列（散布図は、x が最初の数の列、系列が次の数の列）。
-// 表が無い間は、軸をそのままにする（表を入れたときに合わせる）
+// 画面の描く所・ダイアログの初めの軸・AI に見せる描いた軸が、これ 1 つを使う
 
 import type { Column, Table } from "../dataset/table"
 import type { DataProps, Series } from "./data"
 
 const isNumber = (c: Column | undefined): boolean => c?.type === "number"
 
-export function settleAxes(props: DataProps, table: Table | undefined): DataProps {
-  if (!table) return props
+export function drawnAxes(props: DataProps, table: Table): DataProps {
   const byId = new Map(table.columns.map(c => [c.id, c]))
   const scatter = props.view === "scatter"
   let x = props.x !== undefined && byId.has(props.x) ? props.x : undefined

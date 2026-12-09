@@ -55,7 +55,7 @@ export function areasOf(props: DataProps, size: Size): DataAreas {
 }
 
 // 幅 w の枠で、本文を全部出した文字の領域の高さ（余白を含む。出さなければ 0）
-export const textAreaHeight = (props: DataProps, w: number): number =>
+const textAreaHeight = (props: DataProps, w: number): number =>
   textShown(props) ? captionBodyHeight(props, innerOf(w), LEAST) + 2 * F.padY : 0
 
 // 大きさ size のデータの、文字が全部は出ない所（キャプションと本文。ビューと同じ並べ方）と、全部を出すのに要る大きさ:

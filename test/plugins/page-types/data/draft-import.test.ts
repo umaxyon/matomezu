@@ -1,8 +1,6 @@
-// 表のインポート（page-types/data/importing.ts）: 取り込む表の上限と埋め、型の推し量り、列の初め（1 行目を列の名前にするか）、取り込んだ下書きと軸、CSV の読み
+// 表のインポート（page-types/data/importing.ts）: 取り込む表の上限と埋め、型の推し量り、列の初め（1 行目を列の名前にするか）、取り込んだ下書き、CSV の読み
 
 import { expect, test } from "bun:test"
-import type { AxesDraft } from "../../../../web/src/plugins/page-types/data/chart/axes-draft"
-import { importedAxes } from "../../../../web/src/plugins/page-types/data/chart/axes-draft"
 import { type Draft, parseSeparated } from "../../../../web/src/plugins/page-types/data/dataset/draft"
 import {
   decodeTableFile,
@@ -15,20 +13,6 @@ import {
 import { MAX_CELL_CHARS, MAX_COLUMNS, MAX_ROWS } from "../../../../web/src/plugins/page-types/data/dataset/table"
 
 const untitled = (n: number) => `列 ${n}`
-const axes = (over: Partial<AxesDraft> = {}): AxesDraft => ({
-  view: "bar",
-  x: 0,
-  values: [1],
-  charts: ["line"],
-  label: null,
-  bar: "vertical",
-  sort: "desc",
-  sortBy: 1,
-  crowd: "skip",
-  skip: "picked",
-  picked: [0, 2],
-  ...over,
-})
 const before: Draft = {
   columns: [
     { id: "m", name: "月", type: "text" },
@@ -115,34 +99,6 @@ test("取り込んだ下書きは、行を全部入れ替え（行の id は持�
     ],
     rows: [{ cells: ["a", ""] }],
   })
-})
-
-test("取り込んだあとの軸: 同じ位置に同じ列が残れば保ち、行の印は外す", () => {
-  const after = importedDraft(importSource([["6月", "5"]], false), before.columns)
-  const a = importedAxes(axes(), before, after)
-  expect(a).toMatchObject({ x: 0, values: [1], charts: ["line"], sortBy: 1, picked: [], sort: "desc", skip: "picked" })
-})
-
-test("取り込んだあとの軸: 列を作り直したら、古い位置を指さず、見た目に合う既定の列を選び直す", () => {
-  const src = importSource(
-    [
-      ["n", "a", "b"],
-      ["1", "x", "2"],
-    ],
-    true,
-  )
-  const after = importedDraft(src, importColumns(before, src, untitled))
-  const a = importedAxes(axes({ x: 1, values: [0] }), before, after)
-  expect(a).toMatchObject({ view: "bar", x: 0, values: [2], charts: [undefined], sortBy: null, picked: [] })
-  // 散布図は X も数の列
-  const s = importedAxes(axes({ view: "scatter" }), before, after)
-  expect(after.columns[s.x as number]?.type).toBe("number")
-  // 数の列のまま残らない値は外す
-  const typed = importedDraft(importSource([["a", "b"]], false), [
-    before.columns[0] as Draft["columns"][number],
-    { id: "s", name: "売上", type: "text" },
-  ])
-  expect(importedAxes(axes(), before, typed).values).not.toContain(1)
 })
 
 test("CSV は区切りがカンマで、囲んだセルの中のカンマと改行を読む", () => {

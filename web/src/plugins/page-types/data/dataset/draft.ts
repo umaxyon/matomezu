@@ -1,5 +1,5 @@
 // 書き換えている表（下書き）: セルは書いたままの文字で持ち、確定するときに列の型の値にする。
-// 数の列のセルは、数として読める文字（空を 0 にする列なら空も）でなければ確定できない。列と行は、今の表から来た物だけが id を持つ（data-set がその id を保つ）
+// 数の列のセルは、数として読める文字（空を 0 にする列なら空も）でなければ確定できない。列と行は、今の表から来た物だけが id を持つ（書くときにその id を保つ）
 import { type ColumnType, cellText, MAX_CELL_CHARS, MAX_ROWS, type Table } from "./table"
 
 export interface DraftColumn {
@@ -14,7 +14,7 @@ export const kindOf = (c: ColumnKind): ColumnKind => ({
   type: c.type,
   ...(c.required === true ? { required: true as const } : {}),
 })
-// 列 c の型と空を 0 にするかを kind にする（文字の列にしても空を 0 にするかは覚えておく。data-set に渡す前に外す）
+// 列 c の型と空を 0 にするかを kind にする（文字の列にしても空を 0 にするかは覚えておく。書く前に外す）
 export function withKind<C extends ColumnKind>(c: C, kind: ColumnKind): C {
   const { required: _, ...rest } = c
   return { ...rest, ...kindOf(kind) } as C
@@ -72,10 +72,6 @@ export function insertRow(d: Draft, at: number): Draft {
   return { ...d, rows: [...d.rows.slice(0, at), row, ...d.rows.slice(at)] }
 }
 
-export function removeRow(d: Draft, row: number): Draft {
-  return { ...d, rows: d.rows.filter((_, i) => i !== row) }
-}
-
 export function setCell(d: Draft, row: number, col: number, text: string): Draft {
   return {
     ...d,
@@ -83,7 +79,7 @@ export function setCell(d: Draft, row: number, col: number, text: string): Draft
   }
 }
 
-// data-set に渡す列と行（確定できない下書きなら null）
+// ページに書く列と行（確定できない下書きなら null）
 export function draftArgs(
   d: Draft,
 ): { columns: DraftColumn[]; rows: { id?: string; cells: (string | number)[] }[] } | null {

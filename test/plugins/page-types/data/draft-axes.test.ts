@@ -1,10 +1,9 @@
-// データのダイアログの下書きの軸（page-types/data/draft.ts）のうち、data-chart.test が確かめていない所: 行を消したときの印の詰め直し、系列の上限、確定できる軸か
+// データのダイアログの下書きの軸（page-types/data/draft.ts）のうち、data-chart.test が確かめていない所: 系列の上限、確定できる軸か
 
 import { expect, test } from "bun:test"
 import {
   type AxesDraft,
   axesOk,
-  axesWithoutRow,
   togglePicked,
   toggleValue,
   withView,
@@ -29,11 +28,6 @@ const axes = (over: Partial<AxesDraft> = {}): AxesDraft => ({
 const draft = (types: ("number" | "text")[]): Draft => ({
   columns: types.map((type, i) => ({ name: `c${i}`, type })),
   rows: [],
-})
-
-test("行を消すと、その行の印を外し、後ろの行の位置を 1 つ詰める。前の行はそのまま", () => {
-  expect(axesWithoutRow(axes({ picked: [0, 1, 3] }), 1).picked).toEqual([0, 2])
-  expect(axesWithoutRow(axesWithoutRow(axes({ picked: [2, 4] }), 0), 3).picked).toEqual([1])
 })
 
 test("項目の文字を出す行の印は、入れ替えるたびに行の順に並ぶ", () => {

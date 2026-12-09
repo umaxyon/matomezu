@@ -1,6 +1,6 @@
-// 表のインポート: データセットのページかデータの編集の上に重ねるモーダル（base の ModalForm）。貼り付けの的に Ctrl+V するか、CSV・TSV のファイルを選ぶと、
+// 表のインポート: データセットのページの上に重ねるモーダル（base の ModalForm）。貼り付けの的に Ctrl+V するか、CSV・TSV のファイルを選ぶと、
 // すぐプレビューに出す（貼り直すと入れ替わる）。1 行目を列の名前にするか、列ごとの型と空を 0 にするかを選び、「取り込む」で開いた所が列と行を入れ替える（onApply。importing.ts）。
-// 数の列で読めないセルと、空を 0 にしない列の空のセルは赤くする（strict なら取り込めない。でなければ取り込めて、データの編集の格子で直す）
+// 数の列で読めないセルと、空を 0 にしない列の空のセルは赤くする（あれば取り込めない）
 import { type ClipboardEvent, useRef, useState } from "react"
 import { useMessages } from "../../../../plugin-api/ui"
 import { ModalForm, OneLineText, Problem, TextField } from "../../../base/ui"
@@ -43,12 +43,10 @@ function importedBad(l: Loaded): boolean {
 // before は今の表（名前の同じ列は、その列の型を引き継ぐ）。onApply は取り込んだ表を当てはめる（閉じる）
 export function ImportModal({
   before,
-  strict,
   onApply,
   onClose,
 }: {
   before: Draft
-  strict: boolean
   onApply: (draft: Draft) => void
   onClose: () => void
 }) {
@@ -87,7 +85,7 @@ export function ImportModal({
       title={t("Import table")}
       ok={t("Import")}
       cancel={t("Cancel")}
-      ready={loaded !== null && !(strict && importedBad(loaded))}
+      ready={loaded !== null && !importedBad(loaded)}
       onOk={ok}
       onCancel={onClose}
       width={720}
@@ -138,7 +136,7 @@ export function ImportModal({
           }
         />
       )}
-      {strict && loaded && importedBad(loaded) && <Problem>{t("Some cells are not numbers")}</Problem>}
+      {loaded && importedBad(loaded) && <Problem>{t("Some cells are not numbers")}</Problem>}
       {dropped && (dropped.rows > 0 || dropped.columns > 0 || dropped.cells > 0) && (
         <p className={styles.dropped}>
           {t("Over the limits, left out:")}

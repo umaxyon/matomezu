@@ -350,12 +350,6 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/slide:slide-delete",
     ],
     "@matomezu/list:row-context": ["@matomezu/list:list-edit-row", "-", "@matomezu/list:list-delete-row"],
-    "@matomezu/data:row-context": [
-      "@matomezu/data:row-add-above",
-      "@matomezu/data:row-add-below",
-      "-",
-      "@matomezu/data:row-remove",
-    ],
     "@matomezu/data:sheet-row-context": [
       "@matomezu/data:sheet-row-add-above",
       "@matomezu/data:sheet-row-add-below",
