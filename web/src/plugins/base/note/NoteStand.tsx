@@ -41,7 +41,8 @@ import type { Workroom } from "../participant"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { useAdminRoom, useWorkroomRows } from "../participant/hooks"
 import { NO_OCCUPANT } from "../participant/rows"
-import { AnchorFocus, Stand, StandAt } from "../stand/anchors"
+import { aboutKey } from "../screen-record"
+import { AnchorFocus, Stand, StandAt, useHeldRegions } from "../stand/anchors"
 import { EmojiText } from "../text/EmojiText"
 import { inTextAssist } from "../text/text-target"
 import { lastAnchor } from "../utils/anchors"
@@ -130,9 +131,12 @@ function RecordStand({ stand, on }: { stand: NoteStandState; on: RecordOn }) {
 }
 
 // 画面 on の伝言のスタンド（新しく書く伝言だけ。付けた伝言は、画面レコードのレコードの伝言として開く）
-function ScreenStand({ stand, on: _on }: { stand: NoteStandState; on: ScreenOn }) {
+// （画面を名乗る区画を描いている所だけ。同じ画面をいくつもの所で描けば、カレントの所に）
+function ScreenStand({ stand, on }: { stand: NoteStandState; on: ScreenOn }) {
   const current = useStandsHere()
-  if (!current || !isNewNote(stand)) return null
+  const key = aboutKey(on.screen)
+  const drawn = useHeldRegions().some(r => r.about !== undefined && aboutKey(r.about) === key)
+  if (!current || !drawn || !isNewNote(stand)) return null
   return <NewNote stand={stand} page={NO_PAGE} />
 }
 
