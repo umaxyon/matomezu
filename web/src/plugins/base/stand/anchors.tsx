@@ -303,6 +303,7 @@ interface Place {
   el: Element
   boxes: readonly (Element | Range)[]
   rects?: readonly ScreenRect[] // 要素や字でない所（鳥レンジ）の、測った画面の四角
+  seen?: readonly ScreenRect[] // 鳥レンジを持つ画面区画の並びの、見えている中の箱（Revealable と同じく、見える所を切る）
   hover: boolean // 乗せている間だけ立てる字のアンカーの上か
 }
 
@@ -379,16 +380,15 @@ export function screenRangeIn(
 function rangePlaceOf(anchors: Anchors, range: BirdRange): Place | undefined {
   const chain = chainNamed(nodesOf(anchors.regions()), range.regions)
   if (!chain) return undefined
-  const box = boxOfRange(
-    range,
-    chain.map(c => measureRegion(c.el, c.name)),
-  )
+  const measured = chain.map(c => measureRegion(c.el, c.name))
+  const box = boxOfRange(range, measured)
   const inner = chain[chain.length - 1] as HeldRegion
   return box
     ? {
         el: inner.el,
         boxes: [],
         rects: [{ left: box.left, top: box.top, width: box.right - box.left, height: box.bottom - box.top }],
+        seen: measured.map(m => ({ left: m.left, top: m.top, width: m.width, height: m.height })),
         hover: false,
       }
     : undefined
@@ -1002,8 +1002,11 @@ function measureIn(
   const path = shape ? shapePath(shape, base) : null
   const area = { w: layer.clientWidth, h: layer.clientHeight }
   if (!outer) return { rect, clip: null, path, area }
-  const clips = els.flatMap(el => {
-    const boxes = revealablesAround(el, outer).map(at => local(at.getBoundingClientRect()))
+  const clips = found.flatMap(p => {
+    const boxes = [
+      ...revealablesAround(p.el, outer).map(at => local(at.getBoundingClientRect())),
+      ...(p.seen ?? []).map(local),
+    ]
     return boxes.length > 0 ? [boxes.reduce(intersectRect)] : []
   })
   return { rect, clip: clips.length === els.length ? unionRect(clips) : null, path, area }
