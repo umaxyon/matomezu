@@ -1,0 +1,68 @@
+// 書庫の本に付ける伝言: 鳥の道具で本の行を押すと、その本に付ける伝言のスタンドが出て、付けた伝言は中身の並びの行のそばに出て、ツリーの行には角の印が出る。
+// AI は read_book の bookAnnotations で読み、on.book で既読にすると、行の角のチェックに替わる
+
+import { expect, joinedAiAuth, test } from "./fixtures"
+import { aiPerform, fullIds } from "./helpers/ai"
+import { openLibraryScreen } from "./helpers/library"
+import { noteText, tellStand } from "./helpers/note"
+import { picker, pickTool } from "./helpers/tool-picker"
+
+test("書庫の画面で鳥の道具にして本の行を押すと、その本に伝言が付き、吹き出しは中身の並びの行のそばに、ツリーの行には角の印が出る。AI が on.book で既読にすると角のチェックに替わる", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto("/")
+  await page.bringToFront()
+  const ai = await joinedAiAuth()
+  const made = await aiPerform(page, {
+    action: "@matomezu/base:book-create",
+    args: { title: "伝言を付ける本", into: "library-home" },
+  })
+  expect(made).toMatchObject({ ok: true })
+  const book = ((await fullIds(page, made.result)) as { book: string }).book
+
+  await openLibraryScreen(page)
+  const home = page.getByRole("list", { name: "書庫 の中身" })
+  const row = home.getByRole("button", { name: "伝言を付ける本" })
+  await expect(row).toBeVisible()
+  // 中身の並びの、物の無い所で右ボタンを長押しし、鳥ツールにする
+  const box = (await home.boundingBox())!
+  await page.mouse.move(box.x + box.width - 20, box.y + box.height - 20)
+  await page.mouse.down({ button: "right" })
+  await expect(picker(page)).toBeVisible()
+  await page.mouse.up({ button: "right" })
+  await pickTool(page, "鳥ツール")
+  await expect(picker(page)).toHaveCount(0)
+
+  await row.click()
+  await expect(tellStand(page)).toBeVisible()
+  await noteText(tellStand(page)).fill("表紙を直して")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  // 吹き出しは、中身の並びの行の右に 1 つだけ出る（ツリーの同じ本の行は角の印だけ）
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toHaveCount(1)
+  await expect(bubble).toContainText("表紙を直して")
+  const at = (await row.boundingBox())!
+  expect((await bubble.boundingBox())!.x).toBeGreaterThan(at.x + at.width / 2)
+  const tree = page.getByRole("navigation", { name: "フォルダ" }).first()
+  await expect(tree.getByRole("img", { name: "伝言があります" })).toHaveCount(1)
+
+  // AI は read_book の bookAnnotations で読み、on.book で既読にする
+  const read = (await fullIds(
+    page,
+    await (await page.request.get(`/api/ai/books/${book}`, { headers: ai })).json(),
+  )) as {
+    bookAnnotations?: { id: string; props: { text: string } }[]
+  }
+  expect(read.bookAnnotations?.map(a => a.props.text)).toEqual(["表紙を直して"])
+  const note = read.bookAnnotations![0]!.id
+  expect(await aiPerform(page, { action: "@matomezu/base:note-read", args: { note }, on: { book } }, ai)).toMatchObject(
+    {
+      ok: true,
+    },
+  )
+  // 読まれた伝言は、吹き出しから行の角の緑のチェックに替わる
+  await expect(page.getByTitle("AI既読: 表紙を直して")).toBeVisible()
+  await expect(page.getByText("表紙を直して")).toHaveCount(0)
+})
