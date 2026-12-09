@@ -198,6 +198,11 @@ func (s *sqliteStorage) Apply(b Batch) error {
 				return err
 			}
 		}
+		for _, a := range b.BookNotes {
+			if err := txPutList(tx, "book_annotations", "book", a.Page, a.Body); err != nil {
+				return err
+			}
+		}
 		if b.AIEditTickets != nil {
 			if err := txPutTickets(tx, b.AIEditTickets); err != nil {
 				return err
@@ -335,7 +340,7 @@ func txPutUser(tx *sql.Tx, table, user string, body json.RawMessage) error {
 	return err
 }
 
-// txPutList は、並びを 1 行に持つ表 table（page_annotations）の、鍵の列 column が key の行を置き換える（空の並びなら消す）
+// txPutList は、並びを 1 行に持つ表 table（page_annotations・book_annotations）の、鍵の列 column が key の行を置き換える（空の並びなら消す）
 func txPutList(tx *sql.Tx, table, column, key string, body json.RawMessage) error {
 	if empty(body) {
 		_, err := tx.Exec(`DELETE FROM `+table+` WHERE `+column+` = ?`, key)
@@ -347,7 +352,16 @@ func txPutList(tx *sql.Tx, table, column, key string, body json.RawMessage) erro
 }
 
 func (s *sqliteStorage) Annotations() (map[string]json.RawMessage, error) {
-	rows, err := s.db.Query(`SELECT page, body FROM page_annotations`)
+	return s.lists(`SELECT page, body FROM page_annotations`)
+}
+
+func (s *sqliteStorage) BookAnnotations() (map[string]json.RawMessage, error) {
+	return s.lists(`SELECT book, body FROM book_annotations`)
+}
+
+// lists は、並びを 1 行に持つ表を引く query（鍵と並びの 2 列）の、鍵ごとの並び
+func (s *sqliteStorage) lists(query string) (map[string]json.RawMessage, error) {
+	rows, err := s.db.Query(query)
 	if err != nil {
 		return nil, err
 	}

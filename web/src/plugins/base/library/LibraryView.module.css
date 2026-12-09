@@ -156,6 +156,7 @@
   stroke-width: 1.2;
 }
 .name {
+  position: relative;
   display: flex;
   flex: 1;
   align-items: center;
@@ -187,6 +188,19 @@
 }
 .label {
   min-width: 0;
+}
+/* ツリーの本の行の角の印（その本に伝言が在る）: 行の右上に、吹き出しの色の小さな丸 */
+.noteDot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--skin-border);
+  border-radius: 50%;
+  background: var(--skin-bubble);
+  pointer-events: none;
 }
 .unreadable {
   color: var(--skin-text-muted);

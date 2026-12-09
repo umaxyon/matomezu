@@ -113,6 +113,7 @@ func TestAwaitedWhereNamesTheRecords(t *testing.T) {
 		{[]awaitedRef{{page: "p"}}, "view shows them under awaiting"},
 		{[]awaitedRef{{record: rec}, {record: rec}}, "read_records with the kind and id shows those on records (s t1)"},
 		{[]awaitedRef{{page: "p"}, {record: rec}}, "view shows those on pages under awaiting, and read_records with the kind and id shows those on records (s t1)"},
+		{[]awaitedRef{{page: "p"}, {book: "b1"}}, "view shows those on pages under awaiting, and read_book (a book) or read_folder (a binder) shows those on books or binders themselves under bookAnnotations (b1)"},
 	} {
 		if got := fullMarked(awaitedWhere(c.refs)); got != c.want { // 文に埋めた id の印は、行列に入れるときに外す
 			t.Errorf("awaitedWhere = %q, want %q", got, c.want)

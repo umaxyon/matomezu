@@ -22,9 +22,11 @@ import { useCatalog, useMatomezuState, useReadState } from "../../../ui/store-co
 import { useUserSetting } from "../../../ui/view-hooks"
 import { ActionButton, controlClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
-import { useScreenRegionRef, useScreenRootRegionRef } from "../stand/anchors"
+import { NOTE } from "../note"
+import { AS_FALLBACK, useAnchorRef, useScreenRegionRef, useScreenRootRegionRef } from "../stand/anchors"
 import { OneLineText } from "../text/OneLineText"
 import { TextField } from "../text/TextField"
+import { useBookAnnotationsOf } from "../utils/annotation-hooks"
 import { IconButton } from "../utils/IconButton"
 import { SplitHandle } from "../utils/SplitHandle"
 import { Tip } from "../utils/Tip"
@@ -51,6 +53,7 @@ import {
   useLibraryRows,
   useLibraryShown,
   useNameOf,
+  useNotedBookOf,
   useOpenedToReveal,
 } from "./hooks"
 import { CHEVRON, RevealIcon, RowIcon, TRASH } from "./icons"
@@ -580,6 +583,14 @@ const dragMarks = (drag: LibraryDrag | null, zone: string, row: string) => ({
   "data-drop": drag?.aim?.zone === zone && drag.aim.row === row ? drag.aim.where : undefined,
 })
 
+// ツリーの本の行の角の印: その本に伝言が在れば出す
+function BookNoteDot({ book }: { book: string }) {
+  const t = useMessages(kit)
+  const notes = useBookAnnotationsOf(book, NOTE.id)
+  if (notes.length === 0) return null
+  return <span className={styles.noteDot} role="img" aria-label={t("Has notes")} />
+}
+
 // 中身の一覧の 1 つ（大きなアイコンと名前）。押して選び、ダブルクリックで開く（ページの在るワーカーブックは RowPressOf）
 function ContentEntry({
   row,
@@ -601,6 +612,9 @@ function ContentEntry({
   const t = useMessages(kit)
   const nameOf = useNameOf()
   const { onClick, ...marks } = pressProps
+  // 伝言などを付けられる本の行は、その実の本を名指すアンカー（鳥の道具で押すと、伝言はその本に付く）
+  const anchor = useAnchorRef()
+  const noted = useNotedBookOf()(row.id)
   // システムフォルダの下に映す行は、選ぶ・開く・消す（Delete）だけ（動かす・ファイルを落とす・右クリックのメニューは無い）
   const shownRow = row.kind === "shownRow"
   return (
@@ -609,6 +623,7 @@ function ContentEntry({
         <li>
           {press.bubble}
           <button
+            ref={noted === undefined ? undefined : anchor(noted, { book: noted })}
             type="button"
             className={styles.entry}
             {...marks}
@@ -655,6 +670,9 @@ function TreeNode({
   const open = unfolds && handlers.shown.has(row.id)
   // システムフォルダの下に映す行は、選ぶ・開く・消す（Delete）だけ（動かす・ファイルを落とす・右クリックのメニューは無い）
   const shownRow = row.kind === "shownRow"
+  // 伝言などを付けられる本の行は、その実の本を名指す代わりのアンカー（押せば付く。中身の並びに同じ本が在れば、伝言はそちらのそばに出す）
+  const anchor = useAnchorRef()
+  const noted = useNotedBookOf()(row.id)
   return (
     <RowPressOf
       row={row}
@@ -680,6 +698,7 @@ function TreeNode({
               <span className={styles.toggle} />
             )}
             <button
+              ref={noted === undefined ? undefined : anchor(noted, { book: noted }, AS_FALLBACK)}
               type="button"
               className={styles.name}
               data-library-row={row.id}
@@ -707,6 +726,7 @@ function TreeNode({
                 className={row.readable ? styles.label : `${styles.label} ${styles.unreadable}`}
                 text={name}
               />
+              {noted !== undefined && <BookNoteDot book={noted} />}
             </button>
           </div>
           {open && (

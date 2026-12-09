@@ -90,6 +90,11 @@ export function recordNoteLocksOf(state: MatomezuState): Record<string, Record<s
   return locks
 }
 
+// 利用者が直しているブックのアノテーション（useAnnotationEditLock にブックを渡した物）を、ブックかブックの外のバインダの id → アノテーションの id の並びにまとめたもの
+// （常駐はこれを変える AI のアクションを断り、期限でも消さない）
+export const bookNoteLocksOf = (state: MatomezuState): Record<string, string[]> =>
+  groupLocks(state, l => ("book" in l ? l.book : undefined))
+
 // 利用者が直している物を、keyOf が答えた id ごとに、直している物の id の並び（重なりを除く）にまとめる（答えない物は入れない）
 function groupLocks(
   state: MatomezuState,

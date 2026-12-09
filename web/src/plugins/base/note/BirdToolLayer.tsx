@@ -24,6 +24,7 @@ import {
   isAnchored,
   type ScreenBox,
   screenRangeIn,
+  useAnchorBookOf,
   useAnchorRecordOf,
   useHeldRegions,
   useSpanOfRange,
@@ -90,6 +91,8 @@ function Catcher() {
   const tell = useCommand(TELL_AI.id)
   const recordOf = useRef(useAnchorRecordOf())
   recordOf.current = useAnchorRecordOf()
+  const bookOf = useRef(useAnchorBookOf())
+  bookOf.current = useAnchorBookOf()
   const [hovered, setHovered] = useState<string | undefined>(undefined)
   const [boxed, setBoxed] = useState<{ box: ScreenBox; ids: readonly string[] } | undefined>(undefined)
   const marker = useRef<HTMLSpanElement>(null)
@@ -111,7 +114,7 @@ function Catcher() {
     let pressing: { x: number; y: number; anchor: string | null; box: ScreenBox | null } | null = null
     // 物 ids のそばに出す（1 つなら、レコードを名指した物でなければ id のまま渡す）。quote は書き始めの本文
     const tellAt = (ids: readonly string[], quote = "") => {
-      const arg = tellArgOf(ids, recordOf.current, quote)
+      const arg = tellArgOf(ids, recordOf.current, bookOf.current, quote)
       if (arg === null || !press.current.enabled) return
       press.current.run(Array.isArray(arg) && arg.length === 1 ? (arg[0] as string) : arg)
     }

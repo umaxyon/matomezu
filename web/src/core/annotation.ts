@@ -99,8 +99,14 @@ export interface RecordAnnotations {
   annotations: readonly Annotation[]
 }
 
-// アクションの対象 annotations が受けて返すもの: ページか、レコードのアノテーション（宛先 on が page か、record と subject か）
-export type AnnotationsOn = PageAnnotations | RecordAnnotations
+// アクションの対象 annotations が、ブックのアノテーションに行うときに受けて返すもの: ブックか、ブックの外のバインダの id（アクションは変えない）と、そのアノテーションの並び
+export interface BookAnnotations {
+  book: { id: string }
+  annotations: readonly Annotation[]
+}
+
+// アクションの対象 annotations が受けて返すもの: ページか、レコードか、ブックのアノテーション（宛先 on が page か、record と subject か、book か）
+export type AnnotationsOn = PageAnnotations | RecordAnnotations | BookAnnotations
 
 // ページごとのアノテーション（ページの id → 並び。1 つも無いページは持たなくてよい）
 export type Annotations = Readonly<Record<string, readonly Annotation[]>>

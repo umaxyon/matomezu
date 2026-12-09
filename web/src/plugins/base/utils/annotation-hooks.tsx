@@ -3,6 +3,7 @@
 import { useMemo } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { type Annotation, unexpired } from "../../../core/annotation"
+import type { BookOn } from "../../../core/book-annotation"
 import type { MessageKey } from "../../../core/i18n/i18n"
 import type { ArgsOf } from "../../../core/perform"
 import type { RecordOn } from "../../../core/record-annotation"
@@ -77,9 +78,35 @@ export function useAnnotationsOf(annotation: string): readonly Annotation[] {
   return useMemo(() => all.filter(a => a.annotation === annotation), [all, annotation])
 }
 
-// アノテーションの宛先: ページの id か、レコード
-export type AnnotationsTo = string | RecordOn
-export const isRecordTo = (to: AnnotationsTo): to is RecordOn => typeof to === "object"
+// アノテーションの宛先: ページの id か、レコードか、ブック（ブックの外のバインダも）
+export type AnnotationsTo = string | RecordOn | BookOn
+const isBookTo = (to: AnnotationsTo): to is BookOn => typeof to === "object" && "book" in to
+// 宛先 to を、アクションの宛先（perform の on）にした物
+const actionOnOfTo = (to: AnnotationsTo): { page: string } | RecordOn | BookOn =>
+  typeof to === "string" ? { page: to } : isBookTo(to) ? { book: to.book } : { subject: to.subject, record: to.record }
+
+// ブックかブックの外のバインダ book の、種類 annotation のアノテーション。期限の過ぎた物は、常駐が消すまでの間も出さない（この窓で利用者が直している物は出す）
+export function useBookAnnotationsOf(book: string, annotation: string): readonly Annotation[] {
+  const catalog = useCoreCatalog()
+  const all = useMatomezuState(s => s.bookAnnotations[book] ?? NONE)
+  const settings = useMatomezuState(s => s.settings)
+  const locked = useMatomezuState(
+    useShallow(s => Object.values(s.editLocks).flatMap(l => ("book" in l && l.book === book ? l.ids : []))),
+  )
+  const now = useNowIso()
+  return useMemo(
+    () => unexpired(catalog, all, settings, now, new Set(locked)).filter(a => a.annotation === annotation),
+    [catalog, all, settings, now, locked, annotation],
+  )
+}
+
+// 宛先 on に、アノテーションが対象のアクション action を行う（usePerform の重ねた形をまとめて呼ぶ）
+const performOn = <Id extends AnnotationActionId>(
+  perform: ReturnType<typeof usePerform>,
+  action: Id,
+  args: ArgsOf<Id>,
+  on: { page: string } | RecordOn | BookOn,
+) => ("page" in on ? perform<Id>(action, args, on) : perform<Id>(action, args, on))
 
 // usePerformOrToast が返す、アノテーションが対象のアクションを行う関数（宛先にレコードを渡せるのは、アノテーションが対象のアクションだけ）
 export interface PerformOrToast {
@@ -98,8 +125,7 @@ export function usePerformOrToast(refused: MessageKey): PerformOrToast {
   return (<Id extends AnnotationActionId>(action: Id, args: ArgsOf<Id>, on?: AnnotationsTo) => {
     const to = on ?? drawn
     // 宛先のページが無ければ行わず、断りの理由の無い断りと同じに知らせる
-    const done =
-      to === undefined ? null : isRecordTo(to) ? perform<Id>(action, args, to) : perform<Id>(action, args, { page: to })
+    const done = to === undefined ? null : performOn(perform, action, args, actionOnOfTo(to))
     // 常駐へ送ったなら、結果はまだ無い（常駐が断れば、そのときトーストに出す）
     if (done?.ok && "confirmed" in done) {
       void done.confirmed.then(d => {
@@ -119,8 +145,8 @@ export function useAnnotationAllowed<Id extends AnnotationActionId>(
   args: ArgsOf<Id>,
   to: AnnotationsTo | undefined,
 ): Allowed {
-  const record = to !== undefined && isRecordTo(to) ? to : undefined
-  const onPage = useAllowed(action, to !== undefined && !isRecordTo(to) ? { page: to } : undefined)
-  const onRecord = useAllowedOn(action, args, record)
-  return record ? onRecord : onPage
+  const held = to !== undefined && typeof to === "object" ? actionOnOfTo(to) : undefined
+  const onPage = useAllowed(action, typeof to === "string" ? { page: to } : undefined)
+  const onHeld = useAllowedOn(action, args, held)
+  return held ? onHeld : onPage
 }

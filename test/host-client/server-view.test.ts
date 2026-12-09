@@ -28,6 +28,7 @@ test("窓が見ているものと、窓がフォーカスされたことを、�
       editLocks: {},
       recordLocks: {},
       recordNoteLocks: {},
+      bookNoteLocks: {},
       focused: true,
       seq: 1,
     },
@@ -43,6 +44,7 @@ test("窓が見ているものと、窓がフォーカスされたことを、�
       editLocks: {},
       recordLocks: {},
       recordNoteLocks: {},
+      bookNoteLocks: {},
       focused: false,
       seq: 2,
     },
@@ -53,6 +55,7 @@ test("窓が見ているものと、窓がフォーカスされたことを、�
       editLocks: {},
       recordLocks: {},
       recordNoteLocks: {},
+      bookNoteLocks: {},
       focused: true,
       seq: 3,
     },
@@ -72,6 +75,17 @@ test("利用者が直している物（useEditLock）を、その物のあるペ
   expect(views()).toHaveLength(3)
   s.store.setEditLock("b", null)
   expect(views().at(-1)).toMatchObject({ editLocks: {}, seq: 4 })
+})
+
+test("利用者が直しているブックのアノテーションは、ブックかブックの外のバインダごとにまとめて bookNoteLocks で知らせる（ページの物には混ぜない）", async () => {
+  const s = await connected()
+  const views = () => s.sent.filter(x => x.url === "api/view")
+  s.store.setEditLock("a", { book: "b1", ids: ["n1"] })
+  s.store.setEditLock("b", { book: "b1", ids: ["n1", "n2"] })
+  expect(views().at(-1)).toMatchObject({ editLocks: {}, bookNoteLocks: { b1: ["n1", "n2"] } })
+  s.store.setEditLock("a", null)
+  s.store.setEditLock("b", null)
+  expect(views().at(-1)).toMatchObject({ bookNoteLocks: {} })
 })
 
 test("見ているものと直している物を送れなかったら（常駐が知らないつながり・つながらない）、次に窓の様子が変わったときに送り直す。送れたら送り直さない", async () => {

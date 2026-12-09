@@ -1243,6 +1243,7 @@ test("コマンドが受け取る文脈（CommandContext）のフィールド（
     "annotations",
     "arrangement",
     "book",
+    "bookAnnotations",
     "catalog",
     "contextMenuOpen",
     "controlCenter",

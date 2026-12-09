@@ -23,7 +23,11 @@ const LOG_SUBJECT = {
 
 // 応じたアノテーションごとに（文が変われば別に）、送り先と付いている所を書き残す
 const where = (c: FollowedSentAnnotation) =>
-  "page" in c.on ? `${c.on.page}/${c.on.folder ?? "-"}` : `${c.on.subject}/${c.on.record}`
+  "page" in c.on
+    ? `${c.on.page}/${c.on.folder ?? "-"}`
+    : "book" in c.on
+      ? `book/${c.on.book}`
+      : `${c.on.subject}/${c.on.record}`
 const textOf = (c: FollowedSentAnnotation) => (c.annotation.props as { text?: string }).text ?? ""
 const STEP: SentFollowStepDef = {
   watches: { sentAnnotations: true },

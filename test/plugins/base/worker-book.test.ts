@@ -11,12 +11,12 @@ import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import type { Records } from "../../../web/src/core/records"
 import { TICKETS_HISTORY } from "../../../web/src/plugins/base/library/backyards"
 import { WORK_SUBJECTS_CHECK } from "../../../web/src/plugins/base/participant"
-import { workerBookOf } from "../../../web/src/plugins/base/participant/worker-book"
+import { workerBookOf, workroomOfWorkerBook } from "../../../web/src/plugins/base/participant/worker-book"
 import { WORKER_BOOK } from "../../../web/src/plugins/base/participant/worker-book-permission"
 import { WORKROOM } from "../../../web/src/plugins/base/participant/workroom"
 import { roomKey, YARD, yardCtx, yardWorld } from "../../backyard"
 import { drawingPage, testBook } from "../../lineup"
-import { CORE_CATALOG } from "../../support"
+import { CORE_CATALOG, libraryWith } from "../../support"
 
 // ワークルーム自身のワーカーブックを書くと、欠けていたノートのページ 2 枚（workroomPages）が、同じ書き込みでブックの先頭に足される
 const NOTE_PAGES = [expect.any(String), expect.any(String)]
@@ -262,6 +262,35 @@ describe("ワーカーブックを持てる作業のレコードの種類", () =
     expect(keyOf("t", ["t"])).toEqual({ subject: "t", id: "k1" })
     expect(keyOf("t", [])).toEqual({ subject: WORKROOM.id, id: "r1" })
     expect(keyOf("u", ["u"])).toEqual({ subject: WORKROOM.id, id: "r1" })
+  })
+
+  test("ワーカーブックを今のワーカーブックにしているワークルーム: ワークルーム自身のブックはそのワークルーム、作業のブックはそれに取り組むワークルーム、ほかは無い", () => {
+    const base = catalogWith("t", ["t"])
+    const catalog = {
+      ...base,
+      subjects: new Map([...base.subjects, [WORKROOM.id, CORE_CATALOG.subjects.get(WORKROOM.id)]]),
+    } as CoreCatalog
+    const world = yardWorld()
+    const plain = libraryWith([testBook("b3", "b3", [drawingPage("p3")])])
+    const folders = {
+      ...world.folders,
+      ...plain.folders,
+      [YARD]: {
+        folderRole: "backyard",
+        id: YARD,
+        backyard: TICKETS_HISTORY.id,
+        lineup: [
+          { kind: "book", id: "b1", workKey: roomKey("r1") },
+          { kind: "book", id: "b2", workKey: { subject: "t", id: "k1" } },
+        ],
+      },
+      ...libraryWith([testBook("b2", "k1", [drawingPage("p2")])]).folders,
+    } as never
+    const records = { [WORKROOM.id]: { r2: { id: "r2", name: "r2", bird: "inko", createdAt: "t" } } }
+    const read = readerOf(catalog, sourceOf(records as Records), [WORKROOM.id])
+    expect(workroomOfWorkerBook(catalog, read, folders, "b1")).toBe("r1")
+    expect(workroomOfWorkerBook(catalog, read, folders, "b2")).toBe("r2")
+    expect(workroomOfWorkerBook(catalog, read, folders, "b3")).toBeUndefined()
   })
 
   test("workroomWorkSubjects の種類が、台帳に無いか workClosed か workRecordName を持たなければ、台帳アセンブルで E133", () => {

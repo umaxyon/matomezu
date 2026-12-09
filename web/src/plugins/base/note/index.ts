@@ -19,6 +19,7 @@ import {
   NO_ANCHORS,
   textField,
 } from "../../../core/annotation"
+import type { BookOn } from "../../../core/book-annotation"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { ActionOn } from "../../../core/def/action"
 import { NO_STATE } from "../../../core/def/plugin-state"
@@ -114,8 +115,9 @@ export const NOTE = kit.defineAnnotation({
   id: "note",
   title: "Note",
   shownToVisitors: true,
+  onBooks: true,
   aiDescription:
-    "A note the user put on things of a page (anchors, the ids of things on that page) to tell AI something; its actions take on.page, the page it is on. Only the AI of its workroom is told of it and answers it. There is no reply: take it in (a note told at the user's talk may be cut short, ending with … and its length: read the page for the whole text before you answer it), then call note-read to tell the user it reached you (keep it in mind).",
+    "A note the user put on things of a page (anchors, the ids of things on that page) to tell AI something; its actions take on.page, the page it is on. A note on a book itself, or on a binder that is not in a book (its anchors are that id; read_book and read_folder show them as bookAnnotations), takes on.book, that id. Only the AI of its workroom is told of it and answers it. There is no reply: take it in (a note told at the user's talk may be cut short, ending with … and its length: read the page for the whole text before you answer it), then call note-read to tell the user it reached you (keep it in mind).",
   props: NoteSchema,
   awaits: p => p.readAt === undefined,
   recipient: p => p.workroom,
@@ -286,18 +288,19 @@ export interface ScreenOn {
   screen: ScreenAbout
   title: string
 }
-// スタンドの伝言が付く所: ページ page か、レコード（種類 subject の id record）か、画面（新しく書く伝言だけ）
-export type NoteOn = { page: string } | RecordOn | ScreenOn
+// スタンドの伝言が付く所: ページ page か、レコード（種類 subject の id record）か、ブックかブックの外のバインダ book か、画面（新しく書く伝言だけ）
+export type NoteOn = { page: string } | RecordOn | BookOn | ScreenOn
 export const isRecordOn = (on: NoteOn): on is RecordOn => "record" in on
+export const isBookOn = (on: NoteOn): on is BookOn => "book" in on
 export const isScreenOn = (on: NoteOn): on is ScreenOn => "screen" in on
 // 伝言の宛先 on の、アノテーションの宛先（ページならその id、画面ならその画面レコード。画面レコードがまだ無ければ undefined）。
 // screenRecord は、画面の画面レコードの id（無ければ undefined）
-export const noteToOf = (on: NoteOn, screenRecord?: string): string | RecordOn | undefined =>
+export const noteToOf = (on: NoteOn, screenRecord?: string): string | RecordOn | BookOn | undefined =>
   isScreenOn(on)
     ? screenRecord === undefined
       ? undefined
       : { subject: SCREEN_RECORD.id, record: screenRecord }
-    : isRecordOn(on)
+    : isRecordOn(on) || isBookOn(on)
       ? on
       : on.page
 // 伝言の書きかけの向け先（伝言を付けるページかレコード。画面は、画面レコードが在っても無くても同じ向け先）
@@ -306,7 +309,9 @@ export const unfinishedOnOf = (on: NoteOn): UnfinishedOn =>
     ? { record: { kind: SCREEN_RECORD.id, id: aboutKey(on.screen) } }
     : isRecordOn(on)
       ? { record: { kind: on.subject, id: on.record } }
-      : { page: on.page }
+      : isBookOn(on)
+        ? { book: on.book }
+        : { page: on.page }
 
 // 伝言の宛先 on にアノテーションのアクション action を引数 args で行う、アクションバルクの並び（runBulk に渡す）。screenRecord は、画面の画面レコードの id（無ければ undefined）。
 // 画面で画面レコードがまだ無ければ、作るアクションのあとに、作った画面レコードへ行う（fill）
@@ -326,8 +331,8 @@ export function noteStepsOf(on: NoteOn, screenRecord: string | undefined, action
 }
 // 作る前の画面レコードの id の代わり（fill が作った画面レコードの id に置き換える）
 const NO_SCREEN_RECORD = "none"
-// ページかレコードの on を、アクションの宛先（perform の on）にした物
-const actionOnOf = (on: { page: string } | RecordOn): ActionOn =>
+// ページかレコードかブックの on を、アクションの宛先（perform の on）にした物
+const actionOnOf = (on: { page: string } | RecordOn | BookOn): ActionOn =>
   isRecordOn(on) ? { subject: on.subject, record: on.record } : on
 
 // 近くのスタンドで書いている伝言（スクリーンごとに 1 つ。ブックのデータには入れない）: 付く所 on と、何を開いているか note。
@@ -383,18 +388,33 @@ export interface RecordAnchors {
   record: AnnotatedRecord
   quote?: string
 }
+// 鳥の道具が、ブックかブックの外のバインダを名指したアンカーの付いた物に付けるときの引数: そのブックかバインダ book（付ける物はその id だけ）と、書き始めの本文 quote
+export interface BookAnchor {
+  book: string
+  quote?: string
+}
 // 鳥の道具が、ページの物に、書き始めの本文 quote を添えて付けるときの引数
 export interface QuotedAnchors {
   anchors: readonly Anchor[]
   quote: string
 }
-// 付ける物 ids を、伝えるコマンドの引数にした物（recordOf はアンカーが名指したレコード。2 つ以上のレコードにまたがれば null）。
-// quote は書き始めの本文（空なら添えない）
+// 付ける物 ids を、伝えるコマンドの引数にした物（recordOf はアンカーが名指したレコード、bookOf はブック。2 つ以上のレコードかブックにまたがるか、
+// ブックとほかの物が混ざれば null）。quote は書き始めの本文（空なら添えない）
 export function tellArgOf(
   ids: readonly string[],
   recordOf: (id: string) => AnnotatedRecord | undefined,
+  bookOf: (id: string) => string | undefined,
   quote = "",
-): readonly string[] | RecordAnchors | QuotedAnchors | null {
+): readonly string[] | RecordAnchors | QuotedAnchors | BookAnchor | null {
+  const books = ids.flatMap(id => {
+    const book = bookOf(id)
+    return book === undefined ? [] : [book]
+  })
+  const book = books[0]
+  if (book !== undefined) {
+    if (books.length !== ids.length || books.some(b => b !== book)) return null
+    return quote === "" ? { book } : { book, quote }
+  }
   const recorded = ids.flatMap(id => {
     const record = recordOf(id)
     return record ? [{ id, record }] : []
@@ -415,11 +435,13 @@ export interface ScreenAnchors {
   range: BirdRange
   quote?: string
 }
-type TellArg = Anchor | readonly Anchor[] | RecordAnchors | QuotedAnchors | ScreenAnchors
+type TellArg = Anchor | readonly Anchor[] | RecordAnchors | QuotedAnchors | BookAnchor | ScreenAnchors
 const isScreenArg = (arg: TellArg | undefined): arg is ScreenAnchors =>
   typeof arg === "object" && arg !== null && !Array.isArray(arg) && "screen" in arg && "range" in arg
 const isRecordArg = (arg: TellArg | undefined): arg is RecordAnchors =>
   typeof arg === "object" && arg !== null && !Array.isArray(arg) && "record" in arg
+const isBookArg = (arg: TellArg | undefined): arg is BookAnchor =>
+  typeof arg === "object" && arg !== null && !Array.isArray(arg) && "book" in arg && !("anchors" in arg)
 const isQuotedArg = (arg: TellArg | undefined): arg is QuotedAnchors =>
   typeof arg === "object" && arg !== null && !Array.isArray(arg) && "quote" in arg && !("record" in arg)
 
@@ -437,6 +459,20 @@ function newRecordStand(ctx: ScreenCommandContext, arg: RecordAnchors): NoteStan
     workroom: lastRecipient(ctx),
     text: arg.quote ?? "",
     ...quote,
+    removeOnRead: true,
+  }
+}
+
+// ブックかブックの外のバインダに付ける、新しく書く伝言のスタンド（付ける物はその id）
+function newBookStand(ctx: ScreenCommandContext, arg: BookAnchor): NoteStandState {
+  return {
+    on: { book: arg.book },
+    note: NEW_NOTE,
+    anchors: [arg.book],
+    texts: {},
+    workroom: lastRecipient(ctx),
+    text: arg.quote ?? "",
+    ...(arg.quote ? { quote: arg.quote } : {}),
     removeOnRead: true,
   }
 }
@@ -469,6 +505,11 @@ export const TELL_AI = kit.defineCommand(
       if (isScreenArg(arg)) {
         const stand = newScreenStand(ctx, arg)
         if (stand) a.updatePluginState(NOTE_STAND, () => stand)
+        return
+      }
+      if (isBookArg(arg)) {
+        const stand = newBookStand(ctx, arg)
+        a.updatePluginState(NOTE_STAND, () => stand)
         return
       }
       if (ctx.page === NO_PAGE) return
@@ -505,11 +546,13 @@ export const TELL_AI = kit.defineCommand(
         ? newScreenStand(ctx, arg)
         : isRecordArg(arg)
           ? newRecordStand(ctx, arg)
-          : undefined
+          : isBookArg(arg)
+            ? newBookStand(ctx, arg)
+            : undefined
       if (stand) a.updatePluginState(NOTE_STAND, () => stand)
     },
     when: ctx => ctx.toolSet !== NO_TOOL_SET,
-    accepts: (_ctx, arg) => isRecordArg(arg) || isScreenArg(arg),
+    accepts: (_ctx, arg) => isRecordArg(arg) || isScreenArg(arg) || isBookArg(arg),
   },
 )
 
@@ -522,7 +565,7 @@ export const BIRD_TOOL = kit.defineTool({
   joins: EVERY_TOOL_SET,
 })
 
-// 付けた伝言 note を、その伝言のそばのスタンドで開く（吹き出し・角の絵から）。page か subject と record は、伝言の付く所。同じ伝言を書き直している間は、書きかけを残す
+// 付けた伝言 note を、その伝言のそばのスタンドで開く（吹き出し・角の絵から）。page か subject と record か book は、伝言の付く所。同じ伝言を書き直している間は、書きかけを残す
 type OpenArg = { note: string } & NoteOn
 const openNote = (ctx: ScreenCommandContext, a: CommandActions, args: OpenArg) => {
   const now = ctx.pluginState(NOTE_STAND)
@@ -540,7 +583,7 @@ export const NOTE_OPEN = kit.defineCommand(
   },
   {
     run: (ctx, a, args) => {
-      if (isRecordOn(args)) openNote(ctx, a, args)
+      if (isRecordOn(args) || isBookOn(args)) openNote(ctx, a, args)
     },
     when: ctx => ctx.toolSet !== NO_TOOL_SET,
   },
@@ -608,15 +651,17 @@ function sendIn(ctx: ScreenCommandContext, page: ItemPage | typeof NO_PAGE, page
   const stand = ctx.pluginState(NOTE_STAND)
   if (stand === NO_STATE) return null
   const on = stand.on
-  if (!isRecordOn(on) && !isScreenOn(on) && (page === NO_PAGE || page.id !== on.page)) return null
+  if (!isRecordOn(on) && !isScreenOn(on) && !isBookOn(on) && (page === NO_PAGE || page.id !== on.page)) return null
   const screenRecord = isScreenOn(on) ? screenRecordIn(ctx.read, on.screen) : undefined
   const notes = isRecordOn(on)
     ? ctx.recordAnnotations(on.subject, on.record)
-    : isScreenOn(on)
-      ? screenRecord === undefined
-        ? []
-        : ctx.recordAnnotations(SCREEN_RECORD.id, screenRecord)
-      : pageNotes
+    : isBookOn(on)
+      ? ctx.bookAnnotations(on.book)
+      : isScreenOn(on)
+        ? screenRecord === undefined
+          ? []
+          : ctx.recordAnnotations(SCREEN_RECORD.id, screenRecord)
+        : pageNotes
   const note = notes.find(a => a.id === stand.note && a.annotation === NOTE.id)
   if (!note && !isNewNote(stand)) return null
   const send = noteSendOf(stand, note, page)
@@ -692,11 +737,12 @@ export const NOTE_SEND = kit.defineCommand(
       if (send) sent(ctx, a, send, runSteps(a, send.steps))
     },
     when: ctx => sendOnScreen(ctx) !== null,
-    // 送る先のレコードで問う（スクリーンで送れるのはレコードと画面の伝言だけ。画面レコードがまだ無ければ問わず、送るときに並び全体を確かめる）
+    // 送る先のレコードかブックで問う（スクリーンで送れるのはレコード・ブック・画面の伝言だけ。画面レコードがまだ無ければ問わず、送るときに並び全体を確かめる）
     performsWith: ctx => {
       const send = sendOnScreen(ctx)
       const stand = ctx.pluginState(NOTE_STAND)
-      if (!send || stand === NO_STATE || (!isRecordOn(stand.on) && !isScreenOn(stand.on))) return []
+      if (!send || stand === NO_STATE || (!isRecordOn(stand.on) && !isScreenOn(stand.on) && !isBookOn(stand.on)))
+        return []
       const on = isScreenOn(stand.on) ? screenRecordOnOf(ctx, stand.on) : stand.on
       if (on === undefined) return []
       return [

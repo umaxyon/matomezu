@@ -245,6 +245,8 @@ export const DataSchema = z.object({
   settings: z.unknown(),
   annotations: z.record(z.string(), z.unknown()).optional(),
   recordAnnotations: z.unknown().optional(), // アノテーションの有るレコードの全部（[{subject, id, annotations}]。ビジターの窓には、見せる種類のレコードの見せる種類の物だけ）
+  // アノテーションの有るブック・ブックの外のバインダの全部（id → 並び。ビジターの窓には、見せるブックの見せる種類の物だけ）
+  bookAnnotations: z.record(z.string(), z.unknown()).optional(),
   records: z.unknown().optional(),
   counters: z.unknown().optional(),
   plugins: z
@@ -337,6 +339,7 @@ export const ChangedSchema = z.object({
   settings: z.unknown().optional(),
   annotations: z.record(z.string(), z.unknown()).optional(),
   recordAnnotations: z.unknown().optional(), // アノテーションが変わったレコードの新しい並び（[{subject, id, annotations}]）
+  bookAnnotations: z.record(z.string(), z.unknown()).optional(), // アノテーションが変わったブック・ブックの外のバインダの id → 新しい並び（空なら全部無くなった）
   records: z.array(z.object({ subject: z.string(), id: z.string(), record: z.unknown() })).optional(),
   counters: z.record(z.string(), z.record(z.string(), z.number())).nullish(),
   window: z.string().optional(),
@@ -362,6 +365,8 @@ export const TouchedSchema = z.object({ book: z.string(), at: z.string() })
 export const AnnotationsSchema = z.object({ page: z.string(), annotations: z.unknown() })
 // record-annotations の知らせ: Perform の外でアノテーションが変わったレコードの新しい並び
 export const RecordAnnotationsSchema = z.object({ recordAnnotations: z.unknown() })
+// book-annotations の知らせ: Perform の外でアノテーションが変わったブック・ブックの外のバインダの id → 新しい並び
+export const BookAnnotationsSchema = z.object({ bookAnnotations: z.record(z.string(), z.unknown()) })
 // 版を上げる頼みの答え（ok が偽なら、上げられないか、もう上げている）と、最後に版を上げたときの出力
 export const RUN_UPDATE_ANSWER = z.object({ ok: z.boolean() })
 export const UPDATE_LOG_ANSWER = z.object({ log: z.string() })

@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import { type Actor, isVisitor } from "../core/actor"
 import { withSettings } from "../core/book"
+import type { BookOn } from "../core/book-annotation"
 import type { ActionId, CommandId, ItemId } from "../core/catalog"
 import type { CoreCatalog } from "../core/core-catalog"
 import { type ActionOn, isInOutermost, isOnPage, type PageTarget } from "../core/def/action"
@@ -460,7 +461,7 @@ export type AnnotationActionId = { [K in ActionId]: TargetOf<K> extends "annotat
 // （型引数のままの id でも、ページが対象のアクションだと言えれば on を渡せるよう、呼び方を分ける）
 export interface PerformInStage {
   <Id extends PageActionId>(action: Id, args: ArgsOf<Id>, on: { page: string }): Performed<Id>
-  <Id extends AnnotationActionId>(action: Id, args: ArgsOf<Id>, on: RecordOn): Performed<Id>
+  <Id extends AnnotationActionId>(action: Id, args: ArgsOf<Id>, on: RecordOn | BookOn): Performed<Id>
   <Id extends Exclude<ActionId, PageActionId>>(action: Id, args: ArgsOf<Id>): Performed<Id>
 }
 
@@ -478,7 +479,7 @@ export function usePerform(): PerformInStage {
       <Id extends ActionId>(
         action: Id,
         args: ArgsOf<Id>,
-        ...[on]: [on?: { page: string } | RecordOn]
+        ...[on]: [on?: { page: string } | RecordOn | BookOn]
       ): Performed<Id> => {
         const loose = perform as (id: string, args: unknown, on?: ActionOn) => Performed<Id>
         const aimed = aim(action, on)
@@ -506,7 +507,7 @@ export function useTryPerform() {
 
 // usePerform と useTryPerform の向け先: 向け先のステージから、アクション action を宛先 on に向けたときの、store に渡す宛先（行えなければ、その断り）
 type Aimed = { on: ActionOn | undefined } | { refused: NoPage | { ok: false; reason: "no-book" | "print-preview" } }
-function useAim(): (action: ActionId, on: { page: string } | RecordOn | undefined) => Aimed {
+function useAim(): (action: ActionId, on: { page: string } | RecordOn | BookOn | undefined) => Aimed {
   const at = useAt()
   const read = useReadState()
   const catalog = useCatalog().core
@@ -519,6 +520,7 @@ function useAim(): (action: ActionId, on: { page: string } | RecordOn | undefine
       if (stageBlocks(catalog, mode, action)) return { refused: { ok: false, reason: "print-preview" } }
       const target = catalog.actions.get(action)?.target
       if (on && "record" in on) return { on: { subject: on.subject, record: on.record } }
+      if (on && "book" in on) return { on: { book: on.book } }
       if (!isInOutermost(target)) return { on: undefined }
       if (entry === undefined) return { refused: { ok: false, reason: "no-book" } }
       // ブックが対象のアクションは、ブックの外のページを開いたステージからは行えない
