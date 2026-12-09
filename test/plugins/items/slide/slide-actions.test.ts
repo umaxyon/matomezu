@@ -306,14 +306,14 @@ test("吹き出しは大きさを書かずに置けば、角丸の本体の余�
   expect((s.slide()[0] as { props: { fontSize: number } }).props.fontSize).toBe(40)
 })
 
-test("吹き出しの尾の先は割合で書き、書ける範囲の外は断る", () => {
+test("吹き出しの尾の先は割合で書き、項目の範囲の外は断る", () => {
   const s = setup()
   s.perform(SLIDE_PLACE.id, { item: CALLOUT, props: { text: "a" } }, { page: s.page })
   const placed = s.slide()[0] as { id: string }
   expect(
     s.perform(SLIDE_UPDATE.id, { item: placed.id, props: { tail: { x: 1.5, y: -0.5 } } }, { page: s.page }).ok,
   ).toBe(true)
-  expect(s.perform(SLIDE_UPDATE.id, { item: placed.id, props: { tail: { x: 9, y: 0 } } }, { page: s.page }).ok).toBe(
+  expect(s.perform(SLIDE_UPDATE.id, { item: placed.id, props: { tail: { x: 2000, y: 0 } } }, { page: s.page }).ok).toBe(
     false,
   )
 })
@@ -343,12 +343,12 @@ test("尾の先を紙に固定した吹き出しは、動かす・大きさを�
     true,
   )
   expect(tailOf(fixed)).toEqual({ x: 1.5, y: 0.5 })
-  // 遠くへ動かしても断らず、書ける範囲に収める
+  // 遠くへ動かしても断らず、つまみの範囲を越えて紙の点に残る
   expect(s.perform(SLIDE_MOVE.id, { item: fixed, at: { x: -5000, y: 150 } }, on).ok).toBe(true)
-  expect(tailOf(fixed)).toEqual({ x: 3, y: 0.5 })
+  expect(tailOf(fixed)).toEqual({ x: 53, y: 0.5 })
   // 揃える（固定しない方は先の割合が変わらない）
   expect(s.perform(SLIDE_ALIGN.id, { items: [fixed, follows], align: "right" }, on).ok).toBe(true)
-  expect(tailOf(fixed)).toEqual({ x: -2, y: 0.5 })
+  expect(tailOf(fixed)).toEqual({ x: 1, y: 0.5 })
   s.perform(SLIDE_MOVE.id, { item: follows, at: { x: 300, y: 400 } }, on)
   expect(tailOf(follows)).toEqual(tail)
 })
