@@ -11,7 +11,7 @@ function senderRoomOf(mail: Mail, workrooms: readonly Workroom[]) {
   return room ? { id: room.id, bird: room.bird, palette: room.palette } : null
 }
 
-// 郵便の送り手の鳥と配色: 送り手のワークルームに今 joined の参加者がいる（再 join で引き継いだ参加者も含む）ときだけ、そのワークルームの今の物
+// 郵便の送り手の鳥と配色: 送り手のワークルームに今入っている参加者がいる（再 join で引き継いだ参加者も含む）ときだけ、そのワークルームの今の物
 export function mailSenderBird(mail: Mail, participants: readonly Participant[], workrooms: readonly Workroom[]) {
   const room = senderRoomOf(mail, workrooms)
   return room && participants.some(p => p.workroom === room.id && p.state === "joined")
@@ -21,7 +21,7 @@ export function mailSenderBird(mail: Mail, participants: readonly Participant[],
 
 export type MailSenderBird = NonNullable<ReturnType<typeof mailSenderBird>>
 
-// 1 通ごとのしおりは送り手のワークルームの今の色を使い、そのワークルームに誰もいなくなったら絵だけ封筒に替える
+// 1 通ごとのしおりは送り手のワークルームの今の色を使い、ワークルームが空室になったら絵だけ封筒の絵に替える
 export function mailBookmarksOf(
   unread: readonly Mail[],
   participants: readonly Participant[],
