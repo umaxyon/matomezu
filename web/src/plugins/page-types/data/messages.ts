@@ -11,6 +11,7 @@ export const DATA_MESSAGES = defineMessages({
   "New dataset": { en: "New dataset", ja: "新しいデータセットを作る" },
   "Choose one…": { en: "Choose one…", ja: "在る…を選ぶ" },
   "Choose another dataset…": { en: "Choose another dataset…", ja: "別のデータセットを選ぶ…" },
+  "Point to dataset": { en: "Point to dataset", ja: "データセットを指す" },
   "Edit data": { en: "Edit data", ja: "データの編集" },
   "Add column": { en: "Add column", ja: "列を足す" },
   "Add row": { en: "Add row", ja: "行を足す" },

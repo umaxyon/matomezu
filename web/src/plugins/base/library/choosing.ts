@@ -6,6 +6,7 @@ import type { Folders } from "../../../core/folders"
 import { holdsNewReference, referableIn, referableTarget } from "../../../core/references"
 import type { ReferenceEntry } from "../../../core/schema/book"
 import { type Warning, warning } from "../../../core/warnings"
+import type { StageListed } from "../../../core/window"
 import type { PluginsCheckDef } from "../../../store/plugin"
 import type { LibraryShown } from "./shown-rows"
 import { realOf } from "./workdesk-rows"
@@ -38,7 +39,8 @@ export const CHOOSES_PAGE_CHECK: PluginsCheckDef = (catalog, plugins) =>
   )
 
 // 書庫で参照エントリを置くために選んでいる間の物: ブック book に置く参照エントリの指す先を選ぶ（referred。ページタブの＋の「参照…」から）か、of を指す参照エントリを置くブックを選ぶ（book。書庫の右クリックの「参照を置く…」から）
-// または、コマンドに渡すページを選ぶ（page。ステージ stage から呼んだコマンド command に、引数 args と選んだページの id chosen を渡す。選べるのはタイプ pageType のページ）
+// または、コマンドに渡すページを選ぶ（page。ステージ stage から呼んだコマンド command に、引数 args と選んだページの id chosen を渡す。選べるのはタイプ pageType のページ。
+// opened は選び始めたときにそのステージで開いていたページの id か NO_PAGE）
 export type Choosing =
   | { choose: "referred"; book: string }
   | { choose: "book"; of: ReferenceEntry["of"] }
@@ -47,6 +49,7 @@ export interface ChoosingPage {
   choose: "page"
   pageType: string
   stage: string
+  opened: string
   command: string
   args: Readonly<Record<string, unknown>>
 }
@@ -57,12 +60,23 @@ export type Chosen = { book: string; of: ReferenceEntry["of"] } | { page: string
 // ページ id のタイプを引く口（読めないページは undefined）
 export type TypeOf = (page: string) => string | undefined
 
-// 選んでいる物 choosing が今も続けられるか（置く先のブック・指す先が、書庫の見える所に在る）。続けられなければ undefined（参照エントリを置くために選んでいない間と同じに扱う）
-export function choosingNow(folders: Folders, choosing: Choosing | undefined): Choosing | undefined {
-  if (choosing === undefined || choosing.choose === "page") return choosing
+// 選んでいる物 choosing が今も続けられるか: 置く先のブック・指す先が書庫の見える所に在るか、コマンドに渡すページを選んでいるなら、始めたステージが並びに在り（stages は
+// 窓のステージの並び）、選び始めたときと同じページを開いている。続けられなければ undefined（選んでいない間と同じに扱う）
+export function choosingNow(
+  folders: Folders,
+  stages: readonly StageListed[],
+  choosing: Choosing | undefined,
+): Choosing | undefined {
+  if (choosing === undefined) return choosing
+  if (choosing.choose === "page")
+    return stages.some(st => st.id === choosing.stage && st.page === choosing.opened) ? choosing : undefined
   if (choosing.choose === "referred") return holdsNewReference(folders, choosing.book) ? choosing : undefined
   return referableTarget(folders, choosing.of) ? choosing : undefined
 }
+
+// 窓のスクリーン screens の、どれかに並ぶステージ
+export const stagesIn = (screens: readonly { stageList: readonly StageListed[] }[]): readonly StageListed[] =>
+  screens.flatMap(s => s.stageList)
 
 // 選んでいる物 choosing での行 id の扱い: 選べるなら chosen に選んだ物。選べないとき、中へ入れる行なら enters（フォルダと、置く参照エントリを置くために選んでいるときのブック）。
 // どちらでもない行は薄く描き、押しても何もしない

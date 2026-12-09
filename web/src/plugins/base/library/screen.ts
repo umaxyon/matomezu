@@ -7,6 +7,7 @@ import type { CommandId } from "../../../core/catalog"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { UNREADABLE_ID } from "../../../core/folders"
 import { holdsNewReference } from "../../../core/references"
+import { shownPageId } from "../../../core/stage"
 import { type Actions, SCREEN_REFUSED } from "../../../store/actions"
 import {
   arrangementValueIn,
@@ -28,7 +29,7 @@ import { kit } from "../kit"
 import { workdesksOf } from "../participant/workdesks"
 import { closeInLowerRow, expandLowerRow, openInLowerRow, stageAboveLower } from "../window/lower-row"
 import { splitOf } from "../window/split"
-import { type ChoosingPage, choosingNow } from "./choosing"
+import { type ChoosingPage, choosingNow, stagesIn } from "./choosing"
 import { entryPlaceOf, type LibraryPlace, NO_LIBRARY_PLACE } from "./open-target"
 import { shownRowsOf } from "./shown-row-defs"
 import { libraryShownOf, libraryShownReadsOf } from "./shown-rows"
@@ -164,12 +165,29 @@ function pageChoosingOf(ctx: CommandContext, given: unknown): { choosing: Choosi
   if (!parsed.success) return undefined
   const { command, args } = parsed.data
   const chooses = contextDefsOf(ctx).catalog.store.commands.get(command as CommandId)?.choosesPage
-  const stage = calledStageOf(ctx)?.id
-  if (chooses === undefined || stage === undefined || !ctx.catalog.pageTypes.has(chooses.pageType)) return undefined
+  const called = calledStageOf(ctx)
+  const stage = called?.id
+  if (
+    chooses === undefined ||
+    called === undefined ||
+    stage === undefined ||
+    !ctx.catalog.pageTypes.has(chooses.pageType)
+  )
+    return undefined
   const folder = systemFolderIdOf(ctx.folders, chooses.systemFolder)
   return folder === undefined
     ? undefined
-    : { choosing: { choose: "page", pageType: chooses.pageType, stage, command, args }, folder }
+    : {
+        choosing: {
+          choose: "page",
+          pageType: chooses.pageType,
+          stage,
+          opened: shownPageId(called.opened),
+          command,
+          args,
+        },
+        folder,
+      }
 }
 
 export const LIBRARY_PAGE_CHOOSE = kit.defineCommand({
@@ -198,7 +216,7 @@ export const LIBRARY_CHOOSE_CANCEL = kit.defineScreenCommand({
   },
   when: ctx => {
     const now = ctx.pluginState(LIBRARY_CHOOSING)
-    return choosingNow(ctx.folders, now === NO_STATE ? undefined : now) !== undefined
+    return choosingNow(ctx.folders, stagesIn(screensOf(ctx)), now === NO_STATE ? undefined : now) !== undefined
   },
 })
 
