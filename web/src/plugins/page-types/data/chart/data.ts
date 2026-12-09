@@ -9,6 +9,7 @@ import { idRef } from "../../../../plugin-api"
 import { textProps } from "../../../base"
 import { kit } from "../kit"
 import { captionWidthOf, dataTruncated } from "./areas"
+import { drawnAxesDiff } from "./axes"
 import { NO_TABLE, tableIn } from "./table-in"
 
 // 見た目: 表（table）・棒（bar）・折れ線（line）・円（pie）・散布図（scatter）
@@ -240,6 +241,11 @@ export const DATA = kit.defineShape({
       tableIn(used, data.props.dataset) !== NO_TABLE
         ? undefined
         : { "--data-fill": "transparent", "--data-line": "var(--data-empty)" },
+  },
+  // AI に見せる描いた軸（表に合わせて外した・選んだ物。描く所と同じ drawnAxes）
+  aiDrawnProps: (data, used) => {
+    const table = tableIn(used, data.props.dataset)
+    return table === NO_TABLE ? undefined : drawnAxesDiff(data.props, table)
   },
   toolbox: true,
   props: DataPropsSchema,

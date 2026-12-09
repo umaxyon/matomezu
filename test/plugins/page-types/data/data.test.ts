@@ -78,6 +78,16 @@ test("描く表は、指すデータセットのページの表。指してい�
   expect(tableIn(used, "d3")).toBe(NO_TABLE)
 })
 
+test("AI に見せる描いた項目は、表に合わせて選んだ・外した軸だけ（表が無ければ答えない）", () => {
+  const used = pages({ d1: { id: "d1", type: DATASET.id, title: "売上", table: TABLE } })
+  const chart = (props: Record<string, unknown>) =>
+    ({ id: "n1", item: DATA.id, x: 0, y: 0, props: { view: "bar", series: [], ...props } }) as never
+  expect(DATA.aiDrawnProps?.(chart({ dataset: "d1" }), used)).toEqual({ x: "m", series: [{ column: "s" }] })
+  expect(DATA.aiDrawnProps?.(chart({ dataset: "d1", x: "gone", series: [{ column: "s" }] }), used)).toEqual({ x: null })
+  expect(DATA.aiDrawnProps?.(chart({ dataset: "d1", x: "m", series: [{ column: "s" }] }), used)).toBeUndefined()
+  expect(DATA.aiDrawnProps?.(chart({ dataset: "gone" }), used)).toBeUndefined()
+})
+
 test("ダイアログの確定: 表の位置で選んだ軸を列と行の id に直し、無い位置は外す。表が無ければ軸を消す", () => {
   const props = {
     view: "bar" as const,

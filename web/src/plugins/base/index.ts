@@ -419,6 +419,7 @@ export {
   type AiTruncated,
   aiColorsOfPage,
   aiColorsWithin,
+  aiDrawnPropsOfPage,
   aiTruncatedOfPage,
   itemAiColors,
   itemAiTruncated,
