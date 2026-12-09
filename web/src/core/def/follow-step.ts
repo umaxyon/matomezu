@@ -137,7 +137,7 @@ export interface FollowedAwaitingEnded {
 }
 
 // 待たなくなったアノテーションを見るフォローステップ。書く物・返す物・読む物は FollowStepDef と同じ。
-// 応じるのは、アクション（アノテーションが対象の物も）が待たなくした物だけ（フォローステップが応じて変えたアノテーションには応じない）
+// 応じるのは、アクションが待たなくした物だけ（ページの物が消えた・ページが無くなったので消えた物も。フォローステップが応じて変えたアノテーションには応じない）
 export interface AwaitingEndedFollowStepDef {
   watches: AwaitingEndedWatch
   writes: readonly SubjectId[]

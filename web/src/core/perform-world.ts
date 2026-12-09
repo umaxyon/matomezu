@@ -886,7 +886,7 @@ const followedOut = (f: FollowedIn) => ({
   ...(f.followed.length > 0 ? { followed: f.followed } : {}),
 })
 
-// 書庫・ブック・ページが対象のアクション id の結果 changed に、run が返したほかのレコード others の変わりと、それと変わったブック・ページに
+// 書庫・ブック・ページが対象のアクション id の結果 changed に、run が返したほかのレコード others の変わりと、それと変わったブック・ページと待たなくなったアノテーションに
 // フォローステップが応じた変わりを足す（バックヤードの中に行う事は、アクションが変えた書庫に当てる）
 function withOthersFollowed(
   world: World,
@@ -901,13 +901,15 @@ function withOthersFollowed(
   // ブック・ページを見るフォローステップには、隠しページを無い物にした前と後を見せる（shownBetween。隠す・戻すのは見せない）
   const entries =
     changed.changes && applied ? entryChangesOf(ctx.catalog, ...shownBetween(world, applied), changed.changes) : []
-  if (changes.length === 0 && entries.length === 0) return changed
+  // ページの物が消えた・ページが無くなったときも、待っていたアノテーションが消える
+  const ended = endedIn(ctx.catalog, world, changed, ctx.actor)
+  if (changes.length === 0 && entries.length === 0 && ended.length === 0) return changed
   const after: World = {
     ...world,
     ...(applied ?? {}),
     annotations: { ...world.annotations, ...changed.annotations },
   }
-  const followed = withFollowed(after, ctx, ctx.catalog.actions.get(id), source, changes, entries)
+  const followed = withFollowed(after, ctx, ctx.catalog.actions.get(id), source, changes, entries, [], ended)
   if (!followed.ok) return followed
   const out = followedOut(followed)
   // アクションが足した行を、応じたフォローステップが消したなら、その行は変わりに残さない（前も後も無い）
