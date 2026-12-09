@@ -38,7 +38,7 @@ const notes = definePlugin({
   id: "notes",
   pageTypes: [NOTE],
   presentations: [NOTE_LOOK],
-  dialogs: [defineDialog({ id: "notes:shot" })],
+  dialogs: [defineDialog({ id: "notes:shot", title: "@matomezu/base:Settings" })],
 })
 const NoteView = () => <p>note view</p>
 const ShotDialog = (_: DialogProps) => <p>shot</p>

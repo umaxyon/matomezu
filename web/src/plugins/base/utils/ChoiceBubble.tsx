@@ -6,6 +6,7 @@ import { type KeyboardEvent, type ReactNode, useEffect, useRef } from "react"
 import { createPortal } from "react-dom"
 import styles from "./ChoiceBubble.module.css"
 import type { BubbleAt } from "./fit"
+import { FLOATING_WINDOW } from "./floating"
 import { onPressAnywhere } from "./iframes"
 import { usePlacedBubble } from "./use-placed-bubble"
 
@@ -99,7 +100,7 @@ export function Bubble({
         {children}
       </div>
     ) : (
-      <div {...props} role="dialog" aria-label={label}>
+      <div {...props} {...FLOATING_WINDOW} role="dialog" aria-label={label}>
         {children}
       </div>
     ),

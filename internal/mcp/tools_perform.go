@@ -26,7 +26,7 @@ var performOnSchema = map[string]any{
 var fillSchema = map[string]any{
 	"type":        "array",
 	"minItems":    1,
-	"description": "Before this action is done, put what an earlier action of this list returned into its args or on. Each: result, the number of that action (counted from 0, before this one); path, where in its result (keys joined by dots, a number for a place in a list; without it, the whole result), such as page for {\"page\": …}; into, where to put it: args. and the place in args (keys joined by dots; the places on the way are made), or on.book, on.page or on.record (an id). For example {\"into\": \"on.page\", \"result\": 0, \"path\": \"page\"} does this action on the page action 0 made.",
+	"description": "Before this action is done, put what an earlier action of this list returned into its args or on. Each: result, the number of that action (counted from 0, before this one); path, where in its result (keys joined by dots, a number for a place in a list; without it, the whole result), such as page for {\"page\": …}; into, where to put it: args. and the place in args (keys joined by dots; the places on the way are made), or on.book, on.page or on.record (an id; on.record keeps the on.subject written for this action). For example {\"into\": \"on.page\", \"result\": 0, \"path\": \"page\"} does this action on the page action 0 made.",
 	"items": map[string]any{
 		"type": "object",
 		"properties": map[string]any{
@@ -63,6 +63,11 @@ var performSchema = map[string]any{
 				"additionalProperties": false,
 			},
 		},
+		"versions": map[string]any{
+			"type":                 "object",
+			"description":          "The versions of the pages you read (page id → the version read_page or read_book answered, or that an earlier perform answered in versions). An action that changes a page you give here is refused (page-changed), with nothing changed, when someone changed that page after you read it. An action that changes the text of a page (not one this perform added) needs that page here, and is refused (version-needed) without it.",
+			"additionalProperties": map[string]any{"type": "integer", "minimum": 0},
+		},
 		"timeoutSec": map[string]any{"type": "integer", "minimum": 1, "maximum": 60, "description": "How many seconds to wait for the action (5 without it). Give more (up to 60) only for an action you know is heavy; an action that takes longer is stopped and refused with nothing changed."},
 	},
 	"additionalProperties": false,
@@ -70,7 +75,8 @@ var performSchema = map[string]any{
 
 const performDescription = "Perform an action listed by actions, as the user would on the screen: the change appears at once on screens showing that book. " +
 	"Returns the action's result (such as the id of what it made), with a notice on the next line when the action changed something else you should know (such as positions), or why it was refused. " +
-	"With actions, returns the results as a JSON array in the same order, or why it was refused and which action (counted from 0)."
+	"With actions, returns the results as a JSON array in the same order, or why it was refused and which action (counted from 0). " +
+	"When it changed pages, a line versions: follows the result, with the pages' new versions (page id → version): give them in versions to change those pages again without reading them again."
 
 // showSchema は show の受ける形
 var showSchema = map[string]any{
@@ -109,6 +115,8 @@ func perform(api caller, args map[string]any) (string, bool) {
 		Results []json.RawMessage `json:"results"`
 		At      *int              `json:"at"`
 		Notice  string            `json:"notice"` // AI への知らせ（可変ページの中身をずらして位置が変わったなど）
+		// Versions は、書いたページの新しい版（結果の次の行に versions: で添える）
+		Versions map[string]int64 `json:"versions"`
 	}
 	if err := json.Unmarshal(out, &done); err != nil {
 		return string(out), true
@@ -125,7 +133,11 @@ func perform(api caller, args map[string]any) (string, bool) {
 		b, _ := json.Marshal(done.Results)
 		result = string(b)
 	}
-	// 知らせは結果の次の行に添える
+	// 書いたページの新しい版と知らせは、結果の次の行に添える
+	if len(done.Versions) > 0 {
+		b, _ := json.Marshal(done.Versions)
+		result += "\nversions: " + string(b)
+	}
 	if done.Notice != "" {
 		return result + "\n" + done.Notice, false
 	}

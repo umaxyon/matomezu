@@ -36,6 +36,7 @@ import { PRINT_PREVIEW_MESSAGES } from "./print-preview/messages"
 import { RECORD_OPEN_MESSAGES } from "./record-open/messages"
 import { RIGHT_SIDE_PANEL_MESSAGES } from "./right-side-panel/messages"
 import { SCRAP_MESSAGES } from "./scrap/messages"
+import { SCREEN_RECORD_MESSAGES } from "./screen-record/messages"
 import { SEARCH_MESSAGES } from "./search/messages"
 import { SETTINGS_MESSAGES } from "./settings/messages"
 import { STAGE_MESSAGES } from "./stage/messages"
@@ -88,6 +89,7 @@ export const BASE_MESSAGES = joinMessages(
   MAIL_MESSAGES,
   ANSWER_SHEET_MESSAGES,
   CLOSE_REQUEST_MESSAGES,
+  SCREEN_RECORD_MESSAGES,
   BOOKMARK_MESSAGES,
   SCRAP_MESSAGES,
   EXAMPLES_MESSAGES,

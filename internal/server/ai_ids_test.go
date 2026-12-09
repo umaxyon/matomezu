@@ -77,7 +77,7 @@ func TestAITakesIDHeads(t *testing.T) {
 	if code, body := send(t, "GET", s.URL+"/api/ai/folder?folder="+folder[:8], "", auth); code != 200 || !strings.Contains(body, `"id":"`+book[:8]+`"`) {
 		t.Fatalf("read_folder by the head = %d %s", code, body)
 	}
-	req, _ := json.Marshal(map[string]any{"action": "@matomezu/base:page-update", "args": map[string]any{"title": "Renamed"}, "on": engine.On{Page: page[:8]}})
+	req, _ := json.Marshal(map[string]any{"action": "@matomezu/base:page-update", "args": map[string]any{"title": "Renamed"}, "on": engine.On{Page: page[:8]}, "versions": map[string]int64{page[:8]: h.PageVersion(page)}})
 	if code, body := send(t, "POST", s.URL+"/api/ai/perform", string(req), joinedAI(t, s)); code != 200 || !strings.Contains(body, `"ok":true`) {
 		t.Fatalf("perform on the head = %d %s", code, body)
 	}

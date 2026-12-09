@@ -5,9 +5,10 @@
 // 期限は、名前の横のカレンダーで選び、選んだ日を右に出す（選んだときに直す。消すのはカレンダーの側で）。
 // ほかの入力Formは、離れたときに変わっていれば、ストーリーならその入力Formだけを直すアクションを、未登録のストーリーカードならその値でストーリーを足すアクションを 1 回行う（名前を空にして離れたら、元の名前に戻す）。
 // 入力している入力Formは、ほかで同じストーリーが直されても書き換えない（離れたときに、その入力Formの今の値を入れ直す）。断られたら枠の中に出す
+// ストーリーなら、枠にアンカーを付ける（鳥の道具の伝言はストーリーに付く。カードとは別の id: storySideIdOf）
 import { useEffect, useRef, useState } from "react"
 import { useActions, useAllowedOn, useHoldUnfinished, useMessages } from "../../../plugin-api/ui"
-import { ActionButton, IconButton, Problem, TrashIcon } from "../../base/ui"
+import { ActionButton, IconButton, Problem, TrashIcon, useAnchorRef } from "../../base/ui"
 import { CalendarIcon } from "../icons"
 import { kit } from "../kit"
 import { PROJECT, type Project } from "../project"
@@ -19,7 +20,7 @@ import styles from "./StoryMap.module.css"
 import { StoryNameField } from "./StoryNameField"
 import { StoryProgress } from "./StoryProgress"
 import { finishable, laneCountsOf, type StoryState, storyStateOf } from "./shown"
-import { STORY, type Story, storyLabel } from "./story"
+import { STORY, type Story, storyLabel, storySideIdOf } from "./story"
 import type { Cell } from "./story-map"
 import { useStoryRefusal } from "./useStoryRefusal"
 
@@ -113,13 +114,20 @@ export function StorySide({
     draft.body,
     body => setDraft(d => ({ ...d, body })),
   )
+  // 詳細にアンカーを付ける（鳥の道具で押すか囲むと、伝言はストーリーに付き、スタンドは詳細のそばに出る）
+  const anchor = useAnchorRef()
   const remove = () => {
     if (story) done(actions.perform(STORY_REMOVE.id, {}, on))
     else onDiscard()
   }
 
   return (
-    <aside className={styles.side} style={{ width }} aria-label={t("Story")}>
+    <aside
+      ref={story ? anchor(storySideIdOf(story.id), { subject: STORY.id, id: story.id }) : undefined}
+      className={styles.side}
+      style={{ width }}
+      aria-label={t("Story")}
+    >
       <div className={styles.sideHead}>
         <span className={styles.sideLabel}>{story ? storyLabel(project.storyPrefix, story.number) : null}</span>
         {story ? (

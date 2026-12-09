@@ -11,7 +11,7 @@ export interface SettingsDialogArgs {
   focus?: string
 }
 
-export const SETTINGS_DIALOG = kit.defineDialogWith<SettingsDialogArgs>()({ id: "settings" })
+export const SETTINGS_DIALOG = kit.defineDialogWith<SettingsDialogArgs>()({ id: "settings", title: "Settings" })
 
 export const SETTINGS_OPEN = kit.defineScreenCommand({
   id: "settings-open",

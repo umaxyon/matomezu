@@ -21,6 +21,7 @@ import { kit } from "../kit"
 import { useRevealHere } from "../stand/reveal-request"
 import { TextField } from "../text/TextField"
 import { DRAG_START } from "../utils/drag"
+import { FLOATING_WINDOW } from "../utils/floating"
 import { stagePageId } from "../utils/opened-page"
 import { useOpenedPages } from "../utils/useOpenedPages"
 import {
@@ -128,6 +129,7 @@ function SearchDialog({ stage }: { stage: string }) {
 
   return (
     <div
+      {...FLOATING_WINDOW}
       role="dialog"
       aria-label={t("Search dialog")}
       className={styles.dialog}

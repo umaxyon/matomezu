@@ -1,9 +1,9 @@
-import { type Anchor, isIdAnchor, textField } from "../../../core/annotation"
+import { type Anchor, isIdAnchor, isRangeAnchor, textField } from "../../../core/annotation"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
 import { idsIn } from "../../../core/ids"
 import { connectorsOf, walkShapes } from "../../../core/placed"
 import type { Page } from "../../../core/schema/book"
-import { spanFits } from "../../../core/text-span"
+import { spanFits, type TextSpan } from "../../../core/text-span"
 import { NO_SHAPE_DEF, shapeDefOf } from "../place/placed"
 import { plainText } from "../text/rich"
 
@@ -23,6 +23,7 @@ export function anchorLabel(
   anchor: Anchor,
   page?: string,
 ): AnchorLabel | null {
+  if (isRangeAnchor(anchor)) return null
   if (!isIdAnchor(anchor)) {
     const on = pages.find(p => p.id === page)
     return on ? spanLabel(catalog, on, anchor) : null
@@ -56,7 +57,7 @@ export function anchorLabel(
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim()
 
 // ページ page のスパンの名前: タイプの spanLabelOf が返す画面に見える字。書かないか空ならスパンの字（どちらも続く空白は 1 つに）。字に収まらなければ null
-function spanLabel(catalog: CoreCatalog, page: Page, span: Exclude<Anchor, string>): AnchorLabel | null {
+function spanLabel(catalog: CoreCatalog, page: Page, span: TextSpan): AnchorLabel | null {
   const text = textField(page, span.field)
   if (!spanFits(span, text)) return null
   const name =
