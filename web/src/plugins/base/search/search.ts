@@ -94,6 +94,13 @@ export function searchableOf(
   return (presentation ? catalog.presentations.get(presentation)?.search : undefined) ?? "none"
 }
 
+// ページ page の文字（題と、検索単位の名前と字を順に並べた物）。探せないタイプのページは、文字が分からないので unknown
+export function pageTextOf(catalog: CoreCatalog, page: Page): readonly string[] | "unknown" {
+  const searchable = searchableOf(catalog, page)
+  if (searchable === "none") return "unknown"
+  return [page.title, ...searchable.piecesOf(page, catalog).flatMap(p => [p.piece, p.text])]
+}
+
 // 検索単位の中の当たり
 export interface PieceHit extends SearchHit {
   piece: string

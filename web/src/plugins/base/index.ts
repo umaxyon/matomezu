@@ -737,7 +737,15 @@ export {
   wholeScrapOf,
 } from "./scrap"
 export type { PieceEdits, SearchableDef, SearchChange, SearchEdit, SearchPiece } from "./search"
-export { type ItemSearchDef, innerOfPiece, itemsSearch, ownedPiece, ownerOfPiece, type PropsChange } from "./search"
+export {
+  type ItemSearchDef,
+  innerOfPiece,
+  itemsSearch,
+  ownedPiece,
+  ownerOfPiece,
+  type PropsChange,
+  pageTextOf,
+} from "./search"
 export { NO_AVATAR } from "./settings"
 export {
   type BranchFacts,
