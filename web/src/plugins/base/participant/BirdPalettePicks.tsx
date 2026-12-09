@@ -1,10 +1,11 @@
 // 鳥の配色を選ぶ並び（見本の色を押して選ぶ）と、選んでいる配色の名前。参加を受け入れるダイアログと、鳥の配色を変えるダイアログが使う
-import type { ReactNode } from "react"
+import { useId } from "react"
 import { useMessages } from "../../../ui/i18n"
 import type { Bird } from "../birds"
 import { BIRD_PALETTES, originalPalette, PALETTE_TITLES } from "../birds/colors"
 import { kit } from "../kit"
 import styles from "./Participant.module.css"
+import { Pick } from "./Pick"
 
 type PaletteTitle = (typeof PALETTE_TITLES)[keyof typeof PALETTE_TITLES]
 const paletteTitle = (id: string): PaletteTitle | undefined => PALETTE_TITLES[id as keyof typeof PALETTE_TITLES]
@@ -20,6 +21,7 @@ export function BirdPalettePicks({
   onPick: (palette: string) => void
 }) {
   const t = useMessages(kit)
+  const group = useId()
   const value = palette ?? originalPalette(bird)
   const shownTitle = paletteTitle(value)
   return (
@@ -31,7 +33,7 @@ export function BirdPalettePicks({
             title={t(PALETTE_TITLES[p.id as keyof typeof PALETTE_TITLES])}
             checked={p.id === value}
             onPick={() => onPick(p.id)}
-            group="palette"
+            group={group}
           >
             <span
               className={styles.swatch}
@@ -44,34 +46,5 @@ export function BirdPalettePicks({
       </fieldset>
       <p className={styles.paletteName}>{shownTitle ? t(shownTitle) : ""}</p>
     </>
-  )
-}
-
-// 選択肢 1 つ（中は見えないラジオボタン）
-export function Pick({
-  title,
-  checked,
-  onPick,
-  group,
-  children,
-}: {
-  title: string
-  checked: boolean
-  onPick: () => void
-  group: string
-  children: ReactNode
-}) {
-  return (
-    <label className={styles.pick} title={title}>
-      <input
-        type="radio"
-        className={styles.radio}
-        name={group}
-        aria-label={title}
-        checked={checked}
-        onChange={onPick}
-      />
-      {children}
-    </label>
   )
 }

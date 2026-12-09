@@ -8,6 +8,7 @@ import {
   BirdFaceView,
   BirdPalettePicks,
   Dialog,
+  EmojiText,
   Form,
   useWorkroomActions,
   useWorkroomRows,
@@ -39,7 +40,9 @@ export function WorkroomPaletteDialog({ args, onClose }: DialogProps<{ workroom:
       <Form id={form} ready onSubmit={submit}>
         <div className={styles.face}>
           <BirdFaceView bird={row.room.bird} {...(palette ? { palette } : {})} size={FACE} />
-          <span className={styles.name}>{row.room.name}</span>
+          <span className={styles.name}>
+            <EmojiText text={row.room.name} />
+          </span>
         </div>
         <BirdPalettePicks bird={row.room.bird} palette={palette} onPick={setPicked} />
       </Form>
