@@ -4,7 +4,7 @@ import { MENU_ICONS } from "../../base/ui"
 import { DATA_PLUGIN } from "."
 import { DATA, DATA_EDIT_DIALOG } from "./chart"
 import { DataItemView, EditDataDialog } from "./chart/ui"
-import { DATA_ROW_CONTEXT, DATASET, DATASET_PRESENTATION, DATASET_ROW_CONTEXT, DATASETS } from "./dataset"
+import { DATASET, DATASET_PRESENTATION, DATASET_ROW_CONTEXT, DATASETS } from "./dataset"
 import { DatasetView } from "./dataset/ui"
 import { kit } from "./kit"
 import { MENU_ROW_ICONS } from "./menu-icons"
@@ -28,12 +28,7 @@ export const DATA_UI = definePluginUi(DATA_PLUGIN, {
   presentationViews: { [DATASET_PRESENTATION.id]: { view: DatasetView, contextMenus: [DATASET_ROW_CONTEXT] } },
   items: { [DATA.id]: { view: DataItemView, icon: DATA_ICON } },
   dialogViews: { [DATA_EDIT_DIALOG.id]: EditDataDialog },
-  // データの編集の行番号が開く
-  dialogContextMenus: { [DATA_EDIT_DIALOG.id]: [DATA_ROW_CONTEXT] },
   commandIcons: {
-    [kit.name("row-add-above")]: MENU_ROW_ICONS.addAbove,
-    [kit.name("row-add-below")]: MENU_ROW_ICONS.addBelow,
-    [kit.name("row-remove")]: MENU_ICONS.delete,
     [kit.name("sheet-row-add-above")]: MENU_ROW_ICONS.addAbove,
     [kit.name("sheet-row-add-below")]: MENU_ROW_ICONS.addBelow,
     [kit.name("sheet-row-remove")]: MENU_ICONS.delete,

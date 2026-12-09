@@ -120,12 +120,7 @@ function Dataset({ page }: { page: ItemPage }) {
         />
       )}
       {modal === "importing" && (
-        <ImportModal
-          before={draft}
-          strict
-          onApply={next => replace.run({ draft: next })}
-          onClose={() => setModal("none")}
-        />
+        <ImportModal before={draft} onApply={next => replace.run({ draft: next })} onClose={() => setModal("none")} />
       )}
     </div>
   )

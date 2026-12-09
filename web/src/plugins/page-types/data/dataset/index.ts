@@ -1,27 +1,6 @@
 // データセット: 表（列と行）を持つページのタイプとそのプレゼンテーション、データセットのフォルダ（システムフォルダ）と、表を表計算のように打つ格子のコマンド・キー
 export { DATASET, DATASET_PRESENTATION, DATASETS } from "./dataset"
 export {
-  DATA_GRID,
-  type DATA_GRID_CANCEL,
-  type DATA_GRID_CLEAR,
-  DATA_GRID_COMMANDS,
-  type DATA_GRID_COMMIT_DOWN,
-  type DATA_GRID_COMMIT_UP,
-  type DATA_GRID_DOWN,
-  type DATA_GRID_EDIT,
-  DATA_GRID_KEY_SCOPE,
-  DATA_GRID_KEYS,
-  type DATA_GRID_LEFT,
-  type DATA_GRID_NEXT,
-  type DATA_GRID_PREVIOUS,
-  type DATA_GRID_RIGHT,
-  type DATA_GRID_UP,
-  DATA_ROW_ADD_ABOVE,
-  DATA_ROW_ADD_BELOW,
-  DATA_ROW_CONTEXT,
-  DATA_ROW_REMOVE,
-} from "./grid"
-export {
   type DATASET_ROW_ADD_ABOVE,
   type DATASET_ROW_ADD_BELOW,
   DATASET_ROW_CONTEXT,

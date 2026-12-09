@@ -1,15 +1,15 @@
-// データ: 中に 2 次元の表（table.ts）を持ち、表かグラフで見せる形。表を持たない間は、点線の枠に「No Data」と出す。
-// 見た目（view）は表・棒・折れ線・円・散布図から選び、既定は表。中身の表は中身のフィールド table に持ち、アクション data-set で丸ごと入れ替える。
-// グラフの軸は、表の列を id で名指す（x・series・label）。表に無い列や型の合わない列を名指した軸は外し、グラフにしたときに軸が無ければ既定の列を選ぶ（axes.ts）。
+// チャート: データセット（dataset/dataset.ts のページ）を 1 つ指し（dataset）、その表を表かグラフで見せる形。指していない間・指す先が無い間は、点線の枠に「No Data」と出す。
+// 見た目（view）は表・棒・折れ線・円・散布図から選び、既定は表。表はデータセットのページが持ち、チャートは持たない（描くときに drawsFrom の先を読む）。
+// グラフの軸は、表の列を id で名指す（x・series・label）。表に無い列や型の合わない列を名指した軸は、描くときに外し、軸が無ければ既定の列を選ぶ（axes.ts の drawnAxes。データには残さない）。
 // リストの行と同じキャプションと本文（文字の領域。base の CaptionBodyProps）を、表やグラフの上か下に置ける（出さないこともできる。areas.ts）。
-// 置くときはダイアログを開かずに、表の無いまま置く。表は編集のダイアログ（data-edit）で書き換える
+// 置くときはダイアログを開かずに、データセットを指さないまま置く。指す先と見せ方は編集のダイアログ（data-edit）で選ぶ
 import { z } from "zod"
 import type { ShapeEditArgs } from "../../../../plugin-api"
-import { captionBodyText, textProps } from "../../../base"
-import { type Table, TableSchema } from "../dataset/table"
+import { idRef } from "../../../../plugin-api"
+import { textProps } from "../../../base"
 import { kit } from "../kit"
 import { captionWidthOf, dataTruncated } from "./areas"
-import { settleAxes } from "./axes"
+import { NO_TABLE, tableIn } from "./table-in"
 
 // 見た目: 表（table）・棒（bar）・折れ線（line）・円（pie）・散布図（scatter）
 export const DATA_VIEWS = ["table", "bar", "line", "pie", "scatter"] as const
@@ -24,7 +24,7 @@ export const DATA_VIEW_TITLES = {
 } as const satisfies Record<DataViewKind, string>
 
 // 棒と折れ線を重ねるときの、系列ごとの描き方
-export const SERIES_CHARTS = ["bar", "line"] as const
+const SERIES_CHARTS = ["bar", "line"] as const
 // 系列: 値の列 1 つ。棒・折れ線の系列はどれも同じ縦軸 1 本に描く
 const SeriesSchema = z.strictObject({
   column: z.string().min(1), // 値の列（数の列）の id
@@ -34,17 +34,22 @@ export type Series = z.infer<typeof SeriesSchema>
 // 系列の数の上限（グラフの系列の色の数）
 export const MAX_SERIES = 8
 
-export const BAR_DIRECTIONS = ["vertical", "horizontal"] as const
+const BAR_DIRECTIONS = ["vertical", "horizontal"] as const
 // 項目の文字が入りきらないとき: 間を飛ばす（skip）か、45 度に傾けて、まだ入らなければ間を飛ばす（rotate）
-export const CROWDS = ["skip", "rotate"] as const
+const CROWDS = ["skip", "rotate"] as const
 // 間を飛ばすときに出す文字: 等間隔（even）・値の多い順（top）・選んだ行だけ（picked）
-export const SKIPS = ["even", "top", "picked"] as const
-export const SORTS = ["none", "desc", "asc"] as const
+const SKIPS = ["even", "top", "picked"] as const
+const SORTS = ["none", "desc", "asc"] as const
 
 // 文字の領域（キャプションと本文）の置き場所: グラフや表の上（top）・下（bottom）・出さない（none）
 export const TEXT_ATS = ["top", "bottom", "none"] as const
 
 export const DataPropsSchema = z.strictObject({
+  dataset: idRef(z.string().min(1))
+    .optional()
+    .describe(
+      "Id of the dataset page whose table it shows (a page in the datasets folder). Without it, or while that page does not exist, it shows No Data",
+    ),
   ...textProps("center", false), // キャプション・区切り線・本文と寄せ（キャプションは中央寄せ）
   textAt: z
     .enum(TEXT_ATS)
@@ -217,16 +222,10 @@ export const DATA_TOKENS = [
   { id: kit.name("data-motion-pie"), value: "sweep", shades: "one" }, // sweep・pop・fade・none
 ] as const
 
-// 表の文字: 列の名前の行と、行ごとのセルを、タブで区切った行（表計算に貼ると表になる）
-export const tableText = (table: Table): string =>
-  [table.columns.map(c => c.name), ...table.rows.map(r => r.cells.map(String))]
-    .map(cells => cells.join("\t"))
-    .join("\n")
-
 export const DATA = kit.defineShape({
   id: "shape-data",
   kind: "shape",
-  version: 1,
+  version: 2,
   title: "Data",
   capabilities: ["connectable", "resizable"],
   themeProp: "theme", // 個別のテーマ（この形だけ別のテーマで描く）
@@ -237,34 +236,24 @@ export const DATA = kit.defineShape({
   // AI に見せる描いた色（DataItemView.module.css と同じ。表の無い間は塗らず、点線の枠は data-empty の色）
   aiPaint: {
     roles: { fill: "var(--data-fill)", text: "var(--data-text)", line: "var(--data-line)" },
-    vars: data => (data.table ? undefined : { "--data-fill": "transparent", "--data-line": "var(--data-empty)" }),
+    vars: (data, used) =>
+      tableIn(used, data.props.dataset) !== NO_TABLE
+        ? undefined
+        : { "--data-fill": "transparent", "--data-line": "var(--data-empty)" },
   },
   toolbox: true,
   props: DataPropsSchema,
-  content: { table: TableSchema },
   size: DATA_SIZE,
   min: DATA_MIN,
   dialogs: { edit: DATA_EDIT_DIALOG.id },
-  "@matomezu/paper:settle": data => ({ ...data, props: settleAxes(data.props, data.table) }),
-  // 探すのは、キャプションと本文（置いた並びの項目を替えるアクションで替える）と、表の列の名前とセル（探すだけ。base の検索）
+  drawsFrom: data => (data.props.dataset === undefined ? [] : [data.props.dataset]),
+  // 探すのは、キャプションと本文（置いた並びの項目を替えるアクションで替える）。表の列の名前とセルは、データセットのページで当たる
   search: {
     piecesOf: data => [
       { piece: "caption", text: data.props.caption, marks: "rich" as const },
       { piece: "body", text: data.props.body, marks: "rich-heads" as const },
-      ...(data.table?.columns ?? []).map(c => ({ piece: `column/${c.id}`, text: c.name, marks: "none" as const })),
-      ...(data.table?.rows ?? []).flatMap(r =>
-        r.cells.map((cell, i) => ({
-          piece: `cell/${r.id}/${data.table?.columns[i]?.id ?? i}`,
-          text: String(cell),
-          marks: "none" as const,
-        })),
-      ),
     ],
     props: ["caption", "body"],
   },
-  // データの文字は、キャプションと本文と、表（base の textOf）。search から作る既定の文字はセルを 1 つずつ並べるので、表は表の形（tableText）で並べるために書く
-  textOf: data =>
-    [captionBodyText(data.props), data.table ? tableText(data.table) : ""].filter(t => t !== "").join("\n"),
-  survivesRenewedIds: false, // 軸が表の列・行の id を指すので、id を振り直す写しでは参照が切れる
   tokens: [],
 })

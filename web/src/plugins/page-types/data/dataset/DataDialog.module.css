@@ -1,4 +1,4 @@
-/* 編集のダイアログの表の格子: 線 1 本の表。列はどれも同じ幅、行はどれも 1 行の高さで、入りきらなければ格子の中でスクロールする。
+/* インポートのプレビューの表: 線 1 本の表。列はどれも同じ幅、行はどれも 1 行の高さで、入りきらなければ格子の中でスクロールする。
    見出しの行と行番号は残る（sticky）。罫線はセルごとに右と下に引く（collapse だと sticky のセルに線が付いてこない） */
 .grid {
   --row-head: 48px;
@@ -86,42 +86,9 @@
   width: var(--row-head);
   min-width: var(--row-head);
 }
-/* 選んだセルに重ねる入力Form: 入っていなければ青い枠だけ。入ると白地にセルの文字 */
-.cell {
-  position: absolute;
-  top: calc(var(--head) + var(--at-row) * var(--line));
-  left: calc(var(--row-head) + var(--at-col) * var(--col));
-  box-sizing: border-box;
-  width: var(--col);
-  height: var(--line);
-  margin: 0;
-  padding: 0 5px;
-  border: 2px solid var(--skin-accent);
-  border-radius: 0;
-  outline: none;
-  background: transparent;
-  color: transparent;
-  caret-color: transparent;
-  font: inherit;
-}
-/* 入っていない間は、押すと下のセルが受ける（セルを選ぶ・ダブルクリックで入る） */
-.cell[data-entered="false"] {
-  pointer-events: none;
-}
-.cell[data-entered="true"] {
-  z-index: 0;
-  background: var(--skin-surface);
-  color: var(--skin-text);
-  caret-color: auto;
-}
-.cell[data-type="number"] {
-  text-align: right;
-}
-.cell[aria-invalid="true"] {
-  border-color: var(--skin-danger);
-}
 .toolbar {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
 }
 .remove,
@@ -137,10 +104,6 @@
 }
 .add {
   padding: 4px 6px;
-}
-.footer {
-  display: flex;
-  justify-content: flex-start;
 }
 /* 列の設定の行: つまみ・名前・型・空を 0 にする・× */
 .columns {
@@ -201,6 +164,27 @@
   display: flex;
   gap: 4px;
   align-items: center;
+}
+/* 文字を出す行: 行ごとの 1 列目のセルを縦に並べ、入りきらなければこの中でスクロールする */
+.picked {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 160px;
+  margin: 0;
+  padding: 0 4px;
+  overflow: auto;
+  border: 1px solid var(--skin-border);
+}
+.picked label {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+/* チャートが指すデータセットの名前 */
+.dataset {
+  flex: 1;
+  min-width: 0;
 }
 /* 表のインポート: 貼り付けの的・1 行目を列の名前にするか・ファイルを選ぶ・プレビュー（列の頭に型と空を 0 にするか） */
 .pasteTarget {

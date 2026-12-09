@@ -1,7 +1,7 @@
 // データのグラフの計算: 目盛り・軸の合わせ方・項目の並べ方と飛ばし方・棒と折れ線・円・散布図の寸法・ダイアログの軸の下書き・動き
 import { expect, test } from "bun:test"
 import { AREA_LOOK, areasOf, CONTENT_MIN } from "../../../../web/src/plugins/page-types/data/chart/areas"
-import { settleAxes } from "../../../../web/src/plugins/page-types/data/chart/axes"
+import { drawnAxes } from "../../../../web/src/plugins/page-types/data/chart/axes"
 import {
   axesProps,
   toAxesDraft,
@@ -24,7 +24,6 @@ import { chartMotions, cssPx, motionOf, motionState } from "../../../../web/src/
 import { MAX_SLICES, pieLayout } from "../../../../web/src/plugins/page-types/data/chart/pie"
 import { formatNumber, niceTicks } from "../../../../web/src/plugins/page-types/data/chart/scale"
 import { scatterLayout } from "../../../../web/src/plugins/page-types/data/chart/scatter"
-import { fitTable } from "../../../../web/src/plugins/page-types/data/chart/size"
 import { cartesianTip, pieTip, scatterTip, seriesNames } from "../../../../web/src/plugins/page-types/data/chart/tips"
 import type { Table } from "../../../../web/src/plugins/page-types/data/dataset/table"
 
@@ -55,10 +54,10 @@ test("目盛りは 1・2・5 の刻みで値を含み、棒なら 0 も含める
 })
 
 test("軸は、表に無い列・数でない値の列を外し、グラフで軸が無ければ既定の列を選ぶ（散布図は数の列 2 つ）", () => {
-  expect(settleAxes(props({ view: "bar" }), TABLE)).toMatchObject({ x: "m", series: [{ column: "s" }] })
-  expect(settleAxes(props({ view: "scatter" }), TABLE)).toMatchObject({ x: "s", series: [{ column: "g" }] })
-  expect(settleAxes(props({ view: "table" }), TABLE).x).toBeUndefined()
-  const kept = settleAxes(
+  expect(drawnAxes(props({ view: "bar" }), TABLE)).toMatchObject({ x: "m", series: [{ column: "s" }] })
+  expect(drawnAxes(props({ view: "scatter" }), TABLE)).toMatchObject({ x: "s", series: [{ column: "g" }] })
+  expect(drawnAxes(props({ view: "table" }), TABLE).x).toBeUndefined()
+  const kept = drawnAxes(
     props({ view: "bar", x: "gone", series: [{ column: "m" }, { column: "g" }, { column: "g" }], sortBy: "s" }),
     TABLE,
   )
@@ -66,7 +65,7 @@ test("軸は、表に無い列・数でない値の列を外し、グラフで�
   expect(kept.series).toEqual([{ column: "g" }])
   expect(kept.sortBy).toBeUndefined()
   // 散布図の X が文字の列なら外す
-  expect(settleAxes(props({ view: "scatter", x: "m", series: [{ column: "s" }] }), TABLE).x).toBeUndefined()
+  expect(drawnAxes(props({ view: "scatter", x: "m", series: [{ column: "s" }] }), TABLE).x).toBeUndefined()
 })
 
 test("並べ方: 表の順か、選んだ値（無ければ 1 つ目の系列）の多い順・少ない順。同じ値は表の順", () => {
@@ -257,7 +256,7 @@ test("文字の領域は labelSize の大きさで、1 行から枠の 6 割ま�
 
 test("軸を表に合わせると、表に無い選んだ行は外れる", () => {
   expect(
-    settleAxes(props({ view: "bar", x: "m", series: [{ column: "s" }], picked: ["r1", "gone"] }), TABLE).picked,
+    drawnAxes(props({ view: "bar", x: "m", series: [{ column: "s" }], picked: ["r1", "gone"] }), TABLE).picked,
   ).toEqual(["r1"])
 })
 
@@ -274,16 +273,6 @@ test("文字の領域: キャプションか本文があれば上か下に出し
   expect(areasOf(props({ caption: "売上", textAt: "none" }), size).text).toBeNull()
   const long = areasOf(props({ caption: "売上", body: "とても長い本文。".repeat(40) }), size)
   expect(long.content.h).toBeGreaterThanOrEqual(CONTENT_MIN)
-})
-
-test("表の見た目の大きさは、表と、本文を全部出した文字の領域が見える大きさ。幅はキャプションが見える幅より狭くしない", () => {
-  const plain = fitTable(TABLE, props({}), { w: 2000, h: 2000 })
-  const titled = fitTable(TABLE, props({ caption: "とても長い表のキャプションです", body: "説明" }), {
-    w: 2000,
-    h: 2000,
-  })
-  expect(titled.h).toBeGreaterThan(plain.h)
-  expect(titled.w).toBeGreaterThanOrEqual(plain.w)
 })
 
 test("動きのきっかけ: 初めて描いたとき・表を入れ替えたとき・見た目や軸を変えたとき。大きさや文字の領域を変えても動かない", () => {
