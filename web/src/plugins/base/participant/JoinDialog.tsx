@@ -10,7 +10,6 @@ import { useMessages } from "../../../ui/i18n"
 import type { DialogProps } from "../../../ui/plugin"
 import { useActions, useAllowedOn, useCoreCatalog } from "../../../ui/view-hooks"
 import { asBird, BIRD_IDS, BIRD_TITLES, type Bird } from "../birds"
-import { BIRD_PALETTES, originalPalette, PALETTE_TITLES } from "../birds/colors"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton, controlClass, Field, Form, Problem } from "../dialog-host/FormParts"
 import { kit } from "../kit"
@@ -20,11 +19,13 @@ import { refusalMessage } from "../utils/refusal"
 import { useNow } from "../utils/useNow"
 import { PARTICIPANT_ACCEPT, PARTICIPANT_CANCEL, WORKROOM_NAME_MAX, type Workroom } from "."
 import { BirdFaceView } from "./BirdFaceView"
+import { BirdPalettePicks } from "./BirdPalettePicks"
 import { PARTICIPANT_WELCOME_DIALOG } from "./dialogs"
 import { useIsAlive, useParticipantLive, useParticipants, usePresenceOf, useWorkrooms } from "./hooks"
 import { shownModel } from "./live"
 import { OwnBookContentsView } from "./OwnBookContentsView"
 import styles from "./Participant.module.css"
+import { Pick } from "./Pick"
 import { type JoinMode, joinChoice, NO_SUBMIT, occupantOf, START_NEW, takeable } from "./workroom"
 
 export function ParticipantJoinDialog({ args, onClose }: DialogProps<{ participant: string }>) {
@@ -58,10 +59,7 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
   const [name, setName] = useState(first?.wantedName ?? first?.sessionName ?? "")
   const [bird, setBird] = useState<Bird>(BIRD_IDS[0])
   const [palette, setPalette] = useState<string | undefined>(undefined)
-  const shown = palette ?? originalPalette(bird)
   const trimmed = name.trim()
-  const shownTitle = PALETTE_TITLES[shown as keyof typeof PALETTE_TITLES]
-  const paletteName = shownTitle ? t(shownTitle) : ""
   const chosen = quiet.find(r => r.id === pick)
   const room = { name: trimmed, bird, ...(palette ? { palette } : {}) }
   const allowedNew = useAllowedOn(
@@ -214,29 +212,7 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
             )}
           </Field>
           <Field label={t("Palette")}>
-            {() => (
-              <>
-                <fieldset className={styles.picks} aria-label={t("Palette")}>
-                  {BIRD_PALETTES.map(p => (
-                    <Pick
-                      key={p.id}
-                      title={t(PALETTE_TITLES[p.id as keyof typeof PALETTE_TITLES])}
-                      checked={p.id === shown}
-                      onPick={() => setPalette(p.id)}
-                      group="palette"
-                    >
-                      <span
-                        className={styles.swatch}
-                        style={{
-                          background: `linear-gradient(135deg, ${p.colors.flag} 0 34%, ${p.colors.feather} 34% 67%, ${p.colors.inner} 67%)`,
-                        }}
-                      />
-                    </Pick>
-                  ))}
-                </fieldset>
-                <p className={styles.paletteName}>{paletteName}</p>
-              </>
-            )}
+            {() => <BirdPalettePicks bird={bird} palette={palette} onPick={setPalette} />}
           </Field>
         </>
       )}
@@ -249,34 +225,5 @@ function JoinForm({ participant, onClose }: { participant: string; onClose: () =
         </ActionButton>
       </div>
     </Form>
-  )
-}
-
-// 選択肢 1 つ（中は見えないラジオボタン）
-function Pick({
-  title,
-  checked,
-  onPick,
-  group,
-  children,
-}: {
-  title: string
-  checked: boolean
-  onPick: () => void
-  group: string
-  children: React.ReactNode
-}) {
-  return (
-    <label className={styles.pick} title={title}>
-      <input
-        type="radio"
-        className={styles.radio}
-        name={group}
-        aria-label={title}
-        checked={checked}
-        onChange={onPick}
-      />
-      {children}
-    </label>
   )
 }

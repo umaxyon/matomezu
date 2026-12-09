@@ -119,7 +119,7 @@ func (h *Hub) broadcastRecordNotes(changed []engine.RecordAnnotations) {
 func (h *Hub) RecordNotes() []engine.RecordAnnotations {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return recordSource{h}.AllRecordAnnotations()
+	return hubSource{h}.AllRecordAnnotations()
 }
 
 // holdRecordNotes は、書き終えたレコード key のアノテーションの並び body を持つ（空の並びなら忘れる。h.mu を持って呼ぶ）

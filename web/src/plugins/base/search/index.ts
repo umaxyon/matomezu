@@ -225,6 +225,6 @@ export const SEARCH_KEYS = [
 ]
 export { type ItemSearchDef, itemsSearch, type PropsChange, SEARCH_REPLACE_CHECK } from "./items"
 export type { PieceEdits, SearchableDef, SearchChange, SearchEdit, SearchPiece } from "./search"
-export { innerOfPiece, ownedPiece, ownerOfPiece } from "./search"
+export { innerOfPiece, ownedPiece, ownerOfPiece, pageTextOf } from "./search"
 export { type SEARCH_AT_STATE, type SEARCH_PICK_STATE, type SEARCH_STATE, SEARCH_STATES } from "./state"
 export { TEXT_REPLACE } from "./text-replace"

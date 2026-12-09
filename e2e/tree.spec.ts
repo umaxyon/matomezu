@@ -1,5 +1,6 @@
 // ツリーのページ（@matomezu/tree）: 道具の組は編集とハンド。編集の間はホイールでも紙のドラッグでも紙をずらさず（ミニマップを押すとハンドに替わる）、ハンドで紙をずらして見る
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { aiWrite } from "./helpers/ai"
 import { afterFrames } from "./helpers/frames"
 import { imeCompose } from "./helpers/ime"
 import { newBook } from "./helpers/new-book"
@@ -287,12 +288,7 @@ test("節をその場で書いている間は、AI がその節を変えると�
   const node = (await child.getAttribute("data-node"))!
   const { page: shown } = (await (await page.request.get("/api/ai/view", { headers: ai })).json()) as { page: string }
   const rename = async () =>
-    (
-      await page.request.post("/api/ai/perform", {
-        headers: ai,
-        data: { action: "@matomezu/tree:node-update", args: { node, caption: "AI" }, on: { page: shown } },
-      })
-    ).json()
+    aiWrite(page, { action: "@matomezu/tree:node-update", args: { node, caption: "AI" }, on: { page: shown } }, ai)
   await expect.poll(async () => (await rename()).reason).toBe("being-edited")
   await page.keyboard.press("Enter")
   await expect.poll(async () => (await rename()).ok).toBe(true)

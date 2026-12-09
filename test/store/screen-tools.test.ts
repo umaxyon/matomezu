@@ -86,20 +86,23 @@ test("Space で右プレスメニューを開き、Escape・Space で閉じる�
 })
 
 test("道具を替えるコマンドは、呼ばれたスクリーンの道具を替える。組に無い道具には替えず、道具を使わない所には出さない", () => {
-  const { m, at, tools } = showing()
+  const { m, at, show, tools } = showing()
   expect(m.actions.command(at, "@matomezu/base:tool-set", SELECT)).toBe(true)
   expect(tools()).toEqual({ [SET]: SELECT })
   m.actions.command(at, "@matomezu/base:tool-set", "@matomezu/tree:edit" as never)
   expect(tools()).toEqual({ [SET]: SELECT })
-  // コントロールセンターは、プロジェクトの画面を出している間だけ道具を使う（使えるかはコントロールセンターで問う）
+  // 定義の toolsOn が NO_RECORD を答える間は道具を使わない。そうなると、開いていた右プレスメニューも閉じる
+  show("p")
+  expect(m.actions.command(at, "@matomezu/base:tool-picker")).toBe(true)
+  show("")
+  expect(m.state.getState().picker).toBeNull()
+  expect(m.actions.command(at, "@matomezu/base:tool-picker")).toBe(false)
+  expect(m.actions.command(at, "@matomezu/base:tool-next")).toBe(false)
+  // コントロールセンターは、どの画面を出していても道具を使う（使えるかはコントロールセンターで問う。道具の切り替えはプロジェクトの画面の間だけ出す）
   const center = m.state.getState().window.screens.find(s => s.def === "@matomezu/control-center:screen")?.id ?? ""
   m.actions.makeScreenCurrent(center)
-  expect(m.actions.command(center, "@matomezu/base:tool-picker")).toBe(true)
   m.setPluginState("@matomezu/control-center:content-area", center, "@matomezu/control-center:library-area")
-  // 書庫を出すと、開いていた右プレスメニューも閉じる
-  expect(m.state.getState().picker).toBeNull()
-  expect(m.actions.command(center, "@matomezu/base:tool-picker")).toBe(false)
-  expect(m.actions.command(center, "@matomezu/base:tool-next")).toBe(false)
+  expect(m.actions.command(center, "@matomezu/base:tool-picker")).toBe(true)
 })
 
 test("鳥は、見せているレコードに伝言を付けられるときだけ使える: ワークルームが無ければ使えず、在れば使える。閉じたプロジェクトでも使える", () => {

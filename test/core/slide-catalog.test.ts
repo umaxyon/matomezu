@@ -2,6 +2,7 @@
 
 import { expect, test } from "bun:test"
 import { checkBooks } from "../../web/src/core/book-read"
+import { buildCoreCatalog } from "../../web/src/core/core-catalog"
 import { checkCoreCatalog } from "../../web/src/core/core-catalog-check"
 import { attachedTo } from "../../web/src/core/def/action"
 import { placeableOf } from "../../web/src/core/def/page-type"
@@ -35,12 +36,12 @@ test("slide.scaled に書けるのは allowed の形で、拡大率は正（E433
     pageTypes: BUILTIN_PARTS.pageTypes.map(b => (b === slideType ? t : b)),
   })
   const slide = slideType.slide!
-  const outside = { ...slideType, slide: { ...slide, scaled: { "@matomezu/box:shape-box": 2 } } }
+  const outside = { ...slideType, slide: { ...slide, scaled: { items: ["@matomezu/box:shape-box"], scale: 2 } } }
   expect(checkCoreCatalog(parts(outside)).map(p => p.code)).toContain("E433")
-  const zero = { ...slideType, slide: { ...slide, scaled: { [TEXT]: 0 } } }
+  const zero = { ...slideType, slide: { ...slide, scaled: { items: [TEXT], scale: 0 } } }
   expect(checkCoreCatalog(parts(zero)).map(p => p.code)).toContain("E434")
   const scrap = "@matomezu/scrap:shape-scrap-box"
-  const writes = { ...slideType, slide: { ...slide, scaled: { [scrap]: 2 } } }
+  const writes = { ...slideType, slide: { ...slide, scaled: { items: [scrap], scale: 2 } } }
   const catalog = { ...CORE_CATALOG, pageTypes: new Map([[SLIDE, writes]]) } as unknown as typeof CORE_CATALOG
   expect(ON_SLIDE_CHECK(catalog).map(p => p.code)).toEqual(["E435"])
 })
@@ -51,6 +52,17 @@ test("slide.scaled の形は拡大率を持ち、持たなければ形に合わ�
   expect(checkBooks(CORE_CATALOG, [bookWith([rounded])]).warnings.map(w => w.code)).toEqual(["W028"])
   const text = { id: "t", item: TEXT, x: 0, y: 0, w: 100, h: 40, scale: 2, props: { text: "a" } }
   expect(checkBooks(CORE_CATALOG, [bookWith([text])]).warnings.map(w => w.code)).toEqual(["W028"])
+})
+
+test("同じ形を、片方のタイプだけが slide.scaled に書いたら、拡大率を持つかはタイプごとに決まる", () => {
+  const { scaled: _, ...unscaled } = slideType.slide!
+  const plain = { ...slideType, id: "@matomezu/slide-page:slide-plain", slide: unscaled }
+  const catalog = buildCoreCatalog({ ...BUILTIN_PARTS, pageTypes: [...BUILTIN_PARTS.pageTypes, plain] })
+  const rounded = { id: "r", item: "@matomezu/shape:shape-rounded", x: 0, y: 0, w: 230.4, h: 96, props: {} }
+  const reads = (type: string, shape: object) =>
+    catalog.pageSchemas.get(type)!.safeParse({ ...page, type, slide: [shape] }).success
+  expect([reads(SLIDE, { ...rounded, scale: 2.4 }), reads(SLIDE, rounded)]).toEqual([true, false])
+  expect([reads(plain.id, { ...rounded, scale: 2.4 }), reads(plain.id, rounded)]).toEqual([false, true])
 })
 
 test("slide のアイテムは、機能台帳に無ければ W007 で残し、allowed に無い形を持つページは形に合わない読めないページ（W028。ブックごと読めない）", () => {
@@ -84,7 +96,7 @@ test("置けるアイテムは items.allowed と slide.allowed の合わせ: ア
   for (const t of box.tokens) expect(ids).toContain(t.id)
   // ツールボックスに出すのは、ツールボックスに出す形だけ（スクラップボックスはスクラップトレイから置き、シェイプとアートと中に文字を書く形はシェイプパネルに並ぶ。
   // 中に文字を書く形のうち星形は、中身ごとは拡大しない）
-  const scaled = Object.keys(slideType.slide!.scaled ?? {})
+  const scaled = slideType.slide!.scaled?.items ?? []
   expect(scaled.length).toBeGreaterThan(0)
   const panel = slideType.slide!.allowed.filter(id => scaled.includes(id) || id === "@matomezu/shape:shape-star")
   expect(toolboxOf(CORE_CATALOG, SLIDE, "items")).toEqual(

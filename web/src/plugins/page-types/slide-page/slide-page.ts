@@ -16,6 +16,7 @@ import { STEPS_EXAMPLE, THREE_POINTS_EXAMPLE } from "./examples"
 import { kit } from "./kit"
 import { slidePrintSheets } from "./print"
 import { SLIDE_PRINT } from "./print-setting"
+import { PLACED_SCALE } from "./scale"
 import { SLIDE_TOOLS } from "./tools"
 
 export const SLIDE_PRESENTATION = kit.definePresentation({
@@ -40,7 +41,7 @@ const SLIDE_ITEMS = [
   "@matomezu/shape:shape-star", // 星形は、星の大きさと字の大きさを別に変えるので、中身ごとは拡大しない
 ] as const
 
-// 中身ごと拡大して描く形（シェイプとアート）。紙の箱や線の大きさで描くと文字や絵が小さく見えるので、置いたときの拡大率をかけて描く
+// 中身ごと拡大して描く形（シェイプとアート）。置いたときの拡大率（PLACED_SCALE）をかけて描く
 const SCALED_ITEMS = [
   "@matomezu/shape:shape-rounded",
   "@matomezu/shape:shape-diamond",
@@ -51,37 +52,8 @@ const SCALED_ITEMS = [
   "@matomezu/shape:shape-hexagon",
   "@matomezu/shape:shape-circle",
   "@matomezu/shape:shape-number-circle",
-  "@matomezu/art:shape-person",
-  "@matomezu/art:shape-db",
-  "@matomezu/art:shape-server",
-  "@matomezu/art:shape-pc",
-  "@matomezu/art:shape-factory",
-  "@matomezu/art:shape-document",
-  "@matomezu/art:shape-trash",
-  "@matomezu/art:shape-robot",
-  "@matomezu/art:shape-cat",
-  "@matomezu/art:shape-heart",
-  "@matomezu/art:shape-bulb",
-  "@matomezu/art:shape-dog",
-  "@matomezu/art:shape-forest",
-  "@matomezu/art:shape-house",
-  "@matomezu/art:shape-family",
-  "@matomezu/art:shape-key",
-  "@matomezu/art:shape-lock",
-  "@matomezu/art:shape-magnifier",
-  "@matomezu/art:shape-check",
-  "@matomezu/art:shape-clock",
-  "@matomezu/art:shape-gear",
-  "@matomezu/art:shape-star",
-  "@matomezu/art:shape-caution",
-  "@matomezu/art:shape-mail",
-  "@matomezu/art:shape-calendar",
-  "@matomezu/art:shape-flag",
-  "@matomezu/art:shape-dynamite",
-  "@matomezu/art:shape-trumpet",
-  "@matomezu/art:shape-footprints",
+  { capability: "@matomezu/base:art" }, // シェイプ（art の絵と、追加プラグインが base の部品で作った物。機能台帳の順）
 ] as const
-const PLACED_SCALE = 2.4
 
 export const SLIDE_PAGE = kit.definePageType({
   id: "slide",
@@ -95,7 +67,7 @@ export const SLIDE_PAGE = kit.definePageType({
   items: { allowed: [] },
   slide: {
     allowed: [...SLIDE_ITEMS, ...SCALED_ITEMS],
-    scaled: Object.fromEntries(SCALED_ITEMS.map(id => [id, PLACED_SCALE])),
+    scaled: { items: SCALED_ITEMS, scale: PLACED_SCALE },
   },
   actions: {},
   theme: "@matomezu/base:standard",

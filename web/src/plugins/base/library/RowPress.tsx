@@ -33,6 +33,9 @@ function useBookOpenedFrom(
 }
 
 // 行の押し方 press（クリック・ダブルクリック・「開く／分割で開く」か選んでいる間の吹き出し・薄く描くか）
+// 吹き出しを出さず、押したらすぐ選ぶ（コマンドに渡すページを選んでいる間）
+const CHOOSE_AT_ONCE = "at-once"
+
 export interface RowPress {
   onClick: (e: MouseEvent<HTMLElement>) => void
   onDoubleClick: (() => void) | undefined
@@ -60,7 +63,13 @@ export function RowPressOf({
     return (
       <ChoosePress
         row={row.id}
-        place={choose.choosing.choose === "referred" ? "Add reference" : "Place here"}
+        place={
+          choose.choosing.choose === "page"
+            ? CHOOSE_AT_ONCE
+            : choose.choosing.choose === "referred"
+              ? "Add reference"
+              : "Place here"
+        }
         click={click}
       >
         {children}
@@ -104,7 +113,7 @@ function ChoosePress({
   children,
 }: {
   row: string
-  place: "Add reference" | "Place here"
+  place: "Add reference" | "Place here" | typeof CHOOSE_AT_ONCE
   click: () => void
   children: (p: RowPress) => ReactNode
 }) {
@@ -115,9 +124,13 @@ function ChoosePress({
   const put = () => placing.run({ entry: row })
   const pressed = useClickOrDouble((c: Clicked) => setAt(c.at === BY_KEY ? belowOf(c.el) : c.at), put)
   const onClick = (e: MouseEvent<HTMLElement>) => {
+    if (place === CHOOSE_AT_ONCE) return put()
     if (e.detail <= 1) click()
     pressed(e)
   }
-  const bubble = at ? <ChoiceBubble at={at} onClose={close} choices={[{ label: t(place), onPick: put }]} /> : null
+  const bubble =
+    at && place !== CHOOSE_AT_ONCE ? (
+      <ChoiceBubble at={at} onClose={close} choices={[{ label: t(place), onPick: put }]} />
+    ) : null
   return <>{children({ onClick, onDoubleClick: undefined, bubble, faded: false })}</>
 }

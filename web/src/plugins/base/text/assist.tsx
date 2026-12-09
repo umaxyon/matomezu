@@ -23,6 +23,7 @@ import { PluginViewBoundary } from "../../../ui/plugin-view-boundary"
 import { useSlotWidgetIds } from "../../../ui/Slot"
 import { useUiCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
+import { FLOATING_WINDOW } from "../utils/floating"
 import { layerOf, useLayerOrigin } from "../utils/layer"
 import { type PlaceInSlot, placeIn } from "../utils/place-in"
 import { usePlacedBubble } from "../utils/use-placed-bubble"
@@ -383,6 +384,7 @@ function AssistPopover({
   return createPortal(
     <div
       ref={box}
+      {...FLOATING_WINDOW}
       role="dialog"
       aria-label={label}
       className={styles.popover}

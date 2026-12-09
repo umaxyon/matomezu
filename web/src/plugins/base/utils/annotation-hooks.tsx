@@ -2,7 +2,7 @@
 
 import { useMemo } from "react"
 import { useShallow } from "zustand/react/shallow"
-import { type Annotation, type Annotations, unexpired } from "../../../core/annotation"
+import { type Annotation, unexpired } from "../../../core/annotation"
 import type { MessageKey } from "../../../core/i18n/i18n"
 import type { ArgsOf } from "../../../core/perform"
 import type { RecordOn } from "../../../core/record-annotation"
@@ -22,7 +22,6 @@ import {
 import { refusalMessage } from "./refusal"
 import { usableAnnotations } from "./usable-annotations"
 import { useNow } from "./useNow"
-import { useOpenedPages } from "./useOpenedPages"
 
 const NONE: readonly Annotation[] = []
 
@@ -51,27 +50,6 @@ function useAnnotationsIn(): readonly Annotation[] {
     () => unexpired(catalog, usable, settings, now, new Set(locked)),
     [catalog, usable, settings, now, locked],
   )
-}
-
-// 描いている場所のステージで開いている物（ブックか、ブックの外のページ）の、ページごとの効くアノテーション（ページの id → 並び。1 つも無いページは持たない）。期限の過ぎた物は、常駐が消すまでの間も出さない（この窓で利用者が直している物は出す）
-export function useOpenedAnnotations(): Annotations {
-  const catalog = useCoreCatalog()
-  const pages = useOpenedPages()
-  const all = useMatomezuState(s => s.annotations)
-  const settings = useMatomezuState(s => s.settings)
-  const locks = useMatomezuState(s => s.editLocks)
-  const now = useNowIso()
-  return useMemo(() => {
-    const out: Record<string, readonly Annotation[]> = {}
-    for (const p of pages) {
-      const list = all[p.id]
-      if (!list) continue
-      const locked = Object.values(locks).flatMap(l => ("within" in l && l.within === p.id ? l.ids : []))
-      const live = unexpired(catalog, usableAnnotations(catalog, p, list), settings, now, new Set(locked))
-      if (live.length > 0) out[p.id] = live
-    }
-    return out
-  }, [catalog, pages, all, settings, now, locks])
 }
 
 // 種類 subject のレコード record の、種類 annotation のアノテーション。期限の過ぎた物は、常駐が消すまでの間も出さない（この窓で利用者が直している物は出す）
