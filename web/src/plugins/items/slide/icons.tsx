@@ -30,6 +30,19 @@ export const ELLIPSE_ICON = (
     <ellipse cx="12" cy="12" rx="8" ry="5.5" />
   </svg>
 )
+// 模様: 枠の中に点を並べた絵
+export const PATTERN_ICON = (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="4" y="5" width="16" height="14" />
+    <g stroke="none" fill="currentColor">
+      <circle cx="8.5" cy="9.5" r="1.3" />
+      <circle cx="15.5" cy="9.5" r="1.3" />
+      <circle cx="12" cy="12" r="1.3" />
+      <circle cx="8.5" cy="14.5" r="1.3" />
+      <circle cx="15.5" cy="14.5" r="1.3" />
+    </g>
+  </svg>
+)
 export const RECTANGLE_ICON = (
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <rect x="4" y="6.5" width="16" height="11" />
