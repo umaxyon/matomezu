@@ -41,7 +41,7 @@ export interface WorkroomRow {
   refreshable: boolean // 参加者の AI のプログラムが、会話を空にできると名乗ったか（空室なら偽）
   pendingUpdate: "restart" | "none" // 参加者の会話が、起動し直さないと AI ごとの部品の更新が入らないか（restart。ほかと空室は none）
   stalled: boolean // 参加者が停滞しているか（常駐が決める。stall.ts。空室なら偽）
-  waitingWakes: number // 届いていない知らせ（起こす知らせの行列に溜まったまま AI に渡せない物）の数（常駐が決める。会話を動かせば渡る。空室なら 0）
+  waitingWakes: number // 未配達のメッセージ（AI 未達）（起こす知らせの行列に溜まったまま AI に渡せない物）の数（常駐が決める。会話を動かせば渡る。空室なら 0）
 }
 
 // 停滞していない参加者の、動いていない分の値（useStalledMinutes）

@@ -27,7 +27,7 @@ export function placeBubble(at: BubbleAt, size: Size, view: Size, gap = GAP): Po
   return fitInside({ x: at.x, y }, size, view)
 }
 
-// 押す物 anchor（窓の中の四角）に添える、大きさ size の吹き出しの左上と、出した側（Tip の unclipped）。
+// 押す物 anchor（窓の中の四角）に添える、大きさ size の吹き出しの左上と、出した側（Tip）。
 // side の側に置き、入らなければ逆の側へ返す。align が start なら押す物の左端に、end なら右端にそろえ、窓に収める
 export function placeBubbleBy(
   anchor: { left: number; top: number; right: number; bottom: number },

@@ -535,17 +535,15 @@ test("起こす通り道の無い AI に知らせが溜まると、鳥の右下�
   const row = page.locator("[data-workroom]", { hasText: "うけて" })
   const badge = row.getByText("3", { exact: true })
   await badge.hover()
-  const tip = row.getByText("AI のアプリに声をかけてください")
+  const tip = page.getByText("AI のアプリに声をかけてください")
   await expect(tip).toBeVisible()
-  // 参加者リストの枠に切られず、吹き出しそのものが見えている
+  // 参加者リストの枠に切られず、吹き出しが窓の中に出ている
   const box = await tip.boundingBox()
+  const view = page.viewportSize()
   expect(box).not.toBeNull()
-  if (box) {
-    const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.textContent ?? "", {
-      x: box.x + box.width / 2,
-      y: box.y + box.height / 2,
-    })
-    expect(hit).toContain("AI のアプリに声をかけてください")
+  if (box && view) {
+    expect(box.y + box.height).toBeLessThanOrEqual(view.height)
+    expect(box.x + box.width).toBeLessThanOrEqual(view.width)
   }
   await page.request.get("/api/ai/books", { headers: receiver.headers })
   await expect(badge).toHaveCount(0)

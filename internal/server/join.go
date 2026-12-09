@@ -97,7 +97,7 @@ type participantLive struct {
 	Refreshable   bool       `json:"refreshable,omitempty"`
 	PendingUpdate string     `json:"pendingUpdate,omitempty"`
 	Stalled       bool       `json:"stalled,omitempty"`      // 停滞している（stall.go）
-	WaitingWakes  int        `json:"waitingWakes,omitempty"` // 届いていない知らせの数（waiting_wakes.go。0 は省く）
+	WaitingWakes  int        `json:"waitingWakes,omitempty"` // 未配達のメッセージ（AI 未達）の数（waiting_wakes.go。0 は省く）
 }
 
 // liveLocked は、参加者 id の窓に知らせる様子（h.mu を持って呼ぶ）
