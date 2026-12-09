@@ -63,7 +63,7 @@ function fits(catalog: CoreCatalog, page: ItemPage, shape: Shape): boolean {
   return (
     def?.kind === "shape" &&
     slideShapeSchema(pageType(catalog, page.type), def).safeParse(shape).success &&
-    !slideTooSmall(catalog, shape as unknown as PlacedShape)
+    (shape.scale === undefined || !slideTooSmall(catalog, shape as unknown as PlacedShape))
   )
 }
 

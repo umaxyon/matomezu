@@ -27,8 +27,12 @@ import {
 } from "../../../web/src/plugins/base/answer-sheet"
 import { QUESTION_MAIL, questionMailState } from "../../../web/src/plugins/base/answer-sheet/question-mail"
 import { mailsInOrder } from "../../../web/src/plugins/base/mail/mail"
+import { shownOf } from "../../../web/src/plugins/base/mail/shown"
 import { MAIL } from "../../../web/src/plugins/base/mail/subject"
 import { AI_WRITTEN } from "../../../web/src/plugins/base/pages"
+import { WORKROOM } from "../../../web/src/plugins/base/participant"
+import { PROJECT } from "../../../web/src/plugins/taskboard/project"
+import { TICKET } from "../../../web/src/plugins/taskboard/ticket"
 import { DRAWING, drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
 import { CORE_CATALOG, libraryWith, unmarked } from "../../support"
 
@@ -176,6 +180,19 @@ function world() {
     receipts,
     binderIn,
     records: () => w.records,
+    // ワークルームの今の作業を、プロジェクト p1（プレフィクス M-）の番号 549 のチケット t1 にする（テストの用意）
+    working: (name: string) => {
+      const rooms = w.records[WORKROOM.id] ?? {}
+      w = {
+        ...w,
+        records: {
+          ...w.records,
+          [WORKROOM.id]: { ...rooms, [room]: { ...(rooms[room] as object), work: { subject: TICKET.id, id: "t1" } } },
+          [PROJECT.id]: { p1: { id: "p1", prefix: "M-" } },
+          [TICKET.id]: { t1: { id: "t1", project: "p1", number: 549, name } },
+        },
+      }
+    },
     putSheet: (one: AnswerSheet) => {
       w = { ...w, records: { ...w.records, [ANSWER_SHEET.id]: { ...w.records[ANSWER_SHEET.id], [one.id]: one } } }
     },
@@ -230,6 +247,22 @@ test("AI が開くと、答えているシートができ、AI 編集チケッ�
   // サブミットしたシートは、もう答えも送りも取り下げもできない
   expect(answer(id, "q1", "C").ok).toBe(false)
   expect(act(ai, "answer-sheet-withdraw", {}, { record: id })).toMatchObject({ ok: false, reason: "no-record" })
+})
+
+test("問うたワークルームに今の作業があれば、クエスチョン郵便は開いた時点の作業の番号と題を持ち、郵便箱の本文に出す。無ければ持たず、本文も無い", () => {
+  const idle = world()
+  idle.open()
+  const t = (key: string) => key
+  expect(idle.mails().map(m => [(m.props as { workTitle?: string }).workTitle, shownOf(CATALOG, m, t)?.body])).toEqual([
+    [undefined, ""],
+  ])
+  const busy = world()
+  busy.working("郵便に課題を出す")
+  busy.open()
+  busy.working("名前を変えた")
+  expect(busy.mails().map(m => [(m.props as { workTitle?: string }).workTitle, shownOf(CATALOG, m, t)?.body])).toEqual([
+    ["M-0549 郵便に課題を出す", "M-0549 郵便に課題を出す"],
+  ])
 })
 
 test("開くと、同じ書き込みでクエスチョンの最初のページを指すクエスチョン郵便が届く。取り下げて開き直すと、新しいシートの郵便がもう 1 通届く", () => {

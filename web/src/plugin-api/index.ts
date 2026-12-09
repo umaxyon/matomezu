@@ -76,7 +76,7 @@ export type {
 } from "../core/def/item"
 export { WRITTEN } from "../core/def/item"
 export type { LibraryAppearanceDef } from "../core/def/library-appearance"
-export type { PageTypeDef } from "../core/def/page-type"
+export type { CapabilityPick, ItemPick, PageTypeDef } from "../core/def/page-type"
 export { slideIsBackground } from "../core/def/page-type"
 export type { PaperDef } from "../core/def/paper"
 export type {

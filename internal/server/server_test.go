@@ -478,7 +478,7 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 
 	// 台帳アセンブルで食い違うものを足して有効にすると、それだけを無効に戻して組み、組めない訳を行の問題に出す。直した物を足し直して有効にすれば戻る
 	broken := copyDir(t, flow, func(name, text string) string {
-		return strings.ReplaceAll(text, `items: [DIAMOND]`, `items: [DIAMOND, DIAMOND]`)
+		return strings.ReplaceAll(text, `items: [DIAMOND,`, `items: [DIAMOND, DIAMOND,`)
 	})
 	if got := link(t, s, broken); got != `{"id":"ex2","ok":true}` {
 		t.Fatalf("link a broken plugin = %s", got)
