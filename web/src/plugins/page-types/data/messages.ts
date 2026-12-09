@@ -94,6 +94,7 @@ export const DATA_MESSAGES = defineMessages({
   "Select cell": { en: "Select cell", ja: "セルを選ぶ" },
   "Paste cells": { en: "Paste cells", ja: "セルに貼る" },
   "Replace table": { en: "Replace table", ja: "表を入れ替える" },
+  "Confirm cell": { en: "Confirm cell", ja: "セルを決める" },
   "Column settings": { en: "Column settings", ja: "列の設定" },
   "Column settings…": { en: "Column settings…", ja: "列の設定…" },
   "Empty is 0": { en: "Empty is 0", ja: "空を 0 にする" },

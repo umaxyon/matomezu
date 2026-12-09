@@ -2,7 +2,7 @@
 // 選んだセルの入力Form が名乗るキーの範囲 DATASET_SHEET_KEY_SCOPE のキーで、選んだセルを動かす・入る・決める・戻す。表はページの物を毎回読み、下書きに持たない。
 // セルを決めると（動く・Enter・Tab・ほかのセルを押す）、その行のセルを行の差分（page-update の setRows）で書く。数として読めない字のセルは決められず、そのまま残る（印はビュー。Escape で戻す）。
 // 足した行（行番号の右クリック、最後の行での Enter・Tab）は、どのセルも決められる字になるまで画面だけに置き、なったら addRows で書く（1 つだけ）。
-// 最後の行での Enter・Tab で足した行は、何も書かずに離れると消える。入っていないときの Escape は何も書いていない足した行を捨て、書いた足した行は行の消しで捨てる。
+// 書いているセルは、焦点が外れても決める。最後の行での Enter・Tab で足した行は、何も書かずに離れると消える。入っていないときの Escape は何も書いていない足した行を捨て、書いた足した行は行の消しで捨てる。
 // 貼り付けは、タブ区切りの字を選んだセルから右下へ（はみ出す行は足す）、書き換わる行と足す行を 1 回の page-update で書く（読めない字があれば貼らない）
 import type { CommandContext } from "../../../../plugin-api"
 import { NO_PAGE, NO_STATE } from "../../../../plugin-api"
@@ -353,6 +353,8 @@ export const DATASET_SHEET_COMMIT_DOWN = sheetCommand("sheet-commit-down", "Conf
 export const DATASET_SHEET_COMMIT_UP = sheetCommand("sheet-commit-up", "Confirm and go up", always, (s, t) =>
   moveDown(s, t, true),
 )
+// 焦点が外れたら、書いているセルを決める（決められなければ、印のまま入っている）
+export const DATASET_SHEET_SETTLE = sheetCommand("sheet-settle", "Confirm cell", always, settle)
 export const DATASET_SHEET_EDIT = sheetCommand("sheet-edit", "Edit cell", outside, (s, t) => step(enterCell(s, t)))
 export const DATASET_SHEET_CLEAR = sheetCommand("sheet-clear", "Clear cell", outside, clear)
 export const DATASET_SHEET_CANCEL = sheetCommand(
@@ -488,6 +490,7 @@ export const DATASET_SHEET_COMMANDS = [
   DATASET_SHEET_SELECT,
   DATASET_SHEET_PASTE,
   DATASET_SHEET_REPLACE,
+  DATASET_SHEET_SETTLE,
   DATASET_ROW_ADD_ABOVE,
   DATASET_ROW_ADD_BELOW,
   DATASET_ROW_REMOVE,

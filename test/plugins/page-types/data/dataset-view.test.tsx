@@ -54,6 +54,14 @@ test("セルを押して打ち、Enter で決めると、その行をページ�
   expect(input().style.getPropertyValue("--at-row")).toBe("1")
 })
 
+test("打ちかけのセルは、焦点が外れたら決めて書く", () => {
+  const { tableOf } = setup()
+  fireEvent.pointerDown(cell(0, 1), { button: 0 })
+  fireEvent.change(input(), { target: { value: "25" } })
+  fireEvent.blur(input())
+  expect(tableOf().rows[0]).toEqual({ id: "r1", cells: ["1月", 25] })
+})
+
 test("読めない字は決められず印が付き、Escape で戻る", () => {
   const { tableOf } = setup()
   fireEvent.pointerDown(cell(1, 1), { button: 0 })
