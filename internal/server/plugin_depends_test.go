@@ -201,3 +201,72 @@ func TestLinkingKeepsDependenciesFirst(t *testing.T) {
 		t.Fatalf("plugins = %+v", files)
 	}
 }
+
+// 依存先だけで組めない物（E326）が 2 つある・ほかの訳で組めない物と並ぶ・依存先が組めない、のどれでも、組めない物とその訳と依存先が足りない物は、
+// 1 つずつ有効にして探したときと同じ
+func TestPluginsThatCannotBeAssembledTogether(t *testing.T) {
+	t.Parallel()
+	eng, err := engine.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	build := func(name string) *plugin.Bundle {
+		b, err := plugin.Build("../../test/added-plugins/"+name, eng.Modules())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	// ex9 の種類を書くが、依存先に deps だけを書いた ex14（id を変えて 2 つ目も作る）
+	undeclared := func(id string, deps map[string]string) *plugin.Bundle {
+		b := build("ex14")
+		b.Manifest.Dependencies = deps
+		if id != "ex14" {
+			b.Manifest.ID, b.Dir, b.Engine = id, b.Dir+"-"+id, strings.ReplaceAll(b.Engine, "ex14", id)
+		}
+		return b
+	}
+	// 入口を動かすと投げる ex1（E326 でない訳で組めない）
+	broken := build("ex1")
+	broken.Engine = `throw new Error("ex1 is broken")`
+	type result struct {
+		on     map[string]bool
+		failed map[string]string
+		unmet  []string
+	}
+	run := func(enabled string, bundles ...*plugin.Bundle) result {
+		t.Helper()
+		h, err := NewHub(joinStore(t), eng, bundles...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		enablePlugins(t, h, enabled)
+		p := h.PluginProblems()
+		var unmet []string
+		for id := range p.Unmet {
+			unmet = append(unmet, id)
+		}
+		return result{pluginStates(h), p.Failed, unmet}
+	}
+	two := run(`["ex9","ex14","ex14b"]`, build("ex9"), undeclared("ex14", nil), undeclared("ex14b", nil))
+	if !two.on["ex9"] || two.on["ex14"] || two.on["ex14b"] || len(two.failed) != 2 ||
+		!strings.Contains(two.failed["ex14"], "E326 plugin ex14:") || !strings.Contains(two.failed["ex14b"], "E326 plugin ex14b:") || len(two.unmet) != 0 {
+		t.Fatalf("two undeclared: %+v", two)
+	}
+	mixed := run(`["ex9","ex14","ex1"]`, build("ex9"), undeclared("ex14", nil), broken)
+	if !mixed.on["ex9"] || mixed.on["ex14"] || mixed.on["ex1"] || len(mixed.failed) != 2 ||
+		!strings.Contains(mixed.failed["ex14"], "E326 plugin ex14:") || !strings.Contains(mixed.failed["ex1"], "ex1 is broken") || len(mixed.unmet) != 0 {
+		t.Fatalf("undeclared and broken: %+v", mixed)
+	}
+	// ex14 は ex1 を依存先に書き、ex9 を書かない。ex1 が組めないので、ex14 は組めない物でなく依存先が足りない物
+	onBroken := run(`["ex9","ex14","ex1"]`, build("ex9"), broken, undeclared("ex14", map[string]string{"ex1": "^1.0.0"}))
+	if !onBroken.on["ex9"] || onBroken.on["ex14"] || onBroken.on["ex1"] || len(onBroken.failed) != 1 ||
+		!strings.Contains(onBroken.failed["ex1"], "ex1 is broken") || !reflect.DeepEqual(onBroken.unmet, []string{"ex14"}) {
+		t.Fatalf("undeclared on a broken dependency: %+v", onBroken)
+	}
+	for _, r := range []result{two, mixed, onBroken} {
+		for id, why := range r.failed {
+			t.Logf("%s: %s", id, why)
+		}
+	}
+}
