@@ -51,6 +51,9 @@ declare module "../../../core/catalog" {
     // 大きさを変えられる向き（紙とスライドのつまみと、大きさを変えるアクションが読む）: "width" なら幅だけ（高さは中身から決まる形。つかめるのは左右の辺だけで、高さは置いた大きさのまま）。
     // "ratio" なら幅と高さの比を保つ（つかめるのは角だけ。高さは幅から決まる）。無ければ幅も高さも
     stretch?: Stretch
+    // 置くときの項目: 置く並び lineup（同じページの紙の形か、スライドの並び）を見て、書いた項目 props を整えた項目
+    // （番号の丸の次の番号など）。置くアクション（紙の item-place・スライドの slide-place）が、項目を読んだあとに通す。写しを貼るときは通さない
+    startProps?(props: D["props"], lineup: readonly ShapeData[]): D["props"]
   }
   interface ConnectorItemExtras<D extends ConnectorData = ConnectorData> {
     gaps?(lines: readonly D[], base: Gap): Gap // つないだ組の間隔の下限（base に重ねる）
@@ -134,6 +137,12 @@ export function allRectsOf(catalog: CoreCatalog, page: ItemPage): Map<string, Re
     if (size !== NO_SIZE) rects.set(shape.id, { ...at, ...size })
   }
   return rects
+}
+
+// アイテム item を、並び lineup に項目 props で置くときの項目（定義の startProps。無ければ props のまま）
+export function startPropsOf<P>(catalog: CoreCatalog, item: string, props: P, lineup: readonly ShapeData[]): P {
+  const def = shapeDefOf(catalog, item)
+  return def !== NO_SHAPE_DEF && def.startProps ? (def.startProps(props as never, lineup) as P) : props
 }
 
 // 置いた形 item のつなぎ口（形の定義の portsOf があればそれ、無ければ ports）

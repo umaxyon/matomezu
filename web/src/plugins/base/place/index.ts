@@ -67,6 +67,7 @@ export {
   rectsOf,
   STRETCH_BOTH,
   shapeDefOf,
+  startPropsOf,
   stretchOf,
 } from "./placed"
 export type { Axis, Gap } from "./push"

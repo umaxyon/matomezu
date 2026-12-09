@@ -696,6 +696,7 @@ export {
   slideResized,
   slideScaleOf,
   slideTooSmall,
+  startPropsOf,
   stretchOf,
   tidyPage,
   toData,

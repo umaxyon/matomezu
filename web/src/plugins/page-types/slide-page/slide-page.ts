@@ -36,6 +36,7 @@ const SLIDE_ITEMS = [
   "@matomezu/slide:slide-ellipse",
   "@matomezu/slide:slide-rectangle",
   "@matomezu/scrap:shape-scrap-box",
+  "@matomezu/shape:shape-star", // 星形は、星の大きさと字の大きさを別に変えるので、中身ごとは拡大しない
 ] as const
 
 // 中身ごと拡大して描く形（シェイプとアート）。紙の箱や線の大きさで描くと文字や絵が小さく見えるので、置いたときの拡大率をかけて描く
@@ -48,6 +49,7 @@ const SCALED_ITEMS = [
   "@matomezu/shape:shape-trapezoid-reversed",
   "@matomezu/shape:shape-hexagon",
   "@matomezu/shape:shape-circle",
+  "@matomezu/shape:shape-number-circle",
   "@matomezu/art:shape-person",
   "@matomezu/art:shape-db",
   "@matomezu/art:shape-server",

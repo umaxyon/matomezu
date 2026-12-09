@@ -2,6 +2,7 @@
 // 輪郭と字を置ける幅の割合は base の外形の表（OUTLINE_RULES）から引く。inset は文字の左右に空ける幅（斜めの辺や丸い縁に文字が掛からないように）
 import type { Size } from "../../../plugin-api"
 import { OUTLINE_RULES, type Outline, type OutlineForm, type Ports } from "../../base"
+import { NUMBER_CIRCLE_VARS } from "./paint"
 
 const SHAPE_KINDS = [
   "rounded",
@@ -12,6 +13,8 @@ const SHAPE_KINDS = [
   "trapezoid-reversed",
   "hexagon",
   "circle",
+  "star",
+  "number-circle",
 ] as const
 export type ShapeKind = (typeof SHAPE_KINDS)[number]
 
@@ -30,6 +33,10 @@ interface ShapeRule {
   pad: number // 外形の空きに足して、字の左右に空ける幅
   size: Size // 置いたときの一番小さい大きさ（キャプションが短いとき）
   ports: Ports // つなぎ口
+  // キャプションを切らずに、形の外へはみ出して描くか（星形。形の大きさは字で伸ばさず、字の大きさは項目 captionSize で別に変える）
+  overflows?: true
+  // 形の塗り・輪郭・字のテーマキーを置き換える CSS 変数（番号の丸。色 color を当てれば、その上を paint.ts が上書きする）
+  vars?: Readonly<Record<string, string>>
   // 反時計回りに 90 度回して描くときの輪郭とつなぎ口（回せる形だけ。上の辺が左に、下の辺が右に来る）
   turned?: { outline(size: Size): Outline; ports: Ports }
 }
@@ -83,4 +90,6 @@ export const SHAPE_RULES: Record<ShapeKind, ShapeRule> = {
   },
   hexagon: formRule("hexagon", WIDE),
   circle: formRule("ellipse", { w: 64, h: 64 }),
+  star: { ...formRule("star", { w: 96, h: 92 }), overflows: true },
+  "number-circle": { ...formRule("ellipse", { w: 32, h: 32 }), vars: NUMBER_CIRCLE_VARS },
 }

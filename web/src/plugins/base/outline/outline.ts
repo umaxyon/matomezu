@@ -31,12 +31,15 @@ export interface OutlineRule {
   textRatio: number
   // 斜めの辺が左右に食い込む外形か（字の左右に edge だけ空ける）
   slanted: boolean
+  // 字の行の真ん中を置く高さの、外形の高さに対する割合（星は真ん中が四角の真ん中より下にある）
+  textMiddle: number
 }
 
-const rule = (outline: OutlineRule["outline"], textRatio = 1, slanted = false): OutlineRule => ({
+const rule = (outline: OutlineRule["outline"], textRatio = 1, slanted = false, textMiddle = 0.5): OutlineRule => ({
   outline,
   textRatio,
   slanted,
+  textMiddle,
 })
 const poly = (list: [number, number][]): Outline => ({ kind: "polygon", points: list.map(([x, y]) => ({ x, y })) })
 
@@ -139,7 +142,7 @@ export const OUTLINE_RULES: Record<OutlineForm, OutlineRule> = {
     true,
   ),
   ellipse: rule(({ w, h }) => ({ kind: "ellipse", w, h }), Math.SQRT1_2),
-  star: rule(starOutline, STAR_TEXT_RATIO),
+  star: rule(starOutline, STAR_TEXT_RATIO, false, 1 / (1 + STAR_BOTTOM)),
 }
 
 // 外形 form を幅 w に描いたときの、字の左右に空ける幅（中に収まる四角の狭まりと、斜めの辺の食い込み）
