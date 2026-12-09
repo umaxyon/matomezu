@@ -59,7 +59,7 @@ export function ScrapCutDialog({ args, onClose }: DialogProps<{ page: string }>)
           openTray.run({ systemFolder: SCRAP_TRAY.id })
         }}
       >
-        {value && <ScrapForm value={value} onChange={setValue} />}
+        {value && <ScrapForm value={value} onChange={setValue} expandWholePageToMeasured />}
       </Form>
     </Dialog>
   )
