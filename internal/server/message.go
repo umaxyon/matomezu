@@ -553,7 +553,7 @@ func (h *Hub) hostEnvelopes(messages []engine.HostMessage, actor *engine.Actor, 
 		if to == "" || (actor != nil && actor.Kind == "ai" && actor.Workroom == m.Workroom) {
 			continue
 		}
-		out = append(out, hostEnvelope{participant: to, message: m, asUser: m.ActorsRequest && speaksForUser})
+		out = append(out, hostEnvelope{participant: to, message: m, asUser: m.Request == engine.RequestOfActor && speaksForUser})
 	}
 	return out, nil
 }

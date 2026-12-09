@@ -273,7 +273,7 @@ func TestMergeNudgeIsToldOncePerHeadAndWork(t *testing.T) {
 	}
 }
 
-// 作業中で利用者を待っていない AI がターンを終えようとすると、ターンの終わりのフックへの答え（HandoffDue）で、作業ごとに 1 度だけ今の作業を続けるよう促す。
+// 作業中で利用者を待っていない AI がターンを終えようとすると、ターンの終わりのフックへの答え（TurnEndDue）で、作業ごとに 1 度だけ今の作業を続けるよう促す。
 // 促したら停滞の知らせを重ねず、マージを催促した作業には促さない
 func TestStartNudgeIsGivenOncePerWork(t *testing.T) {
 	t.Parallel()
@@ -291,7 +291,7 @@ func TestStartNudgeIsGivenOncePerWork(t *testing.T) {
 	}
 	due := func() string {
 		t.Helper()
-		got, err := hub.HandoffDue("SA")
+		got, err := hub.TurnEndDue("SA")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -369,6 +369,24 @@ func TestWorkChangeIsMarkedWhenTheUserChangesIt(t *testing.T) {
 	got := lines(b)
 	if !strings.Contains(got, `matomezu (from plugin @matomezu/base): "Your current work is now`) || strings.Contains(got, marked) {
 		t.Fatalf("an AI's change is marked or not told: %s", got)
+	}
+	// 利用者が選んだ管理者のワークルームの AI が替えたら、印を付ける（自動で決まった管理者には付けない。上の「次」）
+	roomA := ""
+	for id, r := range recordsOf(t, s.URL, "@matomezu/base:workroom") {
+		if r["name"] == "ひよこ" {
+			roomA = id
+		}
+	}
+	if _, got := postPerform(t, s.URL, `{"action":"@matomezu/base:admin-set","args":{"workroom":"`+roomA+`"},"on":{"record":"admin"},"lang":"ja","now":"2026-11-08T01:01:00.000Z"}`); !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("admin-set = %s", got)
+	}
+	lines(b)
+	byAdmin := `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"` + project + `","name":"三","lane":"Doing","assignees":["すずめ"],"makeCurrent":true}}`
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", byAdmin, map[string]string{aiwire.ParticipantHeader: a}); !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("ticket-add by the administrator = %s", got)
+	}
+	if got := lines(b); !strings.Contains(got, `matomezu (from plugin @matomezu/base) (as your user's request): "Your current work`) {
+		t.Fatalf("the chosen administrator's change is not marked: %s", got)
 	}
 }
 

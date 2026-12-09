@@ -136,8 +136,8 @@ func TestHandoffDueAsksForARefreshUntilTheConversationIsCleared(t *testing.T) {
 	}
 	start("x")
 	start("y")
-	// 会話を空にできると名乗る前は、引継ぎ対象チケットがあっても空にする頼みは無く、今の作業を続けるよう促すだけ（作業ごとに 1 度）
-	if got := text("/api/ai/handoff-due"); !strings.Contains(got, "You are ending your turn while holding your current work") || strings.Contains(got, "refresh-request") {
+	// 会話を空にできると名乗る前は、引継ぎ対象チケットがあっても空にする頼みは無い
+	if got := text("/api/ai/handoff-due"); strings.Contains(got, "refresh-request") {
 		t.Fatalf("handoff-due before the announcement = %q", got)
 	}
 	call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"SA","refreshable":true}`, nil)

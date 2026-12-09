@@ -111,7 +111,7 @@ export function followChanges(
         workroom: m.workroom,
         text: m.text,
         ...(m.briefing ? { briefing: m.briefing } : {}),
-        ...(m.actorsRequest ? { actorsRequest: true as const } : {}),
+        ...(m.request ? { request: m.request } : {}),
         plugin,
       })),
     )

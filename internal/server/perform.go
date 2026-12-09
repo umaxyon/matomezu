@@ -181,7 +181,8 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 	}
 	// アクションが返した matomezu ペイロードは、送り手が画面の利用者か参加の確定した AI で、全部の送り先に届けられるときだけ送る（でなければ、何も変えずにバルクごと断る）。
 	// 窓から始まり、AI を挟まずに利用者のままの鎖のレシーバーが返した物も、窓から送った物とみなす
-	envelopes, receives, unsent, envelopesRefused := h.payloadDeliveries(out.Payloads, in.Actor, p.Participant, p.chain.next(by == "window"), time.Now())
+	sends := p.chain.next(by == "window")
+	envelopes, receives, unsent, envelopesRefused := h.payloadDeliveries(out.Payloads, in.Actor, p.Participant, sends, time.Now())
 	if envelopesRefused != nil {
 		h.remember(p.Key, *envelopesRefused)
 		h.ack(p, *envelopesRefused)
@@ -198,7 +199,7 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 		h.ack(p, *refused)
 		return *refused, nil, nil
 	}
-	hostEnvelopes, err := h.hostEnvelopes(out.HostMessages, in.Actor, p.chain.next(by == "window").byWindow)
+	hostEnvelopes, err := h.hostEnvelopes(out.HostMessages, in.Actor, sends.byWindow)
 	if err != nil {
 		return Performed{}, nil, err
 	}
