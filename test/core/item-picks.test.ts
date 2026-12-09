@@ -105,7 +105,7 @@ const BASIC_SHAPES = [
   "hexagon",
   "circle",
 ].map(n => `@matomezu/shape:shape-${n}`)
-const SLIDE_SHAPES = ["text", "callout", "free-line", "line", "ellipse", "rectangle", "block-arrow"].map(
+const SLIDE_SHAPES = ["text", "callout", "free-line", "line", "ellipse", "rectangle", "block-arrow", "pattern"].map(
   n => `@matomezu/slide:slide-${n}`,
 )
 
