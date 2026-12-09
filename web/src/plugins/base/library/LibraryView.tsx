@@ -22,7 +22,7 @@ import { useCatalog, useMatomezuState, useReadState } from "../../../ui/store-co
 import { useUserSetting } from "../../../ui/view-hooks"
 import { ActionButton, controlClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
-import { useScreenRef } from "../stand/anchors"
+import { useScreenRootRegionRef } from "../stand/anchors"
 import { OneLineText } from "../text/OneLineText"
 import { TextField } from "../text/TextField"
 import { IconButton } from "../utils/IconButton"
@@ -139,7 +139,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
   const root = useRef<HTMLDivElement>(null)
   useKeepFocusIn(root)
   // 書庫の画面を名乗る（コントロールセンターの中に描いても、囲んだ所は書庫のスクリーンの物）
-  const screenRef = useScreenRef({ kind: "screen", id: LIBRARY_SCREEN.id }, kit.name("library-view"))
+  const screenRef = useScreenRootRegionRef({ kind: "screen", id: LIBRARY_SCREEN.id }, kit.name("library-view"))
   const t = useMessages(kit)
   const nameOf = useNameOf()
   const read = useReadState()

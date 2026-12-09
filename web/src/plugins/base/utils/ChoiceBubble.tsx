@@ -4,6 +4,7 @@
 // 見た目はほかの吹き出しと同じ（スキンの bubble・枠・角丸・影）。窓の上に重ねて出し、選ぶか、外を押すか、Esc で閉じる（onClose）。開くと最初の物に焦点を移し、閉じると焦点を開く前の所へ戻す
 import { type KeyboardEvent, type ReactNode, useEffect, useRef } from "react"
 import { createPortal } from "react-dom"
+import { FLOATING_WINDOW } from "../stand/floating"
 import styles from "./ChoiceBubble.module.css"
 import type { BubbleAt } from "./fit"
 import { onPressAnywhere } from "./iframes"
@@ -99,7 +100,7 @@ export function Bubble({
         {children}
       </div>
     ) : (
-      <div {...props} role="dialog" aria-label={label}>
+      <div {...props} {...FLOATING_WINDOW} role="dialog" aria-label={label}>
         {children}
       </div>
     ),

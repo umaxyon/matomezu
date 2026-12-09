@@ -27,7 +27,7 @@ import type { Participant } from "../participant"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { useParticipants } from "../participant/hooks"
 import { AvatarView } from "../settings/AvatarView"
-import { useAnchorRef, useAnchorsScroll, useScreenRef } from "../stand/anchors"
+import { useAnchorRef, useAnchorsScroll, useScreenRootRegionRef } from "../stand/anchors"
 import { OneLineText } from "../text/OneLineText"
 import { clampChars } from "../text/text"
 import { IconButton } from "../utils/IconButton"
@@ -97,7 +97,7 @@ export function MailboxView({ className }: { className?: string }) {
   const t = useMessages(kit)
   const titleOf = useT()
   // 郵便箱の画面を名乗る（コントロールセンターの中に描いても、囲んだ所は郵便箱のスクリーンの物）
-  const screenRef = useScreenRef({ kind: "screen", id: MAILBOX_SCREEN.id }, kit.name("mailbox-view"))
+  const screenRef = useScreenRootRegionRef({ kind: "screen", id: MAILBOX_SCREEN.id }, kit.name("mailbox-view"))
   const catalog = useCoreCatalog()
   const mailbox = useMailbox()
   const tab = usePluginState(kit, MAILBOX_TAB)

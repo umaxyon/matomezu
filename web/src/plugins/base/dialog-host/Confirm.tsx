@@ -13,6 +13,7 @@ import {
   useLayoutEffect,
   useRef,
 } from "react"
+import { FLOATING_WINDOW } from "../stand/floating"
 import { EmojiText } from "../text/EmojiText"
 import styles from "./Dialog.module.css"
 
@@ -269,6 +270,7 @@ function ModalFrame({
     <dialog
       ref={ref}
       className={`${styles.dialog} ${styles.confirm}`}
+      {...FLOATING_WINDOW}
       role={role}
       aria-label={message}
       onKeyDown={keysStopped(onEscape)}

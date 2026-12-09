@@ -322,6 +322,7 @@ export { type ScrollSurfaceRefs, useScrollSurface } from "./scroll-surface/ui"
 export { ChoiceSetting, useRefusedLabel } from "./settings/ui"
 export {
   type AnchorText,
+  FLOATING_WINDOW,
   NO_CARET,
   NO_SPAN,
   NOT_AWAY,
