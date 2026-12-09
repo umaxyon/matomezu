@@ -6,6 +6,7 @@ import { z } from "zod"
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { enumValuesOf } from "../../../core/enum"
 import { kit } from "../kit"
+import { enumRef } from "../utils/enum-ref"
 
 export const EMOJI_SET = kit.defineEnum({
   id: "emoji-set",
@@ -32,14 +33,10 @@ export const EMOJI_SET_NOTO = kit.defineEnumValue({
 export const USER_EMOJI_SET = kit.defineSetting({
   id: "emoji-set",
   title: "Emoji set",
-  schema: z.string().min(1),
+  schema: enumRef(EMOJI_SET.id),
   default: EMOJI_SET_NOTO.id,
   optionTitles: { [EMOJI_SET_NOTO.id]: kit.message("Noto") },
-  describe: catalog => z.enum(emojiSetIds(catalog) as [string, ...string[]]),
 })
-
-const emojiSetIds = (catalog: Pick<CoreCatalog, "enumValues" | "enums">) =>
-  enumValuesOf(catalog, EMOJI_SET.id).map(v => v.id)
 
 // 絵の置き場: 配るプラグインの id と、その中の道
 export interface EmojiPlace {

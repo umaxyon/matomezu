@@ -24,7 +24,6 @@ import {
   SPOTS_FIT,
   scrapAreaRange,
   scrapSize,
-  tourSpotsArgs,
   tourSpotsRefused,
   WORKER_BOOK_OWNER,
   withWorkerBook,
@@ -64,25 +63,22 @@ const SCRAP = z
     "A figure for the question: a live view of a part of another page (nothing is copied, so change that page to change the figure)",
   )
 
-// tour は受ける形（AI に見せるときは、ランドマークの値を並べた形）
-const questionArgs = (tour: typeof TOUR) =>
-  z.strictObject({
-    title: QUESTION_TITLE_INPUT.describe("A short heading of the question"),
-    question: QUESTION_TEXT_INPUT,
-    choices: NEW_CHOICES.optional(),
-    snippets: NEW_SNIPPETS.optional(),
-    callouts: NEW_CALLOUTS.optional(),
-    detail: DETAIL_INPUT.optional(),
-    scrap: SCRAP.optional(),
-    tour: tour.describe(TOUR_DESCRIPTION).optional(),
-  })
+const QUESTION_ARGS = z.strictObject({
+  title: QUESTION_TITLE_INPUT.describe("A short heading of the question"),
+  question: QUESTION_TEXT_INPUT,
+  choices: NEW_CHOICES.optional(),
+  snippets: NEW_SNIPPETS.optional(),
+  callouts: NEW_CALLOUTS.optional(),
+  detail: DETAIL_INPUT.optional(),
+  scrap: SCRAP.optional(),
+  tour: TOUR.describe(TOUR_DESCRIPTION).optional(),
+})
 
-const argsWith = (tour: typeof TOUR) =>
-  z.strictObject({
-    title: z.string().trim().min(1).describe("The name of the question (the binder of the question pages)"),
-    questions: z.array(questionArgs(tour)).min(1).max(MAX_QUESTIONS),
-    owner: WORKER_BOOK_OWNER,
-  })
+const ASK_ARGS = z.strictObject({
+  title: z.string().trim().min(1).describe("The name of the question (the binder of the question pages)"),
+  questions: z.array(QUESTION_ARGS).min(1).max(MAX_QUESTIONS),
+  owner: WORKER_BOOK_OWNER,
+})
 
 // 参加した AI に、参加を伝える文で先に伝える（base の aiJoinedHint）: 利用者に問うときは、いつもこのアクションとアンサーシートで問う
 const JOINED_HINT = `Whenever you ask the user something (anything about your current work included, except whether it may be closed: @matomezu/base:close-request-open), ask with ${kit.name("question-ask")} and an answer sheet, not with your AI program's own tool for asking the user.`
@@ -95,8 +91,7 @@ export const QUESTION_ASK = kit.defineAction({
   target: "library",
   permissionScope: "unknown",
   readsSubjects: catalog => [...workerBookReadsOf(catalog), ANSWER_SHEET.id],
-  args: argsWith(TOUR),
-  describeArgs: catalog => argsWith(tourSpotsArgs(catalog)),
+  args: ASK_ARGS,
   run: (library, args, ctx) => {
     const room = workroomOfActor(ctx.actor)
     if (room === NO_WORKROOM) return { declined: "join a workroom first: questions go in your workroom's worker book" }
@@ -111,7 +106,7 @@ export const QUESTION_ASK = kit.defineAction({
         // 説明のページが、このワーカーブックに無ければ断る
         if (q.detail !== undefined && findPage(next, q.detail) === NO_PAGE)
           return { declined: `detail ${idInText(q.detail)} is not a page of that worker book` }
-        const tourRefused = q.tour ? tourSpotsRefused(ctx.catalog, q.tour) : SPOTS_FIT
+        const tourRefused = q.tour ? tourSpotsRefused(q.tour) : SPOTS_FIT
         if (tourRefused !== SPOTS_FIT) return { declined: `the tour of question ${pages.length + 1}: ${tourRefused}` }
         const fields = {
           question: q.question,
