@@ -224,4 +224,20 @@ describe("データセットの格子", () => {
     const written = at(2, 0, { added: { at: 2, cells: ["3月", "", "0"], auto: false } })
     expect(cancel(written, TABLE)).toEqual(written)
   })
+  test("足した行を消すときは、その行で書いている字を決めずに行ごと捨てる", () => {
+    const held = typed(at(2, 1, { added: { at: 2, cells: ["3月", "", "0"], auto: false } }), "30")
+    expect(removeRowAt(held, TABLE, 2)).toEqual({
+      sheet: { ...held, entered: "none", text: "", added: NO_ADDED, cell: { row: 1, col: 1 } },
+    })
+    expect(removeRowAt(typed(held, "x"), TABLE, 2)).not.toBe(STUCK)
+  })
+  test("決めて書く足した行より上の行を消すと、足す位置も 1 つ上がる", () => {
+    const held = typed(at(2, 1, { added: { at: 2, cells: ["3月", "", "0"], auto: false } }), "30")
+    expect(removeRowAt(held, TABLE, 0)).toMatchObject({
+      edits: { addRows: [{ at: 1, cells: ["3月", 30, 0] }], removeRows: ["r1"] },
+    })
+  })
+  test("はみ出して足す行が埋まらない貼り付けは、足した行のせいにしない", () => {
+    expect(paste(at(1, 0), TABLE, [["a"], ["b"]])).toBe("not-numbers")
+  })
 })
