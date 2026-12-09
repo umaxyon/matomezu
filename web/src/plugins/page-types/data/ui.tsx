@@ -20,8 +20,26 @@ const DATA_ICON = (
 export const DATA_UI = definePluginUi(DATA_PLUGIN, {
   // 利用者がパーツポジションで項目を隠せる右クリックのメニュー
   contextMenus: [{ id: kit.name("sheet-row-context"), title: kit.message("Right-click: dataset row") }],
-  pageTypeIcons: { [DATASET.id]: DATA_ICON },
-  systemFolderIcons: { [DATASETS.id]: DATA_ICON },
+  pageTypeIcons: {
+    [DATASET.id]: (
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none">
+        <rect x="2" y="4" width="20" height="16" rx="2" fill="#AAD3D5" />
+        <path d="M2 6q0-2 2-2h16q2 0 2 2v3H2z" fill="#437D89" />
+        <path d="M5 12h14m-14 4h14m-9-6v8" stroke="#427682" strokeWidth="1.8" />
+      </svg>
+    ),
+  },
+  systemFolderIcons: {
+    [DATASETS.id]: (
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none">
+        <path d="M4 6h15v12H4z" fill="#437D89" />
+        <path d="M7 3h14v12H7z" fill="#90C4C9" />
+        <path d="M6 8h14v10H6z" fill="#D0E8E9" />
+        <path d="M2 12h20l-2 9H4z" fill="#44838D" />
+        <path d="M9 16h6" stroke="#D0E8E9" strokeWidth="2" />
+      </svg>
+    ),
+  },
   presentationViews: { [DATASET_PRESENTATION.id]: { view: DatasetView, contextMenus: [DATASET_ROW_CONTEXT] } },
   items: { [DATA.id]: { view: DataItemView, icon: DATA_ICON } },
   dialogViews: { [DATA_EDIT_DIALOG.id]: EditDataDialog },
