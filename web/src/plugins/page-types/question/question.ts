@@ -88,18 +88,10 @@ export const detailOf = (page: ItemPage): string | undefined => {
 }
 
 // 問いの文（マークダウンの文書）のテーマキー: base の物を名指し（QUESTION_BORROWED）、字の大きさと行の高さだけは、問いの画面の既定で自分が宣言する。
-// コールアウトの種類ごとの色（帯・題・アイコン。地はこの色を薄めて塗る）
 const OWN_DOCUMENT = { "markdown-font-size": "15px", "markdown-line-height": "1.8" } as const
 const QUESTION_BORROWED = MARKDOWN_DOCUMENT_TOKENS.map(t => t.id).filter(
   id => !Object.keys(OWN_DOCUMENT).some(name => id.endsWith(`:${name}`)),
 )
-const QUESTION_TOKENS = [
-  ...Object.entries(OWN_DOCUMENT).map(([id, value]) => ({ id, value, shades: "one" as const })),
-  { id: "question-callout-plain", value: { light: "#9ca3af", dark: "#6b7280" } },
-  { id: "question-callout-info", value: { light: "#2563eb", dark: "#60a5fa" } },
-  { id: "question-callout-warn", value: { light: "#d97706", dark: "#f59e0b" } },
-]
-
 // 質問文 text の原文の [start, end) の、描いた文書に見える字
 export function questionSpanLabel(text: string, span: { start: number; end: number }): string {
   const { toText } = questionOffsets(text)
@@ -185,7 +177,7 @@ export const QUESTION = kit.definePageType({
     tour: TOUR.describe("The tour the user can take from a button under the question").optional(),
   },
   items: { allowed: [SCRAP_BOX] },
-  // 利用者は鳥の道具で、問いの文の字・選択肢・図に伝言やマークを付けて、問うた AI に直しを頼める（base のアンサーシートの fixRequested）
+  // 利用者は鳥の道具で、問いの文の字・選択肢・図に伝言やマークを付けて、問うた AI に直しを頼める（base のアンサーシートの fixRequest）
   annotations: { texts: ["question"] },
   tools: "@matomezu/base:select-bird",
   labelOf: (page, id) => partLabel(page, id), // 選択肢・スニペット・コールアウトの名前（base の labelOf）
@@ -195,7 +187,7 @@ export const QUESTION = kit.definePageType({
   theme: "@matomezu/base:standard",
   themeTypes: [DOCUMENT_THEME_TYPE],
   presentation: QUESTION_PRESENTATION.id,
-  tokens: QUESTION_TOKENS,
+  tokens: Object.entries(OWN_DOCUMENT).map(([id, value]) => ({ id, value, shades: "one" })),
   borrowedTokens: QUESTION_BORROWED,
   answer: {
     schema: ANSWER,
