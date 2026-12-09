@@ -54,6 +54,6 @@ test("どの入力でも、返した並びの字をつなぐと元のコード�
 })
 
 test("色の種類のどれにも、マークダウンのテーマキー markdown-code-color-<種類> がある（書き忘れると字の色のまま出るため）", () => {
-  const ids = new Set(MARKDOWN_TOKENS.map(t => t.id))
+  const ids = new Set(MARKDOWN_TOKENS.map(t => t.id.split(":")[1]))
   expect(CODE_COLORS.filter(c => !ids.has(`markdown-code-color-${c}`))).toEqual([])
 })

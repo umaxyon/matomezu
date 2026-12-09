@@ -3,7 +3,7 @@
 import { DOCUMENT_THEME_TYPE } from "../../base"
 import { kit } from "./kit"
 
-const md = (name: string) => kit.name(`markdown-${name}`)
+const md = (name: string) => `@matomezu/base:markdown-${name}` // 描いた文書のテーマキー（base が持ち、マークダウンのタイプが名指す）
 
 export const GITHUB_LIKE = kit.defineTheme({
   id: "github-like",

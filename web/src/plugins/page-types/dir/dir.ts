@@ -16,7 +16,47 @@ import { dirPrintSheets } from "./print"
 import { DIR_SEARCH } from "./search"
 import { DIR_TOOLS } from "./tools"
 
-// 背景に置く形（ページの slide。背景編集モードで置く。ケイパビリティ on-slide を持つ形のうち、描画シェイプとスクラップボックス）
+// 背景で中身ごと拡大して描く形（シェイプとアート）。置いたときは等倍で、角のつまみで中身ごと拡大する
+const SCALED_ITEMS = [
+  "@matomezu/shape:shape-rounded",
+  "@matomezu/shape:shape-diamond",
+  "@matomezu/shape:shape-parallelogram",
+  "@matomezu/shape:shape-parallelogram-reversed",
+  "@matomezu/shape:shape-trapezoid",
+  "@matomezu/shape:shape-trapezoid-reversed",
+  "@matomezu/shape:shape-hexagon",
+  "@matomezu/shape:shape-circle",
+  "@matomezu/art:shape-person",
+  "@matomezu/art:shape-db",
+  "@matomezu/art:shape-server",
+  "@matomezu/art:shape-pc",
+  "@matomezu/art:shape-factory",
+  "@matomezu/art:shape-document",
+  "@matomezu/art:shape-trash",
+  "@matomezu/art:shape-robot",
+  "@matomezu/art:shape-cat",
+  "@matomezu/art:shape-heart",
+  "@matomezu/art:shape-bulb",
+  "@matomezu/art:shape-dog",
+  "@matomezu/art:shape-forest",
+  "@matomezu/art:shape-house",
+  "@matomezu/art:shape-family",
+  "@matomezu/art:shape-key",
+  "@matomezu/art:shape-lock",
+  "@matomezu/art:shape-magnifier",
+  "@matomezu/art:shape-check",
+  "@matomezu/art:shape-clock",
+  "@matomezu/art:shape-gear",
+  "@matomezu/art:shape-star",
+  "@matomezu/art:shape-caution",
+  "@matomezu/art:shape-mail",
+  "@matomezu/art:shape-calendar",
+  "@matomezu/art:shape-flag",
+  "@matomezu/art:shape-dynamite",
+  "@matomezu/art:shape-trumpet",
+  "@matomezu/art:shape-footprints",
+] as const
+// 背景に置く形（ページの slide。背景編集モードで置く。ケイパビリティ on-slide を持つ形: 描画シェイプ・スクラップボックス・シェイプ・アート）
 const BACKGROUND_ITEMS = [
   "@matomezu/slide:slide-text",
   "@matomezu/slide:slide-free-line",
@@ -24,6 +64,7 @@ const BACKGROUND_ITEMS = [
   "@matomezu/slide:slide-ellipse",
   "@matomezu/slide:slide-rectangle",
   "@matomezu/scrap:shape-scrap-box",
+  ...SCALED_ITEMS,
 ] as const
 
 // ディレクトリ構成図のキーの範囲（このプレゼンテーションで描いている間に探す）
@@ -78,7 +119,11 @@ export const DIR = kit.definePageType({
   fields: { root: DirFolderSchema },
   dialogs: { add: NEW_DIR_PAGE_DIALOG.id },
   items: { allowed: [] },
-  slide: { allowed: BACKGROUND_ITEMS, background: true },
+  slide: {
+    allowed: BACKGROUND_ITEMS,
+    background: true,
+    scaled: Object.fromEntries(SCALED_ITEMS.map(id => [id, 1])),
+  },
   actions: {}, // 使うアクションは、プレゼンテーションについて来る
   theme: "@matomezu/base:standard",
   themeTypes: [DIAGRAM_THEME_TYPE], // 使えるテーマのテーマタイプ

@@ -12,8 +12,16 @@ import { splitId } from "../../../core/names"
 import { connectorsOf, type ItemPage, walkShapes } from "../../../core/placed"
 import type { Page } from "../../../core/schema/book"
 import type { Shades } from "../../../core/theme"
+import { scopeTokenIds } from "../../../core/token-scope"
 import { type Warning, warning } from "../../../core/warnings"
-import { itemThemeTokens, NO_ITEM_THEME, PAGE_THEME, pageTokens, tokenDefsOf } from "../book-look/look"
+import {
+  borrowedTokenDefs,
+  itemThemeTokens,
+  NO_ITEM_THEME,
+  PAGE_THEME,
+  pageTokens,
+  tokenDefsOf,
+} from "../book-look/look"
 import { themeFits } from "../book-look/theme-types"
 import { NO_SHAPE_DEF, shapeDefOf } from "../place/placed"
 import { searchableOf } from "../search/search"
@@ -72,22 +80,28 @@ export function aiColorsOfPage(
 type Tokens = Readonly<Record<string, Shades>>
 const SHADES = ["light", "dark"] as const
 
-// テーマの値 tokens と、要素に置いた CSS 変数 own から、明暗の片方 shade の CSS 変数を引く口（ビューの要素に置かれる名前: --theme-… と、アイテムのプラグイン owner の --<名前>）
+// テーマの値 tokens と、要素に置いた CSS 変数 own から、明暗の片方 shade の CSS 変数を引く口（ビューの要素に置かれる名前: --theme-… と、short のテーマキーの --<名前>）
 function varsOf(
   tokens: Tokens,
   own: Readonly<Record<string, string>>,
-  owner: string,
+  short: ReadonlySet<string>,
   shade: "light" | "dark",
 ): CssVars {
   const table = new Map<string, string>()
   for (const [id, v] of Object.entries(tokens)) {
     table.set(tokenVarName(id), v[shade])
-    if (splitId(id).owner === owner) table.set(ownTokenVarName(id), v[shade])
+    if (short.has(id)) table.set(ownTokenVarName(id), v[shade])
   }
   return name => own[name] ?? table.get(name)
 }
 
 const PAPER_VAR = tokenVarName("paper")
+
+// 短い名前で置くテーマキーが無いとき
+const NO_SHORT: ReadonlySet<string> = new Set()
+// アイテム item のプラグインの物を描く要素に、短い名前で置くテーマキー（宣言した物と名指した物。土台の tokenScopeOf と同じ）
+const shortOf = (catalog: CoreCatalog, item: string): ReadonlySet<string> =>
+  new Set(scopeTokenIds(catalog, splitId(item).owner ?? ""))
 
 // CSS の色の書き方 css の、明暗ごとの色（透ける色は紙の色に重ねる）
 function colorOf(css: string, vars: Record<"light" | "dark", CssVars>): AiColor {
@@ -105,11 +119,11 @@ function colorOf(css: string, vars: Record<"light" | "dark", CssVars>): AiColor 
 // 定義 def の役ごとの色（tokens のテーマの値で、要素に own を置いて描いたとき）
 function paintOf(
   def: AiPaintDef<never>,
-  owner: string,
+  short: ReadonlySet<string>,
   tokens: Tokens,
   own: Readonly<Record<string, string>>,
 ): AiPaint {
-  const vars = { light: varsOf(tokens, own, owner, "light"), dark: varsOf(tokens, own, owner, "dark") }
+  const vars = { light: varsOf(tokens, own, short, "light"), dark: varsOf(tokens, own, short, "dark") }
   return Object.fromEntries(
     Object.entries(def.roles).map(([role, css]) => [role, colorOf(css as string, vars)]),
   ) as AiPaint
@@ -117,7 +131,10 @@ function paintOf(
 
 // テーマの値 tokens の紙の色
 const paperOf = (tokens: Tokens): AiColor =>
-  colorOf(`var(${PAPER_VAR})`, { light: varsOf(tokens, {}, "", "light"), dark: varsOf(tokens, {}, "", "dark") })
+  colorOf(`var(${PAPER_VAR})`, {
+    light: varsOf(tokens, {}, NO_SHORT, "light"),
+    dark: varsOf(tokens, {}, NO_SHORT, "dark"),
+  })
 
 const samePaint = (a: AiPaint, b: AiPaint) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -139,7 +156,11 @@ function usedTextColors(catalog: CoreCatalog, page: Page, setting: (id: string) 
 // アイテムの定義 def のテーマキー（定義のものと、そのプラグインが出したもの。ビューが個別のテーマで置く物）
 const ownTokens = (catalog: CoreCatalog, def: ShapeItemDef): TokenDef[] => {
   const owner = splitId(def.id).owner
-  return [...def.tokens, ...[...catalog.tokens.values()].filter(t => splitId(t.id).owner === owner)]
+  return [
+    ...def.tokens,
+    ...[...catalog.tokens.values()].filter(t => splitId(t.id).owner === owner),
+    ...borrowedTokenDefs(catalog, def),
+  ]
 }
 
 // 置いたアイテムで描くページ page の描いた色: どの深さの形も、つなぐものも。
@@ -155,9 +176,9 @@ export function itemAiColors(catalog: CoreCatalog, page: ItemPage, setting: (id:
     tokens: Tokens,
     own: Record<string, string> | undefined,
   ) => {
-    const owner = splitId(item).owner ?? ""
-    defaults[item] ??= paintOf(def, owner, base, {})
-    const paint = paintOf(def, owner, tokens, own ?? {})
+    const short = shortOf(catalog, item)
+    defaults[item] ??= paintOf(def, short, base, {})
+    const paint = paintOf(def, short, tokens, own ?? {})
     if (!samePaint(paint, defaults[item] as AiPaint)) overrides[id] = paint
   }
   for (const { shape } of walkShapes(page)) {
@@ -199,14 +220,15 @@ export function presentationAiColors(
   painted: readonly PresentationPaint[],
 ): AiColors {
   const base = pageTokens(catalog, page)
+  const short = new Set(scopeTokenIds(catalog, owner))
   const defaults = Object.fromEntries(
-    Object.entries(kinds).map(([kind, roles]) => [kind, paintOf({ roles }, owner, base, {})]),
+    Object.entries(kinds).map(([kind, roles]) => [kind, paintOf({ roles }, short, base, {})]),
   )
   const overrides: Record<string, AiPaint> = {}
   for (const p of painted) {
     const roles = kinds[p.kind]
     if (!roles) continue
-    const paint = paintOf({ roles }, owner, base, p.own)
+    const paint = paintOf({ roles }, short, base, p.own)
     if (!samePaint(paint, defaults[p.kind] as AiPaint)) overrides[p.id] = paint
   }
   return { defaults, overrides, paper: paperOf(base), textColors: usedTextColors(catalog, page, setting) }
@@ -226,15 +248,15 @@ export function aiColorsWithin(page: ItemPage, colors: AiColors, keep: (id: stri
 // 役ごとの描く色の書き方 roles を、テーマの値 tokens（明暗の両方）で計算したとき、計算できない値を持つテーマキーの id（色の書き方でない値）。
 // 計算できないのに、そうした値が無いとき（代わりの無い var が無い CSS 変数を名指した）は NO_TOKEN
 const NO_TOKEN = ""
-function unreadableTokens(roles: PaintRoles, owner: string, tokens: Tokens): Set<string> {
+function unreadableTokens(roles: PaintRoles, short: ReadonlySet<string>, tokens: Tokens): Set<string> {
   const byVar = new Map<string, string>()
   for (const id of Object.keys(tokens)) {
     byVar.set(tokenVarName(id), id)
-    if (splitId(id).owner === owner) byVar.set(ownTokenVarName(id), id)
+    if (short.has(id)) byVar.set(ownTokenVarName(id), id)
   }
   const found = new Set<string>()
   for (const shade of SHADES) {
-    const vars = varsOf(tokens, {}, owner, shade)
+    const vars = varsOf(tokens, {}, short, shade)
     for (const css of Object.values(roles)) {
       const seen: string[] = []
       const tracing: CssVars = name => {
@@ -282,7 +304,7 @@ export const AI_COLORS_CHECK: CatalogCheckDef = catalog => {
         const def = catalog.items.get(item)
         if (!def?.aiPaint) continue
         const owner = splitId(item).owner ?? ""
-        for (const token of unreadableTokens(def.aiPaint.roles, owner, tokens)) {
+        for (const token of unreadableTokens(def.aiPaint.roles, shortOf(catalog, item), tokens)) {
           const plugin = token === NO_TOKEN ? owner : tokenWriter(catalog, type, theme, token)
           found.set(`${plugin} ${item} ${theme}`, warning("W038", plugin, { item, theme }))
         }

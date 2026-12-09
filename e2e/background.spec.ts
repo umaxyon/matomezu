@@ -104,7 +104,7 @@ test("印刷プレビューには、中身の載ったページにだけ背景�
   await expect(page.locator("[data-sheet]")).toHaveCount(2)
 })
 
-test("背景編集モードのツールボックスは背景の 4 つの形だけに替わり、楕円をドラッグで置ける。モードを出ると箱が戻る", async ({
+test("背景編集モードのツールボックスは背景に置ける形だけに替わり、楕円をドラッグで置ける。モードを出ると箱が戻る", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -122,4 +122,35 @@ test("背景編集モードのツールボックスは背景の 4 つの形だ�
   await page.keyboard.press("Escape") // 置こうとしていないので、モードを出る
   await expect(band(page)).toHaveCount(0)
   await expect(await footerMenuTool(page, "箱")).toBeVisible()
+})
+
+test.describe("背景のシェイプ", () => {
+  const rounded = {
+    id: "bg2",
+    x: 100,
+    y: 100,
+    item: "@matomezu/shape:shape-rounded",
+    w: 96,
+    h: 40,
+    scale: 1,
+    props: { caption: "背景の角丸" },
+  }
+  test.use({ books: [testBook("b1", "図面", [withSlide(drawingPage("p1"), [rounded])])] })
+
+  test("背景編集モードで背景のシェイプを右クリックし「設定…」を選ぶと、形の編集のダイアログが開き、確定で背景のシェイプが変わる", async ({
+    page,
+  }) => {
+    await openFirstBook(page)
+    const shape = page.locator('[data-item="bg2"]')
+    await expect(shape).toHaveText("背景の角丸")
+    await enter(page)
+    await shape.click({ button: "right" })
+    await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
+    const dialog = page.getByRole("dialog", { name: "形の編集" })
+    await expect(dialog).toBeVisible()
+    await dialog.getByRole("textbox").first().fill("直した角丸")
+    await dialog.getByRole("button", { name: "確定" }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(shape).toHaveText("直した角丸")
+  })
 })

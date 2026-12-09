@@ -2,39 +2,23 @@
 // 色は色を選ぶポップアップで、ページのテーマの代表色か、好きな色を選ぶ。編集では、選んだ色を決める前から絵に重ねて見せる（ダイアログの下書き）。
 // 置けない（紙からはみ出すなど）ときは閉じずに理由を出す。
 // 追加は決めた項目の値を、開いた側が渡した置き方（ShapeAddArgs の place）に渡す（置く・選ぶ・断りの文は開いた側が持つ）。編集は絵の項目を、開いた側が渡した書き方（ShapeEditArgs の update）で書き換える
-import { useCallback, useEffect, useId, useState } from "react"
-import {
-  type ItemProps,
-  type MessageKey,
-  NO_ITEM,
-  NO_OUTERMOST,
-  type ShapeAddArgs,
-  type ShapeEditArgs,
-  WRITTEN,
-} from "../../../plugin-api"
-import { type DialogProps, useItem, useMessages } from "../../../plugin-api/ui"
-import {
-  ActionButton,
-  ColorPicker,
-  Dialog,
-  Field,
-  Form,
-  NO_COLOR,
-  NO_SWATCHES,
-  Problem,
-  RichLineInput,
-  rowClass,
-  useDialogPreview,
-  useOutermostOf,
-  usePageTheme,
-  useSwatches,
-} from "../../base/ui"
-import { ART_FILL, ARTS, type PERSON } from "./art"
-import { kit } from "./kit"
-
-type ArtProps = ItemProps<typeof PERSON.item.id>
-// 編集のダイアログが開く絵の id
-const ART_IDS = ARTS.map(a => a.item.id)
+import { useCallback, useEffect, useId, useMemo, useState } from "react"
+import type { ItemId, MessageKey } from "../../../core/catalog"
+import { type ShapeAddArgs, type ShapeEditArgs, WRITTEN } from "../../../core/def/item"
+import { NO_OUTERMOST } from "../../../core/folders-tree"
+import { NO_ITEM } from "../../../core/placed"
+import { useMessages } from "../../../ui/i18n"
+import type { DialogProps } from "../../../ui/plugin"
+import { useCatalog } from "../../../ui/store-context"
+import { useItem } from "../../../ui/view-hooks"
+import { ColorPicker, NO_COLOR } from "../dialog-host/ColorPicker"
+import { Dialog } from "../dialog-host/Dialog"
+import { ActionButton, Field, Form, Problem, rowClass } from "../dialog-host/FormParts"
+import { NO_SWATCHES, useOutermostOf, usePageTheme, useSwatches } from "../item-parts/parts"
+import { useDialogPreview } from "../item-parts/use-dialog-preview"
+import { kit } from "../kit"
+import { RichLineInput } from "../text/RichLineInput"
+import { ART_FILL, type ArtProps, isArt } from "./art"
 
 // 絵を置く追加のダイアログ（どの絵を置くかは、開いた側が place に閉じ込める）
 export function AddArtDialog({ args, onClose }: DialogProps<ShapeAddArgs>) {
@@ -61,8 +45,11 @@ export function AddArtDialog({ args, onClose }: DialogProps<ShapeAddArgs>) {
 export function EditArtDialog({ args, onClose }: DialogProps<ShapeEditArgs>) {
   const outermost = useOutermostOf()
   const pageTheme = usePageTheme()
-  const placed = useItem(args.page, args.item, ART_IDS)
-  const start: ArtProps | undefined = placed === NO_ITEM ? undefined : placed.props
+  const catalog = useCatalog().core
+  // 開くのはシェイプ（ケイパビリティ @matomezu/base:art を持つ形。どのプラグインが作った物も）だけ
+  const artIds = useMemo(() => [...catalog.items.values()].filter(isArt).map(d => d.id as ItemId), [catalog])
+  const placed = useItem(args.page, args.item, artIds)
+  const start = placed === NO_ITEM ? undefined : (placed.props as ArtProps)
   const show = useDialogPreview<Pick<ArtProps, "color">>(args.item)
   const preview = useCallback((color: ArtProps["color"] | null) => show(color === null ? null : { color }), [show])
   if (outermost === NO_OUTERMOST || !start) return null
