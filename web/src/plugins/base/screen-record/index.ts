@@ -1,6 +1,7 @@
 // 画面レコード: 物の無い所（設定のダイアログ・余白など）を鳥の道具で囲んだ伝言の付け先。スクリーンかダイアログの定義ごとに 1 件で、
 // 囲んだ所（鳥レンジ）は伝言の側が持つ。利用者が初めてその画面に伝言を付けるとき、画面が作るアクションと伝言を足すアクションを 1 つのアクションバルクで行う
 import { z } from "zod"
+import type { RecordReader } from "../../../core/record-source"
 import { kit } from "../kit"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
 
@@ -53,3 +54,9 @@ export const SCREEN_RECORD_ADD = kit.defineAction({
     return { next, result: { screenRecord: next.id } }
   },
 })
+
+// 読み口 read で引いた、画面 about の画面レコードの id（無ければ undefined。read は SCREEN_RECORD を読める物）
+export const screenRecordIn = (read: Pick<RecordReader, "find">, about: ScreenAbout): string | undefined => {
+  const found = SCREEN_RECORD.record.safeParse(read.find(SCREEN_RECORD.id, [{ key: "about", eq: aboutKey(about) }])[0])
+  return found.success ? found.data.id : undefined
+}

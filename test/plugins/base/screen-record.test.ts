@@ -1,6 +1,9 @@
 // 画面レコード: 定義ごとに 1 件だけ作れ、伝言は鳥レンジに付く。無ければ「作る → 伝言」を runBulk の 1 つのアクションバルクで行う
 import { expect, test } from "bun:test"
 import { type BirdRange, NO_CONTENT } from "../../../web/src/core/annotation"
+import { screenOfStage } from "../../../web/src/core/window"
+import { NOTE_STAND } from "../../../web/src/plugins/base/note"
+import { NEW_NOTE } from "../../../web/src/plugins/base/note/ids"
 import type { DoneBulk } from "../../../web/src/store/state"
 import { joinedWorkroom, newStore, sizedStore } from "../../support"
 
@@ -90,4 +93,28 @@ test("作るアクションと伝言は 1 つのアクションバルクで送�
   expect(noteOn(store, room, "ここ")).toMatchObject({ ok: true })
   await Promise.resolve()
   expect(sent.map(b => b.map(d => d.action))).toEqual([[ADD, NOTE_ADD]])
+})
+
+test("画面のスタンドで送ると、画面レコードが無ければ作って伝言を付け、在ればそれに付ける", () => {
+  const store = newStore()
+  const room = joinedWorkroom(store)
+  const screen = screenOfStage(store.state.getState().window, "s1")?.id ?? ""
+  const send = (text: string) => {
+    store.setPluginState(NOTE_STAND.id, screen, {
+      on: { screen: ABOUT, title: "設定" },
+      note: NEW_NOTE,
+      anchors: [RANGE],
+      texts: {},
+      workroom: room,
+      text,
+      removeOnRead: false,
+    })
+    return store.actions.command("s1", "@matomezu/base:note-send")
+  }
+  expect(send("ここ")).toBe(true)
+  expect(send("そこ")).toBe(true)
+  const records = screenRecords(store)
+  expect(records.map(r => r.title)).toEqual(["設定"])
+  const notes = store.state.getState().recordAnnotations?.[SUBJECT]?.[records[0]!.id] ?? []
+  expect(notes.map(n => (n.props as { text: string }).text)).toEqual(["ここ", "そこ"])
 })

@@ -61,6 +61,7 @@ import {
   imagesAdded,
   isNewNote,
   isRecordOn,
+  isScreenOn,
   NO_RECIPIENT,
   NOTE,
   NOTE_ADD,
@@ -75,6 +76,7 @@ import {
   noteEdit,
   noteSendOf,
   noteToOf,
+  type ScreenOn,
   unfinishedOnOf,
 } from "."
 import { expiryOutlook, hoursAndMinutes, NOTE_EXPIRY } from "./expiry"
@@ -84,6 +86,7 @@ import form from "./NoteForm.module.css"
 import styles from "./NoteStand.module.css"
 import { AdminNoteButtons, NoteTabs, QuickPerformButtons, useQuickActions } from "./QuickTabs"
 import { RecipientLine } from "./Recipient"
+import { useRunOnNote, useScreenRecord } from "./screen-note"
 
 const FACE = 20 // 送り先の行の鳥の顔の大きさ
 
@@ -91,6 +94,7 @@ export function NoteStand() {
   const stand = usePluginState(kit, NOTE_STAND)
   if (stand === NO_STATE) return null
   const on = stand.on
+  if (isScreenOn(on)) return <ScreenStand stand={stand} on={on} />
   return isRecordOn(on) ? <RecordStand stand={stand} on={on} /> : <PageStand stand={stand} page={on.page} />
 }
 
@@ -123,6 +127,13 @@ function RecordStand({ stand, on }: { stand: NoteStandState; on: RecordOn }) {
   if (!here) return null
   if (isNewNote(stand)) return <NewNote stand={stand} page={NO_PAGE} />
   return note ? <NoteEditor stand={stand} note={note} page={NO_PAGE} /> : null
+}
+
+// 画面 on の伝言のスタンド（新しく書く伝言だけ。付けた伝言は、画面レコードのレコードの伝言として開く）
+function ScreenStand({ stand, on: _on }: { stand: NoteStandState; on: ScreenOn }) {
+  const current = useStandsHere()
+  if (!current || !isNewNote(stand)) return null
+  return <NewNote stand={stand} page={NO_PAGE} />
 }
 
 // 開いていた付けた伝言が無くなったら（gone）、黙って閉じる
@@ -183,7 +194,8 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
   const last = usePluginState(kit, NOTE_LAST_RECIPIENT)
   const reset = useResetPluginState(kit, NOTE_STAND)
   const send = useCommand(NOTE_SEND.id)
-  const run = usePerformOrToast(kit.message("The mark was refused"))
+  const screenRecord = useScreenRecord(stand.on)
+  const run = useRunOnNote(stand.on, screenRecord, kit.message("The mark was refused"))
   const rows = useWorkroomRows()
   const admin = useAdminRoom()
   const quick = useQuickActions(stand.on)
@@ -214,15 +226,20 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
       : vacant && recipient !== NO_RECIPIENT
         ? t("Vacant room")
         : undefined
-  const to = noteToOf(stand.on)
-  const markable = useAnnotationAllowed(MARK_ADD.id, { workroom: recipient, anchors: [...stand.anchors] }, to).ok
+  // 画面レコードがまだ無い画面では、利用者がいつも付けられる（作るのと 1 つのアクションバルクで行う）
+  const to = noteToOf(stand.on, screenRecord)
+  const allowed = useAnnotationAllowed(MARK_ADD.id, { workroom: recipient, anchors: [...stand.anchors] }, to).ok
+  const markable = to === undefined || allowed
   // 選んでいるものとして出すタブと送り先を、送るコマンドが読む値に書いておく（空室へ送らないのはコマンドが参加者を読んで決める）
   useEffect(() => {
     if (recipient !== stand.workroom || tab !== stand.tab || first !== stand.first)
       set({ ...stand, workroom: recipient, tab, first })
   }, [recipient, tab, first, stand, set])
   // スパンに書いている間は、そのページに掛ける（字が消えて付ける所が無くならない）。レコードの伝言は、付ける物がビューの物なので掛けない
-  useAnnotationEditLock(to, isRecordTo(to) ? [] : [...new Set(stand.anchors.map(a => (isIdAnchor(a) ? a : to)))])
+  useAnnotationEditLock(
+    to,
+    to === undefined || isRecordTo(to) ? [] : [...new Set(stand.anchors.map(a => (isIdAnchor(a) ? a : to)))],
+  )
   // 文は書きかけ置き場にも預ける（読み直したあと、同じ所で新しい伝言を書き始めると戻る）
   const text = stand.text
   const setText = (text: string) => set({ ...stand, text })
@@ -237,15 +254,14 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
   const now = newNoteAnchors(stand, page)
   const anchors = now === GONE ? stand.anchors : now
   const point = () => {
-    if (now === GONE || !run(MARK_ADD.id, { workroom: recipient, anchors: [...now] }, to)) return
+    if (now === GONE || !run(MARK_ADD.id, { workroom: recipient, anchors: [...now] })) return
     if (tab === "direct" && recipient !== first) setLast(recipient)
     reset()
   }
   // 管理者経由のワンタッチ操作: その文言を文にした伝言を管理者へ付ける
   const noteAdmin = (note: string) => {
     if (now === GONE || admin === undefined) return
-    if (run(NOTE_ADD.id, { workroom: admin, anchors: [...now], text: note, removeOnRead: stand.removeOnRead }, to))
-      reset()
+    if (run(NOTE_ADD.id, { workroom: admin, anchors: [...now], text: note, removeOnRead: stand.removeOnRead })) reset()
   }
   const room = rows.find(r => r.room.id === recipient)?.room
   // 送り先の行の名前: 空室・管理者・ワンタッチ操作が添える役（チケットの担当など）を括弧で添える
