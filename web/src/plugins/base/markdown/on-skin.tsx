@@ -2,6 +2,7 @@
 // 色はスキンキー（--skin-text など）と、スキンの明暗ごとのコードの色（--skin-code-<種類>）から、ほかは MARKDOWN_DOCUMENT_TOKENS の既定の値で決める。使う所は、自分の見た目の上書きを重ねてよい
 import type { CSSProperties } from "react"
 import { CODE_COLORS } from "../../../core/color"
+import { splitId } from "../../../core/names"
 import { MARKDOWN_DOCUMENT_TOKENS } from "./tokens"
 
 // 共通のテーマキー（MARKDOWN_DOCUMENT_TOKENS の fallback）に当たるスキンキー
@@ -17,13 +18,14 @@ const CODE_COLOR_IDS = new Set(CODE_COLORS.map(kind => `markdown-code-color-${ki
 
 const ON_SKIN = Object.fromEntries(
   MARKDOWN_DOCUMENT_TOKENS.map(t => {
+    const { name } = splitId(t.id)
     const value =
       "fallback" in t
         ? `var(--skin-${SKIN_KEY_OF[t.fallback]})`
-        : CODE_COLOR_IDS.has(t.id)
-          ? `var(--skin-code-${t.id.slice("markdown-code-color-".length)})`
+        : CODE_COLOR_IDS.has(name)
+          ? `var(--skin-code-${name.slice("markdown-code-color-".length)})`
           : t.value
-    return [`--${t.id}`, value]
+    return [`--${name}`, value]
   }),
 ) as CSSProperties
 

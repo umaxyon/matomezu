@@ -10,7 +10,7 @@ import type { EnumDataOf, EnumDef, EnumValueDef } from "../core/def/enum"
 import type { ConnectorDataOf, ConnectorItemDef, ShapeDataOf, ShapeItemDef } from "../core/def/item"
 import type { LibraryAppearanceDef } from "../core/def/library-appearance"
 import type { MailDef } from "../core/def/mail"
-import type { PageTypeDef } from "../core/def/page-type"
+import type { ItemPick, PageTypeDef } from "../core/def/page-type"
 import type { PaperDef } from "../core/def/paper"
 import type { PermissionDef } from "../core/def/permission"
 import type { PluginStateAddress, PluginStateDef, PluginStateSchema, PluginStateScope } from "../core/def/plugin-state"
@@ -84,17 +84,24 @@ export interface PluginKit<P extends string, M extends MessageMap> {
     Pr extends ShapeProps,
     const C extends Readonly<Record<string, ShapeProps>> = Record<never, never>,
     const G extends { add?: string; edit?: string } = Record<never, never>,
+    // ケイパビリティは並びの型のまま残す（ページの型が、タイプのケイパビリティの印をこの並びで引く）
+    const Cap extends ShapeItemDef["capabilities"] = ShapeItemDef["capabilities"],
   >(
-    def: Omit<ShapeItemDef<ShapeDataOf<Pr, C>, keyof M & string>, "id" | "props" | "content" | "kind" | "dialogs"> & {
+    def: Omit<
+      ShapeItemDef<ShapeDataOf<Pr, C>, keyof M & string>,
+      "id" | "props" | "content" | "kind" | "dialogs" | "capabilities"
+    > & {
       id: Id
       kind: "shape"
+      capabilities: Cap
       props: Pr
       content?: C
       dialogs?: G
     },
-  ): Omit<ShapeItemDef<ShapeDataOf<Pr, C>>, "id" | "content" | "dialogs"> & {
+  ): Omit<ShapeItemDef<ShapeDataOf<Pr, C>>, "id" | "content" | "dialogs" | "capabilities"> & {
     id: Owned<P, Id>
     kind: "shape"
+    capabilities: Cap
     props: Pr
     content?: C
     dialogs?: G
@@ -206,7 +213,7 @@ export interface PluginKit<P extends string, M extends MessageMap> {
   ): Omit<EnumValueDef<E>, "id"> & { id: Owned<P, Id> }
 
   // ページのタイプ: ページのデータの type は、ここで頭を付けた本当の id
-  definePageType<const Id extends string, const T extends Titled<PageTypeDef, keyof M & string>>(
+  definePageType<const Id extends string, const T extends Titled<PageTypeDef<ItemPick>, keyof M & string>>(
     def: T & { id: Id },
   ): Placed<T, Owned<P, Id>>
 

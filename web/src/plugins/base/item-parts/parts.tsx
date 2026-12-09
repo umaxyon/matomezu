@@ -6,7 +6,6 @@ import { PALETTE } from "../../../core/color"
 import type { ThemeDef, TokenDef } from "../../../core/def/theme"
 import { NO_OUTERMOST } from "../../../core/folders-tree"
 import type { MessageKey } from "../../../core/i18n/i18n"
-import { splitId } from "../../../core/names"
 import { NO_PAGE } from "../../../core/stage"
 import type { Shades } from "../../../core/theme"
 import { useMessages } from "../../../ui/i18n"
@@ -106,8 +105,7 @@ export function useThemeVars(theme: string | typeof NO_THEME, defs: readonly Tok
     if (theme === NO_THEME || type === undefined) return NO_VARS
     const tokens = itemThemeTokens(catalog, type, theme, defs)
     if (tokens === NO_ITEM_THEME) return NO_VARS
-    const owners = new Set(defs.map(d => splitId(d.id).owner))
-    const [owner] = owners // テーマキーの持ち主（アイテムのプラグイン）は 1 つ
-    return themeVars(tokens, owners.size === 1 && owner ? owner : undefined)
+    // ビューが渡したテーマキー（自分が宣言した物と名指した物）は、短い名前にも置く
+    return themeVars(tokens, new Set(defs.map(d => d.id)))
   }, [catalog, type, theme, defs])
 }
