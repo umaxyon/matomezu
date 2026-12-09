@@ -9,6 +9,7 @@ import {
   DIAGRAM_THEME_TYPE,
   NO_EXTENT,
   NO_GROW,
+  newPageShownOf,
   PAGE_PAPER_COLOR,
   PAPER_IDS,
   type PrintSheets,
@@ -45,6 +46,7 @@ export const IMAGE_CONTEXT = kit.name("image-context")
 export const IMPORT_IMAGES_DIALOG = kit.defineDialogWith<NewPageDialogArgs>()({
   id: "import-images",
   title: "Import images",
+  content: newPageShownOf,
 })
 
 // ページの asset（無いか形が違えば空）

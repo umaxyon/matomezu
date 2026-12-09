@@ -1,12 +1,12 @@
 // 鳥の道具で四角で囲んだ所の字: ビューの中で、四角に真ん中が入る字と、四角にかかる入力Form（字を書く物だけ）の値を、画面の上から下の順に集める。
 // 行が変われば改行で分ける。見えない字（visibility・opacity で隠した物と、物を囲む Revealable（中のスクロールなど）の外）は拾わない。
 // スタンドのレイヤーの中と iframe の中（別の文書）も拾わない。長さには上限がある
-import type { ScreenBox } from "../stand/anchors"
+import type { ScreenBox } from "../stand/bird-range"
 import { inStandLayer } from "../stand/layer"
-import { revealablesAround } from "../stand/revealable"
+import { revealablesAround } from "../stand/revealable-dom"
 
 // 集める字の上限（字の数）
-export const BOX_TEXT_MAX = 2000
+const BOX_TEXT_MAX = 2000
 
 // 値を拾う入力Form（字を書く物だけ。password などは拾わない）
 const TEXT_INPUTS = new Set(["text", "search", "url", "email", "tel", "number"])

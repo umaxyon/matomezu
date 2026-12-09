@@ -90,7 +90,7 @@ export const CONTROL_CENTER_SCREEN = kit.defineScreen({
 // ワークルーム（base の workroom）はフッタフレームのワークルームの詳しい所にコントロールセンターが描き、ほかの種類はスロット picked-detail のその種類の物が描く。
 // ほかのプラグインは、宣言の id で書く（ほかのホストの行など）。選んだ物が無くなれば、選んでいないのと同じ
 // フッタフレームのワークルームの詳しい所にコントロールセンターが描く種類（base の物。別のプラグインの定義は id で選ぶ）
-export const WORKROOM_KIND = "@matomezu/base:workroom"
+export const WORKROOM_SUBJECT = "@matomezu/base:workroom"
 const PICKED_SCHEMA = z.object({ kind: z.string().min(1), id: z.string().min(1) })
 export type Picked = z.infer<typeof PICKED_SCHEMA>
 export const PICKED = kit.definePluginState({
@@ -118,19 +118,19 @@ export const MAILBOX_MAXIMIZED = kit.definePluginStateOf<boolean>()({
 export const WORKROOM_LEAVE_DIALOG = kit.defineDialogWith<{ workroom: string }>()({
   id: "workroom-leave",
   title: "Leave the workroom",
-  content: a => ({ kind: WORKROOM_KIND, id: a.workroom }),
+  content: a => ({ kind: WORKROOM_SUBJECT, id: a.workroom }),
 })
 
 // 王冠を押したときの、管理者を付け替える・置かないようにする確認のダイアログ。押した王冠のワークルームの id を受け取る
 export const ADMIN_SET_DIALOG = kit.defineDialogWith<{ workroom: string }>()({
   id: "admin-set",
   title: "Change administrator",
-  content: a => ({ kind: WORKROOM_KIND, id: a.workroom }),
+  content: a => ({ kind: WORKROOM_SUBJECT, id: a.workroom }),
 })
 
 // ノートを直して会話を空にするよう AI に頼む確認のダイアログ。送る先のワークルームの id と、そこに入っている参加者の id を受け取る
 export const REFRESH_ASK_DIALOG = kit.defineDialogWith<{ workroom: string; participant: string }>()({
   id: "refresh-ask",
   title: "Send the instruction to clear the context?",
-  content: a => ({ kind: WORKROOM_KIND, id: a.workroom }),
+  content: a => ({ kind: WORKROOM_SUBJECT, id: a.workroom }),
 })

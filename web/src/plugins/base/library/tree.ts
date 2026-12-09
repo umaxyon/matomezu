@@ -1,10 +1,11 @@
 // 書庫の画面のツリー: ツリーに出ている行・中を出せる行・今いる行・Tab で止まる行と、開いているフォルダ・パンくず・行へ移ったときの書庫の画面の値
 
-import { SHOWN_KINDS } from "../../../core/annotation"
+import { NO_CONTENT, SHOWN_KINDS, type Shown } from "../../../core/annotation"
 import { inBackyard } from "../../../core/entries"
 import { type Folders, HOME_ID, TRASH_ID, UNREADABLE_ID } from "../../../core/folders"
 import { inTrash } from "../../../core/folders-tree"
 import { entriesIn } from "../utils/entries-in"
+import { libraryShownOf } from "../utils/shown"
 import { childrenOf, deskHolds } from "./library-rows"
 import { parentRowOf } from "./shown-row-defs"
 import { inShownBackyard, type LibraryShown, shownOver } from "./shown-rows"
@@ -37,16 +38,11 @@ export const openedFolderOf = (folders: Folders, folder: string, shown: LibraryS
             ? (deskRowOfReal(shown.desks, folders, folder) ?? folder)
             : folder
 
-// 開いているフォルダ opened の表示対象（鳥の道具で囲んだ所の）: 作業机の下の行は実の物。ブック・バインダはその種類、ほか（書庫ホームなどのシステムフォルダ・作業机）は folder
-export function openedShownOf(
-  folders: Folders,
-  opened: string,
-  desks: LibraryShown["desks"],
-): { kind: string; id: string } {
+// 開いているフォルダ opened の表示対象（鳥の道具で囲んだ所の）: 作業机の下の行は実の物（書庫に無い作業机の行は folder）
+export function openedShownOf(folders: Folders, opened: string, desks: LibraryShown["desks"]): Shown {
   const id = realOf(desks, folders, opened)
-  const role = folders[id]?.folderRole
-  const kind = role === "book" ? SHOWN_KINDS.book : role === "binder" ? SHOWN_KINDS.binder : SHOWN_KINDS.folder
-  return { kind, id }
+  const shown = libraryShownOf(folders, id)
+  return shown !== NO_CONTENT ? shown : { kind: SHOWN_KINDS.folder, id }
 }
 
 function openedDeskRow(folders: Folders, folder: string, desks: LibraryShown["desks"]): string {

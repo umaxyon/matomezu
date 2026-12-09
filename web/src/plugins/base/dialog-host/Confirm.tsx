@@ -13,8 +13,8 @@ import {
   useLayoutEffect,
   useRef,
 } from "react"
-import { FLOATING_WINDOW } from "../stand/floating"
 import { EmojiText } from "../text/EmojiText"
+import { FLOATING_WINDOW } from "../utils/floating"
 import styles from "./Dialog.module.css"
 
 // 確かめに並べる所（ブック・フォルダ・ページなど）の行の数の上限。超えた分は、more（数を受けて「ほか N か所」の文を返す）の 1 行にまとめる

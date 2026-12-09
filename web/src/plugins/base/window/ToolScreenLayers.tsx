@@ -1,6 +1,7 @@
 // 道具を使うスクリーン（定義に tools を書いた物）の中身を、アンカーの表と物の角に出す物の表で包み、スクリーンのレイヤー（鳥の道具・スタンドなど）を重ねる
 // （ステージのビューが開いたブックのレイヤーを包むのと同じ）。道具を使わないスクリーンは包まない
 import { type ComponentType, type ReactNode, useMemo } from "react"
+import { NO_CONTENT } from "../../../core/annotation"
 import { NO_STAGE } from "../../../core/stage"
 import type { OpenedScreen } from "../../../core/window"
 import { Slot } from "../../../ui/Slot"
@@ -48,9 +49,11 @@ function ToolScreenContent({ screen, children }: { screen: string; children: Rea
   const opened = useMatomezuState(s => s.window.screens.find(x => x.id === screen))
   const def = opened?.def ?? ""
   const catalog = useInstance().catalog.core
+  // スクリーンはステージから開く物でないので、開いたステージの物は無し
+  const folders = useMatomezuState(s => s.folders)
   const screenRef = useScreenRootRegionRef(
     { kind: "screen", id: def },
-    { content: screenContentOf(catalog.screens.get(def), opened?.props) },
+    { content: screenContentOf(catalog.screens.get(def), opened?.props, { folders, stage: NO_CONTENT }) },
   )
   return (
     <div className={styles.content} ref={def === "" ? undefined : screenRef}>

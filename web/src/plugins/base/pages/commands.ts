@@ -18,6 +18,7 @@ import { siblingsOf } from "../utils/lineup"
 import { hasOpenedPage } from "../utils/opened-page"
 import { whenPerformed } from "../utils/performed"
 import { refusalMessage } from "../utils/refusal"
+import { newPageShownOf } from "../utils/shown"
 import { isAiWritten } from "./ai-written"
 import { BINDER_DUPLICATE, BINDER_REMOVE, BINDER_UPDATE } from "./binders"
 import { UNSEEN_REFERENCE } from "./book-duplicate"
@@ -37,7 +38,11 @@ declare module "../../../core/catalog" {
 
 export type { NewPageDialogArgs }
 
-export const NEW_PAGE_DIALOG = kit.defineDialogWith<NewPageDialogArgs>()({ id: "page-new", title: "New page" })
+export const NEW_PAGE_DIALOG = kit.defineDialogWith<NewPageDialogArgs>()({
+  id: "page-new",
+  title: "New page",
+  content: newPageShownOf,
+})
 
 // ページを消す前に確かめるダイアログ（ページ一覧の右クリックのメニューから開く）
 export const PAGE_DELETE_DIALOG = kit.defineDialogWith<{ page: string }>()({
@@ -78,6 +83,7 @@ export const PAGE_BOOK_SETTINGS_DIALOG = kit.defineDialogWith<PageBookSettingsAr
   id: "settings-dialog",
   title: "Settings",
   edits: a => (a.page === undefined ? [] : [a.page]),
+  content: (a, ctx) => (a.page !== undefined ? { kind: SHOWN_KINDS.page, id: a.page } : ctx.stage),
 })
 
 // タイプ type のページを作るダイアログ（タイプが名指していなければ base のダイアログ）。

@@ -22,9 +22,10 @@ export const NO_CONTENT = "none"
 export const SHOWN_KINDS = { book: "book", page: "page", binder: "binder", folder: "folder", item: "item" } as const
 
 // 表示対象: 画面が見せている物の種類と id（item ならページの id page も）
-const ShownSchema = z
+export const ShownSchema = z
   .strictObject({ kind: z.string().min(1), id: z.string().min(1), page: z.string().min(1).optional() })
   .refine(s => (s.kind === SHOWN_KINDS.item) === (s.page !== undefined))
+export type Shown = z.output<typeof ShownSchema>
 
 // 割合を足したときの丸めの誤差に許す幅
 const RATIO_SLACK = 1e-9
