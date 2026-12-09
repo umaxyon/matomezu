@@ -91,3 +91,10 @@ test("読まれる前のマークを消すと、消えたとして応じる。�
   expect(store.actions.perform("@matomezu/base:note-remove", { note: id }, { page }).ok).toBe(true)
   expect(logs()).toEqual(before)
 })
+
+test("付けた物を消して、待っていた伝言が消えても応じる（ページが対象のアクション）", () => {
+  const { store, page, item, room, logs, note } = ready()
+  note()
+  expect(store.actions.perform("@matomezu/paper:item-remove", { items: [item] }, { page }).ok).toBe(true)
+  expect(logs()).toEqual([`${room} @matomezu/base:note removed ${page}/b1`])
+})
