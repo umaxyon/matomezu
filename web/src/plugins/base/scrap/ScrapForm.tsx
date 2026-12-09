@@ -61,8 +61,9 @@ export function ScrapForm({
   const [drawn, setDrawn] = useState<Size | null>(null)
   const size = drawn ?? area
   const expandedArea = useRef<Rect | null>(null)
+  const userAdjusted = useRef(false)
   useEffect(() => {
-    if (!expandWholePageToMeasured || !drawn || !page || !space) return
+    if (userAdjusted.current || !expandWholePageToMeasured || !drawn || !page || !space) return
     const initial = wholePage(catalog, page)
     const current = value.area
     const matchesInitial =
@@ -98,6 +99,7 @@ export function ScrapForm({
     const d = drag.current
     if (!d || d.pointer !== e.pointerId || !size) return
     const by = { x: (e.clientX - d.from.x) / fit, y: (e.clientY - d.from.y) / fit }
+    userAdjusted.current = true
     onChange({ ...value, area: areaOfPage(movedArea(d.start, d.grip, by, size), shift) })
   }
   const release = (e: PointerEvent<HTMLElement>) => {
