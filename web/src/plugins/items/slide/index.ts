@@ -38,6 +38,7 @@ import {
 import { kit } from "./kit"
 import { SLIDE_KEY_SCOPE, SLIDE_TEXT_KEY_SCOPE } from "./scope"
 import {
+  type CALLOUT,
   type ELLIPSE,
   type FREE_LINE,
   type RECTANGLE,
@@ -92,6 +93,7 @@ export const SLIDE_PLUGIN = defineBuiltin(
 declare module "../../../core/catalog" {
   interface ItemTable {
     "@matomezu/slide:slide-text": typeof TEXT_FRAME
+    "@matomezu/slide:slide-callout": typeof CALLOUT
     "@matomezu/slide:slide-free-line": typeof FREE_LINE
     "@matomezu/slide:slide-line": typeof STRAIGHT_LINE
     "@matomezu/slide:slide-ellipse": typeof ELLIPSE
