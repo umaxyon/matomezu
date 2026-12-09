@@ -15,7 +15,12 @@ import {
   type RefreshRequest,
   takesBook,
 } from "./def/action"
-import type { FollowedEntryChange, FollowedSentAnnotation, OwnedHostMessage } from "./def/follow-step"
+import type {
+  FollowedAwaitingEnded,
+  FollowedEntryChange,
+  FollowedSentAnnotation,
+  OwnedHostMessage,
+} from "./def/follow-step"
 import type { SentPayload } from "./def/payload"
 import { shownToAI } from "./def/subject"
 import { placeOf } from "./entries"
@@ -38,6 +43,7 @@ import { shownBetween } from "./hidden-library"
 import { idInText } from "./id-in-text"
 import type { Books } from "./library"
 import {
+  awaitingEnded,
   bornHiddenIn,
   boundRecordChanges,
   boundRemovals,
@@ -278,6 +284,38 @@ function sentIn(
   return [...onPages, ...onRecords]
 }
 
+// 行った者 by が行った結果 done のうち、送り先の AI の応えを待っていたアノテーション（ページの物もレコードの物も）を、読んだ・消した・送り先を変えた物（世界 world は行う前）。
+// 待たなくなったアノテーションを見るフォローステップに渡す物
+function endedIn(
+  catalog: CoreCatalog,
+  world: World,
+  done: { annotations?: Annotations; recordAnnotations?: readonly RecordAnnotationsChange[] },
+  by: Actor,
+): FollowedAwaitingEnded[] {
+  const onPages = awaitingEnded(catalog, world.annotations, done.annotations ?? {}).map(e => {
+    const folder = placeOf(world.folders, e.page)?.holder.id
+    return {
+      by,
+      workroom: e.workroom,
+      before: e.before,
+      after: e.after,
+      on: { page: e.page, ...(folder !== undefined ? { folder } : {}) },
+    }
+  })
+  const onRecords = (done.recordAnnotations ?? []).flatMap(c => {
+    const key = recordKey(c)
+    const was = { [key]: world.recordAnnotations?.(c.subject, c.id) ?? [] }
+    return awaitingEnded(catalog, was, { [key]: c.annotations }).map(e => ({
+      by,
+      workroom: e.workroom,
+      before: e.before,
+      after: e.after,
+      on: { subject: c.subject, record: c.id },
+    }))
+  })
+  return [...onPages, ...onRecords]
+}
+
 // レコードの種類と id の鍵
 const recordKey = (c: { subject: string; id: string }) => `${c.subject}\n${c.id}`
 
@@ -414,21 +452,22 @@ function performOnRecord(
     result: done.result,
     recordAnnotations: [{ subject, id: recordId, annotations: next }],
   }
-  return withSentFollowed(world, ctx, id, out, sentIn(ctx.catalog, world, out, ctx.actor))
+  return withSentFollowed(world, ctx, id, out)
 }
 
-// アノテーションが対象のアクション id の結果 out に、送ったアノテーション sent にフォローステップを応じさせた変わりを足す（応じるステップが無ければ out のまま）
+// アノテーションが対象のアクション id の結果 out に、送ったアノテーションと待たなくなったアノテーションにフォローステップを応じさせた変わりを足す（応じる物が無ければ out のまま）
 function withSentFollowed(
   world: World,
   ctx: ActionContext,
   id: string,
   out: Extract<PerformedIn, { ok: true }>,
-  sent: readonly FollowedSentAnnotation[],
 ): PerformedIn {
-  if (sent.length === 0) return out
+  const sent = sentIn(ctx.catalog, world, out, ctx.actor)
+  const ended = endedIn(ctx.catalog, world, out, ctx.actor)
+  if (sent.length === 0 && ended.length === 0) return out
   const after: World = { ...world, annotations: { ...world.annotations, ...out.annotations } }
   const source = world.source ?? sourceOf(world.records)
-  const followed = withFollowed(after, ctx, ctx.catalog.actions.get(id), source, [], [], sent)
+  const followed = withFollowed(after, ctx, ctx.catalog.actions.get(id), source, [], [], sent, ended)
   if (!followed.ok) return followed
   const { annotations, ...rest } = followedOut(followed)
   const merged = { ...out.annotations, ...annotations }
@@ -478,7 +517,7 @@ function performed(
     const next = (done.next as PageAnnotations).annotations
     if (next === annotations) return { ok: true, result: done.result }
     const out = { ok: true as const, result: done.result, annotations: { [at.page]: next } }
-    return withSentFollowed(world, ctx, id, out, sentIn(ctx.catalog, world, out, ctx.actor))
+    return withSentFollowed(world, ctx, id, out)
   }
   if (target === "page") {
     const at = targetPageIn(world, on)
@@ -774,7 +813,7 @@ const ticketsAfter = (
   return all.length > 0 ? { aiEditTickets: all } : {}
 }
 
-// アクション action が変えたレコード changes とブック・ページの変わり entries と送ったアノテーション sent にフォローステップを当て、バックヤードの中に行う事を世界 world（アクションが変えた書庫を当てた後）に当てる。
+// アクション action が変えたレコード changes とブック・ページの変わり entries と送ったアノテーション sent と待たなくなったアノテーション ended にフォローステップを当て、バックヤードの中に行う事を世界 world（アクションが変えた書庫を当てた後）に当てる。
 // レコードが対象のアクションと書庫が対象のアクションで同じ決まりを使う
 function withFollowed(
   world: World,
@@ -784,9 +823,10 @@ function withFollowed(
   changes: readonly RecordChange[],
   entries: readonly FollowedEntryChange[] = [],
   sent: readonly FollowedSentAnnotation[] = [],
+  ended: readonly FollowedAwaitingEnded[] = [],
 ): FollowedIn | Exclude<PerformedIn, { ok: true }> {
   const followed = action
-    ? followChanges(ctx, action, source, changes, entries, sent)
+    ? followChanges(ctx, action, source, changes, entries, sent, ended)
     : { ok: true as const, records: changes, followed: [], backyard: [], hostMessages: [], aiEditTickets: [] }
   if (!followed.ok) return followed
   const yard = followedInBackyard(world, world.annotations, followed.backyard)

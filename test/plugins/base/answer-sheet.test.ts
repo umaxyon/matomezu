@@ -20,6 +20,7 @@ import {
   type AnswerReceipt,
   type AnswerSheet,
   FOLLOW_FIX_REQUEST,
+  FOLLOW_FIX_SEEN,
   latestSheet,
   NO_ANSWER,
   NO_ANSWER_SHEET,
@@ -407,7 +408,7 @@ test("参加した AI に、そのワークルームが開いて答えを待つ�
   expect(unmarked(joined(room) ?? "")).toContain(`sheet ${id}: question binder q in book b1`)
   expect(joined(room)).not.toContain("answer-sheet-fixed")
   expect(joined(other)).toBeUndefined()
-  putSheet({ ...sheet(id), fixRequested: true })
+  putSheet({ ...sheet(id), fixRequest: { stage: "asked", awaiting: ["n1"] } })
   expect(joined(room)).toContain("the user asks you to fix it")
   settle(id, "cancelled")
   expect(joined(room)).toBeUndefined()
@@ -582,8 +583,9 @@ test("機能台帳に無いタイプのシートは、答えの画像を数え�
   expect(assetsInUse(CATALOG, [], {}, records(), []).sure).toBe(false)
 })
 
-// 直しを頼まれている（fixRequested）ことにしたシート id
-const askFix = (t: ReturnType<typeof world>, id: string) => t.putSheet({ ...t.sheet(id), fixRequested: true })
+// 直しを頼まれている（fixRequest）ことにしたシート id
+const askFix = (t: ReturnType<typeof world>, id: string) =>
+  t.putSheet({ ...t.sheet(id), fixRequest: { stage: "asked", awaiting: ["n1"] } })
 const refused = { ok: false, reason: "refused" }
 
 test("直しを頼まれている間は、利用者は答えられず、サブミットもできない（キャンセルはできる）", () => {
@@ -620,27 +622,72 @@ test("直し終わったと告げると下り、また答えられる。告げ�
   for (const actor of [{ kind: "ai", workroom: { id: other } } as const, VISITOR, PAIRED_HOST])
     expect(t.act(actor, "answer-sheet-fixed", {}, { record: id }).ok).toBe(false)
   expect(t.act(t.ai, "answer-sheet-fixed", {}, { record: id }).ok).toBe(true)
-  expect(t.sheet(id).fixRequested).toBeUndefined()
+  expect(t.sheet(id).fixRequest).toBeUndefined()
   expect(t.answer(id, "q1", "a").ok).toBe(true)
   askFix(t, id)
   expect(t.act(USER, "answer-sheet-fixed", {}, { record: id }).ok).toBe(true)
 })
 
-test("問うたワークルーム宛てのアノテーションをクエスチョンのページに送ると、答えているシートに fixRequested を立てる。ほかの宛先・AI が付けた物・閉じたシートには立てない", () => {
+test("問うたワークルーム宛てのアノテーションをクエスチョンのページに送ると、答えているシートを「頼んでいる」にして頼みを覚える（読んだ後なら戻す）。ほかの宛先・AI が付けた物・閉じたシートには立てない", () => {
   const t = world()
   const id = t.open().result?.sheet as string
   const on = { page: "q1", folder: "q" }
-  const follow = (workroom: string, sheet: AnswerSheet, by: Actor = USER) =>
-    FOLLOW_FIX_REQUEST.follow({ by, workroom, annotation: {} as never, on }, {
+  const follow = (workroom: string, sheet: AnswerSheet, by: Actor = USER, note = "n2") =>
+    FOLLOW_FIX_REQUEST.follow({ by, workroom, annotation: { id: note } as never, on }, {
       records: { [ANSWER_SHEET.id]: { [sheet.id]: sheet } },
     } as never).records ?? []
-  expect(follow(t.room, t.sheet(id))).toEqual([
-    { subject: ANSWER_SHEET.id, id, record: { ...t.sheet(id), fixRequested: true } },
-  ])
+  const asked = (...awaiting: string[]) => ({ stage: "asked" as const, awaiting })
+  const record = (sheet: AnswerSheet) => [{ subject: ANSWER_SHEET.id, id, record: sheet }]
+  expect(follow(t.room, t.sheet(id))).toEqual(record({ ...t.sheet(id), fixRequest: asked("n2") }))
+  const one = { ...t.sheet(id), fixRequest: asked("n1") }
+  expect(follow(t.room, one)).toEqual(record({ ...t.sheet(id), fixRequest: asked("n1", "n2") }))
+  expect(follow(t.room, one, USER, "n1")).toEqual([])
+  const seen = { ...t.sheet(id), fixRequest: { stage: "seen" as const } }
+  expect(follow(t.room, seen)).toEqual(record({ ...t.sheet(id), fixRequest: asked("n2") }))
   expect(follow("other", t.sheet(id))).toEqual([])
   expect(follow(t.room, t.sheet(id), t.ai)).toEqual([])
   expect(follow(t.room, { ...t.sheet(id), state: "cancelled" })).toEqual([])
   expect(FOLLOW_FIX_REQUEST.reads?.({ by: USER, workroom: t.room, annotation: {} as never, on }, CATALOG)).toEqual([
     { subject: ANSWER_SHEET.id, where: [{ key: "binder", eq: "q" }] },
   ])
+})
+
+test("頼みが待たなくなると: 読まれたら「読んだ」に、読まれる前に全部消えたら下ろす。「読んだ」の間・覚えていない物・ほかの宛先・閉じたシートは変えない", () => {
+  const t = world()
+  const id = t.open().result?.sheet as string
+  const on = { page: "q1", folder: "q" }
+  const note = (n: string, workroom = t.room) =>
+    ({
+      id: n,
+      annotation: "@matomezu/base:note",
+      anchors: ["x"],
+      props: { workroom, text: "x", bubble: true, addedAt: "t", removeOnRead: false },
+    }) as never
+  // 頼み n1 が待たなくなったときの、シート sheet の変わり（after: 読んだなら同じ送り先の物、送り先を変えたならほかの宛先の物、消えたなら removed）
+  const ended = (sheet: AnswerSheet, after: "read" | "removed" | "moved", workroom = t.room, n = "n1") =>
+    FOLLOW_FIX_SEEN.follow(
+      {
+        by: t.ai,
+        workroom,
+        before: note(n, workroom),
+        after: after === "removed" ? "removed" : note(n, after === "read" ? workroom : "other"),
+        on,
+      },
+      { catalog: CATALOG, records: { [ANSWER_SHEET.id]: { [sheet.id]: sheet } } } as never,
+    ).records ?? []
+  const asked = (...awaiting: string[]) => ({ ...t.sheet(id), fixRequest: { stage: "asked" as const, awaiting } })
+  const record = (sheet: AnswerSheet) => [{ subject: ANSWER_SHEET.id, id, record: sheet }]
+  const seen = { ...t.sheet(id), fixRequest: { stage: "seen" as const } }
+  const cases: [string, AnswerSheet, "read" | "removed" | "moved", AnswerSheet[]][] = [
+    ["読んだ", asked("n1", "n2"), "read", [seen]],
+    ["1 つ消えた", asked("n1", "n2"), "removed", [asked("n2")]],
+    ["全部消えた", asked("n1"), "removed", [t.sheet(id)]],
+    ["送り先を変えた", asked("n1"), "moved", [t.sheet(id)]],
+    ["読んだ後に消えた", seen, "removed", []],
+    ["覚えていない物", asked("n2"), "read", []],
+    ["閉じたシート", { ...asked("n1"), state: "cancelled" }, "read", []],
+  ]
+  for (const [name, sheet, after, out] of cases)
+    expect([name, ended(sheet, after)]).toEqual([name, out.flatMap(record)])
+  expect(ended(asked("n1"), "read", "other")).toEqual([])
 })
