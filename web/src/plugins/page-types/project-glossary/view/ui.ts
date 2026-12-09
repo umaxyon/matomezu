@@ -1,8 +1,10 @@
 // 用語集のページのビュー（GlossaryView.tsx）と、行を書くダイアログ（RowDialogs.tsx）と、プロジェクトの設定の全般のタブに置く切り替えの行（SettingsRow.tsx）と、ストーリーの地図の帯のボタン（StoryMapButton.tsx）と、
-// スクリーン「用語提案」（ProposalsScreen.tsx）と、用語の道具のレイヤー（TermToolLayer.tsx）
+// スクリーン「用語提案」（ProposalsScreen.tsx）と、用語の道具のレイヤー（TermToolLayer.tsx）と、用語提案郵便の［開く］（TermProposalMailActions.tsx）
 import type { PresentationViewDef } from "../../../../plugin-api/ui"
 import { defineWidget } from "../../../../plugin-api/ui"
+import { defineMailActions } from "../../../base/ui"
 import { kit } from "../kit"
+import { TERM_PROPOSAL_MAIL } from "../proposal-mail"
 import { TERM_PROPOSALS_SCREEN } from "../screen"
 import { AdoptAllDialog } from "./AdoptAllDialog"
 import { GlossaryView } from "./GlossaryView"
@@ -10,6 +12,7 @@ import { ProposalsScreen } from "./ProposalsScreen"
 import { BannedDialog, TermDialog } from "./RowDialogs"
 import { SettingsRow } from "./SettingsRow"
 import { StoryMapButton } from "./StoryMapButton"
+import { TermProposalMailActions } from "./TermProposalMailActions"
 import { TermToolLayer } from "./TermToolLayer"
 
 export const GLOSSARY_VIEW = { view: GlossaryView } as const satisfies PresentationViewDef
@@ -42,4 +45,11 @@ export const TERM_TOOL_LAYER = defineWidget({
   id: kit.name("term-tool-layer"),
   slots: ["@matomezu/base:book-layers", "@matomezu/base:screen-layers"],
   view: TermToolLayer,
+})
+
+// 用語提案郵便の、郵便箱の画面で選んだ郵便の下の行（base のスロット mail-actions）
+export const TERM_PROPOSAL_MAIL_ACTIONS = defineMailActions({
+  id: kit.name("term-proposal-mail-actions"),
+  mail: TERM_PROPOSAL_MAIL.id,
+  view: TermProposalMailActions,
 })

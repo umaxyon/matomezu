@@ -11,9 +11,10 @@ import type { ShapeData } from "../../../core/def/item"
 import type { Size } from "../../../core/geom"
 import { inspect } from "../../../core/inspect"
 import { splitId } from "../../../core/names"
-import { type ItemPage, walkShapes } from "../../../core/placed"
+import { type ItemPage, slideOf, walkShapes } from "../../../core/placed"
 import { warning } from "../../../core/warnings"
 import { NO_SHAPE_DEF, NO_SIZE, placedSize, shapeDefOf } from "../place/placed"
+import { slideScaleOf } from "../place/slide-scale"
 
 // 直すアクション 1 つ: アクションの id と引数（perform に渡す形。対象のページは、その物のページ）
 export interface AiFix {
@@ -73,13 +74,15 @@ export function aiTruncatedOfPage(
   return aiTruncated ? aiTruncated(catalog, page) : NO_AI_TRUNCATED
 }
 
-// ページ page のタイプで AI が使える、切れを直すアクション（利用者だけが行う userOnly は除く）。形の外の大きさを先に変え、そのあと中を直すように、付く先 attach に items を書かない物を先に並べる
-function truncatedFixers(catalog: CoreCatalog, page: ItemPage): ActionDef[] {
+// ページ page のタイプで AI が使える、切れを直すアクション（利用者だけが行う userOnly は除く）。形の外の大きさを先に変え、そのあと中を直すように、付く先 attach に items を書かない物を先に並べる。
+// onSlide なら slide の形を直すアクション（付く先 attach に slides を書いた物）だけ、そうでなければそれ以外
+function truncatedFixers(catalog: CoreCatalog, page: ItemPage, onSlide: boolean): ActionDef[] {
   const usable = [...catalog.actions.values()].filter(
     a =>
       a.truncatedFix &&
       a.target === "page" &&
       !a.userOnly &&
+      (a.attach?.slides === true) === onSlide &&
       inspect(catalog, { kind: "type", action: a.id, type: page.type }).value === true,
   )
   return [...usable.filter(a => !a.attach?.items), ...usable.filter(a => a.attach?.items)]
@@ -94,8 +97,36 @@ export function itemAiTruncated(catalog: CoreCatalog, page: ItemPage): AiTruncat
     const truncated = def.truncatedOf(shape, size)
     return truncated.parts.length > 0 ? [{ shape, truncated }] : []
   })
+  return withFixes(catalog, page, found, false)
+}
+
+// ページの slide の形の、文字が全部は出ない物（重ねの順に。描く大きさと、要る大きさにかける拡大率は slideScaleOf）と、直すアクション
+export function slideAiTruncated(catalog: CoreCatalog, page: ItemPage): AiTruncated[] {
+  const found = slideOf(page).flatMap(shape => {
+    const def = shapeDefOf(catalog, shape.item)
+    const sized = slideScaleOf(catalog, shape)
+    if (def === NO_SHAPE_DEF || !def.truncatedOf || sized === NO_SIZE) return []
+    const t = def.truncatedOf(shape, sized.drawn)
+    const up = (n: number) => Math.ceil(n * sized.scale)
+    const truncated: Truncated = {
+      parts: t.parts,
+      ...(t.w === undefined ? {} : { w: up(t.w) }),
+      ...(t.h === undefined ? {} : { h: up(t.h) }),
+    }
+    return truncated.parts.length > 0 ? [{ shape: shape as ShapeData, truncated }] : []
+  })
+  return withFixes(catalog, page, found, true)
+}
+
+// 切れた形 found に、直すアクションを添える（onSlide なら slide の形を直すアクション）
+function withFixes(
+  catalog: CoreCatalog,
+  page: ItemPage,
+  found: readonly { shape: ShapeData; truncated: Truncated }[],
+  onSlide: boolean,
+): AiTruncated[] {
   if (found.length === 0) return []
-  const fixers = truncatedFixers(catalog, page)
+  const fixers = truncatedFixers(catalog, page, onSlide)
   return found.map(({ shape, truncated }) => {
     const fixes = fixers.flatMap(a => {
       if (a.attach?.items && !a.attach.items.includes(shape.item)) return []

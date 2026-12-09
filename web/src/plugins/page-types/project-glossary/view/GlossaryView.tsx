@@ -8,7 +8,6 @@ import {
   useAllowedOn,
   useBackyardEntry,
   useMessages,
-  useScreens,
   useShownBook,
   useShownPage,
 } from "../../../../plugin-api/ui"
@@ -17,10 +16,9 @@ import { BANNED_SET, TERM_SET } from "../actions"
 import { BANNED_DIALOG, TERM_DIALOG } from "../dialogs"
 import { bannedOf, isGlossaryPage, NO_CATEGORY, PROJECT_SUBJECT, type Term, termGroupsOf, termsOf } from "../glossary"
 import { kit } from "../kit"
-import { TERM_PROPOSALS_SCREEN } from "../screen"
 import styles from "./GlossaryView.module.css"
 import { MeaningText } from "./MeaningText"
-import { useExportGlossary, useWaitingCount } from "./use-glossary"
+import { useExportGlossary, useOpenProposals, useWaitingCount } from "./use-glossary"
 
 export function GlossaryView() {
   const page = useShownPage()
@@ -157,11 +155,11 @@ function useShownProject(): string {
 function ToDecide() {
   const t = useMessages(kit)
   const project = useShownProject()
-  const { open } = useScreens()
+  const openProposals = useOpenProposals()
   const count = useWaitingCount(project)
   if (count === 0) return null
   return (
-    <button type="button" className={styles.toDecide} onClick={() => open(TERM_PROPOSALS_SCREEN, { project })}>
+    <button type="button" className={styles.toDecide} onClick={() => openProposals(project)}>
       {t("To decide {count}", { count })} →
     </button>
   )

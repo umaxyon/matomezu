@@ -177,8 +177,8 @@ export const areaOfPage = (rect: Rect, shift: Point): Rect => ({ ...rect, x: rec
 
 declare module "../../../core/catalog" {
   interface PresentationExtras {
-    // スクラップを切り抜く広さを、ページの広さでなく自分で決めるプレゼンテーション（画像のページなど）の、その広さ。スクラップの範囲はこの広さの上の座標で持ち、
-    // 描くのはプレゼンテーションのビューの定義の scrapView。無ければ、ページの広さ（可変ページは中身をずらす前の位置）の上で切り抜き、印刷区画のビューで描く
+    // スクラップを切り抜く広さを、ページの広さでなく自分で決めるプレゼンテーション（画像のページなど）の、その広さ。スクラップの範囲はこの広さの上の座標で持つ。
+    // 無ければ、ページの広さ（可変ページは中身をずらす前の位置）の上で切り抜く。描くのは、プレゼンテーションのビューの定義の scrapView か、無ければ印刷区画のビュー
     scrapSpace?(catalog: CoreCatalog, page: ItemPage): Size
   }
 }

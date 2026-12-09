@@ -66,7 +66,7 @@ function shape<const Id extends string, const Title extends keyof typeof SHAPE_M
     kind: "shape",
     version: 1,
     title,
-    capabilities: ["connectable", "resizable"],
+    capabilities: ["connectable", "resizable", "@matomezu/slide:on-slide"], // 形だけの並び（slide）にも置ける（回せない）
     captionProp: "caption",
     toolbox: "panel",
     ...(family ? { familyTitle: kit.message(family) } : {}),
@@ -114,7 +114,7 @@ function turnable<const Id extends string, const Title extends keyof typeof SHAP
     kind: "shape",
     version: 1,
     title,
-    capabilities: ["connectable", "resizable"],
+    capabilities: ["connectable", "resizable", "@matomezu/slide:on-slide"], // 形だけの並び（slide）にも置ける（回せない）
     captionProp: "caption",
     toolbox: "panel",
     familyTitle: kit.message(family),

@@ -164,6 +164,7 @@ export {
   shapeSchema,
   shapesOf,
   slideOf,
+  slideShapeSchema,
   walkShapes,
 } from "../core/placed"
 export type { RecordOn } from "../core/record-annotation"

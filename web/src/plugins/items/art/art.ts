@@ -39,7 +39,7 @@ function art<const Name extends PictureName, const Title extends keyof typeof AR
     kind: "shape",
     version: 1,
     title,
-    capabilities: ["connectable", "resizable"],
+    capabilities: ["connectable", "resizable", "@matomezu/slide:on-slide"], // 形だけの並び（slide）にも置ける（回せない）
     captionProp: "caption",
     toolbox: "panel",
     props: ArtPropsSchema,
