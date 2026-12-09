@@ -135,6 +135,7 @@ import { SCREENS_WIDGET, WINDOW, WINDOW_ICONS } from "./window/ui"
 import { WORKSPACE } from "./workspace/ui"
 import { ZOOM_ICONS } from "./zoom/ui"
 
+export { AddArtDialog, artIcon, artUiOf, artView } from "./art/ui"
 export {
   NO_PLUGIN_FILE,
   NOT_LOADED,
@@ -476,6 +477,7 @@ export {
 } from "./window/ui"
 export { defineWorkspace, STAGE_BASE_SLOTS } from "./workspace/ui"
 
+import { ART_DIALOG_VIEWS } from "./art/ui"
 import { EXAMPLES_FOLDER_VIEW } from "./examples/ui"
 import { SCRAP_CARRY, SCRAP_DIALOG_VIEWS, SCRAP_ICONS, SCRAP_TRAY_BUTTON, SCRAP_TRAY_FOLDER_VIEW } from "./scrap/ui"
 export const BASE_UI = definePluginUi(BASE, {
@@ -491,6 +493,7 @@ export const BASE_UI = definePluginUi(BASE, {
     ...PARTICIPANT_DIALOG_VIEWS,
     ...ANSWER_SHEET_DIALOG_VIEWS,
     ...SCRAP_DIALOG_VIEWS,
+    ...ART_DIALOG_VIEWS,
     ...MAIL_DIALOG_VIEWS,
     ...IMAGE_ATTACH_DIALOG_VIEWS,
   },

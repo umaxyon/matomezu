@@ -66,11 +66,11 @@ function wideZooms(el: HTMLElement): Map<number, number> {
   return zooms
 }
 
-// ページの原文を読んだ物: ブックとページごとに、最後に読んだ原文と一緒に 1 つだけ覚え、同じ原文なら読み直さない（測るビューと、
+// ページの原文を読んだ物: ブックとページごとに、最後に読んだ原文と一緒に 1 つだけ覚え、同じ原文なら読み直さない（測るビュー・スクラップのビュー（MarkdownScrap.tsx）と、
 // ページの印刷区画の数だけある印刷区画のビューで、同じ物を使い回すため。base の useMarkdownDocument はビューごとに読む）。
 // 印刷するページの分だけ覚え、消さない
 const parsedPages = new Map<string, { text: string; document: MarkdownDocument }>()
-function documentOf(page: string, text: string): MarkdownDocument {
+export function documentOf(page: string, text: string): MarkdownDocument {
   const key = page
   const was = parsedPages.get(key)
   if (was?.text === text) return was.document

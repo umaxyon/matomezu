@@ -187,3 +187,29 @@ test("判断のひし形は、選んでいないビルトインのタイプ（�
   )
   expect(r).toMatchObject({ ok: false, reason: "refused" })
 })
+
+test("絵を base の部品に渡して作った凧のシェイプは、図面に置けて描け、フローチャートには置けない", () => {
+  const instance = make()
+  expect(instance.catalog.core.pageTypes.get("@matomezu/drawing:drawing")?.items.allowed).toContain("ex2:shape-kite")
+  expect(instance.catalog.core.pageTypes.get("@matomezu/flowchart:flowchart")?.items.allowed).not.toContain(
+    "ex2:shape-kite",
+  )
+  act(() => {
+    createBookIn(instance, "s1", { title: "図面" })
+  })
+  const book = (openedIn(instance) as { book: string }).book
+  act(() => {
+    addPageIn(instance, "s1", { type: "@matomezu/drawing:drawing", title: "p1" })
+  })
+  const page = pagesOf(instance.state.getState().books[book]!)[0]!
+  let r: ReturnType<typeof instance.actions.perform> | undefined
+  act(() => {
+    r = instance.actions.perform(
+      "@matomezu/paper:item-place",
+      { item: "ex2:shape-kite", at: { x: 0, y: 0 }, props: { caption: "凧" } },
+      { page: page.id },
+    )
+  })
+  expect(r).toMatchObject({ ok: true })
+  expect(screen.getByText("凧")).toBeDefined()
+})
