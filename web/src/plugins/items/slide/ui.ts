@@ -4,11 +4,25 @@ import { definePluginUi, defineWidget } from "../../../plugin-api/ui"
 import { MENU_ICONS } from "../../base/ui"
 import { SLIDE_PLUGIN } from "."
 import { SLIDE_PASTE_AT } from "./commands"
-import { ELLIPSE_ICON, FREE_LINE_ICON, RECTANGLE_ICON, STRAIGHT_LINE_ICON, TEXT_FRAME_ICON } from "./icons"
+import {
+  CALLOUT_ICON,
+  ELLIPSE_ICON,
+  FREE_LINE_ICON,
+  RECTANGLE_ICON,
+  STRAIGHT_LINE_ICON,
+  TEXT_FRAME_ICON,
+} from "./icons"
 import { kit } from "./kit"
-import { EllipseView, FreeLineView, RectangleView, StraightLineView, TextFrameView } from "./SlideItemViews"
+import {
+  CalloutView,
+  EllipseView,
+  FreeLineView,
+  RectangleView,
+  StraightLineView,
+  TextFrameView,
+} from "./SlideItemViews"
 import { SLIDE_CONTEXT, SLIDE_ITEM_CONTEXT } from "./scope"
-import { ELLIPSE, FREE_LINE, RECTANGLE, STRAIGHT_LINE, TEXT_FRAME } from "./slide"
+import { CALLOUT, ELLIPSE, FREE_LINE, RECTANGLE, STRAIGHT_LINE, TEXT_FRAME } from "./slide"
 import { SlideLayer, SlideSheet } from "./view/ui"
 
 // slide のレイヤー: ページのタイプが slide を選んでいるブックで、描画シェイプを描いて操作を受ける
@@ -34,6 +48,7 @@ export const SLIDE_UI = definePluginUi(SLIDE_PLUGIN, {
   ],
   items: {
     [TEXT_FRAME.id]: { view: TextFrameView, icon: TEXT_FRAME_ICON },
+    [CALLOUT.id]: { view: CalloutView, icon: CALLOUT_ICON },
     [FREE_LINE.id]: { view: FreeLineView, icon: FREE_LINE_ICON },
     [STRAIGHT_LINE.id]: { view: StraightLineView, icon: STRAIGHT_LINE_ICON },
     [ELLIPSE.id]: { view: EllipseView, icon: ELLIPSE_ICON },
