@@ -24,7 +24,7 @@ export interface RegionMeasure {
   scrollHeight: number
 }
 
-// 鳥レンジのうち、画面の四角から決まる所（中身の鍵は含まない）
+// 鳥レンジのうち、画面の四角から決まる所（表示対象は含まない）
 export type RangePlace = Omit<BirdRange, "content">
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
@@ -63,17 +63,17 @@ export interface RegionNode<N> {
   parent?: N
 }
 
-// 鳥レンジの中身の鍵（囲んだときにその画面に出ていた物。中身を持たない画面は NO_CONTENT）
+// 鳥レンジの表示対象（囲んだときにその画面が見せていた物。何も見せていない画面は NO_CONTENT）
 export type BirdContent = BirdRange["content"]
-// 画面を名乗る区画が持つ物: 画面 about と、今出している中身の鍵 content
+// 画面を名乗る区画が持つ物: 画面 about と、今見せている表示対象 content
 export interface ScreenNamed {
   about: ScreenAbout
   content: BirdContent
 }
 
-// 中身の鍵 a と b が同じ物か
+// 表示対象 a と b が同じ物か
 export const sameContent = (a: BirdContent, b: BirdContent): boolean =>
-  typeof a === "string" || typeof b === "string" ? a === b : a.kind === b.kind && a.id === b.id
+  typeof a === "string" || typeof b === "string" ? a === b : a.kind === b.kind && a.id === b.id && a.page === b.page
 
 // 区画 inner から外へ、画面を名乗る区画までたどった並び（外から内。画面を名乗る区画に着かなければ undefined）
 export function chainUp<N extends RegionNode<N>>(inner: N): { screen: ScreenNamed; chain: N[] } | undefined {

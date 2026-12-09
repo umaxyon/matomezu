@@ -415,7 +415,7 @@ export function tellArgOf(
 }
 
 // 鳥の道具が、物の無い所を囲んだときの引数: 囲んだ所を含む画面 screen（スクリーンかダイアログの定義）とその題名 title（画面レコードを作るときに渡す。
-// 送るコマンドの文脈からはダイアログの定義を引けないので、囲んだ画面で引いて渡す）、囲んだ所 range（画面区画の並びと割合と、囲んだときに出ていた中身の鍵）、書き始めの本文 quote
+// 送るコマンドの文脈からはダイアログの定義を引けないので、囲んだ画面で引いて渡す）、囲んだ所 range（画面区画の並びと割合と、囲んだときの表示対象）、書き始めの本文 quote
 export interface ScreenAnchors {
   screen: ScreenAbout
   title: string

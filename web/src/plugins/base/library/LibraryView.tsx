@@ -22,7 +22,7 @@ import { useCatalog, useMatomezuState, useReadState } from "../../../ui/store-co
 import { useUserSetting } from "../../../ui/view-hooks"
 import { ActionButton, controlClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
-import { useScreenRootRegionRef } from "../stand/anchors"
+import { useScreenRegionRef, useScreenRootRegionRef } from "../stand/anchors"
 import { OneLineText } from "../text/OneLineText"
 import { TextField } from "../text/TextField"
 import { IconButton } from "../utils/IconButton"
@@ -84,7 +84,16 @@ import {
 } from "./state"
 import { holdsNothing } from "./system-folders"
 import { TrashView } from "./TrashView"
-import { openedFolderOf, pathTo, tabStopOf, topIdsOf, treeCurrentOf, treeRowsOf, unfoldable } from "./tree"
+import {
+  openedFolderOf,
+  openedShownOf,
+  pathTo,
+  tabStopOf,
+  topIdsOf,
+  treeCurrentOf,
+  treeRowsOf,
+  unfoldable,
+} from "./tree"
 import { CONTENT_MIN_WIDTH, TREE_MIN_WIDTH, treeWidthAt } from "./tree-width"
 import { UnreadableView } from "./UnreadableView"
 import { type LibraryDrag, useLibraryDrag } from "./useLibraryDrag"
@@ -138,11 +147,6 @@ export function LibraryView({ className }: { className?: string } = {}) {
   // 根の要素: 焦点のある行が消えたとき、ここへ焦点を置き直す（書庫のキーが効き続けるように）
   const root = useRef<HTMLDivElement>(null)
   useKeepFocusIn(root)
-  // 書庫の画面を名乗る（コントロールセンターの中に描いても、囲んだ所は書庫のスクリーンの物）
-  const screenRef = useScreenRootRegionRef(
-    { kind: "screen", id: LIBRARY_SCREEN.id },
-    { name: kit.name("library-view") },
-  )
   const t = useMessages(kit)
   const nameOf = useNameOf()
   const read = useReadState()
@@ -161,6 +165,15 @@ export function LibraryView({ className }: { className?: string } = {}) {
   )
   const libraryShown = useLibraryShown()
   const opened = useMatomezuState(s => openedFolderOf(s.folders, value, libraryShown))
+  const openedShown = useMatomezuState(useShallow(s => openedShownOf(s.folders, opened, libraryShown.desks)))
+  // 書庫の画面を名乗る（コントロールセンターの中に描いても、囲んだ所は書庫のスクリーンの物）。表示対象は開いているフォルダ
+  // フォルダの木と中身の並びはそれぞれスクロールするので、画面区画を名乗る（鳥の道具で囲んだ所が行と一緒に動く）
+  const treeRegion = useScreenRegionRef(kit.name("library-tree"))
+  const contentsRegion = useScreenRegionRef(kit.name("library-contents"))
+  const screenRef = useScreenRootRegionRef(
+    { kind: "screen", id: LIBRARY_SCREEN.id },
+    { name: kit.name("library-view"), content: openedShown },
+  )
   // 開いているシステムフォルダの、中身の代わりに出すビュー（folder-view.tsx。無ければ NO_KIND_VIEW）
   const openedMark = useMatomezuState(s => systemFolderOf(s.folders[opened]))
   const FolderView = useKindView(SYSTEM_FOLDER_VIEW, openedMark ?? NO_KIND)
@@ -179,7 +192,22 @@ export function LibraryView({ className }: { className?: string } = {}) {
     rows.map(r => r.id),
     picked,
     setPicked,
+  ) // 中身の並びは、行を選ぶ枠が測り、画面区画も名乗る
+  const listRef = pick.list.ref
+  const contentsRef = useCallback(
+    (el: HTMLUListElement | null) => {
+      listRef(el)
+      if (!el) return undefined
+      // 外す関数を返すと、外すときに null で呼ばれないので、ここで外す
+      const leave = contentsRegion(el)
+      return () => {
+        leave?.()
+        listRef(null)
+      }
+    },
+    [listRef, contentsRegion],
   )
+
   // 新しいブック・フォルダを作る先（開いているのがブック・バインダなら、それを入れているフォルダ。ゴミ箱なら無い）
   // 作業机とその下では、ワークルームのフォルダが作る先（作れないので、ボタンは押せない）
   const pageInto = useMatomezuState(s => holderForNewPage(s.folders, createdIn(s.folders, opened)))
@@ -393,6 +421,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
           </search>
           {/* 行の外（余白）を押したら、ここが焦点を受ける（矢印だけが効く） */}
           <nav
+            ref={treeRegion}
             className={styles.tree}
             aria-label={t("Folders")}
             data-key-scope={LIBRARY_TREE_AROUND_SCOPE}
@@ -515,6 +544,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
                   onContextMenu={e => openFolderMenu(e, { folder: opened, pressed: { x: e.clientX, y: e.clientY } })}
                   // ドラッグのあとの click は、useLibraryDrag が止める
                   {...pick.list}
+                  ref={contentsRef}
                 >
                   {rows.map(row => (
                     <ContentEntry
