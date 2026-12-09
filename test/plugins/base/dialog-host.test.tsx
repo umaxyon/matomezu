@@ -3,10 +3,11 @@ import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { NO_STATE } from "../../../web/src/core/def/plugin-state"
 import { defineMessages } from "../../../web/src/core/i18n/messages"
-import { screenOfStage } from "../../../web/src/core/window"
+import { screenOfStage, stageIn } from "../../../web/src/core/window"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { Dialog } from "../../../web/src/plugins/base/dialog-host/Dialog"
 import { DialogHost } from "../../../web/src/plugins/base/dialog-host/DialogHost"
+import type { ShownContext } from "../../../web/src/plugins/base/utils/shown"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
 import { defineDialog } from "../../../web/src/store/dialogs"
@@ -15,6 +16,7 @@ import { definePlugin } from "../../../web/src/store/plugin"
 import { definePluginUi } from "../../../web/src/ui/plugin"
 import { usePluginState, useSetPluginState } from "../../../web/src/ui/plugin-state-hooks"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
+import { SAMPLE_BOOKS } from "../../sample-books"
 import { showFirstBook } from "../../support"
 
 afterEach(cleanup)
@@ -22,7 +24,7 @@ afterEach(cleanup)
 // スクリーンの範囲のプラグイン状態を、ダイアログの中から読み書きするテストのプラグイン
 const kit = pluginKit("probe", defineMessages({}))
 const PICKED = kit.definePluginStateOf<string>()({ id: "picked", scope: "screen" })
-const SHOW = defineDialog({ id: "probe:show" })
+const SHOW = defineDialog({ id: "probe:show", title: "@matomezu/base:Settings" })
 function ShowDialog() {
   const picked = usePluginState(kit, PICKED)
   const set = useSetPluginState(kit, PICKED)
@@ -32,8 +34,25 @@ function ShowDialog() {
     </button>
   )
 }
-const probe = definePluginUi(definePlugin(kit.plugin({ pluginStates: [PICKED], dialogs: [SHOW] })), {
-  dialogViews: { "probe:show": ShowDialog },
+// 鳥レンジ表示対象の文脈を受け取ったら覚えるダイアログ（受けた文脈と同じ、開いたステージの物を鳥レンジ表示対象に返す）
+let shownCtx: ShownContext | undefined
+const SHOWN = defineDialog({
+  id: "probe:shown",
+  title: "@matomezu/base:Settings",
+  content: (_a: undefined, ctx: ShownContext) => {
+    shownCtx = ctx
+    return ctx.stage
+  },
+})
+function ShownDialog() {
+  return (
+    <Dialog title="見せる物" onClose={() => {}}>
+      <span>中身</span>
+    </Dialog>
+  )
+}
+const probe = definePluginUi(definePlugin(kit.plugin({ pluginStates: [PICKED], dialogs: [SHOW, SHOWN] })), {
+  dialogViews: { "probe:show": ShowDialog, "probe:shown": ShownDialog },
 })
 
 test("ステージを持たずにスクリーンから開いたダイアログは、そのスクリーンに向き、スクリーンの範囲のプラグイン状態を読み書きする", () => {
@@ -96,4 +115,29 @@ test("ステージから開いたダイアログは、そのステージを並�
   fireEvent.click(screen.getByRole("button", { name: "picked none" }))
   expect(instance.state.getState().pluginValues.screens[holder]).toEqual({ "probe:picked": "b" })
   expect(screen.getByRole("button", { name: "picked b" })).toBeTruthy()
+})
+
+test("ダイアログの content は、書庫の表と、開いたステージが開いているブックを文脈に受ける", () => {
+  const instance = createMatomezu({
+    plugins: BUILTIN_UI,
+    added: [probe],
+    controlCenter: BUILTIN_CONTROL_CENTER,
+    partial: true,
+    lang: "ja",
+    books: SAMPLE_BOOKS,
+  })
+  render(
+    <MatomezuProvider instance={instance} layout={DEFAULT_LAYOUT}>
+      <DialogHost />
+    </MatomezuProvider>,
+  )
+  act(() => showFirstBook(instance))
+  shownCtx = undefined
+  act(() => instance.actions.openDialog("s1", "probe:shown" as never, undefined as never))
+  const state = instance.state.getState()
+  const got = shownCtx as ShownContext | undefined
+  expect(got?.folders).toBe(state.folders)
+  const opened = stageIn(state.window, "s1")!.opened
+  expect(opened).not.toBe("none")
+  expect(got?.stage).toEqual({ kind: "book", id: (opened as { outermost: { id: string } }).outermost.id })
 })

@@ -4,6 +4,7 @@
 // 線はつなげる。子は持てない。ツールボックスには出さず、スクラップトレイから置く。形は使われる所を知らない（使うかはページのタイプが選ぶ）
 import { z } from "zod"
 import type { ShapeEditArgs } from "../../../plugin-api"
+import { SHOWN_KINDS } from "../../../plugin-api"
 import {
   ColorSchema,
   SCRAP_AREA_AI,
@@ -26,6 +27,8 @@ export const SCRAP_LINE = { id: kit.name("scrap-line"), fallback: "paper-line" }
 // 編集のダイアログ（見る範囲と倍率。開いている間、その形に編集ロックを掛ける）
 export const SCRAP_BOX_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({
   id: "scrap-box-edit",
+  title: "Scrap settings",
+  content: a => ({ kind: SHOWN_KINDS.item, id: a.item, page: a.page }),
   edits: a => [a.item],
 })
 

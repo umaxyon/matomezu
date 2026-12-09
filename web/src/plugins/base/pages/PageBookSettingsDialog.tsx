@@ -11,6 +11,7 @@ import { BookSettingsPane } from "../book-look/BookSettingsPane"
 import { Dialog } from "../dialog-host/Dialog"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { ScreenRegion } from "../stand/ScreenRegion"
 import { SideTabs } from "../utils/SideTabs"
 import type { PageBookSettingsArgs } from "./commands"
 import { PageSettingsPane } from "./PageSettingsPane"
@@ -37,7 +38,8 @@ export function PageBookSettingsDialog({ args, onClose }: DialogProps<PageBookSe
     >
       {tabs.length > 1 ? (
         <SideTabs tabs={tabs} selected={selected} onSelect={setSelected} place="top">
-          {pane(selected)}
+          {/* 選んだタブの中身は、タブごとの画面区画（名前はタブの id から。データに残るので変えない） */}
+          <ScreenRegion name={kit.name(`settings-tab-${selected}`)}>{pane(selected)}</ScreenRegion>
         </SideTabs>
       ) : (
         pane(tabs[0]?.id ?? "book")
