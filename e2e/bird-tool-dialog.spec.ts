@@ -28,6 +28,8 @@ test("ダイアログの上で右ボタンを長押しすると、道具だけ�
   await expect(picker(page)).toBeVisible()
   await page.mouse.up({ button: "right" })
   await expect(picker(page).getByRole("button", { name: "鳥ツール" })).toHaveAttribute("aria-pressed", "true")
+  // 鳥のレイヤーがダイアログの枠で受ける（枠に鳥のポインタが出る）
+  await expect.poll(() => dialog.locator("[data-dialog-body]").evaluate(el => el.className)).toMatch(/held/)
   await page.keyboard.press("Escape")
   await expect(picker(page)).toHaveCount(0)
   await expect(dialog).toBeVisible()

@@ -40,7 +40,7 @@ export function toolSetOf(catalog: CoreCatalog, stage: Pick<Stage, "opened">): s
 }
 
 // ScreenTools の on の、定義が toolsOn を持たないときの値（どのアクションもコントロールセンターで問う）
-export const NO_TOOLS_ON = "none"
+const NO_TOOLS_ON = "none"
 
 // ステージを並べないスクリーンの道具: 組 set と、使えるかを問うレコード on と、スクリーンの定義 def と開いたときに渡された値 props
 export interface ScreenTools {

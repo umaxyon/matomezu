@@ -19,7 +19,7 @@ import { bookScreenCurrent, screenOf, shownScreens, stageIn } from "../../../cor
 import { commandDef, pickerOpenableAt } from "../../../store/commands"
 import { openedAt } from "../../../store/dialogs"
 import { dialogToolAt, pickerToolSetAt } from "../../../store/picker"
-import { dialogToolNow, dialogToolUsable, toolAt, toolUsableAt } from "../../../store/tools-at"
+import { toolAt, toolUsableAt } from "../../../store/tools-at"
 import { useCommand } from "../../../ui/commands"
 import { suppressContextMenu } from "../../../ui/context-menu"
 import { editableOf } from "../../../ui/editable"
@@ -222,19 +222,16 @@ function Picker({ last }: { last: { current: Point | null } }) {
   const controlCenter = useControlCenter()
   const toolIcons = useUiCatalog().toolIcons
   const set = useMatomezuState(s => (place ? pickerToolSetAt(catalog, s, place) : null))
-  // ダイアログの上で開いたなら道具だけを並べ、使えるかはダイアログの中の道具として問う（store/tools-at.ts の dialogToolUsable）
+  // ダイアログの上で開いたなら道具だけを並べる
   const overDialog = useMatomezuState(s => s.picker?.overDialog ?? false)
-  const current =
-    useMatomezuState(s =>
-      place ? (overDialog ? dialogToolNow : toolAt)(catalog, controlCenter, s, place, actor) : null,
-    ) ?? NO_TOOL
+  const current = useMatomezuState(s => (place ? toolAt(catalog, controlCenter, s, place, actor) : null)) ?? NO_TOOL
   // 出す道具（その所には無い道具を除く）と、そのうち組が自分で並べた道具の数
   const shownTools = useShownToolsAt((set && place) || null)
   const picks = shownTools.tools
   // 使えない道具（usable が使えないと答えるか、ステージなら開いているページで、スクリーンなら道具を問うレコードで、行うアクションをどれも認可ステップに止められる）。並びを文字で比べて、変わったときだけ描き直す
   const unusable = useMatomezuState(s => {
     if (!place) return ""
-    const usable = (overDialog ? dialogToolUsable : toolUsableAt)(catalog, controlCenter, s, place, actor)
+    const usable = toolUsableAt(catalog, controlCenter, s, place, actor)
     return picks.filter(tool => !usable(tool)).join("\n")
   }).split("\n")
   const { closePicker } = useStoreActions()

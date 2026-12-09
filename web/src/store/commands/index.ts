@@ -34,11 +34,11 @@ import {
 } from "../../core/window"
 import { stageView } from "../../core/workspace"
 import { NO_DIALOG } from "../dialogs"
-import { dialogToolAt, type PickerButtonShown, pickerOpenable } from "../picker"
+import { type PickerButtonShown, pickerOpenable } from "../picker"
 import type { Assembled } from "../plugin"
 import { ownedPluginState, placeOf, pluginValueOf } from "../plugin-state"
 import type { MatomezuState } from "../state"
-import { dialogToolNow, dialogToolUsable, plainToolsAt, toolAt, toolSetAt, toolUsableAt } from "../tools-at"
+import { plainToolsAt, toolAt, toolSetAt, toolUsableAt } from "../tools-at"
 import { booksWithoutHiddenOf } from "../without-hidden"
 import { worldOf } from "../world"
 import {
@@ -131,8 +131,6 @@ export function screenCommandContext(
   const screen = screenOfStage(win, at) ?? win.screens.find(s => s.id === at) ?? currentScreen(win)
   const { settings, dialog, contextMenu } = state
   let tool: ScreenCommandContext["tool"] | undefined
-  // ダイアログが開いていて、ダイアログの中で道具を問う所から呼んだなら、道具はダイアログの中の物（store/tools-at.ts の dialogToolNow）
-  const inDialog = dialog !== null && dialogToolAt(catalog, state, dialog) === at
   const ctx: ScreenCommandContext = {
     catalog,
     controlCenter,
@@ -145,10 +143,10 @@ export function screenCommandContext(
     toolSet: toolSetAt(catalog, state, at) ?? NO_TOOL_SET,
     // 今の道具は、読まれたときに 1 度だけ求める（使えるかを問うので、道具を読まないコマンドでは求めない）
     get tool() {
-      tool ??= (inDialog ? dialogToolNow : toolAt)(catalog, controlCenter, state, at, actor) ?? NO_TOOL
+      tool ??= toolAt(catalog, controlCenter, state, at, actor) ?? NO_TOOL
       return tool
     },
-    toolUsable: (inDialog ? dialogToolUsable : toolUsableAt)(catalog, controlCenter, state, at, actor),
+    toolUsable: toolUsableAt(catalog, controlCenter, state, at, actor),
     libraryHistory: state.history[LIBRARY_HISTORY] ?? NO_HISTORY,
     // プラグインに渡す並びは、隠しページを除いた物（store/without-hidden.ts）
     folders: libraryWithoutHiddenOf(state).folders,
