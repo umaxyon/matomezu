@@ -22,6 +22,7 @@ import { useCatalog, useMatomezuState, useReadState } from "../../../ui/store-co
 import { useUserSetting } from "../../../ui/view-hooks"
 import { ActionButton, controlClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { useScreenRef } from "../stand/anchors"
 import { OneLineText } from "../text/OneLineText"
 import { TextField } from "../text/TextField"
 import { IconButton } from "../utils/IconButton"
@@ -69,6 +70,7 @@ import { RowPressOf } from "./RowPress"
 import { usePickRows } from "./RowTable"
 import { followedAt, openedKeyOf, revealedOf } from "./reveal-opened"
 import { SettingsClearConfirm } from "./SettingsClearConfirm"
+import { LIBRARY_SCREEN } from "./screen"
 import { type FoundRow, NO_SEARCH, searchWord } from "./search"
 import { SHOW_UNREADABLE_FOLDER } from "./show-unreadable"
 import {
@@ -136,6 +138,8 @@ export function LibraryView({ className }: { className?: string } = {}) {
   // 根の要素: 焦点のある行が消えたとき、ここへ焦点を置き直す（書庫のキーが効き続けるように）
   const root = useRef<HTMLDivElement>(null)
   useKeepFocusIn(root)
+  // 書庫の画面を名乗る（コントロールセンターの中に描いても、囲んだ所は書庫のスクリーンの物）
+  const screenRef = useScreenRef({ kind: "screen", id: LIBRARY_SCREEN.id }, kit.name("library-view"))
   const t = useMessages(kit)
   const nameOf = useNameOf()
   const read = useReadState()
@@ -333,6 +337,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
   // 参照エントリを置くために選んでいる間は、上に選んでいる間の帯を出す（帯の中の焦点にも書庫のキーが効くよう、帯ごと書庫の範囲に入れる）
   return (
     <div
+      ref={screenRef}
       className={className === undefined ? styles.chooser : `${styles.chooser} ${className}`}
       data-key-scope={LIBRARY_SCOPE}
     >

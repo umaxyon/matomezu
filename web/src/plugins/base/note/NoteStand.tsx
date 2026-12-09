@@ -41,7 +41,7 @@ import type { Workroom } from "../participant"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { useAdminRoom, useWorkroomRows } from "../participant/hooks"
 import { NO_OCCUPANT } from "../participant/rows"
-import { AnchorFocus, Stand, StandAt, useAnchoredRecords } from "../stand/anchors"
+import { AnchorFocus, Stand, StandAt } from "../stand/anchors"
 import { EmojiText } from "../text/EmojiText"
 import { inTextAssist } from "../text/text-target"
 import { lastAnchor } from "../utils/anchors"
@@ -86,7 +86,7 @@ import form from "./NoteForm.module.css"
 import styles from "./NoteStand.module.css"
 import { AdminNoteButtons, NoteTabs, QuickPerformButtons, useQuickActions } from "./QuickTabs"
 import { RecipientLine } from "./Recipient"
-import { useRunOnNote, useScreenRecord } from "./screen-note"
+import { useNotedRecordsHere, useRunOnNote, useScreenRecord } from "./screen-note"
 
 const FACE = 20 // 送り先の行の鳥の顔の大きさ
 
@@ -120,7 +120,7 @@ function PageStand({ stand, page: on }: { stand: NoteStandState; page: string })
 function RecordStand({ stand, on }: { stand: NoteStandState; on: RecordOn }) {
   const notes = useRecordAnnotationsOf(on.subject, on.record, NOTE.id)
   const current = useStandsHere()
-  const anchored = useAnchoredRecords().some(r => r.subject === on.subject && r.id === on.record)
+  const anchored = useNotedRecordsHere().some(r => r.subject === on.subject && r.id === on.record)
   const here = anchored && current
   const note = notes.find(n => n.id === stand.note)
   useGone(here && !isNewNote(stand) && !note)

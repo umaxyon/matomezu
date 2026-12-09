@@ -30,8 +30,12 @@
   width: min(360px, calc(100vw - 32px));
   padding: 14px var(--dialog-gutter) 16px;
 }
+/* 中身: 画面区画として測れるよう箱を持つ（並べ方は .body と同じ） */
 .content {
-  display: contents;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
 }
 /* ダイアログのレイヤー（鳥の道具・スタンドなど）: 窓全体に重ね、スタンドがダイアログの外へはみ出せるようにする。押すのは中の物だけが受ける */
 .layers {

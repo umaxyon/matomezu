@@ -14,7 +14,7 @@ import { dialogToolAt } from "../../../store/picker"
 import { useInDialogView } from "../../../ui/dialog-view-scope"
 import { Slot } from "../../../ui/Slot"
 import { useCatalog, useMatomezuState } from "../../../ui/store-context"
-import { AnchorsProvider } from "../stand/anchors"
+import { AnchorsProvider, useScreenRef } from "../stand/anchors"
 import { EmojiText } from "../text/EmojiText"
 import styles from "./Dialog.module.css"
 import { DIALOG_LAYERS } from "./slots"
@@ -140,7 +140,7 @@ export function Dialog({
           {actions && <div className={styles.headActions}>{actions}</div>}
         </div>
         <AnchorsProvider place={{ stage, screen }} frame={bodyRef}>
-          <div className={styles.content}>{children}</div>
+          <DialogContent>{children}</DialogContent>
           {toolAt !== null && (
             <div className={styles.layers}>
               <Slot name={DIALOG_LAYERS} props={{}} />
@@ -149,5 +149,16 @@ export function Dialog({
         </AnchorsProvider>
       </div>
     </dialog>
+  )
+}
+
+// ダイアログの中身: 開いているダイアログの定義の画面を名乗る一番外の画面区画（囲んだ所を鳥レンジで持つ）
+function DialogContent({ children }: { children: ReactNode }) {
+  const id = useMatomezuState(s => s.dialog?.id ?? "")
+  const screenRef = useScreenRef({ kind: "dialog", id })
+  return (
+    <div className={styles.content} ref={id === "" ? undefined : screenRef}>
+      {children}
+    </div>
   )
 }

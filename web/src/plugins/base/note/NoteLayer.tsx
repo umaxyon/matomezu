@@ -23,7 +23,7 @@ import { AtCorner, useAtCornerBubble } from "../corner-status/corner"
 import { kit } from "../kit"
 import { useAnchorName } from "../label/anchor-name"
 import { Ask, type AskItem } from "../stand/Ask"
-import { NOT_AWAY, StandAt, useAnchoredRecords, useStandAway, useStandFacing } from "../stand/anchors"
+import { NOT_AWAY, StandAt, useStandAway, useStandFacing } from "../stand/anchors"
 import { StandPointer } from "../stand/StandPointer"
 import { facingY } from "../stand/stand-place"
 import { EmojiText } from "../text/EmojiText"
@@ -41,6 +41,7 @@ import { FOLDED_NOTE_STATUS_ID, READ_NOTE_STATUS_ID } from "./ids"
 import styles from "./NoteLayer.module.css"
 import { NoteStand } from "./NoteStand"
 import { RecipientFace } from "./Recipient"
+import { useNotedRecordsHere } from "./screen-note"
 
 const BUBBLE_CHARS = 20 // 吹き出しに出す、文の始めの字数
 const POINTER = 24 // マークポインタの丸の大きさ（マークと同じ）
@@ -52,7 +53,7 @@ const TAIL_H = 16
 
 export function NoteLayer() {
   const notes = useAnnotationsOf(NOTE.id)
-  const records = useAnchoredRecords()
+  const records = useNotedRecordsHere()
   return (
     <>
       <NoteStand />
