@@ -82,7 +82,12 @@ const LIBRARY_AREA_WIDGET = defineWidget({
   id: LIBRARY_AREA,
   slots: [CONTENT_AREAS],
   contextMenus: [...LIBRARY_CONTEXT_MENUS],
-  [CONTENT_AREA_TILE]: { title: kit.message("Library"), icon: <LibraryIcon />, command: LIBRARY_AREA_SHOW.id },
+  [CONTENT_AREA_TILE]: {
+    title: kit.message("Library"),
+    icon: <LibraryIcon />,
+    footer: WORKROOM_FOOTER,
+    command: LIBRARY_AREA_SHOW.id,
+  },
   view: LibraryArea,
 })
 
