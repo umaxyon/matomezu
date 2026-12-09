@@ -1,5 +1,6 @@
 // アノテーション: ページの中の物に結び付き、ページのデータとは別に残る物（種類は core/def/annotation.ts）。ページごとに並びで持つ。
-// 結び付く物は、そのページの中の id を持つ物か、ページのタイプが名乗ったフィールドのスパン（core/text-span.ts）。ページそのものは含まず、ほかのページの物には結び付かない。
+// 結び付く物は、そのページの中の id を持つ物か、ページのタイプが名乗ったフィールドのスパン（core/text-span.ts）。ページそのものは含まず、ほかのページの物には結び付かない
+// （鳥レンジはレコードのアノテーションだけ: core/record-annotation.ts）。
 // 結び付く物が全部無くなったアノテーションは残らない（スパンは、フィールドの文字列が変わると写し、字が全部消えたら無くなる）。
 // 種類の期限（expiresAt）の過ぎたアノテーションも残らない（消すのは常駐で、画面はそれまで出さない）
 import { z } from "zod"
@@ -13,8 +14,48 @@ import { type Settings, userSetting } from "./settings"
 import { followSpan, GONE, spanFits, type TextSpan, TextSpanSchema, textChanges } from "./text-span"
 import { type Warning, warning } from "./warnings"
 
-// 結び付く物 1 つ: ページの中の物の id か、スパン
-export const AnchorSchema = z.union([z.string().min(1), TextSpanSchema])
+// 鳥レンジ表示対象が無いときの値（何も見せていない画面）
+export const NO_CONTENT = "none"
+
+// 鳥レンジ表示対象の種類のうち、レコードでない物の言葉（レコードは、その対象の定義の id）。データに残り AI にも見えるので変えない。
+// folder は役が folder の物とシステムフォルダ（書庫ホーム・ゴミ箱など）。item はページの中の物（アイテム・節・ディレクトリの行）で、id はページの中でしか重ならないので、ページの id も持つ。message は承認待ちの AI 間メッセージ（レコードでない）
+export const SHOWN_KINDS = {
+  book: "book",
+  page: "page",
+  binder: "binder",
+  folder: "folder",
+  item: "item",
+  message: "message",
+} as const
+
+// 鳥レンジ表示対象: 画面が見せている物の種類と id（item ならページの id page も）
+export const ShownSchema = z
+  .strictObject({ kind: z.string().min(1), id: z.string().min(1), page: z.string().min(1).optional() })
+  .refine(s => (s.kind === SHOWN_KINDS.item) === (s.page !== undefined))
+export type Shown = z.output<typeof ShownSchema>
+
+// 割合を足したときの丸めの誤差に許す幅
+const RATIO_SLACK = 1e-9
+
+// 割合（0〜1）
+const RatioSchema = z.number().min(0).max(1)
+
+// 鳥レンジ: 画面区画の中を鳥の道具で囲んだ所。regions は画面区画の名前の並び（外から内）、x・y・w・h は一番内の画面区画の中の割合（左上と大きさ）、
+// content は囲んだときにその画面が見せていた鳥レンジ表示対象（何も見せていない画面は NO_CONTENT）。結び付けられるのは、対象の定義が annotations.ranges で受けたレコードだけ（ページには付かない）
+export const BirdRangeSchema = z
+  .strictObject({
+    regions: z.tuple([z.string().min(1)], z.string().min(1)),
+    x: RatioSchema,
+    y: RatioSchema,
+    w: RatioSchema,
+    h: RatioSchema,
+    content: z.union([ShownSchema, z.literal(NO_CONTENT)]),
+  })
+  .refine(r => r.x + r.w <= 1 + RATIO_SLACK && r.y + r.h <= 1 + RATIO_SLACK)
+export type BirdRange = z.output<typeof BirdRangeSchema>
+
+// 結び付く物 1 つ: ページの中の物の id か、スパンか、鳥レンジ
+export const AnchorSchema = z.union([z.string().min(1), TextSpanSchema, BirdRangeSchema])
 export type Anchor = z.output<typeof AnchorSchema>
 
 const AnnotationSchema = z.object({
@@ -28,8 +69,14 @@ export type Annotation = z.output<typeof AnnotationSchema>
 // 結び付く物の並び（1 つ以上）
 export type Anchors = Annotation["anchors"]
 
-// 結び付く物 anchor が、ページの中の物の id か（でなければスパン）
+// 結び付く物 anchor が、ページの中の物の id か
 export const isIdAnchor = (anchor: Anchor): anchor is string => typeof anchor === "string"
+
+// 結び付く物 anchor が、鳥レンジか
+export const isRangeAnchor = (anchor: Anchor): anchor is BirdRange => typeof anchor === "object" && "regions" in anchor
+
+// 結び付く物 anchor が、スパンか
+export const isSpanAnchor = (anchor: Anchor): anchor is TextSpan => typeof anchor === "object" && "field" in anchor
 
 // 結び付く物が 1 つも無いときの値
 export const NO_ANCHORS = "none"
@@ -91,6 +138,8 @@ export function prune(annotations: readonly Annotation[], before: ItemPage, page
   }
   const follow = (anchor: Anchor): Anchor | typeof DROPPED => {
     if (isIdAnchor(anchor)) return ids.has(anchor) ? anchor : DROPPED
+    // 鳥レンジはページに付かない（付いていれば外す）
+    if (!isSpanAnchor(anchor)) return DROPPED
     const span = followSpan(anchor, changesOf(anchor.field))
     return span === GONE ? DROPPED : span
   }
@@ -113,6 +162,7 @@ const spanAllowed = (catalog: CoreCatalog, type: string, field: string): boolean
 // 結び付く物 anchor が、ページ page（ids はその中の物の id）の中に在るか
 function anchorFits(catalog: CoreCatalog, page: ItemPage, ids: ReadonlySet<string>, anchor: Anchor): boolean {
   if (isIdAnchor(anchor)) return ids.has(anchor)
+  if (!isSpanAnchor(anchor)) return false
   return spanAllowed(catalog, page.type, anchor.field) && spanFits(anchor, textField(page, anchor.field))
 }
 
@@ -186,12 +236,12 @@ export function annotationsForAi(
   })
 }
 
-// AI に見せる結び付く物: id か、その字 quote を添えたスパン
-type AiAnchor = string | (TextSpan & { quote: string })
+// AI に見せる結び付く物: id か、その字 quote を添えたスパン（ページに付いた鳥レンジは決まりを守らない物で、そのまま見せる）
+type AiAnchor = string | (TextSpan & { quote: string }) | BirdRange
 
 // AI に見せる結び付く物 anchor（スパンなら、ページ page のその字を quote に添える）
 function quoted(page: ItemPage, anchor: Anchor): AiAnchor {
-  if (isIdAnchor(anchor)) return anchor
+  if (isIdAnchor(anchor) || !isSpanAnchor(anchor)) return anchor
   // 読み戻した形の合わない物は、そのまま見せる
   if (!TextSpanSchema.safeParse(anchor).success) return anchor as unknown as AiAnchor
   return { ...anchor, quote: textField(page, anchor.field).slice(anchor.start, anchor.end) }

@@ -3,7 +3,7 @@
 import { NO_RECORD, NO_STATE } from "../../../plugin-api"
 import { NO_KIND, NO_KIND_VIEW, useKindView, usePluginState, useRecord } from "../../../plugin-api/ui"
 import { useWorkroomRows } from "../../base/ui"
-import { PICKED, type Picked, WORKROOM_KIND } from "../control-center"
+import { PICKED, type Picked, WORKROOM_SUBJECT } from "../control-center"
 import { kit } from "../kit"
 import { pickedRow } from "../participants/rows"
 import { PICKED_DETAIL } from "../slots"
@@ -13,16 +13,16 @@ export function WorkroomFooter() {
   const chosen = usePluginState(kit, PICKED)
   const rows = useWorkroomRows()
   const pickedOf = (kind: string) => (chosen !== NO_STATE && chosen.kind === kind ? chosen.id : NO_STATE)
-  const picked = pickedRow(rows, pickedOf(WORKROOM_KIND))
+  const picked = pickedRow(rows, pickedOf(WORKROOM_SUBJECT))
   const detail = useOtherPicked(chosen)
   return <WorkroomView row={picked} detail={detail} />
 }
 
 // ワークルームのほかの種類を選んでいれば、その物。そのレコードが在り、その種類を名乗るウィジェットがスロット picked-detail に在るときだけ（無ければ選んでいないのと同じ）
 function useOtherPicked(chosen: Picked | typeof NO_STATE): Picked | undefined {
-  const other = chosen !== NO_STATE && chosen.kind !== WORKROOM_KIND ? chosen : undefined
+  const other = chosen !== NO_STATE && chosen.kind !== WORKROOM_SUBJECT ? chosen : undefined
   // 種類が無いときも、フックを同じ順で呼ぶため、在る種類（ワークルーム）を空の id で問う
-  const record = useRecord((other?.kind ?? WORKROOM_KIND) as Parameters<typeof useRecord>[0], other?.id ?? "")
+  const record = useRecord((other?.kind ?? WORKROOM_SUBJECT) as Parameters<typeof useRecord>[0], other?.id ?? "")
   const view = useKindView(PICKED_DETAIL, other ? other.kind : NO_KIND)
   return other && record !== NO_RECORD && view !== NO_KIND_VIEW ? other : undefined
 }

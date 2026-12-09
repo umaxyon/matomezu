@@ -45,7 +45,6 @@ import {
   LibraryRemoveDialog,
   LibraryRenameDialog,
   PAGE_PLACE,
-  SHOWN_ROWS_COMMANDS_CHECK,
   SYSTEM_FOLDER_VIEW_CHECK,
   UNREADABLE_NOTICE,
 } from "./library/ui"
@@ -329,13 +328,16 @@ export {
   NOT_AWAY,
   NOT_IN_BOX,
   type Revealable,
+  ScreenRegion,
   Stand,
   type StandAway,
   type StandSide,
   useAnchorRef,
   useAnchorShapeRef,
+  useAnchorsScroll,
   useAnchorTextRef,
   useRevealable,
+  useScreenRegionRef,
   useStandAway,
 } from "./stand/ui"
 export { usePlacesOnRelease } from "./toolbox/ui"
@@ -594,7 +596,7 @@ export const BASE_UI = definePluginUi(BASE, {
     PLUGINS_CATEGORY,
   ],
   contextMenuRows: PAGE_CONTEXT_MENU_ROWS,
-  checks: [RECORD_OPENER_CHECK, SYSTEM_FOLDER_VIEW_CHECK, SHOWN_ROWS_COMMANDS_CHECK],
+  checks: [RECORD_OPENER_CHECK, SYSTEM_FOLDER_VIEW_CHECK],
   commandIcons: {
     ...STAGE_ICONS,
     ...ZOOM_ICONS,
@@ -635,6 +637,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:stage-body": Record<string, never>
     "@matomezu/base:book-layers": Record<string, never>
     "@matomezu/base:screen-layers": Record<string, never> // 道具を使うスクリーンの中身に重ねるレイヤー
+    "@matomezu/base:dialog-layers": Record<string, never> // ダイアログの中身に重ねるレイヤー
     "@matomezu/base:sheet-layers": PrintSheetProps // 印刷区画 1 つの中のレイヤー
     "@matomezu/base:stage-bottom": Record<string, never>
     "@matomezu/base:stage-bottom-left": Record<string, never>

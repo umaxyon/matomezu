@@ -1,6 +1,7 @@
 // ステージの見た目: ブックの中身を描く枠とレイヤー（紙の面・印刷区画の区切り・プレゼンテーションのビュー・参照エントリの指す先・スタンド）、閉じるボタン、ステージのコマンドのアイコン
 import { defineWidget } from "../../../ui/layout"
 import { CORNER_STATUSES } from "../corner-status/corner"
+import { DIALOG_LAYERS } from "../dialog-host/slots"
 import { kit } from "../kit"
 import { REFERENCE_CONTEXT } from "../page-tabs"
 import { SHEET_LAYERS } from "../print-preview/slots"
@@ -40,7 +41,7 @@ export const REFERENCE_LAYER = defineWidget({
 })
 export const STAND_LAYER = defineWidget({
   id: kit.name("stand-layer"),
-  slots: [BOOK_LAYERS, SCREEN_LAYERS],
+  slots: [BOOK_LAYERS, SCREEN_LAYERS, DIALOG_LAYERS],
   view: StandLayer,
 })
 export const PRINT_AREA_TOGGLE = defineWidget({

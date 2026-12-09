@@ -13,6 +13,7 @@ import (
 	"reflect"
 	"slices"
 
+	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/plugin"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
@@ -98,8 +99,9 @@ func (h *Hub) unmetIfOff(bundles []*plugin.Bundle, ids []string) (map[string][]p
 	return plugin.Unsatisfied(manifests, func(id string) bool { return slices.Contains(userOff, id) || slices.Contains(ids, id) }), nil
 }
 
-// useFor は、ホストのエンジンを追加プラグイン bundles で組み直す（依存先が足りない物も無効で組む。どの物も、ビルトインプラグインと依存先だけで組めるかを先に確かめる）。
-// 利用者が有効にしたのに組めない物は、依存先が先の順に 1 つずつ有効にして見つけ、無効のまま組む（ほかの物は組む）。依存先が組めなければ、依存元は依存先が足りない物になる。
+// useFor は、ホストのエンジンを追加プラグイン bundles で組み直す（依存先が足りない物も無効で組む。有効で組む物は、ビルトインプラグインと依存先だけで組めるかを先に確かめる）。
+// 利用者が有効にしたのに組めない物は、無効のまま組む（ほかの物は組む）。依存先だけで組めない物（E326）はエンジンが名指すのでそのまま、ほかの訳のときは、
+// 依存先が先の順に 1 つずつ有効にして見つける。依存先が組めなければ、依存元は依存先が足りない物になる。
 // 返すのは依存先が足りない物とその訳と、組めない物とその訳
 func (h *Hub) useFor(bundles []*plugin.Bundle) (map[string][]plugin.Unmet, map[string]string, error) {
 	manifests := make([]plugin.Manifest, len(bundles))
@@ -120,7 +122,19 @@ func (h *Hub) useFor(bundles []*plugin.Bundle) (map[string][]plugin.Unmet, map[s
 	}
 	failed := map[string]string{}
 	unmet, err := try(nil)
+	// 依存先だけで組めない物は、ほかの物を有効にしても組めないので、1 つずつ探さずに組めない物にして組み直す（同じ物がまた名指されたら、探す方に移る）
+	for {
+		var undeclared *engine.UndeclaredError
+		if err == nil || !errors.As(err, &undeclared) || failed[undeclared.Plugin] != "" {
+			break
+		}
+		failed[undeclared.Plugin] = err.Error()
+		unmet, err = try(slices.Collect(maps.Keys(failed)))
+	}
 	if err == nil {
+		for id := range unmet {
+			delete(failed, id)
+		}
 		return unmet, failed, nil
 	}
 	userOff, offErr := h.engine.DisabledFor(h.settingsForPlugins(), all)
@@ -137,6 +151,9 @@ func (h *Hub) useFor(bundles []*plugin.Bundle) (map[string][]plugin.Unmet, map[s
 		return nil, nil, err
 	}
 	for i, id := range on {
+		if failed[id] != "" {
+			continue
+		}
 		off := append(slices.Collect(maps.Keys(failed)), on[i+1:]...)
 		if _, err := try(off); err != nil {
 			failed[id] = err.Error()

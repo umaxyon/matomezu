@@ -1,4 +1,4 @@
-// 完全に消す前の確かめに出す、消えるページを使っている所（スクラップで指しているページ）の行。使っている所は常駐が引き（インスタンスの pageUsers）、名前は画面の書庫から付ける
+// 完全に消す前の確かめに出す、消えるページを使っている所（描くのに使う形〈スクラップ・チャートなど〉を持つページ）の行。使っている所は常駐が引き（インスタンスの pageUsers）、名前は画面の書庫から付ける
 import { rowsWithin } from "../../../core/entries"
 import { type Naming, titleOf } from "../../../core/entry-titles"
 import type { Folders } from "../../../core/folders"

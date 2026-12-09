@@ -5,7 +5,7 @@ import { z } from "zod"
 import type { ItemTable } from "./catalog"
 import type { CoreCatalog } from "./core-catalog"
 import type { ConnectorData, ConnectorItemDef, ItemDef, ShapeData, ShapeItemDef } from "./def/item"
-import type { PageTypeDef } from "./def/page-type"
+import { type PageTypeDef, slideScaledOf } from "./def/page-type"
 import type { Point } from "./geom"
 import type { Page } from "./schema/page"
 
@@ -47,7 +47,7 @@ export const placedSchema = (def: ItemDef, child?: z.ZodType): z.ZodObject =>
 
 // ページのタイプ type の slide に置いた形のデータの形（タイプの slide.scaled の形は、拡大率を持つ）
 export const slideShapeSchema = (type: PageTypeDef, def: ShapeItemDef): z.ZodObject =>
-  shapeSchema(def, LOOSE_SHAPE, type.slide?.scaled?.[def.id] !== undefined)
+  shapeSchema(def, LOOSE_SHAPE, slideScaledOf(type, def.id) !== undefined)
 
 // アイテム K を置いたデータの型
 type ContentData<D> = D extends { content?: infer C }

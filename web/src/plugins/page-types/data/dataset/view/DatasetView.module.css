@@ -1,0 +1,177 @@
+/* ステージいっぱいの入れ物（中を上下・左右にスクロールする） */
+.dataset {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 16px 24px 24px;
+  background: var(--theme-paper);
+  color: var(--theme-text);
+  cursor: default;
+}
+/* 題の行 */
+.head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--dataset-line);
+}
+.tools {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+/* 列の設定・インポート・行を足す */
+.tool {
+  align-self: flex-start;
+  padding: 2px 10px;
+  border: 1px solid var(--dataset-line);
+  border-radius: 4px;
+  background: var(--theme-paper);
+  color: var(--theme-text);
+  font: inherit;
+  font-size: 0.9em;
+  cursor: pointer;
+}
+.tool:hover {
+  background: var(--dataset-head-fill);
+}
+.title {
+  margin: 0;
+  font-size: 1.05em;
+  font-weight: 600;
+}
+.empty {
+  color: var(--theme-hint);
+}
+.grid + .tool {
+  margin-top: 8px;
+}
+/* 表の格子: 線 1 本の表。列はどれも同じ幅、行はどれも 1 行の高さで、入りきらなければ格子の中でスクロールする。
+   見出しの行と行番号は残る（sticky）。罫線はセルごとに右と下に引く（collapse だと sticky のセルに線が付いてこない） */
+.grid {
+  --row-head: 48px;
+  --col: 120px;
+  --head: 40px;
+  --line: 28px;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  align-self: flex-start;
+  max-width: 100%;
+  border-top: 1px solid var(--dataset-line);
+  border-left: 1px solid var(--dataset-line);
+  scroll-padding: var(--head) 0 0 var(--row-head);
+}
+.grid table {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+.grid th,
+.grid td {
+  box-sizing: border-box;
+  padding: 0 6px;
+  border-right: 1px solid var(--dataset-line);
+  border-bottom: 1px solid var(--dataset-line);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.grid td {
+  width: var(--col);
+  min-width: var(--col);
+  max-width: var(--col);
+  height: var(--line);
+  background: var(--theme-paper);
+  cursor: cell;
+}
+.grid tbody tr:nth-child(even) td {
+  background: var(--dataset-stripe);
+}
+.grid td[data-type="number"] {
+  text-align: right;
+}
+/* 画面だけの足した行 */
+.grid tbody tr[data-added="true"] td {
+  background: color-mix(in srgb, var(--theme-accent) 8%, var(--theme-paper));
+}
+/* 決められないセル */
+.grid tbody tr td[aria-invalid="true"] {
+  background: color-mix(in srgb, var(--skin-danger) 15%, transparent);
+  box-shadow: inset 0 0 0 1px var(--skin-danger);
+}
+/* 見出しの行: 型を小さく薄く、その下に列の名前 */
+.grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: var(--head);
+  background: var(--dataset-head-fill);
+  text-align: left;
+}
+.grid thead th.corner {
+  left: 0;
+  z-index: 3;
+}
+.colHead {
+  width: var(--col);
+  min-width: var(--col);
+  max-width: var(--col);
+}
+.type {
+  display: block;
+  color: var(--theme-hint);
+  font-size: 0.75em;
+  line-height: 1.2;
+}
+.name {
+  display: block;
+}
+/* 行番号のラベル */
+.rowHead {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: var(--row-head);
+  min-width: var(--row-head);
+  background: var(--dataset-head-fill);
+  color: var(--theme-hint);
+  text-align: right;
+}
+/* 選んだセルに重ねる入力Form: 入っていなければ枠だけ。入ると地にセルの字 */
+.cell {
+  position: absolute;
+  top: calc(var(--head) + var(--at-row) * var(--line));
+  left: calc(var(--row-head) + var(--at-col) * var(--col));
+  box-sizing: border-box;
+  width: var(--col);
+  height: var(--line);
+  margin: 0;
+  padding: 0 5px;
+  border: 2px solid var(--theme-accent);
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font: inherit;
+}
+/* 入っていない間は、押すと下のセルが受ける（セルを選ぶ・ダブルクリックで入る） */
+.cell[data-entered="false"] {
+  pointer-events: none;
+}
+.cell[data-entered="true"] {
+  background: var(--theme-paper);
+  color: var(--theme-text);
+  caret-color: auto;
+}
+.cell[data-type="number"] {
+  text-align: right;
+}
+.cell[aria-invalid="true"] {
+  border-color: var(--skin-danger);
+}

@@ -1,6 +1,7 @@
 // 書庫のスクリーン（base/library/screen.ts・open-from.ts）: 開く先は置かれた所で決め、開いたら・「書庫を開く」で、空のステージを片付ける
 
 import { expect, test } from "bun:test"
+import { NO_PAGE } from "../../../web/src/core/book"
 import { NOTHING_OPENED } from "../../../web/src/core/stage"
 import { vacantStageBeside } from "../../../web/src/plugins/base/library/screen"
 import { NO_STAGE } from "../../../web/src/store/dialogs"
@@ -11,8 +12,8 @@ test("並びの値が無ければ（分けていなければ）、空のステ�
     {
       id: "book",
       stageList: [
-        { id: "s1", opened: true },
-        { id: "s2", opened: false },
+        { id: "s1", opened: true, page: "p1" },
+        { id: "s2", opened: false, page: NO_PAGE },
       ],
     },
   ]

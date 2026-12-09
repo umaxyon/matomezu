@@ -2,6 +2,7 @@
 // バインダと参照エントリを開く・変える・消すコマンドと、バインダの設定・削除のダイアログ。
 // ページを作るダイアログは、ページのタイプが自分のものにできる（dialogs.add。行うアクションは同じ page-add）
 
+import { SHOWN_KINDS } from "../../../core/annotation"
 import { findBinder, findPage, findReference, NO_BINDER, NO_PAGE } from "../../../core/book"
 import type { MessageKey } from "../../../core/catalog"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
@@ -17,6 +18,7 @@ import { siblingsOf } from "../utils/lineup"
 import { hasOpenedPage } from "../utils/opened-page"
 import { whenPerformed } from "../utils/performed"
 import { refusalMessage } from "../utils/refusal"
+import { newPageShownOf } from "../utils/shown"
 import { isAiWritten } from "./ai-written"
 import { BINDER_DUPLICATE, BINDER_REMOVE, BINDER_UPDATE } from "./binders"
 import { UNSEEN_REFERENCE } from "./book-duplicate"
@@ -36,11 +38,17 @@ declare module "../../../core/catalog" {
 
 export type { NewPageDialogArgs }
 
-export const NEW_PAGE_DIALOG = kit.defineDialogWith<NewPageDialogArgs>()({ id: "page-new" })
+export const NEW_PAGE_DIALOG = kit.defineDialogWith<NewPageDialogArgs>()({
+  id: "page-new",
+  title: "New page",
+  content: newPageShownOf,
+})
 
 // ページを消す前に確かめるダイアログ（ページ一覧の右クリックのメニューから開く）
 export const PAGE_DELETE_DIALOG = kit.defineDialogWith<{ page: string }>()({
   id: "page-delete",
+  title: "Delete page",
+  content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
   edits: a => [a.page],
 })
 
@@ -51,11 +59,15 @@ export interface BinderSettingsArgs {
 
 export const BINDER_SETTINGS_DIALOG = kit.defineDialogWith<BinderSettingsArgs>()({
   id: "binder-settings",
+  title: "Binder settings",
+  content: a => ({ kind: SHOWN_KINDS.binder, id: a.binder }),
   edits: a => [a.binder],
 })
 
 export const BINDER_DELETE_DIALOG = kit.defineDialogWith<BinderSettingsArgs>()({
   id: "binder-delete",
+  title: "Delete binder",
+  content: a => ({ kind: SHOWN_KINDS.binder, id: a.binder }),
   edits: a => [a.binder],
 })
 
@@ -69,7 +81,9 @@ export interface PageBookSettingsArgs {
 // 設定のダイアログ: ページの設定とブックの設定を、上のタブで切り替える
 export const PAGE_BOOK_SETTINGS_DIALOG = kit.defineDialogWith<PageBookSettingsArgs>()({
   id: "settings-dialog",
+  title: "Settings",
   edits: a => (a.page === undefined ? [] : [a.page]),
+  content: (a, ctx) => (a.page !== undefined ? { kind: SHOWN_KINDS.page, id: a.page } : ctx.stage),
 })
 
 // タイプ type のページを作るダイアログ（タイプが名指していなければ base のダイアログ）。

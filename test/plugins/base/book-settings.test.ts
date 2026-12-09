@@ -106,6 +106,7 @@ test("AI に見せるページの settings の形は、ページのタイプの�
     ],
     "@matomezu/html:html": ["@matomezu/base:page-paper-color"],
     "@matomezu/image:image": ["@matomezu/base:page-paper-color"],
+    "@matomezu/data:dataset": null,
     "@matomezu/markdown:markdown": ["@matomezu/base:page-theme", "@matomezu/base:page-paper-color"],
     "@matomezu/question:question": null,
     "@matomezu/release-notes:release-notes": null,

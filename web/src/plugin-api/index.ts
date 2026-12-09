@@ -4,7 +4,7 @@
 export type { Actor } from "../core/actor"
 export { isAI, isPairedHost, isUser, NO_WORKROOM, workroomOfActor } from "../core/actor"
 export type { Anchor, Anchors, Annotation, PageAnnotations } from "../core/annotation"
-export { anchorsOf, isIdAnchor, NO_ANCHORS } from "../core/annotation"
+export { anchorsOf, isIdAnchor, NO_ANCHORS, SHOWN_KINDS } from "../core/annotation"
 export { NO_ASSET_URL } from "../core/assets"
 export {
   bindersOf,
@@ -197,6 +197,7 @@ export {
 } from "../core/stage"
 export { NO_TOOL } from "../core/tools"
 export type { UnfinishedOn } from "../core/unfinished"
+export type { UsedPages } from "../core/used-pages"
 export type { WideSearchAnswer, WideSearchHit, WideSearchQuery } from "../core/wide-search"
 export type { StageView } from "../core/workspace"
 export { KEY_WAITS, NO_DENIED_BY, NO_REFUSAL_KIND, SENT_TO_HOST } from "../store/actions"

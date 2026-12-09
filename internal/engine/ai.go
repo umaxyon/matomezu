@@ -13,15 +13,16 @@ func (e *Engine) AIPlaced(book json.RawMessage) (out json.RawMessage, err error)
 
 // AIPageLook は、ページ 1 枚（ブックの中のページでも、ブックの外のページでも）の、AI に見せる描いた結果を返す（read_page の答えに足す項目の JSON のオブジェクト。
 // 形の描いた位置と大きさ placed、文字が全部は出ない物 truncated、描いた色 colors。形はエンジンが決め、ホストはそのまま足す）。
-// settings は利用者の設定（文字の色の上書きを読む）。ids が nil でなければ、その id の物だけにする（read_page で物を指したとき）
-func (e *Engine) AIPageLook(page, settings json.RawMessage, ids []string) (out json.RawMessage, err error) {
+// settings は利用者の設定（文字の色の上書きを読む）。at はページの在る所（形が描くのに使うほかのページを at.Src から引く）。ids が nil でなければ、その id の物だけにする（read_page で物を指したとき）
+func (e *Engine) AIPageLook(page, settings json.RawMessage, ids []string, at PageWhere) (out json.RawMessage, err error) {
 	defer e.lock(&err)()
 	within := ""
 	if ids != nil {
 		b, _ := json.Marshal(ids)
 		within = string(b)
 	}
-	return json.RawMessage(e.pageLook(string(page), string(settings), within)), nil
+	shown, err := e.withWhere(at, func(string) string { return e.pageLook(string(page), string(settings), within) })
+	return json.RawMessage(shown), err
 }
 
 // PageWhere は、AI に見せるページの在る所: ページを持つブックの id（ブックの外のページなら空）と、そのブックが直に在るバックヤードの行（無ければ空）と、レコードを引く口。

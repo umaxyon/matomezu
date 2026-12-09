@@ -687,9 +687,9 @@ describe("書庫を整える: 足りないシステムフォルダを足し、�
   const DOCUMENTS = "@matomezu/base:documents"
   const WORKROOMS = "@matomezu/base:workrooms"
   const SCRAP_TRAY = "@matomezu/base:scrap-tray"
-  // 足すシステムフォルダの行の id は、印の順に docs・scraps・rooms・images
+  // 足すシステムフォルダの行の id は、印の順に docs・examples・scraps・rooms・datasets・images・info
   const full = (rows: Rows, now = NOW) => {
-    const ids = ["docs", "examples", "scraps", "rooms", "images", "info"]
+    const ids = ["docs", "examples", "scraps", "rooms", "datasets", "images", "info"]
     return settleLibrary(CORE_CATALOG, rows.pages, rows.folders, {
       naming: NAMING,
       now,
@@ -719,6 +719,7 @@ describe("書庫を整える: 足りないシステムフォルダを足し、�
       { id: "examples", systemFolder: "@matomezu/base:examples" },
       { id: "scraps", systemFolder: SCRAP_TRAY },
       { id: "rooms", systemFolder: WORKROOMS },
+      { id: "datasets", systemFolder: "@matomezu/data:datasets" },
       { id: "images", systemFolder: IMAGES.id },
       { id: "info", systemFolder: "@matomezu/taskboard:project-info" },
     ])
@@ -729,6 +730,7 @@ describe("書庫を整える: 足りないシステムフォルダを足し、�
       "examples",
       "scraps",
       "rooms",
+      "datasets",
       "images",
       "info",
       "b1",
