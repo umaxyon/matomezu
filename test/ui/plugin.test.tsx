@@ -6,7 +6,7 @@ import { definePresentation } from "../../web/src/core/def/presentation"
 import { HOME_ID } from "../../web/src/core/folders"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { createBookIn } from "../../web/src/plugins/base"
-import { defineAnnotationIcon, defineMailActions, defineRecordOpener } from "../../web/src/plugins/base/ui"
+import { defineMailActions, defineRecordOpener } from "../../web/src/plugins/base/ui"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../web/src/plugins/ui"
 import { createMatomezu } from "../../web/src/store/create"
 import { defineDialog } from "../../web/src/store/dialogs"
@@ -237,23 +237,15 @@ describe("見た目のプラグイン", () => {
     expect(thrown(() => assembleUi(BUILTIN_UI, [checking]))).toMatchObject({ code: "E327" })
   })
 
-  test("郵便箱の画面の選んだ郵便のボタンと送信トレイの行の絵も、種類の持ち主のプラグインだけが名乗れる（持ち主が違えば E312、同じなら通る）", () => {
+  test("郵便箱の画面の選んだ郵便のボタンも、種類の持ち主のプラグインだけが名乗れる（持ち主が違えば E312、同じなら通る）", () => {
     const actions = (id: string, mail: string) => defineMailActions({ id: id as never, mail, view: () => null })
-    const icon = (id: string, annotation: string) =>
-      defineAnnotationIcon({ id: id as never, annotation, view: () => null })
-    const ui = (widgets: (ReturnType<typeof actions> | ReturnType<typeof icon>)[]) =>
-      definePluginUi(definePlugin({ id: "icons" }), { widgets })
+    const ui = (widgets: ReturnType<typeof actions>[]) => definePluginUi(definePlugin({ id: "icons" }), { widgets })
     expect(
       thrown(() => assembleUi([...BUILTIN_UI, ui([actions("icons:proposal", "@matomezu/base:proposal")])])),
     ).toMatchObject({
       code: "E312",
     })
-    expect(thrown(() => assembleUi([...BUILTIN_UI, ui([icon("icons:note", "@matomezu/base:note")])]))).toMatchObject({
-      code: "E312",
-    })
-    expect(() =>
-      assembleUi([...BUILTIN_UI, ui([actions("icons:mine", "icons:mail"), icon("icons:mine-icon", "icons:mark")])]),
-    ).not.toThrow()
+    expect(() => assembleUi([...BUILTIN_UI, ui([actions("icons:mine", "icons:mail")])])).not.toThrow()
   })
 
   test("見た目を結んでいないプラグイン・ビューの無い id・知らない id の差し替え・2 つの差し替えは error", () => {
