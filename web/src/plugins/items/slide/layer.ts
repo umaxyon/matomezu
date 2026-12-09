@@ -8,6 +8,7 @@ import {
   drawnRect,
   type Grip,
   isCorner,
+  type Keep,
   rectOf,
   rotationOf,
   round,
@@ -24,8 +25,13 @@ import {
   linePropsOf,
   MIN_SIZE,
   movedHandleProps,
+  NOT_PLACED_ALONG,
+  placedAlong,
+  type Reframe,
   ROTATES,
   STRAIGHT_LINE,
+  scalesText,
+  selectionRuleOf,
   squarable,
   writesText,
 } from "./slide"
@@ -92,6 +98,12 @@ export function drawnPlacement(
     return size === NO_SIZE ? null : { rect: roundRect({ x: from.x, y: from.y, ...size }), props }
   }
   const moved = Math.hypot(to.x - from.x, to.y - from.y) >= CLICK / zoom
+  // 根元から先へ引いて置くアイテム（矢印）は、引いた向きに回した枠（押しただけなら右向き）
+  const along = placedAlong(item, from, to, moved, minSizeOf(catalog, item))
+  if (along !== NOT_PLACED_ALONG) {
+    const text = writesText(item) ? { text: "" } : {}
+    return { rect: roundRect(along.rect), props: along.rotation ? { ...text, rotation: along.rotation } : text }
+  }
   if (item === LINE || item === FREE) {
     if (!moved) return null
     const dense = item === FREE ? thinned(points, THIN / zoom) : [from, to]
@@ -132,7 +144,7 @@ export function shownShapes(
     if (!live || live.item !== s.id) return s
     const props = shapeProps(s)
     const scaledSize =
-      live.withContent && writesText(s.item) && s.w
+      live.withContent && scalesText(s.item) && s.w
         ? { fontSize: scaledFontSize((props.fontSize as number | undefined) ?? DEFAULT_FONT_SIZE, live.rect.w, s.w) }
         : {}
     // 拡大率を持つ形は、中身も拡大するなら拡大率を変える（base の slideResized）
@@ -202,7 +214,7 @@ export type Drag =
       rect: Rect
       rotation: number
       points: readonly Point[] // 動かす前の点（枠の中の割合）
-      reframes: boolean // 点を動かすと枠を点に合わせ直す（線）。そうでなければ枠はそのまま（吹き出しの尾の先）
+      reframe: Reframe // 点を動かしたときの枠の出し直し（線は点に合わせ直し、吹き出しの尾の先は枠はそのまま）
       min: number
     }
   | {
@@ -215,7 +227,7 @@ export type Drag =
       grip: Grip
       min: number | Size
       withContent: boolean // 角を引くと中身も拡大する（文字枠の文字と、拡大率を持つ形の拡大率）
-      keep: "ratio" | "square" | "free" // 角を引くとき: ratio は比を保つ形（スクラップ・拡大率を持つ形）、square は楕円・長方形（Ctrl か Command で縦横をそろえられる）
+      keep: Keep // 角を引くとき: ratio は比を保つ形（スクラップ・拡大率を持つ形）、square は楕円・長方形（Ctrl か Command で縦横をそろえられる）。across は上下の辺で真ん中の線を留める（矢印）
     }
   | { kind: "rotate"; pointer: number; item: string; start: Point; center: Point; rotation: number; rect: Rect }
   | { kind: "draw"; pointer: number; item: ItemId; start: Point }
@@ -272,13 +284,15 @@ export function dragOnPress(
         grip: press.grip,
         // 拡大率を持つ形の辺は枠を変える（中身を描く大きさが一番小さい大きさより小さくならないよう、base の slideMinOf の幅と高さで止める）
         min: gripMinOf(catalog, selected, press.grip),
-        withContent: writesText(selected.item) || selected.scale !== undefined,
+        withContent: scalesText(selected.item) || selected.scale !== undefined,
         keep:
           stretchOf(catalog, selected.item) === "ratio" || selected.scale !== undefined
             ? "ratio"
-            : squarable(selected.item)
-              ? "square"
-              : "free",
+            : selectionRuleOf(selected.item).grips === "height"
+              ? "across"
+              : squarable(selected.item)
+                ? "square"
+                : "free",
       },
     }
   if (press.point !== null && selected && can.reshape && can.set)

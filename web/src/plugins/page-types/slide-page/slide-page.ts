@@ -36,7 +36,9 @@ const SLIDE_ITEMS = [
   "@matomezu/slide:slide-line",
   "@matomezu/slide:slide-ellipse",
   "@matomezu/slide:slide-rectangle",
+  "@matomezu/slide:slide-block-arrow",
   "@matomezu/scrap:shape-scrap-box",
+  "@matomezu/shape:shape-star", // 星形は、星の大きさと字の大きさを別に変えるので、中身ごとは拡大しない
 ] as const
 
 // 中身ごと拡大して描く形（シェイプとアート）。置いたときの拡大率（PLACED_SCALE）をかけて描く
@@ -49,6 +51,7 @@ const SCALED_ITEMS = [
   "@matomezu/shape:shape-trapezoid-reversed",
   "@matomezu/shape:shape-hexagon",
   "@matomezu/shape:shape-circle",
+  "@matomezu/shape:shape-number-circle",
   { capability: "@matomezu/base:art" }, // シェイプ（art の絵と、追加プラグインが base の部品で作った物。機能台帳の順）
 ] as const
 

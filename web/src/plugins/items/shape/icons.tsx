@@ -12,7 +12,11 @@ const ICON_SIZE: Record<ShapeKind, { w: number; h: number }> = {
   "trapezoid-reversed": { w: 20, h: 10 },
   hexagon: { w: 20, h: 12 },
   circle: { w: 14, h: 14 },
+  star: { w: 20, h: 19 },
+  "number-circle": { w: 18, h: 18 },
 }
+// 輪郭の中に書く字（番号の丸を、円と見分ける）
+const ICON_LABEL: Partial<Record<ShapeKind, string>> = { "number-circle": "1" }
 
 export function shapeIcon(kind: ShapeKind): ReactNode {
   const size = ICON_SIZE[kind]
@@ -21,6 +25,18 @@ export function shapeIcon(kind: ShapeKind): ReactNode {
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <g transform={`translate(${(24 - size.w) / 2} ${(24 - size.h) / 2})`}>
         <InsetOutline outline={SHAPE_RULES[kind].outline(inner, 4)} />
+        {ICON_LABEL[kind] && (
+          <text
+            x={size.w / 2}
+            y={size.h / 2}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fontSize="11"
+            fontWeight="700"
+          >
+            {ICON_LABEL[kind]}
+          </text>
+        )}
       </g>
     </svg>
   )

@@ -57,3 +57,9 @@ export function shapeTruncated(kind: ShapeKind, size: Size, turned: boolean, cap
   const need = widthFor(kind, captionFullWidth(caption))
   return { parts: ["caption"], ...(need > size[along] ? { [along]: need } : {}) }
 }
+
+// 切らないキャプション（星形）の字の大きさと行の高さ: 字の大きさ size（無ければ形の字の大きさ）に合わせて、行の高さも同じ割合で変える
+export function overflowCaptionLook(size: number | undefined): { font: number; line: number } {
+  const font = size ?? TEXT_LOOK.caption.size
+  return { font, line: (font * TEXT_LOOK.line) / TEXT_LOOK.caption.size }
+}
