@@ -113,4 +113,45 @@ test("高さを決めたダイアログの中身を囲んで付けた伝言の�
     el.scrollTop = 30
   })
   await expect.poll(async () => Math.round((await bubble.boundingBox())?.y ?? 0)).toBe(Math.round(before - 30))
+  // 囲んだ所が中身の見える所の外へ出れば、吹き出しは見出しの上に残らず、見える所の上の縁に寄って付いて行く（ほかの物の吹き出しと同じ）
+  await region.evaluate(el => {
+    el.scrollTop = el.scrollHeight
+  })
+  const seen = (await region.boundingBox())!
+  await expect.poll(async () => (await bubble.boundingBox())!.y).toBeGreaterThanOrEqual(seen.y - 1)
+})
+
+test("高さを決めないダイアログが窓より高く、ダイアログごとスクロールしても、囲んだ所の吹き出しは一緒に動く", async ({
+  page,
+}) => {
+  await joinedAiAuth()
+  await openFirstBook(page)
+  const at = await onPaper(page, 600, 400)
+  await page.mouse.click(at.x, at.y, { button: "right" })
+  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
+  const dialog = page.getByRole("dialog", { name: "設定" })
+  await expect(dialog).toBeVisible()
+  await page.setViewportSize({ width: 1280, height: 260 })
+  const scroller = await dialog.evaluateHandle(d => {
+    for (let el: Element | null = d.querySelector("[data-screen-region]"); el; el = el.parentElement)
+      if (el.scrollHeight > el.clientHeight + 20 && getComputedStyle(el).overflowY !== "visible") return el
+    return null
+  })
+  expect(await scroller.evaluate(el => el !== null)).toBe(true)
+  const head = (await dialog.getByRole("heading").boundingBox())!
+  await pickBird(page, { x: head.x + head.width + 40, y: head.y + head.height / 2 })
+  const content = (await dialog.locator("[data-screen-region]").first().boundingBox())!
+  const from = { x: content.x + content.width - 14, y: content.y + 4 }
+  await drag(page, from, { x: from.x + 8, y: from.y + 8 })
+  await expect(tellStand(page)).toBeVisible()
+  await noteText(tellStand(page)).fill("高いダイアログ")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toContainText("高いダイアログ")
+  const before = (await bubble.boundingBox())!.y
+  await scroller.evaluate(el => {
+    el!.scrollTop = 20
+  })
+  await expect.poll(async () => Math.round((await bubble.boundingBox())?.y ?? 0)).toBe(Math.round(before - 20))
 })
