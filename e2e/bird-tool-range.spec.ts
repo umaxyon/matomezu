@@ -1,0 +1,84 @@
+// 鳥の道具で物の無い所を囲むと、囲んだ所を含む画面（ダイアログ・書庫のスクリーンなど）の画面レコードに付ける伝言のスタンドが出て、
+// 付けた伝言の吹き出しは囲んだ所のそばに出る（区画の中身に対する割合で持つので、スクロールすると一緒に動く）
+import { expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { openLibraryScreen } from "./helpers/library"
+import { noteText, tellStand } from "./helpers/note"
+import { onPaper } from "./helpers/paper"
+import { storedRecords } from "./helpers/stored"
+import { picker, pickTool } from "./helpers/tool-picker"
+import { CONTROL_CENTER_URL, openFirstBook } from "./helpers/url"
+
+// 物の無い所 at で右ボタンを長押しし、右プレスメニューから鳥ツールにする
+async function pickBird(page: Page, at: { x: number; y: number }) {
+  await page.mouse.move(at.x, at.y)
+  await page.mouse.down({ button: "right" })
+  await expect(picker(page)).toBeVisible()
+  await page.mouse.up({ button: "right" })
+  await pickTool(page, "鳥ツール")
+  await expect(picker(page)).toHaveCount(0)
+}
+
+// from から to まで、押したまま動かして囲む
+async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 })
+  await page.mouse.move(to.x, to.y, { steps: 4 })
+  await page.mouse.up()
+}
+
+test("ダイアログの物の無い所を鳥ツールで囲むと、ダイアログの画面レコードに伝言が付き、吹き出しが囲んだ所のそばに出る", async ({
+  page,
+}) => {
+  await joinedAiAuth()
+  await openFirstBook(page)
+  const at = await onPaper(page, 600, 400)
+  await page.mouse.click(at.x, at.y, { button: "right" })
+  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
+  const dialog = page.getByRole("dialog", { name: "設定" })
+  await expect(dialog).toBeVisible()
+  const head = (await dialog.getByRole("heading").boundingBox())!
+  await pickBird(page, { x: head.x + head.width + 40, y: head.y + head.height / 2 })
+  const content = (await dialog.locator("[data-screen-region]").first().boundingBox())!
+  const from = { x: content.x + content.width - 14, y: content.y + 4 }
+  await drag(page, from, { x: from.x + 8, y: from.y + 8 })
+  await expect(tellStand(page)).toBeVisible()
+  await noteText(tellStand(page)).fill("ここの余白")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toContainText("ここの余白")
+  expect(Math.abs((await bubble.boundingBox())!.y - from.y)).toBeLessThan(48)
+  const records = await storedRecords<{ about: { kind: string; id: string } }>(
+    page.request,
+    "@matomezu/base:screen-record",
+  )
+  expect(records.map(r => r.about.kind)).toEqual(["dialog"])
+})
+
+test("コントロールセンターの中の書庫の物の無い所を囲むと、書庫のスクリーンの画面レコードに伝言が付き、開き直しても吹き出しが出る", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.goto(CONTROL_CENTER_URL)
+  await joinedAiAuth()
+  await openLibraryScreen(page)
+  const list = (await page.getByRole("list", { name: "書庫 の中身" }).boundingBox())!
+  const empty = { x: list.x + list.width - 30, y: list.y + list.height - 30 }
+  await pickBird(page, empty)
+  await drag(page, empty, { x: empty.x + 12, y: empty.y + 12 })
+  await expect(tellStand(page)).toBeVisible()
+  await noteText(tellStand(page)).fill("書庫のここ")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toContainText("書庫のここ")
+  const records = await storedRecords<{ about: { kind: string; id: string } }>(
+    page.request,
+    "@matomezu/base:screen-record",
+  )
+  expect(records.map(r => r.about)).toEqual([{ kind: "screen", id: "@matomezu/base:library-screen" }])
+  await page.reload()
+  await openLibraryScreen(page)
+  await expect(page.getByRole("button", { name: "伝言を開く" })).toContainText("書庫のここ")
+})
