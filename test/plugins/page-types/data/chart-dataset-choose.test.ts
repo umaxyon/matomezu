@@ -1,12 +1,10 @@
 // チャートが指すデータセットを書庫で選ぶ（base の library-page-choose が、chart-dataset-set の定義の choosesPage を読んで選ばせる）と、
-// 新しいデータセットを作るときの名前
+// 新しいデータセットを作るときの名前。選ばせる仕組みそのものは test/plugins/base/library-page-choose.test.ts
 
 import { expect, test } from "bun:test"
 import { NO_PAGE } from "../../../../web/src/core/book"
 import { recentBookScreen } from "../../../../web/src/core/window"
 import { LIBRARY_SCREEN } from "../../../../web/src/plugins/base/library"
-import { chooseLookOf, chosenBy } from "../../../../web/src/plugins/base/library/choosing"
-import { NOTHING_SHOWN } from "../../../../web/src/plugins/base/library/shown-rows"
 import { DATA } from "../../../../web/src/plugins/page-types/data/chart/data"
 import { DATASET, DATASETS } from "../../../../web/src/plugins/page-types/data/dataset"
 import { settleIn, sizedStore } from "../../../support"
@@ -16,9 +14,9 @@ const SET = "@matomezu/data:chart-dataset-set"
 const NEW = "@matomezu/data:chart-dataset-new"
 const PAGE_CHOOSE = "@matomezu/base:library-page-choose"
 
-function setup() {
+function setup({ settled = true } = {}) {
   const store = sizedStore()
-  settleIn(store)
+  if (settled) settleIn(store)
   const { state, actions } = store
   const perform = actions.perform as (id: string, args: unknown, on?: unknown) => { ok: boolean; result?: unknown }
   const command = actions.command as (at: string, id: string, ...args: unknown[]) => boolean
@@ -60,24 +58,12 @@ test("選ぶ: 書庫をデータセットのフォルダで開いて選び始め
   expect(library()).toBeUndefined()
 })
 
-test("選ぶ: choosesPage を名乗らないコマンドには書庫を開かず、引数の形が合わなければ受けない", () => {
-  const { command, chart, stage, library } = setup()
-  expect(command(stage, PAGE_CHOOSE, { command: NEW, args: { page: "p1", item: chart } })).toBe(true)
+test("データセットのフォルダが無ければ、選ぶのも新しく作るのも受けない", () => {
+  const { command, chart, stage, library } = setup({ settled: false })
+  const on = { page: "p1", item: chart }
+  expect(command(stage, PAGE_CHOOSE, { command: SET, args: on })).toBe(false)
+  expect(command(stage, NEW, { ...on, name: "データセット" })).toBe(false)
   expect(library()).toBeUndefined()
-  expect(command(stage, PAGE_CHOOSE, { command: SET })).toBe(false)
-})
-
-test("選べる行は、名乗ったタイプのページだけ（ほかのタイプのページ・フォルダは選べず、フォルダは中へ入れる）", () => {
-  const { folders, datasets, made } = setup()
-  const page = made("売上")
-  const choosing = { choose: "page" as const, pageType: DATASET.id, stage: "s1", command: SET, args: {} }
-  const typeOf = (id: string) => (id === page ? DATASET.id : id === "p1" ? "@matomezu/drawing:drawing" : undefined)
-  expect(chosenBy(folders(), choosing, page, NOTHING_SHOWN, typeOf)).toEqual({ page })
-  expect(chosenBy(folders(), choosing, "p1", NOTHING_SHOWN, typeOf)).toBeUndefined()
-  expect(chooseLookOf(folders(), choosing, datasets, NOTHING_SHOWN, typeOf)).toEqual({
-    chosen: undefined,
-    enters: true,
-  })
 })
 
 test("chart-dataset-set は、データセットでないページ・チャートでない物を受けない", () => {

@@ -38,6 +38,7 @@ export const WARNINGS = {
   W037: "added plugin: the user turned it on, but it could not be assembled, so matomezu turned it off ({reason})",
   W038: "item {item} drawn with {theme}: a color of its aiPaint cannot be computed (AI is told unknown; write the theme's colors and aiPaint with #hex, rgb(), color-mix(in srgb, …) and var())",
   W039: "action {id}: truncatedFix is written on an action whose target is not page, so it is never asked (AI is not told this action as a fix)",
+  W040: "command {id}: choosesPage names {kind} {name}, which is not in the catalog (the command is never given a chosen page)",
 } as const
 
 export type WarningCode = keyof typeof WARNINGS

@@ -67,7 +67,7 @@ export type PluginParts = { readonly [K in Part]?: readonly PartDefTable[K][] } 
   languages?: readonly LanguagePackDef[] // 持ち込む言語（kit.defineLanguagePack。ほかのプラグインの文言の訳も持てる）
   keys?: readonly KeyDef[] // 既定のキーバインド（kit.defineKey。結べるのは自分のコマンドだけ。store/keys.ts）
   tokens?: readonly TokenDef[] // プラグインが持つテーマキー（そのプラグインのいくつものアイテムが共に使う。一つのアイテムだけが使うものはアイテムに書く）
-  checks?: readonly CatalogCheckDef[] // 台帳アセンブルのときの確かめ（ビルトインプラグインだけ。追加プラグインは definePlugin の型と台帳アセンブル E308 で止める）
+  checks?: readonly PluginsCheckDef[] // 台帳アセンブルのときの確かめ（ビルトインプラグインだけ。追加プラグインは definePlugin の型と台帳アセンブル E308 で止める）
 } & MediatedPluginParts // プラグインをまたぐ決まりの並び（core/mediator/table.ts。ビルトインプラグインだけの物は、definePlugin の型と台帳アセンブルで止める）
 
 // プラグインが持つ定義の、定義の種類でもまたぐ決まり（core/mediator）でもない並び（並びを足したら、ここかメディエーターの並びに書かないと型の error になる）
@@ -118,6 +118,10 @@ export const PLAIN_STORE_FIELDS = {
   readonly libraryAppearances: { readonly [F in OwnFields<LibraryAppearanceDef, LibraryAppearanceExtras>]: true }
   readonly keys: { readonly [F in OwnFields<KeyDef, KeyExtras>]: true }
 }
+
+// 台帳アセンブルのときの確かめ: 組み立てた中核の台帳 catalog と、組み込むプラグインの並び plugins（中核の台帳に無い物。コマンドなど）を見る。
+// 中核の台帳だけを見る確かめ（CatalogCheckDef）もこの形で書ける
+export type PluginsCheckDef = (catalog: CoreCatalog, plugins: readonly Plugin[]) => readonly (Problem | Warning)[]
 
 export type Plugin = PluginParts & {
   id: string // npm のパッケージ名。足す物の id は、どれも「この id:名前」（pluginKit が頭を付ける。core/names.ts）
@@ -339,7 +343,7 @@ export function assemble(
     new Set(plugins.filter(isDisabled).map(p => p.id)),
   )
   // コマンドの名前も文言の表から引く。ビルトインプラグインの台帳アセンブルのときの確かめもかける（warning は store 台帳に残す）
-  const checked = plugins.filter(isBuiltin).flatMap(p => (p.checks ?? []).flatMap(check => check(catalog)))
+  const checked = plugins.filter(isBuiltin).flatMap(p => (p.checks ?? []).flatMap(check => check(catalog, plugins)))
   const untitled = [
     ...commands
       .filter(c => !catalog.messages.has(c.title))

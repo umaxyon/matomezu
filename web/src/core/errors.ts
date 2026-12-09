@@ -192,6 +192,7 @@ export const ERRORS = {
   E336: "plugin {plugin}: only built-in plugins may name the right-press buttons as arrangeable ({id})",
   E337: "plugin {plugin}: only built-in plugins may have actions that put back a step of the history (restores, {id})",
   E338: "subject {subject}: boundRecords returned a record of the wrong shape",
+  E339: "command {id}: choosesPage is written on a command called from a screen (only a command called from a stage is given a chosen page)",
 
   E401: "the server could not give the data: {status}",
   E402: "the server does not know this browser (run matomezu open in a terminal)",

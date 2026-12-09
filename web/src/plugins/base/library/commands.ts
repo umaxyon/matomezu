@@ -262,11 +262,8 @@ const chosenIn = (ctx: ScreenCommandContext, choosing: Choosing, named?: Named) 
 
 // 選んだ物 chosen を使う: 参照エントリを置くか（placeChosen）、ページを選んで始めたコマンドに渡す（runChosen）
 function applyChosen(ctx: ScreenCommandContext, a: CommandActions, choosing: Choosing, chosen: Chosen): void {
-  if ("page" in chosen) {
-    if (choosing.choose === "page") runChosen(ctx, a, choosing, chosen.page)
-    return
-  }
-  placeChosen(ctx, a, choosing, chosen)
+  if ("page" in chosen) runChosen(ctx, a, chosen.choosing, chosen.page)
+  else placeChosen(ctx, a, choosing, chosen)
 }
 
 // 書庫で選んでいる間の開く: 選べる行は、選んで使う（applyChosen）。中へ入れる行（chooseLookOf）は中身の一覧で中へ入る（窓には開かない）。ほかの行は何もしない

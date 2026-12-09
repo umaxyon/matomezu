@@ -311,6 +311,12 @@ export const windowDefsOf = (a: CommandActions): Defs => givenDefs.get(a) ?? fai
 // コマンドに渡した文脈ごとの、同じ場所でほかのコマンド id を引数 arg で今押せるかを問う口（プラグイン API には出さない。base のコマンドが下の口で読む）
 export const givenEnabled = new WeakMap<ScreenCommandContext, (id: string, arg: unknown) => boolean>()
 
+// コマンドに渡した文脈ごとの、窓の機能台帳と行う人（windowDefsOf と同じ物。accepts・when から読むため。プラグイン API には出さない。base のコマンドが下の口で読む）
+export const givenContextDefs = new WeakMap<ScreenCommandContext, Defs>()
+
+// コマンドが受け取った文脈 ctx の、窓の機能台帳と行う人（store がコマンドに渡した文脈だけが持つ）
+export const contextDefsOf = (ctx: ScreenCommandContext): Defs => givenContextDefs.get(ctx) ?? fail("E116")
+
 // コマンドが受け取った文脈 ctx の場所で、ほかのコマンドを今押せるかを問う口（store がコマンドに渡した文脈だけが持つ）
 export const enabledHereOf = (ctx: ScreenCommandContext): ((id: string, arg: unknown) => boolean) =>
   givenEnabled.get(ctx) ?? fail("E116")
