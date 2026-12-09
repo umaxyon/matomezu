@@ -141,9 +141,9 @@ export const TextFrameProps = z.strictObject({
 
 // 吹き出しの尾の先（本体の枠に対する割合。枠の外も書ける）の既定: 本体の左下の少し外
 export const CALLOUT_TAIL = { x: 0.15, y: 1.6 } as const
-// 尾の先を書ける範囲（割合）
-const TAIL_MIN = -2
-const TAIL_MAX = 3
+// 尾の先を書ける範囲（割合）。つまみで引くときは HANDLE_RANGE で止め、尾を固定して本体が動いたときは紙の点に残すので、項目は広く受ける
+const HANDLE_RANGE = { min: -2, max: 3 } as const
+const TAIL_RANGE = { min: -1000, max: 1000 } as const
 
 export const CalloutProps = z.strictObject({
   text: bodyText(),
@@ -153,10 +153,13 @@ export const CalloutProps = z.strictObject({
   form: z.enum(TEXT_BOX_FORMS).optional().describe("The body's outline. Without it, rounded"),
   ...FIGURE_PAINT,
   tail: z
-    .strictObject({ x: z.number().min(TAIL_MIN).max(TAIL_MAX), y: z.number().min(TAIL_MIN).max(TAIL_MAX) })
+    .strictObject({
+      x: z.number().min(TAIL_RANGE.min).max(TAIL_RANGE.max),
+      y: z.number().min(TAIL_RANGE.min).max(TAIL_RANGE.max),
+    })
     .optional()
     .describe(
-      `The tail's tip, as a fraction of the frame (the body); outside the frame, as the tail points out of the body from its nearest side. Inside the frame, no tail. Without it, ${CALLOUT_TAIL.x}, ${CALLOUT_TAIL.y}. With tailFixed, moving, resizing or turning the body rewrites it so the tip stays at the same place on the paper (kept within ${TAIL_MIN} to ${TAIL_MAX})`,
+      `The tail's tip, as a fraction of the frame (the body); outside the frame, as the tail points out of the body from its nearest side. Inside the frame, no tail. Keep it within ${HANDLE_RANGE.min} to ${HANDLE_RANGE.max} (the handle stops there). Without it, ${CALLOUT_TAIL.x}, ${CALLOUT_TAIL.y}. With tailFixed, moving, resizing or turning the body rewrites it so the tip stays at the same place on the paper, even beyond that`,
     ),
   tailFixed: z
     .boolean()
@@ -374,14 +377,15 @@ const lineHandles = (kind: string): HandlePointRule => ({
   moved: points => movedLineProps(kind, points),
   reframes: true,
 })
-// 尾の先は書ける範囲に収める
-const keepTail = (n: number) => Math.round(Math.min(Math.max(n, TAIL_MIN), TAIL_MAX) * 1000) / 1000
+// 尾の先を範囲 range に収める
+const keepTail = (n: number, range: { min: number; max: number }) =>
+  Math.round(Math.min(Math.max(n, range.min), range.max) * 1000) / 1000
 const HANDLE_POINT_RULES: Readonly<Record<string, HandlePointRule>> = {
   [FREE_LINE.id]: lineHandles(FREE_LINE.id),
   [STRAIGHT_LINE.id]: lineHandles(STRAIGHT_LINE.id),
   [CALLOUT.id]: {
     of: props => [tailOf(props)],
-    moved: ([tip = CALLOUT_TAIL]) => ({ tail: { x: keepTail(tip.x), y: keepTail(tip.y) } }),
+    moved: ([tip = CALLOUT_TAIL]) => ({ tail: { x: keepTail(tip.x, HANDLE_RANGE), y: keepTail(tip.y, HANDLE_RANGE) } }),
     reframes: false,
   },
 }
@@ -401,7 +405,7 @@ export interface PaperFrame {
   rotation: number
 }
 // 枠が変わったとき（動かす・大きさを変える・回す・字で大きさが変わる）に、同じ書き込みで直す項目の表（before・after は変わる前と後の項目）。
-// 吹き出しは、尾の先を紙に固定しているとき、先の紙の上の点を残す（書ける範囲に収める。同じ書き込みで先を書いたときは、書いたまま）
+// 吹き出しは、尾の先を紙に固定しているとき、先の紙の上の点を残す（つまみの範囲を越えてもよい。同じ書き込みで先を書いたときは、書いたまま）
 type FrameFollowRule = (
   before: Readonly<Record<string, unknown>>,
   after: Readonly<Record<string, unknown>>,
@@ -416,7 +420,7 @@ const FRAME_FOLLOW_RULES: Readonly<Record<string, FrameFollowRule>> = {
     const [onPaper] = pointsOnPaper(from.rect, from.rotation, [tail])
     if (!onPaper) return null
     const tip = fractionIn(to.rect, to.rotation, onPaper)
-    return { tail: { x: keepTail(tip.x), y: keepTail(tip.y) } }
+    return { tail: { x: keepTail(tip.x, TAIL_RANGE), y: keepTail(tip.y, TAIL_RANGE) } }
   },
 }
 export const followsFrame = (kind: string): boolean => kind in FRAME_FOLLOW_RULES
