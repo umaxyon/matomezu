@@ -344,6 +344,22 @@ func TestGoOnNudgeIsGivenOncePerWork(t *testing.T) {
 	if got := branch(); !strings.Contains(got, merge) {
 		t.Fatalf("no merge nudge after the nudge to go on: %s", got)
 	}
+	// 前の作業に戻っても、促し直さない
+	var first string
+	for id, r := range recordsOf(t, s.URL, "@matomezu/taskboard:ticket") {
+		if r["name"] == "鳥" {
+			first = id
+		}
+	}
+	for _, args := range []string{`{"assignees":[]}`, `{"assignees":["ひよこ"],"makeCurrent":true}`} {
+		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-update","args":`+args+`,"on":{"record":"`+first+`"}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("ticket-update %s = %d %s", args, code, got)
+		}
+	}
+	lines()
+	if got := due(); got != "" {
+		t.Fatalf("nudged again after coming back to a work: %s", got)
+	}
 }
 
 // 作業が替わった知らせは、窓の利用者が替えたときは利用者の頼みの印を付け、管理者でない AI が替えたときは付けない（窓でなく常駐が利用者として行った物にも付けない。TestHostMessageWakesTheAssignedAI）

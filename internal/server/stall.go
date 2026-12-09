@@ -32,8 +32,9 @@ type stallNote struct {
 	askingTools map[string]bool
 	// mergeNudged は、マージを催促した作業のレコードとブランチの先頭のコミット（同じ物には催促し直さない。作業が替わるか先頭が進めば、また催促する）
 	mergeNudged mergeNudge
-	// goOnNudged は、今の作業を続けるよう促した作業のレコード（同じ作業には促し直さない）
-	goOnNudged engine.WorkKey
+	// goOnNudged は、今の作業を続けるよう促した作業のレコード（同じ作業には促し直さない。作業が替わって戻っても）。
+	// askingTools と同じく、変えるときは写してから足す
+	goOnNudged map[engine.WorkKey]bool
 }
 
 // mergeNudge は、マージを催促した先: 作業のレコードとブランチの先頭のコミット
@@ -150,7 +151,7 @@ func (h *Hub) mergeNudgeLocked(p string, b turnBranch) error {
 	if err != nil {
 		return err
 	}
-	if goOn && started != nil && st.goOnNudged != *started {
+	if goOn && started != nil && !st.goOnNudged[*started] {
 		return nil
 	}
 	nudge, notice, plugin, work, err := h.engine.WorkroomMergeNudge(room, facts, b.BranchFacts, hubSource{h})
@@ -180,10 +181,14 @@ func (h *Hub) goOnNudgeLocked(p string) (string, error) {
 		return "", err
 	}
 	st := h.stalls[p]
-	if st.goOnNudged == *work {
+	if st.goOnNudged[*work] {
 		return "", nil
 	}
-	st.goOnNudged = *work
+	nudged := map[engine.WorkKey]bool{*work: true}
+	for k := range st.goOnNudged {
+		nudged[k] = true
+	}
+	st.goOnNudged = nudged
 	st.noticed = true
 	h.setStallLocked(p, st)
 	return pluginHostLine(plugin, notice), nil
