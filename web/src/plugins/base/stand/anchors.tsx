@@ -27,13 +27,21 @@ import {
   useSyncExternalStore,
 } from "react"
 import { createPortal } from "react-dom"
-import { type Anchor, isIdAnchor, isSpanAnchor, textField } from "../../../core/annotation"
+import {
+  type Anchor,
+  type BirdRange,
+  isIdAnchor,
+  isRangeAnchor,
+  isSpanAnchor,
+  textField,
+} from "../../../core/annotation"
 import type { Point, Rect, Size } from "../../../core/geom"
 import type { AnnotatedRecord } from "../../../core/record-annotation"
 import { NO_PAGE, NO_STAGE } from "../../../core/stage"
 import { GONE, type TextSpan } from "../../../core/text-span"
 import type { OpenedPlace } from "../../../store/dialogs"
 import { useActions, usePage, useStage, useStagePan } from "../../../ui/view-hooks"
+import { aboutKey, type ScreenAbout } from "../screen-record"
 import { anchorKey } from "../utils/anchors"
 import { useHighlightRanges } from "../utils/highlight-ranges"
 import { closestOut, type ScreenRect, screenRect } from "../utils/iframes"
@@ -44,6 +52,7 @@ import { ZOOM_MS } from "../utils/useZoomMotion"
 import { useFrameShown } from "../window/maximize"
 import { type AnchorText, type HeldText, heldText, NO_CARET, NO_SPAN } from "./anchor-text"
 import styles from "./anchors.module.css"
+import { boxOfRange, type RegionMeasure } from "./bird-range"
 import { glidePan } from "./glide-pan"
 import { inStandLayer } from "./layer"
 import { useClearRevealRequest, useRevealRequest } from "./reveal-request"
@@ -85,11 +94,26 @@ interface Anchors {
   shape(id: string): Element | undefined
   paperRef(el: Element | null): void // 紙の面の要素を付ける ref
   paper(): Element | undefined
+  regionRef(name: string, about?: ScreenAbout): RegionRef // 画面区画を名乗る ref（about は画面を名乗る一番外の区画だけ。名前と about ごとに同じ関数）
+  regions(): readonly HeldRegion[] // 描いている画面区画
   subscribe(listener: () => void): () => void
   snapshot(): number // 変わるたびに増える数
 }
 
+// 画面区画を名乗る ref（外すときは返した関数で）
+export type RegionRef = (el: Element | null) => (() => void) | undefined
+const NO_REGION_REF: RegionRef = () => undefined
+
+// 描いている画面区画: 名前と要素と、画面を名乗る一番外の区画なら about
+export interface HeldRegion {
+  name: string
+  el: Element
+  about?: ScreenAbout
+}
+
 function newAnchors(): Anchors {
+  const regions = new Map<Element, HeldRegion>()
+  const regionRefs = new Map<string, RegionRef>()
   const elements = new Map<string, Element>()
   const records = new Map<string, AnnotatedRecord>()
   const shapes = new Map<string, Element>()
@@ -169,6 +193,27 @@ function newAnchors(): Anchors {
       changed()
     },
     paper: () => paper,
+    regionRef: (name, about) => {
+      const key = `${name}\n${about ? aboutKey(about) : ""}`
+      let r = regionRefs.get(key)
+      if (!r) {
+        // 同じ ref を 2 つの要素に付けても（スクリーンとダイアログの中に同じビューを描くなど）、要素ごとに名乗り、要素ごとに外す
+        r = el => {
+          if (!el) return undefined
+          el.setAttribute(REGION_ATTR, name)
+          regions.set(el, { name, el, ...(about ? { about } : {}) })
+          changed()
+          return () => {
+            el.removeAttribute(REGION_ATTR)
+            regions.delete(el)
+            changed()
+          }
+        }
+        regionRefs.set(key, r)
+      }
+      return r
+    },
+    regions: () => [...regions.values()],
     subscribe: listener => {
       listeners.add(listener)
       return () => listeners.delete(listener)
@@ -179,6 +224,8 @@ function newAnchors(): Anchors {
 
 // アンカーを付けた要素は、その id を属性に持つ（押された要素から、アンカーの付いた物を探すため）
 const ANCHOR_ATTR = "data-anchor"
+// 画面区画を名乗った要素は、その名前を属性に持つ（囲んだ四角を含む区画を探すため）
+export const REGION_ATTR = "data-screen-region"
 // 四角で囲んでも拾わないアンカーの要素の印
 const NOT_IN_BOX_ATTR = "data-anchor-not-in-box"
 
@@ -250,6 +297,7 @@ export function anchorElementIn(stage: string, id: string): { view: Element; el:
 interface Place {
   el: Element
   boxes: readonly (Element | Range)[]
+  rects?: readonly ScreenRect[] // 要素や字でない所（鳥レンジ）の、測った画面の四角
   hover: boolean // 乗せている間だけ立てる字のアンカーの上か
 }
 
@@ -263,11 +311,71 @@ function placeOf(anchors: Anchors, anchor: StandOn): Place | undefined {
     const el = anchors.element(anchor)
     return el && { el, boxes: [el], hover: false }
   }
+  if (isRangeAnchor(anchor)) return rangePlaceOf(anchors, anchor)
   if (!isSpanAnchor(anchor)) return undefined
   const all = anchors.texts(anchor.field)
   const held = all.find(h => h.stands === "always") ?? all[0]
   const boxes = held ? rangesIn(held, anchor) : []
   return held && boxes.length > 0 ? { el: held.el, boxes, hover: held.stands === "hover" } : undefined
+}
+
+// 画面区画の要素 el を測った値（枠とスクロールバーを除いた中の箱と、スクロール）
+export function measureRegion(el: Element, name: string): RegionMeasure {
+  const r = screenRect(el)
+  return {
+    name,
+    left: r.left + el.clientLeft,
+    top: r.top + el.clientTop,
+    width: el.clientWidth,
+    height: el.clientHeight,
+    scrollLeft: el.scrollLeft,
+    scrollTop: el.scrollTop,
+    scrollWidth: el.scrollWidth,
+    scrollHeight: el.scrollHeight,
+  }
+}
+
+// 画面区画 inner から外へ、画面を名乗る区画までたどった並び（外から内。画面を名乗る区画に着かなければ undefined）
+export function regionChainOf(
+  held: readonly HeldRegion[],
+  inner: HeldRegion,
+): { about: ScreenAbout; chain: readonly HeldRegion[] } | undefined {
+  const chain: HeldRegion[] = []
+  for (let at: HeldRegion | undefined = inner; at; ) {
+    chain.unshift(at)
+    if (at.about) return { about: at.about, chain }
+    const up: Element | null | undefined = at.el.parentElement?.closest(`[${REGION_ATTR}]`)
+    at = up ? held.find(h => h.el === up) : undefined
+  }
+  return undefined
+}
+
+// 鳥レンジ range を描いた所: 名前の並びが regions と同じ区画の連なりが 1 つだけ描かれていれば、その一番内の区画の中の四角（無いか 2 つ以上なら undefined）
+function rangePlaceOf(anchors: Anchors, range: BirdRange): Place | undefined {
+  const held = anchors.regions()
+  const last = range.regions[range.regions.length - 1]
+  const found = held.flatMap(h => {
+    if (h.name !== last) return []
+    const up = regionChainOf(held, h)
+    return up && up.chain.length === range.regions.length && up.chain.every((c, i) => c.name === range.regions[i])
+      ? [up.chain]
+      : []
+  })
+  const chain = found.length === 1 ? found[0] : undefined
+  if (!chain) return undefined
+  const box = boxOfRange(
+    range,
+    chain.map(c => measureRegion(c.el, c.name)),
+  )
+  const inner = chain[chain.length - 1] as HeldRegion
+  return box
+    ? {
+        el: inner.el,
+        boxes: [],
+        rects: [{ left: box.left, top: box.top, width: box.right - box.left, height: box.bottom - box.top }],
+        hover: false,
+      }
+    : undefined
 }
 
 // 字のアンカー held の上の、今の字の位置のスパン span の字を描いた所（描いた字に無ければ空）
@@ -402,6 +510,23 @@ export function useAnchoredRecords(): readonly AnnotatedRecord[] {
 export function useAnchorShapeRef(): (id: string) => (el: Element | null) => void {
   const anchors = useDrawnAnchors()
   return useCallback((id: string) => (anchors ? anchors.shapeRef(id) : NO_REF), [anchors])
+}
+
+// 画面区画を名乗る ref（name は kit.name で頭を付けた名前。データに残るので版をまたいで変えない。アンカーの表の外と、枠が隠している中身の中では何もしない）。
+// 囲んだ四角は、四角を丸ごと含む一番内の区画の中身に対する割合で持つので、スクロールする中身の箱に付ける
+export function useScreenRegionRef(name: string): RegionRef {
+  return useDrawnAnchors()?.regionRef(name) ?? NO_REGION_REF
+}
+// 画面を名乗る一番外の画面区画の ref（about はスクリーンかダイアログの定義。name を渡さなければ about から作る。
+// 同じ画面を別の所（ほかのスクリーンの中など）に描くビューは、同じ name と about で名乗る。囲んだ所は、四角を含む一番内の、画面を名乗る区画までで持つ）
+export function useScreenRef(about: ScreenAbout, name: string = aboutKey(about)): RegionRef {
+  return useDrawnAnchors()?.regionRef(name, about) ?? NO_REGION_REF
+}
+// 描いている所の画面区画（区画が変わると描き直す）
+export function useHeldRegions(): readonly HeldRegion[] {
+  const anchors = useContext(Context)?.anchors
+  const version = useSyncExternalStore(anchors?.subscribe ?? noSubscribe, anchors?.snapshot ?? zero)
+  return useMemo(() => (version >= 0 && anchors ? anchors.regions() : []), [anchors, version])
 }
 
 // 紙の面の要素を付ける ref（スタンドと枠を PAPER に立てる。アンカーの表の外では何もしない）
@@ -855,7 +980,7 @@ function measureIn(
   const els = found.map(p => p.el)
   const base = layer.getBoundingClientRect()
   const local = (r: ScreenRect): Rect => ({ x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height })
-  const rect = unionRect(found.flatMap(p => p.boxes.map(b => local(screenRect(b)))))
+  const rect = unionRect(found.flatMap(p => [...p.boxes.map(b => local(screenRect(b))), ...(p.rects ?? []).map(local)]))
   const path = shape ? shapePath(shape, base) : null
   const area = { w: layer.clientWidth, h: layer.clientHeight }
   if (!outer) return { rect, clip: null, path, area }

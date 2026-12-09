@@ -1,9 +1,14 @@
 // 画面の伝言（物の無い所を囲んだ伝言）を、画面レコードに付ける所: 画面レコードを引き、無ければ作ってから行う
+
+import { useMemo } from "react"
+import { useShallow } from "zustand/react/shallow"
 import type { MessageKey } from "../../../core/i18n/i18n"
 import type { ArgsOf } from "../../../core/perform"
+import type { AnnotatedRecord } from "../../../core/record-annotation"
 import { useMatomezuState } from "../../../ui/store-context"
 import { type AnnotationActionId, useActions, useCoreCatalog } from "../../../ui/view-hooks"
 import { aboutKey, SCREEN_RECORD } from "../screen-record"
+import { useAnchoredRecords, useHeldRegions } from "../stand/anchors"
 import { usePerformOrToast } from "../utils/annotation-hooks"
 import { refusalMessage } from "../utils/refusal"
 import { isScreenOn, type NoteOn, noteStepsOf, noteToOf } from "."
@@ -39,4 +44,30 @@ export function useRunOnNote(
     if (!done.ok) showToast({ kind: "warn", message: refusalMessage(catalog, done as never, refused) })
     return done.ok
   }
+}
+
+// 描いている所の、伝言を出すレコード: アンカーが名指しているレコードと、描いている画面（画面を名乗る画面区画）の画面レコード（同じ物は 1 つ）
+export function useNotedRecordsHere(): readonly AnnotatedRecord[] {
+  const anchored = useAnchoredRecords()
+  const regions = useHeldRegions()
+  const screens = useMemo(() => regions.flatMap(r => (r.about ? [aboutKey(r.about)] : [])), [regions])
+  const screenRecords = useMatomezuState(
+    useShallow(s =>
+      screens.length === 0
+        ? []
+        : Object.values(s.records[SCREEN_RECORD.id] ?? {}).flatMap(record => {
+            const r = SCREEN_RECORD.record.safeParse(record)
+            return r.success && screens.includes(aboutKey(r.data.about)) ? [r.data.id] : []
+          }),
+    ),
+  )
+  return useMemo(
+    () => [
+      ...anchored,
+      ...screenRecords
+        .filter(id => !anchored.some(r => r.subject === SCREEN_RECORD.id && r.id === id))
+        .map(id => ({ subject: SCREEN_RECORD.id, id })),
+    ],
+    [anchored, screenRecords],
+  )
 }

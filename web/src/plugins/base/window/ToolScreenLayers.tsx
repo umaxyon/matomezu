@@ -6,7 +6,7 @@ import type { OpenedScreen } from "../../../core/window"
 import { Slot } from "../../../ui/Slot"
 import { useInstance, useMatomezuState } from "../../../ui/store-context"
 import { CornersProvider } from "../corner-status/corner"
-import { AnchorsProvider } from "../stand/anchors"
+import { AnchorsProvider, useScreenRef } from "../stand/anchors"
 import { SCREEN_LAYERS } from "./slots"
 import styles from "./ToolScreenLayers.module.css"
 
@@ -27,7 +27,9 @@ export function useToolScreenAround(
         return (
           <AnchorsProvider place={{ stage: NO_STAGE, screen }}>
             <CornersProvider>
-              <div className={styles.content}>{children}</div>
+              <ToolScreenContent screen={screen} closed={closed}>
+                {children}
+              </ToolScreenContent>
               <div className={styles.layers}>
                 <Slot name={SCREEN_LAYERS} props={{}} />
               </div>
@@ -35,7 +37,27 @@ export function useToolScreenAround(
           </AnchorsProvider>
         )
       },
-    [screen],
+    [screen, closed],
   )
   return usesTools ? around : undefined
+}
+
+// 道具を使うスクリーンの中身: そのスクリーンの定義の画面を名乗る一番外の画面区画（囲んだ所を鳥レンジで持つ。
+// 中身のビューが自分で画面を名乗れば、囲んだ所はそちらの画面になる）
+function ToolScreenContent({
+  screen,
+  closed,
+  children,
+}: {
+  screen: string
+  closed: OpenedScreen | undefined
+  children: ReactNode
+}) {
+  const def = useMatomezuState(s => s.window.screens.find(x => x.id === screen)?.def ?? closed?.def ?? "")
+  const screenRef = useScreenRef({ kind: "screen", id: def })
+  return (
+    <div className={styles.content} ref={def === "" ? undefined : screenRef}>
+      {children}
+    </div>
+  )
 }

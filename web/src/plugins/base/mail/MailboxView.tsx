@@ -27,7 +27,7 @@ import type { Participant } from "../participant"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { useParticipants } from "../participant/hooks"
 import { AvatarView } from "../settings/AvatarView"
-import { useAnchorRef, useAnchorsScroll } from "../stand/anchors"
+import { useAnchorRef, useAnchorsScroll, useScreenRef } from "../stand/anchors"
 import { OneLineText } from "../text/OneLineText"
 import { clampChars } from "../text/text"
 import { IconButton } from "../utils/IconButton"
@@ -64,7 +64,7 @@ import { type OpenChoice, type OpenChoices, openChoices, openStageOf } from "./o
 import { GONE, mailPlace, placeNow } from "./place"
 import { RecordPlaceButton } from "./RecordPlaceButton"
 import { SaveImages } from "./SaveImages"
-import { MAILBOX_SCOPE } from "./screen"
+import { MAILBOX_SCOPE, MAILBOX_SCREEN } from "./screen"
 import { shownOf } from "./shown"
 import { MAIL_ACTIONS, MAIL_MARK } from "./slots"
 import { MAILBOX_PICKED, MAILBOX_TAB } from "./states"
@@ -96,6 +96,8 @@ const WINDOW_CHOICES: OpenChoices = { opens: ["here"], primary: "here" }
 export function MailboxView({ className }: { className?: string }) {
   const t = useMessages(kit)
   const titleOf = useT()
+  // 郵便箱の画面を名乗る（コントロールセンターの中に描いても、囲んだ所は郵便箱のスクリーンの物）
+  const screenRef = useScreenRef({ kind: "screen", id: MAILBOX_SCREEN.id }, kit.name("mailbox-view"))
   const catalog = useCoreCatalog()
   const mailbox = useMailbox()
   const tab = usePluginState(kit, MAILBOX_TAB)
@@ -154,6 +156,7 @@ export function MailboxView({ className }: { className?: string }) {
   const now = new Date()
   return (
     <section
+      ref={screenRef}
       className={`${styles.pane} ${className ?? ""}`}
       aria-label={t("Mailbox")}
       data-key-scope={MAILBOX_SCOPE}
