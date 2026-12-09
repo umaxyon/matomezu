@@ -32,15 +32,15 @@ export interface SelectedItem {
   props: Readonly<Record<string, unknown>>
   rotates: boolean // 回せるか（回すつまみと、角度・水平に戻すを出すか）
   stretch: Stretch | typeof STRETCH_BOTH // 大きさを変えられる向き（比を保つ形は角のつまみだけ）
+  scaled: boolean // 拡大率を持つ（角のつまみで中身ごと拡大し、辺のつまみで枠を変える）
 }
 
-// 大きさを変えられる向き stretch で出すつまみ（幅だけなら左右の辺、比を保つなら角だけ）
-const gripsFor = (stretch: Stretch | typeof STRETCH_BOTH) =>
-  stretch === "width"
-    ? GRIPS.filter(g => g.at[1] === 50)
-    : stretch === "ratio"
-      ? GRIPS.filter(g => g.at[0] !== 50 && g.at[1] !== 50)
-      : GRIPS
+const CORNERS = GRIPS.filter(g => g.at[0] !== 50 && g.at[1] !== 50)
+const SIDES = GRIPS.filter(g => g.at[1] === 50)
+
+// 大きさを変えられる向き stretch で出すつまみ（幅だけなら左右の辺、比を保つなら角だけ）。拡大率を持つ形は、角も出す
+const gripsFor = (stretch: Stretch | typeof STRETCH_BOTH, scaled: boolean) =>
+  stretch === "width" ? (scaled ? [...CORNERS, ...SIDES] : SIDES) : stretch === "ratio" ? CORNERS : GRIPS
 
 export function Selection({ item, hidden }: { item: SelectedItem; hidden: boolean }) {
   const { rect, rotation } = item
@@ -61,7 +61,7 @@ export function Selection({ item, hidden }: { item: SelectedItem; hidden: boolea
         >
           {/* 線は端の丸い点で形を変えるので、枠の 8 つのつまみは出さない */}
           {!isLine &&
-            gripsFor(item.stretch).map(g => (
+            gripsFor(item.stretch, item.scaled).map(g => (
               <div
                 key={g.id}
                 className={styles.grip}

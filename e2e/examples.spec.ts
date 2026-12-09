@@ -80,7 +80,7 @@ test("縮図は見える所の近くだけ描き、押すと大きく出す。�
   await expect(look).toContainText("分岐")
 })
 
-test("HTML の作例は紙 1 枚に収まれば 1 枚に描き、大きく出したあとにマークダウンの作例を大きく出しても、描けずに止まらない", async ({
+test("HTML の作例はステージと同じく文書を 1 つの枠に続けて描き、大きく出したあとにマークダウンの作例を大きく出しても、描けずに止まらない", async ({
   page,
 }) => {
   const errors: string[] = []
@@ -91,20 +91,21 @@ test("HTML の作例は紙 1 枚に収まれば 1 枚に描き、大きく出し
   await page.getByRole("list", { name: "書庫 の中身" }).getByRole("button", { name: "サンプル" }).dblclick()
   const thumbs = page.locator("[data-example]")
   const look = page.locator("[data-example-look]")
-  // 紙 1 枚に収まる HTML は 1 枚に描く（窓の下の枠まで 1 枚目に入る）
+  // HTML は、印刷区画に切らずに、文書を 1 つの枠に描く
   await thumbs.filter({ hasText: "画面の案" }).click()
   await expect(look.locator("[data-example-drawn] iframe").first().contentFrame().locator("body")).toContainText(
     "アカウントを作る",
   )
-  await expect(look.locator("[data-html-cut]")).toHaveCount(1)
+  await expect(look.locator("[data-example-drawn] iframe")).toHaveCount(1)
+  await expect(look.locator("[data-html-cut]")).toHaveCount(0)
   const tree = libraryTree(page)
   await tree.getByRole("button", { name: "マークダウン の中を出す" }).click()
   await tree.locator("[data-shown-row]").filter({ hasText: "議事録" }).click()
   await expect(look).toContainText("議事録")
   await expect(look.locator("[data-example-drawn]")).toContainText("決まった事")
-  // 縮めて見せても、最後の節まで切り出す枠の中に描く（測るのは紙の上の長さ）
-  const clip = (await look.locator("[data-markdown-from]").first().boundingBox())!
-  const last = (await look.locator("[data-markdown-from]").getByText("残った作業").boundingBox())!
+  // 縮めて見せても、最後の節まで描いた広さの中に描く（測るのは紙の上の長さ）
+  const clip = (await look.locator("[data-example-drawn] article").locator("..").boundingBox())!
+  const last = (await look.locator("[data-example-drawn] article").getByText("残った作業").boundingBox())!
   expect(last.y + last.height).toBeLessThanOrEqual(clip.y + clip.height)
   expect(errors).toEqual([])
 })

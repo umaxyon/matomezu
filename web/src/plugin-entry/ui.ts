@@ -188,6 +188,7 @@ export {
   renderedSpan,
   rowClass,
   SCREEN_FOOTER,
+  ScaledContent,
   ScrapForm,
   ScrapView,
   type ScrapViewProps,

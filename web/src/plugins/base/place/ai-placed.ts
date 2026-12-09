@@ -4,9 +4,10 @@
 
 import { pagesOf } from "../../../core/book"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
-import type { ItemPage } from "../../../core/placed"
+import { type ItemPage, slideOf } from "../../../core/placed"
 import type { Book } from "../../../core/schema/book"
-import { allRectsOf } from "./placed"
+import { allRectsOf, NO_SIZE } from "./placed"
+import { slideScaleOf } from "./slide-scale"
 
 // 形 1 つの、紙の上の左上と描いた大きさ
 export interface AiPlaced {
@@ -28,6 +29,13 @@ declare module "../../../core/catalog" {
 // 置いたアイテムの、描いた位置と大きさ（どの深さの形も。大きさの分からない形は入れない）
 export const itemAiPlaced = (catalog: CoreCatalog, page: ItemPage): AiPlaced[] =>
   [...allRectsOf(catalog, page)].map(([id, r]) => ({ id, x: r.x, y: r.y, w: r.w, h: r.h }))
+
+// ページの slide の形の、描いた位置と大きさ（重ねの順に。大きさは slideScaleOf の外の大きさ。大きさの分からない形は入れない）
+export const slideAiPlaced = (catalog: CoreCatalog, page: ItemPage): AiPlaced[] =>
+  slideOf(page).flatMap(s => {
+    const sized = slideScaleOf(catalog, s)
+    return sized === NO_SIZE ? [] : [{ id: s.id, x: s.x, y: s.y, ...sized.outer }]
+  })
 
 // 描いた位置と大きさを答えない（ページのタイプのプレゼンテーションが aiPlaced を持たない）
 export const NO_AI_PLACED = "none"

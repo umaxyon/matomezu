@@ -11,6 +11,7 @@ import { byConnector, type ItemPage, type PlacedShape, shapesOf, slideOf } from 
 import { settingsAt } from "../book-settings"
 import { type GrowSides, grownArea, type NO_EXTENT, NO_GROW, paperSize, sheetAt } from "../place/grow"
 import { NO_SIZE, placedSize, portAreasOf, rectsOf } from "../place/placed"
+import { slideScaleOf } from "../place/slide-scale"
 import { placeableIn } from "../toolbox/toolbox"
 import type { PrintSheets } from "."
 
@@ -92,9 +93,9 @@ export function filledSheets(catalog: CoreCatalog, page: ItemPage): ReadonlySet<
   for (const r of rects.values()) for (const c of sheetsOfShape(r, paper)) filled.add(sheetKey(c.column, c.row))
   // ページの slide の形は、ページの本体のタイプでだけ、掛かっている印刷区画に載る（背景は、中身の載った印刷区画に敷くだけ。背景だけの印刷区画は載らない）
   for (const s of slideIsBackground(type) ? [] : slideOf(page)) {
-    const size = placedSize(catalog, s)
-    if (size !== NO_SIZE)
-      for (const c of sheetsOfShape({ x: s.x, y: s.y, ...size }, paper)) filled.add(sheetKey(c.column, c.row))
+    const sized = slideScaleOf(catalog, s)
+    if (sized !== NO_SIZE)
+      for (const c of sheetsOfShape({ x: s.x, y: s.y, ...sized.outer }, paper)) filled.add(sheetKey(c.column, c.row))
   }
   const areas = portAreasOf(catalog, page, rects)
   const setting = settingsAt(catalog, page)

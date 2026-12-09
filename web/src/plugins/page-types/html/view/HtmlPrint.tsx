@@ -56,9 +56,9 @@ function breaksOf(doc: Document): { rects: { top: number; bottom: number }[]; fo
   return { rects, forced: [...forced].sort((a, b) => a - b) }
 }
 
-// ページを読んだ物（測るビューと印刷区画のビューで使い回す。ページの物が替われば読み直し、使われなくなったページの物は残さない）
+// ページを読んだ物（測るビュー・印刷区画のビュー・スクラップのビュー（HtmlScrap.tsx）で使い回す。ページの物が替われば読み直し、使われなくなったページの物は残さない）
 const parsedPages = new WeakMap<object, HtmlDocument>()
-function treeOf(page: object): HtmlDocument {
+export function treeOf(page: object): HtmlDocument {
   const was = parsedPages.get(page)
   if (was) return was
   const tree = parseHtml(htmlOf(page))

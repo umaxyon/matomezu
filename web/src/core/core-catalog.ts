@@ -31,7 +31,7 @@ import type { Lang, LanguagePackDef, MessageSetDef } from "./i18n/messages"
 import { idRef } from "./id-ref"
 import { type MediatedCatalog, type MediatedParts, mediatedCatalogOf } from "./mediator/assemble"
 import { splitId } from "./names"
-import { placedSchema } from "./placed"
+import { placedSchema, slideShapeSchema } from "./placed"
 import { PageSchema } from "./schema/page"
 import type { Warning } from "./warnings"
 
@@ -288,7 +288,7 @@ function slideField(t: PageTypeDef, items: ReadonlyMap<string, ItemDef>): Record
   if (!t.slide) return {}
   const shapes = t.slide.allowed.flatMap(id => {
     const def = items.get(id)
-    return def?.kind === "shape" ? [placedSchema(def)] : []
+    return def?.kind === "shape" ? [slideShapeSchema(t, def)] : []
   })
   const unknown = z.looseObject({ id: z.string().min(1), item: z.string().refine(id => !items.has(id)) })
   const [one, ...more] = shapes

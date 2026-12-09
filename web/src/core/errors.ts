@@ -228,6 +228,9 @@ export const ERRORS = {
   E430: "the server could not read the log of the update: {status}",
   E431: "this window cannot download files",
   E432: "the server could not tell what to draw: {status}",
+  E433: "pageType {id}: slide.scaled has {ref}, which is not in slide.allowed",
+  E434: "pageType {id}: slide.scaled gives {ref} a scale that is not positive",
+  E435: "pageType {id}: slide.scaled has {ref}, whose size comes from its props",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS
