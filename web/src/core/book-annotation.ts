@@ -27,7 +27,7 @@ export const bookAnnotationAllowed = (catalog: CoreCatalog, annotation: string):
   catalog.annotations.get(annotation)?.onBooks === true
 
 // 1 つのアノテーションが、id が book のブックかバインダで決まりを守っているか: 形が合い、ブックに付けられる種類で、結び付く物がどれもそのブックかバインダの id
-export const bookFits = (catalog: CoreCatalog, book: string, a: Annotation): boolean =>
+const bookFits = (catalog: CoreCatalog, book: string, a: Annotation): boolean =>
   shapeFits(catalog, a) &&
   bookAnnotationAllowed(catalog, a.annotation) &&
   a.anchors.every(x => isIdAnchor(x) && x === book)
