@@ -35,12 +35,12 @@ test("slide.scaled に書けるのは allowed の形で、拡大率は正（E433
     pageTypes: BUILTIN_PARTS.pageTypes.map(b => (b === slideType ? t : b)),
   })
   const slide = slideType.slide!
-  const outside = { ...slideType, slide: { ...slide, scaled: { "@matomezu/box:shape-box": 2 } } }
+  const outside = { ...slideType, slide: { ...slide, scaled: { items: ["@matomezu/box:shape-box"], scale: 2 } } }
   expect(checkCoreCatalog(parts(outside)).map(p => p.code)).toContain("E433")
-  const zero = { ...slideType, slide: { ...slide, scaled: { [TEXT]: 0 } } }
+  const zero = { ...slideType, slide: { ...slide, scaled: { items: [TEXT], scale: 0 } } }
   expect(checkCoreCatalog(parts(zero)).map(p => p.code)).toContain("E434")
   const scrap = "@matomezu/scrap:shape-scrap-box"
-  const writes = { ...slideType, slide: { ...slide, scaled: { [scrap]: 2 } } }
+  const writes = { ...slideType, slide: { ...slide, scaled: { items: [scrap], scale: 2 } } }
   const catalog = { ...CORE_CATALOG, pageTypes: new Map([[SLIDE, writes]]) } as unknown as typeof CORE_CATALOG
   expect(ON_SLIDE_CHECK(catalog).map(p => p.code)).toEqual(["E435"])
 })
@@ -83,7 +83,7 @@ test("置けるアイテムは items.allowed と slide.allowed の合わせ: ア
   const ids = tokenDefsOf(CORE_CATALOG, onlySlide).map(d => d.id)
   for (const t of box.tokens) expect(ids).toContain(t.id)
   // ツールボックスに出すのは、ツールボックスに出す形だけ（スクラップボックスはスクラップトレイから置き、シェイプとアートはシェイプパネルに並ぶ）
-  const scaled = Object.keys(slideType.slide!.scaled ?? {})
+  const scaled = slideType.slide!.scaled?.items ?? []
   expect(scaled.length).toBeGreaterThan(0)
   expect(toolboxOf(CORE_CATALOG, SLIDE, "items")).toEqual(
     slideType.slide!.allowed.filter(id => id !== "@matomezu/scrap:shape-scrap-box" && !scaled.includes(id)) as never,

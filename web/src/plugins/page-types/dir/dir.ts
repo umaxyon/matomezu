@@ -123,7 +123,7 @@ export const DIR = kit.definePageType({
   slide: {
     allowed: BACKGROUND_ITEMS,
     background: true,
-    scaled: Object.fromEntries(SCALED_ITEMS.map(id => [id, 1])),
+    scaled: { items: SCALED_ITEMS, scale: 1 },
   },
   actions: {}, // 使うアクションは、プレゼンテーションについて来る
   theme: "@matomezu/base:standard",
