@@ -21,9 +21,8 @@ export const SLANT = 14
 export const TURNED_SLANT = 10
 
 // 線は、どの形も辺の真ん中（頂点）だけにつなぐ（辺の途中が形の外になるため）。
-// 左右の辺の真ん中が四角より内側にある形（平行四辺形・台形）は、食い込みの半分だけ内側につなぐ
-const VERTICES: Ports = { midpoints: true }
-const INSET_VERTICES: Ports = { midpoints: true, insetX: SLANT / 2 }
+// 四角の辺の真ん中が輪郭の外になる形（平行四辺形・台形・星）は、輪郭に合わせて内側につなぐ（outline）
+const vertices = (outline: (size: Size) => Outline): Ports => ({ midpoints: true, outline })
 
 interface ShapeRule {
   outline(size: Size, slant: number): Outline // slant は斜めの辺の食い込み（形は SLANT、アイコンは小さく）
@@ -37,54 +36,51 @@ interface ShapeRule {
 
 // 回した形の斜めの辺の食い込み
 const turnedSlant = (h: number) => Math.min(TURNED_SLANT, h / 3)
-// 回した台形は、上下の辺の真ん中が四角より内側にあるので、食い込みの半分だけ内側につなぐ
-const TURNED_VERTICES: Ports = { midpoints: true, insetY: TURNED_SLANT / 2 }
 
 const poly = (list: [number, number][]): Outline => ({ kind: "polygon", points: list.map(([x, y]) => ({ x, y })) })
 
-// base の外形 form の形。pad は、斜めの辺の食い込みのほかに文字の左右に空ける幅
-function formRule(form: OutlineForm, size: Size, ports: Ports, pad = 0): ShapeRule {
+// base の外形 form の形。pad は、斜めの辺の食い込みのほかに文字の左右に空ける幅。つなぎ口は輪郭の辺の真ん中
+function formRule(form: OutlineForm, size: Size, pad = 0): ShapeRule {
   const r = OUTLINE_RULES[form]
-  return { outline: r.outline, form, pad, size, ports }
+  return { outline: r.outline, form, pad, size, ports: vertices(s => r.outline(s, SLANT)) }
 }
+
+// 回した台形の輪郭（上下の辺が斜め）と、その輪郭の辺の真ん中のつなぎ口
+const TURNED_TRAPEZOID = ({ w, h }: Size): Outline => {
+  const t = turnedSlant(h)
+  return poly([
+    [0, t],
+    [w, 0],
+    [w, h],
+    [0, h - t],
+  ])
+}
+const TURNED_TRAPEZOID_REVERSED = ({ w, h }: Size): Outline => {
+  const t = turnedSlant(h)
+  return poly([
+    [0, 0],
+    [w, t],
+    [w, h - t],
+    [0, h],
+  ])
+}
+const turnedRule = (outline: (size: Size) => Outline) => ({ outline, ports: vertices(outline) })
 
 const WIDE: Size = { w: 96, h: 40 }
 
 export const SHAPE_RULES: Record<ShapeKind, ShapeRule> = {
-  rounded: formRule("pill", WIDE, VERTICES, 12),
-  diamond: formRule("diamond", { w: 112, h: 64 }, VERTICES),
-  parallelogram: formRule("parallelogram", WIDE, INSET_VERTICES),
-  "parallelogram-reversed": formRule("parallelogram-reversed", WIDE, INSET_VERTICES),
+  rounded: formRule("pill", WIDE, 12),
+  diamond: formRule("diamond", { w: 112, h: 64 }),
+  parallelogram: formRule("parallelogram", WIDE),
+  "parallelogram-reversed": formRule("parallelogram-reversed", WIDE),
   trapezoid: {
-    ...formRule("trapezoid", WIDE, INSET_VERTICES),
-    turned: {
-      outline: ({ w, h }) => {
-        const t = turnedSlant(h)
-        return poly([
-          [0, t],
-          [w, 0],
-          [w, h],
-          [0, h - t],
-        ])
-      },
-      ports: TURNED_VERTICES,
-    },
+    ...formRule("trapezoid", WIDE),
+    turned: turnedRule(TURNED_TRAPEZOID),
   },
   "trapezoid-reversed": {
-    ...formRule("trapezoid-reversed", WIDE, INSET_VERTICES),
-    turned: {
-      outline: ({ w, h }) => {
-        const t = turnedSlant(h)
-        return poly([
-          [0, 0],
-          [w, t],
-          [w, h - t],
-          [0, h],
-        ])
-      },
-      ports: TURNED_VERTICES,
-    },
+    ...formRule("trapezoid-reversed", WIDE),
+    turned: turnedRule(TURNED_TRAPEZOID_REVERSED),
   },
-  hexagon: formRule("hexagon", WIDE, VERTICES),
-  circle: formRule("ellipse", { w: 64, h: 64 }, VERTICES),
+  hexagon: formRule("hexagon", WIDE),
+  circle: formRule("ellipse", { w: 64, h: 64 }),
 }

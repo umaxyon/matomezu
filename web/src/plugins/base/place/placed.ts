@@ -18,13 +18,15 @@ import {
   walkShapes,
 } from "../../../core/placed"
 import type { SettingReader } from "../book-settings"
+import { type Outline, outlinePortInset } from "../outline/outline"
 import type { Gap } from "./push"
 
 // つなぎ口: つなぐもの（線）が、形のどこにつながるか。書かなければ、形の四角のふち全体
 export interface Ports {
   midpoints?: boolean // 辺の真ん中だけにつなぐ（ひし形の頂点のように、辺の途中が形の外になる形）
-  insetX?: number // つながる範囲を、左右からこれだけ内側に縮める（左右の辺の真ん中が四角より内側にある形）
-  insetY?: number // つながる範囲を、上下からこれだけ内側に縮める
+  // 大きさ size の形の輪郭。あれば、つながる範囲を輪郭に合わせて縮める（base の outlinePortInset。
+  // 平行四辺形の左右や星の下のように、四角の辺の真ん中が輪郭の外になる形）
+  outline?(size: Size): Outline
 }
 
 // 形のつながる範囲（紙の座標）: つなぎ口で縮めた四角と、辺の真ん中だけにつなぐか
@@ -159,14 +161,13 @@ export function portAreasOf(
   for (const [id, r] of rects) {
     const item = items.get(id)
     const ports = item ? portsOf(catalog, item) : undefined
-    const ix = Math.min(ports?.insetX ?? 0, Math.max(0, (r.w - 1) / 2))
-    const iy = Math.min(ports?.insetY ?? 0, Math.max(0, (r.h - 1) / 2))
+    const inset = ports?.outline ? outlinePortInset(ports.outline({ w: r.w, h: r.h })) : undefined
     const ancestors = ancestorsOf(id)
     areas.set(id, {
-      x: r.x + ix,
-      y: r.y + iy,
-      w: r.w - ix * 2,
-      h: r.h - iy * 2,
+      x: r.x + (inset?.left ?? 0),
+      y: r.y + (inset?.top ?? 0),
+      w: Math.max(1, r.w - (inset ? inset.left + inset.right : 0)),
+      h: Math.max(1, r.h - (inset ? inset.top + inset.bottom : 0)),
       midpoints: ports?.midpoints ?? false,
       ...(ancestors.length > 0 ? { ancestors } : {}),
     })
