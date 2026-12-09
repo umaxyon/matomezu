@@ -193,14 +193,23 @@ export function addRowAt(s: SheetState, table: DatasetTable, at: number): Step |
 export function removeRowAt(s: SheetState, table: DatasetTable, row: number): Step | typeof STUCK {
   const shown = shownRows(table, s.added)[row]
   if (!shown) return { sheet: s }
-  const done = settle(s, table)
+  // 足した行の中で書いている字は、行といっしょに捨てる（決めると、埋まった行が書かれてしまう）
+  const inside = shown.added && s.cell.row === row
+  const done = inside ? { sheet: { ...s, entered: "none" as const, text: "" } } : settle(s, table)
   if (done === STUCK) return STUCK
   const kept = done.sheet
-  const below = kept.cell.row > row ? kept.cell.row - 1 : kept.cell.row
-  const cell = { row: clamp(below, rowCount(kept, table) - 2), col: kept.cell.col }
-  if (shown.added) return withEdits({ ...kept, added: NO_ADDED, cell }, done.edits)
-  const added = kept.added === NO_ADDED || kept.added.at < row ? kept.added : { ...kept.added, at: kept.added.at - 1 }
-  return withEdits({ ...kept, added, cell }, joined(done.edits, { removeRows: [shown.id] }))
+  const cell = (n: number) => ({
+    row: clamp(kept.cell.row > row ? kept.cell.row - 1 : kept.cell.row, n),
+    col: kept.cell.col,
+  })
+  if (shown.added) return withEdits({ ...kept, added: NO_ADDED, cell: cell(table.rows.length - 1) }, done.edits)
+  // 消すのは足すより先に当たるので、決めて書く足した行（addRows）と画面だけの足した行は、消した行より後ろなら 1 つ上がる
+  const up = (at: number) => (at > row ? at - 1 : at)
+  const flushed = done.edits?.addRows?.map(r => ({ ...r, at: up(r.at ?? Number.MAX_SAFE_INTEGER) }))
+  const edits = done.edits && flushed ? { ...done.edits, addRows: flushed } : done.edits
+  const added = kept.added === NO_ADDED ? kept.added : { ...kept.added, at: up(kept.added.at) }
+  const last = table.rows.length + (flushed?.length ?? 0) + (added === NO_ADDED ? 0 : 1) - 2
+  return withEdits({ ...kept, added, cell: cell(last) }, joined(edits, { removeRows: [shown.id] }))
 }
 
 // 選んだセルの字を text にする（入っていなければ、打って入る）
@@ -244,10 +253,11 @@ export function paste(s: SheetState, table: DatasetTable, grid: readonly (readon
   }
   const done = pasteCells(draft, s.cell, grid)
   if (done.rows === 0) return { sheet: s }
-  const stuck = done.draft.rows.find(r => r.cells.some((text, i) => !cellOk(table.columns[i], text)))
-  if (stuck) {
-    const typed = stuck.cells.some((text, i) => text.trim() !== "" && !cellOk(table.columns[i], text))
-    return stuck.id === undefined && !typed ? "added-unfilled" : "not-numbers"
+  const stuck = done.draft.rows.findIndex(r => r.cells.some((text, i) => !cellOk(table.columns[i], text)))
+  if (stuck >= 0) {
+    const cells = done.draft.rows[stuck]?.cells ?? []
+    const typed = cells.some((text, i) => text.trim() !== "" && !cellOk(table.columns[i], text))
+    return s.added !== NO_ADDED && stuck === s.added.at && !typed ? "added-unfilled" : "not-numbers"
   }
   const values = (cells: readonly string[]) => cells.map((text, i) => cellValue(table.columns[i], text))
   const setRows = done.draft.rows.flatMap((r, i) =>
