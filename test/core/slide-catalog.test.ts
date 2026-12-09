@@ -55,7 +55,8 @@ test("slide.scaled の形は拡大率を持ち、持たなければ形に合わ�
 })
 
 test("同じ形を、片方のタイプだけが slide.scaled に書いたら、拡大率を持つかはタイプごとに決まる", () => {
-  const plain = { ...slideType, id: "@matomezu/slide-page:slide-plain", slide: { ...slideType.slide!, scaled: {} } }
+  const { scaled: _, ...unscaled } = slideType.slide!
+  const plain = { ...slideType, id: "@matomezu/slide-page:slide-plain", slide: unscaled }
   const catalog = buildCoreCatalog({ ...BUILTIN_PARTS, pageTypes: [...BUILTIN_PARTS.pageTypes, plain] })
   const rounded = { id: "r", item: "@matomezu/shape:shape-rounded", x: 0, y: 0, w: 230.4, h: 96, props: {} }
   const reads = (type: string, shape: object) =>
