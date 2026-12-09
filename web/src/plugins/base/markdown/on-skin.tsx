@@ -16,8 +16,10 @@ const SKIN_KEY_OF = {
 
 const CODE_COLOR_IDS = new Set(CODE_COLORS.map(kind => `markdown-code-color-${kind}`))
 
-const ON_SKIN = Object.fromEntries(
-  MARKDOWN_DOCUMENT_TOKENS.map(t => {
+function documentStyle(colorsOnly: boolean): CSSProperties {
+  const entries: [string, string][] = []
+  for (const t of MARKDOWN_DOCUMENT_TOKENS) {
+    if (colorsOnly && "shades" in t && t.shades === "one") continue
     const { name } = splitId(t.id)
     const value =
       "fallback" in t
@@ -25,8 +27,13 @@ const ON_SKIN = Object.fromEntries(
         : CODE_COLOR_IDS.has(name)
           ? `var(--skin-code-${name.slice("markdown-code-color-".length)})`
           : t.value
-    return [`--${name}`, value]
-  }),
-) as CSSProperties
+    entries.push([`--${name}`, value])
+  }
+  return Object.fromEntries(entries)
+}
 
-export const markdownDocumentOnSkin = (): CSSProperties => ON_SKIN
+const ON_SKIN = documentStyle(false)
+// ページ上では、色以外の字体・余白などにページの値を使える
+const COLORS_ON_SKIN = documentStyle(true)
+
+export const markdownDocumentOnSkin = (colorsOnly = false): CSSProperties => (colorsOnly ? COLORS_ON_SKIN : ON_SKIN)
