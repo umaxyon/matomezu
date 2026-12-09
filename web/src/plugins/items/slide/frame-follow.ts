@@ -1,10 +1,10 @@
-// 枠の変わった形の項目を、同じ書き込みで直す（slide.ts の reframedProps）。
+// 枠の変わった形の項目を、同じ書き込みで直す（slide.ts の propsOnFrameChange）。
 // 動かす・大きさを変える・回す・項目を変えるアクションと、ドラッグの途中の描き方が使う
 
 import type { CoreCatalog, PlacedShape } from "../../../plugin-api"
 import { NO_SIZE, slideScaleOf } from "../../base"
 import { rotationOf } from "./rect"
-import { type PaperFrame, reframedProps, reframes } from "./slide"
+import { followsFrame, type PaperFrame, propsOnFrameChange } from "./slide"
 
 const NO_FRAME = "no-frame"
 function frameOf(catalog: CoreCatalog, shape: PlacedShape): PaperFrame | typeof NO_FRAME {
@@ -14,12 +14,12 @@ function frameOf(catalog: CoreCatalog, shape: PlacedShape): PaperFrame | typeof 
 }
 
 // before から after に変わった形（直す物が無ければ after をそのまま返す）
-export function reframed<S extends PlacedShape>(catalog: CoreCatalog, before: PlacedShape, after: S): S {
-  if (!reframes(after.item)) return after
+export function withFrameFollowed<S extends PlacedShape>(catalog: CoreCatalog, before: PlacedShape, after: S): S {
+  if (!followsFrame(after.item)) return after
   const from = frameOf(catalog, before)
   const to = frameOf(catalog, after)
   if (from === NO_FRAME || to === NO_FRAME) return after
   const props = after.props as Readonly<Record<string, unknown>>
-  const next = reframedProps(after.item, before.props as Readonly<Record<string, unknown>>, props, from, to)
+  const next = propsOnFrameChange(after.item, before.props as Readonly<Record<string, unknown>>, props, from, to)
   return next === props ? after : { ...after, props: next }
 }

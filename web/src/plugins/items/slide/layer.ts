@@ -2,6 +2,7 @@
 // 複数を選んだときの全体の四角、選んだ 1 つ、ドラッグ枠で選ぶ物、なぞった点から置く四角と項目
 import type { CoreCatalog, ItemId, PlacedShape, Point, Rect, Size } from "../../../plugin-api"
 import { NO_SIZE, placedSize, slideMinOf, slidePlaceSize, slideResized, stretchOf, writesSize } from "../../base"
+import { withFrameFollowed } from "./frame-follow"
 import {
   drawnBoundsOf,
   drawnRect,
@@ -17,7 +18,6 @@ import {
   touches,
   unionOf,
 } from "./rect"
-import { reframed } from "./reframe"
 import {
   DEFAULT_FONT_SIZE,
   FREE_LINE,
@@ -128,7 +128,7 @@ export function shownShapes(
   live: Live | null,
 ): PlacedShape[] {
   return shapes.map(s => {
-    if (shift?.ids.has(s.id)) return reframed(catalog, s, { ...s, x: s.x + shift.by.x, y: s.y + shift.by.y })
+    if (shift?.ids.has(s.id)) return withFrameFollowed(catalog, s, { ...s, x: s.x + shift.by.x, y: s.y + shift.by.y })
     if (!live || live.item !== s.id) return s
     const props = shapeProps(s)
     const scaledSize =
@@ -140,7 +140,7 @@ export function shownShapes(
       s.scale !== undefined && live.withContent
         ? { scale: slideResized(catalog, s, live.rect, true).scale ?? s.scale }
         : {}
-    return reframed(catalog, s, {
+    return withFrameFollowed(catalog, s, {
       ...s,
       ...live.rect,
       ...scale,
