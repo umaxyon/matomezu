@@ -1,0 +1,7 @@
+/* 機能台帳に無い模様は枠だけ（紙の上の、ビューの無いアイテムと同じ見た目） */
+.unknown {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 1px dashed var(--theme-line);
+}

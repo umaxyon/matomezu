@@ -9,11 +9,13 @@ import {
   CALLOUT_ICON,
   ELLIPSE_ICON,
   FREE_LINE_ICON,
+  PATTERN_ICON,
   RECTANGLE_ICON,
   STRAIGHT_LINE_ICON,
   TEXT_FRAME_ICON,
 } from "./icons"
 import { kit } from "./kit"
+import { PatternView } from "./PatternView"
 import {
   BlockArrowView,
   CalloutView,
@@ -24,7 +26,7 @@ import {
   TextFrameView,
 } from "./SlideItemViews"
 import { SLIDE_CONTEXT, SLIDE_ITEM_CONTEXT } from "./scope"
-import { BLOCK_ARROW, CALLOUT, ELLIPSE, FREE_LINE, RECTANGLE, STRAIGHT_LINE, TEXT_FRAME } from "./slide"
+import { BLOCK_ARROW, CALLOUT, ELLIPSE, FREE_LINE, PATTERN_SHAPE, RECTANGLE, STRAIGHT_LINE, TEXT_FRAME } from "./slide"
 import { SlideLayer, SlideSheet } from "./view/ui"
 
 // slide のレイヤー: ページのタイプが slide を選んでいるブックで、描画シェイプを描いて操作を受ける
@@ -56,6 +58,7 @@ export const SLIDE_UI = definePluginUi(SLIDE_PLUGIN, {
     [ELLIPSE.id]: { view: EllipseView, icon: ELLIPSE_ICON },
     [RECTANGLE.id]: { view: RectangleView, icon: RECTANGLE_ICON },
     [BLOCK_ARROW.id]: { view: BlockArrowView, icon: BLOCK_ARROW_ICON },
+    [PATTERN_SHAPE.id]: { view: PatternView, icon: PATTERN_ICON },
   },
   widgets: [SLIDE_LAYER, SLIDE_SHEET],
   commandIcons: {

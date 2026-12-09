@@ -36,12 +36,30 @@ import {
   SLIDE_TO_FRONT,
 } from "./commands"
 import { kit } from "./kit"
+import {
+  PATTERN,
+  type PATTERN_ARCS,
+  type PATTERN_ASANOHA,
+  type PATTERN_BIRDS,
+  type PATTERN_DOTS,
+  type PATTERN_GRADIENT,
+  type PATTERN_GRID,
+  type PATTERN_LEAVES,
+  type PATTERN_NOTES,
+  type PATTERN_SEIGAIHA,
+  type PATTERN_SNOW,
+  type PATTERN_SOLID,
+  type PATTERN_STRIPES,
+  PATTERN_VALUES,
+  type PATTERN_WAVES,
+} from "./pattern"
 import { SLIDE_KEY_SCOPE, SLIDE_TEXT_KEY_SCOPE } from "./scope"
 import {
   type BLOCK_ARROW,
   type CALLOUT,
   type ELLIPSE,
   type FREE_LINE,
+  type PATTERN_SHAPE,
   type RECTANGLE,
   SLIDE_INK,
   SLIDE_ITEMS,
@@ -53,6 +71,8 @@ export const SLIDE_PLUGIN = defineBuiltin(
   kit.plugin({
     items: [...SLIDE_ITEMS],
     tokens: [SLIDE_INK],
+    enums: [PATTERN],
+    enumValues: [...PATTERN_VALUES],
     actions: [
       SLIDE_PLACE,
       SLIDE_MOVE,
@@ -100,6 +120,25 @@ declare module "../../../core/catalog" {
     "@matomezu/slide:slide-ellipse": typeof ELLIPSE
     "@matomezu/slide:slide-rectangle": typeof RECTANGLE
     "@matomezu/slide:slide-block-arrow": typeof BLOCK_ARROW
+    "@matomezu/slide:slide-pattern": typeof PATTERN_SHAPE
+  }
+  interface EnumTable {
+    "@matomezu/slide:pattern": typeof PATTERN
+  }
+  interface EnumValueTable {
+    "@matomezu/slide:pattern-arcs": typeof PATTERN_ARCS
+    "@matomezu/slide:pattern-dots": typeof PATTERN_DOTS
+    "@matomezu/slide:pattern-stripes": typeof PATTERN_STRIPES
+    "@matomezu/slide:pattern-waves": typeof PATTERN_WAVES
+    "@matomezu/slide:pattern-grid": typeof PATTERN_GRID
+    "@matomezu/slide:pattern-solid": typeof PATTERN_SOLID
+    "@matomezu/slide:pattern-gradient": typeof PATTERN_GRADIENT
+    "@matomezu/slide:pattern-seigaiha": typeof PATTERN_SEIGAIHA
+    "@matomezu/slide:pattern-leaves": typeof PATTERN_LEAVES
+    "@matomezu/slide:pattern-asanoha": typeof PATTERN_ASANOHA
+    "@matomezu/slide:pattern-snow": typeof PATTERN_SNOW
+    "@matomezu/slide:pattern-notes": typeof PATTERN_NOTES
+    "@matomezu/slide:pattern-birds": typeof PATTERN_BIRDS
   }
   interface ActionTable {
     "@matomezu/slide:slide-place": typeof SLIDE_PLACE

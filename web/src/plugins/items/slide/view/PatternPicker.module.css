@@ -1,0 +1,60 @@
+/* 今の模様のボタン（バーのほかのボタンと同じ高さ。見本・名前・▾） */
+.opener {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid var(--skin-border);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.opener:hover:not(:disabled) {
+  background: var(--skin-btn-hover);
+}
+.opener:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+/* 一覧: 5 列。決まった高さを超えるとスクロールする */
+.list {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  gap: 2px;
+  max-height: 232px;
+  overflow-y: auto;
+}
+.choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.choice:hover,
+.choice:focus-visible {
+  background: var(--skin-btn-hover);
+}
+.choice[aria-checked="true"] {
+  background: color-mix(in srgb, var(--skin-accent) 30%, transparent);
+  border-color: var(--skin-accent);
+}
+/* 見本は、地の上に枠を付けて描く（模様の色は字の色） */
+.sample {
+  display: inline-block;
+  border: 1px solid var(--skin-border);
+  background: var(--skin-surface);
+  line-height: 0;
+}
