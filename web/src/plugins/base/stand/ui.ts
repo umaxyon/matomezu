@@ -15,4 +15,5 @@ export {
   useStandAway,
 } from "./anchors"
 export { type Revealable, useRevealable } from "./revealable"
+export { ScreenRegion } from "./ScreenRegion"
 export type { StandSide } from "./stand-place"

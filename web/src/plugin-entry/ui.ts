@@ -189,6 +189,7 @@ export {
   ScrapForm,
   ScrapView,
   type ScrapViewProps,
+  ScreenRegion,
   type ScreenSplit,
   type ScrollSurfaceRefs,
   SEARCH_CURRENT_HIGHLIGHT,

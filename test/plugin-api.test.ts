@@ -645,6 +645,7 @@ test("matomezu/ui が出す名前", () => {
     "ScaledContent",
     "ScrapForm",
     "ScrapView",
+    "ScreenRegion",
     "ScreenView",
     "Section",
     "SelectButton",

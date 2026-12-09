@@ -1,4 +1,5 @@
 // 参加者のダイアログの id（参加要求・受け入れ・ようこそは参加者の id を、承認待ちの確認は AI 間メッセージの id を受け取る）
+import { SHOWN_KINDS } from "../../../core/annotation"
 import { kit } from "../kit"
 
 // 参加要求のダイアログ（要求の中身と、断る・受け入れる。しおりから開く）
@@ -26,4 +27,5 @@ export const PARTICIPANT_WELCOME_DIALOG = kit.defineDialogWith<{ participant: st
 export const PENDING_MESSAGE_DIALOG = kit.defineDialogWith<{ message: string }>()({
   id: "pending-message",
   title: "Message waiting for approval",
+  content: a => ({ kind: SHOWN_KINDS.message, id: a.message }),
 })

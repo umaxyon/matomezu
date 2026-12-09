@@ -53,7 +53,7 @@ func (h *Hub) recordNotesForAI(keys []storage.RecordKey) (map[storage.RecordKey]
 }
 
 // shownNamed は、AI に見せるアノテーション a の、鳥レンジの表示対象に名前を添えた物（レコードは AI に見せる一覧の題、書庫の物はその名前、
-// ページの中の物 item はページの名前を pageName に。引けなければ添えない。鳥レンジが無ければ a のまま。h.mu を持たずに呼ぶ）
+// ページの中の物 item はページの名前を pageName に。AI 間メッセージ message と、引けない物には添えない。鳥レンジが無ければ a のまま。h.mu を持たずに呼ぶ）
 func (h *Hub) shownNamed(a json.RawMessage) json.RawMessage {
 	if !bytes.Contains(a, []byte(`"regions"`)) {
 		return a
@@ -83,6 +83,9 @@ func (h *Hub) shownNamed(a json.RawMessage) json.RawMessage {
 			}
 			continue
 		}
+		if kind == shownMessage {
+			continue
+		}
 		name := h.libraryTitle(kind, id)
 		if !shownInLibrary(kind) {
 			name = h.recordTitle(storage.RecordKey{Subject: kind, Record: id})
@@ -104,11 +107,12 @@ func (h *Hub) shownNamed(a json.RawMessage) json.RawMessage {
 
 // 鳥レンジの表示対象の種類のうち、レコードでない物（core/annotation.ts の SHOWN_KINDS と同じ言葉）
 const (
-	shownBook   = "book"
-	shownPage   = "page"
-	shownBinder = "binder"
-	shownFolder = "folder"
-	shownItem   = "item"
+	shownBook    = "book"
+	shownPage    = "page"
+	shownBinder  = "binder"
+	shownFolder  = "folder"
+	shownItem    = "item"
+	shownMessage = "message"
 )
 
 // shownInLibrary は、表示対象の種類 kind が書庫の物か

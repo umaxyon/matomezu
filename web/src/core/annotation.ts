@@ -18,8 +18,15 @@ import { type Warning, warning } from "./warnings"
 export const NO_CONTENT = "none"
 
 // 表示対象の種類のうち、レコードでない物の言葉（レコードは、その対象の定義の id）。データに残り AI にも見えるので変えない。
-// folder は役が folder の物とシステムフォルダ（書庫ホーム・ゴミ箱など）。item はページの中の物（アイテム・節・ディレクトリの行）で、id はページの中でしか重ならないので、ページの id も持つ
-export const SHOWN_KINDS = { book: "book", page: "page", binder: "binder", folder: "folder", item: "item" } as const
+// folder は役が folder の物とシステムフォルダ（書庫ホーム・ゴミ箱など）。item はページの中の物（アイテム・節・ディレクトリの行）で、id はページの中でしか重ならないので、ページの id も持つ。message は承認待ちの AI 間メッセージ（レコードでない）
+export const SHOWN_KINDS = {
+  book: "book",
+  page: "page",
+  binder: "binder",
+  folder: "folder",
+  item: "item",
+  message: "message",
+} as const
 
 // 表示対象: 画面が見せている物の種類と id（item ならページの id page も）
 export const ShownSchema = z
