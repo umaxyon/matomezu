@@ -198,7 +198,7 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 		h.ack(p, *refused)
 		return *refused, nil, nil
 	}
-	hostEnvelopes, err := h.hostEnvelopes(out.HostMessages, in.Actor)
+	hostEnvelopes, err := h.hostEnvelopes(out.HostMessages, in.Actor, p.chain.next(by == "window").byWindow)
 	if err != nil {
 		return Performed{}, nil, err
 	}

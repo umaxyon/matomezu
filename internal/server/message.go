@@ -537,7 +537,7 @@ type hostEnvelope struct {
 
 // hostEnvelopes は、アクションバルクのフォローステップが返した常駐メッセージ messages の送り先を決める（h.mu を持って呼ぶ）。
 // 送り先のワークルームに参加の確定した参加者がいないときと、送り先が行った参加者のワークルームのとき（行った AI には、ownHostNoticeHeld が結果の notice で渡す）は、その 1 通を送らない
-func (h *Hub) hostEnvelopes(messages []engine.HostMessage, actor *engine.Actor) ([]hostEnvelope, error) {
+func (h *Hub) hostEnvelopes(messages []engine.HostMessage, actor *engine.Actor, byWindow bool) ([]hostEnvelope, error) {
 	if len(messages) == 0 {
 		return nil, nil
 	}
@@ -547,7 +547,7 @@ func (h *Hub) hostEnvelopes(messages []engine.HostMessage, actor *engine.Actor) 
 	}
 	occupant := h.occupants(records)
 	out := []hostEnvelope{}
-	speaksForUser := h.actorSpeaksForUserHeld(actor)
+	speaksForUser := h.actorSpeaksForUserHeld(actor, byWindow)
 	for _, m := range messages {
 		to := occupant[m.Workroom]
 		if to == "" || (actor != nil && actor.Kind == "ai" && actor.Workroom == m.Workroom) {
@@ -558,15 +558,13 @@ func (h *Hub) hostEnvelopes(messages []engine.HostMessage, actor *engine.Actor) 
 	return out, nil
 }
 
-// actorSpeaksForUserHeld は、行った者 actor（窓の利用者なら nil）の頼みを、利用者の頼みとして AI に伝えてよいか（窓の利用者か、利用者の選んだ管理者のワークルームの AI。h.mu を持って呼ぶ）
-func (h *Hub) actorSpeaksForUserHeld(actor *engine.Actor) bool {
-	switch {
-	case actor == nil: // 窓の利用者（と、利用者から AI を挟まずに続いたレシーバー）
+// actorSpeaksForUserHeld は、行った者の頼みを、利用者の頼みとして AI に伝えてよいか: 窓から行ったか、窓から始まり AI を挟まずに利用者のままの鎖（byWindow）か、
+// 行った者 actor が利用者の選んだ管理者のワークルームの AI（常駐が利用者として行う物は当たらない。h.mu を持って呼ぶ）
+func (h *Hub) actorSpeaksForUserHeld(actor *engine.Actor, byWindow bool) bool {
+	if byWindow {
 		return true
-	case actor.Kind == "ai":
-		return h.chosenAdminWorkroomHeld(actor.Workroom)
 	}
-	return false
+	return actor != nil && actor.Kind == "ai" && h.chosenAdminWorkroomHeld(actor.Workroom)
 }
 
 // hostMessageLineHeld は、常駐メッセージ m の届く 1 行（h.mu を持って呼ぶ。書き込みのあとに呼び、Briefing があれば、その時点の参加の文のその部分を本文に続ける。
