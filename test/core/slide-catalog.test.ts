@@ -140,3 +140,18 @@ test("slide のアクション（attach.slides）は、slide を持つタイプ�
   expect(attachedTo(place, drawing)).toBe(true)
   expect(attachedTo(place, noSlide)).toBe(false)
 })
+
+test("吹き出しは、文字枠を置けるページのタイプのどれにも置ける", () => {
+  const CALLOUT = "@matomezu/slide:slide-callout"
+  const types = [
+    "@matomezu/slide-page:slide",
+    "@matomezu/drawing:drawing",
+    "@matomezu/flowchart:flowchart",
+    "@matomezu/tree:tree",
+    "@matomezu/dir:dir",
+  ]
+  for (const type of types) {
+    const placeable = placeableOf(pageTypeOf(type as never))
+    expect([type, placeable.includes(TEXT), placeable.includes(CALLOUT)]).toEqual([type, true, true])
+  }
+})

@@ -16,7 +16,7 @@ import { kit } from "../kit"
 import { fittedRect, rotationOf } from "../rect"
 import { TextBoxShape } from "../SlideItemViews"
 import { SLIDE_TEXT_KEY_SCOPE } from "../scope"
-import { NOT_TEXT_ITEM, type TextItemRule, textItemRuleOf } from "../slide"
+import { NOT_TEXT_ITEM, propsOnFrameChange, type TextItemRule, textItemRuleOf } from "../slide"
 import face from "../TextFace.module.css"
 import { DEFAULT_FONT_SIZE, TEXT_LINE_HEIGHT, textBoxInset, textFitSize, wrapsIn } from "../text-fit"
 import { SlideShapeContent, useSlideItemView } from "./item-view"
@@ -128,11 +128,14 @@ function TextEditor({
     last.current = fit
     onGrow(fittedRect(base.current, rotation, fit))
   }, [fit.w, fit.h, wraps])
+  // 尾の先（尾を固定していれば、字で枠が変わっても紙の上の点を残す。アクションと同じ直し）
+  const from = { rect: base.current, rotation }
+  const tail = rule.tail?.(
+    propsOnFrameChange(shape.item, props, props, from, { rect: fittedRect(base.current, rotation, fit), rotation }),
+  )
   return (
     <>
-      {look.box && (
-        <TextBoxShape look={{ ...look, box: look.box }} size={fit} {...(rule.tail ? { tail: rule.tail(props) } : {})} />
-      )}
+      {look.box && <TextBoxShape look={{ ...look, box: look.box }} size={fit} {...(tail ? { tail } : {})} />}
       <RichBar target={editor} className={styles.editorBar} />
       <RichInput
         marks="rich-heads"
