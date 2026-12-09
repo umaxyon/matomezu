@@ -2,6 +2,8 @@
 import { z } from "zod"
 import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
 import type { SettingDef } from "../../../core/def/setting"
+import { enumValuesOf } from "../../../core/enum"
+import { enumRefOf } from "../../../core/enum-ref"
 import { problem } from "../../../core/errors"
 import type { Lang } from "../../../core/i18n/i18n"
 import { KeyChangesSchema, NO_KEY_CHANGES } from "../../../core/keys"
@@ -97,6 +99,8 @@ export function autoInputOf(catalog: CoreCatalog, def: SettingDef): AutoInput | 
   const schema = settingSchema(catalog, def, "user")
   if (schema instanceof z.ZodBoolean) return { kind: "switch" }
   if (schema instanceof z.ZodEnum) return { kind: "select", options: schema.options.map(String) }
+  const enumId = enumRefOf(schema)
+  if (enumId !== undefined) return { kind: "select", options: enumValuesOf(catalog, enumId).map(v => v.id) }
   if (schema instanceof z.ZodNumber) return { kind: "number" }
   if (schema instanceof z.ZodString) return { kind: "text" }
   return null

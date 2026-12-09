@@ -838,7 +838,6 @@ export {
   TourEndArgsSchema,
   type TourSpot,
   TourSpotsSchema,
-  tourSpotsArgs,
   tourSpotsRefused,
 } from "./tour-run"
 

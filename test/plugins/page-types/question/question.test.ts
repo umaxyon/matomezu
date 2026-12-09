@@ -650,7 +650,7 @@ test("問いにツアーを付けられる。機能台帳に無いランドマ�
     title: "無い",
     questions: [{ ...NAME, tour: [{ text: "無い部品", landmark: "@matomezu/base:nothing" }] }],
   })
-  expect(refused.ok).toBe(false)
+  expect(refused).toMatchObject({ ok: false, reason: "bad-args" })
   expect(
     act(ai, ASK, { title: "頁なし", questions: [{ ...NAME, tour: [{ text: "物", book: "b1", ids: ["i1"] }] }] }).ok,
   ).toBe(false)
@@ -658,7 +658,10 @@ test("問いにツアーを付けられる。機能台帳に無いランドマ�
     act(ai, "@matomezu/base:page-update", { fields: { tour } }, { page: asked.pages[0] })
   expect(update([{ text: "替えた" }]).ok).toBe(true)
   expect(tourOf(page())).toEqual([{ text: "替えた" }])
-  expect(update([{ text: "無い部品", landmark: "@matomezu/base:nothing" }]).ok).toBe(false)
+  expect(update([{ text: "無い部品", landmark: "@matomezu/base:nothing" }])).toMatchObject({
+    ok: false,
+    reason: "bad-args",
+  })
   expect(update(null).ok).toBe(true)
   expect(tourOf(page())).toEqual([])
 })
