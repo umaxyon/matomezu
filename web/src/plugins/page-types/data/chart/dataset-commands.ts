@@ -3,7 +3,7 @@
 // 新しく作る: データセットのフォルダに空のデータセットを作り、チャートがそれを指すようにして、作ったページを開く。
 // 選んだ物を指す: 書庫で選んだデータセット（chosen）をチャートが指すようにする（choosesPage を名乗り、base の library-page-choose が書庫で選ばせて呼ぶ）
 import { type CommandContext, findShape, freeTitle, NO_ITEM, NO_NAME, NO_PAGE } from "../../../../plugin-api"
-import { hasOpenedPage, refusalMessage } from "../../../base"
+import { hasOpenedPage, refusalMessage, whenAnswered } from "../../../base"
 import { DATASET, DATASETS } from "../dataset"
 import { kit } from "../kit"
 import { DATA, type DataProps } from "./data"
@@ -56,18 +56,21 @@ export const CHART_DATASET_NEW = kit.defineCommand({
     const folder = datasetsFolderIn(ctx)
     if (chartOf(ctx, on) === null || folder === undefined) return
     const title = freeNameIn(ctx, folder, on.name)
+    // 書庫のフォルダに作るアクションは常駐へ送ることがあるので、作ったページの id は答えが決まってから使う
     const made = a.perform(PAGE_CREATE, { type: DATASET.id, folder, title })
-    if (!made.ok) {
-      a.showToast({ kind: "warn", message: refusalMessage(ctx.catalog, made, kit.message("New dataset")) })
-      return
-    }
-    const page = (made.result as { page: string }).page
-    const done = a.perform(ITEM_UPDATE, { item: on.item, props: { dataset: page } }, { page: on.page })
-    if (!done.ok) {
-      a.showToast({ kind: "warn", message: refusalMessage(ctx.catalog, done, kit.message("New dataset")) })
-      return
-    }
-    a.openPageById(page)
+    whenAnswered(made, done => {
+      if (!done.ok) {
+        a.showToast({ kind: "warn", message: refusalMessage(ctx.catalog, done, kit.message("New dataset")) })
+        return
+      }
+      const page = done.result.page
+      const set = a.perform(ITEM_UPDATE, { item: on.item, props: { dataset: page } }, { page: on.page })
+      if (!set.ok) {
+        a.showToast({ kind: "warn", message: refusalMessage(ctx.catalog, set, kit.message("New dataset")) })
+        return
+      }
+      a.openPageById(page)
+    })
   },
   when: () => true,
   accepts: (ctx, on: NewOn) =>
