@@ -1,5 +1,5 @@
 // 編集のダイアログで書き換えている軸（下書き）: 列は下書きの表の列の位置で持つ。列の設定で、表と一緒に付け直す
-import { type ColumnPlan, columnsApplied, type Draft } from "../dataset/draft"
+import { type ColumnPlan, type ColumnRefusal, columnsApplied, type Draft } from "../dataset/draft"
 import type { Table } from "../dataset/table"
 import { type DataProps, type DataViewKind, MAX_SERIES, type Series } from "./data"
 
@@ -121,14 +121,14 @@ export function withView(a: AxesDraft, d: Draft, view: DataViewKind): AxesDraft 
 
 // 列の設定で並べた列: from は下書きの列の位置（足した列は null）
 // 下書きの列を、列の設定の並び plan にする（並べ替え・足す・消す・名前・型・空を 0 にするか）。軸は列の位置を付け直し、消した列の軸と文字の列にした値の列を外す。
-// 文字の列を数の列にするのは、そのどのセルも数として読めるときだけ（読めない列があれば、その列の plan の位置を返す）
+// 当てはめられない列があれば、その列と理由を返す（columnsApplied）
 export function applyColumns(
   d: Draft,
   a: AxesDraft,
   plan: readonly ColumnPlan[],
-): { draft: Draft; axes: AxesDraft } | number {
+): { draft: Draft; axes: AxesDraft } | ColumnRefusal {
   const applied = columnsApplied(d, plan)
-  if (typeof applied === "number") return applied
+  if ("why" in applied) return applied
   const { columns } = applied
   // 軸: 前の列の位置 → 新しい列の位置（消した列と、数でなくなった列の値は外す）
   const at = (i: number | null) => {

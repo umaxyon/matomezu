@@ -156,7 +156,7 @@ function DataDialog({
           columns={draft.columns}
           onApply={plan => {
             const done = applyColumns(draft, axes, plan)
-            if (typeof done === "number") return done
+            if ("why" in done) return done
             set(withColumns(grid, done))
             return null
           }}

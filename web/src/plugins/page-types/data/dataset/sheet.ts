@@ -2,7 +2,7 @@
 // 選んだセルの入力Form が名乗るキーの範囲 DATASET_SHEET_KEY_SCOPE のキーで、選んだセルを動かす・入る・決める・戻す。表はページの物を毎回読み、下書きに持たない。
 // セルを決めると（動く・Enter・Tab・ほかのセルを押す）、その行のセルを行の差分（page-update の setRows）で書く。数として読めない字のセルは決められず、そのまま残る（印はビュー。Escape で戻す）。
 // 足した行（行番号の右クリック、最後の行での Enter・Tab）は、どのセルも決められる字になるまで画面だけに置き、なったら addRows で書く（1 つだけ）。
-// 最後の行での Enter・Tab で足した行は、何も書かずに離れると消える。入っていないときの Escape と、足した行を消す行の消しは、足した行を捨てる。
+// 最後の行での Enter・Tab で足した行は、何も書かずに離れると消える。入っていないときの Escape は何も書いていない足した行を捨て、書いた足した行は行の消しで捨てる。
 // 貼り付けは、タブ区切りの字を選んだセルから右下へ（はみ出す行は足す）、書き換わる行と足す行を 1 回の page-update で書く（読めない字があれば貼らない）
 import type { CommandContext } from "../../../../plugin-api"
 import { NO_PAGE, NO_STATE } from "../../../../plugin-api"
@@ -12,6 +12,7 @@ import { DATASET, tableOf } from "./dataset"
 import {
   blank,
   type ColumnPlan,
+  type ColumnRefusal,
   cellOk,
   columnsApplied,
   type Draft,
@@ -216,9 +217,10 @@ function enterCell(s: SheetState, table: DatasetTable): SheetState {
 }
 
 // 入っていれば入る前の字に戻し、入っていなくて足した行を選んでいれば、その行を捨てる
-export function cancel(s: SheetState): SheetState {
+export function cancel(s: SheetState, table: DatasetTable): SheetState {
   if (s.entered !== "none") return { ...s, entered: "none", text: "" }
-  if (s.added !== NO_ADDED && s.added.at === s.cell.row)
+  const empty = s.added !== NO_ADDED && s.added.cells.every((text, i) => text === blank(table.columns[i]))
+  if (s.added !== NO_ADDED && s.added.at === s.cell.row && empty)
     return { ...s, added: NO_ADDED, cell: { ...s.cell, row: Math.max(0, s.cell.row - 1) } }
   return s
 }
@@ -230,8 +232,11 @@ export function clear(s: SheetState, table: DatasetTable): Step {
   return done === STUCK ? { sheet: emptied } : done
 }
 
-// 選んだセルから右下へ、セルの並び grid を貼る（読めない字が入る・足した行が決められないままなら STUCK）
-export function paste(s: SheetState, table: DatasetTable, grid: readonly (readonly string[])[]): Step | typeof STUCK {
+// 貼れない理由: 数の列に数として読めない字が入る（not-numbers）か、足した行の空を許さないセルが空のまま（added-unfilled）か
+export type PasteRefusal = "not-numbers" | "added-unfilled"
+
+// 選んだセルから右下へ、セルの並び grid を貼る（決められないセルが残るなら、貼らずにその理由）
+export function paste(s: SheetState, table: DatasetTable, grid: readonly (readonly string[])[]): Step | PasteRefusal {
   const rows = shownRows(table, s.added)
   const draft = {
     columns: [...table.columns],
@@ -239,7 +244,11 @@ export function paste(s: SheetState, table: DatasetTable, grid: readonly (readon
   }
   const done = pasteCells(draft, s.cell, grid)
   if (done.rows === 0) return { sheet: s }
-  if (!done.draft.rows.every(r => r.cells.every((text, i) => cellOk(table.columns[i], text)))) return STUCK
+  const stuck = done.draft.rows.find(r => r.cells.some((text, i) => !cellOk(table.columns[i], text)))
+  if (stuck) {
+    const typed = stuck.cells.some((text, i) => text.trim() !== "" && !cellOk(table.columns[i], text))
+    return stuck.id === undefined && !typed ? "added-unfilled" : "not-numbers"
+  }
   const values = (cells: readonly string[]) => cells.map((text, i) => cellValue(table.columns[i], text))
   const setRows = done.draft.rows.flatMap((r, i) =>
     r.id !== undefined && r.cells.some((text, j) => text !== rows[i]?.cells[j])
@@ -340,7 +349,7 @@ export const DATASET_SHEET_CANCEL = sheetCommand(
   "sheet-cancel",
   "Cancel cell",
   s => s.entered !== "none" || (s.added !== NO_ADDED && s.added.at === s.cell.row),
-  s => step(cancel(s)),
+  (s, t) => step(cancel(s, t)),
 )
 
 // 選んだセルの字を書く（ビューの入力Form が、打つたびに呼ぶ。書くのはセルを決めたとき）
@@ -379,8 +388,12 @@ export const DATASET_SHEET_PASTE = kit.defineCommand({
     const at = sheetOf(ctx)
     if (!at) return
     const done = paste(at.s, at.table, grid)
-    if (done === STUCK) {
-      a.showToast({ kind: "warn", message: kit.message("Some pasted cells are not numbers") })
+    if (done === "not-numbers" || done === "added-unfilled") {
+      const message =
+        done === "not-numbers"
+          ? kit.message("Some pasted cells are not numbers")
+          : kit.message("Fill the added row first")
+      a.showToast({ kind: "warn", message })
       return
     }
     apply(ctx, a, at.page, done)
@@ -388,8 +401,8 @@ export const DATASET_SHEET_PASTE = kit.defineCommand({
   when: ctx => sheetOf(ctx) !== null,
 })
 
-// 表 table に列の設定の並び plan を当てはめた表の下書き（数の列にできない列があれば、その plan の位置）
-export const columnsReplaced = (table: DatasetTable, plan: readonly ColumnPlan[]): Draft | number =>
+// 表 table に列の設定の並び plan を当てはめた表の下書き（当てはめられない列があれば、その列と理由）
+export const columnsReplaced = (table: DatasetTable, plan: readonly ColumnPlan[]): Draft | ColumnRefusal =>
   columnsApplied(toDraft(table), plan)
 
 // 表を丸ごと draft に入れ替える（列の設定とインポート）。書けたら、格子は左上から

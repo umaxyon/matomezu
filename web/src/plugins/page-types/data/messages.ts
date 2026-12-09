@@ -18,6 +18,10 @@ export const DATA_MESSAGES = defineMessages({
   Text: { en: "Text", ja: "文字" },
   "Column {n}": { en: "Column {n}", ja: "列 {n}" },
   "Some cells are not numbers": { en: "Some cells are not numbers", ja: "数でないセルがあります" },
+  "A column that cannot be empty cannot be added while there are rows": {
+    en: "A column that cannot be empty cannot be added while there are rows",
+    ja: "行があるうちは、空を許さない列は足せません",
+  },
   "Does not fit on the paper": { en: "Does not fit on the paper", ja: "紙に収まりません" },
   Table: { en: "Table", ja: "表" },
   "Bar chart": { en: "Bar chart", ja: "棒グラフ" },
@@ -79,8 +83,12 @@ export const DATA_MESSAGES = defineMessages({
   "No columns yet": { en: "No columns yet", ja: "列がまだありません" },
   "Could not write the cells": { en: "Could not write the cells", ja: "セルを書けませんでした" },
   "Some pasted cells are not numbers": {
-    en: "Some pasted cells are not numbers",
-    ja: "数の列に数でない字を貼ろうとしました",
+    en: "Text that is not a number cannot be pasted into a number column",
+    ja: "数の列に数でない字は貼れません",
+  },
+  "Fill the added row first": {
+    en: "Fill the cells of the added row that cannot be empty first",
+    ja: "足した行の空けられないセルを先に埋めてください",
   },
   "Type in cell": { en: "Type in cell", ja: "セルに書く" },
   "Select cell": { en: "Select cell", ja: "セルを選ぶ" },

@@ -130,7 +130,7 @@ describe("データセットの格子", () => {
     const bad = typed(at(0, 1), "abc")
     expect(select(bad, TABLE, 1, 1)).toBe(STUCK)
     expect(settle(typed(at(0, 1), ""), TABLE)).toBe(STUCK)
-    expect(cancel(bad)).toEqual(at(0, 1))
+    expect(cancel(bad, TABLE)).toEqual(at(0, 1))
     // 空を 0 にする列の空は 0
     expect(settle(typed(at(0, 2), ""), TABLE)).toMatchObject({
       edits: { setRows: [{ id: "r1", cells: ["1月", 10, 0] }] },
@@ -188,7 +188,7 @@ describe("データセットの格子", () => {
       sheet: at(1, 1),
       edits: { setRows: [{ id: "r2", cells: ["2月", 21, 3] }], addRows: [{ at: 2, cells: ["", 30, 4] }] },
     })
-    expect(paste(at(0, 1), TABLE, [["x"]])).toBe(STUCK)
+    expect(paste(at(0, 1), TABLE, [["x"]])).toBe("not-numbers")
   })
   test("書きかけのセルがあるまま右クリックで行を足すと、決めた行と足す行を 1 回で書く", () => {
     const loose: DatasetTable = {
@@ -216,6 +216,12 @@ describe("データセットの格子", () => {
   test("貼っても何も変わらなければ書かない。埋まっていない足した行があれば貼らない", () => {
     expect(paste(at(0, 1), TABLE, [["10"]])).toEqual({ sheet: at(0, 1) })
     const held = at(0, 0, { added: { at: 2, cells: ["", "", "0"], auto: false } })
-    expect(paste(held, TABLE, [["x月"]])).toBe(STUCK)
+    expect(paste(held, TABLE, [["x月"]])).toBe("added-unfilled")
+  })
+  test("入っていないときの Escape は、何も書いていない足した行だけ捨てる", () => {
+    const empty = at(2, 0, { added: { at: 2, cells: ["", "", "0"], auto: false } })
+    expect(cancel(empty, TABLE)).toEqual({ ...empty, added: NO_ADDED, cell: { row: 1, col: 0 } })
+    const written = at(2, 0, { added: { at: 2, cells: ["3月", "", "0"], auto: false } })
+    expect(cancel(written, TABLE)).toEqual(written)
   })
 })

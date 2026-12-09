@@ -111,7 +111,7 @@ function Dataset({ page }: { page: ItemPage }) {
           columns={draft.columns}
           onApply={plan => {
             const done = columnsReplaced(table, plan)
-            if (typeof done === "number") return done
+            if ("why" in done) return done
             replace.run({ draft: done })
             return null
           }}

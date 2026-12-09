@@ -105,17 +105,25 @@ export interface ColumnPlan {
   required?: true
 }
 
+// 列の設定を当てはめられない列: at は plan の位置。why は、数として読めないセルがある（not-numbers）か、行があるのに空を許さない列を足した（needs-cells）か
+export interface ColumnRefusal {
+  at: number
+  why: "not-numbers" | "needs-cells"
+}
+
 // 下書きの表を、列の設定の並び plan にする（並べ替え・足す・消す・名前・型・空を許さないか）。足した列のセルは空（空を 0 にする数の列は 0）。
-// 文字の列を数の列にするのは、そのどのセルも数として読めるときだけ（読めない列があれば、その列の plan の位置を返す）
-export function columnsApplied(d: Draft, plan: readonly ColumnPlan[]): Draft | number {
-  const bad = plan.findIndex(
+// 文字の列を数の列にするのは、そのどのセルも数として読めるときだけ。行があるうちは、空を許さない列は足せない（足した列のセルが空になる）
+export function columnsApplied(d: Draft, plan: readonly ColumnPlan[]): Draft | ColumnRefusal {
+  const notNumbers = plan.findIndex(
     p =>
       p.from !== null &&
       p.type === "number" &&
       d.columns[p.from]?.type !== "number" &&
       !d.rows.every(r => parseNumber(r.cells[p.from as number] ?? "") !== null),
   )
-  if (bad >= 0) return bad
+  if (notNumbers >= 0) return { at: notNumbers, why: "not-numbers" }
+  const needsCells = plan.findIndex(p => p.from === null && p.type === "number" && p.required === true)
+  if (needsCells >= 0 && d.rows.length > 0) return { at: needsCells, why: "needs-cells" }
   const columns: DraftColumn[] = plan.map(p => {
     const id = p.from === null ? undefined : d.columns[p.from]?.id
     return {
