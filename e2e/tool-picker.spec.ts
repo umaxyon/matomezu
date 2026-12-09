@@ -27,31 +27,29 @@ test("ページの左下の道具の切り替えに乗せると吹き出しが�
   await expect(picker(page)).toBeVisible()
   await page.mouse.up({ button: "right" })
   await expect(page.getByRole("menu")).toHaveCount(0)
-  await expect(picker(page).locator(":scope > button:not([data-menu-command])")).toHaveCount(4) // 道具 4 つ（ミニマップのボタンは無い）
+  await expect(picker(page).locator(":scope > button:not([data-menu-command])")).toHaveCount(3) // 道具 3 つ（用語はプロジェクトの分からないブックには出ない。ミニマップのボタンは無い）
   await expect(picker(page).getByRole("button", { name: "選択ツール" })).toHaveAttribute("aria-pressed", "true")
-  // ポインタを真ん中にした輪の上側。組の初めの道具（選択）と鳥が上に並び、ハンドは選択の左下、用語は鳥の右下
+  // ポインタを真ん中にした輪の上側。組の初めの道具（選択）が真上、ハンドは左上、鳥は右上
   const box = async (name: string) => (await picker(page).getByRole("button", { name }).boundingBox())!
   const select = await box("選択ツール")
   const bird = await box("鳥ツール")
   const hand = await box("ハンドツール")
-  const term = await box("用語")
   expect(select.y + select.height).toBeLessThan(at.y)
-  expect(Math.abs(select.y - bird.y)).toBeLessThan(1)
-  expect(select.x + select.width / 2).toBeLessThan(at.x)
-  expect(bird.x + bird.width / 2).toBeGreaterThan(at.x)
+  expect(Math.abs(select.x + select.width / 2 - at.x)).toBeLessThan(1) // 選択は真上
+  expect(Math.abs(hand.y - bird.y)).toBeLessThan(1)
   expect(hand.x).toBeLessThan(select.x)
   expect(hand.y).toBeGreaterThan(select.y)
-  expect(term.x).toBeGreaterThan(bird.x)
-  expect(term.y).toBeGreaterThan(bird.y)
+  expect(bird.x).toBeGreaterThan(select.x)
+  expect(bird.y).toBeGreaterThan(select.y)
   // ミニマップは最初から、輪の上に出ている
   const map = (await picker(page).locator("[data-minimap=picker]").boundingBox())!
   expect(map.y + map.height).toBeLessThan(select.y)
-  // 乗った道具の名前は、輪の外側の横に出る（ミニマップに重ならない）
-  await page.mouse.move(select.x + select.width / 2, select.y + select.height / 2)
-  const tip = picker(page).getByText("選択ツール", { exact: true })
+  // 乗った道具の名前は、輪の外側の横に出る（ミニマップに重ならない）。真上のアイコンだと名前が上に出るので、ハンドツールで確かめる
+  await page.mouse.move(hand.x + hand.width / 2, hand.y + hand.height / 2)
+  const tip = picker(page).getByText("ハンドツール", { exact: true })
   await expect(tip).toBeVisible()
   await expect
-    .poll(async () => select.x - ((await tip.boundingBox())!.x + (await tip.boundingBox())!.width))
+    .poll(async () => hand.x - ((await tip.boundingBox())!.x + (await tip.boundingBox())!.width))
     .toBeGreaterThanOrEqual(0)
   expect((await tip.boundingBox())!.y).toBeGreaterThan(map.y + map.height)
   await pickTool(page, "ハンドツール")

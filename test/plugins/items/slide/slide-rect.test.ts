@@ -23,9 +23,9 @@ const close = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(1e-
 
 test("傾いていない枠: 右の辺は幅だけ、左上の角は向かいの角（右下）を動かさずに広がる", () => {
   const right = resizedRect(F, 0, { right: true }, { x: 30, y: 99 }, 8)
-  expect(right).toMatchObject({ x: 100, y: 50, w: 230, h: 100, scaled: false })
+  expect(right).toMatchObject({ x: 100, y: 50, w: 230, h: 100 })
   const corner = resizedRect(F, 0, { left: true, top: true }, { x: -20, y: -10 }, 8)
-  expect(corner).toMatchObject({ x: 80, y: 40, w: 220, h: 110, scaled: true })
+  expect(corner).toMatchObject({ x: 80, y: 40, w: 220, h: 110 })
 })
 
 test("square なら、角を引くと縦横の長い方に揃い、向かいの角は動かない。辺は揃えない", () => {

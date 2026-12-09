@@ -77,9 +77,16 @@ test("slide.allowed にも印を書け、広げた並びにケイパビリティ
     withDrawing({ slide: { allowed: [{ capability: "@matomezu/slide:on-slide" }], background: true } }),
   )
   expect(catalog.pageTypes.get(DRAWING)?.slide?.allowed).toEqual(onSlide)
-  // on-slide でない形（シェイプ）を印で選べば、広げた並びの確かめ（slide の台帳アセンブルのときの確かめ）で断る
-  const arts = buildCoreCatalog(withDrawing({ slide: { allowed: [{ capability: ART }], background: true } }))
-  expect(ON_SLIDE_CHECK(arts).map(p => p.code)).toContain("E134")
+  // on-slide でない形（回せる印だけを持つ形）を印で選べば、広げた並びの確かめ（slide の台帳アセンブルのときの確かめ）で断る
+  const cat = BUILTIN_PARTS.items.find(i => i.id === CAT) as ItemDef
+  const offSlide = { ...cat, id: "@ex/pic:off", capabilities: ["connectable", "@matomezu/slide:rotates"] } as ItemDef
+  const marked = buildCoreCatalog(
+    withDrawing({ slide: { allowed: [{ capability: "@matomezu/slide:rotates" }], background: true } }, [
+      ...BUILTIN_PARTS.items,
+      offSlide,
+    ]),
+  )
+  expect(ON_SLIDE_CHECK(marked).map(p => p.code)).toContain("E134")
 })
 
 test("印が形でないアイテムを選べば E069", () => {
