@@ -1,6 +1,7 @@
 // マークダウンのページ（@matomezu/markdown）: 紙を置かず、ソースとプレビューのペインを（選んでいなければ空のページは左右、本文のあるページはプレビューだけで）開く。上の行のボタンで並べ方を変え、見出しのドラッグで入れ替え、境目のドラッグで大きさを変え（どれも読み直しても戻る）、右クリックでページの設定を開く
 
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { aiWrite } from "./helpers/ai"
 import { pageIn } from "./helpers/books"
 import { TO_TEXT_START } from "./helpers/keys"
 import { addPage, newMarkdownBook } from "./helpers/new-book"
@@ -307,15 +308,16 @@ test("ソースのペインで Mod+Z で戻すと、自分が書いた所だけ�
   await field().blur()
   await expect
     .poll(async () => {
-      const done = await page.request.post("/api/ai/perform", {
-        headers: ai,
-        data: {
+      const done = await aiWrite(
+        page,
+        {
           action: "@matomezu/base:page-update",
           args: { fields: { find: "# 見出し", replace: "AI の行\n# 見出し" } },
           on: { page: view.page },
         },
-      })
-      return ((await done.json()) as { ok: boolean }).ok
+        ai,
+      )
+      return (done as { ok: boolean }).ok
     })
     .toBe(true)
   await expect(field()).toHaveValue("AI の行\n# 見出し")
@@ -361,16 +363,11 @@ test("ソースに書いている間（テキストFormにフォーカスがあ�
   }
   const update = async () =>
     (
-      await (
-        await page.request.post("/api/ai/perform", {
-          headers: ai,
-          data: {
-            action: "@matomezu/base:page-update",
-            args: { title: "AI の題" },
-            on: { page: view.page },
-          },
-        })
-      ).json()
+      await aiWrite(
+        page,
+        { action: "@matomezu/base:page-update", args: { title: "AI の題" }, on: { page: view.page } },
+        ai,
+      )
     ).reason as string | undefined
   await expect.poll(update).toBe("being-edited")
   await field.blur()

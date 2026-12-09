@@ -30,6 +30,12 @@ type Fill struct {
 	Path   string `json:"path,omitempty"`
 }
 
+// ReadVersion は、AI が読んだページの版 Read と、常駐が持つそのページの今の版 Now
+type ReadVersion struct {
+	Read int64 `json:"read"`
+	Now  int64 `json:"now"`
+}
+
 // Input はアクションバルク 1 つの頼み。Actions を順に行い、全部通るか全部断る
 type Input struct {
 	Actions []BulkAction `json:"actions"`
@@ -69,6 +75,8 @@ type Input struct {
 	WatchedRecords map[string][]string `json:"watchedRecords,omitempty"`
 	// WatchedRecordNotes は、利用者が直しているレコードのアノテーション（対象の種類の id → レコードの id → アノテーションの id）。ページのアノテーションと同じ決まりで効く
 	WatchedRecordNotes map[string]map[string][]string `json:"watchedRecordNotes,omitempty"`
+	// Versions は、AI が添えた読んだページの版（ページの id → AI が読んだ版 read と、常駐が持つ今の版 now）。エンジンが、AI のアクションが変えるページと照らす
+	Versions map[string]ReadVersion `json:"versions,omitempty"`
 }
 
 // Actor は頼んだ者。Kind は "user" か "ai"、Workroom は AI が入っているワークルームの id（空なら確定していない）
