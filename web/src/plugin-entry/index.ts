@@ -357,6 +357,7 @@ export {
   softBreakOf,
   sourceOffsetOf,
   splitWords,
+  startPropsOf,
   stretchOf,
   stringifyRich,
   TEXT_LOOK,

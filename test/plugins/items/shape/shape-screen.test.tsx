@@ -9,7 +9,7 @@ import { portAreasOf, rectsOf } from "../../../../web/src/plugins/base"
 import { floorsOf } from "../../../../web/src/plugins/base/place/size"
 import { linesOf } from "../../../../web/src/plugins/items/line/placed"
 import { SHAPE_RULES, SLANT, TURNED_SLANT } from "../../../../web/src/plugins/items/shape/outline"
-import { SHAPES } from "../../../../web/src/plugins/items/shape/shapes"
+import { NUMBER_CIRCLE, SHAPES, STAR } from "../../../../web/src/plugins/items/shape/shapes"
 import { placedWidth } from "../../../../web/src/plugins/items/shape/size"
 import { flowchart } from "../../../flowchart-screen"
 import { writeRich } from "../../../rich-input"
@@ -17,7 +17,10 @@ import { placingItemOf } from "../../../support"
 
 afterEach(cleanup)
 
-test("フローチャートのツールボックス（下の行のフッタメニュー）には箱と「形」のボタンが並び、「形」で開くパネルに 8 つの形と、どの絵のシェイプも並ぶ。形を押すとパネルを閉じてその形を置こうとする", () => {
+// フローチャートに置ける形（星形と番号の丸は、図面とスライドのページだけ）
+const FLOW_SHAPES = SHAPES.filter(s => s !== STAR && s !== NUMBER_CIRCLE)
+
+test("フローチャートのツールボックス（下の行のフッタメニュー）には箱と「形」のボタンが並び、「形」で開くパネルにフローチャートの中に文字を書く形と、どの絵のシェイプも並ぶ。形を押すとパネルを閉じてその形を置こうとする", () => {
   const { store } = flowchart()
   expect(screen.getByRole("button", { name: "箱", hidden: true })).toBeTruthy()
   expect(screen.queryByRole("button", { name: "角丸", hidden: true })).toBeNull()
@@ -69,10 +72,10 @@ test("フローチャートのツールボックス（下の行のフッタメ�
   expect(screen.getByRole("button", { name: "形", hidden: true }).getAttribute("aria-pressed")).toBe("true")
 })
 
-test("8 つの形を置け、形ごとの輪郭で描く。置いたときの幅はキャプションが見える幅（一番狭くて形の大きさ）", () => {
+test("フローチャートの中に文字を書く形を置け、形ごとの輪郭で描く。置いたときの幅はキャプションが見える幅（一番狭くて形の大きさ）", () => {
   const { store, page } = flowchart()
   act(() => {
-    SHAPES.forEach((s, i) => {
+    FLOW_SHAPES.forEach((s, i) => {
       const at = { x: 20, y: 20 + i * 90 }
       const props = { caption: i === 0 ? "" : "開始" }
       expect(
@@ -80,8 +83,8 @@ test("8 つの形を置け、形ごとの輪郭で描く。置いたときの幅
       ).toBe(true)
     })
   })
-  expect(shapesOf(page()).map(i => i.item)).toEqual(SHAPES.map(s => s.item.id))
-  for (const s of SHAPES) expect(document.querySelector(`[data-shape-kind="${s.kind}"]`)).not.toBeNull()
+  expect(shapesOf(page()).map(i => i.item)).toEqual(FLOW_SHAPES.map(s => s.item.id))
+  for (const s of FLOW_SHAPES) expect(document.querySelector(`[data-shape-kind="${s.kind}"]`)).not.toBeNull()
   expect(placedWidth("rounded", "")).toBe(SHAPE_RULES.rounded.size.w)
   // ひし形は中に収まる幅が半分なので、同じキャプションでも角丸より広い
   expect(placedWidth("diamond", "判断する")).toBeGreaterThan(placedWidth("rounded", "判断する"))

@@ -6,3 +6,10 @@ export function paintVars(color: string | undefined): Record<string, string> | u
   const { fill, ink } = colorPaint(color)
   return { "--shape-fill": fill, ...(ink ? { "--shape-text": ink } : {}) }
 }
+
+// 番号の丸の塗り・輪郭・字: 形のテーマキーを、番号の丸の組のテーマキーで置き換える CSS 変数（色 color を当てれば、その上を paintVars が上書きする）
+export const NUMBER_CIRCLE_VARS: Record<string, string> = {
+  "--shape-fill": "var(--number-circle-fill)",
+  "--shape-line": "var(--number-circle-fill)",
+  "--shape-text": "var(--number-circle-text)",
+}

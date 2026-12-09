@@ -11,6 +11,7 @@ import {
   replaceShape,
   type ShapeData,
   type ShapeParent,
+  walkShapes,
 } from "../../../plugin-api"
 import {
   allowedItems,
@@ -32,6 +33,7 @@ import {
   shapePropsArgsShape,
   shapeThemeFits,
   sizedTo,
+  startPropsOf,
   stretchOf,
   widenForCaption,
 } from "../../base"
@@ -92,7 +94,10 @@ export const ITEM_PLACE = kit.defineAction({
       return { declined: `page type ${page.type} does not allow item ${args.item}` }
     const props = ctx.catalog.items.get(args.item)?.props.safeParse(args.props ?? {})
     if (!props?.success) return { declined: `the props do not fit ${args.item} (see actions for the item)` }
-    const base = { id: nextItemId(page, ctx.newId), item: args.item, x: 0, y: 0, props: props.data }
+    // 置くときの項目は、同じページの紙の形を見て整える（番号の丸の次の番号など。base の startPropsOf）
+    const lineup = walkShapes(page).map(({ shape }) => shape)
+    const start = startPropsOf(ctx.catalog, args.item, props.data, lineup)
+    const base = { id: nextItemId(page, ctx.newId), item: args.item, x: 0, y: 0, props: start }
     // 大きさを w・h に持つ形か（大きさを項目に写す形〈定義の resizedTo〉は、w・h を書かない。大きさは項目から決まる）
     const def = shapeDefOf(ctx.catalog, args.item)
     const resizable = def !== NO_SHAPE_DEF && def.capabilities.includes("resizable") && !def.resizedTo

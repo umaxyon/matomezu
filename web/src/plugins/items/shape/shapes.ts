@@ -1,10 +1,10 @@
-// 形のアイテム: キャプションを 1 行持つ、輪郭の違う 8 つの形（角丸・ひし形・平行四辺形とその逆・台形とその逆・六角形・円）。
+// 形のアイテム: キャプションを 1 行持つ、輪郭の違う形（角丸・ひし形・平行四辺形とその逆・台形とその逆・六角形・円・星形・番号の丸）。
 // 向きが逆の形は、反転の項目ではなく別のアイテムにする。本文は持たない。大きさの決まりは箱と同じ（w・h を利用者が変える）。
-// 項目はキャプションと寄せ・色（代表色の名前か #rrggbb）。個別のテーマは持たない（いつもページのテーマで描く）。台形とその逆は向きも持つ（turnable）。テーマキーは 8 つの形で共通の 1 組。
+// 項目はキャプションと寄せ・色（代表色の名前か #rrggbb）。個別のテーマは持たない（いつもページのテーマで描く）。台形とその逆は向きも持つ（turnable）。テーマキーは形で共通の 1 組（番号の丸は自分の塗りと字の組も）。
 // 置くときは形ごとの追加のダイアログでキャプションと色を聞いてから置き、中身は 1 つの編集のダイアログで変える
 import { z } from "zod"
-import type { CoreCatalog, ItemPage, ShapeAddArgs, ShapeEditArgs } from "../../../plugin-api"
-import { AlignSchema, ColorSchema, pageContext, richText, type SettingReader } from "../../base"
+import type { CoreCatalog, ItemPage, ShapeAddArgs, ShapeData, ShapeEditArgs } from "../../../plugin-api"
+import { AlignSchema, ColorSchema, pageContext, richText, type SettingReader, TEXT_LOOK } from "../../base"
 import { kit } from "./kit"
 import type { SHAPE_MESSAGES } from "./messages"
 import { shapeMinimap } from "./minimap"
@@ -14,18 +14,31 @@ import { paintVars } from "./paint"
 import { placedWidth, SHAPE_MIN, shapeTruncated } from "./size"
 
 export const SHAPE_FILL = { id: kit.name("shape-fill"), fallback: "fill" } as const
-// 8 つの形で共通のテーマキー（プラグインが持つ。形のアイテムは自分のテーマキーを持たない）
+// 形で共通のテーマキー（プラグインが持つ。形のアイテムは自分のテーマキーを持たない）。番号の丸は、塗りと字を自分の組で描く（paint.ts の NUMBER_CIRCLE_VARS）
 export const SHAPE_TOKENS = [
   SHAPE_FILL,
   { id: kit.name("shape-line"), value: "#cdcdd6" }, // 輪郭の線
   { id: kit.name("shape-text"), fallback: "text" },
   { id: kit.name("shape-shadow"), value: "drop-shadow(0 1px 3px rgba(0, 0, 0, 0.14))", shades: "one" }, // 影（CSS の filter の値）
+  { id: kit.name("number-circle-fill"), fallback: "accent" }, // 番号の丸の塗りと輪郭
+  { id: kit.name("number-circle-text"), fallback: "paper" }, // 番号の丸の字（塗りの上で読める紙の色）
 ] as const
 
 const ShapePropsSchema = z.strictObject({
   caption: richText("Caption, one line drawn in bold.", "rich").default(""),
   captionAlign: AlignSchema.default("center"),
   color: ColorSchema.optional(), // 塗りの色（代表色の名前か #rrggbb。無ければテーマの塗り）
+})
+
+// 星形の項目: ほかの形の項目に、字の大きさ captionSize を足す（星の大きさとは別に変える）
+export const CAPTION_SIZE = { min: 6, max: 200 } as const
+const StarPropsSchema = ShapePropsSchema.extend({
+  captionSize: z
+    .number()
+    .min(CAPTION_SIZE.min)
+    .max(CAPTION_SIZE.max)
+    .optional()
+    .describe(`The caption's size in pixels. Without it, ${TEXT_LOOK.caption.size}`),
 })
 
 // 回せる形（台形とその逆）の項目: ほかの形の項目に、向き turned（true なら反時計回りに 90 度回した横向き。文字も縦になる）を足す
@@ -41,6 +54,12 @@ export interface ShapeOptions {
 const SHAPE_AI_PAINT = {
   roles: { fill: "var(--shape-fill)", text: "var(--shape-text)", line: "var(--shape-line)" },
   vars: (s: { props: { color?: string } }) => paintVars(s.props.color),
+}
+
+// 番号の丸の AI に見せる描いた色（自分の組の塗りと字。色を当てれば、ほかの形と同じく上書きする）
+const NUMBER_CIRCLE_AI_PAINT = {
+  roles: SHAPE_AI_PAINT.roles,
+  vars: (s: { props: { color?: string } }) => ({ ...SHAPE_RULES["number-circle"].vars, ...paintVars(s.props.color) }),
 }
 
 // 回せる形 item を、ページ page に置くときの最初の向き（タイプの指定 ShapeOptions の turned。ページの設定で決める）
@@ -155,6 +174,80 @@ export const TRAPEZOID_REVERSED = turnable("trapezoid-reversed", "trapezoid-reve
 export const HEXAGON = shape("hexagon", "hexagon", "Hexagon")
 export const CIRCLE = shape("circle", "circle", "Circle")
 
+// 星形: 星の大きさは字で伸ばさず（角のつまみで変える）、字の大きさ captionSize は別に変える。字は切らず、星の外へはみ出して描く
+function star() {
+  const add = kit.defineDialogWith<ShapeAddArgs>()({ id: "star-add" })
+  const rule = SHAPE_RULES.star
+  const item = kit.defineShape({
+    id: "shape-star",
+    kind: "shape",
+    version: 1,
+    title: "Star shape",
+    capabilities: ["connectable", "resizable", "@matomezu/slide:on-slide"],
+    captionProp: "caption",
+    toolbox: "panel",
+    props: StarPropsSchema,
+    size: rule.size,
+    min: STAR_MIN,
+    ports: rule.ports,
+    minimap: (_, r) => shapeMinimap("star", r),
+    dialogs: { add: add.id, edit: SHAPE_EDIT_DIALOG.id },
+    aiPaint: SHAPE_AI_PAINT,
+    tokens: [],
+  })
+  return { item, add, kind: "star" as const }
+}
+const STAR_MIN = { w: 24, h: 24 }
+
+// 番号の丸: 小さな丸に番号を 1 つ書く。幅と高さはいつも同じ（番号が切れない大きさまで、置いたときは字に合わせる）。
+// 字を書かずに置くと、同じ並びの番号の丸の、数字だけのキャプションの一番大きい数 + 1 を入れる（startProps。写しを貼るときは振り直さない）
+function numberCircle() {
+  const add = kit.defineDialogWith<ShapeAddArgs>()({ id: "number-circle-add" })
+  const rule = SHAPE_RULES["number-circle"]
+  const id = kit.name("shape-number-circle")
+  const side = (caption: string) => placedWidth("number-circle", caption)
+  const item = kit.defineShape({
+    id: "shape-number-circle",
+    kind: "shape",
+    version: 1,
+    title: "Number circle",
+    capabilities: ["connectable", "resizable", "@matomezu/slide:on-slide"],
+    captionProp: "caption",
+    toolbox: "panel",
+    props: ShapePropsSchema,
+    size: rule.size,
+    min: NUMBER_CIRCLE_MIN,
+    ports: rule.ports,
+    stretch: "ratio",
+    sizeOf: s => {
+      const d = s.w ?? side(s.props.caption)
+      return { w: d, h: s.h ?? d }
+    },
+    captionWidth: s => side(s.props.caption),
+    truncatedOf: (s, size) => shapeTruncated("number-circle", size, false, s.props.caption),
+    startProps: (props, lineup) => (props.caption === "" ? { ...props, caption: nextNumber(id, lineup) } : props),
+    minimap: (_, r) => shapeMinimap("number-circle", r),
+    dialogs: { add: add.id, edit: SHAPE_EDIT_DIALOG.id },
+    aiPaint: NUMBER_CIRCLE_AI_PAINT,
+    tokens: [],
+  })
+  return { item, add, kind: "number-circle" as const }
+}
+const NUMBER_CIRCLE_MIN = { w: 24, h: 24 }
+
+// 並び lineup の番号の丸 item の、数字だけのキャプションの一番大きい数 + 1（無ければ 1）
+function nextNumber(item: string, lineup: readonly ShapeData[]): string {
+  const numbers = lineup
+    .filter(s => s.item === item)
+    .map(s => (s.props as { caption?: unknown }).caption)
+    .filter((c): c is string => typeof c === "string" && /^\d+$/.test(c))
+    .map(Number)
+  return String(Math.max(0, ...numbers) + 1)
+}
+
+export const STAR = star()
+export const NUMBER_CIRCLE = numberCircle()
+
 export const SHAPES = [
   ROUNDED,
   DIAMOND,
@@ -164,7 +257,12 @@ export const SHAPES = [
   TRAPEZOID_REVERSED,
   HEXAGON,
   CIRCLE,
+  STAR,
+  NUMBER_CIRCLE,
 ] as const
+
+// 字の大きさを持つ形（星形）の id
+export const SIZED_CAPTION: readonly string[] = [STAR.item.id]
 
 // 回せる形（台形とその逆）の id
 export const TURNABLE: readonly string[] = [TRAPEZOID.item.id, TRAPEZOID_REVERSED.item.id]

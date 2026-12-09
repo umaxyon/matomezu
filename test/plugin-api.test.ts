@@ -426,6 +426,7 @@ test("matomezu が出す名前", () => {
     "sourceOffsetOf",
     "splitWords",
     "stagePageId",
+    "startPropsOf",
     "stretchOf",
     "stringifyRich",
     "survivesRenewedIds",

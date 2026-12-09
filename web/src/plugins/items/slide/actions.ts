@@ -29,6 +29,7 @@ import {
   slideResized,
   slideScaleOf,
   slideTooSmall,
+  startPropsOf,
   stretchOf,
   writesSize,
 } from "../../base"
@@ -149,7 +150,8 @@ export const SLIDE_PLACE = kit.defineAction({
       ...(args.h === undefined || writes ? {} : { h: args.h }),
       ...(scale === undefined ? {} : { scale }),
       // 項目は、アイテムの項目の形で読んだ値（書いていない項目は既定の値）
-      props: parsed.data as Record<string, unknown>,
+      // 置くときの項目は、スライドの並びを見て整える（番号の丸の次の番号など。base の startPropsOf）
+      props: startPropsOf(ctx.catalog, args.item, parsed.data as Record<string, unknown>, shapes(page)),
     }
     // 拡大する形は、拡大した大きさ。拡大しない形は、置いた大きさ（base の placedSize。文字枠なら字に寄せた大きさ）
     const own = scale !== undefined ? size : placedSize(ctx.catalog, placed as unknown as PlacedShape)
