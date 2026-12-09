@@ -10,10 +10,9 @@ test("回していなければ、つまみはバーの右の外にあるので�
 })
 
 test("左へ回すと、右上の角が上がり、つまみがバーの下に入るので、つまみの上の端より上へ上げる", () => {
-  const room = turnGripRoom(RECT, -25, 1)
-  expect(room).toBeGreaterThan(0)
-  // 倍率を上げると枠は大きくなるが、つまみの離れは画面の上で一定なので、上げる量も同じ程度
-  expect(Math.abs(turnGripRoom(RECT, -25, 2) - room)).toBeLessThan(12)
+  expect(turnGripRoom(RECT, -25, 1)).toBe(25)
+  // 倍率を上げると枠は大きくなるが、つまみの離れとバーとのすき間は画面の上で一定なので、上げる量も同じ
+  expect(turnGripRoom(RECT, -25, 2)).toBe(25)
 })
 
 test("右へ回すと、右上の角は下がるので上げない。半回転・90 度でも、つまみは囲む四角の上より下か右の外にある", () => {
@@ -23,5 +22,5 @@ test("右へ回すと、右上の角は下がるので上げない。半回転�
 })
 
 test("左へ 90 度回すと、つまみは囲む四角の上の辺の外に出て、バーの下に入る", () => {
-  expect(turnGripRoom(RECT, -90, 1)).toBeGreaterThan(0)
+  expect(turnGripRoom(RECT, -90, 1)).toBe(21)
 })
