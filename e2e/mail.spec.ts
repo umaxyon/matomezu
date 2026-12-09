@@ -668,10 +668,21 @@ test("問いをサブミットすると、そのステージを覆って ✓「�
   const opened = await aiPerform(page, { action: "@matomezu/base:answer-sheet-open", args: { book, binder } })
   expect(opened, JSON.stringify(opened)).toMatchObject({ ok: true })
   await page.goto(stagesUrl([{ book, page: pages[0] }]))
+  // 回答中と送信後の背景は、どちらも選んだスキンの面の色になる
+  const surface = await page.getByRole("button", { name: "次へ" }).evaluate(el => {
+    const context = document.createElement("canvas").getContext("2d")!
+    context.fillStyle = getComputedStyle(el).getPropertyValue("--skin-surface").trim()
+    context.fillRect(0, 0, 1, 1)
+    const [r, g, b] = context.getImageData(0, 0, 1, 1).data
+    return `rgb(${r}, ${g}, ${b})`
+  })
+  await expect(page.getByRole("contentinfo")).toHaveCSS("background-color", surface)
   await page.getByRole("textbox", { name: "ほかの答え・補足" }).fill("左の上")
   await page.getByRole("button", { name: "次へ" }).click()
   await page.getByRole("button", { name: "サブミット" }).click()
-  await expect(page.getByText("回答済み", { exact: true })).toBeVisible()
+  const answered = page.getByText("回答済み", { exact: true })
+  await expect(answered).toBeVisible()
+  await expect(answered.locator("../..")).toHaveCSS("background-color", surface)
   await page.reload()
   await expect(page.getByRole("button", { name: "閉じる", exact: true })).toHaveCount(0)
   await expect(page.getByText("回答済み", { exact: true })).toHaveCount(0)

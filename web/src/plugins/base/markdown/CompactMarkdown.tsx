@@ -36,13 +36,13 @@ export function CompactMarkdown({
 }: {
   text: string
   of: string
-  onSkin?: boolean
+  onSkin?: boolean | "colors"
   className?: string
   anchor?: CompactAnchor
 }) {
   const document = useMarkdownDocument(text, of)
   const softBreak = softBreakOf(useUserSetting(SOFT_BREAK.id))
-  const style = onSkin ? { ...markdownDocumentOnSkin(), ...SMALL_HEADINGS } : SMALL_HEADINGS
+  const style = onSkin ? { ...markdownDocumentOnSkin(onSkin === "colors"), ...SMALL_HEADINGS } : SMALL_HEADINGS
   if (anchor) return <Anchored className={className} style={style} document={document} anchor={anchor} />
   return (
     <div className={className} style={style}>
