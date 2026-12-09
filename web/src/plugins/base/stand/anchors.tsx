@@ -309,6 +309,14 @@ export function anchorOf(el: Element | null): string | undefined {
 
 export type { ScreenBox }
 
+// 見えている所 b を 1px 広げた物（見えている所と物の縁が同じ所で、丸めの差で外れないため）
+const grown = (b: ScreenBox): ScreenBox => ({
+  left: b.left - 1,
+  top: b.top - 1,
+  right: b.right + 1,
+  bottom: b.bottom + 1,
+})
+
 // ステージのビュー view の中で、四角 box に全部入った、アンカーの付いた物の id（入れ子なら一番外の物だけ）。
 // 隠れた物（物を囲むはみ出しを切る要素・Revealable（中のスクロールなど）の外にかかる物と、inert の中の物）は入らない。
 // スタンドのレイヤーの中と、四角で拾わない物（NOT_IN_BOX）は除く
@@ -320,10 +328,7 @@ export function anchorsInBox(view: Element, box: ScreenBox): string[] {
     const r = el.getBoundingClientRect()
     if (r.width + r.height === 0 || !within(r, box)) return false
     const seen = seenBoxIn(el, view)
-    return (
-      seen !== null &&
-      within(r, { left: seen.left - 1, top: seen.top - 1, right: seen.right + 1, bottom: seen.bottom + 1 })
-    )
+    return seen !== null && within(r, grown(seen))
   })
   const outer = inside.filter(el => {
     for (let up = el.parentElement?.closest(`[${ANCHOR_ATTR}]`); up; up = up.parentElement?.closest(`[${ANCHOR_ATTR}]`))
@@ -342,10 +347,7 @@ export function anchorAroundBox(view: Element, box: ScreenBox): string | undefin
   const around = [...view.querySelectorAll(`[${ANCHOR_ATTR}]`)].filter(el => {
     if (inStandLayer(el) || !covers(el.getBoundingClientRect())) return false
     const seen = seenBoxIn(el, view)
-    return (
-      seen !== null &&
-      covers({ left: seen.left - 1, top: seen.top - 1, right: seen.right + 1, bottom: seen.bottom + 1 })
-    )
+    return seen !== null && covers(grown(seen))
   })
   const inner = around.find(el => !around.some(other => other !== el && el.contains(other)))
   return inner?.getAttribute(ANCHOR_ATTR) ?? undefined

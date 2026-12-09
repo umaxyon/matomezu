@@ -34,13 +34,17 @@ const clips = (at: Element, s: CSSStyleDeclaration): boolean =>
   !(at instanceof SVGElement)
 
 // ビュー view の中で、要素 el を囲む物で切られずに見えている所（見えなければ null）。own なら el 自身が中の物を切る所も重ねる
-// （el の中の字の見える所。el の四角そのものとは重ねない）。
+// （el の中の字の見える所。el の四角そのものとは重ねない）。within を渡せば、その四角とも重ねる。
 // 位置を決める箱が外にある物（position が absolute・fixed）は、その箱より内の要素では切らない
-export function seenBoxIn(el: Element, view: Element, own = false): ScreenBox | null {
+export function seenBoxIn(
+  el: Element,
+  view: Element,
+  { own = false, within }: { own?: boolean; within?: ScreenBox } = {},
+): ScreenBox | null {
   if (el.closest("[inert]") !== null) return null
-  let seen: ScreenBox = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity }
+  let seen: ScreenBox = within ?? { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity }
   const self = getComputedStyle(el)
-  if (own && clips(el, self)) seen = innerBoxOf(el)
+  if (own && clips(el, self)) seen = overlap(seen, innerBoxOf(el))
   let position = self.position
   for (let at = el.parentElement; at && at !== view && view.contains(at); at = at.parentElement) {
     const s = getComputedStyle(at)
