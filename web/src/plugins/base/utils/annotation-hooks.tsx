@@ -80,9 +80,9 @@ export function useAnnotationsOf(annotation: string): readonly Annotation[] {
 
 // アノテーションの宛先: ページの id か、レコードか、ブック（ブックの外のバインダも）
 export type AnnotationsTo = string | RecordOn | BookOn
-export const isBookTo = (to: AnnotationsTo): to is BookOn => typeof to === "object" && "book" in to
+const isBookTo = (to: AnnotationsTo): to is BookOn => typeof to === "object" && "book" in to
 // 宛先 to を、アクションの宛先（perform の on）にした物
-export const actionOnOfTo = (to: AnnotationsTo): { page: string } | RecordOn | BookOn =>
+const actionOnOfTo = (to: AnnotationsTo): { page: string } | RecordOn | BookOn =>
   typeof to === "string" ? { page: to } : isBookTo(to) ? { book: to.book } : { subject: to.subject, record: to.record }
 
 // ブックかブックの外のバインダ book の、種類 annotation のアノテーション。期限の過ぎた物は、常駐が消すまでの間も出さない（この窓で利用者が直している物は出す）

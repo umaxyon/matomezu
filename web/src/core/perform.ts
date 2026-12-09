@@ -141,10 +141,10 @@ export type BookAnnotationsAt = {
   annotated: Book | BinderOutsideBook
   annotations: readonly Annotation[]
 }
-export const onBook = (subject: unknown): subject is BookAnnotationsAt =>
+const onBook = (subject: unknown): subject is BookAnnotationsAt =>
   typeof subject === "object" && subject !== null && "annotated" in subject
 // ブックのアノテーションの宛先の id（ブックか、ブックの外のバインダ）
-export const annotatedId = (at: BookAnnotationsAt): string =>
+const annotatedId = (at: BookAnnotationsAt): string =>
   (at.annotated as BinderOutsideBook).book === NOT_IN_BOOK
     ? (at.annotated as BinderOutsideBook).binder
     : (at.annotated as Book).id
