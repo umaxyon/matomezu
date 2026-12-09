@@ -1,10 +1,9 @@
 // ツアースポット: ツアーの 1 つ分。吹き出しの文 text と、指す物（ブックの中の場所か、matomezu 外観枠の物のランドマークか、指さない）。
 // ツアーはスポットの並びで、前から順に見せる。指す物が今の画面に無ければ、吹き出しだけを窓の真ん中に出して続ける
 import { z } from "zod"
-import type { CoreCatalog } from "../../../core/core-catalog"
-import { enumValuesOf } from "../../../core/enum"
 import { idRef } from "../../../core/id-ref"
 import { LANDMARK } from "../landmark/landmark"
+import { enumRef } from "../utils/enum-ref"
 
 // 1 つのツアーのスポットの数の上限と、吹き出しの文の長さの上限
 const MAX_SPOTS = 20
@@ -24,7 +23,7 @@ const BOOK_SPOT = z.strictObject({
 })
 export type TourSide = z.output<typeof SIDE>
 // matomezu 外観枠の物を、ランドマーク（列挙 landmark の値の id）で指す
-const LANDMARK_NAME = z.string().min(1)
+const LANDMARK_NAME = enumRef(LANDMARK.id)
 const LANDMARK_SPOT = z.strictObject({ text: TEXT, landmark: LANDMARK_NAME })
 // 何も指さない（吹き出しだけを窓の真ん中に出す）
 const TEXT_SPOT = z.strictObject({ text: TEXT })
@@ -44,28 +43,12 @@ export const sideOf = (spot: TourSpot): TourSide => (isBookSpot(spot) && spot.si
 // スポットの並びに断る所が無いときの値
 export const SPOTS_FIT: unique symbol = Symbol("spots fit")
 
-// AI に見せるスポットの並びの形: ランドマークの説明に、機能台帳の値の id と aiDescription を並べる（スポットを受けるアクションの describeArgs）
-export function tourSpotsArgs(catalog: Pick<CoreCatalog, "enumValues" | "enums">) {
-  const values = enumValuesOf(catalog, LANDMARK.id).map(v => `${v.id}: ${v.aiDescription}`)
-  const landmark = LANDMARK_NAME.describe(`One of the landmarks:\n${values.join("\n")}`)
-  return z
-    .array(z.union([BOOK_SPOT, z.strictObject({ text: TEXT, landmark }), TEXT_SPOT]))
-    .min(1)
-    .max(MAX_SPOTS)
-}
-
-// スポットの並び spots を受ける前に断る理由（受けてよければ SPOTS_FIT）: 物をページを言わずに指す・機能台帳に無いランドマークを指す。
+// スポットの並び spots を受ける前に断る理由（受けてよければ SPOTS_FIT）: 物をページを言わずに指す。機能台帳に無いランドマークは、列挙の印で perform が断る。
 // ブックとページが在るか、物がページに在るかは、見せるときに確かめる（無ければ吹き出しだけで続ける）
 
-export function tourSpotsRefused(
-  catalog: Pick<CoreCatalog, "enumValues" | "enums">,
-  spots: readonly TourSpot[],
-): string | typeof SPOTS_FIT {
-  const landmarks = new Set(enumValuesOf(catalog, LANDMARK.id).map(v => v.id))
+export function tourSpotsRefused(spots: readonly TourSpot[]): string | typeof SPOTS_FIT {
   for (const [i, s] of spots.entries()) {
     if (isBookSpot(s) && s.ids && !s.page) return `spot ${i + 1} points at ids without its page`
-    if (isLandmarkSpot(s) && !landmarks.has(s.landmark))
-      return `spot ${i + 1} points at landmark ${s.landmark}, which is not a value of the enum ${LANDMARK.id}`
   }
   return SPOTS_FIT
 }

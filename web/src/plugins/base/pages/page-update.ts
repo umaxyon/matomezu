@@ -32,6 +32,20 @@ const ARGS = z.strictObject({
     ),
 })
 
+// page-update の引数の、値で変わる所の形（タイプごとの設定の項目とフィールドのどれか）。機能台帳だけで決まるので、機能台帳ごとに 1 回だけ組み立てる
+// （perform が引数を通すたびに列挙の印を辿るため）
+const UPDATE_SHAPES = new WeakMap<CoreCatalog, z.ZodType>()
+function updateShapeOf(catalog: CoreCatalog): z.ZodType {
+  const known = UPDATE_SHAPES.get(catalog)
+  if (known) return known
+  const made = z.object({
+    settings: settingsIdShape(catalog).optional(),
+    fields: fieldsIdShape(catalog, "update").optional(),
+  })
+  UPDATE_SHAPES.set(catalog, made)
+  return made
+}
+
 // ページ page の、渡した項目だけを変える。名前は前後の空白を除いて 1 字以上（空にはできない）。
 // 紙と向きはタイプの規定の中から選ぶ（バインダの中のページが同じバインダのほかのページとそろうかは、ブックの決まりが確かめる）。可変ページはタイプが増やす向きの決め方を持つときだけで、向きはタイプが選べるものの中から。
 // 形が紙からはみ出すなら、ノーマライズステップ（variable-pages.ts）が断る（可変ページの広さは、紙の大きさで区切った印刷区画を増やして決まる）。
@@ -47,8 +61,7 @@ export const PAGE_UPDATE = kit.defineAction({
   target: "page",
   args: ARGS,
   // id の入る所は、タイプごとの形のどれかで辿る（ページのタイプは引数に無い）
-  argsShapeFor: (_, catalog) =>
-    z.object({ settings: settingsIdShape(catalog).optional(), fields: fieldsIdShape(catalog, "update").optional() }),
+  argsShapeFor: (_, catalog) => updateShapeOf(catalog),
   permissionScope: "page",
   run: (found, args, ctx) => {
     const refused = titleDeclined(ctx.catalog, ctx.actor, found.type, args.title)

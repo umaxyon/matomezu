@@ -91,8 +91,10 @@ test("AI が送ると、スポットを持つツアー郵便が届き、送っ�
 test("利用者は送れず、指せないランドマークのスポットは断る", () => {
   const { act, ai } = world()
   expect(act(USER, TOUR_OFFER.id, { title: "t", spots: SPOTS })).toMatchObject({ ok: false })
+  // 機能台帳に無いランドマークは、列挙の印で perform が断る
   expect(act(ai, TOUR_OFFER.id, { title: "t", spots: [{ text: "x", landmark: "@ex/nothing:here" }] })).toMatchObject({
     ok: false,
+    reason: "bad-args",
   })
 })
 

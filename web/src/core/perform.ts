@@ -2,7 +2,7 @@
 // 使えるかは、book・page・annotations が対象ならアクションが名指すページのタイプ（名指さなければ、タイプに依らない付く先だけ）、library・settings と対象の定義の種類が対象ならインスタンスのコントロールセンターが決める（コントロールセンターが無ければ断る）。
 // その前に認可ステップ（core/def/permission.ts）が止められ、run の結果も認可ステップが守らせることを守っていなければ断る（denied）
 
-import type { z } from "zod"
+import { z } from "zod"
 import { isAI, NO_WORKROOM, workroomOfActor } from "./actor"
 import {
   type Annotation,
@@ -61,6 +61,7 @@ import type { BackyardEntries } from "./def/permission"
 import { type AnyLibraryScope, backyardPagesNamed } from "./def/permission-scope"
 import { IN_BACKYARD, pagesWantedIn } from "./entries"
 import { clashedSystemFolder, type Naming, TITLE_TAKEN, titleClashes, withFreeTitles } from "./entry-titles"
+import { enumArgsIssues } from "./enum-ref"
 import { type Folder, homeOrFolderHolds, isHiddenPage, isOpenRole, type Library, type PageMeta } from "./folders"
 import { bookMetaOf, libraryOf, withBinderEntry } from "./folders-books"
 import { outsideBinderIn } from "./folders-tree"
@@ -394,7 +395,7 @@ function delegateOf(ctx: ActionContext): ActionDelegate {
       if (findPage(lineupWithoutHiddenOf(at.book), at.page) === NO_PAGE)
         return { ok: false as const, reason: "no-page" as const }
     }
-    const parsed = action.args.safeParse(args)
+    const parsed = parseArgs(action, args, ctx.catalog)
     if (!parsed.success) return { ok: false as const, reason: "bad-args" as const }
     if (!delegateAllows(inner, action, subject, parsed.data))
       return { ok: false as const, reason: "not-allowed" as const }
@@ -423,6 +424,14 @@ function delegateOf(ctx: ActionContext): ActionDelegate {
 }
 
 const badArgs = (error: z.ZodError): BadArgs => ({ ok: false, reason: "bad-args", issues: error.issues })
+
+// 引数 args を、アクション action の引数の形に通す。形に合っても、列挙の印の所に機能台帳に無い値があれば、合わなかったとする（core/enum-ref.ts）
+function parseArgs(action: ActionDef, args: unknown, catalog: CoreCatalog) {
+  const parsed = action.args.safeParse(args)
+  if (!parsed.success) return parsed
+  const issues = enumArgsIssues(action, parsed.data, catalog)
+  return issues.length === 0 ? parsed : { success: false as const, error: new z.ZodError(issues) }
+}
 
 // 対象 subject に、アクション id を引数 args で行う
 export function perform<Id extends ActionId, S extends SubjectOf<Id> = SubjectOf<Id>>(
@@ -469,7 +478,7 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
   // ブックを変えるアクション（ブックが対象か、ページが対象）の、行う前のブック
   const before =
     action.target === "book" ? (subject as Book) : action.target === "page" ? (subject as PageInBook).book : undefined
-  const parsed = action.args.safeParse(args)
+  const parsed = parseArgs(action, args, ctx.catalog)
   const unnamed =
     parsed.success && action.target === "library" ? backyardPageMissed(action, parsed.data, subject as Library) : null
   if (unnamed) return unnamed
@@ -661,7 +670,7 @@ function performOutsideBinder(
   const was = outsideBinderIn(at.library, at.binder)
   if (!was) return refusedWith(`there is no binder outside books with the id ${idInText(at.binder)}`)
   if (takesBook(action)) return refusedWith(`${action.id} is done on a book only, not on a binder outside books`)
-  const parsed = action.args.safeParse(args)
+  const parsed = parseArgs(action, args, ctx.catalog)
   const permitted = permits(ctx, action, at, parsed)
   if (!permitted.ok) return permitted
   if (!parsed.success) return badArgs(parsed.error)
@@ -700,7 +709,7 @@ function performOnRecord(
   args: unknown,
   ctx: ActionContext,
 ): Performed<ActionId> {
-  const parsed = action.args.safeParse(args)
+  const parsed = parseArgs(action, args, ctx.catalog)
   const permitted = permits(ctx, action, at, parsed)
   if (!permitted.ok) return permitted
   if (!parsed.success) return badArgs(parsed.error)
@@ -722,7 +731,7 @@ function performOnBook(
   args: unknown,
   ctx: ActionContext,
 ): Performed<ActionId> {
-  const parsed = action.args.safeParse(args)
+  const parsed = parseArgs(action, args, ctx.catalog)
   const permitted = permits(ctx, action, at, parsed)
   if (!permitted.ok) return permitted
   if (!parsed.success) return badArgs(parsed.error)
@@ -744,7 +753,7 @@ function performOutsidePage(
   args: unknown,
   ctx: ActionContext,
 ): Performed<ActionId> {
-  const parsed = action.args.safeParse(args)
+  const parsed = parseArgs(action, args, ctx.catalog)
   const permitted = permits(ctx, action, at, parsed)
   if (!permitted.ok) return permitted
   if (!parsed.success) return badArgs(parsed.error)
