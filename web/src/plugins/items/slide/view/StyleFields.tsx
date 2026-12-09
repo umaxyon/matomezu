@@ -1,22 +1,35 @@
-// バーに並ぶ、選んだアイテムの見た目の入力Form: 文字枠=文字色、線=色・太さ・点線（直線だけ矢印）、楕円・長方形=塗り・枠の色・枠の太さ。
+// バーに並ぶ、選んだアイテムの見た目の入力Form: 文字枠=文字色と箱（塗り・枠の色・枠の太さ・外形）、吹き出し=文字色と本体の塗り・枠の色・枠の太さ・外形、線=色・太さ・点線（直線だけ矢印）、楕円・長方形=塗り・枠の色・枠の太さ。
 // アイテムの種類に合う物だけを出し、変えるのはコマンド slide-set（行えなければ押せない）。色は「なし」（塗りは塗らない。枠の色は枠なし）か、テーマの代表色か、好きな色
 import { useRef, useState } from "react"
 import { NO_OUTERMOST } from "../../../../plugin-api"
 import { useActions, useCommand, useMessages } from "../../../../plugin-api/ui"
-import { ColorPicker, NO_COLOR, NO_SWATCHES, useOutermostOf, usePageTheme, useSwatches } from "../../../base/ui"
+import { OUTLINE_RULES } from "../../../base"
+import {
+  ColorPicker,
+  NO_COLOR,
+  NO_SWATCHES,
+  OutlineShape,
+  useOutermostOf,
+  usePageTheme,
+  useSwatches,
+} from "../../../base/ui"
 import { SLIDE_SET } from "../commands"
+import { TAIL_PIN_ICON } from "../icons"
 import { kit } from "../kit"
 import {
-  DEFAULT_STROKE_WIDTH,
+  CALLOUT,
+  changedBox,
   ELLIPSE,
   FREE_LINE,
   MAX_STROKE_WIDTH,
-  NO_OUTLINE,
   RECTANGLE,
   SLIDE_INK,
   STRAIGHT_LINE,
+  TEXT_BOX_FORMS,
   TEXT_FRAME,
+  type TextBox,
 } from "../slide"
+import { DEFAULT_STROKE_WIDTH, NO_OUTLINE } from "../text-fit"
 import styles from "./Selection.module.css"
 
 // 選んだアイテム: item は種類の id、props は項目
@@ -27,13 +40,32 @@ export interface StyleSubject {
 }
 
 // 種類ごとに並べる入力Form（出し分けの表。単体テストが見る）
-export type StyleField = "text-color" | "color" | "width" | "dashed" | "arrow" | "fill" | "outline" | "outline-width"
+export type StyleField =
+  | "text-color"
+  | "color"
+  | "width"
+  | "dashed"
+  | "arrow"
+  | "fill"
+  | "outline"
+  | "outline-width"
+  | "box-fill"
+  | "box-outline"
+  | "box-outline-width"
+  | "box-form"
+  | "form"
+  | "tail-fixed"
 
 // 楕円と長方形
 const FIGURE_FIELDS: readonly StyleField[] = ["fill", "outline", "outline-width"]
+// 吹き出し（本体の外形の既定は角丸）
+const CALLOUT_FIELDS: readonly StyleField[] = ["text-color", "fill", "outline", "outline-width", "form", "tail-fixed"]
+// 文字枠（箱は項目 box の中）
+const TEXT_FIELDS: readonly StyleField[] = ["text-color", "box-fill", "box-outline", "box-outline-width", "box-form"]
 
 export function fieldsOf(item: string): readonly StyleField[] {
-  if (item === TEXT_FRAME.id) return ["text-color"]
+  if (item === TEXT_FRAME.id) return TEXT_FIELDS
+  if (item === CALLOUT.id) return CALLOUT_FIELDS
   if (item === FREE_LINE.id) return ["color", "width", "dashed"]
   if (item === STRAIGHT_LINE.id) return ["color", "width", "dashed", "arrow"]
   if (item === ELLIPSE.id || item === RECTANGLE.id) return FIGURE_FIELDS
@@ -64,8 +96,35 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
     if (continues && outermost !== NO_OUTERMOST) continueStep(outermost) // 入力の途中の変更は、最初の変更の元に戻す 1 段に続ける
     set.run({ items: subjects.map(s => s.id), props })
   }
+  const box = subject.props.box as TextBox | undefined
+  // 箱の項目を変える: 選んだ文字枠ごとに、それぞれの箱を直す
+  const changeBox = (patch: Partial<Record<keyof TextBox, unknown>>, continues = false) => {
+    if (continues && outermost !== NO_OUTERMOST) continueStep(outermost)
+    set.run({
+      each: subjects.map(s => ({ item: s.id, props: { box: changedBox(s.props.box as TextBox | undefined, patch) } })),
+    })
+  }
   const str = (key: string) => (typeof subject.props[key] === "string" ? (subject.props[key] as string) : undefined)
   const num = (key: string) => (typeof subject.props[key] === "number" ? (subject.props[key] as number) : undefined)
+  // 外形のボタン（now が押した形。shown でなければどれも押していない）
+  const formField = (field: StyleField, now: string, shown: boolean, change: (form: TextBoxForm) => void) => (
+    <span key={field} className={styles.field} title={t("Outline form")}>
+      {TEXT_BOX_FORMS.map(form => (
+        <button
+          key={form}
+          type="button"
+          className={styles.button}
+          aria-label={t(FORM_TITLES[form])}
+          title={t(FORM_TITLES[form])}
+          aria-pressed={shown && now === form}
+          disabled={!set.enabled}
+          onClick={() => change(form)}
+        >
+          <FormIcon form={form} />
+        </button>
+      ))}
+    </span>
+  )
   // outline: 枠の色。「なし」は枠なし（NO_OUTLINE）で、未設定（テーマの文字の色の枠）とは別
   const colorField = (field: StyleField, key: string, label: string, outline = false) =>
     swatches !== NO_SWATCHES && (
@@ -95,6 +154,57 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
             return colorField(field, "fill", t("Fill"))
           case "outline":
             return colorField(field, "stroke", t("Outline color"), true)
+          case "box-fill":
+            return (
+              swatches !== NO_SWATCHES && (
+                <span key={field} className={styles.field}>
+                  {t("Fill")}
+                  <ColorPicker
+                    label={t("Fill")}
+                    value={box?.fill ?? NO_COLOR}
+                    palette={swatches.palette}
+                    none={swatches.none}
+                    disabled={!set.enabled}
+                    onChange={v => changeBox({ fill: v !== NO_COLOR ? v : null })}
+                  />
+                </span>
+              )
+            )
+          case "box-outline":
+            return (
+              swatches !== NO_SWATCHES && (
+                <span key={field} className={styles.field}>
+                  {t("Outline color")}
+                  <ColorPicker
+                    label={t("Outline color")}
+                    value={!box || box.stroke === NO_OUTLINE ? NO_COLOR : (box.stroke ?? swatches.none)}
+                    palette={swatches.palette}
+                    none={swatches.none}
+                    disabled={!set.enabled}
+                    onChange={v => changeBox({ stroke: v !== NO_COLOR ? v : NO_OUTLINE })}
+                  />
+                </span>
+              )
+            )
+          case "box-outline-width":
+            return (
+              <WidthField
+                key={field}
+                label={t("Width")}
+                value={box?.width ?? DEFAULT_STROKE_WIDTH}
+                zero
+                disabled={!set.enabled}
+                onCommit={(n, continues) => changeBox({ width: n }, continues)}
+              />
+            )
+          case "box-form":
+            return formField(field, box?.form ?? "rect", box !== undefined, form =>
+              changeBox({ form: form === "rect" ? null : form }),
+            )
+          case "form":
+            return formField(field, str("form") ?? "rounded", true, form =>
+              change({ form: form === "rounded" ? null : form }),
+            )
           case "width":
             return (
               <WidthField
@@ -143,11 +253,41 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
                 {t("Arrow")}
               </button>
             )
+          case "tail-fixed":
+            return (
+              <button
+                key={field}
+                type="button"
+                className={styles.button}
+                aria-label={t("Fix the callout's tail")}
+                title={t("Fix the callout's tail")}
+                aria-pressed={subject.props.tailFixed === true}
+                disabled={!set.enabled}
+                onClick={() => change({ tailFixed: subject.props.tailFixed === true ? null : true })}
+              >
+                {TAIL_PIN_ICON}
+              </button>
+            )
           default:
             return null
         }
       })}
     </>
+  )
+}
+
+type TextBoxForm = (typeof TEXT_BOX_FORMS)[number]
+
+// 箱の外形の名前と、ボタンの絵（base の外形の表で描く）
+const FORM_TITLES = { rect: "Rectangle", rounded: "Rounded" } as const
+
+function FormIcon({ form }: { form: TextBoxForm }) {
+  return (
+    <svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true">
+      <g transform="translate(1 1)" fill="none" stroke="currentColor" strokeWidth="1.5">
+        <OutlineShape outline={OUTLINE_RULES[form].outline({ w: 20, h: 12 }, 4)} />
+      </g>
+    </svg>
   )
 }
 

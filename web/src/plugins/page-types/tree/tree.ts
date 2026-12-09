@@ -61,6 +61,7 @@ const SCALED_ITEMS = [
 // 背景に置く形（ページの slide。背景編集モードで置く。ケイパビリティ on-slide を持つ形: 描画シェイプ・スクラップボックス・シェイプ・アート）
 const BACKGROUND_ITEMS = [
   "@matomezu/slide:slide-text",
+  "@matomezu/slide:slide-callout",
   "@matomezu/slide:slide-free-line",
   "@matomezu/slide:slide-line",
   "@matomezu/slide:slide-ellipse",
@@ -132,7 +133,7 @@ export const TREE = kit.definePageType({
   slide: {
     allowed: BACKGROUND_ITEMS,
     background: true,
-    scaled: Object.fromEntries(SCALED_ITEMS.map(id => [id, 1])),
+    scaled: { items: SCALED_ITEMS, scale: 1 },
   },
   actions: {}, // 使うアクションは、プレゼンテーション・ページについて来る
   theme: "@matomezu/base:standard",

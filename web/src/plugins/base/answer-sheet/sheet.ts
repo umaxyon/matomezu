@@ -10,6 +10,13 @@ import { WORKROOM } from "../participant"
 // 答えている・キャンセルした・取り下げた（サブミットすると消え、アンサー控えになる）
 const STATES = ["answering", "cancelled", "withdrawn"] as const
 
+// 利用者の直しの頼みの段: 頼んでいて、問うた AI が頼みの伝言・マークをまだ読んでいない（asked。まだ応えを待つ頼みの id を awaiting に持つ）か、
+// 1 つでも読んだ（seen。読んで直している）
+const FixRequestSchema = z.discriminatedUnion("stage", [
+  z.strictObject({ stage: z.literal("asked"), awaiting: z.array(z.string().min(1)).min(1) }),
+  z.strictObject({ stage: z.literal("seen") }),
+])
+
 const AnswerSheetSchema = z.strictObject({
   id: z.string().min(1),
   book: z.string().min(1), // クエスチョンが入っているブック
@@ -19,9 +26,9 @@ const AnswerSheetSchema = z.strictObject({
   workroom: z.string().min(1), // 問うたワークルームの id（サブミットするときに、今の名前で送る）
   state: z.enum(STATES),
   answers: z.record(z.string(), z.unknown()), // ページの id → 答え
-  // 利用者が問うた AI に問いの直しを頼んでいる（宛てた伝言かマークを付けた）。立っている間は、利用者は答えられず、問うた AI だけがクエスチョンの中身を直せる。
-  // 問うた AI が直し終わったと告げるか、利用者が頼むのをやめると下ろす（answer-sheet-fixed）
-  fixRequested: z.literal(true).optional(),
+  // 利用者が問うた AI に問いの直しを頼んでいる（宛てた伝言かマークを付けた。fix-request.ts）。在る間は、利用者は答えられず、問うた AI だけがクエスチョンの中身を直せる。
+  // 問うた AI が直し終わったと告げるか、利用者が頼むのをやめる（answer-sheet-fixed）か、AI が読む前に頼みが全部消えると無くす
+  fixRequest: FixRequestSchema.optional(),
   openedAt: z.string(),
   settledAt: z.string().optional(),
 })
@@ -37,12 +44,12 @@ export function answerAssets(catalog: CoreCatalog, pageType: string, answer: unk
 export const sheetAwaits = (sheet: Pick<AnswerSheet, "state">): boolean => sheet.state === "answering"
 
 // シート sheet に、利用者が答えを書け、サブミットできるか（答えている途中で、問うた AI に直しを頼んでいない）
-export const sheetTakesAnswers = (sheet: Pick<AnswerSheet, "state" | "fixRequested">): boolean =>
-  sheetAwaits(sheet) && sheet.fixRequested !== true
+export const sheetTakesAnswers = (sheet: Pick<AnswerSheet, "state" | "fixRequest">): boolean =>
+  sheetAwaits(sheet) && sheet.fixRequest === undefined
 
 // 利用者が直しを頼んでいるシートの行に足す文
 const FIX_ASKED =
-  " (the user asks you to fix it: see the notes and marks to you on its pages, fix it and then call answer-sheet-fixed)"
+  " (the user asks you to fix it: read the notes and marks to you on its pages (mark them read), fix it and then call answer-sheet-fixed, also when you only answered)"
 
 // 参加した AI に添える、ワークルーム workroom が開いて答えを待つシートの文（読み口 read から。無ければ undefined）
 function awaitingSheetsText(workroom: string, read: RecordReader): string | undefined {
@@ -50,7 +57,7 @@ function awaitingSheetsText(workroom: string, read: RecordReader): string | unde
     const sheet = AnswerSheetSchema.safeParse(r).data
     return sheet && sheetAwaits(sheet)
       ? [
-          `- sheet ${idInText(sheet.id)}: question binder ${idInText(sheet.binder)} in book ${idInText(sheet.book)}${sheet.fixRequested ? FIX_ASKED : ""}`,
+          `- sheet ${idInText(sheet.id)}: question binder ${idInText(sheet.binder)} in book ${idInText(sheet.book)}${sheet.fixRequest ? FIX_ASKED : ""}`,
         ]
       : []
   })
