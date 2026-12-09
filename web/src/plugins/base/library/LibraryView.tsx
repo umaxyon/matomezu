@@ -23,7 +23,7 @@ import { useUserSetting } from "../../../ui/view-hooks"
 import { ActionButton, controlClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { NOTE } from "../note"
-import { type AnchorHow, FALLBACK, useAnchorRef, useScreenRegionRef, useScreenRootRegionRef } from "../stand/anchors"
+import { AS_FALLBACK, useAnchorRef, useScreenRegionRef, useScreenRootRegionRef } from "../stand/anchors"
 import { OneLineText } from "../text/OneLineText"
 import { TextField } from "../text/TextField"
 import { useBookAnnotationsOf } from "../utils/annotation-hooks"
@@ -584,8 +584,6 @@ const dragMarks = (drag: LibraryDrag | null, zone: string, row: string) => ({
 })
 
 // 中身の一覧の 1 つ（大きなアイコンと名前）。押して選び、ダブルクリックで開く（ページの在るワーカーブックは RowPressOf）
-// ツリーの行の、代わりのアンカーの付け方
-const AS_FALLBACK: AnchorHow = { rank: FALLBACK }
 
 // ツリーの本の行の角の印: その本に伝言が在れば出す
 function BookNoteDot({ book }: { book: string }) {

@@ -2,6 +2,7 @@
 // 書庫の物の行を押すと、その行を選び、ツリーのその行へ移る。2 回押す・Enter で開く（ツリーで今いる行を開く）。
 // 作業履歴の行はツリーへ移らず、クリックで選んで「開く／分割で開く」、ダブルクリック・Enter で全画面で開く。Enter・Mod+Enter が開くのは、焦点のある
 // 作業履歴の行の開く物（LIBRARY_FOUND_PICKED。書庫の物の行に焦点が移ると外す）。右クリックのメニューは出さない。
+// 伝言を付けられるブックの行は、そのブックの代わりのアンカー（鳥の道具で押せば付き、伝言はツリーにも同じブックの行が無いときだけそばに出る）。
 // 選んでいる行は結果の枠だけの物で、ツリーで移っても変わらない。結果の枠の何も無い所を押すと外れる。言葉を変えると、置く側が作り直して外す
 import { type MouseEvent, useEffect, useState } from "react"
 import { readerOf, sourceOf } from "../../../core/record-source"
@@ -10,8 +11,9 @@ import { useResetPluginState, useSetPluginState } from "../../../ui/plugin-state
 import { useCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { workRecordNameReadsOf, workRecordTitleOf } from "../participant/activity"
+import { AS_FALLBACK, useAnchorRef } from "../stand/anchors"
 import { OneLineText } from "../text/OneLineText"
-import { outsideRow, useLibraryRows, useNameOf } from "./hooks"
+import { outsideRow, useLibraryRows, useNameOf, useNotedBookOf } from "./hooks"
 import { RowIcon } from "./icons"
 import { LIBRARY_FOUND_SCOPE } from "./keys"
 import styles from "./LibraryView.module.css"
@@ -39,6 +41,8 @@ export function FoundView({
 }) {
   const t = useMessages(kit)
   const nameOf = useNameOf()
+  const anchor = useAnchorRef()
+  const notedOf = useNotedBookOf()
   const catalog = useCatalog().core
   const [picked, setPicked] = useState<string>()
   const setOpens = useSetPluginState(kit, LIBRARY_FOUND_PICKED)
@@ -94,6 +98,7 @@ export function FoundView({
                 <li>
                   {press.bubble}
                   <button
+                    ref={bookAnchorOf(anchor, notedOf(row.id))}
                     type="button"
                     className={styles.foundRow}
                     data-library-row={row.id}
@@ -167,6 +172,8 @@ function WorkHistoryEntry({
   onOpen(row: Pick<LibraryRow, "id">): void
 }) {
   const nameOf = useNameOf()
+  const anchor = useAnchorRef()
+  const notedOf = useNotedBookOf()
   const { row, work, opens } = found
   const isBook = row.kind === "book"
   return (
@@ -175,6 +182,7 @@ function WorkHistoryEntry({
         <li>
           {press.bubble}
           <button
+            ref={bookAnchorOf(anchor, notedOf(row.id))}
             type="button"
             className={styles.foundRow}
             data-library-row={row.id}
@@ -194,4 +202,9 @@ function WorkHistoryEntry({
       )}
     </RowPressOf>
   )
+}
+
+// 結果の行のアンカー: 伝言を付けられるブックの行なら、そのブックを名指す代わりのアンカー（ツリーと同じ）
+function bookAnchorOf(anchor: ReturnType<typeof useAnchorRef>, noted: string | undefined) {
+  return noted === undefined ? undefined : anchor(noted, { book: noted }, AS_FALLBACK)
 }

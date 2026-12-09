@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test"
 import type { Annotation } from "../../../web/src/core/annotation"
 import { defineLeftSidePanelTab, opensOf, tabEntry } from "../../../web/src/plugins/base/left-side-panel/ui"
-import { newlyRead } from "../../../web/src/plugins/base/note/ReadNotice"
+import { annotationListsOf, newlyRead } from "../../../web/src/plugins/base/note/ReadNotice"
 import { shownTime } from "../../../web/src/plugins/base/utils/shown-time"
 
 const note = (id: string): Annotation => ({
@@ -23,9 +23,18 @@ test("時刻は、同じ日なら時:分、ほかの日は月/日 時:分", () =
 test("伝言が読まれた知らせは、前に未読だった伝言が読まれたときだけ", () => {
   const unread = note("n1")
   const read = { ...unread, props: { ...(unread.props as object), readAt: "u" } }
-  expect(newlyRead(new Set(["n1"]), { b1: [read] })).toBe(true)
-  expect(newlyRead(new Set(["n1"]), { b1: [unread] })).toBe(false)
-  expect(newlyRead(new Set(), { b1: [read] })).toBe(false)
+  expect(newlyRead(new Set(["n1"]), [[read]])).toBe(true)
+  expect(newlyRead(new Set(["n1"]), [[unread]])).toBe(false)
+  expect(newlyRead(new Set(), [[read]])).toBe(false)
+})
+
+test("伝言が読まれた知らせは、ページ・レコード・ブックの伝言を見る", () => {
+  const unread = note("n1")
+  const read = { ...unread, props: { ...(unread.props as object), readAt: "u" } }
+  expect(newlyRead(new Set(["n1"]), annotationListsOf({}, { "@x/s:t": { r1: [read] } }, {}))).toBe(true)
+  expect(newlyRead(new Set(["n1"]), annotationListsOf({}, {}, { b1: [read] }))).toBe(true)
+  expect(newlyRead(new Set(["n1"]), annotationListsOf({ p1: [read] }, {}, {}))).toBe(true)
+  expect(newlyRead(new Set(["n1"]), annotationListsOf({}, {}, { b1: [unread] }))).toBe(false)
 })
 
 test("左サイドパネルのタブはどのスロットにも置かず、開く側が渡す。開くスロットは opensOf で開く側に足せる", () => {

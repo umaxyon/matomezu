@@ -294,6 +294,8 @@ export interface AnchorHow {
   inBox?: typeof NOT_IN_BOX
   rank?: typeof FALLBACK
 }
+// 代わりのアンカーの付け方
+export const AS_FALLBACK: AnchorHow = { rank: FALLBACK }
 
 // 要素 el そのものにアンカーが付いているか
 export const isAnchored = (el: Element | null | undefined): boolean => el?.hasAttribute(ANCHOR_ATTR) === true
