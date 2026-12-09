@@ -4,6 +4,7 @@ import { expect, test } from "bun:test"
 import { pagesOf } from "../../../../web/src/core/book"
 import { HOME_ID } from "../../../../web/src/core/folders"
 import { NO_PAPER } from "../../../../web/src/core/stage"
+import type { PlacedShape } from "../../../../web/src/plugin-api"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { createBookIn, slideAiTruncated } from "../../../../web/src/plugins/base"
 import {
@@ -16,6 +17,7 @@ import {
   SLIDE_UPDATE,
 } from "../../../../web/src/plugins/items/slide/actions"
 import { SLIDE_DROP, SLIDE_SET } from "../../../../web/src/plugins/items/slide/commands"
+import { shownShapes } from "../../../../web/src/plugins/items/slide/layer"
 import { calloutLook } from "../../../../web/src/plugins/items/slide/slide"
 import { textFitSize } from "../../../../web/src/plugins/items/slide/text-fit"
 import { createMatomezu } from "../../../../web/src/store/create"
@@ -349,4 +351,22 @@ test("尻尾の先を紙に固定した吹き出しは、動かす・大きさ�
   expect(tailOf(fixed)).toEqual({ x: -2, y: 0.5 })
   s.perform(SLIDE_MOVE.id, { item: follows, at: { x: 300, y: 400 } }, on)
   expect(tailOf(follows)).toEqual(tail)
+})
+
+test("尻尾の先の固定だけを変えても先は変わらず、ドラッグの途中の描き方も動かしたあとと同じ先になる", () => {
+  const s = setup()
+  const on = { page: s.page }
+  s.perform(
+    SLIDE_PLACE.id,
+    { item: CALLOUT, at: { x: 100, y: 100 }, w: 200, h: 100, props: { text: "a", tail: { x: 0.5, y: 2 } } },
+    on,
+  )
+  const id = (s.slide()[0] as { id: string }).id
+  expect(s.perform(SLIDE_UPDATE.id, { item: id, props: { tailFixed: true } }, on).ok).toBe(true)
+  const now = s.slide()[0] as never as PlacedShape
+  expect((now.props as { tail: unknown }).tail).toEqual({ x: 0.5, y: 2 })
+  const [dragging] = shownShapes(s.catalog, [now], { ids: new Set([id]), by: { x: 50, y: 0 } }, null)
+  s.perform(SLIDE_MOVE.id, { item: id, at: { x: 150, y: 100 } }, on)
+  expect((dragging as PlacedShape).props).toMatchObject({ tail: { x: 0.25, y: 2 } })
+  expect((s.slide()[0] as { props: { tail: unknown } }).props.tail).toEqual({ x: 0.25, y: 2 })
 })

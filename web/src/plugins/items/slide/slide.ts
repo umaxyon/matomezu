@@ -346,6 +346,10 @@ export const RECTANGLE = kit.defineShape({
 
 export const SLIDE_ITEMS = [TEXT_FRAME, CALLOUT, FREE_LINE, STRAIGHT_LINE, ELLIPSE, RECTANGLE] as const
 
+// 吹き出しの尻尾の先（書いていなければ既定）
+const tailOf = (props: Readonly<Record<string, unknown>>): FractionPoint =>
+  (props.tail as FractionPoint | undefined) ?? CALLOUT_TAIL
+
 // 字を書くアイテム（文字枠と吹き出し）の表。置いてすぐ字を打ち、ダブルクリックで書き換え、角のつまみで字の大きさも変わる。
 // look は字の置き方、tail は書き換えている間も描く尻尾の先（吹き出し）、title は書き換えの入力Form の名前
 export interface TextItemRule {
@@ -357,7 +361,7 @@ const TEXT_ITEM_RULES: Readonly<Record<string, TextItemRule>> = {
   [TEXT_FRAME.id]: { look: props => props as TextLook, title: "Text frame" },
   [CALLOUT.id]: {
     look: props => calloutLook(props as z.output<typeof CalloutProps>),
-    tail: props => (props.tail as FractionPoint | undefined) ?? CALLOUT_TAIL,
+    tail: tailOf,
     title: "Callout",
   },
 }
@@ -384,7 +388,7 @@ const HANDLE_POINT_RULES: Readonly<Record<string, HandlePointRule>> = {
   [FREE_LINE.id]: lineHandles(FREE_LINE.id),
   [STRAIGHT_LINE.id]: lineHandles(STRAIGHT_LINE.id),
   [CALLOUT.id]: {
-    of: props => [(props.tail as FractionPoint | undefined) ?? CALLOUT_TAIL],
+    of: props => [tailOf(props)],
     moved: ([tip = CALLOUT_TAIL]) => ({ tail: { x: keepTail(tip.x), y: keepTail(tip.y) } }),
     reframes: false,
   },
@@ -406,15 +410,13 @@ export interface PaperFrame {
 }
 // 枠が変わったとき（動かす・大きさを変える・回す・字で大きさが変わる）に、同じ書き込みで直す項目の表（before・after は変わる前と後の項目）。
 // 吹き出しは、尻尾の先を紙に固定しているとき、先の紙の上の点を残す（書ける範囲に収める。同じ書き込みで先を書いたときは、書いたまま）
-type ReframeRule = (
+type FrameFollowRule = (
   before: Readonly<Record<string, unknown>>,
   after: Readonly<Record<string, unknown>>,
   from: PaperFrame,
   to: PaperFrame,
 ) => Record<string, unknown> | null
-const tailOf = (props: Readonly<Record<string, unknown>>): FractionPoint =>
-  (props.tail as FractionPoint | undefined) ?? CALLOUT_TAIL
-const REFRAME_RULES: Readonly<Record<string, ReframeRule>> = {
+const FRAME_FOLLOW_RULES: Readonly<Record<string, FrameFollowRule>> = {
   [CALLOUT.id]: (before, after, from, to) => {
     if (after.tailFixed !== true) return null
     const tail = tailOf(before)
@@ -425,16 +427,16 @@ const REFRAME_RULES: Readonly<Record<string, ReframeRule>> = {
     return { tail: { x: keepTail(tip.x), y: keepTail(tip.y) } }
   },
 }
-export const reframes = (kind: string): boolean => kind in REFRAME_RULES
+export const followsFrame = (kind: string): boolean => kind in FRAME_FOLLOW_RULES
 // 枠が from から to に変わり、項目が before から after に変わった kind の項目（直す物が無ければ after をそのまま返す）
-export function reframedProps(
+export function propsOnFrameChange(
   kind: string,
   before: Readonly<Record<string, unknown>>,
   after: Readonly<Record<string, unknown>>,
   from: PaperFrame,
   to: PaperFrame,
 ): Readonly<Record<string, unknown>> {
-  const rule = REFRAME_RULES[kind]
+  const rule = FRAME_FOLLOW_RULES[kind]
   if (!rule || sameFrame(from, to)) return after
   const changed = rule(before, after, from, to)
   return changed ? { ...after, ...changed } : after

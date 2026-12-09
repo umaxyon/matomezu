@@ -33,10 +33,10 @@ import {
   writesSize,
 } from "../../base"
 import { ALIGN_TOS, ALIGNS, alignedBy, type Bounded, DIRECTIONS, distributedBy, spacedBy } from "./align"
+import { withFrameFollowed } from "./frame-follow"
 import { kit } from "./kit"
 import { ORDERS } from "./order"
 import { drawnBoundsOf, scaledFontSize, sizedShapes, unionOf } from "./rect"
-import { reframed } from "./reframe"
 import { DEFAULT_FONT_SIZE, writesText } from "./slide"
 
 const ON_SLIDE = { slides: true } as const
@@ -90,7 +90,7 @@ function change(
   if (!now) return refused(`there is no item ${id} on the page's slide`)
   const changed = f(now)
   if (!changed) return refused(`item ${id} has no size to change`)
-  const next = reframed(catalog, now as PlacedShape, changed as PlacedShape) as unknown as Shape
+  const next = withFrameFollowed(catalog, now as PlacedShape, changed as PlacedShape) as unknown as Shape
   if (!fits(catalog, page, next)) return refused(`the result does not fit the props of item ${id} (${now.item})`)
   return withSlide(
     page,
@@ -327,7 +327,7 @@ function movedBy(catalog: CoreCatalog, page: ItemPage, moves: ReadonlyMap<string
       const by = moves.get(s.id)
       if (!by) return s
       const moved = { ...s, x: round(s.x + by.x), y: round(s.y + by.y) }
-      return reframed(catalog, s as PlacedShape, moved as PlacedShape) as unknown as Shape
+      return withFrameFollowed(catalog, s as PlacedShape, moved as PlacedShape) as unknown as Shape
     }),
   )
 }
