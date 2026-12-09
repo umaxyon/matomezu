@@ -5,32 +5,35 @@ import { type ReactNode, useId } from "react"
 import type { z } from "zod"
 import type { Point } from "../../../plugin-api"
 import type { ItemViewProps } from "../../../plugin-api/ui"
-import { calloutTail, colorPaint, themeVar } from "../../base"
+import { colorPaint, themeVar } from "../../base"
 import { OutlineShape, RichText } from "../../base/ui"
+import { calloutTail } from "./callout-tail"
 import {
   CALLOUT_TAIL,
   type CalloutProps,
   calloutLook,
-  DEFAULT_FONT_SIZE,
-  DEFAULT_STROKE_WIDTH,
   type FigurePaint,
   type FigureProps,
   type FreeLineProps,
   linePointsOf,
-  NO_OUTLINE,
   SLIDE_INK,
   STRAIGHT_LINE,
   type StraightLineProps,
-  TEXT_LINE_HEIGHT,
   type TextBox,
   type TextFrameProps,
-  type TextLook,
-  textBoxInset,
   textBoxOutline,
-  textBoxPad,
 } from "./slide"
 import face from "./TextFace.module.css"
-import { textFrameLines } from "./text-fit"
+import {
+  DEFAULT_FONT_SIZE,
+  DEFAULT_STROKE_WIDTH,
+  NO_OUTLINE,
+  TEXT_LINE_HEIGHT,
+  type TextLook,
+  textBoxInset,
+  textBoxPad,
+  textFrameLines,
+} from "./text-fit"
 
 const INK = themeVar(SLIDE_INK.id)
 const paint = (color: string | undefined): string => (color === undefined ? INK : colorPaint(color).fill)
@@ -45,7 +48,7 @@ export function TextFrameView({ props, size }: ItemViewProps<z.output<typeof Tex
   )
 }
 
-// 吹き出し: 本体（calloutLook の箱）と尻尾を後ろに描き、字は文字枠と同じに置く
+// 吹き出し: 本体（calloutLook の箱）と尾を後ろに描き、字は文字枠と同じに置く
 export function CalloutView({ props, size }: ItemViewProps<z.output<typeof CalloutProps>>) {
   const look = calloutLook(props)
   return (
@@ -96,7 +99,7 @@ function TextLines({
 }
 
 // 文字枠の箱・吹き出しの本体の外形（slide.ts の textBoxOutline）。枠は太さの半分だけ内に寄せる。
-// tail（枠に対する割合）があれば、本体の外へ尻尾を描く: 塗りは本体と尻尾を合わせ、本体の枠は尻尾の付け根で、尻尾の枠は本体の中で消す
+// tail（枠に対する割合）があれば、本体の外へ尾を描く: 塗りは本体と尾を合わせ、本体の枠は尾の付け根で、尾の枠は本体の中で消す
 export function TextBoxShape({
   look,
   size,

@@ -239,7 +239,6 @@ test("matomezu が出す名前", () => {
     "bodyText",
     "bodyWidthAfter",
     "breakShift",
-    "calloutTail",
     "captionBodyEmpty",
     "captionBodyHeight",
     "captionBodyLabel",

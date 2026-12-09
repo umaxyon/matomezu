@@ -155,7 +155,6 @@ export {
   CANNOT_PLACE,
   CANNOT_RESIZE,
   CHILD_AREA,
-  calloutTail,
   captionBodyEmpty,
   captionBodyHeight,
   captionBodyLabel,

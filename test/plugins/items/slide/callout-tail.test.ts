@@ -1,10 +1,10 @@
-// 吹き出しの尻尾（base/outline の calloutTail）: 先にいちばん近い辺に付け根を置き、付け根は本体の中へ閉じる
+// 吹き出しの尾（callout-tail.ts の calloutTail）: 先にいちばん近い辺に付け根を置き、付け根は本体の中へ閉じる
 import { expect, test } from "bun:test"
-import { calloutTail } from "../../../web/src/plugins/base"
+import { calloutTail } from "../../../../web/src/plugins/items/slide/callout-tail"
 
 const SIZE = { w: 200, h: 80 }
 
-test("先が本体の中なら尻尾は無い", () => {
+test("先が本体の中なら尾は無い", () => {
   expect(calloutTail(SIZE, { x: 100, y: 40 }, 20, 10, 12)).toEqual([])
 })
 

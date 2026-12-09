@@ -9,7 +9,7 @@ export const CALLOUT_ICON = (
     <path d="M6 4h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-4 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" fill="none" />
   </svg>
 )
-// 吹き出しの尻尾の先を紙に固定する（押しピン）
+// 吹き出しの尾の先を紙に固定する（押しピン）
 export const TAIL_PIN_ICON = (
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <path d="M9 4h6M10 4v6l-3 4h10l-3-4V4M12 14v6" fill="none" />

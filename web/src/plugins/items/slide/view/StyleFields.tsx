@@ -18,11 +18,10 @@ import { TAIL_PIN_ICON } from "../icons"
 import { kit } from "../kit"
 import {
   CALLOUT,
-  DEFAULT_STROKE_WIDTH,
+  changedBox,
   ELLIPSE,
   FREE_LINE,
   MAX_STROKE_WIDTH,
-  NO_OUTLINE,
   RECTANGLE,
   SLIDE_INK,
   STRAIGHT_LINE,
@@ -30,6 +29,7 @@ import {
   TEXT_FRAME,
   type TextBox,
 } from "../slide"
+import { DEFAULT_STROKE_WIDTH, NO_OUTLINE } from "../text-fit"
 import styles from "./Selection.module.css"
 
 // 選んだアイテム: item は種類の id、props は項目
@@ -62,19 +62,6 @@ const FIGURE_FIELDS: readonly StyleField[] = ["fill", "outline", "outline-width"
 const CALLOUT_FIELDS: readonly StyleField[] = ["text-color", "fill", "outline", "outline-width", "form", "tail-fixed"]
 // 文字枠（箱は項目 box の中）
 const TEXT_FIELDS: readonly StyleField[] = ["text-color", "box-fill", "box-outline", "box-outline-width", "box-form"]
-
-// 文字枠の箱 box を patch で変えた箱。箱が無ければ、塗りから作る箱は枠なしにする（塗っただけのカード）。
-// 塗りも枠も無く外形が長方形になれば、箱を外す（null）
-export function changedBox(box: TextBox | undefined, patch: Partial<Record<keyof TextBox, unknown>>): TextBox | null {
-  const start: Record<string, unknown> = box ? { ...box } : "fill" in patch ? { stroke: NO_OUTLINE } : {}
-  for (const [key, value] of Object.entries(patch)) {
-    if (value === null) delete start[key]
-    else start[key] = value
-  }
-  const next = start as TextBox
-  const plain = next.fill === undefined && next.stroke === NO_OUTLINE && (next.form ?? "rect") === "rect"
-  return plain ? null : next
-}
 
 export function fieldsOf(item: string): readonly StyleField[] {
   if (item === TEXT_FRAME.id) return TEXT_FIELDS
