@@ -71,8 +71,9 @@ test("利用者が直しているブックの外のページを、編集ロッ�
     reason: "being-edited",
     at: 0,
   })
-  expect(performOn(rename, { actor: AI, watched: { x1: ["a"] } })).toMatchObject({ ok: true })
-  expect(performOn(rename, { actor: AI })).toMatchObject({ ok: true })
+  const read = { x1: { read: 1, now: 1 } } // AI は読んだ版を添えて題を変える
+  expect(performOn(rename, { actor: AI, watched: { x1: ["a"] }, versions: read })).toMatchObject({ ok: true })
+  expect(performOn(rename, { actor: AI, versions: read })).toMatchObject({ ok: true })
   // 中のアイテムを直していれば、そのアイテムを変えるアクションも断る
   const moved = [
     { action: "@matomezu/paper:item-move", args: { items: ["a"], by: { x: 10, y: 10 } }, on: { page: "x1" } },
