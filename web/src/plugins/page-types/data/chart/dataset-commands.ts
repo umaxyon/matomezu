@@ -1,7 +1,8 @@
 // チャートの編集のダイアログから呼ぶ、指すデータセットのコマンド（受け取るのは、開いているページのチャートの id item）。
 // 開く: 指すデータセットのページを、このステージで開く（指していないか、読めなければ何もしない）。
-// 新しく作る: データセットのフォルダに空のデータセットを作り、チャートがそれを指すようにして、作ったページを開く
-import { type CommandContext, findShape, NO_ITEM } from "../../../../plugin-api"
+// 新しく作る: データセットのフォルダに空のデータセットを作り、チャートがそれを指すようにして、作ったページを開く。
+// 選んだ物を指す: 書庫で選んだデータセット（chosen）をチャートが指すようにする（choosesPage を名乗り、base の library-page-choose が書庫で選ばせて呼ぶ）
+import { type CommandContext, findShape, freeTitle, NO_ITEM, NO_NAME, NO_PAGE } from "../../../../plugin-api"
 import { hasOpenedPage, refusalMessage } from "../../../base"
 import { DATASET, DATASETS } from "../dataset"
 import { kit } from "../kit"
@@ -34,15 +35,28 @@ export const CHART_DATASET_OPEN = kit.defineCommand({
   accepts: (ctx, on: On) => chartOf(ctx, on)?.dataset !== undefined,
 })
 
+// データセットのフォルダ folder の直下のページで、名前 name と重ならない名前（重なれば「名前 2」から。常駐の移しと同じ番号の付け方）
+function freeNameIn(ctx: CommandContext, folder: string, name: string): string {
+  const taken = (ctx.folders[folder]?.lineup ?? []).flatMap(r => {
+    const title = r.kind === "page" ? ctx.pageTitle(r.id) : NO_NAME
+    return title === NO_NAME ? [] : [title]
+  })
+  return freeTitle(name, taken)
+}
+
+// 新しく作るときに受け取る物: チャートの所と、作るデータセットの名前のもと name（画面の言語の「データセット」。重なれば番号を付ける）
+type NewOn = On & { name: string }
+
 export const CHART_DATASET_NEW = kit.defineCommand({
   id: "chart-dataset-new",
   title: "New dataset",
   performs: [PAGE_CREATE, ITEM_UPDATE],
   permissionScope: "opened-page",
-  run: (ctx, a, on: On) => {
+  run: (ctx, a, on: NewOn) => {
     const folder = datasetsFolderIn(ctx)
     if (chartOf(ctx, on) === null || folder === undefined) return
-    const made = a.perform(PAGE_CREATE, { type: DATASET.id, folder })
+    const title = freeNameIn(ctx, folder, on.name)
+    const made = a.perform(PAGE_CREATE, { type: DATASET.id, folder, title })
     if (!made.ok) {
       a.showToast({ kind: "warn", message: refusalMessage(ctx.catalog, made, kit.message("New dataset")) })
       return
@@ -56,7 +70,37 @@ export const CHART_DATASET_NEW = kit.defineCommand({
     a.openPageById(page)
   },
   when: () => true,
-  accepts: (ctx, on: On) => chartOf(ctx, on) !== null && datasetsFolderIn(ctx) !== undefined,
+  accepts: (ctx, on: NewOn) =>
+    typeof on.name === "string" && on.name !== "" && chartOf(ctx, on) !== null && datasetsFolderIn(ctx) !== undefined,
 })
 
-export const CHART_DATASET_COMMANDS = [CHART_DATASET_OPEN, CHART_DATASET_NEW]
+// 選んだ物を指すときに受け取る物: チャートの所と、書庫で選んだページの id chosen
+type SetOn = On & { chosen: string }
+
+// 選んだページ chosen がデータセットか（読めないページは違うと見る）
+const isDataset = (ctx: CommandContext, chosen: unknown): chosen is string => {
+  if (typeof chosen !== "string") return false
+  const meta = ctx.pageMeta(chosen)
+  return meta !== NO_PAGE && meta.type === DATASET.id
+}
+
+export const CHART_DATASET_SET = kit.defineCommand({
+  id: "chart-dataset-set",
+  title: "Choose another dataset…",
+  performs: [ITEM_UPDATE],
+  permissionScope: "opened-page",
+  choosesPage: { pageType: DATASET.id, systemFolder: DATASETS.id },
+  run: (ctx, a, on: SetOn) => {
+    if (chartOf(ctx, on) === null || !isDataset(ctx, on.chosen)) return
+    const done = a.perform(ITEM_UPDATE, { item: on.item, props: { dataset: on.chosen } }, { page: on.page })
+    if (!done.ok)
+      a.showToast({
+        kind: "warn",
+        message: refusalMessage(ctx.catalog, done, kit.message("Choose another dataset…")),
+      })
+  },
+  when: () => true,
+  accepts: (ctx, on: SetOn) => chartOf(ctx, on) !== null && isDataset(ctx, on.chosen),
+})
+
+export const CHART_DATASET_COMMANDS = [CHART_DATASET_OPEN, CHART_DATASET_NEW, CHART_DATASET_SET]

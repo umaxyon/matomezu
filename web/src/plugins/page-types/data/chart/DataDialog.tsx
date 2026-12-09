@@ -20,8 +20,11 @@ import { AxesFields } from "./AxesFields"
 import { drawnAxes } from "./axes"
 import { type AxesDraft, axesByIds, axesOk, axesProps, toAxesDraft } from "./axes-draft"
 import { DATA, type DataProps, type DataTextDraft } from "./data"
-import { CHART_DATASET_NEW, CHART_DATASET_OPEN } from "./dataset-commands"
+import { CHART_DATASET_NEW, CHART_DATASET_OPEN, CHART_DATASET_SET } from "./dataset-commands"
 import { TextFields } from "./TextFields"
+
+const LIBRARY_PAGE_CHOOSE = "@matomezu/base:library-page-choose"
+
 import { NO_TABLE, tableOfPage } from "./table-in"
 
 export function EditDataDialog({ args, onClose }: DialogProps<{ page: string; item: string }>) {
@@ -115,8 +118,11 @@ function DataDialog({
   const form = useId()
   const [problem, setProblem] = useState(false) // 紙に収まらず変えられなかった
   const open = useCommand(CHART_DATASET_OPEN.id, on)
-  const choose = { run: () => {} }
-  const made = useCommand(CHART_DATASET_NEW.id, on)
+  // 書庫で選ぶ（選んだデータセットを chart-dataset-set に渡す）
+  const chosen = { command: CHART_DATASET_SET.id, args: on }
+  const choose = useCommand(LIBRARY_PAGE_CHOOSE, chosen)
+  const newOn = { ...on, name: t("Dataset") }
+  const made = useCommand(CHART_DATASET_NEW.id, newOn)
   useHoldUnfinished(kit, body, startBody, text.body ?? "", restored => onText({ ...text, body: restored }))
   // 列が無ければ表は無いので、軸は見ない
   const ok = draft.columns.length === 0 || axesOk(axes, draft)
@@ -144,10 +150,10 @@ function DataDialog({
           <OneLineText className={styles.dataset} text={`${t("Dataset")}: ${dataset ?? t("None")}`} />
           {dataset === undefined ? (
             <>
-              <button type="button" className={styles.add} onClick={then(() => choose.run())}>
+              <button type="button" className={styles.add} onClick={then(() => choose.run(chosen))}>
                 {t("Choose one…")}
               </button>
-              <button type="button" className={styles.add} onClick={then(() => made.run(on))}>
+              <button type="button" className={styles.add} onClick={then(() => made.run(newOn))}>
                 {t("New dataset")}
               </button>
             </>
@@ -156,7 +162,7 @@ function DataDialog({
               <button type="button" className={styles.add} onClick={then(() => open.run(on))}>
                 {t("Open")}
               </button>
-              <button type="button" className={styles.add} onClick={then(() => choose.run())}>
+              <button type="button" className={styles.add} onClick={then(() => choose.run(chosen))}>
                 {t("Choose another dataset…")}
               </button>
             </>

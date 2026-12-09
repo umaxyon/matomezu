@@ -12,6 +12,7 @@ import {
   arrangementValueIn,
   type CommandActions,
   calledScreenIdOf,
+  calledStageOf,
   NO_BOOK,
   type OpenScreen,
   resetPluginStateAtOf,
@@ -19,6 +20,7 @@ import {
   screensOf,
   storeActionsOf,
   updatePluginStateAtOf,
+  windowDefsOf,
 } from "../../../store/commands/def"
 import { NO_STAGE } from "../../../store/dialogs"
 import { kit } from "../kit"
@@ -55,14 +57,15 @@ export const LIBRARY_OPEN = kit.defineScreenCommand({
   when: () => true,
 })
 
-// 書庫を開き、中身の一覧にフォルダ folder を出す（検索していればやめ、選んでいる行は外す）
-function openLibraryAt(ctx: ScreenCommandContext, a: CommandActions, folder: string): void {
+// 書庫を開き、中身の一覧にフォルダ folder を出す（検索していればやめ、選んでいる行は外す）。開いた書庫のスクリーンの id を返す（出せなければ SCREEN_REFUSED）
+function openLibraryAt(ctx: ScreenCommandContext, a: CommandActions, folder: string): string | typeof SCREEN_REFUSED {
   const library = openLibrary(ctx, a)
-  if (library === SCREEN_REFUSED) return
+  if (library === SCREEN_REFUSED) return library
   updatePluginStateAtOf(a)(library, LIBRARY_FOLDER, () => folder)
   const reset = resetPluginStateAtOf(a)
   reset(library, LIBRARY_PICKED)
   reset(library, LIBRARY_QUERY)
+  return library
 }
 
 // 読めない物のフォルダを開く: 書庫を開き（書庫を開くと同じ所に出す）、中身の一覧に読めない物のフォルダを出す（ツリーに出す設定がオフでも開く。検索していればやめ、選んでいる行は外す）。
@@ -147,6 +150,28 @@ export const LIBRARY_REFERENCE_CHOOSE = kit.defineCommand({
     reset(library, LIBRARY_QUERY)
   },
   when: ctx => ctx.book !== NO_BOOK && holdsNewReference(ctx.folders, ctx.book.id),
+})
+
+// ページを選んでコマンドに渡す（ステージから呼ぶ）: 書庫を開き、コマンド command の定義の choosesPage が名乗ったシステムフォルダを中身の一覧に出して、
+// そのページのタイプのページを選び始める（帯と［取消］を出す）。選ぶと、呼んだステージから command を引数 args に chosen（選んだページの id）を足して呼ぶ（runChosen）。
+// command が choosesPage を名乗っていない・名乗ったシステムフォルダが書庫に無いときは、書庫を開かない。引数の形だけを accepts で確かめる（呼ぶコマンドの定義は行うときに読む）
+const pageChooseArgs = z.strictObject({ command: z.string().min(1), args: z.record(z.string(), z.unknown()) })
+
+export const LIBRARY_PAGE_CHOOSE = kit.defineCommand({
+  id: "library-page-choose",
+  title: "Choose a page",
+  run: (ctx, a, args: z.infer<typeof pageChooseArgs>) => {
+    const chooses = windowDefsOf(a).catalog.store.commands.get(args.command as CommandId)?.choosesPage
+    const stage = calledStageOf(ctx)?.id
+    const folder = chooses && systemFolderIdOf(ctx.folders, chooses.systemFolder)
+    if (chooses === undefined || stage === undefined || folder === undefined) return
+    const library = openLibraryAt(ctx, a, folder)
+    if (library === SCREEN_REFUSED) return
+    const choosing = { choose: "page" as const, pageType: chooses.pageType, stage, ...args }
+    updatePluginStateAtOf(a)(library, LIBRARY_CHOOSING, () => choosing)
+  },
+  when: () => true,
+  accepts: (_ctx, args) => pageChooseArgs.safeParse(args).success,
 })
 
 // 選ぶのをやめる（選んでいる間の帯の［取消］と、書庫の画面の中の Esc）。置く参照エントリの指す先を選んでいた（ページタブの＋から始めた）か、コマンドに渡すページを選んでいたなら、書庫のスクリーンも閉じる
