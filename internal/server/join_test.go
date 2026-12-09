@@ -25,10 +25,7 @@ import (
 // joinWorld は、置き場所 store の上に立てた常駐と、その Hub
 func joinWorld(t *testing.T, store storage.Storage) (*httptest.Server, *Hub) {
 	t.Helper()
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	hub, err := NewHub(store, eng)
 	if err != nil {
 		t.Fatal(err)
