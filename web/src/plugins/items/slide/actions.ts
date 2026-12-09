@@ -30,6 +30,7 @@ import {
   slideResized,
   slideScaleOf,
   slideTooSmall,
+  startPropsOf,
   stretchOf,
   writesSize,
 } from "../../base"
@@ -38,7 +39,7 @@ import { withFrameFollowed } from "./frame-follow"
 import { kit } from "./kit"
 import { ORDERS } from "./order"
 import { drawnBoundsOf, scaledFontSize, sizedShapes, unionOf } from "./rect"
-import { writesText } from "./slide"
+import { scalesText } from "./slide"
 import { DEFAULT_FONT_SIZE } from "./text-fit"
 
 const ON_SLIDE = { slides: true } as const
@@ -150,7 +151,8 @@ export const SLIDE_PLACE = kit.defineAction({
       ...(args.h === undefined || writes ? {} : { h: args.h }),
       ...(scale === undefined ? {} : { scale }),
       // 項目は、アイテムの項目の形で読んだ値（書いていない項目は既定の値）
-      props: parsed.data as Record<string, unknown>,
+      // 置くときの項目は、スライドの並びを見て整える（番号の丸の次の番号など。base の startPropsOf）
+      props: startPropsOf(ctx.catalog, args.item, parsed.data as Record<string, unknown>, shapes(page)),
     }
     // 拡大する形は、拡大した大きさ。拡大しない形は、置いた大きさ（base の placedSize。文字枠なら字に寄せた大きさ）
     const own = scale !== undefined ? size : placedSize(ctx.catalog, placed as unknown as PlacedShape)
@@ -239,7 +241,7 @@ export const SLIDE_RESIZE = kit.defineAction({
       const w = args.w ?? oldW
       const h = args.h ?? oldH
       // 字を書くアイテム（文字枠・吹き出し）の文字の大きさ（無ければ既定の 24）を、幅の倍率で変える
-      const scaled = args.withContent && writesText(s.item) && oldW > 0
+      const scaled = args.withContent && scalesText(s.item) && oldW > 0
       const fontSize = typeof s.props.fontSize === "number" ? s.props.fontSize : DEFAULT_FONT_SIZE
       const props = scaled ? { ...s.props, fontSize: scaledFontSize(fontSize, w, oldW) } : s.props
       return { ...s, ...at, w: round(w), h: round(h), props }

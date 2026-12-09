@@ -16,7 +16,14 @@ import { kit } from "../kit"
 import { fittedRect, rotationOf } from "../rect"
 import { TextBoxShape } from "../SlideItemViews"
 import { SLIDE_TEXT_KEY_SCOPE } from "../scope"
-import { NOT_TEXT_ITEM, propsOnFrameChange, type TextItemRule, textItemRuleOf } from "../slide"
+import {
+  NOT_TEXT_ITEM,
+  type OneLineTextRule,
+  oneLineTextRuleOf,
+  propsOnFrameChange,
+  type TextItemRule,
+  textItemRuleOf,
+} from "../slide"
 import face from "../TextFace.module.css"
 import { DEFAULT_FONT_SIZE, TEXT_LINE_HEIGHT, textBoxInset, textFitSize, wrapsIn } from "../text-fit"
 import { SlideShapeContent, useSlideItemView } from "./item-view"
@@ -34,6 +41,7 @@ export function SlideItem({ shape, zoom, edit }: { shape: PlacedShape; zoom: num
   const anchor = useAnchorRef()
   const { View, tokens } = useSlideItemView(shape.item)
   const rule = textItemRuleOf(shape.item)
+  const lineRule = oneLineTextRuleOf(shape.item)
   const [grown, setGrown] = useState<Rect | null>(null) // 書き換えている間、文字に合わせた枠
   const editing = edit?.editing === true
   // 書き換えが終わったら、文字に合わせた枠を捨てる（決めたときのほか、やめたときと、書けなくなって捨てたときも）
@@ -60,6 +68,17 @@ export function SlideItem({ shape, zoom, edit }: { shape: PlacedShape; zoom: num
           onGrow={setGrown}
           onCommit={text => edit.onCommit(text, grown)}
         />
+      ) : edit && editing && lineRule !== NOT_TEXT_ITEM ? (
+        <>
+          {View && (
+            <SlideShapeContent
+              shape={{ ...shape, props: { ...shape.props, text: "" } } as PlacedShape}
+              View={View}
+              zoom={zoom}
+            />
+          )}
+          <OneLineTextEditor shape={shape as TextShape} rule={lineRule} onCommit={text => edit.onCommit(text, null)} />
+        </>
       ) : (
         View && <SlideShapeContent shape={editing && grown ? { ...shape, ...grown } : shape} View={View} zoom={zoom} />
       )}
@@ -146,6 +165,63 @@ function TextEditor({
         autoFocus
         value={text}
         style={style}
+        data={{ "data-key-scope": SLIDE_TEXT_KEY_SCOPE.id }}
+        onChange={setText}
+        onBlur={() => {
+          if (!ended.current) onCommit(text)
+        }}
+      />
+    </>
+  )
+}
+
+// 1 行の字を書くアイテム（矢印）の字を書き換える入力Form: 枠の中の字の置き場に 1 行で書き、枠は字で変えない（入らない字は入力の中で横に流れる）。
+// 外へ出ると決め、やめるのは文字枠と同じ Escape のキーバインド
+function OneLineTextEditor({
+  shape,
+  rule,
+  onCommit,
+}: {
+  shape: TextShape
+  rule: OneLineTextRule
+  onCommit: (text: string) => void
+}) {
+  const [text, setText] = useState(shape.props.text)
+  const ended = useRef(false) // 書き換えが外で終わり、この入力Form を外しているところ
+  useLayoutEffect(() => {
+    ended.current = false
+    return () => {
+      ended.current = true
+    }
+  }, [])
+  useEndWhenBlocked(true, SLIDE_SET.id, () => {})
+  const t = useMessages(kit)
+  const size = { w: shape.w ?? 0, h: shape.h ?? 0 }
+  const area = rule.area(shape.props, size)
+  const editor = useRef<RichInputHandle>(null)
+  return (
+    <>
+      <RichBar target={editor} className={styles.editorBar} />
+      <RichInput
+        marks="rich"
+        ref={editor}
+        multiline={false}
+        className={`${styles.editor} ${face.face}`}
+        label={t(rule.title)}
+        autoFocus
+        value={text}
+        style={{
+          position: "absolute",
+          left: area.x,
+          top: area.y,
+          width: area.w,
+          height: area.h,
+          fontSize: rule.fontSize(size),
+          lineHeight: `${area.h}px`,
+          textAlign: "center",
+          whiteSpace: "pre",
+          overflow: "hidden",
+        }}
         data={{ "data-key-scope": SLIDE_TEXT_KEY_SCOPE.id }}
         onChange={setText}
         onBlur={() => {

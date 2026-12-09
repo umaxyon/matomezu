@@ -8,7 +8,7 @@ import { Stand } from "../../../base/ui"
 import { SLIDE_ALIGN_SELECTED, SLIDE_SET } from "../commands"
 import { kit } from "../kit"
 import { normalizeAngle, pointsOnPaper } from "../rect"
-import { handlePointsOf, isLineKind } from "../slide"
+import { handlePointsOf, selectionRuleOf } from "../slide"
 import { AlignMenu } from "./AlignMenu"
 import styles from "./Selection.module.css"
 import { StyleFields, type StyleSubject, showsGroupBar } from "./StyleFields"
@@ -37,6 +37,7 @@ export interface SelectedItem {
 
 const CORNERS = GRIPS.filter(g => g.at[0] !== 50 && g.at[1] !== 50)
 const SIDES = GRIPS.filter(g => g.at[1] === 50)
+const TOP_BOTTOM = GRIPS.filter(g => g.at[0] === 50)
 
 // 大きさを変えられる向き stretch で出すつまみ（幅だけなら左右の辺、比を保つなら角だけ）。拡大率を持つ形は、角も出す
 const gripsFor = (stretch: Stretch | typeof STRETCH_BOTH, scaled: boolean) =>
@@ -45,7 +46,7 @@ const gripsFor = (stretch: Stretch | typeof STRETCH_BOTH, scaled: boolean) =>
 export function Selection({ item, hidden }: { item: SelectedItem; hidden: boolean }) {
   const { rect, rotation } = item
   const t = useMessages(kit)
-  const isLine = isLineKind(item.kind)
+  const rule = selectionRuleOf(item.kind)
   return (
     <>
       {!hidden && (
@@ -59,9 +60,9 @@ export function Selection({ item, hidden }: { item: SelectedItem; hidden: boolea
             transform: rotation ? `rotate(${rotation}deg)` : undefined,
           }}
         >
-          {/* 線は端の丸い点で形を変えるので、枠の 8 つのつまみは出さない */}
-          {!isLine &&
-            gripsFor(item.stretch, item.scaled).map(g => (
+          {/* 点で形を変える物（線）は、枠のつまみを出さない */}
+          {rule.grips !== "none" &&
+            (rule.grips === "height" ? TOP_BOTTOM : gripsFor(item.stretch, item.scaled)).map(g => (
               <div
                 key={g.id}
                 className={styles.grip}
@@ -70,7 +71,7 @@ export function Selection({ item, hidden }: { item: SelectedItem; hidden: boolea
                 style={{ left: `${g.at[0]}%`, top: `${g.at[1]}%` }}
               />
             ))}
-          {item.rotates && (
+          {item.rotates && rule.turnGrip && (
             <div className={styles.rotate} data-rotate title={t("Rotate")}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M19 12a7 7 0 1 1-2.1-5M19 4v4h-4" />
@@ -92,7 +93,7 @@ function Bar({ item }: { item: SelectedItem }) {
     <Stand anchor={item.id} side="above" through label={t("Change on slide")}>
       <div className={styles.barBox}>
         <div className={styles.bar} data-bar role="toolbar" aria-label={t("Change on slide")}>
-          {!item.rotates ? null : !isLineKind(item.kind) ? (
+          {!item.rotates ? null : selectionRuleOf(item.kind).angle === "level" ? (
             <button
               type="button"
               className={styles.button}

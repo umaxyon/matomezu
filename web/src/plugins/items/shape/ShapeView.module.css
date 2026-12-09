@@ -57,3 +57,10 @@
   left: 50%;
   transform: translate(-50%, -50%) rotate(-90deg);
 }
+/* 切らないキャプション（星形）: 1 行のまま、形の横の真ん中に置き、長ければ左右へはみ出す。高さの位置と字の大きさはビューが書く */
+.overflowCaption {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+}

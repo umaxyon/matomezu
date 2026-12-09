@@ -38,6 +38,7 @@ import {
 import { kit } from "./kit"
 import { SLIDE_KEY_SCOPE, SLIDE_TEXT_KEY_SCOPE } from "./scope"
 import {
+  type BLOCK_ARROW,
   type CALLOUT,
   type ELLIPSE,
   type FREE_LINE,
@@ -98,6 +99,7 @@ declare module "../../../core/catalog" {
     "@matomezu/slide:slide-line": typeof STRAIGHT_LINE
     "@matomezu/slide:slide-ellipse": typeof ELLIPSE
     "@matomezu/slide:slide-rectangle": typeof RECTANGLE
+    "@matomezu/slide:slide-block-arrow": typeof BLOCK_ARROW
   }
   interface ActionTable {
     "@matomezu/slide:slide-place": typeof SLIDE_PLACE

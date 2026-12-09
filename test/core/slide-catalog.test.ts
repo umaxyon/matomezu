@@ -94,13 +94,15 @@ test("置けるアイテムは items.allowed と slide.allowed の合わせ: ア
   const onlySlide = { ...drawing, items: { ...drawing.items, allowed: [] }, slide: { allowed: [box.id] } }
   const ids = tokenDefsOf(CORE_CATALOG, onlySlide).map(d => d.id)
   for (const t of box.tokens) expect(ids).toContain(t.id)
-  // ツールボックスに出すのは、ツールボックスに出す形だけ（スクラップボックスはスクラップトレイから置き、シェイプとアートはシェイプパネルに並ぶ）
+  // ツールボックスに出すのは、ツールボックスに出す形だけ（スクラップボックスはスクラップトレイから置き、シェイプとアートと中に文字を書く形はシェイプパネルに並ぶ。
+  // 中に文字を書く形のうち星形は、中身ごとは拡大しない）
   const scaled = slideType.slide!.scaled?.items ?? []
   expect(scaled.length).toBeGreaterThan(0)
+  const panel = slideType.slide!.allowed.filter(id => scaled.includes(id) || id === "@matomezu/shape:shape-star")
   expect(toolboxOf(CORE_CATALOG, SLIDE, "items")).toEqual(
-    slideType.slide!.allowed.filter(id => id !== "@matomezu/scrap:shape-scrap-box" && !scaled.includes(id)) as never,
+    slideType.slide!.allowed.filter(id => id !== "@matomezu/scrap:shape-scrap-box" && !panel.includes(id)) as never,
   )
-  expect(panelOf(CORE_CATALOG, SLIDE, "items")).toEqual(scaled as never)
+  expect(panelOf(CORE_CATALOG, SLIDE, "items")).toEqual(panel as never)
 })
 
 test("ミニマップと印刷区画の既定は、ページの slide の形も数える（形の定義の minimap。無いなら置いた四角）", () => {
@@ -159,8 +161,9 @@ test("slide のアクション（attach.slides）は、slide を持つタイプ�
   expect(attachedTo(place, noSlide)).toBe(false)
 })
 
-test("吹き出しは、文字枠を置けるページのタイプのどれにも置ける", () => {
+test("吹き出しと矢印は、文字枠を置けるページのタイプのどれにも置ける", () => {
   const CALLOUT = "@matomezu/slide:slide-callout"
+  const ARROW = "@matomezu/slide:slide-block-arrow"
   const types = [
     "@matomezu/slide-page:slide",
     "@matomezu/drawing:drawing",
@@ -170,6 +173,11 @@ test("吹き出しは、文字枠を置けるページのタイプのどれに�
   ]
   for (const type of types) {
     const placeable = placeableOf(pageTypeOf(type as never))
-    expect([type, placeable.includes(TEXT), placeable.includes(CALLOUT)]).toEqual([type, true, true])
+    expect([type, placeable.includes(TEXT), placeable.includes(CALLOUT), placeable.includes(ARROW)]).toEqual([
+      type,
+      true,
+      true,
+      true,
+    ])
   }
 })

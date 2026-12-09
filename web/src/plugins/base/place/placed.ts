@@ -18,13 +18,15 @@ import {
   walkShapes,
 } from "../../../core/placed"
 import type { SettingReader } from "../book-settings"
+import { type Outline, outlinePortInset } from "../outline/outline"
 import type { Gap } from "./push"
 
 // つなぎ口: つなぐもの（線）が、形のどこにつながるか。書かなければ、形の四角のふち全体
 export interface Ports {
   midpoints?: boolean // 辺の真ん中だけにつなぐ（ひし形の頂点のように、辺の途中が形の外になる形）
-  insetX?: number // つながる範囲を、左右からこれだけ内側に縮める（左右の辺の真ん中が四角より内側にある形）
-  insetY?: number // つながる範囲を、上下からこれだけ内側に縮める
+  // 大きさ size の形の輪郭。あれば、つながる範囲を輪郭に合わせて縮める（base の outlinePortInset。
+  // 平行四辺形の左右や星の下のように、四角の辺の真ん中が輪郭の外になる形）
+  outline?(size: Size): Outline
 }
 
 // 形のつながる範囲（紙の座標）: つなぎ口で縮めた四角と、辺の真ん中だけにつなぐか
@@ -49,6 +51,9 @@ declare module "../../../core/catalog" {
     // 大きさを変えられる向き（紙とスライドのつまみと、大きさを変えるアクションが読む）: "width" なら幅だけ（高さは中身から決まる形。つかめるのは左右の辺だけで、高さは置いた大きさのまま）。
     // "ratio" なら幅と高さの比を保つ（つかめるのは角だけ。高さは幅から決まる）。無ければ幅も高さも
     stretch?: Stretch
+    // 置くときの項目: 置く並び lineup（同じページの紙の形か、スライドの並び）を見て、書いた項目 props を整えた項目
+    // （番号の丸の次の番号など）。置くアクション（紙の item-place・スライドの slide-place）が、項目を読んだあとに通す。写しを貼るときは通さない
+    startProps?(props: D["props"], lineup: readonly ShapeData[]): D["props"]
   }
   interface ConnectorItemExtras<D extends ConnectorData = ConnectorData> {
     gaps?(lines: readonly D[], base: Gap): Gap // つないだ組の間隔の下限（base に重ねる）
@@ -134,6 +139,12 @@ export function allRectsOf(catalog: CoreCatalog, page: ItemPage): Map<string, Re
   return rects
 }
 
+// アイテム item を、並び lineup に項目 props で置くときの項目（定義の startProps。無ければ props のまま）
+export function startPropsOf<P>(catalog: CoreCatalog, item: string, props: P, lineup: readonly ShapeData[]): P {
+  const def = shapeDefOf(catalog, item)
+  return def !== NO_SHAPE_DEF && def.startProps ? (def.startProps(props as never, lineup) as P) : props
+}
+
 // 置いた形 item のつなぎ口（形の定義の portsOf があればそれ、無ければ ports）
 function portsOf(catalog: CoreCatalog, item: PlacedShape): Ports | undefined {
   const def = shapeDefOf(catalog, item.item)
@@ -159,14 +170,13 @@ export function portAreasOf(
   for (const [id, r] of rects) {
     const item = items.get(id)
     const ports = item ? portsOf(catalog, item) : undefined
-    const ix = Math.min(ports?.insetX ?? 0, Math.max(0, (r.w - 1) / 2))
-    const iy = Math.min(ports?.insetY ?? 0, Math.max(0, (r.h - 1) / 2))
+    const inset = ports?.outline ? outlinePortInset(ports.outline({ w: r.w, h: r.h })) : undefined
     const ancestors = ancestorsOf(id)
     areas.set(id, {
-      x: r.x + ix,
-      y: r.y + iy,
-      w: r.w - ix * 2,
-      h: r.h - iy * 2,
+      x: r.x + (inset?.left ?? 0),
+      y: r.y + (inset?.top ?? 0),
+      w: Math.max(1, r.w - (inset ? inset.left + inset.right : 0)),
+      h: Math.max(1, r.h - (inset ? inset.top + inset.bottom : 0)),
       midpoints: ports?.midpoints ?? false,
       ...(ancestors.length > 0 ? { ancestors } : {}),
     })
