@@ -750,6 +750,7 @@ export {
   type BranchFacts,
   type StallFacts,
   waitNudgesAnsweredFrom,
+  workroomGoOnNudgeFrom,
   workroomMergeNudgeFrom,
   workroomStallFrom,
   workroomWaitNudgeFrom,

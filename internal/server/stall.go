@@ -32,6 +32,9 @@ type stallNote struct {
 	askingTools map[string]bool
 	// mergeNudged は、マージを催促した作業のレコードとブランチの先頭のコミット（同じ物には催促し直さない。作業が替わるか先頭が進めば、また催促する）
 	mergeNudged mergeNudge
+	// goOnNudged は、今の作業を続けるよう促した作業のレコード（同じ作業には促し直さない。作業が替わって戻っても）。
+	// askingTools と同じく、変えるときは写してから足す
+	goOnNudged map[engine.WorkKey]bool
 }
 
 // mergeNudge は、マージを催促した先: 作業のレコードとブランチの先頭のコミット
@@ -87,7 +90,7 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 			return nil, err
 		}
 		st := h.stalls[p]
-		facts := engine.StallFacts{CalledAt: h.participantNotes[p].Called, Alive: alive, PendingMessages: h.pendingWaitsForLocked(p), AskingPermission: len(st.askingTools) > 0, TalkedOn: st.talkedOn, TurnStartedAt: st.turnStartedAt}
+		facts := h.stallFactsLocked(p, alive)
 		stalled, notice, plugin, err := h.engine.WorkroomStall(room, facts, now, hubSource{h})
 		if err != nil {
 			return nil, err
@@ -142,7 +145,15 @@ func (h *Hub) mergeNudgeLocked(p string, b turnBranch) error {
 		return nil
 	}
 	st := h.stalls[p]
-	facts := engine.StallFacts{CalledAt: h.participantNotes[p].Called, Alive: true, PendingMessages: h.pendingWaitsForLocked(p), AskingPermission: len(st.askingTools) > 0, TalkedOn: st.talkedOn, TurnStartedAt: st.turnStartedAt}
+	facts := h.stallFactsLocked(p, true)
+	// その作業にまだ今の作業を続けるよう促していないなら、マージを催促しない（ターンの終わりの問いで促す文が取り込みの事も言う。そのターンに促せなければ、催促は促したあとのターンに遅れる）
+	goOn, _, _, started, err := h.engine.WorkroomGoOnNudge(room, facts, hubSource{h})
+	if err != nil {
+		return err
+	}
+	if goOn && started != nil && !st.goOnNudged[*started] {
+		return nil
+	}
 	nudge, notice, plugin, work, err := h.engine.WorkroomMergeNudge(room, facts, b.BranchFacts, hubSource{h})
 	if err != nil || !nudge || work == nil {
 		return err
@@ -156,6 +167,37 @@ func (h *Hub) mergeNudgeLocked(p string, b turnBranch) error {
 	h.setStallLocked(p, st)
 	h.deliverHost(hostEnvelope{participant: p, message: engine.HostMessage{Text: notice, Plugin: plugin}})
 	return nil
+}
+
+// goOnNudgeLocked は、ターンを終えようとする参加者 p のワークルームが作業中で、p が利用者を待っていなければ、今の作業を続けるよう促す文（AI に渡す 1 行。無ければ空）。
+// 作業ごとに 1 度だけ促し（促すまでは、その作業にマージを催促しない。mergeNudgeLocked）、促したら停滞の知らせを重ねない（停滞を知らせた覚えを立て、AI がツールを使えば消える）。h.mu を持って呼ぶ
+func (h *Hub) goOnNudgeLocked(p string) (string, error) {
+	room := h.actorOfParticipantHeld(p).Workroom
+	if room == "" {
+		return "", nil
+	}
+	nudge, notice, plugin, work, err := h.engine.WorkroomGoOnNudge(room, h.stallFactsLocked(p, true), hubSource{h})
+	if err != nil || !nudge || work == nil {
+		return "", err
+	}
+	st := h.stalls[p]
+	if st.goOnNudged[*work] {
+		return "", nil
+	}
+	nudged := map[engine.WorkKey]bool{*work: true}
+	for k := range st.goOnNudged {
+		nudged[k] = true
+	}
+	st.goOnNudged = nudged
+	st.noticed = true
+	h.setStallLocked(p, st)
+	return pluginHostLine(plugin, notice), nil
+}
+
+// stallFactsLocked は、参加者 p の、常駐だけが知る様子（alive は生きているか。h.mu を持って呼ぶ）
+func (h *Hub) stallFactsLocked(p string, alive bool) engine.StallFacts {
+	st := h.stalls[p]
+	return engine.StallFacts{CalledAt: h.participantNotes[p].Called, Alive: alive, PendingMessages: h.pendingWaitsForLocked(p), AskingPermission: len(st.askingTools) > 0, TalkedOn: st.talkedOn, TurnStartedAt: st.turnStartedAt}
 }
 
 // setStallLocked は、参加者 p の停滞の様子を st にする（h.mu を持って呼ぶ）

@@ -107,7 +107,7 @@ type refreshLent struct {
 
 // RefreshStarted は、セッション session のターンの入力 prompt が、部品に渡したリフレッシュリクエストの文（RefreshLent）で、会話が渡したときと別なら、
 // その参加者の会話は空になったと見て消す（空にしたあとの会話は新しいセッションなので、文で参加者を引く。文はワークルームの名前を持つので、
-// ほかの参加者の物と重ならない（1 つのワークルームに参加者は 1 人））。同じ会話にその文が打たれたら空にならなかったので、残して、そのターンの終わりに HandoffDue が伝える
+// ほかの参加者の物と重ならない（1 つのワークルームに参加者は 1 人））。同じ会話にその文が打たれたら空にならなかったので、残して、そのターンの終わりに TurnEndDue が伝える
 func (h *Hub) RefreshStarted(session, prompt string) error {
 	prompt = strings.TrimSpace(prompt)
 	if prompt == "" {
@@ -132,11 +132,12 @@ func (h *Hub) RefreshStarted(session, prompt string) error {
 // refreshFailedText は、部品に渡したのに空にしたあとの会話が始まらなかったとき、ターンの終わりに AI に 1 度だけ渡す文
 const refreshFailedText = "Your conversation could not be cleared after you asked for it. Tell the user, in the user's language: the conversation could not be cleared; if the amount of context matters, run /clear."
 
-// HandoffDue は、会話のセッション session に結んだ参加者が、ターンを終える前にする事（AI に渡す英語の文。無ければ空）。
-// 会話を空にできると名乗った参加者だけ: 部品に渡したのに空にならなかった頼みがあれば、それを伝える文（1 度だけ。渡したら消す）。
-// 空にする頼みをまだ部品が受け取っていなければ空（このターンの終わりに空になる）。でなければ、ワークルームの引継ぎ対象チケットの事とノートを書いて会話を空にする頼み
-// （エンジンの HandoffDue。作業が替わった常駐メッセージのあとに先に渡していても、AI が頼みを出すまで毎ターン）
-func (h *Hub) HandoffDue(session string) (string, error) {
+// TurnEndDue は、会話のセッション session に結んだ参加者が、ターンを終える前にする事（AI に渡す英語の文。無ければ空）。
+// 会話を空にできると名乗った参加者には: 部品に渡したのに空にならなかった頼みがあれば、それを伝える文（1 度だけ。渡したら消す）。
+// 空にする頼みをまだ部品が受け取っていなければ空（このターンの終わりに空になる）。ワークルームの引継ぎ対象チケットの事とノートを書いて会話を空にする頼み
+// （エンジンの HandoffDue。作業が替わった常駐メッセージのあとに先に渡していても、AI が頼みを出すまで毎ターン）があれば、それ。
+// どの参加者にも、ほかにする事が無ければ、作業中で利用者を待っていないときに作業ごとに 1 度、今の作業を続けるよう促す文（goOnNudgeLocked。空にならなかった知らせにも、改行して続ける）
+func (h *Hub) TurnEndDue(session string) (string, error) {
 	id := h.joinedOfSession(session)
 	if id == "" {
 		return "", nil
@@ -144,23 +145,30 @@ func (h *Hub) HandoffDue(session string) (string, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	n := h.participantNotes[id]
-	if !n.Refreshable || n.RefreshDue != "" {
-		return "", nil
-	}
-	if n.RefreshLent.Text != "" {
-		n.RefreshLent = refreshLent{}
-		h.participantNotes[id] = n
-		if err := h.putParticipantNotes(); err != nil {
-			return "", err
+	failed := ""
+	if n.Refreshable {
+		if n.RefreshDue != "" {
+			return "", nil
 		}
-		return refreshFailedText, nil
+		if n.RefreshLent.Text != "" {
+			n.RefreshLent = refreshLent{}
+			h.participantNotes[id] = n
+			if err := h.putParticipantNotes(); err != nil {
+				return "", err
+			}
+			failed = refreshFailedText
+		} else if room := h.actorOfParticipantHeld(id).Workroom; room != "" {
+			due, _, err := h.engine.HandoffDue(room, hubSource{h})
+			if err != nil || due.Text != "" {
+				return due.Text, err
+			}
+		}
 	}
-	room := h.actorOfParticipantHeld(id).Workroom
-	if room == "" {
-		return "", nil
+	start, err := h.goOnNudgeLocked(id)
+	if err != nil {
+		return failed, err
 	}
-	due, _, err := h.engine.HandoffDue(room, hubSource{h})
-	return due.Text, err
+	return strings.TrimSpace(failed + "\n" + start), nil
 }
 
 // handoffAheadHeld は、参加者 id に、前の作業の事とノートを書いて会話を空にする頼みを今渡すなら、その頼み（h.mu を持って呼ぶ）。
@@ -237,7 +245,7 @@ func (h *Hub) askHandoffAheadHeld(envelopes []hostEnvelope, messages []engine.Ho
 	return notice
 }
 
-// aiHandoffDue は、ターンの終わりのフックが訊く、そのセッションの AI がターンを終える前にする事（{"text"}。無ければ空。HandoffDue）
+// aiHandoffDue は、ターンの終わりのフックが訊く、そのセッションの AI がターンを終える前にする事（{"text"}。無ければ空。TurnEndDue）
 func (o Options) aiHandoffDue(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		SessionID string `json:"sessionId"`
@@ -245,7 +253,7 @@ func (o Options) aiHandoffDue(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	text, err := o.Hub.HandoffDue(req.SessionID)
+	text, err := o.Hub.TurnEndDue(req.SessionID)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
