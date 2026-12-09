@@ -1,5 +1,5 @@
 // 鳥の配色を変える口（参加者リストの鳥のボタンと、鳥の配色を変えるダイアログ）の、e2e が通らない分かれ目:
-// 空室とビジターの窓では鳥のボタンを押せない、キャンセルでは書かない、ワークルームが消えたらダイアログを閉じる
+// 空室とビジターの窓には鳥のボタンが無い、キャンセルでは書かない、ワークルームが消えたらダイアログを閉じる
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { VISITOR } from "../../../web/src/core/actor"
@@ -69,15 +69,14 @@ test("参加者のいるワークルームの鳥は押せるボタンで、空�
   expect(birdButton("かきく")).toBeNull()
 })
 
-test("ビジターの窓では、鳥の配色を変えるボタンを押せない", () => {
+test("ビジターの窓では行の様子が分からず鳥を描かないので、鳥の配色を変えるボタンも無い", () => {
   const store = setup(true)
   render(
     <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
       <ParticipantListView />
     </MatomezuProvider>,
   )
-  const button = birdButton("あいう") as HTMLButtonElement | null
-  expect(button === null || button.disabled).toBe(true)
+  expect(birdButton("あいう")).toBeNull()
 })
 
 function renderDialog(store: ReturnType<typeof setup>, onClose: () => void) {

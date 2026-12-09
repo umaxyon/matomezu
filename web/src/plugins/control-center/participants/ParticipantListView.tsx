@@ -113,7 +113,7 @@ export function ParticipantListView() {
   )
 }
 
-// 鳥が描かれた行の鳥: 押すと鳥の配色を変えるダイアログを開く。変えられなければ押せず、押すと今どおり行を選ぶ
+// 鳥が描かれた行の鳥: 押すと鳥の配色を変えるダイアログを開く。変えられなければ押せず、押すと行を選ぶ
 function BirdButton({ row }: { row: WorkroomRow }) {
   const t = useMessages(kit)
   const { openDialog } = useActions()
