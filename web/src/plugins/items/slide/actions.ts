@@ -13,6 +13,7 @@ import {
   slideOf,
   slideShapeSchema,
 } from "../../../plugin-api"
+import { slideScaledOf } from "../../../plugin-api/builtin"
 import {
   itemPropsArgsShape,
   NO_SIZE,
@@ -69,7 +70,7 @@ function fits(catalog: CoreCatalog, page: ItemPage, shape: Shape): boolean {
 
 // ページのタイプ type が、slide に置いたアイテム item を中身ごと拡大して描くなら、置いたときの拡大率（描かないなら undefined）
 export const initialScaleOf = (catalog: CoreCatalog, type: string, item: string): number | undefined =>
-  pageType(catalog, type).slide?.scaled?.[item]
+  slideScaledOf(pageType(catalog, type), item)
 
 // アイテム item を、ページ page のタイプが slide に置けるか
 export const placeableOn = (catalog: CoreCatalog, page: ItemPage, item: string): boolean =>

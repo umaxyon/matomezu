@@ -133,7 +133,7 @@ export const TREE = kit.definePageType({
   slide: {
     allowed: BACKGROUND_ITEMS,
     background: true,
-    scaled: Object.fromEntries(SCALED_ITEMS.map(id => [id, 1])),
+    scaled: { items: SCALED_ITEMS, scale: 1 },
   },
   actions: {}, // 使うアクションは、プレゼンテーション・ページについて来る
   theme: "@matomezu/base:standard",
