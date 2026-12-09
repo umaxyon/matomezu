@@ -2,6 +2,7 @@
 // バインダと参照エントリを開く・変える・消すコマンドと、バインダの設定・削除のダイアログ。
 // ページを作るダイアログは、ページのタイプが自分のものにできる（dialogs.add。行うアクションは同じ page-add）
 
+import { SHOWN_KINDS } from "../../../core/annotation"
 import { findBinder, findPage, findReference, NO_BINDER, NO_PAGE } from "../../../core/book"
 import type { MessageKey } from "../../../core/catalog"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
@@ -42,6 +43,7 @@ export const NEW_PAGE_DIALOG = kit.defineDialogWith<NewPageDialogArgs>()({ id: "
 export const PAGE_DELETE_DIALOG = kit.defineDialogWith<{ page: string }>()({
   id: "page-delete",
   title: "Delete page",
+  content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
   edits: a => [a.page],
 })
 
@@ -53,12 +55,14 @@ export interface BinderSettingsArgs {
 export const BINDER_SETTINGS_DIALOG = kit.defineDialogWith<BinderSettingsArgs>()({
   id: "binder-settings",
   title: "Binder settings",
+  content: a => ({ kind: SHOWN_KINDS.binder, id: a.binder }),
   edits: a => [a.binder],
 })
 
 export const BINDER_DELETE_DIALOG = kit.defineDialogWith<BinderSettingsArgs>()({
   id: "binder-delete",
   title: "Delete binder",
+  content: a => ({ kind: SHOWN_KINDS.binder, id: a.binder }),
   edits: a => [a.binder],
 })
 

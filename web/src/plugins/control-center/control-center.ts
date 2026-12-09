@@ -118,16 +118,19 @@ export const MAILBOX_MAXIMIZED = kit.definePluginStateOf<boolean>()({
 export const WORKROOM_LEAVE_DIALOG = kit.defineDialogWith<{ workroom: string }>()({
   id: "workroom-leave",
   title: "Leave the workroom",
+  content: a => ({ kind: WORKROOM_KIND, id: a.workroom }),
 })
 
 // 王冠を押したときの、管理者を付け替える・置かないようにする確認のダイアログ。押した王冠のワークルームの id を受け取る
 export const ADMIN_SET_DIALOG = kit.defineDialogWith<{ workroom: string }>()({
   id: "admin-set",
   title: "Change administrator",
+  content: a => ({ kind: WORKROOM_KIND, id: a.workroom }),
 })
 
 // ノートを直して会話を空にするよう AI に頼む確認のダイアログ。送る先のワークルームの id と、そこに入っている参加者の id を受け取る
 export const REFRESH_ASK_DIALOG = kit.defineDialogWith<{ workroom: string; participant: string }>()({
   id: "refresh-ask",
   title: "Send the instruction to clear the context?",
+  content: a => ({ kind: WORKROOM_KIND, id: a.workroom }),
 })

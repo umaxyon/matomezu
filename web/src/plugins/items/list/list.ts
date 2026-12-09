@@ -9,6 +9,7 @@
 // 置くときは追加のダイアログ（list-add）、設定は編集のダイアログ（list-edit）。行は行の追加（row-add）・編集（row-edit）のダイアログで中身を決める
 import { z } from "zod"
 import type { ShapeAddArgs, ShapeEditArgs } from "../../../plugin-api"
+import { SHOWN_KINDS } from "../../../plugin-api"
 import { AlignSchema, ColorSchema, captionBodyLabel, ownedPiece, richText, textProps } from "../../base"
 import { kit } from "./kit"
 import { LIST_MOUNT, listPaintVars } from "./paint"
@@ -39,11 +40,16 @@ export const LIST_FILL = {
 } as const
 
 // リストの追加のダイアログ。開いたステージのブックの、ページ page の at（紙の上の左上）に置く
-export const LIST_ADD_DIALOG = kit.defineDialogWith<ShapeAddArgs>()({ id: "list-add", title: "Add list" })
+export const LIST_ADD_DIALOG = kit.defineDialogWith<ShapeAddArgs>()({
+  id: "list-add",
+  title: "Add list",
+  content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
+})
 // リストの設定のダイアログ
 export const LIST_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({
   id: "list-edit",
   title: "Edit list",
+  content: a => ({ kind: SHOWN_KINDS.item, id: a.item, page: a.page }),
   edits: a => [a.item],
 })
 
@@ -193,11 +199,13 @@ export const LIST = kit.defineShape({
 export const ROW_ADD_DIALOG = kit.defineDialogWith<{ page: string; list: string }>()({
   id: "row-add",
   title: "Add row",
+  content: a => ({ kind: SHOWN_KINDS.item, id: a.list, page: a.page }),
 })
 // 行の編集のダイアログ
 export const ROW_EDIT_DIALOG = kit.defineDialogWith<{ page: string; list: string; row: string }>()({
   id: "row-edit",
   title: "Edit row",
+  content: a => ({ kind: SHOWN_KINDS.item, id: a.row, page: a.page }),
   edits: a => [a.row],
 })
 // 行の右クリックのメニュー（このプラグインの ui で core/catalog.ts に書き足す）
