@@ -726,6 +726,7 @@ test("matomezu/ui が出す名前", () => {
     "useAnchorRef",
     "useAnchorShapeRef",
     "useAnchorTextRef",
+    "useAnchorsScroll",
     "useArrangedScreens",
     "useArrivalMarquee",
     "useAskHosts",

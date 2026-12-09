@@ -27,7 +27,7 @@ import {
   useSyncExternalStore,
 } from "react"
 import { createPortal } from "react-dom"
-import { type Anchor, isIdAnchor, textField } from "../../../core/annotation"
+import { type Anchor, isIdAnchor, isSpanAnchor, textField } from "../../../core/annotation"
 import type { Point, Rect, Size } from "../../../core/geom"
 import type { AnnotatedRecord } from "../../../core/record-annotation"
 import { NO_PAGE, NO_STAGE } from "../../../core/stage"
@@ -263,6 +263,7 @@ function placeOf(anchors: Anchors, anchor: StandOn): Place | undefined {
     const el = anchors.element(anchor)
     return el && { el, boxes: [el], hover: false }
   }
+  if (!isSpanAnchor(anchor)) return undefined
   const all = anchors.texts(anchor.field)
   const held = all.find(h => h.stands === "always") ?? all[0]
   const boxes = held ? rangesIn(held, anchor) : []
@@ -637,7 +638,7 @@ function usePointerAway(
       anchors.some(
         a =>
           !isPaper(a) &&
-          !isIdAnchor(a) &&
+          isSpanAnchor(a) &&
           ctx.anchors.texts(a.field).some(held => {
             if (held.stands !== "hover" || held.caret === NO_CARET) return false
             const drawn = held.toDrawn(a)
@@ -677,7 +678,7 @@ function useSpanTint(ctx: StandContext | null, anchors: readonly StandOn[]): voi
     () =>
       ctx
         ? anchors.flatMap(a =>
-            isPaper(a) || isIdAnchor(a) ? [] : ctx.anchors.texts(a.field).flatMap(held => rangesIn(held, a)),
+            isPaper(a) || !isSpanAnchor(a) ? [] : ctx.anchors.texts(a.field).flatMap(held => rangesIn(held, a)),
           )
         : [],
     [ctx, anchors, version],

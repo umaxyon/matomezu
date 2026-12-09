@@ -14,7 +14,7 @@ import {
   type Anchors,
   type Annotation,
   anchorsOf,
-  isIdAnchor,
+  isSpanAnchor,
   NO_ANCHORS,
   textField,
 } from "../../../core/annotation"
@@ -418,7 +418,7 @@ export const TELL_AI = kit.defineCommand(
       if (anchors === NO_ANCHORS) return
       const opened = ctx.page
       const texts = Object.fromEntries(
-        anchors.flatMap(x => (isIdAnchor(x) ? [] : [[x.field, textField(opened, x.field)]])),
+        anchors.flatMap(x => (isSpanAnchor(x) ? [[x.field, textField(opened, x.field)]] : [])),
       )
       a.updatePluginState(NOTE_STAND, () => ({
         on: { page },
@@ -479,7 +479,7 @@ export const NOTE_OPEN = kit.defineCommand(
 // 新しく書く伝言 stand の付ける先を、ページ page の今の字の位置にした物（選んだときから字が変わっていればスパンを写す。選んだ字が無くなっているか、ページが無ければ GONE）
 export function newNoteAnchors(stand: NewNoteState, page: ItemPage | typeof NO_PAGE): Anchors | typeof GONE {
   const now = stand.anchors.map(x =>
-    isIdAnchor(x) ? x : page === NO_PAGE ? GONE : carrySpan(x, stand.texts[x.field] ?? "", textField(page, x.field)),
+    !isSpanAnchor(x) ? x : page === NO_PAGE ? GONE : carrySpan(x, stand.texts[x.field] ?? "", textField(page, x.field)),
   )
   return now.includes(GONE) ? GONE : (now as Anchors)
 }
