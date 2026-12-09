@@ -29,7 +29,15 @@ import { type AiTruncated, aiTruncatedOfPage, NO_AI_TRUNCATED, pageTextOf } from
 import type { Assembled } from "../store/plugin"
 import { aiSchema, badArgsText } from "./ai-schema"
 import { KEPT, withKeptRows } from "./kept-rows"
-import { hostAllRecordAnnotations, hostAnnotations, hostRecordAnnotations, hostSource, withKeys } from "./records"
+import {
+  hostAllBookAnnotations,
+  hostAllRecordAnnotations,
+  hostAnnotations,
+  hostBookAnnotations,
+  hostRecordAnnotations,
+  hostSource,
+  withKeys,
+} from "./records"
 import { type RowChange, rowChanges } from "./wire"
 
 // 受けるもの。pages と folders は対象のアクションが要るブックのページとフォルダ（置き場所から読んだまま。一覧のアクションなら全部、レコードが対象のアクションなら readsBooks が答えたブックの分。matomezuActionNeeds の books）、
@@ -67,6 +75,8 @@ export interface Input {
   watchedRecords?: Readonly<Record<string, readonly string[]>> // 利用者が直しているレコード（対象の種類の id → レコードの id。編集ロック）
   // 利用者が直しているレコードのアノテーション（対象の種類の id → レコードの id → アノテーションの id。編集ロック）
   watchedRecordNotes?: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>
+  // 利用者が直しているブックのアノテーション（ブックかブックの外のバインダの id → アノテーションの id。編集ロック）
+  watchedBookNotes?: Readonly<Record<string, readonly string[]>>
   // AI が添えた、読んだページの版（ページの id → AI が読んだ版 read と、常駐が持つ今の版 now）。AI のアクションが、バルクの前から在るページを自分で変えるとき、
   // 添えたページは read が now と違えば page-changed で断り、添えていないページは文字が変わるなら version-needed で断る（消すだけなら断らない）
   versions?: Readonly<Record<string, { read: number; now: number }>>
@@ -75,7 +85,8 @@ export interface Input {
 // 返すもの。aiEditTickets はレコードが対象のアクションが返した AI 編集チケットの変え方の並び、pages と folders は変わった・足した・無くなったページとフォルダ（無くなった物は removed）、
 // created はそのうち新しく足した物の id（常駐が、世界のどこにも無い id かを確かめる）、books は変わったブックの id（変わったページ・フォルダを持つブック。無くなったブックと、ゴミ箱に出入りしたブックも）、trashing は新しくゴミ箱に入るステージエントリ（ブックと、ブックの外のページ・バインダ）の id、annotations はアノテーションが変わったページの id → 新しい並び（空なら全部無くなった）、
 // records は変わったレコードの並び（1 つのトランザクションで書く）、counters は進めた番号（種類の id → 区切り → 次の番号。進めた区切りだけ）。
-// AI のアクションと lockedForUser のアクションが、受けた watched の物（ページの中の物・そのページのアノテーション・ページそのもの、ブックのバインダ・ブックそのもの）か watchedRecords のレコードか watchedRecordNotes のレコードのアノテーションを変えるか消すなら、何も変えずに being-edited で断る。
+// AI のアクションと lockedForUser のアクションが、受けた watched の物（ページの中の物・そのページのアノテーション・ページそのもの、ブックのバインダ・ブックそのもの）か watchedRecords のレコードか
+// watchedRecordNotes のレコードのアノテーションか watchedBookNotes のブックのアノテーションを変えるか消すなら、何も変えずに being-edited で断る。
 // 断ったら、detail に AI への説明（MCP 公開ツールが理由に添えて AI に返す）。認可ステップが止めたら（denied）、permission にそのステップの id
 type Output =
   | {
@@ -91,6 +102,7 @@ type Output =
       settings?: unknown
       annotations?: Annotations
       recordAnnotations?: readonly RecordAnnotationsChange[] // アノテーションが変わったレコードの新しい並び（空なら全部無くなった）
+      bookAnnotations?: Annotations // アノテーションが変わったブック・ブックの外のバインダの id → 新しい並び（空なら全部無くなった）
       records?: readonly RecordChange[] // 変わったレコード（消したなら record は removed）
       counters?: Counters
       notice?: string
@@ -198,6 +210,8 @@ export function perform(of: Assembled, input: Input): Output {
   const allAnnotations = hostAnnotations()
   const recordAnnotations = hostRecordAnnotations()
   const allRecordAnnotations = hostAllRecordAnnotations()
+  const bookAnnotations = hostBookAnnotations()
+  const allBookAnnotations = hostAllBookAnnotations()
   const world = {
     ...tables,
     settings,
@@ -208,6 +222,8 @@ export function perform(of: Assembled, input: Input): Output {
     ...(allAnnotations ? { allAnnotations } : {}),
     ...(recordAnnotations ? { recordAnnotations } : {}),
     ...(allRecordAnnotations ? { allRecordAnnotations } : {}),
+    ...(bookAnnotations ? { bookAnnotations } : {}),
+    ...(allBookAnnotations ? { allBookAnnotations } : {}),
   }
   // 時点が渡されなかったアクションの時点（その日付も、bulkActionOf がこの同じ時点から決める）
   const at = new Date().toISOString()
@@ -243,7 +259,14 @@ export function perform(of: Assembled, input: Input): Output {
           changedIn(before.recordAnnotations?.(c.subject, c.id) ?? [], c.annotations, list).length > 0
         )
       })
-      return editedRecord || editedNotes || touchedIn(before, after, one.annotations, input.watched).length > 0
+      const editedBookNotes = Object.entries(one.bookAnnotations ?? {}).some(([book, now]) => {
+        const list = input.watchedBookNotes?.[book] ?? []
+        return list.length > 0 && changedIn(before.bookAnnotations?.(book) ?? [], now, list).length > 0
+      })
+      return editedRecord ||
+        editedNotes ||
+        editedBookNotes ||
+        touchedIn(before, after, one.annotations, input.watched).length > 0
         ? { ok: false as const, reason: "being-edited" as const }
         : stale()
     },
@@ -288,6 +311,13 @@ export function perform(of: Assembled, input: Input): Output {
     ...(done.recordAnnotations
       ? newlyAwaitingOnRecords(catalog, recordAnnotations ?? (() => []), done.recordAnnotations)
       : []),
+    ...(done.bookAnnotations
+      ? newlyAwaiting(
+          catalog,
+          Object.fromEntries(Object.keys(done.bookAnnotations).map(id => [id, bookAnnotations?.(id) ?? []])),
+          done.bookAnnotations,
+        ).map(({ page, ...a }) => ({ ...a, page: "", book: page }))
+      : []),
   ]
   return {
     ok: true,
@@ -304,6 +334,7 @@ export function perform(of: Assembled, input: Input): Output {
     ...(done.settings ? { settings: done.settings } : {}),
     ...(done.annotations ? { annotations: done.annotations } : {}),
     ...(done.recordAnnotations ? { recordAnnotations: done.recordAnnotations } : {}),
+    ...(done.bookAnnotations ? { bookAnnotations: done.bookAnnotations } : {}),
     ...(awaited.length > 0 ? { awaited } : {}),
     ...(done.records ? { records: done.records.map(c => withKeys(catalog, c)) } : {}),
     ...(done.counters ? { counters: done.counters } : {}),

@@ -39,6 +39,7 @@ import { aiCatalog } from "./ai-catalog"
 import { itemForAi, pageForAi, pageLookForAi, pageOutlineForAi, placedForAi } from "./ai-page"
 import {
   aiAnnotationsOf,
+  aiBookAnnotationsOf,
   aiBriefsOf,
   aiRecordAnnotationsOf,
   annotationsWithout,
@@ -350,6 +351,10 @@ const UI_EXPORTS = uiExports()
 // レコードとそのアノテーションの組（{subject, id, record, annotations} の並び）ごとに、AI に見せる並び（付いているレコードと、AI の応えを待っているか）と、待っている物を知らせる 1 行を返す
 ;(globalThis as { matomezuAiRecordAnnotations?: (items: string) => string }).matomezuAiRecordAnnotations = items =>
   aiRecordAnnotationsOf(assembled, items)
+
+// ブック・ブックの外のバインダの id とそのアノテーションの組（{id, annotations} の並び）ごとに、AI に見せる並び（付いているブックかバインダと、AI の応えを待っているか）と、待っている物を知らせる 1 行を返す
+;(globalThis as { matomezuAiBookAnnotations?: (items: string) => string }).matomezuAiBookAnnotations = items =>
+  aiBookAnnotationsOf(assembled, items)
 
 // ブックのページごとの、形の描いた位置と大きさ（base の aiPlacedOf。AI の read_book に添える）。読めないブックは null、プレゼンテーションが答えないページは載せない
 ;(globalThis as { matomezuAiPlaced?: (book: string) => string }).matomezuAiPlaced = book => placedForAi(assembled, book)

@@ -75,6 +75,8 @@ type Input struct {
 	WatchedRecords map[string][]string `json:"watchedRecords,omitempty"`
 	// WatchedRecordNotes は、利用者が直しているレコードのアノテーション（対象の種類の id → レコードの id → アノテーションの id）。ページのアノテーションと同じ決まりで効く
 	WatchedRecordNotes map[string]map[string][]string `json:"watchedRecordNotes,omitempty"`
+	// WatchedBookNotes は、利用者が直しているブックのアノテーション（ブックかブックの外のバインダの id → アノテーションの id）。ページのアノテーションと同じ決まりで効く
+	WatchedBookNotes map[string][]string `json:"watchedBookNotes,omitempty"`
 	// Versions は、AI が添えた読んだページの版（ページの id → AI が読んだ版 read と、常駐が持つ今の版 now）。エンジンが、AI のアクションが変えるページと照らす
 	Versions map[string]ReadVersion `json:"versions,omitempty"`
 }
@@ -139,6 +141,7 @@ type Output struct {
 	Settings      json.RawMessage             `json:"settings,omitempty"`
 	Annotations   map[string]json.RawMessage  `json:"annotations,omitempty"`
 	RecordNotes   []RecordAnnotations         `json:"recordAnnotations,omitempty"` // アノテーションが変わったレコードの新しい並び（空の並びなら全部無くなった。レコードと同じ 1 回の書き込みで）
+	BookNotes     map[string]json.RawMessage  `json:"bookAnnotations,omitempty"`   // アノテーションが変わったブック・ブックの外のバインダの id → 新しい並び（空の並びなら全部無くなった）
 	Records       []RecordChange              `json:"records,omitempty"`           // 変わったレコードの全部（宛先が先）。1 つのトランザクションで書く
 	Counters      map[string]map[string]int64 `json:"counters,omitempty"`          // 番号を進めた種類の id → 区切り → 次の番号（進めた区切りだけ）
 	Notice        string                      `json:"notice,omitempty"`            // AI への知らせ（可変ページの中身をずらして位置が変わったなど）
@@ -291,6 +294,10 @@ type Source interface {
 	RecordAnnotations(subject, id string) json.RawMessage
 	// AllRecordAnnotations は、アノテーションの有るレコードの全部の並び。ワークルームが消えた書き込みでだけ引く
 	AllRecordAnnotations() []RecordAnnotations
+	// BookAnnotations は、ブックかブックの外のバインダ id のアノテーションの並び（無ければ nil）
+	BookAnnotations(id string) json.RawMessage
+	// AllBookAnnotations は、アノテーションの有るブック・ブックの外のバインダの全部（id → 並び）。ワークルームが消えた書き込みでだけ引く
+	AllBookAnnotations() map[string]json.RawMessage
 }
 
 // RecordAnnotations は Output の、レコード 1 件のアノテーションの並びの置き換え
@@ -378,11 +385,12 @@ func (e *Engine) ActionIDPaths(action string, args json.RawMessage) (paths [][]a
 	return paths, err
 }
 
-// Awaited は、送り先の AI の応えを新しく待つようになったアノテーション 1 つ: 送り先のワークルームの id、付いているページ、アノテーション
+// Awaited は、送り先の AI の応えを新しく待つようになったアノテーション 1 つ: 送り先のワークルームの id、付いている所、アノテーション
 type Awaited struct {
 	Workroom   string          `json:"workroom"`
-	Page       string          `json:"page"`             // 付いているページ（レコードに付いた物は空）
-	Record     *RecordRef      `json:"record,omitempty"` // 付いているレコード（ページに付いた物は無い）
+	Page       string          `json:"page"`             // 付いているページ（レコード・ブックに付いた物は空）
+	Record     *RecordRef      `json:"record,omitempty"` // 付いているレコード（ほかに付いた物は無い）
+	Book       string          `json:"book,omitempty"`   // 付いているブックかブックの外のバインダ（ほかに付いた物は空）
 	Annotation json.RawMessage `json:"annotation"`
 }
 

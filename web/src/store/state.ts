@@ -56,6 +56,7 @@ export interface MatomezuState {
   settings: Settings
   annotations: Annotations // ページの id → そのページのアノテーション（core/annotation.ts。1 つも無いページは持たない）
   recordAnnotations: RecordAnnotations // レコードのアノテーション（core/record-annotation.ts。種類の id → id → 並び。1 つも無いレコードは持たない）
+  bookAnnotations: Annotations // ブックとブックの外のバインダのアノテーション（core/book-annotation.ts。id → 並び。1 つも無い物は持たない）
   records: Records // 対象の定義が足した種類ごとのレコード（core/records.ts。種類の id → id → レコード）
   counters: Counters // 番号を振る種類ごとの、区切りごとの次の番号（core/records.ts）
   lang: Lang // 今の言語（設定の言語の項目が選んだ言語パックの言語。選んでいない・使えなければ、インスタンスを作ったときに決めた言語）
@@ -228,6 +229,7 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
       settings: unknown
       annotations?: unknown
       recordAnnotations?: unknown // アノテーションの有るレコードの全部（[{subject, id, annotations}]）
+      bookAnnotations?: unknown // アノテーションの有るブック・ブックの外のバインダの全部（id → 並び）
       records?: unknown
       counters?: unknown
       touched?: Readonly<Record<string, string>>
@@ -419,6 +421,7 @@ export function initialState(
     settings,
     annotations: {},
     recordAnnotations: {},
+    bookAnnotations: {},
     records: {},
     counters: {},
     lang,

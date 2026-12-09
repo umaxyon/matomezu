@@ -3,6 +3,7 @@
 
 import { annotationBriefs, annotationsForAi, checkAnnotations, restoreAnnotations, unexpired } from "../core/annotation"
 import { lineupWithoutHiddenOf, pagesOf } from "../core/book"
+import { bookAnnotationsForAi } from "../core/book-annotation"
 import { readablePage, restoreBooks } from "../core/book-read"
 import type { CoreCatalog } from "../core/core-catalog"
 import { workroomRemovals } from "../core/mediator"
@@ -100,6 +101,15 @@ export function unexpiredOf(of: Assembled, list: string, settings: string, now: 
     new Set(JSON.parse(kept) as string[]),
   )
   return JSON.stringify({ annotations: live, changed: live !== all })
+}
+
+// engine.ts の matomezuAiBookAnnotations の中身: ブック・ブックの外のバインダの id とそのアノテーションの組ごとに、AI に見せる並びと 1 行（bookAnnotationsForAi）
+export function aiBookAnnotationsOf(of: Assembled, items: string): string {
+  const catalog = of.catalog.core
+  const out = (JSON.parse(items) as { id: string; annotations: unknown }[]).map(i =>
+    bookAnnotationsForAi(catalog, i.id, restoreAnnotations(i.annotations)),
+  )
+  return JSON.stringify(out)
 }
 
 // engine.ts の matomezuAiRecordAnnotations の中身: レコードとそのアノテーションの組ごとに、AI に見せる並びと 1 行（recordAnnotationsForAi）

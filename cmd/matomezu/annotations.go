@@ -36,7 +36,7 @@ func writeAwaiting(out io.Writer, awaiting []awaitingItem) {
 		return
 	}
 	fmt.Fprintf(out, "matomezu: %d annotation(s), such as the user's notes and marks, wait for your answer. "+
-		"Answer each as its kind says (see actions), with on.page set to the page of its line (for one on a record, on.record and on.subject set to that record). "+
+		"Answer each as its kind says (see actions), with on.page set to the page of its line (for one on a record, on.record and on.subject set to that record; for one on a book or binder itself, on.book set to it). "+
 		"A line is only what tells them apart: read_page (read_records for a record) shows what it stands on and the whole text of one that ends with … and its length.\n", len(awaiting))
 	type at struct{ entry, record awaitingEntry }
 	last := at{}
@@ -56,6 +56,7 @@ func writeAwaiting(out io.Writer, awaiting []awaitingItem) {
 			ID         string  `json:"id"`
 			Annotation string  `json:"annotation"`
 			Page       *string `json:"page"`
+			Book       string  `json:"book"`
 		}
 		_ = json.Unmarshal(a.Annotation, &head)
 		page := "no page"
@@ -63,6 +64,8 @@ func writeAwaiting(out io.Writer, awaiting []awaitingItem) {
 			page = "page " + *head.Page
 		} else if a.Record.ID != "" {
 			page = "on the record"
+		} else if head.Book != "" {
+			page = "on the " + a.Entry.Kind + " itself"
 		}
 		line := fmt.Sprintf("  - %s, %s %s", page, head.Annotation, head.ID)
 		if a.Brief != "" {

@@ -167,3 +167,22 @@ func (e *Engine) AIRecordAnnotations(items []RecordAnnotated) (out []AIRecordNot
 	}
 	return out, nil
 }
+
+// BookAnnotated は、AI に見せるブックかブックの外のバインダ id と、そのアノテーションの並び
+type BookAnnotated struct {
+	ID          string          `json:"id"`
+	Annotations json.RawMessage `json:"annotations"`
+}
+
+// AIBookAnnotations は、ブック・ブックの外のバインダとそのアノテーションの組ごとに、AI に見せる並び（付いているブックかバインダ book・awaits・送り先を添えた物）と 1 行を返す（並びは items と同じ順）
+func (e *Engine) AIBookAnnotations(items []BookAnnotated) (out []AIRecordNotes, err error) {
+	b, err := json.Marshal(items)
+	if err != nil {
+		return nil, err
+	}
+	defer e.lock(&err)()
+	if err := json.Unmarshal([]byte(e.forAIBooks(string(b))), &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}

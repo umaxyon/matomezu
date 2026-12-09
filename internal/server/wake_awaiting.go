@@ -15,10 +15,11 @@ import (
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
-// awaitedRef は、知らせたアノテーション 1 つ: 付いているページか、付いているレコード（record。ページに付いた物は無い）と、知らせた時の値
+// awaitedRef は、知らせたアノテーション 1 つ: 付いているページか、付いているレコード（record。ほかに付いた物は無い）か、付いているブックかブックの外のバインダ（book。ほかに付いた物は空）と、知らせた時の値
 type awaitedRef struct {
 	page   string
 	record *storage.RecordKey
+	book   string
 	body   json.RawMessage
 }
 
@@ -33,7 +34,7 @@ func (h *Hub) wakeOnAwaited(awaited []engine.Awaited) {
 		if _, ok := rooms[a.Workroom]; !ok {
 			order = append(order, a.Workroom)
 		}
-		ref := awaitedRef{page: a.Page, body: a.Annotation}
+		ref := awaitedRef{page: a.Page, book: a.Book, body: a.Annotation}
 		if a.Record != nil {
 			ref.record = &storage.RecordKey{Subject: a.Record.Subject, Record: a.Record.ID}
 		}
@@ -57,26 +58,39 @@ func (h *Hub) wakeOnAwaited(awaited []engine.Awaited) {
 	}
 }
 
-// awaitedWhere は、知らせる物 refs をどこで読むか（ページの物は view の awaiting、レコードの物は read_records でそのレコードを読む。AI に返す英語の文）
+// awaitedWhere は、知らせる物 refs をどこで読むか（ページの物は view の awaiting、レコードの物は read_records でそのレコードを読み、
+// ブックそのものの物は read_book、ブックの外のバインダそのものの物は read_folder でそれを読む。AI に返す英語の文）
 func awaitedWhere(refs []awaitedRef) string {
-	onRecords, onPages := []string{}, false
+	onRecords, onBooks, onPages := []string{}, []string{}, false
 	for _, ref := range refs {
-		onPages = onPages || ref.record == nil
-		if ref.record != nil {
+		switch {
+		case ref.record != nil:
 			r := ref.record.Subject + " " + idInText(ref.record.Record)
 			if !slices.Contains(onRecords, r) {
 				onRecords = append(onRecords, r)
 			}
+		case ref.book != "":
+			if b := idInText(ref.book); !slices.Contains(onBooks, b) {
+				onBooks = append(onBooks, b)
+			}
+		default:
+			onPages = true
 		}
 	}
-	if len(onRecords) == 0 {
+	if len(onRecords) == 0 && len(onBooks) == 0 {
 		return "view shows them under awaiting"
 	}
-	where := "read_records with the kind and id shows those on records (" + strings.Join(onRecords, ", ") + ")"
+	parts := []string{}
 	if onPages {
-		return "view shows those on pages under awaiting, and " + where
+		parts = append(parts, "view shows those on pages under awaiting")
 	}
-	return where
+	if len(onRecords) > 0 {
+		parts = append(parts, "read_records with the kind and id shows those on records ("+strings.Join(onRecords, ", ")+")")
+	}
+	if len(onBooks) > 0 {
+		parts = append(parts, "read_book (a book) or read_folder (a binder) shows those on books or binders themselves under bookAnnotations ("+strings.Join(onBooks, ", ")+")")
+	}
+	return strings.Join(parts, ", and ")
 }
 
 // awaitedGone は、知らせたアノテーション refs のどれも、知らせた時の値のままでページ（レコード）に無いか（h.mu を持って呼ぶ）
@@ -85,6 +99,8 @@ func (h *Hub) awaitedGone(refs []awaitedRef) bool {
 		held := h.annotations[ref.page]
 		if ref.record != nil {
 			held = h.recordNotes[*ref.record]
+		} else if ref.book != "" {
+			held = h.bookNotes[ref.book]
 		}
 		var list []json.RawMessage
 		if json.Unmarshal(held, &list) != nil {

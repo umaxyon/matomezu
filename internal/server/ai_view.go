@@ -19,7 +19,7 @@ func (o Options) aiView(w http.ResponseWriter, r *http.Request) {
 	}
 	var entry stageEntry
 	_ = json.Unmarshal(view["entry"], &entry)
-	list, err := o.annotationsOf(entry.ID)
+	list, err := o.entryNotesOf(entry.ID)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -34,7 +34,7 @@ func (o Options) aiView(w http.ResponseWriter, r *http.Request) {
 		if json.Unmarshal(raw, &hidden) == nil && hidden != nil {
 			var hiddenEntry stageEntry
 			_ = json.Unmarshal(hidden["entry"], &hiddenEntry)
-			hiddenList, err := o.annotationsOf(hiddenEntry.ID)
+			hiddenList, err := o.entryNotesOf(hiddenEntry.ID)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return

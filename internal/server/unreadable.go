@@ -181,6 +181,11 @@ func (h *Hub) IfUninstalled(id string) (moved []engine.MovedUnit, broken bool, s
 	if err == nil {
 		annotations, err = h.annotationsGone(kept)
 	}
+	if err == nil {
+		var onBooks int
+		onBooks, err = h.bookNotesGone(id)
+		annotations += onBooks
+	}
 	var ifOff ifOffInputs
 	if err == nil {
 		ifOff, err = h.ifOffInputs([]string{id})
@@ -199,6 +204,29 @@ func (h *Hub) annotationsGone(kept map[string]json.RawMessage) (int, error) {
 	for page, without := range kept {
 		var before, after []json.RawMessage
 		if err := json.Unmarshal(h.annotations[page], &before); err != nil {
+			return 0, err
+		}
+		if err := json.Unmarshal(without, &after); err != nil {
+			return 0, err
+		}
+		gone += len(before) - len(after)
+	}
+	return gone, nil
+}
+
+// bookNotesGone は、プラグイン id が足した種類のアノテーションを除いたら、ブック・ブックの外のバインダから消える数（h.mu を持って呼ぶ）
+func (h *Hub) bookNotesGone(id string) (int, error) {
+	gone := 0
+	for _, body := range h.bookNotes {
+		without, changed, err := h.engine.AnnotationsWithout(id, body)
+		if err != nil {
+			return 0, err
+		}
+		if !changed {
+			continue
+		}
+		var before, after []json.RawMessage
+		if err := json.Unmarshal(body, &before); err != nil {
 			return 0, err
 		}
 		if err := json.Unmarshal(without, &after); err != nil {
