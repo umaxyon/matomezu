@@ -4,12 +4,10 @@ import type { CSSProperties } from "react"
 import type { ItemViewProps } from "../../../ui/plugin"
 import { RichText } from "../text/RichText"
 import styles from "./ArtView.module.css"
-import { ART_VARS, type ArtProps } from "./art"
+import type { ArtProps } from "./art"
 import { paintVars } from "./paint"
 import type { Picture } from "./picture"
 import { captionLines } from "./size"
-
-const ART_SCOPE = ART_VARS as CSSProperties
 
 // 絵の SVG（ビューとアイコンが共に使う）
 function PictureSvg({ picture, className }: { picture: Picture; className?: string }) {
@@ -29,11 +27,7 @@ export function artView(picture: Picture) {
   return function ArtView({ props, size }: ItemViewProps<ArtProps>) {
     const lines = captionLines(props.caption, size.w)
     return (
-      <div
-        className={styles.art}
-        style={{ ...ART_SCOPE, ...paintVars(props.color) } as CSSProperties}
-        data-color={props.color}
-      >
+      <div className={styles.art} style={paintVars(props.color) as CSSProperties} data-color={props.color}>
         <PictureSvg picture={picture} className={styles.picture} />
         {lines.length > 0 && (
           <div className={styles.caption}>
@@ -52,9 +46,5 @@ export function artView(picture: Picture) {
 
 // ツールボックスのアイコン: 絵を 24×24 の中に縮めて描く
 export function artIcon(picture: Picture) {
-  return (
-    <span style={ART_SCOPE}>
-      <PictureSvg picture={picture} className={styles.icon} />
-    </span>
-  )
+  return <PictureSvg picture={picture} className={styles.icon} />
 }

@@ -1,10 +1,10 @@
 // シェイプ（用語集。コードでは art）を作る部品: 絵（Picture）を渡すと、その絵と足元に折り返すキャプションを持つ形と、その追加のダイアログを、渡したプラグインの物として作る。
 // 項目はキャプションと色（代表色の名前か #rrggbb。無ければテーマの絵の色）。大きさは幅だけを利用者が変え、高さは中身から決まる（size.ts）。
 // ツールボックスではシェイプパネルに並べる。置くときは絵ごとの追加のダイアログでキャプションと色を聞いてから置き、中身は base の 1 つの編集のダイアログで変える。
-// 線は絵とキャプションを合わせた四角のふちにつなぐ。作った形はケイパビリティ @matomezu/base:art を持ち、図面などはこれでシェイプを選ぶ
+// 線は絵とキャプションを合わせた四角のふちにつなぐ。作った形はケイパビリティ @matomezu/base:art を持ち、図面などはこれでシェイプを選ぶ。
+// 色は base のシェイプのテーマキー（ART_TOKENS）を名指して（borrowedTokens）塗る
 import { z } from "zod"
 import type { ItemDef, ShapeAddArgs, ShapeEditArgs } from "../../../core/def/item"
-import { ownTokenVarsOf } from "../../../core/def/theme"
 import type { MessageMap } from "../../../core/i18n/messages"
 import type { PluginKit } from "../../../store/kit"
 import { kit } from "../kit"
@@ -15,7 +15,7 @@ import type { Picture } from "./picture"
 import { ART_LOOK, artSize, minWidth } from "./size"
 
 export const ART_FILL = { id: kit.name("art-fill"), fallback: "fill" } as const
-// どのシェイプも共通のテーマキー（base が持つ。シェイプを作ったプラグインは自分のテーマキーを持たない）
+// どのシェイプも共通のテーマキー（base が持つ。シェイプは名指して（borrowedTokens）自分の物と同じに --art-fill などで読む）
 export const ART_TOKENS = [
   ART_FILL,
   { id: kit.name("art-line"), value: "#5f5f6b" }, // 絵の線と印
@@ -33,12 +33,6 @@ const ART_CAPABILITIES = ["connectable", "resizable", kit.name("art")] as const
 
 // シェイプか（ケイパビリティ @matomezu/base:art を持つ形。どのプラグインが作った物も）
 export const isArt = (def: Pick<ItemDef, "capabilities">): boolean => def.capabilities.includes(kit.name("art"))
-
-// シェイプを描く要素に置く CSS 変数: base のテーマキー（--art-fill など）を、シェイプを作ったプラグインの要素の中で読めるようにする（ビューと、AI に見せる色が使う）
-export const ART_VARS = ownTokenVarsOf(ART_TOKENS.map(t => t.id))
-// 定義 def を描く要素に置く、シェイプの CSS 変数（シェイプでなければ空）
-export const artVarsOf = (def: Pick<ItemDef, "capabilities"> | undefined): Readonly<Record<string, string>> =>
-  def && isArt(def) ? ART_VARS : {}
 
 // 編集のダイアログ（どのシェイプも同じ）
 export const ART_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({ id: "art-edit", edits: a => [a.item] })
@@ -75,6 +69,7 @@ export function defineArt<
       vars: s => paintVars(s.props.color),
     },
     tokens: [],
+    borrowedTokens: ART_TOKENS.map(t => t.id),
   })
   return { item, add, picture }
 }

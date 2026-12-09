@@ -178,7 +178,7 @@ import {
   PROPOSAL_SETTLE,
 } from "./mail"
 import { MARK, MARK_ADD, MARK_READ, MARK_REMOVE } from "./mark"
-import { SOFT_BREAK } from "./markdown"
+import { MARKDOWN_DOCUMENT_TOKENS, SOFT_BREAK } from "./markdown"
 import { type MINIMAP_DRAWN, MINIMAP_STATES } from "./minimap"
 import {
   BIRD_TOOL,
@@ -933,7 +933,8 @@ export const BASE = defineBuiltin(
       UPDATE_CHECK,
     ],
     themes: [STANDARD, STICKY, SIMPLE, MATOMEZU_THEME],
-    tokens: ART_TOKENS, // どのシェイプも共に使うテーマキー（シェイプを作ったプラグインの要素にも置く。art）
+    // いくつものプラグインの物が名指して（borrowedTokens）共に使うテーマキー: シェイプの絵（art）と、描いたマークダウンの文書（markdown）
+    tokens: [...ART_TOKENS, ...MARKDOWN_DOCUMENT_TOKENS],
     enums: [EMOJI_SET, INBOX_SECTION, LANDMARK],
     // 受信トレイの区分は、この並びでタブに出る
     enumValues: [EMOJI_SET_NOTO, INBOX_QUESTION, INBOX_AI, INBOX_USER, MAILBOX_LANDMARK],

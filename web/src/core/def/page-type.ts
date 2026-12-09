@@ -65,6 +65,8 @@ export interface PageTypeDef<Picked extends ItemPick = string> extends PageTypeE
   theme: string // 既定のテーマ
   presentation: string // プレゼンテーション（core/def/presentation.ts。描くビューはプレゼンテーションの id で結ぶ）
   tokens: readonly TokenDef[] // ページの画面を描くのに使うテーマキー
+  // ほかのプラグインが持つテーマキー（kit.plugin の tokens）の id。名指して、自分のテーマキーと同じに使う（core/token-scope.ts）
+  borrowedTokens?: readonly string[]
   tools?: string // ステージで使う道具の組の id（core/def/tool.ts。無ければ道具を使わない）
   // データの形の外の決まり（アイテムどうしの関係）。守っていれば true。
   // アクションの結果と、残しておいたブックを読むときに確かめる（守っていなければ、アクションは断り、残しておいたブックのそのページは読めないページ（warning W029）として、読めない物のフォルダへ移る。データは捨てない）

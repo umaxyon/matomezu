@@ -138,6 +138,9 @@ export const ERRORS = {
   E154: "page type {id}: its aiFieldsOutline names {field}, which is not one of its fields",
   E155: "action {id}: runsWhenAIWaitsLong {role} is named by {other} too",
   E156: "action {id}: runsWhenAIWaitsLong needs userOnly (matomezu does it as the user)",
+  E157: "{id}: its borrowedTokens has {token}, which is not a token a plugin holds (kit.plugin tokens)",
+  E158: "{id}: its borrowedTokens has {token}, which is its own plugin's token (use it without borrowing)",
+  E159: "{id}: the borrowed token {token} has the short name --{name}, which {other} of the same plugin has too",
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",
