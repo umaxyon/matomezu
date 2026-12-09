@@ -9,7 +9,7 @@ import {
   type ShapeData,
   slideOf,
 } from "../../../plugin-api"
-import { fits, placeableOn } from "./actions"
+import { fitsItem, placeableOn } from "./actions"
 
 export interface SlideClip {
   shapes: PlacedShape[] // 写した形（slide の重ね順。x・y は写したときの紙の上の左上）
@@ -29,7 +29,7 @@ export function slideClipOfData(catalog: CoreCatalog, data: unknown): SlideClip 
   if (!Array.isArray(shapes) || shapes.length === 0) return null
   const ok = shapes.every(
     (s): s is ShapeData<Record<string, unknown>> =>
-      typeof s === "object" && s !== null && "item" in s && typeof s.item === "string" && fits(catalog, s),
+      typeof s === "object" && s !== null && "item" in s && typeof s.item === "string" && fitsItem(catalog, s),
   )
   return ok ? { shapes: shapes as PlacedShape[] } : null
 }

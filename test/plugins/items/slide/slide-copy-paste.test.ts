@@ -175,5 +175,31 @@ test("文字枠の名前は、書いた文字（文字の装飾を読む）", ()
   const def = CORE_CATALOG.items.get(TEXT)
   const written = "**注意** {warn:x}\n2*3"
   const name = def?.kind === "shape" ? (def.labelOf?.({ ...shape("t", TEXT, 0, 0, { text: written }) }, "t") ?? "") : ""
-  expect(plainText(name)).toBe("注意 x\n2*3")
+  expect(plainText(name, "rich")).toBe("注意 x\n2*3")
+})
+
+test("複製は、拡大率を持つ形を同じ拡大率と大きさで貼る（貼る先のタイプも拡大して描く形なので、拡大率を写す）", () => {
+  const rounded = {
+    id: "r",
+    item: "@matomezu/shape:shape-rounded",
+    x: 10,
+    y: 20,
+    w: 345.6,
+    h: 144,
+    scale: 3.6,
+    props: { caption: "", captionAlign: "center" },
+  }
+  const book = testBook("b1", "スライド", [
+    testBinder(
+      "b1-slides",
+      "スライド",
+      SLIDE,
+      withSlide(testPage(SLIDE, "p1", { title: "1", paper: "@matomezu/base:ratio-16x9" }), [rounded as never]),
+    ),
+  ])
+  const store = newStore({ books: [book] })
+  store.actions.select("s1", ["r"])
+  expect(command(store, "slide-duplicate")).toBe(true)
+  const copied = (slide(store) as unknown as (typeof rounded)[]).find(s => s.id !== "r")
+  expect(copied).toMatchObject({ w: 345.6, h: 144, scale: 3.6 })
 })

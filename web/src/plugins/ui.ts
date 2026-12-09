@@ -172,6 +172,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:close-request-actions",
       "@matomezu/base:question-mail-actions",
       "@matomezu/base:wait-nudge-actions",
+      "@matomezu/project-glossary:term-proposal-mail-actions",
     ],
     "@matomezu/base:mail-mark": [
       "@matomezu/base:proposal-mark",
@@ -187,7 +188,11 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/taskboard:wide-search-ticket",
       "@matomezu/base:wide-search-full-text",
     ],
-    "@matomezu/base:rich-bar": ["@matomezu/base:rich-bar-bold", "@matomezu/base:rich-bar-colors"],
+    "@matomezu/base:rich-bar": [
+      "@matomezu/base:rich-bar-bold",
+      "@matomezu/base:rich-bar-marker",
+      "@matomezu/base:rich-bar-colors",
+    ],
     "@matomezu/base:text-assists": ["@matomezu/emoji:panel"],
     "@matomezu/base:text-suggesters": ["@matomezu/emoji:suggest"],
     "@matomezu/base:record-openers": [

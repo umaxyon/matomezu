@@ -406,3 +406,100 @@ test.describe("開いていないページのスクラップ", () => {
     await expect(thumbs(page).first().locator('[data-scrap="shown"]')).toContainText("元の箱")
   })
 })
+
+test.describe("HTML のページ", () => {
+  // 文書の左上と、紙 1 枚の高さより下に、目印の箱。スクラップは文書の上の座標で切り抜く（印刷の上下の余白は入らない）
+  const html = `<!doctype html><html><head><style>body{margin:0} .mark{height:60px;background:rgb(200,0,0)} .gap{height:1440px}</style></head><body>
+<div id="top" class="mark">上の目印</div><div class="gap"></div><div id="low" class="mark">下の目印</div></body></html>`
+  const scrapBox = (id: string, y: number) => ({
+    id,
+    item: "@matomezu/scrap:shape-scrap-box",
+    x: 40,
+    y: 40 + (y > 0 ? 200 : 0),
+    props: { page: "scrap-html-page", area: { x: 0, y, w: 300, h: 100 }, scale: 1 },
+  })
+  test.use({
+    books: [
+      [
+        testBook("scrap-html", "文書", [
+          testPage("@matomezu/html:html", "scrap-html-page", { title: "文書", orientation: "portrait", html }),
+        ]),
+        testBook("scrap-html-to", "置き先", [
+          drawingPage("scrap-html-to-page", { items: [scrapBox("s-top", 0), scrapBox("s-low", 1500)] }),
+        ]),
+      ],
+      {},
+    ],
+  })
+
+  test("範囲を名指したスクラップは、文書のその所を左上から描く。紙 1 枚の高さより下の所も切れずに見える", async ({
+    page,
+  }) => {
+    await page.goto(bookScreenUrl("scrap-html-to"))
+    for (const [id, mark] of [
+      ["s-top", "#top"],
+      ["s-low", "#low"],
+    ] as const) {
+      const frame = page.locator(`[data-item="${id}"] [data-scrap="shown"]`)
+      await expect(frame).toBeVisible()
+      const target = frame.locator("iframe").contentFrame().locator(mark)
+      await expect(target).toBeVisible()
+      const outer = await frame.boundingBox()
+      const inner = await target.boundingBox()
+      // 目印の上端が、スクラップの枠の上端に来る（上に余白が入れば、その分だけ下にずれる）
+      expect(Math.abs((inner?.y ?? 0) - (outer?.y ?? 0))).toBeLessThan(2)
+      expect(Math.abs((inner?.x ?? 0) - (outer?.x ?? 0))).toBeLessThan(2)
+    }
+  })
+})
+
+test.describe("マークダウンの 2 枚目より下", () => {
+  const text = `${Array.from({ length: 60 }, (_, i) => `段落 ${i + 1} の字です。`).join("\n\n")}\n\n## 下の目印\n\n終わり。`
+  // 紙 1 枚の高さ（1123）より下を、広く切り抜く
+  const area = { x: 0, y: 1200, w: 400, h: 1400 }
+  test.use({
+    books: [
+      [
+        testBook("scrap-md-long", "長い文書", [
+          testPage(MARKDOWN, "scrap-md-long-page", { title: "長い本文", orientation: "portrait", text }),
+        ]),
+        testBook("scrap-md-long-to", "置き先", [
+          drawingPage("scrap-md-long-to-page", {
+            items: [
+              {
+                id: "s-md",
+                item: "@matomezu/scrap:shape-scrap-box",
+                x: 20,
+                y: 20,
+                props: { page: "scrap-md-long-page", area, scale: 0.5 },
+              },
+            ],
+          }),
+        ]),
+      ],
+      {},
+    ],
+  })
+
+  test("範囲を名指したスクラップは、ステージに描いた文書の座標のとおりに描く", async ({ page }) => {
+    // ステージに描いた文書の上での目印の位置（紙の上の px。ペインの倍率で割る）
+    await page.goto(bookScreenUrl("scrap-md-long"))
+    const doc = page.locator("article").filter({ hasText: "段落 1 の字" }).first()
+    const heading = doc.getByRole("heading", { name: "下の目印" })
+    await heading.scrollIntoViewIfNeeded()
+    const box = (await doc.boundingBox())!
+    const at = (await heading.boundingBox())!
+    const onStage = (at.y - box.y) / (box.width / 794)
+    expect(onStage).toBeGreaterThan(area.y)
+    expect(onStage).toBeLessThan(area.y + area.h)
+    // スクラップの中の目印の位置を、文書の上の px に戻す（枠の幅は範囲の幅 × 倍率 × ステージの倍率）
+    await page.goto(bookScreenUrl("scrap-md-long-to"))
+    const frame = page.locator('[data-item="s-md"] [data-scrap="shown"]')
+    const mark = frame.getByRole("heading", { name: "下の目印" })
+    await expect(mark).toBeVisible()
+    const outer = (await frame.boundingBox())!
+    const inner = (await mark.boundingBox())!
+    const inScrap = area.y + (inner.y - outer.y) / (outer.width / area.w)
+    expect(Math.abs(inScrap - onStage)).toBeLessThan(3)
+  })
+})

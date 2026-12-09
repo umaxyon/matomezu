@@ -114,7 +114,14 @@ import {
 } from "./stage/ui"
 import { STARTUP_ERROR } from "./startup-error/ui"
 import { STOPPED_MARK } from "./stopped-mark/ui"
-import { RICH_BAR_BOLD, RICH_BAR_COLORS, type RichBarProps, type TextAssist, type TextSuggester } from "./text/ui"
+import {
+  RICH_BAR_BOLD,
+  RICH_BAR_COLORS,
+  RICH_BAR_MARKER,
+  type RichBarProps,
+  type TextAssist,
+  type TextSuggester,
+} from "./text/ui"
 import { TOAST_HOST } from "./toast-host/ui"
 import { TOOL_PICKER_ICONS, TOOL_PICKER_WIDGET } from "./tool-picker/ui"
 import { TOOL_ICONS, TOOL_SWITCH } from "./tool-switch/ui"
@@ -284,7 +291,7 @@ export {
   WorkerBookPages,
   type WorkroomActions,
 } from "./participant/ui"
-export { useClipPasteAt } from "./place/ui"
+export { ScaledContent, useClipPasteAt } from "./place/ui"
 export {
   drawnScaleOf,
   NOT_MEASURED,
@@ -540,6 +547,7 @@ export const BASE_UI = definePluginUi(BASE, {
     JOIN_REQUEST_WATCH,
     EDIT_LOCK,
     RICH_BAR_BOLD,
+    RICH_BAR_MARKER,
     RICH_BAR_COLORS,
     OPEN_GUIDE,
     STARTUP_ERROR,
@@ -702,6 +710,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:join-request-watch": typeof JOIN_REQUEST_WATCH
     "@matomezu/base:edit-lock": typeof EDIT_LOCK
     "@matomezu/base:rich-bar-bold": typeof RICH_BAR_BOLD
+    "@matomezu/base:rich-bar-marker": typeof RICH_BAR_MARKER
     "@matomezu/base:rich-bar-colors": typeof RICH_BAR_COLORS
     "@matomezu/base:open-guide": typeof OPEN_GUIDE
     "@matomezu/base:startup-error": typeof STARTUP_ERROR

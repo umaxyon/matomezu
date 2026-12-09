@@ -5,7 +5,7 @@
 // シェイプパネルのどれかを置こうとしている間は、「形」のボタンを押されている見た目にする。
 // 置くコマンドを認可ステップが止める間（ロック中など）は、ボタンを押せなくする（置こうとしているボタンは、取り消せるように押せるまま。「形」のボタンも同じ）
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 import type { ItemId } from "../../../core/core-catalog"
 import { NO_PAGE_TYPE, NO_PLACING, NO_STAGE, NOTHING_OPENED, shownType } from "../../../core/stage"
 import { useMessages } from "../../../ui/i18n"
@@ -14,7 +14,7 @@ import { useCatalog, useInstance, useUiCatalog } from "../../../ui/store-context
 import { useActions, useStage } from "../../../ui/view-hooks"
 import { useCloseFooterMenu } from "../footer-menu/footer-menu-context"
 import { kit } from "../kit"
-import { onPressAnywhere } from "../utils/iframes"
+import { useOpenUntilPressOutside } from "../utils/open-until-press-outside"
 import styles from "./ToolboxView.module.css"
 import { panelOf, placesHere, toolboxOf } from "./toolbox"
 import { useCanPlace } from "./use-can-place"
@@ -105,26 +105,19 @@ function ShapePanel({
 }) {
   const t = useMessages(kit)
   const close = useCloseFooterMenu()
-  const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useOpenUntilPressOutside(ref)
   useEffect(() => {
     if (!open) return
-    const outside = (e: PointerEvent) => {
-      if (!(e.target instanceof Node && ref.current?.contains(e.target))) setOpen(false)
-    }
     // Escape はパネルを閉じるだけにする（キーの受け口より先に受け、置くのをやめるまで届かせない）
     const onEscape = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.isComposing) return
       e.stopPropagation()
       setOpen(false)
     }
-    const stopPress = onPressAnywhere(outside)
     window.addEventListener("keydown", onEscape, true)
-    return () => {
-      stopPress()
-      window.removeEventListener("keydown", onEscape, true)
-    }
-  }, [open])
+    return () => window.removeEventListener("keydown", onEscape, true)
+  }, [open, setOpen])
   const placingHere = placing !== null && items.includes(placing as ItemId)
   return (
     <div ref={ref} className={styles.panelHost}>

@@ -1,11 +1,12 @@
 // slide のレイヤーが描く物と、押したときと離したときに決める物: 押した所から始めるドラッグ、ドラッグの途中の様子を重ねた形、
 // 複数を選んだときの全体の四角、選んだ 1 つ、ドラッグ枠で選ぶ物、なぞった点から置く四角と項目
-import type { CoreCatalog, ItemId, PlacedShape, Point, Rect } from "../../../plugin-api"
-import { NO_SIZE, placedSize, stretchOf, writesSize } from "../../base"
+import type { CoreCatalog, ItemId, PlacedShape, Point, Rect, Size } from "../../../plugin-api"
+import { NO_SIZE, placedSize, slideMinOf, slidePlaceSize, slideResized, stretchOf, writesSize } from "../../base"
 import {
   drawnBoundsOf,
   drawnRect,
   type Grip,
+  isCorner,
   rectOf,
   rotationOf,
   round,
@@ -42,7 +43,7 @@ export interface Live {
   item: string
   rect: Rect
   rotation?: number
-  scaled?: boolean
+  withContent?: boolean // 角を引いて、中身も拡大している
   points?: Point[] // 点を動かしている途中の線の点（枠の中の割合）
 }
 
@@ -52,18 +53,33 @@ function minSizeOf(catalog: CoreCatalog, item: string): number {
   return def?.kind === "shape" && def.min ? Math.max(def.min.w, def.min.h) : MIN_SIZE
 }
 
+// 選んだ形 selected の、つまみ grip で止める大きさ: 拡大率を持つ形の辺は、拡大率をかけた幅と高さ（base の slideMinOf）。ほかは minSizeOf
+function gripMinOf(catalog: CoreCatalog, selected: PlacedShape, grip: Grip): number | Size {
+  return selected.scale !== undefined && !isCorner(grip)
+    ? scaledMinOf(catalog, selected.item, selected.scale)
+    : minSizeOf(catalog, selected.item)
+}
+
+// 拡大率 scale で描く形 item の、紙の上の一番小さい幅と高さ（base の slideMinOf。定義に無ければ minSizeOf に拡大率をかける）
+function scaledMinOf(catalog: CoreCatalog, item: string, scale: number): number | Size {
+  const min = slideMinOf(catalog, item, scale)
+  return min === NO_SIZE ? minSizeOf(catalog, item) * scale : min
+}
+
 // 大きさが項目で決まる形 item を、項目 props で置いたときの大きさ（決まらなければ NO_SIZE）
 export const stampSize = (catalog: CoreCatalog, item: ItemId, props: Record<string, unknown>) =>
   placedSize(catalog, { id: "", x: 0, y: 0, item, props } as PlacedShape)
 
 // なぞった点 points に、置こうとしているアイテム item を置く四角と項目（なぞれていなければ、置くときの大きさで始めの点に。置かないなら null）。
 // zoom はステージの倍率（押しただけとみなす動きと、自由な線の点の間引きの間を、紙の上の px にする）。
-// given は置こうとしている物が持つ項目（スクラップトレイから置くスクラップなど）。大きさが項目で決まる形は、なぞらず、始めの点にその項目のまま置く
+// given は置こうとしている物が持つ項目（スクラップトレイから置くスクラップなど）。大きさが項目で決まる形は、なぞらず、始めの点にその項目のまま置く。
+// scale は、中身ごと拡大して描く形の、置いたときの拡大率（置くときの大きさと一番小さい大きさに、これをかける。ほかの形は 1）
 export function drawnPlacement(
   catalog: CoreCatalog,
   item: ItemId,
   points: readonly Point[],
   zoom: number,
+  scale: number,
   given?: Record<string, unknown>,
 ): { rect: Rect; props: Record<string, unknown> } | null {
   const def = catalog.items.get(item)
@@ -83,9 +99,10 @@ export function drawnPlacement(
     const props = linePropsOf(item, fractions)
     return { rect: roundRect(rect), props }
   }
+  const size = slidePlaceSize(catalog, item, scale)
   const rect = moved
-    ? drawnRect([from, to], minSizeOf(catalog, item)).rect
-    : { x: from.x, y: from.y, w: def.size.w, h: def.size.h }
+    ? drawnRect([from, to], scaledMinOf(catalog, item, scale)).rect
+    : { x: from.x, y: from.y, ...(size === NO_SIZE ? def.size : size) }
   return { rect: roundRect(rect), props: item === TEXT ? { text: "" } : {} }
 }
 
@@ -105,6 +122,7 @@ export function sweptSelection(shapes: readonly PlacedShape[], base: readonly st
 
 // 描く形（ドラッグの途中のアイテムは、動かした先の枠・角度で。角のつまみなら文字の大きさも）。shift は動かしている途中の、動かす物と動いた量
 export function shownShapes(
+  catalog: CoreCatalog,
   shapes: readonly PlacedShape[],
   shift: { ids: ReadonlySet<string>; by: Point } | null,
   live: Live | null,
@@ -114,12 +132,18 @@ export function shownShapes(
     if (!live || live.item !== s.id) return s
     const props = shapeProps(s)
     const scaledSize =
-      live.scaled && s.item === TEXT && s.w
+      live.withContent && s.item === TEXT && s.w
         ? { fontSize: scaledFontSize((props.fontSize as number | undefined) ?? DEFAULT_FONT_SIZE, live.rect.w, s.w) }
+        : {}
+    // 拡大率を持つ形は、中身も拡大するなら拡大率を変える（base の slideResized）
+    const scale =
+      s.scale !== undefined && live.withContent
+        ? { scale: slideResized(catalog, s, live.rect, true).scale ?? s.scale }
         : {}
     return {
       ...s,
       ...live.rect,
+      ...scale,
       props: {
         ...props,
         ...scaledSize,
@@ -142,7 +166,7 @@ export function groupOf(shown: readonly PlacedShape[], selection: readonly strin
   )
 }
 
-// 選んだ 1 つのつまみとバーに渡す物（選んだ 1 つが無ければ null）: 回せるか（ケイパビリティ ROTATES）と、大きさを変えられる向き（base の stretch）も
+// 選んだ 1 つのつまみとバーに渡す物（選んだ 1 つが無ければ null）: 回せるか（ケイパビリティ ROTATES）と、大きさを変えられる向き（base の stretch）と、拡大率を持つかも
 export function selectedItemOf(catalog: CoreCatalog, current: PlacedShape | undefined) {
   return current
     ? {
@@ -153,6 +177,7 @@ export function selectedItemOf(catalog: CoreCatalog, current: PlacedShape | unde
         props: shapeProps(current),
         rotates: catalog.items.get(current.item)?.capabilities.includes(ROTATES) ?? false,
         stretch: stretchOf(catalog, current.item),
+        scaled: current.scale !== undefined,
       }
     : null
 }
@@ -187,9 +212,9 @@ export type Drag =
       rect: Rect
       rotation: number
       grip: Grip
-      min: number
-      text: boolean
-      keep: "ratio" | "square" | "free" // 角を引くとき: ratio は比を保つ形（スクラップ）、square は楕円・長方形（Ctrl か Command で縦横をそろえられる）
+      min: number | Size
+      withContent: boolean // 角を引くと中身も拡大する（文字枠の文字と、拡大率を持つ形の拡大率）
+      keep: "ratio" | "square" | "free" // 角を引くとき: ratio は比を保つ形（スクラップ・拡大率を持つ形）、square は楕円・長方形（Ctrl か Command で縦横をそろえられる）
     }
   | { kind: "rotate"; pointer: number; item: string; start: Point; center: Point; rotation: number; rect: Rect }
   | { kind: "draw"; pointer: number; item: ItemId; start: Point }
@@ -244,9 +269,15 @@ export function dragOnPress(
         rect: rectOf(selected),
         rotation: rotationOf(selected),
         grip: press.grip,
-        min: minSizeOf(catalog, selected.item),
-        text: selected.item === TEXT,
-        keep: stretchOf(catalog, selected.item) === "ratio" ? "ratio" : squarable(selected.item) ? "square" : "free",
+        // 拡大率を持つ形の辺は枠を変える（中身を描く大きさが一番小さい大きさより小さくならないよう、base の slideMinOf の幅と高さで止める）
+        min: gripMinOf(catalog, selected, press.grip),
+        withContent: selected.item === TEXT || selected.scale !== undefined,
+        keep:
+          stretchOf(catalog, selected.item) === "ratio" || selected.scale !== undefined
+            ? "ratio"
+            : squarable(selected.item)
+              ? "square"
+              : "free",
       },
     }
   if (press.point !== null && selected && can.reshape && can.set)

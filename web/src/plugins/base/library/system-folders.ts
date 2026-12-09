@@ -127,9 +127,9 @@ export const HOLDS_PAGE_TYPE_CHECK: CatalogCheckDef = catalog => {
     const type = f.holdsPageType
     if (type === undefined) return []
     if (!catalog.pageTypes.has(type) || splitId(type).owner !== splitId(f.id).owner)
-      return [problem("E433", { id: f.id, type })]
+      return [problem("E436", { id: f.id, type })]
     const other = held.get(type)
-    if (other !== undefined) return [problem("E434", { id: f.id, type, other })]
+    if (other !== undefined) return [problem("E437", { id: f.id, type, other })]
     held.set(type, f.id)
     return []
   })

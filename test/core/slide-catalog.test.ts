@@ -1,4 +1,4 @@
-// ページの slide（形だけの並び）の土台の扱い: 台帳アセンブルの誤り（E042・E043・slide の E134）、読み込み（W007・W028）、置けるアイテムの一本化（attach・テーマキー・ツールボックス）
+// ページの slide（形だけの並び）の土台の扱い: 台帳アセンブルの誤り（E042・E043・E433・E434・slide の E134・E435）、拡大率、読み込み（W007・W028）、置けるアイテムの一本化（attach・テーマキー・ツールボックス）
 
 import { expect, test } from "bun:test"
 import { checkBooks } from "../../web/src/core/book-read"
@@ -10,7 +10,8 @@ import { tokenDefsOf } from "../../web/src/plugins/base/book-look/look"
 import { itemMinimapMarks, NOT_DRAWN } from "../../web/src/plugins/base/minimap/marks"
 import { NO_GROW } from "../../web/src/plugins/base/place/grow"
 import { filledSheets } from "../../web/src/plugins/base/print-preview/filled"
-import { toolboxOf } from "../../web/src/plugins/base/toolbox/toolbox"
+import { panelOf, toolboxOf } from "../../web/src/plugins/base/toolbox/toolbox"
+import { ON_SLIDE_CHECK } from "../../web/src/plugins/items/slide/check"
 import { DRAWING, MARKDOWN, SLIDE, testBinder, testBook, testPage, withSlide } from "../lineup"
 import { BUILTIN_PARTS, CORE_CATALOG, pageTypeOf } from "../support"
 
@@ -26,6 +27,30 @@ test("slide に置けるのは形だけ（E042）", () => {
     pageTypes: BUILTIN_PARTS.pageTypes.map(b => (b === slideType ? t : b)),
   })
   expect(checkCoreCatalog(parts(withLine)).map(p => p.code)).toContain("E042")
+})
+
+test("slide.scaled に書けるのは allowed の形で、拡大率は正（E433・E434）。大きさを項目に写す形は書けない（slide の E435）", () => {
+  const parts = (t: typeof slideType) => ({
+    ...BUILTIN_PARTS,
+    pageTypes: BUILTIN_PARTS.pageTypes.map(b => (b === slideType ? t : b)),
+  })
+  const slide = slideType.slide!
+  const outside = { ...slideType, slide: { ...slide, scaled: { "@matomezu/box:shape-box": 2 } } }
+  expect(checkCoreCatalog(parts(outside)).map(p => p.code)).toContain("E433")
+  const zero = { ...slideType, slide: { ...slide, scaled: { [TEXT]: 0 } } }
+  expect(checkCoreCatalog(parts(zero)).map(p => p.code)).toContain("E434")
+  const scrap = "@matomezu/scrap:shape-scrap-box"
+  const writes = { ...slideType, slide: { ...slide, scaled: { [scrap]: 2 } } }
+  const catalog = { ...CORE_CATALOG, pageTypes: new Map([[SLIDE, writes]]) } as unknown as typeof CORE_CATALOG
+  expect(ON_SLIDE_CHECK(catalog).map(p => p.code)).toEqual(["E435"])
+})
+
+test("slide.scaled の形は拡大率を持ち、持たなければ形に合わない読めないページ。ほかの形は拡大率を持てない（W028）", () => {
+  const rounded = { id: "r", item: "@matomezu/shape:shape-rounded", x: 0, y: 0, w: 230.4, h: 96, props: {} }
+  expect(checkBooks(CORE_CATALOG, [bookWith([{ ...rounded, scale: 2.4 }])]).books).toHaveLength(1)
+  expect(checkBooks(CORE_CATALOG, [bookWith([rounded])]).warnings.map(w => w.code)).toEqual(["W028"])
+  const text = { id: "t", item: TEXT, x: 0, y: 0, w: 100, h: 40, scale: 2, props: { text: "a" } }
+  expect(checkBooks(CORE_CATALOG, [bookWith([text])]).warnings.map(w => w.code)).toEqual(["W028"])
 })
 
 test("slide のアイテムは、機能台帳に無ければ W007 で残し、allowed に無い形を持つページは形に合わない読めないページ（W028。ブックごと読めない）", () => {
@@ -57,10 +82,13 @@ test("置けるアイテムは items.allowed と slide.allowed の合わせ: ア
   const onlySlide = { ...drawing, items: { ...drawing.items, allowed: [] }, slide: { allowed: [box.id] } }
   const ids = tokenDefsOf(CORE_CATALOG, onlySlide).map(d => d.id)
   for (const t of box.tokens) expect(ids).toContain(t.id)
-  // ツールボックスに出すのは、ツールボックスに出す形だけ（スクラップボックスはスクラップトレイから置く）
+  // ツールボックスに出すのは、ツールボックスに出す形だけ（スクラップボックスはスクラップトレイから置き、シェイプとアートはシェイプパネルに並ぶ）
+  const scaled = Object.keys(slideType.slide!.scaled ?? {})
+  expect(scaled.length).toBeGreaterThan(0)
   expect(toolboxOf(CORE_CATALOG, SLIDE, "items")).toEqual(
-    slideType.slide!.allowed.filter(id => id !== "@matomezu/scrap:shape-scrap-box") as never,
+    slideType.slide!.allowed.filter(id => id !== "@matomezu/scrap:shape-scrap-box" && !scaled.includes(id)) as never,
   )
+  expect(panelOf(CORE_CATALOG, SLIDE, "items")).toEqual(scaled as never)
 })
 
 test("ミニマップと印刷区画の既定は、ページの slide の形も数える（形の定義の minimap。無いなら置いた四角）", () => {

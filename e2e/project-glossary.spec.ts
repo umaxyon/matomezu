@@ -2,12 +2,14 @@
 // 書庫のプロジェクト情報のそのプロジェクトのブックに出る。用語の行は足すボタンと行ごとの ✎ のダイアログで足す・直す・消し、使わない言葉は見出しの右の 1 つの ✎ で一覧をまとめて直す。
 // 題の行の［エクスポート］で md を落とし、ストーリーの地図の帯の［プロジェクト用語集］で開く。設定で Off にするときは、用語が在れば確かめ（そこからもエクスポートでき）、
 // 用語集を空にして隠す（帯のボタンも消え、On に戻すと空。元に戻すでも戻らない）。ビジターの窓にも見える。
-// AI の用語提案は、題の隣の「確認待ち N →」から開くスクリーンで 1 語ずつ採用・修正・断る。ビジターの窓には出ない
+// AI の用語提案は、題の隣の「確認待ち N →」か、用語提案郵便の［開く］から開くスクリーンで 1 語ずつ採用・修正・断る。ビジターの窓には出ない
 import { readFileSync } from "node:fs"
 import { expect, type Page, test } from "./fixtures"
 import { aiPerform, joinedAiIn, userPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
+import { mailboxPane } from "./helpers/mail"
 import { noteText, tellStand } from "./helpers/note"
+import { pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks, storedRecords } from "./helpers/stored"
 import { showStoryMap } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL, controlCenterScreen, placeUrl } from "./helpers/url"
@@ -216,7 +218,7 @@ const added = (term: string) => ({
   reason: "名前に使う",
 })
 
-test("題の行の確認待ちから用語提案のスクリーンを開き、採用・修正して採用・断ると次の語が選ばれ、用語集に入る。決め終えたらリンクで用語集に移る", async ({
+test("用語提案郵便の［開く］で用語提案のスクリーンを開き、採用・修正して採用・断ると次の語が選ばれ、用語集に入る。決め終えたらリンクで用語集に移る", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -224,8 +226,9 @@ test("題の行の確認待ちから用語提案のスクリーンを開き、�
   await proposeTerms(page, project, [added("郵便箱"), added("郵便"), added("手紙")])
   const info = await openProjectInfo(page)
   await info.getByRole("button", { name: project.name }).dblclick()
-  await page.getByRole("tab", { name: GLOSSARY_TAB }).click()
-  await page.getByRole("button", { name: "確認待ち 3 →" }).click()
+  await pickFromMenu(page, "郵便箱")
+  await mailboxPane(page).getByRole("listitem").first().getByRole("button").click()
+  await mailboxPane(page).getByRole("button", { name: "開く", exact: true }).click()
 
   const detail = (word: string) => page.getByRole("region", { name: word, exact: true })
   await expect(page.getByRole("navigation", { name: "確認待ち 3" }).getByRole("button")).toHaveText([

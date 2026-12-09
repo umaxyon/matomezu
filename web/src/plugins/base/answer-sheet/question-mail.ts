@@ -11,6 +11,7 @@ import { ANSWER_SHEET, sheetAwaits } from "./sheet"
 const QuestionMailSchema = z.strictObject({
   sheet: z.string().min(1), // 開いたアンサーシートの id
   title: z.string().trim().min(1), // 送った時点のクエスチョンの名前
+  workTitle: z.string().trim().min(1).optional(), // 送った時点の、問うたワークルームの今の作業の題名（例「M-0549 名前」。作業が無い・名前が引けなければ無い）
 })
 export type QuestionMailProps = z.output<typeof QuestionMailSchema>
 
@@ -33,8 +34,8 @@ export const QUESTION_MAIL = kit.defineMail({
   props: QuestionMailSchema,
   inboxSection: INBOX_QUESTION.id,
   aiBrief: (p: QuestionMailProps) => p.title,
-  // 郵便箱の題は、クエスチョンの名前
-  shown: { title: (p: QuestionMailProps) => p.title },
+  // 郵便箱の題は、クエスチョンの名前。本文は、問うたワークルームの今の作業の題名
+  shown: { title: (p: QuestionMailProps) => p.title, body: (p: QuestionMailProps) => p.workTitle ?? "" },
   // シートが答えている途中の間は、利用者の答えを待つ。郵便が消えても、開くのはクエスチョン
   awaitsUserReads: [ANSWER_SHEET.id],
   awaitsUserWithoutMail: (mailbox, read) => {

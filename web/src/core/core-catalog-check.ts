@@ -294,6 +294,10 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
       if (!def) problems.push(problem("E008", { id: t.id, kind: "item", ref: id }))
       else if (def.kind !== "shape") problems.push(problem("E042", { id: t.id, ref: id }))
     }
+    for (const [id, scale] of Object.entries(t.slide?.scaled ?? {})) {
+      if (!t.slide?.allowed.includes(id)) problems.push(problem("E433", { id: t.id, ref: id }))
+      if (!(scale > 0)) problems.push(problem("E434", { id: t.id, ref: id }))
+    }
     for (const id of Object.keys(t.items.options ?? {}))
       if (!t.items.allowed.includes(id)) problems.push(problem("E029", { id: t.id, ref: id }))
     for (const id of t.actions.add ?? [])
