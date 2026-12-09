@@ -1,0 +1,36 @@
+diff --git a/v4/core/core.cjs b/v4/core/core.cjs
+index 41266475c7a4125a9df8aee2553f2610a4c77f1d..c289cdb3069a54e5b07c4850c67d00cfb2e22adb 100644
+--- a/v4/core/core.cjs
++++ b/v4/core/core.cjs
+@@ -81,11 +81,9 @@ proto, params) {
+                 (0, util_js_1.members)(target, protoMembers);
+             }
+         }
+-        // support prototype modifications; for-in avoids the array allocation of Object.keys on the (usually empty) prototype
++        // support prototype modifications; matomezu: Object.keys, not for-in: goja (the host's JS engine) walks the whole prototype chain for for-in on every schema
+         const proto = _.prototype;
+-        for (const k in proto) {
+-            if (!Object.prototype.hasOwnProperty.call(proto, k))
+-                continue;
++        for (const k of Object.keys(proto)) {
+             if (!(k in inst)) {
+                 inst[k] = proto[k].bind(inst);
+             }
+diff --git a/v4/core/core.js b/v4/core/core.js
+index c8a0e5fc6d2680de8f07fa35b8c196f677c8a950..5ad3fc14f58aef423aa43db53b2795a46a2c496f 100644
+--- a/v4/core/core.js
++++ b/v4/core/core.js
+@@ -76,11 +76,9 @@ proto, params) {
+                 installMembers(target, protoMembers);
+             }
+         }
+-        // support prototype modifications; for-in avoids the array allocation of Object.keys on the (usually empty) prototype
++        // support prototype modifications; matomezu: Object.keys, not for-in: goja (the host's JS engine) walks the whole prototype chain for for-in on every schema
+         const proto = _.prototype;
+-        for (const k in proto) {
+-            if (!Object.prototype.hasOwnProperty.call(proto, k))
+-                continue;
++        for (const k of Object.keys(proto)) {
+             if (!(k in inst)) {
+                 inst[k] = proto[k].bind(inst);
+             }

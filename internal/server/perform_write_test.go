@@ -43,10 +43,7 @@ func bulkHub(t *testing.T, more ...string) (*Hub, *refusing, *client) {
 	for _, body := range more {
 		putBook(t, store, body)
 	}
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	r := &refusing{Storage: store}
 	hub, err := NewHub(r, eng)
 	if err != nil {
@@ -249,10 +246,7 @@ func TestPerformChangesNothingWhenTheWriteFails(t *testing.T) {
 	}
 	cleanup(t, func() { store.Close() })
 	putBook(t, store, drawing)
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	r := &refusing{Storage: store, fail: true}
 	hub, err := NewHub(r, eng)
 	if err != nil {
@@ -318,10 +312,7 @@ func TestRevertOfTwoBooksIsOneWrite(t *testing.T) {
 	cleanup(t, func() { store.Close() })
 	putBook(t, store, drawing)
 	putBook(t, store, `{"id":"b2","title":"U","lineup":[{"kind":"page","id":"p2","type":"@matomezu/drawing:drawing","title":"Q","paper":"@matomezu/base:a4","orientation":"landscape"}]}`)
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	hub, err := NewHub(store, eng)
 	if err != nil {
 		t.Fatal(err)

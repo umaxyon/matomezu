@@ -42,10 +42,7 @@ func TestMailSendOpensNoBodies(t *testing.T) {
 		t.Fatal(err)
 	}
 	cleanup(t, func() { inner.Close() })
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	store := &countingStore{Storage: inner}
 	hub, err := NewHub(store, eng)
 	if err != nil {

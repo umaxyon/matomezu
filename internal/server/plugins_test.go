@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/plugin"
 )
 
@@ -26,10 +25,7 @@ func TestPluginsGivenAtTheStartAreInTheFirstChecks(t *testing.T) {
 	}
 	start := func(withPlugin bool) *Hub {
 		t.Helper()
-		eng, err := engine.New()
-		if err != nil {
-			t.Fatal(err)
-		}
+		eng := testEngine(t)
 		var added []*plugin.Bundle
 		if withPlugin {
 			b, err := plugin.Build(dir, eng.Modules())

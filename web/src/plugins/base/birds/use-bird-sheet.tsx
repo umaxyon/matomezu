@@ -22,7 +22,7 @@ export function useBirdSheet(bird: Bird, palette?: string): string | null {
   return paintedSheet(key) ?? (done?.key === key ? done.url : null)
 }
 
-// 鳥 bird の顔の丸い絵（配色 palette を塗ったもの。ポインタと送信トレイの行）の URL。塗り終わるまでは null
+// 鳥 bird の顔の丸い絵（配色 palette を塗ったもの。ポインタなど）の URL。塗り終わるまでは null
 export function useBirdFace(bird: Bird, palette?: string, eyes: FaceEyes = "open"): string | null {
   const colors = birdColors(bird, palette)
   const key = faceKey(bird, colors, eyes)

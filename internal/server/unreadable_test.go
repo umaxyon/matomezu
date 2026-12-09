@@ -31,10 +31,7 @@ func serveStore(t *testing.T, path string) (*httptest.Server, *Hub) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	hub, err := NewHub(store, eng)
 	if err != nil {
 		t.Fatal(err)

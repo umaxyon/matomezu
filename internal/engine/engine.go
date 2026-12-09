@@ -135,6 +135,7 @@ type Engine struct {
 	warned        []string // 定義の warning のあるプラグイン（今の組の物）
 	// 依存先だけで組めると確かめが通った物の鍵（closureKey）。同じコードの組は、UseFor のたびに確かめ直さない
 	checkedClosures map[string]bool
+	ranAdded        bool // 追加プラグインの入口のコードを一度でも動かしたか
 	aiCatalog       json.RawMessage
 	modules         plugin.Modules
 	warnings        []string
@@ -421,6 +422,7 @@ func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage, also
 			continue
 		}
 		// CommonJS の JS を module の中で動かし、default で出したものを受け取る
+		e.ranAdded = true
 		v, err := e.vm.RunScript(b.Dir, "(function(){var module={exports:{}};var exports=module.exports;\n"+b.Engine+"\n;return module.exports.default})()")
 		if err != nil {
 			return nil, fmt.Errorf("plugin %s: %w", b.Dir, err)
@@ -656,4 +658,11 @@ func closureKey(bundles []*plugin.Bundle, id string, deps []string) string {
 		h.Write(sum[:])
 	}
 	return hex.EncodeToString(h.Sum(nil))
+}
+
+// RanAddedForTest は、追加プラグインの入口のコードを一度でも動かしたか（テストがエンジンを使い回してよいかを見分ける）
+func (e *Engine) RanAddedForTest() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.ranAdded
 }

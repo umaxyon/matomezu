@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -18,10 +17,7 @@ func TestAWindowCutForAFullBufferTakesItsWarnings(t *testing.T) {
 		t.Fatal(err)
 	}
 	cleanup(t, func() { store.Close() })
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	h, err := NewHub(store, eng)
 	if err != nil {
 		t.Fatal(err)

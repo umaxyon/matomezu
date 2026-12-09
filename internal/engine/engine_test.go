@@ -449,6 +449,36 @@ func TestTheSharedBuiltinCatalogIsNotChangedByUseFor(t *testing.T) {
 	}
 }
 
+// 組をビルトインプラグインだけに戻したエンジンは、新しいエンジンと同じに見える（internal/server のテストが、使い終えたエンジンを戻して使い回す）
+func TestAnEngineBackToTheBuiltinsLooksNew(t *testing.T) {
+	t.Parallel()
+	fresh := newEngine(t)
+	e := newEngine(t)
+	b, err := plugin.Build("../../test/added-plugins/ex2", e.Modules())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.UseFor([]*plugin.Bundle{b}, json.RawMessage(`{}`), nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.UseFor(nil, nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	same := func(what string, got, want []string) {
+		t.Helper()
+		if !slices.Equal(got, want) {
+			t.Fatalf("%s = %v, want %v", what, got, want)
+		}
+	}
+	same("warnings", e.Warnings(), fresh.Warnings())
+	same("disabled", e.Disabled(), fresh.Disabled())
+	same("warned", e.Warned(), fresh.Warned())
+	same("enabled", e.Enabled(), fresh.Enabled())
+	if string(e.AICatalogForTest()) != string(fresh.AICatalogForTest()) {
+		t.Fatal("the AI catalog differs from a new engine's")
+	}
+}
+
 // 追加プラグインは、利用者が設定で有効にするまで無効で、無効の間は名乗りと文言だけで組む（アクション・種類は AI にも出ない。残った物は warning にしない）。設定が変われば、有効になる
 func TestAnAddedPluginIsOffUntilTheUserTurnsItOn(t *testing.T) {
 	t.Parallel()

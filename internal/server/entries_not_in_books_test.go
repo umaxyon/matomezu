@@ -347,10 +347,7 @@ func TestRowsKeepTheirSettings(t *testing.T) {
 	if err := store.Apply(batch); err != nil {
 		t.Fatal(err)
 	}
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	annotations, err := store.Annotations()
 	if err != nil {
 		t.Fatal(err)
