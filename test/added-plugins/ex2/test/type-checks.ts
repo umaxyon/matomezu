@@ -17,5 +17,5 @@ createMatomezu({ plugins: BUILTIN_UI, controlCenter: BUILTIN_CONTROL_CENTER })
 // @ts-expect-error 判断のひし形のビューを結び忘れた
 definePluginUi(EX2, {
   settingViews: { "ex2:flow-direction": { control: () => null } },
-  dialogViews: { "ex2:diamond-add": () => null, "ex2:diamond-edit": () => null },
+  dialogViews: { "ex2:diamond-add": () => null, "ex2:diamond-edit": () => null, "ex2:kite-add": () => null },
 })

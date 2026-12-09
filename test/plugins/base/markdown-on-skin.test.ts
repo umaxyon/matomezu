@@ -5,7 +5,7 @@ import { markdownDocumentOnSkin } from "../../../web/src/plugins/base/ui"
 
 test("描いた文書が受けるテーマキーを全部、同じ名前の CSS 変数に持つ", () => {
   const vars = markdownDocumentOnSkin() as Record<string, string>
-  expect(Object.keys(vars).sort()).toEqual(MARKDOWN_DOCUMENT_TOKENS.map(t => `--${t.id}`).sort())
+  expect(Object.keys(vars).sort()).toEqual(MARKDOWN_DOCUMENT_TOKENS.map(t => `--${t.id.split(":")[1]}`).sort())
 })
 
 test("色はスキンの値（字・引用の字・線・リンク・コードの地）とスキンのコードの色、ほかは既定の値", () => {

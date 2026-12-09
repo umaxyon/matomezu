@@ -87,16 +87,14 @@ export const detailOf = (page: ItemPage): string | undefined => {
   return parsed.success ? parsed.data : undefined
 }
 
-// 問いの文（マークダウンの文書）のテーマキー: base の並びの字の大きさと行の高さだけを、問いの画面の既定に替える。
+// 問いの文（マークダウンの文書）のテーマキー: base の物を名指し（QUESTION_BORROWED）、字の大きさと行の高さだけは、問いの画面の既定で自分が宣言する。
 // コールアウトの種類ごとの色（帯・題・アイコン。地はこの色を薄めて塗る）
+const OWN_DOCUMENT = { "markdown-font-size": "15px", "markdown-line-height": "1.8" } as const
+const QUESTION_BORROWED = MARKDOWN_DOCUMENT_TOKENS.map(t => t.id).filter(
+  id => !Object.keys(OWN_DOCUMENT).some(name => id.endsWith(`:${name}`)),
+)
 const QUESTION_TOKENS = [
-  ...MARKDOWN_DOCUMENT_TOKENS.map(t =>
-    t.id === "markdown-font-size"
-      ? { ...t, value: "15px" }
-      : t.id === "markdown-line-height"
-        ? { ...t, value: "1.8" }
-        : t,
-  ),
+  ...Object.entries(OWN_DOCUMENT).map(([id, value]) => ({ id, value, shades: "one" as const })),
   { id: "question-callout-plain", value: { light: "#9ca3af", dark: "#6b7280" } },
   { id: "question-callout-info", value: { light: "#2563eb", dark: "#60a5fa" } },
   { id: "question-callout-warn", value: { light: "#d97706", dark: "#f59e0b" } },
@@ -198,6 +196,7 @@ export const QUESTION = kit.definePageType({
   themeTypes: [DOCUMENT_THEME_TYPE],
   presentation: QUESTION_PRESENTATION.id,
   tokens: QUESTION_TOKENS,
+  borrowedTokens: QUESTION_BORROWED,
   answer: {
     schema: ANSWER,
     problem: (_catalog, page, answer) => answerProblem(page, answer),
