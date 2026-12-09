@@ -8,20 +8,20 @@ import { Grip, ModalForm, OneLineText, Problem, TextField, useGripDrag } from ".
 import { kit } from "../kit"
 import { ColumnTypeFields } from "./ColumnTypeFields"
 import styles from "./DataDialog.module.css"
-import { type ColumnPlan, type DraftColumn, kindOf, withKind } from "./draft"
+import { type ColumnPlan, type ColumnRefusal, type DraftColumn, kindOf, withKind } from "./draft"
 import { MAX_COLUMNS } from "./table"
 
 // 並べている列 1 つ（key は並べ替えの間も変わらない、このモーダルの中の名前）
 type PlanRow = ColumnPlan & { key: number }
 
-// columns は今の列。onApply は列の並び plan を当てはめ、数の列にできない列があれば、その plan の位置を返す（当てはめたら null。閉じる）
+// columns は今の列。onApply は列の並び plan を当てはめ、当てはめられない列があれば、その列と理由を返す（当てはめたら null。閉じる）
 export function ColumnsModal({
   columns,
   onApply,
   onClose,
 }: {
   columns: readonly DraftColumn[]
-  onApply: (plan: readonly ColumnPlan[]) => number | null
+  onApply: (plan: readonly ColumnPlan[]) => ColumnRefusal | null
   onClose: () => void
 }) {
   const t = useMessages(kit)
@@ -35,7 +35,7 @@ export function ColumnsModal({
       ...(c.required === true ? { required: true as const } : {}),
     })),
   )
-  const [bad, setBad] = useState<number | null>(null) // 数の列にできなかった列の key
+  const [bad, setBad] = useState<{ key: number; why: ColumnRefusal["why"] } | null>(null) // 当てはめられなかった列の key と理由
   // つまみのドラッグで、離した行の位置へ動かす（行の名前は key の文字）
   const order = plan.map(r => String(r.key))
   const { dragRowProps, gripProps, ghost, markClass } = useGripDrag(
@@ -50,12 +50,13 @@ export function ColumnsModal({
   )
   const edit = (key: number, change: Partial<ColumnPlan>) => {
     setPlan(p => p.map(r => (r.key === key ? { ...r, ...change } : r)))
-    if (key === bad) setBad(null)
+    if (key === bad?.key) setBad(null)
   }
   const ok = () => {
     const done = onApply(plan)
     if (done !== null) {
-      setBad(plan[done]?.key ?? null)
+      const row = plan[done.at]
+      setBad(row ? { key: row.key, why: done.why } : null)
       return
     }
     onClose()
@@ -81,7 +82,13 @@ export function ColumnsModal({
             >
               ×
             </button>
-            {bad === r.key && <Problem>{t("Some cells are not numbers")}</Problem>}
+            {bad?.key === r.key && (
+              <Problem>
+                {bad.why === "not-numbers"
+                  ? t("Some cells are not numbers")
+                  : t("A column that cannot be empty cannot be added while there are rows")}
+              </Problem>
+            )}
           </li>
         ))}
       </ul>

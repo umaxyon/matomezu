@@ -78,18 +78,18 @@ test("行を挿すと、空を 0 にする列は 0、しない列は空で始ま
 test("列の設定を当てはめると、並べ替えた列にセルと id と軸が付いていき、消した列の軸は外れる", () => {
   const done = applyColumns(draft(), axes({ x: 0, values: [1, 2], charts: [undefined, "line"], sortBy: 2 }), [
     { from: 2, name: "M", type: "number" },
-    { from: null, name: "new", type: "number", required: true },
+    { from: null, name: "new", type: "number" },
     { from: 0, name: "name", type: "text" },
   ])
-  if (typeof done === "number") throw new Error("refused")
+  if ("why" in done) throw new Error("refused")
   expect(done.draft.columns).toEqual([
     { id: "c2", name: "M", type: "number" },
-    { name: "new", type: "number", required: true },
+    { name: "new", type: "number" },
     { id: "c0", name: "name", type: "text" },
   ])
   expect(done.draft.rows.map(r => [r.id, r.cells])).toEqual([
-    ["r0", ["2", "", "a"]],
-    ["r1", ["4", "", "b"]],
+    ["r0", ["2", "0", "a"]],
+    ["r1", ["4", "0", "b"]],
   ])
   expect(done.axes).toMatchObject({ x: 2, values: [0], charts: ["line"], sortBy: 0 })
 })
@@ -99,9 +99,18 @@ test("列の設定で、数として読めないセルのある文字の列を�
     { from: 1, name: "n", type: "number" as const },
     { from: 0, name: "name", type: "number" as const },
   ]
-  expect(applyColumns(draft(), axes(), plan)).toBe(1)
+  expect(applyColumns(draft(), axes(), plan)).toEqual({ at: 1, why: "not-numbers" })
   const numbers: Draft = { ...draft(), rows: [{ cells: ["1,000", "1", "2"] }] }
-  expect(typeof applyColumns(numbers, axes(), plan)).toBe("object")
+  expect("why" in applyColumns(numbers, axes(), plan)).toBe(false)
+})
+
+test("行があるうちは、空を許さない列を足せない（行が無ければ足せる）", () => {
+  const plan = [
+    { from: 0, name: "name", type: "text" as const },
+    { from: null, name: "n", type: "number" as const, required: true as const },
+  ]
+  expect(applyColumns(draft(), axes(), plan)).toEqual({ at: 1, why: "needs-cells" })
+  expect("why" in applyColumns({ ...draft(), rows: [] }, axes(), plan)).toBe(false)
 })
 
 test("数の列を文字の列にすると、値の列から外れる。列を全部消すと行も消える", () => {
@@ -109,10 +118,10 @@ test("数の列を文字の列にすると、値の列から外れる。列を�
     { from: 0, name: "name", type: "text" },
     { from: 1, name: "n", type: "text" },
   ])
-  if (typeof done === "number") throw new Error("refused")
+  if ("why" in done) throw new Error("refused")
   expect(done.axes.values).toEqual([])
   const none = applyColumns(draft(), axes(), [])
-  if (typeof none === "number") throw new Error("refused")
+  if ("why" in none) throw new Error("refused")
   expect(none.draft).toEqual({ columns: [], rows: [] })
 })
 
