@@ -14,7 +14,7 @@ import (
 type aiAnnotation struct {
 	Page     *string           `json:"page"`
 	Awaits   bool              `json:"awaits"`
-	Anchors  []json.RawMessage `json:"anchors"`  // 結び付く物（物の id の文字列か、スパンのオブジェクト）
+	Anchors  []json.RawMessage `json:"anchors"`  // 結び付く物（物の id の文字列か、スパンか鳥レンジのオブジェクト）
 	Workroom string            `json:"workroom"` // 送り先のワークルームの id（どの AI にもなら空）
 }
 

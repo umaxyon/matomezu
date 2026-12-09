@@ -71,8 +71,7 @@ import {
 import { glidePan } from "./glide-pan"
 import { inStandLayer } from "./layer"
 import { useClearRevealRequest, useRevealRequest } from "./reveal-request"
-import { revealAround, useRevealable } from "./revealable"
-import { revealablesAround } from "./revealable-dom"
+import { revealAround, revealablesAround, useRevealable } from "./revealable"
 import {
   intersectRect,
   pointInto,
