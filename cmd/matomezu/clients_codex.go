@@ -88,13 +88,14 @@ func (codexStopCmd) Run() error {
 	hook := stdinHook()
 	run := findRun().asked()
 	event := hook.HookEventName
-	// matomezu run が会話を空にする頼みをまだ待っているなら（下書きが消えるのを待つ間に、利用者が話しかけた）、そのまま任せる
-	clearable := run.clears() && !run.clearing && codexprogram.ClearableTurnEnd(event)
+	// matomezu run が会話を空にする頼みをまだ待っているなら（下書きが消えるのを待つ間に、利用者が話しかけた）、そのまま任せる（続けさせもしない）
+	keepable := !run.clearing && codexprogram.ClearableTurnEnd(event)
+	clearable := run.clears() && keepable
 	hook.HookEventName = codexprogram.TurnEndName(event)
 	hook.Host = codexHookHost(run)
 	hookStop(hook)
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
-	_, _ = os.Stdout.Write(endCodexTurn(event, clearable, codexTurnEnd{
+	_, _ = os.Stdout.Write(endCodexTurn(event, keepable, clearable, codexTurnEnd{
 		notify: func(event string) { run.notify(event, hook.SessionID) },
 		keep: func() []byte {
 			var keep bytes.Buffer
@@ -122,16 +123,18 @@ type codexTurnEnd struct {
 }
 
 // endCodexTurn は、Codex のターンの終わりのフックの出来事 event で、フックの答え（ターンを続けさせるなら、その答え）を返す。
-// 会話を空にできない（clearable でない）なら、入力待ちを知らせるだけ。続けさせるときは入力待ちを知らせない（matomezu run が、続くターンに文を打たないように）
-func endCodexTurn(event string, clearable bool, t codexTurnEnd) []byte {
-	if !clearable {
-		t.notify(codexprogram.RunEvent(event))
-		return nil
-	}
-	if keep := t.keep(); len(keep) > 0 {
-		return keep
+// 続けさせてよい（keepable: 割り込まれたのでなく、matomezu run が会話を空にする頼みを待っていない）ターンの終わりなら、AI がする事が残っていれば続けさせる。
+// 続けさせるときは入力待ちを知らせない（matomezu run が、続くターンに文を打たないように）。会話を空にできる（clearable）なら、続けさせないときにリフレッシュリクエストを頼む
+func endCodexTurn(event string, keepable, clearable bool, t codexTurnEnd) []byte {
+	if keepable {
+		if keep := t.keep(); len(keep) > 0 {
+			return keep
+		}
 	}
 	t.notify(codexprogram.RunEvent(event))
+	if !clearable {
+		return nil
+	}
 	if text := t.refresh(); text != "" {
 		t.clearThen(text)
 	}

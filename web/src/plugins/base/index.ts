@@ -752,6 +752,7 @@ export {
   waitNudgesAnsweredFrom,
   workroomMergeNudgeFrom,
   workroomStallFrom,
+  workroomStartNudgeFrom,
   workroomWaitNudgeFrom,
 } from "./stall"
 export type { Font, Weight } from "./text"

@@ -99,7 +99,7 @@ func TestRefreshRequestIsKeptOnlyForARefreshableAI(t *testing.T) {
 
 // ターンの終わりのフックが訊く、ターンを終える前にする事: 引継ぎ対象チケットがある間は会話を空にする頼み。頼みを部品が受け取るまでは無し。
 // 部品が受け取ったのに、空にしたあとの会話がその文で始まらなければ（元の会話にその文が打たれても）、空にならなかった事を 1 度だけ。始まれば無し。
-// 会話を空にできると名乗っていなければ、いつも無し
+// 会話を空にできると名乗っていなければ、空にする頼みも空にならなかった事も無い（今の作業を続けるよう促すのは、名乗りに依らない。TestStartNudgeIsGivenOncePerWork）
 func TestHandoffDueAsksForARefreshUntilTheConversationIsCleared(t *testing.T) {
 	t.Parallel()
 	s, _ := joinWorld(t, joinStore(t))
@@ -136,7 +136,8 @@ func TestHandoffDueAsksForARefreshUntilTheConversationIsCleared(t *testing.T) {
 	}
 	start("x")
 	start("y")
-	if got := text("/api/ai/handoff-due"); got != "" {
+	// 会話を空にできると名乗る前は、引継ぎ対象チケットがあっても空にする頼みは無く、今の作業を続けるよう促すだけ（作業ごとに 1 度）
+	if got := text("/api/ai/handoff-due"); !strings.Contains(got, "You are ending your turn while holding your current work") || strings.Contains(got, "refresh-request") {
 		t.Fatalf("handoff-due before the announcement = %q", got)
 	}
 	call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"SA","refreshable":true}`, nil)
@@ -181,7 +182,7 @@ func TestHandoffDueAsksForARefreshUntilTheConversationIsCleared(t *testing.T) {
 	lent := text("/api/ai/refresh-due")
 	body, _ = json.Marshal(map[string]any{"sessionId": "SB", "prompt": lent})
 	call(t, "POST", s.URL+"/api/ai/talked", string(body), nil)
-	if got := text("/api/ai/handoff-due"); got != "" {
+	if got := text("/api/ai/handoff-due"); strings.Contains(got, "could not be cleared") || strings.Contains(got, "refresh-request") {
 		t.Fatalf("handoff-due after the conversation was cleared = %q", got)
 	}
 }
