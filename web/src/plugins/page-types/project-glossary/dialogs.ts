@@ -15,6 +15,9 @@ export interface AdoptAllDialogArgs {
   proposal: string
 }
 
-export const ADOPT_ALL_DIALOG = kit.defineDialogWith<AdoptAllDialogArgs>()({ id: "adopt-all" })
-export const TERM_DIALOG = kit.defineDialogWith<TermDialogArgs>()({ id: "term" })
-export const BANNED_DIALOG = kit.defineDialogWith<BannedDialogArgs>()({ id: "banned" })
+export const ADOPT_ALL_DIALOG = kit.defineDialogWith<AdoptAllDialogArgs>()({
+  id: "adopt-all",
+  title: "Adopt all terms",
+})
+export const TERM_DIALOG = kit.defineDialogWith<TermDialogArgs>()({ id: "term", title: "Term" })
+export const BANNED_DIALOG = kit.defineDialogWith<BannedDialogArgs>()({ id: "banned", title: "Edit words not to use" })

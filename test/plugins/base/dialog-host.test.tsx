@@ -22,7 +22,7 @@ afterEach(cleanup)
 // スクリーンの範囲のプラグイン状態を、ダイアログの中から読み書きするテストのプラグイン
 const kit = pluginKit("probe", defineMessages({}))
 const PICKED = kit.definePluginStateOf<string>()({ id: "picked", scope: "screen" })
-const SHOW = defineDialog({ id: "probe:show" })
+const SHOW = defineDialog({ id: "probe:show", title: "@matomezu/base:Settings" })
 function ShowDialog() {
   const picked = usePluginState(kit, PICKED)
   const set = useSetPluginState(kit, PICKED)

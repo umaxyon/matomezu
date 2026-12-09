@@ -31,6 +31,7 @@ export const CONTROL_CENTER_MESSAGES = defineMessages({
   Administrator: { en: "Administrator", ja: "管理者" },
   "Administrator's book": { en: "Administrator's book", ja: "管理者のブック" },
   "Make administrator": { en: "Make administrator", ja: "管理者にする" },
+  "Change administrator": { en: "Change administrator", ja: "管理者を変える" },
   "Have no administrator": { en: "Have no administrator", ja: "管理者を置かない" },
   "Have no administrator?": { en: "Have no administrator?", ja: "管理者を置かないようにしますか" },
   "Make {name} the administrator?": { en: "Make {name} the administrator?", ja: "{name} を管理者にしますか" },

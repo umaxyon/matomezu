@@ -39,9 +39,13 @@ export const LIST_FILL = {
 } as const
 
 // リストの追加のダイアログ。開いたステージのブックの、ページ page の at（紙の上の左上）に置く
-export const LIST_ADD_DIALOG = kit.defineDialogWith<ShapeAddArgs>()({ id: "list-add" })
+export const LIST_ADD_DIALOG = kit.defineDialogWith<ShapeAddArgs>()({ id: "list-add", title: "Add list" })
 // リストの設定のダイアログ
-export const LIST_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({ id: "list-edit", edits: a => [a.item] })
+export const LIST_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({
+  id: "list-edit",
+  title: "Edit list",
+  edits: a => [a.item],
+})
 
 // チェックリストでないリストの行から、チェックの状態を消す（チェックリストをやめたとき）
 function settleChecks<L extends { props: { checklist: boolean }; children?: ListRow[] }>(list: L): L {
@@ -186,10 +190,14 @@ export const LIST = kit.defineShape({
 })
 
 // 行の追加のダイアログ（リスト list の最後に足す）
-export const ROW_ADD_DIALOG = kit.defineDialogWith<{ page: string; list: string }>()({ id: "row-add" })
+export const ROW_ADD_DIALOG = kit.defineDialogWith<{ page: string; list: string }>()({
+  id: "row-add",
+  title: "Add row",
+})
 // 行の編集のダイアログ
 export const ROW_EDIT_DIALOG = kit.defineDialogWith<{ page: string; list: string; row: string }>()({
   id: "row-edit",
+  title: "Edit row",
   edits: a => [a.row],
 })
 // 行の右クリックのメニュー（このプラグインの ui で core/catalog.ts に書き足す）

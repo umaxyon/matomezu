@@ -26,6 +26,7 @@ export const SCRAP_LINE = { id: kit.name("scrap-line"), fallback: "paper-line" }
 // 編集のダイアログ（見る範囲と倍率。開いている間、その形に編集ロックを掛ける）
 export const SCRAP_BOX_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({
   id: "scrap-box-edit",
+  title: "Scrap settings",
   edits: a => [a.item],
 })
 

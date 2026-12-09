@@ -36,11 +36,12 @@ declare module "../../../core/catalog" {
 
 export type { NewPageDialogArgs }
 
-export const NEW_PAGE_DIALOG = kit.defineDialogWith<NewPageDialogArgs>()({ id: "page-new" })
+export const NEW_PAGE_DIALOG = kit.defineDialogWith<NewPageDialogArgs>()({ id: "page-new", title: "New page" })
 
 // ページを消す前に確かめるダイアログ（ページ一覧の右クリックのメニューから開く）
 export const PAGE_DELETE_DIALOG = kit.defineDialogWith<{ page: string }>()({
   id: "page-delete",
+  title: "Delete page",
   edits: a => [a.page],
 })
 
@@ -51,11 +52,13 @@ export interface BinderSettingsArgs {
 
 export const BINDER_SETTINGS_DIALOG = kit.defineDialogWith<BinderSettingsArgs>()({
   id: "binder-settings",
+  title: "Binder settings",
   edits: a => [a.binder],
 })
 
 export const BINDER_DELETE_DIALOG = kit.defineDialogWith<BinderSettingsArgs>()({
   id: "binder-delete",
+  title: "Delete binder",
   edits: a => [a.binder],
 })
 
@@ -69,6 +72,7 @@ export interface PageBookSettingsArgs {
 // 設定のダイアログ: ページの設定とブックの設定を、上のタブで切り替える
 export const PAGE_BOOK_SETTINGS_DIALOG = kit.defineDialogWith<PageBookSettingsArgs>()({
   id: "settings-dialog",
+  title: "Settings",
   edits: a => (a.page === undefined ? [] : [a.page]),
 })
 

@@ -35,7 +35,7 @@ export const SCRAP_FRAME_CHECK: CatalogCheckDef = catalog =>
   })
 
 // 切り抜くダイアログ（切り抜くページ page。ページは変えない）
-export const SCRAP_CUT_DIALOG = kit.defineDialogWith<{ page: string }>()({ id: "scrap-cut" })
+export const SCRAP_CUT_DIALOG = kit.defineDialogWith<{ page: string }>()({ id: "scrap-cut", title: "Cut out a scrap" })
 
 // スクラップを切り抜く: ページタブの右クリックなら、そのページ（{ page }）、紙の右クリックなら開いているページで、切り抜くダイアログを開く
 export const SCRAP_CUT_COMMAND = kit.defineCommand({

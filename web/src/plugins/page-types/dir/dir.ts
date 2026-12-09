@@ -41,7 +41,10 @@ export const DIR_PRESENTATION = kit.definePresentation({
 })
 
 // ディレクトリ構成図のページを作るダイアログ（ページ名・根のフォルダの名前）
-export const NEW_DIR_PAGE_DIALOG = kit.defineDialogWith<NewPageDialogArgs>()({ id: "page-new" })
+export const NEW_DIR_PAGE_DIALOG = kit.defineDialogWith<NewPageDialogArgs>()({
+  id: "page-new",
+  title: "New directory diagram",
+})
 
 // ビューが開く右クリックのメニュー: 紙の画面と、行（右クリックした行を選んでから開く）（このプラグインの ui で core/catalog.ts に書き足す）
 export const DIR_CONTEXT = kit.name("dir-context")
@@ -50,6 +53,7 @@ export const NODE_CONTEXT = kit.name("node-context")
 // ノード（中身。根も）の設定のダイアログ（開いたステージのブックの、ページ page の中身 node の名前・説明・色）
 export const NODE_SETTINGS_DIALOG = kit.defineDialogWith<{ page: string; node: string }>()({
   id: "node-settings",
+  title: "Node settings",
   edits: a => [a.node],
 })
 

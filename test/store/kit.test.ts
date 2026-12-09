@@ -18,7 +18,7 @@ const thrown = (f: () => unknown) => {
 }
 
 test("短い名前に、プラグインの id と : の頭を付けて返す（id・名前・テーマキーの宣言・文言の鍵）", () => {
-  const dialog = kit.defineDialog({ id: "star-edit" })
+  const dialog = kit.defineDialog({ id: "star-edit", title: "Star" })
   expect(dialog.id).toBe("@foo/stars:star-edit")
   const paper = kit.definePaper({ id: "square", title: "Star", size: { w: 100, h: 100 } })
   expect(paper as unknown).toEqual({ id: "@foo/stars:square", title: "@foo/stars:Star", size: { w: 100, h: 100 } })
@@ -58,13 +58,13 @@ test("ページのタイプの id は、プラグインの id と : の頭を付
 })
 
 test("名前に使えるのは英小文字・数字・- だけ（先頭は英小文字）", () => {
-  expect(thrown(() => kit.defineDialog({ id: "starEdit" }))).toMatchObject({ code: "E305" })
-  expect(thrown(() => kit.defineDialog({ id: "star.edit" }))).toMatchObject({ code: "E305" })
-  expect(thrown(() => kit.defineDialog({ id: "1star" }))).toMatchObject({ code: "E305" })
+  expect(thrown(() => kit.defineDialog({ id: "starEdit", title: "Star" }))).toMatchObject({ code: "E305" })
+  expect(thrown(() => kit.defineDialog({ id: "star.edit", title: "Star" }))).toMatchObject({ code: "E305" })
+  expect(thrown(() => kit.defineDialog({ id: "1star", title: "Star" }))).toMatchObject({ code: "E305" })
 })
 
 test("台帳アセンブルは、名前の字と、テーマキーの名前が土台の CSS 変数の頭（theme-・skin-）で始まらないかを確かめる", () => {
-  const badName = definePlugin({ id: "notes", dialogs: [{ id: "notes:Shot" }] })
+  const badName = definePlugin({ id: "notes", dialogs: [{ id: "notes:Shot", title: "@matomezu/base:Settings" }] })
   expect(thrown(() => createMatomezu({ plugins: BUILTIN, added: [badName], partial: true }))).toMatchObject({
     code: "E301",
   })

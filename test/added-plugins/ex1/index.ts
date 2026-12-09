@@ -4,8 +4,8 @@ import { definePlugin, z } from "matomezu"
 import { kit } from "./kit"
 import { EX1_FRENCH } from "./messages"
 
-export const HELLO_DIALOG = kit.defineDialog({ id: "hello" })
-export const INSPECT_DIALOG = kit.defineDialogWith<{ item: string }>()({ id: "inspect" })
+export const HELLO_DIALOG = kit.defineDialog({ id: "hello", title: "sayHello" })
+export const INSPECT_DIALOG = kit.defineDialogWith<{ item: string }>()({ id: "inspect", title: "inspectItem" })
 
 // あいさつのダイアログを開く。ステージのメニューに入れてほしい
 export const HELLO = kit.defineCommand({
