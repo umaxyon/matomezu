@@ -6,11 +6,11 @@ import (
 )
 
 // textWatch は、中の AI のプログラムの出力から端末の制御の列を除いた文に、待つ文が出たかを見る（出力のかたまりの切れ目をまたいで見る）。
-// 出力を Write で受ける
+// 空白は数えずに比べる（画面を描き直すプログラムは、空白を書かずにカーソルを動かして飛ばすことがある）。出力を Write で受ける
 type textWatch struct {
 	mu   sync.Mutex
-	want []byte // 待つ文（空なら見ていない）
-	tail []byte // 制御の列を除いた文の後ろ（待つ文より 1 バイト短い分まで）
+	want []byte // 待つ文から空白を除いた物（空なら見ていない）
+	tail []byte // 制御の列と空白を除いた文の後ろ（待つ文より 1 バイト短い分まで）
 	seen bool
 	esc  escState
 }
@@ -31,7 +31,7 @@ const (
 func (w *textWatch) Watch(want string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	w.want, w.tail, w.seen = []byte(want), nil, false
+	w.want, w.tail, w.seen = bytes.ReplaceAll([]byte(want), []byte(" "), nil), nil, false
 }
 
 // Stop は、見るのをやめ、Watch からあとに待つ文が出たかを答える
@@ -49,7 +49,7 @@ func (w *textWatch) Write(b []byte) (int, error) {
 	defer w.mu.Unlock()
 	watching := len(w.want) > 0 && !w.seen
 	for _, c := range b {
-		if w.text(c) && watching {
+		if w.text(c) && watching && c != ' ' {
 			w.tail = append(w.tail, c)
 		}
 	}
