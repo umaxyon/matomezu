@@ -245,18 +245,24 @@ export function aiColorsWithin(page: ItemPage, colors: AiColors, keep: (id: stri
   return { ...colors, defaults, overrides }
 }
 
-// 役ごとの描く色の書き方 roles を、テーマの値 tokens（明暗の両方）で計算したとき、計算できない値を持つテーマキーの id（色の書き方でない値）。
-// 計算できないのに、そうした値が無いとき（代わりの無い var が無い CSS 変数を名指した）は NO_TOKEN
-const NO_TOKEN = ""
-function unreadableTokens(roles: PaintRoles, short: ReadonlySet<string>, tokens: Tokens): Set<string> {
+// テーマの値 tokens を、短い名前 short のテーマキーも置いた要素で引く口（明暗ごと）と、CSS 変数の名前からテーマキーの id を引く表
+type TokenVars = { readonly vars: Record<"light" | "dark", CssVars>; readonly byVar: ReadonlyMap<string, string> }
+function tokenVarsOf(tokens: Tokens, short: ReadonlySet<string>): TokenVars {
   const byVar = new Map<string, string>()
   for (const id of Object.keys(tokens)) {
     byVar.set(tokenVarName(id), id)
     if (short.has(id)) byVar.set(ownTokenVarName(id), id)
   }
+  return { vars: { light: varsOf(tokens, {}, short, "light"), dark: varsOf(tokens, {}, short, "dark") }, byVar }
+}
+
+// 役ごとの描く色の書き方 roles を、テーマの値（明暗の両方。tokenVarsOf）で計算したとき、計算できない値を持つテーマキーの id（色の書き方でない値）。
+// 計算できないのに、そうした値が無いとき（代わりの無い var が無い CSS 変数を名指した）は NO_TOKEN
+const NO_TOKEN = ""
+function unreadableTokens(roles: PaintRoles, { vars: byShade, byVar }: TokenVars): Set<string> {
   const found = new Set<string>()
   for (const shade of SHADES) {
-    const vars = varsOf(tokens, {}, short, shade)
+    const vars = byShade[shade]
     for (const css of Object.values(roles)) {
       const seen: string[] = []
       const tracing: CssVars = name => {
@@ -296,15 +302,22 @@ function tokenWriter(catalog: CoreCatalog, type: PageTypeDef, theme: string, id:
 // warning は、計算できない値を書いた者（テーマの持ち主か、テーマキーを宣言したプラグイン）のもの。aiPaint が無い CSS 変数を名指すなら、アイテムの持ち主のもの
 export const AI_COLORS_CHECK: CatalogCheckDef = catalog => {
   const found = new Map<string, Warning>()
+  // 短い名前のテーマキーはアイテムの持ち主だけで決まるので、持ち主ごとに 1 度だけ引く（エンジンを作るたびに流れる）
+  const shorts = new Map<string, ReadonlySet<string>>()
   for (const type of catalog.pageTypes.values())
     for (const theme of catalog.themes.keys()) {
       if (!themeFits(catalog, type.id, theme)) continue
       const tokens = pageTokens(catalog, { type: type.id, settings: { [PAGE_THEME.id]: theme } } as unknown as Page)
+      const varsByOwner = new Map<string, TokenVars>()
       for (const item of placeableOf(type)) {
         const def = catalog.items.get(item)
         if (!def?.aiPaint) continue
         const owner = splitId(item).owner ?? ""
-        for (const token of unreadableTokens(def.aiPaint.roles, shortOf(catalog, item), tokens)) {
+        const short = shorts.get(owner) ?? shortOf(catalog, item)
+        shorts.set(owner, short)
+        const vars = varsByOwner.get(owner) ?? tokenVarsOf(tokens, short)
+        varsByOwner.set(owner, vars)
+        for (const token of unreadableTokens(def.aiPaint.roles, vars)) {
           const plugin = token === NO_TOKEN ? owner : tokenWriter(catalog, type, theme, token)
           found.set(`${plugin} ${item} ${theme}`, warning("W038", plugin, { item, theme }))
         }
