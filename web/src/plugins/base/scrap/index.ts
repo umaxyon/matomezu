@@ -1,6 +1,7 @@
 // スクラップの、base の側: スクラップフレームの印（アイテムの定義の拡張ポイント scrapFrame）、切り抜くダイアログとそれを開くコマンド。
 // 切り抜くのは、切り抜きたいページで（ページタブと紙の右クリック）。切り抜いたスクラップはスクラップトレイに入り、置くのはスクラップトレイから（base の ui）
 
+import { SHOWN_KINDS } from "../../../core/annotation"
 import type { CatalogCheckDef } from "../../../core/core-catalog"
 import type { ShapeData } from "../../../core/def/item"
 import { problem } from "../../../core/errors"
@@ -35,7 +36,11 @@ export const SCRAP_FRAME_CHECK: CatalogCheckDef = catalog =>
   })
 
 // 切り抜くダイアログ（切り抜くページ page。ページは変えない）
-export const SCRAP_CUT_DIALOG = kit.defineDialogWith<{ page: string }>()({ id: "scrap-cut", title: "Cut out a scrap" })
+export const SCRAP_CUT_DIALOG = kit.defineDialogWith<{ page: string }>()({
+  id: "scrap-cut",
+  title: "Cut out a scrap",
+  content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
+})
 
 // スクラップを切り抜く: ページタブの右クリックなら、そのページ（{ page }）、紙の右クリックなら開いているページで、切り抜くダイアログを開く
 export const SCRAP_CUT_COMMAND = kit.defineCommand({

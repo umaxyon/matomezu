@@ -4,6 +4,7 @@
 // 置くときは形ごとの追加のダイアログでキャプションと色を聞いてから置き、中身は 1 つの編集のダイアログで変える
 import { z } from "zod"
 import type { CoreCatalog, ItemPage, ShapeAddArgs, ShapeEditArgs } from "../../../plugin-api"
+import { SHOWN_KINDS } from "../../../plugin-api"
 import { AlignSchema, ColorSchema, pageContext, richText, type SettingReader } from "../../base"
 import { kit } from "./kit"
 import type { SHAPE_MESSAGES } from "./messages"
@@ -53,6 +54,7 @@ export function startTurned(catalog: CoreCatalog, page: ItemPage, item: string):
 export const SHAPE_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({
   id: "shape-edit",
   title: "Edit shape",
+  content: a => ({ kind: SHOWN_KINDS.item, id: a.item, page: a.page }),
   edits: a => [a.item],
 })
 
@@ -63,7 +65,11 @@ function shape<const Id extends string, const Title extends keyof typeof SHAPE_M
   title: Title,
   family?: keyof typeof SHAPE_MESSAGES & string, // 向きが逆の形の仲間の名前（base の familyTitle）
 ) {
-  const add = kit.defineDialogWith<ShapeAddArgs>()({ id: `${name}-add`, title: "Add shape" })
+  const add = kit.defineDialogWith<ShapeAddArgs>()({
+    id: `${name}-add`,
+    title: "Add shape",
+    content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
+  })
   const rule = SHAPE_RULES[kind]
   const item = kit.defineShape({
     id: `shape-${name}`,
@@ -97,7 +103,11 @@ function turnable<const Id extends string, const Title extends keyof typeof SHAP
   title: Title,
 ) {
   const family = "Trapezoid"
-  const add = kit.defineDialogWith<ShapeAddArgs>()({ id: `${name}-add`, title: "Add shape" })
+  const add = kit.defineDialogWith<ShapeAddArgs>()({
+    id: `${name}-add`,
+    title: "Add shape",
+    content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
+  })
   const rule = SHAPE_RULES[kind]
   // 回せる形（outline.ts の turned を持つ形）だけを渡す
   const turned = rule.turned as NonNullable<typeof rule.turned>

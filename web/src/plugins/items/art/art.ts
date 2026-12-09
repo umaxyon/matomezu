@@ -4,6 +4,7 @@
 // 線は絵とキャプションを合わせた四角のふちにつなぐ
 import { z } from "zod"
 import type { MessageKey, ShapeAddArgs, ShapeEditArgs } from "../../../plugin-api"
+import { SHOWN_KINDS } from "../../../plugin-api"
 import { ColorSchema, richText } from "../../base"
 import { kit } from "./kit"
 import type { ART_MESSAGES } from "./messages"
@@ -28,6 +29,7 @@ const ArtPropsSchema = z.strictObject({
 export const ART_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({
   id: "art-edit",
   title: "Edit picture",
+  content: a => ({ kind: SHOWN_KINDS.item, id: a.item, page: a.page }),
   edits: a => [a.item],
 })
 
@@ -37,7 +39,11 @@ function art<const Name extends PictureName, const Title extends keyof typeof AR
   title: Title,
 ) {
   const picture = PICTURES[name]
-  const add = kit.defineDialogWith<ShapeAddArgs>()({ id: `${name}-add`, title: "Add picture" })
+  const add = kit.defineDialogWith<ShapeAddArgs>()({
+    id: `${name}-add`,
+    title: "Add picture",
+    content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
+  })
   const item = kit.defineShape({
     id: `shape-${name}`,
     kind: "shape",

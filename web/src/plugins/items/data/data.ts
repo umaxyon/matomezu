@@ -5,6 +5,7 @@
 // 置くときはダイアログを開かずに、表の無いまま置く。表は編集のダイアログ（data-edit）で書き換える
 import { z } from "zod"
 import type { ShapeEditArgs } from "../../../plugin-api"
+import { SHOWN_KINDS } from "../../../plugin-api"
 import { captionBodyText, textProps } from "../../base"
 import { captionWidthOf, dataTruncated } from "./areas"
 import { settleAxes } from "./axes"
@@ -125,6 +126,7 @@ export type DataTextDraft = Pick<DataProps, "caption" | "rule" | "body" | "capti
 export const DATA_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({
   id: "data-edit",
   title: "Edit data",
+  content: a => ({ kind: SHOWN_KINDS.item, id: a.item, page: a.page }),
   edits: a => [a.item],
 })
 

@@ -5,18 +5,21 @@ import { kit } from "../kit"
 export const JOIN_REQUEST_DIALOG = kit.defineDialogWith<{ participant: string }>()({
   id: "join-request",
   title: "A join request arrived from an AI agent",
+  content: a => ({ kind: kit.name("participant"), id: a.participant }),
 })
 
 // 参加要求を受け入れるダイアログ（ワークルームの名前・鳥・配色を決める）
 export const PARTICIPANT_JOIN_DIALOG = kit.defineDialogWith<{ participant: string }>()({
   id: "participant-join",
   title: "Join the workroom",
+  content: a => ({ kind: kit.name("participant"), id: a.participant }),
 })
 
 // 受け入れた参加者を知らせる、ようこそのダイアログ（受け入れたら受け入れのダイアログに替えて出す）
 export const PARTICIPANT_WELCOME_DIALOG = kit.defineDialogWith<{ participant: string }>()({
   id: "participant-welcome",
   title: "Welcome",
+  content: a => ({ kind: kit.name("participant"), id: a.participant }),
 })
 
 // 承認待ちの AI 間メッセージの確認のダイアログ（承認・キャンセル。参加者リストの吹き出しから開く）

@@ -4,6 +4,7 @@
 // 道筋は持たず、つないだ形の位置から描くたびに決める（route.ts）
 import { z } from "zod"
 import type { CoreCatalog, ItemId, ItemPage, MessageKey } from "../../../plugin-api"
+import { SHOWN_KINDS } from "../../../plugin-api"
 import { allowedItems, richText, settingValue } from "../../base"
 import { CAPTION_OFFSET_MAX } from "./caption"
 import { linesBelongingPoints, linesBounds, linesMinimap } from "./drawn"
@@ -118,6 +119,7 @@ export const captionWordsOf = (
 export const LINE_EDIT_DIALOG = kit.defineDialogWith<{ page: string; item: string }>()({
   id: "line-edit",
   title: "Edit line",
+  content: a => ({ kind: SHOWN_KINDS.item, id: a.item, page: a.page }),
   edits: a => [a.item],
 })
 

@@ -3,6 +3,7 @@
 // 見た目（テーマと紙の色）は base の設定の項目で変えられる。根の本文は太字と文字の色で装飾できる
 
 import type { NewPageDialogArgs } from "../../../plugin-api"
+import { SHOWN_KINDS } from "../../../plugin-api"
 import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
 import { treeAiColors, treeAiTruncated } from "./ai"
 import { nodeOf } from "./edit"
@@ -55,6 +56,7 @@ export const NODE_CONTEXT = kit.name("node-context")
 export const NODE_SIZE_DIALOG = kit.defineDialogWith<{ page: string; node: string }>()({
   id: "node-size-edit",
   title: "Node size",
+  content: a => ({ kind: SHOWN_KINDS.item, id: a.node, page: a.page }),
   edits: a => [a.node],
 })
 
