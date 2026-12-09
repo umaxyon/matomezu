@@ -28,7 +28,6 @@ import { MINIMAP_MESSAGES } from "./minimap/messages"
 import { NOTE_MESSAGES } from "./note/messages"
 import { OFFLINE_MESSAGES } from "./offline/messages"
 import { OPEN_GUIDE_MESSAGES } from "./open-guide/messages"
-import { OUTBOX_MESSAGES } from "./outbox/messages"
 import { PAGE_TABS_MESSAGES } from "./page-tabs/messages"
 import { PAGE_MESSAGES } from "./pages/messages"
 import { PARTICIPANT_MESSAGES } from "./participant/messages"
@@ -98,7 +97,6 @@ export const BASE_MESSAGES = joinMessages(
   PARTICIPANT_MESSAGES,
   BIRDS_MESSAGES,
   MARKDOWN_DOCUMENT_MESSAGES,
-  OUTBOX_MESSAGES,
   SETTINGS_MESSAGES,
   LOOKS_MESSAGES,
   ITEM_PARTS_MESSAGES,

@@ -128,6 +128,13 @@ export const ADMIN_SET_DIALOG = kit.defineDialogWith<{ workroom: string }>()({
   content: a => ({ kind: WORKROOM_SUBJECT, id: a.workroom }),
 })
 
+// 参加者リストの鳥を押したときの、鳥の配色を変えるダイアログ。押した鳥のワークルームの id を受け取る
+export const WORKROOM_PALETTE_DIALOG = kit.defineDialogWith<{ workroom: string }>()({
+  id: "workroom-palette",
+  title: "Change the bird palette",
+  content: a => ({ kind: WORKROOM_SUBJECT, id: a.workroom }),
+})
+
 // ノートを直して会話を空にするよう AI に頼む確認のダイアログ。送る先のワークルームの id と、そこに入っている参加者の id を受け取る
 export const REFRESH_ASK_DIALOG = kit.defineDialogWith<{ workroom: string; participant: string }>()({
   id: "refresh-ask",

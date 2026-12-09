@@ -86,10 +86,7 @@ func TestUnknownMailIsAWarning(t *testing.T) {
 	if err := store.Apply(storage.Batch{Records: []storage.RecordWrite{{Subject: mailKind, ID: "m1", Body: json.RawMessage(`{"id":"m1","mail":"@ex/x:gone","from":"a","sentAt":"t","props":{},"order":1}`)}}}); err != nil {
 		t.Fatal(err)
 	}
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	h, err := NewHub(store, eng)
 	if err != nil {
 		t.Fatal(err)
@@ -129,10 +126,7 @@ func TestMailLimitDropsTheOldestInOneAction(t *testing.T) {
 	if err := store.Apply(batch); err != nil {
 		t.Fatal(err)
 	}
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	h, err := NewHub(store, eng)
 	if err != nil {
 		t.Fatal(err)
@@ -240,10 +234,7 @@ func TestProposalSendOpensAndRemovesTicketsInOneWrite(t *testing.T) {
 	if err := store.Apply(batch); err != nil {
 		t.Fatal(err)
 	}
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	h, err := NewHub(store, eng)
 	if err != nil {
 		t.Fatal(err)

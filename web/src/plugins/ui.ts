@@ -158,7 +158,6 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:background-print-control",
       "@matomezu/base:print-preview-button",
       "@matomezu/base:mailbox-button",
-      "@matomezu/base:outbox-button",
     ],
     "@matomezu/base:footer-menu-book-tools": ["@matomezu/base:toolbox", "@matomezu/base:scrap-tray-button"],
     "@matomezu/base:right-side-panel": ["@matomezu/base:print-preview-panel", "@matomezu/base:print-check-panel"],
@@ -205,7 +204,6 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/taskboard:wide-search-open-history",
     ],
     "@matomezu/base:question-openers": ["@matomezu/taskboard:ticket-question-opener"],
-    "@matomezu/base:annotation-icon": ["@matomezu/base:note-icon", "@matomezu/base:mark-icon"],
     "@matomezu/base:corner-statuses": ["@matomezu/base:folded-note-status", "@matomezu/base:read-note-status"],
   },
   menus: {

@@ -89,10 +89,7 @@ func TestDroppingAPluginsAnnotations(t *testing.T) {
 	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(list)}}}); err != nil {
 		t.Fatal(err)
 	}
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	h, err := NewHub(store, eng)
 	if err != nil {
 		t.Fatal(err)
@@ -198,10 +195,7 @@ func TestTrashingABookTakesItsAnnotationWarnings(t *testing.T) {
 	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(`[{"id":"c1","annotation":"@ex/notes:sticky","anchors":["a"],"props":{}}]`)}}}); err != nil {
 		t.Fatal(err)
 	}
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	h, err := NewHub(store, eng)
 	if err != nil {
 		t.Fatal(err)
@@ -237,10 +231,7 @@ func TestTalkStartsNoteExpiry(t *testing.T) {
 	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(list)}}}); err != nil {
 		t.Fatal(err)
 	}
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	h, err := NewHub(store, eng)
 	if err != nil {
 		t.Fatal(err)
@@ -303,10 +294,7 @@ func TestAIPerformRefusesATimeoutOutOfRange(t *testing.T) {
 func TestAnnotationWarningsOfAPageOutsideBooks(t *testing.T) {
 	t.Parallel()
 	store := outsidePageStore(t)
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	h, err := NewHub(store, eng)
 	if err != nil {
 		t.Fatal(err)
@@ -446,10 +434,7 @@ func TestWarningsOfABookInTheTrashAreNotTold(t *testing.T) {
 		t.Fatal("boxed has no items to add to")
 	}
 	putBook(t, store, strange)
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	h, err := NewHub(store, eng)
 	if err != nil {
 		t.Fatal(err)
@@ -625,10 +610,7 @@ func TestTalkStartsTheExpiryOfNotesSentToTheTalkedWorkroom(t *testing.T) {
 	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(`[` + read("c1", "r1") + `,` + read("c2", "r2") + `]`)}}}); err != nil {
 		t.Fatal(err)
 	}
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	h, err := NewHub(store, eng)
 	if err != nil {
 		t.Fatal(err)
