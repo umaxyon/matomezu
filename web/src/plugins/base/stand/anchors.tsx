@@ -44,6 +44,7 @@ import type { OpenedPlace } from "../../../store/dialogs"
 import { useActions, usePage, useStage, useStagePan } from "../../../ui/view-hooks"
 import { aboutKey, type ScreenAbout } from "../screen-record"
 import { anchorKey } from "../utils/anchors"
+import { FLOATING_ATTR } from "../utils/floating"
 import { useHighlightRanges } from "../utils/highlight-ranges"
 import { closestOut, type ScreenRect, screenRect } from "../utils/iframes"
 import { KEEP_INSIDE } from "../utils/keep-inside"
@@ -67,11 +68,11 @@ import {
   type ScreenNamed,
   sameContent,
 } from "./bird-range"
-import { FLOATING_ATTR } from "./floating"
 import { glidePan } from "./glide-pan"
 import { inStandLayer } from "./layer"
 import { useClearRevealRequest, useRevealRequest } from "./reveal-request"
-import { revealAround, revealablesAround, useRevealable } from "./revealable"
+import { revealAround, useRevealable } from "./revealable"
+import { revealablesAround } from "./revealable-dom"
 import {
   intersectRect,
   pointInto,
@@ -252,7 +253,7 @@ function newAnchors(): Anchors {
 // アンカーを付けた要素は、その id を属性に持つ（押された要素から、アンカーの付いた物を探すため）
 const ANCHOR_ATTR = "data-anchor"
 // 画面区画を名乗った要素は、その名前を属性に持つ（囲んだ四角を含む区画を探すため）
-export const REGION_ATTR = "data-screen-region"
+const REGION_ATTR = "data-screen-region"
 // 四角で囲んでも拾わないアンカーの要素の印
 const NOT_IN_BOX_ATTR = "data-anchor-not-in-box"
 
@@ -342,7 +343,7 @@ function placeOf(anchors: Anchors, anchor: StandOn): Place | undefined {
 }
 
 // 画面区画の要素 el を測った値（枠とスクロールバーを除いた中の箱と、スクロール）
-export function measureRegion(el: Element, name: string): RegionMeasure {
+function measureRegion(el: Element, name: string): RegionMeasure {
   const r = screenRect(el)
   return {
     name,

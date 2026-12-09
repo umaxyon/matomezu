@@ -4,7 +4,14 @@
 
 import type { NewPageDialogArgs } from "../../../plugin-api"
 import { SHOWN_KINDS } from "../../../plugin-api"
-import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
+import {
+  BACKGROUND_PRINT,
+  DIAGRAM_THEME_TYPE,
+  newPageShownOf,
+  PAGE_PAPER_COLOR,
+  PAGE_THEME,
+  PAPER_IDS,
+} from "../../base"
 import { dirAiColors, dirAiTruncated } from "./ai"
 import { nodeOf } from "./edit"
 import { PROJECT_EXAMPLE } from "./examples"
@@ -45,6 +52,7 @@ export const DIR_PRESENTATION = kit.definePresentation({
 export const NEW_DIR_PAGE_DIALOG = kit.defineDialogWith<NewPageDialogArgs>()({
   id: "page-new",
   title: "New directory diagram",
+  content: newPageShownOf,
 })
 
 // ビューが開く右クリックのメニュー: 紙の画面と、行（右クリックした行を選んでから開く）（このプラグインの ui で core/catalog.ts に書き足す）

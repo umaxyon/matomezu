@@ -4,7 +4,14 @@
 
 import type { NewPageDialogArgs } from "../../../plugin-api"
 import { SHOWN_KINDS } from "../../../plugin-api"
-import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
+import {
+  BACKGROUND_PRINT,
+  DIAGRAM_THEME_TYPE,
+  newPageShownOf,
+  PAGE_PAPER_COLOR,
+  PAGE_THEME,
+  PAPER_IDS,
+} from "../../base"
 import { treeAiColors, treeAiTruncated } from "./ai"
 import { nodeOf } from "./edit"
 import { GOAL_EXAMPLE, ORGANIZATION_EXAMPLE } from "./examples"
@@ -44,7 +51,11 @@ export const TREE_PRESENTATION = kit.definePresentation({
 })
 
 // ツリーのページを作るダイアログ（ページ名・伸びる向き・根のキャプション）
-export const NEW_TREE_PAGE_DIALOG = kit.defineDialogWith<NewPageDialogArgs>()({ id: "page-new", title: "New tree" })
+export const NEW_TREE_PAGE_DIALOG = kit.defineDialogWith<NewPageDialogArgs>()({
+  id: "page-new",
+  title: "New tree",
+  content: newPageShownOf,
+})
 
 // ツリーのビューが開く右クリックのメニュー: 紙の画面（このプラグインの ui で core/catalog.ts に書き足す）
 export const TREE_CONTEXT = kit.name("tree-context")

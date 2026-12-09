@@ -34,7 +34,7 @@ export const MAILBOX_SCREEN = kit.defineScreen({
   props: z.strictObject({}),
   maxOpen: 1,
   // 選ぶ道具と鳥の道具（道具の切り替えは置かない。鳥の道具は右プレスメニューから選ぶ）
-  tools: "@matomezu/base:select-bird",
+  tools: kit.name("select-bird"),
 })
 
 // 郵便箱の画面の中にフォーカスがある間のキー（Esc で閉じる・↑↓で選ぶ行を移す）

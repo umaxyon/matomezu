@@ -41,7 +41,7 @@ export const LIBRARY_SCREEN = kit.defineScreen({
   libraryAppearances: [LIBRARY_APPEARANCE.id],
   maxOpen: 1,
   // 選ぶ道具と鳥の道具（道具の切り替えは置かない。鳥の道具は右プレスメニューから選ぶ）
-  tools: "@matomezu/base:select-bird",
+  tools: kit.name("select-bird"),
 })
 
 // 書庫を開く: ブックスクリーンから呼べば、その下半分に書庫のスクリーンを出す（選ぶと、そのブックスクリーンのカレントのステージのブックを替える。

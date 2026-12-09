@@ -17,6 +17,7 @@ import { Slot } from "../../../ui/Slot"
 import { useCatalog, useMatomezuState } from "../../../ui/store-context"
 import { AnchorsProvider, useScreenRootRegionRef } from "../stand/anchors"
 import { EmojiText } from "../text/EmojiText"
+import { checkedShown, stageShownOf } from "../utils/shown"
 import styles from "./Dialog.module.css"
 import { DIALOG_LAYERS } from "./slots"
 
@@ -158,7 +159,12 @@ function DialogContent({ children }: { children: ReactNode }) {
   const id = useMatomezuState(s => s.dialog?.id ?? "")
   const args = useMatomezuState(s => s.dialog?.args)
   const def = useCatalog().store.dialogs.get(id)
-  const screenRef = useScreenRootRegionRef({ kind: "dialog", id }, { content: def?.content?.(args) ?? NO_CONTENT })
+  const folders = useMatomezuState(s => s.folders)
+  const stage = useMatomezuState(s => stageIn(s.window, s.dialog?.stage ?? NO_STAGE))
+  const content = def?.content
+    ? checkedShown("dialog", id, def.content(args, { folders, stage: stageShownOf(stage) }))
+    : NO_CONTENT
+  const screenRef = useScreenRootRegionRef({ kind: "dialog", id }, { content })
   return (
     <div className={styles.content} ref={id === "" ? undefined : screenRef}>
       {children}

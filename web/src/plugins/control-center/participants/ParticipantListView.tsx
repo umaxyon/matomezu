@@ -24,7 +24,7 @@ import {
   useRowSlide,
   useWorkroomRows,
 } from "../../base/ui"
-import { PICKED, WORKROOM_KIND } from "../control-center"
+import { PICKED, WORKROOM_SUBJECT } from "../control-center"
 import { kit } from "../kit"
 import { WORKROOM_ROW_LINE } from "../slots"
 import text from "../text.module.css"
@@ -51,7 +51,7 @@ export function ParticipantListView() {
     return (id: string) => {
       let r = refs.get(id)
       if (!r) {
-        const anchored = anchor(id, { subject: WORKROOM_KIND, id })
+        const anchored = anchor(id, { subject: WORKROOM_SUBJECT, id })
         r = el => {
           slideRef.current(id)(el)
           anchored(el)
@@ -81,7 +81,7 @@ export function ParticipantListView() {
               key={row.room.id}
               ref={rowRef(row.room.id)}
               className={styles.row}
-              data-selected={isPicked(WORKROOM_KIND, row.room.id)}
+              data-selected={isPicked(WORKROOM_SUBJECT, row.room.id)}
               data-admin={row.admin}
               data-workroom={row.room.id}
             >
@@ -89,7 +89,7 @@ export function ParticipantListView() {
                 type="button"
                 className={styles.cover}
                 aria-label={row.room.name}
-                onClick={() => setPicked({ kind: WORKROOM_KIND, id: row.room.id })}
+                onClick={() => setPicked({ kind: WORKROOM_SUBJECT, id: row.room.id })}
               />
               <div className={styles.face}>
                 {row.state === "unknown" ? null : (
