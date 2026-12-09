@@ -120,7 +120,7 @@ export const textBoxInset = (look: TextLook): number => (look.box ? textBoxPad(l
 export const textBoxOutline = (look: TextLook & { box: TextBox }, size: Size): Outline =>
   OUTLINE_RULES[look.box.form ?? "rect"].outline(size, textBoxPad(look))
 
-// 吹き出しの字の置き方: 本体を、外形の既定が角丸の箱として読む
+// 吹き出しの字の置き方: 本体を、文字枠の箱と同じに読む（外形の既定は角丸）
 export const calloutLook = (props: z.output<typeof CalloutProps>): TextLook & { box: TextBox } => ({
   ...(props.fontSize === undefined ? {} : { fontSize: props.fontSize }),
   box: {
