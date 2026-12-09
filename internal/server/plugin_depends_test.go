@@ -16,10 +16,7 @@ import (
 // 無効の組が同じで訳だけ変わっても（依存元を有効にした）、組み直して窓に知らせる。起動は依存先を先に足す
 func TestAPluginWithoutItsDependencyIsOff(t *testing.T) {
 	t.Parallel()
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	ex2, err := plugin.Build("../../test/added-plugins/ex2", eng.Modules())
 	if err != nil {
 		t.Fatal(err)
@@ -111,10 +108,7 @@ func TestABuiltinDependencyIsRefused(t *testing.T) {
 // 利用者が有効にしていても同じで、行の問題に「入っていない」を出す
 func TestAPluginReferringToAMissingDependencyIsAddedOff(t *testing.T) {
 	t.Parallel()
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	ex14, err := plugin.Build("../../test/added-plugins/ex14", eng.Modules())
 	if err != nil {
 		t.Fatal(err)
@@ -138,10 +132,7 @@ func TestAPluginReferringToAMissingDependencyIsAddedOff(t *testing.T) {
 // ほかの物は有効で組む。依存先に書けば有効で組む
 func TestAPluginNamingAnUndeclaredPluginStaysOff(t *testing.T) {
 	t.Parallel()
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	build := func(name string) *plugin.Bundle {
 		b, err := plugin.Build("../../test/added-plugins/"+name, eng.Modules())
 		if err != nil {
@@ -183,10 +174,7 @@ func TestAPluginNamingAnUndeclaredPluginStaysOff(t *testing.T) {
 // 動いている常駐に依存元を先に足し、あとから依存先を足しても、依存先が先に並ぶ（画面はこの順に足すので、依存先のウィジェットを place で名指せる）
 func TestLinkingKeepsDependenciesFirst(t *testing.T) {
 	t.Parallel()
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	h, err := NewHub(joinStore(t), eng)
 	if err != nil {
 		t.Fatal(err)
@@ -206,10 +194,7 @@ func TestLinkingKeepsDependenciesFirst(t *testing.T) {
 // 1 つずつ有効にして探したときと同じ
 func TestPluginsThatCannotBeAssembledTogether(t *testing.T) {
 	t.Parallel()
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	build := func(name string) *plugin.Bundle {
 		b, err := plugin.Build("../../test/added-plugins/"+name, eng.Modules())
 		if err != nil {

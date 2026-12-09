@@ -22,7 +22,6 @@ import (
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/aiwire"
-	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -109,10 +108,7 @@ func newServerOn(t *testing.T, o Options, store storage.Storage) (*httptest.Serv
 		"index.html": {Data: []byte("<!doctype html>top")},
 		"app.js":     {Data: []byte("js")},
 	}
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	hub, err := NewHub(store, eng)
 	if err != nil {
 		t.Fatal(err)
@@ -2117,10 +2113,7 @@ func TestFirstProjectIsMadeOnce(t *testing.T) {
 	if err := store.MarkRanOnce("@matomezu/taskboard:project-add"); err != nil {
 		t.Fatal(err)
 	}
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	hub, err := NewHub(store, eng)
 	if err != nil {
 		t.Fatal(err)
@@ -2147,10 +2140,7 @@ func TestAddedPluginsAreOffUntilEnabled(t *testing.T) {
 		t.Fatal(err)
 	}
 	cleanup(t, func() { store.Close() })
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	hub, err := NewHub(store, eng)
 	if err != nil {
 		t.Fatal(err)

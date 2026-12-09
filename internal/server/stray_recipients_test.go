@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -29,10 +28,7 @@ func TestStartingDropsAnnotationsSentToNoWorkroom(t *testing.T) {
 	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(list)}}, RecordNotes: []storage.RecordBody{ticket}}); err != nil {
 		t.Fatal(err)
 	}
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	h, err := NewHub(store, eng)
 	if err != nil {
 		t.Fatal(err)
