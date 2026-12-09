@@ -4,6 +4,7 @@ import {
   CHART_DATASET_COMMANDS,
   type CHART_DATASET_NEW,
   type CHART_DATASET_OPEN,
+  type CHART_DATASET_SET,
   DATA,
   DATA_EDIT_DIALOG,
   DATA_TOKENS,
@@ -75,6 +76,7 @@ declare module "../../../core/catalog" {
   interface CommandTable {
     "@matomezu/data:chart-dataset-open": typeof CHART_DATASET_OPEN
     "@matomezu/data:chart-dataset-new": typeof CHART_DATASET_NEW
+    "@matomezu/data:chart-dataset-set": typeof CHART_DATASET_SET
     "@matomezu/data:sheet-up": typeof DATASET_SHEET_UP
     "@matomezu/data:sheet-down": typeof DATASET_SHEET_DOWN
     "@matomezu/data:sheet-left": typeof DATASET_SHEET_LEFT

@@ -87,6 +87,7 @@ import {
   LIBRARY_NEW_BOOK_DIALOG,
   LIBRARY_NEW_FOLDER_DIALOG,
   LIBRARY_OPEN,
+  LIBRARY_PAGE_CHOOSE,
   LIBRARY_PAGE_NEW,
   LIBRARY_PICK_MOVE,
   LIBRARY_PICKED,
@@ -1078,6 +1079,7 @@ export const BASE = defineBuiltin(
       LIBRARY_REFERENCE_DELETE,
       LIBRARY_REFERENCE_PLACE,
       LIBRARY_REFERENCE_CHOOSE,
+      LIBRARY_PAGE_CHOOSE,
       LIBRARY_CHOOSE_PLACE,
       LIBRARY_CHOOSE_CANCEL,
       LIBRARY_BOOK_NEW,
@@ -1454,6 +1456,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-reference-delete": typeof LIBRARY_REFERENCE_DELETE
     "@matomezu/base:library-reference-place": typeof LIBRARY_REFERENCE_PLACE
     "@matomezu/base:library-reference-choose": typeof LIBRARY_REFERENCE_CHOOSE
+    "@matomezu/base:library-page-choose": typeof LIBRARY_PAGE_CHOOSE
     "@matomezu/base:library-choose-place": typeof LIBRARY_CHOOSE_PLACE
     "@matomezu/base:library-choose-cancel": typeof LIBRARY_CHOOSE_CANCEL
     "@matomezu/base:library-book-new": typeof LIBRARY_BOOK_NEW

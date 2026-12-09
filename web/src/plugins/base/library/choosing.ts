@@ -7,6 +7,15 @@ import type { ReferenceEntry } from "../../../core/schema/book"
 import type { LibraryShown } from "./shown-rows"
 import { realOf } from "./workdesk-rows"
 
+// 書庫で選んだページを受けるコマンドの印（定義オブジェクトの拡張ポイントに書き足す。ステージから呼ぶコマンドだけが書く）: 選べるページのタイプ pageType と、
+// 初めに中身の一覧に出すシステムフォルダ systemFolder（選べるのはタイプで決まり、ほかのフォルダへも移れる）。library-page-choose がこれを読んで選ばせ、
+// 選んだページの id を引数の chosen に足してそのコマンドを呼ぶ（chosen の形はそのコマンドの accepts が確かめる）
+declare module "../../../core/catalog" {
+  interface CommandExtras {
+    choosesPage?: { pageType: string; systemFolder: string }
+  }
+}
+
 // 書庫で参照エントリを置くために選んでいる間の物: ブック book に置く参照エントリの指す先を選ぶ（referred。ページタブの＋の「参照…」から）か、of を指す参照エントリを置くブックを選ぶ（book。書庫の右クリックの「参照を置く…」から）
 // または、コマンドに渡すページを選ぶ（page。ステージ stage から呼んだコマンド command に、引数 args と選んだページの id chosen を渡す。選べるのはタイプ pageType のページ）
 export type Choosing =
