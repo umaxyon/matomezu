@@ -61,3 +61,58 @@ export const DISTRIBUTE_ICONS = {
   horizontal: alignIcon("M3 20h2M10 20h4M19 20h2", "M3 6h3v10H3zM10 6h4v10h-4zM18 6h3v10h-3z"),
   vertical: alignIcon("M20 3v2M20 10v4M20 19v2", "M5 3h10v3H5zM5 10h10v4H5zM5 18h10v3H5z"),
 } as const
+// バーの欄の絵（名前は欄の aria-label と title で出す）。色の欄の絵は、色を選ぶボタンが下に今の色の帯を足す
+const LINE = {
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 2,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+} as const
+export const LEVEL_ICON = (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 19h16M7 12a5.5 5.5 0 0 1 10-1.5M17 6v4.5h-4.5" {...LINE} />
+  </svg>
+)
+export const ANGLE_ICON = (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 19h16M4 19L16 6M11 19a7 7 0 0 0-2-5" {...LINE} />
+  </svg>
+)
+export const TEXT_COLOR_ICON = (
+  <svg viewBox="0 0 24 20" aria-hidden="true">
+    <path d="M6 18L12 3l6 15M8.5 12h7" {...LINE} />
+  </svg>
+)
+export const FILL_ICON = (
+  <svg viewBox="0 0 24 20" aria-hidden="true">
+    <path d="M5 10l7-7 7 7-7 7zM5 10h14M21 12q1.5 2.5 0 4" {...LINE} />
+  </svg>
+)
+export const OUTLINE_COLOR_ICON = (
+  <svg viewBox="0 0 24 20" aria-hidden="true">
+    <rect x="4" y="3" width="16" height="14" rx="2" {...LINE} />
+  </svg>
+)
+export const LINE_COLOR_ICON = (
+  <svg viewBox="0 0 24 20" aria-hidden="true">
+    <path d="M4 17L20 3" {...LINE} />
+  </svg>
+)
+export const WIDTH_ICON = (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M4 5h16" fill="none" stroke="currentColor" strokeWidth="1.2" />
+    <path d="M4 11h16" fill="none" stroke="currentColor" strokeWidth="2.4" />
+    <path d="M4 18h16" fill="none" stroke="currentColor" strokeWidth="4" />
+  </svg>
+)
+export const DASHED_ICON = (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M3 12h18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeDasharray="4 3" />
+  </svg>
+)
+export const ARROW_ICON = (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M3 12h17M14 6l6 6-6 6" {...LINE} />
+  </svg>
+)
