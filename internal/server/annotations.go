@@ -75,11 +75,17 @@ func (h *Hub) putAnnotationLists(lists map[string]json.RawMessage) error {
 	return nil
 }
 
-// sweepRecordNotes は、アノテーションの有るレコードごとに、並びを keep で絞り、変わった物を 1 回の書き込みで書いて持つ（h.mu を持って呼ぶ）
-func (h *Hub) sweepRecordNotes(keep func(key storage.RecordKey, body json.RawMessage) (json.RawMessage, bool, error)) error {
+// sweepHeldNotes は、アノテーションの有るレコードとブック（ブックの外のバインダも）ごとに、並びを keep で絞り、変わった物を 1 回の書き込みで書いて持つ（h.mu を持って呼ぶ）
+// heldOn は、レコードかブックが持つアノテーションの並びの付いている所（レコードなら Record、ブック・ブックの外のバインダなら Book）
+type heldOn struct {
+	Record storage.RecordKey
+	Book   string
+}
+
+func (h *Hub) sweepHeldNotes(keep func(on heldOn, body json.RawMessage) (json.RawMessage, bool, error)) error {
 	batch := storage.Batch{}
 	for key, body := range h.recordNotes {
-		kept, changed, err := keep(key, body)
+		kept, changed, err := keep(heldOn{Record: key}, body)
 		if err != nil {
 			return err
 		}
@@ -87,7 +93,16 @@ func (h *Hub) sweepRecordNotes(keep func(key storage.RecordKey, body json.RawMes
 			batch.RecordNotes = append(batch.RecordNotes, storage.RecordBody{Subject: key.Subject, Record: key.Record, Body: kept})
 		}
 	}
-	if len(batch.RecordNotes) == 0 {
+	for _, id := range slices.Sorted(maps.Keys(h.bookNotes)) {
+		kept, changed, err := keep(heldOn{Book: id}, h.bookNotes[id])
+		if err != nil {
+			return err
+		}
+		if changed {
+			batch.BookNotes = append(batch.BookNotes, storage.PageBody{Page: id, Body: kept})
+		}
+	}
+	if len(batch.RecordNotes) == 0 && len(batch.BookNotes) == 0 {
 		return nil
 	}
 	if err := h.store.Apply(batch); err != nil {
@@ -98,8 +113,48 @@ func (h *Hub) sweepRecordNotes(keep func(key storage.RecordKey, body json.RawMes
 		h.holdRecordNotes(storage.RecordKey{Subject: r.Subject, Record: r.Record}, r.Body)
 		changed = append(changed, engine.RecordAnnotations{Subject: r.Subject, ID: r.Record, Annotations: r.Body})
 	}
-	h.broadcastRecordNotes(changed)
+	if len(changed) > 0 {
+		h.broadcastRecordNotes(changed)
+	}
+	books := make(map[string]json.RawMessage, len(batch.BookNotes))
+	for _, b := range batch.BookNotes {
+		h.holdBookNotes(b.Page, b.Body)
+		books[b.Page] = b.Body
+	}
+	if len(books) > 0 {
+		h.broadcastBookNotes(books)
+	}
 	return nil
+}
+
+// broadcastBookNotes は、アノテーションが変わったブック・ブックの外のバインダの新しい並び changed（id → 並び）を、全部のつながりに知らせる
+// （ビジターの窓には、見せるブックの、見せる種類の物だけ。h.mu を持って呼ぶ）
+func (h *Hub) broadcastBookNotes(changed map[string]json.RawMessage) {
+	shown, _ := h.visitorAnnotations(changed).(map[string]json.RawMessage)
+	for cid, c := range h.conns {
+		if _, window := h.clients[cid]; window {
+			h.send(c, "book-annotations", map[string]any{"bookAnnotations": changed})
+		} else if len(shown) > 0 {
+			h.send(c, "book-annotations", map[string]any{"bookAnnotations": shown})
+		}
+	}
+}
+
+// BookNotes は、アノテーションの有るブック・ブックの外のバインダの全部（id → 並び。窓が読む。ビジターの窓には VisitorData が見せる物だけにする）
+func (h *Hub) BookNotes() map[string]json.RawMessage {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return maps.Clone(h.bookNotes)
+}
+
+// holdBookNotes は、書き終えたブックかブックの外のバインダ id のアノテーションの並び body を持つ（空の並びなら忘れる。h.mu を持って呼ぶ）
+func (h *Hub) holdBookNotes(id string, body json.RawMessage) {
+	var list []json.RawMessage
+	if json.Unmarshal(body, &list) == nil && len(list) == 0 {
+		delete(h.bookNotes, id)
+		return
+	}
+	h.bookNotes[id] = body
 }
 
 // broadcastRecordNotes は、アノテーションが変わったレコードの新しい並び changed を、全部のつながりに知らせる

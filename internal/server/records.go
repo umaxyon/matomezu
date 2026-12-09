@@ -390,6 +390,16 @@ func (s hubSource) AllRecordAnnotations() []engine.RecordAnnotations {
 	return out
 }
 
+// BookAnnotations は、ブックかブックの外のバインダ 1 つのアノテーション（h.mu を持って呼ばれる）
+func (s hubSource) BookAnnotations(id string) json.RawMessage {
+	return s.h.bookNotes[id]
+}
+
+// AllBookAnnotations は、アノテーションの有るブック・ブックの外のバインダの全部（h.mu を持って呼ばれる）
+func (s hubSource) AllBookAnnotations() map[string]json.RawMessage {
+	return maps.Clone(s.h.bookNotes)
+}
+
 // sourceCond は engine.js が渡す条件 1 つ（{key, eq}・{key, lt}・{key, gt}・{key, is}）
 type sourceCond struct {
 	Key string `json:"key"`

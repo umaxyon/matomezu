@@ -69,17 +69,21 @@ func (h *Hub) Expire(now time.Time) error {
 	if err := h.putAnnotationLists(live); err != nil {
 		return err
 	}
-	// レコードのアノテーション（窓で直している物は消さない）
+	// レコードとブックのアノテーション（窓で直している物は消さない）
 	watchedNotes := h.watchedRecordNotes()
-	return h.sweepRecordNotes(func(key storage.RecordKey, body json.RawMessage) (json.RawMessage, bool, error) {
-		return h.engine.AnnotationsUnexpired(body, h.settings, at, watchedNotes[key.Subject][key.Record])
+	watchedBooks := h.watchedBookNotes()
+	return h.sweepHeldNotes(func(on heldOn, body json.RawMessage) (json.RawMessage, bool, error) {
+		if on.Book != "" {
+			return h.engine.AnnotationsUnexpired(body, h.settings, at, watchedBooks[on.Book])
+		}
+		return h.engine.AnnotationsUnexpired(body, h.settings, at, watchedNotes[on.Record.Subject][on.Record.Record])
 	})
 }
 
 // noWorkroom は、ワークルームに入っていない者のワークルーム（core/actor.ts の NO_WORKROOM と同じ値）
 const noWorkroom = "none"
 
-// Talked は、利用者トリガートークのときに行うアクションを、アノテーションのある読めるページと、アノテーションのあるレコードごとに行う（変える物の無いページは、断られるだけで何もしない）。
+// Talked は、利用者トリガートークのときに行うアクションを、アノテーションのある読めるページと、アノテーションのあるレコードと、アノテーションのある読めるブック・ブックの外のバインダごとに行う（変える物の無いページは、断られるだけで何もしない）。
 // workroom は、利用者が話した AI の入っているワークルームの id（入っていなければ noWorkroom）で、アクションに渡す
 func (h *Hub) Talked(now time.Time, workroom string) error {
 	ids, err := h.engine.TalkActions()
@@ -93,6 +97,7 @@ func (h *Hub) Talked(now time.Time, workroom string) error {
 	}
 	// 読めない物のフォルダの中のページには行わない（エンジンが断るだけ）
 	pages := slices.DeleteFunc(slices.Sorted(maps.Keys(h.annotations)), h.inUnreadable)
+	books := slices.DeleteFunc(slices.Sorted(maps.Keys(h.bookNotes)), h.inUnreadable)
 	h.mu.Unlock()
 	for _, key := range h.annotatedRecords() {
 		for _, id := range ids {
@@ -105,6 +110,13 @@ func (h *Hub) Talked(now time.Time, workroom string) error {
 	for _, page := range pages {
 		for _, id := range ids {
 			if _, err := h.Perform(Perform{Actions: []engine.BulkAction{{Action: id, Args: json.RawMessage("{}"), On: &engine.On{Page: page}, Now: storage.Stamp(now), Today: localDate(now)}}, talkedWorkroom: workroom}); err != nil {
+				return err
+			}
+		}
+	}
+	for _, book := range books {
+		for _, id := range ids {
+			if _, err := h.Perform(Perform{Actions: []engine.BulkAction{{Action: id, Args: json.RawMessage("{}"), On: &engine.On{Book: book}, Now: storage.Stamp(now), Today: localDate(now)}}, talkedWorkroom: workroom}); err != nil {
 				return err
 			}
 		}

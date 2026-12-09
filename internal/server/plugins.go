@@ -278,7 +278,7 @@ func (h *Hub) UnlinkPlugin(id string) error {
 	return h.dropAnnotationsOf(id)
 }
 
-// dropAnnotationsOf は、プラグイン id が足した種類のアノテーションを、ページからもレコードからも消して知らせる（どの種類がそのプラグインの物かはエンジンが決める。h.mu を持って呼ぶ）
+// dropAnnotationsOf は、プラグイン id が足した種類のアノテーションを、ページからもレコード・ブックからも消して知らせる（どの種類がそのプラグインの物かはエンジンが決める。h.mu を持って呼ぶ）
 func (h *Hub) dropAnnotationsOf(id string) error {
 	kept, err := h.annotationsWithout(id)
 	if err != nil {
@@ -287,7 +287,7 @@ func (h *Hub) dropAnnotationsOf(id string) error {
 	if err := h.putAnnotationLists(kept); err != nil {
 		return err
 	}
-	if err := h.sweepRecordNotes(func(_ storage.RecordKey, body json.RawMessage) (json.RawMessage, bool, error) {
+	if err := h.sweepHeldNotes(func(_ heldOn, body json.RawMessage) (json.RawMessage, bool, error) {
 		return h.engine.AnnotationsWithout(id, body)
 	}); err != nil {
 		return err

@@ -79,7 +79,7 @@ func (h *Hub) forVisitor(data map[string]any, keys []string) map[string]any {
 			v = h.visitorRows(v)
 		case "books":
 			v = h.visitorIDs(v)
-		case "annotations":
+		case "annotations", "bookAnnotations":
 			v = h.visitorAnnotations(v)
 		case "recordAnnotations":
 			v = h.visitorRecordNotes(v)
@@ -407,7 +407,7 @@ func (h *Hub) VisitorSeesAsset(id string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	used, err := h.assetsInUse(h.pointingBodies(h.visitorSees, func(subject string) bool { return h.kinds[subject].Visitor }, h.visitorNotesOf), settings)
+	used, err := h.assetsInUse(h.pointingBodies(h.visitorSees, h.visitorSees, func(subject string) bool { return h.kinds[subject].Visitor }, h.visitorNotesOf), settings)
 	if err != nil {
 		return false, err
 	}
