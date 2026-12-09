@@ -23,9 +23,8 @@ import { ActionButton } from "../dialog-host/FormParts"
 import { ImageThumbs } from "../image-attach/ImageThumbs"
 import { kit } from "../kit"
 import { TRASH } from "../library/icons"
-import type { Participant } from "../participant"
 import { BirdFaceView } from "../participant/BirdFaceView"
-import { useParticipants } from "../participant/hooks"
+import { useParticipants, useWorkrooms } from "../participant/hooks"
 import { AvatarView } from "../settings/AvatarView"
 import { useAnchorRef, useAnchorsScroll, useScreenRootRegionRef } from "../stand/anchors"
 import { OneLineText } from "../text/OneLineText"
@@ -37,7 +36,7 @@ import { Tip } from "../utils/Tip"
 import { showBookInUpperRow, stageAboveLower } from "../window/lower-row"
 import { MAIL_REMOVE, MAIL_SEEN, MAIL_VISITED } from "./actions"
 import { usePersonSender } from "./addressees"
-import { mailSenderBird } from "./bookmark-display"
+import { type MailSenderBird, mailSenderBird } from "./bookmark-display"
 import { OUTBOX_LETTER_WRITE_DIALOG } from "./dialogs"
 import { useInboxRows, useMailbox, useOutboxLetterWritable, useShowMailPlaceAt } from "./hooks"
 import {
@@ -122,6 +121,8 @@ export function MailboxView({ className }: { className?: string }) {
   const { perform, openDialog } = useActions()
   const writable = useOutboxLetterWritable()
   const participants = useParticipants()
+  const workrooms = useWorkrooms()
+  const birdOf = (m: Mail) => mailSenderBird(m, participants, workrooms)
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set())
   const [shown, setShown] = useState<InboxShown>(FIRST_SHOWN)
   const rows = useInboxRows(tab)
@@ -212,7 +213,7 @@ export function MailboxView({ className }: { className?: string }) {
               <Row
                 key={m.id}
                 mail={m}
-                participants={participants}
+                bird={birdOf(m)}
                 now={now}
                 picked={m.id === picked?.id}
                 removable={removable.has(m.id)}
@@ -247,7 +248,7 @@ export function MailboxView({ className }: { className?: string }) {
         )}
       </section>
       <section className={styles.reader}>
-        {outbox ? <OutboxLetterReader /> : picked && <Reader mail={picked} participants={participants} />}
+        {outbox ? <OutboxLetterReader /> : picked && <Reader mail={picked} bird={birdOf(picked)} />}
       </section>
     </section>
   )
@@ -255,7 +256,7 @@ export function MailboxView({ className }: { className?: string }) {
 
 function Row(p: {
   mail: Mail
-  participants: readonly Participant[]
+  bird: MailSenderBird | null // 送り手の鳥と配色（mailSenderBird）
   now: Date
   picked: boolean
   removable: boolean // 消せなければ（認可ステップが止めたなど）、チェックできない
@@ -271,7 +272,6 @@ function Row(p: {
   // 種類が置いた行の印のウィジェット（無ければ印は無い）
   const markView = useKindView(MAIL_MARK, m.mail)
   const Mark = markView === NO_KIND_VIEW ? undefined : markView
-  const bird = mailSenderBird(m, p.participants)
   const person = usePersonSender(m)
   const anchor = useAnchorRef() // 行にアンカーを付ける（鳥の道具で押すと、伝言はその手紙に付く）
   return (
@@ -292,7 +292,7 @@ function Row(p: {
       <button type="button" className={styles.open} aria-current={p.picked} onClick={p.onPick}>
         <span className={styles.line}>
           <span className={own.unread} data-unread={!m.seenAt} />
-          {bird && <BirdFaceView bird={bird.bird} palette={bird.palette} size={ROW_BIRD} />}
+          {p.bird && <BirdFaceView bird={p.bird.bird} palette={p.bird.palette} size={ROW_BIRD} />}
           {person && <AvatarView asset={person.avatar} size={ROW_BIRD} />}
           {m.senderKind === "matomezu" && <MatomezuMark size={ROW_BIRD} />}
           <OneLineText className={styles.from} text={person?.label ?? m.from} />
@@ -374,7 +374,7 @@ function RemoveChecked({ mails, onRemoved }: { mails: readonly Mail[]; onRemoved
 
 // 選んだ郵便の送り手の鳥・送り手・届いた時刻・題・本文（マークダウン）と、行き先のボタン（行き先がレコードなら、その種類の開き方で開くボタン 1 つ）。
 // 種類が下の行のウィジェットを置いていれば、その横にそれを描く（そのときは、行き先のボタンを主のボタンにしない）
-function Reader({ mail, participants }: { mail: Mail; participants: readonly Participant[] }) {
+function Reader({ mail, bird }: { mail: Mail; bird: MailSenderBird | null }) {
   const t = useMessages(kit)
   const catalog = useCoreCatalog()
   const shown = shownOf(catalog, mail, t)
@@ -385,7 +385,6 @@ function Reader({ mail, participants }: { mail: Mail; participants: readonly Par
   const Actions = kindView === NO_KIND_VIEW ? undefined : kindView
   const { openDialog } = useActions()
   const writable = useOutboxLetterWritable()
-  const bird = mailSenderBird(mail, participants)
   const person = usePersonSender(mail)
   const images = shown?.images ?? []
   return (

@@ -8,8 +8,6 @@ import { type CoreCatalog, ofDisabledPlugin } from "../../../core/core-catalog"
 import { idRef } from "../../../core/id-ref"
 import { splitId } from "../../../core/names"
 import { type Warning, warning } from "../../../core/warnings"
-import { BIRD_IDS } from "../birds"
-import { BIRD_PALETTE_IDS } from "../birds/colors"
 
 // 郵便の送り手の種類: 行った者の種類（core/actor.ts）の AI と利用者と、matomezu（base が常駐の行う役で足す待ち催促。wait-nudge）
 const SENDER_KINDS = ["ai", "user", "matomezu"] as const satisfies readonly (Actor["kind"] | "matomezu")[]
@@ -37,11 +35,9 @@ export const MailSchema = z.object({
   sender: z
     .object({
       participant: z.string().min(1),
-      workroom: z.string().min(1), // 送ったときに入っていたワークルームの id（参加者リストの行に、答えを待つ郵便を出す先）
-      bird: z.enum(BIRD_IDS),
-      palette: z.enum(BIRD_PALETTE_IDS).optional(),
+      workroom: z.string().min(1), // 送ったときに入っていたワークルームの id（参加者リストの行に、答えを待つ郵便を出す先。送り手の鳥と配色は、このワークルームの今の物を引く）
     })
-    .optional(), // 送信時に参加済みだった送り手と、そのワークルーム、その時の鳥と配色
+    .optional(), // 送信時に参加済みだった送り手と、そのワークルーム
   senderKind: z.enum(SENDER_KINDS), // 送り手が AI か利用者か（送るアクションを行った者の種類）、matomezu か
   // ペアリングしたホストの利用者が送った郵便の、そのホストの id（名前とアバターは、見せるときにペアリングしたホストのレコードから引く。返信の受け手）
   fromHost: z.string().min(1).optional(),

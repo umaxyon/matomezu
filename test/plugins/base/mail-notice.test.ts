@@ -37,7 +37,7 @@ const mail = (kind: string, props: unknown, visited: boolean): Mail => ({
   mail: kind,
   from: "w1",
   senderKind: "ai",
-  sender: { participant: "p", workroom: "w1", bird: "inko" },
+  sender: { participant: "p", workroom: "w1" },
   sentAt: "2026-12-01T00:00:00.000Z",
   order: 1,
   to: { book: "b1" },
