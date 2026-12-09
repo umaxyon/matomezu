@@ -19,7 +19,7 @@ const onlyFieldsChanged = (p: PageChange, fields: readonly string[]): boolean =>
   p.change === "changed" && p.items.length === 0 && p.fields.every(f => fields.includes(f))
 
 // 確かめ c が、利用者が答えているシートのクエスチョンを、そのブックから無くして（ゴミ箱に入れる・消す・ほかへ動かす）いないか。
-// AI なら、そのページ（並びと中身）も変えていないか。ただし利用者が直しを頼んでいる（fixRequested）シートなら、問うたワークルームの AI は、並びを変えずにページの中身を直せる。
+// AI なら、そのページ（並びと中身）も変えていないか。ただし利用者が直しを頼んでいる（fixRequest。読む前も読んだ後も）シートなら、問うたワークルームの AI は、並びを変えずにページの中身を直せる。
 // 答えているのは、行った後もそのシートが答えている物（同じ書き込みでシートを閉じたクエスチョンは、無くしてよい）
 function keepsAnswering(c: PermissionCheck, input: PermissionInput): boolean {
   if (c.kind !== "folder" || !c.before) return true
@@ -36,7 +36,7 @@ function keepsAnswering(c: PermissionCheck, input: PermissionInput): boolean {
     if (!isAI(c.actor)) return true
     if (pageIds(before) !== pageIds(found)) return false
     const sheet = ANSWER_SHEET.record.safeParse(open[0]).data
-    const asked = sheet?.fixRequested === true && sheet.workroom === workroomOfActor(c.actor)
+    const asked = sheet?.fixRequest !== undefined && sheet.workroom === workroomOfActor(c.actor)
     const fields = Object.keys((sheet && input.catalog.pageTypes.get(sheet.pageType)?.fields) ?? {})
     return before.lineup.every(p => {
       const change = changed.get(p.id)
@@ -49,7 +49,7 @@ export const ANSWERING_BINDER = kit.definePermission({
   id: "answering-binder",
   title: "A question being answered stays as it is",
   aiDescription:
-    "the binder is a question with an answer sheet the user has not submitted or cancelled: it cannot leave its book, and you cannot change its pages, except that while the user asks you to fix it (a note or a mark to you on its pages), you can change the contents of its pages (not their names or figures, and no page added, removed or moved), and then say so with answer-sheet-fixed. Otherwise withdraw the sheet first with answer-sheet-withdraw (only until the user starts answering), or wait for the answers",
+    "the binder is a question with an answer sheet the user has not submitted or cancelled: it cannot leave its book, and you cannot change its pages, except that while the user asks you to fix it (a note or a mark to you on its pages), you can change the contents of its pages (not their names or figures, and no page added, removed or moved), also after you marked them read, and then say so with answer-sheet-fixed. Otherwise withdraw the sheet first with answer-sheet-withdraw (only until the user starts answering), or wait for the answers",
   readsSubjects: () => [ANSWER_SHEET.id],
   denies: () => false,
   // フォローステップが応じた変わり（チケットやワークルームが消えてワーカーブックを消す）も、答えているクエスチョンを無くすならきっかけのアクションごと止める

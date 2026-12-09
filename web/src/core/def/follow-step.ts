@@ -1,6 +1,7 @@
 // フォローステップ: ある種類のレコード（ほかのプラグインの物でもよい）が変わったら、その前と後を受けて、自分のプラグインのレコードの変わりを返す口。
 // ブック・ページを見るフォローステップ（EntryFollowStepDef）は、アクションが変えたブック・ページ（あるバックヤードの物か、あるタイプのページ）の前と後を受ける。
 // 送ったアノテーションを見るフォローステップ（SentFollowStepDef）は、送り先を持つアノテーションを足した・送り直した・送り先を変えた事を 1 件ずつ受ける（アノテーションが対象のアクションでも当たる）。
+// 待たなくなったアノテーションを見るフォローステップ（AwaitingEndedFollowStepDef）は、送り先の AI の応えを待つアノテーションを読んだ・消した・送り先を変えた事を 1 件ずつ受ける。
 // perform が、レコード・ブック・ページを変えたアクションのあとに、同じアクションの変わりとして当てる（同じトランザクション。画面がその場で行うときも、常駐が行うときも同じ。
 // 元に戻す・やり直すも、書庫のアクションなので同じに当たる）。
 // 応じる側は断れない（変わりを返すだけ）。応じた変わりは、きっかけのアクションを行った者の認可ステップには止められない（followed を持つ認可ステップだけがかかる）。
@@ -118,6 +119,31 @@ export interface SentFollowStepDef {
   backyards?: readonly string[]
   reads?(change: FollowedSentAnnotation, catalog: CoreCatalog): readonly RecordRead[]
   follow(change: FollowedSentAnnotation, ctx: FollowContext): FollowOut
+}
+
+// 送り先の AI の応えを待つアノテーションが、待たなくなった事を見る形（読んだ・消えた・送り先を変えた。keepsRecipient にかける物の裏返し）
+export interface AwaitingEndedWatch {
+  awaitingEnded: true
+}
+
+// 応じる、待たなくなったアノテーション 1 つ: 行った者 by と、待っていた送り先のワークルーム workroom と、前のアノテーション before（待っていた物）と、
+// 後のアノテーション after（残って待たなくなった物か、送り先を変えた物。消えたなら removed）と、付いている所 on（FollowedSentAnnotation と同じ）
+export interface FollowedAwaitingEnded {
+  by: Actor
+  workroom: string
+  before: Annotation
+  after: Annotation | "removed"
+  on: { page: string; folder?: string } | { subject: string; record: string }
+}
+
+// 待たなくなったアノテーションを見るフォローステップ。書く物・返す物・読む物は FollowStepDef と同じ。
+// 応じるのは、アクション（アノテーションが対象の物も）が待たなくした物だけ（フォローステップが応じて変えたアノテーションには応じない）
+export interface AwaitingEndedFollowStepDef {
+  watches: AwaitingEndedWatch
+  writes: readonly SubjectId[]
+  backyards?: readonly string[]
+  reads?(change: FollowedAwaitingEnded, catalog: CoreCatalog): readonly RecordRead[]
+  follow(change: FollowedAwaitingEnded, ctx: FollowContext): FollowOut
 }
 
 // 応じる側が返す物（変えないなら空）。aiEditTickets は、writes に書いた種類の AI 編集チケットの変え方（種類を添える。書庫が対象のアクションと同じ形。
