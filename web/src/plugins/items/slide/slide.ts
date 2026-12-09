@@ -16,7 +16,7 @@ import {
   outlineMinimapMark,
 } from "../../base"
 import { kit } from "./kit"
-import { fractionIn, pointsOnPaper } from "./rect"
+import { fractionIn, movedPoint, pointsOnPaper } from "./rect"
 import {
   DEFAULT_FONT_SIZE,
   DEFAULT_STROKE_WIDTH,
@@ -194,18 +194,13 @@ export type FractionPoint = z.output<typeof PointSchema>
 const LINE_FROM: FractionPoint = { x: 0, y: 0 }
 const LINE_TO: FractionPoint = { x: 1, y: 1 }
 
-// 線の点: 直線は両端、自由な線はすべての点（線でないアイテムは無し）
-export function linePointsOf(kind: string, props: Readonly<Record<string, unknown>>): readonly FractionPoint[] {
-  if (kind === FREE_LINE.id) return (props.points as FractionPoint[] | undefined) ?? []
-  if (kind === STRAIGHT_LINE.id)
-    return [(props.from as FractionPoint | undefined) ?? LINE_FROM, (props.to as FractionPoint | undefined) ?? LINE_TO]
-  return []
-}
+// 線の点（線でないアイテムは無し）
+export const linePointsOf = (kind: string, props: Readonly<Record<string, unknown>>): readonly FractionPoint[] =>
+  LINE_POINT_RULES[kind]?.of(props) ?? []
 
-// 線の点を、そのアイテムの項目にする（直線は from・to、自由な線は points）
-export function linePropsOf(kind: string, points: readonly FractionPoint[]): Record<string, unknown> {
-  return kind === FREE_LINE.id ? { points } : { from: points[0], to: points[1] }
-}
+// 線の点を、そのアイテムの項目にする
+export const linePropsOf = (kind: string, points: readonly FractionPoint[]): Record<string, unknown> =>
+  LINE_POINT_RULES[kind]?.props(points) ?? {}
 
 // 線の点を動かしたときの項目: 点と、角度を外す（枠を紙の上の点から出し直すため）
 export function movedLineProps(kind: string, points: readonly FractionPoint[]): Record<string, unknown> {
@@ -341,6 +336,25 @@ export const RECTANGLE = kit.defineShape({
 
 export const SLIDE_ITEMS = [TEXT_FRAME, CALLOUT, FREE_LINE, STRAIGHT_LINE, ELLIPSE, RECTANGLE] as const
 
+// 線の点と項目の変換の表: 直線は両端（from・to）、自由な線はすべての点（points）。線でないアイテムは行が無い
+interface LinePointRule {
+  of(props: Readonly<Record<string, unknown>>): readonly FractionPoint[]
+  props(points: readonly FractionPoint[]): Record<string, unknown>
+}
+const LINE_POINT_RULES: Readonly<Record<string, LinePointRule>> = {
+  [FREE_LINE.id]: {
+    of: props => (props.points as FractionPoint[] | undefined) ?? [],
+    props: points => ({ points }),
+  },
+  [STRAIGHT_LINE.id]: {
+    of: props => [
+      (props.from as FractionPoint | undefined) ?? LINE_FROM,
+      (props.to as FractionPoint | undefined) ?? LINE_TO,
+    ],
+    props: points => ({ from: points[0], to: points[1] }),
+  },
+}
+
 // 吹き出しの尾の先（書いていなければ既定）
 const tailOf = (props: Readonly<Record<string, unknown>>): FractionPoint =>
   (props.tail as FractionPoint | undefined) ?? CALLOUT_TAIL
@@ -365,17 +379,35 @@ export const textItemRuleOf = (kind: string): TextItemRule | typeof NOT_TEXT_ITE
   TEXT_ITEM_RULES[kind] ?? NOT_TEXT_ITEM
 export const writesText = (kind: string): boolean => kind in TEXT_ITEM_RULES
 
-// 選んだときにつまみを出す項目の点（枠の中の割合）の表。moved は動かした点の項目。
-// reframes なら点を動かすと枠を点に合わせ直し（線）、そうでなければ枠はそのまま（吹き出しの尾の先）
+// つまみの点 index を紙の上の点 to へ動かしたときの、枠・角度と枠の中の割合の点（min は枠の幅・高さの下限）
+export type Reframe = (
+  frame: PaperFrame,
+  points: readonly FractionPoint[],
+  index: number,
+  to: { x: number; y: number },
+  min: number,
+) => PaperFrame & { points: FractionPoint[] }
+// 枠はそのままで、点だけを動かす（吹き出しの尾の先）
+export const KEEP_FRAME: Reframe = (frame, points, index, to) => ({
+  ...frame,
+  points: points.map((p, i) => (i === index ? fractionIn(frame.rect, frame.rotation, to) : p)),
+})
+// 枠を点に合わせ直し、角度を外す（線。紙の上の見た目は変わらない）
+const FIT_POINTS: Reframe = (frame, points, index, to, min) => ({
+  ...movedPoint(frame.rect, frame.rotation, points, index, to, min),
+  rotation: 0,
+})
+
+// 選んだときにつまみを出す項目の点（枠の中の割合）の表。moved は動かした点の項目、reframe は点を動かしたときの枠の出し直し
 interface HandlePointRule {
   of(props: Readonly<Record<string, unknown>>): readonly FractionPoint[]
   moved(points: readonly FractionPoint[]): Record<string, unknown>
-  reframes: boolean
+  reframe: Reframe
 }
 const lineHandles = (kind: string): HandlePointRule => ({
   of: props => linePointsOf(kind, props),
   moved: points => movedLineProps(kind, points),
-  reframes: true,
+  reframe: FIT_POINTS,
 })
 // 尾の先を範囲 range に収める
 const keepTail = (n: number, range: { min: number; max: number }) =>
@@ -386,15 +418,15 @@ const HANDLE_POINT_RULES: Readonly<Record<string, HandlePointRule>> = {
   [CALLOUT.id]: {
     of: props => [tailOf(props)],
     moved: ([tip = CALLOUT_TAIL]) => ({ tail: { x: keepTail(tip.x, HANDLE_RANGE), y: keepTail(tip.y, HANDLE_RANGE) } }),
-    reframes: false,
+    reframe: KEEP_FRAME,
   },
 }
 export function handlePointsOf(
   kind: string,
   props: Readonly<Record<string, unknown>>,
-): { points: readonly FractionPoint[]; reframes: boolean } {
+): { points: readonly FractionPoint[]; reframe: Reframe } {
   const rule = HANDLE_POINT_RULES[kind]
-  return rule ? { points: rule.of(props), reframes: rule.reframes } : { points: [], reframes: false }
+  return rule ? { points: rule.of(props), reframe: rule.reframe } : { points: [], reframe: KEEP_FRAME }
 }
 export const movedHandleProps = (kind: string, points: readonly FractionPoint[]): Record<string, unknown> =>
   HANDLE_POINT_RULES[kind]?.moved(points) ?? {}
@@ -444,7 +476,21 @@ const sameFrame = (a: PaperFrame, b: PaperFrame) =>
   a.rect.w === b.rect.w &&
   a.rect.h === b.rect.h
 
-// 線（自由な線・直線）。線は角度を数字で入れ、ほかは「水平に戻す」
-export const isLineKind = (kind: string): boolean => kind === FREE_LINE.id || kind === STRAIGHT_LINE.id
-// Ctrl（Mac は Command）で、置くときと角のつまみを引くときに縦横をそろえる種類（正円・正方形）
-export const squarable = (kind: string): boolean => kind === ELLIPSE.id || kind === RECTANGLE.id
+// 選んだときの出し方の表: grips は枠のつまみ（frame: 8 つ・none: 出さずに点で形を変える）、angle はバーの角度（number: 数字で入れる・level: 水平に戻す）、
+// squarable は Ctrl（Mac は Command）で、置くときと角のつまみを引くときに縦横をそろえる（正円・正方形）。行の無い種類は、枠のつまみ 8 つと「水平に戻す」
+export interface SelectionRule {
+  grips: "frame" | "none"
+  angle: "number" | "level"
+  squarable: boolean
+}
+const FRAME_SELECTION: SelectionRule = { grips: "frame", angle: "level", squarable: false }
+const LINE_SELECTION: SelectionRule = { grips: "none", angle: "number", squarable: false }
+const SQUARABLE_SELECTION: SelectionRule = { ...FRAME_SELECTION, squarable: true }
+const SELECTION_RULES: Readonly<Record<string, SelectionRule>> = {
+  [FREE_LINE.id]: LINE_SELECTION,
+  [STRAIGHT_LINE.id]: LINE_SELECTION,
+  [ELLIPSE.id]: SQUARABLE_SELECTION,
+  [RECTANGLE.id]: SQUARABLE_SELECTION,
+}
+export const selectionRuleOf = (kind: string): SelectionRule => SELECTION_RULES[kind] ?? FRAME_SELECTION
+export const squarable = (kind: string): boolean => selectionRuleOf(kind).squarable

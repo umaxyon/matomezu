@@ -6,6 +6,7 @@ import {
   CALLOUT_TAIL,
   FREE_LINE,
   handlePointsOf,
+  KEEP_FRAME,
   linePointsOf,
   linePropsOf,
   movedHandleProps,
@@ -46,11 +47,11 @@ test("点を動かしたときの項目は、点と一緒に角度を外す", ()
 
 test("吹き出しの尾の先はつまみの点で、動かしても枠は変えず、つまみの範囲（-2〜3）に収める", () => {
   const props = { text: "a" }
-  expect(handlePointsOf(CALLOUT.id, props)).toEqual({ points: [CALLOUT_TAIL], reframes: false })
+  expect(handlePointsOf(CALLOUT.id, props)).toEqual({ points: [CALLOUT_TAIL], reframe: KEEP_FRAME })
   expect(handlePointsOf(CALLOUT.id, { ...props, tail: { x: 2, y: 0.5 } }).points).toEqual([{ x: 2, y: 0.5 }])
   expect(movedHandleProps(CALLOUT.id, [{ x: 5, y: -0.3333333 }])).toEqual({ tail: { x: 3, y: -0.333 } })
   // 線は枠を点に合わせ直す
-  expect(handlePointsOf(STRAIGHT_LINE.id, {}).reframes).toBe(true)
+  expect(handlePointsOf(STRAIGHT_LINE.id, {}).reframe).not.toBe(KEEP_FRAME)
   // 枠の中の割合と紙の上の点は行き来できる（回した枠でも）
   const rect = { x: 10, y: 20, w: 100, h: 50 }
   const [on] = pointsOnPaper(rect, 30, [{ x: 1.5, y: -0.5 }])

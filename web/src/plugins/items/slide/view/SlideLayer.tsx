@@ -71,9 +71,7 @@ import {
   sweptSelection,
 } from "../layer"
 import {
-  fractionIn,
   isCorner,
-  movedPoint,
   pointsOnPaper,
   resizedRect,
   rotatedTo,
@@ -85,7 +83,7 @@ import {
   squaredEnd,
 } from "../rect"
 import { ADDED_EDIT, SLIDE_CONTEXT, SLIDE_ITEM_CONTEXT, SLIDE_KEY_SCOPE, TEXT_EDIT } from "../scope"
-import { FREE_LINE, movedHandleProps, STRAIGHT_LINE, squarable, TEXT_FRAME, writesText } from "../slide"
+import { FREE_LINE, KEEP_FRAME, movedHandleProps, STRAIGHT_LINE, squarable, TEXT_FRAME, writesText } from "../slide"
 import { useSlideItemView } from "./item-view"
 import { GRIPS, GroupSelection, type SelectedItem, Selection } from "./Selection"
 import { SlideItem } from "./SlideItem"
@@ -255,13 +253,8 @@ function SlidePageView({
       const around = pointsOnPaper(d.rect, d.rotation, d.points)
       const neighbour = around[d.index === 0 ? 1 : d.index - 1]
       const to = e.shiftKey && neighbour ? snappedTo45(neighbour, at) : at
-      if (d.reframes) {
-        const moved = movedPoint(d.rect, d.rotation, d.points, d.index, to, d.min)
-        setLive({ item: d.item, rect: moved.rect, points: moved.points, rotation: 0 })
-      } else {
-        const points = d.points.map((p, i) => (i === d.index ? fractionIn(d.rect, d.rotation, to) : p))
-        setLive({ item: d.item, rect: d.rect, points })
-      }
+      const moved = d.reframe({ rect: d.rect, rotation: d.rotation }, d.points, d.index, to, d.min)
+      setLive({ item: d.item, rect: moved.rect, points: moved.points, rotation: moved.rotation })
     } else if (d.kind === "grip") {
       const keep = d.keep === "square" && !(e.ctrlKey || e.metaKey) ? "free" : d.keep
       const to = resizedRect(d.rect, d.rotation, d.grip, by, d.min, keep)
@@ -303,15 +296,15 @@ function SlidePageView({
     } else if (d.kind === "point" && l?.points) {
       const shape = shapes.find(s => s.id === d.item)
       if (shape) {
-        // 点と枠は 1 つのコマンドで変える（画面の履歴は 1 段）。枠を合わせ直さない点（吹き出しの尾の先）は項目だけ
-        if (d.reframes)
+        // 点と枠は 1 つのコマンドで変える（画面の履歴は 1 段）。枠を変えない点（吹き出しの尾の先）は項目だけ
+        if (d.reframe === KEEP_FRAME) set.run({ items: [d.item], props: movedHandleProps(shape.item, l.points) })
+        else
           reshape.run({
             item: d.item,
             rect: roundRect(l.rect),
             withContent: false,
-            props: movedHandleProps(shape.item, l.points),
+            props: { ...movedHandleProps(shape.item, l.points), rotation: l.rotation ? l.rotation : null },
           })
-        else set.run({ items: [d.item], props: movedHandleProps(shape.item, l.points) })
       }
     } else if (d.kind === "grip" && l)
       reshape.run({ item: d.item, rect: roundRect(l.rect), withContent: l.withContent === true })

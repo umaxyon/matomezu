@@ -8,7 +8,7 @@ import { Stand } from "../../../base/ui"
 import { SLIDE_ALIGN_SELECTED, SLIDE_SET } from "../commands"
 import { kit } from "../kit"
 import { normalizeAngle, pointsOnPaper } from "../rect"
-import { handlePointsOf, isLineKind } from "../slide"
+import { handlePointsOf, selectionRuleOf } from "../slide"
 import { AlignMenu } from "./AlignMenu"
 import styles from "./Selection.module.css"
 import { StyleFields, type StyleSubject, showsGroupBar } from "./StyleFields"
@@ -45,7 +45,7 @@ const gripsFor = (stretch: Stretch | typeof STRETCH_BOTH, scaled: boolean) =>
 export function Selection({ item, hidden }: { item: SelectedItem; hidden: boolean }) {
   const { rect, rotation } = item
   const t = useMessages(kit)
-  const isLine = isLineKind(item.kind)
+  const rule = selectionRuleOf(item.kind)
   return (
     <>
       {!hidden && (
@@ -59,8 +59,8 @@ export function Selection({ item, hidden }: { item: SelectedItem; hidden: boolea
             transform: rotation ? `rotate(${rotation}deg)` : undefined,
           }}
         >
-          {/* 線は端の丸い点で形を変えるので、枠の 8 つのつまみは出さない */}
-          {!isLine &&
+          {/* 点で形を変える物（線）は、枠のつまみを出さない */}
+          {rule.grips === "frame" &&
             gripsFor(item.stretch, item.scaled).map(g => (
               <div
                 key={g.id}
@@ -92,7 +92,7 @@ function Bar({ item }: { item: SelectedItem }) {
     <Stand anchor={item.id} side="above" through label={t("Change on slide")}>
       <div className={styles.barBox}>
         <div className={styles.bar} data-bar role="toolbar" aria-label={t("Change on slide")}>
-          {!item.rotates ? null : !isLineKind(item.kind) ? (
+          {!item.rotates ? null : selectionRuleOf(item.kind).angle === "level" ? (
             <button
               type="button"
               className={styles.button}
