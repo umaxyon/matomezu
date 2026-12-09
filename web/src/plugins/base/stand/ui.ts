@@ -15,4 +15,4 @@ export {
 } from "./anchors"
 export { type Revealable, useRevealable } from "./revealable"
 export { ScreenRegion } from "./ScreenRegion"
-export { STAND_GAP, type StandSide } from "./stand-place"
+export type { StandSide } from "./stand-place"

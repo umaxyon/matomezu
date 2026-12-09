@@ -61,7 +61,7 @@ export const DISTRIBUTE_ICONS = {
   horizontal: alignIcon("M3 20h2M10 20h4M19 20h2", "M3 6h3v10H3zM10 6h4v10h-4zM18 6h3v10h-3z"),
   vertical: alignIcon("M20 3v2M20 10v4M20 19v2", "M5 3h10v3H5zM5 10h10v4H5zM5 18h10v3H5z"),
 } as const
-// バーの欄の絵（名前は欄の aria-label と title で出す）。色の欄の絵は、色を選ぶボタンが下に今の色の帯を足す
+// バーのボタンと入力Form の絵（名前は aria-label と title で出す）。色の絵は、色を選ぶボタンが下に今の色の帯を足す
 const LINE = {
   fill: "none",
   stroke: "currentColor",
