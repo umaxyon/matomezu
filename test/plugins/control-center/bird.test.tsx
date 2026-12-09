@@ -40,6 +40,7 @@ const row = (over: Partial<WorkroomRow>): WorkroomRow => ({
   refreshable: false,
   pendingUpdate: "none",
   stalled: false,
+  waitingWakes: 0,
   ...over,
 })
 
@@ -151,4 +152,41 @@ test("停滞している生きた鳥は、眠っている鳥と同じに描き�
     zzz: false,
     ended: true,
   })
+})
+
+test("届いていない知らせがある参加済みの鳥は、右下に数の丸を出す。10 以上は 9+、準備中と 0 は出さない", () => {
+  const badge = (r: WorkroomRow): string | null => {
+    const store = createMatomezu({ controlCenter: CONTROL_CENTER.id, books: [], lang: "ja", plugins: BUILTIN_UI })
+    const { container } = render(
+      <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+        <Bird row={r} />
+      </MatomezuProvider>,
+    )
+    const text = container.querySelector("[data-asleep]")?.textContent?.match(/\d+\+?/)?.[0] ?? null
+    cleanup()
+    return text
+  }
+  expect(badge(row({ waitingWakes: 3 }))).toBe("3")
+  expect(badge(row({ waitingWakes: 12 }))).toBe("9+")
+  expect(badge(row({ waitingWakes: 0 }))).toBeNull()
+  expect(badge(row({ state: "preparing", waitingWakes: 3 }))).toBeNull()
+})
+
+test("数の丸の吹き出しは、件数と、AI の UI に合わせた声をかける場所を出す", () => {
+  const tip = (r: WorkroomRow): string => {
+    const store = createMatomezu({ controlCenter: CONTROL_CENTER.id, books: [], lang: "ja", plugins: BUILTIN_UI })
+    const { container } = render(
+      <MatomezuProvider instance={store} layout={DEFAULT_LAYOUT}>
+        <Bird row={r} />
+      </MatomezuProvider>,
+    )
+    const text = container.textContent ?? ""
+    cleanup()
+    return text
+  }
+  expect(tip(row({ waitingWakes: 12, aiUi: "terminal" }))).toContain(
+    "届いていない知らせ 12 件AI のターミナルに声をかけてください",
+  )
+  expect(tip(row({ waitingWakes: 3, aiUi: "desktop" }))).toContain("AI のアプリに声をかけてください")
+  expect(tip(row({ waitingWakes: 3 }))).toContain("AI に声をかけてください")
 })

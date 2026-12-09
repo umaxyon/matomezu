@@ -143,3 +143,10 @@ test("参加者のレコードがこの窓に届かない（ビジターの窓�
     ["c", "unknown"],
   ])
 })
+
+test("届いていない知らせの数は、知らされた参加者の行だけが持ち、ほかと空室は 0", () => {
+  const rows = workroomRows(input({ live: { pa: { waitingWakes: 3 } } }))
+  expect(rows.find(r => r.room.id === "a")?.waitingWakes).toBe(3)
+  expect(rows.find(r => r.room.id === "b")?.waitingWakes).toBe(0)
+  expect(rows.find(r => r.room.id === "c")?.waitingWakes).toBe(0)
+})
