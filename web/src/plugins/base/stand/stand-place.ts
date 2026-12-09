@@ -8,6 +8,8 @@ export type StandSide = Exclude<StandPlace, "corner">
 
 // 頼んだ側に入らないとき: opposite は反対の側へ回し、none は回さずに範囲の端で止める（物に重なる）
 export type StandTurn = "opposite" | "none"
+// 上下に立てるときの横のそろえ方: start は左の端を、end は右の端をアンカーにそろえる（左右・角・辺に立てるときは見ない）
+export type StandAlign = "start" | "end"
 
 const GAP = 6 // アンカーとのすき間
 export const STAND_MARGIN = 4 // 置ける範囲の端とのすき間
@@ -22,9 +24,16 @@ const OPPOSITE: Record<StandPlace, StandPlace> = {
 }
 
 // アンカーの四角 anchor の side に、大きさ size のスタンドを置く左上（area は置ける範囲の大きさ。左上が 0,0）
-export function standAt(anchor: Rect, size: Size, area: Size, side: StandPlace, turn: StandTurn = "opposite"): Point {
+export function standAt(
+  anchor: Rect,
+  size: Size,
+  area: Size,
+  side: StandPlace,
+  turn: StandTurn = "opposite",
+  align: StandAlign = "start",
+): Point {
   const fits = (s: StandPlace) => {
-    const p = standBeside(anchor, size, s)
+    const p = standBeside(anchor, size, s, align)
     return (
       p.x >= STAND_MARGIN &&
       p.y >= STAND_MARGIN &&
@@ -33,7 +42,7 @@ export function standAt(anchor: Rect, size: Size, area: Size, side: StandPlace, 
     )
   }
   const chosen = turn === "none" || fits(side) || !fits(OPPOSITE[side]) ? side : OPPOSITE[side]
-  const p = standBeside(anchor, size, chosen)
+  const p = standBeside(anchor, size, chosen, align)
   return {
     x: clamp(p.x, STAND_MARGIN, area.w - STAND_MARGIN - size.w),
     y: clamp(p.y, STAND_MARGIN, area.h - STAND_MARGIN - size.h),
@@ -98,13 +107,14 @@ export function revealShift(anchor: Rect, area: Size, pad = STAND_MARGIN, above 
   return { x: along(anchor.x, anchor.w, area.w), y: along(anchor.y - above, anchor.h + above, area.h) }
 }
 
-// アンカーの side に立てる左上（置ける範囲に収めない）: 上下に立てるときは左端をそろえ、左右に立てるときは上端をそろえる。角に立てるときは、真ん中を右上の角に置く。辺に乗せるときは左端をそろえる
-export function standBeside(a: Rect, size: Size, side: StandPlace): Point {
+// アンカーの side に立てる左上（置ける範囲に収めない）: 上下に立てるときは align の端をそろえ、左右に立てるときは上端をそろえる。角に立てるときは、真ん中を右上の角に置く。辺に乗せるときは左端をそろえる
+export function standBeside(a: Rect, size: Size, side: StandPlace, align: StandAlign = "start"): Point {
+  const x = align === "end" ? a.x + a.w - size.w : a.x
   switch (side) {
     case "below":
-      return { x: a.x, y: a.y + a.h + GAP }
+      return { x, y: a.y + a.h + GAP }
     case "above":
-      return { x: a.x, y: a.y - GAP - size.h }
+      return { x, y: a.y - GAP - size.h }
     case "right":
       return { x: a.x + a.w + GAP, y: a.y }
     case "left":

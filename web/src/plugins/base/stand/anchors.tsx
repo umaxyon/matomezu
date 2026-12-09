@@ -78,6 +78,7 @@ import {
   revealShift,
   roomBeside,
   STAND_MARGIN,
+  type StandAlign,
   type StandPlace,
   type StandSide,
   type StandTurn,
@@ -698,6 +699,7 @@ export const Stand: (props: StandProps & { side?: StandSide; through?: boolean }
 
 interface StandProps {
   anchor: StandOn | readonly StandOn[] // 立てる先（アンカーの物か紙）
+  align?: StandAlign // 上下に立てるときの横のそろえ方（無ければ左の端）
   span?: boolean
   edgePinned?: boolean
   label?: string
@@ -713,6 +715,7 @@ export function StandAt({
   turn = "opposite",
   minRoom = 0,
   through = false,
+  align = "start",
   children,
 }: StandProps & { side?: StandPlace; turn?: StandTurn; minRoom?: number; through?: boolean }) {
   const ctx = useContext(Context)
@@ -746,8 +749,8 @@ export function StandAt({
   const at = !size
     ? { x: rect.x, y: rect.y + rect.h }
     : out
-      ? standBeside(rect, size, side)
-      : standAt(rect, size, area, side, turn)
+      ? standBeside(rect, size, side, align)
+      : standAt(rect, size, area, side, turn, align)
   const shape = measured.path ? measured.path.map(p => ({ x: p.x - at.x, y: p.y - at.y })) : null
   const facing = size
     ? {
