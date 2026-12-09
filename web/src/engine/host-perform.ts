@@ -152,7 +152,7 @@ function refusal(
     return {
       ok: false,
       reason: done.reason,
-      detail: badArgsText(aiSchema(def.describeArgs?.(catalog) ?? def.args), done.issues),
+      detail: badArgsText(aiSchema(def.describeArgs?.(catalog) ?? def.args, catalog), done.issues),
     }
   if ("permission" in done)
     return {

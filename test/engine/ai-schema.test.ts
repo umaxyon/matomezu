@@ -11,6 +11,7 @@ import { drawingPage, testBook } from "../lineup"
 import { worldRows } from "../support"
 
 const ASSEMBLED = assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER)
+const CATALOG = ASSEMBLED.catalog.core
 
 test("同じ部分は $defs に 1 回だけ書き、$schema の行は無い", () => {
   const long = z.enum(["one-long-choice", "another-long-choice", "a-third-long-choice", "and-a-fourth-one"])
@@ -19,12 +20,13 @@ test("同じ部分は $defs に 1 回だけ書き、$schema の行は無い", ()
       a: z.strictObject({ "@x/y:mode": long, n: z.number() }),
       b: z.strictObject({ "@x/y:mode": long, s: z.string() }),
     }),
+    CATALOG,
   )
   expect(got.$schema).toBeUndefined()
   expect(got.$defs).toEqual({ mode: { type: "string", enum: long.options } })
   expect(JSON.stringify(got.properties)).toContain('"@x/y:mode":{"$ref":"#/$defs/mode"}')
   // 短い部分は、$ref のほうが長いのでまとめない
-  expect(aiSchema(z.strictObject({ a: z.number(), b: z.number() })).$defs).toBeUndefined()
+  expect(aiSchema(z.strictObject({ a: z.number(), b: z.number() }), CATALOG).$defs).toBeUndefined()
 })
 
 test("アクションの引数の形に $schema の行が無い", () => {
@@ -38,6 +40,7 @@ test("引数が合わない断りは、合わない所の行と、合わなか�
       list: z.array(z.strictObject({ kind: z.enum(["a", "b"]) })),
       other: z.string(),
     }),
+    CATALOG,
   )
   const schema = z.strictObject({
     title: z.string().min(1),

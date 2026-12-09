@@ -56,7 +56,7 @@ function aiTables(of: Assembled) {
         description: a.aiDescription,
         ...(a.receives ? { receives: a.receives } : {}),
         ...(a.examples?.length ? { examples: a.examples } : {}), // 使い方の例として名指す作例（examples の表の id）
-        args: aiSchema(a.describeArgs?.(catalog) ?? a.args),
+        args: aiSchema(a.describeArgs?.(catalog) ?? a.args, catalog),
       })),
     pageTypes: [...catalog.pageTypes.values()].map(t => ({
       id: t.id,
@@ -85,7 +85,7 @@ function aiTables(of: Assembled) {
       kind: i.kind, // shape は置く形、connector は 2 つの形をつなぐもの
       title: en(i.title),
       size: i.kind === "shape" ? i.size : null,
-      props: aiSchema(i.props),
+      props: aiSchema(i.props, catalog),
     })),
     // 利用者の設定の項目（settings-set で変え、read_settings で読む）
     settings: [...catalog.userSettings.values()]
@@ -93,21 +93,21 @@ function aiTables(of: Assembled) {
       .map(d => ({
         id: d.id,
         title: en(d.title),
-        schema: aiSchema(settingSchema(catalog, d, "user")),
+        schema: aiSchema(settingSchema(catalog, d, "user"), catalog),
       })),
     // アノテーションの種類（read_book・read_page の annotations と view の awaiting の annotation は、この id）
     annotations: [...catalog.annotations.values()].map(a => ({
       id: a.id,
       title: en(a.title),
       description: a.aiDescription,
-      props: aiSchema(a.props),
+      props: aiSchema(a.props, catalog),
     })),
     // 対象の定義（レコードの種類。アクションの target はこの id のとき、perform の on は { record: レコードの id }（作るときは on を書かない））
     subjects: [...catalog.subjects.values()].filter(shownToAI).map(s => ({
       id: s.id,
       title: en(s.title),
       description: s.aiDescription + listSentence(s),
-      record: aiSchema(s.record),
+      record: aiSchema(s.record, catalog),
       // 一覧の既定の目次に載せない物（read_records の unlisted で include か only を付けると取れる）
       ...(s.aiListed ? { unlisted: s.aiListed.unlisted } : {}),
       // 索引キー（read_records の where に書ける名前と型。一覧の既定の並びを持つ種類だけが、索引キーで探す）
@@ -120,7 +120,7 @@ function aiTables(of: Assembled) {
       id: m.id,
       title: en(m.title),
       description: m.aiDescription,
-      props: aiSchema(m.props),
+      props: aiSchema(m.props, catalog),
     })),
     // システムフォルダ（read_folder の systemFolder は、この id）: 何を入れるフォルダか。物を置かせないフォルダは holdsNothing（その意味は actions の説明に 1 回だけ書く）
     systemFolders: [...catalog.systemFolders.values()].map(f => ({
@@ -146,7 +146,7 @@ function aiTables(of: Assembled) {
 // ページのタイプ type のページが受ける形（ページを足す・直すアクションの settings と fields。無い物は null）
 function pageTypeShapesForAI(catalog: CoreCatalog, type: string) {
   const shapes = pageTypeShapes(catalog, type)
-  const json = (s: z.ZodObject | null) => (s ? aiSchema(s) : null)
+  const json = (s: z.ZodObject | null) => (s ? aiSchema(s, catalog) : null)
   return {
     settings: json(shapes.settings),
     fields: { add: json(shapes.fields.add), update: json(shapes.fields.update) },
