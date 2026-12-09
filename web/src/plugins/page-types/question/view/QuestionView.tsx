@@ -345,7 +345,7 @@ function Asked({
         <ImageTextArea
           className={styles.write}
           aria-label={t("Other answer or note")}
-          placeholder={t("Other answer or note")}
+          placeholder={t("Other answer, note or clipboard image")}
           value={text}
           readOnly={open === NO_ANSWER_SHEET}
           onChange={e => setText(e.target.value)}
