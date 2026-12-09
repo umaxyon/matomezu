@@ -1,4 +1,4 @@
-// 線の点・吹き出しの尻尾の先と項目の変換（items/slide/slide.ts）: 項目から出した点を項目に戻すと、同じ物に戻る
+// 線の点・吹き出しの尾の先と項目の変換（items/slide/slide.ts）: 項目から出した点を項目に戻すと、同じ物に戻る
 import { expect, test } from "bun:test"
 import { fractionIn, pointsOnPaper } from "../../../../web/src/plugins/items/slide/rect"
 import {
@@ -44,7 +44,7 @@ test("点を動かしたときの項目は、点と一緒に角度を外す", ()
   })
 })
 
-test("吹き出しの尻尾の先はつまみの点で、動かしても枠は変えず、書ける範囲に収める", () => {
+test("吹き出しの尾の先はつまみの点で、動かしても枠は変えず、書ける範囲に収める", () => {
   const props = { text: "a" }
   expect(handlePointsOf(CALLOUT.id, props)).toEqual({ points: [CALLOUT_TAIL], reframes: false })
   expect(handlePointsOf(CALLOUT.id, { ...props, tail: { x: 2, y: 0.5 } }).points).toEqual([{ x: 2, y: 0.5 }])

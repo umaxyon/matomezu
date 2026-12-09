@@ -1,7 +1,13 @@
 import { expect, test } from "bun:test"
 import { textWidth } from "../../../../web/src/plugins/base"
-import { EMPTY_TEXT_WIDTH, TEXT_LINE_HEIGHT, textBoxInset } from "../../../../web/src/plugins/items/slide/slide"
-import { textFitSize, textFrameLines, wrapsIn } from "../../../../web/src/plugins/items/slide/text-fit"
+import {
+  EMPTY_TEXT_WIDTH,
+  TEXT_LINE_HEIGHT,
+  textBoxInset,
+  textFitSize,
+  textFrameLines,
+  wrapsIn,
+} from "../../../../web/src/plugins/items/slide/text-fit"
 
 const font = (size: number) => ({ size, weight: 400 as const })
 

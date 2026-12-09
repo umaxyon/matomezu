@@ -19,7 +19,6 @@ import {
   unionOf,
 } from "./rect"
 import {
-  DEFAULT_FONT_SIZE,
   FREE_LINE,
   handlePointsOf,
   linePropsOf,
@@ -30,6 +29,7 @@ import {
   squarable,
   writesText,
 } from "./slide"
+import { DEFAULT_FONT_SIZE } from "./text-fit"
 
 // 押しただけとみなす動き（紙の上の px）と、自由な線の点の間引きの間
 export const CLICK = 4
@@ -202,7 +202,7 @@ export type Drag =
       rect: Rect
       rotation: number
       points: readonly Point[] // 動かす前の点（枠の中の割合）
-      reframes: boolean // 点を動かすと枠を点に合わせ直す（線）。そうでなければ枠はそのまま（吹き出しの尻尾の先）
+      reframes: boolean // 点を動かすと枠を点に合わせ直す（線）。そうでなければ枠はそのまま（吹き出しの尾の先）
       min: number
     }
   | {

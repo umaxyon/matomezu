@@ -306,7 +306,7 @@ test("吹き出しは大きさを書かずに置けば、角丸の本体の余�
   expect((s.slide()[0] as { props: { fontSize: number } }).props.fontSize).toBe(40)
 })
 
-test("吹き出しの尻尾の先は割合で書き、書ける範囲の外は断る", () => {
+test("吹き出しの尾の先は割合で書き、書ける範囲の外は断る", () => {
   const s = setup()
   s.perform(SLIDE_PLACE.id, { item: CALLOUT, props: { text: "a" } }, { page: s.page })
   const placed = s.slide()[0] as { id: string }
@@ -318,7 +318,7 @@ test("吹き出しの尻尾の先は割合で書き、書ける範囲の外は�
   )
 })
 
-test("尻尾の先を紙に固定した吹き出しは、動かす・大きさを変える・回す・揃えるで先が紙の上に残り、固定しなければ本体に付いてくる", () => {
+test("尾の先を紙に固定した吹き出しは、動かす・大きさを変える・回す・揃えるで先が紙の上に残り、固定しなければ本体に付いてくる", () => {
   const s = setup()
   const on = { page: s.page }
   const tail = { x: 0.5, y: 2 }
@@ -353,7 +353,7 @@ test("尻尾の先を紙に固定した吹き出しは、動かす・大きさ�
   expect(tailOf(follows)).toEqual(tail)
 })
 
-test("尻尾の先の固定だけを変えても先は変わらず、ドラッグの途中の描き方も動かしたあとと同じ先になる", () => {
+test("尾の先の固定だけを変えても先は変わらず、ドラッグの途中の描き方も動かしたあとと同じ先になる", () => {
   const s = setup()
   const on = { page: s.page }
   s.perform(

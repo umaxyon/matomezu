@@ -2,20 +2,16 @@
 import { expect, test } from "bun:test"
 import {
   CALLOUT,
+  changedBox,
   ELLIPSE,
   FREE_LINE,
   RECTANGLE,
   STRAIGHT_LINE,
   TEXT_FRAME,
 } from "../../../../web/src/plugins/items/slide/slide"
-import {
-  changedBox,
-  commonFields,
-  fieldsOf,
-  showsGroupBar,
-} from "../../../../web/src/plugins/items/slide/view/StyleFields"
+import { commonFields, fieldsOf, showsGroupBar } from "../../../../web/src/plugins/items/slide/view/StyleFields"
 
-test("文字枠は文字色と箱（塗り・枠の色・枠の太さ・外形）、吹き出しは文字色と本体の塗り・枠の色・枠の太さ・外形と尻尾の先の固定、線は色・太さ・点線（矢印は直線だけ）、楕円と長方形は塗り・枠の色・枠の太さ。知らない種類は何も出さない", () => {
+test("文字枠は文字色と箱（塗り・枠の色・枠の太さ・外形）、吹き出しは文字色と本体の塗り・枠の色・枠の太さ・外形と尾の先の固定、線は色・太さ・点線（矢印は直線だけ）、楕円と長方形は塗り・枠の色・枠の太さ。知らない種類は何も出さない", () => {
   expect(fieldsOf(TEXT_FRAME.id)).toEqual(["text-color", "box-fill", "box-outline", "box-outline-width", "box-form"])
   expect(fieldsOf(CALLOUT.id)).toEqual(["text-color", "fill", "outline", "outline-width", "form", "tail-fixed"])
   expect(fieldsOf(FREE_LINE.id)).toEqual(["color", "width", "dashed"])

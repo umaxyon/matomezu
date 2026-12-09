@@ -17,7 +17,16 @@ import {
 } from "../../base"
 import { kit } from "./kit"
 import { fractionIn, pointsOnPaper } from "./rect"
-import { textFitSize } from "./text-fit"
+import {
+  DEFAULT_FONT_SIZE,
+  DEFAULT_STROKE_WIDTH,
+  EMPTY_TEXT_WIDTH,
+  NO_OUTLINE,
+  TEXT_LINE_HEIGHT,
+  type TextLook,
+  textBoxPad,
+  textFitSize,
+} from "./text-fit"
 
 // slide に置ける形・slide の上で回せる形のケイパビリティ
 export const ON_SLIDE = kit.name("on-slide")
@@ -44,11 +53,7 @@ const FRAME = {
 // 枠の中の点（枠の左上が 0, 0、右下が 1, 1）
 const PointSchema = z.strictObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) })
 
-// 字を書くアイテム（文字枠・吹き出し）の文字の大きさ（px）の既定
-export const DEFAULT_FONT_SIZE = 24
-
-// 線・楕円・長方形の枠の太さ（px）の既定と上限
-export const DEFAULT_STROKE_WIDTH = 1
+// 線・楕円・長方形の枠の太さ（px）の上限（既定は text-fit.ts の DEFAULT_STROKE_WIDTH）
 export const MAX_STROKE_WIDTH = 200
 
 // 線の項目（色・太さ・点線）
@@ -62,9 +67,6 @@ const STROKE = {
     .describe(`Line width in pixels. Without it, ${DEFAULT_STROKE_WIDTH}`),
   dash: z.enum(["solid", "dashed"]).optional().describe("Without it, solid"),
 }
-
-// 枠の色が「枠なし」を表す値（未設定は、文字色の枠）
-export const NO_OUTLINE = "none"
 
 // 塗り・枠の色・枠の太さ（楕円・長方形と、文字枠の箱）
 const FIGURE_PAINT = {
@@ -89,7 +91,7 @@ export type FigurePaint = Pick<z.output<typeof FigureProps>, keyof typeof FIGURE
 export const TEXT_BOX_FORMS = ["rect", "rounded"] as const satisfies readonly OutlineForm[]
 
 // 文字枠の箱: 字の周りの外形・塗り・枠。余白は外形と字の大きさで決まる（textBoxInset）
-export const TextBoxSchema = z.strictObject({
+const TextBoxSchema = z.strictObject({
   form: z
     .enum(TEXT_BOX_FORMS)
     .optional()
@@ -98,24 +100,18 @@ export const TextBoxSchema = z.strictObject({
 })
 export type TextBox = z.output<typeof TextBoxSchema>
 
-// 文字枠の、字の置き方を決める項目
-export interface TextLook {
-  fontSize?: number
-  box?: TextBox
+// 文字枠の箱 box を patch で変えた箱。箱が無ければ、塗りから作る箱は枠なしにする（塗っただけのカード）。
+// 塗りも枠も無く外形が長方形になれば、箱を外す（null）
+export function changedBox(box: TextBox | undefined, patch: Partial<Record<keyof TextBox, unknown>>): TextBox | null {
+  const start: Record<string, unknown> = box ? { ...box } : "fill" in patch ? { stroke: NO_OUTLINE } : {}
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === null) delete start[key]
+    else start[key] = value
+  }
+  const next = start as TextBox
+  const plain = next.fill === undefined && next.stroke === NO_OUTLINE && (next.form ?? "rect") === "rect"
+  return plain ? null : next
 }
-
-// 箱の余白と角丸の丸み（字の大きさに対する倍率）。角のつまみで文字枠を広げると字の大きさと一緒に広がる
-const BOX_PAD = 0.5
-
-// 箱の枠の太さ（枠を描かなければ 0）
-export const boxStrokeWidth = (box: TextBox): number =>
-  box.stroke === NO_OUTLINE ? 0 : (box.width ?? DEFAULT_STROKE_WIDTH)
-
-// 箱の余白（角丸の丸みも同じ）
-export const textBoxPad = (look: TextLook): number => (look.box ? (look.fontSize ?? DEFAULT_FONT_SIZE) * BOX_PAD : 0)
-
-// 字を置く所の、文字枠の端からの空き（箱が無ければ 0。箱は余白と枠の太さ）。描く・書く・寄せる・折り返しを測る所が使う
-export const textBoxInset = (look: TextLook): number => (look.box ? textBoxPad(look) + boxStrokeWidth(look.box) : 0)
 
 // 箱の輪郭（大きさ size の文字枠いっぱい）
 export const textBoxOutline = (look: TextLook & { box: TextBox }, size: Size): Outline =>
@@ -143,9 +139,9 @@ export const TextFrameProps = z.strictObject({
   ...FRAME,
 })
 
-// 吹き出しの尻尾の先（本体の枠に対する割合。枠の外も書ける）の既定: 本体の左下の少し外
+// 吹き出しの尾の先（本体の枠に対する割合。枠の外も書ける）の既定: 本体の左下の少し外
 export const CALLOUT_TAIL = { x: 0.15, y: 1.6 } as const
-// 尻尾の先を書ける範囲（割合）
+// 尾の先を書ける範囲（割合）
 const TAIL_MIN = -2
 const TAIL_MAX = 3
 
@@ -213,10 +209,6 @@ export function movedLineProps(kind: string, points: readonly FractionPoint[]): 
   return { ...linePropsOf(kind, points), rotation: null }
 }
 
-// 文字枠の行の高さ（文字の大きさに対する倍率）。文字枠の絵と書き換えの入力、置くときの大きさが同じ値を使う
-export const TEXT_LINE_HEIGHT = 1.3
-// 文字が空の文字枠の幅（px）: 1 文字より狭く、カーソルが 3 つ並ぶくらい。文字を打つと文字の幅に寄る
-export const EMPTY_TEXT_WIDTH = 12
 // 押しただけで置く文字枠の大きさ: 高さは文字 1 行分、幅は空の幅
 const TEXT_FRAME_SIZE = { w: EMPTY_TEXT_WIDTH, h: Math.ceil(DEFAULT_FONT_SIZE * TEXT_LINE_HEIGHT) } as const
 
@@ -265,7 +257,7 @@ export const TEXT_FRAME = kit.defineShape({
   ...textItemParts((props: z.output<typeof TextFrameProps>) => props),
 })
 
-// 吹き出し: 文字枠と同じ字に、外形のある本体と、本体の外へ伸ばす尻尾。アイテムの枠は本体だけ
+// 吹き出し: 文字枠と同じ字に、外形のある本体と、本体の外へ伸ばす尾。アイテムの枠は本体だけ
 export const CALLOUT = kit.defineShape({
   id: "slide-callout",
   kind: "shape",
@@ -346,12 +338,12 @@ export const RECTANGLE = kit.defineShape({
 
 export const SLIDE_ITEMS = [TEXT_FRAME, CALLOUT, FREE_LINE, STRAIGHT_LINE, ELLIPSE, RECTANGLE] as const
 
-// 吹き出しの尻尾の先（書いていなければ既定）
+// 吹き出しの尾の先（書いていなければ既定）
 const tailOf = (props: Readonly<Record<string, unknown>>): FractionPoint =>
   (props.tail as FractionPoint | undefined) ?? CALLOUT_TAIL
 
 // 字を書くアイテム（文字枠と吹き出し）の表。置いてすぐ字を打ち、ダブルクリックで書き換え、角のつまみで字の大きさも変わる。
-// look は字の置き方、tail は書き換えている間も描く尻尾の先（吹き出し）、title は書き換えの入力Form の名前
+// look は字の置き方、tail は書き換えている間も描く尾の先（吹き出し）、title は書き換えの入力Form の名前
 export interface TextItemRule {
   look(props: Readonly<Record<string, unknown>>): TextLook
   tail?(props: Readonly<Record<string, unknown>>): FractionPoint
@@ -371,7 +363,7 @@ export const textItemRuleOf = (kind: string): TextItemRule | typeof NOT_TEXT_ITE
 export const writesText = (kind: string): boolean => kind in TEXT_ITEM_RULES
 
 // 選んだときにつまみを出す項目の点（枠の中の割合）の表。moved は動かした点の項目。
-// reframes なら点を動かすと枠を点に合わせ直し（線）、そうでなければ枠はそのまま（吹き出しの尻尾の先）
+// reframes なら点を動かすと枠を点に合わせ直し（線）、そうでなければ枠はそのまま（吹き出しの尾の先）
 interface HandlePointRule {
   of(props: Readonly<Record<string, unknown>>): readonly FractionPoint[]
   moved(points: readonly FractionPoint[]): Record<string, unknown>
@@ -382,7 +374,7 @@ const lineHandles = (kind: string): HandlePointRule => ({
   moved: points => movedLineProps(kind, points),
   reframes: true,
 })
-// 尻尾の先は書ける範囲に収める
+// 尾の先は書ける範囲に収める
 const keepTail = (n: number) => Math.round(Math.min(Math.max(n, TAIL_MIN), TAIL_MAX) * 1000) / 1000
 const HANDLE_POINT_RULES: Readonly<Record<string, HandlePointRule>> = {
   [FREE_LINE.id]: lineHandles(FREE_LINE.id),
@@ -409,7 +401,7 @@ export interface PaperFrame {
   rotation: number
 }
 // 枠が変わったとき（動かす・大きさを変える・回す・字で大きさが変わる）に、同じ書き込みで直す項目の表（before・after は変わる前と後の項目）。
-// 吹き出しは、尻尾の先を紙に固定しているとき、先の紙の上の点を残す（書ける範囲に収める。同じ書き込みで先を書いたときは、書いたまま）
+// 吹き出しは、尾の先を紙に固定しているとき、先の紙の上の点を残す（書ける範囲に収める。同じ書き込みで先を書いたときは、書いたまま）
 type FrameFollowRule = (
   before: Readonly<Record<string, unknown>>,
   after: Readonly<Record<string, unknown>>,

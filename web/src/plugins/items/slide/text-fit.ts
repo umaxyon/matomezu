@@ -1,8 +1,37 @@
 // 文字枠の字を置く所と、文字枠を文字に寄せる大きさ: 幅と折り返しは base の文字計算（フォントのデータ。文字の装飾を読み、太字は太字の幅）で出し、ブラウザには測らせない。
-// 箱（box）のある文字枠は、字を枠の端から textBoxInset（slide.ts）だけ内側に置く
+// 箱（box）のある文字枠は、字を枠の端から textBoxInset だけ内側に置く
 
 import { parseRich, type RichLine, richWidth, wrapRich } from "../../base"
-import { DEFAULT_FONT_SIZE, EMPTY_TEXT_WIDTH, TEXT_LINE_HEIGHT, type TextLook, textBoxInset } from "./slide"
+import type { TextBox } from "./slide"
+
+// 字を書くアイテム（文字枠・吹き出し）の文字の大きさ（px）の既定
+export const DEFAULT_FONT_SIZE = 24
+// 線・楕円・長方形と箱の枠の太さ（px）の既定
+export const DEFAULT_STROKE_WIDTH = 1
+// 枠の色が「枠なし」を表す値（未設定は、文字色の枠）
+export const NO_OUTLINE = "none"
+// 文字枠の行の高さ（文字の大きさに対する倍率）。文字枠の絵と書き換えの入力、置くときの大きさが同じ値を使う
+export const TEXT_LINE_HEIGHT = 1.3
+// 文字が空の文字枠の幅（px）: 1 文字より狭く、カーソルが 3 つ並ぶくらい。文字を打つと文字の幅に寄る
+export const EMPTY_TEXT_WIDTH = 12
+
+// 文字枠の、字の置き方を決める項目
+export interface TextLook {
+  fontSize?: number
+  box?: TextBox
+}
+
+// 箱の余白と角丸の丸み（字の大きさに対する倍率）。角のつまみで文字枠を広げると字の大きさと一緒に広がる
+const BOX_PAD = 0.5
+
+// 箱の枠の太さ（枠を描かなければ 0）
+const boxStrokeWidth = (box: TextBox): number => (box.stroke === NO_OUTLINE ? 0 : (box.width ?? DEFAULT_STROKE_WIDTH))
+
+// 箱の余白（角丸の丸みも同じ）
+export const textBoxPad = (look: TextLook): number => (look.box ? (look.fontSize ?? DEFAULT_FONT_SIZE) * BOX_PAD : 0)
+
+// 字を置く所の、文字枠の端からの空き（箱が無ければ 0。箱は余白と枠の太さ）。描く・書く・寄せる・折り返しを測る所が使う
+export const textBoxInset = (look: TextLook): number => (look.box ? textBoxPad(look) + boxStrokeWidth(look.box) : 0)
 
 // 文字の右にカーソルの分だけ足す幅（px）
 const CARET = 2

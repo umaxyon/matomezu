@@ -37,7 +37,8 @@ import { withFrameFollowed } from "./frame-follow"
 import { kit } from "./kit"
 import { ORDERS } from "./order"
 import { drawnBoundsOf, scaledFontSize, sizedShapes, unionOf } from "./rect"
-import { DEFAULT_FONT_SIZE, writesText } from "./slide"
+import { writesText } from "./slide"
+import { DEFAULT_FONT_SIZE } from "./text-fit"
 
 const ON_SLIDE = { slides: true } as const
 
@@ -153,7 +154,7 @@ export const SLIDE_PLACE = kit.defineAction({
     // 拡大する形は、拡大した大きさ。拡大しない形は、置いた大きさ（base の placedSize。文字枠なら字に寄せた大きさ）
     const own = scale !== undefined ? size : placedSize(ctx.catalog, placed as unknown as PlacedShape)
     const whole = own === NO_SIZE ? def.size : own
-    const { scale: _scale, props, ...head } = placed
+    const { scale: _scale, w: _w, h: _h, props, ...head } = placed
     // フィールドの並びは id・x・y・item・w・h・scale・props
     const shape: Shape = writes
       ? placed

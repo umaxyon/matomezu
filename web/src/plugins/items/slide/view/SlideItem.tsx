@@ -16,16 +16,9 @@ import { kit } from "../kit"
 import { fittedRect, rotationOf } from "../rect"
 import { TextBoxShape } from "../SlideItemViews"
 import { SLIDE_TEXT_KEY_SCOPE } from "../scope"
-import {
-  DEFAULT_FONT_SIZE,
-  NOT_TEXT_ITEM,
-  TEXT_LINE_HEIGHT,
-  type TextItemRule,
-  textBoxInset,
-  textItemRuleOf,
-} from "../slide"
+import { NOT_TEXT_ITEM, type TextItemRule, textItemRuleOf } from "../slide"
 import face from "../TextFace.module.css"
-import { textFitSize, wrapsIn } from "../text-fit"
+import { DEFAULT_FONT_SIZE, TEXT_LINE_HEIGHT, textBoxInset, textFitSize, wrapsIn } from "../text-fit"
 import { SlideShapeContent, useSlideItemView } from "./item-view"
 import { SlideItemBox } from "./SlideItemBox"
 import styles from "./SlideLayer.module.css"
