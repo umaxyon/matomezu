@@ -1,13 +1,16 @@
 // スクリーン「用語提案」を描く: 帯（題・道具の切り替え・閉じる）の下に、左は確認待ちの語の一覧（古い順。同じ提案の語を、課題の題と全部採用のボタンの下にまとめる）、右は選んだ語（ProposalDetail.tsx）。確認待ちが無ければ、その旨と用語集を開くリンク（用語集が Off なら出さない）。
 // 選んだ語が決まって一覧から消えると、その場所に来た次の語を選ぶ（末尾だったら 1 つ前）。
-// そうして語が入れ替わった直後と、AI が相談に答えた直後は、右を押せなくする（二度押しの 2 回目で、次の語まで決めないため）
+// そうして語が入れ替わった直後と、AI が相談に答えた直後は、右を押せなくする（二度押しの 2 回目で、次の語まで決めないため）。
+// そのプロジェクトの未開封の用語提案郵便が在れば、見せている間に回答中にする（届いた郵便も）
 import { useEffect, useState } from "react"
 import { useActions, useAllowedOn, useMessages, useRecords, useScreen, useScreens } from "../../../../plugin-api/ui"
+import { MAIL } from "../../../base"
 import { ActionButton, EmojiText, IconButton, ToolSwitch, useShowBook } from "../../../base/ui"
 import { ADOPT_ALL_DIALOG } from "../dialogs"
 import { kit } from "../kit"
 import { consulting, TERM_PROPOSAL, type TermProposal, waitingItems, wordOf } from "../proposal"
-import { TERM_ADOPT, TERM_ADOPT_ALL, TERM_DECLINE } from "../proposal-actions"
+import { TERM_ADOPT, TERM_ADOPT_ALL, TERM_DECLINE, TERM_PROPOSALS_OPENED } from "../proposal-actions"
+import { unopenedMailsOf } from "../proposal-mail"
 import { TERM_PROPOSALS_SCREEN } from "../screen"
 import { ConsultingBand } from "./Consults"
 import { type DetailMode, ProposalDetail } from "./ProposalDetail"
@@ -33,9 +36,19 @@ function AdoptAllButton({ proposal, count, writing }: { proposal: TermProposal; 
   )
 }
 
+// プロジェクト project の未開封の用語提案郵便が在る間、回答中にする
+function useMarkOpened(project: string) {
+  const { perform } = useActions()
+  const unopened = unopenedMailsOf(useRecords(MAIL.id, { where: [] }), project).length > 0
+  useEffect(() => {
+    if (unopened) perform(TERM_PROPOSALS_OPENED.id, { project })
+  }, [unopened, project, perform])
+}
+
 export function ProposalsScreen() {
   const t = useMessages(kit)
   const { project } = useScreen(TERM_PROPOSALS_SCREEN).props
+  useMarkOpened(project)
   const { close } = useScreens()
   const { book, page } = useGlossaryPageOf(project)
   const shower = useShowBook()
