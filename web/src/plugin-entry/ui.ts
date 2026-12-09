@@ -3,6 +3,7 @@
 export * from "../plugin-api/ui"
 export {
   ActionButton,
+  AddArtDialog,
   AdminCrown,
   ALIGN_ICONS,
   ANNOTATION_ICON,
@@ -13,6 +14,9 @@ export {
   type AskedRef,
   AtCorner,
   AvatarView,
+  artIcon,
+  artUiOf,
+  artView,
   BirdFaceView,
   BirdWalk,
   BlocksView,
