@@ -16,7 +16,7 @@ import {
   SLIDE_RESIZE,
   SLIDE_UPDATE,
 } from "../../../../web/src/plugins/items/slide/actions"
-import { SLIDE_DROP, SLIDE_SET } from "../../../../web/src/plugins/items/slide/commands"
+import { SLIDE_DROP, SLIDE_RESHAPE, SLIDE_SET } from "../../../../web/src/plugins/items/slide/commands"
 import { shownShapes } from "../../../../web/src/plugins/items/slide/layer"
 import { calloutLook } from "../../../../web/src/plugins/items/slide/slide"
 import { textFitSize } from "../../../../web/src/plugins/items/slide/text-fit"
@@ -211,6 +211,25 @@ test("コマンド slide-set の each は、アイテムごとに違う項目を
   expect(slide().map(s => s.props.box)).toEqual([{ fill: "#ffffff" }, { fill: "#000000" }])
   store.actions.command("s1", "@matomezu/base:undo")
   expect(slide().map(s => s.props.box)).toEqual([undefined, undefined])
+})
+
+test("線の点と枠を slide-reshape で一緒に変えると、元に戻すは 1 回で点も枠も戻る", async () => {
+  const store = newStore({
+    books: [slideBook()],
+  })
+  type Line = { id: string; x: number; w: number; props: { to?: unknown } }
+  const slide = () => (pagesOf(store.state.getState().books.b1!)[0]!.slide ?? []) as unknown as Line[]
+  store.actions.perform(SLIDE_PLACE.id, { item: LINE, at: { x: 10, y: 10 }, props: {} }, { page: "p1" })
+  await Promise.resolve()
+  const placed = slide()[0]!
+  const to = { x: 1, y: 0.5 }
+  const rect = { x: placed.x, y: 10, w: placed.w * 2, h: 40 }
+  store.actions.command("s1", SLIDE_RESHAPE.id, { item: placed.id, rect, withContent: false, props: { to } })
+  await Promise.resolve()
+  expect(slide()[0]).toMatchObject({ w: placed.w * 2, props: { to } })
+  expect(store.state.getState().history.b1?.undo).toHaveLength(2) // 置いた段と、点と枠の段
+  store.actions.command("s1", "@matomezu/base:undo")
+  expect(slide()[0]).toEqual(placed)
 })
 
 test("ロック中のページでは、描画シェイプを動かせず消せない（土台が slide のアイテムの id を変化に入れる）", () => {

@@ -4,14 +4,11 @@
   flex-direction: column;
   gap: 10px;
 }
-/* スニペットの枠。［コピー］は、下のボタンと同じく、外観でなく紙のテーマの色で描く */
+/* スニペットの枠 */
 .snippet {
   padding: 10px 12px;
-  border: 1.5px solid var(--theme-accent);
+  border: 1.5px solid var(--skin-accent);
   border-radius: 10px;
-  --skin-text: var(--theme-text);
-  --skin-border: var(--question-line);
-  --skin-btn-hover: color-mix(in srgb, var(--theme-text) 8%, transparent);
 }
 .label {
   margin: 0 0 6px;
@@ -29,7 +26,7 @@
   min-width: 0;
   margin: 0;
   padding: 8px 10px;
-  border: 1px solid var(--question-line);
+  border: 1px solid var(--skin-border);
   border-radius: 6px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 13px;

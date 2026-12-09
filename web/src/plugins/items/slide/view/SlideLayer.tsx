@@ -303,9 +303,15 @@ function SlidePageView({
     } else if (d.kind === "point" && l?.points) {
       const shape = shapes.find(s => s.id === d.item)
       if (shape) {
-        // 点と枠は、同じ離した所で続けて変える（画面の履歴は 1 段）
-        set.run({ items: [d.item], props: movedHandleProps(shape.item, l.points) })
-        if (d.reframes) reshape.run({ item: d.item, rect: roundRect(l.rect), withContent: false })
+        // 点と枠は 1 つのコマンドで変える（画面の履歴は 1 段）。枠を合わせ直さない点（吹き出しの尾の先）は項目だけ
+        if (d.reframes)
+          reshape.run({
+            item: d.item,
+            rect: roundRect(l.rect),
+            withContent: false,
+            props: movedHandleProps(shape.item, l.points),
+          })
+        else set.run({ items: [d.item], props: movedHandleProps(shape.item, l.points) })
       }
     } else if (d.kind === "grip" && l)
       reshape.run({ item: d.item, rect: roundRect(l.rect), withContent: l.withContent === true })
@@ -401,9 +407,10 @@ function SlidePageView({
                       remove.run()
                       return
                     }
-                    // 書いた文字と、文字に合わせて広げた枠は、1 つの画面の履歴の段にする
-                    if (text !== (shapeProps(shape).text ?? "")) set.run({ items: [shape.id], props: { text } })
-                    if (grown) reshape.run({ item: shape.id, rect: roundRect(grown), withContent: false })
+                    // 書いた文字と、文字に合わせて広げた枠は、1 つのコマンドで変える（画面の履歴は 1 段）
+                    const props = text !== (shapeProps(shape).text ?? "") ? { text } : undefined
+                    if (grown) reshape.run({ item: shape.id, rect: roundRect(grown), withContent: false, props })
+                    else if (props) set.run({ items: [shape.id], props })
                   },
                 }}
               />
