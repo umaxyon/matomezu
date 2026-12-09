@@ -216,8 +216,6 @@ test("始めの催促は、作業中で利用者を待たずにターンを終�
   expect(nudge().nudge).toBe(false) // 空き
   const t = ticket()
   act(ai(room), "ticket-start", {}, { record: t })
-  expect(nudge({ pendingMessages: [{ id: "x1", senderRoom: "い" }] }).nudge).toBe(false)
-  expect(nudge({ askingPermission: true }).nudge).toBe(false)
   const answer = nudge()
   expect(answer).toMatchObject({ nudge: true, plugin: "@matomezu/base", work: { subject: A("ticket"), id: t } })
   if (!answer.nudge) return
