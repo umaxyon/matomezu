@@ -30,6 +30,8 @@ export interface ScreenDef<P extends z.ZodObject = z.ZodObject, Tt extends strin
   shownLibraryAppearances?(read: PluginStateRead): readonly string[]
   // ステージを並べないスクリーンで使う道具の組（ページのタイプの tools と同じ。置く道具（places）を名指す組は名指せない: E091）
   tools?: ToolSetId
+  // 道具を使わない所（ページを開いていないステージ・道具を使わないスクリーン）から開いたダイアログが、代わりに使う道具のスクリーン（tools のあるスクリーンだけ。窓に 1 つ開いている物）
+  dialogTools?: true
   // 道具を使えるかを問うレコード（種類と id）。道具が行うアクションのうち、アノテーションが対象の物はこのレコードのアノテーションとして問い、ほかはコントロールセンターで問う。
   // 答えが NO_RECORD なら、そのときは道具を使わない。TOOLS_ON_CONTROL_CENTER なら、道具を使い、どのアクションもコントロールセンターで問う。read は、聞かれたスクリーンの、持ち主のプラグイン状態を読む（shownLibraryAppearances と同じ）。props は、そのスクリーンを開いたときに渡された値。
   // 無ければ、いつも道具を使い、どのアクションもコントロールセンターで問う（tools の無いスクリーンには書けない: E092）

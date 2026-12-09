@@ -33,6 +33,12 @@
 .content {
   display: contents;
 }
+/* ダイアログのレイヤー（鳥の道具・スタンドなど）: 窓全体に重ね、スタンドがダイアログの外へはみ出せるようにする。押すのは中の物だけが受ける */
+.layers {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
 /* 高さを決めたダイアログ: 見出しの行はそのまま、中身だけスクロールする */
 .body[data-fixed="true"] {
   box-sizing: border-box;
