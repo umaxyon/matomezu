@@ -121,7 +121,8 @@ export function buildCoreCatalog(
   const ownTools = new Map(given.toolSets.map(set => [set.id, set.tools.length]))
   const problems = [...picked.problems, ...checkCoreCatalog(parts)]
   if (problems.length > 0) throw matomezuError(problem("E016", { count: problems.length }), problems)
-  const pageSchemas = new Map(parts.pageTypes.map(t => [t.id, buildPageSchema(parts, t)]))
+  const slideShapes: SlideShapes = new Map()
+  const pageSchemas = new Map(parts.pageTypes.map(t => [t.id, buildPageSchema(parts, t, slideShapes)]))
   if (pageSchemas.size === 0) return fail("E015")
   // 種類ごとの表（Object.fromEntries はフィールドの型を残さないので、種類ごとの定義の型を言い張る）
   const tables = Object.fromEntries(partsOf("core").map(k => [k, byId<{ id: string }>(parts[k])])) as unknown as Pick<
@@ -228,7 +229,7 @@ const outermostSettingsField = (parts: CoreCatalogParts): Record<string, z.ZodTy
 // タイプのページのデータの形: 土台のページのフィールド（type はそのタイプの id だけ）・タイプがページに足すフィールド（fields）・
 // タイプが選んだアイテムを置いた並び（items）・形だけの並び（slide）・設定の項目（settings。タイプが選んだページの項目だけ。
 // ステージエントリが持つ項目の値は、ブックかバインダの中のページは持てない）
-function buildPageSchema(parts: CoreCatalogParts, t: PageTypeDef): z.ZodObject {
+function buildPageSchema(parts: CoreCatalogParts, t: PageTypeDef, slideShapes: SlideShapes): z.ZodObject {
   const items = byId(parts.items)
   const allowed = t.items.allowed.flatMap(id => items.get(id) ?? [])
   // 機能台帳に無いアイテム（プラグインを外したなど）: id と item だけを確かめ、ほかのフィールドはそのまま残す
@@ -245,7 +246,7 @@ function buildPageSchema(parts: CoreCatalogParts, t: PageTypeDef): z.ZodObject {
     type: z.literal(t.id),
     ...t.fields,
     items: z.array(one ? z.union([z.discriminatedUnion("item", [one, ...more]), unknownItem]) : unknownItem).optional(),
-    ...slideField(t, items),
+    ...slideField(t, items, slideShapes),
     ...settingsField(parts, t.settings ?? []),
   })
 }
@@ -284,11 +285,22 @@ function buildBookSchema(parts: CoreCatalogParts, pageSchemas: ReadonlyMap<strin
 
 // ページの slide（形だけの並び）: タイプが選んだ形を置いた並び。選んでいなければフィールドを足さない。
 // 機能台帳に無いアイテム（プラグインを外したなど）は、items と同じく id と item だけを確かめて残す
-function slideField(t: PageTypeDef, items: ReadonlyMap<string, ItemDef>): Record<string, z.ZodType> {
+// slide に置いた形のデータの形を、アイテムの id と拡大率を持つかで引く表（ページのタイプをまたいで同じ形を使い回す。zod の形を作るのは重い）
+type SlideShapes = Map<string, z.ZodObject>
+
+function slideField(
+  t: PageTypeDef,
+  items: ReadonlyMap<string, ItemDef>,
+  slideShapes: SlideShapes,
+): Record<string, z.ZodType> {
   if (!t.slide) return {}
   const shapes = t.slide.allowed.flatMap(id => {
     const def = items.get(id)
-    return def?.kind === "shape" ? [slideShapeSchema(t, def)] : []
+    if (def?.kind !== "shape") return []
+    const key = `${id} ${t.slide?.scaled?.[id] !== undefined}`
+    const schema = slideShapes.get(key) ?? slideShapeSchema(t, def)
+    slideShapes.set(key, schema)
+    return [schema]
   })
   const unknown = z.looseObject({ id: z.string().min(1), item: z.string().refine(id => !items.has(id)) })
   const [one, ...more] = shapes
