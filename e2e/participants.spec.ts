@@ -476,7 +476,10 @@ test("ワークルームの枠の王冠は、押すと確かめてから管理�
   await pickFromMenu(page, "コントロールセンター")
   const panel = page.locator("[data-workroom-panel]")
   const crown = panel.getByRole("button", { name: "管理者" })
-  await page.locator("[data-workroom]", { hasText: "かきく" }).getByRole("button", { name: "かきく" }).click()
+  await page
+    .locator("[data-workroom]", { hasText: "かきく" })
+    .getByRole("button", { name: "かきく", exact: true })
+    .click()
   // やめるなら何も変わらない
   await crown.click()
   const move = page.getByRole("dialog", { name: "かきく を管理者にしますか（今の管理者: あいう）" })
