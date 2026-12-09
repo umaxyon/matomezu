@@ -12,7 +12,7 @@ import type { ControlCenterDef } from "./def/control-center"
 import type { EnumDef, EnumValueDef } from "./def/enum"
 import type { ItemDef } from "./def/item"
 import type { MailDef } from "./def/mail"
-import type { ItemPick, PageTypeDef } from "./def/page-type"
+import { type ItemPick, type PageTypeDef, slideScaledOf } from "./def/page-type"
 import type { PaperDef } from "./def/paper"
 import type { PermissionDef } from "./def/permission"
 import type { PresentationDef } from "./def/presentation"
@@ -314,7 +314,7 @@ function slideField(
   const shapes = t.slide.allowed.flatMap(id => {
     const def = items.get(id)
     if (def?.kind !== "shape") return []
-    const key = `${id} ${t.slide?.scaled?.[id] !== undefined}`
+    const key = `${id} ${slideScaledOf(t, id) !== undefined}`
     const schema = slideShapes.get(key) ?? slideShapeSchema(t, def)
     slideShapes.set(key, schema)
     return [schema]
