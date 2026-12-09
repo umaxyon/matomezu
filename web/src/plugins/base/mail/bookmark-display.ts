@@ -1,23 +1,36 @@
 import { paletteInk } from "../../../core/skin"
 import { birdColors } from "../birds/colors"
 import { BOOKMARK_TONES } from "../bookmarks/tones"
-import type { Participant } from "../participant"
+import type { Participant, Workroom } from "../participant"
 import { type Mail, MailSchema } from "./mail"
 
-// 郵便の送り手の鳥と配色: 送り手が今も参加している（退室していない）ときだけ
-export function mailSenderBird(mail: Mail, participants: readonly Participant[]) {
-  const parsed = MailSchema.shape.sender.safeParse(mail.sender)
-  const sender = parsed.success ? parsed.data : undefined
-  return sender && participants.some(p => p.id === sender.participant && p.state === "joined") ? sender : null
+// 郵便の送り手のワークルーム（送ったときに入っていた物）の今の鳥と配色（ワークルームが消えていれば無い）
+function senderRoomOf(mail: Mail, workrooms: readonly Workroom[]) {
+  const sender = MailSchema.shape.sender.safeParse(mail.sender).data
+  const room = sender && workrooms.find(r => r.id === sender.workroom)
+  return sender && room ? { participant: sender.participant, bird: room.bird, palette: room.palette } : null
 }
 
-// 1 通ごとのしおりは届いた時の色を使い、送り手が退室したら絵だけ封筒に替える
-export function mailBookmarksOf(unread: readonly Mail[], participants: readonly Participant[]) {
+// 郵便の送り手の鳥と配色: 送り手が今も参加している（退室していない）ときだけ、送り手のワークルームの今の物
+export function mailSenderBird(mail: Mail, participants: readonly Participant[], workrooms: readonly Workroom[]) {
+  const room = senderRoomOf(mail, workrooms)
+  return room && participants.some(p => p.id === room.participant && p.state === "joined")
+    ? { bird: room.bird, palette: room.palette }
+    : null
+}
+
+export type MailSenderBird = NonNullable<ReturnType<typeof mailSenderBird>>
+
+// 1 通ごとのしおりは送り手のワークルームの今の色を使い、送り手が退室したら絵だけ封筒に替える
+export function mailBookmarksOf(
+  unread: readonly Mail[],
+  participants: readonly Participant[],
+  workrooms: readonly Workroom[],
+) {
   return unread.map(mail => {
-    const parsed = MailSchema.shape.sender.safeParse(mail.sender)
-    const sender = parsed.success ? parsed.data : undefined
-    const bird = mailSenderBird(mail, participants)
-    const color = sender ? birdColors(sender.bird, sender.palette).flag : undefined
+    const room = senderRoomOf(mail, workrooms)
+    const bird = mailSenderBird(mail, participants, workrooms)
+    const color = room ? birdColors(room.bird, room.palette).flag : undefined
     return {
       mail,
       bird,

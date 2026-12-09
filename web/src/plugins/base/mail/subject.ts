@@ -78,7 +78,7 @@ export const MAIL = kit.defineSubject({
 // 郵便を 1 通足すアクションが読む物: 今ある郵便全部の、索引キーだけ（上限で消す古い郵便と、重ならない id を決めるのに使う。本文は読まない）
 export const READS_MAILBOX_KEYS = () => [{ subject: MAIL.id, where: [], keysOnly: true as const }]
 
-// 参加済みの AI から送るときは、送り手と鳥の配色をワークルームから引く
+// 参加済みの AI から送るときは、送り手をワークルームとそこに入っている参加者から引く
 export function readsMailSender(actor: Actor): readonly RecordRead[] {
   const mailbox = READS_MAILBOX_KEYS()
   const roomId = workroomOfActor(actor)
@@ -101,8 +101,7 @@ function senderMark(roomId: string, participants: readonly string[], record: unk
   const room = WORKROOM.record.safeParse(record)
   const participant = participants[0]
   if (!participant || participants.length !== 1 || !room.success) return undefined
-  const { bird, palette } = room.data
-  return { participant, workroom: roomId, bird, ...(palette ? { palette } : {}) }
+  return { participant, workroom: roomId }
 }
 
 // 行った者 actor の送り手の印を、読み口 read（MAIL_SENDER_SUBJECTS の種類を読める物）から引く
