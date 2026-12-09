@@ -258,7 +258,7 @@ test("用語提案郵便の［開く］で用語提案のスクリーンを開�
   await expect(page.getByRole("button", { name: /確認待ち/ })).toHaveCount(0)
 })
 
-test("「N 語を全部採用」は確認ダイアログを出し、書いている途中の語が在る間は押せず、採用できない語が在れば知らせて止め、断ったら残りを全部採用する。意味のバッククォートは等幅で見せる", async ({
+test("「N 語を全部採用」は確認ダイアログを出し、書いている途中の語が在る間は押せず、採用できない語が在れば知らせて止め、断ったら残りを全部採用する。意味のバッククォートは等幅で見せる。確認待ちが無くなったら「閉じる」で閉じる", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -294,8 +294,9 @@ test("「N 語を全部採用」は確認ダイアログを出し、書いてい
   await detail("乙語").getByRole("button", { name: "断る" }).click()
   await all(2).click()
   await asked.getByRole("button", { name: "採用する" }).click()
-  await expect(page.getByText("確認待ちはありません")).toBeVisible()
-  await page.getByRole("button", { name: "閉じる", exact: true }).click()
+  const none = page.getByText("確認待ちはありません")
+  await expect(none).toBeVisible()
+  await none.locator("..").getByRole("button", { name: "閉じる", exact: true }).click()
   await expect(page.getByRole("row").filter({ hasText: "甲語" }).locator("code")).toHaveText("read_page")
   await expect(page.getByRole("row").filter({ hasText: "丙語の意味" })).toBeVisible()
 })
