@@ -52,7 +52,18 @@ import { ZOOM_MS } from "../utils/useZoomMotion"
 import { useFrameShown } from "../window/maximize"
 import { type AnchorText, type HeldText, heldText, NO_CARET, NO_SPAN } from "./anchor-text"
 import styles from "./anchors.module.css"
-import { boxOfRange, type RangePlace, type RegionMeasure, rangeOfBox } from "./bird-range"
+import {
+  boxOfRange,
+  chainNamed,
+  chainUp,
+  holds,
+  innermost,
+  type RangePlace,
+  type RegionMeasure,
+  rangeOfBox,
+  type ScreenBox,
+} from "./bird-range"
+import { FLOATING_ATTR } from "./floating"
 import { glidePan } from "./glide-pan"
 import { inStandLayer } from "./layer"
 import { useClearRevealRequest, useRevealRequest } from "./reveal-request"
@@ -243,13 +254,7 @@ export function anchorOf(el: Element | null): string | undefined {
   return el?.closest(`[${ANCHOR_ATTR}]`)?.getAttribute(ANCHOR_ATTR) ?? undefined
 }
 
-// 画面の位置の四角
-export interface ScreenBox {
-  left: number
-  top: number
-  right: number
-  bottom: number
-}
+export type { ScreenBox }
 
 // ステージのビュー view の中で、四角 box に全部入った、アンカーの付いた物の id（入れ子なら一番外の物だけ）。
 // 物を囲む Revealable（中のスクロールなど）で隠れた所は入らない。スタンドのレイヤーの中と、四角で拾わない物（NOT_IN_BOX）は除く
@@ -335,40 +340,33 @@ export function measureRegion(el: Element, name: string): RegionMeasure {
   }
 }
 
-// 画面区画 inner から外へ、画面を名乗る区画までたどった並び（外から内。画面を名乗る区画に着かなければ undefined）
-export function regionChainOf(
-  held: readonly HeldRegion[],
-  inner: HeldRegion,
-): { about: ScreenAbout; chain: readonly HeldRegion[] } | undefined {
-  const chain: HeldRegion[] = []
-  for (let at: HeldRegion | undefined = inner; at; ) {
-    chain.unshift(at)
-    if (at.about) return { about: at.about, chain }
-    const up: Element | null | undefined = at.el.parentElement?.closest(`[${REGION_ATTR}]`)
-    at = up ? held.find(h => h.el === up) : undefined
+// 描いている画面区画に、すぐ外の区画を付けた物
+type HeldNode = HeldRegion & { parent?: HeldNode }
+function nodesOf(held: readonly HeldRegion[]): HeldNode[] {
+  const nodes: HeldNode[] = held.map(h => ({ ...h }))
+  for (const n of nodes) {
+    const up = n.el.parentElement?.closest(`[${REGION_ATTR}]`)
+    const parent = up ? nodes.find(o => o.el === up) : undefined
+    if (parent) n.parent = parent
   }
-  return undefined
+  return nodes
 }
 
 // ビュー view の中で四角 box を囲んだ所: box を丸ごと含む一番内の画面区画から外へ、画面を名乗る区画までの鳥レンジと、その画面（無ければ undefined）。
-// スタンドのレイヤーの中の区画と、view の中に浮いた窓（role が dialog か alertdialog の物。ダイアログの枠は除く）に掛かる四角は拾わない
+// スタンドのレイヤーの中の区画と、view の中に浮いた窓（FLOATING_WINDOW の印の物）に掛かる四角は拾わない
 export function screenRangeIn(
   view: Element,
   held: readonly HeldRegion[],
   box: ScreenBox,
 ): { about: ScreenAbout; range: RangePlace } | undefined {
-  const floating = [...view.querySelectorAll('[role="dialog"], [role="alertdialog"]')].filter(
-    el => !el.hasAttribute("data-dialog-frame"),
-  )
+  const floating = [...view.querySelectorAll(`[${FLOATING_ATTR}]`)]
   const overlaps = (r: DOMRect) => r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top
   if (floating.some(el => overlaps(el.getBoundingClientRect()))) return undefined
-  const holding = held.filter(h => {
-    if (!view.contains(h.el) || inStandLayer(h.el)) return false
-    const m = measureRegion(h.el, h.name)
-    return box.left >= m.left && box.top >= m.top && box.right <= m.left + m.width && box.bottom <= m.top + m.height
-  })
-  const inner = holding.find(h => !holding.some(o => o !== h && h.el.contains(o.el)))
-  const up = inner && regionChainOf(held, inner)
+  const holding = nodesOf(held).filter(
+    h => view.contains(h.el) && !inStandLayer(h.el) && holds(measureRegion(h.el, h.name), box),
+  )
+  const inner = innermost(holding)
+  const up = inner && chainUp(inner)
   if (!up) return undefined
   const range = rangeOfBox(
     box,
@@ -379,16 +377,7 @@ export function screenRangeIn(
 
 // 鳥レンジ range を描いた所: 名前の並びが regions と同じ区画の連なりが 1 つだけ描かれていれば、その一番内の区画の中の四角（無いか 2 つ以上なら undefined）
 function rangePlaceOf(anchors: Anchors, range: BirdRange): Place | undefined {
-  const held = anchors.regions()
-  const last = range.regions[range.regions.length - 1]
-  const found = held.flatMap(h => {
-    if (h.name !== last) return []
-    const up = regionChainOf(held, h)
-    return up && up.chain.length === range.regions.length && up.chain.every((c, i) => c.name === range.regions[i])
-      ? [up.chain]
-      : []
-  })
-  const chain = found.length === 1 ? found[0] : undefined
+  const chain = chainNamed(nodesOf(anchors.regions()), range.regions)
   if (!chain) return undefined
   const box = boxOfRange(
     range,
@@ -544,9 +533,11 @@ export function useAnchorShapeRef(): (id: string) => (el: Element | null) => voi
 export function useScreenRegionRef(name: string): RegionRef {
   return useDrawnAnchors()?.regionRef(name) ?? NO_REGION_REF
 }
-// 画面を名乗る一番外の画面区画の ref（about はスクリーンかダイアログの定義。name を渡さなければ about から作る。
-// 同じ画面を別の所（ほかのスクリーンの中など）に描くビューは、同じ name と about で名乗る。囲んだ所は、四角を含む一番内の、画面を名乗る区画までで持つ）
-export function useScreenRef(about: ScreenAbout, name: string = aboutKey(about)): RegionRef {
+// 画面を名乗る一番外の画面区画の ref（about はスクリーンかダイアログの定義）。区画の名前はデータに残り AI にも見えるので、版をまたいで変えない。
+// 名前の決まり: スクリーンやダイアログの枠が名乗るなら、渡さずに about から作る（screen:<id>・dialog:<id>）。ほかのスクリーンの中にも描くビュー（書庫・郵便箱）は、
+// kit.name で頭を付けたビューの名前を渡し、どこに描いても同じ名前と about で名乗る（枠と同じ名前にすると、道具を使うスクリーンの中で同じ名前の区画が入れ子になり、囲んだ所を描けない）。
+// 囲んだ所は、四角を含む一番内の、画面を名乗る区画までで持つ
+export function useScreenRootRegionRef(about: ScreenAbout, name: string = aboutKey(about)): RegionRef {
   return useDrawnAnchors()?.regionRef(name, about) ?? NO_REGION_REF
 }
 // 描いている所の画面区画（区画が変わると描き直す）

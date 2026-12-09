@@ -1,6 +1,13 @@
 // 鳥レンジと画面の四角の行き来: 四角を含む一番内の区画の中身に対する割合にし、今の区画の並びで画面の四角に戻す
 import { expect, test } from "bun:test"
-import { boxOfRange, type RegionMeasure, rangeOfBox } from "../../../web/src/plugins/base/stand/bird-range"
+import {
+  boxOfRange,
+  chainNamed,
+  chainUp,
+  innermost,
+  type RegionMeasure,
+  rangeOfBox,
+} from "../../../web/src/plugins/base/stand/bird-range"
 
 // 区画を測った値（中身はスクロールしていなければ見えている大きさ）
 const region = (name: string, left: number, top: number, width: number, height: number, more = {}): RegionMeasure => ({
@@ -54,4 +61,23 @@ test("戻すときにスクロールしていれば、中身と一緒に動い�
   expect(boxOfRange(range, [OUTER, { ...INNER, scrollTop: 50 }])).toEqual(box(120, 60, 220, 100))
   expect(boxOfRange(range, [OUTER])).toBeUndefined()
   expect(boxOfRange(range, [OUTER, { ...INNER, name: "a:other" }])).toBeUndefined()
+})
+
+// 描いている区画の木: 画面 a を名乗る区画の中に、中身の区画 rows
+type Node = { name: string; about?: { kind: "screen" | "dialog"; id: string }; parent?: Node }
+const screenA: Node = { name: "screen:a", about: { kind: "screen", id: "a" } }
+const rows: Node = { name: "x:rows", parent: screenA }
+
+test("一番内の区画から、画面を名乗る区画までたどる。名乗る区画に着かなければ無し", () => {
+  expect(innermost([screenA, rows])).toBe(rows)
+  expect(chainUp(rows)).toEqual({ about: { kind: "screen", id: "a" }, chain: [screenA, rows] })
+  expect(chainUp({ name: "x:loose" })).toBeUndefined()
+})
+
+test("同じ名前の並びが 1 つだけ描かれていれば、その連なり。2 つ描かれていれば無し", () => {
+  expect(chainNamed([screenA, rows], ["screen:a", "x:rows"])).toEqual([screenA, rows])
+  expect(chainNamed([screenA, rows], ["screen:a", "x:other"])).toBeUndefined()
+  const again: Node = { name: "screen:a", about: { kind: "screen", id: "a" } }
+  const rowsAgain: Node = { name: "x:rows", parent: again }
+  expect(chainNamed([screenA, rows, again, rowsAgain], ["screen:a", "x:rows"])).toBeUndefined()
 })

@@ -12,5 +12,6 @@ export {
   useAnchorTextRef,
   useStandAway,
 } from "./anchors"
+export { FLOATING_WINDOW } from "./floating"
 export { type Revealable, useRevealable } from "./revealable"
 export type { StandSide } from "./stand-place"

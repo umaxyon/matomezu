@@ -6,7 +6,7 @@ import type { OpenedScreen } from "../../../core/window"
 import { Slot } from "../../../ui/Slot"
 import { useInstance, useMatomezuState } from "../../../ui/store-context"
 import { CornersProvider } from "../corner-status/corner"
-import { AnchorsProvider, useScreenRef } from "../stand/anchors"
+import { AnchorsProvider, useScreenRootRegionRef } from "../stand/anchors"
 import { SCREEN_LAYERS } from "./slots"
 import styles from "./ToolScreenLayers.module.css"
 
@@ -45,7 +45,7 @@ export function useToolScreenAround(
 // （閉じたあとも描き続ける間は、名乗りを外す）
 function ToolScreenContent({ screen, children }: { screen: string; children: ReactNode }) {
   const def = useMatomezuState(s => s.window.screens.find(x => x.id === screen)?.def ?? "")
-  const screenRef = useScreenRef({ kind: "screen", id: def })
+  const screenRef = useScreenRootRegionRef({ kind: "screen", id: def })
   return (
     <div className={styles.content} ref={def === "" ? undefined : screenRef}>
       {children}

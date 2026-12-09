@@ -16,6 +16,7 @@ import {
 } from "react"
 import { useMessages } from "../../../ui/i18n"
 import { kit } from "../kit"
+import { FLOATING_WINDOW } from "../stand/floating"
 import { TextField } from "../text/TextField"
 import { onPressAnywhere } from "../utils/iframes"
 import styles from "./ColorPicker.module.css"
@@ -185,6 +186,7 @@ function Popup({
   return (
     <div
       ref={ref}
+      {...FLOATING_WINDOW}
       role="dialog"
       aria-label={t("Choose a color")}
       tabIndex={-1}

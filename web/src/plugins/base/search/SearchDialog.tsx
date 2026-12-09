@@ -18,6 +18,7 @@ import { useMatomezuState } from "../../../ui/store-context"
 import { useBook, useCoreCatalog, usePage, useStage } from "../../../ui/view-hooks"
 import { controlClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { FLOATING_WINDOW } from "../stand/floating"
 import { useRevealHere } from "../stand/reveal-request"
 import { TextField } from "../text/TextField"
 import { DRAG_START } from "../utils/drag"
@@ -128,6 +129,7 @@ function SearchDialog({ stage }: { stage: string }) {
 
   return (
     <div
+      {...FLOATING_WINDOW}
       role="dialog"
       aria-label={t("Search dialog")}
       className={styles.dialog}
