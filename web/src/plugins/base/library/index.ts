@@ -8,6 +8,7 @@ export {
   withBackyardBook,
 } from "./backyard-book"
 export { TICKETS_HISTORY } from "./backyards"
+export { CHOOSES_PAGE_CHECK } from "./choosing"
 export {
   LIBRARY_BOOK_NEW,
   LIBRARY_CHOOSE_PLACE,
@@ -72,6 +73,7 @@ export {
   NO_ROW_TITLE,
   NOT_TITLED,
   SHOWN_ROWS_CHECK,
+  SHOWN_ROWS_COMMANDS_CHECK,
   type ShownChildRow,
   type ShownRow,
   type ShownRowsDef,

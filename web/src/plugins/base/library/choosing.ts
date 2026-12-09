@@ -1,9 +1,12 @@
 // 書庫で選んでいる間: 参照エントリを置くために選ぶか、コマンドに渡すページを選ぶ（choosesPage を名乗ったコマンド）。選んでいる物が続けられるか・行の扱い・行を選んだときの物
 
 import { placeOf } from "../../../core/entries"
+import { type Problem, problem } from "../../../core/errors"
 import type { Folders } from "../../../core/folders"
 import { holdsNewReference, referableIn, referableTarget } from "../../../core/references"
 import type { ReferenceEntry } from "../../../core/schema/book"
+import { type Warning, warning } from "../../../core/warnings"
+import type { PluginsCheckDef } from "../../../store/plugin"
 import type { LibraryShown } from "./shown-rows"
 import { realOf } from "./workdesk-rows"
 
@@ -15,6 +18,24 @@ declare module "../../../core/catalog" {
     choosesPage?: { pageType: string; systemFolder: string }
   }
 }
+
+// choosesPage を書けるのはステージで呼ぶコマンドだけ（でなければ E339）。名指したタイプかシステムフォルダが機能台帳に無ければ warning（W040。
+// library-page-choose はそのコマンドを受けない）
+export const CHOOSES_PAGE_CHECK: PluginsCheckDef = (catalog, plugins) =>
+  plugins.flatMap(p =>
+    (p.commands ?? []).flatMap(c => {
+      const chooses = c.choosesPage
+      if (chooses === undefined) return []
+      if (c.from === "screen") return [problem("E339", { id: c.id }) as Problem | Warning]
+      const missing = [
+        ...(catalog.pageTypes.has(chooses.pageType) ? [] : [{ kind: "pageType", name: chooses.pageType }]),
+        ...(catalog.systemFolders.has(chooses.systemFolder)
+          ? []
+          : [{ kind: "systemFolder", name: chooses.systemFolder }]),
+      ]
+      return missing.map(m => warning("W040", p.id, { id: c.id, ...m }))
+    }),
+  )
 
 // 書庫で参照エントリを置くために選んでいる間の物: ブック book に置く参照エントリの指す先を選ぶ（referred。ページタブの＋の「参照…」から）か、of を指す参照エントリを置くブックを選ぶ（book。書庫の右クリックの「参照を置く…」から）
 // または、コマンドに渡すページを選ぶ（page。ステージ stage から呼んだコマンド command に、引数 args と選んだページの id chosen を渡す。選べるのはタイプ pageType のページ）
@@ -30,8 +51,8 @@ export interface ChoosingPage {
   args: Readonly<Record<string, unknown>>
 }
 
-// 選んだ物: 置く参照エントリの置き先と指す先か、コマンドに渡すページ
-export type Chosen = { book: string; of: ReferenceEntry["of"] } | { page: string }
+// 選んだ物: 置く参照エントリの置き先と指す先か、コマンドに渡すページ page と、それを選んでいた物 choosing
+export type Chosen = { book: string; of: ReferenceEntry["of"] } | { page: string; choosing: ChoosingPage }
 
 // ページ id のタイプを引く口（読めないページは undefined）
 export type TypeOf = (page: string) => string | undefined
@@ -71,7 +92,7 @@ export function chosenBy(
   const real = realOf(shown.desks, folders, id)
   const kind = placeOf(folders, real)?.ref.kind
   if (choosing.choose === "page")
-    return kind === "page" && typeOf(real) === choosing.pageType ? { page: real } : undefined
+    return kind === "page" && typeOf(real) === choosing.pageType ? { page: real, choosing } : undefined
   if (choosing.choose === "referred") {
     if (kind !== "page" && kind !== "binder") return undefined
     const of = { kind, id: real }
