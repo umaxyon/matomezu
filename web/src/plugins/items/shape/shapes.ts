@@ -4,6 +4,7 @@
 // 置くときは形ごとの追加のダイアログでキャプションと色を聞いてから置き、中身は 1 つの編集のダイアログで変える
 import { z } from "zod"
 import type { CoreCatalog, ItemPage, ShapeAddArgs, ShapeData, ShapeEditArgs } from "../../../plugin-api"
+import { SHOWN_KINDS } from "../../../plugin-api"
 import { AlignSchema, ColorSchema, pageContext, richText, type SettingReader, TEXT_LOOK } from "../../base"
 import { kit } from "./kit"
 import type { SHAPE_MESSAGES } from "./messages"
@@ -77,7 +78,12 @@ export function startTurned(catalog: CoreCatalog, page: ItemPage, item: string):
 }
 
 // 編集のダイアログ（どの形も同じ）
-export const SHAPE_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({ id: "shape-edit", edits: a => [a.item] })
+export const SHAPE_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({
+  id: "shape-edit",
+  title: "Edit shape",
+  content: a => ({ kind: SHOWN_KINDS.item, id: a.item, page: a.page }),
+  edits: a => [a.item],
+})
 
 // 形 1 つの定義と、その追加のダイアログ（置く形はダイアログで決まっているので、形ごとに 1 つ）
 function shape<const Id extends string, const Title extends keyof typeof SHAPE_MESSAGES & string>(
@@ -86,7 +92,11 @@ function shape<const Id extends string, const Title extends keyof typeof SHAPE_M
   title: Title,
   family?: keyof typeof SHAPE_MESSAGES & string, // 向きが逆の形の仲間の名前（base の familyTitle）
 ) {
-  const add = kit.defineDialogWith<ShapeAddArgs>()({ id: `${name}-add` })
+  const add = kit.defineDialogWith<ShapeAddArgs>()({
+    id: `${name}-add`,
+    title: "Add shape",
+    content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
+  })
   const rule = SHAPE_RULES[kind]
   const item = kit.defineShape({
     id: `shape-${name}`,
@@ -120,7 +130,11 @@ function turnable<const Id extends string, const Title extends keyof typeof SHAP
   title: Title,
 ) {
   const family = "Trapezoid"
-  const add = kit.defineDialogWith<ShapeAddArgs>()({ id: `${name}-add` })
+  const add = kit.defineDialogWith<ShapeAddArgs>()({
+    id: `${name}-add`,
+    title: "Add shape",
+    content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
+  })
   const rule = SHAPE_RULES[kind]
   // 回せる形（outline.ts の turned を持つ形）だけを渡す
   const turned = rule.turned as NonNullable<typeof rule.turned>
@@ -184,7 +198,11 @@ export const CIRCLE = shape("circle", "circle", "Circle")
 
 // 星形: 星の大きさは字で伸ばさず（角のつまみで変える）、字の大きさ captionSize は別に変える。字は切らず、星の外へはみ出して描く
 function star() {
-  const add = kit.defineDialogWith<ShapeAddArgs>()({ id: "star-add" })
+  const add = kit.defineDialogWith<ShapeAddArgs>()({
+    id: "star-add",
+    title: "Add shape",
+    content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
+  })
   const rule = SHAPE_RULES.star
   const item = kit.defineShape({
     id: "shape-star",
@@ -210,7 +228,11 @@ const STAR_MIN = { w: 24, h: 24 }
 // 番号の丸: 小さな丸に番号を 1 つ書く。幅と高さはいつも同じ（番号が切れない大きさまで、置いたときは字に合わせる）。
 // 字を書かずに置くと、同じ並びの番号の丸の、数字だけのキャプションの一番大きい数 + 1 を入れる（startProps。写しを貼るときは振り直さない）
 function numberCircle() {
-  const add = kit.defineDialogWith<ShapeAddArgs>()({ id: "number-circle-add" })
+  const add = kit.defineDialogWith<ShapeAddArgs>()({
+    id: "number-circle-add",
+    title: "Add shape",
+    content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
+  })
   const rule = SHAPE_RULES["number-circle"]
   const id = kit.name("shape-number-circle")
   const side = (caption: string) => placedWidth("number-circle", caption)

@@ -24,35 +24,7 @@ const SCALED_ITEMS = [
   "@matomezu/shape:shape-hexagon",
   "@matomezu/shape:shape-circle",
   "@matomezu/shape:shape-number-circle",
-  "@matomezu/art:shape-person",
-  "@matomezu/art:shape-db",
-  "@matomezu/art:shape-server",
-  "@matomezu/art:shape-pc",
-  "@matomezu/art:shape-factory",
-  "@matomezu/art:shape-document",
-  "@matomezu/art:shape-trash",
-  "@matomezu/art:shape-robot",
-  "@matomezu/art:shape-cat",
-  "@matomezu/art:shape-heart",
-  "@matomezu/art:shape-bulb",
-  "@matomezu/art:shape-dog",
-  "@matomezu/art:shape-forest",
-  "@matomezu/art:shape-house",
-  "@matomezu/art:shape-family",
-  "@matomezu/art:shape-key",
-  "@matomezu/art:shape-lock",
-  "@matomezu/art:shape-magnifier",
-  "@matomezu/art:shape-check",
-  "@matomezu/art:shape-clock",
-  "@matomezu/art:shape-gear",
-  "@matomezu/art:shape-star",
-  "@matomezu/art:shape-caution",
-  "@matomezu/art:shape-mail",
-  "@matomezu/art:shape-calendar",
-  "@matomezu/art:shape-flag",
-  "@matomezu/art:shape-dynamite",
-  "@matomezu/art:shape-trumpet",
-  "@matomezu/art:shape-footprints",
+  { capability: "@matomezu/base:art" }, // シェイプ（art の絵と、追加プラグインが base の部品で作った物。機能台帳の順）
 ] as const
 // 背景に置く形（ページの slide。背景編集モードで置く。ケイパビリティ on-slide を持つ形: 描画シェイプ・スクラップボックス・シェイプ・アート）
 const BACKGROUND_ITEMS = [
@@ -87,7 +59,7 @@ export const DRAWING = kit.definePageType({
   slide: {
     allowed: BACKGROUND_ITEMS,
     background: true,
-    scaled: Object.fromEntries(SCALED_ITEMS.map(id => [id, 1])),
+    scaled: { items: SCALED_ITEMS, scale: 1 },
   },
   actions: {}, // 使うアクションは、選んだアイテム・プレゼンテーション・ページについて来る
 

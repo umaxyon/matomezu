@@ -237,13 +237,9 @@ test("図のページも複製できる: 中の物の id を振り直し、線�
   const ends = (page: typeof copy) => page.items.flatMap(i => (i.from === undefined ? [] : [i.from, i.to]))
   expect(ends(copy).length).toBe(2)
   expect(ends(copy).every(id => id !== undefined && ids(copy).includes(id))).toBe(true)
-  // データの形（軸が表の列の id を指す）のあるページは、種類を添えて断る
+  // データの形（表はデータセットのページに持ち、それを指すだけ）のあるページも複製できる
   const data = place(line.next, "@matomezu/data:shape-data")
-  expect(run(data.next, "@matomezu/base:page-duplicate", { page: "p1" })).toMatchObject({
-    ok: false,
-    reason: "refused",
-    kind: "@matomezu/base:unrenewable-shape",
-  })
+  expect(run(data.next, "@matomezu/base:page-duplicate", { page: "p1" })).toMatchObject({ ok: true })
 })
 
 test("スライドのバインダの中は紙と向きがそろう: 足すページ・1 枚だけの変更は今の紙だけ、binder-update は全部のページに 1 回で付ける。別のバインダは別にそろう。タイプに無い紙の断りは選べる紙と向きを並べる", () => {

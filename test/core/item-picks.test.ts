@@ -1,16 +1,21 @@
-// タイプがアイテムをケイパビリティの印でも選ぶ（items.allowed・slide.allowed の { capability }）: 台帳アセンブルが、印の場所に、
+// タイプがアイテムをケイパビリティの印でも選ぶ（items.allowed・slide.allowed・slide.scaled の { capability }）: 台帳アセンブルが、印の場所に、
 // そのケイパビリティを持つ形を機能台帳の順で広げる（並べた物は二度入れない）。形でない物を選べば E069
 
 import { expect, test } from "bun:test"
 import type { PageTypeId } from "../../web/src/core/catalog"
 import { buildCoreCatalog, type CoreCatalogInput } from "../../web/src/core/core-catalog"
-import type { ItemDef } from "../../web/src/core/def/item"
+import type { ItemDef, ShapeItemDef } from "../../web/src/core/def/item"
 import type { ItemPick, PageTypeDef } from "../../web/src/core/def/page-type"
+import { slideShapeSchema } from "../../web/src/core/placed"
 import type { PageOf } from "../../web/src/core/schema/book"
 import { ARTS } from "../../web/src/plugins/items/art/art"
 import { ON_SLIDE_CHECK } from "../../web/src/plugins/items/slide/check"
+import { DIR as DIR_TYPE } from "../../web/src/plugins/page-types/dir/dir"
 import { DRAWING as DRAWING_TYPE } from "../../web/src/plugins/page-types/drawing/drawing"
-import { DRAWING, FLOWCHART } from "../lineup"
+import { FLOWCHART as FLOWCHART_TYPE } from "../../web/src/plugins/page-types/flowchart/flowchart"
+import { SLIDE_PAGE } from "../../web/src/plugins/page-types/slide-page/slide-page"
+import { TREE as TREE_TYPE } from "../../web/src/plugins/page-types/tree/tree"
+import { DIR, DRAWING, FLOWCHART, SLIDE, TREE } from "../lineup"
 import { BUILTIN_PARTS, CORE_CATALOG, pageTypeOf } from "../support"
 
 const ART = "@matomezu/base:art"
@@ -87,6 +92,63 @@ test("slide.allowed にも印を書け、広げた並びにケイパビリティ
     ]),
   )
   expect(ON_SLIDE_CHECK(marked).map(p => p.code)).toContain("E134")
+})
+
+// slide に置く、中身ごと拡大して描く形（基本シェイプと art の絵）と、その前に並ぶ描画シェイプ・スクラップボックス
+const BASIC_SHAPES = [
+  "rounded",
+  "diamond",
+  "parallelogram",
+  "parallelogram-reversed",
+  "trapezoid",
+  "trapezoid-reversed",
+  "hexagon",
+  "circle",
+].map(n => `@matomezu/shape:shape-${n}`)
+const SLIDE_SHAPES = ["text", "callout", "free-line", "line", "ellipse", "rectangle"].map(
+  n => `@matomezu/slide:slide-${n}`,
+)
+
+test("スライドと背景の slide.allowed と slide.scaled は、印で選ぶタイプも id で並べるタイプも、基本シェイプと art の絵を同じ順に並べる", () => {
+  const scaled = [...BASIC_SHAPES, ...ART_IDS]
+  const types = [
+    [SLIDE, SLIDE_PAGE, true],
+    [DRAWING, DRAWING_TYPE, true],
+    [FLOWCHART, FLOWCHART_TYPE, false],
+    [TREE, TREE_TYPE, false],
+    [DIR, DIR_TYPE, false],
+  ] as const
+  for (const [type, def, picks] of types) {
+    const written: readonly ItemPick[] = def.slide.scaled.items
+    expect(written.some(p => typeof p !== "string")).toBe(picks)
+    const slide = CORE_CATALOG.pageTypes.get(type)?.slide
+    expect(slide?.allowed).toEqual([...SLIDE_SHAPES, "@matomezu/scrap:shape-scrap-box", ...scaled])
+    expect(slide?.scaled?.items).toEqual(scaled)
+  }
+})
+
+test("slide.scaled の印は slide.allowed の中から選び、allowed の順にそろえる。外から足した絵は、印で選ぶ背景で拡大率を持つ", () => {
+  const cat = BUILTIN_PARTS.items.find(i => i.id === CAT) as ItemDef
+  const whale = { ...cat, id: "@ex/pictures:shape-whale" } as ItemDef // 追加プラグインのシェイプ（機能台帳の後ろ）
+  const items = [...BUILTIN_PARTS.items, whale]
+  // allowed を id で並べ、scaled に印を書いたタイプ: allowed に無い絵は選ばず、断らない
+  const listed = withDrawing(
+    { slide: { allowed: [CAT], background: true, scaled: { items: [{ capability: ART }], scale: 1 } } },
+    items,
+  )
+  expect(problemsOf(listed)).toEqual([])
+  expect(buildCoreCatalog(listed).pageTypes.get(DRAWING)?.slide?.scaled?.items).toEqual([CAT])
+  // id で書いた物が allowed に無ければ E433
+  const named = withDrawing(
+    { slide: { allowed: [CAT], background: true, scaled: { items: [whale.id], scale: 1 } } },
+    items,
+  )
+  expect(problemsOf(named)).toContain("E433")
+  // ビルトインの図面の背景: 外の絵も並び、置いた物は拡大率を持つ
+  const drawing = buildCoreCatalog(withDrawing({ slide: DRAWING_TYPE.slide }, items)).pageTypes.get(DRAWING)
+  expect(drawing?.slide?.scaled?.items.at(-1)).toBe(whale.id)
+  const placed = { id: "w", item: whale.id, x: 0, y: 0, w: 64, h: 80, scale: 1, props: {} }
+  expect(slideShapeSchema(drawing!, whale as ShapeItemDef).safeParse(placed).success).toBe(true)
 })
 
 test("印が形でないアイテムを選べば E069", () => {

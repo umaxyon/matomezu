@@ -38,6 +38,7 @@ export const PARTICIPANT_DIALOG_VIEWS = {
 
 export { AdminCrown, CrownIcon } from "./AdminCrown"
 export { BirdFaceView } from "./BirdFaceView"
+export { BirdPalettePicks } from "./BirdPalettePicks"
 export {
   useAdminBook,
   useAliveNow,

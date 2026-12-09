@@ -3,8 +3,8 @@ import { pagesOf } from "../../../web/src/core/book"
 import { shapesOf } from "../../../web/src/core/placed"
 import type { Book } from "../../../web/src/core/schema/book"
 import { GAP, planPlace, pushFrom, pushShrinking, type Rect } from "../../../web/src/plugins/base/place/push"
-import { captionWidthOf } from "../../../web/src/plugins/items/data/areas"
-import { DATA_MIN } from "../../../web/src/plugins/items/data/data"
+import { captionWidthOf } from "../../../web/src/plugins/page-types/data/chart/areas"
+import { DATA_MIN } from "../../../web/src/plugins/page-types/data/chart/data"
 import { type newStore, sizedStore } from "../../support"
 
 const PAPER = { w: 1123, h: 794 } // A4 横

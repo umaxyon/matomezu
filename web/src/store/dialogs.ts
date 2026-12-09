@@ -1,19 +1,23 @@
-// ダイアログ。定義は id と、開くときに渡す値の型だけを持ち、中身（ビュー）は ui が id に結ぶ（画面の無いインスタンスでも、コマンドがダイアログを開けるように）。
+// ダイアログ。定義は id と種類の名前（title）と、開くときに渡す値の型を持ち、中身（ビュー）は ui が id に結ぶ（画面の無いインスタンスでも、コマンドがダイアログを開けるように）。
 // 画面に出すダイアログは 1 つだけで、どれを出すかは id、どこから開いたかは stage、何について開いたかは args で決まる
 import type { DialogExtras, DialogId, DialogTable } from "../core/catalog"
+import type { MessageKey } from "../core/i18n/i18n"
 import type { ShownDraft } from "../core/shown-draft"
 import { NO_STAGE } from "../core/stage"
 
 declare const ARGS: unique symbol
 
-// A は開くときに渡す値の型（値を持たない印。渡さないダイアログは undefined）
-export interface DialogDef<A = undefined> extends DialogExtras<A> {
+// A は開くときに渡す値の型（値を持たない印。渡さないダイアログは undefined）。title はダイアログの種類の名前（開くときの値に依らない。鳥の道具の画面レコードの題名など）
+export interface DialogDef<A = undefined, Tt extends string = MessageKey> extends DialogExtras<A> {
   id: string
+  title: Tt
   readonly [ARGS]?: A
 }
 
 // 値を渡さないダイアログ
-export const defineDialog = <const Id extends string>(def: { id: Id } & DialogExtras): DialogDef & { id: Id } => def
+export const defineDialog = <const Id extends string>(
+  def: { id: Id; title: MessageKey } & DialogExtras,
+): DialogDef & { id: Id } => def
 
 export type DialogArgsOf<Id extends DialogId> = DialogTable[Id] extends DialogDef<infer A> ? A : never
 // ダイアログを開くときに渡す値の並び（値を渡さないダイアログには何も渡さない）

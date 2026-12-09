@@ -60,6 +60,9 @@ export function storyLabelIn(
   return storyLabel(project === "none" ? "" : (project.storyPrefix ?? ""), s.number)
 }
 
+// ストーリー story の、ストーリーの地図の右の詳細の id（詳細のアンカー。カードと同時に描くので、ストーリーそれ自身の id と分ける）
+export const storySideIdOf = (story: string) => `${story}:side`
+
 export const STORY = kit.defineSubject({
   id: "story",
   shownToVisitors: true,
@@ -67,8 +70,8 @@ export const STORY = kit.defineSubject({
   aiDescription:
     "A story: a group of tickets in a project, between the project and its tickets. It has the project's id, a number (counted for each project and never reused, 1 to 99; shown with the project's story prefix as two digits, such as S01), a name, a body (markdown: its aim and when it is done), a prompt (the user's instructions to AIs about its tickets, such as which tickets belong to it: follow it; only the user writes it), closed (no ticket can be put into a closed story; the tickets in it stay), due (the date it is due, YYYY-MM-DD, when it has one), pos (its card's cell on the story map of the project: a grid of 12 columns x 0-11 and 9 rows y 0-8, one card in a cell), links (the ids of the stories of the same project its arrows point to on the story map; arrows only show an order or a relation and stop nothing) and who made it and when. A ticket belongs to no story or to one story of its project (the story of the ticket). A story has no lanes of its own: its tickets are on the lanes of the project. A story is not completed by itself: count its tickets in the done lane (read_records for tickets with where project and story). The list shows each story's prompt when it has one. A closed story is left out of the list by default (the index key closed has a value only on closed stories, so give no closed in where to list the open ones): the list says how many it left out.",
   record: STORY_RECORD,
-  // 伝言などは、ストーリーそれ自身に付く
-  annotations: { anchors: s => [s.id] },
+  // 伝言などは、ストーリーそれ自身（地図のカード）と、ストーリーの地図の右の詳細に付く
+  annotations: { anchors: s => [s.id, storySideIdOf(s.id)] },
   refers: s => [{ subject: PROJECT.id, id: s.project }],
   // プロジェクトのストーリーを探す（チケットがストーリーを名前・番号で指すときの候補）。closed は閉じていれば 1（開いていれば値なし）
   keys: {

@@ -1,7 +1,7 @@
 // クエスチョンの直しの頼み: 答えている途中で、鳥の道具で問いの選択肢に問うた AI 宛ての伝言かマークを付けると、帯が出て答えられなくなる（押せる・押せないの細かい所は question-view.test.tsx）。
 // 問うた AI が頼みを読むと帯の文が「読みました」に変わり（まだ答えられない）、問いを直して直し終わったと告げるか、利用者が［頼むのをやめる］を押すと、答えられる形に戻る。選んでいた選択肢が直しで無くなれば、選び直すよう出す
 import { expect, joinedAiAuth, test } from "./fixtures"
-import { aiPerform, fullIds } from "./helpers/ai"
+import { aiPerform, fullIds, pageVersion } from "./helpers/ai"
 import { noteText, pointOut, tellStand, writeNote } from "./helpers/note"
 import { switchTool } from "./helpers/tool-picker"
 import { openFirstBook, stagesUrl } from "./helpers/url"
@@ -71,6 +71,7 @@ test("選択肢に伝言を付けると答えられなくなり、AI が読む�
         },
         { action: "@matomezu/base:answer-sheet-fixed", args: {}, on: { record: sheet } },
       ],
+      versions: { [pages[0]!]: await pageVersion(page, pages[0]!) },
     },
   })
   const fixed = await fixing.json()

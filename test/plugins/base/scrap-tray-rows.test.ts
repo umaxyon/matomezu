@@ -5,17 +5,18 @@ import type { CommandId } from "../../../web/src/core/catalog"
 import { withSystemFolders } from "../../../web/src/core/entries"
 import { type Folders, HOME_ID } from "../../../web/src/core/folders"
 import { BUILTIN } from "../../../web/src/plugins"
-import { SHOWN_ROWS_COMMANDS_CHECK } from "../../../web/src/plugins/base/library/folder-view"
 import { rowsIn } from "../../../web/src/plugins/base/library/library-rows"
 import { foundRowsOf } from "../../../web/src/plugins/base/library/search"
-import { SHOWN_ROWS_CHECK, shownRowsIn } from "../../../web/src/plugins/base/library/shown-row-defs"
+import {
+  SHOWN_ROWS_CHECK,
+  SHOWN_ROWS_COMMANDS_CHECK,
+  shownRowsIn,
+} from "../../../web/src/plugins/base/library/shown-row-defs"
 import { libraryShownOf } from "../../../web/src/plugins/base/library/shown-rows"
 import { NOT_UNFOLDABLE, treeRowsOf } from "../../../web/src/plugins/base/library/tree"
 import { SCRAP, SCRAP_TRAY } from "../../../web/src/plugins/base/scrap/scrap"
-import { BUILTIN_UI } from "../../../web/src/plugins/ui"
 import { isEnabled } from "../../../web/src/store/commands"
 import { worldOf } from "../../../web/src/store/world"
-import { assembleUi } from "../../../web/src/ui/plugin"
 import { CORE_CATALOG, NAMING, newStore, sequence } from "../../support"
 
 const CUT = "@matomezu/base:scrap-cut"
@@ -108,7 +109,7 @@ test("shownRows を名乗れるのは、物を置かせないシステムフォ�
 })
 
 test("shownRows が名指す開く・消すコマンドは、名乗ったプラグインのスクリーンから呼ぶコマンド（でなければ E145）で、開くコマンドはビジターに見せる物（でなければ E146）。名指さなければ確かめない", () => {
-  expect(SHOWN_ROWS_COMMANDS_CHECK(BUILTIN, assembleUi(BUILTIN_UI)).map(p => p.code)).toEqual([])
+  expect(SHOWN_ROWS_COMMANDS_CHECK(CORE_CATALOG, BUILTIN).map(p => p.code)).toEqual([])
   const named = (open?: string, remove?: string) => ({
     id: "t:f",
     holdsNothing: true,
@@ -125,7 +126,7 @@ test("shownRows が名指す開く・消すコマンドは、名乗ったプラ�
     systemFolders: [folder],
   })
   const check = (folder: ReturnType<typeof named>) =>
-    SHOWN_ROWS_COMMANDS_CHECK([plugin(folder)] as never, assembleUi(BUILTIN_UI)).map(p => [p.code, p.params])
+    SHOWN_ROWS_COMMANDS_CHECK(CORE_CATALOG, [plugin(folder)] as never).map(p => [p.code, p.params])
   expect(check(named("t:look", "t:hidden"))).toEqual([])
   // スクリーンで呼ばれたときの定義（onScreen）を持つステージのコマンドも、スクリーンから呼ぶコマンドとして数える
   expect(check(named("t:both"))).toEqual([])

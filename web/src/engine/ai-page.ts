@@ -11,6 +11,7 @@ import {
   aiColorsOfPage,
   aiColorsWithin,
   aiDrawnOfPage,
+  aiDrawnPropsOfPage,
   aiPlacedOf,
   aiPlacedOfPage,
   aiTruncatedOfPage,
@@ -22,7 +23,7 @@ import {
   withFieldsOutlined,
 } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
-import { hostSourceOrEmpty } from "./records"
+import { hostPageLook, hostSourceOrEmpty } from "./records"
 
 // engine.ts の matomezuAiPlaced の中身
 export function placedForAi(of: Assembled, book: string): string {
@@ -34,7 +35,7 @@ export function placedForAi(of: Assembled, book: string): string {
   return JSON.stringify(Object.fromEntries(placed))
 }
 
-// engine.ts の matomezuAiPageLook の中身: read_page の答えに足す、ページ 1 枚の描いた位置と大きさ（placed）・文字が全部は出ない物（truncated）・描いた色（colors）。
+// engine.ts の matomezuAiPageLook の中身: read_page の答えに足す、ページ 1 枚の描いた位置と大きさ（placed）・文字が全部は出ない物（truncated）・描いた色（colors）・データと違って描いた項目（drawnProps）。
 // settings は利用者の設定（JSON。空の文字なら既定）で、文字の色の上書きを読む。within は物を指したときの id の並び（JSON。空の文字ならページの全部）。
 // 読めないページか、プレゼンテーションが答えないときは、その物を添えない（どれも答えなければ空のオブジェクト）
 export function pageLookForAi(of: Assembled, page: string, settings: string, within: string): string {
@@ -46,11 +47,14 @@ export function pageLookForAi(of: Assembled, page: string, settings: string, wit
   const restored = restoreSettings(settings === "" ? {} : JSON.parse(settings))
   const placed = aiPlacedOfPage(catalog, read)
   const truncated = aiTruncatedOfPage(catalog, read)
-  const colors = aiColorsOfPage(catalog, read, id => userSetting(catalog, restored, id))
+  const look = hostPageLook(catalog)
+  const colors = aiColorsOfPage(catalog, read, id => userSetting(catalog, restored, id), look)
+  const drawnProps = aiDrawnPropsOfPage(catalog, read, look).filter(d => keep(d.id))
   return JSON.stringify({
     ...(placed === NO_AI_PLACED ? {} : { placed: placed.filter(p => keep(p.id)) }),
     ...(truncated === NO_AI_TRUNCATED ? {} : { truncated: truncated.filter(t => keep(t.id)) }),
     ...(colors === NO_AI_COLORS ? {} : { colors: ids === undefined ? colors : aiColorsWithin(read, colors, keep) }),
+    ...(drawnProps.length === 0 ? {} : { drawnProps }),
   })
 }
 

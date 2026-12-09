@@ -1,8 +1,9 @@
 // 絵文字: 紙の上の文字の絵文字は、選んだ絵文字セット（既定 Noto）の絵を 1em の箱に描く。字は箱の中にそのまま残る
 import { expect, type Page, test } from "./fixtures"
-import { cellAt, setColumns, typeCells } from "./helpers/data-grid"
+import { addDataset, dataDialog, pointChart } from "./helpers/data-grid"
 import { pickFooterMenuTool } from "./helpers/footer-menu"
 import { addList, addRow } from "./helpers/list"
+import { openNewBookDialog } from "./helpers/new-book"
 import { addBox, items } from "./helpers/paper"
 import { openGeneral } from "./helpers/settings"
 import { rightSidePanel } from "./helpers/side-panel"
@@ -32,16 +33,24 @@ test("グラフの項目の名前の絵文字は、透明に残した字の所�
   const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
   await page.mouse.click(paper.x + 120, paper.y + 120)
   const data = items(page).filter({ has: page.locator("[data-empty]") })
-  await data.dblclick()
-  const dialog = page.getByRole("dialog", { name: "データの編集" })
-  await setColumns(page, dialog, [
-    ["花", "text"],
-    ["数", "number"],
-  ])
-  await typeCells(page, dialog, [
-    ["桜 🌸", "3"],
-    ["梅", "5"],
-  ])
+  await expect(data).toHaveCount(1)
+  const chart = page.locator(`[data-item="${await data.getAttribute("data-item")}"]`)
+  const flowers = await addDataset(
+    page,
+    "花",
+    [
+      { name: "花", type: "text" },
+      { name: "数", type: "number" },
+    ],
+    [
+      ["桜 🌸", 3],
+      ["梅", 5],
+    ],
+  )
+  await pointChart(page, chart, flowers)
+  await expect(chart.locator("td").first()).toHaveText("桜 🌸")
+  await chart.dblclick()
+  const dialog = dataDialog(page)
   await dialog.getByLabel("見た目").selectOption("bar")
   await dialog.getByRole("button", { name: "確定" }).click()
   const categories = page.getByRole("img", { name: "棒グラフ" }).locator("[data-categories]")
@@ -169,24 +178,19 @@ test("1 行の入力Form の絵文字のボタンは右の端の少し内側の�
   page,
 }) => {
   await openFirstBook(page)
-  await pickFooterMenuTool(page, "データ")
-  const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
-  await page.mouse.click(paper.x + 120, paper.y + 120)
-  await items(page)
-    .filter({ has: page.locator("[data-empty]") })
-    .dblclick()
-  const dialog = page.getByRole("dialog", { name: "データの編集" })
-  await setColumns(page, dialog, [["花", "text"]])
+  await pickFromMenu(page, "画面を分割")
+  const dialog = await openNewBookDialog(page)
   // translate のあるダイアログ（窓に固定して置く物は、そのダイアログを基準に置かれる）
   await dialog.evaluate(d => {
     ;(d as HTMLElement).style.translate = "60px 30px"
   })
-  // 格子のセルに F2 で入った入力Form（ダイアログの中の最後の入力Form）
-  await cellAt(dialog, 0, 0).click()
-  await page.keyboard.press("F2")
-  const field = dialog.getByLabel("データのセル")
-  // 入力Form の補助のボタンの並びはダイアログの最後に置く（前のは装飾の帯の絵文字のボタン）
+  // ブックの名前の 1 行の入力Form（開いたときに焦点が入っているので、一度外して入り直し、translate を足した後で補助のボタンを出す）
+  const field = dialog.getByLabel("ブックの名前")
   const button = dialog.getByRole("button", { name: "絵文字", exact: true }).last()
+  await field.blur()
+  await expect(button).toHaveCount(0)
+  await field.click()
+  // 入力Form の補助のボタンの並びはダイアログの最後に置く
   const sits = async () => {
     const f = (await field.boundingBox())!
     const b = (await button.boundingBox())!

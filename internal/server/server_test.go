@@ -455,7 +455,7 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 		t.Fatalf("book = %s", read)
 	}
 	place := `{"action":"@matomezu/paper:item-place","args":{"item":"ex2:diamond","at":{"x":40,"y":40},"props":{"caption":"D"},"crowd":"push"},"on":{"page":"` + book.Book.Pages[0].ID + `"}}`
-	if got := perform(place); !strings.Contains(got, `"ok":true`) {
+	if got := perform(readFirst(t, s.URL, place, ai)); !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("place = %s", got)
 	}
 	next(t, screen) // changed
@@ -471,7 +471,7 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 	if c := entries("ex2:diamond"); !strings.Contains(c, `"w":123`) || strings.Count(c, `"id":"ex2:diamond"`) != 1 {
 		t.Fatalf("catalog after replacing = %s", c)
 	}
-	if got := perform(place); !strings.Contains(got, `"ok":true`) {
+	if got := perform(readFirst(t, s.URL, place, ai)); !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("place after replacing = %s", got)
 	}
 	next(t, screen) // changed
@@ -498,7 +498,7 @@ func TestAddsReplacesAndRemovesPluginsWhileRunning(t *testing.T) {
 	if _, body := send(t, "GET", s.URL+"/api/data", "", nil); !strings.Contains(body, `"failed":{}`) {
 		t.Fatalf("data after the fixed plugin = %s", body)
 	}
-	if got := perform(place); !strings.Contains(got, `"ok":true`) {
+	if got := perform(readFirst(t, s.URL, place, ai)); !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("place after the fixed plugin = %s", got)
 	}
 	next(t, screen) // changed
@@ -1624,17 +1624,17 @@ func TestAICannotChangeWhatTheUserIsEditing(t *testing.T) {
 	next(t, b)
 	send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":`+window+`,"focused":true,"seq":1}`, nil)
 	send(t, "POST", s.URL+"/api/view", `{"client":"c2","view":`+window+`,"editLocks":{"b1":["`+k1+`"]},"seq":1}`, nil)
-	if _, got := send(t, "POST", s.URL+"/api/ai/perform", renameBox(k1, k1b, "AI"), writerAI(t, s.URL)); got != `{"ok":false,"reason":"being-edited"}` {
+	if _, got := aiWrite(t, s.URL, renameBox(k1, k1b, "AI")); got != `{"ok":false,"reason":"being-edited"}` {
 		t.Fatalf("ai update of a locked thing = %s", got)
 	}
 	remove := `{"action":"@matomezu/paper:item-remove","args":{"items":["` + k1 + `"]},"on":{"page":"p1"}}`
-	if _, got := send(t, "POST", s.URL+"/api/ai/perform", remove, writerAI(t, s.URL)); got != `{"ok":false,"reason":"being-edited"}` {
+	if _, got := aiWrite(t, s.URL, remove); got != `{"ok":false,"reason":"being-edited"}` {
 		t.Fatalf("ai remove of a locked thing = %s", got)
 	}
 	if _, got := send(t, "GET", s.URL+"/api/ai/books/b1", "", ai); !strings.Contains(got, `"text":"一"`) {
 		t.Fatalf("the locked thing changed: %s", got)
 	}
-	if _, got := send(t, "POST", s.URL+"/api/ai/perform", renameBox(k2, k2b, "AI"), writerAI(t, s.URL)); !strings.HasPrefix(got, `{"ok":true`) {
+	if _, got := aiWrite(t, s.URL, renameBox(k2, k2b, "AI")); !strings.HasPrefix(got, `{"ok":true`) {
 		t.Fatalf("ai update of another thing = %s", got)
 	}
 	user := strings.TrimSuffix(renameBox(k1, k1b, "人"), "}") + `,"lang":"ja","client":"c1","seq":1}`
@@ -1643,11 +1643,11 @@ func TestAICannotChangeWhatTheUserIsEditing(t *testing.T) {
 	}
 	// 古い番号の知らせでは編集ロックは変わらない。新しい番号で外せば通る
 	send(t, "POST", s.URL+"/api/view", `{"client":"c2","view":`+window+`,"seq":1}`, nil)
-	if _, got := send(t, "POST", s.URL+"/api/ai/perform", renameBox(k1, k1b, "AI"), writerAI(t, s.URL)); got != `{"ok":false,"reason":"being-edited"}` {
+	if _, got := aiWrite(t, s.URL, renameBox(k1, k1b, "AI")); got != `{"ok":false,"reason":"being-edited"}` {
 		t.Fatalf("ai update after a stale view = %s", got)
 	}
 	send(t, "POST", s.URL+"/api/view", `{"client":"c2","view":`+window+`,"seq":2}`, nil)
-	if _, got := send(t, "POST", s.URL+"/api/ai/perform", renameBox(k1, k1b, "AI"), writerAI(t, s.URL)); !strings.HasPrefix(got, `{"ok":true`) {
+	if _, got := aiWrite(t, s.URL, renameBox(k1, k1b, "AI")); !strings.HasPrefix(got, `{"ok":true`) {
 		t.Fatalf("ai update after unlocking = %s", got)
 	}
 }
@@ -1669,13 +1669,13 @@ func TestEditLocksGoWithTheWindow(t *testing.T) {
 	}
 	send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":`+window+`,"editLocks":{"b1":["`+k1+`"]},"seq":1}`, nil)
 	remove := `{"action":"@matomezu/paper:item-remove","args":{"items":["` + k1 + `"]},"on":{"page":"p1"}}`
-	if _, got := send(t, "POST", s.URL+"/api/ai/perform", remove, writerAI(t, s.URL)); got != `{"ok":false,"reason":"being-edited"}` {
+	if _, got := aiWrite(t, s.URL, remove); got != `{"ok":false,"reason":"being-edited"}` {
 		t.Fatalf("ai remove while locked = %s", got)
 	}
 	res.Body.Close()
 	deadline := time.Now().Add(3 * time.Second)
 	for {
-		_, got := send(t, "POST", s.URL+"/api/ai/perform", remove, writerAI(t, s.URL))
+		_, got := aiWrite(t, s.URL, remove)
 		if strings.HasPrefix(got, `{"ok":true`) {
 			break
 		}
@@ -1692,6 +1692,52 @@ func placeBox(t *testing.T, url string, x int, text string) (string, string) {
 	box := resultField(t, url, fmt.Sprintf(`{"action":"@matomezu/paper:item-place","args":{"item":"@matomezu/box:shape-nest-box","at":{"x":%d,"y":10}},"on":{"page":"p1"}}`, x), "item")
 	block := resultField(t, url, fmt.Sprintf(`{"action":"@matomezu/box:block-add","args":{"box":%q,"props":{"text":%q}},"on":{"page":"p1"}}`, box, text), "block")
 	return box, block
+}
+
+// aiWrite は、参加した AI として、宛先のページを読んでから（readFirst）頼み req を行った答え
+func aiWrite(t *testing.T, url, req string) (int, string) {
+	t.Helper()
+	header := writerAI(t, url)
+	return send(t, "POST", url+"/api/ai/perform", readFirst(t, url, req, header), header)
+}
+
+// readFirst は、AI の頼み req に、宛先のページ（on.page）を AI の口で読んだ版を versions で添えた頼み（AI が読んでから書くのと同じ。宛先のページが無ければ req のまま）
+func readFirst(t *testing.T, url, req string, header map[string]string) string {
+	t.Helper()
+	var body map[string]any
+	if json.Unmarshal([]byte(req), &body) != nil {
+		t.Fatalf("request %s", req)
+	}
+	ons := []any{body["on"]}
+	if list, ok := body["actions"].([]any); ok {
+		for _, a := range list {
+			if one, ok := a.(map[string]any); ok {
+				ons = append(ons, one["on"])
+			}
+		}
+	}
+	versions := map[string]any{}
+	for _, on := range ons {
+		target, _ := on.(map[string]any)
+		page, _ := target["page"].(string)
+		if page == "" {
+			continue
+		}
+		_, got := send(t, "GET", url+"/api/ai/pages/"+page, "", header)
+		var read struct {
+			Version *int64 `json:"version"`
+		}
+		if json.Unmarshal([]byte(got), &read) != nil || read.Version == nil {
+			t.Fatalf("read %s = %s", page, got)
+		}
+		versions[page] = *read.Version
+	}
+	if len(versions) == 0 {
+		return req
+	}
+	body["versions"] = versions
+	b, _ := json.Marshal(body)
+	return string(b)
 }
 
 // renameBox は、箱 box のブロック block の文字を text にするアクション（on はページ p1）
@@ -1717,14 +1763,14 @@ func TestEditLocksSeeOnlyTheLockedThing(t *testing.T) {
 	update := func(r string) string {
 		return `{"action":"@matomezu/list:row-update","args":{"list":"` + list + `","row":"` + r + `","props":{"caption":"AI"}},"on":{"page":"p1"}}`
 	}
-	if _, got := send(t, "POST", s.URL+"/api/ai/perform", update(r1), writerAI(t, s.URL)); got != `{"ok":false,"reason":"being-edited"}` {
+	if _, got := aiWrite(t, s.URL, update(r1)); got != `{"ok":false,"reason":"being-edited"}` {
 		t.Fatalf("ai update of the locked row = %s", got)
 	}
-	if _, got := send(t, "POST", s.URL+"/api/ai/perform", update(r2), writerAI(t, s.URL)); !strings.HasPrefix(got, `{"ok":true`) {
+	if _, got := aiWrite(t, s.URL, update(r2)); !strings.HasPrefix(got, `{"ok":true`) {
 		t.Fatalf("ai update of a sibling row = %s", got)
 	}
 	caption := `{"action":"@matomezu/paper:item-update","args":{"item":"` + list + `","props":{"caption":"AI"}},"on":{"page":"p1"}}`
-	if _, got := send(t, "POST", s.URL+"/api/ai/perform", caption, writerAI(t, s.URL)); !strings.HasPrefix(got, `{"ok":true`) {
+	if _, got := aiWrite(t, s.URL, caption); !strings.HasPrefix(got, `{"ok":true`) {
 		t.Fatalf("ai update of the list's caption = %s", got)
 	}
 }
@@ -1741,7 +1787,7 @@ func TestEditLocksIgnoreDefaultsFilledOnRead(t *testing.T) {
 	next(t, a)
 	send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":`+window+`,"editLocks":{"b1":["k1"]},"seq":1}`, nil)
 	update := renameBox("k2", "k2-b0", "AI")
-	if _, got := send(t, "POST", s.URL+"/api/ai/perform", update, writerAI(t, s.URL)); !strings.HasPrefix(got, `{"ok":true`) {
+	if _, got := aiWrite(t, s.URL, update); !strings.HasPrefix(got, `{"ok":true`) {
 		t.Fatalf("ai update of an unlocked thing = %s", got)
 	}
 }
@@ -1749,7 +1795,8 @@ func TestEditLocksIgnoreDefaultsFilledOnRead(t *testing.T) {
 // resultField は、AI がアクション req を行い、結果のフィールド name の値を返す
 func resultField(t *testing.T, url, req, name string) string {
 	t.Helper()
-	_, got := send(t, "POST", url+"/api/ai/perform", req, writerAI(t, url))
+	header := writerAI(t, url)
+	_, got := send(t, "POST", url+"/api/ai/perform", readFirst(t, url, req, header), header)
 	var done struct {
 		Result map[string]any `json:"result"`
 	}

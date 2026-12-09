@@ -32,6 +32,8 @@ export const MAIL = kit.defineSubject({
   // どのプラグインのアクションも writes に書ける。足す・直すのは自分のプラグインが定義した種類の郵便だけ（認可ステップ mail-kind-owner。owner.ts）
   writableBy: "any",
   record: MailSchema,
+  // 伝言などは、手紙それ自身（郵便箱の行）に付く
+  annotations: { anchors: m => [m.id] },
   // 郵便の種類が機能台帳にあり、その形にも合うか
   check: (record, catalog) => checkMail(catalog, record),
   // 郵便が添えた画像（種類の shown が答える。郵便を消せば、ほかから指されない画像は次の起動で消える）

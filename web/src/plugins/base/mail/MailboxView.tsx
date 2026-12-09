@@ -6,7 +6,7 @@
 // 送り手の鳥は、送り手が今も参加しているときだけ出す。
 // 行き先のボタンは、上下に並んでいるブックスクリーンのカレントのステージを起点に「開く／分割で開く／左に開く／右に開く」、並んでいなければ「開く」1 つ（ブックを窓に出す）。開いても閉じない
 
-import { useState } from "react"
+import { type ReactNode, useState } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { enumValuesOf } from "../../../core/enum"
@@ -27,6 +27,7 @@ import type { Participant } from "../participant"
 import { BirdFaceView } from "../participant/BirdFaceView"
 import { useParticipants } from "../participant/hooks"
 import { AvatarView } from "../settings/AvatarView"
+import { useAnchorRef, useAnchorsScroll, useScreenRootRegionRef } from "../stand/anchors"
 import { OneLineText } from "../text/OneLineText"
 import { clampChars } from "../text/text"
 import { IconButton } from "../utils/IconButton"
@@ -63,10 +64,11 @@ import { type OpenChoice, type OpenChoices, openChoices, openStageOf } from "./o
 import { GONE, mailPlace, placeNow } from "./place"
 import { RecordPlaceButton } from "./RecordPlaceButton"
 import { SaveImages } from "./SaveImages"
-import { MAILBOX_SCOPE } from "./screen"
+import { MAILBOX_SCOPE, MAILBOX_SCREEN } from "./screen"
 import { shownOf } from "./shown"
 import { MAIL_ACTIONS, MAIL_MARK } from "./slots"
 import { MAILBOX_PICKED, MAILBOX_TAB } from "./states"
+import { MAIL } from "./subject"
 import { WriteMailIcon } from "./WriteMailIcon"
 
 const TITLE_CHARS = 60 // 行に出す題の字数
@@ -94,6 +96,11 @@ const WINDOW_CHOICES: OpenChoices = { opens: ["here"], primary: "here" }
 export function MailboxView({ className }: { className?: string }) {
   const t = useMessages(kit)
   const titleOf = useT()
+  // 郵便箱の画面を名乗る（コントロールセンターの中に描いても、囲んだ所は郵便箱のスクリーンの物）
+  const screenRef = useScreenRootRegionRef(
+    { kind: "screen", id: MAILBOX_SCREEN.id },
+    { name: kit.name("mailbox-view") },
+  )
   const catalog = useCoreCatalog()
   const mailbox = useMailbox()
   const tab = usePluginState(kit, MAILBOX_TAB)
@@ -152,6 +159,7 @@ export function MailboxView({ className }: { className?: string }) {
   const now = new Date()
   return (
     <section
+      ref={screenRef}
       className={`${styles.pane} ${className ?? ""}`}
       aria-label={t("Mailbox")}
       data-key-scope={MAILBOX_SCOPE}
@@ -199,7 +207,7 @@ export function MailboxView({ className }: { className?: string }) {
         ) : rows.length === 0 ? (
           <p className={styles.empty}>{t("No mail")}</p>
         ) : (
-          <ul className={styles.rows}>
+          <RowsList>
             {shownRows.map(m => (
               <Row
                 key={m.id}
@@ -213,7 +221,7 @@ export function MailboxView({ className }: { className?: string }) {
                 onCheck={() => toggleCheck(m.id)}
               />
             ))}
-          </ul>
+          </RowsList>
         )}
         {!outbox && rows.length > INBOX_ROWS && (
           <div className={styles.range}>
@@ -265,8 +273,14 @@ function Row(p: {
   const Mark = markView === NO_KIND_VIEW ? undefined : markView
   const bird = mailSenderBird(m, p.participants)
   const person = usePersonSender(m)
+  const anchor = useAnchorRef() // 行にアンカーを付ける（鳥の道具で押すと、伝言はその手紙に付く）
   return (
-    <li className={styles.row} data-picked={p.picked} data-read={!!m.seenAt}>
+    <li
+      ref={anchor(m.id, { subject: MAIL.id, id: m.id })}
+      className={styles.row}
+      data-picked={p.picked}
+      data-read={!!m.seenAt}
+    >
       <input
         type="checkbox"
         className={styles.check}
@@ -455,4 +469,13 @@ function useOpenPlace(mail: Mail): { choices: OpenChoices; run: (choice: OpenCho
     if (!mail.visitedAt) actions.perform(MAIL_VISITED.id, {}, { record: mail.id })
   }
   return { choices, run }
+}
+
+// 手紙の行の並び（行のアンカーの物を、並びのスクロールで見せる）
+function RowsList({ children }: { children: ReactNode }) {
+  return (
+    <ul ref={useAnchorsScroll(kit.name("mailbox-rows"))} className={styles.rows}>
+      {children}
+    </ul>
+  )
 }

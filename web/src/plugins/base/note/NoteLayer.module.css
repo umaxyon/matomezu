@@ -68,16 +68,6 @@
   stroke-linejoin: round;
 }
 
-/* 送信トレイの行の絵 */
-.listed svg {
-  display: block;
-  width: 16px;
-  height: 16px;
-  fill: var(--skin-surface);
-  stroke: currentColor;
-  stroke-width: 1.2;
-}
-
 /* 付ける先がいくつかあるときの、カレントの物に重ねる枠（選択の枠より明るく、太い） */
 .current {
   position: absolute;

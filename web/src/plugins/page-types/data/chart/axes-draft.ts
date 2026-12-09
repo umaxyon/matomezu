@@ -1,0 +1,128 @@
+// 編集のダイアログで選んでいる軸（下書き）: 列と行は、開いたときのデータセットの表の位置で持つ
+import type { Draft } from "../dataset/draft"
+import type { Table } from "../dataset/table"
+import { type DataProps, type DataViewKind, MAX_SERIES, type Series } from "./data"
+
+// 下書きの軸: 列と行は表の位置で持つ（選ぶ所が位置で並ぶため）。確定のときに、表の列と行の id に直す（axesByIds）
+export interface AxesDraft {
+  view: DataViewKind
+  x: number | null
+  values: number[] // 値の列（系列の順）
+  charts: (Series["chart"] | undefined)[] // 系列ごとの描き方（values と同じ順。ダイアログでは変えず、そのまま保つ）
+  label: number | null // 散布図の点のラベル
+  bar: DataProps["bar"]
+  sort: DataProps["sort"]
+  sortBy: number | null
+  crowd: DataProps["crowd"]
+  skip: DataProps["skip"]
+  picked: number[] // 項目の文字を出す行（skip が picked のとき。下書きの行の位置）
+}
+
+// 項目の軸の下書き（表に無い列を名指す軸と、表に無い行は外す）
+export function toAxesDraft(props: DataProps, table: Table | undefined): AxesDraft {
+  const rows = new Set(props.picked ?? [])
+  const index = (id: string | undefined) => {
+    const i = table?.columns.findIndex(c => c.id === id) ?? -1
+    return i >= 0 ? i : null
+  }
+  const kept = props.series.filter(s => index(s.column) !== null)
+  return {
+    view: props.view,
+    x: index(props.x),
+    values: kept.map(s => index(s.column) as number),
+    charts: kept.map(s => s.chart),
+    label: index(props.label),
+    bar: props.bar,
+    sort: props.sort,
+    sortBy: index(props.sortBy),
+    crowd: props.crowd,
+    skip: props.skip,
+    picked: (table?.rows ?? []).flatMap((r, i) => (rows.has(r.id) ? [i] : [])),
+  }
+}
+
+// 行 row の項目の文字を出すかを入れ替える
+export const togglePicked = (a: AxesDraft, row: number): AxesDraft => ({
+  ...a,
+  picked: a.picked.includes(row) ? a.picked.filter(i => i !== row) : [...a.picked, row].sort((x, y) => x - y),
+})
+
+// 軸が見た目に足りているか（表なら軸は要らない。散布図の X と値は数の列）
+export function axesOk(a: AxesDraft, d: Draft): boolean {
+  if (a.view === "table") return true
+  const isNumber = (i: number | null) => i !== null && d.columns[i]?.type === "number"
+  if (a.x === null || a.values.length === 0 || !a.values.every(isNumber)) return false
+  return a.view !== "scatter" || isNumber(a.x)
+}
+
+// 確定のときの軸（列と行は表の位置のまま）。外した軸は null で消す。
+// 円と散布図の値は 1 つ目だけ
+export function axesProps(a: AxesDraft) {
+  const one = a.view === "pie" || a.view === "scatter"
+  const values = one ? a.values.slice(0, 1) : a.values
+  const series = values.map((column, j) => {
+    const chart = a.charts[j]
+    return { column, ...(chart ? { chart } : {}) }
+  })
+  return {
+    view: a.view,
+    x: a.x,
+    series,
+    label: a.view === "scatter" ? a.label : null,
+    bar: a.bar,
+    sort: a.sort,
+    sortBy: a.sortBy !== null && values.includes(a.sortBy) ? a.sortBy : null,
+    crowd: a.crowd,
+    skip: a.skip,
+    picked: a.skip === "picked" ? a.picked : null,
+  }
+}
+
+// 位置で書いた軸（axesProps）を、表 table の列と行の id に直す（無い位置は外す。表が無ければ軸を消す）
+export function axesByIds(p: ReturnType<typeof axesProps>, table: Table | undefined) {
+  const column = (i: number | null) => (i === null ? null : (table?.columns[i]?.id ?? null))
+  return {
+    view: p.view,
+    x: column(p.x),
+    series: p.series.flatMap(s => {
+      const id = column(s.column)
+      return id === null ? [] : [{ ...s, column: id }]
+    }),
+    label: column(p.label),
+    bar: p.bar,
+    sort: p.sort,
+    sortBy: column(p.sortBy),
+    crowd: p.crowd,
+    skip: p.skip,
+    picked: p.picked === null ? null : p.picked.flatMap(i => table?.rows[i]?.id ?? []),
+  }
+}
+
+// 値の列 col を足す・外す（足せば系列の最後に。系列は MAX_SERIES まで）
+export function toggleValue(a: AxesDraft, col: number): AxesDraft {
+  const at = a.values.indexOf(col)
+  if (at >= 0)
+    return {
+      ...a,
+      values: a.values.filter((_, j) => j !== at),
+      charts: a.charts.filter((_, j) => j !== at),
+      sortBy: a.sortBy === col ? null : a.sortBy,
+    }
+  if (a.values.length >= MAX_SERIES) return a
+  return { ...a, values: [...a.values, col], charts: [...a.charts, undefined] }
+}
+
+// 見た目を view にした軸。グラフで、軸が無いか見た目に合わない（散布図の X が文字の列）なら、既定の列を選び直す
+// （x は 1 列目、散布図なら値でない最初の数の列。値は x でない最初の数の列。x も値も無いときは、axes.ts の drawnAxes と同じ既定）
+export function withView(a: AxesDraft, d: Draft, view: DataViewKind): AxesDraft {
+  const next = { ...a, view }
+  if (view === "table") return next
+  const numbers = d.columns.flatMap((c, i) => (c.type === "number" ? [i] : []))
+  let x = a.x
+  if (view === "scatter" && (x === null || !numbers.includes(x)))
+    x = numbers.find(i => i !== a.values[0]) ?? numbers[0] ?? null
+  if (x === null) x = d.columns.length > 0 ? 0 : null
+  if (a.values.length > 0) return { ...next, x }
+  const value = numbers.find(i => i !== x)
+  return { ...next, x, values: value === undefined ? [] : [value], charts: value === undefined ? [] : [undefined] }
+}
