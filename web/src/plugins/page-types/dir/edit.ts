@@ -118,7 +118,7 @@ export function setClosed(root: DirFolder, id: string, closed: boolean): DirFold
 }
 
 // 名前の字（装飾の記号を除いた字）
-const plainName = (name: string): string => parseRich(name).map(plainOf).join(" ")
+const plainName = (name: string): string => parseRich(name, "rich").map(plainOf).join(" ")
 
 const DIGITS = /(\d+)/
 

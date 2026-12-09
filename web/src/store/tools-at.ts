@@ -14,6 +14,7 @@ import {
   screenToolPlace,
   screenToolsOf,
   screenToolUsable,
+  shownToolsIn,
   stageToolPlace,
   toolSetOf,
   usableToolIn,
@@ -80,6 +81,17 @@ export function toolPlaceAt(catalog: CoreCatalog, state: ToolWorldState, at: str
   }
   const tools = plainToolsAt(catalog, state, at)
   return tools ? screenToolPlace(tools) : null
+}
+
+// 開いた所 at の、道具を並べて見せる所に出す道具と、そのうち組が自分で並べた道具の数（道具を使わない所は null。core/tools.ts の shownToolsIn）
+export function shownToolsAt(
+  catalog: CoreCatalog,
+  state: ToolWorldState,
+  at: string,
+): { tools: readonly ToolId[]; own: number } | null {
+  const set = toolSetAt(catalog, state, at)
+  const place = toolPlaceAt(catalog, state, at)
+  return set && place ? shownToolsIn(catalog, set, place, state, sourceOf(state.records)) : null
 }
 
 // 開いた所 at の今の道具（道具を使わない所や、使える道具が無ければ null）

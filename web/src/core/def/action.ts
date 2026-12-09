@@ -293,7 +293,9 @@ type WindowStart = { lang: Lang }
 // 引数から読むブックの id を答える関数（表に並べるとき、引数の型を問わずに並べられるよう、メソッドの形で書く）
 type BooksOfArgs<A> = { booksOf(args: A): readonly string[] }["booksOf"]
 // 引数・行う者・宛先のレコードの id（作るときは undefined）から読む物を答える関数（同じく、メソッドの形で書く）
-type ReadsOfArgs<A> = { readsOf(args: A, actor: Actor, on: string | undefined): readonly RecordRead[] }["readsOf"]
+type ReadsOfArgs<A> = {
+  readsOf(args: A, actor: Actor, on: string | undefined, catalog: CoreCatalog): readonly RecordRead[]
+}["readsOf"]
 
 export interface ActionDef<
   T extends ActionTarget = ActionTarget,
@@ -357,7 +359,7 @@ export interface ActionDef<
   inPrintPreview?: "runs"
   aiDescription: string // AI 向けの説明（英語。MCP の actions で見せる。どう変わるか・何を返すか・断る場合）
   target: T
-  // レコードが対象のアクションが、宛先のほかに読む物を、引数・行う者・宛先のレコードの id から答える（RecordRead の並び: id で 1 件・索引キーの条件に合う全部・その索引キーだけ。
+  // レコードが対象のアクションが、宛先のほかに読む物を、引数・行う者・宛先のレコードの id・機能台帳から答える（RecordRead の並び: id で 1 件・索引キーの条件に合う全部・その索引キーだけ。
   // 同じ種類の重なりを確かめるときなど）。答えた物だけが ctx.records と ctx.keys に入る。宛先のレコードが指す先（対象の定義の refers）は、書かなくても ctx.record で読める
   reads?: T extends SubjectId ? ReadsOfArgs<A> : never
   // レコードか書庫が対象のアクションが、宛先のほかに変える別の種類（種類の id の並び。others の subject に書けるのはこの種類だけ。引数によらない宣言なので、関数でなく並び）

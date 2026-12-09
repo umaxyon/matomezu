@@ -221,7 +221,7 @@ test("根の本文は装飾を区切りに分けて折り返し、幅は太字�
   const plain = rootBox({ id: "r", caption: "根", body: "大事な所", showBody: true }, DEFAULT_NODE_SIZE)
   const bold = rootBox({ id: "r", caption: "根", body: "**大事な所**", showBody: true }, DEFAULT_NODE_SIZE)
   expect(bold.body?.map(plainOf)).toEqual(["大事な所"])
-  expect(bold.body?.[0]?.[0]).toMatchObject({ bold: true })
+  expect(bold.body?.[0]?.runs[0]).toMatchObject({ bold: true })
   expect(bold.w).toBeGreaterThanOrEqual(plain.w)
 })
 
@@ -229,8 +229,8 @@ test("節のキャプションの標準は普通の太さで、**…** の所だ
   const plain = nodeSize("ブランチ")
   const bold = nodeSize("**ブランチ**")
   expect(bold.lines.map(plainOf)).toEqual(["ブランチ"])
-  expect(bold.lines[0]![0]).toMatchObject({ bold: true })
-  expect(plain.lines[0]![0]).toMatchObject({ bold: false })
+  expect(bold.lines[0]!.runs[0]).toMatchObject({ bold: true })
+  expect(plain.lines[0]!.runs[0]).toMatchObject({ bold: false })
   expect(bold.w).toBeGreaterThanOrEqual(plain.w)
   const root = { id: "r", caption: "根", children: [{ id: "a", caption: "" }] }
   expect(editEnd(root, "a", "****")).toEqual({ kind: "remove" })

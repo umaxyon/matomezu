@@ -33,10 +33,8 @@ function DrawPageView() {
   const view = presentation ? views.get(presentation) : undefined
   const drawable = !!view && (!!view.scrapView || !!view.printSheet)
   const space = page && drawable ? scrapSpaceOf(catalog, page) : undefined
-  // 測ってから描くプレゼンテーションは、描いてみて分かった広さ（測る前は分からない）
-  const measures = !!view?.printMeasure && !view.scrapView
-  const [measured, setMeasured] = useState<Size | null>(null)
-  const size = measures ? measured : (space?.size ?? null)
+  // 描いた広さ（ScrapSheet が知らせる。測ってから描くプレゼンテーションは、測る前は分からない）
+  const [size, setSize] = useState<Size | null>(null)
   const waiting = useMemo(() => new Set<string>(), [])
   // 読み込みを待っている物（print-hold.tsx）の数。表は描いたすぐあとに埋まるので、知らせるかは知らせる所（useEffect）で表を読んで決める
   const [holds, setHolds] = useState(0)
@@ -75,7 +73,7 @@ function DrawPageView() {
       <PageScope outermost={outermost} page={page.id} zoom={area ? request.scale : fit}>
         <div style={{ transform: moved, transformOrigin: "0 0" }}>
           <PrintHolds waiting={waiting} onChange={changed}>
-            <ScrapSheet page={page} size={space.size} {...(measures ? { onSize: setMeasured } : {})} />
+            <ScrapSheet page={page} size={space.size} onSize={setSize} />
           </PrintHolds>
         </div>
       </PageScope>

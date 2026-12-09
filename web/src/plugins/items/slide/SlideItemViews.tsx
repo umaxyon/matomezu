@@ -5,7 +5,7 @@ import type { ReactNode } from "react"
 import type { z } from "zod"
 import type { ItemViewProps } from "../../../plugin-api/ui"
 import { colorPaint, themeVar } from "../../base"
-import { RichString } from "../../base/ui"
+import { RichText } from "../../base/ui"
 import {
   DEFAULT_FONT_SIZE,
   DEFAULT_STROKE_WIDTH,
@@ -20,12 +20,15 @@ import {
   type TextFrameProps,
 } from "./slide"
 import face from "./TextFace.module.css"
+import { textFrameLines } from "./text-fit"
 
 const INK = themeVar(SLIDE_INK.id)
 const paint = (color: string | undefined): string => (color === undefined ? INK : colorPaint(color).fill)
 const WIDTH = DEFAULT_STROKE_WIDTH
 
+// 文字は base が分けた行で描く（枠の大きさを決めたのと同じ行。ブラウザには折り返させない）
 export function TextFrameView({ props, size }: ItemViewProps<z.output<typeof TextFrameProps>>) {
+  const fontSize = props.fontSize ?? DEFAULT_FONT_SIZE
   return (
     <div
       className={face.face}
@@ -33,15 +36,19 @@ export function TextFrameView({ props, size }: ItemViewProps<z.output<typeof Tex
         width: size.w,
         height: size.h,
         overflow: "hidden",
-        whiteSpace: "pre-wrap",
-        overflowWrap: "anywhere",
-        fontSize: props.fontSize ?? DEFAULT_FONT_SIZE,
+        whiteSpace: "pre",
+        fontSize,
         lineHeight: TEXT_LINE_HEIGHT,
         textAlign: props.align ?? "left",
         color: paint(props.color),
       }}
     >
-      <RichString text={props.text} />
+      {textFrameLines(props.text, fontSize, size.w).map((line, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: 行は折り返した順の並びで、並べ替えない
+        <div key={i} style={{ height: fontSize * TEXT_LINE_HEIGHT }}>
+          <RichText line={line} />
+        </div>
+      ))}
     </div>
   )
 }

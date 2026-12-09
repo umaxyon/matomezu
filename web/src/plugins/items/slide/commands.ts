@@ -30,7 +30,18 @@ import {
   writesSize,
 } from "../../base"
 
-import { SLIDE_MOVE, SLIDE_PLACE, SLIDE_REMOVE, SLIDE_REORDER, SLIDE_RESIZE, SLIDE_UPDATE } from "./actions"
+import {
+  initialScaleOf,
+  SLIDE_ALIGN,
+  SLIDE_DISTRIBUTE,
+  SLIDE_MOVE,
+  SLIDE_PLACE,
+  SLIDE_REMOVE,
+  SLIDE_REORDER,
+  SLIDE_RESIZE,
+  SLIDE_UPDATE,
+} from "./actions"
+import type { Align, AlignTo, Direction } from "./align"
 import {
   clipAt,
   clipPlaceableOn,
@@ -159,6 +170,10 @@ function pasteClip(ctx: Ctx, a: Actions, clip: SlideClip): void {
         item: s.item,
         at: { x: s.x, y: s.y },
         ...(writesSize(ctx.catalog, s.item) ? {} : { w: s.w, h: s.h }),
+        // 拡大率は、貼るページのタイプも中身ごと拡大して描く形のときだけ写す
+        ...(s.scale !== undefined && initialScaleOf(ctx.catalog, page.type, s.item) !== undefined
+          ? { scale: s.scale }
+          : {}),
         props: s.props as Record<string, unknown>,
       },
       { page: page.id },
@@ -295,13 +310,13 @@ export const SLIDE_MOVE_TO = kit.defineCommand({
   when: hasOpenedPage,
 })
 
-// アイテムの枠を rect にする。scaled なら文字枠の文字も幅の倍率で変える
+// アイテムの枠を rect にする。withContent なら中身も幅の倍率で拡大する（文字枠の文字と、拡大率を持つ形の拡大率）
 export const SLIDE_RESHAPE = kit.defineCommand({
   id: "slide-reshape",
   performs: [RESIZE],
   permissionScope: "opened-page",
   title: "Resize on slide",
-  run: (ctx, a, args: { item: string; rect: Rect; scaled: boolean }) => {
+  run: (ctx, a, args: { item: string; rect: Rect; withContent: boolean }) => {
     if (!hasOpenedPage(ctx)) return
     const { rect } = args
     a.perform(
@@ -311,7 +326,7 @@ export const SLIDE_RESHAPE = kit.defineCommand({
         at: { x: rect.x, y: rect.y },
         w: rect.w,
         h: rect.h,
-        scale: args.scaled,
+        withContent: args.withContent,
       },
       { page: ctx.page.id },
     )
@@ -446,6 +461,32 @@ export const SLIDE_TO_BACK = kit.defineCommand({
   title: "To back",
   run: (ctx, a) => reorder(ctx, a, "back"),
   when: ctx => hasOpenedPage(ctx) && selectedOnSlide(ctx).length > 0,
+})
+
+// 選んでいる物（2 つ以上）を揃える（バーの「揃える」から。args.align は揃える所、args.to は揃える先: 選んだ物の全体の外枠か紙）
+export const SLIDE_ALIGN_SELECTED = kit.defineCommand({
+  id: "slide-align",
+  performs: [SLIDE_ALIGN.id],
+  permissionScope: "selection",
+  title: "Align",
+  run: (ctx, a, args: { align: Align; to?: AlignTo }) => {
+    if (hasOpenedPage(ctx))
+      a.perform(SLIDE_ALIGN.id, { items: selectedOnSlide(ctx), align: args.align, to: args.to }, { page: ctx.page.id })
+  },
+  when: ctx => hasOpenedPage(ctx) && selectedOnSlide(ctx).length > 1,
+})
+
+// 選んでいる物（3 つ以上）を、両端を動かさず同じ間隔で並べる（バーの「揃える」から。args.direction は並べる向き）
+export const SLIDE_DISTRIBUTE_SELECTED = kit.defineCommand({
+  id: "slide-distribute",
+  performs: [SLIDE_DISTRIBUTE.id],
+  permissionScope: "selection",
+  title: "Distribute",
+  run: (ctx, a, args: { direction: Direction }) => {
+    if (hasOpenedPage(ctx))
+      a.perform(SLIDE_DISTRIBUTE.id, { items: selectedOnSlide(ctx), direction: args.direction }, { page: ctx.page.id })
+  },
+  when: ctx => hasOpenedPage(ctx) && selectedOnSlide(ctx).length > 2,
 })
 
 export const SLIDE_KEYS = [

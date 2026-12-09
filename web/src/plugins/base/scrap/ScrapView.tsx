@@ -90,13 +90,14 @@ export function ScrapView({ scrap, zoom = 1 }: ScrapViewProps) {
 
 declare module "../../../core/catalog" {
   interface PresentationViewExtras {
-    // スクラップを切り抜く広さを自分で決めるプレゼンテーション（定義の scrapSpace）が、その広さの上の座標で中身を描くビュー（左上が 0, 0。広さいっぱいに描く）
-    scrapView?: ComponentType<{ page: Page }>
+    // スクラップの範囲の座標（左上が 0, 0）で中身を描くビュー。描くまで広さが分からなければ（文書の高さなど）、描いた広さを onSize で知らせる
+    // （知らせなければ、切り抜く広さ（scrapSpaceOf）いっぱいに描く）
+    scrapView?: ComponentType<{ page: Page; onSize?(size: Size): void }>
   }
 }
 
 // スクラップを切り抜く広さ size の中身: プレゼンテーションのビューの定義に scrapView があればそれ、無ければ印刷区画のビュー（DrawnSheet）で描く。
-// onSize は、描いてみて分かった広さ（DrawnSheet の測ってから描くプレゼンテーション）
+// onSize は、描いた広さ（scrapView が知らせた広さか size。DrawnSheet は測ってから描くプレゼンテーションの広さ）。描いた広さの枠に描く
 export function ScrapSheet({ page, size, onSize }: { page: Page; size: Size; onSize?: (size: Size) => void }) {
   const catalog = useCatalog().core
   const ui = useUiCatalog()
@@ -104,12 +105,25 @@ export function ScrapSheet({ page, size, onSize }: { page: Page; size: Size; onS
   const View = ui.presentationViews.get(presentation)?.scrapView
   const plugin = ui.presentationOwners.get(presentation) ?? presentation
   const look = usePageLookStyle()
+  // scrapView が知らせた広さは、知らせたページの物だけ使う
+  const [told, setTold] = useState<{ page: string; size: Size } | null>(null)
+  const report = useCallback(
+    (s: Size) =>
+      setTold(was =>
+        was && was.page === page.id && was.size.w === s.w && was.size.h === s.h ? was : { page: page.id, size: s },
+      ),
+    [page.id],
+  )
+  const drawn = told?.page === page.id ? told.size : size
+  useLayoutEffect(() => {
+    if (View) onSize?.({ w: drawn.w, h: drawn.h })
+  }, [View, drawn.w, drawn.h, onSize])
   if (!View) return <DrawnSheet page={page} size={size} onSize={onSize} />
   return (
-    <div className={styles.space} style={{ ...look, width: size.w, height: size.h }}>
+    <div className={styles.space} style={{ ...look, width: drawn.w, height: drawn.h }}>
       <Printing>
         <PluginViewBoundary origin={{ plugin, kind: kit.name("scrap-view"), id: presentation }}>
-          <View page={page} />
+          <View page={page} onSize={report} />
         </PluginViewBoundary>
       </Printing>
     </div>

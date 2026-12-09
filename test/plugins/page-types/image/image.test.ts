@@ -222,7 +222,7 @@ test("holdsPageType は、同じプラグインのページのタイプを名指
     systemFolders: new Map([...CORE_CATALOG.systemFolders, [folder.id, folder as never]]),
   })
   expect(codes(CORE_CATALOG)).toEqual([])
-  expect(codes(withFolder({ id: "@matomezu/image:other", holdsPageType: DRAWING }))).toEqual(["E433"])
-  expect(codes(withFolder({ id: "@matomezu/image:other", holdsPageType: "@matomezu/image:none" }))).toEqual(["E433"])
-  expect(codes(withFolder({ id: "@matomezu/image:other", holdsPageType: IMAGE.id }))).toEqual(["E434"])
+  expect(codes(withFolder({ id: "@matomezu/image:other", holdsPageType: DRAWING }))).toEqual(["E436"])
+  expect(codes(withFolder({ id: "@matomezu/image:other", holdsPageType: "@matomezu/image:none" }))).toEqual(["E436"])
+  expect(codes(withFolder({ id: "@matomezu/image:other", holdsPageType: IMAGE.id }))).toEqual(["E437"])
 })

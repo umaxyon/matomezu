@@ -5,10 +5,11 @@ import type { Rect } from "../../../../plugin-api"
 import { useCommand, useMessages } from "../../../../plugin-api/ui"
 import type { STRETCH_BOTH, Stretch } from "../../../base"
 import { Stand } from "../../../base/ui"
-import { SLIDE_SET } from "../commands"
+import { SLIDE_ALIGN_SELECTED, SLIDE_SET } from "../commands"
 import { kit } from "../kit"
 import { normalizeAngle, pointsOnPaper } from "../rect"
 import { isLineKind, linePointsOf } from "../slide"
+import { AlignMenu } from "./AlignMenu"
 import styles from "./Selection.module.css"
 import { StyleFields, type StyleSubject, showsGroupBar } from "./StyleFields"
 
@@ -31,15 +32,15 @@ export interface SelectedItem {
   props: Readonly<Record<string, unknown>>
   rotates: boolean // 回せるか（回すつまみと、角度・水平に戻すを出すか）
   stretch: Stretch | typeof STRETCH_BOTH // 大きさを変えられる向き（比を保つ形は角のつまみだけ）
+  scaled: boolean // 拡大率を持つ（角のつまみで中身ごと拡大し、辺のつまみで枠を変える）
 }
 
-// 大きさを変えられる向き stretch で出すつまみ（幅だけなら左右の辺、比を保つなら角だけ）
-const gripsFor = (stretch: Stretch | typeof STRETCH_BOTH) =>
-  stretch === "width"
-    ? GRIPS.filter(g => g.at[1] === 50)
-    : stretch === "ratio"
-      ? GRIPS.filter(g => g.at[0] !== 50 && g.at[1] !== 50)
-      : GRIPS
+const CORNERS = GRIPS.filter(g => g.at[0] !== 50 && g.at[1] !== 50)
+const SIDES = GRIPS.filter(g => g.at[1] === 50)
+
+// 大きさを変えられる向き stretch で出すつまみ（幅だけなら左右の辺、比を保つなら角だけ）。拡大率を持つ形は、角も出す
+const gripsFor = (stretch: Stretch | typeof STRETCH_BOTH, scaled: boolean) =>
+  stretch === "width" ? (scaled ? [...CORNERS, ...SIDES] : SIDES) : stretch === "ratio" ? CORNERS : GRIPS
 
 export function Selection({ item, hidden }: { item: SelectedItem; hidden: boolean }) {
   const { rect, rotation } = item
@@ -60,7 +61,7 @@ export function Selection({ item, hidden }: { item: SelectedItem; hidden: boolea
         >
           {/* 線は端の丸い点で形を変えるので、枠の 8 つのつまみは出さない */}
           {!isLine &&
-            gripsFor(item.stretch).map(g => (
+            gripsFor(item.stretch, item.scaled).map(g => (
               <div
                 key={g.id}
                 className={styles.grip}
@@ -149,10 +150,11 @@ function AngleField({ item }: { item: SelectedItem }) {
 }
 
 // 複数を選んでいるときに出す物: 選んだ物の全体を囲む点線の枠（縁を押してドラッグすれば、選んだ物を一緒に動かす）と、
-// そばに立つバー（全部に一度に効く見た目の入力Formだけ。大きさ・回す・角度は出さない）
+// そばに立つバー（全部に一度に効く見た目の入力Formと「揃える」。大きさ・回す・角度は出さない）
 export function GroupSelection({ rect, subjects }: { rect: Rect; subjects: readonly StyleSubject[] }) {
   const t = useMessages(kit)
   const hasTools = showsGroupBar(subjects.map(s => s.item))
+  const aligns = useCommand(SLIDE_ALIGN_SELECTED.id).shown
   return (
     <>
       <div className={styles.group} style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}>
@@ -160,10 +162,12 @@ export function GroupSelection({ rect, subjects }: { rect: Rect; subjects: reado
           <div key={side} className={styles.groupEdge} data-group-edge={side} />
         ))}
       </div>
-      {hasTools && (
+      {(hasTools || aligns) && (
         <Stand anchor={subjects.map(s => s.id)} side="above" label={t("Change on slide")}>
           <div className={styles.bar} data-bar role="toolbar" aria-label={t("Change on slide")}>
             <StyleFields subjects={subjects} />
+            {hasTools && aligns && <span className={styles.divider} aria-hidden="true" />}
+            <AlignMenu />
           </div>
         </Stand>
       )}
