@@ -166,7 +166,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
   const libraryShown = useLibraryShown()
   const opened = useMatomezuState(s => openedFolderOf(s.folders, value, libraryShown))
   const openedShown = useMatomezuState(useShallow(s => openedShownOf(s.folders, opened, libraryShown.desks)))
-  // 書庫の画面を名乗る（コントロールセンターの中に描いても、囲んだ所は書庫のスクリーンの物）。表示対象は開いているフォルダ
+  // 書庫の画面を名乗る（コントロールセンターの中に描いても、囲んだ所は書庫のスクリーンの物）。鳥レンジ表示対象は開いているフォルダ
   // フォルダの木と中身の並びはそれぞれスクロールするので、画面区画を名乗る（鳥の道具で囲んだ所が行と一緒に動く）
   const treeRegion = useScreenRegionRef(kit.name("library-tree"))
   const contentsRegion = useScreenRegionRef(kit.name("library-contents"))

@@ -52,7 +52,7 @@ func (h *Hub) recordNotesForAI(keys []storage.RecordKey) (map[storage.RecordKey]
 	return out, nil
 }
 
-// shownNamed は、AI に見せるアノテーション a の、鳥レンジの表示対象に名前を添えた物（レコードは AI に見せる一覧の題、書庫の物はその名前、
+// shownNamed は、AI に見せるアノテーション a の、鳥レンジ表示対象に名前を添えた物（レコードは AI に見せる一覧の題、書庫の物はその名前、
 // ページの中の物 item はページの名前を pageName に。AI 間メッセージ message と、引けない物には添えない。鳥レンジが無ければ a のまま。h.mu を持たずに呼ぶ）
 func (h *Hub) shownNamed(a json.RawMessage) json.RawMessage {
 	if !bytes.Contains(a, []byte(`"regions"`)) {
@@ -105,7 +105,7 @@ func (h *Hub) shownNamed(a json.RawMessage) json.RawMessage {
 	return b
 }
 
-// 鳥レンジの表示対象の種類のうち、レコードでない物（core/annotation.ts の SHOWN_KINDS と同じ言葉）
+// 鳥レンジ表示対象の種類のうち、レコードでない物（core/annotation.ts の SHOWN_KINDS と同じ言葉）
 const (
 	shownBook    = "book"
 	shownPage    = "page"
@@ -115,12 +115,12 @@ const (
 	shownMessage = "message"
 )
 
-// shownInLibrary は、表示対象の種類 kind が書庫の物か
+// shownInLibrary は、鳥レンジ表示対象の種類 kind が書庫の物か
 func shownInLibrary(kind string) bool {
 	return kind == shownBook || kind == shownPage || kind == shownBinder || kind == shownFolder
 }
 
-// libraryTitle は、表示対象の種類 kind の書庫の物 id の名前（書庫の物でないか、無ければ空）
+// libraryTitle は、鳥レンジ表示対象の種類 kind の書庫の物 id の名前（書庫の物でないか、無ければ空）
 func (h *Hub) libraryTitle(kind, id string) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()

@@ -10,7 +10,7 @@ import {
   NO_ANCHORS,
 } from "../../../core/annotation"
 
-// 結び付く物を見分ける文字列（id はそのまま。スパンはフィールドと位置から、鳥レンジは画面区画と割合と表示対象から作り、id と重ならない形）。画面の表や、同じ物かを比べるのに使う
+// 結び付く物を見分ける文字列（id はそのまま。スパンはフィールドと位置から、鳥レンジは画面区画と割合と鳥レンジ表示対象から作り、id と重ならない形）。画面の表や、同じ物かを比べるのに使う
 export const anchorKey = (anchor: Anchor): string =>
   isIdAnchor(anchor)
     ? anchor
