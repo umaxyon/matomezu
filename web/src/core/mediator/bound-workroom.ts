@@ -83,11 +83,12 @@ export function awaitingEnded(catalog: CoreCatalog, before: Annotations, changed
   )
 }
 
-// 送り先の AI の応えを新しく待つようになったアノテーション（送り先のワークルームの id と、付いているページか、付いているレコード（ページは空））
+// 送り先の AI の応えを新しく待つようになったアノテーション（送り先のワークルームの id と、付いているページか、付いているレコードか、付いているブックかブックの外のバインダ（後の 2 つはページが空））
 export interface Awaited {
   workroom: string
   page: string
   record?: { subject: string; id: string }
+  book?: string
   annotation: Annotation
 }
 

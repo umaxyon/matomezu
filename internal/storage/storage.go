@@ -157,6 +157,7 @@ type Batch struct {
 	Settings      *UserBody
 	Annotations   []PageBody
 	RecordNotes   []RecordBody    // レコードごとのアノテーションの並びの置き換え
+	BookNotes     []PageBody      // ブック（ブックの外のバインダも）ごとのアノテーションの並びの置き換え（Page はブックかバインダの id）
 	AIEditTickets json.RawMessage // AI 編集チケットの並びの全部（置き換える。空の並びなら消す。変えないなら nil）
 	Records       []RecordWrite   // 変えるレコード（1 回の Perform が変えた全部）
 	SearchTexts   []SearchText    // 変える探す文字（レコードと同じ 1 回の書き込みで）
@@ -203,6 +204,8 @@ type Storage interface {
 	Annotations() (map[string]json.RawMessage, error)
 	// RecordAnnotations はレコードごとのアノテーションの並び（JSON のまま。1 つも無いレコードは無い）
 	RecordAnnotations() (map[RecordKey]json.RawMessage, error)
+	// BookAnnotations はブック（ブックの外のバインダも）の id ごとのアノテーションの並び（JSON のまま。1 つも無い物は無い）
+	BookAnnotations() (map[string]json.RawMessage, error)
 	// AIEditTickets は、AI 編集チケットの並びの全部（JSON のまま。1 つも無ければ nil）
 	AIEditTickets() (json.RawMessage, error)
 	// PutAIEditTickets は、AI 編集チケットの並びの全部を body にする（空の並びなら消す）

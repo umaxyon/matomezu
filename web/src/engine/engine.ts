@@ -39,6 +39,7 @@ import { aiCatalog } from "./ai-catalog"
 import { itemForAi, pageForAi, pageLookForAi, pageOutlineForAi, placedForAi } from "./ai-page"
 import {
   aiAnnotationsOf,
+  aiBookAnnotationsOf,
   aiBriefsOf,
   aiRecordAnnotationsOf,
   annotationsWithout,
@@ -270,7 +271,7 @@ const UI_EXPORTS = uiExports()
 ) => checkLibraryLine(folders, pages)
 
 // 残したアノテーションを今の機能台帳で確かめ、効かないもの（種類が無い W018・形が合わない W019）の warning の 1 行ずつを返す（常駐がログに書く）。
-// 受けるのは、ブックと、そのページごとのアノテーション（ページの id → 並び）の組。読めないブックのアノテーションは確かめない
+// 受けるのは、ブックと、そのページごとのアノテーション（ページの id → 並び）の組。読めないブックのページのアノテーションは確かめない
 ;(globalThis as { matomezuCheckAnnotations?: (pairs: string) => string }).matomezuCheckAnnotations = pairs =>
   checkAnnotationLines(assembled, pairs)
 
@@ -339,7 +340,7 @@ const UI_EXPORTS = uiExports()
   JSON.stringify(checkRecords(assembled.catalog.core, restoreRecords(JSON.parse(records))).map(warningText))
 
 // ステージエントリ（ブックか、ブックの外のページ）とそのページごとのアノテーションの組ごとに、AI に見せる並び（annotationsForAi。付いているページと、AI の応えを待っているか。ブックのページの順）を返す。
-// 読めないブックのアノテーションは、待たないものとして返す
+// 読めないブックのページのアノテーションは、待たないものとして返す
 ;(globalThis as { matomezuAiAnnotations?: (pairs: string) => string }).matomezuAiAnnotations = pairs =>
   aiAnnotationsOf(assembled, pairs)
 
@@ -350,6 +351,10 @@ const UI_EXPORTS = uiExports()
 // レコードとそのアノテーションの組（{subject, id, record, annotations} の並び）ごとに、AI に見せる並び（付いているレコードと、AI の応えを待っているか）と、待っている物を知らせる 1 行を返す
 ;(globalThis as { matomezuAiRecordAnnotations?: (items: string) => string }).matomezuAiRecordAnnotations = items =>
   aiRecordAnnotationsOf(assembled, items)
+
+// ブック・ブックの外のバインダの id とそのアノテーションの組（{id, annotations} の並び）ごとに、AI に見せる並び（付いているブックかバインダと、AI の応えを待っているか）と、待っている物を知らせる 1 行を返す
+;(globalThis as { matomezuAiBookAnnotations?: (items: string) => string }).matomezuAiBookAnnotations = items =>
+  aiBookAnnotationsOf(assembled, items)
 
 // ブックのページごとの、形の描いた位置と大きさ（base の aiPlacedOf。AI の read_book に添える）。読めないブックは null、プレゼンテーションが答えないページは載せない
 ;(globalThis as { matomezuAiPlaced?: (book: string) => string }).matomezuAiPlaced = book => placedForAi(assembled, book)

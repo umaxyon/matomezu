@@ -14,6 +14,7 @@
 // 書いている間は、新しく書く伝言なら付ける先（スパンならそのページ。レコードの伝言なら掛けない）に、付けた伝言なら文を変えてからその伝言に、編集ロックを掛ける。付けた伝言が無くなったら黙って閉じる
 import { type KeyboardEvent, useEffect, useRef, useState } from "react"
 import { type Anchor, type Annotation, isIdAnchor } from "../../../core/annotation"
+import type { BookOn } from "../../../core/book-annotation"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import type { ItemPage } from "../../../core/placed"
 import type { RecordOn } from "../../../core/record-annotation"
@@ -42,14 +43,14 @@ import { BirdFaceView } from "../participant/BirdFaceView"
 import { useAdminRoom, useWorkroomRows } from "../participant/hooks"
 import { NO_OCCUPANT } from "../participant/rows"
 import { aboutKey } from "../screen-record"
-import { AnchorFocus, Stand, StandAt, useHeldRegions } from "../stand/anchors"
+import { AnchorFocus, Stand, StandAt, useAnchoredBooks, useHeldRegions } from "../stand/anchors"
 import { EmojiText } from "../text/EmojiText"
 import { inTextAssist } from "../text/text-target"
 import { lastAnchor } from "../utils/anchors"
 import {
-  isRecordTo,
   useAnnotationAllowed,
   useAnnotationsOf,
+  useBookAnnotationsOf,
   usePerformOrToast,
   useRecordAnnotationsOf,
 } from "../utils/annotation-hooks"
@@ -60,6 +61,7 @@ import { useNow } from "../utils/useNow"
 import {
   imageRemoved,
   imagesAdded,
+  isBookOn,
   isNewNote,
   isRecordOn,
   isScreenOn,
@@ -96,6 +98,7 @@ export function NoteStand() {
   if (stand === NO_STATE) return null
   const on = stand.on
   if (isScreenOn(on)) return <ScreenStand stand={stand} on={on} />
+  if (isBookOn(on)) return <BookStand stand={stand} on={on} />
   return isRecordOn(on) ? <RecordStand stand={stand} on={on} /> : <PageStand stand={stand} page={on.page} />
 }
 
@@ -123,6 +126,18 @@ function RecordStand({ stand, on }: { stand: NoteStandState; on: RecordOn }) {
   const current = useStandsHere()
   const anchored = useNotedRecordsHere().some(r => r.subject === on.subject && r.id === on.record)
   const here = anchored && current
+  const note = notes.find(n => n.id === stand.note)
+  useGone(here && !isNewNote(stand) && !note)
+  if (!here) return null
+  if (isNewNote(stand)) return <NewNote stand={stand} page={NO_PAGE} />
+  return note ? <NoteEditor stand={stand} note={note} page={NO_PAGE} /> : null
+}
+
+// ブックかブックの外のバインダ on の伝言のスタンド（それを名指したアンカーを描いている所だけ）
+function BookStand({ stand, on }: { stand: NoteStandState; on: BookOn }) {
+  const notes = useBookAnnotationsOf(on.book, NOTE.id)
+  const current = useStandsHere()
+  const here = useAnchoredBooks().includes(on.book) && current
   const note = notes.find(n => n.id === stand.note)
   useGone(here && !isNewNote(stand) && !note)
   if (!here) return null
@@ -239,10 +254,10 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
     if (recipient !== stand.workroom || tab !== stand.tab || first !== stand.first)
       set({ ...stand, workroom: recipient, tab, first })
   }, [recipient, tab, first, stand, set])
-  // スパンに書いている間は、そのページに掛ける（字が消えて付ける所が無くならない）。レコードの伝言は、付ける物がビューの物なので掛けない
+  // スパンに書いている間は、そのページに掛ける（字が消えて付ける所が無くならない）。レコードとブックの伝言は、付ける物がページの物でないので掛けない
   useAnnotationEditLock(
     to,
-    to === undefined || isRecordTo(to) ? [] : [...new Set(stand.anchors.map(a => (isIdAnchor(a) ? a : to)))],
+    to === undefined || typeof to === "object" ? [] : [...new Set(stand.anchors.map(a => (isIdAnchor(a) ? a : to)))],
   )
   // 文は書きかけ置き場にも預ける（読み直したあと、同じ所で新しい伝言を書き始めると戻る）
   const text = stand.text

@@ -4,7 +4,7 @@
 //	/                     画面（ビルドした web/dist）。そのほかの API に当たらない道はファイルとして配る
 //	GET  /api/ping        {"version", "pid"} 立っているかの確認                                  … 要合言葉
 //	POST /api/stop        常駐を止める                                                          … 要合言葉
-//	GET  /api/data        （?client= に窓の id を添えると、その窓が中身を持たないページの page はページメタだけの行。まだ名乗っていない窓は、何も中身を持たない） {"pages": [{"id", "page", "version"}], "folders": [{"id", "folder", "version"}], "settings", "annotations": {ページの id: [...]}, "records": {種類: {id: レコード}}, "counters": {種類: {区切り: 次の番号}}, "plugins": [{"id", "version", "title", "description", "ui", "css", "disabled", "installed"}], "enabledPlugins": [{"id", "version"}]（このホストの有効のプラグイン。ビルトインプラグインの版は常駐の版。SetBuild の前は無い）, "touched": {id: 時刻}, "participantCalls": {参加者の id: 最後に呼ばれた時刻}, "participantReady": [準備中でない参加者の id], "participantLive": {参加者の id: {"model", "branch"}}, "update": 新しい版の確かめの結果（update.go の UpdateStatus。SetUpdateCheck の前は無い）, "host": ホストどうしの入口の様子（hosts.go の HostStatus。SetHostEntrance の前は無い）, "unreadableBooks": [{"code", "plugin", "params"}]（読めないブックの warning。ゴミ箱の中も入り、読めない物のフォルダの中は入らない。行と同じ時点の物）, "pluginProblems": {"dropped": [{"id", "folder"}], "owners": {読めない物のフォルダの直下の物の id: [プラグインの id]}, "warned": [プラグインの id], "unmet": {プラグインの id: [足りない依存先]}}（設定画面の追加プラグインの行に出す問題。plugin_problems.go）, "pluginClosures": {プラグインの id: [依存先の id]}（画面が、追加プラグインごとにビルトインプラグインと依存先だけで見た目を組めるかを確かめる。plugin.Closures）, "recordAnnotations": [{"subject", "id", "annotations"}]（アノテーションの有るレコード。ビジターの窓には、見せる種類のレコードの見せる種類の物だけ）} 置いてあるブック（ゴミ箱のブックも）と設定、
+//	GET  /api/data        （?client= に窓の id を添えると、その窓が中身を持たないページの page はページメタだけの行。まだ名乗っていない窓は、何も中身を持たない） {"pages": [{"id", "page", "version"}], "folders": [{"id", "folder", "version"}], "settings", "annotations": {ページの id: [...]}, "records": {種類: {id: レコード}}, "counters": {種類: {区切り: 次の番号}}, "plugins": [{"id", "version", "title", "description", "ui", "css", "disabled", "installed"}], "enabledPlugins": [{"id", "version"}]（このホストの有効のプラグイン。ビルトインプラグインの版は常駐の版。SetBuild の前は無い）, "touched": {id: 時刻}, "participantCalls": {参加者の id: 最後に呼ばれた時刻}, "participantReady": [準備中でない参加者の id], "participantLive": {参加者の id: {"model", "branch"}}, "update": 新しい版の確かめの結果（update.go の UpdateStatus。SetUpdateCheck の前は無い）, "host": ホストどうしの入口の様子（hosts.go の HostStatus。SetHostEntrance の前は無い）, "unreadableBooks": [{"code", "plugin", "params"}]（読めないブックの warning。ゴミ箱の中も入り、読めない物のフォルダの中は入らない。行と同じ時点の物）, "pluginProblems": {"dropped": [{"id", "folder"}], "owners": {読めない物のフォルダの直下の物の id: [プラグインの id]}, "warned": [プラグインの id], "unmet": {プラグインの id: [足りない依存先]}}（設定画面の追加プラグインの行に出す問題。plugin_problems.go）, "pluginClosures": {プラグインの id: [依存先の id]}（画面が、追加プラグインごとにビルトインプラグインと依存先だけで見た目を組めるかを確かめる。plugin.Closures）, "recordAnnotations": [{"subject", "id", "annotations"}]（アノテーションの有るレコード。ビジターの窓には、見せる種類のレコードの見せる種類の物だけ）, "bookAnnotations": {ブックかブックの外のバインダの id: [...]}（ビジターの窓には、見せるブックの見せる種類の物だけ）} 置いてあるブック（ゴミ箱のブックも）と設定、
 //	                      ブックごとのアノテーション、レコード（郵便も）と番号の表、追加プラグイン（ui と css は画面が読む道。css は無ければ空）、ブックに触れた（開いたか書いた）時刻（touched.go）  … 画面から
 //	GET  /api/plugins/{id}/ui.js   追加プラグイン id（道の 1 段に包む）の、画面で import() する JS（道には ?v= で追加プラグインの版を付けて配る）  … 画面から
 //	GET  /api/plugins/{id}/ui.css  追加プラグイン id の CSS                                                                          … 画面から
@@ -35,7 +35,7 @@
 //	                      {"ok"} か、直下に無ければ {"ok": false, "reason": "not-inside"}（何も書かない）  … 画面から
 //	POST /api/unreadable/if-off {"ids"} 追加プラグイン ids を無効にしたら読めない物のフォルダへ移る物と、依存先が足りなくなって止まる、今動いている追加プラグイン（書かない）。
 //	                      {"ok", "moved": [{"id", "kind", "holder", "code", "type"}], "stops": [id]} か、読めない物のフォルダの行が形に合わなければ {"ok": false, "reason": "broken", "stops"}  … 画面から
-//	POST /api/view        {"client", "view", "editLocks", "recordLocks", "recordNoteLocks", "focused", "seq"} 窓のカレントのステージが見ているもの（view）と、利用者が直している物（editLocks。
+//	POST /api/view        {"client", "view", "editLocks", "recordLocks", "recordNoteLocks", "bookNoteLocks", "focused", "seq"} 窓のカレントのステージが見ているもの（view）と、利用者が直している物（editLocks。
 //	                      ブックの id → 物の id の並び。AI のアクションがそれを変えるか消すなら断る。editlock.go）と、その窓がフォーカスされたか。
 //	                      seq は窓ごとに増やす番号で、受けたものより古い番号の view と editLocks は捨てる（届く順が入れ替わるため）  … 画面から
 //	POST /api/hold        {"client", "entries"} 窓が中身を持つステージエントリ（ブックと、ブックの外のページ・バインダの id。hold.go）。{"pages": [{"id", "page", "version"}]}（その中の全部のページ。中身ごと）か、
@@ -63,13 +63,13 @@
 //	                      ステージを並べないスクリーン（コントロールセンターなど）がカレントスクリーンの窓は {"current": "plain-screen", "hidden": {後ろに隠れているブックスクリーンの entry, page, selection, awaiting など}}）。
 //	                      見えているスクリーンが見せるレコード（チケットスクリーンのチケットなど）があれば "records": [{"kind", "id", "current"}]（窓が送ったまま通す）
 //	GET  /api/ai/books  {"books": [{"id", "title", "version", "warning", "awaiting"}]}（warning は機能台帳に無い物の W007 の 1 行、awaiting は AI の応えを待つアノテーションの数）
-//	GET  /api/ai/books/{id}  {"id", "book", "version", "annotations", "placed"}（?outline=1 ならページの目次。ai_outline.go）
+//	GET  /api/ai/books/{id}  {"id", "book", "version", "annotations", "bookAnnotations"（ブックそのものの物）, "placed"}（?outline=1 ならページの目次。ai_outline.go）
 //	GET  /api/ai/pages/{page}  {"entry", "folder", "page", "version", "annotations"} と、答えるなら placed・truncated・colors（entry はそのページのステージエントリ {"kind", "id"}（そのページを持っているブックか、ブックの外のページならそのページ、ブックの外のバインダの中ならそのバインダ）、folder はそのページが入っているフォルダ（ブックの直下ならブック、バインダの中ならバインダ、ブックの外のページなら書庫のフォルダ）の id、version はそのページの版、annotations はそのページの物に立つもの。?outline=1 でページの中の物の目次、?item=id でその物だけ。ai_outline.go）
 //	GET  /api/ai/pages/{page}/image  画像のページの画像を AI に渡す形で {"ok", "reason", "mime", "width", "height", "sentWidth", "sentHeight", "data" か "svg"}（MCP 公開ツール read_image。ai_image.go）
 //	GET  /api/ai/assets/{asset}/image  AI が読めるページかレコードが指すアセットの画像を、同じ形で（どれからも指されなければ 404。MCP 公開ツール read_image。ai_image.go）
 //	GET  /api/ai/search      横断検索（search.go。AI に見せる種類だけを探し、載せない物を既定で除く）
 //	POST /api/ai/assets      本文が画像のバイト列。POST /api/assets と同じ（ワークルームに入った AI だけ。入っていなければ {"ok": false, "reason": "not-joined", "detail"}。MCP 公開ツール import_image。assets.go）
-//	GET  /api/ai/folder[?folder=ID]  書庫ホーム（folder が無いとき）かフォルダかブックの外のバインダ 1 つの {"id", "kind", "title", "path", "lineup"}（書庫ホームからの道筋と、直下のエントリを 1 段だけ。folder が my-workdesk なら呼んだ AI の作業机。ai_folder.go）
+//	GET  /api/ai/folder[?folder=ID]  書庫ホーム（folder が無いとき）かフォルダかブックの外のバインダ 1 つの {"id", "kind", "title", "path", "lineup", "bookAnnotations"（ブックの外のバインダそのものの物）}（書庫ホームからの道筋と、直下のエントリを 1 段だけ。folder が my-workdesk なら呼んだ AI の作業机。ai_folder.go）
 //	GET  /api/ai/records?kind=K[&id=ID | &ids=a&ids=b | &where.key=value&is.key=absent&limit=N&before=ID]  AI に見せる種類（対象の定義の aiBrief）のレコード（ai_records.go）。
 //	                      id はその 1 件の全文、ids は何件かの全文、どちらも無ければ一覧（索引キーで探す種類は {"kind","records","total","older"}）
 //	GET  /api/ai/awaiting[?session=S]    {"awaiting": [{"entry", "title", "annotation", "brief"}], "undone": [{"entry", "title", "at", "lost"}], "failed": [{"book", "title", "key", "changed"}], "removed": [{"book", "title", "key", "cause"}]}
@@ -440,6 +440,7 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 	records, counters := o.Hub.Records()
 	data := map[string]any{"pages": pages, "folders": folders, "settings": settings, "annotations": annotations, "records": records, "counters": counters, "plugins": plugins, "touched": o.Hub.Touched(), "participantCalls": o.Hub.ParticipantCalls(), "participantReady": o.Hub.ParticipantReady(), "participantLive": o.Hub.ParticipantLive(), "unreadableBooks": unreadable, "pluginProblems": o.Hub.PluginProblems(), "pluginClosures": o.Hub.PluginClosures()}
 	data["recordAnnotations"] = o.Hub.RecordNotes()
+	data["bookAnnotations"] = o.Hub.BookNotes()
 	if u := o.Hub.UpdateStatus(); u.State != "" {
 		data["update"] = u
 	}
@@ -772,11 +773,13 @@ func (o Options) view(w http.ResponseWriter, r *http.Request) {
 		RecordLocks map[string][]string `json:"recordLocks"` // 利用者が直しているレコード（対象の種類の id → レコードの id の並び。editlock.go）
 		// 利用者が直しているレコードのアノテーション（対象の種類の id → レコードの id → アノテーションの id の並び。editlock.go）
 		RecordNoteLocks map[string]map[string][]string `json:"recordNoteLocks"`
+		// 利用者が直しているブックのアノテーション（ブックかブックの外のバインダの id → アノテーションの id の並び。editlock.go）
+		BookNoteLocks map[string][]string `json:"bookNoteLocks"`
 	}
 	if !readJSON(w, r, &req) || !o.ownClient(w, r, req.Client) {
 		return
 	}
-	if !o.Hub.SetView(req.Client, req.View, Locks{Edit: req.EditLocks, Records: req.RecordLocks, RecordNotes: req.RecordNoteLocks}, req.Focused, req.Seq) {
+	if !o.Hub.SetView(req.Client, req.View, Locks{Edit: req.EditLocks, Records: req.RecordLocks, RecordNotes: req.RecordNoteLocks, BookNotes: req.BookNoteLocks}, req.Focused, req.Seq) {
 		http.Error(w, "unknown client", http.StatusNotFound)
 		return
 	}

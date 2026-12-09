@@ -102,13 +102,17 @@ export interface SentAnnotationsWatch {
   sentAnnotations: true
 }
 
+// アノテーションの付いている所: ページなら、そのページと、ページを直に入れているフォルダ folder（ブックかバインダ。どこにも入っていなければ無い）。
+// レコードなら種類と id。ブックのアノテーションなら、そのブックか、ブックの外のバインダの id
+export type AnnotatedOn = { page: string; folder?: string } | { subject: string; record: string } | { book: string }
+
 // 応じる、送ったアノテーション 1 つ: 送った者 by（アクションを行った者）と、送り先のワークルーム workroom と、送った後のアノテーション annotation と、付いている所 on
-// （ページなら、そのページと、ページを直に入れているフォルダ folder（ブックかバインダ。どこにも入っていなければ無い）。レコードなら種類と id）
+// （AnnotatedOn）
 export interface FollowedSentAnnotation {
   by: Actor
   workroom: string
   annotation: Annotation
-  on: { page: string; folder?: string } | { subject: string; record: string }
+  on: AnnotatedOn
 }
 
 // 送ったアノテーションを見るフォローステップ。書く物・返す物・読む物は FollowStepDef と同じ。
@@ -133,7 +137,7 @@ export interface FollowedAwaitingEnded {
   workroom: string
   before: Annotation
   after: Annotation | "removed"
-  on: { page: string; folder?: string } | { subject: string; record: string }
+  on: AnnotatedOn
 }
 
 // 待たなくなったアノテーションを見るフォローステップ。書く物・返す物・読む物は FollowStepDef と同じ。

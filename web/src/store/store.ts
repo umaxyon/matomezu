@@ -493,6 +493,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     if (done.annotations) next.annotations = withAnnotations(annotations, done.annotations)
     if (done.recordAnnotations)
       next.recordAnnotations = withRecordAnnotations(getState().recordAnnotations, done.recordAnnotations)
+    if (done.bookAnnotations) next.bookAnnotations = withAnnotations(getState().bookAnnotations, done.bookAnnotations)
     if (done.records) next.records = recordsNow
     if (done.counters) next.counters = withCounters(getState().counters, done.counters)
     return { ok: true, result: done.result, next, answer }
@@ -1203,6 +1204,8 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         world.recordAnnotations === undefined
           ? getState().recordAnnotations
           : withRecordAnnotations({}, restoreRecordAnnotationsChanges(world.recordAnnotations))
+      let bookAnnotations =
+        world.bookAnnotations === undefined ? getState().bookAnnotations : restoreAllAnnotations(world.bookAnnotations)
       let records = world.records === undefined ? getState().records : restoreRecords(world.records)
       let counters = world.counters === undefined ? getState().counters : restoreCounters(world.counters)
       const refusedLocal = new Set<DoneBulk>()
@@ -1213,7 +1216,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         const again = (steps: readonly DoneAction[]) => {
           try {
             return performBulk(
-              worldOf({ ...tables, settings, annotations, recordAnnotations, records, counters }),
+              worldOf({ ...tables, settings, annotations, recordAnnotations, bookAnnotations, records, counters }),
               steps.map(done => bulkActionOf(done, newId, done.now, done.lang)),
               { catalog, controlCenter, lang: steps[0]?.lang ?? getState().lang, actor },
             )
@@ -1234,12 +1237,14 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         counters = withCounters(counters, next.counters)
         annotations = withAnnotations(annotations, next.annotations)
         recordAnnotations = withRecordAnnotations(recordAnnotations, next.recordAnnotations)
+        bookAnnotations = withAnnotations(bookAnnotations, next.bookAnnotations)
       }
       if (refusedLocal.size > 0) localBulks = localBulks.filter(b => !refusedLocal.has(b))
       const { books, trash } = booksAndTrashOf(tables)
       if (sameData(settings, now.settings)) settings = now.settings
       if (sameData(annotations, now.annotations)) annotations = now.annotations
       if (sameData(recordAnnotations, now.recordAnnotations)) recordAnnotations = now.recordAnnotations
+      if (sameData(bookAnnotations, now.bookAnnotations)) bookAnnotations = now.bookAnnotations
       if (sameData(records, now.records)) records = now.records
       if (sameData(counters, now.counters)) counters = now.counters
       const unreadable = sameData(found.warnings, now.unreadable) ? now.unreadable : found.warnings
@@ -1269,6 +1274,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         ...(settings === now.settings ? {} : { settings, lang: langOf(catalog, settings, fallback) }),
         ...(annotations === now.annotations ? {} : { annotations }),
         ...(recordAnnotations === now.recordAnnotations ? {} : { recordAnnotations }),
+        ...(bookAnnotations === now.bookAnnotations ? {} : { bookAnnotations }),
         ...(records === now.records ? {} : { records }),
         ...(counters === now.counters ? {} : { counters }),
         ...(unreadable === now.unreadable ? {} : { unreadable }),

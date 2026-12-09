@@ -36,6 +36,7 @@ import {
   NO_CONTENT,
   textField,
 } from "../../../core/annotation"
+import type { BookOn } from "../../../core/book-annotation"
 import type { Point, Rect, Size } from "../../../core/geom"
 import type { AnnotatedRecord } from "../../../core/record-annotation"
 import { NO_PAGE, NO_STAGE } from "../../../core/stage"
@@ -98,14 +99,16 @@ const isPaper = (on: StandOn): on is typeof PAPER => on === PAPER
 const onKey = (on: StandOn): string => (isPaper(on) ? "paper" : anchorKey(on))
 
 // ステージのアンカーの表: id → 要素、フィールド → 字のアンカーの並び、紙の要素（PAPER）と、変わったときに知らせる先
-interface Anchors {
+export interface Anchors {
   addText(field: string, held: HeldText): () => void // 外す関数を返す
   texts(field: string): readonly HeldText[]
-  ref(id: string, record?: AnnotatedRecord, how?: AnchorHow): (el: Element | null) => void // id のアンカーを付ける ref（id・レコード・付け方ごとに同じ関数なので、付け直しで描き直さない）
+  ref(id: string, owner?: AnchorOwner, how?: AnchorHow): AnchorRef // id のアンカーを付ける ref（id・持ち主・付け方ごとに同じ関数なので、付け直しで描き直さない）
   shapeRef(id: string): (el: Element | null) => void // id のアンカーの形の要素を付ける ref
   element(id: string): Element | undefined
-  record(id: string): AnnotatedRecord | undefined // id のアンカーを付けたときに名指したレコード（無ければ、ページの物）
+  record(id: string): AnnotatedRecord | undefined // id のアンカーを付けたときに名指したレコード（無いか、ブックを名指したなら undefined）
+  book(id: string): string | undefined // id のアンカーを付けたときに名指したブックかブックの外のバインダ（無いか、レコードを名指したなら undefined）
   records(): readonly AnnotatedRecord[] // アンカーが名指しているレコード（同じ物は 1 つ）
+  books(): readonly string[] // アンカーが名指しているブック・ブックの外のバインダ（同じ物は 1 つ）
   shape(id: string): Element | undefined
   paperRef(el: Element | null): void // 紙の面の要素を付ける ref
   paper(): Element | undefined
@@ -115,6 +118,15 @@ interface Anchors {
   subscribe(listener: () => void): () => void
   snapshot(): number // 変わるたびに増える数
 }
+
+// アンカーを付ける ref: 付けた要素ごとに、外す関数を返す（同じ鍵の要素がいくつ在っても、外した物だけを外す）
+export type AnchorRef = (el: Element | null) => (() => void) | undefined
+
+// アンカーを付けた物の持ち主: レコード（伝言などはレコードに付く）か、ブックかブックの外のバインダ（伝言などはそれに付く）。無ければページの物
+export type AnchorOwner = AnnotatedRecord | BookOn
+const isBookOwner = (owner: AnchorOwner): owner is BookOn => "book" in owner
+const ownerKey = (owner: AnchorOwner | undefined): string =>
+  owner === undefined ? "" : isBookOwner(owner) ? `book\n${owner.book}` : `${owner.subject}\n${owner.id}`
 
 // 画面区画を名乗る ref（外すときは返した関数で）
 export type RegionRef = (el: Element | null) => (() => void) | undefined
@@ -127,14 +139,15 @@ export interface HeldRegion {
   screen?: ScreenNamed
 }
 
-function newAnchors(): Anchors {
+export function newAnchors(): Anchors {
   const regions = new Map<Element, { name: string; el: Element; about?: ScreenAbout; key: string }>()
   const contents = new Map<string, BirdContent>()
   const regionRefs = new Map<string, RegionRef>()
-  const elements = new Map<string, Element>()
-  const records = new Map<string, AnnotatedRecord>()
+  const elements = new Map<string, Element[]>()
+  const owners = new Map<string, AnchorOwner>()
+  const fallbacks = new Map<string, Element[]>() // 代わりのアンカー（AnchorHow の rank が FALLBACK）の要素
   const shapes = new Map<string, Element>()
-  const refs = new Map<string, (el: Element | null) => void>()
+  const refs = new Map<string, AnchorRef>()
   const shapeRefs = new Map<string, (el: Element | null) => void>()
   const texts = new Map<string, readonly HeldText[]>()
   let paper: Element | undefined
@@ -159,27 +172,36 @@ function newAnchors(): Anchors {
       }
     },
     texts: field => texts.get(field) ?? [],
-    ref: (id, record, how) => {
-      const key = `${id}\n${record ? `${record.subject}\n${record.id}` : ""}\n${how?.inBox ?? ""}`
+    ref: (id, owner, how) => {
+      const key = `${id}\n${ownerKey(owner)}\n${how?.inBox ?? ""}\n${how?.rank ?? ""}`
       let r = refs.get(key)
       if (!r) {
-        let held: Element | null = null
-        r = el => {
-          if (el) {
-            held = el
-            elements.set(id, el)
-            el.setAttribute(ANCHOR_ATTR, id)
-            if (how?.inBox === NOT_IN_BOX) el.setAttribute(NOT_IN_BOX_ATTR, "")
-            if (record) records.set(id, record)
-          } else {
-            // 外した要素（描いたまま隠した中身の物など）は、押した物や四角で囲んだ物としても拾わない
-            held?.removeAttribute(ANCHOR_ATTR)
-            held?.removeAttribute(NOT_IN_BOX_ATTR)
-            held = null
-            elements.delete(id)
-            records.delete(id)
-          }
+        // 同じ鍵で描いている要素（同じ物の行が 2 つ在るときなど）。外すのは要素ごと
+        const held = new Set<Element>()
+        const table = how?.rank === FALLBACK ? fallbacks : elements
+        const leave = (el: Element) => {
+          held.delete(el)
+          // 外した要素（描いたまま隠した中身の物など）は、押した物や四角で囲んだ物としても拾わない
+          el.removeAttribute(ANCHOR_ATTR)
+          el.removeAttribute(NOT_IN_BOX_ATTR)
+          const rest = (table.get(id) ?? []).filter(e => e !== el)
+          if (rest.length > 0) table.set(id, rest)
+          else table.delete(id)
+          if (!elements.has(id) && !fallbacks.has(id)) owners.delete(id)
           changed()
+        }
+        r = el => {
+          if (!el) {
+            for (const e of [...held]) leave(e)
+            return
+          }
+          held.add(el)
+          table.set(id, [...(table.get(id) ?? []).filter(e => e !== el), el])
+          el.setAttribute(ANCHOR_ATTR, id)
+          if (how?.inBox === NOT_IN_BOX) el.setAttribute(NOT_IN_BOX_ATTR, "")
+          if (owner) owners.set(id, owner)
+          changed()
+          return () => leave(el)
         }
         refs.set(key, r)
       }
@@ -197,13 +219,21 @@ function newAnchors(): Anchors {
       }
       return r
     },
-    element: id => elements.get(id),
-    record: id => records.get(id),
+    element: id => elements.get(id)?.[0] ?? fallbacks.get(id)?.[0],
+    record: id => {
+      const owner = owners.get(id)
+      return owner && !isBookOwner(owner) ? owner : undefined
+    },
+    book: id => {
+      const owner = owners.get(id)
+      return owner && isBookOwner(owner) ? owner.book : undefined
+    },
     records: () => {
       const seen = new Map<string, AnnotatedRecord>()
-      for (const r of records.values()) seen.set(`${r.subject}\n${r.id}`, r)
+      for (const r of owners.values()) if (!isBookOwner(r)) seen.set(`${r.subject}\n${r.id}`, r)
       return [...seen.values()]
     },
+    books: () => [...new Set([...owners.values()].flatMap(o => (isBookOwner(o) ? [o.book] : [])))],
     shape: id => shapes.get(id),
     paperRef: el => {
       paper = el ?? undefined
@@ -256,11 +286,16 @@ const REGION_ATTR = "data-screen-region"
 // 四角で囲んでも拾わないアンカーの要素の印
 const NOT_IN_BOX_ATTR = "data-anchor-not-in-box"
 
-// アンカーの付け方: inBox が NOT_IN_BOX なら、鳥の道具で四角で囲んでも拾わない（押して 1 つずつ付ける）
+// アンカーの付け方: inBox が NOT_IN_BOX なら、鳥の道具で四角で囲んでも拾わない（押して 1 つずつ付ける）。
+// rank が FALLBACK なら代わりのアンカー: 押せば付くが、伝言などをそばに出すのは、同じ id のほかのアンカーが無いときだけ（書庫のツリーの行など）
 export const NOT_IN_BOX = "not-in-box"
+export const FALLBACK = "fallback"
 export interface AnchorHow {
   inBox?: typeof NOT_IN_BOX
+  rank?: typeof FALLBACK
 }
+// 代わりのアンカーの付け方
+export const AS_FALLBACK: AnchorHow = { rank: FALLBACK }
 
 // 要素 el そのものにアンカーが付いているか
 export const isAnchored = (el: Element | null | undefined): boolean => el?.hasAttribute(ANCHOR_ATTR) === true
@@ -501,17 +536,14 @@ export function useAnchorsScroll(region?: string): (el: Element | null) => (() =
   )
 }
 
-// id のアンカーを付ける ref を返す関数（アンカーの表の外と、枠が描いたまま隠している中身の中では何もしない）。record を渡すと、その物はそのレコードの物（伝言などはレコードに付く。
-// id はそのレコードの種類の対象の定義が、アノテーションを付けられる物として答える id）。渡さなければ、ページの物。how は付け方（AnchorHow）
-const NO_REF = () => {}
-export function useAnchorRef(): (
-  id: string,
-  record?: AnnotatedRecord,
-  how?: AnchorHow,
-) => (el: Element | null) => void {
+// id のアンカーを付ける ref を返す関数（アンカーの表の外と、枠が描いたまま隠している中身の中では何もしない）。owner にレコードを渡すと、その物はそのレコードの物（伝言などはレコードに付く。
+// id はそのレコードの種類の対象の定義が、アノテーションを付けられる物として答える id）。ブック（{ book }）を渡すと、その物はそのブックかブックの外のバインダそれ自身（id はその id）。
+// 渡さなければ、ページの物。how は付け方（AnchorHow）
+const NO_REF: AnchorRef = () => undefined
+export function useAnchorRef(): (id: string, owner?: AnchorOwner, how?: AnchorHow) => AnchorRef {
   const anchors = useDrawnAnchors()
   return useCallback(
-    (id: string, record?: AnnotatedRecord, how?: AnchorHow) => (anchors ? anchors.ref(id, record, how) : NO_REF),
+    (id: string, owner?: AnchorOwner, how?: AnchorHow) => (anchors ? anchors.ref(id, owner, how) : NO_REF),
     [anchors],
   )
 }
@@ -521,6 +553,20 @@ export function useAnchorRef(): (
 export function useAnchorRecordOf(): (id: string) => AnnotatedRecord | undefined {
   const anchors = useContext(Context)?.anchors
   return useCallback((id: string) => anchors?.record(id), [anchors])
+}
+
+// 描いている所のアンカーを付けたときに名指したブックかブックの外のバインダを引く関数（アンカーが無いか、ブックを名指していなければ undefined）
+export function useAnchorBookOf(): (id: string) => string | undefined {
+  const anchors = useContext(Context)?.anchors
+  return useCallback((id: string) => anchors?.book(id), [anchors])
+}
+
+// 描いている所のアンカーが名指しているブック・ブックの外のバインダ（同じ物は 1 つ。アンカーが変わると描き直す）
+export function useAnchoredBooks(): readonly string[] {
+  const anchors = useContext(Context)?.anchors
+  const version = useSyncExternalStore(anchors?.subscribe ?? noSubscribe, anchors?.snapshot ?? zero)
+  const key = useMemo(() => (version >= 0 && anchors ? [...anchors.books()].sort().join("\n") : ""), [anchors, version])
+  return useMemo(() => (key === "" ? [] : key.split("\n")), [key])
 }
 
 // 描いている所のアンカーが名指しているレコード（同じ物は 1 つ。アンカーが変わると描き直す）

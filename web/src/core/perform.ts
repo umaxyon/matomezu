@@ -4,7 +4,13 @@
 
 import type { z } from "zod"
 import { isAI, NO_WORKROOM, workroomOfActor } from "./actor"
-import { type Annotation, annotationsSettle, type PageAnnotations, type RecordAnnotations } from "./annotation"
+import {
+  type Annotation,
+  annotationsSettle,
+  type BookAnnotations,
+  type PageAnnotations,
+  type RecordAnnotations,
+} from "./annotation"
 import { ASSET_ID_PATTERN } from "./assets"
 import {
   findPage,
@@ -19,6 +25,7 @@ import {
   titlesHold,
   withHiddenPagesBack,
 } from "./book"
+import { bookAnnotationsSettle } from "./book-annotation"
 import { pageSettles } from "./book-read"
 import type { ActionId, ActionTable } from "./catalog"
 import { pageChangeOf } from "./changes"
@@ -128,11 +135,24 @@ export type RecordAnnotationsAt = {
 }
 const onRecord = (subject: unknown): subject is RecordAnnotationsAt =>
   typeof subject === "object" && subject !== null && "holder" in subject
+// ブックのアノテーションが対象のアクションを行うときに渡す対象: 宛先のブックか、ブックの外のバインダ（それを持っている書庫と）と、そのアノテーションの並び
+// （run が受けるのは、ブックかバインダの id と並び）
+export type BookAnnotationsAt = {
+  annotated: Book | BinderOutsideBook
+  annotations: readonly Annotation[]
+}
+const onBook = (subject: unknown): subject is BookAnnotationsAt =>
+  typeof subject === "object" && subject !== null && "annotated" in subject
+// ブックのアノテーションの宛先の id（ブックか、ブックの外のバインダ）
+const annotatedId = (at: BookAnnotationsAt): string =>
+  (at.annotated as BinderOutsideBook).book === NOT_IN_BOOK
+    ? (at.annotated as BinderOutsideBook).binder
+    : (at.annotated as Book).id
 export type SubjectOf<Id extends ActionId> =
   TargetOf<Id> extends "page"
     ? PageAt
     : TargetOf<Id> extends "annotations"
-      ? AnnotationsAt | RecordAnnotationsAt
+      ? AnnotationsAt | RecordAnnotationsAt | BookAnnotationsAt
       : TargetOf<Id> extends "book"
         ? Book | BinderOutsideBook
         : SubjectData<TargetOf<Id>>
@@ -313,6 +333,13 @@ function runOwn(
       : { ...ran, next: back as never }
   }
   if (action.target !== "page" && action.target !== "annotations") return run(subject, args, ctx)
+  if (onBook(subject)) {
+    const book = { id: annotatedId(subject) }
+    const ran = run({ book, annotations: subject.annotations }, args, ctx)
+    return ran && !("declined" in ran) && (ran.next as BookAnnotations).book !== book
+      ? { declined: brokenResult(action.id, "the rule that an action on annotations keeps the book").detail }
+      : ran
+  }
   if (onRecord(subject)) {
     const record = { subject: subject.holder.subject, id: subject.holder.id }
     const ran = run({ record, annotations: subject.annotations }, args, ctx)
@@ -430,6 +457,8 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
     }
   if (action.target === "annotations" && onRecord(subject))
     return performOnRecord(action, subject, args, ctx) as Performed<ActionId>
+  if (action.target === "annotations" && onBook(subject))
+    return performOnBook(action, subject, args, ctx) as Performed<ActionId>
   if (action.target === "page" || action.target === "annotations") {
     const at = subject as PageAt
     if (at.book === NOT_IN_BOOK) return performOutsidePage(action, at, args, ctx) as Performed<ActionId>
@@ -682,6 +711,27 @@ function performOnRecord(
   const { subject, record } = at.holder
   if (!recordAnnotationsSettle(ctx.catalog, subject, record, at.annotations, annotations))
     return brokenResult(action.id, `the shape or the rules of the annotations on a record of ${subject}`)
+  return { ok: true, next: ran.next as never, result: ran.result as never }
+}
+
+// ブックのアノテーション at に、アノテーションが対象のアクション action を引数 args で行う（perform の、宛先がブックか、ブックの外のバインダのときの道）。
+// 使えるかと認可ステップは、そのブック（バインダなら中のページそのもの）で問い、返した並びを確かめる（ブックは変わらないので、行った後の認可ステップの確かめは無い）
+function performOnBook(
+  action: ActionDef,
+  at: BookAnnotationsAt,
+  args: unknown,
+  ctx: ActionContext,
+): Performed<ActionId> {
+  const parsed = action.args.safeParse(args)
+  const permitted = permits(ctx, action, at, parsed)
+  if (!permitted.ok) return permitted
+  if (!parsed.success) return badArgs(parsed.error)
+  const ran = runAction(action, at, parsed.data, ctx)
+  if (!isDone(ran)) return ranRefused(action.id, ran)
+  if ((ran.others ?? []).length > 0) return othersRefused(action.id, "annotations")
+  const { annotations } = ran.next as BookAnnotations
+  if (!bookAnnotationsSettle(ctx.catalog, annotatedId(at), at.annotations, annotations))
+    return brokenResult(action.id, "the shape or the rules of the annotations on a book")
   return { ok: true, next: ran.next as never, result: ran.result as never }
 }
 

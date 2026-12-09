@@ -32,7 +32,7 @@ import {
   type Query,
   withoutPermissions,
 } from "./inspect"
-import type { BinderOutsideBook, NotAllowed, PageAt, RecordAnnotationsAt, Refused } from "./perform"
+import type { BinderOutsideBook, BookAnnotationsAt, NotAllowed, PageAt, RecordAnnotationsAt, Refused } from "./perform"
 import { isRecordTarget, takesWholeLibrary } from "./perform-checks"
 import { binderAsksOf, libraryAsksOf, NEW_BOOK } from "./perform-library"
 import { sourceIn, type WithSource } from "./record-source"
@@ -66,6 +66,7 @@ export function permits(
     record?: { record: unknown; refs: readonly ReferredRecord[]; subject?: string },
     page?: AskedPage,
     place?: AskedPlace,
+    annotated?: true,
   ) =>
     inspect(
       ctx.catalog,
@@ -78,11 +79,30 @@ export function permits(
         ...(record ? { record } : {}),
         ...(page ? { page } : {}),
         ...(place ? { place } : {}),
+        ...(annotated ? { annotated } : {}),
         actor: ctx.actor,
       },
       ctx,
     )
   const asked = (...at: Parameters<typeof asking>) => answerOf(asking(...at))
+  // ブックのアノテーションは、そのブックで問う（行う前の問いだけ。ブックは変わらない）。ブックの外のバインダは、中のページそのものに 1 枚ずつ問い、どれかで止められれば止める
+  if (action.target === "annotations" && typeof subject === "object" && subject !== null && "annotated" in subject) {
+    const { annotated } = subject as BookAnnotationsAt
+    if ((annotated as BinderOutsideBook).book !== NOT_IN_BOOK)
+      return asked(lineupWithoutHiddenOf(annotated as Book), undefined, undefined, undefined, undefined, true)
+    const { library, binder: id } = annotated as BinderOutsideBook
+    const whole = outsideBinderMetaIn(library, id)
+    if (!whole) return { ok: false, reason: "not-allowed" }
+    const binder = lineupWithoutHiddenOf(whole)
+    const folders = permissionFoldersOf(library.folders, whole.lineup[0]?.id ?? id)
+    const ask = (page?: AskedPage) => asking(undefined, undefined, undefined, page, undefined, true)
+    const decided = binderAnswer(action, binderAsksOf(ctx.catalog, binder, folders, { allPages: true }), ask)
+    const answer = answerOf(decided.answer)
+    const page = decided.page?.page.id
+    return !answer.ok && answer.reason === "denied" && page !== undefined && Object.hasOwn(library.pages, page)
+      ? { ...answer, page }
+      : answer
+  }
   // レコードのアノテーションは、そのレコードの種類のレコードとして問う（行う前の問いだけ。レコードは変わらない）
   if (action.target === "annotations" && typeof subject === "object" && subject !== null && "holder" in subject) {
     const { holder } = subject as RecordAnnotationsAt

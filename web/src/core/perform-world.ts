@@ -1,8 +1,16 @@
 // 世界（World）から対象を選んでアクションを行い、変わった物だけの形にする。行う前の問い（permittedIn）も同じ対象の選び方で
 
 import type { Actor } from "./actor"
-import { type Annotation, type Annotations, type PageAnnotations, prune, type RecordAnnotations } from "./annotation"
+import {
+  type Annotation,
+  type Annotations,
+  type BookAnnotations,
+  type PageAnnotations,
+  prune,
+  type RecordAnnotations,
+} from "./annotation"
 import { pagesOf } from "./book"
+import { annotatableGone, type BookAnnotationsOf } from "./book-annotation"
 import type { CoreCatalog } from "./core-catalog"
 import {
   type ActionContext,
@@ -16,6 +24,7 @@ import {
   takesBook,
 } from "./def/action"
 import type {
+  AnnotatedOn,
   FollowedAwaitingEnded,
   FollowedEntryChange,
   FollowedSentAnnotation,
@@ -97,6 +106,10 @@ export interface World extends Library {
   recordAnnotations?: RecordAnnotationsOf
   // アノテーションの有るレコードの全部の読み口（無ければ、どのレコードにも無い）。ワークルームが消えた書き込みでだけ引く
   allRecordAnnotations?: () => readonly RecordAnnotationsChange[]
+  // ブックのアノテーションの読み口（無ければ、どのブックにも無い）
+  bookAnnotations?: BookAnnotationsOf
+  // アノテーションの有るブック・ブックの外のバインダの全部の読み口（id → 並び。無ければ、どれにも無い）。ワークルームが消えた書き込みでだけ引く
+  allBookAnnotations?: () => Annotations
 }
 
 // performIn の結果。変わったものだけを持つ（changes は変わった・足した・無くなったページとフォルダ。ブック・ページ・書庫が対象のアクションで、何も変わらなければ無い。
@@ -109,6 +122,7 @@ export type PerformedIn =
       settings?: Settings
       annotations?: Annotations
       recordAnnotations?: readonly RecordAnnotationsChange[] // アノテーションが変わったレコードの、新しい並び（レコードが変わって結び付く物が無くなったときも）
+      bookAnnotations?: Annotations // アノテーションが変わったブック・ブックの外のバインダの id → 新しい並び（空の並びは消す）
       records?: readonly RecordChange[] // レコードか書庫が対象のアクションで変わったレコード（レコードが対象なら宛先の 1 件が先で、ほかは run が返した順。1 つのトランザクションで当てる）
       counters?: Counters // レコードか書庫が対象のアクションが進めた番号（種類の id → 区切り → 次の番号。進めた区切りだけ）
       // レコードか書庫が対象のアクションが返した、AI 編集チケットの変え方の並び（レコードと同じ 1 回の書き込みで当てる。書庫が対象なら変え方ごとに種類を持つ）
@@ -167,7 +181,7 @@ function unheldFor(
 ): readonly string[] {
   if (target === "library") return Object.values(world.pages).flatMap(p => (isHeld(p) ? [] : [p.id]))
   if (target === "book") return unheldIn(world, (on && "book" in on ? on.book : undefined) ?? "")
-  if (target === "annotations" && on && "record" in on) return []
+  if (target === "annotations" && on && ("record" in on || "book" in on)) return []
   if (target === "page" || target === "annotations") {
     const page = (on && "page" in on ? on.page : undefined) ?? ""
     return unheldIn(world, bookIdOf(world.folders, page) ?? page)
@@ -242,7 +256,7 @@ function withRecipientsKept(
   id: string,
   done: PerformedIn,
 ): PerformedIn {
-  if (!done.ok || (!done.annotations && !done.recordAnnotations)) return done
+  if (!done.ok || (!done.annotations && !done.recordAnnotations && !done.bookAnnotations)) return done
   const action = given.catalog.actions.get(id)
   if (!action) return done
   const ctx = { ...given, ...inputsOf(world) }
@@ -254,68 +268,55 @@ function withRecipientsKept(
   return done
 }
 
-// 行った者 by が行った結果 done のうち、送り先を持つアノテーション（ページの物もレコードの物も）を足した・送り直した・送り先を変えた物（世界 world は行う前）。
+// アノテーションの変わった結果 done の、変わった所ごとの付いている所 on と、行う前の並び was と後の並び now（世界 world は行う前）。ページ・レコード・ブックの物を同じ形にする
+type AnnotationsDone = Pick<Extract<PerformedIn, { ok: true }>, "annotations" | "recordAnnotations" | "bookAnnotations">
+function changedPlaces(
+  world: World,
+  done: AnnotationsDone,
+): { on: AnnotatedOn; was: readonly Annotation[]; now: readonly Annotation[] }[] {
+  const onPages = Object.entries(done.annotations ?? {}).map(([page, now]) => {
+    const folder = placeOf(world.folders, page)?.holder.id
+    return { on: { page, ...(folder !== undefined ? { folder } : {}) }, was: world.annotations[page] ?? [], now }
+  })
+  const onRecords = (done.recordAnnotations ?? []).map(c => ({
+    on: { subject: c.subject, record: c.id },
+    was: world.recordAnnotations?.(c.subject, c.id) ?? [],
+    now: c.annotations,
+  }))
+  const onBooks = Object.entries(done.bookAnnotations ?? {}).map(([book, now]) => ({
+    on: { book },
+    was: world.bookAnnotations?.(book) ?? [],
+    now,
+  }))
+  return [...onPages, ...onRecords, ...onBooks]
+}
+
+// 行った者 by が行った結果 done のうち、送り先を持つアノテーション（ページ・レコード・ブックの物）を足した・送り直した・送り先を変えた物（世界 world は行う前）。
 // keepsRecipient にかける物と、送ったアノテーションを見るフォローステップに渡す物は、これで同じ物にする
-function sentIn(
-  catalog: CoreCatalog,
-  world: World,
-  done: { annotations?: Annotations; recordAnnotations?: readonly RecordAnnotationsChange[] },
-  by: Actor,
-): FollowedSentAnnotation[] {
-  const onPages = sentAnnotations(catalog, world.annotations, done.annotations ?? {}).map(s => {
-    const folder = placeOf(world.folders, s.page)?.holder.id
-    return {
+function sentIn(catalog: CoreCatalog, world: World, done: AnnotationsDone, by: Actor): FollowedSentAnnotation[] {
+  return changedPlaces(world, done).flatMap(({ on, was, now }) =>
+    sentAnnotations(catalog, { at: was }, { at: now }).map(s => ({
       by,
       workroom: s.workroom,
       annotation: s.annotation,
-      on: { page: s.page, ...(folder !== undefined ? { folder } : {}) },
-    }
-  })
-  const onRecords = (done.recordAnnotations ?? []).flatMap(c => {
-    const key = recordKey(c)
-    const was = { [key]: world.recordAnnotations?.(c.subject, c.id) ?? [] }
-    return sentAnnotations(catalog, was, { [key]: c.annotations }).map(s => ({
-      by,
-      workroom: s.workroom,
-      annotation: s.annotation,
-      on: { subject: c.subject, record: c.id },
-    }))
-  })
-  return [...onPages, ...onRecords]
+      on,
+    })),
+  )
 }
 
-// 行った者 by が行った結果 done のうち、送り先の AI の応えを待っていたアノテーション（ページの物もレコードの物も）を、読んだ・消した・送り先を変えた物（世界 world は行う前）。
+// 行った者 by が行った結果 done のうち、送り先の AI の応えを待っていたアノテーション（ページ・レコード・ブックの物）を、読んだ・消した・送り先を変えた物（世界 world は行う前）。
 // 待たなくなったアノテーションを見るフォローステップに渡す物
-function endedIn(
-  catalog: CoreCatalog,
-  world: World,
-  done: { annotations?: Annotations; recordAnnotations?: readonly RecordAnnotationsChange[] },
-  by: Actor,
-): FollowedAwaitingEnded[] {
-  const onPages = awaitingEnded(catalog, world.annotations, done.annotations ?? {}).map(e => {
-    const folder = placeOf(world.folders, e.page)?.holder.id
-    return {
+function endedIn(catalog: CoreCatalog, world: World, done: AnnotationsDone, by: Actor): FollowedAwaitingEnded[] {
+  return changedPlaces(world, done).flatMap(({ on, was, now }) =>
+    awaitingEnded(catalog, { at: was }, { at: now }).map(e => ({
       by,
       workroom: e.workroom,
       before: e.before,
       after: e.after,
-      on: { page: e.page, ...(folder !== undefined ? { folder } : {}) },
-    }
-  })
-  const onRecords = (done.recordAnnotations ?? []).flatMap(c => {
-    const key = recordKey(c)
-    const was = { [key]: world.recordAnnotations?.(c.subject, c.id) ?? [] }
-    return awaitingEnded(catalog, was, { [key]: c.annotations }).map(e => ({
-      by,
-      workroom: e.workroom,
-      before: e.before,
-      after: e.after,
-      on: { subject: c.subject, record: c.id },
-    }))
-  })
-  return [...onPages, ...onRecords]
+      on,
+    })),
+  )
 }
-
 // レコードの種類と id の鍵
 const recordKey = (c: { subject: string; id: string }) => `${c.subject}\n${c.id}`
 
@@ -323,7 +324,7 @@ const recordKey = (c: { subject: string; id: string }) => `${c.subject}\n${c.id}
 const recordKeyed = (list: readonly RecordAnnotationsChange[]): Annotations =>
   Object.fromEntries(list.map(c => [recordKey(c), c.annotations]))
 
-// 行った結果 done に、消えたワークルームを送り先に持つアノテーション（種類の定義の recipient）を、どのページからも消す変わりを足した物。
+// 行った結果 done に、消えたワークルームを送り先に持つアノテーション（種類の定義の recipient）を、どのページ・レコード・ブックからも消す変わりを足した物。
 // 同じ書き込みで消し、認可ステップにも編集ロックにも止められない。done が同じ書き込みで変えたページのアノテーションは、その後の並びから消す
 function withWorkroomGone(catalog: CoreCatalog, world: World, done: PerformedIn): PerformedIn {
   if (!done.ok) return done
@@ -340,7 +341,11 @@ function withWorkroomGone(catalog: CoreCatalog, world: World, done: PerformedIn)
     const c = keyed.get(key)
     return c ? [{ subject: c.subject, id: c.id, annotations }] : []
   })
-  if (Object.keys(removed).length === 0 && removedOnRecords.length === 0) return done
+  // ブックの物も
+  const allBooks = { ...world.allBookAnnotations?.(), ...done.bookAnnotations }
+  const removedOnBooks = workroomRemovals(catalog, allBooks, room => gone.has(room))
+  if (Object.keys(removed).length === 0 && removedOnRecords.length === 0 && Object.keys(removedOnBooks).length === 0)
+    return done
   const recordAnnotations = [
     ...(done.recordAnnotations ?? []).filter(c => !removedOnRecords.some(r => recordKey(r) === recordKey(c))),
     ...removedOnRecords,
@@ -349,6 +354,9 @@ function withWorkroomGone(catalog: CoreCatalog, world: World, done: PerformedIn)
     ...done,
     ...(Object.keys(removed).length > 0 ? { annotations: { ...done.annotations, ...removed } } : {}),
     ...(recordAnnotations.length > 0 ? { recordAnnotations } : {}),
+    ...(Object.keys(removedOnBooks).length > 0
+      ? { bookAnnotations: { ...done.bookAnnotations, ...removedOnBooks } }
+      : {}),
   }
 }
 
@@ -393,7 +401,7 @@ function withRecordsGone(catalog: CoreCatalog, world: World, done: PerformedIn):
 }
 
 // アクションの対象 target に、宛先 on の形が合わなければ、その断り（合えば undefined）。performIn と permittedIn の頭で、行の足りなさを見る前に同じ決まりで確かめる。
-// 書庫と利用者の設定は on を取らない。ブックは on.book、ページは on.page、アノテーションは on.page か、on.record と on.subject（アノテーションを受ける種類）を取る。
+// 書庫と利用者の設定は on を取らない。ブックは on.book、ページは on.page、アノテーションは on.page か、on.record と on.subject（アノテーションを受ける種類）か、on.book を取る。
 // 対象の定義が足した種類（レコード）は on.record を取る（無ければ新しく作る）
 function onRefusal(
   catalog: CoreCatalog,
@@ -416,14 +424,7 @@ function onRefusal(
     return { ok: false, reason: "no-book", detail: `this action (target: book) takes on.book, not ${given}` }
   if (target === "page" && given !== "on.page")
     return { ok: false, reason: "no-page", detail: `this action (target: page) takes on.page, not ${given}` }
-  if (target !== "annotations") return undefined
-  if ("book" in on)
-    return {
-      ok: false,
-      reason: "no-page",
-      detail: "this action (target: annotations) takes on.page, or on.record with on.subject, not on.book",
-    }
-  if (!("record" in on)) return undefined
+  if (target !== "annotations" || !("record" in on)) return undefined
   if (on.subject === undefined)
     return { ok: false, reason: "refused", detail: "on.subject (the kind of the record) goes with on.record" }
   if (!catalog.subjects.get(on.subject)?.annotations)
@@ -455,6 +456,18 @@ function performOnRecord(
   return withSentFollowed(world, ctx, id, out)
 }
 
+// アノテーションが対象のアクション id を、on の book のブックか、ブックの外のバインダのアノテーションに行う（無い・ゴミ箱の中なら no-book）
+function performOnBook(world: World, on: { book: string }, id: string, args: unknown, ctx: ActionContext): PerformedIn {
+  const annotated = targetLineupIn(ctx.catalog, world, id, on, bookMetaOf)
+  if (!annotated) return { ok: false, reason: "no-book" }
+  const annotations = world.bookAnnotations?.(on.book) ?? []
+  const done = performById({ annotated, annotations }, id, args, ctx)
+  if (!done.ok) return done
+  const next = (done.next as BookAnnotations).annotations
+  if (next === annotations) return { ok: true, result: done.result }
+  return withSentFollowed(world, ctx, id, { ok: true, result: done.result, bookAnnotations: { [on.book]: next } })
+}
+
 // アノテーションが対象のアクション id の結果 out に、送ったアノテーションと待たなくなったアノテーションにフォローステップを応じさせた変わりを足す（応じる物が無ければ out のまま）
 function withSentFollowed(
   world: World,
@@ -469,12 +482,14 @@ function withSentFollowed(
   const source = world.source ?? sourceOf(world.records)
   const followed = withFollowed(after, ctx, ctx.catalog.actions.get(id), source, [], [], sent, ended)
   if (!followed.ok) return followed
-  const { annotations, ...rest } = followedOut(followed)
+  const { annotations, bookAnnotations, ...rest } = followedOut(followed)
   const merged = { ...out.annotations, ...annotations }
+  const mergedBooks = { ...out.bookAnnotations, ...bookAnnotations }
   return {
     ...out,
     ...rest,
     ...(Object.keys(merged).length > 0 ? { annotations: merged } : {}),
+    ...(Object.keys(mergedBooks).length > 0 ? { bookAnnotations: mergedBooks } : {}),
     ...ticketsAfter(out.aiEditTickets, followed.aiEditTickets),
   }
 }
@@ -495,6 +510,7 @@ function performed(
   const wrongOn = onRefusal(ctx.catalog, target, on)
   if (wrongOn) return wrongOn
   if (target === "annotations" && on && "record" in on) return performOnRecord(world, on, id, args, ctx)
+  if (target === "annotations" && on && "book" in on) return performOnBook(world, on, id, args, ctx)
   const unheld = unheldFor(ctx.catalog, world, target, id, args, on)
   if (unheld.length > 0) return { ok: false, reason: "needs-rows", books: unheld }
   if (target !== undefined && isRecordTarget(ctx.catalog, target))
@@ -574,7 +590,8 @@ const bornOf =
     action?.restores === true ? changes : bornHiddenIn(catalog, world.pages, changes)
 
 // 書庫を変えるアクション（書庫が対象か、ブックの外のバインダに行った、ブックが対象のアクション）の結果 done を、変わった物だけの形にする。
-// 足したブックと無くなったブックの置き場所を書き、木の決まりと名前の重なりを確かめ、無くなったページと、ゴミ箱に入ったページ（ゴミ箱に入った物の中のページも）のアノテーションは消し、
+// 足したブックと無くなったブックの置き場所を書き、木の決まりと名前の重なりを確かめ、無くなったページと、ゴミ箱に入ったページ（ゴミ箱に入った物の中のページも）のアノテーションと、
+// ブックのアノテーションを持てなくなったブック・バインダのアノテーションは消し、
 // 変わったページでは、無くなった物をアノテーションのアンカーから外す（名前は naming で引く）。新しいページを隠しページで生まれさせるのは born（名前の重なりを見る前に）
 function changedLibrary(
   naming: Naming,
@@ -605,11 +622,18 @@ function changedLibrary(
       if (kept !== list) changed[p] = kept
     }
   }
+  // ブックのアノテーションは、持てなくなったブック・バインダ（無くなった・ゴミ箱に入った・ブックの中へ入った）の物を消す
+  const books = Object.fromEntries(
+    annotatableGone(world.folders, after.folders, changes).flatMap(id =>
+      (world.bookAnnotations?.(id) ?? []).length > 0 ? [[id, []]] : [],
+    ),
+  )
   return {
     ok: true,
     result: done.result,
     ...(noChanges(changes) ? {} : { changes }),
     ...(Object.keys(changed).length === 0 ? {} : { annotations: changed }),
+    ...(Object.keys(books).length === 0 ? {} : { bookAnnotations: books }),
     ...(done.aiEditTickets ? { aiEditTickets: done.aiEditTickets } : {}),
     ...(done.payloads ? { payloads: done.payloads } : {}),
     ...(done.refreshRequest ? { refreshRequest: done.refreshRequest } : {}),
@@ -801,6 +825,7 @@ type FollowedIn = {
   aiEditTickets: readonly LibraryAIEditTicketChange[]
   changes?: TableChanges
   annotations: Annotations
+  bookAnnotations: Annotations
   followedRows: readonly string[]
 }
 
@@ -829,7 +854,7 @@ function withFollowed(
     ? followChanges(ctx, action, source, changes, entries, sent, ended)
     : { ok: true as const, records: changes, followed: [], backyard: [], hostMessages: [], aiEditTickets: [] }
   if (!followed.ok) return followed
-  const yard = followedInBackyard(world, world.annotations, followed.backyard)
+  const yard = followedInBackyard(world, world.annotations, followed.backyard, world.bookAnnotations ?? NO_BOOK_NOTES)
   if (!yard.ok) return { ok: false, reason: "needs-rows", books: yard.needs }
   // フォローステップは、隠しページかを変えない（隠しページを作るのも。make で置くブックのページも）
   const hiding = yard.changes && hidingDeclined(world.pages, withChanges(world, yard.changes).pages, NO_HIDING)
@@ -860,12 +885,16 @@ function withFollowed(
     ...(tables ? { changes: tables } : {}),
     aiEditTickets: followed.aiEditTickets,
     annotations: yard.annotations,
+    bookAnnotations: yard.bookAnnotations,
     followedRows,
   }
 }
 
 // フォローステップが名指す隠しページ（無い。フォローステップは隠しページかを変えない）
 const NO_HIDING: ReadonlySet<string> = new Set()
+
+// ブックのアノテーションの読み口を持たない世界の読み口（どのブックにも無い）
+const NO_BOOK_NOTES: BookAnnotationsOf = () => []
 
 // 書庫を変えないときの、ページとフォルダの変わり
 const NO_TABLE_CHANGES: TableChanges = { pages: {}, folders: {} }
@@ -880,6 +909,7 @@ const followedOut = (f: FollowedIn) => ({
       }
     : {}),
   ...(Object.keys(f.annotations).length > 0 ? { annotations: f.annotations } : {}),
+  ...(Object.keys(f.bookAnnotations).length > 0 ? { bookAnnotations: f.bookAnnotations } : {}),
   ...(f.followedRows.length > 0 ? { followedRows: f.followedRows } : {}),
   ...(f.hostMessages.length > 0 ? { hostMessages: f.hostMessages } : {}),
   ...(f.records.length > 0 ? { records: f.records } : {}),
@@ -926,12 +956,14 @@ function withOthersFollowed(
         }
       : (out.changes ?? changed.changes)
   const annotations = { ...changed.annotations, ...out.annotations }
+  const bookAnnotations = { ...changed.bookAnnotations, ...out.bookAnnotations }
   return {
     ...changed,
     ...out,
     ...(tables ? { changes: tables } : {}),
     ...(out.changes ? { actionChanges: changed.changes ?? NO_TABLE_CHANGES } : {}),
     ...(Object.keys(annotations).length > 0 ? { annotations } : {}),
+    ...(Object.keys(bookAnnotations).length > 0 ? { bookAnnotations } : {}),
     ...ticketsAfter(changed.aiEditTickets, followed.aiEditTickets),
   }
 }
@@ -1014,6 +1046,11 @@ export function permittedIn(
       [SOURCE]: source,
       records: {},
     })
+  }
+  if (target === "annotations" && on && "book" in on) {
+    const annotated = targetLineupIn(ctx.catalog, world, id, on, bookMetaOf)
+    if (!annotated) return { ok: false, reason: "no-book" }
+    return permitted({ annotated, annotations: world.bookAnnotations?.(on.book) ?? [] }, id, args, ctx)
   }
   if (target === "page" || target === "annotations") {
     const at = targetPageIn(world, on, bookMetaOf)

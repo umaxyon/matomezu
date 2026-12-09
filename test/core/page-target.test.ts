@@ -388,7 +388,6 @@ test("宛先 on の形が対象に合わなければ、何が違うかを言っ�
       { reason: "no-book", detail: "this action (target: book) takes on.book, not on.page" },
     ],
     [ADD, { book: "b1" }, { reason: "no-page", detail: "this action (target: page) takes on.page, not on.book" }],
-    [of("annotations"), { book: "b1" }, { reason: "no-page", detail: expect.stringContaining("not on.book") }],
     [
       of("annotations"),
       { record: "t1" },
