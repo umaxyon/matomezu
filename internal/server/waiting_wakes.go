@@ -1,6 +1,6 @@
 package server
 
-// 届いていない知らせ: 起こす知らせの行列に溜まったまま、AI に渡せない物。その数を participantLive の WaitingWakes で窓に知らせる（参加者リストの鳥の右下に出す）。
+// 未配達のメッセージ（AI 未達）: 起こす知らせの行列に溜まったまま、AI に渡せない物。その数を participantLive の WaitingWakes で窓に知らせる（参加者リストの鳥の右下に出す）。
 // 渡せないのは、通り道が会話が動くまで渡せないと答えた（WakeHeld）とき（その後ろの物も流さないので、行列の全部）と、
 // 参加者に届く通り道が無い（none）・切れたまま戻らない（lost）とき。どれも、利用者がその AI に話しかけて会話が動けば渡る。
 // 通り道が切れてから lost になるまでの猶予の間（つなぎ直している間）・準備中の参加者・会話が終わった（ended）参加者は数えない
@@ -11,7 +11,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
-// waitingWakesLocked は、参加者 id の届いていない知らせの数（joined は受け入れ済みの参加者の id。h.mu を持って呼ぶ）
+// waitingWakesLocked は、参加者 id の未配達のメッセージ（AI 未達）の数（joined は受け入れ済みの参加者の id。h.mu を持って呼ぶ）
 func (h *Hub) waitingWakesLocked(id string, now time.Time, joined map[string]bool) int {
 	q := h.wakeQueue[id]
 	if len(q) == 0 || !h.participantNotes[id].ready() {
@@ -45,7 +45,7 @@ func (h *Hub) waitingWakesLocked(id string, now time.Time, joined map[string]boo
 	return n
 }
 
-// noteWaitingWakesLocked は、参加者 ids の届いていない知らせの数が窓に知らせた数と違えば、様子を知らせ直す（h.mu を持って呼ぶ）
+// noteWaitingWakesLocked は、参加者 ids の未配達のメッセージ（AI 未達）の数が窓に知らせた数と違えば、様子を知らせ直す（h.mu を持って呼ぶ）
 func (h *Hub) noteWaitingWakesLocked(ids ...string) {
 	if len(ids) == 0 {
 		return

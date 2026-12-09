@@ -1,7 +1,7 @@
 // ワークルームの鳥（control-center/participants/Bird.tsx）: 参加済みで生きていない参加者の鳥は眠っている形（目を閉じ、zz の吹き出し）。準備中と、生きている参加者は眠らない。
 // 起きている空きの鳥は「…」の吹き出し（右上の吹き出しは 1 つだけで、眠っている・会話が終わった鳥は空きでも zz か ×）
 import { afterEach, expect, setSystemTime, test } from "bun:test"
-import { cleanup, render } from "@testing-library/react"
+import { cleanup, fireEvent, render, within } from "@testing-library/react"
 import {
   NO_AI_UI,
   NO_BRANCH,
@@ -143,8 +143,10 @@ test("停滞している生きた鳥は、眠っている鳥と同じに描き�
       <Bird row={row({ calledAt: "2026-11-25T11:47:00.000Z", wake: "reaches", stalled: true })} />
     </MatomezuProvider>,
   )
-  expect(container.querySelector("[data-asleep]")?.getAttribute("data-asleep")).toBe("true")
-  expect(container.textContent).toContain("13分動きなし")
+  const bird = container.querySelector("[data-asleep]")
+  expect(bird?.getAttribute("data-asleep")).toBe("true")
+  if (bird) fireEvent.pointerEnter(bird)
+  expect(document.body.textContent).toContain("13分動きなし")
   cleanup()
   expect(asleep(row({ stalled: true }))).toEqual({ marked: "true", zzz: true })
   expect(asleep(row({ calledAt: "2026-11-25T11:50:00.000Z", wake: "ended", stalled: true }))).toEqual({
@@ -154,7 +156,7 @@ test("停滞している生きた鳥は、眠っている鳥と同じに描き�
   })
 })
 
-test("届いていない知らせがある参加済みの鳥は、右下に数の丸を出す。10 以上は 9+、準備中と 0 は出さない", () => {
+test("未配達のメッセージ（AI 未達）がある参加済みの鳥は、右下に数の丸を出す。10 以上は 9+、準備中と 0 は出さない", () => {
   const badge = (r: WorkroomRow): string | null => {
     const store = createMatomezu({ controlCenter: CONTROL_CENTER.id, books: [], lang: "ja", plugins: BUILTIN_UI })
     const { container } = render(
@@ -180,12 +182,13 @@ test("数の丸の吹き出しは、件数と、AI の UI に合わせた声を�
         <Bird row={r} />
       </MatomezuProvider>,
     )
-    const text = container.textContent ?? ""
+    fireEvent.pointerEnter(within(container).getByText(/^\d+\+?$/))
+    const text = document.body.textContent ?? ""
     cleanup()
     return text
   }
   expect(tip(row({ waitingWakes: 12, aiUi: "terminal" }))).toContain(
-    "届いていない知らせ 12 件AI のターミナルに声をかけてください",
+    "未配達のメッセージ 12 通AI のターミナルに声をかけてください",
   )
   expect(tip(row({ waitingWakes: 3, aiUi: "desktop" }))).toContain("AI のアプリに声をかけてください")
   expect(tip(row({ waitingWakes: 3 }))).toContain("AI に声をかけてください")

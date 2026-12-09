@@ -119,7 +119,7 @@ export interface StaleBuild {
 // 結んだ会話の AI のプログラムが会話を空にできると名乗ったか（名乗っていなければ持たない）と、
 // 結んだ会話が起動し直さないと AI ごとの部品（プラグイン）の更新が入らないか（restart。入っているか、自分で読み直せるなら持たない）と、
 // 停滞しているか（base の stall.ts。していなければ持たない）と、
-// 届いていない知らせ（起こす知らせの行列に溜まったまま AI に渡せない物）の数（常駐が決める。無ければ持たない）
+// 未配達のメッセージ（AI 未達）（起こす知らせの行列に溜まったまま AI に渡せない物）の数（常駐が決める。無ければ持たない）
 export interface ParticipantLive {
   readonly model?: string
   readonly branch?: string

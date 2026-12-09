@@ -1,6 +1,5 @@
 /* 押す物を包む箱（乗せるか、キーボードで選ぶと吹き出しを出す） */
 .tip {
-  position: relative;
   display: flex;
 }
 /* 置いたフレックスボックスいっぱいに広がる */
@@ -8,15 +7,13 @@
   flex: 1;
   min-width: 0;
 }
-/* 吹き出し: 押す物の下に、右端をそろえて出す。流れの外なので押す物の大きさを変えず、ポインタも受けない。題の右にキーを並べる */
+/* 吹き出し: 窓に固定して出す（置き場は Tip が style で決める）。ポインタは受けない。題の右にキーを並べる */
 .bubble {
-  position: absolute;
+  position: fixed;
   display: flex;
   align-items: baseline;
   gap: 10px;
-  top: calc(100% + 10px);
-  right: 0;
-  z-index: 1;
+  z-index: 1000;
   box-sizing: border-box;
   max-width: 180px;
   padding: 4px 8px;
@@ -27,12 +24,7 @@
   color: var(--skin-text);
   font-size: 12px;
   line-height: 1.5;
-  visibility: hidden;
   pointer-events: none;
-}
-.tip:hover > .bubble,
-.tip:has(:focus-visible) > .bubble {
-  visibility: visible;
 }
 /* 題に添えるキー */
 .key {
@@ -65,12 +57,8 @@
   background: var(--skin-bubble);
   transform: rotate(45deg);
 }
-/* 上に出す: 押す物の上に置き、尾は下の辺から押す物の方へ向ける（縁は下の 2 辺） */
-.tip[data-side="above"] .bubble {
-  top: auto;
-  bottom: calc(100% + 10px);
-}
-.tip[data-side="above"] .bubble::before {
+/* 上に出したとき: 尾は下の辺から押す物の方へ向ける（縁は下の 2 辺） */
+.bubble[data-side="above"]::before {
   top: auto;
   bottom: -6px;
   border-top: 0;
@@ -78,21 +66,12 @@
   border-right: 1px solid var(--skin-border);
   border-bottom: 1px solid var(--skin-border);
 }
-/* 左端をそろえる: 吹き出しを押す物の左端から右へ出し、尾も左に寄せる */
-.tip[data-align="start"] .bubble {
-  right: auto;
-  left: 0;
-}
-.tip[data-align="start"] .bubble::before {
+/* 左端をそろえたとき: 尾も左に寄せる */
+.bubble[data-align="start"]::before {
   right: auto;
   left: 9px;
 }
-/* 吹き出しの中に入れた吹き出しは、乗せた方だけを出す（中の物に乗せたら外の物は隠す。外の物に乗せても中の物は出さない） */
-.tip:has(.tip:hover) > .bubble {
-  visibility: hidden;
-}
-/* 窓に固定した位置に出す（置き場は乗せたときに Tip が style で決める）。箱に切られないので、行を省かずに出す */
-.bubble[data-unclipped="true"] {
-  position: fixed;
+/* 長い行を省かずに出す */
+.bubble[data-whole="true"] {
   max-width: none;
 }
