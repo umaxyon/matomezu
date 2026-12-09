@@ -80,7 +80,6 @@ export function useAnnotationsOf(annotation: string): readonly Annotation[] {
 
 // アノテーションの宛先: ページの id か、レコードか、ブック（ブックの外のバインダも）
 export type AnnotationsTo = string | RecordOn | BookOn
-export const isRecordTo = (to: AnnotationsTo): to is RecordOn => typeof to === "object" && "record" in to
 export const isBookTo = (to: AnnotationsTo): to is BookOn => typeof to === "object" && "book" in to
 // 宛先 to を、アクションの宛先（perform の on）にした物
 export const actionOnOfTo = (to: AnnotationsTo): { page: string } | RecordOn | BookOn =>
@@ -101,6 +100,14 @@ export function useBookAnnotationsOf(book: string, annotation: string): readonly
   )
 }
 
+// 宛先 on に、アノテーションが対象のアクション action を行う（usePerform の重ねた形をまとめて呼ぶ）
+const performOn = <Id extends AnnotationActionId>(
+  perform: ReturnType<typeof usePerform>,
+  action: Id,
+  args: ArgsOf<Id>,
+  on: { page: string } | RecordOn | BookOn,
+) => ("page" in on ? perform<Id>(action, args, on) : perform<Id>(action, args, on))
+
 // usePerformOrToast が返す、アノテーションが対象のアクションを行う関数（宛先にレコードを渡せるのは、アノテーションが対象のアクションだけ）
 export interface PerformOrToast {
   <Id extends AnnotationActionId>(action: Id, args: ArgsOf<Id>, to?: AnnotationsTo): false | object
@@ -118,12 +125,7 @@ export function usePerformOrToast(refused: MessageKey): PerformOrToast {
   return (<Id extends AnnotationActionId>(action: Id, args: ArgsOf<Id>, on?: AnnotationsTo) => {
     const to = on ?? drawn
     // 宛先のページが無ければ行わず、断りの理由の無い断りと同じに知らせる
-    const done =
-      to === undefined
-        ? null
-        : typeof to === "string"
-          ? perform<Id>(action, args, { page: to })
-          : perform<Id>(action, args, isBookTo(to) ? { book: to.book } : to)
+    const done = to === undefined ? null : performOn(perform, action, args, actionOnOfTo(to))
     // 常駐へ送ったなら、結果はまだ無い（常駐が断れば、そのときトーストに出す）
     if (done?.ok && "confirmed" in done) {
       void done.confirmed.then(d => {

@@ -7,6 +7,7 @@ import { libraryWith } from "../support"
 
 const YARD = backyardIdOf("y")
 const key = (id: string) => ({ subject: "s", id })
+const NONE = () => []
 
 // バックヤード y に、workKey s/a のブック a（ページ a-p）が在る書庫
 function library(): Library {
@@ -27,7 +28,7 @@ function library(): Library {
 
 test("make は、ブックが無ければ渡したブックをバックヤードの末尾に置き、在れば変えない", () => {
   const made = testBook("b", "B", [drawingPage("b-p")])
-  const done = followedInBackyard(library(), {}, [{ backyard: "y", key: key("b"), does: "make", book: made }])
+  const done = followedInBackyard(library(), {}, [{ backyard: "y", key: key("b"), does: "make", book: made }], NONE)
   expect(done.ok && done.changes?.folders[YARD]).toMatchObject({
     lineup: [
       { id: "a", workKey: key("a") },
@@ -37,7 +38,9 @@ test("make は、ブックが無ければ渡したブックをバックヤード
   expect(done.ok && done.changes?.folders.b).toMatchObject({ folderRole: "book", title: "B" })
   expect(done.ok && Object.keys(done.changes?.pages ?? {})).toEqual(["b-p"])
   const again = testBook("c", "C", [drawingPage("c-p")])
-  expect(followedInBackyard(library(), {}, [{ backyard: "y", key: key("a"), does: "make", book: again }])).toEqual({
+  expect(
+    followedInBackyard(library(), {}, [{ backyard: "y", key: key("a"), does: "make", book: again }], NONE),
+  ).toEqual({
     ok: true,
     annotations: {},
     bookAnnotations: {},
@@ -46,17 +49,21 @@ test("make は、ブックが無ければ渡したブックをバックヤード
 
 test("make は、バックヤードの行が無いか、ブックの id がもう表に在れば何もしない", () => {
   const taken = testBook("a", "A", [drawingPage("x-p")])
-  expect(followedInBackyard(library(), {}, [{ backyard: "y", key: key("b"), does: "make", book: taken }])).toEqual({
+  expect(
+    followedInBackyard(library(), {}, [{ backyard: "y", key: key("b"), does: "make", book: taken }], NONE),
+  ).toEqual({
     ok: true,
     annotations: {},
     bookAnnotations: {},
   })
   const made = testBook("b", "B", [drawingPage("b-p")])
-  expect(followedInBackyard(library(), {}, [{ backyard: "z", key: key("b"), does: "make", book: made }])).toEqual({
-    ok: true,
-    annotations: {},
-    bookAnnotations: {},
-  })
+  expect(followedInBackyard(library(), {}, [{ backyard: "z", key: key("b"), does: "make", book: made }], NONE)).toEqual(
+    {
+      ok: true,
+      annotations: {},
+      bookAnnotations: {},
+    },
+  )
 })
 
 test("clear-annotations と purge は、ブックのページのアノテーションと、ブックそれ自身のアノテーションを消す（無いブックは入れない）", () => {
@@ -68,6 +75,6 @@ test("clear-annotations と purge は、ブックのページのアノテーシ�
     expect(done.ok && done.annotations).toEqual({ "a-p": [] })
     expect(done.ok && done.bookAnnotations).toEqual({ a: [] })
   }
-  const none = followedInBackyard(library(), {}, [{ backyard: "y", key: key("a"), does: "clear-annotations" }])
+  const none = followedInBackyard(library(), {}, [{ backyard: "y", key: key("a"), does: "clear-annotations" }], NONE)
   expect(none.ok && none.bookAnnotations).toEqual({})
 })

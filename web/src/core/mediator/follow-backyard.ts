@@ -20,7 +20,7 @@ export function followedInBackyard(
   library: Library,
   annotations: Annotations,
   does: readonly BackyardFollow[],
-  bookAnnotations: BookAnnotationsOf = () => [],
+  bookAnnotations: BookAnnotationsOf,
 ): BackyardFollowed {
   let now = library
   const changed: Record<string, readonly Annotation[]> = {}

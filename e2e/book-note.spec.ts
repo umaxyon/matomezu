@@ -1,4 +1,4 @@
-// 書庫の本に付ける伝言: 鳥の道具で本の行を押すと、その本に付ける伝言のスタンドが出て、付けた伝言は中身の並びの行のそばに出て、ツリーの行には角の印が出る。
+// 書庫の本に付ける伝言: 鳥の道具で本の行を押すと、その本に付ける伝言のスタンドが出て、付けた伝言は中身の並びの行のそばに出て、ツリーの行には角の印が出る（中身の並びに無ければツリーの行のそばに出る）。
 // AI は read_book の bookAnnotations で読み、on.book で既読にすると、行の角のチェックに替わる
 
 import { expect, joinedAiAuth, test } from "./fixtures"
@@ -20,6 +20,9 @@ test("書庫の画面で鳥の道具にして本の行を押すと、その本�
   })
   expect(made).toMatchObject({ ok: true })
   const book = ((await fullIds(page, made.result)) as { book: string }).book
+  expect(
+    await aiPerform(page, { action: "@matomezu/base:folder-create", args: { title: "別の所", into: "library-home" } }),
+  ).toMatchObject({ ok: true })
 
   await openLibraryScreen(page)
   const home = page.getByRole("list", { name: "書庫 の中身" })
@@ -47,6 +50,18 @@ test("書庫の画面で鳥の道具にして本の行を押すと、その本�
   expect((await bubble.boundingBox())!.x).toBeGreaterThan(at.x + at.width / 2)
   const tree = page.getByRole("navigation", { name: "フォルダ" }).first()
   await expect(tree.getByRole("img", { name: "伝言があります" })).toHaveCount(1)
+  // 中身の並びをほかのフォルダに替えると、吹き出しはツリーの本の行のそばに移る
+  await home.getByRole("button", { name: "別の所" }).dblclick()
+  await expect(page.getByRole("navigation", { name: "場所" }).getByRole("button", { name: "別の所" })).toBeVisible()
+  const treeRow = tree.getByRole("button", { name: "伝言を付ける本 伝言があります", exact: true })
+  await expect(bubble).toHaveCount(1)
+  await expect
+    .poll(async () => {
+      const t = (await treeRow.boundingBox())!
+      const b = (await bubble.boundingBox())!
+      return b.x > t.x + t.width / 2 && Math.abs(b.y - t.y) < 80
+    })
+    .toBe(true)
 
   // AI は read_book の bookAnnotations で読み、on.book で既読にする
   const read = (await fullIds(
