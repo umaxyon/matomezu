@@ -1,0 +1,90 @@
+// ブロック矢印（スライドの slide-block-arrow）: 根元から先へ引いて置くと引いた向きに回り、置いてすぐ字を打てる。
+// 選ぶと根元・先の点と上下の辺のつまみだけが出て、回すつまみは無い。先の点を動かすと向きが変わり、ダブルクリックで字を書き換える
+import { SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
+import { expect, type Page, test } from "./fixtures"
+import { pickFooterMenuTool } from "./helpers/footer-menu"
+import { items, onPaper, paper } from "./helpers/paper"
+import { openFirstBook } from "./helpers/url"
+
+test.use({
+  books: [
+    testBook("b1", "スライド", [
+      testBinder(
+        "b1-slides",
+        "スライド",
+        SLIDE,
+        withSlide(testPage(SLIDE, "p1", { title: "1", paper: "@matomezu/base:ratio-16x9" }), []),
+      ),
+    ]),
+  ],
+})
+
+const WIDE_WIDTH = 1280
+
+// 紙の上の点（1280 幅の px）の画面の座標
+async function at(page: Page, x: number, y: number) {
+  const origin = await onPaper(page, 0, 0)
+  const z = (await paper(page).boundingBox())!.width / WIDE_WIDTH
+  return { x: origin.x + x * z, y: origin.y + y * z }
+}
+
+// 矢印の回した角度（度。描くときの transform から読む）
+const angleOf = (page: Page) =>
+  items(page)
+    .first()
+    .evaluate(el => {
+      const m = new DOMMatrix(getComputedStyle(el).transform)
+      return Math.round((Math.atan2(m.b, m.a) * 180) / Math.PI)
+    })
+
+test("引いて置くと引いた向きに回って字を打て、選ぶと根元・先の点と上下のつまみだけが出る。先の点で向きを変え、ダブルクリックで字を書き換える", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  await pickFooterMenuTool(page, "ブロック矢印")
+  const from = await at(page, 300, 200)
+  const to = await at(page, 600, 500)
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(to.x, to.y, { steps: 6 })
+  await page.mouse.up()
+  // 置いてすぐ字を打てる
+  const input = page.getByRole("textbox", { name: "ブロック矢印", includeHidden: true })
+  await expect(input).toBeFocused()
+  await page.keyboard.type("流れ")
+  const away = await at(page, 1100, 650)
+  await page.mouse.click(away.x, away.y)
+  await expect(input).toHaveCount(0)
+  await expect(items(page)).toHaveCount(1)
+  await expect(items(page).first()).toContainText("流れ")
+  expect(await angleOf(page)).toBe(45)
+
+  // 選ぶと根元と先の点、上下の辺のつまみだけ。回すつまみは無い
+  const mid = await at(page, 450, 350)
+  await page.mouse.click(mid.x, mid.y)
+  await expect(page.locator("[data-point]")).toHaveCount(2)
+  expect(await page.locator("[data-grip]").evaluateAll(gs => gs.map(g => g.getAttribute("data-grip")).sort())).toEqual([
+    "bottom",
+    "top",
+  ])
+  await expect(page.locator("[data-rotate]")).toHaveCount(0)
+
+  // 先の点を根元の真下へ動かすと、下向き（90 度）になる
+  const tip = (await page.locator('[data-point="1"]').boundingBox())!
+  const below = await at(page, 300, 550)
+  await page.mouse.move(tip.x + tip.width / 2, tip.y + tip.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(below.x, below.y, { steps: 6 })
+  await page.mouse.up()
+  await expect.poll(() => angleOf(page)).toBe(90)
+
+  // ダブルクリックで字を書き換える
+  const body = (await items(page).first().boundingBox())!
+  await page.mouse.dblclick(body.x + body.width / 2, body.y + body.height / 2)
+  await expect(input).toBeFocused()
+  await page.keyboard.press("ControlOrMeta+a")
+  await page.keyboard.type("次へ")
+  await page.mouse.click(away.x, away.y)
+  await expect(input).toHaveCount(0)
+  await expect(items(page).first()).toContainText("次へ")
+})

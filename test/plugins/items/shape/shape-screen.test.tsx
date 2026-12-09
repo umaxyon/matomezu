@@ -119,6 +119,7 @@ test("形の追加のダイアログでキャプションを決めて置き、�
   }
   act(() => store.actions.openDialog("s1", "@matomezu/shape:hexagon-add", { page: page().id, place }))
   const add = screen.getByRole("dialog", { name: "形の追加" })
+  expect(within(add).getByRole("group", { name: "キャプションの寄せ" })).toBeTruthy()
   writeRich(within(add).getByLabelText("キャプション", { exact: true }), "準備")
   fireEvent.click(screen.getByRole("button", { name: "追加" }))
   const hexagon = shapesOf(page()).find(i => i.item === "@matomezu/shape:shape-hexagon")!
@@ -311,4 +312,31 @@ test("90 度回転した台形は、キャプションが伸びたら縦に広�
   expect(rect().w).toBe(before.w)
   expect(Math.abs(rect().y + rect().h / 2 - (before.y + before.h / 2))).toBeLessThanOrEqual(1)
   expect(floorsOf(store.catalog.core, page()).get(t.id)!.h).toBe(rect().h)
+})
+
+test("星形の追加のダイアログには寄せが無く、字の大きさは打っている途中の数を捨てずに決め、外へ出ると読めた数に戻る。触らなければ字の大きさを書かない", () => {
+  const { store, page } = flowchart()
+  const tried: Record<string, unknown>[] = []
+  const place = (props: Record<string, unknown>) => {
+    tried.push(props)
+    return WRITTEN
+  }
+  const open = () => act(() => store.actions.openDialog("s1", "@matomezu/shape:star-add", { page: page().id, place }))
+  open()
+  let add = screen.getByRole("dialog", { name: "形の追加" })
+  expect(within(add).queryByRole("group", { name: "キャプションの寄せ" })).toBeNull()
+  fireEvent.click(within(add).getByRole("button", { name: "追加" }))
+  expect(tried[0]).toEqual({ caption: "" })
+
+  open()
+  add = screen.getByRole("dialog", { name: "形の追加" })
+  const size = within(add).getByLabelText("字の大きさ") as HTMLInputElement
+  fireEvent.change(size, { target: { value: "2" } }) // 24 を打つ途中（下限の 6 より小さい）
+  expect(size.value).toBe("2")
+  fireEvent.change(size, { target: { value: "24" } })
+  fireEvent.change(size, { target: { value: "" } })
+  fireEvent.blur(size)
+  expect(size.value).toBe("24")
+  fireEvent.click(within(add).getByRole("button", { name: "追加" }))
+  expect(tried[1]).toEqual({ caption: "", captionSize: 24 })
 })

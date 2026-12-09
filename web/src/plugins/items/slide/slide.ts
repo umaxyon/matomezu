@@ -435,23 +435,23 @@ export const textItemRuleOf = (kind: string): TextItemRule | typeof NOT_TEXT_ITE
 
 // 胴の中に 1 行の字を書くアイテム（矢印）の表。置いてすぐ字を打ち、ダブルクリックで書き換える。枠は字で変わらず、字の大きさは枠の大きさで決まる。
 // area は項目 props と大きさ size の枠の中の字の置き場、fontSize は字の大きさ、title は書き換えの入力Form の名前
-export interface LineTextRule {
+export interface OneLineTextRule {
   area(props: Readonly<Record<string, unknown>>, size: Size): Rect
   fontSize(size: Size): number
   title: "Block arrow"
 }
-const LINE_TEXT_RULES: Readonly<Record<string, LineTextRule>> = {
+const ONE_LINE_TEXT_RULES: Readonly<Record<string, OneLineTextRule>> = {
   [BLOCK_ARROW.id]: {
     area: (props, size) => arrowTextArea(size, (props as z.output<typeof BlockArrowProps>).heads),
     fontSize: size => arrowFontSize(size.h),
     title: "Block arrow",
   },
 }
-export const lineTextRuleOf = (kind: string): LineTextRule | typeof NOT_TEXT_ITEM =>
-  LINE_TEXT_RULES[kind] ?? NOT_TEXT_ITEM
+export const oneLineTextRuleOf = (kind: string): OneLineTextRule | typeof NOT_TEXT_ITEM =>
+  ONE_LINE_TEXT_RULES[kind] ?? NOT_TEXT_ITEM
 
 // 字を書くアイテム: 置いてすぐ字を打ち、ダブルクリックで書き換え、空の字で置く
-export const writesText = (kind: string): boolean => kind in TEXT_ITEM_RULES || kind in LINE_TEXT_RULES
+export const writesText = (kind: string): boolean => kind in TEXT_ITEM_RULES || kind in ONE_LINE_TEXT_RULES
 // 角のつまみで、枠と一緒に字の大きさも変わるアイテム（文字枠・吹き出し）
 export const scalesText = (kind: string): boolean => kind in TEXT_ITEM_RULES
 

@@ -10,11 +10,11 @@ import type { SHAPE_MESSAGES } from "./messages"
 import { shapeMinimap } from "./minimap"
 import type { ShapeKind } from "./outline"
 import { SHAPE_RULES } from "./outline"
-import { paintVars } from "./paint"
+import { paintVars, shapeVars } from "./paint"
 import { placedWidth, SHAPE_MIN, shapeTruncated } from "./size"
 
 export const SHAPE_FILL = { id: kit.name("shape-fill"), fallback: "fill" } as const
-// 形で共通のテーマキー（プラグインが持つ。形のアイテムは自分のテーマキーを持たない）。番号の丸は、塗りと字を自分の組で描く（paint.ts の NUMBER_CIRCLE_VARS）
+// 形で共通のテーマキー（プラグインが持つ。形のアイテムは自分のテーマキーを持たない）。番号の丸は、塗りと字を自分の組で描く（paint.ts の shapeVars）
 export const SHAPE_TOKENS = [
   SHAPE_FILL,
   { id: kit.name("shape-line"), value: "#cdcdd6" }, // 輪郭の線
@@ -30,15 +30,23 @@ const ShapePropsSchema = z.strictObject({
   color: ColorSchema.optional(), // 塗りの色（代表色の名前か #rrggbb。無ければテーマの塗り）
 })
 
-// 星形の項目: ほかの形の項目に、字の大きさ captionSize を足す（星の大きさとは別に変える）
+// 星形の項目: ほかの形の項目から寄せを除き（字はいつも真ん中）、字の大きさ captionSize を足す（星の大きさとは別に変える）
 export const CAPTION_SIZE = { min: 6, max: 200 } as const
-const StarPropsSchema = ShapePropsSchema.extend({
+const StarPropsSchema = ShapePropsSchema.omit({ captionAlign: true }).extend({
   captionSize: z
     .number()
     .min(CAPTION_SIZE.min)
     .max(CAPTION_SIZE.max)
     .optional()
     .describe(`The caption's size in pixels. Without it, ${TEXT_LOOK.caption.size}`),
+})
+
+// 番号の丸の項目: キャプションの説明に、空で置けば次の番号が入る事を足す（startProps）
+const NumberCirclePropsSchema = ShapePropsSchema.extend({
+  caption: richText(
+    "Caption, one line drawn in bold. Placed with it empty, it is the largest number among the number circles of the same lineup plus 1.",
+    "rich",
+  ).default(""),
 })
 
 // 回せる形（台形とその逆）の項目: ほかの形の項目に、向き turned（true なら反時計回りに 90 度回した横向き。文字も縦になる）を足す
@@ -59,7 +67,7 @@ const SHAPE_AI_PAINT = {
 // 番号の丸の AI に見せる描いた色（自分の組の塗りと字。色を当てれば、ほかの形と同じく上書きする）
 const NUMBER_CIRCLE_AI_PAINT = {
   roles: SHAPE_AI_PAINT.roles,
-  vars: (s: { props: { color?: string } }) => ({ ...SHAPE_RULES["number-circle"].vars, ...paintVars(s.props.color) }),
+  vars: (s: { props: { color?: string } }) => shapeVars("number-circle", s.props.color),
 }
 
 // 回せる形 item を、ページ page に置くときの最初の向き（タイプの指定 ShapeOptions の turned。ページの設定で決める）
@@ -214,7 +222,7 @@ function numberCircle() {
     capabilities: ["connectable", "resizable", "@matomezu/slide:on-slide"],
     captionProp: "caption",
     toolbox: "panel",
-    props: ShapePropsSchema,
+    props: NumberCirclePropsSchema,
     size: rule.size,
     min: NUMBER_CIRCLE_MIN,
     ports: rule.ports,
@@ -261,8 +269,8 @@ export const SHAPES = [
   NUMBER_CIRCLE,
 ] as const
 
-// 字の大きさを持つ形（星形）の id
-export const SIZED_CAPTION: readonly string[] = [STAR.item.id]
+// 字の大きさを持つ形（字を切らずにはみ出す形。outline.ts の overflows）の id
+export const SIZED_CAPTION: readonly string[] = SHAPES.filter(s => SHAPE_RULES[s.kind].overflows).map(s => s.item.id)
 
 // 回せる形（台形とその逆）の id
 export const TURNABLE: readonly string[] = [TRAPEZOID.item.id, TRAPEZOID_REVERSED.item.id]
