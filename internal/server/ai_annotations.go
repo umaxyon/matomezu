@@ -477,7 +477,7 @@ func (h *Hub) joinedOfSession(session string) string {
 
 // AIBookNotes は、ブック・ブックの外のバインダ（ids。nil なら全部）ごとに、そのもののアノテーションの AI に見せる並びと 1 行（engine.AIBookAnnotations）を返す。
 // アノテーションの無い物と、ゴミ箱の中・読めない物・隠しページだけのバインダは入れない
-func (h *Hub) AIBookNotes(ids []string) (map[string]engine.AIRecordNotes, error) {
+func (h *Hub) AIBookNotes(ids []string) (map[string]engine.AIHeldNotes, error) {
 	h.mu.Lock()
 	items := []engine.BookAnnotated{}
 	if ids == nil {
@@ -489,7 +489,7 @@ func (h *Hub) AIBookNotes(ids []string) (map[string]engine.AIRecordNotes, error)
 		}
 	}
 	h.mu.Unlock()
-	out := map[string]engine.AIRecordNotes{}
+	out := map[string]engine.AIHeldNotes{}
 	if len(items) == 0 {
 		return out, nil
 	}

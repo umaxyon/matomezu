@@ -149,12 +149,7 @@ func (h *Hub) BookNotes() map[string]json.RawMessage {
 
 // holdBookNotes は、書き終えたブックかブックの外のバインダ id のアノテーションの並び body を持つ（空の並びなら忘れる。h.mu を持って呼ぶ）
 func (h *Hub) holdBookNotes(id string, body json.RawMessage) {
-	var list []json.RawMessage
-	if json.Unmarshal(body, &list) == nil && len(list) == 0 {
-		delete(h.bookNotes, id)
-		return
-	}
-	h.bookNotes[id] = body
+	holdList(h.bookNotes, id, body)
 }
 
 // broadcastRecordNotes は、アノテーションが変わったレコードの新しい並び changed を、全部のつながりに知らせる
@@ -179,12 +174,17 @@ func (h *Hub) RecordNotes() []engine.RecordAnnotations {
 
 // holdRecordNotes は、書き終えたレコード key のアノテーションの並び body を持つ（空の並びなら忘れる。h.mu を持って呼ぶ）
 func (h *Hub) holdRecordNotes(key storage.RecordKey, body json.RawMessage) {
+	holdList(h.recordNotes, key, body)
+}
+
+// holdList は、持ち主ごとのアノテーションの並び held に、key の並び body を持つ（空の並びなら忘れる）
+func holdList[K comparable](held map[K]json.RawMessage, key K, body json.RawMessage) {
 	var list []json.RawMessage
 	if json.Unmarshal(body, &list) == nil && len(list) == 0 {
-		delete(h.recordNotes, key)
+		delete(held, key)
 		return
 	}
-	h.recordNotes[key] = body
+	held[key] = body
 }
 
 // applyAnnotations は、書き終えたページ page のアノテーションの並びを持ち、窓に知らせる（h.mu を持って呼ぶ）

@@ -1,12 +1,11 @@
 // ブックのアノテーション: ブックか、ブックの外のバインダそれ自身に結び付くアノテーション（宛先 on.book）。
 // 並びはブックかバインダの id → 並び（ページのアノテーションと同じ Annotations の形。1 つも無い物は持たなくてよい）。
 // 結び付く物は、そのブックかバインダの id だけ（中の物にはページのアノテーションを付ける）。付けられるのは、種類の定義が onBooks を名乗った種類だけ
-import { type Annotation, type Annotations, BRIEF_LIMIT, isIdAnchor, shapeFits } from "./annotation"
-import { briefLine } from "./brief"
+import { type Annotation, type Annotations, isIdAnchor, shapeFits } from "./annotation"
 import type { CoreCatalog } from "./core-catalog"
 import { type Folders, isOpenRole, type TableChanges } from "./folders"
 import { foldersOver, inTrash } from "./folders-tree"
-import { recipientOf } from "./mediator"
+import { type HeldForAi, heldForAi } from "./record-annotation"
 import { REMOVED } from "./records"
 
 // ブックのアノテーションの読み口: id のブックかバインダの並び（無ければ空）
@@ -66,22 +65,9 @@ export function annotatableGone(before: Folders, after: Folders, changes: TableC
   return [...seen].filter(id => annotatableIn(before, id) && !annotatableIn(after, id))
 }
 
-// id が book のブックかバインダのアノテーションの、AI に見せる並び（付いているブックかバインダ book と、AI の応えを待っているか awaits と、送り先 workroom を添えた物）と、
-// 待っている物を知らせる 1 行（アノテーションの id → 1 行）。決まりを守らない物は待たず、1 行も無い
-export function bookAnnotationsForAi(
+// id が book のブックかバインダのアノテーションの、AI に見せる並びと 1 行（heldForAi。付いている所は book）
+export const bookAnnotationsForAi = (
   catalog: CoreCatalog,
   book: string,
   annotations: readonly Annotation[],
-): { annotations: unknown[]; briefs: Record<string, string> } {
-  const briefs: Record<string, string> = {}
-  const list = annotations.map(a => {
-    const def = catalog.annotations.get(a.annotation)
-    const fit = bookFits(catalog, book, a)
-    const awaits = def?.awaits !== undefined && fit && def.awaits(a.props)
-    const workroom = fit ? recipientOf(catalog, a) : undefined
-    const line = fit && def?.aiBrief ? briefLine(def.aiBrief(a.props), BRIEF_LIMIT) : ""
-    if (line !== "") briefs[a.id] = line
-    return { ...a, book, awaits, ...(workroom !== undefined ? { workroom } : {}) }
-  })
-  return { annotations: list, briefs }
-}
+): HeldForAi => heldForAi(catalog, annotations, a => bookFits(catalog, book, a), { book })
