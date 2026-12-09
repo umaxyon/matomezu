@@ -13,7 +13,7 @@ import { newStore } from "../../support"
 const LIST = "@matomezu/list:shape-list"
 
 // リストの形に survivesRenewedIds: false を付けたプラグインの組
-const PLUGINS = BUILTIN.map(p =>
+const PLUGINS = (BUILTIN as readonly Plugin[]).map(p =>
   p.items?.some(i => i.id === LIST)
     ? ({ ...p, items: p.items.map(i => (i.id === LIST ? { ...i, survivesRenewedIds: false } : i)) } as Plugin)
     : p,
