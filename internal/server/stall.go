@@ -145,7 +145,7 @@ func (h *Hub) mergeNudgeLocked(p string, b turnBranch) error {
 	}
 	st := h.stalls[p]
 	facts := h.stallFactsLocked(p, true)
-	// その作業にまだ今の作業を続けるよう促していないなら、このターンの終わりの問いで促す（その文が取り込みの事も言う）ので、マージを催促しない
+	// その作業にまだ今の作業を続けるよう促していないなら、マージを催促しない（ターンの終わりの問いで促す文が取り込みの事も言う。そのターンに促せなければ、催促は促したあとのターンに遅れる）
 	goOn, _, _, started, err := h.engine.WorkroomGoOnNudge(room, facts, hubSource{h})
 	if err != nil {
 		return err
