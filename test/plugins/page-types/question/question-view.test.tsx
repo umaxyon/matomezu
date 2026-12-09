@@ -261,20 +261,20 @@ test("サブミットすると、クエスチョンが消えて隣のページ�
   expect(screen.queryByText("回答済み")).toBeNull()
 })
 
-test("サブミットした直後の ✓ は［閉じる］で消える", () => {
+test("サブミットした直後の ✓ の［閉じる］は、ステージを分けていなければブックスクリーンを閉じる", () => {
   const other = testPage(QUESTION, "p3", { title: "次", orientation: "portrait", question: "次の問い" } as never)
   const book = testBook("b1", "相談", [
     testBinder("q1", "クエスチョン", QUESTION, first, second),
     testBinder("q2", "ほか", QUESTION, other),
   ])
-  setup(answering, book, undefined, undefined, {}, ROOMS)
+  const { store } = setup(answering, book, undefined, undefined, {}, ROOMS)
   fireEvent.click(screen.getByRole("button", { name: /右/ }))
   fireEvent.click(screen.getByRole("button", { name: "次へ" }))
   fireEvent.click(screen.getByRole("button", { name: "次へ" }))
   fireEvent.click(screen.getByRole("button", { name: "サブミット" }))
   expect(screen.getByText("回答済み")).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "閉じる" }))
-  expect(screen.queryByText("回答済み")).toBeNull()
+  expect(store.state.getState().window.screens.map(s => s.def)).toEqual(["@matomezu/control-center:screen"])
 })
 
 test("問うた AI に直しを頼んでいる間は、帯を出して選択肢を押せず、サブミットもできない。［次へ］と［答えずに閉じる］はでき、［頼むのをやめる］で答えられる形に戻る", () => {
