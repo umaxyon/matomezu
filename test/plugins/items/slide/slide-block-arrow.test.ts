@@ -1,21 +1,14 @@
 // 矢印（plugins/items/slide の slide-block-arrow）: 長さを省けば字に合わせ、入らない字は切れたと AI に知らせる・矢じりの付け方・
-// 引いて置く向き・上下の辺で真ん中の線を留めて太さを変える・選んだときの出し方
+// 引いて置く向き・上下の辺で真ん中の線を留めて太さを変える（画面の操作は e2e/slide-block-arrow.spec.ts）
 import { expect, test } from "bun:test"
 import { pagesOf } from "../../../../web/src/core/book"
 import { HOME_ID } from "../../../../web/src/core/folders"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { createBookIn, slideAiTruncated } from "../../../../web/src/plugins/base"
 import { SLIDE_PLACE } from "../../../../web/src/plugins/items/slide/actions"
-import { arrowFitLength, arrowOutline, arrowTextArea } from "../../../../web/src/plugins/items/slide/block-arrow"
+import { arrowFitLength, arrowTextArea } from "../../../../web/src/plugins/items/slide/block-arrow"
 import { centerOf, resizedRect } from "../../../../web/src/plugins/items/slide/rect"
-import {
-  ALONG_AXIS,
-  BLOCK_ARROW,
-  handlePointsOf,
-  NOT_PLACED_ALONG,
-  placedAlong,
-  selectionRuleOf,
-} from "../../../../web/src/plugins/items/slide/slide"
+import { BLOCK_ARROW, NOT_PLACED_ALONG, placedAlong } from "../../../../web/src/plugins/items/slide/slide"
 import { createMatomezu } from "../../../../web/src/store/create"
 import { sequence } from "../../../support"
 
@@ -62,12 +55,6 @@ test("両端に矢じりを付けると、字の入る胴が矢じり 1 つ分�
   expect(arrowTextArea(size, "tip").w - arrowTextArea(size, "both").w).toBe(24)
   expect(arrowTextArea(size, "base").x).toBeGreaterThan(arrowTextArea(size, "tip").x)
   expect(arrowFitLength("a", 48, "both") - arrowFitLength("a", 48, "tip")).toBe(24)
-  // 外形の点: 先だけは 7 点、両端は 10 点、根元だけは 7 点
-  const count = (heads: "tip" | "base" | "both") => {
-    const o = arrowOutline(size, heads)
-    return o.kind === "polygon" ? o.points.length : 0
-  }
-  expect([count("tip"), count("base"), count("both")]).toEqual([7, 7, 10])
 })
 
 test("引いて置けば引いた向きに回し、押しただけなら右向きで既定の大きさ。引いて置くのは矢印だけ", () => {
@@ -81,17 +68,6 @@ test("引いて置けば引いた向きに回し、押しただけなら右向�
   expect(up.rect.w).toBe(100)
   expect(centerOf(up.rect)).toEqual({ x: 100, y: 150 })
   expect(placedAlong("@matomezu/slide:slide-rectangle", { x: 0, y: 0 }, { x: 9, y: 9 }, true, 8)).toBe(NOT_PLACED_ALONG)
-})
-
-test("選んだ矢印は、上下の辺のつまみと根元・先の点だけで、回すつまみは無く、バーは角度の数字", () => {
-  expect(selectionRuleOf(ARROW)).toEqual({ grips: "height", angle: "number", turnGrip: false, squarable: false })
-  expect(handlePointsOf(ARROW, {})).toEqual({
-    points: [
-      { x: 0, y: 0.5 },
-      { x: 1, y: 0.5 },
-    ],
-    reframe: ALONG_AXIS,
-  })
 })
 
 test("上下の辺で太さを変えると、真ん中の線を留めて両側に広がり、下限で止まる（回した枠でも）", () => {

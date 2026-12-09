@@ -1,7 +1,7 @@
 // 形のアイテムのビュー: 形の輪郭（outline.ts）を SVG で描き、キャプションを 1 行（収まらなければ … で切る）で真ん中に置く。
 // 輪郭とキャプションの空きは size.ts の shapeLayout が決め、ビューはそのとおりに描く。寄せは captionAlign。
 // 回せる形は、向き（turned）が横向きなら、輪郭を反時計回りに 90 度回し、キャプションも回して縦に置く。
-// 形はページのテーマの形のテーマキーで描く（番号の丸は自分の組で置き換える。outline.ts の vars）。色（color）があれば、塗りと文字のテーマキーをその色で上書きする（paint.ts）。
+// 形はページのテーマの形のテーマキーで描く（番号の丸は自分の組で置き換える。paint.ts の shapeVars）。色（color）があれば、塗りと文字のテーマキーをその色で上書きする（paint.ts）。
 // 星形はキャプションを切らずに、形の外へはみ出して描く（outline.ts の overflows）
 import type { CSSProperties } from "react"
 import type { ItemProps } from "../../../plugin-api"
@@ -9,12 +9,14 @@ import type { ItemViewProps } from "../../../plugin-api/ui"
 import { OUTLINE_RULES, type Outline, TEXT_LOOK } from "../../base"
 import { OneLineText, OutlineShape, RichString } from "../../base/ui"
 import { SHAPE_RULES, type ShapeKind } from "./outline"
-import { paintVars } from "./paint"
+import { shapeVars } from "./paint"
 import styles from "./ShapeView.module.css"
 import type { ROUNDED } from "./shapes"
 import { shapeLayout } from "./size"
 
-type ShapeProps = ItemProps<typeof ROUNDED.item.id>
+// 形の項目（星形は寄せを持たない）
+type ShapeProps = Omit<ItemProps<typeof ROUNDED.item.id>, "captionAlign"> &
+  Partial<Pick<ItemProps<typeof ROUNDED.item.id>, "captionAlign">>
 
 // 輪郭の図形（線の太さの半分だけ内側に描き、四角からはみ出さない）
 export function InsetOutline({ outline }: { outline: Outline }) {
@@ -30,7 +32,7 @@ export function shapeView(kind: ShapeKind) {
   return function ShapeView({ props, size }: ItemViewProps<ShapeProps>) {
     const turned = "turned" in props && props.turned === true
     const { outline, inset } = shapeLayout(kind, size, turned)
-    const paint = { ...rule.vars, ...paintVars(props.color) }
+    const paint = shapeVars(kind, props.color)
     return (
       <div className={styles.frame} data-shape-kind={kind} data-turned={turned || undefined}>
         <div className={styles.shape} style={paint as CSSProperties} data-color={props.color}>
