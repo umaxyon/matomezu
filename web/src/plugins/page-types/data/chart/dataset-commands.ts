@@ -2,7 +2,7 @@
 // 開く: 指すデータセットのページを、このステージで開く（指していないか、読めなければ何もしない）。
 // 新しく作る: データセットのフォルダに空のデータセットを作り、チャートがそれを指すようにして、作ったページを開く
 import { type CommandContext, findShape, NO_ITEM } from "../../../../plugin-api"
-import { hasOpenedPage, refusalMessage, systemFolderIdOf } from "../../../base"
+import { hasOpenedPage, refusalMessage } from "../../../base"
 import { DATASET, DATASETS } from "../dataset"
 import { kit } from "../kit"
 import { DATA, type DataProps } from "./data"
@@ -18,6 +18,10 @@ function chartOf(ctx: CommandContext, { page, item }: On): DataProps | null {
   const placed = findShape(ctx.page, item)
   return placed === NO_ITEM || placed.shape.item !== DATA.id ? null : (placed.shape.props as DataProps)
 }
+
+// 書庫のデータセットのフォルダの id（無ければ undefined）
+const datasetsFolderIn = (ctx: CommandContext): string | undefined =>
+  Object.values(ctx.folders).find(f => f.folderRole === "folder" && f.systemFolder === DATASETS.id)?.id
 
 export const CHART_DATASET_OPEN = kit.defineCommand({
   id: "chart-dataset-open",
@@ -36,7 +40,7 @@ export const CHART_DATASET_NEW = kit.defineCommand({
   performs: [PAGE_CREATE, ITEM_UPDATE],
   permissionScope: "opened-page",
   run: (ctx, a, on: On) => {
-    const folder = systemFolderIdOf(ctx.folders, DATASETS.id)
+    const folder = datasetsFolderIn(ctx)
     if (chartOf(ctx, on) === null || folder === undefined) return
     const made = a.perform(PAGE_CREATE, { type: DATASET.id, folder })
     if (!made.ok) {
@@ -52,7 +56,7 @@ export const CHART_DATASET_NEW = kit.defineCommand({
     a.openPageById(page)
   },
   when: () => true,
-  accepts: (ctx, on: On) => chartOf(ctx, on) !== null && systemFolderIdOf(ctx.folders, DATASETS.id) !== undefined,
+  accepts: (ctx, on: On) => chartOf(ctx, on) !== null && datasetsFolderIn(ctx) !== undefined,
 })
 
 export const CHART_DATASET_COMMANDS = [CHART_DATASET_OPEN, CHART_DATASET_NEW]

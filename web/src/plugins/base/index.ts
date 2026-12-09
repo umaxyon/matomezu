@@ -485,7 +485,6 @@ export {
   type ShownRow,
   type ShownRowsDef,
   shownBackyardsOf,
-  systemFolderIdOf,
   withBackyardBook,
 } from "./library"
 export { PAPER_IDS } from "./looks"

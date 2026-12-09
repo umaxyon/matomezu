@@ -53,7 +53,11 @@ test("指す先がゴミ箱に入っても行は残り、名前はそのまま",
 test("参照エントリの行を開くと、そのブックのその参照エントリを開く。ブックがゴミ箱の中なら開かない", () => {
   const { state, perform, ref, run, center, store } = setup()
   const row = { id: ref, kind: "reference" as const, readable: true }
-  expect(openTargetOf(state.getState().folders, row, NOTHING_SHOWN)).toEqual({ to: "book", book: "b2", reference: ref })
+  expect(openTargetOf(state.getState().folders, row, NOTHING_SHOWN)).toEqual({
+    to: "book",
+    book: "b2",
+    reference: ref,
+  })
   store.setPluginState(LIBRARY_FOLDER.id, center, "b2")
   store.setPluginState(LIBRARY_PICKED.id, center, ref)
   run("library-entry-open")
@@ -126,7 +130,10 @@ test("書庫から参照を置くアクションは、置けない物を断る",
 test("参照エントリの行は、ページの行と同じくブックスクリーンに開く行で（吹き出し・分割で開く）、ブックを窓に出すと、その参照エントリを開く", () => {
   const { state, ref, store } = setup()
   const row = { id: ref, kind: "reference" as const, readable: true }
-  expect(bookOpenedFrom(state.getState().folders, row, NOTHING_SHOWN)).toEqual({ book: "b2", page: ref })
+  expect(bookOpenedFrom(state.getState().folders, row, NOTHING_SHOWN)).toEqual({
+    book: "b2",
+    page: ref,
+  })
   expect(store.actions.showBook("b2", ref)).toBe(true)
   const book = recentBookScreen(state.getState().window)
   const stage = book?.stages.stages.find(s => s.id === book.stages.current)
@@ -145,8 +152,8 @@ test("書庫の右クリックの「参照を置く…」で置くブックを�
   const of = { kind: "page" as const, id: page }
   const choosing = { choose: "book" as const, of }
   // 指す先の入っているブックは選べず、ほかのブックは選べる
-  expect(chosenBy(state.getState().folders, choosing, "b2", NOTHING_SHOWN)).toBeUndefined()
-  expect(chosenBy(state.getState().folders, choosing, "b1", NOTHING_SHOWN)).toEqual({ book: "b1", of })
+  expect(chosenBy(state.getState().folders, choosing, "b2", NOTHING_SHOWN, () => undefined)).toBeUndefined()
+  expect(chosenBy(state.getState().folders, choosing, "b1", NOTHING_SHOWN, () => undefined)).toEqual({ book: "b1", of })
   // 選べないブックを開いても、窓には開かず、中へも入らない（置くブックを選んでいる間は、ブックの中に選べる物が無い）
   const screens = state.getState().window.screens.length
   run("library-entry-open", { entry: "b2" })
@@ -243,8 +250,8 @@ test("ページタブの＋の「参照…」で書庫を開いて置く参照�
   const library = libraryScreen() as string
   const folders = state.getState().folders
   const page = lineup("b2")?.[0] as string
-  expect(chosenBy(folders, { choose: "referred", book: "b1" }, "p1", NOTHING_SHOWN)).toBeUndefined()
-  expect(chosenBy(folders, { choose: "referred", book: "b1" }, "b2", NOTHING_SHOWN)).toBeUndefined()
+  expect(chosenBy(folders, { choose: "referred", book: "b1" }, "p1", NOTHING_SHOWN, () => undefined)).toBeUndefined()
+  expect(chosenBy(folders, { choose: "referred", book: "b1" }, "b2", NOTHING_SHOWN, () => undefined)).toBeUndefined()
   expect(command(library, "@matomezu/base:library-choose-place", { entry: page })).toBe(true)
   expect(libraryScreen()).toBeUndefined()
   const placed = state.getState().folders.b1?.lineup.at(-1)
