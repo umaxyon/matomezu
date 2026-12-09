@@ -33,10 +33,12 @@ import {
   writesSize,
 } from "../../base"
 import { ALIGN_TOS, ALIGNS, alignedBy, type Bounded, DIRECTIONS, distributedBy, spacedBy } from "./align"
+import { withFrameFollowed } from "./frame-follow"
 import { kit } from "./kit"
 import { ORDERS } from "./order"
 import { drawnBoundsOf, scaledFontSize, sizedShapes, unionOf } from "./rect"
-import { DEFAULT_FONT_SIZE, TEXT_FRAME } from "./slide"
+import { writesText } from "./slide"
+import { DEFAULT_FONT_SIZE } from "./text-fit"
 
 const ON_SLIDE = { slides: true } as const
 
@@ -87,8 +89,9 @@ function change(
 ): ItemPage | Declined {
   const now = shapes(page).find(s => s.id === id)
   if (!now) return refused(`there is no item ${id} on the page's slide`)
-  const next = f(now)
-  if (!next) return refused(`item ${id} has no size to change`)
+  const changed = f(now)
+  if (!changed) return refused(`item ${id} has no size to change`)
+  const next = withFrameFollowed(catalog, now as PlacedShape, changed as PlacedShape) as unknown as Shape
   if (!fits(catalog, page, next)) return refused(`the result does not fit the props of item ${id} (${now.item})`)
   return withSlide(
     page,
@@ -101,7 +104,7 @@ export const SLIDE_PLACE = kit.defineAction({
   id: "slide-place",
   attach: ON_SLIDE,
   aiDescription:
-    "Place an item on a page's slide with its top-left at at (in paper pixels from the paper's top-left; it may be negative or outside the paper, which only shows what is inside). Items on a slide never push each other and are not joined by lines. item is one the page type allows on its slide (such as a text frame with props.text, a free line with props.points as fractions of the frame, a straight line, an ellipse, a rectangle, or a scrap box), and props are that item's props (see actions for the item). w and h set the frame (without them, the item's own size); an item whose size comes from its props (a scrap box) takes no w or h. Some items (such as an art picture or a shape) are drawn enlarged with their content: they hold scale, how much the content is enlarged (the page type gives the starting scale, or give scale), and w and h are the enlarged frame (without them, the item's own size times scale; an art picture takes w only). Later items are drawn over earlier ones. Returns the new item's id.",
+    "Place an item on a page's slide with its top-left at at (in paper pixels from the paper's top-left; it may be negative or outside the paper, which only shows what is inside). Items on a slide never push each other and are not joined by lines. item is one the page type allows on its slide (such as a text frame with props.text, a free line with props.points as fractions of the frame, a straight line, an ellipse, a rectangle, or a scrap box), and props are that item's props (see actions for the item). w and h set the frame (without them, the item's own size: a text frame fits its text, and with w only it wraps the text in that width and takes the height the text needs); an item whose size comes from its props (a scrap box) takes no w or h. Some items (such as an art picture or a shape) are drawn enlarged with their content: they hold scale, how much the content is enlarged (the page type gives the starting scale, or give scale), and w and h are the enlarged frame (without them, the item's own size times scale; an art picture takes w only). Later items are drawn over earlier ones. Returns the new item's id.",
   title: "Place on slide",
   target: "page",
   args: z.strictObject({
@@ -137,21 +140,31 @@ export const SLIDE_PLACE = kit.defineAction({
     const size = slidePlaceSize(ctx.catalog, args.item, scale ?? 1)
     // 拡大して描く形のうち、幅だけを変える形（高さは中身から決まる）は、w だけを書く
     const widthOnly = scale !== undefined && stretchOf(ctx.catalog, args.item) === "width"
-    const shape: Shape = {
+    const placed: Shape = {
       id: nextItemId(page, ctx.newId),
       x: args.at?.x ?? 0,
       y: args.at?.y ?? 0,
       item: args.item,
-      ...(writes
-        ? {}
-        : {
-            w: args.w ?? (size === NO_SIZE ? def.size.w : size.w),
-            ...(widthOnly ? {} : { h: args.h ?? (size === NO_SIZE ? def.size.h : size.h) }),
-          }),
+      ...(args.w === undefined || writes ? {} : { w: args.w }),
+      ...(args.h === undefined || writes ? {} : { h: args.h }),
       ...(scale === undefined ? {} : { scale }),
       // 項目は、アイテムの項目の形で読んだ値（書いていない項目は既定の値）
       props: parsed.data as Record<string, unknown>,
     }
+    // 拡大する形は、拡大した大きさ。拡大しない形は、置いた大きさ（base の placedSize。文字枠なら字に寄せた大きさ）
+    const own = scale !== undefined ? size : placedSize(ctx.catalog, placed as unknown as PlacedShape)
+    const whole = own === NO_SIZE ? def.size : own
+    const { scale: _scale, w: _w, h: _h, props, ...head } = placed
+    // フィールドの並びは id・x・y・item・w・h・scale・props
+    const shape: Shape = writes
+      ? placed
+      : {
+          ...head,
+          w: args.w ?? whole.w,
+          ...(widthOnly ? {} : { h: args.h ?? whole.h }),
+          ...(scale === undefined ? {} : { scale }),
+          props,
+        }
     if (!fits(ctx.catalog, page, shape)) return refused(`the props do not fit ${args.item} (see actions for the item)`)
     return { next: withSlide(page, [...shapes(page), shape]), result: { item: shape.id } }
   },
@@ -162,7 +175,7 @@ export const SLIDE_MOVE = kit.defineAction({
   id: "slide-move",
   attach: ON_SLIDE,
   aiDescription:
-    "Move a slide item so its top-left is at at (paper pixels; may be outside the paper). Nothing else moves.",
+    "Move a slide item so its top-left is at at (paper pixels; may be outside the paper). Nothing else moves (a callout with tailFixed keeps its tail's tip where it is on the paper).",
   title: "Move on slide",
   target: "page",
   args: z.strictObject({
@@ -224,8 +237,8 @@ export const SLIDE_RESIZE = kit.defineAction({
       const oldH = now.h
       const w = args.w ?? oldW
       const h = args.h ?? oldH
-      // 文字枠の文字の大きさ（無ければ既定の 24）を、幅の倍率で変える
-      const scaled = args.withContent && s.item === TEXT_FRAME.id && oldW > 0
+      // 字を書くアイテム（文字枠・吹き出し）の文字の大きさ（無ければ既定の 24）を、幅の倍率で変える
+      const scaled = args.withContent && writesText(s.item) && oldW > 0
       const fontSize = typeof s.props.fontSize === "number" ? s.props.fontSize : DEFAULT_FONT_SIZE
       const props = scaled ? { ...s.props, fontSize: scaledFontSize(fontSize, w, oldW) } : s.props
       return { ...s, ...at, w: round(w), h: round(h), props }
@@ -307,13 +320,15 @@ function boundedOf(catalog: CoreCatalog, page: ItemPage, ids: readonly string[])
 }
 
 // 物ごとの動かす量 moves を足したページ。どれも動かなければ、ページをそのまま返す（何も変えず、画面の履歴の段も増えない）
-function movedBy(page: ItemPage, moves: ReadonlyMap<string, { x: number; y: number }>): ItemPage {
+function movedBy(catalog: CoreCatalog, page: ItemPage, moves: ReadonlyMap<string, { x: number; y: number }>): ItemPage {
   if ([...moves.values()].every(by => by.x === 0 && by.y === 0)) return page
   return withSlide(
     page,
     shapes(page).map(s => {
       const by = moves.get(s.id)
-      return by ? { ...s, x: round(s.x + by.x), y: round(s.y + by.y) } : s
+      if (!by) return s
+      const moved = { ...s, x: round(s.x + by.x), y: round(s.y + by.y) }
+      return withFrameFollowed(catalog, s as PlacedShape, moved as PlacedShape) as unknown as Shape
     }),
   )
 }
@@ -350,7 +365,7 @@ export const SLIDE_ALIGN = kit.defineAction({
     if ("declined" in bounded) return bounded
     const all = unionOf(bounded.map(b => b.bounds)) as NonNullable<ReturnType<typeof unionOf>>
     const to = toPaper ? sectionOf(ctx.catalog, page, all) : all
-    return { next: movedBy(page, alignedBy(bounded, args.align, to)), result: {} }
+    return { next: movedBy(ctx.catalog, page, alignedBy(bounded, args.align, to)), result: {} }
   },
 })
 
@@ -370,7 +385,7 @@ export const SLIDE_DISTRIBUTE = kit.defineAction({
   run: (page, args, ctx) => {
     const bounded = boundedOf(ctx.catalog, page, args.items)
     if ("declined" in bounded) return bounded
-    return { next: movedBy(page, distributedBy(bounded, args.direction)), result: {} }
+    return { next: movedBy(ctx.catalog, page, distributedBy(bounded, args.direction)), result: {} }
   },
 })
 
@@ -391,7 +406,7 @@ export const SLIDE_SPACE = kit.defineAction({
   run: (page, args, ctx) => {
     const bounded = boundedOf(ctx.catalog, page, args.items)
     if ("declined" in bounded) return bounded
-    return { next: movedBy(page, spacedBy(bounded, args.direction, args.gap)), result: {} }
+    return { next: movedBy(ctx.catalog, page, spacedBy(bounded, args.direction, args.gap)), result: {} }
   },
 })
 

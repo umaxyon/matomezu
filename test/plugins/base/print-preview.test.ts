@@ -144,6 +144,11 @@ test("印刷区画に載っているか: 手で直した線の角がある印刷
     { column: 0, row: 1 },
   ])
   expect(sheetsOfShape({ x: 50, y: paper.h - 64, w: 100, h: 64 }, paper)).toEqual([{ column: 0, row: 0 }])
+  // 紙の左か上の外に丸ごと出た形は、どの印刷区画にも載らない。一部が紙にかかる形は、1 つ目の印刷区画に載る
+  expect(sheetsOfShape({ x: -1500, y: 40, w: 200, h: 40 }, paper)).toEqual([])
+  expect(sheetsOfShape({ x: 50, y: -500, w: 100, h: 40 }, paper)).toEqual([])
+  expect(sheetsOfShape({ x: -100, y: 40, w: 100, h: 40 }, paper)).toEqual([])
+  expect(sheetsOfShape({ x: -50, y: -20, w: 100, h: 40 }, paper)).toEqual([{ column: 0, row: 0 }])
 })
 
 test("ツリーのように並べ方を描くときに決めるタイプは、プレゼンテーションの printSheets が印刷区画と載っている印刷区画を返す（形の位置からは判定しない）", () => {

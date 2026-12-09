@@ -88,7 +88,9 @@ import {
 
 ;(globalThis as { __matomezuModules?: unknown }).__matomezuModules = MODULES
 
-let assembled = assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER)
+// ビルトインプラグインだけで組んだ物（組むのは重いので 1 度だけ。use が有効の設定の項目を読むのにも使う）
+const builtinAssembled = assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER)
+let assembled = builtinAssembled
 
 // 追加プラグインを足して組み直す。新しい組で MCP 公開ツールの actions が返す物まで作り終えてから入れ替える（途中で投げれば、前の組のまま）。
 // 返すのは JSON: warnings は warning の 1 行ずつ（常駐がログに書く）、ai は新しい組の MCP 公開ツールの actions が返す物
@@ -102,10 +104,9 @@ function use(added: readonly Plugin[], settings?: string, alsoOff?: string, clos
   let disabled: string[] = []
   if (settings !== undefined) {
     // 有効の設定の項目はビルトインプラグインの物なので、ビルトインプラグインだけで組んだ台帳で読む（無効にする物の定義を入れて組むと、それが名指す依存先が無いときに組めない）
-    const builtin = assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER)
     const off = new Set(
       disabledPluginsOf(
-        builtin.catalog.core,
+        builtinAssembled.catalog.core,
         restoreSettings(JSON.parse(settings)),
         added.map(p => p.id),
       ),

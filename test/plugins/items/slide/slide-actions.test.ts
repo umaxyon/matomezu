@@ -4,9 +4,11 @@ import { expect, test } from "bun:test"
 import { pagesOf } from "../../../../web/src/core/book"
 import { HOME_ID } from "../../../../web/src/core/folders"
 import { NO_PAPER } from "../../../../web/src/core/stage"
+import type { PlacedShape } from "../../../../web/src/plugin-api"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
-import { createBookIn } from "../../../../web/src/plugins/base"
+import { createBookIn, slideAiTruncated } from "../../../../web/src/plugins/base"
 import {
+  SLIDE_ALIGN,
   SLIDE_MOVE,
   SLIDE_PLACE,
   SLIDE_REMOVE,
@@ -14,12 +16,16 @@ import {
   SLIDE_RESIZE,
   SLIDE_UPDATE,
 } from "../../../../web/src/plugins/items/slide/actions"
-import { SLIDE_DROP, SLIDE_SET } from "../../../../web/src/plugins/items/slide/commands"
+import { SLIDE_DROP, SLIDE_RESHAPE, SLIDE_SET } from "../../../../web/src/plugins/items/slide/commands"
+import { shownShapes } from "../../../../web/src/plugins/items/slide/layer"
+import { calloutLook } from "../../../../web/src/plugins/items/slide/slide"
+import { textFitSize } from "../../../../web/src/plugins/items/slide/text-fit"
 import { createMatomezu } from "../../../../web/src/store/create"
 import { SLIDE, testBinder, testBook, testPage, withSlide } from "../../../lineup"
 import { newStore, sequence } from "../../../support"
 
 const TEXT = "@matomezu/slide:slide-text"
+const CALLOUT = "@matomezu/slide:slide-callout"
 const ELLIPSE = "@matomezu/slide:slide-ellipse"
 const RECTANGLE = "@matomezu/slide:slide-rectangle"
 const LINE = "@matomezu/slide:slide-line"
@@ -58,7 +64,13 @@ function setup() {
   const slide = () =>
     pagesOf(instance.state.getState().books[book]!)[0] as { id: string; slide?: Record<string, unknown>[] }
   const page = slide()?.id as string
-  return { perform, page, slide: () => slide()?.slide ?? [] }
+  return {
+    perform,
+    page,
+    slide: () => slide()?.slide ?? [],
+    catalog: instance.catalog.core,
+    pageNow: () => slide() as never,
+  }
 }
 
 test("置いた物は書いたとおりの位置に残り、押し合わず、紙の外でもよい", () => {
@@ -181,6 +193,45 @@ test("続けている画面の履歴の段には、コマンド（slide-set）�
   expect(slide()[0]?.props.width).toBeUndefined()
 })
 
+test("コマンド slide-set の each は、アイテムごとに違う項目を 1 段で変え、元に戻すは 1 回で両方が戻る", async () => {
+  const store = newStore({ books: [slideBook()] })
+  const slide = () =>
+    (pagesOf(store.state.getState().books.b1!)[0]!.slide ?? []) as unknown as { id: string; props: { box?: unknown } }[]
+  for (const x of [10, 100])
+    store.actions.perform(SLIDE_PLACE.id, { item: TEXT, at: { x, y: 10 }, props: { text: "a" } }, { page: "p1" })
+  await Promise.resolve()
+  const [a, b] = slide().map(s => s.id) as [string, string]
+  store.actions.command("s1", SLIDE_SET.id, {
+    each: [
+      { item: a, props: { box: { fill: "#ffffff" } } },
+      { item: b, props: { box: { fill: "#000000" } } },
+    ],
+  })
+  await Promise.resolve()
+  expect(slide().map(s => s.props.box)).toEqual([{ fill: "#ffffff" }, { fill: "#000000" }])
+  store.actions.command("s1", "@matomezu/base:undo")
+  expect(slide().map(s => s.props.box)).toEqual([undefined, undefined])
+})
+
+test("線の点と枠を slide-reshape で一緒に変えると、元に戻すは 1 回で点も枠も戻る", async () => {
+  const store = newStore({
+    books: [slideBook()],
+  })
+  type Line = { id: string; x: number; w: number; props: { to?: unknown } }
+  const slide = () => (pagesOf(store.state.getState().books.b1!)[0]!.slide ?? []) as unknown as Line[]
+  store.actions.perform(SLIDE_PLACE.id, { item: LINE, at: { x: 10, y: 10 }, props: {} }, { page: "p1" })
+  await Promise.resolve()
+  const placed = slide()[0]!
+  const to = { x: 1, y: 0.5 }
+  const rect = { x: placed.x, y: 10, w: placed.w * 2, h: 40 }
+  store.actions.command("s1", SLIDE_RESHAPE.id, { item: placed.id, rect, withContent: false, props: { to } })
+  await Promise.resolve()
+  expect(slide()[0]).toMatchObject({ w: placed.w * 2, props: { to } })
+  expect(store.state.getState().history.b1?.undo).toHaveLength(2) // 置いた段と、点と枠の段
+  store.actions.command("s1", "@matomezu/base:undo")
+  expect(slide()[0]).toEqual(placed)
+})
+
 test("ロック中のページでは、描画シェイプを動かせず消せない（土台が slide のアイテムの id を変化に入れる）", () => {
   const s = setup()
   s.perform(SLIDE_PLACE.id, { item: TEXT, at: { x: 10, y: 20 }, props: { text: "a" } }, { page: s.page })
@@ -234,4 +285,107 @@ test("落としたか貼ったファイルの置く所が紙の上に無けれ�
   expect(ran).toBe(true)
   const slide = (pagesOf(store.state.getState().books.b1!)[0]!.slide ?? []) as unknown as { x: number; y: number }[]
   expect(slide.map(s => ({ x: s.x, y: s.y }))).toEqual([{ x: 30, y: 0 }])
+})
+
+test("文字枠を大きさを書かずに置けば字に寄せ、幅だけ書けばその幅で折り返した高さになる", () => {
+  const s = setup()
+  const props = { text: "あいうえお かきくけこ", fontSize: 20 }
+  const fit = textFitSize(props.text, props, null)
+  s.perform(SLIDE_PLACE.id, { item: TEXT, props }, { page: s.page })
+  expect(s.slide()[0]).toMatchObject({ w: fit.w, h: fit.h })
+  const wrapped = textFitSize(props.text, props, 80)
+  s.perform(SLIDE_PLACE.id, { item: TEXT, w: 80, props }, { page: s.page })
+  expect(s.slide()[1]).toMatchObject({ w: 80, h: wrapped.h })
+  expect(wrapped.h).toBeGreaterThan(fit.h)
+})
+
+test("文字枠の字が高さに収まらなければ AI に切れを見せ、添えた大きさの変え方で直すと切れが無くなる", () => {
+  const s = setup()
+  s.perform(
+    SLIDE_PLACE.id,
+    { item: TEXT, w: 80, h: 30, props: { text: "あいうえお かきくけこ さしすせそ", fontSize: 20 } },
+    { page: s.page },
+  )
+  const [cut] = slideAiTruncated(s.catalog, s.pageNow())
+  const fix = cut?.fixes?.[0]
+  expect(fix?.action).toBe(SLIDE_RESIZE.id)
+  expect(s.perform(SLIDE_RESIZE.id, fix?.args ?? {}, { page: s.page }).ok).toBe(true)
+  expect(slideAiTruncated(s.catalog, s.pageNow())).toEqual([])
+})
+
+test("吹き出しは大きさを書かずに置けば、角丸の本体の余白と枠を足して字に寄せ、角のつまみで字の大きさも変わる", () => {
+  const s = setup()
+  const props = { text: "こんにちは", fontSize: 20 }
+  const fit = textFitSize(props.text, calloutLook(props), null)
+  expect(s.perform(SLIDE_PLACE.id, { item: CALLOUT, props }, { page: s.page }).ok).toBe(true)
+  const placed = s.slide()[0] as { id: string; w: number; h: number }
+  expect([placed.w, placed.h]).toEqual([fit.w, fit.h])
+  expect(fit.w).toBeGreaterThan(textFitSize(props.text, { fontSize: 20 }, null).w)
+  s.perform(SLIDE_RESIZE.id, { item: placed.id, w: placed.w * 2, withContent: true }, { page: s.page })
+  expect((s.slide()[0] as { props: { fontSize: number } }).props.fontSize).toBe(40)
+})
+
+test("吹き出しの尾の先は割合で書き、項目の範囲の外は断る", () => {
+  const s = setup()
+  s.perform(SLIDE_PLACE.id, { item: CALLOUT, props: { text: "a" } }, { page: s.page })
+  const placed = s.slide()[0] as { id: string }
+  expect(
+    s.perform(SLIDE_UPDATE.id, { item: placed.id, props: { tail: { x: 1.5, y: -0.5 } } }, { page: s.page }).ok,
+  ).toBe(true)
+  expect(s.perform(SLIDE_UPDATE.id, { item: placed.id, props: { tail: { x: 2000, y: 0 } } }, { page: s.page }).ok).toBe(
+    false,
+  )
+})
+
+test("尾の先を紙に固定した吹き出しは、動かす・大きさを変える・回す・揃えるで先が紙の上に残り、固定しなければ本体に付いてくる", () => {
+  const s = setup()
+  const on = { page: s.page }
+  const tail = { x: 0.5, y: 2 }
+  s.perform(
+    SLIDE_PLACE.id,
+    { item: CALLOUT, at: { x: 100, y: 100 }, w: 200, h: 100, props: { text: "a", tail, tailFixed: true } },
+    on,
+  )
+  s.perform(SLIDE_PLACE.id, { item: CALLOUT, at: { x: 100, y: 400 }, w: 200, h: 100, props: { text: "b", tail } }, on)
+  const [fixed, follows] = s.slide().map(x => (x as { id: string }).id) as [string, string]
+  const tailOf = (id: string) =>
+    (s.slide().find(x => (x as { id: string }).id === id) as { props: { tail: unknown } }).props.tail
+  // 先は紙の (200, 300)
+  expect(s.perform(SLIDE_MOVE.id, { item: fixed, at: { x: 150, y: 100 } }, on).ok).toBe(true)
+  expect(tailOf(fixed)).toEqual({ x: 0.25, y: 2 })
+  expect(s.perform(SLIDE_RESIZE.id, { item: fixed, w: 100, h: 50, at: { x: 150, y: 150 } }, on).ok).toBe(true)
+  expect(tailOf(fixed)).toEqual({ x: 0.5, y: 3 })
+  expect(s.perform(SLIDE_UPDATE.id, { item: fixed, props: { rotation: 180 } }, on).ok).toBe(true)
+  expect(tailOf(fixed)).toEqual({ x: 0.5, y: -2 })
+  // 同じ書き込みで先を書けば、書いたまま
+  expect(s.perform(SLIDE_UPDATE.id, { item: fixed, props: { rotation: null, tail: { x: 1.5, y: 0.5 } } }, on).ok).toBe(
+    true,
+  )
+  expect(tailOf(fixed)).toEqual({ x: 1.5, y: 0.5 })
+  // 遠くへ動かしても断らず、つまみの範囲を越えて紙の点に残る
+  expect(s.perform(SLIDE_MOVE.id, { item: fixed, at: { x: -5000, y: 150 } }, on).ok).toBe(true)
+  expect(tailOf(fixed)).toEqual({ x: 53, y: 0.5 })
+  // 揃える（固定しない方は先の割合が変わらない）
+  expect(s.perform(SLIDE_ALIGN.id, { items: [fixed, follows], align: "right" }, on).ok).toBe(true)
+  expect(tailOf(fixed)).toEqual({ x: 1, y: 0.5 })
+  s.perform(SLIDE_MOVE.id, { item: follows, at: { x: 300, y: 400 } }, on)
+  expect(tailOf(follows)).toEqual(tail)
+})
+
+test("尾の先の固定だけを変えても先は変わらず、ドラッグの途中の描き方も動かしたあとと同じ先になる", () => {
+  const s = setup()
+  const on = { page: s.page }
+  s.perform(
+    SLIDE_PLACE.id,
+    { item: CALLOUT, at: { x: 100, y: 100 }, w: 200, h: 100, props: { text: "a", tail: { x: 0.5, y: 2 } } },
+    on,
+  )
+  const id = (s.slide()[0] as { id: string }).id
+  expect(s.perform(SLIDE_UPDATE.id, { item: id, props: { tailFixed: true } }, on).ok).toBe(true)
+  const now = s.slide()[0] as never as PlacedShape
+  expect((now.props as { tail: unknown }).tail).toEqual({ x: 0.5, y: 2 })
+  const [dragging] = shownShapes(s.catalog, [now], { ids: new Set([id]), by: { x: 50, y: 0 } }, null)
+  s.perform(SLIDE_MOVE.id, { item: id, at: { x: 150, y: 100 } }, on)
+  expect((dragging as PlacedShape).props).toMatchObject({ tail: { x: 0.25, y: 2 } })
+  expect((s.slide()[0] as { props: { tail: unknown } }).props.tail).toEqual({ x: 0.25, y: 2 })
 })

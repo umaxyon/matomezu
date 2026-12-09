@@ -8,6 +8,21 @@ const ITEMS = [
   "@matomezu/box:shape-nest-box",
   "@matomezu/list:shape-list",
   "@matomezu/data:shape-data",
+  { capability: "@matomezu/base:art" }, // シェイプ（art の絵と、追加プラグインが base の部品で作った物。機能台帳の順）
+  "@matomezu/scrap:shape-scrap-box",
+  "@matomezu/line:connector-line",
+] as const
+
+// 背景で中身ごと拡大して描く形（シェイプとアート）。置いたときは等倍で、角のつまみで中身ごと拡大する
+const SCALED_ITEMS = [
+  "@matomezu/shape:shape-rounded",
+  "@matomezu/shape:shape-diamond",
+  "@matomezu/shape:shape-parallelogram",
+  "@matomezu/shape:shape-parallelogram-reversed",
+  "@matomezu/shape:shape-trapezoid",
+  "@matomezu/shape:shape-trapezoid-reversed",
+  "@matomezu/shape:shape-hexagon",
+  "@matomezu/shape:shape-circle",
   "@matomezu/art:shape-person",
   "@matomezu/art:shape-db",
   "@matomezu/art:shape-server",
@@ -37,18 +52,17 @@ const ITEMS = [
   "@matomezu/art:shape-dynamite",
   "@matomezu/art:shape-trumpet",
   "@matomezu/art:shape-footprints",
-  "@matomezu/scrap:shape-scrap-box",
-  "@matomezu/line:connector-line",
 ] as const
-
-// 背景に置く形（ページの slide。背景編集モードで置く。ケイパビリティ on-slide を持つ形のうち、描画シェイプとスクラップボックス）
+// 背景に置く形（ページの slide。背景編集モードで置く。ケイパビリティ on-slide を持つ形: 描画シェイプ・スクラップボックス・シェイプ・アート）
 const BACKGROUND_ITEMS = [
   "@matomezu/slide:slide-text",
+  "@matomezu/slide:slide-callout",
   "@matomezu/slide:slide-free-line",
   "@matomezu/slide:slide-line",
   "@matomezu/slide:slide-ellipse",
   "@matomezu/slide:slide-rectangle",
   "@matomezu/scrap:shape-scrap-box",
+  ...SCALED_ITEMS,
 ] as const
 
 export const DRAWING = kit.definePageType({
@@ -67,7 +81,11 @@ export const DRAWING = kit.definePageType({
   items: {
     allowed: ITEMS,
   },
-  slide: { allowed: BACKGROUND_ITEMS, background: true },
+  slide: {
+    allowed: BACKGROUND_ITEMS,
+    background: true,
+    scaled: Object.fromEntries(SCALED_ITEMS.map(id => [id, 1])),
+  },
   actions: {}, // 使うアクションは、選んだアイテム・プレゼンテーション・ページについて来る
 
   theme: "@matomezu/base:standard",

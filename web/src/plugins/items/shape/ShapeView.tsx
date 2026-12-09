@@ -5,8 +5,9 @@
 import type { CSSProperties } from "react"
 import type { ItemProps } from "../../../plugin-api"
 import type { ItemViewProps } from "../../../plugin-api/ui"
-import { OneLineText } from "../../base/ui"
-import type { Outline, ShapeKind } from "./outline"
+import type { Outline } from "../../base"
+import { OneLineText, OutlineShape } from "../../base/ui"
+import type { ShapeKind } from "./outline"
 import { paintVars } from "./paint"
 import styles from "./ShapeView.module.css"
 import type { ROUNDED } from "./shapes"
@@ -15,16 +16,10 @@ import { shapeLayout } from "./size"
 type ShapeProps = ItemProps<typeof ROUNDED.item.id>
 
 // 輪郭の図形（線の太さの半分だけ内側に描き、四角からはみ出さない）
-export function OutlineShape({ outline: o }: { outline: Outline }) {
+export function InsetOutline({ outline }: { outline: Outline }) {
   return (
     <g transform="translate(1 1)">
-      {o.kind === "polygon" ? (
-        <polygon points={o.points} />
-      ) : o.kind === "rect" ? (
-        <rect width={o.w} height={o.h} rx={o.rx} />
-      ) : (
-        <ellipse cx={o.w / 2} cy={o.h / 2} rx={o.w / 2} ry={o.h / 2} />
-      )}
+      <OutlineShape outline={outline} />
     </g>
   )
 }
@@ -37,7 +32,7 @@ export function shapeView(kind: ShapeKind) {
       <div className={styles.frame} data-shape-kind={kind} data-turned={turned || undefined}>
         <div className={styles.shape} style={paintVars(props.color) as CSSProperties} data-color={props.color}>
           <svg className={styles.outline} width={size.w} height={size.h} aria-hidden="true">
-            <OutlineShape outline={outline} />
+            <InsetOutline outline={outline} />
           </svg>
           {props.caption !== "" && (
             <OneLineText

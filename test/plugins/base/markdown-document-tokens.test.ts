@@ -6,7 +6,7 @@ import { Glob } from "bun"
 import { MARKDOWN_DOCUMENT_TOKENS } from "../../../web/src/plugins/base"
 
 test("描いた文書の CSS とビューが読む --markdown-… は、MARKDOWN_DOCUMENT_TOKENS にある", async () => {
-  const declared = new Set(MARKDOWN_DOCUMENT_TOKENS.map(t => `--${t.id}`))
+  const declared = new Set(MARKDOWN_DOCUMENT_TOKENS.map(t => `--${t.id.split(":")[1]}`))
   const unknown: string[] = []
   const dir = join(import.meta.dir, "../../../web/src/plugins/base/markdown")
   for await (const file of new Glob("**/*.{ts,tsx,css}").scan({ cwd: dir })) {

@@ -5,6 +5,7 @@
 import { z } from "zod"
 import {
   DOCUMENT_THEME_TYPE,
+  MARKDOWN_DOCUMENT_TOKENS,
   type MarkdownDocument,
   NOT_DRAWN,
   PAGE_PAPER_COLOR,
@@ -87,6 +88,7 @@ export const MARKDOWN = kit.definePageType({
   themeTypes: [DOCUMENT_THEME_TYPE], // 使えるテーマのテーマタイプ
   presentation: MARKDOWN_PRESENTATION.id,
   tools: "@matomezu/base:select-bird",
-  tokens: MARKDOWN_TOKENS, // 描いた文書の見た目（tokens.ts）
+  tokens: MARKDOWN_TOKENS, // ページの画面の見た目（tokens.ts）
+  borrowedTokens: MARKDOWN_DOCUMENT_TOKENS.map(t => t.id), // 描いた文書の見た目（base が持つ）
   settings: [PAGE_THEME.id, PAGE_PAPER_COLOR.id],
 })

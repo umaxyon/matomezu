@@ -1,9 +1,9 @@
-/* ステージいっぱいの覆い: 左右はクエスチョンの画面と同じ外の色。ステージに開いたページが無いとテーマの値が無いので、スキンの色にする */
+/* ステージいっぱいの覆い: 左右はクエスチョンの画面と同じ外の色 */
 .cover {
   position: absolute;
   inset: 0;
-  background: var(--theme-surface, var(--skin-stage));
-  color: var(--theme-text, var(--skin-text));
+  background: var(--skin-stage);
+  color: var(--skin-text);
   text-align: center;
   z-index: 1;
 }
@@ -13,8 +13,8 @@
   max-width: 880px;
   height: 100%;
   margin: 0 auto;
-  border-inline: 1px solid color-mix(in srgb, var(--theme-text, var(--skin-text)) 20%, transparent);
-  background: var(--theme-paper, var(--skin-surface));
+  border-inline: 1px solid var(--skin-border);
+  background: var(--skin-surface);
   display: grid;
   place-items: center;
 }
@@ -30,8 +30,8 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, var(--theme-text, var(--skin-text)) 8%, transparent);
-  color: var(--theme-accent, var(--skin-accent));
+  background: color-mix(in srgb, var(--skin-text) 8%, transparent);
+  color: var(--skin-accent);
   font-size: 26px;
 }
 .text {
