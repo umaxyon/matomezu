@@ -1,9 +1,10 @@
 // 鳥の道具で四角で囲んだ所の字: ビューの中で、四角に真ん中が入る字と、四角にかかる入力Form（字を書く物だけ）の値を、画面の上から下の順に集める。
-// 行が変われば改行で分ける。見えない字（visibility・opacity で隠した物と、物を囲む Revealable（中のスクロールなど）の外）は拾わない。
+// 行が変われば改行で分ける。見えない字（visibility・opacity で隠した物、物を囲むはみ出しを切る要素・Revealable（中のスクロールなど）の外、
+// inert の中（重なった下に隠れたペインなど））は拾わない。
 // スタンドのレイヤーの中と iframe の中（別の文書）も拾わない。長さには上限がある
 import type { ScreenBox } from "../stand/bird-range"
 import { inStandLayer } from "../stand/layer"
-import { revealablesAround } from "../stand/revealable"
+import { seenBoxIn } from "../stand/seen-box"
 
 // 集める字の上限（字の数）
 const BOX_TEXT_MAX = 2000
@@ -25,27 +26,31 @@ interface Piece {
   left: number
 }
 
-// 要素 el が見えている所（ビュー view の中で el を囲む Revealable の重なり。囲む物が無ければ四角 box のまま）と box の重なり。el が見えなければ null
-function seenBox(el: Element, view: Element, box: ScreenBox): ScreenBox | null {
+// 要素 el が見えている所（ビュー view の中で el を囲む物で切られずに見える所。own なら el 自身が中の字を切る所も重ねる）と box の重なり。el が見えなければ null
+function seenBox(el: Element, view: Element, box: ScreenBox, own = false): ScreenBox | null {
   if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return null
-  let seen = box
-  for (const at of revealablesAround(el, view)) {
-    const r = at.getBoundingClientRect()
-    seen = {
-      left: Math.max(seen.left, r.left),
-      top: Math.max(seen.top, r.top),
-      right: Math.min(seen.right, r.right),
-      bottom: Math.min(seen.bottom, r.bottom),
-    }
+  const at = seenBoxIn(el, view, own)
+  if (!at) return null
+  const seen = {
+    left: Math.max(box.left, at.left),
+    top: Math.max(box.top, at.top),
+    right: Math.min(box.right, at.right),
+    bottom: Math.min(box.bottom, at.bottom),
   }
   return seen.left < seen.right && seen.top < seen.bottom ? seen : null
 }
 
-// 字の要素 node のうち、四角 box に真ん中が入る字のまとまり（行ごと）
-function piecesOfText(node: Text, box: ScreenBox): Piece[] {
+// 字の要素 node が四角 box にかかるか
+function textHits(node: Text, box: ScreenBox): boolean {
   const range = node.ownerDocument.createRange()
   range.selectNodeContents(node)
-  if (![...range.getClientRects()].some(r => hits(r, box))) return []
+  return [...range.getClientRects()].some(r => hits(r, box))
+}
+
+// 字の要素 node のうち、四角 box に真ん中が入る字のまとまり（行ごと）
+function piecesOfText(node: Text, box: ScreenBox): Piece[] {
+  if (!textHits(node, box)) return []
+  const range = node.ownerDocument.createRange()
   const pieces: Piece[] = []
   const text = node.data
   for (let i = 0; i < text.length; i++) {
@@ -71,22 +76,25 @@ export function inputValueOf(el: Element): string | null {
 export function textInBox(view: Element, box: ScreenBox): string {
   const pieces: Piece[] = []
   const walker = view.ownerDocument.createTreeWalker(view, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
-    acceptNode: n => (n instanceof Element && inStandLayer(n) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    acceptNode: n =>
+      n instanceof Element && (inStandLayer(n) || n.hasAttribute("inert"))
+        ? NodeFilter.FILTER_REJECT
+        : NodeFilter.FILTER_ACCEPT,
   })
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     if (n instanceof Text) {
       // 書く所（textarea）の中の字は、値として拾う
       const parent = n.parentElement
-      if (n.data.trim() === "" || !parent || parent instanceof HTMLTextAreaElement) continue
-      const seen = seenBox(parent, view, box)
+      if (n.data.trim() === "" || !parent || parent instanceof HTMLTextAreaElement || !textHits(n, box)) continue
+      const seen = seenBox(parent, view, box, true)
       if (seen) pieces.push(...piecesOfText(n, seen))
       continue
     }
     const value = n instanceof Element ? inputValueOf(n) : null
     if (value === null || value.trim() === "") continue
     const el = n as Element
-    const seen = seenBox(el, view, box)
     const r = el.getBoundingClientRect()
+    const seen = hits(r, box) ? seenBox(el, view, box) : null
     if (seen && hits(r, seen)) pieces.push({ text: value, top: r.top, left: r.left })
   }
   pieces.sort((a, b) => (Math.abs(a.top - b.top) < 4 ? a.left - b.left : a.top - b.top))
