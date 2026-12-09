@@ -1,4 +1,4 @@
-// プロジェクトの用語集のページを、ブックを開いていない窓でも読むフックと、確認待ちの数・エクスポート
+// プロジェクトの用語集のページを、ブックを開いていない窓でも読むフックと、確認待ちの数・スクリーン「用語提案」を開く・エクスポート
 import { useEffect } from "react"
 import { NO_BOOK, NO_RECORD, pagesOf } from "../../../../plugin-api"
 import {
@@ -9,12 +9,14 @@ import {
   useMessages,
   useRecord,
   useRecords,
+  useScreens,
 } from "../../../../plugin-api/ui"
 import { useDownloadText } from "../../../base/ui"
 import { bannedOf, isGlossaryPage, PROJECT_INFO_BACKYARD, PROJECT_SUBJECT, termsOf } from "../glossary"
 import { glossaryMd } from "../glossary-md"
 import { kit } from "../kit"
 import { TERM_PROPOSAL, waitingItems } from "../proposal"
+import { TERM_PROPOSALS_SCREEN } from "../screen"
 
 // プロジェクト project の用語集のページと、それの入ったプロジェクト情報のブック（中身が届くまでと、無いか隠れていれば page は undefined）。
 // 描いている間、ブックの中身を持つ
@@ -41,6 +43,12 @@ export const useGlossaryOf = (project: string) => useGlossaryPageOf(project).pag
 // プロジェクト project の確認待ちの用語提案の語の数
 export const useWaitingCount = (project: string): number =>
   waitingItems(useRecords(TERM_PROPOSAL.id, { where: [{ key: "project", eq: project }] })).length
+
+// プロジェクト project のスクリーン「用語提案」を開く関数（用語集の「確認待ち N →」と、用語提案郵便の［開く］が使う）
+export function useOpenProposals(): (project: string) => void {
+  const { open } = useScreens()
+  return project => open(TERM_PROPOSALS_SCREEN, { project })
+}
 
 // 用語集のページ page（プロジェクト project の）を md にして「<プロジェクトの名前>-用語集.md」でダウンロードする関数（Windows で使えない字は _ に替える。プロジェクトが読めなければ「用語集.md」）
 export function useExportGlossary(project: string, page: Readonly<Record<string, unknown>> | undefined): () => void {
