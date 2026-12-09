@@ -82,7 +82,7 @@ import {
   UPDATE_LOG_ANSWER,
   UpdateStatusSchema,
 } from "./server-schemas"
-import { editLocksOf, recordLocksOf, recordNoteLocksOf, showIn, viewOf } from "./server-view"
+import { bookNoteLocksOf, editLocksOf, recordLocksOf, recordNoteLocksOf, showIn, viewOf } from "./server-view"
 
 // 常駐が答えなかった（常駐から開いていない）
 export class NoServer {}
@@ -1103,6 +1103,7 @@ export function serverClient(net: Net = browserNet): HostClient {
           editLocks: editLocksOf(state),
           recordLocks: recordLocksOf(state),
           recordNoteLocks: recordNoteLocksOf(state),
+          bookNoteLocks: bookNoteLocksOf(state),
         })
         if (now === told && !focused) return
         told = now

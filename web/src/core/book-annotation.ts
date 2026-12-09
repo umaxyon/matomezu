@@ -8,6 +8,11 @@ import { foldersOver, inTrash } from "./folders-tree"
 import { type HeldForAi, heldForAi } from "./record-annotation"
 import { REMOVED } from "./records"
 
+// ブックのアノテーションの宛先（画面がアノテーションを付ける・行う所の 1 つ）: ブックか、ブックの外のバインダの id
+export interface BookOn {
+  book: string
+}
+
 // ブックのアノテーションの読み口: id のブックかバインダの並び（無ければ空）
 export type BookAnnotationsOf = (book: string) => readonly Annotation[]
 

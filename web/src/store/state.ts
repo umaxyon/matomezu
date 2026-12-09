@@ -140,6 +140,7 @@ type EditLock =
   | { within: string; ids: readonly string[] }
   | { subject: string; ids: readonly string[] }
   | { subject: string; record: string; ids: readonly string[] }
+  | { book: string; ids: readonly string[] }
 
 // トースト: 画面に出して、しばらくすると消える知らせ。info は普通の知らせ、success はうまくいったことを知らせ、warn は断りを知らせ、error は失敗を知らせて直るまで出しておく
 // （時間では消えず、出した側か利用者が消す）。文言は鍵で持ち、画面が今の言語で出す。何が起きたかを message に、原因を detail に分けて書ける。

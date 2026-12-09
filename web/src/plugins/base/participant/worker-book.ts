@@ -3,7 +3,7 @@
 
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { backyardBookOf, backyardEntryOf, rowsWithin } from "../../../core/entries"
-import type { Folders, WorkKey } from "../../../core/folders"
+import { type Folders, sameWorkKey, type WorkKey } from "../../../core/folders"
 import type { RecordReader } from "../../../core/record-source"
 import { TICKETS_HISTORY } from "../library/backyards"
 import { workRecordNameOf, workRecordNameReadsOf, workroomWorkIn, workroomWorkReadsOf } from "./activity"
@@ -23,6 +23,24 @@ const ownsWorkerBook = (catalog: CoreCatalog, subject: string): boolean =>
 export function workerBookWorkOf(folders: Folders, book: string): WorkKey | undefined {
   const entry = backyardEntryOf(folders, book)
   return entry?.backyard === TICKETS_HISTORY.id ? entry.workKey : undefined
+}
+
+// ブック book がワーカーブックなら、それを今のワーカーブックにしているワークルーム（ワークルーム自身の物はそのワークルーム、作業の物はその作業に取り組んでいるワークルーム。
+// 無いか、ワーカーブックでなければ undefined）。read は workerBookReadsOf の種類を読める読み口
+export function workroomOfWorkerBook(
+  catalog: CoreCatalog,
+  read: RecordReader,
+  folders: Folders,
+  book: string,
+): string | undefined {
+  const key = workerBookWorkOf(folders, book)
+  if (key === undefined) return undefined
+  if (key.subject === WORKROOM.id) return key.id
+  const rooms = read.find(WORKROOM.id, []).flatMap(r => {
+    const id = WORKROOM.record.safeParse(r).data?.id
+    return id === undefined ? [] : [id]
+  })
+  return rooms.find(room => sameWorkKey(workerBookOf(catalog, read, room).workKey, key))
 }
 
 // ワークルーム workroom のワーカーブックの workKey と名前 title（作業のレコードの短く呼ぶ名前。引けなければレコードの id。ワークルーム自身の物はワークルームの名前で、レコードが無ければ id）。

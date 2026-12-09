@@ -167,6 +167,7 @@ export function screenCommandContext(
     read: readerOf(catalog, sourceOf(state.records), reads),
     recordAnnotations: (subject, id) =>
       reads.includes(subject) ? (state.recordAnnotations[subject]?.[id] ?? NONE) : NONE,
+    bookAnnotations: id => state.bookAnnotations[id] ?? NONE,
   }
   return withUnreadableItems(withScreenFrame(ctx, frameOf(win, screen.id)), state.unreadableFolder)
 }
