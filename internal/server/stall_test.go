@@ -246,6 +246,10 @@ func TestMergeNudgeIsToldOncePerHeadAndWork(t *testing.T) {
 			t.Fatalf("ticket-add = %d %s", code, got)
 		}
 		lines()
+		// 今の作業を続けるよう促すまでは、マージを催促しない（TestStartNudgeIsGivenOncePerWork）
+		if got, err := hub.TurnEndDue("SA"); err != nil || got == "" {
+			t.Fatalf("no nudge to go on: %q %v", got, err)
+		}
 	}
 	add("鳥")
 	if got := ended("h1", 2); strings.Count(got, nudge) != 1 || !strings.Contains(got, "feat/x has 2 commits") {
@@ -274,7 +278,7 @@ func TestMergeNudgeIsToldOncePerHeadAndWork(t *testing.T) {
 }
 
 // 作業中で利用者を待っていない AI がターンを終えようとすると、ターンの終わりのフックへの答え（TurnEndDue）で、作業ごとに 1 度だけ今の作業を続けるよう促す。
-// 促したら停滞の知らせを重ねず、マージを催促した作業には促さない
+// 促したら停滞の知らせを重ねない。促すまでは、その作業にマージを催促しない
 func TestStartNudgeIsGivenOncePerWork(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -321,16 +325,24 @@ func TestStartNudgeIsGivenOncePerWork(t *testing.T) {
 	if got := lines(); strings.Contains(got, "no movement for") {
 		t.Fatalf("stall notice after a nudge: %s", got)
 	}
+	// 前の作業のコミットがブランチに残っていても、新しい作業には先に続けるよう促し、マージの催促はそのあと
 	add("次")
-	if err := hub.HeardTurnBranch("SA", aiProgram{}, turnBranch{BranchFacts: engine.BranchFacts{Branch: "feat/x", Only: 1}, Head: "h1"}); err != nil {
-		t.Fatal(err)
+	branch := func() string {
+		t.Helper()
+		if err := hub.HeardTurnBranch("SA", aiProgram{}, turnBranch{BranchFacts: engine.BranchFacts{Branch: "feat/x", Only: 1}, Head: "h1"}); err != nil {
+			t.Fatal(err)
+		}
+		return lines()
 	}
-	if got := due(); got != "" {
-		t.Fatalf("nudged to start after a merge nudge: %s", got)
+	merge := "has 1 commit that no other branch"
+	if got := branch(); strings.Contains(got, merge) {
+		t.Fatalf("a merge nudge before the nudge to go on: %s", got)
 	}
-	add("三")
-	if got := due(); !strings.HasPrefix(got, nudge) || !strings.Contains(got, "三") {
-		t.Fatalf("not nudged for a new work: %s", got)
+	if got := due(); !strings.HasPrefix(got, nudge) || !strings.Contains(got, "次") {
+		t.Fatalf("not nudged for a new work with commits on the branch: %s", got)
+	}
+	if got := branch(); !strings.Contains(got, merge) {
+		t.Fatalf("no merge nudge after the nudge to go on: %s", got)
 	}
 }
 

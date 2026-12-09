@@ -192,7 +192,7 @@ export type StartNudgeAnswer =
   | { readonly nudge: true; readonly notice: string; readonly plugin: string; readonly work: WorkKey }
 
 // 読み口 source から、ターンを終えようとするワークルーム workroom の参加者に、今の作業を続けるよう促すか（facts は常駐だけが知る様子）。
-// 作業中で利用者を待っていないときに促す。作業ごとに 1 度に絞るのは常駐
+// 作業中で利用者を待っておらず、利用者がその作業でまだ話しかけていないとき（振られたが声を掛けられていない）に促す。作業ごとに 1 度に絞るのは常駐
 export function workroomStartNudgeFrom(
   catalog: CoreCatalog,
   source: RecordSource | undefined,
@@ -201,7 +201,7 @@ export function workroomStartNudgeFrom(
 ): StartNudgeAnswer {
   const read = readerOf(catalog, source, stallReadsOf(catalog))
   const work = idleWorkIn(catalog, read, workroom, facts)
-  if (work === undefined) return { nudge: false }
+  if (work === undefined || sameWorkKey(facts.talkedOn, work)) return { nudge: false }
   return { nudge: true, notice: startNudgeOf(workTitleOf(catalog, read, work)), plugin: kit.id, work }
 }
 

@@ -32,7 +32,7 @@ type stallNote struct {
 	askingTools map[string]bool
 	// mergeNudged は、マージを催促した作業のレコードとブランチの先頭のコミット（同じ物には催促し直さない。作業が替わるか先頭が進めば、また催促する）
 	mergeNudged mergeNudge
-	// startNudged は、今の作業を続けるよう促した（かマージを催促した）作業のレコード（同じ作業には促し直さない）
+	// startNudged は、今の作業を続けるよう促した作業のレコード（同じ作業には促し直さない）
 	startNudged engine.WorkKey
 }
 
@@ -145,6 +145,14 @@ func (h *Hub) mergeNudgeLocked(p string, b turnBranch) error {
 	}
 	st := h.stalls[p]
 	facts := h.stallFactsLocked(p, true)
+	// その作業にまだ今の作業を続けるよう促していないなら、このターンの終わりの問いで促す（その文が取り込みの事も言う）ので、マージを催促しない
+	start, _, _, started, err := h.engine.WorkroomStartNudge(room, facts, hubSource{h})
+	if err != nil {
+		return err
+	}
+	if start && started != nil && st.startNudged != *started {
+		return nil
+	}
 	nudge, notice, plugin, work, err := h.engine.WorkroomMergeNudge(room, facts, b.BranchFacts, hubSource{h})
 	if err != nil || !nudge || work == nil {
 		return err
@@ -154,7 +162,6 @@ func (h *Hub) mergeNudgeLocked(p string, b turnBranch) error {
 		return nil
 	}
 	st.mergeNudged = to
-	st.startNudged = to.work // ブランチにだけあるコミットがあれば、作業は始まっている（始めの催促を重ねない）
 	st.noticed = true
 	h.setStallLocked(p, st)
 	h.deliverHost(hostEnvelope{participant: p, message: engine.HostMessage{Text: notice, Plugin: plugin}})
@@ -162,7 +169,7 @@ func (h *Hub) mergeNudgeLocked(p string, b turnBranch) error {
 }
 
 // startNudgeLocked は、ターンを終えようとする参加者 p のワークルームが作業中で、p が利用者を待っていなければ、今の作業を続けるよう促す文（AI に渡す 1 行。無ければ空）。
-// 作業ごとに 1 度だけ促し（マージを催促した作業にも促さない）、促したら停滞の知らせを重ねない（停滞を知らせた覚えを立て、AI がツールを使えば消える）。h.mu を持って呼ぶ
+// 作業ごとに 1 度だけ促し（促すまでは、その作業にマージを催促しない。mergeNudgeLocked）、促したら停滞の知らせを重ねない（停滞を知らせた覚えを立て、AI がツールを使えば消える）。h.mu を持って呼ぶ
 func (h *Hub) startNudgeLocked(p string) (string, error) {
 	room := h.actorOfParticipantHeld(p).Workroom
 	if room == "" {
