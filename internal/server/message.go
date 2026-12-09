@@ -532,6 +532,7 @@ func (o Options) aiMessage(w http.ResponseWriter, r *http.Request) {
 type hostEnvelope struct {
 	participant string
 	message     engine.HostMessage
+	asUser      bool // 利用者の頼みの印を付ける（行った者の頼みを伝える 1 通で、行ったのが利用者か、利用者の選んだ管理者のワークルームの AI）
 }
 
 // hostEnvelopes は、アクションバルクのフォローステップが返した常駐メッセージ messages の送り先を決める（h.mu を持って呼ぶ）。
@@ -546,30 +547,46 @@ func (h *Hub) hostEnvelopes(messages []engine.HostMessage, actor *engine.Actor) 
 	}
 	occupant := h.occupants(records)
 	out := []hostEnvelope{}
+	speaksForUser := h.actorSpeaksForUserHeld(actor)
 	for _, m := range messages {
 		to := occupant[m.Workroom]
 		if to == "" || (actor != nil && actor.Kind == "ai" && actor.Workroom == m.Workroom) {
 			continue
 		}
-		out = append(out, hostEnvelope{participant: to, message: m})
+		out = append(out, hostEnvelope{participant: to, message: m, asUser: m.ActorsRequest && speaksForUser})
 	}
 	return out, nil
 }
 
-// hostMessageLineHeld は、常駐メッセージ m の届く 1 行（h.mu を持って呼ぶ。書き込みのあとに呼び、Briefing があれば、その時点の参加の文のその部分を本文に続ける）
-func (h *Hub) hostMessageLineHeld(m engine.HostMessage) string {
+// actorSpeaksForUserHeld は、行った者 actor（窓の利用者なら nil）の頼みを、利用者の頼みとして AI に伝えてよいか（窓の利用者か、利用者の選んだ管理者のワークルームの AI。h.mu を持って呼ぶ）
+func (h *Hub) actorSpeaksForUserHeld(actor *engine.Actor) bool {
+	switch {
+	case actor == nil: // 窓の利用者（と、利用者から AI を挟まずに続いたレシーバー）
+		return true
+	case actor.Kind == "ai":
+		return h.chosenAdminWorkroomHeld(actor.Workroom)
+	}
+	return false
+}
+
+// hostMessageLineHeld は、常駐メッセージ m の届く 1 行（h.mu を持って呼ぶ。書き込みのあとに呼び、Briefing があれば、その時点の参加の文のその部分を本文に続ける。
+// asUser なら利用者の頼みの印を付ける）
+func (h *Hub) hostMessageLineHeld(m engine.HostMessage, asUser bool) string {
 	text := m.Text
 	if m.Briefing != "" {
 		if b := h.joinedBriefingHeld(m.Workroom, math.MaxInt32, m.Briefing); b != "" {
 			text += "\n" + b
 		}
 	}
+	if asUser {
+		return pluginRequestLine(m.Plugin, text)
+	}
 	return pluginHostLine(m.Plugin, text)
 }
 
 // deliverHost は、常駐メッセージ e を送り先の参加者の行列に入れる（h.mu を持って呼ぶ。書き込みのあとに呼ぶ）
 func (h *Hub) deliverHost(e hostEnvelope) {
-	h.enqueueWake(wakeItem{participant: e.participant, kind: wakeHost, line: h.hostMessageLineHeld(e.message)})
+	h.enqueueWake(wakeItem{participant: e.participant, kind: wakeHost, line: h.hostMessageLineHeld(e.message, e.asUser)})
 }
 
 // ownHostNoticeHeld は、行った AI のワークルームに宛てた常駐メッセージ（行列には入れない）を、起こす知らせと同じ行にして、結果の知らせ notice に足す（h.mu を持って呼ぶ。書き込みのあとに呼ぶ）
@@ -584,7 +601,7 @@ func (h *Hub) ownHostNoticeHeld(messages []engine.HostMessage, actor *engine.Act
 		if notice != "" {
 			notice += " "
 		}
-		notice += h.hostMessageLineHeld(m)
+		notice += h.hostMessageLineHeld(m, false)
 	}
 	return notice
 }
@@ -601,6 +618,11 @@ func hostLine(text string) string {
 // ビルトインプラグインも同じ）、本文は JSON の文字列にして包む
 func pluginHostLine(plugin, text string) string {
 	return "matomezu (from plugin " + plugin + "): " + quote(text)
+}
+
+// pluginRequestLine は、pluginHostLine の行に、利用者の頼みの印を付けた 1 行（行った利用者か管理者の頼みを伝える常駐メッセージ）
+func pluginRequestLine(plugin, text string) string {
+	return "matomezu (from plugin " + plugin + ") " + asUserMark + ": " + quote(text)
 }
 
 // noRecipientDetail は、名前 name のワークルームに AI がいないときの断りの句: このホストの送れる先 open（最近の数件と残りの数）と、

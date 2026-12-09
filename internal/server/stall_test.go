@@ -273,6 +273,105 @@ func TestMergeNudgeIsToldOncePerHeadAndWork(t *testing.T) {
 	}
 }
 
+// 作業中で利用者を待っていない AI がターンを終えようとすると、ターンの終わりのフックへの答え（HandoffDue）で、作業ごとに 1 度だけ今の作業を続けるよう促す。
+// 促したら停滞の知らせを重ねず、マージを催促した作業には促さない
+func TestStartNudgeIsGivenOncePerWork(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	var project string
+	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
+		project = id
+	}
+	lines := func() string {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		return strings.Join(hub.takeCallLines(a), "\n")
+	}
+	due := func() string {
+		t.Helper()
+		got, err := hub.HandoffDue("SA")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	add := func(name string) {
+		t.Helper()
+		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"`+name+`","lane":"Doing","assignees":["ひよこ"],"makeCurrent":true}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("ticket-add = %d %s", code, got)
+		}
+		lines()
+	}
+	nudge := `matomezu (from plugin @matomezu/base): "You are ending your turn while holding your current work`
+	if got := due(); got != "" {
+		t.Fatalf("due without a work: %s", got)
+	}
+	add("鳥")
+	if got := due(); !strings.HasPrefix(got, nudge) || !strings.Contains(got, "鳥") {
+		t.Fatalf("first turn end: %s", got)
+	}
+	if got := due(); got != "" {
+		t.Fatalf("nudged twice for the same work: %s", got)
+	}
+	if err := hub.CheckStalls(time.Now().Add(13 * time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if got := lines(); strings.Contains(got, "no movement for") {
+		t.Fatalf("stall notice after a nudge: %s", got)
+	}
+	add("次")
+	if err := hub.HeardTurnBranch("SA", aiProgram{}, turnBranch{BranchFacts: engine.BranchFacts{Branch: "feat/x", Only: 1}, Head: "h1"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := due(); got != "" {
+		t.Fatalf("nudged to start after a merge nudge: %s", got)
+	}
+	add("三")
+	if got := due(); !strings.HasPrefix(got, nudge) || !strings.Contains(got, "三") {
+		t.Fatalf("not nudged for a new work: %s", got)
+	}
+}
+
+// 作業が替わった知らせは、窓の利用者が替えたときは利用者の頼みの印を付け、管理者でない AI が替えたときは付けない
+func TestWorkChangeIsMarkedWhenTheUserChangesIt(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	b := joinedIn(t, s.URL, "LB", "101", "SB", "すずめ")
+	noticeOf(t, s.URL, a)
+	noticeOf(t, s.URL, b)
+	var project string
+	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
+		project = id
+	}
+	lines := func(p string) string {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		return strings.Join(hub.takeCallLines(p), "\n")
+	}
+	lines(a)
+	lines(b)
+	add := func(name, to string) string {
+		return `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"` + project + `","name":"` + name + `","lane":"Doing","assignees":["` + to + `"]}}`
+	}
+	if code, got := postPerform(t, s.URL, add("鳥", "ひよこ")); code != 200 || !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("ticket-add = %d %s", code, got)
+	}
+	marked := `matomezu (from plugin @matomezu/base) (as your user's request): "Your current work is now`
+	if got := lines(a); !strings.Contains(got, marked) {
+		t.Fatalf("the user's change is not marked: %s", got)
+	}
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", add("次", "すずめ"), map[string]string{aiwire.ParticipantHeader: a}); !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("ticket-add by an AI = %s", got)
+	}
+	got := lines(b)
+	if !strings.Contains(got, `matomezu (from plugin @matomezu/base): "Your current work is now`) || strings.Contains(got, marked) {
+		t.Fatalf("an AI's change is marked or not told: %s", got)
+	}
+}
+
 // 作業中の AI が利用者を待ったまま 60 分動かなければ、待ち催促の郵便が 1 通だけ届き、ワークルームに催促した AI待機対象を覚える（常駐の覚えが消えても重ねない）。
 // AI が生きていなくても（起こす知らせの通り道が無く有効時間を過ぎた）、承認待ちの AI 間メッセージの AI待機対象は催促する。AI待機対象に全部答えたら、郵便は既読にならずに答えた時点を持つ
 func TestWaitNudgeIsSentOnceAndAnswered(t *testing.T) {
