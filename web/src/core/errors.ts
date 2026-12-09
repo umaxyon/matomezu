@@ -196,6 +196,7 @@ export const ERRORS = {
   E336: "plugin {plugin}: only built-in plugins may name the right-press buttons as arrangeable ({id})",
   E337: "plugin {plugin}: only built-in plugins may have actions that put back a step of the history (restores, {id})",
   E338: "subject {subject}: boundRecords returned a record of the wrong shape",
+  E339: "command {id}: choosesPage is written on a command called from a screen (only a command called from a stage is given a chosen page)",
 
   E401: "the server could not give the data: {status}",
   E402: "the server does not know this browser (run matomezu open in a terminal)",
@@ -231,6 +232,8 @@ export const ERRORS = {
   E433: "pageType {id}: slide.scaled has {ref}, which is not in slide.allowed",
   E434: "pageType {id}: slide.scaled has a scale that is not positive",
   E435: "pageType {id}: slide.scaled has {ref}, whose size comes from its props",
+  E436: "system folder {id}: holdsPageType {type} is not a page type of the same plugin",
+  E437: "system folder {id}: holdsPageType {type} is held by system folder {other} too",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

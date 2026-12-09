@@ -163,6 +163,19 @@ func New() (*Engine, error) {
 	}); err != nil {
 		return nil, err
 	}
+	// engine.js が行っている間と AI に見せる間に書庫のページを引く口（ページの JSON。口を渡されていないときと、無いページは空の文字）
+	if err := vm.Set("matomezuHostPage", func(id string) string {
+		if e.source == nil {
+			return ""
+		}
+		body, ok := e.source.Page(id)
+		if !ok {
+			return ""
+		}
+		return string(body)
+	}); err != nil {
+		return nil, err
+	}
 	// engine.js が参加の文を組んでいる間に書庫のブックを引く口（組んだブックの JSON。組んでいない間と、無いブックは空の文字）
 	if err := vm.Set("matomezuHostBook", func(id string) string {
 		if e.bookOf == nil {

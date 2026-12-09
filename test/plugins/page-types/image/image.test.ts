@@ -1,8 +1,9 @@
-// 画像のプラグイン: 画像のフォルダの中と外を分ける認可ステップ in-images を、perform を通して確かめる。
+// 画像のプラグイン: 画像のフォルダの中と外を分ける認可ステップ（base の holds-page-type） を、perform を通して確かめる。
 // 画像のページは画像のフォルダとその下だけに作り・動かし、ほかの物は中へ入れず、中のフォルダは外へ出さない。ゴミ箱との間は行き来できる
 import { expect, test } from "bun:test"
 import { USER } from "../../../../web/src/core/actor"
 import type { CommandId } from "../../../../web/src/core/catalog"
+import type { CoreCatalog } from "../../../../web/src/core/core-catalog"
 import { type ActionContext, ANY_PAGE_TYPE, NO_CONTROL_CENTER } from "../../../../web/src/core/def/action"
 import { HOME_ID } from "../../../../web/src/core/folders"
 import { withChanges } from "../../../../web/src/core/folders-changes"
@@ -10,6 +11,7 @@ import { type PerformedIn, performIn, permittedIn, type World } from "../../../.
 import type { ItemPage } from "../../../../web/src/core/placed"
 import { NO_PAGE } from "../../../../web/src/core/stage"
 import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
+import { HOLDS_PAGE_TYPE_CHECK } from "../../../../web/src/plugins/base/library/system-folders"
 import { pageArea } from "../../../../web/src/plugins/base/place/grow"
 import { SCRAP, scrapSpaceOf, wholePage } from "../../../../web/src/plugins/base/scrap/scrap"
 import { IMAGE, IMAGES, imageSizeOf, NO_IMAGE_SIZE } from "../../../../web/src/plugins/page-types/image/image"
@@ -103,10 +105,10 @@ test("画像のページは画像のフォルダの中にだけ作れ・動か�
       true,
     ],
   ]
-  // 断るのは、どれも in-images
+  // 断るのは、どれも holds-page-type
   const by = (r: PerformedIn) => (r.ok ? true : "permission" in r && r.permission)
   for (const [what, w, id, args, ok] of rows)
-    expect([what, by(run(w, id, args))]).toEqual([what, ok || "@matomezu/image:in-images"])
+    expect([what, by(run(w, id, args))]).toEqual([what, ok || "@matomezu/base:holds-page-type"])
   // ブックのページを足すアクションでも、画像のページは足せない
   const added = performIn(
     world,
@@ -132,7 +134,7 @@ test("タイプがまだ決まらないページを作るのは、画像のフ�
   }
   expect(asked(ANY_PAGE_TYPE)).toBe(true)
   expect(asked(IMAGE.id)).toBe(true)
-  expect(asked(DRAWING)).toBe("@matomezu/image:in-images")
+  expect(asked(DRAWING)).toBe("@matomezu/base:holds-page-type")
 })
 
 test("画像のページは、作るときに画像の幅と高さを受ける（無ければ作らない）。imageSizeOf はそれを答える", () => {
@@ -211,4 +213,16 @@ test("スクリーンのコマンドの文脈の pageOf は、開けるページ
   expect(ctx().pageOf("no-such-page")).toBe(NO_PAGE)
   expect(perform("@matomezu/base:entry-trash", { entry: md }).ok).toBe(true)
   expect(ctx().pageOf(md)).toBe(NO_PAGE)
+})
+
+test("holdsPageType は、同じプラグインのページのタイプを名指し、ほかのシステムフォルダと同じタイプを名指さない。そうでなければ台帳アセンブルで E433・E434", () => {
+  const codes = (catalog: CoreCatalog) => HOLDS_PAGE_TYPE_CHECK(catalog).map(p => p.code)
+  const withFolder = (folder: { id: string; holdsPageType: string }): CoreCatalog => ({
+    ...CORE_CATALOG,
+    systemFolders: new Map([...CORE_CATALOG.systemFolders, [folder.id, folder as never]]),
+  })
+  expect(codes(CORE_CATALOG)).toEqual([])
+  expect(codes(withFolder({ id: "@matomezu/image:other", holdsPageType: DRAWING }))).toEqual(["E436"])
+  expect(codes(withFolder({ id: "@matomezu/image:other", holdsPageType: "@matomezu/image:none" }))).toEqual(["E436"])
+  expect(codes(withFolder({ id: "@matomezu/image:other", holdsPageType: IMAGE.id }))).toEqual(["E437"])
 })

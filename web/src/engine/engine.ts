@@ -10,6 +10,7 @@ import { assetsInUse, pagesUsingAsset } from "../core/assets"
 import { causedText, matomezuError, problem } from "../core/errors"
 import { type PageRow, pageMetaRowOf } from "../core/folders"
 import { hostActions, unattendedReceivers } from "../core/hosts"
+import { pageUsersOf } from "../core/page-users"
 import { endActions, joinActions } from "../core/participant"
 import { checkRecords, restoreRecords } from "../core/records"
 import {
@@ -33,7 +34,6 @@ import { warningText } from "../core/warnings"
 import { MODULES } from "../plugin-modules"
 import { uiExports } from "../plugin-modules/exports" with { type: "macro" }
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../plugins"
-import { scrapUsersOf } from "../plugins/base"
 import { assemble, type Plugin, warningsOf, withoutParts } from "../store/plugin"
 import { aiCatalog } from "./ai-catalog"
 import { itemForAi, pageForAi, pageLookForAi, pageOutlineForAi, placedForAi } from "./ai-page"
@@ -242,11 +242,11 @@ const UI_EXPORTS = uiExports()
 ) => JSON.stringify(pagesUsingAsset(assembled.catalog.core, JSON.parse(pages) as unknown[], asset))
 
 // ページを使っている所（core/page-users.ts）: ページ targets（JSON の並び）のそれぞれを使っている、見える所のページ。書庫の行の全部 pages・folders から引く。
-// 使っている物はスクラップ（base の scrapUsersOf）。常駐が、完全に消す前の確かめに画面から頼まれて呼ぶ
+// 常駐が、完全に消す前の確かめに画面から頼まれて呼ぶ
 ;(globalThis as { matomezuPageUsers?: (pages: string, folders: string, targets: string) => string }).matomezuPageUsers =
   (pages, folders, targets) =>
     JSON.stringify(
-      scrapUsersOf(
+      pageUsersOf(
         assembled.catalog.core,
         JSON.parse(pages) as unknown[],
         JSON.parse(folders) as unknown[],

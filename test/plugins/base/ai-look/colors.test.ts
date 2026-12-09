@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { Glob } from "bun"
 import { placeableOf } from "../../../../web/src/core/def/page-type"
+import { NO_PAGE_LOOK } from "../../../../web/src/core/used-pages"
 import type { Warning } from "../../../../web/src/core/warnings"
 import { PAGE_THEME, themeFits } from "../../../../web/src/plugins/base"
 import { aiColorsOfPage, AI_COLORS_CHECK as CHECK, NO_AI_COLORS } from "../../../../web/src/plugins/base/ai-look"
@@ -34,7 +35,7 @@ test("ページのタイプとテーマのどの組でも、置けるアイテ�
     for (const theme of CORE_CATALOG.themes.keys()) {
       if (!themeFits(CORE_CATALOG, type.id, theme)) continue
       const page = { id: "p", type: type.id, settings: { [PAGE_THEME.id]: theme }, items: items.map(placed) }
-      const colors = aiColorsOfPage(CORE_CATALOG, page as never, () => undefined)
+      const colors = aiColorsOfPage(CORE_CATALOG, page as never, () => undefined, NO_PAGE_LOOK)
       if (colors === NO_AI_COLORS) continue
       expect(JSON.stringify(colors), `${type.id} × ${theme}`).not.toContain('"unknown"')
       checked++

@@ -77,7 +77,7 @@ func (h *Hub) allRows() (pages, folders []json.RawMessage) {
 // （h.mu を持って呼ぶか、起動の途中で呼ぶ）
 func (h *Hub) settleLibrary(quiet bool) (moved []MovedCount, returned int) {
 	pages, folders := h.allRows()
-	done, err := h.engine.SettleLibrary(pages, folders, h.settings, stamp(), recordSource{h})
+	done, err := h.engine.SettleLibrary(pages, folders, h.settings, stamp(), hubSource{h})
 	if err != nil {
 		h.holdSettleFailure("engine", err)
 		return nil, 0
@@ -255,7 +255,7 @@ func (h *Hub) PageUsers(ids []string) (engine.PageUsers, error) {
 // 直下に無ければ false（h.mu を持って呼ぶ）
 func (h *Hub) purgeUnreadable(id string) (bool, error) {
 	pages, folders := h.allRows()
-	done, found, err := h.engine.PurgedRows(pages, folders, id, recordSource{h})
+	done, found, err := h.engine.PurgedRows(pages, folders, id, hubSource{h})
 	if err != nil || !found {
 		return false, err
 	}

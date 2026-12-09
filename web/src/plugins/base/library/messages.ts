@@ -7,6 +7,10 @@ export const LIBRARY_MESSAGES = defineMessages({
   "Create page": { en: "New page", ja: "ページ新規作成" },
   Documents: { en: "Documents", ja: "ドキュメント" },
   Workrooms: { en: "Workrooms", ja: "ワークルーム" },
+  "Pages stay in their system folder": {
+    en: "Pages stay in their system folder",
+    ja: "そのタイプのページはそのシステムフォルダの中だけ",
+  },
   "Nothing goes in this system folder": {
     en: "Nothing goes in this system folder",
     ja: "このシステムフォルダには入れられない",
@@ -34,6 +38,9 @@ export const LIBRARY_MESSAGES = defineMessages({
     ja: "{name} の参照を置くブックを選ぶ",
   },
   "Could not place the reference": { en: "Could not place the reference", ja: "参照を置けません" },
+  "Could not use the chosen page": { en: "Could not use the chosen page", ja: "選んだページを使えません" },
+  "Choose a page": { en: "Choose a page", ja: "ページを選ぶ" },
+  "Choose {type}": { en: "Choose {type}", ja: "{type}を選ぶ" },
   "Placed a reference in {book}": { en: "Placed a reference in {book}", ja: "{book} に参照を置きました" },
   "Cancel choosing": { en: "Cancel", ja: "取消" },
   "Library screen": { en: "Library screen", ja: "書庫のスクリーン" },
@@ -154,10 +161,7 @@ export const LIBRARY_MESSAGES = defineMessages({
   "Returns to": { en: "Returns to", ja: "元の場所" },
   "Moved to trash": { en: "Moved to trash", ja: "捨てた日時" },
   '"{name}" will be deleted for good': { en: '"{name}" will be deleted for good', ja: "「{name}」が完全に消えます" },
-  "Used by scraps in {count} places": {
-    en: "Used by scraps in {count} places",
-    ja: "スクラップで使っている所（{count}）",
-  },
+  "Used in {count} places": { en: "Used in {count} places", ja: "使っている所（{count}）" },
   "They will be drawn as No Data": { en: "They will be drawn as No Data", ja: "消すと「No Data」と描かれます" },
   "{page} ← {place}": { en: "{page} ← {place}", ja: "{page} ← {place}" },
   "{book} ({backyard})": { en: "{book} ({backyard})", ja: "{book}（{backyard}）" },

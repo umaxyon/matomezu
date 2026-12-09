@@ -6,7 +6,7 @@ import { HOME_ID } from "../../web/src/core/folders"
 import { defineMessages } from "../../web/src/core/i18n/messages"
 import { currentScreen, screenOf } from "../../web/src/core/window"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
-import { AREA_LOOK } from "../../web/src/plugins/items/data/areas"
+import { AREA_LOOK } from "../../web/src/plugins/page-types/data/chart/areas"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../web/src/plugins/ui"
 import { createMatomezu } from "../../web/src/store/create"
 import { pluginKit } from "../../web/src/store/kit"
@@ -243,10 +243,12 @@ test("新しいブックのダイアログでブックを作ると、そのス�
     "マークダウン",
     "スライド",
     "画像",
+    "データセット",
     "参照…",
   ])
-  // 画像のページは画像のフォルダの中にだけ作れるので、ブックでは押せない
+  // 画像・データセットのページはそれぞれのフォルダの中にだけ作れるので、ブックでは押せない
   expect((screen.getByRole("menuitem", { name: "画像" }) as HTMLButtonElement).disabled).toBe(true)
+  expect((screen.getByRole("menuitem", { name: "データセット" }) as HTMLButtonElement).disabled).toBe(true)
   fireEvent.click(screen.getByRole("menuitem", { name: "図面" }))
   const page = screen.getByRole("dialog", { name: /^新しい/ })
   expect((within(page).getByLabelText("ページの名前") as HTMLInputElement).value).toBe("ページ 1")
