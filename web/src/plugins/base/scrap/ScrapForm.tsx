@@ -37,10 +37,12 @@ export function ScrapForm({
   onChange,
   opens,
   side,
+  expandWholePageToMeasured = false,
 }: {
   value: Scrap
   onChange: (next: Scrap) => void
   side?: ReactNode // 絵の右の列に置く物（使う側の設定の入力Form など）
+  expandWholePageToMeasured?: boolean // 新しく全体を切り抜くとき、描いた高さまで初期範囲を広げる
   opens?: { onOpened: () => void; edited: boolean } // edited: 使う側の値を直したか（直した後は開けない。直した分を黙って捨てないため）
 }) {
   const t = useMessages(kit)
@@ -58,18 +60,25 @@ export function ScrapForm({
   // 測ってから描くプレゼンテーションは、描いてみて分かった広さ（DrawnSheet が知らせる）
   const [drawn, setDrawn] = useState<Size | null>(null)
   const size = drawn ?? area
-  const expandedHeight = useRef<number | null>(null)
+  const expandedArea = useRef<Rect | null>(null)
   useEffect(() => {
-    if (!drawn || !page || !space) return
+    if (!expandWholePageToMeasured || !drawn || !page || !space) return
     const initial = wholePage(catalog, page)
     const current = value.area
     const matchesInitial =
       current.x === initial.x && current.y === initial.y && current.w === initial.w && current.h === initial.h
-    const matchesPreviousMeasurement = current.h === expandedHeight.current
+    const previous = expandedArea.current
+    const matchesPreviousMeasurement =
+      previous !== null &&
+      current.x === previous.x &&
+      current.y === previous.y &&
+      current.w === previous.w &&
+      current.h === previous.h
     if ((!matchesInitial && !matchesPreviousMeasurement) || drawn.h <= current.h) return
-    expandedHeight.current = drawn.h
-    onChange({ ...value, area: { ...initial, h: drawn.h } })
-  }, [catalog, drawn, onChange, page, space, value])
+    const next = { ...initial, h: drawn.h }
+    expandedArea.current = next
+    onChange({ ...value, area: next })
+  }, [catalog, drawn, expandWholePageToMeasured, onChange, page, space, value])
   // ページの絵の上の位置 = 範囲 + ずらした量
   const shift = space?.shift ?? { x: 0, y: 0 }
   // 絵を収める広さ: 絵を置く所（フォームの残りの広さ）を測る
