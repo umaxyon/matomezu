@@ -24,10 +24,7 @@ func TestReferencesSurviveStorage(t *testing.T) {
 	putBook(t, store, `{"id":"A","title":"A","lineup":[`+page("a1")+`]}`)
 	ref := `{"kind":"reference","id":"r1","of":{"kind":"page","id":"a1"}}`
 	putBook(t, store, `{"id":"B","title":"B","lineup":[`+page("b1")+`,`+ref+`]}`)
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	h, err := NewHub(store, eng)
 	if err != nil {
 		t.Fatal(err)

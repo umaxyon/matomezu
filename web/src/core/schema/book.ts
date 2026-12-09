@@ -2,7 +2,7 @@
 // 土台のフィールドに、タイプが選んだものから決まるフィールド（置けるアイテム・設定の項目・タイプが足すフィールド）を足す。
 // ここは、core/catalog.ts の PageTypeTable に書き足したタイプの型を 1 つに束ねる。データを検査する形は、core 台帳が同じ決まりで組み立てる（CoreCatalog の schemas と bookSchema）
 import type { z } from "zod"
-import type { PageTypeId, PageTypeTable, SettingTable } from "../catalog"
+import type { CapabilityTable, ItemId, ItemTable, PageTypeId, PageTypeTable, SettingTable } from "../catalog"
 import type { PlacedOf } from "../placed"
 import type { WarningCode } from "../warnings"
 import type { Page } from "./page"
@@ -23,11 +23,24 @@ type PageFields<T> = T extends { fields: infer F extends Readonly<Record<string,
   ? z.output<z.ZodObject<{ -readonly [K in keyof F]: F[K] }>>
   : unknown
 
+// ケイパビリティ C を型で名乗ったアイテムの id（capabilities を並びの型で書いたアイテムだけ。string の並びの型のアイテムは、どのケイパビリティとも分からないので入れない）
+type ItemsHaving<C> = {
+  [K in keyof ItemTable]: ItemTable[K] extends { capabilities: readonly (infer X)[] }
+    ? [keyof CapabilityTable] extends [X]
+      ? never
+      : C extends X
+        ? K
+        : never
+    : never
+}[keyof ItemTable]
+// タイプが items.allowed に書いた物の、アイテムの id（ケイパビリティの印は、そのケイパビリティを持つアイテム）
+type PickedIds<A> = A extends string ? A : A extends { capability: infer C } ? ItemsHaving<C> : never
+
 // タイプ T のページ（置けるのは、タイプが選んだアイテムだけ。設定の項目の値は、タイプが選んだページの項目だけ）
 type PageData<T> = Page &
   (T extends { id: infer Id extends string } ? { type: Id } : unknown) &
   PageFields<T> & {
-    items?: readonly PlacedOf<T extends { items: { allowed: readonly (infer I extends string)[] } } ? I : never>[]
+    items?: readonly PlacedOf<T extends { items: { allowed: readonly (infer A)[] } } ? PickedIds<A> & ItemId : never>[]
   } & SettingFields<Selected<T>>
 
 // 書き足したページのタイプごとの、ページのデータの型の和（type で分かれる）。Page は、どのタイプのページも持つ土台のフィールドだけの型

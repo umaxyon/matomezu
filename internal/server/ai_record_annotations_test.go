@@ -113,9 +113,38 @@ func TestAwaitedWhereNamesTheRecords(t *testing.T) {
 		{[]awaitedRef{{page: "p"}}, "view shows them under awaiting"},
 		{[]awaitedRef{{record: rec}, {record: rec}}, "read_records with the kind and id shows those on records (s t1)"},
 		{[]awaitedRef{{page: "p"}, {record: rec}}, "view shows those on pages under awaiting, and read_records with the kind and id shows those on records (s t1)"},
+		{[]awaitedRef{{page: "p"}, {book: "b1"}}, "view shows those on pages under awaiting, and read_book (a book) or read_folder (a binder) shows those on books or binders themselves under bookAnnotations (b1)"},
 	} {
 		if got := fullMarked(awaitedWhere(c.refs)); got != c.want { // 文に埋めた id の印は、行列に入れるときに外す
 			t.Errorf("awaitedWhere = %q, want %q", got, c.want)
+		}
+	}
+}
+
+// AI に見せる鳥レンジ表示対象には名前を添える: レコードは一覧の題、ページの中の物はページの名前（引けなければ添えない）。鳥レンジの無い物は変えない
+func TestShownNamedAddsNames(t *testing.T) {
+	t.Parallel()
+	hub, _ := hubAt(t, filepath.Join(t.TempDir(), "data.db"))
+	c := hub.Join("")
+	if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
+		step("@matomezu/taskboard:project-add", `{"name":"P","prefix":"P-"}`, nil, "p1"),
+		step("@matomezu/taskboard:ticket-add", `{"project":"p1","name":"widget","lane":"unsorted"}`, nil, "t1"),
+	}, Client: c.id, Seq: 1}); err != nil || !done.OK {
+		t.Fatalf("ticket = %+v, %v", done, err)
+	}
+	ranged := func(content string) json.RawMessage {
+		return json.RawMessage(`{"id":"a","anchors":[{"regions":["screen:x"],"x":0,"y":0,"w":1,"h":1,"content":` + content + `}]}`)
+	}
+	if got := string(hub.shownNamed(ranged(`{"kind":"@matomezu/taskboard:ticket","id":"t1"}`))); !strings.Contains(got, `"name":"`) || !strings.Contains(got, "widget") {
+		t.Fatalf("record = %s", got)
+	}
+	for _, same := range []json.RawMessage{
+		ranged(`"none"`),
+		ranged(`{"kind":"item","id":"i1","page":"nowhere"}`),
+		json.RawMessage(`{"id":"a","anchors":["i1"]}`),
+	} {
+		if got := hub.shownNamed(same); string(got) != string(same) {
+			t.Fatalf("shownNamed(%s) = %s", same, got)
 		}
 	}
 }

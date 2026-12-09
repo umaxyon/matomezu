@@ -14,7 +14,7 @@ import (
 type aiAnnotation struct {
 	Page     *string           `json:"page"`
 	Awaits   bool              `json:"awaits"`
-	Anchors  []json.RawMessage `json:"anchors"`  // 結び付く物（物の id の文字列か、スパンのオブジェクト）
+	Anchors  []json.RawMessage `json:"anchors"`  // 結び付く物（物の id の文字列か、スパンか鳥レンジのオブジェクト）
 	Workroom string            `json:"workroom"` // 送り先のワークルームの id（どの AI にもなら空）
 }
 
@@ -115,7 +115,7 @@ func (h *Hub) pageWhereHeld(book string) engine.PageWhere {
 	if f, ok := h.folders[h.places[book]]; book != "" && ok && f.role == storage.RoleBackyard {
 		rows = append(rows, f.body)
 	}
-	return engine.PageWhere{Book: book, Backyards: rows, Src: recordSource{h}}
+	return engine.PageWhere{Book: book, Backyards: rows, Src: hubSource{h}}
 }
 
 // AIPage は、ブック book（ブックの外のページなら空）の、AI に見せるページ（engine.AIPage。背景の図形の情報は見せず、ビューが描く物を drawn に置く）
@@ -168,7 +168,9 @@ func (h *Hub) AIPlaced(book json.RawMessage) (json.RawMessage, error) {
 // AIPageLook は、ページ 1 枚の AI に見せる描いた結果（engine.AIPageLook。利用者の設定で文字の色の上書きを読む。ids が nil でなければその id の物だけ）を、read_page の答え answer に足した物
 func (h *Hub) AIPageLook(page json.RawMessage, ids []string, answer map[string]any) (map[string]any, error) {
 	settings, _ := h.Data()
-	raw, err := h.engine.AIPageLook(page, settings, ids)
+	h.mu.Lock()
+	raw, err := h.engine.AIPageLook(page, settings, ids, engine.PageWhere{Src: hubSource{h}})
+	h.mu.Unlock()
 	if err != nil {
 		return nil, err
 	}
@@ -231,6 +233,31 @@ func (o Options) annotationsOf(entry string) ([]json.RawMessage, error) {
 		return list, nil
 	}
 	return []json.RawMessage{}, nil
+}
+
+// bookNotesOf は、ブックかブックの外のバインダ 1 つのそのもののアノテーションの、AI に見せる並び（無ければ空の並び）
+func (o Options) bookNotesOf(id string) ([]json.RawMessage, error) {
+	all, err := o.Hub.AIBookNotes([]string{id})
+	if err != nil {
+		return nil, err
+	}
+	if l := all[id].Annotations; l != nil {
+		return l, nil
+	}
+	return []json.RawMessage{}, nil
+}
+
+// entryNotesOf は、ステージエントリ 1 つの AI に見せるアノテーションの全部: 中のページの物（annotationsOf）に、ブックかブックの外のバインダそのものの物（bookNotesOf）を続けた並び
+func (o Options) entryNotesOf(entry string) ([]json.RawMessage, error) {
+	list, err := o.annotationsOf(entry)
+	if err != nil {
+		return nil, err
+	}
+	notes, err := o.bookNotesOf(entry)
+	if err != nil {
+		return nil, err
+	}
+	return append(list, notes...), nil
 }
 
 // bookIDOf は、ステージエントリ entry がブックならその id（ブックの外のページ・バインダなら空）
@@ -320,6 +347,11 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	bookNotes, err := o.Hub.AIBookNotes(nil)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 	// 待つ物の付いた所: ステージエントリ（entry）か、レコード（record。view の records と同じく、kind はレコードの種類）のどちらか
 	type record struct {
 		Kind string `json:"kind"`
@@ -341,6 +373,15 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 			}
 			_ = json.Unmarshal(a, &id)
 			out = append(out, item{Entry: &entry, Title: title, Annotation: a, Brief: briefs[entry.ID][id.Page][id.ID]})
+		}
+		// ブックかブックの外のバインダそのものの物
+		n := bookNotes[entry.ID]
+		for _, a := range pick(n.Annotations, awaitAs) {
+			var id struct {
+				ID string `json:"id"`
+			}
+			_ = json.Unmarshal(a, &id)
+			out = append(out, item{Entry: &entry, Title: title, Annotation: a, Brief: n.Briefs[id.ID]})
 		}
 	}
 	for _, b := range o.Hub.AIBooks() {
@@ -432,4 +473,32 @@ func (h *Hub) joinedOfSession(session string) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.sessionParticipantHeld(records, session)
+}
+
+// AIBookNotes は、ブック・ブックの外のバインダ（ids。nil なら全部）ごとに、そのもののアノテーションの AI に見せる並びと 1 行（engine.AIBookAnnotations）を返す。
+// アノテーションの無い物と、ゴミ箱の中・読めない物・隠しページだけのバインダは入れない
+func (h *Hub) AIBookNotes(ids []string) (map[string]engine.AIHeldNotes, error) {
+	h.mu.Lock()
+	items := []engine.BookAnnotated{}
+	if ids == nil {
+		ids = slices.Sorted(maps.Keys(h.bookNotes))
+	}
+	for _, id := range ids {
+		if body, ok := h.bookNotes[id]; ok && !h.outOfSight(id) {
+			items = append(items, engine.BookAnnotated{ID: id, Annotations: body})
+		}
+	}
+	h.mu.Unlock()
+	out := map[string]engine.AIHeldNotes{}
+	if len(items) == 0 {
+		return out, nil
+	}
+	lists, err := h.engine.AIBookAnnotations(items)
+	if err != nil {
+		return nil, err
+	}
+	for i, l := range lists {
+		out[items[i].ID] = l
+	}
+	return out, nil
 }

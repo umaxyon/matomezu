@@ -2,6 +2,7 @@
 // 吹き出しを出す伝言は物の右に、文の始め（BUBBLE_CHARS 字）だけの吹き出しを、物の方へ曲がる尾を付けて出し、たたんだ伝言は物の右上の角に伝言の絵を出す。
 // 吹き出しは右に入らなくても左に回さず、物に重ねもしない。いつもの位置（尾の先が物の右の端）のまま、置ける範囲の右の端に押されて幅を縮める。
 // BUBBLE_MIN_W まで縮めても入らなければ、物が見える所の外に出たのと同じに、縁のマークポインタにする。
+// ステージの外（物をずらして見せられないスクリーン）では、縮めもマークポインタにもせず、幅のまま左へ寄せて物に重ねる。
 // AI が読んだ伝言は、吹き出しも絵も出さず、物の右上の角に緑の丸のチェックを出す（吹き出しを出すかのデータは変えない）。
 // 角の絵とチェックは、角に出すほかの物（マークなど）と一緒に角のスタンドにまとまる（corner-status/corner.tsx。2 つ以上なら、乗せると広がる吹き出しから 1 つずつ選ぶ）。
 // 角の中の並びは、マークの後に、たたんだ伝言、既読の伝言の順で、それぞれ付けた時点の新しい順。
@@ -11,8 +12,9 @@
 // 表示で吹き出しに戻し、消すで伝言を消す（タッチでは出さず、スタンドのボタンを使う。既読のチェックには出さない。変えられないときは出さない）。
 // 吹き出しの色はスキンの bubble だけで、物や伝言の様子では変えない。AI に伝えるスタンドもこのレイヤーに出す。
 // ページの伝言のほか、描いている所のアンカーが名指すレコードの伝言も、同じに出す
-import { createContext, type MouseEvent, type ReactNode, useContext } from "react"
+import { createContext, type MouseEvent, type ReactNode, useContext, useMemo } from "react"
 import type { Anchor, Anchors, Annotation } from "../../../core/annotation"
+import type { BookOn } from "../../../core/book-annotation"
 import type { RecordOn } from "../../../core/record-annotation"
 import { NO_PAGE } from "../../../core/stage"
 import { useCommand } from "../../../ui/commands"
@@ -22,16 +24,16 @@ import { AtCorner, useAtCornerBubble } from "../corner-status/corner"
 import { kit } from "../kit"
 import { useAnchorName } from "../label/anchor-name"
 import { Ask, type AskItem } from "../stand/Ask"
-import { NOT_AWAY, StandAt, useAnchoredRecords, useStandAway, useStandFacing } from "../stand/anchors"
+import { NOT_AWAY, StandAt, useAnchoredBooks, useStandAway, useStandFacing } from "../stand/anchors"
 import { StandPointer } from "../stand/StandPointer"
 import { facingY } from "../stand/stand-place"
 import { EmojiText } from "../text/EmojiText"
 import { clampChars } from "../text/text"
 import { lastAnchor } from "../utils/anchors"
 import {
-  isRecordTo,
   useAnnotationAllowed,
   useAnnotationsOf,
+  useBookAnnotationsOf,
   usePerformOrToast,
   useRecordAnnotationsOf,
 } from "../utils/annotation-hooks"
@@ -40,6 +42,7 @@ import { FOLDED_NOTE_STATUS_ID, READ_NOTE_STATUS_ID } from "./ids"
 import styles from "./NoteLayer.module.css"
 import { NoteStand } from "./NoteStand"
 import { RecipientFace } from "./Recipient"
+import { useNotedRecordsHere } from "./screen-note"
 
 const BUBBLE_CHARS = 20 // 吹き出しに出す、文の始めの字数
 const POINTER = 24 // マークポインタの丸の大きさ（マークと同じ）
@@ -51,7 +54,8 @@ const TAIL_H = 16
 
 export function NoteLayer() {
   const notes = useAnnotationsOf(NOTE.id)
-  const records = useAnchoredRecords()
+  const records = useNotedRecordsHere()
+  const books = useAnchoredBooks()
   return (
     <>
       <NoteStand />
@@ -59,17 +63,31 @@ export function NoteLayer() {
       {records.map(r => (
         <RecordNotes key={`${r.subject}\n${r.id}`} on={{ subject: r.subject, record: r.id }} />
       ))}
+      {books.map(book => (
+        <BookNotes key={book} book={book} />
+      ))}
     </>
   )
 }
 
-// 伝言の宛先: 描いているページ（DRAWN_PAGE）か、レコード
+// 伝言の宛先: 描いているページ（DRAWN_PAGE）か、レコードか、ブック（ブックの外のバインダも）
 const DRAWN_PAGE = "drawn-page"
-const NoteToContext = createContext<RecordOn | typeof DRAWN_PAGE>(DRAWN_PAGE)
+const NoteToContext = createContext<RecordOn | BookOn | typeof DRAWN_PAGE>(DRAWN_PAGE)
 
 // レコード on の伝言（そのレコードを名指したアンカーのそばに出す）
 function RecordNotes({ on }: { on: RecordOn }) {
   const notes = useRecordAnnotationsOf(on.subject, on.record, NOTE.id)
+  return (
+    <NoteToContext.Provider value={on}>
+      <Notes notes={notes} />
+    </NoteToContext.Provider>
+  )
+}
+
+// ブックかブックの外のバインダ book の伝言（それを名指したアンカーのそばに出す）
+function BookNotes({ book }: { book: string }) {
+  const notes = useBookAnnotationsOf(book, NOTE.id)
+  const on = useMemo(() => ({ book }), [book])
   return (
     <NoteToContext.Provider value={on}>
       <Notes notes={notes} />
@@ -86,7 +104,7 @@ function Notes({ notes }: { notes: readonly Annotation[] }) {
 }
 
 // 描いている伝言の宛先（描いているページなら、その id。ページを描いていなければ undefined）
-function useNoteTo(): string | RecordOn | undefined {
+function useNoteTo(): string | RecordOn | BookOn | undefined {
   const to = useContext(NoteToContext)
   const page = usePage()
   return to !== DRAWN_PAGE ? to : page === NO_PAGE ? undefined : page.id
@@ -100,7 +118,7 @@ function useOpenNote(note: string) {
   return (e: MouseEvent<HTMLButtonElement>) => {
     e.currentTarget.blur()
     if (to === undefined) return
-    openNote.run(isRecordTo(to) ? { note, ...to } : { note, page: to })
+    openNote.run(typeof to === "object" ? { note, ...to } : { note, page: to })
   }
 }
 
@@ -316,7 +334,7 @@ function Away({ pointer, children }: { pointer: ReactNode; children: ReactNode }
   return useStandAway() !== NOT_AWAY ? pointer : children
 }
 
-// 伝言の吹き出し: 頭に送り先の鳥の顔（乗せるとワークルームの名前）。添えた画像があれば、文の後ろに数 images だけを出す（絵は開いたスタンドで見る）。鳥の顔の列と文字の列を分け、折り返した行も文字の列の頭にそろえる。幅は BUBBLE_W で、物の右のいつもの位置から範囲の右の端までがそれより狭ければ、右の端に押されてそこまで縮める（BUBBLE_MIN_W まで。左の端は動かない）
+// 伝言の吹き出し: 頭に送り先の鳥の顔（乗せるとワークルームの名前）。添えた画像があれば、文の後ろに数 images だけを出す（絵は開いたスタンドで見る）。鳥の顔の列と文字の列を分け、折り返した行も文字の列の頭にそろえる。幅は BUBBLE_W で、物の右のいつもの位置から範囲の右の端までがそれより狭ければ、右の端に押されてそこまで縮める（BUBBLE_MIN_W まで。左の端は動かない。ステージの外では縮めずに左へ寄せる）
 function BubbleButton({
   text,
   images,
@@ -386,8 +404,8 @@ function ReadCheckIcon() {
   )
 }
 
-// 伝言の絵（たたんだ伝言と、送信トレイの行に出す）
-export function NoteIcon() {
+// 伝言の絵
+function NoteIcon() {
   return (
     <svg viewBox="0 0 16 16" aria-hidden="true">
       <path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" />

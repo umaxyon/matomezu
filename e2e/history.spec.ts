@@ -2,6 +2,7 @@
 // 画面に見えた AI の変更は、画面の履歴に届いた順の位置で入り、新しい方から戻る
 
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { aiWrite } from "./helpers/ai"
 import { pageIn } from "./helpers/books"
 import { footerMenuTool } from "./helpers/footer-menu"
 import { addFromTabs, newBook } from "./helpers/new-book"
@@ -121,14 +122,15 @@ async function aiReady(page: Page) {
       book: { lineup: unknown[] }
     }
     const box = pageIn<{ items: { id: string; blocks: { id: string }[] }[] }>(read.book, shown)!.items[0]!
-    await page.request.post("/api/ai/perform", {
-      headers: ai,
-      data: {
+    await aiWrite(
+      page,
+      {
         action: "@matomezu/box:block-update",
         args: { box: box.id, block: box.blocks[0]!.id, props: { text } },
         on: { page: shown },
       },
-    })
+      ai,
+    )
   }
   // 渡るのは行った AI のワークルームの物だけなので、その AI のセッション（テストの用意は参加の id と同じ）で読む
   const session = ai["X-Matomezu-Participant"]

@@ -99,7 +99,7 @@ func (h *Hub) joinedBriefingHeld(room string, budget int, part engine.BriefingPa
 		}
 		return e.body, true
 	}
-	text, err := h.engine.JoinedBriefing(h.settings, room, h.folderRowsHeld(), max(budget, 0), part, recordSource{h}, bookOf)
+	text, err := h.engine.JoinedBriefing(h.settings, room, h.folderRowsHeld(), max(budget, 0), part, hubSource{h}, bookOf)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "could not tell the workroom", room, "what its own book holds:", err)
 		return ""
@@ -291,7 +291,7 @@ func (h *Hub) ParticipantWorkTitle(id string) string {
 	if name == "" {
 		return ""
 	}
-	title, ok, err := h.engine.WorkTitle(h.settings, room, name, recordSource{h})
+	title, ok, err := h.engine.WorkTitle(h.settings, room, name, hubSource{h})
 	if err != nil || !ok {
 		return ""
 	}
@@ -308,7 +308,7 @@ func (h *Hub) WorkTitle(sessionID string) string {
 	if !ok {
 		return ""
 	}
-	title, ok, err := h.engine.WorkTitle(h.settings, room, name, recordSource{h})
+	title, ok, err := h.engine.WorkTitle(h.settings, room, name, hubSource{h})
 	if err != nil || !ok {
 		return ""
 	}

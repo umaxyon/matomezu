@@ -37,6 +37,9 @@ export const WORKROOM = kit.defineSubject({
     waitAllowedAt: z.string().optional(),
     nudgedWaits: z.array(z.string().min(1)).optional(), // 待ち催促した AI待機対象の鍵（AI待機対象 1 つに 1 度だけ送る。送るときに今の AI待機対象に絞る。wait-nudge）
   }),
+  // 伝言などは、ワークルームそれ自身（参加者一覧の行）に付く。AI はその伝言を、ワークルームの名前で見分けて読む
+  annotations: { anchors: w => [w.id] },
+  aiBrief: w => w.name,
   keys: {
     name: { type: "text", of: w => w.name },
     createdAt: { type: "text", of: w => w.createdAt },

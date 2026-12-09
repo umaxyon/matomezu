@@ -4,6 +4,7 @@
 // テーマと色は編集のダイアログ（box-edit）で変える
 import { z } from "zod"
 import type { ShapeEditArgs, Size } from "../../../plugin-api"
+import { SHOWN_KINDS } from "../../../plugin-api"
 import { type Block, BlockSchema, blocksLabel, ColorSchema, NEST_PADDING } from "../../base"
 import { kit } from "./kit"
 import { paintVars } from "./paint"
@@ -17,7 +18,12 @@ export const BOX_FILL = {
 } as const
 
 // 箱の編集のダイアログ。開いたステージのブックの、ページ page の箱 item の中身を変える
-export const BOX_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({ id: "box-edit", edits: a => [a.item] })
+export const BOX_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({
+  id: "box-edit",
+  title: "Edit box",
+  content: a => ({ kind: SHOWN_KINDS.item, id: a.item, page: a.page }),
+  edits: a => [a.item],
+})
 
 // ブロックの並び（ブロックを押すと焦点が入る）のキー
 export const BOX_BLOCKS_KEY_SCOPE = kit.defineKeyScope({ id: "blocks", title: "Box", commandsFrom: "stage" })

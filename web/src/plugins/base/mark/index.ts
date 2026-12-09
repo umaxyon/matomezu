@@ -27,17 +27,13 @@ export const MARK = kit.defineAnnotation({
   id: "mark",
   title: "Mark",
   shownToVisitors: true,
+  onBooks: true,
   aiDescription:
-    "A mark the user put on things of a page (anchors, the ids of things on that page), with no text: the user points at them; its actions take on.page, the page it is on. It is drawn with its workroom's bird, and only the AI of that workroom is told of it: mark it read with mark-read, and once the talk about it is done, remove it with mark-remove.",
+    "A mark the user put on things of a page (anchors, the ids of things on that page), with no text: the user points at them; its actions take on.page, the page it is on. A mark on a book itself, or on a binder that is not in a book (its anchors are that id; read_book and read_folder show them as bookAnnotations), takes on.book, that id. It is drawn with its workroom's bird, and only the AI of that workroom is told of it: mark it read with mark-read, and once the talk about it is done, remove it with mark-remove.",
   props: MarkSchema,
   // 読まれていないもの
   awaits: p => p.readAt === undefined,
   recipient: p => p.workroom,
-  // 送信トレイでは付けた物の名前を出し、取消で外す
-  listed: {
-    addedAt: (p: MarkProps) => p.addedAt,
-    withdraw: { action: kit.name("mark-remove"), args: id => ({ mark: id }) },
-  },
 })
 
 const ID_ARGS = z.strictObject({ mark: z.string().min(1) })

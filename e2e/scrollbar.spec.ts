@@ -1,6 +1,6 @@
 // スクロールバーが幅を取る環境（Windows など）での見た目。ヘッドレスのブラウザは既定でスクロールバーを隠すので、隠さずに起動する
 import { expect, joinedAiAuth, test } from "./fixtures"
-import { aiPerform } from "./helpers/ai"
+import { aiWrite } from "./helpers/ai"
 import { items } from "./helpers/paper"
 import { CONTROL_CENTER_URL, openFirstBook } from "./helpers/url"
 
@@ -23,7 +23,7 @@ test("リストの行が収まらず縦のスクロールバーが出ても、�
     entry: { id: string }
     page: string
   }
-  const perform = (action: string, args: object, on: object = { book }) => aiPerform(page, { action, args, on }, ai)
+  const perform = (action: string, args: object, on: object = { book }) => aiWrite(page, { action, args, on }, ai)
   const placed = await perform(
     "@matomezu/paper:item-place",
     {

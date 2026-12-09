@@ -182,7 +182,7 @@ func TestTheAIPerformsOnAPageOutsideBooks(t *testing.T) {
 				send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":`+window+`,"editLocks":`+c.lock+`,"seq":1}`, nil)
 			}
 			version := hub.PageVersion("h1")
-			_, got := send(t, "POST", s.URL+"/api/ai/perform", c.request, writer)
+			_, got := send(t, "POST", s.URL+"/api/ai/perform", readFirst(t, s.URL, c.request, writer), writer)
 			if !strings.HasPrefix(got, c.want) {
 				t.Fatalf("perform = %s; want it to begin with %s", got, c.want)
 			}
@@ -207,7 +207,7 @@ func TestTheAIPerformsOnAPageInABinderOutsideBooks(t *testing.T) {
 		`{"action":"@matomezu/base:page-update","args":{"title":"AI"},"on":{"page":"n1a"}}`,
 		`{"action":"@matomezu/base:note-read","args":{"note":"c-n1b"},"on":{"page":"n1b"}}`,
 	} {
-		if _, got := send(t, "POST", s.URL+"/api/ai/perform", request, writer); !strings.HasPrefix(got, `{"ok":true`) {
+		if _, got := send(t, "POST", s.URL+"/api/ai/perform", readFirst(t, s.URL, request, writer), writer); !strings.HasPrefix(got, `{"ok":true`) {
 			t.Fatalf("perform %s = %s", request, got)
 		}
 	}

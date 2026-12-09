@@ -59,11 +59,36 @@ export function sentAnnotations(
   )
 }
 
-// 送り先の AI の応えを新しく待つようになったアノテーション（送り先のワークルームの id と、付いているページか、付いているレコード（ページは空））
+// 待たなくなったアノテーション 1 つ（付いているページ・待っていた送り先・前と後）
+interface Ended {
+  page: string
+  workroom: string
+  before: Annotation
+  after: Annotation | "removed"
+}
+
+// 変わったページの並び changed のうち、前の並び before で送り先の AI の応えを待っていて、待たなくなった物（読んだ・送り先を変えた。消えたなら after は removed）。
+// sentAnnotations の裏返し（待たなくなったアノテーションを見るフォローステップに渡す物）
+export function awaitingEnded(catalog: CoreCatalog, before: Annotations, changed: Annotations): Ended[] {
+  return Object.entries(changed).flatMap(([page, list]) =>
+    (before[page] ?? []).flatMap((was): Ended[] => {
+      const workroom = recipientOf(catalog, was)
+      if (workroom === undefined || !awaits(catalog, was)) return []
+      const now = list.find(a => a.id === was.id && a.annotation === was.annotation)
+      if (now === undefined) return [{ page, workroom, before: was, after: "removed" }]
+      return awaits(catalog, now) && recipientOf(catalog, now) === workroom
+        ? []
+        : [{ page, workroom, before: was, after: now }]
+    }),
+  )
+}
+
+// 送り先の AI の応えを新しく待つようになったアノテーション（送り先のワークルームの id と、付いているページか、付いているレコードか、付いているブックかブックの外のバインダ（後の 2 つはページが空））
 export interface Awaited {
   workroom: string
   page: string
   record?: { subject: string; id: string }
+  book?: string
   annotation: Annotation
 }
 

@@ -8,7 +8,7 @@ import { restoreAllAnnotations, withAnnotations } from "../core/annotation"
 import { NO_ASSET_URL, NO_PLUGIN_FILE_URL, pagesUsingAsset } from "../core/assets"
 import { findReference } from "../core/book"
 import { readLibrary } from "../core/book-read"
-import { bulkActionOf, entersLibraryHistory, laterThan, localDateOf, performBulk } from "../core/bulk"
+import { bulkActionOf, entersLibraryHistory, filled, laterThan, localDateOf, performBulk } from "../core/bulk"
 import type { ActionId, CommandId, MessageKey } from "../core/catalog"
 import type { CoreCatalog } from "../core/core-catalog"
 import { type ActionContext, type ActionOn, NO_CONTROL_CENTER } from "../core/def/action"
@@ -101,11 +101,13 @@ import {
 } from "../core/workspace"
 import {
   type Actions,
+  type BulkStep,
   boundActions,
   type Finished,
   type HostRefused,
   KEY_WAITS,
   NO_DENIED_BY,
+  NO_ON,
   NO_REFUSAL_KIND,
   type Performed,
   SCREEN_REFUSED,
@@ -491,6 +493,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     if (done.annotations) next.annotations = withAnnotations(annotations, done.annotations)
     if (done.recordAnnotations)
       next.recordAnnotations = withRecordAnnotations(getState().recordAnnotations, done.recordAnnotations)
+    if (done.bookAnnotations) next.bookAnnotations = withAnnotations(getState().bookAnnotations, done.bookAnnotations)
     if (done.records) next.records = recordsNow
     if (done.counters) next.counters = withCounters(getState().counters, done.counters)
     return { ok: true, result: done.result, next, answer }
@@ -753,6 +756,8 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       flush()
       return true
     })
+  // runBulk のアクション 1 つの、アクションと引数と宛先（宛先の要らない物は持たない）
+  const stepOf = (s: BulkStep) => ({ action: s.action, args: s.args, ...(s.on === NO_ON ? {} : { on: s.on }) })
   const actions: Actions = {
     perform: (id, ...[args, on]) => actions.performById(id, args, on) as Performed<typeof id>,
     performById: (id, args, on) => {
@@ -762,6 +767,30 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       commit(done.next)
       if ("confirmed" in done) return { ok: true, result: SENT_TO_HOST, confirmed: done.confirmed }
       return { ok: true, result: done.result }
+    },
+    runBulk: steps => {
+      runWaiting()
+      // 先に今の世界で並び全体を確かめる（断られたら何も行わない）。画面が中身を持っていない行を読むなら、確かめられないので断る。
+      // 同じアクションバルクで先に送った物があれば、画面の世界にその変更がまだ無く確かめられないので、これも断る
+      if (openStep()?.sentFrom !== undefined) return { ok: false, reason: "no-book", at: 0 }
+      const c = ctx()
+      const tried = performBulk(
+        worldOf(getState()),
+        steps.map(s => ({ ...stepOf(s), fill: s.fill, newId: c.newId, now: c.now, today: c.today })),
+        c,
+      )
+      if (!tried.ok) return tried.reason === "needs-rows" ? { ok: false, reason: "no-book", at: tried.at } : tried
+      // 通るので、1 つずつ行って入れる（同じ同期の流れなので、常駐へは 1 つのアクションバルクで送る）。fill は行った結果で当てる
+      const results: unknown[] = []
+      for (const [i, s] of steps.entries()) {
+        const resolved = filled(stepOf(s).args, stepOf(s).on, s.fill, results)
+        if ("refused" in resolved) return { ok: false, reason: "refused", detail: resolved.refused, at: i }
+        const done = run(s.action, resolved.args, resolved.on, false)
+        if (!done.ok) return { ...done, at: i }
+        commit(done.next)
+        results.push(done.result)
+      }
+      return { ok: true, results }
     },
     performConfirmed: async (id, ...[args, on]) => {
       const done = run(id, args, on, true)
@@ -1175,6 +1204,8 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         world.recordAnnotations === undefined
           ? getState().recordAnnotations
           : withRecordAnnotations({}, restoreRecordAnnotationsChanges(world.recordAnnotations))
+      let bookAnnotations =
+        world.bookAnnotations === undefined ? getState().bookAnnotations : restoreAllAnnotations(world.bookAnnotations)
       let records = world.records === undefined ? getState().records : restoreRecords(world.records)
       let counters = world.counters === undefined ? getState().counters : restoreCounters(world.counters)
       const refusedLocal = new Set<DoneBulk>()
@@ -1185,7 +1216,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         const again = (steps: readonly DoneAction[]) => {
           try {
             return performBulk(
-              worldOf({ ...tables, settings, annotations, recordAnnotations, records, counters }),
+              worldOf({ ...tables, settings, annotations, recordAnnotations, bookAnnotations, records, counters }),
               steps.map(done => bulkActionOf(done, newId, done.now, done.lang)),
               { catalog, controlCenter, lang: steps[0]?.lang ?? getState().lang, actor },
             )
@@ -1206,12 +1237,14 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         counters = withCounters(counters, next.counters)
         annotations = withAnnotations(annotations, next.annotations)
         recordAnnotations = withRecordAnnotations(recordAnnotations, next.recordAnnotations)
+        bookAnnotations = withAnnotations(bookAnnotations, next.bookAnnotations)
       }
       if (refusedLocal.size > 0) localBulks = localBulks.filter(b => !refusedLocal.has(b))
       const { books, trash } = booksAndTrashOf(tables)
       if (sameData(settings, now.settings)) settings = now.settings
       if (sameData(annotations, now.annotations)) annotations = now.annotations
       if (sameData(recordAnnotations, now.recordAnnotations)) recordAnnotations = now.recordAnnotations
+      if (sameData(bookAnnotations, now.bookAnnotations)) bookAnnotations = now.bookAnnotations
       if (sameData(records, now.records)) records = now.records
       if (sameData(counters, now.counters)) counters = now.counters
       const unreadable = sameData(found.warnings, now.unreadable) ? now.unreadable : found.warnings
@@ -1241,6 +1274,7 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
         ...(settings === now.settings ? {} : { settings, lang: langOf(catalog, settings, fallback) }),
         ...(annotations === now.annotations ? {} : { annotations }),
         ...(recordAnnotations === now.recordAnnotations ? {} : { recordAnnotations }),
+        ...(bookAnnotations === now.bookAnnotations ? {} : { bookAnnotations }),
         ...(records === now.records ? {} : { records }),
         ...(counters === now.counters ? {} : { counters }),
         ...(unreadable === now.unreadable ? {} : { unreadable }),

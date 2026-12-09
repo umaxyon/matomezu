@@ -169,7 +169,8 @@ test("Chromium にしか無い道具とスクリーンショットを使う e2e 
   expect(tests.filter(t => t.uses).length).toBeGreaterThanOrEqual(8)
 })
 
-// テストの用意の手段（名前が ForTest で終わる物と、Go のビルドタグ e2e）は、テスト（test/・e2e/・e2e の常駐を作るスクリプト）の外から使わない
+// テストの用意の手段（名前が ForTest で終わる物と、Go のビルドタグ e2e）は、テスト（test/・e2e/・e2e の常駐を作るスクリプト）の外から使わない。
+// ほかのパッケージの Go のテストに状態を読ませる ForTest の関数は、本番の Go のファイルに置いてよいが、本番のコードからは呼ばない
 describe("テストの用意の手段", () => {
   const goUnder = (dir: string): string[] =>
     readdirSync(dir, { withFileTypes: true }).flatMap(e =>
@@ -192,9 +193,12 @@ describe("テストの用意の手段", () => {
   // 本番の実行ファイルで空になる関数（ビルドタグ !e2e のファイルに置き、同じ名前の中身を e2e のファイルに置く）は、本番のコードから呼んでよい
   const stubs = new Set(offFiles.flatMap(f => [...f.text.matchAll(/^func (\w+ForTest)\(/gm)].map(m => m[1]!)))
 
-  test("本番のコード（web/src と、e2e のタグの付かない Go のファイル）に、ForTest で終わる名前と for-test のパスを書かない（!e2e の空の関数を呼ぶのは除く）", () => {
+  test("本番のコード（web/src と、e2e のタグの付かない Go のファイル）に、ForTest で終わる名前と for-test のパスを書かない（!e2e の空の関数を呼ぶのと、ほかのパッケージの Go のテストに状態を読ませる ForTest の関数を置くのは除く）", () => {
     expect(goFiles.length).toBeGreaterThan(0)
-    const named = (text: string) => [...text.matchAll(/\w+ForTest\b|for-test/g)].some(m => !stubs.has(m[0]))
+    // ほかのパッケージの Go のテストに状態を読ませる関数は、本番の Go のファイルに置いてよいが、呼ぶのは _test.go だけ（置いた所とコメントのほかに名前を書かない）
+    const placed = (text: string) =>
+      text.replace(/^\s*\/\/.*$/gm, "").replace(/^func (?:\([^)]*\) )?\w+ForTest\(/gm, "func (")
+    const named = (text: string) => [...placed(text).matchAll(/\w+ForTest\b|for-test/g)].some(m => !stubs.has(m[0]))
     const plain = goFiles.filter(f => !tagged(f.text, "e2e") && !tagged(f.text, "!e2e"))
     expect([
       ...sources.filter(f => /\w+ForTest\b|for-test/.test(f.text)).map(f => `web/src/${f.rel}`),

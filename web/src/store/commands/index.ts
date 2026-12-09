@@ -48,6 +48,7 @@ import {
   type CommandDef,
   calledScreenIdOf,
   commandScopeOf,
+  givenContextDefs,
   givenEnabled,
   NO_BOOK,
   NO_OUTSIDE_BINDER,
@@ -166,6 +167,7 @@ export function screenCommandContext(
     read: readerOf(catalog, sourceOf(state.records), reads),
     recordAnnotations: (subject, id) =>
       reads.includes(subject) ? (state.recordAnnotations[subject]?.[id] ?? NONE) : NONE,
+    bookAnnotations: id => state.bookAnnotations[id] ?? NONE,
   }
   return withUnreadableItems(withScreenFrame(ctx, frameOf(win, screen.id)), state.unreadableFolder)
 }
@@ -259,11 +261,12 @@ export function callableHere(defs: Defs, id: CommandId | string): boolean {
   return !isVisitor(defs.actor) || commandDef(defs, id).shownToVisitors === true
 }
 
-// 呼ぶコマンドと文脈。文脈には、同じ場所でほかのコマンドを今押せるかを問う口（givenEnabled）と、右プレスメニューを開けるかを求める物（withPickerOpenable）を添える
+// 呼ぶコマンドと文脈。文脈には、窓の機能台帳（givenContextDefs）と、同じ場所でほかのコマンドを今押せるかを問う口（givenEnabled）と、右プレスメニューを開けるかを求める物（withPickerOpenable）を添える
 function makeCalled(defs: Defs, state: MatomezuState, at: string, id: CommandId | string): Called | null {
   const c = calledWithoutAsk(defs, state, at, id)
   if (!c) return c
   givenEnabled.set(c.ctx, (other, arg) => isEnabled(defs, state, at, other as CommandId, arg))
+  givenContextDefs.set(c.ctx, defs)
   withPickerOpenable(c.ctx, pickerOpenableAsked(defs, state, at))
   return c
 }

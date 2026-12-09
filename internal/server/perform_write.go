@@ -7,6 +7,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 
@@ -141,6 +142,9 @@ func (h *Hub) planWrites(out engine.Output, by, act, at, workroom string) (*writ
 	for _, c := range out.RecordNotes {
 		plan.batch.RecordNotes = append(plan.batch.RecordNotes, storage.RecordBody{Subject: c.Subject, Record: c.ID, Body: c.Annotations})
 	}
+	for _, id := range slices.Sorted(maps.Keys(out.BookNotes)) {
+		plan.batch.BookNotes = append(plan.batch.BookNotes, storage.PageBody{Page: id, Body: out.BookNotes[id]})
+	}
 	// AI 編集チケットの変え方は順に当てる（同じブックの物は前の結果に重ねる。Key は、変え方を返したアクションの対象の種類の中で見分ける）。消えたブックを指す物は飛ばす
 	for _, c := range out.AIEditTickets {
 		if !has[c.Book] {
@@ -272,6 +276,9 @@ func (h *Hub) applyWrites(plan *writePlan, out engine.Output, p Perform, by, act
 	for _, c := range out.RecordNotes {
 		h.holdRecordNotes(storage.RecordKey{Subject: c.Subject, Record: c.ID}, c.Annotations)
 	}
+	for id, body := range out.BookNotes {
+		h.holdBookNotes(id, body)
+	}
 	// 知らせに添える読めないブックが、この書き込みを確かめた後の物になるよう、完全に消したブックを忘れ、確かめてから知らせる
 	for _, id := range plan.removed {
 		h.dropBook(id)
@@ -281,7 +288,7 @@ func (h *Hub) applyWrites(plan *writePlan, out engine.Output, p Perform, by, act
 			h.checkBook(id)
 		}
 	}
-	if !plan.quiet && (len(pages) > 0 || len(folders) > 0 || len(out.Settings) > 0 || len(records) > 0 || len(out.Counters) > 0 || len(annotations) > 0 || len(out.RecordNotes) > 0) {
+	if !plan.quiet && (len(pages) > 0 || len(folders) > 0 || len(out.Settings) > 0 || len(records) > 0 || len(out.Counters) > 0 || len(annotations) > 0 || len(out.RecordNotes) > 0 || len(out.BookNotes) > 0) {
 		h.broadcastChanged(h.changedEvent(pages, folders, records, annotations, out, p, by, act))
 	}
 	for _, id := range out.Books {
@@ -341,6 +348,10 @@ func (h *Hub) changedEvent(pages, folders, records []map[string]any, annotations
 	// レコードのアノテーション（ビジターの窓には、見せる種類のレコードの見せる種類の物: visitorRecordNotes）
 	if len(out.RecordNotes) > 0 {
 		event["recordAnnotations"] = out.RecordNotes
+	}
+	// ブックのアノテーション（ビジターの窓には、見せるブックの見せる種類の物: visitorAnnotations）
+	if len(out.BookNotes) > 0 {
+		event["bookAnnotations"] = out.BookNotes
 	}
 	return event
 }

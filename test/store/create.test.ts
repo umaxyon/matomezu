@@ -42,11 +42,11 @@ const notes = definePlugin({
   id: "notes",
   pageTypes: [NOTE],
   commands: [SHOOT],
-  dialogs: [defineDialog({ id: "notes:shot" })],
+  dialogs: [defineDialog({ id: "notes:shot", title: "@matomezu/base:Settings" })],
 })
 
 // ページに自分のフィールド（根）を足し、ページを作るダイアログを自分のものにするタイプ
-const LEAF_DIALOGS = [defineDialog({ id: "notes:leaf-new" })] as const
+const LEAF_DIALOGS = [defineDialog({ id: "notes:leaf-new", title: "@matomezu/base:Settings" })] as const
 const LEAF = definePageType({
   id: "notes:leaf",
   version: 1,
@@ -113,7 +113,7 @@ describe("インスタンスを作る", () => {
 
   test("プラグインの id は、頭にプラグインの id と : を付け、名前は英小文字・数字・- だけ", () => {
     // @ts-expect-error 頭が無い id
-    const bad = definePlugin({ id: "notes", dialogs: [defineDialog({ id: "shot" })] })
+    const bad = definePlugin({ id: "notes", dialogs: [defineDialog({ id: "shot", title: "@matomezu/base:Settings" })] })
     expect(thrown(() => createMatomezu({ plugins: BUILTIN, added: [bad], partial: true }))).toMatchObject({
       code: "E301",
     })
@@ -157,7 +157,10 @@ describe("インスタンスを作る", () => {
   })
 
   test("同じ id のコマンドやダイアログを 2 つのプラグインが持てば作らない", () => {
-    const again = definePlugin({ id: "notes", dialogs: [defineDialog({ id: "notes:shot" })] })
+    const again = definePlugin({
+      id: "notes",
+      dialogs: [defineDialog({ id: "notes:shot", title: "@matomezu/base:Settings" })],
+    })
     const e = thrown(() => createMatomezu({ plugins: BUILTIN, added: [notes, again], partial: true }))
     expect(e).toMatchObject({ name: "MatomezuError", code: "E016", details: [{ code: "E001" }] })
     expect((e as MatomezuError).details).toHaveLength(1)

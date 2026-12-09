@@ -41,6 +41,7 @@ type client struct {
 	recordLocks map[string][]string // 利用者がその窓で直しているレコード（対象の種類の id → レコードの id の並び。editlock.go）
 	// 利用者がその窓で直しているレコードのアノテーション（対象の種類の id → レコードの id → アノテーションの id の並び。editlock.go）
 	recordNoteLocks map[string]map[string][]string
+	bookNoteLocks   map[string][]string // 利用者がその窓で直しているブックのアノテーション（ブックかブックの外のバインダの id → アノテーションの id の並び。editlock.go）
 }
 
 // Join は、画面 cookie の鍵のハッシュが owner のブラウザの窓をつなぎ、知らせの通り道を返す。最初の知らせは hello
@@ -142,6 +143,7 @@ func (h *Hub) SetView(clientID string, view json.RawMessage, locks Locks, focuse
 		c.editLocks = locks.Edit
 		c.recordLocks = locks.Records
 		c.recordNoteLocks = locks.RecordNotes
+		c.bookNoteLocks = locks.BookNotes
 	}
 	if len(view) > 0 && !stale {
 		c.view = view

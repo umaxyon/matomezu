@@ -56,6 +56,7 @@ export interface MatomezuState {
   settings: Settings
   annotations: Annotations // ページの id → そのページのアノテーション（core/annotation.ts。1 つも無いページは持たない）
   recordAnnotations: RecordAnnotations // レコードのアノテーション（core/record-annotation.ts。種類の id → id → 並び。1 つも無いレコードは持たない）
+  bookAnnotations: Annotations // ブックとブックの外のバインダのアノテーション（core/book-annotation.ts。id → 並び。1 つも無い物は持たない）
   records: Records // 対象の定義が足した種類ごとのレコード（core/records.ts。種類の id → id → レコード）
   counters: Counters // 番号を振る種類ごとの、区切りごとの次の番号（core/records.ts）
   lang: Lang // 今の言語（設定の言語の項目が選んだ言語パックの言語。選んでいない・使えなければ、インスタンスを作ったときに決めた言語）
@@ -139,6 +140,7 @@ type EditLock =
   | { within: string; ids: readonly string[] }
   | { subject: string; ids: readonly string[] }
   | { subject: string; record: string; ids: readonly string[] }
+  | { book: string; ids: readonly string[] }
 
 // トースト: 画面に出して、しばらくすると消える知らせ。info は普通の知らせ、success はうまくいったことを知らせ、warn は断りを知らせ、error は失敗を知らせて直るまで出しておく
 // （時間では消えず、出した側か利用者が消す）。文言は鍵で持ち、画面が今の言語で出す。何が起きたかを message に、原因を detail に分けて書ける。
@@ -228,6 +230,7 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
       settings: unknown
       annotations?: unknown
       recordAnnotations?: unknown // アノテーションの有るレコードの全部（[{subject, id, annotations}]）
+      bookAnnotations?: unknown // アノテーションの有るブック・ブックの外のバインダの全部（id → 並び）
       records?: unknown
       counters?: unknown
       touched?: Readonly<Record<string, string>>
@@ -419,6 +422,7 @@ export function initialState(
     settings,
     annotations: {},
     recordAnnotations: {},
+    bookAnnotations: {},
     records: {},
     counters: {},
     lang,

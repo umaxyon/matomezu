@@ -11,10 +11,18 @@ export const QUESTION_MESSAGES = defineMessages({
   "Pick any": { en: "Pick any", ja: "いくつでも選ぶ" },
   Recommended: { en: "Recommended", ja: "推し" },
   "Other answer or note": { en: "Other answer or note", ja: "ほかの答え・補足" },
+  "Other answer, note or clipboard image": {
+    en: "Other answer, note or clipboard image",
+    ja: "ほかの答え・補足・クリップボードの画像",
+  },
   "Close without answering": { en: "Close without answering", ja: "答えずに閉じる" },
   "🐦 You asked the AI to fix this. You can answer when it is fixed": {
     en: "🐦 You asked the AI to fix this. You can answer when it is fixed",
     ja: "🐦 AI に直しを頼んでいます。直し終わるまで答えられません",
+  },
+  "🐦 The AI read it. You can answer when it is fixed": {
+    en: "🐦 The AI read it. You can answer when it is fixed",
+    ja: "🐦 AI が読みました。直し終わるまで答えられません",
   },
   "Stop asking": { en: "Stop asking", ja: "頼むのをやめる" },
   "⚠ A choice you picked is gone. Pick again": {

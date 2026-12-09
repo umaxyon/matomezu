@@ -1,7 +1,7 @@
 // 変更提案郵便: 利用者が直している箱を AI が変えようとして断られ（being-edited）、変更を郵便で送る。利用者は郵便箱で郵便を選び、行き先のボタン「開く」で郵便箱を開いたまま
 // 上の段で箱を見て、「反映」を押すと箱が変わり、選んだ郵便と受信トレイの行に「反映済み」が出る（読み直しても両方が残る）。ほかの窓でその箱を直している間は、反映を断ってトーストで知らせる
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
-import { aiPerform } from "./helpers/ai"
+import { aiPerform, aiWrite } from "./helpers/ai"
 import { letter, mailboxPane, visibleMailboxPane } from "./helpers/mail"
 import { addBox, items } from "./helpers/paper"
 import { storedRecords } from "./helpers/stored"
@@ -40,7 +40,7 @@ test("断られた変更を変更提案郵便で送り、行き先のボタン�
   const editing = page.getByLabel("ブロックを書く")
   await items(page).filter({ hasText: "一" }).locator("[data-block]").dblclick()
   await expect(editing).toBeVisible()
-  await expect.poll(async () => (await aiPerform(page, change)).reason).toBe("being-edited")
+  await expect.poll(async () => (await aiWrite(page, change)).reason).toBe("being-edited")
   const sent = await aiPerform(page, {
     action: "@matomezu/base:proposal-send",
     args: {
@@ -70,7 +70,7 @@ test("断られた変更を変更提案郵便で送り、行き先のボタン�
   const otherEditing = other.getByLabel("ブロックを書く")
   await items(other).filter({ hasText: "一" }).locator("[data-block]").dblclick()
   await expect(otherEditing).toBeVisible()
-  await expect.poll(async () => (await aiPerform(page, change)).reason).toBe("being-edited")
+  await expect.poll(async () => (await aiWrite(page, change)).reason).toBe("being-edited")
   await page.bringToFront()
   await mail.getByRole("button", { name: "反映" }).click()
   await expect(page.getByRole("alert").filter({ hasText: "直している最中です" })).toBeVisible()
@@ -80,8 +80,8 @@ test("断られた変更を変更提案郵便で送り、行き先のボタン�
   await expect(otherEditing).toHaveCount(0)
   await other.close()
   // 直し終えてから押すと反映され、郵便箱は閉じずに、選んだ郵便と受信トレイの行に反映済みが出る
-  await expect.poll(async () => (await aiPerform(page, change)).ok).toBe(true)
-  await aiPerform(page, await rewrite(page, at.page, box, "一"))
+  await expect.poll(async () => (await aiWrite(page, change)).ok).toBe(true)
+  await aiWrite(page, await rewrite(page, at.page, box, "一"))
   await expect(items(page).filter({ hasText: "一" })).toHaveCount(1)
   await mail.getByRole("button", { name: "反映" }).click()
   await expect(mail).toContainText("反映済み")
@@ -148,7 +148,7 @@ test("宛先のブックを開いていない窓で反映が断られると、�
   })
   expect(sent).toMatchObject({ ok: true })
   // 送ったあとに、一つ目の箱だけが変わる
-  expect(await aiPerform(page, await update(one, "三"))).toMatchObject({ ok: true })
+  expect(await aiWrite(page, await update(one, "三"))).toMatchObject({ ok: true })
   // ブックを開いていない窓（コントロールセンターだけ）の郵便箱で反映する
   await page.goto(CONTROL_CENTER_URL)
   await page.bringToFront()

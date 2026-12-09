@@ -1,31 +1,71 @@
-// 文字枠を文字に寄せる大きさ: 幅と折り返しは base の文字計算（フォントのデータ。文字の装飾を読み、太字は太字の幅）で出し、ブラウザには測らせない
+// 文字枠の字を置く所と、文字枠を文字に寄せる大きさ: 幅と折り返しは base の文字計算（フォントのデータ。文字の装飾を読み、太字は太字の幅）で出し、ブラウザには測らせない。
+// 箱（box）のある文字枠は、字を枠の端から textBoxInset だけ内側に置く
 
 import { parseRich, type RichLine, richWidth, wrapRich } from "../../base"
-import { EMPTY_TEXT_WIDTH, TEXT_LINE_HEIGHT } from "./slide"
+import type { TextBox } from "./slide"
+
+// 字を書くアイテム（文字枠・吹き出し）の文字の大きさ（px）の既定
+export const DEFAULT_FONT_SIZE = 24
+// 線・楕円・長方形と箱の枠の太さ（px）の既定
+export const DEFAULT_STROKE_WIDTH = 1
+// 枠の色が「枠なし」を表す値（未設定は、文字色の枠）
+export const NO_OUTLINE = "none"
+// 文字枠の行の高さ（文字の大きさに対する倍率）。文字枠の絵と書き換えの入力、置くときの大きさが同じ値を使う
+export const TEXT_LINE_HEIGHT = 1.3
+// 文字が空の文字枠の幅（px）: 1 文字より狭く、カーソルが 3 つ並ぶくらい。文字を打つと文字の幅に寄る
+export const EMPTY_TEXT_WIDTH = 12
+
+// 文字枠の、字の置き方を決める項目
+export interface TextLook {
+  fontSize?: number
+  box?: TextBox
+}
+
+// 箱の余白と角丸の丸み（字の大きさに対する倍率）。角のつまみで文字枠を広げると字の大きさと一緒に広がる
+const BOX_PAD = 0.5
+
+// 箱の枠の太さ（枠を描かなければ 0）
+const boxStrokeWidth = (box: TextBox): number => (box.stroke === NO_OUTLINE ? 0 : (box.width ?? DEFAULT_STROKE_WIDTH))
+
+// 箱の余白（角丸の丸みも同じ）
+export const textBoxPad = (look: TextLook): number => (look.box ? (look.fontSize ?? DEFAULT_FONT_SIZE) * BOX_PAD : 0)
+
+// 字を置く所の、文字枠の端からの空き（箱が無ければ 0。箱は余白と枠の太さ）。描く・書く・寄せる・折り返しを測る所が使う
+export const textBoxInset = (look: TextLook): number => (look.box ? textBoxPad(look) + boxStrokeWidth(look.box) : 0)
 
 // 文字の右にカーソルの分だけ足す幅（px）
 const CARET = 2
 
 const fontOf = (size: number) => ({ size, weight: 400 as const })
+const fontSizeOf = (look: TextLook) => look.fontSize ?? DEFAULT_FONT_SIZE
 
-// 枠の幅 frameWidth より長い行があるか（始めから折り返している枠か）
-export function wrapsIn(text: string, size: number, frameWidth: number): boolean {
-  const font = fontOf(size)
-  return parseRich(text, "rich-heads").some(line => richWidth(line, font) > frameWidth + 1)
+// 文字枠の幅 frameWidth のうち、字を置ける幅
+const textWidthIn = (look: TextLook, frameWidth: number) => Math.max(frameWidth - 2 * textBoxInset(look), 0)
+
+// 文字枠の幅 frameWidth より長い行があるか（始めから折り返している枠か）
+export function wrapsIn(text: string, look: TextLook, frameWidth: number): boolean {
+  const font = fontOf(fontSizeOf(look))
+  const room = textWidthIn(look, frameWidth)
+  return parseRich(text, "rich-heads").some(line => richWidth(line, font) > room + 1)
 }
 
-// 文字枠の幅 width に描く行（枠の大きさを決めたのと同じ折り返し。折り返さない枠は、いちばん長い行の幅の枠なので折り返さない）
-export const textFrameLines = (text: string, size: number, width: number): RichLine[] =>
-  wrapRich(text, width, fontOf(size), "rich-heads")
+// 幅 width の文字枠に描く行（枠の大きさを決めたのと同じ折り返し。折り返さない枠は、いちばん長い行の幅の枠なので折り返さない）
+export const textFrameLines = (text: string, look: TextLook, width: number): RichLine[] =>
+  wrapRich(text, textWidthIn(look, width), fontOf(fontSizeOf(look)), "rich-heads")
 
-// 文字 text（字の大きさ size）を収める枠の幅と高さ。折り返さない枠（wrapWidth が null）は、いちばん長い行の幅に合わせ、
-// 折り返す枠は幅 wrapWidth のまま、高さだけを行の数に合わせる。空のときの幅は EMPTY_TEXT_WIDTH
-export function textFitSize(text: string, size: number, wrapWidth: number | null): { w: number; h: number } {
+// 文字 text を収める文字枠の幅と高さ（箱の余白と枠を含む）。折り返さない枠（wrapWidth が null）は、いちばん長い行の幅に合わせ、
+// 折り返す枠は幅 wrapWidth（文字枠の幅）のまま、高さだけを行の数に合わせる。空のときの字の幅は EMPTY_TEXT_WIDTH
+export function textFitSize(text: string, look: TextLook, wrapWidth: number | null): { w: number; h: number } {
+  const size = fontSizeOf(look)
   const font = fontOf(size)
-  const lines = wrapWidth === null ? parseRich(text, "rich-heads") : wrapRich(text, wrapWidth, font, "rich-heads")
+  const inset = textBoxInset(look)
+  const lines =
+    wrapWidth === null
+      ? parseRich(text, "rich-heads")
+      : wrapRich(text, textWidthIn(look, wrapWidth), font, "rich-heads")
   const widest = Math.max(0, ...lines.map(line => richWidth(line, font)))
   return {
-    w: wrapWidth ?? Math.max(EMPTY_TEXT_WIDTH, Math.ceil(widest) + CARET),
-    h: Math.ceil(Math.max(1, lines.length) * size * TEXT_LINE_HEIGHT),
+    w: wrapWidth ?? Math.max(EMPTY_TEXT_WIDTH, Math.ceil(widest) + CARET) + Math.ceil(2 * inset),
+    h: Math.ceil(Math.max(1, lines.length) * size * TEXT_LINE_HEIGHT + 2 * inset),
   }
 }

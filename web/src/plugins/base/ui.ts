@@ -45,7 +45,6 @@ import {
   LibraryRemoveDialog,
   LibraryRenameDialog,
   PAGE_PLACE,
-  SHOWN_ROWS_COMMANDS_CHECK,
   SYSTEM_FOLDER_VIEW_CHECK,
   UNREADABLE_NOTICE,
 } from "./library/ui"
@@ -60,20 +59,17 @@ import {
   PROPOSAL_ACTIONS,
   PROPOSAL_MARK,
 } from "./mail/ui"
-import { MARK_ICON, MARK_LAYER } from "./mark/ui"
+import { MARK_LAYER } from "./mark/ui"
 import {
   BIRD_TOOL_ICONS,
   BIRD_TOOL_LAYER,
   FOLDED_NOTE_STATUS,
-  NOTE_ICON,
   NOTE_LAYER,
   NOTE_READ_NOTICE,
   READ_NOTE_STATUS,
 } from "./note/ui"
 import { OFFLINE_MARK } from "./offline/ui"
 import { OPEN_GUIDE } from "./open-guide/ui"
-import type { AnnotationIconProps } from "./outbox/ui"
-import { OUTBOX, OUTBOX_BUTTON } from "./outbox/ui"
 import { PAGE_CONTEXT_MENU_ROWS, PAGE_LIST, PAGE_TABS } from "./page-tabs/ui"
 import { PAGE_DIALOG_VIEWS, PAGE_SETTINGS_ICONS } from "./pages/ui"
 import { JOIN_REQUEST_BOOKMARKS, JOIN_REQUEST_WATCH, PARTICIPANT_DIALOG_VIEWS, WORKER_BIRDS } from "./participant/ui"
@@ -135,6 +131,7 @@ import { SCREENS_WIDGET, WINDOW, WINDOW_ICONS } from "./window/ui"
 import { WORKSPACE } from "./workspace/ui"
 import { ZOOM_ICONS } from "./zoom/ui"
 
+export { AddArtDialog, artIcon, artUiOf, artView } from "./art/ui"
 export {
   NO_PLUGIN_FILE,
   NOT_LOADED,
@@ -264,7 +261,7 @@ export {
   useMarkdownRead,
 } from "./markdown/ui"
 export { blockMinimapMarks, KEEP_DRAWN, useDrawnMinimap } from "./minimap/ui"
-export { ANNOTATION_ICON, type AnnotationIconProps, defineAnnotationIcon } from "./outbox/ui"
+export { OutlineShape } from "./outline/ui"
 export {
   NO_LINEUP,
   type PaperValue,
@@ -275,6 +272,7 @@ export {
 export {
   AdminCrown,
   BirdFaceView,
+  BirdPalettePicks,
   CrownIcon,
   OwnBookContentsView,
   PendingBalloon,
@@ -327,13 +325,16 @@ export {
   NOT_AWAY,
   NOT_IN_BOX,
   type Revealable,
+  ScreenRegion,
   Stand,
   type StandAway,
   type StandSide,
   useAnchorRef,
   useAnchorShapeRef,
+  useAnchorsScroll,
   useAnchorTextRef,
   useRevealable,
+  useScreenRegionRef,
   useStandAway,
 } from "./stand/ui"
 export { usePlacesOnRelease } from "./toolbox/ui"
@@ -475,6 +476,7 @@ export {
 } from "./window/ui"
 export { defineWorkspace, STAGE_BASE_SLOTS } from "./workspace/ui"
 
+import { ART_DIALOG_VIEWS } from "./art/ui"
 import { EXAMPLES_FOLDER_VIEW } from "./examples/ui"
 import { SCRAP_CARRY, SCRAP_DIALOG_VIEWS, SCRAP_ICONS, SCRAP_TRAY_BUTTON, SCRAP_TRAY_FOLDER_VIEW } from "./scrap/ui"
 export const BASE_UI = definePluginUi(BASE, {
@@ -490,6 +492,7 @@ export const BASE_UI = definePluginUi(BASE, {
     ...PARTICIPANT_DIALOG_VIEWS,
     ...ANSWER_SHEET_DIALOG_VIEWS,
     ...SCRAP_DIALOG_VIEWS,
+    ...ART_DIALOG_VIEWS,
     ...MAIL_DIALOG_VIEWS,
     ...IMAGE_ATTACH_DIALOG_VIEWS,
   },
@@ -534,8 +537,6 @@ export const BASE_UI = definePluginUi(BASE, {
     PRINT_PREVIEW_SCROLLBARS,
     SHEET_CONTENT,
     MAILBOX_BUTTON,
-    OUTBOX,
-    OUTBOX_BUTTON,
     SCRAP_TRAY_BUTTON,
     SCRAP_TRAY_FOLDER_VIEW,
     EXAMPLES_FOLDER_VIEW,
@@ -569,8 +570,6 @@ export const BASE_UI = definePluginUi(BASE, {
     WIDE_SEARCH_TAB,
     MAIL_LAYER,
     NOTE_READ_NOTICE,
-    NOTE_ICON,
-    MARK_ICON,
     FOLDED_NOTE_STATUS,
     READ_NOTE_STATUS,
     TOOL_SWITCH,
@@ -590,7 +589,7 @@ export const BASE_UI = definePluginUi(BASE, {
     PLUGINS_CATEGORY,
   ],
   contextMenuRows: PAGE_CONTEXT_MENU_ROWS,
-  checks: [RECORD_OPENER_CHECK, SYSTEM_FOLDER_VIEW_CHECK, SHOWN_ROWS_COMMANDS_CHECK],
+  checks: [RECORD_OPENER_CHECK, SYSTEM_FOLDER_VIEW_CHECK],
   commandIcons: {
     ...STAGE_ICONS,
     ...ZOOM_ICONS,
@@ -631,6 +630,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:stage-body": Record<string, never>
     "@matomezu/base:book-layers": Record<string, never>
     "@matomezu/base:screen-layers": Record<string, never> // 道具を使うスクリーンの中身に重ねるレイヤー
+    "@matomezu/base:dialog-layers": Record<string, never> // ダイアログの中身に重ねるレイヤー
     "@matomezu/base:sheet-layers": PrintSheetProps // 印刷区画 1 つの中のレイヤー
     "@matomezu/base:stage-bottom": Record<string, never>
     "@matomezu/base:stage-bottom-left": Record<string, never>
@@ -643,7 +643,6 @@ declare module "../../core/catalog" {
     "@matomezu/base:footer-menu-book-tools": Record<string, never>
     "@matomezu/base:right-side-panel": Record<string, never>
     "@matomezu/base:settings-categories": Record<string, never>
-    "@matomezu/base:annotation-icon": AnnotationIconProps
     "@matomezu/base:corner-statuses": CornerStatusProps
     "@matomezu/base:bookmarks": BookmarksProps // しおりを出す種類ごとのウィジェット（何も描かず、しおりを置き場に渡す）
   }
@@ -697,8 +696,6 @@ declare module "../../core/catalog" {
     "@matomezu/base:background-print-control": typeof BACKGROUND_PRINT_CONTROL
     "@matomezu/base:print-preview-button": typeof PRINT_PREVIEW_BUTTON
     "@matomezu/base:mailbox-button": typeof MAILBOX_BUTTON
-    "@matomezu/base:outbox": typeof OUTBOX
-    "@matomezu/base:outbox-button": typeof OUTBOX_BUTTON
     "@matomezu/base:scrap-tray-button": typeof SCRAP_TRAY_BUTTON
     "@matomezu/base:scrap-tray-view": typeof SCRAP_TRAY_FOLDER_VIEW
     "@matomezu/base:examples-view": typeof EXAMPLES_FOLDER_VIEW
@@ -732,8 +729,6 @@ declare module "../../core/catalog" {
     "@matomezu/base:wide-search": typeof WIDE_SEARCH_TAB
     "@matomezu/base:mail-layer": typeof MAIL_LAYER
     "@matomezu/base:note-read-notice": typeof NOTE_READ_NOTICE
-    "@matomezu/base:note-icon": typeof NOTE_ICON
-    "@matomezu/base:mark-icon": typeof MARK_ICON
     "@matomezu/base:folded-note-status": typeof FOLDED_NOTE_STATUS
     "@matomezu/base:read-note-status": typeof READ_NOTE_STATUS
     "@matomezu/base:print-preview-panel": typeof PRINT_PREVIEW_PANEL

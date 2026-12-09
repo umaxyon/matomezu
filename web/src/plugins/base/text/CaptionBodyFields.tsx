@@ -18,15 +18,18 @@ export interface TextDraft {
   bodyAlign: Align
 }
 
-// キャプション: aside は、寄せの隣に並べるほかの選択（無ければ寄せだけ）。本文を持たない物（形・リストの名前など）も使える
+// キャプション: aside は、寄せの隣に並べるほかの選択（無ければ寄せだけ）。本文を持たない物（形・リストの名前など）も使える。
+// alignable が false なら寄せを出さない（寄せの効かない物。字を切らずにはみ出す星形など）
 export function CaptionField<T extends Pick<TextDraft, "caption" | "captionAlign">>({
   text,
   onChange,
   aside,
+  alignable = true,
 }: {
   text: T
   onChange: (text: T) => void
   aside?: ReactNode
+  alignable?: boolean
 }) {
   const t = useMessages(kit)
   const aligns = useAligns()
@@ -35,12 +38,14 @@ export function CaptionField<T extends Pick<TextDraft, "caption" | "captionAlign
       label={t("Caption")}
       aside={
         <span className={styles.aligns}>
-          <Choices
-            label={t("Caption alignment")}
-            value={text.captionAlign}
-            options={aligns}
-            onChange={captionAlign => onChange({ ...text, captionAlign })}
-          />
+          {alignable && (
+            <Choices
+              label={t("Caption alignment")}
+              value={text.captionAlign}
+              options={aligns}
+              onChange={captionAlign => onChange({ ...text, captionAlign })}
+            />
+          )}
           {aside}
         </span>
       }

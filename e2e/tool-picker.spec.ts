@@ -216,11 +216,11 @@ test("ブックの紙で長押しすると、輪の下側に右プレスボタ�
   await expect(page.getByRole("region", { name: "郵便箱" })).toBeHidden()
 })
 
-test("ブックの横に開いた書庫のスクリーンでは右の長押しで、道具を使わないコントロールセンターの郵便箱では Space で、右プレスボタンだけがポインタの下に横に並び（Escape で閉じる）、郵便箱・書庫を押すとコントロールセンターのその画面になる", async ({
+test("ブックの横に開いた書庫のスクリーンでは右の長押しで鳥ツールも選べ（Escape で閉じる）、コントロールセンターの郵便箱では Space で鳥ツールと右プレスボタンがポインタの下に並び（道具の切り替えは出ない）、郵便箱・書庫を押すとコントロールセンターのその画面になる", async ({
   page,
 }) => {
   await openFirstBook(page)
-  // ブックの横に開いた書庫のスクリーン（道具を使わない）で右の長押し
+  // ブックの横に開いた書庫のスクリーン（道具の切り替えは無いが、右プレスメニューから鳥ツールを選べる）で右の長押し
   await pickFromMenu(page, "書庫を開く", 0)
   const lower = lowerLibrary(page).first()
   await stillBox(lower)
@@ -228,10 +228,7 @@ test("ブックの横に開いた書庫のスクリーンでは右の長押し�
   const pressed = { x: shelf.x + shelf.width / 2, y: shelf.y + 10 }
   await longPress(page, pressed)
   await page.mouse.up({ button: "right" })
-  await expect(picker(page).locator(":scope > button:not([data-menu-command])")).toHaveCount(0)
-  expect((await picker(page).locator(":scope > button[data-menu-command]").first().boundingBox())!.y).toBeGreaterThan(
-    pressed.y,
-  )
+  await expect(picker(page).getByRole("button", { name: "鳥ツール", exact: true })).toBeVisible()
   // Escape で閉じても、書庫のスクリーンは開いたまま
   await page.keyboard.press("Escape")
   await expect(picker(page)).toHaveCount(0)
@@ -246,7 +243,7 @@ test("ブックの横に開いた書庫のスクリーンでは右の長押し�
   await page.mouse.move(at.x, at.y)
   await page.keyboard.press("Space")
   await expect(picker(page)).toBeVisible()
-  await expect(picker(page).locator(":scope > button:not([data-menu-command])")).toHaveCount(0)
+  await expect(picker(page).getByRole("button", { name: "鳥ツール", exact: true })).toBeVisible()
   await expect(picker(page).locator(":scope > button[data-menu-command]")).toHaveCount(3)
   const library = picker(page).getByRole("button", { name: "コントロールセンターの書庫を開く" })
   expect((await library.boundingBox())!.y).toBeGreaterThan(at.y)

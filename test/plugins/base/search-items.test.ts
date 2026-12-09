@@ -104,7 +104,7 @@ test("背景の文字枠は探さない（紙のページの背景に置いた s
   expect(piecesOf(backed)).toEqual(["b1/b1-b0"])
 })
 
-test("データの表は探すだけで替えない", () => {
+test("データの形はキャプションと本文だけを探して替える（表はデータセットのページ）", () => {
   const data = drawingPage("d2", {
     items: [
       {
@@ -112,12 +112,11 @@ test("データの表は探すだけで替えない", () => {
         item: "@matomezu/data:shape-data",
         x: 10,
         y: 10,
-        props: { caption: "猫の数", body: "" },
-        table: { columns: [{ id: "c", name: "猫", kind: "number" }], rows: [{ id: "r", cells: [3] }] },
+        props: { caption: "猫の数", body: "", dataset: "ds" },
       },
     ],
   } as never)
-  expect(piecesOf(data)).toEqual(["g1/caption", "g1/body", "g1/column/c", "g1/cell/r/c"])
+  expect(piecesOf(data)).toEqual(["g1/caption", "g1/body"])
   expect(replaceChanges(CORE_CATALOG, data, q("猫"), "犬").map(c => c.args)).toEqual([
     { item: "g1", props: { caption: "犬の数" } },
   ])

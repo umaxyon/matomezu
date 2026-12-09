@@ -22,8 +22,11 @@ import { useCatalog, useMatomezuState, useReadState } from "../../../ui/store-co
 import { useUserSetting } from "../../../ui/view-hooks"
 import { ActionButton, controlClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
+import { NOTE } from "../note"
+import { AS_FALLBACK, useAnchorRef, useScreenRegionRef, useScreenRootRegionRef } from "../stand/anchors"
 import { OneLineText } from "../text/OneLineText"
 import { TextField } from "../text/TextField"
+import { useBookAnnotationsOf } from "../utils/annotation-hooks"
 import { IconButton } from "../utils/IconButton"
 import { SplitHandle } from "../utils/SplitHandle"
 import { Tip } from "../utils/Tip"
@@ -50,6 +53,7 @@ import {
   useLibraryRows,
   useLibraryShown,
   useNameOf,
+  useNotedBookOf,
   useOpenedToReveal,
 } from "./hooks"
 import { CHEVRON, RevealIcon, RowIcon, TRASH } from "./icons"
@@ -69,6 +73,7 @@ import { RowPressOf } from "./RowPress"
 import { usePickRows } from "./RowTable"
 import { followedAt, openedKeyOf, revealedOf } from "./reveal-opened"
 import { SettingsClearConfirm } from "./SettingsClearConfirm"
+import { LIBRARY_SCREEN } from "./screen"
 import { type FoundRow, NO_SEARCH, searchWord } from "./search"
 import { SHOW_UNREADABLE_FOLDER } from "./show-unreadable"
 import {
@@ -82,7 +87,16 @@ import {
 } from "./state"
 import { holdsNothing } from "./system-folders"
 import { TrashView } from "./TrashView"
-import { openedFolderOf, pathTo, tabStopOf, topIdsOf, treeCurrentOf, treeRowsOf, unfoldable } from "./tree"
+import {
+  openedFolderOf,
+  openedShownOf,
+  pathTo,
+  tabStopOf,
+  topIdsOf,
+  treeCurrentOf,
+  treeRowsOf,
+  unfoldable,
+} from "./tree"
 import { CONTENT_MIN_WIDTH, TREE_MIN_WIDTH, treeWidthAt } from "./tree-width"
 import { UnreadableView } from "./UnreadableView"
 import { type LibraryDrag, useLibraryDrag } from "./useLibraryDrag"
@@ -154,6 +168,15 @@ export function LibraryView({ className }: { className?: string } = {}) {
   )
   const libraryShown = useLibraryShown()
   const opened = useMatomezuState(s => openedFolderOf(s.folders, value, libraryShown))
+  const openedShown = useMatomezuState(useShallow(s => openedShownOf(s.folders, opened, libraryShown.desks)))
+  // 書庫の画面を名乗る（コントロールセンターの中に描いても、囲んだ所は書庫のスクリーンの物）。鳥レンジ表示対象は開いているフォルダ
+  // フォルダの木と中身の並びはそれぞれスクロールするので、画面区画を名乗る（鳥の道具で囲んだ所が行と一緒に動く）
+  const treeRegion = useScreenRegionRef(kit.name("library-tree"))
+  const contentsRegion = useScreenRegionRef(kit.name("library-contents"))
+  const screenRef = useScreenRootRegionRef(
+    { kind: "screen", id: LIBRARY_SCREEN.id },
+    { name: kit.name("library-view"), content: openedShown },
+  )
   // 開いているシステムフォルダの、中身の代わりに出すビュー（folder-view.tsx。無ければ NO_KIND_VIEW）
   const openedMark = useMatomezuState(s => systemFolderOf(s.folders[opened]))
   const FolderView = useKindView(SYSTEM_FOLDER_VIEW, openedMark ?? NO_KIND)
@@ -172,7 +195,22 @@ export function LibraryView({ className }: { className?: string } = {}) {
     rows.map(r => r.id),
     picked,
     setPicked,
+  ) // 中身の並びは、行を選ぶ枠が測り、画面区画も名乗る
+  const listRef = pick.list.ref
+  const contentsRef = useCallback(
+    (el: HTMLUListElement | null) => {
+      listRef(el)
+      if (!el) return undefined
+      // 外す関数を返すと、外すときに null で呼ばれないので、ここで外す
+      const leave = contentsRegion(el)
+      return () => {
+        leave?.()
+        listRef(null)
+      }
+    },
+    [listRef, contentsRegion],
   )
+
   // 新しいブック・フォルダを作る先（開いているのがブック・バインダなら、それを入れているフォルダ。ゴミ箱なら無い）
   // 作業机とその下では、ワークルームのフォルダが作る先（作れないので、ボタンは押せない）
   const pageInto = useMatomezuState(s => holderForNewPage(s.folders, createdIn(s.folders, opened)))
@@ -333,6 +371,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
   // 参照エントリを置くために選んでいる間は、上に選んでいる間の帯を出す（帯の中の焦点にも書庫のキーが効くよう、帯ごと書庫の範囲に入れる）
   return (
     <div
+      ref={screenRef}
       className={className === undefined ? styles.chooser : `${styles.chooser} ${className}`}
       data-key-scope={LIBRARY_SCOPE}
     >
@@ -385,6 +424,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
           </search>
           {/* 行の外（余白）を押したら、ここが焦点を受ける（矢印だけが効く） */}
           <nav
+            ref={treeRegion}
             className={styles.tree}
             aria-label={t("Folders")}
             data-key-scope={LIBRARY_TREE_AROUND_SCOPE}
@@ -507,6 +547,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
                   onContextMenu={e => openFolderMenu(e, { folder: opened, pressed: { x: e.clientX, y: e.clientY } })}
                   // ドラッグのあとの click は、useLibraryDrag が止める
                   {...pick.list}
+                  ref={contentsRef}
                 >
                   {rows.map(row => (
                     <ContentEntry
@@ -542,6 +583,14 @@ const dragMarks = (drag: LibraryDrag | null, zone: string, row: string) => ({
   "data-drop": drag?.aim?.zone === zone && drag.aim.row === row ? drag.aim.where : undefined,
 })
 
+// ツリーの本の行の角の印: その本に伝言が在れば出す
+function BookNoteDot({ book }: { book: string }) {
+  const t = useMessages(kit)
+  const notes = useBookAnnotationsOf(book, NOTE.id)
+  if (notes.length === 0) return null
+  return <span className={styles.noteDot} role="img" aria-label={t("Has notes")} />
+}
+
 // 中身の一覧の 1 つ（大きなアイコンと名前）。押して選び、ダブルクリックで開く（ページの在るワーカーブックは RowPressOf）
 function ContentEntry({
   row,
@@ -563,6 +612,9 @@ function ContentEntry({
   const t = useMessages(kit)
   const nameOf = useNameOf()
   const { onClick, ...marks } = pressProps
+  // 伝言などを付けられる本の行は、その実の本を名指すアンカー（鳥の道具で押すと、伝言はその本に付く）
+  const anchor = useAnchorRef()
+  const noted = useNotedBookOf()(row.id)
   // システムフォルダの下に映す行は、選ぶ・開く・消す（Delete）だけ（動かす・ファイルを落とす・右クリックのメニューは無い）
   const shownRow = row.kind === "shownRow"
   return (
@@ -571,6 +623,7 @@ function ContentEntry({
         <li>
           {press.bubble}
           <button
+            ref={noted === undefined ? undefined : anchor(noted, { book: noted })}
             type="button"
             className={styles.entry}
             {...marks}
@@ -617,6 +670,9 @@ function TreeNode({
   const open = unfolds && handlers.shown.has(row.id)
   // システムフォルダの下に映す行は、選ぶ・開く・消す（Delete）だけ（動かす・ファイルを落とす・右クリックのメニューは無い）
   const shownRow = row.kind === "shownRow"
+  // 伝言などを付けられる本の行は、その実の本を名指す代わりのアンカー（押せば付く。中身の並びに同じ本が在れば、伝言はそちらのそばに出す）
+  const anchor = useAnchorRef()
+  const noted = useNotedBookOf()(row.id)
   return (
     <RowPressOf
       row={row}
@@ -642,6 +698,7 @@ function TreeNode({
               <span className={styles.toggle} />
             )}
             <button
+              ref={noted === undefined ? undefined : anchor(noted, { book: noted }, AS_FALLBACK)}
               type="button"
               className={styles.name}
               data-library-row={row.id}
@@ -669,6 +726,7 @@ function TreeNode({
                 className={row.readable ? styles.label : `${styles.label} ${styles.unreadable}`}
                 text={name}
               />
+              {noted !== undefined && <BookNoteDot book={noted} />}
             </button>
           </div>
           {open && (

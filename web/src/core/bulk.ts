@@ -2,6 +2,7 @@
 // 画面の行い直し（store の receive）と常駐のエンジンが、ここの performBulk で行う（画面がその場で行うのは、アクション 1 つずつの performIn）
 
 import { type Annotations, withAnnotations } from "./annotation"
+import type { BookAnnotationsOf } from "./book-annotation"
 import type {
   ActionContext,
   ActionOn,
@@ -79,6 +80,7 @@ export function bulkActionOf(
 
 // fill の 1 つ: バルクの中のアクションの引数か宛先に、行う前に、前のアクションの結果を入れる指図。result 番目（0 から。そのアクションより前）のアクションが返した結果
 // （path が有れば、そこを . で区切ってたどった値。並びの中は番号で指す）を、into（args. のあとに . で区切った場所か、on.book・on.page・on.record）に入れる。
+// on.record に入れるときは、そのアクションの on に書いた subject（レコードのアノテーションの種類）を残す。
 // 行うときに振る id（作ったバインダなど）を、あとのアクションに渡すため
 export interface BulkFill {
   into: string
@@ -144,7 +146,8 @@ export function filled(
       if (key === undefined) return { refused: `fill: into on takes on.book, on.page or on.record, not ${fill.into}` }
       if (typeof v !== "string")
         return { refused: `fill: on.${key} takes an id (a string), not what ${fill.result} gave` }
-      out = { ...out, on: { [key]: v } as ActionOn }
+      const subject = key === "record" && out.on !== undefined && "subject" in out.on ? out.on.subject : undefined
+      out = { ...out, on: (subject === undefined ? { [key]: v } : { record: v, subject }) as ActionOn }
       continue
     }
     if (head !== "args" || keys.length === 0 || keys.includes(""))
@@ -206,6 +209,7 @@ export type PerformedBulk<R = never> =
       settings?: Settings
       annotations?: Annotations
       recordAnnotations?: readonly RecordAnnotationsChange[] // アノテーションが変わったレコードの、最後の並び（レコード 1 件に 1 つ）
+      bookAnnotations?: Annotations // アノテーションが変わったブック・ブックの外のバインダの、最後の並び（空の並びは全部無くなった）
       records?: readonly RecordChange[]
       counters?: Counters
       aiEditTickets?: readonly BulkTicketChange[]
@@ -234,6 +238,12 @@ const recordAnnotationsOver =
   (subject, id) =>
     changed.get(`${subject}\n${id}`)?.annotations ?? of(subject, id)
 
+// ブックのアノテーションの読み口 of に、バルクの中で変えたブックの並び changed を重ねた読み口
+const bookAnnotationsOver =
+  (of: BookAnnotationsOf, changed: Annotations): BookAnnotationsOf =>
+  book =>
+    Object.hasOwn(changed, book) ? (changed[book] ?? []) : of(book)
+
 // アクション 1 つを行った後に、そのアクションを断るかを問う所（常駐の編集ロックなど。before と after はそのアクションの前と後の世界）
 export type BulkCheck<R> = (i: number, before: World, after: World, done: Done) => R | undefined
 
@@ -254,6 +264,7 @@ export function performBulk<R extends { ok: false } = never>(
   let settings: Settings | undefined
   let annotations: Annotations | undefined
   const recordNotes = new Map<string, RecordAnnotationsChange>() // バルクの中で変えたレコードのアノテーション（種類と id → 最後の並び）
+  let bookNotes: Annotations = {} // バルクの中で変えたブックのアノテーション（ブックの id → 最後の並び）
   let records: RecordChange[] = []
   let counters: Counters | undefined
   const tickets: BulkTicketChange[] = []
@@ -277,6 +288,10 @@ export function performBulk<R extends { ok: false } = never>(
         ...(world.allAnnotations ? { allAnnotations: allAnnotationsOf(world.allAnnotations, annotations) } : {}),
         ...(world.recordAnnotations
           ? { recordAnnotations: recordAnnotationsOver(world.recordAnnotations, recordNotes) }
+          : {}),
+        bookAnnotations: bookAnnotationsOver(world.bookAnnotations ?? (() => []), bookNotes),
+        ...(world.allBookAnnotations
+          ? { allBookAnnotations: allAnnotationsOf(world.allBookAnnotations, bookNotes) }
           : {}),
       },
       step.action,
@@ -319,6 +334,7 @@ export function performBulk<R extends { ok: false } = never>(
     if (done.settings) settings = done.settings
     if (done.annotations) annotations = { ...annotations, ...done.annotations }
     for (const c of done.recordAnnotations ?? []) recordNotes.set(`${c.subject}\n${c.id}`, c)
+    if (done.bookAnnotations) bookNotes = { ...bookNotes, ...done.bookAnnotations }
     if (done.records) {
       for (const c of done.records)
         written = { ...written, [c.subject]: { ...(written[c.subject] ?? {}), [c.id]: c.record } }
@@ -370,6 +386,7 @@ export function performBulk<R extends { ok: false } = never>(
     ...(settings ? { settings } : {}),
     ...(annotations ? { annotations } : {}),
     ...(recordNotes.size > 0 ? { recordAnnotations: [...recordNotes.values()] } : {}),
+    ...(Object.keys(bookNotes).length > 0 ? { bookAnnotations: bookNotes } : {}),
     ...(keptRecords.length > 0 ? { records: keptRecords } : {}),
     ...(counters ? { counters } : {}),
     ...(tickets.length > 0 ? { aiEditTickets: tickets } : {}),

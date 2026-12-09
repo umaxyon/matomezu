@@ -14,7 +14,7 @@ export interface ViewInside {
 }
 
 declare module "../../../core/catalog" {
-  interface ScreenExtras {
+  interface ScreenExtras<P = unknown> {
     viewsInside?: { readonly [def in ScreenId]?: ViewInside }
   }
 }

@@ -3,7 +3,15 @@
 // 見た目（テーマと紙の色）は base の設定の項目で変えられる。根の本文は太字と文字の色で装飾できる
 
 import type { NewPageDialogArgs } from "../../../plugin-api"
-import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
+import { SHOWN_KINDS } from "../../../plugin-api"
+import {
+  BACKGROUND_PRINT,
+  DIAGRAM_THEME_TYPE,
+  newPageShownOf,
+  PAGE_PAPER_COLOR,
+  PAGE_THEME,
+  PAPER_IDS,
+} from "../../base"
 import { treeAiColors, treeAiTruncated } from "./ai"
 import { nodeOf } from "./edit"
 import { GOAL_EXAMPLE, ORGANIZATION_EXAMPLE } from "./examples"
@@ -18,17 +26,60 @@ import { treePrintSheets } from "./print"
 import { TREE_SEARCH } from "./search"
 import { TREE_TOOLS } from "./tools"
 
-// ツリーのキーの範囲（ツリーのプレゼンテーションで描いている間に探す）
-// 背景に置く形（ページの slide。背景編集モードで置く。ケイパビリティ on-slide を持つ形のうち、描画シェイプとスクラップボックス）
+// 背景で中身ごと拡大して描く形（シェイプとアート）。置いたときは等倍で、角のつまみで中身ごと拡大する
+const SCALED_ITEMS = [
+  "@matomezu/shape:shape-rounded",
+  "@matomezu/shape:shape-diamond",
+  "@matomezu/shape:shape-parallelogram",
+  "@matomezu/shape:shape-parallelogram-reversed",
+  "@matomezu/shape:shape-trapezoid",
+  "@matomezu/shape:shape-trapezoid-reversed",
+  "@matomezu/shape:shape-hexagon",
+  "@matomezu/shape:shape-circle",
+  "@matomezu/art:shape-person",
+  "@matomezu/art:shape-db",
+  "@matomezu/art:shape-server",
+  "@matomezu/art:shape-pc",
+  "@matomezu/art:shape-factory",
+  "@matomezu/art:shape-document",
+  "@matomezu/art:shape-trash",
+  "@matomezu/art:shape-robot",
+  "@matomezu/art:shape-cat",
+  "@matomezu/art:shape-heart",
+  "@matomezu/art:shape-bulb",
+  "@matomezu/art:shape-dog",
+  "@matomezu/art:shape-forest",
+  "@matomezu/art:shape-house",
+  "@matomezu/art:shape-family",
+  "@matomezu/art:shape-key",
+  "@matomezu/art:shape-lock",
+  "@matomezu/art:shape-magnifier",
+  "@matomezu/art:shape-check",
+  "@matomezu/art:shape-clock",
+  "@matomezu/art:shape-gear",
+  "@matomezu/art:shape-star",
+  "@matomezu/art:shape-caution",
+  "@matomezu/art:shape-mail",
+  "@matomezu/art:shape-calendar",
+  "@matomezu/art:shape-flag",
+  "@matomezu/art:shape-dynamite",
+  "@matomezu/art:shape-trumpet",
+  "@matomezu/art:shape-footprints",
+] as const
+// 背景に置く形（ページの slide。背景編集モードで置く。ケイパビリティ on-slide を持つ形: 描画シェイプ・スクラップボックス・シェイプ・アート）
 const BACKGROUND_ITEMS = [
   "@matomezu/slide:slide-text",
+  "@matomezu/slide:slide-callout",
   "@matomezu/slide:slide-free-line",
   "@matomezu/slide:slide-line",
   "@matomezu/slide:slide-ellipse",
   "@matomezu/slide:slide-rectangle",
+  "@matomezu/slide:slide-block-arrow",
   "@matomezu/scrap:shape-scrap-box",
+  ...SCALED_ITEMS,
 ] as const
 
+// ツリーのキーの範囲（ツリーのプレゼンテーションで描いている間に探す）
 export const TREE_KEY_SCOPE = kit.defineKeyScope({ id: "tree", title: "Tree", commandsFrom: "stage" })
 
 // ツリーのプレゼンテーション: 紙の上に、根から伸びる木を描く。カレントのステージがこれで描いている間は、ツリーのキーの範囲を探す
@@ -43,7 +94,11 @@ export const TREE_PRESENTATION = kit.definePresentation({
 })
 
 // ツリーのページを作るダイアログ（ページ名・伸びる向き・根のキャプション）
-export const NEW_TREE_PAGE_DIALOG = kit.defineDialogWith<NewPageDialogArgs>()({ id: "page-new" })
+export const NEW_TREE_PAGE_DIALOG = kit.defineDialogWith<NewPageDialogArgs>()({
+  id: "page-new",
+  title: "New tree",
+  content: newPageShownOf,
+})
 
 // ツリーのビューが開く右クリックのメニュー: 紙の画面（このプラグインの ui で core/catalog.ts に書き足す）
 export const TREE_CONTEXT = kit.name("tree-context")
@@ -54,6 +109,8 @@ export const NODE_CONTEXT = kit.name("node-context")
 // 子の節の大きさの選び方を変えるダイアログ（開いたステージのブックの、ページ page の節 node）
 export const NODE_SIZE_DIALOG = kit.defineDialogWith<{ page: string; node: string }>()({
   id: "node-size-edit",
+  title: "Node size",
+  content: a => ({ kind: SHOWN_KINDS.item, id: a.node, page: a.page }),
   edits: a => [a.node],
 })
 
@@ -88,7 +145,11 @@ export const TREE = kit.definePageType({
   fields: { root: TreeRootSchema },
   dialogs: { add: NEW_TREE_PAGE_DIALOG.id },
   items: { allowed: [] },
-  slide: { allowed: BACKGROUND_ITEMS, background: true },
+  slide: {
+    allowed: BACKGROUND_ITEMS,
+    background: true,
+    scaled: { items: SCALED_ITEMS, scale: 1 },
+  },
   actions: {}, // 使うアクションは、プレゼンテーション・ページについて来る
   theme: "@matomezu/base:standard",
   themeTypes: [DIAGRAM_THEME_TYPE], // 使えるテーマのテーマタイプ

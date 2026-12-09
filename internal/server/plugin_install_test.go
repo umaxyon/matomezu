@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/plugin"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
@@ -70,10 +69,7 @@ func enablePlugins(t *testing.T, h *Hub, ids string) {
 // 有効の追加プラグインを足し直す（入れ替える）と、無効に戻す。新しいコードは、利用者が有効にし直すまで動かさない
 func TestAddingAPluginTurnsItOff(t *testing.T) {
 	t.Parallel()
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	h, err := NewHub(joinStore(t), eng)
 	if err != nil {
 		t.Fatal(err)
@@ -103,10 +99,7 @@ func TestAddingAPluginTurnsItOff(t *testing.T) {
 // 立つときに、開発者のフォルダを読む物は無効に戻し、入れた物は有効のまま組む
 func TestLinkedPluginsAreTurnedOffAtTheStart(t *testing.T) {
 	t.Parallel()
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	build := func(name string, installed bool) *plugin.Bundle {
 		b, err := plugin.Build("../../test/added-plugins/"+name, eng.Modules())
 		if err != nil {
@@ -142,10 +135,7 @@ func TestInstallAndUninstallAPlugin(t *testing.T) {
 	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(notes)}}}); err != nil {
 		t.Fatal(err)
 	}
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	h, err := NewHub(store, eng)
 	if err != nil {
 		t.Fatal(err)
@@ -238,10 +228,7 @@ func TestUninstallChangesNothingWhenTheWriteIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := &refusing{Storage: store}
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	h, err := NewHub(r, eng)
 	if err != nil {
 		t.Fatal(err)
@@ -285,10 +272,7 @@ func TestUninstallChangesNothingWhenTheWriteIsRefused(t *testing.T) {
 // 合わない物は写さずに断り、前に入れた物はそのまま
 func TestInstallRefusesAPluginThatDoesNotFit(t *testing.T) {
 	t.Parallel()
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	h, err := NewHub(joinStore(t), eng)
 	if err != nil {
 		t.Fatal(err)
@@ -319,10 +303,7 @@ func TestInstallRefusesAPluginThatDoesNotFit(t *testing.T) {
 // 利用者が有効にしたのに組めない物は、立つときも有効の設定から外し（無効のまま）、訳を行の問題と W037 に出す。利用者が有効にし直せば、組み直して確かめる
 func TestAPluginThatCannotBeAssembledIsTurnedOffWithItsReason(t *testing.T) {
 	t.Parallel()
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	build := func(name string) *plugin.Bundle {
 		b, err := plugin.Build("../../test/added-plugins/"+name, eng.Modules())
 		if err != nil {
@@ -371,10 +352,7 @@ func TestTheScreenDisablesAnInstalledAndALinkedPlugin(t *testing.T) {
 	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(notes)}}}); err != nil {
 		t.Fatal(err)
 	}
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	h, err := NewHub(store, eng)
 	if err != nil {
 		t.Fatal(err)
@@ -419,10 +397,7 @@ func TestUninstallKeepsALinkedPluginWithTheSameID(t *testing.T) {
 	if err := store.Apply(storage.Batch{Annotations: []storage.PageBody{{Page: "p1", Body: json.RawMessage(notes)}}}); err != nil {
 		t.Fatal(err)
 	}
-	eng, err := engine.New()
-	if err != nil {
-		t.Fatal(err)
-	}
+	eng := testEngine(t)
 	h, err := NewHub(store, eng)
 	if err != nil {
 		t.Fatal(err)

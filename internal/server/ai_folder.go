@@ -9,7 +9,8 @@ package server
 //	                                              エントリは {"kind": "folder", "id", "title"}・{"kind": "book", "id", "title"}（読めないブックは出さない）・
 //	                                              {"kind": "page", "id", "title", "type"}・{"kind": "binder", "id", "title", "pageType"}。
 //	                                              ブックとページには、AI の応えを待つアノテーションが在れば、その数 "awaiting" を、読めるが機能台帳に無い物を持てば、その warning の 1 行 "warning" を添える。
-//	                                              バインダには、中のページの awaiting の合計を添える。
+//	                                              バインダには、中のページとそのバインダそのものの awaiting の合計を添える（ブックの awaiting も、ブックそのものの物を含む）。
+//	                                              ブックの外のバインダを読めば、そのバインダそのもののアノテーションを "bookAnnotations" に添える（無ければ無い）。
 //	                                              folder が "my-workdesk" なら、呼んだ AI のワークルームの作業机（kind "workdesk"。データに無い物。id は "my-workdesk"、title はワークルームの名前、
 //	                                              path は書庫ホーム・ワークルームのフォルダ・作業机、lineup はワーカーブック〈バックヤードの中のブック〉1 つか、まだ無ければ空。
 //	                                              作業中なら work に取り組んでいる作業のレコード {"kind", "id", "title"}）。
@@ -73,6 +74,8 @@ type AIFolder struct {
 	Lineup       []folderEntry `json:"lineup"`
 	// Work は、作業机なら、取り組んでいる作業のレコード（空きなら無い）
 	Work *engine.MyWork `json:"work,omitempty"`
+	// BookNotes は、ブックの外のバインダなら、そのバインダそのもののアノテーション（AI に見せる並び。無ければ空の並び）
+	BookNotes []json.RawMessage `json:"bookAnnotations,omitempty"`
 }
 
 // rowHead は、ページかフォルダの行の本文のうち、常駐が読む土台のフィールド（名前・ページのタイプ・バインダが入れるタイプ。文字でなければ空）
@@ -184,7 +187,7 @@ func (h *Hub) shownBackyardBooksHeld(backyard string) []folderEntry {
 }
 
 // ShownBackyardBooks は、システムフォルダの下に映す全部のバックヤードの、並びの順のブック（システムフォルダの印の順。AI の応えを待つ物が、
-// read_folder と同じく、映したブックのアノテーションも数えるため）
+// read_folder と同じく、映したブックのページのアノテーションも数えるため）
 func (h *Hub) ShownBackyardBooks() []folderEntry {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -277,7 +280,7 @@ func (h *Hub) myWorkdeskHeld(room string) (engine.MyWorkdesk, bool) {
 	if room == "" {
 		return engine.MyWorkdesk{}, false
 	}
-	d, err := h.engine.MyWorkdesk(room, h.folderRowsHeld(), recordSource{h})
+	d, err := h.engine.MyWorkdesk(room, h.folderRowsHeld(), hubSource{h})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "could not read the workdesk of workroom", room, ":", err)
 		return engine.MyWorkdesk{}, false
@@ -337,13 +340,31 @@ func (o Options) aiFolder(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	// ブック・ブックの外のバインダそのもののアノテーション（読むのがバインダなら、そのバインダの物）
+	noted := []string{}
+	if f.Kind == storage.RoleBinder {
+		noted = append(noted, f.ID)
+	}
+	for _, e := range f.Lineup {
+		if f.Kind != storage.RoleBinder && (e.Kind == storage.KindBook || e.Kind == storage.KindBinder) {
+			noted = append(noted, e.ID)
+		}
+	}
+	bookNotes, err := o.Hub.AIBookNotes(noted)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if f.Kind == storage.RoleBinder {
+		f.BookNotes = bookNotes[f.ID].Annotations
+	}
 	awaiting := awaitingFor(o.Hub.workroomOfParticipant(participantOf(r)))
 	books, pages := o.Hub.BookWarnings(), o.Hub.OutsidePageWarnings()
 	for i, e := range f.Lineup {
 		if f.Kind == storage.RoleBinder {
 			f.Lineup[i].Awaits = len(pick(annotations[f.ID], func(a aiAnnotation) bool { return awaiting(a) && a.Page != nil && *a.Page == e.ID }))
 		} else {
-			f.Lineup[i].Awaits = len(pick(annotations[e.ID], awaiting))
+			f.Lineup[i].Awaits = len(pick(annotations[e.ID], awaiting)) + len(pick(bookNotes[e.ID].Annotations, awaiting))
 		}
 		switch e.Kind {
 		case storage.KindBook:

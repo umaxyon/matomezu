@@ -15,7 +15,7 @@
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
         "refractor": "^5.0.0",
-        "zod": "^4.6.7",
+        "zod": "4.6.7",
         "zustand": "^5.0.15",
       },
       "devDependencies": {
@@ -36,6 +36,9 @@
         "typescript": "7.0.2",
       },
     },
+  },
+  "patchedDependencies": {
+    "zod@4.6.7": "patches/zod@4.6.7.patch",
   },
   "packages": {
     "@babel/code-frame": ["@babel/code-frame@7.29.7", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.29.7", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw=="],

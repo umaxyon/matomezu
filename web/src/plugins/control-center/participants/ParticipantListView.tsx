@@ -3,9 +3,17 @@
 // その上に見た目を重ねる（スロットの物が自分のボタンを持てるように。見た目のうちボタンだけが押しを受け、ほかの所の押しは下の選ぶボタンへ通す）。
 // 行のいちばん下に、参加者の会話の今のコンテキストの量を、行幅の細い棒と数（120k。k は千）で出す（利用者の設定の物差しの 9 割以上で赤。量が分からなければ出さない）。
 // 選ぶのは、選んでいる物（PICKED）の 1 つ
-import { useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { NO_STATE } from "../../../plugin-api"
-import { Slot, useMessages, usePluginState, useSetPluginState, useUiCatalog } from "../../../plugin-api/ui"
+import {
+  Slot,
+  useActions,
+  useAllowedOn,
+  useMessages,
+  usePluginState,
+  useSetPluginState,
+  useUiCatalog,
+} from "../../../plugin-api/ui"
 import { NO_ADMIN_BOOK, NO_CONTEXT_USE, NO_OCCUPANT, type WorkroomRow } from "../../base"
 import {
   Band,
@@ -17,12 +25,14 @@ import {
   pageTypeIconOf,
   Tip,
   useAdminBook,
+  useAnchorRef,
+  useAnchorsScroll,
   useBookOpenChoice,
   useContextGauge,
   useRowSlide,
   useWorkroomRows,
 } from "../../base/ui"
-import { PICKED, WORKROOM_KIND } from "../control-center"
+import { PICKED, WORKROOM_PALETTE_DIALOG, WORKROOM_SUBJECT } from "../control-center"
 import { kit } from "../kit"
 import { WORKROOM_ROW_LINE } from "../slots"
 import text from "../text.module.css"
@@ -40,6 +50,26 @@ export function ParticipantListView() {
   const rows = held ? orderHeld(ordered, held) : ordered
   const hold = () => setHeld(h => h ?? ordered.map(r => r.room.id))
   const { register } = useRowSlide(rows.map(r => r.room.id))
+  // 行には、動かす印と、ワークルームのアンカー（鳥の道具で押すと、伝言はそのワークルームに付く）を付ける。行ごとに同じ関数を返す
+  const anchor = useAnchorRef()
+  const slideRef = useRef(register)
+  slideRef.current = register
+  const rowRef = useMemo(() => {
+    const refs = new Map<string, (el: HTMLLIElement | null) => void>()
+    return (id: string) => {
+      let r = refs.get(id)
+      if (!r) {
+        const anchored = anchor(id, { subject: WORKROOM_SUBJECT, id })
+        r = el => {
+          slideRef.current(id)(el)
+          anchored(el)
+        }
+        refs.set(id, r)
+      }
+      return r
+    }
+  }, [anchor])
+  const rowsScroll = useAnchorsScroll(kit.name("participant-rows")) // 行のアンカーの物を、並びのスクロールで見せる（並びは画面区画）
   const picked = usePluginState(kit, PICKED)
   const setPicked = useSetPluginState(kit, PICKED)
   const isPicked = (kind: string, id: string) => picked !== NO_STATE && picked.kind === kind && picked.id === id
@@ -50,16 +80,16 @@ export function ParticipantListView() {
         <h2 className={text.heading}>{t("Workrooms")}</h2>
       </Band>
       {rows.length === 0 ? <p className={text.note}>{t("No workrooms")}</p> : null}
-      <ul className={styles.rows} onPointerEnter={hold} onPointerLeave={() => setHeld(null)}>
+      <ul ref={rowsScroll} className={styles.rows} onPointerEnter={hold} onPointerLeave={() => setHeld(null)}>
         {rows.map(row => {
           const kind = rowDetail(row)
           const detail = detailText(kind)
           return (
             <li
               key={row.room.id}
-              ref={register(row.room.id)}
+              ref={rowRef(row.room.id)}
               className={styles.row}
-              data-selected={isPicked(WORKROOM_KIND, row.room.id)}
+              data-selected={isPicked(WORKROOM_SUBJECT, row.room.id)}
               data-admin={row.admin}
               data-workroom={row.room.id}
             >
@@ -67,12 +97,12 @@ export function ParticipantListView() {
                 type="button"
                 className={styles.cover}
                 aria-label={row.room.name}
-                onClick={() => setPicked({ kind: WORKROOM_KIND, id: row.room.id })}
+                onClick={() => setPicked({ kind: WORKROOM_SUBJECT, id: row.room.id })}
               />
               <div className={styles.face}>
                 {row.state === "unknown" ? null : (
                   <span className={styles.lead}>
-                    <Bird row={row} />
+                    {row.state === "empty" ? <Bird row={row} /> : <BirdButton row={row} />}
                   </span>
                 )}
                 <span className={styles.who}>
@@ -102,6 +132,24 @@ export function ParticipantListView() {
         })}
       </ul>
     </Panel>
+  )
+}
+
+// 鳥が描かれた行の鳥: 押すと鳥の配色を変えるダイアログを開く。変えられなければ押せず、押すと行を選ぶ
+function BirdButton({ row }: { row: WorkroomRow }) {
+  const t = useMessages(kit)
+  const { openDialog } = useActions()
+  const canChange = useAllowedOn("@matomezu/base:workroom-update", {}, { record: row.room.id }).ok
+  return (
+    <button
+      type="button"
+      className={styles.birdButton}
+      aria-label={t("Change the bird palette of {name}", { name: row.room.name })}
+      disabled={!canChange}
+      onClick={() => openDialog(WORKROOM_PALETTE_DIALOG.id, { workroom: row.room.id })}
+    >
+      <Bird row={row} />
+    </button>
   )
 }
 

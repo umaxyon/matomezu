@@ -1,7 +1,7 @@
 import { drawingPage, testBook } from "../../test/lineup"
 import { SAMPLE_BOOKS } from "../../test/sample-books"
 import { expect, joinedAiAuth, type Page, test } from "../fixtures"
-import { aiPerform, fullIds } from "../helpers/ai"
+import { aiPerform, aiWrite, fullIds } from "../helpers/ai"
 import { pagesIn } from "../helpers/books"
 import { TO_TEXT_END } from "../helpers/keys"
 import { stillBox } from "../helpers/motion"
@@ -110,7 +110,7 @@ test("AI の入口からは、最後にフォーカスした窓が見ている�
     ai,
   )
   expect(placed).toMatchObject({ ok: true })
-  const written = await aiPerform(
+  const written = await aiWrite(
     page,
     {
       action: "@matomezu/box:block-add",
@@ -305,7 +305,7 @@ test("AI がマークダウンのページの原文を page-update で変える�
   page,
 }) => {
   const ai = await joinedAiAuth()
-  const perform = (data: { action: string; args: object; on?: object }) => aiPerform(page, data, ai)
+  const perform = (data: { action: string; args: object; on?: object }) => aiWrite(page, data, ai)
   await openFirstBook(page)
   await page.bringToFront()
   await expect
@@ -356,7 +356,7 @@ test("伝言を書いている間は、付ける先の物に編集ロックが�
   page,
 }) => {
   const ai = await joinedAiAuth()
-  const perform = (data: { action: string; args: object; on?: object }) => aiPerform(page, data, ai)
+  const perform = (data: { action: string; args: object; on?: object }) => aiWrite(page, data, ai)
   await openFirstBook(page)
   await page.bringToFront()
   await expect
@@ -398,7 +398,7 @@ test("付けた伝言をスタンドで開いて文を直している間は、AI
   page,
 }) => {
   const ai = await joinedAiAuth()
-  const perform = (data: { action: string; args: object; on?: object }) => aiPerform(page, data, ai)
+  const perform = (data: { action: string; args: object; on?: object }) => aiWrite(page, data, ai)
   await openFirstBook(page)
   await page.bringToFront()
   await expect
@@ -451,7 +451,7 @@ test("箱の編集のダイアログを開いている間は、AI がその箱�
   page,
 }) => {
   const ai = await joinedAiAuth()
-  const perform = (data: { action: string; args: object; on?: object }) => aiPerform(page, data, ai)
+  const perform = (data: { action: string; args: object; on?: object }) => aiWrite(page, data, ai)
   await openFirstBook(page)
   await page.bringToFront()
   await expect

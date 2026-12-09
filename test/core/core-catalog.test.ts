@@ -171,7 +171,7 @@ describe("機能台帳", () => {
 
   test("作った表は id で引け、ブックのデータの形を持つ", () => {
     const catalog = buildCoreCatalog(BUILTIN_PARTS)
-    expect(catalog.pageTypes.get("@matomezu/drawing:drawing")).toBe(pageTypeOf(DRAWING))
+    expect(catalog.pageTypes.get("@matomezu/flowchart:flowchart")).toBe(pageTypeOf(FLOWCHART))
     expect(catalog.items.get("nope")).toBeUndefined()
     expect(catalog.bookSchema.safeParse(SAMPLE_BOOKS[0]).success).toBe(true)
     expect(catalog.bookSchema.safeParse({ type: "nope", id: "x" }).success).toBe(false)
@@ -474,7 +474,7 @@ test("スクリーンの道具の組: 無い組は E093、置く道具を名指�
   const screen = BUILTIN_PARTS.screens.find(s => !s.stages)!
   const lost = { ...screen, id: "@ex/s:lost", tools: "@ex/s:none" }
   const placing = { ...screen, id: "@ex/s:placing", tools: "@matomezu/paper:paper" }
-  const loose = { ...screen, id: "@ex/s:loose", toolsOn: () => "none" }
+  const loose = { ...screen, id: "@ex/s:loose", tools: undefined, toolsOn: () => "none" }
   const birds = { ...screen, id: "@ex/s:birds", tools: "@matomezu/base:select-bird" }
   const parts = { ...BUILTIN_PARTS, screens: [...BUILTIN_PARTS.screens, lost, placing, loose, birds] } as never
   expect(checkCoreCatalog(parts).map(problemText)).toEqual([

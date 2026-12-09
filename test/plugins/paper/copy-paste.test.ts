@@ -102,14 +102,12 @@ test("入れ物を選んで貼ると、その入れ物の中に入る", () => {
   expect(shapeOf(page(store), made).parent).toBe(nest)
 })
 
-test("写せない形（データ）を含めば、写しにならず、貼るアクションも断る", () => {
+test("データの形（表はデータセットのページに持ち、指すだけ）は写せて、貼れる", () => {
   const store = newStore()
   const data = place(store, DATA, { at: { x: 0, y: 0 } })
-  const nest = place(store, NEST, { at: { x: 400, y: 0 }, w: 300, h: 200 })
-  expect(clipOf(CORE_CATALOG, page(store), [data])).toBe("uncopyable")
-  expect(clipOf(CORE_CATALOG, page(store), [nest])).not.toBe("uncopyable")
+  expect(clipOf(CORE_CATALOG, page(store), [data])).not.toBe("uncopyable")
   const raw = shapeOf(page(store), data).shape
-  expect(paste(store, { shapes: [{ ...raw, x: 0, y: 300 }], connectors: [] } as never).ok).toBe(false)
+  expect(paste(store, { shapes: [{ ...raw, x: 0, y: 300 }], connectors: [] } as never).ok).toBe(true)
 })
 
 test("使えないアイテム・壊れた形・形の外を指す線は断る。何も増えない", () => {
@@ -219,13 +217,13 @@ test("複製は、選んだ形を同じ親の中の少し右下に貼る。写�
   expect(frameClip(store)).toBeUndefined()
 })
 
-test("データを含む選びはコピーせず、トーストで知らせる。写しは置き換えない", () => {
+test("データを含む選びもコピーする（トーストは出さない）", () => {
   const store = ready()
   const data = place(store as never, DATA, { at: { x: 0, y: 0 } })
   store.actions.select("s1", [data])
   expect(command(store, "paper-copy")).toBe(true)
-  expect(frameClip(store)).toBeUndefined()
-  expect(toasts(store)).toBe(1)
+  expect(frameClip(store)).toBeDefined()
+  expect(toasts(store)).toBe(0)
 })
 
 test("写した入れ物を選んだまま貼ると、その中でなく隣に貼る（自分の中には入れない）", () => {
