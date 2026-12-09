@@ -16,6 +16,7 @@ import {
   outlineMinimapMark,
 } from "../../base"
 import { kit } from "./kit"
+import { fractionIn, pointsOnPaper } from "./rect"
 import { textFitSize } from "./text-fit"
 
 // slide に置ける形・slide の上で回せる形のケイパビリティ
@@ -159,7 +160,13 @@ export const CalloutProps = z.strictObject({
     .strictObject({ x: z.number().min(TAIL_MIN).max(TAIL_MAX), y: z.number().min(TAIL_MIN).max(TAIL_MAX) })
     .optional()
     .describe(
-      `The tail's tip, as a fraction of the frame (the body); outside the frame, as the tail points out of the body from its nearest side. Inside the frame, no tail. Without it, ${CALLOUT_TAIL.x}, ${CALLOUT_TAIL.y}`,
+      `The tail's tip, as a fraction of the frame (the body); outside the frame, as the tail points out of the body from its nearest side. Inside the frame, no tail. Without it, ${CALLOUT_TAIL.x}, ${CALLOUT_TAIL.y}. With tailFixed, moving, resizing or turning the body rewrites it so the tip stays at the same place on the paper (kept within ${TAIL_MIN} to ${TAIL_MAX})`,
+    ),
+  tailFixed: z
+    .boolean()
+    .optional()
+    .describe(
+      "Whether the tail's tip stays on the paper when the body moves. Without it, false: the tip moves with the body",
     ),
   ...FRAME,
 })
@@ -391,6 +398,53 @@ export function handlePointsOf(
 }
 export const movedHandleProps = (kind: string, points: readonly FractionPoint[]): Record<string, unknown> =>
   HANDLE_POINT_RULES[kind]?.moved(points) ?? {}
+
+// 紙の上の枠（左上・大きさ）と角度
+export interface PaperFrame {
+  rect: Rect
+  rotation: number
+}
+// 枠が変わったとき（動かす・大きさを変える・回す・字で大きさが変わる）に、同じ書き込みで直す項目の表（before・after は変わる前と後の項目）。
+// 吹き出しは、尻尾の先を紙に固定しているとき、先の紙の上の点を残す（書ける範囲に収める。同じ書き込みで先を書いたときは、書いたまま）
+type ReframeRule = (
+  before: Readonly<Record<string, unknown>>,
+  after: Readonly<Record<string, unknown>>,
+  from: PaperFrame,
+  to: PaperFrame,
+) => Record<string, unknown> | null
+const tailOf = (props: Readonly<Record<string, unknown>>): FractionPoint =>
+  (props.tail as FractionPoint | undefined) ?? CALLOUT_TAIL
+const REFRAME_RULES: Readonly<Record<string, ReframeRule>> = {
+  [CALLOUT.id]: (before, after, from, to) => {
+    if (after.tailFixed !== true) return null
+    const tail = tailOf(before)
+    if (tail.x !== tailOf(after).x || tail.y !== tailOf(after).y) return null
+    const [onPaper] = pointsOnPaper(from.rect, from.rotation, [tail])
+    if (!onPaper) return null
+    const tip = fractionIn(to.rect, to.rotation, onPaper)
+    return { tail: { x: keepTail(tip.x), y: keepTail(tip.y) } }
+  },
+}
+export const reframes = (kind: string): boolean => kind in REFRAME_RULES
+// 枠が from から to に変わり、項目が before から after に変わった kind の項目（直す物が無ければ after をそのまま返す）
+export function reframedProps(
+  kind: string,
+  before: Readonly<Record<string, unknown>>,
+  after: Readonly<Record<string, unknown>>,
+  from: PaperFrame,
+  to: PaperFrame,
+): Readonly<Record<string, unknown>> {
+  const rule = REFRAME_RULES[kind]
+  if (!rule || sameFrame(from, to)) return after
+  const changed = rule(before, after, from, to)
+  return changed ? { ...after, ...changed } : after
+}
+const sameFrame = (a: PaperFrame, b: PaperFrame) =>
+  a.rotation === b.rotation &&
+  a.rect.x === b.rect.x &&
+  a.rect.y === b.rect.y &&
+  a.rect.w === b.rect.w &&
+  a.rect.h === b.rect.h
 
 // 線（自由な線・直線）。線は角度を数字で入れ、ほかは「水平に戻す」
 export const isLineKind = (kind: string): boolean => kind === FREE_LINE.id || kind === STRAIGHT_LINE.id

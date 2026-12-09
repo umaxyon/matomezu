@@ -14,6 +14,7 @@ import {
   useSwatches,
 } from "../../../base/ui"
 import { SLIDE_SET } from "../commands"
+import { TAIL_PIN_ICON } from "../icons"
 import { kit } from "../kit"
 import {
   CALLOUT,
@@ -53,11 +54,12 @@ export type StyleField =
   | "box-outline-width"
   | "box-form"
   | "form"
+  | "tail-fixed"
 
 // 楕円と長方形
 const FIGURE_FIELDS: readonly StyleField[] = ["fill", "outline", "outline-width"]
 // 吹き出し（本体の外形の既定は角丸）
-const CALLOUT_FIELDS: readonly StyleField[] = ["text-color", "fill", "outline", "outline-width", "form"]
+const CALLOUT_FIELDS: readonly StyleField[] = ["text-color", "fill", "outline", "outline-width", "form", "tail-fixed"]
 // 文字枠（箱は項目 box の中）
 const TEXT_FIELDS: readonly StyleField[] = ["text-color", "box-fill", "box-outline", "box-outline-width", "box-form"]
 
@@ -262,6 +264,21 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
                 onClick={() => change({ endHead: str("endHead") === "arrow" ? null : "arrow" })}
               >
                 {t("Arrow")}
+              </button>
+            )
+          case "tail-fixed":
+            return (
+              <button
+                key={field}
+                type="button"
+                className={styles.button}
+                aria-label={t("Fix the callout's tail")}
+                title={t("Fix the callout's tail")}
+                aria-pressed={subject.props.tailFixed === true}
+                disabled={!set.enabled}
+                onClick={() => change({ tailFixed: subject.props.tailFixed === true ? null : true })}
+              >
+                {TAIL_PIN_ICON}
               </button>
             )
           default:
