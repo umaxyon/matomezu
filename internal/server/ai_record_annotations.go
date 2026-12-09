@@ -73,7 +73,7 @@ func (h *Hub) recordTitle(k storage.RecordKey) string {
 	if err != nil || r == nil {
 		return ""
 	}
-	rows, ok, err := h.engine.AIRows(k.Subject, []json.RawMessage{r.Body}, recordSource{h})
+	rows, ok, err := h.engine.AIRows(k.Subject, []json.RawMessage{r.Body}, hubSource{h})
 	if err != nil || !ok || len(rows) == 0 {
 		return ""
 	}

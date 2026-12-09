@@ -89,7 +89,7 @@ func (h *Hub) AIRecords(q RecordsQuery) (out json.RawMessage, refusal string, ok
 		if err != nil || r == nil {
 			return nil, "", false, err
 		}
-		fulls, err := h.engine.AIFulls(q.Kind, []json.RawMessage{r.Body}, recordSource{h})
+		fulls, err := h.engine.AIFulls(q.Kind, []json.RawMessage{r.Body}, hubSource{h})
 		if err != nil {
 			return nil, "", false, err
 		}
@@ -135,7 +135,7 @@ func (h *Hub) AIRecords(q RecordsQuery) (out json.RawMessage, refusal string, ok
 				found = append(found, id)
 			}
 		}
-		records, err = h.engine.AIFulls(q.Kind, records, recordSource{h})
+		records, err = h.engine.AIFulls(q.Kind, records, hubSource{h})
 		if err != nil {
 			return nil, "", false, err
 		}
@@ -279,7 +279,7 @@ func (h *Hub) AIRecords(q RecordsQuery) (out json.RawMessage, refusal string, ok
 	}
 	// 題が指す先のレコードを置き場所から引くので、エンジンを呼ぶ間は h.mu を持つ（行う間と同じ）
 	h.mu.Lock()
-	rows, shown, err := h.engine.AIRows(q.Kind, bodies, recordSource{h})
+	rows, shown, err := h.engine.AIRows(q.Kind, bodies, hubSource{h})
 	h.mu.Unlock()
 	if err != nil || !shown {
 		return nil, "", false, err
@@ -342,7 +342,7 @@ func (h *Hub) aiRecordsOfAll(kind string, where map[string]string, unlisted stri
 	if where == nil {
 		where = map[string]string{}
 	}
-	rows, hidden, known, err := h.engine.AIRecords(kind, bodies, where, unlisted, recordSource{h})
+	rows, hidden, known, err := h.engine.AIRecords(kind, bodies, where, unlisted, hubSource{h})
 	if err != nil || !known {
 		return nil, "", false, err
 	}

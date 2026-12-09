@@ -487,7 +487,7 @@ func userPayloadHead() string {
 
 // chosenAdminWorkroomHeld は、ワークルーム id が、このホストの利用者が選んだ管理者のワークルームか（管理者の印が指し、利用者が王冠で選んだ物。同じホストの管理者の AI 間メッセージに利用者の頼みの印を付けるかに使う）。h.mu を持って呼ぶ
 func (h *Hub) chosenAdminWorkroomHeld(id string) bool {
-	chosen, err := h.engine.IsChosenAdminWorkroom(id, recordSource{h})
+	chosen, err := h.engine.IsChosenAdminWorkroom(id, hubSource{h})
 	return err == nil && chosen
 }
 
