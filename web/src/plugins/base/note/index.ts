@@ -123,13 +123,6 @@ export const NOTE = kit.defineAnnotation({
   aiBrief: p => (p.images ? `[${p.images.length} image${p.images.length === 1 ? "" : "s"}] ${p.text}` : p.text),
   assetsOf: props => NoteSchema.parse(props).images ?? [],
   expiresAt: (p, setting) => noteExpiresAt(p, setting(NOTE_EXPIRY.id)),
-  // 送信トレイでは文を出し、取消で消し、押すとそばのスタンドで開く
-  listed: {
-    addedAt: (p: NoteProps) => p.addedAt,
-    text: (p: NoteProps) => p.text,
-    withdraw: { action: kit.name("note-remove"), args: id => ({ note: id }) },
-    open: kit.name("note-open"),
-  },
 })
 
 // id の伝言（無いか、伝言でなければ undefined）

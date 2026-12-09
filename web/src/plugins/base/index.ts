@@ -211,8 +211,6 @@ export type { QuickActions, QuickPerform } from "./note"
 
 import { AI_COLORS_CHECK, TRUNCATED_FIX_CHECK } from "./ai-look"
 import { ART_EDIT_DIALOG, ART_TOKENS } from "./art"
-// 拡張ポイントに書き足したフィールド listed の型（outbox/listed.ts の declare module）
-import type {} from "./outbox"
 import {
   AI_DRAWN_CHECK,
   AI_FIELDS_OUTLINE_CHECK,
