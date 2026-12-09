@@ -10,6 +10,29 @@ export const aiPerform = async (
 ): Promise<any> =>
   (await page.request.post("/api/ai/perform", { headers: headers ?? (await joinedAiAuth()), data: body })).json()
 
+// aiPerform の、宛先のページ（on.page）を AI の入口で読んでから、読んだ版を versions に添えて行う物（AI がページの文字を変えるときは版が要る）
+export const aiWrite = async (
+  page: Page,
+  body: { action: string; args: object; on?: object },
+  headers?: Record<string, string>,
+  // biome-ignore lint/suspicious/noExplicitAny: 答えの JSON を、テストごとの形で読む
+): Promise<any> => {
+  const auth = headers ?? (await joinedAiAuth())
+  const target = (body.on as { page?: string } | undefined)?.page
+  if (!target) return aiPerform(page, body, auth)
+  return aiPerform(
+    page,
+    { ...body, versions: { [target]: await pageVersion(page, target, auth) } } as typeof body,
+    auth,
+  )
+}
+
+// ページ id を AI の入口で読んだ版（headers を渡さなければ、参加が確定した AI として読む）
+export async function pageVersion(page: Page, id: string, headers?: Record<string, string>): Promise<number> {
+  const read = await page.request.get(`/api/ai/pages/${id}`, { headers: headers ?? (await joinedAiAuth()) })
+  return ((await read.json()) as { version: number }).version
+}
+
 // AI を 1 人参加させ、利用者として新しいワークルーム workroom に受け入れる。その参加者の id と、その AI として行うときのヘッダを返す
 export async function joinInNewWorkroom(
   page: Page,
