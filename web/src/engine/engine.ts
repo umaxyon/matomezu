@@ -88,15 +88,18 @@ import {
 
 ;(globalThis as { __matomezuModules?: unknown }).__matomezuModules = MODULES
 
-// ビルトインプラグインだけで組んだ物（組むのは重いので 1 度だけ。use が有効の設定の項目を読むのにも使う）
+// ビルトインプラグインだけで組んだ物（組むのは重いので 1 度だけ。use が有効の設定の項目を読むのにも、追加プラグインが無いときの組にも使う）
 const builtinAssembled = assemble(BUILTIN, [], BUILTIN_CONTROL_CENTER)
 let assembled = builtinAssembled
+// builtinAssembled の MCP 公開ツールの actions が返す物（追加プラグインが無いときに使い回す。作るのは要るときに 1 度）
+let builtinAi: ReturnType<typeof aiCatalog> | undefined
 
 // 追加プラグインを足して組み直す。新しい組で MCP 公開ツールの actions が返す物まで作り終えてから入れ替える（途中で投げれば、前の組のまま）。
 // 返すのは JSON: warnings は warning の 1 行ずつ（常駐がログに書く）、ai は新しい組の MCP 公開ツールの actions が返す物
 // settings（利用者の設定の JSON）を渡すと、利用者が有効にしていない追加プラグインは、名乗りと文言だけで組む（無効のプラグイン。disabledPluginsOf）。渡さなければ、全部有効で組む。
 // alsoOff（id の並びの JSON）は、それに加えて無効で組む物（常駐が決めた、依存先が足りない物）。
 // closures（追加プラグインの id から依存先の id の並びへの JSON。常駐が決める）の物は、ビルトインプラグインと依存先だけで組めるかを先に確かめる（undeclaredReferences）。
+// 常駐は、有効で組む物のうち、まだ確かめが通っていない物だけを渡す（無効の物は名乗りだけなので、確かめても必ず通る）。
 // 返す disabled は、無効で組んだプラグインの id
 function use(added: readonly Plugin[], settings?: string, alsoOff?: string, closures?: string): string {
   if (closures !== undefined) undeclaredReferences(added, JSON.parse(closures) as Record<string, string[]>)
@@ -115,8 +118,13 @@ function use(added: readonly Plugin[], settings?: string, alsoOff?: string, clos
     disabled = added.map(p => p.id).filter(id => off.has(id))
     used = added.map(p => (off.has(p.id) ? withoutParts(p) : p))
   }
-  const next = assemble(BUILTIN, used, BUILTIN_CONTROL_CENTER)
-  const ai = aiCatalog(next)
+  const next = used.length === 0 ? builtinAssembled : assemble(BUILTIN, used, BUILTIN_CONTROL_CENTER)
+  let ai: ReturnType<typeof aiCatalog>
+  if (next !== builtinAssembled) ai = aiCatalog(next)
+  else {
+    builtinAi ??= aiCatalog(builtinAssembled)
+    ai = builtinAi
+  }
   assembled = next
   lastAdded = added
   return JSON.stringify({
@@ -128,7 +136,7 @@ function use(added: readonly Plugin[], settings?: string, alsoOff?: string, clos
 }
 
 // 追加プラグイン id ごとに、ビルトインプラグインと依存先 closures[id] だけで（どれも有効で）組む。組めなければ、依存先に書いていないほかの追加プラグインの
-// 定義を名指しているので、E326 を投げる（組めない訳を添える）。有効・無効にかかわらず確かめる（有効にしたときに初めて組めない、にしない）
+// 定義を名指しているので、E326 を投げる（組めない訳を添える。常駐は params の plugin で、組めない物を見分ける）
 function undeclaredReferences(added: readonly Plugin[], closures: Record<string, string[]>) {
   const byId = new Map(added.map(p => [p.id, p]))
   for (const [id, deps] of Object.entries(closures)) {

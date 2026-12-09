@@ -270,15 +270,16 @@ export function causedText(p: Problem, cause: unknown): string {
   return `${problemText(p)}\n${why}`
 }
 
-// 投げる error。code で見分け、details は束ねた error（定義の組の食い違いの一覧など）
+// 投げる error。code で見分け、params はその文の差し込み（常駐が、E326 の plugin などを読む）、details は束ねた error（定義の組の食い違いの一覧など）
 export interface MatomezuError extends Error {
   code: ErrorCode
+  params: Problem["params"]
   details: readonly Problem[]
 }
 
 export function matomezuError(p: Problem, details: readonly Problem[] = []): MatomezuError {
   const lines = [problemText(p), ...details.map(d => `  ${problemText(d)}`)]
-  return Object.assign(new Error(lines.join("\n")), { name: "MatomezuError", code: p.code, details })
+  return Object.assign(new Error(lines.join("\n")), { name: "MatomezuError", code: p.code, params: p.params, details })
 }
 
 // その場で投げる

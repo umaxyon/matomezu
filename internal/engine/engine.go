@@ -11,6 +11,7 @@ import (
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"sync"
@@ -131,9 +132,11 @@ type Engine struct {
 	enabled       func() string
 	disabled      []string
 	warned        []string // 定義の warning のあるプラグイン（今の組の物）
-	aiCatalog     json.RawMessage
-	modules       plugin.Modules
-	warnings      []string
+	// 依存先だけで組めると確かめが通った物の鍵（closureKey）。同じコードの組は、UseFor のたびに確かめ直さない
+	checkedClosures map[string]bool
+	aiCatalog       json.RawMessage
+	modules         plugin.Modules
+	warnings        []string
 }
 
 // New はホストのエンジン（engine.js）を読み込む
@@ -371,7 +374,8 @@ func (e *Engine) Modules() plugin.Modules {
 
 // UseFor は追加プラグインを動かして受け取り、ビルトインプラグインに足して組み直す。返すのはプラグインの id（bundles の順）。
 // settings（利用者の設定の JSON）を渡すと、利用者が有効にしていない追加プラグインと alsoOff の物（依存先が足りない物）は、コードを動かさず id だけで組む（無効のプラグイン。Disabled が id を返す）。nil なら全部有効。
-// closures（追加プラグインの id から依存先の id。plugin.Closures）を渡すと、その物をビルトインプラグインと依存先だけで組めるかを先に確かめ、組めなければ E326（依存先に書いていない追加プラグインを名指している）。
+// closures（追加プラグインの id から依存先の id。plugin.Closures）を渡すと、そのうち有効で組む物を、ビルトインプラグインと依存先だけで組めるかを先に確かめ、組めなければ *UndeclaredError（E326。依存先に書いていない追加プラグインを名指している）。
+// 無効で組む物は名乗りだけなので確かめない。確かめが通った物は覚えておき、同じコードの組なら次から確かめない。
 // 動かせない・default でプラグインを出していない・manifest と id が違う・台帳アセンブルで食い違うなら error で、前の組のまま
 func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage, alsoOff []string, closures map[string][]string) (ids []string, err error) {
 	defer e.lock(&err)()
@@ -379,6 +383,7 @@ func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage, also
 	if err != nil {
 		return nil, err
 	}
+	toCheck := e.closuresToCheck(bundles, off, closures)
 	plugins := make([]any, 0, len(bundles))
 	for _, b := range bundles {
 		// 無効の物は、入口のコードを動かさない（ビルトインと同じ VM なので、動かせば無効の間も共通の物を書き換えられる）。名乗りは manifest から画面と常駐が出す
@@ -424,7 +429,7 @@ func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage, also
 		args = append(args, goja.Undefined(), goja.Undefined())
 	}
 	if closures != nil {
-		c, err := json.Marshal(closures)
+		c, err := json.Marshal(toCheck)
 		if err != nil {
 			return nil, err
 		}
@@ -432,8 +437,14 @@ func (e *Engine) UseFor(bundles []*plugin.Bundle, settings json.RawMessage, also
 	}
 	res, err := e.use(goja.Undefined(), args...)
 	if err != nil {
-		return nil, fmt.Errorf("plugins: %w", err)
+		err = fmt.Errorf("plugins: %w", err)
+		if id := undeclaredPlugin(err); id != "" {
+			return nil, &UndeclaredError{Plugin: id, err: err}
+		}
+		e.noteChecked(bundles, toCheck) // E326 でなければ、確かめはどれも通っている
+		return nil, err
 	}
+	e.noteChecked(bundles, toCheck)
 	var used struct {
 		Warnings []string        `json:"warnings"`
 		AI       json.RawMessage `json:"ai"`
@@ -553,4 +564,72 @@ func randomUUID() string {
 	b[6] = b[6]&0x0f | 0x40
 	b[8] = b[8]&0x3f | 0x80
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+}
+
+// UndeclaredError は、UseFor で、追加プラグイン Plugin がビルトインプラグインと依存先だけでは組めなかった（E326。依存先に書いていない追加プラグインの定義を名指している）。
+// 文は、ほかの組めない訳と同じく、engine.js が投げた物のまま
+type UndeclaredError struct {
+	Plugin string
+	err    error
+}
+
+func (u *UndeclaredError) Error() string { return u.err.Error() }
+func (u *UndeclaredError) Unwrap() error { return u.err }
+
+// undeclaredPlugin は、engine.js が投げた物が E326 なら、その追加プラグインの id（違えば空）
+func undeclaredPlugin(err error) string {
+	var ex *goja.Exception
+	if !errors.As(err, &ex) {
+		return ""
+	}
+	obj, ok := ex.Value().(*goja.Object)
+	if !ok || obj.Get("code") == nil || obj.Get("code").String() != "E326" {
+		return ""
+	}
+	params, ok := obj.Get("params").(*goja.Object)
+	if !ok || params.Get("plugin") == nil {
+		return ""
+	}
+	return params.Get("plugin").String()
+}
+
+// closuresToCheck は、closures のうち、確かめる物（有効で組む物で、同じコードの組で確かめが通っていない物）。closures が nil なら nil。e.mu を持って呼ぶ
+func (e *Engine) closuresToCheck(bundles []*plugin.Bundle, off []string, closures map[string][]string) map[string][]string {
+	if closures == nil {
+		return nil
+	}
+	toCheck := map[string][]string{}
+	for id, deps := range closures {
+		if slices.Contains(off, id) || e.checkedClosures[closureKey(bundles, id, deps)] {
+			continue
+		}
+		toCheck[id] = deps
+	}
+	return toCheck
+}
+
+// noteChecked は、checked の物を、確かめが通った物として覚える（e.mu を持って呼ぶ）
+func (e *Engine) noteChecked(bundles []*plugin.Bundle, checked map[string][]string) {
+	for id, deps := range checked {
+		if e.checkedClosures == nil {
+			e.checkedClosures = map[string]bool{}
+		}
+		e.checkedClosures[closureKey(bundles, id, deps)] = true
+	}
+}
+
+// closureKey は、追加プラグイン id を依存先 deps だけで組む確かめの鍵（id と依存先の並びと、それぞれの入口のコードのハッシュ）
+func closureKey(bundles []*plugin.Bundle, id string, deps []string) string {
+	h := sha256.New()
+	for _, x := range append([]string{id}, deps...) {
+		h.Write([]byte(x))
+		h.Write([]byte{0})
+		code := ""
+		if i := slices.IndexFunc(bundles, func(b *plugin.Bundle) bool { return b.Manifest.ID == x }); i >= 0 {
+			code = bundles[i].Engine
+		}
+		sum := sha256.Sum256([]byte(code))
+		h.Write(sum[:])
+	}
+	return hex.EncodeToString(h.Sum(nil))
 }
