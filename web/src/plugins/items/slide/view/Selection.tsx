@@ -37,6 +37,7 @@ export interface SelectedItem {
 
 const CORNERS = GRIPS.filter(g => g.at[0] !== 50 && g.at[1] !== 50)
 const SIDES = GRIPS.filter(g => g.at[1] === 50)
+const TOP_BOTTOM = GRIPS.filter(g => g.at[0] === 50)
 
 // 大きさを変えられる向き stretch で出すつまみ（幅だけなら左右の辺、比を保つなら角だけ）。拡大率を持つ形は、角も出す
 const gripsFor = (stretch: Stretch | typeof STRETCH_BOTH, scaled: boolean) =>
@@ -60,8 +61,8 @@ export function Selection({ item, hidden }: { item: SelectedItem; hidden: boolea
           }}
         >
           {/* 点で形を変える物（線）は、枠のつまみを出さない */}
-          {rule.grips === "frame" &&
-            gripsFor(item.stretch, item.scaled).map(g => (
+          {rule.grips !== "none" &&
+            (rule.grips === "height" ? TOP_BOTTOM : gripsFor(item.stretch, item.scaled)).map(g => (
               <div
                 key={g.id}
                 className={styles.grip}
@@ -70,7 +71,7 @@ export function Selection({ item, hidden }: { item: SelectedItem; hidden: boolea
                 style={{ left: `${g.at[0]}%`, top: `${g.at[1]}%` }}
               />
             ))}
-          {item.rotates && (
+          {item.rotates && rule.turnGrip && (
             <div className={styles.rotate} data-rotate title={t("Rotate")}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M19 12a7 7 0 1 1-2.1-5M19 4v4h-4" />

@@ -149,8 +149,9 @@ test("slide のアクション（attach.slides）は、slide を持つタイプ�
   expect(attachedTo(place, noSlide)).toBe(false)
 })
 
-test("吹き出しは、文字枠を置けるページのタイプのどれにも置ける", () => {
+test("吹き出しと矢印は、文字枠を置けるページのタイプのどれにも置ける", () => {
   const CALLOUT = "@matomezu/slide:slide-callout"
+  const ARROW = "@matomezu/slide:slide-block-arrow"
   const types = [
     "@matomezu/slide-page:slide",
     "@matomezu/drawing:drawing",
@@ -160,6 +161,11 @@ test("吹き出しは、文字枠を置けるページのタイプのどれに�
   ]
   for (const type of types) {
     const placeable = placeableOf(pageTypeOf(type as never))
-    expect([type, placeable.includes(TEXT), placeable.includes(CALLOUT)]).toEqual([type, true, true])
+    expect([type, placeable.includes(TEXT), placeable.includes(CALLOUT), placeable.includes(ARROW)]).toEqual([
+      type,
+      true,
+      true,
+      true,
+    ])
   }
 })

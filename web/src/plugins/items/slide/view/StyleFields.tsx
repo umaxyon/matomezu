@@ -13,10 +13,12 @@ import {
   usePageTheme,
   useSwatches,
 } from "../../../base/ui"
+import { ARROW_HEADS } from "../block-arrow"
 import { SLIDE_SET } from "../commands"
 import { TAIL_PIN_ICON } from "../icons"
 import { kit } from "../kit"
 import {
+  BLOCK_ARROW,
   CALLOUT,
   changedBox,
   ELLIPSE,
@@ -55,6 +57,7 @@ export type StyleField =
   | "box-form"
   | "form"
   | "tail-fixed"
+  | "arrow-heads"
 
 // 楕円と長方形
 const FIGURE_FIELDS: readonly StyleField[] = ["fill", "outline", "outline-width"]
@@ -63,14 +66,19 @@ const CALLOUT_FIELDS: readonly StyleField[] = ["text-color", "fill", "outline", 
 // 文字枠（箱は項目 box の中）
 const TEXT_FIELDS: readonly StyleField[] = ["text-color", "box-fill", "box-outline", "box-outline-width", "box-form"]
 
-export function fieldsOf(item: string): readonly StyleField[] {
-  if (item === TEXT_FRAME.id) return TEXT_FIELDS
-  if (item === CALLOUT.id) return CALLOUT_FIELDS
-  if (item === FREE_LINE.id) return ["color", "width", "dashed"]
-  if (item === STRAIGHT_LINE.id) return ["color", "width", "dashed", "arrow"]
-  if (item === ELLIPSE.id || item === RECTANGLE.id) return FIGURE_FIELDS
-  return []
+// 矢印（色は吹き出しの本体と同じ）
+const BLOCK_ARROW_FIELDS: readonly StyleField[] = ["text-color", "fill", "outline", "outline-width", "arrow-heads"]
+const FIELDS: Readonly<Record<string, readonly StyleField[]>> = {
+  [TEXT_FRAME.id]: TEXT_FIELDS,
+  [CALLOUT.id]: CALLOUT_FIELDS,
+  [FREE_LINE.id]: ["color", "width", "dashed"],
+  [STRAIGHT_LINE.id]: ["color", "width", "dashed", "arrow"],
+  [ELLIPSE.id]: FIGURE_FIELDS,
+  [RECTANGLE.id]: FIGURE_FIELDS,
+  [BLOCK_ARROW.id]: BLOCK_ARROW_FIELDS,
 }
+
+export const fieldsOf = (item: string): readonly StyleField[] => FIELDS[item] ?? []
 
 // 選んだ物の全部に効く入力Form（種類が混ざれば、どの種類にもある物だけ）
 export function commonFields(items: readonly string[]): readonly StyleField[] {
@@ -253,6 +261,25 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
                 {t("Arrow")}
               </button>
             )
+          case "arrow-heads":
+            return (
+              <span key={field} className={styles.field} title={t("Arrowheads")}>
+                {ARROW_HEADS.map(heads => (
+                  <button
+                    key={heads}
+                    type="button"
+                    className={styles.button}
+                    aria-label={t(HEADS_TITLES[heads])}
+                    title={t(HEADS_TITLES[heads])}
+                    aria-pressed={(str("heads") ?? "tip") === heads}
+                    disabled={!set.enabled}
+                    onClick={() => change({ heads: heads === "tip" ? null : heads })}
+                  >
+                    {HEADS_MARKS[heads]}
+                  </button>
+                ))}
+              </span>
+            )
           case "tail-fixed":
             return (
               <button
@@ -277,6 +304,14 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
 }
 
 type TextBoxForm = (typeof TEXT_BOX_FORMS)[number]
+
+// 矢じりの切り替えの名前と、ボタンの印
+const HEADS_TITLES = {
+  tip: "Arrowhead at the tip",
+  base: "Arrowhead at the base",
+  both: "Arrowheads at both ends",
+} as const
+const HEADS_MARKS = { tip: "→", base: "←", both: "↔" } as const
 
 // 箱の外形の名前と、ボタンの絵（base の外形の表で描く）
 const FORM_TITLES = { rect: "Rectangle", rounded: "Rounded" } as const

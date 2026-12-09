@@ -83,7 +83,17 @@ import {
   squaredEnd,
 } from "../rect"
 import { ADDED_EDIT, SLIDE_CONTEXT, SLIDE_ITEM_CONTEXT, SLIDE_KEY_SCOPE, TEXT_EDIT } from "../scope"
-import { FREE_LINE, KEEP_FRAME, movedHandleProps, STRAIGHT_LINE, squarable, TEXT_FRAME, writesText } from "../slide"
+import {
+  FREE_LINE,
+  KEEP_FRAME,
+  movedHandleProps,
+  NOT_PLACED_ALONG,
+  placedAlong,
+  STRAIGHT_LINE,
+  squarable,
+  TEXT_FRAME,
+  writesText,
+} from "../slide"
 import { useSlideItemView } from "./item-view"
 import { GRIPS, GroupSelection, type SelectedItem, Selection } from "./Selection"
 import { SlideItem } from "./SlideItem"
@@ -435,7 +445,7 @@ function SlidePageView({
   )
 }
 
-// なぞっている途中の見え方: 文字枠は点線の四角、直線は線、自由な線はなぞった跡、ほかは置いたときと同じ見た目
+// なぞっている途中の見え方: 文字枠は点線の四角、直線は線、自由な線はなぞった跡、矢印は引いた向き、ほかは置いたときと同じ見た目
 function Ghost({ ghost, zoom }: { ghost: { item: ItemId; points: readonly Point[] }; zoom: number }) {
   const { item, points } = ghost
   const { View, tokens } = useSlideItemView(item)
@@ -449,6 +459,28 @@ function Ghost({ ghost, zoom }: { ghost: { item: ItemId; points: readonly Point[
       <svg className={styles.ghost} aria-hidden="true" data-ghost>
         <polyline points={at.map(p => `${p.x},${p.y}`).join(" ")} {...stroke} />
       </svg>
+    )
+  }
+  // 根元から先へ引いて置くアイテム（矢印）は、置いたときと同じく引いた向きに回して描く
+  const along = placedAlong(item, a, b, true, 0)
+  if (along !== NOT_PLACED_ALONG && View) {
+    const { rect } = along
+    return (
+      <div
+        style={{
+          position: "absolute",
+          left: rect.x,
+          top: rect.y,
+          width: rect.w,
+          height: rect.h,
+          transform: `rotate(${along.rotation}deg)`,
+          pointerEvents: "none",
+          ...tokens,
+        }}
+        data-ghost
+      >
+        <View id="" props={{ text: "" }} content={{}} zoom={zoom} hasChildren={false} size={{ w: rect.w, h: rect.h }} />
+      </div>
     )
   }
   const x = Math.min(a.x, b.x)

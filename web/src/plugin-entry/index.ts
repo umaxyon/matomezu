@@ -210,6 +210,7 @@ export {
   itemPropsArgsShape,
   itemSize,
   itemsSearch,
+  joinedRich,
   keepApart,
   type LaidBlock,
   LEN,

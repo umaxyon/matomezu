@@ -6,9 +6,11 @@ import type { z } from "zod"
 import type { Point } from "../../../plugin-api"
 import type { ItemViewProps } from "../../../plugin-api/ui"
 import { colorPaint, themeVar } from "../../base"
-import { OutlineShape, RichText } from "../../base/ui"
+import { OneLineText, OutlineShape, RichText } from "../../base/ui"
+import { arrowFontSize, arrowOutline, arrowTextArea } from "./block-arrow"
 import { calloutTail } from "./callout-tail"
 import {
+  type BlockArrowProps,
   CALLOUT_TAIL,
   type CalloutProps,
   calloutLook,
@@ -270,5 +272,38 @@ export function RectangleView({ props, size }: ItemViewProps<z.output<typeof Fig
         {...look}
       />
     </FigureSvg>
+  )
+}
+
+// 矢印: 外形を塗りと枠で描き、字は胴の中に 1 行（入らない所は …）
+export function BlockArrowView({ props, size }: ItemViewProps<z.output<typeof BlockArrowProps>>) {
+  const { inset, ...look } = figurePaint(props)
+  const area = arrowTextArea(size, props.heads)
+  const fontSize = arrowFontSize(size.h)
+  return (
+    <>
+      <FigureSvg size={size}>
+        <g {...look}>
+          <OutlineShape outline={arrowOutline(size, props.heads, Math.min(inset, size.h / 4))} />
+        </g>
+      </FigureSvg>
+      <OneLineText
+        as="div"
+        marks="rich"
+        text={props.text}
+        className={face.face}
+        style={{
+          position: "absolute",
+          left: area.x,
+          top: area.y,
+          width: area.w,
+          height: area.h,
+          lineHeight: `${area.h}px`,
+          fontSize,
+          textAlign: "center",
+          color: paint(props.color),
+        }}
+      />
+    </>
   )
 }
