@@ -1,8 +1,8 @@
 // ストーリーの地図で選んだ物の枠（ストーリーの地図の右）。
-// ストーリーなら: 番号・様子（開始前・進行中・終了）と［終了させる］か［再開］・名前・期限・本文・進捗（レーンごとの枚数の円グラフと、完了の数）・［ボード表示］・消す（ごみ箱のアイコン）。
-// 未登録のストーリーカードなら: 名前・期限・本文・消す。
+// ストーリーなら: 上の帯に番号・期限・様子（開始前・進行中・終了）と［終了させる］か［再開］、その下に見出しの名前・本文・進捗（レーンごとの枚数の円グラフと、完了の数）・［ボード表示］・消す（ごみ箱のアイコン）。
+// 未登録のストーリーカードなら: 上の帯に期限、その下に名前・本文・消す。
 // 本文の見出しの右に、ストーリープロンプトのボタン（ダイアログで書く。利用者だけ。未登録のストーリーカードには出さない）。
-// 期限は、名前の横のカレンダーで選び、選んだ日を右に出す（選んだときに直す。消すのはカレンダーの側で）。
+// 期限は、「期限」の横のカレンダーで選び、選んだ日を右に出す（選んだときに直す。消すのはカレンダーの側で）。
 // ほかの入力Formは、離れたときに変わっていれば、ストーリーならその入力Formだけを直すアクションを、未登録のストーリーカードならその値でストーリーを足すアクションを 1 回行う（名前を空にして離れたら、元の名前に戻す）。
 // 入力している入力Formは、ほかで同じストーリーが直されても書き換えない（離れたときに、その入力Formの今の値を入れ直す）。断られたら枠の中に出す
 // ストーリーなら、枠にアンカーを付ける（鳥の道具の伝言はストーリーに付く。カードとは別の id: storySideIdOf）
@@ -130,16 +130,26 @@ export function StorySide({
     >
       <div className={styles.sideHead}>
         <span className={styles.sideLabel}>{story ? storyLabel(project.storyPrefix, story.number) : null}</span>
-        {story ? (
-          <StoryStateHead
-            project={project}
-            story={story}
-            tickets={tickets}
-            canSwitch={canSwitch}
-            switchHidden={!canSwitch && switching.hidden === true}
-            check={done}
+        <span className={styles.sideHeadEnd}>
+          <DueField
+            value={draft.due}
+            disabled={!canEdit}
+            onPick={due => {
+              setDraft(d => ({ ...d, due }))
+              leave("due", due)
+            }}
           />
-        ) : null}
+          {story ? (
+            <StoryStateHead
+              project={project}
+              story={story}
+              tickets={tickets}
+              canSwitch={canSwitch}
+              switchHidden={!canSwitch && switching.hidden === true}
+              check={done}
+            />
+          ) : null}
+        </span>
       </div>
       <StoryNameField
         // 未登録のストーリーカードを移るたびに、初めから入力Form で出し直す
@@ -150,14 +160,6 @@ export function StorySide({
         onFocus={() => setEditing("name")}
         onBlur={() => leave("name")}
         onChange={name => setDraft(d => ({ ...d, name }))}
-      />
-      <DueField
-        value={draft.due}
-        disabled={!canEdit}
-        onPick={due => {
-          setDraft(d => ({ ...d, due }))
-          leave("due", due)
-        }}
       />
       <StoryBody
         of={story?.id ?? NO_STORY}
@@ -195,7 +197,7 @@ export function StorySide({
   )
 }
 
-// 期限: 名前の横のカレンダーのボタンで、ブラウザの日付の選びを開き、選んだ日を右に出す（日付の入力Formは見せない）
+// 期限（枠の上の帯の、様子のラベルの左）: 名前の横のカレンダーのボタンで、ブラウザの日付の選びを開き、選んだ日を右に出す（日付の入力Formは見せない）
 function DueField({ value, disabled, onPick }: { value: string; disabled: boolean; onPick: (due: string) => void }) {
   const t = useMessages(kit)
   const input = useRef<HTMLInputElement>(null)

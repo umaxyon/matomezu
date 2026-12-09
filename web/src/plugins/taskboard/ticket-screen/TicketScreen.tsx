@@ -31,6 +31,7 @@ import { useWorkingOn } from "../current-ticket/useCurrentTickets"
 import { BodyIcon } from "../icons"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
+import { SectionHead } from "../SectionHead"
 import { STORY } from "../story"
 import { storiesOf } from "../story/shown"
 import { PRIORITIES, TICKET, type Ticket, VOLUMES } from "../ticket"
@@ -216,7 +217,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
                 onChange={volume => edit({ volume })}
               />
             </div>
-            <div className={styles.sectionHead}>{t("Knowledge")}</div>
+            <SectionHead>{t("Knowledge")}</SectionHead>
             <div className={styles.knowledge}>
               <button
                 type="button"
@@ -248,7 +249,7 @@ function TicketBody({ ticket }: { ticket: Ticket }) {
                 <span className={styles.itemName}>{t("Work book")}</span>
               </button>
             </div>
-            <div className={styles.sectionHead}>{t("History")}</div>
+            <SectionHead>{t("History")}</SectionHead>
             <div className={styles.historyScroll}>
               <TicketHistoryTimeline
                 ticket={id}

@@ -248,7 +248,7 @@ test("右の枠: 期限はカレンダーで選んで右に日付を出し、境
   expect((await side.boundingBox())!.width).toBeCloseTo(before.width + 60, -1)
 })
 
-test("右の枠: ストーリー名はそのままの文字のラベルで、鉛筆を押すと入力Form になり、Enter か離れると直してラベルに戻る。Esc では何もしない", async ({
+test("右の枠: ストーリー名はそのままの文字の見出しで、鉛筆を押すと入力Form になり、Enter か離れると直して見出しに戻る。Esc では何もしない", async ({
   page,
 }) => {
   const { project, board } = await ready(page)
@@ -257,10 +257,10 @@ test("右の枠: ストーリー名はそのままの文字のラベルで、鉛
   await board.locator(`[data-story-card="${story.id}"]`).click()
   const side = board.getByRole("complementary", { name: "ストーリー" })
   const nameOf = async () => (await storedRecords<Story>(page.request, STORY)).find(s => s.id === story.id)?.name
-  await expect(side.getByText("**名前**")).toBeVisible()
+  await expect(side.getByRole("heading", { name: "**名前**" })).toBeVisible()
   await expect(side.getByRole("textbox", { name: "ストーリー名" })).toHaveCount(0)
 
-  // Enter で直してラベルに戻る
+  // Enter で直して見出しに戻る
   await side.getByRole("button", { name: "名前を編集" }).click()
   const input = side.getByLabel("ストーリー名")
   await expect(input).toBeFocused()
@@ -280,7 +280,7 @@ test("右の枠: ストーリー名はそのままの文字のラベルで、鉛
   await expect.poll(nameOf).toBe("サインイン")
 })
 
-test("右の枠: 本文は Markdown として描いたラベルで、鉛筆を押すと原文の入力Form になり、離れると直してラベルに戻る", async ({
+test("右の枠: 本文は小見出しの下に Markdown として描き、鉛筆を押すと原文の入力Form になり、離れると直してラベルに戻る", async ({
   page,
 }) => {
   const { project, board } = await ready(page)
