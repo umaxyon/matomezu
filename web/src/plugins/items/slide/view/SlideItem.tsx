@@ -8,6 +8,7 @@ import {
   RichInput,
   type RichInputHandle,
   type SearchLit,
+  Stand,
   useAnchorRef,
   useEndWhenBlocked,
 } from "../../../base/ui"
@@ -155,7 +156,9 @@ function TextEditor({
   return (
     <>
       {look.box && <TextBoxShape look={{ ...look, box: look.box }} size={fit} {...(tail ? { tail } : {})} />}
-      <RichBar target={editor} className={styles.editorBar} />
+      <Stand anchor={shape.id} side="above">
+        <RichBar target={editor} />
+      </Stand>
       <RichInput
         marks="rich-heads"
         ref={editor}
@@ -201,7 +204,9 @@ function OneLineTextEditor({
   const editor = useRef<RichInputHandle>(null)
   return (
     <>
-      <RichBar target={editor} className={styles.editorBar} />
+      <Stand anchor={shape.id} side="above">
+        <RichBar target={editor} />
+      </Stand>
       <RichInput
         marks="rich"
         ref={editor}

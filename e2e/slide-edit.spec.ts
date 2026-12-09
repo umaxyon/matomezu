@@ -214,7 +214,7 @@ test.describe("線の端点", () => {
 })
 
 const leftOf = async (page: Page, id: string) => (await page.locator(`[data-item="${id}"]`).boundingBox())!.x
-test("複数を選んだバーの「揃える」から左揃えを押すと全部の左がそろい（元に戻すは 1 回）、等間隔は 3 つ以上で押せ、揃える先を紙にすると紙に揃う", async ({
+test("複数を選んだバーは全体の右の端にそろえて立ち、「揃える」から左揃えを押すと全部の左がそろい（元に戻すは 1 回）、等間隔は 3 つ以上で押せ、揃える先を紙にすると紙に揃う", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -226,6 +226,10 @@ test("複数を選んだバーの「揃える」から左揃えを押すと全�
   await page.mouse.move(to.x, to.y, { steps: 6 })
   await page.mouse.up()
   const bar = page.locator("[data-bar]")
+  // バーは、選んだ物の全体の右の端にそろえて立つ
+  const last = (await page.locator('[data-item="e3"]').boundingBox())!
+  const b = (await bar.boundingBox())!
+  expect(Math.abs(b.x + b.width - (last.x + last.width))).toBeLessThan(3)
   await bar.getByRole("button", { name: "揃える" }).click()
   await expect(page.getByRole("menuitem", { name: "横に等間隔" })).toBeEnabled()
   await page.getByRole("menuitem", { name: "左揃え" }).click()
