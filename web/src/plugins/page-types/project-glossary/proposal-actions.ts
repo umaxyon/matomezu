@@ -1,10 +1,11 @@
 // 用語提案のアクション: 出す term-propose（ワークルームの AI だけ。書庫が対象）、採用 term-adopt と、残りの語の全部の採用 term-adopt-all（利用者だけ。用語集のページも書くので書庫が対象）、
-// 断る term-decline（利用者だけ）、取り下げ term-withdraw（出したワークルームの AI だけ）。
+// 断る term-decline（利用者だけ）、取り下げ term-withdraw（出したワークルームの AI だけ）、利用者がプロジェクトの用語提案を開いた事を記す term-proposals-opened（利用者の画面だけ）。
 // 最後の語が決まった書き込みで、レコードを消し、出したワークルームの AI に全部の結果を 1 通で知らせる（ワークルームが無いか、AI が居なければ送らない）。
+// 出すたびに用語提案郵便を 1 通足し、レコードを消す書き込みで、その郵便の様子を決まった・取り下げにする（mailEnded）。
 // 採用は提案を消し、元に戻しても提案は戻らないので、画面の履歴に入れない
 import { z } from "zod"
 import { type ActionContext, type Declined, idInText, idRef, NO_WORKROOM, workroomOfActor } from "../../../plugin-api"
-import { MAIL, MAIL_SENDER_SUBJECTS, mailAdded, mailNumbered } from "../../base"
+import { MAIL, MAIL_SENDER_SUBJECTS, type Mail, mailAdded, mailNumbered } from "../../base"
 import { bannedOf, glossaryIn, MEANING_FORM, termsOf } from "./glossary"
 import { kit } from "./kit"
 import { plainWord } from "./match"
@@ -27,7 +28,14 @@ import {
   waitingItems,
   wordOf,
 } from "./proposal"
-import { MAIL_WORDS_MAX, TERM_PROPOSAL_MAIL } from "./proposal-mail"
+import {
+  MAIL_WORDS_MAX,
+  TERM_PROPOSAL_MAIL,
+  type TermProposalMailProps,
+  type TermProposalMailStateValue,
+  termProposalMailOf,
+  unopenedMailsOf,
+} from "./proposal-mail"
 import { bannedWritten, termRemoved, termWritten } from "./rows"
 
 // 1 回に出せる語の数
@@ -107,9 +115,6 @@ function workNameIn(ctx: ActionContext, work: { subject: string; id: string } | 
     : ctx.catalog.subjects.get(TICKET_SUBJECT)?.workRecordName?.(found, { record, find })
 }
 
-// 確認待ちの語がもう在り、郵便を足さない
-const NO_MAIL = "no-mail"
-
 export const TERM_PROPOSE = kit.defineAction({
   id: "term-propose",
   title: "propose glossary terms",
@@ -163,21 +168,24 @@ export const TERM_PROPOSE = kit.defineAction({
       at: ctx.now,
       items,
     }
-    const mail =
-      before.length > 0
-        ? NO_MAIL
-        : mailAdded(mailNumbered(ctx), {
-            mail: TERM_PROPOSAL_MAIL.id,
-            from: room.name,
-            sentAt: ctx.now,
-            props: { project: args.project, count: items.length, words: items.slice(0, MAIL_WORDS_MAX).map(wordOf) },
-          })
-    if (mail !== NO_MAIL && "declined" in mail) return mail
+    const mail = mailAdded(mailNumbered(ctx), {
+      mail: TERM_PROPOSAL_MAIL.id,
+      from: room.name,
+      sentAt: ctx.now,
+      props: {
+        project: args.project,
+        proposal: proposal.id,
+        state: "not-opened",
+        count: items.length,
+        words: items.slice(0, MAIL_WORDS_MAX).map(wordOf),
+      } satisfies TermProposalMailProps,
+    })
+    if ("declined" in mail) return mail
     return {
       next: library,
       others: [
         { subject: TERM_PROPOSAL.id, id: proposal.id, record: proposal },
-        ...(mail === NO_MAIL ? [] : [{ subject: MAIL.id, id: mail.next.id, record: mail.next }]),
+        { subject: MAIL.id, id: mail.next.id, record: mail.next },
       ],
       result: { proposal: proposal.id, items: items.map(hitsAnswer) },
     }
@@ -189,6 +197,19 @@ function settled(proposal: TermProposal, item: string, outcome: NonNullable<Prop
   const items = proposal.items.map(i => (i.id === item ? { ...i, outcome } : i))
   const next: TermProposal = { ...proposal, items }
   return { next, done: !items.some(waiting) }
+}
+
+// 提案 proposal を消す書き込みで書く、その用語提案郵便の様子: 残った語（決まった語）が無ければ取り下げ、あれば決まった。郵便がもう無ければ書かない。
+// 郵便は、書庫が対象のアクションは readsSubjects で、提案が対象のアクションは reads で読む
+function mailEnded(ctx: ActionContext, proposal: TermProposal) {
+  const state: TermProposalMailStateValue = proposal.items.length > 0 ? "decided" : "withdrawn"
+  const mails = (ctx.find?.(MAIL.id, []) ?? Object.values(ctx.records?.[MAIL.id] ?? {})) as readonly Mail[]
+  return mails.flatMap(m => {
+    const p = m.mail === TERM_PROPOSAL_MAIL.id ? termProposalMailOf(m.props) : undefined
+    return p?.proposal === proposal.id
+      ? [{ subject: MAIL.id, id: m.id, record: { ...m, props: { ...p, state } satisfies TermProposalMailProps } }]
+      : []
+  })
 }
 
 // 全部決まった提案 proposal を出したワークルーム（そのレコード room。無ければ送らない）の AI に、結果を知らせる 1 通
@@ -273,8 +294,8 @@ export const TERM_ADOPT = kit.defineAction({
   userOnly: true,
   history: false,
   permissionScope: "unknown",
-  readsSubjects: () => [TERM_PROPOSAL.id, WORKROOM_SUBJECT],
-  writes: [TERM_PROPOSAL.id],
+  readsSubjects: () => [TERM_PROPOSAL.id, WORKROOM_SUBJECT, MAIL.id],
+  writes: [TERM_PROPOSAL.id, MAIL.id],
   args: z.strictObject({ proposal: idRef(z.string().min(1)), item: ITEM, as: AdoptedSchema.optional() }),
   run: (library, args, ctx) => {
     const proposal = proposalIn(ctx.record?.(TERM_PROPOSAL.id, args.proposal))
@@ -291,7 +312,10 @@ export const TERM_ADOPT = kit.defineAction({
         folders: library.folders,
         pages: { ...library.pages, [glossary.page.id]: written.page as (typeof library.pages)[string] },
       },
-      others: [{ subject: TERM_PROPOSAL.id, id: next.id, record: done ? ("removed" as const) : next }],
+      others: [
+        { subject: TERM_PROPOSAL.id, id: next.id, record: done ? ("removed" as const) : next },
+        ...(done ? mailEnded(ctx, next) : []),
+      ],
       ...(done ? { payloads: resultsTo(ctx.record?.(WORKROOM_SUBJECT, next.workroom), next) } : {}),
       result: {},
     }
@@ -307,8 +331,8 @@ export const TERM_ADOPT_ALL = kit.defineAction({
   userOnly: true,
   history: false,
   permissionScope: "unknown",
-  readsSubjects: () => [TERM_PROPOSAL.id, WORKROOM_SUBJECT],
-  writes: [TERM_PROPOSAL.id],
+  readsSubjects: () => [TERM_PROPOSAL.id, WORKROOM_SUBJECT, MAIL.id],
+  writes: [TERM_PROPOSAL.id, MAIL.id],
   args: z.strictObject({ proposal: idRef(z.string().min(1)) }),
   run: (library, args, ctx) => {
     const proposal = proposalIn(ctx.record?.(TERM_PROPOSAL.id, args.proposal))
@@ -326,7 +350,7 @@ export const TERM_ADOPT_ALL = kit.defineAction({
         folders: library.folders,
         pages: { ...library.pages, [glossary.page.id]: written.page as (typeof library.pages)[string] },
       },
-      others: [{ subject: TERM_PROPOSAL.id, id: proposal.id, record: "removed" as const }],
+      others: [{ subject: TERM_PROPOSAL.id, id: proposal.id, record: "removed" as const }, ...mailEnded(ctx, proposal)],
       payloads: resultsTo(ctx.record?.(WORKROOM_SUBJECT, proposal.workroom), { ...proposal, items }),
       result: {},
     }
@@ -339,6 +363,8 @@ export const TERM_DECLINE = kit.defineAction({
   aiDescription: "Decline an item of a term proposal (only the user), with a reason or an empty one.",
   target: TERM_PROPOSAL.id,
   userOnly: true,
+  reads: () => [{ subject: MAIL.id, where: [] }],
+  writes: [MAIL.id],
   args: z.strictObject({ item: ITEM, reason: TEXT }),
   run: (now, args, ctx) => {
     if (now === "none" || !waitingItemIn(now, args.item)) return GONE(args.item)
@@ -347,6 +373,7 @@ export const TERM_DECLINE = kit.defineAction({
     if (!done) return { next, result: {} }
     return {
       next: "removed" as const,
+      others: mailEnded(ctx, next),
       payloads: resultsTo(ctx.record?.(WORKROOM_SUBJECT, now.workroom), next),
       result: {},
     }
@@ -358,6 +385,8 @@ export const TERM_WITHDRAW = kit.defineAction({
   title: "withdraw proposed terms",
   aiDescription: `Take back terms your workroom proposed (on.record: the proposal's id) that the user has not decided yet: items are the ids of the items, all of those not decided when left out. When none is left to decide, the proposal is removed and results tells what the user decided of the others (you are not told again). Refused when your workroom did not propose them, when an item is decided already, and while the user is changing one of them.`,
   target: TERM_PROPOSAL.id,
+  reads: () => [{ subject: MAIL.id, where: [] }],
+  writes: [MAIL.id],
   args: z.strictObject({ items: z.array(ITEM).min(1).optional() }),
   run: (now, args, ctx): WithdrawDone | Declined => {
     if (now === "none") return { declined: "name the proposal with on.record" }
@@ -372,7 +401,40 @@ export const TERM_WITHDRAW = kit.defineAction({
     if (wrong !== undefined) return GONE(wrong)
     const next: TermProposal = { ...now, items: now.items.filter(i => !taken.has(i.id)) }
     if (next.items.some(waiting)) return { next, result: {} }
-    return { next: "removed", result: next.items.length > 0 ? { results: outcomeLines(next) } : {} }
+    return {
+      next: "removed",
+      others: mailEnded(ctx, next),
+      result: next.items.length > 0 ? { results: outcomeLines(next) } : {},
+    }
   },
 })
-type WithdrawDone = { next: TermProposal | "removed"; result: { results?: string } }
+type WithdrawDone = {
+  next: TermProposal | "removed"
+  others?: ReturnType<typeof mailEnded>
+  result: { results?: string }
+}
+
+export const TERM_PROPOSALS_OPENED = kit.defineAction({
+  id: "term-proposals-opened",
+  title: "mark term proposals opened",
+  aiDescription:
+    "Done by the user's screen when it shows the term proposals of a project (project: its id; only the user): the term proposal mail of that project that was not opened is being answered.",
+  target: "library",
+  userOnly: true,
+  history: false,
+  permissionScope: () => ({ books: [], creates: [] }),
+  readsSubjects: () => [MAIL.id],
+  writes: [MAIL.id],
+  args: z.strictObject({ project: idRef(z.string().min(1)) }),
+  run: (library, args, ctx) => ({
+    next: library,
+    others: unopenedMailsOf((ctx.find?.(MAIL.id, []) ?? []) as readonly Mail[], args.project).map(
+      ({ mail, props }) => ({
+        subject: MAIL.id,
+        id: mail.id,
+        record: { ...mail, props: { ...props, state: "answering" } satisfies TermProposalMailProps },
+      }),
+    ),
+    result: {},
+  }),
+})

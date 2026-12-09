@@ -244,6 +244,7 @@ export {
   type MailMarkProps,
   type MailMarkTone,
   MailNotice,
+  MailStateMark,
   useMailboxScreen,
   useOutboxLetterWritable,
   WriteMailIcon,
