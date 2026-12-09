@@ -263,7 +263,7 @@ function themeVarsOf(tokens: Tokens): ThemeVars {
 }
 
 // テーマの値（themeVarsOf）を、短い名前 short のテーマキーも置いた要素で引く口（明暗ごと）と、CSS 変数の名前からテーマキーの id を引く口
-// （varsOf と同じ引き方を、ページのタイプとテーマごとの表に、アイテムの持ち主の短い名前だけを重ねて組む）
+// （ページのタイプとテーマごとの表に、アイテムの持ち主の短い名前だけを重ねて組む。短い名前は theme- で始まらない（E306）ので、varsOf と同じ値を引く）
 type TokenVars = {
   readonly vars: Record<"light" | "dark", CssVars>
   readonly idOf: (name: string) => string | undefined

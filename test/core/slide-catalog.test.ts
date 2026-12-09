@@ -2,6 +2,7 @@
 
 import { expect, test } from "bun:test"
 import { checkBooks } from "../../web/src/core/book-read"
+import { buildCoreCatalog } from "../../web/src/core/core-catalog"
 import { checkCoreCatalog } from "../../web/src/core/core-catalog-check"
 import { attachedTo } from "../../web/src/core/def/action"
 import { placeableOf } from "../../web/src/core/def/page-type"
@@ -51,6 +52,16 @@ test("slide.scaled の形は拡大率を持ち、持たなければ形に合わ�
   expect(checkBooks(CORE_CATALOG, [bookWith([rounded])]).warnings.map(w => w.code)).toEqual(["W028"])
   const text = { id: "t", item: TEXT, x: 0, y: 0, w: 100, h: 40, scale: 2, props: { text: "a" } }
   expect(checkBooks(CORE_CATALOG, [bookWith([text])]).warnings.map(w => w.code)).toEqual(["W028"])
+})
+
+test("同じ形を、片方のタイプだけが slide.scaled に書いたら、拡大率を持つかはタイプごとに決まる", () => {
+  const plain = { ...slideType, id: "@matomezu/slide-page:slide-plain", slide: { ...slideType.slide!, scaled: {} } }
+  const catalog = buildCoreCatalog({ ...BUILTIN_PARTS, pageTypes: [...BUILTIN_PARTS.pageTypes, plain] })
+  const rounded = { id: "r", item: "@matomezu/shape:shape-rounded", x: 0, y: 0, w: 230.4, h: 96, props: {} }
+  const reads = (type: string, shape: object) =>
+    catalog.pageSchemas.get(type)!.safeParse({ ...page, type, slide: [shape] }).success
+  expect([reads(SLIDE, { ...rounded, scale: 2.4 }), reads(SLIDE, rounded)]).toEqual([true, false])
+  expect([reads(plain.id, { ...rounded, scale: 2.4 }), reads(plain.id, rounded)]).toEqual([false, true])
 })
 
 test("slide のアイテムは、機能台帳に無ければ W007 で残し、allowed に無い形を持つページは形に合わない読めないページ（W028。ブックごと読めない）", () => {
