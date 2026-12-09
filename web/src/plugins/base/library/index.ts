@@ -94,9 +94,12 @@ export {
 } from "./state"
 export {
   DOCUMENTS,
+  freePageTitleIn,
   HOLDS_NOTHING,
   HOLDS_PAGE_TYPE,
   HOLDS_PAGE_TYPE_CHECK,
   MY_WORKDESK,
+  NO_SYSTEM_FOLDER,
+  systemFolderIn,
   WORKROOMS,
 } from "./system-folders"

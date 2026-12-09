@@ -20,7 +20,6 @@ import {
   type CommandActions,
   enabledHereOf,
   type ScreenCommandContext,
-  screensOf,
   tryPerformOf,
   unreadableItemsIn,
 } from "../../../store/commands/def"
@@ -32,7 +31,7 @@ import { duplicateRefusal } from "../pages/commands"
 import { duplicatesPages } from "../pages/page-duplicate"
 import { workdesksOf } from "../participant/workdesks"
 import { refusalMessage } from "../utils/refusal"
-import { type Choosing, type Chosen, chooseLookOf, choosingNow, stagesIn } from "./choosing"
+import { type Choosing, type Chosen, chooseLookOf } from "./choosing"
 import {
   LIBRARY_NEW_BOOK_DIALOG,
   LIBRARY_NEW_FOLDER_DIALOG,
@@ -60,7 +59,7 @@ import { PAGE_CREATE } from "./page-create"
 import { LIBRARY_REFERENCE_ADD, LIBRARY_REFERENCE_REMOVE } from "./reference-actions"
 import { bookOfReference, referenceEntryOf } from "./reference-entries"
 import { LIBRARY_REVERT, libraryRevertArgs } from "./revert"
-import { runChosen, runShownRowCommand } from "./screen"
+import { choosingIn, runChosen, runShownRowCommand } from "./screen"
 import { unreadableShownIn } from "./show-unreadable"
 import { rowFolderOf, type ShownRowsDef, shownRowsDefsOf, shownRowsOf } from "./shown-row-defs"
 import { type LibraryShown, libraryShownOf, libraryShownReadsOf } from "./shown-rows"
@@ -236,12 +235,6 @@ function splitOpening(ctx: ScreenCommandContext, named?: Named): BookOpened | un
   if (opensBeside(ctx) || choosingIn(ctx)) return undefined
   const found = openedRow(ctx, named)
   return found === undefined ? undefined : bookOpenedFrom(ctx.folders, found.row, found.shown)
-}
-
-// 呼ばれた場所の書庫の画面で選んでいる物（選んでいない・続けられなければ undefined）
-function choosingIn(ctx: ScreenCommandContext): Choosing | undefined {
-  const now = ctx.pluginState(LIBRARY_CHOOSING)
-  return choosingNow(ctx.folders, stagesIn(screensOf(ctx)), now === NO_STATE ? undefined : now)
 }
 
 // 選んでいる物 choosing での、扱う行の扱い（chooseLookOf。行が無ければ undefined）

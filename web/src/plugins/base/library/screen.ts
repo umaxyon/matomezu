@@ -29,7 +29,7 @@ import { kit } from "../kit"
 import { workdesksOf } from "../participant/workdesks"
 import { closeInLowerRow, expandLowerRow, openInLowerRow, stageAboveLower } from "../window/lower-row"
 import { splitOf } from "../window/split"
-import { type ChoosingPage, choosingNow, stagesIn } from "./choosing"
+import { type Choosing, type ChoosingPage, choosingNow, stagesIn } from "./choosing"
 import { entryPlaceOf, type LibraryPlace, NO_LIBRARY_PLACE } from "./open-target"
 import { shownRowsOf } from "./shown-row-defs"
 import { libraryShownOf, libraryShownReadsOf } from "./shown-rows"
@@ -171,7 +171,8 @@ function pageChoosingOf(ctx: CommandContext, given: unknown): { choosing: Choosi
     chooses === undefined ||
     called === undefined ||
     stage === undefined ||
-    !ctx.catalog.pageTypes.has(chooses.pageType)
+    !ctx.catalog.pageTypes.has(chooses.pageType) ||
+    !ctx.catalog.systemFolders.has(chooses.systemFolder)
   )
     return undefined
   const folder = systemFolderIdOf(ctx.folders, chooses.systemFolder)
@@ -215,10 +216,15 @@ export const LIBRARY_CHOOSE_CANCEL = kit.defineScreenCommand({
       closeLibrary(storeActionsOf(a), screensOf(ctx), arrangementValueIn(ctx), calledScreenIdOf(ctx))
   },
   when: ctx => {
-    const now = ctx.pluginState(LIBRARY_CHOOSING)
-    return choosingNow(ctx.folders, stagesIn(screensOf(ctx)), now === NO_STATE ? undefined : now) !== undefined
+    return choosingIn(ctx) !== undefined
   },
 })
+
+// 呼ばれた場所の書庫の画面で選んでいる物（選んでいない・続けられなければ undefined）
+export function choosingIn(ctx: ScreenCommandContext): Choosing | undefined {
+  const now = ctx.pluginState(LIBRARY_CHOOSING)
+  return choosingNow(ctx.folders, stagesIn(screensOf(ctx)), now === NO_STATE ? undefined : now)
+}
 
 // コマンドに渡すページを選んでいる間 choosing に選んだページ page を、始めたステージからそのコマンドに渡して呼ぶ（引数に chosen を足す）。
 // 呼べたら、選ぶのをやめて書庫のスクリーンを閉じる。呼べなければ（ステージが無い・コマンドが受けない）トーストで知らせ、選んでいるまま

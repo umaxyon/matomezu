@@ -82,7 +82,6 @@ export const DATA_MESSAGES = defineMessages({
   "Cancel cell": { en: "Cancel cell", ja: "セルの書き換えをやめる" },
   "Add row above": { en: "Add row above", ja: "上に行を足す" },
   "Add row below": { en: "Add row below", ja: "下に行を足す" },
-  "Right-click: data row": { en: "Right-click: data row", ja: "右クリック: データの行" },
   "Right-click: dataset row": { en: "Right-click: dataset row", ja: "右クリック: データセットの行" },
   "Dataset cells": { en: "Dataset cells", ja: "データセットのセル" },
   "No columns yet": { en: "No columns yet", ja: "列がまだありません" },

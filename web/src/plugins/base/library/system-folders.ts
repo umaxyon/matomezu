@@ -5,6 +5,7 @@ import { findPage } from "../../../core/book"
 import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
 import { ANY_PAGE_TYPE } from "../../../core/def/action"
 import type { PermissionDef, PlaceFolder } from "../../../core/def/permission"
+import { freeTitle, NO_NAME } from "../../../core/entry-titles"
 import { problem } from "../../../core/errors"
 import type { Folders } from "../../../core/folders"
 import { systemFolderOf } from "../../../core/folders-tree"
@@ -138,3 +139,24 @@ export const HOLDS_PAGE_TYPE_CHECK: CatalogCheckDef = catalog => {
 // 印 mark のシステムフォルダの id（書庫の表に無ければ undefined）
 export const systemFolderIdOf = (folders: Folders, mark: string): string | undefined =>
   Object.values(folders).find(f => systemFolderOf(f) === mark)?.id
+
+// 書庫にシステムフォルダが無いときの値（systemFolderIn）
+export const NO_SYSTEM_FOLDER = "none"
+
+// 書庫の、印 mark のシステムフォルダの id（行が無ければ NO_SYSTEM_FOLDER）
+export const systemFolderIn = (folders: Folders, mark: string): string =>
+  systemFolderIdOf(folders, mark) ?? NO_SYSTEM_FOLDER
+
+// フォルダ folder の直下のページの名前と、名前 name が重ならない名前（重なれば「名前 2」から。常駐の移しと同じ番号の付け方）。
+// pageTitle はページの名前を引く口（コマンドの文脈の物）。フォルダが無ければ name のまま
+export function freePageTitleIn(
+  ctx: { folders: Folders; pageTitle(page: string): string | typeof NO_NAME },
+  folder: string,
+  name: string,
+): string {
+  const taken = (ctx.folders[folder]?.lineup ?? []).flatMap(r => {
+    const title = r.kind === "page" ? ctx.pageTitle(r.id) : NO_NAME
+    return title === NO_NAME ? [] : [title]
+  })
+  return freeTitle(name, taken)
+}
