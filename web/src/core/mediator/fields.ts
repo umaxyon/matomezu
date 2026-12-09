@@ -235,6 +235,7 @@ const DEF_FIELDS = {
   screens: {
     aiDescription: p,
     atStart: p,
+    dialogTools: p,
     id: p,
     libraryAppearances: p,
     maxOpen: p,

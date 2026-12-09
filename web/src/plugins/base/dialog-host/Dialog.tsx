@@ -8,10 +8,16 @@
 // ダイアログに結んだビュー（dialogViews）の中だけで描く（外で描くと E137。スクリーンやコンテンツエリアの中に重ねるのは AreaModal）
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react"
 import { fail } from "../../../core/errors"
+import { NO_STAGE } from "../../../core/stage"
+import { stageIn } from "../../../core/window"
+import { dialogToolAt } from "../../../store/picker"
 import { useInDialogView } from "../../../ui/dialog-view-scope"
-import { useMatomezuState } from "../../../ui/store-context"
+import { Slot } from "../../../ui/Slot"
+import { useCatalog, useMatomezuState } from "../../../ui/store-context"
+import { AnchorsProvider } from "../stand/anchors"
 import { EmojiText } from "../text/EmojiText"
 import styles from "./Dialog.module.css"
+import { DIALOG_LAYERS } from "./slots"
 
 // 上辺をずらすときに残す、画面の上下の端との間
 const EDGE = 16
@@ -41,6 +47,12 @@ export function Dialog({
   const ref = useRef<HTMLDialogElement>(null)
   const unmounting = useRef(false) // 描くのをやめるときに自分で閉じている間
   const submitted = useMatomezuState(s => s.dialog?.submitted ?? 0)
+  // ダイアログの中で道具を問う所（開いた所か、代わりのスクリーン。中のアンカーの表とレイヤーは、その所の道具で動く。無ければ null）
+  const catalog = useCatalog().core
+  const toolAt = useMatomezuState(s => (s.dialog ? dialogToolAt(catalog, s, s.dialog) : null))
+  const stage = useMatomezuState(s => (toolAt !== null && stageIn(s.window, toolAt) ? toolAt : NO_STAGE))
+  const screen = useMatomezuState(s => (stage === NO_STAGE ? (toolAt ?? "") : (s.dialog?.screen ?? "")))
+  const bodyRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (submitted > 0) ref.current?.querySelector("form")?.requestSubmit()
   }, [submitted])
@@ -90,6 +102,7 @@ export function Dialog({
       ref={ref}
       className={styles.dialog}
       data-docked={docked}
+      data-dialog-frame
       aria-label={title}
       // 自分で閉じたときの知らせは、閉じたことにしない。知らせはすぐ届くことも後から届くこともあり、
       // 後から届いたときにもう開き直していれば（StrictMode が描き直したときなど）それも閉じたことにしない
@@ -106,6 +119,7 @@ export function Dialog({
       onCancel={e => e.preventDefault()}
     >
       <div
+        ref={bodyRef}
         className={styles.body}
         data-fixed={large || height !== undefined}
         style={
@@ -124,7 +138,14 @@ export function Dialog({
           {aside}
           {actions && <div className={styles.headActions}>{actions}</div>}
         </div>
-        <div className={styles.content}>{children}</div>
+        <AnchorsProvider place={{ stage, screen }} frame={bodyRef}>
+          <div className={styles.content}>{children}</div>
+          {toolAt !== null && (
+            <div className={styles.layers}>
+              <Slot name={DIALOG_LAYERS} props={{}} />
+            </div>
+          )}
+        </AnchorsProvider>
       </div>
     </dialog>
   )

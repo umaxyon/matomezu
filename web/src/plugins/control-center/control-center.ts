@@ -73,6 +73,8 @@ export const CONTROL_CENTER_SCREEN = kit.defineScreen({
   // どの画面を出していても道具を使い、使えるかはコントロールセンターで問う。道具の切り替えを出すのはプロジェクトの画面の間だけで、
   // ほかの画面では右プレスメニューから選ぶ（UserPanel.tsx）
   tools: "@matomezu/base:select-bird",
+  // 道具を使わない所から開いたダイアログは、コントロールセンターの道具を使う
+  dialogTools: true,
   toolsOn: () => TOOLS_ON_CONTROL_CENTER,
   // 書庫の画面を出している間だけ、base の書庫（LibraryView）を見せている（プロジェクトの画面の間は、描いたまま隠している）
   libraryAppearances: ["@matomezu/base:library"],

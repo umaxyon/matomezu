@@ -9,6 +9,7 @@
 // その下に拡大縮小の帯（base/zoom の ZoomBar）を一緒に出し、少し遅れて浮かび上がらせる（紙が収まっていても出す。ミニマップを出さないステージ（base/minimap の minimapShown）と、入らないときは出さない。置き方は layout.ts）。
 // 離れたかはアイコンとミニマップを合わせた枠から測る（ボタンを押している間は、離れても閉じない。四角をドラッグするため）。押し続けの途中の様子と最後のポインタの位置だけはビューに持つ
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { useShallow } from "zustand/react/shallow"
 import type { ToolId } from "../../../core/catalog"
 import type { Point } from "../../../core/geom"
@@ -17,8 +18,8 @@ import { NO_TOOL, toolDef } from "../../../core/tools"
 import { bookScreenCurrent, screenOf, shownScreens, stageIn } from "../../../core/window"
 import { commandDef, pickerOpenableAt } from "../../../store/commands"
 import { openedAt } from "../../../store/dialogs"
-import { pickerToolSetAt } from "../../../store/picker"
-import { toolAt, toolUsableAt } from "../../../store/tools-at"
+import { dialogToolAt, pickerToolSetAt } from "../../../store/picker"
+import { dialogToolNow, dialogToolUsable, toolAt, toolUsableAt } from "../../../store/tools-at"
 import { useCommand } from "../../../ui/commands"
 import { suppressContextMenu } from "../../../ui/context-menu"
 import { editableOf } from "../../../ui/editable"
@@ -55,6 +56,7 @@ const RING_R = 14 // 押している間の輪の半径
 const RING_SHOW = 120 // 輪を出し始めるまで（ふつうの右クリックで輪がちらつかないように）
 // ミニマップの台の大きさ: 絵の枠に、台の内側の余白（6px）と線（1px）、拡大縮小の帯（上の間 6px と高さ 20px）を足す（ToolPickerView.module.css の .map と合わせる）
 const MAP_CARD = { w: MINIMAP_SIZE.w + 14, h: MINIMAP_SIZE.h + 14 + 26 }
+const NO_BUTTONS: readonly PickerMenuCommandId[] = []
 
 // 右ボタンの押し続け（stage は押した所: ステージか、ステージを並べないスクリーン）
 interface Press {
@@ -75,7 +77,12 @@ export function ToolPickerView() {
   const defs = useInstance()
   const pressable = useMatomezuState(
     useShallow(s => {
-      if (s.dialog !== null || s.picker !== null) return []
+      if (s.picker !== null) return []
+      // ダイアログが開いている間は、ダイアログの中で道具を問う所だけ（押すのはダイアログの枠の中）
+      if (s.dialog !== null) {
+        const at = dialogToolAt(catalog, s, s.dialog)
+        return at !== null && pickerOpenableAt(defs, s, at) ? [at] : []
+      }
       const stages = bookScreenCurrent(s.window) ? screenOf(s.window).stages.map(st => st.id) : []
       const plain = shownScreens(catalog, s.window).filter(id => s.window.screens.some(x => x.id === id && !x.stages))
       return [...stages, ...plain].filter(at => pickerOpenableAt(defs, s, at))
@@ -98,10 +105,12 @@ export function ToolPickerView() {
       end()
       const target = e.target instanceof Element ? e.target : null
       if (!target || editableOf(target)) return
-      // ステージの中ならそのステージ、ほかはステージを並べないスクリーンの中ならそのスクリーン（どちらでもない所、サイドパネルなどでは開かない）
-      const stage =
-        target.closest("[data-stage]")?.getAttribute("data-stage") ??
-        target.closest("[data-screen]")?.getAttribute("data-screen")
+      // ダイアログが開いていれば、その枠の中ならダイアログの中で道具を問う所。ほかは、ステージの中ならそのステージ、
+      // ステージを並べないスクリーンの中ならそのスクリーン（どちらでもない所、サイドパネルなどでは開かない）
+      const stage = dialogOpen()
+        ? target.closest("dialog[data-dialog-frame]") && pressableRef.current[0]
+        : (target.closest("[data-stage]")?.getAttribute("data-stage") ??
+          target.closest("[data-screen]")?.getAttribute("data-screen"))
       if (!stage || !pressableRef.current.includes(stage)) return
       const at = { x: e.clientX, y: e.clientY }
       const timer = window.setTimeout(() => {
@@ -145,12 +154,24 @@ export function ToolPickerView() {
 
   return (
     <>
-      {ring && <Ring at={ring} holdMs={holdMs} />}
+      {ring && <InDialog>{<Ring at={ring} holdMs={holdMs} />}</InDialog>}
       <PickerScope>
-        <Picker last={last} />
+        <InDialog>
+          <Picker last={last} />
+        </InDialog>
       </PickerScope>
     </>
   )
+}
+
+// 開いているダイアログの枠（無ければ null）
+const dialogOpen = (): HTMLDialogElement | null => document.querySelector("dialog[data-dialog-frame][open]")
+
+// ダイアログが開いていれば、その枠の中に描く（モーダルのダイアログの外は、その下になって押せない）
+function InDialog({ children }: { children: ReactNode }) {
+  const open = useMatomezuState(s => s.dialog !== null)
+  const host = open ? dialogOpen() : null
+  return host ? createPortal(children, host) : children
 }
 
 // 押している間の輪（真上から満ちる）
@@ -201,21 +222,27 @@ function Picker({ last }: { last: { current: Point | null } }) {
   const controlCenter = useControlCenter()
   const toolIcons = useUiCatalog().toolIcons
   const set = useMatomezuState(s => (place ? pickerToolSetAt(catalog, s, place) : null))
-  const current = useMatomezuState(s => (place ? toolAt(catalog, controlCenter, s, place, actor) : null)) ?? NO_TOOL
+  // ダイアログの上で開いたなら道具だけを並べ、使えるかはダイアログの中の道具として問う（store/tools-at.ts の dialogToolUsable）
+  const overDialog = useMatomezuState(s => s.picker?.overDialog ?? false)
+  const current =
+    useMatomezuState(s =>
+      place ? (overDialog ? dialogToolNow : toolAt)(catalog, controlCenter, s, place, actor) : null,
+    ) ?? NO_TOOL
   // 出す道具（その所には無い道具を除く）と、そのうち組が自分で並べた道具の数
   const shownTools = useShownToolsAt((set && place) || null)
   const picks = shownTools.tools
   // 使えない道具（usable が使えないと答えるか、ステージなら開いているページで、スクリーンなら道具を問うレコードで、行うアクションをどれも認可ステップに止められる）。並びを文字で比べて、変わったときだけ描き直す
   const unusable = useMatomezuState(s => {
     if (!place) return ""
-    const usable = toolUsableAt(catalog, controlCenter, s, place, actor)
+    const usable = (overDialog ? dialogToolUsable : toolUsableAt)(catalog, controlCenter, s, place, actor)
     return picks.filter(tool => !usable(tool)).join("\n")
   }).split("\n")
   const { closePicker } = useStoreActions()
   const setTool = useCommand(TOOL_SET.id)
   // 右プレスボタン（UI マッピングの pickerMenu のうち、開いた所で今出すコマンド）。並べる数は開いたときに決める
   const defs = useInstance()
-  const buttons = usePickerButtons(place)
+  const shownButtons = usePickerButtons(place)
+  const buttons = overDialog ? NO_BUTTONS : shownButtons
   // 名前を出す物（道具のアイコンの番号か、右プレスボタンのコマンド）
   const [hover, setHover] = useState<number | PickerMenuCommandId | null>(null)
   const faces = useRef<(HTMLSpanElement | null)[]>([])
@@ -233,7 +260,7 @@ function Picker({ last }: { last: { current: Point | null } }) {
     }
     if (!at) at = last.current ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 }
     // ミニマップは道具と一緒に出す（道具を並べない所では出さない）
-    const card = picks.length > 0 && opened && minimapShown(catalog, opened, told) ? MAP_CARD : NO_MAP
+    const card = picks.length > 0 && !overDialog && opened && minimapShown(catalog, opened, told) ? MAP_CARD : NO_MAP
     const view = { w: window.innerWidth, h: window.innerHeight }
     const tools = { n: picks.length, own: shownTools.own }
     return { at, layout: pickerLayout(at, tools, buttons.length, card, view) }

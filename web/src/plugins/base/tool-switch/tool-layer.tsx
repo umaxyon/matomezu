@@ -4,10 +4,10 @@
 import type { ReactNode } from "react"
 import type { ToolPlace } from "../../../core/def/tool"
 import { openedAt } from "../../../store/dialogs"
-import { toolAt } from "../../../store/tools-at"
+import { dialogToolNow, toolAt } from "../../../store/tools-at"
 import { useActor, useCatalog, useControlCenter, useMatomezuState } from "../../../ui/store-context"
 import { NO_TOOL_PLACE, useToolPlaceAt } from "../../../ui/tool-place"
-import { useAnchorsPlace } from "../stand/anchors"
+import { useAnchorsInDialog, useAnchorsPlace } from "../stand/anchors"
 import { onStageIframes } from "../utils/iframes"
 
 export { NO_TOOL_PLACE }
@@ -24,10 +24,13 @@ export const pressesControl = (el: Element): boolean => el.closest(CONTROL) !== 
 // 開いた所の今の道具が tool の間だけ children を描く
 export function WhileTool({ tool, children }: { tool: string; children: ReactNode }) {
   const place = useAnchorsPlace()
+  const inDialog = useAnchorsInDialog()
   const catalog = useCatalog().core
   const controlCenter = useControlCenter()
   const actor = useActor()
-  const now = useMatomezuState(s => (place ? toolAt(catalog, controlCenter, s, openedAt(place), actor) : null))
+  const now = useMatomezuState(s =>
+    place ? (inDialog ? dialogToolNow : toolAt)(catalog, controlCenter, s, openedAt(place), actor) : null,
+  )
   return now === tool ? children : null
 }
 

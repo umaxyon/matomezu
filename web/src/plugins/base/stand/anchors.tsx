@@ -277,24 +277,42 @@ function rangesIn(held: HeldText, span: TextSpan): readonly Range[] {
 
 interface StandContext {
   place: OpenedPlace
+  frame: RefObject<HTMLElement | null> | undefined // ダイアログの枠が包むなら、その表示領域の要素
   anchors: Anchors
   layer: HTMLDivElement | null
   setLayer: (el: HTMLDivElement | null) => void
 }
 const Context = createContext<StandContext | null>(null)
 
-// ステージのビューが開いたブックのレイヤーを、スクリーンを描く所が道具を使うスクリーンとそのレイヤーを包む（place は開いた所）
-export function AnchorsProvider({ place, children }: { place: OpenedPlace; children: ReactNode }) {
+// ステージのビューが開いたブックのレイヤーを、スクリーンを描く所が道具を使うスクリーンとそのレイヤーを、ダイアログの枠がダイアログの中身とそのレイヤーを包む
+// （place は開いた所。ダイアログの枠は、自分の表示領域の要素 frame も渡す）
+export function AnchorsProvider({
+  place,
+  frame,
+  children,
+}: {
+  place: OpenedPlace
+  frame?: RefObject<HTMLElement | null>
+  children: ReactNode
+}) {
   const anchors = useMemo(newAnchors, [])
   const [layer, setLayer] = useState<HTMLDivElement | null>(null)
   const { stage, screen } = place
-  const value = useMemo(() => ({ place: { stage, screen }, anchors, layer, setLayer }), [stage, screen, anchors, layer])
+  const value = useMemo(
+    () => ({ place: { stage, screen }, frame, anchors, layer, setLayer }),
+    [stage, screen, frame, anchors, layer],
+  )
   return (
     <Context.Provider value={value}>
       {children}
-      {stage !== NO_STAGE && <RevealRequested ctx={value} />}
+      {stage !== NO_STAGE && frame === undefined && <RevealRequested ctx={value} />}
     </Context.Provider>
   )
+}
+
+// アンカーの表がダイアログの枠の中か（ダイアログの中の道具は store/tools-at.ts の dialogToolNow で決まる）
+export function useAnchorsInDialog(): boolean {
+  return useContext(Context)?.frame !== undefined
 }
 
 // アンカーの表の開いた所（アンカーの表の外なら null）
@@ -302,8 +320,9 @@ export function useAnchorsPlace(): OpenedPlace | null {
   return useContext(Context)?.place ?? null
 }
 
-// 開いた所の表示領域の要素（ステージならステージのビューの要素、スクリーンならスタンドのレイヤーを置いた箱。無ければ null）
+// 開いた所の表示領域の要素（ダイアログならその枠の要素、ステージならステージのビューの要素、スクリーンならスタンドのレイヤーを置いた箱。無ければ null）
 function viewOf(ctx: StandContext): Element | null {
+  if (ctx.frame) return ctx.frame.current
   if (ctx.place.stage !== NO_STAGE) return stageElement(ctx.place.stage)
   return ctx.layer instanceof HTMLElement ? ctx.layer.offsetParent : null
 }
