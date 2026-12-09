@@ -12,8 +12,9 @@
 // 表示で吹き出しに戻し、消すで伝言を消す（タッチでは出さず、スタンドのボタンを使う。既読のチェックには出さない。変えられないときは出さない）。
 // 吹き出しの色はスキンの bubble だけで、物や伝言の様子では変えない。AI に伝えるスタンドもこのレイヤーに出す。
 // ページの伝言のほか、描いている所のアンカーが名指すレコードの伝言も、同じに出す
-import { createContext, type MouseEvent, type ReactNode, useContext } from "react"
+import { createContext, type MouseEvent, type ReactNode, useContext, useMemo } from "react"
 import type { Anchor, Anchors, Annotation } from "../../../core/annotation"
+import type { BookOn } from "../../../core/book-annotation"
 import type { RecordOn } from "../../../core/record-annotation"
 import { NO_PAGE } from "../../../core/stage"
 import { useCommand } from "../../../ui/commands"
@@ -23,16 +24,16 @@ import { AtCorner, useAtCornerBubble } from "../corner-status/corner"
 import { kit } from "../kit"
 import { useAnchorName } from "../label/anchor-name"
 import { Ask, type AskItem } from "../stand/Ask"
-import { NOT_AWAY, StandAt, useStandAway, useStandFacing } from "../stand/anchors"
+import { NOT_AWAY, StandAt, useAnchoredBooks, useStandAway, useStandFacing } from "../stand/anchors"
 import { StandPointer } from "../stand/StandPointer"
 import { facingY } from "../stand/stand-place"
 import { EmojiText } from "../text/EmojiText"
 import { clampChars } from "../text/text"
 import { lastAnchor } from "../utils/anchors"
 import {
-  isRecordTo,
   useAnnotationAllowed,
   useAnnotationsOf,
+  useBookAnnotationsOf,
   usePerformOrToast,
   useRecordAnnotationsOf,
 } from "../utils/annotation-hooks"
@@ -54,6 +55,7 @@ const TAIL_H = 16
 export function NoteLayer() {
   const notes = useAnnotationsOf(NOTE.id)
   const records = useNotedRecordsHere()
+  const books = useAnchoredBooks()
   return (
     <>
       <NoteStand />
@@ -61,17 +63,31 @@ export function NoteLayer() {
       {records.map(r => (
         <RecordNotes key={`${r.subject}\n${r.id}`} on={{ subject: r.subject, record: r.id }} />
       ))}
+      {books.map(book => (
+        <BookNotes key={book} book={book} />
+      ))}
     </>
   )
 }
 
-// 伝言の宛先: 描いているページ（DRAWN_PAGE）か、レコード
+// 伝言の宛先: 描いているページ（DRAWN_PAGE）か、レコードか、ブック（ブックの外のバインダも）
 const DRAWN_PAGE = "drawn-page"
-const NoteToContext = createContext<RecordOn | typeof DRAWN_PAGE>(DRAWN_PAGE)
+const NoteToContext = createContext<RecordOn | BookOn | typeof DRAWN_PAGE>(DRAWN_PAGE)
 
 // レコード on の伝言（そのレコードを名指したアンカーのそばに出す）
 function RecordNotes({ on }: { on: RecordOn }) {
   const notes = useRecordAnnotationsOf(on.subject, on.record, NOTE.id)
+  return (
+    <NoteToContext.Provider value={on}>
+      <Notes notes={notes} />
+    </NoteToContext.Provider>
+  )
+}
+
+// ブックかブックの外のバインダ book の伝言（それを名指したアンカーのそばに出す）
+function BookNotes({ book }: { book: string }) {
+  const notes = useBookAnnotationsOf(book, NOTE.id)
+  const on = useMemo(() => ({ book }), [book])
   return (
     <NoteToContext.Provider value={on}>
       <Notes notes={notes} />
@@ -88,7 +104,7 @@ function Notes({ notes }: { notes: readonly Annotation[] }) {
 }
 
 // 描いている伝言の宛先（描いているページなら、その id。ページを描いていなければ undefined）
-function useNoteTo(): string | RecordOn | undefined {
+function useNoteTo(): string | RecordOn | BookOn | undefined {
   const to = useContext(NoteToContext)
   const page = usePage()
   return to !== DRAWN_PAGE ? to : page === NO_PAGE ? undefined : page.id
@@ -102,7 +118,7 @@ function useOpenNote(note: string) {
   return (e: MouseEvent<HTMLButtonElement>) => {
     e.currentTarget.blur()
     if (to === undefined) return
-    openNote.run(isRecordTo(to) ? { note, ...to } : { note, page: to })
+    openNote.run(typeof to === "object" ? { note, ...to } : { note, page: to })
   }
 }
 
