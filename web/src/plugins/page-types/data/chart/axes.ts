@@ -39,3 +39,17 @@ export function drawnAxes(props: DataProps, table: Table): DataProps {
     ...(picked && picked.length > 0 ? { picked } : {}),
   }
 }
+
+// 描く軸の項目（drawnAxes が外す・選ぶ項目）
+const AXIS_PROPS = ["x", "series", "label", "sortBy", "picked"] as const
+
+// 表 table で描く軸のうち、データの項目 props と違う物（外した軸は null。違わなければ undefined）。AI に見せる描いた項目
+export function drawnAxesDiff(props: DataProps, table: Table): Record<string, unknown> | undefined {
+  const drawn = drawnAxes(props, table)
+  const diff = Object.fromEntries(
+    AXIS_PROPS.flatMap(key =>
+      JSON.stringify(drawn[key]) === JSON.stringify(props[key]) ? [] : [[key, drawn[key] ?? null]],
+    ),
+  )
+  return Object.keys(diff).length === 0 ? undefined : diff
+}
