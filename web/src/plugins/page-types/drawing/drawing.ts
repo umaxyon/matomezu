@@ -35,6 +35,7 @@ const BACKGROUND_ITEMS = [
   "@matomezu/slide:slide-ellipse",
   "@matomezu/slide:slide-rectangle",
   "@matomezu/slide:slide-block-arrow",
+  "@matomezu/slide:slide-pattern",
   "@matomezu/scrap:shape-scrap-box",
   "@matomezu/shape:shape-star", // 星形は、星の大きさと字の大きさを別に変えるので、中身ごとは拡大しない
   ...SCALED_ITEMS,
