@@ -283,11 +283,11 @@ function buildBookSchema(parts: CoreCatalogParts, pageSchemas: ReadonlyMap<strin
   })
 }
 
-// ページの slide（形だけの並び）: タイプが選んだ形を置いた並び。選んでいなければフィールドを足さない。
-// 機能台帳に無いアイテム（プラグインを外したなど）は、items と同じく id と item だけを確かめて残す
 // slide に置いた形のデータの形を、アイテムの id と拡大率を持つかで引く表（ページのタイプをまたいで同じ形を使い回す。zod の形を作るのは重い）
 type SlideShapes = Map<string, z.ZodObject>
 
+// ページの slide（形だけの並び）: タイプが選んだ形を置いた並び。選んでいなければフィールドを足さない。
+// 機能台帳に無いアイテム（プラグインを外したなど）は、items と同じく id と item だけを確かめて残す
 function slideField(
   t: PageTypeDef,
   items: ReadonlyMap<string, ItemDef>,
