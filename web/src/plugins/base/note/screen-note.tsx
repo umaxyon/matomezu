@@ -1,29 +1,23 @@
 // 画面の伝言（物の無い所を囲んだ伝言）を、画面レコードに付ける所: 画面レコードを引き、無ければ作ってから行う
 
 import { useMemo } from "react"
-import { useShallow } from "zustand/react/shallow"
 import type { MessageKey } from "../../../core/i18n/i18n"
 import type { ArgsOf } from "../../../core/perform"
 import type { AnnotatedRecord } from "../../../core/record-annotation"
-import { useMatomezuState } from "../../../ui/store-context"
+import { useRecordReader } from "../../../ui/record-hooks"
 import { type AnnotationActionId, useActions, useCoreCatalog } from "../../../ui/view-hooks"
-import { aboutKey, SCREEN_RECORD } from "../screen-record"
+import { SCREEN_RECORD, screenRecordIn } from "../screen-record"
 import { useAnchoredRecords, useHeldRegions } from "../stand/anchors"
 import { usePerformOrToast } from "../utils/annotation-hooks"
 import { refusalMessage } from "../utils/refusal"
 import { isScreenOn, type NoteOn, noteStepsOf, noteToOf } from "."
 
+const SCREEN_RECORD_ONLY = [SCREEN_RECORD.id]
+
 // 伝言の付く所 on が画面なら、その画面レコードの id（無ければ・画面でなければ undefined）
 export function useScreenRecord(on: NoteOn): string | undefined {
-  const key = isScreenOn(on) ? aboutKey(on.screen) : undefined
-  return useMatomezuState(s => {
-    if (key === undefined) return undefined
-    for (const record of Object.values(s.records[SCREEN_RECORD.id] ?? {})) {
-      const r = SCREEN_RECORD.record.safeParse(record)
-      if (r.success && aboutKey(r.data.about) === key) return r.data.id
-    }
-    return undefined
-  })
+  const read = useRecordReader(SCREEN_RECORD_ONLY)
+  return isScreenOn(on) ? screenRecordIn(read, on.screen) : undefined
 }
 
 // 伝言の付く所 on に、アノテーションが対象のアクションを行う関数（行えたら true。断られたら断りをトーストに出して false）。
@@ -50,16 +44,13 @@ export function useRunOnNote(
 export function useNotedRecordsHere(): readonly AnnotatedRecord[] {
   const anchored = useAnchoredRecords()
   const regions = useHeldRegions()
-  const screens = useMemo(() => regions.flatMap(r => (r.about ? [aboutKey(r.about)] : [])), [regions])
-  const screenRecords = useMatomezuState(
-    useShallow(s =>
-      screens.length === 0
-        ? []
-        : Object.values(s.records[SCREEN_RECORD.id] ?? {}).flatMap(record => {
-            const r = SCREEN_RECORD.record.safeParse(record)
-            return r.success && screens.includes(aboutKey(r.data.about)) ? [r.data.id] : []
-          }),
-    ),
+  const read = useRecordReader(SCREEN_RECORD_ONLY)
+  const screenRecords = useMemo(
+    () =>
+      [...new Set(regions.flatMap(r => (r.about ? [screenRecordIn(read, r.about)] : [])))].filter(
+        id => id !== undefined,
+      ),
+    [regions, read],
   )
   return useMemo(
     () => [
