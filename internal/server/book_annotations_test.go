@@ -112,3 +112,78 @@ func TestTheAIAnswersANoteOnABook(t *testing.T) {
 		t.Fatalf("stored after trashing = %v", all)
 	}
 }
+
+// AI は、ブックの伝言を先頭 8 文字の id で読み、on.book に同じ 8 文字を渡して答えられる（常駐が完全な id に戻す）
+func TestTheAIAnswersANoteOnABookByIDHead(t *testing.T) {
+	t.Parallel()
+	const id = "5b0c1a2e-0000-4000-8000-00000000b00c"
+	path := filepath.Join(t.TempDir(), "data.db")
+	store, err := storage.OpenSQLite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	putBook(t, store, strings.Replace(boxed, `"id":"b1"`, `"id":"`+id+`"`, 1))
+	store.Close()
+	hub, s := hubAt(t, path)
+	header := joinedAI(t, s)
+	room := hub.workroomOfParticipant(header[aiwire.ParticipantHeader])
+	c := hub.Join("")
+	add := `{"workroom":"` + room + `","anchors":["` + id + `"],"text":"x","removeOnRead":false}`
+	if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
+		step("@matomezu/base:note-add", add, &engine.On{Book: id}, "n1"),
+	}, Client: c.id, Seq: 1}); err != nil || !done.OK {
+		t.Fatalf("note = %+v, %v", done, err)
+	}
+	if _, got := send(t, "GET", s.URL+"/api/ai/books/5b0c1a2e", "", header); !strings.Contains(got, `"anchors":["5b0c1a2e"]`) || !strings.Contains(got, `"book":"5b0c1a2e"`) {
+		t.Fatalf("read_book = %s", got)
+	}
+	read := `{"action":"@matomezu/base:note-read","args":{"note":"n1"},"on":{"book":"5b0c1a2e"}}`
+	if _, got := send(t, "POST", s.URL+"/api/ai/perform", read, header); !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("note-read = %s", got)
+	}
+	hub.mu.Lock()
+	held := string(hub.bookNotes[id])
+	hub.mu.Unlock()
+	if !strings.Contains(held, `"readAt"`) {
+		t.Fatalf("held = %s", held)
+	}
+}
+
+// ブックの外のバインダに付いた伝言: 置き場所から読み直しても持ち、read_folder はそのバインダを読むと bookAnnotations に添え、
+// 親のフォルダの行の待つ数に入る。バインダをブックの中へ入れると、同じ書き込みで消える
+func TestANoteOnABinderNotInABook(t *testing.T) {
+	t.Parallel()
+	store := entriesStore(t)
+	s, hub := newServerOn(t, Options{}, store)
+	header := joinedAI(t, s)
+	room := hub.workroomOfParticipant(header[aiwire.ParticipantHeader])
+	c := hub.Join("")
+	add := `{"workroom":"` + room + `","anchors":["n1"],"text":"x","removeOnRead":false}`
+	if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{
+		step("@matomezu/base:note-add", add, &engine.On{Book: "n1"}, "n9"),
+	}, Client: c.id, Seq: 1}); err != nil || !done.OK {
+		t.Fatalf("note = %+v, %v", done, err)
+	}
+	again, err := NewHub(store, testEngine(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(again.bookNotes["n1"]), `"id":"n9"`) {
+		t.Fatalf("after reopening, notes = %s", again.bookNotes["n1"])
+	}
+	if _, got := send(t, "GET", s.URL+"/api/ai/folder?folder=n1", "", header); !strings.Contains(got, `"bookAnnotations":[{"id":"n9"`) {
+		t.Fatalf("read_folder n1 = %s", got)
+	}
+	if _, got := send(t, "GET", s.URL+"/api/ai/folder?folder=d1", "", header); !strings.Contains(got, `{"kind":"binder","id":"n1","title":"N1","pageType":"@matomezu/slide-page:slide","awaiting":1}`) {
+		t.Fatalf("read_folder d1 = %s", got)
+	}
+	if done, err := hub.Perform(Perform{Actions: []engine.BulkAction{{Action: "@matomezu/base:entry-move", Args: json.RawMessage(`{"entry":"n1","into":"b1"}`)}}}); err != nil || !done.OK {
+		t.Fatalf("entry-move = %+v, %v", done, err)
+	}
+	hub.mu.Lock()
+	_, held := hub.bookNotes["n1"]
+	hub.mu.Unlock()
+	if held {
+		t.Fatal("the binder put into a book keeps its notes")
+	}
+}

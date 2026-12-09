@@ -14,7 +14,7 @@ import (
 // 見せるのは AI に見せる種類（aiBrief を書いた種類）のレコードの物だけ
 
 // recordNotesForAI は、レコード keys（アノテーションの無い物・AI に見せない種類・無いレコードは飛ばす）の、AI に見せる並びと 1 行
-func (h *Hub) recordNotesForAI(keys []storage.RecordKey) (map[storage.RecordKey]engine.AIRecordNotes, error) {
+func (h *Hub) recordNotesForAI(keys []storage.RecordKey) (map[storage.RecordKey]engine.AIHeldNotes, error) {
 	h.mu.Lock()
 	items := []engine.RecordAnnotated{}
 	kept := []storage.RecordKey{}
@@ -35,7 +35,7 @@ func (h *Hub) recordNotesForAI(keys []storage.RecordKey) (map[storage.RecordKey]
 		kept = append(kept, k)
 	}
 	h.mu.Unlock()
-	out := map[storage.RecordKey]engine.AIRecordNotes{}
+	out := map[storage.RecordKey]engine.AIHeldNotes{}
 	if len(items) == 0 {
 		return out, nil
 	}

@@ -63,13 +63,13 @@
 //	                      ステージを並べないスクリーン（コントロールセンターなど）がカレントスクリーンの窓は {"current": "plain-screen", "hidden": {後ろに隠れているブックスクリーンの entry, page, selection, awaiting など}}）。
 //	                      見えているスクリーンが見せるレコード（チケットスクリーンのチケットなど）があれば "records": [{"kind", "id", "current"}]（窓が送ったまま通す）
 //	GET  /api/ai/books  {"books": [{"id", "title", "version", "warning", "awaiting"}]}（warning は機能台帳に無い物の W007 の 1 行、awaiting は AI の応えを待つアノテーションの数）
-//	GET  /api/ai/books/{id}  {"id", "book", "version", "annotations", "placed"}（?outline=1 ならページの目次。ai_outline.go）
+//	GET  /api/ai/books/{id}  {"id", "book", "version", "annotations", "bookAnnotations"（ブックそのものの物）, "placed"}（?outline=1 ならページの目次。ai_outline.go）
 //	GET  /api/ai/pages/{page}  {"entry", "folder", "page", "version", "annotations"} と、答えるなら placed・truncated・colors（entry はそのページのステージエントリ {"kind", "id"}（そのページを持っているブックか、ブックの外のページならそのページ、ブックの外のバインダの中ならそのバインダ）、folder はそのページが入っているフォルダ（ブックの直下ならブック、バインダの中ならバインダ、ブックの外のページなら書庫のフォルダ）の id、version はそのページの版、annotations はそのページの物に立つもの。?outline=1 でページの中の物の目次、?item=id でその物だけ。ai_outline.go）
 //	GET  /api/ai/pages/{page}/image  画像のページの画像を AI に渡す形で {"ok", "reason", "mime", "width", "height", "sentWidth", "sentHeight", "data" か "svg"}（MCP 公開ツール read_image。ai_image.go）
 //	GET  /api/ai/assets/{asset}/image  AI が読めるページかレコードが指すアセットの画像を、同じ形で（どれからも指されなければ 404。MCP 公開ツール read_image。ai_image.go）
 //	GET  /api/ai/search      横断検索（search.go。AI に見せる種類だけを探し、載せない物を既定で除く）
 //	POST /api/ai/assets      本文が画像のバイト列。POST /api/assets と同じ（ワークルームに入った AI だけ。入っていなければ {"ok": false, "reason": "not-joined", "detail"}。MCP 公開ツール import_image。assets.go）
-//	GET  /api/ai/folder[?folder=ID]  書庫ホーム（folder が無いとき）かフォルダかブックの外のバインダ 1 つの {"id", "kind", "title", "path", "lineup"}（書庫ホームからの道筋と、直下のエントリを 1 段だけ。folder が my-workdesk なら呼んだ AI の作業机。ai_folder.go）
+//	GET  /api/ai/folder[?folder=ID]  書庫ホーム（folder が無いとき）かフォルダかブックの外のバインダ 1 つの {"id", "kind", "title", "path", "lineup", "bookAnnotations"（ブックの外のバインダそのものの物）}（書庫ホームからの道筋と、直下のエントリを 1 段だけ。folder が my-workdesk なら呼んだ AI の作業机。ai_folder.go）
 //	GET  /api/ai/records?kind=K[&id=ID | &ids=a&ids=b | &where.key=value&is.key=absent&limit=N&before=ID]  AI に見せる種類（対象の定義の aiBrief）のレコード（ai_records.go）。
 //	                      id はその 1 件の全文、ids は何件かの全文、どちらも無ければ一覧（索引キーで探す種類は {"kind","records","total","older"}）
 //	GET  /api/ai/awaiting[?session=S]    {"awaiting": [{"entry", "title", "annotation", "brief"}], "undone": [{"entry", "title", "at", "lost"}], "failed": [{"book", "title", "key", "changed"}], "removed": [{"book", "title", "key", "cause"}]}

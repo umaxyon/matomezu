@@ -202,16 +202,25 @@ func (h *Hub) IfUninstalled(id string) (moved []engine.MovedUnit, broken bool, s
 func (h *Hub) annotationsGone(kept map[string]json.RawMessage) (int, error) {
 	gone := 0
 	for page, without := range kept {
-		var before, after []json.RawMessage
-		if err := json.Unmarshal(h.annotations[page], &before); err != nil {
+		n, err := goneFrom(h.annotations[page], without)
+		if err != nil {
 			return 0, err
 		}
-		if err := json.Unmarshal(without, &after); err != nil {
-			return 0, err
-		}
-		gone += len(before) - len(after)
+		gone += n
 	}
 	return gone, nil
+}
+
+// goneFrom は、アノテーションの並び before を after にしたら消える数
+func goneFrom(before, after json.RawMessage) (int, error) {
+	var b, a []json.RawMessage
+	if err := json.Unmarshal(before, &b); err != nil {
+		return 0, err
+	}
+	if err := json.Unmarshal(after, &a); err != nil {
+		return 0, err
+	}
+	return len(b) - len(a), nil
 }
 
 // bookNotesGone は、プラグイン id が足した種類のアノテーションを除いたら、ブック・ブックの外のバインダから消える数（h.mu を持って呼ぶ）
@@ -225,14 +234,11 @@ func (h *Hub) bookNotesGone(id string) (int, error) {
 		if !changed {
 			continue
 		}
-		var before, after []json.RawMessage
-		if err := json.Unmarshal(body, &before); err != nil {
+		n, err := goneFrom(body, without)
+		if err != nil {
 			return 0, err
 		}
-		if err := json.Unmarshal(without, &after); err != nil {
-			return 0, err
-		}
-		gone += len(before) - len(after)
+		gone += n
 	}
 	return gone, nil
 }

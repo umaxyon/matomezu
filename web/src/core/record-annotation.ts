@@ -127,17 +127,34 @@ export function recordAnnotationsForAi(
   at: { subject: string; id: string },
   record: unknown,
   annotations: readonly Annotation[],
-): { annotations: unknown[]; briefs: Record<string, string> } {
+): HeldForAi {
   const fitsAnchor = recordAnchorFits(catalog, at.subject, record)
+  return heldForAi(catalog, annotations, a => recordFits(catalog, at.subject, fitsAnchor, a), { record: at })
+}
+
+// AI に見せる、レコードかブックが持つアノテーションの並びと、待っている物を知らせる 1 行（アノテーションの id → 1 行）
+export interface HeldForAi {
+  annotations: unknown[]
+  briefs: Record<string, string>
+}
+
+// 持ち主の 1 つ（レコードかブック）のアノテーション annotations を AI に見せる形: 付いている所 at と、AI の応えを待っているか（種類の awaits）と、
+// 送り先のワークルームの id（種類の recipient）を添えた並びと、待っている物を知らせる 1 行（種類の aiBrief）。fits が偽の物（決まりを守らない物）は待たず、1 行も無い
+export function heldForAi(
+  catalog: CoreCatalog,
+  annotations: readonly Annotation[],
+  fits: (a: Annotation) => boolean,
+  at: Readonly<Record<string, unknown>>,
+): HeldForAi {
   const briefs: Record<string, string> = {}
   const list = annotations.map(a => {
     const def = catalog.annotations.get(a.annotation)
-    const fit = recordFits(catalog, at.subject, fitsAnchor, a)
+    const fit = fits(a)
     const awaits = def?.awaits !== undefined && fit && def.awaits(a.props)
     const workroom = fit ? recipientOf(catalog, a) : undefined
     const line = fit && def?.aiBrief ? briefLine(def.aiBrief(a.props), BRIEF_LIMIT) : ""
     if (line !== "") briefs[a.id] = line
-    return { ...a, record: at, awaits, ...(workroom !== undefined ? { workroom } : {}) }
+    return { ...a, ...at, awaits, ...(workroom !== undefined ? { workroom } : {}) }
   })
   return { annotations: list, briefs }
 }
