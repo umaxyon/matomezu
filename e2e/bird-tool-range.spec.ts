@@ -2,6 +2,7 @@
 // 付けた伝言の吹き出しは囲んだ所のそばに出る（区画の中身に対する割合で持つので、スクロールすると一緒に動く）
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { openLibraryScreen } from "./helpers/library"
+import { addList } from "./helpers/list"
 import { noteText, tellStand } from "./helpers/note"
 import { onPaper } from "./helpers/paper"
 import { storedRecords } from "./helpers/stored"
@@ -48,7 +49,8 @@ test("ダイアログの物の無い所を鳥ツールで囲むと、ダイア�
   await expect(tellStand(page)).toHaveCount(0)
   const bubble = page.getByRole("button", { name: "伝言を開く" })
   await expect(bubble).toContainText("ここの余白")
-  expect(Math.abs((await bubble.boundingBox())!.y - from.y)).toBeLessThan(48)
+  const before = (await bubble.boundingBox())!.y
+  expect(Math.abs(before - from.y)).toBeLessThan(48)
   const records = await storedRecords<{ about: { kind: string; id: string } }>(
     page.request,
     "@matomezu/base:screen-record",
@@ -81,4 +83,34 @@ test("コントロールセンターの中の書庫の物の無い所を囲む�
   await page.reload()
   await openLibraryScreen(page)
   await expect(page.getByRole("button", { name: "伝言を開く" })).toContainText("書庫のここ")
+})
+
+test("高さを決めたダイアログの中身を囲んで付けた伝言の吹き出しは、中身をスクロールすると一緒に動く", async ({
+  page,
+}) => {
+  await joinedAiAuth()
+  await openFirstBook(page)
+  const list = await addList(page, "やること")
+  await page.setViewportSize({ width: 1280, height: 220 }) // ダイアログが窓に収まらず、中身がスクロールする高さ
+  await list.getByText("やること").dblclick()
+  const dialog = page.getByRole("dialog", { name: "リストの編集" })
+  await expect(dialog).toBeVisible()
+  const region = dialog.locator("[data-screen-region]").first()
+  expect(await region.evaluate(el => el.scrollHeight > el.clientHeight + 40)).toBe(true)
+  const head = (await dialog.getByRole("heading").boundingBox())!
+  await pickBird(page, { x: head.x + head.width + 40, y: head.y + head.height / 2 })
+  const content = (await region.boundingBox())!
+  const from = { x: content.x + content.width - 30, y: content.y + 60 }
+  await drag(page, from, { x: from.x + 8, y: from.y + 8 })
+  await expect(tellStand(page)).toBeVisible()
+  await noteText(tellStand(page)).fill("スクロールの中")
+  await tellStand(page).getByRole("button", { name: "伝言", exact: true }).click()
+  await expect(tellStand(page)).toHaveCount(0)
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toContainText("スクロールの中")
+  const before = (await bubble.boundingBox())!.y
+  await region.evaluate(el => {
+    el.scrollTop = 30
+  })
+  await expect.poll(async () => Math.round((await bubble.boundingBox())?.y ?? 0)).toBe(Math.round(before - 30))
 })
