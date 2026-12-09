@@ -2,7 +2,7 @@
 // 決めた値は onChange で返すだけで、何のアクションを行うかは知らない（切り抜くダイアログと、置いたスクラップを直すダイアログが共に使う）。
 // 範囲は、ページの中身の位置（可変ページで中身をずらす前の位置。scrap.ts）で受けて返す。絵の上ではずらした後の位置で描く。
 // 指すページが無ければ、絵の代わりに No Data を出す。opens を渡せば「元のページを開く」を出し、押すとそのステージで元のページを開いてから onOpened を呼ぶ
-import { type PointerEvent, type ReactNode, useRef, useState } from "react"
+import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react"
 import { useShallow } from "zustand/react/shallow"
 import type { Point, Rect, Size } from "../../../core/geom"
 import { openablePage } from "../../../core/library"
@@ -14,7 +14,7 @@ import { kit } from "../kit"
 import { useResize } from "../utils/useResize"
 import styles from "./ScrapForm.module.css"
 import { ScrapSheet } from "./ScrapView"
-import { areaOfPage, areaOnPage, movedArea, type Scrap, scrapSpaceOf } from "./scrap"
+import { areaOfPage, areaOnPage, movedArea, type Scrap, scrapSpaceOf, wholePage } from "./scrap"
 
 // ページの絵を収める大きさ（px。置かれた所の広さを測れるまで）
 const PICTURE = { w: 420, h: 320 }
@@ -58,6 +58,18 @@ export function ScrapForm({
   // 測ってから描くプレゼンテーションは、描いてみて分かった広さ（DrawnSheet が知らせる）
   const [drawn, setDrawn] = useState<Size | null>(null)
   const size = drawn ?? area
+  const expandedHeight = useRef<number | null>(null)
+  useEffect(() => {
+    if (!drawn || !page || !space) return
+    const initial = wholePage(catalog, page)
+    const current = value.area
+    const matchesInitial =
+      current.x === initial.x && current.y === initial.y && current.w === initial.w && current.h === initial.h
+    const matchesPreviousMeasurement = current.h === expandedHeight.current
+    if ((!matchesInitial && !matchesPreviousMeasurement) || drawn.h <= current.h) return
+    expandedHeight.current = drawn.h
+    onChange({ ...value, area: { ...initial, h: drawn.h } })
+  }, [catalog, drawn, onChange, page, space, value])
   // ページの絵の上の位置 = 範囲 + ずらした量
   const shift = space?.shift ?? { x: 0, y: 0 }
   // 絵を収める広さ: 絵を置く所（フォームの残りの広さ）を測る
