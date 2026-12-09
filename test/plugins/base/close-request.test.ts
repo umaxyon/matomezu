@@ -64,7 +64,7 @@ function board() {
       CORE_CATALOG,
       readerOf(CORE_CATALOG, sourceOf(w.records), awaitsUserReadsOf(CORE_CATALOG)),
       // 参加者のいないワークルームの郵便には送り手が付かないので、ここで付ける
-      mails().map(m => ({ ...m, sender: { participant: "p", workroom, bird: "inko" as const } })),
+      mails().map(m => ({ ...m, sender: { participant: "p", workroom } })),
       workroom,
     )
   // 参加した AI に添える文（CLOSE_REQUEST の aiJoinedWorkroom）
@@ -167,7 +167,7 @@ test("答えを待つ郵便は、そのワークルームから送った物だ�
     ...base,
     mail: "@matomezu/base:proposal",
     props: { title: "t", body: "", book: "b", changes: [{ action: "x", args: {} }], snapshot: {} },
-    ...(workroom ? { sender: { participant: "p", workroom, bird: "inko" as const } } : {}),
+    ...(workroom ? { sender: { participant: "p", workroom } } : {}),
   })
   expect(read([sent("w1")])).toHaveLength(1)
   expect(read([sent("w2"), sent()])).toHaveLength(0)

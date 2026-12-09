@@ -24,3 +24,14 @@ export function calloutTail(size: Size, tip: Point, width: number, corner: numbe
     at(along + half, edge),
   ]
 }
+
+// 尾と本体の線を分ける mask の範囲: 本体（大きさ size、左上が 0,0）と尾の点 points を囲み、太さ strokeWidth の線が収まるだけ広げる。
+// 線は中心から両側へ半分ずつ描くが、尾の先の尖った角は線の外へ出るので、太さの 2 倍と 1px を空ける。範囲の外に出た線はそこで切れる
+export function tailMaskRegion(size: Size, points: readonly Point[], strokeWidth: number) {
+  const xs = [0, size.w, ...points.map(p => p.x)]
+  const ys = [0, size.h, ...points.map(p => p.y)]
+  const margin = strokeWidth * 2 + 1
+  const x = Math.min(...xs) - margin
+  const y = Math.min(...ys) - margin
+  return { x, y, width: Math.max(...xs) + margin - x, height: Math.max(...ys) + margin - y }
+}
