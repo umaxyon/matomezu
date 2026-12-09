@@ -21,6 +21,51 @@
   outline: 2px solid var(--skin-accent);
   outline-offset: 2px;
 }
+/* 絵のボタン: 絵の下に今の色の帯。「なし」の帯は点線の枠だけ */
+.iconButton {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--skin-text);
+  cursor: pointer;
+}
+.iconButton:hover:not(:disabled) {
+  background: var(--skin-btn-hover);
+}
+.iconButton:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.iconButton:focus-visible {
+  outline: 2px solid var(--skin-accent);
+  outline-offset: 1px;
+}
+.iconButton svg {
+  display: block;
+  width: 14px;
+  height: 12px;
+}
+.strip {
+  box-sizing: border-box;
+  width: 14px;
+  height: 4px;
+  border-radius: 1px;
+  background: var(--color);
+  box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.45);
+}
+.iconButton[data-none="true"] .strip {
+  border: 1px dashed color-mix(in srgb, var(--skin-text) 70%, transparent);
+  background: transparent;
+  box-shadow: none;
+}
 /* ポップアップ */
 .popup {
   position: fixed;

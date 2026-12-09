@@ -1,6 +1,6 @@
 // バーに並ぶ、選んだアイテムの見た目の入力Form: 文字枠=文字色と箱（塗り・枠の色・枠の太さ・外形）、吹き出し=文字色と本体の塗り・枠の色・枠の太さ・外形、線=色・太さ・点線（直線だけ矢印）、楕円・長方形=塗り・枠の色・枠の太さ。
 // アイテムの種類に合う物だけを出し、変えるのはコマンド slide-set（行えなければ押せない）。色は「なし」（塗りは塗らない。枠の色は枠なし）か、テーマの代表色か、好きな色
-import { useRef, useState } from "react"
+import { type ReactNode, useRef, useState } from "react"
 import { NO_OUTERMOST } from "../../../../plugin-api"
 import { useActions, useCommand, useMessages } from "../../../../plugin-api/ui"
 import { OUTLINE_RULES } from "../../../base"
@@ -15,7 +15,16 @@ import {
 } from "../../../base/ui"
 import { ARROW_HEADS } from "../block-arrow"
 import { SLIDE_SET } from "../commands"
-import { TAIL_PIN_ICON } from "../icons"
+import {
+  ARROW_ICON,
+  DASHED_ICON,
+  FILL_ICON,
+  LINE_COLOR_ICON,
+  OUTLINE_COLOR_ICON,
+  TAIL_PIN_ICON,
+  TEXT_COLOR_ICON,
+  WIDTH_ICON,
+} from "../icons"
 import { kit } from "../kit"
 import {
   BLOCK_ARROW,
@@ -134,12 +143,12 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
     </span>
   )
   // outline: 枠の色。「なし」は枠なし（NO_OUTLINE）で、未設定（テーマの文字の色の枠）とは別
-  const colorField = (field: StyleField, key: string, label: string, outline = false) =>
+  const colorField = (field: StyleField, key: string, label: string, icon: ReactNode, outline = false) =>
     swatches !== NO_SWATCHES && (
       <span key={field} className={styles.field}>
-        {label}
         <ColorPicker
           label={label}
+          icon={icon}
           value={outline ? (str(key) === NO_OUTLINE ? NO_COLOR : (str(key) ?? swatches.none)) : (str(key) ?? NO_COLOR)}
           palette={swatches.palette}
           none={swatches.none}
@@ -155,20 +164,20 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
       {fields.map(field => {
         switch (field) {
           case "text-color":
-            return colorField(field, "color", t("Text color"))
+            return colorField(field, "color", t("Text color"), TEXT_COLOR_ICON)
           case "color":
-            return colorField(field, "color", t("Color"))
+            return colorField(field, "color", t("Color"), LINE_COLOR_ICON)
           case "fill":
-            return colorField(field, "fill", t("Fill"))
+            return colorField(field, "fill", t("Fill"), FILL_ICON)
           case "outline":
-            return colorField(field, "stroke", t("Outline color"), true)
+            return colorField(field, "stroke", t("Outline color"), OUTLINE_COLOR_ICON, true)
           case "box-fill":
             return (
               swatches !== NO_SWATCHES && (
                 <span key={field} className={styles.field}>
-                  {t("Fill")}
                   <ColorPicker
                     label={t("Fill")}
+                    icon={FILL_ICON}
                     value={box?.fill ?? NO_COLOR}
                     palette={swatches.palette}
                     none={swatches.none}
@@ -182,9 +191,9 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
             return (
               swatches !== NO_SWATCHES && (
                 <span key={field} className={styles.field}>
-                  {t("Outline color")}
                   <ColorPicker
                     label={t("Outline color")}
+                    icon={OUTLINE_COLOR_ICON}
                     value={!box || box.stroke === NO_OUTLINE ? NO_COLOR : (box.stroke ?? swatches.none)}
                     palette={swatches.palette}
                     none={swatches.none}
@@ -241,11 +250,13 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
                 key={field}
                 type="button"
                 className={styles.button}
+                aria-label={t("Dashed")}
+                title={t("Dashed")}
                 aria-pressed={str("dash") === "dashed"}
                 disabled={!set.enabled}
                 onClick={() => change({ dash: str("dash") === "dashed" ? null : "dashed" })}
               >
-                {t("Dashed")}
+                {DASHED_ICON}
               </button>
             )
           case "arrow":
@@ -254,11 +265,13 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
                 key={field}
                 type="button"
                 className={styles.button}
+                aria-label={t("Arrow")}
+                title={t("Arrow")}
                 aria-pressed={str("endHead") === "arrow"}
                 disabled={!set.enabled}
                 onClick={() => change({ endHead: str("endHead") === "arrow" ? null : "arrow" })}
               >
-                {t("Arrow")}
+                {ARROW_ICON}
               </button>
             )
           case "arrow-heads":
@@ -358,9 +371,10 @@ function WidthField({
     else apply(n)
   }
   return (
-    <label className={styles.numberField}>
-      {label}
+    <label className={styles.numberField} title={label}>
+      {WIDTH_ICON}
       <input
+        aria-label={label}
         type="number"
         min={zero ? 0 : undefined}
         max={MAX_STROKE_WIDTH}
