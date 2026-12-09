@@ -24,6 +24,7 @@ import {
   linePropsOf,
   MIN_SIZE,
   movedHandleProps,
+  type Reframe,
   ROTATES,
   STRAIGHT_LINE,
   squarable,
@@ -202,7 +203,7 @@ export type Drag =
       rect: Rect
       rotation: number
       points: readonly Point[] // 動かす前の点（枠の中の割合）
-      reframes: boolean // 点を動かすと枠を点に合わせ直す（線）。そうでなければ枠はそのまま（吹き出しの尾の先）
+      reframe: Reframe // 点を動かしたときの枠の出し直し（線は点に合わせ直し、吹き出しの尾の先は枠はそのまま）
       min: number
     }
   | {
