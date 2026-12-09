@@ -1303,6 +1303,7 @@ test("コマンドの run が受け取る操作（CommandActions）は、useActi
     "resetPluginState",
     "resetStageView",
     "resizeStage",
+    "runBulk",
     "select",
     "setEditing",
     "setPreviewArea",

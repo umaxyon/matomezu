@@ -115,3 +115,39 @@ test('bulk: "alone" のアクションの成否は、同じ流れのほかのア
     expect(store.state.getState().history.b1?.undo ?? []).toHaveLength(refused === PLACE ? 0 : 1)
   }
 })
+
+test("runBulk は、1 つでも断られれば、前のアクションも画面に残さず何も送らない", async () => {
+  const { store, sent } = observed()
+  const ran = store.actions.runBulk([
+    { action: PLACE, args: { item: BOX, at: { x: 40, y: 40 } }, on: { page: "p1" }, fill: [] },
+    { action: "@matomezu/base:page-update", args: { title: 1 }, on: { page: "p1" }, fill: [] },
+  ])
+  expect(ran).toMatchObject({ ok: false, at: 1 })
+  expect(captionsOf(store)).toEqual([])
+  await settled()
+  expect(sent).toHaveLength(0)
+})
+
+test("runBulk は、前のアクションの結果を fill であとのアクションの宛先に入れ、1 つのバルクで送る", async () => {
+  const { store, sent } = observed()
+  const type = pagesOf(store.state.getState().books.b1!)[0]!.type
+  const ran = store.actions.runBulk([
+    { action: "@matomezu/base:page-add", args: { type }, on: { book: "b1" }, fill: [] },
+    {
+      action: "@matomezu/base:page-update",
+      args: { title: "足した" },
+      on: { page: "x" },
+      fill: [{ into: "on.page", result: 0, path: "page" }],
+    },
+  ])
+  expect(ran).toMatchObject({ ok: true })
+  const made = ran.ok ? (ran.results[0] as { page: string }).page : ""
+  expect(pagesOf(store.state.getState().books.b1!).find(p => p.id === made)?.title).toBe("足した")
+  await settled()
+  expect(sent.map(b => b.map(d => [d.action, d.on]))).toEqual([
+    [
+      ["@matomezu/base:page-add", { book: "b1" }],
+      ["@matomezu/base:page-update", { page: made }],
+    ],
+  ])
+})
