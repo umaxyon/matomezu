@@ -23,7 +23,7 @@ import { useUserSetting } from "../../../ui/view-hooks"
 import { ActionButton, controlClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { NOTE } from "../note"
-import { type AnchorHow, useAnchorRef, useScreenRegionRef, useScreenRootRegionRef } from "../stand/anchors"
+import { type AnchorHow, FALLBACK, useAnchorRef, useScreenRegionRef, useScreenRootRegionRef } from "../stand/anchors"
 import { OneLineText } from "../text/OneLineText"
 import { TextField } from "../text/TextField"
 import { useBookAnnotationsOf } from "../utils/annotation-hooks"
@@ -584,8 +584,8 @@ const dragMarks = (drag: LibraryDrag | null, zone: string, row: string) => ({
 })
 
 // 中身の一覧の 1 つ（大きなアイコンと名前）。押して選び、ダブルクリックで開く（ページの在るワーカーブックは RowPressOf）
-// ツリーの行の控えのアンカーの付け方
-const STAND_BY: AnchorHow = { standBy: true }
+// ツリーの行の、代わりのアンカーの付け方
+const AS_FALLBACK: AnchorHow = { rank: FALLBACK }
 
 // ツリーの本の行の角の印: その本に伝言が在れば出す
 function BookNoteDot({ book }: { book: string }) {
@@ -673,7 +673,7 @@ function TreeNode({
   const open = unfolds && handlers.shown.has(row.id)
   // システムフォルダの下に映す行は、選ぶ・開く・消す（Delete）だけ（動かす・ファイルを落とす・右クリックのメニューは無い）
   const shownRow = row.kind === "shownRow"
-  // 伝言などを付けられる本の行は、その実の本を名指す控えのアンカー（押せば付く。中身の並びに同じ本が在れば、伝言はそちらのそばに出す）
+  // 伝言などを付けられる本の行は、その実の本を名指す代わりのアンカー（押せば付く。中身の並びに同じ本が在れば、伝言はそちらのそばに出す）
   const anchor = useAnchorRef()
   const noted = useNotedBookOf()(row.id)
   return (
@@ -701,7 +701,7 @@ function TreeNode({
               <span className={styles.toggle} />
             )}
             <button
-              ref={noted === undefined ? undefined : anchor(noted, { book: noted }, STAND_BY)}
+              ref={noted === undefined ? undefined : anchor(noted, { book: noted }, AS_FALLBACK)}
               type="button"
               className={styles.name}
               data-library-row={row.id}

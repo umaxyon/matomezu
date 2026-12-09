@@ -854,7 +854,7 @@ function withFollowed(
     ? followChanges(ctx, action, source, changes, entries, sent, ended)
     : { ok: true as const, records: changes, followed: [], backyard: [], hostMessages: [], aiEditTickets: [] }
   if (!followed.ok) return followed
-  const yard = followedInBackyard(world, world.annotations, followed.backyard, world.bookAnnotations)
+  const yard = followedInBackyard(world, world.annotations, followed.backyard, world.bookAnnotations ?? NO_BOOK_NOTES)
   if (!yard.ok) return { ok: false, reason: "needs-rows", books: yard.needs }
   // フォローステップは、隠しページかを変えない（隠しページを作るのも。make で置くブックのページも）
   const hiding = yard.changes && hidingDeclined(world.pages, withChanges(world, yard.changes).pages, NO_HIDING)
@@ -892,6 +892,9 @@ function withFollowed(
 
 // フォローステップが名指す隠しページ（無い。フォローステップは隠しページかを変えない）
 const NO_HIDING: ReadonlySet<string> = new Set()
+
+// ブックのアノテーションの読み口を持たない世界の読み口（どのブックにも無い）
+const NO_BOOK_NOTES: BookAnnotationsOf = () => []
 
 // 書庫を変えないときの、ページとフォルダの変わり
 const NO_TABLE_CHANGES: TableChanges = { pages: {}, folders: {} }
