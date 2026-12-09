@@ -169,6 +169,11 @@
   top: calc(var(--rows-height) * var(--row-index) / var(--row-of));
   height: calc(var(--rows-height) / var(--row-of));
 }
+/* 上下に分けた並びの 2 枚目から下は、上の縁に線を引く（上の物と地の色が同じでも境目が分かる） */
+.plain[data-below="true"],
+.bookScreen[data-below="true"] {
+  border-top: 1px solid var(--skin-border);
+}
 /* ブックスクリーンを並びに入れている間のコントロールセンターの側: 地を敷かず、ポインタは並びの行と下の行だけが受ける（上の行のブックスクリーンを覆わない） */
 .center[data-mixed="true"] {
   background: transparent;
