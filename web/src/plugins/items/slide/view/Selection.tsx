@@ -1,14 +1,17 @@
-// 選んだ描画シェイプの上に出す物: 枠線・四隅と四辺のつまみ・回すつまみ（右上の角の斜め外）と、そばに立つバー（スタンド。上が足りなければ下。角度（線でない物は「水平に戻す」）・見た目の入力Form）。
+// 選んだ描画シェイプの上に出す物: 枠線・四隅と四辺のつまみ・回すつまみ（右上の角の斜め外）と、そばに立つバー（スタンド。上に右の端をそろえて立て、上が足りなければ下。角度（線でない物は「水平に戻す」）・見た目の入力Form。どれも絵で、名前はポインタを置くと出る）。
+// 字を書き換えている間は、どれも出さない（文字のバーだけにする）。
 // 枠とつまみは、アイテムと同じ位置・大きさ・角度でかける。大きさは画面の上で一定にする（紙の倍率 --paper-zoom で割る）。バーは傾けず、倍率でも変えない（スタンドが付いて動く）
-import { useState } from "react"
+import { type CSSProperties, useState } from "react"
 import type { Rect } from "../../../../plugin-api"
 import { useCommand, useMessages } from "../../../../plugin-api/ui"
 import type { STRETCH_BOTH, Stretch } from "../../../base"
 import { Stand } from "../../../base/ui"
 import { SLIDE_ALIGN_SELECTED, SLIDE_SET } from "../commands"
+import { ANGLE_ICON, LEVEL_ICON } from "../icons"
 import { kit } from "../kit"
 import { normalizeAngle, pointsOnPaper } from "../rect"
 import { handlePointsOf, selectionRuleOf } from "../slide"
+import { TURN_GRIP, turnGripRoom } from "../turn-grip"
 import { AlignMenu } from "./AlignMenu"
 import styles from "./Selection.module.css"
 import { StyleFields, type StyleSubject, showsGroupBar } from "./StyleFields"
@@ -43,64 +46,75 @@ const TOP_BOTTOM = GRIPS.filter(g => g.at[0] === 50)
 const gripsFor = (stretch: Stretch | typeof STRETCH_BOTH, scaled: boolean) =>
   stretch === "width" ? (scaled ? [...CORNERS, ...SIDES] : SIDES) : stretch === "ratio" ? CORNERS : GRIPS
 
-export function Selection({ item, hidden }: { item: SelectedItem; hidden: boolean }) {
+export function Selection({ item, zoom }: { item: SelectedItem; zoom: number }) {
   const { rect, rotation } = item
   const t = useMessages(kit)
   const rule = selectionRuleOf(item.kind)
   return (
     <>
-      {!hidden && (
-        <div
-          className={styles.frame}
-          style={{
-            left: rect.x,
-            top: rect.y,
-            width: rect.w,
-            height: rect.h,
-            transform: rotation ? `rotate(${rotation}deg)` : undefined,
-          }}
-        >
-          {/* 点で形を変える物（線）は、枠のつまみを出さない */}
-          {rule.grips !== "none" &&
-            (rule.grips === "height" ? TOP_BOTTOM : gripsFor(item.stretch, item.scaled)).map(g => (
-              <div
-                key={g.id}
-                className={styles.grip}
-                data-grip={g.id}
-                data-edge={g.at[0] === 50 || g.at[1] === 50}
-                style={{ left: `${g.at[0]}%`, top: `${g.at[1]}%` }}
-              />
-            ))}
-          {item.rotates && rule.turnGrip && (
-            <div className={styles.rotate} data-rotate title={t("Rotate")}>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M19 12a7 7 0 1 1-2.1-5M19 4v4h-4" />
-              </svg>
-            </div>
-          )}
-        </div>
+      <div
+        className={styles.frame}
+        style={{
+          left: rect.x,
+          top: rect.y,
+          width: rect.w,
+          height: rect.h,
+          transform: rotation ? `rotate(${rotation}deg)` : undefined,
+          ...TURN_GRIP_VARS,
+        }}
+      >
+        {/* 点で形を変える物（線）は、枠のつまみを出さない */}
+        {rule.grips !== "none" &&
+          (rule.grips === "height" ? TOP_BOTTOM : gripsFor(item.stretch, item.scaled)).map(g => (
+            <div
+              key={g.id}
+              className={styles.grip}
+              data-grip={g.id}
+              data-edge={g.at[0] === 50 || g.at[1] === 50}
+              style={{ left: `${g.at[0]}%`, top: `${g.at[1]}%` }}
+            />
+          ))}
+        {item.rotates && rule.turnGrip && (
+          <div className={styles.rotate} data-rotate title={t("Rotate")}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M19 12a7 7 0 1 1-2.1-5M19 4v4h-4" />
+            </svg>
+          </div>
+        )}
+      </div>
+      <PointHandles item={item} />
+      {(item.rotates || showsGroupBar([item.kind])) && (
+        <Bar item={item} gripRoom={item.rotates && rule.turnGrip ? turnGripRoom(item.rect, item.rotation, zoom) : 0} />
       )}
-      {!hidden && <PointHandles item={item} />}
-      {(item.rotates || showsGroupBar([item.kind])) && <Bar item={item} />}
     </>
   )
 }
 
-function Bar({ item }: { item: SelectedItem }) {
+// 回すつまみの置き場所を .rotate へ渡す
+const TURN_GRIP_VARS = {
+  "--turn-grip-gap": `${TURN_GRIP.gap}px`,
+  "--turn-grip-rise": `${TURN_GRIP.rise}px`,
+  "--turn-grip-size": `${TURN_GRIP.size}px`,
+} as CSSProperties
+
+// バー: 右の端を枠の右の端にそろえて上に立てる。gripRoom は、回すつまみがバーの下に入るときに、バーを上げる画面の px
+function Bar({ item, gripRoom }: { item: SelectedItem; gripRoom: number }) {
   const t = useMessages(kit)
   const set = useCommand(SLIDE_SET.id)
   return (
-    <Stand anchor={item.id} side="above" through label={t("Change on slide")}>
-      <div className={styles.barBox}>
+    <Stand anchor={item.id} side="above" align="end" through label={t("Change on slide")}>
+      <div className={styles.barBox} style={{ "--grip-room": `${gripRoom}px` } as CSSProperties}>
         <div className={styles.bar} data-bar role="toolbar" aria-label={t("Change on slide")}>
           {!item.rotates ? null : selectionRuleOf(item.kind).angle === "level" ? (
             <button
               type="button"
               className={styles.button}
+              aria-label={t("Level")}
+              title={t("Level")}
               disabled={!set.enabled || item.rotation === 0}
               onClick={() => set.run({ items: [item.id], props: { rotation: null } })}
             >
-              {t("Level")}
+              {LEVEL_ICON}
             </button>
           ) : (
             <AngleField key={`${item.id}:${item.rotation}`} item={item} />
@@ -130,9 +144,10 @@ function AngleField({ item }: { item: SelectedItem }) {
     if (angle !== item.rotation) set.run({ items: [item.id], props: { rotation: angle === 0 ? null : angle } })
   }
   return (
-    <label className={styles.numberField}>
-      {t("Angle")}
+    <label className={styles.numberField} title={t("Angle")}>
+      {ANGLE_ICON}
       <input
+        aria-label={t("Angle")}
         type="number"
         min={-360}
         max={360}
@@ -145,7 +160,6 @@ function AngleField({ item }: { item: SelectedItem }) {
           if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur()
         }}
       />
-      °
     </label>
   )
 }
@@ -164,7 +178,7 @@ export function GroupSelection({ rect, subjects }: { rect: Rect; subjects: reado
         ))}
       </div>
       {(hasTools || aligns) && (
-        <Stand anchor={subjects.map(s => s.id)} side="above" label={t("Change on slide")}>
+        <Stand anchor={subjects.map(s => s.id)} side="above" align="end" label={t("Change on slide")}>
           <div className={styles.bar} data-bar role="toolbar" aria-label={t("Change on slide")}>
             <StyleFields subjects={subjects} />
             {hasTools && aligns && <span className={styles.divider} aria-hidden="true" />}
