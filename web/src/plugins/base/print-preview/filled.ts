@@ -2,7 +2,7 @@
 // 形は、掛かっている印刷区画のどれにも載る（sheetsOfShape。またいだ形は、印刷プレビューと印刷では紙の境目で切れる）。
 // 利用者が手で置く図のタイプは、またいだ形を印刷プレビューの前に直してもらう（crossingShapes。印刷区画より大きい形は直せないので、切れてよい）。
 // つなぐもの（線など）は、手で決めた所を表す点（定義の printBelongingPoints。線では手で直した区間の折れ目）がある印刷区画に載る（両端は形の印刷区画に載るので数えない。
-// 通り抜けるだけの印刷区画には載らない）。判定できるのは、アイテムの位置をデータに持つタイプ（置けるアイテムのあるタイプ）だけ。
+// 通り抜けるだけの印刷区画と、紙の左か上の外には載らない）。判定できるのは、アイテムの位置をデータに持つタイプ（置けるアイテムのあるタイプ）だけ。
 // ほかのタイプは null（どの印刷区画も載っているとして扱う）。ページの slide の形は、本体のタイプでだけ数える（背景は数えない）
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
 import { slideIsBackground } from "../../../core/def/page-type"
@@ -18,8 +18,10 @@ import type { PrintSheets } from "."
 // 印刷区画の鍵（列,行）
 export const sheetKey = (column: number, row: number): string => `${column},${row}`
 
-// 長さ len の印刷区画を並べた向きで、始め at・長さ size の形が掛かる印刷区画の番号（端がちょうど境目なら、次の印刷区画には掛からない）
+// 長さ len の印刷区画を並べた向きで、始め at・長さ size の形が掛かる印刷区画の番号（端がちょうど境目なら、次の印刷区画には掛からない。
+// 紙の始めより前で終わる形は、どの印刷区画にも掛からない）
 function cellsAlong(at: number, size: number, len: number): number[] {
+  if (at + size < 0 || (size > 0 && at + size <= 0)) return []
   const first = Math.max(0, Math.floor(at / len))
   const last = Math.max(first, Math.ceil((at + size) / len - 1e-9) - 1)
   return Array.from({ length: last - first + 1 }, (_, i) => first + i)
@@ -101,6 +103,7 @@ export function filledSheets(catalog: CoreCatalog, page: ItemPage): ReadonlySet<
   const setting = settingsAt(catalog, page)
   for (const [def, list] of byConnector(catalog, page))
     for (const p of def.printBelongingPoints?.(list, areas, setting) ?? []) {
+      if (p.x < 0 || p.y < 0) continue
       const at = sheetAt(p, paper)
       filled.add(sheetKey(at.column, at.row))
     }

@@ -129,6 +129,12 @@ test("ミニマップと印刷区画の既定は、ページの slide の形も�
   ])
   expect(filledSheets(CORE_CATALOG, { ...page, slide: [text] } as never)?.size).toBe(1)
   expect(filledSheets(CORE_CATALOG, { ...page, slide: [] } as never)?.size).toBe(0)
+  // 紙の左か上の外に丸ごと出た形だけのスライドは、何も載っていない（白紙を刷らない）
+  const outside = [
+    { ...text, id: "l", x: -1500, w: 200 },
+    { ...text, id: "u", y: -500, h: 40 },
+  ]
+  expect(filledSheets(CORE_CATALOG, { ...page, slide: outside } as never)?.size).toBe(0)
 })
 
 test("slide のアクション（attach.slides）は、slide を持つタイプに付く", () => {
