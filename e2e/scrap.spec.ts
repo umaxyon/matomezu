@@ -503,3 +503,35 @@ test.describe("マークダウンの 2 枚目より下", () => {
     expect(Math.abs(inScrap - onStage)).toBeLessThan(3)
   })
 })
+
+test.describe("長い文書のページ全体を切り抜く", () => {
+  const text = Array.from({ length: 70 }, (_, i) => `段落 ${i + 1}。文書全体の高さを確かめます。`).join("\n\n")
+  test.use({
+    books: [
+      [
+        testBook("scrap-md-whole", "長い本文", [
+          testPage(MARKDOWN, "scrap-md-whole-page", { title: "本文", orientation: "portrait", text }),
+        ]),
+      ],
+      {},
+    ],
+  })
+
+  test("切り抜き枠が測定後の文書全体を覆う", async ({ page }) => {
+    await page.goto(bookScreenUrl("scrap-md-whole"))
+    await page.getByRole("tab", { name: "本文" }).click({ button: "right" })
+    await page.getByRole("menu").getByRole("menuitem", { name: "スクラップを切り抜く" }).click()
+    const cut = page.getByRole("dialog", { name: "スクラップを切り抜く" })
+    const area = cut.locator("[data-scrap-area]")
+    await expect(area).toBeVisible()
+    const picture = cut.locator("[class*=picture]")
+    await expect.poll(async () => (await area.boundingBox())?.height).toBeGreaterThan(320)
+    const crop = await area.boundingBox()
+    const full = await picture.boundingBox()
+    expect(crop).not.toBeNull()
+    expect(full).not.toBeNull()
+    expect(Math.abs(crop!.x - full!.x)).toBeLessThan(2)
+    expect(Math.abs(crop!.y - full!.y)).toBeLessThan(2)
+    expect(Math.abs(crop!.height - full!.height)).toBeLessThan(2)
+  })
+})
