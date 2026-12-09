@@ -187,7 +187,7 @@ func (h *Hub) shownBackyardBooksHeld(backyard string) []folderEntry {
 }
 
 // ShownBackyardBooks は、システムフォルダの下に映す全部のバックヤードの、並びの順のブック（システムフォルダの印の順。AI の応えを待つ物が、
-// read_folder と同じく、映したブックのアノテーションも数えるため）
+// read_folder と同じく、映したブックのページのアノテーションも数えるため）
 func (h *Hub) ShownBackyardBooks() []folderEntry {
 	h.mu.Lock()
 	defer h.mu.Unlock()

@@ -271,7 +271,7 @@ const UI_EXPORTS = uiExports()
 ) => checkLibraryLine(folders, pages)
 
 // 残したアノテーションを今の機能台帳で確かめ、効かないもの（種類が無い W018・形が合わない W019）の warning の 1 行ずつを返す（常駐がログに書く）。
-// 受けるのは、ブックと、そのページごとのアノテーション（ページの id → 並び）の組。読めないブックのアノテーションは確かめない
+// 受けるのは、ブックと、そのページごとのアノテーション（ページの id → 並び）の組。読めないブックのページのアノテーションは確かめない
 ;(globalThis as { matomezuCheckAnnotations?: (pairs: string) => string }).matomezuCheckAnnotations = pairs =>
   checkAnnotationLines(assembled, pairs)
 
@@ -340,7 +340,7 @@ const UI_EXPORTS = uiExports()
   JSON.stringify(checkRecords(assembled.catalog.core, restoreRecords(JSON.parse(records))).map(warningText))
 
 // ステージエントリ（ブックか、ブックの外のページ）とそのページごとのアノテーションの組ごとに、AI に見せる並び（annotationsForAi。付いているページと、AI の応えを待っているか。ブックのページの順）を返す。
-// 読めないブックのアノテーションは、待たないものとして返す
+// 読めないブックのページのアノテーションは、待たないものとして返す
 ;(globalThis as { matomezuAiAnnotations?: (pairs: string) => string }).matomezuAiAnnotations = pairs =>
   aiAnnotationsOf(assembled, pairs)
 

@@ -1,6 +1,6 @@
 // ワーカーブックの片付けと名前: tickets-history のブックを、持ち主のレコード（workKey が指すワークルームや、作業のレコード）の変わりに応じて直すフォローステップ。
 // ワークルームが消えたら（ワークルームを消した・引き継がずに入り直した）そのワークルーム自身のブックを、作業のレコードが消えたらそのレコードのブックを完全に消す。
-// 作業が終わったら（作業のレコードが、閉じていない物から閉じた物に変わった。workClosed）、その作業のレコードのブックのアノテーションを消す（ブックは残る）。
+// 作業が終わったら（作業のレコードが、閉じていない物から閉じた物に変わった。workClosed）、その作業のレコードのブックのページのアノテーションを消す（ブックは残る）。
 // ブックの名前は、ワークルームの名前か作業のレコードの短く呼ぶ名前（worker-book.ts の workerBookOf）の写しなので、それが変わったら同じ書き込みで直す。
 // あわせて、作業のレコードの種類（workroomWorkSubjects）が workClosed と workRecordName を持つかの台帳アセンブルの確かめ
 import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
@@ -18,7 +18,7 @@ import { withWorkroomPages } from "./workroom-pages"
 declare module "../../../core/catalog" {
   interface SubjectExtras {
     // 作業のレコード record が閉じているか（例: チケットが完了のレーンにある）。workroomWork が答えるレコードの種類が書く。
-    // 閉じていない物から閉じた物に変わる（作ったときに閉じていても）と作業が終わり、そのレコードのワーカーブックのアノテーションを消す。
+    // 閉じていない物から閉じた物に変わる（作ったときに閉じていても）と作業が終わり、そのレコードのワーカーブックのページのアノテーションを消す。
     // read はレコードの読み口で、読めるのは workClosedReads に書いた種類だけ（ほかは none と空）
     workClosed?(record: unknown, read: RecordReader): boolean
     // workClosed が読む種類
@@ -135,7 +135,7 @@ export function workEnded(
   )
 }
 
-// 作業のレコード（workClosed を持つ種類）が消えたらそのブックを完全に消し、作業が終わったらそのブックのアノテーションを消す
+// 作業のレコード（workClosed を持つ種類）が消えたらそのブックを完全に消し、作業が終わったらそのブックのページのアノテーションを消す
 export const FOLLOW_WORK_ENDED: FollowStepDef = {
   watches: { having: "workClosed" },
   writes: [],
