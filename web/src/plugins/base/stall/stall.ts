@@ -186,27 +186,27 @@ const mergeNudgeOf = (title: string, { branch, only }: BranchFacts): string =>
   "If it is not done, write down what you wait for next (such as in your workroom note). " +
   "If you are waiting for something matomezu does not know, such as a background task or the merge queue, just end your turn."
 
-// 始めの催促の答え: 催促するなら、AI に渡す文 notice と、文を書いたプラグイン plugin と、催促した作業のレコード work（常駐が作業ごとに 1 度の覚えに使う）
-export type StartNudgeAnswer =
+// 続行催促の答え: 催促するなら、AI に渡す文 notice と、文を書いたプラグイン plugin と、催促した作業のレコード work（常駐が作業ごとに 1 度の覚えに使う）
+export type GoOnNudgeAnswer =
   | { readonly nudge: false }
   | { readonly nudge: true; readonly notice: string; readonly plugin: string; readonly work: WorkKey }
 
 // 読み口 source から、ターンを終えようとするワークルーム workroom の参加者に、今の作業を続けるよう促すか（facts は常駐だけが知る様子）。
 // 作業中で利用者を待っておらず、利用者がその作業でまだ話しかけていないとき（振られたが声を掛けられていない）に促す。作業ごとに 1 度に絞るのは常駐
-export function workroomStartNudgeFrom(
+export function workroomGoOnNudgeFrom(
   catalog: CoreCatalog,
   source: RecordSource | undefined,
   workroom: string,
   facts: StallFacts,
-): StartNudgeAnswer {
+): GoOnNudgeAnswer {
   const read = readerOf(catalog, source, stallReadsOf(catalog))
   const work = idleWorkIn(catalog, read, workroom, facts)
   if (work === undefined || sameWorkKey(facts.talkedOn, work)) return { nudge: false }
-  return { nudge: true, notice: startNudgeOf(workTitleOf(catalog, read, work)), plugin: kit.id, work }
+  return { nudge: true, notice: goOnNudgeOf(workTitleOf(catalog, read, work)), plugin: kit.id, work }
 }
 
-// 始めの催促の文（title は作業の名前）
-const startNudgeOf = (title: string): string =>
+// 続行催促の文（title は作業の名前）
+const goOnNudgeOf = (title: string): string =>
   `You are ending your turn while holding your current work ${title}, not waiting for the user's answer. ` +
   "If you have not finished it, go on with it now in this turn, without waiting to be told: what you are asked is in its record. " +
   "If it is done, do what your project's workflow tells for finished work (such as having it merged or asking whether it may be closed). " +

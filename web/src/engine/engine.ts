@@ -81,9 +81,9 @@ import {
   myWorkdesk,
   waitNudges,
   workroomActivities,
+  workroomGoOnNudge,
   workroomMergeNudge,
   workroomStall,
-  workroomStartNudge,
   workroomWorkKey,
   workTitle,
 } from "./workrooms"
@@ -499,9 +499,8 @@ const UI_EXPORTS = uiExports()
 
 // ターンを終えようとするワークルームの参加者に、今の作業を続けるよう促すか（facts は常駐だけが知る様子の JSON。常駐が、ターンの終わりのフックに答えるときに使う）。
 // 作業はレコードから決まるので、常駐が読み口を置いている間に呼ぶ
-;(
-  globalThis as { matomezuWorkroomStartNudge?: (workroom: string, facts: string) => string }
-).matomezuWorkroomStartNudge = (workroom, facts) => workroomStartNudge(assembled, workroom, facts)
+;(globalThis as { matomezuWorkroomGoOnNudge?: (workroom: string, facts: string) => string }).matomezuWorkroomGoOnNudge =
+  (workroom, facts) => workroomGoOnNudge(assembled, workroom, facts)
 
 // ワークルームの作業のレコード（JSON。作業中でなければ空。常駐が、利用者トリガートークのときの作業を覚える）。常駐が読み口を置いている間に呼ぶ
 ;(globalThis as { matomezuWorkroomWorkKey?: (workroom: string) => string }).matomezuWorkroomWorkKey = workroom =>

@@ -136,7 +136,7 @@ const refreshFailedText = "Your conversation could not be cleared after you aske
 // 会話を空にできると名乗った参加者には: 部品に渡したのに空にならなかった頼みがあれば、それを伝える文（1 度だけ。渡したら消す）。
 // 空にする頼みをまだ部品が受け取っていなければ空（このターンの終わりに空になる）。ワークルームの引継ぎ対象チケットの事とノートを書いて会話を空にする頼み
 // （エンジンの HandoffDue。作業が替わった常駐メッセージのあとに先に渡していても、AI が頼みを出すまで毎ターン）があれば、それ。
-// どの参加者にも、ほかにする事が無ければ、作業中で利用者を待っていないときに作業ごとに 1 度、今の作業を続けるよう促す文（startNudgeLocked。空にならなかった知らせにも、改行して続ける）
+// どの参加者にも、ほかにする事が無ければ、作業中で利用者を待っていないときに作業ごとに 1 度、今の作業を続けるよう促す文（goOnNudgeLocked。空にならなかった知らせにも、改行して続ける）
 func (h *Hub) TurnEndDue(session string) (string, error) {
 	id := h.joinedOfSession(session)
 	if id == "" {
@@ -164,7 +164,7 @@ func (h *Hub) TurnEndDue(session string) (string, error) {
 			}
 		}
 	}
-	start, err := h.startNudgeLocked(id)
+	start, err := h.goOnNudgeLocked(id)
 	if err != nil {
 		return failed, err
 	}

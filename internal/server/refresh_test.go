@@ -99,7 +99,7 @@ func TestRefreshRequestIsKeptOnlyForARefreshableAI(t *testing.T) {
 
 // ターンの終わりのフックが訊く、ターンを終える前にする事: 引継ぎ対象チケットがある間は会話を空にする頼み。頼みを部品が受け取るまでは無し。
 // 部品が受け取ったのに、空にしたあとの会話がその文で始まらなければ（元の会話にその文が打たれても）、空にならなかった事を 1 度だけ。始まれば無し。
-// 会話を空にできると名乗っていなければ、空にする頼みも空にならなかった事も無い（今の作業を続けるよう促すのは、名乗りに依らない。TestStartNudgeIsGivenOncePerWork）
+// 会話を空にできると名乗っていなければ、空にする頼みも空にならなかった事も無い（今の作業を続けるよう促すのは、名乗りに依らない。TestGoOnNudgeIsGivenOncePerWork）
 func TestHandoffDueAsksForARefreshUntilTheConversationIsCleared(t *testing.T) {
 	t.Parallel()
 	s, _ := joinWorld(t, joinStore(t))

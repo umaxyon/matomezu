@@ -18,9 +18,9 @@ import {
   type StallFacts,
   waitNudgesAnsweredFrom,
   workroomActivitiesFrom,
+  workroomGoOnNudgeFrom,
   workroomMergeNudgeFrom,
   workroomStallFrom,
-  workroomStartNudgeFrom,
   workroomWaitNudgeFrom,
   workroomWorkFrom,
   workTitleIn,
@@ -68,11 +68,11 @@ export function workroomStall(of: Assembled, workroom: string, facts: string, no
   )
 }
 
-// engine.ts の matomezuWorkroomStartNudge の中身: ターンを終えようとするワークルーム workroom の参加者に、今の作業を続けるよう促すか（StartNudgeAnswer の JSON）。
+// engine.ts の matomezuWorkroomGoOnNudge の中身: ターンを終えようとするワークルーム workroom の参加者に、今の作業を続けるよう促すか（GoOnNudgeAnswer の JSON）。
 // facts は常駐だけが知る様子（StallFacts の JSON）
-export function workroomStartNudge(of: Assembled, workroom: string, facts: string): string {
+export function workroomGoOnNudge(of: Assembled, workroom: string, facts: string): string {
   return JSON.stringify(
-    workroomStartNudgeFrom(of.catalog.core, hostSourceOrEmpty(), workroom, JSON.parse(facts) as StallFacts),
+    workroomGoOnNudgeFrom(of.catalog.core, hostSourceOrEmpty(), workroom, JSON.parse(facts) as StallFacts),
   )
 }
 

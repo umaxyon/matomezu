@@ -17,9 +17,9 @@ import { WORKROOM } from "../../../web/src/plugins/base/participant/workroom"
 import {
   type StallFacts,
   waitNudgesAnsweredFrom,
+  workroomGoOnNudgeFrom,
   workroomMergeNudgeFrom,
   workroomStallFrom,
-  workroomStartNudgeFrom,
   workroomWaitNudgeFrom,
 } from "../../../web/src/plugins/base/stall/stall"
 import { WAIT_NUDGE_MAIL } from "../../../web/src/plugins/base/wait-nudge/mail"
@@ -204,10 +204,10 @@ test("マージ催促は、作業中で利用者を待たずにターンを終�
   expect(nudge(1)).toMatchObject({ notice: expect.stringContaining("has 1 commit that") })
 })
 
-test("始めの催促は、作業中で利用者を待たずにターンを終え、利用者がその作業でまだ話しかけていないときだけ。待つと答えた作業でも促さない。文は作業の名前を言う", () => {
+test("続行催促は、作業中で利用者を待たずにターンを終え、利用者がその作業でまだ話しかけていないときだけ。待つと答えた作業でも促さない。文は作業の名前を言う", () => {
   const { act, room, ticket, world } = board()
   const nudge = (facts: Partial<StallFacts> = {}) =>
-    workroomStartNudgeFrom(CORE_CATALOG, sourceOf(world().records as Records), room, {
+    workroomGoOnNudgeFrom(CORE_CATALOG, sourceOf(world().records as Records), room, {
       alive: true,
       pendingMessages: [],
       askingPermission: false,
@@ -227,7 +227,7 @@ test("始めの催促は、作業中で利用者を待たずにターンを終�
   const held = ticket2({ assignees: [room2], waitingAssignees: [room2] })
   act2(ai(room2), "ticket-start", {}, { record: held })
   const nudge2 = (facts: Partial<StallFacts> = {}) =>
-    workroomStartNudgeFrom(CORE_CATALOG, sourceOf(world2().records as Records), room2, {
+    workroomGoOnNudgeFrom(CORE_CATALOG, sourceOf(world2().records as Records), room2, {
       alive: true,
       pendingMessages: [],
       askingPermission: false,
