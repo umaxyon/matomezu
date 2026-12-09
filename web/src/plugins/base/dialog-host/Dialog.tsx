@@ -121,6 +121,7 @@ export function Dialog({
       <div
         ref={bodyRef}
         className={styles.body}
+        data-dialog-body
         data-fixed={large || height !== undefined}
         style={
           large

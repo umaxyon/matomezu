@@ -310,11 +310,6 @@ export function AnchorsProvider({
   )
 }
 
-// アンカーの表がダイアログの枠の中か（ダイアログの中の道具は store/tools-at.ts の dialogToolNow で決まる）
-export function useAnchorsInDialog(): boolean {
-  return useContext(Context)?.frame !== undefined
-}
-
 // アンカーの表の開いた所（アンカーの表の外なら null）
 export function useAnchorsPlace(): OpenedPlace | null {
   return useContext(Context)?.place ?? null

@@ -10,7 +10,6 @@ import { sourceOf } from "../core/record-source"
 import { askedOutermostOf, shownPageId } from "../core/stage"
 import {
   hasTool,
-  NO_TOOLS_ON,
   type ScreenTools,
   screenToolPlace,
   screenToolsOf,
@@ -120,39 +119,3 @@ export function setToolAt(catalog: CoreCatalog, state: ToolState, at: string, to
   const next = { ...screen, tools: { ...toolsOf(screen), [set]: tool } }
   return { ...win, screens: win.screens.map(s => (s === screen ? next : s)) }
 }
-
-// 開いた所 at から開いたダイアログの中で、行う者 actor が道具を使えるか: 組と道具の定義の usable は開いた所の物で問い（スクリーンの定義は、開いた所を並べるスクリーンの物）、
-// 行うアクションは、開いた所のページやレコードでなく、スクリーンから呼ぶコマンドと同じにコントロールセンター controlCenter で問う
-// （ダイアログの中の伝言は画面レコードに付き、ページに掛かった編集ロックなどには止められない）
-export function dialogToolUsable(
-  catalog: CoreCatalog,
-  controlCenter: string,
-  state: ToolWorldState,
-  at: string,
-  actor: Actor,
-): (tool: string) => boolean {
-  const set = toolSetAt(catalog, state, at)
-  const screen = screenAt(state.window, at)
-  if (!set || !screen) return () => false
-  const tools: ScreenTools = { set, on: NO_TOOLS_ON, def: screen.def, props: screen.props }
-  const source = sourceOf(state.records)
-  return tool => screenToolUsable(catalog, tool, tools, controlCenter, state, source, actor)
-}
-
-// 開いた所 at から開いたダイアログの中の今の道具（開いた所が覚えている道具を、dialogToolUsable で問う。使える道具が無ければ null）
-export function dialogToolNow(
-  catalog: CoreCatalog,
-  controlCenter: string,
-  state: ToolWorldState,
-  at: string,
-  actor: Actor,
-): ToolId | null {
-  const set = toolSetAt(catalog, state, at)
-  const screen = screenAt(state.window, at)
-  if (!set || !screen) return null
-  return usableToolIn(catalog, toolsOf(screen), set, dialogToolUsable(catalog, controlCenter, state, at, actor))
-}
-
-// 開いた所 at を並べるスクリーン（ステージならそれを並べるブックスクリーン。無ければ undefined）
-const screenAt = (win: WindowState, at: string): OpenedScreen | undefined =>
-  win.screens.find(s => s.id === at || s.stages?.stages.some(st => st.id === at))
