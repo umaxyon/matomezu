@@ -3,7 +3,12 @@
 
 import type { CorePart } from "../catalog"
 import type { CoreCatalogParts } from "../core-catalog"
-import type { EntryFollowStepDef, FollowStepDef, SentFollowStepDef } from "../def/follow-step"
+import type {
+  AwaitingEndedFollowStepDef,
+  EntryFollowStepDef,
+  FollowStepDef,
+  SentFollowStepDef,
+} from "../def/follow-step"
 import type { NormalizeStepDef } from "../def/normalize-step"
 import type { PageTypeDef } from "../def/page-type"
 
@@ -29,8 +34,8 @@ export const MEDIATED_KEYS = Object.keys(MEDIATED.plugin) as MediatedKey[]
 // アクションバルクの変わりは、画面の履歴に入らない（メディエーターの irreversibleRowsIn）
 export type IrreversibleTypeDef = (type: PageTypeDef) => boolean
 
-// フォローステップ 1 つ（レコードを見る物か、ブック・ページを見る物か、送ったアノテーションを見る物）
-export type AnyFollowStepDef = FollowStepDef | EntryFollowStepDef | SentFollowStepDef
+// フォローステップ 1 つ（レコードを見る物か、ブック・ページを見る物か、送ったアノテーションを見る物か、待たなくなったアノテーションを見る物）
+export type AnyFollowStepDef = FollowStepDef | EntryFollowStepDef | SentFollowStepDef | AwaitingEndedFollowStepDef
 
 // フォローステップ 1 つと、それを持つプラグインの id
 export interface PluginFollowStep {
@@ -55,6 +60,12 @@ interface CatalogEntryFollowStep {
 interface CatalogSentFollowStep {
   plugin: string
   step: SentFollowStepDef
+}
+
+// 台帳に並べた、待たなくなったアノテーションを見るフォローステップ
+interface CatalogAwaitingEndedFollowStep {
+  plugin: string
+  step: AwaitingEndedFollowStepDef
 }
 
 // プラグインが書く、またぐ決まりの並び
@@ -85,6 +96,8 @@ export interface MediatedCatalog {
   entryFollowSteps: readonly CatalogEntryFollowStep[]
   // 送ったアノテーションを見るフォローステップ（定義の並び。ブック・ページを見るステップのあと、レコードを見るステップより先に当てる）
   sentFollowSteps: readonly CatalogSentFollowStep[]
+  // 待たなくなったアノテーションを見るフォローステップ（定義の並び。送ったアノテーションを見るステップのあと、レコードを見るステップより先に当てる）
+  endedFollowSteps: readonly CatalogAwaitingEndedFollowStep[]
   irreversibleTypes: ReadonlySet<string> // 戻せないタイプの id（どれかの戻せないタイプの決めが true と答えたページのタイプ）
 }
 
@@ -94,6 +107,7 @@ const CATALOG_KEYS: { readonly [K in keyof MediatedCatalog]-?: true } = {
   followSteps: true,
   entryFollowSteps: true,
   sentFollowSteps: true,
+  endedFollowSteps: true,
   irreversibleTypes: true,
 }
 export const MEDIATED_CATALOG_KEYS = Object.keys(CATALOG_KEYS) as (keyof MediatedCatalog)[]

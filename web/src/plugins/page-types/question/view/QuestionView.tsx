@@ -247,7 +247,7 @@ function Asked({
     answering === NO_ANSWER_SHEET ? undefined : { record: answering.id },
   ).ok
   // 問うた AI に直しを頼んでいる間は答えられないが、問いを見て回る・答えずに閉じるはできる
-  const asking = sheet !== NO_ANSWER_SHEET && sheet.fixRequested === true
+  const asking = sheet !== NO_ANSWER_SHEET && sheet.fixRequest !== undefined
   const open = allowed && answering !== NO_ANSWER_SHEET && sheetTakesAnswers(answering) ? answering : NO_ANSWER_SHEET
   const choices = choicesOf(page)
   // 問うた AI が選択肢を直して、選んでいた物が無くなれば外して書く（選び直すよう出す）
@@ -404,7 +404,7 @@ function Review({
   return (
     <>
       <div className={styles.main}>
-        {sheet.fixRequested && <FixAsked sheet={sheet} />}
+        {sheet.fixRequest && <FixAsked sheet={sheet} />}
         <h2 className={styles.title}>{t("Check your answers")}</h2>
         <p className={styles.hint}>{t("Press a row to go back to its question")}</p>
         <ul className={styles.review}>
@@ -475,7 +475,7 @@ function Review({
   )
 }
 
-// 問うた AI に直しを頼んでいる間の帯: 直し終わるまで答えられないことと、頼むのをやめるボタン（押すと、すぐ答えられる形に戻る）
+// 問うた AI に直しを頼んでいる間の帯: 直し終わるまで答えられないこと（AI が頼みを読む前と読んだ後で文を変える）と、頼むのをやめるボタン（押すと、すぐ答えられる形に戻る）
 function FixAsked({ sheet }: { sheet: AnswerSheet }) {
   const t = useMessages(kit)
   const actions = useActions()
@@ -483,7 +483,9 @@ function FixAsked({ sheet }: { sheet: AnswerSheet }) {
   return (
     <p className={styles.fixAsked} role="status">
       <span className={styles.fixAskedText}>
-        {t("🐦 You asked the AI to fix this. You can answer when it is fixed")}
+        {sheet.fixRequest?.stage === "seen"
+          ? t("🐦 The AI read it. You can answer when it is fixed")
+          : t("🐦 You asked the AI to fix this. You can answer when it is fixed")}
       </span>
       <button
         type="button"

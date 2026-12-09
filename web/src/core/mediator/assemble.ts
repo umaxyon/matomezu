@@ -1,7 +1,7 @@
 // メディエーターの、台帳アセンブルの入口: プラグインが書いたまたぐ決まりの並びを集め、追加プラグインが書けない物を止め、
 // core 台帳の表に入れる形にし、表どうしの食い違いを確かめる（store/plugin.ts の assemble と core-catalog.ts の buildCoreCatalog が呼ぶ）
 import type { CoreCatalogParts } from "../core-catalog"
-import type { EntryFollowStepDef, SentFollowStepDef } from "../def/follow-step"
+import type { AwaitingEndedFollowStepDef, EntryFollowStepDef, SentFollowStepDef } from "../def/follow-step"
 import { type Problem, problem } from "../errors"
 import { splitId } from "../names"
 import { type Warning, warning } from "../warnings"
@@ -46,6 +46,7 @@ export const mediatedCatalogOf = (parts: CoreCatalogParts): MediatedCatalog => (
   followSteps: followOrder(parts),
   entryFollowSteps: parts.followSteps.flatMap(({ plugin, step }) => (isEntryStep(step) ? [{ plugin, step }] : [])),
   sentFollowSteps: parts.followSteps.flatMap(({ plugin, step }) => (isSentStep(step) ? [{ plugin, step }] : [])),
+  endedFollowSteps: parts.followSteps.flatMap(({ plugin, step }) => (isEndedStep(step) ? [{ plugin, step }] : [])),
   irreversibleTypes: new Set(parts.pageTypes.filter(t => parts.irreversibleTypes.some(is => is(t))).map(t => t.id)),
 })
 
@@ -119,9 +120,13 @@ const isEntryStep = (step: AnyFollowStepDef): step is EntryFollowStepDef =>
 const isSentStep = (step: AnyFollowStepDef): step is SentFollowStepDef =>
   typeof step.watches === "object" && "sentAnnotations" in step.watches
 
+// フォローステップ step が、待たなくなったアノテーションを見る物か（送ったアノテーションを見るステップと同じく鎖の始まりにだけなる）
+const isEndedStep = (step: AnyFollowStepDef): step is AwaitingEndedFollowStepDef =>
+  typeof step.watches === "object" && "awaitingEnded" in step.watches
+
 // フォローステップ step が見る種類の、台帳 parts にある物の id（名前で指したならその種類、メソッドで指したならそのメソッドを持つ種類の全部）
 function watchedOf(parts: CoreCatalogParts, step: AnyFollowStepDef): readonly string[] {
-  if (isEntryStep(step) || isSentStep(step)) return []
+  if (isEntryStep(step) || isSentStep(step) || isEndedStep(step)) return []
   const { watches } = step
   if (typeof watches === "string") return parts.subjects.some(d => d.id === watches) ? [watches] : []
   return parts.subjects.filter(d => d[watches.having] !== undefined).map(d => d.id)
@@ -180,7 +185,7 @@ function followOrder(parts: CoreCatalogParts): readonly CatalogFollowStep[] {
     .reverse()
     .flatMap(i => {
       const f = parts.followSteps[i]
-      return f && !isEntryStep(f.step) && !isSentStep(f.step)
+      return f && !isEntryStep(f.step) && !isSentStep(f.step) && !isEndedStep(f.step)
         ? [{ plugin: f.plugin, step: f.step, watched: watchedOf(parts, f.step) }]
         : []
     })
