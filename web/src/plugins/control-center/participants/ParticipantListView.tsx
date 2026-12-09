@@ -5,7 +5,15 @@
 // 選ぶのは、選んでいる物（PICKED）の 1 つ
 import { useState } from "react"
 import { NO_STATE } from "../../../plugin-api"
-import { Slot, useMessages, usePluginState, useSetPluginState, useUiCatalog } from "../../../plugin-api/ui"
+import {
+  Slot,
+  useActions,
+  useAllowedOn,
+  useMessages,
+  usePluginState,
+  useSetPluginState,
+  useUiCatalog,
+} from "../../../plugin-api/ui"
 import { NO_ADMIN_BOOK, NO_CONTEXT_USE, NO_OCCUPANT, type WorkroomRow } from "../../base"
 import {
   Band,
@@ -22,7 +30,7 @@ import {
   useRowSlide,
   useWorkroomRows,
 } from "../../base/ui"
-import { PICKED, WORKROOM_KIND } from "../control-center"
+import { PICKED, WORKROOM_KIND, WORKROOM_PALETTE_DIALOG } from "../control-center"
 import { kit } from "../kit"
 import { WORKROOM_ROW_LINE } from "../slots"
 import text from "../text.module.css"
@@ -72,7 +80,7 @@ export function ParticipantListView() {
               <div className={styles.face}>
                 {row.state === "unknown" ? null : (
                   <span className={styles.lead}>
-                    <Bird row={row} />
+                    {row.state === "empty" ? <Bird row={row} /> : <BirdButton row={row} />}
                   </span>
                 )}
                 <span className={styles.who}>
@@ -102,6 +110,24 @@ export function ParticipantListView() {
         })}
       </ul>
     </Panel>
+  )
+}
+
+// 鳥が描かれた行の鳥: 押すと鳥の配色を変えるダイアログを開く。変えられなければ押せず、押すと今どおり行を選ぶ
+function BirdButton({ row }: { row: WorkroomRow }) {
+  const t = useMessages(kit)
+  const { openDialog } = useActions()
+  const canChange = useAllowedOn("@matomezu/base:workroom-update", {}, { record: row.room.id }).ok
+  return (
+    <button
+      type="button"
+      className={styles.birdButton}
+      aria-label={t("Change the bird palette of {name}", { name: row.room.name })}
+      disabled={!canChange}
+      onClick={() => openDialog(WORKROOM_PALETTE_DIALOG.id, { workroom: row.room.id })}
+    >
+      <Bird row={row} />
+    </button>
   )
 }
 

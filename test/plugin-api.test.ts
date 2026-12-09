@@ -506,6 +506,7 @@ test("matomezu/ui が出す名前", () => {
     "Band",
     "BarButton",
     "BirdFaceView",
+    "BirdPalettePicks",
     "BirdWalk",
     "BlocksView",
     "BodyField",

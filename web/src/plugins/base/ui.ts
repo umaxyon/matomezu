@@ -276,6 +276,7 @@ export {
 export {
   AdminCrown,
   BirdFaceView,
+  BirdPalettePicks,
   CrownIcon,
   OwnBookContentsView,
   PendingBalloon,

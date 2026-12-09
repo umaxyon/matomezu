@@ -117,6 +117,9 @@ export const WORKROOM_LEAVE_DIALOG = kit.defineDialogWith<{ workroom: string }>(
 // 王冠を押したときの、管理者を付け替える・置かないようにする確認のダイアログ。押した王冠のワークルームの id を受け取る
 export const ADMIN_SET_DIALOG = kit.defineDialogWith<{ workroom: string }>()({ id: "admin-set" })
 
+// 参加者リストの鳥を押したときの、鳥の配色を変えるダイアログ。押した鳥のワークルームの id を受け取る
+export const WORKROOM_PALETTE_DIALOG = kit.defineDialogWith<{ workroom: string }>()({ id: "workroom-palette" })
+
 // ノートを直して会話を空にするよう AI に頼む確認のダイアログ。送る先のワークルームの id と、そこに入っている参加者の id を受け取る
 export const REFRESH_ASK_DIALOG = kit.defineDialogWith<{ workroom: string; participant: string }>()({
   id: "refresh-ask",

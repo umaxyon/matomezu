@@ -20,6 +20,7 @@ import {
   type Picked,
   REFRESH_ASK_DIALOG,
   WORKROOM_LEAVE_DIALOG,
+  WORKROOM_PALETTE_DIALOG,
 } from "./control-center"
 import { LibraryIcon, MailIcon, ProjectIcon } from "./icons"
 import { kit } from "./kit"
@@ -40,7 +41,13 @@ import {
   WORKROOM_FOOTER,
   WORKROOM_ROW_LINE,
 } from "./slots"
-import { AdminSetDialog, RefreshAskDialog, WorkroomFooter, WorkroomLeaveDialog } from "./workroom/ui"
+import {
+  AdminSetDialog,
+  RefreshAskDialog,
+  WorkroomFooter,
+  WorkroomLeaveDialog,
+  WorkroomPaletteDialog,
+} from "./workroom/ui"
 
 const CONTROL_CENTER_SCREEN_WIDGET = defineWidget({
   id: kit.name("screen"),
@@ -117,6 +124,7 @@ export const CONTROL_CENTER_UI = definePluginUi(CONTROL_CENTER_PLUGIN, {
     [WORKROOM_LEAVE_DIALOG.id]: WorkroomLeaveDialog,
     [REFRESH_ASK_DIALOG.id]: RefreshAskDialog,
     [ADMIN_SET_DIALOG.id]: AdminSetDialog,
+    [WORKROOM_PALETTE_DIALOG.id]: WorkroomPaletteDialog,
   },
   // 右プレスメニューの右プレスボタンに出す絵（利用者パネルのボタンと同じ絵）
   commandIcons: {
