@@ -482,12 +482,14 @@ function withSentFollowed(
   const source = world.source ?? sourceOf(world.records)
   const followed = withFollowed(after, ctx, ctx.catalog.actions.get(id), source, [], [], sent, ended)
   if (!followed.ok) return followed
-  const { annotations, ...rest } = followedOut(followed)
+  const { annotations, bookAnnotations, ...rest } = followedOut(followed)
   const merged = { ...out.annotations, ...annotations }
+  const mergedBooks = { ...out.bookAnnotations, ...bookAnnotations }
   return {
     ...out,
     ...rest,
     ...(Object.keys(merged).length > 0 ? { annotations: merged } : {}),
+    ...(Object.keys(mergedBooks).length > 0 ? { bookAnnotations: mergedBooks } : {}),
     ...ticketsAfter(out.aiEditTickets, followed.aiEditTickets),
   }
 }
@@ -823,6 +825,7 @@ type FollowedIn = {
   aiEditTickets: readonly LibraryAIEditTicketChange[]
   changes?: TableChanges
   annotations: Annotations
+  bookAnnotations: Annotations
   followedRows: readonly string[]
 }
 
@@ -851,7 +854,7 @@ function withFollowed(
     ? followChanges(ctx, action, source, changes, entries, sent, ended)
     : { ok: true as const, records: changes, followed: [], backyard: [], hostMessages: [], aiEditTickets: [] }
   if (!followed.ok) return followed
-  const yard = followedInBackyard(world, world.annotations, followed.backyard)
+  const yard = followedInBackyard(world, world.annotations, followed.backyard, world.bookAnnotations)
   if (!yard.ok) return { ok: false, reason: "needs-rows", books: yard.needs }
   // フォローステップは、隠しページかを変えない（隠しページを作るのも。make で置くブックのページも）
   const hiding = yard.changes && hidingDeclined(world.pages, withChanges(world, yard.changes).pages, NO_HIDING)
@@ -882,6 +885,7 @@ function withFollowed(
     ...(tables ? { changes: tables } : {}),
     aiEditTickets: followed.aiEditTickets,
     annotations: yard.annotations,
+    bookAnnotations: yard.bookAnnotations,
     followedRows,
   }
 }
@@ -902,6 +906,7 @@ const followedOut = (f: FollowedIn) => ({
       }
     : {}),
   ...(Object.keys(f.annotations).length > 0 ? { annotations: f.annotations } : {}),
+  ...(Object.keys(f.bookAnnotations).length > 0 ? { bookAnnotations: f.bookAnnotations } : {}),
   ...(f.followedRows.length > 0 ? { followedRows: f.followedRows } : {}),
   ...(f.hostMessages.length > 0 ? { hostMessages: f.hostMessages } : {}),
   ...(f.records.length > 0 ? { records: f.records } : {}),
@@ -948,12 +953,14 @@ function withOthersFollowed(
         }
       : (out.changes ?? changed.changes)
   const annotations = { ...changed.annotations, ...out.annotations }
+  const bookAnnotations = { ...changed.bookAnnotations, ...out.bookAnnotations }
   return {
     ...changed,
     ...out,
     ...(tables ? { changes: tables } : {}),
     ...(out.changes ? { actionChanges: changed.changes ?? NO_TABLE_CHANGES } : {}),
     ...(Object.keys(annotations).length > 0 ? { annotations } : {}),
+    ...(Object.keys(bookAnnotations).length > 0 ? { bookAnnotations } : {}),
     ...ticketsAfter(changed.aiEditTickets, followed.aiEditTickets),
   }
 }

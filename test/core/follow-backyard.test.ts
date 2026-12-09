@@ -1,4 +1,4 @@
-// フォローステップがバックヤードの中に行う事の make: workKey のブックが無ければ渡したブックを並びの末尾に置き、在れば何もしない（何度行っても同じ結果）
+// フォローステップがバックヤードの中に行う事: make は workKey のブックが無ければ渡したブックを並びの末尾に置き、在れば何もしない（何度行っても同じ結果）。clear-annotations・purge はアノテーションを消す
 import { expect, test } from "bun:test"
 import { backyardIdOf, type Library } from "../../web/src/core/folders"
 import { followedInBackyard } from "../../web/src/core/mediator"
@@ -40,6 +40,7 @@ test("make は、ブックが無ければ渡したブックをバックヤード
   expect(followedInBackyard(library(), {}, [{ backyard: "y", key: key("a"), does: "make", book: again }])).toEqual({
     ok: true,
     annotations: {},
+    bookAnnotations: {},
   })
 })
 
@@ -48,10 +49,25 @@ test("make は、バックヤードの行が無いか、ブックの id がも�
   expect(followedInBackyard(library(), {}, [{ backyard: "y", key: key("b"), does: "make", book: taken }])).toEqual({
     ok: true,
     annotations: {},
+    bookAnnotations: {},
   })
   const made = testBook("b", "B", [drawingPage("b-p")])
   expect(followedInBackyard(library(), {}, [{ backyard: "z", key: key("b"), does: "make", book: made }])).toEqual({
     ok: true,
     annotations: {},
+    bookAnnotations: {},
   })
+})
+
+test("clear-annotations と purge は、ブックのページのアノテーションと、ブックそれ自身のアノテーションを消す（無いブックは入れない）", () => {
+  const note = { id: "n1", annotation: "note", anchors: ["a"], props: {} } as never
+  const pageNote = { id: "n2", annotation: "note", anchors: ["x"], props: {} } as never
+  const books = (id: string) => (id === "a" ? [note] : [])
+  for (const does of ["clear-annotations", "purge"] as const) {
+    const done = followedInBackyard(library(), { "a-p": [pageNote] }, [{ backyard: "y", key: key("a"), does }], books)
+    expect(done.ok && done.annotations).toEqual({ "a-p": [] })
+    expect(done.ok && done.bookAnnotations).toEqual({ a: [] })
+  }
+  const none = followedInBackyard(library(), {}, [{ backyard: "y", key: key("a"), does: "clear-annotations" }])
+  expect(none.ok && none.bookAnnotations).toEqual({})
 })
