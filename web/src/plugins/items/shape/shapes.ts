@@ -15,14 +15,18 @@ import { paintVars, shapeVars } from "./paint"
 import { placedWidth, SHAPE_MIN, shapeTruncated } from "./size"
 
 export const SHAPE_FILL = { id: kit.name("shape-fill"), fallback: "fill" } as const
-// 形で共通のテーマキー（プラグインが持つ。形のアイテムは自分のテーマキーを持たない）。番号の丸は、塗りと字を自分の組で描く（paint.ts の shapeVars）
+// 形で共通のテーマキー（プラグインが持つ）。番号の丸は、塗りと字を自分のテーマキーの組で描く（NUMBER_CIRCLE_TOKENS。paint.ts の shapeVars）
 export const SHAPE_TOKENS = [
   SHAPE_FILL,
   { id: kit.name("shape-line"), value: "#cdcdd6" }, // 輪郭の線
   { id: kit.name("shape-text"), fallback: "text" },
   { id: kit.name("shape-shadow"), value: "drop-shadow(0 1px 3px rgba(0, 0, 0, 0.14))", shades: "one" }, // 影（CSS の filter の値）
-  { id: kit.name("number-circle-fill"), fallback: "accent" }, // 番号の丸の塗りと輪郭
-  { id: kit.name("number-circle-text"), fallback: "paper" }, // 番号の丸の字（塗りの上で読める紙の色）
+] as const
+
+// 番号の丸のテーマキー（番号の丸のアイテムが持つ）
+const NUMBER_CIRCLE_TOKENS = [
+  { id: "number-circle-fill", fallback: "accent" }, // 塗りと輪郭
+  { id: "number-circle-text", fallback: "paper" }, // 字（塗りの上で読める紙の色）
 ] as const
 
 const ShapePropsSchema = z.strictObject({
@@ -259,7 +263,7 @@ function numberCircle() {
     minimap: (_, r) => shapeMinimap("number-circle", r),
     dialogs: { add: add.id, edit: SHAPE_EDIT_DIALOG.id },
     aiPaint: NUMBER_CIRCLE_AI_PAINT,
-    tokens: [],
+    tokens: NUMBER_CIRCLE_TOKENS,
   })
   return { item, add, kind: "number-circle" as const }
 }

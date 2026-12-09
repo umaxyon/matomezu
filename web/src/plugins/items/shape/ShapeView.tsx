@@ -6,13 +6,13 @@
 import type { CSSProperties } from "react"
 import type { ItemProps } from "../../../plugin-api"
 import type { ItemViewProps } from "../../../plugin-api/ui"
-import { OUTLINE_RULES, type Outline, TEXT_LOOK } from "../../base"
+import { OUTLINE_RULES, type Outline } from "../../base"
 import { OneLineText, OutlineShape, RichString } from "../../base/ui"
 import { SHAPE_RULES, type ShapeKind } from "./outline"
 import { shapeVars } from "./paint"
 import styles from "./ShapeView.module.css"
 import type { ROUNDED } from "./shapes"
-import { shapeLayout } from "./size"
+import { overflowCaptionLook, shapeLayout } from "./size"
 
 // 形の項目（星形は寄せを持たない）
 type ShapeProps = Omit<ItemProps<typeof ROUNDED.item.id>, "captionAlign"> &
@@ -64,10 +64,9 @@ export function shapeView(kind: ShapeKind) {
 }
 
 // 切らないキャプション（星形）: 1 行のまま、形の真ん中（外形の textMiddle の高さ）に置き、形より長ければ左右へはみ出す。
-// 字の大きさ size（無ければ形の字の大きさ）に合わせて、行の高さも同じ割合で変える
+// 字の大きさと行の高さは size.ts の overflowCaptionLook
 function OverflowCaption({ text, middle, size }: { text: string; middle: number; size: number | undefined }) {
-  const font = size ?? TEXT_LOOK.caption.size
-  const line = (font * TEXT_LOOK.line) / TEXT_LOOK.caption.size
+  const { font, line } = overflowCaptionLook(size)
   return (
     <div
       className={styles.overflowCaption}
