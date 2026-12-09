@@ -334,7 +334,7 @@ func TestStartNudgeIsGivenOncePerWork(t *testing.T) {
 	}
 }
 
-// 作業が替わった知らせは、窓の利用者が替えたときは利用者の頼みの印を付け、管理者でない AI が替えたときは付けない
+// 作業が替わった知らせは、窓の利用者が替えたときは利用者の頼みの印を付け、管理者でない AI が替えたときは付けない（窓でなく常駐が利用者として行った物にも付けない。TestHostMessageWakesTheAssignedAI）
 func TestWorkChangeIsMarkedWhenTheUserChangesIt(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -356,7 +356,7 @@ func TestWorkChangeIsMarkedWhenTheUserChangesIt(t *testing.T) {
 	add := func(name, to string) string {
 		return `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"` + project + `","name":"` + name + `","lane":"Doing","assignees":["` + to + `"]}}`
 	}
-	if code, got := postPerform(t, s.URL, add("鳥", "ひよこ")); code != 200 || !strings.Contains(got, `"ok":true`) {
+	if code, got := postPerform(t, s.URL, strings.TrimSuffix(add("鳥", "ひよこ"), "}")+`,"client":"c1"}`); code != 200 || !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("ticket-add = %d %s", code, got)
 	}
 	marked := `matomezu (from plugin @matomezu/base) (as your user's request): "Your current work is now`
