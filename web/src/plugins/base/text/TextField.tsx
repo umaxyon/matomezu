@@ -18,6 +18,7 @@ import {
   useState,
 } from "react"
 import { createPortal } from "react-dom"
+import { layerOf } from "../utils/layer"
 import { useTextAssist } from "./assist"
 import { bindTextTarget, newTextTargetKey, type TextTarget } from "./focus"
 import styles from "./TextField.module.css"
@@ -208,6 +209,6 @@ function AssistButtons({ target, width, children }: { target: TextTarget; width:
     >
       {children}
     </div>,
-    field.closest("dialog") ?? document.body,
+    layerOf(field),
   )
 }

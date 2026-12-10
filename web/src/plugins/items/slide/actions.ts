@@ -39,7 +39,7 @@ import { withFrameFollowed } from "./frame-follow"
 import { kit } from "./kit"
 import { ORDERS } from "./order"
 import { drawnBoundsOf, scaledFontSize, sizedShapes, unionOf } from "./rect"
-import { scalesText } from "./slide"
+import { BEHIND, scalesText } from "./slide"
 import { DEFAULT_FONT_SIZE } from "./text-fit"
 
 const ON_SLIDE = { slides: true } as const
@@ -101,12 +101,29 @@ function change(
   )
 }
 
+// 並び lineup の先頭に続く、最背面に入る形（印 BEHIND）の数
+function behindCount(catalog: CoreCatalog, lineup: readonly Shape[]): number {
+  const i = lineup.findIndex(s => {
+    const def = catalog.items.get(s.item)
+    return def?.kind !== "shape" || !def[BEHIND]
+  })
+  return i === -1 ? lineup.length : i
+}
+
+// ページ page の slide に形 shape を足したページ。最背面に入る形（印 BEHIND）は、並びの先頭に続く同じ印の形のすぐ後ろ（その中で一番前）に、ほかは末尾に
+function withShapeAdded(catalog: CoreCatalog, page: ItemPage, shape: Shape): ItemPage {
+  const now = shapes(page)
+  const def = catalog.items.get(shape.item)
+  const at = def?.kind === "shape" && def[BEHIND] ? behindCount(catalog, now) : now.length
+  return withSlide(page, [...now.slice(0, at), shape, ...now.slice(at)])
+}
+
 // 置く。at は左上（紙の上の px。無ければ 0, 0）。w・h が無ければアイテムの置くときの大きさ。項目は、そのアイテムの項目の形で確かめる（置けるアイテムは、ページのタイプの slide.allowed）
 export const SLIDE_PLACE = kit.defineAction({
   id: "slide-place",
   attach: ON_SLIDE,
   aiDescription:
-    "Place an item on a page's slide with its top-left at at (in paper pixels from the paper's top-left; it may be negative or outside the paper, which only shows what is inside). Items on a slide never push each other and are not joined by lines. item is one the page type allows on its slide (such as a text frame with props.text, a free line with props.points as fractions of the frame, a straight line, an ellipse, a rectangle, or a scrap box), and props are that item's props (see actions for the item). w and h set the frame (without them, the item's own size: a text frame fits its text, and with w only it wraps the text in that width and takes the height the text needs); an item whose size comes from its props (a scrap box) takes no w or h. Some items (such as an art picture or a shape) are drawn enlarged with their content: they hold scale, how much the content is enlarged (the page type gives the starting scale, or give scale), and w and h are the enlarged frame (without them, the item's own size times scale; an art picture takes w only). Later items are drawn over earlier ones. Returns the new item's id.",
+    "Place an item on a page's slide with its top-left at at (in paper pixels from the paper's top-left; it may be negative or outside the paper, which only shows what is inside). Items on a slide never push each other and are not joined by lines. item is one the page type allows on its slide (such as a text frame with props.text, a free line with props.points as fractions of the frame, a straight line, an ellipse, a rectangle, or a scrap box), and props are that item's props (see actions for the item). w and h set the frame (without them, the item's own size: a text frame fits its text, and with w only it wraps the text in that width and takes the height the text needs); an item whose size comes from its props (a scrap box) takes no w or h. Some items (such as an art picture or a shape) are drawn enlarged with their content: they hold scale, how much the content is enlarged (the page type gives the starting scale, or give scale), and w and h are the enlarged frame (without them, the item's own size times scale; an art picture takes w only). Later items are drawn over earlier ones; an item placed behind the others (such as a pattern) goes behind all of them but the ones like it at the back. Returns the new item's id.",
   title: "Place on slide",
   target: "page",
   args: z.strictObject({
@@ -122,7 +139,7 @@ export const SLIDE_PLACE = kit.defineAction({
   permissionScope: "page",
   run: (page, args, ctx) => {
     const shape = slidePlaced(ctx.catalog, page, args, ctx.newId, true)
-    return "declined" in shape ? shape : { next: withSlide(page, [...shapes(page), shape]), result: { item: shape.id } }
+    return "declined" in shape ? shape : { next: withShapeAdded(ctx.catalog, page, shape), result: { item: shape.id } }
   },
 })
 
@@ -194,7 +211,7 @@ export const SLIDE_PASTE = kit.defineAction({
   id: "slide-paste",
   attach: ON_SLIDE,
   aiDescription:
-    "Paste copied items onto a page's slide: shapes is the items' data as read_page returns it (id, x, y, item, w, h, scale, props; the id is not kept: every pasted item gets a new id; w and h of an item whose size comes from its props, and scale of an item this page's slide does not enlarge, are left out). Each goes with its top-left at its x and y, as slide-place places it, but its props are kept as copied (an empty number circle stays empty, not given the next number). They are drawn over the items already there, in the order given. If any of them cannot be placed, nothing is pasted. Returns the new items' ids (items), in the same order.",
+    "Paste copied items onto a page's slide: shapes is the items' data as read_page returns it (id, x, y, item, w, h, scale, props; the id is not kept: every pasted item gets a new id; w and h of an item whose size comes from its props, and scale of an item this page's slide does not enlarge, are left out). Each goes with its top-left at its x and y, as slide-place places it, but its props are kept as copied (an empty number circle stays empty, not given the next number). They are drawn over the items already there, in the order given (an item placed behind the others, such as a pattern, goes behind as slide-place puts it). If any of them cannot be placed, nothing is pasted. Returns the new items' ids (items), in the same order.",
   title: "Paste on slide",
   target: "page",
   args: z.strictObject({
@@ -225,7 +242,7 @@ export const SLIDE_PASTE = kit.defineAction({
       const scaled = initialScaleOf(ctx.catalog, next.type, rest.item) === undefined ? {} : { scale }
       const shape = slidePlaced(ctx.catalog, next, { ...rest, ...size, ...scaled, at: { x, y } }, ctx.newId, false)
       if ("declined" in shape) return shape
-      next = withSlide(next, [...shapes(next), shape])
+      next = withShapeAdded(ctx.catalog, next, shape)
       items.push(shape.id)
     }
     return { next, result: { items } }

@@ -3,7 +3,7 @@
 // 枠とつまみは、アイテムと同じ位置・大きさ・角度でかける。大きさは画面の上で一定にする（紙の倍率 --paper-zoom で割る）。バーは傾けず、倍率でも変えない（スタンドが付いて動く）
 import { type CSSProperties, useState } from "react"
 import type { Rect } from "../../../../plugin-api"
-import { useCommand, useMessages } from "../../../../plugin-api/ui"
+import { useCommand, useCoreCatalog, useMessages } from "../../../../plugin-api/ui"
 import type { STRETCH_BOTH, Stretch } from "../../../base"
 import { StandBar, StandBarButton, StandBarDivider } from "../../../base/ui"
 import { SLIDE_ALIGN_SELECTED, SLIDE_SET } from "../commands"
@@ -184,7 +184,8 @@ const MAX_HANDLES = 40
 
 // 選んだ線の点のつまみ（丸。枠の 8 つのつまみとは別）。ドラッグで点を動かす（動かす操作は SlideLayer が受ける）
 function PointHandles({ item }: { item: SelectedItem }) {
-  const { points } = handlePointsOf(item.kind, item.props)
+  const catalog = useCoreCatalog()
+  const { points } = handlePointsOf(item.kind, { props: item.props, size: item.rect, catalog })
   if (points.length === 0) return null
   const on = pointsOnPaper(item.rect, item.rotation, points)
   const every = Math.ceil(on.length / MAX_HANDLES)
