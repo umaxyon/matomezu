@@ -420,14 +420,18 @@ import { ZOOM_FIT, ZOOM_IN, ZOOM_KEYS, ZOOM_OUT, ZOOM_RESET, ZOOM_WHEEL } from "
 export {
   type AiColors,
   type AiFix,
+  type AiOverlap,
   type AiTruncated,
   aiColorsOfPage,
   aiColorsWithin,
   aiDrawnPropsOfPage,
+  aiOverlapsOfPage,
   aiTruncatedOfPage,
   itemAiColors,
+  itemAiOverlaps,
   itemAiTruncated,
   NO_AI_COLORS,
+  NO_AI_OVERLAPS,
   NO_AI_TRUNCATED,
   NO_TRUNCATED_FIX,
   NOT_TRUNCATED,
@@ -629,7 +633,19 @@ export {
   workTitleIn,
 } from "./participant"
 // 置く計算と文字（ほかのプラグインが使う。追加プラグインには matomezu から出す）
-export type { Axis, Edges, Frame, Gap, GrowFrom, PortArea, Ports, SlideScale, Stretch } from "./place"
+export type {
+  Axis,
+  DrawnPath,
+  Edges,
+  Frame,
+  Gap,
+  GrowFrom,
+  PartRect,
+  PortArea,
+  Ports,
+  SlideScale,
+  Stretch,
+} from "./place"
 export {
   adaptPage,
   aiPlacedOf,
@@ -642,6 +658,7 @@ export {
   CHILD_AREA,
   childOrigin,
   commitChildren,
+  endOwners,
   evenGap,
   extentOf,
   followConnectors,
@@ -674,6 +691,7 @@ export {
   PLACE_OFFSET,
   pageArea,
   paperSize,
+  passes,
   placeChild,
   placedAt,
   placedItemsShapes,
@@ -689,6 +707,7 @@ export {
   resizedBy,
   roomOf,
   STRETCH_BOTH,
+  segmentThroughRect,
   settleChildren,
   shapeDefOf,
   shapeDialogsOf,

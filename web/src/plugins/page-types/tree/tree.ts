@@ -75,6 +75,7 @@ const BACKGROUND_ITEMS = [
   "@matomezu/slide:slide-ellipse",
   "@matomezu/slide:slide-rectangle",
   "@matomezu/slide:slide-block-arrow",
+  "@matomezu/slide:slide-pattern",
   "@matomezu/scrap:shape-scrap-box",
   ...SCALED_ITEMS,
 ] as const

@@ -12,12 +12,14 @@ import {
   aiColorsWithin,
   aiDrawnOfPage,
   aiDrawnPropsOfPage,
+  aiOverlapsOfPage,
   aiPlacedOf,
   aiPlacedOfPage,
   aiTruncatedOfPage,
   fieldItemOf,
   NO_AI_COLORS,
   NO_AI_DRAWN,
+  NO_AI_OVERLAPS,
   NO_AI_PLACED,
   NO_AI_TRUNCATED,
   withFieldsOutlined,
@@ -35,8 +37,9 @@ export function placedForAi(of: Assembled, book: string): string {
   return JSON.stringify(Object.fromEntries(placed))
 }
 
-// engine.ts の matomezuAiPageLook の中身: read_page の答えに足す、ページ 1 枚の描いた位置と大きさ（placed）・文字が全部は出ない物（truncated）・描いた色（colors）・データと違って描いた項目（drawnProps）。
+// engine.ts の matomezuAiPageLook の中身: read_page の答えに足す、ページ 1 枚の描いた位置と大きさ（placed）・文字が全部は出ない物（truncated）・重なった物（overlaps）・描いた色（colors）・データと違って描いた項目（drawnProps）。
 // settings は利用者の設定（JSON。空の文字なら既定）で、文字の色の上書きを読む。within は物を指したときの id の並び（JSON。空の文字ならページの全部）。
+// 重なった物は、指した物と、指した物にかぶる物のどちらかが指した物なら残す
 // 読めないページか、プレゼンテーションが答えないときは、その物を添えない（どれも答えなければ空のオブジェクト）
 export function pageLookForAi(of: Assembled, page: string, settings: string, within: string): string {
   const catalog = of.catalog.core
@@ -47,12 +50,14 @@ export function pageLookForAi(of: Assembled, page: string, settings: string, wit
   const restored = restoreSettings(settings === "" ? {} : JSON.parse(settings))
   const placed = aiPlacedOfPage(catalog, read)
   const truncated = aiTruncatedOfPage(catalog, read)
+  const overlaps = aiOverlapsOfPage(catalog, read)
   const look = hostPageLook(catalog)
   const colors = aiColorsOfPage(catalog, read, id => userSetting(catalog, restored, id), look)
   const drawnProps = aiDrawnPropsOfPage(catalog, read, look).filter(d => keep(d.id))
   return JSON.stringify({
     ...(placed === NO_AI_PLACED ? {} : { placed: placed.filter(p => keep(p.id)) }),
     ...(truncated === NO_AI_TRUNCATED ? {} : { truncated: truncated.filter(t => keep(t.id)) }),
+    ...(overlaps === NO_AI_OVERLAPS ? {} : { overlaps: overlaps.filter(o => keep(o.id) || keep(o.over)) }),
     ...(colors === NO_AI_COLORS ? {} : { colors: ids === undefined ? colors : aiColorsWithin(read, colors, keep) }),
     ...(drawnProps.length === 0 ? {} : { drawnProps }),
   })

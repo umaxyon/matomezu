@@ -9,7 +9,7 @@ import type { AnyPage } from "../../web/src/core/schema/book"
 import { perform } from "../../web/src/engine/host-perform"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { assemble } from "../../web/src/store/plugin"
-import { drawingPage, testBook, testPage } from "../lineup"
+import { drawingPage, FLOWCHART, testBook, testPage } from "../lineup"
 import { unmarked, worldRows } from "../support"
 
 const engine = globalThis as unknown as { matomezuPerform(input: string): string }
@@ -103,6 +103,37 @@ test("AI の操作で文字が全部は出なくなった物を、直すアク�
     'Some text is no longer shown whole (… or left out), with the actions that show it all (fixes): page x1: [{"id":"a","parts":["t"],"fixes":[{"action":"@matomezu/paper:item-resize","args":{"item":"a","h":190}}]}].',
   )
   expect(performOn(shrink, {}, [page]).notice).toBeUndefined()
+})
+
+test("AI の操作で新しく重なった物を、read_page の overlaps と同じ形で知らせる（前から重なっていた物と、人の操作では知らせない）", () => {
+  const SHAPE = "@matomezu/shape:shape-rounded"
+  const shape = (id: string, x: number, y: number) => ({ id, item: SHAPE, x, y, w: 80, h: 40, props: {} })
+  const straight = (id: string, from: string, to: string) => ({
+    id,
+    item: "@matomezu/line:connector-line",
+    from,
+    to,
+    props: { route: "straight" },
+  })
+  const page = testPage(FLOWCHART, "x1", {
+    title: "外",
+    // l は前から o を横切る。m を l の上へ動かすと、l が m も横切る
+    items: [
+      shape("a", 0, 100),
+      shape("o", 120, 100),
+      shape("b", 400, 100),
+      shape("m", 260, 300),
+      straight("l", "a", "b"),
+    ],
+  } as never)
+  const move = [
+    { action: "@matomezu/paper:item-move", args: { items: ["m"], by: { x: 0, y: -200 } }, on: { page: "x1" } },
+  ]
+  const versions = { x1: { read: 1, now: 1 } } // AI は読んだ版を添えて動かす
+  expect(unmarked(performOn(move, { actor: AI, versions }, [page]).notice ?? "")).toBe(
+    'Some things now overlap (as read_page answers overlaps): page x1: [{"id":"l","over":"m","at":{"x":260,"y":120,"w":80,"h":0}}].',
+  )
+  expect(performOn(move, {}, [page]).notice).toBeUndefined()
 })
 
 test("隠しページで生まれたページは、ずらした知らせにも、文字が全部は出なくなった知らせにも出ない", () => {
