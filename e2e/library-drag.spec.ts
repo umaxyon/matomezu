@@ -159,6 +159,8 @@ test("書庫のツリーで行をドラッグして上か下の端へ寄せる�
   await page.mouse.move(a.x + a.width / 2, bottom - 4, { steps: 4 })
   await expect.poll(top).toBeGreaterThan(0)
   await expect(row(names[names.length - 1]!)).toBeInViewport()
+  // 一番下の行が見えはじめてもスクロールは下の端まで続くので、止まってから行の位置を測る（測ったあとに行が上へずれると、中へにならない）
+  await expect.poll(() => tree.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(1)
   // 見えてきた一番下の行の上（中へ）に落とす
   const last = (await row(names[names.length - 1]!).boundingBox())!
   await page.mouse.move(last.x + last.width / 2, last.y + last.height / 2, { steps: 4 })
