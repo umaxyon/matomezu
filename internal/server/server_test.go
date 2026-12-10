@@ -1081,7 +1081,7 @@ func TestAICannotTrashABookOnAScreen(t *testing.T) {
 	send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+drawing+`,"base":0}`, nil)
 	a := listen(t, s.URL)
 	next(t, a)
-	send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":`+window+`,"focused":true}`, nil)
+	send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":`+window+`,"opened":["b1"],"focused":true}`, nil)
 	trash := `{"action":"@matomezu/base:entry-trash","args":{"entry":"b1"}}`
 	if _, got := send(t, "POST", s.URL+"/api/ai/perform", trash, writerAI(t, s.URL)); got != `{"ok":false,"reason":"open-on-screen"}` {
 		t.Fatalf("ai trash on a screen = %s", got)
@@ -1129,7 +1129,7 @@ func TestAIWorksOnLibraryEntries(t *testing.T) {
 	if got := do("entry-rename", `{"entry":"`+f+`","title":"しごと"}`); got != `{"ok":true,"result":{}}` {
 		t.Fatalf("entry-rename = %s", got)
 	}
-	send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":`+window+`,"focused":true}`, nil)
+	send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":`+window+`,"opened":["b1"],"focused":true}`, nil)
 	if got := do("entry-trash", `{"entry":"`+f+`"}`); got != `{"ok":false,"reason":"open-on-screen"}` {
 		t.Fatalf("ai trash of a folder holding a book on a screen = %s", got)
 	}
@@ -1153,7 +1153,7 @@ func TestAICannotTrashABookBehindTheControlCenter(t *testing.T) {
 	send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+drawing+`,"base":0}`, nil)
 	a := listen(t, s.URL)
 	next(t, a)
-	send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":{"current":"plain-screen","hidden":{"entry":{"kind":"book","id":"b1"},"stages":[{"id":"s1","entry":{"kind":"book","id":"b1"}}],"canSplit":true}},"focused":true}`, nil)
+	send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":{"current":"plain-screen","hidden":{"entry":{"kind":"book","id":"b1"},"stages":[{"id":"s1","entry":{"kind":"book","id":"b1"}}],"canSplit":true}},"opened":["b1"],"focused":true}`, nil)
 	trash := `{"action":"@matomezu/base:entry-trash","args":{"entry":"b1"}}`
 	if _, got := send(t, "POST", s.URL+"/api/ai/perform", trash, ai); got != `{"ok":false,"reason":"open-on-screen"}` {
 		t.Fatalf("ai trash behind the control center = %s", got)
@@ -1209,7 +1209,7 @@ func TestViewSeparatesTheHiddenBookScreen(t *testing.T) {
 }
 
 // 上下に並べて見えているほかのブックスクリーン（alsoShown）: AI の view はそれぞれに awaiting を添え、show はそのステージを指せ（分けられるかはそのブックスクリーンの canSplit）、
-// そのブックは開いたことになり、AI はゴミ箱に入れられない
+// そのブックは開いたことになる。窓が開いていると知らせたステージエントリ（opened）は、AI はゴミ箱に入れられない
 func TestViewAddsTheOtherBookScreensOnView(t *testing.T) {
 	t.Parallel()
 	s := newServer(t, nil)
@@ -1219,7 +1219,7 @@ func TestViewAddsTheOtherBookScreensOnView(t *testing.T) {
 	a := listen(t, s.URL)
 	next(t, a)
 	send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":{"current":"book-screen","entry":{"kind":"book","id":"b1"},"page":"p1","stage":"s1","stages":[{"id":"s1","entry":{"kind":"book","id":"b1"}}],"canSplit":true,"shownAt":1,`+
-		`"alsoShown":[{"shownAt":2,"entry":{"kind":"book","id":"b2"},"page":"p2","stage":"s2","stages":[{"id":"s2","entry":{"kind":"book","id":"b2"}},{"id":"s3","entry":{"kind":"book","id":"b2"}}],"canSplit":false}]},"focused":true}`, nil)
+		`"alsoShown":[{"shownAt":2,"entry":{"kind":"book","id":"b2"},"page":"p2","stage":"s2","stages":[{"id":"s2","entry":{"kind":"book","id":"b2"}},{"id":"s3","entry":{"kind":"book","id":"b2"}}],"canSplit":false}]},"opened":["b1","b2"],"focused":true}`, nil)
 	nextTouched(t, a)
 	_, got := send(t, "GET", s.URL+"/api/ai/view", "", writer)
 	if !strings.Contains(got, `"alsoShown":[{"awaiting":[],"canSplit":false,"entry":{"kind":"book","id":"b2"}`) || !strings.Contains(got, `"shownAt":1`) {
