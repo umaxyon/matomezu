@@ -69,7 +69,7 @@ import {
   LIBRARY_COLUMNS,
   LIBRARY_FOLDER,
   LIBRARY_FOUND_PICKED,
-  LIBRARY_LISTED,
+  LIBRARY_LIST_KEPT,
   LIBRARY_PICKED,
   LIBRARY_QUERY,
   LIBRARY_UNFOLDED,
@@ -146,7 +146,7 @@ const openedIn = (ctx: ScreenCommandContext): string =>
 
 // 呼ばれた場所の書庫の画面で、中身の一覧に出しているフォルダ（映す行の一覧を出したままなら、そのシステムフォルダ）
 function contentsIn(ctx: ScreenCommandContext): string {
-  const listed = ctx.pluginState(LIBRARY_LISTED)
+  const listed = ctx.pluginState(LIBRARY_LIST_KEPT)
   return shownFolderOf(
     ctx.folders,
     ctx.pluginState(LIBRARY_FOLDER),
@@ -158,7 +158,7 @@ function contentsIn(ctx: ScreenCommandContext): string {
 // 検索と、映す行の一覧を出したままにするのをやめる（中身の一覧に、開いているフォルダの中身を出す）
 function stopListing(ctx: ScreenCommandContext, a: CommandActions): void {
   if (ctx.pluginState(LIBRARY_QUERY) !== NO_STATE) a.resetPluginState(LIBRARY_QUERY)
-  if (ctx.pluginState(LIBRARY_LISTED) !== NO_STATE) a.resetPluginState(LIBRARY_LISTED)
+  if (ctx.pluginState(LIBRARY_LIST_KEPT) !== NO_STATE) a.resetPluginState(LIBRARY_LIST_KEPT)
 }
 
 // 呼ばれた場所の書庫の画面で選んでいる行の id（選んでいなければ undefined）

@@ -38,7 +38,7 @@ import {
   LIBRARY_APPEARANCE,
   LIBRARY_CHOOSING,
   LIBRARY_FOLDER,
-  LIBRARY_LISTED,
+  LIBRARY_LIST_KEPT,
   LIBRARY_PICKED,
   LIBRARY_QUERY,
 } from "./state"
@@ -77,7 +77,7 @@ function openLibraryAt(ctx: ScreenCommandContext, a: CommandActions, folder: str
   const reset = resetPluginStateAtOf(a)
   reset(library, LIBRARY_PICKED)
   reset(library, LIBRARY_QUERY)
-  reset(library, LIBRARY_LISTED)
+  reset(library, LIBRARY_LIST_KEPT)
   return library
 }
 
@@ -122,7 +122,7 @@ export const LIBRARY_PLACE_OPEN = kit.defineScreenCommand({
     write(library, LIBRARY_FOLDER, () => place.folder)
     write(library, LIBRARY_PICKED, () => place.picked)
     resetPluginStateAtOf(a)(library, LIBRARY_QUERY)
-    resetPluginStateAtOf(a)(library, LIBRARY_LISTED)
+    resetPluginStateAtOf(a)(library, LIBRARY_LIST_KEPT)
   },
   when: () => true,
   accepts: (ctx, args) => placeOf(ctx, args) !== NO_LIBRARY_PLACE,
@@ -163,7 +163,7 @@ export const LIBRARY_REFERENCE_CHOOSE = kit.defineCommand({
     const reset = resetPluginStateAtOf(a)
     reset(library, LIBRARY_PICKED)
     reset(library, LIBRARY_QUERY)
-    reset(library, LIBRARY_LISTED)
+    reset(library, LIBRARY_LIST_KEPT)
   },
   when: ctx => ctx.book !== NO_BOOK && holdsNewReference(ctx.folders, ctx.book.id),
 })

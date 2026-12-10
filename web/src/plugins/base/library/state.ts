@@ -31,7 +31,7 @@ export const LIBRARY_QUERY = kit.definePluginStateOf<string>()({ id: "library-qu
 
 // 映す行の一覧（ShownRowsList）の行を押してフォルダの木で移った間も、中身の一覧に出したままにするシステムフォルダの id。
 // 検索をやめる所とフォルダの中へ入る所でやめる。読み直すと消える。値が無ければ、開いているフォルダの中身を出す
-export const LIBRARY_LISTED = kit.definePluginStateOf<string>()({ id: "library-listed", scope: "screen" })
+export const LIBRARY_LIST_KEPT = kit.definePluginStateOf<string>()({ id: "library-list-kept", scope: "screen" })
 
 // 参照エントリを置くために選んでいる間の物（choosing.ts の Choosing。値が無ければ、選んでいない。読み直すと消える。画面の場所には入れない）
 export const LIBRARY_CHOOSING = kit.definePluginStateOf<Choosing>()({ id: "library-choosing", scope: "screen" })
@@ -63,7 +63,7 @@ export const LIBRARY_APPEARANCE = kit.defineLibraryAppearance({
   readsSubjects: libraryShownReadsOf,
   shownFolders: (folders, read, records, catalog) => {
     const shown = libraryShownOf(catalog, workdesksOf(catalog, records, folders), shownRowsOf(catalog, records))
-    const listed = read(LIBRARY_LISTED)
+    const listed = read(LIBRARY_LIST_KEPT)
     const contents = shownFolderOf(folders, read(LIBRARY_FOLDER), listed === NO_STATE ? undefined : listed, shown)
     return shownFoldersOf(folders, contents, read(LIBRARY_UNFOLDED), shown)
   },

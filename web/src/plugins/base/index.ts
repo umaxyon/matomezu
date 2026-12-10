@@ -86,7 +86,7 @@ import {
   LIBRARY_FOUND_PICKED,
   LIBRARY_KEY_SCOPE,
   LIBRARY_KEYS,
-  LIBRARY_LISTED,
+  LIBRARY_LIST_KEPT,
   LIBRARY_NEW_BOOK_DIALOG,
   LIBRARY_NEW_FOLDER_DIALOG,
   LIBRARY_OPEN,
@@ -1221,7 +1221,7 @@ export const BASE = defineBuiltin(
       LIBRARY_COLUMNS,
       LIBRARY_UNFOLDED,
       LIBRARY_QUERY,
-      LIBRARY_LISTED,
+      LIBRARY_LIST_KEPT,
       LIBRARY_TREE_WIDTH,
       LIBRARY_FOLLOW_OFF,
       UNREADABLE_NOTICE_CLOSED,
@@ -1638,7 +1638,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:library-columns": typeof LIBRARY_COLUMNS
     "@matomezu/base:library-unfolded": typeof LIBRARY_UNFOLDED
     "@matomezu/base:library-query": typeof LIBRARY_QUERY
-    "@matomezu/base:library-listed": typeof LIBRARY_LISTED
+    "@matomezu/base:library-list-kept": typeof LIBRARY_LIST_KEPT
     "@matomezu/base:library-tree-width": typeof LIBRARY_TREE_WIDTH
     "@matomezu/base:library-follow-off": typeof LIBRARY_FOLLOW_OFF
     "@matomezu/base:revealing": typeof REVEALING_STATE
