@@ -498,12 +498,20 @@ export function binderOf(book: BookMeta, opened: Opened | typeof NOTHING_OPENED)
 // 無くなっていれば（隠しページになったときも。見せる並び lineupWithoutHiddenOf で見る）隣（下の neighbourOf）。空のバインダを開いていて、バインダにページが入ったら、その最初のページ。
 // 開くものが変わったときだけ、ずらす量を紙の左上に戻し（初めの位置が届いたらそこへ合わせる）、選択を捨てる。同じページで紙も同じまま中身をずらした（ページの shift が変わった）なら、
 // 中身が画面の同じ所に見えるよう、ずらした分だけパンを合わせ、プレゼンテーションが知らせた広さもその分だけ先に変える（知らせ直す前に範囲に収め直して打ち消さないように）。
-// 選択からは、開いているページに無くなった物（AI やほかの画面が消した物、Undo で無くなった物）を外す。
+// 選択からは、開いているページ（バインダ背景を直している間は、そのバインダ背景のページ）に無くなった物（AI やほかの画面が消した物、Undo で無くなった物）を外す。
 // そのブックを開いていなければ、同じ値を返す
 export function followBook(catalog: CoreCatalog, stage: Stage, book: Book, before?: Book): Stage {
   const next = followOpened(catalog, stage, lineupWithoutHiddenOf(book), before && lineupWithoutHiddenOf(before))
   if (next.opened === NOTHING_OPENED || next.opened.outermost.id !== book.id) return next
-  return selectionKept(next, foundPage(findPage(book, shownPageId(next.opened))))
+  const shown = foundPage(findPage(book, shownPageId(next.opened)))
+  return selectionKept(next, next.edits === "binder-background" ? binderBackgroundIn(book, shown) : shown)
+}
+
+// ブック book の中で、ページ page を入れているバインダのバインダ背景のページ（無ければ undefined）
+function binderBackgroundIn(book: Book, page: Page | undefined): Page | undefined {
+  if (!page) return undefined
+  for (const e of book.lineup) if (e.kind === "binder" && e.lineup.some(p => p.id === page.id)) return e.background
+  return undefined
 }
 
 // 開いているブックの外のページ page が変わったときに合わせる（followBook の、開いていたページが残っているときと同じ）。そのページを開いていなければ、同じ値を返す

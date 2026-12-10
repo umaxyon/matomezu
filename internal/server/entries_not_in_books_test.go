@@ -130,7 +130,7 @@ func TestRowsNotInBooksGoToTheEngine(t *testing.T) {
 	same("annotations for h1", annotated, []string{"h1"})
 
 	pages, folders, annotated = inputs(update("n1a"))
-	same("pages for n1a", pages, []string{"n1a", "n1b"})
+	same("pages for n1a", pages, []string{"n1a", "n1b", hub.folders["n1"].background}) // バインダ背景のページも、バインダと一緒に渡る
 	same("folders for n1a", folders, []string{"n1", "d1", storage.HomeID, "d2"})
 	// 隣のブック b1 は、名前を見るためだけの行で、中のページごと渡る
 	same("meta folders for n1a", metaFolders, []string{"b1"})
@@ -138,7 +138,7 @@ func TestRowsNotInBooksGoToTheEngine(t *testing.T) {
 
 	// ブックのページと並べても、同じ行は 1 度だけ渡る
 	pages, folders, annotated = inputs(update("g1"), update("p1"), update("n1b"), update("n1a"), update("g1"))
-	same("pages for g1, p1 and n1", pages, []string{"p1", "g1", "n1a", "n1b"})
+	same("pages for g1, p1 and n1", pages, []string{"p1", "g1", "n1a", "n1b", hub.folders["n1"].background})
 	same("folders for g1, p1 and n1", folders, []string{"b1", "n1", "d1", storage.HomeID, "d2"})
 	same("meta folders for g1, p1 and n1", metaFolders, []string{"b2", "f1"})
 	same("annotations for g1, p1 and n1", annotated, []string{"g1", "n1b"})
@@ -151,8 +151,14 @@ func TestRowsNotInBooksGoToTheEngine(t *testing.T) {
 	}
 
 	pages, folders, annotated = inputs(step("@matomezu/base:book-create", `{"title":"N"}`, nil))
-	// 最初のプロジェクトのプロジェクト情報のブックのページは除いて見る
-	same("pages for a list action", withoutYardBooks(yardEntriesHeld(hub), pages), []string{"p1", "s1", "h1", "t1", "tn1", "n1a", "n1b", "g1", "dt1"})
+	// 最初のプロジェクトのプロジェクト情報のブックのページと、スライドのバインダが持つバインダ背景のページ（どれも渡る）は除いて見る
+	backgrounds := yardEntriesHeld(hub)
+	for _, f := range hub.folders {
+		if f.background != "" {
+			backgrounds[f.background] = true
+		}
+	}
+	same("pages for a list action", withoutYardBooks(backgrounds, pages), []string{"p1", "s1", "h1", "t1", "tn1", "n1a", "n1b", "g1", "dt1"})
 	same("folders for a list action", withoutYardBooks(yardEntriesHeld(hub), folders), []string{"b1", "b2", "f1", "tn", "n1", storage.HomeID, storage.TrashID, "d1", "d2", "dt", builtinYards[0], builtinYards[1], builtinYards[2]})
 	same("annotations for a list action", annotated, []string{"g1", "h1", "n1b", "t1"})
 }
