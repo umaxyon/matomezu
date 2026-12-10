@@ -19,7 +19,7 @@ test("ページの左下の道具の切り替えに乗せると吹き出しが�
   await openFirstBook(page)
   const tools = page.locator('button[data-tool][data-fill="false"]')
   await tools.hover()
-  const toolsTip = tools.locator("xpath=..").getByText("選択ツール(右プレス)", { exact: true })
+  const toolsTip = page.getByText("選択ツール(右プレス)", { exact: true })
   await expect(toolsTip).toBeVisible()
   expect((await toolsTip.boundingBox())!.y + 1).toBeLessThan((await tools.boundingBox())!.y)
   const at = await onPaper(page, 400, 300)
