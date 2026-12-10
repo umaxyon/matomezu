@@ -307,13 +307,14 @@ function SlidePageView({
       const shape = shapes.find(s => s.id === d.item)
       if (shape) {
         // 点と枠は 1 つのコマンドで変える（画面の履歴は 1 段）。枠を変えない点（吹き出しの尾の先）は項目だけ
-        if (d.reframe === KEEP_FRAME) set.run({ items: [d.item], props: movedHandleProps(shape.item, l.points) })
+        const on = { props: shapeProps(shape), size: d.rect, catalog }
+        if (d.reframe === KEEP_FRAME) set.run({ items: [d.item], props: movedHandleProps(shape.item, l.points, on) })
         else
           reshape.run({
             item: d.item,
             rect: roundRect(l.rect),
             withContent: false,
-            props: { ...movedHandleProps(shape.item, l.points), rotation: l.rotation ? l.rotation : null },
+            props: { ...movedHandleProps(shape.item, l.points, on), rotation: l.rotation ? l.rotation : null },
           })
       }
     } else if (d.kind === "grip" && l)

@@ -6,16 +6,17 @@ import type { ItemViewProps } from "../../../plugin-api/ui"
 import { useCoreCatalog } from "../../../plugin-api/ui"
 import { colorPaint, themeVar } from "../../base"
 import styles from "./PatternView.module.css"
+import { ARC_STEP, type Corner, type PatternData, patternDataOf, type Tile, type TileMark } from "./pattern"
 import {
-  ARC_STEP,
-  type Corner,
-  DENSITY_SCALE,
-  type PatternData,
-  patternDataOf,
-  type Tile,
-  type TileMark,
-} from "./pattern"
-import { type PatternProps, SLIDE_PATTERN_INK } from "./slide"
+  cornerOf,
+  type FractionPoint,
+  GRADIENT_FROM,
+  GRADIENT_TO,
+  gradientEndsOf,
+  type PatternProps,
+  SLIDE_PATTERN_INK,
+  spacingOf,
+} from "./slide"
 
 type Size = { w: number; h: number }
 
@@ -37,25 +38,29 @@ export function PatternView({ props, size }: ItemViewProps<z.output<typeof Patte
       data={data}
       size={size}
       color={props.color === undefined ? themeVar(SLIDE_PATTERN_INK.id) : colorPaint(props.color).fill}
-      corner={props.corner ?? "bottom-right"}
-      scale={DENSITY_SCALE[props.density ?? "normal"]}
+      corner={cornerOf(props)}
+      scale={spacingOf(props)}
+      ends={gradientEndsOf(props)}
     />
   )
 }
 
-// 描き方 data で大きさ size を埋めた SVG（模様のビューと、バーで選ぶ一覧の見本）。scale は密度の倍率
+// 描き方 data で大きさ size を埋めた SVG（模様のビューと、バーで選ぶ一覧の見本）。scale は間隔の倍率（項目 spacing）、
+// ends はグラデーションの始まり（色）と終わり（透けきる所。どちらも枠の中の割合。始まりの手前は色のまま、終わりの先は透けたまま）
 export function PatternSvg({
   data,
   size,
   color,
   corner,
   scale,
+  ends: [from, to] = [GRADIENT_FROM, GRADIENT_TO],
 }: {
   data: PatternData
   size: Size
   color: string
   corner: Corner
   scale: number
+  ends?: readonly [FractionPoint, FractionPoint]
 }) {
   const id = useId()
   const at = cornerPoint(corner, size)
@@ -68,10 +73,11 @@ export function PatternSvg({
           <defs>
             <linearGradient
               id={id}
-              x1={at.x === 0 ? 0 : 1}
-              y1={at.y === 0 ? 0 : 1}
-              x2={at.x === 0 ? 1 : 0}
-              y2={at.y === 0 ? 1 : 0}
+              gradientUnits="userSpaceOnUse"
+              x1={from.x * size.w}
+              y1={from.y * size.h}
+              x2={to.x * size.w}
+              y2={to.y * size.h}
             >
               <stop offset={0} stopColor={color} />
               <stop offset={1} stopColor={color} stopOpacity={0} />
@@ -115,7 +121,7 @@ function Arcs({
   )
 }
 
-// 敷き詰めるタイル: 大きさを密度の倍率で変え、起点の隅から敷く。線の太さは倍率によらない
+// 敷き詰めるタイル: 大きさを間隔の倍率で変え、起点の隅から敷く。線の太さは倍率によらない
 function TilePattern({
   id,
   tile,
