@@ -99,6 +99,15 @@
   border-top: 1px solid var(--skin-border);
   content: "";
 }
+.foundEnded {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.foundEnded > .foundRow {
+  flex: 1;
+  min-width: 0;
+}
 .foundRow:hover {
   background: var(--skin-btn-hover);
 }

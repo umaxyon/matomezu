@@ -12,8 +12,9 @@ import { useResetPluginState, useSetPluginState } from "../../../ui/plugin-state
 import { useActor, useCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { workRecordNameReadsOf, workRecordTitleOf } from "../participant/activity"
-import { AS_FALLBACK, useAnchorRef } from "../stand/anchors"
+import { useAnchorRef } from "../stand/anchors"
 import { OneLineText } from "../text/OneLineText"
+import { bookAnchorOf, FoundRowList } from "./FoundRowList"
 import { outsideRow, useLibraryRows, useNameOf, useNotedBookOf } from "./hooks"
 import { RowIcon } from "./icons"
 import { LIBRARY_FOUND_SCOPE } from "./keys"
@@ -41,9 +42,6 @@ export function FoundView({
   onMenu(e: MouseEvent, row: FoundRow): void
 }) {
   const t = useMessages(kit)
-  const nameOf = useNameOf()
-  const anchor = useAnchorRef()
-  const notedOf = useNotedBookOf()
   const catalog = useCatalog().core
   const visitor = isVisitor(useActor())
   const [picked, setPicked] = useState<string>()
@@ -84,52 +82,23 @@ export function FoundView({
           : t('Names with "{word}": {count}', { word: query, count })}
       </p>
       {rows.length > 0 && (
-        <ul className={styles.foundRows} aria-label={t("Found")}>
-          {rows.map(row => (
-            <RowPressOf
-              key={row.id}
-              row={row}
-              noOpenChoice
-              click={() => {
-                setPicked(row.id)
-                onPick(row)
-              }}
-              open={() => onOpen(row)}
-            >
-              {press => (
-                <li>
-                  {press.bubble}
-                  <button
-                    ref={bookAnchorOf(anchor, notedOf(row.id))}
-                    type="button"
-                    className={styles.foundRow}
-                    data-library-row={row.id}
-                    data-key-scope={LIBRARY_FOUND_SCOPE}
-                    data-unchoosable={press.faded || undefined}
-                    tabIndex={row.id === tabbable ? 0 : -1}
-                    aria-pressed={row.id === picked}
-                    onFocus={() => resetOpens()}
-                    onClick={press.onClick}
-                    onDoubleClick={press.onDoubleClick}
-                    data-shown-row={row.kind === "shownRow" || undefined}
-                    onContextMenu={e => {
-                      setPicked(row.id)
-                      // システムフォルダの下に映す行には、右クリックのメニューが無い
-                      if (row.kind !== "shownRow") onMenu(e, row)
-                    }}
-                  >
-                    <RowIcon row={row} className={styles.icon} />
-                    <OneLineText
-                      className={row.readable && !row.away ? styles.label : `${styles.label} ${styles.unreadable}`}
-                      text={nameOf(row)}
-                    />
-                    <OneLineText className={styles.place} text={row.place.join(" › ")} />
-                  </button>
-                </li>
-              )}
-            </RowPressOf>
-          ))}
-        </ul>
+        <FoundRowList
+          rows={rows}
+          label={t("Found")}
+          tabbable={tabbable}
+          picked={picked}
+          onPick={row => {
+            setPicked(row.id)
+            onPick(row)
+          }}
+          onOpen={onOpen}
+          onFocus={() => resetOpens()}
+          onMenu={(e, row) => {
+            setPicked(row.id)
+            // システムフォルダの下に映す行には、右クリックのメニューが無い
+            if (row.kind !== "shownRow") onMenu(e, row)
+          }}
+        />
       )}
       {workRows.length > 0 && (
         <>
@@ -204,9 +173,4 @@ function WorkHistoryEntry({
       )}
     </RowPressOf>
   )
-}
-
-// 結果の行のアンカー: 伝言を付けられるブックの行なら、そのブックを名指す代わりのアンカー（ツリーと同じ）
-function bookAnchorOf(anchor: ReturnType<typeof useAnchorRef>, noted: string | undefined) {
-  return noted === undefined ? undefined : anchor(noted, { book: noted }, AS_FALLBACK)
 }
