@@ -17,30 +17,45 @@ func (o Options) aiView(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte("null"))
 		return
 	}
-	var entry stageEntry
-	_ = json.Unmarshal(view["entry"], &entry)
-	list, err := o.entryNotesOf(entry.ID)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
+	// ブックスクリーン 1 枚分 screen に、そのステージエントリの AI の応えを待つ物を添える
+	withAwaiting := func(screen map[string]json.RawMessage) error {
+		var entry stageEntry
+		_ = json.Unmarshal(screen["entry"], &entry)
+		list, err := o.entryNotesOf(entry.ID)
+		if err != nil {
+			return err
+		}
+		screen["awaiting"], _ = json.Marshal(pick(list, awaiting))
+		return nil
 	}
-	// コントロールセンターがカレントスクリーンの間は、見えている物が無いので、一番上に awaiting を置かない（hidden の中だけ）
+	// 見えているブックスクリーンが無く、後ろに隠れているブックスクリーンを hidden に分けている間は、一番上に awaiting を置かない（hidden の中だけ）
 	if _, covered := view["hidden"]; !covered {
-		view["awaiting"], _ = json.Marshal(pick(list, awaiting))
+		if err := withAwaiting(view); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
 	}
-	// コントロールセンターがカレントスクリーンの間、後ろに隠れているブックスクリーンが開いているステージエントリの、AI の応えを待つ物も hidden に添える
+	// 後ろに隠れているブックスクリーンと、ほかにも見えているブックスクリーン（alsoShown）の、AI の応えを待つ物も添える
 	if raw, ok := view["hidden"]; ok {
 		var hidden map[string]json.RawMessage
 		if json.Unmarshal(raw, &hidden) == nil && hidden != nil {
-			var hiddenEntry stageEntry
-			_ = json.Unmarshal(hidden["entry"], &hiddenEntry)
-			hiddenList, err := o.entryNotesOf(hiddenEntry.ID)
-			if err != nil {
+			if err := withAwaiting(hidden); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
-			hidden["awaiting"], _ = json.Marshal(pick(hiddenList, awaiting))
 			view["hidden"], _ = json.Marshal(hidden)
+		}
+	}
+	if raw, ok := view["alsoShown"]; ok {
+		var also []map[string]json.RawMessage
+		if json.Unmarshal(raw, &also) == nil {
+			for _, s := range also {
+				if err := withAwaiting(s); err != nil {
+					http.Error(w, err.Error(), http.StatusInternalServerError)
+					return
+				}
+			}
+			view["alsoShown"], _ = json.Marshal(also)
 		}
 	}
 	writeJSON(w, view)
