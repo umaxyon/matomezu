@@ -126,6 +126,11 @@ export function childrenOf(folders: Folders, folder: string, shown: LibraryShown
   // 子の行を持つ映す行なら、その子の行
   const nested = childRowsOf(shown.rows, folder)
   if (nested !== undefined) return nested.map(shownRowChild)
+  // 書庫ホームの直下には、出さないシステムフォルダ（shown.hidden）を並べない
+  if (folder === HOME_ID && shown.hidden.size > 0)
+    return entriesIn(folders, HOME_ID)
+      .filter(r => !shown.hidden.has(systemFolderOf(folders[r.id]) ?? ""))
+      .map(r => shownChild(folders, r))
   const { desks } = shown
   const mark = systemFolderOf(folders[folder])
   const yard = shownBackyardUnder(shown, folders[folder])
@@ -222,7 +227,7 @@ const entryRowChild = (id: string, entry: string): DeskChild => ({
 })
 
 // エントリ entry が、ゴミ箱の中に在るか、隠して無い物にした物か（映す行で薄く描く物。読めない物のフォルダの中の物は書庫の表に無く、読めない行になる）
-export const isAway = (library: Library, entry: string): boolean => isAbsent(library, entry)
+const isAway = (library: Library, entry: string): boolean => isAbsent(library, entry)
 
 const deskChild = (desk: Workdesk): DeskChild => ({
   id: deskRowId(desk.room),

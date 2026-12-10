@@ -63,6 +63,7 @@ import {
   withPickerOpenable,
   withScreenFrame,
   withUnreadableItems,
+  withVisitorWindow,
   withWorkspace,
 } from "./def"
 
@@ -169,7 +170,10 @@ export function screenCommandContext(
       reads.includes(subject) ? (state.recordAnnotations[subject]?.[id] ?? NONE) : NONE,
     bookAnnotations: id => state.bookAnnotations[id] ?? NONE,
   }
-  return withUnreadableItems(withScreenFrame(ctx, frameOf(win, screen.id)), state.unreadableFolder)
+  return withVisitorWindow(
+    withUnreadableItems(withScreenFrame(ctx, frameOf(win, screen.id)), state.unreadableFolder),
+    isVisitor(actor),
+  )
 }
 
 // 窓 win の、コマンドの文脈に結ぶほかのスクリーンを名指す物（here は呼ばれた場所のスクリーンの id）
@@ -200,7 +204,7 @@ export function commandContext(
   const workspace = workspaceOf(state.window, stageId)
   const screen = screenOfStage(state.window, stageId) ?? currentScreen(state.window)
   const called = screenCommandContext(catalog, controlCenter, actor, state, stageId, command, reads)
-  return withUnreadableItems(
+  const made = withUnreadableItems(
     withScreenFrame(
       withWorkspace(
         {
@@ -221,6 +225,7 @@ export function commandContext(
     ),
     state.unreadableFolder,
   )
+  return withVisitorWindow(made, isVisitor(actor))
 }
 
 // 状態 state の、ブックの外のバインダ id の、見せる並び（隠しページを除く）の形（無ければ undefined）

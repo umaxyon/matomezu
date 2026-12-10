@@ -1,11 +1,10 @@
 // お気に入りのプラグイン: 利用者が選んだ書庫のフォルダ・ブック・バインダ・ページ（お気に入り）を、お気に入りのフォルダに入れた順に並べる。
 // 行は実のエントリを指す映す行（base の shownRows の entry）で、名前・絵・開き方・薄くするかは base がその物から出す。AI はお気に入りを read_records で読むだけ
 import { z } from "zod"
-import { placeOf } from "../../core/entries"
-import type { Folders } from "../../core/folders"
+import type { Library } from "../../plugin-api"
 import { defineBuiltin } from "../../plugin-api/builtin"
 import { NO_ROW_TITLE } from "../base"
-import { FAVORITE_ADD, FAVORITE_REMOVE, unfavorableIn } from "./actions"
+import { FAVORITE_ADD, FAVORITE_REMOVE, unfavorableOf } from "./actions"
 import { FAVORITE, favoritesIn } from "./favorite"
 import { kit } from "./kit"
 
@@ -27,7 +26,7 @@ export const FAVORITES_FOLDER = kit.defineSystemFolder({
 const rowArgs = z.strictObject({ record: z.string().min(1) })
 
 // お気に入りのフォルダの行（お気に入りのレコードの id）を、お気に入りから外す
-export const FAVORITE_ROW_REMOVE = kit.defineScreenCommand({
+const FAVORITE_ROW_REMOVE = kit.defineScreenCommand({
   id: ROW_REMOVE_ID,
   title: "Remove from favorites",
   readsSubjects: () => [FAVORITE.id],
@@ -50,11 +49,10 @@ const namedOf = (named: unknown): string | undefined => {
 }
 const isFavorite = (read: Parameters<typeof favoritesIn>[0], entry: string): boolean =>
   favoritesIn(read).some(f => f.entry === entry)
-const favorable = (folders: Folders, entry: string): boolean =>
-  unfavorableIn(folders, placeOf(folders, entry)?.ref.kind === "page", entry) === undefined
+const favorable = (folders: Library["folders"], entry: string): boolean => unfavorableOf(folders, entry) === undefined
 
 // お気に入りに入れる: 右クリックのメニューで名指した物を、お気に入りに入れる（入れられて、まだ入っていない物だけ）
-export const FAVORITE_ADD_OF = kit.defineScreenCommand({
+const FAVORITE_ADD_OF = kit.defineScreenCommand({
   id: "favorite-add-of",
   title: "Add to favorites",
   readsSubjects: () => [FAVORITE.id],
@@ -71,7 +69,7 @@ export const FAVORITE_ADD_OF = kit.defineScreenCommand({
 })
 
 // お気に入りから外す: 右クリックのメニューで名指した物を、お気に入りから外す（入っている物だけ）
-export const FAVORITE_REMOVE_OF = kit.defineScreenCommand({
+const FAVORITE_REMOVE_OF = kit.defineScreenCommand({
   id: "favorite-remove-of",
   title: "Remove from favorites",
   readsSubjects: () => [FAVORITE.id],

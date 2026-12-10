@@ -194,6 +194,18 @@ export const unreadableItemsIn = (ctx: ScreenCommandContext): readonly Unreadabl
   unreadableItems.get(ctx) ?? NO_UNREADABLE_ITEMS
 const NO_UNREADABLE_ITEMS: readonly UnreadableItem[] = []
 
+// ビジターの窓のコマンドの文脈（プラグイン API に出さない。base の書庫のコマンドが inVisitorWindow で読む）
+const visitorContexts = new WeakSet<ScreenCommandContext>()
+
+// ctx が、ビジターの窓（visitor）の文脈か結ぶ（ctx を返す）
+export function withVisitorWindow<C extends ScreenCommandContext>(ctx: C, visitor: boolean): C {
+  if (visitor) visitorContexts.add(ctx)
+  return ctx
+}
+
+// コマンドの文脈 ctx が、ビジターの窓の物か（withVisitorWindow を通した文脈だけが持つ）
+export const inVisitorWindow = (ctx: ScreenCommandContext): boolean => visitorContexts.has(ctx)
+
 // コマンドの文脈ごとの、ステージの並びと道具（表示領域の大きさ・右プレスメニューなども持つので、プラグイン API の文脈のフィールドにはしない。base のコマンドが workspaceOf で読む）と、
 // 開けるブックの一覧（base のコマンドが booksOf で読む）。
 // これを読む workspaceOf・booksOf・calledStageOf は、使うのが base だけでも土台に置く（store の外に出さない workspaces を読むので、base からは書けない）

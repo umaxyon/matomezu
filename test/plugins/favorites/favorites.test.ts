@@ -1,13 +1,15 @@
 // お気に入り: favorite-add・favorite-remove（入れられる物・重ねて入れない・利用者だけ）と、指す物が完全に消えると同じ書き込みで消えること（boundEntry）、
 // お気に入りのフォルダに映す行（入れた順・実のエントリを指す・ゴミ箱の中は薄い）
 import { expect, test } from "bun:test"
+import { VISITOR } from "../../../web/src/core/actor"
 import { HOME_ID, TRASH_ID } from "../../../web/src/core/folders"
 import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import { NOTHING_OPENED } from "../../../web/src/core/stage"
 import { childrenOf } from "../../../web/src/plugins/base/library/library-rows"
-import { NOT_TITLED, shownRowsOf } from "../../../web/src/plugins/base/library/shown-row-defs"
-import { NOTHING_SHOWN } from "../../../web/src/plugins/base/library/shown-rows"
+import { NO_SHOWN_ROWS, NOT_TITLED, shownRowsOf } from "../../../web/src/plugins/base/library/shown-row-defs"
+import { libraryShownOf, NOTHING_SHOWN } from "../../../web/src/plugins/base/library/shown-rows"
 import { LIBRARY_FOLDER, LIBRARY_PICKED } from "../../../web/src/plugins/base/library/state"
+import { openedFolderOf } from "../../../web/src/plugins/base/library/tree"
 import { FAVORITES_FOLDER } from "../../../web/src/plugins/favorites"
 import { FAVORITE } from "../../../web/src/plugins/favorites/favorite"
 import { pluginValueOf } from "../../../web/src/store/plugin-state"
@@ -124,4 +126,29 @@ test("ゴミ箱の中の物を指す行を開くと、ツリーでその物へ�
   expect([value(LIBRARY_FOLDER), value(LIBRARY_PICKED)]).toEqual([TRASH_ID, folder])
   expect(store.actions.perform("@matomezu/base:trash-empty", {}).ok).toBe(true)
   expect(favoritesOf(store)).toEqual([])
+})
+
+test("ビジターの窓では、お気に入りのフォルダとスクラップトレイを書庫の画面に出さず、開いても書庫ホーム。利用者の窓では出す", () => {
+  const marks = (visitor: boolean) => {
+    const store = newStore(visitor ? { actor: VISITOR } : {})
+    settleIn(store)
+    const s = store.state.getState()
+    const shown = libraryShownOf(store.catalog.core, [], NO_SHOWN_ROWS, visitor)
+    const home = childrenOf(s.folders, HOME_ID, shown) ?? s.folders[HOME_ID]!.lineup
+    const favorites = Object.values(s.folders).find(f => "systemFolder" in f && f.systemFolder === FAVORITES_FOLDER.id)
+    return {
+      shown: home.map(r => s.folders[r.id]).flatMap(f => (f && "systemFolder" in f ? [f.systemFolder] : [])),
+      opened: openedFolderOf(s.folders, favorites?.id ?? "", shown),
+      favorites: favorites?.id,
+    }
+  }
+  const user = marks(false)
+  expect(user.shown).toContain(FAVORITES_FOLDER.id)
+  expect(user.shown).toContain("@matomezu/base:scrap-tray")
+  expect(user.opened).toBe(user.favorites ?? "")
+  const visitor = marks(true)
+  expect(visitor.shown).not.toContain(FAVORITES_FOLDER.id)
+  expect(visitor.shown).not.toContain("@matomezu/base:scrap-tray")
+  expect(visitor.shown).toContain("@matomezu/base:documents")
+  expect(visitor.opened).toBe(HOME_ID)
 })

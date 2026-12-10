@@ -5,10 +5,11 @@
 // 伝言を付けられるブックの行は、そのブックの代わりのアンカー（鳥の道具で押せば付き、伝言はツリーにも同じブックの行が無いときだけそばに出る）。
 // 選んでいる行は結果の枠だけの物で、ツリーで移っても変わらない。結果の枠の何も無い所を押すと外れる。言葉を変えると、置く側が作り直して外す
 import { type MouseEvent, useEffect, useState } from "react"
+import { isVisitor } from "../../../core/actor"
 import { readerOf, sourceOf } from "../../../core/record-source"
 import { useMessages } from "../../../ui/i18n"
 import { useResetPluginState, useSetPluginState } from "../../../ui/plugin-state-hooks"
-import { useCatalog } from "../../../ui/store-context"
+import { useActor, useCatalog } from "../../../ui/store-context"
 import { kit } from "../kit"
 import { workRecordNameReadsOf, workRecordTitleOf } from "../participant/activity"
 import { AS_FALLBACK, useAnchorRef } from "../stand/anchors"
@@ -44,6 +45,7 @@ export function FoundView({
   const anchor = useAnchorRef()
   const notedOf = useNotedBookOf()
   const catalog = useCatalog().core
+  const visitor = isVisitor(useActor())
   const [picked, setPicked] = useState<string>()
   const setOpens = useSetPluginState(kit, LIBRARY_FOUND_PICKED)
   const resetOpens = useResetPluginState(kit, LIBRARY_FOUND_PICKED)
@@ -51,7 +53,7 @@ export function FoundView({
   // biome-ignore lint/correctness/useExhaustiveDependencies: 外すのは作り直したときと閉じたときだけ
   useEffect(() => () => resetOpens(), [])
   const rows = useLibraryRows(`found:${query}`, (s, naming) =>
-    foundRowsOf(s, query, naming, libraryShownWithoutDesks(catalog, shownRowsIn(catalog, s, naming))),
+    foundRowsOf(s, query, naming, libraryShownWithoutDesks(catalog, shownRowsIn(catalog, s, naming), visitor)),
   )
   const workRows = useLibraryRows(`history:${query}`, (s, naming) =>
     workHistoryFoundOf(

@@ -487,6 +487,7 @@ export {
   backyardBookIn,
   backyardEntryIn,
   backyardPageMetasIn,
+  entryStandingOf,
   freePageTitleIn,
   MY_WORKDESK,
   NO_ROW_TITLE,
