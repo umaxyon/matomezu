@@ -5,6 +5,7 @@
 // 折れ線の形と、形から作る点の並びは route-shape.ts、ほかの箱を避ける候補は route-avoid.ts
 
 import type { Point } from "../../../plugin-api"
+import { passes } from "../../base"
 import { centerOf, overlapSpan, type Rect } from "./geom"
 import { candidatesWith, lengthOf, MAX_BENDS, pickCandidate, routeCandidates, straightJoint } from "./route-avoid"
 import { axisOfSide, endSide, fixedPlaces, fixedPoint, placeOf, vertexOf } from "./route-ends"
@@ -17,7 +18,6 @@ import {
   endCoord,
   flip,
   LOOP_DEPTH,
-  passes,
   type RouteInput,
   type RouteShape,
   type Segment,

@@ -1,12 +1,12 @@
 // 線の道筋（items/line の route.ts・route-shape.ts・route-avoid.ts）を、画面を作らずに確かめる
 import { expect, test } from "bun:test"
 import type { Point } from "../../../../web/src/core/geom"
+import { passes } from "../../../../web/src/plugins/base"
 import { nearestAt, pointAt, type Rect } from "../../../../web/src/plugins/items/line/geom"
 import { route, sideAt } from "../../../../web/src/plugins/items/line/route"
 import { routeCandidates, scopeObstacles } from "../../../../web/src/plugins/items/line/route-avoid"
 import { alignedEnds } from "../../../../web/src/plugins/items/line/route-ends"
 import {
-  passes,
   type RouteInput,
   type RouteShape,
   segmentsOf,
