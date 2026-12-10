@@ -1,6 +1,6 @@
 // 模様: 描画シェイプ「模様」（slide-pattern）が枠の中を埋める描き方の組。slide が列挙 pattern を宣言し、13 の値を足す。追加プラグインも値を足せる。
 // 値の data が描き方: タイル（tile。決まった大きさのタイルを敷き詰める）か、matomezu が描き方を持つ物（arcs: 起点の隅を中心にした同心の円弧・solid: 無地・
-// gradient: 起点の隅の色から反対の隅へ透ける）。
+// gradient: 始まりの点の色から終わりの点へ透ける）。
 // 模様の項目 pattern は値の id。機能台帳に無い値（足したプラグインを外した）の模様は、データは残し、枠だけを描く
 import { z } from "zod"
 import { type CoreCatalog, enumValuesOf } from "../../../plugin-api"
@@ -46,25 +46,83 @@ export const PATTERN = kit.defineEnum({
 // 円弧の間隔（ふつうの密度で、紙の上の px）
 export const ARC_STEP = 28
 
-// 密度ごとの、タイルの大きさと円弧の間隔の倍率
-export const DENSITIES = ["sparse", "normal", "dense"] as const
-type Density = (typeof DENSITIES)[number]
-export const DENSITY_SCALE: Readonly<Record<Density, number>> = { sparse: 1.6, normal: 1, dense: 0.6 }
+// 間隔（項目 spacing）: タイルの大きさ（中の印も）と円弧の間隔の倍率。取れる範囲と、項目が無いときの倍率
+export const SPACING = { min: 0.6, max: 4, initial: 1.6 } as const
 
 // 起点の隅（円弧の中心・グラデーションの色の隅・タイルを敷き始める隅）
 export const CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"] as const
 export type Corner = (typeof CORNERS)[number]
 
-// 描き方ごとに効く項目（描く所とバーがここから引く）: 密度は無地とグラデーションに、起点の隅は無地に効かない
-type PatternField = "density" | "corner"
+// 描き方ごとに効く項目（描く所・バー・つまみがここから引く）: 間隔と起点の隅はタイルと円弧に、始まりと終わり（ends。項目 from・to）はグラデーションに効く
+type PatternField = "spacing" | "corner" | "ends"
 const APPLIES: Readonly<Record<PatternData["draw"], readonly PatternField[]>> = {
-  tile: ["density", "corner"],
-  arcs: ["density", "corner"],
-  gradient: ["corner"],
+  tile: ["spacing", "corner"],
+  arcs: ["spacing", "corner"],
+  gradient: ["ends"],
   solid: [],
 }
 export const patternFieldApplies = (data: PatternData, field: PatternField): boolean =>
   APPLIES[data.draw].includes(field)
+
+// 間隔のつまみ: 起点の隅から内へ、模様 1 つ分ずつ進んだ所に置き、隅から SPACING_REACH（紙の上の px）以上離れた最初の所を使う
+// （狭いときに、枠の角の大きさを変えるつまみと重ならないように）。タイルは w・h ずつ斜めに（角度を持つタイルも回さずに）、
+// 円弧は 45 度の向きの弧の上。枠の外に出るときは枠の縁に止める。動かすと、隅から内への向きに測った長さの比で倍率を変える
+const SPACING_REACH = 40
+
+// 倍率 1 のときの、模様 1 つ分の内への進み（紙の上の px）。間隔の効かない描き方は undefined
+function spacingStepOf(data: PatternData): { x: number; y: number } | undefined {
+  if (data.draw === "tile" && data.tile) return { x: data.tile.w, y: data.tile.h }
+  if (data.draw === "arcs") return { x: ARC_STEP / Math.SQRT2, y: ARC_STEP / Math.SQRT2 }
+  return undefined
+}
+
+// 起点の隅 corner の、枠の中の割合の点と、内への向き
+const cornerAt = (corner: Corner) => ({
+  x: corner.endsWith("right") ? 1 : 0,
+  y: corner.startsWith("bottom") ? 1 : 0,
+  dx: corner.endsWith("right") ? -1 : 1,
+  dy: corner.startsWith("bottom") ? -1 : 1,
+})
+
+// 間隔 spacing の模様の、大きさ size の枠の中での、間隔のつまみの点（枠の中の割合）。間隔の効かない描き方は undefined
+export function spacingHandleOf(
+  data: PatternData,
+  corner: Corner,
+  spacing: number,
+  size: { w: number; h: number },
+): { x: number; y: number } | undefined {
+  const step = spacingStepOf(data)
+  if (step === undefined || size.w <= 0 || size.h <= 0) return undefined
+  const k = Math.max(1, Math.ceil(SPACING_REACH / (Math.hypot(step.x, step.y) * spacing)))
+  const c = cornerAt(corner)
+  const clamp = (n: number) => Math.min(Math.max(n, 0), 1)
+  return {
+    x: clamp(c.x + (c.dx * step.x * spacing * k) / size.w),
+    y: clamp(c.y + (c.dy * step.y * spacing * k) / size.h),
+  }
+}
+
+// 間隔のつまみを to（枠の中の割合）へ動かしたときの間隔（取れる範囲に収め、小数 2 桁に丸める）
+export function spacingMovedTo(
+  data: PatternData,
+  corner: Corner,
+  spacing: number,
+  size: { w: number; h: number },
+  to: { x: number; y: number },
+): number {
+  const step = spacingStepOf(data)
+  const from = spacingHandleOf(data, corner, spacing, size)
+  if (step === undefined || from === undefined) return spacing
+  const c = cornerAt(corner)
+  const len = Math.hypot(step.x, step.y)
+  // 隅から内への向きに測った、点 p までの長さ（紙の上の px）
+  const reach = (p: { x: number; y: number }) =>
+    ((p.x - c.x) * size.w * c.dx * step.x + (p.y - c.y) * size.h * c.dy * step.y) / len
+  const start = reach(from)
+  if (!(start > 0)) return spacing
+  const next = Math.min(Math.max((spacing * reach(to)) / start, SPACING.min), SPACING.max)
+  return Math.round(next * 100) / 100
+}
 
 // matomezu の鳥の影絵（93 × 73。目と嘴を抜いた形）
 const BIRD =
@@ -114,7 +172,7 @@ export const PATTERN_SOLID = kit.defineEnumValue({
   id: "pattern-solid",
   enum: PATTERN.id,
   title: "Solid",
-  aiDescription: "Filled with the color all over (density does not apply).",
+  aiDescription: "Filled with the color all over (spacing does not apply).",
   data: { draw: "solid" },
 })
 
@@ -122,8 +180,7 @@ export const PATTERN_GRADIENT = kit.defineEnumValue({
   id: "pattern-gradient",
   enum: PATTERN.id,
   title: "Gradient",
-  aiDescription:
-    "The color at the corner chosen by corner, fading out toward the opposite corner (density does not apply).",
+  aiDescription: "The color at from, fading out toward to (spacing and corner do not apply).",
   data: { draw: "gradient" },
 })
 

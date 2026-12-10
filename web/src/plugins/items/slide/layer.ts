@@ -160,7 +160,7 @@ export function shownShapes(
         ...props,
         ...scaledSize,
         ...(live.rotation === undefined ? {} : { rotation: live.rotation }),
-        ...(live.points ? movedHandleProps(s.item, live.points) : {}),
+        ...(live.points ? movedHandleProps(s.item, live.points, { props, size: live.rect, catalog }) : {}),
       },
     } as PlacedShape)
   })
@@ -305,7 +305,7 @@ export function dragOnPress(
         index: press.point,
         rect: rectOf(selected),
         rotation: rotationOf(selected),
-        ...handlePointsOf(selected.item, shapeProps(selected)),
+        ...handlePointsOf(selected.item, { props: shapeProps(selected), size: rectOf(selected), catalog }),
         min: minSizeOf(catalog, selected.item),
       },
     }

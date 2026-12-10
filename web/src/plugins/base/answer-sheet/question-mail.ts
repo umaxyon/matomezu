@@ -15,12 +15,13 @@ const QuestionMailSchema = z.strictObject({
 })
 export type QuestionMailProps = z.output<typeof QuestionMailSchema>
 
-// 受信トレイの区分「質問」: クエスチョン郵便だけが入る。答えている途中のシートの郵便（未開封・回答中）を上に並べる
+// 受信トレイの区分「質問」: 利用者に答えを求める郵便（クエスチョン郵便と、ほかのプラグインが名乗る種類。用語提案郵便など）が入る。まだ答えていない郵便（未開封・回答中）を上に並べる
 export const INBOX_QUESTION = kit.defineEnumValue({
   id: "inbox-question",
   enum: INBOX_SECTION.id,
   title: "Questions",
-  aiDescription: "Question mail: the questions an AI asked the user with an answer sheet.",
+  aiDescription:
+    "Mail that asks the user to answer: the questions an AI asked the user with an answer sheet, and other kinds that name this section (such as term proposals).",
   data: { awaitsUserFirst: true },
 })
 
