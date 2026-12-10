@@ -70,7 +70,7 @@ export function FoundRowList<R extends FoundRow>({
                   text={placeOf ? placeOf(row) : row.place.join(" › ")}
                 />
               </button>
-              {end?.(row)}
+              {end && <span data-library-row-actions>{end(row)}</span>}
             </li>
           )}
         </RowPressOf>

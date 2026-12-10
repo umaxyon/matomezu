@@ -82,7 +82,7 @@ import {
   FOLLOW_OFF,
   LIBRARY_FOLDER,
   LIBRARY_FOLLOW_OFF,
-  LIBRARY_LISTED,
+  LIBRARY_LIST_KEPT,
   LIBRARY_PICKED,
   LIBRARY_QUERY,
   LIBRARY_TREE_WIDTH,
@@ -172,10 +172,10 @@ export function LibraryView({ className }: { className?: string } = {}) {
   )
   const libraryShown = useLibraryShown()
   const opened = useMatomezuState(s => openedFolderOf(s.folders, value, libraryShown))
-  // 映す行の一覧を出したままにしているシステムフォルダ（LIBRARY_LISTED）と、中身の一覧に出すフォルダ
-  const listedState = usePluginState(kit, LIBRARY_LISTED)
-  const setListed = useSetPluginState(kit, LIBRARY_LISTED)
-  const resetListed = useResetPluginState(kit, LIBRARY_LISTED)
+  // 映す行の一覧を出したままにしているシステムフォルダ（LIBRARY_LIST_KEPT）と、中身の一覧に出すフォルダ
+  const listedState = usePluginState(kit, LIBRARY_LIST_KEPT)
+  const setListed = useSetPluginState(kit, LIBRARY_LIST_KEPT)
+  const resetListed = useResetPluginState(kit, LIBRARY_LIST_KEPT)
   const listed = listedState === NO_STATE ? undefined : listedState
   const shownFolder = useMatomezuState(s => shownFolderOf(s.folders, value, listed, libraryShown))
   const openedShown = useMatomezuState(useShallow(s => openedShownOf(s.folders, shownFolder, libraryShown.desks)))

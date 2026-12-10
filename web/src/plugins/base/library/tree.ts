@@ -38,7 +38,7 @@ export const openedFolderOf = (folders: Folders, folder: string, shown: LibraryS
             ? (deskRowOfReal(shown.desks, folders, folder) ?? folder)
             : folder
 
-// 中身の一覧に出すフォルダ: 映す行の一覧を出したままにしているシステムフォルダ listed（LIBRARY_LISTED。開けなくなっていれば出さない）か、開いているフォルダ
+// 中身の一覧に出すフォルダ: 映す行の一覧を出したままにしているシステムフォルダ listed（LIBRARY_LIST_KEPT。開けなくなっていれば出さない）か、開いているフォルダ
 export function shownFolderOf(
   folders: Folders,
   folder: string,

@@ -3,7 +3,8 @@
 // 行の右に置く物は、持ち主が end で渡す。押す・開く・右クリックの扱いは、ビューを置いた書庫の画面のもの（LIBRARY_ROW_HANDLERS）
 import { createContext, type MouseEvent, type ReactNode, useContext, useState } from "react"
 import { FoundRowList } from "./FoundRowList"
-import { useLibraryRows, useNameOf } from "./hooks"
+import { outsideRow, useLibraryRows, useNameOf } from "./hooks"
+import styles from "./LibraryView.module.css"
 import type { LibraryRow } from "./library-rows"
 import type { FoundRow } from "./search"
 import { type Arrival, type ListedRow, type ShownListRow, shownListRowsOf } from "./shown-list-rows"
@@ -35,26 +36,36 @@ export function ShownRowsList({
   const nameOf = useNameOf()
   const rows = useLibraryRows(`shown-list:${folder}`, (s, naming, shown) => shownListRowsOf(s, folder, naming, shown))
   return (
-    <FoundRowList
-      rows={rows}
-      label={label}
-      tabbable={tabStopOf(
-        rows.map(r => r.id),
-        current,
-      )}
-      picked={picked}
-      onPick={row => {
-        setPicked(row.id)
-        reveal(row.arrival)
+    // 何も無い所を押すと、選んでいる行が外れる（検索の結果と同じ）
+    // biome-ignore lint/a11y/useKeyWithClickEvents: 何も無い所を押して選択を外すのはポインタの操作
+    // biome-ignore lint/a11y/noStaticElementInteractions: 同じ。キーでは行の間を動く
+    <div
+      className={styles.listFrame}
+      onClick={e => {
+        if (outsideRow(e.target)) setPicked(undefined)
       }}
-      onOpen={row => open(row)}
-      placeOf={row => row.path.map(nameOf).join(" › ")}
-      onMenu={(e, row) => {
-        setPicked(row.id)
-        if (row.kind !== "shownRow") menu(e, row)
-        else e.preventDefault()
-      }}
-      {...(end ? { end: (row: ListedRow) => end({ id: row.id, shownRow: row.shownRow }) } : {})}
-    />
+    >
+      <FoundRowList
+        rows={rows}
+        label={label}
+        tabbable={tabStopOf(
+          rows.map(r => r.id),
+          current,
+        )}
+        picked={picked}
+        onPick={row => {
+          setPicked(row.id)
+          reveal(row.arrival)
+        }}
+        onOpen={row => open(row)}
+        placeOf={row => row.path.map(nameOf).join(" › ")}
+        onMenu={(e, row) => {
+          setPicked(row.id)
+          if (row.kind !== "shownRow") menu(e, row)
+          else e.preventDefault()
+        }}
+        {...(end ? { end: (row: ListedRow) => end({ id: row.id, shownRow: row.shownRow }) } : {})}
+      />
+    </div>
   )
 }
