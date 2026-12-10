@@ -1,6 +1,7 @@
 // 利用者の答えを待つ郵便: 郵便の種類の定義に、base が拡張ポイントで書き足すメソッド awaitsUser と awaitsUserWithoutMail（と読む種類 awaitsUserReads）。
 // 答えを待つ郵便は、郵便箱のほかに、送った AI のワークルームの、参加者リストの行の知らせにも、答えるまで出す（MailNotice）。
-// 郵便が消えても答えを待つ物（awaitsUserWithoutMail）も、その知らせに出す
+// 郵便が消えても答えを待つ物（awaitsUserWithoutMail）も、その知らせに出す。
+// unansweredByUser は、利用者がまだ答えていないが、送った AI を待たせない郵便（郵便箱で答えを待つ郵便と並べて上に置くだけで、知らせには出さない）
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { RecordReader } from "../../../core/record-source"
 import { narrowed } from "../participant/activity"
@@ -15,7 +16,9 @@ declare module "../../../core/catalog" {
     // 郵便箱 mailbox に郵便が無いのに、利用者の答えを待っている物（利用者が消したか、郵便箱の上限で消えた郵便の行き先）。
     // read は awaitsUser と同じ読み口
     awaitsUserWithoutMail?(mailbox: readonly Mail[], read: RecordReader): readonly AwaitWithoutMail[]
-    // awaitsUser と awaitsUserWithoutMail が読む種類
+    // 郵便 mail に、利用者がまだ答えていないか（送った AI は待たせない）。無ければ答えている。read は awaitsUser と同じ読み口
+    unansweredByUser?(mail: Mail, read: RecordReader): boolean
+    // awaitsUser・awaitsUserWithoutMail・unansweredByUser が読む種類
     awaitsUserReads?: readonly string[]
   }
 }
@@ -32,7 +35,7 @@ export interface AwaitWithoutMail {
 export const awaitsUserReadsOf = (catalog: CoreCatalog): readonly string[] => [
   ...new Set(
     [...catalog.mails.values()].flatMap(m =>
-      m.awaitsUser || m.awaitsUserWithoutMail ? (m.awaitsUserReads ?? []) : [],
+      m.awaitsUser || m.awaitsUserWithoutMail || m.unansweredByUser ? (m.awaitsUserReads ?? []) : [],
     ),
   ),
 ]
@@ -64,10 +67,18 @@ export const awaitingWithoutMailFrom = (
     ),
   )
 
-// 受信トレイの区分 section の行（inboxOf）: 郵便箱 mailbox（届いた順）の、答えを待つかは読み口 read で決める
+// 郵便 m に、利用者がまだ答えていないか（答えを待つ郵便と、送った AI を待たせずにまだ答えていない郵便）
+function mailUnanswered(catalog: CoreCatalog, read: RecordReader, m: Mail): boolean {
+  const def = catalog.mails.get(m.mail)
+  return (
+    mailAwaitsUser(catalog, read, m) || (def?.unansweredByUser?.(m, narrowed(read, def.awaitsUserReads ?? [])) ?? false)
+  )
+}
+
+// 受信トレイの区分 section の行（inboxOf）: 郵便箱 mailbox（届いた順）の、まだ答えていないかは読み口 read で決める
 export const inboxRowsOf = (
   catalog: CoreCatalog,
   read: RecordReader,
   mailbox: readonly Mail[],
   section: string,
-): readonly Mail[] => inboxOf(catalog, mailbox, section, m => mailAwaitsUser(catalog, read, m))
+): readonly Mail[] => inboxOf(catalog, mailbox, section, m => mailUnanswered(catalog, read, m))

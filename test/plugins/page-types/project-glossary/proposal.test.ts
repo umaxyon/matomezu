@@ -1,4 +1,4 @@
-// 用語提案: ワークルームの AI がまとめて出し、利用者が 1 語ずつ決め、全部決まった時に 1 回だけ出した AI に知らせて消える。取り下げ・行える者・Off・郵便・プロジェクトを消したとき・作業の行
+// 用語提案: ワークルームの AI がまとめて出し、利用者が 1 語ずつ決め、全部決まった時に 1 回だけ出した AI に知らせて消える。取り下げ・行える者・Off・郵便とその様子・プロジェクトを消したとき・作業の行
 import { expect, test } from "bun:test"
 import { AI_NOT_JOINED, USER } from "../../../../web/src/core/actor"
 import {
@@ -7,6 +7,10 @@ import {
   wordOf,
 } from "../../../../web/src/plugins/page-types/project-glossary/proposal"
 import { HITS_MAX } from "../../../../web/src/plugins/page-types/project-glossary/proposal-actions"
+import {
+  termProposalMailOf,
+  termProposalMailState,
+} from "../../../../web/src/plugins/page-types/project-glossary/proposal-mail"
 import { ai, G, world } from "./world"
 
 const MAIL = "@matomezu/base:mail"
@@ -33,6 +37,7 @@ function on() {
   const rows = () => terms().map(t => `${t.term}/${t.meaning}/${t.category}`)
   return { ...x, propose, proposals, adopt, decline, withdraw, terms, rows }
 }
+type X = ReturnType<typeof on>
 
 test("混ぜて出した語を 1 語ずつ決め、全部決まった時に 1 回だけ、採用・修正した値・断った理由を出した AI に知らせて消える", () => {
   const x = on()
@@ -197,17 +202,69 @@ test("On・Off の切り替えは、そのプロジェクトのチケットで�
   ])
 })
 
-test("用語提案郵便は、プロジェクトの確認待ちが 0 から増えた時だけ 1 通届き、行き先は持たずにプロジェクトを持つ", () => {
+test("用語提案郵便は、出すたびに 1 通届き、行き先は持たずにプロジェクトと提案と未開封の様子を持つ", () => {
   const x = on()
-  const mails = () => x.records<{ mail: string; to?: object }>(MAIL)
+  const mails = () => x.records<{ mail: string; to?: object; props: { proposal: string } }>(MAIL)
   x.propose([ADD, BAN])
-  expect(mails()).toMatchObject([{ mail: G("term-proposal-mail"), from: "b", props: { project: x.project, count: 2 } }])
+  expect(mails()).toMatchObject([
+    {
+      mail: G("term-proposal-mail"),
+      from: "b",
+      props: { project: x.project, proposal: x.proposals()[0]?.id, state: "not-opened", count: 2 },
+    },
+  ])
   expect(mails()[0]?.to).toBeUndefined()
   x.propose([{ ...ADD, term: "郵便" }], x.a)
-  expect(mails()).toHaveLength(1)
-  for (const p of x.proposals()) for (const i of p.items) x.decline(p.id, i.id)
+  expect(mails()).toMatchObject([{}, { from: "a", props: { proposal: x.proposals()[1]?.id, count: 1 } }])
+})
+
+// 用語提案郵便の様子: 提案を消す書き込みで、決まった（決まった語が在る）か取り下げ（どの語も決めずに取り下げた）になる。
+// 郵便が無ければ何も書かない。仕組みが提案を消した（Off）なら、郵便は未開封のまま、印は提案が消えた
+test.each([
+  ["採用で全部決まる", "decided", (x: X, id: string) => [x.adopt(id, "1"), x.adopt(id, "2")]],
+  ["全部採用", "decided", (x: X, id: string) => [x.act(USER, G("term-adopt-all"), { proposal: id })]],
+  ["断るで全部決まる", "decided", (x: X, id: string) => [x.adopt(id, "1"), x.decline(id, "2")]],
+  ["どの語も決めずに取り下げ", "withdrawn", (x: X, id: string) => [x.withdraw(x.b, id)]],
+  ["決まった語を残して取り下げ", "decided", (x: X, id: string) => [x.decline(id, "1"), x.withdraw(x.b, id)]],
+  ["用語集を Off にした", "not-opened", (x: X) => [x.off()]],
+] as const)("用語提案郵便の様子: %s → %s", (_, state, end) => {
+  const x = on()
+  x.propose([ADD, BAN])
+  const id = x.proposals()[0]!.id
+  for (const done of end(x, id)) expect(done.ok).toBe(true)
+  expect(x.proposals()).toEqual([])
+  expect(x.records<{ props: object }>(MAIL)[0]?.props).toMatchObject({ proposal: id, state })
+  const p = termProposalMailOf(x.records<{ props: object }>(MAIL)[0]?.props)!
+  expect(termProposalMailState(p, false)).toBe(state === "not-opened" ? "gone" : state)
+})
+
+test("郵便を消したあとに提案が決まっても、何も書かずに決まる", () => {
+  const x = on()
   x.propose([ADD])
-  expect(mails()).toHaveLength(2)
+  const mail = x.records<{ id: string }>(MAIL)[0]!.id
+  expect(x.act(USER, "@matomezu/base:mail-remove", {}, { record: mail }).ok).toBe(true)
+  expect(x.adopt(x.proposals()[0]!.id, "1").ok).toBe(true)
+  expect(x.records(MAIL)).toEqual([])
+})
+
+test("用語提案を開いたら、そのプロジェクトの未開封の郵便だけが回答中になる。利用者だけが行える", () => {
+  const x = on()
+  x.propose([ADD])
+  x.propose([BAN])
+  const id = x.proposals()[1]!.id
+  x.decline(id, "1")
+  const opened = (actor: Parameters<typeof x.act>[0]) =>
+    x.act(actor, G("term-proposals-opened"), { project: x.project })
+  expect(opened(ai(x.b)).ok).toBe(false)
+  expect(opened(USER).ok).toBe(true)
+  expect(x.records<{ props: { state: string } }>(MAIL).map(m => m.props.state)).toEqual(["answering", "decided"])
+  x.propose([{ ...ADD, term: "郵便" }])
+  expect(opened(USER).ok).toBe(true)
+  expect(x.records<{ props: { state: string } }>(MAIL).map(m => m.props.state)).toEqual([
+    "answering",
+    "decided",
+    "answering",
+  ])
 })
 
 test("全部採用は、確認待ちの語だけをまとめて書き、1 回だけ知らせて消える。1 語でも書けなければ、その語を言って全部止める。AI は行えない", () => {

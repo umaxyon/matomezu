@@ -9,7 +9,14 @@ import { GLOSSARY_PRESENTATION, PROJECT_GLOSSARY } from "./glossary"
 import { kit } from "./kit"
 import { ONE_GLOSSARY } from "./permission"
 import { TERM_PROPOSAL } from "./proposal"
-import { TERM_ADOPT, TERM_ADOPT_ALL, TERM_DECLINE, TERM_PROPOSE, TERM_WITHDRAW } from "./proposal-actions"
+import {
+  TERM_ADOPT,
+  TERM_ADOPT_ALL,
+  TERM_DECLINE,
+  TERM_PROPOSALS_OPENED,
+  TERM_PROPOSE,
+  TERM_WITHDRAW,
+} from "./proposal-actions"
 import { TERM_PROPOSAL_MAIL } from "./proposal-mail"
 import { TERM_PROPOSALS_SCREEN } from "./screen"
 import { TERM_TOOL } from "./term-tool"
@@ -31,6 +38,7 @@ export const PROJECT_GLOSSARY_PLUGIN = defineBuiltin(
       TERM_ADOPT_ALL,
       TERM_DECLINE,
       TERM_WITHDRAW,
+      TERM_PROPOSALS_OPENED,
       TERM_ANSWER,
       TERM_CONSULT_STOP,
     ],
@@ -62,6 +70,7 @@ declare module "../../../core/catalog" {
     "@matomezu/project-glossary:term-adopt-all": typeof TERM_ADOPT_ALL
     "@matomezu/project-glossary:term-decline": typeof TERM_DECLINE
     "@matomezu/project-glossary:term-withdraw": typeof TERM_WITHDRAW
+    "@matomezu/project-glossary:term-proposals-opened": typeof TERM_PROPOSALS_OPENED
     "@matomezu/project-glossary:term-answer": typeof TERM_ANSWER
     "@matomezu/project-glossary:term-consult-stop": typeof TERM_CONSULT_STOP
   }
