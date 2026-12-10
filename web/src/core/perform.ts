@@ -12,6 +12,7 @@ import {
   type RecordAnnotations,
 } from "./annotation"
 import { ASSET_ID_PATTERN } from "./assets"
+import { libraryWithBinderBackgrounds, withBinderBackgrounds } from "./binder-background"
 import {
   findPage,
   foundPage,
@@ -310,9 +311,10 @@ function runOwn(
   if (action.target === "book") {
     const given = subject as StageLineup
     const shown = lineupWithoutHiddenOf(given)
-    const ran = run(shown, args, { ...ctx, newId: skipping(ctx.newId, () => idsIn(given.lineup)) })
+    const newId = skipping(ctx.newId, () => idsIn(given.lineup))
+    const ran = run(shown, args, { ...ctx, newId })
     if (!ran || "declined" in ran) return ran
-    const back = withHiddenPagesBack(given, ran.next as StageLineup)
+    const back = withHiddenPagesBack(given, withBinderBackgrounds(ctx.catalog, ran.next as StageLineup, newId))
     if (takesBook(action)) return { ...ran, next: back as never }
     // 並びを受けるアクションからは、並びだけを受け取る（run が返した、並びのほかのフィールドは見ない）
     return { ...ran, next: (back.lineup === given.lineup ? given : { ...given, lineup: back.lineup }) as never }
@@ -320,10 +322,15 @@ function runOwn(
   if (action.target === "library") {
     const given = subject as Library
     const newId = skipping(ctx.newId, () => rowIdsIn(given))
+    const filled = (ran: ReturnType<typeof run>) =>
+      ran && !("declined" in ran)
+        ? { ...ran, next: libraryWithBinderBackgrounds(ctx.catalog, ran.next as Library, newId) as never }
+        : ran
+    // 素の書庫を受けるアクション（隠しページにする・戻す・画面の履歴の置き直し）は、名指した物のほかを変えないので、バインダ背景も足さない（書庫を整えるときに足す）
     if (whole) return run(given, args, { ...ctx, newId })
     const hiddenPageIn = (book: string, wanted: HiddenPageWanted) =>
       pagesWantedIn(given, book, wanted).some(isHiddenPage)
-    const ran = run(libraryWithoutHiddenOf(given), args, { ...ctx, newId, hiddenPageIn })
+    const ran = filled(run(libraryWithoutHiddenOf(given), args, { ...ctx, newId, hiddenPageIn }))
     if (!ran || "declined" in ran) return ran
     const back = withHiddenRowsBack(given, ran.next as Library)
     return "taken" in back

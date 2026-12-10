@@ -45,7 +45,8 @@ export function outsideUnreadable(pageRows: readonly unknown[], folderRows: read
       if (inside.has(id)) return
       inside.add(id)
       const row = folder.get(id)
-      for (const e of Array.isArray(row?.lineup) ? (row.lineup as unknown[]) : []) {
+      const background = row?.background === undefined ? [] : [row.background]
+      for (const e of [...(Array.isArray(row?.lineup) ? (row.lineup as unknown[]) : []), ...background]) {
         const r = (e as { id?: unknown } | null)?.id
         if (typeof r === "string") walk(r)
       }
@@ -117,11 +118,20 @@ export function rawBooksOf(allPages: readonly unknown[], allFolders: readonly un
       const inner = r?.kind === "binder" ? folder.get(r.id) : undefined
       return inner ? made(inner, "binder") : e
     })
+    // バインダ背景のページ（バインダの、並びの外の 1 枚）も中身に替える。覚えの比べには、並びの後ろに足して入れる
+    const back = refOf(f.background)
+    const background = back?.kind === "page" ? (page.get(back.id) ?? f.background) : f.background
+    const all = background === undefined ? parts : [...parts, background]
     const kept = rawKept.get(f)
-    if (kept && sameParts(kept.parts, parts)) return kept.made
+    if (kept && sameParts(kept.parts, all)) return kept.made
     const { folderRole: _, ...fields } = f
-    const out = { ...(as === "binder" ? { kind: "binder" } : {}), ...fields, ...(lineup ? { lineup: parts } : {}) }
-    rawKept.set(f, { parts, made: out })
+    const out = {
+      ...(as === "binder" ? { kind: "binder" } : {}),
+      ...fields,
+      ...(lineup ? { lineup: parts } : {}),
+      ...(background === undefined ? {} : { background }),
+    }
+    rawKept.set(f, { parts: all, made: out })
     return out
   }
   return folders.flatMap(f => {

@@ -56,6 +56,9 @@ export interface PageTypeDef<Picked extends ItemPick = string> extends PageTypeE
   // BORN_HIDDEN なら、そのうえ、このタイプのページは隠しページで生まれる（新しく出来たページを、メディエーターが隠しページにして入れる。プラグインは hidden を書かない）
   hideable?: true | typeof BORN_HIDDEN
   grouping: PageGrouping
+  // バインダ背景（grouping が binder で slide を本体にするタイプだけ）: そのタイプのバインダは、いつもバインダ背景のページ（同じタイプのページ 1 枚。並びの外）を持ち、
+  // その slide を中のページの slide の下に敷く。setting は、ページごとにバインダ背景を敷くかを選ぶ設定の項目の id（タイプの settings にも選ぶ）
+  binderBackground?: { setting: string }
   items: ItemChoice<Picked>
   // ページが持つ slide（items とは別の、形だけの並び）に置けるアイテム。形（shape）だけで、並べ方の決まりも線も使わない。無ければページは slide を持たない
   // background を書くと、slide はページの背景（items の下に敷き、背景編集モードで直す）。書かなければ slide がページの本体（スライド）。
@@ -98,8 +101,13 @@ export const slideScaledOf = (type: Pick<PageTypeDef, "slide">, item: string): n
 // ページの slide が、そのタイプでは背景か（タイプが slide に background を書いていれば背景。書いていなければ、slide はページの本体）
 export const slideIsBackground = (type: Pick<PageTypeDef, "slide">): boolean => type.slide?.background === true
 
-// ステージが直している並び: ページの items か、ページの slide（背景のタイプでは背景。本体のタイプでは、いつも items のまま）
-export type EditList = "items" | "slide"
+// タイプ type のバインダが、バインダ背景を持つか（読む側は自分で推し量らず、これで見る）
+export const hasBinderBackground = (type: Pick<PageTypeDef, "binderBackground"> | undefined): boolean =>
+  type?.binderBackground !== undefined
+
+// ステージが直している並び: ページの items か、ページの slide（背景のタイプでは背景。本体のタイプでは、いつも items のまま）か、
+// 開いているページのバインダのバインダ背景のページ（binder-background。バインダ背景を持つタイプだけ。直すのはそのページの slide）
+export type EditList = "items" | "slide" | "binder-background"
 
 export function definePageType<const T extends PageTypeDef<ItemPick>>(def: T): T {
   return def

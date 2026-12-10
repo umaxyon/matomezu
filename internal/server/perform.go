@@ -369,7 +369,7 @@ func (h *Hub) performInputs(in *engine.Input) error {
 	for _, id := range entries {
 		pages := []string{id}
 		if binder, ok := h.folders[id]; ok {
-			pages = binder.entries
+			pages = binder.held() // バインダ背景のページのアノテーションも渡す
 		}
 		for _, page := range pages {
 			if list, ok := h.annotations[page]; ok {

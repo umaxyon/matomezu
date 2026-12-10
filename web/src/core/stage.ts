@@ -21,9 +21,10 @@ import {
 import type { ItemId } from "./catalog"
 import type { CoreCatalog, PageTypeId } from "./core-catalog"
 import { isInOutermost } from "./def/action"
-import { type EditList, slideIsBackground } from "./def/page-type"
-import { type Library, pageIn } from "./folders"
+import { type EditList, hasBinderBackground, slideIsBackground } from "./def/page-type"
+import { type Folders, type Library, pageIn } from "./folders"
 import {
+  binderBackgroundIdOf,
   type Outermost,
   openableBookMetaIn,
   outsideAsked,
@@ -679,16 +680,25 @@ export function closeBook(stage: Stage): Stage {
     : stage
 }
 
-// 背景編集モードの間か（ステージが、ページの slide を背景として直している間）
-export const editingBackground = (stage: Pick<Stage, "edits">): boolean => stage.edits === "slide"
+// 背景編集モードの間か（ステージが、ページの slide を背景として直しているか、バインダ背景を直している間）
+export const editingBackground = (stage: Pick<Stage, "edits">): boolean => stage.edits !== "items"
 
-// 背景編集モードに入る（背景を持つタイプのブックのページを開いていて、編集の間だけ）。置こうとしているアイテム・選択・その場の編集・右プレスメニューは捨てる
+// ステージが今直しているページの id: バインダ背景を直している間は、開いているページのバインダのバインダ背景のページ、ほかは開いているページ
+// （ページを開いていない・バインダ背景が無ければ NO_PAGE）。直す物を名指す所（コマンドの宛先と許可スコープ・描く所）は、これで決める
+export function editedPageId(stage: Pick<Stage, "opened" | "edits">, folders: Folders): string {
+  const page = shownPageId(stage.opened)
+  if (stage.edits !== "binder-background" || page === NO_PAGE) return page
+  return binderBackgroundIdOf(folders, page) ?? NO_PAGE
+}
+
+// 背景編集モードに入る（背景を持つタイプか、バインダ背景を持つタイプのブックのページを開いていて、編集の間だけ）。置こうとしているアイテム・選択・その場の編集・右プレスメニューは捨てる
 export function startBackground(catalog: CoreCatalog, stage: Stage): Stage {
   const o = openedPage(stage.opened)
   if (o === NO_PAGE || previewing(stage) || editingBackground(stage)) return stage
   const type = catalog.pageTypes.get(o.type)
-  if (!type || !slideIsBackground(type)) return stage
-  return leave({ ...stage, edits: "slide" })
+  if (type && slideIsBackground(type)) return leave({ ...stage, edits: "slide" })
+  if (hasBinderBackground(type)) return leave({ ...stage, edits: "binder-background" })
+  return stage
 }
 
 // 背景編集モードを終える（置こうとしているアイテム・選択・その場の編集・右プレスメニューは捨てる）

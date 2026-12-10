@@ -99,7 +99,9 @@ export function libraryWith(books: readonly Book[], outside: readonly (AnyPage |
     ...books.map(b => ({ kind: "book" as const, id: b.id })),
     ...outside.map(e => ({ kind: e.kind, id: e.id })),
   ]
-  const pages = outside.flatMap((e): readonly PageRow[] => (e.kind === "binder" ? e.lineup : [e]))
+  const pages = outside.flatMap((e): readonly PageRow[] =>
+    e.kind === "binder" ? (e.background ? [...e.lineup, e.background] : e.lineup) : [e],
+  )
   const binders = outside.flatMap((e): readonly BinderFolder[] =>
     e.kind === "binder"
       ? [
@@ -109,6 +111,7 @@ export function libraryWith(books: readonly Book[], outside: readonly (AnyPage |
             title: e.title,
             pageType: e.pageType,
             lineup: e.lineup.map(p => ({ kind: "page", id: p.id })),
+            ...(e.background ? { background: { kind: "page" as const, id: e.background.id } } : {}),
             ...(e.settings ? { settings: e.settings } : {}),
           },
         ]

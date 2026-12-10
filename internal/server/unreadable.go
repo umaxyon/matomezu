@@ -341,7 +341,7 @@ func (h *Hub) sharedWithUnreadable() map[string]string {
 		if !h.inUnreadable(id) {
 			continue
 		}
-		for _, e := range h.folders[id].entries {
+		for _, e := range h.folders[id].held() {
 			if h.places[e] != id {
 				out[e] = id
 			}

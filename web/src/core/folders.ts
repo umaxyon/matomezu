@@ -51,6 +51,9 @@ export const libraryReferencesOf = (folder: {
   folder.lineup.some(r => r.kind === "reference")
     ? folder.lineup.flatMap(r => (r.kind === "reference" ? [] : [r]))
     : (folder.lineup as readonly AnyEntryRef[])
+// フォルダ f が持つ物の参照: 並びと、バインダならバインダ背景のページ（並びの外。行がどのフォルダに入るかは、どこでもこれで数える）
+export const heldRefsOf = (f: Folder): readonly Folder["lineup"][number][] =>
+  f.folderRole === "binder" && f.background ? [...f.lineup, f.background] : f.lineup
 // バインダ: 名前と、入れるページのタイプと、ページの id の並びと、ステージエントリが持つ設定の項目
 export interface BinderFolder {
   folderRole: "binder"
@@ -58,6 +61,7 @@ export interface BinderFolder {
   title: string
   pageType: string
   lineup: readonly PageRef[]
+  background?: PageRef // バインダ背景のページ（並びの外。core/schema/book.ts の BinderEntry）
   settings?: OutermostSettings
 }
 // 書庫ホーム: 書庫の一番上のフォルダ。名前は持たない
@@ -258,6 +262,7 @@ const BinderFolderSchema = z.strictObject({
   title: z.string().min(1),
   pageType: z.string().min(1),
   lineup: z.array(z.strictObject({ kind: z.literal("page"), id: z.string().min(1) })),
+  background: z.strictObject({ kind: z.literal("page"), id: z.string().min(1) }).optional(),
   settings: z.record(z.string(), z.unknown()).optional(),
 })
 

@@ -9,6 +9,7 @@ import {
   type Folder,
   type Folders,
   HOME_ID,
+  heldRefsOf,
   homeAndFoldersOf,
   isHiddenPage,
   isOpenRole,
@@ -44,10 +45,20 @@ function placesOf(folders: Folders): ReadonlyMap<string, string> {
   const kept = placesKept.get(folders)
   if (kept) return kept
   const places = new Map<string, string>()
-  for (const f of Object.values(folders)) for (const r of f.lineup) places.set(r.id, f.id)
+  for (const f of Object.values(folders)) for (const r of heldRefsOf(f)) places.set(r.id, f.id)
   placesKept.set(folders, places)
   return places
 }
+
+// ページ page を入れているバインダの、バインダ背景のページの id（バインダに入っていない・バインダ背景が無ければ undefined。バインダ背景のページ自身にも、その id を返す）
+export const binderBackgroundIdOf = (folders: Folders, page: string): string | undefined => {
+  const holder = folders[placesOf(folders).get(page) ?? ""]
+  return holder?.folderRole === "binder" ? holder.background?.id : undefined
+}
+
+// バインダ背景のページか（バインダの並びの外の、バインダ背景のページ 1 枚。ひとりで移す・ゴミ箱へ入れる・開く・指すのは断る）
+export const isBinderBackground = (folders: Folders, page: string): boolean =>
+  binderBackgroundIdOf(folders, page) === page
 
 // エントリ entry を入れているフォルダの列（近い順。バインダの中のページなら、バインダ → ブック → … → 書庫ホーム。どこにも入っていなければ空。輪になっていたら、そこで止める）
 export function foldersOver(folders: Folders, entry: string): Folder[] {
@@ -132,7 +143,7 @@ export function treeHolds({ pages, folders }: Library): boolean {
     if (id !== null && rows[id] && rows[id].folderRole !== role) return false
   const holder = new Map<string, string>()
   for (const f of Object.values(folders)) {
-    for (const r of f.lineup) {
+    for (const r of heldRefsOf(f)) {
       if (holder.has(r.id)) return false
       holder.set(r.id, f.id)
       if (
@@ -199,7 +210,10 @@ export function rowsHoldTree(rows: readonly unknown[], pages: readonly string[])
     const parsed = LooseFolderSchema.safeParse(row)
     if (!parsed.success) continue
     const { id, folderRole, lineup } = parsed.data
-    const refs = lineup.flatMap(r => (LooseRefSchema.safeParse(r).success ? [r as EntryRef] : []))
+    // バインダのバインダ背景のページも、バインダが持つ物として並びの後ろに入れる（木の決まりを確かめるだけの写し）
+    const background = folderRole === "binder" ? (row as { background?: unknown }).background : undefined
+    const held = background === undefined ? lineup : [...lineup, background]
+    const refs = held.flatMap(r => (LooseRefSchema.safeParse(r).success ? [r as EntryRef] : []))
     folders[id] = { folderRole: folderRole === "binder" ? "binder" : "book", id, lineup: refs } as unknown as Folder
   }
   const inside = new Set<string>()

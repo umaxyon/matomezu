@@ -61,6 +61,7 @@ test("matomezu が出す名前", () => {
     "AlignSchema",
     "AnchorsArg",
     "BACKGROUND_PRINT",
+    "BINDER_BACKGROUND_LAID",
     "BLOCK_RULE",
     "BODY_MAX",
     "BlockLinesSchema",
