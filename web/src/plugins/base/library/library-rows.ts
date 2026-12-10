@@ -1,6 +1,6 @@
 // 書庫の画面が描く物を、書庫の表（ページの行とフォルダの行）から出す: フォルダの直下の行・ゴミ箱の行・読めない物の行。ツリーは library/tree.ts、行を開いたときの行き先は library/open-target.ts、参照エントリを置くために選ぶ間は library/choosing.ts
 
-import type { EntryKind } from "../../../core/entries"
+import { type EntryKind, placeOf } from "../../../core/entries"
 import { type Naming, rowTitle, titleOf } from "../../../core/entry-titles"
 import {
   type AnyEntryRef,
@@ -15,7 +15,7 @@ import {
   UNREADABLE_ID,
   type UnreadableRef,
 } from "../../../core/folders"
-import { foldersOver, systemFolderOf } from "../../../core/folders-tree"
+import { foldersOver, isAbsent, systemFolderOf } from "../../../core/folders-tree"
 import type { UnreadableItem } from "../../../core/folders-unreadable"
 import type { MovedIfOff } from "../../../core/library-settle"
 import { bookLineupOf } from "../../../core/references"
@@ -47,6 +47,8 @@ export interface LibraryRow {
   adminBook?: true // ワークルームのフォルダの直下に映した管理者のブックの行
   nothingIn?: true // 作業机の下の、中に出す物も開く物も無い行（実のブックがまだ無いワーカーブック）。薄くしない
   childRows?: true // 子の行を持つ映す行（ツリーで開ける。中へは入らない。ブックの絵で描く）
+  points?: EntryKind // 実のエントリを指す映す行: 指す物の種類（その種類の絵で描く）
+  away?: true // 実のエントリを指す映す行で、指す物がゴミ箱・読めない物のフォルダの中か、隠した物（薄く描く）
 }
 export const NO_TITLE = ""
 export const NO_TYPE = ""
@@ -169,8 +171,12 @@ const shownChild = (folders: Folders, r: AnyEntryRef): DeskChild => ({
   row: (library, naming) => rowOf(library, r, naming),
 })
 
-// 映す行 r（中へ入れない。子の行があればツリーで開け、ブックの絵で描く。なければ、タイプのページの絵か、タイプに依らないページの絵で描く）
-const shownRowChild = (r: ShownRow): DeskChild => ({
+// 映す行 r（中へ入れない。子の行があればツリーで開け、ブックの絵で描く。なければ、タイプのページの絵か、タイプに依らないページの絵で描く）。
+// 実のエントリを指す行は、名前と絵をその物から出す（entryRowChild）
+const shownRowChild = (r: ShownRow): DeskChild =>
+  r.entry === undefined ? plainRowChild(r) : entryRowChild(r.id, r.entry)
+
+const plainRowChild = (r: ShownRow): DeskChild => ({
   id: r.id,
   kind: "shownRow",
   holds: false,
@@ -185,6 +191,38 @@ const shownRowChild = (r: ShownRow): DeskChild => ({
     ...(r.rows === undefined ? {} : { childRows: true as const }),
   }),
 })
+
+// 実のエントリ entry を指す映す行 id（中へ入れない）: 名前と絵はその物の行のもの。表に無い物は読めない行、ゴミ箱・読めない物のフォルダの中や隠した物は薄い行（away）
+const entryRowChild = (id: string, entry: string): DeskChild => ({
+  id,
+  kind: "shownRow",
+  holds: false,
+  row: (library, naming) => {
+    const ref = placeOf(library.folders, entry)?.ref
+    if (ref === undefined)
+      return {
+        kind: "shownRow",
+        id,
+        title: NO_TITLE,
+        type: NO_TYPE,
+        readable: false,
+        locked: false,
+        points: "page",
+        away: true,
+      }
+    const real = rowOf(library, ref, naming)
+    return {
+      ...real,
+      kind: "shownRow",
+      id,
+      points: ref.kind,
+      ...(isAway(library, entry) ? { away: true as const } : {}),
+    }
+  },
+})
+
+// エントリ entry が、ゴミ箱の中に在るか、隠して無い物にした物か（映す行で薄く描く物。読めない物のフォルダの中の物は書庫の表に無く、読めない行になる）
+export const isAway = (library: Library, entry: string): boolean => isAbsent(library, entry)
 
 const deskChild = (desk: Workdesk): DeskChild => ({
   id: deskRowId(desk.room),
