@@ -4,6 +4,7 @@ import { imeCompose } from "./helpers/ime"
 import { keyLabel } from "./helpers/keys"
 import { newBook } from "./helpers/new-book"
 import { paper, settled } from "./helpers/paper"
+import { selectText } from "./helpers/rich"
 import { openFirstBook } from "./helpers/url"
 
 const rows = (page: Page) => paper(page).locator("[data-node]")
@@ -86,6 +87,28 @@ test("拡大したステージでは、選んだ行の横の＋の吹き出し�
   expect(Math.abs(box.y - (at.y + at.height) - 10 * scale)).toBeLessThan(1)
   expect(box.x).toBeLessThan(at.x + at.width)
   expect(box.x + box.width).toBeGreaterThan(at.x)
+})
+
+test("名前を書いている間は、入力Formの真上に装飾のボックスが立ち、太字を押しても書き続ける", async ({ page }) => {
+  await dirBook(page)
+  await page.keyboard.press("Shift+D")
+  const input = paper(page).getByRole("textbox", { name: "名前" })
+  await expect(input).toBeFocused()
+  await page.keyboard.type("src")
+  await selectText(input, 0, 3)
+  const bar = page.getByRole("toolbar", { name: "文字の装飾" })
+  await bar.getByRole("button", { name: "太字" }).click()
+  await expect(input).toBeFocused()
+  await expect(input.locator("[data-bold]")).toHaveText("src")
+  // 行の左の端でなく、入力Formの左の端にそろえて真上に立つ
+  const box = (await bar.boundingBox())!
+  const field = (await input.boundingBox())!
+  expect(box.y + box.height).toBeLessThanOrEqual(field.y)
+  expect(Math.abs(box.x - field.x)).toBeLessThanOrEqual(1)
+  await page.keyboard.press("Enter")
+  await expect(input).toHaveCount(0)
+  await expect(rows(page)).toHaveText(["proj", "src"])
+  await expect(row(page, "src").locator("span", { hasText: /^src$/ }).last()).toHaveCSS("font-weight", "700")
 })
 
 test("足して名前を書いた行は、1 回の Ctrl+Z で消える。あとで書き直したのは、書き直しだけが 1 つの画面の履歴の段", async ({

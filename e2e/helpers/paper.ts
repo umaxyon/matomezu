@@ -63,7 +63,7 @@ export async function addBox(page: Page, x: number, y: number, caption = "") {
 // 「見出し」と本文 BODY の 2 つのブロックを書いた箱を置き、選んだままにする
 export async function addBodyBox(page: Page) {
   await addBox(page, 120, 120, "見出し")
-  await page.getByRole("button", { name: "＋文追加" }).click()
+  await page.getByRole("button", { name: "文追加" }).click()
   await confirmBox(page, BODY)
 }
 
