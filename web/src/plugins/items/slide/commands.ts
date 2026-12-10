@@ -31,10 +31,10 @@ import {
 } from "../../base"
 
 import {
-  initialScaleOf,
   SLIDE_ALIGN,
   SLIDE_DISTRIBUTE,
   SLIDE_MOVE,
+  SLIDE_PASTE,
   SLIDE_PLACE,
   SLIDE_REMOVE,
   SLIDE_REORDER,
@@ -57,6 +57,7 @@ import { shapeProps } from "./rect"
 import { ADDED_EDIT, SLIDE_KEY_SCOPE, SLIDE_TEXT_KEY_SCOPE, TEXT_EDIT } from "./scope"
 
 const PLACE = SLIDE_PLACE.id
+const PASTE = SLIDE_PASTE.id
 const MOVE = SLIDE_MOVE.id
 const RESIZE = SLIDE_RESIZE.id
 const UPDATE = SLIDE_UPDATE.id
@@ -162,30 +163,13 @@ function pasteClip(ctx: Ctx, a: Actions, clip: SlideClip): void {
     a.showToast({ kind: "warn", message: kit.message("Cannot place here") })
     return
   }
-  const placed: string[] = []
-  for (const s of clip.shapes) {
-    const done = a.perform(
-      PLACE,
-      {
-        item: s.item,
-        at: { x: s.x, y: s.y },
-        ...(writesSize(ctx.catalog, s.item) ? {} : { w: s.w, h: s.h }),
-        // 拡大率は、貼るページのタイプも中身ごと拡大して描く形のときだけ写す
-        ...(s.scale !== undefined && initialScaleOf(ctx.catalog, page.type, s.item) !== undefined
-          ? { scale: s.scale }
-          : {}),
-        props: s.props as Record<string, unknown>,
-      },
-      { page: page.id },
-    )
-    if (!done.ok) {
-      a.showToast({ kind: "warn", message: kit.message("Cannot place here") })
-      break
-    }
-    // 開いているページは中身を持つので、常駐へ送らずに画面で行う（送ったなら、選ばない）
-    if (done.result !== SENT_TO_HOST) placed.push(done.result.item)
+  const done = a.perform(PASTE, { shapes: clip.shapes }, { page: page.id })
+  if (!done.ok) {
+    a.showToast({ kind: "warn", message: kit.message("Cannot place here") })
+    return
   }
-  if (placed.length > 0) a.select(placed)
+  // 開いているページは中身を持つので、常駐へ送らずに画面で行う（送ったなら、選ばない）
+  if (done.result !== SENT_TO_HOST) a.select(done.result.items)
 }
 
 // 写し clip を、全体の左上が at（slide の上の点）になるよう貼る。at が紙の外か NO_PAPER なら、写したときの位置に
@@ -240,7 +224,7 @@ export const SLIDE_CUT = kit.defineCommand({
 // matomezuクリップ置き場の物を、右クリックした所か、ビューが読んだポインタの所 pointer（表示領域の左上から）に貼る（紙の外か、pointer が無ければ写したときの位置に）
 export const SLIDE_PASTE_AT = kit.defineCommand({
   id: "slide-paste-at",
-  performs: [PLACE],
+  performs: [PASTE],
   permissionScope: "opened-page",
   title: "Paste",
   keyLabelFrom: kit.name("slide-paste-clipboard"),
@@ -260,7 +244,7 @@ export const SLIDE_PASTE_AT = kit.defineCommand({
 // クリップボードのイベントの外で呼ばれたら（イベントを起こさないキーに替えたときなど）、 matomezuクリップ置き場の物を同じく貼る
 export const SLIDE_PASTE_CLIPBOARD = kit.defineCommand({
   id: "slide-paste-clipboard",
-  performs: [PLACE],
+  performs: [PASTE],
   permissionScope: "opened-page",
   title: "Paste",
   clipboard: "paste",
@@ -284,7 +268,7 @@ export const SLIDE_PASTE_CLIPBOARD = kit.defineCommand({
 // 選んでいるアイテムの複製: 写して、少し右下に貼る（matomezuクリップ置き場は変えない）
 export const SLIDE_DUPLICATE = kit.defineCommand({
   id: "slide-duplicate",
-  performs: [PLACE],
+  performs: [PASTE],
   permissionScope: "opened-page",
   title: "Duplicate",
   run: (ctx, a) => {

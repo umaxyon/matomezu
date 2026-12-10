@@ -39,6 +39,7 @@ export const SLIDE_MESSAGES = defineMessages({
   "Arrowhead at the base": { en: "Arrowhead at the base", ja: "根元に矢じり（逆向き）" },
   "Arrowheads at both ends": { en: "Arrowheads at both ends", ja: "両端に矢じり" },
   "Place on slide": { en: "Place on slide", ja: "スライドに置く" },
+  "Paste on slide": { en: "Paste on slide", ja: "スライドに貼る" },
   "Move on slide": { en: "Move on slide", ja: "スライドで動かす" },
   "Resize on slide": { en: "Resize on slide", ja: "スライドで大きさを変える" },
   "Update on slide": { en: "Update on slide", ja: "スライドの項目を変える" },
