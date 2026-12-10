@@ -4,7 +4,7 @@
 // 線の点は、枠（幅と高さ）の中の割合（0 から 1）で持つ。枠を拡大すれば線も一緒に拡大する。
 // 角度（rotation）は、描画シェイプのどれもが持つ
 import { z } from "zod"
-import type { Rect, Size } from "../../../plugin-api"
+import type { CoreCatalog, Rect, ShapeData, Size } from "../../../plugin-api"
 import {
   bodyText,
   ColorSchema,
@@ -26,7 +26,17 @@ import {
   BLOCK_ARROW_SIZE,
 } from "./block-arrow"
 import { kit } from "./kit"
-import { CORNERS, DENSITIES, PATTERN, PATTERN_DOTS } from "./pattern"
+import {
+  CORNERS,
+  type Corner,
+  PATTERN,
+  PATTERN_DOTS,
+  patternDataOf,
+  patternFieldApplies,
+  SPACING,
+  spacingHandleOf,
+  spacingMovedTo,
+} from "./pattern"
 import { fractionIn, movedPoint, pointsOnPaper } from "./rect"
 import {
   DEFAULT_FONT_SIZE,
@@ -39,6 +49,9 @@ import {
   textFitSize,
 } from "./text-fit"
 
+// 置くと最背面に入る形の印（拡張ポイントに書き足した、自分の名前）
+export const BEHIND = kit.name("behind")
+
 // slide に置ける形・slide の上で回せる形のケイパビリティ
 export const ON_SLIDE = kit.name("on-slide")
 export const ROTATES = kit.name("rotates")
@@ -48,6 +61,10 @@ declare module "../../../core/catalog" {
   interface CapabilityTable {
     "@matomezu/slide:on-slide": true // 形だけの並び（ページの slide）に置ける
     "@matomezu/slide:rotates": true // slide の上で回せる（項目に角度 rotation を持つ）
+  }
+  interface ShapeItemExtras<D extends ShapeData = ShapeData> {
+    // 置くと最背面に入る形（模様など）。置くアクション slide-place が読む（写しを貼るときも slide-place を通る）
+    "@matomezu/slide:behind"?: true
   }
 }
 
@@ -224,6 +241,21 @@ export const SLIDE_PATTERN_INK = {
 // 枠の中の点（0 から 1 の割合）
 export type FractionPoint = z.output<typeof PointSchema>
 
+// 模様の項目の、起点の隅と間隔（無ければ既定）
+export const cornerOf = (props: Readonly<Record<string, unknown>>): Corner =>
+  (props.corner as Corner | undefined) ?? "bottom-right"
+export const spacingOf = (props: Readonly<Record<string, unknown>>): number =>
+  (props.spacing as number | undefined) ?? SPACING.initial
+
+// グラデーションの始まり（色）と終わり（透けきる所）の既定: 右下から左上へ
+export const GRADIENT_FROM: FractionPoint = { x: 1, y: 1 }
+export const GRADIENT_TO: FractionPoint = { x: 0, y: 0 }
+// 模様の項目の、グラデーションの始まりと終わり
+export const gradientEndsOf = (props: Readonly<Record<string, unknown>>): [FractionPoint, FractionPoint] => [
+  (props.from as FractionPoint | undefined) ?? GRADIENT_FROM,
+  (props.to as FractionPoint | undefined) ?? GRADIENT_TO,
+]
+
 // 直線の端の点の既定（枠の左上と右下）
 const LINE_FROM: FractionPoint = { x: 0, y: 0 }
 const LINE_TO: FractionPoint = { x: 1, y: 1 }
@@ -368,20 +400,30 @@ export const RECTANGLE = kit.defineShape({
   minimap: (_, r): MinimapMark[] => [{ kind: "rect", x: r.x, y: r.y, w: r.w, h: r.h }],
 })
 
-// 模様の項目: 模様（列挙 pattern の値）・色・密度・起点の隅
+// 模様の項目: 模様（列挙 pattern の値）・色・間隔・起点の隅・グラデーションの始まりと終わり
 export const PatternProps = z.strictObject({
   pattern: enumRef(PATTERN.id).optional().describe(`The pattern. Without it, ${PATTERN_DOTS.id}`),
   color: ColorSchema.optional().describe("Pattern color (a palette name or #rrggbb). Without it, a pale theme color"),
-  density: z
-    .enum(DENSITIES)
+  spacing: z
+    .number()
+    .min(SPACING.min)
+    .max(SPACING.max)
     .optional()
-    .describe("How close the marks of the pattern are. Without it, normal. Not for solid or gradient patterns"),
+    .describe(
+      `How far apart the marks of the pattern are, as a multiple (a tile and the marks in it grow with it; for arcs, the gap between them). Without it, ${SPACING.initial}. Not for solid or gradient patterns`,
+    ),
   corner: z
     .enum(CORNERS)
     .optional()
     .describe(
-      "The corner the pattern starts from (the center of arcs, the colored corner of a gradient, where tiles line up from). Without it, bottom-right. Not for solid patterns",
+      "The corner the pattern starts from (the center of arcs, where tiles line up from). Without it, bottom-right. Not for solid or gradient patterns",
     ),
+  from: PointSchema.optional().describe(
+    "Where a gradient's color starts, as a fraction of the frame (before it, the color stays full). Without it, the bottom-right corner. Only for gradient patterns",
+  ),
+  to: PointSchema.optional().describe(
+    "Where a gradient has faded out, as a fraction of the frame (beyond it, nothing is drawn). Without it, the top-left corner. Only for gradient patterns",
+  ),
   ...FRAME,
 })
 
@@ -389,12 +431,13 @@ export const PatternProps = z.strictObject({
 export const PATTERN_SHAPE = kit.defineShape({
   id: "slide-pattern",
   kind: "shape",
-  version: 1,
+  version: 2,
   title: "Pattern",
   capabilities: DRAWING_CAPABILITIES,
   toolbox: true,
   props: PatternProps,
   tokens: [SLIDE_PATTERN_INK],
+  [BEHIND]: true,
   size: { w: 240, h: 160 },
   min: MIN,
   minimap: (_, r): MinimapMark[] => [{ kind: "rect", x: r.x, y: r.y, w: r.w, h: r.h }],
@@ -580,15 +623,26 @@ export function placedAlong(
 }
 
 // 選んだときにつまみを出す項目の点（枠の中の割合）の表。moved は動かした点の項目、reframe は点を動かしたときの枠の出し直し
+// of と moved は、選んだ形（項目・枠の大きさ・機能台帳）を受ける（つまみの点とその意味が、枠の大きさや、項目の値の定義で決まる形のため）
+export interface HandleSubject {
+  props: Readonly<Record<string, unknown>>
+  size: Size
+  catalog: CoreCatalog
+}
 interface HandlePointRule {
-  of(props: Readonly<Record<string, unknown>>): readonly FractionPoint[]
-  moved(points: readonly FractionPoint[]): Record<string, unknown>
+  of(on: HandleSubject): readonly FractionPoint[]
+  moved(points: readonly FractionPoint[], on: HandleSubject): Record<string, unknown>
   reframe: Reframe
 }
 const lineHandles = (kind: string): HandlePointRule => ({
-  of: props => linePointsOf(kind, props),
+  of: ({ props }) => linePointsOf(kind, props),
   moved: points => movedLineProps(kind, points),
   reframe: FIT_POINTS,
+})
+// 枠の中の点に収める（グラデーションの始まりと終わり）
+const inFrame = (p: FractionPoint): FractionPoint => ({
+  x: Math.round(Math.min(Math.max(p.x, 0), 1) * 1000) / 1000,
+  y: Math.round(Math.min(Math.max(p.y, 0), 1) * 1000) / 1000,
 })
 // 尾の先を範囲 range に収める
 const keepTail = (n: number, range: { min: number; max: number }) =>
@@ -597,8 +651,31 @@ const HANDLE_POINT_RULES: Readonly<Record<string, HandlePointRule>> = {
   [FREE_LINE.id]: lineHandles(FREE_LINE.id),
   [STRAIGHT_LINE.id]: lineHandles(STRAIGHT_LINE.id),
   [CALLOUT.id]: {
-    of: props => [tailOf(props)],
+    of: ({ props }) => [tailOf(props)],
     moved: ([tip = CALLOUT_TAIL]) => ({ tail: { x: keepTail(tip.x, HANDLE_RANGE), y: keepTail(tip.y, HANDLE_RANGE) } }),
+    reframe: KEEP_FRAME,
+  },
+  // 模様: グラデーションは始まりと終わり（枠の中だけを動く）、タイルと円弧は間隔のつまみ（pattern.ts の spacingHandleOf）。枠は変えない
+  [PATTERN_SHAPE.id]: {
+    of: ({ props, size, catalog }) => {
+      const data = patternDataOf(catalog, typeof props.pattern === "string" ? props.pattern : undefined)
+      if (data === undefined) return []
+      if (patternFieldApplies(data, "ends")) return gradientEndsOf(props)
+      const at = spacingHandleOf(data, cornerOf(props), spacingOf(props), size)
+      return at === undefined ? [] : [at]
+    },
+    moved: (points, { props, size, catalog }) => {
+      const data = patternDataOf(catalog, typeof props.pattern === "string" ? props.pattern : undefined)
+      if (data === undefined) return {}
+      if (patternFieldApplies(data, "ends")) {
+        const [from = GRADIENT_FROM, to = GRADIENT_TO] = points
+        return { from: inFrame(from), to: inFrame(to) }
+      }
+      const [to] = points
+      if (to === undefined || !patternFieldApplies(data, "spacing")) return {}
+      const spacing = spacingMovedTo(data, cornerOf(props), spacingOf(props), size, to)
+      return { spacing: spacing === SPACING.initial ? null : spacing }
+    },
     reframe: KEEP_FRAME,
   },
   // 矢印の根元と先: 動かすと、枠を回して伸ばす（項目は変えない）
@@ -606,13 +683,16 @@ const HANDLE_POINT_RULES: Readonly<Record<string, HandlePointRule>> = {
 }
 export function handlePointsOf(
   kind: string,
-  props: Readonly<Record<string, unknown>>,
+  on: HandleSubject,
 ): { points: readonly FractionPoint[]; reframe: Reframe } {
   const rule = HANDLE_POINT_RULES[kind]
-  return rule ? { points: rule.of(props), reframe: rule.reframe } : { points: [], reframe: KEEP_FRAME }
+  return rule ? { points: rule.of(on), reframe: rule.reframe } : { points: [], reframe: KEEP_FRAME }
 }
-export const movedHandleProps = (kind: string, points: readonly FractionPoint[]): Record<string, unknown> =>
-  HANDLE_POINT_RULES[kind]?.moved(points) ?? {}
+export const movedHandleProps = (
+  kind: string,
+  points: readonly FractionPoint[],
+  on: HandleSubject,
+): Record<string, unknown> => HANDLE_POINT_RULES[kind]?.moved(points, on) ?? {}
 
 // 紙の上の枠（左上・大きさ）と角度
 export interface PaperFrame {
