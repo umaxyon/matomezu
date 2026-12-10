@@ -4,7 +4,16 @@
 import { useRef, useState } from "react"
 import { useMessages } from "../../../../plugin-api/ui"
 import { moved } from "../../../base"
-import { Grip, ModalForm, OneLineText, Problem, TextField, useGripDrag } from "../../../base/ui"
+import {
+  ActionButton,
+  controlClass,
+  Grip,
+  ModalForm,
+  OneLineText,
+  Problem,
+  TextField,
+  useGripDrag,
+} from "../../../base/ui"
 import { kit } from "../kit"
 import { ColumnTypeFields } from "./ColumnTypeFields"
 import styles from "./DataDialog.module.css"
@@ -68,7 +77,7 @@ export function ColumnsModal({
           <li key={r.key} className={markClass} {...dragRowProps(String(r.key))}>
             <Grip {...gripProps(String(r.key))} />
             <TextField
-              className={styles.columnName}
+              className={`${controlClass} ${styles.columnName}`}
               aria-label={t("Column name")}
               value={r.name}
               onChange={e => edit(r.key, { name: e.target.value })}
@@ -93,9 +102,7 @@ export function ColumnsModal({
         ))}
       </ul>
       {ghost}
-      <button
-        type="button"
-        className={styles.add}
+      <ActionButton
         disabled={plan.length >= MAX_COLUMNS}
         onClick={() => {
           const key = nextKey.current++
@@ -103,7 +110,7 @@ export function ColumnsModal({
         }}
       >
         ＋ {t("Add column")}
-      </button>
+      </ActionButton>
     </ModalForm>
   )
 }
