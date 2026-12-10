@@ -39,10 +39,11 @@ import { useMarkerColor, useTextColors } from "./use-text-colors"
 // 変換中の字が無いときの値（変換中の字はどんな文字列にもなるので、文字列でない定数）
 export const NOT_COMPOSING: unique symbol = Symbol("not composing")
 
-// 装飾のボックス（RichBar）が入力Form に頼む物: 装飾を付ける・補助から見た入力Form（補助を受けなければ null）
+// 装飾のボックス（RichBar）が入力Form に頼む物: 装飾を付ける・補助から見た入力Form（補助を受けなければ null）・入力Form の要素（そばにスタンドを立てる。描いていなければ null）
 export interface RichInputHandle {
   decorate(d: Decoration): void
   readonly textTarget: TextTarget | null
+  readonly element: HTMLElement | null
 }
 
 interface Selection {
@@ -255,6 +256,9 @@ export function RichInput({
 
   useImperativeHandle(ref, () => ({
     textTarget: assists ? target : null,
+    get element() {
+      return el.current
+    },
     decorate(d) {
       const sel = selectionOf(el.current)
       if (!sel) return

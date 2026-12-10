@@ -126,12 +126,6 @@
   line-height: 18px;
   outline: none;
 }
-/* その場の編集の装飾のボックス（入力Formのすぐ上） */
-.editorBar {
-  position: absolute;
-  transform: translateY(calc(-100% - 4px));
-  white-space: nowrap;
-}
 /* 選んでいる行の右の＋（フォルダとファイル。真ん中を行の真ん中に合わせる） */
 .pluses {
   position: absolute;

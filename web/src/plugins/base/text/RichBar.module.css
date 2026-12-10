@@ -1,13 +1,4 @@
-/* 装飾のボックス（太字のボタンと文字の色の丸） */
-.bar {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 4px;
-  border: 1px solid var(--skin-border);
-  border-radius: 6px;
-  background: var(--skin-btn);
-}
+/* 装飾のボックスのボタン（太字のボタンと文字の色の丸）。板は BarPlate */
 .toggle {
   all: unset;
   box-sizing: border-box;

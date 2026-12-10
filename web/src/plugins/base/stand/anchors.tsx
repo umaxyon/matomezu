@@ -749,7 +749,9 @@ export const useStandAway = (): StandAway | typeof NOT_AWAY => useContext(AwayCo
 // StandAt の minRoom は、side のいつもの立ち位置から範囲の端までの余地（roomBeside）がそれより狭ければ、上の辺が外に出たのと同じにする（edgePinned のときだけ。範囲の端に押されて縮める吹き出しが、縮めきれないとき）。
 // ただしステージの外（スクリーン）では、物をずらして見せられないので、外に出たのと同じにせず、縮めさせずに（room を範囲の幅にする）範囲の中へ寄せる（立ち位置の起点を範囲の端からずらす）。
 // StandAt の turn は、side に入らないときに反対の側へ回すか（opposite）、回さずに範囲の端で止めるか（none）。
-// StandAt の through は、スタンドの箱そのものはポインタを受けず（下の物に届く）、中の物が自分で受けるとき（物の上の辺を歩く鳥など）に付ける
+// StandAt の through は、スタンドの箱そのものはポインタを受けず（下の物に届く）、中の物が自分で受けるとき（物の上の辺を歩く鳥など）に付ける。
+// atElement は、立つ位置を測る要素（アンカーの物の一部を、別の要素で描いているとき。その場で書く入力Form など）。スタンドはアンカーに付いたまま（アンカーが描かれていなければ出さない）、
+// 位置だけその要素のそばにする（描かれていなければアンカーのそば）
 export const Stand: (props: StandProps & { side?: StandSide; through?: boolean }) => ReactNode = props => (
   <StandAt {...props} />
 )
@@ -760,6 +762,7 @@ interface StandProps {
   span?: boolean
   edgePinned?: boolean
   label?: string
+  atElement?: RefObject<Element | null>
   children: ReactNode
 }
 
@@ -773,12 +776,13 @@ export function StandAt({
   minRoom = 0,
   through = false,
   align = "start",
+  atElement,
   children,
 }: StandProps & { side?: StandPlace; turn?: StandTurn; minRoom?: number; through?: boolean }) {
   const ctx = useContext(Context)
   const { panStageBy } = useActions()
   const anchors = useAnchorList(anchor)
-  const measured = useAnchorRect(ctx, anchors, edgePinned)
+  const measured = useAnchorRect(ctx, anchors, edgePinned, atElement)
   const pannable = useStage() !== NO_STAGE // 物をずらして見せられる（ステージの中）
   useSpanTint(ctx, anchors)
   const ref = useRef<HTMLDivElement>(null)
@@ -979,7 +983,12 @@ function revealedRect(base: Element, view: Element, found: readonly { place: Pla
 
 // 立てる先（アンカーの物か紙）の要素の四角と、clipped なら囲む Revealable の見える所（どちらもスタンドのレイヤーの左上から）と、レイヤー（置ける範囲）の大きさ。
 // パン・倍率・大きさ・スクロールと、レイヤーの大きさ（ステージの幅が動くなど）が変われば測り直す
-function useAnchorRect(ctx: StandContext | null, ids: readonly StandOn[], clipped: boolean): Measured | null {
+function useAnchorRect(
+  ctx: StandContext | null,
+  ids: readonly StandOn[],
+  clipped: boolean,
+  atElement?: RefObject<Element | null>,
+): Measured | null {
   const stage = useStage()
   const zoom = stage === NO_STAGE ? undefined : stage.zoom
   const pan = useStagePan()
@@ -987,13 +996,15 @@ function useAnchorRect(ctx: StandContext | null, ids: readonly StandOn[], clippe
   const [tick, setTick] = useState(0)
   const measure = useCallback((): Measured | null => {
     if (!ctx?.layer) return null
+    const places = ids.map(id => placeOf(ctx.anchors, id))
+    const atEl = atElement?.current
     return measureIn(
       ctx.layer,
-      ids.map(id => placeOf(ctx.anchors, id)),
+      atEl && places.length === 1 && places[0] ? [{ ...places[0], boxes: [atEl] }] : places,
       clipped ? (viewOf(ctx) ?? undefined) : undefined,
       ids.length === 1 && typeof ids[0] === "string" ? ctx.anchors.shape(ids[0]) : undefined,
     )
-  }, [ctx, ids, clipped])
+  }, [ctx, ids, clipped, atElement])
   const [measured, setMeasured] = useState<Measured | null>(null)
   // 開いている物（ブックか、ブックの外のページ）のデータ（物の位置や大きさが変わる）
   const pages = useOpenedPages()
@@ -1029,6 +1040,7 @@ function useAnchorRect(ctx: StandContext | null, ids: readonly StandOn[], clippe
       const place = placeOf(ctx.anchors, id)
       if (place) watch.observe(place.el)
     }
+    if (atElement?.current) watch.observe(atElement.current)
     return () => watch.disconnect()
   }, [ctx, ids, version])
   // アンカーの物か、それを囲む要素の動き（CSS のアニメーションとトランジション。コントロールセンターで出す方に替わった画面が上から滑り込むなど）:
