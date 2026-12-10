@@ -35,7 +35,7 @@ import {
   useStage,
   useToPaper,
 } from "../../../../plugin-api/ui"
-import { BINDER_BACKGROUND_LAID, NO_SIZE, PLACE_OFFSET, settingValue, slideOffsetOf, writesSize } from "../../../base"
+import { binderBackgroundLaidOf, NO_SIZE, PLACE_OFFSET, slideOffsetOf, writesSize } from "../../../base"
 import {
   type FileDrop,
   modPressed,
@@ -129,7 +129,7 @@ export function SlideLayer() {
   // バインダ背景は、敷くページの下に描くだけ。直している間は敷かないページでも描いて操作を受け、ページの中身は薄くして触れなくする（中身を隠していれば描かない）
   const laid =
     background !== NO_PAGE &&
-    (editingBinder || (shown !== NO_PAGE && settingValue(catalog, shown, BINDER_BACKGROUND_LAID) === "laid"))
+    (editingBinder || (shown !== NO_PAGE && binderBackgroundLaidOf(catalog, shown) === "laid"))
   if (!laid) return content
   return (
     <>

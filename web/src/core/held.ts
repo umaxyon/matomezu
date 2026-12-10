@@ -1,7 +1,7 @@
 // 窓が中身を持つ物: 全部のブックスクリーンの全部のステージが開いているステージエントリと、それを描くのに中身を使うページのステージエントリ
 // （参照エントリの指す先・形が描くのに使うページ〈ShapeItemDef の drawsFrom〉。たどった先が、また使う物も）。ほかのページは、ページメタだけを持てばよい
 
-import { pagesOf } from "./book"
+import { allPagesOf } from "./book"
 import type { CoreCatalog } from "./core-catalog"
 import { NO_OUTERMOST, outermostOf, outsideBinderIn, outsidePageIn } from "./folders-tree"
 import type { LibraryAndBooks } from "./library"
@@ -41,7 +41,7 @@ export function heldEntriesIn(catalog: CoreCatalog, from: LibraryAndBooks, win: 
 // ステージエントリ id の、中身を持っているページ（ブック・ブックの外のバインダの中のページ、ブックの外のページ）
 function heldPagesOf(from: LibraryAndBooks, id: string): readonly ItemPage[] {
   const book = from.books[id]
-  if (book) return pagesOf(book)
+  if (book) return allPagesOf(book)
   const page = outsidePageIn(from, id)
   if (page) return [page]
   return outsideBinderIn(from, id)?.lineup ?? []

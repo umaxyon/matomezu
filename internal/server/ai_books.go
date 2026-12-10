@@ -62,7 +62,7 @@ func (o Options) aiBook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.URL.Query().Get("outline") != "" {
-		writeJSON(w, map[string]any{"id": b.ID, "book": outlineBook(b.Body, o.Hub.PageVersion, o.Hub.Referred, o.Hub.AIPageSizes(b.ID)), "version": b.Version, "annotations": list, "bookAnnotations": notes})
+		writeJSON(w, map[string]any{"id": b.ID, "book": outlineBook(b.Body, o.Hub.PageVersion, o.Hub.Referred, o.Hub.AIPageSizes(b.ID), o.Hub.AIBinderBackground), "version": b.Version, "annotations": list, "bookAnnotations": notes})
 		return
 	}
 	placed, err := o.Hub.AIPlaced(b.Body)

@@ -503,15 +503,9 @@ export function binderOf(book: BookMeta, opened: Opened | typeof NOTHING_OPENED)
 export function followBook(catalog: CoreCatalog, stage: Stage, book: Book, before?: Book): Stage {
   const next = followOpened(catalog, stage, lineupWithoutHiddenOf(book), before && lineupWithoutHiddenOf(before))
   if (next.opened === NOTHING_OPENED || next.opened.outermost.id !== book.id) return next
-  const shown = foundPage(findPage(book, shownPageId(next.opened)))
-  return selectionKept(next, next.edits === "binder-background" ? binderBackgroundIn(book, shown) : shown)
-}
-
-// ブック book の中で、ページ page を入れているバインダのバインダ背景のページ（無ければ undefined）
-function binderBackgroundIn(book: Book, page: Page | undefined): Page | undefined {
-  if (!page) return undefined
-  for (const e of book.lineup) if (e.kind === "binder" && e.lineup.some(p => p.id === page.id)) return e.background
-  return undefined
+  const found = findPage(book, shownPageId(next.opened))
+  if (next.edits !== "binder-background") return selectionKept(next, foundPage(found))
+  return selectionKept(next, found === NO_PAGE || found.binder === NO_BINDER ? undefined : found.binder.background)
 }
 
 // 開いているブックの外のページ page が変わったときに合わせる（followBook の、開いていたページが残っているときと同じ）。そのページを開いていなければ、同じ値を返す

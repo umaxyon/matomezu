@@ -11,7 +11,7 @@ import {
   slideOf,
 } from "../../../../plugin-api"
 import { useBinderBackgroundPage, useCoreCatalog } from "../../../../plugin-api/ui"
-import { BACKGROUND_PRINT, BINDER_BACKGROUND_LAID, settingValue, slideOffsetOf } from "../../../base"
+import { BACKGROUND_PRINT, binderBackgroundLaidOf, settingValue, slideOffsetOf } from "../../../base"
 import type { PrintSheetProps } from "../../../base/ui"
 import { rotationOf, sizedShapes } from "../rect"
 import { SlideShapeContent, useSlideItemView } from "./item-view"
@@ -26,7 +26,7 @@ export function SlideSheet({ zoom, page }: PrintSheetProps) {
   if (slideIsBackground(type) && settingValue(catalog, page, BACKGROUND_PRINT) === "never") return null
   const offset = slideOffsetOf(catalog, page as ItemPage)
   // バインダ背景を敷くページは、その下にバインダ背景を描く
-  const laid = background !== NO_PAGE && settingValue(catalog, page, BINDER_BACKGROUND_LAID) === "laid"
+  const laid = background !== NO_PAGE && binderBackgroundLaidOf(catalog, page) === "laid"
   const under = laid ? slideOffsetOf(catalog, background) : offset
   return (
     <>

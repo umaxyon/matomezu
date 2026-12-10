@@ -19,7 +19,7 @@ import {
   BACKGROUND_TOGGLE,
   BINDER_BACKGROUND_LAY_SET,
 } from "./background"
-import { BINDER_BACKGROUND_LAID, type BinderBackgroundLaid } from "./binder-background"
+import { type BinderBackgroundLaid, binderBackgroundLaidOf } from "./binder-background"
 
 export function BackgroundBand() {
   const t = useMessages(kit)
@@ -102,7 +102,7 @@ export function BinderBackgroundLayControl() {
   const catalog = useCatalog().core
   const page = usePage()
   if (!set.shown || page === NO_PAGE) return null
-  const now = settingValue(catalog, page, BINDER_BACKGROUND_LAID)
+  const now = binderBackgroundLaidOf(catalog, page)
   const choices: { value: BinderBackgroundLaid; label: string }[] = [
     { value: "laid", label: t("Lay") },
     { value: "not-laid", label: t("Do not lay") },

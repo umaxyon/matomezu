@@ -1,7 +1,14 @@
 // 置き場所から読んだままの行から、読めない物のフォルダとその中の物を外し（outsideUnreadable）、残りからブックの本文を組む（rawBooksOf）。
 // 書庫を整える（読めない物のフォルダへ移す・戻す）のは core/library-settle.ts
 
-import { BROKEN, isBookRole, isUnreadableRole, type UnreadableRef, UnreadableRefSchema } from "./folders"
+import {
+  BROKEN,
+  isBookRole,
+  isUnreadableRole,
+  rawContainedOf,
+  type UnreadableRef,
+  UnreadableRefSchema,
+} from "./folders"
 import { type Kept, sameParts } from "./folders-books"
 
 // 行の並び rows の、id → 行（id を文字列で持つ物だけ）
@@ -45,8 +52,7 @@ export function outsideUnreadable(pageRows: readonly unknown[], folderRows: read
       if (inside.has(id)) return
       inside.add(id)
       const row = folder.get(id)
-      const background = row?.background === undefined ? [] : [row.background]
-      for (const e of [...(Array.isArray(row?.lineup) ? (row.lineup as unknown[]) : []), ...background]) {
+      for (const e of rawContainedOf(row)) {
         const r = (e as { id?: unknown } | null)?.id
         if (typeof r === "string") walk(r)
       }

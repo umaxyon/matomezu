@@ -142,6 +142,7 @@ export {
   backyardBookIn,
   backyardEntryIn,
   backyardPageMetasIn,
+  binderBackgroundLaidOf,
   blockColumn,
   blockSides,
   blocksHeight,

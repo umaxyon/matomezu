@@ -14,14 +14,14 @@ import {
 import { ASSET_ID_PATTERN } from "./assets"
 import { binderBackgroundDeclined, libraryWithBinderBackgrounds, withBinderBackgrounds } from "./binder-background"
 import {
-  findEditablePage,
+  allPagesOf,
+  findActionPage,
   foundPage,
   keepsPageTypes,
   keepsTypesIn,
   lineupWithoutHiddenOf,
   NO_PAGE,
   outsideHolds,
-  pagesOf,
   putPage,
   titlesHold,
   withHiddenPagesBack,
@@ -293,11 +293,11 @@ const NO_PAGE_TABLE: PageTable = {}
 function pagesBetween(target: ActionTarget, subject: unknown, next: unknown): [PageTable, PageTable] {
   const byId = (pages: readonly PageMeta[]): PageTable => Object.fromEntries(pages.map(p => [p.id, p]))
   if (target === "library") return [(subject as Library).pages, (next as Library).pages]
-  if (target === "book") return [byId(pagesOf(subject as StageLineup)), byId(pagesOf(next as StageLineup))]
+  if (target === "book") return [byId(allPagesOf(subject as StageLineup)), byId(allPagesOf(next as StageLineup))]
   if (target !== "page") return [NO_PAGE_TABLE, NO_PAGE_TABLE]
   const at = subject as PageAt
   if (at.book === NOT_IN_BOOK) return [byId([at.held]), byId([next as ItemPage])]
-  return [byId(pagesOf(at.book)), byId(pagesOf(next as Book))]
+  return [byId(allPagesOf(at.book)), byId(allPagesOf(next as Book))]
 }
 
 // runAction の、run を行う所（hideable の確かめの前）。whole は、書庫が対象なら素の書庫を渡すか（takesWholeLibrary）
@@ -359,7 +359,7 @@ function runOwn(
       : ran
   }
   const at = subject as PageAt
-  const page = at.book === NOT_IN_BOOK ? at.held : foundPage(findEditablePage(at.book, at.page))
+  const page = at.book === NOT_IN_BOOK ? at.held : foundPage(findActionPage(at.book, at.page))
   if (!page) return { declined: noPage(at.page).detail }
   if (action.target === "annotations") {
     const ran = run({ page, annotations: (subject as AnnotationsAt).annotations }, args, ctx)
@@ -373,7 +373,16 @@ function runOwn(
   if (next.id !== page.id)
     return { declined: brokenResult(action.id, "the rule that an action on a page keeps its id").detail }
   if (at.book === NOT_IN_BOOK) return ran
-  return { ...ran, next: next === page ? at.book : putPage(at.book, next) }
+  if (next === page) return { ...ran, next: at.book }
+  // ページの紙を変えたら、そのバインダのバインダ背景の紙も並びに揃える（バインダ背景の紙を変えても、並びの紙に戻る）
+  return {
+    ...ran,
+    next: withBinderBackgrounds(
+      ctx.catalog,
+      putPage(at.book, next),
+      skipping(ctx.newId, () => idsIn(at.book.lineup)),
+    ),
+  }
 }
 
 // アクションデリゲートに行わせるアクションの対象（手元の値の種類）
@@ -402,7 +411,7 @@ function delegateOf(ctx: ActionContext): ActionDelegate {
     if ("held" in subject && action.target !== "page") return { ok: false as const, reason: "unknown" as const }
     if (action.target === "page" && !("held" in subject)) {
       const at = subject as { book: StageLineup; page: string }
-      if (findEditablePage(lineupWithoutHiddenOf(at.book), at.page) === NO_PAGE)
+      if (findActionPage(lineupWithoutHiddenOf(at.book), at.page) === NO_PAGE)
         return { ok: false as const, reason: "no-page" as const }
     }
     const parsed = parseArgs(action, args, ctx.catalog)
@@ -481,7 +490,7 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
   if (action.target === "page" || action.target === "annotations") {
     const at = subject as PageAt
     if (at.book === NOT_IN_BOOK) return performOutsidePage(action, at, args, ctx) as Performed<ActionId>
-    if (findEditablePage(at.book, at.page) === NO_PAGE) return noPage(at.page)
+    if (findActionPage(at.book, at.page) === NO_PAGE) return noPage(at.page)
   }
   if (action.target === "book" && (subject as BinderOutsideBook).book === NOT_IN_BOOK)
     return performOutsideBinder(action, subject as BinderOutsideBook, args, ctx) as Performed<ActionId>

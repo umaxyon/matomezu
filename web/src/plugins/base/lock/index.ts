@@ -2,7 +2,7 @@
 // 掛けるのは利用者も AI もでき、外すのは利用者だけ（userOnly）
 import { z } from "zod"
 import { isUser } from "../../../core/actor"
-import { findPage, NO_PAGE, pagesOf } from "../../../core/book"
+import { allPagesOf, findPage, NO_PAGE } from "../../../core/book"
 import type { CatalogCheckDef } from "../../../core/core-catalog"
 import type { PermissionCheck } from "../../../core/def/permission"
 import type { Where } from "../../../core/def/permission-scope"
@@ -171,8 +171,8 @@ const LOCKS: readonly string[] = [BOOK_LOCK.id, PAGE_LOCK.id, ENTRY_LOCK.id]
 // 前のブック before（無ければ新しく増えた）から後のブック after で、ブックかそのページに、新しくロックが掛かったか
 function lockedAnew(before: Book | undefined, after: Book): boolean {
   if (after.locked && !before?.locked) return true
-  const was = new Set((before ? pagesOf(before) : []).filter(p => p.locked).map(p => p.id))
-  return pagesOf(after).some(p => p.locked && !was.has(p.id))
+  const was = new Set((before ? allPagesOf(before) : []).filter(p => p.locked).map(p => p.id))
+  return allPagesOf(after).some(p => p.locked && !was.has(p.id))
 }
 
 // ロック中のブックかページの変わったフィールド fields が、ロックの印だけで、印を外したのが利用者の、掛け外しのアクション switches か
@@ -255,7 +255,7 @@ export const LOCK = kit.definePermission({
     if (where?.entriesChange === "hide") return false // 隠しページにする・戻す（ロック中でも、切り替えられる）
     // ロック中のブックの中のエントリを名指すなら、ブックの掛け外しのアクションでも止める（中のページのロックも掛け外せない）
     if (folder.locked) return !BOOK_SWITCHES.includes(action.id) || where?.entries !== undefined
-    if (where?.allPages) return pagesOf(folder).some(p => p.locked)
+    if (where?.allPages) return allPagesOf(folder).some(p => p.locked)
     // ロックしたページは、エントリとして動かせるが、名前は変えない
     if (where?.entriesChange === "title") return (where.entries ?? []).some(id => lockedIn(folder, id))
     return pageLockedAt(folder, where) && !PAGE_SWITCHES.includes(action.id)
@@ -272,7 +272,7 @@ export const LOCK = kit.definePermission({
     const { before, after, changes, actor, action } = c
     if (c.backyardEntry.after && after && lockedAnew(before, after)) return false
     if (!before) return true // 新しく増えたブックは、ロックを掛けて作ってもよい
-    const locked = pagesOf(before).filter(p => p.locked)
+    const locked = allPagesOf(before).filter(p => p.locked)
     if (!before.locked && locked.length === 0) return true
     if (changes.gone || changes.place === "trashed") return false
     // ロックしたブックは、ページの中身も、並び（順・バインダの足し引きと名前）も変えない
@@ -283,7 +283,7 @@ export const LOCK = kit.definePermission({
         !onlySwitched(changes.fields, after, actor, action.id, BOOK_SWITCHES))
     )
       return false
-    const next = new Map((after ? pagesOf(after) : []).map(p => [p.id, p]))
+    const next = new Map((after ? allPagesOf(after) : []).map(p => [p.id, p]))
     return locked.every(p => {
       const c = changes.pages.find(x => x.id === p.id)
       return (

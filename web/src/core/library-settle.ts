@@ -1,6 +1,6 @@
 // 書庫を整える（読めない物のフォルダへ移す・戻す、足りないシステムフォルダを足す、名前の重なりに番号を付ける）・読めない物のフォルダから完全に消す:
 // 置き場所から読んだままの行を受けて、書く行の変わりを返す（同じ入力なら同じ結果。2 回行っても 1 回と同じ）。
-// アクションでなく、常駐が起動したときと機能台帳が変わったときに行う。行の中身で変えるのは、どのフォルダの並びに入っているかと、番号を付けた名前だけ
+// アクションでなく、常駐が起動したときと機能台帳が変わったときに行う。行の中身で変えるのは、どのフォルダの並びに入っているかと、番号を付けた名前と、バインダ背景（無いバインダに足し、紙と向きを並びに揃える）だけ
 // （番号はロック中の物にも付ける）
 
 import { libraryWithBinderBackgrounds } from "./binder-background"
@@ -20,6 +20,7 @@ import {
   libraryTopIdsIn,
   MOVED_CODES,
   type MovedCode,
+  rawContainedOf,
   sameWorkKey,
   TOP_IDS,
   TRASH_ID,
@@ -301,8 +302,7 @@ function holdersIn(world: World): Map<string, string> {
   const out = new Map<string, string>()
   for (const [id, row] of world.folders) {
     if (!isRow(row) || !Array.isArray(row.lineup)) continue
-    const background = (row as { background?: unknown }).background
-    for (const e of [...(row.lineup as unknown[]), ...(background === undefined ? [] : [background])]) {
+    for (const e of rawContainedOf(row)) {
       const r = (e as { id?: unknown } | null)?.id
       if (typeof r === "string" && !out.has(r)) out.set(r, id)
     }

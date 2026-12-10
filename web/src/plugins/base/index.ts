@@ -767,7 +767,7 @@ export {
   pageTextOf,
 } from "./search"
 export { NO_AVATAR } from "./settings"
-export { BINDER_BACKGROUND_LAID } from "./stage"
+export { BINDER_BACKGROUND_LAID, binderBackgroundLaidOf } from "./stage"
 export {
   type BranchFacts,
   type StallFacts,

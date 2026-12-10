@@ -2,7 +2,7 @@
 // 行ったアクションと、その窓で見えた AI とほかの窓の変更から作る（ロックの掛け外しのように history: false のアクションは入らない）。
 // 戻すのは、カレントのステージで開いているステージエントリ（ブックか、ブックの外のページか、ブックの外のバインダ）の最後の画面の履歴の段。その画面の履歴の段がいくつかのステージエントリを変えていれば、その全部を戻す
 
-import { pagesOf } from "../../../core/book"
+import { allPagesOf } from "../../../core/book"
 import { CREATES_NOTHING, type LibraryTargets } from "../../../core/def/permission-scope"
 import { NO_NAME } from "../../../core/entry-titles"
 import type { Folders } from "../../../core/folders"
@@ -91,7 +91,7 @@ function pageToOpen(
 ): string | undefined {
   const named = args.outermosts.filter(e => e.kind === "book").map(e => e.id)
   const after = restoredBooks(books, named, args)?.[book]
-  const inBook = new Set(after ? pagesOf(after).map(p => p.id) : [])
+  const inBook = new Set(after ? allPagesOf(after).map(p => p.id) : [])
   return Object.entries(step.pages).find(([id, row]) => row[to] !== "none" && inBook.has(id))?.[0]
 }
 
