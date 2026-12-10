@@ -14,6 +14,7 @@ import {
   screenOfStage,
   shownRecords,
   shownScreens,
+  type WindowState,
 } from "../core/window"
 import { currentStage, MAX_STAGES } from "../core/workspace"
 import type { OpenTo } from "../store/actions"
@@ -54,6 +55,12 @@ function bookScreenView(state: MatomezuState, book: BookScreen) {
   }
 }
 
+// 見えているブックスクリーン（描く順）
+const shownBookScreensInOrder = (catalog: CoreCatalog, win: WindowState): readonly BookScreen[] =>
+  shownScreens(catalog, win).flatMap(id =>
+    win.screens.filter((s): s is BookScreen => s.id === id && s.stages !== undefined),
+  )
+
 // 窓が見ているもの。current はカレントスクリーンの種類（ステージを並べるスクリーンなら book-screen、そうでなければ plain-screen）。
 // entry・page・mode（編集か印刷プレビューか）・selection は、見えているブックスクリーンのうちいちばん最近カレントにした物の、カレントのステージのもの（何も開いていなければ entry は無い）。
 // 見えているブックスクリーンが無ければ、いちばん最近カレントにしたブックスクリーンの物を hidden に分けて添える（見えていない物として、常駐は開いたことにしない）。
@@ -70,9 +77,7 @@ export function viewOf(catalog: CoreCatalog, state: MatomezuState) {
       : { records: shownRows.map(r => ({ kind: r.kind, id: r.id, ...(r.current ? { current: true } : {}) })) }
   const current = currentKindOf(win)
   const shown = shownScreens(catalog, win)
-  const shownBooks = shown.flatMap(id =>
-    win.screens.filter((s): s is BookScreen => s.id === id && s.stages !== undefined),
-  )
+  const shownBooks = shownBookScreensInOrder(catalog, win)
   const book = recentBookScreen({ screens: shownBooks, order: win.order })
   if (!book) {
     const hidden = recentBookScreen(win)
@@ -92,6 +97,15 @@ export function viewOf(catalog: CoreCatalog, state: MatomezuState) {
         alsoShown: also.map(s => ({ ...at(s), ...bookScreenView(state, s) })),
       }
 }
+
+// 窓のどこかのブックスクリーン（見えていない物も）のステージに開いているステージエントリの id（重ねない。常駐は AI がこれをゴミ箱に入れるのを断る）
+export const openedEntriesOf = (state: MatomezuState): string[] => [
+  ...new Set(
+    state.window.screens.flatMap(s =>
+      (s.stages?.stages ?? []).flatMap(st => (st.opened === NOTHING_OPENED ? [] : [st.opened.outermost.id])),
+    ),
+  ),
+]
 
 // 利用者が直している物（useEditLock）を、ページかブックの id → その中の物の id の並びにまとめたもの（常駐はこれを変える AI のアクションを断る）
 export const editLocksOf = (state: MatomezuState): Record<string, string[]> =>
@@ -154,8 +168,15 @@ export function showIn(instance: MatomezuInstance, show: z.infer<typeof ShowSche
 }
 
 // 開く物 to を、言われたステージ（split なら、分けて右にできたステージ）に出して、出したステージを答える（出せなければ NO_STAGE）
-function placedStage({ actions, state }: MatomezuInstance, show: z.infer<typeof ShowSchema>, to: OpenTo): string {
-  const from = show.stage ?? recentLastingBookScreen(state.getState().window)?.stages.current
+// ステージを名指さなければ、view が答えるブックスクリーン（見えているうち最近カレントにした物。無ければ、いちばん最近カレントにした物）のカレントのステージ。一時スクリーンは選ばない
+function placedStage(
+  { actions, state, catalog }: MatomezuInstance,
+  show: z.infer<typeof ShowSchema>,
+  to: OpenTo,
+): string {
+  const win = state.getState().window
+  const lasting = { screens: shownBookScreensInOrder(catalog.core, win).filter(s => !s.transient), order: win.order }
+  const from = show.stage ?? (recentBookScreen(lasting) ?? recentLastingBookScreen(win))?.stages.current
   if (from === undefined) return NO_STAGE
   if (!show.split) return actions.openToStage(to, from)
   const before = (screenOfStage(state.getState().window, from)?.stages.stages ?? []).map(s => s.id)

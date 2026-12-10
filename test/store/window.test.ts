@@ -21,7 +21,7 @@ import {
   shownScreens,
   stageIn,
 } from "../../web/src/core/window"
-import { showIn, viewOf } from "../../web/src/host-client/server-view"
+import { openedEntriesOf, showIn, viewOf } from "../../web/src/host-client/server-view"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { isActive } from "../../web/src/store/commands"
 import { createMatomezu } from "../../web/src/store/create"
@@ -561,7 +561,7 @@ test("AI に知らせる見ているもの: 上下に並べて見えているほ
   expect("alsoShown" in view() || "shownAt" in view()).toBe(false)
 })
 
-test("AI に知らせる見ているもの: 並びの外のブックを開いてから並びの郵便箱へ戻ると、見えている並びのブックを答え、見えていないブックを hidden にしない", () => {
+test("AI に知らせる見ているもの: 並びの外のブックを開いてから並びの郵便箱へ戻ると、見えている並びのブックを答え、見えていないブックを hidden にしない。開いている物には両方を入れる", () => {
   const store = newStore({ bookScreen: "none" })
   const win = () => store.state.getState().window
   store.actions.showBook("b1")
@@ -574,6 +574,8 @@ test("AI に知らせる見ているもの: 並びの外のブックを開いて
   const view = viewOf(store.catalog.core, store.state.getState())
   expect(view).toMatchObject({ current: "plain-screen", entry: { kind: "book", id: "b1" } })
   expect("hidden" in view || "alsoShown" in view).toBe(false)
+  // 見えていない b2 も、窓に開いている物として常駐に知らせる（AI はゴミ箱に入れられない）
+  expect(openedEntriesOf(store.state.getState())).toEqual(["b1", "b2"])
 })
 
 test("AI に知らせる見ているもの: records は、スクリーンアレンジメントが答える見えているスクリーンの順（描く順）に並べ、開いた順でない", () => {

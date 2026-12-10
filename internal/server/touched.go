@@ -27,8 +27,7 @@ func (h *Hub) touch(id, at string) {
 }
 
 // opened は、窓 c が知らせた見ているもの view に新しく見えたブックの、開いた時刻を残す（h.mu を持って呼ぶ）。
-// 見えているブックスクリーン（view の上の 1 枚と alsoShown）のブックを開いたとする。見えているブックスクリーンが無く、後ろに隠れているブックスクリーン（view の hidden）は見えていないので、開いたとしない。
-// ただし開いているステージエントリ（held）には含める。held はブックもブックの外のページ・バインダも持ち、開いた時刻を残すのはブックだけ
+// 見えているブックスクリーン（view の上の 1 枚と alsoShown）のブックを開いたとする。見えているブックスクリーンが無いときの、後ろに隠れているブックスクリーン（view の hidden）は見えていないので、開いたとしない
 func (h *Hub) opened(c *client, view json.RawMessage) {
 	var v windowView
 	if json.Unmarshal(view, &v) != nil {
@@ -38,12 +37,8 @@ func (h *Hub) opened(c *client, view json.RawMessage) {
 	for _, s := range v.AlsoShown {
 		shown = append(shown, s.entries()...)
 	}
-	held := shown
-	if v.Hidden != nil {
-		held = v.Hidden.entries()
-	}
 	before := c.shown
-	c.shown, c.held = booksOf(shown), entryIDs(held)
+	c.shown = booksOf(shown)
 	for _, id := range c.shown {
 		if slices.Contains(before, id) {
 			continue
@@ -100,15 +95,6 @@ func booksOf(entries []stageEntry) []string {
 		if e.Kind == "book" {
 			out = append(out, e.ID)
 		}
-	}
-	return out
-}
-
-// entryIDs は、ステージエントリ entries の id
-func entryIDs(entries []stageEntry) []string {
-	out := make([]string, len(entries))
-	for i, e := range entries {
-		out[i] = e.ID
 	}
 	return out
 }
