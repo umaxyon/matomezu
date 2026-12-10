@@ -55,7 +55,7 @@ export {
   tidyPage,
   unpinPage,
 } from "./items"
-export { endOwners, passes, segmentPasses, segmentThroughRect } from "./passes"
+export { endOwners, passes, segmentThroughRect } from "./passes"
 export type { PortArea, Ports, Stretch } from "./placed"
 export {
   allRectsOf,
