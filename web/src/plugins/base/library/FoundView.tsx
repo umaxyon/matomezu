@@ -118,7 +118,7 @@ export function FoundView({
                   >
                     <RowIcon row={row} className={styles.icon} />
                     <OneLineText
-                      className={row.readable ? styles.label : `${styles.label} ${styles.unreadable}`}
+                      className={row.readable && !row.away ? styles.label : `${styles.label} ${styles.unreadable}`}
                       text={nameOf(row)}
                     />
                     <OneLineText className={styles.place} text={row.place.join(" › ")} />
