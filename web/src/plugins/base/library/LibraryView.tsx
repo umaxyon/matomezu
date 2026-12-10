@@ -77,10 +77,12 @@ import { LIBRARY_ROW_HANDLERS, type LibraryRowHandlers } from "./ShownRowsList"
 import { LIBRARY_SCREEN } from "./screen"
 import { type FoundRow, NO_SEARCH, searchWord } from "./search"
 import { SHOW_UNREADABLE_FOLDER } from "./show-unreadable"
+import type { Arrival } from "./shown-list-rows"
 import {
   FOLLOW_OFF,
   LIBRARY_FOLDER,
   LIBRARY_FOLLOW_OFF,
+  LIBRARY_LISTED,
   LIBRARY_PICKED,
   LIBRARY_QUERY,
   LIBRARY_TREE_WIDTH,
@@ -92,6 +94,7 @@ import {
   openedFolderOf,
   openedShownOf,
   pathTo,
+  shownFolderOf,
   tabStopOf,
   topIdsOf,
   treeCurrentOf,
@@ -169,12 +172,13 @@ export function LibraryView({ className }: { className?: string } = {}) {
   )
   const libraryShown = useLibraryShown()
   const opened = useMatomezuState(s => openedFolderOf(s.folders, value, libraryShown))
-  // 映す行の一覧（ShownRowsList）の行を押してツリーで移った間も出したままにする、システムフォルダの中身の代わりのビュー: そのシステムフォルダと、移った先のフォルダ
-  // （開くフォルダがほかへ変わる・ツリーで行を押す・フォルダの中へ入ると、出すのをやめる）
-  const [listing, setListing] = useState<{ from: string; folder: string }>()
-  // 中身の一覧に出すフォルダ（映す行の一覧を出したままなら、そのシステムフォルダ）
-  const shownFolder = listing !== undefined && listing.folder === opened ? listing.from : opened
-  const openedShown = useMatomezuState(useShallow(s => openedShownOf(s.folders, opened, libraryShown.desks)))
+  // 映す行の一覧を出したままにしているシステムフォルダ（LIBRARY_LISTED）と、中身の一覧に出すフォルダ
+  const listedState = usePluginState(kit, LIBRARY_LISTED)
+  const setListed = useSetPluginState(kit, LIBRARY_LISTED)
+  const resetListed = useResetPluginState(kit, LIBRARY_LISTED)
+  const listed = listedState === NO_STATE ? undefined : listedState
+  const shownFolder = useMatomezuState(s => shownFolderOf(s.folders, value, listed, libraryShown))
+  const openedShown = useMatomezuState(useShallow(s => openedShownOf(s.folders, shownFolder, libraryShown.desks)))
   // 書庫の画面を名乗る（コントロールセンターの中に描いても、囲んだ所は書庫のスクリーンの物）。鳥レンジ表示対象は開いているフォルダ
   // フォルダの木と中身の並びはそれぞれスクロールするので、画面区画を名乗る（鳥の道具で囲んだ所が行と一緒に動く）
   const treeRegion = useScreenRegionRef(kit.name("library-tree"))
@@ -234,12 +238,11 @@ export function LibraryView({ className }: { className?: string } = {}) {
   const setFollowOff = useSetPluginState(kit, LIBRARY_FOLLOW_OFF)
   const resetFollowOff = useResetPluginState(kit, LIBRARY_FOLLOW_OFF)
   // 行へ移る: 開くフォルダ・選ぶ行・ツリーで中を出すフォルダを置き直す。追う間は、中を出せる行（opens）ならその行の中もツリーに出す
-  const arrive = (row: { id: string; holder: string; holds: boolean }, opens: boolean): string => {
+  const arrive = (row: { id: string; holder: string; holds: boolean }, opens: boolean) => {
     const next = followedAt(read().folders, row, unfolded, libraryShown, follows && opens)
     if (next.folder !== opened) setFolder(next.folder)
     setPicked(next.picked)
     if (next.unfolded !== unfolded) setUnfolded([...next.unfolded])
-    return next.folder
   }
   // 検索: 入力Formに打っている途中の言葉 typed と、「検索」を押して探している言葉 query
   const queryState = usePluginState(kit, LIBRARY_QUERY)
@@ -258,7 +261,7 @@ export function LibraryView({ className }: { className?: string } = {}) {
   // フォルダの中へ入る（ツリーのフォルダの行・パンくず）: 検索していればやめ、中身の一覧にその中身を出す
   const enter = (folder: string) => {
     if (query !== undefined) resetQuery()
-    setListing(undefined)
+    if (listed !== undefined) resetListed()
     arrive({ id: folder, holder: folder, holds: true }, unfoldable(folder, true))
   }
   // 読めない物のフォルダを開く（ツリーの下の ⚠ の行）: 選んでいる行も外す
@@ -266,9 +269,8 @@ export function LibraryView({ className }: { className?: string } = {}) {
   // 検索の結果を押した回数: 同じ行を押し直しても、ツリーをその行まで送り直す
   const [reveals, setReveals] = useState(0)
   const reveal = (row: FoundRow) => {
-    const folder = arrive({ id: row.id, holder: row.holder, holds: holdsRows(row) }, unfoldable(row.id, holdsRows(row)))
+    arrive({ id: row.id, holder: row.holder, holds: holdsRows(row) }, unfoldable(row.id, holdsRows(row)))
     setReveals(n => n + 1)
-    return folder
   }
   // 追う間は、ブックスクリーンの今のステージで開いている物が変わるたびに（追い始めたとき・書庫を出したときも）、その行までツリーを開き足し、その行が見える所までツリーを送る
   // （ほかのフォルダは開いたまま。開くフォルダ・選ぶ行・焦点は変えない）。合わせるのは、上下に並んだブックスクリーンがあればその物、無ければいちばん最近カレントにしたブックスクリーンの物。
@@ -340,23 +342,23 @@ export function LibraryView({ className }: { className?: string } = {}) {
     shown,
     toggle: id => setUnfolded(shown.has(id) ? unfolded.filter(x => x !== id) : [...unfolded, id]),
     enter,
-    pick: (row, holder) => {
-      setListing(undefined)
-      arrive({ id: row.id, holder, holds: false }, unfoldable(row.id, holdsRows(row)))
-    },
+    pick: (row, holder) => arrive({ id: row.id, holder, holds: false }, unfoldable(row.id, holdsRows(row))),
     // 開く（フォルダは中へ入る）のは、Enter・右クリックのメニューと同じコマンド
     open: row => openEntry({ entry: row.id }),
     tabbable: treeStop,
   }
-  // 中身の代わりに出すビューの映す行の一覧（ShownRowsList）の行の扱い: 書庫の検索の結果と同じ
-  // 行を押してツリーで移っても、一覧は出したまま
-  const revealListed = (row: FoundRow) => setListing({ from: shownFolder, folder: reveal(row) })
+  // 中身の代わりに出すビューの映す行の一覧（ShownRowsList）の行の扱い: 書庫の検索の結果と同じ。行を押してフォルダの木で移っても、一覧は出したまま
+  const revealListed = (to: Arrival) => {
+    if (listed !== shownFolder) setListed(shownFolder)
+    arrive(to, unfoldable(to.id, to.holds))
+    setReveals(n => n + 1)
+  }
   const rowHandlers: LibraryRowHandlers = {
     current,
     reveal: revealListed,
     open: handlers.open,
     menu: (e, row) => {
-      revealListed(row)
+      revealListed({ id: row.id, holder: row.holder, holds: holdsRows(row) })
       handlers.menu(e, row)
     },
   }
@@ -422,7 +424,10 @@ export function LibraryView({ className }: { className?: string } = {}) {
               onSubmit={e => {
                 e.preventDefault()
                 if (searchWord(typed) === NO_SEARCH) resetQuery()
-                else setQuery(typed.trim())
+                else {
+                  setQuery(typed.trim())
+                  if (listed !== undefined) resetListed()
+                }
               }}
             >
               <TextField

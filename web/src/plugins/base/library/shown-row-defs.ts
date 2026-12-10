@@ -2,6 +2,7 @@
 // 書庫の画面のツリーと書庫の検索でそのフォルダの下に並べる行（レコードからも機能台帳からも組める）と、行を開く・消すコマンドを名乗る。
 // 行は子の行を 1 段だけ持て、子のある行はツリーで開ける。開くコマンドを名乗らなければ、行を開くと選ぶだけで、中身の代わりに出すビューが選んだ行を読む。
 // 並べた行は書庫のエントリでない行で、書庫が対象のアクションの対象にならず、書庫の画面もその操作（動かす・名前を変える・右クリックのメニュー）を出さない。
+// ただし書庫のエントリを指す行（entry）は、その物の行として描き、開くとその物を開き、右クリックでその物のメニューを出す。
 // AI の read_folder には出さない（レコードは read_records で読む）
 
 import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
@@ -43,17 +44,25 @@ export interface ShownRowsDef {
   remove?: string
 }
 
-// 映す行 1 つ: id と名前と、子の行 rows（子は子を持たない）。type はページのタイプの id（行をそのタイプのページの絵で描く。無ければ、タイプに依らないページの絵）。
-// entry は行が指す書庫の実のエントリ（フォルダ・ブック・バインダ・ページ）の id: 書けば、名前と絵と開き方は base がその物から出し（title と type は読まない）、
-// その物がゴミ箱・読めない物のフォルダの中なら薄く描く。entry を書く行は子の行を持たない
-export interface ShownRow {
+// 映す行 1 つ: 名前で描く行か、書庫のエントリを指す行
+export type ShownRow = TitledShownRow | EntryShownRow
+// 名前で描く行: id と名前と、子の行 rows（子は子を持たない）。type はページのタイプの id（行をそのタイプのページの絵で描く。無ければ、タイプに依らないページの絵）
+export interface TitledShownRow {
   id: string
   title: string
   type?: string
   rows?: readonly ShownChildRow[]
-  entry?: string
+  entry?: never
 }
-export type ShownChildRow = Omit<ShownRow, "rows" | "entry">
+// 書庫の実のエントリ（フォルダ・ブック・バインダ・ページ）entry を指す行: 名前と絵と開き方は base がその物から出す（title は読まず、名乗った open も使わない）。子の行は持たない
+interface EntryShownRow {
+  id: string
+  title: string
+  entry: string
+  type?: never
+  rows?: never
+}
+export type ShownChildRow = Omit<TitledShownRow, "rows" | "entry">
 export const NO_ROW_TITLE = ""
 
 // システムフォルダの印から、その下に並べる shownRows の行へ（映す物が無ければ空）

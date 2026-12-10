@@ -6,19 +6,33 @@ import type { Naming } from "../../../core/entry-titles"
 import { titleOf } from "../../../core/entry-titles"
 import { HOME_ID, type Library, UNREADABLE_ID } from "../../../core/folders"
 import { foldersOver, inTrash } from "../../../core/folders-tree"
-import { NO_TITLE, NO_TYPE, rowOf } from "./library-rows"
+import { holdsRows, NO_TITLE, NO_TYPE, rowOf } from "./library-rows"
 import type { FoundRow } from "./search"
 import type { ShownRow } from "./shown-row-defs"
 import type { LibraryShown } from "./shown-rows"
 import { systemFolderIdOf } from "./system-folders"
 
-// 一覧の行 1 つ: 検索の結果の行と、置き場所のフォルダ（書庫ホームの下から持つフォルダまで。名前はシステムフォルダなら描くときに決める）と、元の映す行の id（持ち主のコマンドに渡す）
-export interface ShownListRow extends FoundRow {
+// 一覧の行 1 つ: 検索の結果の行と、置き場所のフォルダ（書庫ホームの下から持つフォルダまで。名前はシステムフォルダなら描くときに決める）と、
+// 押したときにフォルダの木で移る先 arrival（書庫に無い物は読めない物のフォルダ）と、元の映す行の id（持ち主のコマンドに渡す）
+export interface ListedRow extends FoundRow {
   path: readonly { id: string; title: string }[]
+  arrival: Arrival
+  shownRow: string
+}
+// フォルダの木で移る先の行: id と、それを持つフォルダ holder と、中に行を持つか holds
+export interface Arrival {
+  id: string
+  holder: string
+  holds: boolean
+}
+
+// 持ち主が行の右に置く物に渡す行: 行の id（指す物があればその物の id）と、元の映す行の id
+export interface ShownListRow {
+  id: string
   shownRow: string
 }
 
-const NONE: readonly ShownListRow[] = []
+const NONE: readonly ListedRow[] = []
 
 // システムフォルダの印 mark の映す行の一覧の行（並べる順。システムフォルダが無ければ空）
 export function shownListRowsOf(
@@ -26,14 +40,14 @@ export function shownListRowsOf(
   mark: string,
   naming: Naming,
   shown: LibraryShown,
-): readonly ShownListRow[] {
+): readonly ListedRow[] {
   const folder = systemFolderIdOf(library.folders, mark)
   const rows = folder === undefined ? undefined : shown.rows.get(mark)
   if (folder === undefined || rows === undefined || rows.length === 0) return NONE
   return rows.map(r => (r.entry === undefined ? plainRowOf(r, folder) : entryRowOf(library, r, r.entry, naming)))
 }
 
-const plainRowOf = (r: ShownRow, folder: string): ShownListRow => ({
+const plainRowOf = (r: ShownRow, folder: string): ListedRow => ({
   kind: "shownRow",
   id: r.id,
   title: r.title,
@@ -43,10 +57,11 @@ const plainRowOf = (r: ShownRow, folder: string): ShownListRow => ({
   holder: folder,
   place: [],
   path: [],
+  arrival: { id: r.id, holder: folder, holds: false },
   shownRow: r.id,
 })
 
-function entryRowOf(library: Library, r: ShownRow, entry: string, naming: Naming): ShownListRow {
+function entryRowOf(library: Library, r: ShownRow, entry: string, naming: Naming): ListedRow {
   const place = placeOf(library.folders, entry)
   if (place === undefined)
     return {
@@ -60,18 +75,21 @@ function entryRowOf(library: Library, r: ShownRow, entry: string, naming: Naming
       holder: UNREADABLE_ID,
       place: [],
       path: [],
+      arrival: { id: UNREADABLE_ID, holder: UNREADABLE_ID, holds: true },
       shownRow: r.id,
     }
   const over = foldersOver(library.folders, entry)
     .filter(f => f.id !== HOME_ID)
     .reverse()
     .map(f => ({ id: f.id, title: titleOf(library, "folder", f.id, naming) ?? NO_TITLE }))
+  const row = rowOf(library, place.ref, naming)
   return {
-    ...rowOf(library, place.ref, naming),
+    ...row,
     ...(inTrash(library.folders, entry) ? { away: true as const } : {}),
     holder: place.holder.id,
     place: over.map(f => f.title),
     path: over,
+    arrival: { id: entry, holder: place.holder.id, holds: holdsRows(row) },
     shownRow: r.id,
   }
 }

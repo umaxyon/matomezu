@@ -34,7 +34,14 @@ import { type Choosing, type ChoosingPage, choosingNow, stagesIn } from "./choos
 import { entryPlaceOf, type LibraryPlace, NO_LIBRARY_PLACE } from "./open-target"
 import { shownRowsOf } from "./shown-row-defs"
 import { libraryShownOf, libraryShownReadsOf } from "./shown-rows"
-import { LIBRARY_APPEARANCE, LIBRARY_CHOOSING, LIBRARY_FOLDER, LIBRARY_PICKED, LIBRARY_QUERY } from "./state"
+import {
+  LIBRARY_APPEARANCE,
+  LIBRARY_CHOOSING,
+  LIBRARY_FOLDER,
+  LIBRARY_LISTED,
+  LIBRARY_PICKED,
+  LIBRARY_QUERY,
+} from "./state"
 import { systemFolderIdOf } from "./system-folders"
 
 export const LIBRARY_SCREEN = kit.defineScreen({
@@ -70,6 +77,7 @@ function openLibraryAt(ctx: ScreenCommandContext, a: CommandActions, folder: str
   const reset = resetPluginStateAtOf(a)
   reset(library, LIBRARY_PICKED)
   reset(library, LIBRARY_QUERY)
+  reset(library, LIBRARY_LISTED)
   return library
 }
 
@@ -114,6 +122,7 @@ export const LIBRARY_PLACE_OPEN = kit.defineScreenCommand({
     write(library, LIBRARY_FOLDER, () => place.folder)
     write(library, LIBRARY_PICKED, () => place.picked)
     resetPluginStateAtOf(a)(library, LIBRARY_QUERY)
+    resetPluginStateAtOf(a)(library, LIBRARY_LISTED)
   },
   when: () => true,
   accepts: (ctx, args) => placeOf(ctx, args) !== NO_LIBRARY_PLACE,
@@ -154,6 +163,7 @@ export const LIBRARY_REFERENCE_CHOOSE = kit.defineCommand({
     const reset = resetPluginStateAtOf(a)
     reset(library, LIBRARY_PICKED)
     reset(library, LIBRARY_QUERY)
+    reset(library, LIBRARY_LISTED)
   },
   when: ctx => ctx.book !== NO_BOOK && holdsNewReference(ctx.folders, ctx.book.id),
 })
