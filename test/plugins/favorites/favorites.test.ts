@@ -3,6 +3,7 @@
 import { expect, test } from "bun:test"
 import { HOME_ID } from "../../../web/src/core/folders"
 import { readerOf, sourceOf } from "../../../web/src/core/record-source"
+import { NOTHING_OPENED } from "../../../web/src/core/stage"
 import { childrenOf } from "../../../web/src/plugins/base/library/library-rows"
 import { NOT_TITLED, shownRowsOf } from "../../../web/src/plugins/base/library/shown-row-defs"
 import { NOTHING_SHOWN } from "../../../web/src/plugins/base/library/shown-rows"
@@ -87,4 +88,23 @@ test("お気に入りのフォルダの行は入れた順で、実のエント�
   expect(drawn.map(r => [r.points, r.away === true])).toEqual(
     rows.map(r => [r.entry === "b1" ? "book" : "folder", r.entry === folder]),
   )
+})
+
+test("右クリックのメニューで入れ、入っていれば外すだけを出す。お気に入りのフォルダの行を開くと、指す物を開く", () => {
+  const { store } = storeWithFolder()
+  const stages = () => store.state.getState().window.screens.flatMap(s => s.stages?.stages ?? [])
+  const lib = () => store.state.getState().window.screens.find(s => s.def === "@matomezu/base:library-screen")?.id ?? ""
+  store.actions.command("s1", "@matomezu/base:library-open")
+  expect(store.actions.command(lib(), "@matomezu/favorites:favorite-remove-of", { entry: "b3" })).toBe(false)
+  expect(store.actions.command(lib(), "@matomezu/favorites:favorite-add-of", { entry: "b3" })).toBe(true)
+  expect(store.actions.command(lib(), "@matomezu/favorites:favorite-add-of", { entry: "b3" })).toBe(false)
+  const [favorite] = favoritesOf(store)
+  expect(favorite?.entry).toBe("b3")
+  store.actions.command(lib(), "@matomezu/base:library-entry-open", { entry: favorite?.id })
+  expect(
+    stages().map(st => st.opened !== NOTHING_OPENED && "outermost" in st.opened && st.opened.outermost.id),
+  ).toEqual(["b3"])
+  store.actions.command("s1", "@matomezu/base:library-open")
+  expect(store.actions.command(lib(), "@matomezu/favorites:favorite-remove-of", { entry: "b3" })).toBe(true)
+  expect(favoritesOf(store)).toEqual([])
 })

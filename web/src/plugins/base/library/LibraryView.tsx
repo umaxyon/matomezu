@@ -638,7 +638,7 @@ function ContentEntry({
             onContextMenu={shownRow ? undefined : onMenu}
           >
             <RowIcon row={row} className={styles.bigIcon} />
-            <span className={row.readable ? styles.caption : `${styles.caption} ${styles.unreadable}`}>
+            <span className={row.readable && !row.away ? styles.caption : `${styles.caption} ${styles.unreadable}`}>
               {nameOf(row)}
             </span>
             {!row.readable && <span className={styles.note}>{t("Cannot be read")}</span>}
@@ -723,7 +723,7 @@ function TreeNode({
                 <RowIcon row={row} className={styles.icon} open={open} />
               )}
               <OneLineText
-                className={row.readable ? styles.label : `${styles.label} ${styles.unreadable}`}
+                className={row.readable && !row.away ? styles.label : `${styles.label} ${styles.unreadable}`}
                 text={name}
               />
               {noted !== undefined && <BookNoteDot book={noted} />}

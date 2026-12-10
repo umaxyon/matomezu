@@ -19,16 +19,21 @@ const favoritesOf = (ctx: ActionContext): Favorite[] =>
 
 // エントリ entry をお気に入りに入れられない理由（入れられれば undefined）: 書庫のフォルダ（システムフォルダでない）・ブック・バインダ・ページで、
 // バックヤードとゴミ箱の外に在る物だけ
-export function unfavorableOf(library: Library, entry: string): string | undefined {
-  const folder = library.folders[entry]
-  if (folder === undefined && library.pages[entry] === undefined) return `no entry ${idInText(entry)}`
+export function unfavorableOf(library: Pick<Library, "folders" | "pages">, entry: string): string | undefined {
+  return unfavorableIn(library.folders, library.pages[entry] !== undefined, entry)
+}
+
+// unfavorableOf を、書庫の木 folders と、entry がページか（isPage）で見る
+export function unfavorableIn(folders: Library["folders"], isPage: boolean, entry: string): string | undefined {
+  const folder = folders[entry]
+  if (folder === undefined && !isPage) return `no entry ${idInText(entry)}`
   if (folder !== undefined) {
     const role = folder.folderRole
     if (role !== "folder" && role !== "book" && role !== "binder") return `${idInText(entry)} cannot be a favorite`
     if (systemFolderOf(folder) !== undefined) return `the system folder ${idInText(entry)} cannot be a favorite`
   }
-  if (inBackyard(library.folders, entry)) return `${idInText(entry)} is in a backyard`
-  if (inTrash(library.folders, entry)) return `${idInText(entry)} is in the trash`
+  if (inBackyard(folders, entry)) return `${idInText(entry)} is in a backyard`
+  if (inTrash(folders, entry)) return `${idInText(entry)} is in the trash`
   return undefined
 }
 

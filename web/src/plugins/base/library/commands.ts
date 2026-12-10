@@ -61,7 +61,7 @@ import { bookOfReference, referenceEntryOf } from "./reference-entries"
 import { LIBRARY_REVERT, libraryRevertArgs } from "./revert"
 import { choosingIn, runChosen, runShownRowCommand } from "./screen"
 import { unreadableShownIn } from "./show-unreadable"
-import { rowFolderOf, type ShownRowsDef, shownRowsDefsOf, shownRowsOf } from "./shown-row-defs"
+import { entryOfRow, rowFolderOf, type ShownRowsDef, shownRowsDefsOf, shownRowsOf } from "./shown-row-defs"
 import { type LibraryShown, libraryShownOf, libraryShownReadsOf } from "./shown-rows"
 import {
   LIBRARY_CHOOSING,
@@ -208,18 +208,26 @@ function shownRowAt(
   return id !== undefined && def !== undefined && folder !== undefined ? { id, folder, def } : undefined
 }
 
+// 扱う行が、実のエントリを指さない映す行なら、shownRowAt と同じ物（指す行は、指す物として開く）
+function plainShownRowAt(ctx: ScreenCommandContext, named?: Named): ReturnType<typeof shownRowAt> {
+  const row = shownRowAt(ctx, named)
+  return row === undefined || entryOfRow(shownIn(ctx).rows, row.id) !== undefined ? undefined : row
+}
+
 // 開く行（行の id・種類・読めるか）。作業机とその下の行は、実の物の種類で開く（作業机・実の物が無い行は、フォルダとして）
 function openedRow(ctx: ScreenCommandContext, named?: Named) {
   const entry = named && "folder" in named ? undefined : entryOf(ctx, named)
   if (entry === undefined) return undefined
   const shown = shownIn(ctx)
-  const real = realOf(shown.desks, ctx.folders, entry)
+  // 実のエントリを指す映す行は、指す物を開く
+  const id = entryOfRow(shown.rows, entry) ?? entry
+  const real = realOf(shown.desks, ctx.folders, id)
   const kind: RowKind | undefined =
     placeOf(ctx.folders, real)?.ref.kind ??
-    (isDeskRow(entry) ? "folder" : bookOfReference(ctx.folders, entry) ? "reference" : undefined)
+    (isDeskRow(id) ? "folder" : bookOfReference(ctx.folders, id) ? "reference" : undefined)
   if (kind === undefined) return undefined
-  const readable = isDeskRow(entry) || kind === "page" || entry in ctx.folders
-  return { row: { id: entry, kind, readable }, shown }
+  const readable = isDeskRow(id) || kind === "page" || id in ctx.folders
+  return { row: { id, kind, readable }, shown }
 }
 
 // 開く行き先（フォルダは中へ入る。表に行の無い物・ゴミ箱の中の物は開かない）
@@ -330,7 +338,7 @@ export const LIBRARY_ENTRY_OPEN = kit.defineScreenCommand({
   run: (ctx, a, named: Named | undefined) => {
     const choosing = choosingIn(ctx)
     if (choosing) return openWhileChoosing(ctx, a, choosing, named)
-    const row = shownRowAt(ctx, named)
+    const row = plainShownRowAt(ctx, named)
     // 開くコマンドを名乗らない行は、検索をやめて選ぶ（中身の代わりに出すビューが、選んだ行を読む）
     if (row) {
       if (row.def.open !== undefined) return runShownRowCommand(ctx, a, row.def.open, row.id)
@@ -345,7 +353,7 @@ export const LIBRARY_ENTRY_OPEN = kit.defineScreenCommand({
   },
   when: ctx => choosingIn(ctx) === undefined || !ctx.contextMenuOpen,
   accepts: (ctx, named) =>
-    choosingIn(ctx) !== undefined || shownRowAt(ctx, named) !== undefined || opening(ctx, named) !== undefined,
+    choosingIn(ctx) !== undefined || plainShownRowAt(ctx, named) !== undefined || opening(ctx, named) !== undefined,
 })
 
 // 分割で開く: ブックとその中のページ・ワーカーブックを、呼ばれたスクリーンを起点に上下に分けて窓に出す（右クリックのメニューの「分割で開く」と Mod+Enter。窓が低ければ窓いっぱいに）
