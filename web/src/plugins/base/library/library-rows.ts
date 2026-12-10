@@ -56,7 +56,7 @@ export const NO_TYPE = ""
 const NO_ROWS: readonly LibraryRow[] = []
 
 // 並びのエントリ r の行（名前は naming で引く）
-function rowOf(library: Library, r: AnyEntryRef, naming: Naming): LibraryRow {
+export function rowOf(library: Library, r: AnyEntryRef, naming: Naming): LibraryRow {
   const { pages, folders } = library
   const title = titleOf(library, r.kind, r.id, naming) ?? NO_TITLE
   if (r.kind === "page") {
@@ -126,10 +126,10 @@ export function childrenOf(folders: Folders, folder: string, shown: LibraryShown
   // 子の行を持つ映す行なら、その子の行
   const nested = childRowsOf(shown.rows, folder)
   if (nested !== undefined) return nested.map(shownRowChild)
-  // 書庫ホームの直下には、出さないシステムフォルダ（shown.hidden）を並べない
-  if (folder === HOME_ID && shown.hidden.size > 0)
+  // 書庫ホームの直下には、出さないシステムフォルダ（shown.hiddenFromVisitors）を並べない
+  if (folder === HOME_ID && shown.hiddenFromVisitors.size > 0)
     return entriesIn(folders, HOME_ID)
-      .filter(r => !shown.hidden.has(systemFolderOf(folders[r.id]) ?? ""))
+      .filter(r => !shown.hiddenFromVisitors.has(systemFolderOf(folders[r.id]) ?? ""))
       .map(r => shownChild(folders, r))
   const { desks } = shown
   const mark = systemFolderOf(folders[folder])

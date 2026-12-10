@@ -1,7 +1,7 @@
 // お気に入りに入れる・外す（利用者だけ。AI はお気に入りを read_records で読むだけ）
 import { z } from "zod"
 import { type ActionContext, idInText, idRef, type Library } from "../../plugin-api"
-import { entryStandingOf } from "../base"
+import { entryStandingOf, NOT_IN_LIBRARY } from "../base"
 import { FAVORITE, type Favorite, favoritesIn } from "./favorite"
 import { kit } from "./kit"
 
@@ -13,8 +13,8 @@ const favoritesOf = (ctx: ActionContext): Favorite[] =>
 // バックヤードとゴミ箱の外に在る物だけ
 export function unfavorableOf(folders: Library["folders"], entry: string): string | undefined {
   const standing = entryStandingOf(folders, entry)
-  if (standing === undefined) return `no entry ${idInText(entry)}`
-  if (standing.systemFolder !== undefined) return `the system folder ${idInText(entry)} cannot be a favorite`
+  if (standing === NOT_IN_LIBRARY) return `no entry ${idInText(entry)}`
+  if (standing.systemFolder) return `the system folder ${idInText(entry)} cannot be a favorite`
   if (standing.inBackyard) return `${idInText(entry)} is in a backyard`
   if (standing.inTrash) return `${idInText(entry)} is in the trash`
   return undefined
@@ -26,7 +26,7 @@ export const FAVORITE_ADD = kit.defineAction({
   aiDescription: "Add a folder, book, binder or page of the library (entry) to the favorites (only the user).",
   target: "library",
   userOnly: true,
-  permissionScope: "unknown",
+  permissionScope: () => ({ books: [], creates: [] }),
   readsSubjects: () => [FAVORITE.id],
   writes: [FAVORITE.id],
   args: z.strictObject({ entry: idRef(z.string().min(1)) }),
@@ -50,7 +50,7 @@ export const FAVORITE_REMOVE = kit.defineAction({
   aiDescription: "Remove the favorite of a library entry (entry) from the favorites (only the user).",
   target: "library",
   userOnly: true,
-  permissionScope: "unknown",
+  permissionScope: () => ({ books: [], creates: [] }),
   readsSubjects: () => [FAVORITE.id],
   writes: [FAVORITE.id],
   args: z.strictObject({ entry: idRef(z.string().min(1)) }),
