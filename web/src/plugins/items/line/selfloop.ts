@@ -8,8 +8,8 @@
 // （角は形の外なので）。端の位置の指定は一番近い頂点として読み、2 つが隣り合う頂点でなければ使わない
 
 import type { Point } from "../../../plugin-api"
-import type { PortArea } from "../../base"
-import { centerOf, nearestAt, pointAt, type Rect, rectsOverlap, segmentsOf, segmentThroughRect } from "./geom"
+import { type PortArea, segmentThroughRect } from "../../base"
+import { centerOf, nearestAt, pointAt, type Rect, rectsOverlap, segmentsOf } from "./geom"
 
 export type { Rect }
 export type Corner = "topRight" | "topLeft" | "bottomRight" | "bottomLeft"

@@ -389,3 +389,16 @@ test("尾の先の固定だけを変えても先は変わらず、ドラッグ�
   expect((dragging as PlacedShape).props).toMatchObject({ tail: { x: 0.25, y: 2 } })
   expect((s.slide()[0] as { props: { tail: unknown } }).props.tail).toEqual({ x: 0.25, y: 2 })
 })
+
+test("模様は値の id で選んで置け、機能台帳に無い模様の値は断る（列挙の印）", () => {
+  const s = setup()
+  const place = (pattern: string) =>
+    s.perform(
+      SLIDE_PLACE.id,
+      { item: "@matomezu/slide:slide-pattern", at: { x: 0, y: 0 }, props: { pattern } },
+      { page: s.page },
+    )
+  expect(place("@matomezu/slide:pattern-waves").ok).toBe(true)
+  expect(place("@ex/gone:pattern-x")).toMatchObject({ ok: false, reason: "bad-args" })
+  expect(s.slide()).toHaveLength(1)
+})

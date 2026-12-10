@@ -17,6 +17,7 @@ import { WORKROOM } from "../../../web/src/plugins/base/participant/workroom"
 import {
   type StallFacts,
   waitNudgesAnsweredFrom,
+  workroomGoOnNudgeFrom,
   workroomMergeNudgeFrom,
   workroomStallFrom,
   workroomWaitNudgeFrom,
@@ -201,6 +202,39 @@ test("マージ催促は、作業中で利用者を待たずにターンを終�
   expect(answer.notice).toContain("T-0001")
   expect(answer.notice).toContain("feat/x has 2 commits")
   expect(nudge(1)).toMatchObject({ notice: expect.stringContaining("has 1 commit that") })
+})
+
+test("続行催促は、作業中で利用者を待たずにターンを終え、利用者がその作業でまだ話しかけていないときだけ。待つと答えた作業でも促さない。文は作業の名前を言う", () => {
+  const { act, room, ticket, world } = board()
+  const nudge = (facts: Partial<StallFacts> = {}) =>
+    workroomGoOnNudgeFrom(CORE_CATALOG, sourceOf(world().records as Records), room, {
+      alive: true,
+      pendingMessages: [],
+      askingPermission: false,
+      ...facts,
+    })
+  expect(nudge().nudge).toBe(false) // 空き
+  const t = ticket()
+  act(ai(room), "ticket-start", {}, { record: t })
+  const answer = nudge()
+  expect(answer).toMatchObject({ nudge: true, plugin: "@matomezu/base", work: { subject: A("ticket"), id: t } })
+  if (!answer.nudge) return
+  expect(answer.notice).toContain("T-0001")
+  expect(nudge({ talkedOn: { subject: A("ticket"), id: t } }).nudge).toBe(false)
+  expect(nudge({ talkedOn: { subject: A("ticket"), id: "other" } }).nudge).toBe(true)
+
+  const { act: act2, room: room2, ticket: ticket2, world: world2 } = board()
+  const held = ticket2({ assignees: [room2], waitingAssignees: [room2] })
+  act2(ai(room2), "ticket-start", {}, { record: held })
+  const nudge2 = (facts: Partial<StallFacts> = {}) =>
+    workroomGoOnNudgeFrom(CORE_CATALOG, sourceOf(world2().records as Records), room2, {
+      alive: true,
+      pendingMessages: [],
+      askingPermission: false,
+      ...facts,
+    }).nudge
+  expect(nudge2()).toBe(false)
+  expect(nudge2({ talkedOn: { subject: A("ticket"), id: held } })).toBe(false)
 })
 
 // 待ち催促の郵便（送ったときの中身）を、郵便のレコードにする

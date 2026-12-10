@@ -218,6 +218,29 @@ test("紙のページは、文字が全部は出ない物（キャプション�
   expect(red.truncated).toEqual([])
 })
 
+test("紙のページは重なった物（overlaps）も答え、物を指したとき（within）は、その物か、その物にかぶる物の組だけを残す。重なりの無いページは空の並び", () => {
+  const SHAPE = "@matomezu/shape:shape-rounded"
+  const shape = (id: string, x: number) => ({ id, item: SHAPE, x, y: 100, w: 80, h: 40, props: {} })
+  const page = testPage(FLOWCHART, "q", {
+    title: "q",
+    items: [
+      shape("a", 0),
+      shape("m", 200),
+      shape("b", 400),
+      { id: "l", item: "@matomezu/line:connector-line", from: "a", to: "b", props: { route: "straight" } },
+    ],
+  } as never)
+  const crossing = { id: "l", over: "m", at: { x: 200, y: 120, w: 80, h: 0 } }
+  const look = (within: string[] | undefined) =>
+    JSON.parse(engine.matomezuAiPageLook(JSON.stringify(page), "", within ? JSON.stringify(within) : "")).overlaps
+  expect(look(undefined)).toEqual([crossing])
+  expect(look(["m"])).toEqual([crossing])
+  expect(look(["l"])).toEqual([crossing])
+  expect(look(["a"])).toEqual([])
+  const apart = testPage(FLOWCHART, "r", { title: "r", items: [shape("a", 0)] } as never)
+  expect(JSON.parse(engine.matomezuAiPageLook(JSON.stringify(apart), "", "")).overlaps).toEqual([])
+})
+
 test("木のページは、キャプションが … で切れた節（最大で固定）と、節と線の描いた色（色を持つ節だけ形ごとに）を答える", () => {
   const long = "とても長いキャプションで十字を超えてしまう"
   const page = testPage(TREE, "t", {

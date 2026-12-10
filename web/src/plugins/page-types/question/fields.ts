@@ -4,7 +4,7 @@
 // 目に見える物の話は図（scrap）で見せさせ、図で見せられない長い説明は、ワーカーブックのほかのページに書かせ、そのページを説明のページ detail で指す（問いの文の下に、そのページを開くリンクを出す）。
 // 字数の上限（問いの文・問いの名前・選択肢の説明）は、AI が書くときに受ける形だけに付け、ページのデータの形には付けない（上限より長い問いの文を持つページも読める）。字数は字（コードポイント）で数える
 import { z } from "zod"
-import { type CoreCatalog, idRef } from "../../../plugin-api"
+import { idRef } from "../../../plugin-api"
 import {
   type PageFieldsWay,
   pageFieldsWay,
@@ -12,7 +12,6 @@ import {
   TOUR_SPOTS_AI_DESCRIPTION,
   type TourSpot,
   TourSpotsSchema,
-  tourSpotsArgs,
   tourSpotsRefused,
 } from "../../base"
 
@@ -179,12 +178,11 @@ export const NEW_CALLOUTS = z
 // ツアー: 問いの下のボタンから利用者が見る、ツアースポットの並び（AI が問いの見どころを順に指す）
 export const TOUR = TourSpotsSchema
 export const TOUR_DESCRIPTION = `A tour the user can take from a button under the question, pointing at what the question is about one spot at a time (such as the places in a book a change touches). ${TOUR_SPOTS_AI_DESCRIPTION}`
-// ツアーを受ける形（機能台帳に無いランドマークを指せば断る）
-const tourInput = (catalog: CoreCatalog) =>
-  tourSpotsArgs(catalog).superRefine((spots, ctx) => {
-    const refused = tourSpotsRefused(catalog, spots)
-    if (refused !== SPOTS_FIT) ctx.addIssue({ code: "custom", message: refused })
-  })
+// ツアーを受ける形（物をページを言わずに指せば断る。機能台帳に無いランドマークは、列挙の印で perform が断る）
+const TOUR_INPUT = TOUR.superRefine((spots, ctx) => {
+  const refused = tourSpotsRefused(spots)
+  if (refused !== SPOTS_FIT) ctx.addIssue({ code: "custom", message: refused })
+})
 
 const OPTION = z.strictObject({ ...OPTION_SHAPE, id: z.string().min(1) })
 
@@ -266,24 +264,21 @@ const write = (
 
 export const pageFieldsInput: { add: PageFieldsWay; update: PageFieldsWay } = {
   add: pageFieldsWay({
-    args: (catalog: CoreCatalog) =>
+    args: () =>
       z.strictObject({
         question: QUESTION_TEXT_INPUT,
         choices: NEW_CHOICES.optional(),
         snippets: NEW_SNIPPETS.optional(),
         callouts: NEW_CALLOUTS.optional(),
         detail: DETAIL_INPUT.optional(),
-        tour: tourInput(catalog).describe(TOUR_DESCRIPTION).optional(),
+        tour: TOUR_INPUT.describe(TOUR_DESCRIPTION).optional(),
       }),
     write: (page, input, makeId) => write(page, input, makeId),
   }),
   update: pageFieldsWay({
-    args: (catalog: CoreCatalog) =>
+    args: () =>
       z.strictObject({
-        tour: tourInput(catalog)
-          .nullable()
-          .describe(`${TOUR_DESCRIPTION} Replaces the tour; null removes it`)
-          .optional(),
+        tour: TOUR_INPUT.nullable().describe(`${TOUR_DESCRIPTION} Replaces the tour; null removes it`).optional(),
         question: QUESTION_TEXT_INPUT.optional(),
         choices: NEW_CHOICES.nullable()
           .describe(

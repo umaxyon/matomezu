@@ -1,7 +1,7 @@
 // ページの線を描く形（items/line/drawn.ts の drawLines）
 import { expect, test } from "bun:test"
 import type { Point } from "../../../../web/src/core/geom"
-import { drawLines, newLineCache } from "../../../../web/src/plugins/items/line/drawn"
+import { drawLines, linesDrawnPaths, newLineCache } from "../../../../web/src/plugins/items/line/drawn"
 import type { PlacedLine } from "../../../../web/src/plugins/items/line/placed"
 
 const rects = new Map([
@@ -106,4 +106,20 @@ test("道筋の覚え: 入力（両端の形・道筋に関わるほかの形・
   const added = [...lines, line("l3", "b", "c")]
   expect(drawLines(added, bMoved, true, { cache })).toEqual(drawLines(added, bMoved, true))
   expect(drawLines(added, bMoved, true, { cache })).toEqual(drawLines(added, bMoved, true))
+})
+
+test("描いた通り道（drawnPathsOf）は drawLines と同じ点の並びで、キャプションの札は枠の真ん中にそろえた字の大きさの四角", () => {
+  const lines = [line("l1", "a", "b", { caption: "名前" }), line("l2", "a", "c")]
+  const drawn = drawLines(lines, rects, true)
+  const paths = linesDrawnPaths(lines, rects, true)
+  expect(paths.map(p => p.points)).toEqual(drawn.map(d => d.points))
+  expect(paths[1]!.parts).toEqual([])
+  const box = drawn[0]!.caption!.box
+  const [label] = paths[0]!.parts
+  expect(label!.part).toBe("caption")
+  // 字 2 つ（11px）と左右の余白 5px、1 行（11 × 1.35）と上下の余白 1px
+  expect(label!.rect.w).toBe(32)
+  expect(label!.rect.h).toBeCloseTo(16.85)
+  expect(label!.rect.x + label!.rect.w / 2).toBeCloseTo(box.x + box.w / 2)
+  expect(label!.rect.y + label!.rect.h / 2).toBeCloseTo(box.y + box.h / 2)
 })

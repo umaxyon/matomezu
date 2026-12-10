@@ -111,6 +111,7 @@ export function followChanges(
         workroom: m.workroom,
         text: m.text,
         ...(m.briefing ? { briefing: m.briefing } : {}),
+        ...(m.request ? { request: m.request } : {}),
         plugin,
       })),
     )

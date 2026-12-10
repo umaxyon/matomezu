@@ -6,7 +6,6 @@ export {
   TOUR_SPOTS_AI_DESCRIPTION,
   type TourSpot,
   TourSpotsSchema,
-  tourSpotsArgs,
   tourSpotsRefused,
 } from "./spot"
 export { TOUR_RUN, type TourEndActionId, type TourEndArgs, TourEndArgsSchema } from "./state"

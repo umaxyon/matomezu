@@ -87,7 +87,7 @@ func TestTheAIReadsAPageOutsideBooks(t *testing.T) {
 	const head = `{"annotations":[` + waiting + `],` + where
 	const inBinder = `{"id":"c-n1b","annotation":"@matomezu/base:note","anchors":["s"],"props":{"workroom":"` + aiRoom + `","text":"y","bubble":true,"addedAt":"2026-11-02T00:00:00.000Z","removeOnRead":false},"page":"n1b","awaits":true,"workroom":"` + aiRoom + `"}`
 	for path, want := range map[string]string{
-		"/api/ai/pages/h1":           head + `"page":` + outsideH1 + `,"placed":[{"id":"a","x":40,"y":40,"w":64,"h":64}],"truncated":[],"version":2}`,
+		"/api/ai/pages/h1":           head + `"overlaps":[],"page":` + outsideH1 + `,"placed":[{"id":"a","x":40,"y":40,"w":64,"h":64}],"truncated":[],"version":2}`,
 		"/api/ai/pages/h1?outline=1": `{"annotations":[` + waiting + `],` + where + `"page":{`,
 		"/api/ai/pages/h1?item=a":    head + `"item":{"id":"a",`,
 		"/api/ai/pages/n1a":          `{"annotations":[],"entry":{"kind":"binder","id":"n1"},"folder":"n1","page":{"kind":"page","id":"n1a",`,

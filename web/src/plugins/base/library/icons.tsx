@@ -3,6 +3,7 @@
 import type { EntryKind } from "../../../core/entries"
 import { useUiCatalog } from "../../../ui/store-context"
 import { asBird } from "../birds"
+import { EXAMPLES_FOLDER } from "../examples/examples-folder"
 import { REDO_ICON, UNDO_ICON } from "../history/icons"
 import { kit } from "../kit"
 import { LockIcon } from "../lock/LockIcon"
@@ -57,6 +58,14 @@ export const iconOf = (kind: EntryKind) => ICONS[kind]
 
 export const LIBRARY_SYSTEM_FOLDER_ICONS = {
   [DOCUMENTS.id]: <DocumentsFolderIcon />,
+  [EXAMPLES_FOLDER.id]: (
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none">
+      <path d="M3 3h16v18H3z" fill="#925D43" />
+      <rect x="6" y="2" width="15" height="19" rx="1.4" fill="#E5BC8D" />
+      <circle cx="11" cy="8" r="2.7" fill="#9B644B" />
+      <path d="m11 17 4-7 4 7z" fill="#557E89" />
+    </svg>
+  ),
   [SCRAP_TRAY.id]: (
     <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none">
       <rect x="7" y="3" width="10" height="8" stroke="#975431" strokeWidth="1.8" strokeDasharray="3 1.5" />

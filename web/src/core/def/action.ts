@@ -374,7 +374,7 @@ export interface ActionDef<
   // AI に見せる引数の形を、機能台帳から組み立てる（設定の項目ごとの値の形・アイコンの一覧など。無ければ args）。受け付けるかは run が確かめる
   describeArgs?(catalog: CoreCatalog): z.ZodType
   // 引数の形が値で変わる所（選んだアイテムの項目・乗せたアクションの引数・ページのタイプの設定の項目とフィールドなど）の形を、引数の値 args（確かめる前の値）と機能台帳から組み立てる。
-  // 常駐が引数の中の id の入る所（idRef の印）を探すときだけ、args（describeArgs があればその形）に重ねて辿る。確かめにも AI に見せるのにも使わない
+  // 引数の中の印の所（idRef・enumRef）を探すときだけ、args（describeArgs があればその形）に重ねて辿る。形の確かめにも AI に見せるのにも使わない
   argsShapeFor?(args: unknown, catalog: CoreCatalog): z.ZodType
   // 許可スコープ（ブックが対象・ページが対象・書庫が対象・利用者の設定が対象のアクションは必ず書く。どの形かは target で決まる）。
   // ブックとページと書庫では、守るのは認可ステップが行った後に見る実際の変化（PermissionDef の keeps）
@@ -393,15 +393,30 @@ export const changesBookOnly = (def: Pick<ActionDef, "target" | "permissionScope
 export const takesBook = (def: Pick<ActionDef, "target" | "permissionScope" | "takesBook">): boolean =>
   changesBookOnly(def) || (def.target === "book" && def.takesBook === true)
 
-// アクション def の引数の値 args の、id の入る所（idRef の印）を辿る形: 引数の形（describeArgs があればその形）と、値で決まる形（argsShapeFor）と、
-// 許可スコープが名乗る引数の印を重ねた物。常駐が AI の送った id の先頭 8 文字を完全な id に直す所を決める（engine/id-refs.ts。乗せたアクションの引数の中も）
+// アクション def の引数の値 args の、印（idRef・enumRef）の所を辿る形: 引数の形（describeArgs があればその形）と、値で決まる形（argsShapeFor）と、
+// 許可スコープが名乗る引数の印を重ねた物。常駐が AI の送った id の先頭 8 文字を完全な id に直す所（engine/id-refs.ts。乗せたアクションの引数の中も）と、
+// perform が機能台帳に無い列挙の値を断る所（core/enum-ref.ts）を決める
 export function actionIdShape(
   def: Pick<ActionDef, "args" | "describeArgs" | "argsShapeFor" | "permissionScope">,
   args: unknown,
   catalog: CoreCatalog,
 ): z.ZodType {
   const more = [def.argsShapeFor?.(args, catalog), scopeIdArgsShape(def.permissionScope)]
-  return more.reduce<z.ZodType>((all, s) => (s ? z.intersection(all, s) : all), def.describeArgs?.(catalog) ?? def.args)
+  return more.reduce<z.ZodType>((all, s) => (s ? z.intersection(all, s) : all), describedArgs(def, catalog))
+}
+
+// アクション def の AI に見せる引数の形（describeArgs があればその形）。describeArgs は機能台帳だけで決まるので、機能台帳ごとに 1 回だけ組み立てる
+// （perform が引数を通すたびに列挙の印を辿るため。core/enum-ref.ts）
+const DESCRIBED = new WeakMap<CoreCatalog, WeakMap<object, z.ZodType>>()
+function describedArgs(def: Pick<ActionDef, "args" | "describeArgs">, catalog: CoreCatalog): z.ZodType {
+  if (!def.describeArgs) return def.args
+  const byDef = DESCRIBED.get(catalog) ?? new WeakMap<object, z.ZodType>()
+  DESCRIBED.set(catalog, byDef)
+  const known = byDef.get(def)
+  if (known) return known
+  const made = def.describeArgs(catalog)
+  byDef.set(def, made)
+  return made
 }
 
 // タイプに依らない付く先の書き方は、対象で決まる: ページが対象のアクションは pages、ほかは books（もう一方は型の誤り）

@@ -13,7 +13,7 @@ import { richText } from "../text/text-fields"
 import { ColorSchema } from "../utils/color"
 import { paintVars } from "./paint"
 import type { Picture } from "./picture"
-import { ART_LOOK, artSize, minWidth } from "./size"
+import { ART_LOOK, artSize, captionRect, minWidth } from "./size"
 
 export const ART_FILL = { id: kit.name("art-fill"), fallback: "fill" } as const
 // どのシェイプも共通のテーマキー（base が持つ。シェイプは名指して（borrowedTokens）自分の物と同じに --art-fill などで読む）
@@ -74,6 +74,11 @@ export function defineArt<
     captionWidth: () => minWidth(picture),
     captionHeight: s => artSize(picture, s.props.caption, s.w).h,
     stretch: "width",
+    // AI に見せる重なりが見る、キャプションの字の在る所
+    partRectsOf: (s, size) => {
+      const rect = captionRect(picture, s.props.caption, size)
+      return rect ? [{ part: "caption", rect }] : []
+    },
     dialogs: { add: add.id, edit: ART_EDIT_DIALOG.id },
     // AI に見せる描いた色（ビューの CSS と同じ変数。色を当てたときの上書きは paint.ts）
     aiPaint: {

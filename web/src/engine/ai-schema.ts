@@ -1,6 +1,8 @@
 // AI に見せる形（zod の形を書き出した JSON Schema）と、引数が形に合わないときの AI への文
 
 import { z } from "zod"
+import type { CoreCatalog } from "../core/core-catalog"
+import { ENUM_REF, enumValuesText } from "../core/enum-ref"
 import { ID_REF } from "../core/id-ref"
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
@@ -8,21 +10,27 @@ type Obj = { [key: string]: Json }
 
 const isObj = (v: Json | undefined): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v)
 
-// zod の形 schema を、AI に見せる JSON Schema にする: $schema の行は外し、何度も出る部分は、そのほうが短くなるなら $defs に 1 回だけ書いて $ref で指す
-export function aiSchema(schema: z.ZodType): Obj {
+// zod の形 schema を、AI に見せる JSON Schema にする: $schema の行は外し、印（core/id-ref.ts・core/enum-ref.ts）を AI に見せる形にし、
+// 何度も出る部分は、そのほうが短くなるなら $defs に 1 回だけ書いて $ref で指す
+export function aiSchema(schema: z.ZodType, catalog: Pick<CoreCatalog, "enumValues" | "enums">): Obj {
   const { $schema: _, ...out } = z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }) as Obj
-  return shared(withoutIdRefs(out) as Obj)
+  return shared(shownMarks(out, catalog) as Obj)
 }
 
-// id の入る所の印（core/id-ref.ts。meta なので JSON Schema に出る）を外した形（AI に見せる形は、印の有る無しで変えない）
-function withoutIdRefs(v: Json): Json {
-  if (Array.isArray(v)) return v.map(withoutIdRefs)
+// 印（meta なので JSON Schema に出る）を AI に見せる形にした物: id の入る所の印は外し（AI に見せる形は、その印の有る無しで変えない）、
+// 列挙の印は外して、説明に機能台帳の値の id と aiDescription を並べる
+function shownMarks(v: Json, catalog: Pick<CoreCatalog, "enumValues" | "enums">): Json {
+  if (Array.isArray(v)) return v.map(x => shownMarks(x, catalog))
   if (!isObj(v)) return v
-  return Object.fromEntries(
+  const out = Object.fromEntries(
     Object.entries(v)
-      .filter(([k, x]) => !(k === ID_REF && x === true))
-      .map(([k, x]) => [k, withoutIdRefs(x)]),
+      .filter(([k, x]) => !(k === ID_REF && x === true) && k !== ENUM_REF)
+      .map(([k, x]) => [k, shownMarks(x, catalog)]),
   )
+  const mark = v[ENUM_REF]
+  if (typeof mark !== "string") return out
+  const values = enumValuesText(catalog, mark)
+  return { ...out, description: typeof out.description === "string" ? `${out.description}\n${values}` : values }
 }
 
 // 同じ部分（大きい物から）を $defs に移す。名前は、その部分が出るプロパティの名前（id ならその名前の部分）から付ける
