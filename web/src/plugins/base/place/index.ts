@@ -36,7 +36,7 @@ export {
   slideOffsetOf,
 } from "./grow"
 export { itemPropsArgsShape, placedItemsShapes, shapePropsArgsShape } from "./id-shapes"
-export type { GrowFrom } from "./items"
+export type { DrawnPath, GrowFrom, PartRect } from "./items"
 export {
   adaptPage,
   CANNOT_PLACE,
@@ -55,6 +55,7 @@ export {
   tidyPage,
   unpinPage,
 } from "./items"
+export { endOwners, passes, segmentThroughRect } from "./passes"
 export type { PortArea, Ports, Stretch } from "./placed"
 export {
   allRectsOf,

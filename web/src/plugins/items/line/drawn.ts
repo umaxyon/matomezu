@@ -2,8 +2,8 @@
 // 2 つの形を結ぶ線は道筋の計算（route.ts。ほかの形は、道筋に関わりうるものだけを避ける）、自分に戻る線は形の角の輪（selfloop.ts）。
 // 自分に戻る線は、ほかの線を描いたあとに、ほかの形とほかの線を避ける角に描く（同じ形の 2 本目からは、同じ角で輪を大きくする）
 import type { ConnectorData, Point } from "../../../plugin-api"
-import type { MinimapMark, PortArea } from "../../base"
-import { captionBox } from "./caption"
+import { type DrawnPath, endOwners, type PortArea } from "../../base"
+import { captionBox, captionLabel } from "./caption"
 import { type Head, headDraw } from "./heads"
 import { BEND_MARGIN, type PlacedLine } from "./placed"
 import { fewestRoute, type Route, route } from "./route"
@@ -69,18 +69,13 @@ function painted(points: Point[], start: Head | undefined, end: Head | undefined
   }
 }
 
-// 形 ids と、その先祖の id（つながる範囲の ancestors）
-function ownersOf(ids: readonly string[], rects: ReadonlyMap<string, PortArea>): Set<string> {
-  return new Set(ids.flatMap(id => [id, ...(rects.get(id)?.ancestors ?? [])]))
-}
-
 // 2 つの形を結ぶ線の道筋を決める入力（ほかの形は、道筋に関わりうるものだけ）。rects は形のつながる範囲（辺の真ん中だけにつなぐ形は、端を頂点に限る）。
 // 両端の形の四角が無い線と、自分に戻る線は null
 export function routeInputOf(l: PlacedLine, rects: ReadonlyMap<string, PortArea>, elbow: boolean): RouteInput | null {
   const a = rects.get(l.from)
   const b = rects.get(l.to)
   if (!a || !b || l.from === l.to) return null
-  const own = ownersOf([l.from, l.to], rects)
+  const own = endOwners([l.from, l.to], rects)
   const input = {
     a,
     b,
@@ -124,7 +119,7 @@ export function drawLines(
 ): DrawnLine[] {
   const geos = new Map<string, Geometry>()
   const others = (ids: readonly string[]) => {
-    const own = ownersOf(ids, rects)
+    const own = endOwners(ids, rects)
     return [...rects].filter(([id]) => !own.has(id)).map(([, r]) => r)
   }
   // 辺の真ん中だけにつなぐ形から出る線の頂点（spread.ts）
@@ -240,11 +235,15 @@ export function linesBelongingPoints(
   return drawLines(handled, rects, elbow).flatMap(d => d.points.slice(1, -1))
 }
 
-// ページの線のミニマップの絵: 線ごとの点の並びの折れ線（端の形とキャプションは描かない）。引数は linesBounds と同じ
-export function linesMinimap(
+// ページの線を描いた通り道（base の drawnPathsOf）: 線ごとの点の並びと、キャプションの札そのものの四角（caption.ts の captionLabel）。引数は linesBounds と同じ
+export function linesDrawnPaths(
   lines: readonly ConnectorData[],
   rects: ReadonlyMap<string, PortArea>,
   elbow: boolean,
-): MinimapMark[] {
-  return drawLines(lines as readonly PlacedLine[], rects, elbow).map(d => ({ kind: "polyline", points: d.points }))
+): DrawnPath[] {
+  return drawLines(lines as readonly PlacedLine[], rects, elbow).map(d => ({
+    id: d.id,
+    points: d.points,
+    parts: d.caption ? [{ part: "caption", rect: captionLabel(d.caption.text, d.caption.box) }] : [],
+  }))
 }

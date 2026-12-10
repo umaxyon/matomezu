@@ -8,6 +8,7 @@ import type { Rect, Size } from "../../../plugin-api"
 import {
   bodyText,
   ColorSchema,
+  enumRef,
   type MinimapMark,
   NOT_TRUNCATED,
   OUTLINE_RULES,
@@ -25,6 +26,7 @@ import {
   BLOCK_ARROW_SIZE,
 } from "./block-arrow"
 import { kit } from "./kit"
+import { CORNERS, DENSITIES, PATTERN, PATTERN_DOTS } from "./pattern"
 import { fractionIn, movedPoint, pointsOnPaper } from "./rect"
 import {
   DEFAULT_FONT_SIZE,
@@ -213,6 +215,11 @@ export const StraightLineProps = z.strictObject({
 
 // 線・文字・枠の色の「なし」（テーマの文字の色）。描くときも、色を選ぶ見本の「なし」も、これを使う。プラグインのテーマキー
 export const SLIDE_INK = { id: kit.name("slide-ink"), fallback: "text" } as const
+// 模様の既定の色（淡いテーマの色。上に重ねた字を邪魔しない）
+export const SLIDE_PATTERN_INK = {
+  id: kit.name("slide-pattern"),
+  value: { light: "#c5d3ea", dark: "#34425a" },
+} as const
 
 // 枠の中の点（0 から 1 の割合）
 export type FractionPoint = z.output<typeof PointSchema>
@@ -361,6 +368,38 @@ export const RECTANGLE = kit.defineShape({
   minimap: (_, r): MinimapMark[] => [{ kind: "rect", x: r.x, y: r.y, w: r.w, h: r.h }],
 })
 
+// 模様の項目: 模様（列挙 pattern の値）・色・密度・起点の隅
+export const PatternProps = z.strictObject({
+  pattern: enumRef(PATTERN.id).optional().describe(`The pattern. Without it, ${PATTERN_DOTS.id}`),
+  color: ColorSchema.optional().describe("Pattern color (a palette name or #rrggbb). Without it, a pale theme color"),
+  density: z
+    .enum(DENSITIES)
+    .optional()
+    .describe("How close the marks of the pattern are. Without it, normal. Not for solid or gradient patterns"),
+  corner: z
+    .enum(CORNERS)
+    .optional()
+    .describe(
+      "The corner the pattern starts from (the center of arcs, the colored corner of a gradient, where tiles line up from). Without it, bottom-right. Not for solid patterns",
+    ),
+  ...FRAME,
+})
+
+// 模様: 枠の中を、選んだ模様で埋める。字は持たない。線と塗りだけを描き、模様の間は透ける
+export const PATTERN_SHAPE = kit.defineShape({
+  id: "slide-pattern",
+  kind: "shape",
+  version: 1,
+  title: "Pattern",
+  capabilities: DRAWING_CAPABILITIES,
+  toolbox: true,
+  props: PatternProps,
+  tokens: [SLIDE_PATTERN_INK],
+  size: { w: 240, h: 160 },
+  min: MIN,
+  minimap: (_, r): MinimapMark[] => [{ kind: "rect", x: r.x, y: r.y, w: r.w, h: r.h }],
+})
+
 // 矢印: 枠は矢印全体（幅＝長さ、高さ＝矢じりの幅）。長さを書かずに置けば字に合わせる。線とはつながらない
 export const BLOCK_ARROW = kit.defineShape({
   id: "slide-block-arrow",
@@ -389,7 +428,16 @@ export const BLOCK_ARROW = kit.defineShape({
   },
 })
 
-export const SLIDE_ITEMS = [TEXT_FRAME, CALLOUT, FREE_LINE, STRAIGHT_LINE, ELLIPSE, RECTANGLE, BLOCK_ARROW] as const
+export const SLIDE_ITEMS = [
+  TEXT_FRAME,
+  CALLOUT,
+  FREE_LINE,
+  STRAIGHT_LINE,
+  ELLIPSE,
+  RECTANGLE,
+  BLOCK_ARROW,
+  PATTERN_SHAPE,
+] as const
 
 // 線の点と項目の変換の表: 直線は両端（from・to）、自由な線はすべての点（points）。線でないアイテムは行が無い
 interface LinePointRule {

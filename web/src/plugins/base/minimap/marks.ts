@@ -1,5 +1,5 @@
 // ミニマップに描くページの絵（紙の座標）: ページのタイプのプレゼンテーションの minimap が決める（無ければ何も描かない）。
-// 置いたアイテムで描くプレゼンテーション（紙など）は itemMinimapMarks を使う: 形は定義の minimap（無ければ置いた四角）、つなぐものは種類ごとに定義の minimap（無ければ描かない）。
+// 置いたアイテムで描くプレゼンテーション（紙など）は itemMinimapMarks を使う: 形は定義の minimap（無ければ置いた四角）、つなぐものは種類ごとに定義の drawnPathsOf の通り道の折れ線（無ければ描かない）。
 // つなぐものを先に（下に）、形をあとに（上に）並べる。機能台帳に無い形は、置いた四角。
 // つなぐものは、紙が描いた絵（drawn.tsx）があればそれを使う。紙を置かないプレゼンテーションは、ビューが置いた絵（drawn.tsx）を返してよい
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
@@ -9,7 +9,7 @@ import type { Point, Rect } from "../../../core/geom"
 import { byConnector, type ItemPage, shapesOf, slideOf } from "../../../core/placed"
 import { type SettingReader, settingsAt } from "../book-settings"
 import { type GrowSides, growOf, type NO_GROW } from "../place/grow"
-import { NO_SHAPE_DEF, NO_SIZE, type PortArea, portAreasOf, rectsOf, shapeDefOf } from "../place/placed"
+import { NO_SHAPE_DEF, NO_SIZE, portAreasOf, rectsOf, shapeDefOf } from "../place/placed"
 import { slideScaleOf } from "../place/slide-scale"
 
 // ミニマップに描く簡単な絵 1 つ（紙の座標）。色と線の太さはミニマップが決める。
@@ -29,10 +29,6 @@ declare module "../../../core/catalog" {
   interface ShapeItemExtras<D extends ShapeData = ShapeData> {
     // ミニマップに描く絵（rect は置いた形の四角。紙の座標）。無ければ、その四角を描く
     minimap?(item: D, rect: Rect): readonly MinimapMark[]
-  }
-  interface ConnectorItemExtras<D extends ConnectorData = ConnectorData> {
-    // ミニマップに描く、つなぐもの全部の絵（紙の座標）。引数は bounds と同じ。無ければ描かない
-    minimap?(lines: readonly D[], areas: ReadonlyMap<string, PortArea>, setting: SettingReader): readonly MinimapMark[]
   }
 }
 
@@ -74,7 +70,9 @@ export function itemMinimapMarks(catalog: CoreCatalog, page: ItemPage, { setting
       marks.push(...shown)
       continue
     }
-    if (def.minimap) marks.push(...def.minimap(list as ConnectorData[], areas, setting))
+    // つなぐものは、描いた通り道の折れ線（文字の所は描かない。base の drawnPathsOf。無ければ描かない）
+    const paths = def.drawnPathsOf?.(list as ConnectorData[], areas, setting) ?? []
+    marks.push(...paths.map((p): MinimapMark => ({ kind: "polyline", points: p.points })))
   }
   for (const s of shapesOf(page)) {
     const r = rects.get(s.id)
