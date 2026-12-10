@@ -52,6 +52,19 @@ export const PROP_NAMES_CHECK: CatalogCheckDef = catalog =>
 // 大きさが変わるときに保つ所。start は左（上）、center は真ん中
 export type GrowFrom = "start" | "center"
 
+// 形やつなぐものの中の、名前の付いた四角（名前は検索単位の名前。キャプションなら "caption"）
+export interface PartRect {
+  part: string
+  rect: Rect
+}
+
+// 描いたつなぐもの 1 つ: id と、通り道の点の並びと、文字の在る所の四角（紙の座標）
+export interface DrawnPath {
+  id: string
+  points: readonly Point[]
+  parts: readonly PartRect[]
+}
+
 // 置く・広げる・並べ直すときに base が読む、定義オブジェクトのメソッド（定義オブジェクトの拡張ポイントに書き足す）
 // 置いた形のデータ D の項目の名前（データの型が決まっていなければ、どの名前でも）
 type PropName<D extends ShapeData> = unknown extends D["props"] ? string : keyof D["props"] & string
@@ -74,6 +87,9 @@ declare module "../../../core/catalog" {
     // 形をそのブックに合わせた形（並べ直すアクションが adaptPage でかける）。option はタイプがこのアイテムに渡す指定（items.options）、
     // setting はそのページで効いている設定の値。合わせることが無ければそのまま返す
     adapt?(item: D, option: unknown, setting: SettingReader): D
+    // 大きさ size で描いた形 item の中で、文字の在る所の四角（形の左上からの位置。名前は検索単位の名前。ビューと同じ計算で）。
+    // AI に見せる重なりが、ほかの物とかぶった所をその名前で答えるのに使う（無ければ形の四角だけで見る）
+    partRectsOf?(item: D, size: Size): readonly PartRect[]
   }
   interface ConnectorItemExtras<D extends ConnectorData = ConnectorData> {
     // 形を並べ直したとき（整列など）のつなぐもの: 前の並びに合わせて手で決めた形（端の固定など）を外す。無ければそのまま。
@@ -89,6 +105,13 @@ declare module "../../../core/catalog" {
     // 利用者が手で決めた所を表す点で、線では、手で直した区間の折れ目がこれに当たる（手で直していない線は返さない）。両端は形が持つので入れない
     // （print-preview/filled.ts）。引数は bounds と同じ。無ければ、つなぐものはどの印刷区画にも載らない（形の印刷区画だけで決まる）
     printBelongingPoints?(lines: readonly D[], areas: ReadonlyMap<string, PortArea>, setting: SettingReader): Point[]
+    // 描いたつなぐもの 1 つずつの、通り道の点の並びと、文字の在る所の四角（紙の座標。名前は検索単位の名前）。引数は bounds と同じ。
+    // 描くときにだけある状態（前に描いた辺など）は使わない。ミニマップの絵と、AI に見せる重なりが使う。描かないつなぐものは入れない
+    drawnPathsOf?(
+      lines: readonly D[],
+      areas: ReadonlyMap<string, PortArea>,
+      setting: SettingReader,
+    ): readonly DrawnPath[]
   }
   interface PageTypeExtras {
     // 中身（キャプション）で形の大きさが変わるときに、横と縦で保つ所。setting はそのページで効いている設定の値（設定で変えてよい）。

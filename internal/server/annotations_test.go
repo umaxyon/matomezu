@@ -134,7 +134,7 @@ func TestAIReadsAnnotations(t *testing.T) {
 		t.Fatalf("read_folder = %s", got)
 	}
 	if _, got := send(t, "GET", s.URL+"/api/ai/pages/p1", "", ai); !strings.HasPrefix(got, `{"annotations":[`+waiting+`],"colors":{`) ||
-		!strings.Contains(got, `,"entry":{"kind":"book","id":"b1"},"folder":"b1","page":{"kind":"page","id":"p1"`) {
+		!strings.Contains(got, `,"entry":{"kind":"book","id":"b1"},"folder":"b1","overlaps":[],"page":{"kind":"page","id":"p1"`) {
 		t.Fatalf("read_page = %s", got)
 	}
 	// 形の描いた位置と大きさ（placed）と、文字が全部は出ない物（truncated）も添える
