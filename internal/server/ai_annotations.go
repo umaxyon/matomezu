@@ -268,9 +268,9 @@ func bookIDOf(entry stageEntry) string {
 	return ""
 }
 
-// aiPage は、1 ページ（{"entry", "folder", "page", "version", "annotations"} と、答えるなら placed・truncated・colors。entry はそのページのステージエントリ（そのページを持っているブックか、ブックの外のページならそのページ、ブックの外のバインダの中ならそのバインダ）、
+// aiPage は、1 ページ（{"entry", "folder", "page", "version", "annotations"} と、答えるなら placed・truncated・overlaps・colors。entry はそのページのステージエントリ（そのページを持っているブックか、ブックの外のページならそのページ、ブックの外のバインダの中ならそのバインダ）、
 // folder はそのページが入っているフォルダ（ブックの直下ならブック、バインダの中ならバインダ、ブックの外のページなら書庫のフォルダ）の id、version はそのページの版、annotations はそのページの物に立つもの、
-// placed はそのページの形の描いた位置と大きさ、truncated は文字が全部は出ない物、colors は描いた色。どれもプレゼンテーションが答えなければ無い。目次（outline）では 3 つとも無い）
+// placed はそのページの形の描いた位置と大きさ、truncated は文字が全部は出ない物、overlaps は重なった物、colors は描いた色。どれもプレゼンテーションが答えなければ無い。目次（outline）では 4 つとも無い）
 func (o Options) aiPage(w http.ResponseWriter, r *http.Request) {
 	want := r.PathValue("page")
 	entry, page := o.Hub.AIPageOf(want)
