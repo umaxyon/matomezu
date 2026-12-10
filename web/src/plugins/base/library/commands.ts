@@ -69,12 +69,13 @@ import {
   LIBRARY_COLUMNS,
   LIBRARY_FOLDER,
   LIBRARY_FOUND_PICKED,
+  LIBRARY_LISTED,
   LIBRARY_PICKED,
   LIBRARY_QUERY,
   LIBRARY_UNFOLDED,
 } from "./state"
 import { systemFolderIdOf } from "./system-folders"
-import { arrivedAt, openedFolderOf, type TreeRow, treeCurrentOf, treeRowsOf } from "./tree"
+import { arrivedAt, openedFolderOf, shownFolderOf, type TreeRow, treeCurrentOf, treeRowsOf } from "./tree"
 import { createdIn, isDeskRow, realOf } from "./workdesk-rows"
 
 // 作る物を問うときの名前（名前は問いに渡らない。行う前は許可スコープから出した所で問い、run を呼ばない。作るブックは空のブックで問う。定義と機能台帳の「認可ステップ」）
@@ -142,6 +143,23 @@ const shownIn = (ctx: ScreenCommandContext): LibraryShown =>
 
 const openedIn = (ctx: ScreenCommandContext): string =>
   openedFolderOf(ctx.folders, ctx.pluginState(LIBRARY_FOLDER), shownIn(ctx))
+
+// 呼ばれた場所の書庫の画面で、中身の一覧に出しているフォルダ（映す行の一覧を出したままなら、そのシステムフォルダ）
+function contentsIn(ctx: ScreenCommandContext): string {
+  const listed = ctx.pluginState(LIBRARY_LISTED)
+  return shownFolderOf(
+    ctx.folders,
+    ctx.pluginState(LIBRARY_FOLDER),
+    listed === NO_STATE ? undefined : listed,
+    shownIn(ctx),
+  )
+}
+
+// 検索と、映す行の一覧を出したままにするのをやめる（中身の一覧に、開いているフォルダの中身を出す）
+function stopListing(ctx: ScreenCommandContext, a: CommandActions): void {
+  if (ctx.pluginState(LIBRARY_QUERY) !== NO_STATE) a.resetPluginState(LIBRARY_QUERY)
+  if (ctx.pluginState(LIBRARY_LISTED) !== NO_STATE) a.resetPluginState(LIBRARY_LISTED)
+}
 
 // 呼ばれた場所の書庫の画面で選んでいる行の id（選んでいなければ undefined）
 function pickedIn(ctx: ScreenCommandContext): string | undefined {
@@ -359,7 +377,7 @@ export const LIBRARY_ENTRY_OPEN = kit.defineScreenCommand({
     if (row) {
       if (row.def.open !== undefined) return runShownRowCommand(ctx, a, row.def.open, row.id)
       goTo(ctx, a, { id: row.id, holder: row.folder, holds: false })
-      if (ctx.pluginState(LIBRARY_QUERY) !== NO_STATE) a.resetPluginState(LIBRARY_QUERY)
+      stopListing(ctx, a)
       return
     }
     const away = awayRowAt(ctx, named)
@@ -749,7 +767,7 @@ function goTo(
   if (next.folder !== openedIn(ctx)) a.updatePluginState(LIBRARY_FOLDER, () => next.folder)
   a.updatePluginState(LIBRARY_PICKED, () => (next.picked === undefined ? NO_STATE : next.picked))
   if (next.unfolded !== now) a.updatePluginState(LIBRARY_UNFOLDED, () => next.unfolded)
-  if (row.holds && ctx.pluginState(LIBRARY_QUERY) !== NO_STATE) a.resetPluginState(LIBRARY_QUERY)
+  if (row.holds) stopListing(ctx, a)
 }
 
 // 呼ばれた場所の書庫の画面のツリー: 出ている行 rows と、今いる行の位置 i（出ていなければ -1）と、中を出しているフォルダ unfolded
@@ -818,7 +836,7 @@ export const LIBRARY_PICK_MOVE = kit.defineScreenCommand({
   readsSubjects: libraryShownReadsOf,
   title: "Pick the neighbour",
   run: (ctx, a, { to }: { to: PickTo }) => {
-    const ids = contentIdsOf(ctx.folders, unreadableItemsIn(ctx), openedIn(ctx), shownIn(ctx))
+    const ids = contentIdsOf(ctx.folders, unreadableItemsIn(ctx), contentsIn(ctx), shownIn(ctx))
     const picked = pickedIn(ctx)
     const i = picked === undefined ? -1 : ids.indexOf(picked)
     const next = i < 0 ? ids[0] : ids[pickedAfter(to, i, ids.length, ctx.pluginState(LIBRARY_COLUMNS))]

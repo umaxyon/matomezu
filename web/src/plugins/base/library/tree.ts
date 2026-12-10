@@ -38,6 +38,18 @@ export const openedFolderOf = (folders: Folders, folder: string, shown: LibraryS
             ? (deskRowOfReal(shown.desks, folders, folder) ?? folder)
             : folder
 
+// 中身の一覧に出すフォルダ: 映す行の一覧を出したままにしているシステムフォルダ listed（LIBRARY_LISTED。開けなくなっていれば出さない）か、開いているフォルダ
+export function shownFolderOf(
+  folders: Folders,
+  folder: string,
+  listed: string | undefined,
+  shown: LibraryShown,
+): string {
+  return listed !== undefined && openedFolderOf(folders, listed, shown) === listed
+    ? listed
+    : openedFolderOf(folders, folder, shown)
+}
+
 // 開いているフォルダ opened の鳥レンジ表示対象（鳥の道具で囲んだ所の）: 作業机の下の行は実の物（書庫に無い作業机の行は folder）
 export function openedShownOf(folders: Folders, opened: string, desks: LibraryShown["desks"]): Shown {
   const id = realOf(desks, folders, opened)

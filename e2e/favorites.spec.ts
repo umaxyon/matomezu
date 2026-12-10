@@ -19,7 +19,7 @@ async function openFavorites(page: Page) {
   await expect(favorites(page)).toBeVisible()
 }
 
-test("書庫の行の右クリックで「お気に入りに入れる」と、お気に入りのフォルダの一覧に出て、2 回押すと元のブックを開く。★ を押すと外れる", async ({
+test("書庫の行の右クリックで「お気に入りに入れる」と、お気に入りのフォルダの一覧に出て、2 回押す・Enter で元のブックを開く。★ を押すと外れる", async ({
   page,
 }) => {
   await page.goto("/")
@@ -36,6 +36,15 @@ test("書庫の行の右クリックで「お気に入りに入れる」と、�
   await favorites(page)
     .getByRole("button", { name: /残課題/ })
     .dblclick()
+  await expect(favorites(page)).toHaveCount(0)
+  await expect(stageNames(page)).toHaveText([/残課題/])
+  // 1 回押すとフォルダの木でその物へ移り、一覧は出したまま。Enter で開く
+  await openFavorites(page)
+  await favorites(page)
+    .getByRole("button", { name: /残課題/ })
+    .click()
+  await expect(favorites(page)).toBeVisible()
+  await page.keyboard.press("Enter")
   await expect(favorites(page)).toHaveCount(0)
   await expect(stageNames(page)).toHaveText([/残課題/])
   // ★ で外すと、一覧から消える

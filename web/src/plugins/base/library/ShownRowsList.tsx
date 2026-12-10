@@ -2,12 +2,11 @@
 // 書庫のエントリを指す行は、その物の名前・絵・置き場所で描き、押すとツリーでその物へ移り（ゴミ箱の中の物も）、2 回押す・Enter で開く。
 // 行の右に置く物は、持ち主が end で渡す。押す・開く・右クリックの扱いは、ビューを置いた書庫の画面のもの（LIBRARY_ROW_HANDLERS）
 import { createContext, type MouseEvent, type ReactNode, useContext, useState } from "react"
-import { UNREADABLE_ID } from "../../../core/folders"
 import { FoundRowList } from "./FoundRowList"
 import { useLibraryRows, useNameOf } from "./hooks"
 import type { LibraryRow } from "./library-rows"
 import type { FoundRow } from "./search"
-import { type ShownListRow, shownListRowsOf } from "./shown-list-rows"
+import { type Arrival, type ListedRow, type ShownListRow, shownListRowsOf } from "./shown-list-rows"
 import { tabStopOf } from "./tree"
 
 export type { ShownListRow } from "./shown-list-rows"
@@ -15,9 +14,9 @@ export type { ShownListRow } from "./shown-list-rows"
 // 書庫の画面が、中身の代わりに出すビューに渡す、行の扱い（ツリーで今いる行・ツリーでその行へ移る・開く・右クリックのメニュー）
 export interface LibraryRowHandlers {
   current: string
-  reveal(row: FoundRow): void
+  reveal(arrival: Arrival): void
   open(row: Pick<LibraryRow, "id">): void
-  menu(e: MouseEvent, row: FoundRow): void
+  menu(e: MouseEvent, row: FoundRow): void // フォルダの木でその行へ移り、その物の右クリックのメニューを出す
 }
 const NO_HANDLERS: LibraryRowHandlers = { current: "", reveal: () => {}, open: () => {}, menu: () => {} }
 export const LIBRARY_ROW_HANDLERS = createContext<LibraryRowHandlers>(NO_HANDLERS)
@@ -46,19 +45,16 @@ export function ShownRowsList({
       picked={picked}
       onPick={row => {
         setPicked(row.id)
-        // 書庫に無い物は、読めない物のフォルダへ移る
-        reveal(row.holder === UNREADABLE_ID ? { ...row, id: UNREADABLE_ID, kind: "folder" } : row)
+        reveal(row.arrival)
       }}
       onOpen={row => open(row)}
       placeOf={row => row.path.map(nameOf).join(" › ")}
       onMenu={(e, row) => {
         setPicked(row.id)
-        if (row.kind !== "shownRow") {
-          reveal(row)
-          menu(e, row)
-        } else e.preventDefault()
+        if (row.kind !== "shownRow") menu(e, row)
+        else e.preventDefault()
       }}
-      {...(end ? { end } : {})}
+      {...(end ? { end: (row: ListedRow) => end({ id: row.id, shownRow: row.shownRow }) } : {})}
     />
   )
 }
