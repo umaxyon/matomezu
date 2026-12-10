@@ -374,6 +374,7 @@ import {
   BACKGROUND_HIDE_CONTENT,
   BACKGROUND_PRINT_SET,
   BACKGROUND_TOGGLE,
+  BINDER_BACKGROUND_LAID,
   type CONTENT_HIDDEN,
   type PRINT_AREAS_HIDDEN,
   STAGE_CLOSE,
@@ -765,6 +766,7 @@ export {
   pageTextOf,
 } from "./search"
 export { NO_AVATAR } from "./settings"
+export { BINDER_BACKGROUND_LAID } from "./stage"
 export {
   type BranchFacts,
   type StallFacts,
@@ -965,6 +967,7 @@ export const BASE = defineBuiltin(
       PRINT_PREVIEW_BOOK_NAME,
       PRINT_PREVIEW_PAGE_NAME,
       BACKGROUND_PRINT,
+      BINDER_BACKGROUND_LAID,
     ],
     userSettings: [
       USER_NAME,
@@ -1280,6 +1283,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:page-paper-color": typeof PAGE_PAPER_COLOR
     "@matomezu/base:print-preview-flow": typeof PRINT_PREVIEW_FLOW
     "@matomezu/base:background-print": typeof BACKGROUND_PRINT
+    "@matomezu/base:binder-background-laid": typeof BINDER_BACKGROUND_LAID
     "@matomezu/base:print-preview-order": typeof PRINT_PREVIEW_ORDER
     "@matomezu/base:print-preview-sheet-numbers": typeof PRINT_PREVIEW_SHEET_NUMBERS
     "@matomezu/base:print-preview-book-name": typeof PRINT_PREVIEW_BOOK_NAME

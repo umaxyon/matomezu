@@ -42,7 +42,7 @@ export function unreadableOwners(
     if (misfits.length > 0) return new Set(misfits)
   }
   const owners = new Set<string>()
-  for (const e of listOf(row.lineup)) {
+  for (const e of [...listOf(row.lineup), ...(row.background === undefined ? [] : [row.background])]) {
     const id = isRow(e) ? e.id : undefined
     const page = typeof id === "string" ? pageRow(id) : undefined
     if (!isRow(page)) continue

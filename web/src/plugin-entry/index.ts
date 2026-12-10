@@ -130,6 +130,7 @@ export {
   askedPages,
   askedStateOf,
   BACKGROUND_PRINT,
+  BINDER_BACKGROUND_LAID,
   BLOCK_RULE,
   type Block,
   type BlockLines,

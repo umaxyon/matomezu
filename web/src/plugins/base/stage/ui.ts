@@ -89,4 +89,5 @@ export const FOOTER_WIDEN_BUTTON = defineWidget({
   view: FooterWidenButton,
 })
 
+export { STAGE_SETTING_VIEWS } from "./BinderBackgroundSetting"
 export { STAGE_ICONS }

@@ -225,9 +225,12 @@ type BinderRead = { code: UnreadableCode; type?: string } | { binder: BinderEntr
 function judgeBinder(catalog: CoreCatalog, raw: Readonly<Record<string, unknown>>, asOutermost = false): BinderRead {
   const pages = Array.isArray(raw.lineup) ? (raw.lineup as unknown[]) : undefined
   const { kind: _, ...fields } = raw
-  const refs = pages?.map(p => (isRecord(p) && typeof p.id === "string" ? { kind: "page", id: p.id } : p))
-  const row = binderFolderOf({ ...fields, folderRole: "binder", lineup: refs })
-  if (!row || !pages?.every(isRecord)) return { code: "W028" }
+  const refOf = (p: unknown) => (isRecord(p) && typeof p.id === "string" ? { kind: "page", id: p.id } : p)
+  const refs = pages?.map(refOf)
+  const background = raw.background === undefined ? {} : { background: refOf(raw.background) }
+  const row = binderFolderOf({ ...fields, folderRole: "binder", lineup: refs, ...background })
+  if (!row || !pages?.every(isRecord) || (raw.background !== undefined && !isRecord(raw.background)))
+    return { code: "W028" }
   const shape = asOutermost ? catalog.outermostSettingsSchema : catalog.innerBinderSettingsSchema
   const settings = shape.safeParse(row.settings)
   if (!settings.success) return { code: "W028" }
@@ -246,12 +249,16 @@ function judgeBinder(catalog: CoreCatalog, raw: Readonly<Record<string, unknown>
         ...(read === "W027" ? typeIn(p, "type") : {}),
       })
   }
+  // バインダ背景のページは、バインダの一部（読めなければ、バインダごと読めない）
+  const back = raw.background === undefined ? undefined : judgePage(catalog, raw.background)
+  if (typeof back === "string") return { code: "W029" }
   const binder: BinderEntry = {
     kind: "binder",
     id: row.id,
     title: row.title,
     pageType: row.pageType,
     lineup: kept,
+    ...(back ? { background: back } : {}),
     ...(row.settings ? { settings: settings.data as OutermostSettings } : {}),
   }
   return binderHolds(catalog, binder) ? { binder, inner } : { code: "W029" }
@@ -428,9 +435,12 @@ export function readLibrary(
       const inside = (Array.isArray(row.lineup) ? (row.lineup as unknown[]) : []).map(p =>
         isRecord(p) && typeof p.id === "string" ? pageRow.get(p.id) : undefined,
       )
+      const backId = isRecord(row.background) ? row.background.id : undefined
+      const background = typeof backId === "string" ? pageRow.get(backId) : undefined
       if (inside.some(p => p === undefined || Object.hasOwn(pages, p.id as string))) continue
+      if (row.background !== undefined && (!background || Object.hasOwn(pages, background.id as string))) continue
       const { folderRole: _, ...fields } = row
-      const raw = { ...fields, kind: "binder", lineup: inside }
+      const raw = { ...fields, kind: "binder", lineup: inside, ...(background ? { background } : {}) }
       if (metaRows && hasMetaRow(raw)) {
         put(metaBinderRowsOf(catalog, raw, folderRow, true))
         continue
@@ -439,6 +449,7 @@ export function readLibrary(
       if ("code" in binder || binder.inner.length > 0) continue
       folders[r.id] = binderFolderOf(row) as Folder
       for (const p of binder.binder.lineup) pages[p.id] = p as PageRow
+      if (binder.binder.background) pages[binder.binder.background.id] = binder.binder.background as PageRow
     }
   return { library: { pages, folders }, ...checked }
 }
@@ -453,7 +464,8 @@ interface MetaRows {
 const hasMetaRow = (raw: unknown): boolean =>
   isRecord(raw) &&
   Array.isArray(raw.lineup) &&
-  raw.lineup.some(e => namesPageMetaRow(e) || (isRecord(e) && e.kind === "binder" && hasMetaRow(e)))
+  (namesPageMetaRow(raw.background) ||
+    raw.lineup.some(e => namesPageMetaRow(e) || (isRecord(e) && e.kind === "binder" && hasMetaRow(e))))
 
 // 並びのページ raws を、中身を持っていない行はその形で、持っている行は judgePage で読んだ物（type を渡せば、どれもそのタイプ）。1 つでも読めなければ undefined
 function metaPagesOf(catalog: CoreCatalog, raws: readonly unknown[], type?: string): PageRow[] | undefined {
@@ -481,7 +493,9 @@ function metaBinderRowsOf(
   if (!shape.safeParse(row.settings).success || !catalog.pageTypes.has(row.pageType)) return undefined
   const pages = metaPagesOf(catalog, raw.lineup, row.pageType)
   if (!pages || (outside && pages.length === 0)) return undefined
-  return { folders: [row as Folder], pages }
+  const background = raw.background === undefined ? [] : metaPagesOf(catalog, [raw.background], row.pageType)
+  if (!background || (row.background === undefined) !== (background.length === 0)) return undefined
+  return { folders: [row as Folder], pages: [...pages, ...background] }
 }
 
 // 中身を持っていない行を含むブック raw（rawBooksOf の形）の行: 中身を持っていない行と、それを含むバインダの中身を除いた形をブックの形で確かめ、
@@ -554,8 +568,11 @@ export function unreadableUnitsOf(
       if (r?.kind === "page") return page.has(r.id)
       if (r?.kind !== "binder") return true
       const binder = folder.get(r.id)
+      const back = binder?.background
       return (
-        binder?.folderRole === "binder" && refsIn(binder).every(p => !idOnly(p) || page.has((p as { id: string }).id))
+        binder?.folderRole === "binder" &&
+        refsIn(binder).every(p => !idOnly(p) || page.has((p as { id: string }).id)) &&
+        (!idOnly(back) || page.has((back as { id: string }).id))
       )
     })
   // 行のバインダ row を、中のページを中身にした並びのエントリの形にした物
@@ -565,6 +582,9 @@ export function unreadableUnitsOf(
       ...fields,
       kind: "binder",
       lineup: refsIn(row).map(p => (idOnly(p) ? (page.get((p as { id: string }).id) ?? p) : p)),
+      ...(idOnly(row.background)
+        ? { background: page.get((row.background as { id: string }).id) ?? row.background }
+        : {}),
     }
   }
   const visit = (id: string) => {

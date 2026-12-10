@@ -61,9 +61,11 @@ test("ブックは、ブックのフォルダ・バインダ・ページに分�
         { kind: "page", id: "s1" },
         { kind: "page", id: "s2" },
       ],
+      // バインダ背景のページは、並びの外に id だけを持つ
+      background: { kind: "page", id: "f1-bg" },
     },
   ])
-  expect(pages.map(p => p.id)).toEqual(["p1", "s1", "s2", "p2"])
+  expect(pages.map(p => p.id)).toEqual(["p1", "s1", "s2", "f1-bg", "p2"])
 })
 
 test("分けた表から組むと、元のブックの値に戻る（同じ値）。表が変わっていなければ、組んだ一覧も同じ値", () => {
@@ -106,7 +108,7 @@ test("ページを消すと、ページは removed、入れていたフォルダ
   expect(Object.keys(removed.folders)).toEqual(["f1"])
   const gone = changesBetween([book, other], [other])
   expect(gone).toEqual({
-    pages: { p1: "removed", s1: "removed", s2: "removed", p2: "removed" },
+    pages: { p1: "removed", s1: "removed", s2: "removed", "f1-bg": "removed", p2: "removed" },
     folders: { b1: "removed", f1: "removed" },
   })
   expect(libraryOf(withChanges(tablesOf([book, other]), gone))).toEqual({ b2: other })
