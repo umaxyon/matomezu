@@ -59,11 +59,11 @@ func TestTheAIAnswersANoteOnABook(t *testing.T) {
 	read := `{"action":"@matomezu/base:note-read","args":{"note":"n1"},"on":{"book":"b1"}}`
 	editing := hub.Join("")
 	lock := Locks{BookNotes: map[string][]string{"b1": {"n1"}}}
-	hub.SetView(editing.id, json.RawMessage(`{}`), lock, true, 1)
+	hub.SetView(editing.id, json.RawMessage(`{}`), lock, nil, true, 1)
 	if _, got := send(t, "POST", s.URL+"/api/ai/perform", read, header); !strings.Contains(got, `"reason":"being-edited"`) {
 		t.Fatalf("note-read while editing = %s", got)
 	}
-	hub.SetView(editing.id, json.RawMessage(`{}`), Locks{}, true, 2)
+	hub.SetView(editing.id, json.RawMessage(`{}`), Locks{}, nil, true, 2)
 	if _, got := send(t, "POST", s.URL+"/api/ai/perform", read, header); !strings.Contains(got, `"ok":true`) {
 		t.Fatalf("note-read = %s", got)
 	}
@@ -82,14 +82,14 @@ func TestTheAIAnswersANoteOnABook(t *testing.T) {
 	if err := hub.Talked(talked, room); err != nil {
 		t.Fatal(err)
 	}
-	hub.SetView(editing.id, json.RawMessage(`{}`), lock, true, 3)
+	hub.SetView(editing.id, json.RawMessage(`{}`), lock, nil, true, 3)
 	if err := hub.Expire(talked.Add(400 * 24 * time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	if got := held(); got != 1 {
 		t.Fatalf("while editing, notes = %d", got)
 	}
-	hub.SetView(editing.id, json.RawMessage(`{}`), Locks{}, true, 4)
+	hub.SetView(editing.id, json.RawMessage(`{}`), Locks{}, nil, true, 4)
 	if err := hub.Expire(talked.Add(400 * 24 * time.Hour)); err != nil {
 		t.Fatal(err)
 	}

@@ -125,9 +125,9 @@ func (h *Hub) noWindow(now time.Time) bool {
 	return len(h.clients) == 0 && now.Sub(h.windowsGoneAt) >= windowGrace
 }
 
-// SetView は、窓が見ているものと、利用者が直している物 locks を覚える（seq が受けたものより古ければ覚えない）。
+// SetView は、窓が見ているものと、利用者が直している物 locks と、どこかのブックスクリーンに開いているステージエントリ opened を覚える（seq が受けたものより古ければ覚えない）。
 // focused なら、その窓がいちばん新しくフォーカスされた窓になる
-func (h *Hub) SetView(clientID string, view json.RawMessage, locks Locks, focused bool, seq int64) bool {
+func (h *Hub) SetView(clientID string, view json.RawMessage, locks Locks, opened []string, focused bool, seq int64) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	c, ok := h.clients[clientID]
@@ -144,6 +144,7 @@ func (h *Hub) SetView(clientID string, view json.RawMessage, locks Locks, focuse
 		c.recordLocks = locks.Records
 		c.recordNoteLocks = locks.RecordNotes
 		c.bookNoteLocks = locks.BookNotes
+		c.held = opened
 	}
 	if len(view) > 0 && !stale {
 		c.view = view
@@ -309,22 +310,25 @@ func (h *Hub) Show(s Show) error {
 	if c == nil {
 		return ErrNoWindow
 	}
-	var v struct {
-		screen
-		Hidden *screen `json:"hidden"`
-	}
+	var v windowView
 	_ = json.Unmarshal(c.view, &v)
-	// コントロールセンターがカレントスクリーンの窓は、後ろに隠れているブックスクリーンのステージに出す（出すとブックスクリーンがカレントスクリーンになる）
+	// 見えているブックスクリーンが無い窓は、後ろに隠れているブックスクリーンのステージに出す（出すとブックスクリーンがカレントスクリーンになる）。
+	// ステージを名指せば、ほかにも見えているブックスクリーン（alsoShown）のステージにも出せる
 	shown := v.screen
 	if v.Hidden != nil {
 		shown = *v.Hidden
 	}
-	ids := make([]string, 0, len(shown.Stages))
-	for _, st := range shown.Stages {
-		ids = append(ids, st.ID)
-	}
-	if s.Stage != "" && !slices.Contains(ids, s.Stage) {
-		return ErrNoStage
+	if s.Stage != "" {
+		found := false
+		for _, sc := range append([]screen{shown}, v.AlsoShown...) {
+			if slices.ContainsFunc(sc.Stages, func(st stageOfScreen) bool { return st.ID == s.Stage }) {
+				shown, found = sc, true
+				break
+			}
+		}
+		if !found {
+			return ErrNoStage
+		}
 	}
 	if s.Split && !shown.CanSplit {
 		return ErrNoSplit
