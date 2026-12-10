@@ -1,8 +1,7 @@
 // お気に入り 1 つ: 利用者が選んだ書庫のフォルダ・ブック・バインダ・ページ entry を指すレコード。入れた時点 addedAt の順にお気に入りのフォルダに並ぶ。
 // 指す物に結び（boundEntry）、指す物が完全に消えると core が同じ書き込みで消す（ゴミ箱・読めない物のフォルダへ動くだけなら残る）
 import { z } from "zod"
-import { idInText } from "../../core/id-in-text"
-import type { RecordReader } from "../../plugin-api"
+import { idInText, type RecordReader } from "../../plugin-api"
 import { kit } from "./kit"
 
 const FavoriteSchema = z.strictObject({

@@ -19,6 +19,7 @@ import type { OpenTo } from "../../../store/actions"
 import {
   type CommandActions,
   enabledHereOf,
+  inVisitorWindow,
   type ScreenCommandContext,
   tryPerformOf,
   unreadableItemsIn,
@@ -132,7 +133,12 @@ type Named = ({ entry: string } | { folder: string } | { at: "tree" } | { at: "f
 
 // フォルダの下に映す物: 作業机と映す行（コマンドは readsSubjects に libraryShownReadsOf を書き、その種類を読む）と、システムフォルダの下に映すバックヤード
 const shownIn = (ctx: ScreenCommandContext): LibraryShown =>
-  libraryShownOf(ctx.catalog, workdesksOf(ctx.catalog, ctx.read, ctx.folders), shownRowsOf(ctx.catalog, ctx.read))
+  libraryShownOf(
+    ctx.catalog,
+    workdesksOf(ctx.catalog, ctx.read, ctx.folders),
+    shownRowsOf(ctx.catalog, ctx.read),
+    inVisitorWindow(ctx),
+  )
 
 const openedIn = (ctx: ScreenCommandContext): string =>
   openedFolderOf(ctx.folders, ctx.pluginState(LIBRARY_FOLDER), shownIn(ctx))

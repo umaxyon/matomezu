@@ -16,6 +16,7 @@ import {
   calledScreenIdOf,
   calledStageOf,
   contextDefsOf,
+  inVisitorWindow,
   NO_BOOK,
   type OpenScreen,
   resetPluginStateAtOf,
@@ -93,6 +94,7 @@ const placeOf = (ctx: ScreenCommandContext, args: unknown): LibraryPlace | typeo
           ctx.catalog,
           workdesksOf(ctx.catalog, ctx.read, ctx.folders),
           shownRowsOf(ctx.catalog, ctx.read),
+          inVisitorWindow(ctx),
         ),
       )
     : NO_LIBRARY_PLACE

@@ -42,6 +42,7 @@ export {
 export { ENTRY_DUPLICATE } from "./entry-duplicate"
 export { ENTRY_MOVE, ENTRY_MOVE_OVER, ENTRY_RENAME, FOLDER_CREATE } from "./entry-move"
 export { ENTRY_REMOVE } from "./entry-remove"
+export { entryStandingOf } from "./entry-standing"
 export { ENTRY_PURGE, ENTRY_RESTORE, ENTRY_TRASH, TRASH_EMPTY } from "./entry-trash"
 export {
   LIBRARY_CONTENTS_AROUND_KEY_SCOPE,
