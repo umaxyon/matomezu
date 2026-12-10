@@ -101,7 +101,7 @@ function change(
   )
 }
 
-// 並び lineup の先頭に続く、最背面に入る形（"@matomezu/slide:behind"）の数
+// 並び lineup の先頭に続く、最背面に入る形（印 BEHIND）の数
 function behindCount(catalog: CoreCatalog, lineup: readonly Shape[]): number {
   const i = lineup.findIndex(s => {
     const def = catalog.items.get(s.item)
@@ -178,7 +178,7 @@ export const SLIDE_PLACE = kit.defineAction({
           props,
         }
     if (!fits(ctx.catalog, page, shape)) return refused(`the props do not fit ${args.item} (see actions for the item)`)
-    // 最背面に入る形（"@matomezu/slide:behind"）は、並びの先頭に続く同じ印の形のすぐ後ろ（その中で一番前）に、ほかは末尾に
+    // 最背面に入る形（印 BEHIND）は、並びの先頭に続く同じ印の形のすぐ後ろ（その中で一番前）に、ほかは末尾に
     const now = shapes(page)
     const at = def[BEHIND] ? behindCount(ctx.catalog, now) : now.length
     const lineup = [...now.slice(0, at), shape, ...now.slice(at)]
