@@ -402,3 +402,22 @@ test("模様は値の id で選んで置け、機能台帳に無い模様の値�
   expect(place("@ex/gone:pattern-x")).toMatchObject({ ok: false, reason: "bad-args" })
   expect(s.slide()).toHaveLength(1)
 })
+
+test("模様は置くと最背面の模様の中で一番前に入り、ほかの形は前に積む", () => {
+  const s = setup()
+  const on = { page: s.page }
+  const place = (item: string, pattern?: string) =>
+    s.perform(SLIDE_PLACE.id, { item, at: { x: 0, y: 0 }, ...(pattern ? { props: { pattern } } : {}) }, on)
+  place(RECTANGLE)
+  place("@matomezu/slide:slide-pattern")
+  place(ELLIPSE)
+  place("@matomezu/slide:slide-pattern", "@matomezu/slide:pattern-waves")
+  expect(
+    s.slide().map(x => [(x as { item: string }).item, (x as { props: { pattern?: string } }).props.pattern]),
+  ).toEqual([
+    ["@matomezu/slide:slide-pattern", undefined],
+    ["@matomezu/slide:slide-pattern", "@matomezu/slide:pattern-waves"],
+    [RECTANGLE, undefined],
+    [ELLIPSE, undefined],
+  ])
+})
