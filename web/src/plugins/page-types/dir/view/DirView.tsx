@@ -5,7 +5,7 @@
 // 画面のどこを右クリックしても、ディレクトリ構成図のメニュー（dir-context）を開く。
 // 鉛筆の間は、選んでいる行（無ければ根）に印を付け、押した行を選ぶ。行を右クリックすると、その行を選んで行のメニュー（node-context）を開く。
 // 選んでいる行の右には＋（フォルダとファイル。フォルダの行は中の末尾に、ファイルの行はすぐ下に足す。コマンド folder-add・file-add）を出す。
-// ダブルクリック（と Enter・F2 のコマンド）で、名前をその場で書き始める。書いている字で行の幅を決め直し、装飾を見たまま書く入力Form（base の RichInput）と、そのすぐ上に装飾のボックス（base の RichBar）を出す。
+// ダブルクリック（と Enter・F2 のコマンド）で、名前をその場で書き始める。書いている字で行の幅を決め直し、装飾を見たまま書く入力Form（base の RichInput）と、その真上に装飾のボックス（base の RichBar。行のアンカーのスタンドに、入力Form の位置で立てる）を出す。
 // Enter か入力Formの外を押すと確定、Escape で取り消す（確定と取り消しは in-place.ts のコマンド。入力Formは base の useInPlaceInput で、書いている字は DIR_DRAFT・DIR_NOTE_DRAFT に置く）。名前の空の中身が空のまま終わったら消す。書き換えが紙に入らず断られたら、トーストで知らせる。
 // 説明を出している間は、説明の列（説明の無い行は、その行の高さの空き）をダブルクリックすると、説明をその場で書き始める（その場の編集の名前 NOTE_EDIT）。
 // 入力Formは説明の列の幅で、確定のしかたは名前と同じ。空にして確定すると説明を消す。
@@ -39,6 +39,7 @@ import {
   type RichInputHandle,
   RichText,
   type SearchLit,
+  Stand,
   Tip,
   useAnchorRef,
   useInPlaceInput,
@@ -118,6 +119,15 @@ const Rows = memo(function Rows({
   const addFile = useCommand(FILE_ADD.id)
   const openNodeMenu = useContextMenu(NODE_CONTEXT)
   const editor = useRef<RichInputHandle>(null)
+  // 装飾のボックスを立てる所（書いている入力Form の要素）
+  const editorAt = useMemo(
+    () => ({
+      get current() {
+        return editor.current?.element ?? null
+      },
+    }),
+    [],
+  )
   const drag = usePaperDrag(stage, area)
   const renamable = useAllowed(NODE_UPDATE.id, page ? { page: page.id } : undefined).ok // 名前・説明を書き始められるか
   const movable = useAllowed(NODE_MOVE.id, page ? { page: page.id } : undefined).ok // ドラッグで動かし始められるか
@@ -211,11 +221,9 @@ const Rows = memo(function Rows({
         />
       ))}
       {writing && at && (
-        <RichBar
-          target={editor}
-          className={styles.editorBar}
-          style={{ left: nameLeft(at.x) - EDITOR_INSET, top: at.y }}
-        />
+        <Stand anchor={at.id} side="above" atElement={editorAt}>
+          <RichBar target={editor} />
+        </Stand>
       )}
       {writing && at && (
         <RichInput
@@ -272,7 +280,9 @@ const Rows = memo(function Rows({
           ) : null,
         )}
       {noting && notes && at && (
-        <RichBar target={editor} className={styles.editorBar} style={{ left: notes.x - EDITOR_INSET, top: at.y }} />
+        <Stand anchor={at.id} side="above" atElement={editorAt}>
+          <RichBar target={editor} />
+        </Stand>
       )}
       {noting && notes && at && (
         <RichInput
