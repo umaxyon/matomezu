@@ -19,6 +19,8 @@ export const CONTROL_CENTER = kit.defineControlCenter({
     "@matomezu/base:entry-remove",
     "@matomezu/base:library-reference-add",
     "@matomezu/base:library-reference-remove",
+    "@matomezu/favorites:favorite-add",
+    "@matomezu/favorites:favorite-remove",
     "@matomezu/base:print-preview-update",
     "@matomezu/base:page-create",
     "@matomezu/base:page-create-over",

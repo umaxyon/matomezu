@@ -228,6 +228,8 @@ export {
   LibraryView,
   NO_FOLDER,
   NO_PICKED,
+  type ShownListRow,
+  ShownRowsList,
   useCreatePageAsking,
   useFolderEntries,
   useSystemFolderPicked,

@@ -1,6 +1,7 @@
 // コマンドの定義: 画面の入口。ボタン・メニュー・キーなどから id で呼ぶ。
 // データを変えるのはアクションで、コマンドは store の操作（ステージ・ダイアログ・アクション）を呼ぶだけ
 
+import { isVisitor } from "../../core/actor"
 import type { Annotation } from "../../core/annotation"
 import { NO_BOOK } from "../../core/book"
 import type { BookAnnotationsOf, BookOn } from "../../core/book-annotation"
@@ -524,4 +525,10 @@ export function defineScreenCommand<
 ): ScreenCommandDef<A> & { id: Id } {
   // performsWith が名乗るのは performs の中の物なので、どのアクションでもよい形に広げてよい（P のままでは、型が P を決めずに比べられない）
   return { ...def, from: "screen" } as ScreenCommandDef<A> & { id: Id }
+}
+
+// コマンドが受け取った文脈 ctx が、ビジターの窓の物か（store がコマンドに渡した文脈の参加者で見る。テストが組んだ文脈など、参加者を持たない文脈はビジターでない）
+export const inVisitorWindow = (ctx: ScreenCommandContext): boolean => {
+  const defs = givenContextDefs.get(ctx)
+  return defs !== undefined && isVisitor(defs.actor)
 }
