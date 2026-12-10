@@ -72,7 +72,7 @@ export const SLIDE_PAGE = kit.definePageType({
     scaled: { items: SCALED_ITEMS, scale: PLACED_SCALE },
   },
   // バインダごとに、すべてのスライドの下に敷くバインダ背景を 1 枚持つ（スライドごとに、敷くかを設定の項目で選ぶ）
-  binderBackground: { setting: BINDER_BACKGROUND_LAID.id },
+  binderBackground: true,
   actions: {},
   theme: "@matomezu/base:standard",
   themeTypes: [DIAGRAM_THEME_TYPE],

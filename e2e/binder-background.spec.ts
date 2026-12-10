@@ -2,12 +2,12 @@
 // 「背景を編集」でバインダ背景を直す背景編集モードに入ると、帯が「バインダ背景を編集中」になり、ページの中身が薄くなって、バインダ背景の形を選んで動かせる。
 // フッタメニューの「バインダ背景」で、開いているスライドに敷くか敷かないかを変えられる（敷かないスライドには、モードを出ると描かない）
 
-import { SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
+import { drawingPage, SLIDE, testBinder, testBook, testPage, withSlide } from "../test/lineup"
 import type { BinderEntry } from "../web/src/core/schema/book"
 import { expect, type Page, test } from "./fixtures"
 import { band } from "./helpers/background"
 import { fromMenu, pickFromMenu } from "./helpers/stage-menu"
-import { openFirstBook } from "./helpers/url"
+import { bookScreenUrl, openFirstBook } from "./helpers/url"
 
 const binder = testBinder(
   "f1",
@@ -72,4 +72,25 @@ test("バインダ背景は、どのスライドにも敷かれてふだんは�
   await expect(bg(page)).toHaveCount(0)
   await slide(page, 0).click()
   await expect(bg(page)).toHaveCount(1)
+})
+
+test.describe("ほかのブックの参照", () => {
+  test.use({
+    books: [
+      [
+        testBook("b1", "スライド", [withBackground]),
+        testBook("b2", "まとめ", [
+          drawingPage("c1", { title: "表紙" }),
+          { kind: "reference", id: "r1", of: { kind: "binder", id: "f1" } },
+        ]),
+      ],
+      {},
+    ],
+  })
+
+  test("ほかのブックの参照で見せるスライドにも、バインダ背景を敷く", async ({ page }) => {
+    await page.goto(bookScreenUrl("b2", "c1"))
+    await page.getByRole("tab", { name: "スライド" }).click()
+    await expect(page.locator('[data-reference="shown"] ellipse')).toHaveCount(1)
+  })
 })

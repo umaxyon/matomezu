@@ -11,7 +11,7 @@ import { kit } from "../kit"
 import { PAGE_UPDATE } from "../pages/page-update"
 import { BACKGROUND_PRINT, type BackgroundPrint } from "../print-preview/settings"
 import { hasOpenedPage } from "../utils/opened-page"
-import { type BinderBackgroundLaid, binderBackgroundSettingOf } from "./binder-background"
+import { BINDER_BACKGROUND_LAID, type BinderBackgroundLaid } from "./binder-background"
 import { CONTENT_HIDDEN } from "./states"
 
 const editingBackground = (ctx: CommandContext): boolean => isEditing(ctx.stage)
@@ -99,8 +99,7 @@ export const BINDER_BACKGROUND_LAY_SET = kit.defineCommand({
   title: "Lay binder background",
   run: (ctx, a, { laid }: { laid: BinderBackgroundLaid }) => {
     if (!hasOpenedPage(ctx)) return
-    const setting = binderBackgroundSettingOf(ctx.catalog, ctx.page)
-    if (setting !== undefined) a.perform(PAGE_UPDATE.id, { settings: { [setting]: laid } }, { page: ctx.page.id })
+    a.perform(PAGE_UPDATE.id, { settings: { [BINDER_BACKGROUND_LAID.id]: laid } }, { page: ctx.page.id })
   },
   when: editingBinderBackground,
 })

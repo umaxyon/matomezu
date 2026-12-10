@@ -57,8 +57,8 @@ export interface PageTypeDef<Picked extends ItemPick = string> extends PageTypeE
   hideable?: true | typeof BORN_HIDDEN
   grouping: PageGrouping
   // バインダ背景（grouping が binder で slide を本体にするタイプだけ）: そのタイプのバインダは、いつもバインダ背景のページ（同じタイプのページ 1 枚。並びの外）を持ち、
-  // その slide を中のページの slide の下に敷く。setting は、ページごとにバインダ背景を敷くかを選ぶ設定の項目の id（タイプの settings にも選ぶ）
-  binderBackground?: { setting: string }
+  // その slide を中のページの slide の下に敷く。ページごとに敷くかは、base の設定の項目（バインダ背景を敷くか）をタイプの settings に選んで決める
+  binderBackground?: true
   items: ItemChoice<Picked>
   // ページが持つ slide（items とは別の、形だけの並び）に置けるアイテム。形（shape）だけで、並べ方の決まりも線も使わない。無ければページは slide を持たない
   // background を書くと、slide はページの背景（items の下に敷き、背景編集モードで直す）。書かなければ slide がページの本体（スライド）。
