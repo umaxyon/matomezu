@@ -39,7 +39,7 @@ import { withFrameFollowed } from "./frame-follow"
 import { kit } from "./kit"
 import { ORDERS } from "./order"
 import { drawnBoundsOf, scaledFontSize, sizedShapes, unionOf } from "./rect"
-import { scalesText } from "./slide"
+import { BEHIND, scalesText } from "./slide"
 import { DEFAULT_FONT_SIZE } from "./text-fit"
 
 const ON_SLIDE = { slides: true } as const
@@ -101,12 +101,21 @@ function change(
   )
 }
 
+// 並び lineup の先頭に続く、最背面に入る形（"@matomezu/slide:behind"）の数
+function behindCount(catalog: CoreCatalog, lineup: readonly Shape[]): number {
+  const i = lineup.findIndex(s => {
+    const def = catalog.items.get(s.item)
+    return def?.kind !== "shape" || !def[BEHIND]
+  })
+  return i === -1 ? lineup.length : i
+}
+
 // 置く。at は左上（紙の上の px。無ければ 0, 0）。w・h が無ければアイテムの置くときの大きさ。項目は、そのアイテムの項目の形で確かめる（置けるアイテムは、ページのタイプの slide.allowed）
 export const SLIDE_PLACE = kit.defineAction({
   id: "slide-place",
   attach: ON_SLIDE,
   aiDescription:
-    "Place an item on a page's slide with its top-left at at (in paper pixels from the paper's top-left; it may be negative or outside the paper, which only shows what is inside). Items on a slide never push each other and are not joined by lines. item is one the page type allows on its slide (such as a text frame with props.text, a free line with props.points as fractions of the frame, a straight line, an ellipse, a rectangle, or a scrap box), and props are that item's props (see actions for the item). w and h set the frame (without them, the item's own size: a text frame fits its text, and with w only it wraps the text in that width and takes the height the text needs); an item whose size comes from its props (a scrap box) takes no w or h. Some items (such as an art picture or a shape) are drawn enlarged with their content: they hold scale, how much the content is enlarged (the page type gives the starting scale, or give scale), and w and h are the enlarged frame (without them, the item's own size times scale; an art picture takes w only). Later items are drawn over earlier ones. Returns the new item's id.",
+    "Place an item on a page's slide with its top-left at at (in paper pixels from the paper's top-left; it may be negative or outside the paper, which only shows what is inside). Items on a slide never push each other and are not joined by lines. item is one the page type allows on its slide (such as a text frame with props.text, a free line with props.points as fractions of the frame, a straight line, an ellipse, a rectangle, or a scrap box), and props are that item's props (see actions for the item). w and h set the frame (without them, the item's own size: a text frame fits its text, and with w only it wraps the text in that width and takes the height the text needs); an item whose size comes from its props (a scrap box) takes no w or h. Some items (such as an art picture or a shape) are drawn enlarged with their content: they hold scale, how much the content is enlarged (the page type gives the starting scale, or give scale), and w and h are the enlarged frame (without them, the item's own size times scale; an art picture takes w only). Later items are drawn over earlier ones; an item placed behind the others (such as a pattern) goes behind all of them but the ones like it at the back. Returns the new item's id.",
   title: "Place on slide",
   target: "page",
   args: z.strictObject({
@@ -169,7 +178,11 @@ export const SLIDE_PLACE = kit.defineAction({
           props,
         }
     if (!fits(ctx.catalog, page, shape)) return refused(`the props do not fit ${args.item} (see actions for the item)`)
-    return { next: withSlide(page, [...shapes(page), shape]), result: { item: shape.id } }
+    // 最背面に入る形（"@matomezu/slide:behind"）は、並びの先頭に続く同じ印の形のすぐ後ろ（その中で一番前）に、ほかは末尾に
+    const now = shapes(page)
+    const at = def[BEHIND] ? behindCount(ctx.catalog, now) : now.length
+    const lineup = [...now.slice(0, at), shape, ...now.slice(at)]
+    return { next: withSlide(page, lineup), result: { item: shape.id } }
   },
 })
 

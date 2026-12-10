@@ -7,14 +7,14 @@ import { useMessages, useT } from "../../../../plugin-api/ui"
 import { Bubble, type BubbleAt, belowOf } from "../../../base/ui"
 import { kit } from "../kit"
 import { PatternSvg } from "../PatternView"
-import { DENSITY_SCALE, PATTERN, PATTERN_DOTS, type PatternData, patternDataOf } from "../pattern"
+import { PATTERN, PATTERN_DOTS, type PatternData, patternDataOf } from "../pattern"
 import styles from "./PatternPicker.module.css"
 
 // 見本の大きさ（ボタンの中と、一覧の中）
 const BUTTON_SAMPLE = { w: 16, h: 16 }
 const LIST_SAMPLE = { w: 60, h: 44 }
-// 見本は、模様を小さめ（密の倍率）に描く
-const SAMPLE_SCALE = DENSITY_SCALE.dense
+// 見本は、模様を小さめ（この倍率）に描く
+const SAMPLE_SCALE = 0.6
 
 function Sample({ data, size }: { data: PatternData; size: { w: number; h: number } }) {
   return (
