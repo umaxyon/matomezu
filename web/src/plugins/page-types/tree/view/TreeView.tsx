@@ -179,6 +179,15 @@ const Tree = memo(function Tree({
     commit: TREE_EDIT_COMMIT.id,
   })
   const editor = useRef<RichInputHandle>(null)
+  // 装飾のボックスを立てる所（書いている入力Form の要素）
+  const editorAt = useMemo(
+    () => ({
+      get current() {
+        return editor.current?.element ?? null
+      },
+    }),
+    [],
+  )
   // 節のドラッグ: 動かし始めたら、ポインタの所を中心に倍率を 100% にし（遠くの節にも落とせる）、終えたら編集の道具の倍率に戻す
   const drag = usePaperDrag(stage, area, {
     begin: p => zoomStage(1, p),
@@ -324,7 +333,7 @@ const Tree = memo(function Tree({
         />
       )}
       {writing && at && (
-        <Stand anchor={at.id} side="above">
+        <Stand anchor={at.id} side="above" atElement={editorAt}>
           <RichBar target={editor} />
         </Stand>
       )}
