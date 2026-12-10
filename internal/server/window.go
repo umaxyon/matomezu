@@ -309,22 +309,25 @@ func (h *Hub) Show(s Show) error {
 	if c == nil {
 		return ErrNoWindow
 	}
-	var v struct {
-		screen
-		Hidden *screen `json:"hidden"`
-	}
+	var v windowView
 	_ = json.Unmarshal(c.view, &v)
-	// コントロールセンターがカレントスクリーンの窓は、後ろに隠れているブックスクリーンのステージに出す（出すとブックスクリーンがカレントスクリーンになる）
+	// 見えているブックスクリーンが無い窓は、後ろに隠れているブックスクリーンのステージに出す（出すとブックスクリーンがカレントスクリーンになる）。
+	// ステージを名指せば、ほかにも見えているブックスクリーン（alsoShown）のステージにも出せる
 	shown := v.screen
 	if v.Hidden != nil {
 		shown = *v.Hidden
 	}
-	ids := make([]string, 0, len(shown.Stages))
-	for _, st := range shown.Stages {
-		ids = append(ids, st.ID)
-	}
-	if s.Stage != "" && !slices.Contains(ids, s.Stage) {
-		return ErrNoStage
+	if s.Stage != "" {
+		found := false
+		for _, sc := range append([]screen{shown}, v.AlsoShown...) {
+			if slices.ContainsFunc(sc.Stages, func(st stageOfScreen) bool { return st.ID == s.Stage }) {
+				shown, found = sc, true
+				break
+			}
+		}
+		if !found {
+			return ErrNoStage
+		}
 	}
 	if s.Split && !shown.CanSplit {
 		return ErrNoSplit

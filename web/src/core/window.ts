@@ -412,7 +412,7 @@ export function workspaceOf(win: Pick<WindowState, "screens" | "order">, stage: 
   return screenOfStage(win, stage)?.stages ?? screenOf(win)
 }
 
-// 見えているスクリーンの id（スクリーンアレンジメントが答える。描いているスクリーンで、スクロールで画面の外にある物も含む）。
+// 見えているスクリーンの id を描く順で（スクリーンアレンジメントが答える。描いているスクリーンで、スクロールで画面の外にある物も含む）。
 // 機能台帳に無いアレンジメントなら、カレントスクリーンだけ。開いていない id は除く
 export function shownScreens(catalog: CoreCatalog, win: WindowState): readonly string[] {
   const def = catalog.screenArrangements.get(win.arrangement)
@@ -427,14 +427,14 @@ export interface ShownRecord {
   current: boolean
 }
 
-// 見えているスクリーンが見せるレコード（開いた順。スクリーンの定義が showsRecord を名乗らない・渡した値が定義の形に合わないスクリーンは除く）
+// 見えているスクリーンが見せるレコード（見えているスクリーンの順。スクリーンの定義が showsRecord を名乗らない・渡した値が定義の形に合わないスクリーンは除く）
 export function shownRecords(catalog: CoreCatalog, win: WindowState): readonly ShownRecord[] {
-  const shown = shownScreens(catalog, win)
   const current = currentScreen(win).id
-  return win.screens.flatMap(s => {
-    const def = catalog.screens.get(s.def)
-    const props = def?.props.safeParse(s.props)
-    if (!def?.showsRecord || !props?.success || !shown.includes(s.id)) return []
+  return shownScreens(catalog, win).flatMap(id => {
+    const s = win.screens.find(x => x.id === id)
+    const def = s && catalog.screens.get(s.def)
+    const props = def?.props.safeParse(s?.props)
+    if (!s || !def?.showsRecord || !props?.success) return []
     return [{ kind: def.showsRecord.kind, id: def.showsRecord.idOf(props.data), current: s.id === current }]
   })
 }

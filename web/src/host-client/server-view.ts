@@ -7,6 +7,7 @@ import type { CoreCatalog } from "../core/core-catalog"
 import { referencePage } from "../core/references"
 import { NOTHING_OPENED, type Stage } from "../core/stage"
 import {
+  type BookScreen,
   currentKindOf,
   recentBookScreen,
   recentLastingBookScreen,
@@ -40,34 +41,56 @@ const openedOf = (state: MatomezuState, stage: Stage) => {
   }
 }
 
-// 窓が見ているもの。current はカレントスクリーンの種類（ステージを並べるスクリーンなら book-screen、そうでなければ plain-screen）。
-// entry・page・mode（編集か印刷プレビューか）・selection は、いちばん最近カレントにしたブックスクリーンの、カレントのステージのもの（何も開いていなければ entry は無い）。
-// そのブックスクリーンが見えているスクリーンでなければ、それらを hidden に分けて添える（見えていない物として、常駐は開いたことにしない）。
-// ブックスクリーンが 1 枚も無ければ、bookScreen が NO_BOOK_SCREEN。
-// records は、見えているスクリーンが見せるレコード（種類 kind と id。カレントスクリーンの物は current: true）の並び（無ければ添えない）
-const NO_BOOK_SCREEN = "none"
-export function viewOf(catalog: CoreCatalog, state: MatomezuState) {
-  const shown = shownRecords(catalog, state.window)
-  const records =
-    shown.length === 0
-      ? {}
-      : { records: shown.map(r => ({ kind: r.kind, id: r.id, ...(r.current ? { current: true } : {}) })) }
-  const current = currentKindOf(state.window)
-  const book = recentBookScreen(state.window)
-  if (!book) return { current, ...records, bookScreen: NO_BOOK_SCREEN }
+// ブックスクリーン book 1 枚が見ているもの: カレントのステージの entry・page・mode・selection と、ステージ（左から）の並び stages と、ステージを分けられるか canSplit
+function bookScreenView(state: MatomezuState, book: BookScreen) {
   const ws = book.stages
   const stage = currentStage(ws)
-  const screen = {
+  return {
     ...openedOf(state, stage),
     selection: stage.selection,
     stage: stage.id,
     stages: ws.stages.map(s => ({ id: s.id, ...openedOf(state, s) })),
     canSplit: ws.stages.length < MAX_STAGES,
   }
-  // そのブックスクリーンが見えていなければ、見えていない物として分ける
-  return shownScreens(catalog, state.window).includes(book.id)
-    ? { current, ...records, ...screen }
-    : { current, ...records, hidden: screen }
+}
+
+// 窓が見ているもの。current はカレントスクリーンの種類（ステージを並べるスクリーンなら book-screen、そうでなければ plain-screen）。
+// entry・page・mode（編集か印刷プレビューか）・selection は、見えているブックスクリーンのうちいちばん最近カレントにした物の、カレントのステージのもの（何も開いていなければ entry は無い）。
+// 見えているブックスクリーンが無ければ、いちばん最近カレントにしたブックスクリーンの物を hidden に分けて添える（見えていない物として、常駐は開いたことにしない）。
+// ほかにも見えているブックスクリーン（一時スクリーンは除く）があれば、alsoShown に同じ形で並べ、それぞれと上の 1 枚に、見えているスクリーンの何番目か（shownAt。1 から、描く順）を付ける。
+// ブックスクリーンが 1 枚も無ければ、bookScreen が NO_BOOK_SCREEN。
+// records は、見えているスクリーンが見せるレコード（種類 kind と id。カレントスクリーンの物は current: true）の並び（描く順。無ければ添えない）
+const NO_BOOK_SCREEN = "none"
+export function viewOf(catalog: CoreCatalog, state: MatomezuState) {
+  const win = state.window
+  const shownRows = shownRecords(catalog, win)
+  const records =
+    shownRows.length === 0
+      ? {}
+      : { records: shownRows.map(r => ({ kind: r.kind, id: r.id, ...(r.current ? { current: true } : {}) })) }
+  const current = currentKindOf(win)
+  const shown = shownScreens(catalog, win)
+  const shownBooks = shown.flatMap(id =>
+    win.screens.filter((s): s is BookScreen => s.id === id && s.stages !== undefined),
+  )
+  const book = recentBookScreen({ screens: shownBooks, order: win.order })
+  if (!book) {
+    const hidden = recentBookScreen(win)
+    return hidden
+      ? { current, ...records, hidden: bookScreenView(state, hidden) }
+      : { current, ...records, bookScreen: NO_BOOK_SCREEN }
+  }
+  const at = (s: BookScreen) => ({ shownAt: shown.indexOf(s.id) + 1 })
+  const also = shownBooks.filter(s => s.id !== book.id && !s.transient)
+  return also.length === 0
+    ? { current, ...records, ...bookScreenView(state, book) }
+    : {
+        current,
+        ...records,
+        ...bookScreenView(state, book),
+        ...at(book),
+        alsoShown: also.map(s => ({ ...at(s), ...bookScreenView(state, s) })),
+      }
 }
 
 // 利用者が直している物（useEditLock）を、ページかブックの id → その中の物の id の並びにまとめたもの（常駐はこれを変える AI のアクションを断る）

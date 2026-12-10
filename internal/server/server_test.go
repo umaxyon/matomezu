@@ -1208,6 +1208,45 @@ func TestViewSeparatesTheHiddenBookScreen(t *testing.T) {
 	}
 }
 
+// 上下に並べて見えているほかのブックスクリーン（alsoShown）: AI の view はそれぞれに awaiting を添え、show はそのステージを指せ（分けられるかはそのブックスクリーンの canSplit）、
+// そのブックは開いたことになり、AI はゴミ箱に入れられない
+func TestViewAddsTheOtherBookScreensOnView(t *testing.T) {
+	t.Parallel()
+	s := newServer(t, nil)
+	writer := joinedAI(t, s)
+	send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+drawing+`,"base":0}`, nil)
+	send(t, "PUT", s.URL+"/api/books-for-test/b2", `{"book":`+strings.NewReplacer(`"id":"b1"`, `"id":"b2"`, `"id":"p1"`, `"id":"p2"`).Replace(drawing)+`,"base":0}`, nil)
+	a := listen(t, s.URL)
+	next(t, a)
+	send(t, "POST", s.URL+"/api/view", `{"client":"c1","view":{"current":"book-screen","entry":{"kind":"book","id":"b1"},"page":"p1","stage":"s1","stages":[{"id":"s1","entry":{"kind":"book","id":"b1"}}],"canSplit":true,"shownAt":1,`+
+		`"alsoShown":[{"shownAt":2,"entry":{"kind":"book","id":"b2"},"page":"p2","stage":"s2","stages":[{"id":"s2","entry":{"kind":"book","id":"b2"}},{"id":"s3","entry":{"kind":"book","id":"b2"}}],"canSplit":false}]},"focused":true}`, nil)
+	nextTouched(t, a)
+	_, got := send(t, "GET", s.URL+"/api/ai/view", "", writer)
+	if !strings.Contains(got, `"alsoShown":[{"awaiting":[],"canSplit":false,"entry":{"kind":"book","id":"b2"}`) || !strings.Contains(got, `"shownAt":1`) {
+		t.Fatalf("view = %s", got)
+	}
+	if _, body := send(t, "POST", s.URL+"/api/ai/show", `{"book":"b1","stage":"s3"}`, writer); !strings.Contains(body, `"ok":true`) {
+		t.Fatalf("show onto a stage of the other book screen = %s", body)
+	}
+	if _, body := send(t, "POST", s.URL+"/api/ai/show", `{"book":"b1","stage":"s3","split":true}`, writer); !strings.Contains(body, `"no-split"`) {
+		t.Fatalf("split a stage of the other book screen that cannot split = %s", body)
+	}
+	if _, body := send(t, "POST", s.URL+"/api/ai/show", `{"book":"b1","split":true}`, writer); !strings.Contains(body, `"ok":true`) {
+		t.Fatalf("split the current stage = %s", body)
+	}
+	trash := `{"action":"@matomezu/base:entry-trash","args":{"entry":"b2"}}`
+	if _, got := send(t, "POST", s.URL+"/api/ai/perform", trash, writer); got != `{"ok":false,"reason":"open-on-screen"}` {
+		t.Fatalf("ai trash of the other book on view = %s", got)
+	}
+	_, body := send(t, "GET", s.URL+"/api/data", "", nil)
+	var data struct {
+		Touched map[string]string `json:"touched"`
+	}
+	if err := json.Unmarshal([]byte(body), &data); err != nil || data.Touched["b2"] == "" {
+		t.Fatalf("touched = %v (%v)", data.Touched, err)
+	}
+}
+
 // AI はロックを掛けられるが外せない（外すアクションは画面からだけ）。ロック中のブックは AI も変えられない
 func TestAICanLockButNotUnlock(t *testing.T) {
 	t.Parallel()
