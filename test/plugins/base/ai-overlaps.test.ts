@@ -1,8 +1,8 @@
 // AI に見せる、重なった物（base/ai-look/overlaps.ts の itemAiOverlaps）: 形どうし・線が形を横切る・線どうしが同じ所を走る・文字の在る所がほかの物にかぶる
 import { expect, test } from "bun:test"
-import { itemAiOverlaps } from "../../../../web/src/plugins/base"
-import { DRAWING, testPage } from "../../../lineup"
-import { CORE_CATALOG } from "../../../support"
+import { itemAiOverlaps } from "../../../web/src/plugins/base"
+import { DRAWING, testPage } from "../../lineup"
+import { CORE_CATALOG } from "../../support"
 
 const SHAPE = "@matomezu/shape:shape-rounded"
 const BOX = "@matomezu/box:shape-nest-box"
