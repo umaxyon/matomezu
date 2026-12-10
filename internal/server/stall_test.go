@@ -246,6 +246,10 @@ func TestMergeNudgeIsToldOncePerHeadAndWork(t *testing.T) {
 			t.Fatalf("ticket-add = %d %s", code, got)
 		}
 		lines()
+		// 今の作業を続けるよう促すまでは、マージを催促しない（TestGoOnNudgeIsGivenOncePerWork）
+		if got, err := hub.TurnEndDue("SA"); err != nil || got == "" {
+			t.Fatalf("no nudge to go on: %q %v", got, err)
+		}
 	}
 	add("鳥")
 	if got := ended("h1", 2); strings.Count(got, nudge) != 1 || !strings.Contains(got, "feat/x has 2 commits") {
@@ -270,6 +274,147 @@ func TestMergeNudgeIsToldOncePerHeadAndWork(t *testing.T) {
 	add("次")
 	if got := ended("h2", 3); strings.Count(got, nudge) != 1 || !strings.Contains(got, "次") {
 		t.Fatalf("not nudged for a new work: %s", got)
+	}
+}
+
+// 作業中で利用者を待っていない AI がターンを終えようとすると、ターンの終わりのフックへの答え（TurnEndDue）で、作業ごとに 1 度だけ今の作業を続けるよう促す。
+// 促したら停滞の知らせを重ねない。促すまでは、その作業にマージを催促しない
+func TestGoOnNudgeIsGivenOncePerWork(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	noticeOf(t, s.URL, a)
+	var project string
+	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
+		project = id
+	}
+	lines := func() string {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		return strings.Join(hub.takeCallLines(a), "\n")
+	}
+	due := func() string {
+		t.Helper()
+		got, err := hub.TurnEndDue("SA")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	add := func(name string) {
+		t.Helper()
+		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"`+name+`","lane":"Doing","assignees":["ひよこ"],"makeCurrent":true}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("ticket-add = %d %s", code, got)
+		}
+		lines()
+	}
+	nudge := `matomezu (from plugin @matomezu/base): "You are ending your turn while holding your current work`
+	if got := due(); got != "" {
+		t.Fatalf("due without a work: %s", got)
+	}
+	add("鳥")
+	if got := due(); !strings.HasPrefix(got, nudge) || !strings.Contains(got, "鳥") {
+		t.Fatalf("first turn end: %s", got)
+	}
+	if got := due(); got != "" {
+		t.Fatalf("nudged twice for the same work: %s", got)
+	}
+	if err := hub.CheckStalls(time.Now().Add(13 * time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if got := lines(); strings.Contains(got, "no movement for") {
+		t.Fatalf("stall notice after a nudge: %s", got)
+	}
+	// 前の作業のコミットがブランチに残っていても、新しい作業には先に続けるよう促し、マージの催促はそのあと
+	add("次")
+	branch := func() string {
+		t.Helper()
+		if err := hub.HeardTurnBranch("SA", aiProgram{}, turnBranch{BranchFacts: engine.BranchFacts{Branch: "feat/x", Only: 1}, Head: "h1"}); err != nil {
+			t.Fatal(err)
+		}
+		return lines()
+	}
+	merge := "has 1 commit that no other branch"
+	if got := branch(); strings.Contains(got, merge) {
+		t.Fatalf("a merge nudge before the nudge to go on: %s", got)
+	}
+	if got := due(); !strings.HasPrefix(got, nudge) || !strings.Contains(got, "次") {
+		t.Fatalf("not nudged for a new work with commits on the branch: %s", got)
+	}
+	if got := branch(); !strings.Contains(got, merge) {
+		t.Fatalf("no merge nudge after the nudge to go on: %s", got)
+	}
+	// 前の作業に戻っても、促し直さない
+	var first string
+	for id, r := range recordsOf(t, s.URL, "@matomezu/taskboard:ticket") {
+		if r["name"] == "鳥" {
+			first = id
+		}
+	}
+	for _, args := range []string{`{"assignees":[]}`, `{"assignees":["ひよこ"],"makeCurrent":true}`} {
+		if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-update","args":`+args+`,"on":{"record":"`+first+`"}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+			t.Fatalf("ticket-update %s = %d %s", args, code, got)
+		}
+	}
+	lines()
+	if got := due(); got != "" {
+		t.Fatalf("nudged again after coming back to a work: %s", got)
+	}
+}
+
+// 作業が替わった知らせは、窓の利用者が替えたときは利用者の頼みの印を付け、管理者でない AI が替えたときは付けない（窓でなく常駐が利用者として行った物にも付けない。TestHostMessageWakesTheAssignedAI）
+func TestWorkChangeIsMarkedWhenTheUserChangesIt(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	b := joinedIn(t, s.URL, "LB", "101", "SB", "すずめ")
+	noticeOf(t, s.URL, a)
+	noticeOf(t, s.URL, b)
+	var project string
+	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
+		project = id
+	}
+	lines := func(p string) string {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		return strings.Join(hub.takeCallLines(p), "\n")
+	}
+	lines(a)
+	lines(b)
+	add := func(name, to string) string {
+		return `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"` + project + `","name":"` + name + `","lane":"Doing","assignees":["` + to + `"]}}`
+	}
+	if code, got := postPerform(t, s.URL, strings.TrimSuffix(add("鳥", "ひよこ"), "}")+`,"client":"c1"}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("ticket-add = %d %s", code, got)
+	}
+	marked := `matomezu (from plugin @matomezu/base) (as your user's request): "Your current work is now`
+	if got := lines(a); !strings.Contains(got, marked) {
+		t.Fatalf("the user's change is not marked: %s", got)
+	}
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", add("次", "すずめ"), map[string]string{aiwire.ParticipantHeader: a}); !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("ticket-add by an AI = %s", got)
+	}
+	got := lines(b)
+	if !strings.Contains(got, `matomezu (from plugin @matomezu/base): "Your current work is now`) || strings.Contains(got, marked) {
+		t.Fatalf("an AI's change is marked or not told: %s", got)
+	}
+	// 利用者が選んだ管理者のワークルームの AI が替えたら、印を付ける（自動で決まった管理者には付けない。上の「次」）
+	roomA := ""
+	for id, r := range recordsOf(t, s.URL, "@matomezu/base:workroom") {
+		if r["name"] == "ひよこ" {
+			roomA = id
+		}
+	}
+	if _, got := postPerform(t, s.URL, `{"action":"@matomezu/base:admin-set","args":{"workroom":"`+roomA+`"},"on":{"record":"admin"},"lang":"ja","now":"2026-11-08T01:01:00.000Z"}`); !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("admin-set = %s", got)
+	}
+	lines(b)
+	byAdmin := `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"` + project + `","name":"三","lane":"Doing","assignees":["すずめ"],"makeCurrent":true}}`
+	if got, _ := call(t, "POST", s.URL+"/api/ai/perform", byAdmin, map[string]string{aiwire.ParticipantHeader: a}); !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("ticket-add by the administrator = %s", got)
+	}
+	if got := lines(b); !strings.Contains(got, `matomezu (from plugin @matomezu/base) (as your user's request): "Your current work`) {
+		t.Fatalf("the chosen administrator's change is not marked: %s", got)
 	}
 }
 

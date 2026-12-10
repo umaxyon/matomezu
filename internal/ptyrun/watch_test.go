@@ -20,6 +20,8 @@ func TestTextWatch(t *testing.T) {
 		{"charset", nil, []string{"is disabled \x1b(Bwhile a task is in progress"}, true},
 		{"before watch", []string{want}, nil, false},
 		{"escape left open before watch", []string{"\x1b["}, []string{"Ais disabled while a task is in progress"}, true},
+		{"spaces skipped by cursor forward", nil, []string{"is\x1b[1Cdisabled\x1b[Cwhile\x1b[1Ca\x1b[1Ctask\x1b[1Cis\x1b[1Cin\x1b[1Cprogress"}, true},
+		{"spaces skipped by cursor position", nil, []string{"\x1b[5;3His\x1b[5;6Hdisabled\x1b[5;15Hwhile a task is in progress"}, true},
 		{"other text", nil, []string{"Your conversation was refreshed"}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {

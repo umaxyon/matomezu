@@ -116,6 +116,16 @@ func (h *Hub) pairedFromHeld(hostID string, sc sendChain) (*pairedFrom, *Perform
 	return &pairedFrom{hostID: hostID, label: label, sender: *sc.from, asUser: r.Requests == requestsAsUser, limit: rallyLimitOf(r)}, nil
 }
 
+// pairedAsUserHeld は、ペアリングしたホスト hostID からの頼みを、利用者の頼みとして受けるか（そのホストの requests。ペアリングしていなければ偽。h.mu を持って呼ぶ）
+func (h *Hub) pairedAsUserHeld(hostID string) bool {
+	e := h.entrance.Load()
+	if e == nil {
+		return false
+	}
+	r, _, ok := e.peers.pairedRecord(hostID)
+	return ok && r.Requests == requestsAsUser
+}
+
 // hostIDByLabelHeld は、matomezu ペイロードの送り先に書いたホストエイリアス label の、ペアリングしたホストの id。引けなければ（ほかのホストとのやり取りを止めている・
 // そのエイリアスのホストが無い）、届かなかった結果の先を書いていても、バルクを断る答えを返す（書き方の誤りなので。h.mu を持って呼ぶ）
 func (h *Hub) hostIDByLabelHeld(label string) (string, *Performed) {

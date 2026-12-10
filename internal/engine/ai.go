@@ -12,7 +12,7 @@ func (e *Engine) AIPlaced(book json.RawMessage) (out json.RawMessage, err error)
 }
 
 // AIPageLook は、ページ 1 枚（ブックの中のページでも、ブックの外のページでも）の、AI に見せる描いた結果を返す（read_page の答えに足す項目の JSON のオブジェクト。
-// 形の描いた位置と大きさ placed、文字が全部は出ない物 truncated、描いた色 colors。形はエンジンが決め、ホストはそのまま足す）。
+// 形の描いた位置と大きさ placed、文字が全部は出ない物 truncated、重なった物 overlaps、描いた色 colors。形はエンジンが決め、ホストはそのまま足す）。
 // settings は利用者の設定（文字の色の上書きを読む）。at はページの在る所（形が描くのに使うほかのページを at.Src から引く）。ids が nil でなければ、その id の物だけにする（read_page で物を指したとき）
 func (e *Engine) AIPageLook(page, settings json.RawMessage, ids []string, at PageWhere) (out json.RawMessage, err error) {
 	defer e.lock(&err)()

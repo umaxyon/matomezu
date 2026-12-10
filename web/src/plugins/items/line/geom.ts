@@ -69,34 +69,6 @@ export function leftNormalAt(pts: Point[], at: number): Point {
 // 折れ線の区間（隣り合う 2 点）の並び
 export const segmentsOf = (pts: Point[]): [Point, Point][] => pts.slice(1).map((p, i) => [pts[i] as Point, p])
 
-// 線分が矩形の内側を通るか（縁から 1 の内側。縁に触れるだけのものは数えない）。斜めの線分も厳密に見る
-export function segmentThroughRect([{ x: ex1, y: ey1 }, { x: ex2, y: ey2 }]: [Point, Point], r: Rect) {
-  const m = 1
-  const x0 = r.x + m,
-    y0 = r.y + m,
-    x1 = r.x + r.w - m,
-    y1 = r.y + r.h - m
-  if (x1 <= x0 || y1 <= y0) return false
-  // Liang–Barsky で線分を矩形に切り取り、残れば通っている
-  const dx = ex2 - ex1,
-    dy = ey2 - ey1
-  let t0 = 0,
-    t1 = 1
-  const clip = (p: number, q: number) => {
-    if (p === 0) return q > 0
-    const t = q / p
-    if (p < 0) {
-      if (t > t1) return false
-      if (t > t0) t0 = t
-    } else {
-      if (t < t0) return false
-      if (t < t1) t1 = t
-    }
-    return true
-  }
-  return clip(-dx, ex1 - x0) && clip(dx, x1 - ex1) && clip(-dy, ey1 - y0) && clip(dy, y1 - ey1) && t0 < t1
-}
-
 // 矩形の真ん中
 export const centerOf = (r: Rect): Point => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 })
 

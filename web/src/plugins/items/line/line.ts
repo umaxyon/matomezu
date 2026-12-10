@@ -7,7 +7,7 @@ import type { CoreCatalog, ItemId, ItemPage, MessageKey } from "../../../plugin-
 import { SHOWN_KINDS } from "../../../plugin-api"
 import { allowedItems, richText, settingValue } from "../../base"
 import { CAPTION_OFFSET_MAX } from "./caption"
-import { linesBelongingPoints, linesBounds, linesMinimap } from "./drawn"
+import { linesBelongingPoints, linesBounds, linesDrawnPaths } from "./drawn"
 import { HEADS } from "./heads"
 import { kit } from "./kit"
 import { lineGaps, linesHold, tidyLines, unpinLines } from "./placed"
@@ -56,7 +56,7 @@ export const LINE_ROUTE = kit.defineSetting({
 
 // 線は置いた形と次の決まりを持つ: つないだ組は間隔を広げる（placed.ts の lineGaps）、形が変わったあと引けなくなった手直しを消す（tidyLines）、
 // 形を並べ直したら端の固定と手直しを外す（unpinLines）、中身をずらしたら手直しの点も一緒にずらす（shiftLines）、描いたときの外枠を測る（drawn.ts の linesBounds）、どの印刷区画に属するかを決める点は手で直した区間の折れ目（linesBelongingPoints）、両端がつなげる形にあり同じ組に 2 本無い（linesHold）。
-// ミニマップには通り道を折れ線で描く（linesMinimap）
+// 描いた通り道とキャプションの札の四角を答える（linesDrawnPaths。ミニマップの絵と AI に見せる重なりが使う）
 export const LINE = kit.defineConnector({
   id: "connector-line",
   kind: "connector",
@@ -81,7 +81,7 @@ export const LINE = kit.defineConnector({
   bounds: (lines, areas, setting) => linesBounds(lines, areas, setting(LINE_ROUTE) === "elbow"),
   printBelongingPoints: (lines, areas, setting) => linesBelongingPoints(lines, areas, setting(LINE_ROUTE) === "elbow"),
   holds: linesHold,
-  minimap: (lines, areas, setting) => linesMinimap(lines, areas, setting(LINE_ROUTE) === "elbow"),
+  drawnPathsOf: (lines, areas, setting) => linesDrawnPaths(lines, areas, setting(LINE_ROUTE) === "elbow"),
   // AI に見せる描いた色（ビューの CSS と同じ変数）
   aiPaint: { roles: { line: "var(--line-color)", text: "var(--line-text)" } },
   tokens: [

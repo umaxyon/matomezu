@@ -44,5 +44,6 @@ describe("idRefPaths", () => {
 test("AI に見せる形には印を出さない（印の有る無しで同じ）", () => {
   const marked = z.strictObject({ page: ID, pages: z.array(ID) })
   const plain = z.strictObject({ page: z.string().min(1), pages: z.array(z.string().min(1)) })
-  expect(aiSchema(marked)).toEqual(aiSchema(plain))
+  const catalog = { enums: new Map(), enumValues: new Map() }
+  expect(aiSchema(marked, catalog)).toEqual(aiSchema(plain, catalog))
 })

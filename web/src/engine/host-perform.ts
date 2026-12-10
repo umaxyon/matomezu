@@ -25,7 +25,15 @@ import type { RecordAnnotationsChange } from "../core/record-annotation"
 import { type Counters, REMOVED, type RecordChange, restoreCounters, restoreRecords } from "../core/records"
 import type { Book } from "../core/schema/book"
 import { langOf, restoreSettings } from "../core/settings"
-import { type AiTruncated, aiTruncatedOfPage, NO_AI_TRUNCATED, pageTextOf } from "../plugins/base"
+import {
+  type AiOverlap,
+  type AiTruncated,
+  aiOverlapsOfPage,
+  aiTruncatedOfPage,
+  NO_AI_OVERLAPS,
+  NO_AI_TRUNCATED,
+  pageTextOf,
+} from "../plugins/base"
 import type { Assembled } from "../store/plugin"
 import { aiSchema, badArgsText } from "./ai-schema"
 import { KEPT, withKeptRows } from "./kept-rows"
@@ -152,7 +160,7 @@ function refusal(
     return {
       ok: false,
       reason: done.reason,
-      detail: badArgsText(aiSchema(def.describeArgs?.(catalog) ?? def.args), done.issues),
+      detail: badArgsText(aiSchema(def.describeArgs?.(catalog) ?? def.args, catalog), done.issues),
     }
   if ("permission" in done)
     return {
@@ -301,6 +309,7 @@ export function perform(of: Assembled, input: Input): Output {
   const notice = [
     shiftNotice(pages),
     isAI(actor) ? truncatedNotice(catalog, pages) : null, // 知らせは AI にだけ届くので、人の操作では測らない
+    isAI(actor) ? overlapsNotice(catalog, pages) : null,
     followedNotice(done.followed ?? []),
   ]
     .filter(n => n !== null)
@@ -482,6 +491,41 @@ function truncatedNotice(catalog: CoreCatalog, pages: ReturnType<typeof changedP
   return lines.length
     ? `Some text is no longer shown whole (… or left out), with the actions that show it all (fixes): ${lines.join("; ")}.`
     : null
+}
+
+// 前に測ったページの重なった物（台帳ごと、ページの id ごとに、測ったページの JSON と答え）。知らせは変える前と後の両方を測るので、
+// 続けて同じページを変えるとき、前の後をこの次の前に使い、線の道筋の計算を 1 回で済ませる。覚えるのは台帳ごとに OVERLAPS_KEPT ページまで
+const OVERLAPS_KEPT = 16
+const keptOverlapsOf = new WeakMap<CoreCatalog, Map<string, { json: string; overlaps: readonly AiOverlap[] }>>()
+
+// ページ page の重なった物（読めないページと、プレゼンテーションが答えないページは無し）
+function overlapsIn(catalog: CoreCatalog, page: ItemPage | undefined): readonly AiOverlap[] {
+  const read = page && readablePage(catalog, page, true)
+  if (!read) return []
+  const json = JSON.stringify(read)
+  const keptOverlaps = keptOverlapsOf.get(catalog) ?? new Map()
+  keptOverlapsOf.set(catalog, keptOverlaps)
+  const kept = keptOverlaps.get(page.id)
+  if (kept?.json === json) return kept.overlaps
+  const found = aiOverlapsOfPage(catalog, read as ItemPage)
+  const overlaps = found === NO_AI_OVERLAPS ? [] : found
+  keptOverlaps.delete(page.id)
+  keptOverlaps.set(page.id, { json, overlaps })
+  if (keptOverlaps.size > OVERLAPS_KEPT) keptOverlaps.delete(keptOverlaps.keys().next().value as string)
+  return overlaps
+}
+
+// 重なりの組（物とその中の所、かぶる物とその中の所）
+const overlapKey = (o: AiOverlap): string => JSON.stringify([o.id, o.part ?? "", o.over, o.overPart ?? ""])
+
+// 変えたページで、新しく重なった物（前には無かった組。read_page の overlaps と同じ形）
+function overlapsNotice(catalog: CoreCatalog, pages: ReturnType<typeof changedPages>): string | null {
+  const lines = pages.flatMap(({ from, to, at }) => {
+    const old = new Set(overlapsIn(catalog, from).map(overlapKey))
+    const fresh = overlapsIn(catalog, to).filter(o => !old.has(overlapKey(o)))
+    return fresh.length > 0 ? [`${at}: ${JSON.stringify(fresh)}`] : []
+  })
+  return lines.length ? `Some things now overlap (as read_page answers overlaps): ${lines.join("; ")}.` : null
 }
 
 // フォローステップが応じて変えたレコードがあれば、AI への知らせ（アクションのほかに変わった物）

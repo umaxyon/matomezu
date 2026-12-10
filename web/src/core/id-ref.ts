@@ -23,10 +23,30 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 // 値 value のうち、形 schema で印の付いた所にある文字の値の道（並びの中は番号）。形に合わない値でも辿れる所まで辿る。
 // どの枝の形か決まらない union は、値に合いそうな枝の全部が同じ道に印を付けているときだけ、その道を返す
 export function idRefPaths(schema: z.ZodType, value: unknown, at: Path = []): Path[] {
-  if (isIdRef(schema)) {
-    if (typeof value === "string") return [at]
-    if (Array.isArray(value)) return value.flatMap((v, i) => (typeof v === "string" ? [[...at, i]] : []))
+  return markedPaths(schema, value, s => (isIdRef(s) ? true : undefined), at).map(m => m.path)
+}
+
+// 印の付いた所: 値の中の道と、そこの印（markOf が形から読んだ物）
+export interface Marked<M> {
+  path: Path
+  mark: M
+}
+
+// 値 value のうち、形 schema で印（markOf が形から読む。無ければ undefined）の付いた所にある文字の値の道と、その印。形に合わない値でも辿れる所まで辿る。
+// どの枝の形か決まらない union は、値に合いそうな枝の全部が同じ道に同じ印を付けているときだけ、その道を返す
+export function markedPaths<M>(
+  schema: z.ZodType,
+  value: unknown,
+  markOf: (schema: z.ZodType) => M | undefined,
+  at: Path = [],
+): Marked<M>[] {
+  const mark = markOf(schema)
+  if (mark !== undefined) {
+    if (typeof value === "string") return [{ path: at, mark }]
+    if (Array.isArray(value))
+      return value.flatMap((v, i) => (typeof v === "string" ? [{ path: [...at, i], mark }] : []))
   }
+  const walk = (s: z.ZodType, v: unknown, p: Path) => markedPaths(s, v, markOf, p)
   const def = defOf(schema)
   switch (def.type) {
     case "optional":
@@ -37,47 +57,52 @@ export function idRefPaths(schema: z.ZodType, value: unknown, at: Path = []): Pa
     case "catch":
     case "nonoptional":
     case "success":
-      return idRefPaths(def.innerType as z.ZodType, value, at)
+      return walk(def.innerType as z.ZodType, value, at)
     case "pipe":
-      return idRefPaths(def.in as z.ZodType, value, at)
+      return walk(def.in as z.ZodType, value, at)
     case "lazy":
-      return idRefPaths((def.getter as () => z.ZodType)(), value, at)
+      return walk((def.getter as () => z.ZodType)(), value, at)
     case "object": {
       if (!isObject(value)) return []
       const shape = def.shape as Record<string, z.ZodType>
       const rest = def.catchall as z.ZodType | undefined
       return Object.entries(value).flatMap(([k, v]) => {
         const s = shape[k] ?? rest
-        return s ? idRefPaths(s, v, [...at, k]) : []
+        return s ? walk(s, v, [...at, k]) : []
       })
     }
     case "record": {
       if (!isObject(value)) return []
-      return Object.entries(value).flatMap(([k, v]) => idRefPaths(def.valueType as z.ZodType, v, [...at, k]))
+      return Object.entries(value).flatMap(([k, v]) => walk(def.valueType as z.ZodType, v, [...at, k]))
     }
     case "array":
-      return Array.isArray(value) ? value.flatMap((v, i) => idRefPaths(def.element as z.ZodType, v, [...at, i])) : []
+      return Array.isArray(value) ? value.flatMap((v, i) => walk(def.element as z.ZodType, v, [...at, i])) : []
     case "tuple": {
       if (!Array.isArray(value)) return []
       const items = def.items as z.ZodType[]
-      return value.flatMap((v, i) => (items[i] ? idRefPaths(items[i], v, [...at, i]) : []))
+      return value.flatMap((v, i) => (items[i] ? walk(items[i], v, [...at, i]) : []))
     }
     case "intersection":
-      return [...idRefPaths(def.left as z.ZodType, value, at), ...idRefPaths(def.right as z.ZodType, value, at)]
+      return [...walk(def.left as z.ZodType, value, at), ...walk(def.right as z.ZodType, value, at)]
     case "union":
-      return unionPaths(def.options as z.ZodType[], value, at)
+      return unionMarks(def.options as z.ZodType[], value, markOf, at)
     default:
       return []
   }
 }
 
-// union の枝のうち値に合いそうな物の全部が付けている道（合いそうな枝が無ければ無い）
-function unionPaths(options: readonly z.ZodType[], value: unknown, at: Path): Path[] {
+// union の枝のうち値に合いそうな物の全部が付けている道と印（合いそうな枝が無ければ無い）
+function unionMarks<M>(
+  options: readonly z.ZodType[],
+  value: unknown,
+  markOf: (schema: z.ZodType) => M | undefined,
+  at: Path,
+): Marked<M>[] {
   const fits = options.filter(o => fitsLoosely(o, value))
   if (fits.length === 0) return []
-  const [first, ...others] = fits.map(o => idRefPaths(o, value, at).map(p => JSON.stringify(p)))
-  const common = (first ?? []).filter(p => others.every(o => o.includes(p)))
-  return common.map(p => JSON.parse(p) as Path)
+  const [first, ...others] = fits.map(o => markedPaths(o, value, markOf, at).map(m => JSON.stringify(m)))
+  const common = (first ?? []).filter(m => others.every(o => o.includes(m)))
+  return common.map(m => JSON.parse(m) as Marked<M>)
 }
 
 // 値 value が形 schema の枝に合いそうか: 値の種類（文字・並び・物）が合い、物なら値のキーが全部その形にあり、決まった値（literal）のキーが合う
