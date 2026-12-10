@@ -51,7 +51,7 @@
 //	POST /api/hosts/port      ホストどうしの入口のポートを取り直す（hosts.go の RepickHostPort）。{"ok": true} か 409  … 画面から
 //	POST /api/hosts/wsl-proxy WSLプロキシを立て直す（hosts_wslproxy.go の RestartWSLProxy）。{"ok": true} か 409  … 画面から
 //	POST /api/hosts/firewall  {"allow"} Windows のファイアウォールで入口のポートを許可する・取り消す（hosts.go の SetFirewall）。{"ok": true} か 409  … 画面から
-//	POST /api/hosts/held/drop {"host", "id"} ほかのホストへの未配達のメッセージを捨てる（held_message.go の DropHeldMessage）。{"ok": true}  … 画面から
+//	POST /api/hosts/held/drop {"host", "id"} ほかのホストへの未配達のメッセージ（ホスト接続待ち）を捨てる（held_message.go の DropHeldMessage）。{"ok": true}  … 画面から
 //	POST /api/hosts/pair      {"addr", "manual"} addr（番地:ポート）のホストにペアリングを頼み始める。様子は host-peers で知らせる。{"ok": true} か 409  … 画面から
 //	POST /api/hosts/pair/end  頼んでいるペアリングをやめる。{"ok": true}  … 画面から
 //	POST /api/hosts/check     ペアリングしたホストとつながっているかを確かめ始める（ファイアウォールの規則も読み直す）。{"ok": true}  … 画面から

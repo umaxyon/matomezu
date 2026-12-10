@@ -21,14 +21,14 @@ func closeWindows(h *Hub) {
 	h.mu.Unlock()
 }
 
-// slowRetries は、ホスト h が未配達のメッセージを間を置いて送り直さないようにする（つながったと分かったときだけ送り直す）
+// slowRetries は、ホスト h が未配達のメッセージ（ホスト接続待ち）を間を置いて送り直さないようにする（つながったと分かったときだけ送り直す）
 func slowRetries(h *Hub) {
 	h.hostQueues.mu.Lock()
 	h.hostQueues.retryFirst, h.hostQueues.retryMax = time.Hour, time.Hour
 	h.hostQueues.mu.Unlock()
 }
 
-// heldCount は、ホスト h が持つ、未配達のメッセージの数
+// heldCount は、ホスト h が持つ、未配達のメッセージ（ホスト接続待ち）の数
 func heldCount(h *Hub) int {
 	q := &h.hostQueues
 	q.mu.Lock()
@@ -121,7 +121,7 @@ func TestARefusedOrExpiredHeldMessageIsDroppedAndTold(t *testing.T) {
 	}
 }
 
-// ペアリングを解いたら、そのホストへの未配達のメッセージを捨てて知らせる
+// ペアリングを解いたら、そのホストへの未配達のメッセージ（ホスト接続待ち）を捨てて知らせる
 func TestUnpairingDropsTheHeldMessages(t *testing.T) {
 	t.Parallel()
 	as, bs, a, b := pairedWorlds(t)
@@ -163,7 +163,7 @@ func TestOnlyFailuresThatMayPassLaterAreHeld(t *testing.T) {
 	}
 }
 
-// 未配達のメッセージは、ペアリングしたホストの様子に送った順で載り（キャンセルの知らせは載せない）、利用者が捨てると消え、送り手の AI に知らせる
+// 未配達のメッセージ（ホスト接続待ち）は、ペアリングしたホストの様子に送った順で載り（キャンセルの知らせは載せない）、利用者が捨てると消え、送り手の AI に知らせる
 func TestTheUserDropsAHeldMessage(t *testing.T) {
 	t.Parallel()
 	as, bs, a, b := pairedWorlds(t)
@@ -256,7 +256,7 @@ func TestHeldMessagesHaveALimit(t *testing.T) {
 	}
 }
 
-// ほかのホストとつながない設定にしたら、未配達のメッセージを捨てて送り手の AI に知らせる。キャンセルの知らせは画面に出さず、捨てても誰にも知らせない
+// ほかのホストとつながない設定にしたら、未配達のメッセージ（ホスト接続待ち）を捨てて送り手の AI に知らせる。キャンセルの知らせは画面に出さず、捨てても誰にも知らせない
 func TestTurningTheConnectionOffDropsTheHeldMessages(t *testing.T) {
 	t.Parallel()
 	as, bs, a, b := pairedWorlds(t)
