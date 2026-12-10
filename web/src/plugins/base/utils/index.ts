@@ -26,7 +26,7 @@ export {
 export { type LinkTarget, linkTarget } from "./link-target"
 export { MOTION_MS } from "./motion-ms"
 export { moved } from "./moved"
-export { hasOpenedPage, stagePageId } from "./opened-page"
+export { hasEditedPage, hasOpenedPage, stagePageId } from "./opened-page"
 export { actionsOfPage } from "./page-actions"
 export { toPaperDelta } from "./paper-delta"
 export { whenAnswered, whenPerformed } from "./performed"

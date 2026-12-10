@@ -1,22 +1,33 @@
-// 背景編集モードのコマンド: 背景（ページの slide。背景を持つタイプだけ）を直すモードに入る・出る、中身を隠す、背景の印刷の設定を変える。
+// 背景編集モードのコマンド: 背景（ページの slide。背景を持つタイプだけ）か、バインダ背景（バインダ背景を持つタイプのバインダの 1 枚）を直すモードに入る・出る、
+// 中身を隠す、背景の印刷の設定を変える、バインダ背景を敷くかの設定を変える。
 // モードはステージが持つ（core/stage.ts の edits）。中身を隠しているかは base が持つステージのプラグイン状態（states.ts。モードを出ると戻る）
 
 import { pageType } from "../../../core/core-catalog"
-import { slideIsBackground } from "../../../core/def/page-type"
+import { hasBinderBackground, slideIsBackground } from "../../../core/def/page-type"
+import { binderBackgroundIdOf } from "../../../core/folders-tree"
 import { editingBackground as isEditing } from "../../../core/stage"
 import { type CommandActions, type CommandContext, NO_BOOK } from "../../../store/commands/def"
 import { kit } from "../kit"
 import { PAGE_UPDATE } from "../pages/page-update"
 import { BACKGROUND_PRINT, type BackgroundPrint } from "../print-preview/settings"
 import { hasOpenedPage } from "../utils/opened-page"
+import { BINDER_BACKGROUND_LAID, type BinderBackgroundLaid } from "./binder-background"
 import { CONTENT_HIDDEN } from "./states"
 
 const editingBackground = (ctx: CommandContext): boolean => isEditing(ctx.stage)
 
-// 開いているページが、背景を持つタイプのページか
+// 開いているページが、背景を持つタイプのページか、バインダ背景を持つバインダの中のページか
 const hasBackground = (ctx: CommandContext): boolean => {
-  return hasOpenedPage(ctx) && slideIsBackground(pageType(ctx.catalog, ctx.page.type))
+  if (!hasOpenedPage(ctx)) return false
+  const type = pageType(ctx.catalog, ctx.page.type)
+  return (
+    slideIsBackground(type) ||
+    (hasBinderBackground(type) && binderBackgroundIdOf(ctx.folders, ctx.page.id) !== undefined)
+  )
 }
+
+// バインダ背景を直している間か
+const editingBinderBackground = (ctx: CommandContext): boolean => ctx.stage.edits === "binder-background"
 
 // 背景編集モードに入ったとき、前に隠していた中身は見せる
 const showContent = (a: CommandActions) => a.resetPluginState(CONTENT_HIDDEN)
@@ -76,6 +87,19 @@ export const BACKGROUND_PRINT_SET = kit.defineCommand({
     if (!hasOpenedPage(ctx)) return
     a.perform(PAGE_UPDATE.id, { settings: { [BACKGROUND_PRINT.id]: mode } }, { page: ctx.page.id })
   },
-  // ブックの外のページには印刷が無いので、出さない
-  when: ctx => editingBackground(ctx) && ctx.book !== NO_BOOK,
+  // ブックの外のページには印刷が無いので、出さない。バインダ背景は、敷いたページと一緒に刷る（背景の印刷の設定は無い）
+  when: ctx => ctx.stage.edits === "slide" && ctx.book !== NO_BOOK,
+})
+
+// 開いているページにバインダ背景を敷くかの設定を変える（バインダ背景を直している間の、フッタの「敷く・敷かない」）
+export const BINDER_BACKGROUND_LAY_SET = kit.defineCommand({
+  id: "binder-background-lay-set",
+  performs: [PAGE_UPDATE.id],
+  permissionScope: "opened-page",
+  title: "Lay binder background",
+  run: (ctx, a, { laid }: { laid: BinderBackgroundLaid }) => {
+    if (!hasOpenedPage(ctx)) return
+    a.perform(PAGE_UPDATE.id, { settings: { [BINDER_BACKGROUND_LAID.id]: laid } }, { page: ctx.page.id })
+  },
+  when: editingBinderBackground,
 })

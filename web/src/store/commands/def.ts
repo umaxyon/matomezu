@@ -35,7 +35,7 @@ import type { RecordAnnotationsOf, RecordOn } from "../../core/record-annotation
 import type { RecordReader } from "../../core/record-source"
 import type { BinderEntry, Book } from "../../core/schema/book"
 import type { Settings } from "../../core/settings"
-import { NO_PAGE, NO_PAPER, NOTHING_OPENED, type Stage, shownPageId, toPaper } from "../../core/stage"
+import { editedPageId, NO_PAGE, NO_PAPER, NOTHING_OPENED, type Stage, shownPageId, toPaper } from "../../core/stage"
 import type { NO_TOOL, NO_TOOL_SET } from "../../core/tools"
 import type { StageListed, WindowState } from "../../core/window"
 import type { StageView, Workspace } from "../../core/workspace"
@@ -43,13 +43,15 @@ import type { Actions, BoundPlaceActions, ProbeActions, WindowActions } from "..
 import type { NO_DIALOG, OpenedDialog } from "../dialogs"
 import type { Defs } from "./index"
 
-// コマンドの許可スコープ: "book" はページもアイテムも変えない、"opened-page" は開いているページ、"selection" はその選んでいる物（形の中身やページのフィールドの中の物も含む）。
+// コマンドの許可スコープ: "book" はページもアイテムも変えない、"opened-page" は開いているページ、"edited-page" はステージが直しているページ（editedPage）、
+// "selection" はステージが直しているページの選んでいる物（形の中身やページのフィールドの中の物も含む）。
 // { page } には、ページの id が入っている引数の名前を書く（右クリックしたページのように、引数が所を決めるとき）。
 // { entry } にはエントリ（ページかバインダ）の id、{ creates } には作るページのタイプの id が入っている引数の名前を書く（アクションの許可スコープと同じ）。
 // 言葉で言えなければ、呼ばれた場所の様子と引数（まだ無ければ undefined）から所を返す関数
 type CommandScope<A = unknown> =
   | "book"
   | "opened-page"
+  | "edited-page"
   | "selection"
   | { page: ArgsOfType<A, string> }
   | { entry: ArgsOfType<A, string> }
@@ -60,6 +62,7 @@ type CommandScope<A = unknown> =
 export type AnyCommandScope =
   | "book"
   | "opened-page"
+  | "edited-page"
   | "selection"
   | { page: string }
   | { entry: string }
@@ -87,9 +90,14 @@ export function commandScopeOf(
     // 引数がまだ無ければ、所は分からない（問う側が、開いているページで問う）
     return typeof page === "string" ? { page } : undefined
   }
-  const page = shownPageId(ctx.stage.opened)
+  if (scope === "opened-page") {
+    const page = shownPageId(ctx.stage.opened)
+    return page === NO_PAGE ? {} : { page }
+  }
+  // 選んでいる物は、ステージが直しているページの物（バインダ背景を直している間は、バインダ背景のページの物）
+  const page = editedPageId(ctx.stage, ctx.folders)
   const on = page === NO_PAGE ? {} : { page }
-  return scope === "opened-page" ? on : { ...on, ids: ctx.stage.selection }
+  return scope === "edited-page" ? on : { ...on, ids: ctx.stage.selection }
 }
 
 // 呼ばれた場所のスクリーン（コマンドの文脈が持つ形。ほかのスクリーンを名指さないよう、id は持たない）
@@ -142,6 +150,9 @@ export interface CommandContext extends ScreenCommandContext {
   book: Book | typeof NO_BOOK // そのステージで開いているブック（並びは隠しページを除く。開いている物がブックでなければ NO_BOOK）
   outsideBinder: BinderEntry | typeof NO_OUTSIDE_BINDER // そのステージで開いているブックの外のバインダ（中のページごと。並びは隠しページを除く。開いている物がブックの外のバインダでなければ NO_OUTSIDE_BINDER）
   page: ItemPage | typeof NO_PAGE // そのステージで開いているページ（ブックの中でも外でも。ページを開いていなければ NO_PAGE）
+  // そのステージが直しているページ: バインダ背景を直している間（背景編集モード）は開いているページのバインダのバインダ背景のページ、ほかは page。
+  // 形を置く・動かすなど、直している並びの物を変えるコマンドはこれを使う
+  editedPage: ItemPage | typeof NO_PAGE
   history: History // そのステージで開いているステージエントリ（ブックか、ブックの外のページ・バインダ）の、画面の履歴（何も開いていなければ空）
   annotations: readonly Annotation[] // 開いているページのアノテーション（読むだけ。ページを開いていなければ空）
   toPaper(p: Point): Point | typeof NO_PAPER // 表示領域の中の点（左上から）を、そのステージの今の紙の上の点に直す（紙が無ければ NO_PAPER）

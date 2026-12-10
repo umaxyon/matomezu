@@ -375,6 +375,7 @@ import {
   BACKGROUND_PRINT_SET,
   BACKGROUND_TOGGLE,
   BINDER_BACKGROUND_LAID,
+  BINDER_BACKGROUND_LAY_SET,
   type CONTENT_HIDDEN,
   type PRINT_AREAS_HIDDEN,
   STAGE_CLOSE,
@@ -1091,6 +1092,7 @@ export const BASE = defineBuiltin(
       BACKGROUND_END,
       BACKGROUND_HIDE_CONTENT,
       BACKGROUND_PRINT_SET,
+      BINDER_BACKGROUND_LAY_SET,
       TOOL_NEXT,
       TOOL_SET,
       TOOL_PICKER,
@@ -1561,6 +1563,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:background-end": typeof BACKGROUND_END
     "@matomezu/base:background-hide-content": typeof BACKGROUND_HIDE_CONTENT
     "@matomezu/base:background-print-set": typeof BACKGROUND_PRINT_SET
+    "@matomezu/base:binder-background-lay-set": typeof BINDER_BACKGROUND_LAY_SET
     "@matomezu/base:tool-next": typeof TOOL_NEXT
     "@matomezu/base:tool-set": typeof TOOL_SET
     "@matomezu/base:tool-picker": typeof TOOL_PICKER
