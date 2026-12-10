@@ -144,6 +144,11 @@ func (h *Hub) AIPageSizes(book string) func(page json.RawMessage) int {
 	}
 }
 
+// AIBinderBackground は、AI に見せるバインダ背景のページ page（engine.AIBinderBackground。id と形の数と形が持つ名前だけ）
+func (h *Hub) AIBinderBackground(page json.RawMessage) (json.RawMessage, error) {
+	return h.engine.AIBinderBackground(page)
+}
+
 // AIBook は、AI に見せるブック id（本文 book）: 並びの全部のページ（バインダの中も）を AIPage に通す（読めない形のブックは、渡したまま返す）
 func (h *Hub) AIBook(id string, book json.RawMessage) (json.RawMessage, error) {
 	lineup := lineupOf(book)
@@ -153,7 +158,7 @@ func (h *Hub) AIBook(id string, book json.RawMessage) (json.RawMessage, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	at := h.pageWhereHeld(id)
-	shown, err := mapLineup(lineup, func(page json.RawMessage) (json.RawMessage, error) { return h.engine.AIPage(page, at) }, nil)
+	shown, err := mapLineup(lineup, func(page json.RawMessage) (json.RawMessage, error) { return h.engine.AIPage(page, at) }, h.engine.AIBinderBackground, nil)
 	if err != nil {
 		return nil, err
 	}

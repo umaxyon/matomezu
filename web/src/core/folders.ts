@@ -52,8 +52,14 @@ export const libraryReferencesOf = (folder: {
     ? folder.lineup.flatMap(r => (r.kind === "reference" ? [] : [r]))
     : (folder.lineup as readonly AnyEntryRef[])
 // フォルダ f が持つ物の参照: 並びと、バインダならバインダ背景のページ（並びの外。行がどのフォルダに入るかは、どこでもこれで数える）
-export const heldRefsOf = (f: Folder): readonly Folder["lineup"][number][] =>
+export const containedRefsOf = (f: Folder): readonly Folder["lineup"][number][] =>
   f.folderRole === "binder" && f.background ? [...f.lineup, f.background] : f.lineup
+// 置き場所から読んだままのフォルダの行 row が持つ物（containedRefsOf の、形を確かめる前の写し）: 並び（並びでなければ空）と、在ればバインダ背景
+export const rawContainedOf = (row: unknown): readonly unknown[] => {
+  const r = row as { lineup?: unknown; background?: unknown } | null | undefined
+  const lineup = Array.isArray(r?.lineup) ? (r.lineup as unknown[]) : []
+  return r?.background === undefined ? lineup : [...lineup, r.background]
+}
 // バインダ: 名前と、入れるページのタイプと、ページの id の並びと、ステージエントリが持つ設定の項目
 export interface BinderFolder {
   folderRole: "binder"

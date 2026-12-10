@@ -320,6 +320,13 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
       if (!def) problems.push(problem("E008", { id: t.id, kind: "item", ref: id }))
       else if (def.kind !== "shape") problems.push(problem("E042", { id: t.id, ref: id }))
     }
+    // バインダ背景は、バインダにまとまり、slide を本体にするタイプだけが持ち、敷くかの設定の項目をタイプの settings に選ぶ
+    const back = t.binderBackground
+    if (
+      back &&
+      (t.grouping !== "binder" || !t.slide || t.slide.background || !(t.settings ?? []).includes(back.setting))
+    )
+      problems.push(problem("E438", { id: t.id, setting: back.setting }))
     const scaled = t.slide?.scaled
     if (scaled) {
       for (const id of scaled.items)

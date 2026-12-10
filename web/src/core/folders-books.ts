@@ -5,8 +5,8 @@ import {
   type BinderFolder,
   type BookFolder,
   type BookLineupRef,
+  containedRefsOf,
   type Folder,
-  heldRefsOf,
   isHeld,
   type Library,
   type PageMeta,
@@ -119,7 +119,7 @@ export function unheldIn({ pages, folders }: Library, id: string): string[] {
   if (row) return isHeld(row) ? [] : [id]
   const folder = folders[id]
   if (folder?.folderRole !== "book" && folder?.folderRole !== "binder") return []
-  return heldRefsOf(folder).flatMap(r => (r.kind === "reference" ? [] : unheldIn({ pages, folders }, r.id)))
+  return containedRefsOf(folder).flatMap(r => (r.kind === "reference" ? [] : unheldIn({ pages, folders }, r.id)))
 }
 
 // ステージエントリ id（ブック・ブックの外のページ・ブックの外のバインダ）の中身を、全部持っているか。ステージは、持つまで中身を描かない

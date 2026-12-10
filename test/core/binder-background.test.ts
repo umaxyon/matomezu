@@ -2,12 +2,13 @@
 import { expect, test } from "bun:test"
 import { USER } from "../../web/src/core/actor"
 import { binderBackgroundDeclined } from "../../web/src/core/binder-background"
-import { findEditablePage, findPage, NO_PAGE } from "../../web/src/core/book"
+import { binderHolds, findActionPage, findPage, NO_PAGE } from "../../web/src/core/book"
 import { HOME_ID, type Library } from "../../web/src/core/folders"
 import { bookOf } from "../../web/src/core/folders-books"
 import { withChanges } from "../../web/src/core/folders-changes"
 import { performIn, type World } from "../../web/src/core/perform-world"
 import type { AnyPage, BinderEntry, Book } from "../../web/src/core/schema/book"
+import { editedPageId } from "../../web/src/core/stage"
 import { SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { CORE_CATALOG, libraryWith, sequence } from "../support"
 
@@ -38,7 +39,7 @@ const binderAfter = (w: World, done: ReturnType<typeof performIn>) =>
 test("バインダ背景のページは、並びのページとしては引かれず（開く・出す・指す所）、ページが対象のアクションでは直せる", () => {
   const book = testBook("b1", "B", [testBinder("f1", "束", SLIDE, slide("s1"))])
   expect(findPage(book, "f1-bg")).toBe(NO_PAGE)
-  expect(findEditablePage(book, "f1-bg")).not.toBe(NO_PAGE)
+  expect(findActionPage(book, "f1-bg")).not.toBe(NO_PAGE)
   const w = world()
   const done = performIn(
     w,
@@ -104,4 +105,45 @@ test("アクションの結果で、バインダ背景のページがバイン�
   expect(binderBackgroundDeclined("book", was, hidden as never)).toContain("cannot be hidden")
   // バインダごと消すのはよい
   expect(binderBackgroundDeclined("book", was, { ...was, lineup: [] })).toBeUndefined()
+})
+
+test("ページが対象のアクションで並びのページの紙を変えると、バインダ背景の紙も付いて来る。バインダ背景の紙だけは変わらない", () => {
+  const w = worldOf(libraryWith([testBook("b1", "B", [testBinder("f1", "束", SLIDE, slide("s1"))])]))
+  const turned = performIn(w, base("page-update"), { orientation: "portrait" }, { page: "s1" }, ctx())
+  expect(turned.ok).toBe(true)
+  expect(binderAfter(w, turned).background).toMatchObject({ orientation: "portrait" })
+  const alone = performIn(w, base("page-update"), { orientation: "portrait" }, { page: "f1-bg" }, ctx())
+  if (alone.ok) expect(binderAfter(w, alone).background).toMatchObject({ orientation: "landscape" })
+})
+
+test("バインダ背景の無いバインダは、ページが対象のアクションのあとに、並びの最初のページの紙の空のバインダ背景を持つ", () => {
+  const { background: _, ...bare } = testBinder("f1", "束", SLIDE, slide("s1"))
+  const w = worldOf(libraryWith([testBook("b1", "B", [bare])]))
+  const done = performIn(w, base("page-update"), { title: "x" }, { page: "s1" }, ctx())
+  expect(done.ok).toBe(true)
+  expect(binderAfter(w, done).background).toMatchObject({
+    type: SLIDE,
+    paper: "@matomezu/base:a4",
+    orientation: "landscape",
+  })
+})
+
+test("バインダ背景は、バインダ背景を持つタイプの、同じタイプで設定を持たないページだけ（binderHolds）", () => {
+  const binder = testBinder("f1", "束", SLIDE, slide("s1"))
+  const background = binder.background as AnyPage
+  expect(binderHolds(CORE_CATALOG, binder)).toBe(true)
+  expect(binderHolds(CORE_CATALOG, { ...binder, background: { ...background, settings: {} } as AnyPage })).toBe(false)
+  expect(
+    binderHolds(CORE_CATALOG, {
+      ...binder,
+      background: { ...background, type: "@matomezu/drawing:drawing" } as AnyPage,
+    }),
+  ).toBe(false)
+})
+
+test("ステージが直しているページは、バインダ背景を直している間だけバインダ背景のページ（editedPageId）", () => {
+  const w = world()
+  const opened = { kind: "page", page: "s2", outermost: { kind: "book", id: "b1" } } as never
+  expect(editedPageId({ opened, edits: "items" }, w.folders)).toBe("s2")
+  expect(editedPageId({ opened, edits: "binder-background" }, w.folders)).toBe("f1-bg")
 })

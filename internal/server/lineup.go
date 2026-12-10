@@ -19,31 +19,6 @@ type binderEntry struct {
 	Background json.RawMessage   `json:"background,omitempty"` // バインダ背景のページ（並びの外。無ければ無い）
 }
 
-// backgroundForAI は、AI に見せるバインダ背景 page: id と、形の字だけ（AI はバインダ背景が在るかと字だけを見る。形の位置や絵は見せない）
-func backgroundForAI(page json.RawMessage) json.RawMessage {
-	var p struct {
-		ID    string `json:"id"`
-		Slide []struct {
-			Props struct {
-				Text any `json:"text"`
-			} `json:"props"`
-		} `json:"slide"`
-	}
-	if json.Unmarshal(page, &p) != nil {
-		return nil
-	}
-	texts := []string{}
-	for _, s := range p.Slide {
-		if t, ok := s.Props.Text.(string); ok && t != "" {
-			texts = append(texts, t)
-		}
-	}
-	out, err := json.Marshal(map[string]any{"id": p.ID, "shapes": len(p.Slide), "text": texts})
-	if err != nil {
-		return nil
-	}
-	return out
-}
 
 // kindOf は、エントリの kind（読めなければ空）
 func kindOf(entry json.RawMessage) string {
@@ -96,11 +71,12 @@ func pageIDs(body json.RawMessage) []string {
 	return out
 }
 
-// mapLineup は、並び entries の要素を替えた並び: ページは page で、バインダは中の並びのページを page で替えてから binder で替える（AI に見せる並びを作る。バインダ背景は backgroundForAI にする）
+// mapLineup は、並び entries の要素を替えた並び: ページは page で、バインダは中の並びのページを page で替えてから binder で替える（バインダのバインダ背景は background で替える。AI に見せる並びを作る）
 // （binder が nil ならバインダはそのまま）。読めない要素はそのまま残す
 func mapLineup(
 	entries []json.RawMessage,
 	page func(json.RawMessage) (json.RawMessage, error),
+	background func(json.RawMessage) (json.RawMessage, error),
 	binder func(binderEntry) (json.RawMessage, error),
 ) ([]json.RawMessage, error) {
 	out := make([]json.RawMessage, 0, len(entries))
@@ -118,13 +94,15 @@ func mapLineup(
 				out = append(out, e)
 				continue
 			}
-			inner, err := mapLineup(f.Lineup, page, nil)
+			inner, err := mapLineup(f.Lineup, page, nil, nil)
 			if err != nil {
 				return nil, err
 			}
 			f.Lineup = inner
-			if f.Background != nil {
-				f.Background = backgroundForAI(f.Background)
+			if f.Background != nil && background != nil {
+				if f.Background, err = background(f.Background); err != nil {
+					return nil, err
+				}
 			}
 			if binder != nil {
 				made, err := binder(f)

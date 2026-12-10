@@ -5,11 +5,11 @@ import { z } from "zod"
 import {
   type AnyEntryRef,
   BROKEN,
+  containedRefsOf,
   type EntryRef,
   type Folder,
   type Folders,
   HOME_ID,
-  heldRefsOf,
   homeAndFoldersOf,
   isHiddenPage,
   isOpenRole,
@@ -21,6 +21,7 @@ import {
   type Pages,
   pageIn,
   pageMetaOf,
+  rawContainedOf,
   TOP_FOLDERS,
   TOP_IDS,
   TRASH_ID,
@@ -45,7 +46,7 @@ function placesOf(folders: Folders): ReadonlyMap<string, string> {
   const kept = placesKept.get(folders)
   if (kept) return kept
   const places = new Map<string, string>()
-  for (const f of Object.values(folders)) for (const r of heldRefsOf(f)) places.set(r.id, f.id)
+  for (const f of Object.values(folders)) for (const r of containedRefsOf(f)) places.set(r.id, f.id)
   placesKept.set(folders, places)
   return places
 }
@@ -139,7 +140,7 @@ export function treeHolds({ pages, folders }: Library): boolean {
     if (id !== null && rows[id] && rows[id].folderRole !== role) return false
   const holder = new Map<string, string>()
   for (const f of Object.values(folders)) {
-    for (const r of heldRefsOf(f)) {
+    for (const r of containedRefsOf(f)) {
       if (holder.has(r.id)) return false
       holder.set(r.id, f.id)
       if (
@@ -205,11 +206,11 @@ export function rowsHoldTree(rows: readonly unknown[], pages: readonly string[])
     if (namesHomeOrFolder(row) || isUnreadableRole((row as { folderRole?: unknown } | null)?.folderRole)) continue
     const parsed = LooseFolderSchema.safeParse(row)
     if (!parsed.success) continue
-    const { id, folderRole, lineup } = parsed.data
+    const { id, folderRole } = parsed.data
     // バインダのバインダ背景のページも、バインダが持つ物として並びの後ろに入れる（木の決まりを確かめるだけの写し）
-    const background = folderRole === "binder" ? (row as { background?: unknown }).background : undefined
-    const held = background === undefined ? lineup : [...lineup, background]
-    const refs = held.flatMap(r => (LooseRefSchema.safeParse(r).success ? [r as EntryRef] : []))
+    const refs = (folderRole === "binder" ? rawContainedOf(row) : parsed.data.lineup).flatMap(r =>
+      LooseRefSchema.safeParse(r).success ? [r as EntryRef] : [],
+    )
     folders[id] = { folderRole: folderRole === "binder" ? "binder" : "book", id, lineup: refs } as unknown as Folder
   }
   const inside = new Set<string>()

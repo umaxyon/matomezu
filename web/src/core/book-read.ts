@@ -1,7 +1,15 @@
 // 残しておいた行（置き場所から読んだまま）を、今の機能台帳で読む: 読めるブック・ページ・バインダと、読めない物とその訳（warning の番号）を分ける。
 // ブックの並びの決まりは core/book.ts の物で確かめる（読む向きは、ここから book.ts への一方向）
 
-import { binderHolds, binderHoldsOutside, lineupHolds, lineupIds, pageHoldsOutsideBinder, pagesOf } from "./book"
+import {
+  allPagesOf,
+  binderHolds,
+  binderHoldsOutside,
+  lineupHolds,
+  lineupIds,
+  pageHoldsOutsideBinder,
+  pagesOf,
+} from "./book"
 import { type CoreCatalog, ofDisabledPlugin } from "./core-catalog"
 import {
   type AnyEntryRef,
@@ -53,7 +61,7 @@ export function checkBooks(
     else {
       books.push(read.book)
       partial.push(
-        ...missingWarnings(missingIn(catalog, [read.book], pagesOf(read.book)), {
+        ...missingWarnings(missingIn(catalog, [read.book], allPagesOf(read.book)), {
           ...params,
           kind: "book",
           id: params.book,

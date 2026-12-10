@@ -1,6 +1,6 @@
 // アクションを行う前に、使えるかと認可ステップが止めるかを問う（perform の行う前の確かめと同じ答え。run は回さない）
 
-import { lineupWithoutHiddenOf, pagesOf } from "./book"
+import { allPagesOf, lineupWithoutHiddenOf } from "./book"
 import type { CoreCatalog } from "./core-catalog"
 import { type ActionContext, type ActionDef, type Subjects, takesBook } from "./def/action"
 import type { ReferredRecord } from "./def/permission"
@@ -206,7 +206,7 @@ export function permits(
   // ページ 1 枚ごとに問う形: 名指したページのうち、止められなかったページを残す。1 枚も残らなければ、最初のページの答えで断る。
   // 名指したページがブックに 1 枚も無ければ、ページでは問わない（無いページは run が断る）
   const named = args.success ? pagesScopeOf(action.permissionScope as AnyPermissionScope | undefined, args.data) : null
-  const each = named && book ? pagesOf(book).filter(p => named === "all" || named.includes(p.id)) : []
+  const each = named && book ? allPagesOf(book).filter(p => named === "all" || named.includes(p.id)) : []
   if (each.length > 0) {
     const answers = each.map(p => ({ page: p.id, answer: asking(book, { page: p.id }) }))
     const pages = answers.filter(a => a.answer.value === true).map(a => a.page)
