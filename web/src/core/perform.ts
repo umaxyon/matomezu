@@ -12,9 +12,9 @@ import {
   type RecordAnnotations,
 } from "./annotation"
 import { ASSET_ID_PATTERN } from "./assets"
-import { libraryWithBinderBackgrounds, withBinderBackgrounds } from "./binder-background"
+import { binderBackgroundDeclined, libraryWithBinderBackgrounds, withBinderBackgrounds } from "./binder-background"
 import {
-  findPage,
+  findEditablePage,
   foundPage,
   keepsPageTypes,
   keepsTypesIn,
@@ -268,6 +268,9 @@ export function runAction(
   if (!isDone(ran)) return ran
   const [was, now] = pagesBetween(action.target, subject, ran.next)
   const declined =
+    (action.target === "book" || action.target === "library"
+      ? binderBackgroundDeclined(action.target, subject as Library, ran.next as Library)
+      : undefined) ??
     hidingDeclined(was, now, named, action.target === "library" && action.restores === true) ??
     brokenHiding(ctx.catalog, hidingChangedIn(was, now)) ??
     (named.size > 0 ? hidingOnlyDeclined(subject as Library, ran.next as Library, named) : undefined)
@@ -356,7 +359,7 @@ function runOwn(
       : ran
   }
   const at = subject as PageAt
-  const page = at.book === NOT_IN_BOOK ? at.held : foundPage(findPage(at.book, at.page))
+  const page = at.book === NOT_IN_BOOK ? at.held : foundPage(findEditablePage(at.book, at.page))
   if (!page) return { declined: noPage(at.page).detail }
   if (action.target === "annotations") {
     const ran = run({ page, annotations: (subject as AnnotationsAt).annotations }, args, ctx)
@@ -399,7 +402,7 @@ function delegateOf(ctx: ActionContext): ActionDelegate {
     if ("held" in subject && action.target !== "page") return { ok: false as const, reason: "unknown" as const }
     if (action.target === "page" && !("held" in subject)) {
       const at = subject as { book: StageLineup; page: string }
-      if (findPage(lineupWithoutHiddenOf(at.book), at.page) === NO_PAGE)
+      if (findEditablePage(lineupWithoutHiddenOf(at.book), at.page) === NO_PAGE)
         return { ok: false as const, reason: "no-page" as const }
     }
     const parsed = parseArgs(action, args, ctx.catalog)
@@ -478,7 +481,7 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
   if (action.target === "page" || action.target === "annotations") {
     const at = subject as PageAt
     if (at.book === NOT_IN_BOOK) return performOutsidePage(action, at, args, ctx) as Performed<ActionId>
-    if (findPage(at.book, at.page) === NO_PAGE) return noPage(at.page)
+    if (findEditablePage(at.book, at.page) === NO_PAGE) return noPage(at.page)
   }
   if (action.target === "book" && (subject as BinderOutsideBook).book === NOT_IN_BOOK)
     return performOutsideBinder(action, subject as BinderOutsideBook, args, ctx) as Performed<ActionId>

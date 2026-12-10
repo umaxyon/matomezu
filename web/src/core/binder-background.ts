@@ -3,7 +3,8 @@
 
 import type { CoreCatalog } from "./core-catalog"
 import { hasBinderBackground } from "./def/page-type"
-import type { BinderFolder, Folder, Library, PageRow } from "./folders"
+import { type BinderFolder, type Folder, isHiddenPage, type Library, type PageRow } from "./folders"
+import { idInText } from "./id-in-text"
 import type { AnyPage, BinderEntry, StageLineup } from "./schema/book"
 
 // 入れるタイプ pageType のバインダの、空のバインダ背景のページ（名前は無く、紙と向きは中の先頭のページ、空ならタイプの既定）
@@ -70,4 +71,77 @@ export function libraryWithBinderBackgrounds(catalog: CoreCatalog, library: Libr
     }
   }
   return pages ? { pages, folders: folders ?? library.folders } : library
+}
+
+// 物の表の、バインダ背景の決まりを見るための形: バインダの id → そのバインダ背景のページの id、並びに入っているか参照エントリが指す物の id、隠しページの id
+interface Held {
+  backgrounds: ReadonlyMap<string, string>
+  listed: ReadonlySet<string>
+  hidden: (id: string) => boolean
+  has: (id: string) => boolean
+}
+
+function heldInLibrary(library: Library): Held {
+  const backgrounds = new Map<string, string>()
+  const listed = new Set<string>()
+  for (const f of Object.values(library.folders)) {
+    if (f.folderRole === "binder" && f.background) backgrounds.set(f.id, f.background.id)
+    for (const r of f.lineup as readonly { id: string; of?: { id: string } }[]) {
+      listed.add(r.id)
+      if (r.of) listed.add(r.of.id)
+    }
+  }
+  return {
+    backgrounds,
+    listed,
+    hidden: id => isHiddenPage(library.pages[id]),
+    has: id => library.pages[id] !== undefined,
+  }
+}
+
+function heldInLineup(book: StageLineup): Held {
+  const backgrounds = new Map<string, string>()
+  const listed = new Set<string>()
+  const pages = new Map<string, AnyPage>()
+  for (const e of book.lineup) {
+    listed.add(e.id)
+    if (e.kind === "reference") listed.add(e.of.id)
+    if (e.kind === "page") pages.set(e.id, e)
+    if (e.kind !== "binder") continue
+    for (const p of e.lineup) {
+      listed.add(p.id)
+      pages.set(p.id, p)
+    }
+    if (e.background) {
+      backgrounds.set(e.id, e.background.id)
+      pages.set(e.background.id, e.background)
+    }
+  }
+  return { backgrounds, listed, hidden: id => isHiddenPage(pages.get(id)), has: id => pages.has(id) }
+}
+
+// アクションが物の表を was から next に変えたときの、バインダ背景の決まりの断りの文（守れば undefined）: バインダ背景のページは、持つバインダから離れない
+// （ひとりで消す・動かす・ほかのバインダへ移すのは断る。バインダごと消すのはよい）。どの並びにも入らず、参照エントリに指されず、隠しページにならない
+export function binderBackgroundDeclined(
+  target: "book" | "library",
+  was: StageLineup | Library,
+  next: StageLineup | Library,
+): string | undefined {
+  const [before, after] =
+    target === "library"
+      ? [heldInLibrary(was as Library), heldInLibrary(next as Library)]
+      : [heldInLineup(was as StageLineup), heldInLineup(next as StageLineup)]
+  for (const [binder, page] of before.backgrounds) {
+    const now = after.backgrounds.get(binder)
+    if (now === page) continue
+    // バインダごと無くなったなら、バインダ背景のページも一緒に無くなる
+    if (now === undefined && !after.has(page)) continue
+    return `${idInText(page)} is the binder background of binder ${idInText(binder)}, and it stays with that binder`
+  }
+  for (const page of after.backgrounds.values()) {
+    if (after.listed.has(page))
+      return `${idInText(page)} is a binder background, so no lineup holds it and no reference points at it`
+    if (after.hidden(page)) return `${idInText(page)} is a binder background, so it cannot be hidden`
+  }
+  return undefined
 }

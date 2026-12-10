@@ -151,11 +151,22 @@ export function findPage(
     if (e.kind === "page") {
       if (e.id === id) return { page: e, binder: NO_BINDER }
     } else if (e.kind === "binder") {
-      const found = e.lineup.find(p => p.id === id) ?? (e.background?.id === id ? e.background : undefined)
+      const found = e.lineup.find(p => p.id === id)
       if (found) return { page: found, binder: e }
     }
   }
   return NO_PAGE
+}
+
+// ページが対象のアクションが直せるページ id: 並びのページ（findPage）か、バインダのバインダ背景のページ（開く・出す・指す所は findPage で引き、バインダ背景のページを引かない）
+export function findEditablePage(
+  book: StageLineup,
+  id: string,
+): { page: ItemPage; binder: BinderEntry | typeof NO_BINDER } | typeof NO_PAGE {
+  const found = findPage(book, id)
+  if (found !== NO_PAGE) return found
+  const binder = bindersOf(book).find(b => b.background?.id === id)
+  return binder?.background ? { page: binder.background as ItemPage, binder } : NO_PAGE
 }
 
 // findPage が見つけたページ（NO_PAGE なら undefined）。core とホストのエンジンの中の、無いを undefined で受ける関数に渡すときに使う（プラグイン API には出さない。プラグインは NO_PAGE と比べる）
