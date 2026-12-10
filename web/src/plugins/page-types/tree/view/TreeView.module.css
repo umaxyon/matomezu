@@ -157,12 +157,6 @@
   background: transparent;
   color: var(--theme-text);
 }
-/* その場の編集の装飾のボックス（入力Formのすぐ上） */
-.editorBar {
-  position: absolute;
-  transform: translateY(calc(-100% - 4px));
-  white-space: nowrap;
-}
 /* 編集の道具で選んでいる節のほかを少し暗くする（節の周りに大きな影。押すのは下の節が受ける） */
 .spotlight {
   position: absolute;

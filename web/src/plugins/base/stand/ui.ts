@@ -15,4 +15,5 @@ export {
 } from "./anchors"
 export { type Revealable, useRevealable } from "./revealable"
 export { ScreenRegion } from "./ScreenRegion"
+export { StandBar, StandBarButton, StandBarDivider } from "./StandBar"
 export type { StandSide } from "./stand-place"

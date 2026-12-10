@@ -1,0 +1,52 @@
+/* バーの下に空ける所（ポインタを通す） */
+.room {
+  pointer-events: none;
+}
+.bar {
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--skin-text);
+  pointer-events: auto;
+}
+/* 絵のボタン */
+.button {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 3px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.button:hover:not(:disabled) {
+  background: var(--skin-btn-hover);
+}
+.button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.button[aria-pressed="true"],
+.button[aria-checked="true"] {
+  background: color-mix(in srgb, var(--skin-accent) 30%, transparent);
+  border-color: var(--skin-accent);
+}
+.button svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.divider {
+  align-self: stretch;
+  width: 1px;
+  margin: 3px 2px;
+  background: var(--skin-border);
+}

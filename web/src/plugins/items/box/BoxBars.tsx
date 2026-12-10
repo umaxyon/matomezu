@@ -1,11 +1,11 @@
-// 箱のバー（箱を選んでいる間、箱の上に立つ）: 縦の位置・歯車（テーマと色の編集のダイアログ）。
+// 箱のバー（箱を選んでいる間、箱の上に立つ）: 縦の位置・歯車（テーマと色の編集のダイアログ）・＋（文を足して書き始める）。どれも絵で、名前はポインタを置くと出る。
 // ブロックのバー（ブロックを選んでいる間、ブロックの上に立つ）: 装飾（太字・文字の色。ブロックの字の全部に付け、全部に付いていれば外す）・横の寄せ・1 行（押すたびに折り返すと 1 行を替える）。
 // 縦の位置と横の寄せは、今の値のアイコンを押すと選べる物が下に開く（選ぶか外を押すと閉じる。押しても焦点を移さず、ブロックを書いている間なら書き続ける）
 import { type ReactNode, type RefObject, useRef } from "react"
 import type { MessageKey } from "../../../plugin-api"
 import { useCommand, useMessages } from "../../../plugin-api/ui"
 import type { Block, Decoration } from "../../base"
-import { RichBar, type RichInputHandle, Stand, useOpenUntilPressOutside } from "../../base/ui"
+import { RichBar, type RichInputHandle, StandBar, StandBarButton, useOpenUntilPressOutside } from "../../base/ui"
 import styles from "./BoxBars.module.css"
 import { BOX_DECORATE_BLOCK, BOX_OPEN_SETTINGS, BOX_SET_BLOCK, BOX_SET_VALIGN } from "./commands"
 import { type BlockBarLook, BOX_ADD_WRITE } from "./in-place"
@@ -59,9 +59,8 @@ function Choice<V extends string>({
   const [open, setOpen] = useOpenUntilPressOutside(ref)
   return (
     <div ref={ref} className={styles.choice}>
-      <button
-        type="button"
-        className={styles.button}
+      <StandBarButton
+        className={styles.opener}
         title={label}
         aria-label={label}
         aria-haspopup="menu"
@@ -71,7 +70,7 @@ function Choice<V extends string>({
       >
         {look[value].icon}
         <span className={styles.caret}>▾</span>
-      </button>
+      </StandBarButton>
       {open && (
         <div className={styles.menu} role="menu" aria-label={label}>
           {options.map(v => (
@@ -80,7 +79,7 @@ function Choice<V extends string>({
               type="button"
               role="menuitemradio"
               aria-checked={v === value}
-              className={styles.button}
+              className={styles.menuItem}
               onClick={() => {
                 setOpen(false)
                 onChoose(v)
@@ -105,54 +104,43 @@ export function BoxBar({ box, vAlign }: { box: string; vAlign: VAlign }) {
   // 出さないコマンドのボタンは描かない（どれも出さなければ、バーごと出さない）
   if (!setVAlign.shown && !settings.shown && !add.shown) return null
   return (
-    <Stand anchor={box} side="above" label={t("Change box")}>
-      <div className={styles.barBox}>
-        <div
-          className={styles.bar}
-          role="toolbar"
-          aria-label={t("Change box")}
-          {...{ [BOX_BAR_ATTR]: "" }}
-          {...keepFocus}
+    <StandBar anchor={box} label={t("Change box")} {...{ [BOX_BAR_ATTR]: "" }} {...keepFocus}>
+      {setVAlign.shown && (
+        <Choice
+          label={t("Vertical position")}
+          value={vAlign}
+          options={VALIGNS}
+          look={VALIGN_LOOK}
+          disabled={!setVAlign.enabled}
+          onChoose={v => setVAlign.run({ box, vAlign: v })}
+        />
+      )}
+      {settings.shown && (
+        <StandBarButton
+          title={t("Box settings")}
+          aria-label={t("Box settings")}
+          disabled={!settings.enabled}
+          onClick={() => settings.run({ box })}
         >
-          {setVAlign.shown && (
-            <Choice
-              label={t("Vertical position")}
-              value={vAlign}
-              options={VALIGNS}
-              look={VALIGN_LOOK}
-              disabled={!setVAlign.enabled}
-              onChoose={v => setVAlign.run({ box, vAlign: v })}
-            />
-          )}
-          {settings.shown && (
-            <button
-              type="button"
-              className={styles.button}
-              title={t("Box settings")}
-              aria-label={t("Box settings")}
-              disabled={!settings.enabled}
-              onClick={() => settings.run({ box })}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="12" cy="12" r="3" />
-                <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />
-              </svg>
-            </button>
-          )}
-          {add.shown && (
-            <button
-              type="button"
-              className={styles.button}
-              title={t("Add text")}
-              disabled={!add.enabled}
-              onClick={() => add.run({ box })}
-            >
-              ＋{t("Add text")}
-            </button>
-          )}
-        </div>
-      </div>
-    </Stand>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />
+          </svg>
+        </StandBarButton>
+      )}
+      {add.shown && (
+        <StandBarButton
+          title={t("Add text")}
+          aria-label={t("Add text")}
+          disabled={!add.enabled}
+          onClick={() => add.run({ box })}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </StandBarButton>
+      )}
+    </StandBar>
   )
 }
 
@@ -183,43 +171,34 @@ export function BlockBar({
     get textTarget() {
       return editor?.current?.textTarget ?? null
     },
+    get element() {
+      return editor?.current?.element ?? null
+    },
   })
   target.current.decorate = decoration => (editor?.current ? editor.current.decorate(decoration) : whole(decoration))
   if (!set.shown && !decorate.shown) return null
   return (
-    <Stand anchor={block.id} side="above" label={t("Change block")}>
-      <div className={styles.barBox}>
-        <div
-          className={styles.bar}
-          role="toolbar"
-          aria-label={t("Change block")}
-          {...{ [BOX_BAR_ATTR]: "" }}
-          {...keepFocus}
-        >
-          {decorate.enabled && <RichBar target={target} className={styles.rich} />}
-          <Choice
-            label={t("Horizontal align")}
-            value={block.align}
-            options={ALIGNS}
-            look={ALIGN_LOOK}
-            disabled={!onLook && !set.enabled}
-            onChoose={v => change({ align: v })}
-          />
-          <button
-            type="button"
-            className={styles.button}
-            title={t("One line")}
-            aria-label={t("One line")}
-            aria-pressed={single}
-            disabled={!onLook && !set.enabled}
-            onClick={() => change({ lines: single ? "wrap" : "single" })}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 12h12M13 8l4 4-4 4M20 6v12" />
-            </svg>
-          </button>
-        </div>
-      </div>
-    </Stand>
+    <StandBar anchor={block.id} label={t("Change block")} {...{ [BOX_BAR_ATTR]: "" }} {...keepFocus}>
+      {decorate.enabled && <RichBar target={target} plate={false} />}
+      <Choice
+        label={t("Horizontal align")}
+        value={block.align}
+        options={ALIGNS}
+        look={ALIGN_LOOK}
+        disabled={!onLook && !set.enabled}
+        onChoose={v => change({ align: v })}
+      />
+      <StandBarButton
+        title={t("One line")}
+        aria-label={t("One line")}
+        aria-pressed={single}
+        disabled={!onLook && !set.enabled}
+        onClick={() => change({ lines: single ? "wrap" : "single" })}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 12h12M13 8l4 4-4 4M20 6v12" />
+        </svg>
+      </StandBarButton>
+    </StandBar>
   )
 }

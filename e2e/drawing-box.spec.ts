@@ -203,7 +203,7 @@ test("書いている間の Enter は改行、Tab で次のブロックへ（最
   await page.keyboard.type("二")
   await expect(writer(page)).toHaveText("一\n二")
   await page.keyboard.press("Escape")
-  await page.getByRole("button", { name: "＋文追加" }).click()
+  await page.getByRole("button", { name: "文追加" }).click()
   await page.keyboard.type("三")
   await page.keyboard.press("Tab")
   await expect(writer(page)).toHaveText("一\n二")
