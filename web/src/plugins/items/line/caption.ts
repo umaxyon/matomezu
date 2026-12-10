@@ -3,7 +3,8 @@
 // 折り返す幅は、上限 CAPTION_MAX_W と、線の長さから余白を引いた幅の狭い方（箱どうしが近ければ縦に折り返して、箱にかぶらないように）。
 // ただし、その所の区間が縦向きの線と、自分に戻る線は狭めない（縦の線で箱とぶつかるのは札の高さなので、狭めると行が増えてかえってぶつかる）。
 // 札の枠は、幅を折り返しの幅にし、高さは CAPTION_BOX_H と十分に取る（描く側は枠の中で札を真ん中にそろえ、札の大きさを測らずに済む）
-import type { Point } from "../../../plugin-api"
+import type { Point, Rect } from "../../../plugin-api"
+import { richWidth, wrapRich } from "../../base"
 import { leftNormalAt, pointAt, polylineLength } from "./geom"
 
 const CAPTION_MAX_W = 160
@@ -39,4 +40,16 @@ export function captionBox(
   const { x: bx, y: by } = pointAt(points, at)
   const round = (v: number) => Math.round(v * 10) / 10
   return { x: round(bx + nx * off - w / 2), y: round(by + ny * off - CAPTION_BOX_H / 2), w, h: CAPTION_BOX_H }
+}
+
+// 札の字の寸法（px）。DrawnLinesView.module.css の .labelBox > span と同じ値にする（字 11px・行の高さ 1.35・上下 1px と左右 5px の余白）
+const LABEL_LOOK = { font: { size: 11, weight: 400 }, line: 11 * 1.35, padX: 5, padY: 1 } as const
+
+// 札そのものの四角（紙の座標）: 枠 box の幅で折り返したキャプション text（文字の装飾を読む）を、枠の真ん中にそろえた所
+export function captionLabel(text: string, box: Rect): Rect {
+  const L = LABEL_LOOK
+  const lines = wrapRich(text, Math.max(box.w - 2 * L.padX, 1), L.font, "rich")
+  const w = Math.min(box.w, Math.max(0, ...lines.map(l => richWidth(l, L.font))) + 2 * L.padX)
+  const h = lines.length * L.line + 2 * L.padY
+  return { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h }
 }

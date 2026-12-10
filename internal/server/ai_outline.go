@@ -5,7 +5,7 @@ package server
 //
 //	GET /api/ai/books/{id}?outline=1                     {"id", "book": ブックの本文のうち lineup のページを {"kind", "id", "title", "type", "size"}にし、参照エントリに指す先の title・type・visible を添えた物, "version", "annotations"}
 //	GET /api/ai/pages/{page}?outline=1        ページの items を [{"id", "item", "size"}] にした物（size は文字数。engine の AIPageOutline）
-//	GET /api/ai/pages/{page}?item=<物の id>   {"book", "folder", "page": ページの id, "item": その物（子の形も）, "version", "annotations": その物と子の形に立つもの} と、プレゼンテーションが答えるなら placed・truncated・colors（その物と子の形の分）
+//	GET /api/ai/pages/{page}?item=<物の id>   {"book", "folder", "page": ページの id, "item": その物（子の形も）, "version", "annotations": その物と子の形に立つもの} と、プレゼンテーションが答えるなら placed・truncated・overlaps・colors（その物と子の形の分。overlaps はその物か子の形が入る組）
 
 import (
 	"encoding/json"
