@@ -3,6 +3,7 @@ import { defineLayout, type LayoutDef } from "../plugin-api/ui"
 import { BASE_UI } from "./base/ui"
 import { CONTROL_CENTER_UI } from "./control-center/ui"
 import { EMOJI_UI } from "./emoji/ui"
+import { FAVORITES_UI } from "./favorites/ui"
 import { ART_UI } from "./items/art/ui"
 import { BOX_UI } from "./items/box/ui"
 import { LINE_UI } from "./items/line/ui"
@@ -56,6 +57,7 @@ export const BUILTIN_UI = [
   NETWORK_UI,
   EMOJI_UI,
   TOUR_UI,
+  FAVORITES_UI,
 ] as const
 
 // 画面の分割: 画面を分割（分割中は出さず、右クリックしたステージを閉じるを出す）

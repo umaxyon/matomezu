@@ -43,14 +43,17 @@ export interface ShownRowsDef {
   remove?: string
 }
 
-// 映す行 1 つ: id と名前と、子の行 rows（子は子を持たない）。type はページのタイプの id（行をそのタイプのページの絵で描く。無ければ、タイプに依らないページの絵）
+// 映す行 1 つ: id と名前と、子の行 rows（子は子を持たない）。type はページのタイプの id（行をそのタイプのページの絵で描く。無ければ、タイプに依らないページの絵）。
+// entry は行が指す書庫の実のエントリ（フォルダ・ブック・バインダ・ページ）の id: 書けば、名前と絵と開き方は base がその物から出し（title と type は読まない）、
+// その物がゴミ箱・読めない物のフォルダの中なら薄く描く。entry を書く行は子の行を持たない
 export interface ShownRow {
   id: string
   title: string
   type?: string
   rows?: readonly ShownChildRow[]
+  entry?: string
 }
-export type ShownChildRow = Omit<ShownRow, "rows">
+export type ShownChildRow = Omit<ShownRow, "rows" | "entry">
 export const NO_ROW_TITLE = ""
 
 // システムフォルダの印から、その下に並べる shownRows の行へ（映す物が無ければ空）
@@ -100,6 +103,15 @@ export function shownRowsIn(catalog: CoreCatalog, s: Library & { records: Record
   })
   rowsKept.set(s.records, { parts, made })
   return made
+}
+
+// 映す行 id が指す書庫の実のエントリの id（指さない行・映す行でなければ undefined）
+export function entryOfRow(rows: ShownRows, id: string): string | undefined {
+  for (const under of rows.values()) {
+    const row = under.find(r => r.id === id)
+    if (row !== undefined) return row.entry
+  }
+  return undefined
 }
 
 // 映す行 id を並べているシステムフォルダの印（子の行も探す。並べていなければ undefined）
