@@ -18,28 +18,31 @@ export interface LibraryShown {
   desks: readonly Workdesk[]
   backyards: ShownBackyards
   rows: ShownRows
-  hidden: ReadonlySet<string> // 書庫の画面に出さないシステムフォルダの印（ビジターの窓で、映す行がビジターに見せない種類を読む物。hiddenFromVisitorsOf）
+  hiddenFromVisitors: ReadonlySet<string> // 書庫の画面に出さないシステムフォルダの印（ビジターの窓で、映す行がビジターに見せない種類を読む物。hiddenFromVisitorsOf）
 }
 const NO_HIDDEN: ReadonlySet<string> = new Set()
 export const NOTHING_SHOWN: LibraryShown = {
   desks: NO_DESKS,
   backyards: NO_SHOWN_BACKYARDS,
   rows: NO_SHOWN_ROWS,
-  hidden: NO_HIDDEN,
+  hiddenFromVisitors: NO_HIDDEN,
 }
 
-const hiddenKept = new WeakMap<object, ReadonlySet<string>>()
+// 読むのはシステムフォルダと対象の定義なので、その 2 つで覚える
+const hiddenKept = new WeakMap<object, WeakMap<object, ReadonlySet<string>>>()
 
 // ビジターの窓で書庫の画面に出さないシステムフォルダの印: 映す行の読む種類（reads）に、ビジターに見せない種類が在る物（届かない行を、無い物として見せないため）
 function hiddenFromVisitorsOf(catalog: Pick<CoreCatalog, "systemFolders" | "subjects">): ReadonlySet<string> {
-  const kept = hiddenKept.get(catalog.systemFolders)
+  const bySubjects = hiddenKept.get(catalog.systemFolders) ?? new WeakMap<object, ReadonlySet<string>>()
+  hiddenKept.set(catalog.systemFolders, bySubjects)
+  const kept = bySubjects.get(catalog.subjects)
   if (kept) return kept
   const made = new Set(
     [...shownRowsDefsOf(catalog)]
       .filter(([, def]) => def.reads !== undefined && catalog.subjects.get(def.reads)?.shownToVisitors !== true)
       .map(([mark]) => mark),
   )
-  hiddenKept.set(catalog.systemFolders, made)
+  bySubjects.set(catalog.subjects, made)
   return made
 }
 
@@ -77,7 +80,7 @@ function shownOf(
   byBackyards.set(records, byRecords)
   const kept = byRecords.get(hidden)
   if (kept) return kept
-  const made = { desks, backyards, rows: records, hidden }
+  const made = { desks, backyards, rows: records, hiddenFromVisitors: hidden }
   byRecords.set(hidden, made)
   return made
 }

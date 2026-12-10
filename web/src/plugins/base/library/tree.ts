@@ -21,7 +21,7 @@ import {
   workroomsFolderOf,
 } from "./workdesk-rows"
 
-// 書庫の画面で開いているフォルダ: 値 folder のフォルダが在ればそれ、無いか出さないシステムフォルダ（shown.hidden）なら書庫ホーム。ゴミ箱の中のフォルダは開けないので、ゴミ箱。
+// 書庫の画面で開いているフォルダ: 値 folder のフォルダが在ればそれ、無いか出さないシステムフォルダ（shown.hiddenFromVisitors）なら書庫ホーム。ゴミ箱の中のフォルダは開けないので、ゴミ箱。
 // 読めない物のフォルダは、書庫の表に無くても開ける（ツリーに出していなくても、ツリーの下の「⚠ 読めない物」から開く）
 // 作業机とその下の行は、その行が今在れば、それ。無くなっていれば、残っている一番近い上の行（作業机も無ければ、ワークルームのフォルダ）。
 // 映していないバックヤードの中の物（ワークルームのフォルダの直下に映していた管理者のブックが、管理者を置いて作業机の下に移ったなど）は、それを映す作業机の下の行
@@ -30,7 +30,7 @@ export const openedFolderOf = (folders: Folders, folder: string, shown: LibraryS
     ? openedDeskRow(folders, folder, shown.desks)
     : folder === UNREADABLE_ID
       ? UNREADABLE_ID
-      : !folders[folder] || shown.hidden.has(systemFolderOf(folders[folder]) ?? "")
+      : !folders[folder] || shown.hiddenFromVisitors.has(systemFolderOf(folders[folder]) ?? "")
         ? HOME_ID
         : inTrash(folders, folder)
           ? TRASH_ID

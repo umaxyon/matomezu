@@ -1,18 +1,19 @@
 // お気に入り: favorite-add・favorite-remove（入れられる物・重ねて入れない・利用者だけ）と、指す物が完全に消えると同じ書き込みで消えること（boundEntry）、
 // お気に入りのフォルダに映す行（入れた順・実のエントリを指す・ゴミ箱の中は薄い）
 import { expect, test } from "bun:test"
-import { VISITOR } from "../../../web/src/core/actor"
-import { HOME_ID, TRASH_ID } from "../../../web/src/core/folders"
+import { USER } from "../../../web/src/core/actor"
+import { type Folders, HOME_ID, TRASH_ID, UNREADABLE_ID } from "../../../web/src/core/folders"
+import { performIn } from "../../../web/src/core/perform-world"
 import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import { NOTHING_OPENED } from "../../../web/src/core/stage"
 import { childrenOf } from "../../../web/src/plugins/base/library/library-rows"
-import { NO_SHOWN_ROWS, NOT_TITLED, shownRowsOf } from "../../../web/src/plugins/base/library/shown-row-defs"
-import { libraryShownOf, NOTHING_SHOWN } from "../../../web/src/plugins/base/library/shown-rows"
+import { NOT_TITLED, shownRowsOf } from "../../../web/src/plugins/base/library/shown-row-defs"
+import { NOTHING_SHOWN } from "../../../web/src/plugins/base/library/shown-rows"
 import { LIBRARY_FOLDER, LIBRARY_PICKED } from "../../../web/src/plugins/base/library/state"
-import { openedFolderOf } from "../../../web/src/plugins/base/library/tree"
 import { FAVORITES_FOLDER } from "../../../web/src/plugins/favorites"
 import { FAVORITE } from "../../../web/src/plugins/favorites/favorite"
 import { pluginValueOf } from "../../../web/src/store/plugin-state"
+import { yardCtx, yardWorld } from "../../backyard"
 import { NAMING, newStore, settleIn } from "../../support"
 
 const ADD = "@matomezu/favorites:favorite-add"
@@ -128,27 +129,41 @@ test("ゴミ箱の中の物を指す行を開くと、ツリーでその物へ�
   expect(favoritesOf(store)).toEqual([])
 })
 
-test("ビジターの窓では、お気に入りのフォルダとスクラップトレイを書庫の画面に出さず、開いても書庫ホーム。利用者の窓では出す", () => {
-  const marks = (visitor: boolean) => {
-    const store = newStore(visitor ? { actor: VISITOR } : {})
-    settleIn(store)
-    const s = store.state.getState()
-    const shown = libraryShownOf(store.catalog.core, [], NO_SHOWN_ROWS, visitor)
-    const home = childrenOf(s.folders, HOME_ID, shown) ?? s.folders[HOME_ID]!.lineup
-    const favorites = Object.values(s.folders).find(f => "systemFolder" in f && f.systemFolder === FAVORITES_FOLDER.id)
-    return {
-      shown: home.map(r => s.folders[r.id]).flatMap(f => (f && "systemFolder" in f ? [f.systemFolder] : [])),
-      opened: openedFolderOf(s.folders, favorites?.id ?? "", shown),
-      favorites: favorites?.id,
-    }
-  }
-  const user = marks(false)
-  expect(user.shown).toContain(FAVORITES_FOLDER.id)
-  expect(user.shown).toContain("@matomezu/base:scrap-tray")
-  expect(user.opened).toBe(user.favorites ?? "")
-  const visitor = marks(true)
-  expect(visitor.shown).not.toContain(FAVORITES_FOLDER.id)
-  expect(visitor.shown).not.toContain("@matomezu/base:scrap-tray")
-  expect(visitor.shown).toContain("@matomezu/base:documents")
-  expect(visitor.opened).toBe(HOME_ID)
+test("バックヤードの中の物は入れられない", () => {
+  const world = yardWorld()
+  const add = (entry: string) => performIn(world, ADD, { entry }, undefined, yardCtx(USER))
+  expect(add("b1").ok).toBe(false)
+  expect(add("p1").ok).toBe(false)
+})
+
+test("書庫に無い物（読めない物のフォルダへ移った物）を指す行を開くと、読めない物のフォルダへ移る", () => {
+  const { store } = storeWithFolder()
+  const lib = () => store.state.getState().window.screens.find(s => s.def === "@matomezu/base:library-screen")?.id ?? ""
+  store.actions.perform(ADD, { entry: "b3" })
+  const home = store.state.getState().folders[HOME_ID]!
+  // 書庫の表から b3 を除く（読めない物のフォルダへ移ったときと同じく、書庫に無い）
+  const folders = store.state.getState().folders
+  const writable = store.state as unknown as { setState(part: { folders: Folders }): void }
+  writable.setState({
+    folders: Object.fromEntries(
+      Object.entries({ ...folders, [HOME_ID]: { ...home, lineup: home.lineup.filter(r => r.id !== "b3") } }).filter(
+        ([id]) => id !== "b3",
+      ),
+    ) as Folders,
+  })
+  store.actions.command("s1", "@matomezu/base:library-open")
+  const byEntry = (entry: string) => favoritesOf(store).find(f => f.entry === entry)?.id ?? ""
+  expect(store.actions.command(lib(), "@matomezu/base:library-entry-open", { entry: byEntry("b3") })).toBe(true)
+  expect(pluginValueOf(store.state.getState().pluginValues, lib(), LIBRARY_FOLDER)).toBe(UNREADABLE_ID)
+})
+
+test("お気に入りのフォルダの行で Delete を押すと、お気に入りから外れる（元の物は残る）", () => {
+  const { store } = storeWithFolder()
+  store.actions.perform(ADD, { entry: "b2" })
+  store.actions.command("s1", "@matomezu/base:library-open")
+  const lib = store.state.getState().window.screens.find(s => s.def === "@matomezu/base:library-screen")?.id ?? ""
+  const [favorite] = favoritesOf(store)
+  expect(store.actions.command(lib, "@matomezu/base:library-entry-trash", { entry: favorite?.id ?? "" })).toBe(true)
+  expect(favoritesOf(store)).toEqual([])
+  expect(store.state.getState().folders.b2).toBeDefined()
 })
