@@ -1,14 +1,16 @@
 // お気に入り: favorite-add・favorite-remove（入れられる物・重ねて入れない・利用者だけ）と、指す物が完全に消えると同じ書き込みで消えること（boundEntry）、
 // お気に入りのフォルダに映す行（入れた順・実のエントリを指す・ゴミ箱の中は薄い）
 import { expect, test } from "bun:test"
-import { HOME_ID } from "../../../web/src/core/folders"
+import { HOME_ID, TRASH_ID } from "../../../web/src/core/folders"
 import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import { NOTHING_OPENED } from "../../../web/src/core/stage"
 import { childrenOf } from "../../../web/src/plugins/base/library/library-rows"
 import { NOT_TITLED, shownRowsOf } from "../../../web/src/plugins/base/library/shown-row-defs"
 import { NOTHING_SHOWN } from "../../../web/src/plugins/base/library/shown-rows"
+import { LIBRARY_FOLDER, LIBRARY_PICKED } from "../../../web/src/plugins/base/library/state"
 import { FAVORITES_FOLDER } from "../../../web/src/plugins/favorites"
 import { FAVORITE } from "../../../web/src/plugins/favorites/favorite"
+import { pluginValueOf } from "../../../web/src/store/plugin-state"
 import { NAMING, newStore, settleIn } from "../../support"
 
 const ADD = "@matomezu/favorites:favorite-add"
@@ -100,11 +102,26 @@ test("右クリックのメニューで入れ、入っていれば外すだけ�
   expect(store.actions.command(lib(), "@matomezu/favorites:favorite-add-of", { entry: "b3" })).toBe(false)
   const [favorite] = favoritesOf(store)
   expect(favorite?.entry).toBe("b3")
-  store.actions.command(lib(), "@matomezu/base:library-entry-open", { entry: favorite?.id })
+  store.actions.command(lib(), "@matomezu/base:library-entry-open", { entry: favorite?.id ?? "" })
   expect(
     stages().map(st => st.opened !== NOTHING_OPENED && "outermost" in st.opened && st.opened.outermost.id),
   ).toEqual(["b3"])
   store.actions.command("s1", "@matomezu/base:library-open")
   expect(store.actions.command(lib(), "@matomezu/favorites:favorite-remove-of", { entry: "b3" })).toBe(true)
+  expect(favoritesOf(store)).toEqual([])
+})
+
+test("ゴミ箱の中の物を指す行を開くと、ツリーでその物へ移る。ゴミ箱を空にすると行は消える", () => {
+  const { store, folder } = storeWithFolder()
+  const lib = () => store.state.getState().window.screens.find(s => s.def === "@matomezu/base:library-screen")?.id ?? ""
+  store.actions.perform(ADD, { entry: folder })
+  store.actions.perform("@matomezu/base:entry-trash", { entry: folder })
+  store.actions.command("s1", "@matomezu/base:library-open")
+  const [favorite] = favoritesOf(store)
+  expect(store.actions.command(lib(), "@matomezu/base:library-entry-open", { entry: favorite?.id ?? "" })).toBe(true)
+  const value = (of: typeof LIBRARY_FOLDER | typeof LIBRARY_PICKED) =>
+    pluginValueOf(store.state.getState().pluginValues, lib(), of)
+  expect([value(LIBRARY_FOLDER), value(LIBRARY_PICKED)]).toEqual([TRASH_ID, folder])
+  expect(store.actions.perform("@matomezu/base:trash-empty", {}).ok).toBe(true)
   expect(favoritesOf(store)).toEqual([])
 })

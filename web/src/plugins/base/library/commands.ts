@@ -10,8 +10,8 @@ import { ANY_PAGE_TYPE } from "../../../core/def/action"
 import { NO_STATE } from "../../../core/def/plugin-state"
 import { inBackyard, placeOf } from "../../../core/entries"
 import { NO_NAME, namingOf, rowTitle } from "../../../core/entry-titles"
-import type { Folders } from "../../../core/folders"
-import { isKeptSystemFolder, systemFolderOf } from "../../../core/folders-tree"
+import { type Folders, UNREADABLE_ID } from "../../../core/folders"
+import { inTrash, isKeptSystemFolder, systemFolderOf } from "../../../core/folders-tree"
 import type { Point } from "../../../core/geom"
 import { LIBRARY_HISTORY } from "../../../core/history"
 import { inSight, referableTarget } from "../../../core/references"
@@ -214,6 +214,16 @@ function plainShownRowAt(ctx: ScreenCommandContext, named?: Named): ReturnType<t
   return row === undefined || entryOfRow(shownIn(ctx).rows, row.id) !== undefined ? undefined : row
 }
 
+// 扱う行が、ゴミ箱か読めない物のフォルダの中の物を指す映す行なら、ツリーで移る先（その物。表に無い物は、読めない物のフォルダ）
+function awayRowAt(ctx: ScreenCommandContext, named?: Named): Pick<TreeRow, "id" | "holder" | "holds"> | undefined {
+  const row = shownRowAt(ctx, named)
+  const entry = row === undefined ? undefined : entryOfRow(shownIn(ctx).rows, row.id)
+  if (entry === undefined) return undefined
+  const place = placeOf(ctx.folders, entry)
+  if (place === undefined) return { id: UNREADABLE_ID, holder: UNREADABLE_ID, holds: true }
+  return inTrash(ctx.folders, entry) ? { id: entry, holder: place.holder.id, holds: false } : undefined
+}
+
 // 開く行（行の id・種類・読めるか）。作業机とその下の行は、実の物の種類で開く（作業机・実の物が無い行は、フォルダとして）
 function openedRow(ctx: ScreenCommandContext, named?: Named) {
   const entry = named && "folder" in named ? undefined : entryOf(ctx, named)
@@ -346,6 +356,8 @@ export const LIBRARY_ENTRY_OPEN = kit.defineScreenCommand({
       if (ctx.pluginState(LIBRARY_QUERY) !== NO_STATE) a.resetPluginState(LIBRARY_QUERY)
       return
     }
+    const away = awayRowAt(ctx, named)
+    if (away) return goTo(ctx, a, away)
     const target = opening(ctx, named)
     if (!target) return
     if (target.to === "folder") return goTo(ctx, a, { id: target.folder, holder: target.folder, holds: true })
@@ -353,7 +365,10 @@ export const LIBRARY_ENTRY_OPEN = kit.defineScreenCommand({
   },
   when: ctx => choosingIn(ctx) === undefined || !ctx.contextMenuOpen,
   accepts: (ctx, named) =>
-    choosingIn(ctx) !== undefined || plainShownRowAt(ctx, named) !== undefined || opening(ctx, named) !== undefined,
+    choosingIn(ctx) !== undefined ||
+    plainShownRowAt(ctx, named) !== undefined ||
+    awayRowAt(ctx, named) !== undefined ||
+    opening(ctx, named) !== undefined,
 })
 
 // 分割で開く: ブックとその中のページ・ワーカーブックを、呼ばれたスクリーンを起点に上下に分けて窓に出す（右クリックのメニューの「分割で開く」と Mod+Enter。窓が低ければ窓いっぱいに）
