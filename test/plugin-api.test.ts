@@ -670,6 +670,7 @@ test("matomezu/ui が出す名前", () => {
     "SettingRow",
     "ShapeMarksProvider",
     "ShapeSceneProvider",
+    "ShownRowsList",
     "SideTabs",
     "Slot",
     "SplitHandle",

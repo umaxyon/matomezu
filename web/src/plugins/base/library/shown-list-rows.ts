@@ -12,8 +12,9 @@ import type { ShownRow } from "./shown-row-defs"
 import type { LibraryShown } from "./shown-rows"
 import { systemFolderIdOf } from "./system-folders"
 
-// 一覧の行 1 つ: 検索の結果の行と、元の映す行の id（持ち主のコマンドに渡す）
+// 一覧の行 1 つ: 検索の結果の行と、置き場所のフォルダ（書庫ホームの下から持つフォルダまで。名前はシステムフォルダなら描くときに決める）と、元の映す行の id（持ち主のコマンドに渡す）
 export interface ShownListRow extends FoundRow {
+  path: readonly { id: string; title: string }[]
   shownRow: string
 }
 
@@ -41,6 +42,7 @@ const plainRowOf = (r: ShownRow, folder: string): ShownListRow => ({
   locked: false,
   holder: folder,
   place: [],
+  path: [],
   shownRow: r.id,
 })
 
@@ -57,17 +59,19 @@ function entryRowOf(library: Library, r: ShownRow, entry: string, naming: Naming
       away: true,
       holder: UNREADABLE_ID,
       place: [],
+      path: [],
       shownRow: r.id,
     }
   const over = foldersOver(library.folders, entry)
     .filter(f => f.id !== HOME_ID)
     .reverse()
-    .map(f => titleOf(library, "folder", f.id, naming) ?? NO_TITLE)
+    .map(f => ({ id: f.id, title: titleOf(library, "folder", f.id, naming) ?? NO_TITLE }))
   return {
     ...rowOf(library, place.ref, naming),
     ...(inTrash(library.folders, entry) ? { away: true as const } : {}),
     holder: place.holder.id,
-    place: over,
+    place: over.map(f => f.title),
+    path: over,
     shownRow: r.id,
   }
 }

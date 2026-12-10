@@ -7,6 +7,7 @@ import { performIn } from "../../../web/src/core/perform-world"
 import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import { NOTHING_OPENED } from "../../../web/src/core/stage"
 import { childrenOf } from "../../../web/src/plugins/base/library/library-rows"
+import { shownListRowsOf } from "../../../web/src/plugins/base/library/shown-list-rows"
 import { NOT_TITLED, shownRowsOf } from "../../../web/src/plugins/base/library/shown-row-defs"
 import { NOTHING_SHOWN } from "../../../web/src/plugins/base/library/shown-rows"
 import { LIBRARY_FOLDER, LIBRARY_PICKED } from "../../../web/src/plugins/base/library/state"
@@ -166,4 +167,33 @@ test("お気に入りのフォルダの行で Delete を押すと、お気に入
   expect(store.actions.command(lib, "@matomezu/base:library-entry-trash", { entry: favorite?.id ?? "" })).toBe(true)
   expect(favoritesOf(store)).toEqual([])
   expect(store.state.getState().folders.b2).toBeDefined()
+})
+
+test("映す行の一覧の行は、指す物の id・名前・置き場所で、ゴミ箱の中は薄く、書庫に無い物は読めない物のフォルダが持つ", () => {
+  const { store, perform, folder } = storeWithFolder()
+  const made = perform("@matomezu/base:book-create", { title: "中のブック", into: folder })
+  if (!made.ok) throw new Error("no book")
+  const inner = (made.result as { book: string }).book
+  perform(ADD, { entry: inner })
+  perform(ADD, { entry: folder })
+  perform(ADD, { entry: "b3" })
+  perform("@matomezu/base:entry-trash", { entry: folder })
+  const s = store.state.getState()
+  const read = readerOf(store.catalog.core, sourceOf(s.records), [FAVORITE.id])
+  const rows = shownRowsOf(store.catalog.core, read, NOT_TITLED).get(FAVORITES_FOLDER.id) ?? []
+  const shown = { ...NOTHING_SHOWN, rows: new Map([[FAVORITES_FOLDER.id, rows]]) }
+  // b3 を書庫の表から除く（読めない物のフォルダへ移ったときと同じく、書庫に無い）
+  const home = s.folders[HOME_ID]!
+  const folders = Object.fromEntries(
+    Object.entries({ ...s.folders, [HOME_ID]: { ...home, lineup: home.lineup.filter(r => r.id !== "b3") } }).filter(
+      ([id]) => id !== "b3",
+    ),
+  ) as Folders
+  const listed = shownListRowsOf({ pages: s.pages, folders }, FAVORITES_FOLDER.id, NAMING, shown)
+  expect(listed.map(r => [r.id, r.kind, r.path.map(f => f.id), r.away === true, r.readable, r.holder])).toEqual([
+    [inner, "book", [TRASH_ID, folder], true, true, folder],
+    [folder, "folder", [TRASH_ID], true, true, TRASH_ID],
+    ["b3", "shownRow", [], true, false, UNREADABLE_ID],
+  ])
+  expect(listed.map(r => r.shownRow)).toEqual(rows.map(r => r.id))
 })
