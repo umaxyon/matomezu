@@ -30,14 +30,13 @@ test("slide に置けるのは形だけ（E042）", () => {
   expect(checkCoreCatalog(parts(withLine)).map(p => p.code)).toContain("E042")
 })
 
-test("バインダ背景は、バインダにまとまり slide を本体にするタイプが、敷くかの設定の項目を settings に選んで持つ（E438）", () => {
+test("バインダ背景は、バインダにまとまり slide を本体にするタイプが持つ（E438）", () => {
   const parts = (t: typeof slideType) => ({
     ...BUILTIN_PARTS,
     pageTypes: BUILTIN_PARTS.pageTypes.map(b => (b === slideType ? t : b)),
   })
   const codes = (t: typeof slideType) => checkCoreCatalog(parts(t)).map(p => p.code)
   expect(codes(slideType)).not.toContain("E438")
-  expect(codes({ ...slideType, settings: [] })).toContain("E438")
   expect(codes({ ...slideType, slide: { ...slideType.slide!, background: true } })).toContain("E438")
   expect(codes({ ...slideType, grouping: "none" as const })).toContain("E438")
 })

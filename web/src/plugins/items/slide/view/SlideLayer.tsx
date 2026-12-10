@@ -133,7 +133,7 @@ export function SlideLayer() {
   if (!laid) return content
   return (
     <>
-      <SlidePageView stage={stage} page={background} operable={editingBinder} placeable={slide.allowed} />
+      <SlidePageView stage={stage} page={background} operable={editingBinder} placeable={slide.allowed} binder />
       {editingBinder ? (
         <div className={styles.dimmed} data-content-dimmed data-content-hidden={hidden}>
           {content}
@@ -150,11 +150,13 @@ function SlidePageView({
   page,
   operable,
   placeable,
+  binder = false,
 }: {
   stage: StageView
   page: ItemPage | typeof NO_PAGE // 描くページ（開いているページか、そのバインダのバインダ背景のページ）
   operable: boolean // 操作を受けるか（本体のタイプは、バインダ背景を直している間のほかはいつも。背景のタイプは背景編集モードの間だけ。バインダ背景は直している間だけ）
   placeable: readonly string[]
+  binder?: boolean // バインダ背景のページを描くか（層の印が、ページ自身の層と違う）
 }) {
   const catalog = useCoreCatalog()
   const toPaperAt = useToPaper()
@@ -408,7 +410,8 @@ function SlidePageView({
       ref={ref}
       className={styles.layer}
       tabIndex={-1}
-      data-slide-layer
+      data-slide-layer={binder ? undefined : true}
+      data-binder-background-layer={binder || undefined}
       data-key-scope={operable ? SLIDE_KEY_SCOPE.id : undefined}
       data-placing={placing !== null}
       data-stamp={stamp}

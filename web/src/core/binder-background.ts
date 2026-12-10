@@ -1,5 +1,5 @@
 // バインダ背景のページ（バインダ背景を持つタイプのバインダが、並びの外に持つ同じタイプのページ 1 枚）を、無いバインダに足す。
-// 足すのは core だけ: アクションの run の後（perform）と、書庫を整えるとき（settleLibrary）。アクションはバインダ背景のページを作らない
+// 無いバインダに足すのは core だけ: アクションの run の後（perform）と、書庫を整えるとき（settleLibrary）。アクションは、バインダの複製で写す物のほかはバインダ背景のページを作らない
 
 import type { CoreCatalog } from "./core-catalog"
 import { hasBinderBackground } from "./def/page-type"
