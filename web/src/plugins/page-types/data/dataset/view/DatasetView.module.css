@@ -6,8 +6,8 @@
   flex-direction: column;
   box-sizing: border-box;
   padding: 16px 24px 24px;
-  background: var(--theme-paper);
-  color: var(--theme-text);
+  background: var(--skin-stage);
+  color: var(--skin-text);
   cursor: default;
 }
 /* 題の行 */
@@ -17,27 +17,12 @@
   gap: 12px;
   padding-bottom: 6px;
   margin-bottom: 8px;
-  border-bottom: 1px solid var(--dataset-line);
+  border-bottom: 1px solid var(--skin-border);
 }
 .tools {
   display: flex;
   gap: 8px;
   margin-left: auto;
-}
-/* 列の設定・インポート・行を足す */
-.tool {
-  align-self: flex-start;
-  padding: 2px 10px;
-  border: 1px solid var(--dataset-line);
-  border-radius: 4px;
-  background: var(--theme-paper);
-  color: var(--theme-text);
-  font: inherit;
-  font-size: 0.9em;
-  cursor: pointer;
-}
-.tool:hover {
-  background: var(--dataset-head-fill);
 }
 .title {
   margin: 0;
@@ -45,9 +30,10 @@
   font-weight: 600;
 }
 .empty {
-  color: var(--theme-hint);
+  color: var(--skin-text-muted);
 }
-.grid + .tool {
+.firstRow {
+  align-self: flex-start;
   margin-top: 8px;
 }
 /* 表の格子: 線 1 本の表。列はどれも同じ幅、行はどれも 1 行の高さで、入りきらなければ格子の中でスクロールする。
@@ -58,13 +44,13 @@
   --head: 40px;
   --line: 28px;
   position: relative;
-  flex: 1;
+  flex: 0 1 auto;
   min-height: 0;
   overflow: auto;
   align-self: flex-start;
   max-width: 100%;
-  border-top: 1px solid var(--dataset-line);
-  border-left: 1px solid var(--dataset-line);
+  border-top: 1px solid var(--skin-border);
+  border-left: 1px solid var(--skin-border);
   scroll-padding: var(--head) 0 0 var(--row-head);
 }
 .grid table {
@@ -76,8 +62,8 @@
 .grid td {
   box-sizing: border-box;
   padding: 0 6px;
-  border-right: 1px solid var(--dataset-line);
-  border-bottom: 1px solid var(--dataset-line);
+  border-right: 1px solid var(--skin-border);
+  border-bottom: 1px solid var(--skin-border);
   font-weight: 400;
   white-space: nowrap;
 }
@@ -86,18 +72,18 @@
   min-width: var(--col);
   max-width: var(--col);
   height: var(--line);
-  background: var(--theme-paper);
+  background: var(--skin-surface-raised);
   cursor: cell;
 }
 .grid tbody tr:nth-child(even) td {
-  background: var(--dataset-stripe);
+  background: color-mix(in srgb, var(--skin-surface-muted) 25%, var(--skin-surface-raised));
 }
 .grid td[data-type="number"] {
   text-align: right;
 }
 /* 画面だけの足した行 */
 .grid tbody tr[data-added="true"] td {
-  background: color-mix(in srgb, var(--theme-accent) 8%, var(--theme-paper));
+  background: color-mix(in srgb, var(--skin-accent) 8%, var(--skin-surface-raised));
 }
 /* 決められないセル */
 .grid tbody tr td[aria-invalid="true"] {
@@ -110,7 +96,7 @@
   top: 0;
   z-index: 2;
   height: var(--head);
-  background: var(--dataset-head-fill);
+  background: var(--skin-surface-muted);
   text-align: left;
 }
 .grid thead th.corner {
@@ -124,7 +110,7 @@
 }
 .type {
   display: block;
-  color: var(--theme-hint);
+  color: var(--skin-text-muted);
   font-size: 0.75em;
   line-height: 1.2;
 }
@@ -138,8 +124,8 @@
   z-index: 1;
   width: var(--row-head);
   min-width: var(--row-head);
-  background: var(--dataset-head-fill);
-  color: var(--theme-hint);
+  background: var(--skin-surface-muted);
+  color: var(--skin-text-muted);
   text-align: right;
 }
 /* 選んだセルに重ねる入力Form: 入っていなければ枠だけ。入ると地にセルの字 */
@@ -152,7 +138,7 @@
   height: var(--line);
   margin: 0;
   padding: 0 5px;
-  border: 2px solid var(--theme-accent);
+  border: 2px solid var(--skin-accent);
   border-radius: 0;
   outline: none;
   background: transparent;
@@ -165,8 +151,8 @@
   pointer-events: none;
 }
 .cell[data-entered="true"] {
-  background: var(--theme-paper);
-  color: var(--theme-text);
+  background: var(--skin-surface-raised);
+  color: var(--skin-text);
   caret-color: auto;
 }
 .cell[data-type="number"] {
