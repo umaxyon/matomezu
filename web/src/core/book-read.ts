@@ -508,8 +508,10 @@ function metaBookRowsOf(
   if (!isRecord(raw) || !Array.isArray(raw.lineup)) return undefined
   const book = folderRow.get(String(raw.id))
   if (book?.folderRole !== "book") return undefined
+  // 中身を持っていない行を含むバインダは、並びとバインダ背景を除いた形で確かめる
+  const bare = ({ background: _, ...binder }: Readonly<Record<string, unknown>>) => ({ ...binder, lineup: [] })
   const frame = raw.lineup.flatMap(e =>
-    namesPageMetaRow(e) ? [] : isRecord(e) && e.kind === "binder" && hasMetaRow(e) ? [{ ...e, lineup: [] }] : [e],
+    namesPageMetaRow(e) ? [] : isRecord(e) && e.kind === "binder" && hasMetaRow(e) ? [bare(e)] : [e],
   )
   if (!catalog.bookSchema.safeParse({ ...raw, lineup: frame }).success) return undefined
   const rows: MetaRows = { folders: [book as unknown as Folder], pages: [] }

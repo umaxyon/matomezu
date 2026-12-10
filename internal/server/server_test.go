@@ -984,7 +984,7 @@ func TestABookWithBindersIsAssembledTheSameAfterARestart(t *testing.T) {
 			t.Fatalf("ai book = %s; want %s", shown, want)
 		}
 	}
-	if strings.Contains(shown, `"id":"s1"`) || !strings.Contains(tables, `"id":"f1","folder":{`) || !strings.Contains(tables, `"version":4`) {
+	if strings.Contains(shown, `"id":"s1"`) || !strings.Contains(tables, `"id":"f1","folder":{`) || !strings.Contains(tables, `"version":5`) {
 		t.Fatalf("ai book = %s\ntables = %s", shown, tables)
 	}
 	_, s := hubAt(t, path)
