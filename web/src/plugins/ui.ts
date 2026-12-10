@@ -156,6 +156,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:print-area-toggle",
       "@matomezu/base:background-button",
       "@matomezu/base:background-print-control",
+      "@matomezu/base:binder-background-lay-control",
       "@matomezu/base:print-preview-button",
       "@matomezu/base:mailbox-button",
     ],

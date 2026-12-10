@@ -42,3 +42,24 @@ func TestWalksTheLineupWithBinders(t *testing.T) {
 
 // runeSize は、ページの文字数（outlineBook の size。ビューが描く物の無いページ）
 func runeSize(page json.RawMessage) int { return len([]rune(string(page))) }
+
+// AI に見せるバインダ背景は、id と形の数と字だけ（形の位置や絵は落とす）。並びのページはそのまま page で替える
+func TestShowsTheBinderBackgroundToAIAsItsText(t *testing.T) {
+	t.Parallel()
+	lineup := []json.RawMessage{json.RawMessage(`{"kind":"binder","id":"f1","title":"","pageType":"slide","lineup":[{"kind":"page","id":"p1"}],` +
+		`"background":{"kind":"page","id":"bg","slide":[{"id":"s1","x":3,"props":{"text":"社名"}},{"id":"s2","props":{"points":[[0,0]]}}]}}`)}
+	out, err := mapLineup(lineup, func(p json.RawMessage) (json.RawMessage, error) { return p, nil }, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f struct {
+		Background map[string]any `json:"background"`
+	}
+	if err := json.Unmarshal(out[0], &f); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := json.Marshal(f.Background)
+	if string(got) != `{"id":"bg","shapes":2,"text":["社名"]}` {
+		t.Fatalf("background = %s", got)
+	}
+}

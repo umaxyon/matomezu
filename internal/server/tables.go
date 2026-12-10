@@ -44,7 +44,7 @@ type folderRow struct {
 	entries    []string
 	background string   // バインダのバインダ背景のページの id（並びの外。無ければ空）
 	refs       []string // ブックの並びの参照エントリが指す物の id（並びの順）
-	refIDs  []string // ブックの並びの参照エントリ自身の id（並びの順）
+	refIDs     []string // ブックの並びの参照エントリ自身の id（並びの順）
 }
 
 // held は、フォルダが持つ物の id: 並びのエントリと、バインダならバインダ背景のページ（行がどのフォルダに入るかは、これで数える。並びとして読む所は entries）

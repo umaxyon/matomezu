@@ -96,6 +96,7 @@ import {
   BACKGROUND_BAND,
   BACKGROUND_BUTTON,
   BACKGROUND_PRINT_CONTROL,
+  BINDER_BACKGROUND_LAY_CONTROL,
   BOOK_CONTENT,
   BOOK_VIEW,
   FOOTER_CLOSE_BUTTON,
@@ -320,6 +321,7 @@ export {
 } from "./scrap/ui"
 export { type ScrollSurfaceRefs, useScrollSurface } from "./scroll-surface/ui"
 export { ChoiceSetting, useRefusedLabel } from "./settings/ui"
+export { useContentHidden } from "./stage/ui"
 export {
   type AnchorText,
   NO_CARET,
@@ -536,6 +538,7 @@ export const BASE_UI = definePluginUi(BASE, {
     BACKGROUND_BAND,
     BACKGROUND_BUTTON,
     BACKGROUND_PRINT_CONTROL,
+    BINDER_BACKGROUND_LAY_CONTROL,
     PRINT_PREVIEW_BUTTON,
     PRINT_PREVIEW_PANEL,
     PRINT_CHECK_PANEL,
@@ -699,6 +702,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:background-band": typeof BACKGROUND_BAND
     "@matomezu/base:background-button": typeof BACKGROUND_BUTTON
     "@matomezu/base:background-print-control": typeof BACKGROUND_PRINT_CONTROL
+    "@matomezu/base:binder-background-lay-control": typeof BINDER_BACKGROUND_LAY_CONTROL
     "@matomezu/base:print-preview-button": typeof PRINT_PREVIEW_BUTTON
     "@matomezu/base:mailbox-button": typeof MAILBOX_BUTTON
     "@matomezu/base:scrap-tray-button": typeof SCRAP_TRAY_BUTTON

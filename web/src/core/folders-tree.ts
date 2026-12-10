@@ -56,10 +56,6 @@ export const binderBackgroundIdOf = (folders: Folders, page: string): string | u
   return holder?.folderRole === "binder" ? holder.background?.id : undefined
 }
 
-// バインダ背景のページか（バインダの並びの外の、バインダ背景のページ 1 枚。ひとりで移す・ゴミ箱へ入れる・開く・指すのは断る）
-export const isBinderBackground = (folders: Folders, page: string): boolean =>
-  binderBackgroundIdOf(folders, page) === page
-
 // エントリ entry を入れているフォルダの列（近い順。バインダの中のページなら、バインダ → ブック → … → 書庫ホーム。どこにも入っていなければ空。輪になっていたら、そこで止める）
 export function foldersOver(folders: Folders, entry: string): Folder[] {
   const places = placesOf(folders)
