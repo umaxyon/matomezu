@@ -120,6 +120,7 @@ func (h *Hub) putWakesLocked(id string, q []wakeItem) {
 	}
 	slices.SortFunc(kept, func(a, b keptWake) int { return cmp.Compare(a.Seq, b.Seq) })
 	putResident(h.store, wakeQueueRecord, kept, &h.wakesKept)
+	h.noteWaitingWakesLocked(id)
 }
 
 // keptProgram は、置き場所に残す AI のプログラム 1 つの後の会話（programSessions）

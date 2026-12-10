@@ -22,19 +22,19 @@ import (
 // hostQueueMax は、1 つのホストへ運ぶのを待つ 1 通の数の上限（超えた 1 通は運ばずに unreachable にする）
 const hostQueueMax = 100
 
-// hostQueues は、ペアリングしたホストごとの、運ぶのを待つ 1 通の行列（運ぶ者はホストごとに 1 つ）と、未配達のメッセージ
+// hostQueues は、ペアリングしたホストごとの、運ぶのを待つ 1 通の行列（運ぶ者はホストごとに 1 つ）と、未配達のメッセージ（ホスト接続待ち）
 type hostQueues struct {
 	mu      sync.Mutex
 	waiting map[string][]delivery // ホスト id → 運ぶのを待つ 1 通（入れた順）
 	running map[string]bool       // ホスト id → 運ぶ者が動いているか
 	held    map[string]*heldQueue // ホスト id → 未配達のメッセージ（held_message.go）
-	// heldKept は、置き場所に書いた、未配達のメッセージの残す形（held_message.go）
+	// heldKept は、置き場所に書いた、未配達のメッセージ（ホスト接続待ち）の残す形（held_message.go）
 	heldKept json.RawMessage
 	lent     map[string]lentAssets // 封筒の id → 運んで答えを待つ間、受けるホストに配るアセット（peer_asset.go）
 	// 封筒の id → ほかのホストから届いたレシーバー宛ての封筒を行った答えと、覚えた順（peer_asset.go の receiveOnce）
 	received      map[string]*receivedOnce
 	receivedOrder []string
-	// 未配達のメッセージを送り直してみる最初の間と上限（0 なら heldRetryFirst・heldRetryMax）
+	// 未配達のメッセージ（ホスト接続待ち）を送り直してみる最初の間と上限（0 なら heldRetryFirst・heldRetryMax）
 	retryFirst, retryMax time.Duration
 }
 

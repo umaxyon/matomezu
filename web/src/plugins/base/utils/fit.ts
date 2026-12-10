@@ -19,10 +19,25 @@ export interface BubbleAt extends Point {
 // 点と吹き出しのあいだ
 const GAP = 4
 
-// 大きさ size の吹き出しの左上: at の下に置き、窓の下に入らなければ above の上へ返し（side が above なら上と下を逆に試し）、そのうえで窓に収める
-export function placeBubble(at: BubbleAt, size: Size, view: Size): Point {
-  const below = at.y + GAP
-  const above = (at.above ?? at.y) - GAP - size.h
+// 大きさ size の吹き出しの左上: at の下に置き、窓の下に入らなければ above の上へ返し（side が above なら上と下を逆に試し）、そのうえで窓に収める。gap は点と吹き出しのあいだ
+export function placeBubble(at: BubbleAt, size: Size, view: Size, gap = GAP): Point {
+  const below = at.y + gap
+  const above = (at.above ?? at.y) - gap - size.h
   const y = at.side === "above" ? (above >= 0 ? above : below) : below + size.h <= view.h ? below : above
   return fitInside({ x: at.x, y }, size, view)
+}
+
+// 押す物 anchor（窓の中の四角）に添える、大きさ size の吹き出しの左上と、出した側（Tip）。
+// side の側に置き、入らなければ逆の側へ返す。align が start なら押す物の左端に、end なら右端にそろえ、窓に収める
+export function placeBubbleBy(
+  anchor: { left: number; top: number; right: number; bottom: number },
+  size: Size,
+  view: Size,
+  side: "below" | "above",
+  align: "start" | "end",
+  gap: number,
+): Point & { side: "below" | "above" } {
+  const x = align === "start" ? anchor.left : anchor.right - size.w
+  const at = placeBubble({ x, y: anchor.bottom, above: anchor.top, side }, size, view, gap)
+  return { ...at, side: at.y < anchor.top ? "above" : "below" }
 }
