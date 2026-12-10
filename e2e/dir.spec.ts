@@ -62,7 +62,7 @@ test("Tab の枠と f で中身を足して名前を書き、行をフォルダ�
   await expect(rows(page)).toHaveText(["proj", "src", "a.ts", "README.md"])
 })
 
-test("拡大したステージでも、選んだ行の横の＋の吹き出しは、＋のすぐ下に出る", async ({ page }) => {
+test("拡大したステージでは、選んだ行の横の＋の吹き出しも紙と同じ倍率で、＋のすぐ下に出る", async ({ page }) => {
   await dirBook(page)
   const plus = paper(page).getByRole("button", { name: "フォルダを足す" })
   const before = (await plus.boundingBox())!
@@ -77,8 +77,13 @@ test("拡大したステージでも、選んだ行の横の＋の吹き出し�
   await expect(bubble).toBeVisible()
   const at = (await plus.boundingBox())!
   const box = (await bubble.boundingBox())!
-  // 押す物と吹き出しのあいだは、拡大しても 10px（Tip の BUBBLE_GAP）
-  expect(Math.abs(box.y - (at.y + at.height) - 10)).toBeLessThan(1)
+  // 紙の倍率: ＋の描いた幅と、倍率を掛ける前の幅の比
+  const scale = at.width / (await plus.evaluate(el => (el as HTMLElement).offsetWidth))
+  const height = await bubble.evaluate(el => (el as HTMLElement).offsetHeight)
+  expect(scale).toBeGreaterThan(1.3)
+  expect(Math.abs(box.height - height * scale)).toBeLessThan(1)
+  // 押す物と吹き出しのあいだも倍率を掛けて 10px（Tip の BUBBLE_GAP）
+  expect(Math.abs(box.y - (at.y + at.height) - 10 * scale)).toBeLessThan(1)
   expect(box.x).toBeLessThan(at.x + at.width)
   expect(box.x + box.width).toBeGreaterThan(at.x)
 })
