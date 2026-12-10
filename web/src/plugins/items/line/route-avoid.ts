@@ -1,17 +1,10 @@
 // 線がほかの箱を避ける: ほかの箱を通らない折れ線の候補を挙げ（routeCandidates）、折れ目・長さ・余白で選ぶ（pickCandidate）。箱の矩形だけで動く純粋な関数
 
 import type { Point } from "../../../plugin-api"
+import { passes } from "../../base"
 import type { Rect } from "./geom"
 import { axisOfSide, endSide, fixedAts, fixedPlaces } from "./route-ends"
-import {
-  type Axis,
-  type EndsAt,
-  LOOP_DEPTH,
-  passes,
-  type RouteInput,
-  type RouteShape,
-  shapePoints,
-} from "./route-shape"
+import { type Axis, type EndsAt, LOOP_DEPTH, type RouteInput, type RouteShape, shapePoints } from "./route-shape"
 
 // 線の側の決まり: 自動の形（route）がほかの箱を通るときだけ、通らない形を探して使う（pickCandidate）。
 // 配置の戦略が使えるよう、候補の列挙（routeCandidates）は、箱の矩形だけで動く純粋な関数にしてある。戦略は、候補の
