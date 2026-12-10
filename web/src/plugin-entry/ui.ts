@@ -106,6 +106,7 @@ export {
   type MailMarkProps,
   type MailMarkTone,
   MailNotice,
+  MailStateMark,
   MarkdownDocumentView,
   type MarkdownRead,
   ModalForm,
