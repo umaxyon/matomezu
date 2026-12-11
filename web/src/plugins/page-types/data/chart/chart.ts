@@ -130,7 +130,7 @@ export type ChartTextDraft = Pick<ChartProps, "caption" | "rule" | "body" | "cap
 // 編集のダイアログ。開いたステージのブックの、ページ page のチャート item の表を書き換える
 export const CHART_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({
   id: "data-edit",
-  title: "Edit data",
+  title: "Edit chart",
   content: a => ({ kind: SHOWN_KINDS.item, id: a.item, page: a.page }),
   edits: a => [a.item],
 })
@@ -232,7 +232,7 @@ export const CHART = kit.defineShape({
   id: "shape-data",
   kind: "shape",
   version: 2,
-  title: "Data",
+  title: "Chart",
   capabilities: ["connectable", "resizable"],
   themeProp: "theme", // 個別のテーマ（この形だけ別のテーマで描く）
   captionProp: "caption", // キャプション（変わったら見える幅まで広げる）
