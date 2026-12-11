@@ -59,7 +59,7 @@
   position: relative;
   display: flex;
 }
-/* 形のアイコンの格子（見出しは無い）。ボタンの真上に、左をそろえて開く */
+/* 形のアイコンの格子（見出しは無い）。ボタンの真上に、左をそろえて開く（見えている所からはみ出すなら、ビューが left でずらす） */
 .panel {
   position: absolute;
   min-width: 0;
