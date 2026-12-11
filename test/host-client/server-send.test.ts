@@ -1,7 +1,7 @@
 // 常駐とつなぐホストクライアント（server.ts）: 常駐に送るアクション: 断り・確かめ、つなぎ直しての送り直し、送れないときの待ちと 5xx（send-queue.ts）
 import { expect, test } from "bun:test"
+import { keepCarried } from "../../web/src/host-client/carried"
 import { OFFLINE_MS } from "../../web/src/host-client/link-watch"
-import { keepCarried } from "../../web/src/host-client/server"
 import { NO_DENIED_BY, NO_REFUSAL_KIND } from "../../web/src/store/actions"
 import { newStore } from "../support"
 import {
