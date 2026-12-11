@@ -1,4 +1,4 @@
-// 描いた文書の上の Range から、原文の位置を引く（base/markdown/rendered-ranges.ts の renderedSpan）: 字（data-markdown-at）の中ならその位置、
+// 描いた文書の上の Range から、原文の位置を引く（base/markdown/rendered-ranges.tsx の renderedSpan）: 字（data-markdown-at）の中ならその位置、
 // 端が字の外（記号など）なら、頭は後ろの最初の字へ、終わりは前の最後の字へ寄せる。置き換え（data-markdown-end の付く字）はまるごと。原文の範囲から Range を作って逆に引くと元に戻る
 import { afterEach, expect, test } from "bun:test"
 import type { MarkdownBlock } from "../../../../web/src/plugins/base"
