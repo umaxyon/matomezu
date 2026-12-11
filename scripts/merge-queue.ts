@@ -1,11 +1,9 @@
-// 全部のテストを流す部品と、main を進めて開発の常駐を作り直す部品。テスター（tester.ts）と merge-request.ts が使う。
+// 全部のテストを流す部品。テスター（tester.ts）と merge-request.ts が使う。
 // テストは、テストを流す worktree（main の worktree の隣の matomezu-merge-queue）で、lint → typecheck → bun test を流し、
 // どれも通れば go test と e2e を同時に流す（go が落ちたら e2e は止める）。落ちたテストは 1 回だけ流し直し、その結果（通れば揺れの疑い）を添えて返す。
 // はじめの回の e2e の跡（e2e/.results の error-context などと json の報告）は、ログの置き場の e2e.results と e2e.first.json に残す。
-// main が進んだら、入った差分で、bun install・web/dist のビルド・Go の常駐の入れ替え・Claude Code のプラグインのキャッシュの入れ直しを決めて行う（rebuild）。
 // 直に流されたら、merge-request.ts で頼むよう促して終わる
 import { execFileSync, spawn, spawnSync } from "node:child_process"
-import { createHash } from "node:crypto"
 import {
   appendFileSync,
   closeSync,
@@ -13,31 +11,33 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   openSync,
   readdirSync,
   readFileSync,
-  readlinkSync,
-  realpathSync,
   renameSync,
   rmSync,
-  statSync,
 } from "node:fs"
-import { homedir, tmpdir } from "node:os"
-import { dirname, join, relative, resolve, sep } from "node:path"
+import { dirname, join } from "node:path"
 import { git, short } from "./git-main"
-import { goBuild } from "./go-build"
 import { capped, capResult, inSlice } from "./mem-cap"
-import { stampPlugin } from "./plugin-stamp"
 import { loadNote, medians, pastRuns, ranOf, readSamples, startLoadRecord } from "./queue-load"
+import {
+  bunComplete,
+  bunFailures,
+  type Failure,
+  goFailures,
+  lintFailures,
+  playwrightComplete,
+  playwrightFailures,
+  type StepResult,
+  typecheckFailures,
+} from "./step-failures"
 
 // ソースから作る物。ブランチが作り直し忘れたときと、両側が変えたとき（マージした中身はどちらのソースから作った物とも違う）、重ねた物がソースと食い違うので作り直す
 export const GENERATED = { path: "internal/engine/engine.js", script: "build:engine" }
 
 // worktree で GENERATED を作り直す。log はその出力
 export type Regenerate = (queue: string) => { ok: boolean; log: string }
-
-const MAX_STARTS = 3
 
 // テストのログ・HISTORY・テスターの状態・merge-request.ts の印の置き場
 export const queueDir = (common: string) => join(common, "merge-queue")
@@ -121,170 +121,6 @@ export function unreadByTests(nameStatus: string): boolean {
       const [status, path, ...rest] = row.split("\t")
       return status === "M" && rest.length === 0 && UNREAD_BY_TESTS.some(p => p.test(path ?? ""))
     })
-}
-
-// ---- テストの結果を読む ----
-
-// note は落ちに添える一言（e2e の落ちた時の遅れと重かった所）
-export type Failure = { step: string; where: string; title: string; note?: string }
-// rerun は落ちたテストを流し直した結果（流し直さなかったら none）。
-// unrun は段を流しきれなかった理由（止められた・落ちたのに落ちたテストを読めない・bun install が落ちた）。そのとき failures は空
-export type StepResult = {
-  step: string
-  ok: boolean
-  failures: Failure[]
-  log: string
-  rerun: "none" | "passed" | "failed"
-  unrun?: string
-}
-
-// bun test の出力から落ちたテスト（where はテストのファイル）
-export function bunFailures(out: string): Failure[] {
-  let file = ""
-  const failures: Failure[] = []
-  for (const line of out.split("\n")) {
-    const header = /^(\S+\.test\.tsx?):$/.exec(line)
-    if (header) file = header[1] ?? ""
-    const fail = /^\(fail\) (.+?)(?: \[[\d.]+m?s\])?$/.exec(line)
-    if (fail) failures.push({ step: "unit", where: file, title: fail[1] ?? "" })
-  }
-  return failures
-}
-
-// go test -json の出力から落ちたテスト（where はパッケージ。title が空なのはテストの外での落ち＝ビルドの失敗など）
-export function goFailures(out: string): Failure[] {
-  const failures: Failure[] = []
-  const failedTests = new Set<string>()
-  for (const line of out.split("\n")) {
-    if (!line.startsWith("{")) continue
-    let e: { Action?: string; Package?: string; Test?: string }
-    try {
-      e = JSON.parse(line)
-    } catch {
-      continue
-    }
-    if (e.Action !== "fail" || !e.Package) continue
-    if (e.Test) {
-      // サブテストは親のテストで流し直す
-      const top = e.Test.split("/")[0] ?? e.Test
-      const key = `${e.Package} ${top}`
-      if (!failedTests.has(key)) failures.push({ step: "go", where: e.Package, title: top })
-      failedTests.add(key)
-    } else if (![...failedTests].some(k => k.startsWith(`${e.Package} `))) {
-      failures.push({ step: "go", where: e.Package, title: "" })
-    }
-  }
-  return failures
-}
-
-// bun test の集計と読み取った落ちが合い、テストの外の誤りが無いか（合わなければ流し直さない）
-export function bunComplete(out: string, failures: Failure[]): boolean {
-  const fail = /^\s*(\d+) fail$/m.exec(out)
-  return !/^\s*\d+ errors?$/m.test(out) && Number(fail?.[1] ?? -1) === failures.length
-}
-
-type PwSpec = { title: string; file: string; line: number; tests: { status: string }[] }
-type PwSuite = { title: string; specs?: PwSpec[]; suites?: PwSuite[] }
-
-// playwright の json の報告から落ちたテスト（where は e2e のファイルと行）
-export function playwrightFailures(json: string): Failure[] {
-  let report: { suites?: PwSuite[]; errors?: { message?: string }[] }
-  try {
-    report = JSON.parse(json)
-  } catch {
-    return []
-  }
-  const failures: Failure[] = []
-  const walk = (suite: PwSuite, path: string[]) => {
-    for (const spec of suite.specs ?? [])
-      if (spec.tests.some(t => t.status === "unexpected"))
-        failures.push({ step: "e2e", where: `${spec.file}:${spec.line}`, title: [...path, spec.title].join(" > ") })
-    for (const s of suite.suites ?? []) walk(s, [...path, s.title])
-  }
-  for (const s of report.suites ?? []) walk(s, [])
-  if (failures.length === 0 && (report.errors?.length ?? 0) > 0)
-    failures.push({ step: "e2e", where: "", title: report.errors?.[0]?.message?.split("\n")[0] ?? "error" })
-  return failures
-}
-
-// playwright の集計と読み取った落ちが合い、テストの外の誤りが無いか（合わなければ流し直さない）
-export function playwrightComplete(json: string, failures: Failure[]): boolean {
-  try {
-    const report = JSON.parse(json) as { stats?: { unexpected?: number }; errors?: unknown[] }
-    return (report.errors?.length ?? 0) === 0 && report.stats?.unexpected === failures.length
-  } catch {
-    return false
-  }
-}
-
-// lint と typecheck の出力から、誤りの行を少し
-// biome の github の報告（--reporter=github）の誤り。見分けはファイル（root からの相対）と、規則と誤りの文（行は持たない。ほかの変更でずれる）
-export function lintFailures(out: string, root: string): Failure[] {
-  const found = new Map<string, Failure>()
-  for (const l of out.split("\n")) {
-    const m = /^::error title=([^,]*),file=([^,]*),.*?::(.*)$/.exec(l.trim())
-    if (!m) continue
-    const f = {
-      step: "lint",
-      where: relative(root, m[2] ?? "")
-        .split(sep)
-        .join("/"),
-      title: `${m[1]} ${m[3]}`,
-    }
-    found.set(describe(f), f)
-  }
-  return [...found.values()]
-}
-
-// tsc の誤り（file(行,列): error TSxxxx: 文 か file:行:列 - error TSxxxx: 文）。見分けはファイルと誤りの文（行は持たない）
-export function typecheckFailures(out: string): Failure[] {
-  const found = new Map<string, Failure>()
-  for (const l of out.split("\n")) {
-    const m = /^(\S.*?)(?:\(\d+,\d+\):|:\d+:\d+ -) error (TS\d+: .*)$/.exec(l.trim())
-    if (!m) continue
-    const f = { step: "typecheck", where: m[1] ?? "", title: m[2] ?? "" }
-    found.set(describe(f), f)
-  }
-  return [...found.values()]
-}
-
-// ---- 作り直しの見分け ----
-
-export type Rebuilds = { install: boolean; web: boolean; go: boolean; plugin: boolean }
-
-// 変わったファイル（リポジトリからの相対）と、Go の実行ファイルに埋め込まれるファイルから、作り直す物を決める
-export function rebuildsFor(paths: string[], embeds: ReadonlySet<string>): Rebuilds {
-  const install = paths.some(p => p === "package.json" || p === "bun.lock")
-  return {
-    install,
-    web:
-      install ||
-      paths.some(
-        p =>
-          (p.startsWith("web/") && !p.startsWith("web/dist/")) ||
-          p === "scripts/web-build.ts" ||
-          p === "scripts/fonts.ts" ||
-          p === "scripts/emoji.ts" ||
-          p.startsWith("third_party/noto-emoji/"),
-      ),
-    go: paths.some(p => p.endsWith(".go") || p === "go.mod" || p === "go.sum" || embeds.has(p)),
-    plugin: paths.some(p => p.startsWith("clients/claude-code/")),
-  }
-}
-
-// ./cmd/matomezu が埋め込むファイル（main の worktree の中の物だけ、相対）
-function embedFiles(main: string): Set<string> {
-  const out = execFileSync(
-    "go",
-    ["list", "-deps", "-f", '{{$d := .Dir}}{{range .EmbedFiles}}{{$d}}/{{.}}{{"\\n"}}{{end}}', "./cmd/matomezu"],
-    { cwd: main, encoding: "utf8" },
-  )
-  return new Set(
-    out
-      .split("\n")
-      .filter(p => p.startsWith(`${main}/`))
-      .map(p => relative(main, p)),
-  )
 }
 
 // ---- テストを流す ----
@@ -583,196 +419,10 @@ function readStopped(logs: string): Record<string, string> {
 export const stoppedNote = (where: string, stopped: Record<string, string>): string =>
   stopped[where] === undefined ? "" : `（止まった所 ${stopped[where]}）`
 
-// ---- 取り込み ----
-
-const portOf = (addr: string) => addr.slice(addr.lastIndexOf(":") + 1)
-
-// main の開発の常駐（.dev-home）が待つポート（server.json の URL から。立っていなければ空で、入れ替えは常駐が無いと言う）
-export function devPort(main: string): string {
-  try {
-    const { url } = JSON.parse(readFileSync(join(main, ".dev-home", "server.json"), "utf8")) as { url: string }
-    return new URL(url).port
-  } catch {
-    return ""
-  }
-}
-
-// 待ち受けている常駐の pid（無ければ undefined）
-function listener(addr: string): number | undefined {
-  const out = spawnSync("ss", ["-ltnpH", `sport = :${portOf(addr)}`], { encoding: "utf8" }).stdout ?? ""
-  const m = /pid=(\d+)/.exec(out)
-  return m ? Number(m[1]) : undefined
-}
-
-const alive = (pid: number) => existsSync(`/proc/${pid}`)
-
-type Resident = { pid: number; argv: string[]; cwd: string; home: string }
-
-function residentOf(pid: number): Resident | undefined {
-  try {
-    const argv = readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0").filter(Boolean)
-    const cwd = readlinkSync(`/proc/${pid}/cwd`)
-    const env = readFileSync(`/proc/${pid}/environ`, "utf8").split("\0")
-    const home = env.find(e => e.startsWith("MATOMEZU_HOME="))?.slice("MATOMEZU_HOME=".length)
-    return home ? { pid, argv, cwd, home: resolve(cwd, home) } : undefined
-  } catch {
-    return undefined
-  }
-}
-
-async function waitFor(check: () => boolean, ms: number): Promise<boolean> {
-  for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(300)) if (check()) return true
-  return check()
-}
-
-const sameArgs = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
-
-// 常駐を同じ引数・作業フォルダ・MATOMEZU_HOME で入れ替え、したことの 1 行 said と、新しい本体を置けたか placed を返す。止めるのは pid で、起動は別のプロセス
-async function replaceResident(main: string, addr: string): Promise<{ said: string; placed: boolean }> {
-  let placed = false
-  if (portOf(addr) === "") return { said: "常駐の入れ替えが要る（main の .dev-home に立っている常駐が無い）", placed }
-  const pid = listener(addr)
-  const old = pid === undefined ? undefined : residentOf(pid)
-  if (!old) return { said: `常駐の入れ替えが要る（${addr} に MATOMEZU_HOME の分かる常駐が無い）`, placed }
-  const bin = resolve(old.cwd, old.argv[0] ?? "")
-  if ((await goBuild({ out: `${bin}.new`, cwd: main, stdio: "ignore" })) !== 0)
-    throw new Error("常駐の go build に失敗した")
-  const log = join(old.home, "server.log")
-  for (let start = 0; start < MAX_STARTS; start++) {
-    const current = listener(addr)
-    if (current !== undefined) {
-      process.kill(current, "SIGTERM")
-      if (!(await waitFor(() => !alive(current) && listener(addr) === undefined, 30_000)))
-        return { said: `常駐 ${current} が止まらない`, placed }
-    }
-    if (existsSync(`${bin}.new`)) {
-      renameSync(`${bin}.new`, bin)
-      placed = true
-    }
-    const from = existsSync(log) ? statSync(log).size : 0
-    const fd = openSync(log, "a")
-    // 開発の常駐はセッションの枠の中で起こす（scripts/mem-cap.ts。呼んだ側の枠を継がないように）
-    const [bin0 = "", ...rest] = inSlice(["setsid", "nohup", ...old.argv], "sessions")
-    spawn(bin0, rest, {
-      cwd: old.cwd,
-      env: { ...process.env, MATOMEZU_HOME: old.home },
-      detached: true,
-      stdio: ["ignore", fd, fd],
-    }).unref()
-    closeSync(fd)
-    if (!(await waitFor(() => listener(addr) !== undefined, 30_000)))
-      return { said: "常駐が起動しない（server.log を見る）", placed }
-    const up = listener(addr)
-    const now = up === undefined ? undefined : residentOf(up)
-    // 止めた隙にほかのセッションが別の引数で起動した常駐なら、止めて立て直す
-    if (!now || !sameArgs(now.argv, old.argv) || now.home !== old.home) continue
-    const added = readFileSync(log, "utf8").slice(from)
-    if (/is not added/.test(added))
-      return { said: `常駐 ${now.pid} を起動した。server.log に「is not added」がある`, placed }
-    return { said: `常駐を入れ替えた（pid ${now.pid}）`, placed }
-  }
-  return { said: `常駐を ${MAX_STARTS} 回立て直しても同じ引数で起動しなかった`, placed }
-}
-
-function pluginCache(main: string): string | undefined {
-  const manifest = join(main, "clients/claude-code/.claude-plugin/plugin.json")
-  const { name, version } = JSON.parse(readFileSync(manifest, "utf8")) as { name: string; version: string }
-  const dir = join(homedir(), ".claude/plugins/cache", name, name, version)
-  return existsSync(dir) ? dir : undefined
-}
-
-// main の worktree で、from..to の差分に要る物を作り直し、したことを 1 行ずつ返す
-export async function rebuild(o: Options, from: string, to: string): Promise<string[]> {
-  const paths = git(o.main, "diff", "--name-only", from, to).split("\n").filter(Boolean)
-  const done: string[] = []
-  // 1 つが投げても、ほかと結果のまとめは続ける
-  const guard = async (name: string, f: () => Promise<boolean>) => {
-    try {
-      return await f()
-    } catch (e) {
-      done.push(`${name} に失敗（${e instanceof Error ? e.message.split("\n")[0] : String(e)}）`)
-      return false
-    }
-  }
-  let r: Rebuilds | undefined
-  await guard("作り直す物の見分け", async () => {
-    r = rebuildsFor(paths, embedFiles(o.main))
-    return true
-  })
-  if (!r) return done
-  const need = r
-  const logs = join(o.logs, `rebuild-${short(to)}`)
-  mkdirSync(logs, { recursive: true })
-  // file はログのファイルの名前（name は出力に出す名前で、/ などを含む）
-  const step = (name: string, file: string, cmd: string[]) =>
-    guard(name, async () => {
-      const log = join(logs, `${file}.log`)
-      const ok = (await run(cmd, o.main, log)) === 0
-      done.push(ok ? name : `${name} に失敗（${log}）`)
-      return ok
-    })
-  if (need.install && !(await step("bun install", "install", ["bun", "install", "--frozen-lockfile"]))) return done
-  if (need.web) await step("web/dist のビルド", "web", ["bun", "run", "build"])
-  const built = need.go
-    ? await guard("常駐の入れ替え", async () => {
-        const { said, placed } = await replaceResident(o.main, o.addr)
-        done.push(said)
-        return placed
-      })
-    : true
-  // 本体が変わってもプラグインの印（本体の印を含む）が変わるので、写しを入れ直す。本体を作り直せなければ、新しい引数を古い本体が読まないように入れ直さない
-  if (need.plugin || need.go)
-    await guard("プラグインの入れ直し", async () => {
-      if (!built) {
-        done.push("プラグインの入れ直しをしない（新しい本体を置けなかった）")
-        return false
-      }
-      const cache = pluginCache(o.main)
-      if (!cache) {
-        done.push("プラグインの入れ直しが要る（キャッシュが無い）")
-        return false
-      }
-      // 印を書いた写しを外で作ってから移す（使われているキャッシュに印の無い hooks.json が見える隙を作らない）
-      const copy = mkdtempSync(join(tmpdir(), "matomezu-plugin-"))
-      try {
-        cpSync(join(o.main, "clients/claude-code"), copy, { recursive: true })
-        // 本体の印が読めなければ印を書かない（比べる側は分からないとして何も知らせない）
-        const build = devBuild(o.main)
-        if (build) stampPlugin(copy, build)
-        return await step("プラグインのキャッシュの入れ直し", "plugin", [
-          "rsync",
-          "-a",
-          "--delete",
-          `${copy}/`,
-          `${cache}/`,
-        ])
-      } finally {
-        rmSync(copy, { recursive: true, force: true })
-      }
-    })
-  return done
-}
-
-// devBuild は、開発の本体（main の .dev-home の実行ファイル。無ければ PATH の matomezu）の中身の印（読めなければ空。プラグインの印に入れる）
-function devBuild(main: string): string {
-  try {
-    const dev = join(main, ".dev-home", "matomezu")
-    const found = existsSync(dev) ? dev : execFileSync("sh", ["-c", "command -v matomezu"], { encoding: "utf8" }).trim()
-    return createHash("sha256")
-      .update(readFileSync(realpathSync(found)))
-      .digest("hex")
-      .slice(0, 16)
-  } catch {
-    return ""
-  }
-}
-
 export function ensureQueue(main: string, queue: string): void {
   if (existsSync(join(queue, ".git"))) return
   git(main, "worktree", "add", "--detach", queue, "HEAD")
 }
-
-export const describe = (f: Failure) => `${f.step}: ${[f.where, f.title].filter(Boolean).join(" ")}`
 
 // 頼み・main を進めた事・赤くなった事などの履歴（queueDir の中。1 行はタブで区切った 時刻・ブランチ・sha・行き先・理由）
 export const HISTORY = "history.tsv"

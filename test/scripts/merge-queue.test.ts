@@ -3,28 +3,30 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { git } from "../../scripts/git-main"
+import { rebuildsFor } from "../../scripts/main-rebuild"
 import { capUsable } from "../../scripts/mem-cap"
 import {
-  bunComplete,
-  bunFailures,
   e2eStep,
   GENERATED,
-  goFailures,
-  lintFailures,
-  playwrightFailures,
-  rebuildsFor,
   runStep,
   type Step,
-  type StepResult,
   type Steps,
   stoppedNote,
   stoppedOf,
   testAll,
-  typecheckFailures,
   UNREAD_BY_TESTS,
   unreadByTests,
   unreadFailure,
 } from "../../scripts/merge-queue"
+import {
+  bunComplete,
+  bunFailures,
+  goFailures,
+  lintFailures,
+  playwrightFailures,
+  type StepResult,
+  typecheckFailures,
+} from "../../scripts/step-failures"
 
 // このファイルのテストの多くは一時のリポジトリで git を何十回も呼び、時間は git の立ち上がりで決まる（ふだん 1 本 0.2〜0.3 秒）。
 // 機械全体が詰まると立ち上がりが 20 倍ほど遅れ、5 秒の既定で落ちた（M-0334）。
@@ -289,7 +291,7 @@ test("表のファイルを、テストが流すコードが読まない", () =>
       "clients/claude-code/program/context.go folder",
       "clients/claude-code/program/context_test.go folder",
       "scripts/ask-log.ts folder",
-      "scripts/merge-queue.ts folder",
+      "scripts/main-rebuild.ts folder",
       "scripts/restart-subs.ts folder",
       // 入れた物の差分のパスを、事例のファイルの名前と比べるだけ（頭のコメントは AGENT.md の節を指す）
       "scripts/integration.ts AGENT.md",
