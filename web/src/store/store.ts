@@ -280,7 +280,11 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     | Refused
     | { ok: false; reason: "no-book" | "no-record" } => {
     const { books, pages, folders, window, annotations, staleBuild } = getState()
-    if (staleBuild && staleBuild.from.dataVersion !== staleBuild.to.dataVersion)
+    // データの形が違うか、データがリストアされた常駐につながったら、読み込み直すまでアクションを行わない（前のデータの上で書くことになる）
+    if (
+      staleBuild &&
+      (staleBuild.from.dataVersion !== staleBuild.to.dataVersion || staleBuild.from.restored !== staleBuild.to.restored)
+    )
       return { ok: false, reason: "refused", kind: "stale-build", detail: "the screen is of an older build; reload it" }
     // 同じアクションバルクで前に送った物があれば、これも先に行わない（画面の状態に、送った物の変更がまだ無いため）
     if (openStep()?.sentFrom !== undefined) return sendAhead(id, args, on)

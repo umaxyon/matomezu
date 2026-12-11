@@ -12,11 +12,12 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 const (
 	backupSettingsFile = "backup.json"
-	restoredFile       = "restored"
+	restoredFile       = "restored.json"
 )
 
 // BackupKeepDefault は、毎日の分（今すぐ取った物も数える）を残す数の既定
@@ -88,20 +89,57 @@ func (h *Home) BackupsDir() string {
 	return s.Dir
 }
 
-// RestoredMark は、データを最後に入れ替えた印（入れ替えたことが無ければ空）
-func (h *Home) RestoredMark() (string, error) {
-	b, err := os.ReadFile(filepath.Join(h.Dir, restoredFile))
-	if errors.Is(err, fs.ErrNotExist) {
-		return "", nil
-	}
-	return string(b), err
+// Restored は、データを最後に入れ替えた印 Mark と、入れ替えたデータの時点 At（バックアップを取った時刻。分からなければゼロ）と、
+// 立て直した常駐が参加中の AI にそれを知らせたか Told
+type Restored struct {
+	Mark string    `json:"mark"`
+	At   time.Time `json:"at"`
+	Told bool      `json:"told,omitempty"`
 }
 
-// MarkRestored は、データを入れ替える前に、新しい印を書く（入れ替えに失敗しても、窓が余計に読み直すだけ）
-func (h *Home) MarkRestored() error {
+// ReadRestored は、データを最後に入れ替えた印（入れ替えたことが無ければ空）
+func (h *Home) ReadRestored() (Restored, error) {
+	var r Restored
+	b, err := os.ReadFile(filepath.Join(h.Dir, restoredFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return r, nil
+	}
+	if err != nil {
+		return r, err
+	}
+	if err := json.Unmarshal(b, &r); err != nil {
+		return Restored{}, fmt.Errorf("%s: %w", restoredFile, err)
+	}
+	return r, nil
+}
+
+// MarkRestored は、データを時点 at のデータに入れ替える前に、新しい印を書く（入れ替えに失敗しても、窓が余計に読み直し、AI が余計に読み直すだけ）
+func (h *Home) MarkRestored(at time.Time) error {
 	b := make([]byte, 8)
 	if _, err := rand.Read(b); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(h.Dir, restoredFile), []byte(hex.EncodeToString(b)), 0o600)
+	return h.writeRestored(Restored{Mark: hex.EncodeToString(b), At: at})
+}
+
+// RestoredTold は、立て直した常駐が、入れ替えたことを参加中の AI に知らせたと覚える
+func (h *Home) RestoredTold() error {
+	r, err := h.ReadRestored()
+	if err != nil || r.Mark == "" {
+		return err
+	}
+	r.Told = true
+	return h.writeRestored(r)
+}
+
+func (h *Home) writeRestored(r Restored) error {
+	b, err := json.Marshal(r)
+	if err != nil {
+		return err
+	}
+	tmp := filepath.Join(h.Dir, restoredFile+".tmp")
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, filepath.Join(h.Dir, restoredFile))
 }
