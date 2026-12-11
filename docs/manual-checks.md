@@ -1,0 +1,97 @@
+# 手で確かめる項目
+
+自動テストで確かめられず、本物の AI のプログラム・OS・LAN が要る物の確認項目と、今できている事の表。
+AI のプログラムや OS・LAN での動きを変える課題は、同じコミットでこの表を直す。
+
+## AI のプログラム
+
+マスの値:
+- できる: 部品にその仕組みがある（コードで確かめた）。本物の AI のプログラムで確かめたら、注に日付と版を足す
+- できない: 部品にその仕組みが無い
+- 未確認: コードからは決まらない（AI のプログラムやモデルの動きに頼る）
+- 部品なし: リポジトリにその AI のプログラムの部品が無い
+- —: 当たらない（その前の仕組みが無い）
+
+| 確認項目 | Claude Code | Codex | opencode | Antigravity |
+|---|---|---|---|---|
+| 参加できる（join で参加し、フックが参加を伝える） | できる。スキル join と、UserPromptSubmit のフック（hook prompt）が参加の文を渡す | できる。スキル matomezu-join と、UserPromptSubmit のフック（hook prompt） | できる。プラグインが MCP を足し、join はその MCP で。ターンの始まりのフック（session.hook("prompt")）が参加の文を渡す。join のスキルは無い | 部品なし |
+| 起こす知らせで起きる（渡せた・会話が無い・動いていて渡せない、を正しく答える） | できる。端末はプラグインの monitor（claude-code watch）、Desktop は mod（register.ts・wakes.ts）が $.prompt.submit で入れる。中断した会話に捨てられた物は held、次に動いたら failed（2.1.335 で測った）。部品は absent を返さず、会話ごとの watch が消えると常駐が呼び出しの返事で渡す | できる。codex deliver が app-server の制御ソケットに turn/start で渡す。会話が無ければ absent、断られたら failed。生成中の会話には同じターンに足すので held は返さない。matomezu run の中は run が CLI プロンプトに打ち、入力を待っていない・下書きがあると held、会話が無いと absent（internal/ptyrun） | できる。opencode deliver がサーバー（service.json）に synthetic で送る。会話・サーバーが無ければ absent、断られたら failed。生成中には割り込むので held は返さない | 部品なし |
+| 起きた後に正しく動く（知らせを読んで作業を続ける） | 未確認。モデルの動き。モデルごとに確かめる | 未確認。同上 | 未確認。同上 | 部品なし |
+| ツールの使い終わりを伝える | できる。PostToolUse（hook context-use） | できる。PostToolUse（hook context-use） | できない。フックが無い | 部品なし |
+| 許可を求めたを伝える | できる。PermissionRequest（hook context-use） | できる。PermissionRequest（hook context-use） | できない。フックが無い | 部品なし |
+| ターンの始まりを伝える | できる。UserPromptSubmit（hook prompt）。知らせで始まったターンは入力の文で見分ける | できる。UserPromptSubmit（hook prompt） | できる。session.hook("prompt")（hook prompt。知らせのターンは印 WakeMetadata で見分ける） | 部品なし |
+| ターンの終わりを伝える | できる。Stop（hook stop） | できる。Stop と、Esc で割り込んだときの Interrupt を Stop として伝える | できない。フックが無い | 部品なし |
+| 中断したターンでは続けさせない | 未確認。部品は見分けない。Claude Code が中断で Stop を起こさない事に頼る | できる。Interrupt では続けさせず、会話も空にしない（ClearableTurnEnd） | —（続けさせる仕組みが無い） | 部品なし |
+| ターンの終わりに続けさせる（1 ターンに 1 度） | できる。Stop の答えで block（stop_hook_active で 2 度目を出さない） | できる。Stop の答えで block（stop_hook_active） | できない | 部品なし |
+| リフレッシュリクエストで会話を空にして文を打つ | できる。mod が turn.complete で /clear を打ち、文を submit（hook prompt --refreshable）。中断したターンの終わりには訊かない。matomezu run には対応しない | できる（matomezu run の中だけ）。run が /clear を打ち、断りの文が出なければ文を打つ。run は Windows で動かない | できない。会話を空にすると名乗らない。matomezu run にも対応しない | 部品なし |
+| 部品の行の食い違いを伝える | できる。本体が読めない行を、ターンの始まり・会話の始まりのフックで AI に渡す（partCall） | できる。同上 | できる。同上（talked --format split の forAi に） | 部品なし |
+
+- Antigravity: リポジトリに部品が無い。対応するときは clients/ に部品を足し、この列を埋める
+- clients/ade は AI のプログラムの部品ではない。ADE（AI のプログラムを起動して並べる開発環境）の Orca の事情で、作業名を Orca の worktree の表示名に書く（ORCA_CLI_COMMAND がある端末の中だけ）。どの AI のプログラムでも、ターンの終わりのフックから使う
+
+確かめ方の要点:
+- 参加: 新しい会話で join し、ワークルームに参加者として出るか。参加の文が AI に届くか
+- 起こす知らせ: 待っている会話・生成中の会話・会話を閉じた後・（Claude Code は）中断した後、のそれぞれでメッセージを送り、届き方と常駐の答え（delivered・absent・held・failed）を見る
+- 起きた後: 知らせを受けた AI が、読んだ物に沿って作業を続けるか。モデルを替えたら確かめ直す
+- フック: ツールを使う・許可を求める・ターンを終える、で停滞の様子が変わるか
+- 中断と続けさせる: 引継ぎ対象チケットがある会話で、ターンを終えたときと、中断したときを比べる
+- リフレッシュ: 会話を空にしてよい状態にし、会話が空になり、常駐が渡した文が打たれるか
+- 部品の行: PATH に古い matomezu を置いて部品を動かし、直し方が AI に渡るか
+
+## ファイアウォールと LAN
+
+### Windows（直に動く常駐）
+
+確認項目:
+- 許可するまで LAN で待たず、Windows の許可のダイアログが出ない
+- 画面で許可を押すと UAC が 1 回だけ出て、規則が付く
+- 許可した後、ホストどうしの入口と LAN の画面の入口がほかのマシンから届く
+- 拒否・規則を消すと、LAN で待つのをやめる
+
+手順の要点:
+- 規則はグループ matomezu。ポートごとに matomezu-tcp-<ポート>（通す）と matomezu-tcp-<ポート>-block（プライベートアドレスの外を止める）、mDNS の matomezu-udp-5353
+- どちらの入口を入にしても、両方のポートに規則が付くか
+- 前にダイアログで押した規則（exe の場所に付く物）が、許可で消えるか
+- PC の設定（グループポリシーなど）で規則が効かないとき（効いている規則に保存した規則が無い）、それが分かるか
+- 待つのは IPv4 だけか
+- ポートを変えると規則が新しいポートへ移り、UAC は 1 回か
+
+### WSL
+
+確認項目:
+- NAT の WSL: 入口を開く間、Windows に WSLプロキシ（matomezu wsl-proxy）が立ち、規則の読み書きと LAN の待ち受けを代わりにする
+- WSLプロキシが立たないときに、それを知らせる
+- WSL の AI のプログラムが matomezu use windows で Windows の常駐を使う（networkingMode=mirrored が要る。nat なら直し方を示して断る）
+
+手順の要点:
+- Windows と同じく、許可で UAC が 1 回だけ出るか（WSLプロキシの中で出る）
+- ポートを変えると規則が新しいポートへ移り、UAC は 1 回か
+- ポートが Windows で空いていないときに分かるか
+- WSL を止める・WSLプロキシを止めると、LAN の待ち受けもやめるか
+- WSL と WSLプロキシの版（peer.WSLProxyVersion）が違うときの動き
+
+### Mac
+
+確認項目:
+- ファイアウォールの許可を待たずに LAN のやり取りをする
+- ファイアウォールが matomezu を止めているとき、画面がシステム設定での直し方を示す（切り替えは置かない）
+
+手順の要点:
+- socketfilterfw の --getglobalstate・--getblockall・--listapps の出力が、読む形（ParseMac*）のままか。OS を上げたら確かめる
+- 一覧の行を、署名の識別子 matomezu で matomezu と見分けるか（版を替えても同じか）
+- すべてブロック・matomezu だけブロック・オフ、で画面の示し方が変わるか
+
+### 2 台のホストのペアリング
+
+確認項目:
+- 同じ LAN の相手が mDNS で見つかる
+- ペアリングで両方の画面に接続確認コードが出て、同じ数になる。受け入れるまで鍵を覚えない
+- 片方の入口に届かない（NAT の WSL の後ろなど）とき、リバース接続で両方向に頼みが届く
+- つながない設定にすると、ペアリングしたホストへも頼みに行かない
+
+手順の要点:
+- 組み合わせ: Windows で直に動く常駐・NAT の WSL・Mac のうち 2 台。少なくとも Windows と Mac、NAT の WSL とほかの 1 台
+- 接続確認コードを見比べて受け入れる・断る、の両方
+- ペアリングした後、メッセージ・レシーバー宛ての往復が届くか
+- 相手を起動し直す・網を切ってつなぐ、でつながり直すか
+- 版（peer.Protocol）の違う相手とつないだときの動き
