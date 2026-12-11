@@ -3,7 +3,7 @@
 import { afterEach, expect, test } from "bun:test"
 import { cleanup, render } from "@testing-library/react"
 import { captionTextWidth, plainText, TEXT_LOOK, textWidth } from "../../../web/src/plugins/base"
-import { captionLines } from "../../../web/src/plugins/base/art/size"
+import { figureLayout } from "../../../web/src/plugins/base/art/size"
 import { OneLineText } from "../../../web/src/plugins/base/text/OneLineText"
 import { LINE } from "../../../web/src/plugins/items/line/line"
 import { textFitSize } from "../../../web/src/plugins/items/slide/text-fit"
@@ -25,7 +25,7 @@ test("キャプションの幅は、記号を外した字を太字の幅で測�
 })
 
 test("絵のキャプションは、文字の装飾を読んで折り返す", () => {
-  const lines = captionLines("**猫**と犬", 200)
+  const { lines } = figureLayout({ figure: { w: 20, h: 20 }, wrap: 200, caption: "**猫**と犬" })
   expect(lines.map(l => l.runs)).toEqual([
     [
       { text: "猫", bold: true, marker: false, color: null },
