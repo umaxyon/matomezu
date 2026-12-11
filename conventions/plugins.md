@@ -98,7 +98,6 @@
 - 文字を打つ入力Form（type の無い・`text`・`search` の input と textarea）は、base の `TextField`・`TextArea` で描く（素の input・textarea を書かない。入力補助パネルと入力サジェストが付く）。外を押したら閉じる・書き終える所（その場の編集・パネル・スタンドなど）は、入力補助パネルと入力サジェストの中の押し（base の `inTextAssist`）を外に数えない
 - データから来る文字（紙の上の文字と、ブックや郵便から来る名前・題名など）は、base の `EmojiText` で描く（絵文字を絵文字セットの絵で描く。base の本文のビューは中で使う）。1 行で … で切るなら `OneLineText` で描き、… で切る CSS を呼ぶ側に書かない（中に字のほかの物を並べ、その並びの容器ごと切る所は除く）。メニュー・ボタンなど画面の文言は、OS の字のまま描く
 - プラグインが配るファイルは、base の `usePluginFileUrl`・`useReadPluginFile`・`useLoadedPluginFile` を通して読む
-- 新しいタブで開くのは base の `useOpenInNewTab`、枠の中の文書に matomezu の字を読ませる URL は `useFontsCss` で得る
 - 利用者の設定の項目のビュー（`userSettingViews`）のうち、名前と入力Form の 1 行で描く物は、行を base の `SettingRow` で作る（名前の幅などを写さない）
 - タイプの設定のダイアログ・ページ作成ダイアログに部分を足すタイプは、`definePluginUi` の `pageSettingsPanes`・`newPagePanes` に自分の部分だけを、base の `Line` の行で書く（名前・紙・ロック・削除を写さない）。ページとステージエントリが持つ設定の項目のビュー（`settingViews`）は、名前と入力を base の `SettingLine` に置く（行の置き方は並べる側が決める。1 行に並べる 2 つめからの入力に添える名前は `LinePart`）。ダイアログのふるまいは「定義と機能台帳」の「設定の項目」。1 行の文字の入力は base の `CommitTextField`、断りは base の `useRefusalText`・`useToastRefused` で見せる。設定の項目のビューと、タイプが足す部分は、選択肢を並べるなら、Props の `refused`（書かずに確かめる関数。「構造とクレート」の「状態を変える所」）が理由を返す選択肢を押せなくして理由を添える
 - 後ろの操作を止めて重ねるモーダルは、窓の全体に重ねるなら base の確かめるモーダル（`Confirm` など）、スクリーンやコンテンツエリアのその所だけを覆うなら `AreaModal` で描く。指す物の所だけ幕を抜く `CutoutModal` は、base だけが使い、ほかのプラグインには出さない
