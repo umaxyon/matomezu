@@ -5,7 +5,6 @@ import { createStore } from "zustand/vanilla"
 import { isVisitor, USER } from "../core/actor"
 import { addressOf, keepPlace, placeAt } from "../core/address"
 import { restoreAllAnnotations, withAnnotations } from "../core/annotation"
-import { NO_ASSET_URL, NO_PLUGIN_FILE_URL, pagesUsingAsset } from "../core/assets"
 import { findReference } from "../core/book"
 import { readLibrary } from "../core/book-read"
 import { bulkActionOf, entersLibraryHistory, filled, laterThan, localDateOf, performBulk } from "../core/bulk"
@@ -14,7 +13,7 @@ import type { CoreCatalog } from "../core/core-catalog"
 import { type ActionContext, type ActionOn, NO_CONTROL_CENTER } from "../core/def/action"
 import { type PluginStateDef, stateRead, storedOf } from "../core/def/plugin-state"
 import { fail, matomezuError, type Problem, problem } from "../core/errors"
-import { homeOver, isHeld } from "../core/folders"
+import { homeOver } from "../core/folders"
 import { holdsContents, recordsOf } from "../core/folders-books"
 import { settledOn, withChanges } from "../core/folders-changes"
 import { openableBookMetaIn, outsideBinderMetaIn, outsidePageMetaIn } from "../core/folders-tree"
@@ -46,7 +45,6 @@ import {
 import { openBook, openOutsideBinder, openOutsidePage } from "../core/stage-open"
 import { panBy, resetView, resize, setArea, setReferenceArea, setStart, zoomTo } from "../core/stage-viewport"
 import { NO_UNFINISHED, type UnfinishedOn, unfinishedKey } from "../core/unfinished"
-import { NO_WIDE_SEARCH_HITS } from "../core/wide-search"
 import {
   closeScreen,
   currentStageOf,
@@ -117,6 +115,7 @@ import {
 } from "./commands/def"
 import { NO_DIALOG_PREVIEW, NO_STAGE, type OpenedPlace } from "./dialogs"
 import { createHistorySteps } from "./history-steps"
+import { hostCallsOf } from "./host-calls"
 import type { MatomezuInstance } from "./instance"
 import { findKey, type KeyTable, keyScopes, keyTable, keyTargetOf } from "./keys"
 import type { StoreOptions } from "./options"
@@ -1274,55 +1273,9 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
     checkSeen,
     heldEntries,
     clipboardEvent,
-    search: query => options.search?.(query) ?? Promise.resolve(NO_WIDE_SEARCH_HITS),
-    copyText: async text => {
-      if (!options.copyText) fail("E404")
-      await options.copyText(text)
-    },
-    downloadText: (name, text) => {
-      if (!options.downloadText) fail("E431")
-      options.downloadText(name, text)
-    },
-    putAsset: async bytes => {
-      if (!options.assetsHost) fail("E416")
-      return await options.assetsHost.put(bytes)
-    },
-    assetUrl: id => options.assetsHost?.url(id) ?? NO_ASSET_URL,
-    pluginFileUrl: (plugin, path) => options.pluginFilesHost?.url(plugin, path) ?? NO_PLUGIN_FILE_URL,
-    readPluginFile: (plugin, path) =>
-      options.pluginFilesHost?.read?.(plugin, path) ?? Promise.reject(matomezuError(problem("E423", { plugin, path }))),
-    assetType: async id => await options.assetsHost?.type?.(id).catch(() => undefined),
-    assetPages: async asset => {
-      // 引けなくても、窓が持つページから探す（同じ物を見落とせば、新しいページを作るだけ）
-      const found = await options.assetsHost?.pages?.(asset).catch(() => undefined)
-      return found ?? pagesUsingAsset(catalog, Object.values(getState().pages).filter(isHeld), asset)
-    },
-    command: options.command ?? "matomezu",
-    purgeUnreadable: async id => {
-      if (!options.unreadableHost) fail("E406")
-      return await options.unreadableHost.purge(id)
-    },
-    movedIfOff: async ids => {
-      if (!options.unreadableHost) fail("E406")
-      return await options.unreadableHost.movedIfOff(ids)
-    },
-    uninstallPlugin: async id => {
-      if (!options.uninstallHost) fail("E426")
-      return await options.uninstallHost.uninstall(id)
-    },
-    ifUninstalled: async id => {
-      if (!options.uninstallHost) fail("E426")
-      return await options.uninstallHost.ifUninstalled(id)
-    },
-    pageUsers: async ids => {
-      if (!options.pageUsers) fail("E418")
-      return await options.pageUsers(ids)
-    },
-    setWindowTitle: title => options.setWindowTitle?.(title),
-    windowTitle: () => options.windowTitle?.() ?? "",
+    ...hostCallsOf(options, { catalog: () => catalog, pages: () => getState().pages }),
     ...(options.startupError ? { startupError: options.startupError } : {}),
     ...(options.drawRequest ? { drawRequest: options.drawRequest } : {}),
-    log: (text, ...more) => (options.log ? options.log(text, ...more) : console.error(text, ...more)),
     ...(options.unreadableNotice ? { unreadableNotice: options.unreadableNotice } : {}),
     address: () => addressNow(),
     locate: named => {
@@ -1419,41 +1372,6 @@ export function createMatomezuInstance<const Ps extends readonly Plugin[]>(
       setState({ stoppedPlugins: new Set([...stoppedPlugins, ...plugins]) })
     },
     setPendingMessages: pendingMessages => setState({ pendingMessages }),
-    answerMessage: async (id, answer) => {
-      if (!options.messageHost) fail("E414")
-      await options.messageHost.answer(id, answer)
-    },
-    askHosts: async request => {
-      if (!options.hostsHost) fail("E412")
-      await options.hostsHost.ask(request)
-    },
-    browserCode: async () => {
-      if (!options.browsersHost) fail("E421")
-      return await options.browsersHost.code()
-    },
-    browsersInUse: async () => {
-      if (!options.browsersHost) fail("E421")
-      return await options.browsersHost.list()
-    },
-    revokeBrowser: async id => {
-      if (!options.browsersHost) fail("E421")
-      return await options.browsersHost.revoke(id)
-    },
-    redeemCode: async code => (options.redeemCode ? await options.redeemCode(code) : false),
-    canRedeemCode: () => options.redeemCode !== undefined,
-    checkUpdate: async () => {
-      if (!options.updateHost) fail("E409")
-      await options.updateHost.check()
-    },
-    runUpdate: async () => {
-      if (!options.updateHost) fail("E409")
-      return await options.updateHost.run()
-    },
-    updateLog: async () => {
-      if (!options.updateHost) fail("E409")
-      return await options.updateHost.log()
-    },
-    reloadWindow: () => options.reloadWindow?.(),
     unfinished: key => unfinished.get(key) ?? NO_UNFINISHED,
     holdUnfinished: u => {
       unfinished.set(unfinishedKey(u), u)
