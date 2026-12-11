@@ -3,6 +3,7 @@
 // 写しは独自の形式 CLIP_FORMAT 1 つに、どの常駐の物か（host）・どのプラグインの何か（kind。書いたプラグインの id が頭に付く）・中身（data）を包んで書き、
 // 写した物の文字を text/plain にも書く（メモ帳などに貼れるように。文字が空なら書かない）。
 // 読むときは、ほかの常駐の物なら OTHER_HOST、無いか形が違えば NO_CLIP_DATA、イベントの外なら NO_CLIP_EVENT。中身は古い版の窓や外のページからも来るので、読んだ側が形を確かめる。
+// matomezu の写しでない文字（表計算からコピーした表など）は、text/plain をそのまま読む（readText）。
 // 土台は、窓ごとに写し 1 つ（matomezuクリップ置き場。どのプラグインの何かと中身の組）も持つ: copy・cut を名乗るコマンドが書いた物と、コマンドが keep で置いた物。読み込み直すと消える。
 // 右クリックのメニューからはブラウザが独自の形式を読ませないので、メニューの貼り付けは matomezuクリップ置き場の物を貼る（コマンドの文脈の windowClip で読む）
 
@@ -28,6 +29,8 @@ export interface Clipboard {
   write(kind: string, data: unknown, text: string): void
   // 写しを読む（paste のイベントの中だけ）。中身か、NO_CLIP_DATA・OTHER_HOST（イベントの外なら NO_CLIP_EVENT）
   read(kind: string): unknown
+  // 写した物の文字（text/plain）を読む（paste のイベントの中だけ。無ければ空。イベントの外なら NO_CLIP_EVENT）
+  readText(): string | typeof NO_CLIP_EVENT
   // 読んで確かめた写しを、 matomezuクリップ置き場に置く（OS のクリップボードには書かない。clipboard を名乗るコマンドだけ）
   keep(kind: string, data: unknown): void
   // 貼ったファイル（paste のイベントの中だけ）を、コマンドを呼んだステージのビュー（ui の useFilePaste で受ける物）に渡す。ファイルか受ける物が無ければ false
@@ -40,6 +43,7 @@ export interface Clipboard {
 export const NO_CLIPBOARD: Clipboard = {
   write: () => {},
   read: () => NO_CLIP_EVENT,
+  readText: () => NO_CLIP_EVENT,
   keep: () => {},
   passFiles: () => false,
   passClip: () => false,
@@ -102,6 +106,7 @@ export function clipboardOn(
       if (wrapped.host !== event.host) return OTHER_HOST
       return "data" in wrapped ? wrapped.data : NO_CLIP_DATA
     },
+    readText: () => (event === OUTSIDE_EVENT ? NO_CLIP_EVENT : event.transfer.getData(TEXT_FORMAT)),
     keep: (kind, data) => give.toWindow({ kind: own(kind), data }),
     passFiles: () => files.length > 0 && give.passFiles(files),
     passClip: data => give.passClip(data),
