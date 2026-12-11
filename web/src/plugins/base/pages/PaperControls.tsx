@@ -10,7 +10,7 @@ import { useMessages } from "../../../ui/i18n"
 import { NO_REFUSAL } from "../../../ui/plugin"
 import { useCatalog } from "../../../ui/store-context"
 import { useBook, usePerform, useTryPerform } from "../../../ui/view-hooks"
-import { controlClass, Field, Note, rowClass, Switch } from "../dialog-host/FormParts"
+import { Choices, ChoiceText, controlClass, Field, Line, Note, rowClass, Switch } from "../dialog-host/FormParts"
 import { useRefusalText, useToastRefused } from "../dialog-host/refusal-hooks"
 import { kit } from "../kit"
 import { canGrow, growChoices } from "../place/grow"
@@ -72,12 +72,14 @@ function usePaperForm(
   return { controls, patch }
 }
 
-// 紙・向き・可変ページか・増やす向きの入力Form（value は選んでいる値。refused は変えたときに書けない理由。shared なら紙と向きを出さない）
+// 紙・向き・可変ページか・増やす向きの入力Form（value は選んでいる値。refused は変えたときに書けない理由。shared なら紙と向きを出さない）。
+// line なら名前の列のある行に、紙と向きで 1 行、可変ページかと増やす向き（可変ページでなければ押せない）で 1 行にする（基本設定のダイアログ）
 function PaperGrowFields({
   type,
   value,
   options,
   shared,
+  line = false,
   growChoicesOf: choices,
   refused = () => NO_REFUSAL,
   onChange,
@@ -86,6 +88,7 @@ function PaperGrowFields({
   value: PaperValue
   options: PaperOptions
   shared: boolean
+  line?: boolean
   growChoicesOf: readonly GrowChoice[]
   refused?: (change: Partial<PaperValue>) => string | typeof NO_REFUSAL
   onChange: (change: Partial<PaperValue>) => void
@@ -96,30 +99,67 @@ function PaperGrowFields({
   const chosen = value.grows === true ? undefined : value.grows // 選んでいる増やす向き
   const growing = value.grows !== undefined
   const switchWhy = refused({ grows: growing ? undefined : (choices[0] ?? true) })
+  const paperFields = !shared && (
+    <PaperFields
+      papers={options.papers}
+      orientations={options.orientations}
+      paper={value.paper}
+      orientation={value.orientation}
+      line={line}
+      refusedPaper={paper => refused({ paper })}
+      refusedOrientation={orientation => refused({ orientation })}
+      onPaper={paper => onChange({ paper })}
+      onOrientation={orientation => onChange({ orientation })}
+    />
+  )
+  const growSwitch = (
+    <Switch
+      label={t("Variable page")}
+      checked={growing}
+      disabled={switchWhy !== NO_REFUSAL}
+      onChange={on => onChange({ grows: on ? (choices[0] ?? true) : undefined })}
+    />
+  )
+  if (line) {
+    const toward = chosen ?? choices[0]
+    const growOptions = choices.map(c => {
+      const why = !growing || c === chosen ? NO_REFUSAL : refused({ grows: c })
+      const label = refusedLabel(t(GROW_TITLES[c]), why)
+      return {
+        value: c,
+        label,
+        icon: <ChoiceText>{t(GROW_TITLES[c])}</ChoiceText>,
+        disabled: !growing || why !== NO_REFUSAL,
+      }
+    })
+    return (
+      <>
+        {paperFields}
+        {canGrow(catalog, type) && (
+          <Line label={t("Variable page row")} help={t("Variable page help")}>
+            {growSwitch}
+            {toward && (
+              <Choices<GrowChoice>
+                label={t("Grow toward")}
+                value={toward}
+                options={growOptions}
+                onChange={grows => onChange({ grows })}
+              />
+            )}
+            {switchWhy !== NO_REFUSAL && <Note>{switchWhy}</Note>}
+          </Line>
+        )}
+      </>
+    )
+  }
   return (
     <>
-      {!shared && (
-        <PaperFields
-          papers={options.papers}
-          orientations={options.orientations}
-          paper={value.paper}
-          orientation={value.orientation}
-          refusedPaper={paper => refused({ paper })}
-          refusedOrientation={orientation => refused({ orientation })}
-          onPaper={paper => onChange({ paper })}
-          onOrientation={orientation => onChange({ orientation })}
-        />
-      )}
+      {paperFields}
       {canGrow(catalog, type) && (
         <>
           <div className={rowClass}>
             <span>{t("Variable page")}</span>
-            <Switch
-              label={t("Variable page")}
-              checked={growing}
-              disabled={switchWhy !== NO_REFUSAL}
-              onChange={on => onChange({ grows: on ? (choices[0] ?? true) : undefined })}
-            />
+            {growSwitch}
           </div>
           {switchWhy !== NO_REFUSAL && <Note>{switchWhy}</Note>}
         </>
@@ -171,7 +211,7 @@ export function usePaperControls(
 
 // ページの設定の紙の入力Form: 今あるページ page の紙・向き・可変ページか。変えたらすぐ page-update で書く（断られたらトーストで知らせる）。
 // 書けない値は、書かずに確かめて押せなくする（形が紙に入らないなど）。そろえる相手は、ページがブックに入っていればその中から引き、入っていなければ（ブックの外のページ）タイプの規定から選ぶ
-export function PagePaperFields({ page }: { page: Page }) {
+export function PagePaperFields({ page, line = false }: { page: Page; line?: boolean }) {
   const catalog = useCatalog().core
   const book = useBook() // 確定したブック
   const perform = usePerform()
@@ -194,6 +234,7 @@ export function PagePaperFields({ page }: { page: Page }) {
       value={value}
       options={options}
       shared={pageType(catalog, page.type).grouping === "binder"}
+      line={line}
       growChoicesOf={choices}
       refused={change => refusalText(tryPerform(PAGE_UPDATE.id, argsOf(change), { page: page.id }), "probe")}
       onChange={change => toastRefused(perform(PAGE_UPDATE.id, argsOf(change), { page: page.id }))}

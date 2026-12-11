@@ -13,6 +13,7 @@ import {
   PAGE_DELETE_DIALOG,
   PAGE_SETTINGS,
   PAGE_SETTINGS_OF,
+  TYPE_SETTINGS_DIALOG,
 } from "."
 import { BinderDeleteDialog } from "./BinderDeleteDialog"
 import { BinderSettingsDialog } from "./BinderSettingsDialog"
@@ -20,6 +21,7 @@ import { MENU_ROW_ICONS } from "./menu-icons"
 import { NewPageDialog } from "./NewPageDialog"
 import { PageBookSettingsDialog } from "./PageBookSettingsDialog"
 import { PageDeleteDialog } from "./PageDeleteDialog"
+import { TypeSettingsDialog } from "./TypeSettingsDialog"
 
 // 開いている物（ページかバインダ）の設定を開くコマンドのアイコン
 export const PAGE_SETTINGS_ICONS = {
@@ -45,6 +47,7 @@ export const PAGE_DIALOG_VIEWS = {
   [BINDER_DELETE_DIALOG.id]: BinderDeleteDialog,
   [NEW_PAGE_DIALOG.id]: NewPageDialog,
   [PAGE_BOOK_SETTINGS_DIALOG.id]: PageBookSettingsDialog,
+  [TYPE_SETTINGS_DIALOG.id]: TypeSettingsDialog,
 }
 
 export { type PaperValue, usePaperControls } from "./PaperControls"

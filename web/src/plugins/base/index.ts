@@ -22,7 +22,7 @@ import {
 } from "./answer-sheet"
 import { BOOK_SETTINGS, PAGE_PAPER_COLOR, PAGE_THEME, PAGES_UPDATE, THEME_TYPES_CHECK } from "./book-look"
 import { BOOK_CREATE, BOOK_NEW, NEW_BOOK_DIALOG } from "./book-new"
-import { BOOK_UPDATE } from "./book-settings"
+import { BOOK_UPDATE, PRINT_SETTING_CHECK } from "./book-settings"
 import {
   CLOSE_REQUEST,
   CLOSE_REQUEST_MAIL,
@@ -251,6 +251,7 @@ import {
   REFERENCE_OPEN,
   REFERENCE_REMOVE,
   REFERENCE_SOURCE,
+  TYPE_SETTINGS_DIALOG,
   VARIABLE_PAGES,
 } from "./pages"
 import {
@@ -1055,6 +1056,7 @@ export const BASE = defineBuiltin(
       WORK_SUBJECTS_CHECK,
       CLOSE_WORK_CHECK,
       PRINT_PREVIEW_SETTING_CHECK,
+      PRINT_SETTING_CHECK,
       OPTION_TITLES_CHECK,
       THEME_TEXT_COLORS_CHECK,
       THEME_MARKER_COLOR_CHECK,
@@ -1191,6 +1193,7 @@ export const BASE = defineBuiltin(
       OUTBOX_LETTER_WRITE_DIALOG,
       IMAGE_VIEW_DIALOG,
       PAGE_BOOK_SETTINGS_DIALOG,
+      TYPE_SETTINGS_DIALOG,
       NEW_BOOK_DIALOG,
       LIBRARY_NEW_BOOK_DIALOG,
       LIBRARY_NEW_FOLDER_DIALOG,
@@ -1698,6 +1701,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:outbox-letter-write": typeof OUTBOX_LETTER_WRITE_DIALOG
     "@matomezu/base:image-view": typeof IMAGE_VIEW_DIALOG
     "@matomezu/base:settings-dialog": typeof PAGE_BOOK_SETTINGS_DIALOG
+    "@matomezu/base:type-settings-dialog": typeof TYPE_SETTINGS_DIALOG
     "@matomezu/base:settings": typeof SETTINGS_DIALOG
   }
 }

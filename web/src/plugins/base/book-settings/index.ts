@@ -7,7 +7,7 @@
 // AI には、タイプごとの項目をページのタイプの全文で見せる（settingsPatchOf。engine/ai-catalog.ts）。アクションの引数の id の入る所は、全部のタイプの形で辿る（settingsIdShape）
 import { z } from "zod"
 import { pagesOf, putPage, RESET_SETTING, withSettings } from "../../../core/book"
-import { type CoreCatalog, pageType } from "../../../core/core-catalog"
+import { type CatalogCheckDef, type CoreCatalog, pageType } from "../../../core/core-catalog"
 import type { Declined } from "../../../core/def/action"
 import {
   type DefaultedSettingDef,
@@ -18,12 +18,13 @@ import {
   type SettingDef,
   type SettingHolder,
 } from "../../../core/def/setting"
-import { fail } from "../../../core/errors"
+import { fail, problem } from "../../../core/errors"
 import type { ItemPage } from "../../../core/placed"
 import type { Book, Page, StageLineup } from "../../../core/schema/book"
 import { settingSchema } from "../../../core/settings"
 import { kit } from "../kit"
 import { tidyConnectors } from "../place/placed"
+import { BASE_ID } from "../utils/plugin-id"
 
 // アクションの引数の settings（AI や常駐とのやり取りは JSON なので、消す項目を null で書く）を、withSettings の patch にする（null を RESET_SETTING に）
 export const settingsFromArgs = (settings: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> =>
@@ -38,6 +39,28 @@ export const settingsToArgs = (patch: Readonly<Record<string, unknown>>): Readon
 export type SettingGroup = "general" | "print-preview"
 
 const groupOf = (def: SettingDef): SettingGroup => (def.printPreview ? "print-preview" : "general")
+
+declare module "../../../core/catalog" {
+  interface SettingExtras {
+    print?: true // 印刷の項目（ページが持つ項目だけが書く）。どのプラグインの項目でも、基本設定のダイアログの「印刷」の行に並べる
+  }
+}
+
+// print はページが持つ設定の項目だけが書き、printPreview と一緒には書かない（台帳アセンブルのときの確かめ）
+export const PRINT_SETTING_CHECK: CatalogCheckDef = catalog =>
+  [...catalog.settings.values(), ...catalog.userSettings.values()]
+    .filter(d => d.print && (d.holder !== "page" || d.printPreview))
+    .map(d => problem("E216", { id: d.id }))
+
+// ページの設定の項目を並べるダイアログ: basic は基本設定のダイアログ（base が定義した項目と、印刷の項目）、type はタイプの設定のダイアログ（タイプやアイテムのプラグインが定義した項目）
+export type PageSettingPlace = "basic" | "type"
+
+export const pageSettingPlace = (def: SettingDef): PageSettingPlace =>
+  def.print || def.id.startsWith(`${BASE_ID}:`) ? "basic" : "type"
+
+// タイプ type が選んだページの設定の定義のうち、ダイアログ place に並べる物（選んだ順）
+export const pageSettingDefsIn = (catalog: CoreCatalog, type: string, place: PageSettingPlace): PageSettingDef[] =>
+  settingDefs(catalog, type).filter(d => pageSettingPlace(d) === place)
 
 // タイプ type が選んだ、ページの設定の定義（選んだ順）
 export function settingDefs(catalog: CoreCatalog, type: string): PageSettingDef[] {

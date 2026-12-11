@@ -166,6 +166,7 @@ export {
   ColorPicker,
   CommitTextField,
   Confirm,
+  compactControlClass,
   controlClass,
   Dialog,
   dividerClass,
@@ -173,6 +174,8 @@ export {
   Form,
   InheritChoices,
   inlineClass,
+  Line,
+  LinePart,
   ModalForm,
   MultiChoices,
   NO_CHOICE,
@@ -320,7 +323,7 @@ export {
   useFilePasteAt,
 } from "./scrap/ui"
 export { type ScrollSurfaceRefs, useScrollSurface } from "./scroll-surface/ui"
-export { ChoiceSetting, useRefusedLabel } from "./settings/ui"
+export { ChoiceSetting, SettingLine, type SettingLineMode, SettingLinePlace, useRefusedLabel } from "./settings/ui"
 export {
   type AnchorText,
   NO_CARET,

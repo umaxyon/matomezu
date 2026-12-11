@@ -7,6 +7,7 @@ import { HelpButton } from "../utils/HelpButton"
 import styles from "./Dialog.module.css"
 
 export const controlClass = styles.control
+export const compactControlClass = `${styles.control} ${styles.compact}` // 中身の幅だけの入力Form
 export const rowClass = styles.row
 export const inlineClass = styles.inline // 横に並べる行（入らなければ次の行へ）
 export const pairClass = styles.pair // 名前と入力の組
@@ -30,6 +31,37 @@ export function Section({
       </legend>
       {children}
     </fieldset>
+  )
+}
+
+// 名前の列のある行（基本設定・タイプの設定のダイアログ）: 左の決まった幅の列に名前と、help があれば「？」、右に入力（children）を横に並べる
+export function Line({
+  label,
+  help,
+  children,
+}: {
+  label: string
+  help?: string | typeof NO_HELP
+  children: ReactNode
+}) {
+  return (
+    <div className={styles.line}>
+      <span className={styles.lineLabel}>
+        {label}
+        {help !== undefined && help !== NO_HELP && <HelpButton text={help} label={label} />}
+      </span>
+      <div className={styles.lineBody}>{children}</div>
+    </div>
+  )
+}
+
+// 行（Line）の中の 2 つめからの入力に添える小さな名前
+export function LinePart({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <span className={styles.linePart}>
+      {label}
+      {children}
+    </span>
   )
 }
 
