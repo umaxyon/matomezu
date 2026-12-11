@@ -2,7 +2,6 @@
 // 決まった結果（outcome）は全部の語が決まるまで持つ。全部決まったらレコードを消し、出したワークルームの AI に結果を 1 回で知らせる（proposal-actions.ts）。
 // 用語集の在るプロジェクト情報のブックが完全に消えたら、core が同じ書き込みで消す（boundEntry）。
 // プロジェクトの用語集が見えている（On の）間、そのプロジェクトのチケットで作業中の AI に、用語集の在る事と提案の仕方を作業の行で伝える
-
 import { z } from "zod"
 import type { SubjectId } from "../../../plugin-api"
 import {

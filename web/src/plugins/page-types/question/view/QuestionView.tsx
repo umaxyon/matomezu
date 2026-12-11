@@ -7,7 +7,6 @@
 // 問うた AI の鳥と作業の名前（チケットなら M-0324。QuestionAsker）は、広ければ問いの並びの上、狭ければ問いの上の行の左に出す。
 // 問いの上の行には、作業の名前のあとにチケットの題も続ける（広いときは、鳥は問いの並びの上にあるので、この行には出さない）。
 // 右クリックで、メニュー（question-context。画面の分割・スクリーンを閉じるなど）を開く（書く所のほか）
-
 import { type MouseEvent, useRef, useState } from "react"
 import type { ActionId, CommandId } from "../../../../plugin-api"
 import { findPage, type ItemPage, NO_BINDER, NO_BOOK, NO_PAGE, pagesIn } from "../../../../plugin-api"

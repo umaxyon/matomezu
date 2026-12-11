@@ -2,7 +2,6 @@
 // 様子（state）は郵便に持つ: 届いた時は未開封、スクリーン「用語提案」がそのプロジェクトを見せたら回答中（term-proposals-opened）、
 // その提案の語が全部決まったら決まった（decided）、どの語も決めずに全部取り下げたら取り下げ（withdrawn）。決まり・取り下げは、提案を消すアクションが同じ書き込みで書く。
 // 未開封・回答中のまま提案が無いのは、仕組みが提案を消した時（用語集を Off にした・プロジェクト情報のブックが消えた）で、行の印は提案が消えたと出す（termProposalMailState）
-
 import { z } from "zod"
 import type { RecordReader } from "../../../plugin-api"
 import { kit } from "./kit"

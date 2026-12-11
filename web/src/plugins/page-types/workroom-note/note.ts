@@ -2,7 +2,6 @@
 // 管理者のブックに置く管理者ノートと、プロジェクト情報のブックに置くプロジェクトの管理者ノート。どれかはページのフィールド which で決まり、変えられない。
 // ページは中身を持たず、行はレコード（line.ts）で、ページに結ぶ。ページを足す一覧には出さず、作るのは base（ワークルーム自身のブックを書くとき欠けていれば足す。workroomPages）。
 // ページを消すことは base の認可ステップ page-stays が止める（stays）。1 冊のブックに同じ区分のページは 1 枚だけ（認可ステップ note-writers）
-
 import { z } from "zod"
 import type { BackyardId } from "../../../plugin-api"
 import { DOCUMENT_THEME_TYPE, PAPER_IDS, pageFieldsWay } from "../../base"

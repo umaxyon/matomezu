@@ -4,7 +4,6 @@
 // 作業の種類が閉じたと答えれば（workClosed）閉じた、そうでなければ取り下げたにする（FOLLOW_CLOSE_REQUEST_SETTLED）。AI は自分で取り下げることもできる（close-request-withdraw）。
 // 作業が閉じたことの管理者への知らせと、担当の AI の会話を空にする流れは、作業が替わったときの仕組み（work-change.ts）に乗る。
 // クローズリクエストは郵便と同じだけ生きる: 利用者が郵便を消すか、郵便箱の上限で落ちた物は、そのワークルームが次に尋ねるときに同じ書き込みで消す（尋ねている物でも）
-
 import { z } from "zod"
 import { NO_WORKROOM, workroomOfActor } from "../../../core/actor"
 import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
