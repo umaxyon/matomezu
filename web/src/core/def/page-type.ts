@@ -42,7 +42,7 @@ interface ActionChoice {
   without?: readonly ActionId[]
 }
 
-// タイプのダイアログ: ページを作るダイアログ（add。NewPageDialogArgs を受ける）の id で、タイプが自分のものにする。
+// タイプのダイアログ: ページ作成ダイアログ（add。NewPageDialogArgs を受ける）の id で、タイプが自分のものにする。
 // 無ければ、ページを受け持つプラグインの既定のダイアログを使う。受ける値が合うかは definePlugin が型で、あるかは台帳アセンブルが確かめる
 interface PageDialogs {
   add?: DialogId

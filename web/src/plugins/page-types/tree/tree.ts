@@ -1,17 +1,9 @@
 // ツリーのページのタイプ: ページごとに紙を置き、ページのフィールド root（根）から伸びる木を、自分のプレゼンテーション（tree）で紙に描く。紙に置けるアイテムは無い。
-// 伸びる向き・節の大きさの選び方・節の形・線の形は、ページの設定の項目（grow.ts・size.ts・shape.ts・line-shape.ts）。新しいページを作るダイアログは自分の物を名指し、根の項目は設定のダイアログのページのタブに足す（TreeRootSettings.tsx）。道具は自分の組（tools.ts。編集とハンド）。
+// 伸びる向き・節の大きさの選び方・節の形・線の形は、ページの設定の項目（grow.ts・size.ts・shape.ts・line-shape.ts）。ページ作成ダイアログは base の物に木の向きと根の行を足し（NewTreePane.tsx）、根の項目は根の編集のダイアログで直す（RootEditDialog.tsx・TreeRootFields.tsx）。道具は自分の組（tools.ts。編集とハンド）。
 // 見た目（テーマと紙の色）は base の設定の項目で変えられる。根の本文は太字と文字の色で装飾できる
 
-import type { NewPageDialogArgs } from "../../../plugin-api"
 import { SHOWN_KINDS } from "../../../plugin-api"
-import {
-  BACKGROUND_PRINT,
-  DIAGRAM_THEME_TYPE,
-  newPageShownOf,
-  PAGE_PAPER_COLOR,
-  PAGE_THEME,
-  PAPER_IDS,
-} from "../../base"
+import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
 import { treeAiColors, treeAiTruncated } from "./ai"
 import { nodeOf } from "./edit"
 import { GOAL_EXAMPLE, ORGANIZATION_EXAMPLE } from "./examples"
@@ -68,13 +60,6 @@ export const TREE_PRESENTATION = kit.definePresentation({
   aiColors: treeAiColors,
 })
 
-// ツリーのページを作るダイアログ（ページ名・伸びる向き・根のキャプション）
-export const NEW_TREE_PAGE_DIALOG = kit.defineDialogWith<NewPageDialogArgs>()({
-  id: "page-new",
-  title: "New tree",
-  content: newPageShownOf,
-})
-
 // ツリーのビューが開く右クリックのメニュー: 紙の画面（このプラグインの ui で core/catalog.ts に書き足す）
 export const TREE_CONTEXT = kit.name("tree-context")
 
@@ -87,6 +72,14 @@ export const NODE_SIZE_DIALOG = kit.defineDialogWith<{ page: string; node: strin
   title: "Node size",
   content: a => ({ kind: SHOWN_KINDS.item, id: a.node, page: a.page }),
   edits: a => [a.node],
+})
+
+// 根の編集のダイアログ（開いたステージのブックの、ページ page の根）
+export const ROOT_EDIT_DIALOG = kit.defineDialogWith<{ page: string }>()({
+  id: "root-edit",
+  title: "Edit root",
+  content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
+  edits: a => [a.page],
 })
 
 // 節の塗りのテーマキー（無ければテーマの塗り。節の色を選ぶときの「なし」の色）
@@ -118,7 +111,6 @@ export const TREE = kit.definePageType({
     orientation: "landscape",
   },
   fields: { root: TreeRootSchema },
-  dialogs: { add: NEW_TREE_PAGE_DIALOG.id },
   items: { allowed: [] },
   slide: {
     allowed: BACKGROUND_ITEMS,
@@ -145,5 +137,12 @@ export const TREE = kit.definePageType({
     kit.name("node-shape"),
     kit.name("line-shape"),
     BACKGROUND_PRINT.id,
+  ],
+  typeSettingLines: [
+    {
+      label: kit.message("Node row"),
+      settings: [kit.name("node-shape"), { id: kit.name("node-size"), label: kit.message("Size part") }],
+    },
+    { label: kit.message("Lines row"), settings: [kit.name("line-shape")] },
   ],
 })

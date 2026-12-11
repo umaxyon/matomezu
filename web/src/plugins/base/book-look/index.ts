@@ -1,4 +1,4 @@
-// ブックを変える: 設定のダイアログをブックのタブで開くコマンド（ブックの名前と設定の項目を変えるアクション book-update は plugins/base/book-settings）と、
+// ブックを変える: 基本設定のダイアログをブックのタブで開くコマンド（ブックの名前と設定の項目を変えるアクション book-update は plugins/base/book-settings）と、
 // アクション pages-update（ブックのページの設定の項目を、まとめて変える）。テーマと紙の色はページの設定の項目（look.ts）で、選んだタイプのページだけが持つ
 
 import { z } from "zod"
@@ -72,7 +72,7 @@ export const PAGES_UPDATE = kit.defineAction({
   },
 })
 
-// ブックの設定を、設定のダイアログのブックのタブで開く（ページを開いていれば、ページのタブも出す）
+// ブックの設定を、基本設定のダイアログのブックのタブで開く（ページを開いていれば、ページのタブも出す）
 export const BOOK_SETTINGS = kit.defineCommand({
   id: "book-settings",
   performs: [BOOK_UPDATE.id, PAGES_UPDATE.id, BOOK_LOCK.id, BOOK_UNLOCK.id],

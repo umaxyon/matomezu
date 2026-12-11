@@ -49,7 +49,7 @@ test("ツリーで＋で足して書いた節は、1 回の Ctrl+Z で消える�
   await openFirstBook(page)
   const add = await newBook(page, "木", "ツリー")
   await add.getByLabel("根のキャプション").fill("根")
-  await add.getByRole("button", { name: "作る" }).click()
+  await add.getByRole("button", { name: "作成" }).click()
   const paper = page.getByRole("img", { name: "紙" })
   const child = paper.locator('[data-node]:not([data-root="true"])')
   await paper.getByRole("button", { name: "子を足す" }).click()

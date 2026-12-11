@@ -35,5 +35,6 @@ export {
 export { useAvatar, useChangeUserSettings, useUserName, useUserNameGuard } from "./hooks"
 export { SETTINGS_ICONS } from "./icons"
 export { useOpenSettings } from "./open-settings"
+export { SettingLine, type SettingLineMode, SettingLinePlace } from "./SettingLine"
 export { SettingRow } from "./SettingRow"
 export { TextSettingControl } from "./UserSettings"

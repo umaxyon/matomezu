@@ -136,7 +136,7 @@ test("スライドのタブの右クリックの「設定…」で紙のサイ�
   const tab = page.getByRole("tab", { name: "スライド" })
   await tab.click({ button: "right" })
   await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
-  const dialog = page.getByRole("dialog", { name: "スライドの設定" })
+  const dialog = page.getByRole("dialog", { name: "バインダの設定" })
   await dialog.getByLabel("紙のサイズ").selectOption("@matomezu/base:a4")
   await dialog.getByRole("button", { name: "閉じる" }).click()
   await expect(dialog).toBeHidden()

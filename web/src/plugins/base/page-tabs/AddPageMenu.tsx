@@ -1,6 +1,6 @@
 // ページタブの＋: 押すとページのタイプの一覧のメニュー（add-page-menu）を＋の上に開く（開いている間に押すと閉じるだけ）。
 // メニューの行（useAddPageRows。メニューが自分で出す行）は、開いているページのタイプを先頭に、ほかは機能台帳の順。
-// 選んだタイプのページを作るダイアログを開く（コマンド page-new）。UI マッピングが末尾に置く「参照…」は、書庫で選んでこのブックに参照エントリを置く（書庫のコマンド library-reference-choose）
+// 選んだタイプのページ作成ダイアログを開く（コマンド page-new）。UI マッピングが末尾に置く「参照…」は、書庫で選んでこのブックに参照エントリを置く（書庫のコマンド library-reference-choose）
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { inspect } from "../../../core/inspect"
 import { useCommand } from "../../../ui/commands"
