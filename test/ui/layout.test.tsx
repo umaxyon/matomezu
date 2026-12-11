@@ -702,7 +702,7 @@ test("ビルトインのウィジェットは、どれも描かれる所に置�
 // place は追加プラグインが置いてほしい所を書く物。ビルトインは既定の UI マッピングに並べる（規約「プラグイン」の「見た目と差し替え」）
 test("ビルトインのウィジェットとコマンドは place を書かない", () => {
   const widgets = BUILTIN_UI.flatMap(p => (p.ui.widgets ?? []).filter(w => w.place).map(w => w.id))
-  const commands = BUILTIN.flatMap(p => (p.commands ?? []).filter(c => c.place).map(c => c.id))
+  const commands = (BUILTIN as readonly Plugin[]).flatMap(p => (p.commands ?? []).filter(c => c.place).map(c => c.id))
   // 落ちたら: place を外し、web/src/plugins/ui.ts の既定の UI マッピングに id を並べる
   expect([...widgets, ...commands]).toEqual([])
 })
