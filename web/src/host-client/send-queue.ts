@@ -3,7 +3,7 @@
 
 import type { MatomezuInstance } from "../store/instance"
 import type { AIEditTicketOutcome, DoneBulk, HostAnswer } from "../store/state"
-import type { Net } from "./server"
+import type { Net } from "./net"
 
 export const RETRY_MS = 2000 // 届かなかったアクションを送り直す・読めなかった世界を読み直す・名乗れなかった物を名乗り直すまで
 const LEAVE_GRACE_MS = 1000 // 窓を離れるときに送るのは、知らせのつながりが切れてからこれより経っていないときだけ

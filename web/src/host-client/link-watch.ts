@@ -2,7 +2,7 @@
 // 知らせが届かなければ黙って切れたとみてつなぎ直す待ち。
 
 import type { MatomezuInstance } from "../store/instance"
-import type { Events, Net } from "./server"
+import type { Events, Net } from "./net"
 
 export const OFFLINE_MS = 10_000 // つながりがこれより長く切れたままなら、切れていると見せる
 export const QUIET_MS = 60_000 // 知らせ（keep も）がこれより長く届かなければ、つながりが黙って切れたとみてつなぎ直す（常駐は 25 秒ごとに keep を送る）

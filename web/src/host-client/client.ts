@@ -26,7 +26,7 @@ export interface Loaded {
   unfinished?: readonly Unfinished[]
 }
 
-export interface HostClient {
+export interface HostClient extends ServerRequests {
   load(): Promise<Loaded>
   // 裏窓（AI に頼まれてページを描くために常駐が見えない形で起こしたブラウザの窓）で読む: 知らせにつながらず（窓に数えられない）、書きかけも運ばずに、ブックと設定とプラグインを読む
   loadToDraw(): Promise<Loaded>
@@ -40,6 +40,15 @@ export interface HostClient {
   reportWarnings(warnings: readonly Warning[]): void
   // まだ見ていない AI の変更が、この窓で見えたか、見られる前に消えたこと（createMatomezu の aiEditTicket に渡す）。ホストは AI の変更ごとに残し、消えた物を AI に渡す
   reportAIEditTicket(change: AIEditTicketOutcome): void
+  // load が開いた知らせのつながりを閉じる（起動を止めた窓が connect の前に呼ぶ）。常駐はこの窓を、AI の view・show の向け先に数えなくなる。
+  // 閉じたあとは「plugins」の知らせでも読み直さない。disableScreenPlugins は閉じたあとも使える
+  closeEvents(): void
+  role(): "user" | "visitor" // この窓を開いたブラウザの役（最初の hello で決まる。visitor はビジターの窓: 何も書けない。createMatomezu の actor を決める）
+  visible(): boolean // 窓が見えているか（裏のタブなどで見えていない間は、まだ見ていない変更を見えたとしない。createMatomezu の visible に渡す）
+}
+
+// 常駐への頼みのうち、確かめた世界を読まない物（server-requests.ts）
+export interface ServerRequests {
   // ホストの言葉の検索（横断検索）。断られた・つながらなかったときは投げる。画面には createMatomezu の search で渡す
   search(query: WideSearchQuery): Promise<WideSearchAnswer>
   // 画像のバイト列を、アセットの置き場に置く（POST /api/assets）。受けなければ訳を返す。常駐が断るか（200 でない）つながらなければ E417 を投げる。画面には createMatomezu の assetsHost で渡す
@@ -52,9 +61,6 @@ export interface HostClient {
   readPluginFile(plugin: string, path: string): Promise<unknown>
   // アセット id の種類（HEAD /api/assets/{id} の Content-Type。無いか、つながらなければ undefined）
   assetType(id: string): Promise<string | undefined>
-  // load が開いた知らせのつながりを閉じる（起動を止めた窓が connect の前に呼ぶ）。常駐はこの窓を、AI の view・show の向け先に数えなくなる。
-  // 閉じたあとは「plugins」の知らせでも読み直さない。disableScreenPlugins は閉じたあとも使える
-  closeEvents(): void
   // 窓が組み込めなかった追加プラグイン ids を、並びの順にホストで無効に戻す（リンクした物も外さない）。全部無効にできたら窓を読み直して disabled、
   // できなかった物があれば、その id と理由で止めて refused（それより前の物は無効のまま）、常駐につながらなければ unreachable。常駐が断れば（200 でない）E405 を投げる
   disableScreenPlugins(ids: readonly string[]): Promise<ScreenPluginsDisabled>
@@ -87,8 +93,6 @@ export interface HostClient {
   revokeBrowser(id: string): Promise<boolean>
   // 承認待ちの AI 間メッセージに、承認（approve）かキャンセル（cancel）を頼む（答えは知らせでも入る）。not-pending で断られても投げない（もう承認待ちでない）。常駐が断るか（200 でない）つながらなければ E415 を投げる
   answerMessage(id: string, answer: "approve" | "cancel"): Promise<void>
-  role(): "user" | "visitor" // この窓を開いたブラウザの役（最初の hello で決まる。visitor はビジターの窓: 何も書けない。createMatomezu の actor を決める）
-  visible(): boolean // 窓が見えているか（裏のタブなどで見えていない間は、まだ見ていない変更を見えたとしない。createMatomezu の visible に渡す）
 }
 
 // disableScreenPlugins の答え
