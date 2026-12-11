@@ -4,7 +4,7 @@ import { MENU_ICONS } from "../../base/ui"
 import { DATA_PLUGIN } from "."
 import { DATA, DATA_EDIT_DIALOG } from "./chart"
 import { DataItemView, EditDataDialog } from "./chart/ui"
-import { DATASET, DATASET_PAGE_CONTEXT, DATASET_PRESENTATION, DATASET_ROW_CONTEXT, DATASETS } from "./dataset"
+import { DATASET, DATASET_CONTEXT, DATASET_PRESENTATION, DATASET_ROW_CONTEXT, DATASETS } from "./dataset"
 import { DatasetView } from "./dataset/ui"
 import { kit } from "./kit"
 import { MENU_ROW_ICONS } from "./menu-icons"
@@ -20,7 +20,7 @@ const DATA_ICON = (
 export const DATA_UI = definePluginUi(DATA_PLUGIN, {
   // 利用者がパーツポジションで項目を隠せる右クリックのメニュー
   contextMenus: [
-    { id: kit.name("page-context"), title: kit.message("Right-click: dataset"), kind: "page" },
+    { id: kit.name("dataset-context"), title: kit.message("Right-click: dataset"), kind: "page" },
     { id: kit.name("sheet-row-context"), title: kit.message("Right-click: dataset row") },
   ],
   pageTypeIcons: {
@@ -44,7 +44,7 @@ export const DATA_UI = definePluginUi(DATA_PLUGIN, {
     ),
   },
   presentationViews: {
-    [DATASET_PRESENTATION.id]: { view: DatasetView, contextMenus: [DATASET_PAGE_CONTEXT, DATASET_ROW_CONTEXT] },
+    [DATASET_PRESENTATION.id]: { view: DatasetView, contextMenus: [DATASET_CONTEXT, DATASET_ROW_CONTEXT] },
   },
   items: { [DATA.id]: { view: DataItemView, icon: DATA_ICON } },
   dialogViews: { [DATA_EDIT_DIALOG.id]: EditDataDialog },
@@ -57,7 +57,7 @@ export const DATA_UI = definePluginUi(DATA_PLUGIN, {
 
 declare module "../../../core/catalog" {
   interface ContextMenuTable {
-    "@matomezu/data:page-context": Record<string, never> // データセットのページ（行番号の外。何も受け取らない）
+    "@matomezu/data:dataset-context": Record<string, never> // データセットのページ（行番号の外。何も受け取らない）
     "@matomezu/data:sheet-row-context": { row: number } // データセットの行（右クリックした行番号の、見せる行の中の位置）
   }
 }

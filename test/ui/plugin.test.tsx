@@ -142,7 +142,9 @@ describe("見た目のプラグイン", () => {
       pageSettingsPanes: { "@matomezu/drawing:drawing": () => null },
     })
     expect(thrown(() => assembleUi([...BUILTIN_UI, panes]))).toMatchObject({ code: "E334" })
-    expect(assembleUi(BUILTIN_UI).pageSettingsPanes.has("@matomezu/tree:tree")).toBe(true)
+    const own = definePlugin({ id: "own-pane", pageTypes: [{ ...DRAWING, id: "own-pane:board" }] } as never)
+    const ok = definePluginUi(own, { pageSettingsPanes: { "own-pane:board": () => null } })
+    expect(assembleUi([...BUILTIN_UI, ok]).pageSettingsPanes.has("own-pane:board")).toBe(true)
   })
 
   test("ページ作成ダイアログに足すペインは、自分のタイプにだけ付けられ（ほかのプラグインのタイプなら E341）、ダイアログを名指すタイプには付けられない（E342）", () => {

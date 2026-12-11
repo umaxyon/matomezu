@@ -79,7 +79,6 @@ export {
   type FolderEntry,
   Form,
   type FoundHost,
-  fillClass,
   type HostEntrance,
   type HostPairing,
   type HostPeers,

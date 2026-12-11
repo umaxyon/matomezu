@@ -1,7 +1,7 @@
 // データセット: 表（列と行）を持つページのタイプとそのプレゼンテーション、データセットのフォルダ（システムフォルダ）と、表を表計算のように打つ格子のコマンド・キー
 export { DATASET, DATASET_PRESENTATION, DATASETS } from "./dataset"
 export {
-  DATASET_PAGE_CONTEXT,
+  DATASET_CONTEXT,
   type DATASET_ROW_ADD_ABOVE,
   type DATASET_ROW_ADD_BELOW,
   DATASET_ROW_CONTEXT,

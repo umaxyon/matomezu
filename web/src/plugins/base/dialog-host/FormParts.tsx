@@ -13,7 +13,6 @@ export const inlineClass = styles.inline // 横に並べる行（入らなけれ
 export const pairClass = styles.pair // 名前と入力の組
 export const dividerClass = styles.divider // 横に並べた物の間の縦の線
 export const ruleClass = styles.rule // 行の並びを分ける横の線
-export const fillClass = styles.fill // 行の残りの幅に伸ばす入れ物（枠の無い。本文の入力Form などを包む）
 
 // 区分: 見出しと右へ伸びる線、その下に入力Form（Dialog.module.css の冒頭の決まり）。help があれば見出しの右に「？」を置く
 export function Section({
@@ -36,14 +35,17 @@ export function Section({
   )
 }
 
-// 名前の列のある行（基本設定・タイプの設定のダイアログ）: 左の決まった幅の列に名前と、help があれば「？」、右に入力（children）を横に並べる
+// 名前の列のある行（基本設定・タイプの設定のダイアログ）: 左の決まった幅の列に名前と、help があれば「？」、右に入力（children）を横に並べる。
+// fill なら、children を枠の無い入れ物に包んで行の残りの幅に伸ばす（本文の入力Form など）
 export function Line({
   label,
   help,
+  fill = false,
   children,
 }: {
   label: string
   help?: string | typeof NO_HELP
+  fill?: boolean
   children: ReactNode
 }) {
   return (
@@ -52,7 +54,7 @@ export function Line({
         {label}
         {help !== undefined && help !== NO_HELP && <HelpButton text={help} label={label} />}
       </span>
-      <div className={styles.lineBody}>{children}</div>
+      <div className={styles.lineBody}>{fill ? <div className={styles.fill}>{children}</div> : children}</div>
     </div>
   )
 }
