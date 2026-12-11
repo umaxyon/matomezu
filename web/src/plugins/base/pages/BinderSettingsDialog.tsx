@@ -69,7 +69,7 @@ export function BinderSettingsDialog({ args, onClose }: DialogProps<BinderSettin
   }
   return (
     <Dialog
-      title={t("{type} settings", { type: t(type.title) })}
+      title={t("Binder settings")}
       onClose={onClose}
       actions={<ActionButton onClick={onClose}>{t("Close")}</ActionButton>}
     >

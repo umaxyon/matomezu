@@ -12,6 +12,10 @@ export const LINE_MESSAGES = defineMessages({
   Elbow: { en: "Elbow", ja: "折れ線" },
   Straight: { en: "Straight", ja: "直線" },
   "Line route": { en: "Line route", ja: "線の既定の通り方" },
+  "Line route help": {
+    en: "How lines run when you have not chosen a route for the line itself",
+    ja: "線ごとに通り方を選んでいない線の通り方",
+  },
   "Line style": { en: "Line style", ja: "線の種類" },
   Solid: { en: "Solid", ja: "実線" },
   Dashed: { en: "Dashed", ja: "破線" },

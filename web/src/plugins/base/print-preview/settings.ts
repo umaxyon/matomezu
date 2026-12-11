@@ -90,4 +90,6 @@ export const BACKGROUND_PRINT = kit.defineSetting({
   title: "Print background",
   schema: BackgroundPrintSchema,
   default: "auto",
+  print: true,
+  help: kit.message("Print background help"),
 })

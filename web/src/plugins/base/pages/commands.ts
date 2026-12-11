@@ -78,12 +78,25 @@ export interface PageBookSettingsArgs {
   page?: string
 }
 
-// 設定のダイアログ: ページの設定とブックの設定を、上のタブで切り替える
+// 基本設定のダイアログ: ページの設定とブックの設定のうち、どのタイプにも共通の物を、上のタブで切り替える（id はデータに残るので変えない）
 export const PAGE_BOOK_SETTINGS_DIALOG = kit.defineDialogWith<PageBookSettingsArgs>()({
   id: "settings-dialog",
-  title: "Settings",
+  title: "Basic settings",
   edits: a => (a.page === undefined ? [] : [a.page]),
   content: (a, ctx) => (a.page !== undefined ? { kind: SHOWN_KINDS.page, id: a.page } : ctx.stage),
+})
+
+// タイプの設定のダイアログが受ける値: 設定を変えるページ（開いたステージが開いている物の中のページ）
+export interface TypeSettingsArgs {
+  page: string
+}
+
+// タイプの設定のダイアログ: ページのタイプとアイテムのプラグインが定義したページの設定の項目と、タイプが足すコンポーネント（pageSettingsPanes）
+export const TYPE_SETTINGS_DIALOG = kit.defineDialogWith<TypeSettingsArgs>()({
+  id: "type-settings-dialog",
+  title: "Type settings",
+  edits: a => [a.page],
+  content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
 })
 
 // タイプ type のページを作るダイアログ（タイプが名指していなければ base のダイアログ）。
@@ -186,33 +199,33 @@ export const PAGE_SETTINGS = kit.defineCommand({
   id: "page-settings",
   performs: [PAGE_UPDATE.id, PAGE_LOCK.id, PAGE_UNLOCK.id],
   permissionScope: "opened-page",
-  title: "Page settings…",
+  title: "Basic settings…",
   run: (ctx, a) => {
     if (hasOpenedPage(ctx)) a.openDialog(PAGE_BOOK_SETTINGS_DIALOG.id, { tab: "page", page: ctx.page.id })
   },
   when: hasOpenedPage,
 })
 
-// 紙の右クリックのメニューの「設定…」: 開いているページ（ブックの外のページでも）を、設定のダイアログのページのタブで開く（ブックに入っていれば、ブックのタブも出す）。
+// 紙の右クリックのメニューの「基本設定…」: 開いているページ（ブックの外のページでも）を、基本設定のダイアログのページのタブで開く（ブックに入っていれば、ブックのタブも出す）。
 // ブックやページのロック中も開ける（ロックを外す鍵はダイアログにあり、ロック中の項目はダイアログが押せなくする）
 export const PAGE_BOOK_SETTINGS = kit.defineCommand({
   id: "page-book-settings",
   performs: [PAGE_UPDATE.id, PAGE_LOCK.id, PAGE_UNLOCK.id],
   permissionScope: "opened-page",
   denied: "runs",
-  title: "Settings…",
+  title: "Basic settings…",
   run: (ctx, a) => {
     if (hasOpenedPage(ctx)) a.openDialog(PAGE_BOOK_SETTINGS_DIALOG.id, { tab: "page", page: ctx.page.id })
   },
   when: hasOpenedPage,
 })
 
-// ページ page（ページ一覧で右クリックしたページなど）の設定を、設定のダイアログのページのタブで開く
+// ページ page（ページ一覧で右クリックしたページなど）の設定を、基本設定のダイアログのページのタブで開く
 export const PAGE_SETTINGS_OF = kit.defineCommand({
   id: "page-settings-of",
   performs: [PAGE_UPDATE.id, PAGE_LOCK.id, PAGE_UNLOCK.id],
   permissionScope: { page: "page" },
-  title: "Page settings…",
+  title: "Basic settings…",
   run: (ctx, a, { page }: { page: string }) => {
     const lineup = lineupIn(ctx)
     const found = lineup !== NO_LINEUP ? findPage(lineup, page) : NO_PAGE

@@ -10,11 +10,12 @@ import { NO_PERMISSION, useAllowed, useBook, usePerform } from "../../../ui/view
 import { BOOK_UPDATE } from "../book-settings"
 import { useSettingControls } from "../book-settings/SettingControls"
 import { CommitTextField } from "../dialog-host/CommitTextField"
-import { Fields, rowClass } from "../dialog-host/FormParts"
+import { Fields } from "../dialog-host/FormParts"
 import { useToastRefused } from "../dialog-host/refusal-hooks"
 import { kit } from "../kit"
 import { BOOK_LOCK, BOOK_UNLOCK, LOCK } from "../lock"
 import { LockToggle } from "../lock/LockToggle"
+import { SettingLinePlace } from "../settings/SettingLine"
 import { titleTaken } from "../utils/refusal"
 
 export function BookSettingsPane() {
@@ -41,22 +42,29 @@ export function BookSettingsPane() {
   return (
     <Fields
       lead={
-        !yard && (
-          <div className={rowClass}>
-            <span>{t(locked ? "Unlock book" : "Lock book")}</span>
-            <LockToggle
-              locked={locked}
-              label={t(locked ? "Unlock book" : "Lock book")}
-              onChange={lock}
-              disabled={!lockable}
-            />
-          </div>
-        )
+        // 名前の行は、押せなくする入れ物の外に置く（鍵は認可ステップが book-update を止めていても押せる。ロックを外すため）
+        <CommitTextField
+          label={t("Name")}
+          value={book.title}
+          required
+          disabled={blocked}
+          line
+          after={
+            !yard && (
+              <LockToggle
+                locked={locked}
+                label={t(locked ? "Unlock book" : "Lock book")}
+                onChange={lock}
+                disabled={!lockable}
+              />
+            )
+          }
+          onCommit={rename}
+        />
       }
       disabled={blocked}
     >
-      <CommitTextField label={t("Book name")} value={book.title} required onCommit={rename} />
-      {settings}
+      <SettingLinePlace mode="line">{settings}</SettingLinePlace>
     </Fields>
   )
 }
