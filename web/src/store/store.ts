@@ -117,7 +117,9 @@ import {
 } from "./commands/def"
 import { NO_DIALOG_PREVIEW, NO_STAGE, type OpenedPlace } from "./dialogs"
 import { createHistorySteps } from "./history-steps"
+import type { MatomezuInstance } from "./instance"
 import { findKey, type KeyTable, keyScopes, keyTable, keyTargetOf } from "./keys"
+import type { StoreOptions } from "./options"
 import { type OpenedPicker, pickerOpenedAt, pickerStays } from "./picker"
 import { assemble, type Plugin } from "./plugin"
 import {
@@ -141,10 +143,8 @@ import {
   initialState,
   type LibraryLoaded,
   type LibraryRows,
-  type MatomezuInstance,
   type MatomezuState,
   type ReadonlyStore,
-  type StoreOptions,
 } from "./state"
 import { setToolAt } from "./tools-at"
 import { createUnseenChanges } from "./unseen"
