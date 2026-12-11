@@ -27,7 +27,6 @@ export const SHELF = kit.defineLibraryAppearance({
 export const SHELF_SCREEN = kit.defineScreen({
   id: "shelf-screen",
   title: "shelf",
-  aiDescription: "The entries right under one folder of the library.",
   props: z.strictObject({}),
   libraryAppearances: [SHELF.id],
   shownLibraryAppearances: read => (read(SHELF_FOLDED) === true ? [] : [SHELF.id]),
