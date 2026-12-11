@@ -106,18 +106,22 @@ export function shownFoldersOf(
 export const unfoldable = (id: string, holds: boolean): boolean => holds && id !== TRASH_ID && id !== UNREADABLE_ID
 
 // 行 row（holder はそれを持つフォルダ、holds は中へ入れる行か）へ移ったときの、書庫の画面の値: 中身の一覧に中身を出すフォルダ folder
-// （中へ入れる行なら、その行。入れない行なら、それを持つフォルダ）、選ぶ行 picked（中へ入れない行だけ）、ツリーで中を出すフォルダ unfolded（その行までの道を、今の now に足した物。足す物が無ければ now のまま）
+// （中へ入れる行なら、その行。入れない行なら、それを持つフォルダ）、選ぶ行 picked（中へ入れない行だけ）、ツリーで中を出すフォルダ unfolded（その行までの道と、
+// unfolds ならその行そのものを、今の now に足した物。足す物が無ければ now のまま）
 export function arrivedAt(
   folders: Folders,
   row: { id: string; holder: string; holds: boolean },
   now: readonly string[],
   shown: LibraryShown,
+  unfolds: boolean,
 ): { folder: string; picked: string | undefined; unfolded: readonly string[] } {
   const folder = row.holds ? row.id : row.holder
   const over = row.holds ? pathTo(folders, folder, shown).slice(0, -1) : pathTo(folders, folder, shown)
   // 映す行の子の行なら、それを持つ行の中も出す
   const parent = row.holds ? undefined : parentRowOf(shown.rows, row.id)
-  const more = [...over, ...(parent === undefined ? [] : [parent])].filter(id => !now.includes(id))
+  const more = [...new Set([...over, ...(parent === undefined ? [] : [parent]), ...(unfolds ? [row.id] : [])])].filter(
+    id => !now.includes(id),
+  )
   return {
     folder,
     picked: row.holds ? undefined : row.id,

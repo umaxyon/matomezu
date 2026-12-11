@@ -13,7 +13,12 @@ import { LIBRARY_SCREEN } from "../../../web/src/plugins/base/library/screen"
 import { foundRowsOf } from "../../../web/src/plugins/base/library/search"
 import { shownRowsIn } from "../../../web/src/plugins/base/library/shown-row-defs"
 import { libraryShownFrom } from "../../../web/src/plugins/base/library/shown-rows"
-import { LIBRARY_FOLDER, LIBRARY_PICKED, LIBRARY_QUERY } from "../../../web/src/plugins/base/library/state"
+import {
+  LIBRARY_FOLDER,
+  LIBRARY_LIST_KEPT,
+  LIBRARY_PICKED,
+  LIBRARY_QUERY,
+} from "../../../web/src/plugins/base/library/state"
 import { arrivedAt, NOT_UNFOLDABLE, treeRowsOf } from "../../../web/src/plugins/base/library/tree"
 import { isEnabled, isShown } from "../../../web/src/store/commands"
 import { createMatomezu } from "../../../web/src/store/create"
@@ -73,11 +78,16 @@ test("作例の行を開くと、その行を選ぶ（開くコマンドを名�
   actions.command("s1", "@matomezu/base:stage-split")
   const library = state.getState().window.screens.find(s => s.def === LIBRARY_SCREEN.id)!.id
   const run = actions.command as (at: string, id: string, args: unknown) => boolean
+  // 検索も出したままの一覧もやめる
+  store.setPluginState(LIBRARY_QUERY.id, library, "分岐")
+  store.setPluginState(LIBRARY_LIST_KEPT.id, library, folder)
   run(library, "@matomezu/base:library-entry-open", { entry: BRANCH })
-  const value = (of: typeof LIBRARY_FOLDER | typeof LIBRARY_PICKED) =>
+  const value = (of: typeof LIBRARY_FOLDER | typeof LIBRARY_PICKED | typeof LIBRARY_QUERY | typeof LIBRARY_LIST_KEPT) =>
     pluginValueOf(state.getState().pluginValues, library, of)
   expect(value(LIBRARY_PICKED)).toBe(BRANCH)
   expect(value(LIBRARY_FOLDER)).toBe(folder)
+  expect(value(LIBRARY_QUERY)).toBeUndefined()
+  expect(value(LIBRARY_LIST_KEPT)).toBeUndefined()
 })
 
 test("書庫のスクリーンで作例を写すと、今日の日付フォルダにページができて、書庫を離れてそのページを開く", () => {
@@ -108,7 +118,7 @@ test("映す行の子の行へ移ると、それを持つ行もツリーで中�
   const { store, folder, shown } = setup()
   const { state, actions } = store
   const s = state.getState()
-  expect(arrivedAt(s.folders, { id: BRANCH, holder: folder, holds: false }, [HOME_ID], shown())).toEqual({
+  expect(arrivedAt(s.folders, { id: BRANCH, holder: folder, holds: false }, [HOME_ID], shown(), false)).toEqual({
     folder,
     picked: BRANCH,
     unfolded: [HOME_ID, folder, FLOWCHART_ROW],
