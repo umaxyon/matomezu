@@ -286,8 +286,8 @@ describe("ゴミ箱", () => {
     expect(trashedEntry(t, "b2", at)).toBe("in-trash")
     expect(trashedEntry(more, "b1", at)).toBe("in-trash")
     // フォルダごと入れると、中の物も、ゴミ箱に入った物に数える（戻すと、出た物に）
-    expect(binnedBetween(t, more).trashed.sort()).toEqual(["a", "b1", "c", "f1", "p1", "s1"])
-    expect(binnedBetween(more, t).restored.sort()).toEqual(["a", "b1", "c", "f1", "p1", "s1"])
+    expect(binnedBetween(t, more).trashed.sort()).toEqual(["a", "b1", "c", "f1", "f1-bg", "p1", "s1"])
+    expect(binnedBetween(more, t).restored.sort()).toEqual(["a", "b1", "c", "f1", "f1-bg", "p1", "s1"])
     expect(binnedBetween(t, t)).toEqual({ trashed: [], restored: [] })
   })
 

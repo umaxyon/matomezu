@@ -3,6 +3,7 @@
 // プレゼンテーションは専用（slide）で、紙のプレゼンテーション（paper）の置く・動かす・大きさを変えるアクションは付かない。道具は自分の組（tools.ts。選択・ハンド・鳥）
 import { slideOf } from "../../../plugin-api"
 import {
+  BINDER_BACKGROUND_LAID,
   DIAGRAM_THEME_TYPE,
   itemMinimapMarks,
   itemsSearch,
@@ -70,11 +71,13 @@ export const SLIDE_PAGE = kit.definePageType({
     allowed: [...SLIDE_ITEMS, ...SCALED_ITEMS],
     scaled: { items: SCALED_ITEMS, scale: PLACED_SCALE },
   },
+  // バインダごとに、すべてのスライドの下に敷くバインダ背景を 1 枚持つ（スライドごとに、敷くかを設定の項目で選ぶ）
+  binderBackground: true,
   actions: {},
   theme: "@matomezu/base:standard",
   themeTypes: [DIAGRAM_THEME_TYPE],
   presentation: SLIDE_PRESENTATION.id,
   tokens: [],
   tools: SLIDE_TOOLS.id,
-  settings: [PAGE_THEME.id, PAGE_PAPER_COLOR.id, SLIDE_PRINT.id],
+  settings: [PAGE_THEME.id, PAGE_PAPER_COLOR.id, SLIDE_PRINT.id, BINDER_BACKGROUND_LAID.id],
 })

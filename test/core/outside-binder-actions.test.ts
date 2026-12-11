@@ -243,7 +243,7 @@ test("withBinderEntry は、バインダの行の並びと中のページの行�
     ["s3", "3"],
     ["s1", "改"],
   ])
-  expect(Object.keys(next.pages).sort()).toEqual(["s1", "s3"])
+  expect(Object.keys(next.pages).sort()).toEqual(["n1-bg", "s1", "s3"])
   expect(withBinderEntry(outside, was, was)).toBe(outside)
 })
 

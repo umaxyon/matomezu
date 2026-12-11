@@ -10,6 +10,7 @@
 import { type PointerEvent, useEffect, useRef, useState } from "react"
 import {
   type ItemId,
+  type ItemPage,
   NO_PAGE,
   NO_PAPER,
   NO_PLACING,
@@ -26,6 +27,7 @@ import {
 } from "../../../../plugin-api"
 import {
   useActions,
+  useBinderBackgroundPage,
   useCommand,
   useContextMenu,
   useCoreCatalog,
@@ -33,12 +35,13 @@ import {
   useStage,
   useToPaper,
 } from "../../../../plugin-api/ui"
-import { NO_SIZE, PLACE_OFFSET, slideOffsetOf, writesSize } from "../../../base"
+import { binderBackgroundLaidOf, NO_SIZE, PLACE_OFFSET, slideOffsetOf, writesSize } from "../../../base"
 import {
   type FileDrop,
   modPressed,
   PaperFrame,
   useClipPasteAt,
+  useContentHidden,
   useFileDrop,
   useFilePasteAt,
   usePlacesOnRelease,
@@ -106,24 +109,55 @@ const LINE = STRAIGHT_LINE.id
 export function SlideLayer() {
   const stage = useStage()
   const catalog = useCoreCatalog()
+  const shown = useShownPage()
+  const background = useBinderBackgroundPage(shown === NO_PAGE ? NO_PAGE : shown.id)
+  const hidden = useContentHidden()
   const opened = openedPage(stage === NO_STAGE ? NOTHING_OPENED : stage.opened)
   const slide = opened === NO_PAGE ? undefined : pageType(catalog, opened.type).slide
   if (stage === NO_STAGE || opened === NO_PAGE || !slide) return null
   // slide がページの本体のタイプは、紙の何も無い所の押しも受ける（選びを外す）。背景のタイプは、背景編集モードの間だけ操作を受ける（ふだんは描くだけ）
   const body = !slideIsBackground(pageType(catalog, opened.type))
-  return <SlidePageView stage={stage} operable={body || stage.edits === "slide"} placeable={slide.allowed} />
+  const editingBinder = stage.edits === "binder-background"
+  const content = (
+    <SlidePageView
+      stage={stage}
+      page={shown}
+      operable={!editingBinder && (body || stage.edits === "slide")}
+      placeable={slide.allowed}
+    />
+  )
+  // バインダ背景は、敷くページの下に描くだけ。直している間は敷かないページでも描いて操作を受け、ページの中身は薄くして触れなくする（中身を隠していれば描かない）
+  const laid =
+    background !== NO_PAGE &&
+    (editingBinder || (shown !== NO_PAGE && binderBackgroundLaidOf(catalog, shown) === "laid"))
+  if (!laid) return content
+  return (
+    <>
+      <SlidePageView stage={stage} page={background} operable={editingBinder} placeable={slide.allowed} binder />
+      {editingBinder ? (
+        <div className={styles.dimmed} data-content-dimmed data-content-hidden={hidden}>
+          {content}
+        </div>
+      ) : (
+        content
+      )}
+    </>
+  )
 }
 
 function SlidePageView({
   stage,
+  page,
   operable,
   placeable,
+  binder = false,
 }: {
   stage: StageView
-  operable: boolean // 操作を受けるか（本体のタイプはいつも。背景のタイプは背景編集モードの間だけ）
+  page: ItemPage | typeof NO_PAGE // 描くページ（開いているページか、そのバインダのバインダ背景のページ）
+  operable: boolean // 操作を受けるか（本体のタイプは、バインダ背景を直している間のほかはいつも。背景のタイプは背景編集モードの間だけ。バインダ背景は直している間だけ）
   placeable: readonly string[]
+  binder?: boolean // バインダ背景のページを描くか（層の印が、ページ自身の層と違う）
 }) {
-  const page = useShownPage()
   const catalog = useCoreCatalog()
   const toPaperAt = useToPaper()
   const { select, setEditing, continueStep } = useActions()
@@ -376,7 +410,8 @@ function SlidePageView({
       ref={ref}
       className={styles.layer}
       tabIndex={-1}
-      data-slide-layer
+      data-slide-layer={binder ? undefined : true}
+      data-binder-background-layer={binder || undefined}
       data-key-scope={operable ? SLIDE_KEY_SCOPE.id : undefined}
       data-placing={placing !== null}
       data-stamp={stamp}

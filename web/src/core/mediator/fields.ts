@@ -93,6 +93,7 @@ const DEF_FIELDS = {
     actions: p,
     annotations: p,
     assetsOf: p,
+    binderBackground: p,
     borrowedTokens: p,
     dialogs: p,
     fields: p,

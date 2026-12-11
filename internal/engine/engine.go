@@ -114,7 +114,7 @@ type Engine struct {
 	activities    func(string) string
 	stall         func(string, string, float64) string
 	mergeNudge    func(string, string, string) string
-	goOnNudge    func(string, string) string
+	goOnNudge     func(string, string) string
 	waitNudges    func(string, string, float64) string
 	workKey       func(string) string
 	live          func(string, string, string, string) string
@@ -125,6 +125,7 @@ type Engine struct {
 	briefs        func(string) string
 	placed        func(string) string
 	aiPage        func(string, string, string) string
+	aiBinderBg    func(string) string
 	pageOutline   func(string, string, string) string
 	pageLook      func(string, string, string) string
 	item          func(string, string, string, string) string
@@ -297,6 +298,7 @@ func New() (*Engine, error) {
 		{"matomezuAiBriefs", &e.briefs},
 		{"matomezuAiPlaced", &e.placed},
 		{"matomezuAiPage", &e.aiPage},
+		{"matomezuAiBinderBackground", &e.aiBinderBg},
 		{"matomezuAiPageOutline", &e.pageOutline},
 		{"matomezuAiPageLook", &e.pageLook},
 		{"matomezuAiItem", &e.item},

@@ -92,3 +92,14 @@
   width: 0;
   height: 0;
 }
+
+/* バインダ背景を直している間の、ページの中身（薄くして触れなくする。中身を隠していれば描かない） */
+.dimmed {
+  position: absolute;
+  inset: 0;
+  opacity: 0.3;
+  pointer-events: none;
+}
+.dimmed[data-content-hidden="true"] {
+  visibility: hidden;
+}

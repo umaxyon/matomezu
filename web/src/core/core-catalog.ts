@@ -284,6 +284,7 @@ function buildBookSchema(parts: CoreCatalogParts, pageSchemas: ReadonlyMap<strin
     title: z.string().min(1),
     pageType: z.string().min(1),
     lineup: z.array(page),
+    background: page.optional(),
     ...settingsField(parts, []),
   })
   const referenceEntry = z.strictObject({

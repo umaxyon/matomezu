@@ -43,7 +43,11 @@ test("隠しページで生まれると名乗らないタイプのページは�
     born,
   )
   expect(slide.ok).toBe(true)
-  expect(madeIn(world, slide).map(([, row]) => row)).toEqual([expect.not.objectContaining({ hidden: true })])
+  // 作ったバインダのバインダ背景のページも、見えるページで入る
+  expect(madeIn(world, slide).map(([, row]) => row)).toEqual([
+    expect.not.objectContaining({ hidden: true }),
+    expect.not.objectContaining({ hidden: true }),
+  ])
 })
 
 test("前から在るページ（id が前に在った物）は、隠しページで生まれるタイプでも隠し直さない。見えるページの複製は新しいページなので隠して入れる", () => {
