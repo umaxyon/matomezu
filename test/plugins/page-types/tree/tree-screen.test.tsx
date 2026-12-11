@@ -82,8 +82,8 @@ test("設定のダイアログで伸びる向きを選ぶと、すぐ書いて�
       (screen.getByRole("img", { name: "紙" }).querySelector('[data-root="true"]') as HTMLElement).style.top,
     )
   expect(top()).toBe(24) // 既定は下へ（根は上辺の中央）
-  act(() => store.actions.openDialog("s1", "@matomezu/base:settings-dialog", { tab: "page", page }))
-  const dialog = screen.getByRole("dialog", { name: "設定" })
+  act(() => store.actions.openDialog("s1", "@matomezu/base:type-settings-dialog", { page }))
+  const dialog = screen.getByRole("dialog", { name: "ツリー設定" })
   fireEvent.click(within(dialog).getByRole("radio", { name: "上へ" }))
   expect(top()).toBeGreaterThan(24) // 上へ（根は下辺の中央）を、選んだらすぐ書く
   expect(pagesOf(store.state.getState().books[id]!)[0]).toMatchObject({ settings: { "@matomezu/tree:grow": "up" } })
@@ -772,10 +772,10 @@ test("向きを変えると紙に入らなくなるなら、ページの設定�
     ).toBe(false)
   })
   expect(pagesOf(book())[0]).toMatchObject({ settings: { "@matomezu/tree:grow": "right" } })
-  act(() => store.actions.openDialog("s1", "@matomezu/base:settings-dialog", { tab: "page", page: done.page }))
-  const dialog = screen.getByRole("dialog", { name: "設定" })
+  act(() => store.actions.openDialog("s1", "@matomezu/base:type-settings-dialog", { page: done.page }))
+  const dialog = screen.getByRole("dialog", { name: "ツリー設定" })
   const grow = (name: string) =>
-    within(within(dialog).getByRole("group", { name: "伸びる向き" })).getByRole("radio", { name }) as HTMLInputElement
+    within(within(dialog).getByRole("group", { name: "木の向き" })).getByRole("radio", { name }) as HTMLInputElement
   // 入らない向き（下へ・上へ）は、はじめから押せず、理由を行の下に添える
   expect(grow("下へ").disabled).toBe(true)
   expect(grow("上へ").disabled).toBe(true)
@@ -868,13 +868,13 @@ test("節の色: 節のメニューの「節の色」で節のそばに色のス
   })
 })
 
-test("根は F2・ダブルクリック・紙の右クリックの「設定…」で設定のダイアログのページのタブを開き、キャプション・本文・本文を描くかを直せば、すぐ書く。本文を描けば根の中に出る", () => {
+test("根は F2・ダブルクリック・紙の右クリックの「ツリー設定…」でタイプの設定のダイアログを開き、キャプション・本文・本文を描くかを直せば、すぐ書く。本文を描けば根の中に出る", () => {
   const { store, id, book } = setup()
   const done = addTree(store, id, { caption: "根", children: [{ caption: "子" }] })
   const paper = () => screen.getByRole("img", { name: "紙" })
   const rootEl = () => paper().querySelector('[data-root="true"]') as HTMLElement
   fireEvent.keyDown(window, { key: "F2" })
-  let dialog = screen.getByRole("dialog", { name: "設定" })
+  let dialog = screen.getByRole("dialog", { name: "ツリー設定" })
   expect(within(paper()).queryByRole("textbox")).toBeNull() // 根はその場で書かない
   const caption = within(dialog).getByLabelText("根のキャプション")
   fireEvent.change(caption, { target: { value: "代表" } })
@@ -891,15 +891,15 @@ test("根は F2・ダブルクリック・紙の右クリックの「設定…�
   expect(rootEl().textContent).toBe("代表本文の一行目")
   const before = Number.parseFloat(rootEl().style.height)
   fireEvent.doubleClick(rootEl())
-  dialog = screen.getByRole("dialog", { name: "設定" })
+  dialog = screen.getByRole("dialog", { name: "ツリー設定" })
   fireEvent.click(within(dialog).getByRole("switch", { name: "本文を紙に描く" }))
   fireEvent.click(within(dialog).getByRole("button", { name: "閉じる" }))
   expect(Number.parseFloat(rootEl().style.height)).toBeLessThan(before)
   expect(pagesOf(book())[0]).not.toHaveProperty("root.showBody")
   fireEvent.contextMenu(paper())
-  fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "設定…" }))
-  dialog = screen.getByRole("dialog", { name: "設定" })
-  expect(within(dialog).getByRole("button", { name: "ページを削除" })).toBeTruthy()
+  fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "ツリー設定…" }))
+  dialog = screen.getByRole("dialog", { name: "ツリー設定" })
+  expect(within(dialog).getByLabelText("根のキャプション")).toBeTruthy()
 })
 
 test("本文を描くかは、切り替えたら書けない（refused が理由を返す）なら押せず、理由を下に出す", () => {
@@ -928,32 +928,30 @@ test("書く前の根の本文は書きかけ置き場に預け、書いたら�
   const { store, id } = setup()
   addTree(store, id, { caption: "根" })
   fireEvent.keyDown(window, { key: "F2" })
-  const body = within(screen.getByRole("dialog", { name: "設定" })).getByLabelText("根の本文")
+  const body = within(screen.getByRole("dialog", { name: "ツリー設定" })).getByLabelText("根の本文")
   writeRich(body, "書きかけ")
   expect(store.unfinishedToCarry().map(u => u.text)).toEqual(["書きかけ"])
   fireEvent.blur(body)
   expect(store.unfinishedToCarry()).toEqual([])
 })
 
-test("ツリーの根の設定は、設定のダイアログのページのタブに並ぶ。鍵は押せばすぐロックし、ロック中は削除と根の項目を押せない。鍵を外せばすぐ外れる", () => {
+test("ツリーの根の設定は、タイプの設定のダイアログに並ぶ。ページのロック中は根の項目を押せない", () => {
   const { store, id, book } = setup()
   const done = addTree(store, id, { caption: "根" })
-  act(() => store.actions.openDialog("s1", "@matomezu/base:settings-dialog", { tab: "page", page: done.page }))
-  const dialog = screen.getByRole("dialog", { name: "設定" })
+  act(() => store.actions.openDialog("s1", "@matomezu/base:type-settings-dialog", { page: done.page }))
+  const dialog = screen.getByRole("dialog", { name: "ツリー設定" })
   const caption = within(dialog).getByRole("textbox", { name: "根のキャプション" }) as HTMLInputElement
   fireEvent.change(caption, { target: { value: "幹" } })
   fireEvent.blur(caption)
   expect(pagesOf(book())[0]).toMatchObject({ root: { caption: "幹" } })
-  fireEvent.click(within(dialog).getByRole("button", { name: "ページをロックする" }))
-  expect(pagesOf(book())[0]).toMatchObject({ locked: true })
-  expect((within(dialog).getByRole("button", { name: "ページを削除" }) as HTMLButtonElement).disabled).toBe(true)
+  act(() => {
+    expect(store.actions.perform("@matomezu/base:page-lock", {}, { page: done.page }).ok).toBe(true)
+  })
   expect(caption.closest("fieldset")?.disabled).toBe(true)
   // 根の本文（見たまま書く入力Form）は fieldset が効かないので、自分で書けなくする
   const body = within(dialog).getByRole("textbox", { name: "根の本文" })
   expect(body.getAttribute("aria-disabled")).toBe("true")
   expect(body.getAttribute("contenteditable")).toBe("false")
-  fireEvent.click(within(dialog).getByRole("button", { name: "ページのロックを外す" }))
-  expect(pagesOf(book())[0]).not.toHaveProperty("locked")
 })
 
 test("節の形: ページの設定で下線を選ぶと、子の節を下線の形で描き、その場で書く間も下線（根は箱のまま）", () => {
