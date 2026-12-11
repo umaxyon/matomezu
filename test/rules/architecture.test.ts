@@ -2,6 +2,7 @@
 import { describe, expect, test } from "bun:test"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
+import { importsIn, localName } from "../../scripts/import-graph"
 import { MEDIATED, MEDIATED_CATALOG_KEYS, MEDIATED_FIELDS, MEDIATED_KEYS } from "../../web/src/core/mediator/assemble"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import {
@@ -29,23 +30,10 @@ import {
 test("外のライブラリを読むファイルは、そのライブラリの型を書き出す物に出さない（matomezu の形に移して出す）", () => {
   const bad = Object.keys(LIBRARY_READERS).flatMap(rel => {
     const text = sources.find(f => f.rel === rel)!.text
-    // そのライブラリから読み込んだ名前（import type * as X・import { a, b }）
-    const names = [
-      ...text.matchAll(/^import\s+(?:type\s+)?(?:\*\s+as\s+(\w+)|\{([^}]*)\})\s+from\s+["']([^"']+)["']/gm),
-    ]
-      .filter(m => LIBRARY_READERS[rel]!.includes(m[3]!))
-      .flatMap(m =>
-        m[1]
-          ? [m[1]]
-          : m[2]!.split(",").map(
-              n =>
-                n
-                  .trim()
-                  .split(/\s+as\s+/)
-                  .pop()!,
-            ),
-      )
-      .filter(n => n !== "")
+    // そのライブラリから読み込んだ名前（import type * as X・import { a, b as c }・既定の名前）
+    const names = importsIn(text)
+      .filter(i => i.kind === "import" && LIBRARY_READERS[rel]!.includes(i.to))
+      .flatMap(i => [...i.whole.map(w => w.replace(/^\* as /, "")), ...i.names.map(localName)])
     // 一番外の文（行の頭で始まる所ごと）のうち、書き出す物。関数は中身を除いた形（引数と返す型）だけを見る
     const exported = text
       .split(/\n(?=\S)/)
@@ -351,26 +339,14 @@ function valueExportsOf(text: string): string[] {
 // file が名前で読む物: [行き先のモジュール, 名前]（import { a, b as c } と export { a } from。型だけの物は除く）
 // withTypes なら、型として読む名前（import type・type 付きの名前。typeof で値の型を読む物など）も数える
 function namedReadsOf(file: { path: string; text: string }, withTypes = false): [string, string][] {
-  return [...file.text.matchAll(/^(import|export)\s+(type\s+)?\{([^}]*)\}\s*from\s*["'](\.[^"']+)["']/gm)].flatMap(
-    m => {
-      if (m[2] && !withTypes) return []
-      const target = relative(SRC, resolve(dirname(file.path), m[4]!)).replace(/\/index$/, "")
-      return m[3]!
-        .split(",")
-        .map(n => n.trim())
-        .filter(n => n !== "" && (withTypes || !n.startsWith("type ")))
-        .map(
-          n =>
-            [
-              target,
-              n
-                .replace(/^type\s+/, "")
-                .split(/\s+as\s+/)[0]!
-                .trim(),
-            ] as [string, string],
-        )
-    },
-  )
+  return importsIn(file.text)
+    .filter(i => (i.kind === "import" || i.kind === "export") && i.to.startsWith(".") && (withTypes || !i.typeOnly))
+    .flatMap(i => {
+      const target = relative(SRC, resolve(dirname(file.path), i.to)).replace(/\/index$/, "")
+      return i.names
+        .filter(n => withTypes || !n.startsWith("type "))
+        .map(n => [target, n.replace(/^type /, "").split(" as ")[0]!] as [string, string])
+    })
 }
 const moduleOf = (rel: string) => rel.replace(/\.tsx?$/, "").replace(/\/index$/, "")
 // 出し直しをたどって、元のモジュールの名前に戻す
@@ -425,24 +401,14 @@ test("core と store が出す名前で、土台が読まない物は、隠し�
   expect(Object.keys(HIDDEN_MOUTHS).filter(n => !unread.includes(n))).toEqual([])
 })
 
-// 値で読む先（web/src のファイル）。型だけの読み込み（import type・export type・名前が全部 type 付きの import）は数えず、
+// 値で読む先（web/src のファイル）。型だけの読み込み（scripts/import-graph.ts の typeOnly）は数えず、
 // export * from・export { x } from・副作用だけの import は値に数える
 function valueReadsOf(file: { path: string; text: string }): string[] {
-  const reads = [
-    ...file.text.matchAll(/^(import|export)\s+([^"';]*?)\s*from\s*["']([^"']+)["']|^import\s*["']([^"']+)["']/gm),
-  ].flatMap(m => {
-    const spec = (m[3] ?? m[4])!
-    const clause = m[2]?.trim() ?? ""
-    const named = /^\{([^}]*)\}$/.exec(clause)?.[1]
-    const names =
-      named
-        ?.split(",")
-        .map(n => n.trim())
-        .filter(n => n !== "") ?? []
-    const typeOnly =
-      /^type\b/.test(clause) || (m[1] === "import" && names.length > 0 && names.every(n => /^type\b/.test(n)))
-    return typeOnly || !spec.startsWith(".") || spec.endsWith(".css") ? [] : [resolve(dirname(file.path), spec)]
-  })
+  const reads = importsIn(file.text).flatMap(i =>
+    i.kind === "dynamic" || i.typeOnly || !i.to.startsWith(".") || i.to.endsWith(".css")
+      ? []
+      : [resolve(dirname(file.path), i.to)],
+  )
   return reads.flatMap(p => {
     const found = [`${p}.ts`, `${p}.tsx`, join(p, "index.ts"), join(p, "index.tsx")].find(f => existsSync(f))
     return found ? [relative(SRC, found)] : []
