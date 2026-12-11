@@ -100,7 +100,7 @@ import type { ItemPage } from "./placed"
 import { recordAnnotationsSettle } from "./record-annotation"
 import { recordChanges } from "./record-changes"
 import { withAfterSource } from "./record-source"
-import type { Book, StageLineup } from "./schema/book"
+import type { BinderEntry, Book, StageLineup } from "./schema/book"
 
 type ActionOf<Id extends ActionId> = ActionTable[Id]
 export type TargetOf<Id extends ActionId> = ActionOf<Id>["target"]
@@ -484,20 +484,32 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
       reason: "refused",
       detail: `${id} does not receive payloads from the plugin ${ctx.received.plugin}`,
     }
+  // 宛先がレコード・ブックのアノテーションか、ブックの外のページ・バインダなら、前置きのあと、その宛先の結果の確かめだけをする
+  const alone = (at: unknown, done: (ran: Ran) => Performed<ActionId>, runOn?: unknown, given = ctx) => {
+    const out = ranAlone(action, at, args, given, runOn)
+    return out.ok ? done(out.ran) : out
+  }
   if (action.target === "annotations" && onRecord(subject))
-    return performOnRecord(action, subject, args, ctx) as Performed<ActionId>
+    return alone(subject, ran => recordAnnotationsDone(action, subject, ran, ctx))
   if (action.target === "annotations" && onBook(subject))
-    return performOnBook(action, subject, args, ctx) as Performed<ActionId>
+    return alone(subject, ran => bookAnnotationsDone(action, subject, ran, ctx))
   if (action.target === "page" || action.target === "annotations") {
     const at = subject as PageAt
-    if (at.book === NOT_IN_BOOK) return performOutsidePage(action, at, args, ctx) as Performed<ActionId>
+    if (at.book === NOT_IN_BOOK) return alone(at, ran => outsidePageDone(action, at, ran, ctx))
     if (findActionPage(at.book, at.page) === NO_PAGE) return noPage(at.page)
     // バインダ背景のページには、アノテーションを付けず、AI はページが対象のアクションで直さない
     if ((action.target === "annotations" || isAI(ctx.actor)) && findPage(at.book, at.page) === NO_PAGE)
       return noPage(at.page)
   }
-  if (action.target === "book" && (subject as BinderOutsideBook).book === NOT_IN_BOOK)
-    return performOutsideBinder(action, subject as BinderOutsideBook, args, ctx) as Performed<ActionId>
+  if (action.target === "book" && (subject as BinderOutsideBook).book === NOT_IN_BOOK) {
+    const at = subject as BinderOutsideBook
+    const was = outsideBinderOf(action, at)
+    if ("ok" in was) return was
+    // run には、バインダの id とそのバインダ 1 つだけの並びを渡す。run が振る id は、書庫のどの行の id とも、バインダの中のどの id とも重ならない
+    const given: StageLineup = { id: was.id, lineup: [was] }
+    const newId = skipping(ctx.newId, () => rowIdsIn(at.library))
+    return alone(at, ran => outsideBinderDone(action, at, was, ran, ctx), given, { ...ctx, newId })
+  }
   // ブックを変えるアクション（ブックが対象か、ページが対象）の、行う前のブック
   const before =
     action.target === "book" ? (subject as Book) : action.target === "page" ? (subject as PageInBook).book : undefined
@@ -505,16 +517,9 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
   const unnamed =
     parsed.success && action.target === "library" ? backyardPageMissed(action, parsed.data, subject as Library) : null
   if (unnamed) return unnamed
-  const permitted = permits(ctx, action, subject, parsed)
-  if (!permitted.ok) return permitted
-  if (!parsed.success) return badArgs(parsed.error)
-  const ran = runAction(
-    action,
-    subject,
-    parsed.data,
-    permitted.pages ? { ...ctx, permittedPages: permitted.pages } : ctx,
-  )
-  if (!isDone(ran)) return ranRefused(id, ran)
+  const out = ranPermitted(action, subject, parsed, ctx)
+  if (!out.ok) return out
+  const { ran } = out
   // 書庫が対象なら、行う前と後の書庫から組んだブック（確かめは、ブックの値で行う）
   const wasBooks = action.target === "library" ? libraryOf(subject as Library) : undefined
   const next = before
@@ -680,33 +685,56 @@ function libraryRefusal(ctx: ActionContext, action: ActionDef, was: Library, nex
   return null
 }
 
-// ブックの外のバインダ at に、ブックが対象のアクション action を引数 args で行う（perform の、宛先がブックの外のバインダのときの道）。
-// 使えるかと認可ステップは、アクションが変える所を中のページそのものに直して問い（core/perform-library.ts の binderAsksOf）、run にはバインダの id とそのバインダ 1 つだけの並びを渡す。
-// 返った並びが、同じバインダ 1 つだけでない（バインダを足した・消した・並びに直にページを置いた）か、バインダの名前を変えていたら断る（名前は、書庫が対象のアクションが変える）。
-// 中のページを書き戻した書庫を、書庫が対象のアクションと同じに整えて確かめる。ブックにだけ行えるアクション（takesBook）と、バインダがブックの外に無いときは断る
-function performOutsideBinder(
+// 前置きを通った run の結果（Done）
+type Ran = Done<ActionTarget, unknown>
+
+// アクション action を、引数を通した値 parsed で対象 subject に行う前置き（どの宛先も同じ決まり）。
+// 使えるかと認可ステップを subject で問い、引数が形に合わなければ bad-args、run を runOn（無ければ subject）に回し、断ったらその断り。断る順は、使えない・認可ステップが止める・引数が合わない・run が断る
+function ranPermitted(
   action: ActionDef,
-  at: BinderOutsideBook,
+  subject: unknown,
+  parsed: ReturnType<typeof parseArgs>,
+  ctx: ActionContext,
+  runOn: unknown = subject,
+): { ok: true; ran: Ran } | Refused {
+  const permitted = permits(ctx, action, subject, parsed)
+  if (!permitted.ok) return permitted
+  if (!parsed.success) return badArgs(parsed.error)
+  const ran = runAction(action, runOn, parsed.data, permitted.pages ? { ...ctx, permittedPages: permitted.pages } : ctx)
+  return isDone(ran) ? { ok: true, ran } : ranRefused(action.id, ran)
+}
+
+// ほかのレコードを変えない宛先（レコード・ブックのアノテーションと、ブックの外のページ・バインダ）の前置き: 引数を通し、ranPermitted のあと、run が others を返したら断る
+function ranAlone(
+  action: ActionDef,
+  subject: unknown,
   args: unknown,
   ctx: ActionContext,
-): Performed<ActionId> {
+  runOn?: unknown,
+): { ok: true; ran: Ran } | Refused {
+  const out = ranPermitted(action, subject, parseArgs(action, args, ctx.catalog), ctx, runOn ?? subject)
+  return out.ok && (out.ran.others ?? []).length > 0 ? othersRefused(action.id, action.target) : out
+}
+
+// ブックが対象のアクション action を行うブックの外のバインダ at の、今のバインダ（バインダがブックの外に無いときと、ブックにだけ行えるアクション（takesBook）なら、その断り）。
+// 使えるかと認可ステップは、アクションが変える所を中のページそのものに直して問う（core/perform-library.ts の binderAsksOf）
+function outsideBinderOf(action: ActionDef, at: BinderOutsideBook): BinderEntry | Refused {
   const was = outsideBinderIn(at.library, at.binder)
   if (!was) return refusedWith(`there is no binder outside books with the id ${idInText(at.binder)}`)
   if (takesBook(action)) return refusedWith(`${action.id} is done on a book only, not on a binder outside books`)
-  const parsed = parseArgs(action, args, ctx.catalog)
-  const permitted = permits(ctx, action, at, parsed)
-  if (!permitted.ok) return permitted
-  if (!parsed.success) return badArgs(parsed.error)
-  // run が振る id は、書庫のどの行の id とも、バインダの中のどの id とも重ならない
-  const newId = skipping(ctx.newId, () => rowIdsIn(at.library))
-  const given: StageLineup = { id: was.id, lineup: [was] }
-  const ran = runAction(action, given, parsed.data, {
-    ...ctx,
-    newId,
-    ...(permitted.pages ? { permittedPages: permitted.pages } : {}),
-  })
-  if (!isDone(ran)) return ranRefused(action.id, ran)
-  if ((ran.others ?? []).length > 0) return othersRefused(action.id, "book")
+  return was
+}
+
+// ブックの外のバインダ at（今のバインダ was）に行った run の結果 ran の確かめ。
+// 返った並びが、同じバインダ 1 つだけでない（バインダを足した・消した・並びに直にページを置いた）か、バインダの名前を変えていたら断る（名前は、書庫が対象のアクションが変える）。
+// 中のページを書き戻した書庫を、書庫が対象のアクションと同じに整えて確かめる
+function outsideBinderDone(
+  action: ActionDef,
+  at: BinderOutsideBook,
+  was: BinderEntry,
+  ran: Ran,
+  ctx: ActionContext,
+): Performed<ActionId> {
   const [now, ...rest] = (ran.next as StageLineup).lineup
   if (now?.kind !== "binder" || rest.length > 0 || now.id !== was.id)
     return refusedWith(
@@ -724,21 +752,14 @@ function performOutsideBinder(
   return { ok: true, next: next as never, result: ran.result as never }
 }
 
-// レコードのアノテーション at に、アノテーションが対象のアクション action を引数 args で行う（perform の、宛先がレコードのときの道）。
-// 使えるかと認可ステップは、そのレコード（種類はレコードの種類）で問い、返した並びを、レコードの答える id で確かめる（レコードは変わらないので、行った後の認可ステップの確かめは無い）
-function performOnRecord(
+// レコードのアノテーション at に行った run の結果 ran の確かめ（使えるかと認可ステップは、そのレコード（種類はレコードの種類）で問うた）。
+// 返した並びを、レコードの答える id で確かめる（レコードは変わらないので、行った後の認可ステップの確かめは無い）
+function recordAnnotationsDone(
   action: ActionDef,
   at: RecordAnnotationsAt,
-  args: unknown,
+  ran: Ran,
   ctx: ActionContext,
 ): Performed<ActionId> {
-  const parsed = parseArgs(action, args, ctx.catalog)
-  const permitted = permits(ctx, action, at, parsed)
-  if (!permitted.ok) return permitted
-  if (!parsed.success) return badArgs(parsed.error)
-  const ran = runAction(action, at, parsed.data, ctx)
-  if (!isDone(ran)) return ranRefused(action.id, ran)
-  if ((ran.others ?? []).length > 0) return othersRefused(action.id, "annotations")
   const { annotations } = ran.next as RecordAnnotations
   const { subject, record } = at.holder
   if (!recordAnnotationsSettle(ctx.catalog, subject, record, at.annotations, annotations))
@@ -746,43 +767,29 @@ function performOnRecord(
   return { ok: true, next: ran.next as never, result: ran.result as never }
 }
 
-// ブックのアノテーション at に、アノテーションが対象のアクション action を引数 args で行う（perform の、宛先がブックか、ブックの外のバインダのときの道）。
-// 使えるかと認可ステップは、そのブック（バインダなら中のページそのもの）で問い、返した並びを確かめる（ブックは変わらないので、行った後の認可ステップの確かめは無い）
-function performOnBook(
+// ブックのアノテーション at（宛先はブックか、ブックの外のバインダ）に行った run の結果 ran の確かめ（使えるかと認可ステップは、そのブック（バインダなら中のページそのもの）で問うた）。
+// 返した並びを確かめる（ブックは変わらないので、行った後の認可ステップの確かめは無い）
+function bookAnnotationsDone(
   action: ActionDef,
   at: BookAnnotationsAt,
-  args: unknown,
+  ran: Ran,
   ctx: ActionContext,
 ): Performed<ActionId> {
-  const parsed = parseArgs(action, args, ctx.catalog)
-  const permitted = permits(ctx, action, at, parsed)
-  if (!permitted.ok) return permitted
-  if (!parsed.success) return badArgs(parsed.error)
-  const ran = runAction(action, at, parsed.data, ctx)
-  if (!isDone(ran)) return ranRefused(action.id, ran)
-  if ((ran.others ?? []).length > 0) return othersRefused(action.id, "annotations")
   const { annotations } = ran.next as BookAnnotations
   if (!bookAnnotationsSettle(ctx.catalog, annotatedId(at), at.annotations, annotations))
     return brokenResult(action.id, "the shape or the rules of the annotations on a book")
   return { ok: true, next: ran.next as never, result: ran.result as never }
 }
 
-// ブックの外のページ at に、ページかアノテーションが対象のアクション action を引数 args で行う（perform の、宛先がブックの外のページのときの道）。
-// 使えるかと認可ステップは、そのページそのもので問い、run が返したページをノーマライズステップで整え、認可ステップの守らせること（kind "page"）と、
-// ページの形と決まりとタイプを確かめる（アノテーションが対象なら、変わらないページで確かめ、アノテーションの決まりを見る）
-function performOutsidePage(
+// ブックの外のページ at に、ページかアノテーションが対象のアクション action を行った run の結果 ran の確かめ（使えるかと認可ステップは、そのページそのもので問うた）。
+// run が返したページをノーマライズステップで整え、認可ステップの守らせること（kind "page"）と、ページの形と決まりとタイプを確かめる
+// （アノテーションが対象なら、変わらないページで確かめ、アノテーションの決まりを見る）
+function outsidePageDone(
   action: ActionDef,
   at: PageOutsideBook | (AnnotationsAt & PageOutsideBook),
-  args: unknown,
+  ran: Ran,
   ctx: ActionContext,
 ): Performed<ActionId> {
-  const parsed = parseArgs(action, args, ctx.catalog)
-  const permitted = permits(ctx, action, at, parsed)
-  if (!permitted.ok) return permitted
-  if (!parsed.success) return badArgs(parsed.error)
-  const ran = runAction(action, at, parsed.data, ctx)
-  if (!isDone(ran)) return ranRefused(action.id, ran)
-  if ((ran.others ?? []).length > 0) return othersRefused(action.id, action.target)
   const { held, folders } = at
   const broke = (after: ItemPage) =>
     brokenPage(ctx, action, {
@@ -814,7 +821,7 @@ function performOutsidePage(
     return refusedWith(
       `${action.id} would change a setting kept by the page as a whole; actions on the library change it`,
     )
-  return { ok: true, next, result: ran.result as never }
+  return { ok: true, next: next as never, result: ran.result as never }
 }
 
 // ページ before と after で、ステージエントリが持つ設定の項目（holder が "outermost" の項目）の値が同じか
