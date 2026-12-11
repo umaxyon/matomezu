@@ -169,7 +169,7 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
       reason: "refused",
       detail: `${id} does not receive payloads from the plugin ${ctx.received.plugin}`,
     }
-  // 宛先がレコード・ブックのアノテーションか、ブックの外のページ・バインダなら、前置きのあと、その宛先の結果の確かめだけをする
+  // レコード・ブックのアノテーションが対象か、宛先がブックの外のページ・バインダなら、前置きのあと、その道の結果の確かめだけをする
   const alone = (at: unknown, done: (ran: Ran) => Performed<ActionId>, runOn?: unknown, given = ctx) => {
     const out = ranAlone(action, at, args, given, runOn)
     return out.ok ? done(out.ran) : out
@@ -288,7 +288,7 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
 // 前置きを通った run の結果（Done）
 type Ran = Done<ActionTarget, unknown>
 
-// アクション action を、引数を通した値 parsed で対象 subject に行う前置き（どの宛先も同じ決まり）。
+// アクション action を、引数を通した値 parsed で対象 subject に行う前置き（どの道も同じ決まり）。
 // 使えるかと認可ステップを subject で問い、引数が形に合わなければ bad-args、run を runOn（無ければ subject）に回し、断ったらその断り。断る順は、使えない・認可ステップが止める・引数が合わない・run が断る
 function ranPermitted(
   action: ActionDef,
@@ -304,7 +304,7 @@ function ranPermitted(
   return isDone(ran) ? { ok: true, ran } : ranRefused(action.id, ran)
 }
 
-// ほかのレコードを変えない宛先（レコード・ブックのアノテーションと、ブックの外のページ・バインダ）の前置き: 引数を通し、ranPermitted のあと、run が others を返したら断る
+// ほかのレコードを変えない道（レコード・ブックのアノテーションが対象か、宛先がブックの外のページ・バインダ）の前置き: 引数を通し、ranPermitted のあと、run が others を返したら断る
 function ranAlone(
   action: ActionDef,
   subject: unknown,

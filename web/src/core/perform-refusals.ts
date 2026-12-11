@@ -1,4 +1,4 @@
-// アクションの断り: perform が返す断りの形と、その作り手（どのファイルも値で読まない、perform の一番下）
+// アクションの断り: perform が返す断りの形と、断りを作る関数（perform のどのファイルも値で読まない、perform の一番下）
 
 import type { z } from "zod"
 import type { Declined } from "./def/action"

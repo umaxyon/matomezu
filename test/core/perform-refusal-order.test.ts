@@ -1,4 +1,4 @@
-// perform の断りの順: 宛先ごとの道（本道とブックの外のページ・ブックの外のバインダ・レコードのアノテーション・ブックのアノテーションの 4 つの脇道）が、
+// perform の断りの順: 道ごと（ブック・ページ・書庫が対象の道と、ほかのレコードを変えない 4 つの道: ブックの外のページ・ブックの外のバインダ・レコードのアノテーション・ブックのアノテーション）が、
 // 認可ステップの止め（denied）→ 引数の形（bad-args）→ run の断り（refused）→ ほかのレコードを変えた断り（refused）の順で返すことを、宛先ごとの表で固める
 import { expect, test } from "bun:test"
 import { z } from "zod"
@@ -18,7 +18,7 @@ const NOTE_ADD = "@matomezu/base:note-add"
 const NOTE_GOOD = { workroom: "w", anchors: ["n1"], text: "x", removeOnRead: false }
 const SILENT_WORD = "refused it without saying why"
 
-// 表の 1 行は 1 つの宛先。宛先の対象（target）ごとに、そのまま成り立つ・わけを言わずに断る・ほかのレコードも変えるの 3 つのテスト用アクションを作る
+// 表の 1 行は 1 つの道。アクションの対象（target）ごとに、そのまま成り立つ・わけを言わずに断る・ほかのレコードも変えるの 3 つのテスト用アクションを作る
 type Row = {
   name: string
   target: "book" | "page" | "library" | "annotations"
@@ -31,7 +31,7 @@ type Row = {
   deniedByScope?: true
   // 止める宛先で、引数が形に合わないときの答え（既定は denied。ブックの外のバインダは、引数が合わないと、止めるページを決められない）
   badOnDenied?: string
-  // run が others を返したときの断りの文の宛先（脇道だけ）
+  // run が others を返したときの断りの文の対象（ほかのレコードを変えない 4 つの道だけ）
   others?: string
   world: () => World
   catalog?: unknown
@@ -220,7 +220,7 @@ for (const row of rows) {
       reason: "refused",
       detail: expect.stringContaining(`${idOf(row.target, "silent")} ${SILENT_WORD}`),
     })
-    // 脇道は、run が others を返したら refused
+    // ほかのレコードを変えない 4 つの道は、run が others を返したら refused
     if (row.others)
       expect(run(row, "others", GOOD)).toMatchObject({
         ok: false,
