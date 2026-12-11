@@ -18,7 +18,7 @@ import { pageTokens, tokenDefsOf } from "../../web/src/plugins/base/book-look/lo
 import { resolveTokens } from "../../web/src/plugins/base/book-look/tokens"
 import { DRAWING, drawingPage, FLOWCHART, MARKDOWN, TREE, testBook } from "../lineup"
 import { SAMPLE_BOOKS } from "../sample-books"
-import { BUILTIN_PARTS, CORE_CATALOG, libraryWith, NAMING, pageTypeOf } from "../support"
+import { actionCtx, BUILTIN_PARTS, CORE_CATALOG, libraryWith, NAMING, pageTypeOf } from "../support"
 
 describe("機能台帳", () => {
   test("ビルトインプラグインのテーマが上書きするテーマキーは、どれもビルトインプラグインのアイテム・タイプ・プラグインが宣言している（インスタンスに無いアイテムのテーマキーの上書きは error にせず、使わないだけ）", () => {
@@ -327,13 +327,7 @@ describe("機能台帳ごとに別の世界", () => {
   const catalog = buildCoreCatalog({ ...BUILTIN_PARTS, pageTypes: [...BUILTIN_PARTS.pageTypes, NOTES] })
   const book = testBook("b1", "メモ", [])
   const ctxOf = (c: typeof catalog) => ({
-    catalog: c,
-    controlCenter: BUILTIN_CONTROL_CENTER,
-    lang: "ja" as const,
-    newId: () => "n1",
-    now: "2026-10-26T00:00:00.000Z",
-    today: "2026-10-26",
-    actor: USER,
+    ...actionCtx({ catalog: c, lang: "ja", newId: () => "n1", now: "2026-10-26T00:00:00.000Z" }),
     naming: NAMING,
   })
 
