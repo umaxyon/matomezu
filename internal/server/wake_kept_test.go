@@ -10,7 +10,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
-// 渡せる通り道の無い間に入った知らせは、常駐を起動し直しても残り、その会話の新しいプロセスが通り道を開いたら渡る（M-0450 の再現）
+// 渡せる通り道の無い間に入った知らせは、常駐を起動し直しても残り、その会話の新しいプロセスが通り道を開いたら渡る
 func TestQueuedWakeOutlivesARestart(t *testing.T) {
 	t.Parallel()
 	store := joinStore(t)

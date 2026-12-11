@@ -5,30 +5,21 @@ import { join } from "node:path"
 import { git } from "../../scripts/git-main"
 import { capUsable } from "../../scripts/mem-cap"
 import {
-  bunComplete,
-  bunFailures,
   e2eStep,
   GENERATED,
-  goFailures,
-  lintFailures,
-  playwrightFailures,
-  rebuildsFor,
   runStep,
   type Step,
-  type StepResult,
   type Steps,
   stoppedNote,
   stoppedOf,
   testAll,
-  typecheckFailures,
   UNREAD_BY_TESTS,
   unreadByTests,
   unreadFailure,
 } from "../../scripts/merge-queue"
+import type { StepResult } from "../../scripts/step-failures"
 
-// このファイルのテストの多くは一時のリポジトリで git を何十回も呼び、時間は git の立ち上がりで決まる（ふだん 1 本 0.2〜0.3 秒）。
-// 機械全体が詰まると立ち上がりが 20 倍ほど遅れ、5 秒の既定で落ちた（M-0334）。
-// 中身はこれ以上軽くできないので、このファイルだけ既定を延ばす（setDefaultTimeout はこのファイルの中だけに効く）
+// 一時リポジトリで git を繰り返し起動するテストに、このファイルの制限時間を合わせる
 setDefaultTimeout(20_000)
 
 const dirs: string[] = []
@@ -36,107 +27,6 @@ afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true })
 })
 
-test("bun test の出力から、落ちたテストとそのファイルを読む", () => {
-  const out = [
-    "bun test v1.4.4 (38afee6c8)",
-    "",
-    "test/a.test.ts:",
-    "error: expect(received).toBe(expected)",
-    "(fail) bad one [0.16ms]",
-    "",
-    "test/scripts/b.test.ts:",
-    "(fail) grp > bad two [5012.00ms]",
-    "",
-    " 1 pass",
-    " 2 fail",
-  ].join("\n")
-  expect(bunFailures(out)).toEqual([
-    { step: "unit", where: "test/a.test.ts", title: "bad one" },
-    { step: "unit", where: "test/scripts/b.test.ts", title: "grp > bad two" },
-  ])
-})
-
-test("go test -json の出力から、落ちたテストを親のテストでまとめ、ビルドの失敗はテストの名前なしで読む", () => {
-  const ev = (o: object) => JSON.stringify(o)
-  const out = [
-    ev({ Action: "run", Package: "m/internal/a", Test: "TestX" }),
-    ev({ Action: "fail", Package: "m/internal/a", Test: "TestX/sub" }),
-    ev({ Action: "fail", Package: "m/internal/a", Test: "TestX" }),
-    ev({ Action: "fail", Package: "m/internal/a" }),
-    ev({ Action: "fail", Package: "m/internal/b" }),
-    "# m/internal/b",
-  ].join("\n")
-  expect(goFailures(out)).toEqual([
-    { step: "go", where: "m/internal/a", title: "TestX" },
-    { step: "go", where: "m/internal/b", title: "" },
-  ])
-})
-
-test("playwright の json の報告から、落ちたテストをファイルと行で読む", () => {
-  const report = {
-    suites: [
-      {
-        title: "library.spec.ts",
-        file: "library.spec.ts",
-        specs: [{ title: "通る", file: "library.spec.ts", line: 10, tests: [{ status: "expected" }] }],
-        suites: [
-          {
-            title: "書庫",
-            file: "library.spec.ts",
-            specs: [{ title: "並べ替え", file: "library.spec.ts", line: 220, tests: [{ status: "unexpected" }] }],
-          },
-        ],
-      },
-    ],
-  }
-  expect(playwrightFailures(JSON.stringify(report))).toEqual([
-    { step: "e2e", where: "library.spec.ts:220", title: "書庫 > 並べ替え" },
-  ])
-  expect(playwrightFailures("")).toEqual([])
-})
-
-test("lint と typecheck の誤りは、ファイルと誤りの文で読み、行は持たない（同じ物は 1 つ）", () => {
-  const root = "/w/tree"
-  const lint = [
-    "::warning title=lint/style/useConst,file=/w/tree/scripts/a.ts,line=1,endLine=1,col=1,endColumn=4::unused",
-    "::error title=format,file=/w/tree/scripts/a.ts,line=3,endLine=3,col=2,endColumn=2::Formatter would have printed the following content:",
-    "::error title=format,file=/w/tree/scripts/a.ts,line=9,endLine=9,col=2,endColumn=2::Formatter would have printed the following content:",
-    "  × Some errors were emitted while running checks.",
-  ].join("\n")
-  expect(lintFailures(lint, root)).toEqual([
-    { step: "lint", where: "scripts/a.ts", title: "format Formatter would have printed the following content:" },
-  ])
-  const tsc = [
-    "web/src/x.ts(3,1): error TS2322: Type 'string' is not assignable to type 'number'.",
-    "web/src/x.ts(8,5): error TS2322: Type 'string' is not assignable to type 'number'.",
-    "  test/a.ts:2:7 - error TS6133: 'z' is declared but its value is never read.",
-  ].join("\n")
-  expect(typecheckFailures(tsc)).toEqual([
-    { step: "typecheck", where: "web/src/x.ts", title: "TS2322: Type 'string' is not assignable to type 'number'." },
-    { step: "typecheck", where: "test/a.ts", title: "TS6133: 'z' is declared but its value is never read." },
-  ])
-})
-
-test("変わったファイルから作り直す物を決める", () => {
-  const embeds = new Set(["internal/engine/engine.js"])
-  const none = { install: false, web: false, go: false, plugin: false }
-  expect(rebuildsFor(["docs/concept.md", "test/x.test.ts"], embeds)).toEqual(none)
-  expect(rebuildsFor(["web/src/core/stage.ts"], embeds)).toEqual({ ...none, web: true })
-  expect(rebuildsFor(["internal/engine/engine.js"], embeds)).toEqual({ ...none, go: true })
-  expect(rebuildsFor(["internal/server/hub.go"], embeds)).toEqual({ ...none, go: true })
-  expect(rebuildsFor(["bun.lock"], embeds)).toEqual({ ...none, install: true, web: true })
-  expect(rebuildsFor(["clients/claude-code/hooks/x.sh"], embeds)).toEqual({ ...none, plugin: true })
-  expect(rebuildsFor(["web/dist/index.html"], embeds)).toEqual(none)
-})
-
-test("bun test の集計と読み取った落ちが合わないか、テストの外の誤りがあれば、全部を読み取れていない", () => {
-  const one = [{ step: "unit", where: "test/b.test.ts", title: "bad" }]
-  expect(bunComplete(" 1 pass\n 1 fail\n", one)).toBe(true)
-  expect(bunComplete(" 2 fail\n 1 error\n", one)).toBe(false)
-  expect(bunComplete(" 2 fail\n", one)).toBe(false)
-})
-
-// 流すたびに数を 1 つ足し、決まった回までは落ちる偽のステップ
 function fakeStep(
   dir: string,
   failTimes: number,
@@ -278,6 +168,8 @@ test("表のファイルを、テストが流すコードが読まない", () =>
       "web/src/plugins/page-types/dir/examples.ts README.md",
       // glossary.md は用語集をエクスポートするファイルの名前
       "web/src/plugins/project-glossary/messages.ts glossary.md",
+      // 作り直す物を決める差分の、例のパス
+      "test/scripts/main-rebuild.test.ts concept.md",
       // 会話の記録の文字の形
       "test/scripts/relay-log-claude.test.ts CLAUDE.md",
       // 規約の md の名前を、コメントで指すだけ
@@ -289,7 +181,7 @@ test("表のファイルを、テストが流すコードが読まない", () =>
       "clients/claude-code/program/context.go folder",
       "clients/claude-code/program/context_test.go folder",
       "scripts/ask-log.ts folder",
-      "scripts/merge-queue.ts folder",
+      "scripts/main-rebuild.ts folder",
       "scripts/restart-subs.ts folder",
       // 入れた物の差分のパスを、事例のファイルの名前と比べるだけ（頭のコメントは AGENT.md の節を指す）
       "scripts/integration.ts AGENT.md",
