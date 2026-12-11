@@ -40,6 +40,49 @@ func TestHostMessageWakesTheAssignedAI(t *testing.T) {
 	}
 }
 
+// 断られたアクションバルクの常駐メッセージは送らない
+func TestARefusedBulkSendsNoHostMessage(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	wakes(hub, hub.OpenWakesWith("200", "", "", WakeLimits{}))
+	var project string
+	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
+		project = id
+	}
+	_, got := postPerform(t, s.URL,
+		`{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"x","lane":"Doing","assignees":["すずめ"]}}`,
+		`{"action":"@matomezu/taskboard:ticket-add","args":{"project":"no-such-project","name":"y","lane":"Doing"}}`)
+	// 1 つ目を行ったあと、2 つ目が行うときに断る
+	if !strings.Contains(got, `"reason":"refused","detail":"the project is not there"`) {
+		t.Fatalf("the bulk was not refused by the second step: %s", got)
+	}
+	if woke := wakes(hub, hub.OpenWakesWith("200", "", "", WakeLimits{})); len(woke) != 0 {
+		t.Fatalf("wakes of すずめ = %q", woke)
+	}
+}
+
+// 参加の確定した AI のいないワークルームへの常駐メッセージは、送らず、アクションバルクも断らない
+func TestHostMessageToAnEmptyWorkroomIsNotSent(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	newRoom(t, s.URL, "からす")
+	var project string
+	for id := range recordsOf(t, s.URL, "@matomezu/taskboard:project") {
+		project = id
+	}
+	if code, got := postPerform(t, s.URL, `{"action":"@matomezu/taskboard:ticket-add","args":{"project":"`+project+`","name":"x","lane":"Doing","assignees":["からす"]}}`); code != 200 || !strings.Contains(got, `"ok":true`) {
+		t.Fatalf("ticket-add = %d %s", code, got)
+	}
+	hub.mu.Lock()
+	defer hub.mu.Unlock()
+	for p, q := range hub.wakeQueue {
+		if len(q) > 0 {
+			t.Fatalf("queued for %s: %+v", p, q)
+		}
+	}
+}
+
 // ワークルームを消すと、エンジンに渡していなかったワークルーム自身のブックの行を常駐が足して行い直し、そのブックを完全に消す
 func TestRemovingAWorkroomPurgesItsBook(t *testing.T) {
 	t.Parallel()

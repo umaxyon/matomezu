@@ -59,6 +59,35 @@ func TestRallyStopsAtTheLimitUntilAUserTalks(t *testing.T) {
 	}
 }
 
+// 利用者が送り手の matomezu ペイロードが送り先の AI に届いたら、その AI が送り手か送り先の AI ラリーの数を 0 に戻す（利用者トリガートークと同じ）
+func TestUserPayloadPutsTheRallyBack(t *testing.T) {
+	t.Parallel()
+	s, hub := joinWorld(t, joinStore(t))
+	a := joinedIn(t, s.URL, "LA", "100", "SA", "ひよこ")
+	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
+	noticeOf(t, s.URL, b)
+	for i := range rallyLocalLimit {
+		if sent, _ := sendMessage(t, s.URL, a, "すずめ", "hi"); !sent.OK {
+			t.Fatalf("message %d = %+v", i+1, sent)
+		}
+	}
+	if sent, _ := sendMessage(t, s.URL, a, "すずめ", "over"); sent.OK || sent.Reason != "rally-limit" {
+		t.Fatalf("over the limit = %+v", sent)
+	}
+	user := &engine.Actor{Kind: "user"}
+	to := engine.Payload{To: engine.Destination{Workroom: "すずめ"}, Text: "clear"}
+	hub.mu.Lock()
+	envelopes, _, _, refused := hub.payloadDeliveries([]engine.Payload{to}, user, "", sendChain{byWindow: true}, time.Now())
+	if refused != nil || len(envelopes) != 1 || !hub.deliver(envelopes[0]) {
+		hub.mu.Unlock()
+		t.Fatalf("from the user = %+v %+v", envelopes, refused)
+	}
+	hub.mu.Unlock()
+	if sent, _ := sendMessage(t, s.URL, a, "すずめ", "again"); !sent.OK {
+		t.Fatalf("after the user's payload = %+v", sent)
+	}
+}
+
 // ほかのホストから届く物は、こちらの数と封筒の送り手の側の数の両方が上限を超えたときだけ止め、封筒に数を載せないホストからならこちらの数だけで決める
 func TestRallyFromAnotherHostCountsBothSides(t *testing.T) {
 	t.Parallel()
