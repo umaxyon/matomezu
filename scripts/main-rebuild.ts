@@ -22,6 +22,7 @@ import { goBuild } from "./go-build"
 import { inSlice } from "./mem-cap"
 import { type Options, run } from "./merge-queue"
 import { stampPlugin } from "./plugin-stamp"
+import { installs, rebuildsWeb } from "./rebuild-files"
 
 const MAX_STARTS = 3
 
@@ -29,19 +30,9 @@ export type Rebuilds = { install: boolean; web: boolean; go: boolean; plugin: bo
 
 // 変わったファイル（リポジトリからの相対）と、Go の実行ファイルに埋め込まれるファイルから、作り直す物を決める
 export function rebuildsFor(paths: string[], embeds: ReadonlySet<string>): Rebuilds {
-  const install = paths.some(p => p === "package.json" || p === "bun.lock")
   return {
-    install,
-    web:
-      install ||
-      paths.some(
-        p =>
-          (p.startsWith("web/") && !p.startsWith("web/dist/")) ||
-          p === "scripts/web-build.ts" ||
-          p === "scripts/fonts.ts" ||
-          p === "scripts/emoji.ts" ||
-          p.startsWith("third_party/noto-emoji/"),
-      ),
+    install: paths.some(installs),
+    web: paths.some(rebuildsWeb),
     go: paths.some(p => p.endsWith(".go") || p === "go.mod" || p === "go.sum" || embeds.has(p)),
     plugin: paths.some(p => p.startsWith("clients/claude-code/")),
   }

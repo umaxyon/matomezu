@@ -4,7 +4,7 @@
 // 追加プラグインを結ぶなら bun run dev --plugin <開発者プロジェクトのフォルダ>（変えたら起動し直すか、POST /api/plugins で入れ替える）。
 // 常駐の matomezu 保管庫フォルダは .dev-home（利用者が使っている matomezu 保管庫フォルダに触らない）。
 // HEAD が動いたら（pull・コミット・切り替え）作り直す: Go は作り直した実行ファイルが今の物と違うときだけ常駐を立て直し、package.json・bun.lock が変われば bun install、
-// 画面のビルドのスクリプトが変われば画面の watch を立て直す（scripts/dev-follow.ts）。作り直せなければ今の常駐のまま続ける。コミットする前の Go の直しは、起動し直して試す
+// 画面のビルドのスクリプトか絵文字の画像が変われば画面の watch を立て直す（scripts/dev-follow.ts）。作り直せなければ今の常駐のまま続ける。コミットする前の Go の直しは、起動し直して試す
 // 常駐を作れた HEAD を .dev-home/dev-head に書く（integration の常駐の --has が読む。scripts/integration-dev.ts）
 // メモリの枠（scripts/mem-cap.ts）: 常駐はセッションの枠の中で起こす。起動した時と 30 秒ごとに、このリポジトリの worktree で枠の外に動く
 // AI のセッションを枠へ移す（claude は SessionStart のフックで移るが、codex にはフックが無い。テスターも同じく拾う）。
