@@ -28,10 +28,10 @@ import {
   NO_DRAFT,
   NO_GROW,
   NO_HOLDER,
-  PAGE_BOOK_SETTINGS_DIALOG,
   pageContext,
   refusalMessage,
   settingValue,
+  TYPE_SETTINGS_DIALOG,
   whenPerformed,
 } from "../../../base"
 import {
@@ -283,7 +283,7 @@ const Tree = memo(function Tree({
           onDoubleClick={() => {
             if (!usingEdit) return
             select([n.id])
-            if (n.id === tree.id) openDialog(PAGE_BOOK_SETTINGS_DIALOG.id, { tab: "page", page: pageId })
+            if (n.id === tree.id) openDialog(TYPE_SETTINGS_DIALOG.id, { page: pageId })
             else if (editable) setEditing(CAPTION_EDIT)
           }}
         >
