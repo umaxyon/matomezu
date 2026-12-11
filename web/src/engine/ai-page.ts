@@ -3,7 +3,7 @@
 
 import { readablePage, restoreBooks } from "../core/book-read"
 import { rowsLibraryOf } from "../core/folders-tree"
-import { pageShownToAi } from "../core/page-for-ai"
+import { binderBackgroundShownToAi, pageShownToAi } from "../core/page-for-ai"
 import { findShape, type ItemPage, NO_ITEM, pageItemsOf, walkShapes } from "../core/placed"
 import { restoreSettings, userSetting } from "../core/settings"
 import {
@@ -84,6 +84,10 @@ export function pageForAi(of: Assembled, page: string, at: PageWhere): string {
   const drawn = drawnAt(of, body, at)
   return drawn === NO_AI_DRAWN ? shown : JSON.stringify({ ...body, drawn: drawn.all })
 }
+
+// engine.ts の matomezuAiBinderBackground の中身: AI に見せるバインダ背景のページ（core の binderBackgroundShownToAi。読めなければ null）
+export const binderBackgroundForAi = (of: Assembled, page: string): string =>
+  JSON.stringify(binderBackgroundShownToAi(of.catalog.core, JSON.parse(page)))
 
 // 背景を持つタイプのページの slide を、背景の形の名前だけにしたページ（core の pageShownToAi）
 const withoutSlide = (of: Assembled, page: string): string => {

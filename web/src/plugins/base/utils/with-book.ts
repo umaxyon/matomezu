@@ -1,6 +1,6 @@
 // 書庫の表に、ブックの値を置き直す
 
-import type { Folder, Folders, Library } from "../../../core/folders"
+import { containedRefsOf, type Folder, type Folders, type Library } from "../../../core/folders"
 import { recordsOf } from "../../../core/folders-books"
 import { sameData } from "../../../core/same"
 import type { Book } from "../../../core/schema/book"
@@ -13,7 +13,7 @@ function rowIdsUnder(folders: Folders, folder: Folder): { folders: string[]; pag
     if (r.kind !== "binder") continue
     out.folders.push(r.id)
     const binder = folders[r.id]
-    if (binder?.folderRole === "binder") out.pages.push(...binder.lineup.map(p => p.id))
+    if (binder?.folderRole === "binder") out.pages.push(...containedRefsOf(binder).map(p => p.id))
   }
   return out
 }

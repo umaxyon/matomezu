@@ -49,7 +49,7 @@ func TestReferencesSurviveStorage(t *testing.T) {
 		t.Fatalf("pages = %v", ids)
 	}
 	// AI の目次は、参照エントリに指す先の名前・タイプと見えるかを添える
-	outlined := lineupOf(outlineBook(b.Body, h.PageVersion, h.Referred, runeSize))
+	outlined := lineupOf(outlineBook(b.Body, h.PageVersion, h.Referred, runeSize, nil))
 	var row map[string]any
 	_ = json.Unmarshal(outlined[1], &row)
 	if row["title"] != "a1" || row["type"] != "@matomezu/drawing:drawing" || row["visible"] != true {
@@ -144,7 +144,7 @@ func TestAnOutlinedBinderReferenceListsItsPages(t *testing.T) {
 	if err != nil || !done.OK {
 		t.Fatalf("perform = %+v, %v", done, err)
 	}
-	outlined := lineupOf(outlineBook(hub.Book("b1").Body, hub.PageVersion, hub.Referred, runeSize))
+	outlined := lineupOf(outlineBook(hub.Book("b1").Body, hub.PageVersion, hub.Referred, runeSize, nil))
 	if len(outlined) != 2 || !strings.Contains(string(outlined[1]), `"title":"D"`) || !strings.Contains(string(outlined[1]), `"visible":true`) || !strings.Contains(string(outlined[1]), `"pages":[{"id":"q1","title":"Q"}]`) {
 		t.Fatalf("outlined = %s", outlined)
 	}
@@ -167,7 +167,7 @@ func TestAnOutlinedReferenceToTheTrashHidesItsName(t *testing.T) {
 	if err != nil || !trashed.OK {
 		t.Fatalf("trash = %+v, %v", trashed, err)
 	}
-	outlined := lineupOf(outlineBook(hub.Book("b1").Body, hub.PageVersion, hub.Referred, runeSize))
+	outlined := lineupOf(outlineBook(hub.Book("b1").Body, hub.PageVersion, hub.Referred, runeSize, nil))
 	last := string(outlined[len(outlined)-1])
 	if !strings.Contains(last, `"visible":false`) || strings.Contains(last, `"title"`) || strings.Contains(last, `"type"`) || strings.Contains(last, `"pages"`) {
 		t.Fatalf("outlined = %s", outlined)
