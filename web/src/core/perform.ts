@@ -38,7 +38,7 @@ import { skipping } from "./ids"
 import { broken, brokenPage, brokenRecord, normalized, normalizedPage, receivesFromPlugin } from "./mediator"
 import { isRecordTarget, recordSettles, settles } from "./perform-checks"
 import { backyardPageMissed, libraryRefusal, normalizedLibrary } from "./perform-library"
-import { NOT_IN_BOOK, permits } from "./perform-permit"
+import { NOT_IN_BOOK, type PermitContext, type Permitted, permits } from "./perform-permit"
 import {
   actionFault,
   badArgs,
@@ -287,6 +287,19 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
 
 // 前置きを通った run の結果（Done）
 type Ran = Done<ActionTarget, unknown>
+
+// 対象 subject に、アクション id を引数 args で行えるかを、行う前に問う（run は回さない）。
+// perform の行う前の確かめと同じ答え: 引数は同じに通し（列挙の印も）、書庫が対象なら backyardPage で名乗るページが 1 枚に決まるかも見る
+export function permitted(subject: unknown, id: string, args: unknown, ctx: PermitContext): Permitted | Refused {
+  const action: ActionDef | undefined = ctx.catalog.actions.get(id)
+  if (!action) return { ok: false, reason: "unknown" }
+  const parsed = parseArgs(action, args, ctx.catalog)
+  const unnamed =
+    parsed.success && action.target === "library" ? backyardPageMissed(action, parsed.data, subject as Library) : null
+  if (unnamed) return unnamed
+  const answer = permits(ctx, action, subject, parsed)
+  return answer.ok ? { ok: true } : answer
+}
 
 // アクション action を、引数を通した値 parsed で対象 subject に行う前置き（どの道も同じ決まり）。
 // 使えるかと認可ステップを subject で問い、引数が形に合わなければ bad-args、run を runOn（無ければ subject）に回し、断ったらその断り。断る順は、使えない・認可ステップが止める・引数が合わない・run が断る
