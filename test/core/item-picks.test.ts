@@ -60,6 +60,7 @@ test("図面は印でシェイプを選び、組み上がった並びは、印�
     "@matomezu/class-er:shape-class",
     "@matomezu/class-er:shape-table",
     ...ART_IDS,
+    "@matomezu/rating:shape-rating",
     "@matomezu/scrap:shape-scrap-box",
     "@matomezu/line:connector-line",
   ])

@@ -5,8 +5,14 @@ import { type ReactNode, type RefObject, useRef } from "react"
 import type { MessageKey } from "../../../plugin-api"
 import { useCommand, useMessages } from "../../../plugin-api/ui"
 import type { Block, Decoration } from "../../base"
-import { RichBar, type RichInputHandle, StandBar, StandBarButton, useOpenUntilPressOutside } from "../../base/ui"
-import styles from "./BoxBars.module.css"
+import {
+  RichBar,
+  type RichInputHandle,
+  StandBar,
+  StandBarButton,
+  StandBarChoice,
+  type StandBarChoiceLook,
+} from "../../base/ui"
 import { BOX_DECORATE_BLOCK, BOX_OPEN_SETTINGS, BOX_SET_BLOCK, BOX_SET_VALIGN } from "./commands"
 import { type BlockBarLook, BOX_ADD_WRITE } from "./in-place"
 import { kit } from "./kit"
@@ -31,69 +37,21 @@ const ALIGN_LOOK: Record<Align, { label: MessageKey; icon: ReactNode }> = {
   right: { label: kit.message("Right"), icon: alignIcon(w => 20 - w) },
 }
 
+// 名前を訳した見え方（StandBarChoice に渡す）
+const lookIn = <V extends string>(
+  t: (key: MessageKey) => string,
+  look: Readonly<Record<V, { label: MessageKey; icon: ReactNode }>>,
+): Record<V, StandBarChoiceLook> =>
+  Object.fromEntries(
+    Object.entries<{ label: MessageKey; icon: ReactNode }>(look).map(([v, l]) => [v, { ...l, label: t(l.label) }]),
+  ) as Record<V, StandBarChoiceLook>
+
 // バーを押しても焦点を移さない（ブロックを書いている入力Formから焦点が外れて書き終えないように）。紙へも渡さない
 const keep = (e: { preventDefault(): void; stopPropagation(): void }) => {
   e.preventDefault()
   e.stopPropagation()
 }
 const keepFocus = { onPointerDown: keep, onMouseDown: keep }
-
-// 今の値 value のアイコンを出し、押すと選べる物 options を下に開く
-function Choice<V extends string>({
-  label,
-  value,
-  options,
-  look,
-  disabled,
-  onChoose,
-}: {
-  label: string
-  value: V
-  options: readonly V[]
-  look: Record<V, { label: MessageKey; icon: ReactNode }>
-  disabled: boolean
-  onChoose(v: V): void
-}) {
-  const t = useMessages(kit)
-  const ref = useRef<HTMLDivElement>(null)
-  const [open, setOpen] = useOpenUntilPressOutside(ref)
-  return (
-    <div ref={ref} className={styles.choice}>
-      <StandBarButton
-        className={styles.opener}
-        title={label}
-        aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        disabled={disabled}
-        onClick={() => setOpen(!open)}
-      >
-        {look[value].icon}
-        <span className={styles.caret}>▾</span>
-      </StandBarButton>
-      {open && (
-        <div className={styles.menu} role="menu" aria-label={label}>
-          {options.map(v => (
-            <button
-              key={v}
-              type="button"
-              role="menuitemradio"
-              aria-checked={v === value}
-              className={styles.menuItem}
-              onClick={() => {
-                setOpen(false)
-                onChoose(v)
-              }}
-            >
-              {look[v].icon}
-              {t(look[v].label)}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
 
 // 箱 box のバー（vAlign は今の縦の位置）
 export function BoxBar({ box, vAlign }: { box: string; vAlign: VAlign }) {
@@ -106,11 +64,11 @@ export function BoxBar({ box, vAlign }: { box: string; vAlign: VAlign }) {
   return (
     <StandBar anchor={box} label={t("Change box")} {...{ [BOX_BAR_ATTR]: "" }} {...keepFocus}>
       {setVAlign.shown && (
-        <Choice
+        <StandBarChoice
           label={t("Vertical position")}
           value={vAlign}
           options={VALIGNS}
-          look={VALIGN_LOOK}
+          look={lookIn(t, VALIGN_LOOK)}
           disabled={!setVAlign.enabled}
           onChoose={v => setVAlign.run({ box, vAlign: v })}
         />
@@ -180,11 +138,11 @@ export function BlockBar({
   return (
     <StandBar anchor={block.id} label={t("Change block")} {...{ [BOX_BAR_ATTR]: "" }} {...keepFocus}>
       {decorate.enabled && <RichBar target={target} plate={false} />}
-      <Choice
+      <StandBarChoice
         label={t("Horizontal align")}
         value={block.align}
         options={ALIGNS}
-        look={ALIGN_LOOK}
+        look={lookIn(t, ALIGN_LOOK)}
         disabled={!onLook && !set.enabled}
         onChoose={v => change({ align: v })}
       />
