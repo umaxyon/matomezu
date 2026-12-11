@@ -28,6 +28,7 @@ import { duplicatesPages, PAGE_DUPLICATE, UNRENEWABLE_SHAPE } from "./page-dupli
 import { PAGE_REMOVE } from "./page-remove"
 import { PAGE_UPDATE } from "./page-update"
 import { REFERENCE_REMOVE } from "./references"
+import { pageStays } from "./stays"
 
 declare module "../../../core/catalog" {
   interface PageTypeExtras {
@@ -290,6 +291,11 @@ export const PAGE_DELETE = kit.defineCommand({
   run: (_ctx, a, { page }: { page: string }) => a.openDialog(PAGE_DELETE_DIALOG.id, { page }),
   permissionScope: { page: "page" },
   when: ctx => showsPageDelete(ctx.book, ctx.outsideBinder),
+  accepts: (ctx, args) => {
+    const lineup = lineupIn(ctx)
+    const found = args && lineup !== NO_LINEUP ? findPage(lineup, args.page) : NO_PAGE
+    return found !== NO_PAGE && !pageStays(ctx.catalog, found.page.type)
+  },
 })
 
 // バインダ binder の設定のダイアログを開く
