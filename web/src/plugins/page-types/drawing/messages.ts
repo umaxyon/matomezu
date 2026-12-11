@@ -32,4 +32,17 @@ export const DRAWING_MESSAGES = defineMessages({
   Drawing: { en: "Drawing", ja: "図面" },
   "Drawing settings…": { en: "Drawing settings…", ja: "図面設定…" },
   "Lines row": { en: "Lines", ja: "線" },
+  "How classes relate": { en: "How classes relate", ja: "クラスの関係" },
+  "To show the classes of a program, what each holds and does, and how they relate": {
+    en: "To show the classes of a program, what each holds and does, and how they relate",
+    ja: "プログラムのクラスと、それぞれが持つ物・する事、クラスどうしの関係を見せるとき",
+  },
+  "1  places  *": { en: "1  places  *", ja: "1  注文する  *" },
+  "1  has  1..*": { en: "1  has  1..*", ja: "1  持つ  1..*" },
+  "pays with": { en: "pays with", ja: "支払う" },
+  "How tables link by keys": { en: "How tables link by keys", ja: "テーブルとキーのつながり" },
+  "To show the tables of a database, their columns and keys, and which tables point at which": {
+    en: "To show the tables of a database, their columns and keys, and which tables point at which",
+    ja: "データベースのテーブルと、その列とキー、どのテーブルがどれを指すかを見せるとき",
+  },
 })
