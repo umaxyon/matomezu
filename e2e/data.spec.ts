@@ -225,6 +225,29 @@ test("見た目を棒にすると横軸と値が既定で選ばれ、棒グラ�
   expect(first.width).toBeGreaterThan(first.height)
 })
 
+test("見た目をレーダーにすると、行 1 つが軸 1 本になり、値の列ごとに多角形を描く。頂点にポインタを乗せると、その軸の全部の値の吹き出しが出る", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const data = await addData(page)
+  const dialog = await fillMonths(page, data)
+  await dialog.getByLabel("見た目").selectOption("radar")
+  await expect(dialog.getByLabel("ラベル")).toHaveValue("0")
+  await dialog.getByRole("checkbox", { name: "目標" }).check()
+  await dialog.getByRole("button", { name: "確定" }).click()
+  await expect(dialog).toBeHidden()
+  const chart = data.getByRole("img", { name: "レーダーチャート" })
+  await expect(chart.locator("[data-area]")).toHaveCount(2)
+  await expect(chart.locator("[data-categories] text")).toHaveText(["1月", "2月", "3月"])
+  await expect(chart.locator("[data-legend] text")).toHaveText(["売上", "目標"])
+  // 後に描く系列の頂点（小さな図では先の系列の頂点に重なる）
+  await chart.locator("[data-area]").nth(1).locator("[data-vertex]").nth(1).hover()
+  const tip = data.getByRole("tooltip")
+  await expect(tip).toContainText("2月")
+  await expect(tip).toContainText("30")
+  await expect(tip).toContainText("20")
+})
+
 test("データセットの列を消したり文字の列にしたりすると、チャートはその列の値の軸を外して描き、ダイアログでは値が無ければ確定を押せない", async ({
   page,
 }) => {

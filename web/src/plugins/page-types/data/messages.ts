@@ -33,6 +33,7 @@ export const DATA_MESSAGES = defineMessages({
   "Line chart": { en: "Line chart", ja: "折れ線グラフ" },
   "Pie chart": { en: "Pie chart", ja: "円グラフ" },
   "Scatter chart": { en: "Scatter chart", ja: "散布図" },
+  "Radar chart": { en: "Radar chart", ja: "レーダーチャート" },
   "Number cards": { en: "Number cards", ja: "数字のカード" },
   "Row {n}": { en: "Row {n}", ja: "{n} 行目" },
   Items: { en: "Items", ja: "項目" },
@@ -82,6 +83,10 @@ export const DATA_MESSAGES = defineMessages({
   "Choose the axes": { en: "Choose the axes", ja: "軸を選んでください" },
   "Pie cannot show negative values": { en: "Pie cannot show negative values", ja: "負の値は円にできません" },
   "All values are 0": { en: "All values are 0", ja: "値がどれも 0 です" },
+  "A radar chart needs a table of 3 to 6 rows": {
+    en: "A radar chart needs a table of 3 to 6 rows",
+    ja: "レーダーチャートは 3〜6 行の表で描けます",
+  },
   Cancel: { en: "Cancel", ja: "キャンセル" },
   OK: { en: "OK", ja: "確定" },
   "Data cells": { en: "Data cells", ja: "データのセル" },
