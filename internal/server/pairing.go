@@ -92,10 +92,6 @@ type HostPairing struct {
 	Reason   string `json:"reason,omitempty"` // refused の理由（peer.PairingRefusal）
 }
 
-// --- 記録を読む・役のアクションを行う ---
-
-// --- 変わりに応じる ---
-
 // --- B: ペアリングの頼みの口 ---
 
 func refusePairing(w http.ResponseWriter, status int, reason string) {

@@ -1,5 +1,5 @@
 // 作業のレコードへの半券（ウィジェット work-record-stub）: ステージの下の行のブックの名前の枠の中、名前の後ろに、開いているワーカーブックの作業のレコードへの半券を出す。
-// 乗せると行き先の札（「チケット「M-0106」へ」）を出し、押すとその種類のレコードの開き方で開く。出す・出さないは作業のレコードへのリンク（useWorkRecordLink）と同じ
+// 乗せると行き先の札（「チケット「P-0106」へ」）を出し、押すとその種類のレコードの開き方で開く。出す・出さないは作業のレコードへのリンク（useWorkRecordLink）と同じ
 import { NO_BOOK } from "../../../store/commands/def"
 import { defineWidget } from "../../../ui/layout"
 import { useBook } from "../../../ui/view-hooks"
