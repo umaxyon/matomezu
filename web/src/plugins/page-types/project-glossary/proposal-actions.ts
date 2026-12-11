@@ -3,6 +3,7 @@
 // 最後の語が決まった書き込みで、レコードを消し、出したワークルームの AI に全部の結果を 1 通で知らせる（ワークルームが無いか、AI が居なければ送らない）。
 // 出すたびに用語提案郵便を 1 通足し、レコードを消す書き込みで、その郵便の様子を決まった・取り下げにする（mailEnded）。
 // 採用は提案を消し、元に戻しても提案は戻らないので、画面の履歴に入れない
+
 import { z } from "zod"
 import {
   type ActionContext,
@@ -11,18 +12,11 @@ import {
   idRef,
   NO_RECORD,
   NO_WORKROOM,
+  parsedRecord,
+  REMOVED,
   workroomOfActor,
 } from "../../../plugin-api"
-import {
-  MAIL,
-  MAIL_SENDER_SUBJECTS,
-  type Mail,
-  mailAdded,
-  mailNumbered,
-  parsedRecord,
-  WORKROOM,
-  workroomIn,
-} from "../../base"
+import { MAIL, MAIL_SENDER_SUBJECTS, type Mail, mailAdded, mailNumbered, WORKROOM, workroomIn } from "../../base"
 import { bannedOf, glossaryIn, MEANING_FORM, termsOf } from "./glossary"
 import { kit } from "./kit"
 import { plainWord } from "./match"
@@ -330,7 +324,7 @@ export const TERM_ADOPT = kit.defineAction({
         pages: { ...library.pages, [glossary.page.id]: written.page as (typeof library.pages)[string] },
       },
       others: [
-        { subject: TERM_PROPOSAL.id, id: next.id, record: done ? ("removed" as const) : next },
+        { subject: TERM_PROPOSAL.id, id: next.id, record: done ? REMOVED : next },
         ...(done ? mailEnded(ctx, next) : []),
       ],
       ...(done ? { payloads: resultsTo(ctx.record?.(WORKROOM_SUBJECT, next.workroom), next) } : {}),
@@ -367,7 +361,7 @@ export const TERM_ADOPT_ALL = kit.defineAction({
         folders: library.folders,
         pages: { ...library.pages, [glossary.page.id]: written.page as (typeof library.pages)[string] },
       },
-      others: [{ subject: TERM_PROPOSAL.id, id: proposal.id, record: "removed" as const }, ...mailEnded(ctx, proposal)],
+      others: [{ subject: TERM_PROPOSAL.id, id: proposal.id, record: REMOVED }, ...mailEnded(ctx, proposal)],
       payloads: resultsTo(ctx.record?.(WORKROOM_SUBJECT, proposal.workroom), { ...proposal, items }),
       result: {},
     }
@@ -384,12 +378,12 @@ export const TERM_DECLINE = kit.defineAction({
   writes: [MAIL.id],
   args: z.strictObject({ item: ITEM, reason: TEXT }),
   run: (now, args, ctx) => {
-    if (now === "none" || !waitingItemIn(now, args.item)) return GONE(args.item)
+    if (now === NO_RECORD || !waitingItemIn(now, args.item)) return GONE(args.item)
     if (consulting(now)) return CONSULTING
     const { next, done } = settled(now, args.item, { state: "declined", reason: args.reason })
     if (!done) return { next, result: {} }
     return {
-      next: "removed" as const,
+      next: REMOVED,
       others: mailEnded(ctx, next),
       payloads: resultsTo(ctx.record?.(WORKROOM_SUBJECT, now.workroom), next),
       result: {},
@@ -406,7 +400,7 @@ export const TERM_WITHDRAW = kit.defineAction({
   writes: [MAIL.id],
   args: z.strictObject({ items: z.array(ITEM).min(1).optional() }),
   run: (now, args, ctx): WithdrawDone | Declined => {
-    if (now === "none") return { declined: "name the proposal with on.record" }
+    if (now === NO_RECORD) return { declined: "name the proposal with on.record" }
     if (workroomOfActor(ctx.actor) !== now.workroom)
       return { declined: "only the workroom that proposed the terms takes them back" }
     if (now.items.some(i => i.consults))
@@ -419,14 +413,14 @@ export const TERM_WITHDRAW = kit.defineAction({
     const next: TermProposal = { ...now, items: now.items.filter(i => !taken.has(i.id)) }
     if (next.items.some(waiting)) return { next, result: {} }
     return {
-      next: "removed",
+      next: REMOVED,
       others: mailEnded(ctx, next),
       result: next.items.length > 0 ? { results: outcomeLines(next) } : {},
     }
   },
 })
 type WithdrawDone = {
-  next: TermProposal | "removed"
+  next: TermProposal | typeof REMOVED
   others?: ReturnType<typeof mailEnded>
   result: { results?: string }
 }

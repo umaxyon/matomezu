@@ -1,9 +1,9 @@
 // ストーリーのアクション。足す・直す・閉じる・開け直す・消す・矢印を足す・外すは AI も行える。
 // 閉じたプロジェクトにストーリーを足せないのは、認可ステップ closed-project が守る。
 // ストーリーの地図の位置（格子の目）は同じプロジェクトのストーリーと重ねず、足すときに位置が無ければ空いた目に置く（位置の計算は AI に任せない）
+
 import { z as zod } from "zod"
-import { idInText, idRef, NO_RECORD } from "../../../plugin-api"
-import { parsedRecord } from "../../base"
+import { idInText, idRef, NO_RECORD, parsedRecord, REMOVED } from "../../../plugin-api"
 import { byOf, readsBy } from "../by"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
@@ -214,7 +214,7 @@ export const STORY_REMOVE = kit.defineAction({
       s => s.id !== now.id && s.links.includes(now.id),
     )
     return {
-      next: "removed",
+      next: REMOVED,
       result: {},
       others: pointing.map(s => ({
         id: s.id,

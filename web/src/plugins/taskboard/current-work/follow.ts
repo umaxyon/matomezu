@@ -1,7 +1,6 @@
 // カレントワークのフォローステップ: チケットとプロジェクトが変わったら、それを指すカレントワークを同じトランザクションで直す
 // （どのアクションがチケットやプロジェクトを変えても、同じ決まりで直す）
-import { type FollowStepDef, NO_RECORD } from "../../../plugin-api"
-import { parsedRecord } from "../../base"
+import { type FollowStepDef, NO_RECORD, parsedRecord, REMOVED } from "../../../plugin-api"
 import { PROJECT, type Project } from "../project"
 import { TICKET, type Ticket } from "../ticket/ticket"
 import {
@@ -24,13 +23,13 @@ export const FOLLOW_TICKETS: FollowStepDef<typeof TICKET.id> = {
   writes: [CURRENT_WORK.id],
   reads: change => {
     if (lockOnly(change.before, change.after)) return []
-    const ticket = change.after === "removed" ? change.before : change.after
+    const ticket = change.after === REMOVED ? change.before : change.after
     if (mayLeave(change.before, change.after)) return [READS_CURRENT_WORK, READS_ASSIGNED_TICKETS, READS_PROJECTS]
     return [READS_CURRENT_WORK, ...(ticket === NO_RECORD ? [] : [{ subject: PROJECT.id, id: ticket.project }])]
   },
   follow: (change, ctx) => {
     if (lockOnly(change.before, change.after)) return {}
-    const ticket = change.after === "removed" ? change.before : change.after
+    const ticket = change.after === REMOVED ? change.before : change.after
     const project = ticket === NO_RECORD ? NO_RECORD : parsedRecord(PROJECT, ctx.records[PROJECT.id]?.[ticket.project])
     return {
       records: currentWorkChanges(
@@ -60,7 +59,7 @@ export const FOLLOW_PROJECT_LANES: FollowStepDef<typeof PROJECT.id> = {
       : [],
   follow: (change, ctx) => {
     const { before, after } = change
-    if (before === NO_RECORD || after === "removed" || !lanesChanged(before, after)) return {}
+    if (before === NO_RECORD || after === REMOVED || !lanesChanged(before, after)) return {}
     const tickets = Object.values(ctx.records[TICKET.id] ?? {}).flatMap(r => {
       const t = parsedRecord(TICKET, r)
       return t !== NO_RECORD && t.project === change.id ? [t] : []
@@ -69,20 +68,20 @@ export const FOLLOW_PROJECT_LANES: FollowStepDef<typeof PROJECT.id> = {
   },
 }
 
-const lanesChanged = (before: Project | typeof NO_RECORD, after: Project | "removed"): boolean =>
-  before !== NO_RECORD && after !== "removed" && JSON.stringify(before.lanes) !== JSON.stringify(after.lanes)
+const lanesChanged = (before: Project | typeof NO_RECORD, after: Project | typeof REMOVED): boolean =>
+  before !== NO_RECORD && after !== REMOVED && JSON.stringify(before.lanes) !== JSON.stringify(after.lanes)
 
 // チケットの変わりが、ロックの掛け外しだけか
-function lockOnly(before: Ticket | typeof NO_RECORD, after: Ticket | "removed"): boolean {
-  if (before === NO_RECORD || after === "removed") return false
+function lockOnly(before: Ticket | typeof NO_RECORD, after: Ticket | typeof REMOVED): boolean {
+  if (before === NO_RECORD || after === REMOVED) return false
   const { locked: _b, ...was } = before
   const { locked: _a, ...now } = after
   return JSON.stringify(was) === JSON.stringify(now)
 }
 
 // チケットの変わりで、それを指すカレントワークのカレントチケットでなくなり得るか（消した・レーンが変わった・担当から外れた）
-function mayLeave(before: Ticket | typeof NO_RECORD, after: Ticket | "removed"): boolean {
+function mayLeave(before: Ticket | typeof NO_RECORD, after: Ticket | typeof REMOVED): boolean {
   if (before === NO_RECORD) return false
-  if (after === "removed") return true
+  if (after === REMOVED) return true
   return before.lane !== after.lane || before.assignees.some(w => !after.assignees.includes(w))
 }

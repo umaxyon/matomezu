@@ -9,7 +9,7 @@ import type { BackyardFollow, FollowedChange, FollowStepDef } from "../../../cor
 import { problem } from "../../../core/errors"
 import type { RecordReader } from "../../../core/record-source"
 import { readerOf, sourceOf } from "../../../core/record-source"
-import { NO_RECORD } from "../../../core/records"
+import { NO_RECORD, REMOVED } from "../../../core/records"
 import { TICKETS_HISTORY } from "../library/backyards"
 import { narrowed, workRecordNameOf } from "./activity"
 import { WORKROOM } from "./workroom"
@@ -32,7 +32,7 @@ declare module "../../../core/catalog" {
 
 // 変わり change のレコードのワーカーブックを、完全に消す（レコードが消えたとき）
 const purgedOn = (change: FollowedChange) =>
-  change.after === "removed"
+  change.after === REMOVED
     ? {
         backyard: [
           { backyard: TICKETS_HISTORY.id, key: { subject: change.subject, id: change.id }, does: "purge" as const },
@@ -60,7 +60,7 @@ export const FOLLOW_WORKROOM_BOOK: FollowStepDef<typeof WORKROOM.id> = {
   writes: [],
   backyards: [TICKETS_HISTORY.id],
   follow: (change, ctx) => {
-    if (change.after === "removed") return purgedOn(change as FollowedChange)
+    if (change.after === REMOVED) return purgedOn(change as FollowedChange)
     const key = { subject: WORKROOM.id, id: change.id }
     const backyard: BackyardFollow[] = []
     const book = withWorkroomPages({ id: ctx.newId(), title: change.after.name, lineup: [] }, ctx)
@@ -141,13 +141,13 @@ export const FOLLOW_WORK_ENDED: FollowStepDef = {
   writes: [],
   backyards: [TICKETS_HISTORY.id],
   reads: (change, catalog) =>
-    change.after === "removed"
+    change.after === REMOVED
       ? []
       : ((catalog.subjects.get(change.subject)?.workClosedReads ?? []).map(
           (subject): AnyRecordRead => ({ subject, where: [] }),
         ) as readonly RecordRead[]),
   follow: (change, ctx) => {
-    if (change.after === "removed") return purgedOn(change)
+    if (change.after === REMOVED) return purgedOn(change)
     const kinds = ctx.catalog.subjects.get(change.subject)?.workClosedReads ?? []
     const read = readerOf(ctx.catalog, sourceOf(ctx.records), kinds)
     const ended = workEnded(ctx.catalog, read, change.subject, change.before, change.after)

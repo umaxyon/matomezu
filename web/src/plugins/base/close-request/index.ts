@@ -14,7 +14,7 @@ import { sameWorkKey, type WorkKey } from "../../../core/folders"
 import { idInText } from "../../../core/id-in-text"
 import type { RecordReader } from "../../../core/record-source"
 import { readerOf, sourceOf } from "../../../core/record-source"
-import { NO_RECORD } from "../../../core/records"
+import { NO_RECORD, REMOVED } from "../../../core/records"
 import { kit } from "../kit"
 import { recordPlaceKinds, SENT_BODY_MAX } from "../mail/mail"
 import { MAIL, mailAdded, mailNumbered, readsMailSender } from "../mail/subject"
@@ -148,7 +148,7 @@ export const CLOSE_REQUEST_OPEN = kit.defineAction({
     body: z.string().max(SENT_BODY_MAX).optional(),
   }),
   run: (now, args, ctx) => {
-    if (now !== "none") return { declined: "this opens a new close request: leave on out" }
+    if (now !== NO_RECORD) return { declined: "this opens a new close request: leave on out" }
     const roomId = workroomOfActor(ctx.actor)
     if (roomId === NO_WORKROOM)
       return { declined: "you are not in a workroom: only an AI in a workroom asks to close its work" }
@@ -193,7 +193,7 @@ export const CLOSE_REQUEST_OPEN = kit.defineAction({
       next,
       others: [
         { subject: MAIL.id, id: mail.next.id, record: mail.next },
-        ...gone.map(r => ({ subject: CLOSE_REQUEST.id, id: r.id, record: "removed" as const })),
+        ...gone.map(r => ({ subject: CLOSE_REQUEST.id, id: r.id, record: REMOVED })),
       ],
       result: { request: id },
     }
@@ -208,7 +208,7 @@ export const CLOSE_REQUEST_WITHDRAW = kit.defineAction({
   target: CLOSE_REQUEST.id,
   args: z.strictObject({}),
   run: (now, _args, ctx) => {
-    if (now === "none") return { declined: "name the close request to withdraw with on.record" }
+    if (now === NO_RECORD) return { declined: "name the close request to withdraw with on.record" }
     if (workroomOfActor(ctx.actor) !== now.workroom) return { declined: "only the AI that asked can withdraw it" }
     if (now.state !== "asking") return { declined: `the close request is already ${now.state}` }
     return { next: { ...now, state: "withdrawn" as const, settledAt: ctx.now }, result: {} }

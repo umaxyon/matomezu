@@ -12,9 +12,11 @@
 import { z } from "zod"
 import {
   type ActionContext,
+  NO_RECORD,
   PAIRED_HOST_LISTED,
   PAIRED_HOST_RECEIVER_PAYLOADS,
   PAIRED_HOST_REQUESTS,
+  REMOVED,
 } from "../../plugin-api"
 import { ASSET_ID } from "../base"
 import { kit } from "./kit"
@@ -110,7 +112,7 @@ export const PAIRING_REQUEST_ADD = kit.defineAction({
     code: z.string().regex(/^[0-9]{6}$/),
   }),
   run: (now, args, ctx) => {
-    if (now !== "none") return { declined: "this puts a new pairing request: leave on out" }
+    if (now !== NO_RECORD) return { declined: "this puts a new pairing request: leave on out" }
     if (hasHost(ctx, PAIRING_REQUEST.id, args.hostId)) return { declined: "a request from that host is waiting" }
     const id = ctx.newId()
     return { next: { id, ...args, requestedAt: ctx.now }, result: { request: id } }
@@ -129,7 +131,7 @@ export const PAIRING_ACCEPT = kit.defineAction({
   reads: () => [readsPaired([])],
   args: z.strictObject({}),
   run: (now, _args, ctx) => {
-    if (now === "none") return { declined: "name the pairing request to accept with on.record" }
+    if (now === NO_RECORD) return { declined: "name the pairing request to accept with on.record" }
     if (hasHost(ctx, PAIRED_HOST.id, now.hostId)) return { declined: "that host is paired already" }
     const id = ctx.newId()
     const host: PairedHost = {
@@ -146,7 +148,7 @@ export const PAIRING_ACCEPT = kit.defineAction({
       receiverPayloads: "not-accepted",
     }
     return {
-      next: "removed",
+      next: REMOVED,
       others: [{ subject: PAIRED_HOST.id, id, record: host }],
       result: { pairedHost: id },
     }
@@ -163,9 +165,9 @@ export const PAIRING_DECLINE = kit.defineAction({
   runsBetweenHosts: "remove-pairing-request",
   args: z.strictObject({}),
   run: now =>
-    now === "none"
+    now === NO_RECORD
       ? { declined: "name the pairing request to decline with on.record" }
-      : { next: "removed", result: {} },
+      : { next: REMOVED, result: {} },
 })
 
 export const PAIRED_HOST_ADD = kit.defineAction({
@@ -179,7 +181,7 @@ export const PAIRED_HOST_ADD = kit.defineAction({
   reads: args => [readsPaired([{ key: "hostId", eq: args.hostId }])],
   args: z.strictObject({ hostId: HOST_ID, name: NAME, userName: NAME, addr: ADDR }),
   run: (now, args, ctx) => {
-    if (now !== "none") return { declined: "this puts a new paired host: leave on out" }
+    if (now !== NO_RECORD) return { declined: "this puts a new paired host: leave on out" }
     if (hasHost(ctx, PAIRED_HOST.id, args.hostId)) return { declined: "that host is paired already" }
     const id = ctx.newId()
     return {
@@ -208,7 +210,7 @@ export const PAIRED_HOST_REMOVE = kit.defineAction({
   runsBetweenHosts: "remove-paired-host",
   args: z.strictObject({}),
   run: now =>
-    now === "none" ? { declined: "name the paired host to unpair with on.record" } : { next: "removed", result: {} },
+    now === NO_RECORD ? { declined: "name the paired host to unpair with on.record" } : { next: REMOVED, result: {} },
 })
 
 export const PAIRED_HOST_CONNECTED_MARK = kit.defineAction({
@@ -221,7 +223,7 @@ export const PAIRED_HOST_CONNECTED_MARK = kit.defineAction({
   runsBetweenHosts: "mark-paired-host-connected",
   args: z.strictObject({ name: NAME.optional(), userName: NAME.optional(), avatar: AVATAR.optional() }),
   run: (now, args, ctx) => {
-    if (now === "none") return { declined: "name the paired host that is connected with on.record" }
+    if (now === NO_RECORD) return { declined: "name the paired host that is connected with on.record" }
     const { avatar: _, ...rest } = now
     const avatar = args.avatar ?? now.avatar ?? ""
     return {
@@ -248,7 +250,7 @@ export const PAIRED_HOST_REQUESTS_SET = kit.defineAction({
   target: PAIRED_HOST.id,
   userOnly: true,
   args: z.strictObject({ requests: REQUESTS }),
-  run: (now, args) => (now === "none" ? NO_HOST : { next: { ...now, requests: args.requests }, result: {} }),
+  run: (now, args) => (now === NO_RECORD ? NO_HOST : { next: { ...now, requests: args.requests }, result: {} }),
 })
 
 export const PAIRED_HOST_LISTED_SET = kit.defineAction({
@@ -259,7 +261,7 @@ export const PAIRED_HOST_LISTED_SET = kit.defineAction({
   target: PAIRED_HOST.id,
   userOnly: true,
   args: z.strictObject({ listed: LISTED }),
-  run: (now, args) => (now === "none" ? NO_HOST : { next: { ...now, listed: args.listed }, result: {} }),
+  run: (now, args) => (now === NO_RECORD ? NO_HOST : { next: { ...now, listed: args.listed }, result: {} }),
 })
 
 export const PAIRED_HOST_RECEIVER_PAYLOADS_SET = kit.defineAction({
@@ -271,7 +273,7 @@ export const PAIRED_HOST_RECEIVER_PAYLOADS_SET = kit.defineAction({
   userOnly: true,
   args: z.strictObject({ receiverPayloads: RECEIVER_PAYLOADS }),
   run: (now, args) =>
-    now === "none" ? NO_HOST : { next: { ...now, receiverPayloads: args.receiverPayloads }, result: {} },
+    now === NO_RECORD ? NO_HOST : { next: { ...now, receiverPayloads: args.receiverPayloads }, result: {} },
 })
 
 export const PAIRED_HOST_RALLY_LIMIT_SET = kit.defineAction({
@@ -282,5 +284,5 @@ export const PAIRED_HOST_RALLY_LIMIT_SET = kit.defineAction({
   target: PAIRED_HOST.id,
   userOnly: true,
   args: z.strictObject({ rallyLimit: RALLY_LIMIT }),
-  run: (now, args) => (now === "none" ? NO_HOST : { next: { ...now, rallyLimit: args.rallyLimit }, result: {} }),
+  run: (now, args) => (now === NO_RECORD ? NO_HOST : { next: { ...now, rallyLimit: args.rallyLimit }, result: {} }),
 })

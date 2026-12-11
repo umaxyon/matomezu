@@ -9,6 +9,7 @@ import type { PermissionInput } from "../../../core/def/permission"
 import { backyardBookOf } from "../../../core/entries"
 import type { Folders } from "../../../core/folders"
 import { translate } from "../../../core/i18n/i18n"
+import { REMOVED } from "../../../core/records"
 import { kit } from "../kit"
 import { MY_WORKDESK } from "../library/system-folders"
 import { ADMIN_MARK, ADMIN_MARK_ID, isAdminActorIn } from "./admin-mark"
@@ -38,7 +39,7 @@ export const FOLLOW_ADMIN_BOOK: FollowStepDef<typeof ADMIN_MARK.id> = {
   backyards: [ADMIN_BOOK.id],
   follow: (change, ctx) => {
     const key = ADMIN_BOOK_KEY
-    if (change.after === "removed") return { backyard: [{ backyard: ADMIN_BOOK.id, key, does: "purge" }] }
+    if (change.after === REMOVED) return { backyard: [{ backyard: ADMIN_BOOK.id, key, does: "purge" }] }
     const title = translate(ctx.catalog.messages, ctx.naming.lang, kit.message("Administrator"))
     const book = withBackyardPages({ id: ctx.newId(), title, lineup: [] }, ADMIN_BOOK.id, ctx)
     if ("declined" in book || pagesOf(book).length === 0) return {}
@@ -52,7 +53,7 @@ export const NOTIFY_ADMIN_CHANGE: FollowStepDef<typeof ADMIN_MARK.id> = {
   watches: ADMIN_MARK.id,
   writes: [],
   follow: change => {
-    if (change.after === "removed" || change.after.by !== "user") return {}
+    if (change.after === REMOVED || change.after.by !== "user") return {}
     const before = change.before === "none" ? "none" : change.before.workroom
     const after = change.after.workroom
     if (before === after) return {}

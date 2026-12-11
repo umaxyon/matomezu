@@ -3,7 +3,7 @@
 // 消えたらそのブックを完全に消し、名前が変わったらブックの名前を直す（ブックの名前はプロジェクトの名前の写し）。
 // チケットのリリースノートが未記入になったら（ticket-complete で完了した）、管理者のワークルームに常駐メッセージで知らせる
 import type { BackyardFollow, FollowStepDef } from "../../../plugin-api"
-import { NO_RECORD, NO_WORKROOM, pagesOf } from "../../../plugin-api"
+import { NO_RECORD, NO_WORKROOM, pagesOf, REMOVED } from "../../../plugin-api"
 import { adminWorkroom, READS_ADMIN, recordIn, withBackyardPages } from "../../base"
 import { ticketText } from "../current-work/work"
 import { PROJECT } from "../project"
@@ -16,7 +16,7 @@ export const FOLLOW_PROJECT_INFO: FollowStepDef<typeof PROJECT.id> = {
   backyards: [PROJECT_INFO.id],
   follow: (change, ctx) => {
     const key = { subject: PROJECT.id, id: change.id }
-    if (change.after === "removed") return { backyard: [{ backyard: PROJECT_INFO.id, key, does: "purge" }] }
+    if (change.after === REMOVED) return { backyard: [{ backyard: PROJECT_INFO.id, key, does: "purge" }] }
     const backyard: BackyardFollow[] = []
     const book = withBackyardPages({ id: ctx.newId(), title: change.after.name, lineup: [] }, PROJECT_INFO.id, ctx)
     if (!("declined" in book) && pagesOf(book).length > 0)
@@ -30,10 +30,10 @@ export const FOLLOW_PROJECT_INFO: FollowStepDef<typeof PROJECT.id> = {
 export const NOTICE_RELEASE_NOTE: FollowStepDef<typeof TICKET.id> = {
   watches: TICKET.id,
   writes: [],
-  reads: change => (change.after === "removed" ? [] : [READS_ADMIN, { subject: PROJECT.id, id: change.after.project }]),
+  reads: change => (change.after === REMOVED ? [] : [READS_ADMIN, { subject: PROJECT.id, id: change.after.project }]),
   follow: (change, ctx) => {
     const { before, after } = change
-    if (after === "removed" || after.releaseNote?.state !== "pending") return {}
+    if (after === REMOVED || after.releaseNote?.state !== "pending") return {}
     if (before !== NO_RECORD && before.releaseNote !== undefined) return {}
     const admin = adminWorkroom(ctx)
     if (admin === NO_WORKROOM) return {}

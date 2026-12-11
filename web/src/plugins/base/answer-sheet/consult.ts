@@ -2,12 +2,14 @@
 // （AI が付けた物は相談にしない。同じ伝言を送り直したら、まだ答えていない相談なら写しを替えて「読んでいない」に戻し、答えた後なら新しい相談を足す）（送ったアノテーションを見るフォローステップ）。
 // 相談の伝言・マークが待たなくなったら（待たなくなったアノテーションを見るフォローステップ）: 読まれたなら「読んだ」にし、問うた AI が読んだのなら答え方を知らせる。
 // 利用者が、AI が読む前に消した（送り先を変えたのも）なら、その相談を外す（読んだ後に消えても変えない。問うた AI が読まずに消したなら「読んだ」にする。答えていない相談のマークを問うた AI が消すのは、認可ステップ consult-mark が断る）。答えるのは answer-sheet-consult-answer、利用者がやめるのは answer-sheet-consult-stop（index.ts）
+
 import { z } from "zod"
 import { isAI, isUser, workroomOfActor } from "../../../core/actor"
 import type { RecordRead } from "../../../core/def/action"
 import type { AnnotatedOn, AwaitingEndedFollowStepDef, SentFollowStepDef } from "../../../core/def/follow-step"
 import { idInText } from "../../../core/id-in-text"
 import { recipientOf } from "../../../core/mediator"
+import { REMOVED } from "../../../core/records"
 import { MARK } from "../mark"
 import { NOTE } from "../note"
 import { ANSWER_SHEET, type AnswerSheet, consultStage, type SheetConsult, sheetAwaits } from "./sheet"
@@ -95,7 +97,7 @@ export const FOLLOW_CONSULT_SEEN: AwaitingEndedFollowStepDef = {
     const note = change.before.id
     // 問うた AI が読まずに消した（答えたい物を消す変え方も。マークの消しは consult-mark が断る）なら、読んだのと同じに扱う
     const byAsker = isAI(change.by) && workroomOfActor(change.by) === change.workroom
-    const read = byAsker || (change.after !== "removed" && recipientOf(ctx.catalog, change.after) === change.workroom)
+    const read = byAsker || (change.after !== REMOVED && recipientOf(ctx.catalog, change.after) === change.workroom)
     const changed = sheets.flatMap(s => {
       if (!sheetAwaits(s) || s.workroom !== change.workroom) return []
       const consults = s.consults ?? []

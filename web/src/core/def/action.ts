@@ -22,7 +22,7 @@ import type { Books } from "../library"
 import type { WaitLongRole } from "../participant"
 import type { ItemPage } from "../placed"
 import type { Condition, ConditionOf, KeyValuesOf } from "../record-keys"
-import type { Records } from "../records"
+import type { NO_RECORD, REMOVED, Records } from "../records"
 import type { Book, StageLineup } from "../schema/book"
 import type { Settings } from "../settings"
 import { type PageTypeDef, placeableOf } from "./page-type"
@@ -69,13 +69,13 @@ export type RecordOf<T extends string> = T extends keyof SubjectTable
 export type SubjectData<T extends ActionTarget> = T extends keyof Subjects
   ? Subjects[T]
   : T extends SubjectId
-    ? RecordOf<T> | "none"
+    ? RecordOf<T> | typeof NO_RECORD
     : never
 // アクションが返す新しい対象: 土台の対象はそのデータ、種類の対象は新しいレコードか、消すときの removed
 type SubjectNext<T extends ActionTarget> = T extends keyof Subjects
   ? Subjects[T]
   : T extends SubjectId
-    ? RecordOf<T> | "removed"
+    ? RecordOf<T> | typeof REMOVED
     : never
 
 // レコードが対象のアクションが読む物 1 つ: id で 1 件か、索引キーの条件 where に合う全部（keysOnly なら、その id と索引キーの値だけで、中身は読まない）。
@@ -202,8 +202,8 @@ export type LibraryAIEditTicketChange = AIEditTicketChange & { subject: SubjectI
 // レコードが対象のアクションが、宛先の 1 件のほかに変えるレコード 1 件（record は新しいレコードか、消すなら removed）。
 // subject を省けば、対象の種類 T のレコード。別の種類のレコードは subject に種類の id を書く（アクションの定義の writes に書いた種類だけ）
 export type OtherRecord<T extends SubjectId> =
-  | { subject?: undefined; id: string; record: RecordOf<T> | "removed" }
-  | { [S in SubjectId]: { subject: S; id: string; record: RecordOf<S> | "removed" } }[SubjectId]
+  | { subject?: undefined; id: string; record: RecordOf<T> | typeof REMOVED }
+  | { [S in SubjectId]: { subject: S; id: string; record: RecordOf<S> | typeof REMOVED } }[SubjectId]
 
 export interface Done<T extends ActionTarget, R, Sc = "book", Tk = unknown> {
   next: T extends "book" ? RunSubject<T, Sc, Tk> : SubjectNext<T>

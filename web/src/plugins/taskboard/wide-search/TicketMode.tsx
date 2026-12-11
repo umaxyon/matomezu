@@ -192,7 +192,7 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
       {projects
         .filter(p => p.tags.length > 0)
         .map(p => (
-          <Group key={p.id} title={p.name} sub>
+          <Group key={p.id} title={<EmojiText text={p.name} />} sub>
             {p.tags.map(tag => (
               <FilterChip
                 key={tag.id}
@@ -217,14 +217,14 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
         .map(p => ({ p, list: storiesOf(stories, p.id) }))
         .filter(({ list }) => list.length > 0)
         .map(({ p, list }) => (
-          <Group key={p.id} title={p.name} sub>
+          <Group key={p.id} title={<EmojiText text={p.name} />} sub>
             {list.map(s => (
               <FilterChip
                 key={s.id}
                 pressed={f.stories.includes(s.id)}
                 onClick={() => change(now => ({ ...now, stories: toggled(now.stories, s.id) }))}
               >
-                {storyChoiceLabel(p.storyPrefix, s)}
+                <EmojiText text={storyChoiceLabel(p.storyPrefix, s)} />
               </FilterChip>
             ))}
           </Group>
@@ -257,7 +257,7 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
   )
 }
 
-function Group({ title, sub, children }: { title: string; sub?: boolean; children: React.ReactNode }) {
+function Group({ title, sub, children }: { title: React.ReactNode; sub?: boolean; children: React.ReactNode }) {
   return (
     <fieldset className={styles.group} data-sub={sub || undefined}>
       <legend className={styles.legend}>{title}</legend>

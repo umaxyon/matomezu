@@ -7,7 +7,7 @@ import type { RecordOf } from "../core/def/action"
 import { backyardBookOf, backyardEntryOf, NO_BACKYARD_ENTRY } from "../core/entries"
 import type { BackyardEntry, WorkKey } from "../core/folders"
 import { type Condition, type ConditionOf, inOrder, type Order, type OrderOf, unknownKey } from "../core/record-keys"
-import { find, type RecordReader, readerOf, sourceOf } from "../core/record-source"
+import { find, parsedRecord, type RecordReader, readerOf, sourceOf } from "../core/record-source"
 import { NO_RECORD } from "../core/records"
 import { NO_BOOK } from "../store/commands/def"
 import { useMatomezuState } from "./store-context"
@@ -34,7 +34,7 @@ export function useRecords<const T extends SubjectId>(subject: T, query: Records
     // 並びのキーは find が見ないので、ここで確かめる（宣言に無ければ何も返さない）
     if (!def || unknownKey(def, [], order) !== null) return []
     const rows = Object.entries(find(catalog, sourceOf({ [subject]: table ?? {} }), subject, where))
-      .filter(([, r]) => def.record.safeParse(r.record).success)
+      .filter(([, r]) => parsedRecord(def, r.record) !== NO_RECORD)
       .map(([id, r]) => ({ id, keys: r.keys, record: r.record }))
     return inOrder(rows, order)
       .slice(0, limit)
@@ -47,8 +47,8 @@ export function useRecord<const T extends SubjectId>(subject: T, id: string): Re
   const catalog = useCoreCatalog()
   const one = useMatomezuState(s => s.records[subject]?.[id])
   return useMemo(() => {
-    const record = catalog.subjects.get(subject)?.record
-    return one !== undefined && record?.safeParse(one).success ? (one as RecordOf<T>) : NO_RECORD
+    const def = catalog.subjects.get(subject)
+    return def ? (parsedRecord(def, one) as RecordOf<T> | typeof NO_RECORD) : NO_RECORD
   }, [catalog, subject, one])
 }
 
