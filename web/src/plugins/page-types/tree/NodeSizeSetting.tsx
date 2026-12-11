@@ -3,7 +3,7 @@
 
 import { NO_REFUSAL, type SettingControlProps, useMessages } from "../../../plugin-api/ui"
 import { settingOr } from "../../base"
-import { controlClass, rowClass, useRefusedLabel } from "../../base/ui"
+import { compactControlClass, controlClass, SettingLine, useRefusedLabel } from "../../base/ui"
 import { kit } from "./kit"
 import { DEFAULT_NODE_SIZE, NODE_SIZES, type NodeSize, sizeRule } from "./size"
 
@@ -24,9 +24,11 @@ export function NodeSizeSelect({
   value,
   inherit,
   refused = () => NO_REFUSAL,
+  compact = false,
   onChange,
 }: {
   label: string
+  compact?: boolean // 中身の幅だけにする（設定の項目の行で、ほかの入力と並べるとき）
   value: NodeSize | undefined
   inherit?: { size: NodeSize }
   refused?: (size: NodeSize) => string | typeof NO_REFUSAL
@@ -38,7 +40,7 @@ export function NodeSizeSelect({
   return (
     <select
       aria-label={label}
-      className={controlClass}
+      className={compact ? compactControlClass : controlClass}
       value={value ?? INHERIT}
       onChange={e => {
         const picked = NODE_SIZES.find(s => s === e.target.value)
@@ -60,6 +62,7 @@ export function NodeSizeSelect({
 
 export function NodeSizeSetting({
   label,
+  help,
   value,
   inherited: given,
   refused,
@@ -68,14 +71,14 @@ export function NodeSizeSetting({
 }: SettingControlProps<NodeSize>) {
   const inherited = settingOr(given, DEFAULT_NODE_SIZE)
   return (
-    <div className={rowClass}>
-      <span>{label}</span>
+    <SettingLine label={label} help={help}>
       <NodeSizeSelect
         label={label}
+        compact
         value={settingOr(value, inherited)}
         refused={refused}
         onChange={v => (v === undefined || v === inherited ? onReset() : onChange(v))}
       />
-    </div>
+    </SettingLine>
   )
 }

@@ -51,7 +51,7 @@ test("単語帳を開くと、カードのプレゼンテーションのビュ�
   expect([...document.querySelectorAll("[data-ex8-card]")].map(c => c.textContent)).toEqual(["りんご", "みかん"])
 })
 
-test("ページのメニューを名乗った単語帳の右クリックには、土台の共通の行（画面を分割・設定… など）が並ぶ", () => {
+test("ページのメニューを名乗った単語帳の右クリックには、土台の共通の行（画面を分割・基本設定… など）が並ぶ", () => {
   const instance = createMatomezu({
     plugins: BUILTIN_UI,
     added: [EX8_UI],
@@ -74,7 +74,7 @@ test("ページのメニューを名乗った単語帳の右クリックには�
     .getAllByRole("menuitem")
     .map(b => b.textContent)
   expect(rows).toContain("画面を分割")
-  expect(rows.at(-1)).toBe("設定…")
+  expect(rows.at(-1)).toBe("基本設定…")
 })
 
 test("自分で足したテーマタイプのテーマ（黒板）は、それを使う単語帳のページでだけ使え、図面のページでは使えない", () => {

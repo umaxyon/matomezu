@@ -10,9 +10,10 @@ import { useMessages } from "../../../ui/i18n"
 import { NO_REFUSAL, type SettingControlProps } from "../../../ui/plugin"
 import { useCatalog } from "../../../ui/store-context"
 import { ColorPicker, NO_COLOR } from "../dialog-host/ColorPicker"
-import { controlClass, Field, rowClass } from "../dialog-host/FormParts"
+import { compactControlClass } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { useRefusedLabel } from "../settings/ChoiceSetting"
+import { SettingLine } from "../settings/SettingLine"
 import { settingOr } from "../utils/setting-or"
 import { PAGE_PAPER_COLOR, pageTokens } from "./look"
 import { themeFits, themesFor } from "./theme-types"
@@ -21,7 +22,7 @@ import { shadeOf, useDarkScheme } from "./use-dark-scheme"
 // 紙の色の見本（白・淡い灰・淡い黄・淡い緑・淡い青・濃い灰・濃い紺・濃い茶）
 const PAPER_PRESETS = ["#ffffff", "#f8fafc", "#fefce8", "#f0fdf4", "#eff6ff", "#1e1e1e", "#0f172a", "#1c1917"]
 
-export function ThemeSetting({ label, value, page, refused, onChange, onReset }: SettingControlProps<string>) {
+export function ThemeSetting({ label, help, value, page, refused, onChange, onReset }: SettingControlProps<string>) {
   const t = useMessages(kit)
   const catalog = useCatalog().core
   const refusedLabel = useRefusedLabel()
@@ -29,11 +30,11 @@ export function ThemeSetting({ label, value, page, refused, onChange, onReset }:
   const typeTheme = pageType(catalog, page.type).theme
   const chosen = value !== NOT_SET && themeFits(catalog, page.type, value) ? value : typeTheme
   return (
-    <Field label={label}>
-      {id => (
+    <SettingLine label={label} help={help}>
+      {
         <select
-          id={id}
-          className={controlClass}
+          aria-label={label}
+          className={compactControlClass}
           value={chosen}
           onChange={e => (e.target.value === typeTheme ? onReset() : onChange(e.target.value))}
         >
@@ -46,12 +47,12 @@ export function ThemeSetting({ label, value, page, refused, onChange, onReset }:
             )
           })}
         </select>
-      )}
-    </Field>
+      }
+    </SettingLine>
   )
 }
 
-export function PaperColorSetting({ label, value, page, onChange, onReset }: SettingControlProps<string>) {
+export function PaperColorSetting({ label, help, value, page, onChange, onReset }: SettingControlProps<string>) {
   const catalog = useCatalog().core
   const dark = useDarkScheme()
   // 「なし」のときの紙の色: 選んでいるテーマの紙の色
@@ -62,8 +63,7 @@ export function PaperColorSetting({ label, value, page, onChange, onReset }: Set
   }, [catalog, page, dark])
   const swatches = PAPER_PRESETS.map(hex => ({ name: hex, hex, label: hex }))
   return (
-    <div className={rowClass}>
-      <span>{label}</span>
+    <SettingLine label={label} help={help}>
       <ColorPicker
         label={label}
         value={settingOr(value, NO_COLOR)}
@@ -71,6 +71,6 @@ export function PaperColorSetting({ label, value, page, onChange, onReset }: Set
         none={none}
         onChange={hex => (hex === NO_COLOR ? onReset() : onChange(hex))}
       />
-    </div>
+    </SettingLine>
   )
 }

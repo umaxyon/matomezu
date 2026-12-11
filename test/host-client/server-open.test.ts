@@ -3,6 +3,7 @@
 import { expect, test } from "bun:test"
 import { rawBooksOf } from "../../web/src/core/folders-unreadable"
 import type { Unfinished } from "../../web/src/core/unfinished"
+import type { HostClient, Loaded } from "../../web/src/host-client/client"
 import { openClient } from "../../web/src/host-client/open"
 import { NoServer, serverClient } from "../../web/src/host-client/server"
 import { SAMPLE_BOOKS } from "../sample-books"
@@ -26,6 +27,26 @@ test("画面 cookie を持たないブラウザは、読めずに、画面 cooki
   const again = s.host.load()
   s.fail()
   await expect(again).rejects.toBeInstanceOf(NoServer)
+})
+
+test("常駐が答えない間、openClient は画面に何も描かずに読み直し、答えたら開く", async () => {
+  const before = document.body.innerHTML
+  const loaded = { books: [] } as unknown as Loaded
+  let calls = 0
+  const host = {
+    load: async () => {
+      calls++
+      if (calls === 1) {
+        expect(document.body.innerHTML).toBe(before)
+        throw new NoServer()
+      }
+      return loaded
+    },
+  } as unknown as HostClient
+  const opened = await openClient(() => host)
+  expect(calls).toBe(2)
+  expect(opened).toEqual({ state: "opened", client: host, loaded })
+  expect(document.body.innerHTML).toBe(before)
 })
 
 test("常駐がこのブラウザを知らない（E402）なら、openClient は読まずに unknown-browser を返し、画面には何も描かない", async () => {

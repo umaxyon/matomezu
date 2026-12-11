@@ -233,7 +233,8 @@ export const DEFAULT_LAYOUT = defineLayout({
   // 物のメニューは、そのタイプの編集・設定、区切って切り取り・コピー・貼り付け・複製、区切って重なり順、区切って削除の順
   leadMenu: ["@matomezu/base:tool-picker"],
   // ページのメニューの共通の行。上の行（leadMenu の右プレスメニューの下）: スクラップを切り抜く・ブックスクリーンを閉じる（ブックスクリーンが 2 つ以上のときだけ）、
-  // 区切って見え方（拡大縮小しないページでは出ない）と画面の分割。そのメニューの行（貼り付けなど）を挟んで、設定のダイアログ（ページのタブで開き、ブックに入っていればブックのタブも出す）
+  // 区切って見え方（拡大縮小しないページでは出ない）と画面の分割。そのメニューの行（貼り付けなど）を挟んで、基本設定のダイアログ（ページのタブで開き、ブックに入っていればブックのタブも出す）と、
+  // タイプの設定のダイアログを開く「〇〇設定…」（図面・フローチャート・ツリー・ディレクトリ構成図。開いたページのタイプの物だけが出る）
   pageMenu: {
     head: [
       "@matomezu/base:scrap-cut",
@@ -243,7 +244,13 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:zoom-reset",
       ...SPLIT_ROWS,
     ],
-    tail: ["@matomezu/base:page-book-settings"],
+    tail: [
+      "@matomezu/base:page-book-settings",
+      "@matomezu/drawing:drawing-settings",
+      "@matomezu/flowchart:flowchart-settings",
+      "@matomezu/tree:tree-settings",
+      "@matomezu/dir:dir-settings",
+    ],
   },
   contextMenus: {
     "@matomezu/markdown:pane-context": [

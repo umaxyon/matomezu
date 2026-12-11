@@ -8,13 +8,13 @@ import { paper, settled } from "./helpers/paper"
 import { selectText } from "./helpers/rich"
 import { openFirstBook } from "./helpers/url"
 
-// ブックを作り、根だけのツリーのページを作る（grow は伸びる向きのボタンの名前。無ければ既定の向き）
+// ブックを作り、根だけのツリーのページを作る（grow は木の向きのボタンの名前。無ければ既定の向き）
 async function treeBook(page: Page, grow?: string) {
   await openFirstBook(page)
   const add = await newBook(page, "木", "ツリー")
   if (grow) await add.getByRole("radio", { name: grow }).check({ force: true })
   await add.getByLabel("根のキャプション").fill("根")
-  await add.getByRole("button", { name: "作る" }).click()
+  await add.getByRole("button", { name: "作成" }).click()
   await expect(paper(page)).toBeVisible()
 }
 

@@ -108,11 +108,11 @@ test.describe("ロック中のブックの外のページ", () => {
   }) => {
     await page.goto(stagesUrl([{ book: null, page: "o1" }]))
     await page.getByRole("img", { name: "紙" }).click({ button: "right" })
-    await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
-    const dialog = page.getByRole("dialog", { name: "設定" })
+    await page.getByRole("menu").getByRole("menuitem", { name: "基本設定…" }).click()
+    const dialog = page.getByRole("dialog", { name: "基本設定" })
     await expect(dialog.getByRole("button", { name: "ページを削除" })).toHaveCount(0)
     await dialog.getByRole("button", { name: "ページのロックを外す" }).click()
-    await dialog.getByLabel("ページの名前").fill("外したページ")
+    await dialog.getByLabel("名前", { exact: true }).fill("外したページ")
     await dialog.getByRole("button", { name: "閉じる" }).click()
     await expect(dialog).toHaveCount(0)
     await expect(page.getByRole("button", { name: "外したページ" })).toBeVisible()
@@ -185,11 +185,11 @@ test.describe("ツリーのブックの外のページ", () => {
     await expect(page.locator('[data-root="true"]')).toHaveText("根")
   })
 
-  test("根を 2 回押すとページの設定が開き、根のキャプションを変えられる", async ({ page }) => {
+  test("根を 2 回押すと根の編集のダイアログが開き、根のキャプションを変えられる", async ({ page }) => {
     await page.goto(stagesUrl([{ book: null, page: "t1" }]))
     await page.locator('[data-root="true"]').dblclick()
-    const dialog = page.getByRole("dialog", { name: "設定" })
-    await dialog.getByLabel("根のキャプション").fill("新しい根")
+    const dialog = page.getByRole("dialog", { name: "根の編集" })
+    await dialog.getByLabel("キャプション").fill("新しい根")
     await dialog.getByRole("button", { name: "閉じる" }).click()
     await expect(page.locator('[data-root="true"]')).toHaveText("新しい根")
   })
