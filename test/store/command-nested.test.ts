@@ -8,11 +8,11 @@ import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { pluginKit } from "../../web/src/store/kit"
 import { pluginValueOf } from "../../web/src/store/plugin-state"
 import { createMatomezuInstance } from "../../web/src/store/store"
+import { NEST_BOX } from "../boxes"
 import { SAMPLE_BOOKS } from "../sample-books"
 import { sequence, showFirstBook } from "../support"
 
 const kit = pluginKit("@ex/nested", defineMessages({ nested: { en: "Nested", ja: "入れ子" } }))
-const BOX = "@matomezu/box:shape-nest-box"
 const PLACE = "@matomezu/paper:item-place"
 const COUNT = kit.definePluginStateOf<number>()({ id: "count", scope: "stage" })
 const common = { title: "nested", when: () => true } as const
@@ -24,7 +24,7 @@ const PLACE_ONE = kit.defineCommand({
   performs: [PLACE],
   permissionScope: "opened-page",
   run: (_ctx, a, x: number) => {
-    a.perform(PLACE, { item: BOX, at: { x, y: 40 } }, { page: "p1" })
+    a.perform(PLACE, { item: NEST_BOX, at: { x, y: 40 } }, { page: "p1" })
   },
 })
 // 箱を置き、もう 1 つ置くコマンドを run の中から呼ぶ
@@ -34,7 +34,7 @@ const PLACE_TWO = kit.defineCommand({
   performs: [PLACE],
   permissionScope: "opened-page",
   run: (_ctx, a) => {
-    a.perform(PLACE, { item: BOX, at: { x: 40, y: 40 } }, { page: "p1" })
+    a.perform(PLACE, { item: NEST_BOX, at: { x: 40, y: 40 } }, { page: "p1" })
     a.command(PLACE_ONE.id as never, 300 as never)
   },
 })

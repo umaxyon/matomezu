@@ -1,6 +1,5 @@
 // 中身を持っていないページ（ページメタだけの行）の在る状態: 在ることと名前は読め、中身を読むアクションは needs-rows で答える
 import { expect, test } from "bun:test"
-import { USER } from "../../web/src/core/actor"
 import { type Folder, isHeld, type Library, pageIn, pageMetaRowOf } from "../../web/src/core/folders"
 import { bookMetaOf, bookOf, libraryOf, unheldIn } from "../../web/src/core/folders-books"
 import { withChanges } from "../../web/src/core/folders-changes"
@@ -9,20 +8,11 @@ import { deadReferences } from "../../web/src/core/references"
 import type { AnyPage } from "../../web/src/core/schema/book"
 import { followLibrary, NO_STAGES_LEFT, newWorkspace } from "../../web/src/core/workspace"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../lineup"
-import { CORE_CATALOG, libraryWith, sequence } from "../support"
+import { actionCtx, CORE_CATALOG, libraryWith } from "../support"
 
 const base = (id: string) => `@matomezu/base:${id}`
 
-const ctxOf = () =>
-  ({
-    catalog: CORE_CATALOG,
-    controlCenter: "@matomezu/control-center:control-center",
-    lang: "en" as const,
-    newId: sequence(),
-    now: "2026-01-01T00:00:00.000Z",
-    today: "2026-01-01",
-    actor: USER,
-  }) as unknown as Parameters<typeof performIn>[4]
+const ctxOf = () => actionCtx()
 
 // ブック A（図 a1 と、スライドのバインダ x1）と、ブック B（図 b1）と、ブックの外の図 o1。unheld の行は中身を持っていない行にする
 function start(...unheld: string[]): World {

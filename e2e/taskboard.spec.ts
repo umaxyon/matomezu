@@ -1,9 +1,9 @@
 // タスクボード: コントロールセンターの左の一覧でプロジェクトのタスクボードを出す・隠す、レーンにチケットのチケットカードが並ぶ、レーンの最大化と並べ方の一覧
-import { expect, joinedAiAuth, test } from "./fixtures"
+import { expect, test } from "./fixtures"
 import { aiPerform, fullIds, userPerform } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { storedRecords } from "./helpers/stored"
-import { boardEntered } from "./helpers/taskboard"
+import { addProject, boardEntered } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
 type Row = {
@@ -17,7 +17,7 @@ test("一覧でタスクボードを出し入れし、レーンにチケット�
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
   // e2e の用意はレコードを空にするので、プロジェクトを足す
-  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  await addProject(page)
   const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
   const lane = first.lanes!.find(l => l.kind === "lane")!.id
   expect(
@@ -105,7 +105,7 @@ test("担当の 2 人目のチケットでも、作業中のレーンへ入れ�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  await addProject(page)
   const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
   const lane = first.lanes!.find(l => l.kind === "lane")!.id
   // 利用者が、そのレーンに作業中の印を付ける
@@ -158,7 +158,7 @@ test("書庫の画面で、参加者の行の照準を押すと、プロジェ�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  await addProject(page)
   const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
   const lane = first.lanes!.find(l => l.kind === "lane")!.id
   const marked = first.lanes!.map(l => (l.kind === "lane" && l.id === lane ? { ...l, working: true } : l))
@@ -203,7 +203,7 @@ test("書庫の画面で、参加者の行の照準を押すと、プロジェ�
 test("レーンのタイトル帯をドラッグすると、レーンが左右に入れ替わり、離す前は入るすき間に線が出る", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  await addProject(page)
   const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
   const board = page.locator(`[data-board="${first.id}"]`)
   await boardEntered(board) // 動いている間の位置でつかむと、別の所を運ぶことになる
@@ -243,7 +243,7 @@ test("レーンのタイトル帯をドラッグすると、レーンが左右�
 test("一覧でプロジェクトをつまみで入れ替えても、チェックはプロジェクトに付いて行く", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  await addProject(page)
   expect(
     (await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: { name: "二つ目", prefix: "SW-" } })).ok,
   ).toBe(true)
@@ -287,7 +287,7 @@ test("完了のアクションで、チケットカードが完了のレーン�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  await addProject(page)
   const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]! as {
     id: string
     doneLane?: string
@@ -306,11 +306,12 @@ test("完了のアクションで、チケットカードが完了のレーン�
   const card = board.locator("[data-card]", { hasText: "完了させるチケット" })
   await expect(card).toBeVisible()
   // ほかの道で完了のレーンへは入れない
-  const moved = await page.request.post("/api/ai/perform", {
-    headers: await joinedAiAuth(),
-    data: { action: "@matomezu/taskboard:ticket-update", args: { lane: first.doneLane }, on: { record: ticket } },
+  const moved = await aiPerform(page, {
+    action: "@matomezu/taskboard:ticket-update",
+    args: { lane: first.doneLane },
+    on: { record: ticket },
   })
-  expect((await moved.json()).ok).toBe(false)
+  expect(moved.ok).toBe(false)
   const done = await aiPerform(page, {
     action: "@matomezu/taskboard:ticket-complete",
     args: {},
@@ -326,7 +327,7 @@ test("ワークルームの枠の履歴に、そのワークルームが関わ�
   page,
 }) => {
   await page.goto(CONTROL_CENTER_URL)
-  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  await addProject(page)
   const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
   const lane = first.lanes!.find(l => l.kind === "lane")!.id
   const added = await aiPerform(page, {

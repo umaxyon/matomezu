@@ -16,7 +16,7 @@ import { directChoice } from "../../../web/src/plugins/base/note/first-recipient
 import { NEW_NOTE } from "../../../web/src/plugins/base/note/ids"
 import { pluginValueOf } from "../../../web/src/store/plugin-state"
 import { testPage } from "../../lineup"
-import { CORE_CATALOG, joinedWorkroom, newStore } from "../../support"
+import { CORE_CATALOG, joinedWorkroom, newStore, sizedStore } from "../../support"
 
 const MD = testPage("@matomezu/markdown:markdown", "m", { text: "" })
 
@@ -25,8 +25,7 @@ const ON = { page: "p1" }
 
 // 見本のブック b1 の最初のページに箱を 2 つ置いた store
 function ready() {
-  const store = newStore()
-  store.actions.resizeStage("s1", { w: 1400, h: 1000 })
+  const store = sizedStore()
   const page = pagesOf(store.state.getState().books.b1 as Drawing)[0]!.id
   const place = (x: number) =>
     store.actions.perform(
@@ -508,8 +507,7 @@ test("「AIに伝える」は、この窓で前に付けた伝言の送り先を
 })
 
 test("参加中の AI がいなければ、「AIに伝える」は押せず、伝言もマークも付けられない", () => {
-  const store = newStore()
-  store.actions.resizeStage("s1", { w: 1400, h: 1000 })
+  const store = sizedStore()
   const page = pagesOf(store.state.getState().books.b1 as Drawing)[0]!.id
   const placed = store.actions.perform(
     "@matomezu/paper:item-place",

@@ -2,6 +2,7 @@
 // ここでは、コントロールセンターの虫メガネで横断検索のタブを開いてから、ブラウザの戻るでブックスクリーンへ戻って確かめる
 import type { Page } from "@playwright/test"
 import { expect, joinedAiAuth, test } from "./fixtures"
+import { aiPerform, aiView } from "./helpers/ai"
 import { leftSidePanel } from "./helpers/side-panel"
 import { splitWith } from "./helpers/split"
 import { pickFromMenu } from "./helpers/stage-menu"
@@ -27,15 +28,8 @@ test("開いているブックが替わっても、左サイドパネルは閉�
   const ai = await joinedAiAuth()
   await openFirstBook(page)
   await page.bringToFront()
-  await expect
-    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
-    .toHaveProperty("stage")
-  const made = await (
-    await page.request.post("/api/ai/perform", {
-      headers: ai,
-      data: { action: "@matomezu/base:book-create", args: { title: "ほかの" } },
-    })
-  ).json()
+  await aiView(page, ai)
+  const made = await aiPerform(page, { action: "@matomezu/base:book-create", args: { title: "ほかの" } }, ai)
   await openFromCenter(page)
   await backToBook(page)
   await expect(leftSidePanel(page)).toBeVisible()

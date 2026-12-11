@@ -2,33 +2,18 @@
 // 右の長押しで右プレスメニューを出せる（プレビューのミニマップも出す）。鳥ツールの間も、ペインの切り替えのボタンは押せる。
 // 字に書いている間は、AI はそのページを変えられない（編集ロック）。付いた字は両方のペインで薄く塗り、ソースだけの並べ方では、その字に乗せている間と書く所がその字の中にある間だけ吹き出しを出す
 import { testBook, testPage } from "../test/lineup"
-import { expect, joinedAiAuth, type Page, test } from "./fixtures"
+import { expect, joinedAiAuth, test } from "./fixtures"
+import { aiPerform } from "./helpers/ai"
 import { noteText, tellStand } from "./helpers/note"
 import { picker, switchTool, toolNow } from "./helpers/tool-picker"
 import { openFirstBook } from "./helpers/url"
+import { wordEnds } from "./helpers/word-ends"
 
 const TEXT = "# 予定\n\n明日の会議を午後に移す話をしたい。\n"
 
 test.use({
   books: [testBook("b1", "メモ", [testPage("@matomezu/markdown:markdown", "m1", { title: "1", text: TEXT })])],
 })
-
-// ペイン pane（プレビューかソース）の中の字 word の、頭と終わりの画面の位置
-async function wordEnds(page: Page, word: string, pane = "プレビュー") {
-  return page.getByRole("region", { name: pane }).evaluate((pane, word) => {
-    const walker = document.createTreeWalker(pane, NodeFilter.SHOW_TEXT)
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      const at = (n as Text).data.indexOf(word)
-      if (at < 0) continue
-      const range = document.createRange()
-      range.setStart(n, at)
-      range.setEnd(n, at + word.length)
-      const r = range.getBoundingClientRect()
-      return { from: { x: r.left + 1, y: r.top + r.height / 2 }, to: { x: r.right - 1, y: r.top + r.height / 2 } }
-    }
-    throw new Error(`no ${word}`)
-  }, word)
-}
 
 test("プレビューで字を選ぶと、その字のそばにスタンドが出る。伝言を付けると原文のその字の所に付き、吹き出しが出る", async ({
   page,
@@ -37,7 +22,7 @@ test("プレビューで字を選ぶと、その字のそばにスタンドが�
   await openFirstBook(page)
   await expect(page.getByRole("region", { name: "プレビュー" })).toContainText("午後に移す")
   await switchTool(page, "@matomezu/base:bird")
-  const { from, to } = await wordEnds(page, "午後に移す")
+  const { from, to } = await wordEnds(page.getByRole("region", { name: "プレビュー" }), "午後に移す")
   await page.mouse.move(from.x, from.y)
   await page.mouse.down()
   await page.mouse.move(to.x, to.y, { steps: 5 })
@@ -49,12 +34,11 @@ test("プレビューで字を選ぶと、その字のそばにスタンドが�
   // 字に書いている間は、AI はそのページの原文を変えられない
   const update = async () =>
     (
-      await (
-        await page.request.post("/api/ai/perform", {
-          headers: ai,
-          data: { action: "@matomezu/base:page-update", args: { fields: { text: "消した" } }, on: { page: "m1" } },
-        })
-      ).json()
+      await aiPerform(
+        page,
+        { action: "@matomezu/base:page-update", args: { fields: { text: "消した" } }, on: { page: "m1" } },
+        ai,
+      )
     ).reason as string | undefined
   await expect.poll(update).toBe("being-edited")
   await noteText(tellStand(page)).fill("ここは午前に")
@@ -79,7 +63,7 @@ test("付いた字は薄く塗る。ソースだけの並べ方では、付い�
   await openFirstBook(page)
   await expect(page.getByRole("region", { name: "プレビュー" })).toContainText("午後に移す")
   await switchTool(page, "@matomezu/base:bird")
-  const { from, to } = await wordEnds(page, "午後に移す")
+  const { from, to } = await wordEnds(page.getByRole("region", { name: "プレビュー" }), "午後に移す")
   await page.mouse.move(from.x, from.y)
   await page.mouse.down()
   await page.mouse.move(to.x, to.y, { steps: 5 })
@@ -95,7 +79,7 @@ test("付いた字は薄く塗る。ソースだけの並べ方では、付い�
   await expect(page.getByRole("region", { name: "プレビュー" })).toHaveCount(0)
   await expect(bubble).toHaveCount(0)
   await expect.poll(() => page.evaluate(() => CSS.highlights.get("matomezu-span")?.size ?? 0)).toBe(1)
-  const word = await wordEnds(page, "午後に移す", "ソース")
+  const word = await wordEnds(page.getByRole("region", { name: "ソース" }), "午後に移す")
   await page.mouse.move(word.from.x + 4, word.from.y)
   await expect(bubble).toBeVisible()
   await page.mouse.move(word.from.x, word.from.y + 200)

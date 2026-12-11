@@ -27,23 +27,43 @@ export const aiWrite = async (
   )
 }
 
+// AI の入口の view（利用者の画面に出ている物）を、ステージが出るまで待ってから読む（headers を渡さなければ、参加が確定した AI として読む）
+// biome-ignore lint/suspicious/noExplicitAny: 答えの JSON を、テストごとの形で読む
+export async function aiView(page: Page, headers?: Record<string, string>): Promise<any> {
+  const auth = headers ?? (await joinedAiAuth())
+  const read = async () => (await page.request.get("/api/ai/view", { headers: auth })).json()
+  await expect.poll(read).toHaveProperty("stage")
+  return read()
+}
+
 // ページ id を AI の入口で読んだ版（headers を渡さなければ、参加が確定した AI として読む）
 export async function pageVersion(page: Page, id: string, headers?: Record<string, string>): Promise<number> {
   const read = await page.request.get(`/api/ai/pages/${id}`, { headers: headers ?? (await joinedAiAuth()) })
   return ((await read.json()) as { version: number }).version
 }
 
+// Claude Code の AI として join を頼み（data は join に添える物）、参加者の id を返す
+async function joinAi(page: Page, data: object): Promise<string> {
+  const joined = await page.request.post("/api/ai/join", { headers: aiAuth(), data: { ai: "claude", ...data } })
+  const { participant } = (await joined.json()) as { participant: string }
+  expect(participant).toBeTruthy()
+  return participant
+}
+
+// 参加者 participant の AI として行うときのヘッダ
+const participantAuth = (participant: string) => ({ ...aiAuth(), "X-Matomezu-Participant": participant })
+
 // AI を 1 人参加させ、利用者として新しいワークルーム workroom に受け入れる。その参加者の id と、その AI として行うときのヘッダを返す
 export async function joinInNewWorkroom(
   page: Page,
   workroom: { name: string; bird: string; palette?: string },
 ): Promise<{ participant: string; headers: Record<string, string> }> {
-  const joined = await page.request.post("/api/ai/join", {
-    headers: aiAuth(),
-    data: { ai: "claude", model: "e2e", env: "e2e", link: crypto.randomUUID(), sessionId: crypto.randomUUID() },
+  const participant = await joinAi(page, {
+    model: "e2e",
+    env: "e2e",
+    link: crypto.randomUUID(),
+    sessionId: crypto.randomUUID(),
   })
-  const { participant } = (await joined.json()) as { participant: string }
-  expect(participant).toBeTruthy()
   const accepted = await page.request.post("/api/perform", {
     data: {
       actions: [
@@ -52,7 +72,7 @@ export async function joinInNewWorkroom(
     },
   })
   expect(await accepted.json()).toMatchObject({ ok: true })
-  return { participant, headers: { ...aiAuth(), "X-Matomezu-Participant": participant } }
+  return { participant, headers: participantAuth(participant) }
 }
 
 // AI を 1 人参加させ、利用者として名前 name・鳥 bird の新しいワークルームに受け入れる。その AI として行うときのヘッダを返す
@@ -82,20 +102,14 @@ export async function joinParticipant(
   options: { bird?: string; aiUi?: string; ids?: string[]; now?: string } = {},
 ): Promise<{ participant: string; room: string; headers: Record<string, string> }> {
   const { bird = "buncho", aiUi, ids, now } = options
-  const joined = await page.request.post("/api/ai/join", {
-    headers: aiAuth(),
-    data: {
-      ai: "claude",
-      model: "opus-5",
-      env: "wsl-linux",
-      sessionName: name,
-      link: `link-${name}`,
-      sessionId: `s-${name}`,
-      ...(aiUi ? { aiUi } : {}),
-    },
+  const participant = await joinAi(page, {
+    model: "opus-5",
+    env: "wsl-linux",
+    sessionName: name,
+    link: `link-${name}`,
+    sessionId: `s-${name}`,
+    ...(aiUi ? { aiUi } : {}),
   })
-  const { participant } = (await joined.json()) as { participant: string }
-  expect(participant).toBeTruthy()
   const made = await userPerform(page, "@matomezu/base:workroom-add", { name, bird }, undefined, {
     lang: "ja",
     ids,
@@ -110,7 +124,7 @@ export async function joinParticipant(
     { lang: "ja", now },
   )
   expect(accepted, JSON.stringify(accepted)).toMatchObject({ ok: true })
-  return { participant, room, headers: { ...aiAuth(), "X-Matomezu-Participant": participant } }
+  return { participant, room, headers: participantAuth(participant) }
 }
 
 const longId = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{64})$/
