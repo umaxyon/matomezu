@@ -876,13 +876,13 @@ test("根は F2・ダブルクリックで根の編集のダイアログを開�
   fireEvent.keyDown(window, { key: "F2" })
   let dialog = screen.getByRole("dialog", { name: "根の編集" })
   expect(within(paper()).queryByRole("textbox")).toBeNull() // 根はその場で書かない
-  const caption = within(dialog).getByLabelText("根のキャプション")
+  const caption = within(dialog).getByLabelText("キャプション")
   fireEvent.change(caption, { target: { value: "代表" } })
   fireEvent.keyDown(caption, { key: "Enter" })
-  const body = within(dialog).getByLabelText("根の本文")
+  const body = within(dialog).getByLabelText("本文")
   writeRich(body, "本文の一行目")
   fireEvent.blur(body)
-  fireEvent.click(within(dialog).getByRole("switch", { name: "本文を紙に描く" }))
+  fireEvent.click(within(dialog).getByRole("switch", { name: "紙に描く" }))
   fireEvent.click(within(dialog).getByRole("button", { name: "閉じる" }))
   expect(pagesOf(book())[0]).toMatchObject({
     id: done.page,
@@ -892,14 +892,14 @@ test("根は F2・ダブルクリックで根の編集のダイアログを開�
   const before = Number.parseFloat(rootEl().style.height)
   fireEvent.doubleClick(rootEl())
   dialog = screen.getByRole("dialog", { name: "根の編集" })
-  fireEvent.click(within(dialog).getByRole("switch", { name: "本文を紙に描く" }))
+  fireEvent.click(within(dialog).getByRole("switch", { name: "紙に描く" }))
   fireEvent.click(within(dialog).getByRole("button", { name: "閉じる" }))
   expect(Number.parseFloat(rootEl().style.height)).toBeLessThan(before)
   expect(pagesOf(book())[0]).not.toHaveProperty("root.showBody")
   fireEvent.contextMenu(paper())
   fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "ツリー設定…" }))
   dialog = screen.getByRole("dialog", { name: "ツリー設定" })
-  expect(within(dialog).queryByLabelText("根のキャプション")).toBeNull()
+  expect(within(dialog).queryByLabelText("キャプション")).toBeNull()
 })
 
 test("本文を描くかは、切り替えたら書けない（refused が理由を返す）なら押せず、理由を下に出す", () => {
@@ -919,7 +919,7 @@ test("本文を描くかは、切り替えたら書けない（refused が理由
       />
     </MatomezuProvider>,
   )
-  expect((screen.getByRole("switch", { name: "本文を紙に描く" }) as HTMLButtonElement).disabled).toBe(true)
+  expect((screen.getByRole("switch", { name: "紙に描く" }) as HTMLButtonElement).disabled).toBe(true)
   expect(screen.getByText("紙に入りません")).toBeTruthy()
   expect(asked).toContainEqual({ root: { showBody: true } })
 })
@@ -928,7 +928,7 @@ test("書く前の根の本文は書きかけ置き場に預け、書いたら�
   const { store, id } = setup()
   addTree(store, id, { caption: "根" })
   fireEvent.keyDown(window, { key: "F2" })
-  const body = within(screen.getByRole("dialog", { name: "根の編集" })).getByLabelText("根の本文")
+  const body = within(screen.getByRole("dialog", { name: "根の編集" })).getByLabelText("本文")
   writeRich(body, "書きかけ")
   expect(store.unfinishedToCarry().map(u => u.text)).toEqual(["書きかけ"])
   fireEvent.blur(body)
@@ -940,7 +940,7 @@ test("根の編集のダイアログで、ページのロック中は根の項�
   const done = addTree(store, id, { caption: "根" })
   act(() => store.actions.openDialog("s1", "@matomezu/tree:root-edit", { page: done.page }))
   const dialog = screen.getByRole("dialog", { name: "根の編集" })
-  const caption = within(dialog).getByRole("textbox", { name: "根のキャプション" }) as HTMLInputElement
+  const caption = within(dialog).getByRole("textbox", { name: "キャプション" }) as HTMLInputElement
   fireEvent.change(caption, { target: { value: "幹" } })
   fireEvent.blur(caption)
   expect(pagesOf(book())[0]).toMatchObject({ root: { caption: "幹" } })
@@ -949,7 +949,7 @@ test("根の編集のダイアログで、ページのロック中は根の項�
   })
   expect(caption.closest("fieldset")?.disabled).toBe(true)
   // 根の本文（見たまま書く入力Form）は fieldset が効かないので、自分で書けなくする
-  const body = within(dialog).getByRole("textbox", { name: "根の本文" })
+  const body = within(dialog).getByRole("textbox", { name: "本文" })
   expect(body.getAttribute("aria-disabled")).toBe("true")
   expect(body.getAttribute("contenteditable")).toBe("false")
 })

@@ -176,6 +176,7 @@ export {
   Field,
   Fields,
   Form,
+  fillClass,
   InheritChoices,
   inlineClass,
   Line,

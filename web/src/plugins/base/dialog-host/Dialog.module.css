@@ -678,3 +678,8 @@ textarea.control {
   height: 1px;
   background: var(--skin-border);
 }
+/* 行の残りの幅に伸ばす入れ物（枠と背景は付けない） */
+.lineBody > .fill {
+  flex: 1 1 0;
+  min-width: 0;
+}

@@ -68,7 +68,8 @@ test("空のバインダの設定では、紙のサイズと向きを押せな�
   fireEvent.click(screen.getByRole("menuitem", { name: "設定…" }))
   const dialog = screen.getByRole("dialog", { name: "バインダの設定" })
   expect((within(dialog).getByLabelText("紙のサイズ") as HTMLSelectElement).disabled).toBe(true)
-  expect((within(dialog).getByLabelText("向き") as HTMLSelectElement).disabled).toBe(true)
+  for (const name of [/^縦/, /^横/])
+    expect((within(dialog).getByRole("radio", { name }) as HTMLInputElement).disabled).toBe(true)
 })
 
 test("フッタメニューの歯車は、スライドを開いていればバインダの設定のダイアログ、図面のページなら基本設定のダイアログを開く", () => {
