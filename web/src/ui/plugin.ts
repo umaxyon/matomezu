@@ -87,7 +87,7 @@ export interface SettingControlProps<V = unknown> extends UserSettingControlProp
 }
 // 設定の項目の値を書けること（SettingControlProps の refused）
 export const NO_REFUSAL: unique symbol = Symbol("no refusal")
-// ページのタイプが設定のダイアログのページのタブに足すコンポーネント（pageSettingsPanes）に渡す値: page は設定を変えるページ、
+// ページのタイプがタイプの設定のダイアログに足すコンポーネント（pageSettingsPanes）に渡す値: page は設定を変えるページ、
 // disabled は押せなくするか（認可ステップが page-update を止めているとき。ロックなど。並べる側が決めるので、コンポーネントは自分で確かめない）、
 // refused はページのフィールドに fields を書けない理由（page-update を書かずに確かめる。訳した文。書けるか、確かめられなければ NO_REFUSAL）。
 // 選択肢を並べるなら、書けない選択肢を押せなくして理由を添える
@@ -96,7 +96,7 @@ export interface PageSettingsPaneProps {
   disabled: boolean
   refused(fields: Record<string, unknown>): string | typeof NO_REFUSAL
 }
-// ページのタイプがページを作るダイアログに足すコンポーネント（newPagePanes）に渡す値: title は作るページの名前（まとまるタイプで新しいバインダを作るときは、
+// ページのタイプがページ作成ダイアログに足すコンポーネント（newPagePanes）に渡す値: title は作るページの名前（まとまるタイプで新しいバインダを作るときは、
 // 打っているバインダの名前でなく、ページに付ける名前）。onChange で、作るページに足す値（ページの設定の項目 settings とページのフィールド fields）を、
 // ページの名前から決める関数で渡す（作るときに、そのときの名前で呼ぶ。名前に付いていく値を持てる）。渡さなければ何も足さない
 export interface NewPageAdds {
@@ -107,7 +107,7 @@ export interface NewPagePaneProps {
   title: string
   onChange(build: (title: string) => NewPageAdds): void
 }
-// 設定の項目のビュー: 設定のダイアログに並べるコンポーネント
+// 設定の項目のビュー: 基本設定かタイプの設定のダイアログに並べるコンポーネント
 interface SettingUi {
   // biome-ignore lint/suspicious/noExplicitAny: 値の型は項目ごとに違うので、表の上では見ない
   control: ComponentType<SettingControlProps<any>>
@@ -186,8 +186,8 @@ export type EnumValueIcon = ReactNode | { readonly closed: ReactNode; readonly o
 
 // widgets はこのプラグインのウィジェット、commandIcons はメニューなどに出すコマンドのアイコン（無ければ名前の文字だけを出す）、commandIconLooks はその見せ方（書かなければ line）、
 // pageTypeIcons はページのタイプのアイコン（ページタブの頭に出す。名乗らないタイプは、通常のファイルの絵）、
-// pageSettingsPanes は自分のページのタイプが設定のダイアログのページのタブに足すコンポーネント（ページの設定の項目の下に並ぶ。ページのフィールドなどを自分で page-update に書く）、
-// newPagePanes は自分のページのタイプが base のページを作るダイアログに足すコンポーネント（名前と紙の下に並ぶ。dialogs.add でダイアログを名指すタイプは書かない）、
+// pageSettingsPanes は自分のページのタイプがタイプの設定のダイアログに足すコンポーネント（ページの設定の項目の下に並ぶ。ページのフィールドなどを自分で page-update に書く）、
+// newPagePanes は自分のページのタイプが base のページ作成ダイアログに足すコンポーネント（名前と紙の下に並ぶ。dialogs.add でダイアログを名指すタイプは書かない）、
 // binderTypeIcons は自分のページのタイプを入れるバインダのアイコン、
 // systemFolderIcons は自分が定義したシステムフォルダのアイコン（無ければ通常のフォルダの絵）、
 // enumValueIcons は自分が足した列挙の値のアイコン（絵を使う列挙の宣言側が読む。無ければ宣言側が決めた絵）、

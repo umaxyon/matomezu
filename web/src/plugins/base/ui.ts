@@ -362,7 +362,7 @@ export { CopyButton, useCopied, useCopyText, useDownloadText, useMatomezuCommand
 
 import type { PrintSheetProps } from "./print-preview/ui"
 
-// ページの設定の項目とステージエントリが持つ設定の項目のコンポーネントの並び（設定のダイアログが使う）
+// ページの設定の項目とステージエントリが持つ設定の項目のコンポーネントの並び（基本設定のダイアログが使う）
 export { useSettingControls } from "./book-settings/ui"
 export {
   type BrowserCode,

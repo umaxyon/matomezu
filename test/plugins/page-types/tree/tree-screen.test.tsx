@@ -1,4 +1,4 @@
-// ツリーのページ（@matomezu/tree）: 自分のダイアログでページを作り（ページ名・伸びる向き・根のキャプション）、根から伸びる木を紙に描く
+// ツリーのページ（@matomezu/tree）: ページ作成ダイアログに足したペインで、木の向きと根のキャプションを聞いてページを作り、根から伸びる木を紙に描く
 
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
@@ -26,7 +26,7 @@ import { renderScreen } from "../../../screen"
 
 afterEach(cleanup)
 
-// ページタブの＋のメニューから、ツリーのページを作るダイアログを開く
+// ページタブの＋のメニューから、ツリーのページ作成ダイアログを開く
 function addTreePage() {
   fireEvent.click(screen.getByRole("button", { name: "ページを足す" }))
   fireEvent.click(screen.getByRole("menuitem", { name: "ツリー" }))
@@ -42,15 +42,15 @@ function setup(added: readonly AnyPluginUi[] = []) {
   return { store, id, book }
 }
 
-test("ページを作るボタンでツリーのダイアログが開き、ページ名・伸びる向き・根のキャプションで作ると、根が紙に描かれる。ツールボックスに置けるアイテムは無い", () => {
+test("ページを作るボタンでページ作成ダイアログが開き、名前・木の向き・根のキャプションで作ると、根が紙に描かれる。ツールボックスに置けるアイテムは無い", () => {
   const { book } = setup()
   expect(screen.queryByRole("button", { name: "箱" })).toBeNull()
   addTreePage()
   const dialog = screen.getByRole("dialog", { name: /^新しい/ })
-  fireEvent.change(within(dialog).getByLabelText("ページ名"), { target: { value: "組織" } })
+  fireEvent.change(within(dialog).getByLabelText("名前"), { target: { value: "組織" } })
   fireEvent.click(within(dialog).getByRole("radio", { name: "右へ" }))
   fireEvent.change(within(dialog).getByLabelText("根のキャプション"), { target: { value: "社長" } })
-  fireEvent.click(within(dialog).getByRole("button", { name: "作る" }))
+  fireEvent.click(within(dialog).getByRole("button", { name: "作成" }))
   expect(screen.queryByRole("dialog")).toBeNull()
   expect(pagesOf(book())).toHaveLength(1)
   expect(pagesOf(book())[0]).toMatchObject({
@@ -65,7 +65,7 @@ test("ページを作るボタンでツリーのダイアログが開き、ペ�
   expect(Number.parseFloat(root.style.left)).toBe(24) // 右へ伸びる木の根は、紙の左辺の中央
 })
 
-test("設定のダイアログで伸びる向きを選ぶと、すぐ書いて並べ直す", () => {
+test("タイプの設定のダイアログで伸びる向きを選ぶと、すぐ書いて並べ直す", () => {
   const { store, id } = setup()
   act(() => {
     expect(
@@ -746,7 +746,7 @@ test("節を足すのが紙に入らなければ、node-add は断る。＋で�
   expect(within(paper).queryByRole("textbox")).toBeNull()
 })
 
-test("向きを変えると紙に入らなくなるなら、ページの設定の変更（page-update・pages-update）は断る。設定のダイアログでは、その向きをはじめから押せない", () => {
+test("向きを変えると紙に入らなくなるなら、ページの設定の変更（page-update・pages-update）は断る。タイプの設定のダイアログでは、その向きをはじめから押せない", () => {
   const { store, id, book } = setup()
   expect(fitsWith(MOST_RIGHT, "down")).toBe(false) // 右へなら入り、下へなら入らない数
   const done = addTree(

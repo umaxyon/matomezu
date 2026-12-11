@@ -1,5 +1,5 @@
 // ツリーのページのタイプ: ページごとに紙を置き、ページのフィールド root（根）から伸びる木を、自分のプレゼンテーション（tree）で紙に描く。紙に置けるアイテムは無い。
-// 伸びる向き・節の大きさの選び方・節の形・線の形は、ページの設定の項目（grow.ts・size.ts・shape.ts・line-shape.ts）。新しいページを作るダイアログは base の物に木の向きと根の行を足し（NewTreePane.tsx）、根の項目はタイプの設定のダイアログに足す（TreeRootSettings.tsx）。道具は自分の組（tools.ts。編集とハンド）。
+// 伸びる向き・節の大きさの選び方・節の形・線の形は、ページの設定の項目（grow.ts・size.ts・shape.ts・line-shape.ts）。ページ作成ダイアログは base の物に木の向きと根の行を足し（NewTreePane.tsx）、根の項目はタイプの設定のダイアログに足す（TreeRootSettings.tsx）。道具は自分の組（tools.ts。編集とハンド）。
 // 見た目（テーマと紙の色）は base の設定の項目で変えられる。根の本文は太字と文字の色で装飾できる
 
 import { SHOWN_KINDS } from "../../../plugin-api"

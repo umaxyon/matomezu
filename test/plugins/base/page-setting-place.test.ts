@@ -1,4 +1,4 @@
-// ページの設定の項目を並べるダイアログの振り分け（pageSettingDefsIn。plugins/base/book-settings/index.ts）と、印刷の項目の印 print の確かめ（E216）
+// ページの設定の項目を並べるダイアログの振り分け（pageSettingDefsIn。plugins/base/book-settings/index.ts）と、印刷の項目の印 print の確かめ（E160）
 import { expect, test } from "bun:test"
 import { z } from "zod"
 import { BUILTIN } from "../../../web/src/plugins"
@@ -36,7 +36,7 @@ test("タイプの設定に並べる項目の無いタイプは、タイプの�
   expect(ids("@matomezu/markdown:markdown", "type")).toEqual([])
 })
 
-test("print はページが持つ項目だけが書け、printPreview と一緒には書けない（台帳アセンブルで E216）", () => {
+test("print はページが持つ項目だけが書け、printPreview と一緒には書けない（台帳アセンブルで E160）", () => {
   const ex = pluginKit("ex-print-place", { Margin: { en: "Margin" } })
   const OUTERMOST = ex.defineSetting({
     id: "margin",
@@ -47,7 +47,7 @@ test("print はページが持つ項目だけが書け、printPreview と一緒�
     print: true,
   })
   const broken = definePlugin(ex.plugin({ settings: [OUTERMOST] }))
-  expect(() => createMatomezu({ plugins: BUILTIN, added: [broken], partial: true })).toThrow(/E216/)
+  expect(() => createMatomezu({ plugins: BUILTIN, added: [broken], partial: true })).toThrow(/E160/)
 })
 
 test("タイプの設定のダイアログの行: typeSettingLines にまとめた項目は 1 行に並び、その中で settings に最初に出る項目の所に置く。書かない項目は 1 つで 1 行", () => {
@@ -75,7 +75,7 @@ test("タイプの設定のダイアログの行: typeSettingLines にまとめ�
   ])
 })
 
-test("typeSettingLines に、タイプの設定のダイアログに並ばない項目や、2 つの行に出る項目を書けば、台帳アセンブルで E217", () => {
+test("typeSettingLines に、タイプの設定のダイアログに並ばない項目や、2 つの行に出る項目を書けば、台帳アセンブルで E161", () => {
   const ex = pluginKit("ex-type-lines", { Board: { en: "Board" }, Row: { en: "Row" } })
   const board = (lines: object[]) =>
     ex.definePageType({
@@ -95,12 +95,12 @@ test("typeSettingLines に、タイプの設定のダイアログに並ばない
     })
   const assemble = (lines: object[]) => () =>
     createMatomezu({ plugins: BUILTIN, added: [definePlugin(ex.plugin({ pageTypes: [board(lines)] }))], partial: true })
-  expect(assemble([{ label: ex.message("Row"), settings: ["@matomezu/base:page-theme"] }])).toThrow(/E217/)
+  expect(assemble([{ label: ex.message("Row"), settings: ["@matomezu/base:page-theme"] }])).toThrow(/E161/)
   expect(
     assemble([
       { label: ex.message("Row"), settings: ["@matomezu/line:line-route"] },
       { label: ex.message("Row"), settings: ["@matomezu/line:line-route"] },
     ]),
-  ).toThrow(/E217/)
+  ).toThrow(/E161/)
   expect(assemble([{ label: ex.message("Row"), settings: ["@matomezu/line:line-route"] }])).not.toThrow()
 })

@@ -65,15 +65,15 @@ function addProject(perform: ReturnType<typeof setup>["perform"]) {
 const rowNames = () =>
   [...screen.getByRole("img", { name: "紙" }).querySelectorAll("[data-node]")].map(e => e.textContent)
 
-test("ページタブの＋でディレクトリ構成図を選ぶとダイアログが開き、根のフォルダの名前は初めはページ名。作ると根の行が紙に描かれる", () => {
+test("ページタブの＋でディレクトリ構成図を選ぶとページ作成ダイアログが開き、根のフォルダの名前は初めはページの名前。作ると根の行が紙に描かれる", () => {
   const { book } = setup()
   fireEvent.click(screen.getByRole("button", { name: "ページを足す" }))
   fireEvent.click(screen.getByRole("menuitem", { name: "ディレクトリ構成図" }))
   const dialog = screen.getByRole("dialog", { name: /^新しい/ })
-  fireEvent.change(within(dialog).getByLabelText("ページ名"), { target: { value: "構成図" } })
+  fireEvent.change(within(dialog).getByLabelText("名前"), { target: { value: "構成図" } })
   expect((within(dialog).getByLabelText("根のフォルダの名前") as HTMLInputElement).value).toBe("構成図")
   fireEvent.change(within(dialog).getByLabelText("根のフォルダの名前"), { target: { value: "proj" } })
-  fireEvent.click(within(dialog).getByRole("button", { name: "作る" }))
+  fireEvent.click(within(dialog).getByRole("button", { name: "作成" }))
   expect(pagesOf(book())[0]).toMatchObject({ title: "構成図", root: { kind: "folder", name: "proj" } })
   expect(rowNames()).toEqual(["proj"])
 })
@@ -405,7 +405,7 @@ test("紙の右クリックの「ディレクトリ構成図設定…」で、�
   expect(note()).toBe("・・・ 説明")
   fireEvent.click(within(dialog).getByRole("switch", { name: "説明の左に区切り線" }))
   expect(paper().querySelector("[data-divider]")).not.toBeNull()
-  fireEvent.click(within(dialog).getByRole("switch", { name: "説明を表示" }))
+  fireEvent.click(within(dialog).getByRole("switch", { name: "説明" }))
   expect(note()).toBeUndefined()
   expect(paper().querySelector("[data-divider]")).toBeNull()
   const dots = within(dialog).getByRole("switch", { name: "説明の前に「・・・」" }) as HTMLButtonElement

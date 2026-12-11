@@ -1,6 +1,6 @@
-// ページ・バインダ・参照エントリのコマンドとダイアログ: ページを作る・開くコマンドと、ページを作るダイアログ（作るものはダイアログで決める）。設定のダイアログと、それをページのタブで開くコマンド。
+// ページ・バインダ・参照エントリのコマンドとダイアログ: ページを作る・開くコマンドと、ページ作成ダイアログ（作るものはダイアログで決める）。基本設定のダイアログと、それをページのタブで開くコマンド。
 // バインダと参照エントリを開く・変える・消すコマンドと、バインダの設定・削除のダイアログ。
-// ページを作るダイアログは、ページのタイプが自分のものにできる（dialogs.add。行うアクションは同じ page-add）
+// ページ作成ダイアログは、ページのタイプが自分のものにできる（dialogs.add。行うアクションは同じ page-add）
 
 import { SHOWN_KINDS } from "../../../core/annotation"
 import { findBinder, findPage, findReference, NO_BINDER, NO_PAGE } from "../../../core/book"
@@ -71,7 +71,7 @@ export const BINDER_DELETE_DIALOG = kit.defineDialogWith<BinderSettingsArgs>()({
   edits: a => [a.binder],
 })
 
-// 設定のダイアログが受ける値: 選んで開くタブ（page はページ page の設定、book はステージのブックの設定）と、ページのタブで設定を変えるページ（開いたステージが開いている物の中のページ。
+// 基本設定のダイアログが受ける値: 選んで開くタブ（page はページ page の設定、book はステージのブックの設定）と、ページのタブで設定を変えるページ（開いたステージが開いている物の中のページ。
 // 無ければページのタブを出さない）
 export interface PageBookSettingsArgs {
   tab: "page" | "book"
@@ -114,14 +114,14 @@ export function typeSettingsCommand(type: string) {
   } as const
 }
 
-// タイプ type のページを作るダイアログ（タイプが名指していなければ base のダイアログ）。
+// タイプ type のページ作成ダイアログ（タイプが名指していなければ base のダイアログ）。
 // 受ける値が合うことは definePlugin が型で、名指したダイアログがあることは台帳アセンブルが確かめる
 function newPageDialog(catalog: CoreCatalog, type: string): DialogTaking<NewPageDialogArgs>
 function newPageDialog(catalog: CoreCatalog, type: string): string {
   return pageType(catalog, type).dialogs?.add ?? NEW_PAGE_DIALOG.id
 }
 
-// タイプ type のページを作るダイアログを開く（binder を書けば、そのバインダに足す）。AI 書きのタイプは、利用者が作れないので出さない
+// タイプ type のページ作成ダイアログを開く（binder を書けば、そのバインダに足す）。AI 書きのタイプは、利用者が作れないので出さない
 export const PAGE_NEW = kit.defineCommand({
   id: "page-new",
   performs: [PAGE_ADD.id],
@@ -209,7 +209,7 @@ export const REFERENCE_DELETE = kit.defineCommand({
   when: ctx => ctx.book !== NO_BOOK,
 })
 
-// 開いているページ（ブックの外のページでも）の設定を、設定のダイアログのページのタブで開く（ページの設定の項目が無いタイプでも、名前・紙・ロック・削除を持つ）
+// 開いているページ（ブックの外のページでも）の設定を、基本設定のダイアログのページのタブで開く（ページの設定の項目が無いタイプでも、名前・紙・ロック・削除を持つ）
 export const PAGE_SETTINGS = kit.defineCommand({
   id: "page-settings",
   performs: [PAGE_UPDATE.id, PAGE_LOCK.id, PAGE_UNLOCK.id],

@@ -136,7 +136,7 @@ describe("見た目のプラグイン", () => {
     expect(catalog.pageTypeIcons.has("@matomezu/nothing:nothing")).toBe(false)
   })
 
-  test("設定のダイアログのページのタブに足す部分は、自分のタイプにだけ付けられる（ほかのプラグインのタイプなら E334）", () => {
+  test("タイプの設定のダイアログに足す部分は、自分のタイプにだけ付けられる（ほかのプラグインのタイプなら E334）", () => {
     const panes = definePluginUi(definePlugin({ id: "panes" }), {
       pageSettingsPanes: { "@matomezu/drawing:drawing": () => null },
     })
@@ -144,7 +144,7 @@ describe("見た目のプラグイン", () => {
     expect(assembleUi(BUILTIN_UI).pageSettingsPanes.has("@matomezu/tree:tree")).toBe(true)
   })
 
-  test("ページを作るダイアログに足すペインは、自分のタイプにだけ付けられ（ほかのプラグインのタイプなら E341）、ダイアログを名指すタイプには付けられない（E342）", () => {
+  test("ページ作成ダイアログに足すペインは、自分のタイプにだけ付けられ（ほかのプラグインのタイプなら E341）、ダイアログを名指すタイプには付けられない（E342）", () => {
     const panes = definePluginUi(definePlugin({ id: "new-panes" }), {
       newPagePanes: { "@matomezu/drawing:drawing": () => null },
     })

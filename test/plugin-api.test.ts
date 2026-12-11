@@ -1215,7 +1215,7 @@ const COMPONENT_PROPS_FILES = [
   "web/src/plugins/base/print-preview/PrintPreviewView.tsx",
 ]
 test("プラグイン API の関数とフックが返す値と、プラグインのコンポーネントに渡る値は、null・undefined・任意のフィールドにしない", async () => {
-  expect(returnsNoneFree.length).toBe(13)
+  expect(returnsNoneFree.length).toBe(14)
   expect(argsNoneFree.length).toBe(2)
   const given = new Set<string>()
   for (const file of COMPONENT_PROPS_FILES)

@@ -24,7 +24,7 @@ export function libraryShownOf(folders: Folders, id: string): Shown | typeof NO_
   return at ? { kind: at.ref.kind, id } : NO_CONTENT
 }
 
-// ページを作るダイアログの鳥レンジ表示対象: 作る先（バインダ・書庫のフォルダか、書かなければ開いたステージが開いている物）
+// ページ作成ダイアログの鳥レンジ表示対象: 作る先（バインダ・書庫のフォルダか、書かなければ開いたステージが開いている物）
 export function newPageShownOf(args: NewPageDialogArgs, ctx: ShownContext): Shown | typeof NO_CONTENT {
   if (args.binder !== undefined) return { kind: SHOWN_KINDS.binder, id: args.binder }
   if (args.folder !== undefined) return libraryShownOf(ctx.folders, args.folder)
