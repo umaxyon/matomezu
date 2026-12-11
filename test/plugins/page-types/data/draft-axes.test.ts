@@ -4,6 +4,7 @@ import { expect, test } from "bun:test"
 import {
   type AxesDraft,
   axesOk,
+  axesProps,
   togglePicked,
   toggleValue,
   withView,
@@ -15,7 +16,7 @@ const axes = (over: Partial<AxesDraft> = {}): AxesDraft => ({
   view: "bar",
   x: 0,
   values: [1],
-  charts: [undefined],
+  looks: {},
   label: null,
   bar: "vertical",
   sort: "none",
@@ -23,6 +24,8 @@ const axes = (over: Partial<AxesDraft> = {}): AxesDraft => ({
   crowd: "skip",
   skip: "even",
   picked: [],
+  cardRow: null,
+  badges: {},
   ...over,
 })
 const draft = (types: ("number" | "text")[]): Draft => ({
@@ -35,14 +38,15 @@ test("項目の文字を出す行の印は、入れ替えるたびに行の順�
   expect(togglePicked(axes({ picked: [1, 3] }), 1).picked).toEqual([3])
 })
 
-test("値の列は入れ替えられ、系列は 8 本まで。外すと並びの系列の描き方も外れ、並べ替えの基準だった列なら基準も外れる", () => {
-  const on = toggleValue(axes({ values: [1], charts: ["line"] }), 2)
-  expect(on).toMatchObject({ values: [1, 2], charts: ["line", undefined] })
-  const off = toggleValue(axes({ values: [1, 2], charts: ["line", undefined], sortBy: 1 }), 1)
-  expect(off).toMatchObject({ values: [2], charts: [undefined], sortBy: null })
+test("値の列は入れ替えられ、系列は 8 本まで。外すと並べ替えの基準だった列なら基準も外れ、列のほかの項目は開いている間は残る", () => {
+  const on = toggleValue(axes({ values: [1], looks: { 1: { chart: "line" } } }), 2)
+  expect(on).toMatchObject({ values: [1, 2], looks: { 1: { chart: "line" } } })
+  const off = toggleValue(axes({ values: [1, 2], looks: { 1: { unit: "%" } }, sortBy: 1 }), 1)
+  expect(off).toMatchObject({ values: [2], looks: { 1: { unit: "%" } }, sortBy: null })
+  expect(axesProps(off).series).toEqual([{ column: 2 }])
+  expect(axesProps(toggleValue(off, 1)).series).toEqual([{ column: 2 }, { column: 1, unit: "%" }])
   const full = axes({
     values: Array.from({ length: MAX_SERIES }, (_, i) => i + 1),
-    charts: Array(MAX_SERIES).fill(undefined),
   })
   expect(toggleValue(full, 20)).toBe(full)
 })
@@ -59,8 +63,8 @@ test("軸が足りているのは、表か、X と値があって値が数の列
 })
 
 test("見た目をグラフにするとき、数の列が無ければ値は空のまま、列がまったく無ければ X も選ばない", () => {
-  const none = axes({ view: "table", x: null, values: [], charts: [] })
-  expect(withView(none, draft(["text"]), "bar")).toMatchObject({ x: 0, values: [], charts: [] })
+  const none = axes({ view: "table", x: null, values: [] })
+  expect(withView(none, draft(["text"]), "bar")).toMatchObject({ x: 0, values: [] })
   expect(withView(none, draft([]), "bar")).toMatchObject({ x: null, values: [] })
 })
 

@@ -451,6 +451,7 @@ export {
   useBodyGrips,
   useEndWhenBlocked,
   useInPlaceInput,
+  useTextColorHex,
 } from "./text/ui"
 export {
   inStandLayer,

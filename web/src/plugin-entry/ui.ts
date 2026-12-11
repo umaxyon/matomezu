@@ -312,6 +312,7 @@ export {
   useSubmitAnswers,
   useSwatches,
   useSystemFolderPicked,
+  useTextColorHex,
   useThemeVars,
   useToastRefused,
   useToolPlace,

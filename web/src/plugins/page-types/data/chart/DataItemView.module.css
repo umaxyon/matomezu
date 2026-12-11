@@ -96,3 +96,56 @@
   color: #fff;
   font-weight: 700;
 }
+/* 数字のカード: 外の枠は描かず（枠線・地・影を消す）、カードごとに地・枠線・角丸・影を付ける */
+.frame[data-view="card"]:not([data-empty]) {
+  border-color: transparent;
+  background: none;
+  filter: none;
+}
+/* カードを横に並べ、入りきらなければ折り返す。それでも入らなければ描く所の中でスクロールする */
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+}
+.card {
+  flex: 1 1 112px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--data-line);
+  border-radius: var(--data-radius);
+  background: var(--data-fill);
+  filter: var(--data-shadow);
+}
+.cardValue {
+  overflow: hidden;
+  white-space: nowrap;
+}
+/* 題（列の名前） */
+.cardTitle {
+  color: var(--data-card-title);
+  font-size: 11px;
+  line-height: 16px;
+}
+/* 値（大きな太字）と単位（小さめ） */
+.cardValue {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 36px;
+}
+.cardUnit {
+  margin-left: 2px;
+  font-size: 16px;
+}
+/* 前の行との差: 良い向きは success、悪い向きは error の文字の色（同じなら題の色） */
+.cardDelta {
+  color: var(--data-card-title);
+  font-size: 11px;
+  line-height: 16px;
+}

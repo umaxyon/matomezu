@@ -1,15 +1,15 @@
 // チャートのビュー: 枠の中に、文字の領域（キャプションと本文。base の CaptionBodyView）と、表やグラフを描く所を上下に並べる（areas.ts）。
 // 指すデータセットの表（useUsedPage で読む）が無い間は、点線の枠で、描く所の真ん中に「No Data」と出す。表があれば、軸を描く軸（axes.ts の drawnAxes）にして、見た目が表なら見出しの行（列の名前）の下に行を並べた表
 // （数の列は右寄せ、文字の列は左寄せ。列の幅と行の高さは size.ts の値で、セルの中では折り返さない。入りきらない行と列は描く所の中でスクロールする）、
-// グラフの見た目なら、グラフ（ChartView）を描く。
+// グラフの見た目なら、グラフ（ChartView）を描く。数字のカードなら、値の列ごとのカード（card.ts。外の枠は描かない）を横に並べ、入りきらなければ折り返す。
 // データを選んでいる間（紙をずらす道具の間は除く）は、本文の列の端につまみを出し、離したら本文の幅（bodyWidth）をアクション item-update で書く。
 // 表やグラフの動き（motion.ts）のきっかけは、ここで前の様子と比べて決める（表からグラフに変えたのも、見た目を変えたきっかけにする）。
 // データにテーマ（theme）を当てていれば、そのテーマのデータのテーマキーで描く。ページのタイプが使えないテーマならページのテーマのまま
 import { type ReactNode, useState } from "react"
 import { type ItemProps, NO_PAGE } from "../../../../plugin-api"
 import { type ItemViewProps, useMessages, usePerform, useStagePick, useUsedPage } from "../../../../plugin-api/ui"
-import { FULL_WIDTH, stagePageId, textColorVarName } from "../../../base"
-import { CaptionBodyView, EmojiText, NO_THEME, useBodyGrips, useThemeVars } from "../../../base/ui"
+import { FULL_WIDTH, stagePageId, textColorId, textColorVarName } from "../../../base"
+import { CaptionBodyView, EmojiText, NO_THEME, OneLineText, useBodyGrips, useThemeVars } from "../../../base/ui"
 import type { Table } from "../dataset/table"
 import { cellText } from "../dataset/table"
 import { kit } from "../kit"
@@ -17,6 +17,7 @@ import { areasOf } from "./areas"
 import { drawnAxes } from "./axes"
 import { type Badges, badgeOf, PLAIN_BADGE } from "./badges"
 import { ChartView } from "./ChartView"
+import { type Card, cardsOf } from "./card"
 import styles from "./DataItemView.module.css"
 import { DATA, DATA_TOKENS } from "./data"
 import { type MotionState, type MotionTrigger, motionOf, motionState } from "./motion"
@@ -59,6 +60,7 @@ export function DataItemView({ props: placed, size, id }: ItemViewProps<DataProp
   )
   let body: ReactNode
   if (!table) body = <div className={styles.noData}>{t("No Data")}</div>
+  else if (props.view === "card") body = <CardsView cards={cardsOf(table, props)} />
   else if (props.view !== "table")
     body = <ChartView table={table} props={props} size={areas.content} id={id} motion={motion} />
   else body = <TableView table={table} badges={props.badges} />
@@ -94,6 +96,45 @@ function useMotion(next: MotionState | null): { trigger: MotionTrigger | null; r
     return now
   }
   return last
+}
+
+// 差の文字の色: 良い向きは success、悪い向きは error（変わらなければ題の色）
+const DELTA_COLORS = { good: textColorVarName(textColorId("success")), bad: textColorVarName(textColorId("error")) }
+
+const TREND_MARKS = { up: "▲", down: "▼", flat: "±" } as const
+
+function CardsView({ cards }: { cards: Card[] }) {
+  const t = useMessages(kit)
+  return (
+    <div className={styles.cards}>
+      {cards.map(c => (
+        <div key={c.column} className={styles.card} data-card={c.column}>
+          <OneLineText as="div" className={styles.cardTitle} text={c.title} />
+          <div className={styles.cardValue}>
+            {c.value}
+            {c.unit !== undefined && (
+              <span className={styles.cardUnit}>
+                <EmojiText text={c.unit} />
+              </span>
+            )}
+          </div>
+          {c.delta && (
+            <OneLineText
+              as="div"
+              className={styles.cardDelta}
+              data-trend={c.delta.trend}
+              style={
+                c.delta.good === null
+                  ? undefined
+                  : { color: `var(${c.delta.good ? DELTA_COLORS.good : DELTA_COLORS.bad})` }
+              }
+              text={`${TREND_MARKS[c.delta.trend]} ${c.delta.text}${t("(from the previous row)")}`}
+            />
+          )}
+        </div>
+      ))}
+    </div>
+  )
 }
 
 function TableView({ table, badges }: { table: Table; badges: Badges | undefined }) {
