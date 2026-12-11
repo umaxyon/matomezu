@@ -5,15 +5,15 @@ import type { Rect } from "../../web/src/core/geom"
 import { byConnector, type ItemPage } from "../../web/src/core/placed"
 import { extentOf } from "../../web/src/plugins/base/place/grow"
 import { portAreasOf, rectsOf } from "../../web/src/plugins/base/place/placed"
+import { NEST_BOX } from "../boxes"
 import { drawingPage } from "../lineup"
 import { CORE_CATALOG } from "../support"
 
 const LINE = "@matomezu/line:connector-line"
-const BOX = "@matomezu/box:shape-nest-box"
 const setting = () => undefined
 
 const page = (items: object[]): ItemPage => drawingPage("p1", { title: "", items })
-const box = (id: string, x: number) => ({ id, item: BOX, x, y: 100, w: 100, h: 60, props: {} })
+const box = (id: string, x: number) => ({ id, item: NEST_BOX, x, y: 100, w: 100, h: 60, props: {} })
 const line = (id: string, from: string, to: string, props: Record<string, unknown> = {}) => ({
   id,
   item: LINE,

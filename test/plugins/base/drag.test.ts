@@ -5,7 +5,7 @@ import type { Book } from "../../../web/src/core/schema/book"
 import { shownRects } from "../../../web/src/plugins/base/place/items"
 import { GAP, type Rect } from "../../../web/src/plugins/base/place/push"
 import { clampBy, dragRects, dropManyRects, dropRects, track } from "../../../web/src/plugins/paper/placing/drag"
-import { CORE_CATALOG, newStore } from "../../support"
+import { CORE_CATALOG, sizedStore } from "../../support"
 
 const PAPER = { w: 1123, h: 794 } // A4 横
 const rects = (o: Record<string, Rect>) => new Map(Object.entries(o))
@@ -93,8 +93,7 @@ test("組ごとの間隔: 離したときに手前へ戻すのも、入れ替え
 })
 
 test("描いている形の四角: 左上と大きさに、ドラッグでずらして描く量を足す", () => {
-  const store = newStore()
-  store.actions.resizeStage("s1", { w: 1400, h: 1000 })
+  const store = sizedStore()
   store.actions.perform(
     "@matomezu/paper:item-place",
     { item: "@matomezu/box:shape-nest-box", at: { x: 100, y: 100 }, w: 100, h: 64 },

@@ -7,15 +7,14 @@ import { NO_CONTROL_CENTER } from "../../../web/src/core/def/action"
 import { performIn } from "../../../web/src/core/perform-world"
 import type { Book } from "../../../web/src/core/schema/book"
 import { MARK_ADD } from "../../../web/src/plugins/base/mark"
-import { CORE_CATALOG, joinedWorkroom, newStore } from "../../support"
+import { CORE_CATALOG, joinedWorkroom, sizedStore } from "../../support"
 
 type Drawing = Book
 const ON = { page: "p1" }
 
 // 見本のブック b1 の最初のページに箱を 2 つ置き、AI の参加したワークルームを 1 つ作った store
 function ready() {
-  const store = newStore()
-  store.actions.resizeStage("s1", { w: 1400, h: 1000 })
+  const store = sizedStore()
   const page = pagesOf(store.state.getState().books.b1 as Drawing)[0]!.id
   const place = (x: number) =>
     store.actions.perform(

@@ -11,11 +11,10 @@ import { LIBRARY_FOLDER, LIBRARY_UNFOLDED } from "../../web/src/plugins/base/lib
 import { definePlugin } from "../../web/src/store/plugin"
 import type { AIEditTicketOutcome } from "../../web/src/store/state"
 import { drawingPage, SLIDE, testBinder, testPage } from "../lineup"
-import { newStore, sequence, worldRows } from "../support"
+import { newStore, sequence, settled, worldRows } from "../support"
 
 type Store = ReturnType<typeof newStore>
 type Step = { run: () => void; library?: true }
-const settled = () => Promise.resolve()
 const rowsOf = (store: Store) => {
   const { pages, folders } = store.state.getState()
   return { pages: Object.values(pages), folders: Object.values(folders), settings: {} }

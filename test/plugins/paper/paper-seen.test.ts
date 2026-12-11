@@ -2,10 +2,10 @@
 import { expect, test } from "bun:test"
 import type { ItemPage } from "../../../web/src/core/placed"
 import { seenOnPaper } from "../../../web/src/plugins/paper/seen"
+import { NEST_BOX } from "../../boxes"
 import { CORE_CATALOG } from "../../support"
 
-const BOX = "@matomezu/box:shape-nest-box"
-const box = (id: string, x: number, y: number) => ({ id, item: BOX, x, y, w: 100, h: 100, props: { caption: id } })
+const box = (id: string, x: number, y: number) => ({ id, item: NEST_BOX, x, y, w: 100, h: 100, props: { caption: id } })
 const page = {
   id: "p",
   title: "p",
