@@ -228,3 +228,5 @@ export interface LibraryAppearanceExtras {}
 export interface WidgetExtras {}
 export interface LayoutExtras {}
 export interface PresentationViewExtras {}
+export interface NormalizeStepExtras {}
+export interface FollowStepExtras {}

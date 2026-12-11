@@ -2,10 +2,11 @@
 // ブックの中のページにも、ブックの外のページにも、同じ形でかける（ページの外の物は読まない）。
 // ビルトインプラグインだけが持つ（追加プラグインは definePlugin の型と台帳アセンブル E310 で止める）。perform が run のあとに並びの順にかける
 import type { NO_PAGE } from "../book"
+import type { NormalizeStepExtras } from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
 import type { ItemPage } from "../placed"
 
-export interface NormalizeStepDef {
+export interface NormalizeStepDef extends NormalizeStepExtras {
   // このステップだけが書くページのフィールド。アクションの run が変えたら、perform は断る
   pageFields: readonly string[]
   // pageFields を変えてよいアクション（ブックを前の状態に戻すもの）の id
