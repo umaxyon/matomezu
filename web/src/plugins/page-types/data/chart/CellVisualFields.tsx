@@ -14,8 +14,6 @@ import {
   Field,
   NO_COLOR,
   NO_SWATCHES,
-  NOT_A_NUMBER,
-  NumberInput,
   usePageTheme,
   useSwatches,
   useTextColorHex,
@@ -33,6 +31,9 @@ const VISUALS = ["text", "badge", "stars"] as const
 type VisualKind = (typeof VISUALS)[number]
 const VISUAL_TITLES = { text: "Text", badge: "Badges", stars: "Stars" } as const satisfies Record<VisualKind, string>
 const STEP_TITLES = { whole: "Per star", half: "Up to half" } as const satisfies Record<StarStep, string>
+
+// 選べる星の数
+const COUNTS = Array.from({ length: STAR_COUNT.max - STAR_COUNT.min + 1 }, (_, i) => STAR_COUNT.min + i)
 
 // 列 col にある値（空でないセルの文字。表の順で重ねない）
 const valuesOf = (draft: Draft, col: number): string[] => [
@@ -136,21 +137,22 @@ export function CellVisualFields({
 function StarsFields({ stars, onChange }: { stars: StarsVisual; onChange: (s: StarsVisual) => void }) {
   const t = useMessages(kit)
   const swatches = useSwatches(usePageTheme(), DATA_STAR_FILL)
-  const fits = (n: number) => Number.isInteger(n) && n >= STAR_COUNT.min && n <= STAR_COUNT.max
   return (
     <div className={styles.starFields}>
       <Field label={t("Number of stars")}>
         {id => (
-          <NumberInput
+          <select
             id={id}
+            className={controlClass}
             value={stars.max}
-            min={STAR_COUNT.min}
-            max={STAR_COUNT.max}
-            step={1}
-            accepts={fits}
-            onTyped={max => onChange({ ...stars, max })}
-            onLeave={max => max !== NOT_A_NUMBER && onChange({ ...stars, max })}
-          />
+            onChange={e => onChange({ ...stars, max: Number(e.target.value) })}
+          >
+            {COUNTS.map(n => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
         )}
       </Field>
       <Field label={t("Step")}>
