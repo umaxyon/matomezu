@@ -355,20 +355,26 @@ func (h *Hub) repickWithFirewall(e *hostEntrance) error {
 	if err != nil {
 		return err
 	}
+	h.moveFirewallRule(e, rules, from, to, e.keepPort)
+	return nil
+}
+
+// moveFirewallRule は、規則 rules を from から to へ付け替えて読み直し、to が許されたら keep(to) で覚える。そろわなければ覚えず、許可が効かない様子にする。
+// 途中で WSLプロキシが終わったら、様子を変えない（lostWSLProxy）。e.fwMu を持ち、e.mu を持たずに呼ぶ（入口と LAN の画面の入口の取り直しで同じ）
+func (h *Hub) moveFirewallRule(e *hostEntrance, rules firewall.Rules, from, to int, keep func(int)) {
 	moved := rules.Move(from, to)
 	r, read := rules.Read()
 	if h.lostWSLProxy(e, moved, read) {
-		return nil
+		return
 	}
 	ok := moved == nil && read == nil && firewall.Decide(r, to, false) == firewall.Allowed
 	e.mu.Lock()
 	if ok {
-		e.keepPort(to)
+		keep(to)
 	}
 	e.changedFirewall(!ok, r, read)
 	e.mu.Unlock()
 	h.kickHostEntrance()
-	return nil
 }
 
 // SetFirewall は、Windows のファイアウォールで、入口のポートを許可するか取り消す（UAC 1 回。利用者が答えるまで返らない）。
@@ -611,25 +617,47 @@ func freeScreenPort(rules firewall.Rules, host int, not ...int) (int, error) {
 	})
 }
 
-// keepScreenPort は、LAN の画面の入口のポートを port にして覚える（e.mu を持って呼ぶ）
+// keepScreenPort は、LAN の画面の入口のポートを port にして覚える（e.mu を持って呼ぶ。keepPortIn）
 func (e *hostEntrance) keepScreenPort(port int) {
 	c := e.screenConfig
-	if c.SavePort != nil {
-		if err := c.SavePort(port); err != nil {
-			fmt.Fprintln(os.Stderr, "hosts: could not keep the port of the screen entrance:", err)
-		}
-	}
-	c.Port = port
+	keepPortIn(&c.Port, c.SavePort, port, "the port of the screen entrance")
 }
 
-// keepPort は、入口のポートを port にして覚える（e.mu を持って呼ぶ）
+// keepPort は、入口のポートを port にして覚える（e.mu を持って呼ぶ。keepPortIn）
 func (e *hostEntrance) keepPort(port int) {
-	if e.config.SavePort != nil {
-		if err := e.config.SavePort(port); err != nil {
-			fmt.Fprintln(os.Stderr, "hosts: could not keep the port:", err)
+	keepPortIn(&e.config.Port, e.config.SavePort, port, "the port")
+}
+
+// keepPortIn は、ポート port を kept に入れ、save（nil なら覚えない）で保存する。保存できなくても、この起動の間は kept の番号を使う（ログに what を書く）
+func keepPortIn(kept *int, save func(int) error, port int, what string) {
+	if save != nil {
+		if err := save(port); err != nil {
+			fmt.Fprintln(os.Stderr, "hosts: could not keep "+what+":", err)
 		}
 	}
-	e.config.Port = port
+	*kept = port
+}
+
+// listenKept は、入口の網で、覚えたポート kept（0 なら空いている番号）で待つ。取れた番号は 0 の kept に keep で覚える。
+// 待てなければ、様子に出す番号（覚えた番号。0 なら出さない）と、開けなかった理由を返す（e.mu を持って呼ぶ。入口と LAN の画面の入口で同じ）
+func (e *hostEntrance) listenKept(kept int, keep func(int), what string) (ln net.Listener, port int, failed HostFailed) {
+	bind := ""
+	if e.config.Loopback {
+		bind = "127.0.0.1"
+	}
+	ln, err := net.Listen(e.network(), net.JoinHostPort(bind, strconv.Itoa(kept)))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "hosts: could not open "+what+":", err)
+		if kept != 0 {
+			return nil, kept, HostPortInUse
+		}
+		return nil, 0, HostListen
+	}
+	port = ln.Addr().(*net.TCPAddr).Port
+	if kept == 0 {
+		keep(port)
+	}
+	return ln, port, ""
 }
 
 // windowsPortFree は、NAT の WSL で、ポートが Windows で空いているか WSLプロキシに確かめる物（rules が WSLプロキシの規則のときだけ。ほかは nil）
@@ -695,26 +723,13 @@ func (h *Hub) tellHostStatus(was, now HostStatus) {
 
 // open は、覚えたポートで入口を開く。覚えていなければ空いている番号を取って覚える（e.mu を持って呼ぶ）
 func (e *hostEntrance) open(h *Hub) {
-	bind := ""
-	if e.config.Loopback {
-		bind = "127.0.0.1"
-	}
-	ln, err := net.Listen(e.network(), net.JoinHostPort(bind, strconv.Itoa(e.config.Port)))
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "hosts: could not open the entrance:", err)
-		e.status.Open, e.status.Addrs, e.status.Failed = false, nil, HostListen
-		if e.config.Port != 0 {
-			e.status.Port, e.status.Failed = e.config.Port, HostPortInUse
+	ln, port, failed := e.listenKept(e.config.Port, e.keepPort, "the entrance")
+	if ln == nil {
+		e.status.Open, e.status.Addrs, e.status.Failed = false, nil, failed
+		if port != 0 {
+			e.status.Port = port
 		}
 		return
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	if e.config.Port == 0 && e.config.SavePort != nil {
-		if err := e.config.SavePort(port); err != nil {
-			fmt.Fprintln(os.Stderr, "hosts: could not keep the port:", err)
-		} else {
-			e.config.Port = port
-		}
 	}
 	handler := h.hostsHandler(int(e.proto.Load()))
 	srv := peer.Server(e.config.Identity, handler)

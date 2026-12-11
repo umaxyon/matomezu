@@ -544,19 +544,25 @@ func (h *Hub) joinedParticipants() map[string]bool {
 	return h.joinedParticipantsHeld()
 }
 
-// joinedParticipantsHeld は joinedParticipants と同じ（h.mu を持って呼ぶ）
+// joinedParticipantsHeld は joinedParticipants と同じ（h.mu を持って呼ぶ。読めなければ空）
 func (h *Hub) joinedParticipantsHeld() map[string]bool {
+	out, _ := h.readJoinedParticipantsHeld()
+	return out
+}
+
+// readJoinedParticipantsHeld は、受け入れ済みの参加者の id の集まり。読めなければ err（空の集まりを「誰もいない」と取り違えない所が使う。h.mu を持って呼ぶ）
+func (h *Hub) readJoinedParticipantsHeld() (map[string]bool, error) {
 	out := map[string]bool{}
 	records, err := h.participantsHeld()
 	if err != nil {
-		return out
+		return out, err
 	}
 	for _, r := range records {
 		if r.accepted() {
 			out[r.ID] = true
 		}
 	}
-	return out
+	return out, nil
 }
 
 // nextWake は、通り道 l に流す知らせを 1 つ選んで l に貸し、流す形にして返す（無ければ false）。役目を終えた知らせは捨てる。
@@ -880,11 +886,6 @@ func (o Options) aiWatch(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "host or session is needed (the process id of the AI's program, or the session id it started with)", http.StatusBadRequest)
 		return
 	}
-	flusher, ok := w.(http.Flusher)
-	if !ok {
-		http.Error(w, "streaming is not supported", http.StatusInternalServerError)
-		return
-	}
 	q := r.URL.Query()
 	number := func(name string) int {
 		n, _ := strconv.Atoi(q.Get(name))
@@ -892,29 +893,24 @@ func (o Options) aiWatch(w http.ResponseWriter, r *http.Request) {
 	}
 	line := o.Hub.OpenWakesWith(host, q.Get("hostSpace"), q.Get("session"), WakeLimits{MaxLine: number("maxLine"), MaxNotice: number("maxNotice"), Gap: time.Duration(number("gap")) * time.Millisecond, Breaks: q.Get("breaks") == "1", Ahead: q.Get("ahead") == "1"})
 	defer o.Hub.CloseWakes(line)
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.WriteHeader(http.StatusOK)
-	flusher.Flush()
-	every := o.Keep
-	if every == 0 {
-		every = keepAlive
+	out, ok := openSSE(w)
+	if !ok {
+		return
 	}
-	tick := time.NewTicker(every)
+	tick := o.keepTicker()
 	defer tick.Stop()
 	for {
 		select {
 		case <-line.ready:
 			for {
-				out, ok := o.Hub.nextWake(line, time.Now())
+				wake, ok := o.Hub.nextWake(line, time.Now())
 				if !ok {
 					break
 				}
-				data, _ := json.Marshal(out)
-				if _, err := fmt.Fprintf(w, "event: wake\ndata: %s\n\n", data); err != nil {
+				data, _ := json.Marshal(wake)
+				if out.send("wake", data) != nil {
 					return
 				}
-				flusher.Flush()
 				if line.limits.Gap > 0 {
 					select {
 					case <-time.After(line.limits.Gap):
@@ -926,10 +922,9 @@ func (o Options) aiWatch(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		case <-tick.C:
-			if _, err := fmt.Fprint(w, "event: keep\ndata: {}\n\n"); err != nil {
+			if out.keep() != nil {
 				return
 			}
-			flusher.Flush()
 		case <-line.closed:
 			return
 		case <-r.Context().Done():

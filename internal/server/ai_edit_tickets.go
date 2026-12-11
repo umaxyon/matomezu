@@ -286,15 +286,22 @@ type FailedAIEditTicket struct {
 
 // TellFailed は、アクションが返した変え方で失敗にした AI 編集チケットの全部（ゴミ箱の中のブックの物は除く。変えた順）のうち、ワークルーム workroom の AI に渡す物を返し、渡した印を付ける
 func (h *Hub) TellFailed(workroom string) ([]FailedAIEditTicket, error) {
+	return tellTickets(h, workroom, func(t AIEditTicket) bool { return t.Failed }, func(t AIEditTicket, title string) FailedAIEditTicket {
+		return FailedAIEditTicket{Book: t.Book, Title: title, Key: t.Key, Changed: append([]string{}, t.Changed...)}
+	})
+}
+
+// tellTickets は、AI 編集チケットのうち、want に当たり、ゴミ箱の中に無いブックの物を、ワークルーム workroom の AI に渡す形 as（title はブックの名前）にして返し、渡した印を付ける（TellFailed・TellRemoved の中身）
+func tellTickets[T any](h *Hub, workroom string, want func(AIEditTicket) bool, as func(t AIEditTicket, title string) T) ([]T, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	out := []FailedAIEditTicket{}
+	out := []T{}
 	err := h.tell(workroom, func(t AIEditTicket) bool {
 		title, ok := h.titleOfToldBook(t.Book)
-		if !t.Failed || !ok {
+		if !want(t) || !ok {
 			return false
 		}
-		out = append(out, FailedAIEditTicket{Book: t.Book, Title: title, Key: t.Key, Changed: append([]string{}, t.Changed...)})
+		out = append(out, as(t, title))
 		return true
 	})
 	if err != nil {
@@ -313,21 +320,9 @@ type RemovedAIEditTicket struct {
 
 // TellRemoved は、アクションが返した変え方で消えたと記した AI 編集チケットの全部（ゴミ箱の中のブックの物は除く。変えた順）のうち、ワークルーム workroom の AI に渡す物を返し、渡した印を付ける
 func (h *Hub) TellRemoved(workroom string) ([]RemovedAIEditTicket, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	out := []RemovedAIEditTicket{}
-	err := h.tell(workroom, func(t AIEditTicket) bool {
-		title, ok := h.titleOfToldBook(t.Book)
-		if t.Removed == "" || !ok {
-			return false
-		}
-		out = append(out, RemovedAIEditTicket{Book: t.Book, Title: title, Key: t.Key, Cause: t.Removed})
-		return true
+	return tellTickets(h, workroom, func(t AIEditTicket) bool { return t.Removed != "" }, func(t AIEditTicket, title string) RemovedAIEditTicket {
+		return RemovedAIEditTicket{Book: t.Book, Title: title, Key: t.Key, Cause: t.Removed}
 	})
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
 }
 
 // forgetToldAIEditTickets は、ワークルーム workroom の AI に渡した、見られる前に消えた AI の変更と、失敗にした・消えたと記した AI 編集チケットを消す（その AI への利用者トリガートークのとき。h.mu を持って呼ぶ）。

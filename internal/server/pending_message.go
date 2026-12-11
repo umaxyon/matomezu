@@ -204,15 +204,9 @@ func (h *Hub) dropGonePendingHeld() {
 	if len(h.pending) == 0 {
 		return
 	}
-	records, err := h.participantsHeld()
+	joined, err := h.readJoinedParticipantsHeld()
 	if err != nil {
 		return
-	}
-	joined := map[string]bool{}
-	for _, r := range records {
-		if r.accepted() {
-			joined[r.ID] = true
-		}
 	}
 	gone := h.takePendingHeld(func(p pendingMessage) bool { return !joined[p.Receiver] })
 	for _, p := range gone {
