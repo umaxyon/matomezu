@@ -113,7 +113,7 @@ func (h *Home) ReadRestored() (Restored, error) {
 	return r, nil
 }
 
-// MarkRestored は、データを時点 at のデータに入れ替える前に、新しい印を書く（入れ替えに失敗しても、窓が余計に読み直し、AI が余計に読み直すだけ）
+// MarkRestored は、データを時点 at のデータに入れ替えたあとに、新しい印を書く（立った常駐が、窓に読み込み直させ、AI に知らせる）
 func (h *Home) MarkRestored(at time.Time) error {
 	b := make([]byte, 8)
 	if _, err := rand.Read(b); err != nil {

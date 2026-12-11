@@ -16,6 +16,7 @@ const LIST: BackupList = {
   keep: 7,
   dir: "/home/me/.matomezu/backups",
   defaultDir: "/home/me/.matomezu/backups",
+  restoreFailed: false,
   entries: [
     {
       name: "daily-20261211-000000-v29.db",
@@ -35,7 +36,7 @@ const LIST: BackupList = {
 }
 
 // 設定画面の「バックアップ」を開く。頼んだ物を覚える。reach が偽なら常駐が答えない（利用者の窓でない）
-async function renderBackups({ reach = true } = {}) {
+async function renderBackups({ reach = true, failing = false } = {}) {
   const asked: { configured: BackupSettings[]; restored: string[]; taken: number } = {
     configured: [],
     restored: [],
@@ -65,6 +66,7 @@ async function renderBackups({ reach = true } = {}) {
       },
       restore: async name => {
         asked.restored.push(name)
+        if (failing) list = { ...list, restoreFailed: true }
         return { ok: true }
       },
     },
@@ -110,6 +112,19 @@ test("［リストア］は確かめのダイアログを経て、一覧の中�
   })
   expect(asked.restored).toEqual(["daily-20261211-000000-v29.db"])
   expect(panel().textContent).toContain("リストアしています")
+})
+
+test("リストアを頼んだあと、常駐が入れ替えられずに立ち直れば、一覧を聞き直してできなかったと出す", async () => {
+  const { panel } = await renderBackups({ failing: true })
+  fireEvent.click(within(within(panel()).getAllByRole("row")[1]!).getByRole("button", { name: "リストア" }))
+  await act(async () => {
+    fireEvent.click(screen.getAllByRole("button", { name: "リストア" }).at(-1)!)
+  })
+  expect(panel().textContent).toContain("リストアしています")
+  await act(async () => {
+    await new Promise(r => setTimeout(r, 2100))
+  })
+  expect(within(panel()).getByRole("alert").textContent).toBe("リストアできませんでした")
 })
 
 test("スイッチと残す数は、置き場を既定（空）のまま設定を変えて頼む", async () => {

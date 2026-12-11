@@ -387,6 +387,7 @@ export const BackupListSchema = z.object({
   entries: z.array(
     z.object({ name: z.string(), kind: z.string(), at: z.string(), size: z.number(), newer: z.boolean() }),
   ),
+  restoreFailed: z.boolean(),
 }) satisfies z.ZodType<BackupList>
 export const BACKUP_CONFIGURED = z.union([
   z.object({ ok: z.literal(true), backups: BackupListSchema }),

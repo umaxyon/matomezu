@@ -18,7 +18,8 @@ export function useBackups(): {
   const instance = useInstance()
   const [list, setList] = useState<BackupList | typeof BACKUPS_LOADING | typeof BACKUPS_UNAVAILABLE>(BACKUPS_LOADING)
   const reload = useCallback(() => {
-    instance.backups().then(setList, () => setList(BACKUPS_UNAVAILABLE))
+    // 聞けなければ、前に聞けた一覧はそのまま（リストアで常駐が立ち直る間も）
+    instance.backups().then(setList, () => setList(was => (was === BACKUPS_LOADING ? BACKUPS_UNAVAILABLE : was)))
   }, [instance])
   useEffect(reload, [reload])
   return useMemo(

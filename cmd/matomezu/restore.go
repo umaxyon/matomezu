@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -74,6 +75,10 @@ func (c *restoreCmd) Run() error {
 	started, err := ensure(h, devHere(serverFlags{}))
 	if err != nil {
 		return errors.Join(failed, err)
+	}
+	if failed != nil {
+		// 画面から頼んだリストアなら、窓は立て直した常駐の一覧でできなかったと知る
+		_, _ = call(started, http.MethodPost, "api/backup/restore-failed")
 	}
 	fmt.Println(started.URL)
 	return failed

@@ -53,6 +53,18 @@ func TestRestoreTakesOnlyANameInTheList(t *testing.T) {
 	if want := filepath.Join(dir, list[0].Name); len(restored) != 1 || restored[0] != want {
 		t.Fatalf("restored = %v, want %s", restored, want)
 	}
+	// 入れ替えられずに立て直したと matomezu restore が伝えたら一覧に出し、次にリストアを頼めば消す
+	if _, got := send(t, "GET", s.URL+"/api/backup", "", nil); !strings.Contains(got, `"restoreFailed":false`) {
+		t.Fatalf("list = %s", got)
+	}
+	send(t, "POST", s.URL+"/api/backup/restore-failed", "", map[string]string{"Authorization": "Bearer secret"})
+	if _, got := send(t, "GET", s.URL+"/api/backup", "", nil); !strings.Contains(got, `"restoreFailed":true`) {
+		t.Fatalf("list after the failure = %s", got)
+	}
+	send(t, "POST", s.URL+"/api/backup/restore", `{"name":"`+list[0].Name+`"}`, nil)
+	if _, got := send(t, "GET", s.URL+"/api/backup", "", nil); !strings.Contains(got, `"restoreFailed":false`) {
+		t.Fatalf("list after asking again = %s", got)
+	}
 }
 
 // 置き場に書けなければ、設定を変えずに断る。既定の置き場は空（既定）として書く
