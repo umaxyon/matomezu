@@ -14,7 +14,14 @@ export {
 } from "./colors"
 export { aiDrawnPropsOfPage } from "./drawn-props"
 export { type AiOverlap, aiOverlapsOfPage, itemAiOverlaps, NO_AI_OVERLAPS } from "./overlaps"
-export { binderBackgroundShownToAi, pageShownToAi } from "./page-shown"
+export {
+  binderBackgroundShownToAi,
+  NO_PAGE_BACKGROUND,
+  type PageBackground,
+  pageBackgroundShownToAi,
+  pageBackgroundTextsOf,
+  pageShownToAi,
+} from "./page-shown"
 export {
   type AiFix,
   type AiTruncated,
