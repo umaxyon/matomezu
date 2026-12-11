@@ -302,7 +302,7 @@ function parsedFor(
 }
 
 // 対象 subject に、アクション id を引数 args で行えるかを、行う前に問う（run は回さない）。引数の通し方と backyardPage の確かめは perform と同じ（parsedFor）。
-// 引数が揃う前にも問えるよう、形に合わない引数は bad-args にせず、使えるかと認可ステップだけを答える（引数が無いと所が出せないので、所のステップでは止めない）
+// 引数が揃う前にも問えるよう、形に合わない引数は bad-args にせず、そのときは所のステップでも止めない（所が出せないため）。ほかは perform の行う前の確かめと同じ
 export function permitted(subject: unknown, id: string, args: unknown, ctx: PermitContext): Permitted | Refused {
   const action: ActionDef | undefined = ctx.catalog.actions.get(id)
   if (!action) return { ok: false, reason: "unknown" }
