@@ -172,6 +172,9 @@ func (c *serveCmd) Run() error {
 	// リストアして立て直したら、参加中の AI に 1 度だけ知らせる
 	if restored.Mark != "" && !restored.Told {
 		hub.TellRestored(restored.At)
+		if err := noteRestoredDepartures(hub, restored); err != nil {
+			fmt.Fprintln(os.Stderr, "restore: could not find the AIs the restored data does not have:", err)
+		}
 		if err := h.RestoredTold(); err != nil {
 			fmt.Fprintln(os.Stderr, "restore:", err)
 		}
@@ -584,4 +587,27 @@ func configureBackups(h *home.Home, s server.BackupSettings) error {
 		daily = home.BackupDailyOff
 	}
 	return h.WriteBackupSettings(home.BackupSettings{Daily: daily, Keep: s.Keep, Dir: s.Dir})
+}
+
+// noteRestoredDepartures は、リストアの前のデータ（印 r の Before）の写しを開き、そのとき参加していて、リストアしたデータに無い AI を、
+// 外れた参加者として常駐に記録させる（その会話に 1 度だけ伝える）。前のデータのバックアップには書かない
+func noteRestoredDepartures(hub *server.Hub, r home.Restored) error {
+	if r.Before == "" {
+		return nil
+	}
+	dir, err := os.MkdirTemp("", "matomezu-restored-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	copied := filepath.Join(dir, "before.db")
+	if err := storage.CopyData(r.Before, copied); err != nil {
+		return err
+	}
+	before, err := storage.OpenSQLite(copied)
+	if err != nil {
+		return err
+	}
+	defer before.Close()
+	return hub.NoteRestoredDepartures(before, r.At)
 }

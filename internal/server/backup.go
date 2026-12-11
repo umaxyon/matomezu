@@ -4,6 +4,7 @@ package server
 // 戻す物として画面から受けるのは、一覧の中の名前だけで、パスは受けない（ファイルは常駐が一覧から組む）
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -195,6 +196,73 @@ func (h *Hub) TellRestored(at time.Time) {
 	for id := range h.joinedParticipantsHeld() {
 		h.enqueueWake(wakeItem{participant: id, kind: wakeHost, line: line})
 	}
+}
+
+// NoteRestoredDepartures は、リストアの前のデータ before（読むだけ）で受け入れ済みだった参加者のうち、リストアしたデータに無い参加者を、
+// 外れた参加者として記録する（その会話に 1 度だけ伝える。at はリストアしたバックアップの時点）。今のデータの会話に結ばれたセッションは記録しない
+func (h *Hub) NoteRestoredDepartures(before storage.Storage, at time.Time) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	subject, workrooms := h.roles["participants"], h.roles["workrooms"]
+	if subject == "" {
+		return nil
+	}
+	records, err := before.Records()
+	if err != nil {
+		return err
+	}
+	gone := []participantRecord{}
+	rooms := map[string]string{}
+	for _, r := range records {
+		switch r.Subject {
+		case subject:
+			var p participantRecord
+			if json.Unmarshal(r.Body, &p) != nil || !p.accepted() {
+				continue
+			}
+			if _, now := h.recordTables[subject][p.ID]; !now {
+				gone = append(gone, p)
+			}
+		case workrooms:
+			var w workroomRecord
+			if json.Unmarshal(r.Body, &w) == nil {
+				rooms[w.ID] = w.Name
+			}
+		}
+	}
+	if len(gone) == 0 {
+		return nil
+	}
+	notes := map[string]participantNote{}
+	if body, err := before.ParticipantNotes(user); err != nil {
+		return err
+	} else if body != nil {
+		if err := json.Unmarshal(body, &notes); err != nil {
+			return err
+		}
+	}
+	when := storage.Stamp(at)
+	for _, p := range gone {
+		var sessions []string
+		for _, s := range []string{notes[p.ID].SessionID, notes[p.ID].WakeSession} {
+			if s != "" && !slices.Contains(sessions, s) {
+				sessions = append(sessions, s)
+			}
+		}
+		// その会話が、リストアしたデータでも参加（要求）中なら伝えない
+		if len(sessions) > 0 && !slices.ContainsFunc(sessions, func(s string) bool { return !h.sessionSittingHeld(s) }) {
+			continue
+		}
+		h.departures = slices.DeleteFunc(h.departures, func(o departure) bool {
+			return o.Participant == p.ID || slices.ContainsFunc(o.Sessions, func(x string) bool { return slices.Contains(sessions, x) })
+		})
+		h.departures = append(h.departures, departure{Participant: p.ID, Sessions: sessions, Workroom: rooms[p.Workroom], Why: departRestored, At: when})
+	}
+	if over := len(h.departures) - departuresMax; over > 0 {
+		h.departures = slices.Delete(h.departures, 0, over)
+	}
+	h.saveDeparturesHeld()
+	return nil
 }
 
 func restoredText(at time.Time) string {

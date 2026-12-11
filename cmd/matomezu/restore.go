@@ -14,7 +14,7 @@ import (
 )
 
 type restoreCmd struct {
-	Which string `arg:"" optional:"" help:"The number of the backup to restore, as the list shows it, or a data file (such as a downloaded backup) to replace the data with. Without it, list the backups."`
+	Which string `arg:"" optional:"" help:"The number of the backup to restore, as the list shows it, or a data file (such as a backup copied from another folder) to replace the data with. Without it, list the backups."`
 }
 
 // restoreKinds は、一覧に出すきっかけの言い方
@@ -88,10 +88,11 @@ func (c *restoreCmd) Run() error {
 // swapData は、止めた常駐のデータを src に入れ替え、入れ替えた印を残す（立った常駐が、窓に読み込み直させ、AI に知らせる）。
 // 入れ替えられなければ、データも印もそのまま
 func swapData(h *home.Home, src string, now time.Time) error {
-	if err := storage.RestoreData(h.DataPath(), h.BackupsDir(), src, now); err != nil {
+	before, err := storage.RestoreData(h.DataPath(), h.BackupsDir(), src, now)
+	if err != nil {
 		return fmt.Errorf("could not restore %s (the data is as it was): %w", filepath.Base(src), err)
 	}
-	if err := h.MarkRestored(storage.BackupTakenAt(src)); err != nil {
+	if err := h.MarkRestored(storage.BackupTakenAt(src), before); err != nil {
 		return fmt.Errorf("restored the data, but the open screens and the AIs are not told of it: %w", err)
 	}
 	return nil
