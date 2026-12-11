@@ -29,7 +29,7 @@ import {
 } from "./screen-reads"
 import { libraryShownReadsOf } from "./shown-rows"
 import { LIBRARY_CHOOSING, LIBRARY_PICKED } from "./state"
-import { goTo } from "./tree-arrows"
+import { goTo } from "./tree-goto"
 import { realOf } from "./workdesk-rows"
 
 // 選んだ物 chosen を使う: 参照エントリを置くか（placeChosen）、ページを選んで始めたコマンドに渡す（runChosen）
