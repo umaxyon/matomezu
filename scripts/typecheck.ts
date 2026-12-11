@@ -50,7 +50,7 @@ function check(project: string): Promise<Checked> {
   })
 }
 
-// tsc 1 つが使うメモリの見積もり（実測の峰は約 3.4GB。多くは 1〜1.5GB）
+// tsc 1 つが使うメモリの見積もり（いちばん重いプロジェクトの峰に合わせる）
 export const TSC_MB = 3500
 
 // 上限のある cgroup 1 つの、上限・使っている量・すぐ返せるページキャッシュ（MB）

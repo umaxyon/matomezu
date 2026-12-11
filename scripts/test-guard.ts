@@ -1,6 +1,7 @@
 // Claude Code の PreToolUse フック（matcher Bash）。全部のテストを手で流すのと、メモリの枠を手で選んで流すのを断る（規約の「作業の進め方」の「テスト」）
 //   .claude/settings.json の hooks から bun scripts/test-guard.ts で呼ばれ、標準入力のフックの入力（JSON）を読む
-//   && ; || | と改行で分けた部分ごとに見る。頭の環境変数（KEY=VAL）と、前に付く time・timeout <秒>・env は飛ばす
+//   ヒアドキュメントの中身と引用（'…'・"…"）の中は見ない（書き込む文やコミットのメッセージに出る名前で断らないため）。
+//   残りを && ; || | と改行で分けた部分ごとに見る。頭の環境変数（KEY=VAL）と、前に付く time・timeout <秒>・env は飛ばす
 //   全部のテスト: 流す物を名指ししない（- で始まる引数だけの）bun test・bun run test・bun run test:go・bun run e2e・go test ./...・playwright test
 //     （-run や -g で絞った物、ファイルやパッケージを名指しした物は通す）
 //   枠を手で選ぶ: systemd-run に matomezu の枠（--slice=matomezu…）を渡す物
@@ -9,6 +10,21 @@
 type Verdict = string | undefined
 
 const SKIPPED_HEADS = new Set(["time", "env", "nice"])
+
+// 値を空白で分けて取るオプション（値を名指しに数えない）。-c（playwright の設定）は別の組のテストを選ぶので、名指しに数える
+const VALUED = new Set([
+  "--timeout",
+  "-timeout",
+  "-count",
+  "-p",
+  "-parallel",
+  "--workers",
+  "-j",
+  "--retries",
+  "--repeat-each",
+  "--reporter",
+  "--preload",
+])
 
 // 部分の語から、頭の環境変数と前に付く物を外す
 function body(words: string[]): string[] {
@@ -24,10 +40,12 @@ function body(words: string[]): string[] {
 
 // 名指しの無い（- で始まる物だけの）引数か。-run・-g・--grep のように絞る物は名指しに数える。リダイレクト（2>&1 など）は見ない
 function namesNothing(args: string[]): boolean {
-  for (const a of args) {
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i] ?? ""
     if (/^\d*[<>]/.test(a)) continue
     if (!a.startsWith("-")) return false
     if (/^(-run|--run|-g|--grep)(=|$)/.test(a)) return false
+    if (VALUED.has(a)) i++
   }
   return true
 }
@@ -55,8 +73,24 @@ export function judgePart(words: string[]): Verdict {
   return undefined
 }
 
+// ヒアドキュメントの中身（<<EOF・<<'EOF'・<<-"EOF" から、その語だけの行まで）と、引用の中を消す
+export function withoutQuoted(command: string): string {
+  const lines = command.split("\n")
+  const kept: string[] = []
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? ""
+    kept.push(line)
+    const m = /<<-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/.exec(line)
+    if (!m) continue
+    const end = m[2]
+    while (i + 1 < lines.length && (lines[i + 1] ?? "").trim() !== end) i++
+    i++
+  }
+  return kept.join("\n").replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, "''")
+}
+
 export function judge(command: string): Verdict {
-  for (const part of command.split(/&&|\|\||[;|\n]/)) {
+  for (const part of withoutQuoted(command).split(/&&|\|\||[;|\n]/)) {
     const v = judgePart(part.trim().split(/\s+/).filter(Boolean))
     if (v) return v
   }
