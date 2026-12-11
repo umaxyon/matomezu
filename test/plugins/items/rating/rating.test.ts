@@ -5,14 +5,13 @@ import { expect, test } from "bun:test"
 import { pagesOf } from "../../../../web/src/core/book"
 import { shapesOf } from "../../../../web/src/core/placed"
 import type { Book } from "../../../../web/src/core/schema/book"
-import { placedSize } from "../../../../web/src/plugins/base"
+import { placedSize, starGap } from "../../../../web/src/plugins/base"
 import { ART_LOOK } from "../../../../web/src/plugins/base/art/size"
 import {
   draggedMax,
   pictSize,
   pressedValue,
   RATING,
-  starGap,
   valueFits,
   withMax,
   withStep,
