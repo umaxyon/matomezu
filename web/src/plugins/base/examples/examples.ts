@@ -69,7 +69,7 @@ export function examplePage(catalog: CoreCatalog, example: Example, lang: Lang):
 }
 
 // 作例のページ page の形が描くのに使う、ほかの作例の id（drawsFrom の先のうち、機能台帳の作例の物。並びは初めに出た順）
-export function examplesDrawnOn(catalog: CoreCatalog, page: ItemPage): string[] {
+function examplesDrawnOn(catalog: CoreCatalog, page: ItemPage): string[] {
   const named = new Set(examplesOf(catalog).map(e => e.def.id))
   return [...new Set(pagesDrawnOn(catalog, page))].filter(id => named.has(id))
 }
