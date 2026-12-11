@@ -20,6 +20,7 @@ import { openablePage, openablePageMeta } from "../../../core/library"
 import type { ItemPage } from "../../../core/placed"
 import type { Page } from "../../../core/schema/book"
 import { useMessages } from "../../../ui/i18n"
+import type { PresentationViewDef } from "../../../ui/plugin"
 import { PluginViewBoundary } from "../../../ui/plugin-view-boundary"
 import { PageScope } from "../../../ui/scope"
 import { useCatalog, useMatomezuState, useUiCatalog } from "../../../ui/store-context"
@@ -95,6 +96,10 @@ declare module "../../../core/catalog" {
     scrapView?: ComponentType<{ page: Page; onSize?(size: Size): void }>
   }
 }
+
+// プレゼンテーションのビュー view がページを絵に描けるか（スクラップのビューか印刷区画のビューを持つ。描けるなら、紙の効かないプレゼンテーションでも紙の広さで描く）
+export const drawsPage = (view: PresentationViewDef | undefined): boolean =>
+  !!view && (!!view.scrapView || !!view.printSheet)
 
 // スクラップを切り抜く広さ size の中身: プレゼンテーションのビューの定義に scrapView があればそれ、無ければ印刷区画のビュー（DrawnSheet）で描く。
 // onSize は、描いた広さ（scrapView が知らせた広さか size。DrawnSheet は測ってから描くプレゼンテーションの広さ）。描いた広さの枠に描く

@@ -1,6 +1,6 @@
 // 紙・向き・可変ページかの入力Form（ページ作成ダイアログ usePaperControls と、基本設定のダイアログ PagePaperFields）。選べる紙と向きはページのタイプの規定で決まり（1 つしか無ければ選べない）、
 // バインダに入るタイプ（スライド）は、そろえる相手のいる所（ページの設定と、今あるバインダに足すページ）では紙と向きを出さない（バインダの設定でまとめて変える）。
-// 紙の効かないタイプ（ステージに紙を置かず、印刷区画のビューも持たない。データセットなど）では紙と向きを出さない。
+// 紙の効かないタイプ（ステージに紙を置かず、印刷区画のビューもスクラップのビューも持たない。データセットなど）では紙と向きを出さない。
 // 可変ページかは、タイプが増やす向きの決め方を持つときだけ出す（利用者が向きを選ぶタイプなら、可変ページにすると増やす向きも選べる）。ページの設定では、変えたらすぐ、変えた項目だけをアクション page-update に渡す
 import { type ReactNode, useState } from "react"
 import { pageType } from "../../../core/core-catalog"
@@ -15,6 +15,7 @@ import { Choices, ChoiceText, Line, Note, Switch } from "../dialog-host/FormPart
 import { useRefusalText, useToastRefused } from "../dialog-host/refusal-hooks"
 import { kit } from "../kit"
 import { canGrow, growChoices } from "../place/grow"
+import { drawsPage } from "../scrap/ScrapView"
 import { useRefusedLabel } from "../settings/ChoiceSetting"
 import { PaperFields } from "./PaperFields"
 import { PAGE_UPDATE } from "./page-update"
@@ -49,13 +50,12 @@ export type PaperPatch = { paper?: Page["paper"]; orientation?: Page["orientatio
 // 紙の入力Form を出さないときの値（描くと何も出ない）
 const NO_CONTROLS: ReactNode = null
 
-// タイプ type のページに紙が効くか: ステージに紙を置くか、印刷区画のビュー（printSheet）を持つ
-function usePaperMatters(type: string | undefined): boolean {
+// タイプ type のページに紙が効くか: ステージに紙を置くか、ページを絵に描ける（印刷・スクラップ）
+function usePaperMatters(type: string): boolean {
   const catalog = useCatalog().core
   const views = useUiCatalog().presentationViews
-  if (type === undefined) return false
   const presentation = pageType(catalog, type).presentation
-  return catalog.presentations.get(presentation)?.paper !== false || !!views.get(presentation)?.printSheet
+  return catalog.presentations.get(presentation)?.paper !== false || drawsPage(views.get(presentation))
 }
 
 // 選んでいる紙の入力Form（controls）と、選んだ紙（patch。ページを作るので全部）。options は選べる紙と向き
@@ -66,7 +66,6 @@ function usePaperForm(
   shared: boolean, // 紙と向きを、そろえる相手に任せるか
 ) {
   const catalog = useCatalog().core
-  const matters = usePaperMatters(type)
   const [value, setValue] = useState<PaperValue | null>(start)
   if (!value || !options || type === undefined) return { controls: NO_CONTROLS, patch: {} }
   const patch: PaperPatch = { paper: value.paper, orientation: value.orientation, grows: value.grows ?? false }
@@ -75,7 +74,7 @@ function usePaperForm(
       type={type}
       value={value}
       options={options}
-      withoutPaper={shared || !matters}
+      shared={shared}
       growChoicesOf={growChoices(catalog, type)}
       onChange={change => setValue({ ...value, ...change })}
     />
@@ -83,13 +82,13 @@ function usePaperForm(
   return { controls, patch }
 }
 
-// 紙・向き・可変ページか・増やす向きの入力Form（value は選んでいる値。refused は変えたときに書けない理由。withoutPaper なら紙と向きを出さない（そろえる相手に任せるか、紙の効かないタイプ））。
+// 紙・向き・可変ページか・増やす向きの入力Form（value は選んでいる値。refused は変えたときに書けない理由。shared なら紙と向きを出さない（紙の効かないタイプでも出さない））。
 // 名前の列のある行に、紙と向きで 1 行、可変ページかと増やす向き（可変ページでなければ押せない）で 1 行にする
 function PaperGrowFields({
   type,
   value,
   options,
-  withoutPaper,
+  shared,
   growChoicesOf: choices,
   refused = () => NO_REFUSAL,
   onChange,
@@ -97,7 +96,7 @@ function PaperGrowFields({
   type: string
   value: PaperValue
   options: PaperOptions
-  withoutPaper: boolean
+  shared: boolean
   growChoicesOf: readonly GrowChoice[]
   refused?: (change: Partial<PaperValue>) => string | typeof NO_REFUSAL
   onChange: (change: Partial<PaperValue>) => void
@@ -108,7 +107,8 @@ function PaperGrowFields({
   const chosen = value.grows === true ? undefined : value.grows // 選んでいる増やす向き
   const growing = value.grows !== undefined
   const switchWhy = refused({ grows: growing ? undefined : (choices[0] ?? true) })
-  const paperFields = !withoutPaper && (
+  const matters = usePaperMatters(type)
+  const paperFields = !shared && matters && (
     <PaperFields
       papers={options.papers}
       orientations={options.orientations}
@@ -190,7 +190,6 @@ export function PagePaperFields({ page }: { page: Page }) {
   const tryPerform = useTryPerform()
   const toastRefused = useToastRefused()
   const refusalText = useRefusalText()
-  const matters = usePaperMatters(page.type)
   const choices = growChoices(catalog, page.type)
   const first = choices[0]
   const value: PaperValue = {
@@ -206,7 +205,7 @@ export function PagePaperFields({ page }: { page: Page }) {
       type={page.type}
       value={value}
       options={options}
-      withoutPaper={pageType(catalog, page.type).grouping === "binder" || !matters}
+      shared={pageType(catalog, page.type).grouping === "binder"}
       growChoicesOf={choices}
       refused={change => refusalText(tryPerform(PAGE_UPDATE.id, argsOf(change), { page: page.id }), "probe")}
       onChange={change => toastRefused(perform(PAGE_UPDATE.id, argsOf(change), { page: page.id }))}

@@ -130,6 +130,14 @@ test("書庫の右クリックのメニューで、ロックしたブックの�
   expect(rows("データの形")).toEqual([false, false])
 })
 
+test("ステージに紙を置かないマークダウンも、刷るので、ページ作成ダイアログに紙の行を出す（紙の効かないデータセットは dataset-view.test.tsx）", () => {
+  renderScreen()
+  fireEvent.click(screen.getByRole("button", { name: "ページを足す" }))
+  fireEvent.click(screen.getByRole("menuitem", { name: "マークダウン" }))
+  const dialog = screen.getByRole("dialog", { name: "新しいマークダウン" })
+  expect(within(dialog).getByLabelText("紙のサイズ")).toBeTruthy()
+})
+
 test("＋でページ作成ダイアログが開き（紙は A 判とレター・タブロイド・16:9）、名前と紙を決めて作ると、そのタブが選ばれる。名前が空なら作れない", () => {
   renderScreen()
   fireEvent.click(screen.getByRole("button", { name: "ページを足す" }))
