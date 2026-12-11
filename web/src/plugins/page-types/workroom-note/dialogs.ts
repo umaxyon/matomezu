@@ -1,12 +1,13 @@
 // ノートの行を書くダイアログ: 足す（line が無い）か、行 line を直す。to は書く先（ワークルームのノートならワークルーム、管理者が替わっても渡るノートならそのページ）、
 // book はノートのページの在るブック、kind は開いたノートの区分
+import type { SubjectId } from "../../../plugin-api"
 import { SHOWN_KINDS } from "../../../plugin-api"
 import { kit } from "./kit"
 import { NOTE_LINE } from "./line"
 import type { NoteKind } from "./note"
 
 // ワークルームの対象の定義の id（base の定義。ほかのプラグインの物なので、名前で書く）
-const WORKROOM_SUBJECT = "@matomezu/base:workroom"
+const WORKROOM_SUBJECT = "@matomezu/base:workroom" satisfies SubjectId
 
 export interface LineDialogArgs {
   to: { workroom: string } | { page: string }

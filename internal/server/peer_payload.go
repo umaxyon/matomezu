@@ -8,6 +8,7 @@ package server
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"os"
 	"slices"
 	"strings"
@@ -49,22 +50,28 @@ const (
 	reasonHopLimit    = "hop-limit"
 	reasonCancelled   = "cancelled" // 承認待ちのまま終わった
 	reasonNoWindow    = "no-window" // 受けるホストに、つながっている窓が無い
+
+	// AI 間メッセージ（send_message）だけの理由
+	reasonUnknownRecipient = "unknown-recipient" // その名前のワークルームに AI がいない
+	reasonUnknownHost      = "unknown-host"      // その名前のペアのホストが無い
+	reasonProtocolMismatch = "protocol-mismatch" // 相手のホストが別の常駐間通信プロトコルを持つ
+	reasonHostClosed       = "host-closed"       // このホストがほかのホストとつながない
 )
 
 // undeliveredReasons は、ほかのホストへ運ぶときの答えの理由 → 届かなかった結果の理由（無い物は refused）
 var undeliveredReasons = map[string]string{
-	"not-accepted":      reasonNotAccepted,
-	"refused":           reasonRefused,
-	"unreachable":       reasonUnreachable,
-	"no-answer":         reasonNoAnswer,
-	"no-recipient":      reasonNoRecipient,
-	"unknown-recipient": reasonNoRecipient,
-	"rally-limit":       reasonRallyLimit,
-	"hop-limit":         reasonHopLimit,
-	"unknown-host":      reasonUnreachable,
-	"protocol-mismatch": reasonUnreachable,
-	"host-closed":       reasonUnreachable,
-	"no-window":         reasonNoWindow,
+	reasonNotAccepted:      reasonNotAccepted,
+	reasonRefused:          reasonRefused,
+	reasonUnreachable:      reasonUnreachable,
+	reasonNoAnswer:         reasonNoAnswer,
+	reasonNoRecipient:      reasonNoRecipient,
+	reasonUnknownRecipient: reasonNoRecipient,
+	reasonRallyLimit:       reasonRallyLimit,
+	reasonHopLimit:         reasonHopLimit,
+	reasonUnknownHost:      reasonUnreachable,
+	reasonProtocolMismatch: reasonUnreachable,
+	reasonHostClosed:       reasonUnreachable,
+	reasonNoWindow:         reasonNoWindow,
 }
 
 // undeliveredReason は、運ぶときの答えの理由 reason の、届かなかった結果の理由
@@ -131,11 +138,11 @@ func (h *Hub) pairedAsUserHeld(hostID string) bool {
 func (h *Hub) hostIDByLabelHeld(label string) (string, *Performed) {
 	e := h.entrance.Load()
 	if e == nil {
-		return "", &Performed{OK: false, Reason: reasonRefused, Detail: settingOff + ", so the payload to host " + label + " cannot be sent; nothing was changed"}
+		return "", &Performed{OK: false, Reason: reasonRefused, Detail: settingOff + ", so the payload to host " + label + " cannot be sent" + nothingChanged}
 	}
 	target, labels := e.peers.byLabel(label)
 	if target == nil {
-		return "", &Performed{OK: false, Reason: reasonRefused, Detail: unknownHostDetail(label, labels) + "; nothing was changed"}
+		return "", &Performed{OK: false, Reason: reasonRefused, Detail: unknownHostDetail(label, labels) + nothingChanged}
 	}
 	return target.HostID, nil
 }
@@ -158,7 +165,7 @@ func (h *Hub) toHostHeld(m engine.Payload, id string, sender engine.PayloadSende
 		return delivery{}, &Performed{OK: false, Reason: reasonNoRecipient, Detail: fmt.Sprintf("no workroom has a name longer than %d characters, so the payload to host %s cannot be sent", workroomNameMax, label)}
 	}
 	if m.To.Receiver == "" && !fitsMessageText(m.Text) {
-		return delivery{}, &Performed{OK: false, Reason: reasonRefused, Detail: fmt.Sprintf("the text of the payload to the workroom %s on host %s has %d characters, more than the %d another host takes", m.To.Workroom, label, utf8.RuneCountInString(m.Text), messageTextMax)}
+		return delivery{}, &Performed{OK: false, Reason: reasonRefused, Detail: fmt.Sprintf("the text of the payload to the workroom %s on host %s has %d characters, more than the %d another host takes", m.To.Workroom, label, utf8.RuneCountInString(m.Text), aiwire.MessageTextMax)}
 	}
 	env := Envelope{
 		ID:          id,
@@ -344,11 +351,11 @@ func (h *Hub) notCarried(d delivery, why Performed) {
 func (h *Hub) replyToHost(hostID, room string, req MessageRequest) MessageSent {
 	e := h.entrance.Load()
 	if e == nil {
-		return MessageSent{Reason: "host-closed", Detail: settingOff + "; the reply was not sent"}
+		return MessageSent{Reason: reasonHostClosed, Detail: settingOff + "; the reply was not sent"}
 	}
 	_, label, ok := e.peers.pairedRecord(hostID)
 	if !ok {
-		return MessageSent{Reason: "unknown-host", Detail: "the host that waits for the reply is not paired with this host any more; the reply was not sent"}
+		return MessageSent{Reason: reasonUnknownHost, Detail: "the host that waits for the reply is not paired with this host any more; the reply was not sent"}
 	}
 	c, base, ok := h.peerTarget(e, hostID)
 	if !ok {

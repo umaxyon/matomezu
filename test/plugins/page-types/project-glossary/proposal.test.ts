@@ -11,6 +11,7 @@ import {
   termProposalMailOf,
   termProposalMailState,
 } from "../../../../web/src/plugins/page-types/project-glossary/proposal-mail"
+import { CORE_CATALOG } from "../../../support"
 import { ai, G, world } from "./world"
 
 const MAIL = "@matomezu/base:mail"
@@ -315,11 +316,20 @@ test("出したワークルームが無くなっていても決められる。�
   expect(x.proposals()[0]?.book).toBe(x.book())
 })
 
-test("作業の行は、見える用語集の在るプロジェクトのチケットの作業にだけ答える", () => {
-  const read = { record: () => ({ project: "p1" }), find: () => [] }
-  const work = { subject: "@matomezu/taskboard:ticket", id: "t1" }
+test("作業の行は、見える用語集の在るプロジェクトのチケットの作業にだけ答える（プロジェクトはチケットの定義の project-of が答える）", () => {
+  const x = world()
+  const added = x.act(USER, "@matomezu/taskboard:ticket-add", { project: x.project, name: "t", lane: "作業中" })
+  const ticket = (added.result as { ticket: string }).ticket
+  const record = x.now().records["@matomezu/taskboard:ticket"]?.[ticket]
+  const read = { record: () => record, find: () => [] }
+  const work = { subject: "@matomezu/taskboard:ticket", id: ticket }
   const line = (type: string, key = work) =>
-    TERM_PROPOSAL.aiWorkLine?.(key, read, { pagesIn: (_, k) => (k.id === "p1" ? [{ id: "g", type } as never] : []) })
+    TERM_PROPOSAL.aiWorkLine?.(
+      key,
+      read,
+      { pagesIn: (_, k) => (k.id === x.project ? [{ id: "g", type } as never] : []) },
+      CORE_CATALOG,
+    )
   expect(line(G("project-glossary"))).toContain("@matomezu/project-glossary:term-propose")
   expect(line("@matomezu/taskboard:release-notes")).toBeUndefined()
   expect(line(G("project-glossary"), { subject: "other:work", id: "t1" })).toBeUndefined()

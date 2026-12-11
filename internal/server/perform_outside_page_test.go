@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -428,5 +429,51 @@ func TestTheAICreatesAPageOutsideBooks(t *testing.T) {
 	}
 	if _, got := send(t, "POST", s.URL+"/api/ai/perform", `{"action":"@matomezu/base:page-create","args":{"folder":"library-home","type":"@matomezu/drawing:drawing","title":"AI の図"}}`, writer); !strings.Contains(got, `"ok":false`) {
 		t.Fatalf("page-create with a taken title = %s; want it refused", got)
+	}
+}
+
+// ブックの外のバインダでも、AI は read_page でバインダ背景のページを読めず（read_binder_background で読む）、ページが対象のアクションで直せない。
+// バインダ背景を入れ替えるには read_binder_background が答えた版が要る（無ければ version-needed、古ければ page-changed）
+func TestTheAIReachesABinderBackgroundOutsideBooksOnlyByItsOwnWays(t *testing.T) {
+	t.Parallel()
+	store := outsidePageStore(t)
+	s, _ := newServerOn(t, Options{}, store)
+	writer := writerAI(t, s.URL)
+	// ページを足すと、バインダ背景のページが添えられる
+	add := `{"action":"@matomezu/base:page-add","args":{"type":"@matomezu/slide-page:slide","into":{"binder":"n1"},"title":"C"},"on":{"book":"n1"}}`
+	if _, got := send(t, "POST", s.URL+"/api/ai/perform", add, writer); !strings.HasPrefix(got, `{"ok":true`) {
+		t.Fatalf("page-add = %s", got)
+	}
+	code, shown := send(t, "GET", s.URL+"/api/ai/binders/n1/background", "", writer)
+	var read struct {
+		Page struct {
+			ID string `json:"id"`
+		} `json:"page"`
+		Version int `json:"version"`
+	}
+	if code != 200 || json.Unmarshal([]byte(shown), &read) != nil || read.Page.ID == "" || !strings.Contains(shown, `"entry":{"kind":"binder","id":"n1"}`) {
+		t.Fatalf("background = %d %s", code, shown)
+	}
+	if code, body := send(t, "GET", s.URL+"/api/ai/pages/"+read.Page.ID, "", writer); code != 404 || !strings.Contains(body, "read_binder_background") {
+		t.Fatalf("read_page of the binder background = %d %s", code, body)
+	}
+	place := `{"action":"@matomezu/slide:slide-place","args":{"item":"@matomezu/slide:slide-ellipse","at":{"x":0,"y":0},"w":40,"h":40},"on":{"page":"` + read.Page.ID + `"}}`
+	if _, got := send(t, "POST", s.URL+"/api/ai/perform", place, writer); strings.HasPrefix(got, `{"ok":true`) || !strings.Contains(got, "read_binder_background") {
+		t.Fatalf("slide-place on the binder background = %s; want refused, telling read_binder_background", got)
+	}
+	set := func(versions string) string {
+		request := `{"action":"@matomezu/slide:binder-background-set","args":{"binder":"n1","shapes":[{"item":"@matomezu/slide:slide-ellipse","x":0,"y":0,"w":40,"h":40,"props":{}}]},"on":{"book":"n1"}` + versions + `}`
+		_, got := send(t, "POST", s.URL+"/api/ai/perform", request, writer)
+		return got
+	}
+	if got := set(""); !strings.Contains(got, `"reason":"version-needed"`) {
+		t.Fatalf("set without a version = %s; want version-needed", got)
+	}
+	current := fmt.Sprintf(`,"versions":{%q:%d}`, read.Page.ID, read.Version)
+	if got := set(current); !strings.HasPrefix(got, `{"ok":true`) {
+		t.Fatalf("set with the version read = %s", got)
+	}
+	if got := set(current); !strings.Contains(got, `"reason":"page-changed"`) {
+		t.Fatalf("set with an old version = %s; want page-changed", got)
 	}
 }

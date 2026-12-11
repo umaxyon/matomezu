@@ -13,6 +13,7 @@ import { PARTICIPANT_STATES } from "../../../core/def/subject"
 import type { MessageKey } from "../../../core/i18n/i18n"
 import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
+import type { AcceptArgName, JoinArgName } from "../../../core/participant"
 import { BIRD_IDS } from "../birds"
 import { BIRD_PALETTE_IDS } from "../birds/colors"
 import { kit } from "../kit"
@@ -127,6 +128,7 @@ const BIRD_ARGS = { bird: z.enum(BIRD_IDS), palette: z.enum(BIRD_PALETTE_IDS).op
 const NAME = z.string().trim().min(1).max(WORKROOM_NAME_MAX)
 
 // 参加の要求の引数（頼み直しを書くアクションも、link を省けるほかは同じ物を受ける）
+// 常駐が渡す引数の名前（core の JOIN_ARG_NAMES）を、過不足なく受ける
 const REQUEST_ARGS = z.strictObject({
   ai: z.string().trim().min(1).max(40),
   model: z.string().trim().min(1).max(80),
@@ -136,7 +138,7 @@ const REQUEST_ARGS = z.strictObject({
   adeWorkspace: ADE_WORKSPACE.optional(),
   aiUi: AI_UI.optional(),
   wantedName: NAME.optional(),
-})
+} satisfies Record<JoinArgName, z.ZodType>)
 
 export const PARTICIPANT_REQUEST = kit.defineAction({
   id: "participant-request",
@@ -255,8 +257,13 @@ export const PARTICIPANT_ACCEPT = kit.defineAction({
     return [READS_WORKROOM_KEYS, READS_ADMIN, ...into]
   },
   userOnly: true,
+  runsWhenAIJoins: "accept-participant",
   args: z.union([
-    z.strictObject({ workroom: idRef(z.string().min(1)), occupant: OCCUPANT }),
+    // 常駐が開発用の再参加の承認で渡す形（core の ACCEPT_ARG_NAMES）
+    z.strictObject({ workroom: idRef(z.string().min(1)), occupant: OCCUPANT } satisfies Record<
+      AcceptArgName,
+      z.ZodType
+    >),
     z.strictObject({
       newWorkroom: NEW_WORKROOM,
       discarding: z.strictObject({ workroom: idRef(z.string().min(1)), occupant: OCCUPANT }).optional(),

@@ -10,6 +10,7 @@ package server
 import (
 	"errors"
 	"fmt"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"time"
 
 	"github.com/umaxyon/matomezu/internal/engine"
@@ -41,12 +42,6 @@ type stallNote struct {
 type mergeNudge struct {
 	work engine.WorkKey
 	head string
-}
-
-// turnBranch は、ターンが終わったフックが読んだ、AI のプログラムが動くディレクトリの git のブランチ（POST /api/ai/context-use の branch）
-type turnBranch struct {
-	engine.BranchFacts
-	Head string `json:"head"` // ブランチの先頭のコミット
 }
 
 // CheckStalls は、時点 now の参加者それぞれの停滞を確かめ、変わった様子を窓に知らせ、停滞した AI にまだ知らせていなければ知らせる。
@@ -121,7 +116,7 @@ func (h *Hub) checkStallsLocked(now time.Time) ([]engine.HostPerform, error) {
 }
 
 // HeardTurnBranch は、セッション sessionID のフックがターンの終わりに読んだブランチ b を受け、結ばれた参加者にマージを催促する（mergeNudgeLocked）
-func (h *Hub) HeardTurnBranch(sessionID string, p aiProgram, b turnBranch) error {
+func (h *Hub) HeardTurnBranch(sessionID string, p aiProgram, b aiwire.TurnBranch) error {
 	var err error
 	herr := h.heardHook(sessionID, p, func(_ []participantRecord, ids []string) bool {
 		for _, id := range ids {
@@ -139,7 +134,7 @@ func (h *Hub) HeardTurnBranch(sessionID string, p aiProgram, b turnBranch) error
 
 // mergeNudgeLocked は、ターンを終えた参加者 p のワークルームが作業中で、p が利用者を待っておらず、ブランチ b にほかのブランチにもリモートにも無いコミットがあれば、
 // マージを催促する（同じ作業と先頭のコミットの組には続けて催促しない。h.mu を持って呼ぶ）。催促したら停滞の知らせを重ねない（停滞を知らせた覚えを立て、AI がツールを使えば消える）
-func (h *Hub) mergeNudgeLocked(p string, b turnBranch) error {
+func (h *Hub) mergeNudgeLocked(p string, b aiwire.TurnBranch) error {
 	room := h.actorOfParticipantHeld(p).Workroom
 	if room == "" || b.Only <= 0 || b.Head == "" {
 		return nil
@@ -154,7 +149,7 @@ func (h *Hub) mergeNudgeLocked(p string, b turnBranch) error {
 	if goOn && started != nil && !st.goOnNudged[*started] {
 		return nil
 	}
-	nudge, notice, plugin, work, err := h.engine.WorkroomMergeNudge(room, facts, b.BranchFacts, hubSource{h})
+	nudge, notice, plugin, work, err := h.engine.WorkroomMergeNudge(room, facts, engine.BranchFacts{Branch: b.Branch, Only: b.Only}, hubSource{h})
 	if err != nil || !nudge || work == nil {
 		return err
 	}

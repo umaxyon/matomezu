@@ -15,6 +15,7 @@ package server
 
 import (
 	"encoding/json"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"net/http"
 	"slices"
 
@@ -244,19 +245,11 @@ func (h *Hub) tell(workroom string, each func(t AIEditTicket) bool) error {
 	return h.putTickets(list)
 }
 
-// UndoneAIEditTicket は、見られる前に消えた AI の変更の、ステージエントリ 1 つの分（AI に渡す形。Entry はその id の文字列。AI の応えを待つ物の一覧の entry〈{kind, id}〉とは形が違う）
-type UndoneAIEditTicket struct {
-	Entry string          `json:"entry"`
-	Title string          `json:"title"`
-	At    string          `json:"at"`
-	Lost  json.RawMessage `json:"lost"`
-}
-
 // TellUndone は、見られる前に消えた AI の変更の全部（ゴミ箱の中の物は除く。変えた順）のうち、ワークルーム workroom の AI に渡す物を返し、渡した印を付ける
-func (h *Hub) TellUndone(workroom string) ([]UndoneAIEditTicket, error) {
+func (h *Hub) TellUndone(workroom string) ([]aiwire.UndoneTicket, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	out := []UndoneAIEditTicket{}
+	out := []aiwire.UndoneTicket{}
 	err := h.tell(workroom, func(t AIEditTicket) bool {
 		given := false
 		if t.Key != "" {
@@ -264,7 +257,7 @@ func (h *Hub) TellUndone(workroom string) ([]UndoneAIEditTicket, error) {
 		}
 		for _, l := range t.Lost {
 			if title, ok := h.titleOfStageEntry(l.Entry); ok {
-				out = append(out, UndoneAIEditTicket{Entry: l.Entry, Title: title, At: t.At, Lost: l.Lost})
+				out = append(out, aiwire.UndoneTicket{Entry: l.Entry, Title: title, At: t.At, Lost: l.Lost})
 				given = true
 			}
 		}
@@ -276,58 +269,37 @@ func (h *Hub) TellUndone(workroom string) ([]UndoneAIEditTicket, error) {
 	return out, nil
 }
 
-// FailedAIEditTicket は、アクションが返した変え方で失敗にした AI 編集チケット 1 つ（AI に渡す形。Key は郵便の id など）
-type FailedAIEditTicket struct {
-	Book    string   `json:"book"`
-	Title   string   `json:"title"`
-	Key     string   `json:"key"`
-	Changed []string `json:"changed"`
+// TellFailed は、アクションが返した変え方で失敗にした AI 編集チケットの全部（ゴミ箱の中のブックの物は除く。変えた順）のうち、ワークルーム workroom の AI に渡す物を返し、渡した印を付ける
+func (h *Hub) TellFailed(workroom string) ([]aiwire.FailedTicket, error) {
+	return tellTickets(h, workroom, func(t AIEditTicket) bool { return t.Failed }, func(t AIEditTicket, title string) aiwire.FailedTicket {
+		return aiwire.FailedTicket{Book: t.Book, Title: title, Key: t.Key, Changed: append([]string{}, t.Changed...)}
+	})
 }
 
-// TellFailed は、アクションが返した変え方で失敗にした AI 編集チケットの全部（ゴミ箱の中のブックの物は除く。変えた順）のうち、ワークルーム workroom の AI に渡す物を返し、渡した印を付ける
-func (h *Hub) TellFailed(workroom string) ([]FailedAIEditTicket, error) {
+// tellTickets は、AI 編集チケットのうち、want に当たり、ゴミ箱の中に無いブックの物を、ワークルーム workroom の AI に渡す形 as（title はブックの名前）にして返し、渡した印を付ける（TellFailed・TellRemoved の中身）
+func tellTickets[T any](h *Hub, workroom string, want func(AIEditTicket) bool, as func(t AIEditTicket, title string) T) ([]T, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	out := []FailedAIEditTicket{}
+	out := []T{}
 	err := h.tell(workroom, func(t AIEditTicket) bool {
 		title, ok := h.titleOfToldBook(t.Book)
-		if !t.Failed || !ok {
+		if !want(t) || !ok {
 			return false
 		}
-		out = append(out, FailedAIEditTicket{Book: t.Book, Title: title, Key: t.Key, Changed: append([]string{}, t.Changed...)})
+		out = append(out, as(t, title))
 		return true
 	})
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
-}
-
-// RemovedAIEditTicket は、アクションが返した変え方で、郵便が消えたと記した AI 編集チケット 1 つ（AI に渡す形。Key は郵便の id など、Cause は消えたわけ）
-type RemovedAIEditTicket struct {
-	Book  string `json:"book"`
-	Title string `json:"title"`
-	Key   string `json:"key"`
-	Cause string `json:"cause"`
 }
 
 // TellRemoved は、アクションが返した変え方で消えたと記した AI 編集チケットの全部（ゴミ箱の中のブックの物は除く。変えた順）のうち、ワークルーム workroom の AI に渡す物を返し、渡した印を付ける
-func (h *Hub) TellRemoved(workroom string) ([]RemovedAIEditTicket, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	out := []RemovedAIEditTicket{}
-	err := h.tell(workroom, func(t AIEditTicket) bool {
-		title, ok := h.titleOfToldBook(t.Book)
-		if t.Removed == "" || !ok {
-			return false
-		}
-		out = append(out, RemovedAIEditTicket{Book: t.Book, Title: title, Key: t.Key, Cause: t.Removed})
-		return true
+func (h *Hub) TellRemoved(workroom string) ([]aiwire.RemovedTicket, error) {
+	return tellTickets(h, workroom, func(t AIEditTicket) bool { return t.Removed != "" }, func(t AIEditTicket, title string) aiwire.RemovedTicket {
+		return aiwire.RemovedTicket{Book: t.Book, Title: title, Key: t.Key, Cause: t.Removed}
 	})
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
 }
 
 // forgetToldAIEditTickets は、ワークルーム workroom の AI に渡した、見られる前に消えた AI の変更と、失敗にした・消えたと記した AI 編集チケットを消す（その AI への利用者トリガートークのとき。h.mu を持って呼ぶ）。
