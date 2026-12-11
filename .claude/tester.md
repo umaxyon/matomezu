@@ -9,6 +9,8 @@ integration（main から生やした、取り込み用のブランチ）に入�
 
 ## テスターの回し方
 
+テスターの worktree の `.claude/settings.local.json` の `env` に `"CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP": "1"` を置く。Claude Code が、メモリが少ないときにバックグラウンドの tester.ts を止めないようにするため（メモリはテストの枠の上限が守る）。このファイルは git に入らないので、worktree を作り直したら置き直す。効くのは Claude Code を起動し直してから
+
 1. main の worktree で `bun scripts/tester.ts` を Claude Code のバックグラウンドで流す（`cd <main の worktree> && bun scripts/tester.ts`、引数は付けない）。自分の worktree では流さない。自分の worktree は直しのブランチに替わるので、そこで流すと古いテスターのコードで回る
 2. 終わったら、標準出力の json の `kind` を見て、下の表のとおりにする。終わりのコードは passed のときだけ 0 で、ほかの kind では 1 になる。どちらも異常ではないので、kind を見る（引数の誤りの 2 だけは main_manager に送る）
 3. すぐ 1 に戻る。止めるのは main_manager かユーザーに言われたときだけ。担当に聞いた答えを待つ間も回し続ける
