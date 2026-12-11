@@ -14,16 +14,8 @@ import type { LibraryAndBooks } from "./library"
 import type { Records } from "./records"
 import { sameData } from "./same"
 import type { BinderMeta, Book, BookMeta, Page } from "./schema/book"
-import {
-  NO_STAGE,
-  NOTHING_OPENED,
-  openBook,
-  openedEntry,
-  openOutsideBinder,
-  openOutsidePage,
-  type Stage,
-  shownPageId,
-} from "./stage"
+import { NO_STAGE, NOTHING_OPENED, openedEntry, type Stage, shownPageId } from "./stage"
+import { openBook, openOutsideBinder, openOutsidePage } from "./stage-open"
 import type { Tools, ToolWorld } from "./tools"
 import {
   emptied,
