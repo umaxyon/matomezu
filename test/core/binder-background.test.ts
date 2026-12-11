@@ -163,3 +163,71 @@ test("バインダ背景のページには、アノテーションを付けら�
   expect(byAi.ok).toBe(false)
   expect(performIn(w, "@matomezu/slide:slide-place", place, { page: "s1" }, { ...ctx(), actor: AI }).ok).toBe(true)
 })
+
+const SET = "@matomezu/slide:binder-background-set"
+const PLACE = "@matomezu/slide:slide-place"
+const backgroundSlide = (w: World, done: ReturnType<typeof performIn>) =>
+  ((binderAfter(w, done).background as { slide?: { id: string }[] }).slide ?? []) as {
+    id: string
+    item: string
+    x: number
+  }[]
+// 世界 w の f1 のバインダ背景の形
+const bgShapes = (w: World) => (w.pages["f1-bg"] as unknown as { slide: { id: string; x: number }[] }).slide
+// world の f1 のバインダ背景に、模様（最背面に入る形）と丸と文字枠を置いた世界
+function placed(): World {
+  let w = world()
+  for (const args of [
+    { item: "@matomezu/slide:slide-ellipse", at: { x: 10, y: 10 }, w: 40, h: 40 },
+    { item: "@matomezu/slide:slide-pattern", at: { x: 0, y: 0 }, w: 200, h: 100 },
+    { item: "@matomezu/slide:slide-text", at: { x: 60, y: 10 }, props: { text: "題" } },
+  ]) {
+    const done = performIn(w, PLACE, args, { page: "f1-bg" }, ctx())
+    if (!done.ok) throw new Error("place")
+    w = { ...w, ...withChanges(w, done.changes ?? { pages: {}, folders: {} }) }
+  }
+  return w
+}
+
+test("バインダ背景を読んだ形をそのまま返すと、何も変わらない", () => {
+  const w = placed()
+  const before = bgShapes(w)
+  expect(before).toHaveLength(3)
+  const done = performIn(w, SET, { binder: "f1", shapes: before }, { book: "b1" }, { ...ctx(), actor: AI })
+  expect(done.ok).toBe(true)
+  expect(backgroundSlide(w, done)).toEqual(before as never)
+})
+
+test("バインダ背景を丸ごと入れ替える: id を書いた形は保ち、書かない形は新しく置き、並びに無い形は消える。空なら全部消える", () => {
+  const w = placed()
+  const [pattern, ellipse] = bgShapes(w) as [{ id: string; x: number }, { id: string; x: number }]
+  const moved = { ...ellipse, x: 99 }
+  const { id: _id, ...fresh } = ellipse
+  const done = performIn(w, SET, { binder: "f1", shapes: [moved, fresh] }, { book: "b1" }, ctx())
+  expect(done.ok).toBe(true)
+  const after = backgroundSlide(w, done)
+  expect(after).toHaveLength(2)
+  expect(after[0]).toMatchObject({ id: ellipse.id, x: 99 })
+  expect(after.map(s => s.id)).not.toContain(pattern.id)
+  expect(new Set(after.map(s => s.id)).size).toBe(2)
+  const cleared = performIn(w, SET, { binder: "f1", shapes: [] }, { book: "b1" }, ctx())
+  expect(backgroundSlide(w, cleared)).toEqual([])
+})
+
+test("バインダ背景の入れ替えは、今の形に無い id・重なる id・無いバインダを断る", () => {
+  const w = placed()
+  const [, ellipse] = bgShapes(w)
+  const on = { book: "b1" }
+  expect(performIn(w, SET, { binder: "f1", shapes: [{ ...ellipse, id: "zz" }] }, on, ctx()).ok).toBe(false)
+  expect(performIn(w, SET, { binder: "f1", shapes: [ellipse, ellipse] }, on, ctx()).ok).toBe(false)
+  expect(performIn(w, SET, { binder: "no", shapes: [] }, on, ctx()).ok).toBe(false)
+})
+
+test("ブックの外のバインダのバインダ背景も入れ替えられる", () => {
+  const w = worldOf(libraryWith([], [testBinder("n1", "束", SLIDE, slide("s1"))]))
+  const shape = { x: 0, y: 0, item: "@matomezu/slide:slide-ellipse", w: 40, h: 40, props: {} }
+  const done = performIn(w, SET, { binder: "n1", shapes: [shape] }, { book: "n1" }, ctx())
+  expect(done.ok).toBe(true)
+  const after = withChanges(w, done.ok ? (done.changes ?? { pages: {}, folders: {} }) : { pages: {}, folders: {} })
+  expect((after.pages["n1-bg"] as { slide?: unknown[] }).slide).toHaveLength(1)
+})

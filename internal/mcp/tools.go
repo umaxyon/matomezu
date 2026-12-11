@@ -12,7 +12,7 @@ import (
 
 // instructions は、つないだ AI に渡す matomezu の説明
 const instructions = "matomezu shows books (such as diagrams) to the user in a browser. " +
-	"Use view to see what the user is looking at, list_books, read_folder, read_book and read_page to read, read_records for the records plugins keep (such as the task board), actions to see what can be done, and perform to do it. " +
+	"Use view to see what the user is looking at, list_books, read_folder, read_book and read_page to read (read_binder_background for the background a binder lays under its pages), read_records for the records plugins keep (such as the task board), actions to see what can be done, and perform to do it. " +
 	"The user may put notes and marks on things on a page; view, list_books and read_folder tell you which wait for your answer (awaiting), and actions describes each kind of annotation and how to answer it. " +
 	"Changes appear at once on screens showing that book; use show to put a book or a page on the user's screen. " +
 	"Other AIs join matomezu too, each in a workroom with a name, on this host and on the hosts it is paired with. " +
@@ -86,7 +86,7 @@ var tools = []tool{
 	},
 	{
 		"read_book",
-		"Read a book: the book without its pages' contents (title, settings and so on), its lineup as an outline (each entry is a page: kind page, id, title, type, size in characters and version, which goes up each time that page changes; or a binder of pages of one type: kind binder, id, title, pageType and its own lineup of pages; or a reference: kind reference, id and of, the page or binder elsewhere it shows only to look at ({kind, id}; read a page with read_page by of.id), with that one's title and type (pageType for a binder, with its pages: id and title, to read with read_page); while that one is in the trash or cannot be read, only visible false), its version (see list_books) and its annotations (such as the user's notes and marks: page, the page they are on; anchors, the things of that page they are tied to: an id, or a span of a text field ({field, start, end, quote}: the UTF-16 positions in that field and the text there); and awaiting, whether they wait for your answer) and bookAnnotations, those on the book itself (book and anchors are the book's id; give on.book to answer them). " +
+		"Read a book: the book without its pages' contents (title, settings and so on), its lineup as an outline (each entry is a page: kind page, id, title, type, size in characters and version, which goes up each time that page changes; or a binder of pages of one type: kind binder, id, title, pageType and its own lineup of pages, and background when its page type has a binder background (laid under its pages: id, shapes, how many items it has, and texts, their names; read it with read_binder_background); or a reference: kind reference, id and of, the page or binder elsewhere it shows only to look at ({kind, id}; read a page with read_page by of.id), with that one's title and type (pageType for a binder, with its pages: id and title, to read with read_page); while that one is in the trash or cannot be read, only visible false), its version (see list_books) and its annotations (such as the user's notes and marks: page, the page they are on; anchors, the things of that page they are tied to: an id, or a span of a text field ({field, start, end, quote}: the UTF-16 positions in that field and the text there); and awaiting, whether they wait for your answer) and bookAnnotations, those on the book itself (book and anchors are the book's id; give on.book to answer them). " +
 			"Read the contents of a page with read_page.",
 		map[string]any{
 			"type":                 "object",
@@ -133,6 +133,38 @@ var tools = []tool{
 			}
 			return api.Get(path)
 		}, narrowPage),
+		true,
+	},
+	{
+		"read_binder_background",
+		"Read a binder's binder background: the page laid under the pages of that binder (such as the slides of a slide binder), outside its lineup, which read_page does not read. binder is the binder's id (read_book answers the binders of a book with their background; read_folder a binder that is not in a book). It answers as read_page answers a page: entry, folder (the binder), page (the binder background, with its items: on a slide binder, slide holds them in the order drawn, each with id, x, y, item, w, h, scale and props), version (give it in perform's versions when you change the binder background), placed, truncated, overlaps, colors and drawnProps as read_page tells them, with no annotations (none stand on a binder background) and no fixes in truncated. " +
+			"Change it with an action that sets a binder background (see actions), not with the actions on a page. " +
+			"A binder that has no binder background, or that you cannot read, is refused. A binder background too large to be answered at once is refused (too-large): with outline, its items are an outline (id, item, size in characters); with item, only that item (and what is inside it) and what is told of it are answered.",
+		map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"binder":  map[string]any{"type": "string", "description": "The binder's id (see read_book or read_folder)."},
+				"outline": map[string]any{"type": "boolean", "description": "Answer the binder background's items as an outline (id, item, size in characters) instead of in full."},
+				"item":    map[string]any{"type": "string", "description": "The id of an item on the binder background (any depth): answer only that item and what is inside it."},
+			},
+			"required":             []string{"binder"},
+			"additionalProperties": false,
+		},
+		reading(func(api caller, args map[string]any) (json.RawMessage, error) {
+			binder, _ := args["binder"].(string)
+			q := url.Values{}
+			if outline, _ := args["outline"].(bool); outline {
+				q.Set("outline", "1")
+			}
+			if item, _ := args["item"].(string); item != "" {
+				q.Set("item", item)
+			}
+			path := "api/ai/binders/" + url.PathEscape(binder) + "/background"
+			if len(q) > 0 {
+				path += "?" + q.Encode()
+			}
+			return api.Get(path)
+		}, narrowBinderBackground),
 		true,
 	},
 	{
@@ -445,11 +477,19 @@ func hostFailed(err error) (string, bool) {
 const maxAnswer = 60000
 
 // narrowPage は、read_page の答えが上限を超えたときの絞り方の説明
-func narrowPage(args map[string]any) string {
+func narrowPage(args map[string]any) string { return narrowWith("read_page", args) }
+
+// narrowBinderBackground は、read_binder_background の答えが上限を超えたときの絞り方の説明
+func narrowBinderBackground(args map[string]any) string {
+	return narrowWith("read_binder_background", args)
+}
+
+// narrowWith は、ページを答える MCP 公開ツール tool の答えが上限を超えたときの絞り方の説明
+func narrowWith(tool string, args map[string]any) string {
 	if item, _ := args["item"].(string); item != "" {
-		return "read an item inside it: call read_page with outline to see the items of the page, or read_page with the id of an item inside this one"
+		return "read an item inside it: call " + tool + " with outline to see the items of the page, or " + tool + " with the id of an item inside this one"
 	}
-	return "call read_page with outline to see the items of the page (id, item, size), then with item to read them one at a time"
+	return "call " + tool + " with outline to see the items of the page (id, item, size), then with item to read them one at a time"
 }
 
 // dispatch は、引数をその MCP 公開ツールの inputSchema で確かめてから呼ぶ。合わなければ呼ばずに、合わない所を返す（inputSchema は AI がもう持っている）

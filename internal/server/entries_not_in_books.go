@@ -88,6 +88,25 @@ func (h *Hub) AIPageOf(want string) (stageEntry, json.RawMessage) {
 	return entry, page
 }
 
+// AIBinderBackgroundOf は、AI に見せるバインダ binder のバインダ背景のページの、それを開くステージエントリ（ブックの中ならブック、外ならそのバインダ）と id と本文。
+// バインダでない・バインダ背景を持たないバインダと、AI に見せない所（AIPageOf と同じ決まり）のバインダは、本文が nil
+func (h *Hub) AIBinderBackgroundOf(binder string) (stageEntry, string, json.RawMessage) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	f, ok := h.folders[binder]
+	if !ok || f.role != storage.RoleBinder || f.background == "" || !h.aiSeesPage(f.background) {
+		return stageEntry{}, "", nil
+	}
+	p, ok := h.pages[f.background]
+	if !ok {
+		return stageEntry{}, "", nil
+	}
+	if book := h.bookShowingPage(f.background); book != "" {
+		return stageEntry{Kind: "book", ID: book}, f.background, p.body
+	}
+	return stageEntry{Kind: storage.KindBinder, ID: binder}, f.background, p.body
+}
+
 // PageNotInBook は、ブックの外のページ id（pagesNotInBooks と同じ決まり）のステージエントリ（そのページか、それを持つバインダ）と本文（ブックの外のページでなければ本文は nil）
 func (h *Hub) PageNotInBook(id string) (stageEntry, json.RawMessage) {
 	h.mu.Lock()

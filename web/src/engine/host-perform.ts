@@ -3,6 +3,7 @@
 
 import { actorOfWire, isAI, type WireActor } from "../core/actor"
 import { type Annotations, restoreAnnotations } from "../core/annotation"
+import { isBinderBackgroundIn } from "../core/binder-background"
 import { findPage, foundPage, pageById, pagesOf } from "../core/book"
 import { readablePage, readLibrary } from "../core/book-read"
 import { type BulkFill, bulkActionOf, type LibraryRows, performBulk } from "../core/bulk"
@@ -378,15 +379,28 @@ function versionRefusal(
   for (const [id, row] of Object.entries((one.actionChanges ?? one.changes)?.pages ?? {})) {
     if (!(id in was.pages)) continue
     const given = versions?.[id]
+    // バインダ背景のページは read_binder_background で読む
+    const background = isBinderBackgroundIn(was, id)
+    const reader = background ? "read_binder_background" : "read_page"
     if (given) {
       if (given.read === given.now) continue
       return {
         ok: false,
         reason: "page-changed",
-        detail: `the page ${idInText(id)} changed after you read it (you read version ${given.read}; it is now version ${given.now}), so nothing was changed: read it again with read_page and do it on what it is now, with that version in versions`,
+        detail: `the ${background ? "binder background" : "page"} ${idInText(id)} changed after you read it (you read version ${given.read}; it is now version ${given.now}), so nothing was changed: read it again with ${reader} and do it on what it is now, with that version in versions`,
       }
     }
-    if (row === REMOVED || !textChanged(catalog, pageIn(before.pages, id), pageIn(after.pages, id))) continue
+    if (row === REMOVED) continue
+    // バインダ背景の形を変えるときは、文字が変わらなくても版が要る（丸ごと入れ替えるので、利用者が直している形を黙って消さない）
+    if (background) {
+      if (!slideChanged(pageIn(before.pages, id), pageIn(after.pages, id))) continue
+      return {
+        ok: false,
+        reason: "version-needed",
+        detail: `this changes the binder background ${idInText(id)}, so nothing was changed: give in versions the version of the binder background you read (${reader} answers it), and it is done only when nobody changed it after you read it`,
+      }
+    }
+    if (!textChanged(catalog, pageIn(before.pages, id), pageIn(after.pages, id))) continue
     return {
       ok: false,
       reason: "version-needed",
@@ -395,6 +409,10 @@ function versionRefusal(
   }
   return undefined
 }
+
+// ページの形だけの並び（slide）が was から now に変わったか
+const slideChanged = (was: ItemPage | undefined, now: ItemPage | undefined): boolean =>
+  JSON.stringify(was?.slide ?? []) !== JSON.stringify(now?.slide ?? [])
 
 // ページの文字が was から now に変わったか（中身を持っていない・探せないタイプで文字が分からなければ、変わったとみなす）
 function textChanged(catalog: CoreCatalog, was: ItemPage | undefined, now: ItemPage | undefined): boolean {

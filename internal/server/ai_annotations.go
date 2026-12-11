@@ -283,12 +283,40 @@ func (o Options) aiPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no such page", http.StatusNotFound)
 		return
 	}
-	folder := o.Hub.FolderOfPage(want)
 	list, err := o.annotationsOf(entry.ID)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	o.answerAIPage(w, r, aiPageRead{want: want, entry: entry, page: page, folder: o.Hub.FolderOfPage(want), annotations: list})
+}
+
+// aiBinderBackground は、バインダ {binder} のバインダ背景のページを、aiPage と同じ形で（MCP 公開ツール read_binder_background）。
+// アノテーションは付かないので annotations は空、folder はそのバインダ。truncated の fixes は答えない（ページが対象のアクションは、AI がバインダ背景に向けると断られる）
+func (o Options) aiBinderBackground(w http.ResponseWriter, r *http.Request) {
+	binder := r.PathValue("binder")
+	entry, id, page := o.Hub.AIBinderBackgroundOf(binder)
+	if page == nil {
+		http.Error(w, "no such binder background", http.StatusNotFound)
+		return
+	}
+	o.answerAIPage(w, r, aiPageRead{want: id, entry: entry, page: page, folder: binder, annotations: nil, noFixes: true})
+}
+
+// aiPageRead は、AI に 1 ページを答えるための物: ページの id（want）・本文・それを開くステージエントリ・入っているフォルダ・そのステージエントリのアノテーション。
+// noFixes なら、truncated の fixes を答えない
+type aiPageRead struct {
+	want        string
+	entry       stageEntry
+	page        json.RawMessage
+	folder      string
+	annotations []json.RawMessage
+	noFixes     bool
+}
+
+// answerAIPage は、1 ページを AI に答える（aiPage の形。?outline=1 で目次、?item=id でその物だけ）
+func (o Options) answerAIPage(w http.ResponseWriter, r *http.Request, p aiPageRead) {
+	want, entry, page, folder, list := p.want, p.entry, p.page, p.folder, p.annotations
 	onPage := pick(list, func(a aiAnnotation) bool { return a.Page != nil && *a.Page == want })
 	if r.URL.Query().Get("outline") != "" {
 		outlined, err := o.Hub.AIPageOutline(page, bookIDOf(entry))
@@ -298,6 +326,17 @@ func (o Options) aiPage(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, map[string]any{"entry": entry, "folder": folder, "page": outlined, "version": o.Hub.PageVersion(want), "annotations": onPage})
 		return
+	}
+	look := func(ids []string, answer map[string]any) {
+		out, err := o.Hub.AIPageLook(page, ids, answer)
+		if err == nil && p.noFixes {
+			err = withoutFixes(out)
+		}
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, out)
 	}
 	if item := r.URL.Query().Get("item"); item != "" {
 		found, ids, ok, err := o.Hub.AIItem(page, item, bookIDOf(entry))
@@ -313,12 +352,7 @@ func (o Options) aiPage(w http.ResponseWriter, r *http.Request) {
 		onItem := pick(list, func(a aiAnnotation) bool {
 			return a.Page != nil && *a.Page == want && slices.ContainsFunc(anchorIDs(a), within)
 		})
-		answer, err := o.Hub.AIPageLook(page, ids, map[string]any{"entry": entry, "folder": folder, "page": want, "item": found, "version": o.Hub.PageVersion(want), "annotations": onItem})
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		writeJSON(w, answer)
+		look(ids, map[string]any{"entry": entry, "folder": folder, "page": want, "item": found, "version": o.Hub.PageVersion(want), "annotations": onItem})
 		return
 	}
 	shown, err := o.Hub.AIPage(page, bookIDOf(entry))
@@ -326,12 +360,24 @@ func (o Options) aiPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	answer, err := o.Hub.AIPageLook(page, nil, map[string]any{"entry": entry, "folder": folder, "page": shown, "version": o.Hub.PageVersion(want), "annotations": onPage})
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
+	look(nil, map[string]any{"entry": entry, "folder": folder, "page": shown, "version": o.Hub.PageVersion(want), "annotations": onPage})
+}
+
+// withoutFixes は、答え answer の truncated から、どの物の fixes も除く（truncated が無ければ何もしない）
+func withoutFixes(answer map[string]any) error {
+	raw, ok := answer["truncated"].(json.RawMessage)
+	if !ok {
+		return nil
 	}
-	writeJSON(w, answer)
+	var list []map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &list); err != nil {
+		return err
+	}
+	for _, t := range list {
+		delete(t, "fixes")
+	}
+	answer["truncated"] = list
+	return nil
 }
 
 // aiAwaiting は、AI の応えを待っているアノテーションの全部（{"awaiting": [{"entry", "title", "annotation", "brief"}]}。entry はステージエントリ（ブックか、ブックの外のページ・バインダ）、レコードに付いた物は entry の代わりに record（{"kind": レコードの種類, "id"}）、title はその名前（レコードなら一覧の題）。ブックを置いた順、続けてブックの外のステージエントリ、続けてレコード、
