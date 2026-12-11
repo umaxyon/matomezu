@@ -1,8 +1,9 @@
 // 設定カテゴリ「バックアップ」: 一番上に毎日取るかのスイッチと置き場（パスを書くか［既定の置き場に］。書けないフォルダは常駐が断る）。
 // その下に、取る時の説明・残す数・［今すぐ取る］と、今の置き場のバックアップの一覧（取った時刻・きっかけ・大きさ・［リストア］）。
 // ［リストア］は確かめのダイアログを経て、常駐に一覧の中の名前で頼む（常駐は止まって立ち直り、窓はリストアされたと出す）。
+// 頼んだあとは、立ち直った常駐に一覧を聞き直し、入れ替えられずに立ち直ったなら（restoreFailed）できなかったと出す。
 // 一番下に、画面が開けないときに端末で打つ matomezu restore。利用者の窓でなければ（常駐が答えなければ）何も出さない
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import type { BackupEntry, BackupList } from "../../../store/host-state"
 import { useMessages } from "../../../ui/i18n"
 import { Confirm } from "../dialog-host/Confirm"
@@ -32,6 +33,9 @@ const shownSize = (size: number): string => {
 
 type Pending = "idle" | "working" | "failed"
 
+// リストアを頼んだあと、一覧を聞き直す間
+const RESTORE_POLL_MS = 2000
+
 export function BackupCategory() {
   const backups = useBackups()
   if (backups.list === BACKUPS_LOADING || backups.list === BACKUPS_UNAVAILABLE) return null
@@ -54,6 +58,7 @@ function Backups({
   const [taking, setTaking] = useState<Pending>("idle")
   const [restoring, setRestoring] = useState<BackupEntry | null>(null)
   const [restored, setRestored] = useState<"idle" | "started" | "failed" | "unknown" | "newer">("idle")
+  const [askedWith, setAskedWith] = useState<BackupList | null>(null) // リストアを頼んだときの一覧
   // 置き場は、既定の置き場なら空で頼む（既定の置き場が変わっても付いていく）
   const change = (next: { daily?: BackupList["daily"]; keep?: number; dir?: string }) => {
     const want = { daily: list.daily, keep: list.keep, dir: list.dir === list.defaultDir ? "" : list.dir, ...next }
@@ -80,6 +85,7 @@ function Backups({
   }
   const onRestore = (entry: BackupEntry) => {
     setRestoring(null)
+    setAskedWith(list)
     restore(entry.name).then(
       answer => {
         setRestored(answer.ok ? "started" : answer.reason)
@@ -88,6 +94,14 @@ function Backups({
       () => setRestored("failed"),
     )
   }
+  // リストアを頼んだあとは、立ち直った常駐が答えるまで一覧を聞き直す（入れ替えたなら、窓はリストアされたと出して止まる）
+  useEffect(() => {
+    if (restored !== "started") return
+    const timer = setInterval(reload, RESTORE_POLL_MS)
+    return () => clearInterval(timer)
+  }, [restored, reload])
+  // 頼んだときの一覧のあとに届いた一覧で見る（前に失敗した印を、頼んだ物の失敗と取り違えない）
+  if (restored === "started" && list !== askedWith && list.restoreFailed) setRestored("failed")
   const kindOf = (kind: string): string =>
     ({
       daily: t("Daily"),

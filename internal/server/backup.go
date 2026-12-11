@@ -60,9 +60,11 @@ type BackupList struct {
 	Dir        string        `json:"dir"`
 	DefaultDir string        `json:"defaultDir"`
 	Entries    []BackupEntry `json:"entries"`
+	// RestoreFailed は、画面から頼んだリストアが入れ替えられずに終わった（この常駐が立ってから。次にリストアを頼むまで）
+	RestoreFailed bool `json:"restoreFailed"`
 }
 
-func backupList(b *Backups) (BackupList, error) {
+func (h *Hub) backupList(b *Backups) (BackupList, error) {
 	set, err := b.Settings()
 	if err != nil {
 		return BackupList{}, err
@@ -72,7 +74,7 @@ func backupList(b *Backups) (BackupList, error) {
 	if err != nil {
 		return BackupList{}, err
 	}
-	list := BackupList{Daily: set.Daily, Keep: set.Keep, Dir: dir, DefaultDir: b.DefaultDir, Entries: make([]BackupEntry, 0, len(all))}
+	list := BackupList{Daily: set.Daily, Keep: set.Keep, Dir: dir, DefaultDir: b.DefaultDir, Entries: make([]BackupEntry, 0, len(all)), RestoreFailed: h.restoreFailed.Load()}
 	for _, e := range all {
 		list.Entries = append(list.Entries, BackupEntry{Name: e.Name, Kind: e.Kind, At: e.At, Size: e.Size, Newer: e.Form > storage.DataVersion()})
 	}
@@ -92,7 +94,7 @@ func (o Options) backupRoutes(mux *lanRoutes) {
 		if b == nil {
 			return
 		}
-		list, err := backupList(b)
+		list, err := o.Hub.backupList(b)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -108,7 +110,7 @@ func (o Options) backupRoutes(mux *lanRoutes) {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		list, err := backupList(b)
+		list, err := o.Hub.backupList(b)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -138,7 +140,7 @@ func (o Options) backupRoutes(mux *lanRoutes) {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		list, err := backupList(b)
+		list, err := o.Hub.backupList(b)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -171,11 +173,17 @@ func (o Options) backupRoutes(mux *lanRoutes) {
 			writeJSON(w, map[string]any{"ok": false, "reason": "newer"})
 			return
 		}
+		o.Hub.restoreFailed.Store(false)
 		if err := b.Restore(all[i].Path(dir)); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
 		writeJSON(w, map[string]any{"ok": true})
+	}))
+	// matomezu restore が入れ替えられずに常駐を立て直したとき、立て直した常駐に伝える（窓は一覧で知る）
+	mux.Handle("POST /api/backup/restore-failed", o.auth(func(w http.ResponseWriter, _ *http.Request) {
+		o.Hub.restoreFailed.Store(true)
+		writeJSON(w, map[string]any{})
 	}))
 }
 

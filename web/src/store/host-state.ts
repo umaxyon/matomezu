@@ -5,13 +5,15 @@
 // run は画面から版を上げる様子: ready（上げられる）・running（上げている）・failed（上げられなかったか、上げる途中でできなかった事がある。もう一度上げられる）。無ければ、画面から上げられない
 // バックアップの一覧と設定（常駐の backup.go の BackupList）: daily は毎日取るか、keep は残す数（毎日の分と今すぐ取った分）、dir は今の置き場、
 // defaultDir は既定の置き場。entries は今の置き場のバックアップ（新しい順）: name は常駐がリストアする物を見分ける名前、kind は取ったきっかけ、
-// at は取った時刻（ISO 8601）、size はバイト数、newer はこの版より新しい版のデータの形（リストアできない）
+// at は取った時刻（ISO 8601）、size はバイト数、newer はこの版より新しい版のデータの形（リストアできない）。
+// restoreFailed は、画面から頼んだリストアが入れ替えられずに終わり、常駐が元のデータのまま立ち直った（次にリストアを頼むまで）
 export interface BackupList {
   daily: "on" | "off"
   keep: number
   dir: string
   defaultDir: string
   entries: readonly BackupEntry[]
+  restoreFailed: boolean
 }
 export interface BackupEntry {
   name: string
