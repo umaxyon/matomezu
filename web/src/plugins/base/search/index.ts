@@ -141,7 +141,7 @@ export const SEARCH_REPLACE_ONE = kit.defineCommand({
   permissionScope: ctx => {
     const search = searchOf(ctx)
     const cur = search === NO_STATE ? "none" : search.current
-    return { page: cur !== "none" ? cur.page : (hereId(ctx) ?? undefined) }
+    return { page: cur !== "none" ? cur.page : hereId(ctx) }
   },
   run: (ctx, a) => {
     const search = searchOf(ctx)
@@ -163,7 +163,7 @@ export const SEARCH_REPLACE_ALL = kit.defineCommand({
   id: "search-replace-all",
   title: "Replace all",
   performs: [TEXT_REPLACE.id],
-  permissionScope: ctx => (searchScopeOf(ctx) === "book" ? { allPages: true } : { page: hereId(ctx) ?? undefined }),
+  permissionScope: ctx => (searchScopeOf(ctx) === "book" ? { allPages: true } : { page: hereId(ctx) }),
   run: (ctx, a) => {
     const search = searchOf(ctx)
     if (search === NO_STATE || !searchable(ctx)) return

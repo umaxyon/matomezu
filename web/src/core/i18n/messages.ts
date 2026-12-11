@@ -1,4 +1,4 @@
-// 文言の表の型と、土台の文言。鍵は英語の文そのもので、ほかの言語の訳を持つ（訳の無い言語では英語の鍵を出す）。{name} は t() に渡す値で置き換える。
+// 文言の表の型と、土台の文言。鍵に言語ごとの文を対応させる。{name} は t() に渡す値で置き換える。
 // プラグインは自分の文言を defineMessages で書いて pluginKit に渡し、core/catalog.ts（MessageTable）に書き足す。pluginKit が id を付けた文言の組（MessageSetDef）にする。
 // 言語は言語パック（LanguagePackDef。kit.defineLanguagePack）が持ち込む。パックは言語の名前と、どのプラグインの文言にでも足せる訳を持つ。
 // 土台の文言と言語の id の頭は matomezu（id が matomezu のプラグインを入れると、同じ id の重なり E001 で止まる）
@@ -6,7 +6,7 @@ import type { LanguagePackExtras, MessageKey, MessageSetExtras } from "../catalo
 
 export type Lang = string // 言語の id（BCP 47 の言語の部分。"en"・"ja"・"fr" など）
 
-// 1 つの文言の、英語のほかの言語の訳（英語は鍵そのもの）。無い言語は英語を出す
+// 1 つの文言の言語ごとの訳。指定した言語の訳が無ければ en の文、それも無ければ鍵を使う
 export type Translations = Readonly<Record<Lang, string>>
 // 文言の鍵 → 訳
 export type MessageMap = Readonly<Record<string, Translations>>

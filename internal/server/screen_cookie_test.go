@@ -13,6 +13,12 @@ import (
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
+// checkForTest は鍵が画面 cookie の鍵か（合えば最後に使った時刻を更新し、しばらく経っていれば保存し直す）
+func (p *ScreenCookies) checkForTest(secret string) bool {
+	_, ok := p.find(secret, Visit{})
+	return ok
+}
+
 // 画面からの入口は、画面 cookie を持たないブラウザ（cookie が無い・違う）には、どれも断る（reset-for-test などテストの用意の入口は対象外）
 func TestScreenRoutesNeedTheScreenCookie(t *testing.T) {
 	t.Parallel()
@@ -149,7 +155,7 @@ func TestCookieKeysSurviveARestartAndAreLimited(t *testing.T) {
 		t.Fatalf("saved = %+v", saved)
 	}
 	again := NewScreenCookies(saved, nil)
-	if !again.Check(first) || again.Check("other") || again.Check("") {
+	if !again.checkForTest(first) || again.checkForTest("other") || again.checkForTest("") {
 		t.Error("the restarted cookies does not know the key")
 	}
 	for range maxCookieKeys[CookieRoleUser] {
@@ -159,17 +165,17 @@ func TestCookieKeysSurviveARestartAndAreLimited(t *testing.T) {
 	if len(saved) != maxCookieKeys[CookieRoleUser] {
 		t.Fatalf("keys = %d; want %d", len(saved), maxCookieKeys[CookieRoleUser])
 	}
-	if p.Check(first) {
+	if p.checkForTest(first) {
 		t.Error("the oldest key is kept")
 	}
 	// 使うと最後に使った時刻が新しくなり、残る
 	kept, _ := p.Redeem(p.NewCode(), Visit{})
 	for range maxCookieKeys[CookieRoleUser] - 1 {
 		now = now.Add(time.Minute)
-		p.Check(kept)
+		p.checkForTest(kept)
 		p.Redeem(p.NewCode(), Visit{})
 	}
-	if !p.Check(kept) {
+	if !p.checkForTest(kept) {
 		t.Error("a key in use was dropped")
 	}
 }
