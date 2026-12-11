@@ -2,6 +2,7 @@
 import { defineMessages } from "../../../plugin-api"
 
 export const BOARD_MESSAGES = defineMessages({
+  "Add ticket by AI": { en: "Add a ticket", ja: "チケット追加" },
   "project order": { en: "Project order", ja: "プロジェクトの並び" },
   "No projects": { en: "No projects", ja: "プロジェクトはありません" },
   // チケットカードの右クリックのメニュー

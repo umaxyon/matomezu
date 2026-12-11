@@ -35,6 +35,7 @@ export const NOTE_MESSAGES = defineMessages({
   "Remove note": { en: "Remove note", ja: "伝言を消す" },
   "Open note": { en: "Open note", ja: "伝言を開く" },
   "Note…": { en: "Note…", ja: "AI に伝えることを書く…" },
+  "Up to AI": { en: "Up to AI", ja: "おまかせ" },
   Hide: { en: "Hide", ja: "隠す" },
   "Remove when read": { en: "Remove when read", ja: "読んだら消す" },
   Show: { en: "Show", ja: "表示" },

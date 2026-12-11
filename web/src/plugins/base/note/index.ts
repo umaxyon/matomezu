@@ -49,6 +49,7 @@ import { hasOpenedPage } from "../utils/opened-page"
 import { refusalMessage } from "../utils/refusal"
 import { NOTE_EXPIRY, noteExpiresAt } from "./expiry"
 import { NEW_NOTE } from "./ids"
+import { type NoteRequest, NoteRequestSchema, noteRequestBrief, noteRequestRefusal } from "./request"
 
 // 伝える文（空白だけの文は書かない。画面の「付ける」「再送」も、これで押せるかを決める）
 const NoteTextSchema = z
@@ -108,6 +109,9 @@ const NoteSchema = z.strictObject({
     ),
   removeOnRead: z.boolean().describe("true: the note is removed once it is read; otherwise it stays, marked read"),
   images: IMAGES.min(1).optional().describe("The ids of images the user put with it: see them with read_image"),
+  request: NoteRequestSchema.optional().describe(
+    "What the user asks the AI of its workroom to do: perform this action with these arguments (the ones the user chose; decide the others from the text)",
+  ),
 })
 export type NoteProps = z.output<typeof NoteSchema>
 
@@ -117,12 +121,14 @@ export const NOTE = kit.defineAnnotation({
   shownToVisitors: true,
   onBooks: true,
   aiDescription:
-    "A note the user put on things of a page (anchors, the ids of things on that page) to tell AI something; its actions take on.page, the page it is on. A note on a book itself, or on a binder that is not in a book (its anchors are that id; read_book and read_folder show them as bookAnnotations), takes on.book, that id. Only the AI of its workroom is told of it and answers it. There is no reply: take it in (a note told at the user's talk may be cut short, ending with … and its length: read the page for the whole text before you answer it), then call note-read to tell the user it reached you (keep it in mind).",
+    "A note the user put on things of a page (anchors, the ids of things on that page) to tell AI something; its actions take on.page, the page it is on. A note on a book itself, or on a binder that is not in a book (its anchors are that id; read_book and read_folder show them as bookAnnotations), takes on.book, that id. Only the AI of its workroom is told of it and answers it. There is no reply: when it has request, perform that action as the user asks (with request.args, deciding the other arguments from the text), then call note-read; otherwise take it in (a note told at the user's talk may be cut short, ending with … and its length: read the page for the whole text before you answer it), then call note-read to tell the user it reached you (keep it in mind).",
   props: NoteSchema,
   awaits: p => p.readAt === undefined,
   recipient: p => p.workroom,
   // 利用者の文（長ければ core が切るので、画像の数を頭に置く）
-  aiBrief: p => (p.images ? `[${p.images.length} image${p.images.length === 1 ? "" : "s"}] ${p.text}` : p.text),
+  aiBrief: p =>
+    (p.request ? noteRequestBrief(p.request) : "") +
+    (p.images ? `[${p.images.length} image${p.images.length === 1 ? "" : "s"}] ${p.text}` : p.text),
   assetsOf: props => NoteSchema.parse(props).images ?? [],
   expiresAt: (p, setting) => noteExpiresAt(p, setting(NOTE_EXPIRY.id)),
 })
@@ -162,7 +168,7 @@ export const NOTE_ADD = kit.defineAction({
   id: "note-add",
   attach: { annotations: [NOTE.id] },
   aiDescription:
-    "Add a note to things in the book (only the user adds notes): workroom is the id of the workroom it is sent to (refused if no such workroom); anchors are the ids of the things it is about (items, lines, list rows, tree nodes, folder rows; one or more, not pages; the bubble stands by the last). bubble (default true) shows the start of the text in a bubble. images: ids of images the user put with it (up to 3). removeOnRead: whether it is removed once it is read. Returns the new note's id.",
+    "Add a note to things in the book (only the user adds notes): workroom is the id of the workroom it is sent to (refused if no such workroom); anchors are the ids of the things it is about (items, lines, list rows, tree nodes, folder rows; one or more, not pages; the bubble stands by the last). bubble (default true) shows the start of the text in a bubble. images: ids of images the user put with it (up to 3). request: the action the user asks the AI to perform and the arguments the user chose (not an action only the user performs). removeOnRead: whether it is removed once it is read. Returns the new note's id.",
   title: "Add note",
   target: "annotations",
   userOnly: true,
@@ -173,8 +179,11 @@ export const NOTE_ADD = kit.defineAction({
     bubble: z.boolean().optional(),
     images: IMAGES.optional(),
     removeOnRead: z.boolean(),
+    request: NoteRequestSchema.optional(),
   }),
   run: ({ annotations, ...on }, args, ctx) => {
+    const refused = args.request && noteRequestRefusal(ctx.catalog, args.request)
+    if (refused) return { declined: refused }
     const id = freshId(
       ctx.newId,
       annotations.map(a => a.id),
@@ -186,6 +195,7 @@ export const NOTE_ADD = kit.defineAction({
         bubble: args.bubble ?? true,
         addedAt: ctx.now,
         removeOnRead: args.removeOnRead,
+        ...(args.request ? { request: args.request } : {}),
       },
       args.images,
     )
@@ -354,6 +364,8 @@ export type NoteStandState = { on: NoteOn } & (
       landed?: string
       tab?: NoteTab
       first?: string | undefined // 決まっている初めの送り先（スタンドが書いておく。この送り先へ送っても、覚えた送り先を変えない）
+      request?: NoteRequest // 添える依頼アクション（args は決まった引数と、利用者が選んだ引数。おまかせの物は無い）
+      noBird?: true // 送り先の鳥を出さない（付ける物のそばが狭いとき）
     }
   | { note: string; text?: string; images?: readonly string[] }
 )
@@ -382,11 +394,14 @@ const lastRecipient = (ctx: ScreenCommandContext): string => {
 }
 
 // 鳥ツールが、レコードを名指したアンカーの付いた物に付けるときの引数: 付ける物の id と、その物のレコード（伝言はそのレコードに付く）。
-// quote は書き始めの本文（四角で囲んだ字の引用。無ければ空から書く）
+// quote は書き始めの本文（四角で囲んだ字の引用。無ければ空から書く）。request は添える依頼アクション（args は決まった引数。利用者が選ぶ引数はスタンドで足す）。
+// noBird は送り先の鳥を出さない（付ける物が題の帯のボタンなど、そばが狭いとき）
 export interface RecordAnchors {
   anchors: readonly string[]
   record: AnnotatedRecord
   quote?: string
+  request?: NoteRequest
+  noBird?: true
 }
 // 鳥ツールが、ブックかブックの外のバインダを名指したアンカーの付いた物に付けるときの引数: そのブックかバインダ book（付ける物はその id だけ）と、書き始めの本文 quote
 export interface BookAnchor {
@@ -460,6 +475,8 @@ function newRecordStand(ctx: ScreenCommandContext, arg: RecordAnchors): NoteStan
     text: arg.quote ?? "",
     ...quote,
     removeOnRead: true,
+    ...(arg.request ? { request: arg.request } : {}),
+    ...(arg.noBird ? { noBird: true as const } : {}),
   }
 }
 
@@ -608,7 +625,14 @@ export function noteSendOf(
 ):
   | {
       action: typeof NOTE_ADD.id
-      args: { workroom: string; anchors: Anchor[]; text: string; images?: string[]; removeOnRead: boolean }
+      args: {
+        workroom: string
+        anchors: Anchor[]
+        text: string
+        images?: string[]
+        removeOnRead: boolean
+        request?: NoteRequest
+      }
     }
   | { action: typeof NOTE_UPDATE.id; args: { note: string; text: string; images: string[] } }
   | null {
@@ -619,7 +643,13 @@ export function noteSendOf(
     return {
       action: NOTE_ADD.id,
       args: withImages(
-        { workroom: stand.workroom, anchors: [...anchors], text: stand.text, removeOnRead: stand.removeOnRead },
+        {
+          workroom: stand.workroom,
+          anchors: [...anchors],
+          text: stand.text,
+          removeOnRead: stand.removeOnRead,
+          ...(stand.request ? { request: stand.request } : {}),
+        },
         stand.images,
       ),
     }
@@ -759,3 +789,4 @@ export const NOTE_KEYS = [
 
 export type { QuickActions, QuickPerform } from "./quick-actions"
 export { RECIPIENT_PRESENT } from "./recipient-present"
+export type { NoteRequest, NoteRequestChoice, NoteRequestOffer } from "./request"

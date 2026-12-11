@@ -1,6 +1,7 @@
 // 線: 同じページの 2 つの形（つなげる形。リストの行にはつながない）を結ぶ。from から to へ引き、同じ形なら自分に戻る線。
 // 通り方は直線か折れ線（route。無ければページの既定）、端の形（startHead・endHead）、破線（dash）、キャプション（caption）を持つ。
-// 端は自由か、形のふちの上に固定（exitAt・enterAt。ふちを左上から時計回りに一周した割合）。ピクトを持つ形の端は、ピクトか形の全体につながる（exitOn・enterOn。ふちはその四角のふち）。手で直した折れ線の途中の区間（via）は、両端が固定のときだけ持つ。
+// 端は自由か、形のふちの上に固定（exitAt・enterAt。ふちを左上から時計回りに一周した割合）。ピクトを持つ形の端は、ピクトか形の全体につながる（exitOn・enterOn。ふちはその四角のふち）。
+// 接点パートを持つ形の端は、中身の 1 つ（exitPart・enterPart）の左右につなげる（そのときは固定の位置とつながる所を書かない）。手で直した折れ線の途中の区間（via）は、両端が固定のときだけ持つ。
 // 道筋は持たず、つないだ形の位置から描くたびに決める（route.ts）
 import { z } from "zod"
 import type { CoreCatalog, ItemId, ItemPage, MessageKey } from "../../../plugin-api"
@@ -35,6 +36,14 @@ const lineFields = () => ({
       "For a from item that has a picture apart from its caption: figure ends the line on the picture, whole on the whole item (picture and caption). Without it, whole when the line leaves through the bottom, else figure. exitAt then runs around that edge.",
     ),
   enterOn: z.enum(END_ONS).describe("As exitOn, for the to item."),
+  // 始点・終点がつながる接点パート（中身の id。base の partsOf）。その中身の左右のうち、相手のいる側につながる
+  exitPart: z
+    .string()
+    .min(1)
+    .describe(
+      "For a from item with rows a line can end on (such as a class's attributes and operations, or a table's columns): the id of the row the line leaves from. The line ends on that row's left or right side, whichever faces the other end. Not with exitAt or exitOn.",
+    ),
+  enterPart: z.string().min(1).describe("As exitPart, for the to item."),
   via: z.array(z.number()).min(1), // 手で直した途中の区間の位置（両端が固定で、引けるときだけ）
   caption: richText("Caption, drawn on the line (only spaces: none).", "rich"), // キャプション（空白だけなら無いのと同じ）
   captionAt: Frac, // キャプションの、線の長さに対する位置（無ければ真ん中）
@@ -89,6 +98,7 @@ export const LINE = kit.defineConnector({
   bounds: (lines, areas, setting) => linesBounds(lines, areas, setting(LINE_ROUTE) === "elbow"),
   printBelongingPoints: (lines, areas, setting) => linesBelongingPoints(lines, areas, setting(LINE_ROUTE) === "elbow"),
   holds: linesHold,
+  idProps: ["exitPart", "enterPart"], // 接点パートは端の形の中身の id（写しが付け替える）
   drawnPathsOf: (lines, areas, setting) => linesDrawnPaths(lines, areas, setting(LINE_ROUTE) === "elbow"),
   // AI に見せる描いた色（ビューの CSS と同じ変数）
   aiPaint: { roles: { line: "var(--line-color)", text: "var(--line-text)" } },
