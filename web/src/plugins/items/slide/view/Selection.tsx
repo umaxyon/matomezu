@@ -1,11 +1,11 @@
 // 選んだ描画シェイプの上に出す物: 枠線・四隅と四辺のつまみ・回すつまみ（右上の角の斜め外）と、そばに立つバー（スタンド。上に右の端をそろえて立て、上が足りなければ下。角度（線でない物は「水平に戻す」）・見た目の入力Form。どれも絵で、名前はポインタを置くと出る）。
 // 字を書き換えている間は、どれも出さない（文字のバーだけにする）。
 // 枠とつまみは、アイテムと同じ位置・大きさ・角度でかける。大きさは画面の上で一定にする（紙の倍率 --paper-zoom で割る）。バーは傾けず、倍率でも変えない（スタンドが付いて動く）
-import { type CSSProperties, useState } from "react"
+import type { CSSProperties } from "react"
 import type { Rect } from "../../../../plugin-api"
 import { useCommand, useCoreCatalog, useMessages } from "../../../../plugin-api/ui"
 import type { STRETCH_BOTH, Stretch } from "../../../base"
-import { StandBar, StandBarButton, StandBarDivider } from "../../../base/ui"
+import { NOT_A_NUMBER, NumberInput, StandBar, StandBarButton, StandBarDivider } from "../../../base/ui"
 import { SLIDE_ALIGN_SELECTED, SLIDE_SET } from "../commands"
 import { ANGLE_ICON, LEVEL_ICON } from "../icons"
 import { handlePointsOf, selectionRuleOf } from "../item-rules"
@@ -126,32 +126,24 @@ function Bar({ item, gripRoom }: { item: SelectedItem; gripRoom: number }) {
 function AngleField({ item }: { item: SelectedItem }) {
   const t = useMessages(kit)
   const set = useCommand(SLIDE_SET.id)
-  const [text, setText] = useState(String(Math.round(item.rotation * 100) / 100))
-  const commit = () => {
-    const n = Number(text)
-    if (text.trim() === "" || !Number.isFinite(n)) {
-      setText(String(item.rotation))
-      return
-    }
+  const commit = (n: number | typeof NOT_A_NUMBER) => {
+    if (n === NOT_A_NUMBER) return
     const angle = normalizeAngle(n)
     if (angle !== item.rotation) set.run({ items: [item.id], props: { rotation: angle === 0 ? null : angle } })
   }
   return (
     <label className={styles.numberField} title={t("Angle")}>
       {ANGLE_ICON}
-      <input
-        aria-label={t("Angle")}
-        type="number"
+      <NumberInput
+        label={t("Angle")}
         min={-360}
         max={360}
         step={1}
-        value={text}
+        value={item.rotation}
+        shown={n => String(Math.round(n * 100) / 100)}
         disabled={!set.enabled}
-        onChange={e => setText(e.target.value)}
-        onBlur={commit}
-        onKeyDown={e => {
-          if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur()
-        }}
+        enterLeaves
+        onLeave={commit}
       />
     </label>
   )

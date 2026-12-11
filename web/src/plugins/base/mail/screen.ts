@@ -16,7 +16,7 @@ import {
   updatePluginStateAtOf,
 } from "../../../store/commands/def"
 import { kit } from "../kit"
-import { closeInLowerRow, expandLowerRow, openInLowerRow } from "../window/lower-row"
+import { BELOW_CALLER, closeInLowerRow, expandLowerRow, openInLowerRow } from "../window/lower-row"
 import { MAIL_SEEN } from "./actions"
 import { awaitsUserReadsOf, inboxRowsOf } from "./awaits"
 import { isOutboxTab, pickMoved, shownSection } from "./inbox"
@@ -31,6 +31,7 @@ export const MAILBOX_SCREEN = kit.defineScreen({
   title: "Mailbox",
   props: z.strictObject({}),
   maxOpen: 1,
+  splitRow: BELOW_CALLER, // 開くと、呼んだスクリーンの下の行に出す
   // 選ぶ道具と鳥の道具（道具の切り替えは置かない。鳥の道具は右プレスメニューから選ぶ）
   tools: kit.name("select-bird"),
 })

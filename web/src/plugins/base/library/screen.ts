@@ -28,7 +28,7 @@ import {
 import { NO_STAGE } from "../../../store/dialogs"
 import { kit } from "../kit"
 import { workdesksOf } from "../participant/workdesks"
-import { closeInLowerRow, expandLowerRow, openInLowerRow, stageAboveLower } from "../window/lower-row"
+import { BELOW_CALLER, closeInLowerRow, expandLowerRow, openInLowerRow, stageAboveLower } from "../window/lower-row"
 import { splitOf } from "../window/split"
 import { type Choosing, type ChoosingPage, choosingNow, stagesIn } from "./choosing"
 import { entryPlaceOf, type LibraryPlace, NO_LIBRARY_PLACE } from "./open-target"
@@ -51,6 +51,7 @@ export const LIBRARY_SCREEN = kit.defineScreen({
   props: z.strictObject({}),
   libraryAppearances: [LIBRARY_APPEARANCE.id],
   maxOpen: 1,
+  splitRow: BELOW_CALLER, // 開くと、呼んだスクリーンの下の行に出す
   // 選ぶ道具と鳥の道具（道具の切り替えは置かない。鳥の道具は右プレスメニューから選ぶ）
   tools: kit.name("select-bird"),
 })

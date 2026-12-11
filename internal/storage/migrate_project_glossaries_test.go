@@ -65,7 +65,7 @@ func TestProjectGlossariesAreAdded(t *testing.T) {
 		return p
 	}
 	// 新しいプロジェクトに、エンジン（taskboard のフォローステップの pageAddedTo と、生まれながら隠す仲介）が作るページと同じ形
-	// （test/plugins/page-types/project-glossary/glossary.test.ts が、エンジンの側で同じ形を確かめる）
+	// （test/plugins/project-glossary/glossary.test.ts が、エンジンの側で同じ形を確かめる）
 	want := map[string]any{"kind": "page", "type": projectGlossaryType, "title": "プロジェクト用語集",
 		"paper": "@matomezu/base:a4", "orientation": "portrait", "hidden": true}
 	ids, version := lineup("b1")

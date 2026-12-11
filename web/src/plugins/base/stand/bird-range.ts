@@ -2,6 +2,7 @@
 // 割合は区画の中身（スクロールで隠れた所も含む）に対する物なので、スクロールすると一緒に動き、窓の大きさが変わると伸び縮みする
 import type { BirdRange } from "../../../core/annotation"
 import type { ScreenAbout } from "../screen-record"
+import { clamp } from "../utils/clamp"
 
 // 画面の位置の四角
 export interface ScreenBox {
@@ -27,8 +28,6 @@ export interface RegionMeasure {
 // 鳥レンジのうち、画面の四角から決まる所（鳥レンジ表示対象は含まない）
 export type RangePlace = Omit<BirdRange, "content">
 
-const clamp = (v: number) => Math.min(1, Math.max(0, v))
-
 // 区画 m の見えている中の箱が、四角 box を丸ごと含むか
 export const holds = (m: RegionMeasure, box: ScreenBox): boolean =>
   box.left >= m.left && box.top >= m.top && box.right <= m.left + m.width && box.bottom <= m.top + m.height
@@ -39,10 +38,10 @@ export function rangeOfBox(box: ScreenBox, chain: readonly RegionMeasure[]): Ran
   while (depth < chain.length && holds(chain[depth] as RegionMeasure, box)) depth++
   const inner = chain[depth - 1]
   if (inner === undefined || inner.scrollWidth <= 0 || inner.scrollHeight <= 0) return undefined
-  const x = clamp((box.left - inner.left + inner.scrollLeft) / inner.scrollWidth)
-  const y = clamp((box.top - inner.top + inner.scrollTop) / inner.scrollHeight)
-  const right = clamp((box.right - inner.left + inner.scrollLeft) / inner.scrollWidth)
-  const bottom = clamp((box.bottom - inner.top + inner.scrollTop) / inner.scrollHeight)
+  const x = clamp((box.left - inner.left + inner.scrollLeft) / inner.scrollWidth, 0, 1)
+  const y = clamp((box.top - inner.top + inner.scrollTop) / inner.scrollHeight, 0, 1)
+  const right = clamp((box.right - inner.left + inner.scrollLeft) / inner.scrollWidth, 0, 1)
+  const bottom = clamp((box.bottom - inner.top + inner.scrollTop) / inner.scrollHeight, 0, 1)
   const names = chain.slice(0, depth).map(m => m.name) as [string, ...string[]]
   return { regions: names, x, y, w: right - x, h: bottom - y }
 }

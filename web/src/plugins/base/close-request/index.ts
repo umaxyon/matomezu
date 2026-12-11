@@ -17,10 +17,11 @@ import { readerOf, sourceOf } from "../../../core/record-source"
 import { kit } from "../kit"
 import { recordPlaceKinds, SENT_BODY_MAX } from "../mail/mail"
 import { MAIL, mailAdded, mailNumbered, readsMailSender } from "../mail/subject"
-import { readerIn, workroomWorkIn, workroomWorkReadsOf } from "../participant/activity"
+import { workroomWorkIn, workroomWorkReadsOf } from "../participant/activity"
 import { workClosedIn, workClosedReadsOf } from "../participant/worker-book-follow"
 import { WORK_KEY, WORKROOM, workroomIn } from "../participant/workroom"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
+import { readerIn } from "../utils/record-readers"
 
 declare module "../../../core/catalog" {
   interface SubjectExtras {

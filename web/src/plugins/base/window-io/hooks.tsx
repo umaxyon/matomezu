@@ -15,6 +15,16 @@ export function useDownloadText(): (name: string, text: string) => void {
   return useInstance().downloadText
 }
 
+// url をブラウザの新しいタブで開く関数（開いたタブからこの窓は辿れない）。押した処理の中で呼ぶ（あとで呼ぶと、ブラウザが止める）
+export function useOpenInNewTab(): (url: string) => void {
+  return useInstance().openInNewTab
+}
+
+// 字（Noto Sans JP）の @font-face のファイルの URL（画面の外の文書に、同じ字を読ませるときに使う）
+export function useFontsCss(): string {
+  return useInstance().fontsCss
+}
+
 // 写した結果を見せる間（ミリ秒）
 const COPIED_MS = 1500
 

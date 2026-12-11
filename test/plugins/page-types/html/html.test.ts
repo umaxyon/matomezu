@@ -1,4 +1,4 @@
-// HTML のページ: ページを足すメニューに出ない（AI 書きのタイプ）・検索が探すのは見える字・枠に組んだ字と原文の位置を行き来する（view/frame.ts）
+// HTML のページ: ページを足すメニューに出ない（AI 書きのタイプ）・検索が探すのは見える字・枠に組んだ字と原文の位置を行き来する（view/frame.tsx）
 import { expect, test } from "bun:test"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { parseHtml } from "../../../../web/src/plugins/base/html/parse"
