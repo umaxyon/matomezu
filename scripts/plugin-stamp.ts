@@ -1,4 +1,4 @@
-// Claude Code のプラグインの写しに、中身の印を書く（開発のテスター（merge-queue.ts の rebuild） と、リリースの包みの npm-pack.ts が使う。git の中のファイルには書かない）。
+// Claude Code のプラグインの写しに、中身の印を書く（開発のテスター（main-rebuild.ts の rebuild） と、リリースの包みの npm-pack.ts が使う。git の中のファイルには書かない）。
 // 動いている会話は、起動したときの hooks.json の行と .mcp.json の引数を持ち続けるので、話しかけのフックがその行の印を、今入っているプラグインの印と比べて、
 // 会話が読み込んだプラグインの古さを知る（clients/claude-code/program/stamp.go）。
 // reload は /reload-plugins で入る分（monitors/ と program/ のほかのファイルと、入れる本体の印 build）の印。.mcp.json の matomezu mcp の引数にも書くので、

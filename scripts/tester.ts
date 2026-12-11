@@ -48,27 +48,24 @@ import {
   revertOnto,
   tipToTest,
 } from "./integration"
+import { devPort, rebuild } from "./main-rebuild"
 import { adoptEvery, inSlice, inTestsSlice, sliceReady } from "./mem-cap"
 import {
   appendHistory,
-  describe,
-  devPort,
   ensureQueue,
-  type Failure,
   type Options,
   queueDir,
   queueLock,
-  rebuild,
   runFull,
   STEPS,
   type Step,
-  type StepResult,
   type Steps,
   stepCmd,
   stoppedOf,
   testAll,
   UNREAD,
 } from "./merge-queue"
+import { describe, type Failure, type StepResult } from "./step-failures"
 
 // 落としたと決めてから、直しが入らずに revert するまでの時間と、上に積まれる件数
 export const DEADLINE_HOURS = 2
