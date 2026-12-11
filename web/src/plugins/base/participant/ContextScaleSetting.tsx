@@ -5,7 +5,7 @@ import type { MessageKey } from "../../../core/i18n/i18n"
 import { useMessages } from "../../../ui/i18n"
 import type { UserSettingControlProps } from "../../../ui/plugin"
 import { kit } from "../kit"
-import { SettingRow } from "../settings/SettingRow"
+import { SettingLine } from "../settings/SettingLine"
 import styles from "../settings/UserSettings.module.css"
 import { CONTEXT_SCALE, CONTEXT_SCALE_CHOICES, type ContextScale, contextScaleOf } from "./context-gauge"
 
@@ -15,7 +15,7 @@ export function ContextScaleSetting({ label, help, value, onChange }: UserSettin
   const t = useMessages(kit)
   const shown = contextScaleOf(value === NOT_SET ? "auto" : value)
   return (
-    <SettingRow label={label} help={help} as="label">
+    <SettingLine label={label} help={help}>
       <select
         className={styles.control}
         aria-label={label}
@@ -31,6 +31,6 @@ export function ContextScaleSetting({ label, help, value, onChange }: UserSettin
           )
         })}
       </select>
-    </SettingRow>
+    </SettingLine>
   )
 }

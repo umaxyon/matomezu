@@ -1,4 +1,4 @@
-// 設定カテゴリ「更新」: 今の版・新しい版・確かめた時刻と［更新を確認］・自動で確かめるスイッチ。新しい版があれば、
+// 設定カテゴリ「更新」: 今のバージョン・新しいバージョン・確かめた時刻と［更新を確認］・自動で確かめるスイッチ。新しい版があれば、
 // 画面から上げられるなら［更新する］、上げられないなら端末で打つコマンドを出す
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
@@ -73,7 +73,7 @@ test("画面から上げられなければ、新しい版と、端末で打つ�
   expect(panel().textContent).toContain("0.3.1")
   expect(within(panel()).getByText("matomezu update")).toBeTruthy()
   expect(within(panel()).queryByRole("button", { name: "更新する" })).toBeNull()
-  expect(within(panel()).getByLabelText("新しい版を自動で確かめる")).toBeTruthy()
+  expect(within(panel()).getByLabelText("更新を自動で確かめる")).toBeTruthy()
   await act(async () => fireEvent.click(within(panel()).getByRole("button", { name: "更新を確認" })))
   expect(checks()).toBe(1)
   expect(panel().textContent).toContain("最新です")

@@ -12,10 +12,11 @@ export const TEXT_MESSAGES = defineMessages({
   "Text decoration": { en: "Text decoration", ja: "文字の装飾" },
   "No color": { en: "No color", ja: "色なし" },
   "Text colors": { en: "Text colors", ja: "文字の色" },
-  "The colors you can give part of a text in a text box. Used in the body of a box on a drawing and so on": {
-    en: "The colors you can give part of a text in a text box. Used in the body of a box on a drawing and so on",
-    ja: "マルチ入力ボックスで変更可能な文字色の指定。図面ボックスの本文などで使用",
-  },
+  "Change the colors of success, info, caution and error you give part of a text. Used in the text marks of bodies and captions":
+    {
+      en: "Change the colors of success, info, caution and error you give part of a text. Used in the text marks of bodies and captions",
+      ja: "文字の一部に付ける、成功・情報・注意・エラーの色を変える。本文やキャプションの文字の装飾で使う",
+    },
   "Emoji set": { en: "Emoji set", ja: "絵文字セット" },
   Noto: { en: "Noto", ja: "Noto" },
   Caption: { en: "Caption", ja: "キャプション" },

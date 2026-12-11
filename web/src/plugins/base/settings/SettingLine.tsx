@@ -1,8 +1,10 @@
 // 設定の項目のコンポーネントが、自分の名前と入力を置く行。置き方は並べる側が SettingLinePlace で決める:
-// row は名前の横に入力（印刷プレビューの右サイドパネルなど。決めなければこれ）、line は名前の列のある行（基本設定・タイプの設定のダイアログ。help があれば名前の後ろに「？」）、
+// row は名前の横に入力（印刷プレビューの右サイドパネルなど。決めなければこれ）、line は名前の列のある行（基本設定・タイプの設定のダイアログと設定画面。help があれば名前の後ろに「？」）、
 // part は並べる側の行の中に、小さな名前を添えて入力だけ、bare は入力だけ（並べる側が名前を出す）
 import { createContext, type ReactNode, useContext } from "react"
-import type { NO_HELP } from "../../../ui/plugin"
+import type { SettingDef } from "../../../core/def/setting"
+import type { MessageKey } from "../../../core/i18n/i18n"
+import { NO_HELP } from "../../../ui/plugin"
 import { Line, LinePart, rowClass } from "../dialog-host/FormParts"
 
 export type SettingLineMode = "row" | "line" | "part" | "bare"
@@ -62,3 +64,7 @@ export function SettingLine({
     </div>
   )
 }
+
+// 設定の項目 def の説明を t で訳した文（help が無ければ NO_HELP）。設定のコンポーネントに渡す。文言にあることは台帳アセンブルで確かめてある（OPTION_TITLES_CHECK）
+export const helpOf = (def: SettingDef, t: (key: MessageKey) => string): string | typeof NO_HELP =>
+  def.help === undefined ? NO_HELP : t(def.help as MessageKey)
