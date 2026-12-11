@@ -349,6 +349,8 @@ export {
   type StandAway,
   StandBar,
   StandBarButton,
+  StandBarChoice,
+  type StandBarChoiceLook,
   StandBarDivider,
   type StandSide,
   useAnchorRef,
