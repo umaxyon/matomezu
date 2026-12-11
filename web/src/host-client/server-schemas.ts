@@ -81,6 +81,9 @@ export const NoticeSchema = z.object({
   moved: z.array(z.object({ code: z.enum(MOVED_CODES), type: z.string().optional(), count: z.number().int() })),
   returned: z.number().int(),
 })
+// 読めない物のフォルダへ移る物の並び moved の、無い type の鍵を外した物
+export const movedOf = <M extends { type?: string | undefined }>(moved: readonly M[]) =>
+  moved.map(({ type, ...m }) => (type === undefined ? m : { ...m, type }))
 // 読み直す前の窓が運んだ、まだ確かめられていなかったアクションバルク（送った順。中身は常駐が確かめる）と、それを書いた窓が開いたときの常駐のデータの形
 export const UnconfirmedSchema = z.object({
   dataVersion: z.number().int(),

@@ -18,8 +18,9 @@ import type { Point, Size } from "../core/geom"
 import type { Lang } from "../core/i18n/i18n"
 import { deniedBy, NO_PERMISSION } from "../core/inspect"
 import { openablePage, openablePageMeta } from "../core/library"
-import { type ArgsOf, type NoPage, noPage, type TargetOf } from "../core/perform"
+import type { ArgsOf, TargetOf } from "../core/perform"
 import { openedAnswer, type Permitted } from "../core/perform-permit"
+import { type NoPage, noPage } from "../core/perform-refusals"
 import { permittedIn } from "../core/perform-world"
 import { findShape, type ItemPage, NO_ITEM, type PlacedOf, slideOf } from "../core/placed"
 import type { RecordOn } from "../core/record-annotation"
@@ -37,6 +38,7 @@ import {
   NO_PAPER,
   NO_STAGE,
   NOTHING_OPENED,
+  ORIGIN,
   openedEntry,
   openedPageById,
   type Stage,
@@ -333,8 +335,6 @@ export function useHoldsContents(stage: string): boolean {
     return !entry || holdsContents(s, entry.id)
   })
 }
-
-const ORIGIN: Point = { x: 0, y: 0 }
 
 // プレゼンテーションのビューやレイヤーが、貼り付けのコマンド command（Ctrl+V など）で貼ったファイルを受ける（コマンドが、クリップボードの passFiles で、呼ばれたステージのビューに渡す）。
 // 受けるのは、描いている向け先のステージで貼ったときだけ。receive は描くたびに替わってよい（最後に描いた物で受ける）

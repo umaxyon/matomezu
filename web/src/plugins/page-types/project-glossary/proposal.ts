@@ -3,22 +3,35 @@
 // 用語集の在るプロジェクト情報のブックが完全に消えたら、core が同じ書き込みで消す（boundEntry）。
 // プロジェクトの用語集が見えている（On の）間、そのプロジェクトのチケットで作業中の AI に、用語集の在る事と提案の仕方を作業の行で伝える
 import { z } from "zod"
-import { type ActionContext, type ItemPage, idInText, type RecordReader } from "../../../plugin-api"
+import type { SubjectId } from "../../../plugin-api"
+import {
+  type ActionContext,
+  type CoreCatalog,
+  type ItemPage,
+  idInText,
+  NO_RECORD,
+  type RecordReader,
+} from "../../../plugin-api"
+import { WORKROOM } from "../../base"
 import { bannedOf, isGlossaryPage, PROJECT_INFO_BACKYARD, PROJECT_SUBJECT, type Term, termsOf } from "./glossary"
 import { kit } from "./kit"
 import { type Hit, hitsOf, type Known } from "./match"
 
-// プロジェクトのチケット（taskboard の種類。id で名指す）
-export const TICKET_SUBJECT = "@matomezu/taskboard:ticket"
+// 対象の定義の拡張ポイントに、用語集のプラグインの id を頭に付けて書き足す項目:
+// - project-of: その種類のレコード record が属するプロジェクト（taskboard の種類 project のレコード）の id（属さなければ undefined）。
+//   AI の作業と、用語の道具を使う所のレコードから、プロジェクトの用語集を引くのに使う
+declare module "../../../core/catalog" {
+  interface SubjectExtras {
+    "@matomezu/project-glossary:project-of"?(record: unknown): string | undefined
+  }
+}
 
-// ワークルーム（base の種類。id で名指す）のレコードのうち、ここで読む所
-export const WORKROOM_SUBJECT = "@matomezu/base:workroom"
-const RoomSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  work: z.object({ subject: z.string(), id: z.string() }).optional(), // 今の作業
-})
-export const roomIn = (record: unknown) => RoomSchema.safeParse(record).data
+// プロジェクトのチケット（taskboard の種類。id で名指す）
+export const TICKET_SUBJECT = "@matomezu/taskboard:ticket" satisfies SubjectId
+
+// ワークルーム（base の種類）と、そのレコード（形が合わなければ undefined）
+export const WORKROOM_SUBJECT = WORKROOM.id
+export const roomIn = (record: unknown) => WORKROOM.record.safeParse(record).data
 
 const TERM_VALUE = z.strictObject({
   term: z.string().trim().min(1),
@@ -38,13 +51,15 @@ const OutcomeSchema = z.discriminatedUnion("state", [
 type Outcome = z.output<typeof OutcomeSchema>
 
 // 語への相談 1 つ: 利用者が鳥の道具で付けた伝言かマークの id（note）と、送った時の文と画像の写し（伝言は読むと消えるため。マークの文は空）。
-// asking は答えを待っている、stopped は利用者が頼むのをやめた、answered は AI が答えた（続けて送った分は、最後の 1 つに answer を持つ）
+// asking は答えを待っている、stopped は利用者が頼むのをやめた、answered は AI が答えた（続けて送った分は、最後の 1 つに answer を持つ）。
+// continueIn は、AI が答えに、続きをそこで話すと添えたこと
 const ConsultSchema = z.strictObject({
   note: z.string().min(1),
   text: z.string(),
   images: z.array(z.string()).min(1).optional(),
   state: z.enum(["asking", "stopped", "answered"]),
   answer: z.string().optional(),
+  continueIn: z.literal("aiUi").optional(),
 })
 export type Consult = z.output<typeof ConsultSchema>
 
@@ -145,13 +160,16 @@ function outcomeText(outcome: Outcome | undefined, undecided: string): string {
 export const outcomeLines = (proposal: TermProposal, undecided = "not decided"): string =>
   proposal.items.map(i => `- ${i.change} ${JSON.stringify(wordOf(i))}: ${outcomeText(i.outcome, undecided)}`).join("\n")
 
-// 読み口 read から、作業 work（種類と id）がチケットなら、そのプロジェクトの id
+// 読み口 read から、作業 work（種類と id）のレコードが属するプロジェクトの id（その種類の定義の project-of が答える。答えなければ undefined）
 export function projectOfWork(
+  catalog: CoreCatalog,
   read: Pick<RecordReader, "record">,
   work: { subject: string; id: string } | undefined,
 ): string | undefined {
-  if (work?.subject !== TICKET_SUBJECT) return undefined
-  return z.object({ project: z.string() }).safeParse(read.record(work.subject, work.id)).data?.project
+  const projectOf = work && catalog.subjects.get(work.subject)?.[kit.name("project-of")]
+  if (!work || !projectOf) return undefined
+  const record = read.record(work.subject, work.id)
+  return record === NO_RECORD ? undefined : projectOf(record)
 }
 
 // 用語集の在る事と提案の仕方を AI に言う 1 行
@@ -197,8 +215,8 @@ export const TERM_PROPOSAL = kit.defineSubject({
   aiBrief: p => `${p.from}: ${p.items.map(i => `${i.change} ${wordOf(i)}`).join(", ")}`,
   aiOrder: p => Date.parse(p.at),
   aiWorkLineReads: [TICKET_SUBJECT],
-  aiWorkLine: (work, read, library) => {
-    const project = projectOfWork(read, work)
+  aiWorkLine: (work, read, library, catalog) => {
+    const project = projectOfWork(catalog, read, work)
     if (project === undefined) return undefined
     const page = library.pagesIn(PROJECT_INFO_BACKYARD, { subject: PROJECT_SUBJECT, id: project }).find(isGlossaryPage)
     return page ? glossaryLine(project, page) : undefined

@@ -1,6 +1,7 @@
 // コントロールセンター: ブックの一覧・利用者の設定・対象の定義の種類（郵便・参加者リストなどのレコード）を変えるアクションを許す。
 // コントロールセンターはビルトインプラグインだけが持つ（追加プラグインが持つと E311）
 import { z } from "zod"
+import type { SubjectId } from "../../plugin-api"
 import { TOOLS_ON_CONTROL_CENTER } from "../../plugin-api"
 import { kit } from "./kit"
 import { LIBRARY_AREA, MAILBOX_AREA, PROJECTS_AREA } from "./slots"
@@ -91,7 +92,7 @@ export const CONTROL_CENTER_SCREEN = kit.defineScreen({
 // ワークルーム（base の workroom）はフッタフレームのワークルームの詳しい所にコントロールセンターが描き、ほかの種類はスロット picked-detail のその種類の物が描く。
 // ほかのプラグインは、宣言の id で書く（ほかのホストの行など）。選んだ物が無くなれば、選んでいないのと同じ
 // フッタフレームのワークルームの詳しい所にコントロールセンターが描く種類（base の物。別のプラグインの定義は id で選ぶ）
-export const WORKROOM_SUBJECT = "@matomezu/base:workroom"
+export const WORKROOM_SUBJECT = "@matomezu/base:workroom" satisfies SubjectId
 const PICKED_SCHEMA = z.object({ kind: z.string().min(1), id: z.string().min(1) })
 export type Picked = z.infer<typeof PICKED_SCHEMA>
 export const PICKED = kit.definePluginState({

@@ -6,13 +6,19 @@ import { CORE_CATALOG } from "../support"
 
 // 空の書庫（backyardPage でない形は、書庫を見ない）
 const NO_LIBRARY: Library = { pages: {}, folders: {} }
+// 空の並び（関数でない形は、並びを見ない）
+const NO_LINEUP = { lineup: [] }
 
 test("許可スコープから所を出す: book は所なし、引数の名前はその値、関数はその返り値、無ければ分からない", () => {
   const args = { page: "p1", list: "k1", items: ["a", "b"] }
-  expect(scopeOf("book", args)).toEqual({})
-  expect(scopeOf({ page: "page" }, args)).toEqual({ page: "p1" })
-  expect(scopeOf(() => ({ page: "p9" }), args)).toEqual({ page: "p9" })
-  expect(scopeOf(undefined, args)).toBeUndefined()
+  expect(scopeOf("book", args, NO_LINEUP)).toEqual({})
+  expect(scopeOf({ page: "page" }, args, NO_LINEUP)).toEqual({ page: "p1" })
+  expect(scopeOf(() => ({ page: "p9" }), args, NO_LINEUP)).toEqual({ page: "p9" })
+  expect(scopeOf(undefined, args, NO_LINEUP)).toBeUndefined()
+  const lineup = { lineup: [{ kind: "page" as const, id: "p2", type: "@x:t", title: "", paper: "@x:a4" }] }
+  expect(scopeOf((_: unknown, book) => ({ page: book.lineup[0]?.id ?? "" }), args, lineup as never)).toEqual({
+    page: "p2",
+  })
 })
 
 test("ページが対象の許可スコープから所を出す: page は宛先のページ全体、item・items は引数の名前の値、関数はその返り値の物。無ければページ全体", () => {
@@ -25,9 +31,9 @@ test("ページが対象の許可スコープから所を出す: page は宛先�
 })
 
 test("エントリ（entry）と作るページのタイプ（creates）は、引数の名前の値を所にする", () => {
-  expect(scopeOf({ entry: "page" }, { page: "p1", index: 0 })).toEqual({ entries: ["p1"] })
-  expect(scopeOf({ entry: "binder" }, { binder: "f1" })).toEqual({ entries: ["f1"] })
-  expect(scopeOf({ creates: "type" }, { type: "@x:t" })).toEqual({ creates: "@x:t" })
+  expect(scopeOf({ entry: "page" }, { page: "p1", index: 0 }, NO_LINEUP)).toEqual({ entries: ["p1"] })
+  expect(scopeOf({ entry: "binder" }, { binder: "f1" }, NO_LINEUP)).toEqual({ entries: ["f1"] })
+  expect(scopeOf({ creates: "type" }, { type: "@x:t" }, NO_LINEUP)).toEqual({ creates: "@x:t" })
 })
 
 test("book・books の引数の名前から変えるブックを出し、where に all-pages を書けばブックの全部を変える。文字でない値は外す", () => {

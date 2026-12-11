@@ -107,6 +107,12 @@
 textarea.control {
   resize: vertical;
 }
+/* 中身の幅だけの入力Form（名前の列のある行に、ほかの入力と並べるセレクトFormなど） */
+.control.compact {
+  width: auto;
+  max-width: 100%;
+  padding: 4px 8px;
+}
 .control:focus {
   outline: 2px solid var(--skin-accent);
   outline-offset: -1px;
@@ -228,6 +234,49 @@ textarea.control {
   margin: 0;
   color: var(--skin-text-muted);
   font-size: 12px;
+}
+/* 名前の列のある行（基本設定・タイプの設定のダイアログ）: 左に決まった幅の名前の列（名前と「？」）、右に入力を横に並べる。
+   名前の列の幅はダイアログが --line-label で決める。入力に添える理由（.note）は入力の下の段に回す */
+.line {
+  display: grid;
+  grid-template-columns: var(--line-label, 7em) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  min-height: 30px;
+}
+.lineLabel {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--skin-text-muted);
+}
+.lineBody {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-width: 0;
+}
+.lineBody > .note,
+.lineBody > .problem {
+  flex-basis: 100%;
+}
+/* 行の中で残りの幅に伸びる入力Form（名前など） */
+.lineBody > .control {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+}
+.lineBody > .control.compact {
+  flex: none;
+}
+/* 行の中の 2 つめからの入力: 小さな名前と入力の組 */
+.linePart {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--skin-text-muted);
+  white-space: nowrap;
 }
 /* 入力Formの名前の行（右に寄せなどのコンポーネントを置ける） */
 .labelRow {
@@ -609,4 +658,28 @@ textarea.control {
   color: var(--skin-text);
   box-shadow: var(--skin-shadow-3);
   font-size: 13px;
+}
+/* 名前の列のある行を並べるフォーム: 名前の列を、いちばん長い名前と「？」に合わせる（12 字を超える名前は折り返す）。ほかの物は 2 つの列にまたがる */
+.form:has(> .line, > .fields > .line) {
+  display: grid;
+  grid-template-columns: fit-content(calc(12em + 26px)) minmax(0, 1fr);
+  column-gap: 8px;
+}
+.form:has(> .line, > .fields > .line) > *,
+.form:has(> .line, > .fields > .line) > .fields > * {
+  grid-column: 1 / -1;
+}
+.form > .line,
+.form > .fields > .line {
+  grid-template-columns: subgrid;
+}
+/* 行の並びを分ける横の線（ページ作成ダイアログの、タイプが足すペインの上など） */
+.rule {
+  height: 1px;
+  background: var(--skin-border);
+}
+/* 行の残りの幅に伸ばす入れ物（枠と背景は付けない） */
+.lineBody > .fill {
+  flex: 1 1 0;
+  min-width: 0;
 }

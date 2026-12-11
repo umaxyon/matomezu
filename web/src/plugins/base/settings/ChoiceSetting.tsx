@@ -1,14 +1,16 @@
-// 選択肢から選ぶ設定の項目のコンポーネント（項目のビューが options を渡して使う）: 名前と、選択肢のボタンの並びの 1 行。
+// 選択肢から選ぶ設定の項目のコンポーネント（項目のビューが options を渡して使う）: 名前と、選択肢のボタンの並びの 1 行（置き方は SettingLine）。
 // 選択肢から選び、既定（値が無いときに使う値）を選べば値を消す。書けない選択肢（refused）は押せなくし、その理由を行の下に添える
 import type { ReactNode } from "react"
 import { useMessages } from "../../../ui/i18n"
 import { NO_REFUSAL, type SettingControlProps } from "../../../ui/plugin"
-import { Choices, NO_CHOICE, Note, rowClass } from "../dialog-host/FormParts"
+import { Choices, NO_CHOICE, Note } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import { settingOr } from "../utils/setting-or"
+import { SettingLine } from "./SettingLine"
 
 export function ChoiceSetting<V extends string>({
   label,
+  help,
   value,
   inherited,
   onChange,
@@ -27,8 +29,7 @@ export function ChoiceSetting<V extends string>({
   })
   return (
     <>
-      <div className={rowClass}>
-        <span>{label}</span>
+      <SettingLine label={label} help={help}>
         <Choices<V>
           label={label}
           value={current}
@@ -40,7 +41,7 @@ export function ChoiceSetting<V extends string>({
             else onChange(v)
           }}
         />
-      </div>
+      </SettingLine>
       {shown.flatMap(o =>
         typeof o.why === "string" ? [<Note key={o.value}>{refusedLabel(o.label, o.why)}</Note>] : [],
       )}

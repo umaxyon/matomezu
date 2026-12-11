@@ -28,24 +28,10 @@ import {
   TEXT_COLOR_ICON,
   WIDTH_ICON,
 } from "../icons"
+import { inkOf, type StyleField, styleFieldsOf } from "../item-rules"
 import { kit } from "../kit"
 import { CORNERS, type Corner, PATTERN_DOTS, patternDataOf, patternFieldApplies } from "../pattern"
-import {
-  BLOCK_ARROW,
-  CALLOUT,
-  changedBox,
-  ELLIPSE,
-  FREE_LINE,
-  MAX_STROKE_WIDTH,
-  PATTERN_SHAPE,
-  RECTANGLE,
-  SLIDE_INK,
-  SLIDE_PATTERN_INK,
-  STRAIGHT_LINE,
-  TEXT_BOX_FORMS,
-  TEXT_FRAME,
-  type TextBox,
-} from "../slide"
+import { changedBox, MAX_STROKE_WIDTH, SLIDE_INK, TEXT_BOX_FORMS, type TextBox } from "../slide"
 import { DEFAULT_STROKE_WIDTH, NO_OUTLINE } from "../text-fit"
 import { PatternPicker } from "./PatternPicker"
 import styles from "./Selection.module.css"
@@ -57,70 +43,30 @@ export interface StyleSubject {
   props: Readonly<Record<string, unknown>>
 }
 
-// 種類ごとに並べる入力Form（出し分けの表。単体テストが見る）
-export type StyleField =
-  | "text-color"
-  | "color"
-  | "width"
-  | "dashed"
-  | "arrow"
-  | "fill"
-  | "outline"
-  | "outline-width"
-  | "box-fill"
-  | "box-outline"
-  | "box-outline-width"
-  | "box-form"
-  | "form"
-  | "tail-fixed"
-  | "arrow-heads"
-  | "pattern"
-  | "corner"
-
-// 楕円と長方形
-const FIGURE_FIELDS: readonly StyleField[] = ["fill", "outline", "outline-width"]
-// 吹き出し（本体の外形の既定は角丸）
-const CALLOUT_FIELDS: readonly StyleField[] = ["text-color", "fill", "outline", "outline-width", "form", "tail-fixed"]
-// 文字枠（箱は項目 box の中）
-const TEXT_FIELDS: readonly StyleField[] = ["text-color", "box-fill", "box-outline", "box-outline-width", "box-form"]
-
-// 矢印（色は吹き出しの本体と同じ）
-const BLOCK_ARROW_FIELDS: readonly StyleField[] = ["text-color", "fill", "outline", "outline-width", "arrow-heads"]
-// 模様（起点の隅は、その模様に効くときだけ出す。fieldShown）
-const PATTERN_FIELDS: readonly StyleField[] = ["pattern", "color", "corner"]
-const FIELDS: Readonly<Record<string, readonly StyleField[]>> = {
-  [TEXT_FRAME.id]: TEXT_FIELDS,
-  [CALLOUT.id]: CALLOUT_FIELDS,
-  [FREE_LINE.id]: ["color", "width", "dashed"],
-  [STRAIGHT_LINE.id]: ["color", "width", "dashed", "arrow"],
-  [ELLIPSE.id]: FIGURE_FIELDS,
-  [RECTANGLE.id]: FIGURE_FIELDS,
-  [BLOCK_ARROW.id]: BLOCK_ARROW_FIELDS,
-  [PATTERN_SHAPE.id]: PATTERN_FIELDS,
-}
-
-export const fieldsOf = (item: string): readonly StyleField[] => FIELDS[item] ?? []
-
 // 選んだ物の全部に効く入力Form（種類が混ざれば、どの種類にもある物だけ）
-export function commonFields(items: readonly string[]): readonly StyleField[] {
+export function commonFields(catalog: CoreCatalog, items: readonly string[]): readonly StyleField[] {
   const [first, ...rest] = items
   if (first === undefined) return []
-  return fieldsOf(first).filter(field => rest.every(item => fieldsOf(item).includes(field)))
+  return styleFieldsOf(catalog, first).filter(field => rest.every(item => styleFieldsOf(catalog, item).includes(field)))
 }
 
 // 複数を選んだときにバーを出すか（全部に効く入力Formがあるときだけ。無ければ、中身の空のバーは出さない）
-export const showsGroupBar = (items: readonly string[]): boolean => commonFields(items).length > 0
+export const showsGroupBar = (catalog: CoreCatalog, items: readonly string[]): boolean =>
+  commonFields(catalog, items).length > 0
 
 // 選んだアイテムの入力Form。複数なら、全部に一度に効かせる（今の値は最初の物のもの）
 export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] }) {
   const subject = subjects[0]
   const catalog = useCoreCatalog()
-  const fields = commonFields(subjects.map(s => s.item)).filter(f => subjects.every(s => fieldShown(catalog, s, f)))
+  const fields = commonFields(
+    catalog,
+    subjects.map(s => s.item),
+  ).filter(f => subjects.every(s => fieldShown(catalog, s, f)))
   const t = useMessages(kit)
   const set = useCommand(SLIDE_SET.id)
   const outermost = useOutermostOf()
   const { continueStep } = useActions()
-  const swatches = useSwatches(usePageTheme(), subject?.item === PATTERN_SHAPE.id ? SLIDE_PATTERN_INK : SLIDE_INK)
+  const swatches = useSwatches(usePageTheme(), subject ? inkOf(catalog, subject.item, SLIDE_INK) : SLIDE_INK)
   if (!subject) return null
   const change = (props: Record<string, unknown>, continues = false) => {
     if (continues && outermost !== NO_OUTERMOST) continueStep(outermost) // 入力の途中の変更は、最初の変更の元に戻す 1 段に続ける
@@ -351,9 +297,9 @@ export function StyleFields({ subjects }: { subjects: readonly StyleSubject[] })
 
 type TextBoxForm = (typeof TEXT_BOX_FORMS)[number]
 
-// 選んだ物 subject に、入力Form field を出すか: 模様の起点の隅は、その模様に効くときだけ（知らない模様には出さない）
+// 選んだ物 subject に、入力Form field を出すか: 起点の隅（並べるのは模様だけ）は、その模様に効くときだけ（知らない模様には出さない）
 const fieldShown = (catalog: CoreCatalog, subject: StyleSubject, field: StyleField): boolean => {
-  if (subject.item !== PATTERN_SHAPE.id || field !== "corner") return true
+  if (field !== "corner") return true
   const pattern = subject.props.pattern
   const data = patternDataOf(catalog, typeof pattern === "string" ? pattern : undefined)
   return data !== undefined && patternFieldApplies(data, field)

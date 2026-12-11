@@ -1,6 +1,8 @@
 // 利用者パネルの画面のボタン: 吹き出しに、その画面に替えるキー（郵便箱 M・書庫 B・プロジェクト P）が出て、画面で m・b・p を押すと替わる。テキストFormの中で打っても替わらない
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
+import { currentScreen } from "../../../web/src/core/window"
+import { CONTENT_AREA } from "../../../web/src/plugins/control-center/control-center"
 import { CONTROL_CENTER_MESSAGES } from "../../../web/src/plugins/control-center/messages"
 import { renderScreen } from "../../screen"
 import { showCenter } from "../../support"
@@ -50,4 +52,18 @@ test("m・b・p を押すと、その画面のボタンが押された状態に�
   input.remove()
   press(document.body, "p")
   expect(tile("プロジェクト").getAttribute("aria-pressed")).toBe("true")
+})
+
+test("場所の値が置かれていない画面を指してプロジェクトに落ちた間も、道具の切り替えを出し、［プロジェクト］を押すと値も直る", () => {
+  const store = renderScreen()
+  act(() => showCenter(store))
+  const here = currentScreen(store.state.getState().window).id
+  act(() => store.setPluginState(CONTENT_AREA.id, here, "@someone/gone:area"))
+  expect(JSON.stringify(store.address())).toContain("@someone/gone:area")
+  expect(tile("プロジェクト").getAttribute("aria-pressed")).toBe("true")
+  const panel = tile("プロジェクト").closest("section")?.parentElement
+  if (!(panel instanceof HTMLElement)) throw new Error("no user panel")
+  expect(panel.querySelector("[data-tool]")).not.toBeNull()
+  fireEvent.click(tile("プロジェクト"))
+  expect(JSON.stringify(store.address())).not.toContain("@someone/gone:area")
 })

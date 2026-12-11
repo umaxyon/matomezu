@@ -98,7 +98,7 @@ test("印刷プレビューには、中身の載ったページにだけ背景�
   await page.keyboard.press("Escape")
   await page.getByRole("tab", { name: "ページ 2" }).click()
   await enter(page)
-  await page.getByRole("button", { name: "必ず" }).click()
+  await page.getByRole("button", { name: "いつも", exact: true }).click()
   await band(page).getByRole("button", { name: "終了" }).click()
   await pickFromMenu(page, "印刷プレビュー")
   await expect(page.locator("[data-sheet]")).toHaveCount(2)

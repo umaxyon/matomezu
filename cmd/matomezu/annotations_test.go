@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"strings"
 	"testing"
 )
@@ -12,7 +13,7 @@ func TestWriteAwaiting(t *testing.T) {
 	if none.Len() != 0 {
 		t.Fatalf("no awaiting wrote %q", none.String())
 	}
-	item := func(entry, title, id, page, brief string) awaitingItem {
+	item := func(entry, title, id, page, brief string) aiwire.AwaitingItem {
 		kind := "book"
 		switch entry {
 		case "o1":
@@ -24,17 +25,17 @@ func TestWriteAwaiting(t *testing.T) {
 		if page != "" {
 			p = `"` + page + `"`
 		}
-		return awaitingItem{Entry: awaitingEntry{Kind: kind, ID: entry}, Title: title, Brief: brief,
+		return aiwire.AwaitingItem{Entry: &aiwire.Entry{Kind: kind, ID: entry}, Title: title, Brief: brief,
 			Annotation: json.RawMessage(`{"id":"` + id + `","annotation":"@matomezu/base:note","anchors":["a"],"props":{"text":"long text"},"page":` + p + `,"awaits":true}`)}
 	}
 	var out strings.Builder
-	writeAwaiting(&out, []awaitingItem{
+	writeAwaiting(&out, []aiwire.AwaitingItem{
 		item("b1", "T", "c1", "p1", "見て… (60 chars)"),
 		item("b1", "T", "c2", "p2", ""),
 		item("b2", "U", "c3", "", "x"),
 		item("o1", "O", "c4", "o1", ""),
 		item("n1", "N", "c5", "n1a", ""),
-		{Record: awaitingEntry{Kind: "@matomezu/taskboard:ticket", ID: "t1"}, Title: "M-1 widget", Brief: "y",
+		{Record: &aiwire.Entry{Kind: "@matomezu/taskboard:ticket", ID: "t1"}, Title: "M-1 widget", Brief: "y",
 			Annotation: json.RawMessage(`{"id":"c6","annotation":"@matomezu/base:note","anchors":["t1"],"props":{},"record":{"subject":"@matomezu/taskboard:ticket","id":"t1"},"awaits":true}`)},
 	})
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
@@ -61,7 +62,7 @@ func TestWriteAwaiting(t *testing.T) {
 
 func TestWriteUndoneNamesTheStageEntryAndTheRows(t *testing.T) {
 	var out strings.Builder
-	writeUndone(&out, []undoneTicket{
+	writeUndone(&out, []aiwire.UndoneTicket{
 		{Entry: "b1", Title: "Plan", At: "2026-11-21T01:00:00Z", Lost: json.RawMessage(`[{"entry":"p1","at":"title","value":"AI"}]`)},
 		{Entry: "p9", Title: "Memo", At: "2026-11-21T01:05:00Z", Lost: json.RawMessage(`[]`)},
 	})
@@ -85,7 +86,7 @@ func TestWriteUndoneNamesTheStageEntryAndTheRows(t *testing.T) {
 
 func TestWriteRemovedSeparatesTheCauses(t *testing.T) {
 	var out strings.Builder
-	writeRemoved(&out, []removedTicket{
+	writeRemoved(&out, []aiwire.RemovedTicket{
 		{Book: "b1", Title: "Plan", Key: "m1", Cause: "limit"},
 		{Book: "b1", Title: "Plan", Key: "m2", Cause: "user"},
 		{Book: "b2", Title: "Other", Key: "m3", Cause: "other"},

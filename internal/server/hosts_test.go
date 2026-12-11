@@ -152,6 +152,20 @@ func TestTheHostEntranceDoesNotTakeAnotherPortWhenTheKeptOneIsTaken(t *testing.T
 	}
 }
 
+// 取ったポートは、保存に失敗しても、この起動の間は覚える（開き直しても同じ番号で待つ）。保存の関数が無ければ覚えるだけ
+func TestKeepPortInKeepsThePortWhenSavingFails(t *testing.T) {
+	t.Parallel()
+	kept := 0
+	keepPortIn(&kept, func(int) error { return errors.New("disk full") }, 4100, "the port")
+	if kept != 4100 {
+		t.Fatalf("kept = %d after the save failed", kept)
+	}
+	keepPortIn(&kept, nil, 4200, "the port")
+	if kept != 4200 {
+		t.Fatalf("kept = %d without a save", kept)
+	}
+}
+
 // 入口が自分で止まれば（閉じたのでなく）、開いていない様子（listen）にして窓に知らせる
 func TestTheHostEntranceTellsWhenItStops(t *testing.T) {
 	t.Parallel()
@@ -287,5 +301,17 @@ func TestPickPort(t *testing.T) {
 				t.Fatalf("port %d, %v, probed %v; want %d, probed %v", got, err, probed, c.want, c.probed)
 			}
 		})
+	}
+}
+
+// 画面からの頼みの本文には上限が在る（ペアのホストの口も、ほかの口と同じく readJSON で読む）
+func TestHostsRequestsRefuseTooLargeBodies(t *testing.T) {
+	t.Parallel()
+	s := newServer(t, nil)
+	large := `{"host":"` + strings.Repeat("a", maxBody) + `"}`
+	for _, path := range []string{"/api/hosts/held/drop", "/api/hosts/firewall"} {
+		if code, _ := send(t, "POST", s.URL+path, large, nil); code != http.StatusBadRequest {
+			t.Errorf("POST %s with a body over the limit = %d; want 400", path, code)
+		}
 	}
 }

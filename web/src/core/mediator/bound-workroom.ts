@@ -1,5 +1,5 @@
 // 送り先のワークルームに結び付くアノテーション（種類の定義の recipient）: 消えたワークルームを送り先に持つアノテーションを、どのページからも消す。
-// アクションの書き込み（core/perform-world.ts）と、種類が機能台帳に戻ったときに消す書き込み（core の読む関数が決めて常駐が書く）で同じ決まりを使う
+// アクションの書き込み（core/perform-world-gone.ts）と、種類が機能台帳に戻ったときに消す書き込み（core の読む関数が決めて常駐が書く）で同じ決まりを使う
 import type { Annotation, Annotations } from "../annotation"
 import type { CoreCatalog } from "../core-catalog"
 import { REMOVED, type RecordChange } from "../records"

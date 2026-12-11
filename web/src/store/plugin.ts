@@ -172,7 +172,7 @@ type ShapeDialogCheck<P> = [WrongAdd<P> | WrongEdit<P>] extends [never]
         string]: "形の追加のダイアログは ShapeAddArgs、編集のダイアログは ShapeEditArgs を受ける"
     }
 
-// ページのタイプが名指すページを作るダイアログのうち、受ける値が合わないもの（ページを作るダイアログは NewPageDialogArgs を受ける）
+// ページのタイプが名指すページ作成ダイアログのうち、受ける値が合わないもの（ページ作成ダイアログは NewPageDialogArgs を受ける）
 type PageDialogsOf<P> = P extends { pageTypes?: readonly (infer T)[] }
   ? T extends { dialogs?: infer G }
     ? NonNullable<G>
@@ -181,7 +181,7 @@ type PageDialogsOf<P> = P extends { pageTypes?: readonly (infer T)[] }
 type WrongPageAdd<P> = Exclude<AddOf<PageDialogsOf<P>>, DialogTaking<NewPageDialogArgs> | undefined>
 type PageDialogCheck<P> = [WrongPageAdd<P>] extends [never]
   ? unknown
-  : { [id in WrongPageAdd<P> & string]: "ページを作るダイアログは NewPageDialogArgs を受ける" }
+  : { [id in WrongPageAdd<P> & string]: "ページ作成ダイアログは NewPageDialogArgs を受ける" }
 
 // ページのタイプが足す・外すアクション（actions の add・without）のうち、ブック自身だけを変えるアクション（許可スコープが "book"。どのページのタイプでも決まらないので、書けない）
 type ContainerActionId = {

@@ -36,10 +36,11 @@ import {
 } from "../../base"
 import { ALIGN_TOS, ALIGNS, alignedBy, type Bounded, DIRECTIONS, distributedBy, spacedBy } from "./align"
 import { withFrameFollowed } from "./frame-follow"
+import { scalesText } from "./item-rules"
 import { kit } from "./kit"
 import { ORDERS } from "./order"
 import { drawnBoundsOf, scaledFontSize, sizedShapes, unionOf } from "./rect"
-import { BEHIND, scalesText } from "./slide"
+import { BEHIND } from "./slide"
 import { DEFAULT_FONT_SIZE } from "./text-fit"
 
 const ON_SLIDE = { slides: true } as const
@@ -206,6 +207,43 @@ function slidePlaced(
   return shape
 }
 
+// 写しの形の並び（read_page が返す形。id は保たない）
+const PastedShapes = z.array(
+  z.strictObject({
+    id: z.string().min(1).optional(),
+    x: z.number(),
+    y: z.number(),
+    item: z.string().min(1),
+    w: z.number().positive().optional(),
+    h: z.number().positive().optional(),
+    scale: z.number().positive().optional(),
+    props: z.record(z.string().min(1), z.unknown()).optional(),
+  }),
+)
+type PastedShape = z.infer<typeof PastedShapes>[number]
+
+// ページ page の slide に、写しの形 list を並びの順に足したページと、足した形の id（どれも新しい id）。
+// どれか置けなければ断る。項目は写したまま（置くときの項目を整えない）
+function pasted(
+  catalog: CoreCatalog,
+  page: ItemPage,
+  list: readonly PastedShape[],
+  newId: () => string,
+): { next: ItemPage; items: string[] } | Declined {
+  let next = page
+  const items: string[] = []
+  for (const { id: _id, x, y, w, h, scale, ...rest } of list) {
+    // 大きさが項目で決まる形は w・h を、拡大して描かない形は拡大率を落とす（写したページのタイプと違うときも貼れるよう）
+    const size = writesSize(catalog, rest.item) ? {} : { w, h }
+    const scaled = initialScaleOf(catalog, next.type, rest.item) === undefined ? {} : { scale }
+    const shape = slidePlaced(catalog, next, { ...rest, ...size, ...scaled, at: { x, y } }, newId, false)
+    if ("declined" in shape) return shape
+    next = withShapeAdded(catalog, next, shape)
+    items.push(shape.id)
+  }
+  return { next, items }
+}
+
 // 写しを貼る。形ごとに slide-place と同じに置くが、項目は写したまま（置くときの項目を整えない）。全部置けるときだけ置く
 export const SLIDE_PASTE = kit.defineAction({
   id: "slide-paste",
@@ -214,38 +252,13 @@ export const SLIDE_PASTE = kit.defineAction({
     "Paste copied items onto a page's slide: shapes is the items' data as read_page returns it (id, x, y, item, w, h, scale, props; the id is not kept: every pasted item gets a new id; w and h of an item whose size comes from its props, and scale of an item this page's slide does not enlarge, are left out). Each goes with its top-left at its x and y, as slide-place places it, but its props are kept as copied (an empty number circle stays empty, not given the next number). They are drawn over the items already there, in the order given (an item placed behind the others, such as a pattern, goes behind as slide-place puts it). If any of them cannot be placed, nothing is pasted. Returns the new items' ids (items), in the same order.",
   title: "Paste on slide",
   target: "page",
-  args: z.strictObject({
-    shapes: z
-      .array(
-        z.strictObject({
-          id: z.string().optional(),
-          x: z.number(),
-          y: z.number(),
-          item: z.string().min(1),
-          w: z.number().positive().optional(),
-          h: z.number().positive().optional(),
-          scale: z.number().positive().optional(),
-          props: z.record(z.string().min(1), z.unknown()).optional(),
-        }),
-      )
-      .min(1),
-  }),
+  args: z.strictObject({ shapes: PastedShapes.min(1) }),
   // 写しの中の id の入る所は、形のアイテムの項目の形で辿る
   argsShapeFor: (_, catalog) => z.looseObject({ shapes: z.array(shapePropsArgsShape(catalog)) }),
   permissionScope: "page",
   run: (page, args, ctx) => {
-    let next = page
-    const items: string[] = []
-    for (const { id: _id, x, y, w, h, scale, ...rest } of args.shapes) {
-      // 大きさが項目で決まる形は w・h を、拡大して描かない形は拡大率を落とす（写したページのタイプと違うときも貼れるよう）
-      const size = writesSize(ctx.catalog, rest.item) ? {} : { w, h }
-      const scaled = initialScaleOf(ctx.catalog, next.type, rest.item) === undefined ? {} : { scale }
-      const shape = slidePlaced(ctx.catalog, next, { ...rest, ...size, ...scaled, at: { x, y } }, ctx.newId, false)
-      if ("declined" in shape) return shape
-      next = withShapeAdded(ctx.catalog, next, shape)
-      items.push(shape.id)
-    }
-    return { next, result: { items } }
+    const done = pasted(ctx.catalog, page, args.shapes, ctx.newId)
+    return "declined" in done ? done : { next: done.next, result: { items: done.items } }
   },
 })
 
@@ -317,7 +330,7 @@ export const SLIDE_RESIZE = kit.defineAction({
       const w = args.w ?? oldW
       const h = args.h ?? oldH
       // 字を書くアイテム（文字枠・吹き出し）の文字の大きさ（無ければ既定の 24）を、幅の倍率で変える
-      const scaled = args.withContent && scalesText(s.item) && oldW > 0
+      const scaled = args.withContent && scalesText(ctx.catalog, s.item) && oldW > 0
       const fontSize = typeof s.props.fontSize === "number" ? s.props.fontSize : DEFAULT_FONT_SIZE
       const props = scaled ? { ...s.props, fontSize: scaledFontSize(fontSize, w, oldW) } : s.props
       return { ...s, ...at, w: round(w), h: round(h), props }

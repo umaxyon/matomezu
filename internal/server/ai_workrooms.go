@@ -274,7 +274,7 @@ func (h *Hub) hostPage(host string, offset int) (any, error) {
 			return out, nil
 		}
 	}
-	return MessageSent{Reason: "unknown-host", Detail: "no paired host is named " + host}, nil // 引いたあとにペアリングを解かれた
+	return MessageSent{Reason: reasonUnknownHost, Detail: "no paired host is named " + host}, nil // 引いたあとにペアリングを解かれた
 }
 
 // hostsWithRoom は、名前 name のワークルームのあるペアリングしたホストのホストエイリアス（名前の順。AI 用ホストリストに載せないホストも）
@@ -315,14 +315,14 @@ func (h *Hub) sendableClause(names []string, readAll, none string) string {
 func (h *Hub) pairedByLabel(label string) (*hostEntrance, *pairedHostRecord, MessageSent) {
 	e := h.entrance.Load()
 	if e == nil {
-		return nil, nil, MessageSent{Reason: "host-closed", Detail: settingOff}
+		return nil, nil, MessageSent{Reason: reasonHostClosed, Detail: settingOff}
 	}
 	if !h.HostStatus().Open {
-		return nil, nil, MessageSent{Reason: "host-closed", Detail: h.notOpen()}
+		return nil, nil, MessageSent{Reason: reasonHostClosed, Detail: h.notOpen()}
 	}
 	target, labels := e.peers.byLabel(label)
 	if target == nil {
-		return e, nil, MessageSent{Reason: "unknown-host", Detail: unknownHostDetail(label, labels)}
+		return e, nil, MessageSent{Reason: reasonUnknownHost, Detail: unknownHostDetail(label, labels)}
 	}
 	return e, target, MessageSent{}
 }

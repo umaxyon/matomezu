@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strings"
 
-	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
 	"github.com/umaxyon/matomezu/internal/browser"
 	"github.com/umaxyon/matomezu/internal/home"
 )
@@ -73,8 +72,8 @@ type updater struct {
 	output  func(name string, args ...string) (string, error)
 	// pluginInstalled は、AI のプログラム ai（claude・codex）に matomezu のプラグインが入っているか
 	pluginInstalled func(ai, executable string) bool
-	// opencodeHasPlugin は、opencode の設定に matomezu のプラグインがあるか
-	opencodeHasPlugin func() bool
+	// partsInstalled は、AI のプログラムの設定に書いて入れる部品（aiClients の parts）が入っているか
+	partsInstalled func(c aiClient) bool
 	// restartServer は、古い常駐を新しい版で立て直す（立っていなければ何もしない）
 	restartServer func() error
 	// updateApp は、install.ps1 で入れた本体を、版 from より新しい版があれば置き直す
@@ -112,8 +111,8 @@ func (c *updateCmd) Run() error {
 			v, _, err := p.installed(executable)
 			return err == nil && v != ""
 		},
-		opencodeHasPlugin: opencodeprogram.Installed,
-		restartServer:     restartOlderServer,
+		partsInstalled: func(c aiClient) bool { return c.parts.installed() },
+		restartServer:  restartOlderServer,
 	}
 	u.updateApp = func(from string) error {
 		if c.Placed {
@@ -172,10 +171,16 @@ func (u updater) update(in installer, known bool, from string) error {
 			failures = append(failures, fmt.Errorf("the plugin for %s: %w", program, err))
 		}
 	}
-	if _, err := u.findProgram("opencode"); err == nil && u.opencodeHasPlugin() {
-		add := opencodeprogram.Add(to)
+	for _, ai := range aiClients {
+		if ai.parts == nil {
+			continue
+		}
+		if _, err := u.findProgram(ai.command()); err != nil || !u.partsInstalled(ai) {
+			continue
+		}
+		add := ai.parts.add(to)
 		if err := u.run(add[0], add[1:]...); err != nil {
-			failures = append(failures, fmt.Errorf("the plugin for opencode: %w", err))
+			failures = append(failures, fmt.Errorf("the plugin for %s: %w", ai.command(), err))
 		}
 	}
 	if err := u.restartServer(); err != nil {
@@ -184,7 +189,7 @@ func (u updater) update(in installer, known bool, from string) error {
 	if from == to {
 		fmt.Fprintf(u.out, "matomezu %s is the newest.\n", to)
 	} else {
-		fmt.Fprintf(u.out, "matomezu is updated from %s to %s. Open Claude Code conversations load the update themselves after their next turn (the matomezu screen shows the ones that need a restart). Restart the other open AI conversations.\n", from, to)
+		fmt.Fprintf(u.out, "matomezu is updated from %s to %s. Open %s conversations load the update themselves after their next turn (the matomezu screen shows the ones that need a restart). Restart the other open AI conversations.\n", from, to, selfReloadingTitles())
 	}
 	return errors.Join(failures...)
 }
@@ -306,4 +311,18 @@ func restartOlderServer() error {
 	}
 	_, err = ensure(h, serverFlags{})
 	return err
+}
+
+// selfReloadingTitles は、開いている会話が更新した部品を自分で読み直す AI のプログラムの名前（aiClients の reloadsItself。「a, b and c」の形）
+func selfReloadingTitles() string {
+	var titles []string
+	for _, c := range aiClients {
+		if c.reloadsItself {
+			titles = append(titles, c.title)
+		}
+	}
+	if len(titles) < 2 {
+		return strings.Join(titles, "")
+	}
+	return strings.Join(titles[:len(titles)-1], ", ") + " and " + titles[len(titles)-1]
 }

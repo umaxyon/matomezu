@@ -1,7 +1,7 @@
 // データセットのページのビュー: 題の行に名前、その下に表の格子（線 1 本の表。上に列の名前（その上に小さく薄く型）、左に行番号。見出しの行と行番号はスクロールしても残る）。
 // セルは字だけで描き、選んだセルには見た目の無い入力Form 1 つを重ねる（枠。入ると、地にセルの字を出して書ける）。入力Form はセルを動いても同じ要素のまま動かし（焦点と変換を切らない）、
 // キーの範囲 DATASET_SHEET_KEY_SCOPE を名乗る（キーは sheet.ts のコマンド）。入っていないときに打った字は、上書きで入る。
-// セルを押すと選び、ダブルクリックで入る。行番号を右クリックすると行の足し消しのメニュー（DATASET_ROW_CONTEXT）。
+// セルを押すと選び、ダブルクリックで入る。行番号を右クリックすると行の足し消しのメニュー（DATASET_ROW_CONTEXT）、ほかの所ではページのメニュー（DATASET_CONTEXT。基本設定… など共通の行）。
 // 入っていないときの Ctrl+V は、タブ区切りの字を選んだセルから右下へ貼る。入っている間はそのセルに貼り、タブと改行は空白にする。
 // 決められない字のセル（数の列の数でない字・空を許さない列の空）は赤。入っている間と、画面だけの足した行がある間は、ページに編集ロックを掛ける。
 // 色はページのテーマのテーマキー（罫・見出しの地・偶数の行の地）。書けない者には入力Form を出さない
@@ -17,6 +17,7 @@ import {
   useRef,
   useState,
 } from "react"
+import type { ActionId } from "../../../../../plugin-api"
 import { type ItemPage, NO_STATE } from "../../../../../plugin-api"
 import {
   useAllowed,
@@ -35,6 +36,7 @@ import { cellOk, type DraftColumn, parseTsv, pasteInCell, toDraft } from "../dra
 import { ImportModal } from "../ImportModal"
 import {
   columnsReplaced,
+  DATASET_CONTEXT,
   DATASET_ROW_ADD_ABOVE,
   DATASET_ROW_CONTEXT,
   DATASET_SHEET,
@@ -55,7 +57,7 @@ import { MAX_CELL_CHARS } from "../table"
 import styles from "./DatasetView.module.css"
 
 const NO_LOCK: readonly string[] = []
-const PAGE_UPDATE = "@matomezu/base:page-update"
+const PAGE_UPDATE = "@matomezu/base:page-update" satisfies ActionId
 
 export function DatasetView() {
   const page = useShownPage()
@@ -78,10 +80,12 @@ function Dataset({ page }: { page: ItemPage }) {
   const [modal, setModal] = useState<"none" | "columns" | "importing">("none")
   const holding = sheet.entered !== "none" || sheet.added !== NO_ADDED || modal !== "none"
   useEditLock(page.id, holding ? [page.id] : NO_LOCK)
+  const openMenu = useContextMenu(DATASET_CONTEXT)
   const table = tableOf(page)
   const draft = toDraft(table)
   return (
-    <div className={styles.dataset}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: 右クリックのメニューはポインタの操作で、キーの操作はメニューとコマンドが受ける
+    <div className={styles.dataset} onContextMenu={(e: MouseEvent) => openMenu(e, {})}>
       <div className={styles.head}>
         <h2 className={styles.title}>
           <EmojiText text={page.title} />

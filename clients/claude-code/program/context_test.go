@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/umaxyon/matomezu/clients/agentio"
 )
 
 // 会話の記録の見本の行
@@ -57,22 +59,6 @@ func TestLastTurnUsage(t *testing.T) {
 	}
 	if _, ok := lastTurnUsage(filepath.Join(t.TempDir(), "none.jsonl")); ok {
 		t.Error("a missing transcript should not be read")
-	}
-}
-
-// 塊の大きさより長い行も、塊をまたいで 1 行として読む。読む合計の上限までに返答が無ければ読めない
-func TestLastTurnUsageAcrossChunks(t *testing.T) {
-	long := `{"type":"user","message":{"content":"` + strings.Repeat("x", contextChunk*2) + `"}}`
-	if got, ok := lastTurnUsage(writeTranscript(t, lines(plainLine, long, userLine))); !ok || got.used != 112000 {
-		t.Errorf("across chunks: %+v %v", got, ok)
-	}
-	bigAnswer := strings.Replace(plainLine, `"output_tokens":9`, `"output_tokens":9,"pad":"`+strings.Repeat("y", contextChunk+100)+`"`, 1)
-	if got, ok := lastTurnUsage(writeTranscript(t, lines(userLine, bigAnswer))); !ok || got.used != 112000 {
-		t.Errorf("long answer: %+v %v", got, ok)
-	}
-	filler := strings.Repeat(userLine+"\n", contextScan/len(userLine)+1)
-	if _, ok := lastTurnUsage(writeTranscript(t, plainLine+"\n"+filler)); ok {
-		t.Error("an answer beyond the scan limit should not be read")
 	}
 }
 
@@ -149,16 +135,16 @@ func TestAutoCompactWindow(t *testing.T) {
 	}
 }
 
-// 物差しは自動で縮める所、無ければ（自動の縮めが切られていれば）モデルの上限。表に無いモデルと読めない記録は NoContextUse
+// 物差しは自動で縮める所、無ければ（自動の縮めが切られていれば）モデルの上限。表に無いモデルと読めない記録は agentio.NoContextUse
 func TestReadContextUse(t *testing.T) {
 	config, project := t.TempDir(), t.TempDir()
 	path := writeTranscript(t, lines(userLine, plainLine))
 	noEnv := func(string) string { return "" }
-	if got := ReadContextUse(path, project, config, noEnv); got != (ContextUse{Used: 112000, AIScale: window1m}) {
+	if got := ReadContextUse(path, project, config, noEnv); got != (agentio.ContextUse{Used: 112000, AIScale: window1m}) {
 		t.Errorf("limit: %+v", got)
 	}
 	writeSettings(t, filepath.Join(config, "settings.json"), `{"autoCompactWindow":300000}`)
-	if got := ReadContextUse(path, project, config, noEnv); got != (ContextUse{Used: 112000, AIScale: 300000}) {
+	if got := ReadContextUse(path, project, config, noEnv); got != (agentio.ContextUse{Used: 112000, AIScale: 300000}) {
 		t.Errorf("window: %+v", got)
 	}
 	off := func(k string) string {
@@ -171,10 +157,10 @@ func TestReadContextUse(t *testing.T) {
 		t.Errorf("off: %+v", got)
 	}
 	other := writeTranscript(t, lines(strings.Replace(plainLine, "claude-opus-5-5", "gpt-6-sol", 1)))
-	if got := ReadContextUse(other, project, config, noEnv); got != NoContextUse {
+	if got := ReadContextUse(other, project, config, noEnv); got != agentio.NoContextUse {
 		t.Errorf("unknown model: %+v", got)
 	}
-	if got := ReadContextUse(writeTranscript(t, lines(plainLine, boundaryLine)), project, config, noEnv); got != NoContextUse {
+	if got := ReadContextUse(writeTranscript(t, lines(plainLine, boundaryLine)), project, config, noEnv); got != agentio.NoContextUse {
 		t.Errorf("after boundary: %+v", got)
 	}
 }

@@ -101,7 +101,7 @@ func (r remover) remove(names []string) error {
 		if len(want) > 0 && !want[rm.name] {
 			continue
 		}
-		prog := rm.remove[0][0]
+		prog := rm.command()
 		executable, err := r.findProgram(prog)
 		if err != nil {
 			fmt.Fprintf(r.out, "%s: skipped (%s was not found)\n", rm.name, prog)

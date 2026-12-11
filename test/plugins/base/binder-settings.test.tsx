@@ -1,5 +1,5 @@
 // バインダ（スライド）の設定: ページタブのバインダの右クリックのメニュー、バインダの設定のダイアログ（紙と向きは中のページ全部に 1 回で付く）、
-// フッタメニューの歯車（開いている物の設定）、紙をそろえるタイプのページの設定に紙と向きを出さない
+// フッタメニューの歯車（開いている物の設定）、紙をそろえるタイプの基本設定のダイアログに紙と向きを出さない
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { ownTitlesOf, pagesIn } from "../../../web/src/core/book"
@@ -39,7 +39,7 @@ test("バインダの設定で紙を変えると、中のページ全部の紙�
   const { store, book } = open()
   fireEvent.contextMenu(tab("提案"))
   fireEvent.click(screen.getByRole("menuitem", { name: "設定…" }))
-  const dialog = screen.getByRole("dialog", { name: "スライドの設定" })
+  const dialog = screen.getByRole("dialog", { name: "バインダの設定" })
   const undos = store.state.getState().history.b1?.undo.length ?? 0
   fireEvent.change(within(dialog).getByLabelText("紙のサイズ"), { target: { value: A4.id } })
   fireEvent.click(within(dialog).getByRole("button", { name: "閉じる" }))
@@ -66,30 +66,31 @@ test("空のバインダの設定では、紙のサイズと向きを押せな�
   act(() => store.actions.openBook("s1", "b1"))
   fireEvent.contextMenu(tab("提案"))
   fireEvent.click(screen.getByRole("menuitem", { name: "設定…" }))
-  const dialog = screen.getByRole("dialog", { name: "スライドの設定" })
+  const dialog = screen.getByRole("dialog", { name: "バインダの設定" })
   expect((within(dialog).getByLabelText("紙のサイズ") as HTMLSelectElement).disabled).toBe(true)
-  expect((within(dialog).getByLabelText("向き") as HTMLSelectElement).disabled).toBe(true)
+  for (const name of [/^縦/, /^横/])
+    expect((within(dialog).getByRole("radio", { name }) as HTMLInputElement).disabled).toBe(true)
 })
 
-test("フッタメニューの歯車は、スライドを開いていればスライドの設定、図面のページならページの設定を開く", () => {
+test("フッタメニューの歯車は、スライドを開いていればバインダの設定のダイアログ、図面のページなら基本設定のダイアログを開く", () => {
   open()
   fireEvent.click(tab("提案"))
   fireEvent.click(screen.getByRole("button", { name: "設定", hidden: true }))
-  expect(screen.getByRole("dialog", { name: "スライドの設定" })).toBeTruthy()
+  expect(screen.getByRole("dialog", { name: "バインダの設定" })).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "閉じる" }))
   fireEvent.click(tab("図"))
   expect(screen.queryByRole("button", { name: "設定", hidden: true })).toBeNull()
-  fireEvent.click(screen.getByRole("button", { name: "ページの設定…", hidden: true }))
-  expect(screen.getByRole("dialog", { name: "設定" })).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: "基本設定…", hidden: true }))
+  expect(screen.getByRole("dialog", { name: "基本設定" })).toBeTruthy()
 })
 
-test("ページ一覧のスライドの右クリックの「ページの設定」で、そのスライドの設定が開く。紙のサイズと向きは出ない", () => {
+test("ページ一覧のスライドの右クリックの「基本設定…」で、そのスライドの基本設定のダイアログが開く。紙のサイズと向きは出ない", () => {
   const { store } = open()
   act(() => store.actions.openPage("s1", "s-a"))
   fireEvent.contextMenu(screen.getByRole("button", { name: /二枚目/ }))
-  fireEvent.click(screen.getByRole("menuitem", { name: "ページの設定…" }))
-  const dialog = screen.getByRole("dialog", { name: "設定" })
-  expect((within(dialog).getByLabelText("ページの名前") as HTMLInputElement).value).toBe("二枚目")
+  fireEvent.click(screen.getByRole("menuitem", { name: "基本設定…" }))
+  const dialog = screen.getByRole("dialog", { name: "基本設定" })
+  expect((within(dialog).getByLabelText("名前", { exact: true }) as HTMLInputElement).value).toBe("二枚目")
   expect(within(dialog).queryByLabelText("紙のサイズ")).toBeNull()
   expect(within(dialog).queryByLabelText("向き")).toBeNull()
 })

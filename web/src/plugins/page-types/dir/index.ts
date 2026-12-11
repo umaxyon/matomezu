@@ -1,4 +1,4 @@
-// ディレクトリ構成図のプラグイン: ディレクトリ構成図のページのタイプと、そのプレゼンテーション・説明の見せ方の設定の項目・ページを作るダイアログ・中身のアクションとコマンド・道具の組（鉛筆とハンド）。
+// ディレクトリ構成図のプラグイン: ディレクトリ構成図のページのタイプと、そのプレゼンテーション・説明の見せ方の設定の項目・ページ作成ダイアログ・中身のアクションとコマンド・道具の組（鉛筆とハンド）。
 // テーマと紙の色の設定の項目とハンドの道具は、ほかのプラグインの定義を id で選ぶ（dir.ts・tools.ts）
 import { defineBuiltin } from "../../../plugin-api/builtin"
 import { FOLDER_CLOSE, FOLDER_SORT, NODE_ADD, NODE_MOVE, NODE_REMOVE, NODE_UPDATE, PATHS_ADD } from "./actions"
@@ -20,7 +20,7 @@ import {
   NODE_SELECT_ROOT,
   NODE_SETTINGS,
 } from "./commands"
-import { DIR, DIR_KEY_SCOPE, DIR_PRESENTATION, NEW_DIR_PAGE_DIALOG, NODE_SETTINGS_DIALOG } from "./dir"
+import { DIR, DIR_KEY_SCOPE, DIR_PRESENTATION, NODE_SETTINGS_DIALOG } from "./dir"
 import {
   DIR_DRAFT,
   DIR_EDIT_CANCEL,
@@ -41,6 +41,7 @@ import {
 } from "./node-icon-enum"
 import { NOTES } from "./notes"
 import { DIR_TOOLS, PENCIL_TOOL } from "./tools"
+import { DIR_SETTINGS } from "./type-settings"
 
 export const DIR_PLUGIN = defineBuiltin(
   kit.plugin({
@@ -49,9 +50,10 @@ export const DIR_PLUGIN = defineBuiltin(
     enumValues: [ICON_FOLDER, ICON_BOOK, ICON_FILE, ICON_DIRECTORY, ICON_CLASS_DIAGRAM, ICON_HTML],
     presentations: [DIR_PRESENTATION],
     settings: [NOTES],
-    dialogs: [NEW_DIR_PAGE_DIALOG, NODE_SETTINGS_DIALOG],
+    dialogs: [NODE_SETTINGS_DIALOG],
     actions: [NODE_ADD, PATHS_ADD, NODE_UPDATE, NODE_REMOVE, NODE_MOVE, FOLDER_CLOSE, FOLDER_SORT],
     commands: [
+      DIR_SETTINGS,
       FOLDER_TOGGLE,
       NODE_SELECT_MOVE,
       NODE_LEFT,
@@ -109,6 +111,7 @@ declare module "../../../core/catalog" {
     "@matomezu/dir:folder-sort": typeof FOLDER_SORT
   }
   interface CommandTable {
+    "@matomezu/dir:dir-settings": typeof DIR_SETTINGS
     "@matomezu/dir:folder-toggle": typeof FOLDER_TOGGLE
     "@matomezu/dir:node-select-move": typeof NODE_SELECT_MOVE
     "@matomezu/dir:node-close-or-parent": typeof NODE_LEFT
@@ -142,7 +145,6 @@ declare module "../../../core/catalog" {
     "@matomezu/dir:dir": typeof DIR_TOOLS
   }
   interface DialogTable {
-    "@matomezu/dir:page-new": typeof NEW_DIR_PAGE_DIALOG
     "@matomezu/dir:node-settings": typeof NODE_SETTINGS_DIALOG
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}

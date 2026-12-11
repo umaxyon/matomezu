@@ -11,7 +11,7 @@ import { causedText, matomezuError, problem } from "../core/errors"
 import { type PageRow, pageMetaRowOf } from "../core/folders"
 import { hostActions, unattendedReceivers } from "../core/hosts"
 import { pageUsersOf } from "../core/page-users"
-import { endActions, joinActions } from "../core/participant"
+import { ACCEPT_ARG_NAMES, endActions, JOIN_ARG_NAMES, joinActions } from "../core/participant"
 import { checkRecords, restoreRecords } from "../core/records"
 import {
   aiSettings,
@@ -36,7 +36,16 @@ import { uiExports } from "../plugin-modules/exports" with { type: "macro" }
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../plugins"
 import { assemble, type Plugin, warningsOf, withoutParts } from "../store/plugin"
 import { aiCatalog } from "./ai-catalog"
-import { binderBackgroundForAi, itemForAi, pageForAi, pageLookForAi, pageOutlineForAi, placedForAi } from "./ai-page"
+import {
+  backgroundIdsForAi,
+  binderBackgroundForAi,
+  itemForAi,
+  type PagePart,
+  pageForAi,
+  pageLookForAi,
+  pageOutlineForAi,
+  placedForAi,
+} from "./ai-page"
 import {
   aiAnnotationsOf,
   aiBookAnnotationsOf,
@@ -361,34 +370,40 @@ const UI_EXPORTS = uiExports()
 ;(globalThis as { matomezuAiPlaced?: (book: string) => string }).matomezuAiPlaced = book => placedForAi(assembled, book)
 
 // ページ 1 枚（ブックの中のページでも、ブックの外のページでも）の、形の描いた位置と大きさ・文字が全部は出ない物・描いた色（ai-page.ts の pageLookForAi。AI の read_page に添える）。
-// settings は利用者の設定（JSON）。読めないページか、プレゼンテーションが答えない物は添えない
+// settings は利用者の設定（JSON）。読めないページか、プレゼンテーションが答えない物は添えない。part が background なら、ページの背景の形の分（AI の read_background）
 ;(
-  globalThis as { matomezuAiPageLook?: (page: string, settings: string, within: string) => string }
-).matomezuAiPageLook = (page, settings, within) => pageLookForAi(assembled, page, settings, within)
+  globalThis as { matomezuAiPageLook?: (page: string, settings: string, within: string, part: PagePart) => string }
+).matomezuAiPageLook = (page, settings, within, part) => pageLookForAi(assembled, page, settings, within, part)
 
 // AI に見せるページ（read_page の page）: 背景を持つタイプのページの slide（背景の形）は、図形の情報（位置・大きさ・形の種類など）を見せず、
 // 背景があることと、背景の形が持つ名前（形の定義の labelOf。文字枠なら書いた文字。重ねの順）だけを background に入れる。背景を持たないタイプと、背景の無いページはそのまま返す。
-// ページを持つブック book（ブックの外なら空）がバックヤードに直に在り、タイプが aiDrawn を持てば、ビューが描く物を drawn に置く（backyards は書庫のバックヤードの行。レコードは常駐が読み口を置いている間に読む）
-;(globalThis as { matomezuAiPage?: (page: string, book: string, backyards: string) => string }).matomezuAiPage = (
-  page,
-  book,
-  backyards,
-) => pageForAi(assembled, page, { book, backyards })
+// ページを持つブック book（ブックの外なら空）がバックヤードに直に在り、タイプが aiDrawn を持てば、ビューが描く物を drawn に置く（backyards は書庫のバックヤードの行。レコードは常駐が読み口を置いている間に読む）。
+// part が background なら、ページの背景の形だけのページ（AI の read_background。背景を持たないタイプのページは null）
+;(
+  globalThis as { matomezuAiPage?: (page: string, book: string, backyards: string, part: PagePart) => string }
+).matomezuAiPage = (page, book, backyards, part) => pageForAi(assembled, page, { book, backyards }, part)
+
+// ページの背景の形の id（重ねの順。AI の read_background で、背景の形に付いたアノテーションを選ぶのに使う）。背景を持たないタイプのページと、読めないページは null
+;(globalThis as { matomezuAiBackgroundIds?: (page: string) => string }).matomezuAiBackgroundIds = page =>
+  backgroundIdsForAi(assembled, page)
 
 // AI に見せるバインダ背景のページ（read_book のバインダの background）: id と、形の数（shapes）と、形が持つ名前（texts）だけ。読めないページは null
 ;(globalThis as { matomezuAiBinderBackground?: (page: string) => string }).matomezuAiBinderBackground = page =>
   binderBackgroundForAi(assembled, page)
 
-// AI の read_page の目次（outline）: AI に見せるページ（背景は名前だけ。matomezuAiPage）の items を、物ごとの id・item・size（JSON にしたときの文字数）にした物。ほかの項目はそのまま。
-// ビューが描く物があれば、drawn をその目次（aiDrawn の outline）にする
+// AI の read_page の目次（outline）: AI に見せるページ（背景は名前だけ。matomezuAiPage）の items と slide を、物ごとの id・item・size（JSON にしたときの文字数）にした物。ほかの項目はそのまま。
+// ビューが描く物があれば、drawn をその目次（aiDrawn の outline）にする。part が background なら、ページの背景の形の目次
 ;(
-  globalThis as { matomezuAiPageOutline?: (page: string, book: string, backyards: string) => string }
-).matomezuAiPageOutline = (page, book, backyards) => pageOutlineForAi(assembled, page, { book, backyards })
+  globalThis as { matomezuAiPageOutline?: (page: string, book: string, backyards: string, part: PagePart) => string }
+).matomezuAiPageOutline = (page, book, backyards, part) => pageOutlineForAi(assembled, page, { book, backyards }, part)
 
-// ページ page（JSON）の中の、どの深さの形も、つなぐものも、id で探した物と、その物と子の形の id の全部（AI の read_page の item。ビューが描く物の id なら、その 1 つ）。無ければ null
+// ページ page（JSON）の中の、どの深さの形も、つなぐものも、id で探した物と、その物と子の形の id の全部（AI の read_page の item。ビューが描く物の id なら、その 1 つ）。無ければ null。
+// part が background なら、ページの背景の形から探す（AI の read_background）
 ;(
-  globalThis as { matomezuAiItem?: (page: string, id: string, book: string, backyards: string) => string }
-).matomezuAiItem = (page, id, book, backyards) => itemForAi(assembled, page, id, { book, backyards })
+  globalThis as {
+    matomezuAiItem?: (page: string, id: string, book: string, backyards: string, part: PagePart) => string
+  }
+).matomezuAiItem = (page, id, book, backyards, part) => itemForAi(assembled, page, id, { book, backyards }, part)
 
 // アノテーションの並びから、プラグイン plugin が足した種類（種類の id の持ち主が plugin）の物を除く（利用者がプラグインを外したときに常駐が消す）
 ;(globalThis as { matomezuAnnotationsWithout?: (plugin: string, list: string) => string }).matomezuAnnotationsWithout =
@@ -405,6 +420,10 @@ const UI_EXPORTS = uiExports()
 // AI が参加を頼むときに行うアクション（runsWhenAIJoins）と、要求をキャンセルとして終えるアクション（cancelsJoinRequest。無くてもよい）の id（参加者を作るアクションが無ければ null。常駐が MCP の join と、窓のアクションの知らせで使う）
 ;(globalThis as { matomezuJoinActions?: () => string }).matomezuJoinActions = () =>
   JSON.stringify(joinActions(assembled.catalog.core))
+
+// 常駐が参加のアクションに渡す引数の名前（core の JOIN_ARG_NAMES・ACCEPT_ARG_NAMES。常駐のテストだけが読み、Go が渡す名前と比べる）
+;(globalThis as { matomezuJoinArgNames?: () => string }).matomezuJoinArgNames = () =>
+  JSON.stringify({ join: JOIN_ARG_NAMES, accept: ACCEPT_ARG_NAMES })
 
 // 参加者のセッションが終わったときに行うアクション（runsWhenAIEnds）の id（無ければ null。常駐が、セッションの終わった参加者を退室させるのに行う）
 ;(globalThis as { matomezuEndActions?: () => string }).matomezuEndActions = () =>

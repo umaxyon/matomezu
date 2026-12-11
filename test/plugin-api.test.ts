@@ -13,7 +13,8 @@ import type { ItemDef } from "../web/src/core/def/item"
 import type { PageTypeDef } from "../web/src/core/def/page-type"
 import type { PluginStateDef } from "../web/src/core/def/plugin-state"
 import type { ThemeDef } from "../web/src/core/def/theme"
-import type { ArgsOf, Refused } from "../web/src/core/perform"
+import type { ArgsOf } from "../web/src/core/perform"
+import type { Refused } from "../web/src/core/perform-refusals"
 import type { ItemPage, PlacedItem } from "../web/src/core/placed"
 import type { BinderEntry, Book, LineupEntry, StageLineup } from "../web/src/core/schema/book"
 import type { Opened, Placing, StageMode } from "../web/src/core/stage"
@@ -40,6 +41,7 @@ import type { ShapeScene } from "../web/src/ui/connector"
 import type {
   DialogProps,
   ItemViewProps,
+  NewPagePaneProps,
   PageSettingsPaneProps,
   PresentationViewProps,
   SettingControlProps,
@@ -94,6 +96,7 @@ test("matomezu が出す名前", () => {
     "NEWLINE_MARK",
     "NOTHING_OPENED",
     "NOT_CALLED",
+    "NOT_CONSULT_ANNOTATION",
     "NOT_DRAWN",
     "NOT_IN_LIBRARY",
     "NOT_REQUESTED",
@@ -120,6 +123,7 @@ test("matomezu が出す名前", () => {
     "NO_CLIPBOARD",
     "NO_CLIP_DATA",
     "NO_CLIP_EVENT",
+    "NO_CONSULT",
     "NO_CONTEXT_USE",
     "NO_CONTROL_CENTER",
     "NO_DENIED_BY",
@@ -198,10 +202,12 @@ test("matomezu が出す名前", () => {
     "TOOL_USABLE",
     "TOUR_SPOTS_AI_DESCRIPTION",
     "TRASH_ID",
+    "TYPE_SETTINGS_DIALOG",
     "TourEndArgsSchema",
     "TourSpotsSchema",
     "UNDELIVERED_ARGS",
     "WORKER_BOOK_OWNER",
+    "WORKROOM",
     "WRITTEN",
     "actionsOfPage",
     "adaptPage",
@@ -227,6 +233,7 @@ test("matomezu が出す名前", () => {
     "backyardEntryIn",
     "backyardPageMetasIn",
     "binderBackgroundLaidOf",
+    "binderBackgroundOf",
     "binderOf",
     "bindersOf",
     "blockColumn",
@@ -260,6 +267,8 @@ test("matomezu が出す名前", () => {
     "commitChildren",
     "connectorSchema",
     "connectorsOf",
+    "consultCopyOf",
+    "consultStage",
     "contentIdMaker",
     "contextGauge",
     "createBookIn",
@@ -464,6 +473,7 @@ test("matomezu が出す名前", () => {
     "tooClose",
     "tourSpotsRefused",
     "translate",
+    "typeSettingsCommand",
     "unpinPage",
     "visiblePartOf",
     "visibleTextIn",
@@ -538,6 +548,7 @@ test("matomezu/ui が出す名前", () => {
     "CommitTextField",
     "CompactMarkdown",
     "Confirm",
+    "ConsultThread",
     "ControlCenterMaximizeScope",
     "CopyButton",
     "CrownIcon",
@@ -549,6 +560,7 @@ test("matomezu/ui が出す名前", () => {
     "EmojiText",
     "FLOATING_WINDOW",
     "Field",
+    "Fields",
     "FolderIcon",
     "FolderOpenIcon",
     "Form",
@@ -568,7 +580,9 @@ test("matomezu/ui が出す名前", () => {
     "LIBRARY_CONTEXT_MENUS",
     "LeftSidePanelOpenButton",
     "LibraryView",
+    "Line",
     "LineIcon",
+    "LinePart",
     "LockToggle",
     "MAC_FIREWALL_NOT_BLOCKING",
     "MAIL_ACTIONS",
@@ -641,6 +655,7 @@ test("matomezu/ui が出す名前", () => {
     "OwnBookContentsView",
     "PAN_NOT_WATCHED",
     "PEER_UNKNOWN",
+    "PagePaneHost",
     "Panel",
     "PaperFrame",
     "PendingBalloon",
@@ -670,6 +685,8 @@ test("matomezu/ui が出す名前", () => {
     "ScreenView",
     "Section",
     "SelectButton",
+    "SettingLine",
+    "SettingLinePlace",
     "SettingRow",
     "ShapeMarksProvider",
     "ShapeSceneProvider",
@@ -708,6 +725,7 @@ test("matomezu/ui が出す名前", () => {
     "artView",
     "belowOf",
     "blockMinimapMarks",
+    "compactControlClass",
     "controlClass",
     "defineBookmarks",
     "defineCornerStatus",
@@ -1197,6 +1215,7 @@ const returnsNoneFree: readonly true[] = [
   true satisfies DeepFree<ItemViewProps<unknown, unknown>>,
   true satisfies DeepFree<PresentationViewProps>,
   true satisfies DeepFree<PageSettingsPaneProps>,
+  true satisfies DeepFree<NewPagePaneProps>,
   true satisfies DeepFree<ShapeScene>,
   true satisfies DeepFree<PrintSheetProps>,
   true satisfies DeepFree<PrintMeasureProps>,
@@ -1211,7 +1230,7 @@ const COMPONENT_PROPS_FILES = [
   "web/src/plugins/base/print-preview/PrintPreviewView.tsx",
 ]
 test("プラグイン API の関数とフックが返す値と、プラグインのコンポーネントに渡る値は、null・undefined・任意のフィールドにしない", async () => {
-  expect(returnsNoneFree.length).toBe(13)
+  expect(returnsNoneFree.length).toBe(14)
   expect(argsNoneFree.length).toBe(2)
   const given = new Set<string>()
   for (const file of COMPONENT_PROPS_FILES)
@@ -1219,6 +1238,7 @@ test("プラグイン API の関数とフックが返す値と、プラグイン
   expect([...given].sort()).toEqual([
     "DialogProps",
     "ItemViewProps",
+    "NewPagePaneProps",
     "PageSettingsPaneProps",
     "PresentationViewProps",
     "PrintMeasureProps",
@@ -1416,6 +1436,10 @@ test("base の入口が出す名前は、どれもプラグイン API からも�
     "fieldItemOf",
     "withFieldsOutlined",
     "aiColorsOfPage",
+    "binderBackgroundShownToAi",
+    "pageBackgroundShownToAi",
+    "NO_PAGE_BACKGROUND",
+    "pageBackgroundTextsOf",
     "aiColorsWithin",
     "aiTruncatedOfPage",
     "aiOverlapsOfPage",

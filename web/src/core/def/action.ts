@@ -4,7 +4,15 @@
 import { z } from "zod"
 import { type Actor, isUser } from "../actor"
 import type { AnnotationsOn } from "../annotation"
-import type { ActionExtras, SubjectId, SubjectTable } from "../catalog"
+import type {
+  ActionExtras,
+  AnnotationId,
+  ItemId,
+  PresentationId,
+  SubjectId,
+  SubjectTable,
+  UserSettingId,
+} from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
 import type { Naming } from "../entry-titles"
 import type { Library } from "../folders"
@@ -34,7 +42,7 @@ import {
 // 対象ごとの、アクションが受け取って返すデータ。library は書庫（ページの行と、フォルダの行。core/folders.ts）、settings は利用者の設定で、
 // この 2 つのアクションを使えるかはコントロールセンターが決める。page はページ 1 枚（その中身だけを変える。並びとほかのページは変えない）。
 // annotations はページ 1 枚か、レコード 1 件のアノテーション（core/annotation.ts）で、使えるかは、ページなら page と同じくそのページのタイプが、レコードならその種類の対象の定義（annotations）が決める
-export interface Subjects {
+interface Subjects {
   library: Library
   book: Book
   page: ItemPage
@@ -46,8 +54,10 @@ export interface Subjects {
 export const BASE_TARGETS: readonly string[] = ["library", "book", "page", "settings", "annotations"]
 export type ActionTarget = keyof Subjects | SubjectId
 
-// AI が参加を頼むときに matomezu が行う役（アクションの定義の runsWhenAIJoins の値）: 参加者を作る・受け入れ済みの参加者の頼み直しを書く
-type JoinRole = "make-participant" | "rejoin-participant"
+// AI が参加を頼むときに matomezu が行う役（アクションの定義の runsWhenAIJoins の値）。
+// make-participant: 参加者を作る（引数の名前は core/participant.ts の JOIN_ARG_NAMES）。rejoin-participant: 受け入れ済みの参加者の頼み直しを、その参加者のレコードに書く（引数の名前は JOIN_ARG_NAMES）。
+// accept-participant: 開発用の再参加の承認（配る実行ファイルには無い口）で、常駐が作った参加者をワークルームに受け入れる（引数の名前は core/participant.ts の ACCEPT_ARG_NAMES）
+type JoinRole = "make-participant" | "rejoin-participant" | "accept-participant"
 
 // 対象の定義の種類 T のレコード 1 件（形は定義の record）
 export type RecordOf<T extends string> = T extends keyof SubjectTable
@@ -238,12 +248,12 @@ export interface Declined {
 // slides は形だけの並び（ページの slide）を持つタイプのページ、annotations はそのアノテーションの種類を使えるタイプのページ。ページのタイプで決まる付く先（items・presentations・slides・annotations）を持つ、ブックが対象のアクションは、
 // 許可スコープでページを名指す（どのページのタイプで決めるかが、そこで決まる。名指さなければ、books の付く先だけで決まる）
 export interface ActionAttach {
-  items?: readonly string[]
-  presentations?: readonly string[]
+  items?: readonly ItemId[]
+  presentations?: readonly PresentationId[]
   slides?: true
   books?: true
   pages?: true
-  annotations?: readonly string[]
+  annotations?: readonly AnnotationId[]
 }
 
 // run が受け取る対象: ブックが対象なら、ブック自身だけを変えるアクション（許可スコープ Sc が "book"）と、takesBook を書いたアクション（Tk が true）はブック、
@@ -326,8 +336,8 @@ export interface ActionDef<
   lockedForUser?: true
   // 利用者トリガートークのときに、matomezu がアノテーションのある読めるページごとに、利用者として行う（引数は {}。アノテーションが対象のアクションだけが書ける）
   runsWhenUserTalks?: T extends "annotations" ? true : never
-  // AI が参加を頼むとき（MCP の join）に、matomezu が行う役。"make-participant" は参加者を作る（参加者の id を result の participant で返す）。
-  // "rejoin-participant" は、受け入れ済みの参加者が参加を頼み直したときに、常駐が利用者として、その参加者のレコードに行う（引数は make-participant と同じ。書き換えるかは run が決める）。
+  // AI が参加を頼むとき（MCP の join）に、matomezu が行う役（役の中身は JoinRole）。"make-participant" は参加者の id を result の participant で返す。
+  // "rejoin-participant" と "accept-participant" は常駐が利用者として行う（書き換えるかは run が決める）。
   // 値ごとに 1 つのアクションだけが名乗る。対象の定義の種類が対象のアクションだけが書ける
   runsWhenAIJoins?: T extends SubjectId ? JoinRole : never
   // 利用者が要求中の参加者を、断りでなくキャンセルとして終える（常駐は、これで要求中の参加者が消えたら、AI に断りでなくキャンセルと知らせる。
@@ -367,7 +377,7 @@ export interface ActionDef<
   // 書庫が対象のアクションが読むレコードの種類を、機能台帳から答える（読む id が読んだ中身で決まるので、種類ごと宣言する）。その種類だけを ctx.record と ctx.find で読める
   readsSubjects?: T extends "library" ? (catalog: CoreCatalog) => readonly string[] : never
   // アクションが読む利用者の設定の項目の id（その項目だけを ctx.setting で読める）
-  readsSettings?: readonly string[]
+  readsSettings?: readonly UserSettingId[]
   // レコードが対象のアクションが読むだけのブックの id を、引数から答える（そのブックだけが ctx.books に入る。無ければブックを読まない）
   readsBooks?: T extends SubjectId ? BooksOfArgs<A> : never
   args: z.ZodType<A, I> // 引数の形（AI にもこの形で見せる）

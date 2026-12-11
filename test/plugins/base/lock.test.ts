@@ -234,7 +234,7 @@ test("ページで問う問い: ロック中のブックの中のページは、
   expect(ask("@matomezu/base:page-lock", "s1")).toBe(true)
 })
 
-test("ロック中は、行うアクションをどれも認可ステップに止められるコマンドを押せない。設定のダイアログはロックを外すために押せる", () => {
+test("ロック中は、行うアクションをどれも認可ステップに止められるコマンドを押せない。基本設定のダイアログはロックを外すために押せる", () => {
   const store = newStore()
   const { state, actions } = store
   addPageIn(store, "s1", { type: "@matomezu/drawing:drawing", title: "ページ 2" })
