@@ -1,6 +1,6 @@
 // サンプル: 書庫ホームのドキュメントの下のサンプル（システムフォルダ）に入ると、作例がページのタイプを見出しにしてサムネイルで並ぶ。
 // 書庫のツリーでは、サンプルの下にタイプの行、その下に作例の行が出る。作例の行を押すと右に大きく見るだけに出て、
-// 「ドキュメントに写す」で、今日の日付フォルダに普通のページとして写り、ブックスクリーンで開く。
+// 「書庫に写す」で、今日の日付フォルダに普通のページとして写り、ブックスクリーンで開く。
 // ほかの作例（表）を描くグラフの作例は、その表の作例を読んで描く
 import { expect, test } from "./fixtures"
 import { openLibraryScreen } from "./helpers/library"
@@ -30,7 +30,7 @@ test("サンプルに入ると作例がタイプごとにサムネイルで並�
   await expect(look).toContainText("分岐")
 
   // 写すと、ブックスクリーンで開く（今日の日付フォルダの、ブックの外のページ）
-  await look.getByRole("button", { name: "ドキュメントに写す" }).click()
+  await look.getByRole("button", { name: "書庫に写す" }).click()
   await expect(page.getByRole("button", { name: /^置き場所: ドキュメント › \d{4}-\d{2}-\d{2}$/ })).toBeVisible()
 })
 
