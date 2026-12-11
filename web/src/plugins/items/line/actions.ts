@@ -54,7 +54,7 @@ function endOnRefused(catalog: CoreCatalog, page: ItemPage, line: PlacedLine): s
 }
 
 // 形 from から to へ線を引く（同じ形なら自分に戻る線）。両端は同じページのつなげる形（箱・リスト。リストの行にはつながない）。
-// 線を置けるタイプのページ（usesLines）だけ。同じ向きには 1 本だけ（逆向きは別に引ける）、自分に戻る線は何本でも。props は線の項目（書かなかった項目は既定）。
+// 線を置けるタイプのページ（usesLines）だけ。同じ端の組（形と接点パート）には 1 本だけ（逆向きと、行の違う線は別に引ける）、自分に戻る線は何本でも。props は線の項目（書かなかった項目は既定）。
 // 線でつながった 2 つの形は間隔の下限が広がる（32px、キャプションがあれば 40px）ので、近すぎれば終点の側をどける。どけられなければ断る
 // 線のアクションは、線を置けるタイプについて来る
 const ON_LINES = { items: [kit.name("connector-line")] }
@@ -63,7 +63,7 @@ export const LINE_CONNECT = kit.defineAction({
   id: "line-connect",
   attach: ON_LINES,
   aiDescription:
-    "Draw a line from the item from to the item to (shapes that can be joined, on the same page; not a list's rows); from and to the same item draws a line looping back to it. Two items are joined by one line at most each way (a line back the other way is a separate line); an item may loop back to itself any number of times. route is straight or elbow (without it, the page's line-route setting, elbow by default); startHead and endHead put a shape on that end (arrow is a filled triangle); dash is solid or dashed. exitAt and enterAt fix where the line leaves from and enters to: a fraction (0 to 1) of the way clockwise round the item's edge from its top-left corner (an item with a picture apart from its caption: the picture's edge, or the whole item's with exitOn or enterOn whole); without them the line picks its ends. exitPart and enterPart end the line on a row of an item with rows (a class's attributes and operations, a table's columns; read_page shows their ids), on the row's side that faces the other end. via (elbow lines with both ends fixed) places the line's middle segments. Items joined by a line keep 32 pixels apart (40 when the line has a caption) instead of 8, also when they are placed, moved, changed or resized with @matomezu/paper:item-place, item-move, item-update and item-resize; if the two items are now too close, to is moved away. Returns the new line's id. read_page shows lines among a page's items.",
+    "Draw a line from the item from to the item to (shapes that can be joined, on the same page; not a list's rows); from and to the same item draws a line looping back to it. Two items are joined by one line at most each way for the same rows (a line back the other way is a separate line; lines on different rows, with exitPart or enterPart, are separate lines too); an item may loop back to itself any number of times. route is straight or elbow (without it, the page's line-route setting, elbow by default); startHead and endHead put a shape on that end (arrow is a filled triangle); dash is solid or dashed. exitAt and enterAt fix where the line leaves from and enters to: a fraction (0 to 1) of the way clockwise round the item's edge from its top-left corner (an item with a picture apart from its caption: the picture's edge, or the whole item's with exitOn or enterOn whole); without them the line picks its ends. exitPart and enterPart end the line on a row of an item with rows (a class's attributes and operations, a table's columns; read_page shows their ids), on the row's side that faces the other end. via (elbow lines with both ends fixed) places the line's middle segments. Items joined by a line keep 32 pixels apart (40 when the line has a caption) instead of 8, also when they are placed, moved, changed or resized with @matomezu/paper:item-place, item-move, item-update and item-resize; if the two items are now too close, to is moved away. Returns the new line's id. read_page shows lines among a page's items.",
   title: "Connect items",
   target: "page",
   args: z.strictObject({
@@ -77,8 +77,8 @@ export const LINE_CONNECT = kit.defineAction({
       return {
         declined: `${connectable(ctx.catalog, page, args.from) ? args.to : args.from} is not an item on the page that a line can join`,
       }
-    if (!canConnect(linesOf(page), args.from, args.to))
-      return { declined: `a line from ${args.from} to ${args.to} is there already` }
+    if (!canConnect(linesOf(page), args.from, args.to, args.props ?? {}))
+      return { declined: `a line from ${args.from} to ${args.to} with the same rows is there already` }
     const line = PlacedLineSchema.safeParse({
       id: nextItemId(page, ctx.newId),
       item: LINE.id,
@@ -176,14 +176,6 @@ export const LINE_RECONNECT = kit.defineAction({
             : `${args.item} is not an item on the page that a line can join`,
       }
     const moved = { ...now, [args.end]: args.item }
-    if (
-      !canConnect(
-        linesOf(page).filter(l => l.id !== now.id),
-        moved.from,
-        moved.to,
-      )
-    )
-      return { declined: `a line from ${moved.from} to ${moved.to} is there already` }
     const loopChanged = (now.from === now.to) !== (moved.from === moved.to)
     const { via: _, ...props } = now.props
     if (loopChanged || args.end === "from") {
@@ -198,6 +190,15 @@ export const LINE_RECONNECT = kit.defineAction({
     }
     const line = PlacedLineSchema.safeParse({ ...moved, props: { ...props, ...args.props } })
     if (!line.success) return { declined: "the props do not fit a line" }
+    if (
+      !canConnect(
+        linesOf(page).filter(l => l.id !== now.id),
+        moved.from,
+        moved.to,
+        line.data.props,
+      )
+    )
+      return { declined: `a line from ${moved.from} to ${moved.to} with the same rows is there already` }
     const refusedOn = endOnRefused(ctx.catalog, page, line.data)
     if (refusedOn) return { declined: refusedOn }
     const next = withLine(ctx.catalog, page, line.data, args.item)

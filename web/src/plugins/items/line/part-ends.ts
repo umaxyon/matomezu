@@ -3,7 +3,8 @@
 import type { Point } from "../../../plugin-api"
 import type { PortArea } from "../../base"
 import { centerOf, pointAt, type Rect } from "./geom"
-import { perimeterAt, sideOf } from "./route-ends"
+import { perimeterAt, sideOf, vertexAt } from "./route-ends"
+import type { Side } from "./route-shape"
 import { perimeter } from "./selfloop"
 
 const dist2 = (p: Point, q: Point): number => (p.x - q.x) ** 2 + (p.y - q.y) ** 2
@@ -20,7 +21,7 @@ export function partPoint(area: PortArea, part: string, other: Rect): Point | nu
 
 // 範囲 area の決まった点（area.points）のうち、線の端にする点。at（ふち一周の割合）があればそこに一番近い点。
 // 無ければ、相手 other と横に離れているなら左右の辺の、縦に離れているなら上下の辺の点のうち、相手の真ん中に一番近い点
-export function portPoint(area: PortArea, points: readonly Point[], at: number | null, other: Rect): Point {
+function portPoint(area: PortArea, points: readonly Point[], at: number | null, other: Rect): Point {
   if (at != null) return nearest(points, pointAt(perimeter(area), at))
   const c = centerOf(other)
   const gx = Math.max(other.x - (area.x + area.w), area.x - (other.x + other.w))
@@ -40,7 +41,7 @@ export function endAtOf(area: PortArea, part: string | undefined, at: number | n
 }
 
 // 自分に戻る線の、接点パートを指す輪を形の外へ出す幅（2 本目からはこれずつ外へ）
-export const PART_LOOP_DEPTH = 24
+const PART_LOOP_DEPTH = 24
 
 // 接点パートを指す、自分に戻る線（同じテーブルの列を指す外部キーなど）: 形の右の辺から出て、外を回って右の辺へ戻る括弧の形。
 // 接点パートを書いていない端は、形の右の辺の真ん中の高さ（決まった点を持つ形は、その右の辺の点）。index はその形の何本目の、接点パートを指す輪か。
@@ -76,3 +77,17 @@ export function dropPart(areas: ReadonlyMap<string, PortArea>, id: string, p: Po
 
 // 端 end（始点 exit か終点 enter）の接点パートの項目の名前
 export const partKey = (end: "exit" | "enter") => (end === "exit" ? "exitPart" : "enterPart")
+
+// 範囲 area の辺 side の、線を引き始める点: 決まった点（area.points）を持てば、その辺の上の点（見出しの高さの左右など）。無ければ辺の真ん中
+export function sideVertex(area: Rect & { points?: readonly Point[] }, side: Side): Point {
+  const on = area.points?.find(p =>
+    side === "t"
+      ? p.y === area.y
+      : side === "b"
+        ? p.y === area.y + area.h
+        : side === "l"
+          ? p.x === area.x
+          : p.x === area.x + area.w,
+  )
+  return on ?? vertexAt(area, side)
+}
