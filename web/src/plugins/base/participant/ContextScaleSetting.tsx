@@ -1,4 +1,4 @@
-// コンテキストの棒の物差し（利用者の設定の項目 context-scale）のビュー: 自動と決まった量から選ぶセレクトForm。名前の右に説明の「？」。
+// コンテキストの棒の上限（利用者の設定の項目 context-scale）のビュー: 自動と決まった量から選ぶセレクトForm。名前の右に説明の「？」。
 // 値が数なので、文字の選択肢から作る入力Form（autoInputOf）は使えない
 import { NOT_SET } from "../../../core/def/setting"
 import type { MessageKey } from "../../../core/i18n/i18n"

@@ -4,7 +4,7 @@
 // 読んだら消す伝言（removeOnRead）は、読まれた時点で期限が来て消える。ほかは、読まれたあと利用者トリガートークがあると会話の時点 talkedAt を持ち、
 // そこから伝言期限（利用者の設定 note-expiry）が過ぎると消える。
 // ロック中のブックにも付けられる（ロックはアノテーションを止めない）
-// 鳥の道具が呼ぶコマンド tell-ai（押した物・選んだ字・囲んだ物のそばに、伝言を書くかマークで示すスタンドを出す）と、スタンドで書いた伝言を送るコマンド note-send（Mod+Enter）もここ。
+// 鳥ツールが呼ぶコマンド tell-ai（押した物・選んだ字・囲んだ物のそばに、伝言を書くかマークで示すスタンドを出す）と、スタンドで書いた伝言を送るコマンド note-send（Mod+Enter）もここ。
 // 3 つのコマンド（tell-ai・note-open・note-send）は、道具を使うスクリーンでも呼べ、そこではレコードの伝言を扱う
 
 import { z } from "zod"
@@ -381,19 +381,19 @@ const lastRecipient = (ctx: ScreenCommandContext): string => {
   return last === NO_STATE ? NO_RECIPIENT : last
 }
 
-// 鳥の道具が、レコードを名指したアンカーの付いた物に付けるときの引数: 付ける物の id と、その物のレコード（伝言はそのレコードに付く）。
+// 鳥ツールが、レコードを名指したアンカーの付いた物に付けるときの引数: 付ける物の id と、その物のレコード（伝言はそのレコードに付く）。
 // quote は書き始めの本文（四角で囲んだ字の引用。無ければ空から書く）
 export interface RecordAnchors {
   anchors: readonly string[]
   record: AnnotatedRecord
   quote?: string
 }
-// 鳥の道具が、ブックかブックの外のバインダを名指したアンカーの付いた物に付けるときの引数: そのブックかバインダ book（付ける物はその id だけ）と、書き始めの本文 quote
+// 鳥ツールが、ブックかブックの外のバインダを名指したアンカーの付いた物に付けるときの引数: そのブックかバインダ book（付ける物はその id だけ）と、書き始めの本文 quote
 export interface BookAnchor {
   book: string
   quote?: string
 }
-// 鳥の道具が、ページの物に、書き始めの本文 quote を添えて付けるときの引数
+// 鳥ツールが、ページの物に、書き始めの本文 quote を添えて付けるときの引数
 export interface QuotedAnchors {
   anchors: readonly Anchor[]
   quote: string
@@ -427,7 +427,7 @@ export function tellArgOf(
   return quote === "" ? { anchors, record: first.record } : { anchors, record: first.record, quote }
 }
 
-// 鳥の道具が、物の無い所を囲んだときの引数: 囲んだ所を含む画面 screen（スクリーンかダイアログの定義）とその題名 title（画面レコードを作るときに渡す。
+// 鳥ツールが、物の無い所を囲んだときの引数: 囲んだ所を含む画面 screen（スクリーンかダイアログの定義）とその題名 title（画面レコードを作るときに渡す。
 // 送るコマンドの文脈からはダイアログの定義を引けないので、囲んだ画面で引いて渡す）、囲んだ所 range（画面区画の並びと割合と、囲んだときの鳥レンジ表示対象）、書き始めの本文 quote
 export interface ScreenAnchors {
   screen: ScreenAbout
@@ -494,7 +494,7 @@ function newScreenStand(ctx: ScreenCommandContext, arg: ScreenAnchors): NoteStan
 }
 
 // 伝言のコマンド: 結び付く物（押した物・選んだ字のスパン・四角で囲んだ物の並び）の最後の 1 つのそばに、AI に伝えるスタンドを出す（伝言を書くか、マークで示す）。
-// 鳥の道具のレイヤーが呼ぶ。ワークルームが無ければ押せない（認可ステップ recipient-present）。
+// 鳥ツールのレイヤーが呼ぶ。ワークルームが無ければ押せない（認可ステップ recipient-present）。
 // レコードを名指した物（RecordAnchors）なら、伝言はそのレコードに付き、物の無い所を囲んだ画面（ScreenAnchors）なら、その画面の画面レコードに付く。四角で囲んだ字を添えれば（quote）、伝言の本文はその引用から書き始める。ステージでない所（道具を使うスクリーン）では、レコードを名指した物にだけ付ける
 export const TELL_AI = kit.defineCommand(
   {
@@ -556,7 +556,7 @@ export const TELL_AI = kit.defineCommand(
   },
 )
 
-// 鳥の道具: 押した物 1 つ（字なら選んだ字、四角で囲めば囲んだ物）のそばに、AI に伝えるスタンドを出す道具（押したのは鳥の道具のレイヤー BirdToolLayer が受ける）。
+// 鳥ツール: 押した物 1 つ（字なら選んだ字、四角で囲めば囲んだ物）のそばに、AI に伝えるスタンドを出す道具（押したのは鳥ツールのレイヤー BirdToolLayer が受ける）。
 // どの組にも入る（joins）。伝言もマークも付けられなければ使えない
 export const BIRD_TOOL = kit.defineTool({
   id: "bird",

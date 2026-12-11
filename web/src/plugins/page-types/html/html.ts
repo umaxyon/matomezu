@@ -77,7 +77,7 @@ export const HTML = kit.definePageType({
     orientation: "portrait",
   },
   fields: { html: z.string().describe(HTML_FIELD).optional() }, // 無ければ空の文書
-  annotations: { texts: ["html"] }, // 原文の字の所（スパン）にもアノテーションを付けられる（鳥の道具で描いた字を選ぶ）
+  annotations: { texts: ["html"] }, // 原文の字の所（スパン）にもアノテーションを付けられる（鳥ツールで描いた字を選ぶ）
   spanLabelOf: (page, span) => visibleIn(htmlOf(page), span.start, span.end), // スパンの名前は描いた文書に見える字（base の拡張ポイント）
   items: { allowed: [] },
   actions: {},

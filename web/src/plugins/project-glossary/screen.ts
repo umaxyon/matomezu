@@ -8,8 +8,8 @@ export const TERM_PROPOSALS_SCREEN = kit.defineScreen({
   title: "Term proposals",
   props: z.strictObject({ project: z.string().min(1) }),
   maxOpen: 1,
-  // 鳥の道具で囲んだ所の、見せている物: そのプロジェクト
+  // 鳥ツールで囲んだ所の、見せている物: そのプロジェクト
   content: p => ({ kind: PROJECT_SUBJECT, id: p.project }),
-  // 選ぶ道具と鳥の道具（語のカードに付けた伝言は、その提案のレコードに付く。使えるかはコントロールセンターで問う）
+  // 選ぶ道具と鳥ツール（語のカードに付けた伝言は、その提案のレコードに付く。使えるかはコントロールセンターで問う）
   tools: "@matomezu/base:select-bird",
 })

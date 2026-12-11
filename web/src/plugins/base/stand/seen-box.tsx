@@ -1,6 +1,6 @@
 // 要素の見えている所: ビューの中で要素を囲む、はみ出しを切る要素（overflow が visible でない物。中のスクロールで隠れた所など）と
 // Revealable の重なり。inert の中の物（重なった下に隠れたペインなど）は見えない。
-// 鳥の道具で囲んだ所の物と字を拾うとき、隠れた物を拾わないために使う
+// 鳥ツールで囲んだ所の物と字を拾うとき、隠れた物を拾わないために使う
 import type { ScreenBox } from "./bird-range"
 import { revealablesAround } from "./revealable"
 
