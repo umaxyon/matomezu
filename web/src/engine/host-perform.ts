@@ -379,25 +379,24 @@ function versionRefusal(
   for (const [id, row] of Object.entries((one.actionChanges ?? one.changes)?.pages ?? {})) {
     if (!(id in was.pages)) continue
     const given = versions?.[id]
-    // バインダ背景のページは read_binder_background で読む
-    const background = isBinderBackgroundIn(was, id)
-    const reader = background ? "read_binder_background" : "read_page"
+    const background = backgroundReaderOf(was, id)
+    const reader = background ?? "read_page"
     if (given) {
       if (given.read === given.now) continue
       return {
         ok: false,
         reason: "page-changed",
-        detail: `the ${background ? "binder background" : "page"} ${idInText(id)} changed after you read it (you read version ${given.read}; it is now version ${given.now}), so nothing was changed: read it again with ${reader} and do it on what it is now, with that version in versions`,
+        detail: `the ${background ? "background" : "page"} ${idInText(id)} changed after you read it (you read version ${given.read}; it is now version ${given.now}), so nothing was changed: read it again with ${reader} and do it on what it is now, with that version in versions`,
       }
     }
     if (row === REMOVED) continue
-    // バインダ背景の形を変えるときは、文字が変わらなくても版が要る（丸ごと入れ替えるので、利用者が直している形を黙って消さない）
+    // 背景の形を変えるときは、文字が変わらなくても版が要る（丸ごと入れ替えるので、利用者が直している形を黙って消さない）
     if (background) {
       if (!slideChanged(pageIn(before.pages, id), pageIn(after.pages, id))) continue
       return {
         ok: false,
         reason: "version-needed",
-        detail: `this changes the binder background ${idInText(id)}, so nothing was changed: give in versions the version of the binder background you read (${reader} answers it), and it is done only when nobody changed it after you read it`,
+        detail: `this changes the background ${idInText(id)}, so nothing was changed: give in versions the version of the background you read (${reader} answers it), and it is done only when nobody changed it after you read it`,
       }
     }
     if (!textChanged(catalog, pageIn(before.pages, id), pageIn(after.pages, id))) continue
@@ -409,6 +408,10 @@ function versionRefusal(
   }
   return undefined
 }
+
+// ページ id が背景の形を持つページなら、AI がそれを読む MCP 公開ツールの名前（バインダ背景のページは read_binder_background。違えば undefined）
+const backgroundReaderOf = (library: Library, id: string): string | undefined =>
+  isBinderBackgroundIn(library, id) ? "read_binder_background" : undefined
 
 // ページの形だけの並び（slide）が was から now に変わったか
 const slideChanged = (was: ItemPage | undefined, now: ItemPage | undefined): boolean =>

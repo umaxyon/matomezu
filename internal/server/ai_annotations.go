@@ -279,6 +279,10 @@ func bookIDOf(entry stageEntry) string {
 func (o Options) aiPage(w http.ResponseWriter, r *http.Request) {
 	want := r.PathValue("page")
 	entry, page := o.Hub.AIPageOf(want)
+	if page == nil && o.Hub.AISeesBinderBackground(want) {
+		http.Error(w, "this page is a binder background: read it with read_binder_background (with the id of its binder)", http.StatusNotFound)
+		return
+	}
 	if page == nil {
 		http.Error(w, "no such page", http.StatusNotFound)
 		return
