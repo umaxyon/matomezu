@@ -186,12 +186,13 @@ export function floorsOf(catalog: CoreCatalog, page: ItemPage): Floors {
 }
 
 // 絵と字を分けて持つ形（定義の figureOf と resizedFigure）の絵の大きさを figure にした形。枠の真ん中を保ち（絵はいつも真ん中）、
-// 上を保つ（top なら絵の下の辺を保つ）。絵の大きさを変えられない形は CANNOT_RESIZE
+// 上を保つ（top なら絵の下の辺を保つ）。scale は中身ごと拡大して描く形の拡大率（位置のずれにかける。スライド）。絵の大きさを変えられない形は CANNOT_RESIZE
 export function figureResized(
   catalog: CoreCatalog,
   item: PlacedShape,
   figure: Size,
   top = false,
+  scale = 1,
 ): PlacedShape | typeof CANNOT_RESIZE {
   const def = shapeDefOf(catalog, item.item)
   const size = placedSize(catalog, item)
@@ -203,8 +204,8 @@ export function figureResized(
   if (after === NO_SIZE || now === NO_FIGURE) return CANNOT_RESIZE
   return {
     ...next,
-    x: item.x + size.w / 2 - after.w / 2,
-    y: top ? item.y + was.rect.y + was.rect.h - (now.rect.y + now.rect.h) : item.y,
+    x: item.x + ((size.w - after.w) / 2) * scale,
+    y: top ? item.y + (was.rect.y + was.rect.h - (now.rect.y + now.rect.h)) * scale : item.y,
   }
 }
 

@@ -5,8 +5,8 @@ import type { ConnectorData, Point } from "../../../plugin-api"
 import { type DrawnPath, endOwners, type PortArea } from "../../base"
 import { captionBox, captionLabel } from "./caption"
 import { type Head, headDraw } from "./heads"
-import { BEND_MARGIN, endAreaOf, type PlacedLine } from "./placed"
-import { fewestRoute, type Route, route } from "./route"
+import { areaOn, BEND_MARGIN, type EndOn, endOnProps, lineEndAreaOf, type PlacedLine } from "./placed"
+import { fewestRoute, type Route, route, sideAt } from "./route"
 import { scopeObstacles } from "./route-avoid"
 import { alignedEnds, isAligned, perimeterAt, vertexAt } from "./route-ends"
 import type { EndMemory, RouteInput, RouteShape, Segment } from "./route-shape"
@@ -24,10 +24,17 @@ export interface DrawnLine {
   segments: Segment[] // ドラッグで動かせる途中の区間
   ends: { exit: Point[]; enter: Point[] } // 両端をつまんで動かせる道（形のふち。自分に戻る線は、もう一方の端の辺とその両隣）
   memory: EndMemory | null // 自由な端を描いた辺と位置（折れ線だけ。次に描くときに渡すと、その辺に留まる）
+  on: EndOns // 両端を描いた所（絵を持つ形の端だけ。自動の端も、描いた方）
+}
+
+// 線の両端がつながる所（絵を持たない形の端は無し）
+interface EndOns {
+  exit: EndOn | undefined
+  enter: EndOn | undefined
 }
 
 // 道筋の、描く形のほかの所
-type Geometry = Pick<DrawnLine, "points" | "shape" | "segments" | "ends" | "memory">
+type Geometry = Pick<DrawnLine, "points" | "shape" | "segments" | "ends" | "memory" | "on">
 
 // 留まった形が一番よい形よりこれだけ以上折れ目が多ければ、留まるのをやめる（手を離したとき。2 だと、相手の端を動かさずに Z 字で結んだ形まで、離した瞬間にまっすぐへ戻ってしまう）
 const LOOSEN_BENDS = 3
@@ -72,9 +79,47 @@ function painted(points: Point[], start: Head | undefined, end: Head | undefined
 // 2 つの形を結ぶ線の道筋を決める入力（ほかの形は、道筋に関わりうるものだけ）。rects は形のつながる範囲（辺の真ん中だけにつなぐ形は、端を頂点に限る）。
 // 両端の形の四角が無い線と、自分に戻る線は null
 export function routeInputOf(l: PlacedLine, rects: ReadonlyMap<string, PortArea>, elbow: boolean): RouteInput | null {
-  const a = endAreaOf(rects, l.from)
-  const b = endAreaOf(rects, l.to)
+  return resolvedEnds(l, rects, elbow)?.input ?? null
+}
+
+// 線 l の道筋の入力と、両端のつながる所（exitOn・enterOn。絵を持たない形の端は無し）: 書いたつながる所か、書いていなければ絵。
+// 自動の端（つながる所も固定の位置も書いていない、絵を持つ形の端）は、絵につないで引いた道筋がその形の下の辺から出入りするなら、全体につなぐ
+function resolvedEnds(
+  l: PlacedLine,
+  rects: ReadonlyMap<string, PortArea>,
+  elbow: boolean,
+): { input: RouteInput; exitOn: EndOn | undefined; enterOn: EndOn | undefined } | null {
+  const a = lineEndAreaOf(rects, l, "from")
+  const b = lineEndAreaOf(rects, l, "to")
   if (!a || !b || l.from === l.to) return null
+  const onOf = (id: string, on: EndOn | undefined) => (rects.get(id)?.figure ? (on ?? "figure") : undefined)
+  const exitOn = onOf(l.from, l.props.exitOn)
+  const enterOn = onOf(l.to, l.props.enterOn)
+  const input = inputOf(l, rects, elbow, a, b)
+  const autoExit = exitOn !== undefined && l.props.exitOn === undefined && l.props.exitAt === undefined
+  const autoEnter = enterOn !== undefined && l.props.enterOn === undefined && l.props.enterAt === undefined
+  if (!autoExit && !autoEnter) return { input, exitOn, enterOn }
+  const pts = fewestRoute(input).points
+  const fromBelow = autoExit && sideAt(a, pts[0] as Point) === "b"
+  const toBelow = autoEnter && sideAt(b, pts[pts.length - 1] as Point) === "b"
+  if (!fromBelow && !toBelow) return { input, exitOn, enterOn }
+  const wa = fromBelow ? (areaOn(rects, l.from, "whole") as PortArea) : a
+  const wb = toBelow ? (areaOn(rects, l.to, "whole") as PortArea) : b
+  return {
+    input: inputOf(l, rects, elbow, wa, wb),
+    exitOn: fromBelow ? "whole" : exitOn,
+    enterOn: toBelow ? "whole" : enterOn,
+  }
+}
+
+// 線 l を、範囲 a から b へ引く道筋の入力
+function inputOf(
+  l: PlacedLine,
+  rects: ReadonlyMap<string, PortArea>,
+  elbow: boolean,
+  a: PortArea,
+  b: PortArea,
+): RouteInput {
   const own = endOwners([l.from, l.to], rects)
   const input = {
     a,
@@ -99,15 +144,18 @@ export function alignedEndsOf(
   rects: ReadonlyMap<string, PortArea>,
   elbow: boolean,
   lines: readonly PlacedLine[] = [l],
-): { exitAt: number; enterAt: number } | null {
-  const input = routeInputOf(l, rects, elbow)
+): { exitAt: number; enterAt: number; exitOn?: EndOn; enterOn?: EndOn } | null {
+  const ends = resolvedEnds(l, rects, elbow)
   const pts = drawLines(
     lines.map(x => (x.id === l.id ? l : x)),
     rects,
     elbow,
   ).find(d => d.id === l.id)?.points
-  if (!input || !pts) return null
-  return isAligned(input, pts) ? null : alignedEnds(input, pts)
+  if (!ends || !pts) return null
+  // 置いた端の位置は、描いた範囲のふちの割合なので、描いた所も書く
+  return isAligned(ends.input, pts)
+    ? null
+    : { ...alignedEnds(ends.input, pts), ...endOnProps(ends.exitOn, ends.enterOn) }
 }
 
 // ページの線を描く形にする。rects は形のつながる範囲（紙の座標。portAreasOf）、elbow はページの既定が折れ線か。両端の形の四角が無い線は描かない
@@ -165,12 +213,19 @@ export function drawLines(
   separateEnds(routed)
   // 先の線の端と同じ所にある端を、空いている辺へ回す（spread.ts）
   keepApart(routed)
-  for (const { line, route: r } of routed) {
-    geos.set(line.id, { points: r.points, shape: r.shape, segments: r.segments, ends: r.ends, memory: r.memory })
+  for (const { line, input, route: r } of routed) {
+    geos.set(line.id, {
+      points: r.points,
+      shape: r.shape,
+      segments: r.segments,
+      ends: r.ends,
+      memory: r.memory,
+      on: { exit: onOfArea(rects, line.from, input.a), enter: onOfArea(rects, line.to, input.b) },
+    })
   }
   const loops = new Map<string, number>()
   for (const l of lines) {
-    const r = endAreaOf(rects, l.from)
+    const r = lineEndAreaOf(rects, l, "from")
     if (!r || l.from !== l.to) continue
     const index = loops.get(l.from) ?? 0
     loops.set(l.from, index + 1)
@@ -183,7 +238,15 @@ export function drawLines(
         return g ? [g.points] : []
       })
     const loop = selfLoop(r, others([l.from]), index, drawn, at)
-    geos.set(l.id, { points: loop.points, shape: null, segments: [], ends: loop.ends, memory: null })
+    const on = onOfArea(rects, l.from, r)
+    geos.set(l.id, {
+      points: loop.points,
+      shape: null,
+      segments: [],
+      ends: loop.ends,
+      memory: null,
+      on: { exit: on, enter: on },
+    })
   }
   return lines.flatMap(l => {
     const geo = geos.get(l.id)
@@ -202,9 +265,17 @@ export function drawLines(
         segments: geo.segments,
         ends: geo.ends,
         memory: geo.memory,
+        on: geo.on,
       },
     ]
   })
+}
+
+// 形 id の範囲 area が、絵か形の全体か（絵を持たない形は無し）
+function onOfArea(rects: ReadonlyMap<string, PortArea>, id: string, area: PortArea): EndOn | undefined {
+  const whole = rects.get(id)
+  if (!whole?.figure) return undefined
+  return area.y === whole.y && area.h === whole.h ? "whole" : "figure"
 }
 
 // ページの線を描いたときの外枠（線の点の並びとキャプションの札。紙の座標）。描く線が無ければ null。

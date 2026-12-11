@@ -33,7 +33,7 @@ import {
   useStage,
   useToPaper,
 } from "../../../../plugin-api/ui"
-import { NO_SIZE, PLACE_OFFSET, slideOffsetOf, writesSize } from "../../../base"
+import { NO_FIGURE, NO_SIZE, PLACE_OFFSET, slideFigureOf, slideOffsetOf, writesSize } from "../../../base"
 import {
   type FileDrop,
   modPressed,
@@ -62,6 +62,7 @@ import {
   type Drag,
   dragOnPress,
   drawnPlacement,
+  figureDragged,
   groupOf,
   type Live,
   movesBy,
@@ -73,6 +74,7 @@ import {
 import {
   isCorner,
   pointsOnPaper,
+  rectOf,
   resizedRect,
   rotatedTo,
   roundRect,
@@ -208,7 +210,8 @@ function SlidePageView({
     e.currentTarget.focus({ preventScroll: true }) // 消すキーは、このビューが焦点を持つ間に効く
     const at = paperAt(e)
     if (!at) return
-    const gripId = target.closest<HTMLElement>("[data-grip]")?.dataset.grip
+    const gripEl = target.closest<HTMLElement>("[data-grip]")
+    const gripId = gripEl?.dataset.grip
     const pointEl = target.closest<HTMLElement>("[data-point]")
     const pressed = dragOnPress(
       catalog,
@@ -218,6 +221,7 @@ function SlidePageView({
         // 大きさが項目で決まる形は、紙と同じく、ポインタから PLACE_OFFSET だけ左上を左上にして置く
         placeAt: placing && stamp ? (paperAt(e, PLACE_OFFSET) ?? at) : at,
         grip: gripId === undefined ? null : (GRIPS.find(g => g.id === gripId)?.grip ?? {}),
+        figure: gripEl?.dataset.figure !== undefined,
         point: pointEl ? Number(pointEl.dataset.point) : null,
         rotate: target.closest("[data-rotate]") !== null,
         item: target.closest<HTMLElement>("[data-item]")?.dataset.item ?? null,
@@ -269,6 +273,8 @@ function SlidePageView({
       const keep = d.keep === "square" && !(e.ctrlKey || e.metaKey) ? "free" : d.keep
       const to = resizedRect(d.rect, d.rotation, d.grip, by, d.min, keep)
       setLive({ item: d.item, rect: to, withContent: isCorner(d.grip) && d.withContent })
+    } else if (d.kind === "figure") {
+      setLive({ item: d.shape.id, rect: rectOf(d.shape), figure: figureDragged(catalog, d, at) })
     } else if (d.kind === "rotate") {
       const rotation = rotatedTo(d.rotation, d.center, d.start, at, e.shiftKey ? 15 : undefined)
       setLive({ item: d.item, rect: d.rect, rotation })
@@ -319,7 +325,16 @@ function SlidePageView({
       }
     } else if (d.kind === "grip" && l)
       reshape.run({ item: d.item, rect: roundRect(l.rect), withContent: l.withContent === true })
-    else if (d.kind === "rotate" && l && l.rotation !== undefined && l.rotation !== d.rotation)
+    else if (d.kind === "figure" && l?.figure) {
+      const figure = slideFigureOf(catalog, l.figure)
+      if (figure !== NO_FIGURE)
+        reshape.run({
+          item: d.shape.id,
+          rect: roundRect(rectOf(l.figure)),
+          withContent: false,
+          figure: { w: figure.w, h: figure.h },
+        })
+    } else if (d.kind === "rotate" && l && l.rotation !== undefined && l.rotation !== d.rotation)
       set.run({ items: [d.item], props: { rotation: l.rotation === 0 ? null : l.rotation } })
     else if (d.kind === "draw" && points) placeDrawn(d.item, points)
   }

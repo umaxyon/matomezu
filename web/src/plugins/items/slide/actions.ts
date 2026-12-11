@@ -15,7 +15,9 @@ import {
 } from "../../../plugin-api"
 import { slideScaledOf } from "../../../plugin-api/builtin"
 import {
+  CANNOT_RESIZE,
   itemPropsArgsShape,
+  NO_FIGURE,
   NO_SIZE,
   NO_TRUNCATED_FIX,
   nextItemId,
@@ -25,6 +27,8 @@ import {
   shapePropsArgsShape,
   sheetAt,
   sizedTo,
+  slideFigureOf,
+  slideFigureResized,
   slideOffsetOf,
   slidePlaceSize,
   slideResized,
@@ -268,12 +272,13 @@ export const SLIDE_MOVE = kit.defineAction({
   },
 })
 
-// 大きさを変える。w か h の一方だけ書けば、もう一方は今のまま。at を書けば左上もその場所にする（左や上の辺を引いたとき）。withContent なら中身も幅の倍率で拡大する（文字枠の文字の大きさと、拡大率を持つ形の拡大率。角のつまみ）
+// 大きさを変える。w か h の一方だけ書けば、もう一方は今のまま。at を書けば左上もその場所にする（左や上の辺を引いたとき）。withContent なら中身も幅の倍率で拡大する（文字枠の文字の大きさと、拡大率を持つ形の拡大率。角のつまみ）。
+// figureW・figureH は、絵と字を分けて持つ形の絵の描いた大きさ（拡大率をかけた大きさ。枠の真ん中と上を保ち、at を書けばその左上）。w・h も書けば、絵を変えてから枠を変える
 export const SLIDE_RESIZE = kit.defineAction({
   id: "slide-resize",
   attach: ON_SLIDE,
   aiDescription:
-    "Change a slide item's frame: w and/or h in pixels (the top-left stays, or moves to at). withContent: true also enlarges the content by the width's change (a corner drag): a text frame's fontSize, or the scale of an item that holds scale (its height follows the width). Without it only the frame changes: the text wraps again, and an item that holds scale is drawn again at the frame's size divided by scale.",
+    "Change a slide item's frame: w and/or h in pixels (the top-left stays, or moves to at). withContent: true also enlarges the content by the width's change (a corner drag): a text frame's fontSize, or the scale of an item that holds scale (its height follows the width). Without it only the frame changes: the text wraps again, and an item that holds scale is drawn again at the frame's size divided by scale. For an item with its caption under its picture (as read_page's placed tells by figure), w is the widest its caption may be, and figureW and figureH change the picture's size as drawn (width and height apart; the item keeps its middle and its top, or moves to at).",
   title: "Resize on slide",
   target: "page",
   args: z.strictObject({
@@ -282,6 +287,8 @@ export const SLIDE_RESIZE = kit.defineAction({
     h: z.number().positive().optional(),
     at: z.strictObject({ x: z.number(), y: z.number() }).optional(),
     withContent: z.boolean().optional(),
+    figureW: z.number().positive().optional(),
+    figureH: z.number().positive().optional(),
   }),
   permissionScope: { item: "item" },
   // 文字の切れた形の枠を、全部を出すのに要る大きさにする（base の、AI に見せる切れ。要る大きさは拡大率をかけた外の大きさ）。高さが幅で決まる形は、幅だけを変える
@@ -292,8 +299,15 @@ export const SLIDE_RESIZE = kit.defineAction({
     return { item: item.id, ...(w !== undefined ? { w } : {}), ...(tall !== undefined ? { h: tall } : {}) }
   },
   run: (page, args, ctx) => {
-    if (args.w === undefined && args.h === undefined) return refused("give w or h")
-    const next = change(ctx.catalog, page, args.item, s => {
+    const figured = args.figureW !== undefined || args.figureH !== undefined
+    if (args.w === undefined && args.h === undefined && !figured) return refused("give w or h")
+    const target = shapes(page).find(s => s.id === args.item) as PlacedShape | undefined
+    if (figured && target && slideFigureOf(ctx.catalog, target) === NO_FIGURE)
+      return refused(`${target.item} has no picture whose size can change: give w and h`)
+    const next = change(ctx.catalog, page, args.item, was => {
+      const s = figured ? figureArgs(ctx.catalog, was as PlacedShape, args) : was
+      if (!s) return null
+      if (args.w === undefined && args.h === undefined) return args.at ? { ...s, ...args.at } : s
       const sized = slideScaleOf(ctx.catalog, s as PlacedShape)
       if (sized === NO_SIZE) return null
       const now = sized.outer
@@ -325,6 +339,20 @@ export const SLIDE_RESIZE = kit.defineAction({
     return "declined" in next ? next : { next, result: {} }
   },
 })
+
+// 大きさを変えるアクションの、絵の大きさ（figureW・figureH。描いた大きさなので拡大率で割る）を変えた形。変えられなければ null
+function figureArgs(
+  catalog: CoreCatalog,
+  s: PlacedShape,
+  args: { figureW?: number | undefined; figureH?: number | undefined },
+): Shape | null {
+  const figure = slideFigureOf(catalog, s)
+  if (figure === NO_FIGURE) return null
+  const scale = s.scale ?? 1
+  const size = { w: (args.figureW ?? figure.w) / scale, h: (args.figureH ?? figure.h) / scale }
+  const next = slideFigureResized(catalog, s, { w: Math.round(size.w), h: Math.round(size.h) })
+  return next === CANNOT_RESIZE ? null : (next as unknown as Shape)
+}
 
 // 項目を変える。null の項目は消す（既定に戻る）
 export const SLIDE_UPDATE = kit.defineAction({

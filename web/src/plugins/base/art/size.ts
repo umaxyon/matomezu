@@ -26,11 +26,11 @@ export interface FigureInput {
   caption: string
 }
 
-// 配置: 枠の大きさと、枠の左上からの絵と字の四角（字が無ければ text は null）と、字の行
+// 配置: 枠の大きさと、枠の左上からの絵と字の四角（字が無ければ text は絵のすぐ下の大きさ 0 の四角）と、字の行
 export interface FigureLayout {
   size: Size
   figure: Rect
-  text: Rect | null
+  text: Rect
   lines: RichLine[]
 }
 
@@ -48,7 +48,7 @@ export function figureLayout({ figure, wrap, caption }: FigureInput): FigureLayo
   return {
     size: { w, h },
     figure: { x: (w - figure.w) / 2, y: L.padY, w: figure.w, h: figure.h },
-    text: lines.length > 0 ? { x: (w - textW) / 2, y: textY, w: textW, h: lines.length * L.line } : null,
+    text: { x: (w - textW) / 2, y: textY, w: textW, h: lines.length * L.line },
     lines,
   }
 }

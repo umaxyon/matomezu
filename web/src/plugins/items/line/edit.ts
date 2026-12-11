@@ -7,7 +7,7 @@ import { alignedEndsOf, type DrawnLine, routeInputOf } from "./drawn"
 import { leftNormalAt, nearestAt, pointAt } from "./geom"
 import type { Head } from "./heads"
 import type { LineRoute } from "./line"
-import { endAreaOf, type PlacedLine, patchedProps } from "./placed"
+import { areaOn, endOnProps, type PlacedLine, patchedProps } from "./placed"
 import { fixedAts, perimeterAt } from "./route-ends"
 import { simplifyVia } from "./route-shape"
 import { perimeter } from "./selfloop"
@@ -27,13 +27,20 @@ export function viaDragged(
   at: number,
 ): Props | null {
   const seg = drawn.segments.find(s => s.index === index)
-  const a = endAreaOf(rects, line.from)
-  const b = endAreaOf(rects, line.to)
+  const a = areaOn(rects, line.from, drawn.on.exit)
+  const b = areaOn(rects, line.to, drawn.on.enter)
   if (!drawn.shape || !seg || !a || !b) return null
   const props = { ...line.props }
+  // 固定する位置は、描いた範囲（絵か形の全体）のふちの割合なので、描いた所も書く
   if (!props.via) {
-    props.exitAt ??= perimeterAt(a, drawn.points[0] as Point)
-    props.enterAt ??= perimeterAt(b, drawn.points[drawn.points.length - 1] as Point)
+    if (props.exitAt === undefined)
+      Object.assign(props, { exitAt: perimeterAt(a, drawn.points[0] as Point) }, endOnProps(drawn.on.exit, undefined))
+    if (props.enterAt === undefined)
+      Object.assign(
+        props,
+        { enterAt: perimeterAt(b, drawn.points[drawn.points.length - 1] as Point) },
+        endOnProps(undefined, drawn.on.enter),
+      )
   }
   const via = [...(props.via ?? drawn.shape.via)]
   via[index] = Math.round(Math.min(seg.hi, Math.max(seg.lo, at)))
@@ -65,7 +72,8 @@ export function endDragged(
 ): { props: Props; snap: Point | null } | null {
   const own = end === "exit" ? line.from : line.to
   const me = drawn.find(d => d.id === line.id)
-  const r = endAreaOf(rects, own)
+  const on = me ? (end === "exit" ? me.on.exit : me.on.enter) : undefined
+  const r = areaOn(rects, own, on)
   if (!me || !r) return null
   const path = end === "exit" ? me.ends.exit : me.ends.enter
   const at = pointAt(path, nearestAt(path, p))
@@ -76,7 +84,10 @@ export function endDragged(
     line.from === line.to
       ? Math.round(nearestAt(perimeter(r), q) * 1000) / 1000
       : Math.round(nearestAt(path, q) * 10000) / 10000
-  return { props: { ...line.props, [end === "exit" ? "exitAt" : "enterAt"]: value }, snap }
+  // 動かした端は、描いた範囲（絵か形の全体）のまま、そのふちの割合で固定する
+  const fixed =
+    end === "exit" ? { exitAt: value, ...endOnProps(on, undefined) } : { enterAt: value, ...endOnProps(undefined, on) }
+  return { props: { ...line.props, ...fixed }, snap }
 }
 
 // 形 own につながるほかの線の端のうち、道 path の上にあって、点 p から SNAP_DISTANCE 以内の一番近いもの
@@ -149,7 +160,8 @@ export function linePatch(
   if (choice.dash !== (p.dash ?? "solid")) patch.dash = choice.dash === "dashed" ? "dashed" : null
   if (choice.startHead !== (p.startHead ?? "")) patch.startHead = choice.startHead || null
   if (choice.endHead !== (p.endHead ?? "")) patch.endHead = choice.endHead || null
-  if (choice.once.has("free")) Object.assign(patch, { exitAt: null, enterAt: null, via: null })
+  if (choice.once.has("free"))
+    Object.assign(patch, { exitAt: null, enterAt: null, exitOn: null, enterOn: null, via: null })
   if (choice.once.has("via")) patch.via = null
   if (choice.once.has("caption")) Object.assign(patch, { captionAt: null, captionOffset: null })
   if (choice.once.has("align")) {

@@ -1,6 +1,6 @@
 // 線: 同じページの 2 つの形（つなげる形。リストの行にはつながない）を結ぶ。from から to へ引き、同じ形なら自分に戻る線。
 // 通り方は直線か折れ線（route。無ければページの既定）、端の形（startHead・endHead）、破線（dash）、キャプション（caption）を持つ。
-// 端は自由か、形のふちの上に固定（exitAt・enterAt。ふちを左上から時計回りに一周した割合）。手で直した折れ線の途中の区間（via）は、両端が固定のときだけ持つ。
+// 端は自由か、形のふちの上に固定（exitAt・enterAt。ふちを左上から時計回りに一周した割合）。絵と字を分けて持つ形の端は、絵か形の全体につながる（exitOn・enterOn。ふちはその四角のふち）。手で直した折れ線の途中の区間（via）は、両端が固定のときだけ持つ。
 // 道筋は持たず、つないだ形の位置から描くたびに決める（route.ts）
 import { z } from "zod"
 import type { CoreCatalog, ItemId, ItemPage, MessageKey } from "../../../plugin-api"
@@ -10,7 +10,7 @@ import { CAPTION_OFFSET_MAX } from "./caption"
 import { linesBelongingPoints, linesBounds, linesDrawnPaths } from "./drawn"
 import { HEADS } from "./heads"
 import { kit } from "./kit"
-import { lineGaps, linesHold, tidyLines, unpinLines } from "./placed"
+import { END_ONS, lineGaps, linesHold, tidyLines, unpinLines } from "./placed"
 import { shiftLines } from "./shift"
 
 const ROUTES = ["straight", "elbow"] as const
@@ -28,6 +28,13 @@ const lineFields = () => ({
   endHead: z.enum(HEADS), // 終点の端の形
   exitAt: Frac, // 始点の固定の位置（無ければ自由）
   enterAt: Frac, // 終点の固定の位置
+  // 始点・終点がつながる所（絵を持つ形だけ。無ければ自動: 下から出入りするなら全体、ほかは絵）
+  exitOn: z
+    .enum(END_ONS)
+    .describe(
+      "For a from item that has a picture apart from its caption: figure ends the line on the picture, whole on the whole item (picture and caption). Without it, whole when the line leaves through the bottom, else figure. exitAt then runs around that edge.",
+    ),
+  enterOn: z.enum(END_ONS).describe("As exitOn, for the to item."),
   via: z.array(z.number()).min(1), // 手で直した途中の区間の位置（両端が固定で、引けるときだけ）
   caption: richText("Caption, drawn on the line (only spaces: none).", "rich"), // キャプション（空白だけなら無いのと同じ）
   captionAt: Frac, // キャプションの、線の長さに対する位置（無ければ真ん中）

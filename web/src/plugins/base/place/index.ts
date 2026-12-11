@@ -56,7 +56,7 @@ export {
   unpinPage,
 } from "./items"
 export { endOwners, passes, segmentThroughRect } from "./passes"
-export type { Figure, FigureArea, PortArea, Ports, Stretch } from "./placed"
+export type { PortArea, Ports, Stretch } from "./placed"
 export {
   allRectsOf,
   figureResizable,
@@ -88,4 +88,14 @@ export {
   widenForCaption,
   writesSize,
 } from "./size"
-export { type SlideScale, slideMinOf, slidePlaceSize, slideResized, slideScaleOf, slideTooSmall } from "./slide-scale"
+export {
+  type SlideScale,
+  slideFigureOf,
+  slideFigureResized,
+  slideFigureStretchedBy,
+  slideMinOf,
+  slidePlaceSize,
+  slideResized,
+  slideScaleOf,
+  slideTooSmall,
+} from "./slide-scale"

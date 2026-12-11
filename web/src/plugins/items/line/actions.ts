@@ -31,6 +31,15 @@ function withLine(
   return keepApart(catalog, { ...page, items: next }, stay, stay === line.from ? line.to : line.from)
 }
 
+// 線の端のつながる所（exitOn・enterOn）を書いた端のうち、絵を持たない形の端（無ければ null）
+function lostOn(catalog: CoreCatalog, page: ItemPage, line: PlacedLine): string | null {
+  const areas = portAreasOf(catalog, page)
+  if (line.props.exitOn !== undefined && !areas.get(line.from)?.figure) return line.from
+  if (line.props.enterOn !== undefined && !areas.get(line.to)?.figure) return line.to
+  return null
+}
+const lostOnDeclined = (id: string) => `exitOn and enterOn are for an item with a picture, and ${id} has none`
+
 // 形 from から to へ線を引く（同じ形なら自分に戻る線）。両端は同じページのつなげる形（箱・リスト。リストの行にはつながない）。
 // 線を置けるタイプのページ（usesLines）だけ。同じ向きには 1 本だけ（逆向きは別に引ける）、自分に戻る線は何本でも。props は線の項目（書かなかった項目は既定）。
 // 線でつながった 2 つの形は間隔の下限が広がる（32px、キャプションがあれば 40px）ので、近すぎれば終点の側をどける。どけられなければ断る
@@ -41,7 +50,7 @@ export const LINE_CONNECT = kit.defineAction({
   id: "line-connect",
   attach: ON_LINES,
   aiDescription:
-    "Draw a line from the item from to the item to (shapes that can be joined, on the same page; not a list's rows); from and to the same item draws a line looping back to it. Two items are joined by one line at most each way (a line back the other way is a separate line); an item may loop back to itself any number of times. route is straight or elbow (without it, the page's line-route setting, elbow by default); startHead and endHead put a shape on that end (arrow is a filled triangle); dash is solid or dashed. exitAt and enterAt fix where the line leaves from and enters to: a fraction (0 to 1) of the way clockwise round the item's edge from its top-left corner; without them the line picks its ends. via (elbow lines with both ends fixed) places the line's middle segments. Items joined by a line keep 32 pixels apart (40 when the line has a caption) instead of 8, also when they are placed, moved, changed or resized with @matomezu/paper:item-place, item-move, item-update and item-resize; if the two items are now too close, to is moved away. Returns the new line's id. read_page shows lines among a page's items.",
+    "Draw a line from the item from to the item to (shapes that can be joined, on the same page; not a list's rows); from and to the same item draws a line looping back to it. Two items are joined by one line at most each way (a line back the other way is a separate line); an item may loop back to itself any number of times. route is straight or elbow (without it, the page's line-route setting, elbow by default); startHead and endHead put a shape on that end (arrow is a filled triangle); dash is solid or dashed. exitAt and enterAt fix where the line leaves from and enters to: a fraction (0 to 1) of the way clockwise round the item's edge from its top-left corner (an item with a picture apart from its caption: the picture's edge, or the whole item's with exitOn or enterOn whole); without them the line picks its ends. via (elbow lines with both ends fixed) places the line's middle segments. Items joined by a line keep 32 pixels apart (40 when the line has a caption) instead of 8, also when they are placed, moved, changed or resized with @matomezu/paper:item-place, item-move, item-update and item-resize; if the two items are now too close, to is moved away. Returns the new line's id. read_page shows lines among a page's items.",
   title: "Connect items",
   target: "page",
   args: z.strictObject({
@@ -64,6 +73,8 @@ export const LINE_CONNECT = kit.defineAction({
       to: args.to,
       props: args.props ?? {},
     })
+    const lost = line.success ? lostOn(ctx.catalog, page, line.data) : null
+    if (lost) return { declined: lostOnDeclined(lost) }
     if (!line.success || !viaDrawn(ctx.catalog, page, line.data))
       return {
         declined: !line.success
@@ -100,6 +111,8 @@ export const LINE_UPDATE = kit.defineAction({
     if (!now) return { declined: `there is no line ${args.line} on the page` }
     const line = PlacedLineSchema.safeParse({ ...now, props: patchedProps(now.props, args.props) })
     if (!line.success) return { declined: "the props would not fit a line" }
+    const lost = lostOn(ctx.catalog, page, line.data)
+    if (lost) return { declined: lostOnDeclined(lost) }
     if (args.props.via != null && !viaDrawn(ctx.catalog, page, line.data))
       return {
         declined:
@@ -114,20 +127,27 @@ export const LINE_UPDATE = kit.defineAction({
 
 // 線の端 end（始点 from か終点 to）を形 item へつなぎ替える。キャプション・端の形・線の種類・通り方はそのまま。
 // 手で直した途中の区間とつなぎ替えた端の位置は捨て、自分に戻る線になる・でなくなるときは両端の位置を捨てる（意味が変わるため）。
-// props の exitAt・enterAt を書けば、その位置に固定する。つなぎ替えられる相手は線を引くときと同じ決まり（つなぎ替えた向きの線がほかに無い）。
+// つなぎ替えた端のつながる所（exitOn・enterOn）も捨てる。props の exitAt・enterAt・exitOn・enterOn を書けば、その位置・所に固定する。つなぎ替えられる相手は線を引くときと同じ決まり（つなぎ替えた向きの線がほかに無い）。
 // つなぎ替えた先の形はそのままで、近すぎればもう一方の形をどける
 export const LINE_RECONNECT = kit.defineAction({
   id: "line-reconnect",
   attach: ON_LINES,
   aiDescription:
-    "Move one end of a line (end is from or to) to another item on the page, keeping its caption, heads, style and route. Its hand-placed middle segments and the moved end's fixed place are dropped (both ends' places when it becomes or stops being a loop); props.exitAt or props.enterAt fix them again. There must be no other line the same way between the item and the other end. If they are now too close, the other end's item is moved away.",
+    "Move one end of a line (end is from or to) to another item on the page, keeping its caption, heads, style and route. Its hand-placed middle segments and the moved end's fixed place and exitOn or enterOn are dropped (both ends' when it becomes or stops being a loop); props.exitAt, enterAt, exitOn or enterOn fix them again. There must be no other line the same way between the item and the other end. If they are now too close, the other end's item is moved away.",
   title: "Reconnect line",
   target: "page",
   args: z.strictObject({
     line: z.string().min(1),
     end: z.enum(["from", "to"]),
     item: z.string().min(1),
-    props: z.strictObject({ exitAt: LINE.props.shape.exitAt, enterAt: LINE.props.shape.enterAt }).optional(),
+    props: z
+      .strictObject({
+        exitAt: LINE.props.shape.exitAt,
+        enterAt: LINE.props.shape.enterAt,
+        exitOn: LINE.props.shape.exitOn,
+        enterOn: LINE.props.shape.enterOn,
+      })
+      .optional(),
   }),
   permissionScope: { item: "line" },
   run: (page, args, ctx) => {
@@ -151,10 +171,18 @@ export const LINE_RECONNECT = kit.defineAction({
       return { declined: `a line from ${moved.from} to ${moved.to} is there already` }
     const loopChanged = (now.from === now.to) !== (moved.from === moved.to)
     const { via: _, ...props } = now.props
-    if (loopChanged || args.end === "from") delete props.exitAt
-    if (loopChanged || args.end === "to") delete props.enterAt
+    if (loopChanged || args.end === "from") {
+      delete props.exitAt
+      delete props.exitOn
+    }
+    if (loopChanged || args.end === "to") {
+      delete props.enterAt
+      delete props.enterOn
+    }
     const line = PlacedLineSchema.safeParse({ ...moved, props: { ...props, ...args.props } })
     if (!line.success) return { declined: "the props do not fit a line" }
+    const lost = lostOn(ctx.catalog, page, line.data)
+    if (lost) return { declined: lostOnDeclined(lost) }
     const next = withLine(ctx.catalog, page, line.data, args.item)
     return next !== CANNOT_PLACE
       ? { next, result: {} }
