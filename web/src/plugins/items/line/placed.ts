@@ -3,6 +3,7 @@ import { type ConnectorData, connectorsOf, type ItemPage, type PlacedOf, type Po
 import type { PortArea } from "../../base"
 import { kit } from "./kit"
 import type { LINE } from "./line"
+import { endAtOf } from "./part-ends"
 import { route } from "./route"
 
 export type PlacedLine = PlacedOf<typeof LINE.id>
@@ -74,6 +75,8 @@ export type LineLike = ConnectorData<{
   enterAt?: number
   exitOn?: EndOn
   enterOn?: EndOn
+  exitPart?: string
+  enterPart?: string
 }>
 export const BEND_MARGIN = 12 // 折れ線の途中の区間を、両端の形の辺から最低これだけ離す
 export const LINK_GAP = 32 // 線でつながった 2 つの形の間隔の下限（線と端の形が見えるように）
@@ -110,7 +113,7 @@ export function tidyLines<L extends LineLike>(
     const a = lineEndAreaOf(rects, l, "from")
     const b = lineEndAreaOf(rects, l, "to")
     if (!a || !b) return []
-    const kept = withoutLostOn(l, rects)
+    const kept = withoutLostPart(withoutLostOn(l, rects), rects)
     if (kept !== l) return [kept]
     if (!l.props.via) return [l]
     const { exitAt, enterAt, via } = l.props
@@ -123,8 +126,8 @@ export function tidyLines<L extends LineLike>(
         via,
         obstacles: [],
         margin: BEND_MARGIN,
-        exitAt,
-        enterAt,
+        exitAt: endAtOf(a, kept.props.exitPart, exitAt ?? null, b),
+        enterAt: endAtOf(b, kept.props.enterPart, enterAt ?? null, a),
         aVertex: a.midpoints ?? false,
         bVertex: b.midpoints ?? false,
       }).fix.clearVia
@@ -147,6 +150,26 @@ function withoutLostOn<L extends LineLike>(l: L, rects: ReadonlyMap<string, Port
     if (props.enterOn === "whole") delete props.enterAt
     delete props.enterOn
   }
+  delete props.via
+  return { ...l, props }
+}
+
+// 形 id に無い接点パートを指す端（中身を消した・中身を持たない形につなぎ替えた）
+export function lostParts(l: LineLike, areas: ReadonlyMap<string, PortArea>): { exit: boolean; enter: boolean } {
+  const has = (id: string, part: string) => areas.get(id)?.parts?.some(p => p.id === part) ?? false
+  return {
+    exit: l.props.exitPart !== undefined && !has(l.from, l.props.exitPart),
+    enter: l.props.enterPart !== undefined && !has(l.to, l.props.enterPart),
+  }
+}
+
+// 指す中身が無くなった端の、接点パートを外す（その端は形そのものにつながる）。手で直した途中の区間も外す
+function withoutLostPart<L extends LineLike>(l: L, rects: ReadonlyMap<string, PortArea>): L {
+  const lost = lostParts(l, rects)
+  if (!lost.exit && !lost.enter) return l
+  const props = { ...l.props }
+  if (lost.exit) delete props.exitPart
+  if (lost.enter) delete props.enterPart
   delete props.via
   return { ...l, props }
 }
