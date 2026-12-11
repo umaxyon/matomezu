@@ -1,6 +1,6 @@
 // 書庫のゴミ箱と、書庫での元に戻す・やり直す: ゴミ箱から戻す・上書きで戻す・完全に消す
 
-import { expect, joinedAiAuth, test } from "./fixtures"
+import { expect, test } from "./fixtures"
 import { aiPerform, fullIds } from "./helpers/ai"
 import { openLibraryScreen, stopFollowing } from "./helpers/library"
 import { storedBook } from "./helpers/stored"
@@ -137,14 +137,9 @@ test("ゴミ箱から上書きで戻すと、前から在った物が消える�
   await expect.poll(async () => (await storedBook(page.request, fresh))?.id).toBe(fresh)
 
   // 前から在った方をロックすると、上書きは選べず、訳が出る
-  expect(
-    await (
-      await page.request.post("/api/ai/perform", {
-        headers: await joinedAiAuth(),
-        data: { action: "@matomezu/base:book-lock", args: {}, on: { book: fresh } },
-      })
-    ).json(),
-  ).toMatchObject({ ok: true })
+  expect(await aiPerform(page, { action: "@matomezu/base:book-lock", args: {}, on: { book: fresh } })).toMatchObject({
+    ok: true,
+  })
   await row.getByRole("button").first().click()
   await row.getByRole("button", { name: "戻す" }).click()
   await expect(taken).toContainText("上書きできません: ロック中")

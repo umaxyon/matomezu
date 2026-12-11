@@ -1,5 +1,5 @@
 // 字のドラッグの確かめ: 押したまま引く（CDP で送る）のと、始まった HTML のドラッグを数えるの
-import type { Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 
 interface Point {
   x: number
@@ -31,4 +31,21 @@ export async function countDrags(page: Page): Promise<() => Promise<number>> {
     await cdp.detach()
     return dragged
   }
+}
+
+// area の中の字 word の、左端の少し内と右端の少し内（字の高さの真ん中）。字を選ぶドラッグの始まりと終わりに使う
+export async function wordEnds(area: Locator, word: string): Promise<{ from: Point; to: Point }> {
+  return area.evaluate((pane, word) => {
+    const walker = document.createTreeWalker(pane, NodeFilter.SHOW_TEXT)
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const at = (n as Text).data.indexOf(word)
+      if (at < 0) continue
+      const range = document.createRange()
+      range.setStart(n, at)
+      range.setEnd(n, at + word.length)
+      const r = range.getBoundingClientRect()
+      return { from: { x: r.left + 1, y: r.top + r.height / 2 }, to: { x: r.right - 1, y: r.top + r.height / 2 } }
+    }
+    throw new Error(`no ${word}`)
+  }, word)
 }
