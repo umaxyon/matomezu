@@ -119,7 +119,7 @@ export const DataPropsSchema = z.strictObject({
     .record(z.string().min(1), z.record(z.string(), z.string().min(1)))
     .optional()
     .describe(
-      "Badges of the table: column id → (cell text → text color). A cell of that column whose text is one of the keys is drawn as a badge in that text color (a name as in rich text: success, info, warn, error, or a plugin's color id); other cells stay plain. Only the table view draws them",
+      "Badges of the table: column id → (cell text → text color). Every cell of such a column is drawn as a badge: filled with the text color of its text (a name as in rich text: success, info, warn, error, or a plugin's color id), or plain gray when its text is not a key. Only the table view draws them",
     ),
   labelSize: z
     .number()
@@ -185,6 +185,7 @@ export const DATA_TOKENS = [
     themeValues: { "@matomezu/base:sticky": "3px", "@matomezu/base:simple": "4px" },
   }, // 角の丸み
   { id: kit.name("data-empty"), value: "#a0a0ab" }, // 表の無い間の点線の枠と「No Data」の文字
+  { id: kit.name("data-badge"), value: "#6b7280" }, // 色なしのバッジの塗り（文字の色を決めていない値）
   // グラフの系列の色（決まった順に使う。色覚の違いでも隣どうしが見分けられる並び）
   ...SERIES_COLORS.map((value, i) => ({ id: kit.name(`data-series-${i + 1}`), value })),
   { id: kit.name("data-axis"), fallback: "hint", themeValues: { "@matomezu/base:simple": "#1a1a1a" } }, // 軸と凡例の文字
