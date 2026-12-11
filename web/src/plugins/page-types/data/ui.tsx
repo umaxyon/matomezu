@@ -50,7 +50,7 @@ export const DATA_UI = definePluginUi(DATA_PLUGIN, {
   dialogViews: { [CHART_EDIT_DIALOG.id]: EditChartDialog },
   commandIcons: {
     [kit.name("sheet-row-add-above")]: MENU_ROW_ICONS.addAbove,
-    [kit.name("sheet-row-add-below")]: MENU_ROW_ICONS.addBelow,
+    [kit.name("sheet-row-add-below")]: MENU_ICONS.addBelow,
     [kit.name("sheet-row-remove")]: MENU_ICONS.delete,
   },
 })

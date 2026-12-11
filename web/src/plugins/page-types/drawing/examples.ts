@@ -176,7 +176,7 @@ export const USECASE_EXAMPLE: ExampleDef = {
   }),
 }
 
-// 案 1 つ: 案の名前を見出しにしたリストに、良い点と気になる点の 2 行（仕切り線付きの見出しと箇条書き）を書く
+// 案 1 つ: 案の名前を見出しにしたリストに、良い点と気になる点の 2 行（仕切り線付きの見出しと箇条書き）を書く。行を足す「＋」は出さず、高さは行に合わせる（どの案も本文が 2 行ずつ）
 type Row = { caption: string; points: readonly string[] }
 const option = (id: string, x: number, caption: string, good: Row, worry: Row) => ({
   id,
@@ -184,8 +184,16 @@ const option = (id: string, x: number, caption: string, good: Row, worry: Row) =
   x,
   y: 40,
   w: 240,
-  h: 260,
-  props: { caption, captionAlign: "left", checklist: false, zebra: false, checkedGray: false, checkedOrder: "none" },
+  h: 207,
+  props: {
+    caption,
+    captionAlign: "left",
+    checklist: false,
+    zebra: false,
+    addButton: false,
+    checkedGray: false,
+    checkedOrder: "none",
+  },
   children: [row(`${id}-good`, good), row(`${id}-worry`, worry)],
 })
 const row = (id: string, { caption, points }: Row) => ({
@@ -228,7 +236,7 @@ export const COMPARE_OPTIONS_EXAMPLE: ExampleDef = {
           560,
           m("Option C: hire a company"),
           { caption: good, points: [m("Changes can be asked for"), m("No hands needed inside")] },
-          { caption: worry, points: [m("Work to find the company"), m("The cost of keeping them for upkeep")] },
+          { caption: worry, points: [m("Work to find the company"), m("Ongoing upkeep costs")] },
         ),
         {
           id: "scores",
@@ -257,7 +265,7 @@ export const COMPARE_OPTIONS_EXAMPLE: ExampleDef = {
         notice(
           "why",
           40,
-          330,
+          277,
           760,
           72,
           "info",
@@ -267,7 +275,7 @@ export const COMPARE_OPTIONS_EXAMPLE: ExampleDef = {
         notice(
           "decide",
           40,
-          430,
+          377,
           760,
           54,
           "warn",
