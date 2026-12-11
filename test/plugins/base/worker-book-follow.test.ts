@@ -137,5 +137,8 @@ test("作業が終わるとそのブックのページとブックそれ自身�
   const removed = act("@ex/job:job-remove", "j1")
   expect(removed.changes?.folders.jb).toBe(REMOVED)
   expect(removed.changes?.folders.own).toBeUndefined()
+  // core が消したブックは、アクションが自分で変えた物と同じ扱い（利用者でも断る編集ロックの followedRows に入れない）
+  expect(removed.followedRows ?? []).not.toContain("jb")
+  expect(removed.followedRows ?? []).not.toContain("jb-p")
   expect(act("@ex/job:job-rename", "j1").annotations).toBeUndefined()
 })
