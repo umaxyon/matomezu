@@ -1,5 +1,5 @@
 // ページの中で作る物の id: アイテムとその中身・タイプがページに足したフィールドの中の物（ツリーの節など）の、どの深さの id とも重ならない値を振る。
-// 中の作りは知らずに、id を持つ物をたどって集める。見るのは渡したページの中だけ（ブックのほかのページの id と重ならないことは、core がアクションの run に渡す newId が守る。core/perform.ts の runAction）
+// 中の作りは知らずに、id を持つ物をたどって集める。見るのは渡したページの中だけ（ブックのほかのページの id と重ならないことは、core がアクションの run に渡す newId が守る。core/perform-run.ts の runAction）
 
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { ShapeData } from "../../../core/def/item"

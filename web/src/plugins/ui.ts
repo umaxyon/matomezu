@@ -189,6 +189,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:proposal-mark",
       "@matomezu/base:question-mail-mark",
       "@matomezu/base:close-request-mark",
+      "@matomezu/project-glossary:term-proposal-mail-mark",
     ],
     "@matomezu/base:bookmarks": [
       "@matomezu/base:join-request-bookmarks",

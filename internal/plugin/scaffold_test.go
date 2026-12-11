@@ -52,6 +52,12 @@ func TestScaffoldRefusesNonEmptyFolderAndBadID(t *testing.T) {
 	if _, err := Scaffold(filepath.Join(t.TempDir(), "a"), "a:b"); err == nil {
 		t.Fatal("took an id with a colon")
 	}
+	// 組むとき（Build の CheckID）に断られる id は、雛形も書かない
+	for _, id := range []string{"Hello", "@matomezu/hello", "my plugin"} {
+		if _, err := Scaffold(filepath.Join(t.TempDir(), "a"), id); err == nil {
+			t.Fatalf("wrote a scaffold for %q, which the build refuses", id)
+		}
+	}
 }
 
 // 雛形が埋める名前は ID と APIVersion だけ（test/scripts/plugin-sdk.test.ts が同じ 2 つを埋めて確かめるため）
