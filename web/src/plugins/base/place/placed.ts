@@ -192,8 +192,9 @@ export function portAreasOf(
     const item = items.get(id)
     const figure = item ? shapeFigureOf(catalog, item) : NO_FIGURE
     const ancestors = ancestorsOf(id)
+    // 絵を持つ形は、つなぎ口（輪郭）を絵に当て、枠はふち全体
     areas.set(id, {
-      ...portArea(r, item ? portsOf(catalog, item) : undefined),
+      ...portArea(r, item && figure === NO_FIGURE ? portsOf(catalog, item) : undefined),
       ...(ancestors.length > 0 ? { ancestors } : {}),
       ...(figure !== NO_FIGURE
         ? { figure: portArea({ ...figure.rect, x: r.x + figure.rect.x, y: r.y + figure.rect.y }, figure.ports) }

@@ -71,6 +71,7 @@ export {
   EmojiSvgText,
   EmojiText,
   Field,
+  FigureCaption,
   type FileDrop,
   FLOATING_WINDOW,
   type FolderEntry,
