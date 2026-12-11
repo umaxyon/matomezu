@@ -155,7 +155,7 @@ export const NEST_BOX = kit.defineShape({
   dialogs: { edit: BOX_EDIT_DIALOG.id },
   childOrigin: box => ({ x: NEST_PADDING, y: originY(box) }),
   childBottom: box => (below(box) ? head(box) : NEST_PADDING),
-  "@matomezu/paper:settle": (box, before) => {
+  settle: (box, before) => {
     if (!before || !box.shapes || below(box) === below(before)) return box
     const dy = originY(box) - originY(before)
     return { ...box, shapes: box.shapes.map(c => ({ ...c, y: c.y + dy })) }

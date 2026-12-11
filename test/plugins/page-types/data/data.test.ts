@@ -45,6 +45,7 @@ test("図面のツールボックスに、リストの次にデータのボタ�
     "@matomezu/box:shape-nest-box",
     "@matomezu/list:shape-list",
     CHART.id,
+    "@matomezu/box:shape-notice",
   ])
 })
 
@@ -103,14 +104,25 @@ test("ダイアログの確定: 表の位置で選んだ軸を列と行の id �
     crowd: "skip" as const,
     skip: "picked" as const,
     picked: [1, 9],
+    cardRow: 1,
+    badges: { 0: { a: "success" }, 9: { b: "error" } },
   }
   expect(axesByIds(props, TABLE)).toMatchObject({
     x: "m",
     series: [{ column: "s" }],
     sortBy: "s",
     picked: ["r2"],
+    cardRow: "r2",
+    badges: { m: { a: "success" } },
   })
-  expect(axesByIds(props, undefined)).toMatchObject({ x: null, series: [], sortBy: null, picked: [] })
+  expect(axesByIds(props, undefined)).toMatchObject({
+    x: null,
+    series: [],
+    sortBy: null,
+    picked: [],
+    cardRow: null,
+    badges: null,
+  })
 })
 
 test("下書き: 足した行の数の列のセルは 0、数でない文字のセルがあれば確定できない", () => {

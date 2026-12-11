@@ -103,8 +103,11 @@ test("図面のデータの形: 行（children）を持てるのはリストだ�
   expect(ok({ item: "shape.nope", props: {} })).toBe(true)
 })
 
-test("リストの塗り・文字・線・角・影のテーマキーは、どのテーマでも箱のテーマキーと同じ値（テーマは箱とリストを同じ見た目にする）", () => {
-  const pairs = ["fill", "text", "line", "radius", "shadow"] as const
+test("リストの塗り・文字・線・角のテーマキーは、どのテーマでも箱のテーマキーと同じ値（テーマは箱とリストを同じ見た目にする）。影は、リストをカードで並べるテーマ（影を上書きするテーマ）だけ箱と同じで、ほかは線で区切る平らな行なので影を持たない", () => {
+  const pairs = ["fill", "text", "line", "radius"] as const
+  const shadow = LIST.tokens.find(t => t.id === "@matomezu/list:list-shadow")
+  const cards = new Set(Object.keys(shadow?.themeValues ?? {}))
+  expect(cards.size).toBeGreaterThan(0)
   for (const theme of CORE_CATALOG.themes.keys()) {
     const box = resolveTokens(CORE_CATALOG, theme, BOX_TOKENS)
     const list = resolveTokens(CORE_CATALOG, theme, LIST.tokens)
@@ -112,5 +115,7 @@ test("リストの塗り・文字・線・角・影のテーマキーは、ど�
       expect(box[`@matomezu/box:box-${k}`]).toBeDefined()
       expect([theme, k, list[`@matomezu/list:list-${k}`]]).toEqual([theme, k, box[`@matomezu/box:box-${k}`]])
     }
+    const want = cards.has(theme) ? box["@matomezu/box:box-shadow"] : { light: "none", dark: "none" }
+    expect([theme, list["@matomezu/list:list-shadow"]]).toEqual([theme, want])
   }
 })
