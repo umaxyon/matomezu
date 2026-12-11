@@ -16,7 +16,6 @@ import (
 	"net/http"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -169,19 +168,7 @@ func (h *Hub) RepickScreenPort() error {
 		h.kickHostEntrance()
 		return nil
 	}
-	moved := rules.Move(from, to)
-	r, read := rules.Read()
-	if h.lostWSLProxy(e, moved, read) {
-		return nil
-	}
-	ok := moved == nil && read == nil && firewall.Decide(r, to, false) == firewall.Allowed
-	e.mu.Lock()
-	if ok {
-		e.moveScreenPort(to)
-	}
-	e.changedFirewall(!ok, r, read)
-	e.mu.Unlock()
-	h.kickHostEntrance()
+	h.moveFirewallRule(e, rules, from, to, e.moveScreenPort)
 	return nil
 }
 
@@ -295,26 +282,10 @@ func (e *hostEntrance) openLANScreen() {
 	}
 	l.cert.Store(cert)
 	l.names.Store(names)
-	bind := ""
-	if e.config.Loopback {
-		bind = "127.0.0.1"
-	}
-	ln, err := net.Listen(e.network(), net.JoinHostPort(bind, strconv.Itoa(c.Port)))
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "hosts: could not open the screen entrance:", err)
-		e.status.Screen = LANScreenStatus{Failed: HostListen}
-		if c.Port != 0 {
-			e.status.Screen.Port, e.status.Screen.Failed = c.Port, HostPortInUse
-		}
+	ln, port, failed := e.listenKept(c.Port, e.keepScreenPort, "the screen entrance")
+	if ln == nil {
+		e.status.Screen = LANScreenStatus{Port: port, Failed: failed}
 		return
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	if c.Port == 0 && c.SavePort != nil {
-		if err := c.SavePort(port); err != nil {
-			fmt.Fprintln(os.Stderr, "hosts: could not keep the port of the screen entrance:", err)
-		} else {
-			c.Port = port
-		}
 	}
 	l.srv = &http.Server{
 		Handler:           c.Handler,

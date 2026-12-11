@@ -1,6 +1,7 @@
 // 書いた者（チケットを作った者・履歴の行を書いた者）: アクターをそのまま写した形。AI は入っているワークルームの、その時の名前・鳥・配色の写しを持つ
 // （ワークルームを消しても、行の鳥が描ける）。鳥と配色の id は、タスクボードは意味を知らず、そのまま持つ
 import { z } from "zod"
+import type { SubjectId } from "../../plugin-api"
 import {
   type ActionContext,
   type Actor,
@@ -13,7 +14,7 @@ import {
   workroomOfActor,
 } from "../../plugin-api"
 
-export const WORKROOM_SUBJECT = "@matomezu/base:workroom"
+export const WORKROOM_SUBJECT = "@matomezu/base:workroom" satisfies SubjectId
 
 export const BY = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("user") }),

@@ -3,7 +3,7 @@
 // initialize・initialized のあと、thread/loaded/list でその app-server が会話を持つかを確かめ、turn/start の toolOutput で本文を渡す。
 // 入力を待っている会話はそれで動き出し、生成中の会話には同じターンに足される。
 // 接続や会話の読み込みは少し待つ。確認できなければ Absent と答え、matomezu が次の呼び出しの返事で渡す。
-// turn/start で失敗したときは Failed。matomezu の常駐やほかのパッケージは読まない
+// turn/start で失敗したときは Failed。matomezu の常駐やほかのパッケージは読まない（共に使う形の clients/agentio は除く）
 package deliver
 
 import (
@@ -19,15 +19,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
-)
-
-// Result は渡した結果
-type Result string
-
-const (
-	Delivered Result = "delivered" // 渡せた
-	Absent    Result = "absent"    // その app-server に会話が無い（つながらないときも）
-	Failed    Result = "failed"    // つながったのに渡せなかった
+	"github.com/umaxyon/matomezu/clients/agentio"
 )
 
 // toolName は、toolOutput の名前（Codex の会話の記録に、この名前の道具の結果として残る）
@@ -48,13 +40,13 @@ func SocketPath(codexHome string) string {
 }
 
 // Deliver は、ソケット socket の app-server が持つ会話 thread に、本文 text を渡す。version は名乗る matomezu の版
-func Deliver(ctx context.Context, socket, thread, text, version string) (Result, error) {
+func Deliver(ctx context.Context, socket, thread, text, version string) (agentio.Result, error) {
 	if thread == "" {
-		return Absent, errors.New("no session id of the conversation")
+		return agentio.Absent, errors.New("no session id of the conversation")
 	}
 	rpc, err := waitForThread(ctx, socket, thread, version)
 	if err != nil {
-		return Absent, err
+		return agentio.Absent, err
 	}
 	defer rpc.conn.CloseNow()
 	if _, err := rpc.call(ctx, "turn/start", map[string]any{
@@ -62,10 +54,10 @@ func Deliver(ctx context.Context, socket, thread, text, version string) (Result,
 		"input":      []any{},
 		"toolOutput": map[string]any{"name": toolName, "output": text},
 	}); err != nil {
-		return Failed, err
+		return agentio.Failed, err
 	}
 	_ = rpc.conn.Close(websocket.StatusNormalClosure, "")
-	return Delivered, nil
+	return agentio.Delivered, nil
 }
 
 // waitForThread は、接続を確かめている間だけ試し直す。turn/start の答えを失うとターンが始まったか分からないため、その要求はここで試し直さない

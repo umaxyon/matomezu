@@ -9,7 +9,6 @@ import (
 	"os"
 	"strings"
 
-	opencodeprogram "github.com/umaxyon/matomezu/clients/opencode/program"
 	"github.com/umaxyon/matomezu/internal/home"
 )
 
@@ -81,12 +80,12 @@ func (u uninstaller) uninstall(force bool) error {
 func leftPlugins() []string {
 	var left []string
 	for _, c := range aiClients {
-		executable, err := findProgram(c.remove[0][0])
+		executable, err := findProgram(c.command())
 		if err != nil {
 			continue
 		}
 		if !withPlugin(c) {
-			if c.name == "opencode" && opencodeprogram.Installed() {
+			if c.parts != nil && c.parts.installed() {
 				left = append(left, c.name)
 			}
 			continue

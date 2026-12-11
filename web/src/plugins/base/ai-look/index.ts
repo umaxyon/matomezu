@@ -1,4 +1,5 @@
-// AI に見せる描いた結果: 描いた色（colors）と、文字が全部は出ない物（truncated）と、重なった物（overlaps）と、データと違って描いた項目（drawnProps）。エンジンの matomezuAiPageLook が read_page に渡す
+// AI に見せる描いた結果: 描いた色（colors）と、文字が全部は出ない物（truncated）と、重なった物（overlaps）と、データと違って描いた項目（drawnProps）。エンジンの matomezuAiPageLook が read_page に渡す。
+// AI に見せるページの形（page-shown.ts。背景の形は名前だけ）は、read_page と、ページの写しを持つレコードの全文で使う
 
 export {
   AI_COLORS_CHECK,
@@ -13,6 +14,7 @@ export {
 } from "./colors"
 export { aiDrawnPropsOfPage } from "./drawn-props"
 export { type AiOverlap, aiOverlapsOfPage, itemAiOverlaps, NO_AI_OVERLAPS } from "./overlaps"
+export { binderBackgroundShownToAi, pageShownToAi } from "./page-shown"
 export {
   type AiFix,
   type AiTruncated,

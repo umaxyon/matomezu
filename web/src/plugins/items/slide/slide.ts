@@ -4,7 +4,7 @@
 // 線の点は、枠（幅と高さ）の中の割合（0 から 1）で持つ。枠を拡大すれば線も一緒に拡大する。
 // 角度（rotation）は、描画シェイプのどれもが持つ
 import { z } from "zod"
-import type { CoreCatalog, Rect, ShapeData, Size } from "../../../plugin-api"
+import type { Rect, ShapeData, Size } from "../../../plugin-api"
 import {
   bodyText,
   ColorSchema,
@@ -25,6 +25,18 @@ import {
   arrowTextCut,
   BLOCK_ARROW_SIZE,
 } from "./block-arrow"
+import {
+  ALONG_AXIS,
+  AXIS_ENDS,
+  FRAME_SELECTION,
+  type FrameFollowRule,
+  type HandlePointRule,
+  KEEP_FRAME,
+  type LinePointRule,
+  lineHandles,
+  type SelectionRule,
+  type StyleField,
+} from "./item-rules"
 import { kit } from "./kit"
 import {
   CORNERS,
@@ -37,7 +49,7 @@ import {
   spacingHandleOf,
   spacingMovedTo,
 } from "./pattern"
-import { fractionIn, movedPoint, pointsOnPaper } from "./rect"
+import { fractionIn, pointsOnPaper } from "./rect"
 import {
   DEFAULT_FONT_SIZE,
   DEFAULT_STROKE_WIDTH,
@@ -260,18 +272,77 @@ export const gradientEndsOf = (props: Readonly<Record<string, unknown>>): [Fract
 const LINE_FROM: FractionPoint = { x: 0, y: 0 }
 const LINE_TO: FractionPoint = { x: 1, y: 1 }
 
-// 線の点（線でないアイテムは無し）
-export const linePointsOf = (kind: string, props: Readonly<Record<string, unknown>>): readonly FractionPoint[] =>
-  LINE_POINT_RULES[kind]?.of(props) ?? []
-
-// 線の点を、そのアイテムの項目にする
-export const linePropsOf = (kind: string, points: readonly FractionPoint[]): Record<string, unknown> =>
-  LINE_POINT_RULES[kind]?.props(points) ?? {}
-
-// 線の点を動かしたときの項目: 点と、角度を外す（枠を紙の上の点から出し直すため）
-export function movedLineProps(kind: string, points: readonly FractionPoint[]): Record<string, unknown> {
-  return { ...linePropsOf(kind, points), rotation: null }
+// 描画シェイプのふるまい（item-rules.ts。各定義に書く）
+// 自由な線はすべての点（points）、直線は両端（from・to）
+const FREE_LINE_POINTS: LinePointRule = {
+  of: props => (props.points as FractionPoint[] | undefined) ?? [],
+  props: points => ({ points }),
+  drawn: "free",
 }
+export const STRAIGHT_LINE_POINTS: LinePointRule = {
+  of: props => [
+    (props.from as FractionPoint | undefined) ?? LINE_FROM,
+    (props.to as FractionPoint | undefined) ?? LINE_TO,
+  ],
+  props: points => ({ from: points[0], to: points[1] }),
+  drawn: "ends",
+}
+
+// 吹き出しの尾の先（書いていなければ既定）
+const tailOf = (props: Readonly<Record<string, unknown>>): FractionPoint =>
+  (props.tail as FractionPoint | undefined) ?? CALLOUT_TAIL
+const inFrame = (p: FractionPoint): FractionPoint => ({
+  x: Math.round(Math.min(Math.max(p.x, 0), 1) * 1000) / 1000,
+  y: Math.round(Math.min(Math.max(p.y, 0), 1) * 1000) / 1000,
+})
+const keepTail = (n: number, range: { min: number; max: number }) =>
+  Math.round(Math.min(Math.max(n, range.min), range.max) * 1000) / 1000
+
+// 吹き出しの尾のつまみ: 尾の先を動かし、枠はそのまま
+const CALLOUT_HANDLES: HandlePointRule = {
+  of: ({ props }) => [tailOf(props)],
+  moved: ([tip = CALLOUT_TAIL]) => ({ tail: { x: keepTail(tip.x, HANDLE_RANGE), y: keepTail(tip.y, HANDLE_RANGE) } }),
+  reframe: KEEP_FRAME,
+}
+// 尾を留めた吹き出し（tailFixed）は、枠が変わっても尾の先を紙の上の同じ所に残す（尾を一緒に動かしたときは直さない）
+const CALLOUT_FRAME_FOLLOW: FrameFollowRule = (before, after, from, to) => {
+  if (after.tailFixed !== true) return null
+  const tail = tailOf(before)
+  if (tail.x !== tailOf(after).x || tail.y !== tailOf(after).y) return null
+  const [onPaper] = pointsOnPaper(from.rect, from.rotation, [tail])
+  if (!onPaper) return null
+  const tip = fractionIn(to.rect, to.rotation, onPaper)
+  return { tail: { x: keepTail(tip.x, TAIL_RANGE), y: keepTail(tip.y, TAIL_RANGE) } }
+}
+
+// 模様のつまみ: グラデーションは始まりと終わりの 2 点、間隔を持つ模様は間隔の点（知らない模様・どちらも効かない模様は無し）
+const PATTERN_HANDLES: HandlePointRule = {
+  of: ({ props, size, catalog }) => {
+    const data = patternDataOf(catalog, typeof props.pattern === "string" ? props.pattern : undefined)
+    if (data === undefined) return []
+    if (patternFieldApplies(data, "ends")) return gradientEndsOf(props)
+    const at = spacingHandleOf(data, cornerOf(props), spacingOf(props), size)
+    return at === undefined ? [] : [at]
+  },
+  moved: (points, { props, size, catalog }) => {
+    const data = patternDataOf(catalog, typeof props.pattern === "string" ? props.pattern : undefined)
+    if (data === undefined) return {}
+    if (patternFieldApplies(data, "ends")) {
+      const [from = GRADIENT_FROM, to = GRADIENT_TO] = points
+      return { from: inFrame(from), to: inFrame(to) }
+    }
+    const [to] = points
+    if (to === undefined || !patternFieldApplies(data, "spacing")) return {}
+    const spacing = spacingMovedTo(data, cornerOf(props), spacingOf(props), size, to)
+    return { spacing: spacing === SPACING.initial ? null : spacing }
+  },
+  reframe: KEEP_FRAME,
+}
+
+const LINE_SELECTION: SelectionRule = { grips: "none", angle: "number", turnGrip: true, squarable: false }
+const SQUARABLE_SELECTION: SelectionRule = { ...FRAME_SELECTION, squarable: true }
+// 楕円と長方形の見た目の入力Form
+const FIGURE_FIELDS: readonly StyleField[] = ["fill", "outline", "outline-width"]
 
 // 押しただけで置く文字枠の大きさ: 高さは文字 1 行分、幅は空の幅
 const TEXT_FRAME_SIZE = { w: EMPTY_TEXT_WIDTH, h: Math.ceil(DEFAULT_FONT_SIZE * TEXT_LINE_HEIGHT) } as const
@@ -318,6 +389,8 @@ export const TEXT_FRAME = kit.defineShape({
   tokens: [],
   size: TEXT_FRAME_SIZE,
   min: MIN,
+  [kit.name("text")]: { look: props => props as TextLook, title: "Text frame" },
+  [kit.name("style-fields")]: ["text-color", "box-fill", "box-outline", "box-outline-width", "box-form"], // 箱は項目 box の中
   ...textItemParts((props: z.output<typeof TextFrameProps>) => props),
 })
 
@@ -333,6 +406,14 @@ export const CALLOUT = kit.defineShape({
   tokens: [],
   size: TEXT_FRAME_SIZE,
   min: MIN,
+  [kit.name("text")]: {
+    look: props => calloutLook(props as z.output<typeof CalloutProps>),
+    tail: tailOf,
+    title: "Callout",
+  },
+  [kit.name("handles")]: CALLOUT_HANDLES,
+  [kit.name("frame-follow")]: CALLOUT_FRAME_FOLLOW,
+  [kit.name("style-fields")]: ["text-color", "fill", "outline", "outline-width", "form", "tail-fixed"], // 本体の外形の既定は角丸
   ...textItemParts(calloutLook),
 })
 
@@ -353,6 +434,10 @@ export const FREE_LINE = kit.defineShape({
   tokens: [],
   size: { w: 160, h: 80 },
   min: MIN,
+  [kit.name("line")]: FREE_LINE_POINTS,
+  [kit.name("handles")]: lineHandles(FREE_LINE_POINTS),
+  [kit.name("selection")]: LINE_SELECTION,
+  [kit.name("style-fields")]: ["color", "width", "dashed"],
   minimap: (item, r): MinimapMark[] => [{ kind: "polyline", points: item.props.points.map(p => inRect(p, r)) }],
 })
 
@@ -367,8 +452,12 @@ export const STRAIGHT_LINE = kit.defineShape({
   tokens: [],
   size: { w: 160, h: 80 },
   min: MIN,
+  [kit.name("line")]: STRAIGHT_LINE_POINTS,
+  [kit.name("handles")]: lineHandles(STRAIGHT_LINE_POINTS),
+  [kit.name("selection")]: LINE_SELECTION,
+  [kit.name("style-fields")]: ["color", "width", "dashed", "arrow"],
   minimap: (item, r): MinimapMark[] => [
-    { kind: "polyline", points: linePointsOf(STRAIGHT_LINE.id, item.props).map(p => inRect(p, r)) },
+    { kind: "polyline", points: STRAIGHT_LINE_POINTS.of(item.props).map(p => inRect(p, r)) },
   ],
 })
 
@@ -383,6 +472,8 @@ export const ELLIPSE = kit.defineShape({
   tokens: [],
   size: { w: 160, h: 100 },
   min: MIN,
+  [kit.name("selection")]: SQUARABLE_SELECTION,
+  [kit.name("style-fields")]: FIGURE_FIELDS,
   minimap: (_, r): MinimapMark[] => [{ kind: "ellipse", x: r.x, y: r.y, w: r.w, h: r.h }],
 })
 
@@ -397,6 +488,8 @@ export const RECTANGLE = kit.defineShape({
   tokens: [],
   size: { w: 160, h: 100 },
   min: MIN,
+  [kit.name("selection")]: SQUARABLE_SELECTION,
+  [kit.name("style-fields")]: FIGURE_FIELDS,
   minimap: (_, r): MinimapMark[] => [{ kind: "rect", x: r.x, y: r.y, w: r.w, h: r.h }],
 })
 
@@ -440,6 +533,9 @@ export const PATTERN_SHAPE = kit.defineShape({
   [BEHIND]: true,
   size: { w: 240, h: 160 },
   min: MIN,
+  [kit.name("handles")]: PATTERN_HANDLES,
+  [kit.name("style-fields")]: ["pattern", "color", "corner"], // 起点の隅は、その模様に効くときだけ出す（StyleFields の fieldShown）
+  [kit.name("ink")]: SLIDE_PATTERN_INK,
   minimap: (_, r): MinimapMark[] => [{ kind: "rect", x: r.x, y: r.y, w: r.w, h: r.h }],
 })
 
@@ -455,6 +551,15 @@ export const BLOCK_ARROW = kit.defineShape({
   tokens: [],
   size: BLOCK_ARROW_SIZE,
   min: { w: MIN_SIZE * 3, h: MIN_SIZE * 2 },
+  [kit.name("one-line-text")]: {
+    area: (props, size) => arrowTextArea(size, (props as z.output<typeof BlockArrowProps>).heads),
+    fontSize: size => arrowFontSize(size.h),
+    title: "Block arrow",
+  },
+  [kit.name("placed-along")]: BLOCK_ARROW_SIZE,
+  [kit.name("handles")]: { of: () => AXIS_ENDS, moved: () => ({}), reframe: ALONG_AXIS },
+  [kit.name("selection")]: { grips: "height", angle: "number", turnGrip: false, squarable: false },
+  [kit.name("style-fields")]: ["text-color", "fill", "outline", "outline-width", "arrow-heads"], // 色は吹き出しの本体と同じ
   sizeOf: item => {
     const h = item.h ?? BLOCK_ARROW_SIZE.h
     return { w: item.w ?? arrowFitLength(item.props.text, h, item.props.heads), h }
@@ -481,284 +586,3 @@ export const SLIDE_ITEMS = [
   BLOCK_ARROW,
   PATTERN_SHAPE,
 ] as const
-
-// 線の点と項目の変換の表: 直線は両端（from・to）、自由な線はすべての点（points）。線でないアイテムは行が無い
-interface LinePointRule {
-  of(props: Readonly<Record<string, unknown>>): readonly FractionPoint[]
-  props(points: readonly FractionPoint[]): Record<string, unknown>
-}
-const LINE_POINT_RULES: Readonly<Record<string, LinePointRule>> = {
-  [FREE_LINE.id]: {
-    of: props => (props.points as FractionPoint[] | undefined) ?? [],
-    props: points => ({ points }),
-  },
-  [STRAIGHT_LINE.id]: {
-    of: props => [
-      (props.from as FractionPoint | undefined) ?? LINE_FROM,
-      (props.to as FractionPoint | undefined) ?? LINE_TO,
-    ],
-    props: points => ({ from: points[0], to: points[1] }),
-  },
-}
-
-// 吹き出しの尾の先（書いていなければ既定）
-const tailOf = (props: Readonly<Record<string, unknown>>): FractionPoint =>
-  (props.tail as FractionPoint | undefined) ?? CALLOUT_TAIL
-
-// 枠を字に寄せて書くアイテム（文字枠と吹き出し）の表。置いてすぐ字を打ち、ダブルクリックで書き換え、角のつまみで字の大きさも変わる。
-// look は字の置き方、tail は書き換えている間も描く尾の先（吹き出し）、title は書き換えの入力Form の名前
-export interface TextItemRule {
-  look(props: Readonly<Record<string, unknown>>): TextLook
-  tail?(props: Readonly<Record<string, unknown>>): FractionPoint
-  title: "Text frame" | "Callout"
-}
-const TEXT_ITEM_RULES: Readonly<Record<string, TextItemRule>> = {
-  [TEXT_FRAME.id]: { look: props => props as TextLook, title: "Text frame" },
-  [CALLOUT.id]: {
-    look: props => calloutLook(props as z.output<typeof CalloutProps>),
-    tail: tailOf,
-    title: "Callout",
-  },
-}
-export const NOT_TEXT_ITEM = "not-text-item"
-export const textItemRuleOf = (kind: string): TextItemRule | typeof NOT_TEXT_ITEM =>
-  TEXT_ITEM_RULES[kind] ?? NOT_TEXT_ITEM
-
-// 胴の中に 1 行の字を書くアイテム（矢印）の表。置いてすぐ字を打ち、ダブルクリックで書き換える。枠は字で変わらず、字の大きさは枠の大きさで決まる。
-// area は項目 props と大きさ size の枠の中の字の置き場、fontSize は字の大きさ、title は書き換えの入力Form の名前
-export interface OneLineTextRule {
-  area(props: Readonly<Record<string, unknown>>, size: Size): Rect
-  fontSize(size: Size): number
-  title: "Block arrow"
-}
-const ONE_LINE_TEXT_RULES: Readonly<Record<string, OneLineTextRule>> = {
-  [BLOCK_ARROW.id]: {
-    area: (props, size) => arrowTextArea(size, (props as z.output<typeof BlockArrowProps>).heads),
-    fontSize: size => arrowFontSize(size.h),
-    title: "Block arrow",
-  },
-}
-export const oneLineTextRuleOf = (kind: string): OneLineTextRule | typeof NOT_TEXT_ITEM =>
-  ONE_LINE_TEXT_RULES[kind] ?? NOT_TEXT_ITEM
-
-// 字を書くアイテム: 置いてすぐ字を打ち、ダブルクリックで書き換え、空の字で置く
-export const writesText = (kind: string): boolean => kind in TEXT_ITEM_RULES || kind in ONE_LINE_TEXT_RULES
-// 角のつまみで、枠と一緒に字の大きさも変わるアイテム（文字枠・吹き出し）
-export const scalesText = (kind: string): boolean => kind in TEXT_ITEM_RULES
-
-// つまみの点 index を紙の上の点 to へ動かしたときの、枠・角度と枠の中の割合の点（min は枠の幅・高さの下限）
-export type Reframe = (
-  frame: PaperFrame,
-  points: readonly FractionPoint[],
-  index: number,
-  to: { x: number; y: number },
-  min: number,
-) => PaperFrame & { points: FractionPoint[] }
-// 枠はそのままで、点だけを動かす（吹き出しの尾の先）
-export const KEEP_FRAME: Reframe = (frame, points, index, to) => ({
-  ...frame,
-  points: points.map((p, i) => (i === index ? fractionIn(frame.rect, frame.rotation, to) : p)),
-})
-// 枠を点に合わせ直し、角度を外す（線。紙の上の見た目は変わらない）
-const FIT_POINTS: Reframe = (frame, points, index, to, min) => ({
-  ...movedPoint(frame.rect, frame.rotation, points, index, to, min),
-  rotation: 0,
-})
-
-// 枠の左右の辺の真ん中の 2 点（根元と先）
-export const AXIS_ENDS: readonly FractionPoint[] = [
-  { x: 0, y: 0.5 },
-  { x: 1, y: 0.5 },
-]
-// 紙の上の 2 点（根元 from・先 to）を左右の辺の真ん中に置く、高さ h の枠と角度（0〜360 度）。幅は 2 点の間の長さで、min で止める（止めたら fixed の端を留める）
-function frameAlong(
-  from: { x: number; y: number },
-  to: { x: number; y: number },
-  h: number,
-  min: number,
-  fixed: "from" | "to" = "from",
-): PaperFrame {
-  const angle = Math.atan2(to.y - from.y, to.x - from.x)
-  const length = Math.max(Math.hypot(to.x - from.x, to.y - from.y), min)
-  // 留めた端から、長さの半分だけ向きに沿って進んだ（先を留めたなら戻った）所が真ん中
-  const kept = fixed === "from" ? from : to
-  const sign = fixed === "from" ? 1 : -1
-  const center = {
-    x: kept.x + (sign * Math.cos(angle) * length) / 2,
-    y: kept.y + (sign * Math.sin(angle) * length) / 2,
-  }
-  const degrees = Math.round((((angle * 180) / Math.PI + 360) % 360) * 100) / 100
-  return {
-    rect: { x: center.x - length / 2, y: center.y - h / 2, w: length, h },
-    rotation: degrees === 360 ? 0 : degrees,
-  }
-}
-// 根元か先を動かすと、もう一方の端を紙に留めて、2 点を結ぶ向きに枠を回し、幅を 2 点の間の長さにする（高さはそのまま。幅は min で止める）
-export const ALONG_AXIS: Reframe = (frame, _points, index, to, min) => {
-  const [base, tip] = pointsOnPaper(frame.rect, frame.rotation, AXIS_ENDS)
-  const moved =
-    index === 0
-      ? frameAlong(to, tip ?? to, frame.rect.h, min, "to")
-      : frameAlong(base ?? to, to, frame.rect.h, min, "from")
-  return { ...moved, points: [...AXIS_ENDS] }
-}
-
-// 根元から先へ引いて置くアイテム（矢印）の、押しただけで置く大きさ（右向き）。引いて置けば、引いた 2 点を根元と先にし、高さはこの大きさ
-const PLACED_ALONG: Readonly<Record<string, Size>> = {
-  [BLOCK_ARROW.id]: BLOCK_ARROW_SIZE,
-}
-export const NOT_PLACED_ALONG = "not-placed-along"
-// kind を、紙の上の点 from から to へ引いて置く枠と角度（moved でなければ from を左上に右向き）。引いて置くアイテムでなければ NOT_PLACED_ALONG
-export function placedAlong(
-  kind: string,
-  from: { x: number; y: number },
-  to: { x: number; y: number },
-  moved: boolean,
-  min: number,
-): PaperFrame | typeof NOT_PLACED_ALONG {
-  const size = PLACED_ALONG[kind]
-  if (!size) return NOT_PLACED_ALONG
-  if (!moved) return { rect: { x: from.x, y: from.y, w: size.w, h: size.h }, rotation: 0 }
-  return frameAlong(from, to, size.h, min)
-}
-
-// 選んだときにつまみを出す項目の点（枠の中の割合）の表。moved は動かした点の項目、reframe は点を動かしたときの枠の出し直し
-// of と moved は、選んだ形（項目・枠の大きさ・機能台帳）を受ける（つまみの点とその意味が、枠の大きさや、項目の値の定義で決まる形のため）
-export interface HandleSubject {
-  props: Readonly<Record<string, unknown>>
-  size: Size
-  catalog: CoreCatalog
-}
-interface HandlePointRule {
-  of(on: HandleSubject): readonly FractionPoint[]
-  moved(points: readonly FractionPoint[], on: HandleSubject): Record<string, unknown>
-  reframe: Reframe
-}
-const lineHandles = (kind: string): HandlePointRule => ({
-  of: ({ props }) => linePointsOf(kind, props),
-  moved: points => movedLineProps(kind, points),
-  reframe: FIT_POINTS,
-})
-// 枠の中の点に収める（グラデーションの始まりと終わり）
-const inFrame = (p: FractionPoint): FractionPoint => ({
-  x: Math.round(Math.min(Math.max(p.x, 0), 1) * 1000) / 1000,
-  y: Math.round(Math.min(Math.max(p.y, 0), 1) * 1000) / 1000,
-})
-// 尾の先を範囲 range に収める
-const keepTail = (n: number, range: { min: number; max: number }) =>
-  Math.round(Math.min(Math.max(n, range.min), range.max) * 1000) / 1000
-const HANDLE_POINT_RULES: Readonly<Record<string, HandlePointRule>> = {
-  [FREE_LINE.id]: lineHandles(FREE_LINE.id),
-  [STRAIGHT_LINE.id]: lineHandles(STRAIGHT_LINE.id),
-  [CALLOUT.id]: {
-    of: ({ props }) => [tailOf(props)],
-    moved: ([tip = CALLOUT_TAIL]) => ({ tail: { x: keepTail(tip.x, HANDLE_RANGE), y: keepTail(tip.y, HANDLE_RANGE) } }),
-    reframe: KEEP_FRAME,
-  },
-  // 模様: グラデーションは始まりと終わり（枠の中だけを動く）、タイルと円弧は間隔のつまみ（pattern.ts の spacingHandleOf）。枠は変えない
-  [PATTERN_SHAPE.id]: {
-    of: ({ props, size, catalog }) => {
-      const data = patternDataOf(catalog, typeof props.pattern === "string" ? props.pattern : undefined)
-      if (data === undefined) return []
-      if (patternFieldApplies(data, "ends")) return gradientEndsOf(props)
-      const at = spacingHandleOf(data, cornerOf(props), spacingOf(props), size)
-      return at === undefined ? [] : [at]
-    },
-    moved: (points, { props, size, catalog }) => {
-      const data = patternDataOf(catalog, typeof props.pattern === "string" ? props.pattern : undefined)
-      if (data === undefined) return {}
-      if (patternFieldApplies(data, "ends")) {
-        const [from = GRADIENT_FROM, to = GRADIENT_TO] = points
-        return { from: inFrame(from), to: inFrame(to) }
-      }
-      const [to] = points
-      if (to === undefined || !patternFieldApplies(data, "spacing")) return {}
-      const spacing = spacingMovedTo(data, cornerOf(props), spacingOf(props), size, to)
-      return { spacing: spacing === SPACING.initial ? null : spacing }
-    },
-    reframe: KEEP_FRAME,
-  },
-  // 矢印の根元と先: 動かすと、枠を回して伸ばす（項目は変えない）
-  [BLOCK_ARROW.id]: { of: () => AXIS_ENDS, moved: () => ({}), reframe: ALONG_AXIS },
-}
-export function handlePointsOf(
-  kind: string,
-  on: HandleSubject,
-): { points: readonly FractionPoint[]; reframe: Reframe } {
-  const rule = HANDLE_POINT_RULES[kind]
-  return rule ? { points: rule.of(on), reframe: rule.reframe } : { points: [], reframe: KEEP_FRAME }
-}
-export const movedHandleProps = (
-  kind: string,
-  points: readonly FractionPoint[],
-  on: HandleSubject,
-): Record<string, unknown> => HANDLE_POINT_RULES[kind]?.moved(points, on) ?? {}
-
-// 紙の上の枠（左上・大きさ）と角度
-export interface PaperFrame {
-  rect: Rect
-  rotation: number
-}
-// 枠が変わったとき（動かす・大きさを変える・回す・字で大きさが変わる）に、同じ書き込みで直す項目の表（before・after は変わる前と後の項目）。
-// 吹き出しは、尾の先を紙に固定しているとき、先の紙の上の点を残す（つまみの範囲を越えてもよい。同じ書き込みで先を書いたときは、書いたまま）
-type FrameFollowRule = (
-  before: Readonly<Record<string, unknown>>,
-  after: Readonly<Record<string, unknown>>,
-  from: PaperFrame,
-  to: PaperFrame,
-) => Record<string, unknown> | null
-const FRAME_FOLLOW_RULES: Readonly<Record<string, FrameFollowRule>> = {
-  [CALLOUT.id]: (before, after, from, to) => {
-    if (after.tailFixed !== true) return null
-    const tail = tailOf(before)
-    if (tail.x !== tailOf(after).x || tail.y !== tailOf(after).y) return null
-    const [onPaper] = pointsOnPaper(from.rect, from.rotation, [tail])
-    if (!onPaper) return null
-    const tip = fractionIn(to.rect, to.rotation, onPaper)
-    return { tail: { x: keepTail(tip.x, TAIL_RANGE), y: keepTail(tip.y, TAIL_RANGE) } }
-  },
-}
-export const followsFrame = (kind: string): boolean => kind in FRAME_FOLLOW_RULES
-// 枠が from から to に変わり、項目が before から after に変わった kind の項目（直す物が無ければ after をそのまま返す）
-export function propsOnFrameChange(
-  kind: string,
-  before: Readonly<Record<string, unknown>>,
-  after: Readonly<Record<string, unknown>>,
-  from: PaperFrame,
-  to: PaperFrame,
-): Readonly<Record<string, unknown>> {
-  const rule = FRAME_FOLLOW_RULES[kind]
-  if (!rule || sameFrame(from, to)) return after
-  const changed = rule(before, after, from, to)
-  return changed ? { ...after, ...changed } : after
-}
-const sameFrame = (a: PaperFrame, b: PaperFrame) =>
-  a.rotation === b.rotation &&
-  a.rect.x === b.rect.x &&
-  a.rect.y === b.rect.y &&
-  a.rect.w === b.rect.w &&
-  a.rect.h === b.rect.h
-
-// 選んだときの出し方の表: grips は枠のつまみ（frame: 8 つ・height: 上下の辺だけで、真ん中の線を留めて両側に広げる・none: 出さずに点で形を変える）、
-// angle はバーの角度（number: 数字で入れる・level: 水平に戻す）、turnGrip は回すつまみを出すか（回せる物だけ）、
-// squarable は Ctrl（Mac は Command）で、置くときと角のつまみを引くときに縦横をそろえる（正円・正方形）。行の無い種類は、枠のつまみ 8 つ・「水平に戻す」・回すつまみ
-export interface SelectionRule {
-  grips: "frame" | "height" | "none"
-  angle: "number" | "level"
-  turnGrip: boolean
-  squarable: boolean
-}
-const FRAME_SELECTION: SelectionRule = { grips: "frame", angle: "level", turnGrip: true, squarable: false }
-const LINE_SELECTION: SelectionRule = { grips: "none", angle: "number", turnGrip: true, squarable: false }
-// 矢印は根元と先で回すので、回すつまみは出さない
-const ARROW_SELECTION: SelectionRule = { grips: "height", angle: "number", turnGrip: false, squarable: false }
-const SQUARABLE_SELECTION: SelectionRule = { ...FRAME_SELECTION, squarable: true }
-const SELECTION_RULES: Readonly<Record<string, SelectionRule>> = {
-  [FREE_LINE.id]: LINE_SELECTION,
-  [STRAIGHT_LINE.id]: LINE_SELECTION,
-  [ELLIPSE.id]: SQUARABLE_SELECTION,
-  [RECTANGLE.id]: SQUARABLE_SELECTION,
-  [BLOCK_ARROW.id]: ARROW_SELECTION,
-}
-export const selectionRuleOf = (kind: string): SelectionRule => SELECTION_RULES[kind] ?? FRAME_SELECTION
-export const squarable = (kind: string): boolean => selectionRuleOf(kind).squarable
