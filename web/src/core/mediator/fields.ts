@@ -246,7 +246,6 @@ const DEF_FIELDS = {
     writableBy: m,
   },
   screens: {
-    aiDescription: p,
     atStart: p,
     dialogTools: p,
     id: p,
@@ -261,7 +260,7 @@ const DEF_FIELDS = {
     tools: p,
     toolsOn: p,
   },
-  screenArrangements: { id: p, title: p, aiDescription: p, value: p, shown: p, atStart: p, maxScreens: p },
+  screenArrangements: { id: p, title: p, value: p, shown: p, atStart: p, maxScreens: p },
   enums: { id: p, title: p, aiDescription: p, value: p },
   enumValues: { id: p, enum: p, title: p, aiDescription: p, data: p },
   tokens: { id: p, themeValues: p },

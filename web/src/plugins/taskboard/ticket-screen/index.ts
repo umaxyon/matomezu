@@ -11,8 +11,6 @@ export const TICKET_SCREEN = kit.defineScreen({
   shownToVisitors: true,
   id: "ticket-screen",
   title: "ticket screen",
-  aiDescription:
-    "The screen of one ticket: its number, name, tag, assignees, priority and its body. ticket is the ticket's id.",
   props: TICKET_SCREEN_PROPS,
   // スクリーンが見せるレコード: 開いているチケット
   showsRecord: { kind: TICKET.id, idOf: props => props.ticket },

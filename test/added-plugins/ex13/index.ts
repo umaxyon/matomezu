@@ -67,7 +67,6 @@ export const MEMO_DONE = kit.defineAction({
 export const MEMO_SCREEN = kit.defineScreen({
   id: "memo-screen",
   title: "memos",
-  aiDescription: "The memos of one board, newest first.",
   props: z.strictObject({ board: z.string().min(1) }),
 })
 
