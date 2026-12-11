@@ -225,6 +225,45 @@ test("見た目を棒にすると横軸と値が既定で選ばれ、棒グラ�
   expect(first.width).toBeGreaterThan(first.height)
 })
 
+test("棒グラフ（縦向き）と折れ線グラフでは、値を 2 列以上選ぶと列ごとに棒か折れ線かを選べ、確定すると重ねて描く。1 列だけのときと横向きの棒では選べない", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const data = await addData(page)
+  const dialog = await fillMonths(page, data)
+  await dialog.getByLabel("見た目").selectOption("bar")
+  const target = dialog.getByRole("group", { name: "目標" })
+  const sales = dialog.getByRole("group", { name: "売上" })
+  await expect(sales).toHaveCount(0)
+  await dialog.getByRole("checkbox", { name: "目標" }).check()
+  await expect(sales.getByRole("button", { name: "棒グラフ" })).toHaveAttribute("aria-pressed", "true")
+  await target.getByRole("button", { name: "折れ線グラフ" }).click()
+  await expect(target.getByRole("button", { name: "折れ線グラフ" })).toHaveAttribute("aria-pressed", "true")
+  await expect(target.getByRole("button", { name: "棒グラフ" })).toHaveAttribute("aria-pressed", "false")
+  await dialog.getByRole("button", { name: "確定" }).click()
+  await expect(dialog).toBeHidden()
+  const chart = data.getByRole("img", { name: "棒グラフ" })
+  await expect(chart.locator("[data-bar]")).toHaveCount(3)
+  await expect(chart.locator("[data-line]")).toHaveCount(1)
+  // 開き直すと選んだ描き方のまま。横向きにすると選ぶ所が消える
+  await data.dblclick()
+  await expect(target.getByRole("button", { name: "折れ線グラフ" })).toHaveAttribute("aria-pressed", "true")
+  await dialog.getByLabel("向き").selectOption("horizontal")
+  await expect(target).toHaveCount(0)
+  await dialog.getByLabel("向き").selectOption("vertical")
+  // 折れ線グラフでは既定が折れ線で、棒にした列だけ棒になる
+  await dialog.getByLabel("見た目").selectOption("line")
+  await sales.getByRole("button", { name: "棒グラフ" }).click()
+  await dialog.getByRole("button", { name: "確定" }).click()
+  const lines = data.getByRole("img", { name: "折れ線グラフ" })
+  await expect(lines.locator("[data-bar]")).toHaveCount(3)
+  await expect(lines.locator("[data-line]")).toHaveCount(1)
+  // 1 列だけなら選べない
+  await data.dblclick()
+  await dialog.getByRole("checkbox", { name: "目標" }).uncheck()
+  await expect(sales).toHaveCount(0)
+})
+
 test("見た目をレーダーにすると、行 1 つが軸 1 本になり、値の列ごとに多角形を描く。頂点にポインタを乗せると、その軸の全部の値の吹き出しが出る", async ({
   page,
 }) => {

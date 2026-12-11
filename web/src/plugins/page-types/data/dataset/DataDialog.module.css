@@ -168,6 +168,61 @@
   gap: 4px;
   align-items: center;
 }
+/* 値の列を縦に 1 列 1 行で並べ、棒か折れ線かの切替を列の名前の右にそろえる */
+.seriesRows {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  gap: 4px 16px;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.seriesRows legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+.seriesRows > div {
+  display: contents;
+}
+.seriesRows label {
+  display: flex;
+  grid-column: 1;
+  gap: 4px;
+  align-items: center;
+}
+/* 棒か折れ線かの切替: 絵のボタン 2 つを 1 つの枠に並べ、押している方の地を付ける */
+.seriesChart {
+  display: inline-flex;
+  grid-column: 2;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--skin-border-strong);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.seriesChart button {
+  display: flex;
+  padding: 2px 6px;
+  border: none;
+  background: transparent;
+  color: var(--skin-text-muted, inherit);
+  cursor: pointer;
+}
+.seriesChart button + button {
+  border-left: 1px solid var(--skin-border-strong);
+}
+.seriesChart button:hover {
+  background: var(--skin-btn-hover);
+}
+.seriesChart button[aria-pressed="true"] {
+  background: var(--skin-btn);
+  color: var(--skin-accent);
+}
+.seriesChart svg {
+  width: 18px;
+  height: 18px;
+}
 /* 文字を出す行: 行ごとの 1 列目のセルを縦に並べ、入りきらなければこの中でスクロールする */
 .picked {
   display: flex;
