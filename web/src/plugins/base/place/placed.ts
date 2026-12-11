@@ -48,7 +48,7 @@ export const figureAt = (rect: Rect, at: { x: number; y: number }): Rect => ({
 export interface PortArea extends Rect {
   midpoints?: boolean
   ancestors?: readonly string[] // この形を中に持つ形の id（親から順に。つなぐものは、端の形の先祖を避けない）
-  // ピクトを持つ形（定義の figureOf）の、絵のつながる範囲（紙の座標）。PortArea 自身は枠（形の四角）で、押し合い・避け・重なりは枠で見る
+  // ピクトを持つ形（定義の figureOf）の、ピクトのつながる範囲（紙の座標）。PortArea 自身は枠（形の四角）で、押し合い・避け・重なりは枠で見る
   figure?: FigureArea
 }
 
@@ -204,7 +204,7 @@ export function portAreasOf(
     const item = items.get(id)
     const figure = item ? shapeFigureOf(catalog, item) : NO_FIGURE
     const ancestors = ancestorsOf(id)
-    // ピクトを持つ形は、つなぎ口（輪郭）を絵に当て、枠はふち全体
+    // ピクトを持つ形は、つなぎ口（輪郭）をピクトに当て、枠はふち全体
     areas.set(id, {
       ...portArea(r, item && figure === NO_FIGURE ? portsOf(catalog, item) : undefined),
       ...(ancestors.length > 0 ? { ancestors } : {}),
@@ -236,7 +236,7 @@ export function shapeFigureOf(catalog: CoreCatalog, item: PlacedShape): Figure |
   return def !== NO_SHAPE_DEF && def.figureOf ? def.figureOf(item as ShapeData) : NO_FIGURE
 }
 
-// 置いた形 item のピクトの大きさを変えられるか（絵を持ち、定義が resizedFigure を書いている）
+// 置いた形 item のピクトの大きさを変えられるか（ピクトを持ち、定義が resizedFigure を書いている）
 export function figureResizable(catalog: CoreCatalog, item: PlacedShape): boolean {
   const def = shapeDefOf(catalog, item.item)
   return def !== NO_SHAPE_DEF && def.resizedFigure !== undefined && shapeFigureOf(catalog, item) !== NO_FIGURE

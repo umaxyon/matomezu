@@ -170,7 +170,7 @@ function shape<const Id extends string, const Title extends keyof typeof SHAPE_M
     captionWidth: s => (outside(s) ? minWrap(s.props.figure ?? rule.size) : placedWidth(kind, s.props.caption)),
     captionHeight: s => (outside(s) ? sizeOf(s).h : null),
     truncatedOf: (s, size) => (outside(s) ? NOT_TRUNCATED : shapeTruncated(kind, size, false, s.props.caption)),
-    // 外のときは、形が絵（線は形の輪郭につなぎ、つまみで形の大きさを変える）
+    // 外のときは、形がピクト（線は形の輪郭につなぎ、つまみで形の大きさを変える）
     figureOf: s => {
       if (!outside(s)) return NO_FIGURE
       const { figure, align } = outsideLayout(kind, s)
