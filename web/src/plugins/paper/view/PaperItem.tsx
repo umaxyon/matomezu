@@ -21,7 +21,17 @@ import {
   useTokenScope,
   useUiCatalog,
 } from "../../../plugin-api/ui"
-import { type Edges, NO_SHAPE_DEF, NO_SIZE, placedSize, shapeDefOf, stretchOf } from "../../base"
+import {
+  type Edges,
+  figureResizable,
+  NO_FIGURE,
+  NO_SHAPE_DEF,
+  NO_SIZE,
+  placedSize,
+  shapeDefOf,
+  shapeFigureOf,
+  stretchOf,
+} from "../../base"
 import { type SearchLit, useAnchorRef } from "../../base/ui"
 import { dragLook } from "../placing/shown"
 import styles from "./PaperView.module.css"
@@ -115,9 +125,9 @@ const GRIPS: readonly { at: string; edges: Edges }[] = [
 
 // 絵と字を分けて持つ形（base の figureOf と resizedFigure）の、絵の四隅のつかめる所（形の左上からの位置）。ほかの形は無い
 function figureGrips(catalog: CoreCatalog, item: PlacedShape): { at: string; edges: Edges; style: CSSProperties }[] {
-  const def = shapeDefOf(catalog, item.item)
-  if (def === NO_SHAPE_DEF || !def.figureOf || !def.resizedFigure) return []
-  const r = def.figureOf(item).rect
+  const figure = shapeFigureOf(catalog, item)
+  if (figure === NO_FIGURE || !figureResizable(catalog, item)) return []
+  const r = figure.rect
   return GRIPS.filter(g => g.edges.x && g.edges.y).map(g => ({
     at: g.at,
     edges: { ...g.edges, figure: true },
@@ -132,9 +142,9 @@ function figureGrips(catalog: CoreCatalog, item: PlacedShape): { at: string; edg
 
 // 絵と字を分けて持つ形の、絵の周りの線の位置（形の左上から）
 function figureFrameStyle(catalog: CoreCatalog, item: PlacedShape): CSSProperties {
-  const def = shapeDefOf(catalog, item.item)
-  if (def === NO_SHAPE_DEF || !def.figureOf) return {}
-  const r = def.figureOf(item).rect
+  const figure = shapeFigureOf(catalog, item)
+  if (figure === NO_FIGURE) return {}
+  const r = figure.rect
   return { left: r.x, top: r.y, width: r.w, height: r.h }
 }
 
@@ -182,14 +192,14 @@ const ItemBody = memo(
     const tokens = useTokenScope(item.item) // そのアイテムのプラグインのテーマキー（--<名前>）
     // 幅だけを変えられる形（base の stretch）は左右の辺だけ、比を保つ形は角だけをつかめる
     const stretch = stretchOf(catalog, item.item)
+    // 絵と字を分けて持つ形は、絵の四隅で絵の大きさを、枠の左右で字の入る最大の幅を変える
+    const figure = figureGrips(catalog, item)
     const grips =
-      stretch === "width"
+      stretch === "width" || figure.length > 0
         ? GRIPS.filter(g => !g.edges.y)
         : stretch === "ratio"
           ? GRIPS.filter(g => g.edges.x && g.edges.y)
           : GRIPS
-    // 絵と字を分けて持つ形は、絵の四隅で絵の大きさを変える
-    const figure = figureGrips(catalog, item)
     const own =
       <E extends PointerEvent<HTMLDivElement> | MouseEvent<HTMLDivElement>>(f: (e: E) => void) =>
       (e: E) => {

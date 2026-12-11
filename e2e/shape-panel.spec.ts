@@ -37,7 +37,9 @@ test("「形」のボタンでパネルを開き、乗せたまま形を押す�
   await expect(page.locator('[data-shape-kind="diamond"]')).toHaveCount(1)
 })
 
-test("図面のパネルのシェイプを置くと、絵の足元にキャプションを出し、つかめるのは左右の辺だけ", async ({ page }) => {
+test("図面のパネルのシェイプを置くと、絵の足元にキャプションを出し、つかめるのは枠の左右の辺と絵の四隅", async ({
+  page,
+}) => {
   await openFirstBook(page)
   await pickFooterMenuTool(page, "形")
   const panel = page.getByRole("toolbar", { name: "ツール" }).getByRole("group", { name: "形" })
@@ -50,7 +52,24 @@ test("図面のパネルのシェイプを置くと、絵の足元にキャプ�
   const item = items(page).first()
   await expect(item.locator('[data-part="figure"]').first()).toBeVisible()
   await expect(item).toContainText("利用者")
-  const grips = item.locator("[data-grip]")
+  const grips = item.locator("[data-grip]:not([data-figure])")
   await expect(grips).toHaveCount(2)
   expect(await grips.evaluateAll(gs => gs.map(g => g.getAttribute("data-grip")))).toEqual(["left", "right"])
+  // 絵の四隅は絵の大きさを変えるつまみ
+  const corners = item.locator("[data-grip][data-figure]")
+  await expect(corners).toHaveCount(4)
+  // 右下の絵の角を引くと、絵が広がる（絵は真ん中なので、幅は両側へ）
+  const span = async () => {
+    const a = (await corners.filter({ has: page.locator("xpath=self::*[@data-grip='top-left']") }).boundingBox())!
+    const b = (await item.locator('[data-grip="bottom-right"][data-figure]').boundingBox())!
+    return { w: b.x - a.x, h: b.y - a.y }
+  }
+  const was = await span()
+  const grip = (await item.locator('[data-grip="bottom-right"][data-figure]').boundingBox())!
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(grip.x + grip.width / 2 + 10, grip.y + grip.height / 2 + 20, { steps: 5 })
+  await page.mouse.up()
+  await expect.poll(async () => (await span()).h).toBeGreaterThan(was.h + 10)
+  expect((await span()).w).toBeGreaterThan(was.w + 10)
 })

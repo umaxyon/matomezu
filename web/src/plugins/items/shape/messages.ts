@@ -13,6 +13,7 @@ export const SHAPE_MESSAGES = defineMessages({
   Circle: { en: "Circle", ja: "円" },
   "Star shape": { en: "Star shape", ja: "星形" },
   "Number circle": { en: "Number circle", ja: "番号の丸" },
+  "Caption outside": { en: "Caption outside", ja: "字を外に出す" },
   "Caption size": { en: "Caption size", ja: "字の大きさ" },
   "Add shape": { en: "Add shape", ja: "形の追加" },
   "Edit shape": { en: "Edit shape", ja: "形の編集" },

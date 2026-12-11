@@ -2,7 +2,7 @@
 // 項目はキャプションと色（代表色の名前か #rrggbb。無ければテーマの絵の色）と、絵の大きさ（無ければ絵の決まった大きさ）。
 // 置いた w は字の入る最大の幅（無ければ 160px）で、描く大きさは絵と字から決まる（size.ts の figureLayout。枠は字と絵に合わせて狭まる）。
 // ツールボックスではシェイプパネルに並べる。置くときは絵ごとの追加のダイアログでキャプションと色を聞いてから置き、中身は base の 1 つの編集のダイアログで変える。
-// 線は絵とキャプションを合わせた四角のふちにつなぐ。作った形はケイパビリティ @matomezu/base:art を持ち、図面などはこれでシェイプを選ぶ。
+// 線は絵のふちにつなぐ（押し合いと避けは、絵とキャプションを合わせた枠で見る）。作った形はケイパビリティ @matomezu/base:art を持ち、図面などはこれでシェイプを選ぶ。
 // 色は base のシェイプのテーマキー（ART_TOKENS）を名指して（borrowedTokens）塗る
 import { z } from "zod"
 import { SHOWN_KINDS } from "../../../core/annotation"
@@ -56,7 +56,7 @@ export const ART_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({
 export const figureOf = (picture: Picture, props: Pick<ArtProps, "figure">) => props.figure ?? picture.size
 
 // 絵の大きさ size を、絵の一番小さい大きさより小さくせず、px に丸めた物
-const figureSized = (size: Size): Size => ({
+export const figureSized = (size: Size): Size => ({
   w: Math.max(ART_LOOK.minFigure, Math.round(size.w)),
   h: Math.max(ART_LOOK.minFigure, Math.round(size.h)),
 })

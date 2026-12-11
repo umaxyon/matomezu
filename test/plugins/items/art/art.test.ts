@@ -5,6 +5,7 @@ import { pagesOf } from "../../../../web/src/core/book"
 import type { PlacedShape } from "../../../../web/src/core/placed"
 import { shapesOf } from "../../../../web/src/core/placed"
 import type { Book } from "../../../../web/src/core/schema/book"
+import type { Rect } from "../../../../web/src/plugin-api"
 import { placedSize } from "../../../../web/src/plugins/base"
 import { ART_LOOK, figureLayout, minWrap } from "../../../../web/src/plugins/base/art/size"
 import { panelOf, toolboxOf } from "../../../../web/src/plugins/base/toolbox/toolbox"
@@ -112,7 +113,7 @@ test("絵の角をつかんで動かすと、絵の大きさが変わる（幅�
   const store = ready()
   place(store, PERSON.item.id, { caption: "客" })
   const before = at(store, "n1") as PlacedShape
-  const fig = PERSON.item.figureOf!(before as never).rect
+  const fig = (PERSON.item.figureOf!(before as never) as { rect: Rect }).rect
   const after = figureStretched(CORE_CATALOG, before, { x: "right", y: "top", figure: true }, { x: 10, y: -20 })
   expect(after.props).toMatchObject({ figure: { w: fig.w + 20, h: fig.h + 20 } })
   expect(after.y).toBe(before.y - 20)

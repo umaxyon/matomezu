@@ -9,6 +9,7 @@ import styles from "./ArtView.module.css"
 import { type ArtProps, artLayout } from "./art"
 import { paintVars } from "./paint"
 import type { Picture } from "./picture"
+import type { FigureLayout } from "./size"
 
 // 絵の SVG（ビューとアイコンが共に使う）
 // size は描く大きさ（無ければ絵の決まった大きさ。縦横の比を保たずに伸ばす）
@@ -39,19 +40,25 @@ export function artView(picture: Picture) {
     return (
       <div className={styles.art} style={paintVars(props.color) as CSSProperties} data-color={props.color}>
         <PictureSvg picture={picture} className={styles.picture} size={figure} />
-        {lines.length > 0 && (
-          <div className={styles.caption}>
-            {lines.map((line, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: 行はキャプションの順の並びで、並べ替えない
-              <div key={i}>
-                <RichText line={line} />
-              </div>
-            ))}
-          </div>
-        )}
+        <FigureCaption lines={lines} />
       </div>
     )
   }
+}
+
+// 絵のすぐ下のキャプション: figureLayout の折り返した行を真ん中に並べる（行が無ければ描かない）。ほかのプラグインの、字を外に出す形も使う
+export function FigureCaption({ lines }: { lines: FigureLayout["lines"] }) {
+  if (lines.length === 0) return null
+  return (
+    <div className={styles.caption}>
+      {lines.map((line, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: 行はキャプションの順の並びで、並べ替えない
+        <div key={i}>
+          <RichText line={line} />
+        </div>
+      ))}
+    </div>
+  )
 }
 
 // ツールボックスのアイコン: 絵を 24×24 の中に縮めて描く

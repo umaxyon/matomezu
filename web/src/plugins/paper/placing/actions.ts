@@ -21,8 +21,10 @@ import {
   CANNOT_PLACE,
   CANNOT_RESIZE,
   declined,
+  figureResizable,
   figureResized,
   itemPropsArgsShape,
+  NO_FIGURE,
   NO_SHAPE_DEF,
   NO_SIZE,
   NO_TRUNCATED_FIX,
@@ -34,6 +36,7 @@ import {
   removeItems,
   replaceAnywhere,
   shapeDefOf,
+  shapeFigureOf,
   shapePropsArgsShape,
   shapeThemeFits,
   sizedTo,
@@ -424,10 +427,10 @@ function figureArgs(
   args: { item: string; figureW?: number | undefined; figureH?: number | undefined },
 ): PlacedShape | Declined {
   if (args.figureW === undefined && args.figureH === undefined) return now
-  const def = shapeDefOf(catalog, now.item)
-  if (def === NO_SHAPE_DEF || !def.figureOf || !def.resizedFigure)
+  const figure = shapeFigureOf(catalog, now)
+  if (figure === NO_FIGURE || !figureResizable(catalog, now))
     return declined(`${now.item} has no picture whose size can change: give w and h`)
-  const fig = def.figureOf(now).rect
+  const fig = figure.rect
   const next = figureResized(catalog, now, { w: args.figureW ?? fig.w, h: args.figureH ?? fig.h })
   return next === CANNOT_RESIZE ? declined(`${now.item} has no picture whose size can change: give w and h`) : next
 }

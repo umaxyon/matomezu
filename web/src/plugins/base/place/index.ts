@@ -59,7 +59,9 @@ export { endOwners, passes, segmentThroughRect } from "./passes"
 export type { Figure, FigureArea, PortArea, Ports, Stretch } from "./placed"
 export {
   allRectsOf,
+  figureResizable,
   NEST_PADDING,
+  NO_FIGURE,
   NO_SHAPE_DEF,
   NO_SIZE,
   PLACE_OFFSET,

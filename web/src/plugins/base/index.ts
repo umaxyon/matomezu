@@ -458,7 +458,19 @@ export {
   type SheetOrReceipt,
   sheetTakesAnswers,
 } from "./answer-sheet"
-export { type ArtProps, defineArt, type Picture, type PictureElement, type PicturePart } from "./art"
+export {
+  ART_LOOK,
+  type ArtProps,
+  defineArt,
+  type FigureLayout,
+  FigureSizeSchema,
+  figureLayout,
+  figureSized,
+  minWrap,
+  type Picture,
+  type PictureElement,
+  type PicturePart,
+} from "./art"
 export { ASSET_ID, ASSET_MIME_TYPES, type PageFromFile, type PutAsset } from "./assets"
 export {
   DIAGRAM_THEME_TYPE,
@@ -666,6 +678,7 @@ export {
   endOwners,
   evenGap,
   extentOf,
+  figureResizable,
   figureResized,
   figureStretchedBy,
   followConnectors,
@@ -688,6 +701,7 @@ export {
   NEST_PADDING,
   NO_AI_PLACED,
   NO_EXTENT,
+  NO_FIGURE,
   NO_FRAME,
   NO_GROW,
   NO_SHAPE_DEF,

@@ -26,6 +26,7 @@ import {
   CANNOT_RESIZE,
   type Edges,
   hasOpenedPage,
+  NO_FIGURE,
   PLACE_OFFSET,
   refusalMessage,
   shapeDialogsOf,
@@ -314,11 +315,11 @@ export const PAPER_RESIZE = kit.defineCommand({
     // 絵の角は、絵の大きさを変える（枠の真ん中と、上か絵の下の辺を保つ）
     if (args.edges.figure) {
       const next = figureStretched(ctx.catalog, placed, args.edges, toPaperDelta(ctx.stage, args.by))
-      const fig = shapeFigureOf(ctx.catalog, next)?.rect
-      if (next !== placed && fig)
+      const fig = shapeFigureOf(ctx.catalog, next)
+      if (next !== placed && fig !== NO_FIGURE)
         a.perform(
           ITEM_RESIZE.id,
-          { item: placed.id, figureW: fig.w, figureH: fig.h, x: next.x, y: next.y },
+          { item: placed.id, figureW: fig.rect.w, figureH: fig.rect.h, x: next.x, y: next.y },
           { page: page.id },
         )
       return
