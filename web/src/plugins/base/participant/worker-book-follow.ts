@@ -31,16 +31,6 @@ declare module "../../../core/catalog" {
   }
 }
 
-// 変わり change のレコードのワーカーブックを、完全に消す（レコードが消えたとき）
-const purgedOn = (change: FollowedChange) =>
-  change.after === REMOVED
-    ? {
-        backyard: [
-          { backyard: TICKETS_HISTORY.id, key: { subject: change.subject, id: change.id }, does: "purge" as const },
-        ],
-      }
-    : {}
-
 // ワークルームの作業を答える種類が workroomWorkSubjects に書いた種類が、どれも機能台帳に在って workClosed と workRecordName を持つか
 // （無ければ片付かないワーカーブックか、名前の無いワーカーブックができる）
 export const WORK_SUBJECTS_CHECK: CatalogCheckDef = catalog =>
@@ -55,13 +45,13 @@ export const WORK_SUBJECTS_CHECK: CatalogCheckDef = catalog =>
 
 // ワークルームを作ったら（ワークルーム自身のブックが無いワークルームが変わったときも）、そのワークルーム自身のブックを、
 // タイプが名乗ったページ（workroomPages）を入れて作る（名乗ったタイプが無ければ作らない。在れば変えない）。
-// ワークルームが消えたら、そのブックを完全に消す（チケットのブックは残る）。名前が変わったら、そのブックの名前を直す
+// 名前が変わったら、そのブックの名前を直す（ワークルームが消えたら、そのブックは core が完全に消す。チケットのブックは残る）
 export const FOLLOW_WORKROOM_BOOK: FollowStepDef<typeof WORKROOM.id> = {
   watches: WORKROOM.id,
   writes: [],
   backyards: [TICKETS_HISTORY.id],
   follow: (change, ctx) => {
-    if (change.after === REMOVED) return purgedOn(change as FollowedChange)
+    if (change.after === REMOVED) return {}
     const key = { subject: WORKROOM.id, id: change.id }
     const backyard: BackyardFollow[] = []
     const book = withWorkroomPages({ id: ctx.newId(), title: change.after.name, lineup: [] }, ctx)
@@ -136,7 +126,7 @@ export function workEnded(
   )
 }
 
-// 作業のレコード（workClosed を持つ種類）が消えたらそのブックを完全に消し、作業が終わったらそのブックのページとブックそれ自身のアノテーションを消す
+// 作業のレコード（workClosed を持つ種類）の作業が終わったら、そのブックのページとブックそれ自身のアノテーションを消す（消えたら、そのブックは core が完全に消す）
 export const FOLLOW_WORK_ENDED: FollowStepDef = {
   watches: { having: "workClosed" },
   writes: [],
@@ -148,7 +138,7 @@ export const FOLLOW_WORK_ENDED: FollowStepDef = {
           (subject): AnyRecordRead => ({ subject, where: [] }),
         ) as readonly RecordRead[]),
   follow: (change, ctx) => {
-    if (change.after === REMOVED) return purgedOn(change)
+    if (change.after === REMOVED) return {}
     const kinds = ctx.catalog.subjects.get(change.subject)?.workClosedReads ?? []
     const read = readerOf(ctx.catalog, sourceOf(ctx.records), kinds)
     const ended = workEnded(ctx.catalog, read, change.subject, change.before, change.after)

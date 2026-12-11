@@ -353,3 +353,15 @@ test("本文に足すとき notify で名指したワークルームの AI に�
   expect(accepted({ bodyAppend: "a", notify: [swallow, { workroom: "つばめ", host: "LC" }] })).toBe(true)
   expect(user("ticket-update", { bodyAppend: "a", notify: [other] }, { record: ticket }).ok).toBe(false)
 })
+
+test("チケットを消すと、同じ書き込みでそのチケットの履歴の行も消える（ほかのチケットの行は残る）", () => {
+  const { user, table, project, ticket } = ready()
+  const other = (
+    user(A("ticket-add"), { project, name: "u", lane: "unsorted" }) as Done & { result: { ticket: string } }
+  ).result.ticket
+  expect(user(A(LOG), { ticket }).ok).toBe(true)
+  expect(table(HISTORY.id).some(r => r.ticket === ticket)).toBe(true)
+  expect(user(A("ticket-remove"), {}, { record: ticket }).ok).toBe(true)
+  expect(table(HISTORY.id).some(r => r.ticket === ticket)).toBe(false)
+  expect(table(HISTORY.id).some(r => r.ticket === other)).toBe(true)
+})

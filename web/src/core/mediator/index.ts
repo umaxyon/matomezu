@@ -15,6 +15,7 @@
 // - 断った訳を見せる: refusalOf（常駐が AI に返す断り）
 // - 台帳アセンブルで確かめる: assemble.ts
 export { makesBookIn } from "./backyard"
+export { backyardRemovals } from "./bound-backyard"
 export { boundRemovals } from "./bound-entry"
 export { boundRecordChanges, entryGoneChanges } from "./bound-records"
 export {
