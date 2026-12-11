@@ -10,7 +10,7 @@ import { examplesOf } from "./examples"
 
 export const EXAMPLE_COPY_OPEN = kit.defineScreenCommand({
   id: "example-copy-open",
-  title: "Copy to documents",
+  title: "Copy to library",
   performs: [EXAMPLE_COPY.id],
   // 押せるかは、写す作例で問う（認可ステップは、作例のタイプのページを作ってよいかを答える）
   performsWith: (_ctx, args: { example: string } | undefined) =>

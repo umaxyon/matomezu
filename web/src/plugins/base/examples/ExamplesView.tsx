@@ -1,6 +1,6 @@
 // サンプルのフォルダを書庫の画面で開いたときに、中身の代わりに出す物: 作例を、ページのタイプを見出しにして、サムネイル・名前・いつ使うかで並べる。
 // 書庫のツリー・書庫の検索でタイプの行を選べば、そのタイプだけに絞る。作例の行を選ぶかサムネイルを押せば、その作例を大きく、見るだけに出し、
-// 「ドキュメントに写す」（example-copy-open）を置く。いつ使うかの横の「？」のボタンは、作例が AI の参考の図だと知らせる。
+// 「書庫に写す」（example-copy-open）を置く。いつ使うかの横の「？」のボタンは、作例が AI の参考の図だと知らせる。
 // 作例は書庫に無いページなので、ストアを引かずに描く（GivenPageScope。形が描くのに使うほかの作例も、作例のページとして読む）。サムネイルの絵は、一覧の見える所の NEAR_PX の内に入ってから描く
 import { memo, type RefObject, useEffect, useMemo, useRef, useState } from "react"
 import { NO_PAGE } from "../../../core/book"
@@ -100,7 +100,7 @@ const Thumb = memo(function Thumb({
   )
 })
 
-// 作例を大きく、見るだけに出す: 名前とタイプと「ドキュメントに写す」、ページ、いつ使うか
+// 作例を大きく、見るだけに出す: 名前とタイプと「書庫に写す」、ページ、いつ使うか
 function ExampleLook({ example, lang }: { example: Example; lang: Lang }) {
   const t = useMessages(kit)
   const catalog = useCatalog().core
@@ -121,7 +121,7 @@ function ExampleLook({ example, lang }: { example: Example; lang: Lang }) {
             disabled={!copy.enabled}
             onClick={() => copy.run({ example: example.def.id })}
           >
-            {t("Copy to documents")}
+            {t("Copy to library")}
           </button>
         )}
       </div>
