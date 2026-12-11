@@ -683,6 +683,7 @@ export type {
   GrowFrom,
   PartRect,
   PortArea,
+  PortPart,
   Ports,
   SlideScale,
   Stretch,

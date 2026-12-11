@@ -5,6 +5,7 @@ import { EMOJI_PLUGIN } from "./emoji"
 import { FAVORITES_PLUGIN } from "./favorites"
 import { ART_PLUGIN } from "./items/art"
 import { BOX_PLUGIN } from "./items/box"
+import { CLASS_ER_PLUGIN } from "./items/class-er"
 import { LINE_PLUGIN } from "./items/line"
 import { LIST_PLUGIN } from "./items/list"
 import { SCRAP_BOX_PLUGIN } from "./items/scrap"
@@ -35,6 +36,7 @@ export const BUILTIN = [
   BOX_PLUGIN,
   LIST_PLUGIN,
   LINE_PLUGIN,
+  CLASS_ER_PLUGIN,
   SHAPE_PLUGIN,
   ART_PLUGIN,
   SCRAP_BOX_PLUGIN,

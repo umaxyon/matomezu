@@ -6,6 +6,7 @@ import { LINE_CONNECT, LINE_RECONNECT, LINE_UPDATE } from "./actions"
 import { drawnLineProps, loopEndsNear, nearestEnd } from "./connect"
 import { kit } from "./kit"
 import { elbowAt, LINE_EDIT_DIALOG } from "./line"
+import { dropPart, partKey } from "./part-ends"
 import { areaOn, dropOn, endOnProps, linesOf } from "./placed"
 import type { Side } from "./route-shape"
 
@@ -59,12 +60,16 @@ export const LINE_RECONNECT_DROP = kit.defineCommand({
     const to = areaOn(rects, args.item, on)
     const other = args.end === "from" ? line.to : line.from
     if (!to) return
+    // 接点パートを持つ形では、離した所の中身につなぐ
+    const part = dropPart(rects, args.item, drop)
     const props =
-      args.item === other
-        ? (loopEndsNear(page, rects, elbowAt(ctx.catalog, page), args.item, drop, line.id) ?? undefined)
-        : args.end === "from"
-          ? { exitAt: nearestEnd(to, drop), ...endOnProps(on, undefined) }
-          : { enterAt: nearestEnd(to, drop), ...endOnProps(undefined, on) }
+      part !== undefined
+        ? { [partKey(args.end === "from" ? "exit" : "enter")]: part }
+        : args.item === other
+          ? (loopEndsNear(page, rects, elbowAt(ctx.catalog, page), args.item, drop, line.id) ?? undefined)
+          : args.end === "from"
+            ? { exitAt: nearestEnd(to, drop), ...endOnProps(on, undefined) }
+            : { enterAt: nearestEnd(to, drop), ...endOnProps(undefined, on) }
     a.perform(
       LINE_RECONNECT.id,
       { line: line.id, end: args.end, item: args.item, ...(props ? { props } : {}) },

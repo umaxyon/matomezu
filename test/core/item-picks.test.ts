@@ -57,6 +57,8 @@ test("図面は印でシェイプを選び、組み上がった並びは、印�
     "@matomezu/shape:shape-trapezoid-reversed",
     "@matomezu/shape:shape-hexagon",
     "@matomezu/shape:shape-circle",
+    "@matomezu/class-er:shape-class",
+    "@matomezu/class-er:shape-table",
     ...ART_IDS,
     "@matomezu/scrap:shape-scrap-box",
     "@matomezu/line:connector-line",
