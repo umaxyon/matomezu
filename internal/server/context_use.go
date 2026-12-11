@@ -21,18 +21,12 @@ import (
 	"time"
 )
 
-// contextUse は、会話のセッション 1 つの今のコンテキストの量（used）と AI の側の物差し（aiScale）。どちらもトークン
-type contextUse struct {
-	Used    int64 `json:"used"`
-	AIScale int64 `json:"aiScale"`
-}
-
 // noContextUse は、量か物差しが分からない（知らされていない・読めないと知らされた）ときの値
-var noContextUse = contextUse{}
+var noContextUse = aiwire.ContextUse{}
 
 // heardContext は、誰にも結ばれていないセッションについて、フックが知らせたコンテキストの量と、知らせた時点
 type heardContext struct {
-	use contextUse
+	use aiwire.ContextUse
 	at  time.Time
 }
 
@@ -45,7 +39,7 @@ const (
 
 // contextOfLocked は、セッション sessionID の今のコンテキストの量（誰にも結ばれていないうちに覚えた物か、結ばれた参加者の記録の物。
 // 分からなければ noContextUse。h.mu を持って呼ぶ）
-func (h *Hub) contextOfLocked(sessionID string) contextUse {
+func (h *Hub) contextOfLocked(sessionID string) aiwire.ContextUse {
 	if sessionID == "" {
 		return noContextUse
 	}
@@ -82,7 +76,7 @@ func (h *Hub) calledByToolLocked(records []participantRecord, id string, now tim
 // HeardContextUse は、セッション sessionID の今のコンテキストの量が use（分からなければ noContextUse）だと、時点 now にフックが知らせたことを受ける。
 // そのセッションが結ばれた参加者の記録を書き換え（値が変わったときだけ窓に知らせて置き場所に書く）、誰にも結ばれていなければ覚えておく。
 // sessionID が空なら何もしない
-func (h *Hub) HeardContextUse(sessionID string, p aiProgram, use contextUse, now time.Time) error {
+func (h *Hub) HeardContextUse(sessionID string, p aiProgram, use aiwire.ContextUse, now time.Time) error {
 	return h.heardHook(sessionID, p, func(records []participantRecord, ids []string) bool {
 		changed := false
 		for _, id := range ids {
@@ -146,7 +140,7 @@ func (h *Hub) heardHook(sessionID string, p aiProgram, apply func(records []part
 
 // rememberContext は、誰にも結ばれていないセッション sessionID のコンテキストの量を覚える（noContextUse なら忘れる）。
 // 古くなったものを捨て、上限を超えたら知らせた時点の古いものから捨てる（h.mu を持って呼ぶ）
-func (h *Hub) rememberContext(sessionID string, use contextUse, now time.Time) {
+func (h *Hub) rememberContext(sessionID string, use aiwire.ContextUse, now time.Time) {
 	if use == noContextUse {
 		h.heardContexts.forget(sessionID)
 		return
@@ -156,12 +150,12 @@ func (h *Hub) rememberContext(sessionID string, use contextUse, now time.Time) {
 }
 
 // readContextUse は、POST /api/ai/context-use の contextUse を読む（"unknown" か、量か物差しが正でない物は noContextUse。形に合わなければ ok が偽）
-func readContextUse(raw json.RawMessage) (contextUse, bool) {
+func readContextUse(raw json.RawMessage) (aiwire.ContextUse, bool) {
 	var word string
 	if json.Unmarshal(raw, &word) == nil {
 		return noContextUse, word == aiwire.ContextUnknown
 	}
-	var use contextUse
+	var use aiwire.ContextUse
 	if json.Unmarshal(raw, &use) != nil {
 		return noContextUse, false
 	}
@@ -197,7 +191,7 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 		ContextUse json.RawMessage `json:"contextUse"`
 		Tool       string          `json:"tool"`   // ツールを使い終えた・許可を求めたフックの、ツールの鍵（許可を求めたツールと使い終えたツールを突き合わせる）
 		Event      string          `json:"event"`  // ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めたフックの知らせ（aiwire.EventToolUsed など）
-		Branch     *turnBranch     `json:"branch"` // ターンが終わったフックが読んだ、AI のプログラムが動くディレクトリの git のブランチ（読めなければ無い）
+		Branch     *aiwire.TurnBranch     `json:"branch"` // ターンが終わったフックが読んだ、AI のプログラムが動くディレクトリの git のブランチ（読めなければ無い）
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -210,7 +204,7 @@ func (o Options) aiContextUse(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "event is not one of \"tool-used\", \"turn-ended\" and \"permission-asked\"", http.StatusBadRequest)
 		return
 	}
-	var use contextUse
+	var use aiwire.ContextUse
 	if len(req.ContextUse) > 0 {
 		var ok bool
 		if use, ok = readContextUse(req.ContextUse); !ok {

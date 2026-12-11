@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"io"
 	"net/http"
 	"net/url"
@@ -13,42 +14,27 @@ type annotationsCmd struct {
 	Session string `help:"The id of the conversation's session: the annotations of the worker book of the AI joined from it are printed too."`
 }
 
-// awaitingItem は、常駐の api/ai/awaiting が返す、AI の応えを待つアノテーション 1 つ（brief は種類の aiBrief の 1 行。無ければ空）
-type awaitingItem struct {
-	Entry      awaitingEntry   `json:"entry"`
-	Record     awaitingEntry   `json:"record"`
-	Title      string          `json:"title"`
-	Annotation json.RawMessage `json:"annotation"`
-	Brief      string          `json:"brief"`
-}
-
-// awaitingEntry は、待つアノテーションの付いたステージエントリ（entry。Kind は book か、ブックの外のページの page・バインダの binder）か、レコード（record。Kind はレコードの種類）。
-// 付いた所でない方は、空
-type awaitingEntry struct {
-	Kind string `json:"kind"`
-	ID   string `json:"id"`
-}
-
 // writeAwaiting は、待つアノテーションを、ステージエントリ（ブックか、ブックの外のページ・バインダ）ごとの見出しと、その下に 1 件 1 行（ページ・種類の id・アノテーションの id・1 行）で書く。
 // 中身の全文は書かない（AI が read_page で読む）。待つ物が無ければ何も書かない
-func writeAwaiting(out io.Writer, awaiting []awaitingItem) {
+func writeAwaiting(out io.Writer, awaiting []aiwire.AwaitingItem) {
 	if len(awaiting) == 0 {
 		return
 	}
 	fmt.Fprintf(out, "matomezu: %d annotation(s), such as the user's notes and marks, wait for your answer. "+
 		"Answer each as its kind says (see actions), with on.page set to the page of its line (for one on a record, on.record and on.subject set to that record; for one on a book or binder itself, on.book set to it). "+
 		"A line is only what tells them apart: read_page (read_records for a record) shows what it stands on and the whole text of one that ends with … and its length.\n", len(awaiting))
-	type at struct{ entry, record awaitingEntry }
+	type at struct{ entry, record aiwire.Entry }
 	last := at{}
 	for _, a := range awaiting {
-		if here := (at{a.Entry, a.Record}); here != last {
+		entry, record := entryOf(a.Entry), entryOf(a.Record)
+		if here := (at{entry, record}); here != last {
 			switch {
-			case a.Record.ID != "":
-				fmt.Fprintf(out, "- record of %s %q (%s)\n", a.Record.Kind, a.Title, a.Record.ID)
-			case a.Entry.Kind == "page" || a.Entry.Kind == "binder":
-				fmt.Fprintf(out, "- %s %q (%s), not in a book\n", a.Entry.Kind, a.Title, a.Entry.ID)
+			case record.ID != "":
+				fmt.Fprintf(out, "- record of %s %q (%s)\n", record.Kind, a.Title, record.ID)
+			case entry.Kind == "page" || entry.Kind == "binder":
+				fmt.Fprintf(out, "- %s %q (%s), not in a book\n", entry.Kind, a.Title, entry.ID)
 			default:
-				fmt.Fprintf(out, "- book %q (%s)\n", a.Title, a.Entry.ID)
+				fmt.Fprintf(out, "- book %q (%s)\n", a.Title, entry.ID)
 			}
 			last = here
 		}
@@ -62,10 +48,10 @@ func writeAwaiting(out io.Writer, awaiting []awaitingItem) {
 		page := "no page"
 		if head.Page != nil {
 			page = "page " + *head.Page
-		} else if a.Record.ID != "" {
+		} else if record.ID != "" {
 			page = "on the record"
 		} else if head.Book != "" {
-			page = "on the " + a.Entry.Kind + " itself"
+			page = "on the " + entry.Kind + " itself"
 		}
 		line := fmt.Sprintf("  - %s, %s %s", page, head.Annotation, head.ID)
 		if a.Brief != "" {
@@ -73,6 +59,14 @@ func writeAwaiting(out io.Writer, awaiting []awaitingItem) {
 		}
 		fmt.Fprintln(out, line)
 	}
+}
+
+// entryOf は、待つ物の付いた所 e（無ければ空）
+func entryOf(e *aiwire.Entry) aiwire.Entry {
+	if e == nil {
+		return aiwire.Entry{}
+	}
+	return *e
 }
 
 // Run は、AI の応えを待つアノテーションと、見られる前に利用者が戻した AI の変更を、AI に読ませる短い文で書き出す（AI のフックが、ターンの始まりに添える）。
@@ -101,17 +95,7 @@ func writeAnnotations(out io.Writer, session string) {
 	if err != nil {
 		return
 	}
-	var got struct {
-		Awaiting []awaitingItem `json:"awaiting"`
-		Undone   []undoneTicket `json:"undone"`
-		Failed   []struct {
-			Book    string   `json:"book"`
-			Title   string   `json:"title"`
-			Key     string   `json:"key"`
-			Changed []string `json:"changed"`
-		} `json:"failed"`
-		Removed []removedTicket `json:"removed"`
-	}
+	var got aiwire.Awaiting
 	if json.Unmarshal(body, &got) != nil {
 		return
 	}
@@ -127,16 +111,8 @@ func writeAnnotations(out io.Writer, session string) {
 	writeRemoved(out, got.Removed)
 }
 
-// undoneTicket は、見られる前に消えた AI の変更の、ステージエントリ 1 つの分（at は変えた時点、lost は消えた所と AI の値）
-type undoneTicket struct {
-	Entry string          `json:"entry"`
-	Title string          `json:"title"`
-	At    string          `json:"at"`
-	Lost  json.RawMessage `json:"lost"`
-}
-
 // writeUndone は、見られる前に利用者が戻した AI の変更を、AI 向けの文にして w に書く（無ければ何も書かない）
-func writeUndone(w io.Writer, undone []undoneTicket) {
+func writeUndone(w io.Writer, undone []aiwire.UndoneTicket) {
 	if len(undone) == 0 {
 		return
 	}
@@ -148,21 +124,13 @@ func writeUndone(w io.Writer, undone []undoneTicket) {
 	}
 }
 
-// removedTicket は、郵便が消えたと記した AI 編集チケット 1 つ（cause は上限で消えた limit か、利用者が消した user）
-type removedTicket struct {
-	Book  string `json:"book"`
-	Title string `json:"title"`
-	Key   string `json:"key"`
-	Cause string `json:"cause"`
-}
-
 // writeRemoved は、反映される前に消えた変更提案を、消えたわけごとに AI 向けの文にして w に書く（無ければ何も書かない）
-func writeRemoved(w io.Writer, removed []removedTicket) {
+func writeRemoved(w io.Writer, removed []aiwire.RemovedTicket) {
 	for _, c := range []struct{ cause, text string }{
 		{"limit", "were removed by the mailbox limit before the user applied them, so nothing was changed. Send them again if they are still needed."},
 		{"user", "were removed by the user without applying them, so nothing was changed. Do not send them again unless the user asks."},
 	} {
-		var list []removedTicket
+		var list []aiwire.RemovedTicket
 		for _, r := range removed {
 			if r.Cause == c.cause {
 				list = append(list, r)

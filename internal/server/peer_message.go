@@ -30,7 +30,6 @@ import (
 
 const (
 	envelopeBodyMax = 64 << 10 // 届く封筒の本文の上限（バイト）
-	messageTextMax  = 4000     // 本文の上限（字。send_message の maxLength と同じ）
 	workroomNameMax = 20       // ワークルームの名前の上限（字。base の WORKROOM_NAME_MAX と同じ。送る前と、届く封筒で確かめる）
 )
 
@@ -230,8 +229,8 @@ func fitsBody(env Envelope) bool {
 	return env.Text != "" && fitsMessageText(env.Text)
 }
 
-// fitsMessageText は、ほかのホストへ運ぶワークルーム宛ての文 text が、本文の上限（messageTextMax）までか
-func fitsMessageText(text string) bool { return utf8.RuneCountInString(text) <= messageTextMax }
+// fitsMessageText は、ほかのホストへ運ぶワークルーム宛ての文 text が、本文の上限（aiwire.MessageTextMax）までか
+func fitsMessageText(text string) bool { return utf8.RuneCountInString(text) <= aiwire.MessageTextMax }
 
 // fitsSender は、封筒の送り手が形に合うか: AI（ai）ならそのワークルームの名前があり、利用者（user。matomezu ペイロードだけ）なら無い
 func fitsSender(env Envelope) bool {

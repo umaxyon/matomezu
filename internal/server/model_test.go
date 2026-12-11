@@ -229,7 +229,7 @@ func TestHostRebindsANewSession(t *testing.T) {
 	}
 
 	out, _ := call(t, "POST", s.URL+"/api/ai/talked", `{"sessionId":"S6","host":"100"}`, nil)
-	var r SessionTalk
+	var r aiwire.SessionTalk
 	_ = json.Unmarshal([]byte(out), &r)
 	if n := noteOf(hub, id); n.SessionID != "S6" || r.Unbound || len(r.Welcomes) != 0 {
 		t.Fatalf("by talked: %+v, %s", n, out)
