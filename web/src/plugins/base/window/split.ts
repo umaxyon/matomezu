@@ -72,8 +72,6 @@ export function shownSplit(
 export const SPLIT_ROWS = kit.defineScreenArrangement({
   id: "split-rows",
   title: "Split into rows",
-  aiDescription:
-    "Shows the screens split into rows, from the top, while the current screen is one of them; otherwise only the current screen. While one of the rows is widened, only the current screen is shown and the rows are kept to restore.",
   value: { schema: SPLIT_VALUE, initial: NO_SPLIT },
   shown: splitShown,
   maxScreens: SCREENS_KEPT,
