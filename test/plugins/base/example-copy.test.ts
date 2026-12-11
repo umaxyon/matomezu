@@ -1,5 +1,5 @@
 // 作例を写す（base の examples/example-copy.ts）: 作例を利用者の言語で組んだページを、中の id を振り直して、日付フォルダの末尾にブックの外のページとして置く。
-// 名前は作例の名前（重なれば番号を付ける）。無い作例は断る。描くのに使う作例（グラフの表）も、そのタイプのシステムフォルダの「サンプル」へ写し、写しを指す
+// 名前は作例の名前（重なれば番号を付ける）。無い作例は断る。描くのに使う作例（グラフの表）も、そのタイプのシステムフォルダの写したサンプルのフォルダへ写し、写しを指す
 import { expect, test } from "bun:test"
 import { USER } from "../../../web/src/core/actor"
 import { HOME_ID, type Library } from "../../../web/src/core/folders"
@@ -106,7 +106,7 @@ function withDatasets(): Library {
 type Chart = { item: string; props: { dataset: string; x?: string; series: { column: string }[] } }
 type Table = { columns: { id: string }[] }
 
-test("グラフのある作例を写すと、表の作例もデータセットのフォルダの「サンプル」へ写り、写したグラフは写した表とその列を指す。2 度目は同じ「サンプル」に置く", () => {
+test("グラフのある作例を写すと、表の作例もデータセットの写したサンプルのフォルダへ写り、写したグラフは写した表とその列を指す。2 度目は同じフォルダに置く", () => {
   const first = act(withDatasets(), COPY, { example: "@matomezu/drawing:compare-options" }, ctx())
   expect(first).toMatchObject({ ok: true })
   const [set] = first.result!.drawsFrom!
