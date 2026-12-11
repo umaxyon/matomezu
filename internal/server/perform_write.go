@@ -31,16 +31,16 @@ type writePlan struct {
 	removed []string        // 置いてあって消すブック
 	tickets *[]AIEditTicket // 書き換えた AI 編集チケットの並びの全部（変えなければ nil）
 	records []recordPut     // 変えたレコードの全部
-	quiet   bool            // 窓に知らせず、触れた時刻も残さない（テストの用意で世界を置き直すとき）
+	quiet   bool            // 窓に知らせず、触れた時刻も残さない（テストの用意で状態を置き直すとき）
 	// untouched なら、窓に知らせても、触れた時刻は残さない（常駐が読めない物を移す・戻すとき。利用者がブックに触れたのでない）
 	untouched bool
 }
 
 // planWrites は out の変えた物を、置き場所に書く形（batch）と、当てる物にする。何も変えない（h.mu を持って呼ぶ）。
 // out に同じページ・フォルダ・レコードが 2 つあれば error（版は置いてある版から決めるので、書く前に止める。repeatedChanges）。
-// 新しく足すページ・フォルダの id が、世界にもう在れば nil を返す（エンジンが受けたのは要るブックだけなので、ほかのブックと重なっていないかは、ここで確かめる。
-// ページもフォルダも id は世界の中で重ならず、エントリはちょうど 1 つのフォルダに入る）。
-// workroom は、開く AI 編集チケットに持たせる、行った者のワークルーム（openerWorkroom）
+// 新しく足すページ・フォルダの id が、状態にもう在れば nil を返す（エンジンが受けたのは要るブックだけなので、ほかのブックと重なっていないかは、ここで確かめる。
+// ページもフォルダも id は状態の中で重ならず、エントリはちょうど 1 つのフォルダに入る）。
+// workroom は、開く AI 編集チケットに持たせる、アクターのワークルーム（openerWorkroom）
 func (h *Hub) planWrites(out engine.Output, by, act, at, workroom string) (*writePlan, error) {
 	if err := repeatedChanges(out); err != nil {
 		return nil, err
@@ -139,11 +139,11 @@ func (h *Hub) planWrites(out engine.Output, by, act, at, workroom string) (*writ
 	for page, body := range out.Annotations {
 		plan.batch.Annotations = append(plan.batch.Annotations, storage.PageBody{Page: page, Body: body})
 	}
-	for _, c := range out.RecordNotes {
-		plan.batch.RecordNotes = append(plan.batch.RecordNotes, storage.RecordBody{Subject: c.Subject, Record: c.ID, Body: c.Annotations})
+	for _, c := range out.RecordAnnotations {
+		plan.batch.RecordAnnotations = append(plan.batch.RecordAnnotations, storage.RecordBody{Subject: c.Subject, Record: c.ID, Body: c.Annotations})
 	}
-	for _, id := range slices.Sorted(maps.Keys(out.BookNotes)) {
-		plan.batch.BookNotes = append(plan.batch.BookNotes, storage.PageBody{Page: id, Body: out.BookNotes[id]})
+	for _, id := range slices.Sorted(maps.Keys(out.BookAnnotations)) {
+		plan.batch.BookAnnotations = append(plan.batch.BookAnnotations, storage.PageBody{Page: id, Body: out.BookAnnotations[id]})
 	}
 	// AI 編集チケットの変え方は順に当てる（同じブックの物は前の結果に重ねる。Key は、変え方を返したアクションの対象の種類の中で見分ける）。消えたブックを指す物は飛ばす
 	for _, c := range out.AIEditTickets {
@@ -273,11 +273,11 @@ func (h *Hub) applyWrites(plan *writePlan, out engine.Output, p Perform, by, act
 	for page, body := range out.Annotations {
 		annotations[page] = h.holdAnnotations(page, body)
 	}
-	for _, c := range out.RecordNotes {
-		h.holdRecordNotes(storage.RecordKey{Subject: c.Subject, Record: c.ID}, c.Annotations)
+	for _, c := range out.RecordAnnotations {
+		h.holdRecordAnnotations(storage.RecordKey{Subject: c.Subject, Record: c.ID}, c.Annotations)
 	}
-	for id, body := range out.BookNotes {
-		h.holdBookNotes(id, body)
+	for id, body := range out.BookAnnotations {
+		h.holdBookAnnotations(id, body)
 	}
 	// 知らせに添える読めないブックが、この書き込みを確かめた後の物になるよう、完全に消したブックを忘れ、確かめてから知らせる
 	for _, id := range plan.removed {
@@ -288,7 +288,7 @@ func (h *Hub) applyWrites(plan *writePlan, out engine.Output, p Perform, by, act
 			h.checkBook(id)
 		}
 	}
-	if !plan.quiet && (len(pages) > 0 || len(folders) > 0 || len(out.Settings) > 0 || len(records) > 0 || len(out.Counters) > 0 || len(annotations) > 0 || len(out.RecordNotes) > 0 || len(out.BookNotes) > 0) {
+	if !plan.quiet && (len(pages) > 0 || len(folders) > 0 || len(out.Settings) > 0 || len(records) > 0 || len(out.Counters) > 0 || len(annotations) > 0 || len(out.RecordAnnotations) > 0 || len(out.BookAnnotations) > 0) {
 		h.broadcastChanged(h.changedEvent(pages, folders, records, annotations, out, p, by, act))
 	}
 	for _, id := range out.Books {
@@ -345,13 +345,13 @@ func (h *Hub) changedEvent(pages, folders, records []map[string]any, annotations
 	if len(out.Counters) > 0 {
 		event["counters"] = out.Counters
 	}
-	// レコードのアノテーション（ビジターの窓には、見せる種類のレコードの見せる種類の物: visitorRecordNotes）
-	if len(out.RecordNotes) > 0 {
-		event["recordAnnotations"] = out.RecordNotes
+	// レコードのアノテーション（ビジターの窓には、見せる種類のレコードの見せる種類の物: visitorRecordAnnotations）
+	if len(out.RecordAnnotations) > 0 {
+		event["recordAnnotations"] = out.RecordAnnotations
 	}
 	// ブックのアノテーション（ビジターの窓には、見せるブックの見せる種類の物: visitorAnnotations）
-	if len(out.BookNotes) > 0 {
-		event["bookAnnotations"] = out.BookNotes
+	if len(out.BookAnnotations) > 0 {
+		event["bookAnnotations"] = out.BookAnnotations
 	}
 	return event
 }

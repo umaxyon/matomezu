@@ -25,13 +25,13 @@ import { G, world } from "./world"
 const TERM = TERM_TOOL.id
 const TICKET = "@matomezu/taskboard:ticket"
 
-// 世界 x の、ブック book を開いたステージで用語の道具を使えるか（book が無ければ何も開いていない）
+// 状態 x の、ブック book を開いたステージで用語の道具を使えるか（book が無ければ何も開いていない）
 const onStage = (x: ReturnType<typeof world>, book?: string, w: World = x.now()) => {
   const meta = book === undefined ? undefined : bookMetaOf(w, book)
   return toolUsable(CORE_CATALOG, TERM, meta ? { book: meta } : null, NO_PAGE, w, sourceOf(w.records), USER)
 }
 
-// 世界 x の、スクリーンの定義 def を値 props で開いたときに用語の道具を使えるか
+// 状態 x の、スクリーンの定義 def を値 props で開いたときに用語の道具を使えるか
 const onScreen = (x: ReturnType<typeof world>, def: string, props: unknown) => {
   const w = x.now()
   const tools = screenToolsOf(CORE_CATALOG, def, () => undefined as never, props)
@@ -71,7 +71,7 @@ test("チケットのワーカーブック（tickets-history）では、チケ�
   const x = world()
   const added = x.act(USER, "@matomezu/taskboard:ticket-add", { project: x.project, name: "t", lane: "作業中" })
   const ticket = (added.result as { ticket: string }).ticket
-  // チケットのワーカーブック wb を tickets-history に置いた世界
+  // チケットのワーカーブック wb を tickets-history に置いた状態
   const withWorkerBook = (): World => {
     const w = x.now()
     const yard = backyardIdOf("@matomezu/base:tickets-history")
@@ -97,7 +97,7 @@ test("チケットのワーカーブック（tickets-history）では、チケ�
   expect(onStage(x, "wb", withWorkerBook())).toBe(false)
 })
 
-// 世界 x の、道具の組 set を問う所 place で並べて見せるときに、用語の道具が出るか
+// 状態 x の、道具の組 set を問う所 place で並べて見せるときに、用語の道具が出るか
 const shownAt = (x: ReturnType<typeof world>, set: string, place: Parameters<typeof shownToolsIn>[2]) => {
   const w = x.now()
   return shownToolsIn(CORE_CATALOG, set, place, w, sourceOf(w.records)).tools.includes(TERM)

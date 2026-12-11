@@ -73,7 +73,7 @@ const (
 
 // フックが POST /api/ai/context-use で知らせる値
 const (
-	// ContextUnknown は、フックが量か物差しを読めなかったときに contextUse に書く値
+	// ContextUnknown は、フックが量か上限を読めなかったときに contextUse に書く値
 	ContextUnknown = "unknown"
 	// EventToolUsed は、event の、AI がツールを使い終えた（PostToolUse）知らせ
 	EventToolUsed = "tool-used"

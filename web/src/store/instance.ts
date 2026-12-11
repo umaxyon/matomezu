@@ -38,7 +38,7 @@ import type {
 // インスタンス: 台帳アセンブルしたもの（機能台帳と、台帳アセンブルで決まる値）と、状態と操作。plugins は、台帳のもとにしたプラグイン（ビルトインと追加。画面の側が見た目を引く）、
 // added はそのうちの追加プラグイン（作ったときに渡した物と、use で足した物。入れた順）
 export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin[]> extends Assembled, HostCalls {
-  // この窓でアクションを行う者（利用者か、ビジターの窓ならビジター。インスタンスを作るときに決まり、組み直しても変わらない）。行えるかの問いも、この者で問う
+  // この窓でアクションを行うアクター（利用者か、ビジターの窓ならビジター。インスタンスを作るときに決まり、組み直しても変わらない）。行えるかの問いも、この者で問う
   readonly actor: Actor
   plugins: Ps
   added: readonly Plugin[]
@@ -49,7 +49,7 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   // change は、この知らせが、この窓のでない変更でブック book を変えたこと（by は変えた物。host は常駐が自分で行った物で、画面の履歴に入れない。
   // act は常駐が 1 回の perform に振った印、actions は行ったアクションの id の並び）。AI とほかの窓の変更は、まだ見ていない画面の履歴の段にし、見えたら画面の履歴に差し込む
   // （並びの全部が history: false のアクションなら入れない）。
-  // ホストクライアントだけが使う（アクションを通さずに世界を入れ替えるので、プラグインに渡す actions には入れない）
+  // ホストクライアントだけが使う（アクションを通さずに状態を入れ替えるので、プラグインに渡す actions には入れない）
   receive(
     world: LibraryRows & {
       // pages と folders は、置き場所から読んだままのページとフォルダ（書庫は、ここから読んで確かめる）
@@ -85,7 +85,7 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   // 画面の場所を address にする（core/address.ts の placeAt と、画面の場所に入れるプラグイン状態）。
   // ホストクライアントだけが使う（ブラウザの URL などの外から戻すとき。プラグインに渡す actions には入れない）
   locate(address: Address): void
-  // 窓を開いて常駐につながったときに 1 度、窓を開いたときのアクション（ActionDef の runsAtWindowStart）を、それが窓から決まる事で答えた引数で、窓の行う者として行う（ビジターの窓では visitorLocal の物だけが通る）
+  // 窓を開いて常駐につながったときに 1 度、窓を開いたときのアクション（ActionDef の runsAtWindowStart）を、それが窓から決まる事で答えた引数で、窓のアクターとして行う（ビジターの窓では visitorLocal の物だけが通る）
   // （それで変わったデータに合わせて足す物は、常駐が足す）。画面の入口が、ホストクライアントの connect のあとに呼ぶ（プラグインに渡す actions には入れない）
   startWindow(): void
   // 常駐とのつながりが、しばらく切れたままか（offline）を入れる。ホストクライアントだけが使う（プラグインに渡す actions には入れない）

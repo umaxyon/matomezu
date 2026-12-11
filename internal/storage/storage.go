@@ -150,18 +150,18 @@ type SearchText struct {
 // Batch は 1 回の Perform が変える物の全部。Apply が、並びの順（ページ → フォルダ → エントリの入っているフォルダ → 消したブック → 設定 → アノテーション → AI 編集チケット → レコード → 探す文字 → 番号の表）に 1 つのまとまりとして書く。
 // 変えない物は nil（nil でない UserBody は置き換える）
 type Batch struct {
-	Pages         []RowWrite
-	Folders       []RowWrite
-	Entries       []EntryPut // 入っているフォルダが変わったエントリ（足した・消した・動かした）。消す分（Folder が空）を先に、入れる分を後に当てる
-	RemovedBooks  []string   // 消したブックの id（そのブックを開いた時刻を消す。ページとフォルダは Pages・Folders に Removed で並べる）
-	Settings      *UserBody
-	Annotations   []PageBody
-	RecordNotes   []RecordBody    // レコードごとのアノテーションの並びの置き換え
-	BookNotes     []PageBody      // ブック（ブックの外のバインダも）ごとのアノテーションの並びの置き換え（Page はブックかバインダの id）
-	AIEditTickets json.RawMessage // AI 編集チケットの並びの全部（置き換える。空の並びなら消す。変えないなら nil）
-	Records       []RecordWrite   // 変えるレコード（1 回の Perform が変えた全部）
-	SearchTexts   []SearchText    // 変える探す文字（レコードと同じ 1 回の書き込みで）
-	Counters      []Counter       // 番号を進めた区切り（レコードを書くのと同じ 1 回の書き込みで）
+	Pages             []RowWrite
+	Folders           []RowWrite
+	Entries           []EntryPut // 入っているフォルダが変わったエントリ（足した・消した・動かした）。消す分（Folder が空）を先に、入れる分を後に当てる
+	RemovedBooks      []string   // 消したブックの id（そのブックを開いた時刻を消す。ページとフォルダは Pages・Folders に Removed で並べる）
+	Settings          *UserBody
+	Annotations       []PageBody
+	RecordAnnotations []RecordBody    // レコードごとのアノテーションの並びの置き換え
+	BookAnnotations   []PageBody      // ブック（ブックの外のバインダも）ごとのアノテーションの並びの置き換え（Page はブックかバインダの id）
+	AIEditTickets     json.RawMessage // AI 編集チケットの並びの全部（置き換える。空の並びなら消す。変えないなら nil）
+	Records           []RecordWrite   // 変えるレコード（1 回の Perform が変えた全部）
+	SearchTexts       []SearchText    // 変える探す文字（レコードと同じ 1 回の書き込みで）
+	Counters          []Counter       // 番号を進めた区切り（レコードを書くのと同じ 1 回の書き込みで）
 }
 
 // Storage は置き場所（何を持つかは package の説明）。設定と、常駐だけが持つ参加者の記録・外れた参加者の記録は利用者ごとに、アノテーションはページごとに持つ

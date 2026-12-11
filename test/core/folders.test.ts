@@ -145,7 +145,7 @@ test("知らされた表は、中身の同じページ・フォルダを今の�
   expect(added.pages.s1).toBe(now.pages.s1)
 })
 
-test("新しく足すページの id が、世界のほかのブックにもう在れば断る（ページは、ちょうど 1 つのフォルダに入る）", () => {
+test("新しく足すページの id が、状態のほかのブックにもう在れば断る（ページは、ちょうど 1 つのフォルダに入る）", () => {
   const world = { ...tablesOf([book, other]), settings: {}, annotations: {}, records: {}, counters: {} }
   const ctx = (ids: string[]) => ({
     catalog: CORE_CATALOG,

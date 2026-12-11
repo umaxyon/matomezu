@@ -57,7 +57,7 @@ test("ビジターの窓でも、その窓の中だけで行えるアクショ�
   await Bun.sleep(1) // アクションバルクは同期の流れが終わってから閉じる
   expect(sent).toEqual([])
   expect(store.state.getState().history).toEqual({})
-  // 常駐がほかの変わりを知らせて読み直しても（常駐の世界には無い）、この窓の中では残る
+  // 常駐がほかの変わりを知らせて読み直しても（常駐の状態には無い）、この窓の中では残る
   store.receive(world, [])
   expect(flowOf(store)).toBe("row")
   // 利用者の窓に作り直す（読み込み直す）と消える

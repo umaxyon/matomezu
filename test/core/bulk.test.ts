@@ -98,7 +98,7 @@ test("前のアクションが作ったレコード・消したレコードは�
   expect(removed.ok && removed.records).toBeUndefined()
 })
 
-test("断る所 check は、アクションごとにその前と後の世界を受け、断れば何も変えない", () => {
+test("断る所 check は、アクションごとにその前と後の状態を受け、断れば何も変えない", () => {
   const seen: number[] = []
   const done = performBulk(world(), [place("一"), place("二")], CTX, (i, before, after) => {
     seen.push(i)

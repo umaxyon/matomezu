@@ -15,15 +15,8 @@ import {
   mergeTree,
   refOf,
 } from "../../scripts/integration"
-import {
-  type Failure,
-  HISTORY,
-  queueDir,
-  type Step,
-  type StepResult,
-  typecheckFailures,
-  unreadFailure,
-} from "../../scripts/merge-queue"
+import { HISTORY, queueDir, type Step, unreadFailure } from "../../scripts/merge-queue"
+import { type Failure, type StepResult, typecheckFailures } from "../../scripts/step-failures"
 import {
   ALIVE_MINUTES,
   beatAlive,

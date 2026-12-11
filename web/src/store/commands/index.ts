@@ -114,7 +114,7 @@ function screenSideOf(def: StageCommandDef<never>): ScreenCommandDef<never> | un
   return made
 }
 
-// コマンドを問う相手: 台帳アセンブルしたものと、この窓で行う者（インスタンス）
+// コマンドを問う相手: 台帳アセンブルしたものと、この窓のアクター（インスタンス）
 export type Defs = Assembled & { readonly actor: Actor }
 
 // コマンド command を at（ステージの id か、開いているスクリーンの id。どちらでもなければ、スクリーンの外から呼んだ物としてカレントスクリーン）から
@@ -348,7 +348,7 @@ function calledWithoutAsk(defs: Defs, state: MatomezuState, at: string, id: Comm
   }
 }
 
-// 使えるかを問うときに渡す文脈: 機能台帳・コントロールセンター・この窓で行う者と、認可ステップが readsSubjects で読むレコードの読み口（行うときと同じ、今のレコード）
+// 使えるかを問うときに渡す文脈: 機能台帳・コントロールセンター・この窓のアクターと、認可ステップが readsSubjects で読むレコードの読み口（行うときと同じ、今のレコード）
 type Asked = { catalog: CoreCatalog; controlCenter: CommandContext["controlCenter"]; actor: Actor } & WithSource
 const askedOf = (defs: Defs, state: MatomezuState): Asked => ({
   catalog: defs.catalog.core,
