@@ -16,7 +16,7 @@ import {
   openedPage,
   openedReference,
   paperOf,
-  pointOr,
+  pointOrOrigin,
   previewing,
   type Stage,
 } from "./stage"
@@ -29,7 +29,7 @@ export function setArea(stage: Stage, area: Size | null, origin: Point | null = 
   const sheet = paperOf(stage)
   if (o === NO_PAGE || sheet === NO_PAPER) return stage
   const now = o.area === NO_AREA ? null : o.area
-  const was = pointOr(o.origin)
+  const was = pointOrOrigin(o.origin)
   const next = area ? (origin ?? ORIGIN) : ORIGIN
   const sameArea = now === area || (now && area && now.w === area.w && now.h === area.h)
   if (sameArea && was.x === next.x && was.y === next.y) return stage

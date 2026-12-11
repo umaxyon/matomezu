@@ -1,7 +1,7 @@
 // ステージ: 画面の見える領域の 1 つ。ブックを 1 つ開くか、何も開いていない。ブックを開いたら、そのページを 1 つ開き
 // （ページが無ければ開かない）、開いたページの紙を置く。表示領域の大きさ・倍率・ずらす量と、置こうとしているアイテム・選択を持つ
 // （道具はステージではなく、道具の組ごとに窓が持つ。core/tools.ts）。
-// ここはステージの形と、開いている物・紙・広さ・モードを読む関数。ステージを変える操作は、表示領域の大きさ・倍率・ずらす量・描く広さを core/stage-pan-zoom.ts、
+// ここはステージの形と、開いている物・紙・広さ・モードを読む関数。ステージを変える操作は、表示領域の大きさ・倍率・ずらす量・描く広さを core/stage-viewport.ts、
 // モード（背景編集・印刷プレビュー）と選択・置こうとしているアイテム・その場の編集を core/stage-mode.ts、開く・ブックの変わりに合わせるのを core/stage-open.ts に置く。
 // ずらす量は、いつも範囲に収めた値で持つ（収めるのはステージの操作だけで、描く側は直さない）。
 // 操作はデータを書き換えず、新しい値を返す（変わらなければ同じものを返す）
@@ -118,7 +118,7 @@ export const shownType = (opened: Opened | typeof NOTHING_OPENED): PageTypeId | 
   opened !== NOTHING_OPENED && (opened.kind === "page" || opened.kind === "binder") ? opened.type : NO_PAGE_TYPE
 
 // 中身をずらした量（ずらしていなければ 0）
-export const pointOr = (p: Point | typeof NO_SHIFT | typeof NO_ORIGIN): Point => (p === NO_SHIFT ? ORIGIN : p)
+export const pointOrOrigin = (p: Point | typeof NO_SHIFT | typeof NO_ORIGIN): Point => (p === NO_SHIFT ? ORIGIN : p)
 
 // ステージの見え方: 開いたページを編集するか、印刷プレビュー（開いたブックの全ページの印刷区画を並べて、見るだけ）か。
 // 印刷プレビューの間、ずらす量と倍率は並べた広さ area（プレゼンテーションが知らせるまでは NO_AREA）で決め、開く前の倍率とずらす量 back を閉じたときに戻す。

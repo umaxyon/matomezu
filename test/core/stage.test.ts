@@ -20,7 +20,7 @@ import {
 } from "../../web/src/core/stage"
 import { closePrintPreview, openPrintPreview, previewEditing, select, setEditing } from "../../web/src/core/stage-mode"
 import { followBook, openBinder, openBook, openPage } from "../../web/src/core/stage-open"
-import { panBy, resetView, resize, setArea, setStart, zoomTo } from "../../web/src/core/stage-pan-zoom"
+import { panBy, resetView, resize, setArea, setStart, zoomTo } from "../../web/src/core/stage-viewport"
 import { contentSize, MARGIN } from "../../web/src/core/viewport"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { CORE_CATALOG } from "../support"

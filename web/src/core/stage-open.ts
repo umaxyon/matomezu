@@ -39,12 +39,12 @@ import {
   ORIGIN,
   openedReference,
   paperOf,
-  pointOr,
+  pointOrOrigin,
   type Stage,
   shownPageId,
 } from "./stage"
 import { closePrintPreview, edited, leave } from "./stage-mode"
-import { settle } from "./stage-pan-zoom"
+import { settle } from "./stage-viewport"
 
 // ページ page の紙を、ステージに置く紙に決める（タイプ type のプレゼンテーションが紙を置かなければ NO_PAPER）
 function stagePaper(catalog: CoreCatalog, page: PaperChoice & Pick<Page, "type">): ResolvedPaper | typeof NO_PAPER {
@@ -272,7 +272,7 @@ function followOpened(catalog: CoreCatalog, stage: Stage, book: Book, before?: B
 function followShown(catalog: CoreCatalog, stage: Stage, o: OpenedPage, found: Page): Stage {
   const paper = stagePaper(catalog, found)
   if (sameData(paper, o.paper)) {
-    const was = pointOr(o.shift)
+    const was = pointOrOrigin(o.shift)
     const now = found.shift ?? ORIGIN
     const sheetNow = paperOf(stage)
     const sheet = sheetNow === NO_PAPER ? undefined : sheetNow
