@@ -129,7 +129,7 @@ function withFixes(
   const fixers = truncatedFixers(catalog, page, onSlide)
   return found.map(({ shape, truncated }) => {
     const fixes = fixers.flatMap(a => {
-      if (a.attach?.items && !a.attach.items.includes(shape.item)) return []
+      if (a.attach?.items && !(a.attach.items as readonly string[]).includes(shape.item)) return []
       const args = a.truncatedFix?.(catalog, shape, truncated) ?? NO_TRUNCATED_FIX
       return args === NO_TRUNCATED_FIX ? [] : [{ action: a.id, args }]
     })

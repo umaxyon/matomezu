@@ -2,6 +2,7 @@
 // 開く: 指すデータセットのページを、このステージで開く（指していないか、読めなければ何もしない）。
 // 新しく作る: データセットのフォルダに空のデータセットを作り、チャートがそれを指すようにして、作ったページを開く（チャートに書けなければ、作ったデータセットはゴミ箱へ入れる）。
 // 選んだ物を指す: 書庫で選んだデータセット（chosen）をチャートが指すようにする（choosesPage を名乗り、base の library-page-choose が書庫で選ばせて呼ぶ）
+import type { ActionId } from "../../../../plugin-api"
 import { type CommandContext, findShape, NO_ITEM, NO_PAGE } from "../../../../plugin-api"
 import {
   freePageTitleIn,
@@ -15,9 +16,9 @@ import { DATASET, DATASETS } from "../dataset"
 import { kit } from "../kit"
 import { DATA, type DataProps } from "./data"
 
-const PAGE_CREATE = "@matomezu/base:page-create"
-const ITEM_UPDATE = "@matomezu/paper:item-update"
-const ENTRY_TRASH = "@matomezu/base:entry-trash"
+const PAGE_CREATE = "@matomezu/base:page-create" satisfies ActionId
+const ITEM_UPDATE = "@matomezu/paper:item-update" satisfies ActionId
+const ENTRY_TRASH = "@matomezu/base:entry-trash" satisfies ActionId
 
 type On = { page: string; item: string }
 

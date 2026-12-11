@@ -19,7 +19,7 @@ import { kit } from "../kit"
 declare module "../../../core/catalog" {
   interface SystemFolderExtras {
     holdsNothing?: true
-    holdsPageType?: string
+    holdsPageType?: PageTypeId
   }
 }
 

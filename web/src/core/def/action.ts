@@ -4,7 +4,15 @@
 import { z } from "zod"
 import { type Actor, isUser } from "../actor"
 import type { AnnotationsOn } from "../annotation"
-import type { ActionExtras, SubjectId, SubjectTable } from "../catalog"
+import type {
+  ActionExtras,
+  AnnotationId,
+  ItemId,
+  PresentationId,
+  SubjectId,
+  SubjectTable,
+  UserSettingId,
+} from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
 import type { Naming } from "../entry-titles"
 import type { Library } from "../folders"
@@ -240,12 +248,12 @@ export interface Declined {
 // slides は形だけの並び（ページの slide）を持つタイプのページ、annotations はそのアノテーションの種類を使えるタイプのページ。ページのタイプで決まる付く先（items・presentations・slides・annotations）を持つ、ブックが対象のアクションは、
 // 許可スコープでページを名指す（どのページのタイプで決めるかが、そこで決まる。名指さなければ、books の付く先だけで決まる）
 export interface ActionAttach {
-  items?: readonly string[]
-  presentations?: readonly string[]
+  items?: readonly ItemId[]
+  presentations?: readonly PresentationId[]
   slides?: true
   books?: true
   pages?: true
-  annotations?: readonly string[]
+  annotations?: readonly AnnotationId[]
 }
 
 // run が受け取る対象: ブックが対象なら、ブック自身だけを変えるアクション（許可スコープ Sc が "book"）と、takesBook を書いたアクション（Tk が true）はブック、
@@ -369,7 +377,7 @@ export interface ActionDef<
   // 書庫が対象のアクションが読むレコードの種類を、機能台帳から答える（読む id が読んだ中身で決まるので、種類ごと宣言する）。その種類だけを ctx.record と ctx.find で読める
   readsSubjects?: T extends "library" ? (catalog: CoreCatalog) => readonly string[] : never
   // アクションが読む利用者の設定の項目の id（その項目だけを ctx.setting で読める）
-  readsSettings?: readonly string[]
+  readsSettings?: readonly UserSettingId[]
   // レコードが対象のアクションが読むだけのブックの id を、引数から答える（そのブックだけが ctx.books に入る。無ければブックを読まない）
   readsBooks?: T extends SubjectId ? BooksOfArgs<A> : never
   args: z.ZodType<A, I> // 引数の形（AI にもこの形で見せる）
