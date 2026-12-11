@@ -8,7 +8,7 @@ import type { Settings } from "../web/src/core/settings"
 import type { WideSearchAnswer, WideSearchHit, WideSearchQuery } from "../web/src/core/wide-search"
 import type { HostClient } from "../web/src/host-client/client"
 import { pluginFileReader, pluginFileUrl } from "../web/src/host-client/plugin-files"
-import type { MatomezuInstance } from "../web/src/store/state"
+import type { MatomezuInstance } from "../web/src/store/instance"
 import { persist } from "./persist"
 import { worldRows } from "./support"
 

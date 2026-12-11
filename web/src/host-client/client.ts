@@ -8,7 +8,8 @@ import type { Unfinished } from "../core/unfinished"
 import type { Warning } from "../core/warnings"
 import type { WideSearchAnswer, WideSearchQuery } from "../core/wide-search"
 import type { BrowserCode, BrowserListed, HostRequest, Uninstalled } from "../store/host-state"
-import type { AIEditTicketOutcome, DoneBulk, HostAnswer, LibraryRows, MatomezuInstance } from "../store/state"
+import type { MatomezuInstance } from "../store/instance"
+import type { AIEditTicketOutcome, DoneBulk, HostAnswer, LibraryRows } from "../store/state"
 
 // 起動のときに読むもの
 export interface Loaded {

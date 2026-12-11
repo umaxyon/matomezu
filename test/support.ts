@@ -18,8 +18,8 @@ import { NO_PAGE, NO_PAPER, NO_PLACING, openedPage, type Placing, paperOf, place
 import { recentBookScreen, stagesDefOf } from "../web/src/core/window"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../web/src/plugins"
 import { recentPlainScreen } from "../web/src/plugins/base/window/recent-plain"
+import type { StoreOptions } from "../web/src/store/options"
 import { assemble, type Plugin, withoutParts } from "../web/src/store/plugin"
-import type { StoreOptions } from "../web/src/store/state"
 import { createMatomezuInstance } from "../web/src/store/store"
 import { SAMPLE_BOOKS } from "./sample-books"
 

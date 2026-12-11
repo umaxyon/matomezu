@@ -39,7 +39,8 @@ import type {
   PendingMessage,
   UpdateStatus,
 } from "../store/host-state"
-import type { Build, DoneBulk, ForeignChange, MatomezuInstance, ParticipantLive } from "../store/state"
+import type { MatomezuInstance } from "../store/instance"
+import type { Build, DoneBulk, ForeignChange, ParticipantLive } from "../store/state"
 import type { HostClient, Loaded } from "./client"
 import { createLinkWatch } from "./link-watch"
 import { pluginFileReader, pluginFileUrl } from "./plugin-files"

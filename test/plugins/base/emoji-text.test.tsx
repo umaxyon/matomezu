@@ -9,7 +9,7 @@ import { EmojiText } from "../../../web/src/plugins/base/text/EmojiText"
 import { EMOJI_SET_NOTO, emojiPlaceOf, NOTO_PLACE } from "../../../web/src/plugins/base/text/emoji-set"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../../web/src/plugins/ui"
 import { createMatomezu } from "../../../web/src/store/create"
-import type { StoreOptions } from "../../../web/src/store/state"
+import type { StoreOptions } from "../../../web/src/store/options"
 import { MatomezuProvider } from "../../../web/src/ui/store-context"
 
 afterEach(cleanup)

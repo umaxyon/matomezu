@@ -1,7 +1,7 @@
 // ホストとのつながりの見張り: つながりの番号とつながっているか、長く切れたままなら切れていると見せる待ちと、
 // 知らせが届かなければ黙って切れたとみてつなぎ直す待ち。
 
-import type { MatomezuInstance } from "../store/state"
+import type { MatomezuInstance } from "../store/instance"
 import type { Events, Net } from "./server"
 
 export const OFFLINE_MS = 10_000 // つながりがこれより長く切れたままなら、切れていると見せる
