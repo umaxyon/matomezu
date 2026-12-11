@@ -302,6 +302,7 @@ export {
   pageArea,
   pageContext,
   pageFieldsWay,
+  pageShownToAi,
   paperSize,
   parseHtml,
   parseMarkdown,
