@@ -235,6 +235,8 @@ const FRAMES = [
   "pages/useAddPage.tsx",
   "print-preview/PrintPreviewView.tsx",
   "print-preview/SheetFrame.tsx",
+  "print-preview/usePreviewFit.tsx",
+  "print-preview/usePrintMeasuring.tsx",
   "references/ReferenceLayer.tsx",
   "right-side-panel/RightSidePanel.tsx",
   "right-side-panel/hooks.tsx",
