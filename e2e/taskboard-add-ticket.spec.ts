@@ -1,5 +1,5 @@
 // タスクボードの題の帯のチケット追加: 押すとプロジェクトに付ける伝言のスタンドが、チケットを足す依頼アクションを添えて開き、
-// 選んだレーン・タグだけを添えて付け、吹き出しを出す。送り先の AI には、依頼アクションを頭に置いた伝言が届く
+// 選んだレーン・タグだけを添えて付け、吹き出しを出す（送り先の鳥は出さない）。送り先の AI には、依頼アクションを頭に置いた伝言が届く
 import { expect, joinedAiAuth, test } from "./fixtures"
 import { tellStand } from "./helpers/note"
 import { storedRecords } from "./helpers/stored"
@@ -16,6 +16,8 @@ test("チケット追加から、レーンとタグを選んで依頼アクシ�
   await board.getByRole("button", { name: "チケット追加" }).click()
   const stand = tellStand(page)
   await expect(stand.getByText("チケットを足す")).toBeVisible()
+  // 題の帯は狭いので、送り先の鳥は出さない
+  await expect(page.locator("[data-recipient-bird]")).toHaveCount(0)
   // どれも初めはおまかせ
   await expect(stand.getByLabel("レーン")).toHaveValue("")
   await stand.getByRole("button", { name: /おまかせ/ }).click()

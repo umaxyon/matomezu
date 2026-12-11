@@ -365,6 +365,7 @@ export type NoteStandState = { on: NoteOn } & (
       tab?: NoteTab
       first?: string | undefined // 決まっている初めの送り先（スタンドが書いておく。この送り先へ送っても、覚えた送り先を変えない）
       request?: NoteRequest // 添える依頼アクション（args は決まった引数と、利用者が選んだ引数。おまかせの物は無い）
+      noBird?: true // 送り先の鳥を出さない（付ける物のそばが狭いとき）
     }
   | { note: string; text?: string; images?: readonly string[] }
 )
@@ -393,12 +394,14 @@ const lastRecipient = (ctx: ScreenCommandContext): string => {
 }
 
 // 鳥ツールが、レコードを名指したアンカーの付いた物に付けるときの引数: 付ける物の id と、その物のレコード（伝言はそのレコードに付く）。
-// quote は書き始めの本文（四角で囲んだ字の引用。無ければ空から書く）。request は添える依頼アクション（args は決まった引数。利用者が選ぶ引数はスタンドで足す）
+// quote は書き始めの本文（四角で囲んだ字の引用。無ければ空から書く）。request は添える依頼アクション（args は決まった引数。利用者が選ぶ引数はスタンドで足す）。
+// noBird は送り先の鳥を出さない（付ける物が題の帯のボタンなど、そばが狭いとき）
 export interface RecordAnchors {
   anchors: readonly string[]
   record: AnnotatedRecord
   quote?: string
   request?: NoteRequest
+  noBird?: true
 }
 // 鳥ツールが、ブックかブックの外のバインダを名指したアンカーの付いた物に付けるときの引数: そのブックかバインダ book（付ける物はその id だけ）と、書き始めの本文 quote
 export interface BookAnchor {
@@ -473,6 +476,7 @@ function newRecordStand(ctx: ScreenCommandContext, arg: RecordAnchors): NoteStan
     ...quote,
     removeOnRead: true,
     ...(arg.request ? { request: arg.request } : {}),
+    ...(arg.noBird ? { noBird: true as const } : {}),
   }
 }
 

@@ -296,15 +296,16 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
         : name
   }
   const adminRow = rows.find(r => r.room.id === admin)
-  const done = () => (room && !vacant ? setLeaving(true) : reset())
+  const bird = room && !vacant && !stand.noBird ? room : undefined
+  const done = () => (bird ? setLeaving(true) : reset())
   return (
     <>
-      {room && !vacant && (
+      {bird && (
         <RecipientBird
-          key={room.id}
+          key={bird.id}
           anchor={lastAnchor(anchors)}
-          room={room}
-          landed={stand.landed === room.id}
+          room={bird}
+          landed={stand.landed === bird.id}
           leaving={leaving}
           onGone={reset}
         />
