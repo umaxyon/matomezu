@@ -8,7 +8,7 @@ import type { Rect, Size } from "../../../../plugin-api"
 import { type Font, graphemes, textWidth } from "../../../base"
 import type { Table } from "../dataset/table"
 import { cellText } from "../dataset/table"
-import type { ChartProps } from "./chart"
+import { type ChartProps, defaultChart, mixesCharts } from "./chart"
 import { niceTicks, tickText } from "./scale"
 
 // グラフの寸法（px）。ChartView と同じ値にする
@@ -213,12 +213,11 @@ export function cartesianLayout(table: Table, props: ChartProps, size: Size): Ca
     const col = table.columns.findIndex(c => c.id === s.column)
     const column = table.columns[col]
     if (!column) return []
-    return [{ index, col, name: column.name, chart: s.chart ?? (props.view === "line" ? "line" : "bar") }]
+    return [{ index, col, name: column.name, chart: s.chart ?? defaultChart(props.view) }]
   })
   if (xCol < 0 || drawn.length === 0) return null
   const horizontal = props.view === "bar" && props.bar === "horizontal"
-  // 横向きの棒には折れ線を重ねない（どの系列も棒）
-  const series = horizontal ? drawn.map(d => ({ ...d, chart: "bar" as const })) : drawn
+  const series = mixesCharts(props.view, props.bar) ? drawn : drawn.map(d => ({ ...d, chart: "bar" as const }))
   const order = rowOrder(table, props)
   const rows = order.map(i => table.rows[i]).filter(r => r !== undefined)
   const values = rows.flatMap(r => series.map(s => r.cells[s.col] as number))
