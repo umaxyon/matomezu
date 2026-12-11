@@ -16,7 +16,8 @@ import { useAnchorName } from "../label/anchor-name"
 import type { Workroom } from "../participant"
 import { useWorkrooms } from "../participant/hooks"
 import { Ask, useRemoveAsk } from "../stand/Ask"
-import { AnchorFocus, StandAt, useAnchoredBooks } from "../stand/anchors"
+import { useAnchoredBooks } from "../stand/anchor-context"
+import { AnchorFocus, StandAt } from "../stand/anchors"
 import { lastAnchor } from "../utils/anchors"
 import {
   useAnnotationAllowed,

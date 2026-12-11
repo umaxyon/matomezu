@@ -1,17 +1,9 @@
 // ディレクトリ構成図のページのタイプ: ページごとに紙を置き、ページのフィールド root（根のフォルダ）から下の中身を、自分のプレゼンテーション（dir）で上から下へ並べて描く。紙に置けるアイテムは無い。
-// 新しいページを作るダイアログは自分の物（根のフォルダの名前を聞く）、設定のダイアログは base の物（ページ名・削除と、説明の見せ方の設定の項目）。道具は自分の組（tools.ts。鉛筆とハンド）。
+// ページ作成ダイアログは base の物に根のフォルダの名前の行を足し（NewDirPane.tsx）、タイプの設定のダイアログには説明の見せ方の設定の項目を並べる。道具は自分の組（tools.ts。鉛筆とハンド）。
 // 見た目（テーマと紙の色）は base の設定の項目で変えられる。名前は太字と文字の色で装飾できる
 
-import type { NewPageDialogArgs } from "../../../plugin-api"
 import { SHOWN_KINDS } from "../../../plugin-api"
-import {
-  BACKGROUND_PRINT,
-  DIAGRAM_THEME_TYPE,
-  newPageShownOf,
-  PAGE_PAPER_COLOR,
-  PAGE_THEME,
-  PAPER_IDS,
-} from "../../base"
+import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
 import { dirAiColors, dirAiTruncated } from "./ai"
 import { nodeOf } from "./edit"
 import { PROJECT_EXAMPLE } from "./examples"
@@ -24,7 +16,7 @@ import { dirPrintSheets } from "./print"
 import { DIR_SEARCH } from "./search"
 import { DIR_TOOLS } from "./tools"
 
-// 背景で中身ごと拡大して描く形（シェイプとアート）。置いたときは等倍で、角のつまみで中身ごと拡大する
+// 背景で中身ごと拡大して描く形（テキストレンジとシェイプ）。置いたときは等倍で、角のつまみで中身ごと拡大する
 const SCALED_ITEMS = [
   "@matomezu/shape:shape-rounded",
   "@matomezu/shape:shape-diamond",
@@ -34,37 +26,10 @@ const SCALED_ITEMS = [
   "@matomezu/shape:shape-trapezoid-reversed",
   "@matomezu/shape:shape-hexagon",
   "@matomezu/shape:shape-circle",
-  "@matomezu/art:shape-person",
-  "@matomezu/art:shape-db",
-  "@matomezu/art:shape-server",
-  "@matomezu/art:shape-pc",
-  "@matomezu/art:shape-factory",
-  "@matomezu/art:shape-document",
-  "@matomezu/art:shape-trash",
-  "@matomezu/art:shape-robot",
-  "@matomezu/art:shape-cat",
-  "@matomezu/art:shape-heart",
-  "@matomezu/art:shape-bulb",
-  "@matomezu/art:shape-dog",
-  "@matomezu/art:shape-forest",
-  "@matomezu/art:shape-house",
-  "@matomezu/art:shape-family",
-  "@matomezu/art:shape-key",
-  "@matomezu/art:shape-lock",
-  "@matomezu/art:shape-magnifier",
-  "@matomezu/art:shape-check",
-  "@matomezu/art:shape-clock",
-  "@matomezu/art:shape-gear",
-  "@matomezu/art:shape-star",
-  "@matomezu/art:shape-caution",
-  "@matomezu/art:shape-mail",
-  "@matomezu/art:shape-calendar",
-  "@matomezu/art:shape-flag",
-  "@matomezu/art:shape-dynamite",
-  "@matomezu/art:shape-trumpet",
-  "@matomezu/art:shape-footprints",
+  "@matomezu/shape:shape-number-circle",
+  { capability: "@matomezu/base:art" }, // シェイプ（art の絵と、追加プラグインが base の部品で作った物。機能台帳の順）
 ] as const
-// 背景に置く形（ページの slide。背景編集モードで置く。ケイパビリティ on-slide を持つ形: 描画シェイプ・スクラップボックス・シェイプ・アート）
+// 背景に置く形（ページの slide。背景編集モードで置く。ケイパビリティ on-slide を持つ形: 描画シェイプ・スクラップボックス・テキストレンジ・シェイプ）
 const BACKGROUND_ITEMS = [
   "@matomezu/slide:slide-text",
   "@matomezu/slide:slide-callout",
@@ -75,6 +40,7 @@ const BACKGROUND_ITEMS = [
   "@matomezu/slide:slide-block-arrow",
   "@matomezu/slide:slide-pattern",
   "@matomezu/scrap:shape-scrap-box",
+  "@matomezu/shape:shape-star", // 星形は、星の大きさと字の大きさを別に変えるので、中身ごとは拡大しない
   ...SCALED_ITEMS,
 ] as const
 
@@ -90,13 +56,6 @@ export const DIR_PRESENTATION = kit.definePresentation({
   search: DIR_SEARCH, // 節の文字を探して替える（search.ts）
   aiTruncated: dirAiTruncated, // AI には、説明が全部は出ない行と、行と罫線の描いた色を見せる（ai.ts）
   aiColors: dirAiColors,
-})
-
-// ディレクトリ構成図のページを作るダイアログ（ページ名・根のフォルダの名前）
-export const NEW_DIR_PAGE_DIALOG = kit.defineDialogWith<NewPageDialogArgs>()({
-  id: "page-new",
-  title: "New directory diagram",
-  content: newPageShownOf,
 })
 
 // ビューが開く右クリックのメニュー: 紙の画面と、行（右クリックした行を選んでから開く）（このプラグインの ui で core/catalog.ts に書き足す）
@@ -134,7 +93,6 @@ export const DIR = kit.definePageType({
     orientation: "portrait",
   },
   fields: { root: DirFolderSchema },
-  dialogs: { add: NEW_DIR_PAGE_DIALOG.id },
   items: { allowed: [] },
   slide: {
     allowed: BACKGROUND_ITEMS,
@@ -151,4 +109,5 @@ export const DIR = kit.definePageType({
   ],
   tools: DIR_TOOLS.id,
   settings: [PAGE_THEME.id, PAGE_PAPER_COLOR.id, kit.name("notes"), BACKGROUND_PRINT.id], // notes は説明の見せ方（notes.ts）
+  typeSettingLines: [{ label: kit.message("Descriptions row"), settings: [kit.name("notes")] }],
 })

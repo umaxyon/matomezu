@@ -25,7 +25,6 @@ function withThreeTools() {
   const screen = kit.defineScreen({
     id: "shelf-screen",
     title: "Shelf",
-    aiDescription: "A shelf.",
     props: z.strictObject({}),
     tools: set.id as never,
   })

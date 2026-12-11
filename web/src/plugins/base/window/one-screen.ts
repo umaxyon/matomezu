@@ -5,11 +5,10 @@ import { kit } from "../kit"
 export const SCREENS_KEPT = 2
 
 // スクリーンアレンジメント「1 枚ずつ」: 見えているのは、カレントスクリーンの 1 枚だけ。窓を開いたときのスクリーンアレンジメント。
-// ブックスクリーンは動かさず、ステージを並べないスクリーンは右から滑り込み、その間は下の行（スロット screen-footer に置いた物があれば）を出す（描き方は WindowView）
+// ブックスクリーンは動かさず、ステージを並べないスクリーンは右から滑り込み、その間は下の行（スロット screen-footer に置いた物があれば）を出す（描き方は ScreensView）
 export const ONE_SCREEN = kit.defineScreenArrangement({
   id: "one-screen",
   title: "One screen at a time",
-  aiDescription: "Shows one screen at a time: the current screen. The others stay open behind it, unseen.",
   shown: (_, order) => order.slice(-1),
   atStart: true,
   maxScreens: SCREENS_KEPT,

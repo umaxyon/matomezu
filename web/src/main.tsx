@@ -11,16 +11,19 @@ import { followClipboard } from "./host-client/clipboard"
 import { drawRequestOf, drawShot } from "./host-client/draw"
 import { loadFonts } from "./host-client/fonts"
 import { followLocation } from "./host-client/location"
+import { reloadStoppedWindow } from "./host-client/net"
 import { openClient } from "./host-client/open"
 import { followPrint } from "./host-client/print"
-import { browserCodeRedeemer, reloadStoppedWindow, serverClient } from "./host-client/server"
+import { serverClient } from "./host-client/server"
+import { browserCodeRedeemer } from "./host-client/server-requests"
 import { pluginsNotAdded, pluginsNotAddedError } from "./host-client/startup-error"
 import { browserWindowIo } from "./host-client/window-io"
 import { UI_MODULES } from "./plugin-modules/ui"
 import { BUILTIN_CONTROL_CENTER } from "./plugins"
 import { BUILTIN_UI, DEFAULT_LAYOUT, drawPageLayout, STARTUP_ERROR_LAYOUT, UNKNOWN_BROWSER_LAYOUT } from "./plugins/ui"
 import { createMatomezu } from "./store/create"
-import type { MatomezuInstance, StartupCause, StoreOptions } from "./store/state"
+import type { MatomezuInstance } from "./store/instance"
+import type { StartupCause, StoreOptions } from "./store/options"
 import { type LayoutDef, onlyOpened, placeAdded, placeAddedWithWarnings, shownLayout, withPageMenus } from "./ui/layout"
 import { type AnyPluginUi, assembleUi, assembleUiOf, undeclaredUi, withoutUi } from "./ui/plugin"
 import { MatomezuProvider } from "./ui/store-context"
@@ -43,7 +46,6 @@ const store = createMatomezu({
   controlCenter: BUILTIN_CONTROL_CENTER,
   saved: loaded.saved,
   settings: loaded.settings,
-  lang: navigator.languages,
   actor: client.role() === "visitor" ? VISITOR : USER,
   observe: (done, answered) => client.observe(done, answered),
   aiEditTicket: change => client.reportAIEditTicket(change),
@@ -114,7 +116,6 @@ async function stopWith(
 ): Promise<never> {
   const stopped = createMatomezu({
     plugins: BUILTIN_UI,
-    lang: navigator.languages,
     ...browserWindowIo(),
     reloadWindow: reloadStoppedWindow,
     ...extra,
@@ -178,7 +179,6 @@ async function drawWith(at: HTMLElement, shot: string): Promise<never> {
       controlCenter: BUILTIN_CONTROL_CENTER,
       saved: loaded.saved,
       settings: loaded.settings,
-      lang: navigator.languages,
       // 利用者の画面と同じ絵にするため、アクターは利用者（observe を渡さないので、行っても常駐には渡らない）
       actor: USER,
       ...filesHostsOf(client),

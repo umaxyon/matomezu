@@ -101,7 +101,7 @@ func (h *Hub) AIRecords(q RecordsQuery) (out json.RawMessage, refusal string, ok
 		if b, ok := books[q.ID]; ok {
 			answer["books"] = b
 		}
-		notes, err := h.recordNotesForAI([]storage.RecordKey{{Subject: q.Kind, Record: q.ID}})
+		notes, err := h.recordAnnotationsForAI([]storage.RecordKey{{Subject: q.Kind, Record: q.ID}})
 		if err != nil {
 			return nil, "", false, err
 		}
@@ -151,7 +151,7 @@ func (h *Hub) AIRecords(q RecordsQuery) (out json.RawMessage, refusal string, ok
 		for i, id := range found {
 			keys[i] = storage.RecordKey{Subject: q.Kind, Record: id}
 		}
-		notes, err := h.recordNotesForAI(keys)
+		notes, err := h.recordAnnotationsForAI(keys)
 		if err != nil {
 			return nil, "", false, err
 		}

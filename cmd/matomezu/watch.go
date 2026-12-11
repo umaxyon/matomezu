@@ -20,6 +20,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"io"
 	"net/http"
 	"net/url"
@@ -46,22 +47,6 @@ type watchCmd struct {
 	Deliver    []string `arg:"" optional:"" passthrough:"" help:"A command (after --) that hands each notice to the AI, instead of printing it: started for each notice with the text on stdin, the session id of the conversation in MATOMEZU_SESSION and the notice id in MATOMEZU_WAKE_ID; exit 0 when delivered, 3 when the AI's program does not have that conversation, anything else when it failed."`
 }
 
-// wakeOut は、常駐が起こす知らせの通り道に流す知らせ 1 つ（server.WakeOut と同じ形）
-type wakeOut struct {
-	Line    int64    `json:"line"`
-	ID      string   `json:"id"`
-	Session string   `json:"session"`
-	Text    string   `json:"text"`
-	With    []string `json:"with"`
-}
-
-// 渡した結果（常駐の WakeDelivered・WakeAbsent・WakeFailed と同じ名前）
-const (
-	deliverDelivered = "delivered"
-	deliverAbsent    = "absent"
-	deliverFailed    = "failed"
-)
-
 // deliverLater は、結果をまだ返さない（行を読んだ側が、渡せたかが分かったときに返す。常駐には送らない）
 const deliverLater = ""
 
@@ -73,7 +58,7 @@ const deliverTimeout = time.Minute
 
 // deliverer は、知らせ 1 つを AI に渡し、結果の名前を返す物
 type deliverer interface {
-	deliver(w wakeOut) string
+	deliver(w aiwire.WakeOut) string
 	close()
 }
 
@@ -230,23 +215,20 @@ func watchOnce(s *home.Server, query string, alive func() bool, d deliverer) err
 	if res.StatusCode != http.StatusOK {
 		return fmt.Errorf("watch: %s", res.Status)
 	}
-	return readWakes(res.Body, alive, func(w wakeOut) {
+	return readWakes(res.Body, alive, func(w aiwire.WakeOut) {
 		result := d.deliver(w)
 		if result == deliverLater {
 			return
 		}
-		if r, err := request(s, http.MethodPost, watchAckPath, ackBody(w.Line, w.ID, result), 10*time.Second, nil); err == nil {
+		if r, err := request(s, http.MethodPost, aiwire.WatchAckPath, ackBody(w.Line, w.ID, result), 10*time.Second, nil); err == nil {
 			r.Body.Close()
 		}
 	})
 }
 
-// watchAckPath は、知らせを渡せたかを受ける常駐の口
-const watchAckPath = "api/ai/watch/ack"
-
 // ackBody は、通り道 line の知らせ id の結果 result を常駐に返す本文
 func ackBody(line int64, id, result string) []byte {
-	body, _ := json.Marshal(map[string]any{"line": line, "id": id, "result": result})
+	body, _ := json.Marshal(aiwire.WakeAck{Line: line, ID: id, Result: result})
 	return body
 }
 
@@ -260,7 +242,7 @@ func watchAck(line int64, id, result string, api hookAPI) error {
 }
 
 // readWakes は、SSE の流れ r の wake の知らせを 1 つずつ on に渡す（ほかの知らせは読み捨てる）。行を読むたびに still を聞き、偽なら終える（keep が間を置いて届く）
-func readWakes(r io.Reader, still func() bool, on func(wakeOut)) error {
+func readWakes(r io.Reader, still func() bool, on func(aiwire.WakeOut)) error {
 	scan := bufio.NewScanner(r)
 	scan.Buffer(make([]byte, 64*1024), 1<<20)
 	name := ""
@@ -270,7 +252,7 @@ func readWakes(r io.Reader, still func() bool, on func(wakeOut)) error {
 		case strings.HasPrefix(line, "event: "):
 			name = strings.TrimPrefix(line, "event: ")
 		case strings.HasPrefix(line, "data: ") && name == "wake":
-			var w wakeOut
+			var w aiwire.WakeOut
 			if json.Unmarshal([]byte(strings.TrimPrefix(line, "data: ")), &w) == nil && w.Text != "" {
 				on(w)
 			}
@@ -297,7 +279,7 @@ type readerWake struct {
 	With []string `json:"with,omitempty"`
 }
 
-func (p printDeliverer) deliver(w wakeOut) string {
+func (p printDeliverer) deliver(w aiwire.WakeOut) string {
 	text := w.Text
 	switch {
 	case p.readerAcks:
@@ -308,12 +290,12 @@ func (p printDeliverer) deliver(w wakeOut) string {
 		text = string(b)
 	}
 	if _, err := fmt.Fprintln(p.out, text); err != nil {
-		return deliverFailed
+		return aiwire.WakeFailed
 	}
 	if p.readerAcks {
 		return deliverLater
 	}
-	return deliverDelivered
+	return aiwire.WakeDelivered
 }
 
 func (printDeliverer) close() {}
@@ -321,7 +303,7 @@ func (printDeliverer) close() {}
 // commandDeliverer は、知らせごとに渡すコマンドを起動して渡す
 type commandDeliverer struct{ args []string }
 
-func (c commandDeliverer) deliver(w wakeOut) string {
+func (c commandDeliverer) deliver(w aiwire.WakeOut) string {
 	ctx, cancel := context.WithTimeout(context.Background(), deliverTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, c.args[0], c.args[1:]...)
@@ -333,11 +315,11 @@ func (c commandDeliverer) deliver(w wakeOut) string {
 	var exit *exec.ExitError
 	switch {
 	case err == nil:
-		return deliverDelivered
+		return aiwire.WakeDelivered
 	case errors.As(err, &exit) && exit.ExitCode() == deliverAbsentExit:
-		return deliverAbsent
+		return aiwire.WakeAbsent
 	default:
-		return deliverFailed
+		return aiwire.WakeFailed
 	}
 }
 
@@ -377,16 +359,16 @@ func (r *residentDeliverer) start() error {
 	return nil
 }
 
-func (r *residentDeliverer) deliver(w wakeOut) string {
+func (r *residentDeliverer) deliver(w aiwire.WakeOut) string {
 	if r.cmd == nil {
 		if err := r.start(); err != nil {
-			return deliverFailed
+			return aiwire.WakeFailed
 		}
 	}
 	line, _ := json.Marshal(map[string]string{"id": w.ID, "session": w.Session, "text": w.Text})
 	if _, err := r.in.Write(append(line, '\n')); err != nil {
 		r.close()
-		return deliverFailed
+		return aiwire.WakeFailed
 	}
 	deadline := time.After(deliverTimeout)
 	for {
@@ -394,21 +376,21 @@ func (r *residentDeliverer) deliver(w wakeOut) string {
 		case answer, ok := <-r.answers:
 			if !ok {
 				r.close()
-				return deliverFailed
+				return aiwire.WakeFailed
 			}
 			var got struct{ ID, Result string }
 			if json.Unmarshal([]byte(answer), &got) != nil || got.ID != w.ID {
 				continue
 			}
 			switch got.Result {
-			case deliverDelivered, deliverAbsent:
+			case aiwire.WakeDelivered, aiwire.WakeAbsent:
 				return got.Result
 			default:
-				return deliverFailed
+				return aiwire.WakeFailed
 			}
 		case <-deadline:
 			r.close()
-			return deliverFailed
+			return aiwire.WakeFailed
 		}
 	}
 }

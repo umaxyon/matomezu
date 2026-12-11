@@ -40,6 +40,7 @@ type Gate struct {
 	Draft   Draft     // 利用者のキー入力から見た下書き
 	LastKey time.Time // 利用者が最後にキーを押した時
 	Away    bool      // 利用者の端末からフォーカスが外れている（端末がフォーカスの知らせを送ったときだけ分かる）
+	Turns   int       // 話しかけのフック（EventTurn）が知らせた数（打った文でターンが始まったかを、増えたかで見る）
 }
 
 // Verdict は、打ってよいかの答え
@@ -55,6 +56,9 @@ const (
 func (g *Gate) Note(event Event, session string) {
 	if session != "" {
 		g.Session, g.Fresh = session, false
+	}
+	if event == EventTurn {
+		g.Turns++
 	}
 	switch event {
 	case EventTurn, EventTool:

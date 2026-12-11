@@ -3,7 +3,7 @@ package server
 // ほかのホストとの AI 間メッセージ: 送り手の常駐が、ペアリングしたホストの Pinned の口 POST /peer/v1/message に封筒 1 通を同期で運ぶ。
 // 送り手のホストは TLS で見た相手の鍵で決まり、封筒の From.Host と違えば断る（書き換えない）。送り先の参加者は受けたホストが引く。
 // 届く行には、送り手のホストエイリアスを添え、そのホストの requests が as-user なら印を付ける。
-// requests を ask-user に戻したら、行列に残っている印つきの行から印を外し、ペアリングを解いたら、そのホストから届いた行を捨てる（followPeerLines）。
+// requests を ask-user に戻したら、キューに残っている印つきの行から印を外し、ペアリングを解いたら、そのホストから届いた行を捨てる（followPeerLines）。
 // つながらなかった・相手が受けなかったと答えた（確かに届いていない）ときは unreachable、常駐間通信プロトコルの版が合わないときは protocol-mismatch で断り、送ったのに答えが無ければ同じ封筒をもう 1 回送る（受けた側は同じ id を 1 通にする）。
 // それにも答えが無ければ、届いたかもしれないので no-answer で返す
 //
@@ -30,7 +30,6 @@ import (
 
 const (
 	envelopeBodyMax = 64 << 10 // 届く封筒の本文の上限（バイト）
-	messageTextMax  = 4000     // 本文の上限（字。send_message の maxLength と同じ）
 	workroomNameMax = 20       // ワークルームの名前の上限（字。base の WORKROOM_NAME_MAX と同じ。送る前と、届く封筒で確かめる）
 )
 
@@ -53,7 +52,7 @@ func (h *Hub) sendToHost(from, fromID string, req MessageRequest, now time.Time)
 		return refused
 	}
 	if utf8.RuneCountInString(req.To) > workroomNameMax {
-		return MessageSent{Reason: "unknown-recipient", Detail: fmt.Sprintf("no workroom has a name longer than %d characters; the message was not sent", workroomNameMax)}
+		return MessageSent{Reason: reasonUnknownRecipient, Detail: fmt.Sprintf("no workroom has a name longer than %d characters; the message was not sent", workroomNameMax)}
 	}
 	req.Text = fullMarked(req.Text) // 文に埋めた印の id は、相手のホストの知っている id でないので完全な id のまま渡す
 	self := e.config.Identity.HostID
@@ -107,7 +106,7 @@ func (h *Hub) carryEnvelope(e *hostEntrance, c *http.Client, hostID, label, base
 	case err == nil:
 		return sent, !sent.OK && sent.Reason == reasonNoWindow
 	case errors.Is(err, peer.ErrNotPaired):
-		return MessageSent{Reason: "unknown-host", Detail: "host " + label + " is not paired with this host any more; the message was not sent"}, false
+		return MessageSent{Reason: reasonUnknownHost, Detail: "host " + label + " is not paired with this host any more; the message was not sent"}, false
 	case errors.As(err, new(peer.ProtocolMismatchError)):
 		return h.protocolRefused(e, hostID, label, err), false
 	case errors.As(err, new(answeredError)):
@@ -161,7 +160,7 @@ func (h *Hub) protocolRefused(e *hostEntrance, hostID, label string, err error) 
 	if state == PeerUpdateThat {
 		which = "host " + label
 	}
-	return MessageSent{Reason: "protocol-mismatch", Detail: "host " + label + "'s matomezu keeps another protocol; update " + which + " with matomezu update. The message was not sent"}
+	return MessageSent{Reason: reasonProtocolMismatch, Detail: "host " + label + "'s matomezu keeps another protocol; update " + which + " with matomezu update. The message was not sent"}
 }
 
 // postEnvelope は、ホスト hostID へ、頼む先 base（peerTarget）へ封筒 body を渡し、相手の答えを返す。相手が「ペアリングしていない」と答えたら、こちらも消す
@@ -230,8 +229,8 @@ func fitsBody(env Envelope) bool {
 	return env.Text != "" && fitsMessageText(env.Text)
 }
 
-// fitsMessageText は、ほかのホストへ運ぶワークルーム宛ての文 text が、本文の上限（messageTextMax）までか
-func fitsMessageText(text string) bool { return utf8.RuneCountInString(text) <= messageTextMax }
+// fitsMessageText は、ほかのホストへ運ぶワークルーム宛ての文 text が、本文の上限（aiwire.MessageTextMax）までか
+func fitsMessageText(text string) bool { return utf8.RuneCountInString(text) <= aiwire.MessageTextMax }
 
 // fitsSender は、封筒の送り手が形に合うか: AI（ai）ならそのワークルームの名前があり、利用者（user。matomezu ペイロードだけ）なら無い
 func fitsSender(env Envelope) bool {
@@ -249,11 +248,11 @@ const envelopeIDMax = 128
 
 func fitsName(s string) bool { return s != "" && utf8.RuneCountInString(s) <= workroomNameMax }
 
-// receiveEnvelope は、ほかのホストから届いた封筒 env を、送り先のワークルームの参加者の行列に入れる（同じ id は 1 通にする）
+// receiveEnvelope は、ほかのホストから届いた封筒 env を、送り先のワークルームの参加者のキューに入れる（同じ id は 1 通にする）
 func (h *Hub) receiveEnvelope(env Envelope) MessageSent {
 	e := h.entrance.Load()
 	if e == nil {
-		return MessageSent{Reason: "unknown-recipient", Detail: "this host does not connect to other hosts now"}
+		return MessageSent{Reason: reasonUnknownRecipient, Detail: "this host does not connect to other hosts now"}
 	}
 	// 窓が無い間は、キャンセルの知らせ（承認待ちのまま終わった知らせも）と、留守受けレシーバー宛てのほかは断る（送ったホストは持って、窓が開いたら送り直す）。
 	// 返事は返事を待つ覚えを消す前に断るので、窓が開いたあとに返し直せる
@@ -275,11 +274,11 @@ func (h *Hub) receiveEnvelope(env Envelope) MessageSent {
 	label, asUser, limit := e.peers.labelOf(env.From.Host)
 	records, err := h.records()
 	if err != nil {
-		return MessageSent{Reason: "unknown-recipient", Detail: err.Error()}
+		return MessageSent{Reason: reasonUnknownRecipient, Detail: err.Error()}
 	}
 	rooms, err := h.workrooms()
 	if err != nil {
-		return MessageSent{Reason: "unknown-recipient", Detail: err.Error()}
+		return MessageSent{Reason: reasonUnknownRecipient, Detail: err.Error()}
 	}
 	// 送り手がそのホストの利用者なら、AI ラリーに数えない
 	open, found, queued := h.receiveHeld(records, rooms, delivery{envelope: env, host: label, peer: env.From.Host, asUser: asUser, limit: limit, unrallied: env.Sender == "user"})
@@ -290,7 +289,7 @@ func (h *Hub) receiveEnvelope(env Envelope) MessageSent {
 		return queued
 	}
 	// 断りの句は、常駐の鍵を放してから自分の一覧を読んで作る（一覧は ps.mu の下）
-	return MessageSent{Reason: "unknown-recipient", Detail: "no AI is in a workroom named " + env.To.Workroom + "; " +
+	return MessageSent{Reason: reasonUnknownRecipient, Detail: "no AI is in a workroom named " + env.To.Workroom + "; " +
 		h.sendableClause(open, "list_workrooms with host and offset", "no AI is in a workroom now")}
 }
 
@@ -320,9 +319,9 @@ func (h *Hub) receiveHeld(records []participantRecord, rooms []workroomRecord, d
 	return open, false, MessageSent{}
 }
 
-// followPeerLines は、行列に残っている、ほかのホストから届いた行を、ペアリングしたホストの今の様子に合わせる: ペアリングを解いたホスト（known に無い）から届いた物は
+// followPeerLines は、キューに残っている、ほかのホストから届いた行を、ペアリングしたホストの今の様子に合わせる: ペアリングを解いたホスト（known に無い）から届いた物は
 // 捨て（返事の送り先をもう引けない。そのホストから届いた承認待ちも消す）、もう as-user でないホスト（asUser に無い）から届いた物の印を外す。起こす知らせの通り道に貸している行も同じにする
-// （渡せなければ行列に戻り、「届いた」だけを渡した行は本文を呼び出しの返事で渡すので、そのときは印が無い）（h.mu を持って呼ぶ）
+// （渡せなければキューに戻り、「届いた」だけを渡した行は本文を呼び出しの返事で渡すので、そのときは印が無い）（h.mu を持って呼ぶ）
 func (h *Hub) followPeerLines(known, asUser map[string]bool) {
 	// ペアリングを解いたホストとの間の、返事と承認を待つ 1 通も忘れ、そのホストから届いた承認待ちも知らせずに消す（receiver.go・peer_payload.go・pending_message.go）
 	h.replies.forgetIf(func(_ string, w replyWait) bool { return w.peer != "" && !known[w.peer] })

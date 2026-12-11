@@ -11,11 +11,10 @@ import { LIBRARY_FOLDER, LIBRARY_UNFOLDED } from "../../web/src/plugins/base/lib
 import { definePlugin } from "../../web/src/store/plugin"
 import type { AIEditTicketOutcome } from "../../web/src/store/state"
 import { drawingPage, SLIDE, testBinder, testPage } from "../lineup"
-import { newStore, sequence, worldRows } from "../support"
+import { newStore, sequence, settled, worldRows } from "../support"
 
 type Store = ReturnType<typeof newStore>
 type Step = { run: () => void; library?: true }
-const settled = () => Promise.resolve()
 const rowsOf = (store: Store) => {
   const { pages, folders } = store.state.getState()
   return { pages: Object.values(pages), folders: Object.values(folders), settings: {} }
@@ -33,7 +32,7 @@ const renamed = (there: Store, title: string): Step => ({
   library: true,
 })
 
-// この窓 here と、よそ（AI かほかの窓の代わりに、同じ世界から始めて行う）there。told は、この窓が常駐に知らせた見えた・消えた。now は here の時計（無ければ 1 秒ずつ進む）
+// この窓 here と、よそ（AI かほかの窓の代わりに、同じ状態から始めて行う）there。told は、この窓が常駐に知らせた見えた・消えた。now は here の時計（無ければ 1 秒ずつ進む）
 function pair(visible: () => boolean = () => true, now?: () => string) {
   const told: AIEditTicketOutcome[] = []
   let at = 0
@@ -45,7 +44,7 @@ function pair(visible: () => boolean = () => true, now?: () => string) {
   })
   const there = newStore({ newId: sequence() })
   here.receive(rowsOf(here), [])
-  // よそが steps を順に行い、その後の世界を、この窓に知らせる。library の印の付いた物が変えたページとフォルダの前と後を、知らせの library に載せる
+  // よそが steps を順に行い、その後の状態を、この窓に知らせる。library の印の付いた物が変えたページとフォルダの前と後を、知らせの library に載せる
   // （常駐のエンジンが、書庫の履歴に入るアクションの分として知らせる物）
   const foreign = async (
     change: { by: "ai" | "window"; act: string; actions: readonly string[] },

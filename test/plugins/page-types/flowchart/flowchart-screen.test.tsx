@@ -193,7 +193,7 @@ test("確認のダイアログの実行が紙に収まらず断られたら、�
   expect(within(dialog).getByText("紙に収まりません")).toBeTruthy()
 })
 
-// 開始の形と箱をつないだチャートを n 個置く（チャートどうしはつながない）
+// 開始の形と箱をつないだまとまりを n 個置く（まとまりどうしはつながない）
 function charts(f: ReturnType<typeof flowchart>, n: number) {
   const { store, page } = f
   act(() => {
@@ -217,7 +217,7 @@ function charts(f: ReturnType<typeof flowchart>, n: number) {
   return Array.from({ length: n }, (_, i) => [ids[i * 2]!, ids[i * 2 + 1]!] as const)
 }
 
-test("自動で整列: つながっていないチャートは、上をそろえて左右に並べ、紙の幅を超えるなら折り返して下の段に置く", () => {
+test("自動で整列: つながっていないまとまりは、上をそろえて左右に並べ、紙の幅を超えるなら折り返して下の段に置く", () => {
   const f = flowchart()
   const { store, page } = f
   const list = charts(f, 6)
@@ -226,7 +226,7 @@ test("自動で整列: つながっていないチャートは、上をそろえ
   })
   const rects = rectsOf(store.catalog.core, page())
   const starts = list.map(([s]) => rects.get(s)!)
-  // 1 段目のチャートは上をそろえ、左から順に並ぶ
+  // 1 段目のまとまりは上をそろえ、左から順に並ぶ
   expect(starts[1]!.y).toBe(starts[0]!.y)
   expect(starts[1]!.x).toBeGreaterThan(starts[0]!.x)
   // どこかで折り返し、下の段に置く
@@ -288,8 +288,8 @@ test("流れの向きはページの設定で、下へ・右へのボタンで�
   const f = flowchart()
   const { store, page } = f
   const ids = chart(f)
-  act(() => store.actions.openDialog("s1", "@matomezu/base:settings-dialog", { tab: "page", page: page().id }))
-  const dialog = screen.getByRole("dialog", { name: "設定" })
+  act(() => store.actions.openDialog("s1", "@matomezu/base:type-settings-dialog", { page: page().id }))
+  const dialog = screen.getByRole("dialog", { name: "フローチャート設定" })
   const choices = within(within(dialog).getByRole("group", { name: "流れの向き" })).getAllByRole("radio")
   expect(choices.map(c => c.getAttribute("aria-label"))).toEqual(["下へ", "右へ"])
   expect((choices[0] as HTMLInputElement).checked).toBe(true)

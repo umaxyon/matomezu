@@ -1,6 +1,7 @@
 // レコードの読み口: レコードが対象のアクションが読む物を、1 件ずつ・条件つきで引く所。画面は持っているレコードから、ホストのエンジンは置き場所から引く。
 // 条件に合うかは core/record-keys.ts の関数で決める（読み口が返すのは候補で、ここで絞る。画面とホストで同じ結果になる）。
 // アクションの読む物の宣言（ActionDef の reads が関数のとき）を引いた結果が、run に渡る ctx.records（中身）と ctx.keys（索引キーだけ）
+import type { z } from "zod"
 import type { Actor } from "./actor"
 import type { CoreCatalog } from "./core-catalog"
 import type { ActionDef, AnyRecordRead } from "./def/action"
@@ -21,6 +22,12 @@ export interface RecordSource {
 export interface RecordReader {
   record(subject: string, id: string): unknown
   find(subject: string, where: readonly Condition[]): readonly unknown[]
+}
+
+// 値 value を種類 kind（対象の定義）のレコードとして読む（無いか、定義の record に合わなければ NO_RECORD）。
+// 合えば value をそのまま返す（書き戻すときに、定義に無いフィールドも落とさない）
+export function parsedRecord<R extends z.ZodType>(kind: { record: R }, value: unknown): z.output<R> | typeof NO_RECORD {
+  return value !== undefined && kind.record.safeParse(value).success ? (value as z.output<R>) : NO_RECORD
 }
 
 // 読み口 source から、種類 subjects だけを読む RecordReader（ほかの種類は none と空。source が無ければ、どの種類も none と空）
@@ -83,7 +90,7 @@ export function find(
   return out
 }
 
-// アクション action の読む物の宣言が、引数 args・行う者 actor・宛先のレコードの id（on。作るときは undefined）・機能台帳 catalog から答えた物を、読み口から引いた結果。
+// アクション action の読む物の宣言が、引数 args・アクター actor・宛先のレコードの id（on。作るときは undefined）・機能台帳 catalog から答えた物を、読み口から引いた結果。
 // records は中身ごと読む物（種類の id → id → レコード）、keys は索引キーだけ読む物。引数が形に合わなければ、どちらも空。
 // referred は、宛先のレコードが指す先（対象の定義の refers）。record で、読む物に書いていない種類でも読める
 export function readFrom(

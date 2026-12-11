@@ -1,0 +1,186 @@
+// 常駐への頼みのうち、確かめた状態を読まない物（ServerRequests）と、常駐につながる前の画面コードの打ち込み。
+// ブックのデータを変える頼みは、serverClient の sendWrite・sendWriteBody を通す（データの形が違う常駐につながった間は送らない）。
+// ペアリングしたホストの頼み・更新・読むだけの頼みは、データの形に依らないので直に送る。
+// 頼みのほかに閉包の口を使うのは 2 つ: checkUpdate は答えの様子を updated で渡し、disableScreenPlugins は無効にできたら窓を読み直す（reloadWindow）
+
+import { fail } from "../core/errors"
+import { BROKEN } from "../core/folders"
+import { NOT_INSIDE, PURGED } from "../core/library-settle"
+import type { BrowserCode, BrowserListed, HostRequest, UpdateStatus } from "../store/host-state"
+import type { ServerRequests } from "./client"
+import { browserNet, type Net } from "./net"
+import { pluginFileReader, pluginFileUrl } from "./plugin-files"
+import { WIDE_SEARCH_ANSWER, wideSearchParams } from "./search"
+import {
+  ASSET_PAGES_ANSWER,
+  ASSET_PUT,
+  BrowserCodeSchema,
+  BrowsersInUseSchema,
+  IF_UNINSTALLED_ANSWER,
+  MESSAGE_ANSWER,
+  MOVED_IF_OFF_ANSWER,
+  movedOf,
+  OkSchema,
+  PAGE_USERS_ANSWER,
+  PURGE_ANSWER,
+  RUN_UPDATE_ANSWER,
+  SCREEN_PLUGINS_DISABLED,
+  UNINSTALL_ANSWER,
+  UPDATE_LOG_ANSWER,
+  UpdateStatusSchema,
+} from "./server-schemas"
+
+// ほかのホストについての頼みごとの、常駐の口（internal/server/server.go）
+const HOSTS_PATHS: Record<HostRequest["kind"], string> = {
+  pair: "api/hosts/pair",
+  "end-pairing": "api/hosts/pair/end",
+  check: "api/hosts/check",
+  discover: "api/hosts/discover",
+  "repick-port": "api/hosts/port",
+  "repick-screen-port": "api/screen/port",
+  "restart-wsl-proxy": "api/hosts/wsl-proxy",
+  firewall: "api/hosts/firewall",
+  "drop-held": "api/hosts/held/drop",
+}
+
+// browserCodeRedeemer は、この窓が画面コードを打てるなら（HTTPS で開いた窓。ほかのマシンのブラウザ）、打って画面 cookie を受ける物（redeemBrowserCode）。打てなければ無し
+export const browserCodeRedeemer = (): { redeemCode?: (code: string) => Promise<boolean> } =>
+  location.protocol === "https:" ? { redeemCode: code => redeemBrowserCode(code) } : {}
+
+// redeemBrowserCode は、画面 cookie の無いブラウザが、画面コード code を打って画面 cookie を受ける（POST cookie/code）。受けたら true。
+// 違う・期限切れなら false（違った回数は常駐が数える）、つながらなければ投げる
+async function redeemBrowserCode(code: string, net: Net = browserNet): Promise<boolean> {
+  const res = await net.fetch("cookie/code", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code }),
+  })
+  if (!res.ok) fail("E422", { request: "redeem", status: `${res.status}` })
+  return OkSchema.parse(await res.json()).ok
+}
+
+// 確かめた状態を読まない頼み（serverClient が作り、HostClient に混ぜる）
+export function serverRequests(
+  net: Net,
+  deps: {
+    sendWrite: (path: string, body: unknown) => Promise<Response | null>
+    sendWriteBody: (path: string, type: string, body: BodyInit) => Promise<Response | null>
+    updated: (status: UpdateStatus) => void // 新しい版の確かめの答えを、閉包が覚えてインスタンスに入れる
+    reloadWindow: () => void
+  },
+): ServerRequests {
+  const { sendWrite, sendWriteBody } = deps
+  // データの形に依らない JSON の頼みを直に送る（つながらなければ null）
+  const post = (path: string, body: unknown) =>
+    net
+      .fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .catch(() => null)
+  return {
+    disableScreenPlugins: async ids => {
+      const res = await sendWrite("api/screen-plugins/disable", { ids })
+      if (!res) return { state: "unreachable" }
+      if (!res.ok) fail("E405", { status: `${res.status}` })
+      const answer = SCREEN_PLUGINS_DISABLED.parse(await res.json())
+      if (!answer.ok) return { state: "refused", id: answer.id, reason: answer.reason }
+      deps.reloadWindow()
+      return { state: "disabled" }
+    },
+    checkUpdate: async () => {
+      const res = await post("api/update/check", {})
+      if (!res?.ok) fail("E410", { status: res ? `${res.status}` : "no answer" })
+      deps.updated(UpdateStatusSchema.parse(await res.json()))
+    },
+    runUpdate: async () => {
+      const res = await post("api/update/run", {})
+      if (!res?.ok) fail("E429", { status: res ? `${res.status}` : "no answer" })
+      return RUN_UPDATE_ANSWER.parse(await res.json()).ok
+    },
+    updateLog: async () => {
+      const res = await net.fetch("api/update/log").catch(() => null)
+      if (!res?.ok) fail("E430", { status: res ? `${res.status}` : "no answer" })
+      return UPDATE_LOG_ANSWER.parse(await res.json()).log
+    },
+    askHosts: async request => {
+      const { kind, ...body } = request
+      const res = await post(HOSTS_PATHS[kind], body)
+      if (!res?.ok) fail("E413", { request: kind, status: res ? `${res.status}` : "no answer" })
+    },
+    browserCode: async (): Promise<BrowserCode> => {
+      const res = await sendWrite("api/screen/code", {})
+      if (!res?.ok) fail("E422", { request: "code", status: res ? `${res.status}` : "no answer" })
+      return BrowserCodeSchema.parse(await res.json())
+    },
+    browsersInUse: async (): Promise<readonly BrowserListed[]> => {
+      const res = await net.fetch("api/screen/browsers").catch(() => null)
+      if (!res?.ok) fail("E422", { request: "list", status: res ? `${res.status}` : "no answer" })
+      return BrowsersInUseSchema.parse(await res.json()).browsers
+    },
+    revokeBrowser: async id => {
+      const res = await sendWrite("api/screen/browsers/revoke", { id })
+      if (!res?.ok) fail("E422", { request: "revoke", status: res ? `${res.status}` : "no answer" })
+      return OkSchema.parse(await res.json()).ok
+    },
+    answerMessage: async (id, answer) => {
+      const res = await sendWrite(`api/message/${answer}`, { id })
+      if (!res?.ok) fail("E415", { id, answer, status: res ? `${res.status}` : "no answer" })
+      MESSAGE_ANSWER.parse(await res.json())
+    },
+    uninstallPlugin: async id => {
+      const res = await sendWrite("api/screen-plugins/uninstall", { id })
+      if (!res?.ok) fail("E427", { id, status: res ? `${res.status}` : "no answer" })
+      const answer = UNINSTALL_ANSWER.parse(await res.json())
+      return answer.ok ? { state: "uninstalled" } : { state: "refused", reason: answer.reason }
+    },
+    ifUninstalled: async id => {
+      const res = await sendWrite("api/screen-plugins/if-uninstalled", { id })
+      if (!res?.ok) fail("E428", { id, status: res ? `${res.status}` : "no answer" })
+      const answer = IF_UNINSTALLED_ANSWER.parse(await res.json())
+      return {
+        moved: answer.ok ? movedOf(answer.moved) : BROKEN,
+        stops: answer.stops ?? [],
+        annotations: answer.annotations,
+      }
+    },
+    purgeUnreadable: async id => {
+      const res = await sendWrite("api/unreadable/purge", { id })
+      if (!res?.ok) fail("E407", { id, status: res ? `${res.status}` : "no answer" })
+      return PURGE_ANSWER.parse(await res.json()).ok ? PURGED : NOT_INSIDE
+    },
+    movedIfOff: async ids => {
+      const res = await post("api/unreadable/if-off", { ids })
+      if (!res?.ok) fail("E408", { status: res ? `${res.status}` : "no answer" })
+      const answer = MOVED_IF_OFF_ANSWER.parse(await res.json())
+      return {
+        moved: answer.ok ? movedOf(answer.moved) : BROKEN,
+        stops: answer.stops ?? [],
+      }
+    },
+    pageUsers: async ids => {
+      const res = await post("api/page-users", { ids })
+      if (!res?.ok) fail("E419", { status: res ? `${res.status}` : "no answer" })
+      return PAGE_USERS_ANSWER.parse(await res.json())
+    },
+    assetPages: async asset => {
+      const res = await post("api/asset-pages", { asset })
+      if (!res?.ok) fail("E420", { status: res ? `${res.status}` : "no answer" })
+      return ASSET_PAGES_ANSWER.parse(await res.json()).pages
+    },
+    putAsset: async bytes => {
+      const res = await sendWriteBody("api/assets", "application/octet-stream", bytes)
+      if (!res?.ok) fail("E417", { status: res ? `${res.status}` : "no answer" })
+      return ASSET_PUT.parse(await res.json())
+    },
+    assetUrl: id => `api/assets/${encodeURIComponent(id)}`,
+    pluginFileUrl,
+    readPluginFile: pluginFileReader(pluginFileUrl, url => net.fetch(url)),
+    assetType: async id => {
+      const res = await net.fetch(`api/assets/${encodeURIComponent(id)}`, { method: "HEAD" }).catch(() => null)
+      return res?.ok ? (res.headers.get("Content-Type") ?? undefined) : undefined
+    },
+    search: async q => {
+      const res = await net.fetch(`api/search?${wideSearchParams(q)}`)
+      if (!res.ok) fail("E403", { status: `${res.status}` })
+      return WIDE_SEARCH_ANSWER.parse(await res.json())
+    },
+  }
+}

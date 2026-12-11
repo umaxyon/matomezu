@@ -1,6 +1,7 @@
 // 置いたアイテムで描くページ（紙・スライドなど）の検索: 形とつなぐものの定義に search を、アクションの定義に searchReplace を書き足し、プレゼンテーションの search を itemsSearch で作る。
 // 形は shapesText と同じ読む順（子の形は親のあと）に並べ、そのあとにつなぐもの（置いた順）。検索単位の名前は「アイテムの id/物の中の検索単位の名前」
 
+import type { ActionId } from "../../../core/catalog"
 import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
 import type { ActionDef } from "../../../core/def/action"
 import type { ConnectorData, ShapeData } from "../../../core/def/item"
@@ -70,7 +71,9 @@ function itemSearchOf(catalog: CoreCatalog, item: PlacedItem | ShapeData): ItemS
 
 // 種類 item のアイテムの検索単位を替えるアクション（searchReplace を書き、attach の items に item を持つ物。ページ page のタイプで使えない物は除く）
 function searchReplacerOf(catalog: CoreCatalog, page: Page, item: string): ActionDef | undefined {
-  const def = [...catalog.actions.values()].find(a => a.searchReplace && a.attach?.items?.includes(item))
+  const def = [...catalog.actions.values()].find(
+    a => a.searchReplace && (a.attach?.items as readonly string[] | undefined)?.includes(item),
+  )
   return def && inspect(catalog, { kind: "type", action: def.id, type: page.type }).value === true ? def : undefined
 }
 
@@ -138,7 +141,7 @@ export function itemsSearch(
       if (search.props?.includes(inner.piece)) return propsChange(item.id, { [inner.piece]: inner.after })
       const action = searchReplacerOf(catalog, page, item.item)
       const args = action?.searchReplace?.(item, inner) ?? "none"
-      return action && args !== "none" ? { action: action.id, args } : "none"
+      return action && args !== "none" ? { action: action.id as ActionId, args } : "none"
     },
   }
 }

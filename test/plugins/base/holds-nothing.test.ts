@@ -2,35 +2,25 @@
 // 置き場所の確かめを出すのは core（perform-library.ts の placeChecksBetween）
 import { expect, test } from "bun:test"
 import { USER } from "../../../web/src/core/actor"
-import type { ActionContext } from "../../../web/src/core/def/action"
 import type { PlaceFolder } from "../../../web/src/core/def/permission"
 import { withSystemFolders } from "../../../web/src/core/entries"
 import { type Folder, HOME_ID, type Library, TRASH_ID } from "../../../web/src/core/folders"
 import { placeChecksBetween } from "../../../web/src/core/perform-library"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
 import { readerOf } from "../../../web/src/core/record-source"
-import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { DOCUMENTS, HOLDS_NOTHING, WORKROOMS } from "../../../web/src/plugins/base/library/system-folders"
 import { SCRAP_TRAY } from "../../../web/src/plugins/base/scrap/scrap"
 import { worldOf } from "../../../web/src/store/world"
 import { DRAWING } from "../../lineup"
-import { CORE_CATALOG, newStore, sequence } from "../../support"
+import { actionCtx, CORE_CATALOG, newStore, sequence } from "../../support"
 
 const NOW = "2026-11-23T01:00:00.000Z"
 
-const ctxOf = (): Omit<ActionContext, "naming"> => ({
-  catalog: CORE_CATALOG,
-  controlCenter: BUILTIN_CONTROL_CENTER,
-  lang: "en",
-  newId: sequence("n"),
-  now: NOW,
-  today: "2026-11-23",
-  actor: USER,
-})
+const ctxOf = () => actionCtx({ now: NOW })
 const run = (world: World, id: string, args: unknown = {}): PerformedIn =>
   performIn(world, `@matomezu/base:${id}`, args, undefined, ctxOf())
 
-// 書庫ホームにシステムフォルダ（ドキュメント・スクラップトレイ・ワークルーム。id は sf で始まる）と、空のフォルダ f を足した世界
+// 書庫ホームにシステムフォルダ（ドキュメント・スクラップトレイ・ワークルーム。id は sf で始まる）と、空のフォルダ f を足した状態
 function prepared(): World {
   const { state } = newStore({ now: () => NOW })
   const start = worldOf(state.getState())
@@ -50,7 +40,7 @@ function prepared(): World {
   }
 }
 
-// 世界 world の、印 mark のシステムフォルダの id
+// 状態 world の、印 mark のシステムフォルダの id
 const markedIn = (world: World, mark: string): string => {
   const found = Object.values(world.folders).find(f => f.folderRole === "folder" && f.systemFolder === mark)
   if (!found) throw new Error(`no ${mark}`)

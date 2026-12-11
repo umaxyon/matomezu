@@ -1,10 +1,11 @@
 // ホストに送る物の列: まだ確かめられていない自分のアクションバルク（1 つずつ順に送り、届かなければ送り直す）と、
 // 送れるまで溜めておく AI 編集チケットの出来事とログの行。
 
-import type { AIEditTicketOutcome, DoneBulk, HostAnswer, MatomezuInstance } from "../store/state"
-import type { Net } from "./server"
+import type { MatomezuInstance } from "../store/instance"
+import type { AIEditTicketOutcome, DoneBulk, HostAnswer } from "../store/state"
+import type { Net } from "./net"
 
-export const RETRY_MS = 2000 // 届かなかったアクションを送り直す・読めなかった世界を読み直す・名乗れなかった物を名乗り直すまで
+export const RETRY_MS = 2000 // 届かなかったアクションを送り直す・読めなかった状態を読み直す・名乗れなかった物を名乗り直すまで
 const LEAVE_GRACE_MS = 1000 // 窓を離れるときに送るのは、知らせのつながりが切れてからこれより経っていないときだけ
 const MAX_TRIES = 3 // 常駐が 5xx を返したアクションを送る回数（超えたら外す）
 const MAX_LOG_LINES = 50 // 常駐に送れずに溜めておく、ログの行の数（超えたら古い方を捨てる。常駐が一度に受ける行の数と同じ）
@@ -27,7 +28,7 @@ export interface SendQueueDeps {
   onlineWithin: (ms: number) => boolean // 知らせにつながっているか、切れてから ms より経っていないか
   link: () => number // 今のつながりの番号
   instance: () => MatomezuInstance | null
-  show: () => void // 確かめた世界の上に、まだ確かめられていないアクションを出す
+  show: () => void // 確かめた状態の上に、まだ確かめられていないアクションを出す
   visitor: () => boolean // ビジターの窓か（常駐の、利用者の窓だけの口〈AI 編集チケット・ログ〉には送らない）
 }
 

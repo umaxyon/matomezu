@@ -40,7 +40,7 @@ test("base 以外のプラグインは、ほかの種類の郵便を足せず、
   expect(keeps("@ex/tour:offer", mail(OWN), "removed")).toBe(false)
 })
 
-test("base 以外のプラグインが足す郵便は、送り手が行った者と合い、今ある郵便の後ろに届き、見た印を持たない", () => {
+test("base 以外のプラグインが足す郵便は、送り手がアクターと合い、今ある郵便の後ろに届き、見た印を持たない", () => {
   const inR1 = { kind: "ai", workroom: { id: "r1" } }
   const sender = { participant: "p", workroom: "r1" }
   expect(keeps("@ex/tour:offer", "none", mail(OWN, { sender }), MAIL.id, inR1)).toBe(true)

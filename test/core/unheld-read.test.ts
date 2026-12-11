@@ -44,6 +44,18 @@ test("持っている行と中身を持っていない行の混じるブック�
   expect(read.books.map(b => b.id)).toEqual(["B"])
 })
 
+test("バインダ背景の行が中身を持っていなくても、ブックは行のまま入る（並びのページと一緒でも、ひとりでも）", () => {
+  for (const meta of [["s1", "x1-bg"], ["x1-bg"]]) {
+    const read = windowRead(rows(meta))
+    expect(read.warnings).toEqual([])
+    expect(read.library.pages["x1-bg"]).toMatchObject({ id: "x1-bg", unheld: true })
+    expect((read.library.folders.x1 as { background?: unknown } | undefined)?.background).toEqual({
+      kind: "page",
+      id: "x1-bg",
+    })
+  }
+})
+
 test("ブックの外のページの、中身を持っていない行は、表に入る", () => {
   const read = windowRead(rows(["o1"]))
   expect(read.library.pages.o1).toMatchObject({ id: "o1", unheld: true })

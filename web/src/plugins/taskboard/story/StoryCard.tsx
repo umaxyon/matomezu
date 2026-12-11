@@ -2,7 +2,7 @@
 // クリックで選び、ダブルクリック（キーなら Enter）でそのストーリーのボード。動かせるなら掴んで動かせ、矢印を引けるなら、選んでいる間は右の縁に矢印を引く点を出す
 import type { KeyboardEvent, PointerEvent } from "react"
 import { useMessages } from "../../../plugin-api/ui"
-import { useAnchorRef, useClickOrDouble } from "../../base/ui"
+import { EmojiText, useAnchorRef, useClickOrDouble } from "../../base/ui"
 import { RunnerIcon } from "../icons"
 import { kit } from "../kit"
 import type { Rect } from "./map-geometry"
@@ -49,7 +49,7 @@ export function StoryCard({
   const t = useMessages(kit)
   const click = useClickOrDouble(onSelect, onOpen)
   const anchor = useAnchorRef()
-  // Enter はいつも開く。Space は押す（click を起こすので、選ぶ。鳥の道具の間は鳥の道具のレイヤーが受けてスタンドを出す）
+  // Enter はいつも開く。Space は押す（click を起こすので、選ぶ。鳥ツールの間は鳥ツールのレイヤーが受けてスタンドを出す）
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget) return
     if (e.key === "Enter") {
@@ -83,7 +83,9 @@ export function StoryCard({
         {state === "in-progress" ? <RunnerIcon /> : null}
         {label}
       </span>
-      <span className={styles.cardName}>{story.name}</span>
+      <span className={styles.cardName}>
+        <EmojiText text={story.name} />
+      </span>
       {counts ? <StoryProgressBar counts={counts} /> : null}
       {selected && linkHandlers ? (
         // biome-ignore lint/a11y/useSemanticElements: ストーリーカード（role が button の div）の中に置くので、button 要素にできない

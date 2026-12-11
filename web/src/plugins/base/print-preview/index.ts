@@ -4,7 +4,8 @@
 // 設定（settings.ts）を変えるのはアクション print-preview-update だけで、印刷プレビューの間も行え、画面の履歴（Undo）には入れない
 
 import { z } from "zod"
-import type { CoreCatalog } from "../../../core/core-catalog"
+import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
+import { problem } from "../../../core/errors"
 import type { Folder, Library, PageRow } from "../../../core/folders"
 import { inTrash, NO_OUTERMOST, type Outermost, outermostOf } from "../../../core/folders-tree"
 import { idInText } from "../../../core/id-in-text"
@@ -41,6 +42,9 @@ declare module "../../../core/catalog" {
     printCrossing?: "ask"
   }
   interface PresentationExtras {
+    // false なら、このプレゼンテーションのページは刷らず、絵にも描かない（紙が効かない。paper: false と一緒に書く）。
+    // そのタイプのページは、紙と向きの入力Form を出さず、紙と向きを受け付けるアクションが断る（ページの紙と向きの値は残す）
+    drawn?: false
     // ページ page の印刷区画。並べ方を描くときに決めるプレゼンテーション（ツリーなど）が、ビューがステージに知らせる広さと同じ座標で返す。
     // setting はそのページで効いている設定の値、grow は増やす向き（可変ページでなければ NO_GROW）。purpose は数える物: print は印刷プレビューと
     // 印刷に並べる並べ方（改ページなど印刷のときだけの並べ直しのあと）、screen はステージに描く並べ方（何も載っていない印刷区画を暗くするのに使う）。
@@ -52,6 +56,12 @@ declare module "../../../core/catalog" {
     ): PrintSheets
   }
 }
+
+// drawn: false は paper: false のプレゼンテーションだけが書く（台帳アセンブルのときの確かめ。ビューとの食い違いは見た目の確かめ DRAWN_VIEW_CHECK）
+export const DRAWN_CHECK: CatalogCheckDef = catalog =>
+  [...catalog.presentations.values()]
+    .filter(p => p.drawn === false && p.paper !== false)
+    .map(p => problem("E162", { id: p.id }))
 
 export {
   BACKGROUND_PRINT,

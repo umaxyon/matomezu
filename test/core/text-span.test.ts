@@ -1,5 +1,5 @@
 // スパン（core/text-span.ts）: 文字列の違いでスパンを写す。違いより前はそのまま、後ろはずらし、範囲の字を置き換えたら置き換えた字に付き、境に足した字は含めず、
-// 字が全部消えたら無くなる。アノテーションの結び付く物としての確かめと写し（core/annotation.ts の fits・prune）と、書き込みの道（core/perform-world.ts）
+// 字が全部消えたら無くなる。アノテーションの結び付く物としての確かめと写し（core/annotation.ts の fits・prune）と、書き込みの道（core/perform-world.ts の performIn と、core/perform-world-changes.ts）
 
 import { expect, test } from "bun:test"
 import { USER } from "../../web/src/core/actor"
@@ -113,7 +113,7 @@ const CTX = {
   actor: USER,
 } as const
 
-// 世界 tables の、ページ m の原文の「前」を「まえがき」に替えたときの、m のアノテーション
+// 状態 tables の、ページ m の原文の「前」を「まえがき」に替えたときの、m のアノテーション
 function rewritten(tables: ReturnType<typeof libraryWith>) {
   const world = {
     ...tables,

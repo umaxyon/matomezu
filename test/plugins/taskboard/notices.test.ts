@@ -10,6 +10,7 @@ import { workEnded } from "../../../web/src/plugins/base/participant/worker-book
 import { PROJECT, type Project } from "../../../web/src/plugins/taskboard/project"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket/ticket"
 import { CORE_CATALOG } from "../../support"
+import { fullTicket } from "../../taskboard-fixtures"
 
 const A = (id: string) => `@matomezu/taskboard:${id}`
 type Done = Extract<PerformedIn, { ok: true }> & { result: Record<string, unknown> }
@@ -138,12 +139,7 @@ test("完了で担当を外したときと、チケットを消したときは�
 
 test("チケットの作業は、閉じた時点（completedAt）を持ったときだけ終わる（完了のレーンの中で直しても終わらない）", () => {
   const read = readerOf(CORE_CATALOG, sourceOf({}), [])
-  const ticket = (completedAt?: string) => ({
-    id: "t",
-    project: "p",
-    lane: "x",
-    ...(completedAt ? { completedAt } : {}),
-  })
+  const ticket = (completedAt?: string) => fullTicket({ lane: "x", ...(completedAt ? { completedAt } : {}) })
   const ends = (before: unknown, after: unknown) => workEnded(CORE_CATALOG, read, TICKET.id, before, after)
   expect(ends(ticket(), ticket("2026-12-03T00:00:00.000Z"))).toBe(true)
   expect(ends(ticket("2026-12-03T00:00:00.000Z"), ticket("2026-12-03T00:00:00.000Z"))).toBe(false)

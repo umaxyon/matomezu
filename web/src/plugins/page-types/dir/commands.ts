@@ -4,7 +4,9 @@
 // 選んでいる行の＋が、フォルダとファイルを足す（フォルダの行は中の末尾に。閉じていれば開く。ファイルの行はすぐ下に）。
 // 行の右クリックのメニューで、ノードの設定のダイアログを開き、フォルダの直下を名前で並べ（昇順・降順）、消す（Delete・Backspace でも。根は消せない。消したら、すぐ上の行を選ぶ）。
 // フォルダを選んで Tab を押すと、中に足す種類を選び始める（その場の編集の名前 KIND_PICK。選ぶ枠はビューが出す）。キーはディレクトリ構成図のプレゼンテーションの範囲
+
 import type { CommandContext } from "../../../plugin-api"
+import { NOT_EDITING } from "../../../plugin-api"
 import { hasOpenedPage, refusalMessage, whenPerformed } from "../../base"
 import { FOLDER_CLOSE, FOLDER_SORT, NODE_ADD, NODE_REMOVE, NODE_UPDATE } from "./actions"
 import { DIR_KEY_SCOPE, NODE_SETTINGS_DIALOG } from "./dir"
@@ -49,7 +51,7 @@ type CommandActions = Parameters<typeof FOLDER_TOGGLE.run>[1]
 
 // 鉛筆の間で、その場の編集中でない（ディレクトリ構成図のページを開いている）
 const penciling = (ctx: CommandContext) =>
-  ctx.stage.tool === PENCIL_TOOL.id && ctx.stage.editing === "none" && dirAt(ctx) !== null
+  ctx.stage.tool === PENCIL_TOOL.id && ctx.stage.editing === NOT_EDITING && dirAt(ctx) !== null
 
 // 断られたわけをトーストで知らせる
 const refused = (ctx: CommandContext, a: CommandActions, done: Parameters<typeof refusalMessage>[1]) =>

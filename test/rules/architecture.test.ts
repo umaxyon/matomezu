@@ -2,6 +2,7 @@
 import { describe, expect, test } from "bun:test"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { basename, dirname, join, resolve } from "node:path"
+import { importsIn, localName } from "../../scripts/import-graph"
 import { MEDIATED, MEDIATED_CATALOG_KEYS, MEDIATED_FIELDS, MEDIATED_KEYS } from "../../web/src/core/mediator/assemble"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import {
@@ -29,23 +30,10 @@ import {
 test("外のライブラリを読むファイルは、そのライブラリの型を書き出す物に出さない（matomezu の形に移して出す）", () => {
   const bad = Object.keys(LIBRARY_READERS).flatMap(rel => {
     const text = sources.find(f => f.rel === rel)!.text
-    // そのライブラリから読み込んだ名前（import type * as X・import { a, b }）
-    const names = [
-      ...text.matchAll(/^import\s+(?:type\s+)?(?:\*\s+as\s+(\w+)|\{([^}]*)\})\s+from\s+["']([^"']+)["']/gm),
-    ]
-      .filter(m => LIBRARY_READERS[rel]!.includes(m[3]!))
-      .flatMap(m =>
-        m[1]
-          ? [m[1]]
-          : m[2]!.split(",").map(
-              n =>
-                n
-                  .trim()
-                  .split(/\s+as\s+/)
-                  .pop()!,
-            ),
-      )
-      .filter(n => n !== "")
+    // そのライブラリから読み込んだ名前（import type * as X・import { a, b as c }・既定の名前）
+    const names = importsIn(text)
+      .filter(i => i.kind === "import" && LIBRARY_READERS[rel]!.includes(i.to))
+      .flatMap(i => [...i.whole.map(w => w.replace(/^\* as /, "")), ...i.names.map(localName)])
     // 一番外の文（行の頭で始まる所ごと）のうち、書き出す物。関数は中身を除いた形（引数と返す型）だけを見る
     const exported = text
       .split(/\n(?=\S)/)
@@ -351,26 +339,14 @@ function valueExportsOf(text: string): string[] {
 // file が名前で読む物: [行き先のモジュール, 名前]（import { a, b as c } と export { a } from。型だけの物は除く）
 // withTypes なら、型として読む名前（import type・type 付きの名前。typeof で値の型を読む物など）も数える
 function namedReadsOf(file: { path: string; text: string }, withTypes = false): [string, string][] {
-  return [...file.text.matchAll(/^(import|export)\s+(type\s+)?\{([^}]*)\}\s*from\s*["'](\.[^"']+)["']/gm)].flatMap(
-    m => {
-      if (m[2] && !withTypes) return []
-      const target = relative(SRC, resolve(dirname(file.path), m[4]!)).replace(/\/index$/, "")
-      return m[3]!
-        .split(",")
-        .map(n => n.trim())
-        .filter(n => n !== "" && (withTypes || !n.startsWith("type ")))
-        .map(
-          n =>
-            [
-              target,
-              n
-                .replace(/^type\s+/, "")
-                .split(/\s+as\s+/)[0]!
-                .trim(),
-            ] as [string, string],
-        )
-    },
-  )
+  return importsIn(file.text)
+    .filter(i => (i.kind === "import" || i.kind === "export") && i.to.startsWith(".") && (withTypes || !i.typeOnly))
+    .flatMap(i => {
+      const target = relative(SRC, resolve(dirname(file.path), i.to)).replace(/\/index$/, "")
+      return i.names
+        .filter(n => withTypes || !n.startsWith("type "))
+        .map(n => [target, n.replace(/^type /, "").split(" as ")[0]!] as [string, string])
+    })
 }
 const moduleOf = (rel: string) => rel.replace(/\.tsx?$/, "").replace(/\/index$/, "")
 // 出し直しをたどって、元のモジュールの名前に戻す
@@ -425,24 +401,14 @@ test("core と store が出す名前で、土台が読まない物は、隠し�
   expect(Object.keys(HIDDEN_MOUTHS).filter(n => !unread.includes(n))).toEqual([])
 })
 
-// 値で読む先（web/src のファイル）。型だけの読み込み（import type・export type・名前が全部 type 付きの import）は数えず、
+// 値で読む先（web/src のファイル）。型だけの読み込み（scripts/import-graph.ts の typeOnly）は数えず、
 // export * from・export { x } from・副作用だけの import は値に数える
 function valueReadsOf(file: { path: string; text: string }): string[] {
-  const reads = [
-    ...file.text.matchAll(/^(import|export)\s+([^"';]*?)\s*from\s*["']([^"']+)["']|^import\s*["']([^"']+)["']/gm),
-  ].flatMap(m => {
-    const spec = (m[3] ?? m[4])!
-    const clause = m[2]?.trim() ?? ""
-    const named = /^\{([^}]*)\}$/.exec(clause)?.[1]
-    const names =
-      named
-        ?.split(",")
-        .map(n => n.trim())
-        .filter(n => n !== "") ?? []
-    const typeOnly =
-      /^type\b/.test(clause) || (m[1] === "import" && names.length > 0 && names.every(n => /^type\b/.test(n)))
-    return typeOnly || !spec.startsWith(".") || spec.endsWith(".css") ? [] : [resolve(dirname(file.path), spec)]
-  })
+  const reads = importsIn(file.text).flatMap(i =>
+    i.kind === "dynamic" || i.typeOnly || !i.to.startsWith(".") || i.to.endsWith(".css")
+      ? []
+      : [resolve(dirname(file.path), i.to)],
+  )
   return reads.flatMap(p => {
     const found = [`${p}.ts`, `${p}.tsx`, join(p, "index.ts"), join(p, "index.tsx")].find(f => existsSync(f))
     return found ? [relative(SRC, found)] : []
@@ -497,7 +463,7 @@ const GO_ALLOWED: Record<string, readonly string[]> = {
   ptyrun: [],
 }
 
-test("Go のパッケージは internal の下と、実行ファイルの入口（cmd/matomezu）とビルドの時だけ使う道具の入口（cmd/<道具の名前>）と埋め込みの画面（web）と、AI のプログラムと ADE ごとの部品（clients/<AI の名前>・clients/ade/<ADE の名前>）と、外のモジュールの写し（third_party/<名前>）だけ。道具・web・clients・third_party は matomezu のほかのパッケージを読まず、clients を読むのは cmd/matomezu だけ", () => {
+test("Go のパッケージは internal の下と、実行ファイルの入口（cmd/matomezu）とビルドの時だけ使うプログラムの入口（cmd/<プログラムの名前>）と埋め込みの画面（web）と、AI のプログラムと ADE ごとの部品（clients/<AI の名前>・clients/ade/<ADE の名前>）とそれらが共に使う物（clients/agentio）と、外のモジュールの写し（third_party/<名前>）だけ。そのプログラム・web・clients・third_party は matomezu のほかのパッケージを読まず（clients の中で clients/agentio を読むのは除く）、clients の外で clients を読むのは cmd/matomezu だけ", () => {
   const tops = readdirSync(ROOT, { withFileTypes: true })
     .filter(e => e.isDirectory() && !e.name.startsWith(".") && !["node_modules", "internal"].includes(e.name))
     .map(e => e.name)
@@ -509,10 +475,19 @@ test("Go のパッケージは internal の下と、実行ファイルの入口�
   expect(outside.filter(d => !d.startsWith("clients/") && !d.startsWith("third_party/") && !tools.includes(d))).toEqual(
     ["cmd/matomezu", "web"],
   )
-  const own = /"github\.com\/umaxyon\/matomezu\//
+  const own = /"github\.com\/umaxyon\/matomezu\/([^"]+)"/g
+  const reads = (f: string) => [...readFileSync(f, "utf8").matchAll(own)].map(m => m[1]!)
+  const allowed = (f: string) => {
+    const dir = relative(ROOT, dirname(f))
+    return dir.startsWith("clients/") && dir !== "clients/agentio" ? ["clients/agentio"] : []
+  }
   const bad = [...tools, "web", "clients", "third_party"]
     .flatMap(d => filesEnding(join(ROOT, d), ".go"))
-    .filter(f => own.test(readFileSync(f, "utf8")))
+    .flatMap(f =>
+      reads(f)
+        .filter(r => !allowed(f).includes(r))
+        .map(r => `${relative(ROOT, f)}: ${r}`),
+    )
   expect(bad).toEqual([])
   const readsClients = filesEnding(join(ROOT, "internal"), ".go").filter(f =>
     /"github\.com\/umaxyon\/matomezu\/clients\//.test(readFileSync(f, "utf8")),
@@ -555,7 +530,7 @@ test("Go のヘッダの名前（X-Matomezu-）の文字は、aiwire の外に�
   expect(bad).toEqual([])
 })
 
-// 常駐の入口は、合言葉（auth・ai）か、画面 cookie を持つブラウザだけ（screen。裏窓の役の鍵も通すのは screenForDrawing・drawOnly）。コードで cookie を渡す口（/cookie・/draw）は包まない。画面からの入口を sameOrigin だけで包むと、AI が画面の入口を使える抜け道になる（conventions/architecture.md「ホストとブラウザとのやり取り」）
+// 常駐の入口は、合言葉（auth・ai）か、画面 cookie を持つブラウザだけ（screen。裏窓の役の鍵も通すのは screenForDrawing・drawOnly）。コードで cookie を渡す口（/cookie・/draw）は包まない。画面からの入口を sameOrigin だけで包むと、AI が画面の入口を使える抜け道になる（conventions/architecture.md「常駐の入口とホストどうしのやり取り」）
 test("Go の常駐の入口（server.go の mux.Handle）は、auth・ai・screen・screenForVisitors・screenForDrawing・drawOnly のどれかで包む", () => {
   const text = readFileSync(join(ROOT, "internal/server/server.go"), "utf8")
   const routes = [...text.matchAll(/mux\.Handle\("([^"]*)",\s*(.*)$/gm)].map(m => ({
@@ -587,13 +562,13 @@ test("Go のホストどうしの入口（hosts_routes.go の mux.Handle）は�
   expect(routes.filter(r => /^peer\.Unpinned\(/.test(r.handler)).map(r => r.path)).toEqual([`"POST"+peer.PairingPath`])
 })
 
-// 行えるかの問いと行う所は、窓の行う者（インスタンスの actor。ビジターの窓ならビジター）で問う。利用者と決め打つ USER は、行う者を決める所と、利用者だけが行う所に限る
-test("行う者を利用者と決め打つ USER を読むのは、行う者を決める所と利用者だけが行う所だけ", () => {
+// 行えるかの問いと行う所は、窓のアクター（インスタンスの actor。ビジターの窓ならビジター）で問う。利用者と決め打つ USER は、アクターを決める所と、利用者だけが行う所に限る
+test("アクターを利用者と決め打つ USER を読むのは、アクターを決める所と利用者だけが行う所だけ", () => {
   const allowed = [
     "core/actor.ts", // 定義
     "core/workspace.ts", // その場の編集を終えるか（その場の編集は利用者の窓だけが始める）
-    "main.tsx", // 窓の行う者を、画面 cookie の役から決める
-    "store/store.ts", // インスタンスを作るときに、行う者を渡されなければ利用者にする
+    "main.tsx", // 窓のアクターを、画面 cookie の役から決める
+    "store/store.ts", // インスタンスを作るときに、アクターを渡されなければ利用者にする
     "plugins/base/mail/proposal.ts", // 変更提案郵便を受ける利用者のアクションの中で、提案を当てる
   ]
   const readers = sources

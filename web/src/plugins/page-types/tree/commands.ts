@@ -1,8 +1,10 @@
 // ツリーのコマンド: 上下左右のキーで、選んでいる節を動かす（伸びる向きのキーで最初の子へ、逆向きで親へ、横向きで隣の兄弟へ）と、
 // Home で根を選び、F2 で、選んでいる節のキャプションをその場で書き始める。Tab で子を、Enter ですぐ後ろの兄弟を足して、その場で書き始める（根に兄弟は足せない）。Delete（Backspace）と節の右クリックのメニューで、選んでいる節を子孫ごと消す（根は消せない。
 // 消したら、前の兄弟、無ければ親を選ぶ）。節の右クリックのメニューで、節の色と、子の節の大きさのダイアログを開く。編集の道具の間だけ。キーはツリーのプレゼンテーションの範囲（ステージの範囲より先に探す）
+
 import type { CommandContext } from "../../../plugin-api"
-import { hasOpenedPage, PAGE_BOOK_SETTINGS_DIALOG, refusalMessage, settingValue, whenPerformed } from "../../base"
+import { NOT_EDITING } from "../../../plugin-api"
+import { hasOpenedPage, refusalMessage, settingValue, whenPerformed } from "../../base"
 import { NODE_ADD, NODE_REMOVE, NODE_UPDATE } from "./actions"
 import {
   ADDED_EDIT,
@@ -19,7 +21,7 @@ import { GROW } from "./grow"
 import { kit } from "./kit"
 import { type NewNode, treeRootOf } from "./node"
 import { EDIT_TOOL } from "./tools"
-import { NODE_SIZE_DIALOG, TREE_KEY_SCOPE } from "./tree"
+import { NODE_SIZE_DIALOG, ROOT_EDIT_DIALOG, TREE_KEY_SCOPE } from "./tree"
 import { PAGE_UPDATE } from "./write"
 
 // 開いているページと、その根と伸びる向き（ツリーのページでなければ null）
@@ -57,7 +59,7 @@ export const NODE_SELECT_ROOT = kit.defineCommand({
   when: editingTree,
 })
 
-// 選んでいる節（何も選んでいなければ根）を編集し始める。子はその場で、根は設定のダイアログのページのタブで
+// 選んでいる節（何も選んでいなければ根）を編集し始める。子はその場で、根は根の編集のダイアログで
 export const NODE_EDIT = kit.defineCommand({
   id: "node-edit",
   performs: [NODE_UPDATE.id, PAGE_UPDATE],
@@ -67,7 +69,7 @@ export const NODE_EDIT = kit.defineCommand({
     const tree = treeAt(ctx)
     if (!tree) return
     const node = selectedIn(tree.root, ctx.stage.selection)
-    if (node === tree.root.id) return a.openDialog(PAGE_BOOK_SETTINGS_DIALOG.id, { tab: "page", page: tree.page.id })
+    if (node === tree.root.id) return a.openDialog(ROOT_EDIT_DIALOG.id, { page: tree.page.id })
     a.select([node])
     a.setEditing(CAPTION_EDIT)
   },
@@ -114,7 +116,7 @@ export function removeSelected(ctx: CommandContext, a: CommandOps, tree: OpenedT
 
 // その場の編集中でなく、選んでいる節が根でない（根を選んでいるときは出さないコマンドの when）
 export const childSelected = (ctx: CommandContext) => {
-  const tree = editingTree(ctx) && ctx.stage.editing === "none" ? treeAt(ctx) : null
+  const tree = editingTree(ctx) && ctx.stage.editing === NOT_EDITING ? treeAt(ctx) : null
   return tree !== null && selectedIn(tree.root, ctx.stage.selection) !== tree.root.id
 }
 
@@ -148,7 +150,7 @@ export const NODE_ADD_CHILD = addCommand(
   "node-add-child",
   "Add child",
   "child",
-  ctx => editingTree(ctx) && ctx.stage.editing === "none" && treeAt(ctx) !== null,
+  ctx => editingTree(ctx) && ctx.stage.editing === NOT_EDITING && treeAt(ctx) !== null,
 )
 
 // 根を選んでいるときは出さない
@@ -196,7 +198,7 @@ export const NODE_COLOR_EDIT = kit.defineCommand({
     a.select([selectedIn(tree.root, ctx.stage.selection)])
     a.setEditing(NODE_COLOR_PICK)
   },
-  when: ctx => editingTree(ctx) && ctx.stage.editing === "none" && treeAt(ctx) !== null,
+  when: ctx => editingTree(ctx) && ctx.stage.editing === NOT_EDITING && treeAt(ctx) !== null,
 })
 
 export const TREE_KEYS = [

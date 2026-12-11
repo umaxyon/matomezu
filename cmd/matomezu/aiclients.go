@@ -1,7 +1,7 @@
 package main
 
-// matomezu が部品を配る AI のプログラムの表（clients/<AI の名前> と同じ名前）。AI の名前を受けるコマンド（plugin・plugin-path・plugin remove・update）と、
-// 部品の食い違いの知らせは、この表を見る（update の opencode の入れ直しは、npm のパッケージで入れるので opencodeprogram を直に使う）。AI ごとの事情は clients/<AI の名前> が持ち、表はそれを並べるだけ
+// matomezu が部品を配る AI のプログラムの表（clients/<AI の名前> と同じ名前）。AI の名前を受けるコマンド（plugin・plugin-path・plugin remove・update・run）と、
+// 部品の食い違いの知らせと、AI のプログラムを探す所は、この表を見る。AI ごとの事情は clients/<AI の名前> と cmd/matomezu の clients_<AI の名前>.go が持ち、表はそれを並べるだけ
 
 import (
 	"fmt"
@@ -28,12 +28,36 @@ type aiClient struct {
 	splitAnswer bool
 	// plugin は、matomezu plugin install・enable・disable と update が扱う、同梱のプラグイン（AI のプログラムが npm から入れるなら nil）
 	plugin func() aiPlugin
+	// parts は、同梱のプラグインでなく、AI のプログラムの設定に npm のパッケージを書いて部品を入れる物（uninstall と update が扱う。plugin と一緒には持たない）
+	parts *configParts
+	// desktop は、コマンドが PATH に無いときに使う、デスクトップアプリが置いた CLI（無ければ nil）
+	desktop *desktopCLI
+	// run は、matomezu run が疑似端末の中で起動するときの事情（matomezu run で起動しないなら nil）
+	run *ptyProgram
+	// reloadsItself は、開いている会話が次のターンのあとで、更新した部品を自分で読み直すか（update の文に書く）
+	reloadsItself bool
+}
+
+// command は、AI のプログラムのコマンドの名前（プラグインを外すコマンドの最初の語）
+func (c aiClient) command() string { return c.remove[0][0] }
+
+// configParts は、AI のプログラムの設定に書いて入れる部品: 入っているか（installed）と、版 version の部品を入れ直すコマンド（add。最初の語が AI のプログラムのコマンド）
+type configParts struct {
+	installed func() bool
+	add       func(version string) []string
+}
+
+// desktopCLI は、デスクトップアプリが置いた CLI: 置き場（roots）、置き場から一番新しい物を探す（find）、プラグインを入れたあと利用者に伝える文（restart）
+type desktopCLI struct {
+	roots   func() []string
+	find    func(roots []string) (string, error)
+	restart string
 }
 
 // aiClients は、部品を配る AI のプログラム（並びはプラグインを外す順と、全部を扱うときの順）
 var aiClients = []aiClient{
 	{
-		name: "claude-code", aliases: []string{"claude"}, title: "Claude Code", remove: claudeprogram.Remove,
+		name: "claude-code", aliases: []string{"claude"}, title: "Claude Code", remove: claudeprogram.Remove, desktop: claudeDesktop, reloadsItself: true,
 		packageFolder: claudeprogram.PackageFolder, pluginRootEnvs: []string{claudeprogram.PluginRootEnv}, manifest: claudeprogram.ManifestDir,
 		plugin: func() aiPlugin {
 			return aiPlugin{
@@ -48,7 +72,7 @@ var aiClients = []aiClient{
 		},
 	},
 	{
-		name: "codex", title: "Codex", remove: codexprogram.Remove,
+		name: "codex", title: "Codex", remove: codexprogram.Remove, run: codexRun,
 		packageFolder: codexprogram.PackageFolder, pluginRootEnvs: codexprogram.PluginRootEnvs, manifest: codexprogram.ManifestDir,
 		plugin: func() aiPlugin {
 			return aiPlugin{
@@ -62,7 +86,8 @@ var aiClients = []aiClient{
 			}
 		},
 	},
-	{name: "opencode", title: "opencode", remove: opencodeprogram.Remove, splitAnswer: true},
+	{name: "opencode", title: "opencode", remove: opencodeprogram.Remove, splitAnswer: true,
+		parts: &configParts{installed: opencodeprogram.Installed, add: opencodeprogram.Add}},
 }
 
 // aiClientNamed は、名前 name（部品の組の名前か、受ける別名）の AI のプログラム
@@ -75,6 +100,16 @@ func aiClientNamed(name string) (aiClient, bool) {
 			if a == name {
 				return c, true
 			}
+		}
+	}
+	return aiClient{}, false
+}
+
+// aiClientOfProgram は、コマンドの名前 program の AI のプログラム
+func aiClientOfProgram(program string) (aiClient, bool) {
+	for _, c := range aiClients {
+		if c.command() == program {
+			return c, true
 		}
 	}
 	return aiClient{}, false

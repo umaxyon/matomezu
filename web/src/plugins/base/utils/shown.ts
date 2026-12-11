@@ -1,4 +1,4 @@
-// 鳥レンジ表示対象（鳥の道具で囲んだときに画面が見せていた物）を、書庫の物の id やページを作る先から引く。ダイアログとスクリーンの content が使う
+// 鳥レンジ表示対象（鳥ツールで囲んだときに画面が見せていた物）を、書庫の物の id やページを作る先から引く。ダイアログとスクリーンの content が使う
 import { NO_CONTENT, SHOWN_KINDS, type Shown, ShownSchema } from "../../../core/annotation"
 import { placeOf } from "../../../core/entries"
 import { fail } from "../../../core/errors"
@@ -24,7 +24,7 @@ export function libraryShownOf(folders: Folders, id: string): Shown | typeof NO_
   return at ? { kind: at.ref.kind, id } : NO_CONTENT
 }
 
-// ページを作るダイアログの鳥レンジ表示対象: 作る先（バインダ・書庫のフォルダか、書かなければ開いたステージが開いている物）
+// ページ作成ダイアログの鳥レンジ表示対象: 作る先（バインダ・書庫のフォルダか、書かなければ開いたステージが開いている物）
 export function newPageShownOf(args: NewPageDialogArgs, ctx: ShownContext): Shown | typeof NO_CONTENT {
   if (args.binder !== undefined) return { kind: SHOWN_KINDS.binder, id: args.binder }
   if (args.folder !== undefined) return libraryShownOf(ctx.folders, args.folder)

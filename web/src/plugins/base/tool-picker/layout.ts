@@ -6,6 +6,7 @@
 // どちらにも入らなければ出さない。
 // 道具を並べない所（道具 0 個でミニマップも無い）は、右プレスボタンだけをポインタの下（入らなければ上）に横 1 列で置く
 import type { Point, Rect, Size } from "../../../core/geom"
+import { clamp } from "../utils/clamp"
 
 export const ICON = 40 // アイコンの大きさ
 const GAP = 6 // アイコンの間
@@ -20,8 +21,6 @@ export interface PickerLayout {
   map: Rect | null // ミニマップの枠（入らなければ null）
   center: Point | null // 輪の真ん中（輪にしない、ボタンだけの置き方なら null）
 }
-
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi))
 
 // ミニマップを並べないとき（紙の無いステージ）の、pickerLayout の card
 export const NO_MAP = "none"
@@ -96,4 +95,29 @@ export function leftPicker(layout: PickerLayout, p: Point): boolean {
   const dx = Math.max(x0 - p.x, 0, p.x - x1)
   const dy = Math.max(y0 - p.y, 0, p.y - y1)
   return Math.hypot(dx, dy) > LEAVE_DIST
+}
+
+// 名前を出す側: 輪なら輪の外側で、真ん中から左右にずれたアイコンは横（上のミニマップに重ねない）、真上・真下のアイコンは上か下。
+// ボタンだけの横 1 列なら、ポインタ at のある側
+export function tipSide(layout: PickerLayout, slot: Point, at: Point): "above" | "below" | "left" | "right" {
+  const center = layout.center
+  if (!center) return slot.y < at.y ? "below" : "above"
+  const dx = slot.x + ICON / 2 - center.x
+  if (Math.abs(dx) >= ICON / 2) return dx > 0 ? "right" : "left"
+  return slot.y + ICON / 2 < center.y ? "above" : "below"
+}
+
+// 名前の位置（出す側の、アイコンの辺の真ん中から間を空けた所）
+export function tipPlace(layout: PickerLayout, slot: Point, at: Point) {
+  const g = 6
+  switch (tipSide(layout, slot, at)) {
+    case "right":
+      return { left: slot.x + ICON + g, top: slot.y + ICON / 2 }
+    case "left":
+      return { left: slot.x - g, top: slot.y + ICON / 2 }
+    case "below":
+      return { left: slot.x + ICON / 2, top: slot.y + ICON + g }
+    case "above":
+      return { left: slot.x + ICON / 2, top: slot.y - g }
+  }
 }

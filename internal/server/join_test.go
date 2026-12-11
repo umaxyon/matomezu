@@ -372,9 +372,9 @@ func TestTalkedBindsTheSessionByLinkAndWelcomesOnce(t *testing.T) {
 	got, _ := call(t, "POST", s.URL+"/api/ai/join", `{"ai":"claude","model":"opus","env":"wsl-linux","link":"6F1C2A3E-1111-4222-8333-444455556666"}`, nil)
 	var joined Joined
 	_ = json.Unmarshal([]byte(got), &joined)
-	talk := func(body string) SessionTalk {
+	talk := func(body string) aiwire.SessionTalk {
 		out, _ := call(t, "POST", s.URL+"/api/ai/talked", body, nil)
-		var r SessionTalk
+		var r aiwire.SessionTalk
 		if err := json.Unmarshal([]byte(out), &r); err != nil {
 			t.Fatalf("talked = %q", out)
 		}
@@ -641,16 +641,16 @@ func TestJoinWithAWorkroomOfAQuietParticipantCanBeAcceptedByTakingOver(t *testin
 func TestJoinedTextComesFromTheMessageTable(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
-	if got := hub.userJoinedText(Welcome{Workroom: "ひよこ"}); got != "Joined matomezu. Workroom name: ひよこ" {
+	if got := hub.userJoinedText(aiwire.Welcome{Workroom: "ひよこ"}); got != "Joined matomezu. Workroom name: ひよこ" {
 		t.Fatalf("en = %q", got)
 	}
 	postPerform(t, s.URL, `{"action":"@matomezu/base:settings-set","args":{"values":{"@matomezu/base:lang":"matomezu:ja"}},"lang":"ja"}`)
-	if got := hub.userJoinedText(Welcome{Workroom: "ひよこ"}); got != "matomezu に参加しました。ワークルーム名: ひよこ" {
+	if got := hub.userJoinedText(aiwire.Welcome{Workroom: "ひよこ"}); got != "matomezu に参加しました。ワークルーム名: ひよこ" {
 		t.Fatalf("ja = %q", got)
 	}
 }
 
-// spaceHasBoot は、この機械の印が起動ごとの識別子を持つか（Linux のとき。持たなければ「起動し直された」を確かめられない。印の形は process.Space）
+// spaceHasBoot は、このマシンの印が起動ごとの識別子を持つか（Linux のとき。持たなければ「起動し直された」を確かめられない。印の形は process.Space）
 func spaceHasBoot() bool {
 	parts := strings.Split(process.Space(), "|")
 	return len(parts) == 3 && parts[0] == "linux" && parts[2] != ""

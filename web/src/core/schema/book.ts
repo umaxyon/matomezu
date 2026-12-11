@@ -59,6 +59,8 @@ export interface BinderEntry {
   title: string
   pageType: string // 入れるページのタイプの id
   lineup: readonly AnyPage[]
+  // バインダ背景のページ（並びに入らない、同じタイプのページ 1 枚。バインダ背景を持つタイプのバインダだけが、いつも持つ）
+  background?: AnyPage
   settings?: OutermostSettings
 }
 // ステージエントリが持つ設定の項目の値（settings のフィールドの中身）
@@ -92,6 +94,6 @@ export type BookMeta = {
 } & SettingFields<OutermostSettingId>
 
 // バインダのエントリの、中のページをページメタだけにした物（ブックメタの並びのバインダ）
-export type BinderMeta = Omit<BinderEntry, "lineup"> & { lineup: readonly Page[] }
+export type BinderMeta = Omit<BinderEntry, "lineup" | "background"> & { lineup: readonly Page[]; background?: Page }
 
 export type { Page } from "./page"

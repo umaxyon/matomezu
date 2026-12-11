@@ -8,14 +8,15 @@ import { NO_CHANGES, TRASH_ID } from "../../web/src/core/folders"
 import { bookOf, tablesOf } from "../../web/src/core/folders-books"
 import { withChanges } from "../../web/src/core/folders-changes"
 import { idMaker, idsIn } from "../../web/src/core/ids"
-import { perform, performById, runAction } from "../../web/src/core/perform"
+import { perform, performById } from "../../web/src/core/perform"
 import { NOT_IN_BOOK } from "../../web/src/core/perform-permit"
+import { runAction } from "../../web/src/core/perform-run"
 import { performIn, permittedIn } from "../../web/src/core/perform-world"
 import type { ItemPage } from "../../web/src/core/placed"
 import type { Book } from "../../web/src/core/schema/book"
 import { blocksOf, boxData } from "../boxes"
 import { drawingPage, MARKDOWN, SLIDE, testBinder, testBook, testPage } from "../lineup"
-import { CORE_CATALOG, pageOf, sequence } from "../support"
+import { actionCtx, CORE_CATALOG, pageOf, sequence } from "../support"
 
 const ADD = "test:box-add"
 const RETITLE = "test:retitle"
@@ -179,15 +180,7 @@ const book = testBook("b1", "ブック", [
   drawingPage("p2", { title: "2", items: [box("b")], locked: true }),
   testPage(MARKDOWN, "m1", { title: "文書" }),
 ])
-const ctxOf = (newId: () => string = sequence()) => ({
-  catalog,
-  controlCenter: NO_CONTROL_CENTER,
-  lang: "en" as const,
-  newId,
-  now: "2026-01-01T00:00:00.000Z",
-  today: "2026-01-01",
-  actor: USER,
-})
+const ctxOf = (newId: () => string = sequence()) => actionCtx({ catalog, controlCenter: NO_CONTROL_CENTER, newId })
 const act = (b: Book, page: string, id: string, args: unknown, newId?: () => string) =>
   perform({ book: b, page } as never, id as never, args as never, ctxOf(newId) as never)
 const world = (...books: Book[]) => ({

@@ -1,230 +1,27 @@
 // チケットのアクション。チケットを足す・直すは AI も行え、チケットを消す・ロックを外すは利用者だけ
 import { z as zod } from "zod"
-import {
-  type ActionContext,
-  idInText,
-  idRef,
-  isUser,
-  NO_WORKROOM,
-  type WorkroomPayload,
-  workroomOfActor,
-} from "../../../plugin-api"
-import { isAdminActor, READS_ADMIN, READS_WORKROOM_KEYS } from "../../base"
-import { byOf, type Records, readsBy, recordIn, workroomsOf } from "../by"
-import {
-  CURRENT_WORK,
-  type CurrentWork,
-  currentWorksOf,
-  currentWorkWrite,
-  READS_CURRENT_WORK,
-  switchedWork,
-  withWaitTickets,
-} from "../current-work/work"
+import { idRef, NO_RECORD, REMOVED } from "../../../plugin-api"
+import { READS_ADMIN, READS_WORKROOM_KEYS } from "../../base"
+import { byOf, type Records, readRecord, readsBy, workroomsOf } from "../by"
+import { CURRENT_WORK, READS_CURRENT_WORK } from "../current-work/work"
 import { kit } from "../kit"
-import {
-  firstWorkingLane,
-  inDoneLane,
-  inWorkingLane,
-  laneToWorkOn,
-  PROJECT,
-  type Project,
-  sameName,
-  takesAssignees,
-  UNSORTED,
-} from "../project"
+import { inDoneLane, PROJECT, takesAssignees } from "../project"
 import { projectOf } from "../project/actions"
-import { STORY, storyLabel } from "../story"
 import { createRow, HISTORY_SUBJECT, moveRow } from "../ticket-history/rows"
+import { currentWorkWritesFor, laneForNewAssignees, makeCurrentFor } from "./assignment"
 import { ticketLabel } from "./label"
-import { type Candidate, namesAndIds, type Resolved, resolve } from "./resolve"
+import { notifyMessages, OTHER_HOST_TEXT_MAX, pickNotify } from "./notify"
+import { assigneeRefs, pickAssignees, pickLane, pickStory, pickTags, readsStories } from "./pick"
 import { PRIORITIES, PRIORITY_DEFAULT, TICKET, TICKET_NAME_MAX, type Ticket, VOLUME_DEFAULT, VOLUMES } from "./ticket"
 
 // アクションが読んだチケット（reads が id で答えた物）
-export const ticketOf = (ctx: Records, id: string): Ticket | undefined =>
-  recordIn(ctx, TICKET.id, id) as Ticket | undefined
-
-// プロジェクトのレーン（未分類の行は除く）・チケットタグの候補（id と名前）
-const lanesOf = (project: Project): Candidate[] =>
-  project.lanes.flatMap(l => (l.kind === "lane" ? [{ id: l.id, name: l.name }] : []))
-const tagCandidates = (project: Project): Candidate[] => project.tags.map(t => ({ id: t.id, name: t.name }))
-
-// 選べるレーンの文（断りに添える）: 1 レーン 1 行に「名前 (id): prompt」（prompt が空なら「名前 (id)」）、最後に unsorted。完了のレーンは選べないので並べない
-function laneChoices(project: Project): string {
-  const lines = project.lanes.flatMap(l =>
-    l.kind === "lane" && l.id !== project.doneLane
-      ? [`- ${l.name} (${l.id})${l.prompt.trim() === "" ? "" : `: ${l.prompt.trim().replace(/\s*\n\s*/g, " ")}`}`]
-      : [],
-  )
-  return `choose one of these lanes (name (id): prompt):\n${[...lines, `- ${UNSORTED}`].join("\n")}`
-}
-
-// レーン ref（id か名前。未分類は予約の unsorted）を id に決める。今のレーン current と同じ id ならそのまま通す（消したレーンのままでもよい）
-const pickLane = (project: Project, ref: string, current?: string): Resolved =>
-  ref === current ? { id: ref } : resolve(ref, lanesOf(project), "lane", UNSORTED, laneChoices(project))
-
-// 並び refs（id か名前）を id の並びに決める。今の並び current にある id はそのまま通す（消した物のままでもよい）。ほかは pick で 1 つずつ決め、同じ物を 2 回は断る（twice は断りの文）
-function pickAll(
-  refs: readonly string[],
-  current: readonly string[],
-  pick: (ref: string) => Resolved,
-  twice: string,
-): { ids: string[] } | { declined: string } {
-  const ids: string[] = []
-  for (const ref of refs) {
-    const found = current.includes(ref) ? { id: ref } : pick(ref)
-    if ("declined" in found) return found
-    ids.push(found.id)
-  }
-  return new Set(ids).size === ids.length ? { ids } : { declined: twice }
-}
-
-// タグ refs を id の並びに決める。新しく付けられるのは有効なタグだけ（今付いているタグ current は、無効になっていても、名前で指しても通す）
-const pickTags = (project: Project, refs: readonly string[], current: readonly string[]) =>
-  pickAll(
-    refs,
-    current,
-    ref => {
-      const enabled = tagCandidates({ ...project, tags: project.tags.filter(t => t.enabled) })
-      const found = resolve(ref, tagCandidates(project), "tag", undefined, namesAndIds(enabled))
-      if ("declined" in found) return found
-      return current.includes(found.id) || enabled.some(t => t.id === found.id)
-        ? found
-        : { declined: `the tag "${ref}" is not enabled in the project` }
-    },
-    "a tag is there twice",
-  )
-
-// ストーリーを指すときに読む、ストーリーの索引キー（プロジェクトの物だけを候補にする。チケットを直すときは、チケットのプロジェクトを reads の引数〈on はチケットの id〉から引けないので全部を読み、プロジェクトで分ける）
-const readsStories = (project?: string) => ({
-  subject: STORY.id,
-  where: project === undefined ? [] : [{ key: "project" as const, eq: project }],
-  keysOnly: true as const,
-})
+export const ticketOf = (ctx: Records, id: string) => readRecord(ctx, TICKET, id)
 
 // ストーリー無しにするときの、ticket-update の story の値
-export const NO_STORY = "none"
-
-// ストーリー ref（id・番号の見せ方〈S01〉・名前）を、プロジェクト project のストーリーの id に決める。今のストーリー current と同じ id ならそのまま通す（閉じたストーリーのままでもよい）。
-// 新しく入れられるのは閉じていないストーリーだけ
-function pickStory(ctx: Records, project: Project, ref: string, current?: string): Resolved {
-  if (ref === current) return { id: ref }
-  const stories = Object.entries(ctx.keys?.[STORY.id] ?? {})
-    .filter(([, k]) => k.project === project.id)
-    .map(([id, k]) => ({ id, number: Number(k.number), name: String(k.name ?? ""), closed: k.closed === 1 }))
-    .sort((a, b) => a.number - b.number)
-  const byLabel = stories.find(s => sameName(storyLabel(project.storyPrefix, s.number), ref, true))
-  const found = byLabel ? { id: byLabel.id } : resolve(ref, stories, "story")
-  if ("declined" in found) return found
-  return stories.find(s => s.id === found.id)?.closed
-    ? { declined: `the story "${ref}" is closed: no ticket can be put into it` }
-    : found
-}
-
-// 担当 refs（ワークルームの id か名前の並び）を id の並びに決める（今の担当にある id はそのまま通す）
-const pickAssignees = (ctx: Records, refs: readonly string[], current: readonly string[]) =>
-  pickAll(refs, current, ref => resolve(ref, workroomsOf(ctx), "workroom"), "an assignee is there twice")
-
-// ticket-update の担当の引数（担当の並びの全部 assignees か、1 つ足す assigneeAdd か、1 つ外す assigneeRemove）を、変えたあとの担当 refs の並びにした物（変えなければ undefined）。
-// current は今の担当。足すのは並びの最後へ。外すのは今の担当の 1 つ（今の担当の id でも外せる）
-function assigneeRefs(
-  ctx: Records,
-  args: {
-    assignees?: readonly string[] | undefined
-    assigneeAdd?: string | undefined
-    assigneeRemove?: string | undefined
-  },
-  current: readonly string[],
-): readonly string[] | undefined | { declined: string } {
-  const given = [args.assignees, args.assigneeAdd, args.assigneeRemove].filter(a => a !== undefined)
-  if (given.length > 1) return { declined: "give only one of assignees, assigneeAdd and assigneeRemove" }
-  if (args.assigneeAdd !== undefined) {
-    const found = resolve(args.assigneeAdd, workroomsOf(ctx), "workroom")
-    if ("declined" in found) return found
-    if (current.includes(found.id)) return { declined: `"${args.assigneeAdd}" is already an assignee of the ticket` }
-    return [...current, found.id]
-  }
-  if (args.assigneeRemove !== undefined) {
-    const ref = args.assigneeRemove
-    const found = current.includes(ref) ? { id: ref } : resolve(ref, workroomsOf(ctx), "workroom")
-    if ("declined" in found) return found
-    if (!current.includes(found.id)) return { declined: `"${ref}" is not an assignee of the ticket` }
-    return current.filter(w => w !== found.id)
-  }
-  return args.assignees
-}
-
-// ほかのホストへ運ぶワークルーム宛ての文の字数の上限（常駐の上限 internal/server/peer_message.go の messageTextMax の写し。超えると常駐が書き込みを断る）
-export const OTHER_HOST_TEXT_MAX = 4000
-
-// 本文に足すときに知らせる、ほかのホストのワークルーム（名前とホストエイリアス）
-interface OtherHostRoom {
-  workroom: string
-  host: string
-}
-
-// 本文に足すときに知らせる先: このホストのワークルームの id の並びと、ほかのホストのワークルームの並び
-interface NotifyTargets {
-  ids: string[]
-  others: OtherHostRoom[]
-}
-
-// 本文に足すときに知らせるワークルーム refs（このホストは id か名前、ほかのホストはワークルームの名前とホストエイリアスの組）を決める。
-// 行う者がワークルームの AI で、本文に足すとき（bodyAppend）だけ受ける。自分のワークルームと、同じ先を 2 度は断る（ほかのホストのワークルームは、そのホストが確かめる）
-function pickNotify(
-  ctx: Records & Pick<ActionContext, "actor">,
-  refs: readonly (string | OtherHostRoom)[],
-  bodyAppend: string | undefined,
-): NotifyTargets | { declined: string } {
-  if (bodyAppend === undefined) return { declined: "notify is given only with bodyAppend" }
-  const own = workroomOfActor(ctx.actor)
-  if (own === NO_WORKROOM) return { declined: "notify is given only by the AI of a workroom" }
-  const twice = "a workroom is in notify twice"
-  const picked = pickAll(
-    refs.filter(r => typeof r === "string"),
-    [],
-    ref => resolve(ref, workroomsOf(ctx), "workroom"),
-    twice,
-  )
-  if ("declined" in picked) return picked
-  if (picked.ids.includes(own)) return { declined: "notify names your own workroom: leave it out" }
-  const others = refs.filter(r => typeof r !== "string")
-  const keys = new Set(others.map(o => JSON.stringify([o.host, o.workroom])))
-  return keys.size === others.length ? { ids: picked.ids, others } : { declined: twice }
-}
+export const STORY_UNSET_ARG = "none"
 
 // 完了のレーンへは、ticket-complete だけが入れる（担当を外す・チケット履歴を足すを一緒に行うため）
 const DONE_LANE_REFUSAL = "the done lane is entered only with ticket-complete: complete the ticket"
-
-// 知らせの文でチケットを指す形: 番号 "名前"（ほかのホストへの文はこれだけ。そのホストでは id を引けないので）
-const ticketTitle = (ticket: Ticket, project: Project) =>
-  `${ticketLabel(project.prefix, ticket.number)} "${ticket.name}"`
-
-// 知らせの文でチケットを指す形: 番号 "名前" (id)
-const ticketRef = (ticket: Ticket, project: Project) => `${ticketTitle(ticket, project)} (${idInText(ticket.id)})`
-
-// 本文に足した文 appended を、名指したワークルーム notify の AI へ知らせる 1 通ずつ。このホストの送り先に AI がいなければ、その 1 通だけ送らずに、書いた AI への結果の知らせに載せる（report）。
-// ほかのホストへの文には、チケットの id を載せない（そのホストでは引けないので、番号と名前だけ）
-function notifyMessages(
-  notify: NotifyTargets,
-  appended: string,
-  ticket: Ticket,
-  project: Project,
-  rooms: readonly { id: string; name: string }[],
-): WorkroomPayload[] {
-  const names = notify.ids.flatMap(w => rooms.find(r => r.id === w)?.name ?? [])
-  const text = (ref: string) => `This was appended to the body of the ticket ${ref}, naming your workroom:\n${appended}`
-  return [
-    ...names.map(name => ({
-      to: { workroom: name },
-      text: text(ticketRef(ticket, project)),
-      noRecipient: "report" as const,
-    })),
-    ...notify.others.map(o => ({
-      to: { workroom: o.workroom, host: o.host },
-      text: text(ticketTitle(ticket, project)),
-    })),
-  ]
-}
 
 // 担当に新しく入れたワークルームのカレントワークを、このチケットにする指定（makeCurrent）
 const MAKE_CURRENT_ARG = zod.literal(true).optional()
@@ -232,82 +29,6 @@ const MAKE_CURRENT_ARG = zod.literal(true).optional()
 const WAITING_ARG = zod.array(idRef(zod.string().min(1))).optional()
 const MAKE_CURRENT_TEXT =
   "To hand work to a workroom, assign it and write what you ask of it in the body: its AI is told (do not also send it a message). When the ticket becomes a workroom's current work (now or later, in whatever way), its AI starts it without waiting, unless the workroom is in waitingAssignees: then its AI waits for the user's instructions (also after its conversation is cleared), once. waitingAssignees are workrooms among the assignees, by their ids or names (use it when the user asked to wait, or when you assign your own workroom to a ticket to be done later); an AI other than the administrator's sets it only for its own workroom. Refused for a workroom whose current work is already the ticket. makeCurrent: true (only the administrator's AI and the user) also makes the ticket the current work of the workrooms newly added to its assignees now, even when they have current work (that work stays assigned to them, as with ticket-start). With makeCurrent and lane left out (ticket-update), the ticket is moved to the first working lane when it is not in one; refused when the lane given is not a working lane, the project has no working lane, the ticket is completed, or no workroom is newly added to the assignees."
-
-// makeCurrent のときの、レーンと、カレントワークをこのチケットにするワークルーム（指定が無ければ lane のまま、ワークルームは無し）。
-// lane は指定が無いときのレーン、notWorking は引数でレーンを指したときの、作業中のレーンでないときの断りの文（指していなければ undefined）、added は担当に新しく入れたワークルーム
-function makeCurrentFor(
-  makeCurrent: true | undefined,
-  ctx: Records & Pick<ActionContext, "actor">,
-  project: Project,
-  lane: string,
-  notWorking: string | undefined,
-  added: readonly string[],
-): { lane: string; rooms: readonly string[] } | { declined: string } {
-  if (makeCurrent === undefined) return { lane, rooms: [] }
-  if (!isUser(ctx.actor) && !isAdminActor(ctx.actor, ctx))
-    return { declined: "makeCurrent is only for the administrator's AI and the user: ask the administrator" }
-  if (added.length === 0) return { declined: "makeCurrent needs a workroom newly added to the assignees" }
-  if (notWorking !== undefined && !inWorkingLane(project, lane) && !inDoneLane(project, lane))
-    return { declined: notWorking }
-  const working = laneToWorkOn(project, lane)
-  if (typeof working !== "string") return working
-  return { lane: working, rooms: added }
-}
-
-// 待機指定（waitingAssignees の refs。無ければ変えない）と makeCurrent（rooms をこのチケットにする）の、カレントワークの書き込み（ワークルームごとに 1 件）。
-// ticket はチケットの id、assignees は変えたあとの担当、works は読んだカレントワーク。
-// 担当でないワークルーム・カレントワークが既にこのチケットのワークルームに新しく付けるのは断る。管理者の AI と利用者でなければ、自分のワークルームのほかの印を変えると断る
-function currentWorkWritesFor(
-  ctx: Records & Pick<ActionContext, "actor">,
-  ticket: string,
-  refs: readonly string[] | undefined,
-  assignees: readonly string[],
-  rooms: readonly string[],
-): ReturnType<typeof currentWorkWrite>[] | { declined: string } {
-  const works = currentWorksOf(ctx)
-  const prev = (room: string): CurrentWork | undefined => works.find(w => w.id === room)
-  const next = new Map<string, CurrentWork>()
-  if (refs !== undefined) {
-    const picked = pickAll(refs, [], ref => resolve(ref, workroomsOf(ctx), "workroom"), "a workroom is there twice")
-    if ("declined" in picked) return picked
-    if (picked.ids.some(w => !assignees.includes(w)))
-      return { declined: "waitingAssignees are workrooms among the assignees" }
-    const own = workroomOfActor(ctx.actor)
-    const anyRoom = isUser(ctx.actor) || isAdminActor(ctx.actor, ctx)
-    for (const room of assignees) {
-      const was = prev(room)
-      const marked = was?.waitTickets?.includes(ticket) ?? false
-      const wanted = picked.ids.includes(room)
-      if (marked === wanted) continue
-      if (!anyRoom && room !== own)
-        return {
-          declined:
-            "only the administrator's AI and the user set waitingAssignees for other workrooms: an AI sets it only for its own workroom",
-        }
-      if (wanted && was?.ticket === ticket)
-        return {
-          declined: "the ticket is already the current work of a workroom in waitingAssignees: it cannot wait now",
-        }
-      const waits = was?.waitTickets ?? []
-      next.set(room, withWaitTickets(room, was, wanted ? [...waits, ticket] : waits.filter(t => t !== ticket)))
-    }
-  }
-  for (const room of rooms) next.set(room, switchedWork(room, ticket, next.get(room) ?? prev(room)))
-  return [...next.values()].map(currentWorkWrite)
-}
-
-// レーンを指さずに担当を before から after に変えたときの、チケットのレーン（変える前は lane）。
-// 担当が新しく入ったら作業中のレーン（並びで最初）へ移す。作業中のレーン・完了のレーンにあるとき・作業中のレーンが無いときは lane のまま
-function laneForNewAssignees(
-  project: Project,
-  lane: string,
-  before: readonly string[],
-  after: readonly string[],
-): string {
-  if (!after.some(w => !before.includes(w))) return lane
-  if (inWorkingLane(project, lane) || inDoneLane(project, lane)) return lane
-  return firstWorkingLane(project) ?? lane
-}
 
 export const TICKET_ADD = kit.defineAction({
   id: "ticket-add",
@@ -336,9 +57,9 @@ export const TICKET_ADD = kit.defineAction({
     waitingAssignees: WAITING_ARG,
   }),
   run: (now, args, ctx) => {
-    if (now !== "none") return { declined: "this adds a new ticket: leave on out" }
+    if (now !== NO_RECORD) return { declined: "this adds a new ticket: leave on out" }
     const project = projectOf(ctx, args.project)
-    if (!project) return { declined: "the project is not there" }
+    if (project === NO_RECORD) return { declined: "the project is not there" }
     const picked = pickLane(project, args.lane)
     if ("declined" in picked) return picked
     if (inDoneLane(project, picked.id)) return { declined: DONE_LANE_REFUSAL }
@@ -426,7 +147,7 @@ export const TICKET_UPDATE = kit.defineAction({
   // プロジェクトは、チケットが指す先なので書かない
   writes: [CURRENT_WORK.id, HISTORY_SUBJECT],
   reads: (args, actor) => [
-    ...(args.story === undefined || args.story === NO_STORY ? [] : [readsStories()]),
+    ...(args.story === undefined || args.story === STORY_UNSET_ARG ? [] : [readsStories()]),
     ...(args.assignees?.length ||
     args.assigneeAdd ||
     args.assigneeRemove ||
@@ -467,13 +188,13 @@ export const TICKET_UPDATE = kit.defineAction({
       .optional(),
   }),
   run: (now, args, ctx) => {
-    if (now === "none") return { declined: "name the ticket to change with on.record" }
+    if (now === NO_RECORD) return { declined: "name the ticket to change with on.record" }
     const body = nextBody(now.body, args)
     if (typeof body === "object") return body
     const notify = args.notify === undefined ? undefined : pickNotify(ctx, args.notify, args.bodyAppend)
     if (notify && "declined" in notify) return notify
     const project = projectOf(ctx, now.project)
-    if (!project) return { declined: "the project of the ticket is not there" }
+    if (project === NO_RECORD) return { declined: "the project of the ticket is not there" }
     const picked = args.lane === undefined ? undefined : pickLane(project, args.lane, now.lane)
     if (picked && "declined" in picked) return picked
     if (picked && inDoneLane(project, picked.id) && !inDoneLane(project, now.lane))
@@ -481,7 +202,9 @@ export const TICKET_UPDATE = kit.defineAction({
     const tags = args.tags === undefined ? undefined : pickTags(project, args.tags, now.tags)
     if (tags && "declined" in tags) return tags
     const story =
-      args.story === undefined || args.story === NO_STORY ? undefined : pickStory(ctx, project, args.story, now.story)
+      args.story === undefined || args.story === STORY_UNSET_ARG
+        ? undefined
+        : pickStory(ctx, project, args.story, now.story)
     if (story && "declined" in story) return story
     const refs = assigneeRefs(ctx, args, now.assignees)
     if (refs && "declined" in refs) return refs
@@ -508,7 +231,7 @@ export const TICKET_UPDATE = kit.defineAction({
     // 完了のレーンから出すと、リリースノートの状態と閉じた時点を外す（どちらも完了しているチケットだけが持つ）
     const leavesDone = lane !== undefined && inDoneLane(project, now.lane) && !inDoneLane(project, lane)
     const { story: _story, releaseNote, completedAt, ...rest } = now
-    const nextStory = args.story === NO_STORY ? undefined : (story?.id ?? now.story)
+    const nextStory = args.story === STORY_UNSET_ARG ? undefined : (story?.id ?? now.story)
     const next: Ticket = {
       ...rest,
       ...(releaseNote === undefined || leavesDone ? {} : { releaseNote }),
@@ -557,8 +280,8 @@ export const TICKET_REMOVE = kit.defineAction({
   userOnly: true,
   args: zod.strictObject({}),
   run: now => {
-    if (now === "none") return { declined: "name the ticket to remove with on.record" }
-    return { next: "removed", result: {} }
+    if (now === NO_RECORD) return { declined: "name the ticket to remove with on.record" }
+    return { next: REMOVED, result: {} }
   },
 })
 
@@ -572,7 +295,7 @@ export const TICKET_LOCK = kit.defineAction({
   target: TICKET.id,
   args: zod.strictObject({}),
   run: now => {
-    if (now === "none") return { declined: "name the ticket to lock with on.record" }
+    if (now === NO_RECORD) return { declined: "name the ticket to lock with on.record" }
     if (now.locked) return { declined: "the ticket is locked already" }
     return { next: { ...now, locked: true as const }, result: {} }
   },
@@ -587,7 +310,7 @@ export const TICKET_UNLOCK = kit.defineAction({
   target: TICKET.id,
   args: zod.strictObject({}),
   run: now => {
-    if (now === "none") return { declined: "name the ticket to unlock with on.record" }
+    if (now === NO_RECORD) return { declined: "name the ticket to unlock with on.record" }
     if (!now.locked) return { declined: "the ticket is not locked" }
     const { locked: _, ...rest } = now
     return { next: rest, result: {} }

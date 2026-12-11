@@ -3,6 +3,7 @@
 // 下の行の物から呼べば、下の行を入れ替える。ステージの扱い（ステージを分けて足した空のステージを閉じるなど）は、出すスクリーンの側が持つ
 
 import type { ScreenId } from "../../../core/catalog"
+import type { CoreCatalog } from "../../../core/core-catalog"
 import { screenOfStage, type WindowState } from "../../../core/window"
 import type { Actions } from "../../../store/actions"
 import { SCREEN_REFUSED } from "../../../store/actions"
@@ -16,25 +17,32 @@ import {
   storeActionsOf,
 } from "../../../store/commands/def"
 import { NO_STAGE } from "../../../store/dialogs"
-import { kit } from "../kit"
 import { applySplitFrom } from "./apply-split"
 import { planAt, planClose, planExpand, splitOf } from "./split"
 import { viewInsideOf } from "./views-inside"
 
-// 下の行に出すスクリーンの定義（ここから呼べば、上の行の物はそのままに、下の行を入れ替える）
-const LOWER_ROW_SCREENS: readonly string[] = [kit.name("library-screen"), kit.name("mailbox-screen")]
+// 呼んだスクリーンの下の行に出すと名乗るスクリーンの定義の値（splitRow）。そのスクリーンから呼べば、上の行の物はそのままに、下の行を入れ替える
+export const BELOW_CALLER = "below-caller"
+
+declare module "../../../core/catalog" {
+  interface ScreenExtras<P = unknown> {
+    // base の上下に分けて並べるスクリーンアレンジメントでの置き方: BELOW_CALLER なら、開くと呼んだスクリーンの下の行に出す（書かなければ下の行に出さない）
+    splitRow?: typeof BELOW_CALLER
+  }
+}
 
 type Arranged = Pick<OpenScreen, "id" | "currentStage">
 type Store = Pick<Actions, "closeScreen" | "setScreenArrangement" | "makeScreenCurrent">
 
 // 下の行に出すスクリーンの上に置く物: 呼んだスクリーン called。それが下の行に出すスクリーンなら、並びのその上の物（並んでいなければ undefined。窓いっぱいに出す）
 function upperOf(
+  catalog: Pick<CoreCatalog, "screens">,
   screens: readonly Pick<OpenScreen, "id" | "def">[],
   value: unknown,
   called: string,
 ): string | undefined {
   const def = screens.find(s => s.id === called)?.def
-  if (def === undefined || !LOWER_ROW_SCREENS.includes(def)) return called
+  if (def === undefined || catalog.screens.get(def)?.splitRow !== BELOW_CALLER) return called
   const rows = splitOf(screens, value)
   const at = rows.indexOf(called)
   return at > 0 ? rows[at - 1] : undefined
@@ -53,7 +61,7 @@ export function openInLowerRow(
   const screens = screensOf(ctx)
   const below = screens.find(s => s.def === def)?.id ?? store.openScreenId(def, {})
   if (below === SCREEN_REFUSED) return below
-  const upper = upperOf(screens, arrangementValueIn(ctx), calledScreenIdOf(ctx))
+  const upper = upperOf(ctx.catalog, screens, arrangementValueIn(ctx), calledScreenIdOf(ctx))
   applySplitFrom(store, { screens: upper === undefined || upper === below ? [] : [upper, below], current: below })
   return below
 }

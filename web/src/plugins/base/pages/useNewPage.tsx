@@ -1,4 +1,4 @@
-// ページを作るダイアログのフック: ダイアログが受けた値 args（NewPageDialogArgs）から、作る先を決めて、
+// ページ作成ダイアログのフック: ダイアログが受けた値 args（NewPageDialogArgs）から、作る先を決めて、
 // 紙を選ぶ並び（lineup）と所（place）・初めに入れておく名前（titles）・作る関数（add）を返す。
 // 作る先は、args.folder を書いていれば書庫のそのフォルダ（書庫ホーム・フォルダ・ブック・ブックの外のバインダ。アクション page-create で作り、書庫の画面でそれを選ぶ）、
 // 書いていなければ、描いている場所のステージが開いているブック（アクション page-add で足し、そのステージで開く）
@@ -18,12 +18,10 @@ import { kit } from "../kit"
 import { useReadNaming } from "../library/hooks"
 import { useCreatePage } from "../library/useCreatePage"
 import type { NewPageDialogArgs } from "./commands"
+import { NO_LINEUP } from "./opened-lineup"
 import type { PAGE_ADD } from "./page-add"
 import { nextPageTitle, type PaperPlace } from "./pages"
 import { useAddPage } from "./useAddPage"
-
-// ページを作る先が無いときの値
-export const NO_LINEUP = "none"
 
 export interface NewPage {
   lineup: Pick<BookMeta, "id" | "lineup"> | typeof NO_LINEUP // 紙の規定と選択肢を出す並び（ブックか、ブックの外のバインダ 1 つの並び。書庫ホームとフォルダは空の並び）。作る先が無ければ NO_LINEUP

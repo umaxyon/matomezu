@@ -7,18 +7,18 @@ package server
 // 同じ ai・env・sessionName の受け入れ済みの参加者がいれば、その参加者を使う（already-participating）。ただし、その参加者のセッションが終わっていれば、退室させて新しい要求を受ける。
 // 参加者・ワークルームはアクションの結果（レコード）が持つ。ここが持つ常駐だけが持つ参加者の記録はアクションを通さない記録で、参加者の id ごとに
 //   - 最後に呼ばれた時刻（参加者が決まった /api/ai の呼び出しのたびに更新。前に窓に知らせてから callsAnnounceGap 以上たっていたときだけ、置き場所に書いて窓に知らせる）
-//   - セッション id（join のときに MCP が添えるか、ターンの始まりの AI のフック〈Claude Code の UserPromptSubmit など〉が結ぶ。置き場所に残す）と、それを結んだ所（join の MCP か、ターンの始まりの AI のフックか）
+//   - セッション id（join のときに MCP が添えるか、ターンの始まりの AI のフックが結ぶ。置き場所に残す）と、それを結んだ所（join の MCP か、ターンの始まりの AI のフックか）
 //   - 参加を伝えたかの印（置き場所に残す。伝えたのは、参加者が決まった呼び出しへの返事のヘッダ、またはターンの始まりの AI のフック）
-//   - 前の会話（/clear などで置き換えた会話）から移したことを、新しい会話の AI にまだ伝えていない印（置き場所に残す。伝えるのはターンの始まりの AI のフック。join_session.go の CarrySession）
+//   - 前の会話から移したことを、新しい会話の AI にまだ伝えていない印（置き場所に残す。伝えるのはターンの始まりの AI のフック。join_session.go の CarrySession）
 //   - チャットスレッドの id（フックが talked に添える。置き場所に残す。AI のプログラムごと替わった新しい会話へ参加者を移すのに使う。join_session.go の rebindByThread）
-//   - モデル（AI のフックが知らせる〈model.go〉か、MCP が X-Matomezu-Model ヘッダで添える〈Codex など、呼び出しがモデルを運ぶ AI〉。あとに届いた方を使う。置き場所に残し、変わったら窓に知らせる）
+//   - モデル（AI のフックが知らせる〈model.go〉か、MCP が X-Matomezu-Model ヘッダで添える。あとに届いた方を使う。置き場所に残し、変わったら窓に知らせる）
 //   - 結んだセッションのコンテキストの量（AI のフックが知らせる〈context_use.go〉。置き場所に残し、変わったら窓に知らせる）
 //   - git のブランチ（MCP が呼び出しのたびに X-Matomezu-Branch ヘッダで添える。変わったら置き場所に書いて窓に知らせる）
-//   - AI のプログラム（Claude Code など）のプロセス id と、それが通じる範囲の印（MCP が X-Matomezu-Host・X-Matomezu-Host-Space ヘッダで、フックが host・hostSpace で添える。置き場所に残す。
-//     セッション id が変わったとき（Claude Code の /clear など）に、同じプログラム（プロセス id が等しく、範囲の印が食い違わない。aiProgram.is）の参加者へ新しいセッション id を結び直すのに使う。
-//     セッションの AI のプログラムが替わったとき（Claude Desktop の --resume・/clear）は、フックの添えたプロセス id へ送り先エッジを移す（join_session.go の followHost）。
-//     join でセッション id を運んだ参加者は結び直さない。呼び出しがセッション id を運ぶ AI〈Codex〉は、会話が変わると MCP も作り直され、
-//     プロセス id は、ほかの会話〈Codex の app-server では、マシンの全部の会話〉と同じになりうるため）
+//   - AI のプログラムのプロセス id と、それが通じる範囲の印（MCP が X-Matomezu-Host・X-Matomezu-Host-Space ヘッダで、フックが host・hostSpace で添える。置き場所に残す。
+//     セッション id が変わったときに、同じプログラム（プロセス id が等しく、範囲の印が食い違わない。aiProgram.is）の参加者へ新しいセッション id を結び直すのに使う。
+//     セッションの AI のプログラムが替わったときは、フックの添えたプロセス id へ送り先エッジを移す（join_session.go の followHost）。
+//     join でセッション id を運んだ参加者は結び直さない。呼び出しがセッション id を運ぶ AIは、会話が変わると MCP も作り直され、
+//     プロセス id は、ほかの会話と同じになりうるため）
 //
 // 受け入れた参加者は、AI のフックが参加を伝えるまで準備中（セッション id を join で運ぶ AI は受け入れた時点で準備中でない）。
 // 準備中と要求中の参加の id は、MCP が名乗っても、最後に呼ばれた時刻・ブランチ・AI のプログラムのプロセス id・「参加しました」の知らせ・伝えた印を残さない（join の頼みに添えたプロセス id は、送り先エッジとして別に残す）。準備中の間は生きていない
@@ -50,27 +50,27 @@ import (
 
 // participantNote は参加者 1 人の、常駐だけが持つ記録
 type participantNote struct {
-	SessionID       string        `json:"sessionId,omitempty"`       // セッション id（join のときに MCP が添えたか、ターンの始まりの AI のフックが結んだ）
-	BoundBy         string        `json:"boundBy,omitempty"`         // セッション id を結んだ所（boundByJoin か boundByHook。空は boundByHook と同じ）
-	Told            bool          `json:"told,omitempty"`            // 参加（joined）を AI に伝えた
-	Carried         bool          `json:"carried,omitempty"`         // 前の会話（/clear などで置き換えた会話）から移したことを、新しい会話の AI にまだ伝えていない
-	ChatThread      string        `json:"chatThread,omitempty"`      // 結んだ会話を動かすチャットスレッドの id（フックが添える。中身は AI の事情で、常駐は照らすだけ）
-	Called          string        `json:"called,omitempty"`          // 最後に呼ばれた時点（置き場所に残す。生きているかも、この時刻で決める。書くのは窓に知らせ直すときだけ）
-	Model           string        `json:"model,omitempty"`           // AI のフックが知らせたか、MCP が添えたモデル（あとに届いた方）
-	ContextUse      contextUse    `json:"contextUse,omitzero"`       // 結んだセッションの今のコンテキストの量（AI のフックが知らせた。分からなければ noContextUse で省く。context_use.go）
-	Branch          string        `json:"branch,omitempty"`          // MCP が添えた git のブランチ
-	Host            string        `json:"host,omitempty"`            // AI のプログラム（Claude Code など）のプロセス id（MCP とフックが添える）
-	HostSpace       string        `json:"hostSpace,omitempty"`       // Host が通じる範囲の印（Host と一緒に書く。分からなければ空）
-	WakeHost        string        `json:"wakeHost,omitempty"`        // 送り先エッジの AI のプログラムのプロセス id（join の頼みに MCP が添え、プロセスが替わるとフックが移す。followHost。結び直しには使わない。watch.go）
-	WakeHostSpace   string        `json:"wakeHostSpace,omitempty"`   // WakeHost が通じる範囲の印（WakeHost と一緒に書く。分からなければ空）
-	WakeSession     string        `json:"wakeSession,omitempty"`     // 送り先エッジのセッション id（join の頼みに MCP が添えた、AI のプログラムが MCP を立てたときの物。プロセスが替わるとフックが移す。followHost。watch.go）
-	SessionPid      string        `json:"sessionPid,omitempty"`      // セッションと同じだけ生きるプロセスだと MCP が名乗ったプロセス id（居なくなったらセッションが終わった。名乗った呼び出しが書き、送り先エッジを移すときに消す）
-	SessionPidSpace string        `json:"sessionPidSpace,omitempty"` // そのプロセス id が通じる範囲の印（常駐の印と同じときだけ、居るかを確かめる）
-	Refreshable     bool          `json:"refreshable,omitempty"`     // 結んだ会話の AI のプログラムが、会話を空にできると名乗った（話しかけのフックが添える。refresh.go）
-	RefreshDue      string        `json:"refreshDue,omitempty"`      // 受けたリフレッシュリクエストの、空にしたあとの新しい会話に打つ文（AI のプログラムの部品が訊いたら渡して RefreshLent へ移す。refresh.go）
-	RefreshLent     refreshLent   `json:"lentRefresh,omitzero"`      // 部品に渡した RefreshDue と、渡したときの会話（空にしたあとの別の会話がその文で始まったら消す。始まらないままターンが終われば、空にならなかったと AI に 1 度伝えて消す。refresh.go）
-	ClientUpdate    *clientUpdate `json:"clientUpdate,omitempty"`    // 結んだ会話の AI ごとの部品が古いときの様子（古くなければ無い。話しかけのフックが届くたびに置き換える。client_update.go）
-	Ended           bool          `json:"ended,omitempty"`           // SessionPid が終わったと見た（覚えて、新しいプロセスを名乗るまで戻さない。watch.go の wakeStateLocked）
+	SessionID       string            `json:"sessionId,omitempty"`       // セッション id（join のときに MCP が添えたか、ターンの始まりの AI のフックが結んだ）
+	BoundBy         string            `json:"boundBy,omitempty"`         // セッション id を結んだ所（boundByJoin か boundByHook。空は boundByHook と同じ）
+	Told            bool              `json:"told,omitempty"`            // 参加（joined）を AI に伝えた
+	Carried         bool              `json:"carried,omitempty"`         // 前の会話から移したことを、新しい会話の AI にまだ伝えていない
+	ChatThread      string            `json:"chatThread,omitempty"`      // 結んだ会話を動かすチャットスレッドの id（フックが添える。中身は AI の事情で、常駐は照らすだけ）
+	Called          string            `json:"called,omitempty"`          // 最後に呼ばれた時点（置き場所に残す。生きているかも、この時刻で決める。書くのは窓に知らせ直すときだけ）
+	Model           string            `json:"model,omitempty"`           // AI のフックが知らせたか、MCP が添えたモデル（あとに届いた方）
+	ContextUse      aiwire.ContextUse `json:"contextUse,omitzero"`       // 結んだセッションの今のコンテキストの量（AI のフックが知らせた。分からなければ noContextUse で省く。context_use.go）
+	Branch          string            `json:"branch,omitempty"`          // MCP が添えた git のブランチ
+	Host            string            `json:"host,omitempty"`            // AI のプログラムのプロセス id（MCP とフックが添える）
+	HostSpace       string            `json:"hostSpace,omitempty"`       // Host が通じる範囲の印（Host と一緒に書く。分からなければ空）
+	WakeHost        string            `json:"wakeHost,omitempty"`        // 送り先エッジの AI のプログラムのプロセス id（join の頼みに MCP が添え、プロセスが替わるとフックが移す。followHost。結び直しには使わない。watch.go）
+	WakeHostSpace   string            `json:"wakeHostSpace,omitempty"`   // WakeHost が通じる範囲の印（WakeHost と一緒に書く。分からなければ空）
+	WakeSession     string            `json:"wakeSession,omitempty"`     // 送り先エッジのセッション id（join の頼みに MCP が添えた、AI のプログラムが MCP を立てたときの物。プロセスが替わるとフックが移す。followHost。watch.go）
+	SessionPid      string            `json:"sessionPid,omitempty"`      // セッションと同じだけ生きるプロセスだと MCP が名乗ったプロセス id（居なくなったらセッションが終わった。名乗った呼び出しが書き、送り先エッジを移すときに消す）
+	SessionPidSpace string            `json:"sessionPidSpace,omitempty"` // そのプロセス id が通じる範囲の印（常駐の印と同じときだけ、居るかを確かめる）
+	Refreshable     bool              `json:"refreshable,omitempty"`     // 結んだ会話の AI のプログラムが、会話を空にできると名乗った（話しかけのフックが添える。refresh.go）
+	RefreshDue      string            `json:"refreshDue,omitempty"`      // 受けたリフレッシュリクエストの、空にしたあとの新しい会話に打つ文（AI のプログラムの部品が訊いたら渡して RefreshLent へ移す。refresh.go）
+	RefreshLent     refreshLent       `json:"lentRefresh,omitzero"`      // 部品に渡した RefreshDue と、渡したときの会話（空にしたあとの別の会話がその文で始まったら消す。始まらないままターンが終われば、空にならなかったと AI に 1 度伝えて消す。refresh.go）
+	ClientUpdate    *clientUpdate     `json:"clientUpdate,omitempty"`    // 結んだ会話の AI ごとの部品が古いときの様子（古くなければ無い。話しかけのフックが届くたびに置き換える。client_update.go）
+	Ended           bool              `json:"ended,omitempty"`           // SessionPid が終わったと見た（覚えて、新しいプロセスを名乗るまで戻さない。watch_lines.go の wakeStateLocked）
 
 	// HandoffAsked は、会話を空にする頼みを、作業が替わった常駐メッセージのあとに先に渡した前の作業（同じ作業には 1 度。リフレッシュリクエストを受けたら消す。refresh.go）
 	HandoffAsked *engine.WorkKey `json:"handoffAsked,omitempty"`
@@ -90,14 +90,14 @@ func (n participantNote) live() participantLive {
 // Refreshable は、結んだ会話の AI のプログラムが会話を空にできると名乗ったか（名乗っていなければ省く）。
 // PendingUpdate は、結んだ会話が起動し直さないと AI ごとの部品の更新が入らないなら updateByRestart（ほかは省く。client_update.go）
 type participantLive struct {
-	Model         string     `json:"model,omitempty"`
-	Branch        string     `json:"branch,omitempty"`
-	Wake          string     `json:"wake,omitempty"`
-	ContextUse    contextUse `json:"contextUse,omitzero"`
-	Refreshable   bool       `json:"refreshable,omitempty"`
-	PendingUpdate string     `json:"pendingUpdate,omitempty"`
-	Stalled       bool       `json:"stalled,omitempty"`      // 停滞している（stall.go）
-	WaitingWakes  int        `json:"waitingWakes,omitempty"` // 未配達のメッセージ（AI 未達）の数（waiting_wakes.go。0 は省く）
+	Model         string            `json:"model,omitempty"`
+	Branch        string            `json:"branch,omitempty"`
+	Wake          string            `json:"wake,omitempty"`
+	ContextUse    aiwire.ContextUse `json:"contextUse,omitzero"`
+	Refreshable   bool              `json:"refreshable,omitempty"`
+	PendingUpdate string            `json:"pendingUpdate,omitempty"`
+	Stalled       bool              `json:"stalled,omitempty"`      // 停滞している（stall.go）
+	WaitingWakes  int               `json:"waitingWakes,omitempty"` // 未配達のメッセージ（AI 未達）の数（waiting_wakes.go。0 は省く）
 }
 
 // liveLocked は、参加者 id の窓に知らせる様子（h.mu を持って呼ぶ）
@@ -220,6 +220,34 @@ func (h *Hub) participantsHeld() ([]participantRecord, error) {
 	return records, nil
 }
 
+// joinedParticipants は、受け入れ済みの参加者の id の集まり
+func (h *Hub) joinedParticipants() map[string]bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.joinedParticipantsHeld()
+}
+
+// joinedParticipantsHeld は joinedParticipants と同じ（h.mu を持って呼ぶ。読めなければ空）
+func (h *Hub) joinedParticipantsHeld() map[string]bool {
+	out, _ := h.readJoinedParticipantsHeld()
+	return out
+}
+
+// readJoinedParticipantsHeld は、受け入れ済みの参加者の id の集まり。読めなければ err（空の集まりを「誰もいない」と取り違えない所が使う。h.mu を持って呼ぶ）
+func (h *Hub) readJoinedParticipantsHeld() (map[string]bool, error) {
+	out := map[string]bool{}
+	records, err := h.participantsHeld()
+	if err != nil {
+		return out, err
+	}
+	for _, r := range records {
+		if r.accepted() {
+			out[r.ID] = true
+		}
+	}
+	return out, nil
+}
+
 // workrooms はワークルームのレコードを返す
 func (h *Hub) workrooms() ([]workroomRecord, error) {
 	h.mu.Lock()
@@ -271,6 +299,19 @@ func (req JoinRequest) askedArgs() map[string]any {
 	}
 	if req.AiUi != "" {
 		args["aiUi"] = req.AiUi
+	}
+	return args
+}
+
+// requestArgs は、画面で受け入れる道で参加の要求のアクションに渡す引数: askedArgs に、ADE のワークスペース workspace と望むワークルームの名前 wanted（空なら渡さない）を足す。
+// 名前は core の JOIN_ARG_NAMES の物だけ（テストが見張る）
+func (req JoinRequest) requestArgs(workspace, wanted string) map[string]any {
+	args := req.askedArgs()
+	if workspace != "" {
+		args["adeWorkspace"] = workspace
+	}
+	if wanted != "" {
+		args["wantedName"] = wanted
 	}
 	return args
 }
@@ -363,7 +404,7 @@ func (h *Hub) AIJoin(req JoinRequest) (Joined, error) {
 				continue
 			}
 			if s.State != stateRequested {
-				// 同じセッション名の参加者の会話が終わっていれば（チャットスレッドが分からない AI のプログラムで、/clear のあと join し直したときなど）、
+				// 同じセッション名の参加者の会話が終わっていれば（チャットスレッドが分からない AI のプログラムで、会話を切り替えて join し直したときなど）、
 				// 退室させずに、その参加者のワークルームの続きの要求にする（利用者が画面で引き継ぐか新しく始めるかを選ぶ）。
 				// 「参加済み」と答えると、頼んだ会話は参加の id を受け取れず、前の参加者も使えないまま止まる
 				if h.wakeState(s.ID) == engine.WakeEnded {
@@ -382,14 +423,7 @@ func (h *Hub) AIJoin(req JoinRequest) (Joined, error) {
 			}
 		}
 	}
-	args := req.askedArgs()
-	if workspace != "" {
-		args["adeWorkspace"] = workspace
-	}
-	if wanted != "" {
-		args["wantedName"] = wanted
-	}
-	made, err := h.performAs(ids.Participant, args)
+	made, err := h.performAs(ids.Participant, req.requestArgs(workspace, wanted))
 	if err != nil || !made.OK {
 		return refused(made), err
 	}

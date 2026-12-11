@@ -12,7 +12,7 @@ import {
   SHOWN_ROWS_COMMANDS_CHECK,
   shownRowsIn,
 } from "../../../web/src/plugins/base/library/shown-row-defs"
-import { libraryShownOf } from "../../../web/src/plugins/base/library/shown-rows"
+import { libraryShownFrom } from "../../../web/src/plugins/base/library/shown-rows"
 import { NOT_UNFOLDABLE, treeRowsOf } from "../../../web/src/plugins/base/library/tree"
 import { SCRAP, SCRAP_TRAY } from "../../../web/src/plugins/base/scrap/scrap"
 import { isEnabled } from "../../../web/src/store/commands"
@@ -46,7 +46,7 @@ function setup() {
     (actions.command as (at: string, id: string, args: unknown) => boolean)(center, `@matomezu/base:${id}`, args)
   const shown = () => {
     const s = state.getState()
-    return libraryShownOf(CORE_CATALOG, [], shownRowsIn(CORE_CATALOG, s, NAMING))
+    return libraryShownFrom(CORE_CATALOG, [], shownRowsIn(CORE_CATALOG, s, NAMING))
   }
   return { store, tray, run, shown, center }
 }

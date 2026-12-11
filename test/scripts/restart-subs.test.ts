@@ -1,11 +1,6 @@
 import { expect, test } from "bun:test"
 import {
-  CARRIED,
-  carriedWorkroomSince,
   continuePrompt,
-  joinedSince,
-  lastAssistantText,
-  lastModel,
   launchArgs,
   launchCommand,
   launchedEnv,
@@ -16,14 +11,21 @@ import {
   parseEnv,
   parseTarget,
   preparePrompt,
-  projectDir,
   READY_MARK,
   readiness,
   rejoinPrompt,
   resultLine,
+} from "../../scripts/restart-subs"
+import {
+  CARRIED,
+  carriedWorkroomSince,
+  joinedSince,
+  lastAssistantText,
+  lastModel,
+  projectDir,
   toldJoinedSince,
   workroomOf,
-} from "../../scripts/restart-subs"
+} from "../../scripts/sessions"
 
 test("サブの名前とモデルを読む", () => {
   expect(parseTarget("sub4")).toEqual({ workroom: "sub4_work" })

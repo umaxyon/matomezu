@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"io"
 	"net/url"
 	"os"
@@ -22,7 +23,7 @@ func TestReadWakesPrintsOnlyWakeLines(t *testing.T) {
 	in := "event: keep\ndata: {}\n\nevent: wake\ndata: {\"text\":\"matomezu: the user accepted\"}\n\nevent: wake\ndata: {\"text\":\"\"}\n\n"
 	var out bytes.Buffer
 	p := printDeliverer{out: &out}
-	if err := readWakes(strings.NewReader(in), func() bool { return true }, func(w wakeOut) { p.deliver(w) }); err != nil {
+	if err := readWakes(strings.NewReader(in), func() bool { return true }, func(w aiwire.WakeOut) { p.deliver(w) }); err != nil {
 		t.Fatal(err)
 	}
 	if out.String() != "matomezu: the user accepted\n" {
@@ -33,7 +34,7 @@ func TestReadWakesPrintsOnlyWakeLines(t *testing.T) {
 // --escaped では、知らせ 1 つを JSON の文字列の 1 行で書く（改行を含む知らせも 1 行）
 func TestEscapedPrintsOneJSONLinePerNotice(t *testing.T) {
 	var out bytes.Buffer
-	printDeliverer{out: &out, escaped: true}.deliver(wakeOut{Text: "matomezu from AI \"a\":\n\"x\""})
+	printDeliverer{out: &out, escaped: true}.deliver(aiwire.WakeOut{Text: "matomezu from AI \"a\":\n\"x\""})
 	if out.String() != `"matomezu from AI \"a\":\n\"x\""`+"\n" {
 		t.Fatalf("out = %q", out.String())
 	}
@@ -42,7 +43,7 @@ func TestEscapedPrintsOneJSONLinePerNotice(t *testing.T) {
 // 読む側が結果を返す watch は、知らせの番号を添えた 1 行を書き、結果は返さない。書けなければ失敗
 func TestReaderAcksPrintsTheIDAndLeavesTheResult(t *testing.T) {
 	var out bytes.Buffer
-	w := wakeOut{Line: 3, ID: "12", Session: "S", Text: "a\n\"b\"", With: []string{"13"}}
+	w := aiwire.WakeOut{Line: 3, ID: "12", Session: "S", Text: "a\n\"b\"", With: []string{"13"}}
 	if got := (printDeliverer{out: &out, escaped: true, readerAcks: true}).deliver(w); got != deliverLater {
 		t.Fatalf("result = %q", got)
 	}
@@ -51,7 +52,7 @@ func TestReaderAcksPrintsTheIDAndLeavesTheResult(t *testing.T) {
 	}
 	r, closed := io.Pipe()
 	r.Close()
-	if got := (printDeliverer{out: closed, readerAcks: true}).deliver(w); got != deliverFailed {
+	if got := (printDeliverer{out: closed, readerAcks: true}).deliver(w); got != aiwire.WakeFailed {
 		t.Fatalf("result = %q", got)
 	}
 }
@@ -59,10 +60,10 @@ func TestReaderAcksPrintsTheIDAndLeavesTheResult(t *testing.T) {
 // watch-ack は、番号と結果を常駐に渡し、常駐が居なければ誤り（mod が返し直す）
 func TestWatchAckTellsTheServer(t *testing.T) {
 	var got string
-	if err := watchAck(3, "12", deliverFailed, func(body []byte) ([]byte, error) { got = string(body); return nil, nil }); err != nil || got != `{"id":"12","line":3,"result":"failed"}` {
+	if err := watchAck(3, "12", aiwire.WakeFailed, func(body []byte) ([]byte, error) { got = string(body); return nil, nil }); err != nil || got != `{"line":3,"id":"12","result":"failed"}` {
 		t.Fatalf("%v %s", err, got)
 	}
-	if watchAck(3, "12", deliverFailed, nil) == nil {
+	if watchAck(3, "12", aiwire.WakeFailed, nil) == nil {
 		t.Fatal("no error without a server")
 	}
 }
@@ -73,7 +74,7 @@ func TestAliveAndReadWakesStops(t *testing.T) {
 		t.Fatal("process.Alive")
 	}
 	called := false
-	if err := readWakes(strings.NewReader("event: wake\ndata: {\"text\":\"a\"}\n\n"), func() bool { return false }, func(wakeOut) { called = true }); err != nil || called {
+	if err := readWakes(strings.NewReader("event: wake\ndata: {\"text\":\"a\"}\n\n"), func() bool { return false }, func(aiwire.WakeOut) { called = true }); err != nil || called {
 		t.Fatal("read after the host was gone")
 	}
 }
@@ -138,9 +139,9 @@ func TestDeliverCommands(t *testing.T) {
 		c := watchCmd{Deliver: []string{self}, Resident: mode == "resident"}
 		d := c.deliverer(io.Discard)
 		got := []string{
-			d.deliver(wakeOut{ID: "1", Session: "S1", Text: "hello"}),
-			d.deliver(wakeOut{ID: "2", Session: "S1", Text: "absent"}),
-			d.deliver(wakeOut{ID: "3", Session: "S2", Text: "hello"}),
+			d.deliver(aiwire.WakeOut{ID: "1", Session: "S1", Text: "hello"}),
+			d.deliver(aiwire.WakeOut{ID: "2", Session: "S1", Text: "absent"}),
+			d.deliver(aiwire.WakeOut{ID: "3", Session: "S2", Text: "hello"}),
 		}
 		d.close()
 		if strings.Join(got, ",") != "delivered,absent,failed" {

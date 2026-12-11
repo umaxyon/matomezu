@@ -1,13 +1,13 @@
 // 線をじかに直す決まり（純粋な関数）: 途中の区間・端・キャプションの札を動かしたあとの線の項目と、線の編集のダイアログで選んだものから変える項目。
 // どれも、描いている線（drawLines の結果）と、ポインタの位置（紙の座標）から決める
 import type { Point } from "../../../plugin-api"
-import type { PortArea } from "../../base"
+import { mergedProps, type PortArea } from "../../base"
 import { clampCaptionOffset } from "./caption"
 import { alignedEndsOf, type DrawnLine, routeInputOf } from "./drawn"
 import { leftNormalAt, nearestAt, pointAt } from "./geom"
 import type { Head } from "./heads"
 import type { LineRoute } from "./line"
-import { areaOn, endOnProps, type PlacedLine, patchedProps } from "./placed"
+import { areaOn, endOnProps, type PlacedLine } from "./placed"
 import { fixedAts, perimeterAt } from "./route-ends"
 import { simplifyVia } from "./route-shape"
 import { perimeter } from "./selfloop"
@@ -165,7 +165,7 @@ export function linePatch(
   if (choice.once.has("via")) patch.via = null
   if (choice.once.has("caption")) Object.assign(patch, { captionAt: null, captionOffset: null })
   if (choice.once.has("align")) {
-    const ends = alignedEndsOf({ ...line, props: { ...patchedProps(p, patch), via: undefined } }, rects, elbow, lines)
+    const ends = alignedEndsOf({ ...line, props: { ...mergedProps(p, patch), via: undefined } }, rects, elbow, lines)
     if (ends) Object.assign(patch, ends, { via: null })
   }
   return patch

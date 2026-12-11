@@ -1,7 +1,6 @@
 // 印刷する並びの参照エントリを、指す先の物に置き換える（base の print-preview/referred.ts）
 
 import { expect, test } from "bun:test"
-import { USER } from "../../../web/src/core/actor"
 import type { Library } from "../../../web/src/core/folders"
 import { bookOf, libraryOf } from "../../../web/src/core/folders-books"
 import { withChanges } from "../../../web/src/core/folders-changes"
@@ -9,20 +8,11 @@ import { performIn, type World } from "../../../web/src/core/perform-world"
 import type { AnyPage } from "../../../web/src/core/schema/book"
 import { referredLineup } from "../../../web/src/plugins/base/print-preview/referred"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
-import { CORE_CATALOG, libraryWith, sequence } from "../../support"
+import { actionCtx, libraryWith } from "../../support"
 
 const base = (id: string) => `@matomezu/base:${id}`
 
-const ctxOf = () =>
-  ({
-    catalog: CORE_CATALOG,
-    controlCenter: "@matomezu/control-center:control-center",
-    lang: "en" as const,
-    newId: sequence(),
-    now: "2026-01-01T00:00:00.000Z",
-    today: "2026-01-01",
-    actor: USER,
-  }) as unknown as Parameters<typeof performIn>[4]
+const ctxOf = () => actionCtx()
 
 const worldOf = (library: Library): World => ({ ...library, settings: {}, annotations: {}, records: {}, counters: {} })
 
@@ -41,7 +31,7 @@ const start = () =>
     ),
   )
 
-// world で、宛先 on に action を行った後の世界（断られたら、その断り）
+// world で、宛先 on に action を行った後の状態（断られたら、その断り）
 function after(world: World, action: string, args: unknown, on?: Parameters<typeof performIn>[3]) {
   const done = performIn(world, base(action), args, on, ctxOf())
   if (!done.ok) return done

@@ -5,11 +5,12 @@ import { NO_STATE } from "../../../web/src/core/def/plugin-state"
 import type { Ticket } from "../../../web/src/plugins/taskboard/ticket"
 import { ticketLabelParts } from "../../../web/src/plugins/taskboard/ticket/label"
 import {
+  boardsToShow,
   filterTickets,
   isFiltering,
   isInitialChoice,
   NO_FILTER,
-  NO_STORY,
+  NO_STORY_FILTER,
   NO_TAGS,
   numberedTicketIds,
   searchTerms,
@@ -130,8 +131,8 @@ test("ストーリーの選びは、そのストーリーのチケットに当�
     filterTickets(tickets, { ...NO_FILTER, stories: chosen }, stories, projects).map(t => t.id)
   expect(isFiltering({ ...NO_FILTER, stories: ["s1"] })).toBe(true)
   expect(of(["s1"])).toEqual(["a"])
-  expect(of([NO_STORY])).toEqual(["b", "c", "d"])
-  expect(of([NO_STORY, "s1"])).toEqual(["a", "b", "c", "d"])
+  expect(of([NO_STORY_FILTER])).toEqual(["b", "c", "d"])
+  expect(of([NO_STORY_FILTER, "s1"])).toEqual(["a", "b", "c", "d"])
   expect(isInitialChoice({ ...NO_FILTER, stories: ["s1"] }, [])).toBe(false)
 })
 
@@ -181,4 +182,12 @@ test("選びの初めの状態は、出しているプロジェクトだけを�
   expect(isInitialChoice({ ...NO_FILTER, projects: ["p1"], tags: [NO_TAGS] }, ["p1"])).toBe(false)
   expect(isInitialChoice({ ...NO_FILTER, projects: ["p1"], priorities: ["high"] }, ["p1"])).toBe(false)
   expect(isInitialChoice({ ...NO_FILTER, projects: ["p1"], volumes: ["m"] }, ["p1"])).toBe(false)
+})
+
+test("足すボード: 選んだプロジェクトと合うチケットのプロジェクトのうち、開いていて出していない物を 1 つずつ", () => {
+  const projects = [{ id: "a" }, { id: "b" }, { id: "c" }]
+  expect(
+    boardsToShow({ projects: ["a", "b"] }, [{ project: "c" }, { project: "c" }, { project: "x" }], projects, ["a"]),
+  ).toEqual(["b", "c"])
+  expect(boardsToShow({ projects: [] }, [], projects, [])).toEqual([])
 })

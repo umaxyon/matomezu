@@ -20,7 +20,7 @@ import { splitId } from "../../core/names"
 import { openedAnswer } from "../../core/perform-permit"
 import { permittedIn } from "../../core/perform-world"
 import { readerOf, SOURCE, sourceOf, type WithSource } from "../../core/record-source"
-import { openedBook, openedEntry, shownPageId, stageBlocks } from "../../core/stage"
+import { editedPageId, openedBook, openedEntry, shownPageId, stageBlocks } from "../../core/stage"
 import { NO_TOOL, NO_TOOL_SET, screenActionsUsable } from "../../core/tools"
 import {
   currentScreen,
@@ -114,7 +114,7 @@ function screenSideOf(def: StageCommandDef<never>): ScreenCommandDef<never> | un
   return made
 }
 
-// コマンドを問う相手: 台帳アセンブルしたものと、この窓で行う者（インスタンス）
+// コマンドを問う相手: 台帳アセンブルしたものと、この窓のアクター（インスタンス）
 export type Defs = Assembled & { readonly actor: Actor }
 
 // コマンド command を at（ステージの id か、開いているスクリーンの id。どちらでもなければ、スクリーンの外から呼んだ物としてカレントスクリーン）から
@@ -200,6 +200,7 @@ export function commandContext(
   const workspace = workspaceOf(state.window, stageId)
   const screen = screenOfStage(state.window, stageId) ?? currentScreen(state.window)
   const called = screenCommandContext(catalog, controlCenter, actor, state, stageId, command, reads)
+  const edited = editedPageId(stage, called.folders)
   return withUnreadableItems(
     withScreenFrame(
       withWorkspace(
@@ -209,6 +210,7 @@ export function commandContext(
           book,
           outsideBinder: (entry?.kind === "binder" && shownOutsideBinder(state, entry.id)) || NO_OUTSIDE_BINDER,
           page: (page !== NO_PAGE && pageIn(state.pages, page)) || NO_PAGE,
+          editedPage: (edited !== NO_PAGE && pageIn(state.pages, edited)) || NO_PAGE,
           history: (entry && state.history[entry.id]) || NO_HISTORY,
           annotations: (page !== NO_PAGE && state.annotations[page]) || NO_ANNOTATIONS,
           windowClip: kind => windowClipOf(state.windowClip, commandOwner(command), kind),
@@ -346,7 +348,7 @@ function calledWithoutAsk(defs: Defs, state: MatomezuState, at: string, id: Comm
   }
 }
 
-// 使えるかを問うときに渡す文脈: 機能台帳・コントロールセンター・この窓で行う者と、認可ステップが readsSubjects で読むレコードの読み口（行うときと同じ、今のレコード）
+// 使えるかを問うときに渡す文脈: 機能台帳・コントロールセンター・この窓のアクターと、認可ステップが readsSubjects で読むレコードの読み口（行うときと同じ、今のレコード）
 type Asked = { catalog: CoreCatalog; controlCenter: CommandContext["controlCenter"]; actor: Actor } & WithSource
 const askedOf = (defs: Defs, state: MatomezuState): Asked => ({
   catalog: defs.catalog.core,

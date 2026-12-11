@@ -12,6 +12,11 @@ export const paperDeclined = (choice: PaperChoice, choices: PaperOptions): Decli
   declined: `paper: ${choice.paper} ${choice.orientation} cannot be chosen here (papers: ${choices.papers.join(", ") || "none"}; orientations: ${choices.orientations.join(", ") || "none"})`,
 })
 
+// 紙の効かないタイプ type のページに、紙か向きを渡したときの断り
+export const paperUnusedDeclined = (type: string): Declined => ({
+  declined: `paper: ${type} pages do not use paper, so they take no paper or orientation`,
+})
+
 // 増やす向き grows を、タイプ type のページで選べないときの断り
 export const growsDeclined = (type: string, grows: unknown): Declined => ({
   declined: `grows: ${String(grows)} cannot be chosen for ${type} pages (grows of the page type in actions)`,

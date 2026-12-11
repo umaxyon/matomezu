@@ -6,7 +6,7 @@ import type { CoreCatalog } from "../../../web/src/core/core-catalog"
 import { type PerformedIn, performIn, type World } from "../../../web/src/core/perform-world"
 import { readerOf, sourceOf } from "../../../web/src/core/record-source"
 import type { Records } from "../../../web/src/core/records"
-import { withCounters, withRecords } from "../../../web/src/core/records"
+import { NO_RECORD, withCounters, withRecords } from "../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
 import { workroomActivityOf, workroomWorkIn, workroomWorkOf } from "../../../web/src/plugins/base/participant/activity"
 import { myWorkdeskIn } from "../../../web/src/plugins/base/participant/my-workdesk"
@@ -240,11 +240,11 @@ test("見せる側の判定: 作業中の印を外したレーンのチケット
   const current = () =>
     currentTicketOf(
       a,
-      records()[CURRENT_WORK.id]?.[a] as { ticket: string } | undefined,
-      id => records()[TICKET.id]?.[id] as Ticket | undefined,
-      id => records()[A("project")]?.[id] as Project | undefined,
+      (records()[CURRENT_WORK.id]?.[a] as { ticket: string } | undefined) ?? NO_RECORD,
+      id => (records()[TICKET.id]?.[id] as Ticket | undefined) ?? NO_RECORD,
+      id => (records()[A("project")]?.[id] as Project | undefined) ?? NO_RECORD,
     )
-  expect(current()?.ticket.id).toBe(t1)
+  expect((current() as { ticket: { id: string } }).ticket.id).toBe(t1)
   expect(workroomActivityOf(CORE_CATALOG, records(), a)).toBe("working")
   const p = records()[A("project")]?.[project] as Project
   user(
@@ -252,7 +252,7 @@ test("見せる側の判定: 作業中の印を外したレーンのチケット
     { lanes: p.lanes.map(l => (l.kind === "lane" ? { ...l, working: undefined } : l)) },
     { record: project },
   )
-  expect(current()).toBeUndefined()
+  expect(current()).toBe(NO_RECORD)
   expect(workroomActivityOf(CORE_CATALOG, records(), a)).toBe("idle")
 })
 
@@ -567,7 +567,7 @@ test("次に選ぶ物: 担当で作業中のレーンにあるチケット（除
       { kind: "lane", id: "todo" },
     ],
   } as never
-  const projectOf = (id: string) => (id === "p" ? p : undefined)
+  const projectOf = (id: string): typeof p | typeof NO_RECORD => (id === "p" ? p : NO_RECORD)
   const t = (id: string, number: number, lane: string, assignees: string[], updatedAt = "2026-11-21") => ({
     id,
     number,

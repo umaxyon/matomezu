@@ -2,7 +2,7 @@
 // 画面に見えた AI の変更は、画面の履歴に届いた順の位置で入り、新しい方から戻る
 
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
-import { aiWrite } from "./helpers/ai"
+import { aiView, aiWrite } from "./helpers/ai"
 import { pageIn } from "./helpers/books"
 import { footerMenuTool } from "./helpers/footer-menu"
 import { addFromTabs, newBook } from "./helpers/new-book"
@@ -49,7 +49,7 @@ test("ツリーで＋で足して書いた節は、1 回の Ctrl+Z で消える�
   await openFirstBook(page)
   const add = await newBook(page, "木", "ツリー")
   await add.getByLabel("根のキャプション").fill("根")
-  await add.getByRole("button", { name: "作る" }).click()
+  await add.getByRole("button", { name: "作成" }).click()
   const paper = page.getByRole("img", { name: "紙" })
   const child = paper.locator('[data-node]:not([data-root="true"])')
   await paper.getByRole("button", { name: "子を足す" }).click()
@@ -106,13 +106,10 @@ async function aiReady(page: Page) {
   const ai = await joinedAiAuth()
   await openFirstBook(page)
   await page.bringToFront()
-  await expect
-    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
-    .toHaveProperty("stage")
   const {
     entry: { id: book },
     page: shown,
-  } = (await (await page.request.get("/api/ai/view", { headers: ai })).json()) as {
+  } = (await aiView(page, ai)) as {
     entry: { id: string }
     page: string
   }

@@ -4,7 +4,7 @@
 //	/                     画面（ビルドした web/dist）。そのほかの API に当たらない道はファイルとして配る
 //	GET  /api/ping        {"version", "pid"} 立っているかの確認                                  … 要合言葉
 //	POST /api/stop        常駐を止める                                                          … 要合言葉
-//	GET  /api/data        （?client= に窓の id を添えると、その窓が中身を持たないページの page はページメタだけの行。まだ名乗っていない窓は、何も中身を持たない） {"pages": [{"id", "page", "version"}], "folders": [{"id", "folder", "version"}], "settings", "annotations": {ページの id: [...]}, "records": {種類: {id: レコード}}, "counters": {種類: {区切り: 次の番号}}, "plugins": [{"id", "version", "title", "description", "ui", "css", "disabled", "installed"}], "enabledPlugins": [{"id", "version"}]（このホストの有効のプラグイン。ビルトインプラグインの版は常駐の版。SetBuild の前は無い）, "touched": {id: 時刻}, "participantCalls": {参加者の id: 最後に呼ばれた時刻}, "participantReady": [準備中でない参加者の id], "participantLive": {参加者の id: 様子（join.go の participantLive。"model"・"branch"・"wake"・"waitingWakes" など）}, "update": 新しい版の確かめの結果（update.go の UpdateStatus。SetUpdateCheck の前は無い）, "host": ホストどうしの入口の様子（hosts.go の HostStatus。SetHostEntrance の前は無い）, "unreadableBooks": [{"code", "plugin", "params"}]（読めないブックの warning。ゴミ箱の中も入り、読めない物のフォルダの中は入らない。行と同じ時点の物）, "pluginProblems": {"dropped": [{"id", "folder"}], "owners": {読めない物のフォルダの直下の物の id: [プラグインの id]}, "warned": [プラグインの id], "unmet": {プラグインの id: [足りない依存先]}}（設定画面の追加プラグインの行に出す問題。plugin_problems.go）, "pluginClosures": {プラグインの id: [依存先の id]}（画面が、追加プラグインごとにビルトインプラグインと依存先だけで見た目を組めるかを確かめる。plugin.Closures）, "recordAnnotations": [{"subject", "id", "annotations"}]（アノテーションの有るレコード。ビジターの窓には、見せる種類のレコードの見せる種類の物だけ）, "bookAnnotations": {ブックかブックの外のバインダの id: [...]}（ビジターの窓には、見せるブックの見せる種類の物だけ）} 置いてあるブック（ゴミ箱のブックも）と設定、
+//	GET  /api/data        （?client= に窓の id を添えると、その窓が中身を持たないページの page はページメタだけの行。窓の接続が無ければ全ページの中身を返す） {"pages": [{"id", "page", "version"}], "folders": [{"id", "folder", "version"}], "settings", "annotations": {ページの id: [...]}, "records": {種類: {id: レコード}}, "counters": {種類: {区切り: 次の番号}}, "plugins": [{"id", "version", "title", "description", "ui", "css", "disabled", "installed"}], "enabledPlugins": [{"id", "version"}]（このホストの有効のプラグイン。ビルトインプラグインの版は常駐の版。SetBuild の前は無い）, "touched": {id: 時刻}, "participantCalls": {参加者の id: 最後に呼ばれた時刻}, "participantReady": [準備中でない参加者の id], "participantLive": {参加者の id: 様子（join.go の participantLive。"model"・"branch"・"wake"・"waitingWakes" など）}, "update": 新しい版の確かめの結果（update.go の UpdateStatus。SetUpdateCheck の前は無い）, "host": ホストどうしの入口の様子（hosts.go の HostStatus。SetHostEntrance の前は無い）, "unreadableBooks": [{"code", "plugin", "params"}]（読めないブックの warning。ゴミ箱の中も入り、読めない物のフォルダの中は入らない。行と同じ時点の物）, "pluginProblems": {"dropped": [{"id", "folder"}], "owners": {読めない物のフォルダの直下の物の id: [プラグインの id]}, "warned": [プラグインの id], "unmet": {プラグインの id: [足りない依存先]}}（設定画面の追加プラグインの行に出す問題。plugin_problems.go）, "pluginClosures": {プラグインの id: [依存先の id]}（画面が、追加プラグインごとにビルトインプラグインと依存先だけで見た目を組めるかを確かめる。plugin.Closures）, "recordAnnotations": [{"subject", "id", "annotations"}]（アノテーションの有るレコード。ビジターの窓には、見せる種類のレコードの見せる種類の物だけ）, "bookAnnotations": {ブックかブックの外のバインダの id: [...]}（ビジターの窓には、見せるブックの見せる種類の物だけ）} 置いてあるブック（ゴミ箱のブックも）と設定、
 //	                      ブックごとのアノテーション、レコード（郵便も）と番号の表、追加プラグイン（ui と css は画面が読む道。css は無ければ空）、ブックに触れた（開いたか書いた）時刻（touched.go）  … 画面から
 //	GET  /api/plugins/{id}/ui.js   追加プラグイン id（道の 1 段に包む）の、画面で import() する JS（道には ?v= で追加プラグインの版を付けて配る）  … 画面から
 //	GET  /api/plugins/{id}/ui.css  追加プラグイン id の CSS                                                                          … 画面から
@@ -13,7 +13,7 @@
 //	POST /api/plugins/remove {"id"} 追加プラグインを外す。{"ok"} か {"ok": false, "reason"}                     … 要合言葉
 //	POST /api/plugins/install   {"dir"} 開発者プロジェクトのフォルダを保管庫フォルダの plugins に写して入れる（入れてあれば入れ替える。無効に戻す）。{"ok", "id"} か {"ok": false, "reason"}  … 要合言葉
 //	POST /api/plugins/uninstall {"id"} 入れた追加プラグインを外し、写した物を消す（有効の設定とアノテーションからも消す）。{"ok"} か {"ok": false, "reason"}  … 要合言葉
-//	GET  /api/events      SSE。世界の変わり目の知らせ（hub.go）                                    … 画面から
+//	GET  /api/events      SSE。状態の変わり目の知らせ（hub.go）                                    … 画面から
 //	POST /api/perform     {"actions": [{"action", "args", "on", "lang", "ids", "now"}], "client", "seq", "key"} アクションバルクを行い（全部通るか全部断る。actions が空なら 400）、
 //	                      {"ok", "reason", "permission", "detail", "result", "notice"}（ok 以外は無ければ省く。result は最後のアクションの結果）を返す。読めないページで断ったら code に理由の warning の番号。
 //	                      変わったものは /api/events で知らせる                                     … 画面から
@@ -48,9 +48,9 @@
 //	POST /api/page-users  {"ids"} ページ ids のそれぞれを使っている見える所のページ {"users": {id: [ページの id]}, "sure"}（書かない。core/page-users.ts）  … 画面から
 //	POST /api/message/approve・/api/message/cancel {"id"} ほかのホストから届いた承認待ちの AI 間メッセージを承認する・キャンセルする。{"ok"} か {"ok": false, "reason": "not-pending"}（pending_message.go）  … 画面から
 //	POST /api/screen/port     LAN の画面の入口のポートを取り直す（lan_screen.go の RepickScreenPort）。{"ok": true} か 409  … 画面から
-//	POST /api/hosts/port      ホストどうしの入口のポートを取り直す（hosts.go の RepickHostPort）。{"ok": true} か 409  … 画面から
+//	POST /api/hosts/port      ホストどうしの入口のポートを取り直す（hosts_port.go の RepickHostPort）。{"ok": true} か 409  … 画面から
 //	POST /api/hosts/wsl-proxy WSLプロキシを立て直す（hosts_wslproxy.go の RestartWSLProxy）。{"ok": true} か 409  … 画面から
-//	POST /api/hosts/firewall  {"allow"} Windows のファイアウォールで入口のポートを許可する・取り消す（hosts.go の SetFirewall）。{"ok": true} か 409  … 画面から
+//	POST /api/hosts/firewall  {"allow"} Windows のファイアウォールで入口のポートを許可する・取り消す（hosts_firewall.go の SetFirewall）。{"ok": true} か 409  … 画面から
 //	POST /api/hosts/held/drop {"host", "id"} ほかのホストへの未配達のメッセージ（ホスト接続待ち）を捨てる（held_message.go の DropHeldMessage）。{"ok": true}  … 画面から
 //	POST /api/hosts/pair      {"addr", "manual"} addr（番地:ポート）のホストにペアリングを頼み始める。様子は host-peers で知らせる。{"ok": true} か 409  … 画面から
 //	POST /api/hosts/pair/end  頼んでいるペアリングをやめる。{"ok": true}  … 画面から
@@ -65,6 +65,8 @@
 //	GET  /api/ai/books  {"books": [{"id", "title", "version", "warning", "awaiting"}]}（warning は機能台帳に無い物の W007 の 1 行、awaiting は AI の応えを待つアノテーションの数）
 //	GET  /api/ai/books/{id}  {"id", "book", "version", "annotations", "bookAnnotations"（ブックそのものの物）, "placed"}（?outline=1 ならページの目次。ai_outline.go）
 //	GET  /api/ai/pages/{page}  {"entry", "folder", "page", "version", "annotations"} と、答えるなら placed・truncated・overlaps・colors（entry はそのページのステージエントリ {"kind", "id"}（そのページを持っているブックか、ブックの外のページならそのページ、ブックの外のバインダの中ならそのバインダ）、folder はそのページが入っているフォルダ（ブックの直下ならブック、バインダの中ならバインダ、ブックの外のページなら書庫のフォルダ）の id、version はそのページの版、annotations はそのページの物に立つもの。?outline=1 でページの中の物の目次、?item=id でその物だけ。ai_outline.go）
+//	GET  /api/ai/binders/{binder}/background  バインダのバインダ背景のページを /api/ai/pages/{page} と同じ形で（folder はそのバインダ、annotations は空、truncated に fixes は無い。MCP 公開ツール read_background の binder。ai_annotations.go）
+//	GET  /api/ai/pages/{page}/background  ページの背景（背景を持つタイプのページの、背景の形だけ）を /api/ai/pages/{page} と同じ形で（annotations は背景の形に付いた物。MCP 公開ツール read_background の page。ai_page.go）
 //	GET  /api/ai/pages/{page}/image  画像のページの画像を AI に渡す形で {"ok", "reason", "mime", "width", "height", "sentWidth", "sentHeight", "data" か "svg"}（MCP 公開ツール read_image。ai_image.go）
 //	GET  /api/ai/assets/{asset}/image  AI が読めるページかレコードが指すアセットの画像を、同じ形で（どれからも指されなければ 404。MCP 公開ツール read_image。ai_image.go）
 //	GET  /api/ai/search      横断検索（search.go。AI に見せる種類だけを探し、載せない物を既定で除く）
@@ -76,17 +78,17 @@
 //	                         AI の応えを待つアノテーションの全部と、見られる前に利用者が戻した AI の変更の全部と、失敗にした AI 編集チケット（変更提案郵便など）の全部と、
 //	                         郵便が消えたと記した AI 編集チケット（cause は上限で消えた limit か、利用者が消した user）の全部
 //	                         （undone と failed と removed は、渡したら、次の利用者トリガートークのときに消える）
-//	GET  /api/ai/watch?host=<プロセス id>&session=<立てたときのセッション id>（どちらか一方は要る）[&hostSpace&maxLine&maxNotice&gap&breaks]  SSE。そのプロセス id かセッション id の AI を起こす知らせ（event: wake、data: {"line", "id", "session", "text"}。参加の要求が受け入れられた・断られた、AI 間メッセージ。watch.go）
+//	GET  /api/ai/watch?host=<プロセス id>&session=<立てたときのセッション id>（どちらか一方は要る）[&hostSpace&maxLine&maxNotice&gap&breaks&ahead]  SSE。そのプロセス id かセッション id の AI を起こす知らせ（event: wake、data: {"line", "id", "session", "text"}。参加の要求が受け入れられた・断られた、AI 間メッセージ。watch.go）
 //	POST /api/ai/refresh-due {"sessionId"} そのセッションが受けたリフレッシュリクエストの、空にしたあとの新しい会話に打つ文 {"text"}（無ければ空。空にしたあとの会話が始まるまで残す。AI のプログラムの部品がターンの終わりに訊く。refresh.go）
 //	POST /api/ai/handoff-due {"sessionId"} そのセッションの AI がターンを終える前にする事 {"text"}（会話を空にできると名乗った AI には、前の作業の事とノートを書いて会話を空にする頼みか、会話を空にできなかった知らせ。どの AI にも、作業中で利用者を待っていなければ作業ごとに 1 度、今の作業を続けるよう促す文。無ければ空。ターンの終わりのフックが訊いて止める。refresh.go）
 //	POST /api/ai/work-title {"sessionId"} そのセッションの作業名 {"workTitle"}（読むだけ。ターンの終わりのフックが読む。書かないなら空。talk_session.go の WorkTitle）
-//	POST /api/ai/watch/ack   {"line", "id", "result"} 起こす知らせの通り道に流した知らせを渡せたか（delivered・absent・failed）。{} を返す（watch.go）
+//	POST /api/ai/watch/ack   {"line", "id", "result"} 起こす知らせの通り道に流した知らせを渡せたか（delivered・absent・held・failed）。{} を返す（watch.go）
 //	POST /api/ai/reload-due  {"sessionId"} そのセッションの AI ごとの部品が今自分で読み直すか {"reload"}（AI のプログラムの部品がターンの終わりに訊く。client_update.go）
 //	POST /api/ai/talked      {"sessionId", "host", "hostSpace", "candidates", "woken", "prompt", "refreshable", "pendingUpdate", "installed"} AI のターンが始まった（AI のフックが知らせる）。candidates が無く woken でなければ、利用者トリガートークのときに行うアクションを、アノテーションのあるブックごとに行い、AI に渡した、見られる前に消えた AI の変更を消す。
 //	                         woken は、利用者トリガートークでなく、裏の知らせ（watch の 1 行など）で始まったターンのフック（結びつけと「参加しました」の知らせだけを行う）。prompt（ターンの入力）が起こす知らせの通り道に貸した知らせの文（幾つかを改行でつないだ物も。WokenBy）でも同じ。
 //	                         どちらも {"welcomes", "unbound", "workTitle"} を返す（セッションと参加者の結びつけと「参加しました」の知らせと、作業名。talk_session.go）。prompt が貸した知らせの文（幾つかを改行でつないだ物も。WokenBy）なら、利用者の言葉でないと AI に伝える文の forAi も返す
 //	POST /api/ai/model       {"sessionId", "model", "host", "hostSpace"} AI のフックがセッションのモデルを知らせる（model.go）。{} を返す
-//	POST /api/ai/context-use {"sessionId", "host", "hostSpace", "contextUse", "event", "tool"} AI のフックがセッションの今のコンテキストの量と物差し（{"used", "aiScale"}、読めなければ "unknown"）と、
+//	POST /api/ai/context-use {"sessionId", "host", "hostSpace", "contextUse", "event", "tool"} AI のフックがセッションの今のコンテキストの量と上限（{"used", "aiScale"}、読めなければ "unknown"）と、
 //	ツールを使い終えた・ターンが終わった・利用者にツールの許可を求めた事（event）とそのツールの鍵（tool）を知らせる（context_use.go）。{} を返す
 //	GET  /api/ai/settings    AI が読む利用者の設定（項目の id → 値。engine.AISettings）
 //	GET  /api/ai/catalog?ids=a&ids=b  MCP 公開ツールの actions が返す物。ids が無ければ {"version", "index", "warnings"}（一覧の版と目次。warnings は今あるときだけ）、あれば ids の物の全文 {"version", 表の名前: [全文]..., "unknown"}
@@ -103,6 +105,8 @@
 // 「画面から」の入口は、この常駐の画面からの頼みで、画面 cookie を持つブラウザの物だけを受ける（screen。sameOrigin でほかのサイトに開かれたページから書かせず、withCookie で cookie の鍵を確かめる。screen_cookie.go）。
 // 画面 cookie は、ブラウザを開くときの URL の使い捨てのコードで渡す:
 //
+//	GET  /draw?code=…       裏窓の役のコードで cookie を受け取り、裏窓の画面を開く（draw.go）
+//	GET  /api/draw/{shot}・/api/draw/{shot}/hold、POST /api/draw/{shot}/drawn は裏窓が使う（draw.go）
 //	GET  /cookie?code=…  コードを 1 度だけ受け付け、鍵を cookie（HttpOnly）に置いて / へ戻す
 //	POST /api/open     （合言葉つき）cookie のコード付きでブラウザを開く。コードは返さない（matomezu open）
 //
@@ -120,7 +124,6 @@ import (
 	"context"
 	"crypto/subtle"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -133,7 +136,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/umaxyon/matomezu/internal/engine"
+	"github.com/umaxyon/matomezu/internal/aiwire"
 )
 
 // user は設定の持ち主（利用者は 1 人）
@@ -256,8 +259,7 @@ func Handler(o Options) http.Handler {
 			Host string `json:"host"`
 			ID   string `json:"id"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+		if !readJSON(w, r, &body) {
 			return
 		}
 		o.Hub.DropHeldMessage(body.Host, body.ID)
@@ -267,8 +269,7 @@ func Handler(o Options) http.Handler {
 		var body struct {
 			Allow bool `json:"allow"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+		if !readJSON(w, r, &body) {
 			return
 		}
 		if err := o.Hub.SetFirewall(body.Allow); err != nil {
@@ -318,11 +319,13 @@ func Handler(o Options) http.Handler {
 	mux.Handle("GET /api/ai/books/{id}", o.ai(o.aiBook))
 	mux.Handle("GET /api/ai/pages/{page}", o.ai(o.aiPage))
 	mux.Handle("GET /api/ai/pages/{page}/image", o.ai(o.aiPageImage))
+	mux.Handle("GET /api/ai/binders/{binder}/background", o.ai(o.aiBinderBackground))
+	mux.Handle("GET /api/ai/pages/{page}/background", o.ai(o.aiPageBackground))
 	mux.Handle("GET /api/ai/assets/{asset}/image", o.ai(o.aiAssetImage))
 	mux.Handle("GET /api/ai/folder", o.ai(o.aiFolder))
 	mux.Handle("GET /api/ai/awaiting", o.ai(o.aiAwaiting))
 	mux.Handle("GET /api/ai/watch", o.ai(o.aiWatch))
-	mux.Handle("POST /api/ai/watch/ack", o.ai(o.aiWatchAck))
+	mux.Handle("POST /"+aiwire.WatchAckPath, o.ai(o.aiWatchAck))
 	mux.Handle("GET /api/ai/records", o.ai(o.aiRecords))
 	mux.Handle("GET /api/ai/search", o.ai(o.search(false)))
 	mux.Handle("POST /api/ai/talked", o.ai(o.aiTalked))
@@ -439,8 +442,8 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 	}
 	records, counters := o.Hub.Records()
 	data := map[string]any{"pages": pages, "folders": folders, "settings": settings, "annotations": annotations, "records": records, "counters": counters, "plugins": plugins, "touched": o.Hub.Touched(), "participantCalls": o.Hub.ParticipantCalls(), "participantReady": o.Hub.ParticipantReady(), "participantLive": o.Hub.ParticipantLive(), "unreadableBooks": unreadable, "pluginProblems": o.Hub.PluginProblems(), "pluginClosures": o.Hub.PluginClosures()}
-	data["recordAnnotations"] = o.Hub.RecordNotes()
-	data["bookAnnotations"] = o.Hub.BookNotes()
+	data["recordAnnotations"] = o.Hub.RecordAnnotations()
+	data["bookAnnotations"] = o.Hub.BookAnnotations()
 	if u := o.Hub.UpdateStatus(); u.State != "" {
 		data["update"] = u
 	}
@@ -455,111 +458,6 @@ func (o Options) data(w http.ResponseWriter, r *http.Request) {
 		data = o.Hub.VisitorData(data)
 	}
 	writeJSON(w, data)
-}
-
-func (o Options) pluginFile(w http.ResponseWriter, r *http.Request) {
-	files, _ := o.Hub.Plugins()
-	n := slices.IndexFunc(files, func(p PluginFiles) bool { return p.ID == r.PathValue("id") })
-	if n < 0 {
-		http.NotFound(w, r)
-		return
-	}
-	p := files[n]
-	w.Header().Set("Cache-Control", "no-cache")
-	switch {
-	case r.PathValue("file") == "ui.js" && p.UI != nil:
-		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-		_, _ = w.Write(p.UI)
-	case r.PathValue("file") == "ui.css" && p.CSS != nil:
-		w.Header().Set("Content-Type", "text/css; charset=utf-8")
-		_, _ = w.Write(p.CSS)
-	default:
-		http.NotFound(w, r)
-	}
-}
-
-func (o Options) linkPlugin(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Dir string `json:"dir"`
-	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || req.Dir == "" {
-		http.Error(w, "the body must be {\"dir\"}", http.StatusBadRequest)
-		return
-	}
-	id, err := o.Hub.LinkPlugin(req.Dir)
-	if err != nil {
-		writeJSON(w, map[string]any{"ok": false, "reason": err.Error()})
-		return
-	}
-	writeJSON(w, map[string]any{"ok": true, "id": id})
-}
-
-// installPlugin は、開発者プロジェクトのフォルダ dir（常駐から見た道）を保管庫フォルダに写して入れる（install-plugin）
-func (o Options) installPlugin(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Dir string `json:"dir"`
-	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || req.Dir == "" {
-		http.Error(w, "the body must be {\"dir\"}", http.StatusBadRequest)
-		return
-	}
-	id, err := o.Hub.InstallPlugin(req.Dir)
-	if err != nil {
-		writeJSON(w, map[string]any{"ok": false, "reason": err.Error()})
-		return
-	}
-	writeJSON(w, map[string]any{"ok": true, "id": id})
-}
-
-// uninstallPlugin は、入れた追加プラグイン id を外し、写した物を消す（uninstall-plugin と、設定画面のアンインストール）
-func (o Options) uninstallPlugin(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		ID string `json:"id"`
-	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || req.ID == "" {
-		http.Error(w, "the body must be {\"id\"}", http.StatusBadRequest)
-		return
-	}
-	if err := o.Hub.UninstallPlugin(req.ID); err != nil {
-		// 画面は「理由は AI に聞いてください」と出すので、AI が読める常駐のログにも残す
-		fmt.Fprintf(os.Stderr, "uninstall-plugin %s: refused: %v\n", req.ID, err)
-		writeJSON(w, map[string]any{"ok": false, "reason": err.Error()})
-		return
-	}
-	writeJSON(w, map[string]any{"ok": true})
-}
-
-func (o Options) unlinkPlugin(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		ID string `json:"id"`
-	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || req.ID == "" {
-		http.Error(w, "the body must be {\"id\"}", http.StatusBadRequest)
-		return
-	}
-	if err := o.Hub.UnlinkPlugin(req.ID); err != nil {
-		writeJSON(w, map[string]any{"ok": false, "reason": err.Error()})
-		return
-	}
-	writeJSON(w, map[string]any{"ok": true})
-}
-
-// disablePluginsFromScreen は、画面の口: 起動エラーの画面の［無効にして開く］
-func (o Options) disablePluginsFromScreen(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		IDs []string `json:"ids"`
-	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || len(req.IDs) == 0 || slices.Contains(req.IDs, "") {
-		http.Error(w, "the body must be {\"ids\"}", http.StatusBadRequest)
-		return
-	}
-	for _, id := range req.IDs {
-		if err := o.Hub.DisableFromScreen(id); err != nil && !errors.Is(err, errNoPlugin) {
-			writeJSON(w, map[string]any{"ok": false, "id": id, "reason": err.Error()})
-			return
-		}
-	}
-	writeJSON(w, map[string]any{"ok": true})
 }
 
 // checkUpdate は、画面の口: 新しい版を今確かめ、結果を返す。聞けなければ 502（前の結果は変えない）
@@ -610,55 +508,6 @@ func (o Options) purgeUnreadable(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"ok": true})
 }
 
-// movedIfOff は、画面の口: 追加プラグイン ids を無効にしたら読めない物のフォルダへ移る物 moved と、依存先が足りなくなって止まる、今動いている追加プラグイン stops（書かない）。
-// 読めない物のフォルダの行が形に合わなければ { ok: false, reason: "broken", stops }
-func (o Options) movedIfOff(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		IDs []string `json:"ids"`
-	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || len(req.IDs) == 0 || slices.Contains(req.IDs, "") {
-		http.Error(w, "the body must be {\"ids\"}", http.StatusBadRequest)
-		return
-	}
-	moved, broken, stops, err := o.Hub.MovedIfOff(req.IDs)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	if broken {
-		writeJSON(w, map[string]any{"ok": false, "reason": "broken", "stops": stops})
-		return
-	}
-	if moved == nil {
-		moved = []engine.MovedUnit{}
-	}
-	writeJSON(w, map[string]any{"ok": true, "moved": moved, "stops": stops})
-}
-
-// ifUninstalled は、画面の口: 入れた追加プラグイン id をアンインストールしたら移る物・止まる物・消えるアノテーションの数（書かない。アンインストールの確かめ）
-func (o Options) ifUninstalled(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		ID string `json:"id"`
-	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&req); err != nil || req.ID == "" {
-		http.Error(w, "the body must be {\"id\"}", http.StatusBadRequest)
-		return
-	}
-	moved, broken, stops, annotations, err := o.Hub.IfUninstalled(req.ID)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	if broken {
-		writeJSON(w, map[string]any{"ok": false, "reason": "broken", "stops": stops, "annotations": annotations})
-		return
-	}
-	if moved == nil {
-		moved = []engine.MovedUnit{}
-	}
-	writeJSON(w, map[string]any{"ok": true, "moved": moved, "stops": stops, "annotations": annotations})
-}
-
 // pageUsers は、画面の口: ページ ids のそれぞれを使っている見える所のページ（{ users: { id: [ページの id] }, sure }。書かない）
 func (o Options) pageUsers(w http.ResponseWriter, r *http.Request) {
 	var req struct {
@@ -686,61 +535,6 @@ func (o Options) ownClient(w http.ResponseWriter, r *http.Request, client string
 	}
 	http.Error(w, "unknown client", http.StatusNotFound)
 	return false
-}
-
-func (o Options) events(w http.ResponseWriter, r *http.Request) {
-	owner := hashOf(cookieSecret(r))
-	var c *conn
-	if roleOf(r) == CookieRoleVisitor {
-		c = o.Hub.JoinVisitor(owner)
-	} else {
-		c = o.Hub.Join(owner).conn
-	}
-	defer o.Hub.Leave(c)
-	// 画面 cookie を取り消したら、その鍵でつないでいる知らせを切る（ブラウザはつなぎ直して断られ、開き方の案内になる）
-	ctx, cancel := context.WithCancel(r.Context())
-	defer cancel()
-	go func() {
-		select {
-		case <-o.Cookies.Revoked(cookieSecret(r)):
-			cancel()
-		case <-ctx.Done():
-		}
-	}()
-	o.stream(w, r.WithContext(ctx), c.ch)
-}
-
-// stream は、知らせの通り道 ch を SSE で書き出す（間が空けば keep を送る）。ch が閉じるか、頼んだ側が切れたら終える
-func (o Options) stream(w http.ResponseWriter, r *http.Request, ch <-chan event) {
-	flusher, ok := w.(http.Flusher)
-	if !ok {
-		http.Error(w, "streaming is not supported", http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.WriteHeader(http.StatusOK)
-	flusher.Flush() // つながったことを、最初の知らせを待たずに返す
-	every := o.Keep
-	if every == 0 {
-		every = keepAlive
-	}
-	tick := time.NewTicker(every)
-	defer tick.Stop()
-	for {
-		select {
-		case ev, ok := <-ch:
-			if !ok {
-				return
-			}
-			fmt.Fprintf(w, "event: %s\ndata: %s\n\n", ev.name, ev.data)
-		case <-tick.C:
-			fmt.Fprint(w, "event: keep\ndata: {}\n\n")
-		case <-r.Context().Done():
-			return
-		}
-		flusher.Flush()
-	}
 }
 
 func (o Options) perform(w http.ResponseWriter, r *http.Request) {
@@ -781,7 +575,7 @@ func (o Options) view(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) || !o.ownClient(w, r, req.Client) {
 		return
 	}
-	if !o.Hub.SetView(req.Client, req.View, Locks{Edit: req.EditLocks, Records: req.RecordLocks, RecordNotes: req.RecordNoteLocks, BookNotes: req.BookNoteLocks}, req.Opened, req.Focused, req.Seq) {
+	if !o.Hub.SetView(req.Client, req.View, Locks{Edit: req.EditLocks, Records: req.RecordLocks, RecordAnnotations: req.RecordNoteLocks, BookAnnotations: req.BookNoteLocks}, req.Opened, req.Focused, req.Seq) {
 		http.Error(w, "unknown client", http.StatusNotFound)
 		return
 	}

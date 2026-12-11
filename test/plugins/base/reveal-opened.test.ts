@@ -4,8 +4,9 @@ import { expect, test } from "bun:test"
 import { HOME_ID } from "../../../web/src/core/folders"
 import { NOTHING_OPENED, type Opened } from "../../../web/src/core/stage"
 import { FOLDER_CREATE } from "../../../web/src/plugins/base/library/entry-move"
-import { followedAt, openedKeyOf, openedRowOf, revealedOf } from "../../../web/src/plugins/base/library/reveal-opened"
+import { openedKeyOf, openedRowOf, revealedOf } from "../../../web/src/plugins/base/library/reveal-opened"
 import { NOTHING_SHOWN } from "../../../web/src/plugins/base/library/shown-rows"
+import { arrivedAt } from "../../../web/src/plugins/base/library/tree"
 import { DRAWING, drawingPage, testBinder } from "../../lineup"
 import { libraryWith, newStore } from "../../support"
 
@@ -49,15 +50,15 @@ test("ツリーで中を出していたほかのフォルダは、開いたま�
   })
 })
 
-test("書庫で選んだ行へ移るとき、追う間（opens）は行そのものの中も出し、追わなければ道だけを開く", () => {
+test("書庫で選んだ行へ移るとき、unfolds なら行そのものの中も出し、そうでなければ道だけを開く", () => {
   const { folders, folder } = inFolder()
   const row = { id: "b2", holder: folder, holds: false }
-  expect(followedAt(folders, row, [], NOTHING_SHOWN, true)).toEqual({
+  expect(arrivedAt(folders, row, [], NOTHING_SHOWN, true)).toEqual({
     folder,
     picked: "b2",
     unfolded: [HOME_ID, folder, "b2"],
   })
-  expect(followedAt(folders, row, [], NOTHING_SHOWN, false)).toEqual({
+  expect(arrivedAt(folders, row, [], NOTHING_SHOWN, false)).toEqual({
     folder,
     picked: "b2",
     unfolded: [HOME_ID, folder],

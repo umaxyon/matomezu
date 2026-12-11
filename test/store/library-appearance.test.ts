@@ -36,7 +36,6 @@ test("書庫アピアランスは、kit が id に頭を付けて store 台帳�
     kit.defineScreen({
       id: "shelf-screen",
       title: "Shelf",
-      aiDescription: "A shelf.",
       props: z.strictObject({}),
       libraryAppearances: names as never,
     })
@@ -61,7 +60,6 @@ test("書庫アピアランスとスクリーンの定義のメソッドが受�
   const screen = kit.defineScreen({
     id: "shelf-screen",
     title: "Shelf",
-    aiDescription: "A shelf.",
     props: z.strictObject({}),
     libraryAppearances: [appearance.id] as never,
   })

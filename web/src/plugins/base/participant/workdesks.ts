@@ -6,10 +6,11 @@ import type { CoreCatalog } from "../../../core/core-catalog"
 import type { PageTypeDef } from "../../../core/def/page-type"
 import type { Folders, Pages } from "../../../core/folders"
 import type { RecordReader } from "../../../core/record-source"
-import type { Records } from "../../../core/records"
+import { NO_RECORD, type Records } from "../../../core/records"
 import type { Bird } from "../birds"
 import { originalPalette } from "../birds/colors"
-import { ADMIN_MARK, PARTICIPANT, type Workroom } from "."
+import { recordIn } from "../utils/record-in"
+import { ADMIN_MARK, ADMIN_MARK_ID, PARTICIPANT, type Workroom } from "."
 import { adminBookIn } from "./admin-book"
 import { workerBookIn } from "./my-workdesk"
 import { adminRoomOf } from "./rows"
@@ -48,9 +49,10 @@ export function workdesksOf(catalog: CoreCatalog, read: RecordReader, folders: F
     .sort((a, b) => a.at.localeCompare(b.at) || a.room.localeCompare(b.room))
   const rooms = joined.flatMap(({ room }): Workroom[] => {
     const r = workroomIn(read, room)
-    return r ? [r] : []
+    return r === NO_RECORD ? [] : [r]
   })
-  const admin = adminRoomOf(read.record(ADMIN_MARK.id, "admin") as { workroom: string } | undefined)
+  const mark = recordIn(read, ADMIN_MARK, ADMIN_MARK_ID)
+  const admin = adminRoomOf(mark === NO_RECORD ? undefined : mark)
   const ordered = [...rooms.filter(r => r.id === admin), ...rooms.filter(r => r.id !== admin)]
   const adminBook = admin === undefined ? undefined : adminBookIn(folders)
   return [...new Map(ordered.map(r => [r.id, r])).values()].map(room => {

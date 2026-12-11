@@ -6,7 +6,7 @@
 // URL が無ければ、開いた直後はステージを並べないスクリーン（コントロールセンター）をカレントスクリーンにする。プラグイン状態の中身は読まない（形を確かめるのは store の locate）
 import { type Address, moved, type ScreenPlace, type StagePlace } from "../core/address"
 import { NO_OUTERMOST } from "../core/folders-tree"
-import type { MatomezuInstance } from "../store/state"
+import type { MatomezuInstance } from "../store/instance"
 
 // URL とのやり取り（テストでは差し替える）
 export interface Place {

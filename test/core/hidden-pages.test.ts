@@ -13,7 +13,8 @@ import { openablePageMeta } from "../../web/src/core/library"
 import { performIn, type World } from "../../web/src/core/perform-world"
 import { REFERABLE, referenceCheck } from "../../web/src/core/references"
 import type { StageLineup } from "../../web/src/core/schema/book"
-import { followBook, newStage, openBook, openPage, shownPageId } from "../../web/src/core/stage"
+import { newStage, shownPageId } from "../../web/src/core/stage"
+import { followBook, openBook, openPage } from "../../web/src/core/stage-open"
 import { BUILTIN } from "../../web/src/plugins"
 import { assemble, type Plugin } from "../../web/src/store/plugin"
 import {
@@ -240,7 +241,7 @@ test("restores は、ビルトインプラグインだけが書ける（追加�
 test("隠しページにする・戻すのは、ロック中の物も、答えの形を書いたタイプのページも、ブックの中でも外でも止めない", () => {
   const ctx = ctxOf()
   const drawing = ctx.catalog.pageTypes.get("@matomezu/drawing:drawing")!
-  const answers = { schema: z.string(), problem: () => null, aiAnswer: () => "" }
+  const answers = { schema: z.string(), aiAnswer: () => "" }
   const catalog = {
     ...ctx.catalog,
     pageTypes: new Map(ctx.catalog.pageTypes).set(drawing.id, { ...drawing, answer: answers }),
@@ -286,7 +287,7 @@ test("隠した物は、元の並びで前に在った物のうち残る一番�
   expect(hiddenPutBack(unchanged, unchanged, hidden, new Set())).toBe(unchanged)
 })
 
-// 世界 world に、ブックが対象のアクション id を宛先 on（ブックか、ブックの外のバインダ）で行った後の書庫（行えなければ、その断り）
+// 状態 world に、ブックが対象のアクション id を宛先 on（ブックか、ブックの外のバインダ）で行った後の書庫（行えなければ、その断り）
 function bookAfter(world: World, on: string, id: string, args: unknown) {
   const done = performIn(world, id, args, { book: on }, ctxOf())
   return done.ok ? applied(world, done) : done
@@ -499,7 +500,7 @@ test("ブックの外のバインダの見える物 1 枚をフォルダへ出�
 test("AI でない者も、バインダの中のクエスチョンのページを隠しページにして戻せる（ブックの中でも外でも。question-by-ai は止めない）", () => {
   const ctx = ctxOf()
   const slideType = ctx.catalog.pageTypes.get(SLIDE)!
-  const answers = { schema: z.string(), problem: () => null, aiAnswer: () => "" }
+  const answers = { schema: z.string(), aiAnswer: () => "" }
   const catalog = {
     ...ctx.catalog,
     pageTypes: new Map(ctx.catalog.pageTypes).set(SLIDE, { ...slideType, answer: answers }),

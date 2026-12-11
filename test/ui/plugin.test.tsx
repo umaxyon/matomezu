@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { act, cleanup, render, screen } from "@testing-library/react"
 import { z } from "zod"
+import type { PresentationId } from "../../web/src/core/catalog"
 import { definePageType } from "../../web/src/core/def/page-type"
 import { definePresentation } from "../../web/src/core/def/presentation"
 import { HOME_ID } from "../../web/src/core/folders"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { createBookIn } from "../../web/src/plugins/base"
 import { defineMailActions, defineRecordOpener } from "../../web/src/plugins/base/ui"
+import { DRAWING } from "../../web/src/plugins/page-types/drawing/drawing"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../web/src/plugins/ui"
 import { createMatomezu } from "../../web/src/store/create"
 import { defineDialog } from "../../web/src/store/dialogs"
@@ -31,7 +33,7 @@ const NOTE = definePageType({
   actions: {},
   theme: "@matomezu/base:standard",
   themeTypes: ["@matomezu/base:diagram"],
-  presentation: NOTE_LOOK.id,
+  presentation: NOTE_LOOK.id as PresentationId,
   tokens: [],
 })
 const notes = definePlugin({
@@ -135,12 +137,31 @@ describe("見た目のプラグイン", () => {
     expect(catalog.pageTypeIcons.has("@matomezu/nothing:nothing")).toBe(false)
   })
 
-  test("設定のダイアログのページのタブに足す部分は、自分のタイプにだけ付けられる（ほかのプラグインのタイプなら E334）", () => {
+  test("タイプの設定のダイアログに足す部分は、自分のタイプにだけ付けられる（ほかのプラグインのタイプなら E334）", () => {
     const panes = definePluginUi(definePlugin({ id: "panes" }), {
       pageSettingsPanes: { "@matomezu/drawing:drawing": () => null },
     })
     expect(thrown(() => assembleUi([...BUILTIN_UI, panes]))).toMatchObject({ code: "E334" })
-    expect(assembleUi(BUILTIN_UI).pageSettingsPanes.has("@matomezu/tree:tree")).toBe(true)
+    const own = definePlugin({ id: "own-pane", pageTypes: [{ ...DRAWING, id: "own-pane:board" }] } as never)
+    const ok = definePluginUi(own, { pageSettingsPanes: { "own-pane:board": () => null } })
+    expect(assembleUi([...BUILTIN_UI, ok]).pageSettingsPanes.has("own-pane:board")).toBe(true)
+  })
+
+  test("ページ作成ダイアログに足すペインは、自分のタイプにだけ付けられ（ほかのプラグインのタイプなら E341）、ダイアログを名指すタイプには付けられない（E342）", () => {
+    const panes = definePluginUi(definePlugin({ id: "new-panes" }), {
+      newPagePanes: { "@matomezu/drawing:drawing": () => null },
+    })
+    expect(thrown(() => assembleUi([...BUILTIN_UI, panes]))).toMatchObject({ code: "E341" })
+    const own = definePlugin({
+      id: "own-dialog",
+      // ダイアログの定義は見ない（UI のアセンブルは名指しているかだけを見る）
+      pageTypes: [{ ...DRAWING, id: "own-dialog:board", dialogs: { add: "own-dialog:new" } }],
+    } as never)
+    const named = definePluginUi(own, { newPagePanes: { "own-dialog:board": () => null } })
+    expect(thrown(() => assembleUi([...BUILTIN_UI, named]))).toMatchObject({ code: "E342" })
+    const catalog = assembleUi(BUILTIN_UI)
+    expect(catalog.newPagePanes.has("@matomezu/tree:tree")).toBe(true)
+    expect(catalog.newPagePanes.has("@matomezu/dir:dir")).toBe(true)
   })
 
   test("システムフォルダのアイコンは、フォルダを定義したプラグインだけが名乗れる", () => {

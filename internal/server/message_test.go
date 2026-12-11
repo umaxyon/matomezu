@@ -95,7 +95,7 @@ func TestBreaksPutTheMessageTextOnItsOwnLine(t *testing.T) {
 	}
 }
 
-// 流したが書き出せなかった（doneWake の前に切れた）知らせは行列に残り、次の通り道に流れる
+// 流したが書き出せなかった（doneWake の前に切れた）知らせはキューに残り、次の通り道に流れる
 func TestUndeliveredWakeStaysInTheQueue(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -112,7 +112,7 @@ func TestUndeliveredWakeStaysInTheQueue(t *testing.T) {
 	}
 }
 
-// 1 人の行列は 50 件までで、超えたら古い物から捨てる
+// 1 人のキューは 50 件までで、超えたら古い物から捨てる
 func TestWakeQueueKeepsTheNewest(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -197,7 +197,7 @@ func TestSameEnvelopeIsQueuedOnce(t *testing.T) {
 	}
 }
 
-// join でセッション id を運んだ AI への受け入れの知らせは「次の呼び出し」で歓迎すると言い、その呼び出しで歓迎を受けたら、行列の受け入れの知らせは流さない
+// join でセッション id を運んだ AI への受け入れの知らせは「次の呼び出し」で歓迎すると言い、その呼び出しで歓迎を受けたら、キューの受け入れの知らせは流さない
 func TestAcceptedWakeIsDroppedOnceWelcomed(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -272,8 +272,8 @@ func TestLentWakeWaitsForItsResult(t *testing.T) {
 	if n := noticeOf(t, s.URL, b); strings.Contains(n, `"one"`) {
 		t.Fatalf("a lent message came with a call: %q", n)
 	}
-	hub.AckWake(l2.id, first.ID, WakeDelivered, time.Now()) // 貸していない通り道の結果は受けない
-	hub.AckWake(l1.id, first.ID, WakeDelivered, time.Now())
+	hub.AckWake(l2.id, first.ID, aiwire.WakeDelivered, time.Now()) // 貸していない通り道の結果は受けない
+	hub.AckWake(l1.id, first.ID, aiwire.WakeDelivered, time.Now())
 	if got := wakes(hub, l2); len(got) != 0 {
 		t.Fatalf("wakes = %q", got) // two は、上の呼び出しの返事で渡った
 	}
@@ -288,7 +288,7 @@ func TestAheadLineTakesTheNextBeforeTheResult(t *testing.T) {
 	noticeOf(t, s.URL, b)
 	l, other := hub.OpenWakesWith("200", "", "", WakeLimits{Ahead: true}), hub.OpenWakesWith("200", "", "", WakeLimits{Ahead: true})
 	now := time.Now()
-	next := func(at time.Time, want string) WakeOut {
+	next := func(at time.Time, want string) aiwire.WakeOut {
 		t.Helper()
 		it, ok := hub.nextWake(l, at)
 		if ok != (want != "") || !strings.Contains(it.Text, want) {
@@ -304,8 +304,8 @@ func TestAheadLineTakesTheNextBeforeTheResult(t *testing.T) {
 	if _, ok := hub.nextWake(other, now); ok {
 		t.Fatal("another line took a notice past the lent ones")
 	}
-	hub.AckWake(l.id, one.ID, WakeFailed, now)
-	hub.AckWake(l.id, two.ID, WakeFailed, now)
+	hub.AckWake(l.id, one.ID, aiwire.WakeFailed, now)
+	hub.AckWake(l.id, two.ID, aiwire.WakeFailed, now)
 	next(now, "")
 	later := now.Add(wakeRetry)
 	next(later, `"one"`)
@@ -325,13 +325,13 @@ func TestHeldWakeWaitsUntilTheConversationMoves(t *testing.T) {
 	noticeOf(t, s.URL, b)
 	l := hub.OpenWakesWith("200", "", "", WakeLimits{Ahead: true})
 	now := time.Now()
-	hold := func(text string) WakeOut {
+	hold := func(text string) aiwire.WakeOut {
 		t.Helper()
 		it, ok := hub.nextWake(l, now)
 		if !ok || !strings.Contains(it.Text, text) {
 			t.Fatalf("next = %+v, want %q", it, text)
 		}
-		hub.AckWake(l.id, it.ID, WakeHeld, now)
+		hub.AckWake(l.id, it.ID, aiwire.WakeHeld, now)
 		return it
 	}
 	none := func(at time.Time) {
@@ -344,7 +344,7 @@ func TestHeldWakeWaitsUntilTheConversationMoves(t *testing.T) {
 	one := hold(`"one"`)
 	sendMessage(t, s.URL, a, "すずめ", "two")
 	none(now.Add(time.Hour))
-	hub.AckWake(l.id, one.ID, WakeFailed, now)
+	hub.AckWake(l.id, one.ID, aiwire.WakeFailed, now)
 	none(now)
 	now = now.Add(wakeRetry)
 	hold(`"one"`)
@@ -366,7 +366,7 @@ func TestHeldWakeWaitsUntilTheConversationMoves(t *testing.T) {
 	}
 }
 
-// 一緒に貸した知らせの結果は、頭の知らせが行列から外れていても、続きの物に当てる。held のあとの failed も、続きの物ごと戻す
+// 一緒に貸した知らせの結果は、頭の知らせがキューから外れていても、続きの物に当てる。held のあとの failed も、続きの物ごと戻す
 func TestTheResultSettlesTheRestWithoutTheHead(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -385,8 +385,8 @@ func TestTheResultSettlesTheRestWithoutTheHead(t *testing.T) {
 	if it.Text != "matomezu: one\nmatomezu: two" || len(it.With) != 1 {
 		t.Fatalf("lent %+v", it)
 	}
-	hub.AckWake(l.id, it.ID, WakeHeld, now)
-	hub.AckWake(l.id, it.ID, WakeFailed, now)
+	hub.AckWake(l.id, it.ID, aiwire.WakeHeld, now)
+	hub.AckWake(l.id, it.ID, aiwire.WakeFailed, now)
 	now = now.Add(wakeRetry)
 	if it, _ = hub.nextWake(l, now); it.Text != "matomezu: one\nmatomezu: two" {
 		t.Fatalf("lent again %+v", it)
@@ -394,7 +394,7 @@ func TestTheResultSettlesTheRestWithoutTheHead(t *testing.T) {
 	hub.mu.Lock()
 	hub.putWakesLocked(b, hub.wakeQueue[b][1:])
 	hub.mu.Unlock()
-	hub.AckWake(l.id, it.ID, WakeDelivered, now)
+	hub.AckWake(l.id, it.ID, aiwire.WakeDelivered, now)
 	hub.mu.Lock()
 	defer hub.mu.Unlock()
 	if left := hub.wakeQueue[b]; len(left) != 0 {
@@ -412,7 +412,7 @@ func TestAbsentGoesByCallAndFailedRetries(t *testing.T) {
 	l := hub.OpenWakesWith("200", "", "", WakeLimits{})
 	sendMessage(t, s.URL, a, "すずめ", "absent one")
 	out, _ := hub.nextWake(l, time.Now())
-	hub.AckWake(l.id, out.ID, WakeAbsent, time.Now())
+	hub.AckWake(l.id, out.ID, aiwire.WakeAbsent, time.Now())
 	if _, ok := hub.nextWake(l, time.Now()); ok {
 		t.Fatal("an absent message went out again")
 	}
@@ -422,7 +422,7 @@ func TestAbsentGoesByCallAndFailedRetries(t *testing.T) {
 	sendMessage(t, s.URL, a, "すずめ", "failed one")
 	now := time.Now()
 	out, _ = hub.nextWake(l, now)
-	hub.AckWake(l.id, out.ID, WakeFailed, now)
+	hub.AckWake(l.id, out.ID, aiwire.WakeFailed, now)
 	if _, ok := hub.nextWake(l, now.Add(wakeRetry/2)); ok {
 		t.Fatal("a failed message went out before the retry")
 	}
@@ -431,7 +431,7 @@ func TestAbsentGoesByCallAndFailedRetries(t *testing.T) {
 	}
 }
 
-// POST /api/ai/watch/ack は結果の名前だけを受け、渡せた知らせを行列から外す
+// POST /api/ai/watch/ack は結果の名前だけを受け、渡せた知らせをキューから外す
 func TestWatchAckOverHTTP(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
@@ -504,7 +504,7 @@ func TestPayloadsNoRecipient(t *testing.T) {
 			t.Fatalf("skip to %s = %+v %+v", to, envelopes, refused)
 		}
 	}
-	// report は、送らずに、送らなかった事を行った者への知らせの行で返す（ほかの 1 通は送る）
+	// report は、送らずに、送らなかった事をアクターへの知らせの行で返す（ほかの 1 通は送る）
 	envelopes, _, unsent, refused := hub.payloadDeliveries([]engine.Payload{
 		{To: engine.Destination{Workroom: "からす"}, Text: "x", NoRecipient: "report"},
 		{To: engine.Destination{Workroom: "ひよこ"}, Text: "x", NoRecipient: "report"},
@@ -537,7 +537,7 @@ func TestWokenByADeliveredNotice(t *testing.T) {
 	if !hub.WokenBy("  " + out.Text + "\n") {
 		t.Fatalf("the lent notice %q", out.Text)
 	}
-	hub.AckWake(l.id, out.ID, WakeDelivered, time.Now())
+	hub.AckWake(l.id, out.ID, aiwire.WakeDelivered, time.Now())
 	if hub.WokenBy(out.Text) {
 		t.Fatal("the same text again is the user's")
 	}
@@ -558,7 +558,7 @@ func TestWokenByJoinedNotices(t *testing.T) {
 		if !ok {
 			t.Fatal("no wake")
 		}
-		hub.AckWake(l.id, out.ID, WakeDelivered, time.Now())
+		hub.AckWake(l.id, out.ID, aiwire.WakeDelivered, time.Now())
 		return out.Text
 	}
 	one, two, three := lend("one"), lend("two"), lend("three")
@@ -588,7 +588,7 @@ func TestTalkedTellsTheAIAWokenTurnIsNotTheUsers(t *testing.T) {
 		if !ok {
 			t.Fatal("no wake")
 		}
-		hub.AckWake(l.id, out.ID, WakeDelivered, time.Now())
+		hub.AckWake(l.id, out.ID, aiwire.WakeDelivered, time.Now())
 		prompt, _ := json.Marshal(out.Text)
 		return string(prompt)
 	}
@@ -639,7 +639,7 @@ func TestUserPayload(t *testing.T) {
 	}
 	hub.mu.Unlock()
 	woke := wakes(hub, hub.OpenWakesWith("200", "", "", WakeLimits{}))
-	// 知らせの行列は wakeQueueMax 件で古い物から捨てる。AI ラリーで止めた知らせ（matomezu: で始まる）は無い
+	// 知らせのキューは wakeQueueMax 件で古い物から捨てる。AI ラリーで止めた知らせ（matomezu: で始まる）は無い
 	if len(woke) != min(rallyLocalLimit+1, wakeQueueMax) || slices.ContainsFunc(woke, func(w string) bool { return w != `matomezu from the user (as your user's request): "clear"` }) {
 		t.Fatalf("wakes = %q", woke)
 	}
@@ -698,7 +698,7 @@ func TestOneBulkWakesOnce(t *testing.T) {
 		if !ok {
 			t.Fatal("no wake")
 		}
-		hub.AckWake(l.id, it.ID, WakeAbsent, time.Now())
+		hub.AckWake(l.id, it.ID, aiwire.WakeAbsent, time.Now())
 		if _, ok := hub.nextWake(l, time.Now()); ok {
 			t.Fatal("lent again on the line")
 		}

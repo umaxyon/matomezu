@@ -1,51 +1,36 @@
 package program
 
-// AI のコンテキストの大きさ: Claude Code の会話の記録（transcript の jsonl）から、今のコンテキストの量と、AI の側の物差し（自動で縮める所、無ければモデルの上限）を読む。
+// AI のコンテキストの大きさ: Claude Code の会話の記録（transcript の jsonl）から、今のコンテキストの量と、AI の側の上限（自動で縮める所、無ければモデルの上限）を読む。
 // 会話の記録の形・設定の項目の読み方は Claude Code が公式に約束した物ではないので、頼る所はこのファイルの名前の付いた関数に閉じ、根拠を書く
 
 import (
 	"bytes"
 	"encoding/json"
-	"io"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
-)
 
-// ContextUse は、会話 1 つの今のコンテキストの量（Used。トークン）と、AI の側の物差し（AIScale。トークン）
-type ContextUse struct {
-	Used    int64
-	AIScale int64
-}
-
-// NoContextUse は、コンテキストの量か物差しが読めない（会話の記録が無い・圧縮の境目のあと・表に無いモデルなど）ときの値
-var NoContextUse = ContextUse{}
-
-const (
-	// contextChunk は、会話の記録を後ろから読む 1 度の大きさ
-	contextChunk = 256 << 10
-	// contextScan は、会話の記録を後ろから読む合計の上限（ここまでに今の量が見つからなければ読めない）
-	contextScan = 16 << 20
+	"github.com/umaxyon/matomezu/clients/agentio"
 )
 
 // ReadContextUse は、会話の記録 transcript と、プロジェクトのフォルダ project（設定を重ねる所）、設定のフォルダ configDir、環境変数を引く getenv から、
-// 今のコンテキストの量と物差しを読む。どちらかが分からなければ NoContextUse
-func ReadContextUse(transcript, project, configDir string, getenv func(string) string) ContextUse {
+// 今のコンテキストの量と上限を読む。どちらかが分からなければ agentio.NoContextUse（圧縮の境目のあと・表に無いモデルなど）
+func ReadContextUse(transcript, project, configDir string, getenv func(string) string) agentio.ContextUse {
 	last, ok := lastTurnUsage(transcript)
 	if !ok {
-		return NoContextUse
+		return agentio.NoContextUse
 	}
 	limit, ok := ModelLimit(last.model)
 	if !ok {
-		return NoContextUse
+		return agentio.NoContextUse
 	}
 	scale := limit
 	if window, ok := AutoCompactWindow(last.model, project, configDir, getenv); ok {
 		scale = window
 	}
-	return ContextUse{Used: last.used, AIScale: scale}
+	return agentio.ContextUse{Used: last.used, AIScale: scale}
 }
 
 // ConfigDir は、Claude Code の設定のフォルダ（CLAUDE_CONFIG_DIR、無ければ ~/.claude。分からなければ空）
@@ -102,53 +87,13 @@ const syntheticModel = "<synthetic>"
 // 読むのは、sidechain（サブエージェント）でない type assistant の行（モデルが <synthetic> の物は飛ばす）。その行より後に圧縮の境目があれば読めない。
 // 書きかけの最後の行（改行で終わっていない物）は読まない
 func lastTurnUsage(path string) (turnUsage, bool) {
-	if path == "" {
-		return turnUsage{}, false
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return turnUsage{}, false
-	}
-	defer f.Close()
-	end, err := f.Seek(0, io.SeekEnd)
-	if err != nil {
-		return turnUsage{}, false
-	}
-	var head []byte // 1 つ後ろの塊の、まだ行の頭が見えていない分
-	first := true
-	for read := int64(0); end > 0 && read < contextScan; {
-		size := min(int64(contextChunk), end)
-		buf := make([]byte, size)
-		if _, err := f.ReadAt(buf, end-size); err != nil && err != io.EOF {
-			return turnUsage{}, false
-		}
-		end -= size
-		read += size
-		text := append(buf, head...)
-		if first {
-			// 書きかけの最後の行（最後の改行より後）を落とす。改行がまだ見えなければ、もう 1 つ前の塊と合わせて探す
-			cut := bytes.LastIndexByte(text, '\n')
-			if cut < 0 {
-				head = text
-				continue
-			}
-			first = false
-			text = text[:cut+1]
-		}
-		lines := bytes.Split(text, []byte("\n"))
-		if end > 0 {
-			head = append([]byte(nil), lines[0]...)
-			lines = lines[1:]
-		} else {
-			head = nil
-		}
-		for i := len(lines) - 1; i >= 0; i-- {
-			if usage, verdict := judgeLine(lines[i]); verdict != lineSkip {
-				return usage, verdict == lineUsage
-			}
-		}
-	}
-	return turnUsage{}, false
+	var usage turnUsage
+	verdict := lineSkip
+	agentio.ScanBackward(path, func(line []byte) bool {
+		usage, verdict = judgeLine(line)
+		return verdict != lineSkip
+	})
+	return usage, verdict == lineUsage
 }
 
 // lineVerdict は、会話の記録の 1 行を後ろから読んだときの扱い

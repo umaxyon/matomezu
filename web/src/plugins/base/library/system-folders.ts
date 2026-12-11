@@ -19,7 +19,7 @@ import { kit } from "../kit"
 declare module "../../../core/catalog" {
   interface SystemFolderExtras {
     holdsNothing?: true
-    holdsPageType?: string
+    holdsPageType?: PageTypeId
   }
 }
 
@@ -29,7 +29,7 @@ export const DOCUMENTS = kit.defineSystemFolder({
   aiDescription: "The documents folder: a folder that is always at the top of the library home.",
 })
 
-// AI の read_folder が、呼んだ AI 自身の作業机を指すのに受ける名前（作業机はデータに無い物なので、フォルダの id でない。常駐の ai_folder.go の myWorkdeskFolder と同じ）
+// AI の read_folder が、呼んだ AI 自身の作業机を指すのに受ける名前（作業机はデータに無い物なので、フォルダの id でない。常駐の myWorkdeskFolder と同じ。internal/server/workdesk_test.go が見張る）
 export const MY_WORKDESK = "my-workdesk"
 
 // ワークルーム: 中には何も置かない

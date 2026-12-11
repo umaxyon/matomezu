@@ -191,7 +191,7 @@ test("タイプの混ざるブックでは、付いているページのタイ�
   expect(codes("p1", on("n3", ["a", "b"]))).toEqual(["W019"])
 })
 
-// 設定のダイアログの中身の右上を囲んだ鳥レンジ
+// 基本設定のダイアログの中身の右上を囲んだ鳥レンジ
 const RANGE: BirdRange = {
   regions: ["@matomezu/base:dialog-content"],
   x: 0.5,

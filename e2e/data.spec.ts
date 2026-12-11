@@ -19,7 +19,7 @@ test.use({ reducedMotion: "reduce" })
 
 // データを紙の (120, 120) に置き、置いたデータを返す
 async function addData(page: Page) {
-  await pickFooterMenuTool(page, "データ")
+  await pickFooterMenuTool(page, "チャート")
   const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
   await page.mouse.click(paper.x + 120, paper.y + 120)
   const placed = items(page).filter({ has: page.locator("[data-empty]") })

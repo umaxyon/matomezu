@@ -1,6 +1,6 @@
 // スクロールバーが幅を取る環境（Windows など）での見た目。ヘッドレスのブラウザは既定でスクロールバーを隠すので、隠さずに起動する
 import { expect, joinedAiAuth, test } from "./fixtures"
-import { aiWrite } from "./helpers/ai"
+import { aiView, aiWrite } from "./helpers/ai"
 import { items } from "./helpers/paper"
 import { CONTROL_CENTER_URL, openFirstBook } from "./helpers/url"
 
@@ -13,13 +13,10 @@ test("リストの行が収まらず縦のスクロールバーが出ても、�
   await page.setViewportSize({ width: 1600, height: 1000 })
   await openFirstBook(page)
   await page.bringToFront()
-  await expect
-    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
-    .toHaveProperty("stage")
   const {
     entry: { id: book },
     page: shown,
-  } = (await (await page.request.get("/api/ai/view", { headers: ai })).json()) as {
+  } = (await aiView(page, ai)) as {
     entry: { id: string }
     page: string
   }

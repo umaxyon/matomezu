@@ -5,6 +5,7 @@ import { expect, test } from "./fixtures"
 import { aiPerform, fullIds, joinParticipant, userPerform } from "./helpers/ai"
 import { letter, mailboxPane } from "./helpers/mail"
 import { storedRecords } from "./helpers/stored"
+import { addProject } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
 type Project = { id: string; doneLane: string; lanes: { kind: string; id: string; working?: boolean }[] }
@@ -16,8 +17,7 @@ test("待ち催促の郵便は AI のタブに matomezu の印で入り、AI待�
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(CONTROL_CENTER_URL)
-  if ((await storedRecords<Project>(page.request, "@matomezu/taskboard:project")).length === 0)
-    expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  if ((await storedRecords<Project>(page.request, "@matomezu/taskboard:project")).length === 0) await addProject(page)
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
   const doing = project.lanes.find(l => l.kind === "lane" && l.working === true && l.id !== project.doneLane)!.id
   const { room, headers } = await joinParticipant(page, "まち", { bird: "inko", ids: ["room-まち"], now: NOW })

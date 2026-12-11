@@ -1,16 +1,17 @@
-// チケットを上下に分けて開く（M-0120）: 窓が高ければ、カードを押すとコントロールセンターの下にチケットが入り、2 枚目は上に入る。
+// チケットを上下に分けて開く: 窓が高ければ、カードを押すとコントロールセンターの下にチケットが入り、2 枚目は上に入る。
 // 広げると押した 1 枚だけを全画面にし、もう 1 枚は閉じる。窓が低くなれば、カレントの 1 枚を残して全画面に戻す
 import { expect, type Page, test } from "./fixtures"
 import { aiPerform, fullIds } from "./helpers/ai"
 import { leftSidePanel } from "./helpers/side-panel"
 import { storedRecords } from "./helpers/stored"
+import { addProject } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
 type Row = { id: string; lanes?: { kind: string; id: string }[] }
 
 // プロジェクトを足し（e2e の用意はレコードを空にする）、チケット 2 枚を足し、プロジェクトボードを見せる
 async function twoTickets(page: Page, tag = "") {
-  await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })
+  await addProject(page)
   const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
   const lane = first.lanes!.find(l => l.kind === "lane")!.id
   const a = await aiPerform(page, {
@@ -179,7 +180,7 @@ test("チケットを 2 枚並べている間の帯の巣箱は、2 枚とも閉
   await expect(page.locator(`[data-card="${a}"]`)).toHaveAttribute("data-open", "false")
 })
 
-// チケットスクリーンが枠より高い中身でも、枠に収まる: 外側はスクロールせず、上の帯はいつも見え、チケットの枠と右の領域は中のスクロールで一番下まで見える（M-0531）
+// チケットスクリーンが枠より高い中身でも、枠に収まる: 外側はスクロールせず、上の帯はいつも見え、チケットの枠と右の領域は中のスクロールで一番下まで見える
 for (const [where, height, bandButton] of [
   ["下の半分", 900, "閉じる"],
   ["全画面（窓が低い）", 600, "戻る"],
@@ -190,7 +191,7 @@ for (const [where, height, bandButton] of [
     await page.emulateMedia({ reducedMotion: "reduce" })
     await page.setViewportSize({ width: 1280, height })
     await page.goto(CONTROL_CENTER_URL)
-    await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })
+    await addProject(page)
     const first = (await storedRecords<Row>(page.request, "@matomezu/taskboard:project"))[0]!
     const lane = first.lanes!.find(l => l.kind === "lane")!.id
     const added = await aiPerform(page, {

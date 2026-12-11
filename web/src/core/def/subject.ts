@@ -6,6 +6,7 @@ import type { SubjectExtras } from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
 import type { MessageKey } from "../i18n/i18n"
 import type { Condition, Order } from "../record-keys"
+import type { REMOVED } from "../records"
 import type { Warning } from "../warnings"
 
 // 常駐が種類で引く役。参加者（participants）とワークルーム（workrooms）は常駐（join・話しかけのフック）が読む。ペアリングしたホスト（paired-hosts）とペアリングの頼み（pairing-requests）は、ホストどうしの入口が読む。定義が役を名乗り、常駐は役で種類を引く。
@@ -113,7 +114,7 @@ export interface SubjectDef<
   // AI に見せる種類（read_records）の目次の 1 行（id とともに並ぶ題）。書いた種類だけが AI に見える（書かなければ AI には見せない。AI がアクションの対象に出たその種類を read_records で読もうとしても、見せない種類だと断る。AI にレコードを読ませる種類は必ず書く）
   aiBrief?(record: z.output<R>, ctx: AIRecordContext): string
   // read_records の全文（id・ids）で AI に返すレコードの中身: AI に見せない物を抜いた形（書かなければレコードそのまま）。
-  // ページ（の写し）を持つ種類は、そのページを pageShownToAi に通す（背景のタイプのページの背景は名前だけ）。全文に添える物（アノテーション・ブック）は変えない
+  // ページ（の写し）を持つ種類は、そのページを read_page と同じ形にする（背景のタイプのページの背景は名前だけ）。全文に添える物（アノテーション・ブック）は変えない
   aiFull?(record: z.output<R>, ctx: AIRecordContext): unknown
   // 一覧の既定の目次に載せない物: 索引キー unlistedKey（keys に宣言した物。E142。載せる物では値を返さない）に値があるレコード（中身を開けずに分ける）と、載せない物が何か（unlisted。英語。actions の対象の定義で AI に見せる。並びと件数は書かない）。
   // 載せない物は、read_records の unlisted で取れる。list は、載せない物だけの一覧（unlisted: only）の並びと件数（aiList を書いた種類だけが書ける。E143。無ければ aiList の物）
@@ -154,5 +155,5 @@ export const shownToAI = (def: Pick<SubjectDef, "aiBrief">): boolean => def.aiBr
 export interface BoundRecord<T, K extends string = string> {
   subject: string
   reads(gone: string): { id: string } | { where: readonly Condition<K>[] }
-  without(record: T, gone: string): T | "removed"
+  without(record: T, gone: string): T | typeof REMOVED
 }

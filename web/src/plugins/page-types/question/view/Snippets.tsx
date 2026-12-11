@@ -1,5 +1,5 @@
 // クエスチョンのスニペット: 写させる文を 1 つずつ枠に入れ、見出し（あれば）と、文と［コピー］を並べる。文は文字どおりに見せて写す（\n も改行にしない）。
-// id を持つスニペットには、鳥の道具で伝言やマークを付けられる
+// id を持つスニペットには、鳥ツールで伝言やマークを付けられる
 import { CopyButton, EmojiText, useAnchorRef } from "../../../base/ui"
 import type { QuestionSnippets } from "../fields"
 import styles from "./Snippets.module.css"

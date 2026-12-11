@@ -1,4 +1,4 @@
-// スライドのページの、中身ごと拡大して描く形（シェイプとアート）: 置くと拡大率を持ち、角で中身ごと拡大し、辺で枠を変える（plugins/items/slide と base の slideScaleOf）
+// スライドのページの、中身ごと拡大して描く形（テキストレンジとシェイプ）: 置くと拡大率を持ち、角で中身ごと拡大し、辺で枠を変える（plugins/items/slide と base の slideScaleOf）
 
 import { expect, test } from "bun:test"
 import { pagesOf } from "../../../../web/src/core/book"
@@ -84,7 +84,7 @@ test("拡大率を書いて置け、拡大して描かない形には拡大率�
   expect(s.place({ item: ELLIPSE, props: {}, scale: 2 }).ok).toBe(false)
 })
 
-test("図面の背景では、シェイプとアートは等倍（拡大率 1）で置き、角のつまみで中身ごと拡大する", () => {
+test("図面の背景では、テキストレンジとシェイプは等倍（拡大率 1）で置き、角のつまみで中身ごと拡大する", () => {
   const s = setup(true)
   const id = s.placed({ item: ROUNDED, at: { x: 10, y: 20 }, props: { caption: "A" } })
   expect(s.shape(id)).toMatchObject({ w: 96, h: 40, scale: 1 })

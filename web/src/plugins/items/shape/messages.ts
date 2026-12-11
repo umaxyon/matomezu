@@ -17,7 +17,6 @@ export const SHAPE_MESSAGES = defineMessages({
   "Caption size": { en: "Caption size", ja: "字の大きさ" },
   "Add shape": { en: "Add shape", ja: "形の追加" },
   "Edit shape": { en: "Edit shape", ja: "形の編集" },
-  Color: { en: "Color", ja: "色" },
   Cancel: { en: "Cancel", ja: "キャンセル" },
   Add: { en: "Add", ja: "追加" },
   OK: { en: "OK", ja: "確定" },

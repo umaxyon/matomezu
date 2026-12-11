@@ -3,11 +3,11 @@
 import { useMessages } from "../../../../plugin-api/ui"
 import { BodyField, CaptionField, controlClass, DividerField, Field } from "../../../base/ui"
 import { kit } from "../kit"
-import { type DataTextDraft, TEXT_ATS } from "./data"
+import { type ChartTextDraft, TEXT_ATS } from "./chart"
 
 const TEXT_AT_TITLES = { top: "Top", bottom: "Bottom", none: "Hidden" } as const
 
-export function TextFields({ text, onChange }: { text: DataTextDraft; onChange: (t: DataTextDraft) => void }) {
+export function TextFields({ text, onChange }: { text: ChartTextDraft; onChange: (t: ChartTextDraft) => void }) {
   const t = useMessages(kit)
   return (
     <>
@@ -20,7 +20,7 @@ export function TextFields({ text, onChange }: { text: DataTextDraft; onChange: 
             id={id}
             className={controlClass}
             value={text.textAt}
-            onChange={e => onChange({ ...text, textAt: e.target.value as DataTextDraft["textAt"] })}
+            onChange={e => onChange({ ...text, textAt: e.target.value as ChartTextDraft["textAt"] })}
           >
             {TEXT_ATS.map(v => (
               <option key={v} value={v}>

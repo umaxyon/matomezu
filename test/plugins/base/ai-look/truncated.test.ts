@@ -88,7 +88,7 @@ const CASES = [
     need: [["w"], ["r1"]],
   },
   {
-    name: "データのキャプションと本文（要る幅と高さ）",
+    name: "チャートのキャプションと本文（要る幅と高さ）",
     ...placed("@matomezu/data:shape-data", { caption: LONG, body: `${LONG}${LONG}${LONG}` }, { w: 160, h: 90 }),
     parts: ["caption", "body"],
     need: [["w", "h"]],

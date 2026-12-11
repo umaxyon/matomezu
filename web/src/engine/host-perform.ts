@@ -1,14 +1,16 @@
-// 常駐が受けたアクションバルクを、台帳アセンブルの結果（Assembled）の機能台帳で世界（ブックと設定）に行い、変わったものを返す。
+// 常駐が受けたアクションバルクを、台帳アセンブルの結果（Assembled）の機能台帳で状態（ブックと設定）に行い、変わったものを返す。
 // 台帳アセンブルの結果は、呼ぶたびに引数で受ける。振る id と時点は、受けた物が無ければここで決める
 
 import { actorOfWire, isAI, type WireActor } from "../core/actor"
 import { type Annotations, restoreAnnotations } from "../core/annotation"
+import { isBinderBackgroundIn } from "../core/binder-background"
 import { findPage, foundPage, pageById, pagesOf } from "../core/book"
 import { readablePage, readLibrary } from "../core/book-read"
 import { type BulkFill, bulkActionOf, type LibraryRows, performBulk } from "../core/bulk"
 import type { CoreCatalog } from "../core/core-catalog"
 import { type ActionOn, type AIEditTicketChange, type RefreshRequest, stopsOnEditLock } from "../core/def/action"
 import type { OwnedHostMessage } from "../core/def/follow-step"
+import { slideIsBackground } from "../core/def/page-type"
 import type { Received, SentPayload } from "../core/def/payload"
 import { binnedBetween } from "../core/entries"
 import { type Library, NO_CHANGES, pageIn, type TableChanges } from "../core/folders"
@@ -32,6 +34,7 @@ import {
   aiTruncatedOfPage,
   NO_AI_OVERLAPS,
   NO_AI_TRUNCATED,
+  pageBackgroundTextsOf,
   pageTextOf,
 } from "../plugins/base"
 import type { Assembled } from "../store/plugin"
@@ -91,7 +94,7 @@ export interface Input {
 }
 
 // 返すもの。aiEditTickets はレコードが対象のアクションが返した AI 編集チケットの変え方の並び、pages と folders は変わった・足した・無くなったページとフォルダ（無くなった物は removed）、
-// created はそのうち新しく足した物の id（常駐が、世界のどこにも無い id かを確かめる）、books は変わったブックの id（変わったページ・フォルダを持つブック。無くなったブックと、ゴミ箱に出入りしたブックも）、trashing は新しくゴミ箱に入るステージエントリ（ブックと、ブックの外のページ・バインダ）の id、annotations はアノテーションが変わったページの id → 新しい並び（空なら全部無くなった）、
+// created はそのうち新しく足した物の id（常駐が、状態のどこにも無い id かを確かめる）、books は変わったブックの id（変わったページ・フォルダを持つブック。無くなったブックと、ゴミ箱に出入りしたブックも）、trashing は新しくゴミ箱に入るステージエントリ（ブックと、ブックの外のページ・バインダ）の id、annotations はアノテーションが変わったページの id → 新しい並び（空なら全部無くなった）、
 // records は変わったレコードの並び（1 つのトランザクションで書く）、counters は進めた番号（種類の id → 区切り → 次の番号。進めた区切りだけ）。
 // AI のアクションと lockedForUser のアクションが、受けた watched の物（ページの中の物・そのページのアノテーション・ページそのもの、ブックのバインダ・ブックそのもの）か watchedRecords のレコードか
 // watchedRecordNotes のレコードのアノテーションか watchedBookNotes のブックのアノテーションを変えるか消すなら、何も変えずに being-edited で断る。
@@ -106,6 +109,8 @@ type Output =
       created: readonly string[]
       books: readonly string[]
       library?: LibraryRows // 書庫の履歴に入るアクションが変えたページとフォルダごとの、前と後（無ければ none）
+      actionRows?: LibraryRows // フォローステップがバックヤードの中で変えたページとフォルダごとの、バルクの前と、アクションが自分で変えた分だけを当てた後
+      followOnly?: readonly string[] // そのうち、アクションが自分では変えなかった物の id
       trashing: readonly string[]
       settings?: unknown
       annotations?: Annotations
@@ -364,7 +369,7 @@ const isVersionRefusal = (r: { reason: string }): r is VersionRefusal =>
   r.reason === "page-changed" || r.reason === "version-needed"
 
 // アクション one が自分で変えた、バルクの前の表 was に在るページのうち、AI が添えた版 versions で断る物の断り（無ければ undefined）。
-// before と after はそのアクションの前と後の世界
+// before と after はそのアクションの前と後の状態
 function versionRefusal(
   catalog: CoreCatalog,
   was: Library,
@@ -376,23 +381,55 @@ function versionRefusal(
   for (const [id, row] of Object.entries((one.actionChanges ?? one.changes)?.pages ?? {})) {
     if (!(id in was.pages)) continue
     const given = versions?.[id]
+    const old = pageIn(before.pages, id)
+    const next = pageIn(after.pages, id)
+    const binderBackground = isBinderBackgroundIn(was, id)
+    // 背景の形を変えたなら、AI が読み直すのは read_background
+    const reader = binderBackground || backgroundChanged(catalog, old, next) ? "read_background" : "read_page"
     if (given) {
       if (given.read === given.now) continue
       return {
         ok: false,
         reason: "page-changed",
-        detail: `the page ${idInText(id)} changed after you read it (you read version ${given.read}; it is now version ${given.now}), so nothing was changed: read it again with read_page and do it on what it is now, with that version in versions`,
+        detail: `the ${binderBackground ? "background" : "page"} ${idInText(id)} changed after you read it (you read version ${given.read}; it is now version ${given.now}), so nothing was changed: read it again with ${reader} and do it on what it is now, with that version in versions`,
       }
     }
-    if (row === REMOVED || !textChanged(catalog, pageIn(before.pages, id), pageIn(after.pages, id))) continue
-    return {
-      ok: false,
-      reason: "version-needed",
-      detail: `this changes the text of the page ${idInText(id)}, so nothing was changed: give in versions the version of the page you read (read_page answers it), and it is done only when nobody changed the page after you read it`,
-    }
+    if (row === REMOVED) continue
+    if (textChanged(catalog, old, next))
+      return {
+        ok: false,
+        reason: "version-needed",
+        detail: binderBackground
+          ? `this changes the text of the background ${idInText(id)}, so nothing was changed: give in versions the version of the background you read (read_background answers it), and it is done only when nobody changed it after you read it`
+          : `this changes the text of the page ${idInText(id)}, so nothing was changed: give in versions the version of the page you read (read_page answers it), and it is done only when nobody changed the page after you read it`,
+      }
+    // ページの背景の形の文字を変えるときも版が要る（利用者が書いた字を黙って上書きしない）
+    if (backgroundTextChanged(catalog, old, next))
+      return {
+        ok: false,
+        reason: "version-needed",
+        detail: `this changes the text of the background of the page ${idInText(id)}, so nothing was changed: give in versions the version of the page you read (read_background answers it), and it is done only when nobody changed the page after you read it`,
+      }
   }
   return undefined
 }
+
+// ページの背景（背景を持つタイプの slide）が was から now に変わったか（背景を持たないタイプのページは変わらないとみなす）
+function backgroundChanged(catalog: CoreCatalog, was: ItemPage | undefined, now: ItemPage | undefined): boolean {
+  const type = catalog.pageTypes.get((now ?? was)?.type ?? "")
+  return type !== undefined && slideIsBackground(type) && slideChanged(was, now)
+}
+
+// ページの背景の形が持つ名前（base の pageBackgroundTextsOf）が was から now に変わったか
+function backgroundTextChanged(catalog: CoreCatalog, was: ItemPage | undefined, now: ItemPage | undefined): boolean {
+  const a = pageBackgroundTextsOf(catalog, was)
+  const b = pageBackgroundTextsOf(catalog, now)
+  return a.length !== b.length || a.some((t, i) => t !== b[i])
+}
+
+// ページの形だけの並び（slide）が was から now に変わったか
+const slideChanged = (was: ItemPage | undefined, now: ItemPage | undefined): boolean =>
+  JSON.stringify(was?.slide ?? []) !== JSON.stringify(now?.slide ?? [])
 
 // ページの文字が was から now に変わったか（中身を持っていない・探せないタイプで文字が分からなければ、変わったとみなす）
 function textChanged(catalog: CoreCatalog, was: ItemPage | undefined, now: ItemPage | undefined): boolean {
@@ -403,7 +440,7 @@ function textChanged(catalog: CoreCatalog, was: ItemPage | undefined, now: ItemP
   return a.length !== b.length || a.some((t, i) => t !== b[i])
 }
 
-// アクション 1 つが、利用者が直している物 watched（ブックの中の物・ブックの外のバインダ・ページの中の物とそのページのアノテーション。ページはブックの中でも外でも）を変えたか消した所（before と after はそのアクションの前と後の世界、changedAnnotations はそのアクションが変えたアノテーション）
+// アクション 1 つが、利用者が直している物 watched（ブックの中の物・ブックの外のバインダ・ページの中の物とそのページのアノテーション。ページはブックの中でも外でも）を変えたか消した所（before と after はそのアクションの前と後の状態、changedAnnotations はそのアクションが変えたアノテーション）
 function touchedIn(
   before: World,
   after: World,

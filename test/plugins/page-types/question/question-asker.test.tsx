@@ -1,4 +1,4 @@
-// クエスチョンの左上（問いの並びの上）に、問うた AI の鳥と、クエスチョンの在るワーカーブックの作業の名前（チケットなら M-0324）を出す。
+// クエスチョンの左上（問いの並びの上）に、問うた AI の鳥と、クエスチョンの在るワーカーブックの作業の名前（チケットなら番号）を出す。
 // 乗せるとワークルームの名前。問うたワークルームが無ければ鳥を、ワーカーブックでなければ名前を出さない
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, render, screen, within } from "@testing-library/react"
@@ -14,6 +14,7 @@ import { WindowRoot } from "../../../../web/src/ui/WindowRoot"
 import { YARD } from "../../../backyard"
 import { testBinder, testBook, testPage } from "../../../lineup"
 import { showFirstBook, worldRows } from "../../../support"
+import { fullProject } from "../../../taskboard-fixtures"
 
 afterEach(cleanup)
 
@@ -52,7 +53,7 @@ const ticket = {
   createdBy: { kind: "user" },
   updatedAt: AT,
 }
-const project = { id: "p1", name: "matomezu", prefix: "M-", lanes: [], tags: [], createdAt: AT }
+const project = fullProject({ id: "p1", name: "matomezu", prefix: "M-" })
 
 // worker: ブック b1 をチケット t1 のワーカーブックとして tickets-history に置く（でなければ書庫の家に置く）
 function setup({ worker, rooms }: { worker: boolean; rooms: boolean }) {

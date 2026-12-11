@@ -1,4 +1,4 @@
-// ブック book が作業のレコードのワーカーブックなら、その作業のレコードへのリンク（「種類の題「短く呼ぶ名前」へ →」。例: チケット「M-0106」へ →）。
+// ブック book が作業のレコードのワーカーブックなら、その作業のレコードへのリンク（「種類の題「短く呼ぶ名前」へ →」。例: チケット「P-0106」へ →）。
 // 押すと、その種類のレコードの開き方で開く（RecordOpenButton）。
 // ワーカーブックでない・作業のレコードの名前が引けない（レコードが無い・種類が名前を答えない）・その種類の開き方が置かれていなければ、何も描かない
 import { useShallow } from "zustand/react/shallow"
@@ -11,14 +11,14 @@ import { NO_RECORD_PARENT, type RecordRef, useRecordOpener } from "./hooks"
 import { RecordOpenButton } from "./RecordOpenButton"
 import styles from "./WorkRecordLink.module.css"
 
-// ブック book が作業のレコードのワーカーブックなら、その作業のレコードの種類・id・短く呼ぶ名前（例: M-0106）。
+// ブック book が作業のレコードのワーカーブックなら、その作業のレコードの種類・id・短く呼ぶ名前（例: P-0106）。
 // ワーカーブックでない・名前が引けなければ、subject が空
 export function useBookWork(book: string): BookWork {
   const catalog = useCatalog().core
   return useMatomezuState(useShallow(s => bookWorkOf(catalog, s.folders, s.records, book)))
 }
 
-// ブック book の作業のレコードへのリンクの行き先 to と、行き先の札 label（「チケット「M-0106」へ」）。出さないなら undefined（上の 3 つの場合）
+// ブック book の作業のレコードへのリンクの行き先 to と、行き先の札 label（「チケット「P-0106」へ」）。出さないなら undefined（上の 3 つの場合）
 export function useWorkRecordLink(book: string): { to: RecordRef; label: string } | undefined {
   const found = useBookWork(book)
   const t = useMessages(kit)

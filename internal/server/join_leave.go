@@ -26,7 +26,7 @@ func sessionEndedNote(n participantNote) bool {
 }
 
 // leaveEnded は、セッションが終わった参加者 id を、利用者として退室させる（ワークルームは空室で残る。アクションは定義が役 runsWhenAIEnds で名乗る）。
-// 起こす知らせの行列は、退室させたアクションのあとに片付ける（leavers.go の settleLeaversHeld）
+// 起こす知らせのキューは、退室させたアクションのあとに片付ける（leavers.go の settleLeaversHeld）
 func (h *Hub) leaveEnded(id string) error {
 	return h.leave(id, "its session ended")
 }

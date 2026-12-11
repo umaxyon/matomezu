@@ -1,0 +1,249 @@
+// main が進んだら、入った差分で要る物（bun install・web/dist のビルド・Go の常駐の入れ替え・Claude Code・Codex のプラグインのキャッシュの入れ直し）を決めて、main の worktree で作り直す。テスターが使う
+import { execFileSync, spawn, spawnSync } from "node:child_process"
+import { createHash } from "node:crypto"
+import {
+  closeSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from "node:fs"
+import { homedir, tmpdir } from "node:os"
+import { join, relative, resolve } from "node:path"
+import { git, short } from "./git-main"
+import { goBuild } from "./go-build"
+import { inSlice } from "./mem-cap"
+import { type Options, run } from "./merge-queue"
+import { stampPlugin } from "./plugin-stamp"
+import { argvOf, cwdOf, envOf } from "./proc"
+import { installs, rebuildsWeb } from "./rebuild-files"
+
+const MAX_STARTS = 3
+
+export type Rebuilds = { install: boolean; web: boolean; go: boolean; claudePlugin: boolean; codexPlugin: boolean }
+
+// 変わったファイル（リポジトリからの相対）と、Go の実行ファイルに埋め込まれるファイルから、作り直す物を決める
+export function rebuildsFor(paths: string[], embeds: ReadonlySet<string>): Rebuilds {
+  return {
+    install: paths.some(installs),
+    web: paths.some(rebuildsWeb),
+    go: paths.some(p => p.endsWith(".go") || p === "go.mod" || p === "go.sum" || embeds.has(p)),
+    codexPlugin: paths.some(p => p.startsWith("clients/codex/")),
+    claudePlugin: paths.some(p => p.startsWith("clients/claude-code/")),
+  }
+}
+
+// ./cmd/matomezu が埋め込むファイル（main の worktree の中の物だけ、相対）
+function embedFiles(main: string): Set<string> {
+  const out = execFileSync(
+    "go",
+    ["list", "-deps", "-f", '{{$d := .Dir}}{{range .EmbedFiles}}{{$d}}/{{.}}{{"\\n"}}{{end}}', "./cmd/matomezu"],
+    { cwd: main, encoding: "utf8" },
+  )
+  return new Set(
+    out
+      .split("\n")
+      .filter(p => p.startsWith(`${main}/`))
+      .map(p => relative(main, p)),
+  )
+}
+
+const portOf = (addr: string) => addr.slice(addr.lastIndexOf(":") + 1)
+
+// main の開発の常駐（.dev-home）が待つポート（server.json の URL から。立っていなければ空で、入れ替えは常駐が無いと言う）
+export function devPort(main: string): string {
+  try {
+    const { url } = JSON.parse(readFileSync(join(main, ".dev-home", "server.json"), "utf8")) as { url: string }
+    return new URL(url).port
+  } catch {
+    return ""
+  }
+}
+
+// 待ち受けている常駐の pid（無ければ undefined）
+function listener(addr: string): number | undefined {
+  const out = spawnSync("ss", ["-ltnpH", `sport = :${portOf(addr)}`], { encoding: "utf8" }).stdout ?? ""
+  const m = /pid=(\d+)/.exec(out)
+  return m ? Number(m[1]) : undefined
+}
+
+const alive = (pid: number) => existsSync(`/proc/${pid}`)
+
+type Resident = { pid: number; argv: string[]; cwd: string; home: string }
+
+function residentOf(pid: number): Resident | undefined {
+  const argv = argvOf(pid)
+  const cwd = cwdOf(pid)
+  const home = envOf(pid, "MATOMEZU_HOME")
+  return argv && cwd && home ? { pid, argv, cwd, home: resolve(cwd, home) } : undefined
+}
+
+async function waitFor(check: () => boolean, ms: number): Promise<boolean> {
+  for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(300)) if (check()) return true
+  return check()
+}
+
+const sameArgs = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
+
+// 常駐を同じ引数・作業フォルダ・MATOMEZU_HOME で入れ替え、したことの 1 行 said と、新しい本体を置けたか placed を返す。止めるのは pid で、起動は別のプロセス
+async function replaceResident(main: string, addr: string): Promise<{ said: string; placed: boolean }> {
+  let placed = false
+  if (portOf(addr) === "") return { said: "常駐の入れ替えが要る（main の .dev-home に立っている常駐が無い）", placed }
+  const pid = listener(addr)
+  const old = pid === undefined ? undefined : residentOf(pid)
+  if (!old) return { said: `常駐の入れ替えが要る（${addr} に MATOMEZU_HOME の分かる常駐が無い）`, placed }
+  const bin = resolve(old.cwd, old.argv[0] ?? "")
+  if ((await goBuild({ out: `${bin}.new`, cwd: main, stdio: "ignore" })) !== 0)
+    throw new Error("常駐の go build に失敗した")
+  const log = join(old.home, "server.log")
+  for (let start = 0; start < MAX_STARTS; start++) {
+    const current = listener(addr)
+    if (current !== undefined) {
+      process.kill(current, "SIGTERM")
+      if (!(await waitFor(() => !alive(current) && listener(addr) === undefined, 30_000)))
+        return { said: `常駐 ${current} が止まらない`, placed }
+    }
+    if (existsSync(`${bin}.new`)) {
+      renameSync(`${bin}.new`, bin)
+      placed = true
+    }
+    const from = existsSync(log) ? statSync(log).size : 0
+    const fd = openSync(log, "a")
+    // 開発の常駐はセッションの枠の中で起こす（scripts/mem-cap.ts。呼んだ側の枠を継がないように）
+    const [bin0 = "", ...rest] = inSlice(["setsid", "nohup", ...old.argv], "sessions")
+    spawn(bin0, rest, {
+      cwd: old.cwd,
+      env: { ...process.env, MATOMEZU_HOME: old.home },
+      detached: true,
+      stdio: ["ignore", fd, fd],
+    }).unref()
+    closeSync(fd)
+    if (!(await waitFor(() => listener(addr) !== undefined, 30_000)))
+      return { said: "常駐が起動しない（server.log を見る）", placed }
+    const up = listener(addr)
+    const now = up === undefined ? undefined : residentOf(up)
+    // 止めた隙にほかのセッションが別の引数で起動した常駐なら、止めて立て直す
+    if (!now || !sameArgs(now.argv, old.argv) || now.home !== old.home) continue
+    const added = readFileSync(log, "utf8").slice(from)
+    if (/is not added/.test(added))
+      return { said: `常駐 ${now.pid} を起動した。server.log に「is not added」がある`, placed }
+    return { said: `常駐を入れ替えた（pid ${now.pid}）`, placed }
+  }
+  return { said: `常駐を ${MAX_STARTS} 回立て直しても同じ引数で起動しなかった`, placed }
+}
+
+function pluginCache(manifest: string, home: string): string | undefined {
+  const { name, version } = JSON.parse(readFileSync(manifest, "utf8")) as { name: string; version: string }
+  const dir = join(home, "plugins/cache", name, name, version)
+  return existsSync(dir) ? dir : undefined
+}
+
+// main の worktree で、from..to の差分に要る物を作り直し、したことを 1 行ずつ返す
+export async function rebuild(o: Options, from: string, to: string): Promise<string[]> {
+  const paths = git(o.main, "diff", "--name-only", from, to).split("\n").filter(Boolean)
+  const done: string[] = []
+  // 1 つが投げても、ほかと結果のまとめは続ける
+  const guard = async (name: string, f: () => Promise<boolean>) => {
+    try {
+      return await f()
+    } catch (e) {
+      done.push(`${name} に失敗（${e instanceof Error ? e.message.split("\n")[0] : String(e)}）`)
+      return false
+    }
+  }
+  let r: Rebuilds | undefined
+  await guard("作り直す物の見分け", async () => {
+    r = rebuildsFor(paths, embedFiles(o.main))
+    return true
+  })
+  if (!r) return done
+  const need = r
+  const logs = join(o.logs, `rebuild-${short(to)}`)
+  mkdirSync(logs, { recursive: true })
+  // file はログのファイルの名前（name は出力に出す名前で、/ などを含む）
+  const step = (name: string, file: string, cmd: string[]) =>
+    guard(name, async () => {
+      const log = join(logs, `${file}.log`)
+      const ok = (await run(cmd, o.main, log)) === 0
+      done.push(ok ? name : `${name} に失敗（${log}）`)
+      return ok
+    })
+  if (need.install && !(await step("bun install", "install", ["bun", "install", "--frozen-lockfile"]))) return done
+  if (need.web) await step("web/dist のビルド", "web", ["bun", "run", "build"])
+  const built = need.go
+    ? await guard("常駐の入れ替え", async () => {
+        const { said, placed } = await replaceResident(o.main, o.addr)
+        done.push(said)
+        return placed
+      })
+    : true
+  // 本体が変わってもプラグインの印（本体の印を含む）が変わるので、写しを入れ直す。本体を作り直せなければ、新しい引数を古い本体が読まないように入れ直さない
+  if (!built) {
+    done.push("プラグインの入れ直しをしない（新しい本体を置けなかった）")
+    return done
+  }
+  if (need.claudePlugin || need.go)
+    await guard("プラグインの入れ直し", async () => {
+      const source = join(o.main, "clients/claude-code")
+      const cache = pluginCache(join(source, ".claude-plugin/plugin.json"), join(homedir(), ".claude"))
+      if (!cache) {
+        done.push("プラグインの入れ直しが要る（キャッシュが無い）")
+        return false
+      }
+      // 印を書いた写しを外で作ってから移す（使われているキャッシュに印の無い hooks.json が見える隙を作らない）
+      const copy = mkdtempSync(join(tmpdir(), "matomezu-plugin-"))
+      try {
+        cpSync(source, copy, { recursive: true })
+        // 本体の印が読めなければ印を書かない（比べる側は分からないとして何も知らせない）
+        const build = devBuild(o.main)
+        if (build) stampPlugin(copy, build)
+        return await step("プラグインのキャッシュの入れ直し", "plugin", [
+          "rsync",
+          "-a",
+          "--delete",
+          `${copy}/`,
+          `${cache}/`,
+        ])
+      } finally {
+        rmSync(copy, { recursive: true, force: true })
+      }
+    })
+  if (need.codexPlugin)
+    await guard("Codex のプラグインの入れ直し", async () => {
+      const source = join(o.main, "clients/codex")
+      const home = process.env.CODEX_HOME || join(homedir(), ".codex")
+      const cache = pluginCache(join(source, ".codex-plugin/plugin.json"), home)
+      if (!cache) {
+        done.push("Codex のプラグインの入れ直しが要る（キャッシュが無い）")
+        return false
+      }
+      return await step("Codex のプラグインのキャッシュの入れ直し", "codex-plugin", [
+        "rsync",
+        "-ac",
+        "--delete",
+        `${source}/`,
+        `${cache}/`,
+      ])
+    })
+  return done
+}
+
+// devBuild は、開発の本体（main の .dev-home の実行ファイル。無ければ PATH の matomezu）の中身の印（読めなければ空。プラグインの印に入れる）
+function devBuild(main: string): string {
+  try {
+    const dev = join(main, ".dev-home", "matomezu")
+    const found = existsSync(dev) ? dev : execFileSync("sh", ["-c", "command -v matomezu"], { encoding: "utf8" }).trim()
+    return createHash("sha256")
+      .update(readFileSync(realpathSync(found)))
+      .digest("hex")
+      .slice(0, 16)
+  } catch {
+    return ""
+  }
+}

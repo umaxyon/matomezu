@@ -1,7 +1,7 @@
 // 描画シェイプの四角の計算（紙の上の px。角度は度で、時計回り、四角の中心まわり）。つまみで大きさを変えたときの新しい四角と、回すつまみで決まる角度、ドラッグで描いた線の四角、描く大きさと描いた外枠。
 // 大きさを変えるときは、つかんでいない側の辺（角なら向かいの角）が紙の上で動かないようにする
 import type { CoreCatalog, PlacedShape, Point, Rect, Size } from "../../../plugin-api"
-import { NO_SIZE, slideScaleOf } from "../../base"
+import { clamp, NO_SIZE, slideScaleOf } from "../../base"
 
 // 形のアイテムの props（描画シェイプの項目を名前で読む）
 export const shapeProps = (shape: PlacedShape): Record<string, unknown> => shape.props as Record<string, unknown>
@@ -135,10 +135,12 @@ export function drawnRect(points: readonly Point[], min: number | Size): { rect:
   const y = Math.min(...ys)
   const w = Math.max(Math.max(...xs) - x, least.w)
   const h = Math.max(Math.max(...ys) - y, least.h)
-  const clamp = (n: number) => Math.min(1, Math.max(0, Math.round(n * 1000) / 1000))
   return {
     rect: { x, y, w, h },
-    fractions: points.map(p => ({ x: clamp((p.x - x) / w), y: clamp((p.y - y) / h) })),
+    fractions: points.map(p => ({
+      x: clamp(Math.round(((p.x - x) / w) * 1000) / 1000, 0, 1),
+      y: clamp(Math.round(((p.y - y) / h) * 1000) / 1000, 0, 1),
+    })),
   }
 }
 

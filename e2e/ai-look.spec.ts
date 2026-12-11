@@ -1,14 +1,14 @@
 // AI に見せる描いた結果（read_page の colors と truncated）が、ブラウザが描いた物と合う: 色は getComputedStyle の色、切れは … で切った要素の幅
+import { NEST_BOX } from "../test/boxes"
 import { testBook, testPage } from "../test/lineup"
 import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform } from "./helpers/ai"
 import { bookScreenUrl, openFirstBook } from "./helpers/url"
 
-const NEST = "@matomezu/box:shape-nest-box"
 const LONG = "とても長いキャプションがここに続いていて、この形の幅には収まりきらない"
 const box = (id: string, x: number, props: object = {}, rest: object = {}) => ({
   id,
-  item: NEST,
+  item: NEST_BOX,
   x,
   y: 40,
   w: 160,
@@ -124,7 +124,7 @@ test("箱の色は、既定の色・色を当てた箱・テーマを持つ箱�
   await expect(page.locator('[data-item="inner"]')).toBeVisible()
   const { colors } = await readPage(page, "p1")
   for (const id of ["plain", "red", "themed", "inner"]) {
-    const paint = colors.overrides[id] ?? colors.defaults[NEST] ?? {}
+    const paint = colors.overrides[id] ?? colors.defaults[NEST_BOX] ?? {}
     expect(await drawnBox(page, id), id).toEqual({
       fill: lightOf(paint.fill),
       text: lightOf(paint.text),

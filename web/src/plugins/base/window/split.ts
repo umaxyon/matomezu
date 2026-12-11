@@ -28,6 +28,12 @@ const SPLIT_VALUE = z.strictObject({
 export type SplitValue = z.output<typeof SPLIT_VALUE>
 const NO_SPLIT: SplitValue = { screens: [] }
 
+// 上下に分けた並びの中の位置（上から何番目・何枚のうち）
+export interface SplitRow {
+  index: number
+  of: number
+}
+
 // 開いているスクリーンの並びのうち、生きている物（開いている・重ならない）
 export function splitOf(screens: readonly Pick<OpenedScreen, "id">[], value: unknown): readonly string[] {
   const fits = SPLIT_VALUE.safeParse(value)
@@ -72,8 +78,6 @@ export function shownSplit(
 export const SPLIT_ROWS = kit.defineScreenArrangement({
   id: "split-rows",
   title: "Split into rows",
-  aiDescription:
-    "Shows the screens split into rows, from the top, while the current screen is one of them; otherwise only the current screen. While one of the rows is widened, only the current screen is shown and the rows are kept to restore.",
   value: { schema: SPLIT_VALUE, initial: NO_SPLIT },
   shown: splitShown,
   maxScreens: SCREENS_KEPT,
@@ -138,6 +142,17 @@ export function withWide(value: unknown, wide: string | undefined): SplitValue {
   const fits = SPLIT_VALUE.safeParse(value)
   const { wide: _, ...rest } = fits.success ? fits.data : NO_SPLIT
   return wide === undefined ? rest : { ...rest, wide }
+}
+
+// 並びの値 value の fits（読めない値・書いていない値は "split"）
+export function fitsOf(value: unknown): "split" | "current" {
+  return SPLIT_VALUE.safeParse(value).data?.fits ?? "split"
+}
+
+// 並びの値 value に、fits を書いた値
+export function withFits(value: unknown, fits: "split" | "current"): SplitValue {
+  const parsed = SPLIT_VALUE.safeParse(value)
+  return { ...(parsed.success ? parsed.data : NO_SPLIT), fits }
 }
 
 // 分けた並びの物を全部閉じて、分けるのをやめる（閉じられない物は土台が残す）

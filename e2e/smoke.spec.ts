@@ -43,8 +43,8 @@ test("分割すると、右のステージは何も開かず、下に出た書�
 
 test("ダイアログの中で押し始めて外で離しても閉じず、外側を押して離すと閉じる", async ({ page }) => {
   await openFirstBook(page)
-  await pickFromMenu(page, "ページの設定")
-  const dialog = page.getByRole("dialog", { name: "設定" })
+  await pickFromMenu(page, "基本設定")
+  const dialog = page.getByRole("dialog", { name: "基本設定" })
   const box = (await dialog.getByRole("textbox").first().boundingBox())!
   await page.mouse.move(box.x + 8, box.y + box.height / 2)
   await page.mouse.down()
@@ -57,8 +57,8 @@ test("ダイアログの中で押し始めて外で離しても閉じず、外�
 
 test("ダイアログは Esc で閉じ、ブックは変わらない", async ({ page }) => {
   await openFirstBook(page)
-  await pickFromMenu(page, "ページの設定")
-  const dialog = page.getByRole("dialog", { name: "設定" })
+  await pickFromMenu(page, "基本設定")
+  const dialog = page.getByRole("dialog", { name: "基本設定" })
   await expect(dialog).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(dialog).toBeHidden()
@@ -120,8 +120,8 @@ test("＋で開くダイアログでページを作るとタブが増え、そ�
   const before = (await page.getByRole("img", { name: "紙" }).boundingBox())!
   await addFromTabs(page)
   const dialog = page.getByRole("dialog", { name: /^新しい/ })
-  await expect(dialog.getByLabel("ページの名前")).toBeFocused()
-  await dialog.getByLabel("向き").selectOption("portrait")
+  await expect(dialog.getByLabel("名前", { exact: true })).toBeFocused()
+  await dialog.getByRole("radio", { name: "縦" }).check({ force: true })
   await page.keyboard.press("Enter")
   await expect(dialog).toBeHidden()
   await expect(page.getByRole("tab")).toHaveText(["ページ 1", "ページ 2"])
@@ -286,7 +286,7 @@ test.describe("ブラウザの言語が英語のとき", () => {
   })
 })
 
-test("図面の画面を右クリックすると押した位置にメニューが出て、設定を押すと設定のダイアログが開く。外を押すと閉じる", async ({
+test("図面の画面を右クリックすると押した位置にメニューが出て、設定を押すと基本設定のダイアログが開く。外を押すと閉じる", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -302,9 +302,9 @@ test("図面の画面を右クリックすると押した位置にメニュー�
   await page.mouse.click(at.x + at.width + 100, at.y + at.height + 100)
   await expect(menu).toHaveCount(0)
   await page.mouse.click(box.x + 30, box.y + 40, { button: "right" })
-  await menu.getByRole("menuitem", { name: "設定…" }).click()
+  await menu.getByRole("menuitem", { name: "基本設定…" }).click()
   await expect(menu).toHaveCount(0)
-  const dialog = page.getByRole("dialog", { name: "設定" })
+  const dialog = page.getByRole("dialog", { name: "基本設定" })
   await expect(dialog).toBeVisible()
   await dialog.getByRole("button", { name: "閉じる" }).click()
   await expect(dialog).toHaveCount(0)
@@ -386,8 +386,8 @@ test("分割すると、カレントのステージの下の行だけ色が少�
 
 test("ダイアログ（幕も）の右クリックではブラウザのメニューを出さず、テキストFormの中では出す", async ({ page }) => {
   await openFirstBook(page)
-  await pickFromMenu(page, "ページの設定")
-  const dialog = page.getByRole("dialog", { name: "設定" })
+  await pickFromMenu(page, "基本設定")
+  const dialog = page.getByRole("dialog", { name: "基本設定" })
   await expect(dialog).toBeVisible()
   expect(await browserMenuStopped(dialog)).toBe(true)
   expect(await browserMenuStopped(dialog.getByRole("textbox").first())).toBe(false)

@@ -5,14 +5,15 @@
 // 枠の上限は、使う前に毎回 systemctl --user set-property --runtime で置く（/run に置かれ、機械を起動し直すと消える）。
 // 段ごとの上限（capped の gb）は、枠の中で、その段だけが使い切らないように付ける。
 // 使えない所（macOS・Windows・systemd の無い Linux）では上限を付けずに流す。
-// capped で流し終えたら、使ったメモリの最大と、上限で止められた数を、標準エラーに 1 行（MEM_CAP_MARK で始まる）書く。
-//   bun scripts/mem-cap.ts <GB> <コマンド>...       テストの枠の中で、gb の上限を付けて流す
+// capped で流し終えたら、使ったメモリの最大と、止められた数と、自分の上限に達した回数を、標準エラーに 1 行（MEM_CAP_MARK で始まる）書く。
+// 枠と段の上限は scripts のスクリプトが選び、手では選ばない（規約の「作業の進め方」の「テスト」）。
 //   bun scripts/mem-cap.ts --prepare <枠>            枠の上限を置き、その枠で起こすときにコマンドの頭に付ける語を 1 行に 1 つ書く（scripts/relay-log/relay.sh がセッションを起こす前に使う）
 //   bun scripts/mem-cap.ts --adopt                   このリポジトリの worktree で枠の外に動く AI のセッションを、子ごとセッションの枠へ移す（.claude/settings.json の SessionStart のフック）
 // 上限に当たったときは、選ばれたプロセスだけを止める（OOMPolicy=continue）。既定の stop だと、同じ scope の全部が止まる（セッションから流したテストでセッションごと落ちる）
 import { spawn, spawnSync } from "node:child_process"
-import { readdirSync, readFileSync, readlinkSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { cpus } from "node:os"
+import { argvOf, cwdOf, procFile, procPids, statOf } from "./proc"
 
 export const MEM_CAP_MARK = "mem-cap:"
 
@@ -52,9 +53,10 @@ function prepareSlice(name: SliceName): boolean {
   )
 }
 
-// スコープの中の bash が、コマンドを流したあとに自分の cgroup の memory.peak と memory.events の oom_kill を書く
+// スコープの中の bash が、コマンドを流したあとに自分の cgroup の memory.peak と memory.events の oom_kill・oom を書く。
+// oom_kill は中のプロセスが止められた数で、上の枠が埋まって止められた物も数える。oom は自分の上限に達した回数
 const epilogue = (gb: number) =>
-  `"$@"; s=$?; cg=/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup); echo "${MEM_CAP_MARK} peak=$(( $(cat $cg/memory.peak 2>/dev/null || echo 0) / 1048576 ))MB oom_kill=$(awk '/^oom_kill /{print $2}' $cg/memory.events 2>/dev/null || echo 0) max=${gb}GB" >&2; exit $s`
+  `"$@"; s=$?; cg=/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup); echo "${MEM_CAP_MARK} peak=$(( $(cat $cg/memory.peak 2>/dev/null || echo 0) / 1048576 ))MB oom_kill=$(awk '/^oom_kill /{print $2}' $cg/memory.events 2>/dev/null || echo 0) oom=$(awk '/^oom /{print $2}' $cg/memory.events 2>/dev/null || echo 0) max=${gb}GB" >&2; exit $s`
 
 // cmd を、テストの枠の中で gb の上限を付けて流す形にする（使えない所では cmd のまま）。
 // OOMPolicy=continue: 止めるのは上限を超えた時に選ばれたプロセスだけにし、残りの bash が記録を書けるようにする
@@ -185,19 +187,15 @@ export const adoptCall = (move: Move): string[] => [
 
 // 読める自分のプロセスの表（読めない物と、読むうちに終えた物は入れない）
 function readProcs(): Proc[] {
-  const procs: Proc[] = []
-  for (const name of readdirSync("/proc")) {
-    if (!/^\d+$/.test(name)) continue
-    try {
-      const stat = readFileSync(`/proc/${name}/stat`, "utf8")
-      const ppid = Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1])
-      const argv = readFileSync(`/proc/${name}/cmdline`, "utf8").split("\0").filter(Boolean)
-      const cwd = readlinkSync(`/proc/${name}/cwd`)
-      const cgroup = readFileSync(`/proc/${name}/cgroup`, "utf8").trim().split(":").slice(2).join(":")
-      procs.push({ pid: Number(name), ppid, argv, cwd, cgroup })
-    } catch {}
-  }
-  return procs
+  return procPids().flatMap(pid => {
+    const stat = statOf(pid)
+    const argv = argvOf(pid)
+    const cwd = cwdOf(pid)
+    const cgroup = procFile(pid, "cgroup")
+    return stat && argv && cwd !== undefined && cgroup !== undefined
+      ? [{ pid, ppid: stat.ppid, argv: argv.filter(Boolean), cwd, cgroup: cgroup.trim().split(":").slice(2).join(":") }]
+      : []
+  })
 }
 
 // cwd の git の共通のフォルダ（worktree どうしで同じ。git の外なら空）
@@ -247,11 +245,11 @@ export function adoptEvery(ms: number): void {
   setInterval(once, ms)
 }
 
-// 流した出力から、上限で止められたか（oom_kill が 1 以上）と使ったメモリの最大
-export function capResult(out: string): { peakMB: number; oomKill: number; maxGB: number } | undefined {
-  const m = new RegExp(`${MEM_CAP_MARK} peak=(\\d+)MB oom_kill=(\\d+) max=(\\d+)GB`).exec(out)
+// 流した出力から、止められた数（oom_kill）・自分の上限に達した回数（oom）と使ったメモリの最大
+export function capResult(out: string): { peakMB: number; oomKill: number; oom: number; maxGB: number } | undefined {
+  const m = new RegExp(`${MEM_CAP_MARK} peak=(\\d+)MB oom_kill=(\\d+) oom=(\\d+) max=(\\d+)GB`).exec(out)
   if (!m) return undefined
-  return { peakMB: Number(m[1]), oomKill: Number(m[2]), maxGB: Number(m[3]) }
+  return { peakMB: Number(m[1]), oomKill: Number(m[2]), oom: Number(m[3]), maxGB: Number(m[4]) }
 }
 
 if (import.meta.main) {
@@ -272,11 +270,6 @@ if (import.meta.main) {
     if (failed.length > 0) console.error(`メモリの枠へ移せなかった: ${failed.join(" ")}`)
     process.exit(0)
   }
-  if (!first || !/^\d+$/.test(first) || rest.length === 0) {
-    console.error("bun scripts/mem-cap.ts <GB> <コマンド>...")
-    process.exit(2)
-  }
-  if (!capUsable()) console.error("メモリの上限を付けられないので、そのまま流す")
-  const [bin = "", ...args] = capped(rest, Number(first))
-  process.exit(spawnSync(bin, args, { stdio: "inherit" }).status ?? 1)
+  console.error("bun scripts/mem-cap.ts --prepare <tests|sessions> | --adopt")
+  process.exit(2)
 }

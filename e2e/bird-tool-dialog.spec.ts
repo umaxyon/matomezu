@@ -10,8 +10,8 @@ test("ダイアログの上で右ボタンを長押しすると、道具だけ�
   await openFirstBook(page)
   const at = await onPaper(page, 600, 400)
   await page.mouse.click(at.x, at.y, { button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
-  const dialog = page.getByRole("dialog", { name: "設定" })
+  await page.getByRole("menu").getByRole("menuitem", { name: "基本設定…" }).click()
+  const dialog = page.getByRole("dialog", { name: "基本設定" })
   await expect(dialog).toBeVisible()
   const head = (await dialog.getByRole("heading").boundingBox())!
   await page.mouse.move(head.x + head.width + 40, head.y + head.height / 2)

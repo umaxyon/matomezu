@@ -1,8 +1,10 @@
-// ブックの外のページをステージで開く（core/stage.ts の openOutsidePage・followOutsidePage、core/workspace.ts の followLibrary）
+// ブックの外のページをステージで開く（core/stage-open.ts の openOutsidePage・followOutsidePage、core/workspace.ts の followLibrary）
 import { expect, test } from "bun:test"
 import { HOME_ID, type Library, TRASH_ID } from "../../web/src/core/folders"
 import { outsidePageIn } from "../../web/src/core/folders-tree"
-import { newStage, openOutsidePage, select, shownPageId } from "../../web/src/core/stage"
+import { newStage, shownPageId } from "../../web/src/core/stage"
+import { select } from "../../web/src/core/stage-mode"
+import { openOutsidePage } from "../../web/src/core/stage-open"
 import { followLibrary, NO_STAGES_LEFT, newWorkspace, split } from "../../web/src/core/workspace"
 import { drawingPage, testBook } from "../lineup"
 import { CORE_CATALOG } from "../support"

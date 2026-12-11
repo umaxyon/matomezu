@@ -1,14 +1,14 @@
-// データのプラグイン: 2 次元の表を持つページのタイプ（データセット）とそれを置くシステムフォルダ、データセットを指して表かグラフで見せるアイテム（データ）、表を直すコマンドとデータセットを指すコマンド、テーマキーの値の確かめ
+// データのプラグイン: 2 次元の表を持つページのタイプ（データセット）とそれを置くシステムフォルダ、データセットを指して表かグラフで見せるアイテム（チャート）、表を直すコマンドとデータセットを指すコマンド、テーマキーの値の確かめ
 import { defineBuiltin } from "../../../plugin-api/builtin"
 import {
+  CHART,
   CHART_DATASET_COMMANDS,
   type CHART_DATASET_NEW,
   type CHART_DATASET_OPEN,
   type CHART_DATASET_SET,
-  DATA,
-  DATA_EDIT_DIALOG,
-  DATA_TOKENS,
-  DATA_TOKENS_CHECK,
+  CHART_EDIT_DIALOG,
+  CHART_TOKENS,
+  CHART_TOKENS_CHECK,
 } from "./chart"
 import {
   DATASET,
@@ -45,10 +45,10 @@ export const DATA_PLUGIN = defineBuiltin(
     pageTypes: [DATASET],
     presentations: [DATASET_PRESENTATION],
     systemFolders: [DATASETS],
-    items: [DATA],
-    dialogs: [DATA_EDIT_DIALOG],
-    tokens: DATA_TOKENS,
-    checks: [DATA_TOKENS_CHECK],
+    items: [CHART],
+    dialogs: [CHART_EDIT_DIALOG],
+    tokens: CHART_TOKENS,
+    checks: [CHART_TOKENS_CHECK],
     commands: [...CHART_DATASET_COMMANDS, ...DATASET_SHEET_COMMANDS],
     keyScopes: [DATASET_SHEET_KEY_SCOPE],
     keys: [...DATASET_SHEET_KEYS],
@@ -67,10 +67,10 @@ declare module "../../../core/catalog" {
     "@matomezu/data:datasets": typeof DATASETS
   }
   interface ItemTable {
-    "@matomezu/data:shape-data": typeof DATA
+    "@matomezu/data:shape-data": typeof CHART
   }
   interface DialogTable {
-    "@matomezu/data:data-edit": typeof DATA_EDIT_DIALOG
+    "@matomezu/data:data-edit": typeof CHART_EDIT_DIALOG
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
   interface CommandTable {

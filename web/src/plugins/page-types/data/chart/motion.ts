@@ -1,11 +1,11 @@
 // グラフの動き: いつ動かすか（きっかけ）と、どう動かすか（印ごとの動き方）。どちらもテーマキーで変えられる。
-// きっかけは、データを初めて描いたとき（draw）・表を入れ替えたとき（data）・見た目や軸を変えたとき（look）の 3 つ。
+// きっかけは、チャートを初めて描いたとき（draw）・表を入れ替えたとき（data）・見た目や軸を変えたとき（look）の 3 つ。
 // きっかけごとの長さはテーマキー data-motion-draw・data-motion-data・data-motion-look で、0ms ならそのきっかけでは動かさない（CSS が使う）。
 // 動き方は、棒（data-motion-bar）・折れ線（data-motion-line）・点（data-motion-dot）・円（data-motion-pie）ごとに、決まった言葉から選ぶ。
 // 知らない言葉なら動かさない（台帳アセンブルのときに W015 を残す。check.ts）。大きさを変えた・選んだ・文字の領域をつまんだときは動かさない
 
 import type { Table } from "../dataset/table"
-import type { DataProps } from "./data"
+import type { ChartProps } from "./chart"
 
 // 印ごとに選べる動き方（none は動かさない）
 const MOTIONS = {
@@ -44,13 +44,13 @@ export function pxOf(value: string): number | null {
 // CSS の長さ（px）の値を数にする（px の長さでなければ fallback）
 export const cssPx = (value: string, fallback: number): number => pxOf(value) ?? fallback
 
-// 動かすかを決める、データの今の様子: 表と、グラフの形を変える項目（大きさ・文字・文字の領域の大きさは入れない）
+// 動かすかを決める、チャートの今の様子: 表と、グラフの形を変える項目（大きさ・文字・文字の領域の大きさは入れない）
 export interface MotionState {
   table: string
   look: string
 }
 
-export function motionState(table: Table | undefined, props: DataProps): MotionState | null {
+export function motionState(table: Table | undefined, props: ChartProps): MotionState | null {
   if (!table) return null
   const { view, x, series, bar, sort, sortBy, label } = props
   return { table: JSON.stringify(table), look: JSON.stringify([view, x, series, bar, sort, sortBy, label]) }

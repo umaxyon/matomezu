@@ -14,7 +14,7 @@ import { createMatomezu } from "../../web/src/store/create"
 import { pluginKit } from "../../web/src/store/kit"
 import { WINDOW_PLACE } from "../../web/src/store/plugin-state"
 import { SAMPLE_BOOKS } from "../sample-books"
-import { newStore, showBooks, showCenter, showFirstBook } from "../support"
+import { newStore, settled, showBooks, showCenter, showFirstBook } from "../support"
 
 // 書いた URL を覚える偽の Place（later はすぐには呼ばず、flush で呼ぶ）
 function fakePlace(start = "") {
@@ -163,9 +163,6 @@ test("開いたときは URL の場所を当てはめる（読み直しても同
   followLocation(store, f.place)
   expect(openedEntry(screenOf(store.state.getState().window).stages[0]!.opened)?.id).toBe("b3")
 })
-
-// 同じ同期の処理が終わるのを待つ
-const settled = () => Promise.resolve()
 
 test("ブック・ページの移動と分割はブラウザの履歴に積み、境目などは待ってまとめて書き換える。戻るとその場所に戻り、ブラウザの履歴には積まない", async () => {
   const store = newStore()

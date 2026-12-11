@@ -141,6 +141,11 @@ export const ERRORS = {
   E157: "{id}: its borrowedTokens has {token}, which is not a token a plugin holds (kit.plugin tokens)",
   E158: "{id}: its borrowedTokens has {token}, which is its own plugin's token (use it without borrowing)",
   E159: "{id}: the borrowed token {token} has the short name --{name}, which {other} of the same plugin has too",
+  E160: "setting {id}: print is only for a setting a page holds (holder page), and not with printPreview",
+  E161: "page type {type}: typeSettingLines has {id}, which is not a setting of its type settings dialog, is in two lines, or is an empty line",
+  E162: "presentation {id}: drawn false is only for a presentation with paper false",
+  E163: "presentation {id}: it has drawn false, but its view draws the page (printSheet or scrapView)",
+  E164: "presentation {id}: it has paper false and its view draws no page (no printSheet nor scrapView), so it needs drawn false",
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",
@@ -198,6 +203,8 @@ export const ERRORS = {
   E338: "subject {subject}: boundRecords returned a record of the wrong shape",
   E339: "command {id}: choosesPage is written on a command called from a screen (only a command called from a stage is given a chosen page)",
   E340: "{kind} {id}: content returned {content}, which is not a shown thing (item needs page, the others take no page)",
+  E341: "plugin {plugin}: newPagePanes has {id}, which is not its own page type",
+  E342: "plugin {plugin}: newPagePanes has {id}, whose page type names its own dialog to make a page (dialogs.add)",
 
   E401: "the server could not give the data: {status}",
   E402: "the server does not know this browser (run matomezu open in a terminal)",
@@ -235,6 +242,7 @@ export const ERRORS = {
   E435: "pageType {id}: slide.scaled has {ref}, whose size comes from its props",
   E436: "system folder {id}: holdsPageType {type} is not a page type of the same plugin",
   E437: "system folder {id}: holdsPageType {type} is held by system folder {other} too",
+  E438: "pageType {id}: binderBackground needs grouping binder and a slide that is not a background",
 } as const
 
 export type ErrorCode = keyof typeof ERRORS

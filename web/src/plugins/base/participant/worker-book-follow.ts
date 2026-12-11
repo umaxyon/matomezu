@@ -9,9 +9,10 @@ import type { BackyardFollow, FollowedChange, FollowStepDef } from "../../../cor
 import { problem } from "../../../core/errors"
 import type { RecordReader } from "../../../core/record-source"
 import { readerOf, sourceOf } from "../../../core/record-source"
-import { NO_RECORD } from "../../../core/records"
+import { NO_RECORD, REMOVED } from "../../../core/records"
 import { TICKETS_HISTORY } from "../library/backyards"
-import { narrowed, workRecordNameOf } from "./activity"
+import { narrowed } from "../utils/record-readers"
+import { workRecordNameOf } from "./activity"
 import { WORKROOM } from "./workroom"
 import { withWorkroomPages } from "./workroom-pages"
 
@@ -22,7 +23,7 @@ declare module "../../../core/catalog" {
     // read はレコードの読み口で、読めるのは workClosedReads に書いた種類だけ（ほかは none と空）
     workClosed?(record: unknown, read: RecordReader): boolean
     // workClosed が読む種類
-    workClosedReads?: readonly string[]
+    workClosedReads?: readonly SubjectId[]
     // このレコードの before（作ったなら none）から after（消したなら removed）への変わりで、短く呼ぶ名前（workRecordName の label）が
     // 変わり得る作業のレコード（reads の形。変わり得なければ空）。作業のレコードの種類自身と workRecordNameReads の種類のうち、変わると短く呼ぶ名前が変わる種類が書く。
     // 返した作業のレコードのワーカーブックの名前を、今の短く呼ぶ名前に直す（名前を引くのに読む物は、変わったこのレコード自身と、作業のレコードの種類の workRecordNameReads の種類を base が読む）
@@ -32,7 +33,7 @@ declare module "../../../core/catalog" {
 
 // 変わり change のレコードのワーカーブックを、完全に消す（レコードが消えたとき）
 const purgedOn = (change: FollowedChange) =>
-  change.after === "removed"
+  change.after === REMOVED
     ? {
         backyard: [
           { backyard: TICKETS_HISTORY.id, key: { subject: change.subject, id: change.id }, does: "purge" as const },
@@ -60,7 +61,7 @@ export const FOLLOW_WORKROOM_BOOK: FollowStepDef<typeof WORKROOM.id> = {
   writes: [],
   backyards: [TICKETS_HISTORY.id],
   follow: (change, ctx) => {
-    if (change.after === "removed") return purgedOn(change as FollowedChange)
+    if (change.after === REMOVED) return purgedOn(change as FollowedChange)
     const key = { subject: WORKROOM.id, id: change.id }
     const backyard: BackyardFollow[] = []
     const book = withWorkroomPages({ id: ctx.newId(), title: change.after.name, lineup: [] }, ctx)
@@ -141,13 +142,13 @@ export const FOLLOW_WORK_ENDED: FollowStepDef = {
   writes: [],
   backyards: [TICKETS_HISTORY.id],
   reads: (change, catalog) =>
-    change.after === "removed"
+    change.after === REMOVED
       ? []
       : ((catalog.subjects.get(change.subject)?.workClosedReads ?? []).map(
           (subject): AnyRecordRead => ({ subject, where: [] }),
         ) as readonly RecordRead[]),
   follow: (change, ctx) => {
-    if (change.after === "removed") return purgedOn(change)
+    if (change.after === REMOVED) return purgedOn(change)
     const kinds = ctx.catalog.subjects.get(change.subject)?.workClosedReads ?? []
     const read = readerOf(ctx.catalog, sourceOf(ctx.records), kinds)
     const ended = workEnded(ctx.catalog, read, change.subject, change.before, change.after)

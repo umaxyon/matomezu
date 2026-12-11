@@ -174,7 +174,7 @@ export type MenuId = keyof MenuTable & string
 export type ContextMenuId = keyof ContextMenuTable & string
 export type SlotProps<S extends SlotId> = S extends keyof SlotTable ? SlotTable[S] : Record<string, never>
 
-// 定義オブジェクトの拡張ポイント: どの定義オブジェクトの型も、種類ごとの拡張ポイントを 1 つ含む（ここは空）。
+// 定義オブジェクトの拡張ポイント: 定義の表のどの型も、種類ごとの拡張ポイントを 1 つ含む（関数 1 つの物を除く。ここは空）。
 // 土台の定義オブジェクトの型に書くのは土台が読むフィールド・メソッドだけで、ほかのプラグインが読むものは、読む側のプラグインが
 // ここに declare module で書き足す（base も追加プラグインも。追加プラグインからは matomezu/catalog）。定義を書くプラグインは、書き足されたものを
 // 自分の定義オブジェクトに書く（型が効く）。base は短い名前、base 以外は "<プラグインの id>:<名前>"（例 "@foo/pdf:draw"）で書き足す
@@ -228,3 +228,5 @@ export interface LibraryAppearanceExtras {}
 export interface WidgetExtras {}
 export interface LayoutExtras {}
 export interface PresentationViewExtras {}
+export interface NormalizeStepExtras {}
+export interface FollowStepExtras {}

@@ -4,7 +4,7 @@
 // unansweredByUser は、利用者がまだ答えていないが、送った AI を待たせない郵便（郵便箱で答えを待つ郵便と並べて上に置くだけで、知らせには出さない）
 import type { CoreCatalog } from "../../../core/core-catalog"
 import type { RecordReader } from "../../../core/record-source"
-import { narrowed } from "../participant/activity"
+import { narrowed } from "../utils/record-readers"
 import { inboxOf } from "./inbox"
 import type { Mail } from "./mail"
 
@@ -19,7 +19,7 @@ declare module "../../../core/catalog" {
     // 郵便 mail に、利用者がまだ答えていないか（送った AI は待たせない）。無ければ答えている。read は awaitsUser と同じ読み口
     unansweredByUser?(mail: Mail, read: RecordReader): boolean
     // awaitsUser・awaitsUserWithoutMail・unansweredByUser が読む種類
-    awaitsUserReads?: readonly string[]
+    awaitsUserReads?: readonly SubjectId[]
   }
 }
 

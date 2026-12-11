@@ -30,11 +30,11 @@ import { kit } from "../kit"
 import { growsValue } from "../place/grow"
 import { contentIdMaker } from "../utils/ids"
 import { addPage, type NewPage, type NewPageInto } from "../utils/lineup"
-import { growsDeclined, paperDeclined, problemDeclined } from "./page-declined"
+import { growsDeclined, paperDeclined, paperUnusedDeclined, problemDeclined } from "./page-declined"
 import { fieldsIdShape, fieldsShapeOf, writeFields } from "./page-fields"
 import { pageProblem } from "./page-problems"
 import { titleDeclined } from "./page-title"
-import { canChoose, defaultPaper, paperChoices } from "./pages"
+import { canChoose, defaultPaper, paperChoices, paperWorks } from "./pages"
 
 // AI に見せる、ページの設定の項目とフィールドの説明（形はページのタイプの全文にある）
 export const PAGE_SETTINGS_TEXT =
@@ -116,6 +116,8 @@ export function withNewPage<B extends StageLineup>(
   if (args.into && "newBinder" in args.into && args.index !== undefined && args.index > lineupOf(book).length)
     return { declined: `index: past the end (at most ${lineupOf(book).length})` }
   const place = binder !== NO_BINDER ? { binder: binder.id } : args.into ? "new-binder" : "lineup"
+  if ((args.paper !== undefined || args.orientation !== undefined) && !paperWorks(catalog, type.id))
+    return paperUnusedDeclined(type.id)
   const fallback = defaultPaper(catalog, book, type.id, place)
   const choice = { paper: args.paper ?? fallback.paper, orientation: args.orientation ?? fallback.orientation }
   const choices = paperChoices(catalog, book, type.id, place)
@@ -181,7 +183,7 @@ export const PAGE_ADD = kit.defineAction({
   id: "page-add",
   attach: { books: true },
   aiDescription:
-    'Add a page to a book. type is one of the page types (pageTypes in actions); title is "Untitled" without it (its page type may limit the title an AI gives, refused with how). Paper and orientation default to the page type\'s. A page type whose grouping is binder (pageTypes in actions) keeps its pages in binders of that type, shown as one tab: give into, either { binder } (the id of a binder of that type in the book; read_book shows them) or { newBinder } (the title of a new binder, made with the page in it); a type whose grouping is none takes no into. With grows, the page grows by whole papers as its contents need, instead of keeping to one paper (leave it out when the contents fit one paper): the page type\'s grows in actions lists the ways a user picks from (right-down, right, down or all; true takes the first), or is "by-type" when the page type decides the ways itself (give true), "always" when every page always grows (give no grows), or "none" when its pages cannot grow. A page that grows left or up keeps one blank paper left of or above its contents: putting something there shifts all its contents right or down by whole papers (and an emptied first paper is closed up), so positions change; the result\'s notice says so. Choose left or up only when the contents will spread that way. fields are the page\'s own fields its page type adds (required ones must be given), settings the page settings it has: their shapes are in the page type, so read it with actions ids [the page type\'s id] first. Returns the new page\'s id (and binder, the id of the binder it made), and in fields what the page type returns for its fields (such as the ids it gave). With index the page goes before the entry at that index (the end without it; refused past the end): the index is in the binder for a page put into a binder, and in the book\'s lineup for a new binder or a page outside binders. Not allowed (not-allowed) for a page type that leaves this action out.',
+    'Add a page to a book. type is one of the page types (pageTypes in actions); title is "Untitled" without it (its page type may limit the title an AI gives, refused with how). Paper and orientation default to the page type\'s (a page type that does not use paper takes none). A page type whose grouping is binder (pageTypes in actions) keeps its pages in binders of that type, shown as one tab: give into, either { binder } (the id of a binder of that type in the book; read_book shows them) or { newBinder } (the title of a new binder, made with the page in it); a type whose grouping is none takes no into. With grows, the page grows by whole papers as its contents need, instead of keeping to one paper (leave it out when the contents fit one paper): the page type\'s grows in actions lists the ways a user picks from (right-down, right, down or all; true takes the first), or is "by-type" when the page type decides the ways itself (give true), "always" when every page always grows (give no grows), or "none" when its pages cannot grow. A page that grows left or up keeps one blank paper left of or above its contents: putting something there shifts all its contents right or down by whole papers (and an emptied first paper is closed up), so positions change; the result\'s notice says so. Choose left or up only when the contents will spread that way. fields are the page\'s own fields its page type adds (required ones must be given), settings the page settings it has: their shapes are in the page type, so read it with actions ids [the page type\'s id] first. Returns the new page\'s id (and binder, the id of the binder it made), and in fields what the page type returns for its fields (such as the ids it gave). With index the page goes before the entry at that index (the end without it; refused past the end): the index is in the binder for a page put into a binder, and in the book\'s lineup for a new binder or a page outside binders. Not allowed (not-allowed) for a page type that leaves this action out.',
   title: "Add page",
   target: "book",
   permissionScope: { creates: "type" },

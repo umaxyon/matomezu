@@ -61,24 +61,6 @@ export const cellOk = (c: DraftColumn | undefined, text: string): boolean =>
 // どのセルも、列の型で確定できるか
 const draftOk = (d: Draft): boolean => d.rows.every(r => r.cells.every((text, i) => cellOk(d.columns[i], text)))
 
-export function addRow(d: Draft): Draft {
-  return insertRow(d, d.rows.length)
-}
-
-// 行の位置 at に、空の行を挿す（後ろの行は 1 つずつ下がる。MAX_ROWS を超えるなら挿さない）
-export function insertRow(d: Draft, at: number): Draft {
-  if (d.rows.length >= MAX_ROWS) return d
-  const row = { cells: d.columns.map(blank) }
-  return { ...d, rows: [...d.rows.slice(0, at), row, ...d.rows.slice(at)] }
-}
-
-export function setCell(d: Draft, row: number, col: number, text: string): Draft {
-  return {
-    ...d,
-    rows: d.rows.map((r, i) => (i === row ? { ...r, cells: r.cells.map((c, j) => (j === col ? text : c)) } : r)),
-  }
-}
-
 // ページに書く列と行（確定できない下書きなら null）
 export function draftArgs(
   d: Draft,

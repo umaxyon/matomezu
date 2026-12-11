@@ -1,0 +1,120 @@
+package aiwire
+
+import "encoding/json"
+
+// MessageTextMax は、AI 間メッセージ（send_message）の本文の上限（字）
+const MessageTextMax = 4000
+
+// アクションを待つ秒数（perform の timeoutSec）。値はホストのエンジンの MaxTimeoutSec・DefaultTimeoutSec と同じ（server のテストが見張る）
+const (
+	PerformTimeoutMax     = 60
+	PerformTimeoutDefault = 5
+)
+
+// WakeOut は、常駐が起こす知らせの通り道（GET /api/ai/watch）に流す知らせ 1 つ
+type WakeOut struct {
+	Line    int64  `json:"line"`
+	ID      string `json:"id"`
+	Session string `json:"session"`
+	Text    string `json:"text"`
+	// With は、一緒に貸した続きの知らせの番号（常駐を立て直すと別々に流れるので、受け取る側が同じ物と見分けるのに使う）
+	With []string `json:"with,omitempty"`
+}
+
+// WatchAckPath は、知らせを渡せたかを受ける常駐の口（本文は WakeAck）
+const WatchAckPath = "api/ai/watch/ack"
+
+// WakeAck は、通り道 Line の知らせ ID の結果 Result（Wake… のどれか）を常駐に返す本文
+type WakeAck struct {
+	Line   int64  `json:"line"`
+	ID     string `json:"id"`
+	Result string `json:"result"`
+}
+
+// 貸した知らせの結果（WakeAck の Result）
+const (
+	WakeDelivered = "delivered" // 渡せた
+	WakeAbsent    = "absent"    // その AI のプログラムに送り先エッジのセッションが無い
+	WakeFailed    = "failed"    // 渡せなかった（間を置いて流し直す）
+	WakeHeld      = "held"      // 会話が動くまで渡せない（利用者が中断した会話など。その通り道が failed を返すまで、後ろの物も流さない）
+)
+
+// Welcome は、フックが利用者に伝える「参加しました」の 1 人分
+type Welcome struct {
+	Participant string `json:"participant"`
+	Workroom    string `json:"workroom"` // ワークルームの名前
+	Message     string `json:"message"`  // 利用者の言語の文（利用者に見える形で伝える）
+	ForAI       string `json:"forAi"`    // AI に伝える英語の文（MCP の返事に添える知らせと同じ）
+}
+
+// SessionTalk は、ターンの始まり（POST /api/ai/talked）に対する、そのセッションについての答え
+type SessionTalk struct {
+	Welcomes  []Welcome `json:"welcomes"`
+	Unbound   bool      `json:"unbound"`
+	ForAI     string    `json:"forAi,omitempty"`     // AI にだけ伝える英語の文
+	WorkTitle string    `json:"workTitle,omitempty"` // 作業名（書かないなら空）
+	LeftTitle string    `json:"leftTitle,omitempty"` // ワークルームから外れたセッションに 1 度だけ書く名前（セッション名だけに書き、ADE のワークスペースの表示名には書かない）
+	// PartMismatchSeen は、添えられた partMismatch を常駐が受けた（伝えるかは常駐が決め、伝える文は ForAI に入る。受けない古い常駐なら、フックがその場で伝える）
+	PartMismatchSeen bool `json:"partMismatchSeen,omitempty"`
+}
+
+// ContextUse は、会話のセッション 1 つの今のコンテキストの量（Used）と AI の側の上限（AIScale）。どちらもトークン（POST /api/ai/context-use の contextUse）
+type ContextUse struct {
+	Used    int64 `json:"used"`
+	AIScale int64 `json:"aiScale"`
+}
+
+// TurnBranch は、ターンの終わりのフックが読んだ、AI のプログラムが動くディレクトリの git のブランチ（POST /api/ai/context-use の branch）
+type TurnBranch struct {
+	Branch string `json:"branch"` // ブランチの名前
+	Head   string `json:"head"`   // ブランチの先頭のコミット
+	Only   int    `json:"only"`   // ほかのローカルのブランチにもリモートの参照にも無い、そのブランチのコミットの数
+}
+
+// Awaiting は、GET /api/ai/awaiting の答え: AI の応えを待つアノテーションと、AI に渡す AI 編集チケット
+type Awaiting struct {
+	Awaiting []AwaitingItem  `json:"awaiting"`
+	Undone   []UndoneTicket  `json:"undone"`
+	Failed   []FailedTicket  `json:"failed"`
+	Removed  []RemovedTicket `json:"removed"`
+}
+
+// Entry は、待つ物の付いた所: ステージエントリ（Kind は book か、ブックの外のページの page・バインダの binder）か、レコード（Kind はレコードの種類）
+type Entry struct {
+	Kind string `json:"kind"`
+	ID   string `json:"id"`
+}
+
+// AwaitingItem は、AI の応えを待つアノテーション 1 つ。Entry と Record はどちらか（付いた所でない方は nil）、Title はその名前（レコードなら一覧の題）、
+// Brief は種類の aiBrief の 1 行（無ければ空）
+type AwaitingItem struct {
+	Entry      *Entry          `json:"entry,omitempty"`
+	Record     *Entry          `json:"record,omitempty"`
+	Title      string          `json:"title"`
+	Annotation json.RawMessage `json:"annotation"`
+	Brief      string          `json:"brief,omitempty"`
+}
+
+// UndoneTicket は、見られる前に消えた AI の変更の、ステージエントリ 1 つの分（Entry はその id の文字列、At は変えた時点、Lost は消えた所と AI の値）
+type UndoneTicket struct {
+	Entry string          `json:"entry"`
+	Title string          `json:"title"`
+	At    string          `json:"at"`
+	Lost  json.RawMessage `json:"lost"`
+}
+
+// FailedTicket は、アクションが返した変え方で失敗にした AI 編集チケット 1 つ（Key は郵便の id など、Changed は変わった・消えた物）
+type FailedTicket struct {
+	Book    string   `json:"book"`
+	Title   string   `json:"title"`
+	Key     string   `json:"key"`
+	Changed []string `json:"changed"`
+}
+
+// RemovedTicket は、郵便が消えたと記した AI 編集チケット 1 つ（Cause は上限で消えた limit か、利用者が消した user）
+type RemovedTicket struct {
+	Book  string `json:"book"`
+	Title string `json:"title"`
+	Key   string `json:"key"`
+	Cause string `json:"cause"`
+}

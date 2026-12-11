@@ -11,7 +11,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
-// pairedReceiverWorlds は、ペアリングした 2 つのホスト（a・b）の両方に ex16 を足して有効にし、b のワークルーム「s2」に AI（ホスト 200）を入れた世界。
+// pairedReceiverWorlds は、ペアリングした 2 つのホスト（a・b）の両方に ex16 を足して有効にし、b のワークルーム「s2」に AI（ホスト 200）を入れた状態。
 // a の窓が送る 1 通を数えるかぞえの id と、b の参加者の id
 func pairedReceiverWorlds(t *testing.T) (a, b *Hub, aURL, bURL, tallyID, s2 string) {
 	t.Helper()
@@ -79,9 +79,9 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 			payloads: fmt.Sprintf(`[{"to":{"workroom":"s2","host":"nohost"},"id":"w3","text":"t",%s}]`, undelivered)},
 		// ほかのホストのワークルーム宛ての文が、そのホストの受ける上限を超えれば、書く前に断る（届かなかった結果の先を書いていれば、その先を行う）
 		{name: "the text is too long for the other host, without undelivered",
-			payloads: fmt.Sprintf(`[{"to":{"workroom":"s2","hostId":%q},"text":%q}]`, bID, strings.Repeat("あ", messageTextMax+1))},
+			payloads: fmt.Sprintf(`[{"to":{"workroom":"s2","hostId":%q},"text":%q}]`, bID, strings.Repeat("あ", aiwire.MessageTextMax+1))},
 		{name: "the text is too long for the other host, with undelivered",
-			payloads: fmt.Sprintf(`[{"to":{"workroom":"s2","hostId":%q},"id":"w4","text":%q,%s}]`, bID, strings.Repeat("あ", messageTextMax+1), undelivered), ok: true,
+			payloads: fmt.Sprintf(`[{"to":{"workroom":"s2","hostId":%q},"id":"w4","text":%q,%s}]`, bID, strings.Repeat("あ", aiwire.MessageTextMax+1), undelivered), ok: true,
 			log: "undelivered:w4:refused"},
 	}
 	for _, c := range cases {
@@ -138,7 +138,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	if !slices.Equal(fromAI, []string{`matomezu from AI "s1" on host "` + la + `": "AIから"`}) || rallied != 1 {
 		t.Fatalf("from the AI = %q, rallied %d", fromAI, rallied)
 	}
-	// レシーバー宛て: 受ける側の利用者が受けるにするまでは not-accepted。受けるにすると、そのペアリングしたホストを行う者にしてレシーバーを行い、
+	// レシーバー宛て: 受ける側の利用者が受けるにするまでは not-accepted。受けるにすると、そのペアリングしたホストをアクターにしてレシーバーを行い、
 	// その run が返したワークルーム宛ては、そのホストの利用者から届いた物になる。ほかのホストへは送らない
 	if out, err := b.Perform(fromWindow(`[]`, "")); err != nil || !out.OK {
 		t.Fatalf("make a tally on b = %+v, %v", out, err)
@@ -224,7 +224,7 @@ func TestPayloadsAcrossHosts(t *testing.T) {
 	if _, ok := pendingOn("中で返して"); ok {
 		t.Fatal("r6q is still pending after the reply")
 	}
-	// 返事: 返事を受けるレシーバーを書いた 1 通は、受けた AI が 1 回だけ返せ、送ったホストで、返したホストを行う者にしてそのレシーバーを行う（受けるかの設定に関わらない）
+	// 返事: 返事を受けるレシーバーを書いた 1 通は、受けた AI が 1 回だけ返せ、送ったホストで、返したホストをアクターにしてそのレシーバーを行う（受けるかの設定に関わらない）
 	ask := fmt.Sprintf(`[{"to":{"workroom":"s2","hostId":%q},"id":"q1","text":"いくつ？","replyReceiver":{"receiver":"ex16:tally-receive","on":%q}}]`, bID, id)
 	if out, err := a.Perform(fromWindow(ask, id)); err != nil || !out.OK {
 		t.Fatalf("ask = %+v, %v", out, err)

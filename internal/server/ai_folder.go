@@ -30,7 +30,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
-// myWorkdeskFolder は、read_folder が呼んだ AI 自身の作業机を指すのに受ける名前（base の MY_WORKDESK と同じ。フォルダの id でない）
+// myWorkdeskFolder は、read_folder が呼んだ AI 自身の作業机を指すのに受ける名前（base の MY_WORKDESK と同じ。workdesk_test.go が見張る。フォルダの id でない）
 const myWorkdeskFolder = "my-workdesk"
 
 // kindWorkdesk は、AI に見せる作業机の kind（データに無い物なので、フォルダと分ける）
@@ -74,8 +74,8 @@ type AIFolder struct {
 	Lineup       []folderEntry `json:"lineup"`
 	// Work は、作業机なら、取り組んでいる作業のレコード（空きなら無い）
 	Work *engine.MyWork `json:"work,omitempty"`
-	// BookNotes は、ブックの外のバインダなら、そのバインダそのもののアノテーション（AI に見せる並び。無ければ空の並び）
-	BookNotes []json.RawMessage `json:"bookAnnotations,omitempty"`
+	// BookAnnotations は、ブックの外のバインダなら、そのバインダそのもののアノテーション（AI に見せる並び。無ければ空の並び）
+	BookAnnotations []json.RawMessage `json:"bookAnnotations,omitempty"`
 }
 
 // rowHead は、ページかフォルダの行の本文のうち、常駐が読む土台のフィールド（名前・ページのタイプ・バインダが入れるタイプ。文字でなければ空）
@@ -350,13 +350,13 @@ func (o Options) aiFolder(w http.ResponseWriter, r *http.Request) {
 			noted = append(noted, e.ID)
 		}
 	}
-	bookNotes, err := o.Hub.AIBookNotes(noted)
+	bookAnnotations, err := o.Hub.AIBookAnnotations(noted)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	if f.Kind == storage.RoleBinder {
-		f.BookNotes = bookNotes[f.ID].Annotations
+		f.BookAnnotations = bookAnnotations[f.ID].Annotations
 	}
 	awaiting := awaitingFor(o.Hub.workroomOfParticipant(participantOf(r)))
 	books, pages := o.Hub.BookWarnings(), o.Hub.OutsidePageWarnings()
@@ -364,7 +364,7 @@ func (o Options) aiFolder(w http.ResponseWriter, r *http.Request) {
 		if f.Kind == storage.RoleBinder {
 			f.Lineup[i].Awaits = len(pick(annotations[f.ID], func(a aiAnnotation) bool { return awaiting(a) && a.Page != nil && *a.Page == e.ID }))
 		} else {
-			f.Lineup[i].Awaits = len(pick(annotations[e.ID], awaiting)) + len(pick(bookNotes[e.ID].Annotations, awaiting))
+			f.Lineup[i].Awaits = len(pick(annotations[e.ID], awaiting)) + len(pick(bookAnnotations[e.ID].Annotations, awaiting))
 		}
 		switch e.Kind {
 		case storage.KindBook:

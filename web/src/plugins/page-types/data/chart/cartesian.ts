@@ -8,7 +8,7 @@ import type { Rect, Size } from "../../../../plugin-api"
 import { type Font, graphemes, textWidth } from "../../../base"
 import type { Table } from "../dataset/table"
 import { cellText } from "../dataset/table"
-import type { DataProps } from "./data"
+import type { ChartProps } from "./chart"
 import { niceTicks, tickText } from "./scale"
 
 // グラフの寸法（px）。ChartView と同じ値にする
@@ -87,7 +87,7 @@ export function fitText(text: string, w: number, font: Font = L.font): string {
 }
 
 // 項目を並べる順（行の番号の並び）: sort が none なら表の順、desc・asc なら sortBy の列（無ければ 1 つ目の系列）の値で並べる（同じ値は表の順）
-export function rowOrder(table: Table, props: DataProps): number[] {
+export function rowOrder(table: Table, props: ChartProps): number[] {
   const all = table.rows.map((_, i) => i)
   if (props.sort === "none") return all
   const by = props.sortBy ?? props.series[0]?.column
@@ -112,7 +112,7 @@ export function evenShown(n: number, step: number): boolean[] {
 // 項目の文字の領域の大きさ（縦の棒なら高さ、横の棒なら幅）: labelSize があればそれを、無ければ 1 行（傾けるなら文字の斜めの高さを、高さの 4 割まで）、
 // 横の棒なら一番長い文字の幅を、幅の 35% まで。どれも 1 行から、枠の 6 割まで
 function labelAreaSize(
-  props: Pick<DataProps, "labelSize">,
+  props: Pick<ChartProps, "labelSize">,
   horizontal: boolean,
   rotate: boolean,
   widest: number,
@@ -132,7 +132,7 @@ export const LABEL_AREA_MAX = 0.6
 // 出す項目（行の番号ごと）: 等間隔（evenShown）・値の多い順（ほかの出す項目から step 未満の項目は出さない）・選んだ行だけ
 function shownOf(
   table: Table,
-  props: DataProps,
+  props: ChartProps,
   rows: readonly { id: string; cells: readonly unknown[] }[],
   step: number,
 ) {
@@ -201,7 +201,7 @@ function legendOf(drawn: readonly Drawn[], w: number, top: number, left: number)
 }
 
 // 大きさ size の枠に描く、棒と折れ線のグラフ（軸が足りなければ null）
-export function cartesianLayout(table: Table, props: DataProps, size: Size): CartesianLayout | null {
+export function cartesianLayout(table: Table, props: ChartProps, size: Size): CartesianLayout | null {
   const xCol = table.columns.findIndex(c => c.id === props.x)
   const drawn: Drawn[] = props.series.flatMap((s, index) => {
     const col = table.columns.findIndex(c => c.id === s.column)

@@ -1,7 +1,9 @@
-// 画面レコード: 物の無い所（設定のダイアログ・余白など）を鳥の道具で囲んだ伝言の付け先。スクリーンかダイアログの定義ごとに 1 件で、
+// 画面レコード: 物の無い所（基本設定のダイアログ・余白など）を鳥ツールで囲んだ伝言の付け先。スクリーンかダイアログの定義ごとに 1 件で、
 // 囲んだ所（鳥レンジ）は伝言の側が持つ。利用者が初めてその画面に伝言を付けるとき、画面が作るアクションと伝言を足すアクションを 1 つのアクションバルクで行う
+
 import { z } from "zod"
 import type { RecordReader } from "../../../core/record-source"
+import { NO_RECORD } from "../../../core/records"
 import { kit } from "../kit"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
 
@@ -47,7 +49,7 @@ export const SCREEN_RECORD_ADD = kit.defineAction({
   userOnly: true,
   args: z.strictObject({ about: ABOUT, title: z.string().trim().min(1).max(TITLE_MAX) }),
   run: (now, args, ctx) => {
-    if (now !== "none") return { declined: "this adds a new screen record: leave on out" }
+    if (now !== NO_RECORD) return { declined: "this adds a new screen record: leave on out" }
     const had = indexKeyRowsIn(ctx, SCREEN_RECORD.id)[0]
     if (had !== undefined) return { declined: `this screen has a screen record: ${had.id}` }
     const next = { id: ctx.newId(), about: args.about, title: args.title, createdAt: ctx.now }

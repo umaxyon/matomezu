@@ -212,6 +212,7 @@ test("ツリーは中を出した作業机とその下を並べ、見せてい�
     { id: deskEntryRowId("r2", "s1"), holder: deskEntryRowId("r2", "n1"), holds: false },
     [HOME_ID],
     shownWith(DESKS),
+    false,
   )
   expect(arrived).toEqual({
     folder: deskEntryRowId("r2", "n1"),

@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"testing"
 	"time"
+
+	"github.com/umaxyon/matomezu/clients/agentio"
 )
 
 // fakeServer は、会話 sessions を持つ偽の opencode のサーバー。synthetic で受けた本文を got に入れる。答えは opencode のサーバーが返す形
@@ -62,7 +64,7 @@ func TestDeliver(t *testing.T) {
 	defer cancel()
 	path := writeService(t, t.TempDir(), srv.URL, "pw")
 
-	if r, err := Deliver(ctx, path, "ses_1", "hello"); r != Delivered {
+	if r, err := Deliver(ctx, path, "ses_1", "hello"); r != agentio.Delivered {
 		t.Fatalf("deliver = %s, %v", r, err)
 	}
 	body := <-got
@@ -70,21 +72,21 @@ func TestDeliver(t *testing.T) {
 	if body["text"] != "hello" || body["description"] != "matomezu" || body["delivery"] != "steer" || meta["matomezu"] != "wake" || len(body) != 4 {
 		t.Fatalf("synthetic = %v", body)
 	}
-	if r, _ := Deliver(ctx, path, "ses_2", "hello"); r != Absent {
+	if r, _ := Deliver(ctx, path, "ses_2", "hello"); r != agentio.Absent {
 		t.Fatalf("other conversation = %s", r)
 	}
-	if r, _ := Deliver(ctx, path, "", "hello"); r != Absent {
+	if r, _ := Deliver(ctx, path, "", "hello"); r != agentio.Absent {
 		t.Fatalf("no session = %s", r)
 	}
-	if r, _ := Deliver(ctx, filepath.Join(t.TempDir(), "service.json"), "ses_1", "hello"); r != Absent {
+	if r, _ := Deliver(ctx, filepath.Join(t.TempDir(), "service.json"), "ses_1", "hello"); r != agentio.Absent {
 		t.Fatalf("no service.json = %s", r)
 	}
-	if r, _ := Deliver(ctx, writeService(t, t.TempDir(), srv.URL, "wrong"), "ses_1", "hello"); r != Failed {
+	if r, _ := Deliver(ctx, writeService(t, t.TempDir(), srv.URL, "wrong"), "ses_1", "hello"); r != agentio.Failed {
 		t.Fatalf("refused = %s", r)
 	}
 	closed := httptest.NewServer(http.NotFoundHandler())
 	closed.Close()
-	if r, _ := Deliver(ctx, writeService(t, t.TempDir(), closed.URL, "pw"), "ses_1", "hello"); r != Absent {
+	if r, _ := Deliver(ctx, writeService(t, t.TempDir(), closed.URL, "pw"), "ses_1", "hello"); r != agentio.Absent {
 		t.Fatalf("server not running = %s", r)
 	}
 }

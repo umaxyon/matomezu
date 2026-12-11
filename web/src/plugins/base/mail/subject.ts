@@ -4,10 +4,12 @@ import type { ActionContext, Declined, RecordRead } from "../../../core/def/acti
 import { NO_NAME } from "../../../core/entry-titles"
 import { idInText } from "../../../core/id-in-text"
 import type { RecordReader } from "../../../core/record-source"
-import type { Records } from "../../../core/records"
+import { parsedRecord } from "../../../core/record-source"
+import { NO_RECORD, type Records } from "../../../core/records"
 import { sameData } from "../../../core/same"
 import { kit } from "../kit"
 import { PARTICIPANT, readsParticipantsIn, WORKROOM } from "../participant"
+import { workroomInRecords } from "../participant/workroom"
 import { freshId } from "../utils/ids"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
 import {
@@ -93,18 +95,20 @@ export const MAIL_SENDER_SUBJECTS: readonly string[] = [MAIL.id, PARTICIPANT.id,
 export const READS_MAIL_SENDER_ROOMS = (): readonly RecordRead[] => [{ subject: WORKROOM.id, where: [] }]
 
 // ワークルーム id の今の名前（readsMailSender か READS_MAIL_SENDER_ROOMS で読んでいなければ NO_NAME）
-export const workroomNameIn = (ctx: ActionContext, id: string): string | typeof NO_NAME =>
-  WORKROOM.record.safeParse(ctx.records?.[WORKROOM.id]?.[id]).data?.name ?? NO_NAME
+export const workroomNameIn = (ctx: ActionContext, id: string): string | typeof NO_NAME => {
+  const room = workroomInRecords(ctx.records, id)
+  return room === NO_RECORD ? NO_NAME : room.name
+}
 
 // ワークルーム roomId（そのレコード record）に入っている参加者 participants がちょうど 1 人なら、その送り手の印
 function senderMark(roomId: string, participants: readonly string[], record: unknown): Mail["sender"] {
-  const room = WORKROOM.record.safeParse(record)
+  const room = parsedRecord(WORKROOM, record)
   const participant = participants[0]
-  if (!participant || participants.length !== 1 || !room.success) return undefined
+  if (!participant || participants.length !== 1 || room === NO_RECORD) return undefined
   return { participant, workroom: roomId }
 }
 
-// 行った者 actor の送り手の印を、読み口 read（MAIL_SENDER_SUBJECTS の種類を読める物）から引く
+// アクター actor の送り手の印を、読み口 read（MAIL_SENDER_SUBJECTS の種類を読める物）から引く
 function mailSenderIn(actor: Actor, read: RecordReader): Mail["sender"] {
   const roomId = workroomOfActor(actor)
   if (roomId === NO_WORKROOM) return undefined
@@ -119,7 +123,7 @@ function mailSenderIn(actor: Actor, read: RecordReader): Mail["sender"] {
   )
 }
 
-// 行った者の送り手の印を、アクションの reads（readsMailSender）が読んだ物から引く
+// アクターの送り手の印を、アクションの reads（readsMailSender）が読んだ物から引く
 function mailSender(ctx: ActionContext): Mail["sender"] {
   const roomId = workroomOfActor(ctx.actor)
   if (roomId === NO_WORKROOM) return undefined
@@ -138,7 +142,7 @@ export function mailNumbered(ctx: ActionContext): ActionContext {
   return numberOf ? { ...ctx, number: scope => numberOf(MAIL.id, scope) } : ctx
 }
 
-// 郵便の送り手: 行った者が AI か利用者か。ペアリングしたホストが行ったのは、そのホストの利用者が送った 1 通を受けたレシーバーだけで、送り手はそのホストの利用者（fromHost）。
+// 郵便の送り手: アクターが AI か利用者か。ペアリングしたホストが行ったのは、そのホストの利用者が送った 1 通を受けたレシーバーだけで、送り手はそのホストの利用者（fromHost）。
 // ほかのペアリングしたホストの行い（その AI が送った 1 通など）は郵便を送らない（null）
 function senderOf(ctx: ActionContext): Pick<Mail, "senderKind" | "fromHost"> | null {
   if (!isPairedHost(ctx.actor)) return { senderKind: isAI(ctx.actor) ? "ai" : "user" }
@@ -148,7 +152,7 @@ function senderOf(ctx: ActionContext): Pick<Mail, "senderKind" | "fromHost"> | n
     : null
 }
 
-// 行った者 actor が足した郵便 mail の送り手（senderKind・fromHost・sender）が、senderOf と mailSender が actor から決める物と合うか。read は MAIL_SENDER_SUBJECTS の種類を読める物
+// アクター actor が足した郵便 mail の送り手（senderKind・fromHost・sender）が、senderOf と mailSender が actor から決める物と合うか。read は MAIL_SENDER_SUBJECTS の種類を読める物
 // （ペアリングしたホストは、受けた 1 通までは見ずに、そのホストの利用者からとだけ確かめる）
 export function senderFits(actor: Actor, mail: Mail, read: RecordReader): boolean {
   const kind = isPairedHost(actor)
@@ -160,16 +164,16 @@ export function senderFits(actor: Actor, mail: Mail, read: RecordReader): boolea
 // 足す郵便の中身（id・届いた順の番号・送り手の印は、足すときに決める）
 export type NewMail = Omit<Mail, "id" | "order" | "sender" | "senderKind" | "fromHost">
 
-// 郵便を 1 通足すアクションが返す、足す郵便（id と届いた順の番号を振り、送り手を行った者から決める〈senderOf〉）。base 以外のプラグインも使う
+// 郵便を 1 通足すアクションが返す、足す郵便（id と届いた順の番号を振り、送り手をアクターから決める〈senderOf〉）。base 以外のプラグインも使う
 // （郵便を宛先か writes に書き、自分のプラグインが定義した種類の郵便だけを足せる。owner.ts）。上限を超えた古い郵便は、base のフォローステップが同じ書き込みで消す（limit.ts）。
 // 郵便を writes に書いたアクションは、ctx の number を、郵便の番号を受け取る形（mailNumbered）にして渡す。重ならない id と送り手の印を決めるのに読む物は、
-// レコードが対象のアクションなら reads に readsMailSender の答えを（行った者がワークルームの AI でなければ READS_MAILBOX_KEYS だけでよい）、書庫が対象のアクションなら readsSubjects に MAIL_SENDER_SUBJECTS を書く。
+// レコードが対象のアクションなら reads に readsMailSender の答えを（アクターがワークルームの AI でなければ READS_MAILBOX_KEYS だけでよい）、書庫が対象のアクションなら readsSubjects に MAIL_SENDER_SUBJECTS を書く。
 // 番号を受け取れない・送り手が決まらない・行き先のレコードの種類をどのスクリーンも見せないなら、理由を添えて断る
 export function mailAdded(ctx: ActionContext, mail: NewMail): { next: Mail } | Declined {
   return mailAddedFrom(ctx, mail, senderOf(ctx))
 }
 
-// 送り手が matomezu の郵便を 1 通足す（base の待ち催促だけが使う。行った者がこのホストの利用者のときだけ。ペアリングしたホストやAIが行えば断る）
+// 送り手が matomezu の郵便を 1 通足す（base の待ち催促だけが使う。アクターがこのホストの利用者のときだけ。ペアリングしたホストやAIが行えば断る）
 export function matomezuMailAdded(ctx: ActionContext, mail: NewMail): { next: Mail } | Declined {
   if (isPairedHost(ctx.actor) || isAI(ctx.actor)) return { declined: "only matomezu itself sends this mail" }
   return mailAddedFrom(ctx, mail, { senderKind: "matomezu" })

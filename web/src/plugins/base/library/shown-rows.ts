@@ -90,7 +90,7 @@ const hiddenIn = (catalog: ShownCatalog, visitor: boolean) => (visitor ? hiddenF
 
 // 機能台帳 catalog の映すバックヤードと、作業机 desks と、映す行 records（同じ desks と records と台帳なら同じ値）。
 // 作業机が管理者のブックを映さなければ、ワークルームのフォルダの直下に映す。ビジターの窓（visitor）なら、hiddenFromVisitorsOf を出さない
-export function libraryShownOf(
+export function libraryShownFrom(
   catalog: ShownCatalog,
   desks: readonly Workdesk[],
   records: ShownRows,

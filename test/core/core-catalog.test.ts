@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { z } from "zod"
 import { USER } from "../../web/src/core/actor"
 import { pagesOf } from "../../web/src/core/book"
+import type { ToolId, ToolSetId } from "../../web/src/core/catalog"
 import { buildCoreCatalog } from "../../web/src/core/core-catalog"
 import { checkCoreCatalog } from "../../web/src/core/core-catalog-check"
 import { NO_CONTROL_CENTER } from "../../web/src/core/def/action"
@@ -17,7 +18,7 @@ import { pageTokens, tokenDefsOf } from "../../web/src/plugins/base/book-look/lo
 import { resolveTokens } from "../../web/src/plugins/base/book-look/tokens"
 import { DRAWING, drawingPage, FLOWCHART, MARKDOWN, TREE, testBook } from "../lineup"
 import { SAMPLE_BOOKS } from "../sample-books"
-import { BUILTIN_PARTS, CORE_CATALOG, libraryWith, NAMING, pageTypeOf } from "../support"
+import { actionCtx, BUILTIN_PARTS, CORE_CATALOG, libraryWith, NAMING, pageTypeOf } from "../support"
 
 describe("機能台帳", () => {
   test("ビルトインプラグインのテーマが上書きするテーマキーは、どれもビルトインプラグインのアイテム・タイプ・プラグインが宣言している（インスタンスに無いアイテムのテーマキーの上書きは error にせず、使わないだけ）", () => {
@@ -309,7 +310,7 @@ describe("テーマの値", () => {
   })
 })
 
-describe("機能台帳ごとに別の世界", () => {
+describe("機能台帳ごとに別の状態", () => {
   const NOTES = definePageType({
     id: "notes",
     version: 1,
@@ -326,13 +327,7 @@ describe("機能台帳ごとに別の世界", () => {
   const catalog = buildCoreCatalog({ ...BUILTIN_PARTS, pageTypes: [...BUILTIN_PARTS.pageTypes, NOTES] })
   const book = testBook("b1", "メモ", [])
   const ctxOf = (c: typeof catalog) => ({
-    catalog: c,
-    controlCenter: BUILTIN_CONTROL_CENTER,
-    lang: "ja" as const,
-    newId: () => "n1",
-    now: "2026-10-26T00:00:00.000Z",
-    today: "2026-10-26",
-    actor: USER,
+    ...actionCtx({ catalog: c, lang: "ja", newId: () => "n1", now: "2026-10-26T00:00:00.000Z" }),
     naming: NAMING,
   })
 
@@ -411,7 +406,7 @@ test("スパンを付けられるフィールド（annotations.texts）がタイ
 })
 
 test("図面とフローチャートは、同じ紙の道具の組（選択・ハンド。どの組にも入る鳥と用語の道具が後ろに入る）を名指す", () => {
-  const toolsOf = (type: string) => CORE_CATALOG.toolSets.get(pageTypeOf(type).tools!)!.tools
+  const toolsOf = (type: string): readonly string[] => CORE_CATALOG.toolSets.get(pageTypeOf(type).tools!)!.tools
   const set = [
     "@matomezu/base:select",
     "@matomezu/base:hand",
@@ -426,10 +421,10 @@ test("図面とフローチャートは、同じ紙の道具の組（選択・�
 
 test("道具の組に無い道具を並べたら E032、道具の無い組は E033、ページのタイプが無い組を名指したら E008", () => {
   const set = BUILTIN_PARTS.toolSets.find(s => s.id === "@matomezu/paper:paper")!
-  const unknown = { ...set, tools: [...set.tools, "@matomezu/base:pencil"] }
+  const unknown = { ...set, tools: [...set.tools, "@matomezu/base:pencil" as ToolId] }
   const empty = { id: "@matomezu/paper:empty", tools: [] }
   const tree = pageTypeOf(TREE)
-  const lost = { ...tree, tools: "@matomezu/tree:none" }
+  const lost = { ...tree, tools: "@matomezu/tree:none" as ToolSetId }
   const parts = {
     ...BUILTIN_PARTS,
     toolSets: [...BUILTIN_PARTS.toolSets.filter(s => s !== set), unknown, empty],
@@ -444,16 +439,16 @@ test("道具の組に無い道具を並べたら E032、道具の無い組は E0
 
 test("道具は joins で入る組を名乗る: どの組にも（every）か、名指した組の、組が並べた道具の後ろに入る。組が並べた道具は二度入れず（組が並べた数は ownTools）、無い組を名指しても断らない", () => {
   const bird = BUILTIN_PARTS.tools.find(t => t.id === "@matomezu/base:bird")!
-  const pen = { id: "@ex/t:pen", title: bird.title, joins: ["@matomezu/tree:tree", "@ex/t:nowhere"] }
+  const pen = { id: "@ex/t:pen", title: bird.title, joins: ["@matomezu/tree:tree", "@ex/t:nowhere"] as ToolSetId[] }
   // 組が並べた道具だけの組（BUILTIN_PARTS の組は、名乗った道具を足したあと）。紙の組だけは鳥を自分で並べる
   const joined = new Set(BUILTIN_PARTS.tools.filter(t => t.joins !== undefined).map(t => t.id))
   const own = BUILTIN_PARTS.toolSets.map(s => {
     const tools = s.tools.filter(t => !joined.has(t))
-    return { ...s, tools: s.id === "@matomezu/paper:paper" ? [...tools, bird.id] : tools }
+    return { ...s, tools: s.id === "@matomezu/paper:paper" ? [...tools, bird.id as ToolId] : tools }
   })
   const named = own.find(s => s.id === "@matomezu/paper:paper")!
   const catalog = buildCoreCatalog({ ...BUILTIN_PARTS, tools: [...BUILTIN_PARTS.tools, pen], toolSets: own })
-  const toolsOf = (set: string) => catalog.toolSets.get(set)!.tools
+  const toolsOf = (set: string): readonly string[] => catalog.toolSets.get(set)!.tools
   expect(toolsOf("@matomezu/tree:tree").slice(-3)).toEqual([
     "@matomezu/base:bird",
     "@matomezu/project-glossary:term-lookup",

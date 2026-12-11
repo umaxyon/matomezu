@@ -10,27 +10,24 @@ import type { Book } from "../../web/src/core/schema/book"
 import type { Block } from "../../web/src/plugins/base/text/blocks"
 import { definePlugin } from "../../web/src/store/plugin"
 import type { AIEditTicketOutcome } from "../../web/src/store/state"
-import { blocksOf, boxLabel, placeBox, renameArgs } from "../boxes"
-import { newStore, worldRows } from "../support"
+import { blocksOf, boxLabel, NEST_BOX, placeBox, renameArgs } from "../boxes"
+import { newStore, settled, sizedStore, worldRows } from "../support"
 
-const BOX = "@matomezu/box:shape-nest-box"
 type Drawing = Book
 type Store = ReturnType<typeof newStore>
 const bookOf = (store: Store) => store.state.getState().books.b1 as Drawing
 const historyOf = (store: Store) => store.state.getState().history.b1
-const settled = () => Promise.resolve()
 
-// 常駐に確かめられた世界（この窓の変更が確かめられたあと）。最初の知らせで、よその変更の前の値になる
+// 常駐に確かめられた状態（この窓の変更が確かめられたあと）。最初の知らせで、よその変更の前の値になる
 function ready(clock?: () => string, aiEditTicket?: (c: AIEditTicketOutcome) => void) {
-  const store = newStore({ ...(clock ? { now: clock } : {}), ...(aiEditTicket ? { aiEditTicket } : {}) })
-  store.actions.resizeStage("s1", { w: 1400, h: 1000 })
+  const store = sizedStore({ ...(clock ? { now: clock } : {}), ...(aiEditTicket ? { aiEditTicket } : {}) })
   store.receive({ ...worldRows([bookOf(store)]), settings: {} }, [])
   return store
 }
 const place = (store: Store, label: string, x = 40) =>
-  placeBox(store, { item: BOX, at: { x, y: 40 } }, label, { page: pagesOf(bookOf(store))[0]!.id })
+  placeBox(store, { item: NEST_BOX, at: { x, y: 40 } }, label, { page: pagesOf(bookOf(store))[0]!.id })
 const confirm = (store: Store) => store.receive({ ...worldRows([bookOf(store)]), settings: {} }, [])
-// よその変更: 確かめた世界のブックを change で変えたものが届く
+// よその変更: 確かめた状態のブックを change で変えたものが届く
 const foreign = (
   store: Store,
   book: Book,
@@ -207,8 +204,7 @@ test("窓が見えていない間は、見えたとしない。見えるよう�
 })
 
 test("AI の 1 回の操作が何冊も変えたら、見えたブックの画面の履歴にだけ、そのブックの分が入る", () => {
-  const store = newStore()
-  store.actions.resizeStage("s1", { w: 1400, h: 1000 })
+  const store = sizedStore()
   let world = { b1: bookOf(store), b2: store.state.getState().books.b2 as Drawing }
   store.receive({ ...worldRows(Object.values(world)), settings: {} }, [])
   const change = (book: Drawing) => {

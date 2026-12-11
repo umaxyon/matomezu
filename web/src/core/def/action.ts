@@ -4,7 +4,15 @@
 import { z } from "zod"
 import { type Actor, isUser } from "../actor"
 import type { AnnotationsOn } from "../annotation"
-import type { ActionExtras, SubjectId, SubjectTable } from "../catalog"
+import type {
+  ActionExtras,
+  AnnotationId,
+  ItemId,
+  PresentationId,
+  SubjectId,
+  SubjectTable,
+  UserSettingId,
+} from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
 import type { Naming } from "../entry-titles"
 import type { Library } from "../folders"
@@ -14,7 +22,7 @@ import type { Books } from "../library"
 import type { WaitLongRole } from "../participant"
 import type { ItemPage } from "../placed"
 import type { Condition, ConditionOf, KeyValuesOf } from "../record-keys"
-import type { Records } from "../records"
+import type { NO_RECORD, REMOVED, Records } from "../records"
 import type { Book, StageLineup } from "../schema/book"
 import type { Settings } from "../settings"
 import { type PageTypeDef, placeableOf } from "./page-type"
@@ -34,7 +42,7 @@ import {
 // 対象ごとの、アクションが受け取って返すデータ。library は書庫（ページの行と、フォルダの行。core/folders.ts）、settings は利用者の設定で、
 // この 2 つのアクションを使えるかはコントロールセンターが決める。page はページ 1 枚（その中身だけを変える。並びとほかのページは変えない）。
 // annotations はページ 1 枚か、レコード 1 件のアノテーション（core/annotation.ts）で、使えるかは、ページなら page と同じくそのページのタイプが、レコードならその種類の対象の定義（annotations）が決める
-export interface Subjects {
+interface Subjects {
   library: Library
   book: Book
   page: ItemPage
@@ -46,8 +54,10 @@ export interface Subjects {
 export const BASE_TARGETS: readonly string[] = ["library", "book", "page", "settings", "annotations"]
 export type ActionTarget = keyof Subjects | SubjectId
 
-// AI が参加を頼むときに matomezu が行う役（アクションの定義の runsWhenAIJoins の値）: 参加者を作る・受け入れ済みの参加者の頼み直しを書く
-type JoinRole = "make-participant" | "rejoin-participant"
+// AI が参加を頼むときに matomezu が行う役（アクションの定義の runsWhenAIJoins の値）。
+// make-participant: 参加者を作る（引数の名前は core/participant.ts の JOIN_ARG_NAMES）。rejoin-participant: 受け入れ済みの参加者の頼み直しを、その参加者のレコードに書く（引数の名前は JOIN_ARG_NAMES）。
+// accept-participant: 開発用の再参加の承認（配る実行ファイルには無い口）で、常駐が作った参加者をワークルームに受け入れる（引数の名前は core/participant.ts の ACCEPT_ARG_NAMES）
+type JoinRole = "make-participant" | "rejoin-participant" | "accept-participant"
 
 // 対象の定義の種類 T のレコード 1 件（形は定義の record）
 export type RecordOf<T extends string> = T extends keyof SubjectTable
@@ -59,13 +69,13 @@ export type RecordOf<T extends string> = T extends keyof SubjectTable
 export type SubjectData<T extends ActionTarget> = T extends keyof Subjects
   ? Subjects[T]
   : T extends SubjectId
-    ? RecordOf<T> | "none"
+    ? RecordOf<T> | typeof NO_RECORD
     : never
 // アクションが返す新しい対象: 土台の対象はそのデータ、種類の対象は新しいレコードか、消すときの removed
 type SubjectNext<T extends ActionTarget> = T extends keyof Subjects
   ? Subjects[T]
   : T extends SubjectId
-    ? RecordOf<T> | "removed"
+    ? RecordOf<T> | typeof REMOVED
     : never
 
 // レコードが対象のアクションが読む物 1 つ: id で 1 件か、索引キーの条件 where に合う全部（keysOnly なら、その id と索引キーの値だけで、中身は読まない）。
@@ -104,12 +114,12 @@ export interface ActionContext {
   today: string
   // 許可スコープがページ 1 枚ごとに問う形（pages と denied）のアクションに、名指したページがブックにあるときだけ在る: 名指したページのうち、認可ステップにもページのタイプにも止められなかったページの id（ブックのページの順）
   permittedPages?: readonly string[]
-  // エントリの名前を引く決まり（利用者の設定の言語。performIn が世界の設定から、どの対象のアクションにも入れる）。名前は core/entry-titles.ts の titleOf などに渡して引く
+  // エントリの名前を引く決まり（利用者の設定の言語。performIn が状態の設定から、どの対象のアクションにも入れる）。名前は core/entry-titles.ts の titleOf などに渡して引く
   naming: Naming
   // アクションが readsSettings に書いた利用者の設定の項目の値（値が無いか形に合わなければ既定）。readsSettings を書かないアクションには無い。
   // 書いていない項目を引けば undefined（AI に見せない項目に、アクションの結果を通して触れさせないため）
   setting?(id: string): unknown
-  actor: Actor // 行った者（利用者か AI か。AI には userOnly のアクションとロックを外すことを断る）
+  actor: Actor // アクター（利用者か AI か。AI には userOnly のアクションとロックを外すことを断る）
   // レコードが対象のアクションが読むだけのブック（アクションの readsBooks が引数から答えた id のブックだけ。ほかのアクションには無い。郵便に乗せる変更を確かめるのに使う）
   books?: Readonly<Books>
   // レコードが対象のアクションが読むだけの、アクションの reads が答えたレコード（種類の id → id → レコード。ほかの対象のアクションには無い）
@@ -168,7 +178,7 @@ export type Delegated<N> =
   | { ok: false; reason: "refused"; declined: Declined }
 
 // アクションデリゲート（ctx.delegate）。手元の値（外のアクションと同じ種類の対象）に、ほかのアクションを行い、その所で使えるかを問う。
-// core が、引数の形と、perform と同じ使えるか（ページのタイプと付く先・コントロールセンター・行う者）と、id の振り方を見る。
+// core が、引数の形と、perform と同じ使えるか（ページのタイプと付く先・コントロールセンター・アクター）と、id の振り方を見る。
 // ノーマライズステップ・認可ステップ・編集ロック・フォローステップはかけない（外のアクションの perform が 1 回かける）。
 // 中のアクションの run には、レコードが対象のアクションだけが受ける物（読むだけのブック・レコード・番号・届いた 1 通など）を渡さない
 export interface ActionDelegate {
@@ -192,8 +202,8 @@ export type LibraryAIEditTicketChange = AIEditTicketChange & { subject: SubjectI
 // レコードが対象のアクションが、宛先の 1 件のほかに変えるレコード 1 件（record は新しいレコードか、消すなら removed）。
 // subject を省けば、対象の種類 T のレコード。別の種類のレコードは subject に種類の id を書く（アクションの定義の writes に書いた種類だけ）
 export type OtherRecord<T extends SubjectId> =
-  | { subject?: undefined; id: string; record: RecordOf<T> | "removed" }
-  | { [S in SubjectId]: { subject: S; id: string; record: RecordOf<S> | "removed" } }[SubjectId]
+  | { subject?: undefined; id: string; record: RecordOf<T> | typeof REMOVED }
+  | { [S in SubjectId]: { subject: S; id: string; record: RecordOf<S> | typeof REMOVED } }[SubjectId]
 
 export interface Done<T extends ActionTarget, R, Sc = "book", Tk = unknown> {
   next: T extends "book" ? RunSubject<T, Sc, Tk> : SubjectNext<T>
@@ -219,7 +229,7 @@ export interface Done<T extends ActionTarget, R, Sc = "book", Tk = unknown> {
 }
 
 // リフレッシュリクエスト: 行った AI の会話を、このターンの終わりに空にする頼み。text は、空にしたあとの新しい会話に打つ英語の文。
-// 返せるのは、行う者がワークルームに入っている AI のときだけで、1 つのアクションバルクに 1 つまで。
+// 返せるのは、アクターがワークルームに入っている AI のときだけで、1 つのアクションバルクに 1 つまで。
 // 常駐は、アクションバルクが通ったときだけ行った参加者に覚え、AI のプログラムの部品が訊いたときに渡す（空にできると名乗っていない参加者なら、バルクごと断る）
 export interface RefreshRequest {
   text: string
@@ -238,12 +248,12 @@ export interface Declined {
 // slides は形だけの並び（ページの slide）を持つタイプのページ、annotations はそのアノテーションの種類を使えるタイプのページ。ページのタイプで決まる付く先（items・presentations・slides・annotations）を持つ、ブックが対象のアクションは、
 // 許可スコープでページを名指す（どのページのタイプで決めるかが、そこで決まる。名指さなければ、books の付く先だけで決まる）
 export interface ActionAttach {
-  items?: readonly string[]
-  presentations?: readonly string[]
+  items?: readonly ItemId[]
+  presentations?: readonly PresentationId[]
   slides?: true
   books?: true
   pages?: true
-  annotations?: readonly string[]
+  annotations?: readonly AnnotationId[]
 }
 
 // run が受け取る対象: ブックが対象なら、ブック自身だけを変えるアクション（許可スコープ Sc が "book"）と、takesBook を書いたアクション（Tk が true）はブック、
@@ -292,7 +302,7 @@ type WindowStart = { lang: Lang }
 
 // 引数から読むブックの id を答える関数（表に並べるとき、引数の型を問わずに並べられるよう、メソッドの形で書く）
 type BooksOfArgs<A> = { booksOf(args: A): readonly string[] }["booksOf"]
-// 引数・行う者・宛先のレコードの id（作るときは undefined）から読む物を答える関数（同じく、メソッドの形で書く）
+// 引数・アクター・宛先のレコードの id（作るときは undefined）から読む物を答える関数（同じく、メソッドの形で書く）
 type ReadsOfArgs<A> = {
   readsOf(args: A, actor: Actor, on: string | undefined, catalog: CoreCatalog): readonly RecordRead[]
 }["readsOf"]
@@ -326,8 +336,8 @@ export interface ActionDef<
   lockedForUser?: true
   // 利用者トリガートークのときに、matomezu がアノテーションのある読めるページごとに、利用者として行う（引数は {}。アノテーションが対象のアクションだけが書ける）
   runsWhenUserTalks?: T extends "annotations" ? true : never
-  // AI が参加を頼むとき（MCP の join）に、matomezu が行う役。"make-participant" は参加者を作る（参加者の id を result の participant で返す）。
-  // "rejoin-participant" は、受け入れ済みの参加者が参加を頼み直したときに、常駐が利用者として、その参加者のレコードに行う（引数は make-participant と同じ。書き換えるかは run が決める）。
+  // AI が参加を頼むとき（MCP の join）に、matomezu が行う役（役の中身は JoinRole）。"make-participant" は参加者の id を result の participant で返す。
+  // "rejoin-participant" と "accept-participant" は常駐が利用者として行う（書き換えるかは run が決める）。
   // 値ごとに 1 つのアクションだけが名乗る。対象の定義の種類が対象のアクションだけが書ける
   runsWhenAIJoins?: T extends SubjectId ? JoinRole : never
   // 利用者が要求中の参加者を、断りでなくキャンセルとして終える（常駐は、これで要求中の参加者が消えたら、AI に断りでなくキャンセルと知らせる。
@@ -352,14 +362,14 @@ export interface ActionDef<
   // 留守受けレシーバー（receives が messages の物だけ。ビルトインプラグインだけ）: ペアリングしたホストからの 1 通を、窓が無い間も、
   // 利用者がそのホストのプラグインメッセージを受けるにしていなくても行う。そのため matomezu ペイロードを返せない（返せば断る）
   unattended?: T extends SubjectId ? true : never
-  // 画面の窓を開いて常駐につながったときに、その窓の行う者として 1 度行う（ビジターの窓では visitorLocal の物だけが通る）。窓から決まる事（WindowStart）と機能台帳を受けて、行う引数を答える（行わないなら null）。
+  // 画面の窓を開いて常駐につながったときに、その窓のアクターとして 1 度行う（ビジターの窓では visitorLocal の物だけが通る）。窓から決まる事（WindowStart）と機能台帳を受けて、行う引数を答える（行わないなら null）。
   // 窓から決まる値〈窓の言語など〉を、まだ無いときだけ書くなど。窓がいくつ開いても、行う前に在る物は変えない作りにする（行うかの条件は run の中で確かめる）
   runsAtWindowStart?(window: WindowStart, catalog: CoreCatalog): I | null
   // "runs" なら、印刷プレビューの間のステージからも行える（印刷プレビューの見せ方の設定を変えるアクションなど。無ければ、ブック・ページ・アノテーションが対象なら止める。core/stage.ts の stageBlocks）
   inPrintPreview?: "runs"
   aiDescription: string // AI 向けの説明（英語。MCP の actions で見せる。どう変わるか・何を返すか・断る場合）
   target: T
-  // レコードが対象のアクションが、宛先のほかに読む物を、引数・行う者・宛先のレコードの id・機能台帳から答える（RecordRead の並び: id で 1 件・索引キーの条件に合う全部・その索引キーだけ。
+  // レコードが対象のアクションが、宛先のほかに読む物を、引数・アクター・宛先のレコードの id・機能台帳から答える（RecordRead の並び: id で 1 件・索引キーの条件に合う全部・その索引キーだけ。
   // 同じ種類の重なりを確かめるときなど）。答えた物だけが ctx.records と ctx.keys に入る。宛先のレコードが指す先（対象の定義の refers）は、書かなくても ctx.record で読める
   reads?: T extends SubjectId ? ReadsOfArgs<A> : never
   // レコードか書庫が対象のアクションが、宛先のほかに変える別の種類（種類の id の並び。others の subject に書けるのはこの種類だけ。引数によらない宣言なので、関数でなく並び）
@@ -367,7 +377,7 @@ export interface ActionDef<
   // 書庫が対象のアクションが読むレコードの種類を、機能台帳から答える（読む id が読んだ中身で決まるので、種類ごと宣言する）。その種類だけを ctx.record と ctx.find で読める
   readsSubjects?: T extends "library" ? (catalog: CoreCatalog) => readonly string[] : never
   // アクションが読む利用者の設定の項目の id（その項目だけを ctx.setting で読める）
-  readsSettings?: readonly string[]
+  readsSettings?: readonly UserSettingId[]
   // レコードが対象のアクションが読むだけのブックの id を、引数から答える（そのブックだけが ctx.books に入る。無ければブックを読まない）
   readsBooks?: T extends SubjectId ? BooksOfArgs<A> : never
   args: z.ZodType<A, I> // 引数の形（AI にもこの形で見せる）

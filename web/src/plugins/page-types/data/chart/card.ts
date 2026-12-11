@@ -1,7 +1,7 @@
 // 数字のカード: 値の列（系列）ごとに 1 枚。題は列の名前、値は出す行（cardRow。無ければ最後の行）のセル、
 // 差は前の行のセルとの差（系列の delta が none でなく、前の行があり、どちらのセルも数のときだけ）
 import type { Table } from "../dataset/table"
-import type { DataProps } from "./data"
+import type { ChartProps } from "./chart"
 import { formatNumber } from "./scale"
 
 // 差の向きと、良い向きか（同じなら flat）
@@ -26,13 +26,13 @@ const decimalsOf = (v: number): number => {
 }
 
 // 出す行の位置（cardRow の行。無ければ最後の行。行が無ければ -1）
-function cardRowIndex(table: Table, props: Pick<DataProps, "cardRow">): number {
+function cardRowIndex(table: Table, props: Pick<ChartProps, "cardRow">): number {
   const at = props.cardRow === undefined ? -1 : table.rows.findIndex(r => r.id === props.cardRow)
   return at >= 0 ? at : table.rows.length - 1
 }
 
 // 表 table の、系列ごとのカード（表に無い列の系列は出さない）
-export function cardsOf(table: Table, props: Pick<DataProps, "series" | "cardRow">): Card[] {
+export function cardsOf(table: Table, props: Pick<ChartProps, "series" | "cardRow">): Card[] {
   const at = cardRowIndex(table, props)
   const row = table.rows[at]
   const before = at > 0 ? table.rows[at - 1] : undefined

@@ -59,6 +59,7 @@ export const LINE_ROUTE = kit.defineSetting({
   title: "Line route",
   schema: z.enum(ROUTES).describe("How the page's lines run when they have no route of their own: straight or elbow"),
   default: "elbow",
+  help: kit.message("Line route help"),
 })
 
 // 線は置いた形と次の決まりを持つ: つないだ組は間隔を広げる（placed.ts の lineGaps）、形が変わったあと引けなくなった手直しを消す（tidyLines）、

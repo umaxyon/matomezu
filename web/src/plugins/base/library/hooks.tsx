@@ -23,7 +23,7 @@ import { stageAboveLower } from "../window/lower-row"
 import { type Choosing, chooseLookOf, choosingNow } from "./choosing"
 import { type LibraryRow, NO_TITLE, rowsIn } from "./library-rows"
 import { shownRowsIn } from "./shown-row-defs"
-import { type LibraryShown, libraryShownOf, NOTHING_SHOWN } from "./shown-rows"
+import { type LibraryShown, libraryShownFrom, NOTHING_SHOWN } from "./shown-rows"
 import { LIBRARY_CHOOSING } from "./state"
 import { realOf, workdesksIn } from "./workdesk-rows"
 
@@ -111,8 +111,8 @@ export function useLibraryShown(): LibraryShown {
   return useMatomezuState(s => {
     const desks = workdesksIn(catalog, s)
     const records = shownRowsIn(catalog, s, naming())
-    // 同じ作業机と映す行と機能台帳なら、libraryShownOf は同じ値を返す
-    kept.current = libraryShownOf(
+    // 同じ作業机と映す行と機能台帳なら、libraryShownFrom は同じ値を返す
+    kept.current = libraryShownFrom(
       catalog,
       sameData(kept.current.desks, desks) ? kept.current.desks : desks,
       sameData([...kept.current.rows], [...records]) ? kept.current.rows : records,
@@ -123,7 +123,7 @@ export function useLibraryShown(): LibraryShown {
 }
 
 // 行 id が伝言などを付けるブックかブックの外のバインダの、実の id を引く関数（作業机の下の行は実の物の id。付けられない行は undefined）。
-// 書庫の行は、これが答えた id を名指すアンカーを付ける（鳥の道具で押すと、伝言はその本に付く）
+// 書庫の行は、これが答えた id を名指すアンカーを付ける（鳥ツールで押すと、伝言はその本に付く）
 export function useNotedBookOf(): (id: string) => string | undefined {
   const { desks } = useLibraryShown()
   const folders = useMatomezuState(s => s.folders)
@@ -149,6 +149,10 @@ export interface FolderEntry {
   kind: EntryKind
   name: string
 }
+
+// フォルダ folder の直下の行
+export const useRowsIn = (folder: string): readonly LibraryRow[] =>
+  useLibraryRows(folder, (s, naming, shown) => rowsIn(s, folder, naming, shown))
 
 // フォルダが無いときの値（useFolderEntries）
 export const NO_FOLDER = "none"

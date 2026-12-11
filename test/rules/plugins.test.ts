@@ -2,6 +2,7 @@
 import { expect, test } from "bun:test"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { basename, dirname, join, posix, resolve } from "node:path"
+import { importsIn } from "../../scripts/import-graph"
 import { WEB_ENTRIES } from "../../scripts/web-build"
 import {
   ADDED,
@@ -127,8 +128,9 @@ test("プラグインの index・ui・messages は、機能のフォルダの同
   const offenders = sources
     .filter(f => crateOf(f.rel) === "plugins" && dirname(f.rel) === pluginRoot(f.rel) && basename(f.rel) in ENTRY_READS)
     .flatMap(f =>
-      [...f.text.matchAll(/(?:from\s*|import\s+)["'](\.\/[^"']+)["']/g)]
-        .map(m => m[1]!.slice(2))
+      importsIn(f.text)
+        .filter(i => i.kind !== "dynamic" && i.to.startsWith("./"))
+        .map(i => i.to.slice(2))
         .filter(spec => {
           const [folder, ...rest] = spec.split("/")
           const root = pluginRoot(f.rel)
@@ -221,12 +223,12 @@ const FRAMES = [
   "book-new/useCreateBook.tsx",
   "context-menu/ContextMenuHost.tsx",
   "dialog-host/DialogHost.tsx",
-  "draw-page/ui.tsx",
+  "draw-page/DrawPageView.tsx",
   "left-side-panel/LeftSidePanel.tsx",
   "left-side-panel/hooks.tsx",
   "library/open-from.ts",
   "library/screen.ts",
-  "mail/MailboxView.tsx",
+  "mail/MailReader.tsx",
   "mail/MailWatch.tsx",
   "mail/bird-visit.tsx",
   "mail/hooks.tsx",
@@ -235,6 +237,8 @@ const FRAMES = [
   "pages/useAddPage.tsx",
   "print-preview/PrintPreviewView.tsx",
   "print-preview/SheetFrame.tsx",
+  "print-preview/usePreviewFit.tsx",
+  "print-preview/usePrintMeasuring.tsx",
   "references/ReferenceLayer.tsx",
   "right-side-panel/RightSidePanel.tsx",
   "right-side-panel/hooks.tsx",
@@ -245,6 +249,9 @@ const FRAMES = [
   "search/SearchDialog.tsx",
   "stage/StageView.tsx",
   "stage/index.ts",
+  "tool-picker/LongPress.tsx",
+  "tool-picker/OpenedPicker.tsx",
+  "tool-picker/PickerButton.tsx",
   "tool-picker/ToolPickerView.tsx",
   "utils/arrival-marquee.tsx",
   "utils/open-dialog-in-recent-stage.tsx",
@@ -296,4 +303,30 @@ test("文字を打つ入力Form は base の TextField・TextArea で描き、�
     ...added.filter(f => f.rel.endsWith(".tsx")).map(f => ({ ...f, rel: `added/${f.rel}` })),
   ]
   expect(files.filter(f => f.rel !== "plugins/base/text/TextField.tsx" && raw(f.text) > 0).map(f => f.rel)).toEqual([])
+})
+
+// 画面の要素（DOM のノード）を読む処理: 要素の大きさ・位置を測る・ポインタの下の要素を探す・要素を辿る・文書の範囲を作るなど（window の知らせ・matchMedia・requestAnimationFrame は入らない）
+const READS_ELEMENTS =
+  /\.(getBoundingClientRect|getClientRects|elementFromPoint|elementsFromPoint|querySelector|querySelectorAll|closest|createTreeWalker|createRange|contentDocument|parentElement|offsetWidth|offsetHeight|activeElement)\b|\bgetComputedStyle\(|\binstanceof (HTML|SVG)\w*Element\b/
+// 入力Form の名乗りと焦点を引くファイル（画面のコマンドの when・run が、焦点のある入力Form を問う）
+const READS_ELEMENTS_EXCEPT = ["plugins/base/text/focus.ts"]
+
+test("プラグインの、画面の要素を読むファイルは見た目のファイル（.tsx）", () => {
+  const offenders = sources
+    .filter(f => f.rel.startsWith("plugins/") && f.rel.endsWith(".ts") && !READS_ELEMENTS_EXCEPT.includes(f.rel))
+    .filter(f => READS_ELEMENTS.test(f.text.replace(/\/\/.*$/gm, "")))
+    .map(f => f.rel)
+  expect(offenders).toEqual([])
+})
+
+// プラグインが直に使わないブラウザの口: 外を開く物（新しいタブ）と場所を読む物（画面の文書の URL・ブラウザの言語）。
+// ホストクライアントがインスタンスに渡した口を、base のフック（useOpenInNewTab・useFontsCss）で使う（「構造とクレート」の「ホストとブラウザとのやり取り」）
+const BROWSER_PLACES =
+  /\bwindow\.open\(|\bnavigator\.languages?\b|\bdocument\.baseURI\b|\blocation\.(href|origin|pathname|search|hash|assign|replace|reload)\b/
+
+test("プラグインは、外を開く物と場所を読む物のブラウザの口を直に使わない", () => {
+  const offenders = sources
+    .filter(f => f.rel.startsWith("plugins/") && BROWSER_PLACES.test(f.text.replace(/\/\/.*$/gm, "")))
+    .map(f => f.rel)
+  expect(offenders).toEqual([])
 })
