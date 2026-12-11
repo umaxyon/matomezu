@@ -19,8 +19,10 @@ test("「ページ新規作成」でタイプを選んで作ると、書庫ホ�
   await page.getByRole("menu").getByRole("menuitem", { name: "図面" }).click()
   const drawing = page.getByRole("dialog", { name: "新しい図面" })
   // 名前の案は、そのフォルダに並ぶ物の数の次の番号
-  await expect(drawing.getByLabel("ページの名前")).toHaveValue(`ページ ${(await home.getByRole("button").count()) + 1}`)
-  await drawing.getByLabel("ページの名前").fill("外の図")
+  await expect(drawing.getByLabel("名前", { exact: true })).toHaveValue(
+    `ページ ${(await home.getByRole("button").count()) + 1}`,
+  )
+  await drawing.getByLabel("名前", { exact: true }).fill("外の図")
   await drawing.getByRole("button", { name: "作成" }).click()
   await expect(drawing).toBeHidden()
   await expect(home.getByRole("button", { name: "外の図" })).toHaveAttribute("aria-pressed", "true")
@@ -28,7 +30,7 @@ test("「ページ新規作成」でタイプを選んで作ると、書庫ホ�
   // 同じ名前は作れない（ダイアログは開いたまま）
   await create.click()
   await page.getByRole("menu").getByRole("menuitem", { name: "図面" }).click()
-  await drawing.getByLabel("ページの名前").fill("外の図")
+  await drawing.getByLabel("名前", { exact: true }).fill("外の図")
   await drawing.getByRole("button", { name: "作成" }).click()
   await expect(drawing).toBeVisible()
   await expect(home.getByRole("button", { name: "外の図" })).toHaveCount(1)
@@ -46,8 +48,9 @@ test("「ページ新規作成」でタイプを選んで作ると、書庫ホ�
   await create.click()
   await page.getByRole("menu").getByRole("menuitem", { name: "ツリー" }).click()
   const tree = page.getByRole("dialog", { name: "新しいツリー" })
-  await tree.getByLabel("ページ名").fill("外のツリー")
-  await tree.getByRole("button", { name: "作る" }).click()
+  await tree.getByLabel("名前", { exact: true }).fill("外のツリー")
+  await tree.getByLabel("根のキャプション").fill("根")
+  await tree.getByRole("button", { name: "作成" }).click()
   await expect(tree).toBeHidden()
   await expect(home.getByRole("button", { name: "外のツリー" })).toHaveAttribute("aria-pressed", "true")
 
@@ -63,7 +66,7 @@ test("「ページ新規作成」でタイプを選んで作ると、書庫ホ�
   await home.getByRole("button", { name: "外の発表" }).click({ button: "right" })
   await page.getByRole("menu").getByRole("menuitem", { name: "新しいページ…" }).click()
   await page.getByRole("menu").getByRole("menuitem", { name: "図面" }).click()
-  await drawing.getByLabel("ページの名前").fill("バインダの隣")
+  await drawing.getByLabel("名前", { exact: true }).fill("バインダの隣")
   await drawing.getByRole("button", { name: "作成" }).click()
   await expect(home.getByRole("button", { name: "バインダの隣" })).toHaveAttribute("aria-pressed", "true")
 
@@ -73,7 +76,7 @@ test("「ページ新規作成」でタイプを選んで作ると、書庫ホ�
   await home.getByRole("button", { name: book.title, exact: true }).click({ button: "right" })
   await page.getByRole("menu").getByRole("menuitem", { name: "新しいページ…" }).click()
   await page.getByRole("menu").getByRole("menuitem", { name: "図面" }).click()
-  await drawing.getByLabel("ページの名前").fill("書庫から足した図")
+  await drawing.getByLabel("名前", { exact: true }).fill("書庫から足した図")
   await drawing.getByRole("button", { name: "作成" }).click()
   await expect(drawing).toBeHidden()
   await expect(rows).toHaveCount(withBinder)
