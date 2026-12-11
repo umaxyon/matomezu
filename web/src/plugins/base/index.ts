@@ -641,6 +641,7 @@ export type {
   Axis,
   DrawnPath,
   Edges,
+  Figure,
   Frame,
   Gap,
   GrowFrom,

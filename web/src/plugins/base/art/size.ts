@@ -1,49 +1,54 @@
-// シェイプの大きさ: 絵は決まった大きさで上の真ん中に置き、キャプション（文字の装飾を読む）は絵の足元に、形の幅で折り返して真ん中に置く。
-// 変えられるのは幅だけ（キャプションを折り返す幅）。高さは絵とキャプションの行数から決まる
+// 絵と字の配置: 絵を上の真ん中に置き、字（文字の装飾を読む）をそのすぐ下に、字の入る最大の幅で折り返して真ん中に置く。
+// シェイプと、字を外に出した形（形の輪郭を絵にする）が共に使う。枠（絵と字を合わせた四角）の幅は、絵と字の広いほうに合わせて狭まる。
+// 字は最大の幅を超えるときと、手で改行したときだけ折り返す。高さは絵と字の行数から決まる
 import type { Rect, Size } from "../../../core/geom"
 import { type RichLine, richWidth, wrapRich } from "../text/rich"
-import { captionTextWidth, TEXT_LOOK } from "../text/text-fields"
-import type { Picture } from "./picture"
+import { TEXT_LOOK } from "../text/text-fields"
 
 // 寸法（px）。ArtView.module.css と同じ値にする
 export const ART_LOOK = {
   padY: 4, // 上下の余白
-  padX: 4, // キャプションの左右の余白
-  gap: 2, // 絵とキャプションの間
-  line: TEXT_LOOK.line, // キャプションの 1 行の高さ
+  padX: 4, // 字の左右の余白
+  gap: 2, // 絵と字の間
+  line: TEXT_LOOK.line, // 字の 1 行の高さ
   font: TEXT_LOOK.caption,
-  maxW: 160, // 置いたときの幅の上限（これより長いキャプションは折り返す）
+  maxW: 160, // 字の入る最大の幅の既定（これより長い字は折り返す）
+  minW: 64, // 枠の一番狭い幅
+  minFigure: 16, // 絵の一番小さい幅と高さ
 } as const
 
 const L = ART_LOOK
 
-// 一番狭い幅: 絵の幅に余白を足した幅か 64px の広いほう
-export const minWidth = (p: Picture): number => Math.max(64, p.size.w + 2 * L.padX)
-
-// 置いたときの幅: キャプションが 1 行で見える幅（一番狭くて minWidth、広くて maxW）
-const placedWidth = (p: Picture, caption: string): number =>
-  Math.min(L.maxW, Math.max(minWidth(p), captionTextWidth(caption) + 2 * L.padX))
-
-// 幅 w でのキャプションの行
-export const captionLines = (caption: string, w: number): RichLine[] =>
-  caption === "" ? [] : wrapRich(caption, Math.max(w - 2 * L.padX, 1), L.font, "rich")
-
-// 大きさ size で描いたキャプションの字の在る所（形の左上から。折り返した行の、真ん中にそろえた字の範囲）。キャプションが無ければ null
-export function captionRect(p: Picture, caption: string, size: Size): Rect | null {
-  const lines = captionLines(caption, size.w)
-  if (lines.length === 0) return null
-  const w = Math.max(...lines.map(l => richWidth(l, L.font)))
-  return { x: (size.w - w) / 2, y: L.padY + p.size.h + L.gap, w, h: lines.length * L.line }
+// 絵と字の配置の入力: 絵の大きさ、字の入る最大の幅（枠の左右の余白を含む）、字
+export interface FigureInput {
+  figure: Size
+  wrap: number
+  caption: string
 }
 
-// 幅 w の高さ
-export function artHeight(p: Picture, caption: string, w: number): number {
-  const lines = captionLines(caption, w).length
-  return L.padY + p.size.h + (lines > 0 ? L.gap + lines * L.line : 0) + L.padY
+// 配置: 枠の大きさと、枠の左上からの絵と字の四角（字が無ければ text は null）と、字の行
+export interface FigureLayout {
+  size: Size
+  figure: Rect
+  text: Rect | null
+  lines: RichLine[]
 }
 
-// 置いたシェイプの大きさ（w が無ければ置いたときの幅。高さはいつも中身から決める）
-export function artSize(p: Picture, caption: string, w: number | undefined): Size {
-  const width = Math.max(w ?? placedWidth(p, caption), minWidth(p))
-  return { w: width, h: artHeight(p, caption, width) }
+// 字の入る最大の幅の一番狭い値（絵の幅に余白を足した幅か、枠の一番狭い幅の広いほう）
+export const minWrap = (figure: Size): number => Math.max(L.minW, figure.w + 2 * L.padX)
+
+// 絵と字の配置
+export function figureLayout({ figure, wrap, caption }: FigureInput): FigureLayout {
+  const room = Math.max(wrap, minWrap(figure)) - 2 * L.padX
+  const lines = caption === "" ? [] : wrapRich(caption, Math.max(room, 1), L.font, "rich")
+  const textW = lines.length > 0 ? Math.max(...lines.map(l => richWidth(l, L.font))) : 0
+  const w = Math.max(minWrap(figure), Math.ceil(textW) + 2 * L.padX)
+  const textY = L.padY + figure.h + L.gap
+  const h = L.padY + figure.h + (lines.length > 0 ? L.gap + lines.length * L.line : 0) + L.padY
+  return {
+    size: { w, h },
+    figure: { x: (w - figure.w) / 2, y: L.padY, w: figure.w, h: figure.h },
+    text: lines.length > 0 ? { x: (w - textW) / 2, y: textY, w: textW, h: lines.length * L.line } : null,
+    lines,
+  }
 }

@@ -1,5 +1,6 @@
 // シェイプ（用語集。コードでは art）を作る部品: 絵（Picture）を渡すと、その絵と足元に折り返すキャプションを持つ形と、その追加のダイアログを、渡したプラグインの物として作る。
-// 項目はキャプションと色（代表色の名前か #rrggbb。無ければテーマの絵の色）。大きさは幅だけを利用者が変え、高さは中身から決まる（size.ts）。
+// 項目はキャプションと色（代表色の名前か #rrggbb。無ければテーマの絵の色）と、絵の大きさ（無ければ絵の決まった大きさ）。
+// 置いた w は字の入る最大の幅（無ければ 160px）で、描く大きさは絵と字から決まる（size.ts の figureLayout。枠は字と絵に合わせて狭まる）。
 // ツールボックスではシェイプパネルに並べる。置くときは絵ごとの追加のダイアログでキャプションと色を聞いてから置き、中身は base の 1 つの編集のダイアログで変える。
 // 線は絵とキャプションを合わせた四角のふちにつなぐ。作った形はケイパビリティ @matomezu/base:art を持ち、図面などはこれでシェイプを選ぶ。
 // 色は base のシェイプのテーマキー（ART_TOKENS）を名指して（borrowedTokens）塗る
@@ -13,7 +14,7 @@ import { richText } from "../text/text-fields"
 import { ColorSchema } from "../utils/color"
 import { paintVars } from "./paint"
 import type { Picture } from "./picture"
-import { ART_LOOK, artSize, captionRect, minWidth } from "./size"
+import { ART_LOOK, figureLayout, minWrap } from "./size"
 
 export const ART_FILL = { id: kit.name("art-fill"), fallback: "fill" } as const
 // どのシェイプも共通のテーマキー（base が持つ。シェイプは名指して（borrowedTokens）自分の物と同じに --art-fill などで読む）
@@ -23,9 +24,15 @@ export const ART_TOKENS = [
   { id: kit.name("art-text"), fallback: "text" }, // キャプションと、色の無いスティックマン
 ] as const
 
+// 絵の大きさ（px。縦と横を別に変えられる）
+export const FigureSizeSchema = z
+  .strictObject({ w: z.number().min(ART_LOOK.minFigure), h: z.number().min(ART_LOOK.minFigure) })
+  .describe("The size of the picture (px), its width and height set apart.")
+
 const ArtPropsSchema = z.strictObject({
   caption: richText("Caption under the picture, drawn in bold and wrapped to the width.", "rich").default(""),
   color: ColorSchema.optional(), // 絵の色（代表色の名前か #rrggbb。無ければテーマの絵の色）
+  figure: FigureSizeSchema.optional(), // 絵の大きさ（無ければ絵の決まった大きさ）
 })
 export type ArtProps = z.infer<typeof ArtPropsSchema>
 
@@ -43,6 +50,13 @@ export const ART_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({
   content: a => ({ kind: SHOWN_KINDS.item, id: a.item, page: a.page }),
   edits: a => [a.item],
 })
+
+// 置いたシェイプの絵の大きさ
+export const figureOf = (picture: Picture, props: Pick<ArtProps, "figure">) => props.figure ?? picture.size
+
+// 置いたシェイプの絵と字の配置（wrap は置いた w。無ければ既定の幅）
+export const artLayout = (picture: Picture, props: Partial<Pick<ArtProps, "figure" | "caption">>, wrap?: number) =>
+  figureLayout({ figure: figureOf(picture, props), wrap: wrap ?? ART_LOOK.maxW, caption: props.caption ?? "" })
 
 // シェイプ 1 つの定義と、その追加のダイアログ（置く絵はツールボックスで決まっているので、絵ごとに 1 つ）。
 // owner は作るプラグインの定義の関数の組、name は絵の名前（形の id は shape-<name>、追加のダイアログは <name>-add）、title は owner の文言の短い鍵
@@ -67,16 +81,18 @@ export function defineArt<
     captionProp: "caption",
     toolbox: "panel",
     props: ArtPropsSchema,
-    size: artSize(picture, "", undefined),
-    min: { w: minWidth(picture), h: 2 * ART_LOOK.padY + picture.size.h },
-    sizeOf: s => artSize(picture, s.props.caption, s.w),
+    size: artLayout(picture, {}).size,
+    // 一番小さい大きさは、絵を一番小さくしたとき（絵の大きさを変えると、枠の幅と高さも絵から決まる）
+    min: { w: ART_LOOK.minW, h: 2 * ART_LOOK.padY + ART_LOOK.minFigure },
+    sizeOf: s => artLayout(picture, s.props, s.w).size,
     // キャプションで幅は広げず（折り返す）、行が増えたら縦に広げる（項目を変えたあとの高さは、紙が sizeOf から写す）
-    captionWidth: () => minWidth(picture),
-    captionHeight: s => artSize(picture, s.props.caption, s.w).h,
+    captionWidth: s => minWrap(figureOf(picture, s.props)),
+    captionHeight: s => artLayout(picture, s.props, s.w).size.h,
     stretch: "width",
+    figureOf: s => ({ rect: artLayout(picture, s.props, s.w).figure }),
     // AI に見せる重なりが見る、キャプションの字の在る所
-    partRectsOf: (s, size) => {
-      const rect = captionRect(picture, s.props.caption, size)
+    partRectsOf: s => {
+      const rect = artLayout(picture, s.props, s.w).text
       return rect ? [{ part: "caption", rect }] : []
     },
     dialogs: { add: add.id, edit: ART_EDIT_DIALOG.id },

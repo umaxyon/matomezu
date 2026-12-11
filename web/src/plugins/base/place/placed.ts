@@ -29,6 +29,12 @@ export interface Ports {
   outline?(size: Size): Outline
 }
 
+// 絵と字を分けて持つ形の絵（形の定義の figureOf）
+export interface Figure {
+  rect: Rect // 形の左上から
+  ports?: Ports
+}
+
 // 形のつながる範囲（紙の座標）: つなぎ口で縮めた四角と、辺の真ん中だけにつなぐか
 export interface PortArea extends Rect {
   midpoints?: boolean
@@ -44,6 +50,9 @@ declare module "../../../core/catalog" {
     // 求めた大きさ size を、項目に写した形（sizeOf の逆。大きさが項目から決まる形が、大きさを変えられるようにするとき書く。
     // 取れる中で一番近い大きさになる項目を返す）。書いた形は、押されても縮まない
     resizedTo?(item: D, size: Size): D
+    // 絵と字を分けて持つ形（シェイプ・字を外に出した形）の、絵の四角（形の左上から）と絵のつなぎ口（無ければ絵の四角のふち全体）。
+    // 書いた形は、線の端を絵か枠（形の四角）につなぐ
+    figureOf?(item: D): Figure
     // 子の形を持つ形の、子の領域の左上（形の左上から。キャプションや本文の下など）。無ければ左と上から NEST_PADDING
     childOrigin?(item: D): Point
     // 子の形を持つ形の、子の領域の下に空ける高さ（キャプションや本文を底に置くときなど）。無ければ NEST_PADDING

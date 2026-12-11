@@ -1,19 +1,28 @@
-// シェイプのアイテムのビュー: 作ったプラグインが渡した絵（Picture。picture.ts）を上の真ん中に決まった大きさで描き、足元にキャプションを、形の幅で折り返した行（size.ts）で真ん中に置く。
+// シェイプのアイテムのビュー: 作ったプラグインが渡した絵（Picture。picture.ts）を上の真ん中に絵の大きさ（縦と横を別に伸ばす）で描き、
+// すぐ下にキャプションを、字の入る最大の幅で折り返した行（size.ts の figureLayout）で真ん中に置く。
 // 絵は部品の役割で塗り分ける（ArtView.module.css）。色（color）があれば、絵の色のテーマキーをその色で上書きする（色の無いスティックマンは文字の色）
 import type { CSSProperties } from "react"
+import type { Size } from "../../../core/geom"
 import type { ItemViewProps } from "../../../ui/plugin"
 import { RichText } from "../text/RichText"
 import styles from "./ArtView.module.css"
-import type { ArtProps } from "./art"
+import { type ArtProps, artLayout } from "./art"
 import { paintVars } from "./paint"
 import type { Picture } from "./picture"
-import { captionLines } from "./size"
 
 // 絵の SVG（ビューとアイコンが共に使う）
-function PictureSvg({ picture, className }: { picture: Picture; className?: string }) {
+// size は描く大きさ（無ければ絵の決まった大きさ。縦横の比を保たずに伸ばす）
+function PictureSvg({ picture, className, size }: { picture: Picture; className?: string; size?: Size }) {
   const { w, h } = picture.size
   return (
-    <svg className={className} viewBox={`0 0 ${w} ${h}`} width={w} height={h} aria-hidden="true">
+    <svg
+      className={className}
+      viewBox={`0 0 ${w} ${h}`}
+      width={size?.w ?? w}
+      height={size?.h ?? h}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
       {picture.parts.map(([part, tag, attrs], i) => {
         const Tag = tag
         // biome-ignore lint/suspicious/noArrayIndexKey: 部品は絵の描く順の並びで、並べ替えない
@@ -24,11 +33,12 @@ function PictureSvg({ picture, className }: { picture: Picture; className?: stri
 }
 
 export function artView(picture: Picture) {
+  // 描く大きさ size は枠（字に合わせて狭めた幅）で、その幅で折り返しても字の入る最大の幅で折り返した行と同じになる
   return function ArtView({ props, size }: ItemViewProps<ArtProps>) {
-    const lines = captionLines(props.caption, size.w)
+    const { figure, lines } = artLayout(picture, props, size.w)
     return (
       <div className={styles.art} style={paintVars(props.color) as CSSProperties} data-color={props.color}>
-        <PictureSvg picture={picture} className={styles.picture} />
+        <PictureSvg picture={picture} className={styles.picture} size={figure} />
         {lines.length > 0 && (
           <div className={styles.caption}>
             {lines.map((line, i) => (
