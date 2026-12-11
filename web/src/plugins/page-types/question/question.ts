@@ -78,7 +78,7 @@ export const scrapOf = (page: ItemPage): Scrap | undefined => {
   return parsed.success ? parsed.data : undefined
 }
 
-// ページ page の図を置いたスクラップボックスの id（無ければ undefined。鳥の道具で図に付けるアンカー）
+// ページ page の図を置いたスクラップボックスの id（無ければ undefined。鳥ツールで図に付けるアンカー）
 export const scrapBoxIdOf = (page: ItemPage): string | undefined =>
   (page.items ?? []).find(i => i.item === SCRAP_BOX)?.id
 
@@ -178,7 +178,7 @@ export const QUESTION = kit.definePageType({
     tour: TOUR.describe("The tour the user can take from a button under the question").optional(),
   },
   items: { allowed: [SCRAP_BOX] },
-  // 利用者は鳥の道具で、問いの文の字・選択肢・図に伝言やマークを付けて、問うた AI に相談できる（base のアンサーシートの consults）
+  // 利用者は鳥ツールで、問いの文の字・選択肢・図に伝言やマークを付けて、問うた AI に相談できる（base のアンサーシートの consults）
   annotations: { texts: ["question"] },
   tools: "@matomezu/base:select-bird",
   labelOf: (page, id) => partLabel(page, id), // 選択肢・スニペット・コールアウトの名前（base の labelOf）
