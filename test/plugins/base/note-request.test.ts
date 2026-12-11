@@ -50,7 +50,7 @@ test("依頼アクションを添えてスタンドを開き、選んだ引数�
   expect(command(screen, "@matomezu/base:note-send")).toBe(true)
   expect(notes()[0]?.props).toMatchObject({
     workroom: room,
-    bubble: false,
+    bubble: true,
     request: { action: TICKET_ADD, args: { project, lane } },
   })
   expect(stand() ?? NO_STATE).toBe(NO_STATE)

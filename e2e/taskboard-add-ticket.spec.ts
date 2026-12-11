@@ -1,5 +1,5 @@
 // タスクボードの題の帯のチケット追加: 押すとプロジェクトに付ける伝言のスタンドが、チケットを足す依頼アクションを添えて開き、
-// 選んだレーン・タグだけを添えて付ける。送り先の AI には、依頼アクションを頭に置いた伝言が届く
+// 選んだレーン・タグだけを添えて付け、吹き出しを出す。送り先の AI には、依頼アクションを頭に置いた伝言が届く
 import { expect, joinedAiAuth, test } from "./fixtures"
 import { tellStand } from "./helpers/note"
 import { storedRecords } from "./helpers/stored"
@@ -24,6 +24,9 @@ test("チケット追加から、レーンとタグを選んで依頼アクシ�
   await stand.getByRole("textbox", { name: "伝言" }).fill("ログインの画面を直す")
   await stand.getByRole("button", { name: "伝言", exact: true }).click()
   await expect(stand).toHaveCount(0)
+  // 付けたあとは、ボタンのそばに吹き出しが出る
+  const bubble = page.getByRole("button", { name: "伝言を開く" })
+  await expect(bubble).toContainText("ログインの画面を直す")
   const auth = await joinedAiAuth()
   type Awaited = { brief: string; annotation: { props: { request?: { args: Record<string, unknown> } } } }
   const awaiting = async () =>

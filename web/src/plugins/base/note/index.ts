@@ -627,7 +627,6 @@ export function noteSendOf(
         text: string
         images?: string[]
         removeOnRead: boolean
-        bubble?: boolean
         request?: NoteRequest
       }
     }
@@ -645,8 +644,7 @@ export function noteSendOf(
           anchors: [...anchors],
           text: stand.text,
           removeOnRead: stand.removeOnRead,
-          // 依頼アクションを添えた伝言は、吹き出しを出さない（付けた物の角の印だけ）
-          ...(stand.request ? { request: stand.request, bubble: false } : {}),
+          ...(stand.request ? { request: stand.request } : {}),
         },
         stand.images,
       ),
