@@ -9,7 +9,12 @@ export const ANSWER_SHEET_MESSAGES = defineMessages({
   "Answer a question": { en: "Answer a question", ja: "クエスチョンのページに答える" },
   "Settle an answer sheet": { en: "Settle an answer sheet", ja: "アンサーシートをサブミットか答えずに閉じる" },
   "Withdraw an answer sheet": { en: "Withdraw an answer sheet", ja: "アンサーシートを取り下げる" },
-  "Say the question is fixed": { en: "Say the question is fixed", ja: "問いを直し終わったと告げる" },
+  "Answer about a question": { en: "Answer about a question", ja: "問いへの相談に答える" },
+  "Stop asking about a question": { en: "Stop asking about a question", ja: "問いへの相談をやめる" },
+  "Answer a question's marks before removing them": {
+    en: "Answer a question's marks before removing them",
+    ja: "問いのマークは、答えてから消す",
+  },
   "A question being answered stays as it is": {
     en: "A question being answered stays as it is",
     ja: "答えている途中のクエスチョンは、そのまま置く",

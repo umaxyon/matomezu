@@ -126,7 +126,7 @@ export interface SentFollowStepDef {
 }
 
 // 送り先の AI の応えを待つアノテーションが、待たなくなった事を見る形（読んだ・消えた・送り先を変えた。keepsRecipient にかける物の裏返し）
-interface AwaitingEndedWatch {
+export interface AwaitingEndedWatch {
   awaitingEnded: true
 }
 

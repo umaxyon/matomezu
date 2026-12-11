@@ -1,0 +1,49 @@
+/* 相談の並び: 数が増えたら、この枠の中でスクロールする */
+.thread {
+  margin: 14px 0;
+  line-height: 1.6;
+}
+.label {
+  display: block;
+  margin: 0 0 4px;
+  color: var(--skin-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.list {
+  max-height: 320px;
+  overflow-y: auto;
+}
+/* 相談 1 つ: 利用者の文は右、AI の答えは左 */
+.consult {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.asked,
+.answerText {
+  max-width: 80%;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--skin-accent-subtle);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.asked {
+  align-self: flex-end;
+}
+.answer {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.answerText {
+  background: var(--skin-surface-muted);
+}
+.goOn {
+  display: block;
+  margin-top: 4px;
+  color: var(--skin-accent);
+  font-weight: 600;
+}

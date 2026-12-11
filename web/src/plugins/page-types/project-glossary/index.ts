@@ -3,7 +3,7 @@
 // 字の中の用語に点線を引いて意味を見せる用語の道具
 import { defineBuiltin } from "../../../plugin-api/builtin"
 import { BANNED_SET, GLOSSARY_CLEAR, GLOSSARY_SWITCH, TERM_REMOVE, TERM_SET } from "./actions"
-import { FOLLOW_CONSULT, TERM_ANSWER, TERM_CONSULT_STOP } from "./consult"
+import { FOLLOW_CONSULT, FOLLOW_CONSULT_GONE, TERM_ANSWER, TERM_CONSULT_STOP } from "./consult"
 import { ADOPT_ALL_DIALOG, BANNED_DIALOG, TERM_DIALOG } from "./dialogs"
 import { GLOSSARY_PRESENTATION, PROJECT_GLOSSARY } from "./glossary"
 import { kit } from "./kit"
@@ -42,7 +42,7 @@ export const PROJECT_GLOSSARY_PLUGIN = defineBuiltin(
       TERM_ANSWER,
       TERM_CONSULT_STOP,
     ],
-    followSteps: [FOLLOW_CONSULT],
+    followSteps: [FOLLOW_CONSULT, FOLLOW_CONSULT_GONE],
     subjects: [TERM_PROPOSAL],
     mails: [TERM_PROPOSAL_MAIL],
     screens: [TERM_PROPOSALS_SCREEN],
