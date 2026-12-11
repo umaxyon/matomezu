@@ -28,7 +28,7 @@ import * as plugin from "../web/src/plugins/base"
 import type { MarkdownBlock } from "../web/src/plugins/base/markdown/parse"
 import type { PaperPatch } from "../web/src/plugins/base/pages/PaperControls"
 import type { PageProblem } from "../web/src/plugins/base/pages/page-problems"
-import type { PrintMeasureProps, PrintSheetProps } from "../web/src/plugins/base/print-preview/PrintPreviewView"
+import type { PrintMeasureProps, PrintSheetProps } from "../web/src/plugins/base/print-preview/sheet-props"
 import type { Run } from "../web/src/plugins/base/text/rich"
 import * as pluginUi from "../web/src/plugins/base/ui"
 import { boundActions, windowActionsOf } from "../web/src/store/actions"
@@ -1227,7 +1227,7 @@ const returnsNoneFree: readonly true[] = [
 const COMPONENT_PROPS_FILES = [
   "web/src/ui/plugin.ts",
   "web/src/ui/connector.ts",
-  "web/src/plugins/base/print-preview/PrintPreviewView.tsx",
+  "web/src/plugins/base/print-preview/sheet-props.tsx",
 ]
 test("プラグイン API の関数とフックが返す値と、プラグインのコンポーネントに渡る値は、null・undefined・任意のフィールドにしない", async () => {
   expect(returnsNoneFree.length).toBe(14)
