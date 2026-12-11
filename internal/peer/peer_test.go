@@ -2,12 +2,16 @@ package peer
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -96,6 +100,35 @@ func TestPinnedTakesOnlyKnownHostsAndUnpinnedTakesAny(t *testing.T) {
 	}
 	if code, body, err := get(t, Client(stranger, "", Protocol, 5*time.Second), url+"/unpinned"); err != nil || code != 200 || body != "ok" {
 		t.Fatalf("unpinned: %d %q %v", code, body, err)
+	}
+}
+
+// known が、頼みが切れて false で戻ったら、Pinned はペアリングしていないと答えない（503）。切れていなければ 403 で答える
+func TestPinnedDoesNotAnswerNotPairedWhenTheAskIsGone(t *testing.T) {
+	b := newIdentity(t)
+	cert, err := x509.ParseCertificate(b.Cert.Certificate[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	pinned := Pinned(Protocol, func(_ context.Context, _ string) bool { return false }, func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "ok") })
+	for _, c := range []struct {
+		name string
+		gone bool
+		want int
+	}{{"answered", false, http.StatusForbidden}, {"gone", true, http.StatusServiceUnavailable}} {
+		ctx, cancel := context.WithCancel(t.Context())
+		if c.gone {
+			cancel()
+		}
+		r := httptest.NewRequestWithContext(ctx, "GET", "/pinned", nil)
+		r.TLS = &tls.ConnectionState{PeerCertificates: []*x509.Certificate{cert}}
+		r.Header.Set(ProtocolHeader, strconv.Itoa(Protocol))
+		w := httptest.NewRecorder()
+		pinned(w, r)
+		cancel()
+		if w.Code != c.want {
+			t.Fatalf("%s: %d, want %d", c.name, w.Code, c.want)
+		}
 	}
 }
 
