@@ -12,7 +12,7 @@ import { ownTokenVarName, type TokenDef, tokenVarName } from "../../../core/def/
 import { splitId } from "../../../core/names"
 import { connectorsOf, type ItemPage, walkShapes } from "../../../core/placed"
 import type { Page } from "../../../core/schema/book"
-import { pageSchemeOf, type Shades, shadesIn } from "../../../core/theme"
+import type { Shades } from "../../../core/theme"
 import { scopeTokenIds } from "../../../core/token-scope"
 import { type PageLook, type UsedPages, usedPagesOf } from "../../../core/used-pages"
 import { type Warning, warning } from "../../../core/warnings"
@@ -25,6 +25,7 @@ import {
   tokenDefsOf,
 } from "../book-look/look"
 import { themeFits } from "../book-look/theme-types"
+import { pageSchemeOf, shadesIn } from "../book-look/tokens"
 import { NO_SHAPE_DEF, shapeDefOf } from "../place/placed"
 import { searchableOf } from "../search/search"
 import { parseRich, textColorRef } from "../text/rich"

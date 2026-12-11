@@ -2,11 +2,11 @@
 
 import { type CSSProperties, useMemo } from "react"
 import { NO_PAGE } from "../../../core/stage"
-import { pageSchemeOf } from "../../../core/theme"
 import { useCatalog } from "../../../ui/store-context"
 import { themeVars } from "../../../ui/theme-vars"
 import { useShownPage } from "../../../ui/view-hooks"
 import { pageTokens } from "./look"
+import { pageSchemeOf } from "./tokens"
 
 export function usePageThemeVars(): CSSProperties | undefined {
   const catalog = useCatalog().core

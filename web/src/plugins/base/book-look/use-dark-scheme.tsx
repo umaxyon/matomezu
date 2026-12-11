@@ -1,11 +1,12 @@
-// ブックの中身の明暗: ブックの中身はページの明暗（紙の色で決まり、紙の色が明暗で違えば利用者の OS の明暗。core/theme.ts の pageSchemeOf）で描く
+// ブックの中身の明暗: ブックの中身はページの明暗（紙の色で決まり、紙の色が明暗で違えば利用者の OS の明暗。base の book-look/tokens.ts の pageSchemeOf）で描く
 // （ui/theme-vars.ts の light-dark()）ので、色の見本など、色を 1 つに決めて見せる所も同じ明暗の値を選ぶ
 import { useMemo, useSyncExternalStore } from "react"
 import { NO_PAGE } from "../../../core/stage"
-import { pageSchemeOf, type Shades } from "../../../core/theme"
+import type { Shades } from "../../../core/theme"
 import { useCatalog } from "../../../ui/store-context"
 import { useShownPage } from "../../../ui/view-hooks"
 import { pageTokens } from "./look"
+import { pageSchemeOf } from "./tokens"
 
 const DARK = "(prefers-color-scheme: dark)"
 
