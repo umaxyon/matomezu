@@ -4,7 +4,7 @@ import type { ReactNode } from "react"
 import { z } from "zod"
 import { problemText } from "../../web/src/core/errors"
 import { type Warning, warning, warningText } from "../../web/src/core/warnings"
-import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
+import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { defineWorkspace, STAGE_BASE_SLOTS } from "../../web/src/plugins/base/ui"
 import { BUILTIN_UI, DEFAULT_LAYOUT } from "../../web/src/plugins/ui"
 import { defineCommand } from "../../web/src/store/commands/def"
@@ -376,8 +376,9 @@ test("ページのメニューは、共通の行の head、区切り線、その
     "p:thing": ["t1"],
     "p:button": ["b1"],
   })
-  // 既定の UI マッピングには共通の行が 1 つだけあり、ページのメニューを名乗るのは紙・スライド・ツリー・構成図・画像・HTML・マークダウン
+  // 既定の UI マッピングには共通の行が 1 つだけあり、ページのメニューを名乗るのは紙・スライド・ツリー・構成図・画像・HTML・マークダウン・データセット
   expect([...assembleUi(BUILTIN_UI).pageMenus].sort()).toEqual([
+    "@matomezu/data:dataset-context",
     "@matomezu/dir:dir-context",
     "@matomezu/html:page-context",
     "@matomezu/image:image-context",
@@ -680,4 +681,29 @@ describe("取り込むときの UI マッピングの確かめ", () => {
     )
     expect(screen.getAllByText("ping").length).toBeGreaterThan(0)
   })
+})
+
+// 置き忘れの見張り: ビルトインのウィジェットは、place を書くか、置けるスロットが無いか根か、自分のプラグインのスクリーンのスロットだけか、
+// でなければ既定の UI マッピングのどこかに並ぶ（並ばないと描かれない）
+test("ビルトインのウィジェットは、どれも描かれる所に置かれている", () => {
+  const placed = new Set<string>(Object.values(DEFAULT_LAYOUT.slots).flat())
+  const unplaced = BUILTIN_UI.flatMap(p => {
+    const own: readonly { id: string }[] = "screens" in p && Array.isArray(p.screens) ? p.screens : []
+    const screens = new Set(own.map(s => s.id))
+    return (p.ui.widgets ?? []).filter(w => {
+      const slots: readonly string[] = w.slots ?? []
+      if (w.place || slots.length === 0 || slots.includes("root")) return false
+      if (slots.every(s => screens.has(s))) return false
+      return !placed.has(w.id)
+    })
+  }).map(w => w.id)
+  expect(unplaced).toEqual([])
+})
+
+// place は追加プラグインが置いてほしい所を書く物。ビルトインは既定の UI マッピングに並べる（規約「プラグイン」の「差し替えと UI マッピング」）
+test("ビルトインのウィジェットとコマンドは place を書かない", () => {
+  const widgets = BUILTIN_UI.flatMap(p => (p.ui.widgets ?? []).filter(w => w.place).map(w => w.id))
+  const commands = (BUILTIN as readonly Plugin[]).flatMap(p => (p.commands ?? []).filter(c => c.place).map(c => c.id))
+  // 落ちたら: place を外し、web/src/plugins/ui.ts の既定の UI マッピングに id を並べる
+  expect([...widgets, ...commands]).toEqual([])
 })

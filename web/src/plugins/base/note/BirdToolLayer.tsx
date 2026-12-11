@@ -1,13 +1,13 @@
-// 鳥の道具のレイヤー（ウィジェット bird-tool-layer）: 開いた所（ステージか、道具を使うスクリーン）の道具が鳥の間だけ、その中で押したのを、中の物より先に（capture で）受ける。
+// 鳥ツールのレイヤー（ウィジェット bird-tool-layer）: 開いた所（ステージか、道具を使うスクリーン）の道具が鳥の間だけ、その中で押したのを、中の物より先に（capture で）受ける。
 // 中の物は押されず（選ぶ・動かす・書く・範囲で囲むのどれもしない）、押して離した物か、その外側で一番近い、アンカーの付いた物 1 つのそばに AI に伝えるスタンドを出す。
 // 押したまま少し動かすと（物の上からでもよい）、四角で囲み、全部入ったアンカーの付いた物（入れ子なら一番外の物だけ）に付けるスタンドを出す。
 // 全部入る物が無ければ、四角を丸ごと含む一番内側のアンカーの付いた物に付ける。囲んでいる間は、付ける物に枠を重ねる。
-// 四角で囲んだときは、四角の中の字（box-text.ts）を、伝言の本文の書き始めに引用で入れる（引用のままならマークでも示せる）。
+// 四角で囲んだときは、四角の中の字を、伝言の本文の書き始めに引用で入れる（引用のままならマークでも示せる）。
 // 乗せている物のうちアンカーの付いた物には、枠を重ねる。スタンドのレイヤーの中（スタンド・吹き出し）は受けず、いつもどおり押せる。
 // 字のアンカー（ビューが字を描く要素。useAnchorTextRef）の中では、字を選ばせ（選び始めを止めない）、離したときに選んだ字があれば、そのスパンのそばにスタンドを出す（選んだ印は消す）。
 // 選んだ字が無ければ（押しただけ）、字のアンカーの外と同じく押した物のそばに出す。アンカーの付いた物そのものをキーで押したとき（キーから起きた click）も、その物のそばに出す。
 // アンカーの付いた物の右クリックでは、メニューを出さない（物の無い所はいつもどおり）。ホイールと右ボタンを押すのは受けない（中の物のスクロールと、紙をずらす・右プレスメニューを出すのは、いつもどおり）。何も描かない。
-// ステージの中の iframe の文書で押したのも受ける（utils/iframes.ts。iframe の中の物は別の窓の物なので、instanceof では見分けない）。
+// ステージの中の iframe の文書で押したのも受ける（utils/iframes.tsx。iframe の中の物は別の窓の物なので、instanceof では見分けない）。
 // レコードを名指したアンカーの付いた物なら、伝言はそのレコードに付ける。四角で囲んだ物にレコードを名指した物があれば、それが 1 つのレコードのときだけ、その物に付ける
 // （レコードを名指さない物は除く。2 つ以上のレコードにまたがれば出さない）
 import { useEffect, useRef, useState } from "react"
@@ -16,19 +16,15 @@ import { useT } from "../../../ui/i18n"
 import { useCatalog } from "../../../ui/store-context"
 import type { ScreenAbout } from "../screen-record"
 import {
-  AnchorFrame,
-  anchorAroundBox,
-  anchorOf,
-  anchorsInBox,
   inAnchorText,
-  isAnchored,
-  type ScreenBox,
-  screenRangeIn,
   useAnchorBookOf,
   useAnchorRecordOf,
   useHeldRegions,
   useSpanOfRange,
-} from "../stand/anchors"
+} from "../stand/anchor-context"
+import { anchorAroundBox, anchorOf, anchorsInBox, isAnchored, screenRangeIn } from "../stand/anchor-find"
+import { AnchorFrame } from "../stand/anchors"
+import type { ScreenBox } from "../stand/bird-range"
 import { inStandLayer } from "../stand/layer"
 import { onToolView, pressesControl, TOOL_VIEW, WhileTool } from "../tool-switch/tool-layer"
 import { GhostArea } from "../utils/GhostArea"
@@ -45,12 +41,12 @@ export function BirdToolLayer() {
   )
 }
 
-// 押した要素 target が、鳥の道具の受ける所なら、その物のアンカーの id（アンカーの無い所なら null）。受けない所なら undefined
+// 押した要素 target が、鳥ツールの受ける所なら、その物のアンカーの id（アンカーの無い所なら null）。受けない所なら undefined
 function pressedAnchor(target: EventTarget | null): string | null | undefined {
   const el = elementOf(target)
   if (!el || inStandLayer(el)) return undefined
   const anchor = anchorOf(el)
-  // アンカーの外の操作（ペインの切り替えのツールバーなど）は、鳥の道具は受けず、いつもどおり押せる
+  // アンカーの外の操作（ペインの切り替えのツールバーなど）は、鳥ツールは受けず、いつもどおり押せる
   if (anchor === undefined && pressesControl(el)) return undefined
   return anchor ?? null
 }

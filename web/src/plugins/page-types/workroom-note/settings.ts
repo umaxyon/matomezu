@@ -1,5 +1,6 @@
 // ノートの字数の上限（利用者の設定の項目）: 行を足す・直す・移すとき、書いたあとのノートの字数がこれを超えれば断る（消すことと、超えたノートから移すことは断らない）
 import { z } from "zod"
+import type { UserSettingId } from "../../../plugin-api"
 import { kit } from "./kit"
 import type { NoteKind } from "./note"
 
@@ -41,7 +42,7 @@ export const PROJECT_ADMIN_NOTE_LIMIT = kit.defineSetting({
 })
 
 // 区分ごとの上限の項目
-export const LIMIT_SETTINGS: Readonly<Record<NoteKind, string>> = {
+export const LIMIT_SETTINGS: Readonly<Record<NoteKind, UserSettingId>> = {
   workroom: WORKROOM_NOTE_LIMIT.id,
   operations: OPERATIONS_NOTE_LIMIT.id,
   admin: ADMIN_NOTE_LIMIT.id,

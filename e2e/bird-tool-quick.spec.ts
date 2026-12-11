@@ -5,7 +5,7 @@ import { expect, joinedAiAuth, type Page, test } from "./fixtures"
 import { aiPerform, userPerform } from "./helpers/ai"
 import { chooseRecipient, directTab, noteText, tellStand } from "./helpers/note"
 import { storedRecords } from "./helpers/stored"
-import { boardEntered } from "./helpers/taskboard"
+import { addProject, boardEntered } from "./helpers/taskboard"
 import { picker, pickTool } from "./helpers/tool-picker"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
@@ -24,7 +24,7 @@ async function openOnTicket(page: Page) {
   expect(
     await userPerform(page, "@matomezu/base:admin-set", { workroom: rooms.find(r => r.name === "e2e")!.id }),
   ).toMatchObject({ ok: true })
-  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  await addProject(page)
   const project = (await storedRecords<Project>(page.request, "@matomezu/taskboard:project"))[0]!
   const lane = project.lanes.find(l => l.kind === "lane" && !l.working && l.id !== project.doneLane)!.id
   expect(

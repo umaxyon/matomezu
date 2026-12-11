@@ -9,8 +9,9 @@ import { uiMappingChangesOf } from "../core/settings"
 import type { MappingChanges } from "../core/ui-mapping-changes"
 import type { Warning } from "../core/warnings"
 import type { Actions } from "../store/actions"
+import type { MatomezuInstance } from "../store/instance"
 import type { Catalog } from "../store/plugin"
-import type { MatomezuInstance, MatomezuState } from "../store/state"
+import type { MatomezuState } from "../store/state"
 import { stateWithoutHiddenOf } from "../store/without-hidden"
 import { type AddedPlace, addedPlaces, alwaysShownIds, withMappingChanges, withOpeners } from "./arrangement"
 import {
@@ -131,7 +132,7 @@ export function useControlCenter(): string | typeof NO_CONTROL_CENTER {
   return useMatomezuContext().store.controlCenter
 }
 
-// この窓でアクションを行う者（利用者か、ビジターの窓ならビジター。行えるかの問いに渡す）
+// この窓でアクションを行うアクター（利用者か、ビジターの窓ならビジター。行えるかの問いに渡す）
 export function useActor(): Actor {
   return useMatomezuContext().store.actor
 }

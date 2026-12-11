@@ -44,3 +44,15 @@ func TestAIClientsMatchThePartGroups(t *testing.T) {
 		t.Errorf("names: %q", got)
 	}
 }
+
+// どの AI も、外すコマンドの最初の語が AI のプログラムのコマンド（command はそこから引く）
+func TestAIClientsNameTheirCommand(t *testing.T) {
+	for _, c := range aiClients {
+		if len(c.remove) == 0 || len(c.remove[0]) == 0 || c.command() == "" {
+			t.Fatalf("%s has no command in remove", c.name)
+		}
+		if got, ok := aiClientOfProgram(c.command()); !ok || got.name != c.name {
+			t.Fatalf("aiClientOfProgram(%q) = %s, want %s", c.command(), got.name, c.name)
+		}
+	}
+}

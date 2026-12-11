@@ -17,7 +17,7 @@ import {
 import type { Draft } from "../dataset/draft"
 import { kit } from "../kit"
 import { type AxesDraft, toggleValue } from "./axes-draft"
-import { CARD_DELTAS, CARD_UNIT_MAX, type CardDelta } from "./data"
+import { CARD_DELTAS, CARD_UNIT_MAX, type CardDelta } from "./chart"
 import styles from "./ViewFields.module.css"
 
 const indexValue = (i: number | null) => (i === null ? "" : String(i))

@@ -11,13 +11,16 @@ import type { CoreCatalog } from "../core/core-catalog"
 import { type ActionOn, isInOutermost, isOnPage, type PageTarget } from "../core/def/action"
 import type { ShapeData } from "../core/def/item"
 import type { Where } from "../core/def/permission-scope"
+import { pageIn } from "../core/folders"
 import { holdsContents } from "../core/folders-books"
+import { binderBackgroundIdOf } from "../core/folders-tree"
 import type { Point, Size } from "../core/geom"
 import type { Lang } from "../core/i18n/i18n"
 import { deniedBy, NO_PERMISSION } from "../core/inspect"
 import { openablePage, openablePageMeta } from "../core/library"
-import { type ArgsOf, type NoPage, noPage, type TargetOf } from "../core/perform"
+import type { ArgsOf, TargetOf } from "../core/perform"
 import { openedAnswer, type Permitted } from "../core/perform-permit"
+import { type NoPage, noPage } from "../core/perform-refusals"
 import { permittedIn } from "../core/perform-world"
 import { findShape, type ItemPage, NO_ITEM, type PlacedOf, slideOf } from "../core/placed"
 import type { RecordOn } from "../core/record-annotation"
@@ -35,6 +38,7 @@ import {
   NO_PAPER,
   NO_STAGE,
   NOTHING_OPENED,
+  ORIGIN,
   openedEntry,
   openedPageById,
   type Stage,
@@ -172,6 +176,24 @@ export function useShownPage(): ItemPage | typeof NO_PAGE {
   }, [page, outermost, preview, editing])
 }
 
+// ページ page を入れているバインダのバインダ背景のページ（バインダ背景を持たない・page が NO_PAGE なら NO_PAGE）。
+// その場の編集の下書きは、描く所のステージがバインダ背景を直している間だけ重ねる
+export function useBinderBackgroundPage(page: string): ItemPage | typeof NO_PAGE {
+  const scope = useScope()
+  const background = useMatomezuState(s => {
+    const id = page === NO_PAGE ? undefined : binderBackgroundIdOf(s.folders, page)
+    return (id !== undefined && pageIn(s.pages, id)) || NO_PAGE
+  })
+  const editing = useMatomezuState(s => {
+    const st = scope.page?.from === "stage" ? stageIn(s.window, scope.page.stage) : undefined
+    return st?.edits === "binder-background" ? editingDraftOf(st) : NO_EDITING_DRAFT
+  })
+  return useMemo(
+    () => (background === NO_PAGE || editing === NO_EDITING_DRAFT ? background : pageWithDraft(background, editing)),
+    [background, editing],
+  )
+}
+
 // アクションを行えるか（認可ステップも見る）: 使えれば ok、認可ステップが止めたなら permission にそのステップの id（タイプなどで使えなければ null）。
 // ブックかページが対象のアクションは、向け先のステージで開いているブックの where の所で問う（where を渡さなければ、開いているページ）。
 // 向け先が無い所（ステージの外で見るだけに描くページの中）では、行えない。
@@ -220,13 +242,16 @@ const allowedOf = (answer: string): Allowed =>
         hidden: answer === HIDDEN,
       }
 
-// 行う者 actor がビジターで、アクション action がその窓の中だけで行えるアクション（visitorLocal）でないか
+// アクター actor がビジターで、アクション action がその窓の中だけで行えるアクション（visitorLocal）でないか
 const visitorRefused = (catalog: CoreCatalog, action: string, actor: Actor): boolean =>
   isVisitor(actor) && catalog.actions.get(action)?.visitorLocal !== true
 
+// 行えるかを問うときに、まだ決まらない引数（足す物の名前・書く文など）に入れる値。行えるかがその引数の値に依らないアクションにだけ使う
+export const PROBE_ARG = "-"
+
 // アクション action を引数 args で、行うときと同じ形（ブックかアノテーションが対象なら on のブック、ページが対象なら on のページ）で行えるか（認可ステップも見る。答えは useAllowed と同じ形）。
 // どのブックに問うかは、アクションの許可スコープ（permissionScope）と引数、ブックかページが対象なら on で決まるので、ステージが開いていないブックにも問える。
-// 引数がまだ決まらない所（ドラッグを始める前など）では、useAllowed で問う
+// 引数がまだ決まらない所: 行えるかがその引数の値に依らなければ、その引数を PROBE_ARG にして問う。依るなら（ドラッグを始める前の置き先など）、useAllowed で問う
 export function useAllowedOn<Id extends ActionId>(action: Id, args: ArgsOf<Id>, on?: ActionOn): Allowed {
   const catalog = useCatalog().core
   const controlCenter = useControlCenter()
@@ -313,8 +338,6 @@ export function useHoldsContents(stage: string): boolean {
     return !entry || holdsContents(s, entry.id)
   })
 }
-
-const ORIGIN: Point = { x: 0, y: 0 }
 
 // プレゼンテーションのビューやレイヤーが、貼り付けのコマンド command（Ctrl+V など）で貼ったファイルを受ける（コマンドが、クリップボードの passFiles で、呼ばれたステージのビューに渡す）。
 // 受けるのは、描いている向け先のステージで貼ったときだけ。receive は描くたびに替わってよい（最後に描いた物で受ける）

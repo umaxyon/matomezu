@@ -16,7 +16,7 @@ func (o Options) aiBooks(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	bookNotes, err := o.Hub.AIBookNotes(nil)
+	bookAnnotations, err := o.Hub.AIBookAnnotations(nil)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -35,7 +35,7 @@ func (o Options) aiBooks(w http.ResponseWriter, r *http.Request) {
 			Title string `json:"title"`
 		}
 		_ = json.Unmarshal(b.Body, &body)
-		h := head{ID: b.ID, Title: body.Title, Version: b.Version, Awaits: len(pick(annotations[b.ID], awaiting)) + len(pick(bookNotes[b.ID].Annotations, awaiting))}
+		h := head{ID: b.ID, Title: body.Title, Version: b.Version, Awaits: len(pick(annotations[b.ID], awaiting)) + len(pick(bookAnnotations[b.ID].Annotations, awaiting))}
 		if n, ok := warnings[b.ID]; ok {
 			h.Warning = n.Warning
 		}
@@ -56,13 +56,13 @@ func (o Options) aiBook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// ブックそのもののアノテーション（無ければ空の並び）
-	notes, err := o.bookNotesOf(b.ID)
+	notes, err := o.bookAnnotationsOf(b.ID)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	if r.URL.Query().Get("outline") != "" {
-		writeJSON(w, map[string]any{"id": b.ID, "book": outlineBook(b.Body, o.Hub.PageVersion, o.Hub.Referred, o.Hub.AIPageSizes(b.ID)), "version": b.Version, "annotations": list, "bookAnnotations": notes})
+		writeJSON(w, map[string]any{"id": b.ID, "book": outlineBook(b.Body, o.Hub.PageVersion, o.Hub.Referred, o.Hub.AIPageSizes(b.ID), o.Hub.AIBinderBackground), "version": b.Version, "annotations": list, "bookAnnotations": notes})
 		return
 	}
 	placed, err := o.Hub.AIPlaced(b.Body)

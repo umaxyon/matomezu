@@ -14,19 +14,21 @@ import { sameWorkKey, type WorkKey } from "../../../core/folders"
 import { idInText } from "../../../core/id-in-text"
 import type { RecordReader } from "../../../core/record-source"
 import { readerOf, sourceOf } from "../../../core/record-source"
+import { NO_RECORD, REMOVED } from "../../../core/records"
 import { kit } from "../kit"
 import { recordPlaceKinds, SENT_BODY_MAX } from "../mail/mail"
 import { MAIL, mailAdded, mailNumbered, readsMailSender } from "../mail/subject"
-import { readerIn, workroomWorkIn, workroomWorkReadsOf } from "../participant/activity"
+import { workroomWorkIn, workroomWorkReadsOf } from "../participant/activity"
 import { workClosedIn, workClosedReadsOf } from "../participant/worker-book-follow"
 import { WORK_KEY, WORKROOM, workroomIn } from "../participant/workroom"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
+import { readerIn } from "../utils/record-readers"
 
 declare module "../../../core/catalog" {
   interface SubjectExtras {
     // 作業のレコードの種類（workroomWorkSubjects に書かれた種類）が名乗る、その作業を閉じるアクションの id。
     // 対象はその種類（on.record に作業のレコード）で、引数は {}。クローズリクエストの［閉じて OK］が行う。無ければ、その種類の作業にはクローズリクエストを出せない
-    closeWorkAction?: string
+    closeWorkAction?: ActionId
   }
 }
 
@@ -147,12 +149,12 @@ export const CLOSE_REQUEST_OPEN = kit.defineAction({
     body: z.string().max(SENT_BODY_MAX).optional(),
   }),
   run: (now, args, ctx) => {
-    if (now !== "none") return { declined: "this opens a new close request: leave on out" }
+    if (now !== NO_RECORD) return { declined: "this opens a new close request: leave on out" }
     const roomId = workroomOfActor(ctx.actor)
     if (roomId === NO_WORKROOM)
       return { declined: "you are not in a workroom: only an AI in a workroom asks to close its work" }
     const room = workroomIn(readerIn(ctx), roomId)
-    if (!room) return { declined: `your workroom ${idInText(roomId)} is not there` }
+    if (room === NO_RECORD) return { declined: `your workroom ${idInText(roomId)} is not there` }
     if (!room.work) return { declined: "your workroom has no current work" }
     if (!closeWorkActionOf(ctx.catalog, room.work))
       return { declined: `your current work (a record of ${room.work.subject}) cannot be closed with a close request` }
@@ -192,7 +194,7 @@ export const CLOSE_REQUEST_OPEN = kit.defineAction({
       next,
       others: [
         { subject: MAIL.id, id: mail.next.id, record: mail.next },
-        ...gone.map(r => ({ subject: CLOSE_REQUEST.id, id: r.id, record: "removed" as const })),
+        ...gone.map(r => ({ subject: CLOSE_REQUEST.id, id: r.id, record: REMOVED })),
       ],
       result: { request: id },
     }
@@ -207,7 +209,7 @@ export const CLOSE_REQUEST_WITHDRAW = kit.defineAction({
   target: CLOSE_REQUEST.id,
   args: z.strictObject({}),
   run: (now, _args, ctx) => {
-    if (now === "none") return { declined: "name the close request to withdraw with on.record" }
+    if (now === NO_RECORD) return { declined: "name the close request to withdraw with on.record" }
     if (workroomOfActor(ctx.actor) !== now.workroom) return { declined: "only the AI that asked can withdraw it" }
     if (now.state !== "asking") return { declined: `the close request is already ${now.state}` }
     return { next: { ...now, state: "withdrawn" as const, settledAt: ctx.now }, result: {} }

@@ -82,6 +82,7 @@ type Engine struct {
 	talk          func() string
 	metaRow       func(string) string
 	join          func() string
+	joinArgNames  func() string
 	end           func() string
 	hosts         func() string
 	unattended    func() string
@@ -114,7 +115,7 @@ type Engine struct {
 	activities    func(string) string
 	stall         func(string, string, float64) string
 	mergeNudge    func(string, string, string) string
-	goOnNudge    func(string, string) string
+	goOnNudge     func(string, string) string
 	waitNudges    func(string, string, float64) string
 	workKey       func(string) string
 	live          func(string, string, string, string) string
@@ -124,10 +125,12 @@ type Engine struct {
 	forAIBooks    func(string) string
 	briefs        func(string) string
 	placed        func(string) string
-	aiPage        func(string, string, string) string
-	pageOutline   func(string, string, string) string
-	pageLook      func(string, string, string) string
-	item          func(string, string, string, string) string
+	aiPage        func(string, string, string, string) string
+	aiBinderBg    func(string) string
+	backgroundIDs func(string) string
+	pageOutline   func(string, string, string, string) string
+	pageLook      func(string, string, string, string) string
+	item          func(string, string, string, string, string) string
 	use           goja.Callable
 	disabledFor   goja.Callable
 	builtin       []string // ビルトインプラグインの id
@@ -297,12 +300,15 @@ func New() (*Engine, error) {
 		{"matomezuAiBriefs", &e.briefs},
 		{"matomezuAiPlaced", &e.placed},
 		{"matomezuAiPage", &e.aiPage},
+		{"matomezuAiBinderBackground", &e.aiBinderBg},
+		{"matomezuAiBackgroundIds", &e.backgroundIDs},
 		{"matomezuAiPageOutline", &e.pageOutline},
 		{"matomezuAiPageLook", &e.pageLook},
 		{"matomezuAiItem", &e.item},
 		{"matomezuTalkActions", &e.talk},
 		{"matomezuPageMetaRow", &e.metaRow},
 		{"matomezuJoinActions", &e.join},
+		{"matomezuJoinArgNames", &e.joinArgNames},
 		{"matomezuEndActions", &e.end},
 		{"matomezuHostActions", &e.hosts},
 		{"matomezuUnattendedReceivers", &e.unattended},
@@ -540,6 +546,8 @@ func (e *Engine) Enabled() []string {
 
 // DisabledFor は、設定 settings（JSON）のとき、追加プラグイン of（nil なら今足している物）のうち利用者が無効にした物の id
 func (e *Engine) DisabledFor(settings json.RawMessage, of []string) (ids []string, err error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
 	args := []goja.Value{e.vm.ToValue(string(settings))}
 	if of != nil {
 		b, err := json.Marshal(of)
@@ -548,8 +556,6 @@ func (e *Engine) DisabledFor(settings json.RawMessage, of []string) (ids []strin
 		}
 		args = append(args, e.vm.ToValue(string(b)))
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
 	res, err := e.disabledFor(goja.Undefined(), args...)
 	if err != nil {
 		return nil, err

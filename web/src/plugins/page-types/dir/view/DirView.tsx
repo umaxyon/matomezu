@@ -13,7 +13,7 @@
 // ↑・↓ で選び、Enter か押して、その種類を中の末尾に足して名前を書き始める（コマンド folder-add・file-add）。Escape か枠の外へ焦点が移ると、やめる。
 // 鉛筆の間は、根でない行を押して動かすとドラッグになり、落とした所で中身ごと付け替える（落とす先は drag.ts が決める。行の写しがポインタに付き、元の行と中身は薄く、
 // 中へ入るフォルダの行には点線の枠、行の間に入る所には線を出す）。ポインタが端に近ければ紙をずらす。付け替えが紙に入らず断られたら、トーストで知らせる
-import { type MouseEvent, memo, type PointerEvent, type RefObject, useMemo, useRef } from "react"
+import { memo, type RefObject, useMemo, useRef } from "react"
 import { NO_AREA, NO_PAGE, NO_PAPER, NO_STAGE, paperOf, type StageView } from "../../../../plugin-api"
 import {
   useActions,
@@ -29,7 +29,6 @@ import {
 } from "../../../../plugin-api/ui"
 import { growOf, NO_DRAFT, NO_GROW, pageContext } from "../../../base"
 import {
-  FolderIcon,
   NO_WRITING,
   NOT_COMPOSING,
   NOT_PRESSED,
@@ -38,10 +37,7 @@ import {
   RichInput,
   type RichInputHandle,
   RichText,
-  type SearchLit,
   Stand,
-  Tip,
-  useAnchorRef,
   useInPlaceInput,
   usePaperDrag,
   useSearchLit,
@@ -62,12 +58,12 @@ import {
   writingNote,
 } from "../in-place"
 import { kit } from "../kit"
-import { editorWidth, ICON, type LaidRow, laidArea, laidPage, nameLeft } from "../layout"
+import { editorWidth, laidArea, laidPage, nameLeft } from "../layout"
 import { dirRootOf } from "../node"
-import { NodeIcon } from "../node-icon"
-import { FileIcon } from "../node-icons"
 import { PENCIL_TOOL } from "../tools"
+import { Row, RowFace } from "./DirRow"
 import styles from "./DirView.module.css"
+import { KindPicker, PLUS_GAP, Pluses } from "./RowAdd"
 
 export function DirView() {
   const stage = useStage()
@@ -98,6 +94,8 @@ function Content({ stage, area }: { stage: StageView; area: RefObject<HTMLDivEle
   )
 }
 
+// 入力Formの左を、名前の左から内へ寄せる長さ（入力Formの余白と枠の分。字が動かないように）
+const EDITOR_INSET = 6
 // 開いたページの行と罫線（根の無いページは何も描かない）。受け取るものが変わらなければ描き直さない（紙をずらしただけでは描き直さない）
 const Rows = memo(function Rows({
   stage,
@@ -332,187 +330,3 @@ const Rows = memo(function Rows({
     </>
   )
 })
-
-// 選んでいる行の右の＋（フォルダとファイル。押すとコマンド folder-add・file-add）
-function Pluses({
-  at,
-  addFolder,
-  addFile,
-}: {
-  at: LaidRow
-  addFolder: ReturnType<typeof useCommand<typeof FOLDER_ADD.id>>
-  addFile: ReturnType<typeof useCommand<typeof FILE_ADD.id>>
-}) {
-  const t = useMessages(kit)
-  return (
-    <div className={styles.pluses} style={{ left: at.x + at.w + PLUS_GAP, top: at.y + at.h / 2 }}>
-      {[
-        { command: addFolder, id: FOLDER_ADD.id, kind: "folder", label: "Add folder", icon: FOLDER_ICON },
-        { command: addFile, id: FILE_ADD.id, kind: "file", label: "Add file", icon: FILE_ICON },
-      ].map(p =>
-        p.command.shown ? (
-          <Tip key={p.label} text={t(p.label as "Add folder" | "Add file")} command={p.id}>
-            <button
-              type="button"
-              className={styles.plus}
-              data-kind={p.kind}
-              aria-label={t(p.label as "Add folder" | "Add file")}
-              disabled={!p.command.enabled}
-              onPointerDown={e => e.stopPropagation()}
-              onClick={() => p.command.run()}
-            >
-              <span className={styles.plusIcon}>{p.icon}</span>
-              <svg className={styles.plusMark} viewBox="0 0 10 10" aria-hidden="true">
-                <path d="M5 1V9M1 5H9" />
-              </svg>
-            </button>
-          </Tip>
-        ) : null,
-      )}
-    </div>
-  )
-}
-
-// 中に足す種類を選ぶ枠: フォルダとファイルを縦に並べ、初めはフォルダに焦点を置く。↑・↓ で焦点を動かし、押すと（焦点のあるボタンの Enter・Space も）onPick、Escape か枠の外へ焦点が移ると onCancel
-function KindPicker({
-  at,
-  onPick,
-  onCancel,
-}: {
-  at: { x: number; y: number }
-  onPick: (kind: "folder" | "file") => void
-  onCancel: () => void
-}) {
-  const t = useMessages(kit)
-  const ref = useRef<HTMLDivElement>(null)
-  const buttons = () => [...(ref.current?.querySelectorAll("button") ?? [])]
-  return (
-    <div
-      ref={ref}
-      className={styles.picker}
-      role="menu"
-      aria-label={t("Add inside")}
-      style={{ left: at.x, top: at.y }}
-      onPointerDown={e => e.stopPropagation()}
-      onBlur={e => {
-        if (!ref.current?.contains(e.relatedTarget as Node | null)) onCancel()
-      }}
-      onKeyDown={e => {
-        if (e.nativeEvent.isComposing) return
-        const all = buttons()
-        const i = all.indexOf(document.activeElement as HTMLButtonElement)
-        if (e.key === "ArrowDown" || e.key === "ArrowUp")
-          all[(i + (e.key === "ArrowDown" ? 1 : all.length - 1)) % all.length]?.focus()
-        else if (e.key === "Escape") onCancel()
-        else return
-        e.preventDefault()
-        e.stopPropagation()
-      }}
-    >
-      {(["folder", "file"] as const).map((kind, i) => (
-        <button
-          key={kind}
-          type="button"
-          role="menuitem"
-          className={styles.pick}
-          data-kind={kind}
-          aria-label={t(kind === "folder" ? "Folder" : "File")}
-          title={t(kind === "folder" ? "Folder" : "File")}
-          // biome-ignore lint/a11y/noAutofocus: Tab で開いたら、すぐに ↑・↓ で選べる
-          autoFocus={i === 0}
-          onClick={() => onPick(kind)}
-        >
-          {kind === "folder" ? FOLDER_ICON : FILE_ICON}
-        </button>
-      ))}
-    </div>
-  )
-}
-
-// 入力Formの左を、名前の左から内へ寄せる長さ（入力Formの余白と枠の分。字が動かないように）
-const EDITOR_INSET = 6
-// 選んでいる行の右と＋の間
-const PLUS_GAP = 2
-
-function Row({
-  row: r,
-  toggle,
-  selected,
-  dragged,
-  dropInto,
-  found,
-  onPointerDown,
-  onDoubleClick,
-  onContextMenu,
-}: {
-  row: LaidRow
-  toggle: { enabled: boolean; run: (args: { folder: string }) => void }
-  selected: boolean
-  dragged: boolean
-  dropInto: boolean
-  found: SearchLit // 検索の当たりの光り方
-  onPointerDown: (e: PointerEvent<HTMLDivElement>) => void
-  onDoubleClick: () => void
-  onContextMenu: (e: MouseEvent<HTMLDivElement>) => void
-}) {
-  const t = useMessages(kit)
-  const anchor = useAnchorRef() // 行にアンカーを付ける（そばにスタンドを立てられる）
-  return (
-    <>
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: 行はポインタで選び・書き始め、キーの操作はコマンドが受ける */}
-      <div
-        ref={anchor(r.id)}
-        className={styles.row}
-        data-node={r.id}
-        data-kind={r.kind}
-        data-selected={selected}
-        data-dragging={dragged}
-        data-drop={dropInto}
-        data-search={found}
-        style={{ left: r.x, top: r.y, width: r.w, height: r.h }}
-        onPointerDown={onPointerDown}
-        onDoubleClick={onDoubleClick}
-        onContextMenu={onContextMenu}
-      >
-        <RowFace row={r} />
-      </div>
-      {r.toggle && r.hasKids && (
-        <button
-          type="button"
-          className={styles.toggle}
-          data-toggle={r.id}
-          aria-label={t(r.closed ? "Open" : "Close")}
-          aria-expanded={!r.closed}
-          disabled={!toggle.enabled}
-          tabIndex={-1} // 押しても焦点を取らない（矢印のキーは行を選ぶ・開け閉めするコマンドが受ける）
-          style={{ left: r.toggle.x, top: r.toggle.y }}
-          onMouseDown={e => e.preventDefault()} // 押しても焦点を取らない
-          onPointerDown={e => e.stopPropagation()}
-          onClick={() => toggle.run({ folder: r.id })}
-        >
-          <svg viewBox="0 0 10 10" aria-hidden="true">
-            <path d={r.closed ? "M3 1.5L7 5L3 8.5" : "M1.5 3L5 7L8.5 3"} />
-          </svg>
-        </button>
-      )}
-    </>
-  )
-}
-
-// 行の中身: アイコンと、その右の名前
-export function RowFace({ row: r }: { row: LaidRow }) {
-  return (
-    <>
-      <span className={styles.icon} style={{ width: ICON, height: ICON }} data-icon={r.icon}>
-        <NodeIcon kind={r.kind} {...(r.icon ? { icon: r.icon } : {})} open={!r.closed && r.hasKids} size={ICON} />
-      </span>
-      <span className={styles.name} style={{ left: nameLeft(0) }}>
-        <RichText line={r.line} />
-      </span>
-    </>
-  )
-}
-
-// 足す種類を選ぶボタンの絵（フォルダとファイルの既定の絵）
-const FOLDER_ICON = <FolderIcon size={ICON} />
-const FILE_ICON = <FileIcon size={ICON} />

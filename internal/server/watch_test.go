@@ -49,7 +49,7 @@ func wakes(hub *Hub, l *wakeLine) []string {
 			return out
 		}
 		out = append(out, it.Text)
-		hub.AckWake(l.id, it.ID, WakeDelivered, time.Now())
+		hub.AckWake(l.id, it.ID, aiwire.WakeDelivered, time.Now())
 	}
 }
 
@@ -207,7 +207,7 @@ func TestWakeNeedsTheSameHostSessionWhenBothAreKnown(t *testing.T) {
 	if len(wakes(hub, reused)) != 0 {
 		t.Fatal("a line of another session got the wake")
 	}
-	// 合う通り道が 2 本あっても、先に取った方が行列から外すので、届くのは 1 度だけ
+	// 合う通り道が 2 本あっても、先に取った方がキューから外すので、届くのは 1 度だけ
 	if n := len(wakes(hub, same)) + len(wakes(hub, unknown)); n != 1 {
 		t.Fatalf("wakes = %d, want 1", n)
 	}

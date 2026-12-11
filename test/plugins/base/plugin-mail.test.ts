@@ -105,7 +105,7 @@ function allowing(catalog: CoreCatalog): CoreCatalog {
 let sendBase: { catalog: CoreCatalog; state: ReturnType<ReturnType<typeof newStore>["state"]["getState"]> } | undefined
 const sendBaseOf = () => (sendBase ??= { catalog: allowing(catalogWith({})), state: newStore().state.getState() })
 
-// 郵便 mails の在る世界で SEND を行う
+// 郵便 mails の在る状態で SEND を行う
 function send(args: object, mails: readonly Mail[] = [], actor: Actor = AI, action = SEND.id, records: Records = {}) {
   const { catalog, state: s } = sendBaseOf()
   const world: World = {
@@ -213,7 +213,7 @@ test("書庫が対象のアクションも、ほかの種類の郵便は断る�
   expect(send({ send: mailOf(NEWS.id) }, [], IN_R1, BLIND_SEND.id, JOINED)).toMatchObject(REFUSED)
 })
 
-test("足す郵便の送り手が行った者と合わない・今ある郵便より前に届く・あとから送り手か順番を変えるなら断る", () => {
+test("足す郵便の送り手がアクターと合わない・今ある郵便より前に届く・あとから送り手か順番を変えるなら断る", () => {
   const add = (over: Partial<Mail>, actor: Actor) =>
     send({ others: [change("n1", stored("n1", NEWS.id, 2, over))] }, [stored("m1", LETTER, 1)], actor, SEND.id, JOINED)
   expect(add({ sender: mark }, IN_R1).ok).toBe(true)

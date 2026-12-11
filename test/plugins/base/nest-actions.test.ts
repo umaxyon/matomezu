@@ -15,10 +15,9 @@ import { routeInputOf } from "../../../web/src/plugins/items/line/drawn"
 import { nearestMove } from "../../../web/src/plugins/paper/placing/items"
 import { placeTarget, placingShape } from "../../../web/src/plugins/paper/placing/place-target"
 import { dropTarget, nearestReparent } from "../../../web/src/plugins/paper/placing/reparent"
-import { blocksOf } from "../../boxes"
-import { CORE_CATALOG, newStore, pageOf, shapeOf } from "../../support"
+import { blocksOf, NEST_BOX } from "../../boxes"
+import { CORE_CATALOG, newStore, pageOf, shapeOf, sizedStore } from "../../support"
 
-const NEST = "@matomezu/box:shape-nest-box"
 const LIST = "@matomezu/list:shape-list"
 
 const page = (store: ReturnType<typeof newStore>) =>
@@ -26,20 +25,20 @@ const page = (store: ReturnType<typeof newStore>) =>
 const run = (store: ReturnType<typeof newStore>, action: string, args: object) =>
   store.actions.perform(action as never, args as never, { page: "p1" } as never)
 const place = (store: ReturnType<typeof newStore>, args: object) => {
-  const done = run(store, "@matomezu/paper:item-place", { item: NEST, w: 200, h: 100, ...args })
+  const done = run(store, "@matomezu/paper:item-place", { item: NEST_BOX, w: 200, h: 100, ...args })
   return done.ok ? (done.result as { item: string }).item : null
 }
 const at = (store: ReturnType<typeof newStore>, id: string) => shapeOf(page(store), id)
 const ids = (store: ReturnType<typeof newStore>) => walkShapes(page(store)).map(s => [s.shape.id, s.parent])
 
 // 何も書いていない内包ボックスの子の領域の左上（親の左上から。上も左と同じ NEST_PADDING）
-const O = childOrigin(CORE_CATALOG, { id: "x", x: 0, y: 0, item: NEST, props: {} } as never)
+const O = childOrigin(CORE_CATALOG, { id: "x", x: 0, y: 0, item: NEST_BOX, props: {} } as never)
 // 1 行のブロックだけある内包ボックスの子の領域の左上（親の左上から。その 1 行の下）
 const CAPTIONED = childOrigin(CORE_CATALOG, {
   id: "x",
   x: 0,
   y: 0,
-  item: NEST,
+  item: NEST_BOX,
   props: {},
   blocks: blocksOf("x", "社内"),
 } as never)
@@ -251,8 +250,7 @@ test("ドラッグで落とす先は、点の下で一番内側の子を持て�
 })
 
 test("付け替えのコマンドは、動いた所で別の親へ入れ、同じ親ならその中で動かすだけ", () => {
-  const store = newStore()
-  store.actions.resizeStage("s1", { w: 1400, h: 1000 })
+  const store = sizedStore()
   const a = place(store, { at: { x: 0, y: 0 }, w: 400, h: 300 })!
   const b = place(store, { at: { x: 500, y: 100 }, w: 80, h: 40 })!
   const zoom = screenOf(store.state.getState().window).stages[0]!.zoom
@@ -385,7 +383,7 @@ test("置く先: 点の下に形が無ければページのその所、子を持
   const l = place(store, { item: LIST, at: { x: 0, y: 0 }, parent: a, w: 160, h: 100 })!
   const top = place(store, { item: LIST, at: { x: 700, y: 100 }, w: 160, h: 100 })!
   const size = { w: 120, h: 60 }
-  const shape = { ...placingShape(CORE_CATALOG, NEST)!, ...size }
+  const shape = { ...placingShape(CORE_CATALOG, NEST_BOX)!, ...size }
   const target = (pointer: { x: number; y: number }) =>
     placeTarget(CORE_CATALOG, page(store), pointer, { x: pointer.x - 16, y: pointer.y - 12 }, shape)
   expect(target({ x: 40, y: 40 })).toEqual({
@@ -438,9 +436,9 @@ test("空きの格子: 子の領域では必ず見つかり（行が下へ増え
 test("座標を渡さずに置くと、親（無ければページ）の中の空きに置き、置いた所を返す", () => {
   const store = newStore()
   const a = place(store, { at: { x: 0, y: 0 }, w: 400, h: 300 })!
-  const first = run(store, "@matomezu/paper:item-place", { item: NEST, w: 100, h: 60 })
+  const first = run(store, "@matomezu/paper:item-place", { item: NEST_BOX, w: 100, h: 60 })
   expect(first).toMatchObject({ ok: true, result: { at: { x: 400 + 8, y: 0 } } })
-  const child = run(store, "@matomezu/paper:item-place", { item: NEST, parent: a, w: 100, h: 60 })
+  const child = run(store, "@matomezu/paper:item-place", { item: NEST_BOX, parent: a, w: 100, h: 60 })
   expect(child).toMatchObject({ ok: true, result: { at: O } })
   expect(at(store, (child as { result: { item: string } }).result.item)?.parent).toBe(a)
 })
@@ -453,7 +451,7 @@ test("押し方を渡さずに、ほかの形を動かす所へ置く・動か�
   const was = JSON.stringify(page(store))
   const detail = (done: object) => (done as { detail?: string }).detail ?? ""
   // 置く: 内包ボックス a にかかる。a は子を持てるので、中へ入れる parent を添える
-  const placed = run(store, "@matomezu/paper:item-place", { item: NEST, at: { x: 380, y: 0 }, w: 100, h: 60 })
+  const placed = run(store, "@matomezu/paper:item-place", { item: NEST_BOX, at: { x: 380, y: 0 }, w: 100, h: 60 })
   expect(placed).toMatchObject({ ok: false, reason: "refused" })
   expect(detail(placed)).toStartWith(`it would move ${a}`)
   expect(detail(placed)).toContain(`pass parent "${a}" to put it inside`)
@@ -482,7 +480,7 @@ test("押し方を渡さずに親の中へ置くと、親が育ってページ�
   place(store, { at: { x: 0, y: 0 }, parent: a, w: 100, h: 60 })
   const d = place(store, { at: { x: 208, y: 0 }, w: 100, h: 60 })!
   const refused = run(store, "@matomezu/paper:item-place", {
-    item: NEST,
+    item: NEST_BOX,
     parent: a,
     at: { x: O.x + 108, y: O.y },
     w: 100,
@@ -492,7 +490,7 @@ test("押し方を渡さずに親の中へ置くと、親が育ってページ�
   expect(detail).toStartWith(`it would move ${d}`)
   const below = { x: O.x, y: O.y + 68 }
   expect(detail).toContain(`a free spot there: at ${JSON.stringify(below)}`)
-  const free = run(store, "@matomezu/paper:item-place", { item: NEST, parent: a, w: 100, h: 60 })
+  const free = run(store, "@matomezu/paper:item-place", { item: NEST_BOX, parent: a, w: 100, h: 60 })
   expect(free).toMatchObject({ ok: true, result: { at: below } })
   expect(at(store, d)!.at).toEqual({ x: 208, y: 0 })
 })
@@ -511,7 +509,7 @@ test("座標を渡さずに置くとき、紙に空きが無ければ断る", ()
   const store = newStore()
   place(store, { at: { x: 500, y: 300 }, w: 100, h: 60 })
   const paper = roomOf(CORE_CATALOG, page(store))!
-  const done = run(store, "@matomezu/paper:item-place", { item: NEST, w: paper.w, h: paper.h })
+  const done = run(store, "@matomezu/paper:item-place", { item: NEST_BOX, w: paper.w, h: paper.h })
   expect((done as { detail?: string }).detail).toStartWith("there is no free spot for it")
   // 画面が知らせ方を変えられるよう、断りの種類も添える
   expect(done).toMatchObject({ ok: false, reason: "refused", kind: "@matomezu/paper:no-free-spot" })
@@ -521,7 +519,7 @@ test("置く先の置けるか: 内包ボックスの中でも、置くと箱が
   const store = newStore()
   // 紙（高さ 794）の下の近くの内包ボックス（下の端は 750）
   const a = place(store, { at: { x: 0, y: 600 }, w: 400, h: 150 })!
-  const shape = { ...placingShape(CORE_CATALOG, NEST)!, w: 120, h: 60 }
+  const shape = { ...placingShape(CORE_CATALOG, NEST_BOX)!, w: 120, h: 60 }
   const target = (pointer: { x: number; y: number }) =>
     placeTarget(CORE_CATALOG, page(store), pointer, { x: pointer.x - 16, y: pointer.y - 12 }, shape)
   expect(target({ x: 40, y: 660 })).toMatchObject({ parent: a, fits: true })

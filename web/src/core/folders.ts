@@ -1,4 +1,4 @@
-// ページとフォルダの表: 世界と保存の単位。ページは 1 枚ずつ、フォルダは 1 つずつ持ち、フォルダが中身（エントリ）の id を順に持つ（ページは、自分の入っているフォルダを持たない）。
+// ページとフォルダの表: 状態と保存の単位。ページは 1 枚ずつ、フォルダは 1 つずつ持ち、フォルダが中身（エントリ）の id を順に持つ（ページは、自分の入っているフォルダを持たない）。
 // フォルダは、書庫ホーム（folderRole が "home"）か、ゴミ箱（"trash"）か、読めない物のフォルダ（"unreadable"）か、バックヤード（"backyard"）か、フォルダ（"folder"）か、
 // ブック（"book"。エントリはページとバインダと参照エントリ）か、バインダ（"binder"。1 つのタイプのページだけ）。
 // 書庫ホーム・ゴミ箱・読めない物のフォルダ・バックヤードは書庫の一番上のフォルダで、どのフォルダにも入らない。そのほかのページとフォルダは、ちょうど 1 つのフォルダに入る。
@@ -51,6 +51,15 @@ export const libraryReferencesOf = (folder: {
   folder.lineup.some(r => r.kind === "reference")
     ? folder.lineup.flatMap(r => (r.kind === "reference" ? [] : [r]))
     : (folder.lineup as readonly AnyEntryRef[])
+// フォルダ f が持つ物の参照: 並びと、バインダならバインダ背景のページ（並びの外。行がどのフォルダに入るかは、どこでもこれで数える）
+export const containedRefsOf = (f: Folder): readonly Folder["lineup"][number][] =>
+  f.folderRole === "binder" && f.background ? [...f.lineup, f.background] : f.lineup
+// 置き場所から読んだままのフォルダの行 row が持つ物（containedRefsOf の、形を確かめる前の写し）: 並び（並びでなければ空）と、在ればバインダ背景
+export const rawContainedOf = (row: unknown): readonly unknown[] => {
+  const r = row as { lineup?: unknown; background?: unknown } | null | undefined
+  const lineup = Array.isArray(r?.lineup) ? (r.lineup as unknown[]) : []
+  return r?.background === undefined ? lineup : [...lineup, r.background]
+}
 // バインダ: 名前と、入れるページのタイプと、ページの id の並びと、ステージエントリが持つ設定の項目
 export interface BinderFolder {
   folderRole: "binder"
@@ -58,6 +67,7 @@ export interface BinderFolder {
   title: string
   pageType: string
   lineup: readonly PageRef[]
+  background?: PageRef // バインダ背景のページ（並びの外。core/schema/book.ts の BinderEntry）
   settings?: OutermostSettings
 }
 // 書庫ホーム: 書庫の一番上のフォルダ。名前は持たない
@@ -258,6 +268,7 @@ const BinderFolderSchema = z.strictObject({
   title: z.string().min(1),
   pageType: z.string().min(1),
   lineup: z.array(z.strictObject({ kind: z.literal("page"), id: z.string().min(1) })),
+  background: z.strictObject({ kind: z.literal("page"), id: z.string().min(1) }).optional(),
   settings: z.record(z.string(), z.unknown()).optional(),
 })
 
@@ -269,7 +280,7 @@ export function binderFolderOf(row: unknown): BinderFolder | undefined {
   return parsed.success ? (parsed.data as BinderFolder) : undefined
 }
 
-// ブック books だけを直下に持つ書庫ホーム（ブックの並びから世界を作るときの、置き場所）
+// ブック books だけを直下に持つ書庫ホーム（ブックの並びから状態を作るときの、置き場所）
 export const homeOver = (books: readonly { id: string }[]): HomeFolder => ({
   folderRole: "home",
   id: HOME_ID,

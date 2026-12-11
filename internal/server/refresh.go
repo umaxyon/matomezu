@@ -15,7 +15,7 @@ func (h *Hub) refreshRefused(req *engine.RefreshRequest, participant string) *Pe
 	if req == nil || h.participantNotes[participant].Refreshable {
 		return nil
 	}
-	return &Performed{OK: false, Reason: "refused", Detail: "your AI program has not told matomezu that it can have its conversation cleared, so nothing was written. Your conversation is not cleared: tell the user, and go on with the rest of what you were asked without waiting for it to be cleared."}
+	return &Performed{OK: false, Reason: reasonRefused, Detail: "your AI program has not told matomezu that it can have its conversation cleared, so nothing was written. Your conversation is not cleared: tell the user, and go on with the rest of what you were asked without waiting for it to be cleared."}
 }
 
 // keepRefresh は、受けたリフレッシュリクエスト req を参加者 participant に覚える（前の頼みは置き換える。h.mu を持って呼ぶ）。
@@ -190,7 +190,7 @@ func (h *Hub) handoffAheadHeld(id string) (engine.Handoff, bool) {
 	return due, ok
 }
 
-// handoffGone は、行列の会話を空にする頼み it が、もう要らないか（空にする頼みを受けた・前の作業が替わった・無くなった。h.mu を持って呼ぶ）。
+// handoffGone は、キューの会話を空にする頼み it が、もう要らないか（空にする頼みを受けた・前の作業が替わった・無くなった。h.mu を持って呼ぶ）。
 // 要らない頼みを渡すと、空にしたあとの会話がもう一度空にしてしまう
 func (h *Hub) handoffGone(it wakeItem) bool {
 	due, ok := h.handoffAheadHeld(it.participant)
@@ -199,7 +199,7 @@ func (h *Hub) handoffGone(it wakeItem) bool {
 
 // askHandoffAheadHeld は、このバルクで常駐メッセージを受けた参加者に、前の作業の事とノートを書いて会話を空にする頼みを先に渡す（同じ前の作業には 1 度。h.mu を持って呼ぶ）。
 // ターンの終わりのフックが止めて頼む（AI のプログラムが黄色の差し止めを出す）前に、作業が替わった常駐メッセージのすぐ後ろで頼む。
-// 行った参加者 self（常駐メッセージは結果の notice で受ける）には notice に足して返し、ほかの参加者には行列に積む
+// 行った参加者 self（常駐メッセージは結果の notice で受ける）には notice に足して返し、ほかの参加者にはキューに積む
 func (h *Hub) askHandoffAheadHeld(envelopes []hostEnvelope, messages []engine.HostMessage, actor *engine.Actor, self, notice string) string {
 	ask := func(id string) (string, bool) {
 		due, ok := h.handoffAheadHeld(id)

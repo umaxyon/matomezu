@@ -4,8 +4,9 @@
 import { z } from "zod"
 import { NO_WORKROOM, workroomOfActor } from "../../../core/actor"
 import { CREATES_NOTHING } from "../../../core/def/permission-scope"
+import { NO_RECORD } from "../../../core/records"
 import { kit } from "../kit"
-import { readerIn } from "./activity"
+import { readerIn } from "../utils/record-readers"
 import { WORKROOM, workroomIn } from "./workroom"
 
 export const WAIT_ALLOW = kit.defineAction({
@@ -23,7 +24,7 @@ export const WAIT_ALLOW = kit.defineAction({
     if (room === NO_WORKROOM)
       return { declined: "you are not in a workroom: only an AI in a workroom waits with leave" }
     const record = workroomIn(readerIn(ctx), room)
-    if (!record?.work) return { declined: "your workroom has no current work" }
+    if (record === NO_RECORD || !record.work) return { declined: "your workroom has no current work" }
     return {
       next: library,
       result: {},

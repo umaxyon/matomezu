@@ -16,5 +16,5 @@ export const NOTE_AI_DRAWN: AiDrawnDef = {
   aiDescription:
     "The lines of the note, newest first: {characters, lines: [{id, daysAgo, text}]}: characters, its characters (counted toward its limit); daysAgo, days since the line was written or changed. With item, a line's id gives that line.",
   readsOf: () => [NOTE_LINE.id],
-  drawnOf: (_catalog, _entry, read, page) => aiDrawnOfLines(linesOfPage(read, page.id), new Date()),
+  drawnOf: (_catalog, _entry, read, page, now) => aiDrawnOfLines(linesOfPage(read, page.id), now),
 }

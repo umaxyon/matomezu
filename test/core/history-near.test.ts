@@ -2,9 +2,8 @@
 import { expect, test } from "bun:test"
 import { HOME_ID } from "../../web/src/core/folders"
 import { foldersNear } from "../../web/src/core/history"
-import { newStore, sequence } from "../support"
+import { newStore, sequence, settled } from "../support"
 
-const settled = () => Promise.resolve()
 const RENAME = "@matomezu/base:entry-rename"
 
 test("近くのフォルダ: 並びの変わったフォルダはそのフォルダ、名前の変わった物・足した物は入れ物のフォルダ（中身の変化は、入れ物の上のフォルダでは見えない）", async () => {

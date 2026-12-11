@@ -7,6 +7,7 @@ export type { Anchor, Anchors, Annotation, PageAnnotations } from "../core/annot
 export { anchorsOf, isIdAnchor, NO_ANCHORS, SHOWN_KINDS } from "../core/annotation"
 export { NO_ASSET_URL } from "../core/assets"
 export {
+  binderBackgroundOf,
   bindersOf,
   findBinder,
   findPage,
@@ -20,6 +21,8 @@ export {
 } from "../core/book"
 export type {
   ActionId,
+  AnnotationId,
+  BackyardId,
   CommandId,
   DialogId,
   ItemId,
@@ -27,11 +30,15 @@ export type {
   MessageKey,
   PageTypeId,
   PaperId,
+  PluginStateId,
   PresentationId,
+  ScreenId,
   SettingId,
   SkinId,
   SlotId,
+  SubjectId,
   ThemeId,
+  UserSettingId,
   WidgetId,
 } from "../core/catalog"
 export {
@@ -50,12 +57,15 @@ export { ANY_PAGE_TYPE, NO_CONTROL_CENTER } from "../core/def/action"
 export type { AnnotationDef } from "../core/def/annotation"
 export type { EnumDef, EnumValueDef } from "../core/def/enum"
 export type {
+  AwaitingEndedFollowStepDef,
+  AwaitingEndedWatch,
   BackyardFollow,
   EntryChangeKind,
   EntryFollowStepDef,
   EntryPlace,
   EntryWatch,
   FollowContext,
+  FollowedAwaitingEnded,
   FollowedChange,
   FollowedEntryChange,
   FollowedRecord,
@@ -94,6 +104,7 @@ export type {
 } from "../core/def/payload"
 export { isReceiverPayload, PAYLOAD_ASSETS_MAX, UNDELIVERED_ARGS } from "../core/def/payload"
 export type { PermissionDef, PermissionInput } from "../core/def/permission"
+export type { ScopedLineup } from "../core/def/permission-scope"
 export {
   NO_STATE,
   type PluginStateDef,
@@ -151,7 +162,6 @@ export { defineMessages } from "../core/i18n/messages"
 export { idInText } from "../core/id-in-text"
 export { idRef } from "../core/id-ref"
 export type { Owned } from "../core/names"
-export { pageShownToAi } from "../core/page-for-ai"
 export type { ItemPage, PlacedConnector, PlacedOf, PlacedShape, ShapeOnPage, ShapeParent } from "../core/placed"
 export {
   connectorSchema,
@@ -168,9 +178,9 @@ export {
   walkShapes,
 } from "../core/placed"
 export type { RecordOn } from "../core/record-annotation"
-export type { RecordReader } from "../core/record-source"
-// レコードが無いときの値（useRecord・アクションの文脈の record）
-export { NO_RECORD } from "../core/records"
+export { parsedRecord, type RecordReader } from "../core/record-source"
+// レコードが無いときの値（useRecord・アクションの文脈の record）と、アクションがレコードを消すときに返す値
+export { NO_RECORD, REMOVED } from "../core/records"
 export type { Book, StageLineup } from "../core/schema/book"
 export { LISTED_WORKROOMS, type WakeReach } from "../core/settings"
 export type { ShownDraft } from "../core/shown-draft"
@@ -187,6 +197,7 @@ export {
   NO_PROPS,
   NO_SHIFT,
   NO_STAGE,
+  NOT_EDITING,
   NOTHING_OPENED,
   openedPage,
   paperOf,

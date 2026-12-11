@@ -28,12 +28,12 @@ import {
 import { NO_STAGE } from "../../../store/dialogs"
 import { kit } from "../kit"
 import { workdesksOf } from "../participant/workdesks"
-import { closeInLowerRow, expandLowerRow, openInLowerRow, stageAboveLower } from "../window/lower-row"
+import { BELOW_CALLER, closeInLowerRow, expandLowerRow, openInLowerRow, stageAboveLower } from "../window/lower-row"
 import { splitOf } from "../window/split"
 import { type Choosing, type ChoosingPage, choosingNow, stagesIn } from "./choosing"
 import { entryPlaceOf, type LibraryPlace, NO_LIBRARY_PLACE } from "./open-target"
 import { shownRowsOf } from "./shown-row-defs"
-import { libraryShownOf, libraryShownReadsOf } from "./shown-rows"
+import { libraryShownFrom, libraryShownReadsOf } from "./shown-rows"
 import {
   LIBRARY_APPEARANCE,
   LIBRARY_CHOOSING,
@@ -48,12 +48,11 @@ export const LIBRARY_SCREEN = kit.defineScreen({
   shownToVisitors: true,
   id: "library-screen",
   title: "Library",
-  aiDescription:
-    "The library alone: the folder tree and the contents of the open folder. Below a book screen (opened with Open library from it, or by splitting its stages), a book picked there opens in that book screen: in the empty stage the split added, else in place of the current stage's book. Over the whole window, it opens in a new book screen.",
   props: z.strictObject({}),
   libraryAppearances: [LIBRARY_APPEARANCE.id],
   maxOpen: 1,
-  // 選ぶ道具と鳥の道具（道具の切り替えは置かない。鳥の道具は右プレスメニューから選ぶ）
+  splitRow: BELOW_CALLER, // 開くと、呼んだスクリーンの下の行に出す
+  // 選ぶ道具と鳥ツール（道具の切り替えは置かない。鳥ツールは右プレスメニューから選ぶ）
   tools: kit.name("select-bird"),
 })
 
@@ -98,7 +97,7 @@ const placeOf = (ctx: ScreenCommandContext, args: unknown): LibraryPlace | typeo
   const parsed = placeArgs.safeParse(args)
   return parsed.success
     ? entryPlaceOf(ctx.folders, parsed.data.entry, () =>
-        libraryShownOf(
+        libraryShownFrom(
           ctx.catalog,
           workdesksOf(ctx.catalog, ctx.read, ctx.folders),
           shownRowsOf(ctx.catalog, ctx.read),

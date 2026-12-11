@@ -16,7 +16,7 @@ import {
   vAlignOf,
 } from "../../../../web/src/plugins/items/box/size"
 import { blocksOf, placeBox } from "../../../boxes"
-import { newStore, sizedStore } from "../../../support"
+import { type newStore, sizedStore } from "../../../support"
 
 const page = (store: ReturnType<typeof newStore>) => pagesOf(store.state.getState().books.b1 as Book)[0]!
 const items = (store: ReturnType<typeof newStore>) => shapesOf(page(store))
@@ -147,8 +147,7 @@ test("ページのタイプが使えないテーマが残った箱も、テー�
   // 図のブックが使えないテーマが残ったブックを読み込む（テーマタイプが後で変わったときなど）
   const books = JSON.parse(JSON.stringify(first.state.getState().books))
   books.b1.lineup[0].items[0].props.theme = "@matomezu/markdown:github-like"
-  const store = newStore({ books: Object.values(books) })
-  store.actions.resizeStage("s1", { w: 1400, h: 1000 })
+  const store = sizedStore({ books: Object.values(books) })
   const update = (props: Record<string, unknown>) =>
     store.actions.perform("@matomezu/paper:item-update", { item: "n1", props }, { page: "p1" })
   expect(update({ color: "#336699" }).ok).toBe(true)

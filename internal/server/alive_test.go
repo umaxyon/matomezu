@@ -51,7 +51,7 @@ func TestRoomsTellWhetherTheAIIsAlive(t *testing.T) {
 	if !ok {
 		t.Fatal("nothing on the line")
 	}
-	h.AckWake(line.id, it.ID, WakeAbsent, time.Now())
+	h.AckWake(line.id, it.ID, aiwire.WakeAbsent, time.Now())
 	if st, _ := ownRoomAt(t, h, later, "すずめ"); st.alive != roomLapsed {
 		t.Fatalf("absent = %+v", st)
 	}
@@ -63,7 +63,7 @@ func TestRoomsTellWhetherTheAIIsAlive(t *testing.T) {
 	if !ok {
 		t.Fatal("the second is not on the line")
 	}
-	h.AckWake(line.id, it.ID, WakeDelivered, time.Now())
+	h.AckWake(line.id, it.ID, aiwire.WakeDelivered, time.Now())
 	if st, _ := ownRoomAt(t, h, later, "すずめ"); st.alive != roomAlive {
 		t.Fatalf("delivered again = %+v", st)
 	}
@@ -129,17 +129,17 @@ func TestAbsentIsKeptForEachLine(t *testing.T) {
 		h.AckWake(l.id, it.ID, result, time.Now())
 	}
 	sendMessage(t, s.URL, a, "すずめ", "一つ目")
-	answer(first, WakeAbsent)
+	answer(first, aiwire.WakeAbsent)
 	if st, _ := ownRoomAt(t, h, later, "すずめ"); st.alive != roomAlive {
 		t.Fatalf("one line absent = %+v", st)
 	}
 	sendMessage(t, s.URL, a, "すずめ", "二つ目")
-	answer(second, WakeAbsent)
+	answer(second, aiwire.WakeAbsent)
 	if st, _ := ownRoomAt(t, h, later, "すずめ"); st.alive != roomLapsed {
 		t.Fatalf("both absent = %+v", st)
 	}
 	sendMessage(t, s.URL, a, "すずめ", "三つ目")
-	answer(first, WakeDelivered)
+	answer(first, aiwire.WakeDelivered)
 	if st, _ := ownRoomAt(t, h, later, "すずめ"); st.alive != roomAlive {
 		t.Fatalf("delivered on the first = %+v", st)
 	}

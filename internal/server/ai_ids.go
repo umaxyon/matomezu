@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
@@ -369,37 +370,39 @@ func knownList(hits []idKnown) string {
 // 参加（参加の id を MCP が覚えて送り返す）・起こす知らせ（watch）・フックの口・AI の応えを待つ物の一覧（CLI も読む）・画像・機能台帳は縮めない。
 // AI の口を足したら、ここに縮めるかを書く（無ければテストが落ちる）
 var shortenedPatterns = map[string]bool{
-	"GET /api/ai/view":                 true,
-	"GET /api/ai/books":                true,
-	"GET /api/ai/books/{id}":           true,
-	"GET /api/ai/pages/{page}":         true,
-	"GET /api/ai/pages/{page}/image":   false,
-	"GET /api/ai/assets/{asset}/image": false,
-	"GET /api/ai/folder":               true,
-	"GET /api/ai/awaiting":             false,
-	"GET /api/ai/watch":                false,
-	"POST /api/ai/watch/ack":           false,
-	"GET /api/ai/records":              true,
-	"GET /api/ai/search":               true,
-	"POST /api/ai/talked":              false,
-	"POST /api/ai/work-title":          false,
-	"POST /api/ai/refresh-due":         false,
-	"POST /api/ai/reload-due":          false,
-	"POST /api/ai/handoff-due":         false,
-	"POST /api/ai/model":               false,
-	"POST /api/ai/context-use":         false,
-	"POST /api/ai/assets":              true,
-	"GET /api/ai/settings":             true,
-	"GET /api/ai/catalog":              false,
-	"POST /api/ai/perform":             true,
-	"POST /api/ai/show":                true,
-	"GET /api/ai/join-rules":           false,
-	"POST /api/ai/join":                false,
-	"POST /api/ai/message":             true,
-	"GET /api/ai/workrooms":            true,
+	"GET /api/ai/view":                        true,
+	"GET /api/ai/books":                       true,
+	"GET /api/ai/books/{id}":                  true,
+	"GET /api/ai/pages/{page}":                true,
+	"GET /api/ai/pages/{page}/image":          false,
+	"GET /api/ai/binders/{binder}/background": true,
+	"GET /api/ai/pages/{page}/background":     true,
+	"GET /api/ai/assets/{asset}/image":        false,
+	"GET /api/ai/folder":                      true,
+	"GET /api/ai/awaiting":                    false,
+	"GET /api/ai/watch":                       false,
+	"POST /" + aiwire.WatchAckPath:            false,
+	"GET /api/ai/records":                     true,
+	"GET /api/ai/search":                      true,
+	"POST /api/ai/talked":                     false,
+	"POST /api/ai/work-title":                 false,
+	"POST /api/ai/refresh-due":                false,
+	"POST /api/ai/reload-due":                 false,
+	"POST /api/ai/handoff-due":                false,
+	"POST /api/ai/model":                      false,
+	"POST /api/ai/context-use":                false,
+	"POST /api/ai/assets":                     true,
+	"GET /api/ai/settings":                    true,
+	"GET /api/ai/catalog":                     false,
+	"POST /api/ai/perform":                    true,
+	"POST /api/ai/show":                       true,
+	"GET /api/ai/join-rules":                  false,
+	"POST /api/ai/join":                       false,
+	"POST /api/ai/message":                    true,
+	"GET /api/ai/workrooms":                   true,
 }
 
-// streamedPatterns は、答えをためずに流す AI の口（起こす知らせは行列に入れるときに縮める・画像は文でない）。ほかの口の答えは shortWriter が通す
+// streamedPatterns は、答えをためずに流す AI の口（起こす知らせはキューに入れるときに縮める・画像は文でない）。ほかの口の答えは shortWriter が通す
 var streamedPatterns = map[string]bool{
 	"GET /api/ai/watch":                true,
 	"GET /api/ai/pages/{page}/image":   true,

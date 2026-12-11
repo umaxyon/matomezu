@@ -25,7 +25,7 @@ type Done = PerformedIn & {
   hostMessages?: readonly { workroom: string; text: string }[]
 }
 
-// 書いた物（行・レコード）を世界に重ねる
+// 書いた物（行・レコード）を状態に重ねる
 const withRows = <T>(rows: Record<string, T>, changes: Record<string, unknown> | undefined) => {
   const next = { ...rows }
   for (const [id, row] of Object.entries(changes ?? {})) {
@@ -211,7 +211,14 @@ test("記入不要にすると、索引キー releaseNote は skipped になり�
   const book = b.user("release-note-write", { ticket: b.t, releaseNote: written("x") }).result?.book as string
   expect(b.user("release-note-write", { ticket: b.t, releaseNote: { state: "skipped" } }).ok).toBe(true)
   const w = b.world()
-  const drawn = aiDrawnOfPage(CORE_CATALOG, sourceOf(w.records), w.folders, book, { id: "p", type: RELEASE_NOTES.id })
+  const drawn = aiDrawnOfPage(
+    CORE_CATALOG,
+    sourceOf(w.records),
+    w.folders,
+    book,
+    { id: "p", type: RELEASE_NOTES.id },
+    new Date(),
+  )
   if (drawn === NO_AI_DRAWN) throw new Error("no drawn")
   expect(drawn.all).toEqual([])
   expect(b.user("release-note-write", { ticket: b.t, releaseNote: written("y") }).ok).toBe(true)
@@ -279,7 +286,7 @@ test("AI に見せるリリースノートのページは、ビューと同じ�
   const book = done.result?.book as string
   const w = b.world()
   const page = { id: "p", type: RELEASE_NOTES.id }
-  const drawn = aiDrawnOfPage(CORE_CATALOG, sourceOf(w.records), w.folders, book, page)
+  const drawn = aiDrawnOfPage(CORE_CATALOG, sourceOf(w.records), w.folders, book, page, new Date())
   if (drawn === NO_AI_DRAWN) throw new Error("no drawn")
   const date = localDateOf("2026-12-03T00:00:00.000Z")
   const id = `${b.t}:release-note`
@@ -295,7 +302,7 @@ test("AI に見せるリリースノートのページは、ビューと同じ�
   expect(drawn.items.get(id)).toEqual({ date, ...line })
   expect(drawn.items.get(date)).toEqual({ date, lines: [line], groups: [] })
   // バックヤードに無いブックのページは答えない
-  expect(aiDrawnOfPage(CORE_CATALOG, sourceOf(w.records), w.folders, "nowhere", page)).toBe(NO_AI_DRAWN)
+  expect(aiDrawnOfPage(CORE_CATALOG, sourceOf(w.records), w.folders, "nowhere", page, new Date())).toBe(NO_AI_DRAWN)
 })
 
 test("リリースノートの行に付けた伝言は、行が在る間（文を書いた間）だけ付き、行が消えると外れる", () => {

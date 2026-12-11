@@ -19,8 +19,8 @@ export interface TicketFilter {
 
 // タグの選びの「タグなし」（タグを付けていないチケットに当たる）
 export const NO_TAGS = "none"
-// ストーリーの選びの「ストーリー無し」（ストーリーの無いチケット・無いストーリーを指すチケットに当たる。絞りの状態の値で、ticket-update の none とは別の物）
-export const NO_STORY = "none"
+// ストーリーの選びの「ストーリー無し」（ストーリーの無いチケット・無いストーリーを指すチケットに当たる。絞りの状態の値で、ticket/actions.ts の STORY_UNSET_ARG とは別の物）
+export const NO_STORY_FILTER = "none"
 
 export const NO_FILTER: TicketFilter = {
   term: "",
@@ -73,7 +73,7 @@ export function filterTickets(
       (hits === null || hits.has(t.id)) &&
       has(filter.projects, t.project) &&
       hasTag(filter.tags, tagsNow(t, projects)) &&
-      has(filter.stories, storyOf(t, stories)?.id ?? NO_STORY) &&
+      has(filter.stories, storyOf(t, stories)?.id ?? NO_STORY_FILTER) &&
       has(filter.priorities, t.priority) &&
       has(filter.volumes, t.volume),
   )
@@ -101,7 +101,7 @@ export function searchTerms(input: string): string[] {
   return [...new Set(input.split(/\s+/).filter(w => w !== ""))]
 }
 
-// 語のどれかが番号の見せ方（M-0050・0050 など）として指すチケットの id。番号はぴったり同じ物だけで、頭があればそのプロジェクトのプレフィクスとも合う物（大文字小文字は見ない）。
+// 語のどれかが番号の見せ方（P-0050・0050 など）として指すチケットの id。番号はぴったり同じ物だけで、頭があればそのプロジェクトのプレフィクスとも合う物（大文字小文字は見ない）。
 // 番号は本文の字としては探さない（23 で「手順23」に当てない）
 export function numberedTicketIds(
   terms: readonly string[],
@@ -126,3 +126,14 @@ export const ticketHits = (
   tickets: readonly Ticket[],
   projects: readonly Pick<Project, "id" | "prefix">[],
 ): string[] => [...new Set([...found, ...numberedTicketIds(terms, tickets, projects)])]
+
+// 絞り f で選んだプロジェクトと、絞りに合うチケット matched のプロジェクトのうち、開いているプロジェクト projects に在って、出しているボード shown に無い物（重ならない）
+export const boardsToShow = (
+  f: Pick<TicketFilter, "projects">,
+  matched: readonly { project: string }[],
+  projects: readonly { id: string }[],
+  shown: readonly string[],
+): string[] =>
+  [...new Set([...f.projects, ...matched.map(tk => tk.project)])].filter(
+    id => projects.some(p => p.id === id) && !shown.includes(id),
+  )

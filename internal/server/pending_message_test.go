@@ -15,7 +15,7 @@ func pendingNow(hub *Hub) []pendingMessage {
 	return append([]pendingMessage(nil), hub.pending...)
 }
 
-// wakesWith は、プロセス id host の AI の行列を全部流して、含む行だけ返す
+// wakesWith は、プロセス id host の AI のキューを全部流して、含む行だけ返す
 func wakesWith(hub *Hub, host, sub string) []string {
 	var out []string
 	for _, line := range wakes(hub, hub.OpenWakesWith(host, "", "", WakeLimits{})) {
@@ -45,7 +45,7 @@ func remoteDelivery(to, id, text string) delivery {
 	}
 }
 
-// fromHost は、remoteDelivery の AI 間メッセージを送り先の参加者の行列に入れる
+// fromHost は、remoteDelivery の AI 間メッセージを送り先の参加者のキューに入れる
 func fromHost(hub *Hub, to, id, text string) {
 	hub.mu.Lock()
 	defer hub.mu.Unlock()
@@ -53,12 +53,20 @@ func fromHost(hub *Hub, to, id, text string) {
 }
 
 // ほかのホストから届いた AI 間メッセージは送り先の参加者に届き、承認待ちが 1 件できる。承認すると送り先の参加者に利用者の頼みとして扱う知らせが流れ、承認待ちは消える。
-// 2 度目の承認は not-pending
+// 承認は、その送り手から送り先への向きの AI ラリーの数を 0 に戻す。2 度目の承認は not-pending
 func TestAIMessageWaitsForTheUsersApproval(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))
 	b := joinedIn(t, s.URL, "LB", "200", "SB", "すずめ")
 	fromHost(hub, b, "m1", "hi")
+	rally := func() int {
+		hub.mu.Lock()
+		defer hub.mu.Unlock()
+		return hub.rallies[rallyKey{fromHost: "H2", fromRoom: "ひよこ", to: b}]
+	}
+	if n := rally(); n != 1 {
+		t.Fatalf("rally before approve = %d", n)
+	}
 	got := pendingNow(hub)
 	if len(got) != 1 || got[0].Receiver != b || got[0].Body != "hi" || got[0].SenderHost != "H2" || got[0].SenderHostName != "h2" {
 		t.Fatalf("pending = %+v", got)
@@ -75,6 +83,9 @@ func TestAIMessageWaitsForTheUsersApproval(t *testing.T) {
 	}
 	if n := len(pendingNow(hub)); n != 0 {
 		t.Fatalf("pending after approve = %d", n)
+	}
+	if n := rally(); n != 0 {
+		t.Fatalf("rally after approve = %d", n)
 	}
 	if out := answerPending(t, s.URL, "/api/message/approve", "m1"); !strings.Contains(out, `"reason":"not-pending"`) {
 		t.Fatalf("second approve = %s", out)

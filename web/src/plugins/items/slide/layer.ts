@@ -19,6 +19,19 @@ import {
 } from "../../base"
 import { withFrameFollowed } from "./frame-follow"
 import {
+  handlePointsOf,
+  lineRuleOf,
+  movedHandleProps,
+  NOT_LINE,
+  NOT_PLACED_ALONG,
+  placedAlong,
+  type Reframe,
+  scalesText,
+  selectionRuleOf,
+  squarable,
+  writesText,
+} from "./item-rules"
+import {
   drawnBoundsOf,
   drawnRect,
   type Grip,
@@ -34,30 +47,12 @@ import {
   touches,
   unionOf,
 } from "./rect"
-import {
-  FREE_LINE,
-  handlePointsOf,
-  linePropsOf,
-  MIN_SIZE,
-  movedHandleProps,
-  NOT_PLACED_ALONG,
-  placedAlong,
-  type Reframe,
-  ROTATES,
-  STRAIGHT_LINE,
-  scalesText,
-  selectionRuleOf,
-  squarable,
-  writesText,
-} from "./slide"
+import { MIN_SIZE, ROTATES } from "./slide"
 import { DEFAULT_FONT_SIZE } from "./text-fit"
 
 // 押しただけとみなす動き（紙の上の px）と、自由な線の点の間引きの間
 export const CLICK = 4
 const THIN = 3
-
-const FREE = FREE_LINE.id
-const LINE = STRAIGHT_LINE.id
 
 // ドラッグの途中の様子（離すまで、アクションは呼ばない）
 export interface Live {
@@ -115,23 +110,24 @@ export function drawnPlacement(
   }
   const moved = Math.hypot(to.x - from.x, to.y - from.y) >= CLICK / zoom
   // 根元から先へ引いて置くアイテム（矢印）は、引いた向きに回した枠（押しただけなら右向き）
-  const along = placedAlong(item, from, to, moved, minSizeOf(catalog, item))
+  const along = placedAlong(catalog, item, from, to, moved, minSizeOf(catalog, item))
   if (along !== NOT_PLACED_ALONG) {
-    const text = writesText(item) ? { text: "" } : {}
+    const text = writesText(catalog, item) ? { text: "" } : {}
     return { rect: roundRect(along.rect), props: along.rotation ? { ...text, rotation: along.rotation } : text }
   }
-  if (item === LINE || item === FREE) {
+  const line = lineRuleOf(catalog, item)
+  if (line !== NOT_LINE) {
     if (!moved) return null
-    const dense = item === FREE ? thinned(points, THIN / zoom) : [from, to]
+    const dense = line.drawn === "free" ? thinned(points, THIN / zoom) : [from, to]
     const { rect, fractions } = drawnRect(dense.slice(0, 500), minSizeOf(catalog, item))
-    const props = linePropsOf(item, fractions)
+    const props = line.props(fractions)
     return { rect: roundRect(rect), props }
   }
   const size = slidePlaceSize(catalog, item, scale)
   const rect = moved
     ? drawnRect([from, to], scaledMinOf(catalog, item, scale)).rect
     : { x: from.x, y: from.y, ...(size === NO_SIZE ? def.size : size) }
-  return { rect: roundRect(rect), props: writesText(item) ? { text: "" } : {} }
+  return { rect: roundRect(rect), props: writesText(catalog, item) ? { text: "" } : {} }
 }
 
 // 動かす物 items（動かす前の四角）を、紙の上で by だけ動かした先（位置は丸める）
@@ -169,7 +165,7 @@ export function shownShapes(
     }
     const props = shapeProps(s)
     const scaledSize =
-      live.withContent && scalesText(s.item) && s.w
+      live.withContent && scalesText(catalog, s.item) && s.w
         ? { fontSize: scaledFontSize((props.fontSize as number | undefined) ?? DEFAULT_FONT_SIZE, live.rect.w, s.w) }
         : {}
     // 拡大率を持つ形は、中身も拡大するなら拡大率を変える（base の slideResized）
@@ -340,13 +336,13 @@ export function dragOnPress(
         grip: press.grip,
         // 拡大率を持つ形の辺は枠を変える（中身を描く大きさが一番小さい大きさより小さくならないよう、base の slideMinOf の幅と高さで止める）
         min: gripMinOf(catalog, selected, press.grip),
-        withContent: scalesText(selected.item) || selected.scale !== undefined,
+        withContent: scalesText(catalog, selected.item) || selected.scale !== undefined,
         keep:
           stretchOf(catalog, selected.item) === "ratio" || selected.scale !== undefined
             ? "ratio"
-            : selectionRuleOf(selected.item).grips === "height"
+            : selectionRuleOf(catalog, selected.item).grips === "height"
               ? "across"
-              : squarable(selected.item)
+              : squarable(catalog, selected.item)
                 ? "square"
                 : "free",
       },

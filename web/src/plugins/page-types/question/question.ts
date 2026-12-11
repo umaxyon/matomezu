@@ -2,12 +2,14 @@
 // 名前が問いの見出し、フィールドが質問文（マークダウン）と選択肢とスニペットと説明のページ（fields.ts）。図は、同じワーカーブックのバインダの外のページを、スクラップボックス 1 つで映す（位置はビューが決まった並びで決めるので、x・y は使わない）。
 // 答えの形（base の answer。アンサーシートに貯まる）は、選んだ選択肢の id と書いた文。AI には選択肢の文を添えて送る
 import { z } from "zod"
+import type { ItemId } from "../../../plugin-api"
 import { type ItemPage, idInText } from "../../../plugin-api"
 import {
   ASSET_ID,
   DOCUMENT_THEME_TYPE,
   MARKDOWN_DOCUMENT_TOKENS,
   NO_ANSWER,
+  NO_PROBLEM,
   PAPER_IDS,
   parseMarkdown,
   type Scrap,
@@ -31,13 +33,13 @@ import {
 import { kit } from "./kit"
 import { questionMarkdown, questionOffsets } from "./question-text"
 
-export const SCRAP_BOX = "@matomezu/scrap:shape-scrap-box"
+export const SCRAP_BOX = "@matomezu/scrap:shape-scrap-box" satisfies ItemId
 
 // クエスチョンのビューの右クリックのメニュー（何も受け取らない。書く所では文字の右クリックのまま）
 export const QUESTION_CONTEXT = kit.name("question-context")
 
 // クエスチョンのプレゼンテーション: ステージに紙を置かず、ビューが問いを描く
-export const QUESTION_PRESENTATION = kit.definePresentation({ id: "question", paper: false })
+export const QUESTION_PRESENTATION = kit.definePresentation({ id: "question", paper: false, drawn: false })
 
 // 1 つの答えに添えられる画像の数（1 つの問いへの答えに、何か所かを示すスクリーンショットを添えるのに足りる数）
 export const ANSWER_IMAGES_MAX = 3
@@ -77,7 +79,7 @@ export const scrapOf = (page: ItemPage): Scrap | undefined => {
   return parsed.success ? parsed.data : undefined
 }
 
-// ページ page の図を置いたスクラップボックスの id（無ければ undefined。鳥の道具で図に付けるアンカー）
+// ページ page の図を置いたスクラップボックスの id（無ければ undefined。鳥ツールで図に付けるアンカー）
 export const scrapBoxIdOf = (page: ItemPage): string | undefined =>
   (page.items ?? []).find(i => i.item === SCRAP_BOX)?.id
 
@@ -131,17 +133,17 @@ export const calloutsOf = (page: ItemPage): QuestionCallouts => {
   return parsed.success ? parsed.data : []
 }
 
-// 答え answer が、ページ page の今の選択肢に合わない理由（合えば null。答えが無くても送れる）
-function answerProblem(page: ItemPage, answer: unknown): string | null {
-  if (answer === NO_ANSWER) return null
+// 答え answer が、ページ page の今の選択肢に合わない理由（合えば NO_PROBLEM。答えが無くても送れる）
+function answerProblem(page: ItemPage, answer: unknown): string | typeof NO_PROBLEM {
+  if (answer === NO_ANSWER) return NO_PROBLEM
   const { chosen } = answer as Answer
-  if (!chosen) return null
+  if (!chosen) return NO_PROBLEM
   const choices = choicesOf(page)
   if (!choices) return `page ${idInText(page.id)} has no choices to pick`
   if (choices.pick === "one" && chosen.length > 1) return `page ${idInText(page.id)} takes one choice`
   if (new Set(chosen).size !== chosen.length) return `a choice of page ${idInText(page.id)} is picked twice`
   const gone = chosen.find(id => !choices.options.some(o => o.id === id))
-  return gone === undefined ? null : `choice ${gone} is not on page ${idInText(page.id)} any more`
+  return gone === undefined ? NO_PROBLEM : `choice ${gone} is not on page ${idInText(page.id)} any more`
 }
 
 // AI に送る答え: 選んだ選択肢に、その文を添える（添えた画像は base が images として添えるので、ここには載せない）
@@ -177,7 +179,7 @@ export const QUESTION = kit.definePageType({
     tour: TOUR.describe("The tour the user can take from a button under the question").optional(),
   },
   items: { allowed: [SCRAP_BOX] },
-  // 利用者は鳥の道具で、問いの文の字・選択肢・図に伝言やマークを付けて、問うた AI に直しを頼める（base のアンサーシートの fixRequest）
+  // 利用者は鳥ツールで、問いの文の字・選択肢・図に伝言やマークを付けて、問うた AI に相談できる（base のアンサーシートの consults）
   annotations: { texts: ["question"] },
   tools: "@matomezu/base:select-bird",
   labelOf: (page, id) => partLabel(page, id), // 選択肢・スニペット・コールアウトの名前（base の labelOf）

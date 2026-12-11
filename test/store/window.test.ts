@@ -320,7 +320,6 @@ function withAllShown(atStart = false) {
   const ALL = kit.defineScreenArrangement({
     id: "all",
     title: "All",
-    aiDescription: "Shows every opened screen.",
     shown: screens => screens.map(s => s.id),
     ...(atStart ? { atStart: true as const } : {}),
   })
@@ -380,7 +379,6 @@ test("ステージを並べるスクリーンの定義を 2 つが名乗ると�
   const OTHER = kit.defineScreen({
     id: "other",
     title: "Other",
-    aiDescription: "Another screen that lines stages up.",
     props: z.strictObject({}),
     stages: true,
   })

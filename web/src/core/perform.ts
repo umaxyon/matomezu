@@ -2,8 +2,8 @@
 // 使えるかは、book・page・annotations が対象ならアクションが名指すページのタイプ（名指さなければ、タイプに依らない付く先だけ）、library・settings と対象の定義の種類が対象ならインスタンスのコントロールセンターが決める（コントロールセンターが無ければ断る）。
 // その前に認可ステップ（core/def/permission.ts）が止められ、run の結果も認可ステップが守らせることを守っていなければ断る（denied）
 
-import { z } from "zod"
-import { isAI, NO_WORKROOM, workroomOfActor } from "./actor"
+import type { z } from "zod"
+import { isAI } from "./actor"
 import {
   type Annotation,
   annotationsSettle,
@@ -11,20 +11,8 @@ import {
   type PageAnnotations,
   type RecordAnnotations,
 } from "./annotation"
-import { ASSET_ID_PATTERN } from "./assets"
-import {
-  findPage,
-  foundPage,
-  keepsPageTypes,
-  keepsTypesIn,
-  lineupWithoutHiddenOf,
-  NO_PAGE,
-  outsideHolds,
-  pagesOf,
-  putPage,
-  titlesHold,
-  withHiddenPagesBack,
-} from "./book"
+import { isBinderBackgroundAmong } from "./binder-background"
+import { findActionPage, findPage, keepsPageTypes, NO_PAGE, titlesHold } from "./book"
 import { bookAnnotationsSettle } from "./book-annotation"
 import { pageSettles } from "./book-read"
 import type { ActionId, ActionTable } from "./catalog"
@@ -33,72 +21,48 @@ import type { CoreCatalog } from "./core-catalog"
 import {
   type ActionContext,
   type ActionDef,
-  type ActionDelegate,
   type ActionTarget,
   type AIEditTicketChange,
-  type Declined,
-  type Delegated,
-  type DelegatedSubject,
   type Done,
-  type HiddenPageWanted,
   type OtherRecord,
   type RefreshRequest,
-  type RunContext,
   type SubjectData,
   takesBook,
 } from "./def/action"
-import {
-  isOtherHostPayload,
-  isReceiverPayload,
-  NO_RECIPIENTS,
-  PAYLOAD_ASSETS_MAX,
-  type Payload,
-  type ReceiverDestination,
-  type Receives,
-  type SentPayload,
-} from "./def/payload"
+import type { SentPayload } from "./def/payload"
 import type { BackyardEntries } from "./def/permission"
-import { type AnyLibraryScope, backyardPagesNamed } from "./def/permission-scope"
-import { IN_BACKYARD, pagesWantedIn } from "./entries"
-import { clashedSystemFolder, type Naming, TITLE_TAKEN, titleClashes, withFreeTitles } from "./entry-titles"
-import { enumArgsIssues } from "./enum-ref"
-import { type Folder, homeOrFolderHolds, isHiddenPage, isOpenRole, type Library, type PageMeta } from "./folders"
-import { bookMetaOf, libraryOf, withBinderEntry } from "./folders-books"
+import type { Folder, Library } from "./folders"
+import { libraryOf, withBinderEntry } from "./folders-books"
 import { outsideBinderIn } from "./folders-tree"
-import { hiddenNoLongerIn, libraryWithoutHiddenOf, withHiddenRowsBack } from "./hidden-library"
-import type { MessageKey } from "./i18n/i18n"
 import { idInText } from "./id-in-text"
-import { idsIn, skipping } from "./ids"
+import { skipping } from "./ids"
+import { broken, brokenPage, brokenRecord, normalized, normalizedPage, receivesFromPlugin } from "./mediator"
+import { isRecordTarget, recordSettles, settles } from "./perform-checks"
+import { backyardPageMissed, libraryRefusal, normalizedLibrary } from "./perform-library"
+import { NOT_IN_BOOK, type PermitContext, type Permitted, permits } from "./perform-permit"
 import {
-  broken,
-  brokenHiding,
-  brokenPage,
-  brokenRecord,
-  normalized,
-  normalizedPage,
-  receivesFromPlugin,
-} from "./mediator"
-import { splitId } from "./names"
-import {
-  hidingChangedIn,
-  hidingDeclined,
-  hidingNamed,
-  hidingOnlyDeclined,
-  isRecordTarget,
-  librarySettles,
-  outsidePagesSettle,
-  recordSettles,
-  settles,
-  takesWholeLibrary,
-} from "./perform-checks"
-import { backyardBreach, brokenIn, normalizedLibrary, systemFoldersKept } from "./perform-library"
-import { type Denied, delegateAllows, NOT_IN_BOOK, permits } from "./perform-permit"
+  actionFault,
+  badArgs,
+  binderBackgroundPage,
+  brokenResult,
+  type NoPage,
+  noPage,
+  othersRefused,
+  PAGE_TYPE_KEPT,
+  type Refused,
+  ranRefused,
+  refusedInBackyard,
+  refusedWith,
+  titleTakenInBook,
+} from "./perform-refusals"
+import { annotatedId, isDone, onBook, onRecord, parseArgs, rowIdsIn, runAction } from "./perform-run"
+import { sendsOf } from "./perform-sends"
 import { backyardEntryIn } from "./permission-input"
 import type { ItemPage } from "./placed"
 import { recordAnnotationsSettle } from "./record-annotation"
 import { recordChanges } from "./record-changes"
 import { withAfterSource } from "./record-source"
-import type { Book, StageLineup } from "./schema/book"
+import type { BinderEntry, Book, StageLineup } from "./schema/book"
 
 type ActionOf<Id extends ActionId> = ActionTable[Id]
 export type TargetOf<Id extends ActionId> = ActionOf<Id>["target"]
@@ -127,28 +91,19 @@ export interface BinderOutsideBook {
 }
 // ページのアノテーションが対象のアクションを行うときに渡す対象: 宛先のページ（ブックの中か外）と、そのページのアノテーションの並び
 // （run が受けるのは、そのページと並び）
-type AnnotationsAt = PageAt & { annotations: readonly Annotation[] }
+export type AnnotationsAt = PageAt & { annotations: readonly Annotation[] }
 // レコードのアノテーションが対象のアクションを行うときに渡す対象: 宛先のレコード（種類と id と、今のレコード）と、そのアノテーションの並び
 // （run が受けるのは、種類と id と並び）
 export type RecordAnnotationsAt = {
   holder: { subject: string; id: string; record: unknown }
   annotations: readonly Annotation[]
 }
-const onRecord = (subject: unknown): subject is RecordAnnotationsAt =>
-  typeof subject === "object" && subject !== null && "holder" in subject
 // ブックのアノテーションが対象のアクションを行うときに渡す対象: 宛先のブックか、ブックの外のバインダ（それを持っている書庫と）と、そのアノテーションの並び
 // （run が受けるのは、ブックかバインダの id と並び）
 export type BookAnnotationsAt = {
   annotated: Book | BinderOutsideBook
   annotations: readonly Annotation[]
 }
-const onBook = (subject: unknown): subject is BookAnnotationsAt =>
-  typeof subject === "object" && subject !== null && "annotated" in subject
-// ブックのアノテーションの宛先の id（ブックか、ブックの外のバインダ）
-const annotatedId = (at: BookAnnotationsAt): string =>
-  (at.annotated as BinderOutsideBook).book === NOT_IN_BOOK
-    ? (at.annotated as BinderOutsideBook).binder
-    : (at.annotated as Book).id
 export type SubjectOf<Id extends ActionId> =
   TargetOf<Id> extends "page"
     ? PageAt
@@ -173,28 +128,6 @@ export type ArgsOf<Id extends ActionId> = z.input<ActionOf<Id>["args"]>
 export type ResultOf<Id extends ActionId> =
   ActionOf<Id> extends ActionDef<infer _T, infer _A, infer R, infer _I> ? R : never
 
-// denied は認可ステップが止めたこと（permission はそのステップの id）。refused の detail・kind は、run が添えた断った理由の文と断りの種類（def/action.ts の Declined）。not-allowed で止めたのが利用者の設定の項目ごとのステップなら、
-// setting にその項目の id、because に理由（user-only は利用者だけが変える項目、fixed はコントロールセンターが変えさせない項目。参加のステップなら not-joined は参加が確定していない AI。visitor は、その窓の中だけで行えるアクションのほかを頼んだビジター）
-type Refusal = "unknown" | "not-allowed" | "bad-args" | "refused"
-export type NotAllowed = {
-  ok: false
-  reason: "not-allowed"
-  setting?: string
-  because?: "user-only" | "fixed" | "not-joined" | "visitor"
-}
-// 宛先のページが無い（ブックのどこにも無い・ゴミ箱のブックにある・2 冊にある）。detail は AI への説明に載る英語の文
-export type NoPage = { ok: false; reason: "no-page"; detail: string }
-// 引数が形に合わない。issues は zod が見つけた合わない所（AI への文は engine が作る）
-type BadArgs = { ok: false; reason: "bad-args"; issues: readonly z.core.$ZodIssue[] }
-export type Refused =
-  | { ok: false; reason: Exclude<Refusal, "not-allowed" | "refused" | "bad-args"> }
-  | BadArgs
-  | NoPage
-  // detail は AI への説明（何が当たらなかったか）。kind は断りの種類（run が添えた名前か、土台の種類。土台の種類は名前空間が付かない）。systemFolder は、名前が重なる断り（title-taken）で、重なった相手がシステムフォルダのときの、その印（定義の id）。
-  // message は run が添えた、画面に出す断りの文言
-  | { ok: false; reason: "refused"; detail: string; kind?: string; systemFolder?: string; message?: MessageKey }
-  | NotAllowed
-  | Denied
 // others はレコードが対象のアクションが、宛先のほかに変えたレコード（同じ種類か、writes に書いた種類。確かめ終えた物）
 export type Performed<Id extends ActionId, S = SubjectOf<Id>> =
   | {
@@ -208,231 +141,6 @@ export type Performed<Id extends ActionId, S = SubjectOf<Id>> =
     }
   | Refused
 
-// 宛先のページが無いときの断り（直し方も言う）
-export const noPage = (wanted: string): NoPage => ({
-  ok: false,
-  reason: "no-page",
-  detail: `there is no page with the id ${idInText(wanted)} (on.page is the id of a page; read_book and read_folder list pages)`,
-})
-
-// 許可スコープに backyardPage を名乗るアクション action が、引数 args で、素の書庫 library の当たるページを 1 枚に決められないときの断り
-// （無ければ無い物として no-page、2 枚以上なら refused。名乗らないアクションと、1 枚に決まるときは null）
-function backyardPageMissed(action: ActionDef, args: unknown, library: Library): NoPage | RefusedWith | null {
-  const found = backyardPagesNamed(action.permissionScope as AnyLibraryScope, args, library)
-  if (found === undefined || found.length === 1) return null
-  return found.length === 0
-    ? { ok: false, reason: "no-page", detail: `${action.id}: there is no page it names with these arguments` }
-    : refusedWith(
-        `${action.id}: more than one page matches what it names with these arguments, so it cannot tell which`,
-      )
-}
-
-// 書庫 library の、ページとフォルダの行の id と、ブックの並びの参照エントリ（行を持たない）の id
-const rowIdsIn = (library: Library): string[] => [
-  ...Object.keys(library.pages),
-  ...Object.keys(library.folders),
-  ...Object.values(library.folders).flatMap(f =>
-    f.folderRole === "book" ? f.lineup.flatMap(r => (r.kind === "reference" ? [r.id] : [])) : [],
-  ),
-]
-
-// アクション action の run だけを行う（使えるか・整え・認可ステップ・形の確かめはしない。それは perform がする）。args は引数の形を通した後の値。
-// ページが対象なら、対象 subject（PageAt）のブックからページを探して run に渡し、返ったページを同じ所へ戻したブックを next にする（ブックの外のページなら、返ったページを next にする）
-// （ページが無い・run が id の違うページを返したら、その断り）。アノテーションが対象なら、ページとその並びを run に渡す（ページを替えて返したら、その断り）。
-// ブックが対象なら、run には隠しページを除いた並び（lineupWithoutHiddenOf）を渡し、返った並びに隠しページを戻し入れる（withHiddenPagesBack。隠しページは並びの index にも数えず、名指せない）。
-// run が振る id は、ページが対象ならそのページの中のどの id とも、ブックが対象ならそのブックの並びの中のどの id とも（隠しページの中も）、書庫が対象なら書庫のどのページ・フォルダの行の id ともブックの並びの参照エントリの id とも重ならず、同じ値を 2 度渡さない
-// （そのままでも短い id にしても重なる newId の値を飛ばす。中身の id がページの中で重ならないことに、アノテーションのアンカーなどが頼っている）。
-// 書庫が対象なら、run には隠しページを除いた書庫（libraryWithoutHiddenOf）を渡し、返った書庫に隠しページを戻し入れる（withHiddenRowsBack）。
-// ただし、where "hide" を名乗るアクションと画面の履歴の置き直し（restores）は、素の書庫を受ける（takesWholeLibrary）。
-// 行った結果が隠しページかを変えていれば、アクションが where "hide" で名指したページでなければ断り、タイプが hideable を名乗っていないページを隠しページにしていれば断り（メディエーターの brokenHiding）、
-// 前から在る隠しページの中身を変えていれば断る（ページ・ブック・書庫が対象のどれも、ここで見る。perform-checks.ts の hidingDeclined）。
-// where "hide" を名乗るアクションは、名指したページの hidden のほかを変えていれば断り（hidingOnlyDeclined）、history: false でなければ断る
-// （隠す・戻すは画面の履歴に入れない。台帳アセンブルも、許可スコープの形で分かる物は E152 で断る）。戻して名前が重なれば、戻した側に番号を付ける
-export function runAction(
-  action: ActionDef,
-  subject: unknown,
-  args: unknown,
-  ctx: ActionContext,
-): Done<ActionTarget, unknown> | Declined | null {
-  const named = hidingNamed(action, args, ctx.catalog, subject as Library)
-  if (named.size > 0 && action.history !== false) return { declined: HIDING_IN_HISTORY(action.id) }
-  // 許可スコープの backyardPage で名乗ったなら、解いたページの id を run に渡す（当たらない・2 枚以上当たるのは、perform が先に断っている）
-  const found =
-    action.target === "library"
-      ? backyardPagesNamed(action.permissionScope as AnyLibraryScope, args, subject as Library)
-      : undefined
-  const [namedPage, ...more] = found ?? []
-  const given = namedPage !== undefined && more.length === 0 ? { ...ctx, namedPage } : ctx
-  const ran = runOwn(action, subject, args, given, takesWholeLibrary(action, args, ctx.catalog, subject as Library))
-  if (!isDone(ran)) return ran
-  const [was, now] = pagesBetween(action.target, subject, ran.next)
-  const declined =
-    hidingDeclined(was, now, named, action.target === "library" && action.restores === true) ??
-    brokenHiding(ctx.catalog, hidingChangedIn(was, now)) ??
-    (named.size > 0 ? hidingOnlyDeclined(subject as Library, ran.next as Library, named) : undefined)
-  if (declined !== undefined) return { declined }
-  if (named.size === 0) return ran
-  // 戻して名前が重なれば、戻した側（隠しページでなくなったページと、中が隠しページだけでなくなったバインダ）に番号を付ける
-  const shownAgain = hiddenNoLongerIn(subject as Library, ran.next as Library)
-  if (shownAgain.size === 0) return ran
-  const next = withFreeTitles(ran.next as Library, ctx.naming, shownAgain).next
-  return next === ran.next ? ran : { ...ran, next: next as never }
-}
-
-const HIDING_IN_HISTORY = (id: string) =>
-  `${id} names entries with where "hide", so it must not enter the history (history: false)`
-
-// 対象 subject を run が next に変えたときの、前と後のページ（id ごと。ページ・ブック・書庫が対象のときだけで、ほかは空。
-// ページが対象なら、ブックの中のページは next がそのブック、ブックの外のページは next がそのページ）
-type PageTable = Readonly<Record<string, PageMeta>>
-const NO_PAGE_TABLE: PageTable = {}
-function pagesBetween(target: ActionTarget, subject: unknown, next: unknown): [PageTable, PageTable] {
-  const byId = (pages: readonly PageMeta[]): PageTable => Object.fromEntries(pages.map(p => [p.id, p]))
-  if (target === "library") return [(subject as Library).pages, (next as Library).pages]
-  if (target === "book") return [byId(pagesOf(subject as StageLineup)), byId(pagesOf(next as StageLineup))]
-  if (target !== "page") return [NO_PAGE_TABLE, NO_PAGE_TABLE]
-  const at = subject as PageAt
-  if (at.book === NOT_IN_BOOK) return [byId([at.held]), byId([next as ItemPage])]
-  return [byId(pagesOf(at.book)), byId(pagesOf(next as Book))]
-}
-
-// runAction の、run を行う所（hideable の確かめの前）。whole は、書庫が対象なら素の書庫を渡すか（takesWholeLibrary）
-function runOwn(
-  action: ActionDef,
-  subject: unknown,
-  args: unknown,
-  ctx: ActionContext,
-  whole: boolean,
-): Done<ActionTarget, unknown> | Declined | null {
-  const own = action.run as (subject: unknown, args: unknown, ctx: RunContext) => ReturnType<ActionDef["run"]>
-  const run = (subject: unknown, args: unknown, given: ActionContext) =>
-    own(subject, args, { ...given, delegate: delegateOf(given) })
-  if (action.target === "book") {
-    const given = subject as StageLineup
-    const shown = lineupWithoutHiddenOf(given)
-    const ran = run(shown, args, { ...ctx, newId: skipping(ctx.newId, () => idsIn(given.lineup)) })
-    if (!ran || "declined" in ran) return ran
-    const back = withHiddenPagesBack(given, ran.next as StageLineup)
-    if (takesBook(action)) return { ...ran, next: back as never }
-    // 並びを受けるアクションからは、並びだけを受け取る（run が返した、並びのほかのフィールドは見ない）
-    return { ...ran, next: (back.lineup === given.lineup ? given : { ...given, lineup: back.lineup }) as never }
-  }
-  if (action.target === "library") {
-    const given = subject as Library
-    const newId = skipping(ctx.newId, () => rowIdsIn(given))
-    if (whole) return run(given, args, { ...ctx, newId })
-    const hiddenPageIn = (book: string, wanted: HiddenPageWanted) =>
-      pagesWantedIn(given, book, wanted).some(isHiddenPage)
-    const ran = run(libraryWithoutHiddenOf(given), args, { ...ctx, newId, hiddenPageIn })
-    if (!ran || "declined" in ran) return ran
-    const back = withHiddenRowsBack(given, ran.next as Library)
-    return "taken" in back
-      ? {
-          declined: brokenResult(action.id, `the rule that ${idInText(back.taken)}, a hidden page, stays as it is`)
-            .detail,
-        }
-      : { ...ran, next: back as never }
-  }
-  if (action.target !== "page" && action.target !== "annotations") return run(subject, args, ctx)
-  if (onBook(subject)) {
-    const book = { id: annotatedId(subject) }
-    const ran = run({ book, annotations: subject.annotations }, args, ctx)
-    return ran && !("declined" in ran) && (ran.next as BookAnnotations).book !== book
-      ? { declined: brokenResult(action.id, "the rule that an action on annotations keeps the book").detail }
-      : ran
-  }
-  if (onRecord(subject)) {
-    const record = { subject: subject.holder.subject, id: subject.holder.id }
-    const ran = run({ record, annotations: subject.annotations }, args, ctx)
-    return ran && !("declined" in ran) && (ran.next as RecordAnnotations).record !== record
-      ? { declined: brokenResult(action.id, "the rule that an action on annotations keeps the record").detail }
-      : ran
-  }
-  const at = subject as PageAt
-  const page = at.book === NOT_IN_BOOK ? at.held : foundPage(findPage(at.book, at.page))
-  if (!page) return { declined: noPage(at.page).detail }
-  if (action.target === "annotations") {
-    const ran = run({ page, annotations: (subject as AnnotationsAt).annotations }, args, ctx)
-    return ran && !("declined" in ran) && (ran.next as PageAnnotations).page !== page
-      ? { declined: brokenResult(action.id, "the rule that an action on annotations keeps the page").detail }
-      : ran
-  }
-  const ran = run(page, args, { ...ctx, newId: skipping(ctx.newId, () => idsIn(page)) })
-  if (!ran || "declined" in ran) return ran
-  const next = ran.next as ItemPage
-  if (next.id !== page.id)
-    return { declined: brokenResult(action.id, "the rule that an action on a page keeps its id").detail }
-  if (at.book === NOT_IN_BOOK) return ran
-  return { ...ran, next: next === page ? at.book : putPage(at.book, next) }
-}
-
-// アクションデリゲートに行わせるアクションの対象（手元の値の種類）
-const DELEGATED_TARGETS: readonly ActionTarget[] = ["book", "page"]
-
-// 文脈 ctx の run に渡すアクションデリゲート（決まりは core/def/action.ts の ActionDelegate）。
-// 中のアクションの run には、ctx からレコードが対象のアクションだけが受ける物と permittedPages を除いた文脈を渡し、振る id は ctx の newId から振る（外の run が振る id とも重ならない）
-function delegateOf(ctx: ActionContext): ActionDelegate {
-  const {
-    permittedPages: _pages,
-    books: _books,
-    records: _records,
-    keys: _keys,
-    record: _record,
-    find: _find,
-    number: _number,
-    numberOf: _numberOf,
-    received: _received,
-    ...inner
-  } = ctx
-  // 行う前の確かめ: アクションと引数の形を通した値（断るなら、そのわけ）
-  const checked = (subject: DelegatedSubject, id: string, args: unknown) => {
-    const action: ActionDef | undefined = ctx.catalog.actions.get(id)
-    if (!action || !DELEGATED_TARGETS.includes(action.target)) return { ok: false as const, reason: "unknown" as const }
-    // ページそのものには、ページが対象のアクションだけを行える
-    if ("held" in subject && action.target !== "page") return { ok: false as const, reason: "unknown" as const }
-    if (action.target === "page" && !("held" in subject)) {
-      const at = subject as { book: StageLineup; page: string }
-      if (findPage(lineupWithoutHiddenOf(at.book), at.page) === NO_PAGE)
-        return { ok: false as const, reason: "no-page" as const }
-    }
-    const parsed = parseArgs(action, args, ctx.catalog)
-    if (!parsed.success) return { ok: false as const, reason: "bad-args" as const }
-    if (!delegateAllows(inner, action, subject, parsed.data))
-      return { ok: false as const, reason: "not-allowed" as const }
-    return { ok: true as const, action, args: parsed.data }
-  }
-  return {
-    allows: (subject, id, args) => checked(subject, id, args).ok,
-    perform: <S extends DelegatedSubject>(subject: S, id: string, args: unknown) => {
-      const c = checked(subject, id, args)
-      if (!c.ok) return c
-      let newIds = 0
-      const counted = () => {
-        newIds++
-        return inner.newId()
-      }
-      // ページそのものは、ブックの外のページとして行う（行った後の値は、返ったページ）
-      const at =
-        "held" in subject ? { book: NOT_IN_BOOK, page: subject.held.id, held: subject.held, folders: [] } : subject
-      const ran = runAction(c.action, at, c.args, { ...inner, newId: counted })
-      if (!isDone(ran)) return { ok: false, reason: "refused", declined: ran ?? { declined: noReason(id).detail } }
-      if ((ran.others ?? []).length > 0)
-        return { ok: false, reason: "refused", declined: { declined: othersRefused(id, c.action.target).detail } }
-      return { ok: true, next: ran.next, result: ran.result, newIds } as Delegated<never>
-    },
-  }
-}
-
-const badArgs = (error: z.ZodError): BadArgs => ({ ok: false, reason: "bad-args", issues: error.issues })
-
-// 引数 args を、アクション action の引数の形に通す。形に合っても、列挙の印の所に機能台帳に無い値があれば、合わなかったとする（core/enum-ref.ts）
-function parseArgs(action: ActionDef, args: unknown, catalog: CoreCatalog) {
-  const parsed = action.args.safeParse(args)
-  if (!parsed.success) return parsed
-  const issues = enumArgsIssues(action, parsed.data, catalog)
-  return issues.length === 0 ? parsed : { success: false as const, error: new z.ZodError(issues) }
-}
-
 // 対象 subject に、アクション id を引数 args で行う
 export function perform<Id extends ActionId, S extends SubjectOf<Id> = SubjectOf<Id>>(
   subject: S,
@@ -443,7 +151,7 @@ export function perform<Id extends ActionId, S extends SubjectOf<Id> = SubjectOf
   return performById(subject, id, args, ctx) as Performed<Id, S>
 }
 
-// perform と同じく行う。どのアクションかを型で言えないとき（乗せた変更・世界から引いた対象など）に、id を文字で渡す（無いアクションなら unknown で断る）
+// perform と同じく行う。どのアクションかを型で言えないとき（乗せた変更・状態から引いた対象など）に、id を文字で渡す（無いアクションなら unknown で断る）
 export function performById(subject: unknown, id: string, args: unknown, ctx: ActionContext): Performed<ActionId> {
   const action: ActionDef | undefined = ctx.catalog.actions.get(id)
   if (!action) return { ok: false, reason: "unknown" }
@@ -464,34 +172,43 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
       reason: "refused",
       detail: `${id} does not receive payloads from the plugin ${ctx.received.plugin}`,
     }
+  // レコード・ブックのアノテーションが対象か、宛先がブックの外のページ・バインダなら、前置きのあと、その道の結果の確かめだけをする
+  const alone = (at: unknown, done: (ran: Ran) => Performed<ActionId>, runOn?: unknown, given = ctx) => {
+    const out = ranAlone(action, at, args, given, runOn)
+    return out.ok ? done(out.ran) : out
+  }
   if (action.target === "annotations" && onRecord(subject))
-    return performOnRecord(action, subject, args, ctx) as Performed<ActionId>
+    return alone(subject, ran => recordAnnotationsDone(action, subject, ran, ctx))
   if (action.target === "annotations" && onBook(subject))
-    return performOnBook(action, subject, args, ctx) as Performed<ActionId>
+    return alone(subject, ran => bookAnnotationsDone(action, subject, ran, ctx))
   if (action.target === "page" || action.target === "annotations") {
     const at = subject as PageAt
-    if (at.book === NOT_IN_BOOK) return performOutsidePage(action, at, args, ctx) as Performed<ActionId>
-    if (findPage(at.book, at.page) === NO_PAGE) return noPage(at.page)
+    // バインダ背景のページには、アノテーションを付けず、AI はページが対象のアクションのうち slide で付く物（形を直すアクション）でだけ直す
+    const declines = action.target === "annotations" || (isAI(ctx.actor) && action.attach?.slides !== true)
+    if (at.book === NOT_IN_BOOK) {
+      if (declines && isBinderBackgroundAmong(at.folders, at.page)) return binderBackgroundPage(at.page)
+      return alone(at, ran => outsidePageDone(action, at, ran, ctx))
+    }
+    if (findActionPage(at.book, at.page) === NO_PAGE) return noPage(at.page)
+    if (declines && findPage(at.book, at.page) === NO_PAGE) return binderBackgroundPage(at.page)
   }
-  if (action.target === "book" && (subject as BinderOutsideBook).book === NOT_IN_BOOK)
-    return performOutsideBinder(action, subject as BinderOutsideBook, args, ctx) as Performed<ActionId>
+  if (action.target === "book" && (subject as BinderOutsideBook).book === NOT_IN_BOOK) {
+    const at = subject as BinderOutsideBook
+    const was = outsideBinderOf(action, at)
+    if ("ok" in was) return was
+    // run には、バインダの id とそのバインダ 1 つだけの並びを渡す。run が振る id は、書庫のどの行の id とも、バインダの中のどの id とも重ならない
+    const given: StageLineup = { id: was.id, lineup: [was] }
+    const newId = skipping(ctx.newId, () => rowIdsIn(at.library))
+    return alone(at, ran => outsideBinderDone(action, at, was, ran, ctx), given, { ...ctx, newId })
+  }
   // ブックを変えるアクション（ブックが対象か、ページが対象）の、行う前のブック
   const before =
     action.target === "book" ? (subject as Book) : action.target === "page" ? (subject as PageInBook).book : undefined
-  const parsed = parseArgs(action, args, ctx.catalog)
-  const unnamed =
-    parsed.success && action.target === "library" ? backyardPageMissed(action, parsed.data, subject as Library) : null
-  if (unnamed) return unnamed
-  const permitted = permits(ctx, action, subject, parsed)
-  if (!permitted.ok) return permitted
-  if (!parsed.success) return badArgs(parsed.error)
-  const ran = runAction(
-    action,
-    subject,
-    parsed.data,
-    permitted.pages ? { ...ctx, permittedPages: permitted.pages } : ctx,
-  )
-  if (!isDone(ran)) return ranRefused(id, ran)
+  const parsed = parsedFor(action, args, subject, ctx)
+  if ("ok" in parsed) return parsed
+  const out = ranPermitted(action, subject, parsed, ctx)
+  if (!out.ok) return out
+  const { ran } = out
   // 書庫が対象なら、行う前と後の書庫から組んだブック（確かめは、ブックの値で行う）
   const wasBooks = action.target === "library" ? libraryOf(subject as Library) : undefined
   const next = before
@@ -538,27 +255,8 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
       return brokenResult(id, "the shape or the rules of the annotations")
   }
   const others = (ran.others ?? []) as readonly OtherRecord<never>[]
-  // 送る matomezu ペイロードと AI 編集チケットは、レコードか書庫が対象のアクションだけ。ペイロードは、行う者が利用者か、ワークルームに入っている AI のときだけ（送り手は行った者）
-  const sends = action.target === "library" || isRecordTarget(ctx.catalog, action.target)
-  const payloads = sends ? (ran.payloads ?? []) : []
-  const tickets = sends ? (ran.aiEditTickets ?? []) : []
-  // 書庫が対象のアクションのチケットは、writes に書いた種類だけ
-  if (
-    action.target === "library" &&
-    tickets.some(t => !("subject" in t) || !(action.writes ?? []).includes(t.subject as never))
-  )
-    return { ok: false, reason: "refused", detail: `${id} returns an AI edit ticket of a kind it does not write` }
-  if (payloads.length > 0 && isAI(ctx.actor) && workroomOfActor(ctx.actor) === NO_WORKROOM)
-    return { ok: false, reason: "refused", detail: "only the user or an AI in a workroom sends payloads" }
-  if (payloads.length > 0 && action.unattended)
-    return { ok: false, reason: "refused", detail: `${id} takes payloads unattended, so it sends none` }
-  const unreceived = payloads.map(p => payloadRefusal(ctx.catalog, p)).find(d => d !== null)
-  if (unreceived) return { ok: false, reason: "refused", detail: unreceived }
-  // リフレッシュリクエストは、書庫かレコードが対象のアクションで、行う者がワークルームに入っている AI のときだけ
-  const refresh =
-    action.target === "library" || isRecordTarget(ctx.catalog, action.target) ? ran.refreshRequest : undefined
-  if (refresh && (!isAI(ctx.actor) || workroomOfActor(ctx.actor) === NO_WORKROOM))
-    return { ok: false, reason: "refused", detail: "only an AI in a workroom asks to have its conversation refreshed" }
+  const sends = sendsOf(action, ran, ctx)
+  if ("ok" in sends) return sends
   const recordTarget = isRecordTarget(ctx.catalog, action.target)
   // 書庫が対象のアクションも、writes に書いた種類のレコードを others で変えられる（宛先のレコードは無い）
   if (recordTarget || (action.target === "library" && others.length > 0)) {
@@ -585,105 +283,87 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
     next: done.next,
     result: done.result,
     ...(others.length > 0 ? { others } : {}),
-    ...(tickets.length > 0 ? { aiEditTickets: tickets } : {}),
-    ...(payloads.length > 0 ? { payloads: payloads.map(p => ({ ...p, plugin: pluginOf(action.id) })) } : {}),
-    ...(refresh ? { refreshRequest: refresh } : {}),
+    ...(sends.aiEditTickets.length > 0 ? { aiEditTickets: sends.aiEditTickets } : {}),
+    ...(sends.payloads.length > 0 ? { payloads: sends.payloads } : {}),
+    ...(sends.refreshRequest ? { refreshRequest: sends.refreshRequest } : {}),
   } as Performed<ActionId>
 }
 
-// アクション id のプラグイン（名前空間の無い土台のアクションは空）
-const pluginOf = (id: string): string => splitId(id).owner ?? ""
+// 前置きを通った run の結果（Done）
+type Ran = Done<ActionTarget, unknown>
 
-// matomezu ペイロード p の送り先と返事・届かなかった結果の先が、その印を持つレシーバーでなければ（レシーバー宛てなら、封筒の id が空でも）、AI への説明
-function payloadRefusal(catalog: CoreCatalog, p: Payload): string | null {
-  const not = (to: ReceiverDestination | undefined, receives: Receives): string | null =>
-    to === undefined || catalog.actions.get(to.receiver)?.receives === receives
-      ? null
-      : `the payload names ${to.receiver}, which is not an action that receives ${receives}`
-  const where = isReceiverPayload(p) ? p.to.receiver : p.to.workroom
-  // 型で防ぐが、動的に取り込むプラグインは型を通らない
-  if (p.to.hostId === "") return `the payload to ${where} has an empty hostId (leave it out for this host)`
-  if (p.to.host === "") return `the payload to ${where} has an empty host (leave it out for this host)`
-  if (p.to.hostId !== undefined && p.to.host !== undefined)
-    return `the payload to ${where} has both hostId and host: give one`
-  if (p.noRecipient !== undefined && !NO_RECIPIENTS.includes(p.noRecipient))
-    return `the payload to ${where} has noRecipient ${JSON.stringify(p.noRecipient)}: give one of ${NO_RECIPIENTS.join(", ")}`
-  if (p.noRecipient !== undefined && (isOtherHostPayload(p) || p.undelivered !== undefined))
-    return `the payload to ${where} has noRecipient, which is only for this host and not with undelivered`
-  if ((isReceiverPayload(p) || p.undelivered !== undefined) && !p.id) return `the payload to ${where} has no id`
-  const undelivered = not(p.undelivered, "undelivered")
-  if (isReceiverPayload(p) && p.assets && !fitsPayloadAssets(p.assets))
-    return `the payload to ${where} names more than ${PAYLOAD_ASSETS_MAX} assets, the same asset twice, or a string that is not an asset id`
-  if (!isReceiverPayload(p)) return not(p.replyReceiver, "messages") ?? undelivered
-  // ほかのホストのレシーバーは、そのホストが確かめる
-  return (isOtherHostPayload(p) ? null : not(p.to, "messages")) ?? undelivered
-}
-
-// レシーバーへの 1 通が添えるアセットの id が形に合うか（数が上限まで・どれもアセットの id の形・重ならない）
-const fitsPayloadAssets = (ids: readonly string[]): boolean =>
-  ids.length <= PAYLOAD_ASSETS_MAX && new Set(ids).size === ids.length && ids.every(id => ASSET_ID_PATTERN.test(id))
-
-// 書庫を was から next に変えるアクション action の結果の確かめ（書庫が対象のアクションと、ブックの外のバインダに行った、ブックが対象のアクションで同じ決まりを使う）。
-// 認可ステップの守らせること・ブックと書庫ホームやフォルダの行の形・システムフォルダ・バックヤード（in-backyard）・ページのタイプ・名前の重なり・ブックの外の決まりとページの形のどれかを守らなければ、その断り（守れば null）
-function libraryRefusal(ctx: ActionContext, action: ActionDef, was: Library, next: Library): Refused | null {
-  const broke = (what: string) => brokenResult(action.id, what)
-  const kept = brokenIn(ctx, action, was, next)
-  if (kept) return { ok: false, reason: "denied", ...kept }
-  const before = libraryOf(was)
-  const after = libraryOf(next)
-  // ブックのフォルダは、どれもブックに組める（並びのエントリの中身が、書庫に在る。窓が中身を持たないブックも、ページメタで確かめる。
-  // 中身を持たないブックは before にも after にも入らないので、下の確かめは、窓では中身を持つブックだけを見る。ブックの外のバインダに行うアクションは、ほかのブックを変えない）
-  if (!Object.values(next.folders).every(f => f.folderRole !== "book" || bookMetaOf(next, f.id) !== undefined))
-    return broke("a book (an entry of its lineup is not in the library)")
-  // 変わった書庫ホーム・ゴミ箱・フォルダの行は、形に合う
-  const shaped = Object.values(next.folders).every(
-    f => !isOpenRole(f.folderRole) || was.folders[f.id] === f || homeOrFolderHolds(f),
-  )
-  if (!shaped) return broke("the shape of a folder")
-  if (!systemFoldersKept(ctx.catalog, was, next))
-    return refusedWith("a system folder keeps its mark, and is not removed while its plugin is on")
-  const breach = backyardBreach(ctx.catalog, action, was, next)
-  if (breach) return refusedInBackyard(breach)
-  // 行う前から在るページとバインダのタイプも、変えない（ブックの中と外の間を動いても）
-  const typesKept = keepsTypesIn(was, next)
-  // 同じ入れ物の中の名前の重なりは、ブックの決まりで断る前に、名前が重なる断りにする
-  const clashes = titleClashes(next, ctx.naming)
-  if (clashes.length > 0) return titleTaken(next, clashes, ctx.naming)
-  if (!typesKept) return refusedWith(PAGE_TYPE_KEPT)
-  if (!librarySettles(ctx.catalog, before, after))
-    return broke("the shape or the rules of a book, or ids repeated between books")
-  if (!outsideHolds(ctx.catalog, was, next)) return broke("the rules of the pages and binders outside books")
-  if (!outsidePagesSettle(ctx.catalog, was, next)) return broke("the shape or the rules of a page outside books")
-  return null
-}
-
-// ブックの外のバインダ at に、ブックが対象のアクション action を引数 args で行う（perform の、宛先がブックの外のバインダのときの道）。
-// 使えるかと認可ステップは、アクションが変える所を中のページそのものに直して問い（core/perform-library.ts の binderAsksOf）、run にはバインダの id とそのバインダ 1 つだけの並びを渡す。
-// 返った並びが、同じバインダ 1 つだけでない（バインダを足した・消した・並びに直にページを置いた）か、バインダの名前を変えていたら断る（名前は、書庫が対象のアクションが変える）。
-// 中のページを書き戻した書庫を、書庫が対象のアクションと同じに整えて確かめる。ブックにだけ行えるアクション（takesBook）と、バインダがブックの外に無いときは断る
-function performOutsideBinder(
+// アクション action の引数 args を通した値（列挙の印も）。書庫が対象のアクションで、通った引数の backyardPage で名乗るページが 1 枚に決まらなければ、その断り。
+// perform と permitted で同じ決まりを使う
+function parsedFor(
   action: ActionDef,
-  at: BinderOutsideBook,
+  args: unknown,
+  subject: unknown,
+  ctx: PermitContext,
+): ReturnType<typeof parseArgs> | NoPage | Refused {
+  const parsed = parseArgs(action, args, ctx.catalog)
+  const unnamed =
+    parsed.success && action.target === "library" ? backyardPageMissed(action, parsed.data, subject as Library) : null
+  return unnamed ?? parsed
+}
+
+// 対象 subject に、アクション id を引数 args で行えるかを、行う前に問う（run は回さない）。引数の通し方と backyardPage の確かめは perform と同じ（parsedFor）。
+// 引数が揃う前にも問えるよう、形に合わない引数は bad-args にせず、そのときは所のステップでも止めない（所が出せないため）。ほかは perform の行う前の確かめと同じ
+export function permitted(subject: unknown, id: string, args: unknown, ctx: PermitContext): Permitted | Refused {
+  const action: ActionDef | undefined = ctx.catalog.actions.get(id)
+  if (!action) return { ok: false, reason: "unknown" }
+  const parsed = parsedFor(action, args, subject, ctx)
+  if ("ok" in parsed) return parsed
+  const answer = permits(ctx, action, subject, parsed)
+  return answer.ok ? { ok: true } : answer
+}
+
+// アクション action を、引数を通した値 parsed で対象 subject に行う前置き（どの道も同じ決まり）。
+// 使えるかと認可ステップを subject で問い、引数が形に合わなければ bad-args、run を runOn（無ければ subject）に回し、断ったらその断り。断る順は、使えない・認可ステップが止める・引数が合わない・run が断る
+function ranPermitted(
+  action: ActionDef,
+  subject: unknown,
+  parsed: ReturnType<typeof parseArgs>,
+  ctx: ActionContext,
+  runOn: unknown = subject,
+): { ok: true; ran: Ran } | Refused {
+  const permitted = permits(ctx, action, subject, parsed)
+  if (!permitted.ok) return permitted
+  if (!parsed.success) return badArgs(parsed.error)
+  const ran = runAction(action, runOn, parsed.data, permitted.pages ? { ...ctx, permittedPages: permitted.pages } : ctx)
+  return isDone(ran) ? { ok: true, ran } : ranRefused(action.id, ran)
+}
+
+// ほかのレコードを変えない道（レコード・ブックのアノテーションが対象か、宛先がブックの外のページ・バインダ）の前置き: 引数を通し、ranPermitted のあと、run が others を返したら断る
+function ranAlone(
+  action: ActionDef,
+  subject: unknown,
   args: unknown,
   ctx: ActionContext,
-): Performed<ActionId> {
+  runOn?: unknown,
+): { ok: true; ran: Ran } | Refused {
+  const out = ranPermitted(action, subject, parseArgs(action, args, ctx.catalog), ctx, runOn ?? subject)
+  return out.ok && (out.ran.others ?? []).length > 0 ? othersRefused(action.id, action.target) : out
+}
+
+// ブックが対象のアクション action を行うブックの外のバインダ at の、今のバインダ（バインダがブックの外に無いときと、ブックにだけ行えるアクション（takesBook）なら、その断り）。
+// 使えるかと認可ステップは、アクションが変える所を中のページそのものに直して問う（core/perform-library.ts の binderAsksOf）
+function outsideBinderOf(action: ActionDef, at: BinderOutsideBook): BinderEntry | Refused {
   const was = outsideBinderIn(at.library, at.binder)
   if (!was) return refusedWith(`there is no binder outside books with the id ${idInText(at.binder)}`)
   if (takesBook(action)) return refusedWith(`${action.id} is done on a book only, not on a binder outside books`)
-  const parsed = parseArgs(action, args, ctx.catalog)
-  const permitted = permits(ctx, action, at, parsed)
-  if (!permitted.ok) return permitted
-  if (!parsed.success) return badArgs(parsed.error)
-  // run が振る id は、書庫のどの行の id とも、バインダの中のどの id とも重ならない
-  const newId = skipping(ctx.newId, () => rowIdsIn(at.library))
-  const given: StageLineup = { id: was.id, lineup: [was] }
-  const ran = runAction(action, given, parsed.data, {
-    ...ctx,
-    newId,
-    ...(permitted.pages ? { permittedPages: permitted.pages } : {}),
-  })
-  if (!isDone(ran)) return ranRefused(action.id, ran)
-  if ((ran.others ?? []).length > 0) return othersRefused(action.id, "book")
+  return was
+}
+
+// ブックの外のバインダ at（今のバインダ was）に行った run の結果 ran の確かめ。
+// 返った並びが、同じバインダ 1 つだけでない（バインダを足した・消した・並びに直にページを置いた）か、バインダの名前を変えていたら断る（名前は、書庫が対象のアクションが変える）。
+// 中のページを書き戻した書庫を、書庫が対象のアクションと同じに整えて確かめる
+function outsideBinderDone(
+  action: ActionDef,
+  at: BinderOutsideBook,
+  was: BinderEntry,
+  ran: Ran,
+  ctx: ActionContext,
+): Performed<ActionId> {
   const [now, ...rest] = (ran.next as StageLineup).lineup
   if (now?.kind !== "binder" || rest.length > 0 || now.id !== was.id)
     return refusedWith(
@@ -701,21 +381,14 @@ function performOutsideBinder(
   return { ok: true, next: next as never, result: ran.result as never }
 }
 
-// レコードのアノテーション at に、アノテーションが対象のアクション action を引数 args で行う（perform の、宛先がレコードのときの道）。
-// 使えるかと認可ステップは、そのレコード（種類はレコードの種類）で問い、返した並びを、レコードの答える id で確かめる（レコードは変わらないので、行った後の認可ステップの確かめは無い）
-function performOnRecord(
+// レコードのアノテーション at に行った run の結果 ran の確かめ（使えるかと認可ステップは、そのレコード（種類はレコードの種類）で問うた）。
+// 返した並びを、レコードの答える id で確かめる（レコードは変わらないので、行った後の認可ステップの確かめは無い）
+function recordAnnotationsDone(
   action: ActionDef,
   at: RecordAnnotationsAt,
-  args: unknown,
+  ran: Ran,
   ctx: ActionContext,
 ): Performed<ActionId> {
-  const parsed = parseArgs(action, args, ctx.catalog)
-  const permitted = permits(ctx, action, at, parsed)
-  if (!permitted.ok) return permitted
-  if (!parsed.success) return badArgs(parsed.error)
-  const ran = runAction(action, at, parsed.data, ctx)
-  if (!isDone(ran)) return ranRefused(action.id, ran)
-  if ((ran.others ?? []).length > 0) return othersRefused(action.id, "annotations")
   const { annotations } = ran.next as RecordAnnotations
   const { subject, record } = at.holder
   if (!recordAnnotationsSettle(ctx.catalog, subject, record, at.annotations, annotations))
@@ -723,43 +396,29 @@ function performOnRecord(
   return { ok: true, next: ran.next as never, result: ran.result as never }
 }
 
-// ブックのアノテーション at に、アノテーションが対象のアクション action を引数 args で行う（perform の、宛先がブックか、ブックの外のバインダのときの道）。
-// 使えるかと認可ステップは、そのブック（バインダなら中のページそのもの）で問い、返した並びを確かめる（ブックは変わらないので、行った後の認可ステップの確かめは無い）
-function performOnBook(
+// ブックのアノテーション at（宛先はブックか、ブックの外のバインダ）に行った run の結果 ran の確かめ（使えるかと認可ステップは、そのブック（バインダなら中のページそのもの）で問うた）。
+// 返した並びを確かめる（ブックは変わらないので、行った後の認可ステップの確かめは無い）
+function bookAnnotationsDone(
   action: ActionDef,
   at: BookAnnotationsAt,
-  args: unknown,
+  ran: Ran,
   ctx: ActionContext,
 ): Performed<ActionId> {
-  const parsed = parseArgs(action, args, ctx.catalog)
-  const permitted = permits(ctx, action, at, parsed)
-  if (!permitted.ok) return permitted
-  if (!parsed.success) return badArgs(parsed.error)
-  const ran = runAction(action, at, parsed.data, ctx)
-  if (!isDone(ran)) return ranRefused(action.id, ran)
-  if ((ran.others ?? []).length > 0) return othersRefused(action.id, "annotations")
   const { annotations } = ran.next as BookAnnotations
   if (!bookAnnotationsSettle(ctx.catalog, annotatedId(at), at.annotations, annotations))
     return brokenResult(action.id, "the shape or the rules of the annotations on a book")
   return { ok: true, next: ran.next as never, result: ran.result as never }
 }
 
-// ブックの外のページ at に、ページかアノテーションが対象のアクション action を引数 args で行う（perform の、宛先がブックの外のページのときの道）。
-// 使えるかと認可ステップは、そのページそのもので問い、run が返したページをノーマライズステップで整え、認可ステップの守らせること（kind "page"）と、
-// ページの形と決まりとタイプを確かめる（アノテーションが対象なら、変わらないページで確かめ、アノテーションの決まりを見る）
-function performOutsidePage(
+// ブックの外のページ at に、ページかアノテーションが対象のアクション action を行った run の結果 ran の確かめ（使えるかと認可ステップは、そのページそのもので問うた）。
+// run が返したページをノーマライズステップで整え、認可ステップの守らせること（kind "page"）と、ページの形と決まりとタイプを確かめる
+// （アノテーションが対象なら、変わらないページで確かめ、アノテーションの決まりを見る）
+function outsidePageDone(
   action: ActionDef,
   at: PageOutsideBook | (AnnotationsAt & PageOutsideBook),
-  args: unknown,
+  ran: Ran,
   ctx: ActionContext,
 ): Performed<ActionId> {
-  const parsed = parseArgs(action, args, ctx.catalog)
-  const permitted = permits(ctx, action, at, parsed)
-  if (!permitted.ok) return permitted
-  if (!parsed.success) return badArgs(parsed.error)
-  const ran = runAction(action, at, parsed.data, ctx)
-  if (!isDone(ran)) return ranRefused(action.id, ran)
-  if ((ran.others ?? []).length > 0) return othersRefused(action.id, action.target)
   const { held, folders } = at
   const broke = (after: ItemPage) =>
     brokenPage(ctx, action, {
@@ -791,7 +450,7 @@ function performOutsidePage(
     return refusedWith(
       `${action.id} would change a setting kept by the page as a whole; actions on the library change it`,
     )
-  return { ok: true, next, result: ran.result as never }
+  return { ok: true, next: next as never, result: ran.result as never }
 }
 
 // ページ before と after で、ステージエントリが持つ設定の項目（holder が "outermost" の項目）の値が同じか
@@ -800,78 +459,3 @@ function keepsOutermostSettings(catalog: CoreCatalog, before: object, after: obj
   const [was, now] = [valuesOf(before), valuesOf(after)]
   return [...catalog.settings.values()].every(d => d.holder !== "outermost" || was[d.id] === now[d.id])
 }
-
-// 名前が重なる断り（説明 detail）。書庫 library のフォルダ clashes（titleClashes）で重なった相手がシステムフォルダなら、その印を添える（名前は naming で引く）
-function titleTakenOf(detail: string, library: Library, clashes: readonly string[], naming: Naming): Refused {
-  const systemFolder = clashedSystemFolder(library, clashes, naming)
-  return { ok: false, reason: "refused", kind: TITLE_TAKEN, detail, ...(systemFolder ? { systemFolder } : {}) }
-}
-
-// 同じフォルダ（ゴミ箱の直下を除く）の中で、名前が重なる断り
-export const titleTaken = (library: Library, clashes: readonly string[], naming: Naming): Refused =>
-  titleTakenOf(
-    "an entry with the same title is already in the same folder (titles do not repeat within a folder); use another title",
-    library,
-    clashes,
-    naming,
-  )
-
-// ブックの並びかバインダの中で、名前が重なる断り
-const titleTakenInBook: Refused = {
-  ok: false,
-  reason: "refused",
-  kind: TITLE_TAKEN,
-  detail:
-    "a page or binder with the same title is already in the same book or binder (titles do not repeat there); use another title",
-}
-
-// 言語を変えると、その言語で引く名前（システムフォルダ）が、同じフォルダのほかの物と重なる断り
-export const languageTitleTaken = (library: Library, clashes: readonly string[], naming: Naming): Refused =>
-  titleTakenOf(
-    "in that language, the title of a system folder would be the same as that of another entry in the same folder; rename that entry first",
-    library,
-    clashes,
-    naming,
-  )
-
-// バックヤードの決まりを守らない断り（detail は AI への説明に載る英語の文）
-const refusedInBackyard = (detail: string): Refused => ({ ok: false, reason: "refused", kind: IN_BACKYARD, detail })
-
-// 原因を言う規則の断り（detail は AI への説明に載る英語の文）
-type RefusedWith = { ok: false; reason: "refused"; detail: string }
-export const refusedWith = (detail: string): RefusedWith => ({ ok: false, reason: "refused", detail })
-
-// run が行った（断らなかった）か
-const isDone = <D>(ran: D | Declined | null): ran is D => ran !== null && !("declined" in (ran as object))
-
-// アクション id の run の断り ran を、perform の断りにする（添えた理由と種類を載せる）
-const ranRefused = (id: string, ran: Declined | null): Refused =>
-  ran === null
-    ? noReason(id)
-    : {
-        ok: false,
-        reason: "refused",
-        detail: ran.declined,
-        ...(ran.kind === undefined ? {} : { kind: ran.kind }),
-        ...(ran.message === undefined ? {} : { message: ran.message }),
-      }
-
-// run が理由を言わずに断った（null を返した）。run の型は null を返せないので、型を通らない JS のプラグインのための守り
-const noReason = (id: string): RefusedWith =>
-  refusedWith(
-    `${id} refused it without saying why (most often, something its args name is not there, or not in the state it needs); read what it names to check`,
-  )
-
-// 頼み方でなく、アクションの作りの間違いで断る（what は起きた事）
-const actionFault = (what: string): RefusedWith =>
-  refusedWith(`${what}; this is a fault of the action, not of the request: tell the user`)
-
-// run が返した結果が、土台の決まり what を守らない
-export const brokenResult = (id: string, what: string): RefusedWith => actionFault(`the result of ${id} breaks ${what}`)
-
-// ほかのレコード（others）を変えられない対象 target のアクションが、変えた
-const othersRefused = (id: string, target: string): RefusedWith =>
-  brokenResult(id, `the rule that an action on ${target} changes no other records`)
-
-// ページとバインダのタイプは作ったあと変えない
-const PAGE_TYPE_KEPT = "the type of a page or a binder does not change once it is made; make a new one instead"

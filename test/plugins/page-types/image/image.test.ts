@@ -1,16 +1,14 @@
 // 画像のプラグイン: 画像のフォルダの中と外を分ける認可ステップ（base の holds-page-type） を、perform を通して確かめる。
 // 画像のページは画像のフォルダとその下だけに作り・動かし、ほかの物は中へ入れず、中のフォルダは外へ出さない。ゴミ箱との間は行き来できる
 import { expect, test } from "bun:test"
-import { USER } from "../../../../web/src/core/actor"
 import type { CommandId } from "../../../../web/src/core/catalog"
 import type { CoreCatalog } from "../../../../web/src/core/core-catalog"
-import { type ActionContext, ANY_PAGE_TYPE, NO_CONTROL_CENTER } from "../../../../web/src/core/def/action"
+import { ANY_PAGE_TYPE, NO_CONTROL_CENTER } from "../../../../web/src/core/def/action"
 import { HOME_ID } from "../../../../web/src/core/folders"
 import { withChanges } from "../../../../web/src/core/folders-changes"
 import { type PerformedIn, performIn, permittedIn, type World } from "../../../../web/src/core/perform-world"
 import type { ItemPage } from "../../../../web/src/core/placed"
 import { NO_PAGE } from "../../../../web/src/core/stage"
-import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { HOLDS_PAGE_TYPE_CHECK } from "../../../../web/src/plugins/base/library/system-folders"
 import { pageArea } from "../../../../web/src/plugins/base/place/grow"
 import { SCRAP, scrapSpaceOf, wholePage } from "../../../../web/src/plugins/base/scrap/scrap"
@@ -18,20 +16,12 @@ import { IMAGE, IMAGES, imageSizeOf, NO_IMAGE_SIZE } from "../../../../web/src/p
 import { isShown, screenCommandContext } from "../../../../web/src/store/commands"
 import { worldOf } from "../../../../web/src/store/world"
 import { DRAWING } from "../../../lineup"
-import { CORE_CATALOG, newStore, sequence, settleIn } from "../../../support"
+import { actionCtx, CORE_CATALOG, newStore, settleIn } from "../../../support"
 
 const NOW = "2026-11-27T01:00:00.000Z"
 const ASSET = "a".repeat(64)
 
-const ctxOf = (): Omit<ActionContext, "naming"> => ({
-  catalog: CORE_CATALOG,
-  controlCenter: BUILTIN_CONTROL_CENTER,
-  lang: "en",
-  newId: sequence("n"),
-  now: NOW,
-  today: "2026-11-27",
-  actor: USER,
-})
+const ctxOf = () => actionCtx({ now: NOW })
 const run = (world: World, id: string, args: unknown, on?: { book: string }): PerformedIn =>
   performIn(world, `@matomezu/base:${id}`, args, on, ctxOf())
 const after = (world: World, done: PerformedIn): World => {
@@ -43,7 +33,7 @@ const created = (done: PerformedIn): string => {
   return (done.result as { page: string }).page
 }
 
-// 書庫ホームに、画像のフォルダ（中にフォルダ sub と画像のページ img）・フォルダ f（中にマークダウンのページ md）・ブック b が在る世界
+// 書庫ホームに、画像のフォルダ（中にフォルダ sub と画像のページ img）・フォルダ f（中にマークダウンのページ md）・ブック b が在る状態
 function prepared() {
   const store = newStore({ now: () => NOW })
   settleIn(store)

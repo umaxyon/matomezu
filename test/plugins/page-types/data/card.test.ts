@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test"
 import { drawnAxes, drawnAxesDiff } from "../../../../web/src/plugins/page-types/data/chart/axes"
 import { cardsOf } from "../../../../web/src/plugins/page-types/data/chart/card"
-import { type DataProps, DataPropsSchema } from "../../../../web/src/plugins/page-types/data/chart/data"
+import { type ChartProps, ChartPropsSchema } from "../../../../web/src/plugins/page-types/data/chart/chart"
 import type { Table } from "../../../../web/src/plugins/page-types/data/dataset/table"
 
 const TABLE: Table = {
@@ -19,7 +19,7 @@ const TABLE: Table = {
     { id: "r3", cells: ["12/9", 72, 1234, 0.4] },
   ],
 }
-const props = (over: Partial<DataProps>): DataProps => DataPropsSchema.parse({ view: "card", ...over })
+const props = (over: Partial<ChartProps>): ChartProps => ChartPropsSchema.parse({ view: "card", ...over })
 
 test("値の列ごとに 1 枚。出す行が無ければ最後の行、単位は空なら出さない", () => {
   const cards = cardsOf(TABLE, props({ series: [{ column: "p", unit: "%" }, { column: "l" }] }))

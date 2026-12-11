@@ -2,15 +2,15 @@
 import { definePluginUi } from "../../../plugin-api/ui"
 import { MENU_ICONS } from "../../base/ui"
 import { DATA_PLUGIN } from "."
-import { DATA, DATA_EDIT_DIALOG } from "./chart"
-import { DataItemView, EditDataDialog } from "./chart/ui"
-import { DATASET, DATASET_PRESENTATION, DATASET_ROW_CONTEXT, DATASETS } from "./dataset"
+import { CHART, CHART_EDIT_DIALOG } from "./chart"
+import { ChartItemView, EditChartDialog } from "./chart/ui"
+import { DATASET, DATASET_CONTEXT, DATASET_PRESENTATION, DATASET_ROW_CONTEXT, DATASETS } from "./dataset"
 import { DatasetView } from "./dataset/ui"
 import { kit } from "./kit"
 import { MENU_ROW_ICONS } from "./menu-icons"
 
 // ツールボックスのアイコン（見出しの行と罫線の表）
-const DATA_ICON = (
+const CHART_ICON = (
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <rect x="4" y="5" width="16" height="14" rx="1.5" />
     <path d="M4 9.5h16M4 14h16M10 5v14" />
@@ -19,7 +19,10 @@ const DATA_ICON = (
 
 export const DATA_UI = definePluginUi(DATA_PLUGIN, {
   // 利用者がパーツポジションで項目を隠せる右クリックのメニュー
-  contextMenus: [{ id: kit.name("sheet-row-context"), title: kit.message("Right-click: dataset row") }],
+  contextMenus: [
+    { id: kit.name("dataset-context"), title: kit.message("Right-click: dataset"), kind: "page" },
+    { id: kit.name("sheet-row-context"), title: kit.message("Right-click: dataset row") },
+  ],
   pageTypeIcons: {
     [DATASET.id]: (
       <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none">
@@ -40,9 +43,11 @@ export const DATA_UI = definePluginUi(DATA_PLUGIN, {
       </svg>
     ),
   },
-  presentationViews: { [DATASET_PRESENTATION.id]: { view: DatasetView, contextMenus: [DATASET_ROW_CONTEXT] } },
-  items: { [DATA.id]: { view: DataItemView, icon: DATA_ICON } },
-  dialogViews: { [DATA_EDIT_DIALOG.id]: EditDataDialog },
+  presentationViews: {
+    [DATASET_PRESENTATION.id]: { view: DatasetView, contextMenus: [DATASET_CONTEXT, DATASET_ROW_CONTEXT] },
+  },
+  items: { [CHART.id]: { view: ChartItemView, icon: CHART_ICON } },
+  dialogViews: { [CHART_EDIT_DIALOG.id]: EditChartDialog },
   commandIcons: {
     [kit.name("sheet-row-add-above")]: MENU_ROW_ICONS.addAbove,
     [kit.name("sheet-row-add-below")]: MENU_ROW_ICONS.addBelow,
@@ -52,6 +57,7 @@ export const DATA_UI = definePluginUi(DATA_PLUGIN, {
 
 declare module "../../../core/catalog" {
   interface ContextMenuTable {
+    "@matomezu/data:dataset-context": Record<string, never> // データセットのページ（行番号の外。何も受け取らない）
     "@matomezu/data:sheet-row-context": { row: number } // データセットの行（右クリックした行番号の、見せる行の中の位置）
   }
 }

@@ -1,13 +1,16 @@
 // ストーリーの本文（ストーリーの地図の右の枠）: 下に線を引いた小見出しの下に、ふだんは Markdown として見出しを小さく抑えて描いたラベルと鉛筆のボタンで、鉛筆を押すと原文の入力Form になる。
 // 入力Form を離れると、使う側が片付け（onBlur）、ラベルに戻る。直せないときは鉛筆を出さない。
-// 見出しの右に、プロンプトのボタン（書いてあれば印を付ける。押すとプロンプトのダイアログを開く）と、その働きを出す「？」を置く（prompt を渡したときだけ）
-import { useState } from "react"
-import { useMessages } from "../../../plugin-api/ui"
+// 見出しの右に、プロンプトのボタン（StoryPromptButton。登録したストーリーで、使う側が prompt に渡したときだけ）を置く
+import { type ReactNode, useState } from "react"
+import { PROBE_ARG, useActions, useAllowedOn, useMessages } from "../../../plugin-api/ui"
 import { CompactMarkdown, controlClass, HelpButton, IconButton, TextArea } from "../../base/ui"
 import { PencilIcon } from "../icons"
 import { kit } from "../kit"
 import { SectionHead } from "../SectionHead"
+import { STORY_PROMPT } from "./actions"
+import { STORY_PROMPT_DIALOG } from "./dialog"
 import styles from "./StoryMap.module.css"
+import type { Story } from "./story"
 
 export function StoryBody({
   of,
@@ -24,7 +27,7 @@ export function StoryBody({
   onFocus: () => void
   onBlur: () => void
   onChange: (body: string) => void
-  prompt?: { written: boolean; onOpen: () => void } // 登録したストーリーで、プロンプトを書けるときだけ
+  prompt?: ReactNode // 見出しの右に置くプロンプトのボタン（登録したストーリーだけ）
 }) {
   const t = useMessages(kit)
   const [writing, setWriting] = useState(false)
@@ -39,21 +42,7 @@ export function StoryBody({
       <SectionHead
         aside={
           <span className={styles.bodyAside}>
-            {prompt ? (
-              <>
-                <button
-                  type="button"
-                  className={styles.promptButton}
-                  aria-label={t("Write the story prompt")}
-                  onClick={prompt.onOpen}
-                >
-                  <PencilIcon />
-                  {t("Prompt")}
-                  {prompt.written ? <span className={styles.promptMark} title={t("The story has a prompt")} /> : null}
-                </button>
-                <HelpButton text={t("What the story prompt does")} label={t("Story prompt")} />
-              </>
-            ) : null}
+            {prompt}
             {pencil}
           </span>
         }
@@ -79,5 +68,28 @@ export function StoryBody({
         <p className={styles.sideBodyEmpty}>{t("No body")}</p>
       )}
     </div>
+  )
+}
+
+// ストーリー story のプロンプトのボタン（書いてあれば印を付ける。押すとプロンプトのダイアログを開く）と、その働きを出す「？」。プロンプトを書けなければ出さない
+export function StoryPromptButton({ story }: { story: Story }) {
+  const t = useMessages(kit)
+  const actions = useActions()
+  const allowed = useAllowedOn(STORY_PROMPT.id, { prompt: PROBE_ARG }, { record: story.id }).ok
+  if (!allowed) return null
+  return (
+    <>
+      <button
+        type="button"
+        className={styles.promptButton}
+        aria-label={t("Write the story prompt")}
+        onClick={() => actions.openDialog(STORY_PROMPT_DIALOG.id, { story: story.id })}
+      >
+        <PencilIcon />
+        {t("Prompt")}
+        {story.prompt.trim() !== "" ? <span className={styles.promptMark} title={t("The story has a prompt")} /> : null}
+      </button>
+      <HelpButton text={t("What the story prompt does")} label={t("Story prompt")} />
+    </>
   )
 }

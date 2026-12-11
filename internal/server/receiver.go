@@ -1,7 +1,7 @@
 package server
 
 // レシーバー: matomezu ペイロードを受けると定義で名乗ったアクション（core の receives）。
-// アクションが返したレシーバー宛ての 1 通は、知らせの行列に乗せず、送ったバルクを書き終えて鍵を外したあとに、常駐がその場で順に行う（Perform）。
+// アクションが返したレシーバー宛ての 1 通は、知らせのキューに乗せず、送ったバルクを書き終えて鍵を外したあとに、常駐がその場で順に行う（Perform）。
 // 行うのは送り手（利用者か AI）で、封筒の id を Perform の番号にするので、同じ 1 通は二度行わず、前の答えを返す。
 // レシーバーが断ったら、その 1 通が届かなかった結果の先（undelivered）を、送り手と同じ者で行う（それも断られたら捨てる）。送ったバルクはもう書き終えているので、送り手には返さない。
 // 段数は、人も AI も挟まずに、レシーバーからレシーバーへ続いた段の数で、上限を超える 1 通は送らない（hopLimit）。AI の返事から行うレシーバーは 0 から数え直す。
@@ -9,7 +9,7 @@ package server
 // レシーバーの run が返した AI 宛ては、行った AI 自身へなら AI ラリーに数えず、ほかの AI へなら、行った AI からの向きで数える。
 //
 // 返事: replyReceiver を書いた AI 宛ての 1 通を届けたら、その封筒の id と返事を受けるレシーバーを、受けた参加者の物として覚える（replies。置き場所に残し、起動し直しても残る。resident_kept.go）。
-// 受けた AI は send_message の replyTo と args で 1 回だけ返せ、常駐はその AI を行う者にレシーバーを行う（レシーバーが断ったら、覚えを残して断りを返す）
+// 受けた AI は send_message の replyTo と args で 1 回だけ返せ、常駐はその AI をアクターにしてレシーバーを行う（レシーバーが断ったら、覚えを残して断りを返す）
 
 import (
 	"encoding/json"
@@ -62,7 +62,7 @@ type pendingReceive struct {
 	to          engine.ReceiverDestination
 	args        json.RawMessage
 	participant string // 送り手の AI の参加者の id（利用者なら空）
-	pairedHost  string // ほかのホストから届いた 1 通の鎖なら、そのホスト id（行う者はそのペアリングしたホスト）
+	pairedHost  string // ほかのホストから届いた 1 通の鎖なら、そのホスト id（アクターはそのペアリングしたホスト）
 	from        engine.PayloadSender
 	inReplyTo   string
 	hops        int
@@ -173,15 +173,9 @@ func (h *Hub) dropGoneRepliesHeld() {
 	if h.replies.len() == 0 {
 		return
 	}
-	records, err := h.participantsHeld()
+	joined, err := h.readJoinedParticipantsHeld()
 	if err != nil {
 		return
-	}
-	joined := map[string]bool{}
-	for _, r := range records {
-		if r.accepted() {
-			joined[r.ID] = true
-		}
 	}
 	h.replies.forgetIf(func(_ string, w replyWait) bool { return w.recipient != "" && !joined[w.recipient] })
 }
@@ -240,10 +234,10 @@ func (h *Hub) replyTo(req MessageRequest) (MessageSent, error) {
 
 // receivesMaxDetail は、1 つの頼みから広がるレシーバーの数の上限を超える 1 通を断るときの、AI への説明
 func receivesMaxDetail(receiver string) string {
-	return "the payload to the receiver " + receiver + " would make more than " + strconv.Itoa(receivesMax) + " receivers run from one request; nothing was changed"
+	return "the payload to the receiver " + receiver + " would make more than " + strconv.Itoa(receivesMax) + " receivers run from one request"
 }
 
 // hopLimitDetail は、段数の上限を超えるレシーバー宛ての 1 通を断るときの、AI への説明
 func hopLimitDetail(receiver string) string {
-	return "the payload to the receiver " + receiver + " would be passed on from receiver to receiver more than " + strconv.Itoa(hopLimit) + " times without a person or an AI; nothing was changed"
+	return "the payload to the receiver " + receiver + " would be passed on from receiver to receiver more than " + strconv.Itoa(hopLimit) + " times without a person or an AI"
 }

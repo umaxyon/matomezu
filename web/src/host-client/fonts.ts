@@ -4,10 +4,13 @@
 const FAMILY = "'Noto Sans JP'"
 const WEIGHTS = [400, 700] as const
 
+// 字の @font-face のファイル（画面の文書の場所から引く）
+export const FONTS_CSS = "fonts/noto-sans-jp.css"
+
 export function loadFonts() {
   const link = document.createElement("link")
   link.rel = "stylesheet"
-  link.href = "fonts/noto-sans-jp.css"
+  link.href = FONTS_CSS
   // 先に読めなくても、描くときに取りに行くだけなので、失敗は捨てる
   link.addEventListener("load", () => whenIdle(() => void readFirst().catch(() => undefined)), { once: true })
   document.head.append(link)

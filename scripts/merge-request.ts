@@ -18,9 +18,9 @@
 // 確かめの間は並んでいる印（requestsDir の下の <pid>.json）を置く。restart-subs は印のある worktree のサブを起動し直さない
 // 入れば 0、確かめで落ちた・衝突したら 1、頼めなければ 2 で終わる
 import { execFileSync, spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { commonDir, git, short, withLock } from "./git-main"
+import { commonDir, git, mainWorktree, short, withLock } from "./git-main"
 import {
   type Addressee,
   addresseeRefusal,
@@ -38,14 +38,9 @@ import {
 import { capped, inSlice } from "./mem-cap"
 import {
   appendHistory,
-  bunFailures,
-  describe,
-  type Failure,
   GENERATED,
   GO_MEM_GB,
-  goFailures,
   LINT,
-  lintFailures,
   queueDir,
   queuedRequests,
   type Request,
@@ -55,11 +50,12 @@ import {
   runFull,
   stoppedOf,
   TYPECHECK,
-  typecheckFailures,
   unreadByTests,
   unreadFailure,
 } from "./merge-queue"
-import { transcriptOf, workroomOf } from "./restart-subs"
+import { cwdOf, statOf } from "./proc"
+import { transcriptOf, workroomOf } from "./sessions"
+import { bunFailures, describe, type Failure, goFailures, lintFailures, typecheckFailures } from "./step-failures"
 import { knownFailures, knownKey, testerStopped } from "./tester"
 import { selectUnitTests } from "./unit-select"
 
@@ -90,20 +86,14 @@ export const precheckLock = (common: string) => join(common, "merge-request-prec
 // 頼みを流した Claude Code の会話から、参加しているワークルーム（親のプロセスを辿って claude を探す）
 export function requesterWorkroom(pid = process.ppid): string | undefined {
   for (let p = pid, hops = 0; p > 1 && hops < 20; hops++) {
-    let stat: string
-    try {
-      stat = readFileSync(`/proc/${p}/stat`, "utf8")
-    } catch {
-      return undefined
-    }
-    // comm は括弧の中で、空白を含みうる
-    const close = stat.lastIndexOf(")")
-    const comm = stat.slice(stat.indexOf("(") + 1, close)
-    if (comm === "claude") {
-      const transcript = transcriptOf(p, readlinkSync(`/proc/${p}/cwd`))
+    const stat = statOf(p)
+    if (!stat) return undefined
+    if (stat.comm === "claude") {
+      const cwd = cwdOf(p)
+      const transcript = cwd === undefined ? undefined : transcriptOf(p, cwd)
       return transcript ? workroomOf(readFileSync(transcript, "utf8")) : undefined
     }
-    p = Number(stat.slice(close + 2).split(" ")[1])
+    p = stat.ppid
   }
   return undefined
 }
@@ -143,12 +133,6 @@ export function addresseeFor(a: Args, branch: string, derived: string | undefine
     ...(a.done ? { done: true as const } : {}),
   }
   return addresseeRefusal(addressee) ?? (addressee as Addressee)
-}
-
-function mainWorktree(dir: string): string | undefined {
-  const blocks = git(dir, "worktree", "list", "--porcelain").split("\n\n")
-  const main = blocks.find(b => b.split("\n").includes("branch refs/heads/main"))
-  return main?.split("\n")[0]?.replace(/^worktree /, "")
 }
 
 const ok = (dir: string, ...args: string[]) => spawnSync("git", args, { cwd: dir, stdio: "ignore" }).status === 0

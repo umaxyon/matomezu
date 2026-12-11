@@ -9,28 +9,15 @@ import "slices"
 
 // Locks は、窓が知らせた、利用者が直している物
 type Locks struct {
-	Edit        map[string][]string            // ページかブックの id → その中の物の id の並び
-	Records     map[string][]string            // 対象の種類の id → レコードの id の並び
-	RecordNotes map[string]map[string][]string // 対象の種類の id → レコードの id → アノテーションの id の並び
-	BookNotes   map[string][]string            // ブックかブックの外のバインダの id → アノテーションの id の並び
+	Edit              map[string][]string            // ページかブックの id → その中の物の id の並び
+	Records           map[string][]string            // 対象の種類の id → レコードの id の並び
+	RecordAnnotations map[string]map[string][]string // 対象の種類の id → レコードの id → アノテーションの id の並び
+	BookAnnotations   map[string][]string            // ブックかブックの外のバインダの id → アノテーションの id の並び
 }
 
 // watched は、どこかの窓で利用者が直している物（ページかブックの id → その中の物の id。無ければ nil。h.mu を持って呼ぶ）
 func (h *Hub) watched() map[string][]string {
-	var all map[string][]string
-	for _, c := range h.clients {
-		for within, ids := range c.editLocks {
-			if all == nil {
-				all = map[string][]string{}
-			}
-			for _, id := range ids {
-				if !slices.Contains(all[within], id) {
-					all[within] = append(all[within], id)
-				}
-			}
-		}
-	}
-	return all
+	return h.watchedOf(func(c *client) map[string][]string { return c.editLocks })
 }
 
 // watchedRecords は、どこかの窓で利用者が直しているレコード（対象の種類の id → レコードの id。無ければ nil。h.mu を持って呼ぶ）
@@ -38,8 +25,8 @@ func (h *Hub) watchedRecords() map[string][]string {
 	return h.watchedOf(func(c *client) map[string][]string { return c.recordLocks })
 }
 
-// watchedBookNotes は、どこかの窓で利用者が直しているブックのアノテーション（ブックかブックの外のバインダの id → アノテーションの id。無ければ nil。h.mu を持って呼ぶ）
-func (h *Hub) watchedBookNotes() map[string][]string {
+// watchedBookAnnotations は、どこかの窓で利用者が直しているブックのアノテーション（ブックかブックの外のバインダの id → アノテーションの id。無ければ nil。h.mu を持って呼ぶ）
+func (h *Hub) watchedBookAnnotations() map[string][]string {
 	return h.watchedOf(func(c *client) map[string][]string { return c.bookNoteLocks })
 }
 
@@ -61,8 +48,8 @@ func (h *Hub) watchedOf(locksOf func(c *client) map[string][]string) map[string]
 	return all
 }
 
-// watchedRecordNotes は、どこかの窓で利用者が直しているレコードのアノテーション（対象の種類の id → レコードの id → アノテーションの id。無ければ nil。h.mu を持って呼ぶ）
-func (h *Hub) watchedRecordNotes() map[string]map[string][]string {
+// watchedRecordAnnotations は、どこかの窓で利用者が直しているレコードのアノテーション（対象の種類の id → レコードの id → アノテーションの id。無ければ nil。h.mu を持って呼ぶ）
+func (h *Hub) watchedRecordAnnotations() map[string]map[string][]string {
 	var all map[string]map[string][]string
 	for _, c := range h.clients {
 		for subject, records := range c.recordNoteLocks {

@@ -61,8 +61,13 @@ export function restoredTables(tables: Library, patches: RowPatches): Library | 
     const binder = r.kind === "binder" ? folders[r.id] : undefined
     if (binder?.folderRole !== "binder" || !Array.isArray(binder.lineup)) return
     const inner = there<PageRef>(binder.lineup, hasPage)
-    kept[binder.id] = inner === binder.lineup ? binder : { ...binder, lineup: inner }
+    // バインダ背景のページも、バインダからたどれる物にする（表に無ければ、バインダから外す）
+    const background = binder.background && hasPage(binder.background) ? binder.background : undefined
+    const { background: _background, ...rest } = binder
+    const shaped = background === binder.background ? binder : rest
+    kept[binder.id] = inner === binder.lineup ? shaped : { ...shaped, lineup: inner }
     for (const p of inner) reached.add(p.id)
+    if (background) reached.add(background.id)
   }
   for (const folder of Object.values(folders)) {
     if (folder.folderRole === "binder" || !Array.isArray(folder.lineup)) continue

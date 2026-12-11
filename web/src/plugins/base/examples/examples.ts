@@ -8,6 +8,7 @@ import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
 import { problem } from "../../../core/errors"
 import { type Lang, translate } from "../../../core/i18n/i18n"
 import { inspect } from "../../../core/inspect"
+import { splitId } from "../../../core/names"
 import type { ItemPage } from "../../../core/placed"
 import { PAGE_ADD } from "../pages/page-add"
 import { duplicateProblem } from "../pages/page-duplicate"
@@ -71,8 +72,6 @@ const langsOf = (catalog: CoreCatalog): Lang[] => [
   ...new Set<Lang>(["en", ...[...catalog.languagePacks.values()].map(p => p.lang)]),
 ]
 
-const pluginOf = (id: string): string => id.slice(0, id.indexOf(":"))
-
 // 作例の決まり: id が同じでない（E001）・名乗ったタイプのプラグインの id で始まる（E147）・タイプが page-add を使わせる（E151）・タイプがページを写せる（E148）・
 // どの言語でも、そのタイプのページとして読め（形・holds）、ページの問題が無い（E149）。アクションが名指す作例が在る（E150）
 export const EXAMPLES_CHECK: CatalogCheckDef = catalog => {
@@ -82,7 +81,7 @@ export const EXAMPLES_CHECK: CatalogCheckDef = catalog => {
     const { type, def } = example
     if (seen.has(def.id)) return [problem("E001", { kind: "example", id: def.id })]
     seen.add(def.id)
-    if (!def.id.startsWith(`${pluginOf(type)}:`)) return [problem("E147", { id: def.id, type })]
+    if (splitId(def.id).owner !== splitId(type).owner) return [problem("E147", { id: def.id, type })]
     // page-add を外したタイプのページは、持ち主のアクションだけが作る（作例を写して迂回させない）
     if (inspect(catalog, { kind: "type", action: PAGE_ADD.id, type }).value !== true)
       return [problem("E151", { id: def.id, type })]

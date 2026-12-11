@@ -1,11 +1,11 @@
 // AI に見せる、重なった物（base/ai-look/overlaps.ts の itemAiOverlaps）: 形どうし・線が形を横切る・線どうしが同じ所を走る・文字の在る所がほかの物にかぶる
 import { expect, test } from "bun:test"
 import { itemAiOverlaps } from "../../../web/src/plugins/base"
+import { NEST_BOX } from "../../boxes"
 import { DRAWING, testPage } from "../../lineup"
 import { CORE_CATALOG } from "../../support"
 
 const SHAPE = "@matomezu/shape:shape-rounded"
-const BOX = "@matomezu/box:shape-nest-box"
 const CAT = "@matomezu/art:shape-cat"
 const LINE = "@matomezu/line:connector-line"
 const shape = (id: string, x: number, y: number, w = 80, h = 40) => ({ id, item: SHAPE, x, y, w, h, props: {} })
@@ -25,7 +25,7 @@ test("線が形を横切る所と、その線のキャプションの札がか�
     { id: "l", over: "m", at: { x: 200, y: 120, w: 80, h: 0 } },
     { id: "l", part: "caption", over: "m", at: { x: 218.5, y: 111.6, w: 43, h: 16.9 } },
   ])
-  const nest = { id: "x", item: BOX, x: 0, y: 0, w: 400, h: 200, props: {}, blocks: [] }
+  const nest = { id: "x", item: NEST_BOX, x: 0, y: 0, w: 400, h: 200, props: {}, blocks: [] }
   const inside = [shape("a", 20, 60), shape("b", 300, 60)]
   expect(
     overlapsOf([
@@ -57,7 +57,17 @@ test("形どうしの重なりは 1 組を 1 件にし、かぶった所にシ�
     { id: "a", over: "b", at: { x: 60, y: 20, w: 20, h: 20 } },
     { id: "c", part: "caption", over: "d", at: { x: 300, y: 60, w: 73, h: 32 } },
   ])
-  const nest = { id: "x", item: BOX, x: 0, y: 0, w: 400, h: 200, props: {}, blocks: [], shapes: [shape("a", 20, 60)] }
+  const nest = {
+    id: "x",
+    item: NEST_BOX,
+    x: 0,
+    y: 0,
+    w: 400,
+    h: 200,
+    props: {},
+    blocks: [],
+    shapes: [shape("a", 20, 60)],
+  }
   expect(overlapsOf([nest])).toEqual([])
 })
 

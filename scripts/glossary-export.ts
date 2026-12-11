@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process"
 import { existsSync, mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { glossaryMd as projectGlossaryMd } from "../web/src/plugins/page-types/project-glossary"
+import { glossaryMd as projectGlossaryMd } from "../web/src/plugins/project-glossary"
 import { advance, commitTree, GLOSSARY, glossaryMessage, INTEGRATION_REF, pushIntegration, refOf } from "./integration"
 
 // プロジェクト「matomezu作成」の用語集のページ

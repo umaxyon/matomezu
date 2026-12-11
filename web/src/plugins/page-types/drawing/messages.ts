@@ -30,4 +30,6 @@ export const DRAWING_MESSAGES = defineMessages({
   "Check orders": { en: "Check orders", ja: "注文を確かめる" },
   Ship: { en: "Ship", ja: "発送する" },
   Drawing: { en: "Drawing", ja: "図面" },
+  "Drawing settings…": { en: "Drawing settings…", ja: "図面設定…" },
+  "Lines row": { en: "Lines", ja: "線" },
 })

@@ -1,15 +1,11 @@
-// 枠が描いたまま隠している中身（コントロールセンターのコンテンツエリアの後ろの画面など）の物は、アンカーの表に知らせない（M-0421）。
+// 枠が描いたまま隠している中身（コントロールセンターのコンテンツエリアの後ろの画面など）の物は、アンカーの表に知らせない。
 // 隠した中身も大きさを持って後ろに描かれているので、知らせると、そのレコードの伝言の吹き出しが見えている中身の上に立ってしまう
 import { expect, test } from "bun:test"
 import { render } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { NO_STAGE } from "../../../web/src/core/stage"
-import {
-  AnchorsProvider,
-  anchorOf,
-  useAnchoredRecords,
-  useAnchorRef,
-} from "../../../web/src/plugins/base/stand/anchors"
+import { AnchorsProvider, useAnchoredRecords, useAnchorRef } from "../../../web/src/plugins/base/stand/anchor-context"
+import { anchorOf } from "../../../web/src/plugins/base/stand/anchor-find"
 import { ControlCenterMaximizeScope } from "../../../web/src/plugins/base/window/maximize"
 
 const TICKET = { subject: "@matomezu/taskboard:ticket", id: "t1" }

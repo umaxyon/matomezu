@@ -3,8 +3,15 @@ package main
 // Claude Code のコマンド（matomezu claude-code ...）。AI を問わない部分は clients.go
 
 import (
+	"errors"
+	"io"
 	"os"
+	"runtime"
 
+	"github.com/umaxyon/matomezu/internal/aiwire"
+	"github.com/umaxyon/matomezu/internal/mcp"
+
+	"github.com/umaxyon/matomezu/clients/agentio"
 	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
 )
 
@@ -96,7 +103,7 @@ func (claudeStopCmd) Run() error {
 	hook.Host = hookHost(claudeprogram.HooksSendHost)
 	hookStop(hook)
 	sendContextUse(hook, claudeContextUse, runningAPI("api/ai/context-use"))
-	blockForHandoff(os.Stdout, hook, runningAPI("api/ai/handoff-due"), claudeprogram.KeepTurnGoing)
+	blockForHandoff(os.Stdout, hook, runningAPI("api/ai/handoff-due"), agentio.KeepTurnGoing)
 	return nil
 }
 
@@ -111,17 +118,17 @@ func (claudeContextUseCmd) Run() error {
 	return nil
 }
 
-// claudeContextUse は、Claude Code の会話の記録と設定から、今のコンテキストの量と物差しを読む（設定を重ねるプロジェクトは ProjectDirEnv、無ければフックの cwd）
-func claudeContextUse(hook hookInput) (contextUse, bool) {
+// claudeContextUse は、Claude Code の会話の記録と設定から、今のコンテキストの量と上限を読む（設定を重ねるプロジェクトは ProjectDirEnv、無ければフックの cwd）
+func claudeContextUse(hook hookInput) (aiwire.ContextUse, bool) {
 	project := os.Getenv(claudeprogram.ProjectDirEnv)
 	if project == "" {
 		project = hook.Cwd
 	}
 	u := claudeprogram.ReadContextUse(hook.TranscriptPath, project, claudeprogram.ConfigDir(), os.Getenv)
-	if u == claudeprogram.NoContextUse {
-		return contextUse{}, false
+	if u == agentio.NoContextUse {
+		return aiwire.ContextUse{}, false
 	}
-	return contextUse{Used: u.Used, AIScale: u.AIScale}, true
+	return aiwire.ContextUse(u), true
 }
 
 type claudePromptCmd struct {
@@ -180,7 +187,7 @@ type claudePermissionCmd struct{}
 
 // Run は、読むだけの matomezu の MCP 公開ツールを、聞かずに使ってよいと答える（常駐を使わない）
 func (claudePermissionCmd) Run() error {
-	permission(os.Stdout, stdinHook())
+	claudePermission(os.Stdout, stdinHook())
 	return nil
 }
 
@@ -217,5 +224,41 @@ type claudeWatchAckCmd struct {
 // Run は、mod が受けた知らせが会話に入ったかを常駐に返す
 func (c claudeWatchAckCmd) Run() error {
 	claudeDev()
-	return watchAck(c.Line, c.ID, c.Result, runningAPI(watchAckPath))
+	return watchAck(c.Line, c.ID, c.Result, runningAPI(aiwire.WatchAckPath))
+}
+
+// errNoClaude は、PATH にも Desktop の置き場にも claude が無いときの断り
+var errNoClaude = errors.New(claudeprogram.NotFoundMessage)
+
+// claudeDesktop は、Claude Desktop が Code タブのために置いた CLI（claude が PATH に無いときに使う）
+var claudeDesktop = &desktopCLI{
+	roots: func() []string {
+		home, _ := os.UserHomeDir()
+		return claudeprogram.DesktopRoots(runtime.GOOS, home, os.Getenv("APPDATA"), os.Getenv("LOCALAPPDATA"))
+	},
+	find: func(roots []string) (string, error) {
+		return newestClaudeDesktopCLI(roots, claudeprogram.Exe(runtime.GOOS))
+	},
+	restart: claudeprogram.RestartDesktopMessage,
+}
+
+// newestClaudeDesktopCLI は、置き場 roots の Claude Desktop の CLI（実行ファイルの名前 exe）のうち一番新しい版の物（無ければ errNoClaude）
+func newestClaudeDesktopCLI(roots []string, exe string) (string, error) {
+	var newest claudeprogram.DesktopCLI
+	for _, c := range claudeprogram.DesktopCLIs(roots, exe) {
+		if newest.Path == "" || versionLess(newest.Version, c.Version) {
+			newest = c
+		}
+	}
+	if newest.Path == "" {
+		return "", errNoClaude
+	}
+	return newest.Path, nil
+}
+
+// claudePermission は、ツールを使う前のフックの出力。読むだけの matomezu の MCP 公開ツール（MCP 公開ツールの表の印）なら、聞かずに使ってよいと答える。ほかのツールには何も言わず、利用者に聞く
+func claudePermission(out io.Writer, hook hookInput) {
+	if name, ok := claudeprogram.MatomezuTool(hook.ToolName); ok && mcp.ReadOnly(name) {
+		claudeprogram.AllowTool(out, "matomezu tool that only reads")
+	}
 }

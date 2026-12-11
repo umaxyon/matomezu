@@ -8,8 +8,6 @@ export const BOX_MESSAGES = defineMessages({
   OK: { en: "OK", ja: "確定" },
   "Does not fit on the paper": { en: "Does not fit on the paper", ja: "紙に収まりません" },
   Theme: { en: "Theme", ja: "テーマ" },
-  "Page's theme": { en: "Page's theme", ja: "ページのテーマ" },
-  Color: { en: "Color", ja: "色" },
   "Vertical position": { en: "Vertical position", ja: "縦の位置" },
   Top: { en: "Top", ja: "上" },
   Middle: { en: "Middle", ja: "真ん中" },

@@ -3,7 +3,7 @@
 // ブックのデータの形は、ページのタイプが自分で持つフィールドに、タイプが選んだものから組み立てたフィールド（ページと、そこに置けるアイテム・設定の項目）を足して作る（buildBookSchemas）
 
 import { z } from "zod"
-import { type CorePart, type ItemId, type ItemTable, type PartDefTable, partsOf } from "./catalog"
+import { type CorePart, type ItemId, type ItemTable, type PartDefTable, partsOf, type ToolId } from "./catalog"
 import { allLanguages, allMessages, byId, checkCoreCatalog, coreWarnings, mergeMessages } from "./core-catalog-check"
 import type { ActionDef } from "./def/action"
 import type { AnnotationDef } from "./def/annotation"
@@ -212,9 +212,12 @@ function withPickedItems(given: CoreCatalogInput): { parts: CoreCatalogParts; pr
 function withJoinedTools(parts: CoreCatalogParts): CoreCatalogParts {
   const joining = parts.tools.filter(t => t.joins !== undefined)
   if (joining.length === 0) return parts
-  const joins = (tool: ToolDef, set: string) => tool.joins === EVERY_TOOL_SET || (tool.joins?.includes(set) ?? false)
+  const joins = (tool: ToolDef, set: string) =>
+    tool.joins === EVERY_TOOL_SET || ((tool.joins as readonly string[] | undefined)?.includes(set) ?? false)
   const toolSets = parts.toolSets.map(set => {
-    const added = joining.filter(t => joins(t, set.id) && !set.tools.includes(t.id)).map(t => t.id)
+    const added = joining
+      .filter(t => joins(t, set.id) && !(set.tools as readonly string[]).includes(t.id))
+      .map(t => t.id as ToolId)
     return added.length === 0 ? set : { ...set, tools: [...set.tools, ...added] }
   })
   return { ...parts, toolSets }
@@ -284,6 +287,7 @@ function buildBookSchema(parts: CoreCatalogParts, pageSchemas: ReadonlyMap<strin
     title: z.string().min(1),
     pageType: z.string().min(1),
     lineup: z.array(page),
+    background: page.optional(),
     ...settingsField(parts, []),
   })
   const referenceEntry = z.strictObject({

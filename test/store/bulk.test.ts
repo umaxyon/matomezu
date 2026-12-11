@@ -4,18 +4,17 @@
 import { expect, test } from "bun:test"
 import { pagesOf } from "../../web/src/core/book"
 import type { DoneBulk, HostAnswer } from "../../web/src/store/state"
-import { type newStore, sizedStore, worldRows } from "../support"
+import { NEST_BOX } from "../boxes"
+import { type newStore, settled, sizedStore, worldRows } from "../support"
 
-const BOX = "@matomezu/box:shape-nest-box"
 const PLACE = "@matomezu/paper:item-place"
-const settled = () => Promise.resolve()
 type Store = ReturnType<typeof newStore>
 // 置いた箱の名前（どの箱かは置いた x で見分ける）
 const NAMES: Record<number, string> = { 40: "一", 300: "二", 560: "三" }
 const captionsOf = (store: Store) =>
   (pagesOf(store.state.getState().books.b1!)[0]?.items ?? []).map(i => NAMES[(i as { x: number }).x])
 const place = (store: Store, x: number, _name: string) =>
-  store.actions.perform(PLACE, { item: BOX, at: { x, y: 40 } }, { page: "p1" })
+  store.actions.perform(PLACE, { item: NEST_BOX, at: { x, y: 40 } }, { page: "p1" })
 
 // 送られたバルクを溜め、答えを answer で決める store
 function observed(answer: (bulk: DoneBulk) => HostAnswer = () => ({ ok: true })) {
@@ -51,8 +50,8 @@ test("コマンドは走る前に画面の履歴の段を閉じるので、そ�
 
 test("ホストがバルクを断ったら、その画面の履歴の段は外れ、同じバルクの performConfirmed はどれも断りを受ける", async () => {
   const { store } = observed(bulk => (bulk.length > 1 ? { ok: false, reason: "refused" } : { ok: true }))
-  const first = store.actions.performConfirmed(PLACE, { item: BOX, at: { x: 40, y: 40 } }, { page: "p1" })
-  const second = store.actions.performConfirmed(PLACE, { item: BOX, at: { x: 300, y: 40 } }, { page: "p1" })
+  const first = store.actions.performConfirmed(PLACE, { item: NEST_BOX, at: { x: 40, y: 40 } }, { page: "p1" })
+  const second = store.actions.performConfirmed(PLACE, { item: NEST_BOX, at: { x: 300, y: 40 } }, { page: "p1" })
   expect(await first).toMatchObject({ ok: false, reason: "refused", by: "host" })
   expect(await second).toMatchObject({ ok: false, reason: "refused", by: "host" })
   expect(store.state.getState().history.b1?.undo ?? []).toHaveLength(0)
@@ -67,7 +66,7 @@ test("行い直しは、バルクの中の 1 つが行えなければ、その�
   store.actions.perform("@matomezu/base:page-update", { title: "改" }, { page: "p1" })
   await settled()
   const [one, two] = sent as [DoneBulk, DoneBulk]
-  // 2 つ目のバルクの 2 つ目のアクションが、確かめた世界では行えない（ページが無い）
+  // 2 つ目のバルクの 2 つ目のアクションが、確かめた状態では行えない（ページが無い）
   const broken: DoneBulk = [two[0]!, { ...two[1]!, on: { page: "无" } }]
   store.receive(world, [one, broken])
   expect(captionsOf(store)).toEqual(["一"])
@@ -102,7 +101,7 @@ test('bulk: "alone" のアクションは、同じ流れで行っても自分だ
 })
 
 test('bulk: "alone" のアクションの成否は、同じ流れのほかのアクションの成否と別に決まる', async () => {
-  const placeOf = (_name: string, x: number) => [PLACE, { item: BOX, at: { x, y: 40 } }, { page: "p1" }] as const
+  const placeOf = (_name: string, x: number) => [PLACE, { item: NEST_BOX, at: { x, y: 40 } }, { page: "p1" }] as const
   // ほかのアクションのバルクが断られても、既読は通り、既読のバルクが断られても、ほかのアクションの画面の履歴の段は残る
   for (const refused of [PLACE, SEEN]) {
     const { store, mail } = await withMail(bulk =>
@@ -119,7 +118,7 @@ test('bulk: "alone" のアクションの成否は、同じ流れのほかのア
 test("runBulk は、1 つでも断られれば、前のアクションも画面に残さず何も送らない", async () => {
   const { store, sent } = observed()
   const ran = store.actions.runBulk([
-    { action: PLACE, args: { item: BOX, at: { x: 40, y: 40 } }, on: { page: "p1" }, fill: [] },
+    { action: PLACE, args: { item: NEST_BOX, at: { x: 40, y: 40 } }, on: { page: "p1" }, fill: [] },
     { action: "@matomezu/base:page-update", args: { title: 1 }, on: { page: "p1" }, fill: [] },
   ])
   expect(ran).toMatchObject({ ok: false, at: 1 })

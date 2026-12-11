@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync } from "no
 import { tmpdir } from "node:os"
 import { dirname, join, posix } from "node:path"
 import { e2eImports } from "../../scripts/e2e-imports"
+import { importsIn } from "../../scripts/import-graph"
 import { STOPPED_VIEW_LOG } from "../../web/src/ui/plugin-view-boundary"
 import { ADDED, CRATES, filesUnder, ROOT, relative, SRC, slashed, sources } from "./sources"
 
@@ -18,20 +19,11 @@ test("単体のテストは、確かめる物の置き場（クレート・test/
         !slashed(path).includes("/type-checks/"),
     )
     .map(path => ({ rel: relative(TEST, path), text: readFileSync(path, "utf8") }))
-  // 値で読む先（import type と、型だけを並べた import { type A, type B } は数えない）
-  const typeOnly = (kw: string | undefined, names: string) =>
-    kw !== undefined ||
-    (names.startsWith("{") &&
-      names
-        .replace(/[{}]/g, "")
-        .split(",")
-        .map(n => n.trim())
-        .filter(n => n !== "")
-        .every(n => /^type\s/.test(n)))
+  // 値で読む先（型だけの読み込みは数えない。scripts/import-graph.ts の typeOnly）
   const targetsOf = (rel: string, text: string) =>
-    [...text.matchAll(/^import\s+(type\s+)?([^"']*?)\s*from\s*["'](\.{1,2}\/[^"']+)["']/gm)]
-      .filter(m => !typeOnly(m[1], m[2]!.trim()))
-      .map(m => posix.normalize(posix.join(posix.dirname(rel), m[3]!)))
+    importsIn(text)
+      .filter(i => i.kind === "import" && /^\.{1,2}\//.test(i.to) && !i.typeOnly)
+      .map(i => posix.normalize(posix.join(posix.dirname(rel), i.to)))
   const CRATE_DIRS = [...CRATES, "plugins"]
   const ROOT_TESTS = ["plugin-api.test.ts"]
   const bad = tests.flatMap(({ rel, text }) => {
@@ -78,8 +70,8 @@ test("いくつもの置き場の単体のテストが読む手伝いのファ�
   const placesOf = new Map<string, Set<string>>() // 手伝いのファイル → 読むテストの置き場（test から見たフォルダ。直下は ""）
   for (const rel of files.filter(r => /\.test\.tsx?$/.test(r))) {
     const text = readFileSync(join(TEST, rel), "utf8")
-    for (const m of text.matchAll(/(?:from\s*|import\s*\(\s*|import\s+)["'](\.{1,2}\/[^"']+)["']/g)) {
-      const helper = helperOf(posix.normalize(posix.join(posix.dirname(rel), m[1]!)))
+    for (const i of importsIn(text).filter(i => /^\.{1,2}\//.test(i.to))) {
+      const helper = helperOf(posix.normalize(posix.join(posix.dirname(rel), i.to)))
       if (!helper) continue
       const place = posix.dirname(rel) === "." ? "" : posix.dirname(rel)
       placesOf.set(helper, (placesOf.get(helper) ?? new Set()).add(place))
@@ -98,12 +90,12 @@ test("いくつもの置き場の単体のテストが読む手伝いのファ�
 test("e2e は web/src の値を読まない（型は読んでよい。e2e が読む test/ のファイルが読む物も見る）", () => {
   const imports = e2eImports(ROOT)
   const src = `${relative(ROOT, SRC)}/`
-  // e2e/ から、test/ の中への import だけで辿れるファイル
+  // e2e/ から、test/ の中への値の import だけで辿れるファイル（型だけの import はビルドで消えるので辿らない）
   const reached = new Set(imports.filter(i => i.from.startsWith("e2e/")).map(i => i.from))
   for (let grew = true; grew; ) {
     grew = false
     for (const i of imports)
-      if (reached.has(i.from) && i.target.startsWith("test/") && !reached.has(i.target)) {
+      if (reached.has(i.from) && !i.typeOnly && i.target.startsWith("test/") && !reached.has(i.target)) {
         reached.add(i.target)
         grew = true
       }
@@ -238,7 +230,7 @@ describe("テストの用意の手段", () => {
     ).toEqual(["scripts/e2e-build.ts"])
   })
 
-  // Mac の実行ファイルは、どのビルドでも署名の識別子を matomezu にする（規約「構造とクレート」の「ホストとブラウザとのやり取り」）。
+  // Mac の実行ファイルは、どのビルドでも署名の識別子を matomezu にする（規約「構造とクレート」の「常駐の入口とホストどうしのやり取り」）。
   // 付け直しは scripts/go-build.ts の中なので、本体を作る go build はそこだけに書く
   test("go build を流すのは scripts/go-build.ts だけ", () => {
     const places = [
@@ -251,6 +243,30 @@ describe("テストの用意の手段", () => {
     expect(spawned.sort()).toEqual(["scripts/go-build.ts"])
     const scripts: Record<string, string> = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).scripts ?? {}
     expect(Object.entries(scripts).filter(([, cmd]) => /\bgo\s+build\b/.test(cmd))).toEqual([])
+  })
+
+  // 配る実行ファイルはビルドタグ embed で組む。開発のときだけ使う物は !embed のファイルに置き、本番のコードが呼ぶ物は embed のファイルに同じ名前の中身の無い物を置く
+  test("ビルドタグ embed のファイルの関数は、どれも同じフォルダのビルドタグ !embed のファイルにもある", () => {
+    const all = [
+      ...goAll,
+      ...goUnder(join(ROOT, "web")).map(path => ({ rel: relative(ROOT, path), text: readFileSync(path, "utf8") })),
+    ]
+    const plain = all.filter(f => !f.rel.endsWith("_test.go"))
+    const dev = plain.filter(f => tagged(f.text, "!embed"))
+    const shipped = plain.filter(f => tagged(f.text, "embed"))
+    expect(dev.length).toBeGreaterThan(0)
+    const names = (text: string) => [...text.matchAll(/^func (?:\([^)]*\) )?(\w+)\(/gm)].map(m => m[1]!)
+    const unpaired = dev.flatMap(f => {
+      const pair = shipped.filter(s => dirname(s.rel) === dirname(f.rel))
+      const mine = new Set(dev.filter(d => dirname(d.rel) === dirname(f.rel)).flatMap(d => names(d.text)))
+      return pair.flatMap(s =>
+        names(s.text)
+          .filter(n => !mine.has(n))
+          .map(n => `${s.rel}: ${n}`),
+      )
+    })
+    // 落ちたら: !embed のファイルの物を本番のコードが呼ぶなら、同じフォルダのビルドタグ embed のファイルに同じ名前の中身の無い物を置く
+    expect(unpaired).toEqual([])
   })
 
   test("e2e のファイルと、同じクレートの Go のテストのファイルの両方にある関数は、同じ中身にする（go test はタグを付けずに流す）", () => {
@@ -313,6 +329,29 @@ test("根の tsconfig が外すフォルダ（見本のほか）の tsconfig は
   )
   expect(configs.length).toBeGreaterThan(0)
   expect(configs.filter(c => !projects.includes(c))).toEqual([])
+})
+
+// 型の確かめに掛からない TS のファイルを作らない。Claude Code のプラグインの mod は、Claude Code が実行のときに渡す型（"claude-code"）を読むので外す
+const UNCHECKED = ["clients/claude-code/hooks/"]
+test("git に入れた TS のファイルは、どれも根の tsconfig か package.json の typecheck の tsconfig が確かめる", () => {
+  const root = JSON.parse(readFileSync(join(ROOT, "tsconfig.json"), "utf8")) as { include: string[]; exclude: string[] }
+  const typecheck = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { scripts: { typecheck: string } })
+    .scripts.typecheck
+  const projects = [...typecheck.matchAll(/-p (\S+)/g)]
+    .map(m => m[1]!.replace(/(^|\/)tsconfig[^/]*\.json$/, ""))
+    .filter(p => p !== ".")
+  const under = (file: string, dir: string) => file === dir || file.startsWith(`${dir}/`)
+  const inRoot = (file: string) => root.include.some(d => under(file, d)) && !root.exclude.some(d => under(file, d))
+  const files = Bun.spawnSync(["git", "ls-files", "*.ts", "*.tsx"], { cwd: ROOT })
+    .stdout.toString()
+    .split("\n")
+    .filter(Boolean)
+  expect(files.length).toBeGreaterThan(0)
+  const unchecked = files.filter(
+    f => !inRoot(f) && !projects.some(p => under(f, p)) && !UNCHECKED.some(d => f.startsWith(d)),
+  )
+  // 落ちたら: そのファイルのフォルダを根の tsconfig.json の include に足す（外すなら、自分の tsconfig を置いて typecheck に -p で足す）
+  expect(unchecked).toEqual([])
 })
 
 // ビルドと常駐: 常駐が埋め込む engine.js が、今のソースから作ったものと同じか（ソースを変えたら bun run build:engine）。エンジンの入口の振る舞いは test/engine/

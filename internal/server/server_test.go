@@ -91,7 +91,7 @@ func newServer(t *testing.T, stop func()) *httptest.Server {
 	return newServerWith(t, Options{Stop: stop})
 }
 
-// newServerWith は、o に画面のファイル・合言葉・版・世界を足した常駐
+// newServerWith は、o に画面のファイル・合言葉・版・状態を足した常駐
 func newServerWith(t *testing.T, o Options) *httptest.Server {
 	store, err := storage.OpenSQLite(filepath.Join(t.TempDir(), "data.db"))
 	if err != nil {
@@ -102,7 +102,7 @@ func newServerWith(t *testing.T, o Options) *httptest.Server {
 	return s
 }
 
-// newServerOn は、newServerWith と同じ常駐を、置き場所 store の世界で作る（その Hub も返す）
+// newServerOn は、newServerWith と同じ常駐を、置き場所 store の状態で作る（その Hub も返す）
 func newServerOn(t *testing.T, o Options, store storage.Storage) (*httptest.Server, *Hub) {
 	web := fstest.MapFS{
 		"index.html": {Data: []byte("<!doctype html>top")},
@@ -818,7 +818,7 @@ func TestPerformOnAPage(t *testing.T) {
 	}
 }
 
-// ほかのブックにもう在る id のページを足すアクションは refused で断られ、何も変わらない（ページの id は世界の中で重ならない）
+// ほかのブックにもう在る id のページを足すアクションは refused で断られ、何も変わらない（ページの id は状態の中で重ならない）
 func TestAddingAPageWithAnIdAnotherBookHasIsRefused(t *testing.T) {
 	t.Parallel()
 	s := newServer(t, nil)
@@ -840,7 +840,7 @@ func TestAddingAPageWithAnIdAnotherBookHasIsRefused(t *testing.T) {
 	if _, after := send(t, "GET", s.URL+"/api/data", "", nil); after != before {
 		t.Fatalf("data changed:\n%s\n%s", before, after)
 	}
-	// ほかのブックのフォルダの id も同じ。世界に無い id なら足せる
+	// ほかのブックのフォルダの id も同じ。状態に無い id なら足せる
 	if got := add("b1"); !strings.HasPrefix(got, `{"ok":false,"reason":"refused"`) {
 		t.Fatalf("add a page with the id of another book = %s", got)
 	}
@@ -939,7 +939,7 @@ func TestAddingAndRemovingAPageKeepsTheEntries(t *testing.T) {
 	}
 }
 
-// 常駐を起動し直しても（同じ置き場所から世界を作り直す）、バインダのあるブックは同じ中身に組み直され、ページとフォルダの版も同じ
+// 常駐を起動し直しても（同じ置き場所から状態を作り直す）、バインダのあるブックは同じ中身に組み直され、ページとフォルダの版も同じ
 func TestABookWithBindersIsAssembledTheSameAfterARestart(t *testing.T) {
 	t.Parallel()
 	const book = `{"id":"b1","title":"T","lineup":[` +
@@ -984,7 +984,7 @@ func TestABookWithBindersIsAssembledTheSameAfterARestart(t *testing.T) {
 			t.Fatalf("ai book = %s; want %s", shown, want)
 		}
 	}
-	if strings.Contains(shown, `"id":"s1"`) || !strings.Contains(tables, `"id":"f1","folder":{`) || !strings.Contains(tables, `"version":4`) {
+	if strings.Contains(shown, `"id":"s1"`) || !strings.Contains(tables, `"id":"f1","folder":{`) || !strings.Contains(tables, `"version":5`) {
 		t.Fatalf("ai book = %s\ntables = %s", shown, tables)
 	}
 	_, s := hubAt(t, path)

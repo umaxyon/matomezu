@@ -14,21 +14,12 @@ import { openedAnswer } from "../../web/src/core/perform-permit"
 import { performIn, permittedIn, type World } from "../../web/src/core/perform-world"
 import type { AnyPage, BinderEntry } from "../../web/src/core/schema/book"
 import { SLIDE, testBinder, testBook, testPage } from "../lineup"
-import { CORE_CATALOG, libraryWith, sequence } from "../support"
+import { actionCtx, CORE_CATALOG, libraryWith } from "../support"
 
 const base = (id: string) => `@matomezu/base:${id}`
 const slide = (id: string, title: string, rest: object = {}) => testPage(SLIDE, id, { title, ...rest }) as AnyPage
 
-const ctxOf = (catalog = CORE_CATALOG) =>
-  ({
-    catalog,
-    controlCenter: NO_CONTROL_CENTER,
-    lang: "en" as const,
-    newId: sequence(),
-    now: "2026-01-01T00:00:00.000Z",
-    today: "2026-01-01",
-    actor: USER,
-  }) as unknown as Parameters<typeof performIn>[4]
+const ctxOf = (catalog = CORE_CATALOG) => actionCtx({ catalog, controlCenter: NO_CONTROL_CENTER })
 
 const worldOf = (library: Library, annotations: World["annotations"] = {}): World => ({
   ...library,
@@ -38,7 +29,7 @@ const worldOf = (library: Library, annotations: World["annotations"] = {}): Worl
   counters: {},
 })
 
-// バインダ n1（中は pages）を、ブック b1 の中に置いた世界と、書庫ホームの直下（ブックの外）に置いた世界
+// バインダ n1（中は pages）を、ブック b1 の中に置いた状態と、書庫ホームの直下（ブックの外）に置いた状態
 function both(pages: AnyPage[] = [slide("s1", "1"), slide("s2", "2"), slide("s3", "3")]) {
   const binder = testBinder("n1", "束", SLIDE, ...pages)
   return {
@@ -243,7 +234,7 @@ test("withBinderEntry は、バインダの行の並びと中のページの行�
     ["s3", "3"],
     ["s1", "改"],
   ])
-  expect(Object.keys(next.pages).sort()).toEqual(["s1", "s3"])
+  expect(Object.keys(next.pages).sort()).toEqual(["n1-bg", "s1", "s3"])
   expect(withBinderEntry(outside, was, was)).toBe(outside)
 })
 
@@ -260,7 +251,7 @@ test("画面の問い（openedAnswer。所で問う）は、行う前の問い�
     [base("page-remove"), { page: "s2" }, { page: "s2" }],
     [base("page-move"), { page: "s3", index: 0 }, { entries: ["s3"] }],
     [base("binder-update"), { binder: "n1", orientation: "portrait" }, { entries: ["n1"] }],
-    // 何にも問わない所は、行う者だけで決まる
+    // 何にも問わない所は、アクターだけで決まる
     [base("page-remove"), { page: "nothing" }, { page: "nothing" }],
     // ブックにだけ行えるアクションは、使えない
     [base("book-update"), { title: "名前" }, {}],

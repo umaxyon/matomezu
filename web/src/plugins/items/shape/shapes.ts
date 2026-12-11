@@ -114,18 +114,31 @@ export const SHAPE_EDIT_DIALOG = kit.defineDialogWith<ShapeEditArgs>()({
   edits: a => [a.item],
 })
 
-// 形 1 つの定義と、その追加のダイアログ（置く形はダイアログで決まっているので、形ごとに 1 つ）
+// 形の追加のダイアログ（置く形はダイアログで決まっているので、形ごとに 1 つ。name-add）
+const shapeAddDialog = <const Id extends string>(name: Id) =>
+  kit.defineDialogWith<ShapeAddArgs>()({
+    id: `${name}-add`,
+    title: "Add shape",
+    content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
+  })
+
+// どの形の定義にも共にある項目: つなげる・大きさを変えられる・形だけの並び（slide）にも置ける（回せない）。キャプションは caption、道具箱はパネル
+const SHAPE_COMMON = {
+  kind: "shape",
+  version: 1,
+  capabilities: ["connectable", "resizable", "@matomezu/slide:on-slide"],
+  captionProp: "caption",
+  toolbox: "panel",
+} as const
+
+// 形 1 つの定義と、その追加のダイアログ
 function shape<const Id extends string, const Title extends keyof typeof SHAPE_MESSAGES & string>(
   name: Id,
   kind: ShapeKind,
   title: Title,
   family?: keyof typeof SHAPE_MESSAGES & string, // 向きが逆の形の仲間の名前（base の familyTitle）
 ) {
-  const add = kit.defineDialogWith<ShapeAddArgs>()({
-    id: `${name}-add`,
-    title: "Add shape",
-    content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
-  })
+  const add = shapeAddDialog(name)
   const rule = SHAPE_RULES[kind]
   type Placed = { x: number; y: number; w?: number; h?: number; props: PlaceableProps }
   const outside = (s: Placed) => s.props.captionPlace === "outside"
@@ -154,12 +167,8 @@ function shape<const Id extends string, const Title extends keyof typeof SHAPE_M
   }
   const item = kit.defineShape({
     id: `shape-${name}`,
-    kind: "shape",
-    version: 1,
+    ...SHAPE_COMMON,
     title,
-    capabilities: ["connectable", "resizable", "@matomezu/slide:on-slide"], // 形だけの並び（slide）にも置ける（回せない）
-    captionProp: "caption",
-    toolbox: "panel",
     ...(family ? { familyTitle: kit.message(family) } : {}),
     props: PlaceablePropsSchema,
     size: rule.size,
@@ -203,11 +212,7 @@ function turnable<const Id extends string, const Title extends keyof typeof SHAP
   title: Title,
 ) {
   const family = "Trapezoid"
-  const add = kit.defineDialogWith<ShapeAddArgs>()({
-    id: `${name}-add`,
-    title: "Add shape",
-    content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
-  })
+  const add = shapeAddDialog(name)
   const rule = SHAPE_RULES[kind]
   // 回せる形（outline.ts の turned を持つ形）だけを渡す
   const turned = rule.turned as NonNullable<typeof rule.turned>
@@ -225,12 +230,8 @@ function turnable<const Id extends string, const Title extends keyof typeof SHAP
   }
   const item = kit.defineShape({
     id: `shape-${name}`,
-    kind: "shape",
-    version: 1,
+    ...SHAPE_COMMON,
     title,
-    capabilities: ["connectable", "resizable", "@matomezu/slide:on-slide"], // 形だけの並び（slide）にも置ける（回せない）
-    captionProp: "caption",
-    toolbox: "panel",
     familyTitle: kit.message(family),
     props: TurnablePropsSchema,
     size: rule.size,
@@ -271,20 +272,12 @@ export const CIRCLE = shape("circle", "circle", "Circle")
 
 // 星形: 星の大きさは字で伸ばさず（角のつまみで変える）、字の大きさ captionSize は別に変える。字は切らず、星の外へはみ出して描く
 function star() {
-  const add = kit.defineDialogWith<ShapeAddArgs>()({
-    id: "star-add",
-    title: "Add shape",
-    content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
-  })
+  const add = shapeAddDialog("star")
   const rule = SHAPE_RULES.star
   const item = kit.defineShape({
     id: "shape-star",
-    kind: "shape",
-    version: 1,
+    ...SHAPE_COMMON,
     title: "Star shape",
-    capabilities: ["connectable", "resizable", "@matomezu/slide:on-slide"],
-    captionProp: "caption",
-    toolbox: "panel",
     props: StarPropsSchema,
     size: rule.size,
     min: STAR_MIN,
@@ -301,22 +294,14 @@ const STAR_MIN = { w: 24, h: 24 }
 // 番号の丸: 小さな丸に番号を 1 つ書く。幅と高さはいつも同じ（番号が切れない大きさまで、置いたときは字に合わせる）。
 // 字を書かずに置くと、同じ並びの番号の丸の、数字だけのキャプションの一番大きい数 + 1 を入れる（startProps。写しを貼るときは振り直さない）
 function numberCircle() {
-  const add = kit.defineDialogWith<ShapeAddArgs>()({
-    id: "number-circle-add",
-    title: "Add shape",
-    content: a => ({ kind: SHOWN_KINDS.page, id: a.page }),
-  })
+  const add = shapeAddDialog("number-circle")
   const rule = SHAPE_RULES["number-circle"]
   const id = kit.name("shape-number-circle")
   const side = (caption: string) => placedWidth("number-circle", caption)
   const item = kit.defineShape({
     id: "shape-number-circle",
-    kind: "shape",
-    version: 1,
+    ...SHAPE_COMMON,
     title: "Number circle",
-    capabilities: ["connectable", "resizable", "@matomezu/slide:on-slide"],
-    captionProp: "caption",
-    toolbox: "panel",
     props: NumberCirclePropsSchema,
     size: rule.size,
     min: NUMBER_CIRCLE_MIN,

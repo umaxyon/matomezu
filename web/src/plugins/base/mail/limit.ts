@@ -2,7 +2,7 @@
 // 消える郵便の種類が答えた AI 編集チケットの変え方（removed.ts）も返す
 import type { FollowStepDef } from "../../../core/def/follow-step"
 import { inOrder } from "../../../core/record-keys"
-import { NO_RECORD, RECORDS_MAX } from "../../../core/records"
+import { NO_RECORD, RECORDS_MAX, REMOVED } from "../../../core/records"
 import { indexKeyRowsIn } from "../utils/index-key-rows"
 import type { Mail } from "./mail"
 import { ticketsOnRemoved } from "./removed"
@@ -51,7 +51,7 @@ export const FOLLOW_MAILBOX_LIMIT: FollowStepDef<typeof MAIL.id> = {
       return mail === undefined || mail === NO_RECORD ? [] : [mail as Mail]
     })
     return {
-      records: dropped.map(id => ({ subject: MAIL.id, id, record: "removed" as const })),
+      records: dropped.map(id => ({ subject: MAIL.id, id, record: REMOVED })),
       aiEditTickets: ticketsOnRemoved(ctx.catalog, gone, "limit").map(t => ({ ...t, subject: MAIL.id })),
     }
   },

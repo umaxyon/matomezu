@@ -11,7 +11,7 @@ import { kit } from "../kit"
 import { type AxesDraft, togglePicked, toggleValue, withView } from "./axes-draft"
 import { BadgeFields } from "./BadgeFields"
 import { CardFields } from "./CardFields"
-import { DATA_VIEW_TITLES, DATA_VIEWS, type DataViewKind } from "./data"
+import { CHART_VIEW_TITLES, CHART_VIEWS, type ChartViewKind } from "./chart"
 
 // 列の位置の select の値（選んでいなければ空）
 const indexValue = (i: number | null) => (i === null ? "" : String(i))
@@ -42,11 +42,11 @@ export function AxesFields({
             id={id}
             className={controlClass}
             value={view}
-            onChange={e => onChange(withView(axes, draft, e.target.value as DataViewKind))}
+            onChange={e => onChange(withView(axes, draft, e.target.value as ChartViewKind))}
           >
-            {DATA_VIEWS.map(v => (
+            {CHART_VIEWS.map(v => (
               <option key={v} value={v}>
-                {t(DATA_VIEW_TITLES[v])}
+                {t(CHART_VIEW_TITLES[v])}
               </option>
             ))}
           </select>

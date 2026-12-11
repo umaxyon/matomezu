@@ -6,7 +6,7 @@ import { sectorPath, textWidth } from "../../../base"
 import type { Table } from "../dataset/table"
 import { cellText } from "../dataset/table"
 import { CHART_LOOK, fitText, rowOrder } from "./cartesian"
-import type { DataProps } from "./data"
+import type { ChartProps } from "./chart"
 import { formatNumber } from "./scale"
 
 const L = CHART_LOOK
@@ -36,7 +36,7 @@ export type PieLayout =
 export const shareText = (share: number): string => `${formatNumber(share * 100, 1)}%`
 
 // 大きさ size の枠に描く円グラフ（軸が足りなければ null）。other は「その他」の文言
-export function pieLayout(table: Table, props: DataProps, size: Size, other: string): PieLayout | null {
+export function pieLayout(table: Table, props: ChartProps, size: Size, other: string): PieLayout | null {
   const xCol = table.columns.findIndex(c => c.id === props.x)
   const vCol = table.columns.findIndex(c => c.id === props.series[0]?.column)
   if (xCol < 0 || vCol < 0) return null

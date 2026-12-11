@@ -1,4 +1,4 @@
-// 鳥の道具: 押した物 1 つのそばに AI に伝えるスタンドを出す。下の物は選ばれず、書き始めず、スタンドはいつもどおり使える
+// 鳥ツール: 押した物 1 つのそばに AI に伝えるスタンドを出す。下の物は選ばれず、書き始めず、スタンドはいつもどおり使える
 import { expect, joinedAiAuth, test } from "./fixtures"
 import { addList, addRow } from "./helpers/list"
 import { noteText, tellStand } from "./helpers/note"
@@ -6,7 +6,7 @@ import { addBox, items, onPaper } from "./helpers/paper"
 import { picker, pickTool } from "./helpers/tool-picker"
 import { openFirstBook } from "./helpers/url"
 
-test("鳥の道具で箱を押すと、箱は選ばれず、そばに AI に伝えるスタンドが出る。乗せた物には枠が出て、ダブルクリックでも書き始めない。スタンドで伝言を付けられる。物の右クリックではメニューを出さない", async ({
+test("鳥ツールで箱を押すと、箱は選ばれず、そばに AI に伝えるスタンドが出る。乗せた物には枠が出て、ダブルクリックでも書き始めない。スタンドで伝言を付けられる。物の右クリックではメニューを出さない", async ({
   page,
 }) => {
   await joinedAiAuth()
@@ -54,7 +54,7 @@ test("鳥の道具で箱を押すと、箱は選ばれず、そばに AI に伝�
   await expect(page.getByRole("menu")).toHaveCount(0)
 })
 
-test("ワークルームが無ければ、鳥の道具は押せない", async ({ page }) => {
+test("ワークルームが無ければ、鳥ツールは押せない", async ({ page }) => {
   await openFirstBook(page)
   const at = await onPaper(page, 400, 300)
   await page.mouse.move(at.x, at.y)
@@ -62,7 +62,7 @@ test("ワークルームが無ければ、鳥の道具は押せない", async ({
   await expect(picker(page).getByRole("button", { name: "鳥ツール" })).toBeDisabled()
 })
 
-test("鳥の道具の間も、ホイールは下のリストの行の並びをスクロールし、紙はずれない", async ({ page }) => {
+test("鳥ツールの間も、ホイールは下のリストの行の並びをスクロールし、紙はずれない", async ({ page }) => {
   await joinedAiAuth()
   await openFirstBook(page)
   const list = await addList(page, "多い")
@@ -81,7 +81,7 @@ test("鳥の道具の間も、ホイールは下のリストの行の並びを�
   expect(await paper.boundingBox()).toEqual(before)
 })
 
-test("鳥の道具で押したまま動かすと四角で囲み、全部入った物（入れ子なら一番外の物だけ）に付けるスタンドが出る。物の上から引き始めてもよい", async ({
+test("鳥ツールで押したまま動かすと四角で囲み、全部入った物（入れ子なら一番外の物だけ）に付けるスタンドが出る。物の上から引き始めてもよい", async ({
   page,
 }) => {
   const ai = await joinedAiAuth()

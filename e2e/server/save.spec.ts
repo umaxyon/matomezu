@@ -1,7 +1,7 @@
 import { drawingPage, testBook } from "../../test/lineup"
 import { SAMPLE_BOOKS } from "../../test/sample-books"
 import { expect, joinedAiAuth, type Page, test } from "../fixtures"
-import { aiPerform, aiWrite, fullIds } from "../helpers/ai"
+import { aiPerform, aiView, aiWrite, fullIds } from "../helpers/ai"
 import { pagesIn } from "../helpers/books"
 import { TO_TEXT_END } from "../helpers/keys"
 import { stillBox } from "../helpers/motion"
@@ -134,14 +134,15 @@ test("AI が show で頼むと、最後にフォーカスした窓が、分け�
       entry: { kind: "book", id: "e2e-1" },
       canSplit: true,
     })
-  const made = await page.request.post("/api/ai/perform", {
-    headers: ai,
-    data: {
+  const made = await aiPerform(
+    page,
+    {
       action: "@matomezu/base:book-create",
       args: { title: "AI のブック" },
     },
-  })
-  const { result } = await made.json()
+    ai,
+  )
+  const { result } = made
   const shown = await page.request.post("/api/ai/show", { headers: ai, data: { book: result.book, split: true } })
   expect(await shown.json()).toEqual({ ok: true, opened: false })
   await expect(page.locator("[data-stage]")).toHaveCount(2)
@@ -273,14 +274,14 @@ test("ロック中のブックの名前とページタブに鍵が出る。鍵�
   await expect(page.getByRole("img", { name: "ロック中" })).toHaveCount(2)
   const paper = (await page.getByRole("img", { name: "紙" }).boundingBox())!
   await page.mouse.click(paper.x + 30, paper.y + 40, { button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
-  const dialog = page.getByRole("dialog", { name: "設定" })
+  await page.getByRole("menu").getByRole("menuitem", { name: "基本設定…" }).click()
+  const dialog = page.getByRole("dialog", { name: "基本設定" })
   await dialog.getByRole("tab", { name: "ブック" }).click()
   // ロック中は項目を押せず、鍵を外す方にすると押せる
-  await expect(dialog.getByRole("textbox", { name: "ブックの名前" })).toBeDisabled()
+  await expect(dialog.getByRole("textbox", { name: "名前" })).toBeDisabled()
   await dialog.getByRole("button", { name: "ブックのロックを外す" }).click()
   await expect(dialog.getByRole("button", { name: "ブックをロックする" })).toBeVisible()
-  await expect(dialog.getByRole("textbox", { name: "ブックの名前" })).toBeEnabled()
+  await expect(dialog.getByRole("textbox", { name: "名前" })).toBeEnabled()
   await dialog.getByRole("button", { name: "閉じる" }).click()
   await expect(page.getByRole("img", { name: "ロック中" })).toHaveCount(1)
   // ページタブの鍵を押しても外れない（押すのはタブが受ける）
@@ -288,8 +289,8 @@ test("ロック中のブックの名前とページタブに鍵が出る。鍵�
   await page.mouse.click(mark.x + mark.width / 2, mark.y + mark.height / 2)
   await expect(page.getByRole("img", { name: "ロック中" })).toHaveCount(1)
   await page.mouse.click(paper.x + 30, paper.y + 40, { button: "right" })
-  await page.getByRole("menu").getByRole("menuitem", { name: "設定…" }).click()
-  const pageDialog = page.getByRole("dialog", { name: "設定" })
+  await page.getByRole("menu").getByRole("menuitem", { name: "基本設定…" }).click()
+  const pageDialog = page.getByRole("dialog", { name: "基本設定" })
   await pageDialog.getByRole("button", { name: "ページのロックを外す" }).click()
   await pageDialog.getByRole("button", { name: "閉じる" }).click()
   await expect(page.getByRole("img", { name: "ロック中" })).toHaveCount(0)
@@ -308,9 +309,7 @@ test("AI がマークダウンのページの原文を page-update で変える�
   const perform = (data: { action: string; args: object; on?: object }) => aiWrite(page, data, ai)
   await openFirstBook(page)
   await page.bringToFront()
-  await expect
-    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
-    .toHaveProperty("stage")
+  await aiView(page, ai)
   const { result } = await fullIds(
     page,
     await perform({
@@ -359,9 +358,7 @@ test("伝言を書いている間は、付ける先の物に編集ロックが�
   const perform = (data: { action: string; args: object; on?: object }) => aiWrite(page, data, ai)
   await openFirstBook(page)
   await page.bringToFront()
-  await expect
-    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
-    .toHaveProperty("stage")
+  await aiView(page, ai)
   const { result } = await perform({
     action: "@matomezu/base:book-create",
     args: { title: "伝言の付ける先" },
@@ -401,9 +398,7 @@ test("付けた伝言をスタンドで開いて文を直している間は、AI
   const perform = (data: { action: string; args: object; on?: object }) => aiWrite(page, data, ai)
   await openFirstBook(page)
   await page.bringToFront()
-  await expect
-    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
-    .toHaveProperty("stage")
+  await aiView(page, ai)
   const { result } = await perform({
     action: "@matomezu/base:book-create",
     args: { title: "直している伝言" },
@@ -454,9 +449,7 @@ test("箱の編集のダイアログを開いている間は、AI がその箱�
   const perform = (data: { action: string; args: object; on?: object }) => aiWrite(page, data, ai)
   await openFirstBook(page)
   await page.bringToFront()
-  await expect
-    .poll(async () => (await page.request.get("/api/ai/view", { headers: ai })).json())
-    .toHaveProperty("stage")
+  await aiView(page, ai)
   const { result } = await perform({
     action: "@matomezu/base:book-create",
     args: { title: "直している箱" },

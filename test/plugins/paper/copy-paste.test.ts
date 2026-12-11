@@ -8,11 +8,11 @@ import type { Book } from "../../../web/src/core/schema/book"
 import { screenOf } from "../../../web/src/core/window"
 import { CLIPBOARD_KEYS } from "../../../web/src/host-client/window-io"
 import { type Clip, clipOf, clipOfData, nearestPaste } from "../../../web/src/plugins/paper/placing/clip"
+import { NEST_BOX } from "../../boxes"
 import { CORE_CATALOG, newStore, pageOf, shapeOf, sizedStore } from "../../support"
 
-const NEST = "@matomezu/box:shape-nest-box"
 const BOX = "@matomezu/art:shape-pc"
-const DATA = "@matomezu/data:shape-data"
+const CHART = "@matomezu/data:shape-data"
 
 type Store = ReturnType<typeof newStore>
 const book = (store: Store) => store.state.getState().books.b1 as Book
@@ -68,8 +68,8 @@ test("子孫と中の線を一緒に写し、写した形どうしの線に付�
 
 test("入れ物の中の子ごと写し、貼ると子の id も新しく、子は貼った入れ物の子になる", () => {
   const store = newStore()
-  const a = place(store, NEST, { at: { x: 0, y: 0 }, w: 300, h: 200 })
-  const child = place(store, NEST, { parent: a, at: { x: 20, y: 60 }, w: 80, h: 40 })
+  const a = place(store, NEST_BOX, { at: { x: 0, y: 0 }, w: 300, h: 200 })
+  const child = place(store, NEST_BOX, { parent: a, at: { x: 20, y: 60 }, w: 80, h: 40 })
   const clip = clipFrom(store, [a])
   const done = paste(store, clip, { at: { x: 400, y: 0 } })
   expect(done.ok).toBe(true)
@@ -81,8 +81,8 @@ test("入れ物の中の子ごと写し、貼ると子の id も新しく、子�
 
 test("祖先も選んでいる形は根にしない。子だけ選んだときは、その子を紙の上の位置で根の形にして写す", () => {
   const store = newStore()
-  const a = place(store, NEST, { at: { x: 100, y: 100 }, w: 300, h: 200 })
-  const child = place(store, NEST, { parent: a, at: { x: 20, y: 60 }, w: 80, h: 40 })
+  const a = place(store, NEST_BOX, { at: { x: 100, y: 100 }, w: 300, h: 200 })
+  const child = place(store, NEST_BOX, { parent: a, at: { x: 20, y: 60 }, w: 80, h: 40 })
   expect(clipFrom(store, [a, child]).shapes.map(s => s.id)).toEqual([a])
   const only = clipFrom(store, [child])
   expect(only.shapes.map(s => s.id)).toEqual([child])
@@ -95,7 +95,7 @@ test("祖先も選んでいる形は根にしない。子だけ選んだとき�
 test("入れ物を選んで貼ると、その入れ物の中に入る", () => {
   const store = newStore()
   const a = place(store, BOX, { at: { x: 0, y: 0 } })
-  const nest = place(store, NEST, { at: { x: 400, y: 0 }, w: 300, h: 200 })
+  const nest = place(store, NEST_BOX, { at: { x: 400, y: 0 }, w: 300, h: 200 })
   const done = paste(store, clipFrom(store, [a]), { parent: nest })
   expect(done.ok).toBe(true)
   const made = (done.ok ? (done.result as { items: string[] }).items[0] : "") as string
@@ -104,7 +104,7 @@ test("入れ物を選んで貼ると、その入れ物の中に入る", () => {
 
 test("データの形（表はデータセットのページに持ち、指すだけ）は写せて、貼れる", () => {
   const store = newStore()
-  const data = place(store, DATA, { at: { x: 0, y: 0 } })
+  const data = place(store, CHART, { at: { x: 0, y: 0 } })
   expect(clipOf(CORE_CATALOG, page(store), [data])).not.toBe("uncopyable")
   const raw = shapeOf(page(store), data).shape
   expect(paste(store, { shapes: [{ ...raw, x: 0, y: 300 }], connectors: [] } as never).ok).toBe(true)
@@ -166,7 +166,7 @@ const frameClip = (store: ReturnType<typeof ready>) => {
 
 test("コピーは写しを置くだけでブックを変えない。選んでいなければコマンドは出ない。貼ると貼った形を選ぶ", () => {
   const store = ready()
-  const a = place(store as never, NEST, { at: { x: 0, y: 0 } })
+  const a = place(store as never, NEST_BOX, { at: { x: 0, y: 0 } })
   store.actions.select("s1", [a])
   const before = JSON.stringify(book(store as never))
   expect(command(store, "paper-copy")).toBe(true)
@@ -182,7 +182,7 @@ test("コピーは写しを置くだけでブックを変えない。選んで�
 
 test("切り取りは写してから消す。貼ると戻る", () => {
   const store = ready()
-  const a = place(store as never, NEST, { at: { x: 0, y: 0 } })
+  const a = place(store as never, NEST_BOX, { at: { x: 0, y: 0 } })
   store.actions.select("s1", [a])
   expect(command(store, "paper-cut")).toBe(true)
   expect(shapesOf(page(store as never))).toHaveLength(0)
@@ -193,8 +193,8 @@ test("切り取りは写してから消す。貼ると戻る", () => {
 
 test("貼るときに入れ物を 1 つ選んでいれば、その中に入る。入れ物でない形を選んでいれば、その隣（同じ親の中）に入る", () => {
   const store = ready()
-  const a = place(store as never, NEST, { at: { x: 0, y: 0 } })
-  const nest = place(store as never, NEST, { at: { x: 400, y: 0 }, w: 300, h: 200 })
+  const a = place(store as never, NEST_BOX, { at: { x: 0, y: 0 } })
+  const nest = place(store as never, NEST_BOX, { at: { x: 400, y: 0 }, w: 300, h: 200 })
   store.actions.select("s1", [a])
   command(store, "paper-copy")
   store.actions.select("s1", [nest])
@@ -203,12 +203,12 @@ test("貼るときに入れ物を 1 つ選んでいれば、その中に入る�
   expect(shapeOf(page(store as never), made as string).parent).toBe(nest)
   // 内包ボックスは入れ物なので、入れ物でない形（データ以外の leaf）を選ぶ代わりに、子の形（入れ物）の隣を見る
   const child = shapeOf(page(store as never), made as string)
-  expect(child?.shape.item).toBe(NEST)
+  expect(child?.shape.item).toBe(NEST_BOX)
 })
 
 test("複製は、選んだ形を同じ親の中の少し右下に貼る。写しは置き換えない", () => {
   const store = ready()
-  const a = place(store as never, NEST, { at: { x: 40, y: 40 }, w: 100, h: 64 })
+  const a = place(store as never, NEST_BOX, { at: { x: 40, y: 40 }, w: 100, h: 64 })
   store.actions.select("s1", [a])
   expect(command(store, "paper-duplicate")).toBe(true)
   const [made] = selection(store)
@@ -219,7 +219,7 @@ test("複製は、選んだ形を同じ親の中の少し右下に貼る。写�
 
 test("データを含む選びもコピーする（トーストは出さない）", () => {
   const store = ready()
-  const data = place(store as never, DATA, { at: { x: 0, y: 0 } })
+  const data = place(store as never, CHART, { at: { x: 0, y: 0 } })
   store.actions.select("s1", [data])
   expect(command(store, "paper-copy")).toBe(true)
   expect(frameClip(store)).toBeDefined()
@@ -228,7 +228,7 @@ test("データを含む選びもコピーする（トーストは出さない�
 
 test("写した入れ物を選んだまま貼ると、その中でなく隣に貼る（自分の中には入れない）", () => {
   const store = ready()
-  const a = place(store as never, NEST, { at: { x: 40, y: 40 }, w: 300, h: 200 })
+  const a = place(store as never, NEST_BOX, { at: { x: 40, y: 40 }, w: 300, h: 200 })
   store.actions.select("s1", [a])
   command(store, "paper-copy")
   expect(command(store, "paper-paste")).toBe(true)
@@ -254,7 +254,7 @@ const readyClip = () => sizedStore({ clipboardEventOf: key => CLIPBOARD_KEYS[key
 
 test("キーのコピーはクリップボードのイベントを待って OS のクリップボードに書き、別の窓のキーの貼り付けがそれを貼る", () => {
   const from = readyClip()
-  const a = place(from as never, NEST, { at: { x: 0, y: 0 } })
+  const a = place(from as never, NEST_BOX, { at: { x: 0, y: 0 } })
   from.actions.select("s1", [a])
   expect(from.actions.pressKey("Mod+C", ["stage"])).toBe("waits")
   expect(frameClip(from)).toBeUndefined() // イベントが来るまで行わない
@@ -275,7 +275,7 @@ test("キーのコピーはクリップボードのイベントを待って OS �
 
 test("ほかの常駐でコピーした物はトーストで断る。写しでない物にファイルがあれば、紙のビューに渡す", () => {
   const from = readyClip()
-  from.actions.select("s1", [place(from as never, NEST, { at: { x: 0, y: 0 } })])
+  from.actions.select("s1", [place(from as never, NEST_BOX, { at: { x: 0, y: 0 } })])
   from.actions.pressKey("Mod+C", ["stage"])
   const carried = transfer()
   from.clipboardEvent("copy", carried, "http://other:1")
@@ -337,7 +337,7 @@ test("何も選ばずにキーで貼ると、写しを紙のビューに渡す�
 
 test("待っているコピーは、イベントが来ないまま次のタイマーになったら、イベントの外で行う（matomezuクリップ置き場に置く）。遅れて来たイベントでは 2 度行わない", async () => {
   const store = readyClip()
-  store.actions.select("s1", [place(store as never, NEST, { at: { x: 0, y: 0 } })])
+  store.actions.select("s1", [place(store as never, NEST_BOX, { at: { x: 0, y: 0 } })])
   expect(store.clipboardEvent("copy", transfer(), HOST)).toBe(false)
   store.actions.pressKey("Mod+C", ["stage"])
   expect(frameClip(store)).toBeUndefined()
@@ -348,7 +348,7 @@ test("待っているコピーは、イベントが来ないまま次のタイ�
 
 test("クリップボードのイベントの外で呼んだキーの貼り付け（イベントを起こさないキーに替えたとき）は、 matomezuクリップ置き場の物を貼る", () => {
   const store = readyClip()
-  store.actions.select("s1", [place(store as never, NEST, { at: { x: 0, y: 0 } })])
+  store.actions.select("s1", [place(store as never, NEST_BOX, { at: { x: 0, y: 0 } })])
   expect(command(store, "paper-copy")).toBe(true)
   expect(command(store, "paper-paste-clipboard")).toBe(true)
   expect(shapesOf(page(store as never))).toHaveLength(2)
@@ -356,7 +356,7 @@ test("クリップボードのイベントの外で呼んだキーの貼り付�
 
 test("イベントを起こさないキーに替えたコピーは、待たずにその場で行う。キーのイベントの種類が違っても（Mod+V に copy）待たない", () => {
   const store = readyClip()
-  store.actions.select("s1", [place(store as never, NEST, { at: { x: 0, y: 0 } })])
+  store.actions.select("s1", [place(store as never, NEST_BOX, { at: { x: 0, y: 0 } })])
   const done = (store.actions.perform as (id: string, args: object) => { ok: boolean })("@matomezu/base:settings-set", {
     values: {
       "@matomezu/base:keys": {
@@ -379,32 +379,32 @@ test("メニューのコピーは、ブラウザに copy のイベントを起�
   let host: { clipboardEvent: Store["clipboardEvent"] } | null = null
   const store = sizedStore({ requestCopyEvent: () => host?.clipboardEvent("copy", carried, HOST) ?? false })
   host = store
-  store.actions.select("s1", [place(store as never, NEST, { at: { x: 0, y: 0 } })])
+  store.actions.select("s1", [place(store as never, NEST_BOX, { at: { x: 0, y: 0 } })])
   expect(command(store, "paper-copy")).toBe(true)
   expect(carried.data.has("application/x-matomezu")).toBe(true)
 
   const none = sizedStore({ requestCopyEvent: () => false })
-  none.actions.select("s1", [place(none as never, NEST, { at: { x: 0, y: 0 } })])
+  none.actions.select("s1", [place(none as never, NEST_BOX, { at: { x: 0, y: 0 } })])
   expect(command(none, "paper-copy")).toBe(true)
   expect(frameClip(none)?.shapes).toHaveLength(1)
 })
 
 test("OS のクリップボードから読んだ物は、形の崩れた写しを受けない", () => {
   const store = ready()
-  const a = place(store as never, NEST, { at: { x: 0, y: 0 } })
+  const a = place(store as never, NEST_BOX, { at: { x: 0, y: 0 } })
   const clip = clipFrom(store as never, [a])
   expect(clipOfData(CORE_CATALOG, JSON.parse(JSON.stringify(clip)))).not.toBeNull()
   expect(clipOfData(CORE_CATALOG, { shapes: [], connectors: [] })).toBeNull()
   expect(clipOfData(CORE_CATALOG, { ...clip, shapes: [{ ...clip.shapes[0], item: "@x/y:none" }] })).toBeNull()
   expect(
-    clipOfData(CORE_CATALOG, { ...clip, connectors: [{ id: "c", item: NEST, from: a, to: a, props: {} }] }),
+    clipOfData(CORE_CATALOG, { ...clip, connectors: [{ id: "c", item: NEST_BOX, from: a, to: a, props: {} }] }),
   ).toBeNull()
   expect(clipOfData(CORE_CATALOG, "x")).toBeNull()
 })
 
 test("イベントが遅れて来るブラウザでも（Mac の Chrome は Command+V のあと 20 ms ほど）、待つ長さのうちに来れば、その中の OS のクリップボードから貼る", async () => {
   const from = readyClip()
-  from.actions.select("s1", [place(from as never, NEST, { at: { x: 0, y: 0 } })])
+  from.actions.select("s1", [place(from as never, NEST_BOX, { at: { x: 0, y: 0 } })])
   from.actions.pressKey("Mod+C", ["stage"])
   const carried = transfer()
   from.clipboardEvent("copy", carried, HOST)
@@ -418,7 +418,7 @@ test("イベントが遅れて来るブラウザでも（Mac の Chrome は Comm
 
 test("イベントを待っている間に次のキーを押せば、待っていたコマンドを先にイベントの外で行う（イベントを起こさないブラウザでの Ctrl+C のすぐ後の Ctrl+V が、写した物を貼る）", () => {
   const store = sizedStore({ clipboardEventOf: key => CLIPBOARD_KEYS[key], clipboardEventWaitMs: 1000 })
-  store.actions.select("s1", [place(store as never, NEST, { at: { x: 0, y: 0 } })])
+  store.actions.select("s1", [place(store as never, NEST_BOX, { at: { x: 0, y: 0 } })])
   store.actions.pressKey("Mod+C", ["stage"])
   expect(frameClip(store)).toBeUndefined()
   store.actions.pressKey("Mod+V", ["stage"])

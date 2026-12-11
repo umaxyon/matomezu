@@ -14,6 +14,12 @@ import { extentOf, growOf, NO_EXTENT, NO_GROW, paddedFor, pageArea } from "../pl
 // タイプ type のページの、紙の規定
 const paperRule = (catalog: CoreCatalog, type: string): PaperRule => pageType(catalog, type).paper
 
+// タイプ type のページに紙が効くか（ステージに紙を置くか、刷るか絵に描く。プレゼンテーションの drawn）
+export function paperWorks(catalog: CoreCatalog, type: string): boolean {
+  const presentation = catalog.presentations.get(pageType(catalog, type).presentation)
+  return presentation?.paper !== false || presentation.drawn !== false
+}
+
 // 次のページに選べる紙と向き。バインダの中では、最初のページの紙と向きだけ
 export interface PaperOptions {
   papers: readonly string[]

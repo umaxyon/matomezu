@@ -12,7 +12,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
-// receiverWorld は、テストの追加プラグイン ex16（かぞえを送り、レシーバーで受ける）を足して有効にし、ワークルーム「すずめ」に AI（ホスト 200）を入れた世界と、その参加者の id
+// receiverWorld は、テストの追加プラグイン ex16（かぞえを送り、レシーバーで受ける）を足して有効にし、ワークルーム「すずめ」に AI（ホスト 200）を入れた状態と、その参加者の id
 func receiverWorld(t *testing.T) (*Hub, string) {
 	hub, b, _ := receiverWorldOn(t)
 	return hub, b
@@ -68,7 +68,7 @@ func tallies(hub *Hub) []string {
 }
 
 // 窓の利用者が送った 1 通をレシーバーがその場で受け（on を省けば作る）、その run が送った AI 宛ては、利用者の頼みの印と返事の封筒の id を付けて届く。
-// AI は send_message の replyTo で 1 回だけ返せ、返事はその AI を行う者に返事を受けるレシーバーへ届く（返事の元の封筒の id が ctx.received に載る）
+// AI は send_message の replyTo で 1 回だけ返せ、返事はその AI をアクターにして返事を受けるレシーバーへ届く（返事の元の封筒の id が ctx.received に載る）
 func TestReceiverChain(t *testing.T) {
 	t.Parallel()
 	hub, b := receiverWorld(t)
@@ -182,6 +182,41 @@ func TestRefusedReplyCanBeSentAgain(t *testing.T) {
 	hub.mu.Unlock()
 	if left != 0 {
 		t.Fatalf("replies after the recipient left = %d", left)
+	}
+}
+
+// 返事を待つ 1 通は repliesMax 件まで覚え、古い物から忘れる。忘れた 1 通には返せない
+func TestReplyWaitsKeepTheNewest(t *testing.T) {
+	t.Parallel()
+	hub, b := receiverWorld(t)
+	ask := `[{"to":{"workroom":"すずめ"},"text":"your move","replyReceiver":{"receiver":"ex16:tally-receive"}}]`
+	ids := []string{}
+	for range 2 {
+		if out, err := hub.Perform(fromWindow(ask, "")); err != nil || !out.OK {
+			t.Fatalf("send = %+v, %v", out, err)
+		}
+		woke := wakes(hub, hub.OpenWakesWith("200", "", "", WakeLimits{}))
+		if len(woke) != 1 || replyToOf(woke[0]) == "" {
+			t.Fatalf("wakes = %q", woke)
+		}
+		ids = append(ids, replyToOf(woke[0]))
+	}
+	hub.mu.Lock()
+	// 上限の手前までは置き場所に書かずに覚えさせ（1 件ごとに書くと遅い）、最後の 1 件を覚える所を通す
+	for range repliesMax - 2 {
+		hub.replies.load(newEnvelopeID(), replyWait{recipient: b})
+	}
+	hub.keepReplyHeld(newEnvelopeID(), replyWait{recipient: b})
+	n := hub.replies.len()
+	hub.mu.Unlock()
+	if n != repliesMax {
+		t.Fatalf("replies = %d", n)
+	}
+	if sent, _ := hub.SendMessage(MessageRequest{ReplyTo: ids[0], Args: json.RawMessage(`{"n":1}`), Participant: b}, time.Now()); sent.OK || sent.Reason != "no-reply-wait" {
+		t.Fatalf("a reply to the forgotten one = %+v", sent)
+	}
+	if sent, _ := hub.SendMessage(MessageRequest{ReplyTo: ids[1], Args: json.RawMessage(`{"n":1}`), Participant: b}, time.Now()); !sent.OK {
+		t.Fatalf("a reply to the kept one = %+v", sent)
 	}
 }
 

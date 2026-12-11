@@ -19,7 +19,7 @@ export interface RecordChange {
 export type Counters = Readonly<Record<string, Readonly<Record<string, number>>>>
 
 export const NO_RECORD = "none"
-export const REMOVED = "removed"
+export const REMOVED = "removed" as const
 
 // アクション 1 回が変えられるレコードの、いちばん多い数（宛先の 1 件も数える）
 export const RECORDS_MAX = 250

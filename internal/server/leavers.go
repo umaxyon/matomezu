@@ -1,11 +1,11 @@
 package server
 
-// 外れた参加者に待たせていた物: 参加者がワークルームから外れたとき、その参加者の起こす知らせの行列を、その場で片付ける（行列の stale は見張りとして残る）。
+// 外れた参加者に待たせていた物: 参加者がワークルームから外れたとき、その参加者の起こす知らせのキューを、その場で片付ける（キューの stale は見張りとして残る）。
 // 同じアクションで、同じワークルームに別の参加者が入った（利用者が「続ける」で引き継がせた）なら、ワークルームへ送られた物
 // （AI 間メッセージ・利用者が送り手の matomezu ペイロード・常駐メッセージ・AI の応えを待つ物の知らせと、移す 1 通に付く承認待ち・返事を待つ 1 通・承認とキャンセルの知らせ）を、
 // 送った順のまま入った参加者へ移す。前の参加者だけに向けた物（参加の答え・AI ラリーの知らせ・版を上げる頼み・送り先の参加者を名指した 1 通）は捨てる。
 // ほかの外れ方（利用者が外した・セッションが終わった・前のワークルームを消して新しく始めた）では、全部を捨てる。
-// AI が送り手の AI 間メッセージを、受け取られる前に捨てたら（行列の上限で押し出したときも）、送り手の AI に知らせる: 同じホストなら送り手の参加者に起こす知らせ、
+// AI が送り手の AI 間メッセージを、受け取られる前に捨てたら（キューの上限で押し出したときも）、送り手の AI に知らせる: 同じホストなら送り手の参加者に起こす知らせ、
 // ほかのホストなら送り手のホストへ POST /peer/v1/message-dropped で運び、そのホストが送り手のワークルームの AI に知らせる（答えは待たず、届かなければ知らせない）。
 // 届かなかった結果の先を書いた 1 通は、承認待ちの片付け（pending_message.go）が送り手のホストに知らせるので、ここでは知らせない
 //
@@ -52,7 +52,7 @@ func droppedLine(to, host, gist, why string) string {
 	return noticeHead + "your message to " + where + " was dropped before that AI took it (" + dropReason(why) + "): " + quote(gist) + "; send it again if it is still needed"
 }
 
-// movable は、外れた参加者の行列の知らせ it を、同じワークルームに入った参加者へ移すか（moved は、移した AI 間メッセージの封筒の id）
+// movable は、外れた参加者のキューの知らせ it を、同じワークルームに入った参加者へ移すか（moved は、移した AI 間メッセージの封筒の id）
 func movable(it wakeItem, moved map[string]bool) bool {
 	switch it.kind {
 	case wakeMessage:
@@ -65,8 +65,8 @@ func movable(it wakeItem, moved map[string]bool) bool {
 	return false
 }
 
-// settleLeaversHeld は、アクションが消した参加者 leaving（消す前の中身）の行列を片付ける: 同じワークルームに入った参加者がいれば移せる物を移し、ほかは捨てる。
-// 要求中だった参加者の行列（参加の答え）は、その会話に伝えるまで残す。通り道に貸している物は、結果を待つ（渡せずに戻ったら dropReturnedHeld で捨てる）（h.mu を持って呼ぶ）
+// settleLeaversHeld は、アクションが消した参加者 leaving（消す前の中身）のキューを片付ける: 同じワークルームに入った参加者がいれば移せる物を移し、ほかは捨てる。
+// 要求中だった参加者のキュー（参加の答え）は、その会話に伝えるまで残す。通り道に貸している物は、結果を待つ（渡せずに戻ったら dropReturnedHeld で捨てる）（h.mu を持って呼ぶ）
 func (h *Hub) settleLeaversHeld(leaving map[string]participantRecord) {
 	if len(leaving) == 0 {
 		return
@@ -143,7 +143,7 @@ func (h *Hub) settleLeaversHeld(leaving map[string]participantRecord) {
 	}
 }
 
-// dropReturnedHeld は、外れた参加者 id の行列に残っていた（外れたときに通り道に貸していた）知らせのうち、渡せずに戻った物を捨てて、送り手に知らせる。
+// dropReturnedHeld は、外れた参加者 id のキューに残っていた（外れたときに通り道に貸していた）知らせのうち、渡せずに戻った物を捨てて、送り手に知らせる。
 // 参加者がまだ受け入れ済みなら何もしない（h.mu を持って呼ぶ）
 func (h *Hub) dropReturnedHeld(id string) {
 	q := h.wakeQueue[id]

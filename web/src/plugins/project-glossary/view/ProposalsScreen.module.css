@@ -1,0 +1,298 @@
+/* スクリーン「用語提案」: 上に帯、その下に左の一覧と右の選んだ語のカード */
+.screen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--skin-stage);
+  color: var(--skin-text);
+}
+.band {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 36px;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--skin-border);
+  background: var(--skin-surface);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.tools {
+  flex: 1;
+  margin-inline-start: 12px;
+}
+.title {
+  flex: none;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  font-size: 13px;
+}
+.list {
+  box-sizing: border-box;
+  flex: none;
+  width: 300px;
+  padding: 12px 8px;
+  overflow: auto;
+  border-inline-end: 1px solid var(--skin-border);
+  background: var(--skin-surface);
+}
+.heading {
+  margin: 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+/* 同じ提案の語: 出したワークルームの顔と課題の題、全部採用のボタン、語の枠 */
+.group {
+  margin: 14px 8px 0;
+}
+.groupTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+.rows {
+  margin-top: 8px;
+  overflow: hidden;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+}
+.row {
+  display: flex;
+  box-sizing: border-box;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border: none;
+  border-inline-start: 3px solid transparent;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.row + .row {
+  border-top: 1px solid var(--skin-border);
+}
+.row:hover {
+  background: var(--skin-btn-hover);
+}
+.row[aria-current="true"] {
+  border-inline-start-color: var(--skin-accent);
+  background: var(--skin-accent-subtle);
+  font-weight: 600;
+}
+/* 提案の種類の札 */
+.badge {
+  flex: none;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: var(--skin-info);
+  color: var(--skin-on-accent);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.badge[data-change="add"] {
+  background: var(--skin-success);
+}
+.badge[data-change="remove"] {
+  background: var(--skin-danger);
+}
+.badge[data-change="ban"] {
+  background: var(--skin-warn);
+}
+.details {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 20px 24px;
+  overflow: auto;
+}
+.cards {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+/* 相談中の帯 */
+.consulting {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 800px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--skin-warn);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--skin-warn) 12%, var(--skin-surface));
+}
+.consulting > button {
+  flex: none;
+}
+/* 全部採用の確認ダイアログの語の並び */
+.adopted {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.adopted > li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+}
+.detail {
+  box-sizing: border-box;
+  max-width: 800px;
+  overflow: hidden;
+  border: 1px solid var(--skin-border);
+  border-radius: 8px;
+  background: var(--skin-surface-raised);
+  box-shadow: var(--skin-shadow-2);
+}
+/* 何をどうする提案か */
+.word {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 16px 20px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+/* だれから・どの課題 */
+.source {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  border-block: 1px solid var(--skin-border);
+  background: var(--skin-surface-muted);
+}
+.named {
+  min-width: 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.named + .named {
+  margin-inline-start: 8px;
+  padding-inline-start: 20px;
+  border-inline-start: 1px solid var(--skin-border);
+}
+.label {
+  display: block;
+  margin: 0;
+  color: var(--skin-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.named .label {
+  font-weight: 400;
+}
+.content {
+  padding: 0 20px;
+}
+.text {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.part {
+  margin: 14px 0;
+  line-height: 1.6;
+}
+.part > .label {
+  margin-bottom: 4px;
+}
+/* 前の文（−）と後の文（+）の 2 段 */
+.diff {
+  overflow: hidden;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+}
+.before,
+.after {
+  --tone: var(--skin-danger);
+  --changed: color-mix(in srgb, var(--tone) 32%, transparent);
+  display: block;
+  position: relative;
+  padding: 6px 12px 6px 32px;
+  background: color-mix(in srgb, var(--tone) 9%, transparent);
+  text-decoration: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.after {
+  --tone: var(--skin-success);
+}
+.before::before,
+.after::before {
+  position: absolute;
+  left: 12px;
+  color: var(--tone);
+  font-family: ui-monospace, Consolas, monospace;
+  font-weight: 700;
+  content: "−";
+}
+.after::before {
+  content: "+";
+}
+/* 字面の当たり */
+.hits {
+  margin: 0;
+  padding-inline-start: 1.2em;
+  overflow-wrap: anywhere;
+}
+.same {
+  margin-inline-end: 0.5em;
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 12px;
+}
+/* カードの下の帯 */
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 18px -20px 0;
+  padding: 12px 20px;
+  border-top: 1px solid var(--skin-border);
+  background: var(--skin-surface-muted);
+}
+.none {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 24px;
+}
+.noneText {
+  margin: 0;
+  color: var(--skin-text-muted);
+}
+.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--skin-accent);
+  font: inherit;
+  cursor: pointer;
+}
+.link:hover {
+  text-decoration: underline;
+}

@@ -32,10 +32,10 @@ func claudeIn(t *testing.T, srv, link, host, session, room string) string {
 }
 
 // talkedAs は、ターンの始まりのフックとして body を送った答え
-func talkedAs(t *testing.T, srv, body string) SessionTalk {
+func talkedAs(t *testing.T, srv, body string) aiwire.SessionTalk {
 	t.Helper()
 	got, _ := call(t, "POST", srv+"/api/ai/talked", body, nil)
-	var out SessionTalk
+	var out aiwire.SessionTalk
 	if err := json.Unmarshal([]byte(got), &out); err != nil {
 		t.Fatalf("talked = %s", got)
 	}
@@ -218,7 +218,7 @@ func TestJoinBySessionNameOfAnEndedSessionAsksAgain(t *testing.T) {
 	}
 }
 
-// ターンの始まりは、そのセッションに結ばれた参加者が呼ばれたとして数える（道具を呼ばないターンでも生きている印に戻る）。記録から拾った候補を送るだけの呼び出しは数えない
+// ターンの始まりは、そのセッションに結ばれた参加者が呼ばれたとして数える（ツールを呼ばないターンでも生きている印に戻る）。記録から拾った候補を送るだけの呼び出しは数えない
 func TestTurnStartCountsAsACall(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))

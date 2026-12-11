@@ -5,6 +5,8 @@ import type { CoreCatalog } from "../../../core/core-catalog"
 import { backyardBookOf, backyardEntryOf, rowsWithin } from "../../../core/entries"
 import { type Folders, sameWorkKey, type WorkKey } from "../../../core/folders"
 import type { RecordReader } from "../../../core/record-source"
+import { parsedRecord } from "../../../core/record-source"
+import { NO_RECORD } from "../../../core/records"
 import { TICKETS_HISTORY } from "../library/backyards"
 import { workRecordNameOf, workRecordNameReadsOf, workroomWorkIn, workroomWorkReadsOf } from "./activity"
 import { WORKROOM } from "./workroom"
@@ -17,7 +19,9 @@ export const workerBookReadsOf = (catalog: CoreCatalog): readonly string[] => [
 // 種類 subject の作業のレコードが、ワーカーブックを持てるか（ワークルームの作業を答える種類が workroomWorkSubjects に書き、workClosed を持つ）
 const ownsWorkerBook = (catalog: CoreCatalog, subject: string): boolean =>
   !!catalog.subjects.get(subject)?.workClosed &&
-  [...catalog.subjects.values()].some(s => s.workroomWork && s.workroomWorkSubjects?.includes(subject))
+  [...catalog.subjects.values()].some(
+    s => s.workroomWork && (s.workroomWorkSubjects as readonly string[] | undefined)?.includes(subject),
+  )
 
 // ブック book がワーカーブック（tickets-history に直に在る）なら、その作業のレコードの workKey（ワーカーブックでなければ undefined）
 export function workerBookWorkOf(folders: Folders, book: string): WorkKey | undefined {
@@ -37,8 +41,8 @@ export function workroomOfWorkerBook(
   if (key === undefined) return undefined
   if (key.subject === WORKROOM.id) return key.id
   const rooms = read.find(WORKROOM.id, []).flatMap(r => {
-    const id = WORKROOM.record.safeParse(r).data?.id
-    return id === undefined ? [] : [id]
+    const room = parsedRecord(WORKROOM, r)
+    return room === NO_RECORD ? [] : [room.id]
   })
   return rooms.find(room => sameWorkKey(workerBookOf(catalog, read, room).workKey, key))
 }

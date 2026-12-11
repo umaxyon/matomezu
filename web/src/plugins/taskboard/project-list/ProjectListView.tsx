@@ -2,7 +2,7 @@
 // 並びと出しているタスクボードは利用者の設定。変えさせない設定のときは、つまみもチェックも押せない
 import { useMessages, usePluginState, useRecords, useUpdatePluginState } from "../../../plugin-api/ui"
 import { moved } from "../../base"
-import { Band, ChevronIcon, Grip, Panel, useGripDrag, useRowSlide } from "../../base/ui"
+import { Band, ChevronIcon, EmojiText, Grip, Panel, useGripDrag, useRowSlide } from "../../base/ui"
 import { orderedProjects, shownProjects } from "../board/shown"
 import { useBoardSettings } from "../board/useBoardSettings"
 import { kit } from "../kit"
@@ -65,7 +65,9 @@ export function ProjectListView() {
                     disabled={!settings.canChange}
                     onChange={() => toggle(project.id)}
                   />
-                  <span className={styles.name}>{project.name}</span>
+                  <span className={styles.name}>
+                    <EmojiText text={project.name} />
+                  </span>
                 </li>
               ))}
             </ul>

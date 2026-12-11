@@ -13,9 +13,9 @@ import {
   type RecordRef,
   useRecordOpener,
 } from "../record-open/hooks"
-import { EmojiText } from "../text/EmojiText"
+import { OneLineText } from "../text/OneLineText"
 import { belowOf, type Choice, ChoiceBubble } from "../utils/ChoiceBubble"
-import { highlightParts } from "./highlight"
+import { hitRanges } from "./highlight"
 import { useWideSearch } from "./hooks"
 import type { WideSearchModeProps } from "./slots"
 import styles from "./WideSearch.module.css"
@@ -98,18 +98,15 @@ function HitRow({ hit, words }: { hit: WideSearchHit; words: string }) {
   const catalog = useCoreCatalog()
   const opener = useRecordOpener(hit.kind)
   const kind = catalog.subjects.get(hit.kind)
-  const label = opener?.useLabel ? (
-    <LabelOf useLabel={opener.useLabel} hit={hit} words={words} />
-  ) : (
-    <Marked text={hit.label ?? ""} words={words} />
-  )
   const body = (
     <>
       {kind && <span className={styles.kind}>{t(kind.title)}</span>}
-      <span className={styles.brief}>{label}</span>
-      <span className={styles.snippet}>
-        <Marked text={hit.snippet} words={words} />
-      </span>
+      {opener?.useLabel ? (
+        <LabelOf useLabel={opener.useLabel} hit={hit} words={words} />
+      ) : (
+        <Marked className={styles.brief} text={hit.label ?? ""} words={words} />
+      )}
+      <Marked className={styles.snippet} text={hit.snippet} words={words} />
     </>
   )
   if (!opener)
@@ -174,27 +171,17 @@ function LabelOf({
   words: string
 }) {
   const label = useLabel()
-  return <Marked text={label(refOf(hit)) ?? hit.label ?? ""} words={words} />
+  return <Marked className={styles.brief} text={label(refOf(hit)) ?? hit.label ?? ""} words={words} />
 }
 
-// 入力の言葉に当たった所を赤字（skin の danger の色）にして出す
-function Marked({ text, words }: { text: string; words: string }) {
+// 入力の言葉に当たった所を赤字（skin の danger の色）にして 1 行で出す
+function Marked({ className, text, words }: { className?: string; text: string; words: string }) {
   return (
-    <>
-      {highlightParts(text, words).map((p, i) =>
-        p.hit ? (
-          // biome-ignore lint/suspicious/noArrayIndexKey: 同じ文字の並びの中の位置で見分ける
-          <mark key={i} className={styles.hit}>
-            <EmojiText text={p.text} />
-          </mark>
-        ) : (
-          // biome-ignore lint/suspicious/noArrayIndexKey: 同じ文字の並びの中の位置で見分ける
-          <span key={i}>
-            <EmojiText text={p.text} />
-          </span>
-        ),
-      )}
-    </>
+    <OneLineText
+      className={className}
+      text={text}
+      highlight={{ ranges: hitRanges(text, words), className: styles.hit }}
+    />
   )
 }
 

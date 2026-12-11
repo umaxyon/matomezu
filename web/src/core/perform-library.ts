@@ -1,18 +1,50 @@
-// 書庫が対象のアクションの、行う前に問う相手と、行った後の確かめ（守らせること・整え・システムフォルダの決まり）
+// 書庫が対象のアクションの、行う前に問う相手と確かめ（backyardPage で名乗るページが 1 枚に決まるか）と、行った後の確かめ（守らせること・整え・システムフォルダ・バックヤード・名前の重なりと書庫の形の決まり）
 
+import { keepsTypesIn, outsideHolds } from "./book"
 import type { LibraryPageRows } from "./changes"
 import type { CoreCatalog } from "./core-catalog"
 import type { ActionContext, ActionDef } from "./def/action"
 import type { PlaceEntry, PlaceEntryKind, PlaceFolder, PlacePermissionCheck } from "./def/permission"
-import type { EntryWhere, LibraryTargets, Where } from "./def/permission-scope"
+import {
+  type AnyLibraryScope,
+  backyardPagesNamed,
+  type EntryWhere,
+  type LibraryTargets,
+  type Where,
+} from "./def/permission-scope"
 import { binnedBetween, type EntryKind, isWithin } from "./entries"
-import { type Folder, type Folders, isOpenRole, type Library, type PageMeta, type PageRow } from "./folders"
+import { titleClashes } from "./entry-titles"
+import {
+  type Folder,
+  type Folders,
+  homeOrFolderHolds,
+  isOpenRole,
+  type Library,
+  type PageMeta,
+  type PageRow,
+} from "./folders"
 import { bookMetaOf, libraryOf } from "./folders-books"
 import { bookIdOf, foldersOver, inTrash, isKeptSystemFolder, permissionFoldersOf, systemFolderOf } from "./folders-tree"
 import { shownBetween } from "./hidden-library"
 import type { AskedPage, AskedPlace } from "./inspect"
 import { broken, brokenPage, brokenPlace, followedOnly, makesBookIn, normalizedPage } from "./mediator"
-import { backyardEntriesBetween, pageChecksBetween, placeChangeOf } from "./perform-checks"
+import {
+  backyardEntriesBetween,
+  librarySettles,
+  outsidePagesSettle,
+  pageChecksBetween,
+  placeChangeOf,
+} from "./perform-checks"
+import {
+  brokenResult,
+  type NoPage,
+  PAGE_TYPE_KEPT,
+  type Refused,
+  type RefusedWith,
+  refusedInBackyard,
+  refusedWith,
+  titleTaken,
+} from "./perform-refusals"
 import { deadReferences, newReferencesHold } from "./references"
 import type { BinderMeta, Book, BookMeta, ReferenceEntry, StageLineup } from "./schema/book"
 
@@ -183,7 +215,8 @@ export function binderAsksOf(
 ): AskedPage[] {
   if (!where) return []
   const asked = (id: string, at?: AskedPage["where"]): AskedPage[] => {
-    const page = binder.lineup.find(p => p.id === id)
+    // バインダ背景のページも、そのページそのもので問う
+    const page = binder.lineup.find(p => p.id === id) ?? (binder.background?.id === id ? binder.background : undefined)
     return page ? [{ page, folders: [...folders], ...(at ? { where: at } : {}) }] : []
   }
   const all = (): AskedPage[] => binder.lineup.flatMap(p => asked(p.id))
@@ -351,7 +384,7 @@ function withoutOutermostSettings<T extends { settings?: object }>(catalog: Core
 // 書庫が was から now に変わる間に、システムフォルダの決まりを守るか: 行う前から在るフォルダの行の印（systemFolder）は変わらない（付けも外しもしない）。
 // 印の付いた行を足せるのは、印の定義が機能台帳に在るときだけ。定義が機能台帳に在る印の行は、ゴミ箱の外に在れば、ゴミ箱に入れず消さない
 // （定義の無い間は、ゴミ箱に入れられる。いくつ在ってよいか・どこに在るかは、木の決まり treeHolds が見る）
-export function systemFoldersKept(catalog: CoreCatalog, was: Library, now: Library): boolean {
+function systemFoldersKept(catalog: CoreCatalog, was: Library, now: Library): boolean {
   for (const [id, f] of Object.entries(now.folders)) {
     const before = was.folders[id]
     const mark = systemFolderOf(f)
@@ -385,5 +418,51 @@ export function backyardBreach(catalog: CoreCatalog, action: ActionDef, was: Lib
         return "a book in a backyard cannot be renamed"
     }
   }
+  return null
+}
+
+// 許可スコープに backyardPage を名乗るアクション action が、引数 args で、素の書庫 library の当たるページを 1 枚に決められないときの断り
+// （無ければ無い物として no-page、2 枚以上なら refused。名乗らないアクションと、1 枚に決まるときは null）
+export function backyardPageMissed(action: ActionDef, args: unknown, library: Library): NoPage | RefusedWith | null {
+  const found = backyardPagesNamed(action.permissionScope as AnyLibraryScope, args, library)
+  if (found === undefined || found.length === 1) return null
+  return found.length === 0
+    ? { ok: false, reason: "no-page", detail: `${action.id}: there is no page it names with these arguments` }
+    : refusedWith(
+        `${action.id}: more than one page matches what it names with these arguments, so it cannot tell which`,
+      )
+}
+
+// 書庫を was から next に変えるアクション action の結果の確かめ（書庫が対象のアクションと、ブックの外のバインダに行った、ブックが対象のアクションで同じ決まりを使う）。
+// 認可ステップの守らせること・ブックと書庫ホームやフォルダの行の形・システムフォルダ・バックヤード（in-backyard）・ページのタイプ・名前の重なり・ブックの外の決まりとページの形のどれかを守らなければ、その断り（守れば null）
+export function libraryRefusal(ctx: ActionContext, action: ActionDef, was: Library, next: Library): Refused | null {
+  const broke = (what: string) => brokenResult(action.id, what)
+  const kept = brokenIn(ctx, action, was, next)
+  if (kept) return { ok: false, reason: "denied", ...kept }
+  const before = libraryOf(was)
+  const after = libraryOf(next)
+  // ブックのフォルダは、どれもブックに組める（並びのエントリの中身が、書庫に在る。窓が中身を持たないブックも、ページメタで確かめる。
+  // 中身を持たないブックは before にも after にも入らないので、下の確かめは、窓では中身を持つブックだけを見る。ブックの外のバインダに行うアクションは、ほかのブックを変えない）
+  if (!Object.values(next.folders).every(f => f.folderRole !== "book" || bookMetaOf(next, f.id) !== undefined))
+    return broke("a book (an entry of its lineup is not in the library)")
+  // 変わった書庫ホーム・ゴミ箱・フォルダの行は、形に合う
+  const shaped = Object.values(next.folders).every(
+    f => !isOpenRole(f.folderRole) || was.folders[f.id] === f || homeOrFolderHolds(f),
+  )
+  if (!shaped) return broke("the shape of a folder")
+  if (!systemFoldersKept(ctx.catalog, was, next))
+    return refusedWith("a system folder keeps its mark, and is not removed while its plugin is on")
+  const breach = backyardBreach(ctx.catalog, action, was, next)
+  if (breach) return refusedInBackyard(breach)
+  // 行う前から在るページとバインダのタイプも、変えない（ブックの中と外の間を動いても）
+  const typesKept = keepsTypesIn(was, next)
+  // 同じ入れ物の中の名前の重なりは、ブックの決まりで断る前に、名前が重なる断りにする
+  const clashes = titleClashes(next, ctx.naming)
+  if (clashes.length > 0) return titleTaken(next, clashes, ctx.naming)
+  if (!typesKept) return refusedWith(PAGE_TYPE_KEPT)
+  if (!librarySettles(ctx.catalog, before, after))
+    return broke("the shape or the rules of a book, or ids repeated between books")
+  if (!outsideHolds(ctx.catalog, was, next)) return broke("the rules of the pages and binders outside books")
+  if (!outsidePagesSettle(ctx.catalog, was, next)) return broke("the shape or the rules of a page outside books")
   return null
 }

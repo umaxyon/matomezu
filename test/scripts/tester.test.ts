@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { git } from "../../scripts/git-main"
+import { git, mainWorktree } from "../../scripts/git-main"
 import {
   type Addressee,
   advance,
@@ -15,15 +15,8 @@ import {
   mergeTree,
   refOf,
 } from "../../scripts/integration"
-import {
-  type Failure,
-  HISTORY,
-  queueDir,
-  type Step,
-  type StepResult,
-  typecheckFailures,
-  unreadFailure,
-} from "../../scripts/merge-queue"
+import { HISTORY, queueDir, type Step, unreadFailure } from "../../scripts/merge-queue"
+import { type Failure, type StepResult, typecheckFailures } from "../../scripts/step-failures"
 import {
   ALIVE_MINUTES,
   beatAlive,
@@ -35,7 +28,6 @@ import {
   knownFailures,
   MANAGER,
   mainOf,
-  mainWorktree,
   OWNERLESS_HOURS,
   once,
   overdue,

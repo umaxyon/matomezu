@@ -1,5 +1,7 @@
 // テストで使う、ビルトインプラグインだけの表と store
+import { USER } from "../web/src/core/actor"
 import { findPage } from "../web/src/core/book"
+import type { ActionContext } from "../web/src/core/def/action"
 import { namingOf } from "../web/src/core/entry-titles"
 import {
   type AnyEntryRef,
@@ -18,8 +20,8 @@ import { NO_PAGE, NO_PAPER, NO_PLACING, openedPage, type Placing, paperOf, place
 import { recentBookScreen, stagesDefOf } from "../web/src/core/window"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../web/src/plugins"
 import { recentPlainScreen } from "../web/src/plugins/base/window/recent-plain"
+import type { StoreOptions } from "../web/src/store/options"
 import { assemble, type Plugin, withoutParts } from "../web/src/store/plugin"
-import type { StoreOptions } from "../web/src/store/state"
 import { createMatomezuInstance } from "../web/src/store/store"
 import { SAMPLE_BOOKS } from "./sample-books"
 
@@ -99,7 +101,9 @@ export function libraryWith(books: readonly Book[], outside: readonly (AnyPage |
     ...books.map(b => ({ kind: "book" as const, id: b.id })),
     ...outside.map(e => ({ kind: e.kind, id: e.id })),
   ]
-  const pages = outside.flatMap((e): readonly PageRow[] => (e.kind === "binder" ? e.lineup : [e]))
+  const pages = outside.flatMap((e): readonly PageRow[] =>
+    e.kind === "binder" ? (e.background ? [...e.lineup, e.background] : e.lineup) : [e],
+  )
   const binders = outside.flatMap((e): readonly BinderFolder[] =>
     e.kind === "binder"
       ? [
@@ -109,6 +113,7 @@ export function libraryWith(books: readonly Book[], outside: readonly (AnyPage |
             title: e.title,
             pageType: e.pageType,
             lineup: e.lineup.map(p => ({ kind: "page", id: p.id })),
+            ...(e.background ? { background: { kind: "page" as const, id: e.background.id } } : {}),
             ...(e.settings ? { settings: e.settings } : {}),
           },
         ]
@@ -124,7 +129,7 @@ export function libraryWith(books: readonly Book[], outside: readonly (AnyPage |
   }
 }
 
-// 書庫 libraryWith(books, outside) を、ホストが知らせる形（置き場所から読んだままのページとフォルダの並び）にした物（instance.receive と常駐のエンジンに渡す世界の pages と folders）
+// 書庫 libraryWith(books, outside) を、ホストが知らせる形（置き場所から読んだままのページとフォルダの並び）にした物（instance.receive と常駐のエンジンに渡す状態の pages と folders）
 export function worldRows(
   books: readonly unknown[],
   outside: readonly (AnyPage | BinderEntry)[] = [],
@@ -133,10 +138,28 @@ export function worldRows(
   return { pages: Object.values(tables.pages), folders: Object.values(tables.folders) }
 }
 
+// アクションを直に流す（core の performIn）ときの文脈。違う所だけ over に書く（today は now の日付）
+export function actionCtx(over: Partial<Omit<ActionContext, "naming">> = {}): Omit<ActionContext, "naming"> {
+  const now = over.now ?? "2026-01-01T00:00:00.000Z"
+  return {
+    catalog: CORE_CATALOG,
+    controlCenter: BUILTIN_CONTROL_CENTER,
+    lang: "en",
+    newId: sequence(),
+    now,
+    today: now.slice(0, 10),
+    actor: USER,
+    ...over,
+  }
+}
+
 // 利用者の設定の無いとき（英語）の、ビルトインプラグインの名前を引く決まり
 export const NAMING = namingOf(CORE_CATALOG, NO_SETTINGS)
 
-// 常駐が書庫を整えた（core/library-settle.ts の settleLibrary。足りないシステムフォルダを足し、名前の重なりに番号を付ける）あとの世界を、store に届ける（matomezu/testing と同じ物）
+// 次のマイクロタスクまで待つ（store が書き込みを届けたあとの、Promise で続く処理を流し終える）
+export const settled = () => Promise.resolve()
+
+// 常駐が書庫を整えた（core/library-settle.ts の settleLibrary。足りないシステムフォルダを足し、名前の重なりに番号を付ける）あとの状態を、store に届ける（matomezu/testing と同じ物）
 export { settleIn } from "../web/src/store/settle"
 
 // 残したブック books（形を確かめる前の値。壊れた物も）を、ホストが置き場所に持つ形の行にした物（createMatomezu の saved に渡す）。
@@ -175,7 +198,7 @@ export function savedRows(books: readonly unknown[]): { pages: unknown[]; folder
   return { pages, folders }
 }
 
-// 世界の表: ブック books を分けた表に、書庫ホームとフォルダ others を足した物（テストの用意として表に直に置く）
+// 状態の表: ブック books を分けた表に、書庫ホームとフォルダ others を足した物（テストの用意として表に直に置く）
 export function worldTablesOf(books: readonly Book[], others: readonly HomeOrFolder[]): Library {
   const tables = tablesOf(books)
   if (others.length === 0) return tables

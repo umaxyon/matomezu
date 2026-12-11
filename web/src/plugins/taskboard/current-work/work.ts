@@ -2,10 +2,11 @@
 // カレントチケットは、カレントワークが指すチケットのうち、そのワークルームを担当に持ち、作業中のレーンにある物（currentTicketOf の 1 つの判定）。
 // レコードが古くなっても（レーンの作業中の印を外した・ワークルームを消したなど）、読む側がこの判定で外すので、見せる物は食い違わない。
 // チケットとプロジェクトが変わったら、フォローステップ（follow.ts）が、それを指すカレントワークを同じトランザクションで直す
+
 import { z } from "zod"
 import type { ActionContext, RecordRead } from "../../../plugin-api"
-import { idInText } from "../../../plugin-api"
-import { AFTER_SWITCH, type AfterSwitch } from "../../base"
+import { idInText, NO_RECORD, parsedRecord, REMOVED } from "../../../plugin-api"
+import { AFTER_SWITCH, type AfterSwitch, recordIn } from "../../base"
 import { WORKROOM_SUBJECT } from "../by"
 import { kit } from "../kit"
 import { PROJECT, type Project } from "../project"
@@ -19,8 +20,8 @@ const CURRENT_WORK_ID = kit.name("current-work")
 export const NO_TICKET = "none"
 
 // チケット ticket が、ワークルーム workroom のカレントチケットになれるか: 担当に入っていて、プロジェクトの作業中のレーンにある
-export const isCurrentFor = (ticket: TicketLike, workroom: string, project: Project | undefined): boolean =>
-  project !== undefined && ticket.assignees.includes(workroom) && inWorkingLane(project, ticket.lane)
+export const isCurrentFor = (ticket: TicketLike, workroom: string, project: Project | typeof NO_RECORD): boolean =>
+  project !== NO_RECORD && ticket.assignees.includes(workroom) && inWorkingLane(project, ticket.lane)
 
 // 担当のいるチケット（完了したチケットは担当を持たないので、まだ終わっていない物だけ）と、全部のプロジェクト。
 // カレントチケットが終わったときに、そのワークルームの次を選ぶのに読む
@@ -32,7 +33,7 @@ export const READS_PROJECTS: RecordRead = { subject: PROJECT.id, where: [] }
 export function workingTicketsOf<T extends TicketLike & { id: string }>(
   workroom: string,
   tickets: readonly T[],
-  projectOf: (id: string) => Project | undefined,
+  projectOf: (id: string) => Project | typeof NO_RECORD,
   except: readonly string[] = [],
 ): T[] {
   return tickets
@@ -45,7 +46,7 @@ export function workingTicketsOf<T extends TicketLike & { id: string }>(
 export function nextWorkOf(
   workroom: string,
   tickets: readonly (TicketLike & { id: string })[],
-  projectOf: (id: string) => Project | undefined,
+  projectOf: (id: string) => Project | typeof NO_RECORD,
   except: readonly string[] = [],
 ): string {
   const left = workingTicketsOf(workroom, tickets, projectOf, except)
@@ -53,15 +54,15 @@ export function nextWorkOf(
 }
 
 // チケット ticket の番号の見せ方（プロジェクトが読めなければプレフィクス無し）と名前（AI に見せる文の中）
-export const ticketText = (ticket: TicketLike & { id: string; name: string }, project: Project | undefined) =>
-  `${ticketLabel(project?.prefix ?? "", ticket.number)} "${ticket.name}" (${idInText(ticket.id)})`
+export const ticketText = (ticket: TicketLike & { id: string; name: string }, project: Project | typeof NO_RECORD) =>
+  `${ticketLabel(project === NO_RECORD ? "" : project.prefix, ticket.number)} "${ticket.name}" (${idInText(ticket.id)})`
 
 // カレントチケットの無いワークルーム workroom の AI に、担当で作業中のレーンにあるチケット（except を除く）を並べ、どれにするかを利用者に聞くように言う文（無ければ空）。
 // 常駐メッセージ（notices.ts）と、参加の文・作業机（aiWorkroomIdle）に出す
 function waitingLineOf(
   workroom: string,
   tickets: readonly (TicketLike & { id: string; name: string })[],
-  projectOf: (id: string) => Project | undefined,
+  projectOf: (id: string) => Project | typeof NO_RECORD,
   except: readonly string[] = [],
 ): string {
   const waiting = workingTicketsOf(workroom, tickets, projectOf, except)
@@ -73,14 +74,14 @@ function waitingLineOf(
 // 読んだ物（READS_ASSIGNED_TICKETS と READS_PROJECTS）の、チケットの並びとプロジェクトの引き方
 export function openTicketsIn(records: ActionContext["records"]): {
   tickets: Ticket[]
-  projectOf: (id: string) => Project | undefined
+  projectOf: (id: string) => Project | typeof NO_RECORD
 } {
   const tickets = Object.values(records?.[TICKET.id] ?? {}).flatMap(r => {
     const t = TICKET.record.safeParse(r)
     return t.success ? [t.data] : []
   })
   const projects = records?.[PROJECT.id] ?? {}
-  return { tickets, projectOf: id => parsed(PROJECT.record, projects[id]) }
+  return { tickets, projectOf: id => parsedRecord(PROJECT, projects[id]) }
 }
 
 // カレントワークのレコードの形（定義 CURRENT_WORK の record。定義より先に使う）
@@ -127,7 +128,7 @@ export function currentWorkOnLanes(
   after: Project,
   tickets: readonly (TicketLike & { id: string })[],
   works: readonly WorkRecord[],
-  open: { tickets: readonly (TicketLike & { id: string })[]; projectOf: (id: string) => Project | undefined },
+  open: { tickets: readonly (TicketLike & { id: string })[]; projectOf: (id: string) => Project | typeof NO_RECORD },
 ): ReturnType<typeof currentWorkSet>[] {
   const byId = new Map(tickets.map(t => [t.id, t]))
   const prev = new Map(works.map(w => [w.id, w]))
@@ -160,12 +161,6 @@ const CURRENT_WORK_RECORD = z
   })
   .refine(w => (w.ticket === NO_TICKET) === (w.afterSwitch === undefined))
 
-// 形 schema に合えばその値、合わなければ undefined
-const parsed = <T>(schema: z.ZodType<T>, value: unknown): T | undefined => {
-  const r = schema.safeParse(value)
-  return r.success ? r.data : undefined
-}
-
 export const CURRENT_WORK = kit.defineSubject({
   id: "current-work",
   shownToVisitors: true,
@@ -174,7 +169,7 @@ export const CURRENT_WORK = kit.defineSubject({
     "The current work of a workroom (the record's id is the workroom's id): ticket is the ticket the workroom is working on now, or none. Its current ticket is that ticket while the workroom is one of its assignees and it is in a working lane of its project. It is filled when a ticket that a workroom with no current work is assigned to comes into a working lane (or the workroom is assigned to a ticket in a working lane), changed with ticket-start. When the current ticket ends (ticket-leave, the ticket is completed or removed, or leaves the working lanes, also when the working mark of its lane is taken off, or the workroom's assignment), the only other ticket assigned to the workroom in working lanes becomes its current ticket; with none or several, it is none (with several, the workroom's AI is told them, and asks the user which one to start with ticket-start). When a lane gets the working mark, a workroom with no current work that is assigned to a ticket in that lane gets that ticket (the most recently updated one). waitTickets (the waiting marks, set with waitingAssignees of ticket-add or ticket-update) are the tickets the workroom's AI is to wait with: when one of them becomes its current ticket, in whatever way, afterSwitch is wait (its AI waits for the user's instructions, also after its conversation is cleared) and the mark goes; otherwise afterSwitch is start (its AI starts it without waiting). afterSwitch is there while ticket is not none. A mark also goes when the workroom leaves the ticket's assignees or the ticket is removed.",
   record: CURRENT_WORK_RECORD,
   // ワークルームが消えたら、同じ書き込みでそのカレントワークを消す（消えた先の片付け）
-  boundRecords: [{ subject: WORKROOM_SUBJECT, reads: gone => ({ id: gone }), without: () => "removed" }],
+  boundRecords: [{ subject: WORKROOM_SUBJECT, reads: gone => ({ id: gone }), without: () => REMOVED }],
   // 今の作業のチケットと、待機指定のチケット
   refers: w =>
     [...(w.ticket === NO_TICKET ? [] : [w.ticket]), ...(w.waitTickets ?? [])].map(id => ({ subject: TICKET.id, id })),
@@ -187,29 +182,29 @@ export const CURRENT_WORK = kit.defineSubject({
   workroomWorkSubjects: [TICKET.id],
   // 参加者リストの並びとセッション名・作業の資料のブック: カレントチケットがあれば作業中で、レコードはチケット（名前はチケットの定義の workRecordName）
   workroomWork: (workroom, read) => {
-    const work = parsed(CURRENT_WORK_RECORD, read.record(CURRENT_WORK_ID, workroom))
+    const work = recordIn(read, { id: CURRENT_WORK_ID, record: CURRENT_WORK_RECORD }, workroom)
     const current = currentTicketOf(
       workroom,
       work,
-      id => parsed(TICKET.record, read.record(TICKET.id, id)),
-      id => parsed(PROJECT.record, read.record(PROJECT.id, id)),
+      id => recordIn(read, TICKET, id),
+      id => recordIn(read, PROJECT, id),
     )
-    if (!current) return { kind: "idle" }
+    if (current === NO_RECORD) return { kind: "idle" }
     return {
       kind: "working",
       key: { subject: TICKET.id, id: current.ticket.id },
-      afterSwitch: work?.afterSwitch ?? "start", // カレントチケットがあれば、レコードは none でないので afterSwitch を持つ
+      afterSwitch: work === NO_RECORD ? "start" : (work.afterSwitch ?? "start"), // カレントチケットがあれば、レコードは none でないので afterSwitch を持つ
     }
   },
   // カレントチケットでなくなったチケットの今: 消した、完了した、担当から外れた、作業中のレーンに無い、まだカレントチケットになれる、の先に当たる物
   aiFormerWorkReads: [TICKET.id, PROJECT.id],
   aiFormerWork: (key, workroom, called, read) => {
-    const ticket = parsed(TICKET.record, read.record(TICKET.id, key.id))
-    if (!ticket) return "was removed."
-    const project = parsed(PROJECT.record, read.record(PROJECT.id, ticket.project))
-    if (project && inDoneLane(project, ticket.lane)) return "is completed (it is in the done lane)."
+    const ticket = recordIn(read, TICKET, key.id)
+    if (ticket === NO_RECORD) return "was removed."
+    const project = recordIn(read, PROJECT, ticket.project)
+    if (project !== NO_RECORD && inDoneLane(project, ticket.lane)) return "is completed (it is in the done lane)."
     if (!ticket.assignees.includes(workroom)) return `is not completed: ${called} is no longer its assignee.`
-    if (!project) return "is not completed: its project was removed."
+    if (project === NO_RECORD) return "is not completed: its project was removed."
     if (!inWorkingLane(project, ticket.lane))
       return `is not completed: it is in ${laneText(project, ticket.lane)}, which is not a working lane.`
     return `is not completed: it is still assigned to ${called} in a working lane.`
@@ -217,10 +212,10 @@ export const CURRENT_WORK = kit.defineSubject({
   // カレントチケットの無いワークルームの AI に、担当で作業中のレーンにあるチケットが残っていれば、それを知らせる
   aiWorkroomIdle: (workroom, read) => {
     const tickets = read.find(TICKET.id, ASSIGNED).flatMap(r => {
-      const t = parsed(TICKET.record, r)
-      return t ? [t] : []
+      const t = parsedRecord(TICKET, r)
+      return t === NO_RECORD ? [] : [t]
     })
-    return waitingLineOf(workroom, tickets, id => parsed(PROJECT.record, read.record(PROJECT.id, id))) || undefined
+    return waitingLineOf(workroom, tickets, id => recordIn(read, PROJECT, id)) || undefined
   },
 })
 
@@ -233,18 +228,18 @@ function laneText(project: Project, lane: string): string {
   return found?.kind === "lane" ? `lane "${found.name}" (${lane})` : `lane ${lane}`
 }
 
-// ワークルーム workroom のカレントチケット（無ければ undefined）。work はそのワークルームのカレントワーク（無ければ undefined）、ticketOf と projectOf はチケットとプロジェクトを id で引く
+// ワークルーム workroom のカレントチケット（無ければ NO_RECORD）。work はそのワークルームのカレントワーク（無ければ NO_RECORD）、ticketOf と projectOf はチケットとプロジェクトを id で引く
 export function currentTicketOf<T extends TicketLike & { id: string }>(
   workroom: string,
-  work: { ticket: string } | undefined,
-  ticketOf: (id: string) => T | undefined,
-  projectOf: (id: string) => Project | undefined,
-): { ticket: T; project: Project } | undefined {
-  if (!work || work.ticket === NO_TICKET) return undefined
+  work: { ticket: string } | typeof NO_RECORD,
+  ticketOf: (id: string) => T | typeof NO_RECORD,
+  projectOf: (id: string) => Project | typeof NO_RECORD,
+): { ticket: T; project: Project } | typeof NO_RECORD {
+  if (work === NO_RECORD || work.ticket === NO_TICKET) return NO_RECORD
   const ticket = ticketOf(work.ticket)
-  if (!ticket) return undefined
+  if (ticket === NO_RECORD) return NO_RECORD
   const project = projectOf(ticket.project)
-  return project && isCurrentFor(ticket, workroom, project) ? { ticket, project } : undefined
+  return project !== NO_RECORD && isCurrentFor(ticket, workroom, project) ? { ticket, project } : NO_RECORD
 }
 
 // カレントワークを直すアクションが読む物: 全部のカレントワーク（ワークルームごとに 1 件なので少ない）
@@ -266,21 +261,21 @@ export const currentWorksOf = (ctx: Pick<ActionContext, "records">): CurrentWork
 // - 担当から外れたワークルーム（チケットを消したら担当だった全部）の待機指定から、このチケットを消す。
 // 同じワークルームを 2 度書かないよう、ワークルームごとに 1 件へ畳んで返す
 export function currentWorkChanges(
-  before: Ticket | "none",
-  after: Ticket | "removed",
-  project: Project | undefined,
+  before: Ticket | typeof NO_RECORD,
+  after: Ticket | typeof REMOVED,
+  project: Project | typeof NO_RECORD,
   works: readonly CurrentWork[],
-  open?: { tickets: readonly (TicketLike & { id: string })[]; projectOf: (id: string) => Project | undefined },
+  open?: { tickets: readonly (TicketLike & { id: string })[]; projectOf: (id: string) => Project | typeof NO_RECORD },
 ): ReturnType<typeof currentWorkSet>[] {
-  const id = before === "none" ? (after === "removed" ? undefined : after.id) : before.id
+  const id = before === NO_RECORD ? (after === REMOVED ? undefined : after.id) : before.id
   if (id === undefined) return []
-  const can = (t: Ticket | "none" | "removed", w: string) =>
-    t !== "none" && t !== "removed" && isCurrentFor(t, w, project)
+  const can = (t: Ticket | typeof NO_RECORD | typeof REMOVED, w: string) =>
+    t !== NO_RECORD && t !== REMOVED && isCurrentFor(t, w, project)
   const byRoom = new Map(works.map(w => [w.id, w]))
   const next = new Map<string, WorkRecord>()
   const of = (room: string) => next.get(room) ?? byRoom.get(room)
   const left =
-    before === "none" ? [] : before.assignees.filter(w => after === "removed" || !after.assignees.includes(w))
+    before === NO_RECORD ? [] : before.assignees.filter(w => after === REMOVED || !after.assignees.includes(w))
   for (const room of left) {
     const waits = of(room)?.waitTickets
     if (waits?.includes(id))
@@ -298,7 +293,7 @@ export function currentWorkChanges(
       w.id,
       switchedWork(w.id, open ? nextWorkOf(w.id, open.tickets, open.projectOf, [id]) : NO_TICKET, of(w.id)),
     )
-  if (after !== "removed")
+  if (after !== REMOVED)
     for (const room of after.assignees)
       if (can(after, room) && !can(before, room) && (byRoom.get(room)?.ticket ?? NO_TICKET) === NO_TICKET)
         next.set(room, switchedWork(room, id, of(room)))

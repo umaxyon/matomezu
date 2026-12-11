@@ -1,7 +1,7 @@
 import { expect, joinedAiAuth, type Locator, type Page } from "../fixtures"
 import { switchTool, toolNow } from "./tool-picker"
 
-// 鳥の道具で物を押すと出る、新しく書く伝言のスタンド
+// 鳥ツールで物を押すと出る、新しく書く伝言のスタンド
 export const tellStand = (page: Page) => page.getByRole("group", { name: "AIに伝える", exact: true })
 
 // 付けた伝言を開いたスタンド（吹き出しのスタンドも名前は「伝言」なので、テキストForm のある物）
@@ -11,7 +11,7 @@ export const noteStand = (page: Page) =>
 // スタンドの文のテキストForm
 export const noteText = (stand: Locator) => stand.getByRole("textbox", { name: "伝言", exact: true })
 
-// 鳥の道具にして物 target を押し、スタンドを開く（参加中の AI がいなければ、テストの用意の口で 1 人参加させてから）。道具は鳥のまま。
+// 鳥ツールにして物 target を押し、スタンドを開く（参加中の AI がいなければ、テストの用意の口で 1 人参加させてから）。道具は鳥のまま。
 // 前の道具を返す（戻すときに switchTool に渡す）
 export async function openTell(page: Page, target: Locator): Promise<string> {
   await joinedAiAuth()

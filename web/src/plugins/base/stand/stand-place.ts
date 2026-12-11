@@ -1,5 +1,6 @@
 // スタンドの置き場所: アンカーの四角のどちら側に、どれだけ離して立てるか。入らなければ反対の側へ回し（回さない指定なら、その側のまま）、置ける範囲（スタンドのレイヤー）の中に収める
 import type { Point, Rect, Size } from "../../../core/geom"
+import { clamp } from "../utils/clamp"
 
 // corner は右上の角に重ね、edge は上の辺に（すき間を空けずに）乗せる。corner は角のスタンド（corner.tsx）だけが使う
 export type StandPlace = "below" | "above" | "right" | "left" | "corner" | "edge"
@@ -127,7 +128,6 @@ export function standBeside(a: Rect, size: Size, side: StandPlace, align: StandA
 }
 
 // 収める範囲より大きければ、左上を優先する
-const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(n, hi))
 
 // 四角をまとめて囲む四角
 export function unionRect(rects: readonly Rect[]): Rect {

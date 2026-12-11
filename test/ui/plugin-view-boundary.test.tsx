@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { act, cleanup, render, screen } from "@testing-library/react"
 import type { ReactNode } from "react"
+import type { PresentationId } from "../../web/src/core/catalog"
 import { definePageType } from "../../web/src/core/def/page-type"
 import { definePresentation } from "../../web/src/core/def/presentation"
 import { HOME_ID } from "../../web/src/core/folders"
@@ -80,7 +81,7 @@ describe("描くときに投げたプラグインの物", () => {
       actions: {},
       theme: "@matomezu/base:standard",
       themeTypes: ["@matomezu/base:diagram"],
-      presentation: look.id,
+      presentation: look.id as PresentationId,
       tokens: [],
     })
     const instance = renderWith(
@@ -138,7 +139,7 @@ describe("描くときに投げたプラグインの物", () => {
       actions: {},
       theme: "@matomezu/base:standard",
       themeTypes: ["@matomezu/base:diagram"],
-      presentation: look.id,
+      presentation: look.id as PresentationId,
       tokens: [],
     })
     let first = ""
@@ -273,7 +274,7 @@ describe("ほかのプラグインの描く物を描く所", () => {
       actions: {},
       theme: "@matomezu/base:standard",
       themeTypes: ["@matomezu/base:diagram"],
-      presentation: look.id,
+      presentation: look.id as PresentationId,
       tokens: [],
     })
     const added = [

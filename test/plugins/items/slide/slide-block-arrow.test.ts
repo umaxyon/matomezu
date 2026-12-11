@@ -7,10 +7,11 @@ import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { createBookIn, slideAiTruncated } from "../../../../web/src/plugins/base"
 import { SLIDE_PLACE } from "../../../../web/src/plugins/items/slide/actions"
 import { arrowFitLength, arrowTextArea } from "../../../../web/src/plugins/items/slide/block-arrow"
+import { NOT_PLACED_ALONG, placedAlong } from "../../../../web/src/plugins/items/slide/item-rules"
 import { centerOf, resizedRect } from "../../../../web/src/plugins/items/slide/rect"
-import { BLOCK_ARROW, NOT_PLACED_ALONG, placedAlong } from "../../../../web/src/plugins/items/slide/slide"
+import { BLOCK_ARROW } from "../../../../web/src/plugins/items/slide/slide"
 import { createMatomezu } from "../../../../web/src/store/create"
-import { sequence } from "../../../support"
+import { CORE_CATALOG, sequence } from "../../../support"
 
 const ARROW = BLOCK_ARROW.id
 
@@ -58,16 +59,18 @@ test("両端に矢じりを付けると、字の入る胴が矢じり 1 つ分�
 })
 
 test("引いて置けば引いた向きに回し、押しただけなら右向きで既定の大きさ。引いて置くのは矢印だけ", () => {
-  expect(placedAlong(ARROW, { x: 10, y: 10 }, { x: 10, y: 10 }, false, 24)).toEqual({
+  expect(placedAlong(CORE_CATALOG, ARROW, { x: 10, y: 10 }, { x: 10, y: 10 }, false, 24)).toEqual({
     rect: { x: 10, y: 10, w: 160, h: 48 },
     rotation: 0,
   })
-  const up = placedAlong(ARROW, { x: 100, y: 200 }, { x: 100, y: 100 }, true, 24)
+  const up = placedAlong(CORE_CATALOG, ARROW, { x: 100, y: 200 }, { x: 100, y: 100 }, true, 24)
   if (up === NOT_PLACED_ALONG) throw new Error("矢印は引いて置く")
   expect(up.rotation).toBe(270)
   expect(up.rect.w).toBe(100)
   expect(centerOf(up.rect)).toEqual({ x: 100, y: 150 })
-  expect(placedAlong("@matomezu/slide:slide-rectangle", { x: 0, y: 0 }, { x: 9, y: 9 }, true, 8)).toBe(NOT_PLACED_ALONG)
+  expect(placedAlong(CORE_CATALOG, "@matomezu/slide:slide-rectangle", { x: 0, y: 0 }, { x: 9, y: 9 }, true, 8)).toBe(
+    NOT_PLACED_ALONG,
+  )
 })
 
 test("上下の辺で太さを変えると、真ん中の線を留めて両側に広がり、下限で止まる（回した枠でも）", () => {

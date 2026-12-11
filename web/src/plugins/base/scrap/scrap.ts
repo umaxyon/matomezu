@@ -1,6 +1,7 @@
 // スクラップ: ページの一部を、写さずに見せる参照。指すページの id・見る範囲・倍率だけを持ち、ページの中身は持たない。
 // 切り抜いたスクラップは、対象の定義 scrap のレコード（置いても、利用者が消すまで残る）。スクラップトレイ（書庫のシステムフォルダ。物を置かせない）は、書庫の画面で中身の代わりにそれを並べる。
 // 置いたスクラップ（スクラップフレームのアイテムの項目）は、スクラップトレイのスクラップの値を写して持ち、スクラップトレイとはつながらない
+
 import { z } from "zod"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
 import type { Naming } from "../../../core/entry-titles"
@@ -11,6 +12,7 @@ import { idInText } from "../../../core/id-in-text"
 import { idRef } from "../../../core/id-ref"
 import type { ItemPage } from "../../../core/placed"
 import type { RecordReader } from "../../../core/record-source"
+import { NO_RECORD, REMOVED } from "../../../core/records"
 import { kit } from "../kit"
 import { NO_ROW_TITLE, NOT_TITLED } from "../library/shown-row-defs"
 import { pageArea, paperSize } from "../place/grow"
@@ -145,7 +147,7 @@ export const SCRAP_CUT = kit.defineAction({
   userOnly: true,
   args: ScrapSchema.refine(scrapScaleFits, SCRAP_SCALE_TOO_SMALL),
   run: (now, args, ctx) => {
-    if (now !== "none") return { declined: "this cuts out a new scrap: leave on out" }
+    if (now !== NO_RECORD) return { declined: "this cuts out a new scrap: leave on out" }
     const next = { id: ctx.newId(), ...args, cutAt: ctx.now }
     return { next, result: { scrap: next.id } }
   },
@@ -160,7 +162,7 @@ export const SCRAP_REMOVE = kit.defineAction({
   userOnly: true,
   args: z.strictObject({}),
   run: now =>
-    now === "none" ? { declined: "name the scrap to remove with on.record" } : { next: "removed" as const, result: {} },
+    now === NO_RECORD ? { declined: "name the scrap to remove with on.record" } : { next: REMOVED, result: {} },
 })
 
 // 可変ページの中身をずらした量（px。ページのずらした印刷区画の数 × 紙の大きさ）
@@ -214,19 +216,20 @@ const SCRAP_AREA_MIN = 16
 
 // 範囲 r の、つかんだ所 grip（dx・dy が 0 なら枠の中で、動かす。-1・1 はその向きの辺・角で、大きさを変える）を by だけ動かした範囲（ページ size の中に収め、一番小さい大きさを保つ）
 export function movedArea(r: Rect, grip: { dx: -1 | 0 | 1; dy: -1 | 0 | 1 }, by: Point, size: Size): Rect {
-  const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi)
+  // v を lo 以上 hi 以下に収める。lo が hi より大きければ hi（ページの端を越えない方を勝たせる。base utils の clamp は lo が勝つ）
+  const clampHiWins = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi)
   if (grip.dx === 0 && grip.dy === 0)
-    return { ...r, x: clamp(r.x + by.x, 0, size.w - r.w), y: clamp(r.y + by.y, 0, size.h - r.h) }
+    return { ...r, x: clampHiWins(r.x + by.x, 0, size.w - r.w), y: clampHiWins(r.y + by.y, 0, size.h - r.h) }
   let { x, y, w, h } = r
-  if (grip.dx === 1) w = clamp(w + by.x, SCRAP_AREA_MIN, size.w - x)
+  if (grip.dx === 1) w = clampHiWins(w + by.x, SCRAP_AREA_MIN, size.w - x)
   if (grip.dx === -1) {
-    const left = clamp(x + by.x, 0, x + w - SCRAP_AREA_MIN)
+    const left = clampHiWins(x + by.x, 0, x + w - SCRAP_AREA_MIN)
     w += x - left
     x = left
   }
-  if (grip.dy === 1) h = clamp(h + by.y, SCRAP_AREA_MIN, size.h - y)
+  if (grip.dy === 1) h = clampHiWins(h + by.y, SCRAP_AREA_MIN, size.h - y)
   if (grip.dy === -1) {
-    const top = clamp(y + by.y, 0, y + h - SCRAP_AREA_MIN)
+    const top = clampHiWins(y + by.y, 0, y + h - SCRAP_AREA_MIN)
     h += y - top
     y = top
   }

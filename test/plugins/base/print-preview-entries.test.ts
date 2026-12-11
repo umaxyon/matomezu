@@ -1,8 +1,7 @@
 // 印刷プレビューの設定の項目を持つ物（ステージエントリ: ブック・ブックの外のバインダ・ブックの外のページ 1 枚）と、それを変える print-preview-update（書庫が対象）。
-// 世界は、テストの用意として書庫の表に直に置く
+// 状態は、テストの用意として書庫の表に直に置く
 import { expect, test } from "bun:test"
 import { z } from "zod"
-import { USER } from "../../../web/src/core/actor"
 import { defineAction } from "../../../web/src/core/def/action"
 import { HOME_ID, type HomeFolder, type Library, type PlainFolder, TRASH_ID } from "../../../web/src/core/folders"
 import { withChanges } from "../../../web/src/core/folders-changes"
@@ -11,7 +10,7 @@ import type { AnyPage, BinderEntry, Book } from "../../../web/src/core/schema/bo
 import { NO_HOLDER, settingValue } from "../../../web/src/plugins/base/book-settings"
 import { PRINT_PREVIEW_FLOW } from "../../../web/src/plugins/base/print-preview"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
-import { CORE_CATALOG, libraryWith, sequence } from "../../support"
+import { actionCtx, CORE_CATALOG, libraryWith } from "../../support"
 
 const UPDATE = "@matomezu/base:print-preview-update"
 const LOCK = "@matomezu/base:lock"
@@ -22,16 +21,7 @@ const CENTER = "@matomezu/control-center:control-center"
 const NOW = "2026-01-01T00:00:00.000Z"
 const slide = (id: string, title: string, rest: object = {}) => testPage(SLIDE, id, { title, ...rest }) as AnyPage
 
-const ctxOf = (catalog = CORE_CATALOG) =>
-  ({
-    catalog,
-    controlCenter: CENTER,
-    lang: "en" as const,
-    newId: sequence(),
-    now: NOW,
-    today: "2026-01-01",
-    actor: USER,
-  }) as unknown as Parameters<typeof performIn>[4]
+const ctxOf = (catalog = CORE_CATALOG) => actionCtx({ catalog, controlCenter: CENTER, now: NOW })
 
 interface Parts {
   book?: Partial<Omit<Book, "id" | "title" | "lineup">>
@@ -40,7 +30,7 @@ interface Parts {
 }
 
 // 書庫ホームの直下に、ブック b1（ページ p1 と、バインダ bn〈中に q1〉）・ブックの外のページ x1・ブックの外のバインダ n1（中に s1・s2）・フォルダ a を置き、
-// ゴミ箱に、ブック bt とブックの外のページ xt を入れた世界
+// ゴミ箱に、ブック bt とブックの外のページ xt を入れた状態
 function worldOf({ book = {}, page = {}, binderPages = [slide("s1", "1"), slide("s2", "2")] }: Parts = {}): World {
   const library = libraryWith(
     [

@@ -27,7 +27,7 @@ const rowsOf = (store: Store) => {
   const { pages, folders } = store.state.getState()
   return { pages: Object.values(pages), folders: Object.values(folders), settings: {} }
 }
-// 書庫ホームにブックの外のページ o1 が在る世界から始めた store
+// 書庫ホームにブックの外のページ o1 が在る状態から始めた store
 function withOutside(): Store {
   const store = newStore({ newId: sequence() })
   const books = Object.values(store.state.getState().books)
@@ -205,7 +205,7 @@ test("ロックしたブックの外のページでは、行うアクション�
   expect(usable()).toBe(false)
 })
 
-test("ビジターの窓では、行うアクションにビジターの行えるアクション（visitorLocal）の無い道具は使えない（鳥の道具も）", () => {
+test("ビジターの窓では、行うアクションにビジターの行えるアクション（visitorLocal）の無い道具は使えない（鳥ツールも）", () => {
   const store = withOutside()
   const stage = store.actions.showOutsidePageStage("o1")
   const state = store.state.getState()

@@ -1,5 +1,6 @@
-// 紙・向き・可変ページかの入力Form（ページを作るダイアログ usePaperControls と、設定のダイアログのページのタブ PagePaperFields）。選べる紙と向きはページのタイプの規定で決まり（1 つしか無ければ選べない）、
+// 紙・向き・可変ページかの入力Form（ページ作成ダイアログ usePaperControls と、基本設定のダイアログ PagePaperFields）。選べる紙と向きはページのタイプの規定で決まり（1 つしか無ければ選べない）、
 // バインダに入るタイプ（スライド）は、そろえる相手のいる所（ページの設定と、今あるバインダに足すページ）では紙と向きを出さない（バインダの設定でまとめて変える）。
+// 紙の効かないタイプ（プレゼンテーションが drawn: false。データセットなど）では紙と向きを出さない。
 // 可変ページかは、タイプが増やす向きの決め方を持つときだけ出す（利用者が向きを選ぶタイプなら、可変ページにすると増やす向きも選べる）。ページの設定では、変えたらすぐ、変えた項目だけをアクション page-update に渡す
 import { type ReactNode, useState } from "react"
 import { pageType } from "../../../core/core-catalog"
@@ -10,11 +11,12 @@ import { useMessages } from "../../../ui/i18n"
 import { NO_REFUSAL } from "../../../ui/plugin"
 import { useCatalog } from "../../../ui/store-context"
 import { useBook, usePerform, useTryPerform } from "../../../ui/view-hooks"
-import { controlClass, Field, Note, rowClass, Switch } from "../dialog-host/FormParts"
+import { Choices, ChoiceText, Line, Note, Switch } from "../dialog-host/FormParts"
 import { useRefusalText, useToastRefused } from "../dialog-host/refusal-hooks"
 import { kit } from "../kit"
 import { canGrow, growChoices } from "../place/grow"
 import { useRefusedLabel } from "../settings/ChoiceSetting"
+import { NO_LINEUP } from "./opened-lineup"
 import { PaperFields } from "./PaperFields"
 import { PAGE_UPDATE } from "./page-update"
 import {
@@ -23,9 +25,9 @@ import {
   type PaperPlace,
   paperChoices,
   paperChoicesFor,
+  paperWorks,
   typePaperChoices,
 } from "./pages"
-import { NO_LINEUP } from "./useNewPage"
 
 // 増やす向きの名前
 const GROW_TITLES = {
@@ -58,7 +60,10 @@ function usePaperForm(
   const catalog = useCatalog().core
   const [value, setValue] = useState<PaperValue | null>(start)
   if (!value || !options || type === undefined) return { controls: NO_CONTROLS, patch: {} }
-  const patch: PaperPatch = { paper: value.paper, orientation: value.orientation, grows: value.grows ?? false }
+  // 紙の効かないタイプは紙と向きを渡さない（page-add が断る。タイプの既定の紙になる）
+  const patch: PaperPatch = paperWorks(catalog, type)
+    ? { paper: value.paper, orientation: value.orientation, grows: value.grows ?? false }
+    : { grows: value.grows ?? false }
   const controls = (
     <PaperGrowFields
       type={type}
@@ -72,7 +77,8 @@ function usePaperForm(
   return { controls, patch }
 }
 
-// 紙・向き・可変ページか・増やす向きの入力Form（value は選んでいる値。refused は変えたときに書けない理由。shared なら紙と向きを出さない）
+// 紙・向き・可変ページか・増やす向きの入力Form（value は選んでいる値。refused は変えたときに書けない理由。shared なら紙と向きを出さない（紙の効かないタイプでも出さない））。
+// 名前の列のある行に、紙と向きで 1 行、可変ページかと増やす向き（可変ページでなければ押せない）で 1 行にする
 function PaperGrowFields({
   type,
   value,
@@ -96,60 +102,60 @@ function PaperGrowFields({
   const chosen = value.grows === true ? undefined : value.grows // 選んでいる増やす向き
   const growing = value.grows !== undefined
   const switchWhy = refused({ grows: growing ? undefined : (choices[0] ?? true) })
+  const paperFields = !shared && paperWorks(catalog, type) && (
+    <PaperFields
+      papers={options.papers}
+      orientations={options.orientations}
+      paper={value.paper}
+      orientation={value.orientation}
+      line
+      refusedPaper={paper => refused({ paper })}
+      refusedOrientation={orientation => refused({ orientation })}
+      onPaper={paper => onChange({ paper })}
+      onOrientation={orientation => onChange({ orientation })}
+    />
+  )
+  const growSwitch = (
+    <Switch
+      label={t("Variable page")}
+      checked={growing}
+      disabled={switchWhy !== NO_REFUSAL}
+      onChange={on => onChange({ grows: on ? (choices[0] ?? true) : undefined })}
+    />
+  )
+  const toward = chosen ?? choices[0]
+  const growOptions = choices.map(c => {
+    const why = !growing || c === chosen ? NO_REFUSAL : refused({ grows: c })
+    const label = refusedLabel(t(GROW_TITLES[c]), why)
+    return {
+      value: c,
+      label,
+      icon: <ChoiceText>{t(GROW_TITLES[c])}</ChoiceText>,
+      disabled: !growing || why !== NO_REFUSAL,
+    }
+  })
   return (
     <>
-      {!shared && (
-        <PaperFields
-          papers={options.papers}
-          orientations={options.orientations}
-          paper={value.paper}
-          orientation={value.orientation}
-          refusedPaper={paper => refused({ paper })}
-          refusedOrientation={orientation => refused({ orientation })}
-          onPaper={paper => onChange({ paper })}
-          onOrientation={orientation => onChange({ orientation })}
-        />
-      )}
+      {paperFields}
       {canGrow(catalog, type) && (
-        <>
-          <div className={rowClass}>
-            <span>{t("Variable page")}</span>
-            <Switch
-              label={t("Variable page")}
-              checked={growing}
-              disabled={switchWhy !== NO_REFUSAL}
-              onChange={on => onChange({ grows: on ? (choices[0] ?? true) : undefined })}
+        <Line label={t("Variable page row")} help={t("Variable page help")}>
+          {growSwitch}
+          {toward && (
+            <Choices<GrowChoice>
+              label={t("Grow toward")}
+              value={toward}
+              options={growOptions}
+              onChange={grows => onChange({ grows })}
             />
-          </div>
-          {switchWhy !== NO_REFUSAL && <Note>{switchWhy}</Note>}
-        </>
-      )}
-      {choices.length > 0 && chosen && (
-        <Field label={t("Grow toward")}>
-          {id => (
-            <select
-              id={id}
-              className={controlClass}
-              value={chosen}
-              onChange={e => onChange({ grows: e.target.value as GrowChoice })}
-            >
-              {choices.map(c => {
-                const why = c === chosen ? NO_REFUSAL : refused({ grows: c })
-                return (
-                  <option key={c} value={c} disabled={why !== NO_REFUSAL}>
-                    {refusedLabel(t(GROW_TITLES[c]), why)}
-                  </option>
-                )
-              })}
-            </select>
           )}
-        </Field>
+          {switchWhy !== NO_REFUSAL && <Note>{switchWhy}</Note>}
+        </Line>
       )}
     </>
   )
 }
 
-// ページを作るダイアログの紙の入力Form: 並び lineup（ブックか、ブックの外のバインダ 1 つの並び）の所 place（紙をそろえる相手が決まる）に足す、タイプ type のページ。タイプの規定の既定から始める
+// ページ作成ダイアログの紙の入力Form: 並び lineup（ブックか、ブックの外のバインダ 1 つの並び）の所 place（紙をそろえる相手が決まる）に足す、タイプ type のページ。タイプの規定の既定から始める
 export function usePaperControls(
   lineup: Pick<BookMeta, "id" | "lineup"> | typeof NO_LINEUP,
   type: string,

@@ -1,7 +1,7 @@
 // HTML のページのタイプ: ページ 1 つが HTML の文書 1 つで、原文はページのフィールド html に文字列のまま持つ。紙に置けるアイテムは無い。
 // AI 書きのタイプ（base の aiWritten）: AI だけが作り、中身を書く。画面に書く部品は無く、読むだけ。原文は base の page-update で、丸ごとか 1 か所の置き換えで変える。
 // プレゼンテーション（html）はステージに紙を置かず、ビューがページの紙の幅で文書を描き、下へいくらでも伸びて、ふつうにスクロールする（ミニマップと拡大縮小は、スクロールする所で使う）。どのページもいつも可変ページで、下へ増やす。
-// 描くのはスクリプトを動かさない枠の中で、外から物を読み込まない（view/frame.ts）。道具は base の選択と鳥の組。見た目の設定は紙の色だけ
+// 描くのはスクリプトを動かさない枠の中で、外から物を読み込まない（view/frame.tsx）。道具は base の選択と鳥の組。見た目の設定は紙の色だけ
 
 import { z } from "zod"
 import {
@@ -77,7 +77,7 @@ export const HTML = kit.definePageType({
     orientation: "portrait",
   },
   fields: { html: z.string().describe(HTML_FIELD).optional() }, // 無ければ空の文書
-  annotations: { texts: ["html"] }, // 原文の字の所（スパン）にもアノテーションを付けられる（鳥の道具で描いた字を選ぶ）
+  annotations: { texts: ["html"] }, // 原文の字の所（スパン）にもアノテーションを付けられる（鳥ツールで描いた字を選ぶ）
   spanLabelOf: (page, span) => visibleIn(htmlOf(page), span.start, span.end), // スパンの名前は描いた文書に見える字（base の拡張ポイント）
   items: { allowed: [] },
   actions: {},

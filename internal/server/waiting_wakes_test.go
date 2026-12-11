@@ -1,6 +1,7 @@
 package server
 
 import (
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"testing"
 	"time"
 )
@@ -42,7 +43,7 @@ func TestWaitingWakesCount(t *testing.T) {
 		t.Fatal("nothing went out")
 	}
 	count(0, "lent")
-	hub.AckWake(l.id, it.ID, WakeHeld, now)
+	hub.AckWake(l.id, it.ID, aiwire.WakeHeld, now)
 	enqueue("matomezu: three")
 	count(3, "held, with the ones behind it")
 
@@ -75,7 +76,7 @@ func TestWaitingWakesCount(t *testing.T) {
 	count(0, "preparing")
 }
 
-// 行列が変わらずに知らせが役目を終えたら（ここでは参加を伝えた知らせ）、参加者の見回りで数を知らせ直す
+// キューが変わらずに知らせが役目を終えたら（ここでは参加を伝えた知らせ）、参加者の見回りで数を知らせ直す
 func TestWaitingWakesRecountOnSweep(t *testing.T) {
 	t.Parallel()
 	s, hub := joinWorld(t, joinStore(t))

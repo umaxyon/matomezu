@@ -10,21 +10,7 @@ import { idInText } from "../../../core/id-in-text"
 import { type RecordReader, type RecordSource, readerOf, sourceOf } from "../../../core/record-source"
 import type { Records } from "../../../core/records"
 import { NO_RECORD } from "../../../core/records"
-
-// アクションの ctx が持つ、宣言した種類のレコードを読む口（ctx.record・ctx.find）。無ければ、どの種類も none と空
-export const readerIn = (ctx: { record?: RecordReader["record"]; find?: RecordReader["find"] }): RecordReader => ({
-  record: ctx.record ?? (() => NO_RECORD),
-  find: ctx.find ?? (() => []),
-})
-
-// 読み口 reader を、種類 subjects だけに絞った読み口（ほかの種類は none と空）
-export function narrowed(reader: RecordReader, subjects: Iterable<string>): RecordReader {
-  const allowed = new Set(subjects)
-  return {
-    record: (subject, id) => (allowed.has(subject) ? reader.record(subject, id) : NO_RECORD),
-    find: (subject, where) => (allowed.has(subject) ? reader.find(subject, where) : []),
-  }
-}
+import { narrowed } from "../utils/record-readers"
 
 // 作業が替わったあと、AI が待たずに始めるか（start）、利用者の指示を待つか（wait）
 export const AFTER_SWITCH = ["start", "wait"] as const
@@ -41,27 +27,27 @@ declare module "../../../core/catalog" {
     // read はレコードの読み口で、読めるのは workroomWorkReads に書いた種類だけ（ほかは none と空）
     workroomWork?(workroom: string, read: RecordReader): WorkroomWork
     // workroomWork が読む種類（読む id が読んだ中身で決まるので、種類ごと宣言する）
-    workroomWorkReads?: readonly string[]
+    workroomWorkReads?: readonly SubjectId[]
     // 作業のレコードが無いワークルーム workroom の AI に、参加の文と作業机（read_folder）で添える英語の文（次に取り組む物など。無ければ undefined）。
     // read はレコードの読み口で、読めるのは aiWorkroomIdleReads に書いた種類だけ（ほかは none と空）
     aiWorkroomIdle?(workroom: string, read: RecordReader): string | undefined
     // aiWorkroomIdle が読む種類
-    aiWorkroomIdleReads?: readonly string[]
+    aiWorkroomIdleReads?: readonly SubjectId[]
     // ワークルーム workroom の作業でなくなった作業のレコード key が、今どうなっているかを言う AI に見せる英語の句（頭に作業の名前を付けて 1 文になる。
     // 例「is completed (it is in the done lane).」「was removed.」）。called は句の中でそのワークルームを呼ぶ名前（例: ワークルームの名前、your workroom）。
     // 作業が替わった知らせに添える（work-change.ts）。key の種類が workroomWorkSubjects に無ければ呼ばない。
     // read はレコードの読み口で、読めるのは aiFormerWorkReads に書いた種類だけ（ほかは none と空）
     aiFormerWork?(key: WorkKey, workroom: string, called: string, read: RecordReader): string
     // aiFormerWork が読む種類
-    aiFormerWorkReads?: readonly string[]
+    aiFormerWorkReads?: readonly SubjectId[]
     // workroomWork が答える作業のレコードの種類（key の種類）。どれも workClosed と workRecordName を持つ（台帳アセンブルが確かめる。E133）。
     // ここに無い種類を答えたら、その作業のワーカーブックは作らず、ワークルーム自身のブックを使う
-    workroomWorkSubjects?: readonly string[]
+    workroomWorkSubjects?: readonly SubjectId[]
     // 作業のレコード record の名前（workroomWorkSubjects に書かれた種類が書く）。読めない物があって決まらなければ undefined。
     // read はレコードの読み口で、読めるのは workRecordNameReads に書いた種類だけ（ほかは none と空）
     workRecordName?(record: unknown, read: RecordReader): WorkRecordName | undefined
     // workRecordName が読む種類
-    workRecordNameReads?: readonly string[]
+    workRecordNameReads?: readonly SubjectId[]
   }
 }
 
@@ -71,7 +57,7 @@ export interface WorkRecordName {
   name: string
 }
 
-// 作業のレコードの名前を一続きにした題名（例「M-0177 名前」）
+// 作業のレコードの名前を一続きにした題名（例「P-0177 名前」）
 export const workRecordTitleOf = (name: WorkRecordName): string => `${name.label} ${name.name}`
 
 // 作業のレコード key を AI に呼ぶ名前（短く呼ぶ名前と名前。引けなければ id）
@@ -148,7 +134,7 @@ export function aiFormerWorkIn(
   called: string,
 ): string {
   for (const s of catalog.subjects.values())
-    if (s.aiFormerWork && s.workroomWorkSubjects?.includes(key.subject))
+    if (s.aiFormerWork && (s.workroomWorkSubjects as readonly string[] | undefined)?.includes(key.subject))
       return s.aiFormerWork(key, workroom, called, narrowed(read, s.aiFormerWorkReads ?? []))
   return ""
 }

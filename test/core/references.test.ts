@@ -1,6 +1,5 @@
 // 参照エントリ: ブックの並びに、ほかの所のページかバインダを見るだけで置く。置ける先・同じ書き込みで消える場合・残る場合を、書庫ごと行って確かめる
 import { expect, test } from "bun:test"
-import { USER } from "../../web/src/core/actor"
 import { referencesOf } from "../../web/src/core/book"
 import { type Folder, type Library, TRASH_ID } from "../../web/src/core/folders"
 import { bookOf } from "../../web/src/core/folders-books"
@@ -20,20 +19,11 @@ import {
 } from "../../web/src/core/references"
 import type { AnyPage } from "../../web/src/core/schema/book"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../lineup"
-import { CORE_CATALOG, libraryWith, sequence } from "../support"
+import { actionCtx, CORE_CATALOG, libraryWith } from "../support"
 
 const base = (id: string) => `@matomezu/base:${id}`
 
-const ctxOf = () =>
-  ({
-    catalog: CORE_CATALOG,
-    controlCenter: "@matomezu/control-center:control-center",
-    lang: "en" as const,
-    newId: sequence(),
-    now: "2026-01-01T00:00:00.000Z",
-    today: "2026-01-01",
-    actor: USER,
-  }) as unknown as Parameters<typeof performIn>[4]
+const ctxOf = () => actionCtx()
 
 const worldOf = (library: Library): World => ({ ...library, settings: {}, annotations: {}, records: {}, counters: {} })
 
@@ -52,7 +42,7 @@ const start = () =>
     ),
   )
 
-// world で、宛先 on に action を行った後の世界（断られたら、その断り）
+// world で、宛先 on に action を行った後の状態（断られたら、その断り）
 function after(world: World, action: string, args: unknown, on?: Parameters<typeof performIn>[3]) {
   const done = performIn(world, base(action), args, on, ctxOf())
   if (!done.ok) return done
@@ -269,7 +259,7 @@ test("書庫が対象のアクションが新しく置いた参照エントリ�
   expect(normalizedLibrary(CORE_CATALOG, action, odd, odd)).not.toBeNull()
 })
 
-test("新しく置いた参照エントリの指す先の行が世界に無ければ、needs-rows でその id を名指す（常駐が行を足して行い直す）", () => {
+test("新しく置いた参照エントリの指す先の行が状態に無ければ、needs-rows でその id を名指す（常駐が行を足して行い直す）", () => {
   expect(performIn(start(), base("reference-add"), { of: { kind: "page", id: "zz" } }, { book: "B" }, ctxOf())).toEqual(
     {
       ok: false,

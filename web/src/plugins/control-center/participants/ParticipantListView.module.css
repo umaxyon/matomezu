@@ -126,7 +126,7 @@
   overflow-wrap: anywhere;
 }
 
-/* 会話の今のコンテキストの量: 行幅の細い棒と、右に数。物差しの 9 割以上で棒と数を赤に */
+/* 会話の今のコンテキストの量: 行幅の細い棒と、右に数。上限の 9 割以上で棒と数を赤に */
 .context {
   display: flex;
   align-items: center;

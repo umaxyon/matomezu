@@ -1,7 +1,18 @@
 // ページのタイプの定義: ページのデータの形・並べ方の決まり・使えるアイテムとアクションの規定・既定のテーマ。
 // アイテムは id かケイパビリティの印で、アクション・テーマは id で参照する（アイテムとアクションはページのタイプを知らない）。ブックはタイプを持たず、タイプの違うページを並べる
 import type { z } from "zod"
-import type { ActionId, AnnotationId, CapabilityTable, ItemOptionTable, PageTypeExtras } from "../catalog"
+import type {
+  ActionId,
+  AnnotationId,
+  CapabilityTable,
+  DialogId,
+  ItemOptionTable,
+  PageTypeExtras,
+  PresentationId,
+  SettingId,
+  ThemeId,
+  ToolSetId,
+} from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
 import type { MessageKey } from "../i18n/i18n"
 import type { PaperRule } from "../paper"
@@ -31,10 +42,10 @@ interface ActionChoice {
   without?: readonly ActionId[]
 }
 
-// タイプのダイアログ: ページを作るダイアログ（add。NewPageDialogArgs を受ける）の id で、タイプが自分のものにする。
+// タイプのダイアログ: ページ作成ダイアログ（add。NewPageDialogArgs を受ける）の id で、タイプが自分のものにする。
 // 無ければ、ページを受け持つプラグインの既定のダイアログを使う。受ける値が合うかは definePlugin が型で、あるかは台帳アセンブルが確かめる
 interface PageDialogs {
-  add?: string
+  add?: DialogId
 }
 
 // PageTypeDef の hideable の値: 隠しページにできるうえ、このタイプのページは隠しページで生まれる
@@ -56,6 +67,9 @@ export interface PageTypeDef<Picked extends ItemPick = string> extends PageTypeE
   // BORN_HIDDEN なら、そのうえ、このタイプのページは隠しページで生まれる（新しく出来たページを、メディエーターが隠しページにして入れる。プラグインは hidden を書かない）
   hideable?: true | typeof BORN_HIDDEN
   grouping: PageGrouping
+  // バインダ背景（grouping が binder で slide を本体にするタイプだけ）: そのタイプのバインダは、いつもバインダ背景のページ（同じタイプのページ 1 枚。並びの外）を持ち、
+  // その slide を中のページの slide の下に敷く。ページごとに敷くかは、base の設定の項目（バインダ背景を敷くか）をタイプの settings に選んで決める
+  binderBackground?: true
   items: ItemChoice<Picked>
   // ページが持つ slide（items とは別の、形だけの並び）に置けるアイテム。形（shape）だけで、並べ方の決まりも線も使わない。無ければページは slide を持たない
   // background を書くと、slide はページの背景（items の下に敷き、背景編集モードで直す）。書かなければ slide がページの本体（スライド）。
@@ -64,17 +78,17 @@ export interface PageTypeDef<Picked extends ItemPick = string> extends PageTypeE
   slide?: { allowed: readonly Picked[]; background?: true; scaled?: { items: readonly Picked[]; scale: number } }
   // 使えるアクションは、タイプが選んだ物に付いて来る（アクションの attach）。add はそのタイプだけのアクション、without は使わせないアクション
   actions: ActionChoice
-  theme: string // 既定のテーマ
-  presentation: string // プレゼンテーション（core/def/presentation.ts。描くビューはプレゼンテーションの id で結ぶ）
+  theme: ThemeId // 既定のテーマ
+  presentation: PresentationId // プレゼンテーション（core/def/presentation.ts。描くビューはプレゼンテーションの id で結ぶ）
   tokens: readonly TokenDef[] // ページの画面を描くのに使うテーマキー
   // ほかのプラグインが持つテーマキー（kit.plugin の tokens）の id。名指して、自分のテーマキーと同じに使う（core/token-scope.ts）
   borrowedTokens?: readonly string[]
-  tools?: string // ステージで使う道具の組の id（core/def/tool.ts。無ければ道具を使わない）
+  tools?: ToolSetId // ステージで使う道具の組の id（core/def/tool.ts。無ければ道具を使わない）
   // データの形の外の決まり（アイテムどうしの関係）。守っていれば true。
   // アクションの結果と、残しておいたブックを読むときに確かめる（守っていなければ、アクションは断り、残しておいたブックのそのページは読めないページ（warning W029）として、読めない物のフォルダへ移る。データは捨てない）
   holds?(page: Page, catalog: CoreCatalog): boolean
   // ページに持たせる設定の項目（holder が "page" の設定の定義の id。core/def/setting.ts）。base のアクション page-update が受け付ける
-  settings?: readonly string[]
+  settings?: readonly SettingId[]
   // 使わせないアノテーションの種類の id（無ければ、どの種類も使える。core/def/annotation.ts）
   // アノテーション: without は使わない種類、texts はスパン（core/text-span.ts）を付けられるフィールド（fields に在る、文字列のフィールド）
   annotations?: { without?: readonly AnnotationId[]; texts?: readonly string[] }
@@ -98,8 +112,13 @@ export const slideScaledOf = (type: Pick<PageTypeDef, "slide">, item: string): n
 // ページの slide が、そのタイプでは背景か（タイプが slide に background を書いていれば背景。書いていなければ、slide はページの本体）
 export const slideIsBackground = (type: Pick<PageTypeDef, "slide">): boolean => type.slide?.background === true
 
-// ステージが直している並び: ページの items か、ページの slide（背景のタイプでは背景。本体のタイプでは、いつも items のまま）
-export type EditList = "items" | "slide"
+// タイプ type のバインダが、バインダ背景を持つか（読む側は自分で推し量らず、これで見る）
+export const hasBinderBackground = (type: Pick<PageTypeDef, "binderBackground"> | undefined): boolean =>
+  type?.binderBackground !== undefined
+
+// ステージが直している並び: ページの items か、ページの slide（背景のタイプでは背景。本体のタイプでは、いつも items のまま）か、
+// 開いているページのバインダのバインダ背景のページ（binder-background。バインダ背景を持つタイプだけ。直すのはそのページの slide）
+export type EditList = "items" | "slide" | "binder-background"
 
 export function definePageType<const T extends PageTypeDef<ItemPick>>(def: T): T {
   return def

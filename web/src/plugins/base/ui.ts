@@ -96,6 +96,7 @@ import {
   BACKGROUND_BAND,
   BACKGROUND_BUTTON,
   BACKGROUND_PRINT_CONTROL,
+  BINDER_BACKGROUND_LAY_CONTROL,
   BOOK_CONTENT,
   BOOK_VIEW,
   FOOTER_CLOSE_BUTTON,
@@ -105,6 +106,7 @@ import {
   PRINT_AREA_TOGGLE,
   REFERENCE_LAYER,
   STAGE_ICONS,
+  STAGE_SETTING_VIEWS,
   STAND_LAYER,
   VISITOR_CHIP,
 } from "./stage/ui"
@@ -151,6 +153,7 @@ export {
   useShowBookmarks,
 } from "./bookmarks/ui"
 export { type CodeSpan, highlightCode } from "./code-highlight/ui"
+export { ConsultThread, type ThreadConsult } from "./consult-thread/ui"
 export {
   AtCorner,
   CORNER_STATUSES,
@@ -166,18 +169,24 @@ export {
   ColorPicker,
   CommitTextField,
   Confirm,
+  compactControlClass,
   controlClass,
   Dialog,
   dividerClass,
   Field,
+  Fields,
   Form,
   InheritChoices,
   inlineClass,
+  Line,
+  LinePart,
   ModalForm,
   MultiChoices,
   NO_CHOICE,
   NO_COLOR,
+  NOT_A_NUMBER,
   Notice,
+  NumberInput,
   Problem,
   pairClass,
   type RowChoice,
@@ -196,14 +205,17 @@ export {
 export { ImageTextArea, ImageThumbs } from "./image-attach/ui"
 export {
   ALIGN_ICONS,
+  ColorRow,
   NO_SWATCHES,
   NO_THEME,
   type Swatches,
+  ThemeSelect,
   useAligns,
   useDialogPreview,
   useOutermostOf,
   usePageTheme,
   usePageThemes,
+  useStartTheme,
   useSwatches,
   useThemeVars,
 } from "./item-parts/ui"
@@ -267,6 +279,8 @@ export { blockMinimapMarks, KEEP_DRAWN, useDrawnMinimap } from "./minimap/ui"
 export { OutlineShape } from "./outline/ui"
 export {
   NO_LINEUP,
+  PagePaneHost,
+  type PagePaneHostProps,
   type PaperValue,
   pageTypeIconOf,
   useNewPage,
@@ -286,6 +300,7 @@ export {
   useSheetQuestions,
   useStalledMinutes,
   useWorkerBook,
+  useWorkerBookAsks,
   useWorkroomActions,
   useWorkroomRows,
   useWorkroomWorkerBook,
@@ -320,7 +335,8 @@ export {
   useFilePasteAt,
 } from "./scrap/ui"
 export { type ScrollSurfaceRefs, useScrollSurface } from "./scroll-surface/ui"
-export { ChoiceSetting, useRefusedLabel } from "./settings/ui"
+export { ChoiceSetting, SettingLine, type SettingLineMode, SettingLinePlace, useRefusedLabel } from "./settings/ui"
+export { useContentHidden } from "./stage/ui"
 export {
   type AnchorText,
   NO_CARET,
@@ -355,11 +371,20 @@ export {
   WIDE_SEARCH_OPENS,
   type WideSearchModeProps,
 } from "./wide-search/ui"
-export { CopyButton, useCopied, useCopyText, useDownloadText, useMatomezuCommand, useWindowTitle } from "./window-io/ui"
+export {
+  CopyButton,
+  useCopied,
+  useCopyText,
+  useDownloadText,
+  useFontsCss,
+  useMatomezuCommand,
+  useOpenInNewTab,
+  useWindowTitle,
+} from "./window-io/ui"
 
 import type { PrintSheetProps } from "./print-preview/ui"
 
-// ページの設定の項目とステージエントリが持つ設定の項目のコンポーネントの並び（設定のダイアログが使う）
+// ページの設定の項目とステージエントリが持つ設定の項目のコンポーネントの並び（基本設定のダイアログが使う）
 export { useSettingControls } from "./book-settings/ui"
 export {
   type BrowserCode,
@@ -485,7 +510,14 @@ export { defineWorkspace, STAGE_BASE_SLOTS } from "./workspace/ui"
 
 import { ART_DIALOG_VIEWS } from "./art/ui"
 import { EXAMPLES_FOLDER_VIEW } from "./examples/ui"
-import { SCRAP_CARRY, SCRAP_DIALOG_VIEWS, SCRAP_ICONS, SCRAP_TRAY_BUTTON, SCRAP_TRAY_FOLDER_VIEW } from "./scrap/ui"
+import {
+  DRAWN_VIEW_CHECK,
+  SCRAP_CARRY,
+  SCRAP_DIALOG_VIEWS,
+  SCRAP_ICONS,
+  SCRAP_TRAY_BUTTON,
+  SCRAP_TRAY_FOLDER_VIEW,
+} from "./scrap/ui"
 export const BASE_UI = definePluginUi(BASE, {
   systemFolderIcons: LIBRARY_SYSTEM_FOLDER_ICONS,
   dialogViews: {
@@ -503,7 +535,7 @@ export const BASE_UI = definePluginUi(BASE, {
     ...MAIL_DIALOG_VIEWS,
     ...IMAGE_ATTACH_DIALOG_VIEWS,
   },
-  settingViews: { ...BOOK_LOOK_SETTING_VIEWS, ...PRINT_PREVIEW_SETTING_VIEWS },
+  settingViews: { ...BOOK_LOOK_SETTING_VIEWS, ...PRINT_PREVIEW_SETTING_VIEWS, ...STAGE_SETTING_VIEWS },
   userSettingViews: USER_SETTING_VIEWS,
   slots: ARRANGED_SLOTS,
   menus: ARRANGED_MENUS,
@@ -538,6 +570,7 @@ export const BASE_UI = definePluginUi(BASE, {
     BACKGROUND_BAND,
     BACKGROUND_BUTTON,
     BACKGROUND_PRINT_CONTROL,
+    BINDER_BACKGROUND_LAY_CONTROL,
     PRINT_PREVIEW_BUTTON,
     PRINT_PREVIEW_PANEL,
     PRINT_CHECK_PANEL,
@@ -596,7 +629,7 @@ export const BASE_UI = definePluginUi(BASE, {
     PLUGINS_CATEGORY,
   ],
   contextMenuRows: PAGE_CONTEXT_MENU_ROWS,
-  checks: [RECORD_OPENER_CHECK, SYSTEM_FOLDER_VIEW_CHECK],
+  checks: [RECORD_OPENER_CHECK, SYSTEM_FOLDER_VIEW_CHECK, DRAWN_VIEW_CHECK],
   commandIcons: {
     ...STAGE_ICONS,
     ...ZOOM_ICONS,
@@ -701,6 +734,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:background-band": typeof BACKGROUND_BAND
     "@matomezu/base:background-button": typeof BACKGROUND_BUTTON
     "@matomezu/base:background-print-control": typeof BACKGROUND_PRINT_CONTROL
+    "@matomezu/base:binder-background-lay-control": typeof BINDER_BACKGROUND_LAY_CONTROL
     "@matomezu/base:print-preview-button": typeof PRINT_PREVIEW_BUTTON
     "@matomezu/base:mailbox-button": typeof MAILBOX_BUTTON
     "@matomezu/base:scrap-tray-button": typeof SCRAP_TRAY_BUTTON

@@ -1,4 +1,4 @@
-// 道具を使わない所を試すための、鳥の道具の組を持ち、見せている物（SHOWN_IN_BARE）が "tools" の間だけ道具を使うスクリーン
+// 道具を使わない所を試すための、鳥ツールの組を持ち、見せている物（SHOWN_IN_BARE）が "tools" の間だけ道具を使うスクリーン
 import { z } from "zod"
 import { TOOLS_ON_CONTROL_CENTER } from "../../web/src/core/def/screen-def"
 import { defineMessages } from "../../web/src/core/i18n/messages"
@@ -12,7 +12,6 @@ export const SHOWN_IN_BARE = shown.id
 const screen = bare.defineScreen({
   id: "screen",
   title: "Bare",
-  aiDescription: "A screen.",
   props: z.strictObject({}),
   tools: "@matomezu/base:select-bird",
   shownToVisitors: true,

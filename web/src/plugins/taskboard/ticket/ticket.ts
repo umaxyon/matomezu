@@ -3,10 +3,12 @@
 // レーン（lane。レーンの id か未分類）・タグ（tags。タグの id の並び。空ならタグなし）は id を書いたまま残し、読む側が「無い物は未分類・付いていない」とする。
 // タグは付けた順のまま持ち、見せるときはプロジェクトのタグの順に並べる（tagsOf）。
 // ストーリー（story。同じプロジェクトのストーリーの id）は 0 か 1 つで、ストーリーを消すと同じ書き込みで外れる（消えた先の片付け。boundRecords）
+
 import { z } from "zod"
+import { NO_RECORD, parsedRecord } from "../../../plugin-api"
 import { BY, WORKROOM_SUBJECT } from "../by"
 import { kit } from "../kit"
-import { PROJECT, type Project, UNSORTED } from "../project"
+import { PROJECT, UNSORTED } from "../project"
 import { STORY, storyLabelIn } from "../story"
 import { leadOf } from "./current"
 import { storyTicketLabel, ticketLabel } from "./label"
@@ -51,7 +53,7 @@ const TICKET_RECORD = z.strictObject({
 })
 
 // 定義の中で使うレコードの型（TICKET から引くと、定義が自分を指す）
-type TicketRecord = z.output<typeof TICKET_RECORD>
+export type TicketRecord = z.output<typeof TICKET_RECORD>
 
 export const TICKET = kit.defineSubject({
   id: "ticket",
@@ -62,6 +64,8 @@ export const TICKET = kit.defineSubject({
   record: TICKET_RECORD,
   // 伝言などは、チケットそれ自身と、リリースノートの行（文を書いた間だけ在る）に付く
   annotations: { anchors: t => [t.id, ...(t.releaseNote?.state === "written" ? [releaseNoteLineIdOf(t.id)] : [])] },
+  // 属するプロジェクト（プロジェクトの用語集を引く）
+  "@matomezu/project-glossary:project-of": record => TICKET_RECORD.safeParse(record).data?.project,
   // 先頭は属するプロジェクト（横断検索の当たりが開く先）。ストーリーはその次
   refers: t => [{ subject: PROJECT.id, id: t.project }, ...(t.story ? [{ subject: STORY.id, id: t.story }] : [])],
   // プロジェクトのチケットを、レーンと担当の有無で探す（完了のレーンの確かめなど。担当の人数 assigned は、いない 0）。
@@ -111,27 +115,29 @@ export const TICKET = kit.defineSubject({
   // 作業が閉じているか（閉じた時点を持つ。ticket-complete で完了のレーンに入ると作業が終わる）と、
   // クローズリクエストの［閉じて OK］で行う、作業を閉じるアクション（completion/index.ts の TICKET_COMPLETE。そちらがこの種類を読むので名前で名指す）
   closeWorkAction: kit.name("ticket-complete"),
-  workClosed: record => (record as TicketRecord).completedAt !== undefined,
+  workClosed: record => TICKET_RECORD.safeParse(record).data?.completedAt !== undefined,
   // 番号は、プロジェクトのプレフィクスを付けた見せ方（プロジェクトが読めなければプレフィクス無しの 4 桁）。ストーリーがあれば、その番号を頭に付ける
   // 括弧の中はレーンとタグの名前（AI が id を読み比べずに済むように）
   aiBrief: (t, ctx) =>
     `${storyTicketLabel(storyLabelOf(t, ctx.record), labelOf(t, ctx.record))} ${t.name} [${placeOf(t, ctx.record).join(", ")}]`,
   // 伝言のスタンドのワンタッチ操作
   quickActionsReads: [PROJECT.id],
-  quickActions: (record, read) => ticketQuickActions(record, read),
+  quickActions: (record, read) => {
+    return ticketQuickActions(parsedRecord({ record: TICKET_RECORD }, record), read)
+  },
   // 作業のレコードの名前: 短く呼ぶ名前は番号、名前はチケットの名前
   workRecordNameReads: [PROJECT.id],
   workRecordName: (record, read) => {
-    const t = record as TicketRecord
-    return { label: labelOf(t, read.record), name: t.name }
+    const t = parsedRecord({ record: TICKET_RECORD }, record)
+    return t === NO_RECORD ? { label: "", name: "" } : { label: labelOf(t, read.record), name: t.name }
   },
 })
 
 // チケット t のレーンとタグの、AI に見せる名前（レーンが先。無いレーンと未分類は unsorted、名前が unsorted のレーンは id。無いタグは外し、プロジェクトのタグの順）。
 // プロジェクトが読めなければ id のまま
 function placeOf(t: TicketRecord, record: (subject: string, id: string) => unknown): string[] {
-  const project = record(PROJECT.id, t.project) as Project | "none"
-  if (project === "none") return [t.lane, ...t.tags]
+  const project = parsedRecord(PROJECT, record(PROJECT.id, t.project))
+  if (project === NO_RECORD) return [t.lane, ...t.tags]
   const lane = project.lanes.find(l => l.kind === "lane" && l.id === t.lane)
   const laneName = lane?.kind !== "lane" ? UNSORTED : lane.name === UNSORTED ? lane.id : lane.name
   return [laneName, ...project.tags.filter(g => t.tags.includes(g.id)).map(g => g.name)]
@@ -139,8 +145,8 @@ function placeOf(t: TicketRecord, record: (subject: string, id: string) => unkno
 
 // チケット t の番号の見せ方（プロジェクトのプレフィクスを付ける。record でプロジェクトが読めなければプレフィクス無し）
 function labelOf(t: { project: string; number: number }, record: (subject: string, id: string) => unknown): string {
-  const project = record(PROJECT.id, t.project) as { prefix?: string } | "none"
-  return ticketLabel(project === "none" ? "" : (project.prefix ?? ""), t.number)
+  const project = parsedRecord(PROJECT, record(PROJECT.id, t.project))
+  return ticketLabel(project === NO_RECORD ? "" : (project.prefix ?? ""), t.number)
 }
 
 // チケット t のストーリーの番号の見せ方（ストーリー無しか、ストーリーが読めなければ undefined。プロジェクトが読めなければプレフィクス無し）
@@ -149,8 +155,8 @@ function storyLabelOf(
   record: (subject: string, id: string) => unknown,
 ): string | undefined {
   if (t.story === undefined) return undefined
-  const story = record(STORY.id, t.story) as { project: string; number: number } | "none"
-  if (story === "none" || story.project !== t.project) return undefined
+  const story = parsedRecord(STORY, record(STORY.id, t.story))
+  if (story === NO_RECORD || story.project !== t.project) return undefined
   return storyLabelIn(story, record)
 }
 

@@ -4,14 +4,15 @@
 // 待たなくなったアノテーションを見るフォローステップ（AwaitingEndedFollowStepDef）は、送り先の AI の応えを待つアノテーションを読んだ・消した・送り先を変えた事を 1 件ずつ受ける。
 // perform が、レコード・ブック・ページを変えたアクションのあとに、同じアクションの変わりとして当てる（同じトランザクション。画面がその場で行うときも、常駐が行うときも同じ。
 // 元に戻す・やり直すも、書庫のアクションなので同じに当たる）。
-// 応じる側は断れない（変わりを返すだけ）。応じた変わりは、きっかけのアクションを行った者の認可ステップには止められない（followed を持つ認可ステップだけがかかる）。
+// 応じる側は断れない（変わりを返すだけ）。応じた変わりは、きっかけのアクションのアクターの認可ステップには止められない（followed を持つ認可ステップだけがかかる）。
 // フォローステップが書く種類を、ほかのフォローステップが見てもよい（依る順に当てる）が、自分に返ってくる鎖は台帳アセンブルで断る。
 // ステップは自分が返した変わりには応じない（自分が書く種類を自分で見てよい）
 import type { Actor } from "../actor"
 import type { Annotation } from "../annotation"
-import type { SubjectExtras, SubjectId } from "../catalog"
+import type { FollowStepExtras, SubjectExtras, SubjectId } from "../catalog"
 import type { CoreCatalog } from "../core-catalog"
 import type { BookFolder, WorkKey } from "../folders"
+import type { NO_RECORD, REMOVED } from "../records"
 import type { AnyPage, Book } from "../schema/book"
 import type { ActionContext, LibraryAIEditTicketChange, OtherRecord, RecordOf, RecordRead } from "./action"
 
@@ -19,11 +20,11 @@ import type { ActionContext, LibraryAIEditTicketChange, OtherRecord, RecordOf, R
 export interface FollowedChange<W extends SubjectId = SubjectId> {
   subject: W
   id: string
-  before: RecordOf<W> | "none"
-  after: RecordOf<W> | "removed"
+  before: RecordOf<W> | typeof NO_RECORD
+  after: RecordOf<W> | typeof REMOVED
 }
 
-// 応じる側が受ける文脈: きっかけのアクションの時点・日付・id の振り方と、読む物（reads が答えた物）。行った者は渡さない（行った者で結果を変えない）
+// 応じる側が受ける文脈: きっかけのアクションの時点・日付・id の振り方と、読む物（reads が答えた物）。アクターは渡さない（アクターで結果を変えない）
 export type FollowContext = Pick<ActionContext, "lang" | "now" | "today" | "newId" | "naming"> &
   Required<Pick<ActionContext, "records" | "keys">> & {
     catalog: CoreCatalog
@@ -36,7 +37,7 @@ export interface WatchesHaving {
   having: keyof SubjectExtras & string
 }
 
-export interface FollowStepDef<W extends SubjectId = SubjectId> {
+export interface FollowStepDef<W extends SubjectId = SubjectId> extends FollowStepExtras {
   watches: W | WatchesHaving // 見る種類
   // 書く種類（自分のプラグインの種類だけ。番号を振る種類は、作れないが、直す・消すはできる）
   writes: readonly SubjectId[]
@@ -54,7 +55,7 @@ export type EntryWatch = { booksIn: string } | { pagesOfType: string }
 
 // ブック・ページの変わりの種類: 作った（made）・中身（content。ページはアイテムなど名前のほか、ブックは並び）・名前（title）・
 // 置き場（place。入れているフォルダか、ゴミ箱の中か。ブックごとゴミ箱に入れたときの中のページも）・消えた（removed。完全に消えた。ゴミ箱に入れたのは place）
-export type EntryChangeKind = "made" | "content" | "title" | "place" | "removed"
+export type EntryChangeKind = "made" | "content" | "title" | "place" | typeof REMOVED
 
 // ブック・ページの置き場: 入れているフォルダ folder、入っているブック book（ブックの外のページと、ブックそのものは無い）、
 // ブックが直に在るバックヤード backyard（ページは入っているブックの物）、ゴミ箱の中（何段下でも）か
@@ -72,24 +73,24 @@ export type FollowedEntryChange =
       entry: "book"
       id: string
       kinds: readonly EntryChangeKind[]
-      before: BookFolder | "none"
-      after: BookFolder | "removed"
-      placeBefore: EntryPlace | "none"
-      placeAfter: EntryPlace | "removed"
+      before: BookFolder | typeof NO_RECORD
+      after: BookFolder | typeof REMOVED
+      placeBefore: EntryPlace | typeof NO_RECORD
+      placeAfter: EntryPlace | typeof REMOVED
     }
   | {
       entry: "page"
       id: string
       kinds: readonly EntryChangeKind[]
-      before: AnyPage | "none"
-      after: AnyPage | "removed"
-      placeBefore: EntryPlace | "none"
-      placeAfter: EntryPlace | "removed"
+      before: AnyPage | typeof NO_RECORD
+      after: AnyPage | typeof REMOVED
+      placeBefore: EntryPlace | typeof NO_RECORD
+      placeAfter: EntryPlace | typeof REMOVED
     }
 
 // ブック・ページを見るフォローステップ。書く物・返す物・読む物は FollowStepDef と同じ。
 // フォローステップがバックヤードの中に行った事（BackyardFollow）には応じない（きっかけは、アクションが変えたブック・ページだけ。アノテーションを送った事は SentFollowStepDef が見る）
-export interface EntryFollowStepDef {
+export interface EntryFollowStepDef extends FollowStepExtras {
   watches: EntryWatch
   writes: readonly SubjectId[]
   backyards?: readonly string[]
@@ -106,7 +107,7 @@ export interface SentAnnotationsWatch {
 // レコードなら種類と id。ブックのアノテーションなら、そのブックか、ブックの外のバインダの id
 export type AnnotatedOn = { page: string; folder?: string } | { subject: string; record: string } | { book: string }
 
-// 応じる、送ったアノテーション 1 つ: 送った者 by（アクションを行った者）と、送り先のワークルーム workroom と、送った後のアノテーション annotation と、付いている所 on
+// 応じる、送ったアノテーション 1 つ: 送った者 by（アクションのアクター）と、送り先のワークルーム workroom と、送った後のアノテーション annotation と、付いている所 on
 // （AnnotatedOn）
 export interface FollowedSentAnnotation {
   by: Actor
@@ -117,7 +118,7 @@ export interface FollowedSentAnnotation {
 
 // 送ったアノテーションを見るフォローステップ。書く物・返す物・読む物は FollowStepDef と同じ。
 // 応じるのは、アクション（アノテーションが対象の物も）が送った物だけ（読んだ・消えたアノテーションと、フォローステップが応じて変えたアノテーションには応じない）
-export interface SentFollowStepDef {
+export interface SentFollowStepDef extends FollowStepExtras {
   watches: SentAnnotationsWatch
   writes: readonly SubjectId[]
   backyards?: readonly string[]
@@ -126,23 +127,23 @@ export interface SentFollowStepDef {
 }
 
 // 送り先の AI の応えを待つアノテーションが、待たなくなった事を見る形（読んだ・消えた・送り先を変えた。keepsRecipient にかける物の裏返し）
-interface AwaitingEndedWatch {
+export interface AwaitingEndedWatch {
   awaitingEnded: true
 }
 
-// 応じる、待たなくなったアノテーション 1 つ: 行った者 by と、待っていた送り先のワークルーム workroom と、前のアノテーション before（待っていた物）と、
+// 応じる、待たなくなったアノテーション 1 つ: アクター by と、待っていた送り先のワークルーム workroom と、前のアノテーション before（待っていた物）と、
 // 後のアノテーション after（残って待たなくなった物か、送り先を変えた物。消えたなら removed）と、付いている所 on（FollowedSentAnnotation と同じ）
 export interface FollowedAwaitingEnded {
   by: Actor
   workroom: string
   before: Annotation
-  after: Annotation | "removed"
+  after: Annotation | typeof REMOVED
   on: AnnotatedOn
 }
 
 // 待たなくなったアノテーションを見るフォローステップ。書く物・返す物・読む物は FollowStepDef と同じ。
 // 応じるのは、アクションが待たなくした物だけ（ページの物が消えた・ページが無くなったので消えた物も。フォローステップが応じて変えたアノテーションには応じない）
-export interface AwaitingEndedFollowStepDef {
+export interface AwaitingEndedFollowStepDef extends FollowStepExtras {
   watches: AwaitingEndedWatch
   writes: readonly SubjectId[]
   backyards?: readonly string[]
@@ -168,10 +169,10 @@ export type BackyardFollow =
   | { backyard: string; key: WorkKey; does: "retitle"; title: string }
   | { backyard: string; key: WorkKey; does: "make"; book: Book }
 
-// 常駐メッセージ 1 通: 送り先のワークルームの id と文（AI に見せる英語）。送り手は常駐で、行った者に関わらず送る。
+// 常駐メッセージ 1 通: 送り先のワークルームの id と文（AI に見せる英語）。送り手は常駐で、アクターに関わらず送る。
 // 常駐は、アクションバルクが通ったときだけ送り、送り先に参加の確定した参加者がいないときと、送り先が行った参加者のワークルームのときは送らない
 // briefing を書けば、常駐が書き込みのあとに、送り先のワークルームの AI の参加の文のうち、ワークルームの役で変わる部分（role）か今の作業の行（work）をその時点で組んで本文に続ける。
-// request を "actor" にすれば、行った者の頼みを伝える 1 通で、常駐は、行ったのが窓の利用者か利用者の選んだ管理者のワークルームの AI のときだけ、利用者の頼みの印を付ける
+// request を "actor" にすれば、アクターの頼みを伝える 1 通で、常駐は、行ったのが窓の利用者か利用者の選んだ管理者のワークルームの AI のときだけ、利用者の頼みの印を付ける
 export interface HostMessage {
   workroom: string
   text: string

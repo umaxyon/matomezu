@@ -1,4 +1,4 @@
-// ツリーのプラグイン: ツリーのページのタイプと、そのプレゼンテーション・伸びる向き・節の大きさ・節の形・線の形の設定の項目・ページを作るダイアログ・節の大きさと色のダイアログ・
+// ツリーのプラグイン: ツリーのページのタイプと、そのプレゼンテーション・伸びる向き・節の大きさ・節の形・線の形の設定の項目・ページ作成ダイアログ・節の大きさと色のダイアログ・
 // 節のアクションとコマンド（節のコピー・切り取り・貼り付けも）・道具の組（編集とハンド）。
 // テーマと紙の色の設定の項目とハンドの道具は、ほかのプラグインの定義を id で選ぶ（tree.ts・tools.ts）
 import { defineBuiltin } from "../../../plugin-api/builtin"
@@ -24,7 +24,8 @@ import { NODE_SHAPE } from "./shape"
 import { NODE_SIZE } from "./size"
 import { type TREE_FOCUS_RELEASED_STATE, TREE_STATES } from "./states"
 import { EDIT_TOOL, TREE_TOOLS } from "./tools"
-import { NEW_TREE_PAGE_DIALOG, NODE_SIZE_DIALOG, TREE, TREE_KEY_SCOPE, TREE_PRESENTATION } from "./tree"
+import { NODE_SIZE_DIALOG, ROOT_EDIT_DIALOG, TREE, TREE_KEY_SCOPE, TREE_PRESENTATION } from "./tree"
+import { TREE_SETTINGS } from "./type-settings"
 
 export const TREE_PLUGIN = defineBuiltin(
   kit.plugin({
@@ -33,9 +34,10 @@ export const TREE_PLUGIN = defineBuiltin(
     pluginStates: [...TREE_STATES, TREE_DRAFT],
     presentations: [TREE_PRESENTATION],
     settings: [GROW, NODE_SIZE, NODE_SHAPE, LINE_SHAPE],
-    dialogs: [NEW_TREE_PAGE_DIALOG, NODE_SIZE_DIALOG],
+    dialogs: [NODE_SIZE_DIALOG, ROOT_EDIT_DIALOG],
     actions: [NODE_ADD, NODE_UPDATE, NODE_REMOVE, NODE_MOVE],
     commands: [
+      TREE_SETTINGS,
       NODE_SELECT_MOVE,
       NODE_SELECT_ROOT,
       NODE_EDIT,
@@ -81,6 +83,7 @@ declare module "../../../core/catalog" {
     "@matomezu/tree:node-move": typeof NODE_MOVE
   }
   interface CommandTable {
+    "@matomezu/tree:tree-settings": typeof TREE_SETTINGS
     "@matomezu/tree:node-select-move": typeof NODE_SELECT_MOVE
     "@matomezu/tree:node-select-root": typeof NODE_SELECT_ROOT
     "@matomezu/tree:node-edit": typeof NODE_EDIT
@@ -111,8 +114,8 @@ declare module "../../../core/catalog" {
     "@matomezu/tree:tree": typeof TREE_TOOLS
   }
   interface DialogTable {
-    "@matomezu/tree:page-new": typeof NEW_TREE_PAGE_DIALOG
     "@matomezu/tree:node-size-edit": typeof NODE_SIZE_DIALOG
+    "@matomezu/tree:root-edit": typeof ROOT_EDIT_DIALOG
   }
   interface MessageTable extends Readonly<typeof kit.messages> {}
 }

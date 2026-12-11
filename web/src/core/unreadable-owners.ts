@@ -5,7 +5,7 @@
 import { unreadableCodeOf } from "./book-read"
 import { type CoreCatalog, outermostIds } from "./core-catalog"
 import type { PageTypeDef } from "./def/page-type"
-import type { MovedCode } from "./folders"
+import { type MovedCode, rawContainedOf } from "./folders"
 import { splitId } from "./names"
 import { brokenConnectors, connectorSchema, type ItemPage, shapeSchema, slideShapeSchema } from "./placed"
 
@@ -42,7 +42,7 @@ export function unreadableOwners(
     if (misfits.length > 0) return new Set(misfits)
   }
   const owners = new Set<string>()
-  for (const e of listOf(row.lineup)) {
+  for (const e of rawContainedOf(row)) {
     const id = isRow(e) ? e.id : undefined
     const page = typeof id === "string" ? pageRow(id) : undefined
     if (!isRow(page)) continue

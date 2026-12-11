@@ -26,6 +26,7 @@ export function tableOf(page: object): DatasetTable {
 export const DATASET_PRESENTATION = kit.definePresentation({
   id: "dataset",
   paper: false,
+  drawn: false,
   search: {
     piecesOf: page => {
       const table = tableOf(page)

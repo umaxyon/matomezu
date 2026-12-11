@@ -2,7 +2,7 @@
 // OS のクリップボードに置く（ほかのツリーのページにも貼れる）。貼るのは、選んでいる節の最後の子（Tab で子を足すのと同じ所。中央の木の根なら子の少ない側）で、貼った節を選ぶ。
 // 右クリックのメニューの貼り付けは matomezuクリップ置き場の物を、キーの貼り付けは OS のクリップボードの物を貼る（ブラウザは、メニューからは OS のクリップボードの独自の形式を読ませない）。
 // ほかの常駐の写しはトーストで断る。編集の道具の間で、その場の編集中でないときだけ（その場の編集中は、入力Form のコピーと貼り付けを塞がない）
-import { type CommandContext, NO_CLIP_DATA, NO_CLIP_EVENT, OTHER_HOST } from "../../../plugin-api"
+import { type CommandContext, NO_CLIP_DATA, NO_CLIP_EVENT, NOT_EDITING, OTHER_HOST } from "../../../plugin-api"
 import { NODE_ADD, NODE_REMOVE } from "./actions"
 import { clipOfData, clipText, nodeClipOf } from "./clip"
 import { addNodesTo, childSelected, editingTree, removeSelected, treeAt } from "./commands"
@@ -17,7 +17,7 @@ const CLIP_KIND = "node"
 type Ops = Parameters<(typeof NODE_PASTE)["run"]>[1]
 
 // その場の編集中でなく、ツリーを開いている
-const treeReady = (ctx: CommandContext) => editingTree(ctx) && ctx.stage.editing === "none" && treeAt(ctx) !== null
+const treeReady = (ctx: CommandContext) => editingTree(ctx) && ctx.stage.editing === NOT_EDITING && treeAt(ctx) !== null
 
 // 選んでいる節（何も選んでいなければ根）の写し
 function selectedClip(ctx: CommandContext): NewNode | null {

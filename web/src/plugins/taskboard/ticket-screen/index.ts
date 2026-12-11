@@ -11,12 +11,10 @@ export const TICKET_SCREEN = kit.defineScreen({
   shownToVisitors: true,
   id: "ticket-screen",
   title: "ticket screen",
-  aiDescription:
-    "The screen of one ticket: its number, name, tag, assignees, priority and its body. ticket is the ticket's id.",
   props: TICKET_SCREEN_PROPS,
   // スクリーンが見せるレコード: 開いているチケット
   showsRecord: { kind: TICKET.id, idOf: props => props.ticket },
-  // 選ぶ道具と鳥の道具。道具を使えるかは、開いているチケットで問う
+  // 選ぶ道具と鳥ツール。道具を使えるかは、開いているチケットで問う
   tools: "@matomezu/base:select-bird",
   toolsOn: (_read, props) => ({ kind: TICKET.id, id: props.ticket }),
 })
