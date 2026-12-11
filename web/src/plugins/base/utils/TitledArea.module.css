@@ -34,3 +34,11 @@
   align-items: center;
   gap: 6px;
 }
+/* end: 帯の右端に寄せる */
+.end {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}

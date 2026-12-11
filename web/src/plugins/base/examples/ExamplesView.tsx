@@ -1,11 +1,14 @@
 // サンプルのフォルダを書庫の画面で開いたときに、中身の代わりに出す物: 作例を、ページのタイプを見出しにして、サムネイル・名前・いつ使うかで並べる。
 // 書庫のツリー・書庫の検索でタイプの行を選べば、そのタイプだけに絞る。作例の行を選ぶかサムネイルを押せば、その作例を大きく、見るだけに出し、
-// 「ドキュメントに写す」（example-copy-open）を置く。いつ使うかの横の「？」のボタンは、作例が AI の参考の図だと知らせる。
-// 作例は書庫に無いページなので、ストアを引かずに描く（GivenPageScope）。サムネイルの絵は、一覧の見える所の NEAR_PX の内に入ってから描く
-import { memo, type RefObject, useEffect, useRef, useState } from "react"
+// 「書庫に写す」（example-copy-open）を置く。いつ使うかの横の「？」のボタンは、作例が AI の参考の図だと知らせる。
+// 作例は書庫に無いページなので、ストアを引かずに描く（GivenPageScope。形が描くのに使うほかの作例も、作例のページとして読む）。サムネイルの絵は、一覧の見える所の NEAR_PX の内に入ってから描く
+import { memo, type RefObject, useEffect, useMemo, useRef, useState } from "react"
+import { NO_PAGE } from "../../../core/book"
 import type { MessageKey } from "../../../core/catalog"
 import type { Lang } from "../../../core/i18n/i18n"
 import type { ItemPage } from "../../../core/placed"
+import type { Page } from "../../../core/schema/page"
+import type { PageLook } from "../../../core/used-pages"
 import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { GivenPageScope } from "../../../ui/scope"
@@ -88,7 +91,7 @@ const Thumb = memo(function Thumb({
         onClick={() => onOpen(example.def.id)}
       >
         <span className={styles.thumb} style={{ width: THUMB_W, height: THUMB_H }}>
-          {near && <Drawn page={page} width={THUMB_W} height={THUMB_H} from={from} />}
+          {near && <Drawn page={page} lang={lang} width={THUMB_W} height={THUMB_H} from={from} />}
         </span>
         <span className={styles.name}>{page.title}</span>
       </button>
@@ -97,7 +100,7 @@ const Thumb = memo(function Thumb({
   )
 })
 
-// 作例を大きく、見るだけに出す: 名前とタイプと「ドキュメントに写す」、ページ、いつ使うか
+// 作例を大きく、見るだけに出す: 名前とタイプと「書庫に写す」、ページ、いつ使うか
 function ExampleLook({ example, lang }: { example: Example; lang: Lang }) {
   const t = useMessages(kit)
   const catalog = useCatalog().core
@@ -118,12 +121,12 @@ function ExampleLook({ example, lang }: { example: Example; lang: Lang }) {
             disabled={!copy.enabled}
             onClick={() => copy.run({ example: example.def.id })}
           >
-            {t("Copy to documents")}
+            {t("Copy to library")}
           </button>
         )}
       </div>
       <div ref={area} className={styles.lookPage}>
-        {room.w > 0 && room.h > 0 && <Drawn page={page} width={room.w} height={room.h} />}
+        {room.w > 0 && room.h > 0 && <Drawn page={page} lang={lang} width={room.w} height={room.h} />}
       </div>
       <WhenToUse text={t(example.def.whenToUse)} name={page.title} />
     </div>
@@ -144,17 +147,32 @@ function WhenToUse({ text, name }: { text: string; name: string }) {
 // ページ page を、見るだけに描く。from が whole なら幅 width・高さ height に収まる倍率で全体を、top なら幅に合わせた倍率で上から高さ height までを
 function Drawn({
   page,
+  lang,
   width,
   height,
   from = "whole",
 }: {
   page: ItemPage
+  lang: Lang
   width: number
   height: number
   from?: "whole" | "top"
 }) {
   const catalog = useCatalog().core
   const { size } = scrapSpaceOf(catalog, page)
+  // 形が描くのに使うほかの作例（チャートのデータセットなど）は、その言語で組んだ作例のページとして読む。
+  // 組んだページは id ごとに取っておき、読むたびに同じ物を返す（ストアの読みと同じに、変わらなければ同じ物でないと描き直しが止まらない）
+  const look = useMemo<PageLook>(() => {
+    const built = new Map<string, Page | typeof NO_PAGE>()
+    return id => {
+      const kept = built.get(id)
+      if (kept !== undefined) return kept
+      const example = examplesOf(catalog).find(e => e.def.id === id)
+      const page = example ? (examplePage(catalog, example, lang) as unknown as Page) : NO_PAGE
+      built.set(id, page)
+      return page
+    }
+  }, [catalog, lang])
   const fit = from === "top" ? width / size.w : Math.min(width / size.w, height / size.h)
   return (
     <span
@@ -163,7 +181,7 @@ function Drawn({
       style={{ width: size.w * fit, height: Math.min(size.h * fit, height) }}
     >
       <span className={styles.scaled} style={{ transform: `scale(${fit})` }}>
-        <GivenPageScope page={page} zoom={fit}>
+        <GivenPageScope page={page} zoom={fit} look={look}>
           <ScrapSheet page={page} size={size} />
         </GivenPageScope>
       </span>
