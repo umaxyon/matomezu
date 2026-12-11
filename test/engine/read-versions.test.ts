@@ -79,11 +79,12 @@ test("利用者のアクションは照らさない", () => {
   })
 })
 
-// ブック b1 に、スライドのバインダ f1（中は s1、バインダ背景は f1-bg に丸を 1 つ）を置いた世界で、AI がアクションバルク actions を行った結果
+// ブック b1 に、スライドのバインダ f1（中は s1、バインダ背景は f1-bg に丸 e と文字枠 t）を置いた世界で、AI がアクションバルク actions を行った結果
 function performOnBinder(actions: readonly Step[], more: Record<string, unknown> = {}) {
   const binder = testBinder("f1", "束", SLIDE, testPage(SLIDE, "s1", { title: "s1" }))
   const ellipse = { id: "e", x: 0, y: 0, item: "@matomezu/slide:slide-ellipse", w: 40, h: 40, props: {} }
-  const background = { ...(binder.background as object), slide: [ellipse] }
+  const text = { id: "t", x: 0, y: 50, item: "@matomezu/slide:slide-text", w: 200, h: 40, props: { text: "社名" } }
+  const background = { ...(binder.background as object), slide: [ellipse, text] }
   const rows = worldRows([testBook("b1", "ブック", [{ ...binder, background } as never])], [])
   return JSON.parse(
     engine.matomezuPerform(
@@ -92,20 +93,28 @@ function performOnBinder(actions: readonly Step[], more: Record<string, unknown>
   )
 }
 
-const clear = {
-  action: "@matomezu/slide:binder-background-set",
-  args: { binder: "f1", shapes: [] },
-  on: { book: "b1" },
+const moveEllipse = {
+  action: "@matomezu/slide:slide-move",
+  args: { item: "e", at: { x: 9, y: 9 } },
+  on: { page: "f1-bg" },
+}
+const removeEllipse = { action: "@matomezu/slide:slide-remove", args: { item: "e" }, on: { page: "f1-bg" } }
+const retitle = {
+  action: "@matomezu/slide:slide-update",
+  args: { item: "t", props: { text: "別の社名" } },
+  on: { page: "f1-bg" },
 }
 
-test("AI がバインダ背景の形を変えるときは、文字が変わらなくても読んだ版が要り、違えば page-changed で断る", () => {
-  const needed = performOnBinder([clear])
+test("AI がバインダ背景の形を動かす・消すだけなら版は要らず、文字を変えるときは要る。違えば page-changed で read_background を教える", () => {
+  expect(performOnBinder([moveEllipse])).toMatchObject({ ok: true })
+  expect(performOnBinder([removeEllipse])).toMatchObject({ ok: true })
+  const needed = performOnBinder([retitle])
   expect(needed).toMatchObject({ ok: false, reason: "version-needed" })
-  expect(needed.detail).toContain("read_binder_background")
-  expect(performOnBinder([clear], { versions: { "f1-bg": { read: 2, now: 2 } } })).toMatchObject({ ok: true })
-  const stale = performOnBinder([clear], { versions: { "f1-bg": { read: 1, now: 2 } } })
+  expect(needed.detail).toContain("read_background")
+  expect(performOnBinder([retitle], { versions: { "f1-bg": { read: 2, now: 2 } } })).toMatchObject({ ok: true })
+  const stale = performOnBinder([moveEllipse], { versions: { "f1-bg": { read: 1, now: 2 } } })
   expect(stale).toMatchObject({ ok: false, reason: "page-changed" })
-  expect(stale.detail).toContain("read_binder_background")
+  expect(stale.detail).toContain("read_background")
 })
 
 test("バインダの紙を変えるだけなら、バインダ背景の版は要らない", () => {
@@ -115,4 +124,34 @@ test("バインダの紙を変えるだけなら、バインダ背景の版は�
     on: { book: "b1" },
   }
   expect(performOnBinder([paper])).toMatchObject({ ok: true })
+})
+
+// 図面 p1 の背景に文字枠 t を置いた世界で、AI がアクションバルク actions を行った結果
+function performOnBackground(actions: readonly Step[], more: Record<string, unknown> = {}) {
+  const text = { id: "t", x: 0, y: 0, item: "@matomezu/slide:slide-text", w: 200, h: 40, props: { text: "社名" } }
+  const rows = worldRows([testBook("b1", "ブック", [drawingPage("p1", { items: [], slide: [text] } as never)])], [])
+  return JSON.parse(
+    engine.matomezuPerform(
+      JSON.stringify({ actions: actions.map(a => ({ now: NOW, ...a })), settings: {}, ...rows, actor: AI, ...more }),
+    ),
+  )
+}
+
+const moveText = { action: "@matomezu/slide:slide-move", args: { item: "t", at: { x: 5, y: 5 } }, on: { page: "p1" } }
+const retext = {
+  action: "@matomezu/slide:slide-update",
+  args: { item: "t", props: { text: "別の社名" } },
+  on: { page: "p1" },
+}
+
+test("AI がページの背景の形の文字を変えるときは、読んだ版が要る。動かすだけなら要らない。違えば page-changed で read_background を教える", () => {
+  expect(performOnBackground([moveText])).toMatchObject({ ok: true })
+  const needed = performOnBackground([retext])
+  expect(needed).toMatchObject({ ok: false, reason: "version-needed" })
+  expect(needed.detail).toContain("background")
+  expect(needed.detail).toContain("read_background")
+  expect(performOnBackground([retext], { versions: { p1: { read: 2, now: 2 } } })).toMatchObject({ ok: true })
+  const stale = performOnBackground([moveText], { versions: { p1: { read: 1, now: 2 } } })
+  expect(stale).toMatchObject({ ok: false, reason: "page-changed" })
+  expect(stale.detail).toContain("read_background")
 })

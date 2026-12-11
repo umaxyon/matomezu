@@ -170,7 +170,7 @@ func TestToolsDoNotDependOnTheCatalog(t *testing.T) {
 	for _, x := range got[0]["result"].(map[string]any)["tools"].([]any) {
 		names = append(names, x.(map[string]any)["name"].(string))
 	}
-	if strings.Join(names, ",") != "view,list_books,read_folder,read_book,read_page,read_binder_background,read_records,search,read_settings,actions,show,perform,import_image,read_image,join_rules,join,send_message,list_workrooms" {
+	if strings.Join(names, ",") != "view,list_books,read_folder,read_book,read_page,read_background,read_records,search,read_settings,actions,show,perform,import_image,read_image,join_rules,join,send_message,list_workrooms" {
 		t.Fatalf("tools = %v", names)
 	}
 }
@@ -803,5 +803,15 @@ func TestRefusedLineAnswersTheRefusal(t *testing.T) {
 	}
 	if _, ok := refusedLine(json.RawMessage(`{"id":"home","lineup":[]}`)); ok {
 		t.Fatal("a folder was taken for a refusal")
+	}
+}
+
+// read_background は、page か binder のどちらか 1 つを受ける（どちらも無い・両方あるときは常駐に聞かずに断る）
+func TestReadBackgroundTakesPageOrBinder(t *testing.T) {
+	t.Parallel()
+	for _, args := range []map[string]any{{}, {"page": "p1", "binder": "f1"}} {
+		if text, ok := readBackground(nil, args); ok || text != "bad-args: give page or binder (one of them)" {
+			t.Fatalf("read_background %v = %q, %v", args, text, ok)
+		}
 	}
 }

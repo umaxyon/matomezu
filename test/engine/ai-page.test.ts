@@ -2,11 +2,12 @@
 import { expect, test } from "bun:test"
 import "../../web/src/engine/engine"
 import { pagesOf } from "../../web/src/core/book"
-import { itemForAi, pageForAi, pageOutlineForAi } from "../../web/src/engine/ai-page"
+import { backgroundIdsForAi, itemForAi, pageForAi, pageLookForAi, pageOutlineForAi } from "../../web/src/engine/ai-page"
 import { searchableOf } from "../../web/src/plugins/base/search/search"
 import { blocksOf } from "../boxes"
 import {
   DIR,
+  DRAWING,
   drawingPage,
   FLOWCHART,
   MARKDOWN,
@@ -91,12 +92,43 @@ test("読めないページは placed・truncated・colors を添えない。AI 
   expect(engine.matomezuAiPage(broken, "", "[]")).toBe(broken)
 })
 
-test("背景を持つタイプのページは、背景の形を見せず、その文字だけを background に入れる（スライドのページはそのまま）", () => {
+test("背景を持つタイプのページは、背景の形を見せず、形の数と文字だけを background に入れる（スライドのページはそのまま）", () => {
   const drawing = JSON.parse(engine.matomezuAiPage(JSON.stringify(pagesOf(book)[1]), "", "[]"))
   expect(drawing.slide).toBeUndefined()
-  expect(drawing.background).toEqual({ texts: ["社外秘"] })
+  expect(drawing.background).toEqual({ shapes: 1, texts: ["社外秘"] })
   const slide = JSON.stringify(withSlide(testPage(SLIDE, "s1"), [text("t2")]))
   expect(engine.matomezuAiPage(slide, "", "[]")).toBe(slide)
+})
+
+test("ページの背景（part が background）は、背景の形だけのページを図形の情報も含めて答え、描いた位置は slide の座標のまま。目次・物 1 つ・形の id も背景の形から。背景を持たないタイプのページは null", () => {
+  const of = { catalog: { core: CORE_CATALOG } } as never
+  const at = { book: "", backyards: "[]" }
+  const ellipse = { id: "e1", item: "@matomezu/slide:slide-ellipse", x: 5, y: 6, w: 100, h: 60, props: {} }
+  const page = JSON.stringify(withSlide(testPage(DRAWING, "p1", { items: [] }), [text("t2"), ellipse]))
+  const background = JSON.parse(pageForAi(of, page, at, "background"))
+  expect(background.items).toBeUndefined()
+  expect(background.slide.map((s: { id: string }) => s.id)).toEqual(["t2", "e1"])
+  const look = JSON.parse(pageLookForAi(of, page, "", "", "background"))
+  expect(look.placed[1]).toEqual({ id: "e1", x: 5, y: 6, w: 100, h: 60 })
+  expect(look.overlaps).toBeUndefined()
+  const outlined = JSON.parse(pageOutlineForAi(of, page, at, "background"))
+  expect(outlined.slide[1]).toEqual({ id: "e1", item: "@matomezu/slide:slide-ellipse", size: expect.any(Number) })
+  expect(JSON.parse(itemForAi(of, page, "e1", at, "background"))).toEqual({ item: ellipse, ids: ["e1"] })
+  // read_page の物 1 つは、背景の形を引かない
+  expect(JSON.parse(itemForAi(of, page, "e1", at, "page"))).toBeNull()
+  const markdown = JSON.stringify(testPage(MARKDOWN, "m1", { title: "m" }))
+  expect(JSON.parse(pageForAi(of, markdown, at, "background"))).toBeNull()
+  expect(JSON.parse(backgroundIdsForAi(of, page))).toEqual(["t2", "e1"])
+  expect(JSON.parse(backgroundIdsForAi(of, markdown))).toBeNull()
+})
+
+test("本体を slide に持つページ（スライド）の目次は slide も目次にし、item は slide の形も引く", () => {
+  const of = { catalog: { core: CORE_CATALOG } } as never
+  const slide = JSON.stringify(withSlide(testPage(SLIDE, "s1"), [text("t2")]))
+  const at = { book: "", backyards: "[]" }
+  const outlined = JSON.parse(pageOutlineForAi(of, slide, at, "page"))
+  expect(outlined.slide).toEqual([{ id: "t2", item: "@matomezu/slide:slide-text", size: expect.any(Number) }])
+  expect(JSON.parse(itemForAi(of, slide, "t2", at, "page"))).toMatchObject({ item: { id: "t2" }, ids: ["t2"] })
 })
 
 test("items とビューが描く物（aiDrawn）を両方持つタイプの目次は、items も drawn も目次にする。item は描く物の id でも引ける", () => {
@@ -124,12 +156,12 @@ test("items とビューが描く物（aiDrawn）を両方持つタイプの目�
     type: drawing.id,
     items: [{ id: "i1", item: "@matomezu/drawing:box", x: 0, y: 0 }],
   })
-  const outlined = JSON.parse(pageOutlineForAi(of, page, at))
+  const outlined = JSON.parse(pageOutlineForAi(of, page, at, "page"))
   expect(outlined.items).toEqual([{ id: "i1", item: "@matomezu/drawing:box", size: expect.any(Number) }])
   expect(outlined.drawn).toEqual(["目次"])
-  expect(JSON.parse(itemForAi(of, page, "d1", at))).toEqual({ item: "1 つ", ids: ["d1"] })
+  expect(JSON.parse(itemForAi(of, page, "d1", at, "page"))).toEqual({ item: "1 つ", ids: ["d1"] })
   // バックヤードに無いブックのページには置かない
-  expect(JSON.parse(pageOutlineForAi(of, page, { book: "b2", backyards: "[]" })).drawn).toBeUndefined()
+  expect(JSON.parse(pageOutlineForAi(of, page, { book: "b2", backyards: "[]" }, "page")).drawn).toBeUndefined()
 })
 
 test("フィールドの目次（aiFieldsOutline）を名乗ったタイプは、目次ではそのフィールドの代わりに目次を、item では id で引いた 1 つを答える。全文とほかのフィールドは変わらない", () => {
@@ -145,7 +177,7 @@ test("フィールドの目次（aiFieldsOutline）を名乗ったタイプは�
   const json = JSON.stringify(page)
   // ブックの外のページとしても引ける（バックヤードもレコードも要らない）
   const at = { book: "", backyards: "[]" }
-  const outlined = JSON.parse(pageOutlineForAi(of, json, at))
+  const outlined = JSON.parse(pageOutlineForAi(of, json, at, "page"))
   expect(outlined).toMatchObject({ id: "g1", title: "用語集", banned: page.banned })
   expect(outlined.terms).toEqual([
     {
@@ -157,12 +189,12 @@ test("フィールドの目次（aiFieldsOutline）を名乗ったタイプは�
     },
     { category: "", terms: [{ id: "t2", term: "余り" }] },
   ])
-  expect(JSON.parse(itemForAi(of, json, "t3", at))).toEqual({ item: page.terms[2], ids: ["t3"] })
-  expect(JSON.parse(itemForAi(of, json, "none", at))).toBeNull()
-  expect(JSON.parse(pageForAi(of, json, at))).toEqual(page)
+  expect(JSON.parse(itemForAi(of, json, "t3", at, "page"))).toEqual({ item: page.terms[2], ids: ["t3"] })
+  expect(JSON.parse(itemForAi(of, json, "none", at, "page"))).toBeNull()
+  expect(JSON.parse(pageForAi(of, json, at, "page"))).toEqual(page)
   // フィールドの無いページには、目次も置かない
   const { terms: _, ...empty } = page
-  expect(JSON.parse(pageOutlineForAi(of, JSON.stringify(empty), at))).toEqual(empty)
+  expect(JSON.parse(pageOutlineForAi(of, JSON.stringify(empty), at, "page"))).toEqual(empty)
 })
 
 test("アンサー控えの全文（aiFull）は、写したページを read_page と同じ形にする（背景は名前だけ）。aiFull を書かない種類は null", () => {
@@ -180,7 +212,7 @@ test("アンサー控えの全文（aiFull）は、写したページを read_pa
   }
   const [full] = JSON.parse(fulls.matomezuAiFulls("@matomezu/base:answer-receipt", JSON.stringify([receipt])))
   expect(full.pages[0].slide).toBeUndefined()
-  expect(full.pages[0].background).toEqual({ texts: ["社外秘"] })
+  expect(full.pages[0].background).toEqual({ shapes: 1, texts: ["社外秘"] })
   expect(full.answers).toEqual({})
   expect(fulls.matomezuAiFulls("@matomezu/base:mail", JSON.stringify([receipt]))).toBe("null")
 })

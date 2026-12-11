@@ -38,9 +38,10 @@ import {
   toPaper,
 } from "../core/stage"
 import { shownBookScreens, shownScreens } from "../core/window"
+import type { StoreOptions } from "./options"
 import type { StoreCatalog } from "./plugin"
 import { ownedPluginState, pluginValueOf } from "./plugin-state"
-import type { ForeignChange, ForeignLibraryRows, LostValue, MatomezuState, StoreOptions } from "./state"
+import type { ForeignChange, ForeignLibraryRows, LostValue, MatomezuState } from "./state"
 import { librarySidesOf } from "./state"
 import { stateWithoutHiddenOf } from "./without-hidden"
 
