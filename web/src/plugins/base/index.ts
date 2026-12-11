@@ -887,7 +887,7 @@ export {
 export * from "./utils"
 export { waitNudgesAnsweredFrom, workroomWaitNudgeFrom } from "./wait-nudge"
 // 巣箱のコマンド（ほかのプラグインが、その絵を巣箱のボタンに借りる）
-export { SCREEN_TOGGLE } from "./window"
+export { BELOW_CALLER, SCREEN_TOGGLE } from "./window"
 
 export const BASE = defineBuiltin(
   kit.plugin({
