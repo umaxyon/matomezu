@@ -60,6 +60,8 @@ declare module "../../../core/catalog" {
     // 絵と字を分けて持つ形（シェイプ・字を外に出した形）の、絵の四角（形の左上から）と絵のつなぎ口（無ければ絵の四角のふち全体）。
     // 書いた形は、線の端を絵か枠（形の四角）につなぐ
     figureOf?(item: D): Figure
+    // 絵の大きさを size にした形（figureOf を書いた形が、絵の大きさを変えられるようにするとき書く。取れる中で一番近い大きさにする）
+    resizedFigure?(item: D, size: Size): D
     // 子の形を持つ形の、子の領域の左上（形の左上から。キャプションや本文の下など）。無ければ左と上から NEST_PADDING
     childOrigin?(item: D): Point
     // 子の形を持つ形の、子の領域の下に空ける高さ（キャプションや本文を底に置くときなど）。無ければ NEST_PADDING
@@ -185,7 +187,7 @@ export function portAreasOf(
   const areas = new Map<string, PortArea>()
   for (const [id, r] of rects) {
     const item = items.get(id)
-    const figure = item ? figureOfItem(catalog, item) : undefined
+    const figure = item ? shapeFigureOf(catalog, item) : undefined
     const ancestors = ancestorsOf(id)
     areas.set(id, {
       ...portArea(r, item ? portsOf(catalog, item) : undefined),
@@ -211,7 +213,7 @@ function portArea(r: Rect, ports: Ports | undefined): FigureArea {
 }
 
 // 置いた形 item の絵（形の定義の figureOf。絵と字を分けて持たない形は undefined）
-function figureOfItem(catalog: CoreCatalog, item: PlacedShape): Figure | undefined {
+export function shapeFigureOf(catalog: CoreCatalog, item: PlacedShape): Figure | undefined {
   const def = shapeDefOf(catalog, item.item)
   return def !== NO_SHAPE_DEF && def.figureOf ? def.figureOf(item as ShapeData) : undefined
 }

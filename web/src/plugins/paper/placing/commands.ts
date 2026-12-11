@@ -29,6 +29,7 @@ import {
   PLACE_OFFSET,
   refusalMessage,
   shapeDialogsOf,
+  shapeFigureOf,
   toPaperDelta,
   whenPerformed,
 } from "../../base"
@@ -39,6 +40,7 @@ import type { Came } from "./drag"
 import { nearestMove, stretchedBy } from "./items"
 import { placeTarget, placingShape } from "./place-target"
 import { leastPushReparent, nearestReparent } from "./reparent"
+import { figureStretched } from "./shown"
 
 // 置こうとしているアイテムの左上（紙の上）。ポインタ（表示領域の左上から）を PLACE_OFFSET だけ戻した所を、toPaperAt で紙の上の点に直す
 // 貼ったファイルを置く所: ステージの上の点 pointer が、ステージ stage の描く広さ（伸びるページなら印刷区画を並べた広さ）の紙の上なら pointer、外なら NO_PAPER（最初の空きに置く）
@@ -309,6 +311,18 @@ export const PAPER_RESIZE = kit.defineCommand({
     const found = findShape(page, args.item)
     if (found === NO_ITEM) return
     const placed = found.shape
+    // 絵の角は、絵の大きさを変える（枠の真ん中と、上か絵の下の辺を保つ）
+    if (args.edges.figure) {
+      const next = figureStretched(ctx.catalog, placed, args.edges, toPaperDelta(ctx.stage, args.by))
+      const fig = shapeFigureOf(ctx.catalog, next)?.rect
+      if (next !== placed && fig)
+        a.perform(
+          ITEM_RESIZE.id,
+          { item: placed.id, figureW: fig.w, figureH: fig.h, x: next.x, y: next.y },
+          { page: page.id },
+        )
+      return
+    }
     const to = stretchedBy(ctx.catalog, placed, args.edges, toPaperDelta(ctx.stage, args.by), paper)
     if (to !== CANNOT_RESIZE) a.perform(ITEM_RESIZE.id, { item: placed.id, ...to }, { page: page.id })
   },

@@ -2,6 +2,7 @@
 
 import { expect, test } from "bun:test"
 import { pagesOf } from "../../../../web/src/core/book"
+import type { PlacedShape } from "../../../../web/src/core/placed"
 import { shapesOf } from "../../../../web/src/core/placed"
 import type { Book } from "../../../../web/src/core/schema/book"
 import { placedSize } from "../../../../web/src/plugins/base"
@@ -9,6 +10,7 @@ import { ART_LOOK, figureLayout, minWrap } from "../../../../web/src/plugins/bas
 import { panelOf, toolboxOf } from "../../../../web/src/plugins/base/toolbox/toolbox"
 import { ARTS, DB, PERSON } from "../../../../web/src/plugins/items/art/art"
 import { PICTURES } from "../../../../web/src/plugins/items/art/pictures"
+import { figureStretched } from "../../../../web/src/plugins/paper/placing/shown"
 import { CORE_CATALOG, sizedStore } from "../../../support"
 
 const ready = () => sizedStore()
@@ -87,4 +89,34 @@ test("絵の大きさ（figure）を変えると、絵は縦と横を別に伸�
   const size = sizeAt(store, "n1")
   expect(size.w).toBe(120 + 2 * ART_LOOK.padX)
   expect(size).toEqual(figureLayout({ figure: { w: 120, h: 30 }, wrap: ART_LOOK.maxW, caption: "客" }).size)
+})
+
+test("大きさを変えるアクションの figureW・figureH は絵の大きさを変え、枠の真ん中と上を保つ。絵の無い形には断る", () => {
+  const store = ready()
+  place(store, PERSON.item.id, { caption: "お客様" })
+  const before = at(store, "n1")
+  const was = sizeAt(store, "n1")
+  expect(resize(store, "n1", { figureW: 100, figureH: 40 } as never).ok).toBe(true)
+  const after = at(store, "n1")
+  const size = sizeAt(store, "n1")
+  expect(after.props).toMatchObject({ figure: { w: 100, h: 40 } })
+  expect(after.x + size.w / 2).toBeCloseTo(before.x + was.w / 2)
+  expect(after.y).toBe(before.y)
+  expect(size.w).toBe(100 + 2 * ART_LOOK.padX)
+  place(store, "@matomezu/box:shape-nest-box", {})
+  const refused = resize(store, "n2", { figureW: 100 } as never)
+  expect(refused.ok).toBe(false)
+})
+
+test("絵の角をつかんで動かすと、絵の大きさが変わる（幅は両側へ。上の角なら絵の下の辺を保つ）", () => {
+  const store = ready()
+  place(store, PERSON.item.id, { caption: "客" })
+  const before = at(store, "n1") as PlacedShape
+  const fig = PERSON.item.figureOf!(before as never).rect
+  const after = figureStretched(CORE_CATALOG, before, { x: "right", y: "top", figure: true }, { x: 10, y: -20 })
+  expect(after.props).toMatchObject({ figure: { w: fig.w + 20, h: fig.h + 20 } })
+  expect(after.y).toBe(before.y - 20)
+  const low = figureStretched(CORE_CATALOG, before, { x: "left", y: "bottom", figure: true }, { x: 100, y: -500 })
+  expect(low.props).toMatchObject({ figure: { w: ART_LOOK.minFigure, h: ART_LOOK.minFigure } })
+  expect(low.y).toBe(before.y)
 })
