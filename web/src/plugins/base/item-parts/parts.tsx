@@ -16,7 +16,7 @@ import { usePage, useShownPage } from "../../../ui/view-hooks"
 import { itemThemeTokens, NO_ITEM_THEME, pageTheme } from "../book-look/look"
 import { themesFor } from "../book-look/theme-types"
 import { resolveTokens } from "../book-look/tokens"
-import { shadeOf, useDarkScheme } from "../book-look/use-dark-scheme"
+import { shadeOf, usePageDark } from "../book-look/use-dark-scheme"
 import { kit } from "../kit"
 import type { Align } from "../text/text-fields"
 
@@ -77,7 +77,7 @@ export const NO_SWATCHES = "none"
 export function useSwatches(looks: string, fill: TokenDef): Swatches | typeof NO_SWATCHES {
   const t = useMessages(kit)
   const catalog = useCatalog().core
-  const dark = useDarkScheme()
+  const dark = usePageDark()
   return useMemo(() => {
     if (!catalog.themes.has(looks)) return NO_SWATCHES
     const tokens = resolveTokens(catalog, looks, [fill])
