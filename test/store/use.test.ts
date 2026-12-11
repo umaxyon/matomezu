@@ -83,6 +83,14 @@ test("ビジターの窓の store は、use で組み直してもビジターの
   expect(instance.actor).toEqual(VISITOR)
 })
 
+test("use で足したページのタイプが指すアセットも、ホストに引けない assetPages が窓のページから探す（組み直した台帳を読む）", async () => {
+  const withAssets = definePlugin({ id: "notes", pageTypes: [{ ...NOTE, assetsOf: () => ["a1"] }], actions: [RENAME] })
+  const instance = make()
+  expect(await instance.assetPages("a1")).toEqual([])
+  instance.use([withAssets])
+  expect(await instance.assetPages("a1")).toEqual(["p1"])
+})
+
 // use が投げた error（投げなければ null）
 const useError = (instance: ReturnType<typeof make>, ...args: Parameters<ReturnType<typeof make>["use"]>) => {
   try {
