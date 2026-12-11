@@ -143,7 +143,7 @@ export const LIST = kit.defineShape({
     }, // リストの角の丸み
     {
       id: "list-shadow",
-      value: "drop-shadow(0 1px 3px rgba(0, 0, 0, 0.14))",
+      value: "none",
       shades: "one",
       themeValues: {
         "@matomezu/base:sticky": "drop-shadow(0 3px 5px rgba(70, 55, 20, 0.28))",
@@ -167,7 +167,7 @@ export const LIST = kit.defineShape({
     }, // 台紙（リストの地）に混ぜる色
     {
       id: "list-mount-mix",
-      value: "5%",
+      value: "0%",
       shades: "one",
       themeValues: { "@matomezu/base:sticky": "88%", "@matomezu/base:simple": "3%", "@matomezu/base:matomezu": "6%" },
     }, // 台紙に混ぜる割合（行のカードとの差）
@@ -176,13 +176,13 @@ export const LIST = kit.defineShape({
     { id: "list-head-ink", value: "0%", shades: "one", themeValues: { "@matomezu/base:simple": "100%" } }, // 見出しの文字を白に寄せる割合（濃い帯の上の白い文字）
     {
       id: "list-card-radius",
-      value: "8px",
+      value: "0px",
       shades: "one",
-      themeValues: { "@matomezu/base:sticky": "2px", "@matomezu/base:simple": "2px" },
+      themeValues: { "@matomezu/base:sticky": "2px", "@matomezu/base:simple": "2px", "@matomezu/base:matomezu": "8px" },
     }, // 行のカードの角の丸み
     {
       id: "list-card-shadow",
-      value: "drop-shadow(0 1px 3px rgba(0, 0, 0, 0.14))",
+      value: "none",
       shades: "one",
       themeValues: {
         "@matomezu/base:sticky": "drop-shadow(0 2px 3px rgba(70, 55, 20, 0.25))",
@@ -192,6 +192,12 @@ export const LIST = kit.defineShape({
     }, // 行のカードの影（CSS の filter の値）
     { id: "list-card-fold", value: "0px", shades: "one", themeValues: { "@matomezu/base:sticky": "10px" } }, // 行のカードの右上の折り返しの大きさ
     { id: "list-card-line", value: "0%", shades: "one", themeValues: { "@matomezu/base:simple": "100%" } }, // 行のカードの縁の線の濃さ（線の色の割合。0% なら線なし）
+    {
+      id: "list-divider",
+      value: "100%",
+      shades: "one",
+      themeValues: { "@matomezu/base:sticky": "0%", "@matomezu/base:simple": "0%", "@matomezu/base:matomezu": "0%" },
+    }, // 見出しの下と行の間に引く区切り線の濃さ（線の色の割合。0% なら線なし）。標準は線で区切る平らな行、ほかのテーマはカードを並べる
   ],
 })
 
