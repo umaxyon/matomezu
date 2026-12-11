@@ -177,7 +177,7 @@ export const QUESTION = kit.definePageType({
     tour: TOUR.describe("The tour the user can take from a button under the question").optional(),
   },
   items: { allowed: [SCRAP_BOX] },
-  // 利用者は鳥の道具で、問いの文の字・選択肢・図に伝言やマークを付けて、問うた AI に直しを頼める（base のアンサーシートの fixRequest）
+  // 利用者は鳥の道具で、問いの文の字・選択肢・図に伝言やマークを付けて、問うた AI に相談できる（base のアンサーシートの consults）
   annotations: { texts: ["question"] },
   tools: "@matomezu/base:select-bird",
   labelOf: (page, id) => partLabel(page, id), // 選択肢・スニペット・コールアウトの名前（base の labelOf）

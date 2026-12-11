@@ -141,33 +141,6 @@
 .consulting > button {
   flex: none;
 }
-/* 相談 1 つ: 利用者の文は右、AI の答えは左 */
-.consult {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 8px;
-}
-.asked,
-.answerText {
-  max-width: 80%;
-  padding: 6px 12px;
-  border-radius: 8px;
-  background: var(--skin-accent-subtle);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.asked {
-  align-self: flex-end;
-}
-.answer {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-.answerText {
-  background: var(--skin-surface-muted);
-}
 /* 全部採用の確認ダイアログの語の並び */
 .adopted {
   margin: 0;

@@ -151,6 +151,7 @@ export {
   useShowBookmarks,
 } from "./bookmarks/ui"
 export { type CodeSpan, highlightCode } from "./code-highlight/ui"
+export { ConsultThread, type ThreadConsult } from "./consult-thread/ui"
 export {
   AtCorner,
   CORNER_STATUSES,

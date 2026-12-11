@@ -578,7 +578,7 @@ test("owner を省けば今の作業のブックに、workroom ならワーク�
   expect(act(ai, ASK, { title: "説明つき", questions: [{ ...NAME, detail }] })).toMatchObject({ ok: false })
 })
 
-test("直しを頼まれている間、問うた AI は頼みを読んで「読んだ」にしたあとも、クエスチョンのフィールドを直し、直し終わったと告げるのを 1 回のバルクで行える。ラベルを変えなかった選択肢は id を継ぎ、付けた伝言も残る", () => {
+test("相談されている間、問うた AI は相談を読んで「読んだ」にしたあとも、クエスチョンのフィールドを直し、相談に答えるのを 1 回のバルクで行える。ラベルを変えなかった選択肢は id を継ぎ、付けた伝言も残る", () => {
   const { act, bulk, ai, room, book, sheet, annotations } = world()
   const asked = act(ai, ASK, { title: "相談", questions: [ONE, NAME] }).result as {
     book: string
@@ -607,20 +607,24 @@ test("直しを頼まれている間、問うた AI は頼みを読んで「読�
   )
   expect(noted).toMatchObject({ ok: true })
   const note = (noted as { result: { note: string } }).result.note
-  expect(sheet(id).fixRequest).toEqual({ stage: "asked", awaiting: [note] })
+  expect(sheet(id).consults).toEqual([{ page: asked.pages[0], note, text: "箇条書きに", state: "asking" }])
   // 問うた AI が読むと「読んだ」になり、まだ答えられないが、AI は直せる
   expect(act(ai, "@matomezu/base:note-read", { note }, { page: asked.pages[0] })).toMatchObject({ ok: true })
-  expect(sheet(id).fixRequest).toEqual({ stage: "seen" })
+  expect(sheet(id).consults?.map(c => c.state)).toEqual(["seen"])
   const fix = {
     question: "次のどちら？\n- 左\n- 奥",
     choices: { pick: "one", options: [{ label: "左" }, { label: "奥" }] },
   }
   const done = bulk(ai, [
     { action: "@matomezu/base:page-update", args: { fields: fix }, on: { page: asked.pages[0] } },
-    { action: "@matomezu/base:answer-sheet-fixed", args: {}, on: { record: id } },
+    {
+      action: "@matomezu/base:answer-sheet-consult-answer",
+      args: { answers: [{ note, text: "箇条書きにしました" }] },
+      on: { record: id },
+    },
   ])
   expect(done.ok).toBe(true)
-  expect(sheet(id).fixRequest).toBeUndefined()
+  expect(sheet(id).consults?.map(c => c.state)).toEqual(["answered"])
   const fixed = findPage(book(asked.book), asked.pages[0])
   if (fixed === NO_PAGE) throw new Error("no page")
   const options = (fixed.page as unknown as { choices: { options: { id: string; label: string }[] } }).choices.options

@@ -40,3 +40,10 @@ export function QuestionAsker({
     </div>
   )
 }
+
+// 問うたワークルーム workroom の鳥の顔だけ（相談の答えの左に出す。ワークルームが無ければ何も描かない）
+export function AskerFace({ workroom }: { workroom: string }) {
+  const room = useWorkroom(workroom)
+  if (!room) return null
+  return <BirdFaceView bird={room.bird} {...(room.palette ? { palette: room.palette } : {})} size={24} />
+}
