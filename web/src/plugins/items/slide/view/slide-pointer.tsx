@@ -60,7 +60,7 @@ export function useLayerPoints(ref: RefObject<HTMLDivElement | null>, offset: Po
 }
 
 // 押す・動かす・離すの聞き手と、ドラッグの途中の様子（描くのはビュー）
-export interface SlidePointer {
+interface SlidePointer {
   onPointerDown: (e: PointerEvent<HTMLDivElement>) => void
   onPointerMove: (e: PointerEvent<HTMLDivElement>) => void
   onPointerUp: (e: PointerEvent<HTMLDivElement>) => void
@@ -74,7 +74,7 @@ export interface SlidePointer {
 }
 
 // SlidePageView が決めた物: 描くページと形、選んでいる物、置こうとしている形（placing。stamp はなぞらずに押した所に置く形か）とその項目
-export interface PointerOn {
+interface PointerOn {
   stage: StageView
   page: ItemPage | typeof NO_PAGE
   shapes: readonly PlacedShape[]

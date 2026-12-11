@@ -1,5 +1,5 @@
 // ストーリーの地図の窓（StoryMap が使う）: 倍率（下の帯のボタンと Ctrl+ホイール）・全体を見せる・空いた所のドラッグで面をずらす・カードを引くときの窓の端の送り。
-// 倍率はこの窓の中だけに持つ。全体を見せるときは、新しい倍率で描いてからスクロールする
+// 倍率はこの窓の中だけに持つ。全体を見せるときは、倍率を変えて描き直したあとにスクロールする
 import { type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { type DragEdge, NO_DRAG_EDGE } from "../../base/ui"
 import { fitView, zoomed } from "./map-geometry"
