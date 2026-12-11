@@ -2,8 +2,8 @@
 // ページの上で描く所は、base が持つ MARKDOWN_DOCUMENT_TOKENS をそのページのタイプが名指し（borrowedTokens）、テーマの値で描く。ページの外で描く所は onSkin で、スキンの値の CSS 変数を当てる（on-skin.tsx）
 import { type CSSProperties, useCallback, useMemo, useRef } from "react"
 import { useUserSetting } from "../../../ui/view-hooks"
+import { useAnchorTextRef } from "../stand/anchor-context"
 import { NO_SPAN } from "../stand/anchor-text"
-import { useAnchorTextRef } from "../stand/anchors"
 import { MarkdownDocumentView } from "./MarkdownDocumentView"
 import { markdownDocumentOnSkin } from "./on-skin"
 import type { MarkdownDocument } from "./parse"

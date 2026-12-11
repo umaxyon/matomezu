@@ -1,4 +1,4 @@
-// 字のアンカー（ビューが字を描く要素。stand/anchors.tsx の useAnchorTextRef）の、引き方の形と、描いた字とページの今の字の位置を照らす所。
+// 字のアンカー（ビューが字を描く要素。stand/anchor-context.tsx の useAnchorTextRef）の、引き方の形と、描いた字とページの今の字の位置を照らす所。
 // 字の変わる前と今とでスパンを写す carrySpan は、書きかけの伝言のスパンも使う
 import { followSpan, GONE, type TextSpan, textChanges } from "../../../core/text-span"
 
