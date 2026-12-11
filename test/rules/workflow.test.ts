@@ -238,7 +238,7 @@ describe("テストの用意の手段", () => {
     ).toEqual(["scripts/e2e-build.ts"])
   })
 
-  // Mac の実行ファイルは、どのビルドでも署名の識別子を matomezu にする（規約「構造とクレート」の「ホストとブラウザとのやり取り」）。
+  // Mac の実行ファイルは、どのビルドでも署名の識別子を matomezu にする（規約「構造とクレート」の「常駐の入口とホストどうしのやり取り」）。
   // 付け直しは scripts/go-build.ts の中なので、本体を作る go build はそこだけに書く
   test("go build を流すのは scripts/go-build.ts だけ", () => {
     const places = [
