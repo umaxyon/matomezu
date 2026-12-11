@@ -31,32 +31,20 @@ import { restoreRecordAnnotationsChanges, withRecordAnnotations } from "../core/
 import { restoreCounters, restoreRecords, withCounters, withRecords } from "../core/records"
 import { sameData } from "../core/same"
 import { keyChangesOf, langOf, restoreSettings, type Settings } from "../core/settings"
+import { NO_PAGE, NOTHING_OPENED, openedBookMeta, openedEntry, shownPageId } from "../core/stage"
 import {
   closePrintPreview,
   endBackground,
-  NO_PAGE,
-  NOTHING_OPENED,
-  openBook,
-  openedBookMeta,
-  openedEntry,
-  openOutsideBinder,
-  openOutsidePage,
   openPrintPreview,
-  panBy,
   previewEditing,
-  resetView,
-  resize,
   select,
-  setArea,
   setEditing,
   setPreviewArea,
-  setReferenceArea,
-  setStart,
-  shownPageId,
   startBackground,
   stopPlacing,
-  zoomTo,
-} from "../core/stage"
+} from "../core/stage-mode"
+import { openBook, openOutsideBinder, openOutsidePage } from "../core/stage-open"
+import { panBy, resetView, resize, setArea, setReferenceArea, setStart, zoomTo } from "../core/stage-pan-zoom"
 import { NO_UNFINISHED, type UnfinishedOn, unfinishedKey } from "../core/unfinished"
 import { NO_WIDE_SEARCH_HITS } from "../core/wide-search"
 import {

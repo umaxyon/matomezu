@@ -5,19 +5,15 @@ import { bookOf } from "../../web/src/core/folders-books"
 import type { ReferenceEntry } from "../../web/src/core/schema/book"
 import {
   areaOf,
-  followBook,
-  followReference,
   NO_AREA,
   NO_PAPER,
   NO_REFERENCE,
   newStage,
-  openBook,
   openedPage,
   openedReference,
-  openPage,
-  openReference,
-  setReferenceArea,
 } from "../../web/src/core/stage"
+import { followBook, followReference, openBook, openPage, openReference } from "../../web/src/core/stage-open"
+import { setReferenceArea } from "../../web/src/core/stage-pan-zoom"
 import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { CORE_CATALOG, libraryWith } from "../support"
 

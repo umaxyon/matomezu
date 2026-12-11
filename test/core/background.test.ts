@@ -1,18 +1,9 @@
 // 背景（ページの slide。背景を持つタイプ）: 本体か背景かの判定、直している並びとステージの背景編集モード
 import { expect, test } from "bun:test"
 import { slideIsBackground } from "../../web/src/core/def/page-type"
-import {
-  editingBackground,
-  endBackground,
-  NO_PLACING,
-  NOTHING_OPENED,
-  newStage,
-  openBook,
-  openPage,
-  openPrintPreview,
-  shownPageId,
-  startBackground,
-} from "../../web/src/core/stage"
+import { editingBackground, NO_PLACING, NOTHING_OPENED, newStage, shownPageId } from "../../web/src/core/stage"
+import { endBackground, openPrintPreview, startBackground } from "../../web/src/core/stage-mode"
+import { openBook, openPage } from "../../web/src/core/stage-open"
 import { DRAWING, drawingPage, SLIDE, testBinder, testBook, testPage, withSlide } from "../lineup"
 import { CORE_CATALOG, pageTypeOf } from "../support"
 
