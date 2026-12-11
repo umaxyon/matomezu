@@ -108,9 +108,9 @@ test("ブックの外のバインダの歯車は「バインダの設定」を�
   const dialog = page.getByRole("dialog", { name: "バインダの設定" })
   await locked
   await expect(dialog.getByLabel("名前")).toHaveValue("発表スライド")
-  await expect(dialog.getByRole("button", { name: "削除" })).toHaveCount(0)
+  await expect(dialog.getByRole("button", { name: "バインダを削除" })).toHaveCount(0)
   await dialog.getByLabel("名前").fill("発表会")
-  await dialog.getByLabel("向き").selectOption("portrait")
+  await dialog.getByText("縦", { exact: true }).click()
   await dialog.getByRole("button", { name: "閉じる" }).click()
   await expect(dialog).toBeHidden()
   await expect(page.locator(`button[aria-haspopup="menu"]`, { hasText: "発表会" })).toBeVisible()
