@@ -1,4 +1,4 @@
-// ブックの外のページをステージで開く（core/stage.ts の openOutsidePage・followOutsidePage、core/workspace.ts の followLibrary）
+// ブックの外のページをステージで開く（core/stage-open.ts の openOutsidePage・followOutsidePage、core/workspace.ts の followLibrary）
 import { expect, test } from "bun:test"
 import { HOME_ID, type Library, TRASH_ID } from "../../web/src/core/folders"
 import { outsidePageIn } from "../../web/src/core/folders-tree"

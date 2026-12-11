@@ -44,7 +44,7 @@ import {
   shownPageId,
 } from "./stage"
 import { closePrintPreview, edited, leave } from "./stage-mode"
-import { settle } from "./stage-view"
+import { settle } from "./stage-pan-zoom"
 
 // ページ page の紙を、ステージに置く紙に決める（タイプ type のプレゼンテーションが紙を置かなければ NO_PAPER）
 function stagePaper(catalog: CoreCatalog, page: PaperChoice & Pick<Page, "type">): ResolvedPaper | typeof NO_PAPER {
