@@ -352,3 +352,21 @@ test("line-connect の説明のとおり、route を書かない線はページ�
   const description = CORE_CATALOG.actions.get("@matomezu/line:line-connect")?.aiDescription ?? ""
   expect(description).toContain("without it, the page's line-route setting, elbow by default")
 })
+
+test("ピクトを持つ形（シェイプ）の線の端は、絵のつながる範囲につなぐ（形のつながる範囲は枠のまま）", () => {
+  const store = ready()
+  place(store, 100, 100)
+  store.actions.perform(
+    "@matomezu/paper:item-place",
+    { item: "@matomezu/art:shape-person", at: { x: 400, y: 100 }, props: { caption: "とても長いお客様の名前" } },
+    { page: "p1" },
+  )
+  expect(connect(store, "n1", "n2").ok).toBe(true)
+  const areas = portAreasOf(CORE_CATALOG, page(store))
+  const person = areas.get("n2")!
+  expect(person.figure).toBeDefined()
+  expect(person.figure!.h).toBeLessThan(person.h)
+  const input = routeInputOf(lines(store)[0]!, areas, false)!
+  expect(input.b).toMatchObject({ x: person.figure!.x, y: person.figure!.y, w: person.figure!.w, h: person.figure!.h })
+  expect(person.w).toBeGreaterThan(person.figure!.w)
+})

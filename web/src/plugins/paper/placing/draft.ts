@@ -10,8 +10,7 @@ import {
   replaceShape,
   walkShapes,
 } from "../../../plugin-api"
-import { CANNOT_PLACE, NO_SHAPE_DEF, replaceAnywhere, shapeDefOf } from "../../base"
-import { settledShape } from "./settle"
+import { CANNOT_PLACE, replaceAnywhere, settledShape } from "../../base"
 
 export function settledDraft(catalog: CoreCatalog, page: ItemPage, draft: ItemPage): ItemPage {
   if (draft === page) return draft
@@ -21,9 +20,7 @@ export function settledDraft(catalog: CoreCatalog, page: ItemPage, draft: ItemPa
     const before = findShape(page, shape.id)
     if (before === NO_ITEM || !ownChanged(shape, before.shape)) continue
     changed.push(shape.id)
-    const def = shapeDefOf(catalog, shape.item)
-    if (def === NO_SHAPE_DEF) continue
-    const next = replaceShape(settled, shape.id, s => settledShape(def, s, before.shape))
+    const next = replaceShape(settled, shape.id, s => settledShape(catalog, s, before.shape))
     if (next !== NO_ITEM) settled = next
   }
   return changed.length > 0 ? (pushed(catalog, page, settled, changed) ?? settled) : settled

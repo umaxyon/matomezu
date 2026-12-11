@@ -5,6 +5,8 @@ import {
   CLIP_FORMAT,
   clipboardOn,
   NO_CLIP_DATA,
+  NO_CLIP_EVENT,
+  NO_CLIPBOARD,
   OTHER_HOST,
   OUTSIDE_EVENT,
   TEXT_FORMAT,
@@ -61,4 +63,18 @@ test("イベントの外では matomezuクリップ置き場に置くだけで�
     passClip: () => false,
   }).write("clip", 1, "箱")
   expect(kept).toEqual([{ kind: "@a/p:clip", data: 1 }])
+})
+
+test("文字は、イベントの中なら text/plain をそのまま読み、イベントの外と NO_CLIPBOARD では NO_CLIP_EVENT", () => {
+  const t = carried()
+  t.setData(TEXT_FORMAT, "1\t2\n3\t4")
+  expect(on(t).readText()).toBe("1\t2\n3\t4")
+  expect(on(carried()).readText()).toBe("")
+  const outside = clipboardOn(OUTSIDE_EVENT, "@a/p", "paste", {
+    toWindow: () => {},
+    passFiles: () => false,
+    passClip: () => false,
+  })
+  expect(outside.readText()).toBe(NO_CLIP_EVENT)
+  expect(NO_CLIPBOARD.readText()).toBe(NO_CLIP_EVENT)
 })

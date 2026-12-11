@@ -51,11 +51,11 @@ test("2 本の線が同じ所を走る所は 1 組を 1 件にし、短くかす
   ).toEqual([{ id: "k", over: "b", at: { x: 300, y: 20, w: 80, h: 0 } }])
 })
 
-test("形どうしの重なりは 1 組を 1 件にし、かぶった所にシェイプのキャプションがあればその名前を添える。箱とその中の形は数えない", () => {
+test("形どうしの重なりは 1 組を 1 件にし、かぶった所にシェイプのキャプションがあればその名前を添える（シェイプの枠は字に合わせて狭まる）。箱とその中の形は数えない", () => {
   const cat = { id: "c", item: CAT, x: 300, y: 0, w: 80, props: { caption: "ねこのなまえ" } }
   expect(overlapsOf([shape("a", 0, 0), shape("b", 60, 20), cat, shape("d", 300, 60)])).toEqual([
     { id: "a", over: "b", at: { x: 60, y: 20, w: 20, h: 20 } },
-    { id: "c", part: "caption", over: "d", at: { x: 300, y: 60, w: 80, h: 32 } },
+    { id: "c", part: "caption", over: "d", at: { x: 300, y: 60, w: 73, h: 32 } },
   ])
   const nest = {
     id: "x",

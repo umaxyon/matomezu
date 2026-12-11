@@ -96,13 +96,19 @@ test("データセットの格子は表計算のように打てる: 矢印・Ent
   const sheet = datasetSheet(page)
   await expect(sheet.locator("tbody td")).toHaveText(["", "0", "0"])
   // 貼り付け: 選んだセルから右下へ、下にはみ出す行は足す（読み方の細かな場合は draft-grid.test.ts）
+  // 表計算から写した字を、ページの外の一時の textarea で OS のクリップボードに写す（終わったら外す）
+  await page.evaluate(() => {
+    const area = document.createElement("textarea")
+    area.id = "e2e-clip"
+    area.value = "1\t2\n3\t4"
+    document.body.append(area)
+    area.select()
+  })
+  await page.keyboard.press("ControlOrMeta+c")
+  await page.evaluate(() => document.getElementById("e2e-clip")?.remove())
   await cellAt(sheet, 0, 1).click()
   const input = sheet.getByLabel("データセットのセル")
-  await input.evaluate(el => {
-    const clip = new DataTransfer()
-    clip.setData("text/plain", "1\t2\n3\t4")
-    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: clip, bubbles: true, cancelable: true }))
-  })
+  await page.keyboard.press("ControlOrMeta+v")
   await expect(sheet.locator("tbody tr")).toHaveCount(2)
   await expect(sheet.locator("tbody td")).toHaveText(["", "1", "2", "", "3", "4"])
   // 矢印で動き、選んだセルで打つと上書き。Enter で決めて下へ
@@ -217,6 +223,29 @@ test("見た目を棒にすると横軸と値が既定で選ばれ、棒グラ�
   await expect(bars).toHaveCount(3)
   const first = (await bars.first().boundingBox())!
   expect(first.width).toBeGreaterThan(first.height)
+})
+
+test("見た目をレーダーにすると、行 1 つが軸 1 本になり、値の列ごとに多角形を描く。頂点にポインタを乗せると、その軸の全部の値の吹き出しが出る", async ({
+  page,
+}) => {
+  await openFirstBook(page)
+  const data = await addData(page)
+  const dialog = await fillMonths(page, data)
+  await dialog.getByLabel("見た目").selectOption("radar")
+  await expect(dialog.getByLabel("ラベル")).toHaveValue("0")
+  await dialog.getByRole("checkbox", { name: "目標" }).check()
+  await dialog.getByRole("button", { name: "確定" }).click()
+  await expect(dialog).toBeHidden()
+  const chart = data.getByRole("img", { name: "レーダーチャート" })
+  await expect(chart.locator("[data-area]")).toHaveCount(2)
+  await expect(chart.locator("[data-categories] text")).toHaveText(["1月", "2月", "3月"])
+  await expect(chart.locator("[data-legend] text")).toHaveText(["売上", "目標"])
+  // 後に描く系列の頂点（小さな図では先の系列の頂点に重なる）
+  await chart.locator("[data-area]").nth(1).locator("[data-vertex]").nth(1).hover()
+  const tip = data.getByRole("tooltip")
+  await expect(tip).toContainText("2月")
+  await expect(tip).toContainText("30")
+  await expect(tip).toContainText("20")
 })
 
 test("データセットの列を消したり文字の列にしたりすると、チャートはその列の値の軸を外して描き、ダイアログでは値が無ければ確定を押せない", async ({

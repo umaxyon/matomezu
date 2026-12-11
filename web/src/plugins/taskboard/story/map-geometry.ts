@@ -1,4 +1,4 @@
-// ストーリーの地図の描き方の寸法と計算（倍率 1 の面の上の px）: 目の大きさ・倍率・全体を見せる倍率と位置・ストーリーカードの置き場・点のある目・引いている途中の線の出る所・矢印の道筋
+// ストーリーの地図の描き方の寸法と計算（倍率 1 の面の上の px）: 目の大きさ・倍率の範囲・全体を見せる倍率と位置・ストーリーカードの置き場・点のある目・引いている途中の線の出る所・矢印の道筋
 import { type ArrowShape, type Cell, STORY_MAP_COLUMNS, STORY_MAP_ROWS } from "./story-map"
 
 export const CELL_W = 180 // 目の幅
@@ -8,12 +8,11 @@ export const CARD_H = 66 // ストーリーカードの高さ
 export const FACE_W = CELL_W * STORY_MAP_COLUMNS
 export const FACE_H = CELL_H * STORY_MAP_ROWS
 
-// 倍率の範囲と刻み（倍率は窓の中だけ）
+// 倍率の範囲（倍率は窓の中だけ）と、全体を見せるときの刻み。ボタンとホイールでは無段階（1% 単位）
 export const ZOOM_MIN = 0.5
 export const ZOOM_MAX = 1.5
 const ZOOM_STEP = 0.1
-export const zoomed = (zoom: number, steps: number): number =>
-  Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom + steps * ZOOM_STEP)) * 10) / 10
+export const clampZoom = (zoom: number): number => Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom)) * 100) / 100
 
 // 右の枠の幅: はじめの幅と、境目のドラッグで変えられる範囲（地図の側にも最小の幅を残す）。at は並べた枠の左から境目まで、length は並べた枠の幅
 export const SIDE_W = 340

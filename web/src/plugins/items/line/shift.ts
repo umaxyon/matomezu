@@ -2,7 +2,7 @@
 import type { Point } from "../../../plugin-api"
 import type { PortArea } from "../../base"
 import { pointAt } from "./geom"
-import type { LineLike } from "./placed"
+import { type LineLike, lineEndAreaOf } from "./placed"
 import { sideOf } from "./route-ends"
 import { perimeter } from "./selfloop"
 
@@ -15,7 +15,7 @@ export function shiftLines<L extends LineLike>(
 ): L[] {
   return lines.map(l => {
     const { via, exitAt } = l.props
-    const from = areas.get(l.from)
+    const from = lineEndAreaOf(areas, l, "from")
     if (!via || exitAt === undefined || !from) return l
     const side = sideOf(from, pointAt(perimeter(from), exitAt))
     const startsWithX = side === "l" || side === "r"

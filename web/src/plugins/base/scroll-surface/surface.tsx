@@ -7,6 +7,7 @@ import { useStageHere } from "../../../ui/scope"
 import { kit } from "../kit"
 import { usePrinting } from "../print-preview/printing"
 import { shrinkTo } from "../utils/shrink"
+import { isZoomWheel } from "../zoom/wheel"
 import { centerOf, keepPoint, type SurfaceLayout, scrollToShow } from "./geometry"
 import { SURFACE_ASK, SURFACE_SEEN, type SurfaceSeen } from "./states"
 
@@ -89,7 +90,7 @@ export function useScrollSurface(size: Size): ScrollSurfaceRefs {
     }
     // 中で回した Ctrl+ホイールの位置を、次に倍率が変わったときの当て所にする（ホイールは止めない。拡大縮小はステージが受ける）
     const onWheel = (e: WheelEvent) => {
-      if (!e.ctrlKey && !e.metaKey) return
+      if (!isZoomWheel(e)) return
       const r = scroll.getBoundingClientRect()
       at.current = { x: e.clientX - r.left - scroll.clientLeft, y: e.clientY - r.top - scroll.clientTop }
     }

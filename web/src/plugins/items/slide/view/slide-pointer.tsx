@@ -14,15 +14,25 @@ import {
   type StageView,
 } from "../../../../plugin-api"
 import { useActions, useCommand, useCoreCatalog, useToPaper } from "../../../../plugin-api/ui"
-import { PLACE_OFFSET } from "../../../base"
+import { NO_FIGURE, PLACE_OFFSET, slideFigureOf } from "../../../base"
 import { modPressed, usePlacesOnRelease } from "../../../base/ui"
 import { initialScaleOf } from "../actions"
 import { SLIDE_MOVE_TO, SLIDE_PUT, SLIDE_RESHAPE, SLIDE_SET } from "../commands"
 import { KEEP_FRAME, lineRuleOf, movedHandleProps, NOT_LINE, squarable, writesText } from "../item-rules"
-import { CLICK, type Drag, dragOnPress, drawnPlacement, type Live, movesBy, sweptSelection } from "../layer"
+import {
+  CLICK,
+  type Drag,
+  dragOnPress,
+  drawnPlacement,
+  figureDragged,
+  type Live,
+  movesBy,
+  sweptSelection,
+} from "../layer"
 import {
   isCorner,
   pointsOnPaper,
+  rectOf,
   resizedRect,
   rotatedTo,
   roundRect,
@@ -133,7 +143,8 @@ export function useSlidePointer({
     e.currentTarget.focus({ preventScroll: true }) // 消すキーは、このビューが焦点を持つ間に効く
     const at = paperAt(e)
     if (!at) return
-    const gripId = target.closest<HTMLElement>("[data-grip]")?.dataset.grip
+    const gripEl = target.closest<HTMLElement>("[data-grip]")
+    const gripId = gripEl?.dataset.grip
     const pointEl = target.closest<HTMLElement>("[data-point]")
     const pressed = dragOnPress(
       catalog,
@@ -143,6 +154,7 @@ export function useSlidePointer({
         // 大きさが項目で決まる形は、紙と同じく、ポインタから PLACE_OFFSET だけ左上を左上にして置く
         placeAt: placing && stamp ? (paperAt(e, PLACE_OFFSET) ?? at) : at,
         grip: gripId === undefined ? null : (GRIPS.find(g => g.id === gripId)?.grip ?? {}),
+        figure: gripEl?.dataset.figure !== undefined,
         point: pointEl ? Number(pointEl.dataset.point) : null,
         rotate: target.closest("[data-rotate]") !== null,
         item: target.closest<HTMLElement>("[data-item]")?.dataset.item ?? null,
@@ -194,6 +206,8 @@ export function useSlidePointer({
       const keep = d.keep === "square" && !(e.ctrlKey || e.metaKey) ? "free" : d.keep
       const to = resizedRect(d.rect, d.rotation, d.grip, by, d.min, keep)
       setLive({ item: d.item, rect: to, withContent: isCorner(d.grip) && d.withContent })
+    } else if (d.kind === "figure") {
+      setLive({ item: d.shape.id, rect: rectOf(d.shape), figure: figureDragged(catalog, d, at) })
     } else if (d.kind === "rotate") {
       const rotation = rotatedTo(d.rotation, d.center, d.start, at, e.shiftKey ? 15 : undefined)
       setLive({ item: d.item, rect: d.rect, rotation })
@@ -245,7 +259,16 @@ export function useSlidePointer({
       }
     } else if (d.kind === "grip" && l)
       reshape.run({ item: d.item, rect: roundRect(l.rect), withContent: l.withContent === true })
-    else if (d.kind === "rotate" && l && l.rotation !== undefined && l.rotation !== d.rotation)
+    else if (d.kind === "figure" && l?.figure) {
+      const figure = slideFigureOf(catalog, l.figure)
+      if (figure !== NO_FIGURE)
+        reshape.run({
+          item: d.shape.id,
+          rect: roundRect(rectOf(l.figure)),
+          withContent: false,
+          figure: { w: figure.w, h: figure.h },
+        })
+    } else if (d.kind === "rotate" && l && l.rotation !== undefined && l.rotation !== d.rotation)
       set.run({ items: [d.item], props: { rotation: l.rotation === 0 ? null : l.rotation } })
     else if (d.kind === "draw" && points) placeDrawn(d.item, points)
   }

@@ -5,9 +5,18 @@ import { pagesOf } from "../../../../web/src/core/book"
 import { HOME_ID } from "../../../../web/src/core/folders"
 import type { ItemPage, PlacedShape } from "../../../../web/src/core/placed"
 import { BUILTIN, BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
-import { createBookIn, NO_SIZE, slideAiPlaced, slideAiTruncated, slideScaleOf } from "../../../../web/src/plugins/base"
+import {
+  createBookIn,
+  NO_FIGURE,
+  NO_SIZE,
+  slideAiPlaced,
+  slideAiTruncated,
+  slideFigureOf,
+  slideScaleOf,
+} from "../../../../web/src/plugins/base"
 import { SLIDE_PLACE, SLIDE_RESIZE, SLIDE_UPDATE } from "../../../../web/src/plugins/items/slide/actions"
 import { slideClipOfData } from "../../../../web/src/plugins/items/slide/clip"
+import { figureDragged } from "../../../../web/src/plugins/items/slide/layer"
 import { createMatomezu } from "../../../../web/src/store/create"
 import { sequence } from "../../../support"
 
@@ -117,6 +126,28 @@ test("項目を変えても拡大率と大きさは残る", () => {
   expect(s.shape(id)).toMatchObject({ w: 230.4, h: 96, scale: 2.4 })
 })
 
+test("拡大率を持つ形の字の置き場を切り替えると、描いた形の所と大きさを保つ: 外ではピクトが前の形の所に残り、中に戻すと元の所と大きさに戻る", () => {
+  const s = setup()
+  const id = s.placed({ item: ROUNDED, at: { x: 10, y: 20 }, props: { caption: "注文を受ける" } })
+  const was = s.shape(id)
+  expect(s.perform(SLIDE_UPDATE.id, { item: id, props: { captionPlace: "outside" } }, { page: s.page }).ok).toBe(true)
+  const out = s.shape(id)
+  expect(out.scale).toBe(2.4)
+  const fig = slideFigureOf(s.catalog, out)
+  if (fig === NO_FIGURE) throw new Error("no figure")
+  expect(out.x + fig.x).toBeCloseTo(was.x, 1)
+  expect(out.y + fig.y).toBeCloseTo(was.y, 1)
+  expect(fig.w).toBeCloseTo(was.w ?? 0, 1)
+  expect(fig.h).toBeCloseTo(was.h ?? 0, 1)
+  expect(slideAiPlaced(s.catalog, s.pageNow()).find(p => p.id === id)?.figure).toMatchObject({ x: was.x, y: was.y })
+  expect(s.perform(SLIDE_UPDATE.id, { item: id, props: { captionPlace: "inside" } }, { page: s.page }).ok).toBe(true)
+  const back = s.shape(id)
+  expect(back.x).toBeCloseTo(was.x, 1)
+  expect(back.y).toBeCloseTo(was.y, 1)
+  expect(back.w).toBeCloseTo(was.w ?? 0, 1)
+  expect(back.h).toBeCloseTo(was.h ?? 0, 1)
+})
+
 test("写しは拡大率を持ったまま確かめられ、拡大率の正でない写しは受けない", () => {
   const s = setup()
   const id = s.placed({ item: ROUNDED, props: { caption: "C" }, scale: 3.6 })
@@ -135,4 +166,60 @@ test("AI には外の大きさを見せ、切れた文字は、拡大率をか�
   // 直すと切れが無くなる
   expect(s.perform(SLIDE_RESIZE.id, fix?.args ?? {}, { page: s.page }).ok).toBe(true)
   expect(slideAiTruncated(s.catalog, s.pageNow())).toEqual([])
+})
+
+test("拡大率を持つアートのピクトの大きさを、描いた大きさで変える: ピクトは拡大率をかけた大きさになり、枠の真ん中と上を保つ。AI に見せる placed にもピクトの四角", () => {
+  const s = setup()
+  const id = s.placed({ item: PERSON, at: { x: 100, y: 50 }, props: { caption: "利用者" } })
+  const before = s.shape(id)
+  const scale = before.scale ?? 1
+  expect(scale).not.toBe(1)
+  const was = slideFigureOf(s.catalog, before)
+  const outerWas = slideScaleOf(s.catalog, before)
+  if (was === NO_FIGURE || outerWas === NO_SIZE) throw new Error("no figure")
+  expect(s.perform(SLIDE_RESIZE.id, { item: id, figureW: was.w * 2, figureH: was.h * 2 }, { page: s.page }).ok).toBe(
+    true,
+  )
+  const after = s.shape(id)
+  const now = slideFigureOf(s.catalog, after)
+  const outer = slideScaleOf(s.catalog, after)
+  if (now === NO_FIGURE || outer === NO_SIZE) throw new Error("no figure")
+  expect(now.w).toBeCloseTo(was.w * 2, 0)
+  expect(now.h).toBeCloseTo(was.h * 2, 0)
+  expect(after.scale).toBe(scale)
+  expect(after.y).toBe(before.y)
+  expect(after.x + outer.outer.w / 2).toBeCloseTo(before.x + outerWas.outer.w / 2, 0)
+  const placed = slideAiPlaced(s.catalog, s.pageNow()).find(p => p.id === id)
+  expect(placed?.figure).toEqual({ x: after.x + now.x, y: after.y + now.y, w: now.w, h: now.h })
+  // ピクトを持たない形は断る
+  const box = s.placed({ item: ROUNDED, at: { x: 10, y: 300 }, props: { caption: "A" } })
+  expect(s.perform(SLIDE_RESIZE.id, { item: box, figureW: 50 }, { page: s.page }).ok).toBe(false)
+})
+
+test("拡大率を持つアートのピクトの右下の角を引くと、動かした量を拡大率で割った分だけピクトが大きくなる（幅は両側へ）。上の角ならピクトの下の辺を保つ", () => {
+  const s = setup()
+  const id = s.placed({ item: PERSON, at: { x: 100, y: 50 }, props: { caption: "利用者" } })
+  const shape = s.shape(id)
+  const scale = shape.scale ?? 1
+  const was = slideFigureOf(s.catalog, shape)
+  if (was === NO_FIGURE) throw new Error("no figure")
+  const start = { x: 0, y: 0 }
+  const grown = figureDragged(
+    s.catalog,
+    { kind: "figure", pointer: 1, start, shape, grip: { right: true, bottom: true } },
+    { x: 10 * scale, y: 10 * scale },
+  )
+  const now = slideFigureOf(s.catalog, grown)
+  if (now === NO_FIGURE) throw new Error("no figure")
+  expect(now.w).toBeCloseTo(was.w + 20 * scale, 0)
+  expect(now.h).toBeCloseTo(was.h + 10 * scale, 0)
+  expect(grown.y).toBe(shape.y)
+  const raised = figureDragged(
+    s.catalog,
+    { kind: "figure", pointer: 1, start, shape, grip: { left: true, top: true } },
+    { x: 0, y: -10 * scale },
+  )
+  const up = slideFigureOf(s.catalog, raised)
+  if (up === NO_FIGURE) throw new Error("no figure")
+  expect(raised.y + up.y + up.h).toBeCloseTo(shape.y + was.y + was.h, 0)
 })

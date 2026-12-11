@@ -1,7 +1,7 @@
-// グラフのビュー: 棒・折れ線（cartesian.ts）・円（pie.ts）・散布図（scatter.ts）を、計算した寸法のとおりに SVG で描く。
+// グラフのビュー: 棒・折れ線（cartesian.ts）・円（pie.ts）・散布図（scatter.ts）・レーダー（radar.ts）を、計算した寸法のとおりに SVG で描く。
 // 系列の色はテーマキー data-series-1〜8、軸と凡例の文字は data-axis、目盛りの線は data-grid。文字は系列の色で塗らない。
 // 棒と折れ線は、項目の文字を傾けて描け、選んでいる間は項目の文字の領域のつまみを出す（LabelGrip）。
-// 棒・扇・点にポインタを乗せると、その値を小さな吹き出しで出す。軸が足りない・円にできない値のときは、真ん中に理由を出す。
+// 棒・扇・点にポインタを乗せると、その値を小さな吹き出しで出す。軸が足りない・円にできない値・レーダーにできない行の数のときは、真ん中に理由を出す。
 // 動き（motion.ts）は、きっかけ（motion）が来るたびにグラフを描き直して動かし直す。動き方と棒の角の丸みは、テーマキーの値を描いた要素から読む
 import {
   type CSSProperties,
@@ -24,8 +24,9 @@ import { CHART_VIEW_TITLES, type ChartProps } from "./chart"
 import { LabelGrip } from "./LabelGrip"
 import { type ChartMotions, chartMotions, cssPx, type MotionTrigger } from "./motion"
 import { type PieLayout, pieLayout } from "./pie"
+import { type RadarLayout, radarLayout } from "./radar"
 import { type ScatterLayout, scatterLayout } from "./scatter"
-import { cartesianTip, pieTip, scatterTip, seriesNames, type TipContent } from "./tips"
+import { cartesianTip, pieTip, radarTip, scatterTip, seriesNames, type TipContent } from "./tips"
 
 const L = CHART_LOOK
 const color = (i: number) => `var(--data-series-${(i % 8) + 1})`
@@ -35,7 +36,10 @@ interface ChartLook {
   motions: ChartMotions
   radius: number
 }
-const NO_LOOK: ChartLook = { motions: { bar: "none", line: "none", dot: "none", pie: "none" }, radius: 4 }
+const NO_LOOK: ChartLook = {
+  motions: { bar: "none", line: "none", dot: "none", pie: "none", radar: "none" },
+  radius: 4,
+}
 
 // 要素 ref に効いているテーマキーの値から描き方を読む（テーマが変われば読み直す）
 function useChartLook(ref: RefObject<HTMLElement | null>): ChartLook {
@@ -91,6 +95,10 @@ export function ChartView({
     if (pie && !pie.ok)
       return <Notice>{t(pie.problem === "negative" ? "Pie cannot show negative values" : "All values are 0")}</Notice>
     body = pie ? <PieChart pie={pie} sweep={look.motions.pie === "sweep"} hover={hover} leave={leave} /> : null
+  } else if (props.view === "radar") {
+    const rd = radarLayout(table, props, size)
+    if (rd && !rd.ok) return <Notice>{t("A radar chart needs a table of 3 to 6 rows")}</Notice>
+    body = rd ? <RadarChart rd={rd} names={seriesNames(table, props)} hover={hover} leave={leave} /> : null
   } else if (props.view === "scatter") {
     const sc = scatterLayout(table, props, size)
     body = sc ? <ScatterChart sc={sc} hover={hover} leave={leave} /> : null
@@ -112,6 +120,7 @@ export function ChartView({
         data-line-motion={look.motions.line}
         data-dot-motion={look.motions.dot}
         data-pie-motion={look.motions.pie}
+        data-radar-motion={look.motions.radar}
         width={size.w}
         height={size.h}
         viewBox={`0 0 ${size.w} ${size.h}`}
@@ -361,6 +370,73 @@ function PieChart({
         ))}
       </g>
       <Legend items={pie.legend} />
+    </>
+  )
+}
+
+function RadarChart({
+  rd,
+  names,
+  hover,
+  leave,
+}: {
+  rd: Extract<RadarLayout, { ok: true }>
+  names: readonly string[]
+  hover: Hover
+  leave: () => void
+}) {
+  const { center } = rd
+  return (
+    <>
+      <g data-grid>
+        {rd.rings.map(ring => (
+          <polygon key={ring} className={styles.ring} points={ring} />
+        ))}
+        {rd.spokes.map(s => (
+          <line key={s.row} className={styles.grid} x1={center.x} y1={center.y} x2={s.end.x} y2={s.end.y} />
+        ))}
+      </g>
+      <g data-ticks>
+        {rd.ticks.map(tk => (
+          <text key={tk.text} className={styles.text} x={tk.x + L.tickGap} y={tk.y + 4}>
+            {tk.text}
+          </text>
+        ))}
+      </g>
+      <g data-categories>
+        {rd.spokes.map(s => (
+          <EmojiSvgText
+            key={s.row}
+            className={styles.text}
+            text={s.text}
+            font={L.font}
+            x={s.at.x}
+            y={s.at.y}
+            textAnchor={s.anchor}
+          />
+        ))}
+      </g>
+      {/* 多角形は真ん中から広がる（動きの基準の所） */}
+      <g data-radar style={{ "--center": `${center.x}px ${center.y}px` } as CSSProperties}>
+        {rd.areas.map(a => (
+          <g key={a.series} data-area>
+            <polygon className={styles.area} points={a.shape} stroke={color(a.series)} fill={color(a.series)} />
+            {a.points.map(p => (
+              <circle
+                key={p.row}
+                className={styles.vertex}
+                data-vertex
+                cx={p.x}
+                cy={p.y}
+                fill={color(a.series)}
+                onPointerMove={e => hover(e, radarTip(rd, p.row, names))}
+                onPointerLeave={leave}
+              />
+            ))}
+          </g>
+        ))}
+      </g>
+      <Legend items={rd.legend} />
     </>
   )
 }

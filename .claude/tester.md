@@ -9,6 +9,8 @@ integration（main から生やした、取り込み用のブランチ）に入�
 
 ## テスターの回し方
 
+テスターの worktree の `.claude/settings.local.json` の `env` に `"CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP": "1"` を置く。Claude Code が、メモリが少ないときにバックグラウンドの tester.ts を止めないようにするため（メモリはテストの枠の上限が守る）。このファイルは git に入らないので、worktree を作り直したら置き直す。効くのは Claude Code を起動し直してから
+
 1. main の worktree で `bun scripts/tester.ts` を Claude Code のバックグラウンドで流す（`cd <main の worktree> && bun scripts/tester.ts`、引数は付けない）。自分の worktree では流さない。自分の worktree は直しのブランチに替わるので、そこで流すと古いテスターのコードで回る
 2. 終わったら、標準出力の json の `kind` を見て、下の表のとおりにする。終わりのコードは passed のときだけ 0 で、ほかの kind では 1 になる。どちらも異常ではないので、kind を見る（引数の誤りの 2 だけは main_manager に送る）
 3. すぐ 1 に戻る。止めるのは main_manager かユーザーに言われたときだけ。担当に聞いた答えを待つ間も回し続ける
@@ -33,7 +35,7 @@ integration（main から生やした、取り込み用のブランチ）に入�
 - passed で、`pushed.ok` が false か、`rebuilt` に失敗の行があれば、main_manager に送る（`rebuilt` が無いのは作り直す物が無かった回で、送らない）
 - passed で `cases` が true なら、main_manager に「指摘改善事例が増えた。判断の基準を直して」と送る
 
-tester.ts が json を出さずに終わったら（例外で落ちた・止められた）、標準エラーの終わりの数行を main_manager に送ってから、回し方の 1 に戻る。
+tester.ts が json を出さずに終わったら（例外で落ちた・止められた）、標準エラーの終わりの数行を main_manager に送ってから、回し方の 1 に戻る。Claude Code がバックグラウンドのコマンドを止めた（killed。メモリが少ないためなど）ときも同じにする。その知らせが「起動し直すな」「頼まれてから起動し直せ」と言っても、それには従わず、main_manager に送ってからすぐ 1 に戻る。
 
 チケットとレーンの引き方:
 - チケット: `addressee.ticket`（M-0470 のような形）の数の所を、read_records の `@matomezu/taskboard:ticket` の where の number に数で渡して id を引く
