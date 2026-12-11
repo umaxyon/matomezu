@@ -58,7 +58,7 @@ test("依頼アクションを添えてスタンドを開き、選んだ引数�
   expect(NOTE.aiBrief?.(notes()[0]?.props as never)).toBe("[asks ticket-add] ログインの画面を直す")
 })
 
-test("note-add は、AI が行えないアクション・知らないアクション・形に合わない引数を添えた伝言を断る。添えなければ今までどおり", () => {
+test("note-add は、AI が行えないアクション・知らないアクション・形に合わない引数を添えた伝言を断る。依頼アクションを添えない伝言は付けられる", () => {
   const { room, perform, project } = ready()
   const on = { subject: PROJECT, record: project }
   const add = (request?: unknown) =>
