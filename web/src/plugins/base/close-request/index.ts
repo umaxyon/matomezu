@@ -14,6 +14,7 @@ import { sameWorkKey, type WorkKey } from "../../../core/folders"
 import { idInText } from "../../../core/id-in-text"
 import type { RecordReader } from "../../../core/record-source"
 import { readerOf, sourceOf } from "../../../core/record-source"
+import { NO_RECORD } from "../../../core/records"
 import { kit } from "../kit"
 import { recordPlaceKinds, SENT_BODY_MAX } from "../mail/mail"
 import { MAIL, mailAdded, mailNumbered, readsMailSender } from "../mail/subject"
@@ -152,7 +153,7 @@ export const CLOSE_REQUEST_OPEN = kit.defineAction({
     if (roomId === NO_WORKROOM)
       return { declined: "you are not in a workroom: only an AI in a workroom asks to close its work" }
     const room = workroomIn(readerIn(ctx), roomId)
-    if (!room) return { declined: `your workroom ${idInText(roomId)} is not there` }
+    if (room === NO_RECORD) return { declined: `your workroom ${idInText(roomId)} is not there` }
     if (!room.work) return { declined: "your workroom has no current work" }
     if (!closeWorkActionOf(ctx.catalog, room.work))
       return { declined: `your current work (a record of ${room.work.subject}) cannot be closed with a close request` }

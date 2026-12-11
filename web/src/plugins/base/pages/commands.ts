@@ -7,7 +7,7 @@ import { findBinder, findPage, findReference, NO_BINDER, NO_PAGE } from "../../.
 import type { MessageKey } from "../../../core/catalog"
 import { type CoreCatalog, pageType } from "../../../core/core-catalog"
 import { ANY_PAGE_TYPE } from "../../../core/def/action"
-import { binderOf, editingBackground } from "../../../core/stage"
+import { binderOf, editingBackground, NOTHING_OPENED } from "../../../core/stage"
 import { type CommandContext, NO_BOOK, NO_OUTSIDE_BINDER } from "../../../store/commands/def"
 import type { DialogTaking, NewPageDialogArgs } from "../../../store/dialogs"
 import { kit } from "../kit"
@@ -163,7 +163,7 @@ export const REFERENCE_SOURCE = kit.defineCommand({
     const binder = ctx.folders[ref.of.id]
     const ids = binder?.folderRole === "binder" ? entriesIn(ctx.folders, binder.id).map(p => p.id) : []
     const o = ctx.stage.opened
-    const chosen = o !== "none" && o.kind === "reference" && o.reference === reference ? o.chosen : NO_PAGE
+    const chosen = o !== NOTHING_OPENED && o.kind === "reference" && o.reference === reference ? o.chosen : NO_PAGE
     const page = ids.includes(chosen) ? chosen : ids[0]
     if (page) a.openPageById(page)
   },

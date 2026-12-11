@@ -10,7 +10,9 @@ import type { AnyRecordRead, RecordRead } from "../../../core/def/action"
 import type { FollowStepDef, HostMessage } from "../../../core/def/follow-step"
 import { sameWorkKey, type WorkKey } from "../../../core/folders"
 import { readerOf, sourceOf } from "../../../core/record-source"
+import { NO_RECORD } from "../../../core/records"
 import { MY_WORKDESK } from "../library/system-folders"
+import { parsedRecord } from "../utils/record-in"
 import {
   type AfterSwitch,
   aiFormerWorkIn,
@@ -54,28 +56,22 @@ export const FOLLOW_WORK_CHANGED: FollowStepDef = {
     const hostMessages: HostMessage[] = []
     const rooms: { id: string; name: string; line: string }[] = []
     for (const found of read.find(WORKROOM.id, [])) {
-      const room = WORKROOM.record.safeParse(found)
-      if (!room.success) continue
-      const now = workroomWorkIn(ctx.catalog, read, room.data.id)
+      const room = parsedRecord(WORKROOM, found)
+      if (room === NO_RECORD) continue
+      const now = workroomWorkIn(ctx.catalog, read, room.id)
       if (now === "unknown") continue
       const key = now.kind === "working" ? now.key : undefined
-      const was = room.data.work
+      const was = room.work
       if (sameWorkKey(was, key)) continue
       // 引継ぎ対象チケットには、レコードが在る作業だけを写す（消した作業の事は書く先が無い）
-      const present = (k: WorkKey | undefined) => (k && read.record(k.subject, k.id) !== "none" ? k : undefined)
-      const target = was ? present(was) : present(room.data.handoffTarget)
+      const present = (k: WorkKey | undefined) => (k && read.record(k.subject, k.id) !== NO_RECORD ? k : undefined)
+      const target = was ? present(was) : present(room.handoffTarget)
       // 会話を空にしたあとに始めるか待つかは、引継ぎ対象チケットと同じ間だけ、直近の切り替えで決めた物を持つ
       const afterSwitch = target && now.kind === "working" ? now.afterSwitch : undefined
-      const {
-        work: _work,
-        handoffTarget: _handoffTarget,
-        afterSwitch: _then,
-        waitAllowedAt: _allowed,
-        ...rest
-      } = room.data
+      const { work: _work, handoffTarget: _handoffTarget, afterSwitch: _then, waitAllowedAt: _allowed, ...rest } = room
       records.push({
         subject: WORKROOM.id,
-        id: room.data.id,
+        id: room.id,
         record: {
           ...rest,
           ...(key ? { work: key } : {}),
@@ -84,23 +80,23 @@ export const FOLLOW_WORK_CHANGED: FollowStepDef = {
         },
       })
       const title = (k: WorkKey) => workTitleOf(ctx.catalog, read, k)
-      const idle = now.kind === "idle" ? aiWorkroomIdleIn(ctx.catalog, read, room.data.id) : ""
+      const idle = now.kind === "idle" ? aiWorkroomIdleIn(ctx.catalog, read, room.id) : ""
       const from = was ? title(was) : ""
       const to = key ? title(key) : ""
       // 前の作業の今を言う 1 文（前の作業が無い・言う種類が無ければ空）
       const former = (called: string) => {
-        const said = was ? aiFormerWorkIn(ctx.catalog, read, was, room.data.id, called) : ""
+        const said = was ? aiFormerWorkIn(ctx.catalog, read, was, room.id, called) : ""
         return said ? ` ${from} ${said}` : ""
       }
       hostMessages.push({
-        workroom: room.data.id,
+        workroom: room.id,
         text: workChangeText(now, from, to, idle, former("your workroom"), !!was && target === was),
         ...(now.kind === "working" ? { briefing: "work" as const, request: "actor" as const } : {}),
       })
       rooms.push({
-        id: room.data.id,
-        name: room.data.name,
-        line: adminLine(room.data.name, from, to, former(room.data.name)),
+        id: room.id,
+        name: room.name,
+        line: adminLine(room.name, from, to, former(room.name)),
       })
     }
     const admin = adminRoomOf(
@@ -172,10 +168,10 @@ export const FOLLOW_HANDOFF_GONE: FollowStepDef = {
     const gone: WorkKey = { subject: change.subject, id: change.id }
     const read = readerOf(ctx.catalog, sourceOf(ctx.records), [WORKROOM.id])
     const records = read.find(WORKROOM.id, []).flatMap(found => {
-      const room = WORKROOM.record.safeParse(found)
-      if (!room.success || !sameWorkKey(room.data.handoffTarget, gone)) return []
-      const { handoffTarget: _, afterSwitch: _then, ...kept } = room.data
-      return [{ subject: WORKROOM.id, id: room.data.id, record: kept }]
+      const room = parsedRecord(WORKROOM, found)
+      if (room === NO_RECORD || !sameWorkKey(room.handoffTarget, gone)) return []
+      const { handoffTarget: _, afterSwitch: _then, ...kept } = room
+      return [{ subject: WORKROOM.id, id: room.id, record: kept }]
     })
     return { records }
   },

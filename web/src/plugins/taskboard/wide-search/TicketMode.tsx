@@ -38,7 +38,7 @@ import {
   isFiltering,
   isInitialChoice,
   NO_FILTER,
-  NO_STORY,
+  NO_STORY_FILTER,
   NO_TAGS,
   searchTerms,
   type TicketFilter,
@@ -207,8 +207,8 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
         ))}
       <Group title={t("Filter stories")}>
         <FilterChip
-          pressed={f.stories.includes(NO_STORY)}
-          onClick={() => change(now => ({ ...now, stories: toggled(now.stories, NO_STORY) }))}
+          pressed={f.stories.includes(NO_STORY_FILTER)}
+          onClick={() => change(now => ({ ...now, stories: toggled(now.stories, NO_STORY_FILTER) }))}
         >
           {t("No story")}
         </FilterChip>

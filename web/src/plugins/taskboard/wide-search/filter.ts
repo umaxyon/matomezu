@@ -19,8 +19,8 @@ export interface TicketFilter {
 
 // タグの選びの「タグなし」（タグを付けていないチケットに当たる）
 export const NO_TAGS = "none"
-// ストーリーの選びの「ストーリー無し」（ストーリーの無いチケット・無いストーリーを指すチケットに当たる。絞りの状態の値で、ticket-update の none とは別の物）
-export const NO_STORY = "none"
+// ストーリーの選びの「ストーリー無し」（ストーリーの無いチケット・無いストーリーを指すチケットに当たる。絞りの状態の値で、ticket/actions.ts の STORY_UNSET_ARG とは別の物）
+export const NO_STORY_FILTER = "none"
 
 export const NO_FILTER: TicketFilter = {
   term: "",
@@ -73,7 +73,7 @@ export function filterTickets(
       (hits === null || hits.has(t.id)) &&
       has(filter.projects, t.project) &&
       hasTag(filter.tags, tagsNow(t, projects)) &&
-      has(filter.stories, storyOf(t, stories)?.id ?? NO_STORY) &&
+      has(filter.stories, storyOf(t, stories)?.id ?? NO_STORY_FILTER) &&
       has(filter.priorities, t.priority) &&
       has(filter.volumes, t.volume),
   )

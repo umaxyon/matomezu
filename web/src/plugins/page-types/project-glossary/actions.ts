@@ -6,6 +6,7 @@
 // 切り替わったら、そのプロジェクトのチケットで作業中の AI に知らせ、Off では残る用語提案を同じ書き込みで消し、出した AI に知らせる
 import { z } from "zod"
 import { type ActionContext, type Declined, type ItemPage, idInText, isUser, NO_RECORD } from "../../../plugin-api"
+import { parsedRecord, WORKROOM } from "../../base"
 import {
   bannedOf,
   glossaryIn,
@@ -22,7 +23,6 @@ import {
   outcomeLines,
   projectOfWork,
   proposalsOf,
-  roomIn,
   TERM_PROPOSAL,
   type TermProposal,
   TICKET_SUBJECT,
@@ -175,8 +175,8 @@ function switchNotices(
 ) {
   const read = { record: ctx.record ?? (() => NO_RECORD) }
   return (ctx.find?.(WORKROOM_SUBJECT, []) ?? []).flatMap(r => {
-    const room = roomIn(r)
-    if (!room) return []
+    const room = parsedRecord(WORKROOM, r)
+    if (room === NO_RECORD) return []
     const working = projectOfWork(ctx.catalog, read, room.work) === project
     const lost = dropped.filter(p => p.workroom === room.id)
     if (!working && lost.length === 0) return []

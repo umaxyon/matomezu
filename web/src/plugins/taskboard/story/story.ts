@@ -7,6 +7,8 @@
 // 消したストーリーを指す矢印は、story-remove が同じ書き込みでほかのストーリーの links から外す。
 // 矢印はカードの上を通らない（story-map の arrowShape）: カードに塞がれる矢印は story-link が断り、story-add・story-update（位置）が同じ書き込みで外す
 import { z } from "zod"
+import { NO_RECORD } from "../../../plugin-api"
+import { parsedRecord } from "../../base"
 import { BY } from "../by"
 import { kit } from "../kit"
 import { PROJECT } from "../project"
@@ -56,8 +58,8 @@ export function storyLabelIn(
   s: { project: string; number: number },
   record: (subject: string, id: string) => unknown,
 ): string {
-  const project = record(PROJECT.id, s.project) as { storyPrefix?: string } | "none"
-  return storyLabel(project === "none" ? "" : (project.storyPrefix ?? ""), s.number)
+  const project = parsedRecord(PROJECT, record(PROJECT.id, s.project))
+  return storyLabel(project === NO_RECORD ? "" : project.storyPrefix, s.number)
 }
 
 // ストーリー story の、ストーリーの地図の右の詳細の id（詳細のアンカー。カードと同時に描くので、ストーリーそれ自身の id と分ける）

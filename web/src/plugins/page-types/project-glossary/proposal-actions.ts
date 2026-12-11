@@ -4,8 +4,25 @@
 // 出すたびに用語提案郵便を 1 通足し、レコードを消す書き込みで、その郵便の様子を決まった・取り下げにする（mailEnded）。
 // 採用は提案を消し、元に戻しても提案は戻らないので、画面の履歴に入れない
 import { z } from "zod"
-import { type ActionContext, type Declined, idInText, idRef, NO_WORKROOM, workroomOfActor } from "../../../plugin-api"
-import { MAIL, MAIL_SENDER_SUBJECTS, type Mail, mailAdded, mailNumbered } from "../../base"
+import {
+  type ActionContext,
+  type Declined,
+  idInText,
+  idRef,
+  NO_RECORD,
+  NO_WORKROOM,
+  workroomOfActor,
+} from "../../../plugin-api"
+import {
+  MAIL,
+  MAIL_SENDER_SUBJECTS,
+  type Mail,
+  mailAdded,
+  mailNumbered,
+  parsedRecord,
+  WORKROOM,
+  workroomIn,
+} from "../../base"
 import { bannedOf, glossaryIn, MEANING_FORM, termsOf } from "./glossary"
 import { kit } from "./kit"
 import { plainWord } from "./match"
@@ -19,7 +36,6 @@ import {
   type ProposalItem,
   proposalIn,
   proposalsOf,
-  roomIn,
   TERM_PROPOSAL,
   type TermProposal,
   TICKET_SUBJECT,
@@ -138,8 +154,9 @@ export const TERM_PROPOSE = kit.defineAction({
   }),
   run: (library, args, ctx) => {
     const workroom = workroomOfActor(ctx.actor)
-    const room = workroom === NO_WORKROOM ? undefined : roomIn(ctx.record?.(WORKROOM_SUBJECT, workroom))
-    if (!room) return { declined: "only an AI in a workroom proposes terms" }
+    const room =
+      workroom === NO_WORKROOM ? NO_RECORD : workroomIn({ record: ctx.record ?? (() => NO_RECORD) }, workroom)
+    if (room === NO_RECORD) return { declined: "only an AI in a workroom proposes terms" }
     const glossary = glossaryIn(library, args.project)
     if (!glossary) return { declined: `the project ${idInText(args.project)} does not use a project glossary` }
     const keys = args.items.flatMap(touched)
@@ -214,8 +231,8 @@ function mailEnded(ctx: ActionContext, proposal: TermProposal) {
 
 // 全部決まった提案 proposal を出したワークルーム（そのレコード room。無ければ送らない）の AI に、結果を知らせる 1 通
 function resultsTo(room: unknown, proposal: TermProposal) {
-  const found = roomIn(room)
-  return found
+  const found = parsedRecord(WORKROOM, room)
+  return found !== NO_RECORD
     ? [
         {
           to: { workroom: found.name },

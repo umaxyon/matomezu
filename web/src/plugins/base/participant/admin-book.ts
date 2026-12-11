@@ -11,7 +11,7 @@ import type { Folders } from "../../../core/folders"
 import { translate } from "../../../core/i18n/i18n"
 import { kit } from "../kit"
 import { MY_WORKDESK } from "../library/system-folders"
-import { ADMIN_MARK, isAdminActorIn } from "./admin-mark"
+import { ADMIN_MARK, ADMIN_MARK_ID, isAdminActorIn } from "./admin-mark"
 import { WORKROOM } from "./workroom"
 import { isWorkroomPage, withBackyardPages } from "./workroom-pages"
 
@@ -22,7 +22,7 @@ export const ADMIN_BOOK = kit.defineBackyard({
 })
 
 // 管理者のブックの workKey（管理者の印は全体に 1 件で、id は admin）
-const ADMIN_BOOK_KEY = { subject: ADMIN_MARK.id, id: "admin" } as const
+const ADMIN_BOOK_KEY = { subject: ADMIN_MARK.id, id: ADMIN_MARK_ID } as const
 
 // 管理者のブックがまだ無いこと
 export const NO_ADMIN_BOOK = "no-admin-book"

@@ -1,7 +1,8 @@
 // プロジェクトのアクション。プロジェクトを作る・閉じる・開け直すは AI も行え、プロジェクトを直す（レーン・タグのプロンプトは AI への指示なので）は利用者だけ。
 // プロジェクトを作るのは、最初の 1 度は常駐が初めて起動したときに行う（project-add の引数は省いてよい）
 import { z as zod } from "zod"
-import { type Records, recordIn } from "../by"
+import { NO_RECORD } from "../../../plugin-api"
+import { type Records, readRecord } from "../by"
 import { kit } from "../kit"
 import {
   CARD_SHOWS,
@@ -26,8 +27,7 @@ import {
 import { projectNameOf, sayIn, templateOf } from "./template"
 
 // アクションが読んだプロジェクト（reads が id で答えた物か、宛先のチケットが指す先）
-export const projectOf = (ctx: Records, id: string): Project | undefined =>
-  recordIn(ctx, PROJECT.id, id) as Project | undefined
+export const projectOf = (ctx: Records, id: string) => readRecord(ctx, PROJECT, id)
 
 // プレフィクス prefix（チケットプレフィクスかストーリープレフィクス）と、チケットプレフィクスかストーリープレフィクスが同じプロジェクトの、索引キーだけを読む
 const readsPrefix = (prefix: string) =>
@@ -72,7 +72,7 @@ export const PROJECT_ADD = kit.defineAction({
     storyPrefix: STORY_PREFIX.optional(),
   }),
   run: (now, args, ctx) => {
-    if (now !== "none") return { declined: "this adds a new project: leave on out" }
+    if (now !== NO_RECORD) return { declined: "this adds a new project: leave on out" }
     const prefix = args.prefix ?? PREFIX_DEFAULT
     const storyPrefix = args.storyPrefix ?? STORY_PREFIX_DEFAULT
     const refusal = prefixesTaken(ctx, prefix, storyPrefix)
@@ -153,7 +153,7 @@ export const PROJECT_UPDATE = kit.defineAction({
     laneShows: LANE_SHOWS.partial().optional(),
   }),
   run: (now, args, ctx) => {
-    if (now === "none") return { declined: "name the project to change with on.record" }
+    if (now === NO_RECORD) return { declined: "name the project to change with on.record" }
     if (args.prefix !== undefined || args.storyPrefix !== undefined) {
       const refusal = prefixesTaken(ctx, args.prefix ?? now.prefix, args.storyPrefix ?? now.storyPrefix, now.id)
       if (refusal !== undefined) return { declined: refusal }
@@ -208,7 +208,7 @@ export const PROJECT_CLOSE = kit.defineAction({
   target: PROJECT.id,
   args: zod.strictObject({}),
   run: now => {
-    if (now === "none") return { declined: "name the project to close with on.record" }
+    if (now === NO_RECORD) return { declined: "name the project to close with on.record" }
     if (now.closed) return { declined: "the project is closed already" }
     return { next: { ...now, closed: true }, result: {} }
   },
@@ -221,7 +221,7 @@ export const PROJECT_REOPEN = kit.defineAction({
   target: PROJECT.id,
   args: zod.strictObject({}),
   run: now => {
-    if (now === "none") return { declined: "name the project to reopen with on.record" }
+    if (now === NO_RECORD) return { declined: "name the project to reopen with on.record" }
     if (!now.closed) return { declined: "the project is not closed" }
     return { next: { ...now, closed: false }, result: {} }
   },

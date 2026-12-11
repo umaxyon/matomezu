@@ -5,6 +5,7 @@
 import type { CoreCatalog } from "../../../core/core-catalog"
 import { sameWorkKey, type WorkKey } from "../../../core/folders"
 import { type RecordReader, type RecordSource, readerOf } from "../../../core/record-source"
+import { NO_RECORD } from "../../../core/records"
 import { kit } from "../kit"
 import { awaitingMailsFrom, awaitingWithoutMailFrom, awaitsUserReadsOf } from "../mail/awaits"
 import { mailsInOrder } from "../mail/mail"
@@ -111,7 +112,8 @@ function waitStateIn(catalog: CoreCatalog, read: RecordReader, workroom: string,
   // 待つと答えた作業になってから、利用者がまだ話しかけていなければ、利用者の指示を待っている
   if (work.afterSwitch === "wait" && !sameWorkKey(facts.talkedOn, work.key)) return { kind: "held", work: work.key }
   // 利用者の許しで待っていると名乗ってから、まだ次のターンが始まっていない
-  const allowed = msOf(workroomIn(read, workroom)?.waitAllowedAt)
+  const room = workroomIn(read, workroom)
+  const allowed = msOf(room === NO_RECORD ? undefined : room.waitAllowedAt)
   const turn = msOf(facts.turnStartedAt)
   if (!Number.isNaN(allowed) && (Number.isNaN(turn) || turn < allowed)) return { kind: "held", work: work.key }
   const waits = userWaitsIn(catalog, read, workroom, facts)
@@ -248,8 +250,9 @@ export function workroomWaitNudgeFrom(
   })
   if (state.kind !== "waiting-user") return undefined
   const record = workroomIn(read, workroom)
-  const nudged = new Set(record?.nudgedWaits ?? [])
-  if (!record || state.waits.every(w => nudged.has(w.key))) return undefined
+  if (record === NO_RECORD) return undefined
+  const nudged = new Set(record.nudgedWaits ?? [])
+  if (state.waits.every(w => nudged.has(w.key))) return undefined
   return {
     workroom,
     room: record.name,

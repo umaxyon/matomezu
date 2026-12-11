@@ -4,7 +4,7 @@ import { useShallow } from "zustand/react/shallow"
 import { isVisitor } from "../../../core/actor"
 import type { WorkKey } from "../../../core/folders"
 import { readerOf, sourceOf } from "../../../core/record-source"
-import type { Records } from "../../../core/records"
+import { NO_RECORD, type Records } from "../../../core/records"
 import { isParticipantAlive } from "../../../core/settings"
 import type { PendingMessage } from "../../../store/host-state"
 import type { ContextUse, ParticipantLive } from "../../../store/state"
@@ -13,10 +13,12 @@ import { useActions, useCoreCatalog, useUserSetting } from "../../../ui/view-hoo
 import { ANSWER_RECEIPT, type AnswerReceipt, isAnswerReceipt, type SheetOrReceipt } from "../answer-sheet/receipt"
 import { ANSWER_SHEET, type AnswerSheet } from "../answer-sheet/sheet"
 import { kit } from "../kit"
+import { parsedRecord } from "../utils/record-in"
 import { refusalMessage } from "../utils/refusal"
 import { useNow } from "../utils/useNow"
 import {
   ADMIN_MARK,
+  ADMIN_MARK_ID,
   ADMIN_SET,
   PARTICIPANT,
   PARTICIPANT_REMOVE,
@@ -116,8 +118,8 @@ export function usePresenceOf(): (participant: string) => Presence {
 
 // 管理者のワークルームの id（管理者の印が無い・none・後任待ちなら undefined）
 export function useAdminRoom(): string | undefined {
-  const mark = useMatomezuState(s => s.records[ADMIN_MARK.id]?.admin) as { workroom: string } | undefined
-  return adminRoomOf(mark)
+  const mark = useMatomezuState(s => parsedRecord(ADMIN_MARK, s.records[ADMIN_MARK.id]?.[ADMIN_MARK_ID]))
+  return adminRoomOf(mark === NO_RECORD ? undefined : mark)
 }
 
 // ワークルームごとの行（管理者のワークルームが先頭）。生きているかは、行の calledAt と wake から決める
@@ -160,7 +162,7 @@ export function useWorkroomActions(): WorkroomActions {
   const { perform, showToast } = useActions()
   const catalog = useCoreCatalog()
   // 管理者の印が在れば、その印を書き換える（無ければ作る）
-  const marked = useMatomezuState(s => s.records[ADMIN_MARK.id]?.admin !== undefined)
+  const marked = useMatomezuState(s => s.records[ADMIN_MARK.id]?.[ADMIN_MARK_ID] !== undefined)
   return useMemo(() => {
     const doing = perform as unknown as Do
     const settle = (done: ReturnType<Do>) => {
@@ -179,7 +181,8 @@ export function useWorkroomActions(): WorkroomActions {
       leave: occupant => settle(doing(PARTICIPANT_REMOVE.id, {}, { record: occupant })),
       remove: (room, occupant) =>
         settle(doing(WORKROOM_REMOVE.id, occupant === undefined ? {} : { occupant }, { record: room })),
-      makeAdmin: room => settle(doing(ADMIN_SET.id, { workroom: room }, ...(marked ? [{ record: "admin" }] : []))),
+      makeAdmin: room =>
+        settle(doing(ADMIN_SET.id, { workroom: room }, ...(marked ? [{ record: ADMIN_MARK_ID }] : []))),
       setPalette: (room, palette) => settle(doing(WORKROOM_UPDATE.id, { palette }, { record: room })),
     }
   }, [perform, showToast, catalog, marked])

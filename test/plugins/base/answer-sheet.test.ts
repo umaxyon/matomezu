@@ -40,6 +40,7 @@ import { PROJECT } from "../../../web/src/plugins/taskboard/project"
 import { TICKET } from "../../../web/src/plugins/taskboard/ticket"
 import { DRAWING, drawingPage, SLIDE, testBinder, testBook, testPage } from "../../lineup"
 import { CORE_CATALOG, libraryWith, unmarked } from "../../support"
+import { fullProject, fullTicket } from "../../taskboard-fixtures"
 
 // スライドのページのタイプに、答えの形（文字。"gone" は消えた選択肢、答えが無ければ答えていない。AI には頭にページの id を付けて送る）を書いた機能台帳
 const slide = CORE_CATALOG.pageTypes.get(SLIDE)
@@ -193,8 +194,8 @@ function world() {
         records: {
           ...w.records,
           [WORKROOM.id]: { ...rooms, [room]: { ...(rooms[room] as object), work: { subject: TICKET.id, id: "t1" } } },
-          [PROJECT.id]: { p1: { id: "p1", prefix: "M-" } },
-          [TICKET.id]: { t1: { id: "t1", project: "p1", number: 549, name } },
+          [PROJECT.id]: { p1: fullProject({ id: "p1", prefix: "M-" }) },
+          [TICKET.id]: { t1: fullTicket({ id: "t1", project: "p1", number: 549, name }) },
         },
       }
     },

@@ -12,6 +12,7 @@ import { CREATES_NOTHING } from "../../../core/def/permission-scope"
 import type { WorkKey } from "../../../core/folders"
 import { splitId } from "../../../core/names"
 import { type RecordSource, readerOf } from "../../../core/record-source"
+import { NO_RECORD } from "../../../core/records"
 import { kit } from "../kit"
 import { MY_WORKDESK } from "../library/system-folders"
 import { readerIn, workRecordNameReadsOf, workTitleOf } from "./activity"
@@ -46,20 +47,22 @@ export const REFRESH_REQUEST = kit.defineAction({
     const read = readerIn(ctx)
     const record = workroomIn(read, room)
     // レコードが無い引継ぎ対象チケット（作業のプラグインを止めた間など）は、無いのと同じに扱い、外す
-    const kept = record?.handoffTarget
-    const target = kept && read.record(kept.subject, kept.id) !== "none" ? kept : undefined
+    const kept = record === NO_RECORD ? undefined : record.handoffTarget
+    const target = kept && read.record(kept.subject, kept.id) !== NO_RECORD ? kept : undefined
     // 常駐は、空にしたあとの会話をこの文との完全一致で引く。ワークルームの名前で、ほかの参加者の文と重ならない（1 つのワークルームに参加者は 1 人）
-    const readIt = `Your conversation was refreshed (workroom ${record?.name ?? room}). matomezu gives you your workroom's notes with this message: go on from them. Then read your workdesk (read_folder with folder "${MY_WORKDESK}") for your current work.`
+    const readIt = `Your conversation was refreshed (workroom ${record === NO_RECORD ? room : record.name}). matomezu gives you your workroom's notes with this message: go on from them. Then read your workdesk (read_folder with folder "${MY_WORKDESK}") for your current work.`
     const title = target ? workTitleOf(ctx.catalog, read, target) : ""
     const text = !target
       ? readIt
-      : record?.afterSwitch === "start"
+      : record !== NO_RECORD && record.afterSwitch === "start"
         ? `${readIt} Then tell the user that your conversation was cleared because you left ${title}, and start your current work: what you are asked is in it.`
         : `${readIt} Then tell the user that your conversation was cleared because you left ${title}, and that any instructions given together with the change of work should be given again; wait for them, and do not start your current work before that.`
     return {
       next: library,
       result: {},
-      ...(kept && record ? { others: [{ subject: WORKROOM.id, id: room, record: withoutHandoff(record) }] } : {}),
+      ...(kept && record !== NO_RECORD
+        ? { others: [{ subject: WORKROOM.id, id: room, record: withoutHandoff(record) }] }
+        : {}),
       refreshRequest: { text },
     }
   },
@@ -75,9 +78,9 @@ export function handoffDueIn(
   room: string,
 ): { text: string; target: WorkKey; plugin: string } | undefined {
   const read = readerOf(catalog, source, [WORKROOM.id, ...workSubjectsOf(catalog), ...workRecordNameReadsOf(catalog)])
-  const record = WORKROOM.record.safeParse(read.record(WORKROOM.id, room))
-  const target = record.success ? record.data.handoffTarget : undefined
-  if (!target || read.record(target.subject, target.id) === "none") return undefined
+  const record = workroomIn(read, room)
+  const target = record === NO_RECORD ? undefined : record.handoffTarget
+  if (!target || read.record(target.subject, target.id) === NO_RECORD) return undefined
   const title = workTitleOf(catalog, read, target)
   return {
     text: `You left ${title}. Before you stop, write what belongs to ${title} (what was decided and why, what was promised, what you found) in its record as the actions of its plugin tell, bring your workroom's notes up to date with the state now, and perform ${REFRESH_REQUEST.id}; your conversation is cleared at the end of this turn. Do not start other work now.`,

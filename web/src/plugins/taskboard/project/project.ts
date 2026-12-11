@@ -3,7 +3,8 @@
 // チケットはレーン・タグを id で指す（消したときにチケットは書き換えず、読む側が「無いレーンは未分類、無いタグは外す」とする）。
 // 閉じたプロジェクトには、チケットを足せず、プロジェクトも開け直すほかは直せない（認可ステップ closed-project）
 import { z } from "zod"
-import { PALETTE } from "../../../plugin-api"
+import { NO_RECORD, PALETTE } from "../../../plugin-api"
+import { parsedRecord } from "../../base"
 import { kit } from "../kit"
 
 export const PROJECT_NAME_MAX = 30
@@ -119,27 +120,30 @@ export const LANES = z.array(z.union([LANE, UNSORTED_ROW])).refine(lanesOk)
 export const TAGS = z.array(TAG).refine(tagsOk)
 export { LANE, PREFIX, STORY_PREFIX, TAG, UNSORTED_ROW }
 
+// プロジェクトのレコードの形（定義より先に使う物が読む）
+const PROJECT_RECORD = z
+  .strictObject({
+    id: z.string().min(1),
+    name: z.string().trim().min(1).max(PROJECT_NAME_MAX),
+    prefix: PREFIX,
+    closed: z.boolean(),
+    lanes: LANES,
+    tags: TAGS,
+    doneLane: z.string().min(1).optional(), // 完了のレーンの id（無ければ完了のレーンは無い。レーンを消したら外す）
+    cardSize: z.enum(CARD_SIZES), // チケットカードの大きさ（レーンが inherit のとき）
+    cardShows: CARD_SHOWS, // チケットカードに出す物
+    laneShows: LANE_SHOWS, // レーンのタイトル帯に出す物
+    storyPrefix: STORY_PREFIX, // ストーリープレフィクス（ストーリーの番号の頭）
+  })
+  .refine(p => p.doneLane === undefined || !inWorkingLane(p, p.doneLane)) // 完了のレーンに作業中の印は付けない
+
 export const PROJECT = kit.defineSubject({
   id: "project",
   shownToVisitors: true,
   title: "project",
   aiDescription:
     "A project: one task board. It has a name, the prefix of its ticket numbers (such as T-), closed (no ticket can be added to a closed project, and the project cannot be changed but reopened), the lanes in order (each with a prompt that tells you how to handle the tickets in the lane, and working: true on the lanes the user marked as working lanes, any number of them; only a ticket in a working lane can be the current ticket of its assignees' workrooms (see current-work); unsorted is a row of the lanes too), doneLane (the id of the lane where completed tickets are; absent when there is none; never a working lane; a ticket gets there only through ticket-complete: the prompt of the done lane tells when a ticket is done, and then you complete it with ticket-complete), the ticket tags (each with a prompt that tells you how to handle the tickets with the tag) and cardSize (large, medium or small: how big the ticket cards are drawn on the board; each lane has a cardSize too, where inherit takes the project's) and cardShows (what the ticket cards show besides the number and the name: priority, whether the card shows the ticket's priority, and volume, whether it shows the ticket's volume) and laneShows (what the title bars of the lanes show besides the name: count, whether the title bar shows how many ticket cards the lane shows) and storyPrefix (one letter: the head of the numbers of the project's stories, such as S for S01; never the same as a project's ticket prefix, whatever the case). A closed project is left out of the list by default: the list says how many it left out.",
-  record: z
-    .strictObject({
-      id: z.string().min(1),
-      name: z.string().trim().min(1).max(PROJECT_NAME_MAX),
-      prefix: PREFIX,
-      closed: z.boolean(),
-      lanes: LANES,
-      tags: TAGS,
-      doneLane: z.string().min(1).optional(), // 完了のレーンの id（無ければ完了のレーンは無い。レーンを消したら外す）
-      cardSize: z.enum(CARD_SIZES), // チケットカードの大きさ（レーンが inherit のとき）
-      cardShows: CARD_SHOWS, // チケットカードに出す物
-      laneShows: LANE_SHOWS, // レーンのタイトル帯に出す物
-      storyPrefix: STORY_PREFIX, // ストーリープレフィクス（ストーリーの番号の頭）
-    })
-    .refine(p => p.doneLane === undefined || !inWorkingLane(p, p.doneLane)), // 完了のレーンに作業中の印は付けない
+  record: PROJECT_RECORD,
   // prefix は、重なりを確かめるのに比べる形（前後の空白を除き、小文字にした物）
   // storyPrefix は、ストーリープレフィクスを同じ形にした物（チケットプレフィクスと重ならないかを確かめる）
   keys: {
@@ -156,8 +160,11 @@ export const PROJECT = kit.defineSubject({
   // チケットプレフィクスが変わったら、このプロジェクトのチケットの番号の見せ方が変わる（チケットのプロジェクトと番号は変わらないので、番号の見せ方が変わるのはここだけ。
   // チケットの種類はこのファイルを読むので、id を名前で書く）
   workRecordsRenamedBy: (before, after) => {
-    const [was, now] = [before as { prefix: string } | "none", after as { id: string; prefix: string } | "removed"]
-    if (was === "none" || now === "removed" || was.prefix === now.prefix) return []
+    const [was, now] = [
+      parsedRecord({ record: PROJECT_RECORD }, before),
+      parsedRecord({ record: PROJECT_RECORD }, after),
+    ]
+    if (was === NO_RECORD || now === NO_RECORD || was.prefix === now.prefix) return []
     return [{ subject: kit.name("ticket"), where: [{ key: "project", eq: now.id }] }]
   },
 })

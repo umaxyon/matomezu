@@ -29,9 +29,8 @@ declare module "../../../core/catalog" {
 // プロジェクトのチケット（taskboard の種類。id で名指す）
 export const TICKET_SUBJECT = "@matomezu/taskboard:ticket" satisfies SubjectId
 
-// ワークルーム（base の種類）と、そのレコード（形が合わなければ undefined）
+// ワークルーム（base の種類）
 export const WORKROOM_SUBJECT = WORKROOM.id
-export const roomIn = (record: unknown) => WORKROOM.record.safeParse(record).data
 
 const TERM_VALUE = z.strictObject({
   term: z.string().trim().min(1),

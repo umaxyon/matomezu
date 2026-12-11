@@ -2,10 +2,12 @@
 // （アクションの入力に無いので、受け入れのダイアログが見て、行うアクションの選び方を決める）
 import { z } from "zod"
 import type { RecordReader } from "../../../core/record-source"
+import { NO_RECORD, type Records } from "../../../core/records"
 import type { WakeReach } from "../../../core/settings"
 import { BIRD_IDS } from "../birds"
 import { BIRD_PALETTE_IDS } from "../birds/colors"
 import { kit } from "../kit"
+import { recordIn } from "../utils/record-in"
 import type { Participant, Workroom } from "."
 import { AFTER_SWITCH } from "./activity"
 
@@ -47,11 +49,15 @@ export const WORKROOM = kit.defineSubject({
 })
 
 // 参加者が呼ばれていないときの、最後に呼ばれた時刻の値
-// 読み口 read の、id のワークルームの今のレコード（無ければ undefined）
-export const workroomIn = (read: Pick<RecordReader, "record">, id: string): Workroom | undefined => {
-  const room = WORKROOM.record.safeParse(read.record(WORKROOM.id, id))
-  return room.success && room.data.id === id ? room.data : undefined
+// 読み口 read の、id のワークルームの今のレコード（無いか、定義の record に合わないか、id が違えば NO_RECORD）
+export const workroomIn = (read: Pick<RecordReader, "record">, id: string): Workroom | typeof NO_RECORD => {
+  const room = recordIn(read, WORKROOM, id)
+  return room !== NO_RECORD && room.id === id ? room : NO_RECORD
 }
+
+// アクションが読んだレコードの表 records（reads が答えた物）の、id のワークルームの今のレコード
+export const workroomInRecords = (records: Records | undefined, id: string) =>
+  workroomIn({ record: (subject, at) => records?.[subject]?.[at] }, id)
 
 export const NOT_CALLED = "none"
 

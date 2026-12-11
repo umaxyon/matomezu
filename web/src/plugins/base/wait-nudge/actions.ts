@@ -4,9 +4,10 @@
 // wait-nudge-answered は、AI待機対象に全部答えた待ち催促の郵便に、答えた時点 answeredAt を書く（既読にはしない）
 import { z } from "zod"
 import { idInText } from "../../../core/id-in-text"
+import { NO_RECORD } from "../../../core/records"
 import { kit } from "../kit"
 import { MAIL, matomezuMailAdded, READS_MAILBOX_KEYS } from "../mail/subject"
-import { WORKROOM } from "../participant/workroom"
+import { WORKROOM, workroomInRecords } from "../participant/workroom"
 import { WAIT_NUDGE_MAIL, WaitNudgeMailSchema, waitNudgeMailOf } from "./mail"
 
 // 待ち催促の郵便の送り手の名前
@@ -24,9 +25,9 @@ export const WAIT_NUDGE = kit.defineAction({
   reads: args => [...READS_MAILBOX_KEYS(), { subject: WORKROOM.id, id: args.workroom }],
   args: WaitNudgeMailSchema.omit({ answeredAt: true }),
   run: (now, args, ctx) => {
-    if (now !== "none") return { declined: "this sends a new mail: leave on out" }
-    const room = WORKROOM.record.safeParse(ctx.records?.[WORKROOM.id]?.[args.workroom]).data
-    if (!room) return { declined: `no workroom ${idInText(args.workroom)}` }
+    if (now !== NO_RECORD) return { declined: "this sends a new mail: leave on out" }
+    const room = workroomInRecords(ctx.records, args.workroom)
+    if (room === NO_RECORD) return { declined: `no workroom ${idInText(args.workroom)}` }
     const nudged = new Set(room.nudgedWaits ?? [])
     if (args.waits.every(w => nudged.has(w.key))) return { declined: "every wait was nudged already" }
     const added = matomezuMailAdded(ctx, { mail: WAIT_NUDGE_MAIL.id, from: MATOMEZU, sentAt: ctx.now, props: args })
