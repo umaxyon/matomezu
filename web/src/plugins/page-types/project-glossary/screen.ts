@@ -6,8 +6,6 @@ import { kit } from "./kit"
 export const TERM_PROPOSALS_SCREEN = kit.defineScreen({
   id: "term-proposals",
   title: "Term proposals",
-  aiDescription:
-    "The terms AIs proposed for the glossary of a project (project: its id) that the user has not decided yet, where the user adopts, changes or declines them.",
   props: z.strictObject({ project: z.string().min(1) }),
   maxOpen: 1,
   // 鳥の道具で囲んだ所の、見せている物: そのプロジェクト

@@ -25,7 +25,6 @@ function withToolScreen(actor: Actor = USER) {
   const screen = kit.defineScreen({
     id: "shelf-screen",
     title: "Shelf",
-    aiDescription: "A shelf.",
     props: z.strictObject({}),
     tools: SET,
     shownToVisitors: true,
