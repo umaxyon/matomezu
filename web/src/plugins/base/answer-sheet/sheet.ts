@@ -10,12 +10,20 @@ import { WORKROOM } from "../participant"
 // 答えている・キャンセルした・取り下げた（サブミットすると消え、アンサー控えになる）
 const STATES = ["answering", "cancelled", "withdrawn"] as const
 
-// 利用者の直しの頼みの段: 頼んでいて、問うた AI が頼みの伝言・マークをまだ読んでいない（asked。まだ応えを待つ頼みの id を awaiting に持つ）か、
-// 1 つでも読んだ（seen。読んで直している）
-const FixRequestSchema = z.discriminatedUnion("stage", [
-  z.strictObject({ stage: z.literal("asked"), awaiting: z.array(z.string().min(1)).min(1) }),
-  z.strictObject({ stage: z.literal("seen") }),
-])
+// 相談 1 つ: 利用者が、答えている途中のクエスチョンのページ page に付けた、問うたワークルーム宛ての伝言かマークの id（note）と、送った時の文と画像の写し（マークの文は空）。
+// asking は AI がまだ読んでいない、seen は読んで答えを待つ、answered は答えた、talking は答えたがコンソールで話している（利用者が答えに戻るか AI がまた答えるまで）、
+// stopped は利用者が答えを待たずに頼むのをやめた。replies は AI の答え（古い順。continueIn は、続きをそこで話すと添えたこと）
+const ReplySchema = z.strictObject({ text: z.string().min(1), continueIn: z.literal("aiUi").optional() })
+const ConsultSchema = z.strictObject({
+  page: z.string().min(1),
+  note: z.string().min(1),
+  text: z.string(),
+  images: z.array(z.string()).min(1).optional(),
+  state: z.enum(["asking", "seen", "answered", "talking", "stopped"]),
+  replies: z.array(ReplySchema).min(1).optional(),
+})
+export type SheetConsult = z.output<typeof ConsultSchema>
+export type SheetReply = z.output<typeof ReplySchema>
 
 const AnswerSheetSchema = z.strictObject({
   id: z.string().min(1),
@@ -26,9 +34,8 @@ const AnswerSheetSchema = z.strictObject({
   workroom: z.string().min(1), // 問うたワークルームの id（サブミットするときに、今の名前で送る）
   state: z.enum(STATES),
   answers: z.record(z.string(), z.unknown()), // ページの id → 答え
-  // 利用者が問うた AI に問いの直しを頼んでいる（宛てた伝言かマークを付けた。fix-request.ts）。在る間は、利用者は答えられず、問うた AI だけがクエスチョンの中身を直せる。
-  // 問うた AI が直し終わったと告げるか、利用者が頼むのをやめる（answer-sheet-fixed）か、AI が読む前に頼みが全部消えると無くす
-  fixRequest: FixRequestSchema.optional(),
+  // 利用者が問うた AI にした相談（古い順。consult.ts）。答えを待つ相談かコンソールで話している相談がある間は、利用者は答えられず、問うた AI だけがクエスチョンの中身を直せる（consultStage）
+  consults: z.array(ConsultSchema).min(1).optional(),
   openedAt: z.string(),
   settledAt: z.string().optional(),
 })
@@ -43,13 +50,34 @@ export function answerAssets(catalog: CoreCatalog, pageType: string, answer: unk
 // シート sheet が、利用者の答えを待っているか（答えている途中か）
 export const sheetAwaits = (sheet: Pick<AnswerSheet, "state">): boolean => sheet.state === "answering"
 
-// シート sheet に、利用者が答えを書け、サブミットできるか（答えている途中で、問うた AI に直しを頼んでいない）
-export const sheetTakesAnswers = (sheet: Pick<AnswerSheet, "state" | "fixRequest">): boolean =>
-  sheetAwaits(sheet) && sheet.fixRequest === undefined
+// 相談の段に無いこと（答えを待つ相談も、AI の UI で話している相談も無い）
+export const NO_CONSULT = "none"
+// シートの相談の段: AI がまだ読んでいない相談がある（asked）、読んで答えを待つ相談がある（seen）、答えたが AI の UI で話している（talking）、どれも無い（NO_CONSULT）
+export type ConsultStage = "asked" | "seen" | "talking" | typeof NO_CONSULT
+export function consultStage(sheet: Pick<AnswerSheet, "consults">): ConsultStage {
+  const states = (sheet.consults ?? []).map(c => c.state)
+  if (states.includes("asking")) return "asked"
+  if (states.includes("seen")) return "seen"
+  if (states.includes("talking")) return "talking"
+  return NO_CONSULT
+}
 
-// 利用者が直しを頼んでいるシートの行に足す文
-const FIX_ASKED =
-  " (the user asks you to fix it: read the notes and marks to you on its pages (mark them read), fix it and then call answer-sheet-fixed, also when you only answered)"
+// シート sheet に、利用者が答えを書け、サブミットできるか（答えている途中で、問うた AI への相談の段に無い）
+export const sheetTakesAnswers = (sheet: Pick<AnswerSheet, "state" | "consults">): boolean =>
+  sheetAwaits(sheet) && consultStage(sheet) === NO_CONSULT
+
+// 利用者が相談しているシートの行に足す文（相談の段ごと）
+const CONSULT_TEXT: Record<Exclude<ConsultStage, typeof NO_CONSULT>, string> = {
+  asked:
+    " (the user asks you about it with notes or marks to you on its pages: read them and answer with answer-sheet-consult-answer)",
+  seen: " (you read the user's notes or marks on its pages: answer them with answer-sheet-consult-answer)",
+  talking: " (you said you would go on talking with the user in your UI about it)",
+}
+
+const stageText = (sheet: AnswerSheet): string => {
+  const stage = consultStage(sheet)
+  return stage === NO_CONSULT ? "" : CONSULT_TEXT[stage]
+}
 
 // 参加した AI に添える、ワークルーム workroom が開いて答えを待つシートの文（読み口 read から。無ければ undefined）
 function awaitingSheetsText(workroom: string, read: RecordReader): string | undefined {
@@ -57,7 +85,7 @@ function awaitingSheetsText(workroom: string, read: RecordReader): string | unde
     const sheet = AnswerSheetSchema.safeParse(r).data
     return sheet && sheetAwaits(sheet)
       ? [
-          `- sheet ${idInText(sheet.id)}: question binder ${idInText(sheet.binder)} in book ${idInText(sheet.book)}${sheet.fixRequest ? FIX_ASKED : ""}`,
+          `- sheet ${idInText(sheet.id)}: question binder ${idInText(sheet.binder)} in book ${idInText(sheet.book)}${stageText(sheet)}`,
         ]
       : []
   })
@@ -84,10 +112,13 @@ export const ANSWER_SHEET = kit.defineSubject({
   shownToVisitors: true,
   // クエスチョン（バインダ）が完全に消えたら、そのシートも core が同じ書き込みで消す
   boundEntry: "binder",
-  // 答えが指すアセット（答えている途中に添えた画像も、起動したときの掃除で消さない）
+  // 答えと相談の写しが指すアセット（答えている途中に添えた画像・伝言が消えた後も並べる相談の画像も、起動したときの掃除で消さない）
   assetsOf: (record, catalog) => {
     const sheet = AnswerSheetSchema.parse(record)
-    return Object.values(sheet.answers).flatMap(a => answerAssets(catalog, sheet.pageType, a))
+    return [
+      ...Object.values(sheet.answers).flatMap(a => answerAssets(catalog, sheet.pageType, a)),
+      ...(sheet.consults ?? []).flatMap(c => c.images ?? []),
+    ]
   },
   // 参加した AI に、そのワークルームが開いて答えを待つシートを添える（出直した AI が、取り消された問いや答えを待つ問いを見分けるのに）
   aiJoinedWorkroomReads: [kit.name("answer-sheet")],

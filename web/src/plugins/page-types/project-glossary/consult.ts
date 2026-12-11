@@ -1,7 +1,17 @@
 // 用語提案の相談: 利用者が、確認待ちの語に、提案したワークルーム宛ての伝言かマークを付けたら、同じ書き込みでその語に相談を足す（送ったアノテーションを見るフォローステップ）。
-// 答えを待つ間は、提案のどの語も決められない（proposal-actions.ts）。提案した AI が term-answer で答える（要れば語を差し替える）か、利用者が term-consult-stop でやめると、決められる形に戻る
+// 答えを待つ間は、提案のどの語も決められない（proposal-actions.ts）。提案した AI が term-answer で答える（要れば語を差し替える）か、利用者が term-consult-stop でやめると、決められる形に戻る。
+// 相談の伝言・マークが、AI が読む前に利用者の手で消えたら（送り先を変えたのも）、その相談を外す（待たなくなったアノテーションを見るフォローステップ）
 import { z } from "zod"
-import { idRef, isUser, type SentFollowStepDef, workroomOfActor } from "../../../plugin-api"
+import {
+  type Annotation,
+  type AwaitingEndedFollowStepDef,
+  type CoreCatalog,
+  idRef,
+  isAI,
+  isUser,
+  type SentFollowStepDef,
+  workroomOfActor,
+} from "../../../plugin-api"
 import { glossaryIn } from "./glossary"
 import { kit } from "./kit"
 import {
@@ -55,13 +65,47 @@ export const FOLLOW_CONSULT: SentFollowStepDef = {
   },
 }
 
+// アノテーション a が、まだワークルーム workroom に送られているか（読まれて待たなくなった物。送り先を変えた物なら false）
+function stillTo(catalog: CoreCatalog, a: Annotation, workroom: string): boolean {
+  const def = catalog.annotations.get(a.annotation)
+  const props = def?.props.safeParse(a.props)
+  return def?.recipient !== undefined && props?.success === true && def.recipient(props.data) === workroom
+}
+
+export const FOLLOW_CONSULT_GONE: AwaitingEndedFollowStepDef = {
+  watches: { awaitingEnded: true },
+  writes: [TERM_PROPOSAL.id],
+  reads: change =>
+    "record" in change.on && change.on.subject === TERM_PROPOSAL.id
+      ? [{ subject: TERM_PROPOSAL.id, id: change.on.record }]
+      : [],
+  follow: (change, ctx) => {
+    if (!("record" in change.on) || change.on.subject !== TERM_PROPOSAL.id) return {}
+    if (change.after !== "removed" && stillTo(ctx.catalog, change.after, change.workroom)) return {}
+    // 提案した AI が消したなら、相談は残す（答えるまで決められない）
+    if (isAI(change.by) && workroomOfActor(change.by) === change.workroom) return {}
+    const proposal = proposalIn(ctx.record(TERM_PROPOSAL.id, change.on.record))
+    if (!proposal) return {}
+    const note = change.before.id
+    const gone = (c: Consult) => c.note === note && c.state === "asking"
+    if (!proposal.items.some(i => i.consults?.some(gone))) return {}
+    const items = proposal.items.map(i => {
+      if (!i.consults?.some(gone)) return i
+      const { consults: _old, ...rest } = i
+      const left = i.consults.filter(c => !gone(c))
+      return left.length > 0 ? { ...rest, consults: left } : rest
+    })
+    return { records: [{ subject: TERM_PROPOSAL.id, id: proposal.id, record: { ...proposal, items } }] }
+  },
+}
+
 // 確認待ちの語 item が触る語を、出す時の形で答える（差し替えた後の重なりを確かめる）
 const touchedBy = (item: ProposalItem): string[] => touched(item as Proposed)
 
 export const TERM_ANSWER = kit.defineAction({
   id: "term-answer",
   title: "answer about proposed terms",
-  aiDescription: `Answer the user, who asked about items of a term proposal of your workroom with a note or a mark (a mark has no text: look at the item again, and say why it is so or give another). answers: for each item asked about, item (its id), note (the id of the last note or mark on it), text (your answer, short, shown to the user under the item) and, to change the proposed item, replace (a whole item as ${kit.name("term-propose")} takes; its change may be another). When the term is better left out, say why in text: the user decides, and you cannot withdraw it. The user can decide the proposal when no item waits for your answer. Read the note with note-read too. Returns, for each replaced item, the words like it (hits).`,
+  aiDescription: `Answer the user, who asked about items of a term proposal of your workroom with a note or a mark (a mark has no text: look at the item again, and say why it is so or give another). answers: for each item asked about, item (its id), note (the id of the last note or mark on it), text (your answer, short, shown to the user under the item), continueIn aiUi when one answer cannot settle it (say so in text: the user's screen asks the user to come and talk with you in your AI program's own UI) and, to change the proposed item, replace (a whole item as ${kit.name("term-propose")} takes; its change may be another). When the term is better left out, say why in text: the user decides, and you cannot withdraw it. The user can decide the proposal when no item waits for your answer. Read the note with note-read too. Returns, for each replaced item, the words like it (hits).`,
   target: "library",
   history: false,
   permissionScope: () => ({ books: [], creates: [] }),
@@ -75,6 +119,7 @@ export const TERM_ANSWER = kit.defineAction({
           item: ITEM,
           note: z.string().min(1),
           text: z.string().trim().min(1),
+          continueIn: z.literal("aiUi").optional(),
           replace: PROPOSED.optional(),
         }),
       )
@@ -89,7 +134,7 @@ export const TERM_ANSWER = kit.defineAction({
     if (!glossary) return { declined: "the project does not use a project glossary" }
     let items: readonly ProposalItem[] = proposal.items
     const replaced = new Set<string>()
-    for (const { item: id, note, text, replace } of args.answers) {
+    for (const { item: id, note, text, continueIn, replace } of args.answers) {
       const item = waitingItemIn({ ...proposal, items: [...items] }, id)
       const asking = item && askingOf(item)
       if (!item || !asking)
@@ -102,7 +147,13 @@ export const TERM_ANSWER = kit.defineAction({
         }
       const consults = (item.consults ?? []).map(
         (c): Consult =>
-          c.state === "asking" ? { ...c, state: "answered", ...(c === asking ? { answer: text } : {}) } : c,
+          c.state === "asking"
+            ? {
+                ...c,
+                state: "answered",
+                ...(c === asking ? { answer: text, ...(continueIn ? { continueIn } : {}) } : {}),
+              }
+            : c,
       )
       const next = replace ? itemOf(replace, id, glossary) : item
       if ("declined" in next) return next

@@ -24,13 +24,16 @@ import {
 import {
   ANSWER_SHEET,
   type AnswerSheet,
+  consultStage,
   latestSheet,
   NO_ANSWER_SHEET,
+  NO_CONSULT,
   type Scrap,
   sheetTakesAnswers,
 } from "../../../base"
 import {
   ActionButton,
+  ConsultThread,
   EmojiText,
   ImageTextArea,
   OneLineText,
@@ -59,7 +62,7 @@ import {
 import { answered, pickAgain } from "./answered"
 import { CalloutsView } from "./CalloutsView"
 import { FittedScrap } from "./FittedScrap"
-import { QuestionAsker } from "./QuestionAsker"
+import { AskerFace, QuestionAsker } from "./QuestionAsker"
 import { QuestionText } from "./QuestionText"
 import styles from "./QuestionView.module.css"
 import { Snippets } from "./Snippets"
@@ -68,7 +71,7 @@ import { Snippets } from "./Snippets"
 const PAGE_OPEN = "@matomezu/base:page-open"
 const ANSWER = "@matomezu/base:answer-sheet-answer"
 const SETTLE = "@matomezu/base:answer-sheet-settle"
-const FIXED = "@matomezu/base:answer-sheet-fixed"
+const CONSULT_STOP = "@matomezu/base:answer-sheet-consult-stop"
 
 // クエスチョン（バインダ）の id と、その中のページ（並びの順）
 interface BinderEntry {
@@ -246,8 +249,8 @@ function Asked({
     { book, page: page.id },
     answering === NO_ANSWER_SHEET ? undefined : { record: answering.id },
   ).ok
-  // 問うた AI に直しを頼んでいる間は答えられないが、問いを見て回る・答えずに閉じるはできる
-  const asking = sheet !== NO_ANSWER_SHEET && sheet.fixRequest !== undefined
+  // 問うた AI に相談している間は答えられないが、問いを見て回る・答えずに閉じるはできる
+  const asking = sheet !== NO_ANSWER_SHEET && consultStage(sheet) !== NO_CONSULT
   const open = allowed && answering !== NO_ANSWER_SHEET && sheetTakesAnswers(answering) ? answering : NO_ANSWER_SHEET
   const choices = choicesOf(page)
   // 問うた AI が選択肢を直して、選んでいた物が無くなれば外して書く（選び直すよう出す）
@@ -301,7 +304,8 @@ function Asked({
         <h2 className={styles.title}>
           <EmojiText text={page.title} />
         </h2>
-        {asking && <FixAsked sheet={sheet} />}
+        {asking && <ConsultingBand sheet={sheet} />}
+        {sheet !== NO_ANSWER_SHEET && <PageConsults sheet={sheet} page={page.id} />}
         <QuestionText className={styles.text} text={questionOf(page)} of={page.id} field="question" />
         {detail !== undefined && <Detail book={book} page={detail} />}
         <TourButton page={page} />
@@ -396,7 +400,7 @@ function Review({
   const actions = useActions()
   const openPage = useCommand(PAGE_OPEN)
   const submit = useSubmitAnswers()
-  // 問うた AI に直しを頼んでいる間と、選び直す問いがある間は、サブミットできない（答えずに閉じるはできる）
+  // 問うた AI に相談している間と、選び直す問いがある間は、サブミットできない（答えずに閉じるはできる）
   const again = binder.pages.some(p => pickAgain(p, sheet.answers[p.id]))
   const canSubmit =
     useAllowedOn(SETTLE, { sheet: sheet.id, book, outcome: "submitted" }).ok && sheetTakesAnswers(sheet) && !again
@@ -404,7 +408,7 @@ function Review({
   return (
     <>
       <div className={styles.main}>
-        {sheet.fixRequest && <FixAsked sheet={sheet} />}
+        {consultStage(sheet) !== NO_CONSULT && <ConsultingBand sheet={sheet} />}
         <h2 className={styles.title}>{t("Check your answers")}</h2>
         <p className={styles.hint}>{t("Press a row to go back to its question")}</p>
         <ul className={styles.review}>
@@ -475,27 +479,47 @@ function Review({
   )
 }
 
-// 問うた AI に直しを頼んでいる間の帯: 直し終わるまで答えられないこと（AI が頼みを読む前と読んだ後で文を変える）と、頼むのをやめるボタン（押すと、すぐ答えられる形に戻る）
-function FixAsked({ sheet }: { sheet: AnswerSheet }) {
+// 問うた AI に相談している間の帯: 答えられないことを段ごとの文で出し（AI が読む前・読んだ後・コンソールで話している）、利用者が外すボタンを添える
+// （答えを待つ間は「頼むのをやめる」、コンソールで話している間は「答えに戻る」。押すと、すぐ答えられる形に戻る）
+const STAGE_TEXT = {
+  asked: "🐦 You asked the AI. You can answer when it answers",
+  seen: "🐦 The AI read it. You can answer when it answers",
+  talking: "🐦 You are talking with the AI in the console. You can answer when you are done",
+} as const
+
+function ConsultingBand({ sheet }: { sheet: AnswerSheet }) {
   const t = useMessages(kit)
   const actions = useActions()
-  const canStop = useAllowedOn(FIXED, {}, { record: sheet.id }).ok
+  const canStop = useAllowedOn(CONSULT_STOP, {}, { record: sheet.id }).ok
+  const stage = consultStage(sheet)
+  if (stage === NO_CONSULT) return null
   return (
-    <p className={styles.fixAsked} role="status">
-      <span className={styles.fixAskedText}>
-        {sheet.fixRequest?.stage === "seen"
-          ? t("🐦 The AI read it. You can answer when it is fixed")
-          : t("🐦 You asked the AI to fix this. You can answer when it is fixed")}
-      </span>
+    <p className={styles.consulting} role="status">
+      <span className={styles.consultingText}>{t(STAGE_TEXT[stage])}</span>
       <button
         type="button"
-        className={styles.fixAskedStop}
+        className={styles.consultingStop}
         disabled={!canStop}
-        onClick={() => actions.perform(FIXED, {}, { record: sheet.id })}
+        onClick={() => actions.perform(CONSULT_STOP, {}, { record: sheet.id })}
       >
-        {t("Stop asking")}
+        {t(stage === "talking" ? "Back to answering" : "Stop asking")}
       </button>
     </p>
+  )
+}
+
+// クエスチョンのページ page への相談と、問うた AI の答えの並び（利用者がやめた相談も残す）
+function PageConsults({ sheet, page }: { sheet: AnswerSheet; page: string }) {
+  const t = useMessages(kit)
+  const consults = (sheet.consults ?? [])
+    .filter(c => c.page === page)
+    .map(c => ({ text: c.text, ...(c.images ? { images: c.images } : {}), replies: c.replies ?? [] }))
+  return (
+    <ConsultThread
+      consults={consults}
+      face={<AskerFace workroom={sheet.workroom} />}
+      pointed={t("(Pointed at this question)")}
+    />
   )
 }
 

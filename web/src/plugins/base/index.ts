@@ -6,13 +6,15 @@ import {
   ANSWER_RECEIPT,
   ANSWER_SHEET,
   ANSWER_SHEET_ANSWER,
-  ANSWER_SHEET_FIXED,
+  ANSWER_SHEET_CONSULT_ANSWER,
+  ANSWER_SHEET_CONSULT_STOP,
   ANSWER_SHEET_OPEN,
   ANSWER_SHEET_SETTLE,
   ANSWER_SHEET_WITHDRAW,
   ANSWERING_BINDER,
-  FOLLOW_FIX_REQUEST,
-  FOLLOW_FIX_SEEN,
+  CONSULT_MARK,
+  FOLLOW_CONSULT_ASK,
+  FOLLOW_CONSULT_SEEN,
   INBOX_QUESTION,
   QUESTION_BY_AI,
   QUESTION_MAIL,
@@ -452,12 +454,17 @@ export {
   type AskedState,
   askedPages,
   askedStateOf,
+  type ConsultStage,
+  consultStage,
   isAnswerReceipt,
   latestSheet,
   NO_ANSWER,
   NO_ANSWER_SHEET,
   NO_ASKED_PAGES,
+  NO_CONSULT,
+  type SheetConsult,
   type SheetOrReceipt,
+  type SheetReply,
   sheetTakesAnswers,
 } from "./answer-sheet"
 export { type ArtProps, defineArt, type Picture, type PictureElement, type PicturePart } from "./art"
@@ -941,7 +948,8 @@ export const BASE = defineBuiltin(
       ANSWER_SHEET_ANSWER,
       ANSWER_SHEET_SETTLE,
       ANSWER_SHEET_WITHDRAW,
-      ANSWER_SHEET_FIXED,
+      ANSWER_SHEET_CONSULT_ANSWER,
+      ANSWER_SHEET_CONSULT_STOP,
       CLOSE_REQUEST_OPEN,
       CLOSE_REQUEST_WITHDRAW,
       SCREEN_RECORD_ADD,
@@ -1013,6 +1021,7 @@ export const BASE = defineBuiltin(
       HOLDS_PAGE_TYPE,
       ANSWERING_BINDER,
       QUESTION_BY_AI,
+      CONSULT_MARK,
       AI_WRITTEN,
       RECIPIENT_PRESENT,
       PAGE_STAYS,
@@ -1032,8 +1041,8 @@ export const BASE = defineBuiltin(
       FOLLOW_WORK_CHANGED,
       FOLLOW_CLOSE_REQUEST_SETTLED,
       FOLLOW_MAILBOX_LIMIT,
-      FOLLOW_FIX_REQUEST,
-      FOLLOW_FIX_SEEN,
+      FOLLOW_CONSULT_ASK,
+      FOLLOW_CONSULT_SEEN,
     ],
     mails: [MAIL_LETTER, MAIL_PROPOSAL, QUESTION_MAIL, CLOSE_REQUEST_MAIL, WAIT_NUDGE_MAIL],
     subjects: [
@@ -1395,7 +1404,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:answer-sheet-answer": typeof ANSWER_SHEET_ANSWER
     "@matomezu/base:answer-sheet-settle": typeof ANSWER_SHEET_SETTLE
     "@matomezu/base:answer-sheet-withdraw": typeof ANSWER_SHEET_WITHDRAW
-    "@matomezu/base:answer-sheet-fixed": typeof ANSWER_SHEET_FIXED
+    "@matomezu/base:answer-sheet-consult-answer": typeof ANSWER_SHEET_CONSULT_ANSWER
+    "@matomezu/base:answer-sheet-consult-stop": typeof ANSWER_SHEET_CONSULT_STOP
     "@matomezu/base:close-request-open": typeof CLOSE_REQUEST_OPEN
     "@matomezu/base:close-request-withdraw": typeof CLOSE_REQUEST_WITHDRAW
     "@matomezu/base:screen-record-add": typeof SCREEN_RECORD_ADD
@@ -1430,6 +1440,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:worker-page-title": typeof WORKER_PAGE_TITLE
     "@matomezu/base:answering-binder": typeof ANSWERING_BINDER
     "@matomezu/base:question-by-ai": typeof QUESTION_BY_AI
+    "@matomezu/base:consult-mark": typeof CONSULT_MARK
     "@matomezu/base:ai-written": typeof AI_WRITTEN
     "@matomezu/base:recipient-present": typeof RECIPIENT_PRESENT
     "@matomezu/base:holds-nothing": typeof HOLDS_NOTHING
