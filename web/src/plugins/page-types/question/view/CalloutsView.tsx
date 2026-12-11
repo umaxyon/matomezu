@@ -1,5 +1,5 @@
 // クエスチョンのコールアウト: 見せるだけの文を 1 つずつ枠に入れ、題と文を並べる（写させないので［コピー］は無い）。
-// 種類ごとに帯・題・印の色を替え、地はその色を薄めて塗る。色なし plain は印を出さない。文はマークダウンで描く。id を持つコールアウトには、鳥の道具で伝言やマークを付けられる
+// 種類ごとに帯・題・印の色を替え、地はその色を薄めて塗る。色なし plain は印を出さない。文はマークダウンで描く。id を持つコールアウトには、鳥ツールで伝言やマークを付けられる
 import { EmojiText, useAnchorRef } from "../../../base/ui"
 import type { CalloutKind, QuestionCallouts } from "../fields"
 import styles from "./Callouts.module.css"
