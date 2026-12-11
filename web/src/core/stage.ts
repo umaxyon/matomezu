@@ -117,7 +117,7 @@ export const shownPageId = (opened: Opened | typeof NOTHING_OPENED): string => {
 export const shownType = (opened: Opened | typeof NOTHING_OPENED): PageTypeId | typeof NO_PAGE_TYPE =>
   opened !== NOTHING_OPENED && (opened.kind === "page" || opened.kind === "binder") ? opened.type : NO_PAGE_TYPE
 
-// 中身をずらした量（ずらしていなければ 0）
+// ずらした量か初めの位置（無ければ原点）
 export const pointOrOrigin = (p: Point | typeof NO_SHIFT | typeof NO_ORIGIN): Point => (p === NO_SHIFT ? ORIGIN : p)
 
 // ステージの見え方: 開いたページを編集するか、印刷プレビュー（開いたブックの全ページの印刷区画を並べて、見るだけ）か。
