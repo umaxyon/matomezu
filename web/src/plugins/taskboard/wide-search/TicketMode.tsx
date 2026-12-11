@@ -34,6 +34,7 @@ import { TICKET_FILTER } from "."
 import { FilterBanner } from "./FilterBanner"
 import { FilterChip } from "./FilterChip"
 import {
+  boardsToShow,
   filterTickets,
   isFiltering,
   isInitialChoice,
@@ -130,8 +131,9 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
   const active = isFiltering(filter)
   // 件数はボードに出るカードの数: 絞りが効いていれば開いているプロジェクト全部（合うチケットのボードは下で足す）、効いていなければ出しているボードのチケット
   const countable = ticketsOfProjects(tickets, isFiltering(f) ? projects : shown)
-  const matched = active ? filterTickets(countable, f, stories, allProjects) : []
-  const count = filterTickets(countable, f, stories, allProjects).length
+  const fitting = filterTickets(countable, f, stories, allProjects)
+  const matched = active ? fitting : []
+  const count = fitting.length
   // 絞りが有効になったら、コントロールセンターのコンテンツエリアをプロジェクトの表示（タスクボード）にする（書庫の表示なら引っ込む）。
   // コントロールセンターのコードは読まず、画面の場所に入れる宣言 content-area の id と値で土台に頼む。同じ値なら何も起きない。開き直しただけでは頼まない。
   // ストーリーの地図を見せているタスクボードは、絞ったチケットが見えるよう、プロジェクトボードにする（ストーリーのボードは、下の絞りの条件が変わったときに見る）
@@ -159,9 +161,7 @@ export function TicketMode({ term, setTerm }: WideSearchModeProps) {
     prevCondition.current = condition
   }, [condition])
   // 絞りに合うチケットのプロジェクトと、選びで指したプロジェクトは、出すタスクボードに足す（利用者の設定。絞りを外しても戻さない）
-  const missing = [...new Set([...f.projects, ...matched.map(tk => tk.project)])].filter(
-    id => projects.some(p => p.id === id) && !shownIds.includes(id),
-  )
+  const missing = boardsToShow(f, matched, projects, shownIds)
   // biome-ignore lint/correctness/useExhaustiveDependencies: 足りない物が変わったときだけ書く
   useEffect(() => {
     if (active && missing.length > 0 && settings.canChange) settings.setShown([...shownIds, ...missing])

@@ -126,3 +126,14 @@ export const ticketHits = (
   tickets: readonly Ticket[],
   projects: readonly Pick<Project, "id" | "prefix">[],
 ): string[] => [...new Set([...found, ...numberedTicketIds(terms, tickets, projects)])]
+
+// 絞り f で選んだプロジェクトと、絞りに合うチケット matched のプロジェクトのうち、開いているプロジェクト projects に在って、出しているボード shown に無い物（重ならない）
+export const boardsToShow = (
+  f: Pick<TicketFilter, "projects">,
+  matched: readonly { project: string }[],
+  projects: readonly { id: string }[],
+  shown: readonly string[],
+): string[] =>
+  [...new Set([...f.projects, ...matched.map(tk => tk.project)])].filter(
+    id => projects.some(p => p.id === id) && !shown.includes(id),
+  )

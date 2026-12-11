@@ -18,6 +18,7 @@ import {
   PROJECT_NAME_MAX,
   type Project,
   prefixKey,
+  prefixOverlaps,
   STORY_PREFIX,
   STORY_PREFIX_DEFAULT,
   TAG,
@@ -35,21 +36,17 @@ const readsPrefix = (prefix: string) =>
     { subject: PROJECT.id, where: [{ key: "prefix", eq: prefixKey(prefix) }], keysOnly: true },
     { subject: PROJECT.id, where: [{ key: "storyPrefix", eq: prefixKey(prefix) }], keysOnly: true },
   ] as const
-// 読んだ中に、id が except でないプロジェクトで、索引キー keys のどれかが prefix と同じ物があるか
-const taken = (ctx: Records, prefix: string, keys: readonly ("prefix" | "storyPrefix")[], except?: string) =>
-  Object.entries(ctx.keys?.[PROJECT.id] ?? {}).some(
-    ([id, k]) => id !== except && keys.some(key => k[key] === prefixKey(prefix)),
-  )
 // チケットプレフィクス prefix とストーリープレフィクス story が、自分どうしかほかのプロジェクトと重なるときの断り（重ならなければ undefined）。
-// チケットプレフィクスは、ほかのプロジェクトのチケットプレフィクスともストーリープレフィクスとも重ならない。ストーリープレフィクスは、チケットプレフィクスとだけ重ならない
-// （ストーリーの番号は文中で探さないので、ストーリープレフィクスどうしは重なってよい）。except は直すプロジェクト自身
+// 重なりの決まりは prefixOverlaps。ほかのプロジェクトは、読んだ索引キーの中の、id が except でない物（except は直すプロジェクト自身）
 function prefixesTaken(ctx: Records, prefix: string, story: string, except?: string): string | undefined {
-  if (prefixKey(prefix) === prefixKey(story))
-    return `the story prefix ${story} is the same as the ticket prefix: give another letter`
-  if (taken(ctx, prefix, ["prefix", "storyPrefix"], except))
+  const others = Object.entries(ctx.keys?.[PROJECT.id] ?? {})
+    .filter(([id]) => id !== except)
+    .map(([, k]) => ({ prefix: String(k.prefix ?? ""), storyPrefix: String(k.storyPrefix ?? "") }))
+  const overlaps = prefixOverlaps(prefix, story, others)
+  if (overlaps.storyIsTicket) return `the story prefix ${story} is the same as the ticket prefix: give another letter`
+  if (overlaps.ticketTaken)
     return `a project has the prefix ${prefix} already (as its ticket prefix or story prefix): give another prefix`
-  if (taken(ctx, story, ["prefix"], except))
-    return `a project has the ticket prefix ${story}: give another story prefix`
+  if (overlaps.storyTaken) return `a project has the ticket prefix ${story}: give another story prefix`
   return undefined
 }
 

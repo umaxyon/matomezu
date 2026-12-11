@@ -71,7 +71,9 @@ function Unknown({ row }: { row: WorkroomRow }) {
     <div className={styles.body}>
       <div className={styles.info}>
         <div className={styles.head}>
-          <span className={styles.name}>{row.room.name}</span>
+          <span className={styles.name}>
+            <EmojiText text={row.room.name} />
+          </span>
           {row.admin ? (
             <span className={styles.crownMark} role="img" aria-label={t("Administrator")}>
               <CrownIcon />
