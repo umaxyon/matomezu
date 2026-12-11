@@ -52,7 +52,7 @@ declare module "../../../core/catalog" {
 
 // タイプの設定のダイアログの 1 行: label は行の名前（タイプのプラグインのメッセージ）、settings は並べる項目の id（書いた順）。
 // 2 つ目からの項目は小さな名前を添える（label を書けばそれ、書かなければ項目の名前）
-export interface TypeSettingLine {
+interface TypeSettingLine {
   label: string
   settings: readonly (string | { id: string; label: string })[]
 }
@@ -115,7 +115,7 @@ export const PRINT_SETTING_CHECK: CatalogCheckDef = catalog =>
 // ページの設定の項目を並べるダイアログ: basic は基本設定のダイアログ（base が定義した項目と、印刷の項目）、type はタイプの設定のダイアログ（タイプやアイテムのプラグインが定義した項目）
 export type PageSettingPlace = "basic" | "type"
 
-export const pageSettingPlace = (def: SettingDef): PageSettingPlace =>
+const pageSettingPlace = (def: SettingDef): PageSettingPlace =>
   def.print || def.id.startsWith(`${BASE_ID}:`) ? "basic" : "type"
 
 // タイプ type が選んだページの設定の定義のうち、ダイアログ place に並べる物（選んだ順）

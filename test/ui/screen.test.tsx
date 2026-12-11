@@ -135,13 +135,13 @@ test("＋でページ作成ダイアログが開き（紙は A 判とレター�
   fireEvent.click(screen.getByRole("button", { name: "ページを足す" }))
   fireEvent.click(screen.getByRole("menuitem", { name: "図面" }))
   const dialog = screen.getByRole("dialog", { name: /^新しい/ })
-  const name = within(dialog).getByLabelText("ページの名前") as HTMLInputElement
+  const name = within(dialog).getByLabelText("名前", { exact: true }) as HTMLInputElement
   expect(name.value).toBe("ページ 2")
   expect((within(dialog).getByLabelText("紙のサイズ") as HTMLSelectElement).value).toBe("@matomezu/base:a4")
   expect(
     Array.from((within(dialog).getByLabelText("紙のサイズ") as HTMLSelectElement).options).map(o => o.textContent),
   ).toEqual(["A5", "A4", "A3", "レター", "タブロイド", "スライド用(16:9)"])
-  expect((within(dialog).getByLabelText("向き") as HTMLSelectElement).value).toBe("landscape")
+  expect((within(dialog).getByRole("radio", { name: "横" }) as HTMLInputElement).checked).toBe(true)
   fireEvent.change(name, { target: { value: "  " } })
   expect((within(dialog).getByRole("button", { name: "作成" }) as HTMLButtonElement).disabled).toBe(true)
   fireEvent.change(name, { target: { value: "裏表紙" } })
@@ -251,7 +251,7 @@ test("新しいブックのダイアログでブックを作ると、そのス�
   expect((screen.getByRole("menuitem", { name: "データセット" }) as HTMLButtonElement).disabled).toBe(true)
   fireEvent.click(screen.getByRole("menuitem", { name: "図面" }))
   const page = screen.getByRole("dialog", { name: /^新しい/ })
-  expect((within(page).getByLabelText("ページの名前") as HTMLInputElement).value).toBe("ページ 1")
+  expect((within(page).getByLabelText("名前", { exact: true }) as HTMLInputElement).value).toBe("ページ 1")
   fireEvent.click(within(page).getByRole("button", { name: "作成" }))
   expect(screen.getAllByRole("tab").map(t => t.textContent)).toEqual(["ページ 1"])
   expect(screen.getByRole("img", { name: "紙" })).toBeTruthy()
@@ -469,6 +469,22 @@ test("基本設定のダイアログのページのタブの「ページを削�
   fireEvent.click(within(open()).getByRole("button", { name: "削除" }))
   expect(screen.queryByRole("dialog")).toBeNull()
   expect(pages()).toBe(before - 1)
+})
+
+test.each([
+  testPage("@matomezu/workroom-note:workroom-note", "workroom", { which: "workroom" }),
+  testPage("@matomezu/workroom-note:workroom-note", "operations", { which: "operations" }),
+  testPage("@matomezu/release-notes:release-notes", "release"),
+  testPage("@matomezu/project-glossary:project-glossary", "glossary"),
+])("ブックに残るページ $id の右クリックと基本設定のダイアログに削除を出さない", page => {
+  renderScreen({ books: [testBook("b1", "ブック", [drawingPage("drawing", { title: "図" }), page])] })
+  fireEvent.contextMenu(screen.getByRole("tab", { name: page.title }))
+  const menu = screen.getByRole("menu")
+  expect(within(menu).queryByRole("menuitem", { name: "削除…" })).toBeNull()
+  fireEvent.click(within(menu).getByRole("menuitem", { name: "基本設定…" }))
+  const dialog = screen.getByRole("dialog", { name: "基本設定" })
+  expect(within(dialog).getByLabelText("名前", { exact: true })).toHaveProperty("value", page.title)
+  expect(within(dialog).queryByRole("button", { name: "ページを削除" })).toBeNull()
 })
 
 test("認可ステップがページの削除を止めていれば、基本設定のダイアログのページのタブの「ページを削除」は押せない", () => {

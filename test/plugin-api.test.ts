@@ -13,7 +13,8 @@ import type { ItemDef } from "../web/src/core/def/item"
 import type { PageTypeDef } from "../web/src/core/def/page-type"
 import type { PluginStateDef } from "../web/src/core/def/plugin-state"
 import type { ThemeDef } from "../web/src/core/def/theme"
-import type { ArgsOf, Refused } from "../web/src/core/perform"
+import type { ArgsOf } from "../web/src/core/perform"
+import type { Refused } from "../web/src/core/perform-refusals"
 import type { ItemPage, PlacedItem } from "../web/src/core/placed"
 import type { BinderEntry, Book, LineupEntry, StageLineup } from "../web/src/core/schema/book"
 import type { Opened, Placing, StageMode } from "../web/src/core/stage"
@@ -62,6 +63,7 @@ test("matomezu が出す名前", () => {
     "AlignSchema",
     "AnchorsArg",
     "BACKGROUND_PRINT",
+    "BINDER_BACKGROUND_LAID",
     "BLOCK_RULE",
     "BODY_MAX",
     "BlockLinesSchema",
@@ -120,6 +122,7 @@ test("matomezu が出す名前", () => {
     "NO_CLIPBOARD",
     "NO_CLIP_DATA",
     "NO_CLIP_EVENT",
+    "NO_CONSULT",
     "NO_CONTEXT_USE",
     "NO_CONTROL_CENTER",
     "NO_DENIED_BY",
@@ -227,6 +230,7 @@ test("matomezu が出す名前", () => {
     "backyardBookIn",
     "backyardEntryIn",
     "backyardPageMetasIn",
+    "binderBackgroundLaidOf",
     "binderOf",
     "bindersOf",
     "blockColumn",
@@ -260,6 +264,7 @@ test("matomezu が出す名前", () => {
     "commitChildren",
     "connectorSchema",
     "connectorsOf",
+    "consultStage",
     "contentIdMaker",
     "contextGauge",
     "createBookIn",
@@ -296,6 +301,7 @@ test("matomezu が出す名前", () => {
     "growKindOf",
     "growOf",
     "grownArea",
+    "hasEditedPage",
     "hasOpenedPage",
     "headWidth",
     "idInText",
@@ -538,6 +544,7 @@ test("matomezu/ui が出す名前", () => {
     "CommitTextField",
     "CompactMarkdown",
     "Confirm",
+    "ConsultThread",
     "ControlCenterMaximizeScope",
     "CopyButton",
     "CrownIcon",
@@ -773,6 +780,7 @@ test("matomezu/ui が出す名前", () => {
     "useAvatar",
     "useBackyardBook",
     "useBackyardEntry",
+    "useBinderBackgroundPage",
     "useBodyGrips",
     "useBook",
     "useBookById",
@@ -790,6 +798,7 @@ test("matomezu/ui が出す名前", () => {
     "useCommand",
     "useCommandsShown",
     "useContentAreaShown",
+    "useContentHidden",
     "useContextGauge",
     "useContextMenu",
     "useControlCenterCovered",
@@ -1269,6 +1278,7 @@ test("コマンドが受け取る文脈（CommandContext）のフィールド（
     "contextMenuOpen",
     "controlCenter",
     "dialog",
+    "editedPage",
     "folders",
     "history",
     "libraryHistory",

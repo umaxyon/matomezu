@@ -3,7 +3,7 @@
 // タイプやアイテムのプラグインが定義した項目と、タイプが足すコンポーネント（pageSettingsPanes）は、タイプの設定のダイアログ（TypeSettingsDialog.tsx）に並べる。
 // どれも変えたらすぐ書く（名前は Enter か焦点が外れたとき）。名前が空か断られたら、打った文字を残して理由を下に出す。ほかの断りはトーストで知らせる。
 // 鍵はすぐ page-lock・page-unlock を行う（認可ステップが止めていれば押せない）。認可ステップが page-update を止めていれば（ロックなど）鍵のほかを押せない。
-// ページを削除するボタンは、ページがブックに入っているときだけ出す（ブックの外のページを捨てるのは、書庫の画面）。認可ステップが page-remove を止めていれば押せない。
+// ブックに残るページには削除ボタンを出さない。認可ステップが page-remove を止めていれば押せない。
 // 上に重ねたモーダルで確かめてから page-remove を行う（中身ごと消え、戻せないため）。消せたらダイアログを閉じる
 
 import { useState } from "react"
@@ -27,6 +27,7 @@ import { showsPageDelete } from "./opened-lineup"
 import { PagePaperFields } from "./PaperControls"
 import { PAGE_REMOVE } from "./page-remove"
 import { PAGE_UPDATE } from "./page-update"
+import { pageStays } from "./stays"
 
 // 見た目の行に並べる項目（この順）
 const LOOK_IDS: readonly string[] = [PAGE_THEME.id, PAGE_PAPER_COLOR.id]
@@ -104,7 +105,7 @@ export function PageSettingsPane({ page: id, onClose }: { page: string; onClose(
           </Line>
         )}
         <SettingLinePlace mode="line">{restControls}</SettingLinePlace>
-        {deletes && (
+        {deletes && !pageStays(catalog, page.type) && (
           <div className={rowClass}>
             <ActionButton danger disabled={!removable} onClick={() => setConfirming(true)}>
               {t("Delete page")}

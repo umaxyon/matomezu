@@ -164,7 +164,7 @@ describe("スライドがバインダを離れる（movedWithBinders）", () => 
     expect(carriedEntry(CORE_CATALOG, l, "n1a", "d")).toBe(NEW_BINDER)
   })
 
-  // 振った id が書庫の行と重ならないことは、run の文脈の newId を core が飛ばして守る（core/perform.ts の runAction）
+  // 振った id が書庫の行と重ならないことは、run の文脈の newId を core が飛ばして守る（core/perform-run.ts の runAction）
   test("入る先に同じ名前が在れば番号を付ける。作るバインダの id は newId が振った値。同じ id の並びなら同じ結果", () => {
     const l = sample()
     const named: PlainFolder = { folderRole: "folder", id: "x", title: "N1 - N1A", lineup: [] }
@@ -286,8 +286,8 @@ describe("ゴミ箱", () => {
     expect(trashedEntry(t, "b2", at)).toBe("in-trash")
     expect(trashedEntry(more, "b1", at)).toBe("in-trash")
     // フォルダごと入れると、中の物も、ゴミ箱に入った物に数える（戻すと、出た物に）
-    expect(binnedBetween(t, more).trashed.sort()).toEqual(["a", "b1", "c", "f1", "p1", "s1"])
-    expect(binnedBetween(more, t).restored.sort()).toEqual(["a", "b1", "c", "f1", "p1", "s1"])
+    expect(binnedBetween(t, more).trashed.sort()).toEqual(["a", "b1", "c", "f1", "f1-bg", "p1", "s1"])
+    expect(binnedBetween(more, t).restored.sort()).toEqual(["a", "b1", "c", "f1", "f1-bg", "p1", "s1"])
     expect(binnedBetween(t, t)).toEqual({ trashed: [], restored: [] })
   })
 

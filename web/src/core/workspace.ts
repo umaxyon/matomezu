@@ -17,31 +17,31 @@ import type { Records } from "./records"
 import type { BinderEntry, Book, BookMeta } from "./schema/book"
 import {
   askedOutermostOf,
-  closeBook,
   type Editing,
+  NO_PAGE,
+  NO_PLACING,
+  NOTHING_OPENED,
+  newStage,
+  openedEntry,
+  type Placing,
+  type Stage,
+  type StageEditing,
+  type StageMode,
+  shownPageId,
+} from "./stage"
+import { setEditing, stopPlacing, togglePlacing as togglePlacingOn } from "./stage-mode"
+import {
+  closeBook,
   followInto,
   followOutsideBinder,
   followOutsidePage,
   followReference,
   followBook as followStage,
-  NO_PAGE,
-  NO_PLACING,
-  NOTHING_OPENED,
-  newStage,
   openBinder,
   openBook,
-  openedEntry,
   openPage,
   openReference,
-  type Placing,
-  type Stage,
-  type StageEditing,
-  type StageMode,
-  setEditing,
-  shownPageId,
-  stopPlacing,
-  togglePlacing as togglePlacingOn,
-} from "./stage"
+} from "./stage-open"
 import {
   hasTool,
   NO_TOOL,
@@ -216,7 +216,7 @@ export function showBinder(
   return mapStage(ws, stage, s => openBinder(catalog, s, book, binder))
 }
 
-// ステージ stage で、開いているブック book の参照エントリ reference を開く（stage.ts の openReference）
+// ステージ stage で、開いているブック book の参照エントリ reference を開く（core/stage-open.ts の openReference）
 export function showReference(
   ws: Workspace,
   stage: string,
@@ -227,7 +227,7 @@ export function showReference(
   return mapStage(ws, stage, s => openReference(s, book, reference, chosen))
 }
 
-// ステージ stage を、変わったブック book に合わせる（stage.ts の followBook。before は変わる前のブック）。
+// ステージ stage を、変わったブック book に合わせる（core/stage-open.ts の followBook。before は変わる前のブック）。
 // 今の道具が替わった（認可ステップが今の道具を止め、組の次の使える道具になったときも）なら、その場の編集を終える。records は今のレコード
 function followIn(
   catalog: CoreCatalog,
@@ -286,7 +286,7 @@ export const NO_STAGES_LEFT = "no-stages-left"
 // 残った物には合わせる。無くなったとするのは、ブックが一覧に無い・ブックの外のページやバインダが開ける物でなくなった（core/folders-tree.ts の outsidePageIn・outsideBinderIn）とき。
 // 中身をまだ持っていないページがあるだけの物（ゴミ箱の外）は、無くなったとせず、中身が届くまでそのままにする。
 // ただし、開いているページが一覧のブックの中か、ブックの外のバインダの中へ移されたなら、閉じずに、移った先のページとして開いた形にする。
-// 参照エントリを開いているステージは、指す先が変わったことにも合わせる（stage.ts の followReference）
+// 参照エントリを開いているステージは、指す先が変わったことにも合わせる（core/stage-open.ts の followReference）
 export function followLibrary(
   catalog: CoreCatalog,
   ws: Workspace,

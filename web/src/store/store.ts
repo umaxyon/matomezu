@@ -24,39 +24,27 @@ import { heldEntriesIn } from "../core/held"
 import { changesByCause, irreversibleRowsIn, rowChangesOf } from "../core/history"
 import { detectLang, type Lang } from "../core/i18n/i18n"
 import { openablePage, openablePageMeta } from "../core/library"
-import type { Refused } from "../core/perform"
+import type { Refused } from "../core/perform-refusals"
 import { performIn } from "../core/perform-world"
 import type { ItemPage } from "../core/placed"
 import { restoreRecordAnnotationsChanges, withRecordAnnotations } from "../core/record-annotation"
 import { restoreCounters, restoreRecords, withCounters, withRecords } from "../core/records"
 import { sameData } from "../core/same"
 import { keyChangesOf, langOf, restoreSettings, type Settings } from "../core/settings"
+import { NO_PAGE, NOTHING_OPENED, openedBookMeta, openedEntry, shownPageId } from "../core/stage"
 import {
   closePrintPreview,
   endBackground,
-  NO_PAGE,
-  NOTHING_OPENED,
-  openBook,
-  openedBookMeta,
-  openedEntry,
-  openOutsideBinder,
-  openOutsidePage,
   openPrintPreview,
-  panBy,
   previewEditing,
-  resetView,
-  resize,
   select,
-  setArea,
   setEditing,
   setPreviewArea,
-  setReferenceArea,
-  setStart,
-  shownPageId,
   startBackground,
   stopPlacing,
-  zoomTo,
-} from "../core/stage"
+} from "../core/stage-mode"
+import { openBook, openOutsideBinder, openOutsidePage } from "../core/stage-open"
+import { panBy, resetView, resize, setArea, setReferenceArea, setStart, zoomTo } from "../core/stage-viewport"
 import { NO_UNFINISHED, type UnfinishedOn, unfinishedKey } from "../core/unfinished"
 import { NO_WIDE_SEARCH_HITS } from "../core/wide-search"
 import {

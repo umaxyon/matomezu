@@ -9,7 +9,7 @@ import { ORIENTATIONS } from "../../../core/def/paper"
 import { freeTitle, TITLE_TAKEN } from "../../../core/entry-titles"
 import { idInText } from "../../../core/id-in-text"
 import type { ItemPage } from "../../../core/placed"
-import type { StageLineup } from "../../../core/schema/book"
+import type { AnyPage, StageLineup } from "../../../core/schema/book"
 import { kit } from "../kit"
 import { renewedIds } from "../utils/ids"
 import { addBinder, addPage, moveEntry, putBinder, removeBinder } from "../utils/lineup"
@@ -129,15 +129,22 @@ export function duplicatedBinder<B extends StageLineup>(
   if (title !== undefined && titles.includes(title))
     return { declined: `title: another entry of the lineup has the title ${title}`, kind: TITLE_TAKEN }
   // 中の物の id は、ページごとに振り直す（ブックのどの id とも、写しどうしでも重ならない。core が run の振る id を重ねない）
-  const { id: _binder, kind: _kind, lineup: _lineup, ...rest } = source
+  const { id: _binder, kind: _kind, lineup: _lineup, background, ...rest } = source
   const made = addBinder(
     book,
-    { ...rest, title: title ?? freeTitle(source.title, titles) },
+    { ...rest, ...copiedBackground(background, newId), title: title ?? freeTitle(source.title, titles) },
     newId,
     lineupOf(book).findIndex(e => e.id === source.id) + 1,
   )
   const filled = withPagesCopied(catalog, made.book, made.binder, pagesIn(book, source.id), newId)
   return "declined" in filled ? filled : { book: filled.book, binder: made.binder, pages: filled.pages }
+}
+
+// バインダ背景のページ background の写し（ページの id と中の物の id を新しく振る。写しのバインダが持つ。無ければ持たせない）
+export const copiedBackground = (background: AnyPage | undefined, newId: () => string): { background?: AnyPage } => {
+  if (!background) return {}
+  const { id: _id, ...content } = background
+  return { background: { ...renewedIds(background as ItemPage, content, newId), id: newId() } as AnyPage }
 }
 
 // ブック book のバインダ binder（写しの入れ先）に、ページ pages を順に写したブックと、写しの id（ロックは写さない）。

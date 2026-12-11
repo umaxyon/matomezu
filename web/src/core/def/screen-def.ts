@@ -19,7 +19,6 @@ export interface ScreenDef<P extends z.ZodObject = z.ZodObject, Tt extends strin
   extends ScreenExtras<z.output<P>> {
   id: string // 本当の id（例: @matomezu/taskboard:ticket-screen）
   title: Tt
-  aiDescription: string // AI 向けの説明（英語。何を見せるスクリーンで、渡す値が何か）
   props: P // 開くときに渡す値の形（渡す値の無いスクリーンは、空のオブジェクトの形）
   stages?: true // ステージを並べるスクリーン
   atStart?: true // 窓を開いたときから開いているスクリーン（閉じられない）

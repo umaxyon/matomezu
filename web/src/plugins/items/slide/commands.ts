@@ -22,7 +22,7 @@ import {
 } from "../../../plugin-api"
 import {
   amongSelected,
-  hasOpenedPage,
+  hasEditedPage,
   paperSize,
   shapeDialogsOf,
   shapesText,
@@ -69,7 +69,7 @@ type Actions = CommandActions
 
 // 開いているページの slide のアイテムの id（後ろから前への並び）
 function slideIds(ctx: Ctx): string[] {
-  return hasOpenedPage(ctx) ? slideOf(ctx.page).map(s => s.id) : []
+  return hasEditedPage(ctx) ? slideOf(ctx.editedPage).map(s => s.id) : []
 }
 
 // 選んでいる物のうち、開いているページの slide にあるアイテムの id（選択には、自分の扱わない id が混じる）
@@ -82,12 +82,12 @@ function selectedOnSlide(ctx: Ctx): string[] {
 export const SLIDE_PUT = kit.defineCommand({
   id: "slide-put",
   performs: [PLACE],
-  permissionScope: "opened-page",
+  permissionScope: "edited-page",
   placesItem: true,
   title: "Place on slide",
   run: (ctx, a, args: { item: ItemId; rect: Rect; props: Record<string, unknown> }) => {
-    if (!hasOpenedPage(ctx)) return
-    const page = ctx.page.id
+    if (!hasEditedPage(ctx)) return
+    const page = ctx.editedPage.id
     const place = (props: Readonly<Record<string, unknown>>) => {
       const done = a.perform(
         PLACE,
@@ -116,7 +116,7 @@ export const SLIDE_PUT = kit.defineCommand({
     const refused = place(args.props)
     if (refused !== WRITTEN) a.showToast({ kind: "warn", message: refused })
   },
-  when: ctx => hasOpenedPage(ctx) && ctx.stage.placing !== NO_PLACING,
+  when: ctx => hasEditedPage(ctx) && ctx.stage.placing !== NO_PLACING,
 })
 
 // 外から落としたか貼ったファイルから作ったアイテム item（項目の値 props。大きさが項目で決まる形）を、左上が at（紙の上。NO_PAPER なら紙の左上）から右へ shift の所になるよう置く（置こうとしている物は変えない）。
@@ -124,7 +124,7 @@ export const SLIDE_PUT = kit.defineCommand({
 export const SLIDE_DROP = kit.defineCommand({
   id: "slide-drop",
   performs: [PLACE],
-  permissionScope: "opened-page",
+  permissionScope: "edited-page",
   placesItem: true,
   title: "Place on slide",
   run: (
@@ -132,10 +132,10 @@ export const SLIDE_DROP = kit.defineCommand({
     a,
     args: { page: string; item: ItemId; at: Point | typeof NO_PAPER; shift: number; props: Record<string, unknown> },
   ) => {
-    if (!hasOpenedPage(ctx) || ctx.page.id !== args.page) return
+    if (!hasEditedPage(ctx) || ctx.editedPage.id !== args.page) return
     const from = args.at === NO_PAPER ? { x: 0, y: 0 } : args.at
     const at = { x: Math.round(from.x + args.shift), y: Math.round(from.y) }
-    const done = a.perform(PLACE, { item: args.item, at, props: args.props }, { page: ctx.page.id })
+    const done = a.perform(PLACE, { item: args.item, at, props: args.props }, { page: ctx.editedPage.id })
     if (!done.ok) {
       a.showToast({ kind: "warn", message: kit.message("Cannot place here") })
       return
@@ -143,7 +143,7 @@ export const SLIDE_DROP = kit.defineCommand({
     // 開いているページは中身を持つので、常駐へ送らずに画面で行う（送ったなら、選ばない）
     if (done.result !== SENT_TO_HOST) a.select([done.result.item])
   },
-  when: hasOpenedPage,
+  when: hasEditedPage,
 })
 
 // クリップボードに書く写しの種類
@@ -157,8 +157,8 @@ function windowClipOf(ctx: Ctx): SlideClip | null {
 
 // 写し clip を、開いているページの slide に貼り、貼った物を選ぶ。全部の形を置けるか先に確かめ、置けなければ何も置かずにトーストで知らせる
 function pasteClip(ctx: Ctx, a: Actions, clip: SlideClip): void {
-  if (!hasOpenedPage(ctx)) return
-  const page = ctx.page
+  if (!hasEditedPage(ctx)) return
+  const page = ctx.editedPage
   if (!clipPlaceableOn(ctx.catalog, page, clip)) {
     a.showToast({ kind: "warn", message: kit.message("Cannot place here") })
     return
@@ -175,8 +175,8 @@ function pasteClip(ctx: Ctx, a: Actions, clip: SlideClip): void {
 // 写し clip を、全体の左上が at（slide の上の点）になるよう貼る。at が紙の外か NO_PAPER なら、写したときの位置に
 // （同じページに同じアイテムが同じ位置にあれば、無くなるまで右下へずらして）貼る
 function pasteAt(ctx: Ctx, a: Actions, clip: SlideClip, at: Point | typeof NO_PAPER): void {
-  if (!hasOpenedPage(ctx)) return
-  const page = ctx.page
+  if (!hasEditedPage(ctx)) return
+  const page = ctx.editedPage
   const paper = paperSize(ctx.catalog, page)
   const offset = slideOffsetOf(ctx.catalog, page)
   const onPaper =
@@ -190,7 +190,7 @@ function pasteAt(ctx: Ctx, a: Actions, clip: SlideClip, at: Point | typeof NO_PA
 
 // 選んでいる物の写し（無ければ null）
 const selectedClip = (ctx: Ctx): SlideClip | null =>
-  hasOpenedPage(ctx) ? slideClipOf(ctx.page, ctx.stage.selection) : null
+  hasEditedPage(ctx) ? slideClipOf(ctx.editedPage, ctx.stage.selection) : null
 
 // 選んでいるアイテムを写しにする（matomezuクリップ置き場と OS のクリップボードに置く）。ブックは変えない
 export const SLIDE_COPY = kit.defineCommand({
@@ -201,7 +201,7 @@ export const SLIDE_COPY = kit.defineCommand({
     const clip = selectedClip(ctx)
     if (clip) a.clipboard.write(CLIP_KIND, clip, shapesText(ctx.catalog, clip.shapes))
   },
-  when: ctx => hasOpenedPage(ctx) && selectedOnSlide(ctx).length > 0,
+  when: ctx => hasEditedPage(ctx) && selectedOnSlide(ctx).length > 0,
 })
 
 // 写してから消す（画面の履歴は 1 段）
@@ -213,29 +213,29 @@ export const SLIDE_CUT = kit.defineCommand({
   clipboard: "cut",
   run: (ctx, a) => {
     const clip = selectedClip(ctx)
-    if (!hasOpenedPage(ctx) || !clip) return
-    for (const s of clip.shapes) if (!a.perform(REMOVE, { item: s.id }, { page: ctx.page.id }).ok) return
+    if (!hasEditedPage(ctx) || !clip) return
+    for (const s of clip.shapes) if (!a.perform(REMOVE, { item: s.id }, { page: ctx.editedPage.id }).ok) return
     a.clipboard.write(CLIP_KIND, clip, shapesText(ctx.catalog, clip.shapes))
     a.select([])
   },
-  when: ctx => hasOpenedPage(ctx) && selectedOnSlide(ctx).length > 0,
+  when: ctx => hasEditedPage(ctx) && selectedOnSlide(ctx).length > 0,
 })
 
 // matomezuクリップ置き場の物を、右クリックした所か、ビューが読んだポインタの所 pointer（表示領域の左上から）に貼る（紙の外か、pointer が無ければ写したときの位置に）
 export const SLIDE_PASTE_AT = kit.defineCommand({
   id: "slide-paste-at",
   performs: [PASTE],
-  permissionScope: "opened-page",
+  permissionScope: "edited-page",
   title: "Paste",
   keyLabelFrom: kit.name("slide-paste-clipboard"),
   run: (ctx, a, args: { pointer?: Point } = {}) => {
     const clip = windowClipOf(ctx)
-    if (!clip || !hasOpenedPage(ctx)) return
+    if (!clip || !hasEditedPage(ctx)) return
     const onPaper = args.pointer ? ctx.toPaper(args.pointer) : NO_PAPER
-    const offset = slideOffsetOf(ctx.catalog, ctx.page)
+    const offset = slideOffsetOf(ctx.catalog, ctx.editedPage)
     pasteAt(ctx, a, clip, onPaper === NO_PAPER ? NO_PAPER : { x: onPaper.x - offset.x, y: onPaper.y - offset.y })
   },
-  when: hasOpenedPage,
+  when: hasEditedPage,
   enabled: ctx => windowClipOf(ctx) !== null,
 })
 
@@ -245,7 +245,7 @@ export const SLIDE_PASTE_AT = kit.defineCommand({
 export const SLIDE_PASTE_CLIPBOARD = kit.defineCommand({
   id: "slide-paste-clipboard",
   performs: [PASTE],
-  permissionScope: "opened-page",
+  permissionScope: "edited-page",
   title: "Paste",
   clipboard: "paste",
   run: (ctx, a) => {
@@ -262,14 +262,14 @@ export const SLIDE_PASTE_CLIPBOARD = kit.defineCommand({
     }
     a.clipboard.passFiles()
   },
-  when: hasOpenedPage,
+  when: hasEditedPage,
 })
 
 // 選んでいるアイテムの複製: 写して、少し右下に貼る（matomezuクリップ置き場は変えない）
 export const SLIDE_DUPLICATE = kit.defineCommand({
   id: "slide-duplicate",
   performs: [PASTE],
-  permissionScope: "opened-page",
+  permissionScope: "edited-page",
   title: "Duplicate",
   run: (ctx, a) => {
     const clip = selectedClip(ctx)
@@ -278,20 +278,20 @@ export const SLIDE_DUPLICATE = kit.defineCommand({
     const y = Math.min(...clip.shapes.map(s => s.y))
     pasteClip(ctx, a, clipAt(clip, { x: x + PASTE_SHIFT, y: y + PASTE_SHIFT }))
   },
-  when: ctx => hasOpenedPage(ctx) && selectedOnSlide(ctx).length > 0,
+  when: ctx => hasEditedPage(ctx) && selectedOnSlide(ctx).length > 0,
 })
 
 // アイテムを、左上が at（紙の上）になるよう動かす（複数のアイテムを一度に。画面の履歴は 1 段）
 export const SLIDE_MOVE_TO = kit.defineCommand({
   id: "slide-move-to",
   performs: [MOVE],
-  permissionScope: "opened-page",
+  permissionScope: "edited-page",
   title: "Move on slide",
   run: (ctx, a, args: { moves: readonly { item: string; at: { x: number; y: number } }[] }) => {
-    if (!hasOpenedPage(ctx)) return
-    for (const m of args.moves) a.perform(MOVE, { item: m.item, at: m.at }, { page: ctx.page.id })
+    if (!hasEditedPage(ctx)) return
+    for (const m of args.moves) a.perform(MOVE, { item: m.item, at: m.at }, { page: ctx.editedPage.id })
   },
-  when: hasOpenedPage,
+  when: hasEditedPage,
 })
 
 // アイテムの枠を rect にする。withContent なら中身も幅の倍率で拡大する（文字枠の文字と、拡大率を持つ形の拡大率）。
@@ -299,12 +299,12 @@ export const SLIDE_MOVE_TO = kit.defineCommand({
 export const SLIDE_RESHAPE = kit.defineCommand({
   id: "slide-reshape",
   performs: [RESIZE, UPDATE],
-  permissionScope: "opened-page",
+  permissionScope: "edited-page",
   title: "Resize on slide",
   run: (ctx, a, args: { item: string; rect: Rect; withContent: boolean; props?: Record<string, unknown> }) => {
-    if (!hasOpenedPage(ctx)) return
+    if (!hasEditedPage(ctx)) return
     const { rect } = args
-    if (args.props) a.perform(UPDATE, { item: args.item, props: args.props }, { page: ctx.page.id })
+    if (args.props) a.perform(UPDATE, { item: args.item, props: args.props }, { page: ctx.editedPage.id })
     a.perform(
       RESIZE,
       {
@@ -314,10 +314,10 @@ export const SLIDE_RESHAPE = kit.defineCommand({
         h: rect.h,
         withContent: args.withContent,
       },
-      { page: ctx.page.id },
+      { page: ctx.editedPage.id },
     )
   },
-  when: hasOpenedPage,
+  when: hasEditedPage,
 })
 
 // アイテムの項目を変える（null の項目は消す）。複数のアイテムを一度に変える（画面の履歴は 1 段）。
@@ -325,7 +325,7 @@ export const SLIDE_RESHAPE = kit.defineCommand({
 export const SLIDE_SET = kit.defineCommand({
   id: "slide-set",
   performs: [UPDATE],
-  permissionScope: "opened-page",
+  permissionScope: "edited-page",
   title: "Change on slide",
   run: (
     ctx,
@@ -334,11 +334,11 @@ export const SLIDE_SET = kit.defineCommand({
       | { items: readonly string[]; props: Record<string, unknown> }
       | { each: readonly { item: string; props: Record<string, unknown> }[] },
   ) => {
-    if (!hasOpenedPage(ctx)) return
+    if (!hasEditedPage(ctx)) return
     const changes = "each" in args ? args.each : args.items.map(item => ({ item, props: args.props }))
-    for (const { item, props } of changes) a.perform(UPDATE, { item, props }, { page: ctx.page.id })
+    for (const { item, props } of changes) a.perform(UPDATE, { item, props }, { page: ctx.editedPage.id })
   },
-  when: hasOpenedPage,
+  when: hasEditedPage,
 })
 
 // アイテム item の中身を変えるダイアログを開く（アイテムの定義の dialogs.edit）。項目は slide-update で書く。開いているページの slide に無いアイテムなら何もしない。
@@ -346,25 +346,25 @@ export const SLIDE_SET = kit.defineCommand({
 export const SLIDE_EDIT = kit.defineCommand({
   id: "slide-edit",
   performs: [UPDATE],
-  permissionScope: "opened-page",
+  permissionScope: "edited-page",
   title: "Settings…",
   run: (ctx, a, { item }: { item: string }) => {
     const dialog = editDialogOf(ctx, item)
-    if (!hasOpenedPage(ctx) || dialog === NO_DIALOG) return
-    const page = ctx.page.id
+    if (!hasEditedPage(ctx) || dialog === NO_DIALOG) return
+    const page = ctx.editedPage.id
     const update = (props: Readonly<Record<string, unknown>>) =>
       a.perform(UPDATE, { item, props: { ...props } }, { page }).ok ? WRITTEN : kit.message("Cannot change this")
     const args: ShapeEditArgs = { page, item, update }
     a.openDialog(dialog, args)
   },
-  when: hasOpenedPage,
+  when: hasEditedPage,
   // 編集のダイアログを持つアイテムで、いくつか選んだ中の物を右クリックしたのでないときだけ出す（メニューは選んだ物全部に向けるので）
   accepts: (ctx, { item }) => editDialogOf(ctx, item) !== NO_DIALOG && !amongSelected(ctx.stage.selection, item),
 })
 
 // 開いているページの slide のアイテム item の、編集のダイアログ（無ければ NO_DIALOG）
 function editDialogOf(ctx: Ctx, item: string) {
-  const shape = hasOpenedPage(ctx) ? slideOf(ctx.page).find(s => s.id === item) : undefined
+  const shape = hasEditedPage(ctx) ? slideOf(ctx.editedPage).find(s => s.id === item) : undefined
   return shape ? shapeDialogsOf(ctx.catalog, shape.item).edit : NO_DIALOG
 }
 
@@ -375,11 +375,11 @@ export const SLIDE_DELETE = kit.defineCommand({
   permissionScope: "selection",
   title: "Delete",
   run: (ctx, a) => {
-    if (!hasOpenedPage(ctx)) return
-    for (const item of selectedOnSlide(ctx)) a.perform(REMOVE, { item }, { page: ctx.page.id })
+    if (!hasEditedPage(ctx)) return
+    for (const item of selectedOnSlide(ctx)) a.perform(REMOVE, { item }, { page: ctx.editedPage.id })
     a.select([])
   },
-  when: ctx => hasOpenedPage(ctx) && selectedOnSlide(ctx).length > 0,
+  when: ctx => hasEditedPage(ctx) && selectedOnSlide(ctx).length > 0,
 })
 
 // 文字を書き換えているアイテム（書き換えの間の、選んでいる 1 つの slide のアイテム）
@@ -394,27 +394,27 @@ function editedOnSlide(ctx: Ctx): string | null {
 export const SLIDE_TEXT_CANCEL = kit.defineCommand({
   id: "slide-text-cancel",
   performs: [REMOVE],
-  permissionScope: "opened-page",
+  permissionScope: "edited-page",
   denied: "runs",
   title: "Cancel",
   run: (ctx, a) => {
     const item = editedOnSlide(ctx)
-    if (!hasOpenedPage(ctx) || item === null) return
+    if (!hasEditedPage(ctx) || item === null) return
     if (ctx.stage.editing === ADDED_EDIT && ctx.stage.opened !== NOTHING_OPENED)
       a.continueStep(ctx.stage.opened.outermost.id)
     a.setEditing("none")
-    const shape = slideOf(ctx.page).find(s => s.id === item)
-    if (shape && (shapeProps(shape).text ?? "") === "" && a.perform(REMOVE, { item }, { page: ctx.page.id }).ok)
+    const shape = slideOf(ctx.editedPage).find(s => s.id === item)
+    if (shape && (shapeProps(shape).text ?? "") === "" && a.perform(REMOVE, { item }, { page: ctx.editedPage.id }).ok)
       a.select([])
   },
-  when: ctx => hasOpenedPage(ctx) && editedOnSlide(ctx) !== null,
+  when: ctx => hasEditedPage(ctx) && editedOnSlide(ctx) !== null,
 })
 
 // 選んでいるアイテムの重ねの順を to へ動かす（選んだ物どうしの前後は保つ。画面の履歴は 1 段）
 function reorder(ctx: Ctx, a: Actions, to: Order): void {
-  if (!hasOpenedPage(ctx)) return
+  if (!hasEditedPage(ctx)) return
   for (const step of orderSteps(slideIds(ctx), new Set(selectedOnSlide(ctx)), to))
-    a.perform(REORDER, { item: step.item, to: step.to }, { page: ctx.page.id })
+    a.perform(REORDER, { item: step.item, to: step.to }, { page: ctx.editedPage.id })
 }
 
 // 選んでいるアイテムを最前面へ
@@ -424,7 +424,7 @@ export const SLIDE_TO_FRONT = kit.defineCommand({
   permissionScope: "selection",
   title: "To front",
   run: (ctx, a) => reorder(ctx, a, "front"),
-  when: ctx => hasOpenedPage(ctx) && selectedOnSlide(ctx).length > 0,
+  when: ctx => hasEditedPage(ctx) && selectedOnSlide(ctx).length > 0,
 })
 
 // 選んでいるアイテムを 1 つ前へ
@@ -434,7 +434,7 @@ export const SLIDE_FORWARD = kit.defineCommand({
   permissionScope: "selection",
   title: "Forward",
   run: (ctx, a) => reorder(ctx, a, "forward"),
-  when: ctx => hasOpenedPage(ctx) && selectedOnSlide(ctx).length > 0,
+  when: ctx => hasEditedPage(ctx) && selectedOnSlide(ctx).length > 0,
 })
 
 // 選んでいるアイテムを 1 つ後ろへ
@@ -444,7 +444,7 @@ export const SLIDE_BACKWARD = kit.defineCommand({
   permissionScope: "selection",
   title: "Backward",
   run: (ctx, a) => reorder(ctx, a, "backward"),
-  when: ctx => hasOpenedPage(ctx) && selectedOnSlide(ctx).length > 0,
+  when: ctx => hasEditedPage(ctx) && selectedOnSlide(ctx).length > 0,
 })
 
 // 選んでいるアイテムを最背面へ
@@ -454,7 +454,7 @@ export const SLIDE_TO_BACK = kit.defineCommand({
   permissionScope: "selection",
   title: "To back",
   run: (ctx, a) => reorder(ctx, a, "back"),
-  when: ctx => hasOpenedPage(ctx) && selectedOnSlide(ctx).length > 0,
+  when: ctx => hasEditedPage(ctx) && selectedOnSlide(ctx).length > 0,
 })
 
 // 選んでいる物（2 つ以上）を揃える（バーの「揃える」から。args.align は揃える所、args.to は揃える先: 選んだ物の全体の外枠か紙）
@@ -464,10 +464,14 @@ export const SLIDE_ALIGN_SELECTED = kit.defineCommand({
   permissionScope: "selection",
   title: "Align",
   run: (ctx, a, args: { align: Align; to?: AlignTo }) => {
-    if (hasOpenedPage(ctx))
-      a.perform(SLIDE_ALIGN.id, { items: selectedOnSlide(ctx), align: args.align, to: args.to }, { page: ctx.page.id })
+    if (hasEditedPage(ctx))
+      a.perform(
+        SLIDE_ALIGN.id,
+        { items: selectedOnSlide(ctx), align: args.align, to: args.to },
+        { page: ctx.editedPage.id },
+      )
   },
-  when: ctx => hasOpenedPage(ctx) && selectedOnSlide(ctx).length > 1,
+  when: ctx => hasEditedPage(ctx) && selectedOnSlide(ctx).length > 1,
 })
 
 // 選んでいる物（3 つ以上）を、両端を動かさず同じ間隔で並べる（バーの「揃える」から。args.direction は並べる向き）
@@ -477,10 +481,14 @@ export const SLIDE_DISTRIBUTE_SELECTED = kit.defineCommand({
   permissionScope: "selection",
   title: "Distribute",
   run: (ctx, a, args: { direction: Direction }) => {
-    if (hasOpenedPage(ctx))
-      a.perform(SLIDE_DISTRIBUTE.id, { items: selectedOnSlide(ctx), direction: args.direction }, { page: ctx.page.id })
+    if (hasEditedPage(ctx))
+      a.perform(
+        SLIDE_DISTRIBUTE.id,
+        { items: selectedOnSlide(ctx), direction: args.direction },
+        { page: ctx.editedPage.id },
+      )
   },
-  when: ctx => hasOpenedPage(ctx) && selectedOnSlide(ctx).length > 2,
+  when: ctx => hasEditedPage(ctx) && selectedOnSlide(ctx).length > 2,
 })
 
 export const SLIDE_KEYS = [

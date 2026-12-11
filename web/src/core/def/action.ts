@@ -34,7 +34,7 @@ import {
 // 対象ごとの、アクションが受け取って返すデータ。library は書庫（ページの行と、フォルダの行。core/folders.ts）、settings は利用者の設定で、
 // この 2 つのアクションを使えるかはコントロールセンターが決める。page はページ 1 枚（その中身だけを変える。並びとほかのページは変えない）。
 // annotations はページ 1 枚か、レコード 1 件のアノテーション（core/annotation.ts）で、使えるかは、ページなら page と同じくそのページのタイプが、レコードならその種類の対象の定義（annotations）が決める
-export interface Subjects {
+interface Subjects {
   library: Library
   book: Book
   page: ItemPage

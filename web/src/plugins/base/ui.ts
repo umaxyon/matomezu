@@ -96,6 +96,7 @@ import {
   BACKGROUND_BAND,
   BACKGROUND_BUTTON,
   BACKGROUND_PRINT_CONTROL,
+  BINDER_BACKGROUND_LAY_CONTROL,
   BOOK_CONTENT,
   BOOK_VIEW,
   FOOTER_CLOSE_BUTTON,
@@ -105,6 +106,7 @@ import {
   PRINT_AREA_TOGGLE,
   REFERENCE_LAYER,
   STAGE_ICONS,
+  STAGE_SETTING_VIEWS,
   STAND_LAYER,
   VISITOR_CHIP,
 } from "./stage/ui"
@@ -151,6 +153,7 @@ export {
   useShowBookmarks,
 } from "./bookmarks/ui"
 export { type CodeSpan, highlightCode } from "./code-highlight/ui"
+export { ConsultThread, type ThreadConsult } from "./consult-thread/ui"
 export {
   AtCorner,
   CORNER_STATUSES,
@@ -324,6 +327,7 @@ export {
 } from "./scrap/ui"
 export { type ScrollSurfaceRefs, useScrollSurface } from "./scroll-surface/ui"
 export { ChoiceSetting, SettingLine, type SettingLineMode, SettingLinePlace, useRefusedLabel } from "./settings/ui"
+export { useContentHidden } from "./stage/ui"
 export {
   type AnchorText,
   NO_CARET,
@@ -505,7 +509,7 @@ export const BASE_UI = definePluginUi(BASE, {
     ...MAIL_DIALOG_VIEWS,
     ...IMAGE_ATTACH_DIALOG_VIEWS,
   },
-  settingViews: { ...BOOK_LOOK_SETTING_VIEWS, ...PRINT_PREVIEW_SETTING_VIEWS },
+  settingViews: { ...BOOK_LOOK_SETTING_VIEWS, ...PRINT_PREVIEW_SETTING_VIEWS, ...STAGE_SETTING_VIEWS },
   userSettingViews: USER_SETTING_VIEWS,
   slots: ARRANGED_SLOTS,
   menus: ARRANGED_MENUS,
@@ -540,6 +544,7 @@ export const BASE_UI = definePluginUi(BASE, {
     BACKGROUND_BAND,
     BACKGROUND_BUTTON,
     BACKGROUND_PRINT_CONTROL,
+    BINDER_BACKGROUND_LAY_CONTROL,
     PRINT_PREVIEW_BUTTON,
     PRINT_PREVIEW_PANEL,
     PRINT_CHECK_PANEL,
@@ -703,6 +708,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:background-band": typeof BACKGROUND_BAND
     "@matomezu/base:background-button": typeof BACKGROUND_BUTTON
     "@matomezu/base:background-print-control": typeof BACKGROUND_PRINT_CONTROL
+    "@matomezu/base:binder-background-lay-control": typeof BINDER_BACKGROUND_LAY_CONTROL
     "@matomezu/base:print-preview-button": typeof PRINT_PREVIEW_BUTTON
     "@matomezu/base:mailbox-button": typeof MAILBOX_BUTTON
     "@matomezu/base:scrap-tray-button": typeof SCRAP_TRAY_BUTTON

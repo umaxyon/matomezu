@@ -48,8 +48,6 @@ export const LIBRARY_SCREEN = kit.defineScreen({
   shownToVisitors: true,
   id: "library-screen",
   title: "Library",
-  aiDescription:
-    "The library alone: the folder tree and the contents of the open folder. Below a book screen (opened with Open library from it, or by splitting its stages), a book picked there opens in that book screen: in the empty stage the split added, else in place of the current stage's book. Over the whole window, it opens in a new book screen.",
   props: z.strictObject({}),
   libraryAppearances: [LIBRARY_APPEARANCE.id],
   maxOpen: 1,

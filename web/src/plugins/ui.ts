@@ -158,6 +158,7 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:print-area-toggle",
       "@matomezu/base:background-button",
       "@matomezu/base:background-print-control",
+      "@matomezu/base:binder-background-lay-control",
       "@matomezu/base:print-preview-button",
       "@matomezu/base:mailbox-button",
     ],
@@ -183,11 +184,13 @@ export const DEFAULT_LAYOUT = defineLayout({
       "@matomezu/base:question-mail-actions",
       "@matomezu/base:wait-nudge-actions",
       "@matomezu/project-glossary:term-proposal-mail-actions",
+      "@matomezu/tour:tour-mail-actions",
     ],
     "@matomezu/base:mail-mark": [
       "@matomezu/base:proposal-mark",
       "@matomezu/base:question-mail-mark",
       "@matomezu/base:close-request-mark",
+      "@matomezu/project-glossary:term-proposal-mail-mark",
     ],
     "@matomezu/base:bookmarks": [
       "@matomezu/base:join-request-bookmarks",
