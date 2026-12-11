@@ -681,3 +681,20 @@ describe("取り込むときの UI マッピングの確かめ", () => {
     expect(screen.getAllByText("ping").length).toBeGreaterThan(0)
   })
 })
+
+// 置き忘れの見張り: ビルトインのウィジェットは、place を書くか、置けるスロットが無いか根か、自分のプラグインのスクリーンのスロットだけか、
+// でなければ既定の UI マッピングのどこかに並ぶ（並ばないと描かれない）
+test("ビルトインのウィジェットは、どれも描かれる所に置かれている", () => {
+  const placed = new Set<string>(Object.values(DEFAULT_LAYOUT.slots).flat())
+  const unplaced = BUILTIN_UI.flatMap(p => {
+    const own: readonly { id: string }[] = "screens" in p && Array.isArray(p.screens) ? p.screens : []
+    const screens = new Set(own.map(s => s.id))
+    return (p.ui.widgets ?? []).filter(w => {
+      const slots: readonly string[] = w.slots ?? []
+      if (w.place || slots.length === 0 || slots.includes("root")) return false
+      if (slots.every(s => screens.has(s))) return false
+      return !placed.has(w.id)
+    })
+  }).map(w => w.id)
+  expect(unplaced).toEqual([])
+})
