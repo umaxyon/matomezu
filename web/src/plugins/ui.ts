@@ -8,6 +8,7 @@ import { ART_UI } from "./items/art/ui"
 import { BOX_UI } from "./items/box/ui"
 import { LINE_UI } from "./items/line/ui"
 import { LIST_UI } from "./items/list/ui"
+import { RATING_UI } from "./items/rating/ui"
 import { SCRAP_BOX_UI } from "./items/scrap/ui"
 import { SHAPE_UI } from "./items/shape/ui"
 import { SLIDE_UI } from "./items/slide/ui"
@@ -38,6 +39,7 @@ export const BUILTIN_UI = [
   LINE_UI,
   SHAPE_UI,
   ART_UI,
+  RATING_UI,
   SCRAP_BOX_UI,
   SLIDE_UI,
   DRAWING_UI,

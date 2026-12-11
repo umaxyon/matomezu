@@ -1,0 +1,222 @@
+// 星の段階評価のビュー: 星の列（と、出すなら値の数）をピクトの所に、字をそのすぐ下に、テキスト最大幅で折り返した行で置く（rating.ts の ratingLayout）。
+// 星を押して動かさずに離すと、その星までの値にする（同じ値なら 0。0.5 刻みなら星の左半分で半分）。押すことは紙へも渡すので、選んでいなければ選ぶのと同時に値が変わり、動かせば形を運ぶ。
+// 1 つだけ選んでいる間は、ピクトの右の辺の真ん中に星の数のつまみを出し（値の数を出していれば、その右。引く間は星の数をビューに持ち、離したら 1 回で書く）、形の上にバー（RatingBar.tsx）を立てる。
+// 字をダブルクリックするか、選んで Enter を押すと、字をその場で書く（commands.ts。書いている間は、字の行の代わりに入力Formを描く）。
+// 書けない（認可ステップが止めた・ロック）ときは、星を押しても値を変えず、つまみも出さない
+import { type CSSProperties, type PointerEvent, useRef, useState } from "react"
+import { type ItemProps, NO_STAGE } from "../../../plugin-api"
+import {
+  type ItemViewProps,
+  useActions,
+  useAllowed,
+  useCommand,
+  useMessages,
+  useStagePick,
+} from "../../../plugin-api/ui"
+import { ART_LOOK, DRAG_START, NO_DRAFT } from "../../base"
+import { FigureCaption, NO_WRITING, RichInput, useInPlaceInput } from "../../base/ui"
+import {
+  CAPTION_WRITE,
+  RATING_DRAFT,
+  RATING_SET,
+  RATING_WRITE_COMMIT,
+  RATING_WRITE_KEY_SCOPE,
+  RATING_WRITE_START,
+} from "./commands"
+import { kit } from "./kit"
+import { RatingBar } from "./RatingBar"
+import styles from "./RatingView.module.css"
+import {
+  draggedMax,
+  numberFont,
+  pressedValue,
+  type RATING,
+  type RatingProps,
+  ratingLayout,
+  ratingVars,
+  starGap,
+  starsWidth,
+  valueText,
+  withMax,
+} from "./rating"
+
+type Props = ItemProps<typeof RATING.id>
+
+// 星の形（20×20 の中。上の頂点から時計回り）
+const STAR = "10,0.5 12.65,6.86 19.51,7.41 14.28,11.89 15.88,18.59 10,15 4.12,18.59 5.72,11.89 0.49,7.41 7.35,6.86"
+
+// 星を押したときに覚えておく物: ポインタと押した所
+interface Press {
+  pointer: number
+  x: number
+  y: number
+}
+
+// 星の数のつまみの半径（画面の px。倍率で大きさを変えない）
+const GRIP_R = 5
+
+export function RatingView({ id, props, size, zoom }: ItemViewProps<Props>) {
+  const t = useMessages(kit)
+  const stage = useStagePick(at => ({
+    only: at !== NO_STAGE && at.selection.length === 1 && at.selection[0] === id,
+    editing: at === NO_STAGE ? "none" : at.editing,
+    pans: at !== NO_STAGE && at.pans,
+  }))
+  const { select } = useActions()
+  const set = useCommand(RATING_SET.id)
+  const start = useCommand(RATING_WRITE_START.id)
+  const writable = useAllowed("@matomezu/paper:item-update", { ids: [id] }).ok && set.enabled
+  const writing = stage.only && stage.editing === CAPTION_WRITE
+  const input = useInPlaceInput(kit, RATING_DRAFT, {
+    target: writing ? id : NO_WRITING,
+    active: writing,
+    keyScope: RATING_WRITE_KEY_SCOPE.id,
+    commit: RATING_WRITE_COMMIT.id,
+  })
+  // 星の数のつまみを引いている間の星の数（引いていなければ null）
+  const [dragMax, setDragMax] = useState<number | null>(null)
+  const shown: RatingProps = dragMax === null ? props : { ...props, ...withMax(props, dragMax) }
+  const { figure, text, lines, align } = ratingLayout(shown, size.w)
+  const pict = useRef<SVGSVGElement>(null)
+  const press = useRef<Press | null>(null)
+
+  // ピクトの左の端からの x（ピクトの座標。倍率に依らない）
+  const xIn = (clientX: number) => {
+    const r = pict.current?.getBoundingClientRect()
+    return r && r.width > 0 ? ((clientX - r.left) * figure.w) / r.width : 0
+  }
+  const starPress = {
+    onPointerDown: (e: PointerEvent) => {
+      press.current =
+        e.button === 0 && !stage.pans && writable ? { pointer: e.pointerId, x: e.clientX, y: e.clientY } : null
+    },
+    onPointerUp: (e: PointerEvent) => {
+      const p = press.current
+      press.current = null
+      if (!p || p.pointer !== e.pointerId || Math.hypot(e.clientX - p.x, e.clientY - p.y) >= DRAG_START) return
+      const x = xIn(e.clientX)
+      if (x > starsWidth(props)) return // 値の数の所
+      set.run({ item: id, props: { value: pressedValue(props, x) } })
+    },
+  }
+  // 星の数のつまみ: 引く間は星の数をビューに持ち、離したら 1 回で書く（星の数が変わらなければ書かない）
+  const grip = {
+    onPointerDown: (e: PointerEvent<SVGCircleElement>) => {
+      if (e.button !== 0) return
+      e.stopPropagation()
+      e.currentTarget.setPointerCapture(e.pointerId)
+      setDragMax(props.max)
+    },
+    onPointerMove: (e: PointerEvent<SVGCircleElement>) => {
+      // ピクトの右の辺から星の列の右の端までの間（値の数）を引いて、星の列の右の端の所にする
+      if (dragMax !== null) setDragMax(draggedMax(props, xIn(e.clientX) - (figure.w - starsWidth(shown))))
+    },
+    onPointerUp: (e: PointerEvent<SVGCircleElement>) => {
+      e.stopPropagation()
+      const next = dragMax
+      setDragMax(null)
+      if (next !== null && next !== props.max) set.run({ item: id, props: withMax(props, next) })
+    },
+    onPointerCancel: () => setDragMax(null),
+  }
+  const draft = input.text === NO_DRAFT ? props.caption : input.text
+  const room = Math.max(size.w - 2 * ART_LOOK.padX, 1)
+  const gripR = GRIP_R / zoom
+  return (
+    <div className={styles.rating} style={ratingVars(props.color) as CSSProperties} data-color={props.color}>
+      <svg
+        ref={pict}
+        className={styles.pict}
+        style={{ left: figure.x, top: figure.y }}
+        width={figure.w}
+        height={figure.h}
+        viewBox={`0 0 ${figure.w} ${figure.h}`}
+        role="img"
+        aria-label={t("Star rating {value} of {max}", { value: valueText(shown), max: shown.max })}
+        {...starPress}
+      >
+        <Stars p={shown} />
+        {shown.valueShown === "shown" && (
+          <text
+            className={styles.number}
+            x={starsWidth(shown) + starGap(shown.starSize)}
+            y={shown.starSize / 2}
+            dominantBaseline="central"
+            style={{ fontSize: numberFont(shown.starSize).size }}
+          >
+            {valueText(shown)}
+          </text>
+        )}
+        {stage.only && writable && !writing && (
+          <circle
+            className={styles.grip}
+            cx={figure.w}
+            cy={shown.starSize / 2}
+            r={gripR}
+            strokeWidth={1.5 / zoom}
+            data-grip="max"
+            aria-label={t("Number of stars")}
+            {...grip}
+          />
+        )}
+      </svg>
+      {writing ? (
+        <RichInput
+          marks="rich"
+          {...input.input}
+          className={styles.editor}
+          label={t("Caption")}
+          value={draft}
+          style={{ left: ART_LOOK.padX, top: text.y, width: room }}
+        />
+      ) : (
+        lines.length > 0 && (
+          // biome-ignore lint/a11y/noStaticElementInteractions: 字のダブルクリックは、選んで Enter でもできる
+          <div
+            className={styles.caption}
+            style={{ left: text.x, top: text.y, width: text.w }}
+            onDoubleClick={e => {
+              e.stopPropagation()
+              if (stage.pans || !start.shown) return
+              select([id])
+              start.run()
+            }}
+          >
+            <FigureCaption lines={lines} align={align} />
+          </div>
+        )
+      )}
+      {stage.only && !writing && <RatingBar item={id} props={props} />}
+    </div>
+  )
+}
+
+// 星の列: 値の所まで塗り、0.5 なら星の左半分を塗る
+function Stars({ p }: { p: Pick<RatingProps, "value" | "max" | "starSize"> }) {
+  const pitch = p.starSize + starGap(p.starSize)
+  return (
+    <>
+      {Array.from({ length: p.max }, (_, n) => n).map(i => {
+        const fill = Math.max(0, Math.min(1, p.value - i))
+        return (
+          <svg
+            key={i}
+            x={i * pitch}
+            y={0}
+            width={p.starSize}
+            height={p.starSize}
+            viewBox="0 0 20 20"
+            aria-hidden="true"
+          >
+            <polygon className={styles.empty} points={STAR} />
+            {fill > 0 && (
+              <svg width={20 * fill} height={20} viewBox={`0 0 ${20 * fill} 20`} overflow="hidden" aria-hidden="true">
+                <polygon className={styles.filled} points={STAR} />
+              </svg>
+            )}
+          </svg>
+        )
+      })}
+    </>
+  )
+}
