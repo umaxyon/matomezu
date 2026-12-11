@@ -11,7 +11,7 @@ export type PlacedLine = PlacedOf<typeof LINE.id>
 export const END_ONS = ["figure", "whole"] as const
 export type EndOn = (typeof END_ONS)[number]
 
-// 形 id の、線の端がつながる範囲: on が whole なら形のつながる範囲、ほか（figure・無し）は絵のつながる範囲（ピクトを持たない形は形のつながる範囲）
+// 形 id の、線の端がつながる範囲: on が whole なら形のつながる範囲、ほか（figure・無し）はピクトのつながる範囲（ピクトを持たない形は形のつながる範囲）
 export function areaOn(areas: ReadonlyMap<string, PortArea>, id: string, on: EndOn | undefined): PortArea | undefined {
   const a = areas.get(id)
   if (!a) return undefined
@@ -134,7 +134,7 @@ export function tidyLines<L extends LineLike>(
   })
 }
 
-// 絵を持たなくなった形（字を中に戻した形）の端の、つながる所を外す。全体につないでいた端は、ふちの割合が別の所を指すので固定も外す
+// ピクトを持たなくなった形（字を中に戻した形）の端の、つながる所を外す。全体につないでいた端は、ふちの割合が別の所を指すので固定も外す
 function withoutLostOn<L extends LineLike>(l: L, rects: ReadonlyMap<string, PortArea>): L {
   const { exit: exitLost, enter: enterLost } = endsOnWithoutFigure(l, rects)
   if (!exitLost && !enterLost) return l
