@@ -151,14 +151,14 @@ export function focus(ws: Workspace, id: string): Workspace {
   return { ...ws, current: id }
 }
 
-// ステージ stage の今の道具（道具を使わないステージは null）。tools は道具の組ごとの今の道具。覚えている道具を、開いている物（from のブックか、ブックの外のページ）のページで行う者 actor が使えなければ、
+// ステージ stage の今の道具（道具を使わないステージは null）。tools は道具の組ごとの今の道具。覚えている道具を、開いている物（from のブックか、ブックの外のページ）のページでアクター actor が使えなければ、
 // 組の回す順で次の使える道具（どれも使えなければ null）
 export function toolOf(catalog: CoreCatalog, tools: Tools, stage: Stage, from: ToolWorld, actor: Actor): ToolId | null {
   const set = toolSetOf(catalog, stage)
   return set ? usableToolIn(catalog, tools, set, usableIn(catalog, stage, from, actor)) : null
 }
 
-// ステージで行う者 actor が道具を使えるか（開いているブックかブックの外のページのページで、行うアクションのどれかを認可ステップが止めない）
+// ステージでアクター actor が道具を使えるか（開いているブックかブックの外のページのページで、行うアクションのどれかを認可ステップが止めない）
 export function usableIn(catalog: CoreCatalog, stage: Stage, from: ToolWorld, actor: Actor): (tool: string) => boolean {
   const on = askedOutermostOf(from, stage.opened) ?? null
   const page = shownPageId(stage.opened)

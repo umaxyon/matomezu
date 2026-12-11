@@ -187,7 +187,7 @@ func TestUnpairingDropsThePending(t *testing.T) {
 	waitFor(t, "B drops the pending", func() bool { return len(pendingNow(b)) == 0 })
 }
 
-// 起動し直したあと、残した物が運んだ封筒は、ほかのホストが送り直しても二重に入らない: 行列だけに残る知らせ・承認待ちだけに残る物・運ばれたキャンセル、のそれぞれ
+// 起動し直したあと、残した物が運んだ封筒は、ほかのホストが送り直しても二重に入らない: キューだけに残る知らせ・承認待ちだけに残る物・運ばれたキャンセル、のそれぞれ
 func TestKeptEnvelopesAreSeenAfterARestart(t *testing.T) {
 	t.Parallel()
 	store := joinStore(t)
@@ -197,7 +197,7 @@ func TestKeptEnvelopesAreSeenAfterARestart(t *testing.T) {
 	if got := wakesWith(hub, "200", "承認待ちだけ"); len(got) != 1 {
 		t.Fatalf("p1 = %q", got)
 	}
-	queued := remoteDelivery(b, "q1", "行列だけ")
+	queued := remoteDelivery(b, "q1", "キューだけ")
 	queued.asUser = true
 	cancel := Envelope{ID: "c1", Cancel: "x1", From: WorkroomAddress{Host: "H2", Workroom: "ひよこ"}, Text: "取り消し"}
 	hub.mu.Lock()
@@ -211,7 +211,7 @@ func TestKeptEnvelopesAreSeenAfterARestart(t *testing.T) {
 	again.receiveCancelHeld(b, cancel, "h2")
 	again.mu.Unlock()
 	got := wakesWith(again, "200", "")
-	if len(got) != 2 || !strings.Contains(got[0], "行列だけ") || !strings.Contains(got[1], "cancelled message x1") {
+	if len(got) != 2 || !strings.Contains(got[0], "キューだけ") || !strings.Contains(got[1], "cancelled message x1") {
 		t.Fatalf("wakes = %q", got)
 	}
 }

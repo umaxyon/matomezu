@@ -1,6 +1,6 @@
 // ワーカーブックの認可ステップ（base の worker-book）: tickets-history のブックを書けるのは、そのブックがワーカーブックのワークルームの AI と利用者だけ。
 // 新しく作るワーカーブックは、名前がその workKey のワーカーブックの名前でなければ止める。
-// ステップは宣言した種類のレコードだけを読む口と、ブックのバックヤードの印と workKey を受ける（core が行う文脈の世界から渡す）
+// ステップは宣言した種類のレコードだけを読む口と、ブックのバックヤードの印と workKey を受ける（core が行う文脈の状態から渡す）
 import { describe, expect, test } from "bun:test"
 import { type Actor, AI, AI_NOT_JOINED, USER } from "../../../web/src/core/actor"
 import type { CoreCatalog } from "../../../web/src/core/core-catalog"

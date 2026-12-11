@@ -39,7 +39,7 @@ const ctxOf = (): Omit<ActionContext, "naming"> => ({
 
 const run = (world: World, id: string, args: unknown = {}): PerformedIn =>
   performIn(world, `@matomezu/base:${id}`, args, undefined, ctxOf())
-// 行えた結果の世界
+// 行えた結果の状態
 const after = (world: World, done: PerformedIn): World => {
   if (!done.ok) throw new Error(`refused: ${JSON.stringify(done)}`)
   const tables = done.changes ? withChanges(world, done.changes) : world
@@ -50,14 +50,14 @@ const withRows = (world: World, ...rows: Folder[]): World => ({
   folders: { ...world.folders, ...Object.fromEntries(rows.map(r => [r.id, r])) },
 })
 const homeOf = (l: Library) => l.folders[HOME_ID]?.lineup ?? []
-// 常駐が書庫を整えたあとの世界（足りないシステムフォルダを sf1, sf2, … で足し、名前の重なりに番号を付ける。名前は世界の設定の言語で引く）
+// 常駐が書庫を整えたあとの状態（足りないシステムフォルダを sf1, sf2, … で足し、名前の重なりに番号を付ける。名前は状態の設定の言語で引く）
 const settledWorld = (world: World): World => {
   const filled = withSystemFolders(world, CORE_CATALOG, sequence("sf"))
   if (!filled) throw new Error("no home")
   return { ...world, ...withFreeTitles(filled.next, namingOf(CORE_CATALOG, world.settings)).next }
 }
 
-// 書庫ホームに、ビルトインのシステムフォルダ 7 つと、定義の無いシステムフォルダ gone と、フォルダ f を足した世界
+// 書庫ホームに、ビルトインのシステムフォルダ 7 つと、定義の無いシステムフォルダ gone と、フォルダ f を足した状態
 function prepared(settings = {}): World {
   const { state } = newStore({ now: () => NOW })
   const start = { ...worldOf(state.getState()), settings }

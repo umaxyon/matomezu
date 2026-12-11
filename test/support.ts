@@ -127,7 +127,7 @@ export function libraryWith(books: readonly Book[], outside: readonly (AnyPage |
   }
 }
 
-// 書庫 libraryWith(books, outside) を、ホストが知らせる形（置き場所から読んだままのページとフォルダの並び）にした物（instance.receive と常駐のエンジンに渡す世界の pages と folders）
+// 書庫 libraryWith(books, outside) を、ホストが知らせる形（置き場所から読んだままのページとフォルダの並び）にした物（instance.receive と常駐のエンジンに渡す状態の pages と folders）
 export function worldRows(
   books: readonly unknown[],
   outside: readonly (AnyPage | BinderEntry)[] = [],
@@ -139,7 +139,7 @@ export function worldRows(
 // 利用者の設定の無いとき（英語）の、ビルトインプラグインの名前を引く決まり
 export const NAMING = namingOf(CORE_CATALOG, NO_SETTINGS)
 
-// 常駐が書庫を整えた（core/library-settle.ts の settleLibrary。足りないシステムフォルダを足し、名前の重なりに番号を付ける）あとの世界を、store に届ける（matomezu/testing と同じ物）
+// 常駐が書庫を整えた（core/library-settle.ts の settleLibrary。足りないシステムフォルダを足し、名前の重なりに番号を付ける）あとの状態を、store に届ける（matomezu/testing と同じ物）
 export { settleIn } from "../web/src/store/settle"
 
 // 残したブック books（形を確かめる前の値。壊れた物も）を、ホストが置き場所に持つ形の行にした物（createMatomezu の saved に渡す）。
@@ -178,7 +178,7 @@ export function savedRows(books: readonly unknown[]): { pages: unknown[]; folder
   return { pages, folders }
 }
 
-// 世界の表: ブック books を分けた表に、書庫ホームとフォルダ others を足した物（テストの用意として表に直に置く）
+// 状態の表: ブック books を分けた表に、書庫ホームとフォルダ others を足した物（テストの用意として表に直に置く）
 export function worldTablesOf(books: readonly Book[], others: readonly HomeOrFolder[]): Library {
   const tables = tablesOf(books)
   if (others.length === 0) return tables

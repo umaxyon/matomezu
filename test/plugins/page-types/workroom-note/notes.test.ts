@@ -27,7 +27,7 @@ const withRows = <T>(rows: Record<string, T>, changes: Record<string, unknown> |
   return next
 }
 
-// ワークルーム r1 自身のワーカーブック b1（ページ p1）の在る世界で、行って書いた物を重ねていく
+// ワークルーム r1 自身のワーカーブック b1（ページ p1）の在る状態で、行って書いた物を重ねていく
 function notes(settings: Record<string, unknown> = {}) {
   let w: World = { ...yardWorld(), settings }
   const newId = sequence("n")
@@ -170,7 +170,7 @@ describe("字数の上限（利用者の設定）", () => {
     const a = n.act(ai("r1"), "note-line-add", { kind: "workroom", text: "あ".repeat(150) }).result?.line as string
     const b = n.act(ai("r1"), "note-line-add", { kind: "workroom", text: "い".repeat(150) }).result?.line as string
     const c = n.act(ai("r1"), "note-line-add", { kind: "workroom", text: "う".repeat(150) }).result?.line as string
-    // 上限を 200 に下げた世界で続ける（450 字で超えている）
+    // 上限を 200 に下げた状態で続ける（450 字で超えている）
     const low = { ...n.world(), settings: { [WORKROOM_NOTE_LIMIT.id]: 200 } }
     const run = (args: unknown, action: string) =>
       performIn(low, A(action), args, undefined, { ...yardCtx(ai("r1")), newId: sequence("m") }) as Done

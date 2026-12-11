@@ -35,7 +35,7 @@ func writeRollout(t *testing.T, text string) string {
 
 func lines(ls ...string) string { return strings.Join(ls, "\n") + "\n" }
 
-// 今の量は、最後の量の知らせの last_token_usage の total_tokens（キャッシュの分を引かない。累積の total_token_usage ではない）、物差しは model_context_window。
+// 今の量は、最後の量の知らせの last_token_usage の total_tokens（キャッシュの分を引かない。累積の total_token_usage ではない）、上限は model_context_window。
 // info が null の知らせとツールの結果の中の文字では決めない。圧縮の印のあとは、次の知らせまで読めない。書きかけの最後の行は読まない
 func TestReadContextUse(t *testing.T) {
 	for name, c := range map[string]struct {

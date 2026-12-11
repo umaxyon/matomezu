@@ -1,4 +1,4 @@
-// main が進んだら、入った差分で要る物（bun install・web/dist のビルド・Go の常駐の入れ替え・Claude Code のプラグインのキャッシュの入れ直し）を決めて、main の worktree で作り直す。テスターが使う
+// main が進んだら、入った差分で要る物（bun install・web/dist のビルド・Go の常駐の入れ替え・Claude Code・Codex のプラグインのキャッシュの入れ直し）を決めて、main の worktree で作り直す。テスターが使う
 import { execFileSync, spawn, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import {
@@ -25,7 +25,7 @@ import { stampPlugin } from "./plugin-stamp"
 
 const MAX_STARTS = 3
 
-export type Rebuilds = { install: boolean; web: boolean; go: boolean; plugin: boolean }
+export type Rebuilds = { install: boolean; web: boolean; go: boolean; claudePlugin: boolean; codexPlugin: boolean }
 
 // 変わったファイル（リポジトリからの相対）と、Go の実行ファイルに埋め込まれるファイルから、作り直す物を決める
 export function rebuildsFor(paths: string[], embeds: ReadonlySet<string>): Rebuilds {
@@ -43,7 +43,8 @@ export function rebuildsFor(paths: string[], embeds: ReadonlySet<string>): Rebui
           p.startsWith("third_party/noto-emoji/"),
       ),
     go: paths.some(p => p.endsWith(".go") || p === "go.mod" || p === "go.sum" || embeds.has(p)),
-    plugin: paths.some(p => p.startsWith("clients/claude-code/")),
+    codexPlugin: paths.some(p => p.startsWith("clients/codex/")),
+    claudePlugin: paths.some(p => p.startsWith("clients/claude-code/")),
   }
 }
 
@@ -151,10 +152,9 @@ async function replaceResident(main: string, addr: string): Promise<{ said: stri
   return { said: `常駐を ${MAX_STARTS} 回立て直しても同じ引数で起動しなかった`, placed }
 }
 
-function pluginCache(main: string): string | undefined {
-  const manifest = join(main, "clients/claude-code/.claude-plugin/plugin.json")
+function pluginCache(manifest: string, home: string): string | undefined {
   const { name, version } = JSON.parse(readFileSync(manifest, "utf8")) as { name: string; version: string }
-  const dir = join(homedir(), ".claude/plugins/cache", name, name, version)
+  const dir = join(home, "plugins/cache", name, name, version)
   return existsSync(dir) ? dir : undefined
 }
 
@@ -198,13 +198,14 @@ export async function rebuild(o: Options, from: string, to: string): Promise<str
       })
     : true
   // 本体が変わってもプラグインの印（本体の印を含む）が変わるので、写しを入れ直す。本体を作り直せなければ、新しい引数を古い本体が読まないように入れ直さない
-  if (need.plugin || need.go)
+  if (!built) {
+    done.push("プラグインの入れ直しをしない（新しい本体を置けなかった）")
+    return done
+  }
+  if (need.claudePlugin || need.go)
     await guard("プラグインの入れ直し", async () => {
-      if (!built) {
-        done.push("プラグインの入れ直しをしない（新しい本体を置けなかった）")
-        return false
-      }
-      const cache = pluginCache(o.main)
+      const source = join(o.main, "clients/claude-code")
+      const cache = pluginCache(join(source, ".claude-plugin/plugin.json"), join(homedir(), ".claude"))
       if (!cache) {
         done.push("プラグインの入れ直しが要る（キャッシュが無い）")
         return false
@@ -212,7 +213,7 @@ export async function rebuild(o: Options, from: string, to: string): Promise<str
       // 印を書いた写しを外で作ってから移す（使われているキャッシュに印の無い hooks.json が見える隙を作らない）
       const copy = mkdtempSync(join(tmpdir(), "matomezu-plugin-"))
       try {
-        cpSync(join(o.main, "clients/claude-code"), copy, { recursive: true })
+        cpSync(source, copy, { recursive: true })
         // 本体の印が読めなければ印を書かない（比べる側は分からないとして何も知らせない）
         const build = devBuild(o.main)
         if (build) stampPlugin(copy, build)
@@ -226,6 +227,23 @@ export async function rebuild(o: Options, from: string, to: string): Promise<str
       } finally {
         rmSync(copy, { recursive: true, force: true })
       }
+    })
+  if (need.codexPlugin)
+    await guard("Codex のプラグインの入れ直し", async () => {
+      const source = join(o.main, "clients/codex")
+      const home = process.env.CODEX_HOME || join(homedir(), ".codex")
+      const cache = pluginCache(join(source, ".codex-plugin/plugin.json"), home)
+      if (!cache) {
+        done.push("Codex のプラグインの入れ直しが要る（キャッシュが無い）")
+        return false
+      }
+      return await step("Codex のプラグインのキャッシュの入れ直し", "codex-plugin", [
+        "rsync",
+        "-ac",
+        "--delete",
+        `${source}/`,
+        `${cache}/`,
+      ])
     })
   return done
 }

@@ -1,4 +1,4 @@
-// 書庫・ブック・ブックの外のページを変えたアクションの結果を、世界に対して変わった物だけの形にする。木の決まりと名前の重なりを確かめ、無くなった物をアノテーションから外す
+// 書庫・ブック・ブックの外のページを変えたアクションの結果を、状態に対して変わった物だけの形にする。木の決まりと名前の重なりを確かめ、無くなった物をアノテーションから外す
 
 import { type Annotation, prune } from "./annotation"
 import { allPagesOf } from "./book"
@@ -18,7 +18,7 @@ import { REMOVED } from "./records"
 import { deadReferences, newReferencesHold, unreadTargets } from "./references"
 import type { Book } from "./schema/book"
 
-// 書庫の変わりに、隠しページで生まれるタイプの新しいページを隠しページにして入れる関数（メディエーターの bornHiddenIn。世界 world に id が無かったページ）。
+// 書庫の変わりに、隠しページで生まれるタイプの新しいページを隠しページにして入れる関数（メディエーターの bornHiddenIn。状態 world に id が無かったページ）。
 // アクション action の変わりにかける。画面の履歴の置き直し（restores）は、段に記した hidden のまま入れるので、かけない
 type BornHidden = (changes: TableChanges) => TableChanges
 export const bornOf =
@@ -39,7 +39,7 @@ export function changedLibrary(
   if (!done.ok) return done
   const library: Library = { pages: world.pages, folders: world.folders }
   const made = rowChanges(library, done.next as Library)
-  // 木の決まりを守っていた世界は、行った後も守る
+  // 木の決まりを守っていた状態は、行った後も守る
   const changes = born(placedChanges(world, made))
   const after = withChanges(world, changes)
   if (!treeHolds(after))
@@ -77,8 +77,8 @@ export function changedLibrary(
   }
 }
 
-// 変わり changes が新しく足すページ・フォルダの id が、世界 world にもう在るか（行う前のブック before に無かった物を足すなら、その id は世界のどこにも無いこと。
-// ページもフォルダも、ちょうど 1 つのフォルダに入り、id は世界の中で重ならない）
+// 変わり changes が新しく足すページ・フォルダの id が、状態 world にもう在るか（行う前のブック before に無かった物を足すなら、その id は状態のどこにも無いこと。
+// ページもフォルダも、ちょうど 1 つのフォルダに入り、id は状態の中で重ならない）
 const collides = (world: Library, before: readonly Book[], changes: TableChanges): boolean =>
   createdIn(before, changes).some(id => id in world.pages || id in world.folders)
 

@@ -152,7 +152,7 @@ func (o Options) aiAssetImage(w http.ResponseWriter, r *http.Request) {
 func (h *Hub) aiSeesAsset(id string) (bool, error) {
 	// 数えるのはエンジンに通すので重い。集めるのだけ鍵を持ち、数える間はほかを止めない
 	h.mu.Lock()
-	p := h.pointingBodies(h.aiSeesPage, func(id string) bool { return !h.outOfSight(id) }, func(subject string) bool { return h.kinds[subject].AI }, allNotes)
+	p := h.pointingBodies(h.aiSeesPage, func(id string) bool { return !h.outOfSight(id) }, func(subject string) bool { return h.kinds[subject].AI }, allAnnotations)
 	h.mu.Unlock()
 	used, err := h.assetsInUse(p, nil)
 	if err != nil {

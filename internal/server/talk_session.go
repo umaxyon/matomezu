@@ -156,7 +156,7 @@ func (h *Hub) TalkedBy(sessionID string, p aiProgram, candidates []string, joine
 		}
 	}
 	// ターンが始まったセッションの AI は生きているので、結ばれた参加者（受け入れ済みで準備中でない）が呼ばれたとして数える
-	// （道具を呼ばないターンでも、有効時間を過ぎた参加者が生きている印に戻る。行列の AI 間メッセージは渡さないので、Called は使わない）
+	// （ツールを呼ばないターンでも、有効時間を過ぎた参加者が生きている印に戻る。キューの AI 間メッセージは渡さないので、Called は使わない）
 	if len(candidates) == 0 {
 		now := time.Now()
 		for _, s := range records {

@@ -29,7 +29,7 @@ func (h *Hub) dropStrayRecipients() error {
 	if err := h.putAnnotationLists(kept); err != nil {
 		return err
 	}
-	return h.sweepHeldNotes(func(_ heldOn, body json.RawMessage) (json.RawMessage, bool, error) {
+	return h.sweepHeldAnnotations(func(_ heldOn, body json.RawMessage) (json.RawMessage, bool, error) {
 		return h.engine.AnnotationsSentTo(body, rooms)
 	})
 }

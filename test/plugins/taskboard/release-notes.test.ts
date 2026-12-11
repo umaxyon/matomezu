@@ -25,7 +25,7 @@ type Done = PerformedIn & {
   hostMessages?: readonly { workroom: string; text: string }[]
 }
 
-// 書いた物（行・レコード）を世界に重ねる
+// 書いた物（行・レコード）を状態に重ねる
 const withRows = <T>(rows: Record<string, T>, changes: Record<string, unknown> | undefined) => {
   const next = { ...rows }
   for (const [id, row] of Object.entries(changes ?? {})) {

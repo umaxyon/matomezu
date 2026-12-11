@@ -8,9 +8,9 @@ import (
 // recipientlessKinds は、送り先（props の workroom）を持つようになった base のアノテーションの種類（伝言とマーク）
 var recipientlessKinds = map[string]bool{"@matomezu/base:note": true, "@matomezu/base:mark": true}
 
-// dropRecipientlessNotes は、送り先のワークルームを持たない伝言とマークを、ページごとのアノテーションの並びから外す（並びが空になったページの行は消す）。
+// dropRecipientlessAnnotations は、送り先のワークルームを持たない伝言とマークを、ページごとのアノテーションの並びから外す（並びが空になったページの行は消す）。
 // 送り先を選んで付けるようになる前の物で、どの AI に送るかが分からないため
-func dropRecipientlessNotes(tx *sql.Tx) error {
+func dropRecipientlessAnnotations(tx *sql.Tx) error {
 	rows, err := tx.Query(`SELECT page, body FROM page_annotations`)
 	if err != nil {
 		return err
