@@ -40,8 +40,13 @@
   fill: var(--rating-text);
   font-weight: 700;
 }
-/* 星の数のつまみ（項目の枠の外の右、星の列の高さの真ん中） */
+/* 星の数のつまみ（項目の右に立つスタンドの中、星の列の高さの真ん中）。スタンドの箱はポインタを受けず、つまみだけが受ける */
+.gripStand {
+  display: block;
+  overflow: visible;
+}
 .grip {
+  pointer-events: auto;
   fill: #fff;
   stroke: var(--skin-accent);
   cursor: ew-resize;

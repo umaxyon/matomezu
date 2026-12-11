@@ -1,7 +1,7 @@
 // 星の段階評価のビュー: 星の列（と、出すなら値の数）をピクトの所に、字をそのすぐ下に、テキスト最大幅で折り返した行で置く（rating.ts の ratingLayout）。
 // 星を押して動かさずに離すと、その星までの値にする（同じ値なら 0。0.5 刻みなら星の左半分で半分）。ダブルクリックの 2 回の押しで値が変わらないよう、少し待ってから書く。
 // Ctrl（Mac は ⌘）を押しながらは、選ぶだけで値を変えない。押すことは紙へも渡すので、選んでいなければ選ぶのと同時に値が変わり、動かせば形を運ぶ。
-// 1 つだけ選んでいる間は、項目の枠の右の辺の少し外に星の数のつまみを出し（星の列の高さの真ん中。引く間は星の数をビューに持ち、離したら 1 回で書く）、形の上にバー（RatingBar.tsx）を立てる。
+// 1 つだけ選んでいる間は、項目の枠の右に立つスタンドに星の数のつまみを出し（星の列の高さの真ん中。引く間は星の数をビューに持ち、離したら 1 回で書く）、形の上にバー（RatingBar.tsx）を立てる。
 // 形のどこかをダブルクリックするか、選んで Enter を押すと、字をその場で書く（commands.ts。Enter は自分の要素が名乗るキーの範囲で受け、1 つだけ選ばれたときに焦点がどこにも無ければ自分に入れる。書いている間は、字の行の代わりに入力Formを描く）。
 // 書けない（認可ステップが止めた・ロック）ときと、選択の道具でないとき・置こうとしている間は、星を押しても値を変えない（書けなければ、つまみも出さない）
 import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from "react"
@@ -22,6 +22,7 @@ import {
   onPressAnywhere,
   RichInput,
   type RichInputHandle,
+  Stand,
   useInPlaceInput,
 } from "../../base/ui"
 import {
@@ -64,9 +65,10 @@ interface Press {
   y: number
 }
 
-// 星の数のつまみの半径と、項目の枠の右の辺からつまみの中心までの間（画面の px。倍率で大きさを変えない）。枠のつまみと重ならないよう枠の外に出す
+// 星の数のつまみの半径と線の太さ（画面の px。スタンドに描くので倍率で大きさを変えない）
 const GRIP_R = 5
-const GRIP_OUT = 14
+const GRIP_LINE = 1.5
+const GRIP_BOX = 2 * (GRIP_R + GRIP_LINE)
 // 星を 1 回押してから値を書くまで待つ間（ms）。この間に 2 回目が来ればダブルクリックで、値は変えずに字を書き始める
 const DOUBLE_PRESS_WAIT = 400
 
@@ -176,7 +178,8 @@ export function RatingView({ id, props, size, zoom }: ItemViewProps<Props>) {
   }, [writing])
   const draft = input.text === NO_DRAFT ? props.caption : input.text
   const room = Math.max(size.w - 2 * ART_LOOK.padX, 1)
-  const gripR = GRIP_R / zoom
+  // つまみの中心の高さ（スタンドの上の端、つまり項目の上の辺から。画面の px）
+  const gripY = (figure.y + shown.starSize / 2) * zoom
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: ダブルクリックで字を書くのは、選んで Enter でもできる
     <div
@@ -188,7 +191,7 @@ export function RatingView({ id, props, size, zoom }: ItemViewProps<Props>) {
       tabIndex={-1}
       onDoubleClick={() => {
         stopWait()
-        if (stage.pans || !start.shown) return
+        if (stage.pans || !start.shown || !start.enabled) return
         select([id])
         start.run()
       }}
@@ -216,19 +219,25 @@ export function RatingView({ id, props, size, zoom }: ItemViewProps<Props>) {
             {valueText(shown)}
           </text>
         )}
-        {stage.only && writable && !writing && (
-          <circle
-            className={styles.grip}
-            cx={size.w - figure.x + GRIP_OUT / zoom}
-            cy={shown.starSize / 2}
-            r={gripR}
-            strokeWidth={1.5 / zoom}
-            data-grip="max"
-            aria-label={t("Number of stars")}
-            {...grip}
-          />
-        )}
       </svg>
+      {stage.only && writable && !writing && (
+        // 星の数のつまみ: 項目の枠のつまみと重ならないよう、項目の右に立つスタンドに、星の列の高さで描く
+        <Stand anchor={id} side="right" through>
+          <svg className={styles.gripStand} width={GRIP_BOX} height={gripY + GRIP_BOX / 2} aria-hidden="false">
+            <title>{t("Number of stars")}</title>
+            <circle
+              className={styles.grip}
+              cx={GRIP_BOX / 2}
+              cy={gripY}
+              r={GRIP_R}
+              strokeWidth={GRIP_LINE}
+              data-grip="max"
+              aria-label={t("Number of stars")}
+              {...grip}
+            />
+          </svg>
+        </Stand>
+      )}
       {writing ? (
         <RichInput
           marks="rich"
