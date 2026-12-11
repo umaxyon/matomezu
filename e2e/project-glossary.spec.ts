@@ -11,7 +11,7 @@ import { mailboxPane } from "./helpers/mail"
 import { noteText, tellStand } from "./helpers/note"
 import { pickFromMenu } from "./helpers/stage-menu"
 import { storedBooks, storedRecords } from "./helpers/stored"
-import { showStoryMap } from "./helpers/taskboard"
+import { addProject, showStoryMap } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL, controlCenterScreen, placeUrl } from "./helpers/url"
 
 type Project = { id: string; name: string }
@@ -22,7 +22,7 @@ const PROJECT = "@matomezu/taskboard:project"
 // プロジェクトを 1 つ作り、その id と名前
 async function newProject(page: Page): Promise<Project> {
   await page.goto(CONTROL_CENTER_URL)
-  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  await addProject(page)
   return (await storedRecords<Project>(page.request, PROJECT))[0]!
 }
 

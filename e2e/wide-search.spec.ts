@@ -5,6 +5,7 @@ import { aiPerform, fullIds } from "./helpers/ai"
 import { openLibraryScreen } from "./helpers/library"
 import { leftSidePanel } from "./helpers/side-panel"
 import { storedRecords } from "./helpers/stored"
+import { addProject } from "./helpers/taskboard"
 import { CONTROL_CENTER_URL } from "./helpers/url"
 
 const PROJECT = "@matomezu/taskboard:project"
@@ -16,7 +17,7 @@ test.use({ viewport: { width: 1280, height: 720 } })
 // プロジェクトを足し（e2e の用意はレコードを空にする）、そのレーンに、題に word を含むチケットと、含まないチケットを足す
 async function setup(page: Page, word: string) {
   await page.goto(CONTROL_CENTER_URL)
-  expect((await aiPerform(page, { action: "@matomezu/taskboard:project-add", args: {} })).ok).toBe(true)
+  await addProject(page)
   const first = (await storedRecords<Project>(page.request, PROJECT))[0]!
   const lane = first.lanes.find(l => l.kind === "lane")!.id
   const hit = await aiPerform(page, {
