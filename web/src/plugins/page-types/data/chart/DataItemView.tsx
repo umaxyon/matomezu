@@ -104,7 +104,6 @@ const DELTA_COLORS = { good: textColorVarName(textColorId("success")), bad: text
 const TREND_MARKS = { up: "▲", down: "▼", flat: "±" } as const
 
 function CardsView({ cards }: { cards: Card[] }) {
-  const t = useMessages(kit)
   return (
     <div className={styles.cards}>
       {cards.map(c => (
@@ -128,7 +127,7 @@ function CardsView({ cards }: { cards: Card[] }) {
                   ? undefined
                   : { color: `var(${c.delta.good ? DELTA_COLORS.good : DELTA_COLORS.bad})` }
               }
-              text={`${TREND_MARKS[c.delta.trend]} ${c.delta.text}${t("(from the previous row)")}`}
+              text={`${TREND_MARKS[c.delta.trend]} ${c.delta.text}`}
             />
           )}
         </div>
