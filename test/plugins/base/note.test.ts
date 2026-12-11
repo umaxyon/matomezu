@@ -481,7 +481,7 @@ test("「AIに伝える」は、スクリーンのプラグイン状態に、新
   expect(stand()).toMatchObject({ anchors: [a] })
 })
 
-test("参加中の AI がいなければ、鳥の道具は使えない（伝言もマークも付けられない）", () => {
+test("参加中の AI がいなければ、鳥ツールは使えない（伝言もマークも付けられない）", () => {
   const store = newStore()
   const tool = () => {
     const state = store.state.getState()

@@ -50,7 +50,7 @@ export function shownFolderOf(
     : openedFolderOf(folders, folder, shown)
 }
 
-// 開いているフォルダ opened の鳥レンジ表示対象（鳥の道具で囲んだ所の）: 作業机の下の行は実の物（書庫に無い作業机の行は folder）
+// 開いているフォルダ opened の鳥レンジ表示対象（鳥ツールで囲んだ所の）: 作業机の下の行は実の物（書庫に無い作業机の行は folder）
 export function openedShownOf(folders: Folders, opened: string, desks: LibraryShown["desks"]): Shown {
   const id = realOf(desks, folders, opened)
   const shown = libraryShownOf(folders, id)

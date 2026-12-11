@@ -63,7 +63,7 @@ export function isAdminActor(actor: Actor, ctx: Pick<ActionContext, "records">):
   return id !== NO_WORKROOM && adminWorkroom(ctx) === id
 }
 
-// 行う者 actor が管理者のワークルームの AI か（読み口 read は adminWorkroomIn と同じ物。管理者がいなければ、どの AI も違う）
+// アクター actor が管理者のワークルームの AI か（読み口 read は adminWorkroomIn と同じ物。管理者がいなければ、どの AI も違う）
 export function isAdminActorIn(actor: Actor, read: RecordReader): boolean {
   const id = workroomOfActor(actor)
   return id !== NO_WORKROOM && adminWorkroomIn(read) === id
