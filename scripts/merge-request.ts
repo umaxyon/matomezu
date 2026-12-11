@@ -38,14 +38,9 @@ import {
 import { capped, inSlice } from "./mem-cap"
 import {
   appendHistory,
-  bunFailures,
-  describe,
-  type Failure,
   GENERATED,
   GO_MEM_GB,
-  goFailures,
   LINT,
-  lintFailures,
   queueDir,
   queuedRequests,
   type Request,
@@ -55,11 +50,11 @@ import {
   runFull,
   stoppedOf,
   TYPECHECK,
-  typecheckFailures,
   unreadByTests,
   unreadFailure,
 } from "./merge-queue"
 import { transcriptOf, workroomOf } from "./restart-subs"
+import { bunFailures, describe, type Failure, goFailures, lintFailures, typecheckFailures } from "./step-failures"
 import { knownFailures, knownKey, testerStopped } from "./tester"
 import { selectUnitTests } from "./unit-select"
 
