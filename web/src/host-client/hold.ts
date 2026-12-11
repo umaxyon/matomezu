@@ -1,0 +1,80 @@
+// 中身を持つステージエントリを常駐に名乗る手順（POST /api/hold）: 1 つずつ送り、答えが来たら最新の組を送る。
+// 名乗れなかったら、名乗っている間のまま RETRY_MS 待ち、そのときのつながりで名乗り直す（切れていれば、次の hello で名乗る）。
+// 答えを確かめた世界に当てるのと、名乗っている間に常駐が中身ごと知らせたページを覚えるのは serverClient（applied・asking）。
+// 窓のインスタンスとつなぐ（connect）たびに作る
+
+import type { z } from "zod"
+import type { Net } from "./net"
+import { RETRY_MS } from "./send-queue"
+import { HOLD_ANSWER } from "./server-schemas"
+
+// 中身を持つ物の名乗りの答えがこれより長く来なければ、常駐のログに書く
+const HOLD_SLOW_MS = 5_000
+
+export type HoldAnswer = z.infer<typeof HOLD_ANSWER>
+
+export function createHolding(
+  net: Net,
+  deps: {
+    client: () => string // 今のつながりの番号（つながっていなければ空）
+    entries: () => readonly string[] // 窓が中身を持つステージエントリ
+    online: () => boolean
+    logLine: (line: string) => void
+    // 名乗りを送ったとき（true）と、答えを当て終えたか名乗れなかったとき（false）
+    asking: (on: boolean) => void
+    // 名乗りの答えを当てる。current は、答えを待つ間に窓が持つ物を変えなかったか
+    applied: (answer: HoldAnswer, current: boolean) => void
+  },
+): { tell: () => void; stop: () => void } {
+  let heldAs: { client: string; entries: string } | null = null // 答えを受けた名乗り
+  let holding = false
+  let stopRetry = () => {} // 名乗り直すまでの待ちを止める
+  const tell = () => {
+    const client = deps.client()
+    if (holding || !client) return
+    const entries = deps.entries()
+    const now = JSON.stringify(entries)
+    if (heldAs?.client === client && heldAs.entries === now) return
+    holding = true
+    deps.asking(true)
+    const as = client
+    // 答えが HOLD_SLOW_MS 来なければ、常駐のログに書く（答えないまま残ると、つなぎ直しても名乗り直さず、開いた物の中身が出ない）
+    const stopWaiting = net.later(
+      () => deps.logLine(`no answer in ${HOLD_SLOW_MS}ms to holding ${entries.length} entries as ${as}`),
+      HOLD_SLOW_MS,
+    )
+    const settled = () => {
+      stopWaiting()
+      holding = false
+      deps.asking(false)
+      tell()
+    }
+    // 名乗れなかった訳を常駐のログに書いて、少し待って名乗り直す（待つ間につなぎ直したら、新しいつながりで名乗る）
+    const refused = (why: string) => {
+      stopWaiting()
+      deps.asking(false)
+      deps.logLine(`could not hold ${entries.length} entries as ${as}: ${why}; asking again in ${RETRY_MS}ms`)
+      stopRetry = net.later(() => {
+        holding = false
+        if (deps.online()) tell()
+      }, RETRY_MS)
+    }
+    void net
+      .fetch("api/hold", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ client: as, entries }),
+      })
+      .then(async res => {
+        if (!res.ok) return refused(`status ${res.status}`)
+        const answer = HOLD_ANSWER.parse(await res.json())
+        // 答えの前につなぎ直した: 新しいつながりで名乗り直す
+        if (as !== deps.client()) return settled()
+        deps.applied(answer, JSON.stringify(deps.entries()) === now)
+        heldAs = { client: as, entries: now }
+        settled()
+      })
+      .catch(e => refused(e instanceof Error ? e.message : String(e)))
+  }
+  return { tell, stop: () => stopRetry() }
+}
