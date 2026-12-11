@@ -1,5 +1,5 @@
 // クエスチョンのページのフィールド: 質問文 question と、選択肢 choices（無ければ自由入力だけ。pick は択一 one か複数 many）。選択肢は id で指し、推しの印は recommended。
-// 選択肢・スニペット・コールアウトは id なしで受けて id を振る（利用者は鳥の道具で、その id に伝言やマークを付ける）。直すときは、前と同じ物（選択肢はラベル、
+// 選択肢・スニペット・コールアウトは id なしで受けて id を振る（利用者は鳥ツールで、その id に伝言やマークを付ける）。直すときは、前と同じ物（選択肢はラベル、
 // スニペットは文、コールアウトは種類と文が同じ物）は前の id を継ぐ（相談された間に AI が直しても、選んでいた選択肢と、変えなかった物に付けたアノテーションが残る）。
 // 目に見える物の話は図（scrap）で見せさせ、図で見せられない長い説明は、ワーカーブックのほかのページに書かせ、そのページを説明のページ detail で指す（問いの文の下に、そのページを開くリンクを出す）。
 // 字数の上限（問いの文・問いの名前・選択肢の説明）は、AI が書くときに受ける形だけに付け、ページのデータの形には付けない（上限より長い問いの文を持つページも読める）。字数は字（コードポイント）で数える
@@ -92,7 +92,7 @@ const SNIPPET_SHAPE = {
   text: SNIPPET_TEXT,
   label: z.string().trim().min(1).describe("A short heading shown above it (to tell snippets apart)").optional(),
 }
-// id の無いスニペットもある（それには、鳥の道具で付けられない）
+// id の無いスニペットもある（それには、鳥ツールで付けられない）
 const SNIPPET = z.strictObject({ ...SNIPPET_SHAPE, id: z.string().min(1).optional() })
 
 const NEW_SNIPPET = z.strictObject({
@@ -126,7 +126,7 @@ export const MAX_CALLOUT_TITLE_LENGTH = MAX_QUESTION_TITLE_LENGTH
 export const MAX_CALLOUT_TEXT_LENGTH: Readonly<Record<CalloutKind, number>> = { plain: 300, info: 200, warn: 200 }
 
 const CALLOUT_TEXT = z.string().trim().min(1)
-// id の無いコールアウトもある（それには、鳥の道具で付けられない）
+// id の無いコールアウトもある（それには、鳥ツールで付けられない）
 const CALLOUT = z.strictObject({
   id: z.string().min(1).optional(),
   kind: z.enum(CALLOUT_KINDS),

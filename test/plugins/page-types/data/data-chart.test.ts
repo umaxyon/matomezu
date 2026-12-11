@@ -19,7 +19,7 @@ import {
   labelSizeAfter,
   rowOrder,
 } from "../../../../web/src/plugins/page-types/data/chart/cartesian"
-import { type DataProps, DataPropsSchema } from "../../../../web/src/plugins/page-types/data/chart/data"
+import { type ChartProps, ChartPropsSchema } from "../../../../web/src/plugins/page-types/data/chart/chart"
 import { chartMotions, cssPx, motionOf, motionState } from "../../../../web/src/plugins/page-types/data/chart/motion"
 import { MAX_SLICES, pieLayout } from "../../../../web/src/plugins/page-types/data/chart/pie"
 import { formatNumber, niceTicks } from "../../../../web/src/plugins/page-types/data/chart/scale"
@@ -27,7 +27,7 @@ import { scatterLayout } from "../../../../web/src/plugins/page-types/data/chart
 import { cartesianTip, pieTip, scatterTip, seriesNames } from "../../../../web/src/plugins/page-types/data/chart/tips"
 import type { Table } from "../../../../web/src/plugins/page-types/data/dataset/table"
 
-const props = (p: Record<string, unknown>): DataProps => DataPropsSchema.parse(p)
+const props = (p: Record<string, unknown>): ChartProps => ChartPropsSchema.parse(p)
 
 // 月（文字）・売上・目標（数）の表
 const TABLE: Table = {

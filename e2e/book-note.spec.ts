@@ -1,4 +1,4 @@
-// 書庫の本に付ける伝言: 鳥の道具で本の行を押すと、その本に付ける伝言のスタンドが出て、付けた伝言は中身の並びの行のそばに出て、ツリーの行には角の印が出る（中身の並びに無ければツリーの行のそばに出る）。
+// 書庫の本に付ける伝言: 鳥ツールで本の行を押すと、その本に付ける伝言のスタンドが出て、付けた伝言は中身の並びの行のそばに出て、ツリーの行には角の印が出る（中身の並びに無ければツリーの行のそばに出る）。
 // AI は read_book の bookAnnotations で読み、on.book で既読にすると、行の角のチェックに替わる
 
 import { expect, joinedAiAuth, test } from "./fixtures"
@@ -7,7 +7,7 @@ import { openLibraryScreen } from "./helpers/library"
 import { noteText, tellStand } from "./helpers/note"
 import { picker, pickTool } from "./helpers/tool-picker"
 
-test("書庫の画面で鳥の道具にして本の行を押すと、その本に伝言が付き、吹き出しは中身の並びの行のそばに、ツリーの行には角の印が出る。AI が on.book で既読にすると角のチェックに替わる", async ({
+test("書庫の画面で鳥ツールにして本の行を押すと、その本に伝言が付き、吹き出しは中身の並びの行のそばに、ツリーの行には角の印が出る。AI が on.book で既読にすると角のチェックに替わる", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -83,7 +83,7 @@ test("書庫の画面で鳥の道具にして本の行を押すと、その本�
   await expect(page.getByText("表紙を直して")).toHaveCount(0)
 })
 
-test("書庫の検索の結果の本の行も、鳥の道具で押すとその本に伝言が付く", async ({ page }) => {
+test("書庫の検索の結果の本の行も、鳥ツールで押すとその本に伝言が付く", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto("/")
   await page.bringToFront()

@@ -76,7 +76,7 @@ export const SPLIT_BACK = kit.defineScreenCommand({
   when: ctx => current(ctx)?.stages === false && splitting(ctx),
 })
 
-// ステージを並べないスクリーンの範囲の Escape: 鳥の道具なら鳥から戻るのを先に、そうでなければ split-back
+// ステージを並べないスクリーンの範囲の Escape: 鳥ツールなら鳥から戻るのを先に、そうでなければ split-back
 export const SCREEN_CANCEL = kit.defineScreenCommand({
   id: "screen-cancel",
   shownToVisitors: true,
@@ -105,7 +105,7 @@ export const BOOK_SCREEN_CLOSE = kit.defineScreenCommand({
   when: ctx => ctx.screen.def === BOOK_SCREEN_DEF.id && screensOf(ctx).length > 1,
 })
 
-export const SPLIT_KEYS = [
+export const SCREEN_CANCEL_KEYS = [
   kit.defineKey({
     id: "screen-cancel-escape",
     key: "Escape",

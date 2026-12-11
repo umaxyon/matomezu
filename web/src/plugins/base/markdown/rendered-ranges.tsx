@@ -1,4 +1,4 @@
-// 描いた Markdown の文書（MarkdownDocumentView）の上で、原文の [start, end) と描いた要素の Range を行き来する（検索の当たりを光らせる・鳥の道具で選んだ字をスパンにする）。
+// 描いた Markdown の文書（MarkdownDocumentView）の上で、原文の [start, end) と描いた要素の Range を行き来する（検索の当たりを光らせる・鳥ツールで選んだ字をスパンにする）。
 // 描いた文書は、字を見える字と原文の対応ごとに割った要素（data-markdown-at に原文の頭、置き換えなら data-markdown-end に終わり）を引く。置き換え（エスケープ・文字参照など）は少しでもかかればまるごと当て、
 // どの字にも当たらない当たり（記号だけ・画像など）はいちばん外のブロックごと当てる
 import type { MarkdownBlock, MarkdownRun } from "./parse"

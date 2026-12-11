@@ -20,7 +20,7 @@ import type { Table } from "../dataset/table"
 import { kit } from "../kit"
 import styles from "./ChartView.module.css"
 import { barPath, type CartesianLayout, CHART_LOOK, cartesianLayout } from "./cartesian"
-import { DATA_VIEW_TITLES, type DataProps } from "./data"
+import { CHART_VIEW_TITLES, type ChartProps } from "./chart"
 import { LabelGrip } from "./LabelGrip"
 import { type ChartMotions, chartMotions, cssPx, type MotionTrigger } from "./motion"
 import { type PieLayout, pieLayout } from "./pie"
@@ -64,7 +64,7 @@ export function ChartView({
   motion,
 }: {
   table: Table
-  props: DataProps
+  props: ChartProps
   size: Size
   id: string
   motion: { trigger: MotionTrigger | null; round: number } // 動かすきっかけと、その回の番号（変われば描き直して動かし直す）
@@ -116,7 +116,7 @@ export function ChartView({
         height={size.h}
         viewBox={`0 0 ${size.w} ${size.h}`}
         role="img"
-        aria-label={t(DATA_VIEW_TITLES[props.view])}
+        aria-label={t(CHART_VIEW_TITLES[props.view])}
       >
         {body}
       </svg>
