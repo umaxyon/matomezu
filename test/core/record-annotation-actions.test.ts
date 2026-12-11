@@ -86,7 +86,7 @@ test("答えない id・スパン・種類を書かない record・受けない�
   expect(update.ok).toBe(false)
 })
 
-test("プロジェクトにはレーンに付き、閉じたプロジェクトにも付けられる", () => {
+test("プロジェクトにはレーンとプロジェクトそれ自身に付き、閉じたプロジェクトにも付けられる。ほかの id には付かない", () => {
   const { perform, room, project, worldWith, store } = ready()
   const held = store.state.getState().records[PROJECT]?.[project] as
     | { lanes: readonly { kind: string; id: string }[] }
@@ -97,7 +97,8 @@ test("プロジェクトにはレーンに付き、閉じたプロジェクト�
   const add = (anchors: unknown) =>
     performIn(worldWith(), ADD, { workroom: room, anchors, text: "x", removeOnRead: false }, on, { ...ctx, ...one }).ok
   expect(add([lane])).toBe(true)
-  expect(add([project])).toBe(false)
+  expect(add([project])).toBe(true)
+  expect(add(["no-such-lane"])).toBe(false)
 })
 
 test("ワークルームが無いか空室なら、レコードにも付けられない。参加中の AI がいるワークルームになら付けられる", () => {

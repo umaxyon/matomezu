@@ -31,7 +31,7 @@ export function duplicatedBook(
     }
     if (entry.kind === "binder") {
       const { id: _binder, kind: _kind, lineup: pages, background, ...rest } = entry
-      const made = addBinder(next, { ...rest, ...copiedBackground(background, newId) }, newId)
+      const made = addBinder(next, { ...rest, ...copiedBackground(catalog, background, newId) }, newId)
       const filled = withPagesCopied(catalog, made.book, made.binder, pages, newId)
       if ("declined" in filled) return filled
       next = filled.book
@@ -42,7 +42,7 @@ export function duplicatedBook(
     if (problem === "content") return UNRENEWABLE_DECLINED
     if (problem) return { declined: `page: ${page.type} pages cannot be duplicated` }
     const { id: _page, locked: _pageLocked, ...content } = page
-    const added = addPage(next, renewedIds(page, content, newId), {}, newId)
+    const added = addPage(next, renewedIds(catalog, page, content, newId), {}, newId)
     if (added === NO_BINDER) return { declined: "the copy of the book did not take its pages" }
     next = added.book
   }

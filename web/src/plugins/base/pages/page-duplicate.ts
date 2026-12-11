@@ -71,7 +71,7 @@ export function duplicatedPage<B extends StageLineup>(
   if (title !== undefined && titles.includes(title))
     return { declined: `title: another page there has the title ${title}`, kind: TITLE_TAKEN }
   const { id: _id, locked: _locked, ...content } = at.page
-  const copy = { ...renewedIds(at.page, content, newId), title: title ?? freeTitle(at.page.title, titles) }
+  const copy = { ...renewedIds(catalog, at.page, content, newId), title: title ?? freeTitle(at.page.title, titles) }
   const index = siblings.findIndex(e => e.id === page) + 1
   const added = addPage(book, copy, at.binder !== NO_BINDER ? { binder: at.binder.id, index } : { index }, newId)
   return added !== NO_BINDER

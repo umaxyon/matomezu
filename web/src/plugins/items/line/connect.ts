@@ -4,12 +4,13 @@
 
 import { type CoreCatalog, findShape, type ItemPage, NO_ITEM, type Point, walkShapes } from "../../../plugin-api"
 import { isConnectable } from "../../../plugin-api/builtin"
-import type { PortArea } from "../../base"
+import { NO_SHAPE_DEF, type PortArea, shapeDefOf } from "../../base"
 import { drawLines } from "./drawn"
 import { nearestAt, pointAt, type Rect } from "./geom"
 import type { Head } from "./heads"
+import { dropPart, sideVertex } from "./part-ends"
 import { areaOn, canConnect, dropOn, type EndOn, endOnProps, holdsFigure, linesOf, type PlacedLine } from "./placed"
-import { perimeterAt, vertexAt } from "./route-ends"
+import { perimeterAt } from "./route-ends"
 import type { Side } from "./route-shape"
 import { cornerAt, nearestCorner, perimeter, selfLoop } from "./selfloop"
 
@@ -23,6 +24,14 @@ export function connectable(catalog: CoreCatalog, page: ItemPage, id: string): b
   return found !== NO_ITEM && isConnectable(catalog, found.shape)
 }
 
+// 形 id が接点パート（行）を持つ形か（形の定義の partsOf）。行を持つ形は、どの行に落とすかで引ける線が変わるので、落とす先の候補に残す（落としたあとアクションが確かめる）
+function hasParts(catalog: CoreCatalog, page: ItemPage, id: string): boolean {
+  const found = findShape(page, id)
+  if (found === NO_ITEM) return false
+  const def = shapeDefOf(catalog, found.shape.item)
+  return def !== NO_SHAPE_DEF && def.partsOf !== undefined
+}
+
 // 形 from から線を引ける相手（どの深さの子の形も。from 自身は自分に戻る線として入る）。from がつなげる形でなければ無い
 export function targetsFrom(catalog: CoreCatalog, page: ItemPage, from: string): Set<string> {
   if (!connectable(catalog, page, from)) return new Set()
@@ -30,13 +39,17 @@ export function targetsFrom(catalog: CoreCatalog, page: ItemPage, from: string):
   return new Set(
     walkShapes(page)
       .map(s => s.shape.id)
-      .filter(id => connectable(catalog, page, id) && canConnect(lines, from, id)),
+      .filter(
+        id =>
+          connectable(catalog, page, id) &&
+          (canConnect(lines, from, id) || hasParts(catalog, page, from) || hasParts(catalog, page, id)),
+      ),
   )
 }
 
 // 形 r の side の辺の〇の中心（辺の真ん中から out だけ外）
-export function portAt(r: Rect, side: Side, out: number): Point {
-  const v = vertexAt(r, side)
+export function portAt(r: Rect & { points?: readonly Point[] }, side: Side, out: number): Point {
+  const v = sideVertex(r, side)
   const d = OUTWARD[side]
   return { x: v.x + d.x * out, y: v.y + d.y * out }
 }
@@ -88,15 +101,18 @@ export function drawnLineProps(
   side: Side,
   to: string,
   drop: Point,
-): { exitAt?: number; enterAt?: number; exitOn?: EndOn; enterOn?: EndOn; endHead: Head } | null {
+): { exitAt?: number; enterAt?: number; exitOn?: EndOn; enterOn?: EndOn; enterPart?: string; endHead: Head } | null {
+  // 接点パートを持つ形では、離した所の中身につなぐ
+  const part = dropPart(rects, to, drop)
   const exitOn = holdsFigure(rects, from) ? "figure" : undefined
   const enterOn = dropOn(rects, to, drop)
   const a = areaOn(rects, from, exitOn)
   const b = areaOn(rects, to, enterOn)
   if (!a || !b) return null
+  if (part !== undefined) return { exitAt: perimeterAt(a, sideVertex(a, side)), enterPart: part, endHead: "arrow" }
   if (from !== to)
     return {
-      exitAt: perimeterAt(a, vertexAt(a, side)),
+      exitAt: perimeterAt(a, sideVertex(a, side)),
       enterAt: nearestEnd(b, drop),
       ...endOnProps(exitOn, enterOn),
       endHead: "arrow",
@@ -114,7 +130,11 @@ export function reconnectTargets(
 ): Set<string> {
   const own = line[end]
   const lines = linesOf(page).filter(l => l.id !== line.id)
-  const free = (id: string) => (end === "from" ? canConnect(lines, id, line.to) : canConnect(lines, line.from, id))
+  const parts = hasParts(catalog, page, line.from) || hasParts(catalog, page, line.to)
+  const free = (id: string) =>
+    parts ||
+    hasParts(catalog, page, id) ||
+    (end === "from" ? canConnect(lines, id, line.to) : canConnect(lines, line.from, id))
   return new Set(
     walkShapes(page)
       .map(s => s.shape.id)

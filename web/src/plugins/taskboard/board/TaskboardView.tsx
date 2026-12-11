@@ -21,6 +21,7 @@ import { FilterIndicator } from "../wide-search/FilterIndicator"
 import { filterTickets } from "../wide-search/filter"
 import { useTicketFilter } from "../wide-search/useTicketFilter"
 import { MAXIMIZED, SHOWN_BOARD } from "."
+import { AddTicketButton } from "./AddTicketButton"
 import { BoardLanes } from "./BoardLanes"
 import { BoardSlide } from "./BoardSlide"
 import { BoardSwitch } from "./BoardSwitch"
@@ -87,6 +88,7 @@ export function TaskboardView() {
                   <FilterIndicator />
                 </>
               }
+              end={<AddTicketButton project={project} />}
               center={
                 <BoardSwitch
                   shown={shown}

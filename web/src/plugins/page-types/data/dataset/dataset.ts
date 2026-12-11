@@ -5,6 +5,7 @@
 import { z } from "zod"
 import { DOCUMENT_THEME_TYPE, PAPER_IDS, pageFieldsWay } from "../../../base"
 import { kit } from "../kit"
+import { INQUIRIES_BY_MONTH_EXAMPLE, OPEN_INQUIRIES_EXAMPLE, OPTION_SCORES_EXAMPLE } from "./examples"
 import {
   builtTable,
   editedTable,
@@ -51,6 +52,7 @@ export const DATASET = kit.definePageType({
   id: "dataset",
   version: 1,
   title: "Dataset",
+  examples: [OPTION_SCORES_EXAMPLE, INQUIRIES_BY_MONTH_EXAMPLE, OPEN_INQUIRIES_EXAMPLE],
   duplicatesPages: true, // 中の物は無く、写しは同じ表を持つ（チャートは元のデータセットを指したまま）
   grouping: "none",
   grow: { always: { up: false, down: true, left: false, right: false } },

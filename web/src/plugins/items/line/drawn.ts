@@ -5,6 +5,7 @@ import type { ConnectorData, Point } from "../../../plugin-api"
 import { type DrawnPath, endOwners, type PortArea } from "../../base"
 import { captionBox, captionLabel } from "./caption"
 import { type Head, headDraw } from "./heads"
+import { endAtOf, partLoop } from "./part-ends"
 import { areaOn, BEND_MARGIN, type EndOn, endOnProps, holdsFigure, lineEndAreaOf, type PlacedLine } from "./placed"
 import { fewestRoute, type Route, route, sideAt } from "./route"
 import { scopeObstacles } from "./route-avoid"
@@ -135,8 +136,9 @@ function inputOf(
     // 両端の形と、その先祖（端の形を中に持つ形。線はその枠を越えて出る）は避けない
     obstacles: [...rects].filter(([id]) => !own.has(id)).map(([, r]) => r),
     margin: BEND_MARGIN,
-    exitAt: l.props.exitAt ?? null,
-    enterAt: l.props.enterAt ?? null,
+    // 接点パートにつなぐ端と、決まった点を持つ形の端は、その点に固定して引く（part-ends.ts）
+    exitAt: endAtOf(a, l.props.exitPart, l.props.exitAt ?? null, b),
+    enterAt: endAtOf(b, l.props.enterPart, l.props.enterAt ?? null, a),
     aVertex: a.midpoints ?? false,
     bVertex: b.midpoints ?? false,
   }
@@ -239,9 +241,18 @@ export function drawLines(
     })
   }
   const loops = new Map<string, number>()
+  const partLoops = new Map<string, number>()
   for (const l of lines) {
     const r = lineEndAreaOf(rects, l, "from")
     if (!r || l.from !== l.to) continue
+    // 接点パートを指す輪は、形の右の外を回る括弧の形（part-ends.ts）
+    const partIndex = partLoops.get(l.from) ?? 0
+    const onParts = partLoop(r, l.props.exitPart, l.props.enterPart, partIndex)
+    if (onParts) {
+      partLoops.set(l.from, partIndex + 1)
+      geos.set(l.id, { ...onParts, shape: null, segments: [], memory: null, on: { exit: undefined, enter: undefined } })
+      continue
+    }
     const index = loops.get(l.from) ?? 0
     loops.set(l.from, index + 1)
     const at = { exit: l.props.exitAt ?? null, enter: l.props.enterAt ?? null }

@@ -210,7 +210,7 @@ import {
 import { TOUR_END_ASK, TOUR_KEY_SCOPE, TOUR_KEYS, TOUR_MOVE, TOUR_RUN } from "./tour-run"
 import { WAIT_NUDGE, WAIT_NUDGE_ANSWERED, WAIT_NUDGE_MAIL } from "./wait-nudge"
 
-export type { QuickActions, QuickPerform } from "./note"
+export type { NoteRequestChoice, NoteRequestOffer, QuickActions, QuickPerform } from "./note"
 
 import { AI_COLORS_CHECK, TRUNCATED_FIX_CHECK } from "./ai-look"
 import { ART_EDIT_DIALOG, ART_TOKENS } from "./art"
@@ -684,6 +684,7 @@ export type {
   GrowFrom,
   PartRect,
   PortArea,
+  PortPart,
   Ports,
   SlideScale,
   Stretch,
