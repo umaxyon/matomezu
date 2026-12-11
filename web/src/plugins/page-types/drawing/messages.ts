@@ -67,7 +67,7 @@ export const DRAWING_MESSAGES = defineMessages({
   "Changes can be asked for": { en: "Changes can be asked for", ja: "直しを頼める" },
   "No hands needed inside": { en: "No hands needed inside", ja: "社内の手が要らない" },
   "Work to find the company": { en: "Work to find the company", ja: "頼む先を探す手間" },
-  "The cost of keeping them for upkeep": { en: "The cost of keeping them for upkeep", ja: "守りを続けて頼む費用" },
+  "Ongoing upkeep costs": { en: "Ongoing upkeep costs", ja: "守りを続けて頼む費用" },
   "Compared on five points": { en: "Compared on five points", ja: "5 つの点で比べる" },
   "Why option B": { en: "Why option B", ja: "案 B を勧める理由" },
   "Ready next month, and the lowest cost": {

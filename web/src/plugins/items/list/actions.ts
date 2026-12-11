@@ -22,12 +22,13 @@ export const ROW_ADD = kit.defineAction({
   id: "row-add",
   attach: ON_LISTS,
   aiDescription:
-    "Add a row at the end of a list (an item @matomezu/list:shape-list). A row has a caption, a divider between the caption and the body (rule), a body and alignments. Returns the new row's id. read_page shows a list's rows in its children, in order, with their checks.",
+    "Add a row at the end of a list (an item @matomezu/list:shape-list), or before the row before. A row has a caption, a divider between the caption and the body (rule), a body and alignments. Returns the new row's id. read_page shows a list's rows in its children, in order, with their checks.",
   title: "Add row",
   target: "page",
   args: z.strictObject({
     list: z.string().min(1),
     props: RowNewSchema.optional(),
+    before: z.string().min(1).optional(),
   }),
   permissionScope: { item: "list" },
   run: (page, args, ctx) => {
@@ -35,8 +36,11 @@ export const ROW_ADD = kit.defineAction({
     const props = RowPropsSchema.safeParse(args.props ?? {})
     if (!list || !props.success)
       return { declined: !list ? `there is no list ${args.list} on the page` : "the props do not fit a row of a list" }
+    const rows = rowsOf(list)
+    const at = args.before === undefined ? rows.length : rows.findIndex(r => r.id === args.before)
+    if (at < 0) return { declined: `list ${args.list} has no row ${args.before}` }
     const row = { id: nextItemId(page, ctx.newId), item: ROW_ITEM, props: props.data }
-    const next = withList(page, { ...list, children: [...rowsOf(list), row] })
+    const next = withList(page, { ...list, children: [...rows.slice(0, at), row, ...rows.slice(at)] })
     return { next, result: { row: row.id } }
   },
 })
