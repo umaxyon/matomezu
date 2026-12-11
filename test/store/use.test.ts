@@ -12,6 +12,7 @@ import { createMatomezu } from "../../web/src/store/create"
 import { pluginKit } from "../../web/src/store/kit"
 import { assemble, definePlugin, type Plugin, withoutParts } from "../../web/src/store/plugin"
 import { pageOf, savedRows, shown } from "../support"
+import { bareScreen } from "./bare-screen"
 
 // 取り込んだ追加プラグインの見本: 自分のページのタイプとアクション（core/catalog.ts には書き足さない）
 const NOTE = definePageType({
@@ -89,6 +90,10 @@ test("use で足したページのタイプが指すアセットも、ホスト�
   expect(await instance.assetPages("a1")).toEqual([])
   instance.use([withAssets])
   expect(await instance.assetPages("a1")).toEqual(["p1"])
+})
+
+test("use で足したプラグインのスクリーンも開ける（スクリーンを開く操作が、組み直した台帳を読む）", () => {
+  expect(bareScreen(make())).not.toBe("")
 })
 
 // use が投げた error（投げなければ null）
