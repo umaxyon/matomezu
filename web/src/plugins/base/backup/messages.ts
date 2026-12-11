@@ -34,10 +34,11 @@ export const BACKUP_MESSAGES = defineMessages({
   "Before a deletion": { en: "Before a deletion", ja: "消す前" },
   "Restore the data": { en: "Restore", ja: "リストア" },
   "From a newer version": { en: "From a newer version", ja: "新しい版のデータ" },
-  "Keeps the newest 3 of each of “Before the data format changed” and “Before a restore”": {
-    en: "Keeps the newest 3 of each of “Before the data format changed” and “Before a restore”",
-    ja: "「データの形が変わる前」「リストアする前」は、それぞれ新しい 3 つを残します",
-  },
+  "Keeps the newest 3 of each of “Before the data format changed” and “Before a restore”, and never removes “Before a deletion”":
+    {
+      en: "Keeps the newest 3 of each of “Before the data format changed” and “Before a restore”, and never removes “Before a deletion”",
+      ja: "「データの形が変わる前」「リストアする前」は、それぞれ新しい 3 つを残します。「消す前」は自動では消しません",
+    },
   "When the screen does not open, type this in a terminal to restore": {
     en: "When the screen does not open, type this in a terminal to restore",
     ja: "画面が開けないときは、端末でこれを打つとリストアできます",

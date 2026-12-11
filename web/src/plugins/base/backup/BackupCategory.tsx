@@ -201,7 +201,11 @@ function Backups({
           </tbody>
         </table>
       )}
-      <Note>{t("Keeps the newest 3 of each of “Before the data format changed” and “Before a restore”")}</Note>
+      <Note>
+        {t(
+          "Keeps the newest 3 of each of “Before the data format changed” and “Before a restore”, and never removes “Before a deletion”",
+        )}
+      </Note>
       <div className={styles.command}>
         <span>{t("When the screen does not open, type this in a terminal to restore")}</span>
         <code>{command}</code>
