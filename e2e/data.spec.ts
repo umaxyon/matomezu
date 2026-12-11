@@ -96,13 +96,19 @@ test("データセットの格子は表計算のように打てる: 矢印・Ent
   const sheet = datasetSheet(page)
   await expect(sheet.locator("tbody td")).toHaveText(["", "0", "0"])
   // 貼り付け: 選んだセルから右下へ、下にはみ出す行は足す（読み方の細かな場合は draft-grid.test.ts）
+  // 表計算から写した字を、ページの外の一時の textarea で OS のクリップボードに写す（終わったら外す）
+  await page.evaluate(() => {
+    const area = document.createElement("textarea")
+    area.id = "e2e-clip"
+    area.value = "1\t2\n3\t4"
+    document.body.append(area)
+    area.select()
+  })
+  await page.keyboard.press("ControlOrMeta+c")
+  await page.evaluate(() => document.getElementById("e2e-clip")?.remove())
   await cellAt(sheet, 0, 1).click()
   const input = sheet.getByLabel("データセットのセル")
-  await input.evaluate(el => {
-    const clip = new DataTransfer()
-    clip.setData("text/plain", "1\t2\n3\t4")
-    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: clip, bubbles: true, cancelable: true }))
-  })
+  await page.keyboard.press("ControlOrMeta+v")
   await expect(sheet.locator("tbody tr")).toHaveCount(2)
   await expect(sheet.locator("tbody td")).toHaveText(["", "1", "2", "", "3", "4"])
   // 矢印で動き、選んだセルで打つと上書き。Enter で決めて下へ

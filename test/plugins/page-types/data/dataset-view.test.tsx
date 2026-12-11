@@ -2,6 +2,7 @@
 // 列の設定は表を丸ごと書く（場合分けは dataset.test.ts）
 import { afterEach, expect, test } from "bun:test"
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { CLIPBOARD_KEYS } from "../../../../web/src/host-client/window-io"
 import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { DATASET } from "../../../../web/src/plugins/page-types/data/dataset"
 import type { DatasetTable } from "../../../../web/src/plugins/page-types/data/dataset/table"
@@ -25,9 +26,14 @@ const TABLE: DatasetTable = {
   ],
 }
 
-function setup() {
-  const store = createMatomezu({ controlCenter: BUILTIN_CONTROL_CENTER, lang: "ja", plugins: BUILTIN_UI })
-  const page = testPage(DATASET.id, "d1", { title: "売上", table: TABLE } as never)
+function setup({ locked = false } = {}) {
+  const store = createMatomezu({
+    controlCenter: BUILTIN_CONTROL_CENTER,
+    lang: "ja",
+    plugins: BUILTIN_UI,
+    clipboardEventOf: key => CLIPBOARD_KEYS[key],
+  })
+  const page = testPage(DATASET.id, "d1", { title: "売上", table: TABLE, ...(locked ? { locked } : {}) } as never)
   act(() => store.receive({ ...worldRows([], [page]), settings: {} }, []))
   showFirstBook(store)
   act(() => store.actions.openPageById("s1", "d1"))
@@ -103,4 +109,55 @@ test("行番号の外を右クリックすると基本設定…が出て、名�
   fireEvent.contextMenu(document.querySelector('th[data-row="0"]') as HTMLElement)
   expect(screen.getByRole("menuitem", { name: "行を消す" })).toBeTruthy()
   expect(screen.queryByRole("menuitem", { name: "基本設定…" })).toBeNull()
+})
+
+// クリップボードのイベントが運ぶ物（text/plain だけ）
+const carried = (text: string) => ({
+  getData: (f: string) => (f === "text/plain" ? text : ""),
+  setData: () => {},
+  files: [] as File[],
+})
+const HOST = "http://localhost:1"
+
+test("選んだセルで Mod+V を押すと、続く paste のイベントのタブ区切りの字を、そのセルから貼る", () => {
+  const { store, tableOf } = setup()
+  fireEvent.pointerDown(cell(0, 1), { button: 0 })
+  fireEvent.keyDown(input(), { key: "v", ctrlKey: true })
+  let ran = false
+  act(() => {
+    ran = store.clipboardEvent("paste", carried("15\n25"), HOST)
+  })
+  expect(ran).toBe(true)
+  expect(tableOf().rows.map(r => r.cells)).toEqual([
+    ["1月", 15],
+    ["2月", 25],
+  ])
+})
+
+test("セルに入っている間は、Mod+V はコマンドを待たず、入力Form が字に差し込む（タブ・改行は空白に）", () => {
+  const { store, tableOf } = setup()
+  fireEvent.pointerDown(cell(0, 0), { button: 0 })
+  fireEvent.keyDown(input(), { key: "F2" })
+  fireEvent.keyDown(input(), { key: "v", ctrlKey: true })
+  expect(store.clipboardEvent("paste", carried("x\ty"), HOST)).toBe(false)
+  fireEvent.paste(input(), { clipboardData: carried("x\ty") })
+  expect(input().value).toBe("1月x y")
+  expect(tableOf()).toEqual(TABLE)
+})
+
+test("クリップボードのイベントの外では、何も貼らない", () => {
+  const { store, tableOf } = setup()
+  fireEvent.pointerDown(cell(0, 1), { button: 0 })
+  const command = store.actions.command as (stage: string, id: string) => boolean
+  act(() => void command("s1", "@matomezu/data:sheet-paste"))
+  expect(tableOf()).toEqual(TABLE)
+})
+
+test("書けない表で Mod+V を押すと、貼らずにトーストで知らせる（Delete などと同じ）", () => {
+  const { store, tableOf } = setup({ locked: true })
+  fireEvent.pointerDown(cell(0, 1), { button: 0 })
+  fireEvent.keyDown(input(), { key: "v", ctrlKey: true })
+  act(() => void store.clipboardEvent("paste", carried("15"), HOST))
+  expect(tableOf()).toEqual(TABLE)
+  expect(store.state.getState().toasts.length).toBe(1)
 })

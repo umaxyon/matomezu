@@ -140,6 +140,7 @@ const notPaired = "not-paired"
 
 // Pinned は、常駐間通信プロトコルの版が proto で、ペアリングしたホスト（known が true と答えるホスト id）の頼みだけを h に通す包み。
 // known には頼みの context を渡す（答えを決めるまで待つ known は、頼みが切れたら戻る）。
+// 頼みが切れて戻ったときは、ペアリングしていないと答えず 503 で断る（決めていないので。こちらが閉じたリバース接続の上でも、その答えは相手に届きうる）。
 // 版を先に見る（版の違う相手には、ペアリングしていないとも答えない。相手がそれで自分の側を消さないため）
 func Pinned(proto int, known func(ctx context.Context, hostID string) bool, h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -149,6 +150,10 @@ func Pinned(proto int, known func(ctx context.Context, hostID string) bool, h ht
 			http.Error(w, notPaired, http.StatusForbidden)
 		case !sameProtocol(w, r, proto):
 		case !known(r.Context(), id):
+			if r.Context().Err() != nil {
+				http.Error(w, "no answer", http.StatusServiceUnavailable)
+				return
+			}
 			http.Error(w, notPaired, http.StatusForbidden)
 		default:
 			h(w, r)

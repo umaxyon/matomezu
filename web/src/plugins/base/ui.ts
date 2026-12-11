@@ -133,7 +133,7 @@ import { SCREENS_WIDGET, WINDOW, WINDOW_ICONS } from "./window/ui"
 import { WORKSPACE } from "./workspace/ui"
 import { ZOOM_ICONS } from "./zoom/ui"
 
-export { AddArtDialog, artIcon, artUiOf, artView } from "./art/ui"
+export { AddArtDialog, artIcon, artUiOf, artView, FigureCaption } from "./art/ui"
 export {
   NO_PLUGIN_FILE,
   NOT_LOADED,
@@ -476,6 +476,7 @@ export {
   useBodyGrips,
   useEndWhenBlocked,
   useInPlaceInput,
+  useTextColorHex,
 } from "./text/ui"
 export {
   inStandLayer,

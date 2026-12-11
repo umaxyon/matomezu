@@ -1,11 +1,11 @@
 // データセットのページの格子のコマンドとキー: 選んだセルの入力Form が名乗るキーの範囲 DATASET_SHEET_KEY_SCOPE のキーで、格子（sheet.ts）を動かす・入る・決める・戻す。
 // 格子の変わりに書く差分があれば page-update で書き、書けたときだけ格子を変える（断られたらトースト）
 import type { ActionId, CommandContext } from "../../../../plugin-api"
-import { NO_PAGE, NO_STATE } from "../../../../plugin-api"
+import { NO_CLIP_EVENT, NO_PAGE, NO_STATE } from "../../../../plugin-api"
 import { refusalMessage } from "../../../base"
 import { kit } from "../kit"
 import { DATASET, tableOf } from "./dataset"
-import { type ColumnPlan, type ColumnRefusal, columnsApplied, type Draft, draftArgs, toDraft } from "./draft"
+import { type ColumnPlan, type ColumnRefusal, columnsApplied, type Draft, draftArgs, parseTsv, toDraft } from "./draft"
 import {
   addRowAt,
   cancel,
@@ -155,17 +155,20 @@ export const DATASET_SHEET_SELECT = kit.defineCommand({
   when: ctx => sheetOf(ctx) !== null,
 })
 
-// タブ区切りの字を、選んだセルから貼る（ビューの入力Form の貼り付け。読めない字があれば貼らずにトーストで知らせる）
+// OS のクリップボードのタブ区切りの字（表計算からコピーした表など）を、選んだセルから貼る（キー。セルに入っている間は、入力Form が字に差し込む）。
+// 読めない字があれば貼らずにトーストで知らせる。クリップボードのイベントの外では、データセットの物が matomezuクリップ置き場に入らないので何もしない
 export const DATASET_SHEET_PASTE = kit.defineCommand({
   id: "sheet-paste",
   title: "Paste cells",
   performs: [PAGE_UPDATE],
   permissionScope: "opened-page",
   denied: "runs",
-  run: (ctx, a, { grid }: { grid: readonly (readonly string[])[] }) => {
+  clipboard: "paste",
+  run: (ctx, a) => {
     const at = sheetOf(ctx)
-    if (!at) return
-    const done = paste(at.s, at.table, grid)
+    const text = a.clipboard.readText()
+    if (!at || !outside(at.s) || text === NO_CLIP_EVENT) return
+    const done = paste(at.s, at.table, parseTsv(text))
     if (done === "not-numbers" || done === "added-unfilled") {
       const message =
         done === "not-numbers"
@@ -176,7 +179,10 @@ export const DATASET_SHEET_PASTE = kit.defineCommand({
     }
     apply(ctx, a, at.page, done)
   },
-  when: ctx => sheetOf(ctx) !== null,
+  when: ctx => {
+    const at = sheetOf(ctx)
+    return at !== null && outside(at.s)
+  },
 })
 
 // 表 table に列の設定の並び plan を当てはめた表の下書き（当てはめられない列があれば、その列と理由）
@@ -280,4 +286,5 @@ export const DATASET_SHEET_KEYS = [
   key("sheet-edit-f2", "F2", DATASET_SHEET_EDIT.id),
   key("sheet-clear-delete", "Delete", DATASET_SHEET_CLEAR.id),
   key("sheet-cancel-escape", "Escape", DATASET_SHEET_CANCEL.id),
+  key("sheet-paste-mod-v", "Mod+V", DATASET_SHEET_PASTE.id),
 ]

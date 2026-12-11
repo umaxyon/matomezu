@@ -102,6 +102,8 @@ test("linePatch: 接辺の自動選択は両端と区間を消し、整列は両
   expect(linePatch(l, { ...base, once: new Set(["free"]) }, rects, true)).toEqual({
     exitAt: null,
     enterAt: null,
+    exitOn: null,
+    enterOn: null,
     via: null,
   })
   const aligned = linePatch(l, { ...base, once: new Set(["align"]) }, rects, true)
