@@ -130,7 +130,7 @@ test("書庫の右クリックのメニューで、ロックしたブックの�
   expect(rows("データの形")).toEqual([false, false])
 })
 
-test("＋でページを作るダイアログが開き（紙は A 判とレター・タブロイド・16:9）、名前と紙を決めて作ると、そのタブが選ばれる。名前が空なら作れない", () => {
+test("＋でページ作成ダイアログが開き（紙は A 判とレター・タブロイド・16:9）、名前と紙を決めて作ると、そのタブが選ばれる。名前が空なら作れない", () => {
   renderScreen()
   fireEvent.click(screen.getByRole("button", { name: "ページを足す" }))
   fireEvent.click(screen.getByRole("menuitem", { name: "図面" }))

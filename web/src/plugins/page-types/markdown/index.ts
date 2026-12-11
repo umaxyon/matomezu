@@ -1,5 +1,5 @@
 // マークダウンのプラグイン: マークダウンのページのタイプと、そのプレゼンテーション（ステージに紙を置かない）・ペインの並べ方のコマンド（並べ方は画面の場所に入れる）・ソースのペインのキーと、Tab キーとソースのペインの見た目。
-// テーマと紙の色の設定の項目、新しいページのダイアログと設定のダイアログは base の物を使う
+// テーマと紙の色の設定の項目、ページ作成ダイアログと基本設定のダイアログは base の物を使う
 import { defineBuiltin } from "../../../plugin-api/builtin"
 import { PANE_LAYOUT_COMMANDS, SOURCE_KEYS } from "./commands"
 import { GITHUB_LIKE } from "./github-like"

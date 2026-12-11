@@ -673,7 +673,7 @@ textarea.control {
 .form > .fields > .line {
   grid-template-columns: subgrid;
 }
-/* 行の並びを分ける横の線（ページを作るダイアログの、タイプが足すペインの上など） */
+/* 行の並びを分ける横の線（ページ作成ダイアログの、タイプが足すペインの上など） */
 .rule {
   height: 1px;
   background: var(--skin-border);

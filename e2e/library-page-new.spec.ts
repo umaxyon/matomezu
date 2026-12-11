@@ -1,6 +1,6 @@
 // 書庫の画面の「ページ新規作成」: 押すとページのタイプの一覧が開き、選んだタイプの「ページを作る」ダイアログで作ると、
 // 開いているフォルダにブックの外のページが出来て、それを選ぶ（書庫の画面のまま）。スライドは、そのページだけのバインダが出来る。
-// タイプが自分のダイアログを名指す物（ツリー）も、書庫から作れる。ブックの行からは、そのブックの中に作る。右クリックの「新しいページ…」も同じ一覧を開く
+// ペインを足すタイプ（ツリー）も、書庫から作れる。ブックの行からは、そのブックの中に作る。右クリックの「新しいページ…」も同じ一覧を開く
 import { expect, test } from "./fixtures"
 import { openLibraryScreen } from "./helpers/library"
 import { storedBook, storedBooks } from "./helpers/stored"
@@ -43,13 +43,12 @@ test("「ページ新規作成」でタイプを選んで作ると、書庫ホ�
   await slide.getByRole("button", { name: "作成" }).click()
   await expect(slide).toBeHidden()
   await expect(home.getByRole("button", { name: "外の発表" })).toHaveAttribute("aria-pressed", "true")
-
+  // ツリーは、ペインの根のキャプションを空のままでも作れる
   // ツリーは、タイプが名指すダイアログで作る
   await create.click()
   await page.getByRole("menu").getByRole("menuitem", { name: "ツリー" }).click()
   const tree = page.getByRole("dialog", { name: "新しいツリー" })
   await tree.getByLabel("名前", { exact: true }).fill("外のツリー")
-  await tree.getByLabel("根のキャプション").fill("根")
   await tree.getByRole("button", { name: "作成" }).click()
   await expect(tree).toBeHidden()
   await expect(home.getByRole("button", { name: "外のツリー" })).toHaveAttribute("aria-pressed", "true")

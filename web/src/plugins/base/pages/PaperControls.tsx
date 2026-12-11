@@ -1,4 +1,4 @@
-// 紙・向き・可変ページかの入力Form（ページを作るダイアログ usePaperControls と、設定のダイアログのページのタブ PagePaperFields）。選べる紙と向きはページのタイプの規定で決まり（1 つしか無ければ選べない）、
+// 紙・向き・可変ページかの入力Form（ページ作成ダイアログ usePaperControls と、基本設定のダイアログ PagePaperFields）。選べる紙と向きはページのタイプの規定で決まり（1 つしか無ければ選べない）、
 // バインダに入るタイプ（スライド）は、そろえる相手のいる所（ページの設定と、今あるバインダに足すページ）では紙と向きを出さない（バインダの設定でまとめて変える）。
 // 可変ページかは、タイプが増やす向きの決め方を持つときだけ出す（利用者が向きを選ぶタイプなら、可変ページにすると増やす向きも選べる）。ページの設定では、変えたらすぐ、変えた項目だけをアクション page-update に渡す
 import { type ReactNode, useState } from "react"
@@ -150,7 +150,7 @@ function PaperGrowFields({
   )
 }
 
-// ページを作るダイアログの紙の入力Form: 並び lineup（ブックか、ブックの外のバインダ 1 つの並び）の所 place（紙をそろえる相手が決まる）に足す、タイプ type のページ。タイプの規定の既定から始める
+// ページ作成ダイアログの紙の入力Form: 並び lineup（ブックか、ブックの外のバインダ 1 つの並び）の所 place（紙をそろえる相手が決まる）に足す、タイプ type のページ。タイプの規定の既定から始める
 export function usePaperControls(
   lineup: Pick<BookMeta, "id" | "lineup"> | typeof NO_LINEUP,
   type: string,

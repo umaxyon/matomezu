@@ -45,7 +45,7 @@ const notes = definePlugin({
   dialogs: [defineDialog({ id: "notes:shot", title: "@matomezu/base:Settings" })],
 })
 
-// ページに自分のフィールド（根）を足し、ページを作るダイアログを自分のものにするタイプ
+// ページに自分のフィールド（根）を足し、ページ作成ダイアログを自分のものにするタイプ
 const LEAF_DIALOGS = [defineDialog({ id: "notes:leaf-new", title: "@matomezu/base:Settings" })] as const
 const LEAF = definePageType({
   id: "notes:leaf",
@@ -177,10 +177,10 @@ describe("インスタンスを作る", () => {
     definePlugin({ id: "notes", items: [shape({ edit: "@matomezu/list:list-add" })] })
   })
 
-  test("ページのタイプが名指すページを作るダイアログは、NewPageDialogArgs を受けるものでなければ型の誤り", () => {
+  test("ページのタイプが名指すページ作成ダイアログは、NewPageDialogArgs を受けるものでなければ型の誤り", () => {
     const paged = <const G>(dialogs: G) => ({ ...LEAF, dialogs })
     definePlugin({ id: "notes", pageTypes: [paged({ add: "@matomezu/base:page-new" })] })
-    // @ts-expect-error 設定のダイアログを、ページを作るダイアログに名指している
+    // @ts-expect-error 基本設定のダイアログを、ページ作成ダイアログに名指している
     definePlugin({ id: "notes", pageTypes: [paged({ add: "@matomezu/base:settings-dialog" })] })
   })
 
@@ -204,7 +204,7 @@ describe("インスタンスを作る", () => {
     ).toEqual(["E066"])
   })
 
-  test("ページのタイプがページを作るダイアログを名指すと、ページを作るコマンドはそのダイアログを開く（ページの設定のコマンドは設定のダイアログを開く）。ページは base の page-add・page-update で、タイプがページに足したフィールドごと作り変える", () => {
+  test("ページのタイプがページ作成ダイアログを名指すと、ページを作るコマンドはそのダイアログを開く（ページの設定のコマンドは基本設定のダイアログを開く）。ページは base の page-add・page-update で、タイプがページに足したフィールドごと作り変える", () => {
     const plugin = definePlugin({ id: "notes", pageTypes: [LEAF], dialogs: LEAF_DIALOGS })
     // ブックの id は n1。断られる page-add も id を 1 つずつ使うので、作れたページの id は見て確かめる
     const ids = ["n1", "x1", "x2", "leaf"]

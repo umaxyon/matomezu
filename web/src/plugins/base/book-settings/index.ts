@@ -35,7 +35,7 @@ export const settingsToArgs = (patch: Readonly<Record<string, unknown>>): Readon
   Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === RESET_SETTING ? null : v]))
 
 // 設定の項目の組: print-preview は printPreview を書いた項目（アクション print-preview-update が変え、印刷プレビューの右サイドパネルに出す）、
-// general はそのほか（page-update・pages-update・book-update が受け、設定のダイアログに並べる）
+// general はそのほか（page-update・pages-update・book-update が受け、基本設定のダイアログに並べる）
 export type SettingGroup = "general" | "print-preview"
 
 const groupOf = (def: SettingDef): SettingGroup => (def.printPreview ? "print-preview" : "general")
@@ -96,12 +96,12 @@ export const TYPE_SETTING_LINES_CHECK: CatalogCheckDef = catalog =>
     const own = new Set(pageSettingDefsIn(catalog, type.id, "type").map(d => d.id))
     const seen = new Set<string>()
     return (type.typeSettingLines ?? []).flatMap(line => {
-      if (line.settings.length === 0) return [problem("E217", { type: type.id, id: line.label })]
+      if (line.settings.length === 0) return [problem("E161", { type: type.id, id: line.label })]
       return line.settings.flatMap(s => {
         const id = typeof s === "string" ? s : s.id
         const bad = !own.has(id) || seen.has(id)
         seen.add(id)
-        return bad ? [problem("E217", { type: type.id, id })] : []
+        return bad ? [problem("E161", { type: type.id, id })] : []
       })
     })
   })
@@ -110,7 +110,7 @@ export const TYPE_SETTING_LINES_CHECK: CatalogCheckDef = catalog =>
 export const PRINT_SETTING_CHECK: CatalogCheckDef = catalog =>
   [...catalog.settings.values(), ...catalog.userSettings.values()]
     .filter(d => d.print && (d.holder !== "page" || d.printPreview))
-    .map(d => problem("E216", { id: d.id }))
+    .map(d => problem("E160", { id: d.id }))
 
 // ページの設定の項目を並べるダイアログ: basic は基本設定のダイアログ（base が定義した項目と、印刷の項目）、type はタイプの設定のダイアログ（タイプやアイテムのプラグインが定義した項目）
 export type PageSettingPlace = "basic" | "type"

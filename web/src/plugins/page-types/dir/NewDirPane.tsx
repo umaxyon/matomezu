@@ -1,4 +1,4 @@
-// ディレクトリ構成図のページを作るダイアログ（base の共通のダイアログ）に足すペイン: 根のフォルダの名前の行（根はページのフィールド root）。
+// ディレクトリ構成図のページ作成ダイアログ（base の共通のダイアログ）に足すペイン: 根のフォルダの名前の行（根はページのフィールド root）。
 // 名前は、触るまでページの名前に付いていく（作るときのページの名前で決める）
 import { useEffect, useState } from "react"
 import { type NewPagePaneProps, useMessages } from "../../../plugin-api/ui"

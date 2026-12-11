@@ -1,6 +1,6 @@
-// ツリーのページを作るダイアログ（base の共通のダイアログ）に足すペイン: 木の向きと根のキャプションの行。
-// 木の向きはページの設定の項目 grow（初めは設定の項目の既定の向きで、既定を選んでいればページに書かない）、根はページのフィールド root
-import { useState } from "react"
+// ツリーのページ作成ダイアログ（base の共通のダイアログ）に足すペイン: 木の向きと根のキャプションの行。
+// 木の向きはページの設定の項目 grow（初めは設定の項目の既定の向きで、既定を選んでいればページに書かない）、根はページのフィールド root（空のキャプションでも書く。タイプが根を求めるため）
+import { useEffect, useState } from "react"
 import { type NewPagePaneProps, useCoreCatalog, useMessages } from "../../../plugin-api/ui"
 import { NO_HOLDER, settingValue } from "../../base"
 import { Choices, controlClass, Line, TextField } from "../../base/ui"
@@ -16,7 +16,10 @@ export function NewTreePane({ onChange }: NewPagePaneProps) {
   const [grow, setGrow] = useState<Grow | undefined>(undefined) // undefined は既定の向き
   const [caption, setCaption] = useState("")
   const tell = (g: Grow | undefined, c: string) =>
-    onChange(() => ({ settings: g ? { [GROW.id]: g } : {}, fields: c === "" ? {} : { root: { caption: c } } }))
+    onChange(() => ({ settings: g ? { [GROW.id]: g } : {}, fields: { root: { caption: c } } }))
+  // 触らずに作っても、空のキャプションの根を付ける
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 初めに 1 度だけ渡す（そのあとは選ぶ・打つたびに渡す）
+  useEffect(() => tell(undefined, ""), [])
   return (
     <>
       <Line label={t("Grow direction")}>
