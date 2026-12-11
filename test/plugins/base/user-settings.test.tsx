@@ -5,6 +5,7 @@ import { z } from "zod"
 import { defineMessages } from "../../../web/src/core/i18n/messages"
 import { userSetting } from "../../../web/src/core/settings"
 import { BUILTIN_CONTROL_CENTER } from "../../../web/src/plugins"
+import { LISTED_WORKROOMS_SETTING } from "../../../web/src/plugins/base/participant"
 import { AVATAR, SETTINGS_SET, USER_NAME } from "../../../web/src/plugins/base/settings"
 import { defineSettingsCategory } from "../../../web/src/plugins/base/ui"
 import { CONTROL_CENTER } from "../../../web/src/plugins/control-center"
@@ -85,10 +86,30 @@ test("「全体」は base の項目を見出しなしで先に、どの設定�
     within(general)
       .getAllByRole("heading", { level: 4 })
       .map(h => h.textContent),
-  ).toEqual(["ワークルームのノート", "絵文字", "@ex/s"])
+  ).toEqual(["絵文字", "@ex/s"])
   expect(within(general).queryByText("Tabキー")).toBeNull()
   // 入力Form を作れない形の項目は出さない
   expect(within(general).queryByText("一覧")).toBeNull()
+})
+
+test("ワークルームの AI にかかわる項目は「ワークルーム」に、ノートの字数の上限は「ワークルームのノート」に並び（数のあとに単位の「字」）、「全体」には出さない", () => {
+  const { general } = renderGeneral()
+  const moved = [
+    "伝言期限",
+    "参加の有効時間",
+    "コンテキストバー上限",
+    "セッション名を作業名に",
+    "AI に見せるワークルーム",
+  ]
+  const limits = ["ワークルームノート", "運用ノート", "管理者ノート", "プロジェクトの管理者ノート"]
+  for (const name of [...moved, ...limits]) expect(within(general).queryAllByText(name)).toEqual([])
+  fireEvent.click(screen.getByRole("tab", { name: "ワークルーム" }))
+  const workroom = screen.getByRole("tabpanel", { name: "ワークルーム" })
+  for (const name of moved) expect(within(workroom).getAllByText(name).length).toBeGreaterThan(0)
+  fireEvent.click(screen.getByRole("tab", { name: "ワークルームのノート" }))
+  const notes = screen.getByRole("tabpanel", { name: "ワークルームのノート" })
+  for (const name of limits) expect(within(notes).getAllByLabelText(name).length).toBeGreaterThan(0)
+  expect(within(notes).getAllByText("字")).toHaveLength(limits.length)
 })
 
 test("ブックを開いたステージで開いた設定画面でも、「全体」の項目を変えられる（許すかはコントロールセンターが決める）", () => {
@@ -213,10 +234,12 @@ test("コントロールセンターがアバターかユーザー名を変え�
     expect((within(general).getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true)
 })
 
-test("設定画面の左の一覧は、UI マッピングが置いた設定カテゴリを並べる（全体・マークダウン・ショートカットキー・パーツポジション・プラグイン・ネットワーク・更新）。「マークダウン」は Tab キーとソースのペインの見た目と段落の中の改行の項目を並べ、行番号は既定で入り、段落の中の改行は既定で改行にする", () => {
+test("設定画面の左の一覧は、UI マッピングが置いた設定カテゴリを並べる（全体・ワークルーム・ワークルームのノート・マークダウン・ショートカットキー・パーツポジション・プラグイン・ネットワーク・更新）。「マークダウン」は Tab キーとソースのペインの見た目と段落の中の改行の項目を並べ、行番号と空白は既定で入り、段落の中の改行は既定で改行にする", () => {
   renderGeneral()
   expect(screen.getAllByRole("tab").map(t => t.textContent)).toEqual([
     "全体",
+    "ワークルーム",
+    "ワークルームのノート",
     "マークダウン",
     "ショートカットキー",
     "パーツポジション",
@@ -229,13 +252,11 @@ test("設定画面の左の一覧は、UI マッピングが置いた設定カ�
   expect(within(markdown).queryAllByRole("heading", { level: 4 })).toEqual([])
   expect(within(markdown).getByText("Tabキー")).toBeTruthy()
   expect(within(markdown).getByRole("switch", { name: "行番号を出す" }).getAttribute("aria-checked")).toBe("true")
-  expect(
-    within(markdown).getByRole("switch", { name: "カーソルのある行に下線を引く" }).getAttribute("aria-checked"),
-  ).toBe("false")
+  expect(within(markdown).getByRole("switch", { name: "カーソル行に下線" }).getAttribute("aria-checked")).toBe("false")
   expect(within(markdown).getByRole("switch", { name: "空白と Tab を見せる" }).getAttribute("aria-checked")).toBe(
-    "false",
+    "true",
   )
-  const softBreak = within(markdown).getByLabelText("段落の中の改行") as HTMLSelectElement
+  const softBreak = within(markdown).getByRole("combobox", { name: "段落の中の改行" }) as HTMLSelectElement
   expect(softBreak.value).toBe("line-break")
   expect([...softBreak.options].map(o => o.textContent)).toEqual(["改行にする", "空白にする（GFM方式）"])
 })
@@ -251,6 +272,8 @@ test("追加プラグインは設定カテゴリを足せる（置いてほし�
   expect(screen.getAllByRole("tab").map(t => t.textContent)).toEqual([
     "全体",
     "モード",
+    "ワークルーム",
+    "ワークルームのノート",
     "マークダウン",
     "ショートカットキー",
     "パーツポジション",
@@ -268,10 +291,28 @@ test("追加プラグインは設定カテゴリを足せる（置いてほし�
   expect(mode.compareDocumentPosition(on) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
 
+test("「ワークルーム」の AI に見せるワークルームは［全部｜5 件］で選べ、全部に戻すと値を消す", () => {
+  const { store } = renderGeneral()
+  fireEvent.click(screen.getByRole("tab", { name: "ワークルーム" }))
+  const panel = screen.getByRole("tabpanel", { name: "ワークルーム" })
+  const value = () => userSetting(store.catalog.core, store.state.getState().settings, LISTED_WORKROOMS_SETTING.id)
+  const all = () => within(panel).getByRole("radio", { name: "全部のワークルーム" }) as HTMLInputElement
+  const recent = () =>
+    within(panel).getByRole("radio", { name: "様子が最近変わった 5 件のワークルーム" }) as HTMLInputElement
+  expect(all().checked).toBe(true)
+  fireEvent.click(recent())
+  expect(value()).toBe("recent")
+  expect(recent().checked).toBe(true)
+  fireEvent.click(all())
+  expect(value()).toBe("all")
+  expect(LISTED_WORKROOMS_SETTING.id in store.state.getState().settings).toBe(false)
+  expect(all().checked).toBe(true)
+})
+
 test("「文字の色」は名前の右の「？」を押すと説明の吹き出しを出し、もう一度押すか、Esc か、外を押すと閉じる（Esc で設定画面は閉じない）", () => {
   const { general } = renderGeneral()
   const help = within(general).getByRole("button", { name: "文字の色" })
-  const text = "マルチ入力ボックスで変更可能な文字色の指定。図面ボックスの本文などで使用"
+  const text = "文字の一部に付ける、成功・情報・注意・エラーの色を変える。本文やキャプションの文字の装飾で使う"
   expect(help.getAttribute("aria-expanded")).toBe("false")
   fireEvent.click(help)
   expect(screen.getByRole("note").textContent).toBe(text)

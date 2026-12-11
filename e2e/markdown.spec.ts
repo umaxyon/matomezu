@@ -228,8 +228,7 @@ test("ソースのエディタは既定で行番号を出し、設定画面の�
   await settingsDialog(page).getByRole("tab", { name: "マークダウン" }).click()
   const markdown = settingsDialog(page).getByRole("tabpanel", { name: "マークダウン" })
   await expect(markdown.getByRole("switch", { name: "行番号を出す" })).toBeChecked()
-  await markdown.getByRole("switch", { name: "カーソルのある行に下線を引く" }).click()
-  await markdown.getByRole("switch", { name: "空白と Tab を見せる" }).click()
+  await markdown.getByRole("switch", { name: "カーソル行に下線" }).click()
   await expect(markdown.getByRole("switch", { name: "空白と Tab を見せる" })).toBeChecked()
   await page.keyboard.press("Escape")
   await newMarkdownBook(page)
@@ -275,7 +274,7 @@ test("描いた文書は、段落の中の改行 1 つを既定で改行にし�
   // 設定画面を開き、マークダウンを開いたまま変える
   await openSettings(page)
   await settingsDialog(page).getByRole("tab", { name: "マークダウン" }).click()
-  const select = settingsDialog(page).getByLabel("段落の中の改行")
+  const select = settingsDialog(page).getByRole("combobox", { name: "段落の中の改行" })
   await expect(select).toHaveValue("line-break")
   await select.selectOption({ label: "空白にする（GFM方式）" })
   await page.keyboard.press("Escape")

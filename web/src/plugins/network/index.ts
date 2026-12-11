@@ -29,14 +29,14 @@ import {
   PAIRING_REQUEST,
   PAIRING_REQUEST_ADD,
 } from "./pairing"
-import { CONNECT_HOSTS, HOST_NAME, LAN_SCREEN, LISTED_WORKROOMS_SETTING } from "./settings"
+import { CONNECT_HOSTS, HOST_NAME, LAN_SCREEN } from "./settings"
 
 export { PAIRED_HOST, PAIRING_REQUEST } from "./pairing"
-export { CONNECT_HOSTS, HOST_NAME, LAN_SCREEN, LISTED_WORKROOMS_SETTING } from "./settings"
+export { CONNECT_HOSTS, HOST_NAME, LAN_SCREEN } from "./settings"
 
 export const NETWORK_PLUGIN = defineBuiltin(
   kit.plugin({
-    userSettings: [HOST_NAME, CONNECT_HOSTS, LISTED_WORKROOMS_SETTING, LAN_SCREEN],
+    userSettings: [HOST_NAME, CONNECT_HOSTS, LAN_SCREEN],
     subjects: [PAIRED_HOST, PAIRING_REQUEST],
     actions: [
       PAIRING_REQUEST_ADD,
@@ -100,7 +100,6 @@ declare module "../../core/catalog" {
   interface UserSettingTable {
     "@matomezu/network:connect-hosts": typeof CONNECT_HOSTS
     "@matomezu/network:host-name": typeof HOST_NAME
-    "@matomezu/network:listed-workrooms": typeof LISTED_WORKROOMS_SETTING
     "@matomezu/network:lan-screen": typeof LAN_SCREEN
   }
 }

@@ -7,6 +7,7 @@ const PARTICIPANT_ALIVE_CHOICES = ["15", "30", "60", "120", "480"] as const
 export const PARTICIPANT_ALIVE = kit.defineSetting({
   id: "participant-alive",
   title: "Participation lasts",
+  help: kit.message("An AI counts as taking part for this long after it last used matomezu"),
   schema: z.enum(PARTICIPANT_ALIVE_CHOICES),
   role: "participant-alive",
   default: "60",

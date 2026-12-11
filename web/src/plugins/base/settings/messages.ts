@@ -15,7 +15,7 @@ export const SETTINGS_MESSAGES = defineMessages({
   You: { en: "You", ja: "あなた" },
   "Enter a user name": { en: "Enter a user name", ja: "ユーザー名を入力してください" },
   // 追加プラグインの有効・無効の設定（EnabledPluginsSetting.tsx）
-  "Enabled plugins": { en: "Enabled plugins", ja: "有効なプラグイン" },
+  "Added plugins": { en: "Added plugins", ja: "追加プラグイン" },
   "UI mapping changes": { en: "UI mapping changes", ja: "パーツポジションの変更" },
   "{id} v{version}": { en: "{id} v{version}", ja: "{id} v{version}" },
   "No added plugins": { en: "No plugins have been added", ja: "追加したプラグインはありません" },
@@ -152,6 +152,7 @@ export const SETTINGS_MESSAGES = defineMessages({
   Auto: { en: "Auto", ja: "自動" },
   "Open settings": { en: "Open settings", ja: "設定を開く" },
   General: { en: "General", ja: "全体" },
+  Workroom: { en: "Workroom", ja: "ワークルーム" },
   Close: { en: "Close", ja: "閉じる" },
   "Search shortcut keys": { en: "Search shortcut keys", ja: "ショートカットキーを探す" },
   "Reset all": { en: "Reset all", ja: "全部を既定に戻す" },
@@ -174,4 +175,9 @@ export const SETTINGS_MESSAGES = defineMessages({
     en: "Reset all shortcut keys to the defaults?",
     ja: "ショートカットキーを全部、既定に戻しますか",
   },
+  "Turn on and off, and reorder, what plugins added.": {
+    en: "Turn on and off, and reorder, what plugins added.",
+    ja: "プラグインから追加された機能の On/Off、表示順変更ができます。",
+  },
+  "Change the arrangement": { en: "Change", ja: "変更する" },
 })
