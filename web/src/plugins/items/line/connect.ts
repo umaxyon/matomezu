@@ -8,7 +8,7 @@ import type { PortArea } from "../../base"
 import { drawLines } from "./drawn"
 import { nearestAt, pointAt, type Rect } from "./geom"
 import type { Head } from "./heads"
-import { canConnect, linesOf, type PlacedLine } from "./placed"
+import { canConnect, endAreaOf, linesOf, type PlacedLine } from "./placed"
 import { perimeterAt, vertexAt } from "./route-ends"
 import type { Side } from "./route-shape"
 import { cornerAt, nearestCorner, perimeter, selfLoop } from "./selfloop"
@@ -57,7 +57,7 @@ export function loopEndsNear(
   drop: Point,
   skip?: string,
 ): { exitAt: number; enterAt: number } | null {
-  const r = rects.get(id)
+  const r = endAreaOf(rects, id)
   if (!r) return null
   const lines = linesOf(page).filter(l => l.id !== skip)
   const index = lines.filter(l => l.from === id && l.to === id).length
@@ -85,8 +85,8 @@ export function drawnLineProps(
   to: string,
   drop: Point,
 ): { exitAt?: number; enterAt?: number; endHead: Head } | null {
-  const a = rects.get(from)
-  const b = rects.get(to)
+  const a = endAreaOf(rects, from)
+  const b = endAreaOf(rects, to)
   if (!a || !b) return null
   if (from !== to) return { exitAt: perimeterAt(a, vertexAt(a, side)), enterAt: nearestEnd(b, drop), endHead: "arrow" }
   return { ...loopEndsNear(page, rects, elbow, from, drop), endHead: "arrow" }

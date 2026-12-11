@@ -30,7 +30,7 @@ import type { Rect } from "./geom"
 import { elbowAt, LINE } from "./line"
 import { LINE_CONTEXT } from "./menu"
 import { LinkPreview, Ports } from "./PortsView"
-import { linesOf } from "./placed"
+import { endAreaOf, linesOf } from "./placed"
 import type { EndMemory, Side } from "./route-shape"
 import { memoryOf, stickyMemory } from "./sticky"
 import { useLineEdit } from "./useLineEdit"
@@ -50,6 +50,7 @@ const NO_PORTS: unique symbol = Symbol("no ports")
 // ラインビューの外の〇は、まだ描いていない Linking を読む（何も出さない）
 const LinkingContext = createContext(new PickStore<Linking | typeof NOT_DRAWN>(NOT_DRAWN))
 const NO_SELECTION: readonly string[] = []
+const NO_INSET = { l: 0, t: 0, r: 0, b: 0 }
 const NONE_RELEASED: ReadonlySet<string> = new Set()
 
 // 形 id の〇の出し方（出す辺・内側へ寄せる量・引いているか）。〇を出さないなら NO_PORTS（引いているかが変わっても描き直さない）
@@ -57,9 +58,18 @@ function portsLook(linking: Linking | typeof NOT_DRAWN, id: string) {
   if (linking === NOT_DRAWN) return NO_PORTS
   const sides = linking.portsOf(id)
   if (sides.length === 0) return NO_PORTS
-  const area = linking.areas.get(id)
+  const area = endAreaOf(linking.areas, id)
   const shape = linking.scene.rects.get(id)
-  const inset = area && shape ? { x: area.x - shape.x, y: area.y - shape.y } : { x: 0, y: 0 }
+  // 〇は、つながる範囲（絵と字を分けて持つ形は絵）の辺の真ん中に出す。形の四角の四辺からの空き
+  const inset =
+    area && shape
+      ? {
+          l: area.x - shape.x,
+          t: area.y - shape.y,
+          r: shape.x + shape.w - (area.x + area.w),
+          b: shape.y + shape.h - (area.y + area.h),
+        }
+      : NO_INSET
   return { sides, inset, active: linking.link.link !== null }
 }
 
@@ -143,7 +153,7 @@ export function LineView({ scene, children }: { scene: ShapeScene; children: Rea
     keep: l ? new Set([l.from, ...l.targets]) : (lineDrag.dimming ?? KEEP_ALL),
     target: linkDrag.tip?.target ?? lineDrag.target ?? NO_TARGET,
   }
-  const from = l && rects.get(l.from)
+  const from = l && endAreaOf(rects, l.from)
   const zoom = scene.zoom
 
   // 描き終えたら、〇に最後の Linking を知らせる（自分の形の分が変わった〇だけが描き直す）
@@ -228,7 +238,7 @@ export function PortOverlay({ id }: { id: string }) {
       active={look.active}
       onStart={(e, side) => {
         const { scene, areas, link } = now()
-        const area = areas.get(id)
+        const area = endAreaOf(areas, id)
         if (area) link.start(e, scene.page, area, id, side)
       }}
       onPointerMove={e => now().link.move(e)}

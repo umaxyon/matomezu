@@ -4,10 +4,10 @@ import type { Point } from "../../../plugin-api"
 import type { PortArea } from "../../base"
 import { clampCaptionOffset } from "./caption"
 import { alignedEndsOf, type DrawnLine, routeInputOf } from "./drawn"
-import { leftNormalAt, nearestAt, pointAt, type Rect } from "./geom"
+import { leftNormalAt, nearestAt, pointAt } from "./geom"
 import type { Head } from "./heads"
 import type { LineRoute } from "./line"
-import { type PlacedLine, patchedProps } from "./placed"
+import { endAreaOf, type PlacedLine, patchedProps } from "./placed"
 import { fixedAts, perimeterAt } from "./route-ends"
 import { simplifyVia } from "./route-shape"
 import { perimeter } from "./selfloop"
@@ -22,13 +22,13 @@ const SNAP_DISTANCE = 8
 export function viaDragged(
   line: PlacedLine,
   drawn: DrawnLine,
-  rects: ReadonlyMap<string, Rect>,
+  rects: ReadonlyMap<string, PortArea>,
   index: number,
   at: number,
 ): Props | null {
   const seg = drawn.segments.find(s => s.index === index)
-  const a = rects.get(line.from)
-  const b = rects.get(line.to)
+  const a = endAreaOf(rects, line.from)
+  const b = endAreaOf(rects, line.to)
   if (!drawn.shape || !seg || !a || !b) return null
   const props = { ...line.props }
   if (!props.via) {
@@ -44,7 +44,7 @@ export function viaDragged(
 export function viaSettled(
   line: PlacedLine,
   drawn: DrawnLine,
-  rects: ReadonlyMap<string, Rect>,
+  rects: ReadonlyMap<string, PortArea>,
   elbow: boolean,
 ): Props {
   const input = routeInputOf(line, rects, elbow)
@@ -60,12 +60,12 @@ export function endDragged(
   end: "exit" | "enter",
   lines: readonly PlacedLine[],
   drawn: readonly DrawnLine[],
-  rects: ReadonlyMap<string, Rect>,
+  rects: ReadonlyMap<string, PortArea>,
   p: Point,
 ): { props: Props; snap: Point | null } | null {
   const own = end === "exit" ? line.from : line.to
   const me = drawn.find(d => d.id === line.id)
-  const r = rects.get(own)
+  const r = endAreaOf(rects, own)
   if (!me || !r) return null
   const path = end === "exit" ? me.ends.exit : me.ends.enter
   const at = pointAt(path, nearestAt(path, p))
