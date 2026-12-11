@@ -21,25 +21,24 @@ import { type DialogProps, useItem, useMessages, usePerform } from "../../../plu
 import {
   ActionButton,
   CaptionField,
-  ColorPicker,
+  ColorRow,
   Confirm,
   controlClass,
   Dialog,
   dividerClass,
   Form,
   inlineClass,
-  NO_COLOR,
-  NO_SWATCHES,
   Problem,
   pairClass,
   Section,
   SelectButton,
   Switch,
   SwitchPanel,
+  ThemeSelect,
   useDialogPreview,
   useOutermostOf,
   usePageTheme,
-  usePageThemes,
+  useStartTheme,
   useSwatches,
 } from "../../base/ui"
 import { ROW_LINES } from "./actions"
@@ -171,9 +170,7 @@ function ListDialog({
   const form = useId()
   const [head, setHead] = useState({ caption: start.caption, captionAlign: start.captionAlign }) // キャプションと寄せ
   const { caption, captionAlign } = head
-  const themes = usePageThemes() // ページのタイプが使えるテーマ
-  // 始めのテーマ（使えないテーマが残っていれば「ページのテーマ」から始める。データのテーマは変えない限り残す）
-  const startTheme = themes.some(th => th.id === start.theme) ? (start.theme ?? "") : ""
+  const startTheme = useStartTheme(start.theme)
   const [theme, setTheme] = useState(startTheme)
   const [color, setColor] = useState(start.color)
   const [checklist, setChecklist] = useState(start.checklist)
@@ -254,27 +251,15 @@ function ListDialog({
         <div className={inlineClass}>
           <label className={pairClass}>
             <span>{t("Theme")}</span>
-            <select className={controlClass} value={theme} onChange={e => setTheme(e.target.value)}>
-              <option value="">{t("Page's theme")}</option>
-              {themes.map(th => (
-                <option key={th.id} value={th.id}>
-                  {t(th.title)}
-                </option>
-              ))}
-            </select>
+            <ThemeSelect value={theme} onChange={setTheme} />
           </label>
-          {swatches !== NO_SWATCHES && (
-            <span className={pairClass}>
-              <span>{t("Color")}</span>
-              <ColorPicker
-                label={t("Color")}
-                value={color ?? NO_COLOR}
-                palette={swatches.palette}
-                none={swatches.none}
-                onChange={c => setColor(c === NO_COLOR ? undefined : c)}
-              />
-            </span>
-          )}
+          <ColorRow
+            swatches={swatches}
+            value={color}
+            onPick={setColor}
+            onClear={() => setColor(undefined)}
+            className={pairClass}
+          />
           <span className={dividerClass} aria-hidden="true" />
           <span className={pairClass}>
             <span>{t("Alternating row colors")}</span>

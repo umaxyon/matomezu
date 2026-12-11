@@ -221,7 +221,7 @@ const FRAMES = [
   "book-new/useCreateBook.tsx",
   "context-menu/ContextMenuHost.tsx",
   "dialog-host/DialogHost.tsx",
-  "draw-page/ui.tsx",
+  "draw-page/DrawPageView.tsx",
   "left-side-panel/LeftSidePanel.tsx",
   "left-side-panel/hooks.tsx",
   "library/open-from.ts",
@@ -296,4 +296,18 @@ test("文字を打つ入力Form は base の TextField・TextArea で描き、�
     ...added.filter(f => f.rel.endsWith(".tsx")).map(f => ({ ...f, rel: `added/${f.rel}` })),
   ]
   expect(files.filter(f => f.rel !== "plugins/base/text/TextField.tsx" && raw(f.text) > 0).map(f => f.rel)).toEqual([])
+})
+
+// 画面の要素（DOM のノード）を読む処理: 要素の大きさ・位置を測る・ポインタの下の要素を探す・要素を辿る・文書の範囲を作るなど（window の知らせ・matchMedia・requestAnimationFrame は入らない）
+const READS_ELEMENTS =
+  /\.(getBoundingClientRect|getClientRects|elementFromPoint|elementsFromPoint|querySelector|querySelectorAll|closest|createTreeWalker|createRange|contentDocument|parentElement|offsetWidth|offsetHeight|activeElement)\b|\bgetComputedStyle\(|\binstanceof (HTML|SVG)\w*Element\b/
+// 入力Form の名乗りと焦点を引くファイル（画面のコマンドの when・run が、焦点のある入力Form を問う）
+const READS_ELEMENTS_EXCEPT = ["plugins/base/text/focus.ts"]
+
+test("プラグインの、画面の要素を読むファイルは見た目のファイル（.tsx）", () => {
+  const offenders = sources
+    .filter(f => f.rel.startsWith("plugins/") && f.rel.endsWith(".ts") && !READS_ELEMENTS_EXCEPT.includes(f.rel))
+    .filter(f => READS_ELEMENTS.test(f.text.replace(/\/\/.*$/gm, "")))
+    .map(f => f.rel)
+  expect(offenders).toEqual([])
 })
