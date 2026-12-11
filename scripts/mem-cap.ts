@@ -11,8 +11,9 @@
 //   bun scripts/mem-cap.ts --adopt                   このリポジトリの worktree で枠の外に動く AI のセッションを、子ごとセッションの枠へ移す（.claude/settings.json の SessionStart のフック）
 // 上限に当たったときは、選ばれたプロセスだけを止める（OOMPolicy=continue）。既定の stop だと、同じ scope の全部が止まる（セッションから流したテストでセッションごと落ちる）
 import { spawn, spawnSync } from "node:child_process"
-import { readdirSync, readFileSync, readlinkSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { cpus } from "node:os"
+import { argvOf, cwdOf, procFile, procPids, statOf } from "./proc"
 
 export const MEM_CAP_MARK = "mem-cap:"
 
@@ -185,19 +186,15 @@ export const adoptCall = (move: Move): string[] => [
 
 // 読める自分のプロセスの表（読めない物と、読むうちに終えた物は入れない）
 function readProcs(): Proc[] {
-  const procs: Proc[] = []
-  for (const name of readdirSync("/proc")) {
-    if (!/^\d+$/.test(name)) continue
-    try {
-      const stat = readFileSync(`/proc/${name}/stat`, "utf8")
-      const ppid = Number(stat.slice(stat.lastIndexOf(")") + 2).split(" ")[1])
-      const argv = readFileSync(`/proc/${name}/cmdline`, "utf8").split("\0").filter(Boolean)
-      const cwd = readlinkSync(`/proc/${name}/cwd`)
-      const cgroup = readFileSync(`/proc/${name}/cgroup`, "utf8").trim().split(":").slice(2).join(":")
-      procs.push({ pid: Number(name), ppid, argv, cwd, cgroup })
-    } catch {}
-  }
-  return procs
+  return procPids().flatMap(pid => {
+    const stat = statOf(pid)
+    const argv = argvOf(pid)
+    const cwd = cwdOf(pid)
+    const cgroup = procFile(pid, "cgroup")
+    return stat && argv && cwd !== undefined && cgroup !== undefined
+      ? [{ pid, ppid: stat.ppid, argv: argv.filter(Boolean), cwd, cgroup: cgroup.trim().split(":").slice(2).join(":") }]
+      : []
+  })
 }
 
 // cwd の git の共通のフォルダ（worktree どうしで同じ。git の外なら空）

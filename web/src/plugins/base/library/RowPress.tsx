@@ -13,9 +13,9 @@ import { BY_KEY, type Clicked, useClickOrDouble } from "../utils/useClickOrDoubl
 import { BOOK_SCREEN_DEF } from "../window"
 import { useBookOpenChoice } from "../window/useBookOpenChoice"
 import { useScreenSplit } from "../window/useScreenSplit"
-import { LIBRARY_CHOOSE_PLACE } from "./commands"
 import { useChooseOf, useLibraryShown } from "./hooks"
 import type { LibraryRow } from "./library-rows"
+import { LIBRARY_CHOOSE_PLACE } from "./open-commands"
 import { type BookOpened, bookOpenedFrom } from "./open-target"
 import { LIBRARY_SCREEN } from "./screen"
 

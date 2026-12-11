@@ -9,7 +9,6 @@ import {
   mkdtempSync,
   openSync,
   readFileSync,
-  readlinkSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -22,6 +21,8 @@ import { goBuild } from "./go-build"
 import { inSlice } from "./mem-cap"
 import { type Options, run } from "./merge-queue"
 import { stampPlugin } from "./plugin-stamp"
+import { argvOf, cwdOf, envOf } from "./proc"
+import { installs, rebuildsWeb } from "./rebuild-files"
 
 const MAX_STARTS = 3
 
@@ -29,19 +30,9 @@ export type Rebuilds = { install: boolean; web: boolean; go: boolean; claudePlug
 
 // 変わったファイル（リポジトリからの相対）と、Go の実行ファイルに埋め込まれるファイルから、作り直す物を決める
 export function rebuildsFor(paths: string[], embeds: ReadonlySet<string>): Rebuilds {
-  const install = paths.some(p => p === "package.json" || p === "bun.lock")
   return {
-    install,
-    web:
-      install ||
-      paths.some(
-        p =>
-          (p.startsWith("web/") && !p.startsWith("web/dist/")) ||
-          p === "scripts/web-build.ts" ||
-          p === "scripts/fonts.ts" ||
-          p === "scripts/emoji.ts" ||
-          p.startsWith("third_party/noto-emoji/"),
-      ),
+    install: paths.some(installs),
+    web: paths.some(rebuildsWeb),
     go: paths.some(p => p.endsWith(".go") || p === "go.mod" || p === "go.sum" || embeds.has(p)),
     codexPlugin: paths.some(p => p.startsWith("clients/codex/")),
     claudePlugin: paths.some(p => p.startsWith("clients/claude-code/")),
@@ -87,15 +78,10 @@ const alive = (pid: number) => existsSync(`/proc/${pid}`)
 type Resident = { pid: number; argv: string[]; cwd: string; home: string }
 
 function residentOf(pid: number): Resident | undefined {
-  try {
-    const argv = readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0").filter(Boolean)
-    const cwd = readlinkSync(`/proc/${pid}/cwd`)
-    const env = readFileSync(`/proc/${pid}/environ`, "utf8").split("\0")
-    const home = env.find(e => e.startsWith("MATOMEZU_HOME="))?.slice("MATOMEZU_HOME=".length)
-    return home ? { pid, argv, cwd, home: resolve(cwd, home) } : undefined
-  } catch {
-    return undefined
-  }
+  const argv = argvOf(pid)
+  const cwd = cwdOf(pid)
+  const home = envOf(pid, "MATOMEZU_HOME")
+  return argv && cwd && home ? { pid, argv, cwd, home: resolve(cwd, home) } : undefined
 }
 
 async function waitFor(check: () => boolean, ms: number): Promise<boolean> {

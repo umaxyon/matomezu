@@ -1,4 +1,4 @@
-// 書庫の画面のコマンド（base/library/commands.ts）: 扱う物の決め方・ツリーと中身の一覧の矢印・落とした物を動かす
+// 書庫の画面のコマンド（base/library/screen-reads.ts・entry-commands.ts・tree-arrows.ts）: 扱う物の決め方・ツリーと中身の一覧の矢印・落とした物を動かす
 
 import { expect, test } from "bun:test"
 import type { CommandId } from "../../../web/src/core/catalog"
