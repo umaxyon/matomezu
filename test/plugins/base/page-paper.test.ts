@@ -297,7 +297,7 @@ test("紙の効くタイプは、ステージに紙を置くか、刷るか絵�
   expect(paperWorks(CORE_CATALOG, "@matomezu/html:html")).toBe(true)
 })
 
-test("紙の効かないタイプのページは紙を省けば作れ、作った後は紙と向きを変えられない（バインダの紙と向きも）。名前は変えられる", () => {
+test("紙の効かないタイプのページは紙と向きを省けば作れ（渡せば断る）、作った後も紙と向きを変えられない（バインダの紙と向きも）。名前は変えられる", () => {
   const instance = createMatomezu({
     plugins: BUILTIN,
     added: [definePlugin({ id: "notes", pageTypes: [TABLE, DECK] })],
@@ -309,6 +309,12 @@ test("紙の効かないタイプのページは紙を省けば作れ、作っ�
   expect(createBookIn(instance, "s1", { into: HOME_ID, title: "表" })).toBe(true)
   const book = Object.keys(instance.state.getState().books)[0] as string
   const lineup = () => instance.state.getState().books[book]!.lineup
+  expect(
+    perform("@matomezu/base:page-add", { type: "notes:table", title: "t", paper: "@matomezu/base:a4" }, { book }).ok,
+  ).toBe(false)
+  expect(
+    perform("@matomezu/base:page-add", { type: "notes:table", title: "t", orientation: "portrait" }, { book }).ok,
+  ).toBe(false)
   expect(perform("@matomezu/base:page-add", { type: "notes:table", title: "t" }, { book }).ok).toBe(true)
   const page = lineup()[0]?.id as string
   const update = (args: object) => perform("@matomezu/base:page-update", args, { page }).ok

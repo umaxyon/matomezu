@@ -4,7 +4,8 @@
 // 設定（settings.ts）を変えるのはアクション print-preview-update だけで、印刷プレビューの間も行え、画面の履歴（Undo）には入れない
 
 import { z } from "zod"
-import type { CoreCatalog } from "../../../core/core-catalog"
+import type { CatalogCheckDef, CoreCatalog } from "../../../core/core-catalog"
+import { problem } from "../../../core/errors"
 import type { Folder, Library, PageRow } from "../../../core/folders"
 import { inTrash, NO_OUTERMOST, type Outermost, outermostOf } from "../../../core/folders-tree"
 import { idInText } from "../../../core/id-in-text"
@@ -55,6 +56,12 @@ declare module "../../../core/catalog" {
     ): PrintSheets
   }
 }
+
+// drawn: false は paper: false のプレゼンテーションだけが書く（台帳アセンブルのときの確かめ。ビューとの食い違いは見た目の確かめ DRAWN_VIEW_CHECK）
+export const DRAWN_CHECK: CatalogCheckDef = catalog =>
+  [...catalog.presentations.values()]
+    .filter(p => p.drawn === false && p.paper !== false)
+    .map(p => problem("E162", { id: p.id }))
 
 export {
   BACKGROUND_PRINT,

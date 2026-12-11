@@ -15,12 +15,13 @@ import {
 } from "react"
 import { useShallow } from "zustand/react/shallow"
 import { pageType } from "../../../core/core-catalog"
+import { problem } from "../../../core/errors"
 import type { Size } from "../../../core/geom"
 import { openablePage, openablePageMeta } from "../../../core/library"
 import type { ItemPage } from "../../../core/placed"
 import type { Page } from "../../../core/schema/book"
 import { useMessages } from "../../../ui/i18n"
-import type { PresentationViewDef } from "../../../ui/plugin"
+import type { PresentationViewDef, UiCatalogCheckDef } from "../../../ui/plugin"
 import { PluginViewBoundary } from "../../../ui/plugin-view-boundary"
 import { PageScope } from "../../../ui/scope"
 import { useCatalog, useMatomezuState, useUiCatalog } from "../../../ui/store-context"
@@ -100,6 +101,18 @@ declare module "../../../core/catalog" {
 // プレゼンテーションのビュー view がページを絵に描けるか（スクラップのビューか印刷区画のビューを持つ。描けるなら、紙の効かないプレゼンテーションでも紙の広さで描く）
 export const drawsPage = (view: PresentationViewDef | undefined): boolean =>
   !!view && (!!view.scrapView || !!view.printSheet)
+
+// 紙を置かないプレゼンテーション（paper: false）は、ページを絵に描かないときだけ、そのときは必ず drawn: false を書く（見た目の台帳アセンブルのときの確かめ）
+export const DRAWN_VIEW_CHECK: UiCatalogCheckDef = (plugins, ui) =>
+  plugins
+    .flatMap(p => p.presentations ?? [])
+    .filter(p => p.paper === false)
+    .flatMap(p => {
+      const draws = drawsPage(ui.presentationViews.get(p.id))
+      if (p.drawn === false && draws) return [problem("E163", { id: p.id })]
+      if (p.drawn !== false && !draws) return [problem("E164", { id: p.id })]
+      return []
+    })
 
 // スクラップを切り抜く広さ size の中身: プレゼンテーションのビューの定義に scrapView があればそれ、無ければ印刷区画のビュー（DrawnSheet）で描く。
 // onSize は、描いた広さ（scrapView が知らせた広さか size。DrawnSheet は測ってから描くプレゼンテーションの広さ）。描いた広さの枠に描く
