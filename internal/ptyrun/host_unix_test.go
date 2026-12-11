@@ -47,7 +47,7 @@ func serveHostWith(t *testing.T, wait time.Duration, opts Options) (*runner, *lo
 	}
 	t.Cleanup(func() { ln.Close() })
 	out := &lockedBuffer{}
-	h := &runner{ptmx: out, wait: wait, opts: opts}
+	h := &runner{ptmx: out, wait: wait, startWait: 300 * time.Millisecond, opts: opts}
 	go h.serve(ln)
 	return h, out, socket
 }
@@ -59,6 +59,7 @@ func TestTypeThroughSocket(t *testing.T) {
 	if err := Notify(ctx, socket, EventIdle, "s1", ""); err != nil {
 		t.Fatal(err)
 	}
+	go turnAfterEnter(t, out, socket, "s1")
 	got, err := Type(ctx, socket, "s1", "hello\r\nworld\x1b[201~\x03\x1b[A\tend")
 	if err != nil || got != Delivered {
 		t.Fatalf("idle: %s %v, want delivered", got, err)
@@ -71,6 +72,42 @@ func TestTypeThroughSocket(t *testing.T) {
 	h.mu.Unlock()
 	if phase != PhaseBusy {
 		t.Errorf("phase after typing %q, want busy", phase)
+	}
+}
+
+// turnAfterEnter は、matomezu run が Enter を書いたら、話しかけのフックの知らせ（セッション session）を送る（AI のプログラムが文を受けてターンを始めたように）
+func turnAfterEnter(t *testing.T, out *lockedBuffer, socket, session string) {
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		if strings.HasSuffix(out.String(), "\r") {
+			if err := Notify(context.Background(), socket, EventTurn, session, ""); err != nil {
+				t.Error(err)
+			}
+			return
+		}
+	}
+	t.Error("no Enter was typed")
+}
+
+// 打って送っても話しかけのフックが来なければ（フックの来ない選ぶ画面が文を捨てたように）unstarted と答え、打ち直さない。
+// ターンが動いていると見たままにし、次の頼みはターンの終わりのフックまで打たない
+func TestTypeUnstarted(t *testing.T) {
+	_, out, socket := serveHost(t, 300*time.Millisecond)
+	ctx := context.Background()
+	if err := Notify(ctx, socket, EventIdle, "s1", ""); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := Type(ctx, socket, "s1", "x"); err != nil || got != Unstarted {
+		t.Fatalf("no turn hook: %s %v, want unstarted", got, err)
+	}
+	typed := out.String()
+	if want := "\x1b[200~x\x1b[201~\r"; typed != want {
+		t.Errorf("typed %q, want %q", typed, want)
+	}
+	if got, err := Type(ctx, socket, "s1", "y"); err != nil || got != Held {
+		t.Errorf("after unstarted: %s %v, want held", got, err)
+	}
+	if out.String() != typed {
+		t.Errorf("typed again %q", strings.TrimPrefix(out.String(), typed))
 	}
 }
 
