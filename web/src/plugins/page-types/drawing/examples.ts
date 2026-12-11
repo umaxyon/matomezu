@@ -338,7 +338,12 @@ export const TALK_WITH_NUMBERS_EXAMPLE: ExampleDef = {
             skip: "even",
             view: "table",
             series: [],
-            badges: { state: { [m("In progress")]: "info", [m("Looking into it")]: "warn", [m("Late")]: "error" } },
+            cellVisuals: {
+              state: {
+                visual: "badge",
+                colors: { [m("In progress")]: "info", [m("Looking into it")]: "warn", [m("Late")]: "error" },
+              },
+            },
           },
         },
         notice(
