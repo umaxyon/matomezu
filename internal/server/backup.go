@@ -1,22 +1,42 @@
 package server
 
-// バックアップ: 利用者は、画面でバックアップを並べ、今すぐ取り、選んだ物に戻せる。口は SetBackups で渡す（無ければ画面から扱えない）。
+// バックアップ: 利用者は、画面でバックアップを並べ、今すぐ取り、選んだ物にリストアし、設定（毎日の分を取るか・残す数・置き場）を変えられる。口は SetBackups で渡す（無ければ画面から扱えない）。
 // 戻す物として画面から受けるのは、一覧の中の名前だけで、パスは受けない（ファイルは常駐が一覧から組む）
 
 import (
+	"errors"
 	"net/http"
 	"slices"
 	"time"
 
-	"github.com/umaxyon/matomezu/internal/backup"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
 
-// Backups は、バックアップの口。Dir は置き場、Take は今すぐの分を取り、Restore は置き場のファイル path に戻し始める（常駐を止めて立て直すので、終わりは待たない）
+// Backups は、バックアップの口。Dir は置き場、DefaultDir は既定の置き場、Take は今すぐの分を取り、Restore は置き場のファイル path にリストアし始める
+// （常駐を止めて立て直すので、終わりは待たない）。Settings はバックアップの設定（データの外に持つ）を読み、Configure は書く
+// （置き場に書けなければ storage.ErrBackupsDirNotWritable を包んで返し、何も変えない）
 type Backups struct {
-	Dir     func() string
-	Take    func(now time.Time) (backup.Entry, error)
-	Restore func(path string) error
+	Dir        func() string
+	DefaultDir string
+	Take       func(now time.Time) (storage.BackupEntry, error)
+	Restore    func(path string) error
+	Settings   func() (BackupSettings, error)
+	Configure  func(BackupSettings) error
+}
+
+// BackupDaily は、毎日の分を取るか
+type BackupDaily string
+
+const (
+	BackupDailyOn  BackupDaily = "on"
+	BackupDailyOff BackupDaily = "off"
+)
+
+// BackupSettings は、画面とやり取りするバックアップの設定。Dir は置き場（空なら既定）
+type BackupSettings struct {
+	Daily BackupDaily `json:"daily"`
+	Keep  int         `json:"keep"`
+	Dir   string      `json:"dir"`
 }
 
 // SetBackups は、バックアップの口を渡す
@@ -33,19 +53,26 @@ type BackupEntry struct {
 	Newer bool      `json:"newer"`
 }
 
-// BackupList は、置き場と、そこにあるバックアップ（新しい順）
+// BackupList は、バックアップの設定と、今の置き場 Dir と既定の置き場 DefaultDir と、置き場にあるバックアップ（新しい順）
 type BackupList struct {
-	Dir     string        `json:"dir"`
-	Entries []BackupEntry `json:"entries"`
+	Daily      BackupDaily   `json:"daily"`
+	Keep       int           `json:"keep"`
+	Dir        string        `json:"dir"`
+	DefaultDir string        `json:"defaultDir"`
+	Entries    []BackupEntry `json:"entries"`
 }
 
 func backupList(b *Backups) (BackupList, error) {
-	dir := b.Dir()
-	all, err := backup.List(dir)
+	set, err := b.Settings()
 	if err != nil {
 		return BackupList{}, err
 	}
-	list := BackupList{Dir: dir, Entries: make([]BackupEntry, 0, len(all))}
+	dir := b.Dir()
+	all, err := storage.ListBackups(dir)
+	if err != nil {
+		return BackupList{}, err
+	}
+	list := BackupList{Daily: set.Daily, Keep: set.Keep, Dir: dir, DefaultDir: b.DefaultDir, Entries: make([]BackupEntry, 0, len(all))}
 	for _, e := range all {
 		list.Entries = append(list.Entries, BackupEntry{Name: e.Name, Kind: e.Kind, At: e.At, Size: e.Size, Newer: e.Form > storage.DataVersion()})
 	}
@@ -88,6 +115,36 @@ func (o Options) backupRoutes(mux *lanRoutes) {
 		}
 		writeJSON(w, list)
 	}))
+	mux.Handle("POST /api/backup/settings", o.screen(func(w http.ResponseWriter, r *http.Request) {
+		var body BackupSettings
+		if !readJSON(w, r, &body) {
+			return
+		}
+		b := need(w)
+		if b == nil {
+			return
+		}
+		if body.Daily != BackupDailyOn && body.Daily != BackupDailyOff || body.Keep < 1 {
+			http.Error(w, "bad backup settings", http.StatusBadRequest)
+			return
+		}
+		if body.Dir == b.DefaultDir {
+			body.Dir = ""
+		}
+		if err := b.Configure(body); errors.Is(err, storage.ErrBackupsDirNotWritable) {
+			writeJSON(w, map[string]any{"ok": false, "reason": "not-writable"})
+			return
+		} else if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		list, err := backupList(b)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true, "backups": list})
+	}))
 	mux.Handle("POST /api/backup/restore", o.screen(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Name string `json:"name"`
@@ -100,12 +157,12 @@ func (o Options) backupRoutes(mux *lanRoutes) {
 			return
 		}
 		dir := b.Dir()
-		all, err := backup.List(dir)
+		all, err := storage.ListBackups(dir)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
-		i := slices.IndexFunc(all, func(e backup.Entry) bool { return e.Name == body.Name })
+		i := slices.IndexFunc(all, func(e storage.BackupEntry) bool { return e.Name == body.Name })
 		if i < 0 {
 			writeJSON(w, map[string]any{"ok": false, "reason": "unknown"})
 			return
