@@ -1,4 +1,4 @@
-// データの行の右クリックのメニューの行の絵: 上・下に行を足す
+// データの行の右クリックのメニューの行の絵: 上に行を足す（下に足すのは base の MENU_ICONS）
 import type { ReactNode } from "react"
 
 const icon = (paths: ReactNode) => (
@@ -9,5 +9,4 @@ const icon = (paths: ReactNode) => (
 
 export const MENU_ROW_ICONS = {
   addAbove: icon(<path d="M4 15h16M4 20h16M12 3v8M8 7h8" />),
-  addBelow: icon(<path d="M4 4h16M4 9h16M12 13v8M8 17h8" />),
 }

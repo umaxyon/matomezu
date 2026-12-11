@@ -1,4 +1,4 @@
-// リストの行のコマンド: 行の追加・編集のダイアログを開く、行を消す（選んでいる行を Delete で消すのも）、チェックを入れ切りする、行を動かす、行の下の端をドラッグして高さを変える（リストのビューと、行の右クリックのメニューから呼ぶ）
+// リストの行のコマンド: 行の追加（最後に・行の下に）・編集のダイアログを開く、行を消す（選んでいる行を Delete で消すのも）、チェックを入れ切りする、行を動かす、行の下の端をドラッグして高さを変える（リストのビューと、行の右クリックのメニューから呼ぶ）
 import { type CommandContext, type ItemPage, type Point, walkShapes } from "../../../plugin-api"
 import { hasOpenedPage, toPaperDelta } from "../../base"
 import { ROW_ADD, ROW_CHECK, ROW_LINES, ROW_MOVE, ROW_REMOVE, ROW_UPDATE } from "./actions"
@@ -14,6 +14,21 @@ export const LIST_ADD_ROW = kit.defineCommand({
   title: "Add row",
   run: (ctx, a, { list }: { list: string }) => {
     if (hasOpenedPage(ctx)) a.openDialog(ROW_ADD_DIALOG.id, { page: ctx.page.id, list })
+  },
+  when: hasOpenedPage,
+})
+
+// 行 row のすぐ下（データの並びで次）に行を足すダイアログを開く（行の右クリックのメニュー）
+export const LIST_ADD_ROW_BELOW = kit.defineCommand({
+  id: "list-add-row-below",
+  performs: [ROW_ADD.id],
+  permissionScope: "opened-page",
+  title: "Add row below",
+  run: (ctx, a, { list, row }: { list: string; row: string }) => {
+    if (!hasOpenedPage(ctx)) return
+    const rows = walkLists(ctx.page).find(l => l.id === list)?.rows ?? []
+    const before = rows[rows.indexOf(row) + 1]
+    a.openDialog(ROW_ADD_DIALOG.id, { page: ctx.page.id, list, ...(before === undefined ? {} : { before }) })
   },
   when: hasOpenedPage,
 })

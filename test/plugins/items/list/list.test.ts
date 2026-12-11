@@ -55,6 +55,17 @@ test("行を足す・変える・消す。行の id はアイテムの id と重
   expect(act(store, "@matomezu/list:row-remove", { list: "n1", rows: ["nope"] }).ok).toBe(false)
 })
 
+test("行は最後か、before の行の前に足す。無い行の前には足さない。置いたリストは「＋」を出す（addButton）", () => {
+  const store = ready()
+  place(store)
+  expect(list(store).props.addButton).toBe(true)
+  for (const c of ["一", "三"]) act(store, "@matomezu/list:row-add", { list: "n1", props: { caption: c } })
+  const last = list(store).children![1]!.id
+  expect(act(store, "@matomezu/list:row-add", { list: "n1", props: { caption: "二" }, before: last }).ok).toBe(true)
+  expect(list(store).children!.map(r => r.props.caption)).toEqual(["一", "二", "三"])
+  expect(act(store, "@matomezu/list:row-add", { list: "n1", before: "nope" }).ok).toBe(false)
+})
+
 test("チェックはチェックリストのリストだけ。チェックリストをやめると行のチェックは消える", () => {
   const store = ready()
   place(store)
@@ -174,7 +185,15 @@ test("見せる順: チェックリストでチェック済みを先頭か最後
   })
   const rows = [row("a"), row("b", true), row("c"), row("d", true)]
   const look = (checklist: boolean, checkedOrder: "none" | "first" | "last") => ({
-    props: { caption: "", captionAlign: "center" as const, checklist, zebra: false, checkedGray: false, checkedOrder },
+    props: {
+      caption: "",
+      captionAlign: "center" as const,
+      checklist,
+      zebra: false,
+      addButton: true,
+      checkedGray: false,
+      checkedOrder,
+    },
   })
   expect(shownOrder(look(true, "none"), rows)).toEqual([0, 1, 2, 3])
   expect(shownOrder(look(true, "first"), rows)).toEqual([1, 3, 0, 2])

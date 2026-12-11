@@ -114,6 +114,7 @@ export const LIST = kit.defineShape({
       zebra: z.boolean().default(false), // 1 行おきに地の色を少し変える
       checkedGray: z.boolean().default(false), // チェックリストで、チェック済みの行を薄く描く
       checkedOrder: z.enum(["none", "first", "last"]).default("none"), // チェックリストで、チェック済みの行を先頭か最後に寄せて見せる（データの順は変えない）
+      addButton: z.boolean().default(true), // 行の並びの下に、行を足す「＋」を出す（行が 0 のリストには切っていても出す）
     })
     .describe(
       `A list starts empty, 240 wide at the least, and scrolls when its rows do not fit; add rows with ${kit.name("row-add")}`,
@@ -201,8 +202,8 @@ export const LIST = kit.defineShape({
   ],
 })
 
-// 行の追加のダイアログ（リスト list の最後に足す）
-export const ROW_ADD_DIALOG = kit.defineDialogWith<{ page: string; list: string }>()({
+// 行の追加のダイアログ（リスト list の最後に足す。before があればその行の前に足す）
+export const ROW_ADD_DIALOG = kit.defineDialogWith<{ page: string; list: string; before?: string }>()({
   id: "row-add",
   title: "Add row",
   content: a => ({ kind: SHOWN_KINDS.item, id: a.list, page: a.page }),

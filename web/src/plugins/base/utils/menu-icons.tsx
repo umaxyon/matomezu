@@ -36,6 +36,8 @@ export const MENU_ICONS = {
   // スクラップ（ページの一部を切り抜く）: 角の切り取り線
   scrap: icon(<path d="M6 2v16h16M2 6h16v16" />),
   delete: icon(<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />),
+  // 行の下に行を足す（表の行・リストの行）
+  addBelow: icon(<path d="M4 4h16M4 9h16M12 13v8M8 17h8" />),
   // 重なり順: 最前面へ・1 つ前へ・1 つ後ろへ・最背面へ
   toFront: icon(
     <>
