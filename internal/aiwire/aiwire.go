@@ -27,6 +27,13 @@ const (
 	WorkTitleHeader = "X-Matomezu-Work-Title"
 )
 
+// RefreshClear・RefreshCompact は、リフレッシュリクエストのやり方（会話のクリア・会話のコンパクト）。
+// AI のプログラムの部品は、できるやり方を話しかけのフックで名乗り（RefreshModes）、常駐はリフレッシュリクエストをやり方ごとに部品に渡す
+const (
+	RefreshClear   = "clear"
+	RefreshCompact = "compact"
+)
+
 // BulkMax は、AI が perform の 1 回で並べて頼めるアクションの数
 const BulkMax = 10
 

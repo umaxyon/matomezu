@@ -8,6 +8,9 @@ export const PROJECT_MESSAGES = defineMessages({
   "close project": { en: "Close a project", ja: "プロジェクトを閉じる" },
   "reopen project": { en: "Reopen a project", ja: "プロジェクトを開け直す" },
   Unsorted: { en: "Unsorted", ja: "未分類" },
+  "Request lane": { en: "Lane", ja: "レーン" },
+  "Request story": { en: "Story", ja: "ストーリー" },
+  "Request tags": { en: "Tags", ja: "タグ" },
   "template project name": { en: "Default", ja: "標準" },
   "template lane todo": { en: "To do", ja: "未着手" },
   "template lane todo prompt": {

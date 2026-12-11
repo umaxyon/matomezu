@@ -10,7 +10,6 @@ import (
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"os"
 	"slices"
-	"strings"
 
 	codexprogram "github.com/umaxyon/matomezu/clients/codex/program"
 	codexsessionend "github.com/umaxyon/matomezu/clients/codex/sessionend"
@@ -85,34 +84,33 @@ type codexHookCmd struct {
 type codexStopCmd struct{}
 
 // Run は、ターンの終わり（割り込まれたときも）に、作業名を ADE のワークスペースの表示名に書き、ターンの終わりとコンテキストの量を知らせる。
-// matomezu run の中で会話を空にできるなら、割り込まれたのでないターンの終わりに、AI がする事が残っていればターンを止めずに続けさせ、
-// 無ければ、AI のリフレッシュリクエスト（会話を空にして、文を打つ）を matomezu run に頼む
+// matomezu run の中でリフレッシュリクエストのやり方があるなら、割り込まれたのでないターンの終わりに、AI がする事が残っていればターンを止めずに続けさせ、
+// 無ければ、AI のリフレッシュリクエスト（会話のクリアをして文を打つ、または会話のコンパクト）を matomezu run に頼む
 func (codexStopCmd) Run() error {
 	codexDev()
 	hook := stdinHook()
 	run := findRun().asked()
 	event := hook.HookEventName
-	// matomezu run が会話を空にする頼みをまだ待っているなら（下書きが消えるのを待つ間に、利用者が話しかけた）、そのまま任せる（続けさせもしない）
-	keepable := !run.clearing && codexprogram.ClearableTurnEnd(event)
-	clearable := run.clears() && keepable
+	// matomezu run が会話のクリアかコンパクトの頼みをまだ待っているなら（下書きが消えるのを待つ間に、利用者が話しかけた）、そのまま任せる（続けさせもしない）
+	keepable := !run.pending && codexprogram.ClearableTurnEnd(event)
+	refreshable := len(run.refreshModes()) > 0 && keepable
 	hook.HookEventName = codexprogram.TurnEndName(event)
 	hook.Host = codexHookHost(run)
 	hookStop(hook)
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
-	_, _ = os.Stdout.Write(endCodexTurn(event, keepable, clearable, codexTurnEnd{
+	_, _ = os.Stdout.Write(endCodexTurn(event, keepable, refreshable, codexTurnEnd{
 		notify: func(event string) { run.notify(event, hook.SessionID) },
 		keep: func() []byte {
 			var keep bytes.Buffer
 			blockForHandoff(&keep, hook, runningAPI("api/ai/handoff-due"), agentio.KeepTurnGoing)
 			return keep.Bytes()
 		},
-		refresh: func() string {
-			var due bytes.Buffer
-			refreshDue(&due, hook.SessionID, runningAPI("api/ai/refresh-due"))
-			return strings.TrimSuffix(due.String(), "\n")
-		},
+		refresh: func() refreshAsked { return refreshDue(hook.SessionID, runningAPI("api/ai/refresh-due")) },
 		clearThen: func(text string) {
-			run.typeAfterClear(hook.SessionID, ptyrun.Clear{Command: codexprogram.ClearCommand, Refused: codexprogram.ClearRefused, Wait: codexprogram.ClearWait}, text)
+			run.typeAfterClear(hook.SessionID, ptyrun.Clear{Command: ptyrun.Command{Line: codexprogram.ClearCommand, Refused: codexprogram.ClearRefused, Wait: codexprogram.ClearWait}}, text)
+		},
+		compact: func() {
+			run.typeCompact(hook.SessionID, ptyrun.Compact{Command: ptyrun.Command{Line: codexprogram.CompactCommand, Refused: codexprogram.CompactRefused, Wait: codexprogram.ClearWait}, Most: codexprogram.CompactMost})
 		},
 	}))
 	return nil
@@ -120,27 +118,32 @@ func (codexStopCmd) Run() error {
 
 // codexTurnEnd は、endCodexTurn が使う、常駐と matomezu run への問い合わせ
 type codexTurnEnd struct {
-	notify    func(event string) // matomezu run にフックの出来事を知らせる
-	keep      func() []byte      // AI がする事が残っていれば、ターンを続けさせる答え（無ければ空）
-	refresh   func() string      // AI のリフレッシュリクエストの、会話を空にしたあとに打つ文（無ければ空）
-	clearThen func(text string)  // matomezu run に、会話を空にしてから text を打つよう頼む
+	notify    func(event string)  // matomezu run にフックの出来事を知らせる
+	keep      func() []byte       // AI がする事が残っていれば、ターンを続けさせる答え（無ければ空）
+	refresh   func() refreshAsked // AI のリフレッシュリクエスト（無ければ Mode が空）
+	clearThen func(text string)   // matomezu run に、会話のクリアをしてから text を打つよう頼む
+	compact   func()              // matomezu run に、会話のコンパクトを頼む
 }
 
 // endCodexTurn は、Codex のターンの終わりのフックの出来事 event で、フックの答え（ターンを続けさせるなら、その答え）を返す。
-// 続けさせてよい（keepable: 割り込まれたのでなく、matomezu run が会話を空にする頼みを待っていない）ターンの終わりなら、AI がする事が残っていれば続けさせる。
-// 続けさせるときは入力待ちを知らせない（matomezu run が、続くターンに文を打たないように）。会話を空にできる（clearable）なら、続けさせないときにリフレッシュリクエストを頼む
-func endCodexTurn(event string, keepable, clearable bool, t codexTurnEnd) []byte {
+// 続けさせてよい（keepable: 割り込まれたのでなく、matomezu run が会話のクリアかコンパクトの頼みを待っていない）ターンの終わりなら、AI がする事が残っていれば続けさせる。
+// 続けさせるときは入力待ちを知らせない（matomezu run が、続くターンに文を打たないように）。
+// リフレッシュリクエストのやり方がある（refreshable）なら、続けさせないときに、AI のリフレッシュリクエストをそのやり方で頼む
+func endCodexTurn(event string, keepable, refreshable bool, t codexTurnEnd) []byte {
 	if keepable {
 		if keep := t.keep(); len(keep) > 0 {
 			return keep
 		}
 	}
 	t.notify(codexprogram.RunEvent(event))
-	if !clearable {
+	if !refreshable {
 		return nil
 	}
-	if text := t.refresh(); text != "" {
-		t.clearThen(text)
+	switch due := t.refresh(); due.Mode {
+	case aiwire.RefreshClear:
+		t.clearThen(due.Text)
+	case aiwire.RefreshCompact:
+		t.compact()
 	}
 	return nil
 }
@@ -156,7 +159,8 @@ func codexHookHost(run runPlace) string {
 
 type codexContextUseCmd struct{}
 
-// Run は、ツールを使ったあと・圧縮のあと・許可を求めたときに、コンテキストの量を知らせる（matomezu run の中なら、それにもフックの出来事を知らせる）
+// Run は、ツールを使ったあと・会話のコンパクトのあと・許可を求めたときに、コンテキストの量を知らせる（matomezu run の中なら、それにもフックの出来事を知らせる）。
+// 会話のコンパクトのあと（PostCompact）なら、会話のコンパクトが済んだと常駐に知らせる（渡し直す文は、次の SessionStart で渡す。PostCompact の答えは AI に届かない）
 func (codexContextUseCmd) Run() error {
 	codexDev()
 	hook := stdinHook()
@@ -164,6 +168,9 @@ func (codexContextUseCmd) Run() error {
 	run.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID)
 	hook.Host = codexHookHost(run)
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
+	if hook.HookEventName == codexprogram.PostCompactName {
+		compacted(hook.SessionID, 0, runningAPI("api/ai/compacted"))
+	}
 	return nil
 }
 
@@ -178,11 +185,11 @@ func codexContextUse(hook hookInput) (aiwire.ContextUse, bool) {
 
 type codexPromptCmd struct{}
 
-// Run は、ターンの始まりを知らせ、待つアノテーションを添える（matomezu run の中で会話を空にできるなら、リフレッシュリクエストを受けられると名乗る）
+// Run は、ターンの始まりを知らせ、待つアノテーションを添える（matomezu run の中なら、それがさせられるリフレッシュリクエストのやり方を名乗る）
 func (codexPromptCmd) Run(call partCall) error {
 	codexDev()
 	run := findRun().asked()
-	hookPrompt(promptClient{host: codexHookHost(run), titled: codexprogram.HookSetsTitle, mismatch: call.newerPart(), refreshable: run.clears(), seen: func(hook hookInput) {
+	hookPrompt(promptClient{host: codexHookHost(run), titled: codexprogram.HookSetsTitle, mismatch: call.newerPart(), refresh: run.refreshModes(), seen: func(hook hookInput) {
 		run.notify(codexprogram.RunEvent(hook.HookEventName), hook.SessionID)
 	}})
 	return nil
@@ -190,7 +197,8 @@ func (codexPromptCmd) Run(call partCall) error {
 
 type codexModelCmd struct{}
 
-// Run は、セッションのモデルとコンテキストの量を知らせる
+// Run は、セッションのモデルとコンテキストの量を知らせる。会話のコンパクトのあとの始まり（Codex では、そのあと最初に打った文で来る）なら、
+// 参加を伝える文を会話に渡し直す（hookCompacted）
 func (codexModelCmd) Run() error {
 	codexDev()
 	hook := stdinHook()
@@ -199,6 +207,7 @@ func (codexModelCmd) Run() error {
 	hook.Host = codexHookHost(run)
 	hookModel(hook)
 	sendContextUse(hook, codexContextUse, runningAPI("api/ai/context-use"))
+	hookCompacted(os.Stdout, hook, 0, runningAPI("api/ai/compacted"))
 	return nil
 }
 

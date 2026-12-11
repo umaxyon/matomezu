@@ -4,6 +4,7 @@ import { expect, test } from "bun:test"
 import { changedIn, idMaker, idsIn, skipping } from "../../web/src/core/ids"
 import type { ItemPage } from "../../web/src/core/placed"
 import { contentIdMaker, renewedIds } from "../../web/src/plugins/base/utils/ids"
+import { CORE_CATALOG } from "../support"
 
 // 決めた並びの値を返す newId（尽きたら同じ値を返し続ける）
 const seq = (...values: string[]) => {
@@ -50,11 +51,40 @@ test("contentIdMaker と renewedIds は、渡したページの中身の id だ�
   expect(make()).toBe("z")
   // 写しの中の id は全部振り直し、つなぐ相手も付け替える
   const copy = renewedIds(
+    CORE_CATALOG,
     page,
     { shapes: [{ id: "i1" }, { id: "k" }], lines: [{ id: "l", from: "i1", to: "out" }] },
     seq("i1", "a", "b", "c"),
   )
   expect(copy).toEqual({ shapes: [{ id: "a" }, { id: "b" }], lines: [{ id: "c", from: "a", to: "out" }] })
+})
+
+test("renewedIds は、つなぐものの定義の idProps の項目（線の接点パート）も、写した中の id なら付け替える", () => {
+  const page = { kind: "page", id: "p1", type: "t", title: "1", items: [] } as unknown as ItemPage
+  const copy = renewedIds(
+    CORE_CATALOG,
+    page,
+    {
+      shapes: [{ id: "box", item: "x", content: { rows: [{ id: "row" }] } }],
+      lines: [
+        {
+          id: "l",
+          item: "@matomezu/line:connector-line",
+          from: "box",
+          to: "out",
+          props: { exitPart: "row", enterPart: "far" },
+        },
+      ],
+    },
+    seq("box2", "row2", "l2"),
+  )
+  expect(copy.lines[0]).toEqual({
+    id: "l2",
+    item: "@matomezu/line:connector-line",
+    from: "box2",
+    to: "out",
+    props: { exitPart: "row2", enterPart: "far" },
+  })
 })
 
 test("changedIn は、前にあった物のうち、変わったか無くなった物（中の物が変わっても変わったとする）", () => {

@@ -177,13 +177,14 @@ test("チケットカードの右クリックで、見ていない物（プロ�
   await expect(inside).toHaveCount(0)
 })
 
-test("題の帯: 歯車はプロジェクト名の隣、切り替えのバッジは帯の中ほど。今見ている物は文字、移れる先はリンク", async ({
+test("題の帯: チケット追加と歯車はプロジェクト名の隣、切り替えのバッジは帯の中ほど。今見ている物は文字、移れる先はリンク", async ({
   page,
 }) => {
   const { project, board } = await ready(page)
   await addStory(page, project.id, "決済")
   const story = (await storyNamed(page, "決済"))!
   const head = board.locator("h3").first()
+  const add = board.getByRole("button", { name: "チケット追加" })
   const gear = board.getByRole("button", { name: "プロジェクト設定" })
   const badge = board.locator("[data-board-switch]")
   const current = badge.locator("[data-board-name]")
@@ -195,14 +196,17 @@ test("題の帯: 歯車はプロジェクト名の隣、切り替えのバッジ
   await expect(head).toHaveText(project.name)
   await expect(current).toHaveText("ストーリーマップ")
   await expect(toMap).toHaveCount(0)
-  const [h, g, b, band] = await Promise.all([
+  const [h, a, g, b, band] = await Promise.all([
     head.boundingBox(),
+    add.boundingBox(),
     gear.boundingBox(),
     badge.boundingBox(),
     head.locator("xpath=../..").boundingBox(),
   ])
-  expect(g!.x).toBeGreaterThan(h!.x + h!.width)
-  expect(g!.x - (h!.x + h!.width)).toBeLessThan(20)
+  expect(a!.x).toBeGreaterThan(h!.x + h!.width)
+  expect(a!.x - (h!.x + h!.width)).toBeLessThan(20)
+  expect(g!.x).toBeGreaterThan(a!.x + a!.width)
+  expect(g!.x - (a!.x + a!.width)).toBeLessThan(20)
   expect(Math.abs(b!.x + b!.width / 2 - (band!.x + band!.width / 2))).toBeLessThan(60)
   await expect(board.getByRole("button", { name: "ストーリーの地図に戻る" })).toHaveCount(0)
 

@@ -232,7 +232,7 @@ export const ParticipantLiveFieldsSchema = z.object({
   branch: z.string().optional(),
   wake: LIVE_WAKE.optional(),
   contextUse: CONTEXT_USE.optional(),
-  refreshable: z.literal(true).optional(),
+  refreshModes: z.array(z.string()).optional(),
   pendingUpdate: z.literal("restart").optional(),
   stalled: z.literal(true).optional(),
   waitingWakes: z.number().int().positive().optional(),

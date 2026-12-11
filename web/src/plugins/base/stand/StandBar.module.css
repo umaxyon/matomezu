@@ -50,3 +50,57 @@
   margin: 3px 2px;
   background: var(--skin-border);
 }
+/* 選べる物のボタン（今の値の絵と ▾ を横に並べる）と、その下に開く選べる物 */
+.opener {
+  display: inline-flex;
+  gap: 2px;
+}
+.caret {
+  font-size: 9px;
+  opacity: 0.7;
+}
+.choice {
+  position: relative;
+}
+.menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 3px;
+  border: 1px solid var(--skin-border);
+  border-radius: 6px;
+  background: var(--skin-btn);
+  z-index: 1;
+}
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.menuItem:hover {
+  background: var(--skin-btn-hover);
+}
+.menuItem[aria-checked="true"] {
+  background: color-mix(in srgb, var(--skin-accent) 30%, transparent);
+  border-color: var(--skin-accent);
+}
+.menuItem svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
