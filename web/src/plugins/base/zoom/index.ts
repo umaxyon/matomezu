@@ -8,7 +8,8 @@
 
 import { NO_STATE } from "../../../core/def/plugin-state"
 import type { Point, Size } from "../../../core/geom"
-import { extentOf, NO_PAPER, panBy, paperOf, resetView, type Stage, zoomTo } from "../../../core/stage"
+import { extentOf, NO_PAPER, paperOf, type Stage } from "../../../core/stage"
+import { panBy, resetView, zoomTo } from "../../../core/stage-view"
 import { MARGIN, ZOOM_MAX, ZOOM_MIN, zoomInRange } from "../../../core/viewport"
 import type { BoundPlaceActions } from "../../../store/actions"
 import { type CommandContext, calledStageOf } from "../../../store/commands/def"
