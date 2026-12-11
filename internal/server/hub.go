@@ -1,6 +1,6 @@
 package server
 
-// Hub は常駐が持つ今の世界（ページとフォルダと設定とアノテーション）と、つながっている窓。
+// Hub は常駐が持つ今の状態（ページとフォルダと設定とアノテーション）と、つながっている窓。
 //
 // アクションバルク（1 回の Perform）は 1 つずつ順に行い（鍵 mu）、変わったものを置き場所に 1 回で書いてから、つながっている全部の窓に同じ順で知らせる。
 // 窓は自分で先に行ったアクションを、知らせ（client と seq）で確かめる。
@@ -108,7 +108,7 @@ func (h *Hub) BookOn(on *engine.On) string {
 	return h.bookOn(on)
 }
 
-// Hub は世界と窓をまとめる
+// Hub は状態と窓をまとめる
 type Hub struct {
 	mu                     sync.Mutex
 	updateMu               sync.Mutex                   // 新しい版の確かめ（update・latest・updateRun）の鍵。聞いている間は持たない
@@ -245,7 +245,7 @@ func (h *Hub) SetBuild(b Build) {
 	h.build = &b
 }
 
-// NewHub は置き場所から世界を読む。added は、立つときから足す追加プラグイン（書庫を整え、確かめる前に組む。組めない物は足さずに、理由をログに書く）
+// NewHub は置き場所から状態を読む。added は、立つときから足す追加プラグイン（書庫を整え、確かめる前に組む。組めない物は足さずに、理由をログに書く）
 func NewHub(store storage.Storage, eng *engine.Engine, added ...*plugin.Bundle) (*Hub, error) {
 	settings, err := store.Settings(user)
 	if err != nil {

@@ -25,7 +25,7 @@ const ctx = () =>
     actor: USER,
   }) as unknown as Parameters<typeof performIn>[4]
 const worldOf = (library: Library): World => ({ ...library, settings: {}, annotations: {}, records: {}, counters: {} })
-// ブック b1 に、スライドのバインダ f1（中は s1・s2、バインダ背景は f1-bg）を置いた世界
+// ブック b1 に、スライドのバインダ f1（中は s1・s2、バインダ背景は f1-bg）を置いた状態
 const world = () =>
   worldOf(libraryWith([testBook("b1", "B", [testBinder("f1", "束", SLIDE, slide("s1"), slide("s2"))])]))
 const binderAfter = (w: World, done: ReturnType<typeof performIn>) =>

@@ -214,7 +214,7 @@ func (h *Hub) performOnce(p Perform) (Performed, []pendingReceive, error) {
 		keepSharedPlaces(plan, shared)
 	}
 	if plan == nil || h.touchesUnreadable(out) {
-		// 新しく足すページ・フォルダの id が、世界にもう在る（エンジンが受けたブックの外に）か、読めない物のフォルダの物の行を書き換える。何も変えずに断る
+		// 新しく足すページ・フォルダの id が、状態にもう在る（エンジンが受けたブックの外に）か、読めない物のフォルダの物の行を書き換える。何も変えずに断る
 		done = Performed{OK: false, Reason: reasonRefused}
 		h.remember(p.Key, done)
 		h.ack(p, done)

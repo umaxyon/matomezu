@@ -113,7 +113,7 @@ const CTX = {
   actor: USER,
 } as const
 
-// 世界 tables の、ページ m の原文の「前」を「まえがき」に替えたときの、m のアノテーション
+// 状態 tables の、ページ m の原文の「前」を「まえがき」に替えたときの、m のアノテーション
 function rewritten(tables: ReturnType<typeof libraryWith>) {
   const world = {
     ...tables,

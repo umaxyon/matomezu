@@ -1,4 +1,4 @@
-// ページとフォルダの表: 世界と保存の単位。ページは 1 枚ずつ、フォルダは 1 つずつ持ち、フォルダが中身（エントリ）の id を順に持つ（ページは、自分の入っているフォルダを持たない）。
+// ページとフォルダの表: 状態と保存の単位。ページは 1 枚ずつ、フォルダは 1 つずつ持ち、フォルダが中身（エントリ）の id を順に持つ（ページは、自分の入っているフォルダを持たない）。
 // フォルダは、書庫ホーム（folderRole が "home"）か、ゴミ箱（"trash"）か、読めない物のフォルダ（"unreadable"）か、バックヤード（"backyard"）か、フォルダ（"folder"）か、
 // ブック（"book"。エントリはページとバインダと参照エントリ）か、バインダ（"binder"。1 つのタイプのページだけ）。
 // 書庫ホーム・ゴミ箱・読めない物のフォルダ・バックヤードは書庫の一番上のフォルダで、どのフォルダにも入らない。そのほかのページとフォルダは、ちょうど 1 つのフォルダに入る。
@@ -280,7 +280,7 @@ export function binderFolderOf(row: unknown): BinderFolder | undefined {
   return parsed.success ? (parsed.data as BinderFolder) : undefined
 }
 
-// ブック books だけを直下に持つ書庫ホーム（ブックの並びから世界を作るときの、置き場所）
+// ブック books だけを直下に持つ書庫ホーム（ブックの並びから状態を作るときの、置き場所）
 export const homeOver = (books: readonly { id: string }[]): HomeFolder => ({
   folderRole: "home",
   id: HOME_ID,

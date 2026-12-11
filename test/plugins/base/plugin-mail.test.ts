@@ -105,7 +105,7 @@ function allowing(catalog: CoreCatalog): CoreCatalog {
 let sendBase: { catalog: CoreCatalog; state: ReturnType<ReturnType<typeof newStore>["state"]["getState"]> } | undefined
 const sendBaseOf = () => (sendBase ??= { catalog: allowing(catalogWith({})), state: newStore().state.getState() })
 
-// 郵便 mails の在る世界で SEND を行う
+// 郵便 mails の在る状態で SEND を行う
 function send(args: object, mails: readonly Mail[] = [], actor: Actor = AI, action = SEND.id, records: Records = {}) {
   const { catalog, state: s } = sendBaseOf()
   const world: World = {

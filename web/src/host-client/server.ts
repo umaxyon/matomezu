@@ -1,6 +1,6 @@
 // ホストに頼むホストクライアント: 画面は自分で先にアクションを行い、同じアクションを常駐に送る（POST /api/perform）。
 // 常駐はアクションを 1 つずつ順に行い、変わったブックと設定をつながっている全部の画面に知らせる（/api/events。internal/server/hub.go）。
-// 画面は、常駐が決めた世界（確かめた世界）の上で、まだ確かめられていない自分のアクションを行い直したものを出す（store の receive）。
+// 画面は、常駐が決めた状態（確かめた状態）の上で、まだ確かめられていない自分のアクションを行い直したものを出す（store の receive）。
 // 自分のアクションは、その番号（seq）が知らせに返ってきたら確かめ終わり。断られたものは行い直さないので、画面から消える。observe は、常駐の答え（ack の ok と reason）を返す。
 // アクションは 1 つずつ順に送る。届かなかったもの（送れなかった・常駐が 5xx を返した）は消さずに送り直し、つなぎ直したら、確かめられていないものを全部
 // 新しいつながりで送り直す（つながりは窓の中で振る番号で見分ける。常駐の窓の id は、常駐を起動し直すと前と同じ物がまた振られる）。常駐が同じアクションを二度行わないように、アクションごとに一意の番号（key）を振り、送り直しても変えない。
@@ -84,7 +84,7 @@ const liveOf = (v: z.output<typeof ParticipantLiveFieldsSchema>): ParticipantLiv
 }
 
 export function serverClient(net: Net = browserNet): HostClient {
-  // 確かめた世界のページとフォルダ（id → 置き場所から読んだままの中身と版）
+  // 確かめた状態のページとフォルダ（id → 置き場所から読んだままの中身と版）
   type Rows = Map<string, { row: unknown; version: number }>
   // 届いた行 row（版 version）で、持っている行 have を置き換えるか: 版が新しいか、同じ版で、持っているのがページメタだけの行で、届いたのが中身を持つ行
   // （中身を持つ物を名乗ったあとに、名乗る前に出たページメタだけの知らせが遅れて届いても、中身をページメタに戻さない）
@@ -199,7 +199,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     for (const [id, list] of Object.entries(changed ?? {})) bookAnnotations = withListOf(bookAnnotations, id, list)
   }
   // 読んでいる間に届いた知らせ（読むごとに 1 つ）: ids は知らせで変わった・消えたページとフォルダの id、
-  // replays は版を比べずに当てる物（設定・アノテーション・レコード・番号・ホストとほかのホストの様子）を当てる処理で、読んだ世界の上に届いた順に当て直す
+  // replays は版を比べずに当てる物（設定・アノテーション・レコード・番号・ホストとほかのホストの様子）を当てる処理で、読んだ状態の上に届いた順に当て直す
   interface During {
     ids: Set<string>
     replays: (() => void)[]
@@ -228,7 +228,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       reading.delete(during)
     }
   }
-  // 名乗りの答え answer を確かめた世界に当てる（hold.ts の applied）。current は、答えを待つ間に窓が持つ物を変えなかったか
+  // 名乗りの答え answer を確かめた状態に当てる（hold.ts の applied）。current は、答えを待つ間に窓が持つ物を変えなかったか
   const applyHeld = (answer: HoldAnswer, current: boolean) => {
     heldPages = new Set([...answer.pages.map(p => p.id), ...(heldWhileAsking ?? [])])
     for (const p of answer.pages) {
@@ -245,7 +245,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     }
     show()
   }
-  // 読んだ世界を入れる。読んでいる間に届いた知らせの方が新しければ、そちらを残す
+  // 読んだ状態を入れる。読んでいる間に届いた知らせの方が新しければ、そちらを残す
   const take = (data: z.infer<typeof DataSchema>, { ids: during, replays }: During) => {
     const takeRows = (what: string, rows: Rows, read: readonly { id: string; row: unknown; version: number }[]) => {
       const pages = rows === confirmed.pages
@@ -362,7 +362,7 @@ export function serverClient(net: Net = browserNet): HostClient {
   })
   // 窓を閉じると失うアクションがあれば、離れる前に確かめる（matomezu が読み直すときは運ぶので確かめない。ブラウザで読み直すときは見分けられず確かめる）
   net.onBeforeLeave(() => !reloading && queue.losesOnLeave())
-  // つなぎ直したときに読み直し、読み直した世界の上に、まだ確かめられていないアクションを出して送り直す。
+  // つなぎ直したときに読み直し、読み直した状態の上に、まだ確かめられていないアクションを出して送り直す。
   // 読めなければ送り直しは先に済ませ、同じつながりのうちは少し待って読み直す（読めるまで、知らせで変わった物のほかは古いまま）
   const reread = (at: number) => {
     void read().then(
@@ -461,7 +461,7 @@ export function serverClient(net: Net = browserNet): HostClient {
           return
         }
       }
-      // つなぎ直した: 読み直した世界の上に、まだ確かめられていないアクションを出し、新しいつながりで全部送り直す（送ったものの答えは前のつながりに届くので）。
+      // つなぎ直した: 読み直した状態の上に、まだ確かめられていないアクションを出し、新しいつながりで全部送り直す（送ったものの答えは前のつながりに届くので）。
       // warning と見ているものは新しいつながりで知らせ直す
       watch.recovered()
       logLine(`reconnected as ${client} (was ${was}): sending ${queue.count()} actions again`)
@@ -694,7 +694,7 @@ export function serverClient(net: Net = browserNet): HostClient {
     }
   }
 
-  // 確かめた世界を読まない頼み（server-requests.ts）
+  // 確かめた状態を読まない頼み（server-requests.ts）
   const requests = serverRequests(net, {
     sendWrite,
     sendWriteBody,
@@ -793,7 +793,7 @@ export function serverClient(net: Net = browserNet): HostClient {
           .catch(failed)
       }
       tell(net.focused())
-      // 中身を持つステージエントリを名乗る（hold.ts。つなぐたびに作る。答えは applyHeld で確かめた世界に当てる）
+      // 中身を持つステージエントリを名乗る（hold.ts。つなぐたびに作る。答えは applyHeld で確かめた状態に当てる）
       const holding = createHolding(net, {
         client: () => client,
         entries: () => next.heldEntries(),

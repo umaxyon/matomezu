@@ -12,7 +12,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
-// receiverWorld は、テストの追加プラグイン ex16（かぞえを送り、レシーバーで受ける）を足して有効にし、ワークルーム「すずめ」に AI（ホスト 200）を入れた世界と、その参加者の id
+// receiverWorld は、テストの追加プラグイン ex16（かぞえを送り、レシーバーで受ける）を足して有効にし、ワークルーム「すずめ」に AI（ホスト 200）を入れた状態と、その参加者の id
 func receiverWorld(t *testing.T) (*Hub, string) {
 	hub, b, _ := receiverWorldOn(t)
 	return hub, b
