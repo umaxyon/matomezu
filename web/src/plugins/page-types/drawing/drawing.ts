@@ -3,11 +3,12 @@ import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAP
 import { SYSTEM_EXAMPLE } from "./examples"
 import { kit } from "./kit"
 
-// ツールボックスに出す順: 内包ボックス・リスト・データ・字の入る形・シェイプ（形とシェイプはシェイプパネルに並ぶ）、線
+// ツールボックスに出す順: 内包ボックス・リスト・データ・注意書き・字の入る形・シェイプ（形とシェイプはシェイプパネルに並ぶ）、線
 const ITEMS = [
   "@matomezu/box:shape-nest-box",
   "@matomezu/list:shape-list",
   "@matomezu/data:shape-data",
+  "@matomezu/box:shape-notice",
   "@matomezu/shape:shape-rounded",
   "@matomezu/shape:shape-diamond",
   "@matomezu/shape:shape-parallelogram",

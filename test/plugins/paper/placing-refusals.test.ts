@@ -11,7 +11,7 @@ import { CORE_CATALOG, newStore } from "../../support"
 const NEST = "@matomezu/box:shape-nest-box"
 const BOX = "@matomezu/art:shape-pc"
 const LINE = "@matomezu/line:connector-line"
-const NOT_ON_DRAWING = "@matomezu/shape:shape-trapezoid"
+const NOT_ON_DRAWING = "@matomezu/shape:shape-star"
 const NOT_A_DRAWING_THEME = "@matomezu/markdown:github-like"
 
 type Store = ReturnType<typeof newStore>
