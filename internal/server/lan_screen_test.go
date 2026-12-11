@@ -149,7 +149,7 @@ func TestTheLANScreenPassesOnlyTheScreen(t *testing.T) {
 		if !found {
 			method, path = "GET", pattern
 		}
-		path = strings.NewReplacer("{id}", "x", "{file}", "x", "{page}", "x", "{asset}", "x", "{n}", "0", "{shot}", "x").Replace(path)
+		path = strings.NewReplacer("{id}", "x", "{file}", "x", "{page}", "x", "{binder}", "x", "{asset}", "x", "{n}", "0", "{shot}", "x").Replace(path)
 		if strings.Contains(path, "{") {
 			t.Fatalf("give a value to the wildcard of %s", pattern)
 		}

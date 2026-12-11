@@ -2,7 +2,7 @@
 
 import { expect, test } from "bun:test"
 import "../../web/src/engine/engine"
-import { drawingPage, testBook } from "../lineup"
+import { drawingPage, SLIDE, testBinder, testBook, testPage } from "../lineup"
 import { worldRows } from "../support"
 
 const engine = globalThis as unknown as { matomezuPerform(input: string): string }
@@ -77,4 +77,42 @@ test("利用者のアクションは照らさない", () => {
   expect(performOn([rename], { actor: { kind: "user" }, versions: { p1: { read: 2, now: 3 } } })).toMatchObject({
     ok: true,
   })
+})
+
+// ブック b1 に、スライドのバインダ f1（中は s1、バインダ背景は f1-bg に丸を 1 つ）を置いた世界で、AI がアクションバルク actions を行った結果
+function performOnBinder(actions: readonly Step[], more: Record<string, unknown> = {}) {
+  const binder = testBinder("f1", "束", SLIDE, testPage(SLIDE, "s1", { title: "s1" }))
+  const ellipse = { id: "e", x: 0, y: 0, item: "@matomezu/slide:slide-ellipse", w: 40, h: 40, props: {} }
+  const background = { ...(binder.background as object), slide: [ellipse] }
+  const rows = worldRows([testBook("b1", "ブック", [{ ...binder, background } as never])], [])
+  return JSON.parse(
+    engine.matomezuPerform(
+      JSON.stringify({ actions: actions.map(a => ({ now: NOW, ...a })), settings: {}, ...rows, actor: AI, ...more }),
+    ),
+  )
+}
+
+const clear = {
+  action: "@matomezu/slide:binder-background-set",
+  args: { binder: "f1", shapes: [] },
+  on: { book: "b1" },
+}
+
+test("AI がバインダ背景の形を変えるときは、文字が変わらなくても読んだ版が要り、違えば page-changed で断る", () => {
+  const needed = performOnBinder([clear])
+  expect(needed).toMatchObject({ ok: false, reason: "version-needed" })
+  expect(needed.detail).toContain("read_binder_background")
+  expect(performOnBinder([clear], { versions: { "f1-bg": { read: 2, now: 2 } } })).toMatchObject({ ok: true })
+  const stale = performOnBinder([clear], { versions: { "f1-bg": { read: 1, now: 2 } } })
+  expect(stale).toMatchObject({ ok: false, reason: "page-changed" })
+  expect(stale.detail).toContain("read_binder_background")
+})
+
+test("バインダの紙を変えるだけなら、バインダ背景の版は要らない", () => {
+  const paper = {
+    action: "@matomezu/base:binder-update",
+    args: { binder: "f1", orientation: "portrait" },
+    on: { book: "b1" },
+  }
+  expect(performOnBinder([paper])).toMatchObject({ ok: true })
 })

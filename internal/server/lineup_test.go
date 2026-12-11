@@ -76,3 +76,29 @@ func TestTheAIReadsTheBinderBackgroundAsItsTexts(t *testing.T) {
 		}
 	}
 }
+
+// AI の read_binder_background は、バインダ背景のページを read_page と同じ形で（形の位置も）答え、read_page はバインダ背景のページを読まない。
+// バインダ背景を持たないバインダ・無いバインダは 404
+func TestTheAIReadsTheBinderBackgroundWhole(t *testing.T) {
+	t.Parallel()
+	_, s := hubAt(t, filepath.Join(t.TempDir(), "data.db"))
+	const book = `{"id":"b1","title":"T","lineup":[{"kind":"binder","id":"f1","title":"スライド","pageType":"@matomezu/slide-page:slide","lineup":[` +
+		`{"kind":"page","id":"s1","type":"@matomezu/slide-page:slide","title":"1","paper":"@matomezu/base:ratio-16x9","orientation":"landscape"}],` +
+		`"background":{"kind":"page","id":"bg","type":"@matomezu/slide-page:slide","title":"","paper":"@matomezu/base:ratio-16x9","orientation":"landscape",` +
+		`"slide":[{"id":"t1","x":10,"y":10,"item":"@matomezu/slide:slide-text","props":{"text":"社名"}}]}}]}`
+	if code, body := send(t, "PUT", s.URL+"/api/books-for-test/b1", `{"book":`+book+`,"base":0}`, nil); code != 200 {
+		t.Fatalf("put = %d %s", code, body)
+	}
+	code, shown := send(t, "GET", s.URL+"/api/ai/binders/f1/background", "", ai)
+	if code != 200 || !strings.Contains(shown, `"x":10`) || !strings.Contains(shown, `"folder":"f1"`) || !strings.Contains(shown, `"entry":{"kind":"book","id":"b1"}`) || !strings.Contains(shown, `"version":`) {
+		t.Fatalf("background = %d %s", code, shown)
+	}
+	if code, outline := send(t, "GET", s.URL+"/api/ai/binders/f1/background?outline=1", "", ai); code != 200 || !strings.Contains(outline, `"t1"`) {
+		t.Fatalf("outline = %d %s", code, outline)
+	}
+	for _, path := range []string{"/api/ai/pages/bg", "/api/ai/binders/s1/background", "/api/ai/binders/none/background"} {
+		if code, body := send(t, "GET", s.URL+path, "", ai); code != 404 {
+			t.Fatalf("%s = %d %s", path, code, body)
+		}
+	}
+}
