@@ -2,14 +2,13 @@
 // 認可ステップの止め（denied）→ 引数の形（bad-args）→ run の断り（refused）→ ほかのレコードを変えた断り（refused）の順で返すことを、宛先ごとの表で固める
 import { expect, test } from "bun:test"
 import { z } from "zod"
-import { USER } from "../../web/src/core/actor"
 import { bookAnnotationsIn } from "../../web/src/core/book-annotation"
 import { performIn, type World } from "../../web/src/core/perform-world"
 import { recordAnnotationsIn } from "../../web/src/core/record-annotation"
 import type { AnyPage } from "../../web/src/core/schema/book"
 import { BUILTIN_CONTROL_CENTER } from "../../web/src/plugins"
 import { DRAWING, SLIDE, testBinder, testBook, testPage } from "../lineup"
-import { CORE_CATALOG, libraryWith, newStore, sequence } from "../support"
+import { actionCtx, CORE_CATALOG, libraryWith, newStore } from "../support"
 
 const LOCK = "@matomezu/base:lock"
 const NOTE = "@matomezu/base:note"
@@ -145,16 +144,7 @@ const catalog = {
   ]),
 } as unknown as typeof CORE_CATALOG
 
-const ctxOf = () =>
-  ({
-    catalog,
-    controlCenter: CENTER,
-    lang: "en" as const,
-    newId: sequence(),
-    now: "2026-12-11T00:00:00.000Z",
-    today: "2026-12-11",
-    actor: USER,
-  }) as unknown as Parameters<typeof performIn>[4]
+const ctxOf = () => actionCtx({ catalog, controlCenter: CENTER, now: "2026-12-11T00:00:00.000Z" })
 
 const rows: Row[] = [
   { name: "ブック", target: "book", on: { book: "b1" }, deniedOn: { book: "bl" }, world: libraryWorld },

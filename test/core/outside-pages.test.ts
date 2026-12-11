@@ -27,21 +27,12 @@ import { WORKROOM } from "../../web/src/plugins/base/participant/workroom"
 import { pluginKit } from "../../web/src/store/kit"
 import { NEST_BOX } from "../boxes"
 import { DRAWING, drawingPage, MARKDOWN, SLIDE, testBinder, testBook, testPage } from "../lineup"
-import { CORE_CATALOG, libraryWith, sequence } from "../support"
+import { actionCtx, CORE_CATALOG, libraryWith, NAMING } from "../support"
 
 const LOCK = "@matomezu/base:lock"
 const MOVE = "@matomezu/base:entry-move"
 
-const ctxOf = () =>
-  ({
-    catalog: CORE_CATALOG,
-    controlCenter: NO_CONTROL_CENTER,
-    lang: "en" as const,
-    newId: sequence(),
-    now: "2026-01-01T00:00:00.000Z",
-    today: "2026-01-01",
-    actor: USER,
-  }) as never
+const ctxOf = () => ({ ...actionCtx({ controlCenter: NO_CONTROL_CENTER }), naming: NAMING })
 
 test("ブックとの間を出入りしたページは、ブックの側とページの側の両方で確かめる（ブックの側が見ない、入ったロックしたページの変化も止まる）", () => {
   const move = CORE_CATALOG.actions.get(MOVE) as ActionDef
