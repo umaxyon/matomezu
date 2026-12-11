@@ -1,17 +1,9 @@
 // ディレクトリ構成図のページのタイプ: ページごとに紙を置き、ページのフィールド root（根のフォルダ）から下の中身を、自分のプレゼンテーション（dir）で上から下へ並べて描く。紙に置けるアイテムは無い。
-// 新しいページを作るダイアログは自分の物（根のフォルダの名前を聞く）、設定のダイアログは base の物（ページ名・削除と、説明の見せ方の設定の項目）。道具は自分の組（tools.ts。鉛筆とハンド）。
+// 新しいページを作るダイアログは base の物に根のフォルダの名前の行を足し（NewDirPane.tsx）、タイプの設定のダイアログには説明の見せ方の設定の項目を並べる。道具は自分の組（tools.ts。鉛筆とハンド）。
 // 見た目（テーマと紙の色）は base の設定の項目で変えられる。名前は太字と文字の色で装飾できる
 
-import type { NewPageDialogArgs } from "../../../plugin-api"
 import { SHOWN_KINDS } from "../../../plugin-api"
-import {
-  BACKGROUND_PRINT,
-  DIAGRAM_THEME_TYPE,
-  newPageShownOf,
-  PAGE_PAPER_COLOR,
-  PAGE_THEME,
-  PAPER_IDS,
-} from "../../base"
+import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
 import { dirAiColors, dirAiTruncated } from "./ai"
 import { nodeOf } from "./edit"
 import { PROJECT_EXAMPLE } from "./examples"
@@ -92,13 +84,6 @@ export const DIR_PRESENTATION = kit.definePresentation({
   aiColors: dirAiColors,
 })
 
-// ディレクトリ構成図のページを作るダイアログ（ページ名・根のフォルダの名前）
-export const NEW_DIR_PAGE_DIALOG = kit.defineDialogWith<NewPageDialogArgs>()({
-  id: "page-new",
-  title: "New directory diagram",
-  content: newPageShownOf,
-})
-
 // ビューが開く右クリックのメニュー: 紙の画面と、行（右クリックした行を選んでから開く）（このプラグインの ui で core/catalog.ts に書き足す）
 export const DIR_CONTEXT = kit.name("dir-context")
 export const NODE_CONTEXT = kit.name("node-context")
@@ -134,7 +119,6 @@ export const DIR = kit.definePageType({
     orientation: "portrait",
   },
   fields: { root: DirFolderSchema },
-  dialogs: { add: NEW_DIR_PAGE_DIALOG.id },
   items: { allowed: [] },
   slide: {
     allowed: BACKGROUND_ITEMS,

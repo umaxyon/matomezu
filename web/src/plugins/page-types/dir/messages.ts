@@ -60,8 +60,6 @@ export const DIR_MESSAGES = defineMessages({
   File: { en: "File", ja: "ファイル" },
   Open: { en: "Open", ja: "開く" },
   Close: { en: "Close", ja: "閉じる" },
-  "New directory diagram": { en: "New directory diagram", ja: "新しいディレクトリ構成図" },
-  "Page name": { en: "Page name", ja: "ページ名" },
   "Root folder name": { en: "Root folder name", ja: "根のフォルダの名前" },
   Create: { en: "Create", ja: "作る" },
   Paper: { en: "Paper", ja: "紙" },
@@ -69,4 +67,5 @@ export const DIR_MESSAGES = defineMessages({
   "Right-click: directory row": { en: "Right-click: directory row", ja: "ディレクトリ構成図の行の右クリック" },
   "Directory settings…": { en: "Directory settings…", ja: "ディレクトリ構成図設定…" },
   "Descriptions row": { en: "Descriptions", ja: "説明" },
+  "Root folder row": { en: "Root folder", ja: "根のフォルダ" },
 })

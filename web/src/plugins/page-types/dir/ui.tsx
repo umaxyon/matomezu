@@ -3,11 +3,11 @@
 import { definePluginUi } from "../../../plugin-api/ui"
 import { BookIcon, BookOpenIcon, FolderIcon, FolderOpenIcon, MENU_ICONS } from "../../base/ui"
 import { DIR_PLUGIN } from "."
-import { DIR, DIR_PRESENTATION, NEW_DIR_PAGE_DIALOG, NODE_SETTINGS_DIALOG } from "./dir"
+import { DIR, DIR_PRESENTATION, NODE_SETTINGS_DIALOG } from "./dir"
 import { DIR_TOOL_ICONS } from "./icons"
 import { kit } from "./kit"
 import { MENU_ROW_ICONS } from "./menu-icons"
-import { NewDirPageDialog } from "./NewDirPageDialog"
+import { NewDirPane } from "./NewDirPane"
 import { NodeSettingsDialog } from "./NodeSettingsDialog"
 import { NoteSetting } from "./NoteSetting"
 import { ICON_BOOK, ICON_CLASS_DIAGRAM, ICON_DIRECTORY, ICON_FILE, ICON_FOLDER, ICON_HTML } from "./node-icon-enum"
@@ -34,7 +34,8 @@ export const DIR_UI = definePluginUi(DIR_PLUGIN, {
   settingViews: {
     [NOTES.id]: { control: NoteSetting },
   },
-  dialogViews: { [NEW_DIR_PAGE_DIALOG.id]: NewDirPageDialog, [NODE_SETTINGS_DIALOG.id]: NodeSettingsDialog },
+  dialogViews: { [NODE_SETTINGS_DIALOG.id]: NodeSettingsDialog },
+  newPagePanes: { [DIR.id]: NewDirPane },
   toolIcons: DIR_TOOL_ICONS,
   commandIcons: {
     [kit.name("dir-settings")]: MENU_ICONS.settings,

@@ -10,7 +10,7 @@ import { kit } from "./kit"
 import { LineShapeSetting } from "./LineShapeSetting"
 import { LINE_SHAPE } from "./line-shape"
 import { MENU_ROW_ICONS } from "./menu-icons"
-import { NewTreePageDialog } from "./NewTreePageDialog"
+import { NewTreePane } from "./NewTreePane"
 import { NodeShapeSetting } from "./NodeShapeSetting"
 import { NodeSizeDialog } from "./NodeSizeDialog"
 import { NodeSizeSetting } from "./NodeSizeSetting"
@@ -18,7 +18,7 @@ import { TREE_NODE_ICON } from "./node-icon"
 import { NODE_SHAPE } from "./shape"
 import { NODE_SIZE } from "./size"
 import { TreeRootSettings } from "./TreeRootSettings"
-import { NEW_TREE_PAGE_DIALOG, NODE_SIZE_DIALOG, TREE, TREE_PRESENTATION } from "./tree"
+import { NODE_SIZE_DIALOG, TREE, TREE_PRESENTATION } from "./tree"
 import { TreeIcon } from "./type-icon"
 import { TREE_VIEW } from "./view/ui"
 
@@ -30,6 +30,7 @@ export const TREE_UI = definePluginUi(TREE_PLUGIN, {
   ],
   pageTypeIcons: { [TREE.id]: <TreeIcon /> },
   pageSettingsPanes: { [TREE.id]: TreeRootSettings },
+  newPagePanes: { [TREE.id]: NewTreePane },
   enumValueIcons: { [TREE_NODE_ICON.id]: <TreeIcon /> },
   presentationViews: { [TREE_PRESENTATION.id]: TREE_VIEW },
   settingViews: {
@@ -39,7 +40,6 @@ export const TREE_UI = definePluginUi(TREE_PLUGIN, {
     [LINE_SHAPE.id]: { control: LineShapeSetting },
   },
   dialogViews: {
-    [NEW_TREE_PAGE_DIALOG.id]: NewTreePageDialog,
     [NODE_SIZE_DIALOG.id]: NodeSizeDialog,
   },
   toolIcons: TREE_TOOL_ICONS,

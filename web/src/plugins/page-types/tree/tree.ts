@@ -1,17 +1,9 @@
 // ツリーのページのタイプ: ページごとに紙を置き、ページのフィールド root（根）から伸びる木を、自分のプレゼンテーション（tree）で紙に描く。紙に置けるアイテムは無い。
-// 伸びる向き・節の大きさの選び方・節の形・線の形は、ページの設定の項目（grow.ts・size.ts・shape.ts・line-shape.ts）。新しいページを作るダイアログは自分の物を名指し、根の項目は設定のダイアログのページのタブに足す（TreeRootSettings.tsx）。道具は自分の組（tools.ts。編集とハンド）。
+// 伸びる向き・節の大きさの選び方・節の形・線の形は、ページの設定の項目（grow.ts・size.ts・shape.ts・line-shape.ts）。新しいページを作るダイアログは base の物に木の向きと根の行を足し（NewTreePane.tsx）、根の項目はタイプの設定のダイアログに足す（TreeRootSettings.tsx）。道具は自分の組（tools.ts。編集とハンド）。
 // 見た目（テーマと紙の色）は base の設定の項目で変えられる。根の本文は太字と文字の色で装飾できる
 
-import type { NewPageDialogArgs } from "../../../plugin-api"
 import { SHOWN_KINDS } from "../../../plugin-api"
-import {
-  BACKGROUND_PRINT,
-  DIAGRAM_THEME_TYPE,
-  newPageShownOf,
-  PAGE_PAPER_COLOR,
-  PAGE_THEME,
-  PAPER_IDS,
-} from "../../base"
+import { BACKGROUND_PRINT, DIAGRAM_THEME_TYPE, PAGE_PAPER_COLOR, PAGE_THEME, PAPER_IDS } from "../../base"
 import { treeAiColors, treeAiTruncated } from "./ai"
 import { nodeOf } from "./edit"
 import { GOAL_EXAMPLE, ORGANIZATION_EXAMPLE } from "./examples"
@@ -94,13 +86,6 @@ export const TREE_PRESENTATION = kit.definePresentation({
   aiColors: treeAiColors,
 })
 
-// ツリーのページを作るダイアログ（ページ名・伸びる向き・根のキャプション）
-export const NEW_TREE_PAGE_DIALOG = kit.defineDialogWith<NewPageDialogArgs>()({
-  id: "page-new",
-  title: "New tree",
-  content: newPageShownOf,
-})
-
 // ツリーのビューが開く右クリックのメニュー: 紙の画面（このプラグインの ui で core/catalog.ts に書き足す）
 export const TREE_CONTEXT = kit.name("tree-context")
 
@@ -144,7 +129,6 @@ export const TREE = kit.definePageType({
     orientation: "landscape",
   },
   fields: { root: TreeRootSchema },
-  dialogs: { add: NEW_TREE_PAGE_DIALOG.id },
   items: { allowed: [] },
   slide: {
     allowed: BACKGROUND_ITEMS,

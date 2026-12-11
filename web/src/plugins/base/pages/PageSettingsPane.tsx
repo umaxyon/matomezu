@@ -96,7 +96,7 @@ export function PageSettingsPane({ page: id, onClose }: { page: string; onClose(
         }
         disabled={blocked}
       >
-        <PagePaperFields page={page} line />
+        <PagePaperFields page={page} />
         <SettingLineGroup label={t("Look")} controls={lookControls} />
         {printControls.length > 0 && (
           <Line label={t("Print rows")} help={printHelp}>

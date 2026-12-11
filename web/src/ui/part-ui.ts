@@ -15,7 +15,10 @@ export interface PartUi {
 }
 
 export const PART_UI = {
-  pageTypes: { views: ["pageTypeIcons", "pageSettingsPanes", "binderTypeIcons"], define: ["definePageType"] },
+  pageTypes: {
+    views: ["pageTypeIcons", "pageSettingsPanes", "newPagePanes", "binderTypeIcons"],
+    define: ["definePageType"],
+  },
   controlCenters: { views: [], define: ["defineControlCenter"] },
   items: { views: ["items", "connectors"], define: ["defineShape", "defineConnector"] },
   actions: { views: [], define: ["defineAction"] },

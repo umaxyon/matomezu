@@ -27,6 +27,8 @@ export type {
   EnumValueIcon,
   ItemUi,
   ItemViewProps,
+  NewPageAdds,
+  NewPagePaneProps,
   PageSettingsPaneProps,
   PresentationViewDef,
   PresentationViewProps,
