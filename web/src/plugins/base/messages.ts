@@ -9,6 +9,7 @@ import { BOOK_NEW_MESSAGES } from "./book-new/messages"
 import { BOOK_SETTINGS_MESSAGES } from "./book-settings/messages"
 import { BOOKMARK_MESSAGES } from "./bookmarks/messages"
 import { CLOSE_REQUEST_MESSAGES } from "./close-request/messages"
+import { CONSULT_THREAD_MESSAGES } from "./consult-thread/messages"
 import { MENU_MESSAGES } from "./context-menu/messages"
 import { CORNER_MESSAGES } from "./corner-status/messages"
 import { DIALOG_MESSAGES } from "./dialog-host/messages"
@@ -85,6 +86,7 @@ export const BASE_MESSAGES = joinMessages(
   RIGHT_SIDE_PANEL_MESSAGES,
   LEFT_SIDE_PANEL_MESSAGES,
   IMAGE_ATTACH_MESSAGES,
+  CONSULT_THREAD_MESSAGES,
   MAIL_MESSAGES,
   ANSWER_SHEET_MESSAGES,
   CLOSE_REQUEST_MESSAGES,

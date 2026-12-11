@@ -97,3 +97,27 @@ test("ほかのワークルーム宛ての伝言では相談にならない", ()
   expect(x.item(1)?.consults).toBeUndefined()
   expect(x.decide()).toEqual([true, true])
 })
+
+test("答えにコンソールでと添えると、相談の答えに覚える", () => {
+  const x = proposed()
+  const note = x.note("1", "迷う")
+  expect(x.answer([{ item: "1", note, text: "コンソールで話しましょう", continueIn: "aiUi" }]).ok).toBe(true)
+  expect(x.item(1)?.consults).toEqual([
+    { note, text: "迷う", state: "answered", answer: "コンソールで話しましょう", continueIn: "aiUi" },
+  ])
+  expect(x.decide()).toEqual([true, true])
+})
+
+test("AI が読む前に伝言が消えたら相談を外して決められる。読んだ後に消えても相談は残る", () => {
+  const x = proposed()
+  const gone = x.note("1", "消す")
+  expect(x.act(USER, "@matomezu/base:note-remove", { note: gone }, x.on)).toMatchObject({ ok: true })
+  expect(x.item(1)?.consults).toBeUndefined()
+  expect(x.decide()).toEqual([true, true])
+  const y = proposed()
+  const read = y.note("1", "読む")
+  y.note("1", "残す")
+  expect(y.act(ai(y.b), "@matomezu/base:note-read", { note: read }, y.on).ok).toBe(true)
+  expect(y.act(USER, "@matomezu/base:note-remove", { note: read }, y.on).ok).toBe(true)
+  expect(y.item(1)?.consults?.map(c => c.text)).toEqual(["読む", "残す"])
+})

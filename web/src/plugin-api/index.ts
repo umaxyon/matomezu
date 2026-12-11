@@ -50,12 +50,15 @@ export { ANY_PAGE_TYPE, NO_CONTROL_CENTER } from "../core/def/action"
 export type { AnnotationDef } from "../core/def/annotation"
 export type { EnumDef, EnumValueDef } from "../core/def/enum"
 export type {
+  AwaitingEndedFollowStepDef,
+  AwaitingEndedWatch,
   BackyardFollow,
   EntryChangeKind,
   EntryFollowStepDef,
   EntryPlace,
   EntryWatch,
   FollowContext,
+  FollowedAwaitingEnded,
   FollowedChange,
   FollowedEntryChange,
   FollowedRecord,

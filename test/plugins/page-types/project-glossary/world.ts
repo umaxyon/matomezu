@@ -1,9 +1,11 @@
 // 用語集のテストの世界: プロジェクトを 1 つ持ち、行って書いた物を重ねていく
 import { expect } from "bun:test"
 import { type Actor, USER } from "../../../../web/src/core/actor"
+import type { Annotation } from "../../../../web/src/core/annotation"
 import { performBulk } from "../../../../web/src/core/bulk"
 import { backyardIdOf } from "../../../../web/src/core/folders"
 import { type PerformedIn, performIn, type World } from "../../../../web/src/core/perform-world"
+import { recordAnnotationsIn } from "../../../../web/src/core/record-annotation"
 import { REMOVED, withCounters, withRecords } from "../../../../web/src/core/records"
 import { BUILTIN_CONTROL_CENTER } from "../../../../web/src/plugins"
 import { PROJECT_GLOSSARY } from "../../../../web/src/plugins/page-types/project-glossary/glossary"
@@ -41,12 +43,15 @@ export function world() {
     counters: {},
   }
   let n = 0
+  // レコードのアノテーション（種類 → id → 並び）
+  let notes: Record<string, Record<string, readonly Annotation[]>> = {}
   const act = (
     actor: Actor,
     action: string,
     args: unknown,
     on?: { record?: string; book?: string; page?: string; subject?: string },
   ) => {
+    w = { ...w, recordAnnotations: recordAnnotationsIn(notes) }
     const done = performIn(w, action, args, on as never, {
       catalog: CORE_CATALOG,
       controlCenter: BUILTIN_CONTROL_CENTER as never,
@@ -64,6 +69,9 @@ export function world() {
         ...(done.records ? { records: withRecords(w.records, done.records) } : {}),
         counters: withCounters(w.counters, done.counters),
       }
+    if (done.ok)
+      for (const r of done.recordAnnotations ?? [])
+        notes = { ...notes, [r.subject]: { ...notes[r.subject], [r.id]: r.annotations } }
     return done
   }
   const room = (name: string) =>
