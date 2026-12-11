@@ -117,6 +117,28 @@ test("寄せた外の形のピクトの大きさを変えると、つかんだ�
   expect(figureAt(store, "n1").x).toBe(was.x)
 })
 
+test("外のまま寄せを変えても、キャプションを直しても、ピクトの紙の上の所を保ち、枠がずれる", () => {
+  const store = ready()
+  place(store, ROUNDED.item.id, { caption: "受ける", captionPlace: "outside" }, 200)
+  const was = figureAt(store, "n1")
+  expect(update(store, "n1", { caption: "お客様の注文をカートから受ける" }).ok).toBe(true)
+  expect(figureAt(store, "n1")).toEqual(was)
+  expect(at(store, "n1").x).toBeLessThan(was.x)
+  expect(update(store, "n1", { captionAlign: "left" }).ok).toBe(true)
+  expect(figureAt(store, "n1")).toEqual(was)
+  expect(at(store, "n1").x).toBe(was.x - ART_LOOK.padX)
+  expect(update(store, "n1", { captionAlign: "right" }).ok).toBe(true)
+  expect(figureAt(store, "n1")).toEqual(was)
+})
+
+test("シェイプもキャプションを直したとき、ピクトの紙の上の所を保つ", () => {
+  const store = ready()
+  place(store, "@matomezu/art:shape-person", { caption: "客" }, 200)
+  const was = figureAt(store, "n1")
+  expect(update(store, "n1", { caption: "とても長い名前のお客様の担当者" }).ok).toBe(true)
+  expect(figureAt(store, "n1")).toEqual(was)
+})
+
 test("台形は字の置き場を持たない", () => {
   const store = ready()
   expect(place(store, TRAPEZOID.item.id, { caption: "入力", captionPlace: "outside" }).ok).toBe(false)

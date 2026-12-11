@@ -1,6 +1,6 @@
 // 置いた形の大きさ: 置く前の大きさと一番小さい大きさ、辺をつかんで変えた大きさ、キャプションが見える所まで広げる大きさ、編集で縮めてよい下限
 import type { CoreCatalog } from "../../../core/core-catalog"
-import type { ShapeData } from "../../../core/def/item"
+import type { ShapeData, ShapeItemDef } from "../../../core/def/item"
 import type { Point, Rect, Size } from "../../../core/geom"
 import { type ItemPage, type PlacedShape, shapesOf } from "../../../core/placed"
 import { settingsAt } from "../book-settings"
@@ -187,11 +187,22 @@ export function floorsOf(catalog: CoreCatalog, page: ItemPage): Floors {
 }
 
 // 項目を変えたあとの形 shape の整え（before は変える前の形）: 定義の settle を書いた形はそれに通す。書いていない形は、データに持つ w・h を
-// sizeOf の大きさに写す（大きさが項目から決まる形が、変えた項目に合う大きさになる。キャプションで行が増えたシェイプの高さなど）。形でないアイテムはそのまま
+// sizeOf の大きさに写す（大きさが項目から決まる形が、変えた項目に合う大きさになる。キャプションで行が増えたシェイプの高さなど）。形でないアイテムはそのまま。
+// 前もあともピクトを持つ形は、ピクトの左右の所を保つ（寄せや字の幅が変わっても、ピクトとつないだ線は動かず、枠がずれる）
 export function settledShape(catalog: CoreCatalog, shape: PlacedShape, before: PlacedShape): PlacedShape {
   const def = shapeDefOf(catalog, shape.item)
   if (def === NO_SHAPE_DEF) return shape
-  if (def.settle) return def.settle(shape as ShapeData, before as ShapeData) as PlacedShape
+  const next = def.settle
+    ? (def.settle(shape as ShapeData, before as ShapeData) as PlacedShape)
+    : sizeCopied(def, shape)
+  const was = shapeFigureOf(catalog, before)
+  const now = shapeFigureOf(catalog, next)
+  if (was === NO_FIGURE || now === NO_FIGURE || was.rect.x === now.rect.x) return next
+  return { ...next, x: next.x + was.rect.x - now.rect.x }
+}
+
+// データに持つ w・h を sizeOf の大きさに写した形（settle を書いていない形の整え）
+function sizeCopied(def: ShapeItemDef, shape: PlacedShape): PlacedShape {
   if (!def.sizeOf || (shape.w === undefined && shape.h === undefined)) return shape
   const size = def.sizeOf(shape as ShapeData)
   return {
