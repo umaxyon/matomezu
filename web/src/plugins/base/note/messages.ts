@@ -69,4 +69,8 @@ export const NOTE_MESSAGES = defineMessages({
   "Read by AI: {text}": { en: "Read by AI: {text}", ja: "AI既読: {text}" },
   "AI read the note": { en: "AI read the note", ja: "AIが伝言を読みました" },
   "The note was refused": { en: "The note was refused", ja: "伝言を変えられませんでした" },
+  "A note the AI has read goes away when you talk to that AI after this time": {
+    en: "A note the AI has read goes away when you talk to that AI after this time",
+    ja: "AI が読んだ伝言を、この時間がたってから AI に話しかけたときに消す",
+  },
 })

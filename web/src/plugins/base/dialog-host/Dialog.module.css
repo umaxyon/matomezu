@@ -659,7 +659,23 @@ textarea.control {
   box-shadow: var(--skin-shadow-3);
   font-size: 13px;
 }
-/* 名前の列のある行を並べるフォーム: 名前の列を、いちばん長い名前と「？」に合わせる（12 字を超える名前は折り返す）。ほかの物は 2 つの列にまたがる */
+/* 名前の列のある行の並び（設定画面の中身）: 名前の列を、いちばん長い名前と「？」に合わせる（12 字を超える名前は折り返す）。ほかの物は 2 つの列にまたがる。
+   中の行は、間に display: contents の入れ物（設定の項目の囲みなど）を挟んでも、名前の列を並びとそろえる */
+.lines {
+  display: grid;
+  grid-template-columns: fit-content(calc(12em + 26px)) minmax(0, 1fr);
+  column-gap: 8px;
+  row-gap: 10px;
+  font-size: 13px;
+}
+.lines > * {
+  grid-column: 1 / -1;
+}
+.lines .line {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+/* 名前の列のある行を並べるフォーム: 名前の列を lines と同じに合わせる。ほかの物は 2 つの列にまたがる */
 .form:has(> .line, > .fields > .line) {
   display: grid;
   grid-template-columns: fit-content(calc(12em + 26px)) minmax(0, 1fr);
@@ -671,6 +687,7 @@ textarea.control {
 }
 .form > .line,
 .form > .fields > .line {
+  grid-column: 1 / -1;
   grid-template-columns: subgrid;
 }
 /* 行の並びを分ける横の線（ページ作成ダイアログの、タイプが足すペインの上など） */

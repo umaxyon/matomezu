@@ -3,7 +3,7 @@
 
 import { type UserSettingControlProps, useMessages } from "../../../../plugin-api/ui"
 import { settingOr } from "../../../base"
-import { SelectButton, SettingRow } from "../../../base/ui"
+import { SelectButton, SettingLine } from "../../../base/ui"
 import { kit } from "../kit"
 import { TAB_KEY, TAB_KEY_SPACES, type TabKey } from "../tab-key"
 
@@ -12,7 +12,7 @@ export function TabKeySetting({ label, value, onChange }: UserSettingControlProp
   // 値は、無いか形に合わなければ既定にしてから渡される（型の上では、無いこともある）
   const now = settingOr(value, TAB_KEY.default)
   return (
-    <SettingRow label={label}>
+    <SettingLine label={label}>
       <SelectButton
         label={t("Number of spaces")}
         value={String(now.spaces)}
@@ -27,6 +27,6 @@ export function TabKeySetting({ label, value, onChange }: UserSettingControlProp
         ]}
         onChange={v => onChange({ ...now, spaces: TAB_KEY_SPACES.find(n => String(n) === v) ?? now.spaces })}
       />
-    </SettingRow>
+    </SettingLine>
   )
 }

@@ -10,7 +10,11 @@ export const PARTICIPANT_MESSAGES = defineMessages({
   "The answer could not be sent": { en: "The answer could not be sent", ja: "返事を送れませんでした" },
   "Request to participate": { en: "Request to participate", ja: "参加を要求する" },
   "Write a rejoin": { en: "Write a rejoin", ja: "参加の頼み直しを書く" },
-  "Name sessions by work": { en: "Name sessions by work", ja: "セッション名を作業名にする" },
+  "Name sessions by work": { en: "Name sessions by work", ja: "セッション名を作業名に" },
+  "Name each AI's conversation by its work name, made from its workroom's name and its current work": {
+    en: "Name each AI's conversation by its work name, made from its workroom's name and its current work",
+    ja: "AI の会話の名前を、ワークルームの名前と今の作業から作った作業名にする",
+  },
   "{name} (idle)": { en: "{name} (idle)", ja: "{name}（空き）" },
   "{name} (left)": { en: "{name} (left)", ja: "{name}（外れた）" },
   "Joined matomezu. Workroom name: {name}": {
@@ -25,10 +29,10 @@ export const PARTICIPANT_MESSAGES = defineMessages({
   "Decline a participant": { en: "Decline a participant", ja: "参加者を断る" },
   "Participation lasts": { en: "Participation lasts", ja: "参加の有効時間" },
   "Context bar limit": { en: "Context bar limit", ja: "コンテキストバー上限" },
-  "Auto: Claude Code's autoCompactWindow setting, or the model's limit without it (1M for every Claude model now). Codex: the limit Codex shows. Claude Code and Codex only for now":
+  "The amount at which the context bar is full. Auto: for Claude Code, where it starts compacting by itself (the model's limit when that is not set); for Codex, the limit Codex shows":
     {
-      en: "Auto: Claude Code's autoCompactWindow setting, or the model's limit without it (1M for every Claude model now). Codex: the limit Codex shows. Claude Code and Codex only for now",
-      ja: "自動: Claude Code は autoCompactWindow の設定、無ければモデルの上限（今の Claude はどれも 100 万）。Codex は Codex が示す上限。今は Claude Code と Codex のみ",
+      en: "The amount at which the context bar is full. Auto: for Claude Code, where it starts compacting by itself (the model's limit when that is not set); for Codex, the limit Codex shows",
+      ja: "コンテキストバーをいっぱいとする量。自動なら、Claude Code は自動で要約を始める量（決めていなければモデルの上限）、Codex は Codex が示す上限",
     },
   "200K": { en: "200K", ja: "20 万" },
   "300K": { en: "300K", ja: "30 万" },
@@ -109,5 +113,21 @@ export const PARTICIPANT_MESSAGES = defineMessages({
   "A page's name cannot start with the book's name": {
     en: "A page's name cannot start with the book's name",
     ja: "ページ名をブック名で始めることは出来ません",
+  },
+  "An AI counts as taking part for this long after it last used matomezu": {
+    en: "An AI counts as taking part for this long after it last used matomezu",
+    ja: "AI が最後に matomezu を使ってからこの時間は、参加中と見る",
+  },
+  "Workrooms shown to AIs": { en: "Workrooms shown to AIs", ja: "AI に見せるワークルーム" },
+  "Show this host's AIs all of this host's workrooms, or only the 5 that changed last. Fewer saves context": {
+    en: "Show this host's AIs all of this host's workrooms, or only the 5 that changed last. Fewer saves context",
+    ja: "このホストの AI に、このホストのワークルームを全部見せるか、最近動いた 5 件だけにするか。絞るとコンテキストを節約できる",
+  },
+  "All workrooms": { en: "All", ja: "全部" },
+  "5 recent workrooms": { en: "5", ja: "5 件" },
+  "All the workrooms": { en: "All the workrooms", ja: "全部のワークルーム" },
+  "The 5 workrooms that changed last": {
+    en: "The 5 workrooms whose activity changed last",
+    ja: "様子が最近変わった 5 件のワークルーム",
   },
 })

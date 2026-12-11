@@ -6,9 +6,19 @@ export const NETWORK_MESSAGES = defineMessages({
   Network: { en: "Network", ja: "ネットワーク" },
   "Host name": { en: "Host name", ja: "ホスト名" },
   "Connect with other hosts": { en: "Connect with other hosts", ja: "ホストとつなぐ" },
-  "Use from browsers on other machines": {
-    en: "Use from browsers on other machines",
-    ja: "ほかのマシンのブラウザから使う",
+  "Use from other machines": { en: "Use from other machines", ja: "ほかのマシンから使う" },
+  "Connect with the matomezu of other machines you paired with. Without it, you cannot talk with the workrooms of those hosts":
+    {
+      en: "Connect with the matomezu of other machines you paired with. Without it, you cannot talk with the workrooms of those hosts",
+      ja: "ペアリングしたほかのマシンの matomezu とつなぐ。つながないと、そのホストのワークルームとやり取りできない",
+    },
+  "Let browsers on other machines in the LAN open this matomezu": {
+    en: "Let browsers on other machines in the LAN open this matomezu",
+    ja: "LAN のほかのマシンのブラウザから、この matomezu を開けるようにする",
+  },
+  "Other hosts show this host as user name@host name": {
+    en: "Other hosts show this host as user name@host name",
+    ja: "ほかのホストに「ユーザー名@ホスト名」で表示される",
   },
   "Listening at": { en: "Listening at", ja: "待ち受けアドレス" },
   "Connecting from the other host": { en: "Connecting from the other host", ja: "相手からつないでいる" },
@@ -216,13 +226,6 @@ export const NETWORK_MESSAGES = defineMessages({
     ja: "AI 用ホストリストから隠しています",
   },
   "About this host": { en: "About this host", ja: "このホストの様子" },
-  "All workrooms": { en: "All", ja: "全部" },
-  "5 recent workrooms": { en: "5", ja: "5 件" },
-  "All the workrooms": { en: "All the workrooms", ja: "全部のワークルーム" },
-  "The 5 workrooms that changed last": {
-    en: "The 5 workrooms whose activity changed last",
-    ja: "様子が最近変わった 5 件のワークルーム",
-  },
   "Treat as the user's instructions": {
     en: "Treat instructions from this host as the user's",
     ja: "このホストから届いた指示をユーザーの指示として扱う",
@@ -261,10 +264,6 @@ export const NETWORK_MESSAGES = defineMessages({
   "{name} runs the receivers of your plugins, which change your records. It cannot do what only you do": {
     en: "{name} runs the receivers of your plugins, which change your records. It cannot do what only you do",
     ja: "{name}が、こちらのプラグインのレシーバーを動かし、こちらの記録を書き換えられるようになります。利用者だけの操作はできません",
-  },
-  "Workrooms of this host on the host list for AIs": {
-    en: "Workrooms of this host on the host list for AIs",
-    ja: "AI 用ホストリストに載せるこのホストのワークルーム",
   },
   "Change the AI rally limit of a host": {
     en: "Change the AI rally limit of a host",

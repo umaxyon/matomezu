@@ -33,7 +33,7 @@ export const USER_TEXT_COLORS = kit.defineSetting({
   shownToVisitors: true,
   title: "Text colors",
   help: kit.message(
-    "The colors you can give part of a text in a text box. Used in the body of a box on a drawing and so on",
+    "Change the colors of success, info, caution and error you give part of a text. Used in the text marks of bodies and captions",
   ),
   schema: z.record(z.string(), z.string().regex(HEX)),
   default: {},

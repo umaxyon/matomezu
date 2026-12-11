@@ -8,7 +8,7 @@ import { useMessages } from "../../../ui/i18n"
 import { Confirm } from "../dialog-host/Confirm"
 import { ActionButton } from "../dialog-host/FormParts"
 import { kit } from "../kit"
-import { SettingRow } from "../settings/SettingRow"
+import { SettingLine } from "../settings/SettingLine"
 import { UserSettings } from "../settings/UserSettings"
 import { shownTime } from "../utils/shown-time"
 import { useCopied, useMatomezuCommand } from "../window-io/hooks"
@@ -53,16 +53,16 @@ export function UpdateCategory() {
     )
   }
   return (
-    <div>
-      <SettingRow label={t("This version")}>
+    <>
+      <SettingLine label={t("This version")}>
         <span className={styles.value}>{status.version}</span>
-      </SettingRow>
-      <SettingRow label={t("Newest version")}>
+      </SettingLine>
+      <SettingLine label={t("Newest version")}>
         <span className={styles.value} data-newer={status.state === "newer" || undefined}>
           {latest}
         </span>
-      </SettingRow>
-      <SettingRow label={t("Checked")}>
+      </SettingLine>
+      <SettingLine label={t("Checked")}>
         <span className={styles.value}>
           {status.checkedAt !== NOT_CHECKED ? shownTime(status.checkedAt, new Date()) : "—"}
         </span>
@@ -70,12 +70,12 @@ export function UpdateCategory() {
           {checking === "checking" ? t("Checking…") : t("Check for updates")}
         </ActionButton>
         {checking === "failed" && <span>{t("Could not check")}</span>}
-      </SettingRow>
+      </SettingLine>
       <UserSettings settings={[UPDATE_CHECK.id]} />
       {(status.state === "newer" || status.run === "failed" || status.run === "running") && (
         <UpdateRow run={status.run} newer={status.state === "newer"} />
       )}
-    </div>
+    </>
   )
 }
 
@@ -112,7 +112,7 @@ function UpdateRow({ run, newer }: { run: UpdateCheck["run"]; newer: boolean }) 
     )
   }
   return (
-    <SettingRow label={t("Updates")}>
+    <SettingLine label={t("Updates")}>
       <div className={styles.update}>
         {run !== NO_UPDATE_RUN && (
           <span className={styles.command}>
@@ -153,6 +153,6 @@ function UpdateRow({ run, newer }: { run: UpdateCheck["run"]; newer: boolean }) 
           onCancel={() => setConfirming(false)}
         />
       )}
-    </SettingRow>
+    </SettingLine>
   )
 }

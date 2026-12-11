@@ -24,7 +24,7 @@ export const MARKDOWN_MESSAGES = defineMessages({
   "Preview only": { en: "Preview only", ja: "プレビュー" },
   Panes: { en: "Panes", ja: "ペイン" },
   "Line numbers": { en: "Line numbers", ja: "行番号を出す" },
-  "Underline the current line": { en: "Underline the current line", ja: "カーソルのある行に下線を引く" },
+  "Underline the cursor line": { en: "Underline the cursor line", ja: "カーソル行に下線" },
   "Show spaces and tabs": { en: "Show spaces and tabs", ja: "空白と Tab を見せる" },
   "Tab key": { en: "Tab key", ja: "Tabキー" },
   "Number of spaces": { en: "Number of spaces", ja: "半角スペースの数" },

@@ -269,6 +269,7 @@ import {
   FOLLOW_WORK_RENAMED,
   FOLLOW_WORKROOM_BOOK,
   JOIN_REQUEST_DIALOG,
+  LISTED_WORKROOMS_SETTING,
   NOTIFY_ADMIN_CHANGE,
   PARTICIPANT,
   PARTICIPANT_ACCEPT,
@@ -1037,6 +1038,7 @@ export const BASE = defineBuiltin(
       PARTICIPANT_ALIVE,
       CONTEXT_SCALE,
       SESSION_RENAME,
+      LISTED_WORKROOMS_SETTING,
       ENABLED_PLUGINS,
       UI_MAPPING_CHANGES,
       SOFT_BREAK,
@@ -1361,6 +1363,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:user-name": typeof USER_NAME
     "@matomezu/base:avatar": typeof AVATAR
     "@matomezu/base:session-rename": typeof SESSION_RENAME
+    "@matomezu/base:listed-workrooms": typeof LISTED_WORKROOMS_SETTING
     "@matomezu/base:soft-break": typeof SOFT_BREAK
     "@matomezu/base:enabled-plugins": typeof ENABLED_PLUGINS
     "@matomezu/base:ui-mapping-changes": typeof UI_MAPPING_CHANGES

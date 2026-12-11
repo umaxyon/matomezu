@@ -110,3 +110,13 @@
 .mine .owner {
   color: var(--skin-accent);
 }
+/* 何ができるかの 1 文と、区画を出す［変更する］のスイッチ */
+.about {
+  margin: 0;
+}
+.editing {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 8px;
+}

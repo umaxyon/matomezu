@@ -775,6 +775,7 @@ test("設定画面のパーツポジションで、コーナーステータス�
   await openFirstBook(page)
   await openSettings(page)
   await settingsDialog(page).getByRole("tab", { name: "パーツポジション" }).click()
+  await settingsDialog(page).getByRole("switch", { name: "変更する" }).click()
   const order = settingsDialog(page).getByRole("region", { name: "コーナーステータス" })
   const names = order.getByRole("listitem")
   await expect(names).toHaveCount(2)

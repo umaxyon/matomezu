@@ -3,7 +3,10 @@
 // 隠させない物（いつも出す物とそれを開く物）はチェックを出さない。並べ替え・隠せる区画は［既定に戻す］で差分を消す。
 // 変えるとコマンド settings-set でパーツポジションの項目を書く（コマンドが押せないか、コントロールセンターがこの項目を変えさせなければ、どれも押せない）。
 // 「パーツポジションで見る」で絞っているときは、そのプラグインの行がある区画だけを出し（区画の中は全部の行。↑↓ の動きが変わらない）、そのプラグインの行に印を付け、
-// 上の札の × で全部の区画に戻す
+// 上の札の × で全部の区画に戻す。
+// 一番上に、何ができるかの 1 文と［変更する］のスイッチ。切の間は区画を隠す（変えた物は効いたまま）。入り切は覚えず、既定から変えた区画があるか、
+// 「パーツポジションで見る」で絞って開いたときは入で始まる
+import { useId, useState } from "react"
 import type { MessageKey } from "../../../core/i18n/i18n"
 import type { MappingChanges } from "../../../core/ui-mapping-changes"
 import {
@@ -18,6 +21,7 @@ import { useCommand } from "../../../ui/commands"
 import { useMessages } from "../../../ui/i18n"
 import { useArrangement, useCatalog, useInstance, useUiCatalog } from "../../../ui/store-context"
 import { useAllowed } from "../../../ui/view-hooks"
+import { Switch } from "../dialog-host/FormParts"
 import { kit } from "../kit"
 import styles from "./ArrangementPane.module.css"
 import { SETTINGS_SET } from "./actions"
@@ -43,6 +47,8 @@ export function ArrangementPane() {
   const all = useArrangeSections()
   const sections = plugin === null ? all : sectionsOwnedBy(all, plugin)
   const write = (next: MappingChanges) => set.run({ [UI_MAPPING_CHANGES.id]: next })
+  const switchId = useId()
+  const [editing, setEditing] = useState(() => plugin !== null || Object.keys(changes).length > 0)
   // 行の名前: スロットならウィジェットの名前、メニューならコマンドの名前
   const rowTitle = (section: ArrangeSection, id: string) => {
     const key = section.entry.kind === "slot" ? ui.widgets.get(id)?.title : catalog.store.commands.get(id)?.title
@@ -55,7 +61,12 @@ export function ArrangementPane() {
   }
   return (
     <div className={styles.pane}>
-      {plugin !== null ? (
+      <p className={styles.about}>{t("Turn on and off, and reorder, what plugins added.")}</p>
+      <div className={styles.editing}>
+        <Switch id={switchId} label={t("Change the arrangement")} checked={editing} onChange={setEditing} />
+        <label htmlFor={switchId}>{t("Change the arrangement")}</label>
+      </div>
+      {editing && plugin !== null ? (
         <p className={styles.focus}>
           <span>{t("Only {plugin}'s", { plugin: pluginName(plugin) })}</span>
           <button type="button" className={styles.unfocus} aria-label={t("Show all places")} onClick={focus.clear}>
@@ -63,7 +74,7 @@ export function ArrangementPane() {
           </button>
         </p>
       ) : null}
-      {sections.map(section => {
+      {(editing ? sections : []).map(section => {
         const { arrange, title } = section.entry
         const orders = arrange !== "hide"
         const hides = arrange !== "order"

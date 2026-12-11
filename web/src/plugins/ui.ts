@@ -166,6 +166,8 @@ export const DEFAULT_LAYOUT = defineLayout({
     "@matomezu/base:right-side-panel": ["@matomezu/base:print-preview-panel", "@matomezu/base:print-check-panel"],
     "@matomezu/base:settings-categories": [
       "@matomezu/base:settings-general",
+      "@matomezu/base:settings-workroom",
+      "@matomezu/workroom-note:settings",
       "@matomezu/markdown:settings",
       "@matomezu/base:settings-keys",
       "@matomezu/base:settings-arrangement",
