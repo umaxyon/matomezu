@@ -12,18 +12,26 @@ func (e *Engine) AIPlaced(book json.RawMessage) (out json.RawMessage, err error)
 }
 
 // AIPageLook は、ページ 1 枚（ブックの中のページでも、ブックの外のページでも）の、AI に見せる描いた結果を返す（read_page の答えに足す項目の JSON のオブジェクト。
-// 形の描いた位置と大きさ placed、文字が全部は出ない物 truncated、重なった物 overlaps、描いた色 colors。形はエンジンが決め、ホストはそのまま足す）。
+// 形の描いた位置と大きさ placed、文字が全部は出ない物 truncated、重なった物 overlaps、描いた色 colors。形はエンジンが決め、ホストはそのまま足す）。part が PartBackground なら、背景の形の分（placed と truncated）。
 // settings は利用者の設定（文字の色の上書きを読む）。at はページの在る所（形が描くのに使うほかのページを at.Src から引く）。ids が nil でなければ、その id の物だけにする（read_page で物を指したとき）
-func (e *Engine) AIPageLook(page, settings json.RawMessage, ids []string, at PageWhere) (out json.RawMessage, err error) {
+func (e *Engine) AIPageLook(page, settings json.RawMessage, ids []string, at PageWhere, part PagePart) (out json.RawMessage, err error) {
 	defer e.lock(&err)()
 	within := ""
 	if ids != nil {
 		b, _ := json.Marshal(ids)
 		within = string(b)
 	}
-	shown, err := e.withWhere(at, func(string) string { return e.pageLook(string(page), string(settings), within) })
+	shown, err := e.withWhere(at, func(string) string { return e.pageLook(string(page), string(settings), within, string(part)) })
 	return json.RawMessage(shown), err
 }
+
+// PagePart は、AI に読ませるページの部分
+type PagePart string
+
+const (
+	PartPage       PagePart = "page"       // ページそのもの（read_page。バインダ背景のページも）
+	PartBackground PagePart = "background" // ページの背景の形だけ（read_background でページを指したとき）。背景を持たないタイプのページは無い物として答える
+)
 
 // PageWhere は、AI に見せるページの在る所: ページを持つブックの id（ブックの外のページなら空）と、そのブックが直に在るバックヤードの行（無ければ空）と、レコードを引く口。
 // バックヤードに直に在るブックのページの、ビューが描く物（drawn。リリースノートの行など）を、エンジンがバックヤードの行の workKey とレコードから引くのに使う
@@ -45,10 +53,11 @@ func (e *Engine) withWhere(at PageWhere, f func(backyards string) string) (strin
 }
 
 // AIPage は、AI に見せるページ（read_page の page）を返す。背景を持つタイプのページは、背景の形（slide）の図形の情報を見せず、背景の文字だけを background に入れる。
-// 在る所 at のブックがバックヤードに直に在り、タイプがビューの描く物を答えれば、それを drawn に置く。ほかのページと、読めないページは、渡したまま返す
-func (e *Engine) AIPage(page json.RawMessage, at PageWhere) (out json.RawMessage, err error) {
+// 在る所 at のブックがバックヤードに直に在り、タイプがビューの描く物を答えれば、それを drawn に置く。ほかのページと、読めないページは、渡したまま返す。
+// part が PartBackground なら、背景の形だけのページ（id・タイプ・題・紙と slide）。背景を持たないタイプのページと、読めないページは null
+func (e *Engine) AIPage(page json.RawMessage, at PageWhere, part PagePart) (out json.RawMessage, err error) {
 	defer e.lock(&err)()
-	shown, err := e.withWhere(at, func(backyards string) string { return e.aiPage(string(page), at.Book, backyards) })
+	shown, err := e.withWhere(at, func(backyards string) string { return e.aiPage(string(page), at.Book, backyards, string(part)) })
 	return json.RawMessage(shown), err
 }
 
@@ -56,6 +65,19 @@ func (e *Engine) AIPage(page json.RawMessage, at PageWhere) (out json.RawMessage
 func (e *Engine) AIBinderBackground(page json.RawMessage) (out json.RawMessage, err error) {
 	defer e.lock(&err)()
 	return json.RawMessage(e.aiBinderBg(string(page))), nil
+}
+
+// AIBackgroundIDs は、ページ page の背景の形の id（重ねの順）。背景を持たないタイプのページと、読めないページは ok が偽
+func (e *Engine) AIBackgroundIDs(page json.RawMessage) (ids []string, ok bool, err error) {
+	defer e.lock(&err)()
+	var got *[]string
+	if err := json.Unmarshal([]byte(e.backgroundIDs(string(page))), &got); err != nil {
+		return nil, false, err
+	}
+	if got == nil {
+		return nil, false, nil
+	}
+	return *got, true, nil
 }
 
 // WarningLines は、窓が見つけて送ってきた warning（{code, plugin, params} の並び）を、warning の表の 1 行ずつにする。
@@ -105,21 +127,21 @@ func (e *Engine) VisitorShown(rows []json.RawMessage) (shown VisitorShown, err e
 }
 
 // AIPageOutline は、AI の read_page の目次（outline）: AI に見せるページ（AIPage。背景は名前だけ）の items を、物ごとの id・item・size（JSON にしたときの文字数）にした物（ほかの項目はそのまま。ページの形は core が読む）。
-// ビューが描く物があれば、drawn をその目次にする
-func (e *Engine) AIPageOutline(page json.RawMessage, at PageWhere) (out json.RawMessage, err error) {
+// ビューが描く物があれば、drawn をその目次にする。slide（形だけの並び）も目次にする。part が PartBackground なら、背景の形の目次（背景を持たないタイプのページは null）
+func (e *Engine) AIPageOutline(page json.RawMessage, at PageWhere, part PagePart) (out json.RawMessage, err error) {
 	defer e.lock(&err)()
-	shown, err := e.withWhere(at, func(backyards string) string { return e.pageOutline(string(page), at.Book, backyards) })
+	shown, err := e.withWhere(at, func(backyards string) string { return e.pageOutline(string(page), at.Book, backyards, string(part)) })
 	return json.RawMessage(shown), err
 }
 
-// AIItem は、ページ（JSON）の中の、どの深さの形も、つなぐものも、id で探した物（item）と、その物と子の形の id の全部（ids）。ビューが描く物の id なら、その 1 つ。無ければ found が偽（core の探し方で探す）
-func (e *Engine) AIItem(page json.RawMessage, id string, at PageWhere) (item json.RawMessage, ids []string, found bool, err error) {
+// AIItem は、ページ（JSON）の中の、どの深さの形も、つなぐものも、id で探した物（item）と、その物と子の形の id の全部（ids）。ビューが描く物の id なら、その 1 つ。無ければ found が偽（core の探し方で探す）。part が PartBackground なら、背景の形から探す
+func (e *Engine) AIItem(page json.RawMessage, id string, at PageWhere, part PagePart) (item json.RawMessage, ids []string, found bool, err error) {
 	defer e.lock(&err)()
 	var got *struct {
 		Item json.RawMessage `json:"item"`
 		IDs  []string        `json:"ids"`
 	}
-	answer, err := e.withWhere(at, func(backyards string) string { return e.item(string(page), id, at.Book, backyards) })
+	answer, err := e.withWhere(at, func(backyards string) string { return e.item(string(page), id, at.Book, backyards, string(part)) })
 	if err != nil {
 		return nil, nil, false, err
 	}

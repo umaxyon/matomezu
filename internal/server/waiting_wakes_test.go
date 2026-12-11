@@ -1,6 +1,7 @@
 package server
 
 import (
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"testing"
 	"time"
 )
@@ -42,7 +43,7 @@ func TestWaitingWakesCount(t *testing.T) {
 		t.Fatal("nothing went out")
 	}
 	count(0, "lent")
-	hub.AckWake(l.id, it.ID, WakeHeld, now)
+	hub.AckWake(l.id, it.ID, aiwire.WakeHeld, now)
 	enqueue("matomezu: three")
 	count(3, "held, with the ones behind it")
 

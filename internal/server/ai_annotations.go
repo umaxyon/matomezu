@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/engine"
 	"github.com/umaxyon/matomezu/internal/storage"
 )
@@ -108,47 +109,6 @@ func (h *Hub) AIBriefs() (map[string]map[string]map[string]string, error) {
 	return out, nil
 }
 
-// pageWhereHeld は、ブック book（ブックの外のページなら空）のページの在る所（engine.PageWhere。ビューが描く物を引くのに、
-// book がバックヤードに直に在ればそのバックヤードの行と、レコードの読み口を添える。h.mu を持って呼び、engine を呼ぶ間も持つ）
-func (h *Hub) pageWhereHeld(book string) engine.PageWhere {
-	rows := []json.RawMessage{}
-	if f, ok := h.folders[h.places[book]]; book != "" && ok && f.role == storage.RoleBackyard {
-		rows = append(rows, f.body)
-	}
-	return engine.PageWhere{Book: book, Backyards: rows, Src: hubSource{h}}
-}
-
-// AIPage は、ブック book（ブックの外のページなら空）の、AI に見せるページ（engine.AIPage。背景の図形の情報は見せず、ビューが描く物を drawn に置く）
-func (h *Hub) AIPage(page json.RawMessage, book string) (json.RawMessage, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.engine.AIPage(page, h.pageWhereHeld(book))
-}
-
-// AIPageSizes は、ブック book のページの、AI の read_page が返す形の文字数を数える関数（read_book の目次の size。
-// バックヤードに直に在るブックだけ、ビューが描く物を足した形で数える。ほかは渡したページの文字数）
-func (h *Hub) AIPageSizes(book string) func(page json.RawMessage) int {
-	plain := func(page json.RawMessage) int { return len([]rune(string(page))) }
-	h.mu.Lock()
-	f, ok := h.folders[h.places[book]]
-	h.mu.Unlock()
-	if !ok || f.role != storage.RoleBackyard {
-		return plain
-	}
-	return func(page json.RawMessage) int {
-		shown, err := h.AIPage(page, book)
-		if err != nil {
-			return plain(page)
-		}
-		return plain(shown)
-	}
-}
-
-// AIBinderBackground は、AI に見せるバインダ背景のページ page（engine.AIBinderBackground。id と形の数と形が持つ名前だけ）
-func (h *Hub) AIBinderBackground(page json.RawMessage) (json.RawMessage, error) {
-	return h.engine.AIBinderBackground(page)
-}
-
 // AIBook は、AI に見せるブック id（本文 book）: 並びの全部のページ（バインダの中も）を AIPage に通す（読めない形のブックは、渡したまま返す）
 func (h *Hub) AIBook(id string, book json.RawMessage) (json.RawMessage, error) {
 	lineup := lineupOf(book)
@@ -158,7 +118,7 @@ func (h *Hub) AIBook(id string, book json.RawMessage) (json.RawMessage, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	at := h.pageWhereHeld(id)
-	shown, err := mapLineup(lineup, func(page json.RawMessage) (json.RawMessage, error) { return h.engine.AIPage(page, at) }, h.engine.AIBinderBackground, nil)
+	shown, err := mapLineup(lineup, func(page json.RawMessage) (json.RawMessage, error) { return h.engine.AIPage(page, at, engine.PartPage) }, h.engine.AIBinderBackground, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -168,25 +128,6 @@ func (h *Hub) AIBook(id string, book json.RawMessage) (json.RawMessage, error) {
 // AIPlaced は、ブック（本文）のページの id ごとの、形の描いた位置と大きさ（engine.AIPlaced。プレゼンテーションが答えなければ null）
 func (h *Hub) AIPlaced(book json.RawMessage) (json.RawMessage, error) {
 	return h.engine.AIPlaced(book)
-}
-
-// AIPageLook は、ページ 1 枚の AI に見せる描いた結果（engine.AIPageLook。利用者の設定で文字の色の上書きを読む。ids が nil でなければその id の物だけ）を、read_page の答え answer に足した物
-func (h *Hub) AIPageLook(page json.RawMessage, ids []string, answer map[string]any) (map[string]any, error) {
-	settings, _ := h.Data()
-	h.mu.Lock()
-	raw, err := h.engine.AIPageLook(page, settings, ids, engine.PageWhere{Src: hubSource{h}})
-	h.mu.Unlock()
-	if err != nil {
-		return nil, err
-	}
-	var look map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &look); err != nil {
-		return nil, err
-	}
-	for key, value := range look {
-		answer[key] = value
-	}
-	return answer, nil
 }
 
 // pick は、並びのうち keep が真の物（読めない物は除く）
@@ -265,75 +206,6 @@ func (o Options) entryNotesOf(entry string) ([]json.RawMessage, error) {
 	return append(list, notes...), nil
 }
 
-// bookIDOf は、ステージエントリ entry がブックならその id（ブックの外のページ・バインダなら空）
-func bookIDOf(entry stageEntry) string {
-	if entry.Kind == storage.KindBook {
-		return entry.ID
-	}
-	return ""
-}
-
-// aiPage は、1 ページ（{"entry", "folder", "page", "version", "annotations"} と、答えるなら placed・truncated・overlaps・colors。entry はそのページのステージエントリ（そのページを持っているブックか、ブックの外のページならそのページ、ブックの外のバインダの中ならそのバインダ）、
-// folder はそのページが入っているフォルダ（ブックの直下ならブック、バインダの中ならバインダ、ブックの外のページなら書庫のフォルダ）の id、version はそのページの版、annotations はそのページの物に立つもの、
-// placed はそのページの形の描いた位置と大きさ、truncated は文字が全部は出ない物、overlaps は重なった物、colors は描いた色。どれもプレゼンテーションが答えなければ無い。目次（outline）では 4 つとも無い）
-func (o Options) aiPage(w http.ResponseWriter, r *http.Request) {
-	want := r.PathValue("page")
-	entry, page := o.Hub.AIPageOf(want)
-	if page == nil {
-		http.Error(w, "no such page", http.StatusNotFound)
-		return
-	}
-	folder := o.Hub.FolderOfPage(want)
-	list, err := o.annotationsOf(entry.ID)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	onPage := pick(list, func(a aiAnnotation) bool { return a.Page != nil && *a.Page == want })
-	if r.URL.Query().Get("outline") != "" {
-		outlined, err := o.Hub.AIPageOutline(page, bookIDOf(entry))
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		writeJSON(w, map[string]any{"entry": entry, "folder": folder, "page": outlined, "version": o.Hub.PageVersion(want), "annotations": onPage})
-		return
-	}
-	if item := r.URL.Query().Get("item"); item != "" {
-		found, ids, ok, err := o.Hub.AIItem(page, item, bookIDOf(entry))
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		if !ok {
-			http.Error(w, "no such item", http.StatusNotFound)
-			return
-		}
-		within := func(id string) bool { return slices.Contains(ids, id) }
-		onItem := pick(list, func(a aiAnnotation) bool {
-			return a.Page != nil && *a.Page == want && slices.ContainsFunc(anchorIDs(a), within)
-		})
-		answer, err := o.Hub.AIPageLook(page, ids, map[string]any{"entry": entry, "folder": folder, "page": want, "item": found, "version": o.Hub.PageVersion(want), "annotations": onItem})
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		writeJSON(w, answer)
-		return
-	}
-	shown, err := o.Hub.AIPage(page, bookIDOf(entry))
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	answer, err := o.Hub.AIPageLook(page, nil, map[string]any{"entry": entry, "folder": folder, "page": shown, "version": o.Hub.PageVersion(want), "annotations": onPage})
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	writeJSON(w, answer)
-}
-
 // aiAwaiting は、AI の応えを待っているアノテーションの全部（{"awaiting": [{"entry", "title", "annotation", "brief"}]}。entry はステージエントリ（ブックか、ブックの外のページ・バインダ）、レコードに付いた物は entry の代わりに record（{"kind": レコードの種類, "id"}）、title はその名前（レコードなら一覧の題）。ブックを置いた順、続けてブックの外のステージエントリ、続けてレコード、
 // 続けて、?session= の会話のセッションに結んだ参加者のワーカーブック（フックが聞く。参加者が呼んだことにはしない）。待っている物は、その参加者のワークルームを送り先に持つ物と、どの AI にもの物だけ。
 // brief は種類の aiBrief が答える、見分けに要る 1 行で、種類が答えなければ無い。ターンの始まりの AI のフックはこれを短い行にして貼る）と、
@@ -358,26 +230,16 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// 待つ物の付いた所: ステージエントリ（entry）か、レコード（record。view の records と同じく、kind はレコードの種類）のどちらか
-	type record struct {
-		Kind string `json:"kind"`
-		ID   string `json:"id"`
-	}
-	type item struct {
-		Entry      *stageEntry     `json:"entry,omitempty"`
-		Record     *record         `json:"record,omitempty"`
-		Title      string          `json:"title"`
-		Annotation json.RawMessage `json:"annotation"`
-		Brief      string          `json:"brief,omitempty"`
-	}
-	out := []item{}
-	add := func(entry stageEntry, title string) {
+	out := []aiwire.AwaitingItem{}
+	add := func(e stageEntry, title string) {
+		entry := aiwire.Entry{Kind: e.Kind, ID: e.ID}
 		for _, a := range pick(all[entry.ID], awaitAs) {
 			var id struct {
 				ID   string `json:"id"`
 				Page string `json:"page"`
 			}
 			_ = json.Unmarshal(a, &id)
-			out = append(out, item{Entry: &entry, Title: title, Annotation: a, Brief: briefs[entry.ID][id.Page][id.ID]})
+			out = append(out, aiwire.AwaitingItem{Entry: &entry, Title: title, Annotation: a, Brief: briefs[entry.ID][id.Page][id.ID]})
 		}
 		// ブックかブックの外のバインダそのものの物
 		n := bookNotes[entry.ID]
@@ -386,7 +248,7 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 				ID string `json:"id"`
 			}
 			_ = json.Unmarshal(a, &id)
-			out = append(out, item{Entry: &entry, Title: title, Annotation: a, Brief: n.Briefs[id.ID]})
+			out = append(out, aiwire.AwaitingItem{Entry: &entry, Title: title, Annotation: a, Brief: n.Briefs[id.ID]})
 		}
 	}
 	for _, b := range o.Hub.AIBooks() {
@@ -421,13 +283,13 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 		if len(waiting) == 0 {
 			continue
 		}
-		on, title := &record{Kind: k.Subject, ID: k.Record}, o.Hub.recordTitle(k)
+		on, title := &aiwire.Entry{Kind: k.Subject, ID: k.Record}, o.Hub.recordTitle(k)
 		for _, a := range waiting {
 			var id struct {
 				ID string `json:"id"`
 			}
 			_ = json.Unmarshal(a, &id)
-			out = append(out, item{Record: on, Title: title, Annotation: a, Brief: n.Briefs[id.ID]})
+			out = append(out, aiwire.AwaitingItem{Record: on, Title: title, Annotation: a, Brief: n.Briefs[id.ID]})
 		}
 	}
 	undone, err := o.Hub.TellUndone(workroom)
@@ -445,7 +307,7 @@ func (o Options) aiAwaiting(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, map[string]any{"awaiting": out, "undone": undone, "failed": failed, "removed": removed})
+	writeJSON(w, aiwire.Awaiting{Awaiting: out, Undone: undone, Failed: failed, Removed: removed})
 }
 
 // workroomOfSession は、会話のセッション session に結んだ、参加が確定した参加者の入っているワークルームの id（無ければ noWorkroom）
@@ -454,16 +316,7 @@ func (h *Hub) workroomOfSession(session string) string {
 	if id == "" {
 		return noWorkroom
 	}
-	records, err := h.records()
-	if err != nil {
-		return noWorkroom
-	}
-	for _, r := range records {
-		if r.ID == id && r.Workroom != "" {
-			return r.Workroom
-		}
-	}
-	return noWorkroom
+	return h.workroomOfParticipant(id)
 }
 
 // joinedOfSession は、会話のセッション session に結んだ、参加が確定した参加者の id（無いか、2 人以上なら空）。呼んだことにはしない（SessionParticipant と違い、送り先エッジも残さない）

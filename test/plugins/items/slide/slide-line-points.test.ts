@@ -1,32 +1,38 @@
-// 線の点・吹き出しの尾の先と項目の変換（items/slide/slide.ts）: 項目から出した点を項目に戻すと、同じ物に戻る
+// 線の点・吹き出しの尾の先と項目の変換（items/slide の各定義に書いた item-rules.ts のふるまい）: 項目から出した点を項目に戻すと、同じ物に戻る
 import { expect, test } from "bun:test"
-import { fractionIn, pointsOnPaper } from "../../../../web/src/plugins/items/slide/rect"
 import {
   ALONG_AXIS,
   AXIS_ENDS,
-  CALLOUT,
-  CALLOUT_TAIL,
-  FREE_LINE,
   handlePointsOf,
   KEEP_FRAME,
+  type LinePointRule,
   linePointsOf,
-  linePropsOf,
+  lineRuleOf,
   movedHandleProps,
   movedLineProps,
-  STRAIGHT_LINE,
-} from "../../../../web/src/plugins/items/slide/slide"
+  NOT_LINE,
+} from "../../../../web/src/plugins/items/slide/item-rules"
+import { fractionIn, pointsOnPaper } from "../../../../web/src/plugins/items/slide/rect"
+import { CALLOUT, CALLOUT_TAIL, FREE_LINE, STRAIGHT_LINE } from "../../../../web/src/plugins/items/slide/slide"
 import { CORE_CATALOG } from "../../../support"
+
+// 種類 item の、定義に書いた線の点の変換
+function lineOf(item: string): LinePointRule {
+  const rule = lineRuleOf(CORE_CATALOG, item)
+  if (rule === NOT_LINE) throw new Error(`${item} は線`)
+  return rule
+}
 
 // つまみの規則に渡す、選んだ形（枠は 100 × 100）
 const subject = (props: Record<string, unknown>) => ({ props, size: { w: 100, h: 100 }, catalog: CORE_CATALOG })
 
 test("直線: 項目が無ければ枠の左上から右下、あれば from・to。点から項目に戻せる", () => {
-  expect(linePointsOf(STRAIGHT_LINE.id, {})).toEqual([
+  expect(linePointsOf(CORE_CATALOG, STRAIGHT_LINE.id, {})).toEqual([
     { x: 0, y: 0 },
     { x: 1, y: 1 },
   ])
   const props = { from: { x: 0.1, y: 0.2 }, to: { x: 0.9, y: 0.4 } }
-  expect(linePropsOf(STRAIGHT_LINE.id, linePointsOf(STRAIGHT_LINE.id, props))).toEqual(props)
+  expect(lineOf(STRAIGHT_LINE.id).props(linePointsOf(CORE_CATALOG, STRAIGHT_LINE.id, props))).toEqual(props)
 })
 
 test("自由な線: 点の並びをそのまま出し、そのまま項目に戻せる。線でない種類は点が無い", () => {
@@ -35,8 +41,8 @@ test("自由な線: 点の並びをそのまま出し、そのまま項目に戻
     { x: 0.5, y: 1 },
     { x: 1, y: 0 },
   ]
-  expect(linePropsOf(FREE_LINE.id, linePointsOf(FREE_LINE.id, { points }))).toEqual({ points })
-  expect(linePointsOf("other:item", { points })).toEqual([])
+  expect(lineOf(FREE_LINE.id).props(linePointsOf(CORE_CATALOG, FREE_LINE.id, { points }))).toEqual({ points })
+  expect(linePointsOf(CORE_CATALOG, "other:item", { points })).toEqual([])
 })
 
 test("点を動かしたときの項目は、点と一緒に角度を外す", () => {
@@ -44,7 +50,7 @@ test("点を動かしたときの項目は、点と一緒に角度を外す", ()
     { x: 0, y: 0 },
     { x: 1, y: 1 },
   ]
-  expect(movedLineProps(STRAIGHT_LINE.id, points)).toEqual({
+  expect(movedLineProps(lineOf(STRAIGHT_LINE.id), points)).toEqual({
     from: points[0],
     to: points[1],
     rotation: null,

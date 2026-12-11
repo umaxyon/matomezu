@@ -1,6 +1,8 @@
-// 文字の装飾（base の text/rich.ts・edit.ts・text-colors.ts）
+// 文字の装飾（base の text/rich.ts・edit.ts・text-colors.ts・RichText.tsx）
 
 import { expect, test } from "bun:test"
+import { createElement } from "react"
+import { renderToStaticMarkup } from "react-dom/server"
 import { pagesOf } from "../../../web/src/core/book"
 import { restoreSettings, userSetting } from "../../../web/src/core/settings"
 import { TEXT_LOOK, wrap } from "../../../web/src/plugins/base"
@@ -14,6 +16,7 @@ import {
   textOf,
 } from "../../../web/src/plugins/base/text/edit"
 import { MARKER_BACKGROUND, MARKER_COLOR, markerColorOf, markerVars } from "../../../web/src/plugins/base/text/marker"
+import { RichText } from "../../../web/src/plugins/base/text/RichText"
 import {
   clampRich,
   headWidth,
@@ -22,6 +25,7 @@ import {
   parseRich,
   plainOf,
   plainText,
+  type RichLine,
   richEdits,
   richWidth,
   stringifyRich,
@@ -31,6 +35,8 @@ import {
 import {
   type TextColorValues as TextColors,
   textColorsOf,
+  textColorVarName,
+  textColorVars,
   withTextColor,
 } from "../../../web/src/plugins/base/text/text-colors"
 import { drawingPage } from "../../lineup"
@@ -67,6 +73,18 @@ test("対にならない記号はただの文字。色の中の色・改行を�
   expect(parseRich('{"a":1} }', "rich").map(plainOf)).toEqual(['{"a":1} }'])
   expect(parseRich("{warn:{info:a}b}", "rich").map(plainOf)).toEqual(["{info:ab}"])
   expect(parseRich("**a\nb**", "rich").map(plainOf)).toEqual(["**a", "b**"])
+})
+
+test("機能台帳に無い色の {名前:文字} は、記号を外して字だけを描き、色を付けない（ページに置く色の CSS 変数が無く、継いだ色になる）", () => {
+  const line = parseRich("a{nope:字}b", "rich")[0]
+  const unknown = "@matomezu/base:nope"
+  expect(line?.runs.map(r => r.text).join("")).toBe("a字b")
+  expect(renderToStaticMarkup(createElement(RichText, { line: line as RichLine }))).toBe(
+    `a<span style="color:var(${textColorVarName(unknown)}, inherit)">字</span>b`,
+  )
+  const vars = Object.keys(textColorVars(textColorsOf(CORE_CATALOG, drawingPage("p1"))))
+  expect(vars).not.toContain(textColorVarName(unknown))
+  expect(vars).toContain(textColorVarName(W))
 })
 
 test("装飾の無い本文は、今までの折り返しと同じ行。太字は太字の幅で測り、… も付く", () => {

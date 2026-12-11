@@ -3,6 +3,7 @@
 
 import { afterEach, describe, expect, test } from "bun:test"
 import { act, cleanup, render, screen } from "@testing-library/react"
+import type { PresentationId } from "../../web/src/core/catalog"
 import { definePageType } from "../../web/src/core/def/page-type"
 import { definePresentation } from "../../web/src/core/def/presentation"
 import { HOME_ID } from "../../web/src/core/folders"
@@ -33,7 +34,7 @@ const BACK = definePageType({
   actions: {},
   theme: "@matomezu/base:standard",
   themeTypes: ["@matomezu/base:diagram"],
-  presentation: LOOK.id,
+  presentation: LOOK.id as PresentationId,
   tokens: [],
 })
 const back = definePlugin({ id: "back", pageTypes: [BACK], presentations: [LOOK] })

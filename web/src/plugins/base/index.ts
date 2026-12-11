@@ -6,13 +6,15 @@ import {
   ANSWER_RECEIPT,
   ANSWER_SHEET,
   ANSWER_SHEET_ANSWER,
-  ANSWER_SHEET_FIXED,
+  ANSWER_SHEET_CONSULT_ANSWER,
+  ANSWER_SHEET_CONSULT_STOP,
   ANSWER_SHEET_OPEN,
   ANSWER_SHEET_SETTLE,
   ANSWER_SHEET_WITHDRAW,
   ANSWERING_BINDER,
-  FOLLOW_FIX_REQUEST,
-  FOLLOW_FIX_SEEN,
+  CONSULT_MARK,
+  FOLLOW_CONSULT_ASK,
+  FOLLOW_CONSULT_SEEN,
   INBOX_QUESTION,
   QUESTION_BY_AI,
   QUESTION_MAIL,
@@ -22,7 +24,7 @@ import {
 } from "./answer-sheet"
 import { BOOK_SETTINGS, PAGE_PAPER_COLOR, PAGE_THEME, PAGES_UPDATE, THEME_TYPES_CHECK } from "./book-look"
 import { BOOK_CREATE, BOOK_NEW, NEW_BOOK_DIALOG } from "./book-new"
-import { BOOK_UPDATE } from "./book-settings"
+import { BOOK_UPDATE, PRINT_SETTING_CHECK, TYPE_SETTING_LINES_CHECK } from "./book-settings"
 import {
   CLOSE_REQUEST,
   CLOSE_REQUEST_MAIL,
@@ -251,6 +253,7 @@ import {
   REFERENCE_OPEN,
   REFERENCE_REMOVE,
   REFERENCE_SOURCE,
+  TYPE_SETTINGS_DIALOG,
   VARIABLE_PAGES,
 } from "./pages"
 import {
@@ -294,6 +297,7 @@ import {
 import { FAMILY_TITLE_CHECK, PROP_NAMES_CHECK } from "./place"
 import {
   BACKGROUND_PRINT,
+  DRAWN_CHECK,
   MEASURES_STATES,
   PRINT,
   PRINT_KEYS,
@@ -430,16 +434,22 @@ export {
   aiDrawnPropsOfPage,
   aiOverlapsOfPage,
   aiTruncatedOfPage,
+  binderBackgroundShownToAi,
   itemAiColors,
   itemAiOverlaps,
   itemAiTruncated,
   NO_AI_COLORS,
   NO_AI_OVERLAPS,
   NO_AI_TRUNCATED,
+  NO_PAGE_BACKGROUND,
   NO_TRUNCATED_FIX,
   NOT_TRUNCATED,
+  type PageBackground,
   type PaintRoles,
   type PresentationPaint,
+  pageBackgroundShownToAi,
+  pageBackgroundTextsOf,
+  pageShownToAi,
   presentationAiColors,
   slideAiTruncated,
   type Truncated,
@@ -452,12 +462,20 @@ export {
   type AskedState,
   askedPages,
   askedStateOf,
+  type ConsultCopy,
+  type ConsultStage,
+  consultCopyOf,
+  consultStage,
   isAnswerReceipt,
   latestSheet,
   NO_ANSWER,
   NO_ANSWER_SHEET,
   NO_ASKED_PAGES,
+  NO_CONSULT,
+  NOT_CONSULT_ANNOTATION,
+  type SheetConsult,
   type SheetOrReceipt,
+  type SheetReply,
   sheetTakesAnswers,
 } from "./answer-sheet"
 export { type ArtProps, defineArt, type Picture, type PictureElement, type PicturePart } from "./art"
@@ -587,6 +605,8 @@ export {
   pageAddedTo,
   pageFieldsWay,
   pageTypeShapes,
+  TYPE_SETTINGS_DIALOG,
+  typeSettingsCommand,
   wholeTextFields,
   withFieldsOutlined,
 } from "./pages"
@@ -626,6 +646,7 @@ export {
   READS_ADMIN,
   READS_WORKROOM_KEYS,
   WORKER_BOOK_OWNER,
+  WORKROOM,
   type WorkerBookEdit,
   type WorkroomPage,
   type WorkroomRow,
@@ -941,7 +962,8 @@ export const BASE = defineBuiltin(
       ANSWER_SHEET_ANSWER,
       ANSWER_SHEET_SETTLE,
       ANSWER_SHEET_WITHDRAW,
-      ANSWER_SHEET_FIXED,
+      ANSWER_SHEET_CONSULT_ANSWER,
+      ANSWER_SHEET_CONSULT_STOP,
       CLOSE_REQUEST_OPEN,
       CLOSE_REQUEST_WITHDRAW,
       SCREEN_RECORD_ADD,
@@ -1013,6 +1035,7 @@ export const BASE = defineBuiltin(
       HOLDS_PAGE_TYPE,
       ANSWERING_BINDER,
       QUESTION_BY_AI,
+      CONSULT_MARK,
       AI_WRITTEN,
       RECIPIENT_PRESENT,
       PAGE_STAYS,
@@ -1032,8 +1055,8 @@ export const BASE = defineBuiltin(
       FOLLOW_WORK_CHANGED,
       FOLLOW_CLOSE_REQUEST_SETTLED,
       FOLLOW_MAILBOX_LIMIT,
-      FOLLOW_FIX_REQUEST,
-      FOLLOW_FIX_SEEN,
+      FOLLOW_CONSULT_ASK,
+      FOLLOW_CONSULT_SEEN,
     ],
     mails: [MAIL_LETTER, MAIL_PROPOSAL, QUESTION_MAIL, CLOSE_REQUEST_MAIL, WAIT_NUDGE_MAIL],
     subjects: [
@@ -1059,6 +1082,9 @@ export const BASE = defineBuiltin(
       WORK_SUBJECTS_CHECK,
       CLOSE_WORK_CHECK,
       PRINT_PREVIEW_SETTING_CHECK,
+      PRINT_SETTING_CHECK,
+      DRAWN_CHECK,
+      TYPE_SETTING_LINES_CHECK,
       OPTION_TITLES_CHECK,
       THEME_TEXT_COLORS_CHECK,
       THEME_MARKER_COLOR_CHECK,
@@ -1196,6 +1222,7 @@ export const BASE = defineBuiltin(
       OUTBOX_LETTER_WRITE_DIALOG,
       IMAGE_VIEW_DIALOG,
       PAGE_BOOK_SETTINGS_DIALOG,
+      TYPE_SETTINGS_DIALOG,
       NEW_BOOK_DIALOG,
       LIBRARY_NEW_BOOK_DIALOG,
       LIBRARY_NEW_FOLDER_DIALOG,
@@ -1395,7 +1422,8 @@ declare module "../../core/catalog" {
     "@matomezu/base:answer-sheet-answer": typeof ANSWER_SHEET_ANSWER
     "@matomezu/base:answer-sheet-settle": typeof ANSWER_SHEET_SETTLE
     "@matomezu/base:answer-sheet-withdraw": typeof ANSWER_SHEET_WITHDRAW
-    "@matomezu/base:answer-sheet-fixed": typeof ANSWER_SHEET_FIXED
+    "@matomezu/base:answer-sheet-consult-answer": typeof ANSWER_SHEET_CONSULT_ANSWER
+    "@matomezu/base:answer-sheet-consult-stop": typeof ANSWER_SHEET_CONSULT_STOP
     "@matomezu/base:close-request-open": typeof CLOSE_REQUEST_OPEN
     "@matomezu/base:close-request-withdraw": typeof CLOSE_REQUEST_WITHDRAW
     "@matomezu/base:screen-record-add": typeof SCREEN_RECORD_ADD
@@ -1430,6 +1458,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:worker-page-title": typeof WORKER_PAGE_TITLE
     "@matomezu/base:answering-binder": typeof ANSWERING_BINDER
     "@matomezu/base:question-by-ai": typeof QUESTION_BY_AI
+    "@matomezu/base:consult-mark": typeof CONSULT_MARK
     "@matomezu/base:ai-written": typeof AI_WRITTEN
     "@matomezu/base:recipient-present": typeof RECIPIENT_PRESENT
     "@matomezu/base:holds-nothing": typeof HOLDS_NOTHING
@@ -1705,6 +1734,7 @@ declare module "../../core/catalog" {
     "@matomezu/base:outbox-letter-write": typeof OUTBOX_LETTER_WRITE_DIALOG
     "@matomezu/base:image-view": typeof IMAGE_VIEW_DIALOG
     "@matomezu/base:settings-dialog": typeof PAGE_BOOK_SETTINGS_DIALOG
+    "@matomezu/base:type-settings-dialog": typeof TYPE_SETTINGS_DIALOG
     "@matomezu/base:settings": typeof SETTINGS_DIALOG
   }
 }

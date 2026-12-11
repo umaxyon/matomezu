@@ -483,7 +483,7 @@ const pageHolder = (ctx: ScreenCommandContext, named?: Named): string | undefine
     : undefined
 }
 
-// ページのタイプの一覧のメニューを、右クリックのメニューを開いた位置 pressed に開く（位置を受け取らなければ開かない。選んだタイプのページを作るダイアログは、メニューの行が開く）
+// ページのタイプの一覧のメニューを、右クリックのメニューを開いた位置 pressed に開く（位置を受け取らなければ開かない。選んだタイプのページ作成ダイアログは、メニューの行が開く）
 export const LIBRARY_PAGE_NEW = kit.defineScreenCommand({
   id: "library-page-new",
   readsSubjects: libraryShownReadsOf,

@@ -1,4 +1,4 @@
-// 設定のダイアログ: ページの設定（PageSettingsPane）とブックの設定（BookSettingsPane）を、上のタブで切り替える。開くときに選ぶタブは args.tab。
+// 基本設定のダイアログ: ページの設定（PageSettingsPane）とブックの設定（BookSettingsPane）を、上のタブで切り替える。開くときに選ぶタブは args.tab。
 // ページのタブは args.page があるとき、ブックのタブはステージがブックを開いているときに出す。タブが 1 つなら、タブの並びを出さない。
 // どのタブも変えたらすぐ書くので、見出しの行には閉じるボタンだけを置く
 
@@ -15,6 +15,7 @@ import { ScreenRegion } from "../stand/ScreenRegion"
 import { SideTabs } from "../utils/SideTabs"
 import type { PageBookSettingsArgs } from "./commands"
 import { PageSettingsPane } from "./PageSettingsPane"
+import { TYPE_SETTINGS_WIDTH } from "./TypeSettingsDialog"
 
 export function PageBookSettingsDialog({ args, onClose }: DialogProps<PageBookSettingsArgs>) {
   const t = useMessages(kit)
@@ -32,7 +33,8 @@ export function PageBookSettingsDialog({ args, onClose }: DialogProps<PageBookSe
     )
   return (
     <Dialog
-      title={t("Settings")}
+      title={t("Basic settings")}
+      width={TYPE_SETTINGS_WIDTH}
       onClose={onClose}
       actions={<ActionButton onClick={onClose}>{t("Close")}</ActionButton>}
     >

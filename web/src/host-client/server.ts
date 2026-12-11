@@ -18,8 +18,8 @@
 
 import type { z } from "zod"
 import { fail, matomezuError, problem } from "../core/errors"
-import { BROKEN, namesPageMetaRow, type PageRow, pageMetaRowOf } from "../core/folders"
-import { NOT_INSIDE, PURGED, type UnreadableNotice } from "../core/library-settle"
+import { namesPageMetaRow, type PageRow, pageMetaRowOf } from "../core/folders"
+import type { UnreadableNotice } from "../core/library-settle"
 import {
   type RecordAnnotations,
   recordAnnotationsList,
@@ -27,59 +27,36 @@ import {
   withRecordAnnotations,
 } from "../core/record-annotation"
 import { restoreCounters, restoreRecords, withCounters, withRecords } from "../core/records"
-import { type Unfinished, unfinishedOf } from "../core/unfinished"
+import type { Unfinished } from "../core/unfinished"
 import type { Warning } from "../core/warnings"
-import type {
-  BrowserCode,
-  BrowserListed,
-  HostPeers,
-  HostPlugins,
-  HostRequest,
-  HostStatus,
-  PendingMessage,
-  UpdateStatus,
-} from "../store/host-state"
-import type { Build, DoneBulk, ForeignChange, MatomezuInstance, ParticipantLive } from "../store/state"
+import type { HostPeers, HostPlugins, HostStatus, PendingMessage, UpdateStatus } from "../store/host-state"
+import type { MatomezuInstance } from "../store/instance"
+import type { Build, ForeignChange, ParticipantLive } from "../store/state"
+import { type Carried, carriedOf, type Unconfirmed } from "./carried"
 import type { HostClient, Loaded } from "./client"
+import { createHolding, type HoldAnswer } from "./hold"
 import { createLinkWatch } from "./link-watch"
-import { pluginFileReader, pluginFileUrl } from "./plugin-files"
-import { WIDE_SEARCH_ANSWER, wideSearchParams } from "./search"
+import { browserNet, type Events, type Net } from "./net"
 import { createSendQueue, RETRY_MS } from "./send-queue"
+import { serverRequests } from "./server-requests"
 import {
   AckSchema,
   AnnotationsSchema,
-  ASSET_PAGES_ANSWER,
-  ASSET_PUT,
   BookAnnotationsSchema,
-  BrowserCodeSchema,
-  BrowsersInUseSchema,
   ChangedSchema,
   DataSchema,
   HelloSchema,
-  HOLD_ANSWER,
   HostPeersSchema,
   HostStatusSchema,
-  IF_UNINSTALLED_ANSWER,
-  MESSAGE_ANSWER,
-  MOVED_IF_OFF_ANSWER,
-  NoticeSchema,
-  OkSchema,
-  PAGE_USERS_ANSWER,
   ParticipantCallSchema,
   ParticipantLiveFieldsSchema,
   ParticipantLiveSchema,
   ParticipantReadySchema,
   PENDING_MESSAGES,
   PluginsSchema,
-  PURGE_ANSWER,
   RecordAnnotationsSchema,
-  RUN_UPDATE_ANSWER,
-  SCREEN_PLUGINS_DISABLED,
   ShowSchema,
   TouchedSchema,
-  UNINSTALL_ANSWER,
-  UnconfirmedSchema,
-  UPDATE_LOG_ANSWER,
   UpdateStatusSchema,
 } from "./server-schemas"
 import {
@@ -95,151 +72,6 @@ import {
 // 常駐が答えなかった（常駐から開いていない）
 export class NoServer {}
 
-// 外とのやり取り（テストでは差し替える）
-export interface Net {
-  fetch(url: string, init?: RequestInit): Promise<Response>
-  events(url: string): Events
-  focused(): boolean // 窓がフォーカスされているか
-  onFocus(listener: () => void): () => void // 窓がフォーカスされたら呼ぶ。止める関数を返す
-  visible(): boolean // 窓が見えているか（裏のタブでないか）
-  onVisible(listener: () => void): () => void // 窓が見えるようになったら呼ぶ。止める関数を返す
-  importModule(url: string): Promise<{ default?: unknown }> // ES モジュールを読む
-  addStyle(url: string): void // CSS を読む
-  // 画面を読み直す。carry を渡すと、読み直したあとの窓の carried が 1 回だけそれを返す（そのタブの sessionStorage に置く）
-  reload(carry?: string): void
-  // 読み直す前の窓が reload に渡した物（無ければ undefined）。窓の中では何度読んでも同じ物を返す（常駐につながるまで読み直す間も運んだ物を失わない）
-  carried(): string | undefined
-  // 利用者が窓を離れる（ブラウザで読み直す・ほかのページへ移る）ときに carry を呼び、返した物を reload に渡した物と同じに運ぶ（undefined なら運ばない）。
-  // 呼ぶのは最後に渡した carry だけ
-  onLeave(carry: () => string | undefined): void
-  // 利用者が窓を離れる（閉じる・読み直す・ほかのページへ移る）前に ask を呼び、true ならブラウザの離れる確かめを出す。呼ぶのは最後に渡した ask だけ
-  onBeforeLeave(ask: () => boolean): void
-  later(run: () => void, ms: number): () => void // ms 後に run を呼ぶ。取り消す関数を返す
-  newKey(): string // アクションの一意の番号
-  now(): number // 壁時計の時刻（ミリ秒。スリープの間も進む）
-}
-export interface Events {
-  on(name: string, listener: (data: string) => void): void
-  onError(listener: () => void): void
-  close(): void
-}
-
-// ほかのホストについての頼みごとの、常駐の口（internal/server/server.go）
-const HOSTS_PATHS: Record<HostRequest["kind"], string> = {
-  pair: "api/hosts/pair",
-  "end-pairing": "api/hosts/pair/end",
-  check: "api/hosts/check",
-  discover: "api/hosts/discover",
-  "repick-port": "api/hosts/port",
-  "repick-screen-port": "api/screen/port",
-  "restart-wsl-proxy": "api/hosts/wsl-proxy",
-  firewall: "api/hosts/firewall",
-  "drop-held": "api/hosts/held/drop",
-}
-
-// 読み直しをまたいで運ぶ物（Carried）の、sessionStorage の鍵
-const CARRY_KEY = "matomezu:carried"
-
-// 中身を持つ物の名乗り（POST /api/hold）の答えがこれより長く来なければ、常駐のログに書く
-const HOLD_SLOW_MS = 5_000
-
-// この窓に、読み直す前の窓が運んだ物（まだ読んでいなければ null）
-let carriedHere: string | undefined | null = null
-// 窓を離れるときに運ぶ物を返す関数（最後に作ったホストクライアントの物。つながるまで作り直した、使わないホストクライアントの物は呼ばない）
-let leaveCarry: (() => string | undefined) | null = null
-let leaveAsk: (() => boolean) | null = null // 窓を離れる前に、離れる確かめを出すか
-
-// 運ぶ物 carry（Carried の JSON）を set で置く。置き場に入らなければ、まだ確かめられていなかったアクションバルクを外して数だけにし、
-// それでも入らなければ知らせだけを置く（それも入らなければ何も運ばない）
-export function keepCarried(carry: string, set: (value: string) => void): void {
-  const read = JSON.parse(carry) as Partial<Carried>
-  const dropped = (read.dropped ?? 0) + (read.unconfirmed?.bulks.length ?? 0)
-  const counted = dropped > 0 ? { dropped } : {}
-  const tries = [
-    carry,
-    JSON.stringify({ ...read, unconfirmed: undefined, ...counted }),
-    JSON.stringify({ notice: read.notice, ...counted }),
-  ]
-  for (const value of tries) {
-    try {
-      set(value)
-      return
-    } catch {}
-  }
-}
-
-const browserNet: Net = {
-  fetch: (url, init) => fetch(url, init),
-  events: url => {
-    const source = new EventSource(url)
-    return {
-      on: (name, listener) => source.addEventListener(name, e => listener((e as MessageEvent<string>).data)),
-      onError: listener => {
-        source.onerror = listener
-      },
-      close: () => source.close(),
-    }
-  },
-  focused: () => document.hasFocus(),
-  onFocus: listener => {
-    window.addEventListener("focus", listener)
-    return () => window.removeEventListener("focus", listener)
-  },
-  visible: () => document.visibilityState !== "hidden",
-  onVisible: listener => {
-    const changed = () => document.visibilityState !== "hidden" && listener()
-    document.addEventListener("visibilitychange", changed)
-    return () => document.removeEventListener("visibilitychange", changed)
-  },
-  importModule: url => import(new URL(url, document.baseURI).href),
-  addStyle: url => {
-    const link = document.createElement("link")
-    link.rel = "stylesheet"
-    link.href = url
-    document.head.append(link)
-  },
-  reload: carry => {
-    if (carry !== undefined) keepCarried(carry, v => sessionStorage.setItem(CARRY_KEY, v))
-    window.location.reload()
-  },
-  onLeave: carry => {
-    if (!leaveCarry) {
-      window.addEventListener("pagehide", () => {
-        const kept = leaveCarry?.()
-        if (kept !== undefined) keepCarried(kept, v => sessionStorage.setItem(CARRY_KEY, v))
-      })
-      // 戻る・進むで離れる前の窓がそのまま戻ったら、運ぶはずだった物は要らない
-      window.addEventListener("pageshow", e => {
-        if (e.persisted) sessionStorage.removeItem(CARRY_KEY)
-      })
-    }
-    leaveCarry = carry
-  },
-  onBeforeLeave: ask => {
-    if (!leaveAsk)
-      window.addEventListener("beforeunload", e => {
-        if (leaveAsk?.()) e.preventDefault()
-      })
-    leaveAsk = ask
-  },
-  carried: () => {
-    if (carriedHere === null) {
-      carriedHere = sessionStorage.getItem(CARRY_KEY) ?? undefined
-      sessionStorage.removeItem(CARRY_KEY)
-    }
-    return carriedHere
-  },
-  later: (run, ms) => {
-    const timer = setTimeout(run, ms)
-    return () => clearTimeout(timer)
-  },
-  newKey: () => crypto.randomUUID(),
-  now: () => Date.now(),
-}
-
-// 常駐につながる前に止めた窓（開き方の案内・起動エラーの画面）を読み直す。運ぶ物は無い
-export const reloadStoppedWindow = (): void => browserNet.reload()
-
 // 参加者の様子のうち、空でない項目だけの物（どの項目も空なら undefined。participant-live の知らせの participant などの、様子でない物は落とす）
 const liveOf = (v: z.output<typeof ParticipantLiveFieldsSchema>): ParticipantLive | undefined => {
   const kept = Object.fromEntries(
@@ -249,64 +81,6 @@ const liveOf = (v: z.output<typeof ParticipantLiveFieldsSchema>): ParticipantLiv
     }),
   )
   return Object.keys(kept).length > 0 ? (kept as ParticipantLive) : undefined
-}
-
-// 読み直しをまたいで運ぶ物: 読み直す前に知らされた、読めない物のフォルダへ移った・戻った物の知らせ（notice）と、書きかけ置き場の書きかけ（unfinished）と、
-// まだ確かめられていなかったアクションバルク（unconfirmed）と、置き場に入らずに運べなかったアクションバルクの数（dropped）
-interface Carried {
-  notice?: UnreadableNotice
-  unfinished: readonly Unfinished[]
-  unconfirmed?: Unconfirmed
-  dropped?: number
-}
-interface Unconfirmed {
-  dataVersion: number // バルクを書いた窓が開いたときの、常駐のデータの形
-  bulks: readonly { key: string; done: DoneBulk }[]
-}
-
-// 読み直す前の窓が運んだ物 carried（形に合わない所は無い）
-function carriedOf(carried: string | undefined): Carried {
-  if (carried === undefined) return { unfinished: [] }
-  let read: { notice?: unknown; unfinished?: unknown; unconfirmed?: unknown; dropped?: unknown }
-  try {
-    read = JSON.parse(carried)
-  } catch {
-    return { unfinished: [] }
-  }
-  const notice = NoticeSchema.safeParse(read?.notice)
-  const unconfirmed = UnconfirmedSchema.safeParse(read?.unconfirmed)
-  const dropped = typeof read?.dropped === "number" && read.dropped > 0 ? read.dropped : 0
-  return {
-    ...(notice.success
-      ? {
-          notice: {
-            ...notice.data,
-            moved: notice.data.moved.map(({ type, ...m }) => (type === undefined ? m : { ...m, type })),
-          },
-        }
-      : {}),
-    unfinished: unfinishedOf(read?.unfinished),
-    ...(unconfirmed.success && unconfirmed.data.bulks.length > 0
-      ? { unconfirmed: unconfirmed.data as unknown as Unconfirmed }
-      : {}),
-    ...(dropped ? { dropped } : {}),
-  }
-}
-
-// browserCodeRedeemer は、この窓が画面コードを打てるなら（HTTPS で開いた窓。ほかのマシンのブラウザ）、打って画面 cookie を受ける物（redeemBrowserCode）。打てなければ無し
-export const browserCodeRedeemer = (): { redeemCode?: (code: string) => Promise<boolean> } =>
-  location.protocol === "https:" ? { redeemCode: code => redeemBrowserCode(code) } : {}
-
-// redeemBrowserCode は、画面 cookie の無いブラウザが、画面コード code を打って画面 cookie を受ける（POST cookie/code）。受けたら true。
-// 違う・期限切れなら false（違った回数は常駐が数える）、つながらなければ投げる
-async function redeemBrowserCode(code: string, net: Net = browserNet): Promise<boolean> {
-  const res = await net.fetch("cookie/code", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ code }),
-  })
-  if (!res.ok) fail("E422", { request: "redeem", status: `${res.status}` })
-  return OkSchema.parse(await res.json()).ok
 }
 
 export function serverClient(net: Net = browserNet): HostClient {
@@ -453,6 +227,23 @@ export function serverClient(net: Net = browserNet): HostClient {
     } finally {
       reading.delete(during)
     }
+  }
+  // 名乗りの答え answer を確かめた世界に当てる（hold.ts の applied）。current は、答えを待つ間に窓が持つ物を変えなかったか
+  const applyHeld = (answer: HoldAnswer, current: boolean) => {
+    heldPages = new Set([...answer.pages.map(p => p.id), ...(heldWhileAsking ?? [])])
+    for (const p of answer.pages) {
+      if (replaces(confirmed.pages.get(p.id), p.page, p.version))
+        confirmed.pages.set(p.id, { row: p.page, version: p.version })
+      changed(p.id)
+    }
+    // 答えを待つ間に窓が持つ物を変えた（URL の場所を当てはめたなど）なら、中身はページメタに戻さず、次の名乗りの答えで戻す
+    // （戻すと、次の答えまで開いたステージが消える。戻さない間に常駐がページメタだけを知らせたページは、知らせで戻る）
+    for (const [id, have] of confirmed.pages) {
+      if (heldPages.has(id) || namesPageMetaRow(have.row)) continue
+      if (current) confirmed.pages.set(id, { row: pageMetaRowOf(have.row as PageRow), version: have.version })
+      else heldPages.add(id)
+    }
+    show()
   }
   // 読んだ世界を入れる。読んでいる間に届いた知らせの方が新しければ、そちらを残す
   const take = (data: z.infer<typeof DataSchema>, { ids: during, replays }: During) => {
@@ -846,13 +637,13 @@ export function serverClient(net: Net = browserNet): HostClient {
       show()
     })
   }
-  // データを変える頼み（アクションのほか）を送る。formStale の間は送らずに、届かなかったのと同じに返す
-  const sendWrite = (path: string, body: unknown) =>
+  // ブックのデータを変える頼み（アクションのほか）を送る。formStale の間は送らずに、届かなかったのと同じに返す
+  // （ペアのホストの頼み・更新はブックのデータの形に依らないので、送る。更新は形の違いを直す道でもある）
+  const sendWrite = (path: string, body: unknown) => sendWriteBody(path, "application/json", JSON.stringify(body))
+  const sendWriteBody = (path: string, type: string, body: BodyInit) =>
     formStale
       ? Promise.resolve(null)
-      : net
-          .fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-          .catch(() => null)
+      : net.fetch(path, { method: "POST", headers: { "Content-Type": type }, body }).catch(() => null)
   // 知らせのつながりを閉じ、見張りを止める
   const closeEvents = () => {
     watch.stop()
@@ -903,6 +694,16 @@ export function serverClient(net: Net = browserNet): HostClient {
     }
   }
 
+  // 確かめた世界を読まない頼み（server-requests.ts）
+  const requests = serverRequests(net, {
+    sendWrite,
+    sendWriteBody,
+    updated: status => {
+      updateStatus = status
+      instance?.setUpdateStatus(status)
+    },
+    reloadWindow: () => reloadWindow(),
+  })
   return {
     load: async (): Promise<Loaded> => {
       const { notice, unfinished, unconfirmed, dropped: notCarried = 0 } = carriedOf(net.carried())
@@ -939,151 +740,9 @@ export function serverClient(net: Net = browserNet): HostClient {
       tellWarnings()
     },
     closeEvents: () => closeEvents(),
-    disableScreenPlugins: async ids => {
-      const res = await sendWrite("api/screen-plugins/disable", { ids })
-      if (!res) return { state: "unreachable" }
-      if (!res.ok) fail("E405", { status: `${res.status}` })
-      const answer = SCREEN_PLUGINS_DISABLED.parse(await res.json())
-      if (!answer.ok) return { state: "refused", id: answer.id, reason: answer.reason }
-      reloadWindow()
-      return { state: "disabled" }
-    },
-    checkUpdate: async () => {
-      const res = await net
-        .fetch("api/update/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
-        .catch(() => null)
-      if (!res?.ok) fail("E410", { status: res ? `${res.status}` : "no answer" })
-      updateStatus = UpdateStatusSchema.parse(await res.json())
-      instance?.setUpdateStatus(updateStatus)
-    },
-    runUpdate: async () => {
-      const res = await net
-        .fetch("api/update/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
-        .catch(() => null)
-      if (!res?.ok) fail("E429", { status: res ? `${res.status}` : "no answer" })
-      return RUN_UPDATE_ANSWER.parse(await res.json()).ok
-    },
-    updateLog: async () => {
-      const res = await net.fetch("api/update/log").catch(() => null)
-      if (!res?.ok) fail("E430", { status: res ? `${res.status}` : "no answer" })
-      return UPDATE_LOG_ANSWER.parse(await res.json()).log
-    },
-    askHosts: async request => {
-      const { kind, ...body } = request
-      const res = await net
-        .fetch(HOSTS_PATHS[kind], {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        })
-        .catch(() => null)
-      if (!res?.ok) fail("E413", { request: kind, status: res ? `${res.status}` : "no answer" })
-    },
-    browserCode: async (): Promise<BrowserCode> => {
-      const res = await sendWrite("api/screen/code", {})
-      if (!res?.ok) fail("E422", { request: "code", status: res ? `${res.status}` : "no answer" })
-      return BrowserCodeSchema.parse(await res.json())
-    },
-    browsersInUse: async (): Promise<readonly BrowserListed[]> => {
-      const res = await net.fetch("api/screen/browsers").catch(() => null)
-      if (!res?.ok) fail("E422", { request: "list", status: res ? `${res.status}` : "no answer" })
-      return BrowsersInUseSchema.parse(await res.json()).browsers
-    },
-    revokeBrowser: async id => {
-      const res = await sendWrite("api/screen/browsers/revoke", { id })
-      if (!res?.ok) fail("E422", { request: "revoke", status: res ? `${res.status}` : "no answer" })
-      return OkSchema.parse(await res.json()).ok
-    },
-    answerMessage: async (id, answer) => {
-      const res = await net
-        .fetch(`api/message/${answer}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id }),
-        })
-        .catch(() => null)
-      if (!res?.ok) fail("E415", { id, answer, status: res ? `${res.status}` : "no answer" })
-      MESSAGE_ANSWER.parse(await res.json())
-    },
-    uninstallPlugin: async id => {
-      const res = await sendWrite("api/screen-plugins/uninstall", { id })
-      if (!res?.ok) fail("E427", { id, status: res ? `${res.status}` : "no answer" })
-      const answer = UNINSTALL_ANSWER.parse(await res.json())
-      return answer.ok ? { state: "uninstalled" } : { state: "refused", reason: answer.reason }
-    },
-    ifUninstalled: async id => {
-      const res = await sendWrite("api/screen-plugins/if-uninstalled", { id })
-      if (!res?.ok) fail("E428", { id, status: res ? `${res.status}` : "no answer" })
-      const answer = IF_UNINSTALLED_ANSWER.parse(await res.json())
-      return {
-        moved: answer.ok ? answer.moved.map(({ type, ...m }) => (type === undefined ? m : { ...m, type })) : BROKEN,
-        stops: answer.stops ?? [],
-        annotations: answer.annotations,
-      }
-    },
-    purgeUnreadable: async id => {
-      const res = await sendWrite("api/unreadable/purge", { id })
-      if (!res?.ok) fail("E407", { id, status: res ? `${res.status}` : "no answer" })
-      return PURGE_ANSWER.parse(await res.json()).ok ? PURGED : NOT_INSIDE
-    },
-    movedIfOff: async ids => {
-      const res = await net
-        .fetch("api/unreadable/if-off", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ids }),
-        })
-        .catch(() => null)
-      if (!res?.ok) fail("E408", { status: res ? `${res.status}` : "no answer" })
-      const answer = MOVED_IF_OFF_ANSWER.parse(await res.json())
-      return {
-        moved: answer.ok ? answer.moved.map(({ type, ...m }) => (type === undefined ? m : { ...m, type })) : BROKEN,
-        stops: answer.stops ?? [],
-      }
-    },
-    pageUsers: async ids => {
-      const res = await net
-        .fetch("api/page-users", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ids }),
-        })
-        .catch(() => null)
-      if (!res?.ok) fail("E419", { status: res ? `${res.status}` : "no answer" })
-      return PAGE_USERS_ANSWER.parse(await res.json())
-    },
-    assetPages: async asset => {
-      const res = await net
-        .fetch("api/asset-pages", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ asset }),
-        })
-        .catch(() => null)
-      if (!res?.ok) fail("E420", { status: res ? `${res.status}` : "no answer" })
-      return ASSET_PAGES_ANSWER.parse(await res.json()).pages
-    },
+    ...requests,
     visible: () => net.visible(),
     role: () => role,
-    putAsset: async bytes => {
-      const res = await net
-        .fetch("api/assets", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: bytes })
-        .catch(() => null)
-      if (!res?.ok) fail("E417", { status: res ? `${res.status}` : "no answer" })
-      return ASSET_PUT.parse(await res.json())
-    },
-    assetUrl: id => `api/assets/${encodeURIComponent(id)}`,
-    pluginFileUrl,
-    readPluginFile: pluginFileReader(pluginFileUrl, url => net.fetch(url)),
-    assetType: async id => {
-      const res = await net.fetch(`api/assets/${encodeURIComponent(id)}`, { method: "HEAD" }).catch(() => null)
-      return res?.ok ? (res.headers.get("Content-Type") ?? undefined) : undefined
-    },
-    search: async q => {
-      const res = await net.fetch(`api/search?${wideSearchParams(q)}`)
-      if (!res.ok) fail("E403", { status: `${res.status}` })
-      return WIDE_SEARCH_ANSWER.parse(await res.json())
-    },
     reportAIEditTicket: change => queue.reportAIEditTicket(change),
     reload: () => reloadWindow(),
     connect: next => {
@@ -1134,71 +793,18 @@ export function serverClient(net: Net = browserNet): HostClient {
           .catch(failed)
       }
       tell(net.focused())
-      // 中身を持つステージエントリを名乗る（1 つずつ送り、答えが来たら最新の組を送る）。heldAs は答えを受けた名乗り。
-      // 名乗れなかったら、名乗っている間のまま RETRY_MS 待ち、そのときのつながりで名乗り直す（切れていれば、次の hello で名乗る。stopRetry はその待ちを止める）
-      let heldAs: { client: string; entries: string } | null = null
-      let holding = false
-      let stopRetry = () => {}
-      const tellHeld = () => {
-        if (holding || !client) return
-        const entries = next.heldEntries()
-        const now = JSON.stringify(entries)
-        if (heldAs?.client === client && heldAs.entries === now) return
-        holding = true
-        heldWhileAsking = new Set()
-        const as = client
-        // 答えが HOLD_SLOW_MS 来なければ、常駐のログに書く（答えないまま残ると、つなぎ直しても名乗り直さず、開いた物の中身が出ない）
-        const stopWaiting = net.later(
-          () => logLine(`no answer in ${HOLD_SLOW_MS}ms to holding ${entries.length} entries as ${as}`),
-          HOLD_SLOW_MS,
-        )
-        const settled = () => {
-          stopWaiting()
-          holding = false
-          heldWhileAsking = null
-          tellHeld()
-        }
-        // 名乗れなかった訳を常駐のログに書いて、少し待って名乗り直す（待つ間につなぎ直したら、新しいつながりで名乗る）
-        const refused = (why: string) => {
-          stopWaiting()
-          heldWhileAsking = null
-          logLine(`could not hold ${entries.length} entries as ${as}: ${why}; asking again in ${RETRY_MS}ms`)
-          stopRetry = net.later(() => {
-            holding = false
-            if (watch.online()) tellHeld()
-          }, RETRY_MS)
-        }
-        void net
-          .fetch("api/hold", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ client: as, entries }),
-          })
-          .then(async res => {
-            if (!res.ok) return refused(`status ${res.status}`)
-            const answer = HOLD_ANSWER.parse(await res.json())
-            // 答えの前につなぎ直した: 新しいつながりで名乗り直す
-            if (as !== client) return settled()
-            heldPages = new Set([...answer.pages.map(p => p.id), ...(heldWhileAsking ?? [])])
-            for (const p of answer.pages) {
-              if (replaces(confirmed.pages.get(p.id), p.page, p.version))
-                confirmed.pages.set(p.id, { row: p.page, version: p.version })
-              changed(p.id)
-            }
-            // 答えを待つ間に窓が持つ物を変えた（URL の場所を当てはめたなど）なら、中身はページメタに戻さず、次の名乗りの答えで戻す
-            // （戻すと、次の答えまで開いたステージが消える。戻さない間に常駐がページメタだけを知らせたページは、知らせで戻る）
-            const current = JSON.stringify(next.heldEntries()) === now
-            for (const [id, have] of confirmed.pages) {
-              if (heldPages.has(id) || namesPageMetaRow(have.row)) continue
-              if (current) confirmed.pages.set(id, { row: pageMetaRowOf(have.row as PageRow), version: have.version })
-              else heldPages.add(id)
-            }
-            heldAs = { client: as, entries: now }
-            show()
-            settled()
-          })
-          .catch(e => refused(e instanceof Error ? e.message : String(e)))
-      }
+      // 中身を持つステージエントリを名乗る（hold.ts。つなぐたびに作る。答えは applyHeld で確かめた世界に当てる）
+      const holding = createHolding(net, {
+        client: () => client,
+        entries: () => next.heldEntries(),
+        online: () => watch.online(),
+        logLine,
+        asking: on => {
+          heldWhileAsking = on ? new Set() : null
+        },
+        applied: applyHeld,
+      })
+      const tellHeld = holding.tell
       tellHeld()
       retell = () => {
         told = ""
@@ -1217,7 +823,7 @@ export function serverClient(net: Net = browserNet): HostClient {
       const stopVisible = net.onVisible(() => next.checkSeen())
       return () => {
         stopView()
-        stopRetry()
+        holding.stop()
         stopFocus()
         stopVisible()
         instance = null

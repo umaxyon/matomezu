@@ -4,6 +4,7 @@
 // 行のいちばん下に、参加者の会話の今のコンテキストの量を、行幅の細い棒と数（120k。k は千）で出す（利用者の設定の物差しの 9 割以上で赤。量が分からなければ出さない）。
 // 選ぶのは、選んでいる物（PICKED）の 1 つ
 import { useMemo, useRef, useState } from "react"
+import type { PageTypeId } from "../../../plugin-api"
 import { NO_STATE } from "../../../plugin-api"
 import {
   Slot,
@@ -154,7 +155,7 @@ function BirdButton({ row }: { row: WorkroomRow }) {
 }
 
 // ワークルームのノートのページのタイプ（管理者のブックを開くボタンの絵に、そのタイプのアイコンを使う）
-const WORKROOM_NOTE_TYPE = "@matomezu/workroom-note:workroom-note"
+const WORKROOM_NOTE_TYPE = "@matomezu/workroom-note:workroom-note" satisfies PageTypeId
 
 // 管理者のブックを開くボタン（まだ無ければ出さない）
 function AdminBookMark() {

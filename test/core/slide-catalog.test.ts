@@ -105,7 +105,7 @@ test("置けるアイテムは items.allowed と slide.allowed の合わせ: ア
   const onlySlide = { ...drawing, items: { ...drawing.items, allowed: [] }, slide: { allowed: [box.id] } }
   const ids = tokenDefsOf(CORE_CATALOG, onlySlide).map(d => d.id)
   for (const t of box.tokens) expect(ids).toContain(t.id)
-  // ツールボックスに出すのは、ツールボックスに出す形だけ（スクラップボックスはスクラップトレイから置き、シェイプとアートと中に文字を書く形はシェイプパネルに並ぶ。
+  // ツールボックスに出すのは、ツールボックスに出す形だけ（スクラップボックスはスクラップトレイから置き、テキストレンジとシェイプと中に文字を書く形はシェイプパネルに並ぶ。
   // 中に文字を書く形のうち星形は、中身ごとは拡大しない）
   const scaled = slideType.slide!.scaled?.items ?? []
   expect(scaled.length).toBeGreaterThan(0)

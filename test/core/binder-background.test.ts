@@ -148,7 +148,11 @@ test("ステージが直しているページは、バインダ背景を直し�
   expect(editedPageId({ opened, edits: "binder-background" }, w.folders)).toBe("f1-bg")
 })
 
-test("バインダ背景のページには、アノテーションを付けられず、AI はページが対象のアクションで直せない", () => {
+const PLACE = "@matomezu/slide:slide-place"
+const ELLIPSE = { item: "@matomezu/slide:slide-ellipse", at: { x: 0, y: 0 }, w: 40, h: 40 }
+const asAi = () => ({ ...ctx(), actor: AI })
+
+test("バインダ背景のページには、アノテーションを付けられず、AI は slide で付くアクションでだけ直せる", () => {
   const w = world()
   const noted = performIn(
     w,
@@ -158,8 +162,31 @@ test("バインダ背景のページには、アノテーションを付けら�
     ctx(),
   )
   expect(noted.ok).toBe(false)
-  const place = { item: "@matomezu/slide:slide-ellipse", at: { x: 0, y: 0 }, w: 40, h: 40 }
-  const byAi = performIn(w, "@matomezu/slide:slide-place", place, { page: "f1-bg" }, { ...ctx(), actor: AI })
-  expect(byAi.ok).toBe(false)
-  expect(performIn(w, "@matomezu/slide:slide-place", place, { page: "s1" }, { ...ctx(), actor: AI }).ok).toBe(true)
+  const placed = performIn(w, PLACE, ELLIPSE, { page: "f1-bg" }, asAi())
+  expect(placed.ok).toBe(true)
+  const after = {
+    ...w,
+    ...withChanges(w, placed.ok ? (placed.changes ?? { pages: {}, folders: {} }) : { pages: {}, folders: {} }),
+  }
+  const [shape] = (after.pages["f1-bg"] as unknown as { slide: { id: string }[] }).slide
+  if (!shape) throw new Error("f1-bg")
+  const move = "@matomezu/slide:slide-move"
+  expect(performIn(after, move, { item: shape.id, at: { x: 20, y: 20 } }, { page: "f1-bg" }, asAi()).ok).toBe(true)
+  expect(performIn(after, "@matomezu/slide:slide-remove", { item: shape.id }, { page: "f1-bg" }, asAi()).ok).toBe(true)
+  // slide で付かないページが対象のアクション（ページの名前を変えるなど）は断る
+  expect(performIn(w, base("page-update"), { title: "背景" }, { page: "f1-bg" }, asAi()).ok).toBe(false)
+})
+
+test("ブックの外のバインダでも、バインダ背景のページにアノテーションを付けられず、AI は slide で付くアクションでだけ直せる", () => {
+  const w = worldOf(libraryWith([], [testBinder("n1", "束", SLIDE, slide("s1"))]))
+  const noted = performIn(
+    w,
+    base("note-add"),
+    { workroom: "r1", anchors: ["n1-bg"], text: "見て" },
+    { page: "n1-bg" },
+    ctx(),
+  )
+  expect(noted.ok).toBe(false)
+  expect(performIn(w, PLACE, ELLIPSE, { page: "n1-bg" }, asAi()).ok).toBe(true)
+  expect(performIn(w, base("page-update"), { title: "背景" }, { page: "n1-bg" }, asAi()).ok).toBe(false)
 })

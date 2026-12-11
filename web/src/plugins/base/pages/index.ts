@@ -36,6 +36,8 @@ export {
   REFERENCE_DELETE,
   REFERENCE_OPEN,
   REFERENCE_SOURCE,
+  TYPE_SETTINGS_DIALOG,
+  typeSettingsCommand,
 } from "./commands"
 export { type NewPageArgs, type NewPageResult, type NotWritten, PAGE_ADD, pageAddedTo } from "./page-add"
 export { PAGE_DUPLICATE } from "./page-duplicate"

@@ -2,6 +2,7 @@
 // 値は pluginValues に持つ（窓の範囲は id → 値、ステージは ステージの id → id → 値）。画面の場所に入れる宣言（address が none でない）の値は、置くときも場所から戻すときも
 // 宣言の形（schema）で読み、合わない値と宣言の無い id は無いものとして落とす。入れない宣言（none）は場所に出さず、場所から来ても読まず、戻る・進むでも残す
 
+import type { Address } from "../core/address"
 import type { PluginStateDef, PluginStateScope } from "../core/def/plugin-state"
 import { fail } from "../core/errors"
 import { isOwnedBy } from "../core/names"
@@ -50,7 +51,7 @@ export function readPlaced(
 }
 
 // 現在の値の組 now のうち、scope の宣言の、画面の場所に入れない物だけの組（場所を当てはめても残す）
-export function keptOutside(
+function keptOutside(
   defs: PluginStateDefs,
   scope: PluginStateScope,
   now: Readonly<Record<string, unknown>> | undefined,
@@ -168,4 +169,43 @@ export function pluginPlaceById(
   if (def.scope === "screen" && !win.screens.some(s => s.id === at)) return null
   if (def.scope === "stage" && stageIn(win, at as string) === undefined) return null
   return at
+}
+
+// 画面の場所 address を当てはめた窓 win での、プラグイン状態の値の組（今の組 values から決める。store の locate）。
+// 場所の値で、画面の場所に入れる宣言の値を丸ごと置き換える（形に合わない値・宣言の無い id・入れない宣言の id は落とし、入れない宣言の値は残す。空になったステージの組は持たない）
+export function locatedPluginValues(
+  placed: PluginStateDefs,
+  win: WindowState,
+  address: Address,
+  values: PluginValues,
+): PluginValues {
+  const stages: Record<string, Readonly<Record<string, unknown>>> = {}
+  for (const screen of win.screens) {
+    const places = address.screens.find(x => x.id === screen.id)?.stages?.places
+    screen.stages?.stages.forEach((st, i) => {
+      const next = {
+        ...keptOutside(placed, "stage", values.stages[st.id]),
+        ...readPlaced(placed, "stage", places ? places[i]?.states : placedOf(placed, "stage", values.stages[st.id])),
+      }
+      if (Object.keys(next).length > 0) stages[st.id] = next
+    })
+  }
+  // スクリーンごとの宣言の値も同じ（場所に無いスクリーンの値は、今のまま）
+  const screens: Record<string, Readonly<Record<string, unknown>>> = {}
+  for (const screen of win.screens) {
+    const place = address.screens.find(x => x.id === screen.id)
+    const next = {
+      ...keptOutside(placed, "screen", values.screens[screen.id]),
+      ...readPlaced(placed, "screen", place ? place.states : placedOf(placed, "screen", values.screens[screen.id])),
+    }
+    if (Object.keys(next).length > 0) screens[screen.id] = next
+  }
+  return {
+    window: {
+      ...keptOutside(placed, "window", values.window),
+      ...readPlaced(placed, "window", address.window),
+    },
+    stages,
+    screens,
+  }
 }

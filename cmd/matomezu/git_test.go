@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/umaxyon/matomezu/internal/aiwire"
 	"os/exec"
 	"strings"
 	"testing"
@@ -22,7 +23,7 @@ func TestGitBranchOnlyCountsCommitsNoOtherRefHas(t *testing.T) {
 		return strings.TrimSpace(string(out))
 	}
 	commit := func(msg string) { git("commit", "--allow-empty", "-q", "-m", msg) }
-	check := func(name string, want branchOnly, wantOK bool) {
+	check := func(name string, want aiwire.TurnBranch, wantOK bool) {
 		t.Helper()
 		got, ok := gitBranchOnly(dir)
 		if ok != wantOK || got != want {
@@ -35,16 +36,16 @@ func TestGitBranchOnlyCountsCommitsNoOtherRefHas(t *testing.T) {
 	git("init", "-q", "-b", "main")
 	commit("1")
 	head := func() string { return git("rev-parse", "HEAD") }
-	check("only branch", branchOnly{Branch: "main", Head: head(), Only: 1}, true)
+	check("only branch", aiwire.TurnBranch{Branch: "main", Head: head(), Only: 1}, true)
 	git("switch", "-q", "-c", "feat/x")
-	check("on main too", branchOnly{Branch: "feat/x", Head: head(), Only: 0}, true)
+	check("on main too", aiwire.TurnBranch{Branch: "feat/x", Head: head(), Only: 0}, true)
 	commit("2")
 	commit("3")
-	check("two only here", branchOnly{Branch: "feat/x", Head: head(), Only: 2}, true)
+	check("two only here", aiwire.TurnBranch{Branch: "feat/x", Head: head(), Only: 2}, true)
 	git("update-ref", "refs/remotes/origin/feat/x", "HEAD~1")
-	check("one pushed", branchOnly{Branch: "feat/x", Head: head(), Only: 1}, true)
+	check("one pushed", aiwire.TurnBranch{Branch: "feat/x", Head: head(), Only: 1}, true)
 	git("branch", "integration", "HEAD")
-	check("merged into another branch", branchOnly{Branch: "feat/x", Head: head(), Only: 0}, true)
+	check("merged into another branch", aiwire.TurnBranch{Branch: "feat/x", Head: head(), Only: 0}, true)
 	git("switch", "-q", "--detach", "HEAD")
 	if _, ok := gitBranchOnly(dir); ok {
 		t.Fatal("detached: answered")

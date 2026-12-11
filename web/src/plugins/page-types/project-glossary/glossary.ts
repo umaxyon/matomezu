@@ -3,13 +3,14 @@
 // ページは隠しページで生まれ（Off）、glossary-switch（プロジェクトの設定の行）で見せる（On）・隠す（Off。隠れた用語集はいつも空で、Off の前に glossary-clear で消す）。ページを足す一覧には出さず、消す・動かすは base の認可ステップ page-stays が止める（stays）。
 // 行と使わない言葉を書くのは利用者だけ（actions.ts の userOnly のアクション）で、base のフィールドのアクションは何も受けない
 import { z } from "zod"
+import type { BackyardId, SubjectId } from "../../../plugin-api"
 import { type ItemPage, type Library, NO_BOOK, pagesOf } from "../../../plugin-api"
 import { backyardBookIn, DOCUMENT_THEME_TYPE, PAPER_IDS, pageFieldsWay } from "../../base"
 import { kit } from "./kit"
 
 // 用語集を置くバックヤード（taskboard のプロジェクト情報）と、その workKey のレコードの種類（プロジェクト）。id で名指す
-export const PROJECT_INFO_BACKYARD = "@matomezu/taskboard:project-info"
-export const PROJECT_SUBJECT = "@matomezu/taskboard:project"
+export const PROJECT_INFO_BACKYARD = "@matomezu/taskboard:project-info" satisfies BackyardId
+export const PROJECT_SUBJECT = "@matomezu/taskboard:project" satisfies SubjectId
 
 // 分類の無い行の分類
 export const NO_CATEGORY = ""
@@ -31,7 +32,7 @@ const BannedSchema = z.strictObject({
 export type Term = z.output<typeof TermSchema>
 export type Banned = z.output<typeof BannedSchema>
 
-export const GLOSSARY_PRESENTATION = kit.definePresentation({ id: "project-glossary", paper: false })
+export const GLOSSARY_PRESENTATION = kit.definePresentation({ id: "project-glossary", paper: false, drawn: false })
 
 // base のページのフィールドの受け方: 作るときも直すときも何も受けない（行は用語集のアクションだけが書く）
 const NOTHING = pageFieldsWay({ args: z.strictObject({}), write: () => ({ fields: {} }) })

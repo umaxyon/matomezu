@@ -1,9 +1,9 @@
-// バインダの設定のダイアログ（スライドのバインダなど）: 名前と、中のページ全部の紙と向き。題はバインダのページのタイプの名前から作る（「スライドの設定」）。
+// バインダの設定のダイアログ（スライドのバインダなど。題は「バインダの設定」）: 名前と、中のページ全部の紙と向きを、基本設定のダイアログと同じ名前の列のある行に並べる。
 // 変えたらすぐ、変えた項目だけをアクション binder-update に渡す（紙と向きは中のページ全部に 1 回で付く。名前は Enter か焦点が外れたとき）。見出しの行には閉じるボタンだけを置く。
 // 名前が空か断られたら、打った文字を残して理由を下に出す。紙と向きは、書けない物を書かずに確かめて押せなくし、それでも断られたらトーストで知らせる。
 // 空のバインダ（ページ 0 枚）は、紙をそろえる相手が無いので、紙と向きを押せない（タイプの既定を出す）。
 // ブックの外のバインダ（そのバインダを開いたステージ）では、名前は書庫のアクション entry-rename で、紙と向きは binder-update で変え、削除は出さない（消すのは書庫で）。
-// 下の赤い削除のボタンは、上に重ねたモーダルで確かめてから binder-remove を行う（中のページごと消える）。認可ステップが止めていれば押せない
+// 線で分けた下の赤い「バインダを削除」のボタン（ブックの中のバインダだけ。線もそのときだけ引く）は、上に重ねたモーダルで確かめてから binder-remove を行う（中のページごと消える）。認可ステップが止めていれば押せない
 
 import { useState } from "react"
 import { findBinder, NO_BINDER, pagesIn } from "../../../core/book"
@@ -17,7 +17,7 @@ import { useAllowedOn, useBook, useOutsideBinder, usePerform, useTryPerform } fr
 import { CommitTextField } from "../dialog-host/CommitTextField"
 import { Confirm } from "../dialog-host/Confirm"
 import { Dialog } from "../dialog-host/Dialog"
-import { ActionButton, Fields, rowClass } from "../dialog-host/FormParts"
+import { ActionButton, Fields, rowClass, ruleClass } from "../dialog-host/FormParts"
 import { useRefusalText, useToastRefused } from "../dialog-host/refusal-hooks"
 import { kit } from "../kit"
 import { ENTRY_RENAME } from "../library/entry-move"
@@ -26,6 +26,7 @@ import { BINDER_REMOVE, BINDER_UPDATE } from "./binders"
 import type { BinderSettingsArgs } from "./commands"
 import { type BinderSettingsPatch, binderSettingsSteps, NO_LINEUP, openedLineup } from "./opened-lineup"
 import { PaperFields } from "./PaperFields"
+import { TYPE_SETTINGS_WIDTH } from "./TypeSettingsDialog"
 
 export function BinderSettingsDialog({ args, onClose }: DialogProps<BinderSettingsArgs>) {
   const t = useMessages(kit)
@@ -69,7 +70,8 @@ export function BinderSettingsDialog({ args, onClose }: DialogProps<BinderSettin
   }
   return (
     <Dialog
-      title={t("{type} settings", { type: t(type.title) })}
+      title={t("Binder settings")}
+      width={TYPE_SETTINGS_WIDTH}
       onClose={onClose}
       actions={<ActionButton onClick={onClose}>{t("Close")}</ActionButton>}
     >
@@ -79,9 +81,11 @@ export function BinderSettingsDialog({ args, onClose }: DialogProps<BinderSettin
           value={binder.title}
           disabled={!renamable}
           required
+          line
           onCommit={title => write({ title })}
         />
         <PaperFields
+          line
           papers={papers}
           orientations={ORIENTATIONS}
           paper={first?.paper ?? type.paper.default}
@@ -93,11 +97,14 @@ export function BinderSettingsDialog({ args, onClose }: DialogProps<BinderSettin
           onOrientation={orientation => toastRefused(write({ orientation }))}
         />
         {book !== NO_BOOK && (
-          <div className={rowClass}>
-            <ActionButton danger disabled={!removable} onClick={() => setConfirming(true)}>
-              {t("Delete")}
-            </ActionButton>
-          </div>
+          <>
+            <div className={ruleClass} />
+            <div className={rowClass}>
+              <ActionButton danger disabled={!removable} onClick={() => setConfirming(true)}>
+                {t("Delete binder")}
+              </ActionButton>
+            </div>
+          </>
         )}
         {confirming && (
           <Confirm

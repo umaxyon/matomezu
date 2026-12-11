@@ -3,7 +3,7 @@
 import type { ArgsOf } from "../../../core/perform"
 import { openedEntry } from "../../../core/stage"
 import { stageIn } from "../../../core/window"
-import type { MatomezuInstance } from "../../../store/state"
+import type { MatomezuInstance } from "../../../store/instance"
 import { whenPerformed } from "../utils/performed"
 import { PAGE_ADD } from "./page-add"
 

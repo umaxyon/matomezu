@@ -243,6 +243,32 @@ func TestUnpairingTellsTheOtherHost(t *testing.T) {
 	}
 }
 
+// ペアリングを解くと、そのホストとの間の返事を待つ 1 通の覚えを忘れる
+func TestUnpairingForgetsTheReplyWaitsWithThatHost(t *testing.T) {
+	t.Parallel()
+	a, b, _, _ := pair(t)
+	waitFor(t, "both connected", func() bool {
+		pa, pb := a.HostPeers().Paired, b.HostPeers().Paired
+		return len(pa) == 1 && pa[0].State == PeerConnected && len(pb) == 1 && pb[0].State == PeerConnected
+	})
+	b.mu.Lock()
+	b.keepReplyHeld("q1", replyWait{peer: a.selfHostID()})
+	b.mu.Unlock()
+	kept := func() bool {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		_, ok := b.replies.get("q1")
+		return ok
+	}
+	// ペアリングしている間は、ペアリングしたホストの様子に合わせ直しても残る
+	b.followPeers(b.entrance.Load())
+	if !kept() {
+		t.Fatal("the reply wait with a paired host was forgotten")
+	}
+	userDoes(t, b, "@matomezu/network:paired-host-remove", b.pairedHostRecords()[0].ID)
+	waitFor(t, "B forgets the reply wait", func() bool { return !kept() })
+}
+
 // 片方にだけ載っているとき: 相手が「ペアリングしていない」と答えたら、自分の側も消す
 func TestAHostThatAnswersNotPairedIsRemoved(t *testing.T) {
 	t.Parallel()

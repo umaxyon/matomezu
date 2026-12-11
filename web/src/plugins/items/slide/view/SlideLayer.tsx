@@ -5,7 +5,7 @@
 // 置こうとしている間は、紙の上でドラッグした四角（直線は線、自由な線はなぞった跡）に置く。押しただけなら、そのアイテムの置くときの大きさで押した所に置く。文字枠を置いたら、そのまま文字を打てる。
 // 大きさが項目で決まる形（スクラップトレイから置くスクラップ）は、なぞらずに、押した所にその項目のまま置く。
 // アイテムを押すと選び、ドラッグで動かす。何も無い所からのドラッグ枠と、Ctrl（Mac は Command）を押しながらの押しで複数を選び、選んだ物は全体を囲む点線の枠で一緒に動かす（大きさ・回すつまみは 1 つを選んだときだけ）。右クリックでメニュー（@matomezu/slide:item-context）を開く。選んだアイテムは 8 つのつまみで大きさを変え（角は枠と文字を一緒に、辺は幅か高さだけ）、
-// 右上の角の斜め外のつまみで回す（Shift で 15 度ずつ。回せる形だけ）。比を保つ形（base の stretch が ratio。スクラップ）は角のつまみだけで、比を保って大きさを変える。拡大率を持つ形（シェイプ・アート）は、角のつまみで中身ごと拡大し、辺のつまみで枠を変える。文字枠はダブルクリックで文字を書き換える（外を押すと決め、Escape でやめる）。編集のダイアログを持つアイテムは、ダブルクリックでそのダイアログを開く（slide-edit）。
+// 右上の角の斜め外のつまみで回す（Shift で 15 度ずつ。回せる形だけ）。比を保つ形（base の stretch が ratio。スクラップ）は角のつまみだけで、比を保って大きさを変える。拡大率を持つ形（テキストレンジ・シェイプ）は、角のつまみで中身ごと拡大し、辺のつまみで枠を変える。文字枠はダブルクリックで文字を書き換える（外を押すと決め、Escape でやめる）。編集のダイアログを持つアイテムは、ダブルクリックでそのダイアログを開く（slide-edit）。
 // ドラッグの途中の様子はビューに持ち、離したときに 1 回だけコマンドを呼ぶ（元に戻すのも 1 回）
 import { type PointerEvent, useEffect, useRef, useState } from "react"
 import {
@@ -61,6 +61,18 @@ import {
   SLIDE_SET,
 } from "../commands"
 import {
+  KEEP_FRAME,
+  lineRuleOf,
+  movedHandleProps,
+  NOT_LINE,
+  NOT_PLACED_ALONG,
+  NOT_TEXT_ITEM,
+  placedAlong,
+  squarable,
+  textItemRuleOf,
+  writesText,
+} from "../item-rules"
+import {
   CLICK,
   type Drag,
   dragOnPress,
@@ -86,25 +98,10 @@ import {
   squaredEnd,
 } from "../rect"
 import { ADDED_EDIT, SLIDE_CONTEXT, SLIDE_ITEM_CONTEXT, SLIDE_KEY_SCOPE, TEXT_EDIT } from "../scope"
-import {
-  FREE_LINE,
-  KEEP_FRAME,
-  movedHandleProps,
-  NOT_PLACED_ALONG,
-  placedAlong,
-  STRAIGHT_LINE,
-  squarable,
-  TEXT_FRAME,
-  writesText,
-} from "../slide"
 import { useSlideItemView } from "./item-view"
 import { GRIPS, GroupSelection, type SelectedItem, Selection } from "./Selection"
 import { SlideItem } from "./SlideItem"
 import styles from "./SlideLayer.module.css"
-
-const TEXT = TEXT_FRAME.id
-const FREE = FREE_LINE.id
-const LINE = STRAIGHT_LINE.id
 
 export function SlideLayer() {
   const stage = useStage()
@@ -195,11 +192,11 @@ function SlidePageView({
 
   // 置いたばかりの字を書くアイテム（文字枠・吹き出し）が選ばれたら、そのまま文字を書く
   useEffect(() => {
-    if (typeNext.current && selected && writesText(selected.item)) {
+    if (typeNext.current && selected && writesText(catalog, selected.item)) {
       typeNext.current = false
       setEditing(ADDED_EDIT)
     }
-  }, [selected, setEditing])
+  }, [selected, setEditing, catalog])
 
   // ポインタの位置を、レイヤー（表示領域）の左上からの点に（測れなければ null）
   const localAt = (e: { clientX: number; clientY: number }): Point | null => {
@@ -309,8 +306,9 @@ function SlidePageView({
     } else {
       // なぞる点は、自由な線ならすべて、それ以外は始めと今の 2 つ
       // 楕円・長方形は、Ctrl か Command を押していれば正円・正方形になるよう、縦横の長い方に揃える
-      const end = squarable(d.item) && (e.ctrlKey || e.metaKey) ? squaredEnd(d.start, at) : at
-      setDrawn(now => (d.item === FREE ? [...(now ?? [d.start]), at] : [d.start, end]))
+      const end = squarable(catalog, d.item) && (e.ctrlKey || e.metaKey) ? squaredEnd(d.start, at) : at
+      const line = lineRuleOf(catalog, d.item)
+      setDrawn(now => (line !== NOT_LINE && line.drawn === "free" ? [...(now ?? [d.start]), at] : [d.start, end]))
     }
   }
   // 離したときに置く間（スクラップルックから掴んで運んでいる間など）は、離した所に置く（紙と同じく、ポインタから PLACE_OFFSET だけ左上を左上にする。置けたかを見て終えるのは運ぶ側）
@@ -363,7 +361,7 @@ function SlidePageView({
     const scale = initialScaleOf(catalog, page.type, item) ?? 1
     const placed = drawnPlacement(catalog, item, points, stage.zoom, scale, placingProps)
     if (!placed) return
-    if (writesText(item)) typeNext.current = true
+    if (writesText(catalog, item)) typeNext.current = true
     put.run({ item, ...placed })
   }
   // アイテムを右クリックしたら、そのアイテムを選んで（選んだ物の 1 つなら選びはそのまま）メニューを開く。操作を受けている間の空き所なら、slide の空き所のメニューを開く
@@ -385,7 +383,7 @@ function SlidePageView({
       .elementsFromPoint(e.clientX, e.clientY)
       .find((n): n is HTMLElement => n instanceof HTMLElement && n.dataset.item !== undefined)
     const shape = el && shapes.find(s => s.id === el.dataset.item)
-    if (shape && writesText(shape.item) && set.enabled) {
+    if (shape && writesText(catalog, shape.item) && set.enabled) {
       select([shape.id])
       setEditing(TEXT_EDIT)
     } else if (shape) {
@@ -487,12 +485,14 @@ function SlidePageView({
 function Ghost({ ghost, zoom }: { ghost: { item: ItemId; points: readonly Point[] }; zoom: number }) {
   const { item, points } = ghost
   const { View, tokens } = useSlideItemView(item)
+  const catalog = useCoreCatalog()
   const a = points[0]
   const b = points.at(-1)
   if (!a || !b || points.length < 2) return null
   const stroke = { stroke: "var(--skin-accent)", strokeWidth: 2 / zoom, fill: "none", strokeDasharray: `${6 / zoom}` }
-  if (item === FREE || item === LINE) {
-    const at = item === FREE ? points : [a, b]
+  const line = lineRuleOf(catalog, item)
+  if (line !== NOT_LINE) {
+    const at = line.drawn === "free" ? points : [a, b]
     return (
       <svg className={styles.ghost} aria-hidden="true" data-ghost>
         <polyline points={at.map(p => `${p.x},${p.y}`).join(" ")} {...stroke} />
@@ -500,7 +500,7 @@ function Ghost({ ghost, zoom }: { ghost: { item: ItemId; points: readonly Point[
     )
   }
   // 根元から先へ引いて置くアイテム（矢印）は、置いたときと同じく引いた向きに回して描く
-  const along = placedAlong(item, a, b, true, 0)
+  const along = placedAlong(catalog, item, a, b, true, 0)
   if (along !== NOT_PLACED_ALONG && View) {
     const { rect } = along
     return (
@@ -523,13 +523,16 @@ function Ghost({ ghost, zoom }: { ghost: { item: ItemId; points: readonly Point[
   }
   const x = Math.min(a.x, b.x)
   const y = Math.min(a.y, b.y)
-  if (item !== TEXT && View) {
+  // 箱の無い文字枠は、空の字では何も描かないので点線の四角
+  const text = textItemRuleOf(catalog, item)
+  const unseen = text !== NOT_TEXT_ITEM && text.look({ text: "" }).box === undefined
+  if (!unseen && View) {
     // その種類のビュー（項目は既定のまま。字を書くアイテムは空の字）。線の色はプラグインのテーマキーなので、その範囲 tokens の中に描く
     return (
       <div style={{ position: "absolute", left: x, top: y, pointerEvents: "none", ...tokens }} data-ghost>
         <View
           id=""
-          props={writesText(item) ? { text: "" } : {}}
+          props={writesText(catalog, item) ? { text: "" } : {}}
           content={{}}
           zoom={zoom}
           hasChildren={false}

@@ -1,16 +1,17 @@
-// クエスチョンの直しの頼み: 答えている途中で、鳥の道具で問いの選択肢に問うた AI 宛ての伝言かマークを付けると、帯が出て答えられなくなる（押せる・押せないの細かい所は question-view.test.tsx）。
-// 問うた AI が頼みを読むと帯の文が「読みました」に変わり（まだ答えられない）、問いを直して直し終わったと告げるか、利用者が［頼むのをやめる］を押すと、答えられる形に戻る。選んでいた選択肢が直しで無くなれば、選び直すよう出す
+// クエスチョンの相談: 答えている途中で、鳥の道具で問いの選択肢に問うた AI 宛ての伝言かマークを付けると、帯が出て答えられなくなる（押せる・押せないの細かい所は question-view.test.tsx）。
+// 問うた AI が相談を読むと帯の文が「読みました」に変わり（まだ答えられない）、問いを直して答えると答えが問いの上に並ぶ。続きはコンソールでと添えれば帯が残り、［答えに戻る］か［頼むのをやめる］を押すと、答えられる形に戻る。選んでいた選択肢が直しで無くなれば、選び直すよう出す
 import { expect, joinedAiAuth, test } from "./fixtures"
 import { aiPerform, fullIds, pageVersion } from "./helpers/ai"
 import { noteText, pointOut, tellStand, writeNote } from "./helpers/note"
 import { switchTool } from "./helpers/tool-picker"
 import { openFirstBook, stagesUrl } from "./helpers/url"
 
-const BANNER = "🐦 AI に直しを頼んでいます。直し終わるまで答えられません"
-const SEEN = "🐦 AI が読みました。直し終わるまで答えられません"
+const BANNER = "🐦 AI に相談しています。AI が答えるまで答えられません"
+const SEEN = "🐦 AI が読みました。AI が答えるまで答えられません"
+const TALKING = "🐦 AI とコンソールで話しています。終わるまで答えられません"
 const CHOICES = { pick: "one", options: [{ label: "左" }, { label: "右" }] }
 
-test("選択肢に伝言を付けると答えられなくなり、AI が読むと帯の文が変わり、直して告げると戻って、無くなった選択肢を選び直すよう出す。マークでも頼め、［頼むのをやめる］で戻る", async ({
+test("選択肢に伝言を付けると答えられなくなり、AI が読むと帯の文が変わり、直して答えると答えが並び、コンソールでと添えれば［答えに戻る］で戻って、無くなった選択肢を選び直すよう出す。マークでも頼め、［頼むのをやめる］で戻る", async ({
   page,
 }) => {
   await openFirstBook(page)
@@ -54,7 +55,7 @@ test("選択肢に伝言を付けると答えられなくなり、AI が読む�
   await expect(page.getByText(SEEN)).toBeVisible()
   await expect(page.getByRole("button", { name: /左/ })).toBeDisabled()
 
-  // 直しと、直し終わったと告げるのを、AI の入口で 1 回のバルクに
+  // 直しと、相談への答え（続きはコンソールで）を、AI の入口で 1 回のバルクに
   const fixing = await page.request.post("/api/ai/perform", {
     headers: await joinedAiAuth(),
     data: {
@@ -69,7 +70,11 @@ test("選択肢に伝言を付けると答えられなくなり、AI が読む�
           },
           on: { page: pages[0] },
         },
-        { action: "@matomezu/base:answer-sheet-fixed", args: {}, on: { record: sheet } },
+        {
+          action: "@matomezu/base:answer-sheet-consult-answer",
+          args: { answers: [{ note: notes[0]!.id, text: "奥にしました", continueIn: "aiUi" }] },
+          on: { record: sheet },
+        },
       ],
       versions: { [pages[0]!]: await pageVersion(page, pages[0]!) },
     },
@@ -77,6 +82,12 @@ test("選択肢に伝言を付けると答えられなくなり、AI が読む�
   const fixed = await fixing.json()
   expect(fixed, JSON.stringify(fixed)).toMatchObject({ ok: true })
   await expect(page.getByText(SEEN)).toHaveCount(0)
+  await expect(page.getByText(TALKING)).toBeVisible()
+  await expect(page.getByText("奥にしました")).toBeVisible()
+  await expect(page.getByText("💬 続きはコンソールで話しましょう")).toBeVisible()
+  await expect(page.getByRole("button", { name: /奥/ })).toBeDisabled()
+  await page.getByRole("button", { name: "答えに戻る" }).click()
+  await expect(page.getByText(TALKING)).toHaveCount(0)
   await expect(page.getByText("⚠ 選んでいた選択肢が無くなりました。選び直してください")).toBeVisible()
   await page.getByRole("button", { name: /奥/ }).click()
   await expect(page.getByRole("button", { name: /奥/ })).toHaveAttribute("aria-pressed", "true")
@@ -89,9 +100,7 @@ test("選択肢に伝言を付けると答えられなくなり、AI が読む�
   await expect(page.getByRole("button", { name: /左/ })).toBeEnabled()
 })
 
-test("問いの文の字を鳥の道具で選ぶと伝言を付けられ、原文のその字の所に付いて、直しを頼んだことになる", async ({
-  page,
-}) => {
+test("問いの文の字を鳥の道具で選ぶと伝言を付けられ、原文のその字の所に付いて、相談したことになる", async ({ page }) => {
   await openFirstBook(page)
   const asked = await aiPerform(page, {
     action: "@matomezu/question:question-ask",

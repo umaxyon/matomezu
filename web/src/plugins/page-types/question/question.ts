@@ -2,6 +2,7 @@
 // 名前が問いの見出し、フィールドが質問文（マークダウン）と選択肢とスニペットと説明のページ（fields.ts）。図は、同じワーカーブックのバインダの外のページを、スクラップボックス 1 つで映す（位置はビューが決まった並びで決めるので、x・y は使わない）。
 // 答えの形（base の answer。アンサーシートに貯まる）は、選んだ選択肢の id と書いた文。AI には選択肢の文を添えて送る
 import { z } from "zod"
+import type { ItemId } from "../../../plugin-api"
 import { type ItemPage, idInText } from "../../../plugin-api"
 import {
   ASSET_ID,
@@ -31,13 +32,13 @@ import {
 import { kit } from "./kit"
 import { questionMarkdown, questionOffsets } from "./question-text"
 
-export const SCRAP_BOX = "@matomezu/scrap:shape-scrap-box"
+export const SCRAP_BOX = "@matomezu/scrap:shape-scrap-box" satisfies ItemId
 
 // クエスチョンのビューの右クリックのメニュー（何も受け取らない。書く所では文字の右クリックのまま）
 export const QUESTION_CONTEXT = kit.name("question-context")
 
 // クエスチョンのプレゼンテーション: ステージに紙を置かず、ビューが問いを描く
-export const QUESTION_PRESENTATION = kit.definePresentation({ id: "question", paper: false })
+export const QUESTION_PRESENTATION = kit.definePresentation({ id: "question", paper: false, drawn: false })
 
 // 1 つの答えに添えられる画像の数（1 つの問いへの答えに、何か所かを示すスクリーンショットを添えるのに足りる数）
 export const ANSWER_IMAGES_MAX = 3
@@ -177,7 +178,7 @@ export const QUESTION = kit.definePageType({
     tour: TOUR.describe("The tour the user can take from a button under the question").optional(),
   },
   items: { allowed: [SCRAP_BOX] },
-  // 利用者は鳥の道具で、問いの文の字・選択肢・図に伝言やマークを付けて、問うた AI に直しを頼める（base のアンサーシートの fixRequest）
+  // 利用者は鳥の道具で、問いの文の字・選択肢・図に伝言やマークを付けて、問うた AI に相談できる（base のアンサーシートの consults）
   annotations: { texts: ["question"] },
   tools: "@matomezu/base:select-bird",
   labelOf: (page, id) => partLabel(page, id), // 選択肢・スニペット・コールアウトの名前（base の labelOf）

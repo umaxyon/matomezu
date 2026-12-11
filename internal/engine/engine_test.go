@@ -880,7 +880,7 @@ func TestAIPageShowsOnlyTheTextsOfABackground(t *testing.T) {
 			`{"id":"s2","item":"@matomezu/slide:slide-ellipse","x":5,"y":6,"w":100,"h":60,"props":{"fill":"#f6c177","stroke":"#286983","width":3}}]}`
 	}
 	drawing := pageOf("@matomezu/drawing:drawing")
-	out, err := e.AIPage(json.RawMessage(drawing), PageWhere{})
+	out, err := e.AIPage(json.RawMessage(drawing), PageWhere{}, PartPage)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -894,9 +894,26 @@ func TestAIPageShowsOnlyTheTextsOfABackground(t *testing.T) {
 		t.Fatalf("AIPage = %s, %v", out, err)
 	}
 	slide := pageOf("@matomezu/slide-page:slide")
-	same, err := e.AIPage(json.RawMessage(slide), PageWhere{})
+	same, err := e.AIPage(json.RawMessage(slide), PageWhere{}, PartPage)
 	if err != nil || string(same) != slide {
 		t.Fatalf("AIPage of a slide page = %s, %v", same, err)
+	}
+}
+
+// 読ませる部分（PagePart）がエンジンに渡る: PartBackground は背景の形だけのページを、図形の情報も含めて答える（中身は test/engine/ai-page.test.ts）。背景を持たないタイプのページは null
+func TestAIPageBackgroundAnswersTheBackgroundShapes(t *testing.T) {
+	t.Parallel()
+	e := newEngine(t)
+	page := `{"kind":"page","id":"p1","type":"@matomezu/drawing:drawing","title":"P","paper":"@matomezu/base:a4","orientation":"landscape","items":[],"slide":[` +
+		`{"id":"s1","item":"@matomezu/slide:slide-text","x":1,"y":2,"w":300,"h":40,"props":{"text":"社外秘"}}]}`
+	out, err := e.AIPage(json.RawMessage(page), PageWhere{}, PartBackground)
+	if err != nil || !strings.Contains(string(out), `"slide":[{"id":"s1"`) || !strings.Contains(string(out), `"x":1`) {
+		t.Fatalf("AIPage of the background = %s, %v", out, err)
+	}
+	markdown := `{"kind":"page","id":"p2","type":"@matomezu/markdown:markdown","title":"M","text":"# M"}`
+	none, err := e.AIPage(json.RawMessage(markdown), PageWhere{}, PartBackground)
+	if err != nil || string(none) != "null" {
+		t.Fatalf("AIPage of the background of a page without one = %s, %v", none, err)
 	}
 }
 
@@ -935,7 +952,7 @@ func TestAIPageOutlineListsTheTopItemsWithTheirSizes(t *testing.T) {
 	e := newEngine(t)
 	page := `{"kind":"page","id":"p1","type":"@matomezu/drawing:drawing","title":"P","paper":"@matomezu/base:a4","orientation":"landscape","items":[` +
 		`{"id":"g1","item":"@matomezu/box:shape-group","x":0,"y":0,"w":200,"h":100,"props":{},"children":[{"id":"c1","item":"@matomezu/box:shape-box","x":1,"y":1,"w":50,"h":30,"props":{"text":"箱"}}]}]}`
-	out, err := e.AIPageOutline(json.RawMessage(page), PageWhere{})
+	out, err := e.AIPageOutline(json.RawMessage(page), PageWhere{}, PartPage)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -954,12 +971,12 @@ func TestAIPageOutlineListsTheTopItemsWithTheirSizes(t *testing.T) {
 	// 背景を持つタイプのページは、目次でも背景の形を見せず、背景の文字だけにする（AIPage と同じ）
 	background := `{"kind":"page","id":"p3","type":"@matomezu/drawing:drawing","title":"B","paper":"@matomezu/base:a4","orientation":"landscape","items":[],"slide":[` +
 		`{"id":"s1","item":"@matomezu/slide:slide-text","x":1,"y":2,"w":300,"h":40,"props":{"text":"社外秘"}}]}`
-	hidden, err := e.AIPageOutline(json.RawMessage(background), PageWhere{})
+	hidden, err := e.AIPageOutline(json.RawMessage(background), PageWhere{}, PartPage)
 	if err != nil || strings.Contains(string(hidden), `"slide"`) || !strings.Contains(string(hidden), "社外秘") {
 		t.Fatalf("AIPageOutline of a page with a background = %s, %v", hidden, err)
 	}
 	noItems := `{"kind":"page","id":"p2","type":"@matomezu/markdown:markdown","title":"M","text":"# M"}`
-	same, err := e.AIPageOutline(json.RawMessage(noItems), PageWhere{})
+	same, err := e.AIPageOutline(json.RawMessage(noItems), PageWhere{}, PartPage)
 	if err != nil || string(same) != noItems {
 		t.Fatalf("AIPageOutline of a page without items = %s, %v", same, err)
 	}

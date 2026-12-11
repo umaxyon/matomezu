@@ -49,7 +49,7 @@ func wakes(hub *Hub, l *wakeLine) []string {
 			return out
 		}
 		out = append(out, it.Text)
-		hub.AckWake(l.id, it.ID, WakeDelivered, time.Now())
+		hub.AckWake(l.id, it.ID, aiwire.WakeDelivered, time.Now())
 	}
 }
 

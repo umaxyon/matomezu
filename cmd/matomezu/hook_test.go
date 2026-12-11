@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	claudeprogram "github.com/umaxyon/matomezu/clients/claude-code/program"
+	"github.com/umaxyon/matomezu/clients/agentio"
 	"github.com/umaxyon/matomezu/internal/aiwire"
 	"github.com/umaxyon/matomezu/internal/process"
 )
@@ -167,12 +167,12 @@ func TestContextUseHookSendsTheUse(t *testing.T) {
 	var sent []string
 	api := func(body []byte) ([]byte, error) { sent = append(sent, string(body)); return []byte("{}"), nil }
 	reads := 0
-	read := func(hook hookInput) (contextUse, bool) {
+	read := func(hook hookInput) (aiwire.ContextUse, bool) {
 		reads++
 		if hook.TranscriptPath == "" {
-			return contextUse{}, false
+			return aiwire.ContextUse{}, false
 		}
-		return contextUse{Used: 120000, AIScale: 300000}, true
+		return aiwire.ContextUse{Used: 120000, AIScale: 300000}, true
 	}
 	for _, in := range []string{
 		`{"session_id":"S1","transcript_path":"/t/S1.jsonl","hook_event_name":"PostToolUse","tool_name":"Bash"}`,
@@ -246,9 +246,9 @@ func TestTalkedSplitAnswer(t *testing.T) {
 	}
 }
 
-// 出力のイベント名は、入力のイベント名に合わせる（Gemini CLI の BeforeAgent。無ければ UserPromptSubmit）
+// 出力のイベント名は、入力のイベント名に合わせる（無ければ UserPromptSubmit）
 func TestTalkedEchoesTheHookEventName(t *testing.T) {
-	for _, c := range []struct{ in, want string }{{"", "UserPromptSubmit"}, {"UserPromptSubmit", "UserPromptSubmit"}, {"BeforeAgent", "BeforeAgent"}} {
+	for _, c := range []struct{ in, want string }{{"", "UserPromptSubmit"}, {"UserPromptSubmit", "UserPromptSubmit"}, {"SessionStart", "SessionStart"}} {
 		welcome := func([]byte) ([]byte, error) {
 			return []byte(`{"welcomes":[{"workroom":"ひよこ","message":"m","forAi":"a"}],"unbound":false}`), nil
 		}
@@ -280,7 +280,7 @@ func TestPermissionAllowsOnlyTheToolsThatRead(t *testing.T) {
 		"mcp__plugin_matomezu_matomezu__":            false,
 	} {
 		var out bytes.Buffer
-		permission(&out, readHookInput(strings.NewReader(`{"tool_name":"`+tool+`"}`)))
+		claudePermission(&out, readHookInput(strings.NewReader(`{"tool_name":"`+tool+`"}`)))
 		if allowed != strings.Contains(out.String(), `"permissionDecision":"allow"`) {
 			t.Errorf("%s: allowed = %v, out = %q", tool, allowed, out.String())
 		}
@@ -411,21 +411,21 @@ func TestBlockForHandoffKeepsTheTurnGoingOnce(t *testing.T) {
 		return []byte(`{"text":"perform refresh-request"}`), nil
 	}
 	var out bytes.Buffer
-	blockForHandoff(&out, hookInput{SessionID: "S1"}, api, claudeprogram.KeepTurnGoing)
+	blockForHandoff(&out, hookInput{SessionID: "S1"}, api, agentio.KeepTurnGoing)
 	var got struct{ Decision, Reason string }
 	if asked["sessionId"] != "S1" || json.Unmarshal(out.Bytes(), &got) != nil || got.Decision != "block" || got.Reason != "perform refresh-request" {
 		t.Fatalf("asked %v, printed %q", asked, out.String())
 	}
 	for _, in := range []hookInput{{SessionID: "S1", StopHookActive: true}, {SessionID: "S1", AgentID: "sub"}, {}} {
 		out.Reset()
-		blockForHandoff(&out, in, api, claudeprogram.KeepTurnGoing)
+		blockForHandoff(&out, in, api, agentio.KeepTurnGoing)
 		if out.Len() != 0 {
 			t.Fatalf("%+v printed %q", in, out.String())
 		}
 	}
 	out.Reset()
-	blockForHandoff(&out, hookInput{SessionID: "S1"}, func([]byte) ([]byte, error) { return []byte(`{"text":""}`), nil }, claudeprogram.KeepTurnGoing)
-	blockForHandoff(&out, hookInput{SessionID: "S1"}, nil, claudeprogram.KeepTurnGoing)
+	blockForHandoff(&out, hookInput{SessionID: "S1"}, func([]byte) ([]byte, error) { return []byte(`{"text":""}`), nil }, agentio.KeepTurnGoing)
+	blockForHandoff(&out, hookInput{SessionID: "S1"}, nil, agentio.KeepTurnGoing)
 	if out.Len() != 0 {
 		t.Fatalf("printed %q", out.String())
 	}

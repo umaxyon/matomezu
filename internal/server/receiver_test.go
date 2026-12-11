@@ -185,6 +185,41 @@ func TestRefusedReplyCanBeSentAgain(t *testing.T) {
 	}
 }
 
+// 返事を待つ 1 通は repliesMax 件まで覚え、古い物から忘れる。忘れた 1 通には返せない
+func TestReplyWaitsKeepTheNewest(t *testing.T) {
+	t.Parallel()
+	hub, b := receiverWorld(t)
+	ask := `[{"to":{"workroom":"すずめ"},"text":"your move","replyReceiver":{"receiver":"ex16:tally-receive"}}]`
+	ids := []string{}
+	for range 2 {
+		if out, err := hub.Perform(fromWindow(ask, "")); err != nil || !out.OK {
+			t.Fatalf("send = %+v, %v", out, err)
+		}
+		woke := wakes(hub, hub.OpenWakesWith("200", "", "", WakeLimits{}))
+		if len(woke) != 1 || replyToOf(woke[0]) == "" {
+			t.Fatalf("wakes = %q", woke)
+		}
+		ids = append(ids, replyToOf(woke[0]))
+	}
+	hub.mu.Lock()
+	// 上限の手前までは置き場所に書かずに覚えさせ（1 件ごとに書くと遅い）、最後の 1 件を覚える所を通す
+	for range repliesMax - 2 {
+		hub.replies.load(newEnvelopeID(), replyWait{recipient: b})
+	}
+	hub.keepReplyHeld(newEnvelopeID(), replyWait{recipient: b})
+	n := hub.replies.len()
+	hub.mu.Unlock()
+	if n != repliesMax {
+		t.Fatalf("replies = %d", n)
+	}
+	if sent, _ := hub.SendMessage(MessageRequest{ReplyTo: ids[0], Args: json.RawMessage(`{"n":1}`), Participant: b}, time.Now()); sent.OK || sent.Reason != "no-reply-wait" {
+		t.Fatalf("a reply to the forgotten one = %+v", sent)
+	}
+	if sent, _ := hub.SendMessage(MessageRequest{ReplyTo: ids[1], Args: json.RawMessage(`{"n":1}`), Participant: b}, time.Now()); !sent.OK {
+		t.Fatalf("a reply to the kept one = %+v", sent)
+	}
+}
+
 // 同じ封筒の id の 1 通は二度行わない。レシーバーが断ったら、届かなかった結果の先を送り手と同じ者で行う
 func TestReceiverOnceAndUndelivered(t *testing.T) {
 	t.Parallel()

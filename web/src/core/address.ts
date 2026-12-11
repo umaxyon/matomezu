@@ -23,19 +23,13 @@ import {
   NO_REFERENCE,
   NOTHING_OPENED,
   newStage,
-  openBinder,
-  openBook,
   openedEntry,
   openedReference,
-  openOutsideBinder,
-  openOutsidePage,
-  openPage,
-  openReference,
-  panBy,
   type Stage,
   shownPageId,
-  stopStart,
 } from "./stage"
+import { openBinder, openBook, openOutsideBinder, openOutsidePage, openPage, openReference } from "./stage-open"
+import { panBy, stopStart } from "./stage-viewport"
 import { zoomInRange } from "./viewport"
 import {
   mapScreens,

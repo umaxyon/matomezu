@@ -1,4 +1,4 @@
-// ページの見た目: ページを作るダイアログ・設定のダイアログ・バインダの設定と削除のダイアログ・ページを消すダイアログと、開いている物の設定を開くコマンドのアイコン
+// ページの見た目: ページ作成ダイアログ・基本設定のダイアログ・バインダの設定と削除のダイアログ・ページを消すダイアログと、開いている物の設定を開くコマンドのアイコン
 
 import { kit } from "../kit"
 import { GEAR_ICON } from "../utils/gear-icon"
@@ -13,6 +13,7 @@ import {
   PAGE_DELETE_DIALOG,
   PAGE_SETTINGS,
   PAGE_SETTINGS_OF,
+  TYPE_SETTINGS_DIALOG,
 } from "."
 import { BinderDeleteDialog } from "./BinderDeleteDialog"
 import { BinderSettingsDialog } from "./BinderSettingsDialog"
@@ -20,6 +21,7 @@ import { MENU_ROW_ICONS } from "./menu-icons"
 import { NewPageDialog } from "./NewPageDialog"
 import { PageBookSettingsDialog } from "./PageBookSettingsDialog"
 import { PageDeleteDialog } from "./PageDeleteDialog"
+import { TypeSettingsDialog } from "./TypeSettingsDialog"
 
 // 開いている物（ページかバインダ）の設定を開くコマンドのアイコン
 export const PAGE_SETTINGS_ICONS = {
@@ -45,8 +47,10 @@ export const PAGE_DIALOG_VIEWS = {
   [BINDER_DELETE_DIALOG.id]: BinderDeleteDialog,
   [NEW_PAGE_DIALOG.id]: NewPageDialog,
   [PAGE_BOOK_SETTINGS_DIALOG.id]: PageBookSettingsDialog,
+  [TYPE_SETTINGS_DIALOG.id]: TypeSettingsDialog,
 }
 
+export { PagePaneHost, type PagePaneHostProps } from "./PagePaneHost"
 export { type PaperValue, usePaperControls } from "./PaperControls"
 export { pageTypeIconOf } from "./page-type-icon"
 export { NO_LINEUP, useNewPage } from "./useNewPage"

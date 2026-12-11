@@ -4,7 +4,7 @@ import { namingOf } from "../core/entry-titles"
 import { BROKEN } from "../core/folders"
 import { settleLibrary } from "../core/library-settle"
 import { createMatomezu } from "./create"
-import type { MatomezuInstance } from "./state"
+import type { MatomezuInstance } from "./instance"
 
 // 足すシステムフォルダの行の id の頭（settled1, settled2, …）
 const SETTLED_ID = "settled"

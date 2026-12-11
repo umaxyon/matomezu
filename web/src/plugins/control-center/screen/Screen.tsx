@@ -28,6 +28,7 @@ export function ControlCenterScreen() {
   const chosen = usePluginState(kit, PICKED)
   const { widgets } = useUiCatalog()
   const footers = useSlotWidgetIds(FOOTER_FRAMES)
+  // ウィジェットのビュー（画面とフッタ）は、土台が結ぶときに PluginViewBoundary で包んだ物（ここでは包まない）
   const placed = useSlotWidgetIds(CONTENT_AREAS).flatMap(id => {
     const w = widgets.get(id)
     const tile = w?.[CONTENT_AREA_TILE]
@@ -51,8 +52,9 @@ export function ControlCenterScreen() {
   const first = useRef(current?.id)
   const switched = useRef(false)
   if (current?.id !== first.current) switched.current = true
+  // 場所の値と比べる（置かれていない画面を指してプロジェクトに落ちている間に［プロジェクト］を押せば、値もプロジェクトに直す）
   const show = (to: string) => {
-    if (to === current?.id) return
+    if (to === shownId) return
     setContentArea(to)
   }
   const buttons: ContentAreaButton[] = areas.map(a => ({ id: a.id, title: a.title, icon: a.icon, command: a.command }))

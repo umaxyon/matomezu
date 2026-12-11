@@ -109,29 +109,24 @@ const SLIDE_SHAPES = ["text", "callout", "free-line", "line", "ellipse", "rectan
   n => `@matomezu/slide:slide-${n}`,
 )
 
-// 中に文字を書く形のうち、図面とスライド（印で選ぶタイプ）だけに置く物
+// 中に文字を書く形のうち、slide に置く物（星形は中身ごとは拡大しない）
 const STAR = "@matomezu/shape:shape-star"
 const NUMBER_CIRCLE = "@matomezu/shape:shape-number-circle"
 
-test("スライドと背景の slide.allowed と slide.scaled は、印で選ぶタイプも id で並べるタイプも、基本シェイプと art の絵を同じ順に並べる（図面とスライドは星形と番号の丸も）", () => {
+test("スライドと背景の slide.allowed と slide.scaled は、どのタイプも art の絵を印で選び、基本シェイプ・番号の丸・art の絵を同じ順に並べる（星形は allowed だけ）", () => {
   const types = [
-    [SLIDE, SLIDE_PAGE, true],
-    [DRAWING, DRAWING_TYPE, true],
-    [FLOWCHART, FLOWCHART_TYPE, false],
-    [TREE, TREE_TYPE, false],
-    [DIR, DIR_TYPE, false],
+    [SLIDE, SLIDE_PAGE],
+    [DRAWING, DRAWING_TYPE],
+    [FLOWCHART, FLOWCHART_TYPE],
+    [TREE, TREE_TYPE],
+    [DIR, DIR_TYPE],
   ] as const
-  for (const [type, def, picks] of types) {
+  for (const [type, def] of types) {
     const written: readonly ItemPick[] = def.slide.scaled.items
-    expect(written.some(p => typeof p !== "string")).toBe(picks)
-    const scaled = picks ? [...BASIC_SHAPES, NUMBER_CIRCLE, ...ART_IDS] : [...BASIC_SHAPES, ...ART_IDS]
+    expect(written.some(p => typeof p !== "string")).toBe(true)
+    const scaled = [...BASIC_SHAPES, NUMBER_CIRCLE, ...ART_IDS]
     const slide = CORE_CATALOG.pageTypes.get(type)?.slide
-    expect(slide?.allowed).toEqual([
-      ...SLIDE_SHAPES,
-      "@matomezu/scrap:shape-scrap-box",
-      ...(picks ? [STAR] : []),
-      ...scaled,
-    ])
+    expect(slide?.allowed).toEqual([...SLIDE_SHAPES, "@matomezu/scrap:shape-scrap-box", STAR, ...scaled])
     expect(slide?.scaled?.items).toEqual(scaled)
   }
 })

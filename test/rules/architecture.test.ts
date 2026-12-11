@@ -497,7 +497,7 @@ const GO_ALLOWED: Record<string, readonly string[]> = {
   ptyrun: [],
 }
 
-test("Go のパッケージは internal の下と、実行ファイルの入口（cmd/matomezu）とビルドの時だけ使うプログラムの入口（cmd/<プログラムの名前>）と埋め込みの画面（web）と、AI のプログラムと ADE ごとの部品（clients/<AI の名前>・clients/ade/<ADE の名前>）と、外のモジュールの写し（third_party/<名前>）だけ。そのプログラム・web・clients・third_party は matomezu のほかのパッケージを読まず、clients を読むのは cmd/matomezu だけ", () => {
+test("Go のパッケージは internal の下と、実行ファイルの入口（cmd/matomezu）とビルドの時だけ使うそのプログラムの入口（cmd/<プログラムの名前>）と埋め込みの画面（web）と、AI のプログラムと ADE ごとの部品（clients/<AI の名前>・clients/ade/<ADE の名前>）とそれらが共に使う物（clients/agentio）と、外のモジュールの写し（third_party/<名前>）だけ。プログラム・web・clients・third_party は matomezu のほかのパッケージを読まず（clients の中で clients/agentio を読むのは除く）、clients の外で clients を読むのは cmd/matomezu だけ", () => {
   const tops = readdirSync(ROOT, { withFileTypes: true })
     .filter(e => e.isDirectory() && !e.name.startsWith(".") && !["node_modules", "internal"].includes(e.name))
     .map(e => e.name)
@@ -509,10 +509,19 @@ test("Go のパッケージは internal の下と、実行ファイルの入口�
   expect(outside.filter(d => !d.startsWith("clients/") && !d.startsWith("third_party/") && !tools.includes(d))).toEqual(
     ["cmd/matomezu", "web"],
   )
-  const own = /"github\.com\/umaxyon\/matomezu\//
+  const own = /"github\.com\/umaxyon\/matomezu\/([^"]+)"/g
+  const reads = (f: string) => [...readFileSync(f, "utf8").matchAll(own)].map(m => m[1]!)
+  const allowed = (f: string) => {
+    const dir = relative(ROOT, dirname(f))
+    return dir.startsWith("clients/") && dir !== "clients/agentio" ? ["clients/agentio"] : []
+  }
   const bad = [...tools, "web", "clients", "third_party"]
     .flatMap(d => filesEnding(join(ROOT, d), ".go"))
-    .filter(f => own.test(readFileSync(f, "utf8")))
+    .flatMap(f =>
+      reads(f)
+        .filter(r => !allowed(f).includes(r))
+        .map(r => `${relative(ROOT, f)}: ${r}`),
+    )
   expect(bad).toEqual([])
   const readsClients = filesEnding(join(ROOT, "internal"), ".go").filter(f =>
     /"github\.com\/umaxyon\/matomezu\/clients\//.test(readFileSync(f, "utf8")),
@@ -555,7 +564,7 @@ test("Go のヘッダの名前（X-Matomezu-）の文字は、aiwire の外に�
   expect(bad).toEqual([])
 })
 
-// 常駐の入口は、合言葉（auth・ai）か、画面 cookie を持つブラウザだけ（screen。裏窓の役の鍵も通すのは screenForDrawing・drawOnly）。コードで cookie を渡す口（/cookie・/draw）は包まない。画面からの入口を sameOrigin だけで包むと、AI が画面の入口を使える抜け道になる（conventions/architecture.md「ホストとブラウザとのやり取り」）
+// 常駐の入口は、合言葉（auth・ai）か、画面 cookie を持つブラウザだけ（screen。裏窓の役の鍵も通すのは screenForDrawing・drawOnly）。コードで cookie を渡す口（/cookie・/draw）は包まない。画面からの入口を sameOrigin だけで包むと、AI が画面の入口を使える抜け道になる（conventions/architecture.md「常駐の入口とホストどうしのやり取り」）
 test("Go の常駐の入口（server.go の mux.Handle）は、auth・ai・screen・screenForVisitors・screenForDrawing・drawOnly のどれかで包む", () => {
   const text = readFileSync(join(ROOT, "internal/server/server.go"), "utf8")
   const routes = [...text.matchAll(/mux\.Handle\("([^"]*)",\s*(.*)$/gm)].map(m => ({
