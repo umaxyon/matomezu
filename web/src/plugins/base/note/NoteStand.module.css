@@ -136,3 +136,53 @@
 .chooseTitle {
   color: var(--skin-text-muted);
 }
+/* 依頼アクションの題（スタンドの見出し） */
+.requestTitle {
+  margin: 0;
+  font-weight: 600;
+}
+/* 依頼アクションの、利用者が選べる引数の選ぶ箱（見出しと箱の 2 列） */
+.requestChoices {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 4px 8px;
+}
+/* 見出しは、箱の 1 行目の高さの真ん中にそろえる（いくつも選ぶ一覧を開いても動かない） */
+.requestChoice > span {
+  line-height: 22px;
+}
+.requestChoice {
+  display: contents;
+}
+.requestMany {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.requestMany > button {
+  text-align: left;
+}
+.requestMany fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--skin-text) 6%, transparent);
+}
+/* 付けた伝言の、選んだ引数を読むだけの行 */
+.requestChosen {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  margin: 0;
+  color: var(--skin-text-muted);
+}
+.requestChosen > div {
+  display: contents;
+}
+.requestChosen dd {
+  margin: 0;
+}
