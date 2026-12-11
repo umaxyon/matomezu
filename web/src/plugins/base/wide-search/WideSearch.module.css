@@ -60,17 +60,11 @@ button.row:hover {
 }
 .brief {
   grid-area: brief;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .snippet {
   grid-area: snippet;
-  overflow: hidden;
   color: var(--skin-text-muted);
   font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .note {
   margin: 0;
