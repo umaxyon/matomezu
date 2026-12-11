@@ -1,6 +1,6 @@
-// 編集のダイアログの、表のバッジを選ぶ所: 直す列（なしか列。値の種類が BADGE_VALUES_MAX を超える列は選べない）を選ぶと、
-// その列はバッジの列になり、列にある値を表と同じバッジの見た目のチップで横に並べる。チップを押すと色を選ぶ吹き出し（色なしと文字の色）を出す。
-// 直す列を替えても、ほかの列のバッジはそのまま。「バッジをやめる」で直している列をバッジの列から外す
+// 編集のダイアログの、表のバッジを選ぶ所: 列（値の種類が BADGE_VALUES_MAX を超える列は選べない）を選び、「バッジにする」のチェックで
+// その列をバッジの列にする（選んだだけでは変えない）。バッジの列なら、列にある値を表と同じバッジの見た目のチップで横に並べ、
+// チップを押すと色を選ぶ吹き出し（色なしと文字の色）を出す。列を替えても、ほかの列のバッジはそのまま。チェックを外すとその列の色も消す
 import { useCallback, useRef, useState } from "react"
 import { useCoreCatalog, useMessages } from "../../../../plugin-api/ui"
 import { textColorId, textColorRef } from "../../../base"
@@ -32,47 +32,50 @@ export function BadgeFields({
     const first = Object.keys(axes.badges)[0]
     return first === undefined ? null : Number(first)
   })
-  const choose = (col: number | null) => {
-    setEditing(col)
-    if (col !== null && axes.badges[col] === undefined) onChange({ ...axes, badges: { ...axes.badges, [col]: {} } })
-  }
-  const stop = (col: number) => {
+  const on = editing !== null && axes.badges[editing] !== undefined
+  const toggle = (col: number) => {
     const { [col]: _, ...rest } = axes.badges
-    onChange({ ...axes, badges: rest })
-    setEditing(null)
+    onChange({ ...axes, badges: axes.badges[col] === undefined ? { ...axes.badges, [col]: {} } : rest })
   }
   const paint = (col: number, value: string, color: string | null) => {
     const { [value]: _, ...rest } = axes.badges[col] ?? {}
     onChange({ ...axes, badges: { ...axes.badges, [col]: color === null ? rest : { ...rest, [value]: color } } })
   }
-  const values = editing === null ? [] : valuesOf(draft, editing)
   return (
     <div className={styles.badges}>
-      <Field label={t("Badges")}>
-        {id => (
-          <select
-            id={id}
-            className={controlClass}
-            value={editing === null ? "" : String(editing)}
-            onChange={e => choose(e.target.value === "" ? null : Number(e.target.value))}
-          >
-            <option value="">{t("None")}</option>
-            {draft.columns.map((c, i) => (
-              <option key={c.id ?? i} value={i} disabled={valuesOf(draft, i).length > BADGE_VALUES_MAX}>
-                {axes.badges[i] === undefined ? c.name : t("{name} (badges)", { name: c.name })}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
-      {editing !== null && (
+      <div className={styles.badgeColumn}>
+        <Field label={t("Badges")}>
+          {id => (
+            <select
+              id={id}
+              className={controlClass}
+              value={editing === null ? "" : String(editing)}
+              onChange={e => setEditing(e.target.value === "" ? null : Number(e.target.value))}
+            >
+              <option value="">{t("Choose a column")}</option>
+              {draft.columns.map((c, i) => (
+                <option key={c.id ?? i} value={i} disabled={valuesOf(draft, i).length > BADGE_VALUES_MAX}>
+                  {axes.badges[i] === undefined ? c.name : t("{name} (badges)", { name: c.name })}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <label className={styles.badgeOn}>
+          <input
+            type="checkbox"
+            checked={on}
+            disabled={editing === null}
+            onChange={() => editing !== null && toggle(editing)}
+          />
+          {t("Make badges")}
+        </label>
+      </div>
+      {on && (
         <div className={styles.chips}>
-          {values.map(v => (
+          {valuesOf(draft, editing).map(v => (
             <BadgeChip key={v} value={v} color={axes.badges[editing]?.[v]} onPick={color => paint(editing, v, color)} />
           ))}
-          <button type="button" className={styles.stop} onClick={() => stop(editing)}>
-            {t("Stop badges")}
-          </button>
         </div>
       )}
     </div>
