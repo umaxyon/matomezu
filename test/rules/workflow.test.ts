@@ -253,8 +253,8 @@ describe("テストの用意の手段", () => {
     expect(Object.entries(scripts).filter(([, cmd]) => /\bgo\s+build\b/.test(cmd))).toEqual([])
   })
 
-  // 配る実行ファイルはビルドタグ embed で組む。開発のときだけ使う物は !embed のファイルに置き、embed の対のファイルに同じ名前の物を置く
-  test("ビルドタグ !embed のファイルには、同じフォルダにビルドタグ embed の対のファイルがあり、対の関数はどれも !embed のファイルにもある", () => {
+  // 配る実行ファイルはビルドタグ embed で組む。開発のときだけ使う物は !embed のファイルに置き、本番のコードが呼ぶ物は embed のファイルに同じ名前の中身の無い物を置く
+  test("ビルドタグ embed のファイルの関数は、どれも同じフォルダのビルドタグ !embed のファイルにもある", () => {
     const all = [
       ...goAll,
       ...goUnder(join(ROOT, "web")).map(path => ({ rel: relative(ROOT, path), text: readFileSync(path, "utf8") })),
@@ -266,7 +266,6 @@ describe("テストの用意の手段", () => {
     const names = (text: string) => [...text.matchAll(/^func (?:\([^)]*\) )?(\w+)\(/gm)].map(m => m[1]!)
     const unpaired = dev.flatMap(f => {
       const pair = shipped.filter(s => dirname(s.rel) === dirname(f.rel))
-      if (pair.length === 0) return [`${f.rel}: no embed file`]
       const mine = new Set(dev.filter(d => dirname(d.rel) === dirname(f.rel)).flatMap(d => names(d.text)))
       return pair.flatMap(s =>
         names(s.text)
