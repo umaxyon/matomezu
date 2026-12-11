@@ -34,7 +34,7 @@ const row = (state: WorkroomRow["state"], admin = false, id = "a"): WorkroomRow 
   requestedAt: NOT_REQUESTED,
   activity: "unknown",
   contextUse: NO_CONTEXT_USE,
-  refreshable: false,
+  refreshModes: [],
   pendingUpdate: "none",
   stalled: false,
   waitingWakes: 0,
