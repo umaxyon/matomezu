@@ -19,7 +19,7 @@ type aiAnnotation struct {
 	Workroom string            `json:"workroom"` // 送り先のワークルームの id（どの AI にもなら空）
 }
 
-// annotated は、ステージエントリ（ids。ブックか、ブックの外のページ・バインダの id。ページとフォルダの id は世界の中で重ならないので、1 つの並びで受ける。nil なら全部: ブックの並び、続けてブックの外のステージエントリ）のうち、
+// annotated は、ステージエントリ（ids。ブックか、ブックの外のページ・バインダの id。ページとフォルダの id は状態の中で重ならないので、1 つの並びで受ける。nil なら全部: ブックの並び、続けてブックの外のステージエントリ）のうち、
 // アノテーションの有る物（ゴミ箱の中・読めない物は入れない。隠しページのアノテーションは残っていても入れない）の、エンジンに渡す組と、その id
 func (h *Hub) annotated(ids []string) ([]engine.Annotated, []string) {
 	h.mu.Lock()

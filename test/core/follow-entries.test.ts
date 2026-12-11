@@ -145,7 +145,7 @@ const catalogOf = (steps: readonly (FollowStepDef | EntryFollowStepDef)[], cente
     CENTER,
   ).catalog.core
 
-// ブック b1（ページ p1）をバックヤード YARD に、ブック b2（ページ p2）を書庫ホームに置いた世界
+// ブック b1（ページ p1）をバックヤード YARD に、ブック b2（ページ p2）を書庫ホームに置いた状態
 const world = (records: World["records"] = {}): World => {
   const yardId = `library-backyard-${YARD}`
   const library = libraryWith([testBook("b1", "B1", [drawingPage("p1")]), testBook("b2", "B2", [drawingPage("p2")])])

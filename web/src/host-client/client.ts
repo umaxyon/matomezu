@@ -47,7 +47,7 @@ export interface HostClient extends ServerRequests {
   visible(): boolean // 窓が見えているか（裏のタブなどで見えていない間は、まだ見ていない変更を見えたとしない。createMatomezu の visible に渡す）
 }
 
-// 常駐への頼みのうち、確かめた世界を読まない物（server-requests.ts）
+// 常駐への頼みのうち、確かめた状態を読まない物（server-requests.ts）
 export interface ServerRequests {
   // ホストの言葉の検索（横断検索）。断られた・つながらなかったときは投げる。画面には createMatomezu の search で渡す
   search(query: WideSearchQuery): Promise<WideSearchAnswer>

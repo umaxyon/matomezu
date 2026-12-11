@@ -13,7 +13,7 @@
 //	POST /api/plugins/remove {"id"} 追加プラグインを外す。{"ok"} か {"ok": false, "reason"}                     … 要合言葉
 //	POST /api/plugins/install   {"dir"} 開発者プロジェクトのフォルダを保管庫フォルダの plugins に写して入れる（入れてあれば入れ替える。無効に戻す）。{"ok", "id"} か {"ok": false, "reason"}  … 要合言葉
 //	POST /api/plugins/uninstall {"id"} 入れた追加プラグインを外し、写した物を消す（有効の設定とアノテーションからも消す）。{"ok"} か {"ok": false, "reason"}  … 要合言葉
-//	GET  /api/events      SSE。世界の変わり目の知らせ（hub.go）                                    … 画面から
+//	GET  /api/events      SSE。状態の変わり目の知らせ（hub.go）                                    … 画面から
 //	POST /api/perform     {"actions": [{"action", "args", "on", "lang", "ids", "now"}], "client", "seq", "key"} アクションバルクを行い（全部通るか全部断る。actions が空なら 400）、
 //	                      {"ok", "reason", "permission", "detail", "result", "notice"}（ok 以外は無ければ省く。result は最後のアクションの結果）を返す。読めないページで断ったら code に理由の warning の番号。
 //	                      変わったものは /api/events で知らせる                                     … 画面から

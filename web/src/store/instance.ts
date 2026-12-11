@@ -49,7 +49,7 @@ export interface MatomezuInstance<Ps extends readonly Plugin[] = readonly Plugin
   // change は、この知らせが、この窓のでない変更でブック book を変えたこと（by は変えた物。host は常駐が自分で行った物で、画面の履歴に入れない。
   // act は常駐が 1 回の perform に振った印、actions は行ったアクションの id の並び）。AI とほかの窓の変更は、まだ見ていない画面の履歴の段にし、見えたら画面の履歴に差し込む
   // （並びの全部が history: false のアクションなら入れない）。
-  // ホストクライアントだけが使う（アクションを通さずに世界を入れ替えるので、プラグインに渡す actions には入れない）
+  // ホストクライアントだけが使う（アクションを通さずに状態を入れ替えるので、プラグインに渡す actions には入れない）
   receive(
     world: LibraryRows & {
       // pages と folders は、置き場所から読んだままのページとフォルダ（書庫は、ここから読んで確かめる）

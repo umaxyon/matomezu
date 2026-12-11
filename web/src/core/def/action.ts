@@ -114,7 +114,7 @@ export interface ActionContext {
   today: string
   // 許可スコープがページ 1 枚ごとに問う形（pages と denied）のアクションに、名指したページがブックにあるときだけ在る: 名指したページのうち、認可ステップにもページのタイプにも止められなかったページの id（ブックのページの順）
   permittedPages?: readonly string[]
-  // エントリの名前を引く決まり（利用者の設定の言語。performIn が世界の設定から、どの対象のアクションにも入れる）。名前は core/entry-titles.ts の titleOf などに渡して引く
+  // エントリの名前を引く決まり（利用者の設定の言語。performIn が状態の設定から、どの対象のアクションにも入れる）。名前は core/entry-titles.ts の titleOf などに渡して引く
   naming: Naming
   // アクションが readsSettings に書いた利用者の設定の項目の値（値が無いか形に合わなければ既定）。readsSettings を書かないアクションには無い。
   // 書いていない項目を引けば undefined（AI に見せない項目に、アクションの結果を通して触れさせないため）

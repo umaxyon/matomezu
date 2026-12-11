@@ -259,7 +259,7 @@ func TestATicketStaysUntilAllItChangedIsSettled(t *testing.T) {
 	}
 }
 
-// ブックを消すと、そのブックの AI 編集チケットも消える（ほかのブックの分は残る）。世界を空にしたときも消え、起動し直しても戻らない
+// ブックを消すと、そのブックの AI 編集チケットも消える（ほかのブックの分は残る）。状態を空にしたときも消え、起動し直しても戻らない
 func TestTicketsGoWithTheirBook(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "data.db")

@@ -11,7 +11,7 @@ import (
 	"github.com/umaxyon/matomezu/internal/engine"
 )
 
-// pairedReceiverWorlds は、ペアリングした 2 つのホスト（a・b）の両方に ex16 を足して有効にし、b のワークルーム「s2」に AI（ホスト 200）を入れた世界。
+// pairedReceiverWorlds は、ペアリングした 2 つのホスト（a・b）の両方に ex16 を足して有効にし、b のワークルーム「s2」に AI（ホスト 200）を入れた状態。
 // a の窓が送る 1 通を数えるかぞえの id と、b の参加者の id
 func pairedReceiverWorlds(t *testing.T) (a, b *Hub, aURL, bURL, tallyID, s2 string) {
 	t.Helper()
