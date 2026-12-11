@@ -215,7 +215,8 @@ export function binderAsksOf(
 ): AskedPage[] {
   if (!where) return []
   const asked = (id: string, at?: AskedPage["where"]): AskedPage[] => {
-    const page = binder.lineup.find(p => p.id === id)
+    // バインダ背景のページも、そのページそのもので問う
+    const page = binder.lineup.find(p => p.id === id) ?? (binder.background?.id === id ? binder.background : undefined)
     return page ? [{ page, folders: [...folders], ...(at ? { where: at } : {}) }] : []
   }
   const all = (): AskedPage[] => binder.lineup.flatMap(p => asked(p.id))
