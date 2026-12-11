@@ -275,6 +275,19 @@ func (req JoinRequest) askedArgs() map[string]any {
 	return args
 }
 
+// requestArgs は、画面で受け入れる道で参加の要求のアクションに渡す引数: askedArgs に、ADE のワークスペース workspace と望むワークルームの名前 wanted（空なら渡さない）を足す。
+// 名前は core の JOIN_ARG_NAMES の物だけ（テストが見張る）
+func (req JoinRequest) requestArgs(workspace, wanted string) map[string]any {
+	args := req.askedArgs()
+	if workspace != "" {
+		args["adeWorkspace"] = workspace
+	}
+	if wanted != "" {
+		args["wantedName"] = wanted
+	}
+	return args
+}
+
 // AIJoin は AI の参加の頼みを受ける。同じ link か参加の id の受け入れ済みの参加者が既にあれば、その参加者のまま答える。要求中なら断る（セッションが終わっていれば消して受ける）
 func (h *Hub) AIJoin(req JoinRequest) (Joined, error) {
 	workspace := strings.TrimSpace(req.AdeWorkspace)
@@ -382,14 +395,7 @@ func (h *Hub) AIJoin(req JoinRequest) (Joined, error) {
 			}
 		}
 	}
-	args := req.askedArgs()
-	if workspace != "" {
-		args["adeWorkspace"] = workspace
-	}
-	if wanted != "" {
-		args["wantedName"] = wanted
-	}
-	made, err := h.performAs(ids.Participant, args)
+	made, err := h.performAs(ids.Participant, req.requestArgs(workspace, wanted))
 	if err != nil || !made.OK {
 		return refused(made), err
 	}

@@ -46,8 +46,10 @@ interface Subjects {
 export const BASE_TARGETS: readonly string[] = ["library", "book", "page", "settings", "annotations"]
 export type ActionTarget = keyof Subjects | SubjectId
 
-// AI が参加を頼むときに matomezu が行う役（アクションの定義の runsWhenAIJoins の値）: 参加者を作る・受け入れ済みの参加者の頼み直しを書く
-type JoinRole = "make-participant" | "rejoin-participant"
+// AI が参加を頼むときに matomezu が行う役（アクションの定義の runsWhenAIJoins の値）。
+// make-participant: 参加者を作る（引数の名前は core/participant.ts の JOIN_ARG_NAMES）。rejoin-participant: 受け入れ済みの参加者の頼み直しを、その参加者のレコードに書く（引数の名前は JOIN_ARG_NAMES）。
+// accept-participant: 開発用の再参加の承認（配る実行ファイルには無い口）で、常駐が作った参加者をワークルームに受け入れる（引数の名前は core/participant.ts の ACCEPT_ARG_NAMES）
+type JoinRole = "make-participant" | "rejoin-participant" | "accept-participant"
 
 // 対象の定義の種類 T のレコード 1 件（形は定義の record）
 export type RecordOf<T extends string> = T extends keyof SubjectTable
@@ -326,8 +328,8 @@ export interface ActionDef<
   lockedForUser?: true
   // 利用者トリガートークのときに、matomezu がアノテーションのある読めるページごとに、利用者として行う（引数は {}。アノテーションが対象のアクションだけが書ける）
   runsWhenUserTalks?: T extends "annotations" ? true : never
-  // AI が参加を頼むとき（MCP の join）に、matomezu が行う役。"make-participant" は参加者を作る（参加者の id を result の participant で返す）。
-  // "rejoin-participant" は、受け入れ済みの参加者が参加を頼み直したときに、常駐が利用者として、その参加者のレコードに行う（引数は make-participant と同じ。書き換えるかは run が決める）。
+  // AI が参加を頼むとき（MCP の join）に、matomezu が行う役（役の中身は JoinRole）。"make-participant" は参加者の id を result の participant で返す。
+  // "rejoin-participant" と "accept-participant" は常駐が利用者として行う（書き換えるかは run が決める）。
   // 値ごとに 1 つのアクションだけが名乗る。対象の定義の種類が対象のアクションだけが書ける
   runsWhenAIJoins?: T extends SubjectId ? JoinRole : never
   // 利用者が要求中の参加者を、断りでなくキャンセルとして終える（常駐は、これで要求中の参加者が消えたら、AI に断りでなくキャンセルと知らせる。
