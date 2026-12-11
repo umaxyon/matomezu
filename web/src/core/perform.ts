@@ -12,7 +12,10 @@ import {
   type RecordAnnotations,
 } from "./annotation"
 import { ASSET_ID_PATTERN } from "./assets"
+import { binderBackgroundDeclined, libraryWithBinderBackgrounds, withBinderBackgrounds } from "./binder-background"
 import {
+  allPagesOf,
+  findActionPage,
   findPage,
   foundPage,
   keepsPageTypes,
@@ -20,7 +23,6 @@ import {
   lineupWithoutHiddenOf,
   NO_PAGE,
   outsideHolds,
-  pagesOf,
   putPage,
   titlesHold,
   withHiddenPagesBack,
@@ -267,6 +269,9 @@ export function runAction(
   if (!isDone(ran)) return ran
   const [was, now] = pagesBetween(action.target, subject, ran.next)
   const declined =
+    (action.target === "book" || action.target === "library"
+      ? binderBackgroundDeclined(action.target, subject as Library, ran.next as Library)
+      : undefined) ??
     hidingDeclined(was, now, named, action.target === "library" && action.restores === true) ??
     brokenHiding(ctx.catalog, hidingChangedIn(was, now)) ??
     (named.size > 0 ? hidingOnlyDeclined(subject as Library, ran.next as Library, named) : undefined)
@@ -289,11 +294,11 @@ const NO_PAGE_TABLE: PageTable = {}
 function pagesBetween(target: ActionTarget, subject: unknown, next: unknown): [PageTable, PageTable] {
   const byId = (pages: readonly PageMeta[]): PageTable => Object.fromEntries(pages.map(p => [p.id, p]))
   if (target === "library") return [(subject as Library).pages, (next as Library).pages]
-  if (target === "book") return [byId(pagesOf(subject as StageLineup)), byId(pagesOf(next as StageLineup))]
+  if (target === "book") return [byId(allPagesOf(subject as StageLineup)), byId(allPagesOf(next as StageLineup))]
   if (target !== "page") return [NO_PAGE_TABLE, NO_PAGE_TABLE]
   const at = subject as PageAt
   if (at.book === NOT_IN_BOOK) return [byId([at.held]), byId([next as ItemPage])]
-  return [byId(pagesOf(at.book)), byId(pagesOf(next as Book))]
+  return [byId(allPagesOf(at.book)), byId(allPagesOf(next as Book))]
 }
 
 // runAction の、run を行う所（hideable の確かめの前）。whole は、書庫が対象なら素の書庫を渡すか（takesWholeLibrary）
@@ -310,9 +315,10 @@ function runOwn(
   if (action.target === "book") {
     const given = subject as StageLineup
     const shown = lineupWithoutHiddenOf(given)
-    const ran = run(shown, args, { ...ctx, newId: skipping(ctx.newId, () => idsIn(given.lineup)) })
+    const newId = skipping(ctx.newId, () => idsIn(given.lineup))
+    const ran = run(shown, args, { ...ctx, newId })
     if (!ran || "declined" in ran) return ran
-    const back = withHiddenPagesBack(given, ran.next as StageLineup)
+    const back = withHiddenPagesBack(given, withBinderBackgrounds(ctx.catalog, ran.next as StageLineup, newId))
     if (takesBook(action)) return { ...ran, next: back as never }
     // 並びを受けるアクションからは、並びだけを受け取る（run が返した、並びのほかのフィールドは見ない）
     return { ...ran, next: (back.lineup === given.lineup ? given : { ...given, lineup: back.lineup }) as never }
@@ -320,10 +326,15 @@ function runOwn(
   if (action.target === "library") {
     const given = subject as Library
     const newId = skipping(ctx.newId, () => rowIdsIn(given))
+    const filled = (ran: ReturnType<typeof run>) =>
+      ran && !("declined" in ran)
+        ? { ...ran, next: libraryWithBinderBackgrounds(ctx.catalog, ran.next as Library, newId) as never }
+        : ran
+    // 素の書庫を受けるアクション（隠しページにする・戻す・画面の履歴の置き直し）は、名指した物のほかを変えないので、バインダ背景も足さない（書庫を整えるときに足す）
     if (whole) return run(given, args, { ...ctx, newId })
     const hiddenPageIn = (book: string, wanted: HiddenPageWanted) =>
       pagesWantedIn(given, book, wanted).some(isHiddenPage)
-    const ran = run(libraryWithoutHiddenOf(given), args, { ...ctx, newId, hiddenPageIn })
+    const ran = filled(run(libraryWithoutHiddenOf(given), args, { ...ctx, newId, hiddenPageIn }))
     if (!ran || "declined" in ran) return ran
     const back = withHiddenRowsBack(given, ran.next as Library)
     return "taken" in back
@@ -349,7 +360,7 @@ function runOwn(
       : ran
   }
   const at = subject as PageAt
-  const page = at.book === NOT_IN_BOOK ? at.held : foundPage(findPage(at.book, at.page))
+  const page = at.book === NOT_IN_BOOK ? at.held : foundPage(findActionPage(at.book, at.page))
   if (!page) return { declined: noPage(at.page).detail }
   if (action.target === "annotations") {
     const ran = run({ page, annotations: (subject as AnnotationsAt).annotations }, args, ctx)
@@ -363,7 +374,16 @@ function runOwn(
   if (next.id !== page.id)
     return { declined: brokenResult(action.id, "the rule that an action on a page keeps its id").detail }
   if (at.book === NOT_IN_BOOK) return ran
-  return { ...ran, next: next === page ? at.book : putPage(at.book, next) }
+  if (next === page) return { ...ran, next: at.book }
+  // ページの紙を変えたら、そのバインダのバインダ背景の紙も並びに揃える（バインダ背景の紙を変えても、並びの紙に戻る）
+  return {
+    ...ran,
+    next: withBinderBackgrounds(
+      ctx.catalog,
+      putPage(at.book, next),
+      skipping(ctx.newId, () => idsIn(at.book.lineup)),
+    ),
+  }
 }
 
 // アクションデリゲートに行わせるアクションの対象（手元の値の種類）
@@ -392,7 +412,7 @@ function delegateOf(ctx: ActionContext): ActionDelegate {
     if ("held" in subject && action.target !== "page") return { ok: false as const, reason: "unknown" as const }
     if (action.target === "page" && !("held" in subject)) {
       const at = subject as { book: StageLineup; page: string }
-      if (findPage(lineupWithoutHiddenOf(at.book), at.page) === NO_PAGE)
+      if (findActionPage(lineupWithoutHiddenOf(at.book), at.page) === NO_PAGE)
         return { ok: false as const, reason: "no-page" as const }
     }
     const parsed = parseArgs(action, args, ctx.catalog)
@@ -471,7 +491,10 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
   if (action.target === "page" || action.target === "annotations") {
     const at = subject as PageAt
     if (at.book === NOT_IN_BOOK) return performOutsidePage(action, at, args, ctx) as Performed<ActionId>
-    if (findPage(at.book, at.page) === NO_PAGE) return noPage(at.page)
+    if (findActionPage(at.book, at.page) === NO_PAGE) return noPage(at.page)
+    // バインダ背景のページには、アノテーションを付けず、AI はページが対象のアクションで直さない
+    if ((action.target === "annotations" || isAI(ctx.actor)) && findPage(at.book, at.page) === NO_PAGE)
+      return noPage(at.page)
   }
   if (action.target === "book" && (subject as BinderOutsideBook).book === NOT_IN_BOOK)
     return performOutsideBinder(action, subject as BinderOutsideBook, args, ctx) as Performed<ActionId>

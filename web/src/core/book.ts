@@ -3,6 +3,7 @@
 // ブックの並び（lineup）を読む・書くのは、ここの関数と、残しておいた行を読む core/book-read.ts と、それで並びを変える base の関数（plugins/base/utils/lineup.ts）だけ（ほかは book.lineup を直に歩かない。ページとバインダの持ち方が変わっても、呼ぶ側を変えないため）
 
 import { type CoreCatalog, pageType } from "./core-catalog"
+import { hasBinderBackground } from "./def/page-type"
 import { placeOf } from "./entries"
 import { isHiddenPage, isOpenRole, type Library, type PageMeta, type Pages } from "./folders"
 import { type ItemPage, pageHolds } from "./placed"
@@ -157,6 +158,17 @@ export function findPage(
   return NO_PAGE
 }
 
+// ページが対象のアクションの宛先のページ id: 並びのページ（findPage）か、バインダのバインダ背景のページ（開く・出す・指す所は findPage で引き、バインダ背景のページを引かない）
+export function findActionPage(
+  book: StageLineup,
+  id: string,
+): { page: ItemPage; binder: BinderEntry | typeof NO_BINDER } | typeof NO_PAGE {
+  const found = findPage(book, id)
+  if (found !== NO_PAGE) return found
+  const binder = bindersOf(book).find(b => b.background?.id === id)
+  return binder?.background ? { page: binder.background as ItemPage, binder } : NO_PAGE
+}
+
 // findPage が見つけたページ（NO_PAGE なら undefined）。core とホストのエンジンの中の、無いを undefined で受ける関数に渡すときに使う（プラグイン API には出さない。プラグインは NO_PAGE と比べる）
 export const foundPage = (found: ReturnType<typeof findPage>): ItemPage | undefined =>
   found === NO_PAGE ? undefined : found.page
@@ -182,7 +194,10 @@ export function mapPages<B extends StageLineup>(book: B, f: (page: AnyPage) => A
     if (e.kind === "page") return [f(e)].flatMap(x => x ?? [])
     if (e.kind === "reference") return [e]
     const inner = e.lineup.flatMap((p): AnyPage[] => [f(p)].flatMap(x => x ?? []))
-    return [{ ...e, lineup: inner }]
+    if (!e.background) return [{ ...e, lineup: inner }]
+    const { background: was, ...rest } = e
+    const background = f(was)
+    return [{ ...rest, lineup: inner, ...(background ? { background } : {}) }]
   })
   return { ...book, lineup }
 }
@@ -200,9 +215,26 @@ export function putPage<B extends StageLineup>(book: B, page: ItemPage): B {
 export const findReference = (book: StageLineup | BookMeta, id: string): ReferenceEntry | undefined =>
   referencesOf(book).find(r => r.id === id)
 
-// ブックの中の id（ページ・バインダ・参照エントリ）。ブックの中で重ならない
+// ブックのバインダ背景のページを、バインダの並びの順に（pagesOf には入らない）
+function binderBackgroundsOf(book: StageLineup): readonly ItemPage[]
+function binderBackgroundsOf(book: BookMeta): readonly PageMeta[]
+function binderBackgroundsOf(book: StageLineup | BookMeta): readonly PageMeta[] {
+  return (book.lineup as BookMeta["lineup"]).flatMap((e): readonly PageMeta[] =>
+    e.kind === "binder" && e.background ? [e.background] : [],
+  )
+}
+
+// ブックが持つ全部のページ: 並びのページ（pagesOf）と、バインダ背景のページ（並びの外）。確かめ・変わりを見る所はこれで回り、開く・出す・指す所は pagesOf で回る
+export function allPagesOf(book: StageLineup): readonly ItemPage[]
+export function allPagesOf(book: BookMeta): readonly PageMeta[]
+export function allPagesOf(book: StageLineup | BookMeta): readonly PageMeta[] {
+  return [...pagesOf(book as BookMeta), ...binderBackgroundsOf(book as BookMeta)]
+}
+
+// ブックの中の id（ページ・バインダ背景のページ・バインダ・参照エントリ）。ブックの中で重ならない
 export const lineupIds = (book: StageLineup): string[] => [
   ...pagesOf(book).map(p => p.id),
+  ...binderBackgroundsOf(book).map(p => p.id),
   ...bindersOf(book).map(f => f.id),
   ...referencesOf(book).map(r => r.id),
 ]
@@ -234,7 +266,7 @@ export function withSettings<T extends object>(target: T, patch: Readonly<Record
 // - どのページも、タイプの決まり（holds）と、つなぐものの定義の決まりを守る
 export function holds(catalog: CoreCatalog, book: Book): boolean {
   if (!lineupHolds(catalog, book) || !titlesHold(book)) return false
-  return pagesOf(book).every(p => (pageType(catalog, p.type).holds?.(p, catalog) ?? true) && pageHolds(catalog, p))
+  return allPagesOf(book).every(p => (pageType(catalog, p.type).holds?.(p, catalog) ?? true) && pageHolds(catalog, p))
 }
 
 // ブックの並びの決まり（ページ 1 枚の中身に依らない決まり。破ればブックごと読めない）を守っているか: id が重ならない・参照エントリの決まり・
@@ -261,7 +293,7 @@ export function titlesHold(book: Book): boolean {
 // 並びの参照エントリの決まり: 指す先が、同じブックの中の物でなく、同じ先を指す参照エントリが 2 つ無い
 // （指す先が書庫に在るかは、ブック 1 冊では分からないので見ない。在るかで残すか消すかは、書庫を読む所が決める）
 function referencesHold(book: Book): boolean {
-  const own = new Set([...pagesOf(book).map(p => p.id), ...bindersOf(book).map(f => f.id)])
+  const own = new Set(lineupIds(book))
   const targets = book.lineup.flatMap(e => (e.kind === "reference" ? [e.of.id] : []))
   return new Set(targets).size === targets.length && targets.every(t => !own.has(t))
 }
@@ -273,13 +305,20 @@ function distinctTitles(names: readonly string[]): boolean {
 }
 
 // バインダの入れるタイプと、中のページのページメタ（名前に依らない決まりは、これだけで決まる）
-export type MetaBinder = { pageType: string; lineup: readonly PageMeta[] }
+export type MetaBinder = { pageType: string; lineup: readonly PageMeta[]; background?: PageMeta }
 
-// バインダの決まり（ブックの中でも外でも同じ）を守っているか: 入れるタイプは、まとまるタイプ／中のページは、入れるタイプのページ／中のページは、紙と向きが同じ。
+// バインダの決まり（ブックの中でも外でも同じ）を守っているか: 入れるタイプは、まとまるタイプ／中のページは、入れるタイプのページ／中のページは、紙と向きが同じ／
+// バインダ背景を持つタイプのバインダだけが、バインダ背景のページ（入れるタイプのページ。設定の項目の値を持たない）を持つ。
 // 名前の重なりは見ない（lineupHolds と同じ。名前に依らないので、ページメタだけで決まる）
 export function binderHolds(catalog: CoreCatalog, binder: MetaBinder): boolean {
   if (binder.lineup.some(p => p.type !== binder.pageType)) return false
-  if (catalog.pageTypes.get(binder.pageType)?.grouping !== "binder") return false
+  const type = catalog.pageTypes.get(binder.pageType)
+  if (type?.grouping !== "binder") return false
+  // バインダ背景のページは、持つタイプだけが持ち、同じタイプで設定の項目を持たない（無いのは許す。行った後に core が足す: binder-background.ts）。
+  // 紙と向きは並びにそろえて core が直すので、ここでは比べない
+  const background = binder.background
+  if (background && (!hasBinderBackground(type) || background.type !== binder.pageType || "settings" in background))
+    return false
   return sharesPaper(binder)
 }
 
@@ -343,7 +382,7 @@ function sharesPaper(binder: Pick<MetaBinder, "lineup">): boolean {
 // ブックを変えた前と後で、同じ id のページのタイプと、同じ id のバインダが入れるタイプが同じか（どちらも、作ったあと変えない）
 export function keepsPageTypes(before: Book, after: Book): boolean {
   const typed = (book: Book) => [
-    ...pagesOf(book).map(p => [p.id, p.type] as const),
+    ...allPagesOf(book).map(p => [p.id, p.type] as const),
     ...bindersOf(book).map(f => [f.id, f.pageType] as const),
   ]
   const was = new Map(typed(before))

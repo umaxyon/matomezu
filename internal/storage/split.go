@@ -21,7 +21,7 @@ type Row struct {
 // Split は、ブックの本文を分けた物。Entries は、エントリの id → それを入れているフォルダの id
 type Split struct {
 	Folders []Row // 先頭がブックのフォルダ、続けてバインダ（並びの順）
-	Pages   []Row // 並びの順（バインダの中のページは、バインダの所に続けて）
+	Pages   []Row // 並びの順（バインダの中のページは、バインダの所に続けて。バインダ背景のページは、そのバインダの中のページの後に）
 	Entries map[string]string
 }
 
@@ -68,6 +68,13 @@ func SplitBook(body json.RawMessage, taken map[string]bool) (split Split, ok boo
 				} else {
 					innerRefs = append(innerRefs, p)
 				}
+			}
+			// バインダ背景（並びの外のページ 1 枚）も、ページの行にしてバインダから指す
+			if k, page, _ := headOf(fields["background"]); k == KindPage && page != "" && !taken[page] {
+				taken[page] = true
+				split.Pages = append(split.Pages, Row{page, fields["background"]})
+				split.Entries[page] = entry
+				fields["background"] = refOf(KindPage, page)
 			}
 			delete(fields, "kind")
 			fields["folderRole"] = jsonText(RoleBinder)

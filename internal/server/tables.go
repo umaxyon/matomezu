@@ -40,10 +40,19 @@ func newPageRow(body json.RawMessage, version int64) row {
 // folderRow は、フォルダの 1 行と、その役（folderRole）と lineup の id だけのエントリの id（覚えるときに 1 度だけ読む）
 type folderRow struct {
 	row
-	role    string
-	entries []string
-	refs    []string // ブックの並びの参照エントリが指す物の id（並びの順）
-	refIDs  []string // ブックの並びの参照エントリ自身の id（並びの順）
+	role       string
+	entries    []string
+	background string   // バインダのバインダ背景のページの id（並びの外。無ければ空）
+	refs       []string // ブックの並びの参照エントリが指す物の id（並びの順）
+	refIDs     []string // ブックの並びの参照エントリ自身の id（並びの順）
+}
+
+// contained は、フォルダが持つ物の id: 並びのエントリと、バインダならバインダ背景のページ（行がどのフォルダに入るかは、これで数える。並びとして読む所は entries）
+func (f folderRow) contained() []string {
+	if f.background == "" {
+		return f.entries
+	}
+	return append(slices.Clone(f.entries), f.background)
 }
 
 // isBook は、フォルダの行がブックか（storage.IsBookRole）
@@ -79,6 +88,9 @@ func entryRef(role string, entry json.RawMessage) (kind, id string, ok bool) {
 // newFolderRow は、フォルダの本文 body を覚える形にする
 func newFolderRow(body json.RawMessage, version int64) folderRow {
 	f := folderRow{row: row{body: body, version: version}, role: storage.RoleOf(body)}
+	if f.role == storage.RoleBinder {
+		f.background = backgroundOf(body)
+	}
 	for _, e := range lineupOf(body) {
 		if _, id, ok := entryRef(f.role, e); ok {
 			f.entries = append(f.entries, id)
@@ -88,6 +100,20 @@ func newFolderRow(body json.RawMessage, version int64) folderRow {
 		}
 	}
 	return f
+}
+
+// backgroundOf は、バインダの本文 body のバインダ背景のページの id（{"kind": "page", "id"}。無い・形が違えば空）
+func backgroundOf(body json.RawMessage) string {
+	var b struct {
+		Background *struct {
+			Kind string `json:"kind"`
+			ID   string `json:"id"`
+		} `json:"background"`
+	}
+	if json.Unmarshal(body, &b) != nil || b.Background == nil || b.Background.Kind != storage.KindPage {
+		return ""
+	}
+	return b.Background.ID
 }
 
 // reference は、並びの要素 entry が参照エントリなら、その自身の id と指す物の id（でなければ空）
@@ -131,7 +157,7 @@ func (h *Hub) referringBooks(ids []string) []string {
 			under[r] = true
 		}
 		if f, ok := h.folders[id]; ok && f.role == storage.RoleBinder {
-			for _, p := range f.entries {
+			for _, p := range f.contained() {
 				under[p] = true
 			}
 		}
@@ -221,6 +247,9 @@ func (h *Hub) assemble(id string, binder bool) json.RawMessage {
 			return f.body
 		}
 		fields["lineup"] = raw
+	}
+	if p, ok := h.pages[f.background]; ok && f.background != "" {
+		fields["background"] = p.body
 	}
 	out, err := json.Marshal(fields)
 	if err != nil {
@@ -416,7 +445,7 @@ func (h *Hub) rowsUnder(id string) []string {
 		return nil
 	}
 	out := []string{id}
-	for _, e := range f.entries {
+	for _, e := range f.contained() {
 		if inner, folder := h.folders[e]; !folder {
 			out = append(out, e)
 		} else if inner.role == storage.RoleBinder {
@@ -446,7 +475,7 @@ func (h *Hub) rowsOfWith(ids []string, page func(id string, body json.RawMessage
 			return
 		}
 		folders = append(folders, f.body)
-		for _, e := range f.entries {
+		for _, e := range f.contained() {
 			if _, page := h.pages[e]; page || h.folders[e].role == storage.RoleBinder {
 				walk(e)
 			}
@@ -466,14 +495,14 @@ func (h *Hub) entryPuts(changed map[string]json.RawMessage, gone []string) []sto
 		if changed[id] == nil {
 			continue
 		}
-		for _, e := range newFolderRow(changed[id], 0).entries {
+		for _, e := range newFolderRow(changed[id], 0).contained() {
 			claimed[e] = id
 		}
 	}
 	puts := []storage.EntryPut{}
 	left := map[string]bool{}
 	for _, id := range slices.Sorted(maps.Keys(changed)) {
-		for _, e := range h.folders[id].entries {
+		for _, e := range h.folders[id].contained() {
 			if _, kept := claimed[e]; !kept {
 				left[e] = true
 			}

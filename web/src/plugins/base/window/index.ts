@@ -28,8 +28,6 @@ export const BOOK_SCREEN_DEF = kit.defineScreen({
   shownToVisitors: true,
   id: "book-screen",
   title: "Book screen",
-  aiDescription:
-    "The screen that shows books in stages (one, or two side by side), where the user reads and edits them.",
   props: z.strictObject({}),
   stages: true,
 })

@@ -93,8 +93,10 @@ test("ブックの外のバインダは、バインダの決まりを守れば�
       { kind: "page", id: "y1" },
       { kind: "page", id: "y2" },
     ],
+    background: { kind: "page", id: "lb-bg" },
   })
   expect(done.library.pages.y2?.kind).toBe("page")
+  expect(done.library.pages["lb-bg"]?.kind).toBe("page")
   expect(treeHolds(done.library)).toBe(true)
 })
 

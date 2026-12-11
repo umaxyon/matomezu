@@ -248,6 +248,7 @@ export {
   useCloseLeftSidePanel,
   useCloseRightSidePanel,
   useContentAreaShown,
+  useContentHidden,
   useContextGauge,
   useControlCenterCovered,
   useControlCenterMaximize,

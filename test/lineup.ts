@@ -37,9 +37,15 @@ export function withSlide<P extends AnyPage>(page: P, slide: readonly object[]):
   return { ...page, slide }
 }
 
-// タイプ type のページだけを入れるバインダ
+// タイプ type のページだけを入れるバインダ。スライド（バインダ背景を持つタイプ）なら、空のバインダ背景のページ（id は <バインダの id>-bg。紙と向きは先頭のページ）も持つ
 export function testBinder(id: string, title: string, type: PageTypeId, ...pages: AnyPage[]): BinderEntry {
-  return { kind: "binder", id, title, pageType: type, lineup: pages }
+  const binder: BinderEntry = { kind: "binder", id, title, pageType: type, lineup: pages }
+  if (type !== SLIDE) return binder
+  const first = pages[0]
+  const paper = first
+    ? { paper: first.paper, orientation: first.orientation }
+    : { paper: "@matomezu/base:ratio-16x9", orientation: "landscape" as const }
+  return { ...binder, background: testPage(SLIDE, `${id}-bg`, { title: "", ...paper }) }
 }
 
 // 並び entries のブック（rest に、ロック・ゴミ箱に入れた時刻・ブックの設定を書く）

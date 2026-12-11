@@ -11,7 +11,6 @@ import type { OpenedScreen } from "../window"
 export interface ScreenArrangementDef<Tt extends string = MessageKey, V = unknown> extends ScreenArrangementExtras {
   id: string // 本当の id（例: @matomezu/base:one-screen）
   title: Tt
-  aiDescription: string // AI 向けの説明（英語。スクリーンをどう見せるか）
   // アレンジメントの値の形と、替えたときの初めの値（無ければ、値を持たない。そのときの値は NO_ARRANGEMENT_VALUE）
   value?: { schema: z.ZodType<V>; initial: V }
   // 見えているスクリーンの id を、描く順（上から、横に並ぶ物は左から）で。screens は開いているスクリーン（開いた順）、order はその id をカレントにした順（最後がカレントスクリーン）、value はアレンジメントの値

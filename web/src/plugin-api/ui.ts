@@ -80,6 +80,7 @@ export {
   useAllowedEach,
   useAllowedOn,
   useAllowedOnRecords,
+  useBinderBackgroundPage,
   useBook,
   useBookById,
   useClipPaste,

@@ -23,6 +23,7 @@ export const ARRANGED_MESSAGES = defineMessages({
   "Print area display": { en: "Print area display", ja: "印刷区画の表示" },
   "Background button": { en: "Background", ja: "背景" },
   "Background printing": { en: "Background printing", ja: "背景の印刷" },
+  "Binder background laying": { en: "Binder background laying", ja: "バインダ背景を敷くか" },
   Toolbox: { en: "Toolbox", ja: "ツールボックス" },
   "Right-click: library row": { en: "Right-click: library row", ja: "書庫の行の右クリック" },
   "Right-click: library reference": { en: "Right-click: library reference", ja: "書庫の参照エントリの右クリック" },
