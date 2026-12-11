@@ -10,8 +10,8 @@ import { countDrags, dragSelect } from "./helpers/text-drag"
 import { picker, switchTool } from "./helpers/tool-picker"
 import { openFirstBook } from "./helpers/url"
 
-const HTML = `<!doctype html><html><head><style>@import url("/api/m0140-import.css");
-@font-face{font-family:Peek;src:url("/api/m0140-font.woff2")} h1{color:rgb(200,0,0);font-family:Peek,sans-serif} .tall{height:1500px}</style>
+const HTML = `<!doctype html><html><head><style>@import url("/api/html-external-import.css");
+@font-face{font-family:Peek;src:url("/api/html-external-font.woff2")} h1{color:rgb(200,0,0);font-family:Peek,sans-serif} .tall{height:1500px}</style>
 <script>document.title="ran"</script></head><body>
 <h1 id="top">報告 &amp; 予定</h1>
 <p>明日の会議を<b>午後</b>に移す話をしたい。</p>
@@ -83,7 +83,7 @@ test("AI の HTML を紙の幅で描き、中身に合わせて伸びる。ス�
     outside.push(route.request().url())
     return route.abort()
   })
-  await context.route("**/api/m0140-*", route => {
+  await context.route("**/api/html-external-*", route => {
     outside.push(route.request().url())
     return route.abort()
   })

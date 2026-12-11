@@ -12,8 +12,8 @@ import {
   OUTSIDE_EVENT,
   type WindowClip,
 } from "../core/clipboard"
+import type { StoreOptions } from "./options"
 import type { StoreCatalog } from "./plugin"
-import type { StoreOptions } from "./state"
 
 // 待たせているコマンド。ran は、イベントの中で行ったときの、行えたか
 interface Waiting {

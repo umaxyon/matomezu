@@ -39,11 +39,11 @@ export const noPage = (wanted: string): NoPage => ({
   detail: `there is no page with the id ${idInText(wanted)} (on.page is the id of a page; read_book and read_folder list pages)`,
 })
 
-// バインダ背景のページ wanted に、アノテーションのアクションか AI のページが対象のアクションを向けた断り（reason は noPage と同じ）
+// バインダ背景のページ wanted に、アノテーションのアクションか、AI の slide で付かないページが対象のアクションを向けた断り（reason は noPage と同じ）
 export const binderBackgroundPage = (wanted: string): NoPage => ({
   ok: false,
   reason: "no-page",
-  detail: `the page ${idInText(wanted)} is a binder background, which takes no annotations and is not changed by the actions on a page: read it with read_binder_background, and change it with the action that sets a binder background (see actions)`,
+  detail: `the page ${idInText(wanted)} is a binder background, which takes no annotations and is changed only by the actions on a page's slide (such as slide-place): read it with read_background (with the id of its binder)`,
 })
 
 export const badArgs = (error: z.ZodError): BadArgs => ({ ok: false, reason: "bad-args", issues: error.issues })

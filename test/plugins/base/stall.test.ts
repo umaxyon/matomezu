@@ -16,13 +16,12 @@ import { MAIL } from "../../../web/src/plugins/base/mail/subject"
 import { WORKROOM } from "../../../web/src/plugins/base/participant/workroom"
 import {
   type StallFacts,
-  waitNudgesAnsweredFrom,
   workroomGoOnNudgeFrom,
   workroomMergeNudgeFrom,
   workroomStallFrom,
-  workroomWaitNudgeFrom,
 } from "../../../web/src/plugins/base/stall/stall"
 import { WAIT_NUDGE_MAIL } from "../../../web/src/plugins/base/wait-nudge/mail"
+import { waitNudgesAnsweredFrom, workroomWaitNudgeFrom } from "../../../web/src/plugins/base/wait-nudge/nudge"
 import type { Project } from "../../../web/src/plugins/taskboard/project"
 import { CORE_CATALOG, libraryWith } from "../../support"
 

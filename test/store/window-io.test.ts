@@ -1,4 +1,4 @@
-// インスタンスが受け取る、ブラウザの窓の口（クリップボードに書く・ファイルをダウンロードする・窓のタイトルを替える・利用者が端末で打つ matomezu の名前）
+// インスタンスが受け取る、ブラウザの窓の口（クリップボードに書く・ファイルをダウンロードする・窓のタイトルを替える・新しいタブで開く・字の @font-face のファイルの URL・利用者が端末で打つ matomezu の名前）
 import { expect, test } from "bun:test"
 import { BUILTIN } from "../../web/src/plugins"
 import { createMatomezu } from "../../web/src/store/create"
@@ -41,4 +41,19 @@ test("windowTitle は渡した口の今のタイトルを返し、口が無け�
 test("command は渡した、利用者が端末で打つ matomezu の名前で、渡さなければ matomezu", () => {
   expect(createMatomezu({ plugins: BUILTIN, command: "matomezu.cmd" }).command).toBe("matomezu.cmd")
   expect(createMatomezu({ plugins: BUILTIN }).command).toBe("matomezu")
+})
+
+test("openInNewTab は渡した口に URL を渡し、口が無ければ何もしない。fontsCss は渡した URL で、無ければ空", () => {
+  const opened: string[] = []
+  const store = createMatomezu({
+    plugins: BUILTIN,
+    openInNewTab: url => opened.push(url),
+    fontsCss: "http://h/fonts/a.css",
+  })
+  store.openInNewTab("https://example.com/")
+  expect(opened).toEqual(["https://example.com/"])
+  expect(store.fontsCss).toBe("http://h/fonts/a.css")
+  const bare = createMatomezu({ plugins: BUILTIN })
+  expect(() => bare.openInNewTab("https://example.com/")).not.toThrow()
+  expect(bare.fontsCss).toBe("")
 })

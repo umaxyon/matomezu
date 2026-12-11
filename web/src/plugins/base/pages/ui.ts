@@ -1,23 +1,29 @@
 // ページの見た目: ページ作成ダイアログ・基本設定のダイアログ・バインダの設定と削除のダイアログ・ページを消すダイアログと、開いている物の設定を開くコマンドのアイコン
 
-import { kit } from "../kit"
 import { GEAR_ICON } from "../utils/gear-icon"
 import { MENU_ICONS } from "../utils/menu-icons"
 import {
+  BINDER_DELETE,
   BINDER_DELETE_DIALOG,
+  BINDER_DUPLICATE_COMMAND,
+  BINDER_SETTINGS,
   BINDER_SETTINGS_DIALOG,
   BINDER_SETTINGS_OPENED,
   NEW_PAGE_DIALOG,
+  PAGE_ADD_AFTER,
   PAGE_BOOK_SETTINGS,
   PAGE_BOOK_SETTINGS_DIALOG,
+  PAGE_DELETE,
   PAGE_DELETE_DIALOG,
+  PAGE_DUPLICATE_COMMAND,
   PAGE_SETTINGS,
   PAGE_SETTINGS_OF,
+  REFERENCE_DELETE,
+  REFERENCE_SOURCE,
   TYPE_SETTINGS_DIALOG,
 } from "."
 import { BinderDeleteDialog } from "./BinderDeleteDialog"
 import { BinderSettingsDialog } from "./BinderSettingsDialog"
-import { MENU_ROW_ICONS } from "./menu-icons"
 import { NewPageDialog } from "./NewPageDialog"
 import { PageBookSettingsDialog } from "./PageBookSettingsDialog"
 import { PageDeleteDialog } from "./PageDeleteDialog"
@@ -29,16 +35,15 @@ export const PAGE_SETTINGS_ICONS = {
   [PAGE_SETTINGS_OF.id]: GEAR_ICON,
   [PAGE_BOOK_SETTINGS.id]: GEAR_ICON,
   [BINDER_SETTINGS_OPENED.id]: GEAR_ICON,
-  // ページタブ・バインダのタブ・ページ一覧・参照の右クリックのメニューの行
-  [kit.name("page-duplicate")]: MENU_ICONS.duplicate,
-  [kit.name("page-delete")]: MENU_ICONS.delete,
-  [kit.name("page-add-after")]: MENU_ICONS.add,
-  [kit.name("background-edit")]: MENU_ROW_ICONS.background,
-  [kit.name("binder-settings")]: MENU_ICONS.settings,
-  [kit.name("binder-duplicate")]: MENU_ICONS.duplicate,
-  [kit.name("binder-delete")]: MENU_ICONS.delete,
-  [kit.name("reference-source")]: MENU_ICONS.source,
-  [kit.name("reference-delete")]: MENU_ICONS.delete,
+  // ページタブ・バインダのタブ・ページ一覧・参照の右クリックのメニューの行（背景を編集は stage が結ぶ）
+  [PAGE_DUPLICATE_COMMAND.id]: MENU_ICONS.duplicate,
+  [PAGE_DELETE.id]: MENU_ICONS.delete,
+  [PAGE_ADD_AFTER.id]: MENU_ICONS.add,
+  [BINDER_SETTINGS.id]: MENU_ICONS.settings,
+  [BINDER_DUPLICATE_COMMAND.id]: MENU_ICONS.duplicate,
+  [BINDER_DELETE.id]: MENU_ICONS.delete,
+  [REFERENCE_SOURCE.id]: MENU_ICONS.source,
+  [REFERENCE_DELETE.id]: MENU_ICONS.delete,
 }
 
 export const PAGE_DIALOG_VIEWS = {

@@ -13,8 +13,9 @@ import type {
   ThemeTypeTable,
 } from "../core/catalog"
 import type { MESSAGES } from "../core/i18n/messages"
+import type { MatomezuInstance } from "./instance"
+import type { StoreOptions } from "./options"
 import type { IdsOf, Plugin } from "./plugin"
-import type { MatomezuInstance, StoreOptions } from "./state"
 import { createMatomezuInstance } from "./store"
 
 // core/catalog.ts と合わない id を「種類:id」の文字にする。書き足したのに渡していないものと、渡したのに書き足していないもの

@@ -5,28 +5,7 @@ import { z } from "zod"
 import { kit } from "../kit"
 import { INBOX_AI } from "../mail/inbox-section"
 import { WORK_KEY } from "../participant/workroom"
-
-// 利用者への AI待機対象 1 つ: 答えを待つ郵便（mail はその id）・郵便が消えても答えを待つ物（book の中のバインダ binder）・
-// その参加者への承認待ちの AI 間メッセージ（message はその id、senderRoom は送り手のワークルームの名前）・ツールの使用の許可。
-// key は AI待機対象を見分ける鍵（待ち催促を AI待機対象 1 つに 1 度だけ送る覚えに使う）
-const UserWaitSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("mail"), key: z.string().min(1), mail: z.string().min(1) }),
-  z.strictObject({
-    kind: z.literal("binder"),
-    key: z.string().min(1),
-    book: z.string().min(1),
-    binder: z.string().min(1),
-  }),
-  z.strictObject({
-    kind: z.literal("message"),
-    key: z.string().min(1),
-    message: z.string().min(1),
-    senderRoom: z.string(),
-  }),
-  z.strictObject({ kind: z.literal("permission"), key: z.string().min(1) }),
-])
-
-export type UserWait = z.output<typeof UserWaitSchema>
+import { UserWaitSchema } from "../stall/stall"
 
 // 待ち催促の郵便の中身: 待っているワークルーム workroom とその名前 room（送ったときの）、作業 work とその名前 workTitle（送ったときの）、
 // 動いていなかった分 minutes、AI待機対象の並び waits、AI待機対象に全部答えた時点 answeredAt（まだなら無い）

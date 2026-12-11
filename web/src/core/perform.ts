@@ -183,8 +183,8 @@ export function performById(subject: unknown, id: string, args: unknown, ctx: Ac
     return alone(subject, ran => bookAnnotationsDone(action, subject, ran, ctx))
   if (action.target === "page" || action.target === "annotations") {
     const at = subject as PageAt
-    // バインダ背景のページには、アノテーションを付けず、AI はページが対象のアクションで直さない
-    const declines = action.target === "annotations" || isAI(ctx.actor)
+    // バインダ背景のページには、アノテーションを付けず、AI はページが対象のアクションのうち slide で付く物（形を直すアクション）でだけ直す
+    const declines = action.target === "annotations" || (isAI(ctx.actor) && action.attach?.slides !== true)
     if (at.book === NOT_IN_BOOK) {
       if (declines && isBinderBackgroundAmong(at.folders, at.page)) return binderBackgroundPage(at.page)
       return alone(at, ran => outsidePageDone(action, at, ran, ctx))

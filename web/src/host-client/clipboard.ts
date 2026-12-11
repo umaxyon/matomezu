@@ -2,7 +2,7 @@
 // （キーで待たせた物と、メニューからホストクライアントに copy を起こしてもらって待たせた物）を、そのイベントの運ぶ物で行わせる（行ったらブラウザの動きを止める）。
 // 写した常駐は窓の源（origin）で見分ける（ほかの常駐は、ほかのポートかホスト）
 import type { ClipboardUse } from "../core/clipboard"
-import type { MatomezuInstance } from "../store/state"
+import type { MatomezuInstance } from "../store/instance"
 
 // クリップボードのイベントを受け始める。やめる関数を返す
 export function followClipboard(instance: Pick<MatomezuInstance, "clipboardEvent">): () => void {
