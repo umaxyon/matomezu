@@ -60,7 +60,10 @@ function usePaperForm(
   const catalog = useCatalog().core
   const [value, setValue] = useState<PaperValue | null>(start)
   if (!value || !options || type === undefined) return { controls: NO_CONTROLS, patch: {} }
-  const patch: PaperPatch = { paper: value.paper, orientation: value.orientation, grows: value.grows ?? false }
+  // 紙の効かないタイプは紙と向きを渡さない（page-add が断る。タイプの既定の紙になる）
+  const patch: PaperPatch = paperWorks(catalog, type)
+    ? { paper: value.paper, orientation: value.orientation, grows: value.grows ?? false }
+    : { grows: value.grows ?? false }
   const controls = (
     <PaperGrowFields
       type={type}

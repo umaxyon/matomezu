@@ -494,7 +494,14 @@ export { defineWorkspace, STAGE_BASE_SLOTS } from "./workspace/ui"
 
 import { ART_DIALOG_VIEWS } from "./art/ui"
 import { EXAMPLES_FOLDER_VIEW } from "./examples/ui"
-import { SCRAP_CARRY, SCRAP_DIALOG_VIEWS, SCRAP_ICONS, SCRAP_TRAY_BUTTON, SCRAP_TRAY_FOLDER_VIEW } from "./scrap/ui"
+import {
+  DRAWN_VIEW_CHECK,
+  SCRAP_CARRY,
+  SCRAP_DIALOG_VIEWS,
+  SCRAP_ICONS,
+  SCRAP_TRAY_BUTTON,
+  SCRAP_TRAY_FOLDER_VIEW,
+} from "./scrap/ui"
 export const BASE_UI = definePluginUi(BASE, {
   systemFolderIcons: LIBRARY_SYSTEM_FOLDER_ICONS,
   dialogViews: {
@@ -606,7 +613,7 @@ export const BASE_UI = definePluginUi(BASE, {
     PLUGINS_CATEGORY,
   ],
   contextMenuRows: PAGE_CONTEXT_MENU_ROWS,
-  checks: [RECORD_OPENER_CHECK, SYSTEM_FOLDER_VIEW_CHECK],
+  checks: [RECORD_OPENER_CHECK, SYSTEM_FOLDER_VIEW_CHECK, DRAWN_VIEW_CHECK],
   commandIcons: {
     ...STAGE_ICONS,
     ...ZOOM_ICONS,

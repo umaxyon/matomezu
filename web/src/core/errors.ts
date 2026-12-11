@@ -143,6 +143,9 @@ export const ERRORS = {
   E159: "{id}: the borrowed token {token} has the short name --{name}, which {other} of the same plugin has too",
   E160: "setting {id}: print is only for a setting a page holds (holder page), and not with printPreview",
   E161: "page type {type}: typeSettingLines has {id}, which is not a setting of its type settings dialog, is in two lines, or is an empty line",
+  E162: "presentation {id}: drawn false is only for a presentation with paper false",
+  E163: "presentation {id}: it has drawn false, but its view draws the page (printSheet or scrapView)",
+  E164: "presentation {id}: it has paper false and its view draws no page (no printSheet nor scrapView), so it needs drawn false",
 
   E201: "MatomezuProvider is missing",
   E202: "#root is missing",
