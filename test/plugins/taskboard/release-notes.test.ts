@@ -381,3 +381,20 @@ test("参加の文の字数が足りなければ、片付けたチケットの�
   expect(short).not.toContain(HISTORY.title)
   expect(short).not.toContain('"t0"')
 })
+
+test("閉じたプロジェクトを消すと、同じ書き込みでチケット・ストーリー・チケット履歴とプロジェクト情報のブックも消える。開いているプロジェクトは消せず、AI には断る", () => {
+  const b = completed()
+  const id = b.project().id
+  expect(b.user("story-add", { project: id, name: "s" }).ok).toBe(true)
+  expect(b.user("ticket-body-updated", { ticket: b.t }).ok).toBe(true)
+  expect(projectInfoBooks(b.world())).toHaveLength(1)
+  expect(b.user("project-remove", {}, { record: id })).toMatchObject({ ok: false, reason: "refused" })
+  expect(b.user("project-close", {}, { record: id }).ok).toBe(true)
+  expect(b.act(ai(b.admin), "project-remove", {}, { record: id }).ok).toBe(false)
+  const removed = b.user("project-remove", {}, { record: id })
+  expect(removed.ok).toBe(true)
+  const w = b.world()
+  const left = (kind: string) => Object.keys(w.records[kind] ?? {})
+  expect([left(PROJECT.id), left(TICKET.id), left(A("story")), left(HISTORY.id)]).toEqual([[], [], [], []])
+  expect(projectInfoBooks(w)).toEqual([])
+})

@@ -159,6 +159,8 @@ export function checkCoreCatalog(parts: CoreCatalogParts): Problem[] {
     if (other !== undefined) problems.push(problem("E037", { id: d.id, role: d.role, other }))
     roles.set(d.role, d.id)
   }
+  // 行う前にバックアップを取るアクションは、利用者だけが行える物だけ
+  for (const a of parts.actions) if (a.backupBefore && !a.userOnly) problems.push(problem("E165", { id: a.id }))
   // AI が参加を頼むときの役（runsWhenAIJoins）も、値ごとに 1 つのアクションだけが名乗る
   const joiners = new Map<string, string>()
   for (const a of parts.actions) {
