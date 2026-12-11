@@ -25,13 +25,24 @@ const resize = (store: Store, item: string, size: { w?: number; h?: number; y?: 
 const update = (store: Store, item: string, props: Record<string, unknown>) =>
   store.actions.perform("@matomezu/paper:item-update", { item, props }, { page: "p1" })
 
-test("図面のツールボックスは箱とリストとデータのボタンで、どの絵のシェイプもシェイプパネルに並ぶ（8 つの形は図面には無い）", () => {
+test("図面のツールボックスは箱とリストとデータと注意書きのボタンで、字を入れる形とどの絵のシェイプもシェイプパネルに並ぶ", () => {
   expect(toolboxOf(CORE_CATALOG, "@matomezu/drawing:drawing", "items")).toEqual([
     "@matomezu/box:shape-nest-box",
     "@matomezu/list:shape-list",
     "@matomezu/data:shape-data",
+    "@matomezu/box:shape-notice",
   ])
-  expect(panelOf(CORE_CATALOG, "@matomezu/drawing:drawing", "items")).toEqual(ARTS.map(a => a.item.id))
+  expect(panelOf(CORE_CATALOG, "@matomezu/drawing:drawing", "items")).toEqual([
+    "@matomezu/shape:shape-rounded",
+    "@matomezu/shape:shape-diamond",
+    "@matomezu/shape:shape-parallelogram",
+    "@matomezu/shape:shape-parallelogram-reversed",
+    "@matomezu/shape:shape-trapezoid",
+    "@matomezu/shape:shape-trapezoid-reversed",
+    "@matomezu/shape:shape-hexagon",
+    "@matomezu/shape:shape-circle",
+    ...ARTS.map(a => a.item.id),
+  ])
   expect(ARTS.map((a): string => a.name).sort()).toEqual(Object.keys(PICTURES).sort())
 })
 

@@ -44,6 +44,7 @@ test("図面のツールボックスに、リストの次にデータのボタ�
     "@matomezu/box:shape-nest-box",
     "@matomezu/list:shape-list",
     DATA.id,
+    "@matomezu/box:shape-notice",
   ])
 })
 
