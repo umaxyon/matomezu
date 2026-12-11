@@ -87,6 +87,7 @@ import { expiryOutlook, hoursAndMinutes, NOTE_EXPIRY } from "./expiry"
 import { directChoice, useFirstRecipient } from "./first-recipient"
 import { GrowingText } from "./NoteForm"
 import form from "./NoteForm.module.css"
+import { NoteRequestChoices, NoteRequestChosen, NoteRequestTitle } from "./NoteRequestView"
 import styles from "./NoteStand.module.css"
 import { AdminNoteButtons, NoteTabs, QuickPerformButtons, useQuickActions } from "./QuickTabs"
 import { RecipientLine } from "./Recipient"
@@ -311,6 +312,7 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
       {!leaving && <AnchorFocus anchors={anchors} />}
       {!leaving && (
         <StandBox anchor={lastAnchor(anchors)} written={written} label={t("Tell AI")}>
+          {stand.request && <NoteRequestTitle request={stand.request} />}
           <NoteTabs
             tab={tab}
             onChange={next =>
@@ -376,6 +378,13 @@ function NewNote({ stand, page }: { stand: NewNoteState; page: ItemPage | typeof
                 />
               )}
             </>
+          )}
+          {stand.request && (
+            <NoteRequestChoices
+              on={stand.on}
+              request={stand.request}
+              onChange={request => set({ ...latest.current, request })}
+            />
           )}
           {vacancy && (
             <p className={styles.none} role="status">
@@ -528,7 +537,9 @@ function NoteEditor({
     <>
       <AnchorFocus anchors={anchors} />
       <StandBox anchor={lastAnchor(anchors)} written={written} label={t("Note")}>
+        {props.request && <NoteRequestTitle request={props.request} />}
         <RecipientLine workroom={props.workroom} size={FACE} />
+        {props.request && <NoteRequestChosen on={stand.on} request={props.request} />}
         {viewOnly ? (
           <>
             <p className={styles.viewOnly}>
